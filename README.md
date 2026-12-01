@@ -1,4 +1,4 @@
-# shorts-maker
+# short-maker
 
 AI 쇼츠 제작용 소재·대본 보관소입니다. 1호 소재는 **코멧 스프레이 밀대걸레**입니다.
 
@@ -31,8 +31,8 @@ script.json          내레이션 대본과 제품 정보
 ## 사용 방법
 
 ```bash
-git clone https://github.com/jooyoul77/shorts-maker.git
-cd shorts-maker
+git clone https://github.com/jooyoul77/short-maker.git
+cd short-maker
 ```
 
 - `script.json`의 `narration`을 그대로 TTS로 읽히거나 자막으로 얹으면 됩니다.
