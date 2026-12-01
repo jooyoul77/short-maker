@@ -1,0 +1,45 @@
+# shorts-maker
+
+AI 쇼츠 제작용 소재·대본 보관소입니다. 1호 소재는 **코멧 스프레이 밀대걸레**입니다.
+
+## 1호 제품 — 9,300원! 코멧 스프레이 밀대걸레
+
+- 판매가: **9,300원** (70% 할인, 만 원 미만)
+- 구성: 본체 + 극세사 패드 5장 + 클리너
+- 리뷰 4만 개 이상
+- 파트너스 링크: https://link.coupang.com/a/i7SiU9JQZh
+
+> 이 글/영상은 쿠팡파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
+
+## 폴더 구조
+
+```
+input/
+  01_mop_video.mp4   물걸레질 장면 영상 소재
+  02_mop_photo.png   제품 사진 (본문용)
+  03_all_items.png   구성품 전체 컷 (커버용)
+script.json          내레이션 대본과 제품 정보
+```
+
+## script.json
+
+| 필드 | 내용 |
+| --- | --- |
+| `product` | 제품명 (`9,300원! 코멧 스프레이 밀대걸레`) |
+| `narration` | 쇼츠 내레이션 대본 전문 |
+
+## 사용 방법
+
+```bash
+git clone https://github.com/jooyoul77/shorts-maker.git
+cd shorts-maker
+```
+
+- `script.json`의 `narration`을 그대로 TTS로 읽히거나 자막으로 얹으면 됩니다.
+- 영상은 `input/01_mop_video.mp4`를 배경으로, 제품 컷은 `input/02_mop_photo.png`·`input/03_all_items.png`를 인서트로 사용합니다.
+- 고정댓글·설명란에 위 파트너스 링크와 대가성 문구를 함께 넣어 주세요.
+
+## 주의
+
+- 올린 파일에는 개인정보가 없습니다.
+- 가격·할인율은 2026-12-01 기준이며 특가 종료 시 달라질 수 있습니다.
