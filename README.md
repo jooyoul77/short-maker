@@ -43,3 +43,7 @@ cd short-maker
 
 - 올린 파일에는 개인정보가 없습니다.
 - 가격·할인율은 2026-12-01 기준이며 특가 종료 시 달라질 수 있습니다.
+
+## 로컬 I2V (ComfyUI)
+
+상품 사진 1장을 3~5초 클립으로 바꾸는 RTX 4070(12GB) 로컬 세팅은 [COMFYUI_LOCAL_GUIDE.md](COMFYUI_LOCAL_GUIDE.md)를 참고하세요.
