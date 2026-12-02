@@ -168,12 +168,16 @@ async function openRemake(videoId, cardEl) {
     <label>가격 (필수)<input id="rmPrice" type="text" placeholder="예: 9,300원"></label>
     <label>특징·구성 (여러 줄)<textarea id="rmFeat" rows="4" placeholder="예:&#10;벽에 붙이는 자석 거치&#10;센서로 자동 거품&#10;USB 충전식"></textarea></label>
     <label>영어 상품명 (선택, 이미지 프롬프트용)<input id="rmEn" type="text" placeholder="예: white magnetic wall-mounted foam soap dispenser"></label>
+    <label>채널 공식 반영 (선택, 분석해 둔 경쟁 채널)<select id="rmFormula"><option value="">사용 안 함</option></select></label>
     <label>킷 이름 (영문 소문자·숫자·-·_)<input id="rmKit" type="text" placeholder="자동 제안"></label>
     <div id="rmErr" class="rm-err hidden"></div>
     <div id="rmSteps" class="rm-steps"></div>
     <div id="rmResult"></div>
     <div class="rm-btns"><button id="rmGo" class="primary">대본 만들기 →</button><button id="rmClose" class="ghost">닫기</button></div></div>`;
   $("modal").classList.remove("hidden");
+  api("GET", "/api/radar/formulas", undefined, 20000).then((fr) => {
+    if (fr.ok) $("rmFormula").insertAdjacentHTML("beforeend", fr.data.map((c) => `<option value="${esc(c.channel_id)}">${esc(c.title)} ${esc(c.handle || "")}</option>`).join(""));
+  });
   const kitIn = $("rmKit");
   $("rmEn").addEventListener("input", () => { if (!kitIn.dataset.touched) kitIn.value = slugKit($("rmEn").value).slice(0, 20); });
   kitIn.addEventListener("input", () => { kitIn.dataset.touched = "1"; });
@@ -187,7 +191,7 @@ async function runRemake(videoId) {
   const name = $("rmName").value.trim(), price = $("rmPrice").value.trim();
   if (!name || !price) { showErr("상품명과 가격은 필수입니다. 둘 다 입력한 뒤 다시 눌러 주세요."); return; }
   showErr("");
-  const body = { video_id: videoId, product: { name, price, features: $("rmFeat").value.trim(), product_en: $("rmEn").value.trim() }, kit: $("rmKit").value.trim() || null };
+  const body = { video_id: videoId, product: { name, price, features: $("rmFeat").value.trim(), product_en: $("rmEn").value.trim(), formula_channel_id: $("rmFormula").value }, kit: $("rmKit").value.trim() || null };
   $("rmGo").disabled = true; $("rmGo").textContent = "진행 중… (최대 2~3분)";
   $("rmSteps").innerHTML = stepsHtml([{ id: "x", label: "벤치마크 분석 → 대본 → 킷 → 이미지 큐잉", status: "running", detail: "서버에서 순서대로 실행 중" }]);
   const r = await api("POST", "/api/radar/remake", body);

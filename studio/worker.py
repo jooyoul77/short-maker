@@ -430,6 +430,9 @@ def claude_env() -> dict:
         env.setdefault("HOMEPATH", rest)
         env.setdefault("APPDATA", str(Path(prof) / "AppData" / "Roaming"))
         env.setdefault("LOCALAPPDATA", str(Path(prof) / "AppData" / "Local"))
+    cfg = env.get("CLAUDE_CONFIG_DIR") or str(Path(prof) / ".claude")
+    if Path(cfg).is_dir():
+        env["CLAUDE_CONFIG_DIR"] = cfg     # 로그인 정보(.credentials.json) 위치를 명시적으로 유지
     local_bin = str(Path(prof) / ".local" / "bin")
     if local_bin.lower() not in env.get("PATH", "").lower():
         env["PATH"] = env.get("PATH", "") + os.pathsep + local_bin

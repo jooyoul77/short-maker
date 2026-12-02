@@ -470,11 +470,22 @@ def create_app() -> FastAPI:
         if not name or not price:
             raise HTTPException(400, "상품명(name)과 가격(price)은 필수입니다")
         product = {"name": name, "price": price, "features": str(prod.get("features", "")).strip(),
-                   "product_en": str(prod.get("product_en", "")).strip()}
+                   "product_en": str(prod.get("product_en", "")).strip(),
+                   "formula_channel_id": str(prod.get("formula_channel_id", "")).strip()}
         kit = str(body.get("kit") or "").strip() or None
         if kit:
             _kit(kit)
         return await run_in_threadpool(remake.start_remake, str(body["video_id"]).strip(), product, kit, jm)
+
+    @app.get("/api/radar/formulas")
+    def radar_formulas():
+        """공식(formula_summary)이 저장된 경쟁 채널 목록 - 리메이크 모달 드롭다운용."""
+        con = radar.radar_db.connect()
+        try:
+            rows = con.execute("SELECT channel_id,title,handle,analyzed_at FROM channels WHERE COALESCE(formula_summary,'')<>'' ORDER BY analyzed_at DESC").fetchall()
+        finally:
+            con.close()
+        return [dict(r) for r in rows]
 
     @app.get("/api/radar/remake/{kit}")
     def radar_remake_state(kit: str):

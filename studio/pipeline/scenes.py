@@ -148,7 +148,7 @@ def draft_prompts(title: str, text: str, index: int, beat: dict | None = None,
         extra = f", {kw}" if kws else ""
         return (beat["image"].replace("{product}", p) + extra, beat["i2v"].replace("{product}", p) + extra)
     img = (f"A studio product shot of a {p}, {kw}, light wooden floor, soft daylight, photorealistic, "
-           f"vertical 9:16 composition, no text, stable product shape, no text changes, no logo warping")
+           f"vertical 9:16 composition, no text, no letters, no words, no signage, stable product shape, no text changes, no logo warping")
     i2v = (f"Smooth slow camera push-in on a {p}, {kw}, natural motion, soft daylight, "
            f"stable product shape, no text changes")
     return img, i2v

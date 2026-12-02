@@ -100,7 +100,32 @@ def validate_script(d: dict) -> dict:
     return d
 
 
-def build_prompt(video: dict, tempo: dict, product: dict) -> str:
+def formula_text(channel_id: str | None) -> str:
+    """viral_radar.db 에 저장된 경쟁 채널 공식(formula_summary)을 프롬프트용 문장으로."""
+    if not channel_id:
+        return ""
+    d = radar_db.channel_detail(channel_id)
+    if not d or not d.get("formula_summary"):
+        return ""
+    try:
+        f = json.loads(d["formula_summary"])
+    except json.JSONDecodeError:
+        return ""
+    if not isinstance(f, dict):
+        return ""
+    lines = [f"[경쟁 채널 '{d.get('title')}' 성공 공식 - 대본에 반영하라]",
+             f"- 제목 공식: {f.get('formula_title', '')}", f"- 첫 3초 훅 공식: {f.get('formula_hook', '')}",
+             f"- 대본 전개 공식: {f.get('formula_script', '')}"]
+    if f.get("do"):
+        lines.append("- 따라할 것: " + " / ".join(map(str, f["do"])))
+    if f.get("dont"):
+        lines.append("- 피할 것: " + " / ".join(map(str, f["dont"])))
+    if f.get("sample_hook_lines"):
+        lines.append("- 훅 예시: " + " / ".join(map(str, f["sample_hook_lines"][:3])))
+    return "\n".join(lines)
+
+
+def build_prompt(video: dict, tempo: dict, product: dict, formula: str = "") -> str:
     tpl = json.loads((ROOT / "studio" / "templates" / "product_short.json").read_text(encoding="utf-8"))
     steps = "\n".join(f"- {b['id']}({b['label']}, 권장 {b['seconds']}초): 예시 '{b['script']}'" for b in tpl["beats"])
     tp = ("컷 템포: " + json.dumps({k: v for k, v in tempo.items() if k != "summary_path"}, ensure_ascii=False)
@@ -108,7 +133,7 @@ def build_prompt(video: dict, tempo: dict, product: dict) -> str:
     return (f"기준(벤치마크) 쇼츠: 제목 '{video.get('title')}', 훅 '{video.get('hook_text')}'.\n"
             f"자막 앞부분: {(video.get('transcript') or '없음')[:1500]}\n{tp}\n\n"
             f"내 상품: 이름 {product.get('name')}, 가격 {product.get('price')}, 특징·구성 {product.get('features') or '-'}, "
-            f"영어명 {product.get('product_en') or '-'}\n\n7단계 구조:\n{steps}\n\n"
+            f"영어명 {product.get('product_en') or '-'}\n\n" + (formula + "\n\n" if formula else "") + "7단계 구조:\n{steps}\n\n"
             "같은 구조·템포로 이 상품용 22~28초 쇼츠 대본을 써라. 컷 평균 길이는 벤치마크와 비슷하게, 첫 3초에 훅, "
             "가격은 대본에 한 번 명시, 과장·최상급·효과 보장 표현 금지, 타사 브랜드명 금지. 한국어 존댓말 구어체. "
             "image_prompts 는 각 단계 영어 이미지 프롬프트로 'vertical 9:16, photorealistic, no text' 를 포함하고, "
@@ -116,7 +141,7 @@ def build_prompt(video: dict, tempo: dict, product: dict) -> str:
 
 
 def write_script(video: dict, tempo: dict, product: dict) -> dict:
-    prompt = build_prompt(video, tempo, product)
+    prompt = build_prompt(video, tempo, product, formula_text(product.get("formula_channel_id")))
     last = None
     for i in range(2):    # 파싱 실패 시 1회만 재요청
         try:
@@ -151,7 +176,7 @@ def start_remake(video_id: str, product: dict, kit: str | None = None, jm=None, 
         warnings.append("컷 템포 없이 대본을 만들었습니다")
     else:
         s1.update(status="done", detail=f"평균 컷 {tempo.get('avg_cut_sec')}s · 길이 {tempo.get('duration')}s")
-    s2 = _step(steps, "script", "대본 생성", "running")
+    s2 = _step(steps, "script", "대본 생성" + (" (채널 공식 반영)" if product.get("formula_channel_id") else ""), "running")
     try:
         script = (script_fn or write_script)(video, tempo, product)
     except RadarError as e:
