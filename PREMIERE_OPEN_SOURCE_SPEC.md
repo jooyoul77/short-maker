@@ -774,7 +774,8 @@ Dialogue: 0,0:00:02.90,0:00:06.20,shorts,,,물통에 물만 채우고\N손잡이
 너는 C:\shorts-maker 저장소에서 "Phase 1: CLI 파이프라인"을 구현한다.
 먼저 PREMIERE_OPEN_SOURCE_SPEC.md 전체와 COMFYUI_LOCAL_GUIDE.md의 §1·§4·§6·§7을 읽어라.
 
-목표: 웹 UI 없이, 명령 한 줄로 script.json에서 1080×1920 MP4까지 나오게 한다.
+목표: 웹 UI 없이, 명령 몇 줄로 script.json에서 1080×1920 MP4까지 나오게 한다.
+      (GPU 단계를 빼면 `python -m studio.cli all --kit mop` 한 줄로 끝까지 가야 한다.)
 
 만들 파일 (이 목록 밖의 새 파일은 만들지 말고, 필요하면 보고해라):
   studio/requirements.txt
@@ -803,7 +804,9 @@ Dialogue: 0,0:00:02.90,0:00:06.20,shorts,,,물통에 물만 채우고\N손잡이
 9. render.py — 스펙 §8의 3패스. 세그먼트 캐시(state/cache.json)로 바뀐 것만 재생성.
    최종 출력 후 ffprobe로 width/height/fps/pix_fmt/duration을 검사해 report.json에 남기고,
    기대값(1080/1920/30/yuv420p/±0.1s)과 다르면 0이 아닌 종료 코드.
-10. cli.py 서브커맨드: doctor, init, prompts, image, clip, tts, align, proxy, build, render, validate.
+10. cli.py 서브커맨드: doctor, init, prompts, image, clip, tts, align, proxy, build, render, validate, all.
+    all = tts → align → proxy → build → render (GPU 단계인 image/clip은 포함하지 않는다).
+    각 단계는 앞 단계 산출물이 없으면 건너뛰고 그 사실을 출력한다.
 
 수용 기준 (직접 실행해서 확인):
   python -m studio.cli doctor                 → 9개 항목 표, 실패 0개(ComfyUI 꺼져 있으면 그 항목만 실패로 표시)
@@ -811,6 +814,7 @@ Dialogue: 0,0:00:02.90,0:00:06.20,shorts,,,물통에 물만 채우고\N손잡이
   python -m studio.cli validate --kit mop     → 오류 0
   python -m studio.cli build --kit mop        → segments 7개 + base.mp4 생성, base.mp4 길이 == meta.duration ±0.05
   python -m studio.cli render --kit mop       → output/mop/final.mp4 생성
+  python -m studio.cli all --kit mop          → 위 과정을 한 번에, 중간 산출물이 있으면 재사용
   ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate,pix_fmt -of default=nw=1 output/mop/final.mp4
     → 1080 / 1920 / 30/1 / yuv420p
   ffprobe ... -show_entries format=duration     → 대본 예상 길이 ±0.5s
