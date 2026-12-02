@@ -14,13 +14,13 @@
      "image": "Flat lay of a {product} with all included accessories neatly arranged, light wooden floor, top-down, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
      "i2v": "Slow top-down camera drift over a {product} and its accessories, stable product shape, no text changes"},
     {"id": "price",    "label": "가격", "seconds": 4.0, "script": "가격은 지금 얼마, 할인율은 몇 퍼센트!",
-     "image": "A {product} with bright sale mood, warm colors, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
-     "i2v": "Gentle zoom-in on a {product}, bright sale mood, stable product shape, no text changes"},
+     "image": "A {product} in bright warm colors, cheerful mood, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
+     "i2v": "Gentle zoom-in on a {product}, bright warm colors, stable product shape, no text changes"},
     {"id": "trust",    "label": "신뢰", "seconds": 4.0, "script": "리뷰 몇 개가 넘는 검증템이에요.",
      "image": "Happy person using a {product} at home, warm natural light, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
      "i2v": "Slow smooth pan of a happy person using a {product}, natural motion, no text changes"},
     {"id": "cta",      "label": "CTA",  "seconds": 3.5, "script": "특가 끝나기 전에 고정댓글 링크에서 확인해 보세요!",
-     "image": "A {product} centered, clean background, call to action mood, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
+     "image": "A {product} centered, clean background, inviting warm mood, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
      "i2v": "Slow camera push-in on a {product}, clean background, stable product shape, no text changes"}
   ]
 }

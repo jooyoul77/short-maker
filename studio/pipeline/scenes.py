@@ -28,9 +28,9 @@ KEYWORDS = [
     ("극세사", "microfiber pads"),
     ("패드", "replacement microfiber pads"),
     ("클리너", "cleaning spray bottle"),
-    ("세일", "bright sale mood"),
-    ("리뷰", "happy customer review mood"),
-    ("링크", "call to action, tap the link below"),
+    ("세일", "bright warm colors, cheerful mood"),      # "sale" 같은 단어는 FLUX 가 간판·글자로 그린다
+    ("리뷰", "happy smiling customer"),
+    # "링크"(CTA) 는 키워드 사전에서 뺐다: "call to action / tap the link" 문구가 이미지에 글자로 그려졌다
 ]
 
 
@@ -146,11 +146,14 @@ def draft_prompts(title: str, text: str, index: int, beat: dict | None = None,
     p = product_en or _product_en(title)
     if beat:  # 템플릿 비트의 영문 프롬프트 기본형 + 대본 키워드
         extra = f", {kw}" if kws else ""
-        return (beat["image"].replace("{product}", p) + extra, beat["i2v"].replace("{product}", p) + extra)
+        i2v_b = beat["i2v"].replace("{product}", p) + extra
+        if "no letters" not in i2v_b:
+            i2v_b += ", no text, no letters, no words, no signage"
+        return (beat["image"].replace("{product}", p) + extra, i2v_b)
     img = (f"A studio product shot of a {p}, {kw}, light wooden floor, soft daylight, photorealistic, "
            f"vertical 9:16 composition, no text, no letters, no words, no signage, stable product shape, no text changes, no logo warping")
     i2v = (f"Smooth slow camera push-in on a {p}, {kw}, natural motion, soft daylight, "
-           f"stable product shape, no text changes")
+           f"stable product shape, no text changes, no text, no letters, no words, no signage")
     return img, i2v
 
 
