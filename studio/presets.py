@@ -13,6 +13,7 @@ from studio.core.paths import PRESETS, ROOT, KitPaths
 KINDS = {"subtitle": "subtitle_", "export": "export_", "bgm": "bgm_"}
 NAMES = {"subtitle_shorts": "기본 자막", "subtitle_big_bold": "박스형 볼드 자막", "subtitle_viral": "바이럴 쇼츠 자막(흰 글씨·검정 외곽선)",
          "export_1080x1920": "1080×1920 쇼츠(30fps)", "export_smooth_30fps": "부드러운 모션 RIFE · 30fps", "export_smooth_60fps": "부드러운 모션 RIFE · 60fps", "export_v4_smooth_30fps": "v4 풀옵션(RIFE·훅·컷·효과음) · 30fps", "export_v4_smooth_60fps": "v4 풀옵션(RIFE·훅·컷·효과음) · 60fps",
+         "export_quality_30fps": "화질 업스케일(4x-UltraSharp) + RIFE · 30fps",
          "export_viral_30fps": "바이럴 풀옵션(훅 1.5s·자막 강조·나레이션 +15%) · 30fps", "bgm_calm": "잔잔한 배경음"}
 
 
@@ -66,6 +67,9 @@ def apply(project: dict, kind: str, name: str) -> tuple[dict, list[str]]:
         ex = dict(data.get("export") or {})
         if "interp" in ex:                      # 부분 덮어쓰기: interp 안의 키만 바꾼다
             ex["interp"] = {**(p["export"].get("interp") or {}), **ex["interp"]}
+        for k in ("upscale", "chain"):          # 부분 덮어쓰기: upscale/chain 안의 키만 바꾼다
+            if k in ex:
+                ex[k] = {**(p["export"].get(k) or {}), **ex[k]}
         p["export"].update(ex)
         fps = (data.get("meta") or {}).get("fps")
         if fps and int(fps) != p["meta"]["fps"]:   # 최종 출력 fps (30/60). 프레임 격자가 바뀌므로 길이를 다시 맞춘다

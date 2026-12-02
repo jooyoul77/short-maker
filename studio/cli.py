@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -285,30 +286,113 @@ def cmd_image(a) -> int:
     return 0
 
 
-def cmd_clip(a) -> int:
-    from studio.pipeline import i2v
-    from studio.core import project as proj
-    p0 = proj.load(a.kit)
+def _clip_ids(a, p0) -> list[str] | None:
     if getattr(a, "all_stills", False):  # 정지컷(still) 씬만 순차 I2V — "모든 씬 I2V 일괄 생성"
         ids = []
         for c in p0["clips"]:
             if c["kind"] == "still" and c["scene_id"] not in ids:
                 ids.append(c["scene_id"])
-        if not ids:
-            print("정지컷이 없습니다. 모든 씬이 이미 영상입니다.")
-            return 0
+        return ids
+    return [a.scene] if a.scene else [s["id"] for s in p0["scenes"]]
+
+
+def _clip_plan(a, p0, ids, up, ch) -> None:
+    """--plan: ComfyUI·GPU·파일 생성 없이 chain 매핑과 업스케일 설정만 출력한다."""
+    from studio.pipeline import upscale
+    from studio.core.paths import KitPaths
+    kp = KitPaths(a.kit)
+    tw, th = upscale.parse_target(up["target"] or f"{p0['meta']['width']}x{p0['meta']['height']}")
+    if up["enabled"]:
+        st = upscale.model_status(up["model"])
+        dec, why = upscale.decide_engine(up["engine"], st["found"], st["comfy_ok"])
+        where = f"모델 {'O(' + (st['path'] or 'ComfyUI 목록') + ')' if st['found'] else 'X'} · ComfyUI {'O' if st['comfy_ok'] else 'X(연결 실패)'}"
+        up_s = f"on(engine={up['engine']}→{dec}, model={up['model']}, target={tw}x{th}, when={up['when']})"
+        print(f"[plan] kit={a.kit} chain={'on(scenes: ' + (','.join(ch['scenes']) or 'all') + ')' if ch['enabled'] else 'off'} upscale={up_s}")
+        print(f"[plan] esrgan 가능: {where} -> {why}")
     else:
-        ids = [a.scene] if a.scene else [s["id"] for s in p0["scenes"]]
+        print(f"[plan] kit={a.kit} chain={'on(scenes: ' + (','.join(ch['scenes']) or 'all') + ')' if ch['enabled'] else 'off'} upscale=off")
+    order = [c["scene_id"] for c in p0["clips"]]
+    kinds = {c["scene_id"]: c["kind"] for c in p0["clips"]}
+    n_chain = 0
+    for sid in ids:
+        i = order.index(sid) if sid in order else 0
+        prev = order[i - 1] if i > 0 else None
+        scope = ch["enabled"] and (not ch["scenes"] or sid in ch["scenes"])
+        if not scope or prev is None:
+            why = "자체 이미지 (chain 꺼짐)" if not ch["enabled"] else ("자체 이미지 (첫 컷)" if prev is None else "자체 이미지 (chain 대상 아님)")
+            print(f"[plan] {sid} 입력={why}")
+        elif prev in ids or (kinds.get(prev) == "video" and kp.scene_clip(prev).exists()):
+            n_chain += 1
+            print(f"[plan] {sid} 입력=chain:from_{prev} ({prev} 생성 후 output/{a.kit}/i2v/chain/from_{prev}.png 로 만든다)")
+        else:
+            print(f"[plan] {sid} 입력=자체 이미지 (chain 대상이지만 앞 클립 {prev} 이 still)")
+    n_up = sum(1 for c in p0["clips"] if c["scene_id"] in ids) if up["enabled"] else 0
+    print(f"[plan] 요약: 대상 {len(ids)}씬, chain 입력 {n_chain}씬, 업스케일 대상 {n_up}클립")
+
+
+def cmd_clip(a) -> int:
+    from studio.pipeline import i2v, upscale
+    from studio.core import project as proj
+    from studio.core.paths import KitPaths
+    p0 = proj.load(a.kit)
+    ids = _clip_ids(a, p0)
+    if getattr(a, "all_stills", False) and not ids:
+        print("정지컷이 없습니다. 모든 씬이 이미 영상입니다.")
+        return 0
+    up = upscale.settings(p0, a.upscale_engine, a.upscale_model, a.upscale)
+    ch = upscale.chain_settings(p0, a.chain, a.chain_scenes.split(",") if a.chain_scenes else None)
+    if getattr(a, "plan", False):
+        _clip_plan(a, p0, ids, up, ch)
+        return 0
     from studio.pipeline import interp
     use_rife = getattr(a, "rife", None)
     if use_rife is None:
         use_rife = interp.settings(p0).get("enabled", False)
-    done, failed = [], []
+    kp = KitPaths(a.kit)
+    order = [c["scene_id"] for c in p0["clips"]]
+    chain_dir = kp.i2v / "chain"
+    if ch["enabled"]:
+        print("[chain] 주의: 앞 컷 마지막 프레임을 그대로 쓰므로 그 프레임이 흐리면 오염이 전파되고, 여러 컷을 잇으면 드리프트가 생깁니다. "
+              "같은 공간·같은 피사체인 컷에만 --chain-scenes 로 거는 것을 권장합니다.", flush=True)
+    done, failed, fresh = [], [], set()
     for n, sid in enumerate(ids, 1):
         print(f"[{n}/{len(ids)}] {sid} I2V 생성 중...", flush=True)
         print(f"@@PROGRESS {(n - 1) / len(ids):.3f}", flush=True)
         try:
-            print("생성:", i2v.generate(a.kit, sid, a.width, a.height, a.length, a.strength), flush=True)
+            chain_img = None
+            i = order.index(sid) if sid in order else 0
+            prev = order[i - 1] if i > 0 else None
+            if ch["enabled"] and prev and (not ch["scenes"] or sid in ch["scenes"]):
+                pc = next((c for c in proj.load(a.kit)["clips"] if c["scene_id"] == prev), None)
+                pf = kp.scene_clip(prev)
+                if not pc or pc["kind"] != "video" or not pf.exists():
+                    print(f"[chain] {sid}: 앞 클립이 still 이라 건너뜀", flush=True)
+                else:
+                    fr = chain_dir / f"from_{prev}.png"
+                    try:
+                        if prev not in fresh:    # 이번 실행에서 prev 를 만들었다면 업스케일 전 프레임이 이미 있다. 아니면 기존 클립에서 뽑는다
+                            upscale.last_frame(KitPaths.rel(pf), KitPaths.rel(fr))
+                        chain_img = KitPaths.rel(fr)
+                        print(f"[chain] {sid} ← {chain_img}", flush=True)
+                    except Exception as e:
+                        print(f"[chain] {sid}: 마지막 프레임 사용 불가({e}) -> 자체 이미지", flush=True)
+            print("생성:", i2v.generate(a.kit, sid, a.width, a.height, a.length, a.strength, image=chain_img), flush=True)
+            upscale.invalidate(a.kit, sid)          # 새 클립이므로 옛 업스케일 태그 무효화
+            if ch["enabled"]:                       # 다음 컷용 마지막 프레임: 업스케일·보간 '전' 결과에서 뽑는다
+                try:
+                    fr = chain_dir / f"from_{sid}.png"
+                    fr.unlink(missing_ok=True)
+                    upscale.last_frame(KitPaths.rel(kp.scene_clip(sid)), KitPaths.rel(fr))
+                    fresh.add(sid)
+                except Exception as e:
+                    print(f"[chain] {sid}: 마지막 프레임 추출 실패({e})", flush=True)
+            if up["enabled"]:
+                try:
+                    r = upscale.run(a.kit, [sid], up["engine"], up["model"], up["target"], log=lambda m: print(m, flush=True))
+                    for s_, why in r["failed"]:
+                        print(f"  [upscale] {s_} 실패(원본 유지): {why}", flush=True)
+                except Exception as e:             # 업스케일 실패가 I2V 전체를 막지 않는다
+                    print(f"  [경고] 업스케일 실패(원본 유지): {type(e).__name__}: {e}", flush=True)
             if use_rife:
                 r = interp.run(a.kit, [sid], log=lambda m: print(m, flush=True))
                 if r["skipped"] and not r["done"]:
@@ -323,6 +407,70 @@ def cmd_clip(a) -> int:
     if getattr(a, "all_stills", False):
         print(f"일괄 I2V 완료: 성공 {len(done)} ({', '.join(done) or '-'}), 실패 {len(failed)} ({', '.join(failed) or '-'})")
     return 2 if failed else 0
+
+
+def cmd_upscale(a) -> int:
+    from studio.pipeline import upscale
+    if a.selftest:
+        return upscale.selftest()
+    log = lambda m: print(m, flush=True)
+    if a.ensure_model:
+        path = upscale.ensure_model(a.model, a.comfy_dir, not a.no_download, log)
+        if not path:
+            return 1
+        sz = os.path.getsize(path)
+        sha = upscale._sha256(Path(path))
+        print(f"모델 OK: {path} size={sz} sha256={sha}")
+        return 0
+    if a.file:
+        if not a.out:
+            print("[오류] --file 에는 --out 이 필요합니다"); return 2
+    elif not a.kit:
+        print("[오류] --kit 또는 --file 이 필요합니다"); return 2
+    scenes = a.scene.split(",") if a.scene else None
+    try:
+        if a.dry_run:
+            return _upscale_dry(a, scenes)
+        r = upscale.run(a.kit, scenes, a.engine, a.model, a.target, a.max_frames, a.force, not a.no_download,
+                        a.keep_frames, a.file, a.out, log, a.comfy_dir)
+    except upscale.UpscaleError as e:
+        print("[오류]", e); return 2
+    except Exception as e:
+        print(f"[오류] {type(e).__name__}: {e}"); return 2
+    for sid, why in r["skipped"]:
+        print(f"  건너뜀 {sid}: {why}")
+    for sid, why in r["failed"]:
+        print(f"  실패 {sid}: {why}")
+    print(f"업스케일 완료: {', '.join(r['done']) or '-'} ({r['seconds']:.1f}s) 엔진 {r['engine']} 목표 {r['target']} 실패 {len(r['failed'])}개")
+    return 1 if r["failed"] else 0
+
+
+def _upscale_dry(a, scenes) -> int:
+    """--dry-run: 모델/폴더/ComfyUI/대상 클립/예상 프레임/엔진 결정만 출력. 아무것도 쓰지 않는다."""
+    from studio.pipeline import upscale, ffmpeg as ff
+    from studio.core import project as proj
+    p = proj.load(a.kit) if a.kit else None
+    tw, th = upscale.parse_target(a.target or (f"{p['meta']['width']}x{p['meta']['height']}" if p else None))
+    st = upscale.model_status(a.model, a.comfy_dir)
+    print(f"[dry-run] 모델 {a.model}: {'있음(' + str(st['path'] or 'ComfyUI 목록') + ')' if st['found'] else '없음'}"
+          + (f" size={os.path.getsize(st['path'])}" if st["path"] else ""))
+    print(f"[dry-run] ComfyUI 폴더: {st['dir'] or '못 찾음'} · 연결: {'O' if st['comfy_ok'] else 'X'} {st['error'] or ''}")
+    targets = upscale._targets(a.kit, scenes) if a.kit else []
+    total = 0
+    for sid, src in targets:
+        try:
+            vi = ff.probe_video(src)
+            fr = int(round(vi["duration"] * upscale.fps_of(vi["r_frame_rate"])))
+            tag = upscale.read_tag(upscale.tag_path(src))
+            note = "태그 있음(건너뜀)" if tag and not a.force else ""
+            print(f"[dry-run] {sid}: {vi['width']}x{vi['height']} {vi['r_frame_rate']} 약 {fr}프레임 -> {tw}x{th} {note}")
+            total += fr
+        except Exception as e:
+            print(f"[dry-run] {sid}: 조사 실패 {type(e).__name__}: {e}")
+    dec, why = upscale.decide_engine(a.engine, st["found"], st["comfy_ok"], total, a.max_frames)
+    print(f"[dry-run] 대상 클립 {len(targets)}개, 예상 프레임 합계 {total}")
+    print(f"[dry-run] 최종 엔진 결정: {dec} — {why}")
+    return 0
 
 
 def cmd_interp(a) -> int:
@@ -558,7 +706,31 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--all-stills", action="store_true", help="정지컷(still) 씬 전부를 순차 I2V (GPU)")
     p.add_argument("--rife", dest="rife", action="store_true", default=None, help="생성 직후 RIFE 보간 (기본: project.json export.interp.enabled)")
     p.add_argument("--no-rife", dest="rife", action="store_false")
+    p.add_argument("--upscale", dest="upscale", action="store_true", default=None, help="I2V 직후 화질 업스케일 (기본: project.json export.upscale.enabled)")
+    p.add_argument("--no-upscale", dest="upscale", action="store_false")
+    p.add_argument("--upscale-engine", choices=["auto", "esrgan", "ffmpeg"], default=None)
+    p.add_argument("--upscale-model", default=None)
+    p.add_argument("--chain", dest="chain", action="store_true", default=None, help="앞 컷의 마지막 프레임을 다음 컷 입력으로 (기본 꺼짐)")
+    p.add_argument("--no-chain", dest="chain", action="store_false")
+    p.add_argument("--chain-scenes", default=None, help="쉼표로 구분한 씬 ID — 이 씬들만 chain 입력 사용")
+    p.add_argument("--plan", action="store_true", help="ComfyUI·GPU·파일 생성 없이 계획만 출력")
     p.set_defaults(fn=cmd_clip)
+
+    p = sub.add_parser("upscale", help="I2V 클립 화질 업스케일 (4x-UltraSharp / ffmpeg 폴백)"); p.add_argument("--kit", default=None)
+    p.add_argument("--scene", default=None, help="쉼표로 구분한 씬 ID (생략=모든 I2V 클립)")
+    p.add_argument("--engine", choices=["auto", "esrgan", "ffmpeg"], default="auto")
+    p.add_argument("--model", default="4x-UltraSharp.pth")
+    p.add_argument("--target", default=None, help="예: 1080x1920 (기본: project meta)")
+    p.add_argument("--max-frames", type=int, default=400)
+    p.add_argument("--force", action="store_true")
+    p.add_argument("--no-download", action="store_true")
+    p.add_argument("--keep-frames", action="store_true")
+    p.add_argument("--comfy-dir", default=None)
+    p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--ensure-model", action="store_true")
+    p.add_argument("--selftest", action="store_true")
+    p.add_argument("--file", default=None, help="단독 테스트용 입력 mp4"); p.add_argument("--out", default=None)
+    p.set_defaults(fn=cmd_upscale)
 
     p = sub.add_parser("interp", help="I2V 클립 프레임 보간 (RIFE, 24→60fps)"); kit(p)
     p.add_argument("--scene", default=None, help="쉼표로 구분한 씬 ID (생략=모든 I2V 클립)")

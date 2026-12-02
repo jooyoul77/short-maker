@@ -148,6 +148,9 @@ def validate_order(o: dict) -> dict:
     o.setdefault("gpu", True)
     o.setdefault("rife", True)
     o["v4"] = bool(o.get("v4", False))
+    o.setdefault("upscale", False)
+    o.setdefault("chain_last_frame", False)
+    o.setdefault("upscale_engine", None)
     name = str(o.get("output_name") or o["kit"])
     if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
         raise ValueError("output_name 은 영문·숫자·-·_ 만 쓸 수 있습니다.")
@@ -242,13 +245,26 @@ class Runner:
             if self.kit != "mop":
                 self.demote_sample_clips()
             p = proj.load(self.kit)
+            did_clip = False
             if any(c["kind"] == "still" for c in p["clips"]):
                 ensure_comfy(self.fh)
-                self.cli("clip", "--kit", self.kit, "--all-stills", "--no-rife")
+                clip_args = ["clip", "--kit", self.kit, "--all-stills", "--no-rife"]
+                if o.get("chain_last_frame"):
+                    clip_args.append("--chain")
+                if o.get("upscale"):
+                    clip_args += ["--upscale", "--upscale-engine", o.get("upscale_engine") or "auto"]
+                self.cli(*clip_args)
+                did_clip = True
             if o["rife"]:
                 ensure_comfy(self.fh)
                 # strict: RIFE 가 안 되면 잔상 있는 ffmpeg 보간으로 몰래 대체하지 않고 실패 처리한다
                 self.cli("interp", "--kit", self.kit, "--strict")   # 이미 RIFE 로 보간된 클립은 건너뜀
+            if o.get("upscale") and not did_clip:
+                # 이미 video 클립만 있는 킷: 태그 덕분에 이미 업스케일된 클립은 건너뛴다. 실패해도 주문을 실패시키지 않는다
+                try:
+                    self.cli("upscale", "--kit", self.kit, "--engine", o.get("upscale_engine") or "auto")
+                except Exception as e:
+                    log(f"[경고] 업스케일 실패(원본 클립 유지, 주문은 계속): {e}", self.fh)
 
         # 4) tts → align → proxy → build → render (+cover)
         self.cli("all", "--kit", self.kit, "--cover", o.get("cover_title") or o.get("title") or "")

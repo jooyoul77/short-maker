@@ -1,0 +1,26 @@
+{
+  "_comment": "화질 업스케일(4x-UltraSharp, 모델·ComfyUI 없으면 ffmpeg lanczos 폴백) + RIFE 보간 + 최종 30fps. clip/upscale 단계에서 클립을 먼저 키운 뒤 RIFE 로 넘긴다.",
+  "export": {
+    "preset": "export_quality_30fps",
+    "crf": 18,
+    "encoder_preset": "medium",
+    "audio_bitrate": "192k",
+    "loudnorm": "I=-14:TP=-1.5:LRA=11",
+    "interp": {
+      "enabled": true,
+      "engine": "rife",
+      "model": "rife426.pth",
+      "clip_fps": 60
+    },
+    "upscale": {
+      "enabled": true,
+      "engine": "auto",
+      "model": "4x-UltraSharp.pth",
+      "target": null,
+      "when": "before_rife"
+    }
+  },
+  "meta": {
+    "fps": 30
+  }
+}

@@ -24,7 +24,8 @@ class I2VError(RuntimeError):
 
 
 def generate(kit: str, scene_id: str, width: int = 704, height: int = 1248, length: int | None = None,
-             strength: float = 1.0, log=print) -> str:
+             strength: float = 1.0, log=print, image: str | None = None) -> str:
+    image_override = image
     t0 = time.time()
     for f in (SCRIPT, WORKFLOW):
         if not f.exists():
@@ -38,6 +39,8 @@ def generate(kit: str, scene_id: str, width: int = 704, height: int = 1248, leng
     if not image:
         clip = next((c for c in project["clips"] if c["scene_id"] == scene_id and c["kind"] == "still"), None)
         image = clip["src"] if clip else None
+    if image_override:      # 컷 연속성(chain): 앞 컷의 마지막 프레임을 입력으로. scene["image"](FLUX 원본)는 건드리지 않는다
+        image = image_override
     if not image or not (ROOT / image).exists():
         # 이미 I2V 로 바뀐 씬(클립이 video)은 정지 이미지가 클립에 없다 -> 씬 이미지(FLUX 결과)를 마지막 수단으로 쓴다
         alt = kp.scene_image(scene_id)
