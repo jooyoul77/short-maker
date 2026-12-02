@@ -1,7 +1,7 @@
 @echo off
-rem restart worker window so new code + --bridge take effect (kills old watcher windows, starts 18_watch_drive.bat)
+rem restart the hidden worker (new code) via the scheduled task
 cd /d "%~dp0"
-taskkill /F /T /FI "WINDOWTITLE eq shorts-queue watcher*" >nul 2>&1
-timeout /t 3 /nobreak >nul
-start "shorts-queue watcher" /min cmd /c "%~dp018_watch_drive.bat"
+call "%~dp027_stop_worker.bat"
+ping -n 4 127.0.0.1 >nul
+start "" wscript.exe //B //Nologo "%~dp0shorts_worker_hidden.vbs"
 echo restarted > restart_worker.log

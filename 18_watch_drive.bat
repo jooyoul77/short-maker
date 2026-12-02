@@ -1,18 +1,4 @@
 @echo off
-setlocal
+rem double-click = start the worker hidden (no terminal window). Log: output\worker\worker.log
 cd /d "%~dp0"
-title shorts-queue watcher
-set PYTHONUTF8=1
-set PYTHONIOENCODING=utf-8
-set HF_HOME=D:\ai-cache\hf
-set PY=studio\.venv\Scripts\python.exe
-if not exist "%PY%" (
-  echo [ERROR] %PY% not found. Run setup.bat first.
-  pause
-  exit /b 1
-)
-echo Watching Drive queue (orders + claude_task_*.txt, bridge ON). Close this window to stop.
-:loop
-"%PY%" -m studio.worker --bridge %*
-timeout /t 15 /nobreak >nul
-goto loop
+start "" wscript.exe //B //Nologo "%~dp0shorts_worker_hidden.vbs"

@@ -51,6 +51,7 @@ from pathlib import Path
 
 from studio.core.paths import ROOT, KitPaths, check_kit_name
 
+NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)   # 윈도우: 자식 프로세스가 콘솔 창을 띄우지 않게 한다
 COMFY_URL = "http://127.0.0.1:8188"
 COMFY_BAT = ROOT / "5_start_comfyui.bat"
 DEFAULT_POLL = 30
@@ -121,8 +122,10 @@ def ensure_comfy(fh, wait: int = 420) -> None:
     if not COMFY_BAT.exists():
         raise RuntimeError(f"ComfyUI 가 꺼져 있고 {COMFY_BAT.name} 도 없습니다.")
     log("ComfyUI 가 꺼져 있어 자동으로 켭니다 (5_start_comfyui.bat)", fh)
-    flags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
-    subprocess.Popen(["cmd", "/c", str(COMFY_BAT)], cwd=str(ROOT), creationflags=flags)
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    cf = open(LOG_DIR / "comfyui.log", "ab")           # 창이 없으니 ComfyUI 출력은 파일로 남긴다
+    subprocess.Popen(["cmd", "/c", str(COMFY_BAT)], cwd=str(ROOT), creationflags=NOWIN, stdin=subprocess.DEVNULL,
+                     stdout=cf, stderr=subprocess.STDOUT)
     t0 = time.time()
     while time.time() - t0 < wait:
         time.sleep(5)
@@ -163,7 +166,7 @@ class Runner:
         cmd = [sys.executable, "-m", "studio.cli", *args]
         log("$ " + " ".join(cmd[2:]), self.fh)
         p = subprocess.Popen(cmd, cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                             text=True, encoding="utf-8", errors="replace", env=self.env)
+                             text=True, encoding="utf-8", errors="replace", env=self.env, creationflags=NOWIN)
         tail = []
         t0 = time.time()
         for line in p.stdout:
@@ -261,7 +264,7 @@ class Runner:
             f30 = kp.out / "final_30fps.mp4"
             subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(kp.final), "-vf", "fps=30",
                             "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
-                            "-c:a", "copy", str(f30)], check=True)
+                            "-c:a", "copy", str(f30)], check=True, creationflags=NOWIN)
             files["final30"] = (f30, f"{name}_final_30fps.mp4")
         return {k: (str(src), dst) for k, (src, dst) in files.items() if src.exists()} | extra
 
@@ -341,7 +344,7 @@ CLAUDE_DEFAULT_ARGS = ["--allowedTools", "Bash,Read,Write,Edit,Glob,Grep", "--pe
 
 
 def _git(*args: str, fh=None) -> int:
-    r = subprocess.run(["git", *args], cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace")
+    r = subprocess.run(["git", *args], cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=NOWIN)
     out = (r.stdout + r.stderr).strip()
     if out and fh:
         fh.write("  " + out.replace("\n", "\n  ") + "\n"); fh.flush()
@@ -353,7 +356,7 @@ def snapshot(task_name: str, fh) -> bool:
     log("(1) git 스냅샷 커밋", fh)
     if _git("add", "-A", "--", ".", ":(exclude)kits", fh=fh) != 0:
         return False
-    if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=str(ROOT)).returncode == 0:
+    if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=str(ROOT), creationflags=NOWIN).returncode == 0:
         log("    변경 없음 - 스냅샷 생략", fh)
         return True
     rc = _git("commit", "-m", f"snapshot: before claude task {task_name}", "-m", "자동 스냅샷(워커 브리지)", fh=fh)
@@ -405,7 +408,7 @@ def process_task(q: Path, f: Path, fh) -> bool:
             raise RuntimeError("git 스냅샷 실패 - 안전을 위해 실행하지 않습니다.")
         log("(2) claude -p 실행", fh)
         r = subprocess.run(claude_cmd(text), cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=CLAUDE_TIMEOUT, env=dict(os.environ, PYTHONUTF8="1"))
+                           errors="replace", timeout=CLAUDE_TIMEOUT, env=dict(os.environ, PYTHONUTF8="1"), creationflags=NOWIN)
         res_log.write_text(f"[{now()}] task {name} (코드 {r.returncode}, {time.time() - t0:.0f}s)\n\n"
                            f"---- stdout ----\n{r.stdout}\n---- stderr ----\n{r.stderr}\n", encoding="utf-8")
         if r.returncode != 0:
@@ -436,6 +439,29 @@ def stable_tasks(q: Path, seen: dict, skip: set) -> list[Path]:
     return ready
 
 
+_LOCK_FH = None
+
+
+def acquire_lock() -> bool:
+    """워커 중복 실행 방지 (스케줄러·수동 실행이 겹쳐도 하나만). 프로세스가 끝나면 OS 가 자동 해제."""
+    global _LOCK_FH
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    fh = open(LOG_DIR / "worker.lock", "a+")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            fh.seek(0)
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        fh.close()
+        return False
+    _LOCK_FH = fh
+    return True
+
+
 def main(argv=None) -> int:
     try:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -455,6 +481,9 @@ def main(argv=None) -> int:
             ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
         except Exception:
             pass
+    if not a.once and not acquire_lock():
+        print("이미 워커가 실행 중입니다 (output/worker/worker.lock). 종료합니다.")
+        return 3
     q = find_queue(a.queue)
     if not q:
         print("[오류] shorts-queue 폴더를 찾지 못했습니다. --queue 로 지정하거나 SHORTS_QUEUE 환경변수를 설정하세요.")
