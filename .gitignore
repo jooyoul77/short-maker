@@ -12,3 +12,9 @@ __pycache__/
 *.bak
 tools/*.json
 # kits/<kit>/project.json 은 편집의 단일 진실이므로 커밋한다
+# 비밀·로컬 DB (Phase 8)
+.env
+studio/.env
+*.db
+data/
+output/radar/

@@ -15,11 +15,14 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
+from studio.env import load_env
 from studio.core import project as proj
 from studio.core import timeline
 from studio.core.paths import ROOT, KitPaths, check_kit_name
 from studio.pipeline import ffmpeg as ff
 from studio.server.jobs import ACTIVE, BusyError, JobManager
+
+load_env()
 
 WEB = Path(__file__).resolve().parents[1] / "web"
 # 스펙 §9 는 assets|output|input 만 허용한다. 이 프로젝트의 BGM 은 루트의 bgm/ 에 있어 하나만 더한다.

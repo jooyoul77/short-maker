@@ -590,6 +590,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv=None) -> int:
+    from studio.env import load_env
+    load_env()
     try:
         sys.stdout.reconfigure(encoding="utf-8")  # Windows cp949 콘솔에서도 한글 출력
     except Exception:

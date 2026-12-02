@@ -239,6 +239,8 @@ class Runner:
                 else:
                     self.cli("image", "--kit", self.kit)  # auto: 지금은 all 과 동일(기존 이미지는 덮어쓰지 않음)
             from studio.core import project as proj
+            if self.kit != "mop":
+                self.demote_sample_clips()
             p = proj.load(self.kit)
             if any(c["kind"] == "still" for c in p["clips"]):
                 ensure_comfy(self.fh)
@@ -251,6 +253,30 @@ class Runner:
         # 4) tts → align → proxy → build → render (+cover)
         self.cli("all", "--kit", self.kit, "--cover", o.get("cover_title") or o.get("title") or "")
         return self.collect()
+
+    def demote_sample_clips(self) -> None:
+        """이미 만들어진 새 킷의 s01 이 input/ 샘플 영상(mop)을 쓰고 있으면 still(FLUX 이미지)로 되돌려 I2V 가 새로 만들게 한다."""
+        from studio.core import project as proj
+        from studio.core.paths import KitPaths
+        pj = proj.load(self.kit)
+        changed = []
+        for c in pj["clips"]:
+            if c["kind"] != "video" or not str(c.get("src", "")).replace("\\", "/").startswith("input/"):
+                continue
+            sc = next((x for x in pj["scenes"] if x["id"] == c["scene_id"]), None)
+            img = (sc or {}).get("image")
+            if not img or not (ROOT / img).exists():
+                alt = KitPaths(self.kit).scene_image(c["scene_id"])
+                img = KitPaths.rel(alt) if alt.exists() else None
+            if not img:
+                continue   # 이미지가 아직 없으면 건드리지 않는다 (image 단계가 먼저 돌아야 함)
+            c.update({"kind": "still", "src": img, "in": 0.0, "freeze_tail": 0.0})
+            if sc is not None:
+                sc["image"] = img
+            changed.append(c["scene_id"])
+        if changed:
+            proj.save(self.kit, pj)
+            log(f"샘플 영상 재사용 컷을 still 로 되돌림(I2V 로 새로 생성): {', '.join(changed)}", self.fh)
 
     def collect(self) -> dict:
         kp, name = self.kp, self.o["output_name"]
@@ -293,7 +319,10 @@ def process(q: Path, order_file: Path, fh) -> bool:
         for k, (src, dst) in res.items():
             copy_atomic(Path(src), outdir / dst)
             log(f"복사: rendered\\{dst}", fh)
-        copy_atomic(proc, outdir / f"{order['output_name']}_order.json")
+        try:
+            copy_atomic(proc, outdir / f"{order['output_name']}_order.json")
+        except OSError:   # 다른 프로세스가 processing 파일을 치웠어도 결과 자체는 성공 처리
+            (outdir / f"{order['output_name']}_order.json").write_text(json.dumps(order, ensure_ascii=False, indent=2), encoding="utf-8")
         proc.unlink(missing_ok=True)
         log(f"=== 완료: {name} ({time.time() - t0:.0f}s) ===", fh)
         return True
@@ -339,6 +368,7 @@ def stable_orders(q: Path, seen: dict) -> list[Path]:
 BRIDGE_STATE = LOG_DIR / "bridge_seen.json"
 TASK_MAX_BYTES = 64 * 1024
 CLAUDE_TIMEOUT = 4 * 3600
+QUEUE_TOKEN_FILE = Path("claude-oauth-token.txt")  # process_task 에서 shorts-queue 루트 기준으로 갱신
 # 무인 실행 권한: 필요한 도구만 허용 (바꾸려면 환경변수 CLAUDE_BRIDGE_ARGS 에 claude 인자를 통째로 지정)
 CLAUDE_DEFAULT_ARGS = ["--allowedTools", "Bash,Read,Write,Edit,Glob,Grep", "--permission-mode", "acceptEdits"]
 
@@ -384,8 +414,60 @@ def claude_cmd(prompt: str) -> list[str]:
     return [exe, "-p", prompt, *(shlex.split(extra) if extra else CLAUDE_DEFAULT_ARGS)]
 
 
+def claude_env() -> dict:
+    """claude 서브프로세스용 환경. 스케줄러/숨김 실행에서 비어 있을 수 있는 사용자 프로필 변수를 채운다.
+    진단 결과(2026-12-03): 스케줄러 환경도 대화형과 USERPROFILE/APPDATA 가 동일했다 -> 'Not logged in' 의 원인은
+    환경변수가 아니라 ~/.claude/.credentials.json 의 OAuth 토큰 만료·무효화(로그인 필요)였다.
+    장기 토큰(claude setup-token)을 CLAUDE_CODE_OAUTH_TOKEN 환경변수 또는 shorts-queue\\claude-oauth-token.txt 로 주면
+    갱신 경합 없이 무인 실행이 가능하다 (토큰 값은 로그에 절대 출력하지 않는다)."""
+    env = dict(os.environ, PYTHONUTF8="1")
+    prof = env.get("USERPROFILE") or str(Path.home())
+    env.setdefault("USERPROFILE", prof)
+    env.setdefault("HOME", prof)
+    if os.name == "nt":
+        drv, rest = os.path.splitdrive(prof)
+        env.setdefault("HOMEDRIVE", drv)
+        env.setdefault("HOMEPATH", rest)
+        env.setdefault("APPDATA", str(Path(prof) / "AppData" / "Roaming"))
+        env.setdefault("LOCALAPPDATA", str(Path(prof) / "AppData" / "Local"))
+    local_bin = str(Path(prof) / ".local" / "bin")
+    if local_bin.lower() not in env.get("PATH", "").lower():
+        env["PATH"] = env.get("PATH", "") + os.pathsep + local_bin
+    if not env.get("CLAUDE_CODE_OAUTH_TOKEN") and QUEUE_TOKEN_FILE.exists():
+        tok = QUEUE_TOKEN_FILE.read_text(encoding="utf-8-sig").strip()
+        if tok:
+            env["CLAUDE_CODE_OAUTH_TOKEN"] = tok
+    return env
+
+
+def claude_logged_in(fh) -> bool:
+    """실행 전 `claude auth status` 로 로그인 여부 확인. 아니면 task 를 소비하지 않고 대기한다."""
+    try:
+        r = subprocess.run([claude_cmd("x")[0], "auth", "status"], capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=60, env=claude_env(), creationflags=NOWIN, cwd=str(ROOT))
+        out = (r.stdout or "") + (r.stderr or "")
+        ok = '"loggedIn": true' in out.replace("  ", " ") or '"loggedIn":true' in out.replace(" ", "")
+        if os.environ.get("CLAUDE_CODE_OAUTH_TOKEN") or claude_env().get("CLAUDE_CODE_OAUTH_TOKEN"):
+            ok = ok or r.returncode == 0
+        return ok
+    except Exception as e:
+        log(f"[claude] auth status 확인 실패: {e}", fh)
+        return False
+
+
+_AUTH_WARN_AT = 0.0
+
+
 def process_task(q: Path, f: Path, fh) -> bool:
+    global _AUTH_WARN_AT, QUEUE_TOKEN_FILE
+    QUEUE_TOKEN_FILE = q / "claude-oauth-token.txt"
     name = f.stem
+    if not claude_logged_in(fh):
+        if time.time() - _AUTH_WARN_AT > 600:  # 10분에 한 번만 로그
+            _AUTH_WARN_AT = time.time()
+            log(f"[claude] 로그인 필요 - task 대기: {name}. 터미널에서 `claude` 실행 후 /login 하세요 "
+                f"(또는 `claude setup-token` 토큰을 shorts-queue\\claude-oauth-token.txt 에 저장). 로그인되면 자동 실행됩니다.", fh)
+        return False
     done = q / "done"
     done.mkdir(exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -408,7 +490,7 @@ def process_task(q: Path, f: Path, fh) -> bool:
             raise RuntimeError("git 스냅샷 실패 - 안전을 위해 실행하지 않습니다.")
         log("(2) claude -p 실행", fh)
         r = subprocess.run(claude_cmd(text), cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=CLAUDE_TIMEOUT, env=dict(os.environ, PYTHONUTF8="1"), creationflags=NOWIN)
+                           errors="replace", timeout=CLAUDE_TIMEOUT, env=claude_env(), creationflags=NOWIN)
         res_log.write_text(f"[{now()}] task {name} (코드 {r.returncode}, {time.time() - t0:.0f}s)\n\n"
                            f"---- stdout ----\n{r.stdout}\n---- stderr ----\n{r.stderr}\n", encoding="utf-8")
         if r.returncode != 0:

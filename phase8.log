@@ -1,0 +1,27 @@
+=== phase8 === 
+원본: google-keys-2026-12-03.env  ->  D:\shorts-maker\studio\.env
+원본 키 이름: GEMINI_API_KEY, YOUTUBE_API_KEY
+  YOUTUBE_API_KEY: 있음 AIza****5lgg
+  GEMINI_API_KEY: 있음 AQ.A****kyzg
+DB 초기화: D:\shorts-maker\data\viral_radar.db
+[PASS] ① init_db
+[PASS] ② upsert 2회 -> 1건·값 갱신·빈 값 유지
+[PASS] ③ top_videos 정렬 ['v1', 'v2']
+[PASS] ③ keyword 필터
+[PASS] ④ 채널 upsert(공식 유지)
+[PASS] ⑤ log_search
+[PASS] ⑥ backup 복사본 viral_radar_20261203-010815.db
+[PASS] ⑥ 폴더 없음 -> 예외 없이 문자열
+ALL PASS
+selftest rc=0 
+{
+  "videos": 0,
+  "channels": 0,
+  "searches": 0,
+  "db": "D:\\shorts-maker\\data\\viral_radar.db",
+  "size_kb": 44.0
+}
+YT True AIza****5lgg
+GEMINI True AQ.A****kyzg
+G:\내 드라이브\shorts-queue\backup\viral_radar_20261203-010815.db
+.gitignore:17:studio/.env	studio/.env

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 
@@ -157,21 +158,22 @@ def _seed(kit: str, sid: str) -> int:
     return int(hashlib.sha1(f"{kit}:{sid}".encode()).hexdigest()[:8], 16)
 
 
-def _default_source(index: int) -> Path | None:
+def _default_source(index: int, sample_video: bool = False) -> Path | None:
     """ComfyUI 없이도 끝까지 가도록 input/ 의 소재를 임시 클립으로 쓴다 (읽기만 한다).
 
-    영상은 짧아서(보통 4초) 긴 씬을 얼려서 채우면 어색하므로 첫 씬에만 쓰고,
-    나머지 씬은 사진(still)을 번갈아 쓴다. image/clip 단계를 돌리면 이 클립들이 교체된다.
+    sample_video=True(기존 mop 킷·SHORTS_SAMPLE_VIDEO=1)일 때만 첫 씬에 input/ 의 샘플 영상을 쓴다.
+    새 킷은 모든 씬이 still 이어야 `image`(FLUX) -> `clip --all-stills`(I2V) 가 s01 까지 그 상품 영상으로 새로 만든다
+    (예전엔 s01 이 mop 샘플 영상이라 'I2V 결과가 아님' 으로 건너뛰어졌다).
     """
     files = sorted(INPUT.glob("*"))
     vids = [f for f in files if f.suffix.lower() in VID_EXT]
     imgs = [f for f in files if f.suffix.lower() in IMG_EXT]
-    if index == 1 and vids:
+    if sample_video and index == 1 and vids:
         return vids[0]
     pool = imgs or vids
     if not pool:
         return None
-    return pool[(index - (2 if vids else 1)) % len(pool)]
+    return pool[(index - (2 if sample_video and vids else 1)) % len(pool)]
 
 
 def _pick_bgm(kp: KitPaths) -> Path | None:
@@ -237,7 +239,7 @@ def init_project(kit: str, script_path: Path | None, target_scenes: int, force: 
         narr.append({"id": nid, "scene_id": sid, "text": t, "voice": voice, "rate": "+8%",
                      "audio": KitPaths.rel(kp.narration_scene_wav(nid)), "start": 0.0, "duration": est})
         dur = timeline.snap(est, fps)
-        src = _default_source(i)
+        src = _default_source(i, sample_video=(kit == "mop" or os.environ.get("SHORTS_SAMPLE_VIDEO") == "1"))
         if src is not None:
             if src.suffix.lower() in VID_EXT:
                 length = probe_len(KitPaths.rel(src)) if probe_len else None
