@@ -1,0 +1,345 @@
+"""HTTP API (스펙 §9). host 는 127.0.0.1 고정 (studio/app.py)."""
+from __future__ import annotations
+
+import asyncio
+import json
+import mimetypes
+import os
+import re
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+
+from studio.core import project as proj
+from studio.core import timeline
+from studio.core.paths import ROOT, KitPaths, check_kit_name
+from studio.pipeline import ffmpeg as ff
+from studio.server.jobs import ACTIVE, BusyError, JobManager
+
+WEB = Path(__file__).resolve().parents[1] / "web"
+# 스펙 §9 는 assets|output|input 만 허용한다. 이 프로젝트의 BGM 은 루트의 bgm/ 에 있어 하나만 더한다.
+MEDIA_TOP = ("assets", "output", "input", "bgm")
+IMG_EXT = {".png", ".jpg", ".jpeg", ".webp"}
+VID_EXT = {".mp4", ".mov", ".webm", ".mkv"}
+_save_lock = threading.Lock()
+# Windows 는 레지스트리 설정에 따라 .js 를 text/plain 으로 내려 ES module 이 막힌다 -> 명시 등록
+mimetypes.add_type("application/javascript", ".js")
+mimetypes.add_type("text/css", ".css")
+mimetypes.add_type("video/mp4", ".mp4")
+mimetypes.add_type("audio/wav", ".wav")
+mimetypes.add_type("audio/mpeg", ".mp3")
+
+
+def safe_media(path: str) -> Path:
+    """경로 탈출 차단: 화이트리스트 최상위 폴더 + resolve() 후 그 폴더 하위인지 검사."""
+    rel = path.replace("\\", "/").lstrip("/")
+    top = rel.split("/", 1)[0]
+    if top not in MEDIA_TOP or "\x00" in rel:
+        raise HTTPException(404, "허용되지 않은 경로")
+    base = (ROOT / top).resolve()
+    p = (ROOT / rel).resolve()
+    if p != base and base not in p.parents:
+        raise HTTPException(404, "허용되지 않은 경로")
+    if not p.is_file():
+        raise HTTPException(404, "파일이 없습니다")
+    return p
+
+
+def _kit(kit: str) -> str:
+    try:
+        return check_kit_name(kit)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+def _load(kit: str) -> dict:
+    try:
+        return proj.load(_kit(kit))
+    except proj.ProjectError as e:
+        raise HTTPException(404, str(e))
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="short-maker studio", docs_url="/api/docs", openapi_url="/api/openapi.json")
+    jm = JobManager()
+    stale = jm.recover()
+    jm.start()
+    app.state.jobs = jm
+    app.state.recovered = stale
+
+    @app.middleware("http")
+    async def no_cache(request: Request, call_next):
+        resp = await call_next(request)
+        if not request.url.path.startswith("/media/"):
+            resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    # ------------------------------------------------------------ 화면
+    @app.get("/")
+    def index():
+        return FileResponse(WEB / "index.html", media_type="text/html")
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon():
+        from fastapi.responses import Response
+        return Response(status_code=204)
+
+    app.mount("/static", StaticFiles(directory=str(WEB)), name="static")
+
+    @app.get("/api/config")
+    def config():
+        """미리보기가 렌더와 같은 상수를 쓰도록 서버 값을 내려 준다."""
+        return {"zoom_per_sec": ff.ZOOM_PER_SEC, "gap": timeline.GAP, "max_freeze": timeline.MAX_FREEZE,
+                "recovered_jobs": app.state.recovered}
+
+    # ------------------------------------------------------------ 킷/프로젝트
+    @app.get("/api/kits")
+    def kits():
+        out = []
+        for d in sorted((ROOT / "kits").glob("*/project.json")):
+            try:
+                p = json.loads(d.read_text(encoding="utf-8"))
+                out.append({"kit": d.parent.name, "title": p["meta"].get("title", ""),
+                            "duration": p["meta"].get("duration", 0), "updated_at": p.get("updated_at"),
+                            "revision": p.get("revision", 0)})
+            except (json.JSONDecodeError, KeyError, OSError):
+                out.append({"kit": d.parent.name, "title": "(project.json 읽기 실패)", "duration": 0,
+                            "updated_at": None, "revision": 0})
+        return out
+
+    @app.post("/api/kits")
+    async def new_kit(request: Request):
+        body = await request.json()
+        kit = _kit(str(body.get("kit", "")))
+        if KitPaths(kit).project.exists():
+            raise HTTPException(409, f"이미 있는 킷입니다: {kit}")
+        script = body.get("script") or "script.json"
+        sp = (ROOT / script).resolve()
+        if ROOT not in sp.parents or not sp.exists():
+            raise HTTPException(400, f"대본 파일이 없습니다: {script}")
+        r = subprocess.run([sys.executable, "-m", "studio.cli", "init", "--kit", kit, "--from", str(sp)],
+                           cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           env=dict(os.environ, PYTHONUTF8="1"))
+        if r.returncode != 0:
+            raise HTTPException(500, (r.stdout + r.stderr)[-800:])
+        return {"kit": kit}
+
+    @app.get("/api/project")
+    def get_project(kit: str):
+        p = _load(kit)
+        errs, warns = proj.validate(p, kit)
+        return JSONResponse(p, headers={"X-Validation-Errors": str(len(errs)), "X-Validation-Warnings": str(len(warns))})
+
+    @app.put("/api/project")
+    async def put_project(request: Request):
+        body = await request.json()
+        kit = _kit(str(body.get("kit", "")))
+        new = body.get("project")
+        if not isinstance(new, dict):
+            raise HTTPException(400, "project 가 없습니다")
+        with _save_lock:
+            cur = _load(kit)
+            if int(body.get("revision", 0)) < int(cur.get("revision", 0)) and not body.get("force"):
+                return JSONResponse({"detail": "conflict", "project": cur}, status_code=409)
+            new["revision"] = cur.get("revision", 0)
+            timeline.normalize(new)
+            errs, warns = proj.validate(new, None)
+            if errs:
+                return JSONResponse({"detail": "invalid", "errors": errs, "warnings": warns}, status_code=422)
+            saved = proj.save(kit, new)
+        return {"revision": saved["revision"], "saved_at": saved["updated_at"],
+                "duration": saved["meta"]["duration"], "warnings": warns}
+
+    @app.get("/api/thumbs")
+    def thumbs(kit: str):
+        """씬 카드용 썸네일: 씬 이미지 > 정지컷 원본 > 프록시 jpg."""
+        p = _load(kit)
+        kp = KitPaths(kit)
+        out = {}
+        for s in p["scenes"]:
+            sid = s["id"]
+            cands = [s.get("image"), KitPaths.rel(kp.scene_image(sid))]
+            cands += [c["src"] for c in p["clips"] if c["scene_id"] == sid and c["kind"] == "still"]
+            cands.append(KitPaths.rel(kp.proxy / f"{sid}.jpg"))
+            out[sid] = next((c for c in cands if c and (ROOT / c).is_file()), None)
+        return out
+
+    # ------------------------------------------------------------ 업로드 (원본 바이트 그대로: 추가 의존성 없음)
+    @app.post("/api/upload")
+    async def upload(request: Request, kit: str, scene_id: str = "", name: str = "upload.png"):
+        _kit(kit)
+        ext = Path(name).suffix.lower()
+        if ext not in IMG_EXT | VID_EXT:
+            raise HTTPException(400, f"지원하지 않는 형식: {ext}")
+        safe = re.sub(r"[^A-Za-z0-9_.-]", "_", Path(name).stem)[:40] or "upload"
+        dest_dir = ROOT / "input"
+        dest_dir.mkdir(exist_ok=True)
+        dest = dest_dir / f"{kit}_{scene_id or 'x'}_{safe}{ext}"
+        data = await request.body()
+        if not data:
+            raise HTTPException(400, "빈 파일")
+        dest.write_bytes(data)
+        return {"path": KitPaths.rel(dest), "kind": "video" if ext in VID_EXT else "still", "bytes": len(data)}
+
+    # ------------------------------------------------------------ 미디어 (Range 지원: FileResponse)
+    @app.get("/media/{path:path}")
+    def media(path: str):
+        return FileResponse(safe_media(path), headers={"Cache-Control": "no-cache"})
+
+    @app.post("/api/frame")
+    async def frame(request: Request):
+        """영상의 한 프레임을 PNG 로 뽑는다 (우클릭 [정지컷으로])."""
+        body = await request.json()
+        kit = _kit(str(body.get("kit", "")))
+        src = safe_media(str(body.get("src", "")))
+        t = max(0.0, float(body.get("t", 0)))
+        cid = re.sub(r"[^A-Za-z0-9_]", "", str(body.get("clip_id", "x")))[:12] or "x"
+        out = KitPaths(kit).img / f"{cid}_still.png"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            ff.run_ffmpeg(["-ss", f"{t:.3f}", "-i", str(src), "-frames:v", "1", str(out)], cwd=ROOT)
+        except Exception as e:
+            raise HTTPException(500, str(e)[-400:])
+        return {"path": KitPaths.rel(out)}
+
+    @app.post("/api/open-folder")
+    async def open_folder(request: Request):
+        body = await request.json()
+        kp = KitPaths(_kit(str(body.get("kit", ""))))
+        target = kp.out if kp.out.exists() else ROOT
+        try:
+            if sys.platform == "win32":
+                if kp.final.exists():
+                    subprocess.Popen(["explorer", f"/select,{kp.final}"])
+                else:
+                    os.startfile(str(target))  # type: ignore[attr-defined]
+            else:
+                return {"ok": False, "path": str(target), "note": "Windows 가 아니라 폴더를 열지 않았습니다."}
+        except Exception as e:
+            raise HTTPException(500, str(e))
+        return {"ok": True, "path": str(target)}
+
+    # ------------------------------------------------------------ 작업
+    def _scene(p: dict, sid: str) -> dict:
+        s = next((x for x in p["scenes"] if x["id"] == sid), None)
+        if not s:
+            raise HTTPException(400, f"없는 씬: {sid}")
+        return s
+
+    def _apply_prompt(kit: str, sid: str, field: str, body: dict) -> None:
+        """요청에 prompt/seed 가 있으면 project.json 에 먼저 반영한다 (revision 증가)."""
+        with _save_lock:
+            p = proj.load(kit)
+            s = _scene(p, sid)
+            changed = False
+            if isinstance(body.get("prompt"), str) and body["prompt"].strip() and body["prompt"] != s[field]:
+                s[field] = body["prompt"].strip()
+                s["prompt_source"] = "human"
+                changed = True
+            if body.get("seed") not in (None, "") and int(body["seed"]) != s["seed"]:
+                s["seed"] = int(body["seed"])
+                changed = True
+            if changed:
+                proj.save(kit, p)
+
+    @app.post("/api/jobs/{kind}")
+    async def submit(kind: str, request: Request):
+        body = await request.json()
+        kit = _kit(str(body.get("kit", "")))
+        p = _load(kit)
+        label = ""
+        args: list[str]
+        if kind == "scene-image":
+            sid = str(body.get("scene_id", ""))
+            _scene(p, sid)
+            _apply_prompt(kit, sid, "prompt_image", body)
+            args, label = ["image", "--kit", kit, "--scene", sid], sid
+        elif kind == "scene-clip":
+            sid = str(body.get("scene_id", ""))
+            _scene(p, sid)
+            _apply_prompt(kit, sid, "prompt_i2v", body)
+            args = ["clip", "--kit", kit, "--scene", sid, "--width", str(int(body.get("width") or 704)),
+                    "--height", str(int(body.get("height") or 1248))]
+            if body.get("length"):
+                args += ["--length", str(int(body["length"]))]
+            label = sid
+        elif kind == "tts":
+            args = ["tts", "--kit", kit]
+            if body.get("voice"):
+                args += ["--voice", str(body["voice"])]
+            if body.get("rate"):
+                args += ["--rate", str(body["rate"])]
+            ids = body.get("scene_ids")
+            if ids:
+                args += ["--scenes", ",".join(str(i) for i in ids)]
+                label = ",".join(ids)
+        elif kind == "align":
+            args = ["align", "--kit", kit, "--model", str(body.get("model") or "large-v3")]
+        elif kind == "proxy":
+            args = ["proxy", "--kit", kit]
+        elif kind == "export":
+            # 저장된 project.json 을 다시 읽어 검증한 뒤 시작한다 (스펙 §9). 실패면 400 + 위반 목록.
+            errs, _ = proj.validate(p, kit)
+            if errs:
+                return JSONResponse({"detail": "invalid", "errors": errs}, status_code=400)
+            args = ["export", "--kit", kit]
+            if body.get("crf") not in (None, ""):
+                args += ["--crf", str(int(body["crf"]))]
+            if body.get("preset"):
+                if not re.fullmatch(r"[a-z]+", str(body["preset"])):
+                    raise HTTPException(400, "잘못된 preset")
+                args += ["--preset", str(body["preset"])]
+        else:
+            raise HTTPException(404, f"알 수 없는 작업: {kind}")
+        try:
+            job = jm.submit(kind, kit, args, label)
+        except BusyError as e:
+            return JSONResponse({"detail": str(e)}, status_code=409)
+        return {"job_id": job["id"], "revision": proj.load(kit).get("revision", 0)}
+
+    @app.get("/api/jobs")
+    def jobs(kit: str | None = None):
+        return [{k: j[k] for k in ("id", "kind", "kit", "label", "status", "progress", "started_at", "message")}
+                for j in jm.list(kit)]
+
+    @app.get("/api/jobs/{jid}")
+    def job(jid: str):
+        j = jm.get(jid)
+        if not j:
+            raise HTTPException(404, "없는 작업")
+        return j
+
+    @app.post("/api/jobs/{jid}/cancel")
+    def cancel(jid: str):
+        return {"ok": jm.cancel(jid)}
+
+    @app.get("/api/jobs/{jid}/events")
+    async def events(jid: str):
+        if not jm.get(jid):
+            raise HTTPException(404, "없는 작업")
+
+        async def gen():
+            last = None
+            while True:
+                j = jm.get(jid)
+                if not j:
+                    return
+                snap = {"id": jid, "status": j["status"], "progress": round(j["progress"], 3),
+                        "message": j["message"]}
+                if snap != last:
+                    yield f"event: progress\ndata: {json.dumps(snap, ensure_ascii=False)}\n\n"
+                    last = snap
+                if j["status"] not in ACTIVE:
+                    yield f"event: done\ndata: {json.dumps(j, ensure_ascii=False)}\n\n"
+                    return
+                await asyncio.sleep(0.5)
+
+        return StreamingResponse(gen(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+    return app

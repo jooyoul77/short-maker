@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>short-maker studio</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header id="top">
+  <div class="brand">short-maker studio</div>
+  <div id="projInfo" class="info">—</div>
+  <div id="saveState" class="save ok" title="Ctrl+S: 저장">저장됨</div>
+  <div class="spacer"></div>
+  <button id="btnUndo" class="ghost" title="실행취소 (Ctrl+Z)">↶</button>
+  <button id="btnRedo" class="ghost" title="재실행 (Ctrl+Shift+Z)">↷</button>
+  <div id="exportBox">
+    <button id="btnExport" class="primary" title="Ctrl+E">1080×1920 MP4 내보내기 ▶</button>
+    <div id="exportProg" class="hidden"><div class="bar"><i></i></div><span class="pct">0%</span><button id="btnExportCancel" class="ghost small" title="취소">✕</button></div>
+  </div>
+</header>
+
+<div id="banners"></div>
+
+<main id="main">
+  <aside id="left">
+    <div class="kitbar">
+      <select id="kitSelect" title="킷 선택"></select>
+      <button id="btnNewKit" class="small">새 킷</button>
+    </div>
+    <div id="scenes"></div>
+  </aside>
+  <section id="center">
+    <div id="stage"><div id="frame">
+      <div class="slot" data-slot="0"><video muted playsinline preload="auto"></video><img alt=""></div>
+      <div class="slot" data-slot="1"><video muted playsinline preload="auto"></video><img alt=""></div>
+      <div id="sub"></div>
+      <div id="safe" title="MarginV 기준선"></div>
+    </div></div>
+    <div id="transport">
+      <button id="bHome" class="ghost" title="처음 (Home)">⏮</button>
+      <button id="bPrev" class="ghost" title="1프레임 뒤로 (←)">◂</button>
+      <button id="bPlay" class="primary round" title="재생/정지 (Space)">▶</button>
+      <button id="bNext" class="ghost" title="1프레임 앞으로 (→)">▸</button>
+      <button id="bEnd" class="ghost" title="끝 (End)">⏭</button>
+      <span id="timecode" class="tc">00:00.00 / 00:00.00</span>
+      <span class="spacer"></span>
+      <label class="vol">🔊 <input id="vol" type="range" min="0" max="1" step="0.05" value="0.8"></label>
+    </div>
+  </section>
+</main>
+
+<div id="tlResize" title="높이 조절"></div>
+<section id="timeline">
+  <div class="tl-tools">
+    <span>타임라인</span>
+    <button id="zOut" class="small" title="축소 (-)">−</button>
+    <span id="zoomVal" class="tc">60 px/s</span>
+    <button id="zIn" class="small" title="확대 (+)">+</button>
+    <button id="zFit" class="small" title="전체 보기">전체</button>
+    <span class="hint">휠: 확대/축소 · Shift+휠: 좌우 이동 · Shift 누르면 스냅 해제 · 우클릭 메뉴 · S: 분할</span>
+  </div>
+  <div class="tl-body">
+    <div class="tl-labels"><div class="lbl ruler-l"></div><div class="lbl">V1</div><div class="lbl">T1</div><div class="lbl">A1</div><div class="lbl">A2</div></div>
+    <div id="tlScroll"><div id="tlInner"></div></div>
+  </div>
+</section>
+
+<div id="menu" class="hidden"></div>
+<div id="toast" class="hidden"></div>
+<input id="filePick" type="file" accept="image/*,video/mp4,video/quicktime,video/webm" class="hidden">
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>

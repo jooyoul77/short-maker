@@ -104,3 +104,18 @@ def fit_to_narration(project: dict, src_len: Optional[Callable[[str], Optional[f
         elif a.get("role") == "bgm":
             a["out"] = round(a.get("in", 0.0) + max(0.0, dur_total - a.get("start", 0.0)), 4)
     return warns
+
+
+def normalize(project: dict) -> None:
+    """편집 후 저장 전에 파생값을 다시 맞춘다 (UI·서버 공용, 스펙 §6).
+
+    - meta.duration = 클립 길이 합 (저장은 하되 항상 계산값이 기준)
+    - narration 오디오 트랙의 out = 영상 길이, 다른 오디오는 out-in 이 영상 길이를 넘지 않게 자른다
+    """
+    total = round(total_duration(project), 4)
+    project["meta"]["duration"] = total
+    for a in project.get("audio", []):
+        if a.get("role") == "narration":
+            a["in"], a["out"] = 0.0, total
+        elif a["out"] - a["in"] > total:
+            a["out"] = round(a["in"] + total, 4)

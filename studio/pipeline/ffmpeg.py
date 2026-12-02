@@ -192,15 +192,24 @@ def proxy_args(clip: dict, out_rel: str, fps_src: int = 30) -> list[str]:
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "30", out_rel]
 
 
-def narration_mix_args(items: list[tuple[str, float]], total: float, out_rel: str, sample_rate: int = 48000) -> list[str]:
-    """씬별 wav를 start 위치에 놓고 amix -> narration.wav (길이 == meta.duration)."""
+def narration_mix_args(items: list[tuple], total: float, out_rel: str, sample_rate: int = 48000) -> list[str]:
+    """씬별 wav를 start 위치에 놓고 amix -> narration.wav (길이 == meta.duration).
+
+    items 원소: (wav, start) 또는 (wav, start, trim_in, play_dur). trim_in/play_dur 은 UI의 A1 트림(스펙 §7-2)."""
     args: list[str] = []
     labels = []
     parts = []
-    for i, (wav, start) in enumerate(items):
+    for i, it in enumerate(items):
+        wav, start = it[0], it[1]
+        trim_in = it[2] if len(it) > 2 else 0.0
+        play = it[3] if len(it) > 3 else None
         args += ["-i", wav]
         ms = max(0, round(start * 1000))
-        parts.append(f"[{i}:a]aresample={sample_rate},adelay={ms}|{ms}[a{i}]")
+        trim = ""
+        if trim_in > 0 or play is not None:
+            trim = f"atrim=start={_f(trim_in)}" + (f":duration={_f(play)}" if play is not None else "") + \
+                   ",asetpts=PTS-STARTPTS,"
+        parts.append(f"[{i}:a]{trim}aresample={sample_rate},adelay={ms}|{ms}[a{i}]")
         labels.append(f"[a{i}]")
     fc = ";".join(parts) + ";" + "".join(labels) + \
         f"amix=inputs={len(items)}:duration=longest:dropout_transition=0:normalize=0," \
@@ -254,7 +263,13 @@ def final_args(project: dict, base_rel: str, ass_rel: str, out_rel: str,
     if silent_idx is not None:
         amap = f"{silent_idx}:a"
     else:
-        if len(mix_in) == 2:
+        if len(mix_in) == 2 and bgm.get("duck_db", 0) < 0:
+            # 덕킹 (스펙 §8-3): 나레이션이 나올 때만 BGM을 낮춘다. duck_db 가 클수록(절댓값) ratio 를 높인다.
+            ratio = min(20, max(2, round(-bgm["duck_db"] * 1.2)))
+            fc.append("[nar]asplit=2[nar1][nar2]")
+            fc.append(f"[bgm][nar2]sidechaincompress=threshold=0.05:ratio={ratio}:attack=5:release=300[bgmd]")
+            fc.append("[nar1][bgmd]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[mix]")
+        elif len(mix_in) == 2:
             fc.append("[nar][bgm]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[mix]")
         else:
             fc.append(f"{mix_in[0]}anull[mix]")

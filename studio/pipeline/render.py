@@ -193,10 +193,12 @@ def verify(kit: str, project: dict) -> dict:
     return result
 
 
-def render(kit: str, log=print, progress=None) -> dict:
+def render(kit: str, log=print, progress=None, export_override: dict | None = None) -> dict:
     ff.ensure_tools()
     kp = KitPaths(kit)
     project = proj.load(kit)
+    if export_override:  # 웹 스튜디오의 내보내기 옵션(crf/preset): 저장된 project.json 은 건드리지 않는다
+        project["export"] = {**project["export"], **export_override}
     errs, warns = proj.validate(project, kit)
     for w in warns:
         log("  " + w)

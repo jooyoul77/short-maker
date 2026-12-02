@@ -86,7 +86,17 @@ def wav_seconds(path: Path) -> float:
 
 def assemble_narration(kit: str, project: dict) -> Path:
     kp = KitPaths(kit)
-    items = [(n["audio"], n["start"]) for n in project["narration"]]
+    items = []
+    for n in project["narration"]:
+        # UI의 A1 트림: trim_in(파일 앞부분 자르기)과 duration(재생 길이)이 원본 길이보다 짧을 때만 atrim을 건다
+        trim_in = float(n.get("trim_in", 0.0) or 0.0)
+        try:
+            full = wav_seconds(ROOT / n["audio"])
+        except Exception:
+            full = None
+        play = n["duration"] if (full is not None and n["duration"] < full - trim_in - 0.02) else None
+        items.append((n["audio"], n["start"], trim_in, play) if (trim_in > 0 or play is not None)
+                     else (n["audio"], n["start"]))
     args = ff.narration_mix_args(items, project["meta"]["duration"], KitPaths.rel(kp.narration_wav),
                                  project["meta"]["sample_rate"])
     ff.run_ffmpeg(args, cwd=ROOT)

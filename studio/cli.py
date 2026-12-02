@@ -300,6 +300,47 @@ def cmd_render(a) -> int:
     return 0 if v["all_ok"] else 3
 
 
+def cmd_export(a) -> int:
+    """웹 스튜디오의 [내보내기]: 검증 -> 나레이션 재조립 -> build(세그먼트·디졸브) -> render(자막·믹스).
+    진행률은 '@@PROGRESS 0.42' 줄로 서버(jobs.py)에 알린다."""
+    from studio.core import project as proj
+    from studio.pipeline import render, tts
+
+    def emit(x):
+        print(f"@@PROGRESS {max(0.0, min(1.0, x)):.3f}", flush=True)
+
+    project = proj.load(a.kit)
+    errs, warns = proj.validate(project, a.kit)
+    for m in warns + errs:
+        print(m, flush=True)
+    if errs:
+        print("[오류] 검증 실패 - 내보내지 않았습니다.")
+        return 1
+    emit(0.02)
+    if project["narration"] and all((ROOT / n["audio"]).exists() for n in project["narration"]):
+        tts.assemble_narration(a.kit, project)   # A1에서 옮기거나 자른 나레이션을 반영
+        print("[export] 나레이션 재조립", flush=True)
+    else:
+        print("[export] 씬별 나레이션 파일이 없어 기존 narration.wav 를 그대로 씁니다.", flush=True)
+    emit(0.06)
+    r = render.build(a.kit, progress=lambda x: emit(0.06 + 0.5 * x))
+    print(f"[export] 세그먼트 {r['segments']}개 (새로 {r['rebuilt']}, 재사용 {r['reused']})", flush=True)
+    emit(0.58)
+    override = {}
+    if a.crf is not None:
+        override["crf"] = a.crf
+    if a.preset:
+        override["encoder_preset"] = a.preset
+    res = render.render(a.kit, progress=lambda x: emit(0.58 + 0.42 * x), export_override=override or None)
+    v = res["verify"]
+    for k, x in v.items():
+        if isinstance(x, dict):
+            print(f"  {'OK ' if x['ok'] else 'NG '} {k}: {x['actual']} (기대 {x['expected']})", flush=True)
+    print(("완료: " if v["all_ok"] else "수용 기준 미달: ") + res["final"], flush=True)
+    emit(1.0)
+    return 0 if v["all_ok"] else 3
+
+
 # --------------------------------------------------------------------- all
 def _stamp_get(kit, stage):
     from studio.pipeline.render import load_cache
@@ -408,6 +449,10 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("proxy", help="미리보기 프록시·썸네일"); kit(p); p.set_defaults(fn=cmd_proxy)
     p = sub.add_parser("build", help="세그먼트 + base.mp4"); kit(p); p.set_defaults(fn=cmd_build)
     p = sub.add_parser("render", help="자막·오디오 믹스 -> final.mp4"); kit(p); p.set_defaults(fn=cmd_render)
+
+    p = sub.add_parser("export", help="웹 스튜디오 내보내기: build + render"); kit(p)
+    p.add_argument("--crf", type=int, default=None); p.add_argument("--preset", default=None)
+    p.set_defaults(fn=cmd_export)
 
     p = sub.add_parser("all", help="tts -> align -> proxy -> build -> render"); kit(p)
     p.add_argument("--voice", default=None); p.add_argument("--rate", default=None)
