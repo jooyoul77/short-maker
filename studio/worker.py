@@ -23,6 +23,7 @@ shorts-queue\\
     "output_name": "mop_v3",                # 결과 파일 접두어 (기본 kit)
     "also_30fps": false,                    # fps=60 일 때 30fps 사본도 만든다
     "v4": true,                             # v4 풀옵션: RIFE + 컷 템포(3.5s) + 첫 2초 훅 타이틀 + 전환 효과음(-14dB)
+    "cover_title": "9,300원 물걸레 종결템",  # 커버 문구(1~2줄). 생략하면 title
     "hook_text": "9,300원!",                # (v4) 훅 타이틀 문구. 생략하면 상품명
     "force_init": false
   }
@@ -245,7 +246,7 @@ class Runner:
                 self.cli("interp", "--kit", self.kit, "--strict")   # 이미 RIFE 로 보간된 클립은 건너뜀
 
         # 4) tts → align → proxy → build → render (+cover)
-        self.cli("all", "--kit", self.kit, "--cover", o.get("title") or "")
+        self.cli("all", "--kit", self.kit, "--cover", o.get("cover_title") or o.get("title") or "")
         return self.collect()
 
     def collect(self) -> dict:

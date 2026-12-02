@@ -8,9 +8,9 @@ from studio.core import project as proj
 from studio.core.paths import ROOT, KitPaths
 from studio.pipeline import ffmpeg as ff
 
-FONT_WIN = Path(r"C:\Windows\Fonts\malgun.ttf")      # 설정: 이 경로가 없으면 아래 대체 폰트를 쓴다
+FONT_WIN = Path(r"C:\Windows\Fonts\malgunbd.ttf")    # 굵은 글씨(볼드) 우선: 두꺼운 테두리에도 흰 속이 남도록. 없으면 아래 대체 폰트
 FONT_ALT = [Path(p) for p in (
-    r"C:\Windows\Fonts\malgunbd.ttf",
+    r"C:\Windows\Fonts\malgun.ttf",
     "/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf",
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
     "/System/Library/Fonts/AppleSDGothicNeo.ttc")]
@@ -33,22 +33,22 @@ def make_cover(kit: str, title: str | None = None, log=print) -> Path:
     w, h = p["meta"]["width"], p["meta"]["height"]
     out = kp.out / "cover.png"
     # 제목을 글자수 기준으로 줄바꿈해 textfile 로 넘긴다 (drawtext 이스케이프 문제·한글 깨짐 방지)
-    text = "\n".join(textwrap.wrap(title, 9)[:4])
+    # 떡상 쇼츠 표준: 사진은 100% 살리고, 상단(여백 180~250px)에 굵은 흰 글씨 1~2줄 + 두꺼운 검정 테두리 + 부드러운 그림자
+    text = "\n".join(textwrap.wrap(title, 10)[:2])
     tf = kp.out / "cover_title.txt"
     tf.write_text(text, encoding="utf-8", newline="\n")
     font = find_font().as_posix().replace(":", r"\:")
     fs = 100
-    common = (f"fontfile='{font}':textfile='{KitPaths.rel(tf)}':fontsize={fs}:line_spacing=20:"
-              f"x=(w-text_w)/2:y=(h-text_h)/2-h*0.05")
-    # 배경 사진은 그대로 두고, 글자 뒤에만 둥근 배지를 깐다:
-    # 흰 박스(drawtext box)를 마스크로 만들어 블러 -> 임계값으로 모서리를 둥글게 -> 배지 색을 alphamerge.
+    top = round(h * 0.115)          # 1920 기준 221px
+    common = (f"fontfile='{font}':textfile='{KitPaths.rel(tf)}':fontsize={fs}:line_spacing=14:"
+              f"x=(w-text_w)/2:y={top}")
+    # 그림자: 글자만 흰색으로 그린 마스크를 블러 -> 검정에 alpha(0.55)로 합성, 살짝 아래로 이동
     fc = (f"[0:v]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,format=yuv420p[bg];"
-          f"color=c=black:s={w}x{h},format=gray,"
-          f"drawtext={common}:fontcolor=white:box=1:boxcolor=white:boxborderw=44,"
-          f"gblur=sigma=26,lut=y='if(gt(val\\,110)\\,255\\,0)'[m];"
-          f"color=c=0xFFD21F:s={w}x{h},format=rgba[c];[c][m]alphamerge[badge];"
-          f"[bg][badge]overlay=format=auto,"
-          f"drawtext={common}:fontcolor=0x111111")
+          f"color=c=black:s={w}x{h},format=gray,drawtext={common}:fontcolor=white:borderw=9:bordercolor=white,"
+          f"gblur=sigma=14,lut=y='val*0.55'[m];"
+          f"color=c=black:s={w}x{h},format=rgba[c];[c][m]alphamerge[shadow];"
+          f"[bg][shadow]overlay=x=0:y=8:format=auto,"
+          f"drawtext={common}:fontcolor=white:borderw=9:bordercolor=black")
     from studio.pipeline import render as _r
     hk = _r.hook_settings(p)   # 훅 타이틀이 커버 글자와 겹치지 않도록 훅이 끝난 뒤 프레임을 쓴다
     ss = f"{float(hk['seconds']) + 0.4:.2f}" if hk["enabled"] else "0.5"

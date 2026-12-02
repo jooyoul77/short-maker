@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title shorts-queue watcher (Google Drive)
+title shorts-queue watcher
 set PYTHONUTF8=1
 set PYTHONIOENCODING=utf-8
 set HF_HOME=D:\ai-cache\hf
@@ -11,10 +11,8 @@ if not exist "%PY%" (
   pause
   exit /b 1
 )
-echo Watching Google Drive shorts-queue every 30s. Close this window to stop.
-echo Log: output\worker\worker.log
+echo Watching Drive queue (orders + claude_task_*.txt, bridge ON). Close this window to stop.
 :loop
-"%PY%" -m studio.worker %*
-echo worker exited (code %ERRORLEVEL%) - restarting in 15s ...
+"%PY%" -m studio.worker --bridge %*
 timeout /t 15 /nobreak >nul
 goto loop
