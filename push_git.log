@@ -1,0 +1,50 @@
+===== push 2026-12-02 21:47:23.77 ===== 
+Initialized empty Git repository in D:/shorts-maker/.git/
+From https://github.com/jooyoul77/short-maker
+ * [new branch]      main       -> origin/main
+warning: in the working copy of '.gitignore', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/cli.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/core/cuda_dlls.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/core/paths.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/core/project.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/core/schema.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/core/timeline.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/pipeline/align.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/pipeline/ffmpeg.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/pipeline/i2v.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/pipeline/image.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/pipeline/proxy.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/pipeline/render.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/pipeline/scenes.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/pipeline/tts.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/requirements.txt', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tools/comfy_i2v.py', LF will be replaced by CRLF the next time Git touches it
+[main aba33d8] Phase 1 CLI pipeline (studio/): doctor, init, tts, align, proxy, build, render + ComfyUI image/I2V
+ 25 files changed, 2691 insertions(+)
+ create mode 100644 .gitignore
+ create mode 100644 1_run_pipeline.bat
+ create mode 100644 3_install_comfyui.bat
+ create mode 100644 4_download_models.bat
+ create mode 100644 5_start_comfyui.bat
+ create mode 100644 6_generate_assets.bat
+ create mode 100644 9_final.bat
+ create mode 100644 studio/cli.py
+ create mode 100644 studio/core/__init__.py
+ create mode 100644 studio/core/cuda_dlls.py
+ create mode 100644 studio/core/paths.py
+ create mode 100644 studio/core/project.py
+ create mode 100644 studio/core/schema.json
+ create mode 100644 studio/core/timeline.py
+ create mode 100644 studio/pipeline/__init__.py
+ create mode 100644 studio/pipeline/align.py
+ create mode 100644 studio/pipeline/ffmpeg.py
+ create mode 100644 studio/pipeline/i2v.py
+ create mode 100644 studio/pipeline/image.py
+ create mode 100644 studio/pipeline/proxy.py
+ create mode 100644 studio/pipeline/render.py
+ create mode 100644 studio/pipeline/scenes.py
+ create mode 100644 studio/pipeline/tts.py
+ create mode 100644 studio/requirements.txt
+ create mode 100644 tools/comfy_i2v.py
+To https://github.com/jooyoul77/short-maker.git
+   5c06a24..aba33d8  main -> main

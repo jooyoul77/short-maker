@@ -1,0 +1,4 @@
+=== rife selftest === 
+  [interp] s02: 60fps -> 60fps (rife)
+보간 완료: s02 (17.6s) 엔진 {'s02': 'rife'}
+=== done rc=0 === 

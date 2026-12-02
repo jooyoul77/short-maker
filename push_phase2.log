@@ -1,0 +1,31 @@
+===== push phase2 2026-12-02 22:35:50.02 ===== 
+warning: in the working copy of 'studio/cli.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/core/timeline.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/pipeline/ffmpeg.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/pipeline/render.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/pipeline/tts.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/app.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/server/api.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/server/jobs.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/web/app.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/web/index.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/web/preview.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/web/style.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/web/timeline.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tools/check_js_timeline.py', LF will be replaced by CRLF the next time Git touches it
+[main a1a75e9] Phase 2: FastAPI web studio (127.0.0.1:8100) with 9:16 preview and V1/T1/A1/A2 timeline
+ 17 files changed, 2105 insertions(+), 7 deletions(-)
+ create mode 100644 0_start_studio.bat
+ create mode 100644 13_push_phase2.bat
+ create mode 100644 studio/app.py
+ create mode 100644 studio/server/__init__.py
+ create mode 100644 studio/server/api.py
+ create mode 100644 studio/server/jobs.py
+ create mode 100644 studio/web/app.js
+ create mode 100644 studio/web/index.html
+ create mode 100644 studio/web/preview.js
+ create mode 100644 studio/web/style.css
+ create mode 100644 studio/web/timeline.js
+ create mode 100644 tools/check_js_timeline.py
+To https://github.com/jooyoul77/short-maker.git
+   ece51e9..a1a75e9  main -> main

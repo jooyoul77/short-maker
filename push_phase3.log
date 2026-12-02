@@ -1,0 +1,41 @@
+=== push phase3 === 
+warning: in the working copy of 'studio/cli.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/pipeline/i2v.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/pipeline/scenes.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/server/api.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/server/jobs.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/web/app.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/web/index.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/web/style.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'presets/bgm_calm.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'presets/export_1080x1920.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'presets/subtitle_big_bold.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'presets/subtitle_shorts.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/batch.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/pipeline/cover.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/presets.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/report.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/templates/product_short.json', LF will be replaced by CRLF the next time Git touches it
+[main 080cd0a] Phase 3: presets, product_short template wizard, batch, cover, summary.csv, all-stills I2V, help modal
+ 21 files changed, 790 insertions(+), 39 deletions(-)
+ create mode 100644 14_all_i2v.bat
+ create mode 100644 15_batch_dry_run.bat
+ create mode 100644 16_batch_run.bat
+ create mode 100644 17_push_phase3.bat
+ create mode 100644 presets/bgm_calm.json
+ create mode 100644 presets/export_1080x1920.json
+ create mode 100644 presets/subtitle_big_bold.json
+ create mode 100644 presets/subtitle_shorts.json
+ create mode 100644 studio/batch.py
+ create mode 100644 studio/pipeline/cover.py
+ create mode 100644 studio/presets.py
+ create mode 100644 studio/report.py
+ create mode 100644 studio/templates/product_short.json
+fatal: The current branch main has no upstream branch.
+To push the current branch and set the remote as upstream, use
+
+    git push --set-upstream origin main
+
+To have this happen automatically for branches without a tracking
+upstream, see 'push.autoSetupRemote' in 'git help config'.
+

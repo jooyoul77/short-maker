@@ -1,0 +1,15 @@
+===== push code 2026-12-02 22:10:31.51 ===== 
+warning: in the working copy of 'studio/core/project.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/pipeline/ffmpeg.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/pipeline/render.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/pipeline/scenes.py', LF will be replaced by CRLF the next time Git touches it
+[main ece51e9] Studio v2: xfade dissolves, constant-speed zoom, plain fps=30, lower subtitles; add rebuild/render/push bats
+ 10 files changed, 151 insertions(+), 16 deletions(-)
+ create mode 100644 10_push_video.bat
+ create mode 100644 11_render_v2.bat
+ create mode 100644 12_push_code.bat
+ create mode 100644 2_push_git.bat
+ create mode 100644 7_rebuild.bat
+ create mode 100644 8_redo_clips.bat
+To https://github.com/jooyoul77/short-maker.git
+   44c17c8..ece51e9  main -> main

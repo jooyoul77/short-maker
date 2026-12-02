@@ -1,0 +1,125 @@
+===== Phase 2 (image + clip + render) 2026-12-02 21:07:48.35 ===== 
+  [image] s02 큐 등록 9df384b4-0a67-490a-ac91-d51dce7e112f
+생성: D:\shorts-maker\assets\mop\img\s02.png
+  [image] s03 큐 등록 db99ffb6-1033-4242-b4dd-c7818b7b29c3
+생성: D:\shorts-maker\assets\mop\img\s03.png
+  [image] s04 큐 등록 93f8bbf2-1a95-498d-b232-18ade5f6b4d1
+생성: D:\shorts-maker\assets\mop\img\s04.png
+  [image] s05 큐 등록 79f855cc-b36d-412c-a0c2-e95092acc23e
+생성: D:\shorts-maker\assets\mop\img\s05.png
+  [image] s06 큐 등록 f80b4499-1839-4bee-b6b6-c2293020ce52
+생성: D:\shorts-maker\assets\mop\img\s06.png
+생성: output/mop/i2v/s02.mp4
+생성: output/mop/i2v/s03.mp4
+생성: output/mop/i2v/s04.mp4
+생성: output/mop/i2v/s05.mp4
+생성: output/mop/i2v/s06.mp4
+[1/5] tts  재사용 (대본·목소리 변화 없음)
+[2/5] align  재사용
+[3/5] proxy
+  [proxy] s02.mp4 / s02.jpg
+  [proxy] s03.mp4 / s03.jpg
+  [proxy] s04.mp4 / s04.jpg
+  [proxy] s05.mp4 / s05.jpg
+  [proxy] s06.mp4 / s06.jpg
+[4/5] build
+  [경고] 줄 344: subtitles[12].end: 영상 길이를 넘습니다
+[오류] 검증 실패:
+[오류] 줄 357: audio[0].out: audio.out - audio.in 이 meta.duration 보다 깁니다
+===== rebuild (refit to new clips) 2026-12-02 21:14:44.52 ===== 
+[1/5] tts  edge-tts 로 나레이션 생성
+  [tts] n01: 허리 숙여서 물걸레질 아직도 하세요?
+  [tts] n02: 물통에 물만 채우고 손잡이 당기면 칙 하고 물이 바로 나와요.
+  [tts] n03: 무거운 양동이 들고 다닐 필요가 전혀 없습니다.
+  [tts] n04a: 지금 밀대 본체에 극세사 패드 무려 5장
+  [tts] n04b: 클리너까지 다 주는데 가격이 9,300원.
+  [tts] n05: 70% 세일 중이라 만 원도 안 돼요.
+  [tts] n06: 리뷰 4만 개 넘은 검증템이니까 특가 끝나기 전에 고정댓글 링크에서 바로 확인해 보세요!
+[2/5] align  faster-whisper 로 자막 타이밍
+      자막 13개 (cuda/int8_float16/large-v3)
+[3/5] proxy
+[4/5] build
+  [경고] 줄 344: subtitles[12].end: 영상 길이를 넘습니다
+  [build] seg_002.mp4 <- output/mop/i2v/s02.mp4 (5.43s)
+  [build] seg_003.mp4 <- output/mop/i2v/s03.mp4 (3.93s)
+  [build] seg_004.mp4 <- output/mop/i2v/s04.mp4 (7.04s)
+  [build] seg_005.mp4 <- output/mop/i2v/s05.mp4 (3.63s)
+  [build] seg_006.mp4 <- output/mop/i2v/s06.mp4 (6.77s)
+      세그먼트 6개 (새로 5, 재사용 1), base 30.033s
+[5/5] render
+  [경고] 줄 344: subtitles[12].end: 영상 길이를 넘습니다
+  OK  width: 1080 (기대 1080)
+  OK  height: 1920 (기대 1920)
+  OK  r_frame_rate: 30/1 (기대 30/1)
+  OK  pix_fmt: yuv420p (기대 yuv420p)
+  OK  duration: 30.059 (기대 30.0416)
+  OK  audio_stream: True (기대 True)
+
+총 27.3s — D:\shorts-maker\output\mop\final.mp4
+===== redo clips from real photos 2026-12-02 21:19:24.77 ===== 
+생성: output/mop/i2v/s02.mp4
+생성: output/mop/i2v/s03.mp4
+생성: output/mop/i2v/s04.mp4
+생성: output/mop/i2v/s05.mp4
+생성: output/mop/i2v/s06.mp4
+[1/5] tts  edge-tts 로 나레이션 생성
+  [tts] n01: 허리 숙여서 물걸레질 아직도 하세요?
+  [tts] n02: 물통에 물만 채우고 손잡이 당기면 칙 하고 물이 바로 나와요.
+  [tts] n03: 무거운 양동이 들고 다닐 필요가 전혀 없습니다.
+  [tts] n04a: 지금 밀대 본체에 극세사 패드 무려 5장
+  [tts] n04b: 클리너까지 다 주는데 가격이 9,300원.
+  [tts] n05: 70% 세일 중이라 만 원도 안 돼요.
+  [tts] n06: 리뷰 4만 개 넘은 검증템이니까 특가 끝나기 전에 고정댓글 링크에서 바로 확인해 보세요!
+[2/5] align  faster-whisper 로 자막 타이밍
+      자막 13개 (cuda/int8_float16/large-v3)
+[3/5] proxy
+  [proxy] s02.mp4 / s02.jpg
+  [proxy] s03.mp4 / s03.jpg
+  [proxy] s04.mp4 / s04.jpg
+  [proxy] s05.mp4 / s05.jpg
+  [proxy] s06.mp4 / s06.jpg
+[4/5] build
+  [경고] 줄 344: subtitles[12].end: 영상 길이를 넘습니다
+  [build] seg_002.mp4 <- output/mop/i2v/s02.mp4 (5.43s)
+  [build] seg_003.mp4 <- output/mop/i2v/s03.mp4 (3.93s)
+  [build] seg_004.mp4 <- output/mop/i2v/s04.mp4 (7.04s)
+  [build] seg_005.mp4 <- output/mop/i2v/s05.mp4 (3.63s)
+  [build] seg_006.mp4 <- output/mop/i2v/s06.mp4 (6.77s)
+      세그먼트 6개 (새로 5, 재사용 1), base 30.033s
+[5/5] render
+  [경고] 줄 344: subtitles[12].end: 영상 길이를 넘습니다
+  OK  width: 1080 (기대 1080)
+  OK  height: 1920 (기대 1920)
+  OK  r_frame_rate: 30/1 (기대 30/1)
+  OK  pix_fmt: yuv420p (기대 yuv420p)
+  OK  duration: 30.059 (기대 30.0416)
+  OK  audio_stream: True (기대 True)
+
+총 32.7s — D:\shorts-maker\output\mop\final.mp4
+===== rebuild (refit to new clips) 2026-12-02 21:45:16.42 ===== 
+[1/5] tts  edge-tts 로 나레이션 생성
+  [tts] n01: 허리 숙여서 물걸레질 아직도 하세요?
+  [tts] n02: 물통에 물만 채우고 손잡이 당기면 칙 하고 물이 바로 나와요.
+  [tts] n03: 무거운 양동이 들고 다닐 필요가 전혀 없습니다.
+  [tts] n04a: 지금 밀대 본체에 극세사 패드 무려 5장
+  [tts] n04b: 클리너까지 다 주는데 가격이 9,300원.
+  [tts] n05: 70% 세일 중이라 만 원도 안 돼요.
+  [tts] n06: 리뷰 4만 개 넘은 검증템이니까 특가 끝나기 전에 고정댓글 링크에서 바로 확인해 보세요!
+[2/5] align  faster-whisper 로 자막 타이밍
+      자막 13개 (cuda/int8_float16/large-v3)
+[3/5] proxy
+  [proxy] s04.mp4 / s04.jpg
+  [proxy] s06.mp4 / s06.jpg
+[4/5] build
+  [build] seg_004.mp4 <- input/02_mop_photo.png (7.87s)
+  [build] seg_006.mp4 <- input/02_mop_photo.png (6.77s)
+      세그먼트 6개 (새로 2, 재사용 4), base 30.867s
+[5/5] render
+  OK  width: 1080 (기대 1080)
+  OK  height: 1920 (기대 1920)
+  OK  r_frame_rate: 30/1 (기대 30/1)
+  OK  pix_fmt: yuv420p (기대 yuv420p)
+  OK  duration: 30.867 (기대 30.8666)
+  OK  audio_stream: True (기대 True)
+
+총 28.3s — D:\shorts-maker\output\mop\final.mp4
