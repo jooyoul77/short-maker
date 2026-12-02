@@ -171,6 +171,42 @@ def _probe_len(rel: str):
         return None
 
 
+def _apply_presets(p: dict, a):
+    """--preset-subtitle/--preset-export/--preset-bgm 이 있으면 project dict 에 적용한다."""
+    from studio import presets
+    return presets.apply_many(p, getattr(a, "preset_subtitle", None), getattr(a, "preset_export", None),
+                              getattr(a, "preset_bgm", None))
+
+
+def _persist_presets(a) -> None:
+    """이미 있는 project.json 에 프리셋을 적용해 저장한다 (build/render/export/all/preset 용)."""
+    if not any(getattr(a, k, None) for k in ("preset_subtitle", "preset_export", "preset_bgm")):
+        return
+    from studio.core import project as proj
+    p = proj.load(a.kit)
+    p, warns = _apply_presets(p, a)
+    for w in warns:
+        print("[경고]", w)
+    proj.save(a.kit, p)
+    print("프리셋 적용:", ", ".join(f"{k.split('_',1)[1]}={getattr(a,k)}" for k in
+                                  ("preset_subtitle", "preset_export", "preset_bgm") if getattr(a, k, None)))
+
+
+def cmd_preset(a) -> int:
+    from studio import presets
+    if a.list:
+        for kind, items in presets.list_presets().items():
+            for it in items:
+                print(f"  {kind:<8} {it['id']:<20} {it['name']}")
+        return 0
+    try:
+        _persist_presets(a)
+    except presets.PresetError as e:
+        print("[오류]", e)
+        return 2
+    return 0
+
+
 def cmd_init(a) -> int:
     from studio.core import project as proj
     from studio.pipeline import scenes
@@ -178,19 +214,31 @@ def cmd_init(a) -> int:
     script = Path(a.script) if a.script else DEFAULT_SCRIPT
     if not script.is_absolute():
         script = ROOT / script
-    if not script.exists():
-        print(f"[오류] 대본 파일이 없습니다: {script}")
+    tpl = getattr(a, "template", None)
+    if not script.exists() and not (tpl and a.title):
+        print(f"[오류] 대본 파일이 없습니다: {script}\n  (템플릿 마법사: --template product_short --title \"상품명\")")
         return 2
+    beats = {}
+    for b in getattr(a, "beat", None) or []:
+        k, _, v = b.partition("=")
+        beats[k.strip()] = v.strip()
     kp.ensure_dirs()
     existed = kp.project.exists()
     try:
-        p, warns = scenes.init_project(a.kit, script, a.scenes, force=a.force, probe_len=_probe_len)
+        p, warns = scenes.init_project(a.kit, script, a.scenes, force=a.force, probe_len=_probe_len,
+                                       template=tpl, title=a.title, beats=beats or None, product_en=a.product_en)
+        p, pw = _apply_presets(p, a)
+        warns += pw
     except FileExistsError as e:
         print(f"[오류] {e}")
         return 2
     if existed:  # --force: 기존 파일은 .bak 으로 보관 (save가 처리)
         p["revision"] = proj.load(a.kit).get("revision", 0)
     proj.save(a.kit, p)
+    if getattr(a, "template", None):
+        tp = scenes.load_template(a.template)
+        for sc, b in zip(p["scenes"], tp["beats"]):
+            print(f"  [{b['label']}] {sc['id']} 권장 {b['seconds']}s")
     for w in warns:
         print("[경고]", w)
     print(f"kits/{a.kit}/project.json 생성: 씬 {len(p['scenes'])}개, 클립 {len(p['clips'])}개, "
@@ -240,14 +288,33 @@ def cmd_image(a) -> int:
 def cmd_clip(a) -> int:
     from studio.pipeline import i2v
     from studio.core import project as proj
-    ids = [a.scene] if a.scene else [s["id"] for s in proj.load(a.kit)["scenes"]]
-    try:
-        for sid in ids:
-            print("생성:", i2v.generate(a.kit, sid, a.width, a.height, a.length, a.strength))
-    except i2v.I2VError as e:
-        print("[오류]", e)
-        return 2
-    return 0
+    p0 = proj.load(a.kit)
+    if getattr(a, "all_stills", False):  # 정지컷(still) 씬만 순차 I2V — "모든 씬 I2V 일괄 생성"
+        ids = []
+        for c in p0["clips"]:
+            if c["kind"] == "still" and c["scene_id"] not in ids:
+                ids.append(c["scene_id"])
+        if not ids:
+            print("정지컷이 없습니다. 모든 씬이 이미 영상입니다.")
+            return 0
+    else:
+        ids = [a.scene] if a.scene else [s["id"] for s in p0["scenes"]]
+    done, failed = [], []
+    for n, sid in enumerate(ids, 1):
+        print(f"[{n}/{len(ids)}] {sid} I2V 생성 중...", flush=True)
+        print(f"@@PROGRESS {(n - 1) / len(ids):.3f}", flush=True)
+        try:
+            print("생성:", i2v.generate(a.kit, sid, a.width, a.height, a.length, a.strength), flush=True)
+            done.append(sid)
+        except i2v.I2VError as e:
+            print(f"[오류] {sid}: {e}", flush=True)
+            failed.append(sid)
+            if not getattr(a, "all_stills", False):
+                return 2
+    print(f"@@PROGRESS 1.000", flush=True)
+    if getattr(a, "all_stills", False):
+        print(f"일괄 I2V 완료: 성공 {len(done)} ({', '.join(done) or '-'}), 실패 {len(failed)} ({', '.join(failed) or '-'})")
+    return 2 if failed else 0
 
 
 def cmd_tts(a) -> int:
@@ -282,6 +349,7 @@ def cmd_proxy(a) -> int:
 
 
 def cmd_build(a) -> int:
+    _persist_presets(a)
     from studio.pipeline import render
     r = render.build(a.kit)
     print(f"세그먼트 {r['segments']}개 (새로 {r['rebuilt']}, 재사용 {r['reused']}), "
@@ -289,7 +357,17 @@ def cmd_build(a) -> int:
     return 0
 
 
+def _post_render(a) -> None:
+    """--cover 커버 PNG, 그리고 운영 리포트(summary.csv) 갱신."""
+    from studio import report
+    if getattr(a, "cover", None) is not None:
+        from studio.pipeline import cover
+        cover.make_cover(a.kit, a.cover or None)
+    print("리포트:", report.update([a.kit]))
+
+
 def cmd_render(a) -> int:
+    _persist_presets(a)
     from studio.pipeline import render
     r = render.render(a.kit)
     v = r["verify"]
@@ -297,10 +375,12 @@ def cmd_render(a) -> int:
         if isinstance(x, dict):
             print(f"  {'OK ' if x['ok'] else 'NG '} {k}: {x['actual']} (기대 {x['expected']})")
     print(("완료: " if v["all_ok"] else "수용 기준 미달: ") + r["final"] + f"  ({r['seconds']:.1f}s)")
+    _post_render(a)
     return 0 if v["all_ok"] else 3
 
 
 def cmd_export(a) -> int:
+    _persist_presets(a)
     """웹 스튜디오의 [내보내기]: 검증 -> 나레이션 재조립 -> build(세그먼트·디졸브) -> render(자막·믹스).
     진행률은 '@@PROGRESS 0.42' 줄로 서버(jobs.py)에 알린다."""
     from studio.core import project as proj
@@ -355,6 +435,7 @@ def _stamp_set(kit, stage, value):
 
 
 def cmd_all(a) -> int:
+    _persist_presets(a)
     """tts -> align -> proxy -> build -> render. image/clip(GPU)은 포함하지 않는다."""
     from studio.core import project as proj
     from studio.pipeline import align, proxy, render, tts
@@ -410,6 +491,7 @@ def cmd_all(a) -> int:
         if isinstance(x, dict):
             print(f"  {'OK ' if x['ok'] else 'NG '} {k}: {x['actual']} (기대 {x['expected']})")
     print(f"\n총 {time.time()-t0:.1f}s — {r['final']}")
+    _post_render(a)
     return 0 if v["all_ok"] else 3
 
 
@@ -421,13 +503,26 @@ def build_parser() -> argparse.ArgumentParser:
     def kit(p, req=True):
         p.add_argument("--kit", required=req, default="mop")
 
+    def presets_args(p):
+        p.add_argument("--preset-subtitle", default=None, help="presets/subtitle_*.json (예: big_bold)")
+        p.add_argument("--preset-export", default=None, help="presets/export_*.json (예: 1080x1920)")
+        p.add_argument("--preset-bgm", default=None, help="presets/bgm_*.json (예: calm)")
+
     sub.add_parser("doctor", help="환경 검증 (9개 항목)").set_defaults(fn=cmd_doctor)
 
     p = sub.add_parser("init", help="대본 -> project.json"); kit(p)
     p.add_argument("--from", dest="script", default=None, help="대본 json (기본 script.json)")
     p.add_argument("--scenes", type=int, default=7)
     p.add_argument("--force", action="store_true")
+    p.add_argument("--template", default=None, help="씬 템플릿 (예: product_short = 훅·문제·해결·구성·가격·신뢰·CTA)")
+    p.add_argument("--title", default=None, help="상품명 (템플릿 마법사용; script.json 없이 시작 가능)")
+    p.add_argument("--product-en", dest="product_en", default=None, help="프롬프트에 쓸 영어 상품명 (예: 'spray mop')")
+    p.add_argument("--beat", action="append", default=[], metavar="ID=문장", help="템플릿 단계별 대본 덮어쓰기 (예: hook=...)")
+    presets_args(p)
     p.set_defaults(fn=cmd_init)
+
+    p = sub.add_parser("preset", help="프리셋 적용/목록 (project.json 에 저장)"); kit(p, False)
+    p.add_argument("--list", action="store_true"); presets_args(p); p.set_defaults(fn=cmd_preset)
 
     p = sub.add_parser("prompts", help="사람이 고쳐야 할 draft 프롬프트 목록"); kit(p); p.set_defaults(fn=cmd_prompts)
     p = sub.add_parser("validate", help="project.json 검증"); kit(p); p.set_defaults(fn=cmd_validate)
@@ -437,6 +532,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("clip", help="I2V 클립 (ComfyUI 필요)"); kit(p); p.add_argument("--scene")
     p.add_argument("--width", type=int, default=704); p.add_argument("--height", type=int, default=1248)
     p.add_argument("--length", type=int, default=None, help="프레임 수(8n+1). 생략하면 씬 길이에 맞춤"); p.add_argument("--strength", type=float, default=1.0)
+    p.add_argument("--all-stills", action="store_true", help="정지컷(still) 씬 전부를 순차 I2V (GPU)")
     p.set_defaults(fn=cmd_clip)
 
     p = sub.add_parser("tts", help="edge-tts 나레이션"); kit(p)
@@ -447,14 +543,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--model", default="large-v3"); p.add_argument("--report", action="store_true")
     p.set_defaults(fn=cmd_align)
     p = sub.add_parser("proxy", help="미리보기 프록시·썸네일"); kit(p); p.set_defaults(fn=cmd_proxy)
-    p = sub.add_parser("build", help="세그먼트 + base.mp4"); kit(p); p.set_defaults(fn=cmd_build)
-    p = sub.add_parser("render", help="자막·오디오 믹스 -> final.mp4"); kit(p); p.set_defaults(fn=cmd_render)
+    p = sub.add_parser("build", help="세그먼트 + base.mp4"); kit(p); presets_args(p); p.set_defaults(fn=cmd_build)
+    p = sub.add_parser("render", help="자막·오디오 믹스 -> final.mp4"); kit(p); presets_args(p); p.add_argument("--cover", default=None, nargs="?", const="", help="커버 PNG 생성 (제목 생략=meta.title)"); p.set_defaults(fn=cmd_render)
 
-    p = sub.add_parser("export", help="웹 스튜디오 내보내기: build + render"); kit(p)
+    p = sub.add_parser("export", help="웹 스튜디오 내보내기: build + render"); kit(p); presets_args(p)
     p.add_argument("--crf", type=int, default=None); p.add_argument("--preset", default=None)
     p.set_defaults(fn=cmd_export)
 
-    p = sub.add_parser("all", help="tts -> align -> proxy -> build -> render"); kit(p)
+    p = sub.add_parser("all", help="tts -> align -> proxy -> build -> render"); kit(p); presets_args(p)
+    p.add_argument("--cover", default=None, nargs="?", const="", help="커버 PNG 생성")
     p.add_argument("--voice", default=None); p.add_argument("--rate", default=None)
     p.add_argument("--model", default="large-v3"); p.add_argument("--force", action="store_true")
     p.set_defaults(fn=cmd_all)

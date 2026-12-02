@@ -39,6 +39,10 @@ def generate(kit: str, scene_id: str, width: int = 704, height: int = 1248, leng
         clip = next((c for c in project["clips"] if c["scene_id"] == scene_id and c["kind"] == "still"), None)
         image = clip["src"] if clip else None
     if not image or not (ROOT / image).exists():
+        # 이미 I2V 로 바뀐 씬(클립이 video)은 정지 이미지가 클립에 없다 -> 씬 이미지(FLUX 결과)를 마지막 수단으로 쓴다
+        alt = kp.scene_image(scene_id)
+        image = KitPaths.rel(alt) if alt.exists() else image
+    if not image or not (ROOT / image).exists():
         raise I2VError(f"{scene_id}: 입력 이미지가 없습니다. 먼저 `image --kit {kit} --scene {scene_id}` 를 실행하세요.")
     try:
         http_json("/system_stats", timeout=5)
@@ -70,6 +74,11 @@ def generate(kit: str, scene_id: str, width: int = 704, height: int = 1248, leng
     project = proj.load(kit)
     clip = next((c for c in project["clips"] if c["scene_id"] == scene_id), None)
     if clip:
+        if clip["kind"] == "still" and not scene.get("image"):
+            # 원본 정지 이미지를 기억해 둔다: 클립이 video 로 바뀐 뒤에도 같은 사진으로 다시 생성할 수 있게
+            for sc in project["scenes"]:
+                if sc["id"] == scene_id:
+                    sc["image"] = clip["src"]
         want = timeline.clip_duration(clip)
         clip.update({"kind": "video", "src": KitPaths.rel(out), "in": 0.0, "speed": 1.0})
         clip["out"] = round(min(want, length_s), 4)

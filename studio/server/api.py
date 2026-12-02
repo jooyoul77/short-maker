@@ -118,16 +118,70 @@ def create_app() -> FastAPI:
         kit = _kit(str(body.get("kit", "")))
         if KitPaths(kit).project.exists():
             raise HTTPException(409, f"이미 있는 킷입니다: {kit}")
-        script = body.get("script") or "script.json"
-        sp = (ROOT / script).resolve()
-        if ROOT not in sp.parents or not sp.exists():
-            raise HTTPException(400, f"대본 파일이 없습니다: {script}")
-        r = subprocess.run([sys.executable, "-m", "studio.cli", "init", "--kit", kit, "--from", str(sp)],
-                           cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace",
+        cmd = [sys.executable, "-m", "studio.cli", "init", "--kit", kit]
+        if body.get("template"):  # 새 상품 마법사: 상품명 + 7단계 대본으로 시작
+            tpl = str(body["template"])
+            if not re.fullmatch(r"[a-z0-9_-]+", tpl):
+                raise HTTPException(400, "잘못된 템플릿 이름")
+            title = str(body.get("title") or "").strip()
+            if not title:
+                raise HTTPException(400, "상품명을 입력하세요")
+            cmd += ["--template", tpl, "--title", title, "--from", "kits/_none_.json"]
+            if body.get("product_en"):
+                cmd += ["--product-en", str(body["product_en"])]
+            for k, v in (body.get("beats") or {}).items():
+                if re.fullmatch(r"[a-z]+", str(k)) and str(v).strip():
+                    cmd += ["--beat", f"{k}={str(v).strip()}"]
+        else:
+            script = body.get("script") or "script.json"
+            sp = (ROOT / script).resolve()
+            if ROOT not in sp.parents or not sp.exists():
+                raise HTTPException(400, f"대본 파일이 없습니다: {script}")
+            cmd += ["--from", str(sp)]
+        for k, flag in (("preset_subtitle", "--preset-subtitle"), ("preset_export", "--preset-export"),
+                        ("preset_bgm", "--preset-bgm")):
+            if body.get(k):
+                if not re.fullmatch(r"[a-z0-9_]+", str(body[k])):
+                    raise HTTPException(400, "잘못된 프리셋 이름")
+                cmd += [flag, str(body[k])]
+        r = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace",
                            env=dict(os.environ, PYTHONUTF8="1"))
         if r.returncode != 0:
             raise HTTPException(500, (r.stdout + r.stderr)[-800:])
         return {"kit": kit}
+
+    @app.get("/api/templates")
+    def templates():
+        from studio.pipeline import scenes
+        t = scenes.load_template("product_short")
+        return {"id": "product_short", "beats": [{k: b[k] for k in ("id", "label", "seconds", "script")}
+                                                  for b in t["beats"]]}
+
+    @app.get("/api/presets")
+    def presets_list():
+        from studio import presets
+        return presets.list_presets()
+
+    @app.post("/api/presets/apply")
+    async def presets_apply(request: Request):
+        """프리셋(자막/내보내기/BGM)을 현재 project.json 에 적용해 저장한다. 결과 project 를 돌려준다."""
+        from studio import presets
+        body = await request.json()
+        kit = _kit(str(body.get("kit", "")))
+        with _save_lock:
+            cur = _load(kit)
+            if int(body.get("revision", 0)) < int(cur.get("revision", 0)) and not body.get("force"):
+                return JSONResponse({"detail": "conflict", "project": cur}, status_code=409)
+            try:
+                new, warns = presets.apply_many(cur, body.get("subtitle"), body.get("export"), body.get("bgm"))
+            except presets.PresetError as e:
+                raise HTTPException(400, str(e))
+            timeline.normalize(new)
+            errs, _ = proj.validate(new, None)
+            if errs:
+                return JSONResponse({"detail": "invalid", "errors": errs}, status_code=422)
+            saved = proj.save(kit, new)
+        return {"project": saved, "warnings": warns}
 
     @app.get("/api/project")
     def get_project(kit: str):
@@ -268,6 +322,12 @@ def create_app() -> FastAPI:
             if body.get("length"):
                 args += ["--length", str(int(body["length"]))]
             label = sid
+        elif kind == "clip-all":  # 모든 정지컷 씬 I2V 일괄 (GPU, 순차)
+            if not any(c["kind"] == "still" for c in p["clips"]):
+                raise HTTPException(400, "정지컷이 없습니다. 모든 씬이 이미 영상입니다.")
+            args = ["clip", "--kit", kit, "--all-stills", "--width", str(int(body.get("width") or 704)),
+                    "--height", str(int(body.get("height") or 1248))]
+            label = "정지컷 전체"
         elif kind == "tts":
             args = ["tts", "--kit", kit]
             if body.get("voice"):

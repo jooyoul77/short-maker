@@ -1,0 +1,6 @@
+{
+  "_comment": "잔잔한 배경음: -20dB, 페이드 인 1.2s / 아웃 1.8s, 나레이션 구간 덕킹 -7dB. 곡은 bgm/ 폴더 첫 파일(또는 kit의 assets/<kit>/bgm).",
+  "audio": {
+    "bgm": {"role": "bgm", "gain_db": -20.0, "fade_in": 1.2, "fade_out": 1.8, "duck_db": -7.0}
+  }
+}

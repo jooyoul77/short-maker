@@ -1,0 +1,26 @@
+{
+  "_comment": "쿠팡 상품 쇼츠 7단계 템플릿. {product}=상품명(영문), {kw}=대본 키워드. seconds=권장 길이(초), script=대본 초안 문구.",
+  "beats": [
+    {"id": "hook",     "label": "훅",   "seconds": 3.0, "script": "{title}, 아직도 모르세요?",
+     "image": "Eye-catching close-up of a {product}, bold dramatic lighting, vertical 9:16, photorealistic, no text",
+     "i2v": "Fast punchy camera push-in on a {product}, dramatic light, stable product shape, no text changes"},
+    {"id": "problem",  "label": "문제", "seconds": 4.5, "script": "기존 제품은 불편하고 번거로웠죠. 여기에 내 상황을 한두 문장으로 적어 주세요.",
+     "image": "A person frustrated with an old inconvenient alternative to a {product}, messy home, soft daylight, vertical 9:16, photorealistic, no text",
+     "i2v": "Slow handheld shot of a person struggling with an old alternative, natural motion, no text changes"},
+    {"id": "solution", "label": "해결", "seconds": 4.5, "script": "이 제품 하나면 해결돼요. 핵심 기능을 한 문장으로.",
+     "image": "A {product} in use solving the problem, clean bright home, hero shot, vertical 9:16, photorealistic, no text",
+     "i2v": "Smooth slow camera push-in on a {product} in use, natural motion, stable product shape, no text changes"},
+    {"id": "kit",      "label": "구성", "seconds": 4.5, "script": "구성품은 본체와 부속품까지 전부 들어 있어요.",
+     "image": "Flat lay of a {product} with all included accessories neatly arranged, light wooden floor, top-down, vertical 9:16, photorealistic, no text",
+     "i2v": "Slow top-down camera drift over a {product} and its accessories, stable product shape, no text changes"},
+    {"id": "price",    "label": "가격", "seconds": 4.0, "script": "가격은 지금 얼마, 할인율은 몇 퍼센트!",
+     "image": "A {product} with bright sale mood, warm colors, vertical 9:16, photorealistic, no text",
+     "i2v": "Gentle zoom-in on a {product}, bright sale mood, stable product shape, no text changes"},
+    {"id": "trust",    "label": "신뢰", "seconds": 4.0, "script": "리뷰 몇 개가 넘는 검증템이에요.",
+     "image": "Happy person using a {product} at home, warm natural light, vertical 9:16, photorealistic, no text",
+     "i2v": "Slow smooth pan of a happy person using a {product}, natural motion, no text changes"},
+    {"id": "cta",      "label": "CTA",  "seconds": 3.5, "script": "특가 끝나기 전에 고정댓글 링크에서 확인해 보세요!",
+     "image": "A {product} centered, clean background, call to action mood, vertical 9:16, photorealistic, no text",
+     "i2v": "Slow camera push-in on a {product}, clean background, stable product shape, no text changes"}
+  ]
+}

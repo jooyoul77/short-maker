@@ -96,10 +96,27 @@ def _product_en(title: str) -> str:
     return "spray mop" if "밀대" in title or "걸레" in title else "product"
 
 
-def draft_prompts(title: str, text: str, index: int) -> tuple[str, str]:
+def load_template(name: str) -> dict:
+    f = ROOT / "studio" / "templates" / f"{name}.json"
+    if not f.exists():
+        raise FileNotFoundError(f"템플릿이 없습니다: {f}")
+    return json.loads(f.read_text(encoding="utf-8"))
+
+
+def template_script(tpl: dict, title: str, beats: dict | None = None) -> str:
+    """7단계 템플릿의 대본 초안을 이어 붙인다. beats={'hook': '직접 쓴 문장'} 로 단계별 덮어쓰기."""
+    beats = beats or {}
+    return " ".join(beats.get(b["id"]) or b["script"].replace("{title}", title) for b in tpl["beats"])
+
+
+def draft_prompts(title: str, text: str, index: int, beat: dict | None = None,
+                  product_en: str | None = None) -> tuple[str, str]:
     kws = [en for ko, en in KEYWORDS if ko in text][:3]
     kw = ", ".join(kws) if kws else "clean home interior"
-    p = _product_en(title)
+    p = product_en or _product_en(title)
+    if beat:  # 템플릿 비트의 영문 프롬프트 기본형 + 대본 키워드
+        extra = f", {kw}" if kws else ""
+        return (beat["image"].replace("{product}", p) + extra, beat["i2v"].replace("{product}", p) + extra)
     img = (f"A studio product shot of a {p}, {kw}, light wooden floor, soft daylight, photorealistic, "
            f"vertical 9:16 composition, no text, stable product shape, no text changes, no logo warping")
     i2v = (f"Smooth slow camera push-in on a {p}, {kw}, natural motion, soft daylight, "
@@ -137,18 +154,38 @@ def _pick_bgm(kp: KitPaths) -> Path | None:
     return None
 
 
-def init_project(kit: str, script_path: Path, target_scenes: int, force: bool = False,
-                 probe_len=None) -> tuple[dict, list[str]]:
+def init_project(kit: str, script_path: Path | None, target_scenes: int, force: bool = False,
+                 probe_len=None, template: str | None = None, title: str | None = None,
+                 beats: dict | None = None, product_en: str | None = None) -> tuple[dict, list[str]]:
     kp = KitPaths(kit)
     if kp.project.exists() and not force:
         raise FileExistsError(f"{kp.project} 가 이미 있습니다. 덮어쓰려면 --force (기존 파일은 .bak으로 보관).")
-    data = json.loads(Path(script_path).read_text(encoding="utf-8"))
-    title, narration = data["product"], data["narration"].strip()
+    data = json.loads(Path(script_path).read_text(encoding="utf-8")) if script_path and Path(script_path).exists() else {}
+    tpl = load_template(template) if template else None
+    title = title or data.get("product") or ""
+    if not title:
+        raise ValueError("상품명(--title 또는 script.json 의 product)이 필요합니다.")
+    product_en = product_en or data.get("product_en")
+    narration = (data.get("narration") or "").strip()
     voice = data.get("voice", "ko-KR-SunHiNeural")
+    warns: list[str] = []
+    beat_texts: list[str] = []
+    if tpl:
+        if beats or not narration:  # 마법사: 템플릿 대본 초안(사용자 문구가 있으면 그 단계만 덮어씀)
+            beat_texts = [(beats or {}).get(b["id"]) or b["script"].replace("{title}", title) for b in tpl["beats"]]
+            narration = " ".join(beat_texts)
+            warns.append("대본을 7단계 템플릿 초안으로 채웠습니다. 웹 스튜디오에서 각 씬 문장을 실제 내용으로 고쳐 쓰세요.")
+        target_scenes = len(tpl["beats"])
     if not narration:
         raise ValueError("대본(narration)이 비어 있습니다.")
 
-    texts, warns = split_scenes(narration, target_scenes)
+    if tpl and beat_texts:  # 마법사: 비트 1개 = 씬 1개 (문장 분할을 거치지 않는다)
+        texts = beat_texts
+    else:
+        texts, w2 = split_scenes(narration, target_scenes)
+        warns += w2
+    if tpl and len(texts) != len(tpl["beats"]):
+        warns.append(f"템플릿은 {len(tpl['beats'])}단계인데 대본이 {len(texts)}씬으로 나뉘어 단계가 일부 어긋납니다.")
     est_total = 0.0
     scenes, clips, narr = [], [], []
     fps = 30
@@ -156,9 +193,14 @@ def init_project(kit: str, script_path: Path, target_scenes: int, force: bool = 
         sid, nid = f"s{i:02d}", f"n{i:02d}"
         est = estimate_seconds(t)
         est_total += est
-        pi, pv = draft_prompts(title, t, i)
-        scenes.append({"id": sid, "narration": t, "est_seconds": est, "prompt_image": pi, "prompt_i2v": pv,
-                       "prompt_source": "draft", "seed": _seed(kit, sid), "image": None})
+        beat = tpl["beats"][i - 1] if tpl and i <= len(tpl["beats"]) else None
+        pi, pv = draft_prompts(title, t, i, beat, product_en)
+        sc = {"id": sid, "narration": t, "est_seconds": est, "prompt_image": pi, "prompt_i2v": pv,
+              "prompt_source": "draft", "seed": _seed(kit, sid), "image": None}
+        if beat:
+            sc["beat"] = beat["id"]
+            sc["rec_seconds"] = beat["seconds"]
+        scenes.append(sc)
         narr.append({"id": nid, "scene_id": sid, "text": t, "voice": voice, "rate": "+8%",
                      "audio": KitPaths.rel(kp.narration_scene_wav(nid)), "start": 0.0, "duration": est})
         dur = timeline.snap(est, fps)

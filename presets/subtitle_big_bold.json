@@ -1,0 +1,11 @@
+{
+  "_comment": "박스형 볼드: 더 큰 글씨 + 반투명 검은 박스(border_style 3). 숫자를 키우면 글씨가 더 커집니다.",
+  "subtitle_styles": {
+    "shorts": {
+      "font": "Malgun Gothic", "size": 84, "primary": "&H00FFFFFF", "outline_color": "&HB0000000",
+      "back_color": "&HB0000000", "border_style": 3, "outline": 14, "shadow": 0, "bold": true,
+      "alignment": 2, "margin_l": 50, "margin_r": 50, "margin_v": 420,
+      "max_chars_per_line": 9, "max_lines": 2
+    }
+  }
+}

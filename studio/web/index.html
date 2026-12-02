@@ -12,12 +12,18 @@
   <div id="projInfo" class="info">—</div>
   <div id="saveState" class="save ok" title="Ctrl+S: 저장">저장됨</div>
   <div class="spacer"></div>
+  <div class="presets" title="프리셋: 현재 프로젝트에 즉시 적용·저장됩니다">
+    <label>자막 <select id="preSub"><option value="">—</option></select></label>
+    <label>BGM <select id="preBgm"><option value="">—</option></select></label>
+    <label>내보내기 <select id="preExp"><option value="">—</option></select></label>
+  </div>
   <button id="btnUndo" class="ghost" title="실행취소 (Ctrl+Z)">↶</button>
   <button id="btnRedo" class="ghost" title="재실행 (Ctrl+Shift+Z)">↷</button>
   <div id="exportBox">
     <button id="btnExport" class="primary" title="Ctrl+E">1080×1920 MP4 내보내기 ▶</button>
     <div id="exportProg" class="hidden"><div class="bar"><i></i></div><span class="pct">0%</span><button id="btnExportCancel" class="ghost small" title="취소">✕</button></div>
   </div>
+  <button id="btnHelp" class="ghost help" title="단축키 / 사용 가이드 (?)">?</button>
 </header>
 
 <div id="banners"></div>
@@ -28,6 +34,7 @@
       <select id="kitSelect" title="킷 선택"></select>
       <button id="btnNewKit" class="small">새 킷</button>
     </div>
+    <div class="batchbar"><button id="btnAllI2V" class="small" title="정지컷(still) 씬을 ComfyUI로 순서대로 영상 변환 (GPU)">🎞 모든 정지컷 I2V 일괄 생성</button></div>
     <div id="scenes"></div>
   </aside>
   <section id="center">
@@ -66,6 +73,7 @@
   </div>
 </section>
 
+<div id="modal" class="hidden" role="dialog" aria-modal="true"><div class="card" id="modalCard"></div></div>
 <div id="menu" class="hidden"></div>
 <div id="toast" class="hidden"></div>
 <input id="filePick" type="file" accept="image/*,video/mp4,video/quicktime,video/webm" class="hidden">

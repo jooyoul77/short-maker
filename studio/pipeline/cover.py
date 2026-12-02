@@ -1,0 +1,47 @@
+"""썸네일 커버 (스펙 §10-3-4): final.mp4 의 0.5초 프레임 + 제목 -> 1080x1920 PNG (drawtext)."""
+from __future__ import annotations
+
+import textwrap
+from pathlib import Path
+
+from studio.core import project as proj
+from studio.core.paths import ROOT, KitPaths
+from studio.pipeline import ffmpeg as ff
+
+FONT_WIN = Path(r"C:\Windows\Fonts\malgun.ttf")      # 설정: 이 경로가 없으면 아래 대체 폰트를 쓴다
+FONT_ALT = [Path(p) for p in (
+    r"C:\Windows\Fonts\malgunbd.ttf",
+    "/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+    "/System/Library/Fonts/AppleSDGothicNeo.ttc")]
+
+
+def find_font() -> Path:
+    for f in [FONT_WIN, *FONT_ALT]:
+        if f.exists():
+            return f
+    raise RuntimeError("한글 폰트를 찾지 못했습니다 (C:\\Windows\\Fonts\\malgun.ttf).")
+
+
+def make_cover(kit: str, title: str | None = None, log=print) -> Path:
+    kp = KitPaths(kit)
+    if not kp.final.exists():
+        raise FileNotFoundError(f"{kp.final} 가 없습니다. 먼저 render 를 실행하세요.")
+    ff.ensure_tools()
+    p = proj.load(kit)
+    title = (title or p["meta"]["title"]).strip()
+    w, h = p["meta"]["width"], p["meta"]["height"]
+    out = kp.out / "cover.png"
+    # 제목을 글자수 기준으로 줄바꿈해 textfile 로 넘긴다 (drawtext 이스케이프 문제·한글 깨짐 방지)
+    text = "\n".join(textwrap.wrap(title, 9)[:4])
+    tf = kp.out / "cover_title.txt"
+    tf.write_text(text, encoding="utf-8", newline="\n")
+    font = find_font().as_posix().replace(":", r"\:")
+    vf = (f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,"
+          f"drawbox=x=0:y=ih*0.30:w=iw:h=ih*0.30:color=black@0.45:t=fill,"
+          f"drawtext=fontfile='{font}':textfile='{KitPaths.rel(tf)}':fontcolor=white:fontsize=96:"
+          f"borderw=6:bordercolor=black:line_spacing=18:x=(w-text_w)/2:y=(h-text_h)/2-h*0.05")
+    args = ["-y", "-ss", "0.5", "-i", KitPaths.rel(kp.final), "-frames:v", "1", "-vf", vf, KitPaths.rel(out)]
+    ff.run_ffmpeg(args, ROOT)
+    log(f"커버 생성: {out}")
+    return out

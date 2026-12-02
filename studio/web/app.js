@@ -29,6 +29,7 @@ class App {
   async boot() {
     const cfg = (await http("GET", "/api/config")).data;
     if (cfg) { CFG.zoomPerSec = cfg.zoom_per_sec; CFG.maxFreeze = cfg.max_freeze; }
+    this.loadPresets();
     const kits = (await http("GET", "/api/kits")).data || [];
     const sel = $("kitSelect");
     sel.innerHTML = kits.map((k) => `<option value="${k.kit}">${esc(k.kit)} · ${esc(k.title)} (${(+k.duration).toFixed(1)}s)</option>`).join("");
@@ -271,7 +272,7 @@ class App {
     if (job.kind === "export") this.showExport(job);
     if (!finished) { this.renderScenes(true); return; }
     this.renderScenes(true);
-    if (job.status === "done" && ["scene-image", "scene-clip", "tts", "align"].includes(job.kind)) {
+    if (job.status === "done" && ["scene-image", "scene-clip", "clip-all", "tts", "align"].includes(job.kind)) {
       if (this.dirty) this.toast("작업이 끝났습니다. 저장되지 않은 편집이 있어 프로젝트를 다시 읽지 않았습니다.");
       else {
         const r = await http("GET", "/api/project?kit=" + encodeURIComponent(this.kit));
@@ -475,15 +476,96 @@ class App {
     clearTimeout(this.toastT); this.toastT = setTimeout(() => t.classList.add("hidden"), 3500);
   }
 
+
+  // ------------------------------------------------------------ Phase 3: 프리셋 / 마법사 / 일괄 I2V / 가이드
+  async loadPresets() {
+    const r = await http("GET", "/api/presets"); if (!r.ok) return;
+    const fill = (id, items) => { $(id).innerHTML = `<option value="">—</option>` + items.map((i) => `<option value="${i.id}" title="${esc(i.comment)}">${esc(i.name)}</option>`).join(""); };
+    fill("preSub", r.data.subtitle); fill("preBgm", r.data.bgm); fill("preExp", r.data.export);
+  }
+  async applyPreset(kind, id) {
+    if (!id) return;
+    if (!(await this.flush())) { this.toast("먼저 저장 충돌을 해결하세요.", true); return; }
+    const r = await http("POST", "/api/presets/apply", { kit: this.kit, revision: this.revision, [kind]: id });
+    if (r.status === 409) { this.toast("다른 곳에서 수정됐습니다. 새로고침 후 다시 시도하세요.", true); return; }
+    if (!r.ok) { this.toast("프리셋 적용 실패: " + ((r.data && (r.data.detail || JSON.stringify(r.data.errors))) || r.status), true); return; }
+    this.setProject(r.data.project); this.undoStack = []; this.redoStack = []; this.render(true); this.setSaveState();
+    this.toast(`프리셋 적용: ${id}`);
+  }
+  openModal(html) { $("modalCard").innerHTML = html; $("modal").classList.remove("hidden"); }
+  closeModal() { $("modal").classList.add("hidden"); $("modalCard").innerHTML = ""; }
+  showHelp() {
+    const rows = (a) => a.map(([k, d]) => `<tr><td>${k}</td><td>${d}</td></tr>`).join("");
+    this.openModal(`<h2>단축키 / 사용 가이드</h2>
+      <h3>재생·이동</h3><table>${rows([
+        ["<kbd>Space</kbd>", "재생 / 정지"], ["<kbd>←</kbd> <kbd>→</kbd>", "1프레임 이동 (<kbd>Shift</kbd> 누르면 10프레임)"],
+        ["<kbd>Home</kbd> <kbd>End</kbd>", "처음 / 끝으로"], ["<kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd>", "뒤로 재생 / 정지 / 앞으로 재생 (누를수록 배속)"]])}</table>
+      <h3>타임라인 · 줌</h3><table>${rows([
+        ["<kbd>휠</kbd>", "확대 / 축소 (마우스 위치 기준)"], ["<kbd>Shift</kbd>+<kbd>휠</kbd>", "좌우 스크롤"],
+        ["<kbd>+</kbd> <kbd>-</kbd>", "확대 / 축소"], ["<kbd>F</kbd>", "선택 클립 맞춤 (선택 없으면 전체 보기)"]])}</table>
+      <h3>컷 편집 (V1)</h3><table>${rows([
+        ["클립 드래그", "컷 순서 바꾸기 (뒤 클립이 자동으로 따라옴)"], ["클립 양 끝 드래그", "<b>트림</b>: 길이 줄이기/늘리기 (뒤가 당겨짐 = 리플)"],
+        ["<kbd>S</kbd>", "재생헤드 위치에서 클립 분할"], ["<kbd>Delete</kbd>", "선택한 클립/자막/나레이션 삭제"],
+        ["<kbd>Shift</kbd> 누른 채 드래그", "프레임 스냅 해제"], ["우클릭", "복제·전환(디졸브)·정지컷 변환·소스 교체 메뉴"]])}</table>
+      <h3>자막 편집 (T1)</h3><table>${rows([
+        ["자막 <b>더블클릭</b>", "그 자리에서 글자 수정 (Enter 확정, Esc 취소)"], ["자막 양 끝 드래그", "시작/끝 시간 조절"],
+        ["우클릭", "스타일 변경, 다음 자막과 합치기, 삭제, 나레이션에 다시 맞추기"]])}</table>
+      <h3>저장 · 내보내기</h3><table>${rows([
+        ["<kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>", "실행취소 / 재실행"], ["<kbd>Ctrl</kbd>+<kbd>S</kbd>", "즉시 저장 (평소엔 0.8초 뒤 자동 저장)"],
+        ["<kbd>Ctrl</kbd>+<kbd>E</kbd>", "1080×1920 MP4 내보내기"], ["<kbd>?</kbd>", "이 가이드 열기"]])}</table>
+      <h3>상단 프리셋 / 왼쪽 패널</h3><table>${rows([
+        ["자막·BGM·내보내기 드롭다운", "presets/ 폴더의 JSON 을 현재 프로젝트에 바로 적용·저장"],
+        ["🎞 모든 정지컷 I2V 일괄 생성", "정지컷 씬을 ComfyUI로 차례로 영상 변환 (GPU, 씬당 수 분)"],
+        ["새 킷", "상품명만 넣으면 훅-문제-해결-구성-가격-신뢰-CTA 7단계 대본·프롬프트 초안 자동 생성"]])}</table>
+      <div class="actions"><button class="primary" id="mClose">닫기 (Esc)</button></div>`);
+    $("mClose").onclick = () => this.closeModal();
+  }
+  async newKitWizard() {
+    const tpl = (await http("GET", "/api/templates")).data;
+    const pre = (await http("GET", "/api/presets")).data || { subtitle: [], bgm: [], export: [] };
+    const opt = (a) => `<option value="">(그대로)</option>` + a.map((i) => `<option value="${i.id}">${esc(i.name)}</option>`).join("");
+    const beats = tpl ? tpl.beats.map((b) => `<div class="beat"><b>${esc(b.label)} <small>${b.seconds}s</small></b><textarea rows="2" data-beat="${b.id}" placeholder="${esc(b.script.replace("{title}", "상품명"))}"></textarea></div>`).join("") : "";
+    this.openModal(`<h2>새 킷 만들기 (7단계 마법사)</h2>
+      <div class="field"><label>킷 이름 (영문 소문자·숫자·-·_)</label><input id="wKit" placeholder="예: airfryer"></div>
+      <div class="field"><label>상품명 (한글 OK)</label><input id="wTitle" placeholder="예: 9,300원! 코멧 스프레이 밀대걸레"></div>
+      <div class="field"><label>프롬프트용 영어 상품명 (선택)</label><input id="wEn" placeholder="예: spray mop"></div>
+      <h3>단계별 대본 (비워 두면 템플릿 초안, 나중에 씬 패널에서 고칠 수 있음)</h3>${beats}
+      <div class="field"><label>자막 / BGM / 내보내기 프리셋</label><div class="row">
+        <select id="wSub">${opt(pre.subtitle)}</select><select id="wBgm">${opt(pre.bgm)}</select><select id="wExp">${opt(pre.export)}</select></div></div>
+      <div class="actions"><button id="wCancel">취소</button><button class="primary" id="wOk">만들기</button></div>`);
+    $("wCancel").onclick = () => this.closeModal();
+    $("wOk").onclick = async () => {
+      const b = {}; document.querySelectorAll("#modalCard [data-beat]").forEach((t) => { if (t.value.trim()) b[t.dataset.beat] = t.value.trim(); });
+      const body = { kit: $("wKit").value.trim(), template: "product_short", title: $("wTitle").value.trim(), product_en: $("wEn").value.trim(),
+        beats: b, preset_subtitle: $("wSub").value, preset_bgm: $("wBgm").value, preset_export: $("wExp").value };
+      if (!body.kit || !body.title) { this.toast("킷 이름과 상품명을 입력하세요.", true); return; }
+      $("wOk").disabled = true;
+      const r = await http("POST", "/api/kits", body);
+      if (!r.ok) { $("wOk").disabled = false; this.toast("킷을 만들지 못했습니다: " + (r.data && r.data.detail), true); return; }
+      location.hash = encodeURIComponent(body.kit); location.reload();
+    };
+    $("wKit").focus();
+  }
+  async allI2V() {
+    const n = this.project.clips.filter((c) => c.kind === "still").length;
+    if (!n) { this.toast("정지컷이 없습니다. 모든 씬이 이미 영상입니다."); return; }
+    if (!confirm(`정지컷 ${n}개를 ComfyUI로 순서대로 I2V 변환합니다. (GPU 사용, 씬당 수 분)\n진행할까요?`)) return;
+    await this.flush();
+    const r = await http("POST", "/api/jobs/clip-all", { kit: this.kit });
+    if (!r.ok) { this.toast((r.data && (r.data.detail || r.data.errors)) || "작업을 시작하지 못했습니다", true); return; }
+    this.revision = r.data.revision;
+    this.trackJob(r.data.job_id, "clip-all", "정지컷 전체");
+    this.toast("일괄 I2V를 시작했습니다. 씬 패널에서 진행률을 볼 수 있습니다.");
+  }
+
   // ------------------------------------------------------------ 이벤트
   bind() {
     $("kitSelect").onchange = async (e) => { await this.flush(); await this.loadKit(e.target.value); this.timeline.fitAll(); };
-    $("btnNewKit").onclick = async () => {
-      const name = prompt("새 킷 이름 (영문 소문자·숫자·-·_):"); if (!name) return;
-      const r = await http("POST", "/api/kits", { kit: name });
-      if (!r.ok) { this.toast("킷을 만들지 못했습니다: " + (r.data && r.data.detail), true); return; }
-      location.hash = encodeURIComponent(name); location.reload();
-    };
+    $("btnNewKit").onclick = () => this.newKitWizard();
+    $("btnHelp").onclick = () => this.showHelp();
+    $("btnAllI2V").onclick = () => this.allI2V();
+    for (const [id, key] of [["preSub", "subtitle"], ["preBgm", "bgm"], ["preExp", "export"]]) $(id).onchange = (e) => this.applyPreset(key, e.target.value);
+    $("modal").addEventListener("pointerdown", (e) => { if (e.target.id === "modal") this.closeModal(); });
     $("btnUndo").onclick = () => this.undo(); $("btnRedo").onclick = () => this.redo();
     $("btnExport").onclick = () => this.doExport();
     $("btnExportCancel").onclick = () => this.exportJob && http("POST", `/api/jobs/${this.exportJob.id}/cancel`);
@@ -537,9 +619,13 @@ class App {
     });
   }
   onKey(e) {
+    if (e.key === "Escape" && !$("modal").classList.contains("hidden")) { this.closeModal(); return; }
     const tag = (e.target.tagName || "").toLowerCase();
     if (tag === "input" && e.target.type !== "range" || tag === "textarea" || tag === "select") return;
     const k = e.key, ctrl = e.ctrlKey || e.metaKey;
+    if (k === "Escape" && !$("modal").classList.contains("hidden")) { this.closeModal(); return; }
+    if (!$("modal").classList.contains("hidden")) return;
+    if (k === "?") { e.preventDefault(); this.showHelp(); return; }
     if (ctrl && k.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? this.redo() : this.undo(); return; }
     if (ctrl && k.toLowerCase() === "s") { e.preventDefault(); this.save(true).then((ok) => ok && this.toast("저장했습니다.")); return; }
     if (ctrl && k.toLowerCase() === "e") { e.preventDefault(); this.doExport(); return; }

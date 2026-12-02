@@ -22,7 +22,7 @@ from pathlib import Path
 from studio.core.paths import ROOT, STATE, KitPaths
 
 JOBS_DIR = STATE / "jobs"
-GPU_KINDS = {"scene-image", "scene-clip", "align", "export"}
+GPU_KINDS = {"scene-image", "scene-clip", "clip-all", "align", "export"}
 ACTIVE = ("queued", "running")
 _PROG = re.compile(r"^@@PROGRESS\s+([0-9.]+)")
 
