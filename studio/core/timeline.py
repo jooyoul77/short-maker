@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Callable, Optional
 
-GAP = 0.15        # 나레이션 사이 간격 (스펙 §5-4)
+GAP = 0.15        # 나레이션 사이 간격 (스펙 §5-4). 쇼츠 호흡 상한 0.25s — 이 값을 0.25 넘게 올리지 말 것
 TAIL = 0.4        # 마지막 나레이션 뒤 여유
 MAX_FREEZE = 2.0  # freeze_tail 상한 (스펙 §7-2)
 

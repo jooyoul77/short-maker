@@ -1,0 +1,36 @@
+{
+  "_comment": "바이럴 풀옵션: RIFE 30fps + 컷 템포 3.5s + 훅 1.5초 팝업 + 전환 효과음 + 나레이션 +15%·문장 간 무음 0.25s 정리",
+  "export": {
+    "interp": {
+      "enabled": true,
+      "engine": "rife",
+      "model": "rife426.pth",
+      "clip_fps": 60
+    },
+    "tempo": {
+      "enabled": true,
+      "max_cut": 3.5,
+      "zoom": 1.12
+    },
+    "hook": {
+      "enabled": true,
+      "text": null,
+      "seconds": 1.5,
+      "position": "top"
+    },
+    "sfx": {
+      "enabled": true,
+      "kind": "whoosh",
+      "gain_db": -14.0
+    },
+    "narration": {
+      "rate": "+15%",
+      "silence_trim": true,
+      "max_gap_ms": 250,
+      "threshold_db": -45
+    }
+  },
+  "meta": {
+    "fps": 30
+  }
+}

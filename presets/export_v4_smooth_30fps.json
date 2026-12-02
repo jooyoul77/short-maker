@@ -1,10 +1,30 @@
 {
-  "_comment": "v4: RIFE 부드러운 모션 30fps + 컷 템포(3.5s 분할·펀치인) + 첫 2초 훅 타이틀 + 전환 효과음(-14dB)",
+  "_comment": "v4: RIFE 부드러운 모션 30fps + 컷 템포(3.5s 분할·펀치인) + 첫 1.5초 팝업 훅 타이틀 + 전환 효과음(-14dB)",
   "export": {
-    "interp": {"enabled": true, "engine": "rife", "model": "rife426.pth", "clip_fps": 60},
-    "tempo": {"enabled": true, "max_cut": 3.5, "zoom": 1.12},
-    "hook": {"enabled": true, "text": null, "seconds": 2.0, "position": "top"},
-    "sfx": {"enabled": true, "kind": "whoosh", "gain_db": -14.0}
+    "interp": {
+      "enabled": true,
+      "engine": "rife",
+      "model": "rife426.pth",
+      "clip_fps": 60
+    },
+    "tempo": {
+      "enabled": true,
+      "max_cut": 3.5,
+      "zoom": 1.12
+    },
+    "hook": {
+      "enabled": true,
+      "text": null,
+      "seconds": 1.5,
+      "position": "top"
+    },
+    "sfx": {
+      "enabled": true,
+      "kind": "whoosh",
+      "gain_db": -14.0
+    }
   },
-  "meta": {"fps": 30}
+  "meta": {
+    "fps": 30
+  }
 }

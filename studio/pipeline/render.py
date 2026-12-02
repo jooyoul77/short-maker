@@ -14,6 +14,7 @@ from studio.core import project as proj
 from studio.core import timeline
 from studio.core.paths import ROOT, STATE, KitPaths
 from studio.pipeline import ffmpeg as ff
+from studio.pipeline import highlight
 
 EXPECT_FPS = "30/1"
 
@@ -62,7 +63,7 @@ def ass_text(text: str) -> str:
     return t.replace("\r", "").replace("\n", r"\N")
 
 
-HOOK_DEFAULT = {"enabled": False, "text": None, "seconds": 2.0, "position": "top", "size": 118}
+HOOK_DEFAULT = {"enabled": False, "text": None, "seconds": 1.5, "position": "top", "size": 118}
 
 
 def hook_settings(project: dict) -> dict:
@@ -89,18 +90,19 @@ def write_ass(project: dict, path: Path) -> int:
                     f"{s['outline']},{s['shadow']},{s['alignment']},{s['margin_l']},{s['margin_r']},"
                     f"{s['margin_v']},1")
     hk = hook_settings(project)
-    if hk["enabled"]:   # v4: 첫 2초 훅 타이틀 (굵은 노랑 글자 + 두꺼운 검정 외곽선)
+    if hk["enabled"]:   # v4: 첫 1.5초 팝업 훅 타이틀 (색 강조 없음 - 훅 PrimaryColour 가 이미 노랑) (굵은 노랑 글자 + 두꺼운 검정 외곽선)
         al, mv = (8, int(meta["height"] * 0.17)) if hk["position"] == "top" else (5, 0)
         head.append(f"Style: Hook,{next(iter(project['subtitle_styles'].values()))['font']},{hk['size']},&H0000E5FF,"
                     f"&H000000FF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,9,3,{al},50,50,{mv},1")
     head += ["", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
     for sub in project["subtitles"]:
-        head.append(f"Dialogue: 0,{ass_time(sub['start'])},{ass_time(sub['end'])},{sub['style']},,0,0,0,,"
-                    f"{ass_text(sub['text'])}")
+        # 순서 중요: ass_text(escape) -> highlight(태그 삽입). 반대로 하면 { } 가 ( ) 로 바뀌어 태그가 깨진다.
+        body = highlight.markup(ass_text(sub["text"]), project["subtitle_styles"][sub["style"]])
+        head.append(f"Dialogue: 0,{ass_time(sub['start'])},{ass_time(sub['end'])},{sub['style']},,0,0,0,,{body}")
     if hk["enabled"]:
         end = ass_time(min(float(hk["seconds"]), meta["duration"]))
         head.append(f"Dialogue: 1,{ass_time(0)},{end},Hook,,0,0,0,,"
-                    f"{{\\fad(80,220)\\fscx70\\fscy70\\t(0,200,\\fscx100\\fscy100)}}{ass_text(hook_text(project, hk))}")
+                    f"{{\\fad(60,180)\\fscx86\\fscy86\\t(0,130,\\fscx108\\fscy108)\\t(130,260,\\fscx100\\fscy100)}}{ass_text(hook_text(project, hk))}")
     path.parent.mkdir(parents=True, exist_ok=True)
     # UTF-8 (BOM 없이): BOM이 있으면 첫 자막 줄이 깨진다 (스펙 §8-4)
     path.write_text("\n".join(head) + "\n", encoding="utf-8", newline="\n")

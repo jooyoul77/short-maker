@@ -51,3 +51,14 @@ cd short-maker
 ## 프리미어 스타일 로컬 스튜디오 (전체 파이프라인)
 
 Flow 없이 대본에서 1080×1920 MP4까지 끝내는 설계서와 Claude Code 실행 프롬프트는 [PREMIERE_OPEN_SOURCE_SPEC.md](PREMIERE_OPEN_SOURCE_SPEC.md)에 있습니다. 위 I2V 가이드가 "한 조각"이라면, 이 문서는 그 조각을 포함한 "전체 시스템"입니다.
+
+## 바이럴 튜닝(Phase 11) — 기존 킷에 적용하기 (GPU 없이 가능)
+
+```
+python -m studio.cli preset --kit mop --preset-subtitle viral --preset-export viral_30fps
+python -m studio.cli tts --kit mop            # +15%·무음 정리 (CPU·네트워크)
+python -m studio.cli align --kit mop          # 자막 타이밍 다시
+(GPU 렌더가 끝난 뒤 사용자가 직접) build → render
+```
+
+숫자·가격·핵심어는 노란색으로 자동 강조되고(viral 자막 프리셋), 훅은 첫 1.5초 팝업으로 뜹니다. 무음 정리를 끄려면 `tts --no-silence-trim`.

@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import time
 import wave
 from pathlib import Path
@@ -84,6 +85,32 @@ def wav_seconds(path: Path) -> float:
         return w.getnframes() / w.getframerate()
 
 
+def trim_silence(wav: Path, max_gap_ms: int = 250, threshold_db: float = -45.0) -> tuple[float, float]:
+    """앞뒤 무음 + max_gap_ms 넘는 내부 무음을 잘라낸다. (before_sec, after_sec) 반환.
+
+    FFmpeg 1회로 임시 .tmp.wav 에 쓴 뒤 성공했을 때만 원본과 교체한다. 결과가 0.2초 미만이거나 줄어든 길이가 0.01초 미만이면
+    원본을 그대로 둔다(복구). 내부 무음은 완전히 지우지 않고 50ms 만 남겨 단어가 붙지 않게 한다.
+    """
+    wav = Path(wav)
+    before = wav_seconds(wav)
+    tmp = wav.with_name(wav.stem + ".tmp.wav")
+    # 앞 무음 제거 + 내부 무음(>max_gap)은 stop_duration 만큼만 남김. 끝 무음은 한 번 뒤집어 같은 방식으로 제거 (FFmpeg 1회)
+    af = (f"silenceremove=start_periods=1:start_duration=0:start_threshold=-50dB:"
+          f"stop_periods=-1:stop_duration={max_gap_ms / 1000:g}:stop_threshold={threshold_db:g}dB:stop_silence=0.05:detection=peak,"
+          f"areverse,silenceremove=start_periods=1:start_duration=0:start_threshold=-50dB:detection=peak,areverse")
+    try:
+        ff.run_ffmpeg(["-i", wav.name, "-af", af, "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", tmp.name], cwd=wav.parent)
+        after = wav_seconds(tmp)
+        if after < 0.2 or before - after < 0.01:
+            tmp.unlink(missing_ok=True)       # 너무 짧아졌거나 줄어든 게 없으면 원본 유지
+            return before, before
+        os.replace(tmp, wav)
+        return before, after
+    except Exception:
+        tmp.unlink(missing_ok=True)           # 실패하면 원본 그대로
+        return before, before
+
+
 def assemble_narration(kit: str, project: dict) -> Path:
     kp = KitPaths(kit)
     items = []
@@ -103,8 +130,12 @@ def assemble_narration(kit: str, project: dict) -> Path:
     return kp.narration_wav
 
 
+def narration_settings(project: dict) -> dict:
+    return (project.get("export") or {}).get("narration") or {}
+
+
 def run(kit: str, voice: str | None = None, rate: str | None = None,
-        scene_ids: list[str] | None = None, log=print) -> dict:
+        scene_ids: list[str] | None = None, log=print, silence_trim: bool | None = None) -> dict:
     t0 = time.time()
     ff.ensure_tools()
     kp = KitPaths(kit)
@@ -112,6 +143,15 @@ def run(kit: str, voice: str | None = None, rate: str | None = None,
     project = proj.load(kit)
     sr = project["meta"]["sample_rate"]
     scenes = {s["id"]: s for s in project["scenes"]}
+    nar = narration_settings(project)
+    if not rate and nar.get("rate"):          # --rate 가 없으면 export.narration.rate 를 쓴다
+        rate = str(nar["rate"])
+    trim = silence_trim if silence_trim is not None else bool(nar.get("silence_trim", True))
+    max_gap_ms = int(nar.get("max_gap_ms", 250))
+    thr_db = float(nar.get("threshold_db", -45.0))
+    if timeline.GAP > 0.25:
+        log(f"  [경고] timeline.GAP={timeline.GAP}s 가 쇼츠 호흡 상한 0.25s 를 넘습니다.")
+    removed_total = 0.0
 
     n_ok = 0
     for n in project["narration"]:
@@ -140,10 +180,17 @@ def run(kit: str, voice: str | None = None, rate: str | None = None,
             concat_wavs(wavs, final_wav)
             for w in wavs:
                 w.unlink(missing_ok=True)
+        if trim:   # 씬 최종 wav 가 완성된 뒤 한 번만 (40자 분할 조각마다 호출하지 않는다)
+            b, a = trim_silence(final_wav, max_gap_ms, thr_db)
+            if b - a >= 0.01:
+                removed_total += b - a
+                log(f"  [tts] {n['id']} 무음 정리 {b:.2f}s -> {a:.2f}s ({b - a:.2f}s 제거)")
         n["audio"] = KitPaths.rel(final_wav)
         n["duration"] = round(wav_seconds(final_wav), 3)
         n_ok += 1
 
+    if trim:
+        log(f"  [tts] 무음 정리 합계 {removed_total:.2f}s 제거")
     warns = timeline.fit_to_narration(project, lambda rel: _src_len(rel))
     proj.save(kit, project)
     errs, _ = proj.validate(project, kit)

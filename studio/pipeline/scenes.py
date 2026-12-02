@@ -158,6 +158,9 @@ def _seed(kit: str, sid: str) -> int:
     return int(hashlib.sha1(f"{kit}:{sid}".encode()).hexdigest()[:8], 16)
 
 
+DEFAULT_RATE = "+15%"   # 쇼츠 나레이션 기본 속도 (예전 +8% 는 느렸다)
+
+
 def _default_source(index: int, sample_video: bool = False) -> Path | None:
     """ComfyUI 없이도 끝까지 가도록 input/ 의 소재를 임시 클립으로 쓴다 (읽기만 한다).
 
@@ -236,7 +239,7 @@ def init_project(kit: str, script_path: Path | None, target_scenes: int, force: 
             sc["beat"] = beat["id"]
             sc["rec_seconds"] = beat["seconds"]
         scenes.append(sc)
-        narr.append({"id": nid, "scene_id": sid, "text": t, "voice": voice, "rate": "+8%",
+        narr.append({"id": nid, "scene_id": sid, "text": t, "voice": voice, "rate": DEFAULT_RATE,
                      "audio": KitPaths.rel(kp.narration_scene_wav(nid)), "start": 0.0, "duration": est})
         dur = timeline.snap(est, fps)
         src = _default_source(i, sample_video=(kit == "mop" or os.environ.get("SHORTS_SAMPLE_VIDEO") == "1"))

@@ -341,7 +341,8 @@ def cmd_interp(a) -> int:
 def cmd_tts(a) -> int:
     from studio.pipeline import tts
     try:
-        r = tts.run(a.kit, a.voice, a.rate, a.scenes.split(",") if a.scenes else None)
+        r = tts.run(a.kit, a.voice, a.rate, a.scenes.split(",") if a.scenes else None,
+                    silence_trim=False if getattr(a, "no_silence_trim", False) else None)
     except tts.TTSError as e:
         print("[오류]", e)
         return 1
@@ -469,7 +470,8 @@ def cmd_all(a) -> int:
     p = proj.load(a.kit)
 
     # 1) tts — 대본/목소리/속도가 같고 wav가 모두 있으면 재사용
-    sig = hashlib.sha1(json.dumps([[n["text"], n["voice"], n["rate"]] for n in p["narration"]],
+    eff_rate = a.rate or ((p.get("export") or {}).get("narration") or {}).get("rate")   # tts.run 이 실제로 쓸 속도
+    sig = hashlib.sha1(json.dumps([[n["text"], n["voice"], eff_rate or n["rate"]] for n in p["narration"]],
                                   ensure_ascii=False).encode()).hexdigest()
     have = kp.narration_wav.exists() and all((ROOT / n["audio"]).exists() for n in p["narration"])
     if have and not a.force and _stamp_get(a.kit, "tts") == sig:
@@ -568,6 +570,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("tts", help="edge-tts 나레이션"); kit(p)
     p.add_argument("--voice", default=None); p.add_argument("--rate", default=None)
+    p.add_argument("--no-silence-trim", dest="no_silence_trim", action="store_true", help="문장 사이 무음 정리(0.25s 상한)를 끈다")
     p.add_argument("--scenes", default=None, help="쉼표로 구분한 씬 ID만 다시 생성")
     p.set_defaults(fn=cmd_tts)
     p = sub.add_parser("align", help="faster-whisper 자막 타이밍"); kit(p)
