@@ -31,6 +31,10 @@ shorts-queue\\
 클로드 브리지(--bridge, 기본 꺼짐): shorts-queue\\ 바로 아래에 새 claude_task_*.txt 가 생기면
   (1) git 스냅샷 커밋(kits/ 제외, push 안 함) (2) `claude -p` 로 내용 실행 (3) done\\ 로 이동 + 결과 로그 저장.
   워커를 켠 시점에 이미 있던 task 파일은 '이미 처리된 것'으로 보고 실행하지 않는다.
+이중화(failover, Phase 16): 드라이브와 별개로 GitHub 저장소의 queue/orders/ 도 감시한다 (기본 켜짐, 5분마다 git fetch/pull).
+  새 *.json 주문서 / *.txt 지시서(--bridge 일 때만)가 올라오면 드라이브 주문과 똑같이 실행한다. 결과는 output/worker/gitq/rendered\\ 에
+  저장하고 드라이브가 살아 있으면 그쪽 rendered\\ 에도 복사한다. 드라이브를 못 찾아도 워커가 죽지 않는다. 처음 켤 때 이미 있던 파일은
+  '처리됨'으로 기록(재실행 방지). 끄기: --no-git-queue, 실행 없이 확인: --git-dry-run.
 GPU 단계는 한 번에 하나만(워커가 순차 실행). ComfyUI 가 꺼져 있으면 자동으로 켠다.
 """
 from __future__ import annotations
@@ -380,6 +384,144 @@ def stable_orders(q: Path, seen: dict) -> list[Path]:
     return ready
 
 
+# --------------------------------------------------------------------- GitHub 큐 (이중화)
+GITQ_REL = "queue/orders"
+GITQ_DIR = LOG_DIR / "gitq"                 # 로컬 미러 큐 (orders/processing/rendered/failed) - 커밋 안 됨
+GITQ_STATE = LOG_DIR / "gitq_seen.json"
+GITQ_INTERVAL = 300
+GITQ_SKIP = {".gitkeep", "README.md", "readme.md"}
+
+
+def _git_cap(args: list[str], repo: Path, timeout: int = 90) -> tuple[int, str]:
+    try:
+        r = subprocess.run(["git", *args], cwd=str(repo), capture_output=True, timeout=timeout,
+                           creationflags=NOWIN)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 1, f"{type(e).__name__}: {e}"
+    return r.returncode, (r.stdout + r.stderr).decode("utf-8", "replace")
+
+
+def git_queue_fetch(repo: Path = ROOT, branch: str | None = None, fh=None) -> list[tuple[str, bytes]]:
+    """원격 queue/orders/ 의 *.json / *.txt 를 [(이름, 내용)] 로 돌려준다. 실패하면 [] (워커는 계속 돈다).
+    git pull --ff-only 를 시도하되(작업트리 갱신), 갈라졌거나 더러워서 실패해도 fetch 한 원격 ref 에서 직접 읽는다."""
+    branch = branch or os.environ.get("SHORTS_GIT_BRANCH", "main")
+    rc, out = _git_cap(["fetch", "origin", branch], repo)
+    if rc != 0:
+        log(f"[gitq] fetch 실패(네트워크/인증?): {out.strip()[:200]}", fh)
+        return []
+    prc, pout = _git_cap(["pull", "--ff-only", "origin", branch], repo)
+    if prc != 0 and fh:
+        fh.write(f"  [gitq] pull --ff-only 불가(원격 ref 에서 직접 읽음): {pout.strip()[:160]}\n"); fh.flush()
+    ref = f"origin/{branch}"
+    rc, out = _git_cap(["ls-tree", "-r", "--name-only", ref, "--", GITQ_REL + "/"], repo)
+    if rc != 0:
+        return []
+    res: list[tuple[str, bytes]] = []
+    for path in out.splitlines():
+        name = path.rsplit("/", 1)[-1]
+        if name in GITQ_SKIP or not name.lower().endswith((".json", ".txt")) or "/" in path[len(GITQ_REL) + 1:]:
+            continue
+        try:
+            r = subprocess.run(["git", "show", f"{ref}:{path}"], cwd=str(repo), capture_output=True,
+                               timeout=60, creationflags=NOWIN)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if r.returncode == 0:
+            res.append((name, r.stdout))
+    return res
+
+
+def _sig(name: str, data: bytes) -> str:
+    import hashlib
+    return f"{name}:{hashlib.sha1(data).hexdigest()[:16]}"
+
+
+def gitq_seen() -> set | None:
+    """None = 상태 파일 없음(첫 실행)."""
+    try:
+        return set(json.loads(GITQ_STATE.read_text(encoding="utf-8")))
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def gitq_save(seen: set) -> None:
+    GITQ_STATE.parent.mkdir(parents=True, exist_ok=True)
+    GITQ_STATE.write_text(json.dumps(sorted(seen), ensure_ascii=False), encoding="utf-8")
+
+
+def gitq_pick(files: list[tuple[str, bytes]], seen: set, bridge: bool) -> list[tuple[str, bytes, str]]:
+    """아직 처리 안 한 새 파일만 [(이름, 내용, sig)]. .txt 는 --bridge 일 때만. 깨진 JSON 은 건너뜀(상태에 안 남겨 다음에 재시도)."""
+    out = []
+    for name, data in files:
+        sg = _sig(name, data)
+        if sg in seen:
+            continue
+        if name.lower().endswith(".txt"):
+            if not bridge:
+                continue
+        else:
+            try:
+                json.loads(data.decode("utf-8-sig"))
+            except (ValueError, UnicodeDecodeError):
+                continue
+        out.append((name, data, sg))
+    return out
+
+
+def run_git_queue(files: list[tuple[str, bytes]], drive_q: Path | None, fh, bridge: bool = False,
+                  dry_run: bool = False, mirror: Path | None = None, state_save=None, seen: set | None = None) -> list[str]:
+    """새 파일을 로컬 미러 큐에 내려놓고 드라이브 주문과 같은 경로(process / process_task)로 실행한다.
+    dry_run 이면 검증·목록만 출력하고 아무것도 실행/기록하지 않는다. 처리한 이름 목록을 돌려준다."""
+    mirror = mirror or GITQ_DIR
+    seen = seen if seen is not None else set()
+    done_names: list[str] = []
+    for name, data, sg in gitq_pick(files, seen, bridge):
+        if name.lower().endswith(".json"):
+            try:
+                o = validate_order(json.loads(data.decode("utf-8-sig")))
+            except Exception as e:
+                log(f"[gitq] 주문 검증 실패 {name}: {e}", fh)
+                if not dry_run:
+                    seen.add(sg)      # 깨진 주문은 반복 시도하지 않는다
+                continue
+            if dry_run:
+                log(f"[gitq][dry-run] 주문 실행 예정: {name} (kit={o['kit']}, output={o['output_name']}, upscale={o['upscale']})", fh)
+                done_names.append(name)
+                continue
+            ensure_dirs_at(mirror)
+            f = mirror / "orders" / name
+            f.write_bytes(data)
+            ok = process(mirror, f, fh)
+            if ok and drive_q is not None:
+                try:
+                    for rf in (mirror / "rendered").glob(f"{o['output_name']}_*"):
+                        copy_atomic(rf, drive_q / "rendered" / rf.name)
+                except OSError as e:
+                    log(f"[gitq] 드라이브 rendered 복사 실패(미러에는 있음): {e}", fh)
+        else:
+            if dry_run:
+                log(f"[gitq][dry-run] 지시서 실행 예정(bridge): {name} ({len(data)} bytes)", fh)
+                done_names.append(name)
+                continue
+            mirror.mkdir(parents=True, exist_ok=True)
+            tf = mirror / (name if name.startswith("claude_task_") else "claude_task_" + name)
+            tf.write_bytes(data)
+            ok = process_task(mirror, tf, fh)
+            if not ok:
+                continue              # 로그인 필요 등 → 상태에 안 남겨 다음 주기에 재시도(파일은 미러에 남음)
+        seen.add(sg)
+        done_names.append(name)
+        if state_save:
+            state_save(seen)
+    return done_names
+
+
+def ensure_dirs_at(q: Path) -> None:
+    q.mkdir(parents=True, exist_ok=True)
+    ensure_dirs(q)
+
+
+
 # --------------------------------------------------------------------- 클로드 브리지 (--bridge)
 BRIDGE_STATE = LOG_DIR / "bridge_seen.json"
 TASK_MAX_BYTES = 64 * 1024
@@ -573,6 +715,9 @@ def main(argv=None) -> int:
     ap.add_argument("--interval", type=int, default=DEFAULT_POLL)
     ap.add_argument("--bridge", action="store_true",
                     help="claude_task_*.txt 를 감지하면 git 스냅샷 후 `claude -p` 로 실행 (주의: 드라이브 폴더에 쓸 수 있는 사람이 이 PC 에서 코드를 실행시킬 수 있음)")
+    ap.add_argument("--no-git-queue", action="store_true", help="GitHub queue/orders/ 이중화 감시 끄기")
+    ap.add_argument("--git-dry-run", action="store_true", help="GitHub 큐를 한 번 확인해 실행 예정 목록만 출력하고 끝냄(실행 안 함)")
+    ap.add_argument("--git-interval", type=int, default=GITQ_INTERVAL)
     ap.add_argument("--once", action="store_true", help="한 번 훑고 끝냄(테스트용). 주문은 즉시 처리(안정화 대기 없음)")
     a = ap.parse_args(argv)
 
@@ -586,17 +731,33 @@ def main(argv=None) -> int:
         print("이미 워커가 실행 중입니다 (output/worker/worker.lock). 종료합니다.")
         return 3
     q = find_queue(a.queue)
-    if not q:
+    use_git = not a.no_git_queue
+    if a.git_dry_run:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        fh = open(LOG_DIR / "worker.log", "a", encoding="utf-8")
+        files = git_queue_fetch(fh=fh)
+        picked = run_git_queue(files, q, fh, bridge=a.bridge, dry_run=True, seen=gitq_seen() or set())
+        log(f"[gitq][dry-run] 원격 파일 {len(files)}개 중 새 실행 대상 {len(picked)}개 (아무것도 실행하지 않음)", fh)
+        return 0
+    if not q and not use_git:
         print("[오류] shorts-queue 폴더를 찾지 못했습니다. --queue 로 지정하거나 SHORTS_QUEUE 환경변수를 설정하세요.")
         return 2
-    ensure_dirs(q)
+    if q:
+        ensure_dirs(q)
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     fh = open(LOG_DIR / "worker.log", "a", encoding="utf-8")
-    log(f"워커 시작. 큐: {q}  (감시 {a.interval}s, Ctrl+C 로 종료)", fh)
+    if q:
+        log(f"워커 시작. 큐: {q}  (감시 {a.interval}s, Ctrl+C 로 종료)", fh)
+    else:
+        log(f"워커 시작. 드라이브 큐를 찾지 못함 -> GitHub {GITQ_REL}/ 만 감시 (감시 {a.interval}s)", fh)
+    gseen = gitq_seen()
+    gnext = 0.0
+    if use_git:
+        log(f"GitHub 이중화 켜짐: {GITQ_REL}/ ({a.git_interval}s 마다 git fetch/pull)", fh)
     seen: dict = {}
     tseen: dict = {}
     skip: set = set()
-    if a.bridge:
+    if a.bridge and q:
         # 켜는 시점에 이미 있던 task 파일은 이미 처리된 것으로 본다 (중복 실행 방지)
         skip = known_tasks() | {f.name for f in q.glob("claude_task_*.txt")}
         remember_tasks(skip)
@@ -604,17 +765,31 @@ def main(argv=None) -> int:
         log(f"클로드 브리지 켜짐: claude_task_*.txt 감시 (기존 {len(skip)}개는 무시)", fh)
     try:
         while True:
-            try:
-                files = sorted((q / "orders").glob("*.json")) if a.once else stable_orders(q, seen)
-                for f in files:
-                    process(q, f, fh)
-                if a.bridge:
-                    for tf in (sorted(q.glob("claude_task_*.txt")) if a.once else stable_tasks(q, tseen, skip)):
-                        if tf.name in skip:
-                            continue
-                        process_task(q, tf, fh)
-            except OSError as e:
-                log(f"큐 폴더 접근 오류(드라이브 동기화 끊김?): {e}", fh)
+            if q:
+                try:
+                    files = sorted((q / "orders").glob("*.json")) if a.once else stable_orders(q, seen)
+                    for f in files:
+                        process(q, f, fh)
+                    if a.bridge:
+                        for tf in (sorted(q.glob("claude_task_*.txt")) if a.once else stable_tasks(q, tseen, skip)):
+                            if tf.name in skip:
+                                continue
+                            process_task(q, tf, fh)
+                except OSError as e:
+                    log(f"큐 폴더 접근 오류(드라이브 동기화 끊김?) -> GitHub 큐로 계속: {e}", fh)
+                    gnext = 0.0       # 드라이브가 막히면 바로 git 쪽을 확인
+            if use_git and time.time() >= gnext:
+                gnext = time.time() + a.git_interval
+                try:
+                    gfiles = git_queue_fetch(fh=fh)
+                    if gseen is None:   # 첫 실행: 이미 저장소에 있던 파일은 처리된 것으로 기록(재실행 방지)
+                        gseen = {_sig(n, d) for n, d in gfiles}
+                        gitq_save(gseen)
+                        log(f"[gitq] 기준선 기록: 기존 {len(gseen)}개는 실행하지 않음", fh)
+                    else:
+                        run_git_queue(gfiles, q, fh, bridge=a.bridge, seen=gseen, state_save=gitq_save)
+                except Exception as e:     # git 쪽 오류가 워커 전체를 죽이지 않게
+                    log(f"[gitq] 오류(무시하고 계속): {e}", fh)
             if a.once:
                 break
             time.sleep(a.interval)

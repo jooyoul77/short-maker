@@ -139,21 +139,64 @@ def template_script(tpl: dict, title: str, beats: dict | None = None) -> str:
     return " ".join(beats.get(b["id"]) or b["script"].replace("{title}", title) for b in tpl["beats"])
 
 
+NO_TEXT = "no text, no letters, no words, no signage"
+
+# Phase 16: 씬 타입(beat id)별 카메라 무빙 + 화풍 태그 자동 조합 (사용자 키워드와 별개로 항상 덧붙임)
+CAMERA_BY_BEAT = {
+    "hook": "dolly in",
+    "problem": "tracking shot",
+    "solution": "slow orbit",
+    "kit": "top-down view",
+    "price": "dolly in",
+    "trust": "tracking shot",
+    "cta": "slow orbit",
+}
+STYLE_BY_BEAT = {
+    "hook": "clean studio lighting",
+    "problem": "warm 35mm film aesthetic",
+    "solution": "clean studio lighting",
+    "kit": "clean studio lighting",
+    "price": "clean studio lighting",
+    "trust": "warm 35mm film aesthetic",
+    "cta": "clean studio lighting",
+}
+# 템플릿 없이 만들 때: 씬 번호 순환 (1번째 씬은 dolly in + 스튜디오 조명)
+CAMERA_CYCLE = ["dolly in", "slow orbit", "tracking shot", "top-down view"]
+STYLE_CYCLE = ["clean studio lighting", "warm 35mm film aesthetic"]
+
+
+def camera_style(beat_id: str | None, index: int) -> tuple[str, str]:
+    """(카메라 무빙, 화풍 태그). 비트 id 가 있으면 타입별, 없으면 씬 번호 순환."""
+    if beat_id and beat_id in CAMERA_BY_BEAT:
+        return CAMERA_BY_BEAT[beat_id], STYLE_BY_BEAT[beat_id]
+    i = max(index - 1, 0)
+    return CAMERA_CYCLE[i % len(CAMERA_CYCLE)], STYLE_CYCLE[i % len(STYLE_CYCLE)]
+
+
+def _finish(prompt: str, *tags: str) -> str:
+    """태그를 (이미 들어 있지 않을 때만) 덧붙이고 no-text 꼬리를 항상 맨 끝에 둔다."""
+    base = prompt.replace(", " + NO_TEXT, "").replace(NO_TEXT, "").strip().rstrip(",")
+    for t in tags:
+        if t and t.lower() not in base.lower():
+            base += f", {t}"
+    return f"{base}, {NO_TEXT}"
+
+
 def draft_prompts(title: str, text: str, index: int, beat: dict | None = None,
                   product_en: str | None = None) -> tuple[str, str]:
     kws = [en for ko, en in KEYWORDS if ko in text][:3]
     kw = ", ".join(kws) if kws else "clean home interior"
     p = product_en or _product_en(title)
-    if beat:  # 템플릿 비트의 영문 프롬프트 기본형 + 대본 키워드
+    cam, style = camera_style(beat["id"] if beat else None, index)
+    if beat:  # 템플릿 비트의 영문 프롬프트 기본형 + 대본 키워드 + 카메라/화풍
         extra = f", {kw}" if kws else ""
-        i2v_b = beat["i2v"].replace("{product}", p) + extra
-        if "no letters" not in i2v_b:
-            i2v_b += ", no text, no letters, no words, no signage"
-        return (beat["image"].replace("{product}", p) + extra, i2v_b)
-    img = (f"A studio product shot of a {p}, {kw}, light wooden floor, soft daylight, photorealistic, "
-           f"vertical 9:16 composition, no text, no letters, no words, no signage, stable product shape, no text changes, no logo warping")
-    i2v = (f"Smooth slow camera push-in on a {p}, {kw}, natural motion, soft daylight, "
-           f"stable product shape, no text changes, no text, no letters, no words, no signage")
+        img_b = _finish(beat["image"].replace("{product}", p) + extra, style, cam if cam == "top-down view" else "")
+        i2v_b = _finish(beat["i2v"].replace("{product}", p) + extra, cam, style)
+        return img_b, i2v_b
+    img = _finish(f"A studio product shot of a {p}, {kw}, light wooden floor, soft daylight, photorealistic, "
+                  f"vertical 9:16 composition, stable product shape, no text changes, no logo warping", style)
+    i2v = _finish(f"Smooth slow camera push-in on a {p}, {kw}, natural motion, soft daylight, "
+                  f"stable product shape, no text changes", cam, style)
     return img, i2v
 
 
