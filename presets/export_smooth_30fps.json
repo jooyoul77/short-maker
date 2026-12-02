@@ -1,0 +1,7 @@
+{
+  "_comment": "RIFE 보간 + 최종 30fps. 클립은 60fps 로 보간해 두고 렌더가 30fps 로 뽑아 움직임이 더 매끈하다. 쇼츠 기본 권장.",
+  "export": {"preset": "export_smooth_30fps", "crf": 18, "encoder_preset": "medium", "audio_bitrate": "192k",
+            "loudnorm": "I=-14:TP=-1.5:LRA=11",
+            "interp": {"enabled": true, "engine": "rife", "model": "rife426.pth", "clip_fps": 60}},
+  "meta": {"fps": 30}
+}

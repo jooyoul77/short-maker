@@ -12,7 +12,7 @@ from studio.core.paths import PRESETS, ROOT, KitPaths
 
 KINDS = {"subtitle": "subtitle_", "export": "export_", "bgm": "bgm_"}
 NAMES = {"subtitle_shorts": "기본 자막", "subtitle_big_bold": "박스형 볼드 자막",
-         "export_1080x1920": "1080×1920 쇼츠", "bgm_calm": "잔잔한 배경음"}
+         "export_1080x1920": "1080×1920 쇼츠(30fps)", "export_smooth_30fps": "부드러운 모션 RIFE · 30fps", "export_smooth_60fps": "부드러운 모션 RIFE · 60fps", "bgm_calm": "잔잔한 배경음"}
 
 
 class PresetError(ValueError):
@@ -62,7 +62,17 @@ def apply(project: dict, kind: str, name: str) -> tuple[dict, list[str]]:
             if s["style"] not in p["subtitle_styles"]:
                 s["style"] = next(iter(styles))
     elif kind == "export":
-        p["export"].update(data.get("export") or {})
+        ex = dict(data.get("export") or {})
+        if "interp" in ex:                      # 부분 덮어쓰기: interp 안의 키만 바꾼다
+            ex["interp"] = {**(p["export"].get("interp") or {}), **ex["interp"]}
+        p["export"].update(ex)
+        fps = (data.get("meta") or {}).get("fps")
+        if fps and int(fps) != p["meta"]["fps"]:   # 최종 출력 fps (30/60). 프레임 격자가 바뀌므로 길이를 다시 맞춘다
+            from studio.core import timeline
+            p["meta"]["fps"] = int(fps)
+            for c in p["clips"]:
+                c["out"] = round(c["in"] + timeline.snap((c["out"] - c["in"]), int(fps)), 4) if c["kind"] != "still" else timeline.snap(c["out"], int(fps))
+            timeline.normalize(p)
     else:  # bgm
         spec = dict(data.get("audio", {}).get("bgm") or {})
         if not spec:

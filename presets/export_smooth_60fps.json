@@ -1,0 +1,7 @@
+{
+  "_comment": "RIFE 보간 + 최종 60fps. I2V 24fps 클립을 x5(120fps) 보간 후 60fps 로 저장하고, 렌더도 60fps. (렌더 시간·파일 크기 약 2배)",
+  "export": {"preset": "export_smooth_60fps", "crf": 18, "encoder_preset": "medium", "audio_bitrate": "192k",
+            "loudnorm": "I=-14:TP=-1.5:LRA=11",
+            "interp": {"enabled": true, "engine": "rife", "model": "rife426.pth", "clip_fps": 60}},
+  "meta": {"fps": 60}
+}

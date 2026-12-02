@@ -299,12 +299,20 @@ def cmd_clip(a) -> int:
             return 0
     else:
         ids = [a.scene] if a.scene else [s["id"] for s in p0["scenes"]]
+    from studio.pipeline import interp
+    use_rife = getattr(a, "rife", None)
+    if use_rife is None:
+        use_rife = interp.settings(p0).get("enabled", False)
     done, failed = [], []
     for n, sid in enumerate(ids, 1):
         print(f"[{n}/{len(ids)}] {sid} I2V 생성 중...", flush=True)
         print(f"@@PROGRESS {(n - 1) / len(ids):.3f}", flush=True)
         try:
             print("생성:", i2v.generate(a.kit, sid, a.width, a.height, a.length, a.strength), flush=True)
+            if use_rife:
+                r = interp.run(a.kit, [sid], log=lambda m: print(m, flush=True))
+                if r["skipped"] and not r["done"]:
+                    print("  [interp] 건너뜀:", r["skipped"], flush=True)
             done.append(sid)
         except i2v.I2VError as e:
             print(f"[오류] {sid}: {e}", flush=True)
@@ -315,6 +323,19 @@ def cmd_clip(a) -> int:
     if getattr(a, "all_stills", False):
         print(f"일괄 I2V 완료: 성공 {len(done)} ({', '.join(done) or '-'}), 실패 {len(failed)} ({', '.join(failed) or '-'})")
     return 2 if failed else 0
+
+
+def cmd_interp(a) -> int:
+    from studio.pipeline import interp
+    try:
+        r = interp.run(a.kit, a.scene.split(",") if a.scene else None, a.fps, a.engine, a.force, strict=a.strict)
+    except interp.InterpError as e:
+        print("[오류]", e)
+        return 2
+    for sid, why in r["skipped"]:
+        print(f"  건너뜀 {sid}: {why}")
+    print(f"보간 완료: {', '.join(r['done']) or '-'} ({r['seconds']:.1f}s) 엔진 {r['engines']}")
+    return 0
 
 
 def cmd_tts(a) -> int:
@@ -533,7 +554,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--width", type=int, default=704); p.add_argument("--height", type=int, default=1248)
     p.add_argument("--length", type=int, default=None, help="프레임 수(8n+1). 생략하면 씬 길이에 맞춤"); p.add_argument("--strength", type=float, default=1.0)
     p.add_argument("--all-stills", action="store_true", help="정지컷(still) 씬 전부를 순차 I2V (GPU)")
+    p.add_argument("--rife", dest="rife", action="store_true", default=None, help="생성 직후 RIFE 보간 (기본: project.json export.interp.enabled)")
+    p.add_argument("--no-rife", dest="rife", action="store_false")
     p.set_defaults(fn=cmd_clip)
+
+    p = sub.add_parser("interp", help="I2V 클립 프레임 보간 (RIFE, 24→60fps)"); kit(p)
+    p.add_argument("--scene", default=None, help="쉼표로 구분한 씬 ID (생략=모든 I2V 클립)")
+    p.add_argument("--fps", type=int, default=None, help="클립 목표 fps (기본 60)")
+    p.add_argument("--engine", choices=["rife", "minterpolate"], default=None)
+    p.add_argument("--force", action="store_true")
+    p.add_argument("--strict", action="store_true", help="RIFE 가 안 되면 ffmpeg 로 대체하지 않고 실패 처리")
+    p.set_defaults(fn=cmd_interp)
 
     p = sub.add_parser("tts", help="edge-tts 나레이션"); kit(p)
     p.add_argument("--voice", default=None); p.add_argument("--rate", default=None)

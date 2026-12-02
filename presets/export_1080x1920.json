@@ -1,7 +1,16 @@
 {
   "_comment": "1080x1920 쇼츠 내보내기. crf 18=고화질, 23=가볍게. loudnorm 은 유튜브 기준 -14 LUFS.",
   "export": {
-    "preset": "export_1080x1920", "crf": 18, "encoder_preset": "medium",
-    "audio_bitrate": "192k", "loudnorm": "I=-14:TP=-1.5:LRA=11"
+    "preset": "export_1080x1920",
+    "crf": 18,
+    "encoder_preset": "medium",
+    "audio_bitrate": "192k",
+    "loudnorm": "I=-14:TP=-1.5:LRA=11",
+    "interp": {
+      "enabled": false
+    }
+  },
+  "meta": {
+    "fps": 30
   }
 }

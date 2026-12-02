@@ -181,7 +181,7 @@ def verify(kit: str, project: dict) -> dict:
     checks = {
         "width": (v["width"], meta["width"]),
         "height": (v["height"], meta["height"]),
-        "r_frame_rate": (v["r_frame_rate"], EXPECT_FPS),
+        "r_frame_rate": (v["r_frame_rate"], f"{meta['fps']}/1"),
         "pix_fmt": (v["pix_fmt"], "yuv420p"),
     }
     result = {k: {"actual": a, "expected": e, "ok": a == e} for k, (a, e) in checks.items()}
