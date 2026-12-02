@@ -1,0 +1,9 @@
+Phase 12: 새 킷 s01 FLUX 강제, 프롬프트 글자 방지, 채널 공식 드롭다운, radar_batch CLI
+
+- scenes: 새 킷은 샘플 영상 재사용 안 함(s01 도 FLUX+I2V), product_short 프롬프트에 no letters/words/signage
+- worker: order.json 복사 best-effort, claude -p 에 USERPROFILE/CLAUDE_CONFIG_DIR 유지
+- remake: 저장된 경쟁 채널 formula_summary 를 드롭다운으로 골라 대본 프롬프트에 반영 (/api/radar/formulas)
+- studio/radar_batch.py: 키워드/채널 일괄 수집 + backup (작업 스케줄러용 40_radar_batch.bat)
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UC6j1h7NRYmHfwzTfWKzLy

@@ -1,0 +1,29 @@
+=== push phase11 === 
+warning: in the working copy of 'README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'presets/export_v4_smooth_30fps.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'presets/subtitle_viral.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/cli.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/core/timeline.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/pipeline/render.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/pipeline/scenes.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/pipeline/tts.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/presets.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'presets/export_viral_30fps.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/pipeline/highlight.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tools/selftest_polish.py', LF will be replaced by CRLF the next time Git touches it
+README.md
+presets/export_v4_smooth_30fps.json
+presets/export_viral_30fps.json
+presets/subtitle_viral.json
+studio/cli.py
+studio/core/timeline.py
+studio/pipeline/highlight.py
+studio/pipeline/render.py
+studio/pipeline/scenes.py
+studio/pipeline/tts.py
+studio/presets.py
+tools/selftest_polish.py
+e3be5ff
+To https://github.com/jooyoul77/short-maker.git
+   0468e5a..e3be5ff  main -> main
+=== done rc=0 === 

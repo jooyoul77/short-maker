@@ -1,0 +1,42 @@
+=== phase9 live test === 
+test port: 8101
+status 200 {"youtube_key":true,"gemini_key":true,"gemini_model":"gemini-3.5-flash-lite","videos":0,"channels":0,"searches":0,"db":"D:\\shorts-maker\\data\\viral_radar.db","size_kb":44.0}
+history(전) 200 results 0
+static/radar.js 200 9245
+/  200 True
+search 200 cached False results 37 warning None
+  summary keys: ['why_trending', 'hook_formulas', 'common_patterns', 'ideas_for_my_product', 'keywords']
+  54.51점 77,409뷰 / 1,420구독 34s 주방 정리는 이걸로 끝!
+  15.22점 82,943뷰 / 5,450구독 24s 좁은 주방, 이 선반 하나로 공간이 두 배!#주방수납 
+  10.6점 254,353뷰 / 24,000구독 33s 다이소 필수 주방 꿀템 2가지
+channel 200 MrBeast 구독 529000000 영상 30 자막 0 warning AI 요약 실패(gemini-3.5-flash-lite): HTTP 503 UNAVAILABLE: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+  formula keys: []
+channel(저장) 200 30
+history(후) 200 results 50 searches 1
+video/{id} 200
+status(후) 200 {"youtube_key":true,"gemini_key":true,"gemini_model":"gemini-3.5-flash-lite","videos":67,"channels":31,"searches":1,"db":"D:\\shorts-maker\\data\\viral_radar.db","size_kb":84.0}
+서버 종료: True
+{
+  "videos": 67,
+  "channels": 31,
+  "searches": 1,
+  "db": "D:\\shorts-maker\\data\\viral_radar.db",
+  "size_kb": 84.0
+}
+  TCP    127.0.0.1:8100         0.0.0.0:0              LISTENING       6988
+  TCP    127.0.0.1:8101         127.0.0.1:62554        TIME_WAIT       0
+  TCP    127.0.0.1:8101         127.0.0.1:62557        TIME_WAIT       0
+  TCP    127.0.0.1:8101         127.0.0.1:62580        TIME_WAIT       0
+  TCP    127.0.0.1:62550        127.0.0.1:8100         TIME_WAIT       0
+  TCP    127.0.0.1:62553        127.0.0.1:8101         TIME_WAIT       0
+  TCP    127.0.0.1:62555        127.0.0.1:8101         TIME_WAIT       0
+  TCP    127.0.0.1:62556        127.0.0.1:8101         TIME_WAIT       0
+  TCP    127.0.0.1:62569        127.0.0.1:8101         TIME_WAIT       0
+  TCP    127.0.0.1:62577        127.0.0.1:8101         TIME_WAIT       0
+  TCP    127.0.0.1:62578        127.0.0.1:8101         TIME_WAIT       0
+  TCP    127.0.0.1:62579        127.0.0.1:8101         TIME_WAIT       0
+
+Image Name                     PID Session Name        Session#    Mem Usage
+========================= ======== ================ =========== ============
+python.exe                    6988 Console                    1     25,152 K
+=== done === 

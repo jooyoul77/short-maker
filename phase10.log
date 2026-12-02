@@ -1,0 +1,44 @@
+=== phase10 test === 
+yt_dlp 2026.11.23
+compile rc=0 
+[PASS] ① kit 이름: product_en rf_air_fryer_5l
+[PASS] ① kit 이름: 한글만 -> remake
+[PASS] ① kit 이름: 중복 -> _3
+[PASS] ① kit 이름: 공백/기호
+[PASS] ② beat -> --beat 인자 ['--beat', 'hook=안녕 하세요', '--beat', 'cta=저장 하세요']
+[PASS] ③ 대본 JSON 검증 통과(기본값 채움)
+[PASS] ③ 단계 누락 -> 오류
+[PASS] ④ tempo error 에도 대본 단계까지 진행
+[PASS] ④ 없는 영상 -> bench error
+[PASS] ⑤ BusyError -> waiting
+[PASS] ⑤ 정상 큐잉 -> job_id
+ALL PASS
+yt_dlp 2026.11.23
+C:\Users\ohjoo\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.1-full_build\bin\ffmpeg.exe
+test port: 8101
+GET remake/없는킷 -> 404 (기대 404)
+POST remake 필수값 누락(price) -> 400 (기대 400)
+POST remake video_id 누락 -> 400 (기대 400)
+POST remake/없는킷/images -> 404 (기대 404, GPU 미사용)
+GET /static/radar.js -> 200 | radar.js 에 btn-remake: True
+서버 종료: True
+analyze 대상: OvhNiy2aRB4 주방 정리는 이걸로 끝!
+analyze 결과: {"avg_cut_sec": 1.6, "cuts_per_min": 35.7, "first_cut_sec": 0.067, "duration": 33.654, "sub_pos": 41.0, "summary_path": "D:\\shorts-maker\\output\\radar\\OvhNiy2aRB4\\summary.json"}
+DB cut_tempo_json 저장: True
+C:\Program Files\nodejs\node.exe
+node radar rc=0 
+node app rc=0 
+  TCP    127.0.0.1:8101         127.0.0.1:59334        TIME_WAIT       0
+  TCP    127.0.0.1:8101         127.0.0.1:59336        TIME_WAIT       0
+  TCP    127.0.0.1:8101         127.0.0.1:59337        TIME_WAIT       0
+  TCP    127.0.0.1:8101         127.0.0.1:59338        TIME_WAIT       0
+  TCP    127.0.0.1:8101         127.0.0.1:65320        TIME_WAIT       0
+  TCP    127.0.0.1:8101         127.0.0.1:65321        TIME_WAIT       0
+  TCP    127.0.0.1:59333        127.0.0.1:8101         TIME_WAIT       0
+  TCP    127.0.0.1:59335        127.0.0.1:8101         TIME_WAIT       0
+  TCP    127.0.0.1:65316        127.0.0.1:8101         TIME_WAIT       0
+  TCP    127.0.0.1:65317        127.0.0.1:8101         TIME_WAIT       0
+  TCP    127.0.0.1:65318        127.0.0.1:8101         TIME_WAIT       0
+  TCP    127.0.0.1:65319        127.0.0.1:8101         TIME_WAIT       0
+  TCP    127.0.0.1:65320        127.0.0.1:8101         TIME_WAIT       0
+=== done === 

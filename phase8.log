@@ -25,3 +25,49 @@ YT True AIza****5lgg
 GEMINI True AQ.A****kyzg
 G:\내 드라이브\shorts-queue\backup\viral_radar_20261203-010815.db
 .gitignore:17:studio/.env	studio/.env
+warning: in the working copy of '.gitignore', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/cli.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/pipeline/scenes.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/server/api.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/worker.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'diag_claude_task.ps1', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'kits/foam_dispenser/project.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'kits/list.txt', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'kits/mop/project.before_real_photos.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'kits/mop/project.before_v2.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'kits/mop/project.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'kits/mop2/project.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'kits/mop2/script.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'msg8.txt', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'phase8.log', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/.env.example', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/env.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/radar_db.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tools/diag_claude_auth.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tools/diag_cred.py', LF will be replaced by CRLF the next time Git touches it
+--- staged --- 
+.gitignore
+29_diag_claude.bat
+30_diag_claude_task.bat
+31_diag_cred.bat
+32_phase8.bat
+diag_claude_task.ps1
+diag_hidden.vbs
+diag_run.bat
+diag_task_done.txt
+msg8.txt
+phase8.log
+studio/.env.example
+studio/cli.py
+studio/env.py
+studio/pipeline/scenes.py
+studio/radar_db.py
+studio/server/api.py
+studio/worker.py
+tools/diag_claude_auth.py
+tools/diag_cred.py
+--- end staged --- 
+9ee4f6d
+To https://github.com/jooyoul77/short-maker.git
+   33493ff..9ee4f6d  main -> main
+=== done push rc=0 === 

@@ -1,0 +1,8 @@
+Phase 9: 떡상 검색·채널 분석 레이더 (YouTube API + gemini-3.5-flash-lite + DB 저장 + 웹 탭)
+
+- studio/radar.py: search_viral/analyze_channel/summarize_*, 6h 캐시, 쿼터 초과 시 DB 폴백, CLI
+- api: /api/radar/status|search|history|video|channel
+- web: 떡상 검색 & 채널 분석 뷰(#radar), radar.js, 히스토리
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UC6j1h7NRYmHfwzTfWKzLy

@@ -1,0 +1,19 @@
+=== push phase10 === 
+warning: in the working copy of 'studio/server/api.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/server/jobs.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/web/app.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/web/radar.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/web/style.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/remake.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tools/test_remake_live.py', LF will be replaced by CRLF the next time Git touches it
+studio/remake.py
+studio/server/api.py
+studio/server/jobs.py
+studio/web/app.js
+studio/web/radar.js
+studio/web/style.css
+tools/test_remake_live.py
+0468e5a
+To https://github.com/jooyoul77/short-maker.git
+   b0cfcd4..0468e5a  main -> main
+=== done rc=0 === 
