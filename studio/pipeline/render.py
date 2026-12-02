@@ -103,26 +103,47 @@ def build(kit: str, log=print, progress=None) -> dict:
     kc = cache.setdefault(kit, {}).setdefault("segments", {})
     rebuilt = reused = 0
     names: list[str] = []
-    for i, clip in enumerate(project["clips"], start=1):
+    clips = project["clips"]
+    n = len(clips)
+    frame = 1.0 / fps
+    # 경계 k(= clips[k]와 clips[k+1] 사이)의 전환 길이. crossfade 가 하나라도 있으면 xfade 경로를 쓴다.
+    tdur = []
+    for k in range(1, n):
+        t = clips[k]["transition"]
+        tdur.append(round(t["duration"], 4) if t["type"] == "crossfade" and t["duration"] > 0 else 0.0)
+    use_xfade = any(d > 0 for d in tdur)
+    if use_xfade:
+        tdur = [d if d > 0 else frame for d in tdur]
+    for i, clip in enumerate(clips, start=1):
         seg = kp.segment(i)
         src = ROOT / clip["src"]
         if not src.exists():
             raise FileNotFoundError(f"{clip['id']}: 소스가 없습니다: {clip['src']}")
-        key = clip_key(clip, meta)
+        length = ff.probe_duration(src) if clip["kind"] == "video" else None
+        rc = dict(clip)
+        extra = tdur[i - 1] if (use_xfade and i < n) else 0.0
+        if extra > 0:  # 다음 씬과 겹칠 만큼 꼬리를 늘린다 (실제 영상이 남아 있으면 이어 붙이고, 아니면 마지막 프레임)
+            if clip["kind"] == "video" and clip.get("freeze_tail", 0.0) == 0 and length is not None \
+                    and clip["in"] + (clip["out"] + extra - clip["in"]) * (clip.get("speed", 1.0) or 1.0) <= length + 1e-6:
+                rc["out"] = round(clip["out"] + extra * (clip.get("speed", 1.0) or 1.0), 4)
+            elif clip["kind"] == "video":
+                rc["freeze_tail"] = round(clip.get("freeze_tail", 0.0) + extra, 4)
+            else:
+                rc["out"] = round(clip["out"] + extra, 4)
+        key = clip_key(rc, meta)
         names.append(seg.name)
         if kc.get(seg.name) == key and seg.exists():
             reused += 1
             continue
-        length = ff.probe_duration(src) if clip["kind"] == "video" else None
-        args, cw = ff.segment_args(clip, KitPaths.rel(seg), w, h, fps, length)
+        args, cw = ff.segment_args(rc, KitPaths.rel(seg), w, h, fps, length)
         for m in cw:
             log("  [경고] " + m)
-        ff.run_ffmpeg(args, cwd=ROOT, total=timeline.clip_duration(clip))
+        ff.run_ffmpeg(args, cwd=ROOT, total=timeline.clip_duration(rc))
         kc[seg.name] = key
         rebuilt += 1
-        log(f"  [build] {seg.name} <- {clip['src']} ({timeline.clip_duration(clip):.2f}s)")
+        log(f"  [build] {seg.name} <- {clip['src']} ({timeline.clip_duration(rc):.2f}s)")
         if progress:
-            progress(i / len(project["clips"]))
+            progress(i / n)
     # 남은 옛 세그먼트 정리 (클립 수가 줄었을 때)
     for old in kp.segments.glob("seg_*.mp4"):
         if old.name not in names:
@@ -130,8 +151,15 @@ def build(kit: str, log=print, progress=None) -> dict:
             kc.pop(old.name, None)
     save_cache(cache)
 
-    kp.concat_txt.write_text("".join(f"file '{n}'\n" for n in names), encoding="utf-8", newline="\n")
-    ff.run_ffmpeg(ff.concat_args(), cwd=kp.segments)
+    if use_xfade:
+        starts = timeline.clip_starts(project)
+        total_frames = timeline.n_frames(meta["duration"], fps)
+        log(f"  [build] 디졸브 합본: {n - 1}개 경계, " + ", ".join(f"{d:.3f}s" for d in tdur))
+        ff.run_ffmpeg(ff.xfade_args(names, starts[1:], tdur, fps, total_frames), cwd=kp.segments,
+                      total=meta["duration"])
+    else:
+        kp.concat_txt.write_text("".join(f"file '{nm}'\n" for nm in names), encoding="utf-8", newline="\n")
+        ff.run_ffmpeg(ff.concat_args(), cwd=kp.segments)
 
     base_len = ff.probe_duration(kp.base)
     diff = abs(base_len - meta["duration"])

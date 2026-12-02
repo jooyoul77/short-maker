@@ -195,8 +195,8 @@ def init_project(kit: str, script_path: Path, target_scenes: int, force: bool = 
             "font": "Malgun Gothic", "size": 72, "primary": "&H00FFFFFF", "outline_color": "&H00000000",
             "back_color": "&H80000000", "border_style": 1, "outline": 4, "shadow": 0, "bold": True,
             "alignment": 2, "margin_l": 60, "margin_r": 60,
-            # 스펙 예시는 300(화면 아래 15.6%)이지만, 앞서 요청하신 "하단에서 25~30% 위"에 맞춰 540으로 둔다.
-            "margin_v": 540, "max_chars_per_line": 10, "max_lines": 2}},
+            # 스펙 예시는 300(화면 아래 15.6%)이지만, 앞서 요청하신 "하단 1/3 지점"(MarginV 380~450)에 맞춰 420으로 둔다.
+            "margin_v": 420, "max_chars_per_line": 10, "max_lines": 2}},
         "subtitles": [], "audio": audio,
         "export": {"preset": "export_1080x1920", "crf": 18, "encoder_preset": "medium",
                    "audio_bitrate": "192k", "loudnorm": "I=-14:TP=-1.5:LRA=11"},

@@ -179,7 +179,7 @@ def validate(project: dict, kit: str | None = None) -> tuple[list[str], list[str
             if c["kind"] == "still" and c["freeze_tail"] not in (0, 0.0):
                 warns.append((f"{p}.freeze_tail", "still 클립에서는 freeze_tail이 무시됩니다"))
             if c["transition"]["type"] == "crossfade":
-                warns.append((f"{p}.transition", "crossfade는 아직 렌더되지 않고 컷으로 처리됩니다 (스펙 §15)"))
+                warns.append((f"{p}.transition", "crossfade는 build 에서 xfade(fade)로 렌더됩니다 (미리보기 프록시는 컷)"))
             src = c["src"]
             if "\\" in src or re.match(r"^[A-Za-z]:", src) or src.startswith("/"):
                 errs.append((f"{p}.src", "경로는 '/' 구분자의 프로젝트 루트 기준 상대경로여야 합니다"))

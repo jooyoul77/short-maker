@@ -121,6 +121,9 @@ def _f(x: float) -> str:
     return f"{x:.4f}".rstrip("0").rstrip(".") or "0"
 
 
+ZOOM_PER_SEC = 0.025  # Ken Burns 줌 속도 (초당 2.5%)
+
+
 def segment_args(clip: dict, out_rel: str, w: int, h: int, fps: int,
                  src_len: Optional[float] = None) -> tuple[list[str], list[str]]:
     """1패스: 클립 하나 -> 정규화된 세그먼트. (args, warnings) 반환."""
@@ -135,7 +138,8 @@ def segment_args(clip: dict, out_rel: str, w: int, h: int, fps: int,
         # Ken Burns: 2배로 키운 뒤 float 좌표 zoompan (정수 반올림 떨림 최소화). 클립 번호 홀짝으로 줌인/줌아웃 교대.
         n = max(frames, 1)
         zin = (int("".join(ch for ch in clip["id"] if ch.isdigit()) or 0) % 2) == 0
-        z = f"1+0.12*on/{n}" if zin else f"1.12-0.12*on/{n}"
+        rate = ZOOM_PER_SEC / fps  # 프레임당 확대량: 씬 길이와 무관하게 줌 속도를 일정하게 맞춘다
+        z = f"1+{rate:.6f}*on" if zin else f"1+{rate:.6f}*({n - 1}-on)"
         kb = (f"scale={w * 2}:{h * 2}:force_original_aspect_ratio=increase:flags=lanczos,crop={w * 2}:{h * 2},"
               f"zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={w}x{h}:fps={fps},"
               f"setsar=1,format=yuv420p")
@@ -152,10 +156,22 @@ def segment_args(clip: dict, out_rel: str, w: int, h: int, fps: int,
     chain = f"trim=start={_f(clip['in'])}:end={_f(clip['out'])},setpts=(PTS-STARTPTS)/{_f(speed)}"
     if pad > 0:
         chain += f",tpad=stop_mode=clone:stop_duration={_f(pad)}"
-    if "/i2v/" in clip["src"].replace("\\", "/"):
-        # I2V(24fps) -> 30fps: 프레임 복제 대신 블렌딩해 4프레임마다 생기는 끊김을 줄인다.
-        norm = norm.replace(f"fps={fps}", f"framerate=fps={fps}")
     return (["-i", clip["src"], "-filter_complex", f"[0:v]{chain},{norm}[v]", "-map", "[v]", *enc], warns)
+
+
+def xfade_args(names: list[str], offsets: list[float], durs: list[float], fps: int, total_frames: int) -> list[str]:
+    """2패스(디졸브): cwd=segments. 경계 k의 offset = 그 씬의 시작 시각, 앞 세그먼트는 durs[k]만큼 연장돼 있다."""
+    args: list[str] = []
+    for n in names:
+        args += ["-i", n]
+    parts, prev = [], "[0:v]"
+    for k in range(1, len(names)):
+        lab = f"[x{k}]"
+        parts.append(f"{prev}[{k}:v]xfade=transition=fade:duration={_f(durs[k - 1])}:offset={_f(offsets[k - 1])}{lab}")
+        prev = lab
+    return [*args, "-filter_complex", ";".join(parts), "-map", prev, "-an", "-c:v", "libx264", "-preset", "medium",
+            "-crf", "18", "-g", "60", "-pix_fmt", "yuv420p", "-r", str(fps), "-frames:v", str(total_frames),
+            "../base.mp4"]
 
 
 def concat_args() -> list[str]:
