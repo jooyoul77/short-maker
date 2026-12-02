@@ -48,6 +48,9 @@ async function refreshStatus() {
   $("rvStatus").textContent = `YouTube 키 ${d.youtube_key ? "✔" : "✘"} · Gemini 키 ${d.gemini_key ? "✔" : "✘"} (${d.gemini_model}) · 저장 영상 ${d.videos} · 채널 ${d.channels} · 검색 ${d.searches}`;
 }
 
+function remadeSet() { try { return new Set(JSON.parse(localStorage.getItem("radar:remade") || "[]")); } catch (e) { return new Set(); } }
+function markRemade(id) { const s = remadeSet(); s.add(id); try { localStorage.setItem("radar:remade", JSON.stringify([...s])); } catch (e) { /* 무시 */ } }
+
 function card(v, rank) {
   const top = rank != null && rank < 3 ? ` top${rank + 1}` : "";
   return `<article class="radar-card${top}" data-video-id="${esc(v.video_id)}" data-channel-id="${esc(v.channel_id)}" data-url="${esc(v.url)}">
@@ -56,7 +59,7 @@ function card(v, rank) {
       <a class="tt" href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.title)}</a>
       <div class="meta">${esc(v.channel_title || "")} · 조회 ${fmt(v.views)} · 구독자 ${fmt(v.subscribers)} · ${day(v.published_at)}</div>
       <div class="hook">훅: ${esc(v.hook_text)}</div>
-      <div class="actions"></div>
+      <div class="actions"><button class="btn-remake small">${remadeSet().has(v.video_id) ? "🎬 다시 만들기" : "🎬 이 스타일로 내 상품 만들기"}</button></div>
     </div></article>`;
 }
 
@@ -140,6 +143,102 @@ function init() {
   window.addEventListener("hashchange", () => setView(location.hash === "#radar" ? "radar" : "edit"));
   if (location.hash === "#radar") setView("radar");
 }
+
+
+// ------------------------------------------------------------------ 원클릭 리메이크 (Phase 10)
+
+function slugKit(name) { return (name || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 24); }
+const ICON = { done: "✓", running: "…", pending: "·", waiting: "⏸ 대기", error: "✗ 실패", warning: "⚠" };
+
+function stepsHtml(steps) {
+  return (steps || []).map((st) => `<div class="rm-step ${esc(st.status)}"><b>${ICON[st.status] || ""}</b> ${esc(st.label)} <span class="dim">${esc(st.detail || "")}</span></div>`).join("");
+}
+
+function closeModal() { $("modal").classList.add("hidden"); $("modalCard").innerHTML = ""; }
+
+async function openRemake(videoId, cardEl) {
+  const dd = await api("GET", "/api/radar/video/" + encodeURIComponent(videoId), undefined, 20000);
+  const v = dd.ok ? dd.data : { video_id: videoId, title: cardEl.querySelector(".tt")?.textContent || "", views: 0, subscribers: 0, multiple: 0 };
+  let tempo = null; try { tempo = v.cut_tempo_json ? JSON.parse(v.cut_tempo_json) : null; } catch (e) { /* 없음 */ }
+  const tp = tempo && !tempo.error ? `컷 템포: 평균 ${esc(tempo.avg_cut_sec)}s · 분당 ${esc(tempo.cuts_per_min)}컷 · 길이 ${esc(tempo.duration)}s` : "컷 템포: 아직 분석 전 (만들기 시 자동 분석, 실패해도 진행)";
+  $("modalCard").innerHTML = `<div class="rm">
+    <h3>🎬 이 스타일로 내 상품 만들기</h3>
+    <div class="rm-bench"><b>${esc(v.title)}</b><br><span class="dim">${esc(v.channel_title || "")} · 조회 ${fmt(v.views)} · 구독자 ${fmt(v.subscribers)} · ${esc(v.multiple)}x · ${esc(v.duration)}초</span><br><span class="dim">${tp}</span></div>
+    <label>상품명 (필수)<input id="rmName" type="text" placeholder="예: 자석 거품 디스펜서"></label>
+    <label>가격 (필수)<input id="rmPrice" type="text" placeholder="예: 9,300원"></label>
+    <label>특징·구성 (여러 줄)<textarea id="rmFeat" rows="4" placeholder="예:&#10;벽에 붙이는 자석 거치&#10;센서로 자동 거품&#10;USB 충전식"></textarea></label>
+    <label>영어 상품명 (선택, 이미지 프롬프트용)<input id="rmEn" type="text" placeholder="예: white magnetic wall-mounted foam soap dispenser"></label>
+    <label>킷 이름 (영문 소문자·숫자·-·_)<input id="rmKit" type="text" placeholder="자동 제안"></label>
+    <div id="rmErr" class="rm-err hidden"></div>
+    <div id="rmSteps" class="rm-steps"></div>
+    <div id="rmResult"></div>
+    <div class="rm-btns"><button id="rmGo" class="primary">대본 만들기 →</button><button id="rmClose" class="ghost">닫기</button></div></div>`;
+  $("modal").classList.remove("hidden");
+  const kitIn = $("rmKit");
+  $("rmEn").addEventListener("input", () => { if (!kitIn.dataset.touched) kitIn.value = slugKit($("rmEn").value).slice(0, 20); });
+  kitIn.addEventListener("input", () => { kitIn.dataset.touched = "1"; });
+  $("rmClose").addEventListener("click", closeModal);
+  $("rmGo").addEventListener("click", () => runRemake(videoId));
+}
+
+function showErr(msg) { const e = $("rmErr"); e.textContent = msg; e.classList.toggle("hidden", !msg); }
+
+async function runRemake(videoId) {
+  const name = $("rmName").value.trim(), price = $("rmPrice").value.trim();
+  if (!name || !price) { showErr("상품명과 가격은 필수입니다. 둘 다 입력한 뒤 다시 눌러 주세요."); return; }
+  showErr("");
+  const body = { video_id: videoId, product: { name, price, features: $("rmFeat").value.trim(), product_en: $("rmEn").value.trim() }, kit: $("rmKit").value.trim() || null };
+  $("rmGo").disabled = true; $("rmGo").textContent = "진행 중… (최대 2~3분)";
+  $("rmSteps").innerHTML = stepsHtml([{ id: "x", label: "벤치마크 분석 → 대본 → 킷 → 이미지 큐잉", status: "running", detail: "서버에서 순서대로 실행 중" }]);
+  const r = await api("POST", "/api/radar/remake", body);
+  $("rmGo").disabled = false; $("rmGo").textContent = "대본 만들기 →";
+  if (!r.ok) { $("rmSteps").innerHTML = ""; showErr("실패: " + ((r.data && r.data.detail) || r.status) + " — 입력을 확인하고 다시 시도하세요."); return; }
+  const d = r.data;
+  $("rmSteps").innerHTML = stepsHtml(d.steps);
+  const bad = (d.steps || []).find((st) => st.status === "error");
+  if (bad) { showErr(`${bad.label} 단계 실패: ${bad.detail} — 내용을 고친 뒤 [대본 만들기]를 다시 누르세요(킷 이름이 겹치면 다른 이름으로).`); return; }
+  markRemade(videoId);
+  document.querySelectorAll(`.radar-card[data-video-id="${CSS.escape(videoId)}"] .btn-remake`).forEach((b) => { b.textContent = "🎬 다시 만들기"; });
+  renderRemakeResult(d);
+}
+
+function renderRemakeResult(d) {
+  const sc = d.script || {};
+  const beats = sc.beats ? BEATS_ORDER.map((b) => `<li><b>${b}</b> ${esc(sc.beats[b])}</li>`).join("") : "";
+  $("rmResult").innerHTML = `<div class="rm-done"><b>킷 ${esc(d.kit)}</b> 생성 완료${(d.warnings || []).length ? ' <span class="dim">· ' + esc(d.warnings.join(" / ")) + "</span>" : ""}
+    <p class="dim">${esc(sc.narration || "")}</p><ol>${beats}</ol>
+    <div class="rm-btns"><a class="btn-link" href="/?kit=${encodeURIComponent(d.kit)}#edit">킷 열기</a>
+      <button id="rmImg" class="small">🖼 이미지 생성(다시)</button><button id="rmI2v" class="small">🎞 I2V 일괄 생성</button><button id="rmState" class="small ghost">상태 새로고침</button></div>
+    <div id="rmState2" class="dim"></div></div>`;
+  $("rmImg").addEventListener("click", () => remakeAction(d.kit, "images"));
+  $("rmI2v").addEventListener("click", () => {
+    if (confirm("GPU로 영상을 만듭니다. 이미지를 먼저 눈으로 확인하세요. 계속할까요?")) remakeAction(d.kit, "i2v");
+  });
+  $("rmState").addEventListener("click", () => refreshRemake(d.kit));
+  refreshRemake(d.kit);
+}
+const BEATS_ORDER = ["hook", "problem", "solution", "kit", "price", "trust", "cta"];
+
+async function remakeAction(kit, what) {
+  showErr("");
+  const r = await api("POST", `/api/radar/remake/${encodeURIComponent(kit)}/${what}`, {}, 30000);
+  if (!r.ok) { showErr((r.status === 409 ? "GPU 사용 중입니다. " : "실패: ") + ((r.data && r.data.detail) || r.status) + " — 렌더가 끝난 뒤 버튼을 다시 눌러 주세요."); return; }
+  $("rmState2").textContent = `${what === "images" ? "이미지" : "I2V"} 작업 등록 ${r.data.job_id}`;
+  setTimeout(() => refreshRemake(kit), 1500);
+}
+
+async function refreshRemake(kit) {
+  const r = await api("GET", `/api/radar/remake/${encodeURIComponent(kit)}`, undefined, 20000);
+  if (!r.ok) { $("rmState2").textContent = "상태를 읽지 못했습니다."; return; }
+  const d = r.data, j = (d.jobs || [])[0];
+  $("rmState2").textContent = `이미지 ${d.images}/7 · I2V ${d.i2v}/7 · 최근 작업: ${j ? `${j.kind} ${j.status} ${Math.round((j.progress || 0) * 100)}%` : "없음"}`;
+}
+
+document.addEventListener("click", (e) => {
+  const b = e.target.closest(".btn-remake");
+  if (b) { const c = b.closest(".radar-card"); openRemake(c.dataset.videoId, c); }
+  if (e.target.id === "modal") closeModal();
+});
 
 window.radarUI = { card, doSearch, tab, setView, toast, api };
 init();

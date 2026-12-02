@@ -34,7 +34,9 @@ class App {
     const sel = $("kitSelect");
     sel.innerHTML = kits.map((k) => `<option value="${k.kit}">${esc(k.kit)} · ${esc(k.title)} (${(+k.duration).toFixed(1)}s)</option>`).join("");
     if (!kits.length) { this.toast("킷이 없습니다. [새 킷]으로 만들어 주세요.", true); return; }
-    const want = decodeURIComponent(location.hash.slice(1)) || localStorage.getItem("studio:lastKit");
+    const qkit = new URLSearchParams(location.search).get("kit");   // /?kit=<kit>#edit (리메이크 모달의 [킷 열기])
+    const h = decodeURIComponent(location.hash.slice(1));
+    const want = qkit || (h && h !== "radar" && h !== "edit" ? h : "") || localStorage.getItem("studio:lastKit");
     const kit = kits.find((k) => k.kit === want) ? want : kits[0].kit;
     sel.value = kit;
     await this.loadKit(kit);
@@ -44,7 +46,8 @@ class App {
   async loadKit(kit) {
     const r = await http("GET", "/api/project?kit=" + encodeURIComponent(kit));
     if (!r.ok) { this.toast("프로젝트를 읽지 못했습니다: " + (r.data && r.data.detail), true); return; }
-    this.kit = kit; localStorage.setItem("studio:lastKit", kit); location.hash = encodeURIComponent(kit);
+    this.kit = kit; localStorage.setItem("studio:lastKit", kit);
+    if (location.hash !== "#radar") location.hash = encodeURIComponent(kit);
     this.setProject(r.data);
     this.undoStack = []; this.redoStack = []; this.dirty = false; this.conflict = null; this.saveFailed = false;
     this.clearBanner("conflict"); this.clearBanner("lsrestore");

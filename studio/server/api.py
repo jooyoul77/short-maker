@@ -457,4 +457,53 @@ def create_app() -> FastAPI:
             raise HTTPException(404, "저장된 채널이 없습니다")
         return r
 
+    # ------------------------------------------------------------ 원클릭 리메이크 (Phase 10)
+    from studio import remake
+
+    @app.post("/api/radar/remake")
+    async def radar_remake(request: Request):
+        body = await request.json()
+        prod = body.get("product") or {}
+        name, price = str(prod.get("name", "")).strip(), str(prod.get("price", "")).strip()
+        if not str(body.get("video_id", "")).strip():
+            raise HTTPException(400, "video_id 가 필요합니다")
+        if not name or not price:
+            raise HTTPException(400, "상품명(name)과 가격(price)은 필수입니다")
+        product = {"name": name, "price": price, "features": str(prod.get("features", "")).strip(),
+                   "product_en": str(prod.get("product_en", "")).strip()}
+        kit = str(body.get("kit") or "").strip() or None
+        if kit:
+            _kit(kit)
+        return await run_in_threadpool(remake.start_remake, str(body["video_id"]).strip(), product, kit, jm)
+
+    @app.get("/api/radar/remake/{kit}")
+    def radar_remake_state(kit: str):
+        kit = _kit(kit)
+        if not KitPaths(kit).project.exists():
+            raise HTTPException(404, f"없는 킷입니다: {kit}")
+        return remake.kit_state(kit, jm)
+
+    @app.post("/api/radar/remake/{kit}/images")
+    def radar_remake_images(kit: str):
+        kit = _kit(kit)
+        _load(kit)
+        try:
+            job = jm.submit("kit-images", kit, ["image", "--kit", kit], "리메이크 이미지")
+        except BusyError as e:
+            return JSONResponse({"detail": "GPU 사용 중(렌더) - 끝난 뒤 다시 눌러 주세요. " + str(e)}, status_code=409)
+        return {"job_id": job["id"]}
+
+    @app.post("/api/radar/remake/{kit}/i2v")
+    def radar_remake_i2v(kit: str):
+        """검수 후 2단계: 정지컷 전체 I2V (기존 clip-all 잡과 동일). GPU."""
+        kit = _kit(kit)
+        p = _load(kit)
+        if not any(c["kind"] == "still" for c in p["clips"]):
+            raise HTTPException(400, "정지컷이 없습니다. 모든 씬이 이미 영상입니다.")
+        try:
+            job = jm.submit("clip-all", kit, ["clip", "--kit", kit, "--all-stills", "--width", "704", "--height", "1248"], "정지컷 전체")
+        except BusyError as e:
+            return JSONResponse({"detail": "GPU 사용 중 - 끝난 뒤 다시 눌러 주세요. " + str(e)}, status_code=409)
+        return {"job_id": job["id"]}
+
     return app
