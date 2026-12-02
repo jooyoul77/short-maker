@@ -405,4 +405,56 @@ def create_app() -> FastAPI:
         return StreamingResponse(gen(), media_type="text/event-stream",
                                  headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
+    # ------------------------------------------------------------ 떡상 레이더 (Phase 9)
+    from starlette.concurrency import run_in_threadpool
+    from studio import radar
+
+    @app.get("/api/radar/status")
+    def radar_status():
+        return radar.status()          # 키 값은 내보내지 않는다 (bool 만)
+
+    @app.post("/api/radar/search")
+    async def radar_search(request: Request):
+        body = await request.json()
+        kw = str(body.get("keyword", "")).strip()
+        if not kw:
+            raise HTTPException(400, "keyword 가 필요합니다")
+        try:
+            return await run_in_threadpool(radar.search_viral, kw, 50, 30, bool(body.get("refresh", False)))
+        except radar.RadarError as e:
+            if e.quota:   # 쿼터 초과: 저장된 결과로 200 응답
+                h = radar.history(kw, 50)
+                return {"keyword": kw, "cached": True, "results": h["results"], "summary": h["summary"],
+                        "searched_at": radar.radar_db.now(), "warning": "유튜브 쿼터 초과 - 저장된 결과 표시 (" + str(e)[:120] + ")"}
+            raise HTTPException(502, str(e))
+
+    @app.get("/api/radar/history")
+    def radar_history(keyword: str = "", limit: int = 50):
+        return radar.history(keyword or None, max(1, min(limit, 200)))
+
+    @app.get("/api/radar/video/{video_id}")
+    def radar_video(video_id: str):
+        r = radar.radar_db.get_video(video_id)
+        if not r:
+            raise HTTPException(404, "저장된 영상이 없습니다")
+        return radar._item_from_row(r) | {"transcript": r.get("transcript"), "cut_tempo_json": r.get("cut_tempo_json")}
+
+    @app.post("/api/radar/channel")
+    async def radar_channel(request: Request):
+        body = await request.json()
+        url = str(body.get("url", "")).strip()
+        if not url:
+            raise HTTPException(400, "url 이 필요합니다")
+        try:
+            return await run_in_threadpool(radar.analyze_channel, url)
+        except radar.RadarError as e:
+            raise HTTPException(502, str(e))
+
+    @app.get("/api/radar/channel/{channel_id}")
+    def radar_channel_saved(channel_id: str):
+        r = radar.channel_saved(channel_id)
+        if not r:
+            raise HTTPException(404, "저장된 채널이 없습니다")
+        return r
+
     return app
