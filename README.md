@@ -47,3 +47,7 @@ cd short-maker
 ## 로컬 I2V (ComfyUI)
 
 상품 사진 1장을 3~5초 클립으로 바꾸는 RTX 4070(12GB) 로컬 세팅은 [COMFYUI_LOCAL_GUIDE.md](COMFYUI_LOCAL_GUIDE.md)를 참고하세요.
+
+## 프리미어 스타일 로컬 스튜디오 (전체 파이프라인)
+
+Flow 없이 대본에서 1080×1920 MP4까지 끝내는 설계서와 Claude Code 실행 프롬프트는 [PREMIERE_OPEN_SOURCE_SPEC.md](PREMIERE_OPEN_SOURCE_SPEC.md)에 있습니다. 위 I2V 가이드가 "한 조각"이라면, 이 문서는 그 조각을 포함한 "전체 시스템"입니다.
