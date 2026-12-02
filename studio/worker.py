@@ -727,7 +727,7 @@ def main(argv=None) -> int:
             ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
         except Exception:
             pass
-    if not a.once and not acquire_lock():
+    if not a.once and not a.git_dry_run and not acquire_lock():
         print("이미 워커가 실행 중입니다 (output/worker/worker.lock). 종료합니다.")
         return 3
     q = find_queue(a.queue)
