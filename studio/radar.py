@@ -215,7 +215,8 @@ def _channel_stats(ids: list[str]) -> dict:
     return out
 
 
-def search_viral(keyword: str, max_results: int = 50, published_days: int = 30, refresh: bool = False) -> dict:
+def search_viral(keyword: str, max_results: int = 50, published_days: int = 30, refresh: bool = False,
+                 region: str | None = None, lang: str | None = None) -> dict:
     keyword = (keyword or "").strip()
     if not keyword:
         raise RadarError("키워드를 입력하세요.")
@@ -227,7 +228,7 @@ def search_viral(keyword: str, max_results: int = 50, published_days: int = 30, 
                     "searched_at": radar_db.now(), "warning": None}
     after = (datetime.now(timezone.utc) - timedelta(days=published_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     s = yt_get("search", part="snippet", type="video", videoDuration="short", maxResults=min(50, max_results),
-               q=keyword, order="viewCount", publishedAfter=after, regionCode="KR", relevanceLanguage="ko")
+               q=keyword, order="viewCount", publishedAfter=after, regionCode=region or "KR", relevanceLanguage=lang or "ko")
     ids = [it["id"]["videoId"] for it in s.get("items", []) if it.get("id", {}).get("videoId")]
     vids = []
     if ids:

@@ -62,3 +62,14 @@ python -m studio.cli align --kit mop          # 자막 타이밍 다시
 ```
 
 숫자·가격·핵심어는 노란색으로 자동 강조되고(viral 자막 프리셋), 훅은 첫 1.5초 팝업으로 뜹니다. 무음 정리를 끄려면 `tts --no-silence-trim`.
+
+## 매일 떡상 DB 수집(Phase 13)
+
+매일 03:30 `shorts-radar-daily` 가 `config\radar_targets.json` 의 키워드·채널을 자동 수집해 `data\viral_radar.db` 에 쌓고 `shorts-queue\backup\` 에 백업한다. 수동은 `40_radar_batch.bat`, 목록 변경은 `config\radar_targets.json` 또는 `--keywords`, 재등록은 `42_install_radar_task.bat`.
+`python -m studio.radar_batch --dry-run`(호출 0회로 계획만) · `--force`(하루 1회 가드 무시) · `--only "키워드"`(1개만) · `--selftest`. 쿼터는 하루 9,000 units 안전선(`studio\state\radar_quota.json`)으로 막는다.
+
+## 화질 업스케일·컷 연속성(Phase 14)
+
+`clip --upscale`/`upscale --kit` 로 I2V 클립을 4x-UltraSharp(또는 Real-ESRGAN)로 업스케일한 뒤 RIFE 로 넘긴다. 모델은 `upscale --ensure-model` 로 `ComfyUI\models\upscale_models` 에 자동 다운로드(약 64MB), ComfyUI 가 없거나 OOM 이면 ffmpeg lanczos 로 자동 폴백.
+`clip --chain [--chain-scenes s02,s03]` 는 앞 컷의 마지막 프레임을 다음 컷 입력으로 이어 붙이며 기본 꺼짐(앞 프레임이 흐리면 오염이 전파되고 여러 컷을 잇으면 드리프트가 생기니 같은 공간·같은 피사체인 컷에만 권장).
+주문서 키는 `upscale`, `chain_last_frame`(선택 `upscale_engine`). 프리셋 `export_quality_30fps` 는 업스케일을 켠 RIFE 30fps. 계획만 보려면 `clip --kit mop --plan --upscale --chain`, 단독 테스트는 `upscale --file in.mp4 --out out.mp4 --engine ffmpeg`.
