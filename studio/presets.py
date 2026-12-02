@@ -12,7 +12,7 @@ from studio.core.paths import PRESETS, ROOT, KitPaths
 
 KINDS = {"subtitle": "subtitle_", "export": "export_", "bgm": "bgm_"}
 NAMES = {"subtitle_shorts": "기본 자막", "subtitle_big_bold": "박스형 볼드 자막",
-         "export_1080x1920": "1080×1920 쇼츠(30fps)", "export_smooth_30fps": "부드러운 모션 RIFE · 30fps", "export_smooth_60fps": "부드러운 모션 RIFE · 60fps", "bgm_calm": "잔잔한 배경음"}
+         "export_1080x1920": "1080×1920 쇼츠(30fps)", "export_smooth_30fps": "부드러운 모션 RIFE · 30fps", "export_smooth_60fps": "부드러운 모션 RIFE · 60fps", "export_v4_smooth_30fps": "v4 풀옵션(RIFE·훅·컷·효과음) · 30fps", "export_v4_smooth_60fps": "v4 풀옵션(RIFE·훅·컷·효과음) · 60fps", "bgm_calm": "잔잔한 배경음"}
 
 
 class PresetError(ValueError):

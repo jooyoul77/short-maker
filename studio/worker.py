@@ -22,9 +22,14 @@ shorts-queue\\
     "preset_subtitle": "big_bold", "preset_bgm": "calm", "preset_export": "smooth_30fps",
     "output_name": "mop_v3",                # 결과 파일 접두어 (기본 kit)
     "also_30fps": false,                    # fps=60 일 때 30fps 사본도 만든다
+    "v4": true,                             # v4 풀옵션: RIFE + 컷 템포(3.5s) + 첫 2초 훅 타이틀 + 전환 효과음(-14dB)
+    "hook_text": "9,300원!",                # (v4) 훅 타이틀 문구. 생략하면 상품명
     "force_init": false
   }
 파이프라인: [init] → [image] → clip(정지컷 I2V) → interp(RIFE) → tts → align → build → render(+cover)
+클로드 브리지(--bridge, 기본 꺼짐): shorts-queue\\ 바로 아래에 새 claude_task_*.txt 가 생기면
+  (1) git 스냅샷 커밋(kits/ 제외, push 안 함) (2) `claude -p` 로 내용 실행 (3) done\\ 로 이동 + 결과 로그 저장.
+  워커를 켠 시점에 이미 있던 task 파일은 '이미 처리된 것'으로 보고 실행하지 않는다.
 GPU 단계는 한 번에 하나만(워커가 순차 실행). ComfyUI 가 꺼져 있으면 자동으로 켠다.
 """
 from __future__ import annotations
@@ -138,6 +143,7 @@ def validate_order(o: dict) -> dict:
         raise ValueError("fps 는 30 또는 60 입니다.")
     o.setdefault("gpu", True)
     o.setdefault("rife", True)
+    o["v4"] = bool(o.get("v4", False))
     name = str(o.get("output_name") or o["kit"])
     if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
         raise ValueError("output_name 은 영문·숫자·-·_ 만 쓸 수 있습니다.")
@@ -180,7 +186,9 @@ class Runner:
             if o.get(k):
                 preset_args += [flag, str(o[k])]
         preset_export = o.get("preset_export") or ("smooth_60fps" if o["fps"] == 60 else "smooth_30fps")
-        if not o["rife"]:
+        if o.get("v4") and not o.get("preset_export"):
+            preset_export = f"v4_smooth_{o['fps']}fps"
+        if not o["rife"] and not o.get("v4"):
             preset_export = o.get("preset_export") or ("1080x1920" if o["fps"] == 30 else "smooth_60fps")
 
         # 1) init
@@ -210,6 +218,11 @@ class Runner:
 
         # 2) 프리셋 (자막/BGM/내보내기 = fps·RIFE 설정)
         self.cli("preset", "--kit", self.kit, "--preset-export", preset_export, *preset_args)
+        if o.get("hook_text"):   # v4 훅 타이틀 문구
+            from studio.core import project as proj
+            pj = proj.load(self.kit)
+            pj["export"].setdefault("hook", {})["text"] = str(o["hook_text"])
+            proj.save(self.kit, pj)
 
         # 3) GPU 단계
         gpu = bool(o["gpu"])
@@ -318,6 +331,110 @@ def stable_orders(q: Path, seen: dict) -> list[Path]:
     return ready
 
 
+# --------------------------------------------------------------------- 클로드 브리지 (--bridge)
+BRIDGE_STATE = LOG_DIR / "bridge_seen.json"
+TASK_MAX_BYTES = 64 * 1024
+CLAUDE_TIMEOUT = 4 * 3600
+# 무인 실행 권한: 필요한 도구만 허용 (바꾸려면 환경변수 CLAUDE_BRIDGE_ARGS 에 claude 인자를 통째로 지정)
+CLAUDE_DEFAULT_ARGS = ["--allowedTools", "Bash,Read,Write,Edit,Glob,Grep", "--permission-mode", "acceptEdits"]
+
+
+def _git(*args: str, fh=None) -> int:
+    r = subprocess.run(["git", *args], cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace")
+    out = (r.stdout + r.stderr).strip()
+    if out and fh:
+        fh.write("  " + out.replace("\n", "\n  ") + "\n"); fh.flush()
+    return r.returncode
+
+
+def snapshot(task_name: str, fh) -> bool:
+    """작업 전 안전 백업: 변경분을 로컬 커밋으로 남긴다 (push 안 함, kits/ 제외)."""
+    log("(1) git 스냅샷 커밋", fh)
+    if _git("add", "-A", "--", ".", ":(exclude)kits", fh=fh) != 0:
+        return False
+    if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=str(ROOT)).returncode == 0:
+        log("    변경 없음 - 스냅샷 생략", fh)
+        return True
+    rc = _git("commit", "-m", f"snapshot: before claude task {task_name}", "-m", "자동 스냅샷(워커 브리지)", fh=fh)
+    return rc == 0
+
+
+def known_tasks() -> set:
+    try:
+        return set(json.loads(BRIDGE_STATE.read_text(encoding="utf-8")))
+    except (OSError, json.JSONDecodeError):
+        return set()
+
+
+def remember_tasks(names: set) -> None:
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    BRIDGE_STATE.write_text(json.dumps(sorted(names), ensure_ascii=False), encoding="utf-8")
+
+
+def claude_cmd(prompt: str) -> list[str]:
+    exe = shutil.which("claude") or shutil.which("claude.cmd")
+    if not exe:
+        raise RuntimeError("claude CLI 를 찾지 못했습니다 (PATH 에 claude 가 있어야 합니다: npm i -g @anthropic-ai/claude-code).")
+    extra = os.environ.get("CLAUDE_BRIDGE_ARGS")
+    import shlex
+    return [exe, "-p", prompt, *(shlex.split(extra) if extra else CLAUDE_DEFAULT_ARGS)]
+
+
+def process_task(q: Path, f: Path, fh) -> bool:
+    name = f.stem
+    done = q / "done"
+    done.mkdir(exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    dst = done / f"{stamp}_{f.name}"
+    try:
+        if f.stat().st_size > TASK_MAX_BYTES:
+            raise RuntimeError(f"task 파일이 너무 큽니다 (>{TASK_MAX_BYTES} bytes)")
+        text = f.read_text(encoding="utf-8-sig").strip()
+        shutil.move(str(f), str(dst))          # 먼저 옮겨서 중복 실행을 막는다
+    except Exception as e:
+        log(f"task 이동/읽기 실패, 다음 주기에 재시도: {e}", fh)
+        return False
+    log(f"=== 클로드 task 시작: {name} ===", fh)
+    t0 = time.time()
+    res_log = done / f"{stamp}_{name}_result.log"
+    try:
+        if not text:
+            raise RuntimeError("task 파일이 비어 있습니다.")
+        if not snapshot(name, fh):
+            raise RuntimeError("git 스냅샷 실패 - 안전을 위해 실행하지 않습니다.")
+        log("(2) claude -p 실행", fh)
+        r = subprocess.run(claude_cmd(text), cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=CLAUDE_TIMEOUT, env=dict(os.environ, PYTHONUTF8="1"))
+        res_log.write_text(f"[{now()}] task {name} (코드 {r.returncode}, {time.time() - t0:.0f}s)\n\n"
+                           f"---- stdout ----\n{r.stdout}\n---- stderr ----\n{r.stderr}\n", encoding="utf-8")
+        if r.returncode != 0:
+            raise RuntimeError(f"claude 종료 코드 {r.returncode}\n{(r.stderr or r.stdout)[-1500:]}")
+        log(f"=== 클로드 task 완료: {name} ({time.time() - t0:.0f}s) -> done\\{res_log.name} ===", fh)
+        return True
+    except Exception as e:
+        log(f"=== 클로드 task 실패: {name}: {e} ===", fh)
+        (q / "failed").mkdir(exist_ok=True)
+        (q / "failed" / f"{name}_error.log").write_text(
+            f"[{now()}] task {name} 실패\n\n{e}\n\n{traceback.format_exc()}", encoding="utf-8")
+        return False
+
+
+def stable_tasks(q: Path, seen: dict, skip: set) -> list[Path]:
+    ready = []
+    for f in sorted(q.glob("claude_task_*.txt")):
+        if f.name in skip:
+            continue
+        try:
+            st = f.stat()
+        except OSError:
+            continue
+        sig = (st.st_size, st.st_mtime_ns)
+        if seen.get(f.name) == sig and st.st_size > 0:
+            ready.append(f)
+        seen[f.name] = sig
+    return ready
+
+
 def main(argv=None) -> int:
     try:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -326,6 +443,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m studio.worker", description="구글 드라이브 shorts-queue 감시 워커")
     ap.add_argument("--queue", default=None, help="shorts-queue 폴더 (생략하면 자동 탐색)")
     ap.add_argument("--interval", type=int, default=DEFAULT_POLL)
+    ap.add_argument("--bridge", action="store_true",
+                    help="claude_task_*.txt 를 감지하면 git 스냅샷 후 `claude -p` 로 실행 (주의: 드라이브 폴더에 쓸 수 있는 사람이 이 PC 에서 코드를 실행시킬 수 있음)")
     ap.add_argument("--once", action="store_true", help="한 번 훑고 끝냄(테스트용). 주문은 즉시 처리(안정화 대기 없음)")
     a = ap.parse_args(argv)
 
@@ -344,12 +463,25 @@ def main(argv=None) -> int:
     fh = open(LOG_DIR / "worker.log", "a", encoding="utf-8")
     log(f"워커 시작. 큐: {q}  (감시 {a.interval}s, Ctrl+C 로 종료)", fh)
     seen: dict = {}
+    tseen: dict = {}
+    skip: set = set()
+    if a.bridge:
+        # 켜는 시점에 이미 있던 task 파일은 이미 처리된 것으로 본다 (중복 실행 방지)
+        skip = known_tasks() | {f.name for f in q.glob("claude_task_*.txt")}
+        remember_tasks(skip)
+        (q / "done").mkdir(exist_ok=True)
+        log(f"클로드 브리지 켜짐: claude_task_*.txt 감시 (기존 {len(skip)}개는 무시)", fh)
     try:
         while True:
             try:
                 files = sorted((q / "orders").glob("*.json")) if a.once else stable_orders(q, seen)
                 for f in files:
                     process(q, f, fh)
+                if a.bridge:
+                    for tf in (sorted(q.glob("claude_task_*.txt")) if a.once else stable_tasks(q, tseen, skip)):
+                        if tf.name in skip:
+                            continue
+                        process_task(q, tf, fh)
             except OSError as e:
                 log(f"큐 폴더 접근 오류(드라이브 동기화 끊김?): {e}", fh)
             if a.once:

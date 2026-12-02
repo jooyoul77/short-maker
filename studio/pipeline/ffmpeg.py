@@ -156,6 +156,10 @@ def segment_args(clip: dict, out_rel: str, w: int, h: int, fps: int,
     chain = f"trim=start={_f(clip['in'])}:end={_f(clip['out'])},setpts=(PTS-STARTPTS)/{_f(speed)}"
     if pad > 0:
         chain += f",tpad=stop_mode=clone:stop_duration={_f(pad)}"
+    z = float(clip.get("zoom", 1.0) or 1.0)
+    if z > 1.0:   # v4 컷 템포: 중앙 펀치인 (정수 크롭 후 다시 키우므로 먼저 해상도를 맞춘다)
+        chain += (f",scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},"
+                  f"crop=trunc({w}/{_f(z)}/2)*2:trunc({h}/{_f(z)}/2)*2,scale={w}:{h}:flags=lanczos")
     return (["-i", clip["src"], "-filter_complex", f"[0:v]{chain},{norm}[v]", "-map", "[v]", *enc], warns)
 
 
@@ -219,7 +223,7 @@ def narration_mix_args(items: list[tuple], total: float, out_rel: str, sample_ra
 
 
 def final_args(project: dict, base_rel: str, ass_rel: str, out_rel: str,
-               narration_rel: Optional[str], bgm: Optional[dict]) -> list[str]:
+               narration_rel: Optional[str], bgm: Optional[dict], sfx: Optional[dict] = None) -> list[str]:
     """3패스: 자막 번인 + 오디오 믹스. 필터 문자열은 여기서만 조건 분기로 만든다."""
     meta, exp = project["meta"], project["export"]
     dur = meta["duration"]
@@ -234,6 +238,10 @@ def final_args(project: dict, base_rel: str, ass_rel: str, out_rel: str,
     if bgm:
         inputs += ["-stream_loop", "-1", "-i", bgm["src"]]
         bgm_idx, idx = idx, idx + 1
+    sfx_idx = None
+    if sfx and sfx.get("times") and (nar_idx is not None or bgm_idx is not None):
+        inputs += ["-i", sfx["src"]]
+        sfx_idx, idx = idx, idx + 1
     silent_idx = None
     if nar_idx is None and bgm_idx is None:
         inputs += ["-f", "lavfi", "-t", _f(dur), "-i", f"anullsrc=r={sr}:cl=stereo"]
@@ -273,6 +281,25 @@ def final_args(project: dict, base_rel: str, ass_rel: str, out_rel: str,
             fc.append("[nar][bgm]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[mix]")
         else:
             fc.append(f"{mix_in[0]}anull[mix]")
+        if sfx_idx is not None:   # v4: 씬 전환 효과음 (gain_db 기본 -14dB) 을 전환 시각마다 얹는다
+            ts = [max(0.0, float(t)) for t in sfx["times"]]
+            fc.append(f"[{sfx_idx}:a]aresample={sr},volume={_f(sfx.get('gain_db', -14.0))}dB"
+                      + (f",asplit={len(ts)}" + "".join(f"[q{i}]" for i in range(len(ts))) if len(ts) > 1 else "[q0]"))
+            for i, t in enumerate(ts):
+                ms = round(t * 1000)
+                fc.append(f"[q{i}]adelay={ms}|{ms}[d{i}]")
+            if len(ts) > 1:
+                fc.append("".join(f"[d{i}]" for i in range(len(ts))) +
+                          f"amix=inputs={len(ts)}:duration=longest:dropout_transition=0:normalize=0[sfxm]")
+            else:
+                fc.append("[d0]anull[sfxm]")
+            fc.append("[mix][sfxm]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[mix]")
+            fc[-1] = fc[-1].replace("[mix][sfxm]", "[mixa][sfxm]")
+            # 위 amix 입력 이름을 맞추기 위해 이전 [mix] 라벨을 [mixa] 로 바꾼다
+            for j in range(len(fc) - 2, -1, -1):
+                if fc[j].endswith("[mix]"):
+                    fc[j] = fc[j][:-5] + "[mixa]"
+                    break
         fc.append(f"[mix]loudnorm={exp['loudnorm']}[a]")
         amap = "[a]"
 

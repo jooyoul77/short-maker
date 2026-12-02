@@ -9,6 +9,7 @@ from pathlib import Path
 from studio.core import timeline
 from studio.core.paths import INPUT, ROOT, KitPaths
 
+MAX_SCENE_SEC = 3.5   # v4: 목표 2~3.5초. 이보다 긴 씬은 문장/쉼표/어절 경계에서 자동 분할 (하드 상한 4초)
 CPS = 5.2          # 초당 글자수 (스펙 §5-1)
 BREATH = 0.25
 VID_EXT = {".mp4", ".mov", ".mkv", ".webm", ".m4v"}
@@ -59,7 +60,7 @@ def _group(sentences: list[str], max_words: int, max_chars: int) -> list[list[st
     return groups
 
 
-def split_scenes(text: str, target: int) -> tuple[list[str], list[str]]:
+def split_scenes(text: str, target: int, max_sec: float | None = MAX_SCENE_SEC) -> tuple[list[str], list[str]]:
     """문장을 반으로 쪼개지 않고 씬 텍스트 목록을 만든다. (scenes, warnings)
 
     기본은 스펙 규칙(누적 14~24어절 또는 60자). 그 결과가 목표 씬 수보다 적으면
@@ -80,12 +81,40 @@ def split_scenes(text: str, target: int) -> tuple[list[str], list[str]]:
     if used_words < 14:
         warns.append(f"스펙 기본 규칙(14~24어절/60자)으로는 씬이 목표({target})보다 적어 어절 기준을 {used_words}로 낮췄습니다.")
     scenes = [" ".join(g) for g in groups]
+    if max_sec:   # v4 템포: 긴 씬을 자동 분할 (목표 씬 수보다 많아질 수 있음)
+        tuned = [x for t in scenes for x in split_long(t, max_sec)]
+        if len(tuned) != len(scenes):
+            warns.append(f"컷 템포: 3.5초를 넘는 씬을 나눠 {len(scenes)}씬 -> {len(tuned)}씬이 되었습니다.")
+            return tuned, warns
     if len(scenes) != target:
         why = ""
         if len(sentences) < target:
             why = f" (대본이 {len(sentences)}문장이라 문장을 쪼개지 않는 한 {target}씬은 만들 수 없습니다)"
         warns.append(f"목표 씬 수 {target} 와 다릅니다: 실제 {len(scenes)}씬{why}.")
     return scenes, warns
+
+
+def split_long(text: str, max_sec: float = MAX_SCENE_SEC) -> list[str]:
+    """예상 낭독 시간이 max_sec 를 넘는 씬 텍스트를 균등하게 쪼갠다.
+
+    우선순위: 문장 부호(.?!) -> 쉼표/접속 어미 뒤 -> 어절 경계. 모든 조각이 max_sec 이하가 될 때까지 반복한다.
+    """
+    if estimate_seconds(text) <= max_sec:
+        return [text]
+    words = text.split()
+    if len(words) < 2:
+        return [text]
+    total = _nospace(text)
+    best_i, best_score = 1, None
+    for i in range(1, len(words)):
+        a, b = " ".join(words[:i]), " ".join(words[i:])
+        balance = abs(_nospace(a) - _nospace(b))
+        bonus = 0 if re.search(r"[.?!]$", words[i - 1]) else (6 if re.search(r"[,，]$", words[i - 1]) else 12)
+        score = balance + bonus
+        if best_score is None or score < best_score:
+            best_i, best_score = i, score
+    left, right = " ".join(words[:best_i]), " ".join(words[best_i:])
+    return split_long(left, max_sec) + split_long(right, max_sec)
 
 
 def estimate_seconds(text: str) -> float:
@@ -184,6 +213,10 @@ def init_project(kit: str, script_path: Path | None, target_scenes: int, force: 
     else:
         texts, w2 = split_scenes(narration, target_scenes)
         warns += w2
+    if tpl:
+        for i, t in enumerate(texts, start=1):
+            if estimate_seconds(t) > 4.0:
+                warns.append(f"s{i:02d} 대본이 예상 {estimate_seconds(t):.1f}s 로 깁니다. 렌더 시 컷 템포(tempo)가 3.5초 단위로 컷을 나눕니다.")
     if tpl and len(texts) != len(tpl["beats"]):
         warns.append(f"템플릿은 {len(tpl['beats'])}단계인데 대본이 {len(texts)}씬으로 나뉘어 단계가 일부 어긋납니다.")
     est_total = 0.0

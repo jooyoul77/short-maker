@@ -37,11 +37,22 @@ def make_cover(kit: str, title: str | None = None, log=print) -> Path:
     tf = kp.out / "cover_title.txt"
     tf.write_text(text, encoding="utf-8", newline="\n")
     font = find_font().as_posix().replace(":", r"\:")
-    vf = (f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,"
-          f"drawbox=x=0:y=ih*0.30:w=iw:h=ih*0.30:color=black@0.45:t=fill,"
-          f"drawtext=fontfile='{font}':textfile='{KitPaths.rel(tf)}':fontcolor=white:fontsize=96:"
-          f"borderw=6:bordercolor=black:line_spacing=18:x=(w-text_w)/2:y=(h-text_h)/2-h*0.05")
-    args = ["-y", "-ss", "0.5", "-i", KitPaths.rel(kp.final), "-frames:v", "1", "-vf", vf, KitPaths.rel(out)]
+    fs = 100
+    common = (f"fontfile='{font}':textfile='{KitPaths.rel(tf)}':fontsize={fs}:line_spacing=20:"
+              f"x=(w-text_w)/2:y=(h-text_h)/2-h*0.05")
+    # 배경 사진은 그대로 두고, 글자 뒤에만 둥근 배지를 깐다:
+    # 흰 박스(drawtext box)를 마스크로 만들어 블러 -> 임계값으로 모서리를 둥글게 -> 배지 색을 alphamerge.
+    fc = (f"[0:v]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,format=yuv420p[bg];"
+          f"color=c=black:s={w}x{h},format=gray,"
+          f"drawtext={common}:fontcolor=white:box=1:boxcolor=white:boxborderw=44,"
+          f"gblur=sigma=26,lut=y='if(gt(val\\,110)\\,255\\,0)'[m];"
+          f"color=c=0xFFD21F:s={w}x{h},format=rgba[c];[c][m]alphamerge[badge];"
+          f"[bg][badge]overlay=format=auto,"
+          f"drawtext={common}:fontcolor=0x111111")
+    from studio.pipeline import render as _r
+    hk = _r.hook_settings(p)   # 훅 타이틀이 커버 글자와 겹치지 않도록 훅이 끝난 뒤 프레임을 쓴다
+    ss = f"{float(hk['seconds']) + 0.4:.2f}" if hk["enabled"] else "0.5"
+    args = ["-y", "-ss", ss, "-i", KitPaths.rel(kp.final), "-filter_complex", fc, "-frames:v", "1", KitPaths.rel(out)]
     ff.run_ffmpeg(args, ROOT)
     log(f"커버 생성: {out}")
     return out

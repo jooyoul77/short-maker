@@ -119,3 +119,54 @@ def normalize(project: dict) -> None:
             a["in"], a["out"] = 0.0, total
         elif a["out"] - a["in"] > total:
             a["out"] = round(a["in"] + total, 4)
+
+
+# --------------------------------------------------------------------- v4: 컷 템포
+TEMPO_DEFAULT = {"enabled": False, "max_cut": 3.5, "zoom": 1.12}
+
+
+def tempo_settings(project: dict) -> dict:
+    return {**TEMPO_DEFAULT, **((project.get("export") or {}).get("tempo") or {})}
+
+
+def tempo_expand(project: dict) -> tuple[dict, int]:
+    """렌더용 사본: max_cut(기본 3.5s)보다 긴 영상 클립을 같은 길이의 컷 여러 개로 쪼갠다 (project.json 은 그대로).
+
+    - 한 클립(씬) 안에서 같은 소스를 이어서 자르므로 영상은 끊기지 않고, 짝수 번째 컷은 zoom 배 확대(펀치인)해
+      '컷이 바뀐 느낌'을 만든다. 총 길이는 변하지 않는다(프레임 격자에 맞춰 마지막 컷이 나머지를 흡수).
+    - 정지 이미지(still)는 Ken Burns 가 이미 움직이므로 쪼개지 않는다.
+    반환: (새 project, 추가된 컷 수)
+    """
+    import copy
+    st = tempo_settings(project)
+    if not st["enabled"]:
+        return project, 0
+    fps = project["meta"]["fps"]
+    mx = float(st["max_cut"])
+    out, added = [], 0
+    for c in project["clips"]:
+        d = clip_duration(c)
+        if c["kind"] != "video" or d <= mx + 1e-6 or c.get("speed", 1.0) not in (1.0, None) or c.get("freeze_tail", 0.0) > 0:
+            out.append(c)
+            continue
+        n = -(-int(round(d * fps)) // int(round(mx * fps)))          # 올림 나눗셈 (프레임 단위)
+        total_f = int(round(d * fps))
+        base = total_f // n
+        pos = c["in"]
+        for k in range(n):
+            f = base + (total_f - base * n if k == n - 1 else 0)
+            seg_len = f / fps
+            nc = copy.deepcopy(c)
+            nc["id"] = c["id"] if k == 0 else f"{c['id']}_{k + 1}"
+            nc["in"], nc["out"] = round(pos, 4), round(pos + seg_len, 4)
+            if k > 0:
+                nc["transition"] = {"type": "cut", "duration": 0.0}
+                nc["_sub"] = True        # 같은 클립에서 쪼갠 컷 (렌더가 하드컷으로 이어 붙임)
+            if k % 2 == 1:
+                nc["zoom"] = float(st["zoom"])
+            pos += seg_len
+            out.append(nc)
+            added += k > 0
+    p2 = copy.deepcopy(project)
+    p2["clips"] = out
+    return p2, added

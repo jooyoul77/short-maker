@@ -44,7 +44,7 @@ def clip_key(clip: dict, meta: dict) -> str:
     src = ROOT / clip["src"]
     mtime = src.stat().st_mtime_ns if src.exists() else 0
     raw = json.dumps([clip["src"], mtime, clip["kind"], clip["in"], clip["out"], clip.get("speed", 1.0),
-                      clip.get("freeze_tail", 0.0), meta["width"], meta["height"], meta["fps"]])
+                      clip.get("freeze_tail", 0.0), meta["width"], meta["height"], meta["fps"], clip.get("zoom", 1.0)])
     return hashlib.sha1(raw.encode()).hexdigest()
 
 
@@ -62,6 +62,20 @@ def ass_text(text: str) -> str:
     return t.replace("\r", "").replace("\n", r"\N")
 
 
+HOOK_DEFAULT = {"enabled": False, "text": None, "seconds": 2.0, "position": "top", "size": 118}
+
+
+def hook_settings(project: dict) -> dict:
+    return {**HOOK_DEFAULT, **((project.get("export") or {}).get("hook") or {})}
+
+
+def hook_text(project: dict, hk: dict) -> str:
+    """훅 문구: 지정값 > 제목에서 가격/핵심 구간. 10자 기준 최대 2줄."""
+    import textwrap
+    t = (hk.get("text") or project["meta"]["title"]).strip()
+    return r"\N".join(textwrap.wrap(t, 10)[:2])
+
+
 def write_ass(project: dict, path: Path) -> int:
     meta = project["meta"]
     head = ["[Script Info]", "ScriptType: v4.00+", f"PlayResX: {meta['width']}", f"PlayResY: {meta['height']}",
@@ -74,10 +88,19 @@ def write_ass(project: dict, path: Path) -> int:
                     f"{s['back_color']},{-1 if s['bold'] else 0},0,0,0,100,100,0,0,{s['border_style']},"
                     f"{s['outline']},{s['shadow']},{s['alignment']},{s['margin_l']},{s['margin_r']},"
                     f"{s['margin_v']},1")
+    hk = hook_settings(project)
+    if hk["enabled"]:   # v4: 첫 2초 훅 타이틀 (굵은 노랑 글자 + 두꺼운 검정 외곽선)
+        al, mv = (8, int(meta["height"] * 0.17)) if hk["position"] == "top" else (5, 0)
+        head.append(f"Style: Hook,{next(iter(project['subtitle_styles'].values()))['font']},{hk['size']},&H0000E5FF,"
+                    f"&H000000FF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,9,3,{al},50,50,{mv},1")
     head += ["", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
     for sub in project["subtitles"]:
         head.append(f"Dialogue: 0,{ass_time(sub['start'])},{ass_time(sub['end'])},{sub['style']},,0,0,0,,"
                     f"{ass_text(sub['text'])}")
+    if hk["enabled"]:
+        end = ass_time(min(float(hk["seconds"]), meta["duration"]))
+        head.append(f"Dialogue: 1,{ass_time(0)},{end},Hook,,0,0,0,,"
+                    f"{{\\fad(80,220)\\fscx70\\fscy70\\t(0,200,\\fscx100\\fscy100)}}{ass_text(hook_text(project, hk))}")
     path.parent.mkdir(parents=True, exist_ok=True)
     # UTF-8 (BOM 없이): BOM이 있으면 첫 자막 줄이 깨진다 (스펙 §8-4)
     path.write_text("\n".join(head) + "\n", encoding="utf-8", newline="\n")
@@ -97,6 +120,9 @@ def build(kit: str, log=print, progress=None) -> dict:
     if errs:
         raise RuntimeError("검증 실패:\n" + "\n".join(errs))
 
+    project, n_extra = timeline.tempo_expand(project)     # v4: 긴 클립을 컷으로 쪼갠 렌더용 사본
+    if n_extra:
+        log(f"  [tempo] 긴 클립을 {n_extra}개 컷으로 더 쪼갭니다 (최대 {timeline.tempo_settings(project)['max_cut']}s)")
     meta = project["meta"]
     w, h, fps = meta["width"], meta["height"], meta["fps"]
     cache = load_cache()
@@ -108,12 +134,14 @@ def build(kit: str, log=print, progress=None) -> dict:
     frame = 1.0 / fps
     # 경계 k(= clips[k]와 clips[k+1] 사이)의 전환 길이. crossfade 가 하나라도 있으면 xfade 경로를 쓴다.
     tdur = []
+    internal = []   # 경계 k 가 같은 클립에서 쪼갠 컷(_sub)이면 하드컷 -> xfade 대신 무손실 concat 으로 먼저 묶는다
     for k in range(1, n):
         t = clips[k]["transition"]
-        tdur.append(round(t["duration"], 4) if t["type"] == "crossfade" and t["duration"] > 0 else 0.0)
+        internal.append(bool(clips[k].get("_sub")))
+        tdur.append(round(t["duration"], 4) if t["type"] == "crossfade" and t["duration"] > 0 and not clips[k].get("_sub") else 0.0)
     use_xfade = any(d > 0 for d in tdur)
     if use_xfade:
-        tdur = [d if d > 0 else frame for d in tdur]
+        tdur = [0.0 if internal[j] else (d if d > 0 else frame) for j, d in enumerate(tdur)]
     for i, clip in enumerate(clips, start=1):
         seg = kp.segment(i)
         src = ROOT / clip["src"]
@@ -153,10 +181,27 @@ def build(kit: str, log=print, progress=None) -> dict:
 
     if use_xfade:
         starts = timeline.clip_starts(project)
-        total_frames = timeline.n_frames(meta["duration"], fps)
-        log(f"  [build] 디졸브 합본: {n - 1}개 경계, " + ", ".join(f"{d:.3f}s" for d in tdur))
-        ff.run_ffmpeg(ff.xfade_args(names, starts[1:], tdur, fps, total_frames), cwd=kp.segments,
-                      total=meta["duration"])
+        groups: list[list[int]] = []          # 같은 클립에서 쪼갠 컷끼리 묶음 (인덱스 목록)
+        for i in range(n):
+            if i > 0 and internal[i - 1]:
+                groups[-1].append(i)
+            else:
+                groups.append([i])
+        gnames = []
+        for gi, g in enumerate(groups):
+            if len(g) == 1:
+                gnames.append(names[g[0]])
+                continue
+            gname = f"grp_{gi + 1:03d}.mp4"
+            (kp.segments / "grp.txt").write_text("".join(f"file '{names[i]}'\n" for i in g), encoding="utf-8", newline="\n")
+            ff.run_ffmpeg(["-f", "concat", "-safe", "0", "-i", "grp.txt", "-c", "copy", "-fflags", "+genpts", gname],
+                          cwd=kp.segments)
+            gnames.append(gname)
+        gstarts = [starts[g[0]] for g in groups]
+        gdur = [tdur[g[0] - 1] for g in groups[1:]]
+        log(f"  [build] 디졸브 합본: {len(groups) - 1}개 경계, " + ", ".join(f"{d:.3f}s" for d in gdur))
+        ff.run_ffmpeg(ff.xfade_args(gnames, gstarts[1:], gdur, fps, total_frames := timeline.n_frames(meta["duration"], fps)),
+                      cwd=kp.segments, total=meta["duration"])
     else:
         kp.concat_txt.write_text("".join(f"file '{nm}'\n" for nm in names), encoding="utf-8", newline="\n")
         ff.run_ffmpeg(ff.concat_args(), cwd=kp.segments)
@@ -222,12 +267,17 @@ def render(kit: str, log=print, progress=None, export_override: dict | None = No
         log(f"  [경고] BGM 파일이 없어 BGM 없이 렌더합니다: {bgm['src']}")
         bgm = None
 
+    from studio.pipeline import sfx as sfxmod
+    sfx_plan = sfxmod.plan(project)
+    if sfx_plan:
+        log(f"  [sfx] 씬 전환 효과음 {len(sfx_plan['times'])}회 ({sfx_plan['gain_db']:+.0f}dB)")
     args = ff.final_args(project, KitPaths.rel(kp.base), KitPaths.rel(kp.ass), KitPaths.rel(kp.final),
-                         narration_rel, bgm)
+                         narration_rel, bgm, sfx_plan)
     ff.run_ffmpeg(args, cwd=ROOT, total=project["meta"]["duration"], on_progress=progress)
     secs = time.time() - t0
 
     res = verify(kit, project)
     proj.record_report(kit, "render", secs, verify=res, subtitles=n_sub, bgm=bool(bgm),
-                       narration=bool(narration_rel))
+                       narration=bool(narration_rel), sfx=bool(sfx_plan), hook=hook_settings(project)["enabled"],
+                       tempo=timeline.tempo_settings(project)["enabled"])
     return {"final": str(kp.final), "verify": res, "seconds": secs}
