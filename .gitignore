@@ -1,0 +1,14 @@
+# 생성물·모델·가상환경은 커밋하지 않는다 (스펙 §2-4)
+output/
+assets/
+work/
+venv/
+studio/.venv/
+studio/state/
+__pycache__/
+*.pyc
+*.safetensors
+*.ckpt
+*.bak
+tools/*.json
+# kits/<kit>/project.json 은 편집의 단일 진실이므로 커밋한다

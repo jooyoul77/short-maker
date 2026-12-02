@@ -1,0 +1,203 @@
+"""3패스 렌더 (스펙 §8): 세그먼트 정규화 -> 무손실 concat -> 자막 번인 + 오디오 믹스.
+
+모든 값은 저장된 project.json에서 다시 읽어 계산한다.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import time
+from pathlib import Path
+
+from studio.core import project as proj
+from studio.core import timeline
+from studio.core.paths import ROOT, STATE, KitPaths
+from studio.pipeline import ffmpeg as ff
+
+EXPECT_FPS = "30/1"
+
+
+# --------------------------------------------------------------------- 캐시
+def _cache_path() -> Path:
+    return STATE / "cache.json"
+
+
+def load_cache() -> dict:
+    p = _cache_path()
+    if p.exists():
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            return {}
+    return {}
+
+
+def save_cache(c: dict) -> None:
+    STATE.mkdir(parents=True, exist_ok=True)
+    tmp = _cache_path().with_suffix(".tmp")
+    tmp.write_text(json.dumps(c, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(_cache_path())
+
+
+def clip_key(clip: dict, meta: dict) -> str:
+    src = ROOT / clip["src"]
+    mtime = src.stat().st_mtime_ns if src.exists() else 0
+    raw = json.dumps([clip["src"], mtime, clip["kind"], clip["in"], clip["out"], clip.get("speed", 1.0),
+                      clip.get("freeze_tail", 0.0), meta["width"], meta["height"], meta["fps"]])
+    return hashlib.sha1(raw.encode()).hexdigest()
+
+
+# --------------------------------------------------------------------- ASS
+def ass_time(t: float) -> str:
+    cs = round(t * 100)
+    h, rem = divmod(cs, 360000)
+    m, rem = divmod(rem, 6000)
+    s, c = divmod(rem, 100)
+    return f"{h}:{m:02d}:{s:02d}.{c:02d}"
+
+
+def ass_text(text: str) -> str:
+    t = text.replace("{", "(").replace("}", ")")
+    return t.replace("\r", "").replace("\n", r"\N")
+
+
+def write_ass(project: dict, path: Path) -> int:
+    meta = project["meta"]
+    head = ["[Script Info]", "ScriptType: v4.00+", f"PlayResX: {meta['width']}", f"PlayResY: {meta['height']}",
+            "WrapStyle: 0", "ScaledBorderAndShadow: yes", "", "[V4+ Styles]",
+            "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, "
+            "Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
+            "Alignment, MarginL, MarginR, MarginV, Encoding"]
+    for name, s in project["subtitle_styles"].items():
+        head.append(f"Style: {name},{s['font']},{s['size']},{s['primary']},&H000000FF,{s['outline_color']},"
+                    f"{s['back_color']},{-1 if s['bold'] else 0},0,0,0,100,100,0,0,{s['border_style']},"
+                    f"{s['outline']},{s['shadow']},{s['alignment']},{s['margin_l']},{s['margin_r']},"
+                    f"{s['margin_v']},1")
+    head += ["", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
+    for sub in project["subtitles"]:
+        head.append(f"Dialogue: 0,{ass_time(sub['start'])},{ass_time(sub['end'])},{sub['style']},,0,0,0,,"
+                    f"{ass_text(sub['text'])}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # UTF-8 (BOM 없이): BOM이 있으면 첫 자막 줄이 깨진다 (스펙 §8-4)
+    path.write_text("\n".join(head) + "\n", encoding="utf-8", newline="\n")
+    return len(project["subtitles"])
+
+
+# --------------------------------------------------------------------- 패스 1·2
+def build(kit: str, log=print, progress=None) -> dict:
+    t0 = time.time()
+    ff.ensure_tools()
+    kp = KitPaths(kit)
+    kp.ensure_dirs()
+    project = proj.load(kit)
+    errs, warns = proj.validate(project, kit)
+    for w in warns:
+        log("  " + w)
+    if errs:
+        raise RuntimeError("검증 실패:\n" + "\n".join(errs))
+
+    meta = project["meta"]
+    w, h, fps = meta["width"], meta["height"], meta["fps"]
+    cache = load_cache()
+    kc = cache.setdefault(kit, {}).setdefault("segments", {})
+    rebuilt = reused = 0
+    names: list[str] = []
+    for i, clip in enumerate(project["clips"], start=1):
+        seg = kp.segment(i)
+        src = ROOT / clip["src"]
+        if not src.exists():
+            raise FileNotFoundError(f"{clip['id']}: 소스가 없습니다: {clip['src']}")
+        key = clip_key(clip, meta)
+        names.append(seg.name)
+        if kc.get(seg.name) == key and seg.exists():
+            reused += 1
+            continue
+        length = ff.probe_duration(src) if clip["kind"] == "video" else None
+        args, cw = ff.segment_args(clip, KitPaths.rel(seg), w, h, fps, length)
+        for m in cw:
+            log("  [경고] " + m)
+        ff.run_ffmpeg(args, cwd=ROOT, total=timeline.clip_duration(clip))
+        kc[seg.name] = key
+        rebuilt += 1
+        log(f"  [build] {seg.name} <- {clip['src']} ({timeline.clip_duration(clip):.2f}s)")
+        if progress:
+            progress(i / len(project["clips"]))
+    # 남은 옛 세그먼트 정리 (클립 수가 줄었을 때)
+    for old in kp.segments.glob("seg_*.mp4"):
+        if old.name not in names:
+            old.unlink()
+            kc.pop(old.name, None)
+    save_cache(cache)
+
+    kp.concat_txt.write_text("".join(f"file '{n}'\n" for n in names), encoding="utf-8", newline="\n")
+    ff.run_ffmpeg(ff.concat_args(), cwd=kp.segments)
+
+    base_len = ff.probe_duration(kp.base)
+    diff = abs(base_len - meta["duration"])
+    secs = time.time() - t0
+    ok = diff <= 0.05
+    proj.record_report(kit, "build", secs, segments=len(names), rebuilt=rebuilt, reused=reused,
+                       base_duration=round(base_len, 3), meta_duration=meta["duration"], ok=ok)
+    if not ok:
+        raise RuntimeError(f"base.mp4 길이 {base_len:.3f}s 가 meta.duration {meta['duration']}s 와 "
+                           f"{diff:.3f}s 다릅니다 (허용 0.05s).")
+    return {"segments": len(names), "rebuilt": rebuilt, "reused": reused, "base_duration": base_len, "seconds": secs}
+
+
+# --------------------------------------------------------------------- 패스 3 + 검증
+def verify(kit: str, project: dict) -> dict:
+    kp = KitPaths(kit)
+    v = ff.probe_video(kp.final)
+    meta = project["meta"]
+    checks = {
+        "width": (v["width"], meta["width"]),
+        "height": (v["height"], meta["height"]),
+        "r_frame_rate": (v["r_frame_rate"], EXPECT_FPS),
+        "pix_fmt": (v["pix_fmt"], "yuv420p"),
+    }
+    result = {k: {"actual": a, "expected": e, "ok": a == e} for k, (a, e) in checks.items()}
+    result["duration"] = {"actual": round(v["duration"], 3), "expected": meta["duration"],
+                          "ok": abs(v["duration"] - meta["duration"]) <= 0.1}
+    result["audio_stream"] = {"actual": ff.probe_has_audio(kp.final), "expected": True,
+                              "ok": ff.probe_has_audio(kp.final)}
+    result["all_ok"] = all(x["ok"] for x in result.values())
+    return result
+
+
+def render(kit: str, log=print, progress=None) -> dict:
+    ff.ensure_tools()
+    kp = KitPaths(kit)
+    project = proj.load(kit)
+    errs, warns = proj.validate(project, kit)
+    for w in warns:
+        log("  " + w)
+    if errs:
+        raise RuntimeError("검증 실패:\n" + "\n".join(errs))
+    if not kp.base.exists():
+        log("  base.mp4 가 없어 build를 먼저 실행합니다.")
+        build(kit, log)
+        project = proj.load(kit)
+
+    t0 = time.time()
+    n_sub = write_ass(project, kp.ass)
+    if n_sub == 0:
+        log("  [경고] 자막이 0개입니다. align 단계를 먼저 실행했는지 확인하세요.")
+
+    narration_rel = KitPaths.rel(kp.narration_wav) if kp.narration_wav.exists() else None
+    if narration_rel is None:
+        log("  [경고] narration.wav 가 없어 나레이션 없이 렌더합니다 (tts 단계 필요).")
+    bgm = next((a for a in project["audio"] if a["role"] == "bgm"), None)
+    if bgm and not (ROOT / bgm["src"]).exists():
+        log(f"  [경고] BGM 파일이 없어 BGM 없이 렌더합니다: {bgm['src']}")
+        bgm = None
+
+    args = ff.final_args(project, KitPaths.rel(kp.base), KitPaths.rel(kp.ass), KitPaths.rel(kp.final),
+                         narration_rel, bgm)
+    ff.run_ffmpeg(args, cwd=ROOT, total=project["meta"]["duration"], on_progress=progress)
+    secs = time.time() - t0
+
+    res = verify(kit, project)
+    proj.record_report(kit, "render", secs, verify=res, subtitles=n_sub, bgm=bool(bgm),
+                       narration=bool(narration_rel))
+    return {"final": str(kp.final), "verify": res, "seconds": secs}

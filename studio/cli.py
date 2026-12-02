@@ -1,0 +1,437 @@
+"""short-maker studio — Phase 1 CLI.   실행:  python -m studio.cli <명령> --kit mop
+
+명령: doctor init prompts image clip tts align proxy build render validate all
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from studio.core.paths import DEFAULT_SCRIPT, ROOT, STUDIO, KitPaths
+
+FONT_WIN = Path(r"C:\Windows\Fonts\malgun.ttf")
+FONT_ALT = ["/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf",
+            "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+            "/System/Library/Fonts/AppleSDGothicNeo.ttc"]
+
+
+# --------------------------------------------------------------------- doctor
+def _ok(name, detail): return (name, "OK", detail, False)
+def _warn(name, detail): return (name, "WARN", detail, False)
+def _fail(name, detail, comfy=False): return (name, "FAIL", detail, comfy)
+
+
+def check_python():
+    v = sys.version_info
+    in_venv = Path(sys.prefix).resolve() == (STUDIO / ".venv").resolve()
+    ver = f"{v.major}.{v.minor}.{v.micro}"
+    if not (v.major == 3 and 11 <= v.minor <= 12):
+        return _fail("Python / venv", f"Python {ver} (필요: 3.11~3.12), venv={'예' if in_venv else '아니오'}")
+    if not in_venv:
+        return _fail("Python / venv", f"Python {ver}, sys.prefix={sys.prefix} (studio\\.venv 아님: "
+                                      f"`py -3.12 -m venv studio\\.venv` 후 활성화)")
+    return _ok("Python / venv", f"Python {ver}, studio\\.venv")
+
+
+def check_ffmpeg():
+    from studio.pipeline import ffmpeg as ff
+    try:
+        ff.ensure_tools()
+    except ff.FFmpegError as e:
+        return _fail("FFmpeg", str(e))
+    ver = subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True, encoding="utf-8",
+                         errors="replace").stdout.splitlines()[0]
+    flt = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True,
+                         encoding="utf-8", errors="replace").stdout
+    has_ass = any(" ass " in l for l in flt.splitlines())
+    has_sub = any(" subtitles " in l for l in flt.splitlines())
+    if not (has_ass and has_sub):
+        return _fail("FFmpeg", f"{ver[:40]} — ass/subtitles 필터 없음 (essentials 빌드). gyan.dev full 빌드로 재설치")
+    return _ok("FFmpeg", f"{ver[:48]} · ass,subtitles 필터 OK")
+
+
+def check_font():
+    if FONT_WIN.exists():
+        return _ok("폰트", str(FONT_WIN))
+    alt = next((f for f in FONT_ALT if Path(f).exists()), None)
+    if alt:
+        return _fail("폰트", f"{FONT_WIN} 없음 (이 PC는 Windows가 아님 — 대체 폰트 {Path(alt).name} 만 있음)")
+    return _fail("폰트", f"{FONT_WIN} 없음")
+
+
+def _comfy_get(path):
+    import urllib.request
+    with urllib.request.urlopen("http://127.0.0.1:8188" + path, timeout=4) as r:
+        return json.loads(r.read())
+
+
+def check_comfy():
+    try:
+        s = _comfy_get("/system_stats")
+    except Exception as e:
+        return _fail("ComfyUI", f"127.0.0.1:8188 연결 실패 ({type(e).__name__}) — run_nvidia_gpu.bat 로 띄우세요", True)
+    gpu = ", ".join(d.get("name", "?") for d in s.get("devices", []))
+    if "4070" not in gpu:
+        return _warn("ComfyUI", f"연결 OK, GPU={gpu or '알 수 없음'} (RTX 4070 아님)")
+    return _ok("ComfyUI", f"연결 OK, GPU={gpu}")
+
+
+def check_comfy_models():
+    try:
+        info = json.dumps(_comfy_get("/object_info/CheckpointLoaderSimple")) + json.dumps(
+            _comfy_get("/object_info/UNETLoader"))
+    except Exception as e:
+        return _fail("ComfyUI 모델", f"ComfyUI 응답 없음 ({type(e).__name__})", True)
+    low = info.lower()
+    flux, ltx = "flux1-schnell" in low, "ltx" in low
+    if flux and ltx:
+        return _ok("ComfyUI 모델", "FLUX schnell + LTX 확인")
+    miss = [n for n, ok in (("FLUX schnell", flux), ("LTX-Video", ltx)) if not ok]
+    return _fail("ComfyUI 모델", "없음: " + ", ".join(miss), True)
+
+
+def check_whisper():
+    try:
+        from studio.core.cuda_dlls import enable_nvidia_dlls
+        enable_nvidia_dlls()
+        import ctranslate2
+        import faster_whisper  # noqa: F401
+    except ImportError as e:
+        return _fail("faster-whisper", f"import 실패: {e} (pip install -r studio\\requirements.txt)")
+    n = ctranslate2.get_cuda_device_count()
+    if n > 0:
+        return _ok("faster-whisper", f"CUDA 장치 {n}개 인식 (large-v3 int8_float16 사용)")
+    return _warn("faster-whisper", "CUDA 인식 실패 -> CPU(int8) 폴백으로 동작 (느리지만 파이프라인은 돈다)")
+
+
+def check_edge_tts():
+    try:
+        import asyncio
+        import edge_tts
+        voices = asyncio.run(edge_tts.list_voices())
+    except ImportError:
+        return _fail("edge-tts", "pip install -U edge-tts (>=7.3.1)")
+    except Exception as e:
+        return _fail("edge-tts", f"목소리 목록 조회 실패: {type(e).__name__}: {str(e)[:90]}")
+    ko = [v["ShortName"] for v in voices if v.get("Locale") == "ko-KR"]
+    want = {"ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural"}
+    have = want & set(ko)
+    if len(have) >= 3:
+        return _ok("edge-tts", f"ko-KR 3종 확인 ({len(ko)}개 중)")
+    return _fail("edge-tts", f"ko-KR 목소리 {len(ko)}개, 기대 3종 중 {len(have)}개만 확인")
+
+
+def check_disk():
+    free = shutil.disk_usage(ROOT).free / 1024**3
+    if free >= 40:
+        return _ok("디스크", f"여유 {free:.0f}GB (≥40GB)")
+    return _fail("디스크", f"여유 {free:.1f}GB (<40GB)")
+
+
+def check_path():
+    if str(ROOT).isascii():
+        return _ok("경로", str(ROOT))
+    return _warn("경로", f"비ASCII 문자가 있습니다: {ROOT}")
+
+
+def cmd_doctor(args) -> int:
+    checks = [check_python, check_ffmpeg, check_font, check_comfy, check_comfy_models, check_whisper,
+              check_edge_tts, check_disk, check_path]
+    rows = [c() for c in checks]
+    w = max(len(r[0]) for r in rows)
+    lines = [f"{'검사':<{w}}  결과  상세", "-" * (w + 60)]
+    for name, st, detail, _ in rows:
+        lines.append(f"{name:<{w}}  {st:<4}  {detail}")
+    fails = [r for r in rows if r[1] == "FAIL"]
+    hard = [r for r in fails if not r[3]]
+    lines.append("-" * (w + 60))
+    lines.append(f"합계: OK {sum(r[1]=='OK' for r in rows)} / WARN {sum(r[1]=='WARN' for r in rows)} / "
+                 f"FAIL {len(fails)} (그중 ComfyUI가 꺼져서 생긴 실패 {len(fails)-len(hard)})")
+    text = "\n".join(lines)
+    print(text)
+    out = ROOT / "output"
+    out.mkdir(exist_ok=True)
+    (out / "doctor.txt").write_text(text + "\n", encoding="utf-8")
+    return 1 if hard else 0
+
+
+# --------------------------------------------------------------------- 단계 명령
+def _probe_len(rel: str):
+    from studio.pipeline import ffmpeg as ff
+    p = ROOT / rel
+    try:
+        return ff.probe_duration(p) if p.exists() else None
+    except ff.FFmpegError:
+        return None
+
+
+def cmd_init(a) -> int:
+    from studio.core import project as proj
+    from studio.pipeline import scenes
+    kp = KitPaths(a.kit)
+    script = Path(a.script) if a.script else DEFAULT_SCRIPT
+    if not script.is_absolute():
+        script = ROOT / script
+    if not script.exists():
+        print(f"[오류] 대본 파일이 없습니다: {script}")
+        return 2
+    kp.ensure_dirs()
+    existed = kp.project.exists()
+    try:
+        p, warns = scenes.init_project(a.kit, script, a.scenes, force=a.force, probe_len=_probe_len)
+    except FileExistsError as e:
+        print(f"[오류] {e}")
+        return 2
+    if existed:  # --force: 기존 파일은 .bak 으로 보관 (save가 처리)
+        p["revision"] = proj.load(a.kit).get("revision", 0)
+    proj.save(a.kit, p)
+    for w in warns:
+        print("[경고]", w)
+    print(f"kits/{a.kit}/project.json 생성: 씬 {len(p['scenes'])}개, 클립 {len(p['clips'])}개, "
+          f"예상 길이 {p['meta']['duration']}s")
+    for s in p["scenes"]:
+        print(f"  {s['id']} ({s['est_seconds']:>4}s) {s['narration']}")
+    print("다음: python -m studio.cli prompts --kit", a.kit)
+    return 0
+
+
+def cmd_prompts(a) -> int:
+    from studio.core import project as proj
+    p = proj.load(a.kit)
+    drafts = [s for s in p["scenes"] if s["prompt_source"] == "draft"]
+    if not drafts:
+        print("draft 프롬프트가 없습니다. 모두 사람이 확정했습니다.")
+        return 0
+    print(f"사람이 고쳐야 하는 씬 {len(drafts)}개 (project.json의 prompt_image/prompt_i2v 를 고치고 "
+          f"prompt_source 를 \"human\" 으로 바꾸세요):\n")
+    for s in drafts:
+        print(f"[{s['id']}] {s['narration']}\n  image: {s['prompt_image']}\n  i2v  : {s['prompt_i2v']}\n  seed : {s['seed']}\n")
+    return 0
+
+
+def cmd_validate(a) -> int:
+    from studio.core import project as proj
+    p = proj.load(a.kit)
+    errs, warns = proj.validate(p, a.kit)
+    for m in warns + errs:
+        print(m)
+    print(f"검증 결과: 오류 {len(errs)}, 경고 {len(warns)}")
+    return 1 if errs else 0
+
+
+def cmd_image(a) -> int:
+    from studio.pipeline import image
+    ids = [a.scene] if a.scene else [s["id"] for s in __import__("studio.core.project", fromlist=["x"]).load(a.kit)["scenes"]]
+    try:
+        for sid in ids:
+            print("생성:", image.generate(a.kit, sid))
+    except image.ImageError as e:
+        print("[오류]", e)
+        return 2
+    return 0
+
+
+def cmd_clip(a) -> int:
+    from studio.pipeline import i2v
+    from studio.core import project as proj
+    ids = [a.scene] if a.scene else [s["id"] for s in proj.load(a.kit)["scenes"]]
+    try:
+        for sid in ids:
+            print("생성:", i2v.generate(a.kit, sid, a.width, a.height, a.length, a.strength))
+    except i2v.I2VError as e:
+        print("[오류]", e)
+        return 2
+    return 0
+
+
+def cmd_tts(a) -> int:
+    from studio.pipeline import tts
+    try:
+        r = tts.run(a.kit, a.voice, a.rate, a.scenes.split(",") if a.scenes else None)
+    except tts.TTSError as e:
+        print("[오류]", e)
+        return 1
+    for w in r["warnings"]:
+        print("[경고]", w)
+    print(f"나레이션 {r['scenes']}개 완료, 영상 길이 {r['duration']}s ({r['seconds']:.1f}s 소요)")
+    return 0
+
+
+def cmd_align(a) -> int:
+    from studio.pipeline import align
+    try:
+        r = align.run(a.kit, a.model, a.report)
+    except FileNotFoundError as e:
+        print("[오류]", e)
+        return 2
+    print(f"자막 {r['subtitles']}개 ({r['engine']}, {r['seconds']:.1f}s)" + ("  ← 폴백(비례 타이밍)!" if r["fallback"] else ""))
+    return 0
+
+
+def cmd_proxy(a) -> int:
+    from studio.pipeline import proxy
+    r = proxy.run(a.kit)
+    print(f"프록시 생성 {r['made']}, 재사용 {r['reused']}, 건너뜀 {r['skipped']} ({r['seconds']:.1f}s)")
+    return 0
+
+
+def cmd_build(a) -> int:
+    from studio.pipeline import render
+    r = render.build(a.kit)
+    print(f"세그먼트 {r['segments']}개 (새로 {r['rebuilt']}, 재사용 {r['reused']}), "
+          f"base.mp4 {r['base_duration']:.3f}s ({r['seconds']:.1f}s)")
+    return 0
+
+
+def cmd_render(a) -> int:
+    from studio.pipeline import render
+    r = render.render(a.kit)
+    v = r["verify"]
+    for k, x in v.items():
+        if isinstance(x, dict):
+            print(f"  {'OK ' if x['ok'] else 'NG '} {k}: {x['actual']} (기대 {x['expected']})")
+    print(("완료: " if v["all_ok"] else "수용 기준 미달: ") + r["final"] + f"  ({r['seconds']:.1f}s)")
+    return 0 if v["all_ok"] else 3
+
+
+# --------------------------------------------------------------------- all
+def _stamp_get(kit, stage):
+    from studio.pipeline.render import load_cache
+    return load_cache().get(kit, {}).get("stamps", {}).get(stage)
+
+
+def _stamp_set(kit, stage, value):
+    from studio.pipeline.render import load_cache, save_cache
+    c = load_cache()
+    c.setdefault(kit, {}).setdefault("stamps", {})[stage] = value
+    save_cache(c)
+
+
+def cmd_all(a) -> int:
+    """tts -> align -> proxy -> build -> render. image/clip(GPU)은 포함하지 않는다."""
+    from studio.core import project as proj
+    from studio.pipeline import align, proxy, render, tts
+    kp = KitPaths(a.kit)
+    if not kp.project.exists():
+        print(f"[건너뜀] project.json 이 없습니다 -> 먼저 init 을 실행하세요:\n"
+              f"  python -m studio.cli init --kit {a.kit} --from script.json --scenes 7")
+        return 2
+    t0 = time.time()
+    p = proj.load(a.kit)
+
+    # 1) tts — 대본/목소리/속도가 같고 wav가 모두 있으면 재사용
+    sig = hashlib.sha1(json.dumps([[n["text"], n["voice"], n["rate"]] for n in p["narration"]],
+                                  ensure_ascii=False).encode()).hexdigest()
+    have = kp.narration_wav.exists() and all((ROOT / n["audio"]).exists() for n in p["narration"])
+    if have and not a.force and _stamp_get(a.kit, "tts") == sig:
+        print("[1/5] tts  재사용 (대본·목소리 변화 없음)")
+    else:
+        print("[1/5] tts  edge-tts 로 나레이션 생성")
+        try:
+            tts.run(a.kit, a.voice, a.rate)
+        except tts.TTSError as e:
+            print("[중단] tts 실패 — 나레이션 없이는 길이·자막을 만들 수 없습니다.\n", e)
+            return 1
+        p = proj.load(a.kit)
+        sig = hashlib.sha1(json.dumps([[n["text"], n["voice"], n["rate"]] for n in p["narration"]],
+                                      ensure_ascii=False).encode()).hexdigest()
+        _stamp_set(a.kit, "tts", sig)
+        _stamp_set(a.kit, "align", None)
+
+    # 2) align — narration.wav 가 같으면 재사용
+    wav_sig = f"{kp.narration_wav.stat().st_size}:{kp.narration_wav.stat().st_mtime_ns}:{a.model}"
+    if p["subtitles"] and not a.force and _stamp_get(a.kit, "align") == wav_sig:
+        print("[2/5] align  재사용")
+    else:
+        print("[2/5] align  faster-whisper 로 자막 타이밍")
+        r = align.run(a.kit, a.model, report=True)
+        print(f"      자막 {r['subtitles']}개 ({r['engine']})")
+        if r["fallback"]:
+            print("      [주의] whisper 폴백이라 완료 표시를 하지 않습니다 -> 다음 실행 때 align을 다시 시도합니다.")
+        else:
+            _stamp_set(a.kit, "align", wav_sig)
+
+    print("[3/5] proxy")
+    proxy.run(a.kit)
+    print("[4/5] build")
+    b = render.build(a.kit)
+    print(f"      세그먼트 {b['segments']}개 (새로 {b['rebuilt']}, 재사용 {b['reused']}), base {b['base_duration']:.3f}s")
+    print("[5/5] render")
+    r = render.render(a.kit)
+    v = r["verify"]
+    for k, x in v.items():
+        if isinstance(x, dict):
+            print(f"  {'OK ' if x['ok'] else 'NG '} {k}: {x['actual']} (기대 {x['expected']})")
+    print(f"\n총 {time.time()-t0:.1f}s — {r['final']}")
+    return 0 if v["all_ok"] else 3
+
+
+# --------------------------------------------------------------------- main
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="python -m studio.cli", description="short-maker studio (Phase 1 CLI)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    def kit(p, req=True):
+        p.add_argument("--kit", required=req, default="mop")
+
+    sub.add_parser("doctor", help="환경 검증 (9개 항목)").set_defaults(fn=cmd_doctor)
+
+    p = sub.add_parser("init", help="대본 -> project.json"); kit(p)
+    p.add_argument("--from", dest="script", default=None, help="대본 json (기본 script.json)")
+    p.add_argument("--scenes", type=int, default=7)
+    p.add_argument("--force", action="store_true")
+    p.set_defaults(fn=cmd_init)
+
+    p = sub.add_parser("prompts", help="사람이 고쳐야 할 draft 프롬프트 목록"); kit(p); p.set_defaults(fn=cmd_prompts)
+    p = sub.add_parser("validate", help="project.json 검증"); kit(p); p.set_defaults(fn=cmd_validate)
+
+    p = sub.add_parser("image", help="FLUX 이미지 (ComfyUI 필요)"); kit(p); p.add_argument("--scene")
+    p.set_defaults(fn=cmd_image)
+    p = sub.add_parser("clip", help="I2V 클립 (ComfyUI 필요)"); kit(p); p.add_argument("--scene")
+    p.add_argument("--width", type=int, default=704); p.add_argument("--height", type=int, default=1248)
+    p.add_argument("--length", type=int, default=None, help="프레임 수(8n+1). 생략하면 씬 길이에 맞춤"); p.add_argument("--strength", type=float, default=1.0)
+    p.set_defaults(fn=cmd_clip)
+
+    p = sub.add_parser("tts", help="edge-tts 나레이션"); kit(p)
+    p.add_argument("--voice", default=None); p.add_argument("--rate", default=None)
+    p.add_argument("--scenes", default=None, help="쉼표로 구분한 씬 ID만 다시 생성")
+    p.set_defaults(fn=cmd_tts)
+    p = sub.add_parser("align", help="faster-whisper 자막 타이밍"); kit(p)
+    p.add_argument("--model", default="large-v3"); p.add_argument("--report", action="store_true")
+    p.set_defaults(fn=cmd_align)
+    p = sub.add_parser("proxy", help="미리보기 프록시·썸네일"); kit(p); p.set_defaults(fn=cmd_proxy)
+    p = sub.add_parser("build", help="세그먼트 + base.mp4"); kit(p); p.set_defaults(fn=cmd_build)
+    p = sub.add_parser("render", help="자막·오디오 믹스 -> final.mp4"); kit(p); p.set_defaults(fn=cmd_render)
+
+    p = sub.add_parser("all", help="tts -> align -> proxy -> build -> render"); kit(p)
+    p.add_argument("--voice", default=None); p.add_argument("--rate", default=None)
+    p.add_argument("--model", default="large-v3"); p.add_argument("--force", action="store_true")
+    p.set_defaults(fn=cmd_all)
+    return ap
+
+
+def main(argv=None) -> int:
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")  # Windows cp949 콘솔에서도 한글 출력
+    except Exception:
+        pass
+    a = build_parser().parse_args(argv)
+    try:
+        return a.fn(a)
+    except Exception as e:  # 사용자에게는 원인만 보여 준다
+        from studio.core.project import ProjectError
+        from studio.pipeline.ffmpeg import FFmpegError
+        if isinstance(e, (ProjectError, FFmpegError, FileNotFoundError, RuntimeError, ValueError)):
+            print("[오류]", e)
+            return 1
+        raise
+
+
+if __name__ == "__main__":
+    sys.exit(main())

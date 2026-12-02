@@ -1,0 +1,251 @@
+"""FFmpeg 명령 조립 + 실행 + -progress 파싱 (스펙 §8).
+
+원칙
+- 명령은 항상 리스트로 만든다 (셸 문자열 조합 금지).
+- cwd를 프로젝트 루트로 두고 FFmpeg에는 '/' 구분자의 상대경로를 넘긴다 (한글·드라이브 콜론 문제 회피).
+- 실패하면 마지막 40줄 stderr를 예외 메시지에 넣는다.
+"""
+from __future__ import annotations
+
+import glob
+import json
+import os
+import shutil
+import subprocess
+import sys
+import threading
+from collections import deque
+from pathlib import Path
+from typing import Callable, Optional, Sequence
+
+from studio.core import timeline
+
+
+class FFmpegError(RuntimeError):
+    pass
+
+
+# --------------------------------------------------------------------- 도구 찾기
+def _find_winget_ffmpeg() -> bool:
+    """winget으로 방금 설치한 FFmpeg는 PATH에 아직 없을 수 있다 -> 직접 찾아 PATH에 추가."""
+    roots = [os.environ.get("LOCALAPPDATA", ""), os.environ.get("ProgramFiles", "")]
+    for r in roots:
+        if not r:
+            continue
+        pats = [os.path.join(r, "Microsoft", "WinGet", "Packages", "Gyan.FFmpeg*", "**", "bin", "ffmpeg.exe"),
+                os.path.join(r, "Microsoft", "WinGet", "Links", "ffmpeg.exe")]
+        for pat in pats:
+            hits = glob.glob(pat, recursive=True)
+            if hits:
+                os.environ["PATH"] = os.path.dirname(hits[0]) + os.pathsep + os.environ.get("PATH", "")
+                return True
+    return False
+
+
+def ensure_tools() -> None:
+    if shutil.which("ffmpeg") is None and sys.platform == "win32":
+        _find_winget_ffmpeg()
+    for t in ("ffmpeg", "ffprobe"):
+        if shutil.which(t) is None:
+            raise FFmpegError(f"{t} 를 찾을 수 없습니다. PowerShell에서 'winget install --id Gyan.FFmpeg -e' 후 "
+                              f"터미널을 새로 여세요.")
+
+
+# --------------------------------------------------------------------- 실행
+def run_ffmpeg(args: Sequence[str], cwd: Path | str, total: Optional[float] = None,
+               on_progress: Optional[Callable[[float], None]] = None) -> None:
+    """ffmpeg 실행. -progress pipe:1 의 out_time으로 진행률(0~1)을 콜백한다."""
+    ensure_tools()
+    cmd = ["ffmpeg", "-y", "-hide_banner", "-nostdin", "-progress", "pipe:1", "-nostats", *map(str, args)]
+    p = subprocess.Popen(cmd, cwd=str(cwd), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         text=True, encoding="utf-8", errors="replace")
+    tail: deque[str] = deque(maxlen=40)
+
+    def _drain() -> None:
+        assert p.stderr is not None
+        for line in p.stderr:
+            tail.append(line.rstrip())
+
+    th = threading.Thread(target=_drain, daemon=True)
+    th.start()
+    assert p.stdout is not None
+    for line in p.stdout:
+        line = line.strip()
+        if on_progress and total and (line.startswith("out_time_us=") or line.startswith("out_time_ms=")):
+            try:
+                sec = int(line.split("=", 1)[1]) / 1_000_000  # out_time_ms 도 실제로는 마이크로초
+            except ValueError:
+                continue
+            on_progress(max(0.0, min(1.0, sec / total)))
+    rc = p.wait()
+    th.join(timeout=5)
+    if rc != 0:
+        raise FFmpegError(f"ffmpeg 실패 (종료 코드 {rc}): {' '.join(cmd[:12])} ...\n" + "\n".join(tail))
+    if on_progress:
+        on_progress(1.0)
+
+
+def _probe(path: Path | str, entries: Sequence[str], select: str | None = None) -> dict:
+    ensure_tools()
+    cmd = ["ffprobe", "-v", "error"]
+    if select:
+        cmd += ["-select_streams", select]
+    for e in entries:
+        cmd += ["-show_entries", e]
+    cmd += ["-of", "json", str(path)]
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        raise FFmpegError(f"ffprobe 실패: {path}\n{r.stderr.strip()[-400:]}")
+    return json.loads(r.stdout or "{}")
+
+
+def probe_duration(path: Path | str) -> float:
+    d = _probe(path, ["format=duration"])
+    return float(d["format"]["duration"])
+
+
+def probe_video(path: Path | str) -> dict:
+    d = _probe(path, ["stream=width,height,r_frame_rate,pix_fmt", "format=duration"], select="v:0")
+    s = d["streams"][0]
+    s["duration"] = float(d["format"]["duration"])
+    return s
+
+
+def probe_has_audio(path: Path | str) -> bool:
+    d = _probe(path, ["stream=codec_type"], select="a:0")
+    return bool(d.get("streams"))
+
+
+# --------------------------------------------------------------------- 명령 조립
+def _f(x: float) -> str:
+    return f"{x:.4f}".rstrip("0").rstrip(".") or "0"
+
+
+def segment_args(clip: dict, out_rel: str, w: int, h: int, fps: int,
+                 src_len: Optional[float] = None) -> tuple[list[str], list[str]]:
+    """1패스: 클립 하나 -> 정규화된 세그먼트. (args, warnings) 반환."""
+    warns: list[str] = []
+    dur = timeline.clip_duration(clip)
+    frames = timeline.n_frames(dur, fps)
+    norm = (f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},"
+            f"setsar=1,fps={fps},format=yuv420p")
+    enc = ["-an", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-g", "60", "-pix_fmt", "yuv420p",
+           "-frames:v", str(frames), out_rel]
+    if clip["kind"] == "still":
+        # Ken Burns: 2배로 키운 뒤 float 좌표 zoompan (정수 반올림 떨림 최소화). 클립 번호 홀짝으로 줌인/줌아웃 교대.
+        n = max(frames, 1)
+        zin = (int("".join(ch for ch in clip["id"] if ch.isdigit()) or 0) % 2) == 0
+        z = f"1+0.12*on/{n}" if zin else f"1.12-0.12*on/{n}"
+        kb = (f"scale={w * 2}:{h * 2}:force_original_aspect_ratio=increase:flags=lanczos,crop={w * 2}:{h * 2},"
+              f"zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={w}x{h}:fps={fps},"
+              f"setsar=1,format=yuv420p")
+        return (["-loop", "1", "-framerate", str(fps), "-i", clip["src"],
+                 "-filter_complex", f"[0:v]{kb}[v]", "-map", "[v]", *enc], warns)
+
+    speed = clip.get("speed", 1.0) or 1.0
+    pad = clip.get("freeze_tail", 0.0)
+    if src_len is not None and clip["out"] > src_len + 0.05:
+        short = (clip["out"] - src_len) / speed
+        pad += short
+        warns.append(f"{clip['id']}: 소스({src_len:.2f}s)가 out({clip['out']}s)보다 짧아 마지막 프레임으로 "
+                     f"{short:.2f}s 채웁니다.")
+    chain = f"trim=start={_f(clip['in'])}:end={_f(clip['out'])},setpts=(PTS-STARTPTS)/{_f(speed)}"
+    if pad > 0:
+        chain += f",tpad=stop_mode=clone:stop_duration={_f(pad)}"
+    if "/i2v/" in clip["src"].replace("\\", "/"):
+        # I2V(24fps) -> 30fps: 프레임 복제 대신 블렌딩해 4프레임마다 생기는 끊김을 줄인다.
+        norm = norm.replace(f"fps={fps}", f"framerate=fps={fps}")
+    return (["-i", clip["src"], "-filter_complex", f"[0:v]{chain},{norm}[v]", "-map", "[v]", *enc], warns)
+
+
+def concat_args() -> list[str]:
+    """2패스: cwd를 segments로 두고 상대 파일명만 쓴다. 출력은 ../base.mp4."""
+    return ["-f", "concat", "-safe", "0", "-i", "concat.txt", "-c", "copy", "-fflags", "+genpts", "../base.mp4"]
+
+
+def proxy_args(clip: dict, out_rel: str, fps_src: int = 30) -> list[str]:
+    dur = timeline.clip_duration(clip)
+    vf = "scale=480:854:force_original_aspect_ratio=increase,crop=480:854,setsar=1,fps=15,format=yuv420p"
+    if clip["kind"] == "still":
+        pre = ["-loop", "1", "-framerate", "15", "-i", clip["src"], "-t", _f(dur)]
+        return [*pre, "-vf", vf, "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "30", out_rel]
+    chain = f"trim=start={_f(clip['in'])}:end={_f(clip['out'])},setpts=(PTS-STARTPTS)/{_f(clip.get('speed', 1.0))}"
+    if clip.get("freeze_tail", 0) > 0:
+        chain += f",tpad=stop_mode=clone:stop_duration={_f(clip['freeze_tail'])}"
+    return ["-i", clip["src"], "-filter_complex", f"[0:v]{chain},{vf}[v]", "-map", "[v]", "-an",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "30", out_rel]
+
+
+def narration_mix_args(items: list[tuple[str, float]], total: float, out_rel: str, sample_rate: int = 48000) -> list[str]:
+    """씬별 wav를 start 위치에 놓고 amix -> narration.wav (길이 == meta.duration)."""
+    args: list[str] = []
+    labels = []
+    parts = []
+    for i, (wav, start) in enumerate(items):
+        args += ["-i", wav]
+        ms = max(0, round(start * 1000))
+        parts.append(f"[{i}:a]aresample={sample_rate},adelay={ms}|{ms}[a{i}]")
+        labels.append(f"[a{i}]")
+    fc = ";".join(parts) + ";" + "".join(labels) + \
+        f"amix=inputs={len(items)}:duration=longest:dropout_transition=0:normalize=0," \
+        f"apad=whole_dur={_f(total)}[out]"
+    return [*args, "-filter_complex", fc, "-map", "[out]", "-t", _f(total), "-ar", str(sample_rate), "-ac", "2",
+            "-c:a", "pcm_s16le", out_rel]
+
+
+def final_args(project: dict, base_rel: str, ass_rel: str, out_rel: str,
+               narration_rel: Optional[str], bgm: Optional[dict]) -> list[str]:
+    """3패스: 자막 번인 + 오디오 믹스. 필터 문자열은 여기서만 조건 분기로 만든다."""
+    meta, exp = project["meta"], project["export"]
+    dur = meta["duration"]
+    sr = meta["sample_rate"]
+
+    inputs = ["-i", base_rel]
+    idx = 1
+    nar_idx = bgm_idx = None
+    if narration_rel:
+        inputs += ["-i", narration_rel]
+        nar_idx, idx = idx, idx + 1
+    if bgm:
+        inputs += ["-stream_loop", "-1", "-i", bgm["src"]]
+        bgm_idx, idx = idx, idx + 1
+    silent_idx = None
+    if nar_idx is None and bgm_idx is None:
+        inputs += ["-f", "lavfi", "-t", _f(dur), "-i", f"anullsrc=r={sr}:cl=stereo"]
+        silent_idx = idx
+
+    fc = [f"[0:v]ass={ass_rel}[v]"]
+    mix_in = []
+    if nar_idx is not None:
+        nar = next((a for a in project["audio"] if a["role"] == "narration"), None)
+        gain = nar["gain_db"] if nar else 0.0
+        fc.append(f"[{nar_idx}:a]aresample={sr},volume={_f(gain)}dB[nar]")
+        mix_in.append("[nar]")
+    if bgm_idx is not None:
+        span = bgm["out"] - bgm["in"]
+        f = f"[{bgm_idx}:a]aresample={sr},atrim={_f(bgm['in'])}:{_f(bgm['out'])},asetpts=PTS-STARTPTS," \
+            f"volume={_f(bgm['gain_db'])}dB"
+        if bgm.get("fade_in", 0) > 0:
+            f += f",afade=t=in:st=0:d={_f(bgm['fade_in'])}"
+        if bgm.get("fade_out", 0) > 0:
+            f += f",afade=t=out:st={_f(max(0.0, span - bgm['fade_out']))}:d={_f(bgm['fade_out'])}"
+        if bgm.get("start", 0) > 0:
+            ms = round(bgm["start"] * 1000)
+            f += f",adelay={ms}|{ms}"
+        fc.append(f + "[bgm]")
+        mix_in.append("[bgm]")
+
+    if silent_idx is not None:
+        amap = f"{silent_idx}:a"
+    else:
+        if len(mix_in) == 2:
+            fc.append("[nar][bgm]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[mix]")
+        else:
+            fc.append(f"{mix_in[0]}anull[mix]")
+        fc.append(f"[mix]loudnorm={exp['loudnorm']}[a]")
+        amap = "[a]"
+
+    return [*inputs, "-filter_complex", ";".join(fc), "-map", "[v]", "-map", amap,
+            "-c:v", "libx264", "-preset", exp["encoder_preset"], "-crf", str(exp["crf"]), "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", exp["audio_bitrate"], "-ar", str(sr),
+            "-movflags", "+faststart", "-t", _f(dur), out_rel]
