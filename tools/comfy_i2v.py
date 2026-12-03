@@ -105,6 +105,30 @@ def build_prompt(workflow, args, image_name):
         print("[경고] LTXVImgToVideo / Wan22ImageToVideoLatent 노드를 찾지 못했습니다. "
               "해상도·길이는 워크플로 기본값으로 렌더됩니다.", file=sys.stderr)
 
+    # (선택) 샘플러 CFG 덮어쓰기. 지정하지 않으면 워크플로 값을 그대로 쓴다.
+    if getattr(args, "cfg", None) is not None:
+        for nid in find(prompt, {"SamplerCustom", "KSampler", "KSamplerAdvanced"}):
+            prompt[nid]["inputs"]["cfg"] = args.cfg
+    # (선택) LTXVScheduler max_shift 덮어쓰기 (노이즈 스케줄의 shift). 지정하지 않으면 워크플로 값을 그대로 쓴다.
+    if getattr(args, "max_shift", None) is not None:
+        for nid in find(prompt, {"LTXVScheduler"}):
+            prompt[nid]["inputs"]["max_shift"] = args.max_shift
+    # (선택) LTXVPreprocess: 입력 이미지에 압축 열화를 줘서 모델이 정지 화면으로 굳지 않게 한다 (ComfyUI 코어 노드).
+    comp = getattr(args, "img_compression", None)
+    if comp is not None:
+        used = False
+        for nid in find(prompt, {"LTXVImgToVideo"}):
+            src = prompt[nid]["inputs"].get("image")
+            if isinstance(src, list):
+                pre = "pre_" + nid
+                prompt[pre] = {"class_type": "LTXVPreprocess",
+                               "inputs": {"image": src, "img_compression": int(comp)},
+                               "_meta": {"title": "LTXV Preprocess"}}
+                prompt[nid]["inputs"]["image"] = [pre, 0]
+                used = True
+        if not used:
+            print("[경고] LTXVImgToVideo 노드를 찾지 못해 img_compression 을 적용하지 못했습니다.", file=sys.stderr)
+
     pos = pick_positive(prompt)
     prompt[pos]["inputs"]["text"] = args.prompt
 
@@ -186,6 +210,11 @@ def main():
     ap.add_argument("--height", type=int, default=1024)
     ap.add_argument("--length", type=int, default=121, help="프레임 수: 8n+1 권장 (97≈4초, 121≈5초 @24fps)")
     ap.add_argument("--strength", type=float, default=1.0, help="LTXV: 1.0=원본 이미지 최대 보존")
+    ap.add_argument("--cfg", type=float, default=None, help="샘플러 CFG 덮어쓰기 (생략=워크플로 값)")
+    ap.add_argument("--max-shift", dest="max_shift", type=float, default=None,
+                    help="LTXVScheduler max_shift 덮어쓰기 (생략=워크플로 값)")
+    ap.add_argument("--img-compression", dest="img_compression", type=int, default=None,
+                    help="LTXVPreprocess 압축량 0~100 (생략=사용 안 함, 권장 시작값 35)")
     ap.add_argument("--seed", type=int, default=-1)
     ap.add_argument("--timeout", type=int, default=1800, help="렌더 대기 상한(초)")
     ap.add_argument("--dry-run", action="store_true", help="업로드·실행 없이 패치된 워크플로만 확인")

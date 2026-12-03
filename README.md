@@ -73,3 +73,9 @@ python -m studio.cli align --kit mop          # 자막 타이밍 다시
 `clip --upscale`/`upscale --kit` 로 I2V 클립을 4x-UltraSharp(또는 Real-ESRGAN)로 업스케일한 뒤 RIFE 로 넘긴다. 모델은 `upscale --ensure-model` 로 `ComfyUI\models\upscale_models` 에 자동 다운로드(약 64MB), ComfyUI 가 없거나 OOM 이면 ffmpeg lanczos 로 자동 폴백.
 `clip --chain [--chain-scenes s02,s03]` 는 앞 컷의 마지막 프레임을 다음 컷 입력으로 이어 붙이며 기본 꺼짐(앞 프레임이 흐리면 오염이 전파되고 여러 컷을 잇으면 드리프트가 생기니 같은 공간·같은 피사체인 컷에만 권장).
 주문서 키는 `upscale`, `chain_last_frame`(선택 `upscale_engine`). 프리셋 `export_quality_30fps` 는 업스케일을 켠 RIFE 30fps. 계획만 보려면 `clip --kit mop --plan --upscale --chain`, 단독 테스트는 `upscale --file in.mp4 --out out.mp4 --engine ffmpeg`.
+
+## I2V A/B 비교와 자동 리포트(Phase 20)
+
+`tools\ab_i2v.py --mode strength|cfg|shift --values 3.0,5.0 --kit ramen_bowl --scene s03` 로 같은 이미지·시드·프레임에서 값 하나만 바꿔 렌더하고 프레임 변화량·첫끝 차이·광류·SSIM 을 비교한다(`--shift-candidate 3.0` 은 cfg 모드에 max_shift 실행을 하나 더 붙임). 결과는 `output\_ab\<mode>_<시각>\` 에 남는다.
+모든 실행이 끝나면 `ab_report_latest.md/json`, 비교 시트 png, 실행별 mp4 가 자동으로 `shorts-queue\rendered\ab_reports\` 로 내보내지고 이전 리포트는 `ab_report_<시각>.md/json` 으로 보존된다. 이미 끝난 실행의 리포트만 다시 내려면 `--report-only <폴더>`.
+드라이브 내보내기는 `--no-export-drive` 로만 끈다(로컬 리포트는 항상 남음). 모든 실행에서 `--use-ck-attention` 은 끈다.
