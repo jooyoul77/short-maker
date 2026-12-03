@@ -1,0 +1,14 @@
+# 서버 바이너리·월드·런타임 (setup_server.py 가 다시 받음)
+server/*
+!server/setup_server.py
+# 봇
+bot/node_modules/
+bot/blueprints/generated/
+# 생성물
+audio/out/
+recordings/
+output/
+logs/
+camera_shots.txt
+server_console.log
+.env

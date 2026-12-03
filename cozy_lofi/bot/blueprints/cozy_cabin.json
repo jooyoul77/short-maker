@@ -1,0 +1,70 @@
+{
+  "schema": "cozy-blueprint/v1",
+  "name": "cozy_cabin",
+  "theme": "cabin",
+  "description": "9x7 통나무 오두막: 조약돌 기초, 가문비 벽, 짙은 참나무 박공지붕, 벽난로+굴뚝 연기, 현관 랜턴, 마당 모닥불",
+  "front": "south",
+  "ops": [
+    {"op": "fill",  "from": [0, 0, 0], "to": [8, 0, 6], "block": "cobblestone"},
+    {"op": "fill",  "from": [1, 0, 1], "to": [7, 0, 5], "block": "spruce_planks"},
+
+    {"op": "walls", "from": [0, 1, 0], "to": [8, 3, 6], "block": "spruce_planks"},
+    {"op": "fill",  "from": [0, 1, 0], "to": [0, 4, 0], "block": "oak_log[axis=y]"},
+    {"op": "fill",  "from": [8, 1, 0], "to": [8, 4, 0], "block": "oak_log[axis=y]"},
+    {"op": "fill",  "from": [0, 1, 6], "to": [0, 4, 6], "block": "oak_log[axis=y]"},
+    {"op": "fill",  "from": [8, 1, 6], "to": [8, 4, 6], "block": "oak_log[axis=y]"},
+    {"op": "fill",  "from": [1, 4, 0], "to": [7, 4, 0], "block": "stripped_spruce_log[axis=x]"},
+    {"op": "fill",  "from": [1, 4, 6], "to": [7, 4, 6], "block": "stripped_spruce_log[axis=x]"},
+    {"op": "fill",  "from": [0, 4, 1], "to": [0, 4, 5], "block": "stripped_spruce_log[axis=z]"},
+    {"op": "fill",  "from": [8, 4, 1], "to": [8, 4, 5], "block": "stripped_spruce_log[axis=z]"},
+
+    {"op": "blocks", "block": "glass_pane", "at": [
+      [2, 2, 0], [2, 3, 0], [4, 2, 0], [4, 3, 0], [6, 2, 0], [6, 3, 0],
+      [2, 2, 6], [2, 3, 6], [6, 2, 6], [6, 3, 6],
+      [0, 2, 2], [0, 3, 2], [0, 2, 4], [0, 3, 4],
+      [8, 2, 2], [8, 3, 2], [8, 2, 4], [8, 3, 4]
+    ]},
+    {"op": "block", "at": [4, 1, 6], "block": "spruce_door[facing=north,half=lower,hinge=left]"},
+    {"op": "block", "at": [4, 2, 6], "block": "spruce_door[facing=north,half=upper,hinge=left]"},
+    {"op": "block", "at": [4, 3, 6], "block": "spruce_planks"},
+
+    {"op": "gable_roof", "from": [-1, 5, -1], "to": [9, 5, 7], "axis": "x",
+     "block": "dark_oak_stairs", "ridge": "dark_oak_slab[type=bottom]",
+     "gable_fill": "spruce_planks", "gable_inset": 1},
+    {"op": "fill",  "from": [0, 5, 0], "to": [8, 5, 0], "block": "spruce_planks"},
+    {"op": "fill",  "from": [0, 5, 6], "to": [8, 5, 6], "block": "spruce_planks"},
+    {"op": "blocks", "block": "glass_pane", "at": [[0, 6, 3], [8, 6, 3]]},
+
+    {"op": "blocks", "block": "bricks", "at": [[5, 1, 1], [7, 1, 1], [5, 2, 1], [7, 2, 1], [5, 3, 1], [6, 3, 1], [7, 3, 1]]},
+    {"op": "block", "at": [6, 1, 1], "block": "campfire[lit=true,facing=south]"},
+    {"op": "fill",  "from": [6, 4, 1], "to": [6, 9, 1], "block": "bricks"},
+    {"op": "block", "at": [6, 10, 1], "block": "campfire[lit=true,facing=south]"},
+
+    {"op": "blocks", "block": "bookshelf", "at": [[1, 1, 1], [1, 2, 1], [2, 1, 1], [2, 2, 1], [1, 1, 2], [1, 2, 2]]},
+    {"op": "block", "at": [7, 1, 5], "block": "barrel[facing=up]"},
+    {"op": "block", "at": [7, 2, 5], "block": "lantern[hanging=false]"},
+    {"op": "block", "at": [1, 1, 5], "block": "crafting_table"},
+    {"op": "block", "at": [1, 2, 5], "block": "potted_fern"},
+    {"op": "fill",  "from": [3, 1, 2], "to": [5, 1, 4], "block": "red_carpet"},
+    {"op": "blocks", "block": "lantern[hanging=true]", "at": [[2, 8, 3], [4, 8, 3], [6, 8, 3]]},
+
+    {"op": "fill",  "from": [2, 0, 7], "to": [6, 0, 8], "block": "spruce_planks"},
+    {"op": "fill",  "from": [3, 0, 9], "to": [5, 0, 9], "block": "spruce_stairs[facing=north,half=bottom]"},
+    {"op": "blocks", "block": "oak_fence", "at": [[2, 1, 8], [6, 1, 8]]},
+    {"op": "blocks", "block": "lantern[hanging=false]", "at": [[2, 2, 8], [6, 2, 8]]},
+
+    {"op": "fill",  "from": [4, -1, 10], "to": [4, -1, 11], "block": "dirt_path"},
+    {"op": "block", "at": [4, 0, 13], "block": "campfire[lit=true,facing=north]"},
+    {"op": "fill",  "from": [3, 0, 15], "to": [5, 0, 15], "block": "stripped_spruce_log[axis=x]"},
+    {"op": "fill",  "from": [1, 0, 12], "to": [1, 0, 14], "block": "stripped_spruce_log[axis=z]"},
+    {"op": "blocks", "block": "lantern[hanging=false]", "at": [[1, 0, 15], [7, 0, 12]]},
+
+    {"op": "block", "at": [0, 0, 8], "block": "flowering_azalea"},
+    {"op": "block", "at": [8, 0, 8], "block": "azalea"},
+    {"op": "blocks", "block": "poppy", "at": [[1, 0, 8], [0, 0, 9]]},
+    {"op": "blocks", "block": "dandelion", "at": [[7, 0, 8], [8, 0, 10]]},
+    {"op": "blocks", "block": "cornflower", "at": [[-1, 0, 7], [9, 0, 9]]},
+    {"op": "blocks", "block": "lily_of_the_valley", "at": [[1, 0, 9], [7, 0, 9]]}
+  ],
+  "camera": {"focus": [4, 3, 5], "notes": "정면=남쪽(+z). 모닥불과 현관이 보이는 남동 45도가 메인 컷"}
+}
