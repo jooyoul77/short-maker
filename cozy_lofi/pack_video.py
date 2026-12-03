@@ -120,7 +120,15 @@ def cut(src: Path, dst: Path, start: float, end: float | None) -> Path:
 def cmd_session(a) -> None:
     """녹화 시작 → 봇 건축 → 완성 후 idle 초 더 녹화 → 건축/완성 구간 분리 → 로파이 합성."""
     REC_DIR.mkdir(exist_ok=True)
-    deadline = time.time() + a.window_wait * 60
+    # 창이 포커스를 잃으면 게임이 'Game Menu' 일시정지 화면을 띄워 그 화면이 그대로 녹화된다 → 미리 막는다
+    opts = Path.home() / "AppData" / "Roaming" / ".minecraft" / "options.txt"
+    if opts.exists() and "pauseOnLostFocus:true" in opts.read_text(encoding="utf-8", errors="replace"):
+        msg = ("[session] Minecraft 옵션 pauseOnLostFocus:true — 녹화 중 일시정지 메뉴가 찍힙니다. "
+               "게임에서 F3+P 로 끄거나 options.txt 를 false 로 바꾸세요 (--allow-pause 로 무시)")
+        if not a.allow_pause:
+            sys.exit(msg)
+        print(msg)
+    deadline =time.time() + a.window_wait * 60
     while a.window == "auto" and not find_minecraft_window():
         if time.time() > deadline:
             sys.exit(f"Minecraft 창을 {a.window_wait:g}분 동안 찾지 못했습니다 (게임을 켜고 127.0.0.1:25565 접속)")
@@ -265,6 +273,7 @@ def main() -> None:
     s.add_argument("--delay", type=int, default=300, help="봇 블록 간격 ms (타임랩스용으로 느긋하게)")
     s.add_argument("--no-clear", action="store_true", help="부지를 비우지 않고 이어 짓기")
     s.add_argument("--bot-args", default="", help='build_bot.js 추가 인자 한 줄 (예: --bot-args "--design 숲속카페 --time 12500")')
+    s.add_argument("--allow-pause", action="store_true", help="pauseOnLostFocus:true 여도 진행")
     s.add_argument("--window-wait", type=float, default=30, help="Minecraft 창이 뜰 때까지 기다릴 분")
     for q in (p, s):
         q.add_argument("--intro-speed", type=float, default=6.0)
