@@ -1,0 +1,12 @@
+Phase 17: 실수 방어용 장르 프리셋 + 주문/웹 UI 가드
+
+- presets/genre_product_fast|product_hq|story_scenic.json: viral_30fps+RIFE, 제품은 chain/upscale 기본 off,
+  product_hq 는 upscale on + chain 항상 false, story_scenic 은 chain+RIFE 허용. 밝은 일상/주방 톤(SHORTS_TONE)
+- studio/guards.py: 장르 기본값 적용(주문 직접 값 우선), product_short + chain_last_frame -> 경고 후 자동 false
+  (force_chain 으로만 허용, product_hq 는 불가), 대본 '링크' -> '고정댓글' 안내 경고
+- worker.validate_order/process 에 가드 연결, 웹 API(/api/genres, /api/guards/check, /api/kits 경고)와
+  새 킷 마법사(장르 선택, '링크' 실시간 경고)
+- 기존 3호기/4호기/speedpot 주문 스키마 호환, tools/selftest_phase17.py
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UC6j1h7NRYmHfwzTfWKzLy

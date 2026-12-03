@@ -1,0 +1,8 @@
+Phase 17 보정: 워커 PID 기록 + PID 기반 정지
+
+- worker.py: 시작 시 output/worker/worker.pid 기록
+- stop_worker.ps1: CommandLine 매칭 외에 worker.pid 에서 wscript 까지 거슬러 올라가 프로세스 트리 종료
+  (관리자/숨김 프로세스는 CIM 이 CommandLine 을 비워 줘서 기존 방식으로는 못 찾았음)
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UC6j1h7NRYmHfwzTfWKzLy

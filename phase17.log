@@ -1,0 +1,179 @@
+=== phase17 === 
+PASS 장르 프리셋 3종 존재: ['product_fast', 'product_hq', 'story_scenic']
+PASS product_fast: viral_30fps+rife, chain/upscale off
+PASS product_fast: 밝은 일상/주방 톤
+PASS product_hq = product_fast + upscale
+PASS story_scenic: chain+rife 허용
+PASS product_fast: preset_export=viral_30fps 존재
+PASS product_fast: preset_subtitle=viral 존재
+PASS product_hq: preset_export=viral_30fps 존재
+PASS product_hq: preset_subtitle=viral 존재
+PASS story_scenic: preset_export=smooth_30fps 존재
+PASS product_short + chain=true -> false + 경고
+PASS force_chain=true 면 허용(경고만)
+PASS product_hq: force_chain 이어도 chain=false, upscale=true
+PASS product_fast 기본값 적용
+PASS 주문에 직접 적은 값이 장르 기본값보다 우선
+PASS story_scenic: chain 허용·경고 없음
+PASS 템플릿/장르 없는 주문의 chain 은 그대로(기존 호환)
+PASS '링크' -> 고정댓글 안내 경고
+PASS '고정댓글' 대본은 경고 없음
+PASS 없는 장르 -> ValueError
+PASS 장르 이름 경로 조작 차단
+PASS 기존 주문 호환: mop_v3
+PASS 기존 주문 호환: mop_v4
+PASS 기존 주문 호환: speedpot_v2
+PASS speedpot 형식(product_short+chain) 은 이제 자동 차단
+PASS mop 주문 기본값 불변
+PASS SHORTS_TONE 이 image/i2v 에 반영
+PASS 톤 추가 후에도 no-text 꼬리 유지
+PASS Runner 환경변수로 톤 전달
+PASS GET /api/genres
+PASS API 가드: product_short chain 차단
+PASS API 가드: story chain 허용
+PASS API 가드: '링크' 경고
+PASS API 가드: 없는 장르 400
+
+ALL PASS
+PASS hook: i2v 에 'dolly in' + 'clean studio lighting'
+PASS hook: image 에 화풍 'clean studio lighting'
+PASS hook: no-text 꼬리 유지(맨 끝)
+PASS hook: 꼬리 중복 없음
+PASS hook: 금지어 'call to action' 없음
+PASS hook: 금지어 'tap the link' 없음
+PASS hook: 금지어 'link below' 없음
+PASS problem: i2v 에 'tracking shot' + 'warm 35mm film aesthetic'
+PASS problem: image 에 화풍 'warm 35mm film aesthetic'
+PASS problem: no-text 꼬리 유지(맨 끝)
+PASS problem: 꼬리 중복 없음
+PASS problem: 금지어 'call to action' 없음
+PASS problem: 금지어 'tap the link' 없음
+PASS problem: 금지어 'link below' 없음
+PASS solution: i2v 에 'slow orbit' + 'clean studio lighting'
+PASS solution: image 에 화풍 'clean studio lighting'
+PASS solution: no-text 꼬리 유지(맨 끝)
+PASS solution: 꼬리 중복 없음
+PASS solution: 금지어 'call to action' 없음
+PASS solution: 금지어 'tap the link' 없음
+PASS solution: 금지어 'link below' 없음
+PASS kit: i2v 에 'top-down view' + 'clean studio lighting'
+PASS kit: image 에 화풍 'clean studio lighting'
+PASS kit: no-text 꼬리 유지(맨 끝)
+PASS kit: 꼬리 중복 없음
+PASS kit: 금지어 'call to action' 없음
+PASS kit: 금지어 'tap the link' 없음
+PASS kit: 금지어 'link below' 없음
+PASS price: i2v 에 'dolly in' + 'clean studio lighting'
+PASS price: image 에 화풍 'clean studio lighting'
+PASS price: no-text 꼬리 유지(맨 끝)
+PASS price: 꼬리 중복 없음
+PASS price: 금지어 'call to action' 없음
+PASS price: 금지어 'tap the link' 없음
+PASS price: 금지어 'link below' 없음
+PASS trust: i2v 에 'tracking shot' + 'warm 35mm film aesthetic'
+PASS trust: image 에 화풍 'warm 35mm film aesthetic'
+PASS trust: no-text 꼬리 유지(맨 끝)
+PASS trust: 꼬리 중복 없음
+PASS trust: 금지어 'call to action' 없음
+PASS trust: 금지어 'tap the link' 없음
+PASS trust: 금지어 'link below' 없음
+PASS cta: i2v 에 'slow orbit' + 'clean studio lighting'
+PASS cta: image 에 화풍 'clean studio lighting'
+PASS cta: no-text 꼬리 유지(맨 끝)
+PASS cta: 꼬리 중복 없음
+PASS cta: 금지어 'call to action' 없음
+PASS cta: 금지어 'tap the link' 없음
+PASS cta: 금지어 'link below' 없음
+PASS 4가지 카메라 모두 사용: ['dolly in', 'slow orbit', 'top-down view', 'tracking shot']
+PASS 2가지 화풍 모두 사용
+PASS kit 씬=top-down view
+PASS 템플릿 없음 씬1: dolly in/clean studio lighting
+PASS 템플릿 없음 씬2: slow orbit/warm 35mm film aesthetic
+PASS 템플릿 없음 씬3: tracking shot/clean studio lighting
+PASS 템플릿 없음 씬4: top-down view/warm 35mm film aesthetic
+PASS 템플릿 없음 씬5: dolly in/clean studio lighting
+PASS 키워드 교체: ['살림 꿀템', '자취템', '다이소 꿀템', '쿠팡 추천템', 'lofi hip hop', 'minecraft lofi', 'lofi study', 'study music']
+PASS 키워드 8개 <= max_keywords
+PASS search.list 비용이 max_units_per_run 이내
+PASS README.md 제외, json 만 수집
+PASS 기준선 이후 기존 주문은 재실행 대상 아님
+PASS 새 파일 감지: ['bad_kit.json', 'broken.json', 'do_this.txt', 'new_order.json', 'old_order.json']
+PASS git pull 로 작업트리 갱신
+PASS bridge 꺼짐: .txt/깨진JSON 제외 -> ['bad_kit.json', 'new_order.json']
+PASS bridge 켜짐: .txt 포함
+[2026-12-03 09:07:09] [gitq] 주문 검증 실패 bad_kit.json: 킷 이름은 영문 소문자·숫자·-·_ 만 쓸 수 있습니다: 'BAD KIT!'
+[2026-12-03 09:07:09] [gitq][dry-run] 지시서 실행 예정(bridge): do_this.txt (10 bytes)
+[2026-12-03 09:07:09] [gitq][dry-run] 주문 실행 예정: new_order.json (kit=speedpot, output=sp3, upscale=True, chain=False)
+PASS dry-run 대상: ['do_this.txt', 'new_order.json']
+PASS dry-run: 실행·상태기록·폴더생성 없음
+[2026-12-03 09:07:09] [gitq] 주문 검증 실패 bad_kit.json: 킷 이름은 영문 소문자·숫자·-·_ 만 쓸 수 있습니다: 'BAD KIT!'
+PASS mock 실행 경로: ['process', 'task']
+PASS 미러 orders/ 에 주문 배치
+PASS 처리 후 같은 파일 재실행 안 됨
+PASS 같은 이름·다른 내용 구분
+[2026-12-03 09:07:09] [gitq] fetch 실패(네트워크/인증?): fatal: 'C:\Users\ohjoo\AppData\Local\Temp\tmp7q9hylcr\nope.git' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access right
+PASS 원격 접근 실패 -> [] 반환
+
+ALL PASS
+PASS 템플릿에 call to action/tap the link/sale mood 없음
+PASS KEYWORDS 에 링크 항목 없음
+PASS 7개 비트 image/i2v: no text·letters·words 유지, 금지 문구 없음 — []
+PASS 템플릿 없는 기본 프롬프트도 동일
+ALL PASS
+[PASS] 1-1 가격 강조 + primary 복원 가격은 {\1c&H0000FFFF&}9,300원{\1c&H00FFFFFF&}!
+[PASS] 1-2 키워드 2개 -> 태그 4개 {\1c&H0000FFFF&}무조건{\1c&H00FFFFFF&} {\1c&H0000FFFF&}종결템{\1c&H00FFFFFF&}
+[PASS] 1-3 두 줄 각각 태그, 줄 안에서 닫힘 {\1c&H0000FFFF&}딱 하나{\1c&H00FFFFFF&}면\N{\1c&H0000FFFF&}9,900원{\1c&H00FFFFFF&}
+[PASS] 1-4 enabled=false -> 입력 그대로
+[PASS] 1-5 ass_text 후 markup: 중괄호 -> ( ), 태그 정상 괄호 (테스트) (중괄호) {\1c&H0000FFFF&}9,300원{\1c&H00FFFFFF&}
+[PASS] 1-6 태그 6쌍 초과 -> 3쌍만 {\1c&H0000FFFF&}1개{\1c&H00FFFFFF&} {\1c&H0000FFFF&}2개{\1c&H00FFFFFF&} {\1c&H0000FFFF&}3개{\1c&H00FFFFFF&} 4개 5개 6개 7개 8개
+[PASS] 1-7 scale 태그 + 복원(fscx100) {\1c&H0000FFFF&\fscx104\fscy104}딱 하나{\1c&H00FFFFFF&\fscx100\fscy100}
+[PASS] 1-8 빈 문자열/태그 없는 문장 원문 유지
+[PASS] 1-9 g/L 앞뒤 영문자면 제외
+[PASS] 2-1 Style: Hook 존재
+[PASS] 2-2 훅 팝업 태그
+[PASS] 2-3 훅 종료 0:00:01.50 Dialogue: 1,0:00:00.00,0:00:01.50,Hook,,0,0,0,,{\fad(60,180)
+[PASS] 2-4 자막에 \1c 태그 2
+[PASS] 2-5 훅에는 \1c 없음
+[PASS] 2-6 BOM 없음(첫 바이트 '[')
+[PASS] 3-1 trim_silence 1.0s무음+0.6s톤+1.0s무음 before=2.60 after=0.60
+[PASS] 3-2 결과 0.2s 미만이면 원본 유지 1.10->1.10
+[PASS] 3-3 임시 .tmp 파일 남지 않음
+[PASS] 4-1 timeline.GAP <= 0.25 0.15
+[PASS] 4-2 scenes.DEFAULT_RATE == +15%
+[PASS] 4-3 HOOK_DEFAULT seconds == 1.5
+[PASS] 5 실물 ASS 생성 kits/mop/project.json (읽기 전용, 프리셋은 메모리에서만 적용) / 자막 13개, 강조 태그 줄 2개
+   Dialogue 샘플:
+    Dialogue: 0,0:00:00.00,0:00:02.18,shorts,,0,0,0,,허리 숙여서 물걸레질\N아직도 하세요?
+    Dialogue: 0,0:00:03.25,0:00:05.67,shorts,,0,0,0,,물통에 물만 채우고\N손잡이 당기면
+    Dialogue: 0,0:00:05.72,0:00:07.64,shorts,,0,0,0,,칙 하고 물이\N바로 나와요
+    Dialogue: 0,0:00:08.78,0:00:10.11,shorts,,0,0,0,,무거운 양동이\N들고 다닐
+    Dialogue: 0,0:00:10.16,0:00:11.30,shorts,,0,0,0,,필요가 전혀\N없습니다
+[INFO] 6 edge-tts 실측: +8% = 3.84s, +15% = 3.60s (차이 0.24s)
+[PASS] 7-1 compileall
+[PASS] 7-2 node --check app.js
+ALL PASS
+warning: in the working copy of 'studio/pipeline/scenes.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/server/api.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/web/app.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/worker.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'presets/genre_product_fast.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'presets/genre_product_hq.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'presets/genre_story_scenic.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'studio/guards.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tools/selftest_phase17.py', LF will be replaced by CRLF the next time Git touches it
+[main 2d5c771] Phase 17: 실수 방어용 장르 프리셋 + 주문/웹 UI 가드
+ 10 files changed, 336 insertions(+), 4 deletions(-)
+ create mode 100644 49_phase17.bat
+ create mode 100644 presets/genre_product_fast.json
+ create mode 100644 presets/genre_product_hq.json
+ create mode 100644 presets/genre_story_scenic.json
+ create mode 100644 studio/guards.py
+ create mode 100644 tools/selftest_phase17.py
+To https://github.com/jooyoul77/short-maker.git
+   cebec02..2d5c771  main -> main
+push rc=0 
+2d5c771 Phase 17: 실수 방어용 장르 프리셋 + 주문/웹 UI 가드
+cebec02 Phase 16 보정: --git-dry-run 은 워커 락(이미 실행 중) 검사를 건너뜀

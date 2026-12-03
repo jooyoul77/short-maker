@@ -1,0 +1,11 @@
+Phase 16: 카메라/화풍 자동 조합, 레이더 키워드 확장, 워커 GitHub 큐 이중화
+
+- scenes.py: 씬 타입별 카메라 무빙(dolly in/top-down view/slow orbit/tracking shot)과
+  화풍 태그(clean studio lighting/warm 35mm film aesthetic) 자동 조합, no-text 꼬리는 항상 맨 끝 유지
+- radar_targets.json: 'study lofi' -> 'lofi study', 'study music' (키워드 8개)
+- worker.py: queue/orders/ (GitHub) 이중화 감시. git fetch/pull, 새 .json/.txt 만 실행,
+  드라이브 없이도 동작, --git-dry-run / --no-git-queue
+- tools/selftest_phase16.py: 임시 git 저장소로 dry-run/단위 테스트 (실제 주문 실행 없음)
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UC6j1h7NRYmHfwzTfWKzLy

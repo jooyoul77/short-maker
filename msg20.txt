@@ -1,0 +1,13 @@
+Phase 20: CFG/shift A/B test + Drive ab_reports auto-export
+
+- tools/ab_i2v.py: --mode strength|cfg|shift (+prompt), --values, --shift-candidate,
+  4 metrics (frame diff, first-last diff, Farneback flow, SSIM), per-run failure
+  isolation, compare/per-run sheets, ab_report_latest.md/json exported to
+  shorts-queue/rendered/ab_reports (off only via --no-export-drive), --report-only.
+- tools/comfy_i2v.py: optional --cfg, --max-shift, --img-compression (defaults unchanged).
+- tools/selftest_phase20.py: unit tests (no GPU).
+- Result (ramen_bowl s03, seed 12345, 576x1024, 97f): CFG 3.0/5.0 and max_shift
+  2.05/3.0 gave identical motion (flow 0.114/0.113/0.114 px) -> defaults kept.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UC6j1h7NRYmHfwzTfWKzLy

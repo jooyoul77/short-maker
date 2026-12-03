@@ -1,0 +1,12 @@
+Phase 21: ab_i2v compress mode + negative-prompt candidate; defaults kept
+
+- tools/ab_i2v.py: --mode compress (LTXVPreprocess img_compression), --neg-candidate,
+  best-flow recommendation among numeric passes, production default args hook
+  (studio.pipeline.i2v.production_extra_args, none defined yet).
+- tools/comfy_i2v.py: --neg-remove; --img-compression 0 disables the preprocess node.
+- Result (ramen_bowl s03, seed 12345, 576x1024, 97f): flow vs baseline 0.114px:
+  compress10 x1.03, compress15 x0.78, compress20 x1.32 (shape broke), negative
+  w/o 'inconsistent motion, jittery' x0.98 -> none reaches the 1.5x bar; defaults kept.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UC6j1h7NRYmHfwzTfWKzLy

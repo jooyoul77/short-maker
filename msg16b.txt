@@ -1,0 +1,4 @@
+Phase 16 보정: --git-dry-run 은 워커 락(이미 실행 중) 검사를 건너뜀
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UC6j1h7NRYmHfwzTfWKzLy

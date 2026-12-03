@@ -1,0 +1,12 @@
+Phase 22: action-composition rule for product_short image prompts (I2V motion x2.3-2.7)
+
+- A/B (ramen_bowl s03, default I2V settings, seed 12345): the existing static hero image
+  gave flow 0.114px; hand-lifting-lid image 0.26 (x2.3), hand-on-handle image 0.31 (x2.7),
+  mean frame diff 0.76 -> 1.41/1.64, bowl shape preserved. Chopsticks variant rejected
+  (gate text artifact, bowl shape morphed).
+- studio/templates/product_short.json: solution and trust beat image prompts now ask for a
+  hand lifting the lid / holding the handle with visible steam or motion.
+- tools/ab_i2v.py: --mode image (--images-json), tools/gen_action_images.py, selftest_phase22.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UC6j1h7NRYmHfwzTfWKzLy

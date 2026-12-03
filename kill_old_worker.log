@@ -1,0 +1,19 @@
+=== kill old hidden worker (started 07:35) === 
+killing wscript tree 10164
+ERROR: The process with PID 23496 (child process of PID 22624) could not be terminated.
+Reason: Access is denied.
+ERROR: The process with PID 25820 (child process of PID 22624) could not be terminated.
+Reason: Access is denied.
+ERROR: The process with PID 22624 (child process of PID 20512) could not be terminated.
+Reason: Access is denied.
+ERROR: The process with PID 20512 (child process of PID 11540) could not be terminated.
+Reason: Access is denied.
+ERROR: The process with PID 23208 (child process of PID 23684) could not be terminated.
+Reason: Access is denied.
+ERROR: The process with PID 11540 (child process of PID 23684) could not be terminated.
+Reason: Access is denied.
+ERROR: The process with PID 23684 (child process of PID 10164) could not be terminated.
+Reason: Access is denied.
+ERROR: The process with PID 10164 (child process of PID 1004) could not be terminated.
+Reason: Access is denied.
+started new 

@@ -1,0 +1,13 @@
+Phase 18: 0원 자동 이미지 검수 게이트 + ComfyUI 정석 최적화
+
+- studio/pipeline/image_gate.py: FLUX 이미지 직후(I2V 전) OCR(RapidOCR/EasyOCR)로 2자 이상 글자 감지,
+  OpenCV(없으면 numpy)로 평균 밝기<35 / 블러 / 단색 감지. 불합격 컷만 seed 바꿔 최대 2회 재생성,
+  끝내 불합격이어도 경고 후 진행. `image --no-gate`, SHORTS_IMAGE_GATE=0, 주문 "image_gate": false
+- image.py: FLUX schnell 샘플러 정석(4 steps, CFG 1, euler, simple/beta, karras 거부) 감사·고정
+- worker.py: ComfyUI main.py --help 로 --use-ck-attention 지원 확인 후 자동 적용(다른 attention 플래그와
+  배타 고려, 안 뜨면 플래그 없이 재시도·기록), 이미지/클립/보간 단계 전환 시 /free 로 VRAM 정리
+- requirements: opencv-python-headless, rapidocr-onnxruntime
+- tools/selftest_phase18.py: 합성 이미지·mock 으로 GPU 없이 검증
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UC6j1h7NRYmHfwzTfWKzLy

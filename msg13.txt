@@ -1,0 +1,9 @@
+Phase 13: 매일 03:30 떡상 DB 수집 스케줄러 (config/radar_targets.json, 쿼터·하루1회 가드, yt-dlp 자막, schtasks shorts-radar-daily)
+
+- config/radar_targets.json(키워드 7·채널 1) + watch 병합, --dry-run/--only/--force/--max-*/--transcripts/--selftest
+- 쿼터 가드(radar_quota.json, 안전선 9000 units)·하루 1회 가드(radar_daily.json)·로그 회전·pythonw 안전 출력
+- radar.search_viral 에 region/lang 선택 인자(하위 호환)
+- 41_radar_daily.bat · radar_daily_hidden.vbs · install_radar_task.ps1 · 42_install_radar_task.bat (매일 03:30, 숨김)
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UC6j1h7NRYmHfwzTfWKzLy
