@@ -840,6 +840,23 @@ def remember_tasks(names: set) -> None:
     BRIDGE_STATE.write_text(json.dumps(sorted(names), ensure_ascii=False), encoding="utf-8")
 
 
+def startup_task_skip(q: Path) -> tuple[set, list]:
+    """시작 시 무시할 task 이름 집합과 바로 실행할 미처리 번호 task 목록을 돌려준다."""
+    import re
+    done = q / "done"
+    finished = {m.group(1) for f in done.glob("*_result.log")
+                if (m := re.match(r"^\d{8}-\d{6}_(.+)_result\.log$", f.name))}
+    skip = set(known_tasks())
+    pending: list[str] = []
+    for f in sorted(q.glob("claude_task_*.txt")):
+        if re.match(r"^claude_task_\d+", f.name) and f.stem not in finished:
+            pending.append(f.name)        # skip 에 넣지 않으면 stable_tasks 가 곧 실행한다
+            skip.discard(f.name)
+        else:
+            skip.add(f.name)
+    return skip, pending
+
+
 def claude_cmd(prompt: str) -> list[str]:
     exe = shutil.which("claude") or shutil.which("claude.cmd")
     if not exe:
@@ -1041,11 +1058,13 @@ def main(argv=None) -> int:
     tseen: dict = {}
     skip: set = set()
     if a.bridge and q:
-        # 켜는 시점에 이미 있던 task 파일은 이미 처리된 것으로 본다 (중복 실행 방지)
-        skip = known_tasks() | {f.name for f in q.glob("claude_task_*.txt")}
-        remember_tasks(skip)
+        # Phase 25: 켜는 시점에 이미 있던 번호 task(claude_task_<숫자>_*.txt)도 done/ 에 결과 로그가 없으면 바로 실행한다.
+        # (처리된 task 는 시작 때 done/ 으로 옮겨지므로 루트에 남은 번호 task 는 미처리다.) 번호 없는 옛 파일은 계속 무시.
         (q / "done").mkdir(exist_ok=True)
-        log(f"클로드 브리지 켜짐: claude_task_*.txt 감시 (기존 {len(skip)}개는 무시)", fh)
+        skip, pending = startup_task_skip(q)
+        remember_tasks(skip)
+        log(f"클로드 브리지 켜짐: claude_task_*.txt 감시 (기존 {len(skip)}개는 무시"
+            + (f", 미처리 {len(pending)}개는 바로 실행: {', '.join(pending)}" if pending else "") + ")", fh)
     try:
         while True:
             if q:
