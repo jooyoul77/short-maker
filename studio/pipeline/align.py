@@ -29,16 +29,73 @@ def _n(s: str) -> int:
 
 
 # --------------------------------------------------------------------- 자막 덩어리
-def chunk_text(text: str) -> list[str]:
+# Phase 23 (넷플릭스 지침 '어색한 위치에서 끊지 않기'): 연결어미 뒤는 끊기 좋고, 의존명사/보조 표현 앞은 끊지 않는다
+GOOD_END = ("면", "고", "서", "데", "니까", "지만", "요", "다", "죠", "며", "니", "게", "는", ",", "?", "!")
+BAD_START = ("만에", "수", "것", "거", "때", "중", "번", "만큼", "뿐", "정도", "동안", "이상", "이하", "같은", "있어요", "있습니다",
+             "없어요", "주세요", "줘요", "보세요", "봐요", "드려요", "드립니다")
+
+
+def break_cost(left: str, right: str) -> float:
+    c = 0.0 if left.endswith(GOOD_END) else 1.0
+    if right.startswith(BAD_START):
+        c += 3.0
+    if re.fullmatch(r"[\d,]+\S{0,2}", left) and not left.endswith(GOOD_END):
+        c += 1.0                    # "3초 | 만에" 처럼 숫자 뒤에서 끊기
+    return c
+
+
+def natural_split(words: list[str], parts: int, limit: int) -> list[str] | None:
+    """words 를 parts 덩어리(각 공백 제외 limit 자 이하)로: 끊는 위치 비용 + 길이 불균형 최소. 불가능하면 None."""
+    from functools import lru_cache
+    n = len(words)
+    total = sum(_n(w) for w in words)
+    target = total / parts
+
+    @lru_cache(maxsize=None)
+    def go(i: int, k: int):
+        if k == 1:
+            seg = _n("".join(words[i:]))
+            return (abs(seg - target) / 4, [n]) if 0 < seg <= limit else None
+        best = None
+        for j in range(i + 1, n - k + 2):
+            seg = _n("".join(words[i:j]))
+            if seg > limit:
+                break
+            rest = go(j, k - 1)
+            if rest is None:
+                continue
+            cost = abs(seg - target) / 4 + break_cost(words[j - 1], words[j]) + rest[0]
+            if best is None or cost < best[0]:
+                best = (cost, [j] + rest[1])
+        return best
+
+    if parts < 1 or n < parts:
+        return None
+    r = go(0, parts)
+    if r is None:
+        return None
+    out, prev = [], 0
+    for j in r[1]:
+        out.append(" ".join(words[prev:j]))
+        prev = j
+    return out
+
+
+def chunk_text(text: str, smart: bool = False) -> list[str]:
     # 1) [.?!,] 뒤 공백에서 1차 분할
     chunks = [c.strip() for c in re.split(r"(?<=[.?!,])\s+", text.strip()) if c.strip()]
-    # 2) 16자 초과면 어절 경계에서 균등 분할
+    # 2) 16자 초과면 어절 경계에서 균등 분할 (smart: 자연스러운 끊김 위치 우선)
     out: list[str] = []
     for c in chunks:
         if _n(c) <= MAX_CHUNK:
             out.append(c)
             continue
         words = c.split()
+        if smart:
+            sp = natural_split(words, math.ceil(_n(c) / MAX_CHUNK), MAX_CHUNK)
+            if sp:
+                out += sp
+                continue
         parts = math.ceil(_n(c) / MAX_CHUNK)
         target = _n(c) / parts
         cur: list[str] = []
@@ -65,9 +122,44 @@ def chunk_text(text: str) -> list[str]:
     return merged
 
 
-def wrap_lines(text: str, max_chars: int = 10, max_lines: int = 2) -> str:
-    """어절 경계에서 줄바꿈. 줄당 max_chars 이내, 최대 max_lines줄 (넘치면 마지막 줄에 합침)."""
+# --------------------------------------------------------------------- Phase 23: 넷플릭스 한국어 자막 지침
+NF_LINE_MAX = 16      # 한 줄 16자 이내
+NF_CPS_MAX = 12.0     # 초당 12자 이하 (공백 제외)
+
+
+def netflix_line_chars(style: dict, width: int = 1080) -> int:
+    """한 줄 글자 수 = min(16, 화면 폭에 실제로 들어가는 글자 수). 한글 한 글자 폭 ≈ 폰트 크기 × 0.95."""
+    avail = width - int(style.get("margin_l", 60)) - int(style.get("margin_r", 60)) - 2 * int(style.get("outline", 6))
+    fit = int(avail // (float(style.get("size", 80)) * 0.95))
+    return max(6, min(NF_LINE_MAX, fit))
+
+
+def strip_line_periods(text: str) -> str:
+    """줄 끝 마침표 제거 (물음표·느낌표·말줄임표는 유지)."""
+    return re.sub(r"(?<!\.)\.(?=\n|$)", "", text)
+
+
+def cps(text: str, start: float, end: float) -> float:
+    return _n(text) / max(0.01, end - start)
+
+
+def wrap_lines(text: str, max_chars: int = 10, max_lines: int = 2, smart: bool = False) -> str:
+    """어절 경계에서 줄바꿈. 줄당 max_chars 이내, 최대 max_lines줄 (넘치면 마지막 줄에 합침).
+    smart: 한 줄에 들어가면 한 줄, 아니면 자연스러운 위치(break_cost)에서 2줄."""
     words = text.split()
+    if smart:   # 폭 = 글자 + 공백 0.35자 (한글 글리프 대비 공백 폭)
+        def wid(s: str) -> float:
+            return _n(s) + 0.35 * s.count(" ")
+        if wid(text) <= max_chars or len(words) < 2:
+            return text
+        best = None
+        for k in range(1, len(words)):
+            a, b = " ".join(words[:k]), " ".join(words[k:])
+            over = max(0.0, wid(a) - max_chars) + max(0.0, wid(b) - max_chars)
+            cost = over * 5 + break_cost(words[k - 1], words[k]) + abs(wid(a) - wid(b)) / 4
+            if best is None or cost < best[0]:
+                best = (cost, a + "\n" + b)
+        return best[1]
     lines: list[str] = []
     cur = ""
     for w in words:
@@ -173,6 +265,8 @@ def run(kit: str, model_size: str = "large-v3", report: bool = False, log=print)
         raise FileNotFoundError(f"{kp.narration_wav} 가 없습니다. 먼저 tts 단계를 실행하세요.")
 
     style = project["subtitle_styles"]["shorts"]
+    netflix = bool(style.get("netflix", False))
+    line_chars = netflix_line_chars(style, project["meta"]["width"]) if netflix else style["max_chars_per_line"]
     words: list[tuple[str, float, float]] = []
     engine = "proportional"
     note = ""
@@ -200,20 +294,41 @@ def run(kit: str, model_size: str = "large-v3", report: bool = False, log=print)
         else:
             ws, we = a, b
             src = "proportional"
-        chunks = chunk_text(n["text"])
+        chunks = chunk_text(n["text"], smart=netflix)
         spans = distribute(chunks, ws, we, [s for _, s, _ in in_scene], a, b)
         lines_report.append(f"== {n['scene_id']} 구간 {a:.2f}~{b:.2f}  ({src}) ==")
         for c, (s, e) in zip(chunks, spans):
             k += 1
-            text = wrap_lines(c.rstrip(",.").strip(), style["max_chars_per_line"], style["max_lines"])
+            text = wrap_lines(c.rstrip(",.").strip(), line_chars, style["max_lines"], smart=netflix)
+            if netflix:
+                text = strip_line_periods(text)
             subs.append({"id": f"t{k:03d}", "start": s, "end": e, "text": text, "style": "shorts",
                          "timing_source": src})
             lines_report.append(f"  t{k:03d} {s:7.2f}~{e:7.2f}  글자 {_n(c):2d}  {c}")
+
+    cps_over: list[str] = []
+    if netflix:   # 초당 12자 초과면 다음 자막 직전(또는 영상 끝)까지 표시 시간을 늘려 본다
+        dur = project["meta"]["duration"]
+        for i, sub in enumerate(subs):
+            if cps(sub["text"], sub["start"], sub["end"]) <= NF_CPS_MAX:
+                continue
+            limit = subs[i + 1]["start"] - MIN_GAP if i + 1 < len(subs) else dur
+            need = sub["start"] + _n(sub["text"]) / NF_CPS_MAX
+            sub["end"] = round(max(sub["end"], min(need, limit)), 3)
+            v = cps(sub["text"], sub["start"], sub["end"])
+            if v > NF_CPS_MAX + 0.05:
+                cps_over.append(f"{sub['id']} {v:.1f}자/초: {sub['text'].replace(chr(10), ' ')}")
+        if cps_over:
+            log(f"  [자막] 초당 {NF_CPS_MAX:g}자 초과 {len(cps_over)}개 (대본을 줄이거나 나레이션 속도를 낮추세요): "
+                + " | ".join(cps_over[:3]))
+        lines_report.append(f"== 넷플릭스 규칙: 한 줄 {line_chars}자, 초당 {NF_CPS_MAX:g}자 초과 {len(cps_over)}개 ==")
+        lines_report += ["  " + x for x in cps_over]
 
     project["subtitles"] = subs
     proj.save(kit, project)
     if report:
         kp.align_report.write_text("\n".join(lines_report) + "\n", encoding="utf-8")
     secs = time.time() - t0
-    proj.record_report(kit, "align", secs, engine=engine, subtitles=len(subs), note=note)
-    return {"subtitles": len(subs), "engine": engine, "seconds": secs, "fallback": engine == "proportional"}
+    proj.record_report(kit, "align", secs, engine=engine, subtitles=len(subs), note=note, cps_over=len(cps_over))
+    return {"subtitles": len(subs), "engine": engine, "seconds": secs, "fallback": engine == "proportional",
+            "cps_over": cps_over}

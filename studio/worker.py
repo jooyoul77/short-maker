@@ -28,7 +28,15 @@ shorts-queue\\
     "force_init": false,
     "genre": "product_fast|product_hq|story_scenic",  # (Phase 17) presets/genre_*.json 기본값 (직접 적은 키가 우선)
     "image_gate": true,                     # (Phase 18) FLUX 이미지 자동 검수(OCR 글자·어두움·블러) + 불합격 컷 seed 재생성. false 면 끔
-    "force_chain": false                    # 제품 쇼츠(product_short)에서 chain_last_frame 을 정말 켜고 싶을 때 (product_hq 는 불가)
+    "force_chain": false,                   # 제품 쇼츠(product_short)에서 chain_last_frame 을 정말 켜고 싶을 때 (product_hq 는 불가)
+    # (Phase 23) 아래는 전부 선택. 생략하면 프리셋(viral_30fps 등) 기본값 = 앞 2.4초 컷 + 절제 효과음 + 모션 오버레이 + Gemini TTS
+    "overlay": true,                        # 모션 오버레이(훅·숫자 배지·CTA). false 면 끔, dict 면 부분 덮어쓰기
+    "badges": [{"text": "5,500원", "at": 7.2}],  # 수동 숫자 배지 (생략하면 자막에서 가격/숫자 자동 추출, 최대 2개)
+    "cta_text": "설명란 · 고정댓글 확인 👇",
+    "clip_max_sec": 2.4,                    # I2V 클립 앞부분만 사용 (훅 컷은 hook_clip_max_sec 2.0)
+    "tts_engine": "gemini",                 # gemini | edge (gemini 실패·한도 초과 시 영상 전체 edge-tts 자동 폴백)
+    "sfx": true,                            # false 면 효과음 끔
+    "title_candidates": ["제목1", "제목2", "제목3"]  # title 이 없을 때 숫자·혜택 점수로 1개 자동 선택
   }
   가드: product_short/제품 장르 + chain_last_frame=true → 경고 후 자동 false. 대본에 '링크' → '고정댓글' 안내 경고.
 파이프라인: [init] → [image] → clip(정지컷 I2V) → interp(RIFE) → tts → align → build → render(+cover)
@@ -354,6 +362,59 @@ def validate_order(o: dict) -> dict:
     return o
 
 
+def apply_order_export(pj: dict, o: dict) -> list[str]:
+    """주문서 키 -> project.export (Phase 23). 바뀐 항목 이름 목록을 돌려준다.
+
+    hook_text      : 훅 타이틀 문구 (ASS 훅 + 모션 오버레이 훅 공용)
+    overlay        : true/false 또는 {"badges": [...], "cta_text": "...", "engine": "ass"} 처럼 부분 덮어쓰기
+    badges         : [{"text": "5,500원", "at": 7.2}] 수동 숫자 배지 (생략하면 자막에서 자동)
+    cta_text       : CTA 배지 문구 (기본 "설명란 · 고정댓글 확인 👇")
+    clip_max_sec   : I2V 클립 앞부분만 쓰는 길이 (기본 2.4, 훅은 hook_clip_max_sec 2.0). 0/false 면 끔
+    tts_engine     : "gemini" | "edge"
+    sfx            : false 면 효과음 끔, dict 면 부분 덮어쓰기
+    """
+    ex = pj.setdefault("export", {})
+    ch: list[str] = []
+    if o.get("hook_text"):
+        ex.setdefault("hook", {})["text"] = str(o["hook_text"])
+        ch.append("hook_text")
+    ov = o.get("overlay")
+    if isinstance(ov, bool):
+        ex.setdefault("overlay", {})["enabled"] = ov
+        ch.append("overlay")
+    elif isinstance(ov, dict):
+        ex["overlay"] = {**(ex.get("overlay") or {}), **ov}
+        ch.append("overlay")
+    if isinstance(o.get("badges"), list):
+        ex.setdefault("overlay", {})["badges"] = o["badges"]
+        ch.append("badges")
+    if o.get("cta_text"):
+        ex.setdefault("overlay", {})["cta_text"] = str(o["cta_text"])
+        ch.append("cta_text")
+    if "clip_max_sec" in o:
+        v = o["clip_max_sec"]
+        ex.setdefault("tempo", {})["clip_max_sec"] = float(v) if v else None
+        if v:
+            ex["tempo"]["enabled"] = True
+        ch.append("clip_max_sec")
+    if "hook_clip_max_sec" in o:
+        ex.setdefault("tempo", {})["hook_clip_max_sec"] = float(o["hook_clip_max_sec"]) if o["hook_clip_max_sec"] else None
+        ch.append("hook_clip_max_sec")
+    if o.get("tts_engine") in ("gemini", "edge"):
+        ex.setdefault("narration", {})["engine"] = o["tts_engine"]
+        ch.append("tts_engine")
+    if o.get("sfx") is True:
+        ex.setdefault("sfx", {})["enabled"] = True
+        ch.append("sfx")
+    elif o.get("sfx") is False:
+        ex.setdefault("sfx", {})["enabled"] = False
+        ch.append("sfx")
+    elif isinstance(o.get("sfx"), dict):
+        ex["sfx"] = {**(ex.get("sfx") or {}), **o["sfx"]}
+        ch.append("sfx")
+    return ch
+
+
 class Runner:
     def __init__(self, order: dict, fh):
         self.o, self.fh = order, fh
@@ -423,11 +484,12 @@ class Runner:
 
         # 2) 프리셋 (자막/BGM/내보내기 = fps·RIFE 설정)
         self.cli("preset", "--kit", self.kit, "--preset-export", preset_export, *preset_args)
-        if o.get("hook_text"):   # v4 훅 타이틀 문구
-            from studio.core import project as proj
-            pj = proj.load(self.kit)
-            pj["export"].setdefault("hook", {})["text"] = str(o["hook_text"])
+        from studio.core import project as proj
+        pj = proj.load(self.kit)
+        changed = apply_order_export(pj, o)
+        if changed:
             proj.save(self.kit, pj)
+            log("주문 내보내기 옵션 적용: " + ", ".join(changed), self.fh)
 
         # 3) GPU 단계
         gpu = bool(o["gpu"])

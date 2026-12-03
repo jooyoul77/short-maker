@@ -67,7 +67,8 @@ def apply(project: dict, kind: str, name: str) -> tuple[dict, list[str]]:
         ex = dict(data.get("export") or {})
         if "interp" in ex:                      # 부분 덮어쓰기: interp 안의 키만 바꾼다
             ex["interp"] = {**(p["export"].get("interp") or {}), **ex["interp"]}
-        for k in ("upscale", "chain"):          # 부분 덮어쓰기: upscale/chain 안의 키만 바꾼다
+        # 부분 덮어쓰기: 안의 키만 바꾼다 (Phase 23: tempo/sfx/overlay/narration/hook 도 — 킷에 따로 넣은 값 보존)
+        for k in ("upscale", "chain", "tempo", "sfx", "overlay", "narration", "hook"):
             if k in ex:
                 ex[k] = {**(p["export"].get(k) or {}), **ex[k]}
         p["export"].update(ex)

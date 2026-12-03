@@ -7,3 +7,4 @@ nvidia-cudnn-cu12==9.*
 yt-dlp
 opencv-python-headless
 rapidocr-onnxruntime
+earshot>=1.2.2        # Phase 23: 효과음 배치용 VAD(음성 구간 감지)

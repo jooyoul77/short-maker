@@ -64,8 +64,57 @@ def has_link_word(*texts) -> bool:
     return any("링크" in str(t) for t in texts if t)
 
 
+# Phase 23: AI 번역투 (BRAND_DESIGN_SYSTEM.md §대본). 경고만, 차단은 안 함.
+TRANSLATIONESE = ["을 통해", "를 통해", "측면에서", "제공합니다", "제공해 드립니다", "에 있어서", "할 수 있습니다",
+                  "혁신적인", "다양한 기능"]
+
+
+def translationese(*texts) -> list[str]:
+    joined = " ".join(str(t) for t in texts if t)
+    return [w for w in TRANSLATIONESE if w in joined]
+
+
 def script_warnings(*texts) -> list[str]:
-    return [LINK_WARN] if has_link_word(*texts) else []
+    out = [LINK_WARN] if has_link_word(*texts) else []
+    hits = translationese(*texts)
+    if hits:
+        out.append(f"대본에 AI 번역투가 있습니다({', '.join(hits)}). 사람이 말하듯 짧은 구어체로 바꾸세요 "
+                   f"(예: '~을 통해 제공합니다' -> '~하면 돼요').")
+    return out
+
+
+BENEFIT_WORDS = ["컷", "끝", "만에", "필수", "꿀템", "종결", "편한", "편해", "절약", "할인", "특가", "품절", "그만", "해결", "검증"]
+
+
+def score_title(t: str) -> float:
+    """유튜브 제목 점수 (Phase 23 규칙): 구체적 숫자 + 혜택어 + 질문/감탄 + 40자 이내, '링크'·영어 감점."""
+    body = re.sub(r"#\S+", "", t).strip()
+    s = 0.0
+    if re.search(r"\d", body):
+        s += 3
+    if re.search(r"\d[\d,]*\s?(원|초|분|개|%|배)", body):
+        s += 2
+    s += min(2, sum(1 for w in BENEFIT_WORDS if w in body))
+    if re.search(r"[?!]", body):
+        s += 1
+    if len(body) > 40:
+        s -= 2
+    if len(body) < 10:
+        s -= 1
+    if "링크" in t:
+        s -= 5
+    if re.search(r"[A-Za-z]{3,}", body):
+        s -= 3
+    return s
+
+
+def pick_title(cands: list[str]) -> tuple[str, list[tuple[float, str]]]:
+    """후보(보통 3개) 중 최고 점수 1개. 동점이면 앞쪽(먼저 쓴 것)."""
+    scored = [(score_title(c), c) for c in cands if c and str(c).strip()]
+    if not scored:
+        raise ValueError("title_candidates 가 비었습니다.")
+    best = max(scored, key=lambda x: x[0])
+    return best[1], scored
 
 
 def is_product(o: dict, genre: dict | None = None) -> bool:
@@ -96,6 +145,11 @@ def apply_order_guards(o: dict) -> dict:
         else:
             o["chain_last_frame"] = False
             warns.append(CHAIN_WARN)
+    cands = o.get("title_candidates")
+    if isinstance(cands, list) and cands and not o.get("title"):   # Phase 23: 제목 후보 3개 -> 최적 1개
+        best, scored = pick_title([str(c) for c in cands])
+        o["title"] = best
+        warns.append("제목 자동 선택: " + " / ".join(f"{c}({s:g})" for s, c in scored) + f" -> {best}")
     beats = o.get("beats") if isinstance(o.get("beats"), dict) else {}
     warns += script_warnings(o.get("narration"), o.get("title"), *beats.values())
     o["_warnings"] = list(dict.fromkeys(warns))

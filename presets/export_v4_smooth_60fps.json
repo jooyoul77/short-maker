@@ -1,10 +1,58 @@
 {
-  "_comment": "v4: RIFE 부드러운 모션 60fps + 컷 템포(3.5s 분할·펀치인) + 첫 2초 훅 타이틀 + 전환 효과음(-14dB)",
+  "_comment": "v4: RIFE 부드러운 모션 60fps + 컷 템포(3.5s 분할·펀치인) + 첫 2초 훅 타이틀 + 전환 효과음(-14dB) | Phase 23: 앞 2.4초 컷(훅 2.0초) + 절제 효과음(-14~-12dB, VAD) + Hyperframes 모션 오버레이(훅·숫자 배지·CTA)",
   "export": {
-    "interp": {"enabled": true, "engine": "rife", "model": "rife426.pth", "clip_fps": 60},
-    "tempo": {"enabled": true, "max_cut": 3.5, "zoom": 1.12},
-    "hook": {"enabled": true, "text": null, "seconds": 2.0, "position": "top"},
-    "sfx": {"enabled": true, "kind": "whoosh", "gain_db": -14.0}
+    "interp": {
+      "enabled": true,
+      "engine": "rife",
+      "model": "rife426.pth",
+      "clip_fps": 60
+    },
+    "tempo": {
+      "enabled": true,
+      "max_cut": 3.5,
+      "zoom": 1.12,
+      "clip_max_sec": 2.4,
+      "hook_clip_max_sec": 2.0,
+      "repeat": "zoom"
+    },
+    "hook": {
+      "enabled": true,
+      "text": null,
+      "seconds": 2.0,
+      "position": "top"
+    },
+    "sfx": {
+      "enabled": true,
+      "kind": "whoosh",
+      "gain_db": -13.0,
+      "hook": true,
+      "transitions": true,
+      "max_transitions": 2,
+      "numbers": true,
+      "cta": true,
+      "max_events": 6,
+      "min_gap": 1.2,
+      "vad": true,
+      "gains": {
+        "whoosh": -13.0,
+        "pop": -14.0,
+        "ding": -13.0
+      }
+    },
+    "overlay": {
+      "enabled": true,
+      "engine": "hyperframes",
+      "template": "product_short",
+      "hook": true,
+      "hook_seconds": 2.0,
+      "badges": "auto",
+      "max_badges": 2,
+      "cta": true,
+      "cta_seconds": 2.6,
+      "cta_text": "설명란 · 고정댓글 확인 👇"
+    }
   },
-  "meta": {"fps": 60}
+  "meta": {
+    "fps": 60
+  }
 }

@@ -111,6 +111,9 @@ def split_long(text: str, max_sec: float = MAX_SCENE_SEC) -> list[str]:
         a, b = " ".join(words[:i]), " ".join(words[i:])
         balance = abs(_nospace(a) - _nospace(b))
         bonus = 0 if re.search(r"[.?!]$", words[i - 1]) else (6 if re.search(r"[,，]$", words[i - 1]) else 12)
+        # Phase 23: 연결어미(~고/~면/~서) 뒤는 덜, 의존 표현(번·만에·수…) 앞은 더 (예: '서너 | 번' 방지)
+        from studio.pipeline.align import break_cost
+        bonus += (break_cost(words[i - 1], words[i]) - 1.0) * 4
         score = balance + bonus
         if best_score is None or score < best_score:
             best_i, best_score = i, score

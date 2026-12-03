@@ -18,3 +18,4 @@ studio/.env
 *.db
 data/
 output/radar/
+tools/overlay/node_modules/

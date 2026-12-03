@@ -122,14 +122,19 @@ def normalize(project: dict) -> None:
 
 
 # --------------------------------------------------------------------- v4: 컷 템포
-TEMPO_DEFAULT = {"enabled": False, "max_cut": 3.5, "zoom": 1.12}
+TEMPO_DEFAULT = {"enabled": False, "max_cut": 3.5, "zoom": 1.12,
+                 # Phase 23: I2V 클립은 앞 0~2.5초가 가장 안정적(3초 이후 형태 뭉개짐). clip_max_sec 를 주면
+                 # 각 컷이 소스의 '앞 clip_max_sec 초'만 쓰고, 더 긴 씬은 같은 앞부분을 펀치인 컷으로 다시 쓴다.
+                 # None = 예전 동작(소스를 이어서 자름). 훅(첫 클립)은 hook_clip_max_sec.
+                 "clip_max_sec": None, "hook_clip_max_sec": None,
+                 "repeat": "zoom"}       # 반복 컷 방식: zoom(앞부분 재생+펀치인) | pingpong(역재생+펀치인)
 
 
 def tempo_settings(project: dict) -> dict:
     return {**TEMPO_DEFAULT, **((project.get("export") or {}).get("tempo") or {})}
 
 
-def tempo_expand(project: dict) -> tuple[dict, int]:
+def tempo_expand(project: dict, src_len: Optional[Callable[[str], Optional[float]]] = None) -> tuple[dict, int]:
     """렌더용 사본: max_cut(기본 3.5s)보다 긴 영상 클립을 같은 길이의 컷 여러 개로 쪼갠다 (project.json 은 그대로).
 
     - 한 클립(씬) 안에서 같은 소스를 이어서 자르므로 영상은 끊기지 않고, 짝수 번째 컷은 zoom 배 확대(펀치인)해
@@ -143,9 +148,20 @@ def tempo_expand(project: dict) -> tuple[dict, int]:
         return project, 0
     fps = project["meta"]["fps"]
     mx = float(st["max_cut"])
+    cmax = float(st["clip_max_sec"]) if st.get("clip_max_sec") else None
+    hmax = float(st["hook_clip_max_sec"]) if st.get("hook_clip_max_sec") else cmax
     out, added = [], 0
-    for c in project["clips"]:
+    for idx, c in enumerate(project["clips"]):
         d = clip_duration(c)
+        if cmax and c["kind"] == "video" and c.get("speed", 1.0) in (1.0, None):
+            lim = min(mx, hmax if idx == 0 else cmax)
+            L = src_len(c["src"]) if src_len else None
+            if L:                                  # 소스가 lim 보다 짧으면 소스 길이까지만 (정지 프레임 방지)
+                lim = max(0.5, min(lim, L - c["in"] - 0.02))
+            front, n_add = _front_cuts(c, d, lim, fps, float(st["zoom"]), str(st.get("repeat") or "zoom"))
+            out += front
+            added += n_add
+            continue
         if c["kind"] != "video" or d <= mx + 1e-6 or c.get("speed", 1.0) not in (1.0, None) or c.get("freeze_tail", 0.0) > 0:
             out.append(c)
             continue
@@ -170,3 +186,33 @@ def tempo_expand(project: dict) -> tuple[dict, int]:
     p2 = copy.deepcopy(project)
     p2["clips"] = out
     return p2, added
+
+
+def _front_cuts(c: dict, d: float, lim: float, fps: int, zoom: float, repeat: str) -> tuple[list[dict], int]:
+    """씬 길이 d 를 lim 초 이하 컷 n 개로 나누고, 모든 컷이 소스의 [in, in+컷길이] (= 앞부분) 만 쓰게 한다.
+
+    - 1번째 컷: 그대로. 2번째부터: 펀치인(zoom) / 원래 크기를 번갈아, repeat=pingpong 이면 홀수 컷은 역재생.
+    - freeze_tail 은 없앤다(앞부분만 쓰므로 소스 길이가 모자랄 일이 없다). 총 길이는 프레임 단위로 보존.
+    """
+    import copy
+    total_f = int(round(d * fps))
+    lim_f = max(1, int(round(lim * fps)))
+    n = max(1, -(-total_f // lim_f))
+    base = total_f // n
+    cuts = []
+    for k in range(n):
+        f = base + (total_f - base * n if k == n - 1 else 0)
+        nc = copy.deepcopy(c)
+        nc["id"] = c["id"] if k == 0 else f"{c['id']}_{k + 1}"
+        nc["in"], nc["out"] = c["in"], round(c["in"] + f / fps, 4)
+        nc["freeze_tail"] = 0.0
+        nc["speed"] = 1.0
+        if k > 0:
+            nc["transition"] = {"type": "cut", "duration": 0.0}
+            nc["_sub"] = True
+            if k % 2 == 1:
+                nc["zoom"] = zoom
+                if repeat == "pingpong":
+                    nc["reverse"] = True
+        cuts.append(nc)
+    return cuts, n - 1

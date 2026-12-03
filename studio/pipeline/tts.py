@@ -153,33 +153,36 @@ def run(kit: str, voice: str | None = None, rate: str | None = None,
         log(f"  [경고] timeline.GAP={timeline.GAP}s 가 쇼츠 호흡 상한 0.25s 를 넘습니다.")
     removed_total = 0.0
 
-    n_ok = 0
-    for n in project["narration"]:
-        if scene_ids and n["scene_id"] not in scene_ids:
-            continue
+    targets = [n for n in project["narration"] if not scene_ids or n["scene_id"] in scene_ids]
+    for n in targets:
         if voice:
             n["voice"] = voice
         if rate:
             n["rate"] = rate
         n["text"] = scenes[n["scene_id"]]["narration"] if n["scene_id"] in scenes else n["text"]
-        parts_txt = split_long(n["text"])
-        wavs: list[Path] = []
-        for k, t in enumerate(parts_txt):
-            suffix = "" if len(parts_txt) == 1 else "abcdefgh"[k]
-            mp3 = kp.tts / f"{n['id']}{suffix}.mp3"
-            log(f"  [tts] {n['id']}{suffix}: {t}")
-            synth_with_retry(t, n["voice"], n["rate"], mp3)
-            wav = kp.tts / f"{n['id']}{suffix}.wav"
-            mp3_to_wav(mp3, wav, sr)
-            wavs.append(wav)
+
+    # Phase 23: export.narration.engine = "gemini" 이면 Gemini TTS 먼저. 한 씬이라도 실패(한도 초과 등)하면
+    # 목소리가 섞이지 않도록 '영상 전체'를 edge-tts 로 다시 만든다.
+    engine = str(nar.get("engine", "edge")).lower()
+    others = {n.get("engine") for n in project["narration"] if n not in targets and n.get("audio")}
+    if scene_ids and others == {"edge"}:
+        engine = "edge"           # 일부 씬만 다시 만들 때는 나머지 씬과 같은 엔진(목소리)을 쓴다
+    if engine == "gemini" and voice is None:
+        try:
+            _gemini_all(kp, targets, nar, sr, log)
+        except Exception as e:
+            log(f"  [tts] Gemini TTS 실패 -> edge-tts 로 전체 폴백: {str(e).splitlines()[0][:160]}")
+            engine = "edge"
+    else:
+        engine = "edge"
+    if engine == "edge":
+        for n in targets:
+            _edge_scene(kp, n, sr, log)
+
+    n_ok = 0
+    for n in targets:
         final_wav = kp.narration_scene_wav(n["id"])
-        if len(wavs) == 1:
-            if wavs[0] != final_wav:
-                wavs[0].replace(final_wav)
-        else:
-            concat_wavs(wavs, final_wav)
-            for w in wavs:
-                w.unlink(missing_ok=True)
+        n["engine"] = engine
         if trim:   # 씬 최종 wav 가 완성된 뒤 한 번만 (40자 분할 조각마다 호출하지 않는다)
             b, a = trim_silence(final_wav, max_gap_ms, thr_db)
             if b - a >= 0.01:
@@ -198,8 +201,69 @@ def run(kit: str, voice: str | None = None, rate: str | None = None,
         raise TTSError("나레이션 반영 후 project.json 검증 실패:\n" + "\n".join(errs))
     assemble_narration(kit, project)
     secs = time.time() - t0
-    proj.record_report(kit, "tts", secs, scenes=n_ok, narration_seconds=project["meta"]["duration"])
-    return {"scenes": n_ok, "duration": project["meta"]["duration"], "warnings": warns, "seconds": secs}
+    proj.record_report(kit, "tts", secs, scenes=n_ok, narration_seconds=project["meta"]["duration"], engine=engine)
+    return {"scenes": n_ok, "duration": project["meta"]["duration"], "warnings": warns, "seconds": secs,
+            "engine": engine}
+
+
+def _edge_scene(kp: KitPaths, n: dict, sr: int, log) -> Path:
+    """edge-tts: 40자 초과 문장은 ',' 에서 나눠 두 번 호출 후 이어 붙인다 -> 씬 최종 wav."""
+    parts_txt = split_long(n["text"])
+    wavs: list[Path] = []
+    for k, t in enumerate(parts_txt):
+        suffix = "" if len(parts_txt) == 1 else "abcdefgh"[k]
+        mp3 = kp.tts / f"{n['id']}{suffix}.mp3"
+        log(f"  [tts] {n['id']}{suffix}: {t}")
+        synth_with_retry(t, n["voice"], n["rate"], mp3)
+        wav = kp.tts / f"{n['id']}{suffix}.wav"
+        mp3_to_wav(mp3, wav, sr)
+        wavs.append(wav)
+    final_wav = kp.narration_scene_wav(n["id"])
+    if len(wavs) == 1:
+        if wavs[0] != final_wav:
+            wavs[0].replace(final_wav)
+    else:
+        concat_wavs(wavs, final_wav)
+        for w in wavs:
+            w.unlink(missing_ok=True)
+    return final_wav
+
+
+def _gemini_all(kp: KitPaths, targets: list[dict], nar: dict, sr: int, log) -> None:
+    """한 영상 = 한 모델 (씬마다 모델이 바뀌면 음색이 섞인다). 모델 하나로 모든 씬을 임시 파일에 합성해 보고,
+    중간에 실패(한도 초과 등)하면 다음 모델로 처음부터. 전부 성공했을 때만 씬 wav 를 교체한다."""
+    from studio.pipeline import gemini_tts
+    order = [m.strip() for m in str(nar.get("gemini_model") or "").split(",") if m.strip()] or gemini_tts.models()
+    errors: list[str] = []
+    for model in order:
+        staged: list[tuple[Path, Path]] = []
+        try:
+            for n in targets:
+                raw = kp.tts / f"{n['id']}.gemini.raw.wav"
+                tmp = kp.tts / f"{n['id']}.gemini.wav"
+                gemini_tts.synth(n["text"], raw, voice=nar.get("gemini_voice"), style=nar.get("gemini_style"),
+                                 model_list=[model])
+                log(f"  [tts] {n['id']} (gemini {model}): {n['text']}")
+                mp3_to_wav(raw, tmp, sr)
+                raw.unlink(missing_ok=True)
+                tempo = float(nar.get("gemini_tempo", 1.0) or 1.0)
+                if abs(tempo - 1.0) > 0.01:
+                    t2 = tmp.with_name(tmp.stem + ".t.wav")
+                    ff.run_ffmpeg(["-i", tmp.name, "-af", f"atempo={tempo:g}", "-c:a", "pcm_s16le", t2.name], cwd=tmp.parent)
+                    os.replace(t2, tmp)
+                staged.append((tmp, kp.narration_scene_wav(n["id"])))
+        except Exception as e:
+            errors.append(str(e).splitlines()[-1][:160])
+            log(f"  [tts] {model} 로 전체 합성 실패 -> 다음 모델: {errors[-1]}")
+            for tmp, _ in staged:
+                tmp.unlink(missing_ok=True)
+            for n in targets:
+                (kp.tts / f"{n['id']}.gemini.raw.wav").unlink(missing_ok=True)
+            continue
+        for tmp, final in staged:
+            os.replace(tmp, final)
+        return
+    raise gemini_tts.GeminiTTSError("모든 Gemini 모델 실패: " + " | ".join(errors))
 
 
 def _src_len(rel: str) -> float | None:

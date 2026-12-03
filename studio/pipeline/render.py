@@ -45,7 +45,8 @@ def clip_key(clip: dict, meta: dict) -> str:
     src = ROOT / clip["src"]
     mtime = src.stat().st_mtime_ns if src.exists() else 0
     raw = json.dumps([clip["src"], mtime, clip["kind"], clip["in"], clip["out"], clip.get("speed", 1.0),
-                      clip.get("freeze_tail", 0.0), meta["width"], meta["height"], meta["fps"], clip.get("zoom", 1.0)])
+                      clip.get("freeze_tail", 0.0), meta["width"], meta["height"], meta["fps"], clip.get("zoom", 1.0)]
+                     + ([True] if clip.get("reverse") else []))
     return hashlib.sha1(raw.encode()).hexdigest()
 
 
@@ -77,7 +78,9 @@ def hook_text(project: dict, hk: dict) -> str:
     return r"\N".join(textwrap.wrap(t, 10)[:2])
 
 
-def write_ass(project: dict, path: Path) -> int:
+def write_ass(project: dict, path: Path, ov_plan: dict | None = None, ov_in_ass: bool = False) -> int:
+    """ov_plan: 모션 오버레이 계획. 오버레이가 훅을 맡으면 ASS 훅은 끈다(이중 훅 방지).
+    ov_in_ass=True 면 Hyperframes 폴백으로 오버레이를 ASS 애니메이션 이벤트로 번인한다."""
     meta = project["meta"]
     head = ["[Script Info]", "ScriptType: v4.00+", f"PlayResX: {meta['width']}", f"PlayResY: {meta['height']}",
             "WrapStyle: 0", "ScaledBorderAndShadow: yes", "", "[V4+ Styles]",
@@ -89,7 +92,13 @@ def write_ass(project: dict, path: Path) -> int:
                     f"{s['back_color']},{-1 if s['bold'] else 0},0,0,0,100,100,0,0,{s['border_style']},"
                     f"{s['outline']},{s['shadow']},{s['alignment']},{s['margin_l']},{s['margin_r']},"
                     f"{s['margin_v']},1")
-    hk = hook_settings(project)
+    hk = dict(hook_settings(project))
+    if ov_plan and ov_plan.get("hook"):
+        hk["enabled"] = False
+    font0 = next(iter(project["subtitle_styles"].values()))["font"]
+    if ov_plan and ov_in_ass:
+        from studio.pipeline import overlay as ovm
+        head += ovm.ass_styles(ov_plan, font0)
     if hk["enabled"]:   # v4: 첫 1.5초 팝업 훅 타이틀 (색 강조 없음 - 훅 PrimaryColour 가 이미 노랑) (굵은 노랑 글자 + 두꺼운 검정 외곽선)
         al, mv = (8, int(meta["height"] * 0.17)) if hk["position"] == "top" else (5, 0)
         head.append(f"Style: Hook,{next(iter(project['subtitle_styles'].values()))['font']},{hk['size']},&H0000E5FF,"
@@ -103,10 +112,26 @@ def write_ass(project: dict, path: Path) -> int:
         end = ass_time(min(float(hk["seconds"]), meta["duration"]))
         head.append(f"Dialogue: 1,{ass_time(0)},{end},Hook,,0,0,0,,"
                     f"{{\\fad(60,180)\\fscx86\\fscy86\\t(0,130,\\fscx108\\fscy108)\\t(130,260,\\fscx100\\fscy100)}}{ass_text(hook_text(project, hk))}")
+    if ov_plan and ov_in_ass:
+        head += ovm.ass_events(ov_plan, ass_time, ass_text)
     path.parent.mkdir(parents=True, exist_ok=True)
     # UTF-8 (BOM 없이): BOM이 있으면 첫 자막 줄이 깨진다 (스펙 §8-4)
     path.write_text("\n".join(head) + "\n", encoding="utf-8", newline="\n")
     return len(project["subtitles"])
+
+
+def _src_len_cached():
+    memo: dict[str, float | None] = {}
+
+    def f(rel: str) -> float | None:
+        if rel not in memo:
+            p = ROOT / rel
+            try:
+                memo[rel] = ff.probe_duration(p) if p.exists() else None
+            except ff.FFmpegError:
+                memo[rel] = None
+        return memo[rel]
+    return f
 
 
 # --------------------------------------------------------------------- 패스 1·2
@@ -122,9 +147,10 @@ def build(kit: str, log=print, progress=None) -> dict:
     if errs:
         raise RuntimeError("검증 실패:\n" + "\n".join(errs))
 
-    project, n_extra = timeline.tempo_expand(project)     # v4: 긴 클립을 컷으로 쪼갠 렌더용 사본
+    project, n_extra = timeline.tempo_expand(project, _src_len_cached())     # v4: 긴 클립을 컷으로 쪼갠 렌더용 사본
     if n_extra:
-        log(f"  [tempo] 긴 클립을 {n_extra}개 컷으로 더 쪼갭니다 (최대 {timeline.tempo_settings(project)['max_cut']}s)")
+        _ts = timeline.tempo_settings(project)
+        log(f"  [tempo] 컷 {n_extra}개 추가 (최대 {_ts['max_cut']}s" + (f", I2V 앞 {_ts['clip_max_sec']}s만 사용·훅 {_ts.get('hook_clip_max_sec') or _ts['clip_max_sec']}s" if _ts.get('clip_max_sec') else '') + ")")
     meta = project["meta"]
     w, h, fps = meta["width"], meta["height"], meta["fps"]
     cache = load_cache()
@@ -257,7 +283,20 @@ def render(kit: str, log=print, progress=None, export_override: dict | None = No
         project = proj.load(kit)
 
     t0 = time.time()
-    n_sub = write_ass(project, kp.ass)
+    # Phase 23: 모션 오버레이 (Hyperframes 1순위 -> 실패 시 ASS 폴백)
+    from studio.pipeline import overlay as ovm
+    ov_plan = ovm.plan(project)
+    ov_file, ov_engine = None, None
+    if ov_plan:
+        if ovm.settings(project)["engine"] == "hyperframes":
+            try:
+                ov_file = ovm.render_hyperframes(ov_plan, kp.out / "overlay", log)
+                ov_engine = "hyperframes"
+            except Exception as e:
+                log(f"  [overlay] Hyperframes 실패 -> ASS 애니메이션으로 폴백: {str(e).splitlines()[0][:200]}")
+        if ov_file is None:
+            ov_engine = "ass"
+    n_sub = write_ass(project, kp.ass, ov_plan, ov_in_ass=(ov_engine == "ass"))
     if n_sub == 0:
         log("  [경고] 자막이 0개입니다. align 단계를 먼저 실행했는지 확인하세요.")
 
@@ -270,16 +309,18 @@ def render(kit: str, log=print, progress=None, export_override: dict | None = No
         bgm = None
 
     from studio.pipeline import sfx as sfxmod
-    sfx_plan = sfxmod.plan(project)
+    sfx_plan = sfxmod.plan(project, ov_plan, ROOT / narration_rel if narration_rel else None, log)
     if sfx_plan:
-        log(f"  [sfx] 씬 전환 효과음 {len(sfx_plan['times'])}회 ({sfx_plan['gain_db']:+.0f}dB)")
+        log("  [sfx] " + ", ".join(f"{e['kind']}@{e['t']:.2f}s({e['gain_db']:+.0f}dB,{e['why']})" for e in sfx_plan["events"]))
     args = ff.final_args(project, KitPaths.rel(kp.base), KitPaths.rel(kp.ass), KitPaths.rel(kp.final),
-                         narration_rel, bgm, sfx_plan)
+                         narration_rel, bgm, sfx_plan,
+                         overlay_rel=KitPaths.rel(ov_file) if ov_file else None)
     ff.run_ffmpeg(args, cwd=ROOT, total=project["meta"]["duration"], on_progress=progress)
     secs = time.time() - t0
 
     res = verify(kit, project)
     proj.record_report(kit, "render", secs, verify=res, subtitles=n_sub, bgm=bool(bgm),
                        narration=bool(narration_rel), sfx=bool(sfx_plan), hook=hook_settings(project)["enabled"],
+                       overlay=ov_engine, overlay_plan=ov_plan, sfx_events=(sfx_plan or {}).get("events"),
                        tempo=timeline.tempo_settings(project)["enabled"])
     return {"final": str(kp.final), "verify": res, "seconds": secs}

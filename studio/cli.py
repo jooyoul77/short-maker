@@ -230,6 +230,13 @@ def cmd_init(a) -> int:
                                        template=tpl, title=a.title, beats=beats or None, product_en=a.product_en)
         p, pw = _apply_presets(p, a)
         warns += pw
+        if tpl:   # Phase 23: 템플릿 기본 내보내기(앞 2.4초 컷·오버레이·효과음) — 킷에 없는 키만 채운다
+            for k, v in (scenes.load_template(tpl).get("export_defaults") or {}).items():
+                if k.startswith("_") or not isinstance(v, dict):
+                    continue
+                cur = p["export"].setdefault(k, {})
+                for kk, vv in v.items():
+                    cur.setdefault(kk, vv)
     except FileExistsError as e:
         print(f"[오류] {e}")
         return 2
@@ -628,20 +635,25 @@ def cmd_all(a) -> int:
 
     # 1) tts — 대본/목소리/속도가 같고 wav가 모두 있으면 재사용
     eff_rate = a.rate or ((p.get("export") or {}).get("narration") or {}).get("rate")   # tts.run 이 실제로 쓸 속도
-    sig = hashlib.sha1(json.dumps([[n["text"], n["voice"], eff_rate or n["rate"]] for n in p["narration"]],
+    eff_engine = (((p.get("export") or {}).get("narration") or {}).get("engine") or "edge") if not a.voice else "edge"
+    sig = hashlib.sha1(json.dumps([[n["text"], n["voice"], eff_rate or n["rate"]] for n in p["narration"]]
+                                  + ([eff_engine] if eff_engine != "edge" else []),
                                   ensure_ascii=False).encode()).hexdigest()
     have = kp.narration_wav.exists() and all((ROOT / n["audio"]).exists() for n in p["narration"])
     if have and not a.force and _stamp_get(a.kit, "tts") == sig:
         print("[1/5] tts  재사용 (대본·목소리 변화 없음)")
     else:
-        print("[1/5] tts  edge-tts 로 나레이션 생성")
+        print(f"[1/5] tts  {'Gemini TTS(실패 시 edge-tts)' if eff_engine == 'gemini' else 'edge-tts'} 로 나레이션 생성")
         try:
-            tts.run(a.kit, a.voice, a.rate)
+            tr = tts.run(a.kit, a.voice, a.rate)
         except tts.TTSError as e:
             print("[중단] tts 실패 — 나레이션 없이는 길이·자막을 만들 수 없습니다.\n", e)
             return 1
         p = proj.load(a.kit)
-        sig = hashlib.sha1(json.dumps([[n["text"], n["voice"], n["rate"]] for n in p["narration"]],
+        # 실제로 쓴 엔진으로 서명 (gemini 가 edge 로 폴백했으면 다음 실행에서 gemini 를 다시 시도한다)
+        sig = hashlib.sha1(json.dumps([[n["text"], n["voice"], n["rate"]] for n in p["narration"]]
+                                      + ([tr.get("engine")] if tr.get("engine") != "edge" else
+                                         (["edge-fallback"] if eff_engine != "edge" else [])),
                                       ensure_ascii=False).encode()).hexdigest()
         _stamp_set(a.kit, "tts", sig)
         _stamp_set(a.kit, "align", None)

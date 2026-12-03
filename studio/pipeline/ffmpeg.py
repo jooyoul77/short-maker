@@ -154,6 +154,8 @@ def segment_args(clip: dict, out_rel: str, w: int, h: int, fps: int,
         warns.append(f"{clip['id']}: 소스({src_len:.2f}s)가 out({clip['out']}s)보다 짧아 마지막 프레임으로 "
                      f"{short:.2f}s 채웁니다.")
     chain = f"trim=start={_f(clip['in'])}:end={_f(clip['out'])},setpts=(PTS-STARTPTS)/{_f(speed)}"
+    if clip.get("reverse"):   # Phase 23 pingpong 반복 컷 (2.5초 이하 짧은 구간만이라 메모리 부담 없음)
+        chain += ",reverse"
     if pad > 0:
         chain += f",tpad=stop_mode=clone:stop_duration={_f(pad)}"
     z = float(clip.get("zoom", 1.0) or 1.0)
@@ -223,7 +225,8 @@ def narration_mix_args(items: list[tuple], total: float, out_rel: str, sample_ra
 
 
 def final_args(project: dict, base_rel: str, ass_rel: str, out_rel: str,
-               narration_rel: Optional[str], bgm: Optional[dict], sfx: Optional[dict] = None) -> list[str]:
+               narration_rel: Optional[str], bgm: Optional[dict], sfx: Optional[dict] = None,
+               overlay_rel: Optional[str] = None) -> list[str]:
     """3패스: 자막 번인 + 오디오 믹스. 필터 문자열은 여기서만 조건 분기로 만든다."""
     meta, exp = project["meta"], project["export"]
     dur = meta["duration"]
@@ -238,16 +241,35 @@ def final_args(project: dict, base_rel: str, ass_rel: str, out_rel: str,
     if bgm:
         inputs += ["-stream_loop", "-1", "-i", bgm["src"]]
         bgm_idx, idx = idx, idx + 1
-    sfx_idx = None
-    if sfx and sfx.get("times") and (nar_idx is not None or bgm_idx is not None):
-        inputs += ["-i", sfx["src"]]
-        sfx_idx, idx = idx, idx + 1
+    # 효과음: 예전 형식 {src, gain_db, times} 도 받는다 -> events 로 통일
+    events = []
+    if sfx and sfx.get("events"):
+        events = [e for e in sfx["events"] if e.get("src")]
+    elif sfx and sfx.get("times"):
+        events = [{"src": sfx["src"], "gain_db": sfx.get("gain_db", -14.0), "t": t} for t in sfx["times"]]
+    sfx_inputs: list[tuple[int, list[dict]]] = []      # (입력 번호, 그 파일을 쓰는 이벤트들)
+    if events and (nar_idx is not None or bgm_idx is not None):
+        by_src: dict[tuple, list[dict]] = {}
+        for e in events:
+            by_src.setdefault((e["src"], float(e.get("gain_db", -14.0))), []).append(e)
+        for (src, _g), evs in by_src.items():
+            inputs += ["-i", src]
+            sfx_inputs.append((idx, evs))
+            idx += 1
     silent_idx = None
     if nar_idx is None and bgm_idx is None:
         inputs += ["-f", "lavfi", "-t", _f(dur), "-i", f"anullsrc=r={sr}:cl=stereo"]
-        silent_idx = idx
+        silent_idx, idx = idx, idx + 1
+    ovl_idx = None
+    if overlay_rel:   # Phase 23: 투명 모션 오버레이 (ProRes 4444 알파) — 영상 위, 자막 아래
+        inputs += ["-i", overlay_rel]
+        ovl_idx, idx = idx, idx + 1
 
-    fc = [f"[0:v]ass={ass_rel}[v]"]
+    if ovl_idx is not None:
+        fc = [f"[0:v][{ovl_idx}:v]overlay=0:0:eof_action=pass:format=auto,format=yuv420p[vo]",
+              f"[vo]ass={ass_rel}[v]"]
+    else:
+        fc = [f"[0:v]ass={ass_rel}[v]"]
     mix_in = []
     if nar_idx is not None:
         nar = next((a for a in project["audio"] if a["role"] == "narration"), None)
@@ -281,25 +303,29 @@ def final_args(project: dict, base_rel: str, ass_rel: str, out_rel: str,
             fc.append("[nar][bgm]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[mix]")
         else:
             fc.append(f"{mix_in[0]}anull[mix]")
-        if sfx_idx is not None:   # v4: 씬 전환 효과음 (gain_db 기본 -14dB) 을 전환 시각마다 얹는다
-            ts = [max(0.0, float(t)) for t in sfx["times"]]
-            fc.append(f"[{sfx_idx}:a]aresample={sr},volume={_f(sfx.get('gain_db', -14.0))}dB"
-                      + (f",asplit={len(ts)}" + "".join(f"[q{i}]" for i in range(len(ts))) if len(ts) > 1 else "[q0]"))
-            for i, t in enumerate(ts):
-                ms = round(t * 1000)
-                fc.append(f"[q{i}]adelay={ms}|{ms}[d{i}]")
-            if len(ts) > 1:
-                fc.append("".join(f"[d{i}]" for i in range(len(ts))) +
-                          f"amix=inputs={len(ts)}:duration=longest:dropout_transition=0:normalize=0[sfxm]")
+        if sfx_inputs:   # 효과음: 파일별 볼륨(-14~-12dB) -> 이벤트 시각마다 adelay -> 하나로 합쳐 메인 믹스에 얹는다
+            dl = []
+            q = 0
+            for in_idx, evs in sfx_inputs:
+                g = float(evs[0].get("gain_db", -14.0))
+                labs = [f"[q{q + i}]" for i in range(len(evs))]
+                fc.append(f"[{in_idx}:a]aresample={sr},volume={_f(g)}dB"
+                          + (f",asplit={len(evs)}" if len(evs) > 1 else "") + "".join(labs))
+                for i, e in enumerate(evs):
+                    ms = round(max(0.0, float(e["t"])) * 1000)
+                    fc.append(f"{labs[i]}adelay={ms}|{ms}[d{q + i}]")
+                    dl.append(f"[d{q + i}]")
+                q += len(evs)
+            if len(dl) > 1:
+                fc.append("".join(dl) + f"amix=inputs={len(dl)}:duration=longest:dropout_transition=0:normalize=0[sfxm]")
             else:
-                fc.append("[d0]anull[sfxm]")
-            fc.append("[mix][sfxm]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[mix]")
-            fc[-1] = fc[-1].replace("[mix][sfxm]", "[mixa][sfxm]")
-            # 위 amix 입력 이름을 맞추기 위해 이전 [mix] 라벨을 [mixa] 로 바꾼다
-            for j in range(len(fc) - 2, -1, -1):
+                fc.append(f"{dl[0]}anull[sfxm]")
+            # 바로 앞에서 만든 메인 믹스 라벨 [mix] 를 [mixa] 로 바꾸고 효과음을 얹는다
+            for j in range(len(fc) - 1, -1, -1):
                 if fc[j].endswith("[mix]"):
                     fc[j] = fc[j][:-5] + "[mixa]"
                     break
+            fc.append("[mixa][sfxm]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[mix]")
         fc.append(f"[mix]loudnorm={exp['loudnorm']}[a]")
         amap = "[a]"
 

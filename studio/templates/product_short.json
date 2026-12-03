@@ -1,26 +1,100 @@
 {
   "_comment": "쿠팡 상품 쇼츠 7단계 템플릿. {product}=상품명(영문), {kw}=대본 키워드. seconds=권장 길이(초), script=대본 초안 문구.",
+  "_rules": {
+    "_doc": "Phase 23. 사람·AI(클로드/안티그래비티 등) 모두 이 규칙으로 대본을 쓴다. 상세: BRAND_DESIGN_SYSTEM.md",
+    "script": [
+      "실제 사람이 말하듯 짧은 구어체. 한 문장 20자 안팎, 씬당 한두 문장",
+      "AI 번역투 금지: '~을 통해', '~측면에서', '~제공합니다', '~할 수 있습니다', '~에 있어서', '다양한', '혁신적인'",
+      "CTA 는 '링크' 금지 -> '설명란'·'고정댓글' 사용 (예: 제품 정보는 설명란과 고정댓글에 있어요)",
+      "영어 단어 혼입 금지 (CTA, link, sale 등). 숫자는 아라비아 숫자 + 원/초/개 (5,500원, 3초)",
+      "첫 문장(훅)은 2초 안에 읽히는 질문·공감형 (예: 양파 다지다 눈물 쏙 빠지죠?)"
+    ],
+    "subtitle": [
+      "넷플릭스 한국어 자막 지침: 한 줄 16자 이내, 가급적 한 줄, 어색한 위치에서 끊지 않기",
+      "줄 끝 마침표(.) 제거 (물음표·느낌표는 유지)",
+      "읽기 속도 초당 12자 이하 (공백 제외) — 넘으면 큐를 나누거나 대본을 줄인다"
+    ],
+    "title": [
+      "유튜브 제목 후보 3개: 구체적 숫자/혜택 포함 + 클릭 유도형 (예: '마늘·양파 3초 컷!', '5,500원으로 냄비 설거지 끝')",
+      "3개 중 숫자·혜택이 가장 구체적이고 40자 이내인 1개 선택, 해시태그 2개(#주방꿀템 #살림템 등)",
+      "제목에 '링크'·영어 금지"
+    ]
+  },
+  "export_defaults": {
+    "_doc": "product_short 기본 내보내기(프리셋 viral_30fps / v4_* 에도 같은 값). init 때 킷에 없는 키만 채운다",
+    "tempo": {
+      "enabled": true,
+      "clip_max_sec": 2.4,
+      "hook_clip_max_sec": 2.0
+    },
+    "overlay": {
+      "enabled": true,
+      "engine": "hyperframes",
+      "template": "product_short"
+    },
+    "sfx": {
+      "enabled": true,
+      "gain_db": -13.0,
+      "max_transitions": 2,
+      "max_events": 6
+    }
+  },
   "beats": [
-    {"id": "hook",     "label": "훅",   "seconds": 3.0, "script": "{title}, 아직도 모르세요?",
-     "image": "Eye-catching close-up of a {product}, bold dramatic lighting, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
-     "i2v": "Fast punchy camera push-in on a {product}, dramatic light, stable product shape, no text changes"},
-    {"id": "problem",  "label": "문제", "seconds": 4.5, "script": "기존 제품은 불편하고 번거로웠죠. 여기에 내 상황을 한두 문장으로 적어 주세요.",
-     "image": "A person frustrated with an old inconvenient alternative to a {product}, messy home, soft daylight, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
-     "i2v": "Slow handheld shot of a person struggling with an old alternative, natural motion, no text changes"},
-    {"id": "solution", "label": "해결", "seconds": 4.5, "script": "이 제품 하나면 해결돼요. 핵심 기능을 한 문장으로.",
-     "image": "Action shot: a person's hand actively using the {product} (lifting its lid or holding its handle) with visible steam or motion, clean bright home, shallow depth of field, stable product shape, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
-     "i2v": "Smooth slow camera push-in on a {product} in use, natural motion, stable product shape, no text changes"},
-    {"id": "kit",      "label": "구성", "seconds": 4.5, "script": "구성품은 본체와 부속품까지 전부 들어 있어요.",
-     "image": "Flat lay of a {product} with all included accessories neatly arranged, light wooden floor, top-down, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
-     "i2v": "Slow top-down camera drift over a {product} and its accessories, stable product shape, no text changes"},
-    {"id": "price",    "label": "가격", "seconds": 4.0, "script": "가격은 지금 얼마, 할인율은 몇 퍼센트!",
-     "image": "A {product} in bright warm colors, cheerful mood, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
-     "i2v": "Gentle zoom-in on a {product}, bright warm colors, stable product shape, no text changes"},
-    {"id": "trust",    "label": "신뢰", "seconds": 4.0, "script": "리뷰 몇 개가 넘는 검증템이에요.",
-     "image": "Happy person's hand using a {product} (lifting its lid or holding its handle) at home with visible steam or motion, warm natural light, stable product shape, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
-     "i2v": "Slow smooth pan of a happy person using a {product}, natural motion, no text changes"},
-    {"id": "cta",      "label": "CTA",  "seconds": 3.5, "script": "특가 끝나기 전에 고정댓글 링크에서 확인해 보세요!",
-     "image": "A {product} centered, clean background, inviting warm mood, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
-     "i2v": "Slow camera push-in on a {product}, clean background, stable product shape, no text changes"}
+    {
+      "id": "hook",
+      "label": "훅",
+      "seconds": 3.0,
+      "script": "{title}, 아직도 모르세요?",
+      "image": "Eye-catching close-up of a {product}, bold dramatic lighting, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
+      "i2v": "Fast punchy camera push-in on a {product}, dramatic light, stable product shape, no text changes"
+    },
+    {
+      "id": "problem",
+      "label": "문제",
+      "seconds": 4.5,
+      "script": "매번 이거 하느라 귀찮고 번거롭죠?",
+      "image": "A person frustrated with an old inconvenient alternative to a {product}, messy home, soft daylight, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
+      "i2v": "Slow handheld shot of a person struggling with an old alternative, natural motion, no text changes"
+    },
+    {
+      "id": "solution",
+      "label": "해결",
+      "seconds": 4.5,
+      "script": "이거 하나면 몇 초 만에 끝나요.",
+      "image": "Action shot: a person's hand actively using the {product} (lifting its lid or holding its handle) with visible steam or motion, clean bright home, shallow depth of field, stable product shape, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
+      "i2v": "Smooth slow camera push-in on a {product} in use, natural motion, stable product shape, no text changes"
+    },
+    {
+      "id": "kit",
+      "label": "구성",
+      "seconds": 4.5,
+      "script": "본체랑 부속품까지 다 들어 있어요.",
+      "image": "Flat lay of a {product} with all included accessories neatly arranged, light wooden floor, top-down, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
+      "i2v": "Slow top-down camera drift over a {product} and its accessories, stable product shape, no text changes"
+    },
+    {
+      "id": "price",
+      "label": "가격",
+      "seconds": 4.0,
+      "script": "가격은 단돈 얼마, 지금 몇 퍼센트 할인 중이에요!",
+      "image": "A {product} in bright warm colors, cheerful mood, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
+      "i2v": "Gentle zoom-in on a {product}, bright warm colors, stable product shape, no text changes"
+    },
+    {
+      "id": "trust",
+      "label": "신뢰",
+      "seconds": 4.0,
+      "script": "리뷰 몇 개 넘은 검증템이에요.",
+      "image": "Happy person's hand using a {product} (lifting its lid or holding its handle) at home with visible steam or motion, warm natural light, stable product shape, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
+      "i2v": "Slow smooth pan of a happy person using a {product}, natural motion, no text changes"
+    },
+    {
+      "id": "cta",
+      "label": "CTA",
+      "seconds": 3.5,
+      "script": "특가 끝나기 전에 설명란이나 고정댓글에서 확인해 보세요!",
+      "image": "A {product} centered, clean background, inviting warm mood, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
+      "i2v": "Slow camera push-in on a {product}, clean background, stable product shape, no text changes"
+    }
   ]
 }

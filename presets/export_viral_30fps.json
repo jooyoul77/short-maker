@@ -1,5 +1,5 @@
 {
-  "_comment": "바이럴 풀옵션: RIFE 30fps + 컷 템포 3.5s + 훅 1.5초 팝업 + 전환 효과음 + 나레이션 +15%·문장 간 무음 0.25s 정리",
+  "_comment": "바이럴 풀옵션: RIFE 30fps + 컷 템포 3.5s + 훅 1.5초 팝업 + 전환 효과음 + 나레이션 +15%·문장 간 무음 0.25s 정리 | Phase 23: 앞 2.4초 컷(훅 2.0초) + 절제 효과음(-14~-12dB, VAD) + Hyperframes 모션 오버레이(훅·숫자 배지·CTA) + Gemini TTS(실패 시 edge-tts)",
   "export": {
     "interp": {
       "enabled": true,
@@ -10,24 +10,54 @@
     "tempo": {
       "enabled": true,
       "max_cut": 3.5,
-      "zoom": 1.12
+      "zoom": 1.12,
+      "clip_max_sec": 2.4,
+      "hook_clip_max_sec": 2.0,
+      "repeat": "zoom"
     },
     "hook": {
       "enabled": true,
       "text": null,
-      "seconds": 1.5,
+      "seconds": 2.0,
       "position": "top"
     },
     "sfx": {
       "enabled": true,
       "kind": "whoosh",
-      "gain_db": -14.0
+      "gain_db": -13.0,
+      "hook": true,
+      "transitions": true,
+      "max_transitions": 2,
+      "numbers": true,
+      "cta": true,
+      "max_events": 6,
+      "min_gap": 1.2,
+      "vad": true,
+      "gains": {
+        "whoosh": -13.0,
+        "pop": -14.0,
+        "ding": -13.0
+      }
     },
     "narration": {
       "rate": "+15%",
       "silence_trim": true,
       "max_gap_ms": 250,
-      "threshold_db": -45
+      "threshold_db": -45,
+      "engine": "gemini",
+      "gemini_voice": "Kore"
+    },
+    "overlay": {
+      "enabled": true,
+      "engine": "hyperframes",
+      "template": "product_short",
+      "hook": true,
+      "hook_seconds": 2.0,
+      "badges": "auto",
+      "max_badges": 2,
+      "cta": true,
+      "cta_seconds": 2.6,
+      "cta_text": "설명란 · 고정댓글 확인 👇"
     }
   },
   "meta": {
