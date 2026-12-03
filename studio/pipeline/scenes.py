@@ -173,6 +173,37 @@ def camera_style(beat_id: str | None, index: int) -> tuple[str, str]:
     return CAMERA_CYCLE[i % len(CAMERA_CYCLE)], STYLE_CYCLE[i % len(STYLE_CYCLE)]
 
 
+# Phase 19: LTX-Video 는 짧은 프롬프트에서 움직임이 약하고 품질이 떨어진다 (COMFYUI_LOCAL_GUIDE §5/§11).
+# 씬 타입별로 "카메라 이동 + 물리 현상 + 제품 형태 고정" 을 길고 구체적인 영문으로 덧붙인다. 기본은 꺼짐(SHORTS_I2V_LONG=1 로 켠다): A/B 1클립에서는 움직임 차이가 측정되지 않았다.
+MOTION_BY_BEAT = {
+    "hook": ("the camera pushes in steadily toward the {p} while it turns a few degrees to the right, "
+             "a soft highlight travels across its surface, fine dust particles drift through the light"),
+    "problem": ("a handheld camera follows the hands as they struggle with the old tool, slight natural shake, "
+                "materials in the scene react naturally to every movement, the background stays softly out of focus"),
+    "solution": ("the camera slowly orbits around the {p} in use, any steam, mist or liquid in the scene moves naturally "
+                 "with the motion, a soft highlight glides along the edges, the {p} stays perfectly still and sharp"),
+    "kit": ("the camera drifts slowly across the {p} and each accessory laid out neatly, a gentle sliding motion "
+            "left to right, soft shadows shift subtly, every item keeps its exact shape"),
+    "price": ("the camera eases in with a slow zoom toward the {p}, warm light brightens gradually, "
+              "a soft glow pulses once across the surface, the background stays clean and calm"),
+    "trust": ("the camera glides sideways past a smiling person using the {p}, natural hand movement, "
+              "hair and clothing sway slightly in a gentle breeze, relaxed everyday atmosphere"),
+    "cta": ("the camera pushes in slowly and settles on the {p}, the light warms slightly, "
+            "a faint shimmer passes over the surface, then everything holds steady"),
+}
+MOTION_CYCLE = ["hook", "solution", "kit", "trust"]
+STABLE_TAIL = ("stable product edges, consistent shape across all frames, shallow depth of field, "
+               "photorealistic, smooth natural motion, no morphing, no logo warping")
+
+
+def long_motion(beat_id: str | None, index: int, product: str) -> str:
+    """씬 타입(없으면 번호 순환)에 맞는 긴 모션 서술. 끄면 빈 문자열."""
+    if os.environ.get("SHORTS_I2V_LONG", "0").strip() != "1":
+        return ""
+    key = beat_id if beat_id in MOTION_BY_BEAT else MOTION_CYCLE[max(index - 1, 0) % len(MOTION_CYCLE)]
+    return MOTION_BY_BEAT[key].replace("{p}", product) + ", " + STABLE_TAIL
+
+
 def _finish(prompt: str, *tags: str) -> str:
     tone = os.environ.get("SHORTS_TONE", "").strip()   # 장르 프리셋 톤(worker 가 주문의 tone 을 넘김)
     if tone:
@@ -194,12 +225,14 @@ def draft_prompts(title: str, text: str, index: int, beat: dict | None = None,
     if beat:  # 템플릿 비트의 영문 프롬프트 기본형 + 대본 키워드 + 카메라/화풍
         extra = f", {kw}" if kws else ""
         img_b = _finish(beat["image"].replace("{product}", p) + extra, style, cam if cam == "top-down view" else "")
-        i2v_b = _finish(beat["i2v"].replace("{product}", p) + extra, cam, style)
+        mo = long_motion(beat["id"], index, p)
+        i2v_b = _finish(beat["i2v"].replace("{product}", p) + extra + (f", {mo}" if mo else ""), cam, style)
         return img_b, i2v_b
     img = _finish(f"A studio product shot of a {p}, {kw}, light wooden floor, soft daylight, photorealistic, "
                   f"vertical 9:16 composition, stable product shape, no text changes, no logo warping", style)
+    mo = long_motion(None, index, p)
     i2v = _finish(f"Smooth slow camera push-in on a {p}, {kw}, natural motion, soft daylight, "
-                  f"stable product shape, no text changes", cam, style)
+                  f"stable product shape, no text changes" + (f", {mo}" if mo else ""), cam, style)
     return img, i2v
 
 
