@@ -5,6 +5,7 @@
   cfg       샘플러 CFG 비교                          (--values 기본 3.0,5.0 ; 첫 값이 기준)
   shift     LTXVScheduler max_shift 비교             (--values 기본 2.05,3.0 ; 첫 값이 기준)
   compress  LTXVPreprocess img_compression 비교       (--values 기본 0,10,15,20 ; 0=전처리 없음=기준)
+  image     입력 이미지 비교 (--images-json: [{"label","path"}…], 기준=킷 씬 이미지가 맨 앞)
   prompt    한 줄 vs 긴 I2V 프롬프트(Phase 19)        (--values 무시)
 --neg-candidate 를 주면 네거티브 프롬프트에서 움직임 억제어(inconsistent motion, jittery)를 뺀 실행을 하나 더 붙인다.
 cfg 모드에서 --shift-candidate X 를 주면 기준 CFG 로 max_shift=X 렌더를 3번째 실행으로 덧붙인다.
@@ -112,13 +113,20 @@ def _fmt(v: float) -> str:
 
 
 def plan_runs(mode: str, values: list[float], shift_candidate: float | None, dflt: dict,
-              neg_candidate: bool = False, base_extra: list[str] | None = None) -> list[dict]:
+              neg_candidate: bool = False, base_extra: list[str] | None = None,
+              images: list[dict] | None = None, base_image: str = "") -> list[dict]:
     letters = "ABCDEFGH"
     base = {"cfg": dflt["cfg"], "shift": dflt["max_shift"], "strength": 1.0, "extra": [], "prompt_kind": None}
     if mode == "prompt":
         return [dict(base, tag="A_short", label="short prompt", prompt_kind="short"),
                 dict(base, tag="B_long", label="long prompt", prompt_kind="long")]
     runs: list[dict] = []
+    if mode == "image":
+        for i, it in enumerate([{"label": "base_scene_image", "path": base_image}] + list(images or [])):
+            runs.append(dict(base, tag=f"{letters[i]}_{it['label']}", label=f"image={it['label']}", extra=[], image=it["path"]))
+        for r in runs:
+            r["extra"] = list(base_extra or []) + r["extra"]
+        return runs
     for i, v in enumerate(values):
         r = dict(base, tag=f"{letters[i]}_{mode}{_fmt(v)}", label=f"{mode}={_fmt(v)}", extra=[])
         if mode == "cfg":
@@ -346,7 +354,8 @@ def run_ab(args) -> dict:
         base_extra = list(getattr(_i2v, "production_extra_args", lambda: [])())
     except Exception:   # noqa: BLE001
         base_extra = []
-    runs = plan_runs(args.mode, values, args.shift_candidate, dflt, args.neg_candidate, base_extra)
+    images = json.loads(Path(args.images_json).read_text(encoding="utf-8")) if args.images_json else []
+    runs = plan_runs(args.mode, values, args.shift_candidate, dflt, args.neg_candidate, base_extra, images, img)
     now = _dt.datetime.now()
     run_id = now.strftime("%Y%m%d_%H%M")
     run_dir = Path(args.out) if args.out else ROOT / "output" / "_ab" / f"{args.mode}_{run_id}"
@@ -357,7 +366,7 @@ def run_ab(args) -> dict:
             "tag": args.tag or f"ab_{args.mode}", "kit": args.kit, "scene": args.scene, "seed": args.seed,
             "width": args.width, "height": args.height, "frames": args.frames, "default_cfg": dflt["cfg"],
             "defaults": dflt, "runs": [], "failed": [],
-            "conditions": {"image": img, "prompt_mode": "long" if long_env else "short", "ck_attention": "off"},
+            "conditions": {"image": img if args.mode != "image" else "; ".join(f"{r['label']}={r.get('image')}" for r in runs), "prompt_mode": "long" if long_env else "short", "ck_attention": "off"},
             "git_commit": _git_commit(), "verdict": "", "recommended": None, "numeric": [], "next_candidates": []}
     print(f"[ab] 모드={args.mode} 실행 {len(runs)}개 · 기본 cfg={dflt['cfg']} max_shift={dflt['max_shift']} "
           f"steps={dflt['steps']} · 시드 {args.seed} · {args.width}x{args.height} · {args.frames}f", flush=True)
@@ -382,7 +391,7 @@ def run_ab(args) -> dict:
             if W:
                 W.comfy_free()
             out_arg = str(dst.relative_to(ROOT)) if str(dst).startswith(str(ROOT)) else str(dst)
-            cmd = [sys.executable, "tools/comfy_i2v.py", "--image", img, "--workflow", "tools/ltxv_i2v_api.json",
+            cmd = [sys.executable, "tools/comfy_i2v.py", "--image", r.get("image") or img, "--workflow", "tools/ltxv_i2v_api.json",
                    "--prompt", prompt, "--width", str(args.width), "--height", str(args.height),
                    "--length", str(args.frames), "--strength", str(r["strength"]), "--seed", str(args.seed),
                    "--out", out_arg] + r["extra"]
@@ -437,7 +446,8 @@ def report_only(args) -> None:
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--mode", choices=["strength", "cfg", "shift", "compress", "prompt"], default="strength")
+    ap.add_argument("--mode", choices=["strength", "cfg", "shift", "compress", "image", "prompt"], default="strength")
+    ap.add_argument("--images-json", default=None, help="--mode image: [{label,path}] json (path 는 프로젝트 루트 기준 상대 또는 절대)")
     ap.add_argument("--neg-candidate", action="store_true", help="네거티브에서 움직임 억제어를 뺀 실행 1개 추가")
     ap.add_argument("--values", default=None, help="쉼표 목록(첫 값=기준). 생략하면 모드별 기본값")
     ap.add_argument("--shift-candidate", type=float, default=None, help="cfg 모드에 max_shift 후보 실행 1개 추가")

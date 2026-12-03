@@ -34,6 +34,8 @@ check("compress 계획: 기준=전처리 off, 값별 --img-compression", [x["ext
 check("neg 후보: 압축 off + --neg-remove", r[4]["extra"] == ["--img-compression", "0", "--neg-remove", ab.NEG_REMOVE])
 r = ab.plan_runs("cfg", [3.0], None, d, False, ["--img-compression", "15"])
 check("운영 기본값(base_extra)이 모든 실행에 깔림", r[0]["extra"][:2] == ["--img-compression", "15"])
+r = ab.plan_runs("image", [], None, d, False, [], [{"label": "hand", "path": "x/hand.png"}], "assets/k/s03.png")
+check("image 계획: 기준(킷 이미지)이 맨 앞, 실행별 image", [x["image"] for x in r] == ["assets/k/s03.png", "x/hand.png"] and r[1]["label"] == "image=hand")
 check("prompt 계획", [x["prompt_kind"] for x in ab.plan_runs("prompt", [], None, d)] == ["short", "long"])
 
 tmp = Path(tempfile.mkdtemp())
