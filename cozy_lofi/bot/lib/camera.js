@@ -38,8 +38,61 @@ function shots (box, focus, front = 'south') {
   return defs.map(d => {
     const pos = place(d.angle, d.dist, d.h).map(round1)
     const [yaw, pitch] = lookAngles(pos, c)
-    return { ...d, pos, yaw, pitch, tp: `/tp @s ${pos.join(' ')} ${yaw} ${pitch}` }
+    return { ...d, pos, yaw, pitch, target: c.map(round1), tp: `/tp @s ${pos.join(' ')} ${yaw} ${pitch}` }
   })
+}
+
+// ---------- 완공 후 대기 장면의 느린 카메라 움직임 (끝 = 처음 → 반복 재생해도 이음매가 없다) ----------
+const smoother = u => u * u * u * (u * (u * 6 - 15) + 10)
+const lerp = (a, b, u) => a + (b - a) * u
+const lerp3 = (a, b, u) => a.map((v, i) => lerp(v, b[i], u))
+
+/**
+ * @param {object[]} shots  [메인, 클로즈업1, 클로즈업2…] (pos·target 필요)
+ * @param {number} seconds 전체 길이 (이 시간 뒤 정확히 처음 자세로 돌아옴)
+ * @param {'tour'|'sway'} mode tour = 전체 뷰 ↔ 클로즈업을 부드럽게 오감, sway = 메인 뷰에서 아주 느린 좌우 호(±6°)
+ * @returns {{at:(t:number)=>{pos:number[],yaw:number,pitch:number}, segments:object[]}}
+ */
+function driftPath (shots, seconds, mode = 'tour') {
+  const A = shots[0]
+  const tgtOf = s => s.target || A.target
+  const pose = (pos, tgt) => { const [yaw, pitch] = lookAngles(pos, tgt); return { pos: pos.map(v => Math.round(v * 100) / 100), yaw, pitch } }
+  // 대상 주위로 수평 회전한 위치
+  const orbit = (s, deg) => {
+    const t = tgtOf(s); const a = deg * Math.PI / 180
+    const dx = s.pos[0] - t[0]; const dz = s.pos[2] - t[2]
+    return [t[0] + dx * Math.cos(a) - dz * Math.sin(a), s.pos[1], t[2] + dx * Math.sin(a) + dz * Math.cos(a)]
+  }
+  const closes = shots.slice(1, 3)
+  if (mode === 'sway' || !closes.length) {
+    const amp = 6
+    return {
+      segments: [{ kind: 'sway', from: 0, to: seconds }],
+      at: t => pose(orbit(A, amp * Math.sin(2 * Math.PI * (t % seconds) / seconds)), tgtOf(A))
+    }
+  }
+  // 메인 머무름 → 클로즈업으로 이동 → 머무름 → 메인 복귀 … (가중치 비율로 시간 배분)
+  const segs = []
+  for (const c of closes) segs.push({ kind: 'dwell', s: A, w: 3 }, { kind: 'move', a: A, b: c, w: 2 }, { kind: 'dwell', s: c, w: 2.5 }, { kind: 'move', a: c, b: A, w: 2 })
+  const W = segs.reduce((m, s) => m + s.w, 0)
+  let acc = 0
+  for (const s of segs) { s.from = acc / W * seconds; acc += s.w; s.to = acc / W * seconds }
+  return {
+    segments: segs.map(s => ({ kind: s.kind, from: s.from, to: s.to, id: s.kind === 'dwell' ? s.s.id : `${s.a.id}->${s.b.id}` })),
+    at (t) {
+      t = ((t % seconds) + seconds) % seconds
+      const s = segs.find(x => t >= x.from && t < x.to) || segs[segs.length - 1]
+      const u = Math.min(1, Math.max(0, (t - s.from) / (s.to - s.from)))
+      if (s.kind === 'dwell') {
+        // 머무는 동안에도 아주 미세하게 (±2.5°) 돌았다가 제자리 — 시작·끝 0
+        return pose(orbit(s.s, 2.5 * Math.sin(2 * Math.PI * u)), tgtOf(s.s))
+      }
+      const e = smoother(u)
+      const pos = lerp3(s.a.pos, s.b.pos, e)
+      pos[1] += Math.sin(Math.PI * e) * 3 // 살짝 떠올랐다 내려앉는 호 (나무·지붕 관통 방지)
+      return pose(pos, lerp3(tgtOf(s.a), tgtOf(s.b), e))
+    }
+  }
 }
 
 function formatShots (list, playerHint = '<내닉네임>') {
@@ -52,4 +105,4 @@ function formatShots (list, playerHint = '<내닉네임>') {
   return lines.join('\n')
 }
 
-module.exports = { shots, formatShots, lookAngles }
+module.exports = { shots, formatShots, lookAngles, driftPath }

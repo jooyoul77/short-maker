@@ -11,6 +11,14 @@
 //   node build_bot.js --no-surroundings                 조경 없이 건축만 (기본은 건축 전에 조경)
 //   node build_bot.js --camera-only                     마지막 건물의 카메라 /tp 좌표만 다시 출력
 //
+// 어린왕자 작은 행성 모드 (서버가 공허(Void) 월드면 자동, 강제: --planet / 끄기: --no-planet)
+//   1화 = 본 행성 B-612 (0,120,0) 한가운데, --new-origin 화마다 위성 행성 + 현수교/돌다리 (lib/planet.js)
+//   node build_bot.js --planet-only                     행성(들)만 만들고 종료 (지형 확인용)
+//   node build_bot.js --rebuild-planet                  이미 만든 행성을 다시 생성
+//   node build_bot.js --eco cabin|cafe|greenhouse|none  완공 후 생태계 (기본 auto = 청사진 테마로 결정, lib/ecosystem.js)
+//   node build_bot.js --cam-drift tour --drift-seconds 150   완공 후 카메라가 전체 뷰 ↔ 장미/모닥불 클로즈업을
+//                                                       부드럽게 오가고 정확히 처음 자세로 돌아옴 (sway = 미세한 좌우 호)
+//
 // 이동: 지면층(y<=0)은 pathfinder 로 걸어가고, 벽·지붕은 크리에이티브 비행.
 // 배치: 상태 없는 단순 블록은 실제 손으로 설치(placeBlock), 방향·연결 상태가 필요한 블록과
 //       실패한 블록은 /setblock (봇은 OP) — 결과는 매 블록 blockAt 으로 검증한다.
@@ -25,6 +33,8 @@ const { compile, orderForBuild, partition } = require('./lib/blueprint')
 const camera = require('./lib/camera')
 const { planSurroundings, KEEP_OUT, RING } = require('./lib/surroundings')
 const { MOODS, DEFAULT_MOOD, moodCommands } = require('./lib/mood')
+const planet = require('./lib/planet')
+const { planEcosystem, kindFor } = require('./lib/ecosystem')
 
 // ---------- 인자 ----------
 const argv = process.argv.slice(2)
@@ -54,7 +64,14 @@ const CFG = {
   stay: flag('stay'),
   moodOnly: flag('mood-only'),
   cameraOnly: flag('camera-only'),
-  newOrigin: flag('new-origin')
+  newOrigin: flag('new-origin'),
+  planet: null, // 아래에서 server.properties 로 결정
+  planetOnly: flag('planet-only'),
+  rebuildPlanet: flag('rebuild-planet'),
+  eco: opt('eco', 'auto'), // auto | cabin | cafe | greenhouse | none
+  camDrift: opt('cam-drift', null), // tour | sway (없으면 고정)
+  driftSeconds: Number(opt('drift-seconds', 150)),
+  driftVia: opt('drift-via', 'spectate') // spectate = 보이지 않는 카메라 거치대를 관전(부드러운 보간) · tp = 녹화자를 직접 /tp
 }
 
 const ROOT = path.join(__dirname, '..')
@@ -68,6 +85,31 @@ function log (...a) {
   console.log(line); logStream.write(line + '\n')
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms))
+
+// ---------- 월드 종류: server.properties (같은 PC 의 로컬 서버) ----------
+function serverWorld () {
+  const f = path.join(ROOT, 'server', 'server.properties')
+  const props = {}
+  if (fs.existsSync(f)) {
+    for (const line of fs.readFileSync(f, 'utf8').split(/\r?\n/)) {
+      const i = line.indexOf('=')
+      if (i > 0 && !line.startsWith('#')) props[line.slice(0, i)] = line.slice(i + 1).replace(/\\(.)/g, '$1')
+    }
+  }
+  let isVoid = false
+  try {
+    const g = JSON.parse(props['generator-settings'] || '{}')
+    isVoid = Array.isArray(g.layers) && g.layers.length > 0 && g.layers.every(l => /(^|:)air$/.test(l.block))
+  } catch {}
+  return { level: props['level-name'] || 'cozy_world', isVoid }
+}
+const WORLD = serverWorld()
+CFG.planet = flag('planet') || (!flag('no-planet') && WORLD.isVoid)
+
+// 서버 응답 분류: 진짜 오류 vs 이미 그 상태라 바뀐 게 없음(정상)
+const NOOP_RE = /Could not set the block|No blocks were filled|No entity was found|Nothing changed/i
+const ERR_RE = /Unknown|Incorrect|Invalid|Could not|error|failed|not loaded|Expected|Too many blocks|Can't|Cannot/i
+const SERVER = { errors: [], noop: 0 }
 
 // ---------- 분위기: 시간대·날씨 (lib/mood.js) ----------
 async function applyMood (bot) {
@@ -87,13 +129,13 @@ function freeColumn (bot, groundY) {
   }
 }
 
-async function decorateSurroundings (bot, name, origin, box, bp) {
+async function decorateSurroundings (bot, name, origin, box, bp, { shots = null, avoid = [] } = {}) {
   const others = Object.entries(readSites()).filter(([n]) => n !== name).map(([, s]) => s.box).filter(Boolean)
   const focus = bp.camera && bp.camera.focus ? bp.camera.focus.map((v, i) => v + origin[i]) : null
   const groundY = origin[1] - 1
   const plan = planSurroundings({
-    box, groundY, front: bp.front || 'south', seed: name, camera: camera.shots(box, focus, bp.front || 'south'),
-    avoid: others, isFree: freeColumn(bot, groundY)
+    box, groundY, front: bp.front || 'south', seed: name, camera: shots || camera.shots(box, focus, bp.front || 'south'),
+    avoid: [...others, ...avoid], isFree: freeColumn(bot, groundY)
   })
   const count = plan.items.reduce((m, i) => { const k = i.kind.startsWith('tree') ? 'tree' : i.kind; m[k] = (m[k] || 0) + 1; return m }, {})
   log(`[decor] 조경 ${plan.cmds.length}개 명령 — ${Object.entries(count).map(([k, v]) => `${k} ${v}`).join(', ')} (건물+${KEEP_OUT}칸 제외, 반경 ${RING.max})`)
@@ -120,7 +162,8 @@ function makeBot (username) {
     bot.on('end', r => log(`[${username}] 연결 종료: ${r}`))
     bot.on('messagestr', (msg, pos) => {
       if (pos === 'game_info') return
-      if (/Unknown|Incorrect|Invalid|Could not|error|failed/i.test(msg)) log(`[${username}] 서버: ${msg}`)
+      if (NOOP_RE.test(msg)) { SERVER.noop++; return }
+      if (ERR_RE.test(msg)) { SERVER.errors.push(msg.slice(0, 200)); log(`[${username}] 서버: ${msg}`) }
     })
   })
 }
@@ -152,7 +195,9 @@ function groundY (bot, x, z, fromY) {
 }
 
 // 청사진 이름별 건축 위치 기록 → 같은 청사진은 같은 자리에서 이어 짓기, 다른 청사진은 옆 부지에
-const SITES_FILE = path.join(LOG_DIR, 'sites.json')
+// 월드마다 따로 (기존 평지 cozy_world = sites.json, 행성 월드 = sites_cozy_planet.json)
+const SITES_FILE = path.join(LOG_DIR, WORLD.level === 'cozy_world' ? 'sites.json' : `sites_${WORLD.level}.json`)
+const PLANETS_FILE = path.join(LOG_DIR, `planets_${WORLD.level}.json`)
 const readSites = () => (fs.existsSync(SITES_FILE) ? JSON.parse(fs.readFileSync(SITES_FILE, 'utf8')) : {})
 
 function resolveOrigin (bot, name, bounds) {
@@ -172,12 +217,117 @@ function resolveOrigin (bot, name, bounds) {
   return [gx, groundY(bot, gx + 4, gz + 3, p.y + 5) + 1, gz]
 }
 
-function saveSite (name, origin, box) {
+function saveSite (name, origin, box, extra = {}) {
   const sites = readSites()
   const prev = sites[name]
   const same = prev && JSON.stringify(prev.origin) === JSON.stringify(origin)
-  sites[name] = { origin, box, at: new Date().toISOString(), ...(same && prev.decor ? { decor: prev.decor } : {}) }
+  sites[name] = { origin, box, at: new Date().toISOString(), ...extra, ...(same && prev.decor ? { decor: prev.decor } : {}), ...(same && prev.eco ? { eco: prev.eco } : {}) }
   fs.writeFileSync(SITES_FILE, JSON.stringify(sites, null, 2))
+}
+
+// ---------- 어린왕자 작은 행성 (lib/planet.js) ----------
+const readPlanets = () => (fs.existsSync(PLANETS_FILE) ? JSON.parse(fs.readFileSync(PLANETS_FILE, 'utf8')) : {})
+const writePlanets = p => fs.writeFileSync(PLANETS_FILE, JSON.stringify(p, null, 2))
+
+/** 청사진 → 올라갈 행성 + 원점. 같은 이름은 같은 행성, --new-origin(또는 첫 건물이 아님)이면 다음 위성 */
+function resolvePlanetSite (name, bounds) {
+  const sites = readSites(); const planets = readPlanets()
+  const forced = opt('planet-id', null)
+  if (forced === null && !CFG.newOrigin && sites[name] && sites[name].planet !== undefined && planets[sites[name].planet]) {
+    log(`[planet] ${name} 지난 행성 #${sites[name].planet} 재사용 (새 위성: --new-origin)`)
+    return { p: planets[sites[name].planet], origin: sites[name].origin }
+  }
+  const ids = Object.keys(planets).map(Number)
+  const used = new Set(Object.values(sites).map(x => x.planet).filter(x => x !== undefined))
+  // 비어 있는 행성(행성만 만들어 둔 경우)이 있으면 그 자리 먼저, 없으면 다음 번호
+  let k = forced !== null ? Number(forced) : ids.filter(i => !used.has(i)).sort((a, b) => a - b)[0]
+  if (k === undefined) k = ids.length ? Math.max(...ids) + 1 : 0
+  const prev = []; for (const i of ids) prev[i] = planets[i]
+  const need = planet.radiusFor(bounds)
+  const p = planets[k] && planets[k].radius >= need ? planets[k] : planet.planetLayout(k, prev, need)
+  return { p, origin: planet.originOn(p, bounds) }
+}
+
+/** 행성 지형 + 가장자리 방벽 + 부모 행성으로 가는 다리. 이미 있으면 건너뜀 (--rebuild-planet 로 다시) */
+async function ensurePlanet (bot, p, keepFlat) {
+  const planets = readPlanets()
+  const rec = planets[p.id] || {}
+  const center = new Vec3(p.center[0], p.top, p.center[2])
+  const tpAbove = async (x, z, y = p.top + 10) => {
+    bot.chat(`/tp ${bot.username} ${x} ${y} ${z}`); await sleep(1500)
+    bot.creative.startFlying(); await bot.waitForChunksToLoad()
+  }
+  await tpAbove(p.center[0], p.center[2])
+  const there = bot.blockAt(center)
+  if (rec.built_at && !CFG.rebuildPlanet && there && there.name !== 'air') {
+    log(`[planet] #${p.id} 이미 있음 (${rec.built_at}) — 건너뜀 (다시: --rebuild-planet)`)
+  } else {
+    const plan = planet.planPlanet(p, { keepFlat })
+    log(`[planet] #${p.id} 생성: 중심 ${p.center.join(',')} 반경 ${p.radius} 밑면 y=${plan.minY} — 명령 ${plan.cmds.length}개 · 블록 ${plan.blocks}`)
+    if (CFG.rebuildPlanet) bot.chat(`/fill ${p.center[0] - p.radius - 1} ${plan.minY - 2} ${p.center[2] - p.radius - 1} ${p.center[0] + p.radius + 1} ${p.top + 3} ${p.center[2] + p.radius + 1} air`)
+    for (const c of plan.cmds) { bot.chat(c); await sleep(25) }
+    await sleep(800)
+    const gaps = p.parent !== undefined ? [planet.planBridge(planets[p.parent] || planet.planetLayout(0), p, p.bridge).ends[1]] : []
+    const rim = planet.planRim(p, plan.columns, gaps)
+    for (const c of rim) { bot.chat(c); await sleep(20) }
+    await sleep(800)
+    // 검증: 모든 기둥의 윗면이 잔디/흙
+    let ok = 0
+    for (const c of plan.columns.values()) { const b = bot.blockAt(new Vec3(c.x, c.top, c.z)); if (b && /grass_block|dirt/.test(b.name)) ok++ }
+    rec.verify = { columns_ok: ok, columns: plan.columns.size }
+    log(`[planet] #${p.id} 윗면 검증 ${ok}/${plan.columns.size} · 가장자리 방벽 ${rim.length}`)
+    Object.assign(rec, p, { built_at: new Date().toISOString(), blocks: plan.blocks, minY: plan.minY })
+    if (p.id === 0) { bot.chat(`/setworldspawn ${p.center[0] + 6} ${p.top + 1} ${p.center[2] + p.radius - 5}`); await sleep(200) }
+  }
+  planets[p.id] = Object.assign(rec, p)
+  writePlanets(planets)
+  // 부모 행성과 다리
+  if (p.parent !== undefined && (!rec.bridge_at || CFG.rebuildPlanet)) {
+    const parent = planets[p.parent] || planet.planetLayout(0)
+    const br = planet.planBridge(parent, p, p.bridge)
+    const mid = br.ends[0].map((v, i) => Math.round((v + br.ends[1][i]) / 2))
+    await tpAbove(mid[0], mid[1], p.top + 8)
+    log(`[planet] 다리 #${p.parent} ↔ #${p.id}: ${p.bridge === 'rope' ? '나무 현수교' : '돌다리'} ${br.length}칸, 명령 ${br.cmds.length}개`)
+    for (const c of br.cmds) { bot.chat(c); await sleep(25) }
+    rec.bridge_at = new Date().toISOString(); rec.bridge_len = br.length
+    planets[p.id] = rec; writePlanets(planets)
+  }
+  return planets[p.id]
+}
+
+// ---------- 완공 후 카메라 움직임 ----------
+async function cameraDrift (bot, viewer, shots, seconds, mode) {
+  const path_ = camera.driftPath(shots, seconds, mode)
+  log(`[drift] ${mode} ${seconds}s via ${CFG.driftVia}: ${path_.segments.map(s => `${s.id || s.kind}(${(s.to - s.from).toFixed(0)}s)`).join(' → ')}`)
+  const EYE = 1.62 // 관전 대상(마커 거치대)은 눈높이 0 → 녹화자 /tp 좌표와 같은 화면이 되게 눈높이만큼 올림
+  const p0 = path_.at(0)
+  const viaStand = CFG.driftVia === 'spectate'
+  if (viaStand) {
+    bot.chat('/kill @e[tag=cozy_cam]'); await sleep(200)
+    bot.chat(`/summon minecraft:armor_stand ${p0.pos[0]} ${p0.pos[1] + EYE} ${p0.pos[2]} {Marker:1b,Invisible:1b,NoGravity:1b,Invulnerable:1b,Silent:1b,Tags:["cozy_cam"],Rotation:[${p0.yaw}f,${p0.pitch}f]}`)
+    await sleep(400)
+    bot.chat(`/spectate @e[tag=cozy_cam,limit=1] ${viewer}`); await sleep(500)
+  }
+  fs.writeFileSync(path.join(LOG_DIR, 'drift_start.json'), JSON.stringify({ t: Date.now(), seconds, mode }))
+  const t0 = Date.now(); const step = 100
+  for (let k = 1; ; k++) {
+    const t = (Date.now() - t0) / 1000
+    if (t >= seconds) break
+    const q = path_.at(t)
+    bot.chat(viaStand
+      ? `/tp @e[tag=cozy_cam,limit=1] ${q.pos[0]} ${(q.pos[1] + EYE).toFixed(2)} ${q.pos[2]} ${q.yaw} ${q.pitch}`
+      : `/tp ${viewer} ${q.pos.join(' ')} ${q.yaw} ${q.pitch}`)
+    const wait = t0 + k * step - Date.now()
+    if (wait > 0) await sleep(wait)
+  }
+  // 정확히 처음 자세로 돌려 두고 거치대 정리
+  if (viaStand) {
+    bot.chat(`/tp @e[tag=cozy_cam,limit=1] ${p0.pos[0]} ${p0.pos[1] + EYE} ${p0.pos[2]} ${p0.yaw} ${p0.pitch}`); await sleep(300)
+    bot.chat(`/execute as ${viewer} run spectate`); await sleep(200)
+    bot.chat('/kill @e[tag=cozy_cam]')
+  }
+  bot.chat(`/tp ${viewer} ${p0.pos.join(' ')} ${p0.yaw} ${p0.pitch}`)
+  log(`[drift] 완료 (${((Date.now() - t0) / 1000).toFixed(1)}s)`)
 }
 
 // ---------- 이동 ----------
@@ -343,7 +493,7 @@ function worldBox (origin, bounds) {
 
 function writeCamera (state) {
   const focus = state.bp.camera && state.bp.camera.focus ? state.bp.camera.focus.map((v, i) => v + state.origin[i]) : null
-  const list = camera.shots(state.box, focus, state.bp.front || 'south')
+  const list = state.planet ? planet.planetShots(state.planet, state.ecoFocus || {}) : camera.shots(state.box, focus, state.bp.front || 'south')
   const text = camera.formatShots(list)
   fs.writeFileSync(path.join(ROOT, 'camera_shots.txt'), text + '\n', 'utf8')
   return { list, text }
@@ -366,16 +516,30 @@ async function main () {
   }
   const lead = bots[0]
   const mcData = require('minecraft-data')(lead.version)
+  if (CFG.planet) {
+    // 공허 월드: 발밑이 비어 있으니 접속하자마자 비행 + 본 행성 위로
+    log(`[planet] 공허 월드 '${WORLD.level}' — 어린왕자 작은 행성 모드`)
+    for (const b of bots) { b.creative.startFlying(); b.chat(`/tp ${b.username} ${planet.MAIN.center[0]} ${planet.MAIN.center[1] + 12} ${planet.MAIN.center[2]}`) }
+    await sleep(1500)
+  }
   await lead.waitForChunksToLoad()
   await applyMood(lead)
   if (CFG.moodOnly) { bots.forEach(b => b.quit()); return finish() }
 
   const { bp, blocks, bounds } = await loadBlueprint(mcData)
-  const origin = resolveOrigin(lead, bp.name, bounds)
+  let origin; let P = null
+  if (CFG.planet) {
+    const r = resolvePlanetSite(bp.name, bounds)
+    origin = r.origin
+    P = await ensurePlanet(lead, r.p, [worldBox(origin, bounds)])
+  } else {
+    origin = resolveOrigin(lead, bp.name, bounds)
+  }
   const box = worldBox(origin, bounds)
-  saveSite(bp.name, origin, box)
+  saveSite(bp.name, origin, box, P ? { planet: P.id } : {})
   const safeY = box.max[1] + 2
-  log(`[origin] 건물 원점 ${origin.join(',')}  월드 범위 ${box.min} ~ ${box.max}`)
+  log(`[origin] 건물 원점 ${origin.join(',')}  월드 범위 ${box.min} ~ ${box.max}${P ? `  (행성 #${P.id})` : ''}`)
+  if (CFG.planetOnly) { log('[planet] --planet-only: 행성만 만들고 종료'); bots.forEach(b => b.quit()); return finish(SERVER.errors.length ? 2 : 0) }
 
   // 건축 현장까지 이동 + 청크 로딩
   for (const b of bots) {
@@ -392,20 +556,45 @@ async function main () {
     if (CFG.clearOnly) { bots.forEach(b => b.quit()); return finish() }
   }
 
+  // 생태계(어린왕자 장미·꿀벌·고양이·여우) 자리는 조경보다 먼저 정한다 → 나무가 장미·클로즈업 시선을 가리지 않게
+  const ecoKind = CFG.eco === 'auto' ? kindFor(bp) : (CFG.eco === 'none' ? null : CFG.eco)
+  let eco = null
+  if (ecoKind) {
+    const prev = (readSites()[bp.name] || {}).eco
+    if (prev && prev.kind === ecoKind && !CFG.redecorate) {
+      eco = prev; log(`[eco] ${ecoKind} 지난 배치 재사용 (${prev.at})`)
+    } else {
+      const fires = blocks.filter(b => b.name === 'campfire').sort((a, b) => a.y - b.y)
+      const campfire = fires.length ? [origin[0] + fires[0].x, origin[1] + fires[0].y, origin[2] + fires[0].z] : null
+      eco = planEcosystem({ kind: ecoKind, box, groundY: origin[1] - 1, front: bp.front || 'south', seed: bp.name, site: bp.name, isFree: freeColumn(lead, origin[1] - 1), campfire })
+      eco.at = new Date().toISOString()
+      const sites = readSites(); if (sites[bp.name]) { sites[bp.name].eco = eco; fs.writeFileSync(SITES_FILE, JSON.stringify(sites, null, 2)) }
+      const count = eco.items.reduce((m, i) => { m[i.kind] = (m[i.kind] || 0) + 1; return m }, {})
+      log(`[eco] ${ecoKind} 배치 계획: ${Object.entries(count).map(([k, v]) => `${k} ${v}`).join(', ')} (완공 후 적용)`)
+    }
+  }
+  const ecoFocus = eco ? eco.focus : {}
+  const planShots = P ? planet.planetShots(P, ecoFocus) : null
+  // 조경이 피해야 할 칸: 생태계 자리 + 클로즈업 카메라 시선 통로
+  const ecoAvoid = eco ? eco.items.map(i => ({ min: [i.x, 0, i.z], max: [i.x, 0, i.z] })) : []
+  for (const sh of (planShots || []).filter(x => x.id.endsWith('_close'))) {
+    ecoAvoid.push({ min: [Math.min(sh.pos[0], sh.target[0]), 0, Math.min(sh.pos[2], sh.target[2])].map(Math.floor), max: [Math.max(sh.pos[0], sh.target[0]), 0, Math.max(sh.pos[2], sh.target[2])].map(Math.floor) })
+  }
+
   // 주변 조경: 녹화 시작 전에 끝내서 첫 화면부터 숲속 마을이 보이게
   if (CFG.surroundings || CFG.decorateOnly) {
     const done = (readSites()[bp.name] || {}).decor
     if (done && !CFG.redecorate) log(`[decor] 이미 조경된 부지 (${done.at}) — 건너뜀 (다시: --redecorate)`)
-    else await decorateSurroundings(lead, bp.name, origin, box, bp)
+    else await decorateSurroundings(lead, bp.name, origin, box, bp, { shots: planShots, avoid: ecoAvoid })
     if (CFG.decorateOnly) { bots.forEach(b => b.quit()); return finish() }
     for (const b of bots) b.chat(`/tp ${b.username} ${origin[0] + 4} ${origin[1]} ${origin[2] + bounds.max[2] + 3}`)
     await sleep(1000)
   }
 
   // 부지가 정해졌으니 카메라부터 계산 (녹화자 자동 이동에 shots[0] = hero_se 사용)
-  const state = { bp, origin, box, bounds, blueprint: bp.name, at: new Date().toISOString() }
+  const state = { bp, origin, box, bounds, blueprint: bp.name, at: new Date().toISOString(), planet: P, ecoFocus }
   const cam = writeCamera(state)
-  fs.writeFileSync(STATE_FILE, JSON.stringify({ origin, box, blueprint: bp.name, bp: { name: bp.name, front: bp.front, camera: bp.camera }, at: state.at, camera: cam.list }, null, 2))
+  fs.writeFileSync(STATE_FILE, JSON.stringify({ origin, box, blueprint: bp.name, bp: { name: bp.name, front: bp.front, camera: bp.camera }, planet: P, ecoFocus, world: WORLD.level, at: state.at, camera: cam.list }, null, 2))
 
   const botNames = new Set(bots.map(b => b.username))
   const humans = () => Object.keys(lead.players).filter(n => !botNames.has(n))
@@ -455,17 +644,44 @@ async function main () {
   }
   const wrong = wrongList.length
   log(`[verify] 청사진 일치 ${blocks.length - wrong}/${blocks.length}`)
-  fs.writeFileSync(path.join(LOG_DIR, 'last_verify.json'), JSON.stringify({ blueprint: bp.name, origin, ok: blocks.length - wrong, total: blocks.length, stats: ctx.stats, build_sec: Number(sec), wrong: wrongList.slice(0, 50), at: new Date().toISOString() }, null, 2))
   if (wrong) log(`[verify] 불일치(지지대 없는 장식이 떨어졌거나 이웃 갱신으로 바뀜): ${wrongList.slice(0, 15).join(' | ')}`)
+
+  // 완공 후 생태계: 장미 유리 덮개 · 벌집과 꿀벌 · 고양이 · 여우 (생물은 PersistenceRequired)
+  let ecoCheck = null
+  if (eco) {
+    for (const c of eco.cmds) { lead.chat(c); await sleep(60) }
+    await sleep(1500)
+    const entities = Object.values(lead.entities).filter(e => ['bee', 'cat', 'fox'].includes(e.name))
+    const expect = eco.items.filter(i => ['bee', 'cat', 'fox'].includes(i.kind)).length
+    ecoCheck = { kind: eco.kind, commands: eco.cmds.length, focus: eco.focus, mobs_expected: expect, mobs_seen: entities.length }
+    if (eco.focus.rose) {
+      const r = eco.focus.rose
+      const at = (dx, dy, dz) => (lead.blockAt(new Vec3(r[0] + dx, r[1] + dy, r[2] + dz)) || {}).name
+      ecoCheck.rose = { flower: at(0, 0, 0), dome: [at(1, 0, 0), at(-1, 0, 0), at(0, 0, 1), at(0, 0, -1), at(0, 1, 0)] }
+    }
+    log(`[eco] ${eco.kind} 적용 — 명령 ${eco.cmds.length}개, 생물 ${entities.length}/${expect} 확인${ecoCheck.rose ? `, 장미 ${ecoCheck.rose.flower} + 덮개 ${ecoCheck.rose.dome.join('/')}` : ''}`)
+  }
+  fs.writeFileSync(path.join(LOG_DIR, 'last_verify.json'), JSON.stringify({ blueprint: bp.name, origin, ok: blocks.length - wrong, total: blocks.length, stats: ctx.stats, build_sec: Number(sec), wrong: wrongList.slice(0, 50), world: WORLD.level, planet: P ? { id: P.id, center: P.center, radius: P.radius, top: P.top, verify: P.verify } : null, eco: ecoCheck, server_errors: SERVER.errors, server_noop: SERVER.noop, at: new Date().toISOString() }, null, 2))
   console.log('\n' + cam.text + '\n')
   log(`[camera] camera_shots.txt 저장`)
 
   if (!CFG.stay) {
     // 카메라에 안 걸리게 집 뒤 하늘로 퇴장
     for (const b of bots) await flyLeg(b, new Vec3(origin[0] + 4.5, safeY + 12, origin[2] - 25.5), 8000).catch(() => {})
+    // 행성: 하늘 멀리(화면·엔티티 표시 거리 밖)로 — 카메라 움직임 동안 접속은 유지
+    if (P) for (const b of bots) { b.chat(`/tp ${b.username} ${P.center[0]} ${P.top + 40} ${P.center[2] - 400}`); b.creative.startFlying() }
     await sleep(500)
-    bots.forEach(b => b.quit('build complete'))
   }
+  // 완공 후 카메라: 전체 행성 ↔ 장미/모닥불 클로즈업 (정확히 처음 자세로 돌아와서 반복 재생 이음매가 없다)
+  if (CFG.camDrift && viewer && lead.players[viewer]) {
+    const closeShots = cam.list.filter(x => x.id.endsWith('_close'))
+    const order = ['rose_close', 'campfire_close', 'nest_close', 'flowers_close']
+    closeShots.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
+    await cameraDrift(lead, viewer, [cam.list[0], ...closeShots.slice(0, 2)], CFG.driftSeconds, closeShots.length ? CFG.camDrift : 'sway')
+  }
+  if (!CFG.stay) bots.forEach(b => b.quit('build complete'))
+  if (SERVER.errors.length) log(`[server] 오류 ${SERVER.errors.length}건: ${SERVER.errors.slice(0, 5).join(' | ')}`)
+  else log(`[server] 오류 0 (변화 없음 응답 ${SERVER.noop}건은 정상)`)
   finish(wrong === 0 ? 0 : 2)
 }
 
