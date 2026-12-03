@@ -140,6 +140,13 @@ check(W.comfy_free() and got == [("/free", {"unload_models": True, "free_memory"
 srv.shutdown(); W.COMFY_URL = "http://127.0.0.1:9"
 check(W.comfy_free(timeout=2) is False, "ComfyUI 꺼져 있으면 조용히 False")
 
+# ---- restart.flag (관리자 권한 없이 워커 재시작)
+fl = tmp / "restart.flag"
+check(W.check_restart(None, fl) is False, "플래그 없으면 재시작 안 함")
+fl.write_text("code update", encoding="utf-8")
+check(W.check_restart(None, fl) is True and not fl.exists(), "플래그 있으면 True + 파일 삭제")
+check(W.RESTART_EXIT < 3, "재시작 종료코드는 worker_loop 종료코드(3) 미만")
+
 # 실제 설치된 ComfyUI 정보 (있을 때만)
 real = W.comfy_portable_dir()
 if real:

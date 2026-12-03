@@ -227,6 +227,40 @@ def build_comfy_cmd(portable: Path | None, supports_ck: bool, enabled: bool = Tr
     return f'cd /d "{portable}" && {line} {CK_FLAG}', True
 
 
+RESTART_FLAG = LOG_DIR / "restart.flag"
+RESTART_EXIT = 2     # worker_loop.bat 은 종료코드 3 이상이면 루프를 끝내므로, 재시작용은 2 (루프가 15초 뒤 새 코드로 다시 켬)
+
+
+def kill_comfy(fh=None) -> bool:
+    """8188 포트에서 듣고 있는 ComfyUI 프로세스 트리를 종료한다 (다음 주문 때 ensure_comfy 가 새 옵션으로 다시 켠다)."""
+    ps = ("$c = Get-NetTCPConnection -LocalPort 8188 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1; "
+          "if ($c) { taskkill /PID $c.OwningProcess /T /F | Out-Null; 'killed ' + $c.OwningProcess } else { 'none' }")
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, timeout=30, creationflags=NOWIN)
+        log(f"ComfyUI 종료: {(r.stdout or '').strip() or r.stderr.strip()[:100]}", fh)
+        return "killed" in (r.stdout or "")
+    except (OSError, subprocess.TimeoutExpired) as e:
+        log(f"ComfyUI 종료 실패: {e}", fh)
+        return False
+
+
+def check_restart(fh=None, flag: Path | None = None) -> bool:
+    """output/worker/restart.flag 가 있으면 지우고 True (워커가 종료코드 2 로 끝나면 worker_loop 가 새 코드로 다시 띄운다).
+    파일 내용에 'comfy' 가 있으면 ComfyUI 도 같이 끈다. 주문 처리 사이(유휴)에서만 호출한다 = 처리 중인 주문은 끊지 않는다."""
+    flag = flag or RESTART_FLAG
+    if not flag.exists():
+        return False
+    try:
+        txt = flag.read_text(encoding="utf-8", errors="replace")
+        flag.unlink()
+    except OSError:
+        return False
+    log("재시작 요청(restart.flag) 감지 - 새 코드로 다시 시작합니다.", fh)
+    if "comfy" in txt.lower():
+        kill_comfy(fh)
+    return True
+
+
 def comfy_free(timeout: float = 10.0) -> bool:
     """ComfyUI /free: 모델 언로드 + VRAM 정리 (모델 전환 단계 사이에 호출). 꺼져 있으면 조용히 False."""
     try:
@@ -966,6 +1000,8 @@ def main(argv=None) -> int:
                     log(f"[gitq] 오류(무시하고 계속): {e}", fh)
             if a.once:
                 break
+            if check_restart(fh):
+                return RESTART_EXIT
             time.sleep(a.interval)
     except KeyboardInterrupt:
         log("종료", fh)
