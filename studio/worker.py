@@ -27,6 +27,7 @@ shorts-queue\\
     "hook_text": "9,300원!",                # (v4) 훅 타이틀 문구. 생략하면 상품명
     "force_init": false,
     "genre": "product_fast|product_hq|story_scenic",  # (Phase 17) presets/genre_*.json 기본값 (직접 적은 키가 우선)
+    "image_gate": true,                     # (Phase 18) FLUX 이미지 자동 검수(OCR 글자·어두움·블러) + 불합격 컷 seed 재생성. false 면 끔
     "force_chain": false                    # 제품 쇼츠(product_short)에서 chain_last_frame 을 정말 켜고 싶을 때 (product_hq 는 불가)
   }
   가드: product_short/제품 장르 + chain_last_frame=true → 경고 후 자동 false. 대본에 '링크' → '고정댓글' 안내 경고.
@@ -123,21 +124,169 @@ def comfy_up() -> bool:
         return False
 
 
+ATTN_FLAGS = ("--use-split-cross-attention", "--use-quad-cross-attention", "--use-pytorch-cross-attention",
+              "--use-sage-attention", "--use-flash-attention", "--use-ck-attention")
+CK_FLAG = "--use-ck-attention"
+COMFY_FLAGS_CACHE = LOG_DIR / "comfy_flags.json"
+
+
+def comfy_portable_dir(bat: Path | None = None) -> Path | None:
+    """5_start_comfyui.bat 의 `cd /d <폴더>` 에서 ComfyUI portable 폴더를 찾는다."""
+    bat = bat or COMFY_BAT
+    try:
+        for line in bat.read_text(encoding="utf-8", errors="replace").splitlines():
+            m = re.match(r"\s*cd\s+/d\s+\"?([^\"]+?)\"?\s*$", line, re.I)
+            if m and m.group(1).strip() not in ("%~dp0",):
+                d = Path(m.group(1).strip())
+                return d if d.is_dir() else None
+    except OSError:
+        pass
+    return None
+
+
+def comfy_main_line(portable: Path) -> str | None:
+    """run_nvidia_gpu.bat 의 main.py 실행 줄 (예: .\\python_embeded\\python.exe -s ComfyUI\\main.py --windows-standalone-build)."""
+    try:
+        for line in (portable / "run_nvidia_gpu.bat").read_text(encoding="utf-8", errors="replace").splitlines():
+            if "main.py" in line and not line.strip().lower().startswith(("rem", "::")):
+                return line.strip()
+    except OSError:
+        pass
+    return None
+
+
+def comfy_supports_flag(flag: str, portable: Path | None = None, python: str | None = None, timeout: int = 120) -> bool:
+    """ComfyUI main.py --help 에 flag 가 있는지 확인 (결과는 main.py 수정시각 기준으로 캐시). --help 가 실패하면 cli_args.py 를 직접 훑는다."""
+    portable = portable or comfy_portable_dir()
+    if not portable:
+        return False
+    main = portable / "ComfyUI" / "main.py"
+    if not main.exists():
+        return False
+    stamp = f"{main.stat().st_mtime_ns}"
+    cache: dict = {}
+    try:
+        cache = json.loads(COMFY_FLAGS_CACHE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        pass
+    if cache.get("stamp") == stamp and flag in cache.get("flags", {}):
+        return bool(cache["flags"][flag])
+    py = python or str(portable / "python_embeded" / "python.exe")
+    ok = None
+    try:
+        r = subprocess.run([py, "-s", str(main), "--help"], cwd=str(portable), capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=timeout, creationflags=NOWIN)
+        out = r.stdout + r.stderr
+        if r.returncode == 0 and "usage" in out.lower():
+            ok = flag in out
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    if ok is None:   # --help 를 못 돌렸으면 소스에서 확인
+        try:
+            ok = flag in (portable / "ComfyUI" / "comfy" / "cli_args.py").read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            ok = False
+    if cache.get("stamp") != stamp:
+        cache = {"stamp": stamp, "flags": {}}
+    cache.setdefault("flags", {})[flag] = bool(ok)
+    try:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        COMFY_FLAGS_CACHE.write_text(json.dumps(cache), encoding="utf-8")
+    except OSError:
+        pass
+    return bool(ok)
+
+
+def ck_attention_bad() -> bool:
+    try:
+        return bool(json.loads(COMFY_FLAGS_CACHE.read_text(encoding="utf-8")).get("ck_bad"))
+    except (OSError, json.JSONDecodeError):
+        return False
+
+
+def mark_ck_bad() -> None:
+    try:
+        c = json.loads(COMFY_FLAGS_CACHE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        c = {}
+    c["ck_bad"] = True
+    try:
+        COMFY_FLAGS_CACHE.write_text(json.dumps(c), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def build_comfy_cmd(portable: Path | None, supports_ck: bool, enabled: bool = True) -> tuple[str | None, bool]:
+    """(cmd 한 줄 | None, ck 적용 여부). None 이면 기존 5_start_comfyui.bat 을 그대로 쓴다.
+    run_nvidia_gpu.bat 에 이미 다른 attention 플래그가 있으면(서로 배타적) 건드리지 않는다."""
+    if not (portable and supports_ck and enabled):
+        return None, False
+    line = comfy_main_line(portable)
+    if not line or any(f in line for f in ATTN_FLAGS) or "--cpu" in line:
+        return None, False
+    return f'cd /d "{portable}" && {line} {CK_FLAG}', True
+
+
+def comfy_free(timeout: float = 10.0) -> bool:
+    """ComfyUI /free: 모델 언로드 + VRAM 정리 (모델 전환 단계 사이에 호출). 꺼져 있으면 조용히 False."""
+    try:
+        req = urllib.request.Request(COMFY_URL + "/free", method="POST",
+                                     data=json.dumps({"unload_models": True, "free_memory": True}).encode(),
+                                     headers={"Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=timeout).read()
+        return True
+    except Exception:
+        return False
+
+
+def _spawn_comfy(cmdline: str | None, cf):
+    args = ["cmd", "/c", cmdline] if cmdline else ["cmd", "/c", str(COMFY_BAT)]
+    return subprocess.Popen(args, cwd=str(ROOT), creationflags=NOWIN, stdin=subprocess.DEVNULL, stdout=cf, stderr=subprocess.STDOUT)
+
+
+def _wait_comfy(proc, wait: int) -> bool:
+    t0 = time.time()
+    while time.time() - t0 < wait:
+        time.sleep(5)
+        if comfy_up():
+            return True
+        if proc.poll() is not None:     # 켜지기 전에 프로세스가 끝났다 = 실행 실패
+            return False
+    return False
+
+
 def ensure_comfy(fh, wait: int = 420) -> None:
     if comfy_up():
         return
     if not COMFY_BAT.exists():
         raise RuntimeError(f"ComfyUI 가 꺼져 있고 {COMFY_BAT.name} 도 없습니다.")
-    log("ComfyUI 가 꺼져 있어 자동으로 켭니다 (5_start_comfyui.bat)", fh)
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     cf = open(LOG_DIR / "comfyui.log", "ab")           # 창이 없으니 ComfyUI 출력은 파일로 남긴다
-    subprocess.Popen(["cmd", "/c", str(COMFY_BAT)], cwd=str(ROOT), creationflags=NOWIN, stdin=subprocess.DEVNULL,
-                     stdout=cf, stderr=subprocess.STDOUT)
-    t0 = time.time()
-    while time.time() - t0 < wait:
-        time.sleep(5)
-        if comfy_up():
-            log(f"ComfyUI 준비됨 ({time.time() - t0:.0f}s)", fh)
+    cmdline, ck = None, False
+    if os.environ.get("SHORTS_CK_ATTENTION", "1").strip().lower() not in ("0", "false", "off", "no") and not ck_attention_bad():
+        try:
+            portable = comfy_portable_dir()
+            sup = comfy_supports_flag(CK_FLAG, portable)
+            cmdline, ck = build_comfy_cmd(portable, sup)
+            log(f"ComfyUI {CK_FLAG} 지원: {'예' if sup else '아니오'}" + (" -> 자동 적용" if ck else " (적용 안 함)"), fh)
+        except Exception as e:
+            log(f"ComfyUI 플래그 확인 실패(기본 실행): {e}", fh)
+    log("ComfyUI 가 꺼져 있어 자동으로 켭니다" + (f" ({CK_FLAG})" if ck else " (5_start_comfyui.bat)"), fh)
+    proc = _spawn_comfy(cmdline, cf)
+    if _wait_comfy(proc, wait if not ck else min(wait, 240)):
+        log("ComfyUI 준비됨", fh)
+        return
+    if ck:   # ck-attention 으로 안 떴으면 플래그 없이 다시 (이후엔 계속 플래그 없이)
+        log(f"[경고] {CK_FLAG} 로 ComfyUI 가 켜지지 않아 플래그 없이 다시 켭니다 (이후 자동 적용 안 함)", fh)
+        mark_ck_bad()
+        try:
+            proc.kill()
+        except OSError:
+            pass
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, creationflags=NOWIN)
+        proc = _spawn_comfy(None, cf)
+        if _wait_comfy(proc, wait):
+            log("ComfyUI 준비됨(플래그 없이)", fh)
             return
     raise RuntimeError(f"ComfyUI 가 {wait}s 안에 켜지지 않았습니다.")
 
@@ -252,10 +401,12 @@ class Runner:
             mode = o.get("image") or ("all" if new_kit else "none")
             if mode in ("all", "auto"):
                 ensure_comfy(self.fh)
-                if mode == "all":
-                    self.cli("image", "--kit", self.kit)
-                else:
-                    self.cli("image", "--kit", self.kit)  # auto: 지금은 all 과 동일(기존 이미지는 덮어쓰지 않음)
+                comfy_free()
+                img_args = ["image", "--kit", self.kit]
+                if o.get("image_gate") is False:
+                    img_args.append("--no-gate")
+                self.cli(*img_args)   # auto 는 지금 all 과 동일(기존 이미지는 덮어쓰지 않음). 기본으로 0원 검수 게이트 포함
+                comfy_free()          # FLUX -> I2V 모델 전환: VRAM 정리
             from studio.core import project as proj
             if self.kit != "mop":
                 self.demote_sample_clips()
@@ -270,10 +421,12 @@ class Runner:
                     clip_args += ["--upscale", "--upscale-engine", o.get("upscale_engine") or "auto"]
                 self.cli(*clip_args)
                 did_clip = True
+                comfy_free()          # LTX-V -> RIFE/업스케일 전환: VRAM 정리
             if o["rife"]:
                 ensure_comfy(self.fh)
                 # strict: RIFE 가 안 되면 잔상 있는 ffmpeg 보간으로 몰래 대체하지 않고 실패 처리한다
                 self.cli("interp", "--kit", self.kit, "--strict")   # 이미 RIFE 로 보간된 클립은 건너뜀
+                comfy_free()
             if o.get("upscale") and not did_clip:
                 # 이미 video 클립만 있는 킷: 태그 덕분에 이미 업스케일된 클립은 건너뛴다. 실패해도 주문을 실패시키지 않는다
                 try:

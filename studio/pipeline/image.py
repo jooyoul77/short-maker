@@ -45,8 +45,37 @@ def free_models() -> None:
         pass  # 꺼져 있으면 호출부가 따로 실패한다
 
 
+# FLUX.1 schnell 정석 설정 (Phase 18): 4 steps · CFG 1 · euler · simple(또는 beta) 스케줄러. karras 계열은 쓰지 않는다.
+SCHNELL = {"steps": 4, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}
+SCHEDULERS_OK = ("simple", "beta")
+
+
+def audit_sampler(wf: dict) -> list[str]:
+    """워크플로 JSON 의 샘플러 설정이 schnell 정석에서 벗어난 항목 목록 (비어 있으면 정석)."""
+    issues = []
+    for nid, node in wf.items():
+        ct, inp = node.get("class_type", ""), node.get("inputs", {})
+        if "Karras" in ct:
+            issues.append(f"{nid}:{ct} (karras 계열 노드)")
+        if ct in ("KSampler", "KSamplerAdvanced", "BasicScheduler"):
+            if "steps" in inp and inp["steps"] != SCHNELL["steps"]:
+                issues.append(f"{nid}:steps={inp['steps']}")
+            if "cfg" in inp and inp["cfg"] != SCHNELL["cfg"]:
+                issues.append(f"{nid}:cfg={inp['cfg']}")
+            if "scheduler" in inp and inp["scheduler"] not in SCHEDULERS_OK:
+                issues.append(f"{nid}:scheduler={inp['scheduler']}")
+            if "sampler_name" in inp and inp["sampler_name"] != SCHNELL["sampler_name"]:
+                issues.append(f"{nid}:sampler={inp['sampler_name']}")
+    return issues
+
+
 def patch_workflow(wf: dict, prompt: str, seed: int, width: int, height: int) -> dict:
     wf = copy.deepcopy(wf)
+    bad = audit_sampler(wf)
+    if any("karras 계열" in b for b in bad):
+        raise ImageError(f"워크플로에 karras 계열 노드가 있습니다(schnell 은 simple/beta): {bad}")
+    if bad:
+        print(f"  [image] 워크플로 샘플러가 schnell 정석이 아니라 4steps/CFG1/euler/simple 로 고정합니다: {bad}", flush=True)
     found = {"text": False, "sampler": False, "latent": False}
     for node in wf.values():
         ct, inp = node.get("class_type", ""), node.get("inputs", {})
@@ -68,6 +97,8 @@ def patch_workflow(wf: dict, prompt: str, seed: int, width: int, height: int) ->
             if "denoise" in inp:
                 inp["denoise"] = 1.0
             found["sampler"] = True
+        elif ct == "BasicScheduler":     # SamplerCustom 계열 워크플로
+            inp["scheduler"], inp["steps"] = "simple", 4
         elif ct in ("EmptyLatentImage", "EmptySD3LatentImage"):
             inp["width"], inp["height"], inp["batch_size"] = width, height, 1
             found["latent"] = True

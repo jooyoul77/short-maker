@@ -278,8 +278,17 @@ def cmd_image(a) -> int:
     from studio.pipeline import image
     ids = [a.scene] if a.scene else [s["id"] for s in __import__("studio.core.project", fromlist=["x"]).load(a.kit)["scenes"]]
     try:
+        from studio.pipeline import image_gate
+        gate = image_gate.enabled(False if getattr(a, "no_gate", False) else None)
         for sid in ids:
-            print("생성:", image.generate(a.kit, sid))
+            print("생성:", image.generate(a.kit, sid), flush=True)
+            if gate:   # Phase 18: I2V 들어가기 전 0원 자동 검수 (OCR 글자·어두움·블러·단색) -> 불합격 컷만 seed 바꿔 재생성
+                try:
+                    r = image_gate.ensure_scene(a.kit, sid, max_retries=getattr(a, "gate_retries", image_gate.MAX_RETRIES),
+                                                log=lambda m: print(m, flush=True))
+                    print(f"  [gate] {sid} {'합격' if r['ok'] else '불합격(경고)'} (재생성 {r['retries']}회)", flush=True)
+                except Exception as e:   # 검수기 오류가 파이프라인을 막지 않게
+                    print(f"  [gate] 검수 건너뜀({sid}): {e}", flush=True)
     except image.ImageError as e:
         print("[오류]", e)
         return 2
@@ -699,6 +708,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("validate", help="project.json 검증"); kit(p); p.set_defaults(fn=cmd_validate)
 
     p = sub.add_parser("image", help="FLUX 이미지 (ComfyUI 필요)"); kit(p); p.add_argument("--scene")
+    p.add_argument("--no-gate", action="store_true", help="자동 이미지 검수 게이트 끄기")
+    p.add_argument("--gate-retries", type=int, default=2, help="불합격 컷 최대 재생성 횟수(기본 2)")
     p.set_defaults(fn=cmd_image)
     p = sub.add_parser("clip", help="I2V 클립 (ComfyUI 필요)"); kit(p); p.add_argument("--scene")
     p.add_argument("--width", type=int, default=704); p.add_argument("--height", type=int, default=1248)
