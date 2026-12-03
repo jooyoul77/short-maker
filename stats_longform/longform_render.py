@@ -9,6 +9,7 @@
   mux     조각 concat(-c copy) + 오디오 → final.mp4, 자막 .srt, 설명란(챕터 타임스탬프) .txt
   thumb   유튜브 썸네일 1280×720 png
   publish shorts-queue/rendered/<ep>.mp4 · <prefix>_thumb.png (+ .srt, 설명란 txt)
+  shorts  본편 유입용 9:16 쇼츠 30~45초 (shorts_render.py) → rendered/<prefix>_shorts.mp4 · _shorts_meta.txt
 
   python stats_longform/longform_render.py --ep stats_01_wealth_gap                # 전체
   python stats_longform/longform_render.py --ep stats_01_wealth_gap --stages bg    # 배경만
@@ -180,12 +181,12 @@ def beats_of(sc: dict, chapters: set[str] | None) -> list[dict]:
     return out
 
 
-async def _tts_one(text: str, mp3: Path, sem) -> list[tuple[float, float]]:
+async def _tts_one(text: str, mp3: Path, sem, rate: str = RATE, voice: str = VOICE) -> list[tuple[float, float]]:
     import edge_tts
     async with sem:
         for k in range(4):
             try:
-                c = edge_tts.Communicate(tts_text(text), VOICE, rate=RATE, boundary="SentenceBoundary")
+                c = edge_tts.Communicate(tts_text(text), voice, rate=rate, boundary="SentenceBoundary")
                 sents, buf = [], bytearray()
                 async for ch in c.stream():
                     if ch["type"] == "audio":
@@ -240,11 +241,11 @@ def glue_numbers(text: str) -> str:
     return re.sub(r"(\d[\d,.]*(?:억|만)?)\s+(?=\d[\d,]*만|원)", lambda m: m.group(1) + GLUE, text)
 
 
-def sub_chunks(text: str) -> list[str]:
+def sub_chunks(text: str, line_chars: int = SUB_LINE) -> list[str]:
     from studio.pipeline import align
     out = []
     for c in align.chunk_text(glue_numbers(text), smart=True):
-        c = align.strip_line_periods(align.wrap_lines(c, max_chars=SUB_LINE, max_lines=2, smart=True))
+        c = align.strip_line_periods(align.wrap_lines(c, max_chars=line_chars, max_lines=2, smart=True))
         out.append(c.replace(GLUE, " "))
     return out
 
@@ -253,7 +254,8 @@ def _speech_weight(s: str) -> float:
     return max(1.0, nchars(tts_text(s)))
 
 
-def time_chunks(text: str, sentences: list[tuple[float, float]], audio_sec: float) -> list[tuple[str, float, float]]:
+def time_chunks(text: str, sentences: list[tuple[float, float]], audio_sec: float,
+                line_chars: int = SUB_LINE) -> list[tuple[str, float, float]]:
     """장면 안 자막 덩어리 시각 (말 시작 기준 초). 문장 경계가 대본 문장 수와 맞으면 문장 안에서만 비례 배분."""
     sents_txt = [s for s in re.split(r"(?<=[.?!])\s+", text.strip()) if s]
     spans: list[tuple[str, float, float]] = []
@@ -264,7 +266,7 @@ def time_chunks(text: str, sentences: list[tuple[float, float]], audio_sec: floa
         spans.append((text, 0.05, max(0.5, audio_sec - 0.15)))
     out = []
     for st, a, b in spans:
-        ch = sub_chunks(st)
+        ch = sub_chunks(st, line_chars)
         ws = [_speech_weight(c) for c in ch]
         tot, t = sum(ws), a
         for c, w in zip(ch, ws):
@@ -646,7 +648,7 @@ def publish(ep_id: str, final: Path, thumb: Path, wd: Path) -> list[Path]:
 
 
 # ===================================================================== main
-ALL = ["bg", "tts", "video", "audio", "mux", "thumb", "publish"]
+ALL = ["bg", "tts", "video", "audio", "mux", "thumb", "publish", "shorts"]
 
 
 def main() -> None:
@@ -670,6 +672,10 @@ def main() -> None:
         report["thumb"] = str(stage_thumb(ep, bgs, work_dir(a.ep)))
     if stages <= {"bg", "thumb"}:
         return
+    if stages <= {"bg", "thumb", "shorts", "publish"} and "shorts" in stages:   # 쇼츠만 다시 (--stages shorts[,publish])
+        import shorts_render
+        shorts_render.render(a.ep, do_publish="publish" in stages)
+        return
     beats = beats_of(sc, chapters)
     stage_tts(beats, work_dir(a.ep))
     segs = stage_plan(ep, sc, beats, chapters)
@@ -690,6 +696,14 @@ def main() -> None:
     report["chapters"] = res["chapters"]
     if "publish" in stages and not chapters:
         report["published"] = [str(p) for p in publish(a.ep, res["final"], work_dir(a.ep) / "thumb.png", wd)]
+    if "shorts" in stages and not chapters:            # 롱폼을 만들 때마다 유입용 세로 쇼츠도 함께
+        import shorts_render
+        try:
+            sr = shorts_render.render(a.ep, do_publish="publish" in stages)
+            report["shorts"] = {"verify": sr["verify"], "title": sr["title"], "published": sr.get("published", [])}
+        except Exception as e:                           # 쇼츠 실패가 본편 결과를 막지 않게
+            log(f"[shorts] 실패: {e}")
+            report["shorts"] = {"error": str(e)}
     report["elapsed_sec"] = round(time.time() - t0, 1)
     (wd / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     log(f"[done] {res['final']} {report['verify']} ({report['elapsed_sec']}s)")

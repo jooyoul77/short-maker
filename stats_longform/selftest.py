@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import json
 import sys
 import tempfile
 from pathlib import Path
@@ -132,7 +133,45 @@ with tempfile.TemporaryDirectory() as td:
     check("썸네일 1280×720", Image.open(th).size == (1280, 720))
     check("SRT 시간 형식", lr.fmt_srt(3725.5) == "01:02:05,500" and lr.fmt_ts(754) == "12:34")
 
-# 9) 저장된 대본이 있으면 규칙 재검사
+# 9) 9:16 유입 쇼츠 (shorts_render) — 주문서 검사·세로 차트·타임라인·글자 레이어
+import shorts_render as sr  # noqa: E402
+
+spec = sr.get_spec(ep, None)
+check("쇼츠 주문서 규칙 통과", sr.validate(spec, ep) == [], str(sr.validate(spec, ep)))
+bad_spec = {**spec, "beats": [{"text": "상위 1%가 링크 25%를 가졌다", "visual": "v:nope"}],
+            "charts": {**spec["charts"], "x": {"type": "stat", "label": "A vs B", "value": "1"}}}
+bad_spec["beats"].append({"text": "가", "visual": "v:x"})
+errs = sr.validate(bad_spec, ep)
+for kw in ("허용 목록", "링크", "알 수 없는 장면", "영어"):
+    check(f"쇼츠 검사 차단: {kw}", any(kw in e for e in errs), str(errs))
+check("쇼츠 CTA 문구에 '링크'·영어 없음", "링크" not in spec["cta_text"] and not has_english(spec["cta_text"]))
+for cid, cs in spec["charts"].items():
+    L = sr.vlayer(cs, 99.0, [0.0, 2.0, 5.0])
+    box = L.getbbox()
+    check(f"세로 차트 {cid}: 1080×1920·중앙 50% 안", L.size == (1080, 1920) and box and box[1] >= sr.MID[0] and box[3] <= sr.MID[1],
+          str(box))
+L = sr.reframe_layer(ep["charts"]["growth_rates"], 99.0)
+check("16:9 차트 리프레임 중앙 50% 안", L.getbbox()[1] >= sr.MID[0] and L.getbbox()[3] <= sr.MID[1], str(L.getbbox()))
+sb_beats = [dict(b, audio_sec=6.0, sentences=[(0.05, 2.8), (3.0, 5.9)]) for b in spec["beats"]]
+pl = sr.plan(spec, ep, sb_beats)
+check("쇼츠 길이 계산", abs(pl["total"] - sum(b["dur"] for b in sb_beats)) < 0.04, str(pl["total"]))
+check("쇼츠 CTA = 마지막 3초", abs(pl["total"] - pl["cta_start"] - 3.0) < 1e-6)
+check("같은 차트 장면은 한 번만 (큐 이어짐)", pl["segs"][0]["visual"] == "v:versus" and len(pl["segs"][0]["cues"]) == 4,
+      str([s["visual"] for s in pl["segs"]]))
+check("쇼츠 자막 한 줄 12자 이내", all(sr.nchars(l) <= sr.SUB_LINE for t, _, _ in pl["subs"] for l in t.split("\n")))
+check("쇼츠 자막 겹침 없음", all(a[2] <= b[1] for a, b in zip(pl["subs"], pl["subs"][1:])))
+top = sr.top_layer(spec, 1.0)
+check("훅·출처 배지 상단 25% 안", top.getbbox()[3] <= sr.TOP[1], str(top.getbbox()))
+cta = sr.cta_layer(spec["cta_text"], 2.0)
+check("CTA 하단 25% 안", cta.getbbox()[1] >= sr.BOT[0], str(cta.getbbox()))
+check("CTA 👇 두 번만 (멈춤)", sr.cta_layer(spec["cta_text"], 2.0).tobytes() == sr.cta_layer(spec["cta_text"], 2.9).tobytes())
+check("숫자 강조 분할", sr.rich_segments("월급 0.7% 오를 때", {"0.7%": "coral"}) == [("월급 ", "white"), ("0.7%", "coral"), (" 오를 때", "white")])
+auto = sr.auto_spec({**ep, "shorts": None}, json.loads((Path(__file__).resolve().parent / "episodes" / EP / "script.json")
+                                                         .read_text(encoding="utf-8")))
+check("shorts 블록 없을 때 자동 파생", 2 <= len(auto["beats"]) <= 4 and auto["beats"][-1].get("cta"), str(len(auto["beats"])))
+check("쇼츠 파일 이름", sr.prefix_of(EP) == "stats_01")
+
+# 10) 저장된 대본이 있으면 규칙 재검사
 p = Path(__file__).resolve().parent / "episodes" / EP / "script.json"
 if p.exists():
     import json

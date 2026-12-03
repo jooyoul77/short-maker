@@ -12,6 +12,10 @@ episodes/<ep>/script.json    ← 챕터별 장면(beat): {"text": 내레이션, 
         ▼
 output/stats_longform/<ep>/final.mp4 · thumb.png · final.srt · description.txt · report.json
         └→ shorts-queue/rendered/<ep>.mp4 · stats_NN_thumb.png · <ep>.srt · <ep>_description.txt
+        │  shorts_render.py   (longform_render 의 마지막 단계 `shorts` — 매번 자동)
+        ▼
+output/stats_longform/<ep>/shorts/shorts.mp4 · meta.txt · shorts.srt
+        └→ shorts-queue/rendered/stats_NN_shorts.mp4 · stats_NN_shorts_meta.txt · stats_NN_shorts.srt
 ```
 
 ## 실행
@@ -33,6 +37,11 @@ studio\.venv\Scripts\python.exe stats_longform\chart_animator.py --ep stats_01_w
 studio\.venv\Scripts\python.exe stats_longform\longform_render.py --ep stats_01_wealth_gap
 ::    파일럿: 일부 챕터만 (publish 안 함, output\...\partial\)
 studio\.venv\Scripts\python.exe stats_longform\longform_render.py --ep stats_01_wealth_gap --chapters intro,c1
+
+:: 4) 본편 유입용 9:16 쇼츠만 다시 (30~45초, 롱폼 렌더 때는 자동으로 함께 만들어짐)
+studio\.venv\Scripts\python.exe stats_longform\shorts_render.py --ep stats_01_wealth_gap
+::    미리보기 프레임만: --frames 0.5,9,22,38   /  복사 안 함: --no-publish
+::    롱폼 렌더러로 쇼츠만: longform_render.py --ep stats_01_wealth_gap --stages shorts,publish
 
 :: 점검 (네트워크·GPU 불필요)
 studio\.venv\Scripts\python.exe stats_longform\selftest.py
@@ -67,3 +76,23 @@ studio\.venv\Scripts\python.exe stats_longform\selftest.py
 | 썸네일 | 1280×720: 큰 골드 숫자 + 흰 두 줄 + 코랄 태그 |
 
 Gemini TTS 는 무료 한도(모델당 하루 10회)와 요청당 길이 때문에 15분 롱폼에는 쓰지 않는다.
+
+## 9:16 유입 쇼츠 (`shorts_render.py`)
+
+`episode.json` 에 `"shorts"` 블록을 쓴다 (없으면 본편 대본에서 숫자 많은 장면을 자동 선택):
+
+```json
+"shorts": {
+  "title": "월급 0.7% 오를 때 금융자산 8.8%... 12배 격차의 진실",
+  "title_candidates": ["...", "...", "..."],
+  "hook": ["월급 0.7% 오를 때", "금융자산 8.8%↑"], "hook_colors": {"0.7%": "coral"},
+  "source_badge": "국가데이터처", "bg": "b04", "cta_text": "풀영상은 관련 동영상 👇",
+  "charts": {"versus": {"type": "versus", "items": [...], "badge": "12배↑", "badge_cue": 2}, ...},
+  "beats": [{"text": "월급은 1년 새 0.7% 올랐어요. ...", "visual": "v:versus"}, ...,
+            {"text": "... 풀영상에서 숫자로 하나씩 읽어 드릴게요.", "visual": "v:recap", "cta": true}]
+}
+```
+
+- `visual`: `v:<shorts.charts id>` (세로 차트 `versus`·`donut`·`waffle`·`stat`) · `chart:<본편 차트>`(16:9 리프레임) · `stat:<본편 숫자 카드>` · `bg:<배경>`.
+- 같은 `visual` 이 연달아 오면 차트를 다시 그리지 않고 이어 간다. `badge_cue`/`rest_cue` = 그 차트 구간의 몇 번째 문장 시작에 띄울지.
+- 길이는 30~45초에 맞춘다 (대본 약 170~230자). 규칙은 `BRAND_DESIGN_SYSTEM.md` §14.
