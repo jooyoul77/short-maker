@@ -1,22 +1,121 @@
 # Cozy Block Lofi 1호기
 
-LLM 이 마인크래프트에서 아늑한 오두막을 짓고, 로파이 음악을 입혀 롱폼 영상을 만드는 파이프라인.
-서버 본체(`server/`)·월드·`node_modules`·녹화물은 저장소에 없다 (`.gitignore`). 첫 실행 때 자동으로 준비된다.
+LLM이 설계하고 봇이 마인크래프트에서 아늑한 집을 한 블록씩 짓는 장면에, 직접 합성한 로파이 음악을 입혀 롱폼(15~60분) 영상을 만드는 파이프라인.
 
-## 퇴근 후 3단계
-1. `cozy_lofi\start_server.bat` 더블클릭 — 로컬 Paper 서버(`127.0.0.1:25565`, 크리에이티브·평화·밤 고정).
-   `server.jar` 가 없으면 `server\setup_server.py` 가 내려받는다.
-2. 정품 마인크래프트 런처로 멀티플레이 `127.0.0.1:25565` 접속 (`online-mode=false`).
-   채팅에 봇이 건축 후 만드는 `cozy_lofi\camera_shots.txt` 의 `/gamemode spectator` 와 `/tp` 좌표를 입력하고 F1 로 HUD 를 숨긴다.
-3. `cozy_lofi\cozy_session.bat` 더블클릭 — 창 녹화 → 봇이 오두막 건축 → 완성 장면 녹화 → 30분 로파이 합성.
-   결과: `cozy_lofi\output\` (1920x1080 60fps MP4). 옵션 예: `cozy_session.bat --minutes 60 --bot-args "--design 숲속카페 --time 12500"`
+```
+cozy_lofi/
+├─ start_server.bat          ① 로컬 Paper 1.21.11 서버 (처음 실행 시 서버·Java 자동 다운로드)
+├─ cozy_session.bat          ③ 원클릭: 녹화 → 봇 건축 → 완성 장면 → 30분 로파이 영상
+├─ pack_video.py             녹화(gdigrab) / 합성(pack) / 원클릭(session)
+├─ server/setup_server.py    server.jar + 휴대용 JRE 21 + eula·server.properties·ops.json 자동 구성
+├─ bot/
+│  ├─ build_bot.js           건축 봇 (지면은 걸어서, 벽·지붕은 비행, 블록마다 결과 검증)
+│  ├─ design_blueprint.js    LLM 설계 (Ollama 자동 감지 → Gemini 폴백 → 실패 시 cozy_cabin)
+│  ├─ lib/blueprint.js       청사진 스키마 cozy-blueprint/v1 (ops → 블록 목록, 다중 봇 분할)
+│  ├─ lib/llm.js · lib/camera.js
+│  ├─ blueprints/cozy_cabin.json   검증된 기본 오두막 (394블록)
+│  └─ selftest.js            오프라인 테스트
+└─ audio/
+   ├─ make_lofi_bgm.py       로파이 BGM 생성기 (numpy + ffmpeg, 외부 음원 0개)
+   └─ samples/cozy_lofi_3min_seed7.mp3   테스트 샘플 3분
+```
 
-## 구성
-- `bot/` — Mineflayer 건축 봇 (`build_bot.js`, `design_blueprint.js`, 청사진 `blueprints/cozy_cabin.json`, `lib/llm.js`).
-  설계 LLM 은 로컬 Ollama 우선, 없으면 `.env` 의 `GEMINI_API_KEY` 로 대체. `node selftest.js` 로 점검.
-- `audio/make_lofi_bgm.py` — 15~30분 끊김 없는 로파이 BGM 생성 (저작권 걱정 없는 합성음).
-- `pack_video.py` — `record` / `pack` / `session` 세 모드.
+---
 
-## 문제 해결
-- 서버가 안 뜨면 Java 17+ 확인, `server\logs\latest.log` 확인.
-- 봇이 접속 못 하면 서버가 켜져 있는지, `online-mode=false` 인지 확인.
+## 퇴근 후 3단계 (주열님용)
+
+### 1. 서버 켜기
+`cozy_lofi\start_server.bat` 더블클릭 → 검은 창에 `Done (…s)!` 이 뜨면 준비 완료. 이 창은 녹화가 끝날 때까지 켜 두세요.
+
+> **처음 한 번만:** 서버 창에 `op 내마크닉네임` 입력 후 엔터 (`/tp`·관전 모드 명령을 쓰려면 OP 권한이 필요합니다).
+
+### 2. 정품 런처로 접속하고 카메라 잡기
+1. 마인크래프트 런처 → **설치 설정 → 새 설치 → 버전 `1.21.11`** 선택 → 플레이
+2. 멀티플레이 → 직접 연결 → `127.0.0.1:25565`
+3. 채팅(T)에 차례대로 입력:
+   ```
+   /gamemode spectator
+   /tp @s 22.1 -45.3 -9.9 135 22.7
+   ```
+   두 번째 줄은 `cozy_lofi\camera_shots.txt` 의 **hero_se(남동 45°)** 좌표입니다. 다른 각도 4개도 그 파일에 있습니다.
+4. **F1** 로 HUD를 숨기고, 창 모드 그대로 1920×1080 크기로 둡니다 (아래 "녹화 팁" 참고).
+
+### 3. 녹화 시작
+`cozy_lofi\cozy_session.bat` 더블클릭. 나머지는 자동입니다.
+- 마인크래프트 창 녹화 시작 → 봇 접속 → 부지를 비우고 오두막을 새로 지음 (약 2~3분, 블록마다 검증)
+- 완공 후 150초 동안 완성된 집을 더 녹화 → 봇은 하늘로 날아가 퇴장
+- 건축 구간은 6배속 타임랩스, 완성 장면은 30분까지 반복, 30분짜리 로파이를 새로 만들어 합성
+- 결과: `cozy_lofi\output\cozy_lofi_날짜.mp4` (1920×1080 60fps) + 유튜브 챕터가 들어간 `.description.txt`
+
+옵션 예시:
+```bat
+cozy_session.bat --minutes 60
+cozy_session.bat --bot-args "--time 12500"                 :: 해질녘
+cozy_session.bat --bot-args "--design 작은숲속카페"          :: LLM이 새로 설계한 건물
+cozy_session.bat --game-audio 0.25                          :: (OBS처럼 소리가 있는 녹화일 때) 게임 소리 섞기
+```
+
+---
+
+## 개별 도구
+
+### 서버
+- `python server\setup_server.py [마크닉네임]` — 다시 구성. 닉네임을 주면 ops.json 에 미리 OP 등록 (서버 재시작 후 적용).
+- 설정: `online-mode=false`(봇 접속용, `127.0.0.1` 에만 열림), `gamemode=creative`, `difficulty=peaceful`, 평지(meadow 바이옴), `spawn-protection=0`.
+- 시간·날씨는 봇이 접속할 때 고정합니다: `advance_time false`, `time set 15000`, `advance_weather false`, `spawn_mobs false`, `log_admin_commands false` (봇의 명령이 녹화 화면 채팅에 뜨지 않게). 1.21.11 부터 게임룰 이름이 snake_case 로 바뀌었고, 봇은 버전에 따라 알아서 고릅니다.
+
+### 건축 봇 (`cd bot`)
+| 명령 | 설명 |
+|---|---|
+| `node build_bot.js` | 기본 오두막 건축 (이미 있는 블록은 건너뜀 → 중단 후 이어 짓기 가능) |
+| `node build_bot.js --clear --delay 300` | 부지를 비우고 느긋하게 새로 짓기 (영상용) |
+| `node build_bot.js --design "cozy greenhouse"` | LLM 설계 → 검증 → 건축 |
+| `node build_bot.js --bots 3` | 봇 3대가 층마다 구역을 나눠 협동 건축 |
+| `node build_bot.js --wait-for-viewer` | 녹화자가 접속할 때까지 기다렸다가 15초 뒤 시작 |
+| `node build_bot.js --mood-only` / `--camera-only` / `--clear-only` | 분위기만 적용 / 카메라 좌표만 출력 / 부지만 비우기 |
+| `node build_bot.js --time 12500` | 시간 지정 (15000 밤 · 12500 해질녘 · 23000 새벽) |
+
+- 위치: 청사진 이름별로 `logs/sites.json` 에 저장됩니다. 같은 건물은 같은 자리에, 새 건물은 겹치지 않게 옆 부지에 짓습니다 (`--origin x,y,z` / `--new-origin`).
+- 설치 방식: 상태값이 없는 단순 블록은 봇이 손으로 직접 설치하고, 방향·연결 상태가 필요한 블록(계단·통나무 축·문·유리판·랜턴)과 실패한 블록은 `/setblock` 으로 놓습니다. 매 블록 놓은 뒤 결과를 확인하고, 끝나면 전체를 다시 대조합니다.
+- 로그: `logs/build_*.log`, 블록별 이동/설치 시간은 `set COZY_DEBUG=1` 후 실행하면 남습니다.
+
+### LLM 설계 (`node design_blueprint.js --theme "..."`)
+1순위 로컬 Ollama(`127.0.0.1:11434`)에서 설치된 모델을 자동으로 고릅니다 (qwen2.5 → qwen3.5 → … 순서, `COZY_OLLAMA_MODEL` 로 지정 가능). 꺼져 있으면 `GEMINI_API_KEY`(cozy_lofi/.env → studio/.env 순서로 찾음)로 Gemini를 씁니다. 결과는 블록 이름·상태·크기를 검증하고, 틀리면 오류를 알려 주며 최대 3회 다시 요청합니다. 그래도 안 되면 cozy_cabin 을 씁니다.
+검증 결과: qwen3.5:9b 가 숲속 카페(502블록)를 1회 만에 통과했고(92초), 실제 건축 후 502/502 일치했습니다.
+
+**청사진 스키마 `cozy-blueprint/v1`** — 상대좌표, y=0 = 잔디 위 첫 층, +z = 남쪽(정면). 뒤에 나온 op 가 같은 칸을 덮어씁니다.
+```json
+{"op":"fill","from":[0,0,0],"to":[8,0,6],"block":"cobblestone"}
+{"op":"walls","from":[0,1,0],"to":[8,3,6],"block":"spruce_planks"}
+{"op":"blocks","at":[[2,2,0],[4,2,0]],"block":"glass_pane"}
+{"op":"gable_roof","from":[-1,5,-1],"to":[9,5,7],"axis":"x","block":"dark_oak_stairs","ridge":"dark_oak_slab[type=bottom]","gable_fill":"spruce_planks"}
+```
+새 테마(카페·온실 등)는 JSON 만 추가하면 되고, 새 모양(원형 탑 등)이 필요하면 `lib/blueprint.js` 의 `OPS` 에 함수 하나를 더하면 됩니다. 유리판·울타리 연결 상태는 컴파일러가 자동으로 계산합니다.
+
+### 로파이 BGM (`audio\make_lofi_bgm.py`, studio venv 의 python 사용)
+```bat
+..\studio\.venv\Scripts\python.exe audio\make_lofi_bgm.py --minutes 30 --seed 7
+   --rain 1.2 --fire 0.8 --vinyl 1.0 --no-drums --bpm 70 --lufs -16 --wav
+```
+- 샘플·사운드폰트 없이 전부 코드로 합성합니다 (FM 로즈 피아노 재즈 코드 + 베이스 + 붐뱁 드럼 + 멜로디 + 빗소리·모닥불·LP 노이즈) → 저작권 걱정이 없습니다.
+- 2~3분마다 조성·코드 진행·리듬이 바뀌고, 챕터 목록 `.chapters.txt` 가 같이 나옵니다.
+- 끊김 없는 루프: 마지막 구간의 잔향을 파일 맨 앞에 감아 넣고, 마스터 필터는 곡 끝 3초로 미리 데워서 끝→처음 이음매에 클릭 잡음이 없습니다 (이음매 점프 0.035 < 곡 내부 99퍼센타일 0.050).
+- 속도: 3분 ≈ 20초, 15분 ≈ 2분, 30분 ≈ 4분 (RTX 불필요, CPU만 사용). −16 LUFS로 정규화합니다.
+- MusicGen 같은 AI 음악 모델은 현재 venv 에 torch 가 없어 넣지 않았습니다.
+
+### 영상 (`pack_video.py`)
+```bat
+python pack_video.py record                                  :: Minecraft 창 자동 탐지, q 로 종료
+python pack_video.py pack --intro recordings\build.mkv --intro-speed 6 --main recordings\idle.mkv --minutes 30
+python pack_video.py pack --main obs.mp4 --audio audio\out\cozy_lofi_30min_seed7.mp3 --game-audio 0.25
+```
+NVENC(RTX)가 있으면 자동으로 쓰고, 없으면 libx264 로 인코딩합니다. 출력은 1920×1080 60fps H.264 + AAC 192k, 앞뒤 페이드가 들어갑니다.
+
+---
+
+## 녹화 팁 / 문제 해결
+- **gdigrab 은 창 모드에서만 확실히 잡힙니다.** 전체화면(F11)에서 검은 화면이 나오면 창 모드로 바꾸거나 OBS(게임 캡처)로 녹화한 뒤 `pack --main 녹화.mp4` 를 쓰세요.
+- 셰이더(선택): Fabric + Iris + Complementary Reimagined 를 쓰면 랜턴·모닥불 빛이 훨씬 아늑해집니다. 바닐라로도 동작합니다.
+- 오프라인 모드 서버라서 정품 계정 스킨이 기본 스킨으로 보일 수 있습니다 (관전 모드 녹화에는 영향 없음).
+- 봇이 "킥"되거나 접속이 안 되면: 서버 창이 켜져 있는지, 버전이 1.21.11 인지 확인하세요.
+- 테스트: `cd bot && node selftest.js` (서버·LLM 불필요)
