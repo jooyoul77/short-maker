@@ -50,7 +50,7 @@ cozy_lofi/
 옵션 예시:
 ```bat
 cozy_session.bat --minutes 60
-cozy_session.bat --bot-args "--time 12500"                 :: 해질녘
+cozy_session.bat --bot-args "--mood night_lantern"         :: 초저녁 랜턴 (sunset_cozy 기본 · rainy_lofi 비)
 cozy_session.bat --bot-args "--design 작은숲속카페"          :: LLM이 새로 설계한 건물
 cozy_session.bat --game-audio 0.25                          :: (OBS처럼 소리가 있는 녹화일 때) 게임 소리 섞기
 ```
@@ -62,7 +62,7 @@ cozy_session.bat --game-audio 0.25                          :: (OBS처럼 소리
 ### 서버
 - `python server\setup_server.py [마크닉네임]` — 다시 구성. 닉네임을 주면 ops.json 에 미리 OP 등록 (서버 재시작 후 적용).
 - 설정: `online-mode=false`(봇 접속용, `127.0.0.1` 에만 열림), `gamemode=creative`, `difficulty=peaceful`, 평지(meadow 바이옴), `spawn-protection=0`.
-- 시간·날씨는 봇이 접속할 때 고정합니다: `advance_time false`, `time set 15000`, `advance_weather false`, `spawn_mobs false`, `log_admin_commands false` (봇의 명령이 녹화 화면 채팅에 뜨지 않게). 1.21.11 부터 게임룰 이름이 snake_case 로 바뀌었고, 봇은 버전에 따라 알아서 고릅니다.
+- 시간·날씨는 봇이 접속할 때 `--mood` 대로 고정합니다(`bot/lib/mood.js`): `advance_time false`, `time set 12500/14000/13000`, `advance_weather false`, `spawn_mobs false`, `log_admin_commands false` (봇의 명령이 녹화 화면 채팅에 뜨지 않게). 1.21.11 부터 게임룰 이름이 snake_case 로 바뀌었고, 봇은 버전에 따라 알아서 고릅니다.
 
 ### 건축 봇 (`cd bot`)
 | 명령 | 설명 |
@@ -73,7 +73,11 @@ cozy_session.bat --game-audio 0.25                          :: (OBS처럼 소리
 | `node build_bot.js --bots 3` | 봇 3대가 층마다 구역을 나눠 협동 건축 |
 | `node build_bot.js --wait-for-viewer` | 녹화자가 접속할 때까지 기다렸다가 15초 뒤 시작 |
 | `node build_bot.js --mood-only` / `--camera-only` / `--clear-only` | 분위기만 적용 / 카메라 좌표만 출력 / 부지만 비우기 |
-| `node build_bot.js --time 12500` | 시간 지정 (15000 밤 · 12500 해질녘 · 23000 새벽) |
+| `node build_bot.js --mood sunset_cozy` | 분위기: `sunset_cozy`(기본, 12500 노을) · `night_lantern`(14000 초저녁) · `rainy_lofi`(13000 + 비). 화별 무드는 `run_episodes.py` |
+| `node build_bot.js --time 15000` | 무드의 시간만 덮어쓰기 (15000 밤 · 23000 새벽) |
+| `node build_bot.js --decorate-only` / `--no-surroundings` / `--redecorate` | 조경만 적용 / 조경 없이 건축 / 이미 꾸민 부지에 한 번 더 |
+
+- 주변 조경(`bot/lib/surroundings.js`, 기본 on): 건축 전에 건물 바깥 3~24칸에 참나무·자작나무(8칸 밖), 풀·고사리·꽃, 이끼 낀 조약돌·자갈 오솔길(정면에서 출발), 울타리+랜턴 가로등, 연못(수련잎·사탕수수)을 놓습니다. 건물+여유 2칸·이웃 부지는 건드리지 않고, 메인 카메라 시선 통로에는 나무를 두지 않습니다. 같은 건물은 항상 같은 조경(시드 = 청사진 이름), 부지당 1회(`sites.json` 의 `decor`). 조경을 켜면 새 부지는 이웃 조경 반경(27칸) 밖에 잡힙니다.
 
 - 위치: 청사진 이름별로 `logs/sites.json` 에 저장됩니다. 같은 건물은 같은 자리에, 새 건물은 겹치지 않게 옆 부지에 짓습니다 (`--origin x,y,z` / `--new-origin`).
 - 설치 방식: 상태값이 없는 단순 블록은 봇이 손으로 직접 설치하고, 방향·연결 상태가 필요한 블록(계단·통나무 축·문·유리판·랜턴)과 실패한 블록은 `/setblock` 으로 놓습니다. 매 블록 놓은 뒤 결과를 확인하고, 끝나면 전체를 다시 대조합니다.

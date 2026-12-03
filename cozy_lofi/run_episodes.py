@@ -21,16 +21,17 @@ PY = sys.executable
 VIEWER = "DaniClover10"
 REPORT = Path(r"G:\내 드라이브\shorts-queue\rendered\cozy_lofi_ep1_3_report.json")
 
+# mood: build_bot.js --mood (bot/lib/mood.js) — 화마다 다른 빛·날씨. 주변 조경은 build_bot 기본값(on)
 EPISODES = [
-    {"ep": 1, "slug": "ep01_cabin_60min", "title": "1화 정착 — 작은 나무 오두막에서 듣는 로파이",
-     "bot": f"--time 15000 --viewer {VIEWER} --wait-for-viewer",
+    {"ep": 1, "slug": "ep01_cabin_60min", "title": "1화 정착 — 작은 나무 오두막에서 듣는 로파이", "mood": "sunset_cozy",
+     "bot": f"--mood sunset_cozy --viewer {VIEWER} --wait-for-viewer",
      "bgm": ["--seed", "101", "--rain", "1.2", "--fire", "0.8", "--vinyl", "1.0", "--bpm", "70"]},
-    {"ep": 2, "slug": "ep02_cafe_60min", "title": "2화 오픈 — 숲속 노천 카페에서 듣는 로파이",
-     "bot": f'--new-origin --time 12500 --viewer {VIEWER} --wait-for-viewer --design "cozy forest outdoor cafe with wooden counter, '
+    {"ep": 2, "slug": "ep02_cafe_60min", "title": "2화 오픈 — 숲속 노천 카페에서 듣는 로파이", "mood": "night_lantern",
+     "bot": f'--new-origin --mood night_lantern --viewer {VIEWER} --wait-for-viewer --design "cozy forest outdoor cafe with wooden counter, '
             'lantern lights, terrace tables, warm oak and spruce"',
      "bgm": ["--seed", "202", "--rain", "0.3", "--fire", "0.4", "--vinyl", "0.9", "--bpm", "76"]},
-    {"ep": 3, "slug": "ep03_greenhouse_60min", "title": "3화 가꿈 — 유리 온실과 텃밭에서 듣는 로파이",
-     "bot": f'--new-origin --time 15000 --viewer {VIEWER} --wait-for-viewer --design "cozy glass greenhouse with flower beds, '
+    {"ep": 3, "slug": "ep03_greenhouse_60min", "title": "3화 가꿈 — 유리 온실과 텃밭에서 듣는 로파이", "mood": "rainy_lofi",
+     "bot": f'--new-origin --mood rainy_lofi --viewer {VIEWER} --wait-for-viewer --design "cozy glass greenhouse with flower beds, '
             'garden path, hanging lanterns, spruce frame"',
      "bgm": ["--seed", "303", "--rain", "1.4", "--fire", "0.2", "--vinyl", "1.0", "--no-drums", "--bpm", "66"]},
 ]
@@ -50,7 +51,7 @@ def duration(path: Path) -> float | None:
 
 
 def run_episode(e: dict, minutes: float, skip_bgm: bool) -> dict:
-    res: dict = {"episode": e["ep"], "slug": e["slug"], "title": e["title"], "errors": []}
+    res: dict = {"episode": e["ep"], "slug": e["slug"], "title": e["title"], "mood": e["mood"], "errors": []}
     mp3 = HERE / "audio" / "out" / f"{e['slug']}.mp3"
     if not (skip_bgm and mp3.exists()):
         log(f"{e['ep']}화 BGM 생성 → {mp3.name}")

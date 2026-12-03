@@ -5,7 +5,10 @@
 //   node build_bot.js --design "작은 숲속 카페"           LLM(Ollama→Gemini) 설계 후 건축
 //   node build_bot.js --blueprint blueprints/x.json --bots 2 --delay 250 --clear --wait-for-viewer
 //   node build_bot.js --viewer DaniClover10 --wait-for-viewer   녹화자를 관전 모드로 새 건물 정면 대각선에 자동 /tp
-//   node build_bot.js --mood-only                      밤·날씨 고정 규칙만 적용하고 종료
+//   node build_bot.js --mood night_lantern              분위기: sunset_cozy(기본) | night_lantern | rainy_lofi
+//   node build_bot.js --mood-only                      시간대·날씨 고정 규칙만 적용하고 종료
+//   node build_bot.js --decorate-only                  건물은 그대로 두고 주변 조경(나무·꽃·오솔길·가로등·연못)만 적용
+//   node build_bot.js --no-surroundings                 조경 없이 건축만 (기본은 건축 전에 조경)
 //   node build_bot.js --camera-only                     마지막 건물의 카메라 /tp 좌표만 다시 출력
 //
 // 이동: 지면층(y<=0)은 pathfinder 로 걸어가고, 벽·지붕은 크리에이티브 비행.
@@ -20,6 +23,8 @@ const { pathfinder, Movements, goals } = require('mineflayer-pathfinder')
 const { Vec3 } = require('vec3')
 const { compile, orderForBuild, partition } = require('./lib/blueprint')
 const camera = require('./lib/camera')
+const { planSurroundings, KEEP_OUT, RING } = require('./lib/surroundings')
+const { MOODS, DEFAULT_MOOD, moodCommands } = require('./lib/mood')
 
 // ---------- 인자 ----------
 const argv = process.argv.slice(2)
@@ -34,7 +39,11 @@ const CFG = {
   bots: Math.max(1, Math.min(4, Number(opt('bots', 1)))),
   delay: Number(opt('delay', 120)), // 블록 사이 대기(ms). 영상용으로 느리게: 300~600
   mode: opt('mode', 'auto'), // auto | setblock | real
-  time: Number(opt('time', 15000)), // 15000 밤 · 12500 해질녘 · 23000 새벽
+  mood: opt('mood', DEFAULT_MOOD), // sunset_cozy · night_lantern · rainy_lofi
+  time: opt('time', null) === null ? null : Number(opt('time')), // 주면 무드의 시간을 덮어씀 (15000 밤 · 23000 새벽)
+  surroundings: !flag('no-surroundings'),
+  decorateOnly: flag('decorate-only'),
+  redecorate: flag('redecorate'), // 이미 꾸민 부지에 한 번 더 (기본은 부지당 1회)
   blueprint: opt('blueprint', path.join(__dirname, 'blueprints', 'cozy_cabin.json')),
   design: opt('design', null),
   origin: opt('origin', null),
@@ -60,21 +69,44 @@ function log (...a) {
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
-// ---------- 분위기 규칙 (1.21.11 은 게임룰 이름이 snake_case 로 바뀜 → 신·구 이름 모두 시도) ----------
-const MOOD = [
-  ['advance_time', 'doDaylightCycle', 'false'],
-  ['advance_weather', 'doWeatherCycle', 'false'],
-  ['spawn_mobs', 'doMobSpawning', 'false'],
-  ['log_admin_commands', 'logAdminCommands', 'false'], // 봇의 /setblock 이 녹화 화면 채팅에 안 뜨게
-  ['show_advancement_messages', 'announceAdvancements', 'false']
-]
-
+// ---------- 분위기: 시간대·날씨 (lib/mood.js) ----------
 async function applyMood (bot) {
   const modern = bot.registry.version['>=']('1.21.11') // 1.21.11 부터 snake_case 게임룰
-  for (const [m, legacy, value] of MOOD) { bot.chat(`/gamerule ${modern ? m : legacy} ${value}`); await sleep(150) }
-  bot.chat(`/time set ${CFG.time}`); await sleep(150)
-  bot.chat('/weather clear 1000000'); await sleep(150)
-  log(`[mood] time ${CFG.time}·시간정지·맑음 고정 적용`)
+  for (const c of moodCommands(CFG.mood, { modern, time: CFG.time })) { bot.chat(c); await sleep(150) }
+  const m = MOODS[CFG.mood]
+  log(`[mood] ${CFG.mood} (${m.label}) — time ${CFG.time ?? m.time}·날씨 ${m.weather}·시간/날씨 순환 정지`)
+}
+
+// ---------- 주변 조경 (lib/surroundings.js) ----------
+// 지면이 잔디이고 바로 위가 비어 있는 칸만 꾸민다 (청크가 아직 안 보이면 평지로 가정)
+function freeColumn (bot, groundY) {
+  return (x, z) => {
+    const g = bot.blockAt(new Vec3(x, groundY, z)); const up = bot.blockAt(new Vec3(x, groundY + 1, z))
+    if (!g || !up) return true
+    return g.name === 'grass_block' && up.name === 'air'
+  }
+}
+
+async function decorateSurroundings (bot, name, origin, box, bp) {
+  const others = Object.entries(readSites()).filter(([n]) => n !== name).map(([, s]) => s.box).filter(Boolean)
+  const focus = bp.camera && bp.camera.focus ? bp.camera.focus.map((v, i) => v + origin[i]) : null
+  const groundY = origin[1] - 1
+  const plan = planSurroundings({
+    box, groundY, front: bp.front || 'south', seed: name, camera: camera.shots(box, focus, bp.front || 'south'),
+    avoid: others, isFree: freeColumn(bot, groundY)
+  })
+  const count = plan.items.reduce((m, i) => { const k = i.kind.startsWith('tree') ? 'tree' : i.kind; m[k] = (m[k] || 0) + 1; return m }, {})
+  log(`[decor] 조경 ${plan.cmds.length}개 명령 — ${Object.entries(count).map(([k, v]) => `${k} ${v}`).join(', ')} (건물+${KEEP_OUT}칸 제외, 반경 ${RING.max})`)
+  // 조경 범위 청크 로딩: 부지 중심 위 하늘에서 잠깐 대기
+  const cx = Math.round((box.min[0] + box.max[0]) / 2); const cz = Math.round((box.min[2] + box.max[2]) / 2)
+  bot.chat(`/tp ${bot.username} ${cx} ${box.max[1] + 6} ${cz}`); await sleep(1500)
+  await bot.waitForChunksToLoad()
+  for (const c of plan.cmds) { bot.chat(c); await sleep(60) }
+  await sleep(500)
+  const sites = readSites()
+  if (sites[name]) { sites[name].decor = { box: plan.decorBox, items: count, at: new Date().toISOString() }; fs.writeFileSync(SITES_FILE, JSON.stringify(sites, null, 2)) }
+  log('[decor] 주변 조경 완료')
+  return plan
 }
 
 // ---------- 봇 생성 ----------
@@ -130,17 +162,21 @@ function resolveOrigin (bot, name, bounds) {
   // 월드 스폰 기준 (봇의 마지막 로그아웃 위치가 아니라)
   const p = (bot.spawnPoint || bot.entity.position).floored()
   let gx = p.x - 4; const gz = p.z - 24 // 스폰 북쪽에 짓고 정면(남)이 스폰을 바라보게
-  // 다른 건물과 겹치면 동쪽으로 한 칸씩 이동
+  // 다른 건물과 겹치면 동쪽으로 한 칸씩 이동. 조경을 하면 이웃 조경 반경(나무 24칸) 밖에 새 부지를 잡는다
+  // → 새 건물 자리에 이전 화의 나무가 서 있는 일이 없다.
+  const gap = CFG.surroundings ? RING.max + KEEP_OUT + 1 : 3
   const others = Object.entries(sites).filter(([n]) => n !== name).map(([, s]) => s.box)
-  const overlaps = x => others.some(b => b && x + bounds.min[0] - 3 <= b.max[0] && x + bounds.max[0] + 3 >= b.min[0] &&
-    gz + bounds.min[2] - 3 <= b.max[2] && gz + bounds.max[2] + 3 >= b.min[2])
+  const overlaps = x => others.some(b => b && x + bounds.min[0] - gap <= b.max[0] && x + bounds.max[0] + gap >= b.min[0] &&
+    gz + bounds.min[2] - gap <= b.max[2] && gz + bounds.max[2] + gap >= b.min[2])
   while (overlaps(gx)) gx += 1
   return [gx, groundY(bot, gx + 4, gz + 3, p.y + 5) + 1, gz]
 }
 
 function saveSite (name, origin, box) {
   const sites = readSites()
-  sites[name] = { origin, box, at: new Date().toISOString() }
+  const prev = sites[name]
+  const same = prev && JSON.stringify(prev.origin) === JSON.stringify(origin)
+  sites[name] = { origin, box, at: new Date().toISOString(), ...(same && prev.decor ? { decor: prev.decor } : {}) }
   fs.writeFileSync(SITES_FILE, JSON.stringify(sites, null, 2))
 }
 
@@ -320,7 +356,8 @@ async function main () {
     console.log(writeCamera(s).text)
     return
   }
-  log(`[start] ${CFG.host}:${CFG.port} v${CFG.version} 봇 ${CFG.bots}대, mode=${CFG.mode}, delay=${CFG.delay}ms`)
+  if (!MOODS[CFG.mood]) throw new Error(`알 수 없는 --mood ${CFG.mood} (가능: ${Object.keys(MOODS).join(', ')})`)
+  log(`[start] ${CFG.host}:${CFG.port} v${CFG.version} 봇 ${CFG.bots}대, mode=${CFG.mode}, delay=${CFG.delay}ms, mood=${CFG.mood}, 조경=${CFG.surroundings ? 'on' : 'off'}`)
   const bots = []
   for (let i = 0; i < CFG.bots; i++) {
     bots.push(await makeBot(i === 0 ? CFG.name : `${CFG.name}${i + 1}`))
@@ -353,6 +390,16 @@ async function main () {
     lead.chat(`/fill ${x0} ${origin[1] - 1} ${z0} ${x1} ${origin[1] - 1} ${z1} grass_block`); await sleep(800)
     log('[clear] 건축 부지 비움')
     if (CFG.clearOnly) { bots.forEach(b => b.quit()); return finish() }
+  }
+
+  // 주변 조경: 녹화 시작 전에 끝내서 첫 화면부터 숲속 마을이 보이게
+  if (CFG.surroundings || CFG.decorateOnly) {
+    const done = (readSites()[bp.name] || {}).decor
+    if (done && !CFG.redecorate) log(`[decor] 이미 조경된 부지 (${done.at}) — 건너뜀 (다시: --redecorate)`)
+    else await decorateSurroundings(lead, bp.name, origin, box, bp)
+    if (CFG.decorateOnly) { bots.forEach(b => b.quit()); return finish() }
+    for (const b of bots) b.chat(`/tp ${b.username} ${origin[0] + 4} ${origin[1]} ${origin[2] + bounds.max[2] + 3}`)
+    await sleep(1000)
   }
 
   // 부지가 정해졌으니 카메라부터 계산 (녹화자 자동 이동에 shots[0] = hero_se 사용)
