@@ -745,6 +745,12 @@ def main(argv=None) -> int:
     if not a.once and not a.git_dry_run and not acquire_lock():
         print("이미 워커가 실행 중입니다 (output/worker/worker.lock). 종료합니다.")
         return 3
+    if not a.once and not a.git_dry_run:   # stop_worker.ps1 이 CommandLine 을 못 읽는 프로세스도 PID 로 정지할 수 있게 기록
+        try:
+            LOG_DIR.mkdir(parents=True, exist_ok=True)
+            (LOG_DIR / "worker.pid").write_text(str(os.getpid()), encoding="ascii")
+        except OSError:
+            pass
     q = find_queue(a.queue)
     use_git = not a.no_git_queue
     if a.git_dry_run:
