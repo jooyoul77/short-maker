@@ -1,4 +1,4 @@
-"""나레이션 생성 — edge-tts (스펙 §5-4).
+"""나레이션 생성 — Gemini TTS(1순위, 영상당 요청 1회) / edge-tts(폴백) (스펙 §5-4).
 
 - 씬별 mp3 -> 즉시 48kHz 스테레오 wav 변환 (합성·정렬은 wav만 쓴다)
 - 실패 시 2초 간격 3회 재시도, 그래도 실패하면 그 문장을 명시하고 예외 (조용히 넘어가지 않는다)
@@ -167,13 +167,17 @@ def run(kit: str, voice: str | None = None, rate: str | None = None,
     others = {n.get("engine") for n in project["narration"] if n not in targets and n.get("audio")}
     if scene_ids and others == {"edge"}:
         engine = "edge"           # 일부 씬만 다시 만들 때는 나머지 씬과 같은 엔진(목소리)을 쓴다
+    gemini_model, fallback = None, None
     if engine == "gemini" and voice is None:
         try:
-            _gemini_all(kp, targets, nar, sr, log)
+            gemini_model = _gemini_all(kp, targets, nar, sr, log)
         except Exception as e:
-            log(f"  [tts] Gemini TTS 실패 -> edge-tts 로 전체 폴백: {str(e).splitlines()[0][:160]}")
+            fallback = str(e).splitlines()[0][:300]
+            log(f"  [tts] Gemini TTS 실패 -> edge-tts 로 전체 폴백: {fallback[:160]}")
             engine = "edge"
     else:
+        if engine == "gemini" and voice is not None:
+            fallback = "--voice 지정(edge 목소리) -> edge-tts"
         engine = "edge"
     if engine == "edge":
         for n in targets:
@@ -201,9 +205,13 @@ def run(kit: str, voice: str | None = None, rate: str | None = None,
         raise TTSError("나레이션 반영 후 project.json 검증 실패:\n" + "\n".join(errs))
     assemble_narration(kit, project)
     secs = time.time() - t0
-    proj.record_report(kit, "tts", secs, scenes=n_ok, narration_seconds=project["meta"]["duration"], engine=engine)
+    extra = {"gemini_model": gemini_model} if gemini_model else {}
+    if fallback:
+        extra["fallback_reason"] = fallback      # Phase 24: 왜 edge 로 갔는지 리포트에 남긴다 (키 원문은 없음)
+    proj.record_report(kit, "tts", secs, scenes=n_ok, narration_seconds=project["meta"]["duration"], engine=engine,
+                       requested=str(nar.get("engine", "edge")).lower(), **extra)
     return {"scenes": n_ok, "duration": project["meta"]["duration"], "warnings": warns, "seconds": secs,
-            "engine": engine}
+            "engine": engine, **extra}
 
 
 def _edge_scene(kp: KitPaths, n: dict, sr: int, log) -> Path:
@@ -229,21 +237,32 @@ def _edge_scene(kp: KitPaths, n: dict, sr: int, log) -> Path:
     return final_wav
 
 
-def _gemini_all(kp: KitPaths, targets: list[dict], nar: dict, sr: int, log) -> None:
-    """한 영상 = 한 모델 (씬마다 모델이 바뀌면 음색이 섞인다). 모델 하나로 모든 씬을 임시 파일에 합성해 보고,
-    중간에 실패(한도 초과 등)하면 다음 모델로 처음부터. 전부 성공했을 때만 씬 wav 를 교체한다."""
+def _gemini_all(kp: KitPaths, targets: list[dict], nar: dict, sr: int, log) -> str:
+    """한 영상 = 한 모델 (씬마다 모델이 바뀌면 음색이 섞인다).
+
+    Phase 24: 씬마다 요청하면 무료 한도(모델당 하루 10회)를 씬 11개짜리 영상 하나가 다 써 버린다(chopper_v2 폴백 원인).
+    -> 모델당 '요청 1회'로 전체 대본을 합성하고 gemini_tts.split_pcm 으로 씬 경계에서 자른다.
+    오늘 하루 한도가 끝난 모델(studio/state/gemini_quota.json)은 요청하지 않는다. 전부 성공했을 때만 씬 wav 를 교체한다.
+    성공한 모델 이름을 돌려준다."""
     from studio.pipeline import gemini_tts
     order = [m.strip() for m in str(nar.get("gemini_model") or "").split(",") if m.strip()] or gemini_tts.models()
+    order, skipped = gemini_tts.available_models(order)
     errors: list[str] = []
+    if skipped:
+        log(f"  [tts] 오늘 무료 한도가 끝난 모델 건너뜀: {', '.join(skipped)}")
+        errors += [f"{m}: 하루 한도 소진(기록됨)" for m in skipped]
+    texts = [n["text"] for n in targets]
     for model in order:
         staged: list[tuple[Path, Path]] = []
         try:
-            for n in targets:
+            parts, used = gemini_tts.synth_script(texts, voice=nar.get("gemini_voice"), style=nar.get("gemini_style"),
+                                                   model=model)
+            log(f"  [tts] gemini {used}: 요청 1회로 {len(targets)}씬 합성 -> 씬 경계에서 자름")
+            for n, pcm in zip(targets, parts):
                 raw = kp.tts / f"{n['id']}.gemini.raw.wav"
                 tmp = kp.tts / f"{n['id']}.gemini.wav"
-                gemini_tts.synth(n["text"], raw, voice=nar.get("gemini_voice"), style=nar.get("gemini_style"),
-                                 model_list=[model])
-                log(f"  [tts] {n['id']} (gemini {model}): {n['text']}")
+                gemini_tts.write_pcm(raw, pcm)
+                log(f"  [tts] {n['id']} (gemini {used}, {len(pcm) / (gemini_tts.SAMPLE_RATE * 2):.2f}s): {n['text']}")
                 mp3_to_wav(raw, tmp, sr)
                 raw.unlink(missing_ok=True)
                 tempo = float(nar.get("gemini_tempo", 1.0) or 1.0)
@@ -253,7 +272,7 @@ def _gemini_all(kp: KitPaths, targets: list[dict], nar: dict, sr: int, log) -> N
                     os.replace(t2, tmp)
                 staged.append((tmp, kp.narration_scene_wav(n["id"])))
         except Exception as e:
-            errors.append(str(e).splitlines()[-1][:160])
+            errors.append(str(e).splitlines()[-1][:200])
             log(f"  [tts] {model} 로 전체 합성 실패 -> 다음 모델: {errors[-1]}")
             for tmp, _ in staged:
                 tmp.unlink(missing_ok=True)
@@ -262,7 +281,7 @@ def _gemini_all(kp: KitPaths, targets: list[dict], nar: dict, sr: int, log) -> N
             continue
         for tmp, final in staged:
             os.replace(tmp, final)
-        return
+        return used
     raise gemini_tts.GeminiTTSError("모든 Gemini 모델 실패: " + " | ".join(errors))
 
 

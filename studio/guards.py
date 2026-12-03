@@ -122,6 +122,9 @@ def is_product(o: dict, genre: dict | None = None) -> bool:
     return o.get("template") == "product_short" or fam == "product"
 
 
+BA_HINT_WORDS = ("다져", "다지기", "다집", "거품", "기름때", "얼룩", "찌든", "익어", "끓여", "말끔")
+
+
 def apply_order_guards(o: dict) -> dict:
     """장르 기본값 적용 → 제품 chain 가드 → 링크 경고. 새 dict 를 돌려주며 경고는 o['_warnings'] 에 담는다.
     장르/force_chain 이 없는 기존(3호기·4호기) 주문은 chain 가드 외에는 바뀌지 않는다."""
@@ -152,5 +155,10 @@ def apply_order_guards(o: dict) -> dict:
         warns.append("제목 자동 선택: " + " / ".join(f"{c}({s:g})" for s, c in scored) + f" -> {best}")
     beats = o.get("beats") if isinstance(o.get("beats"), dict) else {}
     warns += script_warnings(o.get("narration"), o.get("title"), *beats.values())
+    # Phase 24: 기계 작동·조리 변화·세척 결과 문장이 있는데 before_after 가 없으면 권장 (자동 적용은 하지 않는다)
+    hits = [k for k in BA_HINT_WORDS if k in str(o.get("narration") or "")]
+    if hits and not o.get("before_after"):
+        warns.append(f"물리 작동/변화 문장({', '.join(hits[:3])})이 있습니다. 억지 I2V 대신 "
+                     f"\"before_after\": [{{\"match\": \"<그 문장>\"}}] 로 비포->애프터 빠른 컷을 권장합니다.")
     o["_warnings"] = list(dict.fromkeys(warns))
     return o

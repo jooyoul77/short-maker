@@ -109,7 +109,9 @@ def patch_workflow(wf: dict, prompt: str, seed: int, width: int, height: int) ->
     return wf
 
 
-def generate(kit: str, scene_id: str, log=print) -> Path:
+def generate(kit: str, scene_id: str, log=print, variant: str | None = None) -> Path:
+    """variant: None | "before" | "after" (Phase 24). before_after 씬은 variant 가 없으면 before 를 만든다
+    (img/sXX.png = before = 씬 대표 이미지, img/sXX_after.png = after). 두 장은 같은 seed 로 만들어 구도를 맞춘다."""
     t0 = time.time()
     if not WORKFLOW.exists():
         raise ImageError(f"워크플로 파일이 없습니다: {WORKFLOW}\n"
@@ -125,7 +127,14 @@ def generate(kit: str, scene_id: str, log=print) -> Path:
     except Exception as e:
         raise ImageError(f"ComfyUI({COMFY})에 연결할 수 없습니다. run_nvidia_gpu.bat 로 먼저 띄우세요. ({e})") from e
 
-    wf = patch_workflow(json.loads(WORKFLOW.read_text(encoding="utf-8")), scene["prompt_image"], scene["seed"], W, H)
+    from studio.pipeline import before_after as ba
+    if variant is None and ba.is_ba(scene):
+        variant = "before"
+    prompt = scene["prompt_image"]
+    if variant in ("before", "after"):
+        db, da = ba.draft_prompts(_product_hint(project, scene), scene.get("narration", ""))
+        prompt = scene.get(f"prompt_{variant}") or (db if variant == "before" else da)
+    wf = patch_workflow(json.loads(WORKFLOW.read_text(encoding="utf-8")), prompt, scene["seed"], W, H)
     free_models()
     pid = http_json("/prompt", {"prompt": wf})["prompt_id"]
     log(f"  [image] {scene_id} 큐 등록 {pid}")
@@ -140,12 +149,30 @@ def generate(kit: str, scene_id: str, log=print) -> Path:
     img = next(i for o in hist[pid]["outputs"].values() for i in o.get("images", []))
     q = urllib.parse.urlencode({"filename": img["filename"], "subfolder": img.get("subfolder", ""),
                                 "type": img.get("type", "output")})
-    out = kp.scene_image(scene_id)
+    out = kp.img / f"{scene_id}_after.png" if variant == "after" else kp.scene_image(scene_id)
     out.parent.mkdir(parents=True, exist_ok=True)
     with urllib.request.urlopen(f"{COMFY}/view?{q}", timeout=60) as r:
         out.write_bytes(r.read())
     free_models()
-    scene["image"] = KitPaths.rel(out)
+    project = proj.load(kit)                 # 생성 중 다른 단계가 저장했을 수 있으니 다시 읽고 이 씬만 갱신
+    scene = next(s for s in project["scenes"] if s["id"] == scene_id)
+    rel = KitPaths.rel(out)
+    if variant == "after":
+        scene["image_after"] = rel
+    else:
+        scene["image"] = rel
+        if variant == "before":
+            scene["image_before"] = rel
+            for c in project["clips"]:       # 비포애프터 씬은 I2V 를 안 만드므로 클립을 before 정지 이미지로 둔다
+                if c["scene_id"] == scene_id and c["kind"] == "still":
+                    c["src"] = rel
     proj.save(kit, project)
-    proj.record_report(kit, f"image_{scene_id}", time.time() - t0)
+    proj.record_report(kit, f"image_{scene_id}" + (f"_{variant}" if variant == "after" else ""), time.time() - t0)
     return out
+
+
+def _product_hint(project: dict, scene: dict) -> str:
+    """프롬프트 초안용 제품 영문명: 씬 image 프롬프트의 'of a ...' 부분 (없으면 product)."""
+    import re
+    m = re.search(r"\b(?:of|using) (?:a|an|the) ([^,(]+)", scene.get("prompt_image", ""))
+    return m.group(1).strip() if m else "product"

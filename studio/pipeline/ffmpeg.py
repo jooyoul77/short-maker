@@ -140,6 +140,9 @@ def segment_args(clip: dict, out_rel: str, w: int, h: int, fps: int,
         zin = (int("".join(ch for ch in clip["id"] if ch.isdigit()) or 0) % 2) == 0
         rate = ZOOM_PER_SEC / fps  # 프레임당 확대량: 씬 길이와 무관하게 줌 속도를 일정하게 맞춘다
         z = f"1+{rate:.6f}*on" if zin else f"1+{rate:.6f}*({n - 1}-on)"
+        zb = float(clip.get("zoom", 1.0) or 1.0)
+        if zb > 1.0:   # Phase 24: 정지 컷 펀치인 (before_after 에서 같은 after 컷이 이어질 때)
+            z = f"{_f(zb)}*({z})"
         kb = (f"scale={w * 2}:{h * 2}:force_original_aspect_ratio=increase:flags=lanczos,crop={w * 2}:{h * 2},"
               f"zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={w}x{h}:fps={fps},"
               f"setsar=1,format=yuv420p")

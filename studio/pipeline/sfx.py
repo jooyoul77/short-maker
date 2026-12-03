@@ -5,6 +5,7 @@
   2) 큰 장면 전환  : beat(훅/문제/해결/...)가 바뀌는 경계에서 whoosh, 최대 max_transitions(기본 2)회
   3) 숫자·가격 강조: 모션 오버레이 배지가 뜨는 순간 ding (배지 개수만큼, 보통 1~2회)
   4) CTA 배지     : 마지막 CTA 배지 등장 pop 1회
+  5) (Phase 24) 비포->애프터 컷: before -> after 로 바뀌는 순간 snap (컷과 정확히 맞춘다, VAD 로 옮기지 않음)
 + 전체 최대 max_events(기본 6)회, 효과음끼리 최소 min_gap(기본 1.2s) 간격.
 + 볼륨: -14 ~ -12 dB 로 고정(clamp). 내레이션(A1)을 가리지 않게
   earshot(VAD, 음성 구간 감지)로 내레이션 말소리를 찾아 whoosh/pop 은 ±0.3s 안에서 말소리가 가장 적은 곳으로 옮긴다.
@@ -23,8 +24,9 @@ SFX_DIR = ROOT / "assets" / "sfx"
 GAIN_MIN, GAIN_MAX = -14.0, -12.0
 DEFAULTS = {"enabled": False, "kind": "whoosh", "gain_db": -13.0, "lead": 0.12,
             "hook": True, "transitions": True, "max_transitions": 2, "numbers": True, "cta": True,
+            "before_after": True, "ba_kind": "snap",
             "max_events": 6, "min_gap": 1.2, "transition_gap": 3.0, "vad": True,
-            "gains": {"whoosh": -13.0, "pop": -14.0, "ding": -13.0}}
+            "gains": {"whoosh": -13.0, "pop": -14.0, "ding": -13.0, "snap": -13.0}}
 
 # 합성 레시피 (lavfi). 전부 0.6초 이하로 짧고 깔끔하게.
 RECIPES = {
@@ -34,8 +36,11 @@ RECIPES = {
             "afade=t=in:st=0:d=0.003,alimiter=limit=0.9"),
     "ding": ("aevalsrc='0.55*sin(2*PI*1318.5*t)*exp(-5.5*t)+0.28*sin(2*PI*2637*t)*exp(-8*t)"
              "+0.12*sin(2*PI*3955*t)*exp(-12*t)':s=48000:d=0.6,afade=t=in:st=0:d=0.004,alimiter=limit=0.9"),
+    # Phase 24 비포->애프터 컷: 짧고 단단한 '착' (고역 노이즈 클릭 + 낮은 바디), 0.09초
+    "snap": ("aevalsrc='0.8*sin(2*PI*1800*t)*exp(-90*t)+0.6*sin(2*PI*240*t)*exp(-45*t)':s=48000:d=0.09,"
+             "afade=t=in:st=0:d=0.002,alimiter=limit=0.9"),
 }
-LENGTH = {"whoosh": 0.45, "pop": 0.16, "ding": 0.6}
+LENGTH = {"whoosh": 0.45, "pop": 0.16, "ding": 0.6, "snap": 0.09}
 
 
 def settings(project: dict) -> dict:
@@ -54,7 +59,7 @@ def ensure_sfx(kind: str = "whoosh") -> Path:
     if f.exists():
         return f
     if kind not in RECIPES:
-        raise ValueError(f"알 수 없는 효과음: {kind} (whoosh|pop|ding 또는 assets/sfx/{kind}.wav 를 넣으세요)")
+        raise ValueError(f"알 수 없는 효과음: {kind} (whoosh|pop|ding|snap 또는 assets/sfx/{kind}.wav 를 넣으세요)")
     SFX_DIR.mkdir(parents=True, exist_ok=True)
     ff.run_ffmpeg(["-f", "lavfi", "-i", RECIPES[kind], "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le",
                    f.relative_to(ROOT).as_posix()], ROOT)
@@ -141,6 +146,11 @@ def plan(project: dict, ov_plan: dict | None = None, narration_wav: Path | None 
             ev.append({"kind": "ding", "t": round(max(0.0, b["start"] - 0.02), 3), "why": "number", "prio": 1})
     if st["cta"] and ov_plan and ov_plan.get("cta"):
         ev.append({"kind": "pop", "t": round(ov_plan["cta"]["start"], 3), "why": "cta", "prio": 2})
+    if st.get("before_after", True):
+        from studio.pipeline import before_after as ba
+        for t in ba.switch_times(project):
+            ev.append({"kind": st.get("ba_kind") or "snap", "t": round(max(0.0, t - 0.01), 3),
+                       "why": "before_after", "prio": 1})
     if st["transitions"]:
         kind = st.get("kind") or "whoosh"
         for t in _transitions(project, st):
@@ -153,7 +163,7 @@ def plan(project: dict, ov_plan: dict | None = None, narration_wav: Path | None 
             ln = LENGTH.get(e["kind"], 0.4)
             if e["why"] == "number":
                 e["t"] = nudge(scores, hop, e["t"], 0.12, -0.25, 0.0, dur)
-            elif e["why"] != "hook":
+            elif e["why"] not in ("hook", "before_after"):   # 훅·비포애프터는 화면 컷과 맞춰야 한다
                 e["t"] = nudge(scores, hop, e["t"], ln * 0.6, -0.3, 0.15, dur)
 
     chosen: list[dict] = []

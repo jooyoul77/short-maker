@@ -281,14 +281,46 @@ def cmd_validate(a) -> int:
     return 1 if errs else 0
 
 
+def cmd_before_after(a) -> int:
+    """Phase 24: 씬을 비포->애프터 빠른 컷으로 표시/해제 (이미지는 image --scene 으로 만든다)."""
+    from studio.core import project as proj
+    from studio.pipeline import before_after as ba
+    p = proj.load(a.kit)
+    if not a.scene:
+        for s in p["scenes"]:
+            mark = "before_after" if ba.is_ba(s) else "-"
+            print(f"  {s['id']} [{mark:12}] {s['narration']}"
+                  + (f"\n      before: {s.get('image_before') or '(없음)'}  after: {s.get('image_after') or '(없음)'}" if ba.is_ba(s) else ""))
+        return 0
+    entry = {"scene": a.scene, "mode": "off" if a.off else "before_after"}
+    if a.before:
+        entry["before"] = a.before
+    if a.after:
+        entry["after"] = a.after
+    if a.cut:
+        entry["cut"] = a.cut
+    ids, warns = ba.apply_order(p, [entry], a.product_en)
+    for w in warns:
+        print("[경고]", w)
+    if not ids and not a.off:
+        return 2
+    proj.save(a.kit, p)
+    print(("해제: " if a.off else "비포->애프터 지정: ") + a.scene
+          + ("" if a.off else f" -> 다음: python -m studio.cli image --kit {a.kit} --scene {a.scene}"))
+    return 0
+
+
 def cmd_image(a) -> int:
     from studio.pipeline import image
-    ids = [a.scene] if a.scene else [s["id"] for s in __import__("studio.core.project", fromlist=["x"]).load(a.kit)["scenes"]]
+    from studio.pipeline import before_after as ba
+    p0 = __import__("studio.core.project", fromlist=["x"]).load(a.kit)
+    ids = [a.scene] if a.scene else [s["id"] for s in p0["scenes"]]
+    ba_ids = {s["id"] for s in p0["scenes"] if ba.is_ba(s)}
     try:
         from studio.pipeline import image_gate
         gate = image_gate.enabled(False if getattr(a, "no_gate", False) else None)
         for sid in ids:
-            print("생성:", image.generate(a.kit, sid), flush=True)
+            print("생성:", image.generate(a.kit, sid), flush=True)   # before_after 씬은 before 이미지
             if gate:   # Phase 18: I2V 들어가기 전 0원 자동 검수 (OCR 글자·어두움·블러·단색) -> 불합격 컷만 seed 바꿔 재생성
                 try:
                     r = image_gate.ensure_scene(a.kit, sid, max_retries=getattr(a, "gate_retries", image_gate.MAX_RETRIES),
@@ -296,6 +328,8 @@ def cmd_image(a) -> int:
                     print(f"  [gate] {sid} {'합격' if r['ok'] else '불합격(경고)'} (재생성 {r['retries']}회)", flush=True)
                 except Exception as e:   # 검수기 오류가 파이프라인을 막지 않게
                     print(f"  [gate] 검수 건너뜀({sid}): {e}", flush=True)
+            if sid in ba_ids:   # Phase 24: after 결과 이미지 (before 와 같은 seed — 검수로 seed 가 바뀌었으면 바뀐 seed)
+                print("생성(after):", image.generate(a.kit, sid, variant="after"), flush=True)
     except image.ImageError as e:
         print("[오류]", e)
         return 2
@@ -303,13 +337,19 @@ def cmd_image(a) -> int:
 
 
 def _clip_ids(a, p0) -> list[str] | None:
+    # Phase 24: before_after(물리 작동) 씬은 I2V 를 만들지 않는다 (렌더에서 비포->애프터 정지 컷으로 처리)
+    from studio.pipeline import before_after as ba
+    skip = {s["id"] for s in p0["scenes"] if ba.is_ba(s)}
     if getattr(a, "all_stills", False):  # 정지컷(still) 씬만 순차 I2V — "모든 씬 I2V 일괄 생성"
         ids = []
         for c in p0["clips"]:
             if c["kind"] == "still" and c["scene_id"] not in ids:
                 ids.append(c["scene_id"])
-        return ids
-    return [a.scene] if a.scene else [s["id"] for s in p0["scenes"]]
+    else:
+        ids = [a.scene] if a.scene else [s["id"] for s in p0["scenes"]]
+    if skip & set(ids):
+        print(f"[before_after] I2V 건너뜀(비포->애프터 컷 씬): {', '.join(sorted(skip & set(ids)))}", flush=True)
+    return [i for i in ids if i not in skip]
 
 
 def _clip_plan(a, p0, ids, up, ch) -> None:
@@ -352,8 +392,8 @@ def cmd_clip(a) -> int:
     from studio.core.paths import KitPaths
     p0 = proj.load(a.kit)
     ids = _clip_ids(a, p0)
-    if getattr(a, "all_stills", False) and not ids:
-        print("정지컷이 없습니다. 모든 씬이 이미 영상입니다.")
+    if not ids:
+        print("I2V 대상이 없습니다 (모든 씬이 이미 영상이거나 비포->애프터 씬).")
         return 0
     up = upscale.settings(p0, a.upscale_engine, a.upscale_model, a.upscale)
     ch = upscale.chain_settings(p0, a.chain, a.chain_scenes.split(",") if a.chain_scenes else None)
@@ -723,6 +763,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-gate", action="store_true", help="자동 이미지 검수 게이트 끄기")
     p.add_argument("--gate-retries", type=int, default=2, help="불합격 컷 최대 재생성 횟수(기본 2)")
     p.set_defaults(fn=cmd_image)
+    p = sub.add_parser("before-after", help="(Phase 24) 물리 작동 씬을 비포->애프터 빠른 컷으로 지정/목록"); kit(p)
+    p.add_argument("--scene", help="s05 또는 번호. 생략하면 목록")
+    p.add_argument("--before", help="before 이미지 영문 프롬프트 (생략=초안)")
+    p.add_argument("--after", help="after 이미지 영문 프롬프트 (생략=초안)")
+    p.add_argument("--cut", type=float, help="컷 길이 0.7~0.9초 (기본 0.8)")
+    p.add_argument("--product-en", default=None, help="초안용 제품 영문명")
+    p.add_argument("--off", action="store_true", help="해제")
+    p.set_defaults(fn=cmd_before_after)
     p = sub.add_parser("clip", help="I2V 클립 (ComfyUI 필요)"); kit(p); p.add_argument("--scene")
     p.add_argument("--width", type=int, default=704); p.add_argument("--height", type=int, default=1248)
     p.add_argument("--length", type=int, default=None, help="프레임 수(8n+1). 생략하면 씬 길이에 맞춤"); p.add_argument("--strength", type=float, default=1.0)

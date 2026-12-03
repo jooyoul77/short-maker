@@ -5,5 +5,6 @@
 - 대본: 짧은 구어체, AI 번역투(`~을 통해`, `~측면에서`, `~제공합니다`) 금지, CTA 는 "링크" 대신 "설명란·고정댓글", 영어 혼입 금지.
 - 제목: 숫자/혜택이 들어간 후보 3개 → 1개 선택 (`title_candidates`).
 - 자막: 넷플릭스 한국어 지침(한 줄 16자 이내·가급적 한 줄·줄 끝 마침표 없음·초당 12자 이하).
-- 테스트: `studio\.venv\Scripts\python.exe tools\selftest_phase23.py` (네트워크·GPU 불필요).
+- 장면(`product_short`): **기계 작동·조리 변화·세척 결과 장면은 억지 I2V 대신 `before → after` 빠른 컷 전환을 사용한다** (주문서 `"before_after": [{"match": "그 문장"}]` 또는 씬 `"mode": "before_after"`/`"action_type": "mechanical"`, 0.7~0.9초 교차 + 전환마다 `snap`). Wan/LTX I2V 는 '당기면 다져진다·거품으로 변한다' 같은 물리 인과를 만들면 뭉개진다.
+- 테스트: `studio\.venv\Scripts\python.exe tools\selftest_phase24.py` + `tools\selftest_phase23.py` (네트워크·GPU 불필요).
 - 비밀: `studio/.env`(GEMINI_API_KEY 등)는 커밋·출력 금지.

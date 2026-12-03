@@ -3,7 +3,7 @@
 > 이 문서는 `D:\shorts-maker` 를 여는 **모든 작업자(사람, Claude Code, 구글 안티그래비티 등 다른 코딩 AI)** 가
 > 같은 톤과 품질로 쇼츠를 만들기 위한 기준이다. 숫자는 **코드에 이미 들어 있는 값**이며,
 > 값을 바꿀 때는 아래 "코드 위치"의 파일과 이 문서를 **함께** 고친다.
-> 최종 갱신: Phase 23 (2026-12-03)
+> 최종 갱신: Phase 24 (2026-12-03)
 
 원칙: **영상을 매번 코딩하지 않는다.** 템플릿·규칙은 코드에 한 번 심어 두었고, 새 영상은
 주문서(JSON)만 `shorts-queue\orders\` 에 넣으면 0원으로 자동 적용된다.
@@ -78,6 +78,20 @@
 - 참고 영상 중간 샷 길이 2.8초 → AI 클립은 그보다 짧은 2.4초 이하로 빠르게.
 - 코드: `studio/core/timeline.py` (`tempo_expand`, `_front_cuts`).
 
+### 6-1. 물리 작동·변화 장면 — 비포 → 애프터 빠른 컷 (Phase 24)
+
+- **기계 작동·조리 변화·세척 결과 장면은 억지 I2V 대신 `before → after` 빠른 컷 전환을 사용한다.**
+  I2V 로 '끈을 당기면 야채가 다져진다', '세제가 거품으로 변한다' 같은 물리 인과를 만들면 형태가 뭉개지고 어색하다.
+- 지정: 주문서 `"before_after": [{"match": "3초 만에 다져져요"}]` (씬 대본 일부 문구) 또는 `{"scene": "s05"}`,
+  씬 설정 `"mode": "before_after"` / `"action_type": "mechanical"`. 수동: `python -m studio.cli before-after --kit K --scene s05`.
+- 이미지: before(`img/sXX.png`) · after(`img/sXX_after.png`) 두 장을 **같은 seed·같은 구도 문구**로 FLUX 생성.
+  프롬프트는 `before`/`after` 로 직접 주거나, 생략하면 대본 키워드(다지기·거품·세척·조리·건조)로 초안. 이 씬은 I2V 를 만들지 않는다.
+- 컷: 씬 길이를 **0.7~0.9초(기본 0.8) 컷**으로 나눠 before → after → before → after … 교차, **마지막 컷은 항상 after**
+  (홀수면 마지막 after 를 112% 펀치인). 최소 2컷. project.json 은 씬당 클립 1개 그대로, 렌더 사본에서만 쪼갠다.
+- 효과음: before → after 로 바뀌는 순간마다 `snap`(-13 dB, 0.09초), 화면 컷과 정확히 맞춤(VAD 로 옮기지 않음).
+- 이미지가 없으면 그 씬은 기존 클립 그대로 렌더하고 경고만 남긴다(안전 폴백).
+- 코드: `studio/pipeline/before_after.py` (`plan_cuts`, `expand`, `apply_order`), 렌더 `render.build`, 효과음 `sfx.plan`.
+
 ## 7. 효과음 믹싱 기준
 
 | 언제 | 소리 | 볼륨 |
@@ -86,6 +100,7 @@
 | 큰 장면 전환(beat 변경) | `whoosh` — **최대 2회, 서로 3초 이상** | -13 dB |
 | 가격·숫자 배지 등장 | `ding` — 배지 수만큼(최대 2) | -13 dB |
 | CTA 배지 등장 | `pop` | -14 dB |
+| 비포 → 애프터 컷 전환 (Phase 24) | `snap` — before→after 마다 | -13 dB |
 
 - **매 컷마다 넣지 않는다.** 영상당 최대 6회, 효과음끼리 최소 1.2초 간격.
 - 볼륨은 항상 **-14 ~ -12 dB** 로 고정(clamp). 내레이션(A1)을 가리지 않도록 `earshot`(VAD, 음성 구간 감지)으로
@@ -98,7 +113,11 @@
 - 기본: **Gemini TTS** (무료 키 `GEMINI_API_KEY`, 목소리 `Kore`) — 밝고 자연스러운 쇼츠 톤.
   - 3.x 모델은 자연어 지시문을 **소리 내어 읽어 버리므로** 오디오 태그 `[bright and cheerful]` 만 붙인다.
   - **한 영상 = 한 모델** (씬마다 모델이 바뀌면 음색이 섞인다).
-  - 무료 한도: 모델당 **하루 약 10회 요청**(씬 1개 = 1회) → 하루 2~3편. 초과·실패 시 **영상 전체를 edge-tts 로 자동 폴백**.
+  - 무료 한도: 모델당 **하루 10회 요청**(`GenerateRequestsPerDayPerProjectPerModel-FreeTier`).
+    Phase 24부터 **영상 1편 = 요청 1회**(대본 전체를 한 번에 합성 → 말 사이 쉼에서 씬별로 자름) → 모델당 하루 10편.
+    (Phase 23까지는 씬 1개 = 1회라 11씬 영상이 한도 10회를 넘어 chopper_v2 가 edge 로 폴백됐다.)
+  - 하루 한도가 끝난 모델은 `studio/state/gemini_quota.json` 에 기록해 재시도 시각까지 건너뛴다. 분당 한도는 잠깐 기다렸다 1회 재시도.
+  - 초과·실패 시 **영상 전체를 edge-tts 로 자동 폴백**, 이유는 리포트 `tts.fallback_reason` 에 남는다.
 - 폴백/대안: edge-tts `ko-KR-SunHiNeural`, 속도 +15%.
 - 문장 사이 무음 0.25초 이하로 정리, 씬 사이 간격 0.15초.
 - 코드: `studio/pipeline/gemini_tts.py`, `studio/pipeline/tts.py`. 비교: `tools/ab_tts.py`.
@@ -143,8 +162,10 @@
   "title_candidates": ["마늘·양파 3초 컷! 원터치 채소 다지기 🧄 #주방꿀템 #살림템",
                        "칼질 그만! 줄만 당기면 끝나는 다지기", "주방 필수템 채소 다지기 추천"],
   "hook_text": "양파 다지다 눈물 쏙 빠지죠?",
+  "before_after": [{"match": "3초 만에 다져져요"}],
   "narration": "양파 다지다 눈물 쏙 빠지죠? 이거 넣고 줄만 서너 번 당기면 끝입니다. ... 제품 정보는 설명란과 고정댓글에 있어요."
 }
 ```
 생략한 키는 `presets/genre_product_fast.json` → `export_viral_30fps.json` 기본값(이 문서의 모든 규칙)이 적용된다.
-선택 키: `overlay`, `badges`, `cta_text`, `clip_max_sec`, `tts_engine`(gemini|edge), `sfx` — 설명은 `studio/worker.py` 머리말.
+선택 키: `overlay`, `badges`, `cta_text`, `clip_max_sec`, `tts_engine`(gemini|edge), `sfx`,
+`before_after`(물리 작동 씬 목록, §6-1) — 설명은 `studio/worker.py` 머리말.

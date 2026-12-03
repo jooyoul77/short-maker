@@ -36,7 +36,10 @@ shorts-queue\\
     "clip_max_sec": 2.4,                    # I2V 클립 앞부분만 사용 (훅 컷은 hook_clip_max_sec 2.0)
     "tts_engine": "gemini",                 # gemini | edge (gemini 실패·한도 초과 시 영상 전체 edge-tts 자동 폴백)
     "sfx": true,                            # false 면 효과음 끔
-    "title_candidates": ["제목1", "제목2", "제목3"]  # title 이 없을 때 숫자·혜택 점수로 1개 자동 선택
+    "title_candidates": ["제목1", "제목2", "제목3"],  # title 이 없을 때 숫자·혜택 점수로 1개 자동 선택
+    # (Phase 24) 기계 작동·조리 변화·세척 결과 씬은 I2V 대신 비포->애프터 빠른 컷(0.7~0.9초 교차 + snap 효과음)
+    "before_after": [{"match": "3초 만에 다져져요", "before": "(영문, 생략 가능)", "after": "(영문, 생략 가능)"},
+                     {"scene": "s05", "action_type": "mechanical"}]
   }
   가드: product_short/제품 장르 + chain_last_frame=true → 경고 후 자동 false. 대본에 '링크' → '고정댓글' 안내 경고.
 파이프라인: [init] → [image] → clip(정지컷 I2V) → interp(RIFE) → tts → align → build → render(+cover)
@@ -487,6 +490,16 @@ class Runner:
         from studio.core import project as proj
         pj = proj.load(self.kit)
         changed = apply_order_export(pj, o)
+        if o.get("before_after"):   # Phase 24: 물리 작동 씬 -> 비포/애프터 컷 (이미지 단계 전에 씬에 표시)
+            from studio.pipeline import before_after as ba
+            ids, bw = ba.apply_order(pj, o["before_after"], o.get("product_en"))
+            for w in bw:
+                log("[경고] " + w, self.fh)
+            if ids:
+                changed.append("before_after(" + ",".join(ids) + ")")
+                if not new_kit and (o.get("image") or "none") == "none":
+                    log("[주의] 기존 킷이라 이미지를 새로 만들지 않습니다. after 이미지가 없으면 비포->애프터 컷이 적용되지 않습니다 "
+                        "(주문에 \"image\": \"all\" 을 넣으세요).", self.fh)
         if changed:
             proj.save(self.kit, pj)
             log("주문 내보내기 옵션 적용: " + ", ".join(changed), self.fh)
