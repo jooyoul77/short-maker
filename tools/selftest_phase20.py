@@ -29,6 +29,11 @@ r = ab.plan_runs("shift", [2.05, 3.0], None, d)
 check("shift 계획", [x["extra"] for x in r] == [["--max-shift", "2.05"], ["--max-shift", "3.0"]])
 r = ab.plan_runs("strength", [1.0, 0.88], None, d)
 check("strength 계획(기존 동작)", [x["strength"] for x in r] == [1.0, 0.88] and all(not x["extra"] for x in r))
+r = ab.plan_runs("compress", [0, 10, 15, 20], None, d, True, [])
+check("compress 계획: 기준=전처리 off, 값별 --img-compression", [x["extra"][:2] for x in r[:4]] == [["--img-compression", "0"], ["--img-compression", "10"], ["--img-compression", "15"], ["--img-compression", "20"]])
+check("neg 후보: 압축 off + --neg-remove", r[4]["extra"] == ["--img-compression", "0", "--neg-remove", ab.NEG_REMOVE])
+r = ab.plan_runs("cfg", [3.0], None, d, False, ["--img-compression", "15"])
+check("운영 기본값(base_extra)이 모든 실행에 깔림", r[0]["extra"][:2] == ["--img-compression", "15"])
 check("prompt 계획", [x["prompt_kind"] for x in ab.plan_runs("prompt", [], None, d)] == ["short", "long"])
 
 tmp = Path(tempfile.mkdtemp())
@@ -44,6 +49,8 @@ runs = [{"tag": t, "label": t, "ok": True, "metrics": m[t], "seconds": 1.0, "cfg
 j = ab.judge_numeric(runs)
 check("판정: 1.5배 이상만 후보", j["recommended"] == "C_shift3" and not j["numeric"][0]["numeric_pass"])
 runs2 = [dict(runs[0]), dict(runs[1], metrics=dict(m["B_cfg5"], flow_px=m["A_cfg3"]["flow_px"] * 1.2))]
+jj = ab.judge_numeric([runs[0], dict(runs[1], tag="X", metrics=dict(m["B_cfg5"], flow_px=0.2, mean_frame_diff=1.0)), dict(runs[2], tag="Y", metrics=dict(m["C_shift3"], flow_px=0.4, mean_frame_diff=1.5))])
+check("판정: 통과 후보 중 최대 광류 추천", jj["recommended"] == "Y" and "X" in jj["verdict"])
 check("판정: 미달이면 기본값 유지", ab.judge_numeric(runs2)["verdict"].startswith("기본값 유지"))
 check("판정: 전부 실패", ab.judge_numeric([{"tag": "x", "ok": False}])["recommended"] is None)
 

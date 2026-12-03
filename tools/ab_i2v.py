@@ -4,7 +4,9 @@
   strength  LTXVImgToVideo strength 비교            (기본, --values 기본 1.0,0.88)
   cfg       샘플러 CFG 비교                          (--values 기본 3.0,5.0 ; 첫 값이 기준)
   shift     LTXVScheduler max_shift 비교             (--values 기본 2.05,3.0 ; 첫 값이 기준)
+  compress  LTXVPreprocess img_compression 비교       (--values 기본 0,10,15,20 ; 0=전처리 없음=기준)
   prompt    한 줄 vs 긴 I2V 프롬프트(Phase 19)        (--values 무시)
+--neg-candidate 를 주면 네거티브 프롬프트에서 움직임 억제어(inconsistent motion, jittery)를 뺀 실행을 하나 더 붙인다.
 cfg 모드에서 --shift-candidate X 를 주면 기준 CFG 로 max_shift=X 렌더를 3번째 실행으로 덧붙인다.
 
 규칙:
@@ -32,7 +34,8 @@ sys.path.insert(0, str(ROOT))
 
 DRIVE_DIR_DEFAULT = r"G:\내 드라이브\shorts-queue\rendered\ab_reports"
 WORKFLOW = ROOT / "tools" / "ltxv_i2v_api.json"
-DEFAULT_VALUES = {"strength": "1.0,0.88", "cfg": "3.0,5.0", "shift": "2.05,3.0"}
+DEFAULT_VALUES = {"strength": "1.0,0.88", "cfg": "3.0,5.0", "shift": "2.05,3.0", "compress": "0,10,15,20"}
+NEG_REMOVE = "inconsistent motion,jittery"
 
 
 # ------------------------------------------------------------------ 지표 (이전 strength/cfg 리포트와 같은 식)
@@ -108,7 +111,8 @@ def _fmt(v: float) -> str:
     return f"{v:g}"
 
 
-def plan_runs(mode: str, values: list[float], shift_candidate: float | None, dflt: dict) -> list[dict]:
+def plan_runs(mode: str, values: list[float], shift_candidate: float | None, dflt: dict,
+              neg_candidate: bool = False, base_extra: list[str] | None = None) -> list[dict]:
     letters = "ABCDEFGH"
     base = {"cfg": dflt["cfg"], "shift": dflt["max_shift"], "strength": 1.0, "extra": [], "prompt_kind": None}
     if mode == "prompt":
@@ -121,6 +125,9 @@ def plan_runs(mode: str, values: list[float], shift_candidate: float | None, dfl
             r["cfg"], r["extra"] = v, ["--cfg", str(v)]
         elif mode == "shift":
             r["shift"], r["extra"] = v, ["--max-shift", str(v)]
+        elif mode == "compress":
+            r["extra"] = ["--img-compression", str(int(v))]
+            r["label"] = "img_compression=" + (str(int(v)) if v > 0 else "off")
         else:
             r["strength"] = v
         runs.append(r)
@@ -128,6 +135,12 @@ def plan_runs(mode: str, values: list[float], shift_candidate: float | None, dfl
         i = len(runs)
         runs.append(dict(base, tag=f"{letters[i]}_shift{_fmt(shift_candidate)}", label=f"max_shift={_fmt(shift_candidate)}",
                          shift=shift_candidate, extra=["--max-shift", str(shift_candidate)]))
+    if neg_candidate:
+        i = len(runs)
+        runs.append(dict(base, tag=f"{letters[i]}_neg_no_motion_suppress", label="negative: -inconsistent motion,-jittery",
+                         extra=(["--img-compression", "0"] if mode == "compress" else []) + ["--neg-remove", NEG_REMOVE]))
+    for r in runs:   # 운영 기본값(예: 채택된 압축 전처리)은 모든 실행에 먼저 깔고, 실행별 값이 뒤에서 덮어쓴다
+        r["extra"] = list(base_extra or []) + r["extra"]
     return runs
 
 
@@ -137,15 +150,17 @@ def judge_numeric(runs: list[dict]) -> dict:
     if not ok:
         return {"verdict": "실행 전부 실패", "recommended": None, "numeric": []}
     base = ok[0]
-    out, rec = [], None
+    out, rec, best = [], None, 0.0
     for r in ok[1:]:
         f = r["metrics"]["flow_px"] / max(base["metrics"]["flow_px"], 0.01)
         up = r["metrics"]["mean_frame_diff"] > base["metrics"]["mean_frame_diff"]
         out.append({"tag": r["tag"], "flow_ratio": round(f, 2), "flow_ge_1_5x": bool(f >= 1.5),
                     "diff_increased": bool(up), "numeric_pass": bool(f >= 1.5 and up)})
-        if f >= 1.5 and up and rec is None:
-            rec = r["tag"]
-    verdict = (f"수치 통과 후보 {rec} (형태 유지는 시트로 확인 필요)" if rec else "기본값 유지 (수치 기준 미달)")
+        if f >= 1.5 and up and (rec is None or f > best):
+            rec, best = r["tag"], f
+    passed = [x["tag"] for x in out if x["numeric_pass"]]
+    verdict = (f"수치 통과 후보 {', '.join(passed)} (최대 광류 {rec}; 형태 유지는 시트로 확인 필요)" if rec
+               else "기본값 유지 (수치 기준 미달)")
     return {"verdict": verdict, "recommended": rec, "numeric": out}
 
 
@@ -325,7 +340,13 @@ def run_ab(args) -> dict:
 
     dflt = workflow_defaults()
     values = [float(x) for x in (args.values or DEFAULT_VALUES.get(args.mode, "")).split(",") if x.strip()]
-    runs = plan_runs(args.mode, values, args.shift_candidate, dflt)
+    base_extra: list[str] = []
+    try:   # 운영 기본값(채택된 값)이 있으면 기준 실행에도 똑같이 깐다
+        from studio.pipeline import i2v as _i2v
+        base_extra = list(getattr(_i2v, "production_extra_args", lambda: [])())
+    except Exception:   # noqa: BLE001
+        base_extra = []
+    runs = plan_runs(args.mode, values, args.shift_candidate, dflt, args.neg_candidate, base_extra)
     now = _dt.datetime.now()
     run_id = now.strftime("%Y%m%d_%H%M")
     run_dir = Path(args.out) if args.out else ROOT / "output" / "_ab" / f"{args.mode}_{run_id}"
@@ -416,7 +437,8 @@ def report_only(args) -> None:
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--mode", choices=["strength", "cfg", "shift", "prompt"], default="strength")
+    ap.add_argument("--mode", choices=["strength", "cfg", "shift", "compress", "prompt"], default="strength")
+    ap.add_argument("--neg-candidate", action="store_true", help="네거티브에서 움직임 억제어를 뺀 실행 1개 추가")
     ap.add_argument("--values", default=None, help="쉼표 목록(첫 값=기준). 생략하면 모드별 기본값")
     ap.add_argument("--shift-candidate", type=float, default=None, help="cfg 모드에 max_shift 후보 실행 1개 추가")
     ap.add_argument("--kit", default="ramen_bowl")

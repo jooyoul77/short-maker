@@ -115,7 +115,7 @@ def build_prompt(workflow, args, image_name):
             prompt[nid]["inputs"]["max_shift"] = args.max_shift
     # (선택) LTXVPreprocess: 입력 이미지에 압축 열화를 줘서 모델이 정지 화면으로 굳지 않게 한다 (ComfyUI 코어 노드).
     comp = getattr(args, "img_compression", None)
-    if comp is not None:
+    if comp is not None and comp > 0:
         used = False
         for nid in find(prompt, {"LTXVImgToVideo"}):
             src = prompt[nid]["inputs"].get("image")
@@ -128,6 +128,20 @@ def build_prompt(workflow, args, image_name):
                 used = True
         if not used:
             print("[경고] LTXVImgToVideo 노드를 찾지 못해 img_compression 을 적용하지 못했습니다.", file=sys.stderr)
+
+    # (선택) 네거티브 프롬프트에서 지정한 구절을 뺀다 (예: "inconsistent motion,jittery"). 생략하면 그대로.
+    rm = [x.strip() for x in (getattr(args, "neg_remove", None) or "").split(",") if x.strip()]
+    if rm:
+        negs = set()
+        for node in prompt.values():
+            ng = node.get("inputs", {}).get("negative")
+            if isinstance(ng, list) and ng:
+                negs.add(ng[0])
+        for nid in negs:
+            n = prompt.get(nid)
+            if n and n.get("class_type") == "CLIPTextEncode" and isinstance(n["inputs"].get("text"), str):
+                parts = [p.strip() for p in n["inputs"]["text"].split(",")]
+                n["inputs"]["text"] = ", ".join(p for p in parts if p and p.lower() not in {r.lower() for r in rm})
 
     pos = pick_positive(prompt)
     prompt[pos]["inputs"]["text"] = args.prompt
@@ -213,6 +227,8 @@ def main():
     ap.add_argument("--cfg", type=float, default=None, help="샘플러 CFG 덮어쓰기 (생략=워크플로 값)")
     ap.add_argument("--max-shift", dest="max_shift", type=float, default=None,
                     help="LTXVScheduler max_shift 덮어쓰기 (생략=워크플로 값)")
+    ap.add_argument("--neg-remove", dest="neg_remove", default=None,
+                    help="네거티브 프롬프트에서 뺄 구절(쉼표 목록, 생략=그대로)")
     ap.add_argument("--img-compression", dest="img_compression", type=int, default=None,
                     help="LTXVPreprocess 압축량 0~100 (생략=사용 안 함, 권장 시작값 35)")
     ap.add_argument("--seed", type=int, default=-1)
