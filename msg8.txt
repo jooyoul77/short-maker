@@ -1,8 +1,0 @@
-Phase 8: .env 로더 + viral_radar SQLite DB/백업 유틸
-
-- studio/env.py: 표준 라이브러리 .env 로더(load_env/get/mask), --import 로 shorts-queue 의 google-keys-*.env 를 studio/.env 로 복사
-- studio/radar_db.py: videos/channels/searches + WAL + UPSERT + 백업(20개 유지) + selftest
-- cli/api 시작 시 load_env, .gitignore 에 .env/*.db/data/ 추가
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UC6j1h7NRYmHfwzTfWKzLy

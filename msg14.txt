@@ -1,9 +1,0 @@
-Phase 14: 화질 업스케일(4x-UltraSharp·Real-ESRGAN, ffmpeg 폴백) + 컷 연속성 last-frame chaining
-
-- studio/pipeline/upscale.py: 모델 자동 다운로드(size/sha 검증), esrgan(ComfyUI)·ffmpeg 엔진, 실패 시 ffmpeg 폴백, 태그, last_frame()
-- cli: clip --upscale/--chain/--chain-scenes/--plan, 새 upscale 서브커맨드(--dry-run/--ensure-model/--selftest/--file)
-- i2v.generate 에 image override(scene["image"] 불변), 프리셋 export_quality_30fps, worker 주문 키 upscale/chain_last_frame
-- 모든 새 옵션 기본 꺼짐. Phase 13 은 별도 커밋(레이더 스케줄러)
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UC6j1h7NRYmHfwzTfWKzLy

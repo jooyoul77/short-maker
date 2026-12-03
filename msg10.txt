@@ -1,9 +1,0 @@
-Phase 10: 원클릭 리메이크 (벤치마크 분석→대본→킷→FLUX 이미지, I2V는 검수 후 2단계)
-
-- studio/remake.py: analyze_benchmark/write_script/start_remake + selftest, kit 이름 자동생성
-- api: /api/radar/remake, /remake/{kit}, /remake/{kit}/images, /remake/{kit}/i2v (GPU 는 큐에만, BusyError 는 waiting/409)
-- jobs: kit-images 를 GPU_KINDS 에 추가, UI: 카드 버튼 + 리메이크 모달, ?kit= 로 킷 열기
-- GPU/I2V 는 실행하지 않음
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UC6j1h7NRYmHfwzTfWKzLy

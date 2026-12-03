@@ -19,3 +19,7 @@ studio/.env
 data/
 output/radar/
 tools/overlay/node_modules/
+
+# 스냅샷 로그·메시지 (Phase 23 정리)
+*.log
+msg*.txt

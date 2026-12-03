@@ -1,5 +1,0 @@
-=== admin restart worker 2 === 
-ERROR: The process "24784" not found.
-SUCCESS: The process with PID 6720 (child process of PID 20372) has been terminated.
-SUCCESS: Attempted to run the scheduled task "shorts-queue-worker".
-done 

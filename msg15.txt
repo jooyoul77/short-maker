@@ -1,9 +1,0 @@
-Phase 15: CTA 영어 텍스트 혼입 방지
-
-- scenes.py KEYWORDS: "링크 -> call to action, tap the link below" 항목 제거 (FLUX 가 이미지에 글자를 그림), "sale/review mood" 도 글자 유발 단어라 순화
-- product_short.json: CTA 비트의 "call to action mood" -> "inviting warm mood", 가격 비트 "sale mood" 순화
-- 비트 I2V 프롬프트에도 no text, no letters, no words, no signage 를 항상 붙임(템플릿 있든 없든 모든 씬 유지)
-- tools/selftest_cta.py
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UC6j1h7NRYmHfwzTfWKzLy
