@@ -122,6 +122,19 @@ def create_app() -> FastAPI:
         if KitPaths(kit).project.exists():
             raise HTTPException(409, f"이미 있는 킷입니다: {kit}")
         cmd = [sys.executable, "-m", "studio.cli", "init", "--kit", kit]
+        from studio import guards
+        warnings: list[str] = []
+        if body.get("genre"):   # Phase 17: 장르 프리셋 -> 템플릿·내보내기·자막 프리셋 기본값 (직접 고른 값 우선)
+            try:
+                g = guards.load_genre(str(body["genre"]))
+            except guards.GenreError as e:
+                raise HTTPException(400, str(e))
+            body.setdefault("template", g.get("template"))
+            for k in ("preset_export", "preset_subtitle"):
+                if not body.get(k) and g.get("order", {}).get(k):
+                    body[k] = g["order"][k]
+        beats_in = body.get("beats") or {}
+        warnings += guards.script_warnings(body.get("title"), *beats_in.values())
         if body.get("template"):  # 새 상품 마법사: 상품명 + 7단계 대본으로 시작
             tpl = str(body["template"])
             if not re.fullmatch(r"[a-z0-9_-]+", tpl):
@@ -151,7 +164,24 @@ def create_app() -> FastAPI:
                            env=dict(os.environ, PYTHONUTF8="1"))
         if r.returncode != 0:
             raise HTTPException(500, (r.stdout + r.stderr)[-800:])
-        return {"kit": kit}
+        return {"kit": kit, "warnings": warnings}
+
+    @app.get("/api/genres")
+    def genres_list():
+        from studio import guards
+        return guards.list_genres()
+
+    @app.post("/api/guards/check")
+    async def guards_check(request: Request):
+        """UI 실시간 가드: 주문/마법사 입력(template·genre·chain_last_frame·force_chain·texts)을 검사해 정규화 결과와 경고를 돌려준다."""
+        from studio import guards
+        body = await request.json()
+        order = {k: body[k] for k in ("template", "genre", "chain_last_frame", "force_chain") if k in body}
+        try:
+            r = guards.apply_order_guards({**order, "narration": " ".join(str(t) for t in (body.get("texts") or []))})
+        except guards.GenreError as e:
+            raise HTTPException(400, str(e))
+        return {"chain_last_frame": bool(r.get("chain_last_frame")), "warnings": r["_warnings"]}
 
     @app.get("/api/templates")
     def templates():

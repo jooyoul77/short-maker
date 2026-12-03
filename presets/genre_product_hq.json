@@ -1,0 +1,11 @@
+{
+  "_comment": "제품 쇼츠 밤샘 고화질: product_fast + 4x-UltraSharp 업스케일. chain_last_frame 은 force_chain 이 있어도 무조건 false.",
+  "extends": "product_fast",
+  "family": "product",
+  "order": {
+    "upscale": true,
+    "upscale_engine": "auto",
+    "chain_last_frame": false
+  },
+  "lock_chain_false": true
+}

@@ -1,0 +1,14 @@
+{
+  "_comment": "로파이·풍경·스토리용: 컷 연속성(chain_last_frame)과 RIFE 허용. 제품 템플릿 가드 대상 아님.",
+  "family": "story",
+  "tone": "cinematic scenic landscape, soft ambient light, calm lofi mood",
+  "order": {
+    "preset_export": "smooth_30fps",
+    "fps": 30,
+    "rife": true,
+    "chain_last_frame": true,
+    "upscale": false,
+    "image": "all",
+    "gpu": true
+  }
+}

@@ -174,6 +174,9 @@ def camera_style(beat_id: str | None, index: int) -> tuple[str, str]:
 
 
 def _finish(prompt: str, *tags: str) -> str:
+    tone = os.environ.get("SHORTS_TONE", "").strip()   # 장르 프리셋 톤(worker 가 주문의 tone 을 넘김)
+    if tone:
+        tags = (*tags, tone)
     """태그를 (이미 들어 있지 않을 때만) 덧붙이고 no-text 꼬리를 항상 맨 끝에 둔다."""
     base = prompt.replace(", " + NO_TEXT, "").replace(NO_TEXT, "").strip().rstrip(",")
     for t in tags:

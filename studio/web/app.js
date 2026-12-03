@@ -533,18 +533,26 @@ class App {
       <div class="field"><label>상품명 (한글 OK)</label><input id="wTitle" placeholder="예: 9,300원! 코멧 스프레이 밀대걸레"></div>
       <div class="field"><label>프롬프트용 영어 상품명 (선택)</label><input id="wEn" placeholder="예: spray mop"></div>
       <h3>단계별 대본 (비워 두면 템플릿 초안, 나중에 씬 패널에서 고칠 수 있음)</h3>${beats}
+      <div class="field"><label>장르 프리셋 (실수 방어: 제품은 chain 끔)</label><select id="wGenre"><option value="">(없음)</option>${(await http("GET", "/api/genres")).data?.map((g) => `<option value="${g.id}" title="${esc(g.comment)}">${esc(g.id)}</option>`).join("") || ""}</select></div>
+      <div id="wWarn" class="warn" style="color:#c0392b;font-size:12px;margin:4px 0"></div>
       <div class="field"><label>자막 / BGM / 내보내기 프리셋</label><div class="row">
         <select id="wSub">${opt(pre.subtitle)}</select><select id="wBgm">${opt(pre.bgm)}</select><select id="wExp">${opt(pre.export)}</select></div></div>
       <div class="actions"><button id="wCancel">취소</button><button class="primary" id="wOk">만들기</button></div>`);
     $("wCancel").onclick = () => this.closeModal();
+    const linkCheck = () => {   // '링크' 가드: 대본에 '링크' 가 있으면 즉시 '고정댓글' 안내
+      const texts = [$("wTitle").value, ...[...document.querySelectorAll("#modalCard [data-beat]")].map((t) => t.value)];
+      $("wWarn").textContent = texts.some((t) => t.includes("링크")) ? "⚠ 대본에 '링크'가 있습니다. '고정댓글에서 확인하세요'로 쓰면 CTA 장면에 영어 글자가 생기는 사고를 막을 수 있어요." : "";
+    };
+    $("modalCard").addEventListener("input", linkCheck);
     $("wOk").onclick = async () => {
       const b = {}; document.querySelectorAll("#modalCard [data-beat]").forEach((t) => { if (t.value.trim()) b[t.dataset.beat] = t.value.trim(); });
       const body = { kit: $("wKit").value.trim(), template: "product_short", title: $("wTitle").value.trim(), product_en: $("wEn").value.trim(),
-        beats: b, preset_subtitle: $("wSub").value, preset_bgm: $("wBgm").value, preset_export: $("wExp").value };
+        beats: b, genre: $("wGenre").value || undefined, preset_subtitle: $("wSub").value, preset_bgm: $("wBgm").value, preset_export: $("wExp").value };
       if (!body.kit || !body.title) { this.toast("킷 이름과 상품명을 입력하세요.", true); return; }
       $("wOk").disabled = true;
       const r = await http("POST", "/api/kits", body);
       if (!r.ok) { $("wOk").disabled = false; this.toast("킷을 만들지 못했습니다: " + (r.data && r.data.detail), true); return; }
+      if (r.data && r.data.warnings && r.data.warnings.length) alert("⚠ 안내\n" + r.data.warnings.join("\n"));
       location.hash = encodeURIComponent(body.kit); location.reload();
     };
     $("wKit").focus();

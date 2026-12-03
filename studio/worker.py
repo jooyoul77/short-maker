@@ -25,8 +25,11 @@ shorts-queue\\
     "v4": true,                             # v4 풀옵션: RIFE + 컷 템포(3.5s) + 첫 2초 훅 타이틀 + 전환 효과음(-14dB)
     "cover_title": "9,300원 물걸레 종결템",  # 커버 문구(1~2줄). 생략하면 title
     "hook_text": "9,300원!",                # (v4) 훅 타이틀 문구. 생략하면 상품명
-    "force_init": false
+    "force_init": false,
+    "genre": "product_fast|product_hq|story_scenic",  # (Phase 17) presets/genre_*.json 기본값 (직접 적은 키가 우선)
+    "force_chain": false                    # 제품 쇼츠(product_short)에서 chain_last_frame 을 정말 켜고 싶을 때 (product_hq 는 불가)
   }
+  가드: product_short/제품 장르 + chain_last_frame=true → 경고 후 자동 false. 대본에 '링크' → '고정댓글' 안내 경고.
 파이프라인: [init] → [image] → clip(정지컷 I2V) → interp(RIFE) → tts → align → build → render(+cover)
 클로드 브리지(--bridge, 기본 꺼짐): shorts-queue\\ 바로 아래에 새 claude_task_*.txt 가 생기면
   (1) git 스냅샷 커밋(kits/ 제외, push 안 함) (2) `claude -p` 로 내용 실행 (3) done\\ 로 이동 + 결과 로그 저장.
@@ -145,12 +148,18 @@ def validate_order(o: dict) -> dict:
         raise ValueError("주문 JSON 은 객체여야 합니다.")
     o = dict(o)
     o["kit"] = check_kit_name(str(o.get("kit", "")))
+    from studio import guards
+    try:   # Phase 17: 장르 프리셋 기본값(직접 적은 키 우선) + 제품 chain 가드 + '링크' 경고 — 아래 기본값 채우기보다 먼저
+        o = guards.apply_order_guards(o)
+    except guards.GenreError as e:
+        raise ValueError(str(e))
     o.setdefault("scenes", 7)
     o["fps"] = int(o.get("fps", 30))
     if o["fps"] not in (30, 60):
         raise ValueError("fps 는 30 또는 60 입니다.")
     o.setdefault("gpu", True)
     o.setdefault("rife", True)
+    o["rife"] = bool(o["rife"])
     o["v4"] = bool(o.get("v4", False))
     o.setdefault("upscale", False)
     o.setdefault("chain_last_frame", False)
@@ -168,6 +177,8 @@ class Runner:
         self.kit = order["kit"]
         self.kp = KitPaths(self.kit)
         self.env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
+        if order.get("tone"):
+            self.env["SHORTS_TONE"] = str(order["tone"])    # 장르 톤: scenes.draft_prompts 가 이미지/I2V 프롬프트에 덧붙인다
 
     def cli(self, *args: str, timeout: int | None = None) -> None:
         cmd = [sys.executable, "-m", "studio.cli", *args]
@@ -334,6 +345,8 @@ def process(q: Path, order_file: Path, fh) -> bool:
     log(f"=== 주문 시작: {name} ===", fh)
     try:
         order = validate_order(json.loads(proc.read_text(encoding="utf-8-sig")))
+        for w in order.get("_warnings", []):
+            log(f"[경고] {w}", fh)
         res = Runner(order, fh).run()
         outdir = q / "rendered"
         for k, (src, dst) in res.items():
@@ -485,7 +498,9 @@ def run_git_queue(files: list[tuple[str, bytes]], drive_q: Path | None, fh, brid
                     seen.add(sg)      # 깨진 주문은 반복 시도하지 않는다
                 continue
             if dry_run:
-                log(f"[gitq][dry-run] 주문 실행 예정: {name} (kit={o['kit']}, output={o['output_name']}, upscale={o['upscale']})", fh)
+                log(f"[gitq][dry-run] 주문 실행 예정: {name} (kit={o['kit']}, output={o['output_name']}, upscale={o['upscale']}, chain={o['chain_last_frame']})", fh)
+                for w in o.get("_warnings", []):
+                    log(f"[gitq][dry-run][경고] {w}", fh)
                 done_names.append(name)
                 continue
             ensure_dirs_at(mirror)

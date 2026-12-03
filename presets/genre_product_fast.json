@@ -1,0 +1,16 @@
+{
+  "_comment": "제품 쇼츠 기본(10분 컷): viral_30fps + RIFE, 체인/업스케일 끔. 밝은 일상·주방 실사 톤.",
+  "family": "product",
+  "template": "product_short",
+  "tone": "bright everyday home and kitchen scene, natural daylight, realistic photo style",
+  "order": {
+    "preset_export": "viral_30fps",
+    "preset_subtitle": "viral",
+    "fps": 30,
+    "rife": true,
+    "chain_last_frame": false,
+    "upscale": false,
+    "image": "all",
+    "gpu": true
+  }
+}
