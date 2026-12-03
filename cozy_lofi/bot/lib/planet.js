@@ -103,7 +103,7 @@ function columns (p, { keepFlat = [] } = {}) {
       else if (!flat(x, z) && f > 0.45 && f < 0.88 && smoothNoise(seed, x, z) > 0.68) top += 1 // 완만한 언덕
       // 밑면: 반구(타원체) + 약간의 울퉁불퉁함. 가장자리도 흙 1칸은 남긴다
       const d = p.depth * Math.sqrt(Math.max(0, 1 - f * f)) + (hash2(seed + 1, x, z) < 0.3 ? 1 : 0)
-      const bottom = Math.min(top - 1, p.top - Math.max(1, Math.round(d)))
+      const bottom = Math.min(top - 1, p.top - Math.min(p.depth, Math.max(1, Math.round(d)))) // 본 행성 밑면 ≥ y=112
       cols.set(`${x},${z}`, { x, z, top, bottom })
     }
   }

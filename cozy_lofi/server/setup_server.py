@@ -6,6 +6,8 @@
   3) eula.txt · server.properties · ops.json(빌더 봇 OP) 자동 작성
 
 실행: python cozy_lofi/server/setup_server.py   (이미 받은 파일은 건너뜀)
+      python cozy_lofi/server/setup_server.py --world planet --config-only   어린왕자 공허(Void) 행성 월드로 전환
+      python cozy_lofi/server/setup_server.py --world flat --config-only     기존 평지 월드로 되돌림
 """
 from __future__ import annotations
 
@@ -56,6 +58,20 @@ PROPERTIES = {
     "enable-command-block": "true",
     "broadcast-console-to-ops": "false",  # 녹화 화면 채팅에 콘솔 명령이 뜨지 않게
 
+}
+
+
+# 월드 종류 (--world). planet = 어린왕자 작은 행성: 공기만 있는 공허(Void) 초평탄 → build_bot.js 가
+# server.properties 를 읽고 자동으로 행성 모드 (0,120,0 에 B-612 생성). 월드 폴더가 달라 기존 평지 월드는 그대로 남는다.
+WORLDS = {
+    "flat": {"level-name": "cozy_world", "generator-settings": PROPERTIES["generator-settings"]},
+    "planet": {
+        "level-name": "cozy_planet",
+        "generator-settings": json.dumps({
+            "layers": [{"block": "minecraft:air", "height": 1}],
+            "biome": "minecraft:meadow",
+        }, separators=(",", ":")).replace(":", "\\:"),
+    },
 }
 
 
@@ -125,7 +141,7 @@ def offline_uuid(name: str) -> str:
     return str(uuid.UUID(bytes=bytes(md5)))
 
 
-def write_configs(extra_ops: list[str]) -> None:
+def write_configs(extra_ops: list[str], world: str | None = None) -> None:
     (HERE / "eula.txt").write_text("# Accepted via cozy_lofi setup_server.py\neula=true\n", encoding="utf-8")
 
     props_path = HERE / "server.properties"
@@ -135,7 +151,12 @@ def write_configs(extra_ops: list[str]) -> None:
             if "=" in line and not line.startswith("#"):
                 k, v = line.split("=", 1)
                 props[k] = v
+    keep = {k: props[k] for k in ("level-name", "generator-settings") if k in props}
     props.update(PROPERTIES)
+    if world:
+        props.update(WORLDS[world])
+    else:
+        props.update(keep)  # --world 를 안 주면 지금 쓰는 월드를 유지
     props_path.write_text("\n".join(f"{k}={v}" for k, v in props.items()) + "\n", encoding="utf-8")
 
     ops_path = HERE / "ops.json"
@@ -149,10 +170,22 @@ def write_configs(extra_ops: list[str]) -> None:
 
 
 def main() -> None:
-    extra = [a for a in sys.argv[1:] if not a.startswith("-")]  # 예: setup_server.py MyMcName → 내 계정도 OP
-    ensure_paper()
-    ensure_java()
-    write_configs(extra)
+    args = sys.argv[1:]
+    world = None
+    if "--world" in args:
+        i = args.index("--world")
+        world = args[i + 1] if i + 1 < len(args) else ""
+        del args[i:i + 2]
+        if world not in WORLDS:
+            raise SystemExit(f"--world 는 {' | '.join(WORLDS)} 중 하나")
+    config_only = "--config-only" in args  # 다운로드 없이 설정만 (월드 전환용)
+    extra = [a for a in args if not a.startswith("-")]  # 예: setup_server.py MyMcName → 내 계정도 OP
+    if not config_only:
+        ensure_paper()
+        ensure_java()
+    write_configs(extra, world)
+    if world:
+        print(f"[world] {world}: level-name={WORLDS[world]['level-name']} (서버를 재시작하면 적용)")
     if shutil.which("java") is None and java_exe() is None:
         raise SystemExit("Java 를 찾지 못함")
     print("[done] start_server.bat 로 서버를 켜세요 (127.0.0.1:25565)")

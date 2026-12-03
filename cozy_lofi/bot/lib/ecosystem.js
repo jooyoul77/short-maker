@@ -16,7 +16,7 @@ function kindFor (bp) {
   const s = `${bp.theme || ''} ${bp.name || ''}`.toLowerCase()
   if (/green|온실|garden|텃밭/.test(s)) return 'greenhouse'
   if (/cafe|카페|coffee|tea/.test(s)) return 'cafe'
-  if (/cabin|오두막|house|cottage/.test(s)) return 'cabin'
+  if (/cabin|오두막|\bhouse|cottage/.test(s)) return 'cabin'
   return null
 }
 
@@ -63,6 +63,11 @@ function planEcosystem ({ kind, box, groundY, front = 'south', seed = 'eco', sit
         return [x, z]
       }
     }
+    return null
+  }
+  // 나무 자리: 작은 위성 행성에서는 마당이 좁으니 간격을 조금씩 줄여 가며 다시 찾는다 (벌집이 빠지지 않게)
+  function treeSpot (pref) {
+    for (const [r, minD] of [[2, 5], [1, 4], [1, KEEP_OUT + 1]]) { const s = spot(pref, r, minD); if (s) return s }
     return null
   }
   // 정면 기준 (along = 정면 바깥 거리, lat = 옆 방향) → 월드 x,z
@@ -127,7 +132,7 @@ function planEcosystem ({ kind, box, groundY, front = 'south', seed = 'eco', sit
       focus.rose = [x, y0, z]
     }
     // 참나무 한 그루 (장미 쪽 뒤편)
-    const t = spot(rel(-4, side * 9), 2, 5)
+    const t = treeSpot(rel(-4, side * 9))
     if (t) tree('oak', t, 5)
     // 작은 연못 (반대쪽 마당): 3x3 물 + 수련잎 + 사탕수수 한 줄
     const p = spot(rel(5, -side * 8), 2)
@@ -145,8 +150,8 @@ function planEcosystem ({ kind, box, groundY, front = 'south', seed = 'eco', sit
   }
 
   if (kind === 'cafe') {
-    const t1 = spot(rel(2, side * 8), 2, 5)
-    const t2 = spot(rel(-3, -side * 8), 2, 5)
+    const t1 = treeSpot(rel(2, side * 8))
+    const t2 = treeSpot(rel(-3, -side * 8))
     const birch = [t1, t2].filter(Boolean).map((t, i) => tree('birch', t, 6 + i))
     if (birch[0]) focus.nest = beeNest(birch[0], 4)
     // 꿀벌이 오갈 꽃 + 카페 앞 고양이
@@ -169,7 +174,7 @@ function planEcosystem ({ kind, box, groundY, front = 'south', seed = 'eco', sit
       items.push({ kind: 'flower_bed', x: b[0], z: b[1] })
     }
     if (first) focus.flowers = [first[0], y0, first[1]]
-    const t = spot(rel(-4, -side * 9), 2, 5)
+    const t = treeSpot(rel(-4, -side * 9))
     if (t) focus.nest = beeNest(tree('oak', t, 5), 3)
     const f = spot(rel(5, 0), 0)
     if (f) { cmds.push(`/summon minecraft:fox ${f[0] + 0.5} ${y0} ${f[1] + 0.5} ${nbt}`); items.push({ kind: 'fox', x: f[0], z: f[1] }); focus.fox = [f[0], y0, f[1]] }

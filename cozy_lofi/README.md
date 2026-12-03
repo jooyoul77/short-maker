@@ -83,6 +83,29 @@ cozy_session.bat --game-audio 0.25                          :: (OBS처럼 소리
 - 설치 방식: 상태값이 없는 단순 블록은 봇이 손으로 직접 설치하고, 방향·연결 상태가 필요한 블록(계단·통나무 축·문·유리판·랜턴)과 실패한 블록은 `/setblock` 으로 놓습니다. 매 블록 놓은 뒤 결과를 확인하고, 끝나면 전체를 다시 대조합니다.
 - 로그: `logs/build_*.log`, 블록별 이동/설치 시간은 `set COZY_DEBUG=1` 후 실행하면 남습니다.
 
+### 어린왕자 작은 행성 월드 (Phase 31)
+무한 평지 대신 노을 하늘 위에 떠 있는 둥근 섬(B-612) 위에 짓습니다. 화가 늘 때마다 위성 행성이 옆에 떠오르고 다리로 이어집니다.
+
+```bat
+:: 1) 서버를 공허(Void) 월드로 전환 (월드 폴더 cozy_planet, 기존 평지 cozy_world 는 그대로 남음) → 서버 재시작
+studio\.venv\Scripts\python.exe cozy_lofi\server\setup_server.py --world planet --config-only
+:: 되돌리기: --world flat --config-only
+:: 2) 1화: 행성 섬 + 오두막 + 유리 덮개 장미 (server.properties 가 공허면 자동으로 행성 모드)
+cd cozy_lofi\bot && node build_bot.js --mood sunset_cozy
+```
+
+| 옵션 | 설명 |
+|---|---|
+| `--planet` / `--no-planet` | 행성 모드 강제 켜기 / 끄기 (기본: 공허 월드면 자동) |
+| `--planet-only` / `--rebuild-planet` | 행성(과 다리)만 만들고 종료 / 이미 만든 행성 다시 생성 |
+| `--new-origin` | 다음 위성 행성에 짓기 (2화 = 동쪽 나무 현수교, 3화 = 서쪽 돌다리, … 10부작 슬롯 `lib/planet.js` `SLOTS`) |
+| `--eco auto\|cabin\|cafe\|greenhouse\|none` | 완공 후 생태계 (기본 auto = 청사진 이름·테마로 결정) |
+| `--cam-drift tour\|sway --drift-seconds 150` | 완공 후 카메라: 전체 행성 ↔ 장미·모닥불 클로즈업을 부드럽게 오가거나(tour) 아주 느린 좌우 호(sway). 끝나면 정확히 처음 자세 → 반복 재생 이음매 없음 |
+
+- 지형(`bot/lib/planet.js`): 본 행성 중심 (0,120,0) 반경 24(건물이 크면 최대 26), 윗면 y=120 잔디 + 완만한 언덕(건물 자리는 평평), 밑면은 흙 → 돌 → 심층암으로 둥글게 깎여 y=112 까지. 가장자리에 보이지 않는 방벽(barrier) 2칸 → 동물이 떨어지지 않음. 위치 기록은 `logs/planets_cozy_planet.json`·`logs/sites_cozy_planet.json`.
+- 생태계(`bot/lib/ecosystem.js`): 1화 유리 덮개 속 붉은 장미(양귀비)·참나무·꽃·풀·연못(+청사진의 마당 모닥불) / 2화 자작나무·벌집·꿀벌 4·고양이 1 / 3화 꽃밭·벌집·꿀벌 3 추가·여우 1. 생물은 모두 `PersistenceRequired:1b` + 태그 `eco_<청사진>` (다시 실행하면 지우고 다시 소환 → 중복 없음).
+- 카메라: `hero_se` 는 행성 지름의 약 2.8배 거리·높이 +13 에서 내려다봐 둥근 밑면 실루엣과 하늘이 함께 보입니다. `under_glow` 는 밑면을 올려다보는 노을 역광, `rose_close`·`campfire_close` 는 클로즈업.
+
 ### LLM 설계 (`node design_blueprint.js --theme "..."`)
 1순위 로컬 Ollama(`127.0.0.1:11434`)에서 설치된 모델을 자동으로 고릅니다 (qwen2.5 → qwen3.5 → … 순서, `COZY_OLLAMA_MODEL` 로 지정 가능). 꺼져 있으면 `GEMINI_API_KEY`(cozy_lofi/.env → studio/.env 순서로 찾음)로 Gemini를 씁니다. 결과는 블록 이름·상태·크기를 검증하고, 틀리면 오류를 알려 주며 최대 3회 다시 요청합니다. 그래도 안 되면 cozy_cabin 을 씁니다.
 검증 결과: qwen3.5:9b 가 숲속 카페(502블록)를 1회 만에 통과했고(92초), 실제 건축 후 502/502 일치했습니다.
