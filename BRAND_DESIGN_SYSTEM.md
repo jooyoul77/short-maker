@@ -3,7 +3,7 @@
 > 이 문서는 `D:\shorts-maker` 를 여는 **모든 작업자(사람, Claude Code, 구글 안티그래비티 등 다른 코딩 AI)** 가
 > 같은 톤과 품질로 쇼츠를 만들기 위한 기준이다. 숫자는 **코드에 이미 들어 있는 값**이며,
 > 값을 바꿀 때는 아래 "코드 위치"의 파일과 이 문서를 **함께** 고친다.
-> 최종 갱신: Phase 24 (2026-12-03)
+> 최종 갱신: Phase 27 (2026-12-03) — §13 통계 롱폼 추가
 
 원칙: **영상을 매번 코딩하지 않는다.** 템플릿·규칙은 코드에 한 번 심어 두었고, 새 영상은
 주문서(JSON)만 `shorts-queue\orders\` 에 넣으면 0원으로 자동 적용된다.
@@ -169,3 +169,21 @@
 생략한 키는 `presets/genre_product_fast.json` → `export_viral_30fps.json` 기본값(이 문서의 모든 규칙)이 적용된다.
 선택 키: `overlay`, `badges`, `cta_text`, `clip_max_sec`, `tts_engine`(gemini|edge), `sfx`,
 `before_after`(물리 작동 씬 목록, §6-1) — 설명은 `studio/worker.py` 머리말.
+
+## 13. 16:9 통계 롱폼 — 숫자로 읽는 세상 (`stats_longform/`, Phase 27)
+
+쇼츠와 같은 원칙(주문서만으로 제작·영어 혼입 금지·'링크' 금지·번역투 금지·넷플릭스 자막·무한 반복 모션 금지)에
+가로형 롱폼 값만 따로 둔다. 주문서 = `stats_longform/episodes/<ep>/episode.json`. 자세한 사용법은 `stats_longform/README.md`.
+
+| 항목 | 값 | 코드 위치 |
+|---|---|---|
+| 해상도·음량 | 1920×1080 30fps, H.264 + AAC 192k, -14 LUFS | `longform_render.py` |
+| 팔레트 | 네이비 `#09122A`·`#111E3F` 바탕 + **골드 `#E8B84A`** 강조 + 경고/악화 **코랄 `#FF6B6B`** (강조색 최대 2개) | `common.py::PAL` |
+| 자막 | 맑은 고딕 Bold 54px, 흰색 + 검정 외곽선 5px, 중심 y=968. **한 줄 16자 이내·가급적 한 줄·줄 끝 마침표 없음**, 문장 경계(edge-tts)에 맞춰 배분 | `longform_render.py::time_chunks` (`align.chunk_text/wrap_lines` 재사용) |
+| 차트 | 패널 y 80~860 (자막 띠 y≥880 침범 금지), 약 3초 안에 한 번 그려지고 멈춤. 값은 주문서 고정 값만 | `chart_animator.py` |
+| 사실 검증 | 대본 숫자는 `allowed_numbers` 밖이면 불합격·재작성. 파생·가정 수치는 근거를 `derived` 에, 가정 그래프는 화면·설명란에 '가정' 표기 | `script_builder.py::validate_chapter` |
+| 배경 | FLUX schnell 1920×1088 8~10장, 켄번스 1.00↔1.06 장면당 한 번. 차트 뒤는 흐림+어둡게 | `longform_render.py::stage_bg/grade` |
+| 내레이션 | edge-tts `ko-KR-InJoonNeural`, 소수는 '영 점 육삼삼'처럼 읽기 변환 | `common.py::tts_text` |
+| BGM | 합성 로파이(드럼·빗소리 없음) 바닥 약 -30 LUFS + 사이드체인 더킹 | `longform_render.py::stage_audio` |
+| 썸네일 | 1280×720, 큰 골드 숫자 + 흰 두 줄 + 코랄 태그 | `longform_render.py::stage_thumb` |
+| CTA | 엔딩 카드 '구독하고 다음 숫자 보기' + '통계 원문 출처는 설명란과 고정댓글에 있어요' | `_end_frame` |

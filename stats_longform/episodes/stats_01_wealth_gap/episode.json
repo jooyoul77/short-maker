@@ -1,0 +1,111 @@
+{
+  "id": "stats_01_wealth_gap",
+  "series": "숫자로 읽는 세상",
+  "topic": "순자산 5억 시대, 왜 상위 10%가 47%를 쥐었을까?",
+  "source": "국가데이터처 가계금융복지조사 (2026-12-03 발표)",
+  "title_candidates": [
+    "순자산 4억 9,700만 원 시대, 상위 10%가 47%를 쥔 이유",
+    "월급 0.7% 오를 때 금융자산 8.8% 늘었다 | 숫자로 읽는 자산 격차",
+    "상위 10%가 순자산 47%를 가졌다, 역대 최대 격차의 진짜 이유"
+  ],
+  "thumb": {"big": "47%", "line1": "상위 10%가", "line2": "다 가져갔다?", "tag": "순자산 지니 0.633 · 역대 최고", "bg": "b03", "mirror": true},
+
+  "facts": [
+    {"id": "avg_assets",   "text": "가구당 평균 자산은 5억 9,400만 원이다."},
+    {"id": "net_worth",    "text": "부채를 뺀 가구당 평균 순자산은 4억 9,700만 원으로 전년보다 5.6% 늘었다."},
+    {"id": "fin_assets",   "text": "금융자산은 8.8% 늘었다. 주가 상승 영향으로 실물자산 증가폭을 웃돌았다."},
+    {"id": "income",       "text": "가구 소득 증가율은 2.1%로 2019년 이후 6년 만에 가장 낮다."},
+    {"id": "wage",         "text": "근로소득 증가율은 0.7%에 그쳤다."},
+    {"id": "quintile",     "text": "소득 5분위 배율은 5.8배로 전년보다 0.02배 커졌다(악화)."},
+    {"id": "gini",         "text": "순자산 지니계수는 0.633으로 관련 통계 작성 이후 역대 최고다."},
+    {"id": "top10",        "text": "상위 10%가 전체 순자산의 47%를 가졌다. 2012년 통계 작성 이후 최대다."}
+  ],
+  "derived": [
+    {"id": "debt",         "text": "평균 자산 5억 9,400만 원에서 순자산 4억 9,700만 원을 빼면 평균 부채는 9,700만 원이다."},
+    {"id": "nw_gain",      "text": "순자산 5.6% 증가는 1년 새 약 2,600만 원이 늘어난 셈이다."},
+    {"id": "fin_vs_wage",  "text": "금융자산 증가율(8.8%)은 근로소득 증가율(0.7%)의 12배가 넘는다."},
+    {"id": "rest90",       "text": "나머지 90% 가구가 가진 몫은 53%다."},
+    {"id": "per_household","text": "상위 10% 한 가구의 몫은 나머지 가구 평균의 약 8배다."},
+    {"id": "proj10y",      "text": "가정: 올해 증가율이 10년간 이어지면 2036년에 순자산은 약 1.7배(약 8억 5,600만 원), 근로소득은 약 1.07배가 된다. 가정이라는 점을 꼭 밝힌다."}
+  ],
+  "allowed_numbers": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "12", "20", "50", "53", "90", "100",
+                      "2012", "2019", "2025", "2026", "2036", "1.07", "1.7", "5.8", "0.02", "0.633", "8.8", "5.6", "2.1", "0.7", "47",
+                      "5억", "9,400만", "4억", "9,700만", "2,600만", "8억", "5,600만", "9,400", "9,700", "2,600", "5,600"],
+
+  "charts": {
+    "assets_breakdown": {"type": "stack_bar", "title": "가구당 평균 자산, 뜯어 보면",
+                          "total": {"label": "평균 자산", "value": 59400, "text": "5억 9,400만 원"},
+                          "parts": [{"label": "순자산", "value": 49700, "text": "4억 9,700만 원", "color": "gold"},
+                                    {"label": "부채", "value": 9700, "text": "9,700만 원", "color": "muted"}],
+                          "note": "단위: 만 원 · 국가데이터처 가계금융복지조사"},
+    "growth_rates":     {"type": "hbar", "title": "1년 새 얼마나 늘었나", "unit": "%",
+                          "items": [{"label": "금융자산", "value": 8.8, "color": "gold"},
+                                    {"label": "순자산", "value": 5.6, "color": "gold2"},
+                                    {"label": "가구 소득", "value": 2.1, "color": "muted"},
+                                    {"label": "근로소득", "value": 0.7, "color": "coral"}],
+                          "note": "전년 대비 증가율 · 국가데이터처"},
+    "projection":       {"type": "line", "title": "이 속도가 10년 이어진다면", "years": [2026, 2036],
+                          "series": [{"label": "순자산", "rate": 5.6, "color": "gold"},
+                                     {"label": "근로소득", "rate": 0.7, "color": "coral"}],
+                          "note": "가정: 올해 증가율이 매년 반복될 때 (2026년 = 100)"},
+    "quintile":         {"type": "ratio_bars", "title": "소득 5분위 배율",
+                          "items": [{"label": "하위 20%", "value": 1.0, "text": "1", "color": "muted"},
+                                    {"label": "상위 20%", "value": 5.8, "text": "5.8배", "color": "gold"}],
+                          "note": "전년보다 0.02배 커짐 · 국가데이터처"},
+    "gini":             {"type": "gauge", "title": "순자산 지니계수", "value": 0.633, "text": "0.633",
+                          "min_label": "0 완전 평등", "max_label": "1 완전 불평등", "badge": "역대 최고",
+                          "note": "관련 통계 작성 이후 최고치 · 국가데이터처"},
+    "top10_donut":      {"type": "donut", "title": "전체 순자산, 누가 가졌나", "value": 47, "center": "47%",
+                          "label": "상위 10%", "rest_label": "나머지 90%", "rest_text": "53%", "badge": "2012년 이후 최대",
+                          "note": "순자산 점유율 · 국가데이터처"},
+    "waffle":           {"type": "waffle", "title": "순자산 100원이 있다면", "value": 47,
+                          "label": "상위 10% 몫 47원", "rest_label": "나머지 90% 몫 53원",
+                          "note": "상위 10% 한 가구 몫은 나머지 가구 평균의 약 8배"}
+  },
+
+  "stats": {
+    "net_worth":  {"value": "4억 9,700만 원", "label": "가구당 평균 순자산", "sub": "전년 대비 5.6% 증가", "bg": "b02"},
+    "avg_assets": {"value": "5억 9,400만 원", "label": "가구당 평균 자산", "sub": "부채 포함", "bg": "b02"},
+    "wage":       {"value": "0.7%", "label": "근로소득 증가율", "sub": "월급은 거의 제자리", "bg": "b05"},
+    "income":     {"value": "2.1%", "label": "가구 소득 증가율", "sub": "2019년 이후 6년 만에 최저", "bg": "b05"},
+    "fin_assets": {"value": "8.8%", "label": "금융자산 증가율", "sub": "주가 상승 효과", "bg": "b04"},
+    "gini":       {"value": "0.633", "label": "순자산 지니계수", "sub": "통계 작성 이후 역대 최고", "bg": "b06"},
+    "top10":      {"value": "47%", "label": "상위 10% 순자산 점유율", "sub": "2012년 이후 최대", "bg": "b03"},
+    "fin_vs_wage":{"value": "12배", "label": "금융자산 vs 근로소득 증가율", "sub": "8.8% 대 0.7%", "bg": "b04"},
+    "per_household": {"value": "약 8배", "label": "상위 10% 한 가구의 몫", "sub": "나머지 가구 평균과 비교", "bg": "b07"}
+  },
+
+  "backgrounds": [
+    {"id": "b01", "seed": 1101, "prompt": "cinematic night aerial view of a dense modern Korean city with apartment towers, deep navy blue sky, warm golden window lights, elegant financial infographic mood, shallow haze, high detail, no text, no letters, no logos"},
+    {"id": "b02", "seed": 1102, "prompt": "luxurious stacks of gold coins and a small glowing house model on a dark navy desk, soft rim light, premium finance editorial photo, bokeh, no text, no letters"},
+    {"id": "b03", "seed": 1103, "prompt": "a single tall golden tower rising above many small dark navy blocks, minimalist 3d render, dramatic lighting, wealth inequality concept, no text, no letters"},
+    {"id": "b04", "seed": 1104, "prompt": "abstract stock market chart glowing in gold lines over a deep navy background, rising candlesticks, depth of field, premium infographic style, no text, no numbers, no letters"},
+    {"id": "b05", "seed": 1105, "prompt": "tired office worker silhouette looking at a city at dusk from an office window, navy and amber tones, cinematic, quiet mood, no text, no letters"},
+    {"id": "b06", "seed": 1106, "prompt": "an antique brass balance scale tilted heavily to one side, one pan full of gold coins, the other nearly empty, dark navy studio background, dramatic spotlight, no text, no letters"},
+    {"id": "b07", "seed": 1107, "prompt": "staircase made of golden bars climbing into the light, dark navy fog below, surreal minimalist 3d render, no text, no letters"},
+    {"id": "b08", "seed": 1108, "prompt": "a young Korean couple's hands holding a small piggy bank at a kitchen table, warm lamp light, navy shadows, documentary photo, shallow depth of field, no text, no letters"},
+    {"id": "b09", "seed": 1109, "prompt": "night highway with golden light trails flowing into a navy blue city skyline, long exposure, cinematic, hopeful mood, no text, no letters"},
+    {"id": "b10", "seed": 1110, "prompt": "an open notebook with a pen and a cup of coffee on a dark navy wooden desk under a warm desk lamp, calm study mood, no text, no letters, blank pages"}
+  ],
+
+  "outline": [
+    {"id": "intro", "title": "프롤로그", "card": false, "target_chars": 350, "bg": "b01",
+     "brief": "훅으로 시작한다. '열 집 중 한 집이 전체 순자산의 절반 가까이를 갖고 있다'는 충격으로 연다. 오늘 영상에서 무엇을 알게 되는지 예고한다. 숫자는 47%와 4억 9,700만 원 정도만 맛보기로.",
+     "facts": ["top10", "net_worth"], "visuals": ["stat:top10", "bg:b01", "bg:b03"]},
+    {"id": "c1", "title": "순자산 5억 시대의 진짜 얼굴", "card": true, "target_chars": 800, "bg": "b02",
+     "brief": "가구당 평균 자산과 부채, 순자산을 풀어서 설명한다. 1년 새 약 2,600만 원 늘었다는 체감. 그런데 '평균'의 함정: 소수의 큰 자산이 평균을 끌어올린다. 나는 평균인가 질문을 던진다.",
+     "facts": ["avg_assets", "net_worth", "debt", "nw_gain"], "visuals": ["chart:assets_breakdown", "stat:net_worth", "stat:avg_assets", "bg:b02", "bg:b01", "bg:b08"]},
+    {"id": "c2", "title": "월급은 왜 제자리일까", "card": true, "target_chars": 820, "bg": "b05",
+     "brief": "금융자산은 8.8% 늘었는데 근로소득은 0.7%. 가구 소득 증가율 2.1%는 6년 만에 최저. 일해서 버는 돈보다 가진 자산이 불어나는 속도가 훨씬 빠르다. 이 속도가 10년 이어진다는 가정의 그래프로 격차가 커지는 원리를 보여 준다(가정임을 꼭 밝힌다).",
+     "facts": ["fin_assets", "income", "wage", "fin_vs_wage", "proj10y"], "visuals": ["chart:growth_rates", "chart:projection", "stat:wage", "stat:income", "stat:fin_assets", "stat:fin_vs_wage", "bg:b04", "bg:b05"]},
+    {"id": "c3", "title": "벌어지는 간격, 숫자로 보면", "card": true, "target_chars": 800, "bg": "b06",
+     "brief": "소득 5분위 배율 5.8배를 쉬운 말로 설명한다(상위 20%가 하위 20%의 5.8배를 번다, 전년보다 0.02배 커짐). 지니계수를 0이면 완전 평등, 1이면 한 사람이 다 가진 상태라고 비유로 풀고, 순자산 지니계수 0.633이 통계 작성 이후 최고라는 점을 짚는다. 소득 격차보다 자산 격차가 훨씬 크다는 대비.",
+     "facts": ["quintile", "gini"], "visuals": ["chart:quintile", "chart:gini", "stat:gini", "bg:b06", "bg:b07"]},
+    {"id": "c4", "title": "상위 10%가 47%를 쥔 이유", "card": true, "target_chars": 860, "bg": "b03",
+     "brief": "순자산 100원이 있다면 상위 10%가 47원, 나머지 90%가 53원. 상위 10% 한 가구의 몫은 나머지 가구 평균의 약 8배. 왜 이렇게 됐는지: 자산이 자산을 낳는 구조, 주가가 오를 때 금융자산을 많이 가진 가구가 더 크게 불어난다, 월급만으로는 따라잡기 어렵다. 2012년 통계 작성 이후 최대라는 점. 새로운 숫자를 지어내지 말고 위 사실로만 설명한다.",
+     "facts": ["top10", "rest90", "per_household", "fin_assets", "wage"], "visuals": ["chart:waffle", "chart:top10_donut", "stat:top10", "stat:per_household", "bg:b03", "bg:b07"]},
+    {"id": "outro", "title": "에필로그", "card": false, "target_chars": 380, "bg": "b09", "must_include": ["설명란", "고정댓글", "구독"],
+     "brief": "오늘 숫자 세 개로 정리한다(47%, 0.633, 0.7%). 숫자는 차갑지만 그 뒤에 우리 삶이 있다는 따뜻한 마무리, 내 자산을 점검해 보자는 제안. 원문 통계 출처는 설명란과 고정댓글에 있다고 안내하고, 구독과 다음 '숫자로 읽는 세상'을 예고한다. 투자 권유는 하지 않는다.",
+     "facts": ["top10", "gini", "wage"], "visuals": ["bg:b09", "bg:b10", "bg:b08", "stat:top10"]}
+  ]
+}

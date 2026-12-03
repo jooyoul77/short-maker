@@ -1,0 +1,171 @@
+"""숫자로 읽는 세상 (stats_longform) — 공통: 경로·팔레트·폰트·숫자 검증·TTS 읽기 정규화.
+
+네트워크·GPU 를 쓰지 않는다 (selftest 에서 그대로 import).
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import string
+import sys
+from functools import lru_cache
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+if str(ROOT) not in sys.path:          # studio.* 재사용 (align 의 넷플릭스 자막 분할, guards 의 금지어·제목 점수)
+    sys.path.insert(0, str(ROOT))
+
+EPISODES = HERE / "episodes"
+OUT = ROOT / "output" / "stats_longform"
+
+W, H, FPS = 1920, 1080, 30
+
+# --------------------------------------------------------------------- 팔레트 (네이비/골드, 강조색 최대 2개: 골드 + 코랄)
+PAL = {
+    "navy": (9, 18, 42), "navy2": (17, 30, 63), "panel": (14, 25, 54), "grid": (46, 62, 102),
+    "gold": (232, 184, 74), "gold2": (245, 215, 142), "white": (244, 246, 251), "muted": (128, 143, 178),
+    "coral": (255, 107, 107), "ink": (6, 10, 24),
+}
+
+
+def color(name_or_rgb) -> tuple:
+    return PAL[name_or_rgb] if isinstance(name_or_rgb, str) else tuple(name_or_rgb)
+
+
+# --------------------------------------------------------------------- 폰트 (Windows 기본: 맑은 고딕 / Noto Sans KR VF)
+FONT_DIRS = [Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts",
+             Path.home() / "AppData/Local/Microsoft/Windows/Fonts"]
+
+
+def _font_path(*names: str) -> Path | None:
+    for d in FONT_DIRS:
+        for n in names:
+            p = d / n
+            if p.exists():
+                return p
+    return None
+
+
+@lru_cache(maxsize=64)
+def font(size: int, weight: str = "bold"):
+    """weight: regular | bold | black. Pretendard 가 깔려 있으면 우선."""
+    from PIL import ImageFont
+    pre = {"regular": "Pretendard-Regular.otf", "bold": "Pretendard-Bold.otf", "black": "Pretendard-Black.otf"}[weight]
+    p = _font_path(pre)
+    if p:
+        return ImageFont.truetype(str(p), size)
+    if weight == "black":
+        vf = _font_path("NotoSansKR-VF.ttf")
+        if vf:
+            f = ImageFont.truetype(str(vf), size)
+            try:
+                f.set_variation_by_axes([900])
+                return f
+            except Exception:
+                pass
+    p = _font_path("malgun.ttf" if weight == "regular" else "malgunbd.ttf")
+    if not p:
+        raise FileNotFoundError("한글 폰트(맑은 고딕)를 찾지 못했습니다.")
+    return ImageFont.truetype(str(p), size)
+
+
+# --------------------------------------------------------------------- 에피소드 / 경로
+def episode_dir(ep: str) -> Path:
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", ep):
+        raise ValueError(f"에피소드 이름은 영문 소문자·숫자·_- 만: {ep!r}")
+    return EPISODES / ep
+
+
+def load_episode(ep: str) -> dict:
+    return json.loads((episode_dir(ep) / "episode.json").read_text(encoding="utf-8"))
+
+
+def script_path(ep: str) -> Path:
+    return episode_dir(ep) / "script.json"
+
+
+def load_script(ep: str) -> dict:
+    return json.loads(script_path(ep).read_text(encoding="utf-8"))
+
+
+def work_dir(ep: str) -> Path:
+    d = OUT / ep
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def find_queue() -> Path | None:
+    """shorts-queue 폴더 (worker 와 같은 규칙: SHORTS_QUEUE → G: 우선 '내 드라이브/shorts-queue')."""
+    try:
+        from studio.worker import find_queue as fq
+        return fq(None)
+    except Exception:
+        pass
+    cands = [Path(os.environ["SHORTS_QUEUE"])] if os.environ.get("SHORTS_QUEUE") else []
+    for c in string.ascii_uppercase:
+        for par in ("내 드라이브", "My Drive"):
+            cands.append(Path(f"{c}:/") / par / "shorts-queue")
+    return next((c for c in cands if c.is_dir()), None)
+
+
+def ffmpeg_bin(name: str = "ffmpeg") -> str:
+    import shutil
+    p = shutil.which(name)
+    if p:
+        return p
+    try:
+        from studio.pipeline import ffmpeg as ff
+        ff.ensure_tools()           # winget 설치 경로를 PATH 에 붙인다
+        p = shutil.which(name)
+    except Exception:
+        pass
+    if not p:
+        raise FileNotFoundError(f"{name} 를 찾지 못했습니다 (winget install Gyan.FFmpeg).")
+    return p
+
+
+# --------------------------------------------------------------------- 숫자 검증 (사실 조작 방지)
+NUM_RE = re.compile(r"\d[\d,]*(?:\.\d+)?(?:억|만)?")
+
+
+def numbers_in(text: str) -> list[str]:
+    return NUM_RE.findall(text)
+
+
+def bad_numbers(text: str, allowed: list[str]) -> list[str]:
+    """대본 속 숫자 중 허용 목록(사실·파생값·연도·순서)에 없는 것. '4억 9,700만' 은 '4억','9,700만' 둘 다 허용돼야 통과."""
+    ok = set(allowed)
+    return [n for n in numbers_in(text) if n not in ok]   # '10만' 처럼 억/만 붙은 값은 명시적으로 허용된 것만
+
+
+# --------------------------------------------------------------------- TTS 읽기 정규화
+_DIG = "영일이삼사오육칠팔구"
+
+
+def _sino(n: int) -> str:
+    if n == 0:
+        return "영"
+    t, o = divmod(n, 10)
+    return ((_DIG[t] if t > 1 else "") + "십" if t else "") + (_DIG[o] if o else "")
+
+
+def tts_text(text: str) -> str:
+    """화면 자막용 문장 → 읽기용. 소수점은 '점 + 한 자리씩'(0.633 → 영 점 육삼삼), '+' 기호 제거, 가운뎃점 정리."""
+    def dec(m: re.Match) -> str:
+        ip, fp = m.group(1), m.group(2)
+        ip_r = _sino(int(ip)) if int(ip) < 100 else ip     # '5 점' 을 '다섯 점'으로 읽지 않게
+        return f"{ip_r} 점 " + "".join(_DIG[int(d)] for d in fp)
+    t = re.sub(r"\+(?=\s*\d)", "", text)
+    t = re.sub(r"(?<![\d,])(\d+)\.(\d+)", dec, t)
+    t = t.replace("·", ", ").replace("…", ", ")
+    return re.sub(r"\s{2,}", " ", t).strip()
+
+
+def nchars(text: str) -> int:
+    return len(re.sub(r"\s", "", text))
+
+
+def has_english(text: str) -> bool:
+    return bool(re.search(r"[A-Za-z]{2,}", text))
