@@ -12,9 +12,9 @@ if not exist "bot\node_modules" (
   popd
 )
 
-rem Default: record the Minecraft window, the bot builds the cabin, record the finished scene 150s more, then pack a 30-min lofi video.
+rem Default: record the Minecraft window, the bot builds the cabin, record the finished scene 150s more, then pack a 60-min lofi video.
 rem Other options, for example:  cozy_session.bat --minutes 60 --bot-args "--design forest_cafe --time 12500"
-"%PY%" pack_video.py session --minutes 30 %*
+"%PY%" pack_video.py session --minutes 60 %*
 echo.
 echo The finished video is in the output folder.
 pause

@@ -4,7 +4,8 @@
 //   node build_bot.js                                   기본 cozy_cabin.json 건축
 //   node build_bot.js --design "작은 숲속 카페"           LLM(Ollama→Gemini) 설계 후 건축
 //   node build_bot.js --blueprint blueprints/x.json --bots 2 --delay 250 --clear --wait-for-viewer
-//   node build_bot.js --mood-only                       밤·날씨 고정 규칙만 적용하고 종료
+//   node build_bot.js --viewer DaniClover10 --wait-for-viewer   녹화자를 관전 모드로 새 건물 정면 대각선에 자동 /tp
+//   node build_bot.js --mood-only                      밤·날씨 고정 규칙만 적용하고 종료
 //   node build_bot.js --camera-only                     마지막 건물의 카메라 /tp 좌표만 다시 출력
 //
 // 이동: 지면층(y<=0)은 pathfinder 로 걸어가고, 벽·지붕은 크리에이티브 비행.
@@ -40,6 +41,7 @@ const CFG = {
   clear: flag('clear') || flag('clear-only'),
   clearOnly: flag('clear-only'),
   waitViewer: flag('wait-for-viewer'),
+  viewer: opt('viewer', 'DaniClover10'), // 녹화자 닉네임: 건축 전에 관전 모드 + 새 건물 정면 대각선으로 자동 /tp
   stay: flag('stay'),
   moodOnly: flag('mood-only'),
   cameraOnly: flag('camera-only'),
@@ -353,19 +355,37 @@ async function main () {
     if (CFG.clearOnly) { bots.forEach(b => b.quit()); return finish() }
   }
 
-  if (CFG.waitViewer) {
-    const botNames = new Set(bots.map(b => b.username))
-    log('[viewer] 녹화자 접속 대기 중… (정품 런처로 127.0.0.1:25565 접속)')
-    while (!Object.keys(lead.players).some(n => !botNames.has(n))) await sleep(1000)
-    const viewer = Object.keys(lead.players).find(n => !botNames.has(n))
-    log(`[viewer] ${viewer} 접속! 15초 후 건축 시작 (카메라 자리 잡고 녹화 시작하세요)`)
-    lead.chat(`/tellraw ${viewer} {"text":"15초 후 건축을 시작합니다. 카메라 좌표는 camera_shots.txt","color":"gold"}`)
-    await sleep(15000)
-  }
-
+  // 부지가 정해졌으니 카메라부터 계산 (녹화자 자동 이동에 shots[0] = hero_se 사용)
   const state = { bp, origin, box, bounds, blueprint: bp.name, at: new Date().toISOString() }
   const cam = writeCamera(state)
   fs.writeFileSync(STATE_FILE, JSON.stringify({ origin, box, blueprint: bp.name, bp: { name: bp.name, front: bp.front, camera: bp.camera }, at: state.at, camera: cam.list }, null, 2))
+
+  const botNames = new Set(bots.map(b => b.username))
+  const humans = () => Object.keys(lead.players).filter(n => !botNames.has(n))
+  const pickViewer = () => (humans().includes(CFG.viewer) ? CFG.viewer : humans()[0])
+  let joinedNow = false
+  if (CFG.waitViewer && !pickViewer()) {
+    log(`[viewer] 녹화자(${CFG.viewer}) 접속 대기 중… (정품 런처로 127.0.0.1:25565 접속)`)
+    while (!pickViewer()) await sleep(1000)
+    joinedNow = true
+  }
+  const viewer = pickViewer()
+  if (viewer) {
+    const s = cam.list[0]
+    lead.chat(`/gamemode spectator ${viewer}`); await sleep(300)
+    lead.chat(`/tp ${viewer} ${s.pos.join(' ')} ${s.yaw} ${s.pitch}`)
+    log(`[viewer] ${viewer} → 관전 모드 + [${s.id}] ${s.pos.join(' ')} ${s.yaw} ${s.pitch}`)
+    if (joinedNow) {
+      lead.chat(`/tellraw ${viewer} {"text":"15초 후 건축 시작 — F1 로 HUD 를 숨겨 주세요 (카메라는 자동으로 옮겨집니다)","color":"gold"}`)
+      await sleep(15000)
+    } else {
+      await sleep(4000) // 새 위치 청크 로딩
+    }
+  } else if (CFG.waitViewer) {
+    log('[viewer] 녹화자 없음')
+  }
+  // pack_video.py session 이 타임랩스 시작점을 여기로 맞춘다 (대기·카메라 이동 구간 제외)
+  fs.writeFileSync(path.join(LOG_DIR, 'build_start.json'), JSON.stringify({ t: Date.now(), blueprint: bp.name }))
 
   const ctx = { mcData, origin, safeY, total: blocks.length, stats: { real: 0, setblock: 0, fail: 0, skip: 0 } }
   const t0 = Date.now()
@@ -388,6 +408,7 @@ async function main () {
   }
   const wrong = wrongList.length
   log(`[verify] 청사진 일치 ${blocks.length - wrong}/${blocks.length}`)
+  fs.writeFileSync(path.join(LOG_DIR, 'last_verify.json'), JSON.stringify({ blueprint: bp.name, origin, ok: blocks.length - wrong, total: blocks.length, stats: ctx.stats, build_sec: Number(sec), wrong: wrongList.slice(0, 50), at: new Date().toISOString() }, null, 2))
   if (wrong) log(`[verify] 불일치(지지대 없는 장식이 떨어졌거나 이웃 갱신으로 바뀜): ${wrongList.slice(0, 15).join(' | ')}`)
   console.log('\n' + cam.text + '\n')
   log(`[camera] camera_shots.txt 저장`)

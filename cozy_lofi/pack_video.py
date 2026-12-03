@@ -60,7 +60,9 @@ def video_codec(quality: int) -> list[str]:
 
 
 def find_minecraft_window() -> str | None:
-    ps = ("Get-Process | Where-Object { $_.MainWindowTitle -like 'Minecraft*' } | "
+    # 브라우저 탭 제목("Minecraft ... - Chrome")을 게임 창으로 오인하지 않게 브라우저 프로세스 제외
+    ps = ("Get-Process | Where-Object { $_.MainWindowTitle -like 'Minecraft*' -and "
+          "$_.ProcessName -notin @('chrome','msedge','firefox','brave','opera','whale') } | "
           "Select-Object -First 1 -ExpandProperty MainWindowTitle")
     r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, encoding="utf-8", errors="replace")
     t = r.stdout.strip()
@@ -118,22 +120,32 @@ def cut(src: Path, dst: Path, start: float, end: float | None) -> Path:
 def cmd_session(a) -> None:
     """녹화 시작 → 봇 건축 → 완성 후 idle 초 더 녹화 → 건축/완성 구간 분리 → 로파이 합성."""
     REC_DIR.mkdir(exist_ok=True)
-    for _ in range(60):
-        if a.window != "auto" or find_minecraft_window():
-            break
-        print("[session] Minecraft 창 대기 중…")
-        time.sleep(2)
+    deadline = time.time() + a.window_wait * 60
+    while a.window == "auto" and not find_minecraft_window():
+        if time.time() > deadline:
+            sys.exit(f"Minecraft 창을 {a.window_wait:g}분 동안 찾지 못했습니다 (게임을 켜고 127.0.0.1:25565 접속)")
+        print("[session] Minecraft 창 대기 중…", flush=True)
+        time.sleep(5)
     stamp = time.strftime("%Y%m%d_%H%M%S")
     raw = REC_DIR / f"session_{stamp}.mkv"
     rec = subprocess.Popen(record_cmd(a.window, raw), stdin=subprocess.PIPE)
     t0 = time.time()
     time.sleep(3)
     node = shutil.which("node") or sys.exit("node 가 PATH 에 없습니다")
-    bot_cmd = [node, "build_bot.js", "--delay", str(a.delay), *(["--clear"] if not a.no_clear else []), *shlex.split(a.bot_args, posix=False)]
+    # posix=False 는 따옴표를 남기므로 "..." 로 묶인 값(--design "숲속 카페")의 따옴표를 벗긴다
+    extra = [t[1:-1] if len(t) >= 2 and t[0] == t[-1] and t[0] in "\"'" else t for t in shlex.split(a.bot_args, posix=False)]
+    bot_cmd = [node, "build_bot.js", "--delay", str(a.delay), *(["--clear"] if not a.no_clear else []), *extra]
     print("[session] 봇 실행:", " ".join(bot_cmd[1:]))
     t_start = time.time() - t0
+    marker = HERE / "logs" / "build_start.json"
+    marker.unlink(missing_ok=True)
     code = subprocess.run(bot_cmd, cwd=HERE / "bot").returncode
     t_build = time.time() - t0
+    # 봇이 남긴 '건축 시작' 시각으로 타임랩스 시작점 보정 → 녹화자 대기·카메라 이동 장면이 영상에 안 들어감
+    try:
+        t_start = max(t_start, json.loads(marker.read_text(encoding="utf-8"))["t"] / 1000 - t0)
+    except (OSError, ValueError, KeyError):
+        pass
     print(f"[session] 건축 종료(code {code}) {t_build:.0f}s — 완성 장면 {a.idle}s 더 녹화")
     time.sleep(a.idle)
     try:
@@ -232,7 +244,7 @@ def cmd_pack(a) -> None:
     chapters = Path(str(audio).replace(".mp3", ".chapters.txt"))
     if chapters.exists():
         desc = out.with_suffix(".description.txt")
-        desc.write_text("🎵 Cozy Block Lofi — 모닥불 오두막에서 듣는 로파이\n\n" + chapters.read_text(encoding="utf-8") +
+        desc.write_text(f"🎵 Cozy Block Lofi — {a.desc_title}\n\n" + chapters.read_text(encoding="utf-8") +
                         "\n음악: 직접 합성한 자작 로파이 (저작권 걱정 없음)\n", encoding="utf-8")
         print(f"[pack] 유튜브 설명(챕터) 초안: {desc}")
 
@@ -253,6 +265,7 @@ def main() -> None:
     s.add_argument("--delay", type=int, default=300, help="봇 블록 간격 ms (타임랩스용으로 느긋하게)")
     s.add_argument("--no-clear", action="store_true", help="부지를 비우지 않고 이어 짓기")
     s.add_argument("--bot-args", default="", help='build_bot.js 추가 인자 한 줄 (예: --bot-args "--design 숲속카페 --time 12500")')
+    s.add_argument("--window-wait", type=float, default=30, help="Minecraft 창이 뜰 때까지 기다릴 분")
     for q in (p, s):
         q.add_argument("--intro-speed", type=float, default=6.0)
         q.add_argument("--minutes", type=float, default=None, help="최종 길이(분). 없으면 원본 길이 합")
@@ -263,6 +276,7 @@ def main() -> None:
         q.add_argument("--fade", type=float, default=4.0)
         q.add_argument("--quality", type=int, default=20, help="NVENC cq (낮을수록 고화질)")
         q.add_argument("--out", type=Path, default=None)
+        q.add_argument("--desc-title", default="모닥불 오두막에서 듣는 로파이", help="설명문 첫 줄 제목")
         q.add_argument("--lofi-args", nargs=argparse.REMAINDER, help="make_lofi_bgm.py 에 넘길 추가 인자 (맨 뒤에)")
     a = ap.parse_args()
     {"record": cmd_record, "pack": cmd_pack, "session": cmd_session}[a.cmd](a)
