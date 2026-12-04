@@ -9,6 +9,8 @@
       "chain": ["gemma4_12b", "qwen3_5_9b"],
       "why": "gemma4_12b 말투가 가장 자연스러움, 미설치 시 qwen3_5_9b",
       "defaults": {"temperature": 0.7, "json_mode": false},
+      "humanizer": true,
+      "humanizer_note": "Phase 42: AI 티 빼기 5원칙(docs/SCRIPT_HUMANIZER_RULES.md)을 시스템 지시문에 자동 삽입 + 결과를 anti_ai_check 로 검수. payload.script_kind=econ_cartoon|product_short 로 채널 시그니처 선택",
       "require_commercial": true
     },
     "structured_json": {

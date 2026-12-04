@@ -97,6 +97,12 @@ def route_and_run(task_type: str, payload: dict | None = None, models: list[dict
     if forced:
         route = {**route, "forced": forced, "order": order, "model": forced}
     kind, defaults = route["kind"], route_cfg.get("defaults", {})
+    humanize = bool(route_cfg.get("humanizer")) and kind == "text"
+    script_kind = payload.pop("script_kind", None)
+    if humanize:  # Phase 42: AI 티 빼기 5원칙을 시스템 지시문에 기본 삽입
+        from ai_gateway import anti_ai_check
+        payload["system"] = anti_ai_check.build_system(script_kind, payload.get("system", ""),
+                                                       payload.pop("signature", None))
     attempts, result = [], None
     for mid in order:
         req = build_request(kind, mid, payload, defaults)
@@ -104,8 +110,11 @@ def route_and_run(task_type: str, payload: dict | None = None, models: list[dict
         attempts.append({"model": mid, "ok": res.ok, "error": res.error})
         result = res
         if res.ok:
-            return {"ok": True, "task_type": task_type, "model": mid, "route": route, "attempts": attempts,
-                    "result": res.to_dict()}
+            out = {"ok": True, "task_type": task_type, "model": mid, "route": route, "attempts": attempts,
+                   "result": res.to_dict()}
+            if humanize:
+                out["anti_ai"] = anti_ai_check.check(res.text)
+            return out
     if route.get("fallback") == "kenburns" and kind == "video":
         req = build_request("video", None, payload, defaults)
         plan = {"mode": "kenburns", "start_image": req.start_image, "camera_preset": req.camera_preset,

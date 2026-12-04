@@ -7,6 +7,7 @@
   POST /v1/text/generate     {"model","prompt","system","temperature","seed","json_mode"} → TextResult
   POST /v1/bench/run         {"suite"?, "models"?: [...], "only"?: "image"|"text"} → 벤치 요약 + 결과 경로
   POST /v1/route             {"task_type", "payload": {...}, "dry_run"?: true} → 역할별 모델 자동 배정·실행 (Phase 40)
+  POST /v1/script/check      {"text", "full_script"?} → 대본 AI 티 검수 (Phase 42, anti_ai_check)
 GPU 작업은 잠금 1개로 한 번에 하나만 돈다. 127.0.0.1 에만 열린다.
 """
 from __future__ import annotations
@@ -44,7 +45,7 @@ class Gateway:
                 ms = registry.public_view(self.detect())
                 return 200, {"models": [m for m in ms if not kind or m["kind"] == kind]}
             if method == "GET" and u.path in ("/", "/health"):
-                return 200, {"ok": True, "endpoints": ["/v1/models", "/v1/image/generate", "/v1/text/generate", "/v1/bench/run", "/v1/route"]}
+                return 200, {"ok": True, "endpoints": ["/v1/models", "/v1/image/generate", "/v1/text/generate", "/v1/bench/run", "/v1/route", "/v1/script/check"]}
             if method == "POST" and u.path == "/v1/image/generate":
                 req = ImageRequest.from_dict(body or {})
                 if not req.model or not req.prompt:
@@ -57,6 +58,12 @@ class Gateway:
                     return 400, {"error": "model·prompt 필수"}
                 with GPU_LOCK:
                     return 200, self.text_fn(req, self.detect()).to_dict()
+            if method == "POST" and u.path == "/v1/script/check":
+                b = body or {}
+                if not str(b.get("text") or "").strip():
+                    return 400, {"error": "text 필수"}
+                from ai_gateway import anti_ai_check
+                return 200, anti_ai_check.check(b["text"], b.get("full_script"))
             if method == "POST" and u.path == "/v1/route":
                 b = body or {}
                 if not b.get("task_type"):
