@@ -24,6 +24,12 @@ Phase 51 (작업 지시서 #44): --v4
   A(왼쪽) = <scene>__z_image_f11_sharp.png (Phase 50 B, 프롬프트에 'with blurred' 남아 있음)
   B(오른쪽) = 같은 시드 + deep_focus_realism('blurred' 자동 제거) + f/11 + UltraSharp → <scene>__z_image_f11_noblur_sharp.png
   결과: realism_ab_grid_v4.png · realism_ab_v4_report.json
+
+Phase 52 (작업 지시서 #45): --v5  (GPU·ComfyUI 불필요, 로컬 후보정만)
+  A(왼쪽) = 최신 v4 출력 <scene>__z_image_f11_noblur_sharp.png (없으면 <scene>__z_image_f11_sharp.png)
+  B(오른쪽) = ai_gateway.postprocess.apply_film_finish(strength=0.6) → <scene>__film_finished.png
+             (할레이션 + S-커브·블랙 리프트·코닥 웜 톤 + 미세 그레인)
+  결과: realism_ab_grid_v5.png · realism_ab_v5_report.json (소요 시간 ms 포함)
 """
 from __future__ import annotations
 
@@ -192,6 +198,46 @@ def build_ab_grid(a_png: Path, b_png: Path, out_png: Path, sub: str = "", cell_w
     return out_png
 
 
+def run_v5(scene: str, strength: float, upload: bool) -> int:
+    from ai_gateway.postprocess import apply_film_finish, get_ffmpeg_film_filter
+    img = OUT / "img"
+    a_png = next((p for p in (img / f"{scene}__z_image_f11_noblur_sharp.png", img / f"{scene}__z_image_f11_sharp.png")
+                  if p.is_file()), None)
+    b_png = img / f"{scene}__film_finished.png"
+    grid, rep_path = OUT / "realism_ab_grid_v5.png", OUT / "realism_ab_v5_report.json"
+    report = {"phase": 52, "task": "작업 지시서 #45 — 필름 할레이션·톤커브·그레인 로컬 후보정 A/B",
+              "started_at": time.strftime("%Y-%m-%d %H:%M:%S"), "scene": scene}
+    if a_png is None:
+        report["error"] = "v4/v3 선명화 출력 없음 — 먼저 --v4 실행"
+        rep_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 1
+    fin = apply_film_finish(a_png, b_png, strength=strength)
+    report.update({"A": {"label": "후보정 전", "image": str(a_png.relative_to(ROOT))},
+                   "B": {"label": "필름 후보정 후", "image": str(b_png.relative_to(ROOT))},
+                   "film_finish": {**fin, "input": str(a_png.relative_to(ROOT)), "output": str(b_png.relative_to(ROOT))},
+                   "elapsed_ms": fin["elapsed_ms"], "process_ms": fin["process_ms"],
+                   "ffmpeg_filter": get_ffmpeg_film_filter(strength)})
+    sub = (f"{scene} · {fin['size']} · strength {strength} · 보정 {fin['process_ms']:.0f}ms"
+           f" (저장 포함 {fin['elapsed_ms']:.0f}ms) · 왼쪽 A / 오른쪽 B")
+    build_ab_grid(a_png, b_png, grid, sub, labels=("후보정 전", "필름 후보정 후"),
+                  title="필름 후보정 A/B — 할레이션+톤커브+그레인")
+    report["grid"] = str(grid.relative_to(ROOT))
+    report["finished_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    if upload:
+        try:
+            DRIVE_OUT.mkdir(parents=True, exist_ok=True)
+            report["uploaded_to"] = str(DRIVE_OUT)
+            rep_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+            for p in (grid, rep_path):
+                shutil.copy2(p, DRIVE_OUT / p.name)
+        except Exception as e:  # noqa: BLE001
+            report["upload_error"] = str(e)
+    rep_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--scene", default="cozy_scene", choices=("cozy_scene", "product_studio"))
@@ -199,9 +245,13 @@ def main(argv=None) -> int:
     ap.add_argument("--v2", action="store_true", help="Phase 49: film(A) vs deep_focus(B)")
     ap.add_argument("--v3", action="store_true", help="Phase 50: f/5.6(A) vs f/11 + UltraSharp(B)")
     ap.add_argument("--v4", action="store_true", help="Phase 51: blurred 포함(A) vs blurred 제거(B), 둘 다 f/11 + UltraSharp")
+    ap.add_argument("--v5", action="store_true", help="Phase 52: v4 출력(A) vs 로컬 필름 후보정(B)")
+    ap.add_argument("--strength", type=float, default=0.6, help="--v5 필름 후보정 세기 (0~1)")
     ap.add_argument("--grid-only", action="store_true")
     ap.add_argument("--no-upload", action="store_true")
     a = ap.parse_args(argv)
+    if a.v5:
+        return run_v5(a.scene, a.strength, not a.no_upload)
     v = VARIANTS["v4" if a.v4 else "v3" if a.v3 else "v2" if a.v2 else "v1"]
     a.realism = a.realism or v["realism"]
 
