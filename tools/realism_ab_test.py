@@ -36,6 +36,10 @@ Phase 53 (작업 지시서 #46): --v6  [--denoise 0.38]
   B = z_image_turbo + Hires.fix (768x1344 → 1152x2016 → VAEEncode → KSampler denoise 0.38·6스텝) → <scene>__z_image_hiresfix.png
   C = flux2_klein_4b 768x1344, 같은 프롬프트(deep_focus_realism)·시드 42 → <scene>__flux2_klein_deep.png
   결과: realism_ab_grid_v6.png · realism_ab_v6_report.json (각 소요 시간 포함)
+
+Phase 54 (작업 지시서 #47): --v7
+  flux2_klein_4b 768x1344·시드 42, deep_focus_realism(50mm 표준 화각·광각 왜곡 네거티브) 1장
+  결과: realism_50mm_check.png · realism_50mm_report.json
 """
 from __future__ import annotations
 
@@ -346,6 +350,49 @@ def run_v6(scene: str, denoise: float, upload: bool, grid_only: bool = False) ->
     return 0 if ok else 1
 
 
+def run_v7(scene: str, upload: bool) -> int:
+    """Phase 54: flux2_klein_4b + deep_focus_realism(50mm 표준 화각) 1장 빠른 검증."""
+    suite = json.loads(DEFAULT_SUITE.read_text(encoding="utf-8"))["image"]
+    sc = next(s for s in suite["scenarios"] if s["id"] == scene)
+    png, rep_path = OUT / "realism_50mm_check.png", OUT / "realism_50mm_report.json"
+    seed, w, h = 42, 768, 1344
+    prompt, neg = apply_realism(sc["prompt"], suite["negative"], "deep_focus_realism")
+    report = {"phase": 54, "task": "작업 지시서 #47 — deep_focus_realism 50mm 표준 화각·원근 왜곡 방지 검증",
+              "started_at": time.strftime("%Y-%m-%d %H:%M:%S"), "scene": scene, "model": "flux2_klein_4b",
+              "image": str(png.relative_to(ROOT)),
+              "conditions": {"seed": seed, "width": w, "height": h, "realism": "deep_focus_realism",
+                             "has_50mm": "50mm standard lens" in prompt, "has_fisheye_negative": "fisheye" in neg,
+                             "prompt": prompt, "negative": neg}}
+    from ai_gateway.adapters import ComfyImageAdapter
+    ok = False
+    if not ensure_comfy(ComfyImageAdapter(registry.COMFY_URL)):
+        report["error"] = "ComfyUI 꺼짐"
+    else:
+        t0 = time.time()
+        res = router.route_and_run("cozy_scene", {
+            "model": "flux2_klein_4b", "prompt": sc["prompt"], "negative": suite["negative"],
+            "realism": "deep_focus_realism", "seed": seed, "width": w, "height": h, "out_path": str(png)},
+            models=registry.detect_installed())
+        r = res.get("result") or {}
+        ok = bool(res.get("ok")) and png.is_file()
+        report.update({"ok": ok, "elapsed_sec": r.get("elapsed_sec"), "wall_sec": round(time.time() - t0, 2),
+                       "peak_vram_mb": r.get("peak_vram_mb"), "output_size": (r.get("extra") or {}).get("size"),
+                       "error": r.get("error") or res.get("error")})
+    report["finished_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    if upload and ok:
+        try:
+            DRIVE_OUT.mkdir(parents=True, exist_ok=True)
+            report["uploaded_to"] = str(DRIVE_OUT)
+            rep_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+            for p in (png, rep_path):
+                shutil.copy2(p, DRIVE_OUT / p.name)
+        except Exception as e:  # noqa: BLE001
+            report["upload_error"] = str(e)
+    rep_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({k: v for k, v in report.items() if k != "conditions"}, ensure_ascii=False, indent=2))
+    return 0 if ok else 1
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--scene", default="cozy_scene", choices=("cozy_scene", "product_studio"))
@@ -359,7 +406,10 @@ def main(argv=None) -> int:
     ap.add_argument("--denoise", type=float, default=0.38, help="--v6 Hires.fix 2차 재묘사 세기")
     ap.add_argument("--grid-only", action="store_true")
     ap.add_argument("--no-upload", action="store_true")
+    ap.add_argument("--v7", action="store_true", help="Phase 54: flux2_klein_4b 50mm 표준 화각 1장 검증")
     a = ap.parse_args(argv)
+    if a.v7:
+        return run_v7(a.scene, not a.no_upload)
     if a.v6:
         return run_v6(a.scene, a.denoise, not a.no_upload, a.grid_only)
     if a.v5:

@@ -129,6 +129,16 @@ class RealismPresetTest(unittest.TestCase):
         self.assertIn("zero lens blur", pr)           # 프리셋 자체 문구는 유지
         self.assertEqual(apply_realism(pr, ng, "deep_focus_realism"), (pr, ng))
 
+    def test_deep_focus_50mm_no_wide_angle(self):
+        """Phase 54 — 50mm 표준 화각·직선 유지 + 광각 왜곡·어안 네거티브."""
+        from ai_gateway.presets import apply_realism
+        pr, ng = apply_realism("rainy window, a wooden desk", "text", "deep_focus_realism")
+        self.assertIn("50mm standard lens, natural perspective, minimal lens distortion, straight architectural lines", pr)
+        for t in ("wide angle distortion", "stretched corners", "perspective flare", "fisheye"):
+            self.assertIn(t, ng)
+        self.assertIn("shot at f/11 pan-focus", pr)
+        self.assertEqual(apply_realism(pr, ng, "deep_focus_realism"), (pr, ng))
+
 
 if __name__ == "__main__":
     unittest.main()
