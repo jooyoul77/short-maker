@@ -1,0 +1,244 @@
+{
+  "id": "bollinger_volume_03",
+  "out_prefix": "bollinger_volume_03",
+  "channel": "숫자로 읽는 세상",
+  "date": "2026-12-04",
+  "source": "예시 차트: 지표 설명용 가상 주가·거래량 데이터",
+  "voice": "ko-KR-InJoonNeural",
+  "rate": "+8%",
+  "target_sec": [
+    50,
+    55
+  ],
+  "terms": {
+    "1·2탄": "일탄 이탄",
+    "2배": "두 배"
+  },
+  "title_candidates": [
+    "밴드 상단 돌파, 진짜인지 1초 만에 거르는 법 (거래량 2배)",
+    "상단 뚫고 바로 떨어지는 가짜 돌파, 거래량 하나로 거르기",
+    "볼린저밴드 돌파 따라샀다 물리는 이유 1가지"
+  ],
+  "title": "밴드 상단 돌파, 진짜인지 1초 만에 거르는 법 (거래량 2배)",
+  "style_prompt": "clean 2D webtoon cartoon illustration, warm cream and deep navy blue color palette, soft cel shading, bold clean outlines, cozy everyday setting, simple uncluttered composition, high quality",
+  "negative_words": "no text, no letters, no numbers, no words, no logo, no watermark, no signage, no labels",
+  "scenes": [
+    {
+      "id": "hook",
+      "type": "cartoon",
+      "narration": "밴드 상단을 뚫었다고 바로 따라 샀다가, 그날 바로 고점에 물려본 적 있으시죠?",
+      "title_lines": [
+        [
+          [
+            "상단 뚫었는데",
+            "white"
+          ]
+        ],
+        [
+          [
+            "왜 바로 ",
+            "white"
+          ],
+          [
+            "떨어질까?",
+            "down"
+          ]
+        ]
+      ],
+      "prompt": "wide shot of a sunny park lawn, a long stretchy red rubber band fence pulled tight between short wooden posts across the middle, on the left side a cute round shiny gold coin character with small arms and legs bouncing backwards off the taut red rubber band after trying to leap over it, flying back with surprised eyes and motion lines, on the right side, well apart from the coin, the chubby young cartoon investor with round glasses, short black hair and a mustard yellow hoodie standing with both hands on his cheeks, mouth wide open in shock and panic sweat drops, wide scene",
+      "seed": 53105,
+      "bubbles": [
+        {
+          "text": "어? 왜 다시 내려와?",
+          "xy": [
+            0.7,
+            0.1
+          ],
+          "tail": "down"
+        }
+      ]
+    },
+    {
+      "id": "alone",
+      "type": "cartoon",
+      "narration": "울타리 밖으로 나갔는데 뒤따라오는 사람이 없으면, 고무줄 탄력 때문에 금방 다시 안으로 끌려 들어옵니다. 이게 바로 가짜 돌파예요.",
+      "title_lines": [
+        [
+          [
+            "뒤따라오는 힘 없으면",
+            "white"
+          ]
+        ],
+        [
+          [
+            "= ",
+            "white"
+          ],
+          [
+            "가짜 돌파",
+            "gold"
+          ]
+        ]
+      ],
+      "prompt": "an empty quiet street at dusk with nobody around, a stretchy red rubber band fence on wooden posts, one small lonely cute cartoon character standing just outside the fence looking back nervously over his shoulder, the red rubber band hooked around his waist stretching and pulling him back toward the inside of the fence, empty space behind him with a few dry leaves blowing, lonely mood, centered composition",
+      "seed": 53112,
+      "labels": [
+        {
+          "lines": [
+            "뒤따라오는 사람",
+            "아무도 없음"
+          ],
+          "xy": [
+            0.24,
+            0.87
+          ],
+          "tone": "down"
+        },
+        {
+          "lines": [
+            "고무줄 탄력",
+            "다시 안으로"
+          ],
+          "xy": [
+            0.76,
+            0.87
+          ],
+          "tone": "gold"
+        }
+      ]
+    },
+    {
+      "id": "crowd",
+      "type": "cartoon",
+      "narration": "그래서 돌파 순간 거래량을 꼭 확인합니다. 평소보다 2배 이상 많은 사람이 한꺼번에 밀고 나갈 때가 진짜 추세 출발입니다.",
+      "title_lines": [
+        [
+          [
+            "상단 돌파 + ",
+            "white"
+          ],
+          [
+            "거래량 폭발",
+            "gold"
+          ]
+        ],
+        [
+          [
+            "= ",
+            "white"
+          ],
+          [
+            "진짜 출발",
+            "up"
+          ]
+        ]
+      ],
+      "prompt": "a wide gate in a red rubber band fence swung fully open, a big lively crowd of many cheerful cartoon people running out together through the gate in a rush with dust clouds and speed lines, at the very front the chubby young cartoon investor with round glasses, short black hair and a mustard yellow hoodie running and laughing with one fist raised high, the red rubber band stretched far forward by the crowd, bright sunny daytime, clean smooth dirt path ground, energetic dynamic composition, wide scene",
+      "seed": 53127,
+      "labels": [
+        {
+          "lines": [
+            "평소보다",
+            "거래량 2배 이상"
+          ],
+          "xy": [
+            0.25,
+            0.1
+          ],
+          "tone": "up"
+        }
+      ]
+    },
+    {
+      "id": "chart",
+      "type": "chart",
+      "narration": "차트에서도 거래량이 조용한 돌파는 금방 꺾이지만, 거래량이 터진 돌파는 밴드를 타고 멀리 뻗어 나갑니다.",
+      "title_lines": [
+        [
+          [
+            "가짜",
+            "white"
+          ],
+          [
+            "(거래량↓)",
+            "down"
+          ],
+          [
+            " vs",
+            "white"
+          ]
+        ],
+        [
+          [
+            "진짜",
+            "white"
+          ],
+          [
+            "(거래량↑)",
+            "up"
+          ]
+        ]
+      ],
+      "chart": {
+        "kind": "bollinger_volume",
+        "seed": 7
+      }
+    },
+    {
+      "id": "outro",
+      "type": "cartoon",
+      "narration": "위치, 심리, 방향, 그리고 거래량까지. 이 네 가지만 체크해도 뇌동매매가 확 줄어듭니다. 1·2탄도 고정댓글에서 바로 복습해 보세요.",
+      "title_lines": [
+        [
+          [
+            "위치·심리·방향",
+            "white"
+          ]
+        ],
+        [
+          [
+            "+ ",
+            "white"
+          ],
+          [
+            "거래량",
+            "gold"
+          ],
+          [
+            "까지 체크",
+            "white"
+          ]
+        ]
+      ],
+      "prompt": "the chubby young cartoon investor with round glasses, short black hair and a mustard yellow hoodie smiling warmly and confidently, holding exactly four thick rounded square picture tiles fanned out in one hand, plain clean tiles with no corner markings, each tile showing only one simple colorful pictogram: a red stretchy rubber band, a plain blank thermometer, a round brass compass with a blank face, a tiny cheering crowd of people, giving a thumbs up with the other hand, cozy warm room with plain walls, soft warm light, centered composition",
+      "seed": 55172,
+      "labels": [
+        {
+          "lines": [
+            "볼린저·RSI·MACD",
+            "+ 거래량"
+          ],
+          "xy": [
+            0.19,
+            0.12
+          ],
+          "tone": "gold"
+        }
+      ],
+      "footer_note": "※ 투자 권유가 아닌 지표 공부 콘텐츠입니다"
+    }
+  ],
+  "meta": {
+    "description": "볼린저밴드 상단을 뚫었는데 바로 떨어지는 '가짜 돌파', 한 번쯤 당해 보셨죠?\n뒤따라오는 힘(거래량)이 없으면 고무줄처럼 금방 밴드 안으로 끌려 들어옵니다. 돌파한 날 거래량이 평소(직전 20일 평균)보다 2배 이상 터졌는지 확인하면 가짜를 꽤 많이 거를 수 있다는 걸 1분에 정리했습니다.\n\n지표 특강 3부작\n1탄: 볼린저밴드 + RSI (위치 + 심리)\n2탄: 볼린저 스퀴즈 + MACD (에너지 + 방향)\n3탄: 볼린저밴드 + 거래량 (가짜 돌파 거르기)\n\n※ 영상 속 차트는 지표 설명용 가상 데이터입니다.\n※ 투자 권유가 아닌 지표 공부 콘텐츠입니다. 투자 판단과 책임은 본인에게 있습니다.",
+    "hashtags": [
+      "#숫자로읽는세상",
+      "#볼린저밴드",
+      "#거래량",
+      "#가짜돌파",
+      "#주식공부",
+      "#보조지표",
+      "#shorts"
+    ],
+    "pinned_comment": "📌 3부작 정리\n위치 = 볼린저밴드 / 심리 = RSI / 방향 = MACD / 힘 = 거래량\n상단 돌파한 날 거래량이 평소 2배 이상이면 진짜 출발, 평균 이하면 가짜 돌파 의심!\n\n복습: 1탄 볼린저밴드 + RSI · 2탄 볼린저 스퀴즈 + MACD (채널 쇼츠 목록에서 바로 볼 수 있어요)\n가짜 돌파에 물려본 경험 있으신가요?\n※ 투자 권유가 아닌 지표 공부 콘텐츠입니다."
+  }
+}

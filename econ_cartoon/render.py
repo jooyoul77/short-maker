@@ -324,8 +324,9 @@ def compose(ep: dict, s: dict, imgs: dict[str, Path], wd: Path) -> tuple[Path, P
             label_tag(d, lb["xy"][0] * W, y0 + lb["xy"][1] * (y1 - y0), lb["lines"], lb["tone"])
     elif s["type"] == "chart":
         kind = s["chart"].get("kind")
-        if kind in ("bollinger_rsi", "bollinger_macd"):
-            maker = make_bb_chart if kind == "bollinger_rsi" else make_bb_macd_chart
+        if kind in ("bollinger_rsi", "bollinger_macd", "bollinger_volume"):
+            maker = {"bollinger_rsi": make_bb_chart, "bollinger_macd": make_bb_macd_chart,
+                     "bollinger_volume": make_bb_volume_chart}[kind]
             ch = Image.open(maker(s["chart"], wd)).convert("RGBA")
             band = Image.new("RGB", (W, ch.height), CHART_BG)       # 차트 바탕 #0F172A, 위아래는 배경에 녹인다
             bg.paste(band, (0, y0 - 20), feather_mask(W, ch.height, 60))
@@ -684,6 +685,125 @@ def make_bb_macd_chart(spec: dict, wd: Path) -> Path:
          "golden_macd": round(float(m[g]), 3), "zero_cross_idx": int(z),
          "squeeze_width_ratio": round(float(np.nanmin(d["bw"][q0:q1 + 1]) / d["wide"]), 2),
          "rise_after_breakout_pct": round(float((c[e] / c[b] - 1) * 100), 1)}, ensure_ascii=False), encoding="utf-8")
+    return out
+
+
+def breakout_series(seed: int, n: int = 112):
+    """교육용 가상 주가 + 거래량: 횡보 → 상단을 살짝 넘는 가짜 돌파(거래량 평균 이하) → 중심선 아래로 되밀림 → 횡보
+    → 상단을 강하게 뚫는 진짜 돌파(거래량 = 직전 20일 평균의 2.5배) → 밴드 상단을 타고 상승. 조건을 만족하는 첫 시드 (결정적)."""
+    import numpy as np
+    for sd in range(seed, seed + 5000):
+        rng = np.random.default_rng(sd)
+        drift = np.r_[np.full(40, 0.0), np.full(5, 0.011), np.full(7, -0.009), np.full(30, 0.001),
+                      np.full(4, 0.022), np.full(n - 86, 0.006)]
+        vol = np.r_[np.full(82, 0.007), np.full(n - 82, 0.011)]
+        c = 100 * np.exp(np.cumsum(drift + vol * rng.standard_normal(n)))
+        mid, up, lo, _ = indicators(c)
+        over = [i for i in range(25, n) if c[i] > up[i]]
+        fake = [i for i in over if 40 <= i <= 50]
+        real = [i for i in over if 81 <= i <= 88]
+        if not fake or not real or any(50 < i < real[0] for i in over) or any(25 <= i < 40 for i in over):
+            continue
+        f, r = fake[0], real[0]
+        if not 1.008 <= max(c[i] / up[i] for i in fake) <= 1.03 or c[r] / up[r] < 1.01:
+            continue
+        back = [i for i in range(f + 1, min(f + 12, n)) if c[i] < mid[i]]       # 금방 안으로 되밀림
+        ride = [i for i in range(r, n) if c[i] >= up[i] * 0.985]
+        if not back or c[r] <= max(c[i] for i in fake) or c[-1] < c[r] * 1.12 or len(ride) < 10 or min(c[r:]) < c[r] * 0.97:
+            continue
+        v = 1e6 * np.exp(0.22 * rng.standard_normal(n))
+        for i in range(max(f - 2, 0), min(f + 4, n)):                           # 가짜 돌파 구간: 평균보다 조용
+            v[i] = 0.72 * v[i - 20:i].mean()
+        v[r] = 2.5 * v[r - 20:r].mean()                                         # 진짜 돌파: 직전 20일 평균의 2.5배
+        for k, mult in enumerate((1.9, 1.6, 1.4), 1):
+            v[r + k] = mult * v[r - 20:r].mean()
+        avg = np.full(n, np.nan)
+        for i in range(20, n):
+            avg[i] = v[i - 20:i].mean()                                         # 직전 20일 평균(당일 제외)
+        return {"c": c, "mid": mid, "up": up, "lo": lo, "vol": v, "vavg": avg, "fake": fake, "f": f, "r": r,
+                "back": back[0], "seed": sd}
+    raise RuntimeError("볼린저·거래량 예시 데이터 조건을 만족하는 시드를 못 찾음")
+
+
+def make_bb_volume_chart(spec: dict, wd: Path) -> Path:
+    """다크 네이비 2단 차트: 위 = 주가 + 볼린저밴드(20, 2) + 가짜 돌파(X, 파랑)·진짜 돌파(O, 골드),
+    아래 = 거래량 막대 + 직전 20일 평균 점선 — 가짜 구간은 평균 이하(파랑), 진짜 돌파 날은 2.5배(골드)와 뒤이은 큰 거래(빨강).
+    이중 축 없음, 선 이름은 선 끝에 직접."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from matplotlib import font_manager as fm
+    from matplotlib import patheffects as pe
+    from stats_longform.common import _font_path
+    pb = fm.FontProperties(fname=str(_font_path("Pretendard-Bold.otf", "malgunbd.ttf")))
+    hexc = lambda c: "#%02x%02x%02x" % PAL[c]  # noqa: E731
+    halo = [pe.withStroke(linewidth=7, foreground="#%02x%02x%02x" % CHART_BG)]
+    d = breakout_series(spec.get("seed", 7))
+    c, mid, up, lo, v, avg = d["c"], d["mid"], d["up"], d["lo"], d["vol"], d["vavg"]
+    f, r, fake = d["f"], d["r"], d["fake"]
+    ratio = v[r] / avg[r]
+    L = {"upper": "상단", "mid": "중심", "lower": "하단", "fake": "가짜 돌파", "real": "진짜 돌파",
+         "price_title": "주가 + 볼린저밴드(20, 2)", "vol_title": "거래량", "avg": "20일 평균",
+         "quiet": "평균 이하(조용)", "burst": f"거래량 {ratio:.1f}배 폭발", **spec.get("labels", {})}
+    t = np.arange(len(c))
+    s0, e = 22, len(c) - 1
+    band_c, white, muted, gold = "#8FA3C8", hexc("white"), hexc("muted"), hexc("gold")
+    fig = plt.figure(figsize=(10.8, 8.8), dpi=100)
+    fig.patch.set_alpha(0)
+    a1 = fig.add_axes([0.05, 0.36, 0.80, 0.56])
+    a2 = fig.add_axes([0.05, 0.04, 0.80, 0.25], sharex=a1)
+    for ax in (a1, a2):
+        ax.set_facecolor("none")
+        for sp in ax.spines.values():
+            sp.set_visible(False)
+        ax.tick_params(left=False, bottom=False, labelleft=False, labelbottom=False)
+    # ---- 위: 주가 + 밴드
+    a1.fill_between(t[s0:], lo[s0:], up[s0:], color=band_c, alpha=0.13, lw=0)
+    a1.plot(t[s0:], up[s0:], color=band_c, lw=2)
+    a1.plot(t[s0:], lo[s0:], color=band_c, lw=2)
+    a1.plot(t[s0:], mid[s0:], color=band_c, lw=1.6, ls=(0, (4, 4)), alpha=0.8)
+    a1.plot(t[s0:], c[s0:], color=white, lw=3, solid_capstyle="round")
+    for val, key in ((up[e], "upper"), (mid[e], "mid"), (lo[e], "lower")):
+        a1.text(e + 2, val, L[key], va="center", ha="left", fontproperties=pb, fontsize=26, color=muted)
+    ymin, ymax = np.nanmin(lo[s0:]), np.nanmax(up[s0:])
+    yr = ymax - ymin
+    a1.set_ylim(ymin - yr * 0.06, ymax + yr * 0.12)
+    a1.set_xlim(s0 - 1, e + 1)
+    fx = max(fake, key=lambda i: c[i])                       # 가장 높이 고개 내민 날에 X
+    a1.scatter([fx], [c[fx]], marker="x", s=420, lw=5, color=hexc("down"), zorder=6)
+    a1.text(fx, c[fx] + yr * 0.07, L["fake"], ha="center", va="bottom", fontproperties=pb, fontsize=30,
+            color=hexc("down"), path_effects=halo, zorder=7)
+    a1.scatter([r], [c[r]], marker="o", s=900, facecolors="none", edgecolors=gold, lw=5, zorder=6)
+    a1.text(r + 2.5, c[r] - yr * 0.02, L["real"], ha="left", va="top", fontproperties=pb, fontsize=30, color=gold,
+            path_effects=halo, zorder=7)
+    a1.text(s0, a1.get_ylim()[1], L["price_title"], ha="left", va="top", fontproperties=pb, fontsize=28, color=muted)
+    # ---- 아래: 거래량
+    quiet = set(range(max(f - 2, 0), min(f + 4, len(c))))
+    cols = [hexc("down") if i in quiet else gold if i == r else hexc("up") if r < i <= r + 3 else "#5B6B8C"
+            for i in t[s0:]]
+    a2.bar(t[s0:], v[s0:], width=0.75, color=cols, lw=0)
+    a2.plot(t[s0:], avg[s0:], color=white, lw=2, ls=(0, (4, 3)), alpha=0.85)
+    a2.text(e + 2, avg[e], L["avg"], va="center", ha="left", fontproperties=pb, fontsize=22, color=white)
+    a2.set_ylim(0, v[s0:].max() * 1.32)
+    qx = (min(quiet) + max(quiet)) / 2
+    a2.text(qx, max(v[max(f - 8, 0):f + 8].max(), avg[f]) * 1.08, L["quiet"], ha="center", va="bottom", fontproperties=pb, fontsize=26,
+            color=hexc("down"), path_effects=halo, zorder=7)
+    a2.text(r + 1.8, v[r] * 1.02, L["burst"], ha="left", va="top", fontproperties=pb, fontsize=28, color=gold,
+            path_effects=halo, zorder=7)
+    a2.text(s0, a2.get_ylim()[1], L["vol_title"], ha="left", va="top", fontproperties=pb, fontsize=26, color=muted)
+    for i, col in ((fx, hexc("down")), (r, gold)):         # 같은 날을 위·아래로 잇는 세로 점선
+        for ax in (a1, a2):
+            ax.axvline(i, color=col, lw=1.4, ls=(0, (2, 4)), alpha=0.55, zorder=1)
+    out = wd / "comp" / "chart_bb_volume.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, transparent=True)
+    plt.close(fig)
+    (wd / "comp" / "chart_bb_volume.json").write_text(json.dumps(
+        {"seed": d["seed"], "fake_idx": int(fx), "fake_over_upper_pct": round(float((c[fx] / up[fx] - 1) * 100), 2),
+         "fake_vol_ratio": round(float(max(v[i] / avg[i] for i in quiet)), 2), "back_below_mid_idx": int(d["back"]),
+         "real_idx": int(r), "real_vol_ratio": round(float(ratio), 2),
+         "rise_after_real_pct": round(float((c[e] / c[r] - 1) * 100), 1)}, ensure_ascii=False), encoding="utf-8")
     return out
 
 

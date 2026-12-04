@@ -73,6 +73,13 @@ with tempfile.TemporaryDirectory() as td:
           mi["squeeze"][1] < mi["breakout_idx"] and mi["breakout_idx"] - 8 <= mi["golden_idx"] <= mi["breakout_idx"] + 1
           and mi["golden_macd"] < 0 and mi["golden_idx"] < mi["zero_cross_idx"] and mi["squeeze_width_ratio"] < 0.45)
     check("3탄 발음", R.say(bm, "다음 3탄은 MACD") == "다음 삼탄은 맥디")
+    bv = json.loads((R.EPISODES / "bollinger_volume_03.json").read_text(encoding="utf-8"))
+    R.compose(bv, next(s for s in bv["scenes"] if s["type"] == "chart"), {}, wd)
+    vi = json.loads((wd / "comp" / "chart_bb_volume.json").read_text(encoding="utf-8"))
+    check(f"볼린저+거래량 차트: 가짜 돌파(평균 이하) 뒤 중심선 아래로, 진짜 돌파 거래량 2.5배 {vi}",
+          vi["fake_idx"] < vi["back_below_mid_idx"] < vi["real_idx"] and vi["fake_vol_ratio"] < 1
+          and abs(vi["real_vol_ratio"] - 2.5) < 0.01 and 0.8 <= vi["fake_over_upper_pct"] <= 3)
+    check("1·2탄 발음", R.say(bv, "1·2탄도 2배") == "일탄 이탄도 두 배")
     out = wd / "foot.png"
     R.compose(bb, {**bb["scenes"][-1], "id": "foot"}, {"foot": wd / "comp" / "sig_noimg_flat.png"}, wd)
     check("하단 안내(footer_note) 합성", (wd / "comp" / "foot_flat.png").exists())
