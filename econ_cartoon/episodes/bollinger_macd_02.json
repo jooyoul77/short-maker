@@ -1,5 +1,6 @@
 {
   "id": "bollinger_macd_02",
+  "layout": "classic",
   "out_prefix": "bollinger_macd_02",
   "channel": "숫자로 읽는 세상",
   "date": "2026-12-04",

@@ -117,5 +117,47 @@ bad = copy.deepcopy(bb)
 bad["terms"] = {}
 check("terms 없으면 대본 영어 차단", any("영어" in e for e in R.lint(bad)))
 
+# Phase 38: 9:16 풀스크린 + 웹툰 2컷 분할 + 빠른 컷 + 세로 차트
+fb = json.loads((R.EPISODES / "bollinger_rsi_01_fb.json").read_text(encoding="utf-8"))
+check("기존 주문서는 classic 고정, 새 기본은 fullbleed",
+      bb["layout"] == "classic" and R.layout({}) == "fullbleed" and R.layout(fb) == "fullbleed")
+check(f"풀스크린 시험 주문서 컷 8개 {[len(R.cuts_of(fb, s)) for s in fb['scenes']]}",
+      sum(len(R.cuts_of(fb, s)) for s in fb["scenes"]) == 8)
+bad = copy.deepcopy(fb)
+bad["layout"] = "classic"
+check("classic 에서 cuts 차단", any("fullbleed" in e for e in R.lint(bad)))
+bad = copy.deepcopy(fb)
+bad["scenes"][1]["cuts"][0]["bubbles"] = [{"text": "가", "xy": [0.5, 0.5]}] * 2
+check("한 컷 강조 2개 초과 차단", any("시선 분산" in e for e in R.lint(bad)))
+bad = copy.deepcopy(fb)
+bad["scenes"][1]["cuts"][1]["split"][0]["prompt"] += ", a sign"
+check("분할 칸 프롬프트도 글자 차단", any("FLUX" in e for e in R.lint(bad)))
+check("컷 시각: 문장 수와 같으면 문장 시작에", R.cut_times(10, 2, [0.2, 5.0]) == [0.0, 4.95])
+check("컷 시각: 다르면 고르게, 너무 짧으면 고르게", R.cut_times(9, 3) == [0.0, 3.0, 6.0] and R.cut_times(10, 2, [0.2, 9.5]) == [0.0, 5.0])
+sh = np.asarray(R.fb_shade())[..., 3]
+check(f"그라데이션: 위·아래 진하고 가운데 투명 {sh[0, 0]},{sh[960, 0]},{sh[1919, 0]}",
+      sh[0, 0] > 180 and sh[960, 0] == 0 and sh[1919, 0] > 190 and sh[1420, 0] > 60)
+with tempfile.TemporaryDirectory() as td:
+    wd = Path(td)
+    dummy = wd / "d.png"
+    Image.new("RGB", (768, 1344), (200, 150, 100)).save(dummy)
+    imgs = {}
+    for s in fb["scenes"]:
+        for k, c in enumerate(R.cuts_of(fb, s)):
+            for j in range(2):
+                imgs[f"{s['id']}_c{k}_p{j}"] = dummy
+            imgs[f"{s['id']}_c{k}_v"] = dummy
+    for s in fb["scenes"]:
+        R.compose(fb, s, imgs, wd)
+    flat = np.asarray(Image.open(wd / "comp" / "band__c1_flat.png").convert("RGB"), float)
+    check("풀스크린 컷 파일(band__c1) + 위아래 검은 띠 없음(그림이 1900px 까지)",
+          (wd / "comp" / "band__c1_pop.png").exists() and flat[1900, 540].sum() > 60 and flat[700, 540].sum() > 300)
+    cj = json.loads((wd / "comp" / "chart_chart.json").read_text(encoding="utf-8"))
+    with Image.open(R.make_bb_chart(cj["spec"], wd)) as ch:
+        size = ch.size
+    check(f"세로 차트 y=260~1600 {cj['xy']} {size}", cj["xy"] == [0, 260] and size == (1080, 1340))
+ev = R.sfx_plan(fb["scenes"][:2], [6, 10], [None, None], [[(0.0, True)], [(0.0, True), (4.0, False)]], 15.75)
+check(f"씬 안 컷 전환 작은 whoosh {ev}", any(e["why"] == "cut" and e["gain_db"] == R.CUT_GAIN_DB for e in ev))
+
 print("ALL PASS" if not fails else f"{fails} FAIL")
 sys.exit(1 if fails else 0)

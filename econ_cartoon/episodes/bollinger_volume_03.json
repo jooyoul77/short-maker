@@ -1,5 +1,6 @@
 {
   "id": "bollinger_volume_03",
+  "layout": "classic",
   "out_prefix": "bollinger_volume_03",
   "channel": "숫자로 읽는 세상",
   "date": "2026-12-04",
