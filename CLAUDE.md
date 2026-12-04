@@ -7,6 +7,7 @@
 - 자막: 넷플릭스 한국어 지침(한 줄 16자 이내·가급적 한 줄·줄 끝 마침표 없음·초당 12자 이하).
 - 장면(`product_short`): **기계 작동·조리 변화·세척 결과 장면은 억지 I2V 대신 `before → after` 빠른 컷 전환을 사용한다** (주문서 `"before_after": [{"match": "그 문장"}]` 또는 씬 `"mode": "before_after"`/`"action_type": "mechanical"`, 0.7~0.9초 교차 + 전환마다 `snap`). Wan/LTX I2V 는 '당기면 다져진다·거품으로 변한다' 같은 물리 인과를 만들면 뭉개진다.
 - 경제 카툰 쇼츠(`econ_cartoon/`): 주문서 `econ_cartoon\episodes\<id>.json` 1개만 바꿔 `econ_cartoon\render.py --ep <id>` (먼저 `--preview-only` 로 씬 1 대표 컷 확인). FLUX 그림에는 글자·숫자를 넣지 않고 한글은 전부 Pillow/ASS 로 합성한다. 규칙은 `BRAND_DESIGN_SYSTEM.md` §15.
-- 테스트: `studio\.venv\Scripts\python.exe tools\selftest_phase24.py` + `tools\selftest_phase23.py` + `econ_cartoon\selftest.py` (네트워크·GPU 불필요).
+- 유튜브 업로드(`youtube_uploader.py`): 집 PC 전용 크롬 프로필(`chrome_youtube_profile/`, 커밋 금지)로 `*_final.mp4` + `*_meta.txt` 의 `[제목]·[설명]·[고정댓글]` 을 올린다. 최초 1회 `--login-check`, 시험은 `--dry-run`. 로그인 풀림·2단계 인증이면 재시도하지 않고 `needs_login` 리포트만 남긴다. 결과는 `rendered/{episode}_upload_report.json`(+ 드라이브 `shorts-queue/rendered/`).
+- 테스트: `studio\.venv\Scripts\python.exe tools\selftest_phase24.py` + `tools\selftest_phase23.py` + `econ_cartoon\selftest.py` + `tools\selftest_uploader.py` (네트워크·GPU 불필요).
 - 비밀: `studio/.env`(GEMINI_API_KEY 등)는 커밋·출력 금지.
 - **작업 완료 보고는 3줄 이내 쉬운 한국어로 요약한다** (긴 코드·학술 용어 설명 생략).

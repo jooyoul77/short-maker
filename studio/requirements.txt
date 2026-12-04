@@ -8,3 +8,4 @@ yt-dlp
 opencv-python-headless
 rapidocr-onnxruntime
 earshot>=1.2.2        # Phase 23: 효과음 배치용 VAD(음성 구간 감지)
+playwright>=1.40  # youtube_uploader.py (집 PC 크롬 사용, 브라우저 다운로드 불필요)

@@ -1,0 +1,654 @@
+"""집 PC 유튜브 0원 자동 업로더 (작업 지시서 #28).
+
+`*_final.mp4` + `*_meta.txt` 만으로 유튜브 스튜디오에
+업로드 → 공개 게시 → 고정댓글 작성·고정까지 처리한다.
+클라우드 토큰·API 키 없이 집 PC 크롬(전용 프로필)의 로그인 세션만 쓴다.
+
+사용 예:
+  # 최초 1회: 전용 크롬 프로필에 직접 로그인 (창이 뜨면 로그인, 최대 10분 대기)
+  python youtube_uploader.py --login-check
+
+  # 파싱 + 로그인 + 채널 전환까지만 테스트
+  python youtube_uploader.py --video rendered/bollinger_macd_02_final.mp4 \
+      --meta rendered/bollinger_macd_02_meta.txt --channel "숫자로 읽는 세상" --dry-run
+
+  # 실제 업로드
+  python youtube_uploader.py --video rendered/bollinger_macd_02_final.mp4 \
+      --meta rendered/bollinger_macd_02_meta.txt --channel "숫자로 읽는 세상"
+
+종료 코드: 0 성공 · 1 실패 · 2 로그인 필요(needs_login) · 3 이미 업로드됨(--force 로 무시)
+결과: rendered/{episode}_upload_report.json (+ 구글 드라이브 shorts-queue/rendered/ 로 복사)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import string
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+DEFAULT_PROFILE = ROOT / "chrome_youtube_profile"
+REPORT_DIR = ROOT / "rendered"
+SHOT_DIR = ROOT / "output" / "youtube_uploader"
+STUDIO = "https://studio.youtube.com/"
+CHANNELS = ("뜨하하", "숫자로 읽는 세상")
+
+TITLE_MAX = 100
+DESC_MAX = 5000
+COMMENT_MAX = 10000
+
+EXIT_OK, EXIT_FAIL, EXIT_LOGIN, EXIT_DUP = 0, 1, 2, 3
+
+
+class NeedsLogin(Exception):
+    """로그인 풀림 / 2단계 인증 화면. 억지로 재시도하지 않고 멈춘다."""
+
+
+class UploadError(Exception):
+    pass
+
+
+def log(msg: str) -> None:
+    print(f"[{datetime.now():%H:%M:%S}] {msg}", flush=True)
+
+
+# --------------------------------------------------------------------- 메타 파싱
+SECTION_RE = re.compile(r"^\[(.+?)\]\s*$")
+
+
+def parse_sections(text: str) -> dict[str, str]:
+    """`[이름]` 줄로 나뉜 섹션을 {이름: 본문} 으로. 본문 앞뒤 빈 줄은 제거."""
+    secs: dict[str, list[str]] = {}
+    cur: str | None = None
+    for raw in text.replace("\r\n", "\n").lstrip("﻿").split("\n"):
+        m = SECTION_RE.match(raw.strip())
+        if m:
+            cur = m.group(1).strip()
+            secs.setdefault(cur, [])
+            continue
+        if cur is not None:
+            secs[cur].append(raw.rstrip())
+    return {k: "\n".join(v).strip("\n").strip() for k, v in secs.items()}
+
+
+def parse_meta(text: str) -> dict:
+    """[제목]·[설명]·[고정댓글] 을 꺼낸다. 설명에 해시태그가 없으면 [해시태그] 를 붙인다."""
+    secs = parse_sections(text)
+    title_block = secs.get("제목", "")
+    title = next((ln.strip() for ln in title_block.split("\n") if ln.strip()), "")
+    desc = secs.get("설명", "")
+    tags = secs.get("해시태그", "").strip()
+    if tags and "#" not in desc:
+        desc = (desc + "\n\n" + tags).strip()
+    pinned = secs.get("고정댓글", "")
+    return {"title": title, "description": desc, "pinned_comment": pinned, "hashtags": tags}
+
+
+def validate_meta(meta: dict) -> list[str]:
+    errs = []
+    if not meta["title"]:
+        errs.append("[제목] 섹션이 비어 있음")
+    if len(meta["title"]) > TITLE_MAX:
+        errs.append(f"제목이 {TITLE_MAX}자 초과 ({len(meta['title'])}자)")
+    if not meta["description"]:
+        errs.append("[설명] 섹션이 비어 있음")
+    if len(meta["description"]) > DESC_MAX:
+        errs.append(f"설명이 {DESC_MAX}자 초과 ({len(meta['description'])}자)")
+    for k, label in (("title", "제목"), ("description", "설명")):
+        if "<" in meta[k] or ">" in meta[k]:
+            errs.append(f"{label}에 '<' '>' 문자가 있음 (유튜브가 거부함)")
+    if len(meta["pinned_comment"]) > COMMENT_MAX:
+        errs.append("고정댓글이 너무 김")
+    return errs
+
+
+def episode_of(video: Path) -> str:
+    stem = video.stem
+    return stem[: -len("_final")] if stem.endswith("_final") else stem
+
+
+def video_id_of(url: str) -> str | None:
+    m = re.search(r"(?:shorts/|youtu\.be/|[?&]v=|/video/)([A-Za-z0-9_-]{11})", url or "")
+    return m.group(1) if m else None
+
+
+def shorts_url(vid: str) -> str:
+    return f"https://youtube.com/shorts/{vid}"
+
+
+def norm(s: str) -> str:
+    return re.sub(r"\s+", " ", (s or "")).strip()
+
+
+def is_login_url(url: str) -> bool:
+    u = (url or "").lower()
+    return ("accounts.google.com" in u or "/signin" in u or "servicelogin" in u
+            or "/challenge" in u or "/v3/signin" in u)
+
+
+# --------------------------------------------------------------------- 리포트 / 드라이브
+def report_path(episode: str) -> Path:
+    return REPORT_DIR / f"{episode}_upload_report.json"
+
+
+def find_drive_rendered() -> Path | None:
+    """구글 드라이브 데스크톱의 shorts-queue/rendered 폴더 (worker.py 와 같은 규칙)."""
+    try:
+        sys.path.insert(0, str(ROOT))
+        from studio.worker import find_queue  # type: ignore
+        q = find_queue()
+    except Exception:
+        q = None
+        cands = []
+        if os.environ.get("SHORTS_QUEUE"):
+            cands.append(Path(os.environ["SHORTS_QUEUE"]))
+        for c in string.ascii_uppercase:
+            for par in ("내 드라이브", "My Drive", "MyDrive"):
+                cands.append(Path(f"{c}:/") / par / "shorts-queue")
+        for c in cands:
+            try:
+                if c.is_dir():
+                    q = c
+                    break
+            except OSError:
+                continue
+    if q is None:
+        return None
+    d = Path(q) / "rendered"
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return None
+    return d
+
+
+def write_report(episode: str, data: dict, to_drive: bool = True) -> Path:
+    REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    data = {"episode": episode, "finished_at": datetime.now().isoformat(timespec="seconds"), **data}
+    p = report_path(episode)
+    tmp = p.with_name(p.name + ".part")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, p)
+    log(f"리포트 저장: {p}")
+    if to_drive:
+        d = find_drive_rendered()
+        if d is None:
+            log("구글 드라이브 shorts-queue 폴더를 못 찾아 드라이브 업로드는 건너뜀")
+        else:
+            dst = d / p.name
+            try:
+                t = dst.with_name(dst.name + ".part")
+                shutil.copy2(p, t)
+                os.replace(t, dst)
+                log(f"드라이브 업로드: {dst}")
+            except OSError as e:
+                log(f"드라이브 복사 실패: {e}")
+    return p
+
+
+def base_report(channel: str | None) -> dict:
+    return {"ok": False, "status": "error", "channel": channel, "url": None,
+            "pinned_comment": False, "comment_text": None, "error": None}
+
+
+# --------------------------------------------------------------------- 브라우저
+def launch(pw, profile: Path, headless: bool = False):
+    profile.mkdir(parents=True, exist_ok=True)
+    try:
+        return pw.chromium.launch_persistent_context(
+            user_data_dir=str(profile),
+            channel="chrome",
+            headless=headless,
+            locale="ko-KR",
+            viewport={"width": 1400, "height": 950},
+            args=["--disable-blink-features=AutomationControlled"],
+            ignore_default_args=["--enable-automation"],
+        )
+    except Exception as e:
+        msg = str(e)
+        if "ProcessSingleton" in msg or "already in use" in msg or "user data directory" in msg.lower():
+            raise UploadError(f"전용 크롬 프로필이 이미 열려 있음 — 그 창을 닫고 다시 실행: {profile}") from e
+        raise
+
+
+def first_visible(page, selectors: list[str], timeout: float = 10.0):
+    """여러 후보 셀렉터 중 먼저 보이는 것을 돌려준다. 없으면 None."""
+    end = time.time() + timeout
+    while True:
+        for sel in selectors:
+            try:
+                loc = page.locator(sel).first
+                if loc.count() and loc.is_visible():
+                    return loc
+            except Exception:
+                pass
+        if time.time() > end:
+            return None
+        page.wait_for_timeout(300)
+
+
+def must(page, selectors: list[str], what: str, timeout: float = 20.0):
+    loc = first_visible(page, selectors, timeout)
+    if loc is None:
+        check_login(page)
+        raise UploadError(f"화면에서 '{what}' 을(를) 찾지 못함")
+    return loc
+
+
+def check_login(page) -> None:
+    if is_login_url(page.url):
+        raise NeedsLogin(f"로그인/2단계 인증 화면: {page.url.split('?')[0]}")
+
+
+def open_studio(page) -> None:
+    page.goto(STUDIO, wait_until="domcontentloaded", timeout=60_000)
+    page.wait_for_timeout(2500)
+    check_login(page)
+    if first_visible(page, ["#create-icon", "ytcp-button#create-icon", "#avatar-btn"], 30) is None:
+        check_login(page)
+        raise UploadError("유튜브 스튜디오가 열리지 않음")
+
+
+def current_channel(page) -> str:
+    loc = first_visible(page, ["ytcp-navigation-drawer #entity-name", "#entity-name",
+                               ".entity-name", "#channel-title"], 15)
+    return norm(loc.inner_text()) if loc is not None else ""
+
+
+def ensure_channel(page, want: str) -> str:
+    """스튜디오의 현재 채널이 want 가 아니면 프로필 → 계정 전환으로 맞춘다."""
+    open_studio(page)
+    cur = current_channel(page)
+    log(f"현재 채널: {cur or '(확인 불가)'}")
+    if cur == want:
+        return cur
+
+    switched = False
+    # 1) 스튜디오 우측 상단 프로필 → 계정 전환
+    try:
+        must(page, ["#avatar-btn", "ytcp-account-avatar button", "button#avatar-btn"], "프로필 버튼", 10).click()
+        page.wait_for_timeout(800)
+        item = first_visible(page, ["text=계정 전환", "text=Switch account", "text=채널 전환"], 5)
+        if item is not None:
+            item.click()
+            page.wait_for_timeout(1500)
+            target = first_visible(page, [
+                f"ytd-account-item-renderer:has-text('{want}')",
+                f"ytcp-account-item:has-text('{want}')",
+                f"tp-yt-paper-item:has-text('{want}')",
+                f"[role=menuitem]:has-text('{want}')",
+            ], 8)
+            if target is not None:
+                target.click()
+                switched = True
+    except UploadError:
+        pass
+    # 2) 대안: 유튜브 채널 전환 페이지
+    if not switched:
+        page.keyboard.press("Escape")
+        log("메뉴에서 채널을 못 찾아 채널 전환 페이지로 시도")
+        page.goto("https://www.youtube.com/channel_switcher?next=%2F", wait_until="domcontentloaded", timeout=60_000)
+        page.wait_for_timeout(2500)
+        check_login(page)
+        target = first_visible(page, [
+            f"ytd-account-item-renderer:has(#channel-title:text-is('{want}'))",
+            f"ytd-account-item-renderer:has-text('{want}')",
+            f"text='{want}'",
+        ], 15)
+        if target is None:
+            raise UploadError(f"이 구글 계정에서 '{want}' 채널을 찾지 못함")
+        target.click()
+    page.wait_for_timeout(3000)
+    check_login(page)
+    open_studio(page)
+    cur = current_channel(page)
+    log(f"전환 후 채널: {cur}")
+    if cur != want:
+        raise UploadError(f"채널 전환 실패 (현재 '{cur}', 원하는 '{want}')")
+    return cur
+
+
+def fill_textbox(page, loc, text: str) -> None:
+    """스튜디오 제목/설명 칸(contenteditable)을 비우고 줄바꿈 포함 텍스트 입력."""
+    loc.click()
+    page.keyboard.press("Control+A")
+    page.keyboard.press("Delete")
+    lines = text.split("\n")
+    for i, ln in enumerate(lines):
+        if ln:
+            page.keyboard.insert_text(ln)
+        if i < len(lines) - 1:
+            page.keyboard.press("Shift+Enter")
+    page.wait_for_timeout(300)
+
+
+CHECK_OK = ("문제가 발견되지 않았습니다", "No issues found")
+CHECK_BAD = ("저작권 보호를 받는 콘텐츠", "Copyright-protected content", "저작권 침해 신고",
+             "Copyright claim", "콘텐츠 ID", "Content ID claim")
+
+
+def wait_checks(page, timeout_s: int) -> str:
+    """'검사' 단계: 저작권 검사 결과가 '문제 없음' 이 될 때까지 기다린다."""
+    end = time.time() + timeout_s
+    last = ""
+    while time.time() < end:
+        try:
+            txt = norm(page.locator("ytcp-uploads-dialog").first.inner_text())
+        except Exception:
+            txt = ""
+        if any(k in txt for k in CHECK_BAD):
+            raise UploadError("저작권 검사에서 문제가 발견됨 — 게시하지 않고 비공개 초안으로 둠")
+        if any(k in txt for k in CHECK_OK):
+            return "passed"
+        if txt != last:
+            last = txt
+        page.wait_for_timeout(5000)
+    raise UploadError(f"저작권 검사가 {timeout_s}초 안에 끝나지 않음 — 게시하지 않고 초안으로 둠")
+
+
+def click_next(page) -> None:
+    must(page, ["ytcp-uploads-dialog #next-button", "#next-button"], "다음 버튼").click()
+    page.wait_for_timeout(1500)
+
+
+def grab_video_url(page) -> str | None:
+    for sel in ["ytcp-uploads-dialog .video-url-fadeable a", "ytcp-video-info a.ytcp-video-info",
+                "ytcp-video-share-dialog #share-url", "ytcp-video-share-dialog a[href*='youtu']",
+                "a[href*='youtube.com/shorts/']", "a[href*='youtu.be/']"]:
+        try:
+            loc = page.locator(sel).first
+            if loc.count():
+                href = loc.get_attribute("href") or loc.inner_text()
+                if video_id_of(href or ""):
+                    return href
+        except Exception:
+            continue
+    return None
+
+
+def upload_video(page, video: Path, meta: dict, checks_timeout: int) -> str:
+    open_studio(page)
+    must(page, ["#create-icon", "ytcp-button#create-icon"], "만들기 버튼").click()
+    page.wait_for_timeout(800)
+    must(page, ["#text-item-0", "tp-yt-paper-item:has-text('동영상 업로드')",
+                "text=동영상 업로드", "text=Upload videos"], "동영상 업로드 메뉴").click()
+    page.wait_for_timeout(1500)
+    page.locator("input[type=file]").first.set_input_files(str(video))
+    log("파일 첨부 완료, 세부정보 입력 중")
+
+    title_box = must(page, ["ytcp-uploads-dialog #title-textarea #textbox",
+                            "#title-textarea #textbox"], "제목 칸", 90)
+    page.wait_for_timeout(2000)   # 파일명이 자동으로 들어간 뒤 덮어쓴다
+    fill_textbox(page, title_box, meta["title"])
+    desc_box = must(page, ["ytcp-uploads-dialog #description-textarea #textbox",
+                           "#description-textarea #textbox"], "설명 칸")
+    fill_textbox(page, desc_box, meta["description"])
+
+    nk = must(page, ["tp-yt-paper-radio-button[name='VIDEO_MADE_FOR_KIDS_NOT_MFK']",
+                     "tp-yt-paper-radio-button:has-text('아니요, 아동용이 아닙니다')",
+                     "tp-yt-paper-radio-button:has-text(\"No, it's not made for kids\")"], "아동용 아님 선택")
+    nk.scroll_into_view_if_needed()
+    nk.click()
+    page.wait_for_timeout(500)
+    early_url = grab_video_url(page)
+
+    click_next(page)   # 세부정보 → 동영상 요소
+    click_next(page)   # 동영상 요소 → 검사
+    log("저작권 검사 대기 중")
+    wait_checks(page, checks_timeout)
+    log("저작권 검사 통과")
+    click_next(page)   # 검사 → 공개 상태
+
+    must(page, ["tp-yt-paper-radio-button[name='PUBLIC']",
+                "tp-yt-paper-radio-button:has-text('공개')"], "공개 선택").click()
+    page.wait_for_timeout(800)
+
+    done = must(page, ["ytcp-uploads-dialog #done-button", "#done-button"], "게시 버튼")
+    end = time.time() + 1800   # 업로드가 끝나야 게시 버튼이 켜진다
+    while done.get_attribute("aria-disabled") == "true" or done.is_disabled():
+        if time.time() > end:
+            raise UploadError("30분 안에 업로드가 끝나지 않음")
+        page.wait_for_timeout(3000)
+    done.click()
+    log("게시 클릭, 완료 팝업 대기")
+
+    url = None
+    end = time.time() + 180
+    while time.time() < end and not url:
+        page.wait_for_timeout(2000)
+        url = grab_video_url(page)
+    url = url or early_url
+    vid = video_id_of(url or "")
+    if not vid:
+        raise UploadError("게시 완료 팝업에서 영상 주소를 찾지 못함")
+    for sel in ["ytcp-video-share-dialog #close-button", "#close-button"]:
+        try:
+            b = page.locator(sel).first
+            if b.count() and b.is_visible():
+                b.click()
+                break
+        except Exception:
+            pass
+    return shorts_url(vid)
+
+
+def post_and_pin(page, vid: str, text: str, tries: int = 4) -> bool:
+    """watch 페이지(댓글 영역이 쇼츠 화면보다 안정적)에서 댓글 작성 → 점3개 → 고정."""
+    for attempt in range(1, tries + 1):
+        try:
+            page.goto(f"https://www.youtube.com/watch?v={vid}", wait_until="domcontentloaded", timeout=60_000)
+            page.wait_for_timeout(4000)
+            check_login(page)
+            for _ in range(6):   # 댓글 영역은 스크롤해야 불러온다
+                page.mouse.wheel(0, 700)
+                page.wait_for_timeout(900)
+                if first_visible(page, ["#simplebox-placeholder", "#placeholder-area"], 1):
+                    break
+            must(page, ["#simplebox-placeholder", "#placeholder-area"], "댓글 입력칸", 15).click()
+            box = must(page, ["#contenteditable-root", "ytd-commentbox #contenteditable-root"], "댓글 입력칸", 10)
+            box.click()
+            lines = text.split("\n")
+            for i, ln in enumerate(lines):
+                if ln:
+                    page.keyboard.insert_text(ln)
+                if i < len(lines) - 1:
+                    page.keyboard.press("Shift+Enter")
+            must(page, ["ytd-commentbox #submit-button button", "#submit-button button",
+                        "#submit-button"], "댓글 버튼").click()
+            log("댓글 등록")
+            page.wait_for_timeout(4000)
+
+            first_line = norm(text.split("\n")[0])[:20]
+            mine = page.locator("ytd-comment-thread-renderer").filter(has_text=first_line).first
+            mine.wait_for(timeout=20_000)
+            mine.hover()
+            mine.locator("#action-menu button, #action-menu yt-icon-button").first.click()
+            page.wait_for_timeout(800)
+            must(page, ["ytd-menu-service-item-renderer:has-text('고정')",
+                        "tp-yt-paper-item:has-text('고정')",
+                        "ytd-menu-service-item-renderer:has-text('Pin')"], "고정 메뉴", 8).click()
+            page.wait_for_timeout(800)
+            must(page, ["yt-confirm-dialog-renderer #confirm-button",
+                        "#confirm-button button", "#confirm-button"], "고정 확인", 8).click()
+            page.wait_for_timeout(2500)
+            log("고정댓글 완료")
+            return True
+        except NeedsLogin:
+            raise
+        except Exception as e:
+            log(f"고정댓글 시도 {attempt}/{tries} 실패: {str(e).splitlines()[0][:160]}")
+            if attempt < tries:
+                page.wait_for_timeout(15_000 * attempt)   # 게시 직후엔 댓글창이 늦게 열린다
+    return False
+
+
+def screenshot(page, episode: str, tag: str) -> None:
+    try:
+        SHOT_DIR.mkdir(parents=True, exist_ok=True)
+        p = SHOT_DIR / f"{episode}_{tag}_{datetime.now():%H%M%S}.png"
+        page.screenshot(path=str(p), full_page=False)
+        log(f"화면 캡처: {p}")
+    except Exception:
+        pass
+
+
+# --------------------------------------------------------------------- 실행 모드
+def run_login_check(profile: Path, wait_min: int) -> int:
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        ctx = launch(pw, profile)
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        page.goto(STUDIO, wait_until="domcontentloaded", timeout=60_000)
+        log(f"크롬 창에서 구글 로그인을 끝내 주세요 (최대 {wait_min}분 대기)")
+        end = time.time() + wait_min * 60
+        ok = False
+        while time.time() < end:
+            page.wait_for_timeout(3000)
+            if not is_login_url(page.url) and "studio.youtube.com" in page.url:
+                if first_visible(page, ["#create-icon", "#avatar-btn"], 3) is not None:
+                    ok = True
+                    break
+        ch = current_channel(page) if ok else ""
+        ctx.close()
+    print(json.dumps({"status": "logged_in" if ok else "needs_login", "channel": ch or None},
+                     ensure_ascii=False))
+    return EXIT_OK if ok else EXIT_LOGIN
+
+
+def finish_simple(episode: str, rep: dict, args, error: str) -> int:
+    rep.update(error=error)
+    print(json.dumps(rep, ensure_ascii=False))
+    return EXIT_FAIL
+
+
+def run(args) -> int:
+    video, meta_p = Path(args.video), Path(args.meta)
+    episode = episode_of(video)
+    rep = base_report(args.channel)
+
+    # 중복 업로드 방지: 이전 리포트에 영상 주소가 있으면(고정댓글 실패 포함) 멈춘다
+    old = report_path(episode)
+    prev_url = None
+    if old.is_file():
+        try:
+            prev_url = json.loads(old.read_text(encoding="utf-8")).get("url")
+        except (OSError, json.JSONDecodeError):
+            pass
+    if args.pin_only and not prev_url:
+        return finish_simple(episode, rep, args, "--pin-only: 이전 리포트에 영상 주소가 없음")
+    if not args.dry_run and not args.force and not args.pin_only and old.is_file():
+        try:
+            prev = json.loads(old.read_text(encoding="utf-8"))
+            if prev.get("url") and not prev.get("dry_run"):
+                log(f"이미 업로드됨: {prev['url']} (다시 올리려면 --force)")
+                print(json.dumps(prev, ensure_ascii=False))
+                return EXIT_DUP
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    def finish(code: int, **kw) -> int:
+        rep.update(kw)
+        if args.dry_run:
+            rep["dry_run"] = True
+        write_report(episode, rep, to_drive=not args.no_drive)
+        print(json.dumps(rep, ensure_ascii=False))
+        return code
+
+    if args.channel not in CHANNELS:
+        return finish(EXIT_FAIL, error=f"지원하지 않는 채널: {args.channel} (가능: {', '.join(CHANNELS)})")
+    if not meta_p.is_file():
+        return finish(EXIT_FAIL, error=f"메타 파일 없음: {meta_p}")
+    if not args.dry_run and not args.pin_only and not video.is_file():
+        return finish(EXIT_FAIL, error=f"영상 파일 없음: {video}")
+    meta = parse_meta(meta_p.read_text(encoding="utf-8-sig"))
+    errs = validate_meta(meta)
+    if errs:
+        return finish(EXIT_FAIL, error="; ".join(errs))
+    log(f"제목: {meta['title']}")
+    log(f"설명 {len(meta['description'])}자 · 고정댓글 {len(meta['pinned_comment'])}자")
+
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        return finish(EXIT_FAIL, error="playwright 미설치: pip install playwright (크롬은 설치된 것을 사용)")
+
+    with sync_playwright() as pw:
+        try:
+            ctx = launch(pw, Path(args.profile), headless=args.headless)
+        except UploadError as e:
+            return finish(EXIT_FAIL, error=str(e))
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        page.set_default_timeout(30_000)
+        try:
+            rep["channel"] = ensure_channel(page, args.channel)
+            if args.dry_run:
+                log("dry-run: 파싱·로그인·채널 전환 확인 완료, 업로드는 하지 않음")
+                return finish(EXIT_OK, ok=True, status="dry_run_ok",
+                              comment_text=meta["pinned_comment"] or None)
+
+            if args.pin_only:
+                url = prev_url
+                log(f"고정댓글만 다시 시도: {url}")
+            else:
+                url = upload_video(page, video, meta, args.checks_timeout)
+                log(f"게시 완료: {url}")
+            rep["url"] = url
+            pinned = False
+            if meta["pinned_comment"]:
+                pinned = post_and_pin(page, video_id_of(url), meta["pinned_comment"])
+                rep["comment_text"] = meta["pinned_comment"]
+            if meta["pinned_comment"] and not pinned:
+                screenshot(page, episode, "pin_fail")
+                return finish(EXIT_FAIL, ok=False, status="published_pin_failed", pinned_comment=False,
+                              error="영상은 공개됐지만 고정댓글 실패 — 직접 달아 주세요")
+            return finish(EXIT_OK, ok=True, status="published", pinned_comment=pinned)
+        except NeedsLogin as e:
+            log(f"로그인 필요: {e} — 재시도하지 않고 종료")
+            return finish(EXIT_LOGIN, ok=False, status="needs_login", error=str(e))
+        except Exception as e:
+            screenshot(page, episode, "error")
+            return finish(EXIT_FAIL, ok=False, status="error", error=str(e).splitlines()[0][:500])
+        finally:
+            try:
+                ctx.close()
+            except Exception:
+                pass
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(description="집 PC 유튜브 쇼츠 자동 업로더")
+    ap.add_argument("--video", help="*_final.mp4 경로")
+    ap.add_argument("--meta", help="*_meta.txt 경로 (없으면 영상 옆에서 찾음)")
+    ap.add_argument("--channel", choices=CHANNELS, help="올릴 채널")
+    ap.add_argument("--profile", default=str(DEFAULT_PROFILE), help="전용 크롬 프로필 폴더")
+    ap.add_argument("--login-check", action="store_true", help="최초 1회 로그인 / 로그인 상태 확인")
+    ap.add_argument("--login-wait", type=int, default=10, help="--login-check 대기 시간(분)")
+    ap.add_argument("--dry-run", action="store_true", help="파싱·로그인·채널 전환까지만")
+    ap.add_argument("--force", action="store_true", help="이미 업로드된 에피소드도 다시 업로드")
+    ap.add_argument("--pin-only", action="store_true", help="업로드 없이 리포트의 영상에 고정댓글만 다시 달기")
+    ap.add_argument("--headless", action="store_true", help="창 없이 실행 (권장하지 않음)")
+    ap.add_argument("--no-drive", action="store_true", help="리포트를 드라이브에 복사하지 않음")
+    ap.add_argument("--checks-timeout", type=int, default=900, help="저작권 검사 대기 최대 초")
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.login_check:
+        return run_login_check(Path(args.profile), args.login_wait)
+    if not args.video or not args.channel:
+        build_parser().error("--video 와 --channel 이 필요합니다 (또는 --login-check)")
+    if not args.meta:
+        v = Path(args.video)
+        args.meta = str(v.with_name(episode_of(v) + "_meta.txt"))
+    return run(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

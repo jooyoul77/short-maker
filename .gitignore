@@ -23,3 +23,7 @@ tools/overlay/node_modules/
 # 스냅샷 로그·메시지 (Phase 23 정리)
 *.log
 msg*.txt
+
+# 유튜브 업로더 (Phase 35): 로그인 세션이 든 전용 크롬 프로필·결과물은 커밋 금지
+chrome_youtube_profile/
+rendered/
