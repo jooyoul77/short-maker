@@ -63,5 +63,38 @@ class CameraPresetTest(unittest.TestCase):
             camera_preset("nope")
 
 
+class RealismPresetTest(unittest.TestCase):
+    """Phase 48 film_realism — 플라스틱 질감 보정."""
+
+    def test_film_realism_applies_once(self):
+        from ai_gateway.presets import apply_realism, realism_preset
+        p = realism_preset("film_realism")
+        self.assertTrue({"product_studio", "cozy_scene"} <= set(p["applies_to"]))
+        self.assertIsNone(HANGUL.search(p["prompt_en"] + p["negative_en"]))
+        pr, ng = apply_realism("a mug on a desk,", "text")
+        self.assertTrue(pr.startswith("a mug on a desk, shot on 35mm Kodak Portra 400 film"))
+        self.assertIn("plastic", ng)
+        self.assertTrue(ng.startswith("text, "))
+        self.assertEqual(apply_realism(pr, ng), (pr, ng))          # 두 번 붙지 않음
+        self.assertEqual(apply_realism("x", "y", None), ("x", "y"))
+        with self.assertRaises(KeyError):
+            realism_preset("nope")
+
+    def test_router_realism_payload(self):
+        from ai_gateway import router
+        seen = {}
+
+        def fake(req, models):
+            seen["req"] = req
+            from ai_gateway.adapters.base import ImageResult
+            return ImageResult(ok=True, model=req.model)
+        models = [{"id": "z_image_turbo", "kind": "image", "installed": True, "commercial_ok": True}]
+        res = router.route_and_run("cozy_scene", {"prompt": "warm kitchen", "realism": "film_realism"},
+                                   models=models, runners={"image": fake})
+        self.assertTrue(res["ok"])
+        self.assertIn("Kodak Portra 400", seen["req"].prompt)
+        self.assertIn("octane render", seen["req"].negative)
+
+
 if __name__ == "__main__":
     unittest.main()

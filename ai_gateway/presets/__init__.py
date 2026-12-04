@@ -33,3 +33,34 @@ def compose_prompt(preset_id: str, subject: str, *, video: bool = False) -> str:
 
 def negative_prompt() -> str:
     return load_camera_presets()["negative_en"]
+
+
+# --------------------------------------------------------------------------- Phase 48 실사 질감 보정
+REALISM_PRESETS = Path(__file__).resolve().parent / "realism_presets.json"
+
+
+@lru_cache(maxsize=None)
+def load_realism_presets(path: str | None = None) -> dict:
+    return json.loads(Path(path or REALISM_PRESETS).read_text(encoding="utf-8"))
+
+
+def realism_preset(preset_id: str) -> dict:
+    for p in load_realism_presets()["presets"]:
+        if p["id"] == preset_id:
+            return p
+    raise KeyError(f"실사 질감 프리셋 없음: {preset_id}")
+
+
+def _append(base: str, tail: str) -> str:
+    base, tail = (base or "").strip().rstrip(","), (tail or "").strip()
+    if not tail or tail.lower() in base.lower():
+        return base
+    return f"{base}, {tail}" if base else tail
+
+
+def apply_realism(prompt: str, negative: str = "", preset_id: str | None = "film_realism") -> tuple[str, str]:
+    """프롬프트·네거티브 꼬리에 실사 질감 보정 문구를 (중복 없이) 붙인다. preset_id 가 비면 그대로."""
+    if not preset_id:
+        return prompt, negative
+    p = realism_preset(preset_id)
+    return _append(prompt, p["prompt_en"]), _append(negative, p["negative_en"])

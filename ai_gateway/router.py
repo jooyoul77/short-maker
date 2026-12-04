@@ -15,6 +15,7 @@
 payload["model"] 을 주면 라우팅 없이 그 모델로 강제 실행한다.
 Phase 46: aliases(script_tone·product_short·cozy_scene·econ_cartoon → 표준 task_type),
   route 의 prompt_suffix/negative_suffix 를 이미지 프롬프트 꼬리에 자동으로 붙인다(카툰 흰 테두리 방지).
+Phase 48: 이미지 payload["realism"]="film_realism" → presets/realism_presets.json 의 필름·질감 문구를 덧붙인다.
 """
 from __future__ import annotations
 
@@ -118,7 +119,12 @@ def route_and_run(task_type: str, payload: dict | None = None, models: list[dict
     if forced:
         route = {**route, "forced": forced, "order": order, "model": forced}
     kind, defaults = route["kind"], route_cfg.get("defaults", {})
+    realism = payload.pop("realism", None)
     if kind == "image":
+        if realism:  # Phase 48: "film_realism" → 35mm 필름·직물·종이 질감 + 플라스틱 네거티브
+            from ai_gateway.presets import apply_realism
+            payload["prompt"], payload["negative"] = apply_realism(payload.get("prompt", ""),
+                                                                   payload.get("negative", ""), realism)
         payload = apply_suffix(payload, route_cfg)
     humanize = bool(route_cfg.get("humanizer")) and kind == "text"
     script_kind = payload.pop("script_kind", None)
