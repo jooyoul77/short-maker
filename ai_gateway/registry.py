@@ -73,6 +73,21 @@ MODELS: list[dict] = [
                   "cfg": 1.0, "sampler": "er_sde", "scheduler": "simple"},
      "download": "huggingface.co/circlestone-labs/Anima → split_files 의 diffusion_models·text_encoders·vae",
      "license_checked": "2026-12-04"},
+    {"id": "illustrious_xl", "kind": "image", "adapter": "comfyui", "license": "creativeml-openrail-m", "commercial_ok": True,
+     "default_steps": 24, "notes": ("Illustrious-XL v2.0 (SDXL 기반 2D·웹툰·버튜버 캐릭터 작화, 단일 체크포인트 6.94GB·VAE 포함). "
+                                    "Phase 59 HfApi 확인: OnomaAIResearch/Illustrious-XL-v2.0 = CreativeML OpenRAIL-M → "
+                                    "생성 이미지 상업 사용 가능(사용 제한 조항만 지킴). v0.1(early-release-v0)은 FAIPL-1.0-SD 로 "
+                                    "수익화 비권장이라 기본값에서 제외. 권장 크기 768x1344(9:16) 또는 1024x1536, "
+                                    "CFG 5·24스텝·dpmpp_2m+karras, Danbooru 태그식 프롬프트."),
+     "prompt_prefix": "masterpiece, best quality, very aesthetic, absurdres, ",
+     "default_negative": ("lowres, worst quality, low quality, bad anatomy, bad hands, extra fingers, missing fingers, "
+                          "text, watermark, signature, username, jpeg artifacts, blurry"),
+     "files": {"checkpoints": ["illustrious-xl-v2.0*.safetensors"]},
+     "workflow": {"type": "checkpoint", "ckpt": "illustrious-xl-v2.0*.safetensors", "latent": "EmptyLatentImage",
+                  "cfg": 5.0, "sampler": "dpmpp_2m", "scheduler": "karras"},
+     "download": ("scripts\\download_audio_anima.bat 7번 (huggingface.co/OnomaAIResearch/Illustrious-XL-v2.0 → "
+                  "checkpoints/Illustrious-XL-v2.0.safetensors, 6.94GB, sha256 검사)"),
+     "license_checked": "2026-12-05"},
     # ------------------------------------------------------------------ 영상 (I2V, Phase 40 — 자리 예약)
     {"id": "wan2_2_5b", "kind": "video", "adapter": "comfyui_video", "license": "apache-2.0", "commercial_ok": True,
      "default_steps": 28, "notes": ("Wan 2.2 TI2V 5B. 첫 3초 훅 모션 I2V. 24fps·704x1216·2.5초(OOM 시 576x1024), "

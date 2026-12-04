@@ -7,6 +7,8 @@ JSON 배열을 한 덩어리로 넘겨 `type -eq "file"` 필터가 먹지 않았
   - 저장소(TTS·YuE): `snapshot_download(repo, revision 고정)` → models_audio/<owner>__<name>/
   - Anima 단일 체크포인트: `HfApi().list_repo_files` 로 파일 존재 확인 → `hf_hub_download` →
     ComfyUI models/<folder>/<name> 로 옮기고 sha256 검사
+  - Phase 59: Illustrious-XL 단일 체크포인트도 같은 방식 → ComfyUI models/checkpoints/
+      (v2 = v2.0 OpenRAIL-M 상업 OK 기본, v01 = early-release v0.1 FAIPL 수익화 비권장)
   - huggingface_hub 가 없으면 `pip install -U huggingface_hub` 자동 실행
   - 토큰 불필요(전부 공개 저장소). 대용량 자동 다운로드 금지 → 사용자가 .bat 으로 직접 고를 때만 받는다.
 
@@ -54,6 +56,18 @@ ANIMA_FILES = [
     ("vae", "qwen_image_vae.safetensors", "split_files/vae/qwen_image_vae.safetensors",
      253806246, "a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f"),
 ]
+
+# Illustrious-XL (Phase 59, 2026-12-05 HfApi 확인) — SDXL 단일 체크포인트(VAE 포함) 1개만
+ILLUSTRIOUS = {
+    "v2": {"repo": "OnomaAIResearch/Illustrious-XL-v2.0", "rev": "69459c1fe6f46db41ab31e6114f05acc0e06bcaa",
+           "lic": "CreativeML-OpenRAIL-M (그림 상업 OK)",
+           "files": [("checkpoints", "Illustrious-XL-v2.0.safetensors", "Illustrious-XL-v2.0.safetensors",
+                      6938040674, "c2a1a3eaa13d4c107dc7e00c3fe830cab427aa026362740ea094745b3422a331")]},
+    "v01": {"repo": "OnomaAIResearch/Illustrious-xl-early-release-v0", "rev": "dca0dac303e6dc4b0c31d8001bc685b89b5d0204",
+            "lic": "FAIPL-1.0-SD (수익화 비권장)",
+            "files": [("checkpoints", "Illustrious-XL-v0.1.safetensors", "Illustrious-XL-v0.1.safetensors",
+                       6938040760, "3e15ba00387db678ab4a099f75771c4f5ac67fda9e7100a01d263eaf30145aa9")]},
+}
 
 
 def say(msg: str) -> None:
@@ -142,15 +156,27 @@ def fetch_repo(hf, key: str, model_dir: Path, dry_run: bool) -> tuple[bool, int]
 
 
 def fetch_anima(hf, comfy_models: Path, dry_run: bool) -> tuple[bool, int]:
-    say(f"\n-- {ANIMA_REPO} (Turbo v1.2) -> {comfy_models}")
+    return fetch_files(hf, ANIMA_REPO, ANIMA_REV, ANIMA_FILES, "Turbo v1.2", comfy_models, dry_run)
+
+
+def fetch_illustrious(hf, ver: str, comfy_models: Path, dry_run: bool) -> tuple[bool, int]:
+    r = ILLUSTRIOUS[ver]
+    return fetch_files(hf, r["repo"], r["rev"], r["files"], r["lic"], comfy_models, dry_run)
+
+
+def fetch_files(hf, repo: str, rev: str, file_list: list, label: str, comfy_models: Path,
+                dry_run: bool) -> tuple[bool, int]:
+    """공개 저장소의 단일 파일들 → ComfyUI models/<folder>/<name> (크기·sha256 검사, Anima·Illustrious 공용)."""
+    say(f"\n-- {repo} ({label}) -> {comfy_models}")
     api = hf.HfApi()
+    stage_dir = comfy_models / ".hf_dl"
     try:
-        exists = set(api.list_repo_files(ANIMA_REPO, revision=ANIMA_REV))
+        exists = set(api.list_repo_files(repo, revision=rev))
     except Exception as e:  # noqa: BLE001
         say(f"  [실패] 파일 목록을 못 받았습니다: {e}")
         return False, 0
     need = 0
-    for folder, name, path, size, sha in ANIMA_FILES:
+    for folder, name, path, size, sha in file_list:
         if path not in exists:
             say(f"  [실패] 저장소에 파일이 없습니다: {path}")
             return False, need
@@ -162,10 +188,9 @@ def fetch_anima(hf, comfy_models: Path, dry_run: bool) -> tuple[bool, int]:
         if dry_run:
             say(f"  [받을것] {folder}/{name}  {size / 1e9:.2f} GB")
             continue
-        stage = comfy_models / ".anima_dl"
-        say(f"  [받는 중] {folder}/{name}")
+        say(f"  [받는 중] {folder}/{name}  {size / 1e9:.2f} GB")
         try:
-            got = Path(hf.hf_hub_download(ANIMA_REPO, path, revision=ANIMA_REV, local_dir=str(stage)))
+            got = Path(hf.hf_hub_download(repo, path, revision=rev, local_dir=str(stage_dir)))
         except Exception as e:  # noqa: BLE001
             say(f"  [실패] {e}\n         네트워크 확인 후 다시 실행하면 이어받습니다.")
             return False, need
@@ -181,7 +206,7 @@ def fetch_anima(hf, comfy_models: Path, dry_run: bool) -> tuple[bool, int]:
         shutil.move(str(got), str(dst))
         say(f"  [완료]   {folder}/{name}")
     if not dry_run:
-        shutil.rmtree(comfy_models / ".anima_dl", ignore_errors=True)
+        shutil.rmtree(stage_dir, ignore_errors=True)
     return True, need
 
 
@@ -213,6 +238,21 @@ def verify(hf) -> dict:
         anima["files"].append({"path": path, "comfy_dst": f"{folder}/{name}", "exists": found, "bytes": size, "sha256": sha})
         anima["ok"] = anima["ok"] and found
         say(f"  {'OK ' if found else 'NG '} {ANIMA_REPO}/{path}")
+    illu = []
+    for ver, r in ILLUSTRIOUS.items():
+        row = {"key": ver, "repo": r["repo"], "revision": r["rev"], "license": r["lic"], "files": []}
+        try:
+            api.repo_info(r["repo"], revision=r["rev"])
+            exists = set(api.list_repo_files(r["repo"], revision=r["rev"]))
+            row["ok"] = True
+        except Exception as e:  # noqa: BLE001
+            exists, row["ok"], row["error"] = set(), False, f"{type(e).__name__}: {e}"
+        for folder, name, path, size, sha in r["files"]:
+            found = path in exists
+            row["files"].append({"path": path, "comfy_dst": f"{folder}/{name}", "exists": found, "bytes": size, "sha256": sha})
+            row["ok"] = row["ok"] and found
+            say(f"  {'OK ' if found else 'NG '} {r['repo']}/{path}")
+        illu.append(row)
     return {
         "phase": 56,
         "order": "작업 지시서 #49",
@@ -223,7 +263,8 @@ def verify(hf) -> dict:
         "fix": "저장소는 huggingface_hub.snapshot_download(revision 고정), Anima 는 list_repo_files 확인 후 hf_hub_download + sha256",
         "repos": rows,
         "anima": anima,
-        "all_ok": all(r["ok"] for r in rows) and anima["ok"],
+        "illustrious": illu,
+        "all_ok": all(r["ok"] for r in rows) and anima["ok"] and all(r["ok"] for r in illu),
     }
 
 
@@ -231,6 +272,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--keys", nargs="*", default=[], choices=list(REPOS))
     ap.add_argument("--anima", action="store_true")
+    ap.add_argument("--illustrious", nargs="*", default=[], choices=list(ILLUSTRIOUS),
+                    help="Illustrious-XL 체크포인트 (v2=상업 OK 기본, v01=수익화 비권장)")
     ap.add_argument("--model-dir", default=str(ROOT / "models_audio"))
     ap.add_argument("--comfy-models", default="")
     ap.add_argument("--dry-run", action="store_true")
@@ -268,6 +311,14 @@ def main(argv=None) -> int:
             total += need
             if not ok:
                 return 1
+    for ver in a.illustrious:
+        if not a.comfy_models:
+            say("[건너뜀] ComfyUI 폴더를 못 찾아 Illustrious-XL 은 받지 않았습니다 (-ComfyDir 지정).")
+            break
+        ok, need = fetch_illustrious(hf, ver, Path(a.comfy_models), a.dry_run)
+        total += need
+        if not ok:
+            return 1
     if a.dry_run:
         say(f"\n[시험] 받을 총량 {total / 1e9:.2f} GB (이미 받은 파일 제외)")
     return 0

@@ -55,10 +55,11 @@ def build_workflow(model: dict, req: ImageRequest) -> dict:
     prefix = model.get("prompt_prefix") or ""   # Phase 57: Anima 품질 태그 등 모델 전용 머리말
     text = req.prompt if not prefix or req.prompt.startswith(prefix) else prefix + req.prompt
     g["2"] = {"class_type": "CLIPTextEncode", "inputs": {"text": text, "clip": clip}}
-    if cfg <= 1.0 or not req.negative:      # CFG 1 = 네거티브 무시 → 0 조건
+    negative = req.negative or model.get("default_negative") or ""   # Phase 59: SDXL(CFG 5) 기본 네거티브
+    if cfg <= 1.0 or not negative:          # CFG 1 = 네거티브 무시 → 0 조건
         g["3"] = {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["2", 0]}}
     else:
-        g["3"] = {"class_type": "CLIPTextEncode", "inputs": {"text": req.negative, "clip": clip}}
+        g["3"] = {"class_type": "CLIPTextEncode", "inputs": {"text": negative, "clip": clip}}
     g["4"] = {"class_type": wf_spec.get("latent", "EmptySD3LatentImage"),
               "inputs": {"width": req.width, "height": req.height, "batch_size": 1}}
     g["5"] = {"class_type": "KSampler", "inputs": {

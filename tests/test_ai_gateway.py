@@ -154,6 +154,23 @@ class TestAdapters(unittest.TestCase):
         z = build_workflow(registry.get("z_image_turbo", models()), ImageRequest(model="z_image_turbo", prompt="p"))
         self.assertEqual(z["2"]["inputs"]["text"], "p")                       # 다른 모델은 그대로
 
+    def test_build_workflow_illustrious_xl(self):  # Phase 59: SDXL 체크포인트·CFG5·24스텝·dpmpp_2m karras
+        m = dict(registry.get("illustrious_xl", models()), resolved_files={
+            "illustrious-xl-v2.0*.safetensors": "Illustrious-XL-v2.0.safetensors"})
+        self.assertTrue(m["commercial_ok"])
+        g = build_workflow(m, ImageRequest(model="illustrious_xl", prompt="1girl, glasses", seed=7, width=768, height=1344))
+        self.assertEqual((g["1"]["class_type"], g["1"]["inputs"]["ckpt_name"]),
+                         ("CheckpointLoaderSimple", "Illustrious-XL-v2.0.safetensors"))
+        k = g["5"]["inputs"]
+        self.assertEqual((k["cfg"], k["steps"], k["sampler_name"], k["scheduler"]), (5.0, 24, "dpmpp_2m", "karras"))
+        self.assertEqual((g["4"]["class_type"], g["4"]["inputs"]["width"]), ("EmptyLatentImage", 768))
+        self.assertEqual(g["3"]["class_type"], "CLIPTextEncode")              # 기본 네거티브 사용
+        self.assertIn("watermark", g["3"]["inputs"]["text"])
+        self.assertTrue(g["2"]["inputs"]["text"].startswith("masterpiece") and g["2"]["inputs"]["text"].endswith("glasses"))
+        ms = {x["id"]: x for x in registry.detect_installed(comfy_files={"checkpoints": ["Illustrious-XL-v2.0.safetensors"]},
+                                                            tags=None, include_unknown=False)}
+        self.assertTrue(ms["illustrious_xl"]["installed"])
+
     def test_comfy_generate_ok(self):
         fc = FakeComfy()
         with tempfile.TemporaryDirectory() as d:

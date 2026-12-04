@@ -19,6 +19,8 @@ $Bundles = [ordered]@{
   "4" = @{ name = "YuE v1 한국어 작곡 (s1 7B jp-kr + s2 1B + 코덱)"; repos = @("yue_s1_kr", "yue_s2", "yue_codec"); anima = $false; gb = 18.3; note = "Apache-2.0, 12GB 는 오프로딩" }
   "5" = @{ name = "1~4 전부 (상업 안전 조합)"; repos = @("qwen3_tts", "cosyvoice2", "yue_s1_kr", "yue_s2", "yue_codec"); anima = $true; gb = 33.3; note = "" }
   "6" = @{ name = "YuE2 3B + VAE (최신 작곡, 비상업)"; repos = @("yue2_3b", "yue2_vae"); anima = $false; gb = 7.8; note = "CC-BY-NC, 리눅스·24GB 권장" }
+  "7" = @{ name = "Illustrious-XL v2.0 (웹툰·버튜버 SDXL, ComfyUI)"; repos = @(); anima = $false; illu = @("v2"); gb = 6.9; note = "OpenRAIL-M, 그림 상업 OK" }
+  "8" = @{ name = "Illustrious-XL v0.1 early (비교용)"; repos = @(); anima = $false; illu = @("v01"); gb = 6.9; note = "FAIPL, 수익화 비권장" }
 }
 
 function Find-Comfy {
@@ -62,6 +64,7 @@ Write-Host ""
 Write-Host "  * RTX 4070 SUPER 12GB 기준: TTS 2종·Anima 는 바로 OK, YuE v1 7B 는 오프로딩(YuEGP 등) 필요."
 Write-Host "  * YuE2 는 비상업(CC-BY-NC) + 리눅스·24GB 권장이라 수익 채널 BGM 에는 쓰지 마세요."
 Write-Host "  * Anima 는 모델 자체는 비상업 라이선스지만, 만든 그림은 상업 사용 가능(모델 카드 기준)."
+Write-Host "  * Illustrious-XL 은 7번(v2.0, 상업 OK)을 쓰세요. 8번 v0.1 은 비교 시험용."
 Write-Host ""
 if (-not $Pick) { $Pick = Read-Host "번호를 고르세요" }
 if (-not $Bundles.Contains($Pick)) { Write-Host "끝냅니다."; exit 0 }
@@ -71,7 +74,12 @@ if ($Pick -eq "6" -and -not $DryRun) {
   $yes = Read-Host "YuE2 는 비상업 라이선스입니다. 연구·시험용으로만 받으려면 y"
   if ($yes -ne "y") { Write-Host "끝냅니다."; exit 0 }
 }
+if ($Pick -eq "8" -and -not $DryRun) {
+  $yes = Read-Host "Illustrious v0.1 은 수익화 비권장(FAIPL) 입니다. 비교 시험용으로만 받으려면 y"
+  if ($yes -ne "y") { Write-Host "끝냅니다."; exit 0 }
+}
 $free = Get-FreeGB $ModelDir
+if ($b.illu -and $comfy) { $free = Get-FreeGB $comfy }
 if (($b.gb + 2) -gt $free) { Write-Host ("[중단] 공간 부족: 필요 약 {0:N0} GB / 여유 {1} GB" -f ($b.gb + 2), $free) -ForegroundColor Red; exit 1 }
 
 # 실제 받기는 huggingface_hub(snapshot_download / hf_hub_download) 로 (Phase 56: curl 404 수정)
@@ -81,6 +89,11 @@ if ($b.repos.Count -gt 0) { $pyArgs += "--keys"; $pyArgs += $b.repos }
 if ($b.anima) {
   $pyArgs += "--anima"
   if ($comfy) { $pyArgs += @("--comfy-models", (Join-Path $comfy "models")) }
+}
+if ($b.illu) {
+  # Phase 59: Illustrious-XL 은 ComfyUI models\checkpoints 로 (hf_hub_download + sha256)
+  $pyArgs += "--illustrious"; $pyArgs += $b.illu
+  if ($comfy -and -not $b.anima) { $pyArgs += @("--comfy-models", (Join-Path $comfy "models")) }
 }
 if ($DryRun) { $pyArgs += "--dry-run" }
 $exe = $py[0]; $pre = @($py | Select-Object -Skip 1)
