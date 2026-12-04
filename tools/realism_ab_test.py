@@ -30,6 +30,12 @@ Phase 52 (작업 지시서 #45): --v5  (GPU·ComfyUI 불필요, 로컬 후보정
   B(오른쪽) = ai_gateway.postprocess.apply_film_finish(strength=0.6) → <scene>__film_finished.png
              (할레이션 + S-커브·블랙 리프트·코닥 웜 톤 + 미세 그레인)
   결과: realism_ab_grid_v5.png · realism_ab_v5_report.json (소요 시간 ms 포함)
+
+Phase 53 (작업 지시서 #46): --v6  [--denoise 0.38]
+  A = <scene>__z_image_f11_noblur_sharp.png (기존 z_image_turbo + UltraSharp, 재사용)
+  B = z_image_turbo + Hires.fix (768x1344 → 1152x2016 → VAEEncode → KSampler denoise 0.38·6스텝) → <scene>__z_image_hiresfix.png
+  C = flux2_klein_4b 768x1344, 같은 프롬프트(deep_focus_realism)·시드 42 → <scene>__flux2_klein_deep.png
+  결과: realism_ab_grid_v6.png · realism_ab_v6_report.json (각 소요 시간 포함)
 """
 from __future__ import annotations
 
@@ -238,6 +244,108 @@ def run_v5(scene: str, strength: float, upload: bool) -> int:
     return 0
 
 
+def build_grid_n(cells: list[tuple[Path, str]], out_png: Path, title: str, sub: str = "",
+                 cell_w: int = 600) -> Path:
+    """N장 가로 비교표 (Phase 53: 3장). cells = [(png, 라벨), ...] — 첫 칸 흰 라벨, 다음 칸부터 강조색."""
+    from PIL import Image, ImageDraw
+    BG, INK, MUTED, CARD = (11, 18, 32), (244, 246, 251), (150, 160, 182), (22, 32, 52)
+    COLS = (INK, (255, 196, 87), (120, 200, 255), (160, 230, 160))
+    cell_h = int(cell_w * 1344 / 768)
+    PAD, TITLE_H, LAB_H = 28, 120, 84
+    W, H = PAD * (len(cells) + 1) + cell_w * len(cells), TITLE_H + LAB_H + cell_h + PAD
+    im = Image.new("RGB", (W, H), BG)
+    d = ImageDraw.Draw(im)
+    d.text((PAD, 22), title, font=_font(42, "black"), fill=INK)
+    d.text((PAD, 80), sub, font=_font(20, "regular"), fill=MUTED)
+    for j, (png, lab) in enumerate(cells):
+        x = PAD + j * (cell_w + PAD)
+        d.rounded_rectangle((x, TITLE_H, x + cell_w, TITLE_H + LAB_H - 12), 12, fill=CARD)
+        f = _font(30, "bold")
+        tw = d.textlength(lab, font=f)
+        d.text((x + (cell_w - tw) // 2, TITLE_H + 16), lab, font=f, fill=COLS[j % len(COLS)])
+        y0 = TITLE_H + LAB_H
+        if png and png.is_file():
+            th = fit_size(Image.open(png), (cell_w, cell_h))
+            im.paste(th, (x, y0))
+        else:
+            d.rectangle((x, y0, x + cell_w, y0 + cell_h), fill=(40, 20, 28))
+            d.text((x + 20, y0 + 20), f"없음: {png.name if png else '-'}", font=_font(24, "regular"), fill=(255, 120, 120))
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    im.save(out_png)
+    return out_png
+
+
+def run_v6(scene: str, denoise: float, upload: bool, grid_only: bool = False) -> int:
+    """Phase 53: A=z_image+UltraSharp(기존 v4) / B=z_image+Hires.fix / C=flux2_klein_4b, 같은 프롬프트·시드."""
+    suite = json.loads(DEFAULT_SUITE.read_text(encoding="utf-8"))["image"]
+    sc = next(s for s in suite["scenarios"] if s["id"] == scene)
+    img = OUT / "img"
+    a_png, b_png, c_png = (img / f"{scene}__z_image_f11_noblur_sharp.png", img / f"{scene}__z_image_hiresfix.png",
+                           img / f"{scene}__flux2_klein_deep.png")
+    grid, rep_path = OUT / "realism_ab_grid_v6.png", OUT / "realism_ab_v6_report.json"
+    prompt, neg = apply_realism(sc["prompt"], suite["negative"], "deep_focus_realism")
+    hires = {"width": 1152, "height": 2016, "denoise": denoise, "steps": 6, "upscale_method": "lanczos"}
+    report = {"phase": 53, "task": "작업 지시서 #46 — Hires.fix 2차 재묘사 vs FLUX.2 klein 4B 모서리 디테일 비교",
+              "started_at": time.strftime("%Y-%m-%d %H:%M:%S"), "scene": scene,
+              "conditions": {"seed": suite["seed"], "width": suite["width"], "height": suite["height"],
+                             "realism": "deep_focus_realism", "blurred_in_prompt": "blurred" in prompt.lower(),
+                             "prompt": prompt, "negative": neg}}
+    a_info = {"label": "A 기존: UltraSharp", "model": "z_image_turbo", "image": str(a_png.relative_to(ROOT)),
+              "method": "1차 768x1344 → 4x-UltraSharp → 1080x1920"}
+    v4 = OUT / "realism_ab_v4_report.json"
+    if v4.is_file():   # A 는 Phase 51 에서 만든 그대로 재사용 — 그때 잰 시간 합산
+        r4 = json.loads(v4.read_text(encoding="utf-8"))
+        gen, sh = (r4.get("B") or {}).get("elapsed_sec") or 0, (r4.get("sharpen") or {}).get("elapsed_sec") or 0
+        a_info.update({"elapsed_sec": round(gen + sh, 2), "elapsed_breakdown": {"generate": gen, "ultrasharp": sh},
+                       "elapsed_note": "Phase 51 실행 기록(재사용)"})
+    report["A"] = a_info
+    report["B"] = {"label": f"B Hires.fix {denoise}", "model": "z_image_turbo", "image": str(b_png.relative_to(ROOT)),
+                   "method": f"1차 768x1344 → lanczos {hires['width']}x{hires['height']} → VAEEncode → "
+                             f"KSampler(denoise={denoise}, steps={hires['steps']})", "hires_fix": hires}
+    report["C"] = {"label": "C FLUX.2 klein 4B", "model": "flux2_klein_4b", "image": str(c_png.relative_to(ROOT)),
+                   "method": f"{suite['width']}x{suite['height']} 1회 생성 (registry default_steps)"}
+    ok = True
+    if not grid_only:
+        from ai_gateway.adapters import ComfyImageAdapter
+        models = registry.detect_installed()
+        if not ensure_comfy(ComfyImageAdapter(registry.COMFY_URL)):
+            report["error"], ok = "ComfyUI 꺼짐", False
+        else:
+            for key, model, out, extra in (("B", "z_image_turbo", b_png, {"hires_fix": hires}),
+                                           ("C", "flux2_klein_4b", c_png, {})):
+                t0 = time.time()
+                res = router.route_and_run("cozy_scene", {
+                    "model": model, "prompt": sc["prompt"], "negative": suite["negative"],
+                    "realism": "deep_focus_realism", "seed": suite["seed"], "width": suite["width"],
+                    "height": suite["height"], "out_path": str(out), **extra}, models=models)
+                r = res.get("result") or {}
+                report[key].update({"ok": res.get("ok"), "elapsed_sec": r.get("elapsed_sec"),
+                                    "wall_sec": round(time.time() - t0, 2), "peak_vram_mb": r.get("peak_vram_mb"),
+                                    "output_size": (r.get("extra") or {}).get("hires_fix", {}).get("size")
+                                    or (r.get("extra") or {}).get("size"),
+                                    "error": r.get("error") or res.get("error")})
+                ok = ok and bool(res.get("ok"))
+    t = {k: report[k].get("elapsed_sec") for k in ("A", "B", "C")}
+    sub = (f"{scene} · deep_focus_realism · 시드 {suite['seed']} · 소요 A {t['A']}s / B {t['B']}s / C {t['C']}s"
+           f" · 왼쪽부터 A·B·C")
+    build_grid_n([(a_png, report["A"]["label"]), (b_png, report["B"]["label"]), (c_png, report["C"]["label"])],
+                 grid, "모서리 디테일 비교 — UltraSharp vs Hires.fix vs FLUX.2 klein", sub)
+    report["grid"] = str(grid.relative_to(ROOT))
+    report["finished_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    if upload:
+        try:
+            DRIVE_OUT.mkdir(parents=True, exist_ok=True)
+            report["uploaded_to"] = str(DRIVE_OUT)
+            rep_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+            for p in (grid, rep_path):
+                shutil.copy2(p, DRIVE_OUT / p.name)
+        except Exception as e:  # noqa: BLE001
+            report["upload_error"] = str(e)
+    rep_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({k: v for k, v in report.items() if k != "conditions"}, ensure_ascii=False, indent=2))
+    return 0 if ok else 1
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--scene", default="cozy_scene", choices=("cozy_scene", "product_studio"))
@@ -247,9 +355,13 @@ def main(argv=None) -> int:
     ap.add_argument("--v4", action="store_true", help="Phase 51: blurred 포함(A) vs blurred 제거(B), 둘 다 f/11 + UltraSharp")
     ap.add_argument("--v5", action="store_true", help="Phase 52: v4 출력(A) vs 로컬 필름 후보정(B)")
     ap.add_argument("--strength", type=float, default=0.6, help="--v5 필름 후보정 세기 (0~1)")
+    ap.add_argument("--v6", action="store_true", help="Phase 53: UltraSharp(A) vs Hires.fix(B) vs FLUX.2 klein 4B(C)")
+    ap.add_argument("--denoise", type=float, default=0.38, help="--v6 Hires.fix 2차 재묘사 세기")
     ap.add_argument("--grid-only", action="store_true")
     ap.add_argument("--no-upload", action="store_true")
     a = ap.parse_args(argv)
+    if a.v6:
+        return run_v6(a.scene, a.denoise, not a.no_upload, a.grid_only)
     if a.v5:
         return run_v5(a.scene, a.strength, not a.no_upload)
     v = VARIANTS["v4" if a.v4 else "v3" if a.v3 else "v2" if a.v2 else "v1"]

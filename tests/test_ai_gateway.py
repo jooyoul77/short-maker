@@ -126,6 +126,21 @@ class TestAdapters(unittest.TestCase):
         self.assertEqual(g["11"]["inputs"]["type"], "lumina2")
         self.assertEqual(g["5"]["inputs"]["model"], ["13", 0])     # shift 노드 경유
         self.assertEqual(g["5"]["inputs"]["steps"], 8)
+        self.assertNotIn("22", g)                                  # 기본은 Hires.fix 없음
+        self.assertEqual(g["7"]["inputs"]["images"], ["6", 0])
+
+    def test_build_workflow_hires_fix(self):  # Phase 53
+        m = registry.get("z_image_turbo", models())
+        g = build_workflow(m, ImageRequest.from_dict({"model": "z_image_turbo", "prompt": "p", "seed": 42,
+                                                      "hires_fix": True}))
+        self.assertEqual((g["20"]["class_type"], g["20"]["inputs"]["width"], g["20"]["inputs"]["height"]),
+                         ("ImageScale", 1152, 2016))
+        self.assertEqual(g["21"]["class_type"], "VAEEncode")
+        k = g["22"]["inputs"]
+        self.assertEqual((k["denoise"], k["steps"], k["seed"], k["latent_image"], k["model"]), (0.38, 6, 42, ["21", 0], ["13", 0]))
+        self.assertEqual(g["7"]["inputs"]["images"], ["23", 0])
+        g2 = build_workflow(m, ImageRequest(model="z_image_turbo", prompt="p", hires_fix={"denoise": 0.5, "steps": 4}))
+        self.assertEqual((g2["22"]["inputs"]["denoise"], g2["22"]["inputs"]["steps"]), (0.5, 4))
 
     def test_comfy_generate_ok(self):
         fc = FakeComfy()

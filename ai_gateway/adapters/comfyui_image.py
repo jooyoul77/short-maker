@@ -64,8 +64,33 @@ def build_workflow(model: dict, req: ImageRequest) -> dict:
         "sampler_name": wf_spec.get("sampler", "euler"), "scheduler": wf_spec.get("scheduler", "simple"),
         "positive": ["2", 0], "negative": ["3", 0], "latent_image": ["4", 0], "denoise": 1.0}}
     g["6"] = {"class_type": "VAEDecode", "inputs": {"samples": ["5", 0], "vae": vae}}
-    g["7"] = {"class_type": "SaveImage", "inputs": {"images": ["6", 0], "filename_prefix": f"ai_gateway/{model['id']}"}}
+    image = ["6", 0]
+    hf = hires_params(req.hires_fix)
+    if hf:   # Phase 53: 1차 이미지 → 고해상도 확대 → VAEEncode → KSampler(낮은 denoise) 2차 재묘사
+        g["20"] = {"class_type": "ImageScale", "inputs": {"image": image, "upscale_method": hf["upscale_method"],
+                                                          "width": hf["width"], "height": hf["height"], "crop": "disabled"}}
+        g["21"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["20", 0], "vae": vae}}
+        g["22"] = {"class_type": "KSampler", "inputs": {
+            "model": mdl, "seed": int(req.seed), "steps": hf["steps"], "cfg": cfg,
+            "sampler_name": wf_spec.get("sampler", "euler"), "scheduler": wf_spec.get("scheduler", "simple"),
+            "positive": ["2", 0], "negative": ["3", 0], "latent_image": ["21", 0], "denoise": hf["denoise"]}}
+        g["23"] = {"class_type": "VAEDecode", "inputs": {"samples": ["22", 0], "vae": vae}}
+        image = ["23", 0]
+    g["7"] = {"class_type": "SaveImage", "inputs": {"images": image, "filename_prefix": f"ai_gateway/{model['id']}"}}
     return g
+
+
+HIRES_DEFAULT = {"width": 1152, "height": 2016, "denoise": 0.38, "steps": 6, "upscale_method": "lanczos"}
+
+
+def hires_params(opt) -> dict | None:
+    """hires_fix 옵션 정규화: True → 기본값(1152x2016·denoise 0.38·6스텝), dict → 기본값 위에 덮어쓰기."""
+    if not opt:
+        return None
+    hf = {**HIRES_DEFAULT, **(opt if isinstance(opt, dict) else {})}
+    hf["width"], hf["height"] = int(hf["width"]) // 16 * 16, int(hf["height"]) // 16 * 16
+    hf["denoise"], hf["steps"] = max(0.05, min(1.0, float(hf["denoise"]))), max(1, int(hf["steps"]))
+    return hf
 
 
 def patch_api_graph(wf: dict, req: ImageRequest, steps: int) -> dict:
@@ -157,6 +182,11 @@ class ComfyImageAdapter:
             res.ok, res.path, res.elapsed_sec = True, str(out), sw.sec
             res.extra = {"steps": graph.get("5", {}).get("inputs", {}).get("steps"), "seed": req.seed,
                          "size": f"{req.width}x{req.height}", "baseline_vram_mb": mon.baseline_mb}
+            if "22" in graph:
+                hi = graph["20"]["inputs"]
+                res.extra["hires_fix"] = {"size": f"{hi['width']}x{hi['height']}",
+                                          "denoise": graph["22"]["inputs"]["denoise"],
+                                          "steps": graph["22"]["inputs"]["steps"]}
         except Exception as e:  # noqa: BLE001 — 실패도 표준 결과로 돌려준다
             res.error = f"{type(e).__name__}: {e}"
             res.elapsed_sec = getattr(locals().get("sw"), "sec", 0.0) or 0.0

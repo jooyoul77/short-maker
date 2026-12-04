@@ -23,6 +23,9 @@ class ImageRequest:
     negative: str = ""
     out_path: str | None = None       # None 이면 output/ai_gateway/<model>_<seed>.png
     timeout_sec: float = 900
+    # Phase 53: 2차 고해상도 재묘사. True 또는 {"width","height","denoise","steps","upscale_method"}
+    #   (기본 1152x2016 · denoise 0.38 · 6스텝 · lanczos). None/False 면 1차 생성만.
+    hires_fix: dict | bool | None = None
 
     @classmethod
     def from_dict(cls, d: dict) -> "ImageRequest":
