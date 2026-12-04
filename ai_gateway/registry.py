@@ -59,14 +59,17 @@ MODELS: list[dict] = [
                   "text_encoders/qwen_3_4b.safetensors, vae/flux2-vae.safetensors (9B 는 받지 말 것: 비상업)"),
      "license_checked": "2026-12-04"},
     {"id": "anima", "kind": "image", "adapter": "comfyui", "license": "circlestone-nc", "commercial_ok": False,
-     "default_steps": 30, "notes": ("애니/웹툰 그림체 후보(Cosmos 기반 2B). Phase 55 모델 카드 확인: 모델은 비상업 라이선스, "
+     "default_steps": 10, "notes": ("애니/웹툰 그림체 후보(Cosmos 기반 2B). Phase 55 모델 카드 확인: 모델은 비상업 라이선스, "
                                     "생성 이미지는 상업 사용 가능. 라우터는 모델 기준이라 건너뜀(쓰려면 model 강제). "
-                                    "Turbo v1.2 = CFG 1·8~12스텝. 설치 후 workflows/anima.json(Export API) 권장."),
+                                    "Phase 57: anima-turbo-v1.2 기준 CFG 1·10스텝·er_sde(ComfyUI 공식 Anima 블루프린트 샘플러). "
+                                    "CLIPLoader 는 stable_diffusion 타입이어도 qwen_3_06b 가중치로 Anima 인코더 자동 인식. "
+                                    "프롬프트 앞에 prompt_prefix(품질 태그)를 붙인다."),
+     "prompt_prefix": "masterpiece, best quality, score_7, safe, ",
      "files": {"diffusion_models": ["anima*.safetensors"], "text_encoders": ["qwen_3_06b*.safetensors"],
                "vae": ["qwen_image_vae*.safetensors"]},
      "workflow": {"type": "unet", "unet": "anima*.safetensors", "clip": "qwen_3_06b*.safetensors",
                   "clip_type": "stable_diffusion", "vae": "qwen_image_vae*.safetensors", "latent": "EmptyLatentImage",
-                  "cfg": 4.0, "sampler": "euler_ancestral", "scheduler": "simple"},
+                  "cfg": 1.0, "sampler": "er_sde", "scheduler": "simple"},
      "download": "huggingface.co/circlestone-labs/Anima → split_files 의 diffusion_models·text_encoders·vae",
      "license_checked": "2026-12-04"},
     # ------------------------------------------------------------------ 영상 (I2V, Phase 40 — 자리 예약)

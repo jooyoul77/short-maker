@@ -33,3 +33,5 @@ external_studios/
 
 # Phase 55: TTS·작곡 모델 가중치 (scripts/download_audio_anima.bat 로 받음)
 models_audio/
+# Phase 57: Qwen3-TTS 전용 가상환경 (torch cu128 + qwen-tts, ComfyUI·studio venv 와 분리)
+tts_venv/

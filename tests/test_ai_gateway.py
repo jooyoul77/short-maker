@@ -142,6 +142,18 @@ class TestAdapters(unittest.TestCase):
         g2 = build_workflow(m, ImageRequest(model="z_image_turbo", prompt="p", hires_fix={"denoise": 0.5, "steps": 4}))
         self.assertEqual((g2["22"]["inputs"]["denoise"], g2["22"]["inputs"]["steps"]), (0.5, 4))
 
+    def test_build_workflow_anima_turbo(self):  # Phase 57: Turbo CFG1·10스텝·er_sde + 품질 태그 머리말
+        m = registry.get("anima", models())
+        g = build_workflow(m, ImageRequest(model="anima", prompt="a girl", seed=42))
+        k = g["5"]["inputs"]
+        self.assertEqual((k["cfg"], k["steps"], k["sampler_name"]), (1.0, 10, "er_sde"))
+        self.assertEqual(g["3"]["class_type"], "ConditioningZeroOut")
+        self.assertEqual(g["2"]["inputs"]["text"], "masterpiece, best quality, score_7, safe, a girl")
+        g2 = build_workflow(m, ImageRequest(model="anima", prompt=g["2"]["inputs"]["text"]))
+        self.assertEqual(g2["2"]["inputs"]["text"].count("masterpiece"), 1)   # 두 번 붙이지 않음
+        z = build_workflow(registry.get("z_image_turbo", models()), ImageRequest(model="z_image_turbo", prompt="p"))
+        self.assertEqual(z["2"]["inputs"]["text"], "p")                       # 다른 모델은 그대로
+
     def test_comfy_generate_ok(self):
         fc = FakeComfy()
         with tempfile.TemporaryDirectory() as d:

@@ -52,7 +52,9 @@ def build_workflow(model: dict, req: ImageRequest) -> dict:
             mdl = ["13", 0]
     else:
         raise WorkflowError(f"{model['id']}: workflow.type 이 없습니다 (workflows/{model['id']}.json 을 두거나 registry 수정)")
-    g["2"] = {"class_type": "CLIPTextEncode", "inputs": {"text": req.prompt, "clip": clip}}
+    prefix = model.get("prompt_prefix") or ""   # Phase 57: Anima 품질 태그 등 모델 전용 머리말
+    text = req.prompt if not prefix or req.prompt.startswith(prefix) else prefix + req.prompt
+    g["2"] = {"class_type": "CLIPTextEncode", "inputs": {"text": text, "clip": clip}}
     if cfg <= 1.0 or not req.negative:      # CFG 1 = 네거티브 무시 → 0 조건
         g["3"] = {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["2", 0]}}
     else:
