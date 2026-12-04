@@ -1,0 +1,266 @@
+{
+  "id": "bollinger_macd_02",
+  "out_prefix": "bollinger_macd_02",
+  "channel": "숫자로 읽는 세상",
+  "date": "2026-12-04",
+  "source": "예시 차트: 지표 설명용 가상 주가 데이터",
+  "voice": "ko-KR-InJoonNeural",
+  "rate": "+8%",
+  "target_sec": [
+    50,
+    55
+  ],
+  "terms": {
+    "MACD": "맥디",
+    "3탄": "삼탄"
+  },
+  "title_candidates": [
+    "터지기 직전 차트 찾는 법, 볼린저 스퀴즈 + MACD 2개만 보기",
+    "조용한 차트가 기회? 스퀴즈와 골든크로스 1분 정리",
+    "옆으로 기는 차트, 위로 터질지 아는 법 2가지"
+  ],
+  "title": "터지기 직전 차트 찾는 법, 볼린저 스퀴즈 + MACD 2개만 보기",
+  "style_prompt": "clean 2D webtoon cartoon illustration, warm cream and deep navy blue color palette, soft cel shading, bold clean outlines, cozy everyday setting, simple uncluttered composition, high quality",
+  "negative_words": "no text, no letters, no numbers, no words, no logo, no watermark, no signage, no labels",
+  "scenes": [
+    {
+      "id": "hook",
+      "type": "cartoon",
+      "narration": "차트가 며칠째 지루하게 옆으로만 기어갈 때, 사실은 곧 크게 터질 전조일 수 있습니다.",
+      "title_lines": [
+        [
+          [
+            "조용히 멈춘 차트,",
+            "white"
+          ]
+        ],
+        [
+          [
+            "곧 터질 신호?",
+            "gold"
+          ]
+        ]
+      ],
+      "prompt": "wide shot of a small cozy room with plain cream walls, on the left side of the floor a big shiny silver metal coil spring squeezed short and flat under a heavy wooden lid, boxed in tightly on both sides by two red rubber band fences on short wooden posts pulled very close to the spring, on the right side of the room, well apart from the spring, the chubby young cartoon investor with round glasses, short black hair and a mustard yellow hoodie sitting on a floor cushion with his chin resting on his hand, yawning widely with bored half-closed sleepy eyes, wide scene",
+      "seed": 52705,
+      "bubbles": [
+        {
+          "text": "하암, 언제 움직여?",
+          "xy": [
+            0.66,
+            0.1
+          ],
+          "tail": "down"
+        }
+      ]
+    },
+    {
+      "id": "squeeze",
+      "type": "cartoon",
+      "narration": "볼린저밴드 폭이 좁아지는 현상을 스퀴즈라고 합니다. 에너지가 모였다는 뜻이지만, 이것만 봐선 위로 터질지 아래로 터질지 알 수 없죠.",
+      "title_lines": [
+        [
+          [
+            "스퀴즈 = ",
+            "white"
+          ],
+          [
+            "에너지는 꽉 찼는데",
+            "gold"
+          ]
+        ],
+        [
+          [
+            "방향은 모름",
+            "white"
+          ]
+        ]
+      ],
+      "prompt": "close-up of a big shiny silver metal coil spring squeezed tightly between two stretchy red rubber band fences on wooden posts that are pulled very close together, the compressed spring trembling and shaking with many short wiggly vibration lines above and below it, a small glowing energy aura around the spring, plain cream wall background, centered composition",
+      "seed": 52712,
+      "labels": [
+        {
+          "lines": [
+            "위로 튈까?",
+            "상승 돌파"
+          ],
+          "xy": [
+            0.22,
+            0.13
+          ],
+          "tone": "up"
+        },
+        {
+          "lines": [
+            "아래로 튈까?",
+            "하락 이탈"
+          ],
+          "xy": [
+            0.78,
+            0.87
+          ],
+          "tone": "down"
+        }
+      ]
+    },
+    {
+      "id": "compass",
+      "type": "cartoon",
+      "narration": "그래서 터지기 직전 추세 나침반인 MACD를 같이 봅니다. 단기 선이 장기 선을 아래에서 위로 뚫는 골든크로스가 겹치면 상승 돌파 확률이 높아집니다.",
+      "title_lines": [
+        [
+          [
+            "스퀴즈 + ",
+            "white"
+          ],
+          [
+            "MACD 골든크로스",
+            "gold"
+          ]
+        ],
+        [
+          [
+            "= ",
+            "white"
+          ],
+          [
+            "상승",
+            "up"
+          ],
+          [
+            " 방향 확인",
+            "white"
+          ]
+        ]
+      ],
+      "prompt": "the chubby young cartoon investor with round glasses, short black hair and a mustard yellow hoodie smiling brightly and holding up a big round brass compass in both hands, the compass has a plain blank face and one thick bold needle pointing straight up, the compass glowing with soft green light like a green traffic light, a squeezed silver coil spring standing on the floor beside him, cozy warm room with plain walls, wide scene",
+      "seed": 52723,
+      "labels": [
+        {
+          "lines": [
+            "추세 나침반",
+            "MACD"
+          ],
+          "xy": [
+            0.23,
+            0.86
+          ],
+          "tone": "gold"
+        },
+        {
+          "lines": [
+            "초록불",
+            "골든크로스"
+          ],
+          "xy": [
+            0.77,
+            0.86
+          ],
+          "tone": "up"
+        }
+      ]
+    },
+    {
+      "id": "chart",
+      "type": "chart",
+      "narration": "반대로 밴드가 벌어지며 MACD가 데드크로스를 그리면 아래로 급락할 수 있어, 꼭 방향을 확인하고 들어가야 합니다.",
+      "title_lines": [
+        [
+          [
+            "압축(스퀴즈) + ",
+            "white"
+          ],
+          [
+            "방향(MACD)",
+            "gold"
+          ]
+        ],
+        [
+          [
+            "함께 보기",
+            "white"
+          ]
+        ]
+      ],
+      "chart": {
+        "kind": "bollinger_macd",
+        "seed": 7
+      }
+    },
+    {
+      "id": "outro",
+      "type": "cartoon",
+      "narration": "조용한 구간에서 에너지를 보고, 나침반으로 방향을 확인하면 큰 추세의 초입이 보입니다. 다음 3탄은 거래량으로 가짜 돌파 거르는 법으로 올게요.",
+      "title_lines": [
+        [
+          [
+            "조용할 땐 ",
+            "white"
+          ],
+          [
+            "에너지",
+            "gold"
+          ],
+          [
+            ",",
+            "white"
+          ]
+        ],
+        [
+          [
+            "나침반으로 ",
+            "white"
+          ],
+          [
+            "방향",
+            "gold"
+          ],
+          [
+            " 확인",
+            "white"
+          ]
+        ]
+      ],
+      "prompt": "the chubby young cartoon investor with round glasses, short black hair and a mustard yellow hoodie smiling calmly and confidently, holding a round brass compass with a plain blank face and a bold needle pointing up in one hand, a shiny silver coil spring bouncing high up into the air beside him with springy motion lines, cozy warm room, soft warm light, centered composition",
+      "seed": 52734,
+      "labels": [
+        {
+          "lines": [
+            "에너지",
+            "스퀴즈"
+          ],
+          "xy": [
+            0.22,
+            0.88
+          ],
+          "tone": "gold"
+        },
+        {
+          "lines": [
+            "방향",
+            "MACD"
+          ],
+          "xy": [
+            0.78,
+            0.88
+          ],
+          "tone": "up"
+        }
+      ],
+      "footer_note": "※ 투자 권유가 아닌 지표 공부 콘텐츠입니다"
+    }
+  ],
+  "meta": {
+    "description": "차트가 며칠째 옆으로만 기어가며 볼린저밴드 폭이 좁아지는 걸 '스퀴즈'라고 해요. 에너지는 모였지만 방향은 아직 모르는 상태죠.\n이때 MACD 골든크로스(단기 선이 장기 선을 아래에서 위로)가 겹치면 상승 돌파 쪽, 데드크로스면 하락 이탈 쪽을 의심해 볼 수 있다는 걸 1분에 정리했습니다.\n\n지난 1탄: 볼린저밴드 + RSI\n다음 3탄: 거래량으로 가짜 돌파 거르는 법\n\n※ 영상 속 차트는 지표 설명용 가상 데이터입니다.\n※ 투자 권유가 아닌 지표 공부 콘텐츠입니다. 투자 판단과 책임은 본인에게 있습니다.",
+    "hashtags": [
+      "#숫자로읽는세상",
+      "#볼린저밴드",
+      "#스퀴즈",
+      "#MACD",
+      "#골든크로스",
+      "#주식공부",
+      "#shorts"
+    ],
+    "pinned_comment": "📌 정리: 밴드 폭이 좁아짐(스퀴즈) = 에너지 모임 / MACD 골든크로스가 겹치면 위쪽, 데드크로스면 아래쪽 확인\n다음 3탄은 거래량으로 가짜 돌파 거르는 법이에요. 스퀴즈 뒤에 속았던 경험 있으신가요?\n※ 투자 권유가 아닌 지표 공부 콘텐츠입니다."
+  }
+}

@@ -323,8 +323,10 @@ def compose(ep: dict, s: dict, imgs: dict[str, Path], wd: Path) -> tuple[Path, P
         for lb in s.get("labels", []):
             label_tag(d, lb["xy"][0] * W, y0 + lb["xy"][1] * (y1 - y0), lb["lines"], lb["tone"])
     elif s["type"] == "chart":
-        if s["chart"].get("kind") == "bollinger_rsi":
-            ch = Image.open(make_bb_chart(s["chart"], wd)).convert("RGBA")
+        kind = s["chart"].get("kind")
+        if kind in ("bollinger_rsi", "bollinger_macd"):
+            maker = make_bb_chart if kind == "bollinger_rsi" else make_bb_macd_chart
+            ch = Image.open(maker(s["chart"], wd)).convert("RGBA")
             band = Image.new("RGB", (W, ch.height), CHART_BG)       # 차트 바탕 #0F172A, 위아래는 배경에 녹인다
             bg.paste(band, (0, y0 - 20), feather_mask(W, ch.height, 60))
             fg.alpha_composite(ch, (0, y0 - 20))
@@ -532,6 +534,156 @@ def make_bb_chart(spec: dict, wd: Path) -> Path:
     (wd / "comp" / "chart_bb_rsi.json").write_text(json.dumps(
         {"fake_idx": int(x), "fake_rsi": round(float(rsi[x]), 1), "real_idx": int(o), "real_rsi": round(float(rsi[o]), 1),
          "drop_after_fake_pct": round(float((c[o] / c[x] - 1) * 100), 1)}, ensure_ascii=False), encoding="utf-8")
+    return out
+
+
+def ema(x, n: int):
+    import numpy as np
+    a, o = 2 / (n + 1), np.empty(len(x))
+    o[0] = x[0]
+    for i in range(1, len(x)):
+        o[i] = a * x[i] + (1 - a) * o[i - 1]
+    return o
+
+
+def macd(close, fast: int = 12, slow: int = 26, sig: int = 9):
+    """MACD 선(EMA12 - EMA26) · 시그널(MACD 의 EMA9) · 히스토그램(둘의 차)."""
+    import numpy as np
+    c = np.asarray(close, float)
+    m = ema(c, fast) - ema(c, slow)
+    s = ema(m, sig)
+    return m, s, m - s
+
+
+def squeeze_series(seed: int, n: int = 112):
+    """교육용 가상 주가: 출렁이며 하락(밴드 넓음) → 좁은 횡보(스퀴즈) → 상단 돌파 급등.
+    조건: 돌파 직전 8일 안에 0선 아래 골든크로스, 그 뒤 20일간 데드크로스 없음, 돌파 후 10일 안에 MACD 0선 위로(양전환),
+    스퀴즈 폭이 앞 구간 최대 폭의 45% 미만, 돌파 뒤 25% 이상 상승. 조건을 만족하는 첫 시드를 쓴다 (결정적)."""
+    import numpy as np
+    for sd in range(seed, seed + 3000):
+        rng = np.random.default_rng(sd)
+        drift = np.r_[np.full(45, -0.004), np.full(40, -0.0004), np.full(n - 85, 0.010)]
+        vol = np.r_[np.full(45, 0.016), np.full(40, 0.0035), np.full(n - 85, 0.010)]
+        c = 100 * np.exp(np.cumsum(drift + vol * rng.standard_normal(n)))
+        mid, up, lo, _ = indicators(c)
+        bw = (up - lo) / mid
+        m, sg, h = macd(c)
+        brk = [i for i in range(84, 100) if c[i] > up[i - 1]]
+        if not brk:
+            continue
+        b = brk[0]
+        cross = [i for i in range(60, n) if (h[i - 1] <= 0 < h[i]) or (h[i - 1] >= 0 > h[i])]
+        gc = [i for i in cross if b - 8 <= i <= b + 1 and h[i] > 0 and m[i] < 0]
+        if not gc:
+            continue
+        g = gc[-1]
+        if any(g < i < b + 20 for i in cross):
+            continue
+        z = [i for i in range(g, n) if m[i - 1] <= 0 < m[i]]
+        wide = float(np.nanmax(bw[25:45]))
+        sq = int(np.nanargmin(bw[50:b])) + 50
+        if not z or z[0] > b + 10 or not bw[sq] < 0.45 * wide or c[-1] < c[b] * 1.25:
+            continue
+        s0 = next(i for i in range(45, b) if bw[i] < 0.4 * wide)       # 폭이 40% 아래로 줄어든 날부터
+        return {"c": c, "mid": mid, "up": up, "lo": lo, "bw": bw, "macd": m, "signal": sg, "hist": h,
+                "brk": b, "gc": g, "zero": z[0], "sq0": s0, "sq1": b - 1, "seed": sd, "wide": wide}
+    raise RuntimeError("스퀴즈·MACD 예시 데이터 조건을 만족하는 시드를 못 찾음")
+
+
+def make_bb_macd_chart(spec: dict, wd: Path) -> Path:
+    """다크 네이비 2단 차트: 위 = 주가 + 볼린저밴드(20, 2) + 스퀴즈 구간 박스 + 상단 돌파,
+    아래 = MACD(12, 26, 9) 선·시그널 선 + 0선 히스토그램 + 골든크로스 동그라미·양전환. 이중 축 없음, 선 이름은 선 끝에."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from matplotlib import font_manager as fm
+    from matplotlib import patheffects as pe
+    from matplotlib.patches import Rectangle
+    from stats_longform.common import _font_path
+    pb = fm.FontProperties(fname=str(_font_path("Pretendard-Bold.otf", "malgunbd.ttf")))
+    hexc = lambda c: "#%02x%02x%02x" % PAL[c]  # noqa: E731
+    halo = [pe.withStroke(linewidth=7, foreground="#%02x%02x%02x" % CHART_BG)]
+    L = {"upper": "상단", "mid": "중심", "lower": "하단", "squeeze": "스퀴즈 구간", "breakout": "상단 돌파",
+         "price_title": "주가 + 볼린저밴드(20, 2)", "macd_title": "MACD(12, 26, 9)", "macd": "MACD", "signal": "시그널",
+         "golden": "골든크로스", "zero": "0선 위로", **spec.get("labels", {})}
+    d = squeeze_series(spec.get("seed", 7))
+    c, mid, up, lo = d["c"], d["mid"], d["up"], d["lo"]
+    m, sg, h = d["macd"], d["signal"], d["hist"]
+    b, g, z, q0, q1 = d["brk"], d["gc"], d["zero"], d["sq0"], d["sq1"]
+    t = np.arange(len(c))
+    s0 = 22
+    e = len(c) - 1
+    band_c, white, muted, gold = "#8FA3C8", hexc("white"), hexc("muted"), hexc("gold")
+    fig = plt.figure(figsize=(10.8, 8.8), dpi=100)
+    fig.patch.set_alpha(0)
+    a1 = fig.add_axes([0.05, 0.36, 0.80, 0.56])
+    a2 = fig.add_axes([0.05, 0.04, 0.80, 0.25], sharex=a1)
+    for ax in (a1, a2):
+        ax.set_facecolor("none")
+        for sp in ax.spines.values():
+            sp.set_visible(False)
+        ax.tick_params(left=False, bottom=False, labelleft=False, labelbottom=False)
+    # ---- 위: 주가 + 밴드
+    a1.fill_between(t[s0:], lo[s0:], up[s0:], color=band_c, alpha=0.13, lw=0)
+    a1.plot(t[s0:], up[s0:], color=band_c, lw=2)
+    a1.plot(t[s0:], lo[s0:], color=band_c, lw=2)
+    a1.plot(t[s0:], mid[s0:], color=band_c, lw=1.6, ls=(0, (4, 4)), alpha=0.8)
+    a1.plot(t[s0:], c[s0:], color=white, lw=3, solid_capstyle="round")
+    for v, key in ((up[e], "upper"), (mid[e], "mid"), (lo[e], "lower")):
+        a1.text(e + 2, v, L[key], va="center", ha="left", fontproperties=pb, fontsize=26, color=muted)
+    ymin, ymax = np.nanmin(lo[s0:]), np.nanmax(up[s0:])
+    yr = ymax - ymin
+    a1.set_ylim(ymin - yr * 0.08, ymax + yr * 0.12)
+    a1.set_xlim(s0 - 1, e + 1)
+    # 스퀴즈 구간: 좁아진 밴드를 감싸는 골드 점선 박스
+    bl, bh = np.nanmin(lo[q0:q1 + 1]), np.nanmax(up[q0:q1 + 1])
+    pad = yr * 0.035
+    a1.add_patch(Rectangle((q0 - 0.5, bl - pad), q1 - q0 + 1, bh - bl + 2 * pad, fc=(1, 0.784, 0.341, 0.05),
+                           ec=gold, lw=2.6, ls=(0, (5, 3)), zorder=4))
+    a1.text((q0 + q1) / 2, bl - pad - yr * 0.03, L["squeeze"], ha="center", va="top", fontproperties=pb, fontsize=30,
+            color=gold, path_effects=halo, zorder=6)
+    # 상단 돌파 점 + 이름
+    a1.scatter([b], [c[b]], s=200, color=hexc("up"), edgecolors=hexc("ink"), lw=2, zorder=6)
+    a1.annotate(L["breakout"], (b, c[b]), xytext=(b - 3, max(c[b], bh + pad) + yr * 0.16), ha="right", va="bottom",
+                fontproperties=pb, fontsize=30, color=hexc("up"), path_effects=halo, zorder=6,
+                arrowprops={"arrowstyle": "-", "color": hexc("up"), "lw": 2, "shrinkA": 4, "shrinkB": 8})
+    a1.text(s0, a1.get_ylim()[1], L["price_title"], ha="left", va="top", fontproperties=pb, fontsize=28, color=muted)
+    # ---- 아래: MACD
+    hc = [hexc("up") if v >= 0 else hexc("down") for v in h[s0:]]
+    a2.bar(t[s0:], h[s0:], width=0.75, color=hc, alpha=0.55, lw=0)
+    a2.axhline(0, color=(1, 1, 1, 0.35), lw=1.6)
+    a2.plot(t[s0:], m[s0:], color=white, lw=2.8)
+    a2.plot(t[s0:], sg[s0:], color=gold, lw=2.2, ls=(0, (5, 3)))
+    lo2 = min(np.min(m[s0:]), np.min(sg[s0:]), np.min(h[s0:]))
+    hi2 = max(np.max(m[s0:]), np.max(sg[s0:]), np.max(h[s0:]))
+    r2 = hi2 - lo2
+    a2.set_ylim(lo2 - r2 * 0.30, hi2 + r2 * 0.22)
+    gap = r2 * 0.09                                   # 선 끝 이름이 겹치지 않게 위·아래로 벌린다
+    ym, ys = (m[e] + gap, sg[e] - gap) if m[e] >= sg[e] else (m[e] - gap, sg[e] + gap)
+    a2.text(e + 2, ym, L["macd"], va="center", ha="left", fontproperties=pb, fontsize=24, color=white)
+    a2.text(e + 2, ys, L["signal"], va="center", ha="left", fontproperties=pb, fontsize=24, color=gold)
+    # 골든크로스 동그라미 (MACD 가 시그널을 아래에서 위로)
+    a2.scatter([g], [m[g]], marker="o", s=700, facecolors="none", edgecolors=gold, lw=4, zorder=6)
+    a2.text(g - 2.5, m[g] - r2 * 0.12, L["golden"], ha="right", va="top", fontproperties=pb, fontsize=28, color=gold,
+            path_effects=halo, zorder=7)
+    # 양전환 (MACD 0선 위로)
+    a2.scatter([z], [m[z]], s=130, color=hexc("up"), edgecolors=hexc("ink"), lw=2, zorder=6)
+    a2.text(z + 2.5, -r2 * 0.05, L["zero"], ha="left", va="top", fontproperties=pb, fontsize=26,
+            color=hexc("up"), path_effects=halo, zorder=7)
+    a2.text(s0, a2.get_ylim()[1], L["macd_title"], ha="left", va="top", fontproperties=pb, fontsize=26, color=muted)
+    # 골든크로스 날을 위·아래로 잇는 세로 점선
+    for ax in (a1, a2):
+        ax.axvline(g, color=gold, lw=1.4, ls=(0, (2, 4)), alpha=0.55, zorder=1)
+    out = wd / "comp" / "chart_bb_macd.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, transparent=True)
+    plt.close(fig)
+    (wd / "comp" / "chart_bb_macd.json").write_text(json.dumps(
+        {"seed": d["seed"], "squeeze": [int(q0), int(q1)], "breakout_idx": int(b), "golden_idx": int(g),
+         "golden_macd": round(float(m[g]), 3), "zero_cross_idx": int(z),
+         "squeeze_width_ratio": round(float(np.nanmin(d["bw"][q0:q1 + 1]) / d["wide"]), 2),
+         "rise_after_breakout_pct": round(float((c[e] / c[b] - 1) * 100), 1)}, ensure_ascii=False), encoding="utf-8")
     return out
 
 

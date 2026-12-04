@@ -66,6 +66,13 @@ with tempfile.TemporaryDirectory() as td:
     info = json.loads((wd / "comp" / "chart_bb_rsi.json").read_text(encoding="utf-8"))
     check(f"볼린저+RSI 차트: 가짜 신호 RSI>=36, 진짜 반등 RSI<30 {info}",
           info["fake_rsi"] >= 36 and info["real_rsi"] < 30 and info["fake_idx"] < info["real_idx"])
+    bm = json.loads((R.EPISODES / "bollinger_macd_02.json").read_text(encoding="utf-8"))
+    R.compose(bm, next(s for s in bm["scenes"] if s["type"] == "chart"), {}, wd)
+    mi = json.loads((wd / "comp" / "chart_bb_macd.json").read_text(encoding="utf-8"))
+    check(f"스퀴즈+MACD 차트: 스퀴즈 뒤 돌파, 돌파 직전 0선 아래 골든크로스, 곧 양전환 {mi}",
+          mi["squeeze"][1] < mi["breakout_idx"] and mi["breakout_idx"] - 8 <= mi["golden_idx"] <= mi["breakout_idx"] + 1
+          and mi["golden_macd"] < 0 and mi["golden_idx"] < mi["zero_cross_idx"] and mi["squeeze_width_ratio"] < 0.45)
+    check("3탄 발음", R.say(bm, "다음 3탄은 MACD") == "다음 삼탄은 맥디")
     out = wd / "foot.png"
     R.compose(bb, {**bb["scenes"][-1], "id": "foot"}, {"foot": wd / "comp" / "sig_noimg_flat.png"}, wd)
     check("하단 안내(footer_note) 합성", (wd / "comp" / "foot_flat.png").exists())
