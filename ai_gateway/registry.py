@@ -70,7 +70,8 @@ MODELS: list[dict] = [
      "license_checked": "2026-12-04"},
     # ------------------------------------------------------------------ 영상 (I2V, Phase 40 — 자리 예약)
     {"id": "wan2_2_5b", "kind": "video", "adapter": "comfyui_video", "license": "apache-2.0", "commercial_ok": True,
-     "default_steps": 20, "notes": ("Wan 2.2 TI2V 5B. 첫 3초 훅 모션 I2V. 24fps·704x1280, 12GB VRAM 은 fp8/오프로딩 권장. "
+     "default_steps": 28, "notes": ("Wan 2.2 TI2V 5B. 첫 3초 훅 모션 I2V. 24fps·704x1216·2.5초(OOM 시 576x1024), "
+                                    "깜빡임·흔들림·일그러짐 네거티브 가드 기본. 12GB VRAM 은 fp8/오프로딩 권장. "
                                     "미설치면 라우터가 정적 켄번즈로 폴백."),
      "files": {"diffusion_models": ["wan2.2_ti2v_5b*.safetensors"], "text_encoders": ["umt5_xxl*.safetensors"],
                "vae": ["wan2.2_vae*.safetensors"]},

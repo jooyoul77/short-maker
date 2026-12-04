@@ -79,11 +79,14 @@
         "wan2_2_5b"
       ],
       "fallback": "kenburns",
-      "why": "Wan 2.2 TI2V 5B 설치 완료 (12GB: 타일 VAE 디코드), 실패/미설치면 켄번즈",
+      "why": "Wan 2.2 TI2V 5B 설치 완료 (12GB: 타일 VAE 디코드, 704x1216→OOM 시 576x1024, 2.5초·28스텝·깜빡임/일그러짐 가드), 실패/미설치면 켄번즈",
       "defaults": {
-        "duration_sec": 3.0,
+        "duration_sec": 2.5,
         "camera_preset": "push_in",
-        "fps": 24
+        "fps": 24,
+        "width": 704,
+        "height": 1216,
+        "steps": 28
       },
       "require_commercial": true
     }

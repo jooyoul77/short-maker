@@ -1,11 +1,15 @@
-"""Phase 46: Wan 2.2 TI2V 5B 첫 실제 I2V 시험 (작업 지시서 #39).
+"""Phase 46→47: Wan 2.2 TI2V 5B 실제 I2V 시험 (작업 지시서 #39·#40).
 
-  studio\\.venv\\Scripts\\python.exe tools\\wan22_test.py              # 기본: cozy_scene z_image_turbo 이미지, 480x832, 3.5초
+  기본(Phase 47 HQ): 704x1216(OOM 시 576x1024)·2.5초(61프레임)·28스텝 → wan22_hq_test.mp4
+  Phase 46 재현: --name wan22_test --width 480 --height 832 --duration 3.5 --steps 20 --camera static
+
+  studio\\.venv\\Scripts\\python.exe tools\\wan22_test.py              # 기본: cozy_scene z_image_turbo 이미지
   studio\\.venv\\Scripts\\python.exe tools\\wan22_test.py --check-only # 노드·모델 점검만 (GPU 안 씀)
 
 - 라우터(video_motion)로 실행하되 켄번즈 폴백은 끄고 Wan 결과만 본다(실패 원인을 그대로 기록하려고).
 - 시작 전 ComfyUI /object_info 로 필요한 노드가 다 있는지 먼저 본다 → 빠진 노드는 report.missing_nodes.
-- 결과: output/ai_gateway/wan22_test.mp4 + wan22_test_report.json → 드라이브 shorts-queue/rendered/ 로 복사.
+- Phase 47 가드: 깜빡임 단어(twinkling 등) 제거 + 네거티브(flicker·camera shake·warping…) + 고정 삼각대 카메라.
+- 결과: output/ai_gateway/<name>.mp4 + <name>_report.json → 드라이브 shorts-queue/rendered/ 로 복사.
 """
 from __future__ import annotations
 
@@ -29,9 +33,9 @@ LOCAL_OUT = ROOT / "output" / "ai_gateway"
 NEEDED_NODES = ["UNETLoader", "ModelSamplingSD3", "CLIPLoader", "VAELoader", "CLIPTextEncode", "LoadImage",
                 "Wan22ImageToVideoLatent", "KSampler", "VAEDecodeTiled", "CreateVideo", "SaveVideo"]
 SCENES = {
-    "cozy_scene": "steam slowly rising from the ceramic mug, raindrops gently sliding down the window glass, "
-                  "city lights softly twinkling outside, warm lamp light, calm cinematic mood",
-    "product_studio": "soft morning sunlight slowly shifting across the table, gentle light flicker on the glass bottle, "
+    "cozy_scene": "steam slowly rising from the ceramic mug, gentle raindrops sliding down the window glass, "
+                  "warm static lamp light, locked-off tripod camera, calm cinematic mood",
+    "product_studio": "soft morning sunlight slowly shifting across the table, soft steady highlight on the glass bottle, "
                       "subtle dust particles floating in the sunbeam, calm cinematic product shot",
 }
 
@@ -60,27 +64,29 @@ def video_info(path: Path) -> dict:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--scene", default="cozy_scene", choices=list(SCENES))
-    ap.add_argument("--width", type=int, default=480)
-    ap.add_argument("--height", type=int, default=832)
-    ap.add_argument("--duration", type=float, default=3.5)
-    ap.add_argument("--steps", type=int, default=20)
+    ap.add_argument("--name", default="wan22_hq_test")
+    ap.add_argument("--width", type=int, default=cv.HQ_DEFAULTS["width"])
+    ap.add_argument("--height", type=int, default=cv.HQ_DEFAULTS["height"])
+    ap.add_argument("--duration", type=float, default=cv.HQ_DEFAULTS["duration_sec"])
+    ap.add_argument("--steps", type=int, default=cv.HQ_DEFAULTS["steps"])
     ap.add_argument("--seed", type=int, default=46)
-    ap.add_argument("--camera", default="static")
+    ap.add_argument("--camera", default="locked_off")
     ap.add_argument("--check-only", action="store_true")
     ap.add_argument("--no-upload", action="store_true")
     a = ap.parse_args(argv)
 
     start = ROOT / "output" / "bench" / "img" / f"{a.scene}__z_image_turbo.png"
     LOCAL_OUT.mkdir(parents=True, exist_ok=True)
-    out_mp4, out_json = LOCAL_OUT / "wan22_test.mp4", LOCAL_OUT / "wan22_test_report.json"
-    report = {"phase": 46, "task": "작업 지시서 #39 — Wan 2.2 TI2V 5B 첫 I2V 시험",
+    out_mp4, out_json = LOCAL_OUT / f"{a.name}.mp4", LOCAL_OUT / f"{a.name}_report.json"
+    report = {"phase": 47, "task": "작업 지시서 #40 — Wan 2.2 5B 고화질·깜빡임/일그러짐 억제 재시험",
               "started_at": time.strftime("%Y-%m-%d %H:%M:%S"), "gpu": "RTX 4070 SUPER 12GB",
               "input_image": str(start.relative_to(ROOT)), "input_model": "z_image_turbo",
               "settings": {"width": a.width, "height": a.height, "duration_sec": a.duration, "fps": 24,
                            "frames": cv.frames_for(a.duration, 24), "steps": a.steps, "seed": a.seed,
                            "camera_preset": a.camera, "vae_decode": {"node": "VAEDecodeTiled", **cv.TILED_DECODE},
                            "sampler": "uni_pc/simple, cfg 5, shift 8"},
-              "prompt": cv.camera_prompt(SCENES[a.scene], a.camera)}
+              "prompt": cv.camera_prompt(SCENES[a.scene], a.camera), "negative": cv.guard_negative(""),
+              "resolution_ladder": [f"{w}x{h}" for w, h in cv.RESOLUTION_LADDER]}
     ok = False
     try:
         models = registry.detect_installed()
@@ -116,6 +122,9 @@ def main(argv=None) -> int:
             report["elapsed_sec"] = r.get("elapsed_sec")
             report["peak_vram_mb"] = r.get("peak_vram_mb")
             report["peak_vram_note"] = "nvidia-smi GPU 전체 사용량 최대값(다른 프로그램 포함, 시작 전 baseline 참고)"
+            report["tries"] = (r.get("extra") or {}).get("tries")
+            report["oom_fallback"] = (r.get("extra") or {}).get("oom_fallback")
+            report["final_size"] = (r.get("extra") or {}).get("size")
             if not res.get("ok"):
                 raise RuntimeError(r.get("error") or res.get("error") or "알 수 없는 실패")
             report["output"] = video_info(out_mp4)

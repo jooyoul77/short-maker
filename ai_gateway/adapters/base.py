@@ -87,10 +87,10 @@ class VideoRequest:
     start_image: str                  # 시작 프레임 PNG/JPG 경로
     prompt: str = ""
     camera_preset: str = "push_in"
-    duration_sec: float = 3.0
+    duration_sec: float = 2.5         # Phase 47: 2.5초(61프레임) — 뒤쪽 직선 일그러짐 방지
     seed: int = 42
-    width: int = 704                  # Wan 2.2 TI2V 5B 기본 해상도(세로 704x1280)
-    height: int = 1280
+    width: int = 704                  # Phase 47: 12GB 고화질 704x1216 (OOM 이면 576x1024 자동 폴백)
+    height: int = 1216
     fps: int = 24
     steps: int | None = None
     negative: str = ""

@@ -161,7 +161,7 @@ class TestRouter(unittest.TestCase):
         ms = models(merge(BASE_FILES, WAN_FILES))
         out = router.route_and_run("video_motion", {"start_image": "a.png"}, models=ms, runners=rec.runners())
         self.assertEqual((out["ok"], out["model"]), (True, "wan2_2_5b"))
-        self.assertEqual(rec.calls[0][1].duration_sec, 3.0)
+        self.assertEqual(rec.calls[0][1].duration_sec, 2.5)
 
     def test_forced_model_and_unknown_task(self):
         rec = Recorder()
@@ -233,9 +233,56 @@ class TestVideoAdapter(unittest.TestCase):
         self.assertEqual(g["10"]["inputs"]["tile_size"], 512)          # Phase 46: 12GB 타일 디코드
         self.assertEqual(g["1"]["inputs"]["unet_name"], "wan2.2_ti2v_5B_fp16.safetensors")
         self.assertEqual(g["3"]["inputs"]["type"], "wan")
-        self.assertEqual((g["8"]["inputs"]["width"], g["8"]["inputs"]["height"], g["8"]["inputs"]["length"]), (704, 1280, 73))
+        # Phase 47: 704x1216 · 2.5초=61프레임 · 28스텝 · 깜빡임/일그러짐 네거티브 가드
+        self.assertEqual((g["8"]["inputs"]["width"], g["8"]["inputs"]["height"], g["8"]["inputs"]["length"]), (704, 1216, 61))
+        self.assertEqual(g["9"]["inputs"]["steps"], 28)
         self.assertEqual(g["9"]["inputs"]["seed"], 9)
         self.assertIn("push in", g["5"]["inputs"]["text"])
+        for w in ("flicker", "camera shake", "handheld jitter", "warping", "bending straight lines", "blurry"):
+            self.assertIn(w, g["6"]["inputs"]["text"])
+        g2 = cv.build_workflow(m, VideoRequest(model="wan2_2_5b", start_image="a.png", prompt="p", negative="ugly"), "s.png")
+        self.assertTrue(g2["6"]["inputs"]["text"].startswith("ugly, "))       # 사용자 네거티브 + 가드
+        self.assertIn("strobe", g2["6"]["inputs"]["text"])
+
+    def test_sanitize_prompt_removes_flicker_words(self):
+        s = cv.sanitize_prompt("steam rising, city lights softly twinkling outside, gentle light flicker on glass, "
+                               "sparkling water, warm lamp")
+        self.assertNotIn("twinkl", s)
+        self.assertNotIn("flicker", s)
+        self.assertIn("sparkling water", s)                                  # 제품 이름(탄산수)은 그대로
+        self.assertNotIn(",,", s.replace(" ", ""))
+        self.assertIn("locked-off", cv.camera_prompt("a mug", "locked_off"))
+        self.assertEqual(cv.frames_for(2.5, 24), 61)
+
+    def test_oom_falls_back_to_576x1024(self):
+        m = registry.get("wan2_2_5b", models(merge(BASE_FILES, WAN_FILES)))
+
+        class OomOnce(FakeComfyVideo):
+            def __init__(self):
+                super().__init__()
+                self.freed = 0
+
+            def _http_json(self, path, data=None, timeout=30):
+                if path == "/free":
+                    self.freed += 1
+                    return {}
+                if path.startswith("/history/") and self.posted[-1]["8"]["inputs"]["width"] == 704:
+                    return {"v1": {"status": {"status_str": "error", "messages": [
+                        ["execution_error", {"node_type": "KSampler", "exception_type": "torch.OutOfMemoryError",
+                                             "exception_message": "Allocation on device"}]]}}}
+                return super()._http_json(path, data, timeout)
+
+        with tempfile.TemporaryDirectory() as d:
+            img = Path(d) / "s.png"
+            img.write_bytes(b"x")
+            fc = OomOnce()
+            r = fc.generate(m, VideoRequest(model="wan2_2_5b", start_image=str(img), out_path=str(Path(d) / "o.mp4")))
+        self.assertTrue(r.ok, r.error)
+        self.assertEqual([p["8"]["inputs"]["width"] for p in fc.posted], [704, 576])
+        self.assertEqual(r.extra["size"], "576x1024")
+        self.assertTrue(r.extra["oom_fallback"])
+        self.assertEqual(fc.freed, 1)
+        self.assertTrue(cv.is_oom(r.extra["tries"][0]["error"]))
 
     def test_not_installed_returns_checklist(self):
         r = generate_video(VideoRequest(model="wan2_2_5b", start_image="a.png"), models())
@@ -257,7 +304,7 @@ class TestVideoAdapter(unittest.TestCase):
             self.assertTrue(r.ok, r.error)
             self.assertTrue(Path(r.path).is_file())
         self.assertEqual(r.peak_vram_mb, 11000)
-        self.assertEqual(r.extra["frames"], 73)
+        self.assertEqual(r.extra["frames"], 61)
         self.assertEqual(fc.posted[0]["7"]["inputs"]["image"], "start.png")
 
     def test_kenburns_filter_and_render(self):
