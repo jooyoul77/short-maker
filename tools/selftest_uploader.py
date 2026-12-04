@@ -74,6 +74,65 @@ check(any("NOT_MFK" in s for s in g["not_for_kids"]) and any("NOT_MADE_FOR_KIDS"
 check(any("PUBLIC" in s for s in g["public"]), "'공개' 셀렉터")
 check([n for n, _ in yu.STEP_MARKERS][0] == "visibility", "단계 판정은 공개 상태부터")
 
+# Phase 45: 저작권 검사 완료 즉시 통과 (모의 DOM)
+class FakeLoc:
+    def __init__(self, page, sel):
+        self.page, self.sel = page, sel
+
+    @property
+    def first(self):
+        return self
+
+    def _is_next(self):
+        return "next-button" in self.sel or "다음" in self.sel or "Next" in self.sel
+
+    def count(self):
+        return 1 if (self.sel == "ytcp-uploads-dialog" or (self._is_next() and self.page.next_visible)) else 0
+
+    def is_visible(self):
+        return bool(self.count())
+
+    def inner_text(self, timeout=None):
+        return self.page.text
+
+    def evaluate(self, js):
+        return self.page.next_enabled
+
+
+class FakePage:
+    def __init__(self, text, next_visible=False, next_enabled=False):
+        self.text, self.next_visible, self.next_enabled, self.waits = text, next_visible, next_enabled, 0
+
+    def locator(self, sel):
+        return FakeLoc(self, sel)
+
+    def wait_for_timeout(self, ms):
+        self.waits += 1
+
+
+import time as _t  # noqa: E402
+
+for txt in ("검사 완료. 발견된 문제가 없습니다.", "저작권 문제가 발견되지 않았습니다", "검사가 완료되었습니다",
+            "Checks complete. No issues found."):
+    fp = FakePage(f"세부정보 동영상 요소 검사 공개 상태 {txt}")
+    t0 = _t.time()
+    r = yu.wait_checks(fp, 5)
+    check(r == "passed" and fp.waits == 0 and _t.time() - t0 < 1, f"완료 문구 즉시 통과: {txt}")
+fp = FakePage("검사 중...", next_visible=True, next_enabled=True)
+check(yu.wait_checks(fp, 5, poll_ms=1, next_grace_s=0) == "next_enabled", "'다음' 켜져 있으면 문구 없이도 통과")
+try:
+    yu.wait_checks(FakePage("Copyright claim 발견된 문제가 없습니다"), 5)
+    check(False, "저작권 문제 문구는 통과시키지 않음")
+except yu.UploadError:
+    check(True, "저작권 문제 문구는 통과시키지 않음")
+try:
+    yu.wait_checks(FakePage("검사 중...", next_visible=True, next_enabled=False), 1, poll_ms=1)
+    check(False, "'다음' 꺼져 있고 문구 없으면 시간 초과")
+except yu.UploadError:
+    check(True, "'다음' 꺼져 있고 문구 없으면 시간 초과")
+check(yu.build_parser().parse_args(["--video", "a", "--channel", "뜨하하"]).checks_timeout == 300,
+      "--checks-timeout 기본 300초")
+
 # 리포트 + 중복 업로드 방지 (드라이브 복사 없이)
 with tempfile.TemporaryDirectory() as td:
     yu.REPORT_DIR = Path(td)

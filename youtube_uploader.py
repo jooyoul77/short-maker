@@ -330,27 +330,35 @@ def fill_textbox(page, loc, text: str) -> None:
     page.wait_for_timeout(300)
 
 
-CHECK_OK = ("문제가 발견되지 않았습니다", "No issues found")
+# Phase 45: 스튜디오 문구가 "검사 완료. 발견된 문제가 없습니다." 로 바뀌어 예전 목록으로는 영영 못 찾았다.
+CHECK_OK = ("발견된 문제가 없습니다", "문제가 발견되지 않았습니다", "검사가 완료", "검사 완료",
+            "No issues found", "Checks complete")
 CHECK_BAD = ("저작권 보호를 받는 콘텐츠", "Copyright-protected content", "저작권 침해 신고",
              "Copyright claim", "콘텐츠 ID", "Content ID claim")
+CHECKS_TIMEOUT_DEFAULT = 300   # 쇼츠 검사는 보통 1~2분. 예전 900초는 멈춘 것처럼 보였다.
 
 
-def wait_checks(page, timeout_s: int) -> str:
-    """'검사' 단계: 저작권 검사 결과가 '문제 없음' 이 될 때까지 기다린다."""
+def wait_checks(page, timeout_s: int, poll_ms: int = 2000, next_grace_s: float = 10.0) -> str:
+    """'검사' 단계 대기. 아래 중 하나면 바로 끝낸다.
+    - 완료 문구(CHECK_OK)가 보이면 "passed"
+    - '다음' 버튼이 켜진 상태로 next_grace_s 초 동안 문제 문구가 안 나오면 "next_enabled"
+    문제 문구(CHECK_BAD)가 보이면 UploadError."""
     end = time.time() + timeout_s
-    last = ""
+    next_since = None
     while time.time() < end:
-        try:
-            txt = norm(page.locator("ytcp-uploads-dialog").first.inner_text())
-        except Exception:
-            txt = ""
+        txt = dialog_text(page)
         if any(k in txt for k in CHECK_BAD):
             raise UploadError("저작권 검사에서 문제가 발견됨 — 게시하지 않고 비공개 초안으로 둠")
         if any(k in txt for k in CHECK_OK):
             return "passed"
-        if txt != last:
-            last = txt
-        page.wait_for_timeout(5000)
+        nxt = first_visible(page, NEXT_SELECTORS, 0)
+        if nxt is not None and is_enabled(nxt):
+            next_since = next_since or time.time()
+            if time.time() - next_since >= next_grace_s:
+                return "next_enabled"
+        else:
+            next_since = None
+        page.wait_for_timeout(poll_ms)
     raise UploadError(f"저작권 검사가 {timeout_s}초 안에 끝나지 않음 — 게시하지 않고 초안으로 둠")
 
 
@@ -490,9 +498,9 @@ def advance_to_visibility(page, checks_timeout: int, max_clicks: int = 10) -> No
             ensure_not_for_kids(page)
         if step == "checks" and not checks_done:
             log("저작권 검사 대기 중")
-            wait_checks(page, checks_timeout)
+            how = wait_checks(page, checks_timeout)
             checks_done = True
-            log("저작권 검사 통과")
+            log("저작권 검사 통과" + (" (완료 문구 확인)" if how == "passed" else " ('다음' 버튼 켜짐)"))
         close_popups(page)
         if not click_when_enabled(page, NEXT_SELECTORS, "다음", 60):
             ensure_not_for_kids(page, 2)
@@ -925,7 +933,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--pin-only", action="store_true", help="업로드 없이 리포트의 영상에 고정댓글만 다시 달기")
     ap.add_argument("--headless", action="store_true", help="창 없이 실행 (권장하지 않음)")
     ap.add_argument("--no-drive", action="store_true", help="리포트를 드라이브에 복사하지 않음")
-    ap.add_argument("--checks-timeout", type=int, default=900, help="저작권 검사 대기 최대 초")
+    ap.add_argument("--checks-timeout", type=int, default=CHECKS_TIMEOUT_DEFAULT, help="저작권 검사 대기 최대 초")
     return ap
 
 
