@@ -12,6 +12,13 @@ Phase 49 (작업 지시서 #42): --v2
   A(왼쪽) = <scene>__z_image_film.png (Phase 48 B)
   B(오른쪽) = 같은 시드·해상도 + realism="deep_focus_realism" (soft bokeh 제거 + f/5.6) → <scene>__z_image_deep.png
   결과: realism_ab_grid_v2.png · realism_ab_v2_report.json
+
+Phase 50 (작업 지시서 #43): --v3
+  A(왼쪽) = <scene>__z_image_deep.png (Phase 49 B, f/5.6)
+  B(오른쪽) = 같은 시드 + deep_focus_realism(f/11 팬포커스) → <scene>__z_image_f11.png
+             → 4x-UltraSharp 4배 업스케일(ComfyUI) → 1080x1920 다운샘플 → <scene>__z_image_f11_sharp.png
+             (UltraSharp 없거나 ComfyUI 실패 시 PIL 언샤프 마스크 폴백, 리포트 sharpen.method 에 기록)
+  결과: realism_ab_grid_v3.png · realism_ab_v3_report.json
 """
 from __future__ import annotations
 
@@ -20,6 +27,9 @@ import json
 import shutil
 import sys
 import time
+import urllib.parse
+import urllib.request
+import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,7 +51,105 @@ VARIANTS = {
            "a": "z_image_film", "a_realism": "film_realism", "b": "z_image_deep", "realism": "deep_focus_realism",
            "labels": ("필름 질감 (soft bokeh)", "f/5.6 깊은 심도"), "grid": "realism_ab_grid_v2.png",
            "report": "realism_ab_v2_report.json", "title": "배경 선명도 A/B — z_image_turbo"},
+    "v3": {"phase": 50, "task": "작업 지시서 #43 — f/11 팬포커스 + 4x-UltraSharp 선명화 A/B",
+           "a": "z_image_deep", "a_realism": "deep_focus_realism", "a_report": "realism_ab_v2_report.json",
+           "b": "z_image_f11", "realism": "deep_focus_realism", "sharpen": True,
+           "labels": ("f/5.6 깊은 심도", "f/11 + 선명화"), "grid": "realism_ab_grid_v3.png",
+           "report": "realism_ab_v3_report.json", "title": "배경 끝까지 선명 A/B — z_image_turbo"},
 }
+UPSCALE_MODEL = "4x-UltraSharp.pth"
+SHARP_SIZE = (1080, 1920)
+
+
+# --------------------------------------------------------------------------- Phase 50 선명화
+def find_upscale_model(name: str = UPSCALE_MODEL) -> Path | None:
+    d = registry.comfy_models_dir()
+    for sub in ("upscale_models", "ESRGAN"):
+        p = d / sub / name if d else None
+        if p and p.is_file():
+            return p
+    return None
+
+
+def fit_size(im, size=SHARP_SIZE):
+    """비율이 조금 달라도(768x1344→1080x1920) 가운데 기준으로 맞춰 LANCZOS 다운샘플."""
+    from PIL import Image, ImageOps
+    return ImageOps.fit(im.convert("RGB"), size, Image.LANCZOS, centering=(0.5, 0.5))
+
+
+def unsharp_fallback(src: Path, dst: Path, size=SHARP_SIZE) -> dict:
+    """UltraSharp 없을 때: LANCZOS 확대 + 언샤프 마스크(경량)."""
+    from PIL import Image, ImageFilter
+    im = fit_size(Image.open(src), size).filter(ImageFilter.UnsharpMask(radius=2, percent=120, threshold=2))
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    im.save(dst)
+    return {"method": "pil_unsharp_mask", "params": {"radius": 2, "percent": 120, "threshold": 2},
+            "size": f"{size[0]}x{size[1]}"}
+
+
+def ultrasharp_comfy(src: Path, dst: Path, base: str = registry.COMFY_URL, size=SHARP_SIZE,
+                     model_name: str = UPSCALE_MODEL, timeout: float = 600) -> dict:
+    """ComfyUI: LoadImage → UpscaleModelLoader(4x-UltraSharp) → ImageUpscaleWithModel → SaveImage,
+    받아온 4배 이미지를 size 로 LANCZOS 다운샘플(슈퍼샘플링)."""
+    import io
+    from PIL import Image
+    boundary = uuid.uuid4().hex
+    body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"{src.name}\"\r\n"
+            f"Content-Type: application/octet-stream\r\n\r\n").encode() + src.read_bytes() + \
+        f"\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"overwrite\"\r\n\r\ntrue\r\n--{boundary}--\r\n".encode()
+    req = urllib.request.Request(base + "/upload/image", data=body, method="POST",
+                                 headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        up = json.loads(r.read())
+    name = (up.get("subfolder") + "/" if up.get("subfolder") else "") + up["name"]
+    graph = {"1": {"class_type": "LoadImage", "inputs": {"image": name}},
+             "2": {"class_type": "UpscaleModelLoader", "inputs": {"model_name": model_name}},
+             "3": {"class_type": "ImageUpscaleWithModel", "inputs": {"upscale_model": ["2", 0], "image": ["1", 0]}},
+             "4": {"class_type": "SaveImage", "inputs": {"images": ["3", 0], "filename_prefix": "phase50_ultrasharp"}}}
+
+    def _json(path, data=None):
+        rq = urllib.request.Request(base + path, method="POST" if data is not None else "GET",
+                                    data=json.dumps(data).encode() if data is not None else None,
+                                    headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(rq, timeout=30) as r:
+            b = r.read()
+        return json.loads(b) if b else {}
+
+    t0 = time.time()
+    r = _json("/prompt", {"prompt": graph, "client_id": uuid.uuid4().hex})
+    if r.get("node_errors"):
+        raise RuntimeError(f"node_errors: {json.dumps(r['node_errors'], ensure_ascii=False)[:300]}")
+    pid = r["prompt_id"]
+    while True:
+        h = _json(f"/history/{pid}").get(pid)
+        if h:
+            if (h.get("status") or {}).get("status_str") == "error":
+                raise RuntimeError("UltraSharp 실행 오류")
+            if h.get("outputs"):
+                break
+        if time.time() - t0 > timeout:
+            raise TimeoutError("UltraSharp 시간 초과")
+        time.sleep(1.0)
+    f = next(i for o in h["outputs"].values() for i in o.get("images", []))
+    q = urllib.parse.urlencode({"filename": f["filename"], "subfolder": f.get("subfolder", ""), "type": f.get("type", "output")})
+    with urllib.request.urlopen(base + "/view?" + q, timeout=120) as r:
+        big = Image.open(io.BytesIO(r.read()))
+        big.load()
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    fit_size(big, size).save(dst)
+    return {"method": "comfyui_4x_ultrasharp", "model": model_name, "upscaled_size": f"{big.width}x{big.height}",
+            "size": f"{size[0]}x{size[1]}", "downsample": "LANCZOS (ImageOps.fit, 가운데 기준)",
+            "elapsed_sec": round(time.time() - t0, 2)}
+
+
+def sharpen(src: Path, dst: Path) -> dict:
+    model = find_upscale_model()
+    if model:
+        try:
+            return {**ultrasharp_comfy(src, dst), "model_path": str(model)}
+        except Exception as e:  # noqa: BLE001
+            return {**unsharp_fallback(src, dst), "fallback_reason": f"{type(e).__name__}: {e}"}
+    return {**unsharp_fallback(src, dst), "fallback_reason": f"{UPSCALE_MODEL} 미설치"}
 
 
 def build_ab_grid(a_png: Path, b_png: Path, out_png: Path, sub: str = "", cell_w: int = 640,
@@ -79,10 +187,11 @@ def main(argv=None) -> int:
     ap.add_argument("--scene", default="cozy_scene", choices=("cozy_scene", "product_studio"))
     ap.add_argument("--realism", default=None, help="B 프리셋 (기본: v1=film_realism, v2=deep_focus_realism)")
     ap.add_argument("--v2", action="store_true", help="Phase 49: film(A) vs deep_focus(B)")
+    ap.add_argument("--v3", action="store_true", help="Phase 50: f/5.6(A) vs f/11 + UltraSharp(B)")
     ap.add_argument("--grid-only", action="store_true")
     ap.add_argument("--no-upload", action="store_true")
     a = ap.parse_args(argv)
-    v = VARIANTS["v2" if a.v2 else "v1"]
+    v = VARIANTS["v3" if a.v3 else "v2" if a.v2 else "v1"]
     a.realism = a.realism or v["realism"]
 
     suite = json.loads(DEFAULT_SUITE.read_text(encoding="utf-8"))["image"]
@@ -91,6 +200,9 @@ def main(argv=None) -> int:
     b_png = OUT / "img" / f"{a.scene}__{v['b']}.png"
     grid, rep_path = OUT / v["grid"], OUT / v["report"]
     prompt_a, neg_a = apply_realism(sc["prompt"], suite["negative"], v["a_realism"])
+    if v.get("a_report") and (OUT / v["a_report"]).is_file():   # 프리셋이 바뀌었으니 A 는 그때 쓴 문구 그대로
+        prev = json.loads((OUT / v["a_report"]).read_text(encoding="utf-8")).get("B", {})
+        prompt_a, neg_a = prev.get("prompt", prompt_a), prev.get("negative", neg_a)
     prompt_b, neg_b = apply_realism(sc["prompt"], suite["negative"], a.realism)
     report = {"phase": v["phase"], "task": v["task"],
               "started_at": time.strftime("%Y-%m-%d %H:%M:%S"), "model": "z_image_turbo", "scene": a.scene,
@@ -116,7 +228,15 @@ def main(argv=None) -> int:
             report["B"].update({"ok": res.get("ok"), "elapsed_sec": r.get("elapsed_sec"),
                                 "peak_vram_mb": r.get("peak_vram_mb"), "error": r.get("error") or res.get("error")})
             ok = bool(res.get("ok"))
+    if v.get("sharpen") and b_png.is_file():
+        sharp_png = OUT / "img" / f"{a.scene}__{v['b']}_sharp.png"
+        report["B"]["raw_image"] = report["B"]["image"]
+        report["sharpen"] = sharpen(b_png, sharp_png)
+        report["B"]["image"] = str(sharp_png.relative_to(ROOT))
+        b_png = sharp_png
     sub = f"같은 시드 {suite['seed']} · {suite['width']}x{suite['height']} · {a.scene} · 왼쪽 A / 오른쪽 B"
+    if report.get("sharpen"):
+        sub += f" · B 선명화: {report['sharpen']['method']} → {report['sharpen']['size']}"
     build_ab_grid(a_png, b_png, grid, sub, labels=v["labels"], title=v["title"])
     report["grid"] = str(grid.relative_to(ROOT))
     report["finished_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
