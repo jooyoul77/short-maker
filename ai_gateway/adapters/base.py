@@ -1,0 +1,136 @@
+"""표준 요청/응답 데이터클래스 + nvidia-smi 피크 VRAM 측정기 (Phase 39).
+
+모든 어댑터는 같은 요청(ImageRequest/TextRequest)을 받아 같은 결과(ImageResult/TextResult)를 돌려준다.
+새 모델이 나오면 registry.py 에 한 줄 + (필요하면) 어댑터만 추가하면 bench·server 는 그대로 쓴다.
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import threading
+import time
+from dataclasses import asdict, dataclass, field
+
+
+@dataclass
+class ImageRequest:
+    model: str
+    prompt: str
+    seed: int = 42
+    width: int = 768
+    height: int = 1344
+    steps: int | None = None          # None 이면 레지스트리 default_steps
+    negative: str = ""
+    out_path: str | None = None       # None 이면 output/ai_gateway/<model>_<seed>.png
+    timeout_sec: float = 900
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "ImageRequest":
+        keys = cls.__dataclass_fields__.keys()
+        return cls(**{"model": "", "prompt": "", **{k: v for k, v in d.items() if k in keys}})
+
+
+@dataclass
+class ImageResult:
+    ok: bool
+    model: str
+    path: str | None = None
+    elapsed_sec: float = 0.0
+    peak_vram_mb: int | None = None
+    commercial_ok: bool = False
+    license: str = "unknown"
+    error: str | None = None
+    extra: dict = field(default_factory=dict)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass
+class TextRequest:
+    model: str
+    prompt: str
+    system: str = ""
+    temperature: float = 0.3
+    seed: int = 42
+    max_tokens: int = 1024
+    json_mode: bool = False
+    timeout_sec: float = 900
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "TextRequest":
+        keys = cls.__dataclass_fields__.keys()
+        return cls(**{"model": "", "prompt": "", **{k: v for k, v in d.items() if k in keys}})
+
+
+@dataclass
+class TextResult:
+    ok: bool
+    model: str
+    text: str = ""
+    elapsed_sec: float = 0.0
+    tokens_per_sec: float | None = None
+    peak_vram_mb: int | None = None
+    commercial_ok: bool = False
+    license: str = "unknown"
+    error: str | None = None
+    extra: dict = field(default_factory=dict)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+# --------------------------------------------------------------------------- VRAM
+def gpu_used_mb() -> int | None:
+    """GPU 0 의 현재 사용 VRAM(MB). nvidia-smi 가 없으면 None."""
+    try:
+        r = subprocess.run(["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
+                           capture_output=True, text=True, timeout=5,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0)
+        return int(r.stdout.strip().splitlines()[0]) if r.returncode == 0 and r.stdout.strip() else None
+    except Exception:
+        return None
+
+
+class VramMonitor:
+    """with VramMonitor() as m: ...  → m.peak_mb (구간 중 GPU 전체 사용량 최대값, MB). 0.25초 간격 폴링."""
+
+    def __init__(self, interval: float = 0.25, probe=gpu_used_mb):
+        self.interval, self.probe = interval, probe
+        self.peak_mb: int | None = None
+        self.baseline_mb: int | None = None
+        self._stop = threading.Event()
+        self._t: threading.Thread | None = None
+
+    def _sample(self) -> None:
+        v = self.probe()
+        if v is not None and (self.peak_mb is None or v > self.peak_mb):
+            self.peak_mb = v
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            self._sample()
+            self._stop.wait(self.interval)
+
+    def __enter__(self) -> "VramMonitor":
+        self.baseline_mb = self.probe()
+        self.peak_mb = self.baseline_mb
+        self._t = threading.Thread(target=self._run, daemon=True)
+        self._t.start()
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self._stop.set()
+        if self._t:
+            self._t.join(timeout=5)
+        self._sample()
+
+
+class Stopwatch:
+    def __enter__(self) -> "Stopwatch":
+        self.t0 = time.perf_counter()
+        self.sec = 0.0
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.sec = round(time.perf_counter() - self.t0, 2)
