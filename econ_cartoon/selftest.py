@@ -25,7 +25,7 @@ for p in sorted(R.EPISODES.glob("*.json")):
     ep = json.loads(p.read_text(encoding="utf-8"))
     check(f"{p.stem}: 주문서 검사 통과 {R.lint(ep)}", R.lint(ep) == [])
 
-ep = json.loads(next(R.EPISODES.glob("*.json")).read_text(encoding="utf-8"))
+ep = json.loads((R.EPISODES / "econ_cartoon_01_20261204.json").read_text(encoding="utf-8"))
 bad = copy.deepcopy(ep)
 bad["scenes"][0]["narration"] += " 지금 바로 확인 →"
 check("화살표 차단", any("화살표" in e for e in R.lint(bad)))
@@ -60,6 +60,21 @@ with tempfile.TemporaryDirectory() as td:
     sig.pop("prompt", None)
     R.compose(ep, {**sig, "id": "sig_noimg"}, {}, wd)
     check("시그니처 카드(이미지 없이도)", (wd / "comp" / "sig_noimg_flat.png").exists())
+    bb = json.loads((R.EPISODES / "bollinger_rsi_01.json").read_text(encoding="utf-8"))
+    sc = next(s for s in bb["scenes"] if s["type"] == "chart")
+    R.compose(bb, sc, {}, wd)
+    info = json.loads((wd / "comp" / "chart_bb_rsi.json").read_text(encoding="utf-8"))
+    check(f"볼린저+RSI 차트: 가짜 신호 RSI>=36, 진짜 반등 RSI<30 {info}",
+          info["fake_rsi"] >= 36 and info["real_rsi"] < 30 and info["fake_idx"] < info["real_idx"])
+    out = wd / "foot.png"
+    R.compose(bb, {**bb["scenes"][-1], "id": "foot"}, {"foot": wd / "comp" / "sig_noimg_flat.png"}, wd)
+    check("하단 안내(footer_note) 합성", (wd / "comp" / "foot_flat.png").exists())
+
+bb = json.loads((R.EPISODES / "bollinger_rsi_01.json").read_text(encoding="utf-8"))
+check("용어 발음: 자막은 RSI, 음성은 한글", R.say(bb, "RSI와 MACD") == "알에스아이와 맥디")
+bad = copy.deepcopy(bb)
+bad["terms"] = {}
+check("terms 없으면 대본 영어 차단", any("영어" in e for e in R.lint(bad)))
 
 print("ALL PASS" if not fails else f"{fails} FAIL")
 sys.exit(1 if fails else 0)

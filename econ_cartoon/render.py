@@ -42,6 +42,8 @@ PAL = {"white": (244, 246, 251), "muted": (150, 160, 182), "ink": (8, 12, 22),
 TITLE_Y = 250                  # 제목 블록 세로 중심
 ART = (450, 1290)              # 일러스트 영역 y 범위
 SUB = {"font": "Malgun Gothic", "size": 78, "outline": 6, "shadow": 2, "margin_v": 420, "line_chars": 12}
+CHART_BG = (15, 23, 42)        # #0F172A 지표 차트 바탕
+FOOTER_Y = 1560               # footer_note(투자 안내 등) 세로 중심 — 자막(MarginV 420) 바로 아래
 BGM_DB = -22
 LEAD, SENT_GAP, TAIL, END_TAIL = 0.20, 0.12, 0.35, 1.3
 
@@ -72,6 +74,7 @@ def screen_texts(ep: dict) -> list[str]:
         out += [" ".join(lb["lines"]) for lb in s.get("labels", [])]
         out += s.get("quote", [])
         out += [b["label"] + b["text"] for b in s.get("chart", {}).get("bars", [])]
+        out += list(s.get("chart", {}).get("labels", {}).values()) + [s.get("footer_note", "")]
     return [t for t in out if t]
 
 
@@ -88,10 +91,16 @@ def lint(ep: dict) -> list[str]:
     for t in screen_texts(ep):
         if re.fullmatch(r"[A-Z][A-Z .&'-]{2,}", t.strip()):
             errs.append(f"영어 대문자 라벨 금지: {t!r}")
+    terms = ep.get("terms", {})
+    for k, v in terms.items():
+        if re.search(r"[A-Za-z]", v):
+            errs.append(f"terms 발음 '{k}' 은 한글로 적어야 합니다")
     for s in ep["scenes"]:
         n = s.get("narration", "")
         if not n:
             errs.append(f"{s['id']}: narration 없음")
+        for k in terms:                 # 지표 이름(RSI 등)은 자막엔 그대로, 음성은 한글 발음으로 읽는다
+            n = n.replace(k, "")
         if re.search(r"[A-Za-z]", n):
             errs.append(f"{s['id']}: 대본에 영어 혼입 금지 ({n[:30]}…)")
         for bad in TRANSLATIONESE:
@@ -314,8 +323,14 @@ def compose(ep: dict, s: dict, imgs: dict[str, Path], wd: Path) -> tuple[Path, P
         for lb in s.get("labels", []):
             label_tag(d, lb["xy"][0] * W, y0 + lb["xy"][1] * (y1 - y0), lb["lines"], lb["tone"])
     elif s["type"] == "chart":
-        ch = Image.open(make_chart(s["chart"], wd)).convert("RGBA")
-        fg.alpha_composite(ch, (0, y0 + 10))
+        if s["chart"].get("kind") == "bollinger_rsi":
+            ch = Image.open(make_bb_chart(s["chart"], wd)).convert("RGBA")
+            band = Image.new("RGB", (W, ch.height), CHART_BG)       # 차트 바탕 #0F172A, 위아래는 배경에 녹인다
+            bg.paste(band, (0, y0 - 20), feather_mask(W, ch.height, 60))
+            fg.alpha_composite(ch, (0, y0 - 20))
+        else:
+            ch = Image.open(make_chart(s["chart"], wd)).convert("RGBA")
+            fg.alpha_composite(ch, (0, y0 + 10))
     elif s["type"] == "signature":
         if s["id"] in imgs:
             art = cover(Image.open(imgs[s["id"]]), W, H, 0.5)
@@ -328,13 +343,15 @@ def compose(ep: dict, s: dict, imgs: dict[str, Path], wd: Path) -> tuple[Path, P
         lh = int(fl.size * 1.42)
         ys = 620
         for i, ln in enumerate(lines):
-            color = PAL["gold"] if "피신" in ln else PAL["white"]
+            color = PAL["gold"] if s.get("highlight", "피신") in ln else PAL["white"]
             draw_outlined(d, (W / 2, ys + i * lh), ln, fl, color, stroke=6, anchor="mt")
         fs = font(36, "regular")
         d.text((W / 2, 1585), ep["source"], font=fs, fill=PAL["muted"], anchor="mm")
         d.text((W / 2, 1640), ep["channel"], font=font(38, "bold"), fill=PAL["white"], anchor="mm")
     if s.get("title_lines"):
         draw_title(fg, s["title_lines"])
+    if s.get("footer_note"):           # 하단 고정 안내 (자막 아래 · 쇼츠 UI 위)
+        draw_outlined(d, (W / 2, FOOTER_Y), s["footer_note"], font(38, "bold"), PAL["muted"], stroke=4, anchor="mm")
     bgp, fgp = wd / "comp" / f"{s['id']}_bg.png", wd / "comp" / f"{s['id']}_fg.png"
     bgp.parent.mkdir(parents=True, exist_ok=True)
     bg.save(bgp)
@@ -389,9 +406,145 @@ def make_chart(spec: dict, wd: Path) -> Path:
     return out
 
 
+def indicators(close, n: int = 20, k: float = 2.0, rp: int = 14):
+    """볼린저밴드(n, k) 상·중·하단 + RSI(rp, 와일더 평활). 앞부분 계산 불가 구간은 nan."""
+    import numpy as np
+    c = np.asarray(close, float)
+    mid, up, lo = (np.full_like(c, np.nan) for _ in range(3))
+    for i in range(n - 1, len(c)):
+        w = c[i - n + 1:i + 1]
+        mid[i], sd = w.mean(), w.std()
+        up[i], lo[i] = mid[i] + k * sd, mid[i] - k * sd
+    d = np.diff(c)
+    g, l_ = np.clip(d, 0, None), np.clip(-d, 0, None)
+    rsi = np.full_like(c, np.nan)
+    ag, al = g[:rp].mean(), l_[:rp].mean()
+    for i in range(rp, len(c)):
+        if i > rp:
+            ag = (ag * (rp - 1) + g[i - 1]) / rp
+            al = (al * (rp - 1) + l_[i - 1]) / rp
+        rsi[i] = 100.0 if al == 0 else 100 - 100 / (1 + ag / al)
+    return mid, up, lo, rsi
+
+
+def bb_series(seed: int, n: int = 130):
+    """교육용 가상 주가: 횡보 → 하단 첫 터치(RSI 아직 높음, 가짜 신호) → 밴드 타고 하락 → 하단 + RSI 30 아래(진짜 반등)
+    → 반등 후 상단 타고 강한 상승. 조건을 만족하는 첫 시드를 쓴다 (결정적)."""
+    import numpy as np
+    for sd in range(seed, seed + 3000):
+        rng = np.random.default_rng(sd)
+        drift = np.r_[np.full(40, 0.0005), np.full(6, -0.008), np.full(4, 0.002), np.full(22, -0.010),
+                      np.full(18, 0.007), np.full(n - 90, 0.010)]
+        vol = np.r_[np.full(40, 0.006), np.full(n - 40, 0.011)]
+        c = 100 * np.exp(np.cumsum(drift + vol * rng.standard_normal(n)))
+        mid, up, lo, rsi = indicators(c)
+        touch = [i for i in range(30, n - 12) if c[i] <= lo[i] * 1.003]
+        fake = [i for i in touch if 40 <= i <= 50 and rsi[i] >= 36]
+        real = [i for i in touch if 58 <= i <= 74 and 18 <= rsi[i] < 30]
+        if not fake or not real:
+            continue
+        x, o = fake[0], min(real, key=lambda i: c[i])
+        if not (c[o] < c[x] * 0.88 and c[min(o + 15, n - 1)] > c[o] * 1.10 and c[o] == c[o - 3:o + 4].min()):
+            continue
+        ride = [i for i in range(95, n) if c[i] >= up[i] * 0.995 and rsi[i] >= 70]
+        if len(ride) < 4 or np.nanmax(rsi[o + 1:]) > 92:
+            continue
+        return c, mid, up, lo, rsi, x, o, ride
+    raise RuntimeError("볼린저·RSI 예시 데이터 조건을 만족하는 시드를 못 찾음")
+
+
+def make_bb_chart(spec: dict, wd: Path) -> Path:
+    """다크 네이비 2단 차트: 위 = 주가 + 볼린저밴드(20, 2) + 가짜 신호(X)·진짜 반등(O), 아래 = RSI(14) + 70/30 선.
+    y축은 패널마다 하나(이중 축 없음), 선 이름은 범례 대신 선 끝에 바로 적는다."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from matplotlib import font_manager as fm
+    from matplotlib import patheffects as pe
+    from stats_longform.common import _font_path
+    pb = fm.FontProperties(fname=str(_font_path("Pretendard-Bold.otf", "malgunbd.ttf")))
+    hexc = lambda c: "#%02x%02x%02x" % PAL[c]  # noqa: E731
+    halo = [pe.withStroke(linewidth=7, foreground="#%02x%02x%02x" % CHART_BG)]   # 선 위 글자도 또렷하게
+    L = {"upper": "상단", "mid": "중심", "lower": "하단", "fake": "가짜 신호", "real": "진짜 반등", "trend": "강한 추세",
+         "price_title": "주가 + 볼린저밴드(20, 2)", "rsi_title": "RSI(14)", "hot": "70 과열", "cold": "30 침체",
+         **spec.get("labels", {})}
+    c, mid, up, lo, rsi, x, o, ride = bb_series(spec.get("seed", 7))
+    t = np.arange(len(c))
+    s0 = 22                                     # 밴드가 계산되는 곳부터 그린다
+    band_c, white, muted = "#8FA3C8", hexc("white"), hexc("muted")
+    fig = plt.figure(figsize=(10.8, 8.8), dpi=100)
+    fig.patch.set_alpha(0)
+    a1 = fig.add_axes([0.05, 0.36, 0.80, 0.56])
+    a2 = fig.add_axes([0.05, 0.05, 0.80, 0.22], sharex=a1)
+    for ax in (a1, a2):
+        ax.set_facecolor("none")
+        for sp in ax.spines.values():
+            sp.set_visible(False)
+        ax.tick_params(left=False, bottom=False, labelleft=False, labelbottom=False)
+    # ---- 위: 주가 + 밴드
+    a1.fill_between(t[s0:], lo[s0:], up[s0:], color=band_c, alpha=0.13, lw=0)
+    a1.plot(t[s0:], up[s0:], color=band_c, lw=2)
+    a1.plot(t[s0:], lo[s0:], color=band_c, lw=2)
+    a1.plot(t[s0:], mid[s0:], color=band_c, lw=1.6, ls=(0, (4, 4)), alpha=0.8)
+    a1.plot(t[s0:], c[s0:], color=white, lw=3, solid_capstyle="round")
+    e = len(c) - 1
+    for v, key in ((up[e], "upper"), (mid[e], "mid"), (lo[e], "lower")):
+        a1.text(e + 2, v, L[key], va="center", ha="left", fontproperties=pb, fontsize=26, color=muted)
+    yr = np.nanmax(up[s0:]) - np.nanmin(lo[s0:])
+    a1.set_ylim(np.nanmin(lo[s0:]) - yr * 0.16, np.nanmax(up[s0:]) + yr * 0.10)
+    a1.set_xlim(s0 - 1, e + 1)
+    # 가짜 신호 X: 하단 닿았지만 RSI 가 아직 높다 → 더 빠짐
+    a1.scatter([x], [c[x]], marker="x", s=420, lw=5, color=hexc("up"), zorder=5)
+    a1.text(x, c[x] + yr * 0.07, L["fake"], ha="center", va="bottom", fontproperties=pb, fontsize=30, color=white,
+            path_effects=halo, zorder=6)
+    # 진짜 반등 O: 하단 + RSI 30 아래
+    a1.scatter([o], [c[o]], marker="o", s=900, facecolors="none", edgecolors=hexc("gold"), lw=5, zorder=5)
+    a1.text(o, c[o] - yr * 0.085, L["real"], ha="center", va="top", fontproperties=pb, fontsize=30, color=hexc("gold"),
+            path_effects=halo, zorder=6)
+    # 상단 돌파 + RSI 70 위 유지 구간
+    r0, r1 = ride[0], ride[-1]
+    a1.text(r0 - 3, c[r0], L["trend"], ha="right", va="center", fontproperties=pb, fontsize=28, color=white,
+            path_effects=halo, zorder=6)
+    a1.text(s0, a1.get_ylim()[1], L["price_title"], ha="left", va="top", fontproperties=pb, fontsize=28, color=muted)
+    # ---- 아래: RSI
+    a2.axhspan(70, 100, color=hexc("up"), alpha=0.12, lw=0)
+    a2.axhspan(0, 30, color=hexc("down"), alpha=0.14, lw=0)
+    a2.axhline(70, color=hexc("up"), lw=2, ls=(0, (5, 4)))
+    a2.axhline(30, color=hexc("down"), lw=2, ls=(0, (5, 4)))
+    a2.plot(t[s0:], rsi[s0:], color=white, lw=2.6)
+    a2.text(e + 2, 70, L["hot"], va="center", ha="left", fontproperties=pb, fontsize=24, color=white)
+    a2.text(e + 2, 30, L["cold"], va="center", ha="left", fontproperties=pb, fontsize=24, color=white)
+    a2.set_ylim(5, 100)
+    for i, col in ((x, hexc("up")), (o, hexc("gold"))):
+        a2.scatter([i], [rsi[i]], s=160, color=col, edgecolors=hexc("ink"), lw=2, zorder=5)
+        a2.text(i + 2.2, rsi[i], f"{rsi[i]:.0f}", va="center", ha="left", fontproperties=pb, fontsize=26, color=white,
+                path_effects=halo)
+    a2.text(s0, 99, L["rsi_title"], ha="left", va="top", fontproperties=pb, fontsize=26, color=muted)
+    # 같은 날을 위·아래로 잇는 세로 점선 (이중 축 없이 두 패널을 맞춰 읽게)
+    for i, col in ((x, hexc("up")), (o, hexc("gold"))):
+        for ax in (a1, a2):
+            ax.axvline(i, color=col, lw=1.4, ls=(0, (2, 4)), alpha=0.55, zorder=1)
+    out = wd / "comp" / "chart_bb_rsi.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, transparent=True)
+    plt.close(fig)
+    (wd / "comp" / "chart_bb_rsi.json").write_text(json.dumps(
+        {"fake_idx": int(x), "fake_rsi": round(float(rsi[x]), 1), "real_idx": int(o), "real_rsi": round(float(rsi[o]), 1),
+         "drop_after_fake_pct": round(float((c[o] / c[x] - 1) * 100), 1)}, ensure_ascii=False), encoding="utf-8")
+    return out
+
+
 # =========================================================================== 5. TTS · 타임라인 · 자막
 def sentences(text: str) -> list[str]:
     return [x.strip() for x in re.split(r"(?<=[.?!])\s+", text.strip()) if x.strip()]
+
+
+def say(ep: dict, text: str) -> str:
+    """음성용 문장: 주문서 terms(예: RSI→알에스아이)를 한글 발음으로 바꾼다. 자막은 원문 그대로."""
+    for k, v in sorted(ep.get("terms", {}).items(), key=lambda kv: -len(kv[0])):
+        text = text.replace(k, v)
+    return text
 
 
 def tts(ep: dict, wd: Path) -> list[list[tuple[str, Path, float]]]:
@@ -401,11 +554,12 @@ def tts(ep: dict, wd: Path) -> list[list[tuple[str, Path, float]]]:
     for s in ep["scenes"]:
         row = []
         for t in sentences(s["narration"]):
-            h = hashlib.sha1(f"{ep['voice']}|{ep['rate']}|{t}".encode()).hexdigest()[:12]
+            spoken = say(ep, t)
+            h = hashlib.sha1(f"{ep['voice']}|{ep['rate']}|{spoken}".encode()).hexdigest()[:12]
             wav = wd / "tts" / f"{h}.wav"
             if not wav.exists():
                 mp3 = wav.with_suffix(".mp3")
-                T.synth_with_retry(t, ep["voice"], ep["rate"], mp3)
+                T.synth_with_retry(spoken, ep["voice"], ep["rate"], mp3)
                 run([ffmpeg_bin(), "-hide_banner", "-y", "-i", str(mp3), "-af",
                      "silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse",
                      "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", str(wav)])
@@ -563,8 +717,9 @@ def meta_text(ep: dict) -> str:
     cands = "\n".join(f"  {'*' if c == ep['title'] else '-'} {c}" for c in ep["title_candidates"])
     return (f"[제목]\n{ep['title']}\n\n[제목 후보 3개 (* 선택)]\n{cands}\n\n[설명]\n{m['description']}\n\n"
             f"{ep['source']}\n\n{' '.join(m['hashtags'])}\n\n[해시태그]\n{' '.join(m['hashtags'])}\n\n"
-            f"[고정댓글]\n{m['pinned_comment']}\n\n"
-            "[안내] 고정댓글의 브리핑 링크 자리는 업로드 전에 실제 주소로 바꿔 주세요. 대본 CTA 는 '고정댓글' 로 안내합니다.\n")
+            f"[고정댓글]\n{m['pinned_comment']}\n"
+            + ("\n[안내] 고정댓글의 브리핑 링크 자리는 업로드 전에 실제 주소로 바꿔 주세요. 대본 CTA 는 '고정댓글' 로 안내합니다.\n"
+               if "여기에 붙여" in m["pinned_comment"] else ""))
 
 
 def publish(files: dict[str, Path], q: Path | None) -> list[str]:
