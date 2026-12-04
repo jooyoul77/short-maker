@@ -64,6 +64,16 @@ check(yu.shorts_url("AbCdEfGhIj_") == "https://youtube.com/shorts/AbCdEfGhIj_", 
 check(yu.is_login_url("https://accounts.google.com/v3/signin/challenge/totp"), "2단계 인증 화면 감지")
 check(not yu.is_login_url("https://studio.youtube.com/channel/UC123"), "스튜디오는 로그인 화면 아님")
 
+# Phase 44: 다음·게시·아동용·공개 셀렉터가 다중 후보로 갖춰져 있는지
+g = yu.selector_groups()
+check(any("#next-button" in s for s in g["next"]) and any("다음" in s for s in g["next"])
+      and any("Next" in s for s in g["next"]), "'다음' 버튼 다중 셀렉터")
+check(any("#done-button" in s for s in g["done"]) and any("게시" in s for s in g["done"]), "'게시' 버튼 다중 셀렉터")
+check(any("NOT_MFK" in s for s in g["not_for_kids"]) and any("NOT_MADE_FOR_KIDS" in s for s in g["not_for_kids"]),
+      "'아동용 아님' 셀렉터")
+check(any("PUBLIC" in s for s in g["public"]), "'공개' 셀렉터")
+check([n for n, _ in yu.STEP_MARKERS][0] == "visibility", "단계 판정은 공개 상태부터")
+
 # 리포트 + 중복 업로드 방지 (드라이브 복사 없이)
 with tempfile.TemporaryDirectory() as td:
     yu.REPORT_DIR = Path(td)

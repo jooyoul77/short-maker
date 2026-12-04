@@ -212,7 +212,8 @@ def launch(pw, profile: Path, headless: bool = False):
         )
     except Exception as e:
         msg = str(e)
-        if "ProcessSingleton" in msg or "already in use" in msg or "user data directory" in msg.lower():
+        if ("ProcessSingleton" in msg or "already in use" in msg or "user data directory" in msg.lower()
+                or "기존 브라우저 세션" in msg or "existing browser session" in msg.lower()):
             raise UploadError(f"전용 크롬 프로필이 이미 열려 있음 — 그 창을 닫고 다시 실행: {profile}") from e
         raise
 
@@ -353,9 +354,184 @@ def wait_checks(page, timeout_s: int) -> str:
     raise UploadError(f"저작권 검사가 {timeout_s}초 안에 끝나지 않음 — 게시하지 않고 초안으로 둠")
 
 
-def click_next(page) -> None:
-    must(page, ["ytcp-uploads-dialog #next-button", "#next-button"], "다음 버튼").click()
-    page.wait_for_timeout(1500)
+# --------------------------------------------------------------------- 업로드 창 단계 넘기기 (Phase 44)
+# 세부정보 → 동영상 요소 → 검사 → 공개 상태. 쇼츠는 '동영상 요소' 가 빠질 때도 있어
+# 클릭 횟수를 세지 않고 '지금 어느 단계인지' 를 보고 공개 상태가 나올 때까지 '다음' 을 누른다.
+NEXT_SELECTORS = [
+    "ytcp-uploads-dialog ytcp-button#next-button", "ytcp-uploads-dialog #next-button",
+    "ytcp-button#next-button", "#next-button",
+    "ytcp-uploads-dialog button:has-text('다음')", "ytcp-uploads-dialog button:has-text('Next')",
+    "ytcp-uploads-dialog ytcp-button:has-text('다음')", "ytcp-uploads-dialog ytcp-button:has-text('Next')",
+]
+DONE_SELECTORS = [
+    "ytcp-uploads-dialog ytcp-button#done-button", "ytcp-uploads-dialog #done-button",
+    "ytcp-button#done-button", "#done-button",
+    "ytcp-uploads-dialog button:has-text('게시')", "ytcp-uploads-dialog button:has-text('저장')",
+    "ytcp-uploads-dialog button:has-text('Publish')", "ytcp-uploads-dialog button:has-text('Save')",
+]
+NOT_KIDS_SELECTORS = [
+    "tp-yt-paper-radio-button[name='VIDEO_MADE_FOR_KIDS_NOT_MFK']",
+    "tp-yt-paper-radio-button[name='NOT_MADE_FOR_KIDS']",
+    "[role=radio][name='VIDEO_MADE_FOR_KIDS_NOT_MFK']",
+    "tp-yt-paper-radio-button:has-text('아니요, 아동용이 아닙니다')",
+    "tp-yt-paper-radio-button:has-text('아동용이 아닙니다')",
+    "tp-yt-paper-radio-button:has-text(\"No, it's not made for kids\")",
+]
+PUBLIC_SELECTORS = [
+    "tp-yt-paper-radio-button[name='PUBLIC']", "[role=radio][name='PUBLIC']",
+    "ytcp-uploads-dialog tp-yt-paper-radio-button:has-text('공개'):not(:has-text('비공개')):not(:has-text('일부 공개'))",
+    "ytcp-uploads-dialog tp-yt-paper-radio-button:has-text('Public')",
+]
+STILL_PROCESSING_CLOSE = [
+    "ytcp-uploads-still-processing-dialog #close-button",
+    "ytcp-uploads-still-processing-dialog ytcp-button:has-text('닫기')",
+    "ytcp-uploads-still-processing-dialog ytcp-button:has-text('Close')",
+]
+# 단계 표식: 앞에 있는 것부터 검사 (공개 상태가 보이면 바로 그 단계)
+STEP_MARKERS = [
+    ("visibility", ["tp-yt-paper-radio-button[name='PUBLIC']", "ytcp-uploads-review"]),
+    ("checks", ["ytcp-uploads-checks"]),
+    ("elements", ["ytcp-uploads-video-elements"]),
+    ("details", ["ytcp-uploads-dialog #title-textarea", "ytcp-video-metadata-editor-basics"]),
+]
+_ENABLED_JS = """el => {
+  const b = el.matches('button') ? el : (el.querySelector('button') || el);
+  const off = x => x.hasAttribute('disabled') || x.getAttribute('aria-disabled') === 'true' || x.disabled === true;
+  return !(off(el) || off(b));
+}"""
+
+
+def is_enabled(loc) -> bool:
+    try:
+        return bool(loc.evaluate(_ENABLED_JS))
+    except Exception:
+        try:
+            return loc.is_enabled()
+        except Exception:
+            return False
+
+
+def is_checked(loc) -> bool:
+    try:
+        return (loc.get_attribute("aria-checked") == "true" or loc.get_attribute("checked") is not None
+                or loc.get_attribute("active") is not None)
+    except Exception:
+        return False
+
+
+def robust_click(page, loc) -> bool:
+    """보통 클릭 → (가림막이 있으면) 강제 클릭 → 자바스크립트 클릭 순서로 시도."""
+    for how in ("normal", "force", "js"):
+        try:
+            if how == "normal":
+                loc.scroll_into_view_if_needed(timeout=3000)
+                loc.click(timeout=5000)
+            elif how == "force":
+                loc.click(timeout=5000, force=True)
+            else:
+                loc.evaluate("el => (el.querySelector('button') || el).click()")
+            return True
+        except Exception:
+            close_popups(page)
+    return False
+
+
+def click_when_enabled(page, selectors: list[str], what: str, timeout: float = 60.0) -> bool:
+    """버튼이 보이고 disabled 가 풀릴 때까지 기다렸다 누른다. 끝까지 안 풀리면 False."""
+    end = time.time() + timeout
+    while time.time() < end:
+        loc = first_visible(page, selectors, 2)
+        if loc is not None and is_enabled(loc):
+            return robust_click(page, loc)
+        page.wait_for_timeout(700)
+    log(f"'{what}' 버튼이 {int(timeout)}초 동안 눌리지 않는 상태(disabled)")
+    return False
+
+
+def upload_step(page) -> str:
+    for name, sels in STEP_MARKERS:
+        if first_visible(page, sels, 0.1) is not None:
+            return name
+    return "unknown"
+
+
+def ensure_not_for_kids(page, timeout: float = 5.0) -> bool:
+    """'아니요, 아동용이 아닙니다' 가 선택돼 있지 않으면 고른다 (필수 항목이라 비어 있으면 '다음' 이 막힘)."""
+    loc = first_visible(page, NOT_KIDS_SELECTORS, timeout)
+    if loc is None:
+        return False
+    if not is_checked(loc):
+        robust_click(page, loc)
+        page.wait_for_timeout(500)
+        log("'아동용 아님' 선택")
+    return is_checked(loc)
+
+
+def dialog_text(page) -> str:
+    try:
+        return norm(page.locator("ytcp-uploads-dialog").first.inner_text(timeout=3000))
+    except Exception:
+        return ""
+
+
+def advance_to_visibility(page, checks_timeout: int, max_clicks: int = 10) -> None:
+    """공개 상태 단계가 보일 때까지 '다음' 을 누른다. 검사 단계에선 '문제 없음' 까지 기다린다."""
+    checks_done = False
+    step = upload_step(page)
+    for _ in range(max_clicks):
+        check_login(page)
+        step = upload_step(page)
+        if step == "visibility":
+            log("공개 상태 단계 도착")
+            return
+        if any(k in dialog_text(page) for k in CHECK_BAD):
+            raise UploadError("저작권 검사에서 문제가 발견됨 — 게시하지 않고 비공개 초안으로 둠")
+        if step == "details":
+            ensure_not_for_kids(page)
+        if step == "checks" and not checks_done:
+            log("저작권 검사 대기 중")
+            wait_checks(page, checks_timeout)
+            checks_done = True
+            log("저작권 검사 통과")
+        close_popups(page)
+        if not click_when_enabled(page, NEXT_SELECTORS, "다음", 60):
+            ensure_not_for_kids(page, 2)
+            continue
+        log(f"'다음' 클릭 ({step})")
+        # 단계가 바뀔 때까지 최대 10초
+        end = time.time() + 10
+        while time.time() < end and upload_step(page) == step:
+            page.wait_for_timeout(500)
+        if upload_step(page) == step == "details":
+            log("세부정보에서 넘어가지 않음 — 필수 항목(아동용 여부) 다시 확인")
+            ensure_not_for_kids(page)
+    if upload_step(page) != "visibility":
+        raise UploadError(f"'다음' 으로 공개 상태 단계까지 넘어가지 못함 (마지막 단계: {step})")
+
+
+def select_public(page) -> None:
+    loc = must(page, PUBLIC_SELECTORS, "공개 선택", 20)
+    for _ in range(3):
+        if is_checked(loc):
+            break
+        robust_click(page, loc)
+        page.wait_for_timeout(700)
+    if not is_checked(loc):
+        raise UploadError("'공개' 를 선택하지 못함")
+    log("'공개' 선택")
+
+
+def publish(page, upload_wait_s: int = 1800) -> None:
+    """공개 상태에서 '게시'(또는 '저장') 클릭. 업로드가 끝나야 켜지므로 최대 30분 기다린다."""
+    if not click_when_enabled(page, DONE_SELECTORS, "게시", upload_wait_s):
+        raise UploadError(f"{upload_wait_s // 60}분 안에 '게시' 버튼이 켜지지 않음 (업로드 미완료)")
+    log("게시 클릭, 완료 팝업 대기")
+    # 눌렀는데 그대로면 한 번 더 (가림막·애니메이션 때문에 첫 클릭이 씹히는 경우)
+    page.wait_for_timeout(5000)
+    btn = first_visible(page, DONE_SELECTORS[:4], 0.5)
+    if btn is not None and is_enabled(btn) and upload_step(page) == "visibility":
+        log("게시 창이 그대로라 한 번 더 클릭")
+        robust_click(page, btn)
 
 
 def grab_video_url(page) -> str | None:
@@ -399,6 +575,29 @@ POPUP_CLOSE_SELECTORS = [
     "ytcp-dialog[opened] #close-button", "ytcp-dialog[opened] #dismiss-button",
     "tp-yt-paper-dialog[opened] button[aria-label='닫기']", "tp-yt-paper-dialog[opened] button[aria-label='Close']",
 ]
+
+
+def selector_groups() -> dict[str, list[str]]:
+    return {
+        "create": CREATE_SELECTORS, "upload_menu": UPLOAD_MENU_SELECTORS, "upload_icon": UPLOAD_ICON_SELECTORS,
+        "next": NEXT_SELECTORS, "done": DONE_SELECTORS, "not_for_kids": NOT_KIDS_SELECTORS,
+        "public": PUBLIC_SELECTORS, "still_processing_close": STILL_PROCESSING_CLOSE,
+        "step_markers": [s for _, sels in STEP_MARKERS for s in sels],
+    }
+
+
+def validate_selectors(page) -> dict:
+    """dry-run 용: 모든 셀렉터를 실제 페이지에 넣어 문법 오류가 없는지, 지금 몇 개가 보이는지 센다."""
+    out = {}
+    for name, sels in selector_groups().items():
+        bad, found = [], 0
+        for sel in sels:
+            try:
+                found += page.locator(sel).count()
+            except Exception as e:
+                bad.append({"selector": sel, "error": str(e).splitlines()[0][:160]})
+        out[name] = {"total": len(sels), "invalid": bad, "matched_now": found}
+    return out
 
 
 def close_popups(page) -> int:
@@ -492,33 +691,15 @@ def upload_video(page, video: Path, meta: dict, checks_timeout: int) -> str:
                            "#description-textarea #textbox"], "설명 칸")
     fill_textbox(page, desc_box, meta["description"])
 
-    nk = must(page, ["tp-yt-paper-radio-button[name='VIDEO_MADE_FOR_KIDS_NOT_MFK']",
-                     "tp-yt-paper-radio-button:has-text('아니요, 아동용이 아닙니다')",
-                     "tp-yt-paper-radio-button:has-text(\"No, it's not made for kids\")"], "아동용 아님 선택")
-    nk.scroll_into_view_if_needed()
-    nk.click()
+    if not ensure_not_for_kids(page, 20):
+        raise UploadError("화면에서 '아동용 아님 선택' 을(를) 찾지 못함")
     page.wait_for_timeout(500)
     early_url = grab_video_url(page)
 
-    click_next(page)   # 세부정보 → 동영상 요소
-    click_next(page)   # 동영상 요소 → 검사
-    log("저작권 검사 대기 중")
-    wait_checks(page, checks_timeout)
-    log("저작권 검사 통과")
-    click_next(page)   # 검사 → 공개 상태
-
-    must(page, ["tp-yt-paper-radio-button[name='PUBLIC']",
-                "tp-yt-paper-radio-button:has-text('공개')"], "공개 선택").click()
-    page.wait_for_timeout(800)
-
-    done = must(page, ["ytcp-uploads-dialog #done-button", "#done-button"], "게시 버튼")
-    end = time.time() + 1800   # 업로드가 끝나야 게시 버튼이 켜진다
-    while done.get_attribute("aria-disabled") == "true" or done.is_disabled():
-        if time.time() > end:
-            raise UploadError("30분 안에 업로드가 끝나지 않음")
-        page.wait_for_timeout(3000)
-    done.click()
-    log("게시 클릭, 완료 팝업 대기")
+    advance_to_visibility(page, checks_timeout)   # 세부정보 → (동영상 요소) → 검사 → 공개 상태
+    early_url = grab_video_url(page) or early_url
+    select_public(page)
+    publish(page)
 
     url = None
     end = time.time() + 180
@@ -529,7 +710,7 @@ def upload_video(page, video: Path, meta: dict, checks_timeout: int) -> str:
     vid = video_id_of(url or "")
     if not vid:
         raise UploadError("게시 완료 팝업에서 영상 주소를 찾지 못함")
-    for sel in ["ytcp-video-share-dialog #close-button", "#close-button"]:
+    for sel in STILL_PROCESSING_CLOSE + ["ytcp-video-share-dialog #close-button", "#close-button"]:
         try:
             b = page.locator(sel).first
             if b.count() and b.is_visible():
@@ -693,8 +874,13 @@ def run(args) -> int:
                 how = open_upload_dialog(page)   # 만들기 → 파일 선택 창까지만, 파일은 넣지 않음
                 log(f"dry-run: 업로드 창 열림 ({how}) — 파일 선택 직전에서 멈춤, 업로드는 하지 않음")
                 screenshot(page, episode, "dryrun_upload")
+                sel_check = validate_selectors(page)
+                invalid = sum(len(v["invalid"]) for v in sel_check.values())
+                log(f"dry-run: 셀렉터 {sum(v['total'] for v in sel_check.values())}개 검사, 문법 오류 {invalid}개")
                 page.keyboard.press("Escape")
-                return finish(EXIT_OK, ok=True, status="dry_run_ok", upload_entry=how,
+                return finish(EXIT_OK if not invalid else EXIT_FAIL, ok=not invalid,
+                              status="dry_run_ok" if not invalid else "dry_run_selector_error",
+                              upload_entry=how, selector_check=sel_check,
                               comment_text=meta["pinned_comment"] or None)
 
             if args.pin_only:
