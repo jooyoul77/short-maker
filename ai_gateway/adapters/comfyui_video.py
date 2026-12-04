@@ -3,7 +3,9 @@
 12GB VRAM 용 ComfyUI 기본 노드 그래프(템플릿):
   UNETLoader(wan2.2_ti2v_5B) → ModelSamplingSD3(shift 8) ┐
   CLIPLoader(umt5_xxl, type=wan) → CLIPTextEncode ×2      ├→ KSampler(uni_pc·20스텝·CFG5) → VAEDecode
-  VAELoader(wan2.2_vae) + LoadImage → Wan22ImageToVideoLatent┘   → CreateVideo(24fps) → SaveVideo
+  VAELoader(wan2.2_vae) + LoadImage → Wan22ImageToVideoLatent┘   → VAEDecodeTiled → CreateVideo(24fps) → SaveVideo
+- Phase 46: 12GB 에서 VAE 디코드 OOM 을 막으려고 VAEDecodeTiled(512/64, 시간 64/8)를 쓴다
+  (external_studios/opsis workflows/comfy/wan22_ti2v_5b.json 참고, Apache-2.0). workflow.tiled_decode=false 면 일반 VAEDecode.
 - 길이(frame)는 duration_sec×fps 를 4n+1 로 맞추고 최대 121(=5초)로 자른다.
 - camera_preset 은 프롬프트 꼬리말로 넣는다(5B 에는 별도 카메라 제어 노드가 없다).
 - ai_gateway/workflows/wan2_2_5b.json (ComfyUI Export(API)) 를 두면 그 그래프를 우선 쓴다(프롬프트·시드·길이·이미지만 교체).
@@ -26,6 +28,8 @@ from .base import Stopwatch, VideoRequest, VideoResult, VramMonitor
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUT = ROOT / "output" / "ai_gateway"
 MAX_FRAMES = 121
+# 12GB 안전 타일 디코드 (opsis wan22_ti2v_5b.json 과 같은 값)
+TILED_DECODE = {"tile_size": 512, "overlap": 64, "temporal_size": 64, "temporal_overlap": 8}
 
 CAMERA_PRESETS = {
     "static": "static camera, subtle natural motion",
@@ -98,7 +102,9 @@ def build_workflow(model: dict, req: VideoRequest, image_name: str) -> dict:
                                                     "cfg": float(spec.get("cfg", 5.0)), "sampler_name": spec.get("sampler", "uni_pc"),
                                                     "scheduler": spec.get("scheduler", "simple"), "positive": ["5", 0],
                                                     "negative": ["6", 0], "latent_image": ["8", 0], "denoise": 1.0}},
-        "10": {"class_type": "VAEDecode", "inputs": {"samples": ["9", 0], "vae": ["4", 0]}},
+        "10": ({"class_type": "VAEDecodeTiled", "inputs": {"samples": ["9", 0], "vae": ["4", 0], **TILED_DECODE}}
+               if spec.get("tiled_decode", True) else
+               {"class_type": "VAEDecode", "inputs": {"samples": ["9", 0], "vae": ["4", 0]}}),
         "11": {"class_type": "CreateVideo", "inputs": {"images": ["10", 0], "fps": float(req.fps)}},
         "12": {"class_type": "SaveVideo", "inputs": {"video": ["11", 0], "filename_prefix": f"ai_gateway/{model['id']}",
                                                       "format": "mp4", "codec": "h264"}},

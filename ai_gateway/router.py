@@ -13,6 +13,8 @@
   3) 전부 미설치/실패 → fallback (video_motion = kenburns)
   require_commercial=true 면 commercial_ok=false 모델은 건너뛴다.
 payload["model"] 을 주면 라우팅 없이 그 모델로 강제 실행한다.
+Phase 46: aliases(script_tone·product_short·cozy_scene·econ_cartoon → 표준 task_type),
+  route 의 prompt_suffix/negative_suffix 를 이미지 프롬프트 꼬리에 자동으로 붙인다(카툰 흰 테두리 방지).
 """
 from __future__ import annotations
 
@@ -39,9 +41,27 @@ def load_config(path: Path | str | None = None) -> dict:
     return json.loads(Path(path or CONFIG_PATH).read_text(encoding="utf-8"))
 
 
+def canonical(task_type: str, config: dict | None = None) -> str:
+    """별칭(script_tone·product_short·cozy_scene·econ_cartoon 등) → 표준 task_type."""
+    config = config or load_config()
+    return (config.get("aliases") or {}).get(task_type, task_type)
+
+
+def apply_suffix(payload: dict, route_cfg: dict) -> dict:
+    """route 의 prompt_suffix/negative_suffix 를 (중복 없이) 프롬프트 꼬리에 붙인다."""
+    out = dict(payload)
+    for key, suf_key in (("prompt", "prompt_suffix"), ("negative", "negative_suffix")):
+        suf = (route_cfg.get(suf_key) or "").strip()
+        cur = (out.get(key) or "").strip()
+        if suf and suf.lower() not in cur.lower():
+            out[key] = f"{cur}, {suf}" if cur else suf
+    return out
+
+
 def resolve(task_type: str, models: list[dict] | None = None, config: dict | None = None) -> dict:
     """배정 결과(실행 없음): order = 실제로 시도할 설치 모델 순서, candidates = 판단 근거."""
     config = config or load_config()
+    task_type = canonical(task_type, config)
     route = (config.get("routes") or {}).get(task_type)
     if not route:
         raise RouteError(f"모르는 task_type: {task_type} (가능: {', '.join(config.get('routes', {}))})")
@@ -88,6 +108,7 @@ def route_and_run(task_type: str, payload: dict | None = None, models: list[dict
     """역할 → 모델 배정 → 실행. 반환: {ok, task_type, model, route, attempts, result}."""
     payload = dict(payload or {})
     config = config or load_config()
+    task_type = canonical(task_type, config)
     models = models if models is not None else registry.detect_installed()
     run = {**_default_runners(), **(runners or {})}
     route_cfg = (config.get("routes") or {}).get(task_type) or {}
@@ -97,6 +118,8 @@ def route_and_run(task_type: str, payload: dict | None = None, models: list[dict
     if forced:
         route = {**route, "forced": forced, "order": order, "model": forced}
     kind, defaults = route["kind"], route_cfg.get("defaults", {})
+    if kind == "image":
+        payload = apply_suffix(payload, route_cfg)
     humanize = bool(route_cfg.get("humanizer")) and kind == "text"
     script_kind = payload.pop("script_kind", None)
     if humanize:  # Phase 42: AI 티 빼기 5원칙을 시스템 지시문에 기본 삽입

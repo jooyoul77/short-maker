@@ -1,14 +1,28 @@
 {
-  "version": 1,
-  "basis": "Phase 39 벤치마크(output/bench/bench_report.json) 실측 — 2026-12-04",
+  "version": 2,
+  "basis": "Phase 46 벤치마크 1등 조합(output/bench/bench_grid.png, RTX 4070 SUPER 12GB, 상업 가능) — 2026-12-04",
   "how_it_works": "upgrade.enabled=true 이고 설치된 후보가 있으면 그 모델을 먼저 쓴다 → 없으면 chain 순서대로 설치된 첫 모델 → 전부 미설치면 fallback. require_commercial=true 면 상업 '주의' 모델은 건너뛴다.",
+  "aliases": {
+    "script_tone": "script_hook",
+    "product_short": "image_product",
+    "product_studio": "image_product",
+    "cozy_scene": "image_product",
+    "econ_cartoon": "image_cartoon"
+  },
+  "aliases_note": "작업 지시서 이름(script_tone·product_short·cozy_scene·econ_cartoon)도 그대로 받는다 → 오른쪽 route 로 연결",
   "routes": {
     "script_hook": {
       "kind": "text",
       "desc": "쇼츠 훅·구어체 대본",
-      "chain": ["gemma4_12b", "qwen3_5_9b"],
-      "why": "gemma4_12b 말투가 가장 자연스러움, 미설치 시 qwen3_5_9b",
-      "defaults": {"temperature": 0.7, "json_mode": false},
+      "chain": [
+        "gemma4_12b",
+        "qwen3_5_9b"
+      ],
+      "why": "Phase 46 1등: gemma4:12b 입말이 가장 자연스러움 (미설치 시 qwen3.5:9b)",
+      "defaults": {
+        "temperature": 0.7,
+        "json_mode": false
+      },
       "humanizer": true,
       "humanizer_note": "Phase 42: AI 티 빼기 5원칙(docs/SCRIPT_HUMANIZER_RULES.md)을 시스템 지시문에 자동 삽입 + 결과를 anti_ai_check 로 검수. payload.script_kind=econ_cartoon|product_short 로 채널 시그니처 선택",
       "require_commercial": true
@@ -16,36 +30,61 @@
     "structured_json": {
       "kind": "text",
       "desc": "스펙·수치 비교표 JSON",
-      "chain": ["qwen3_5_9b", "gemma4_12b"],
-      "why": "qwen3_5_9b 수치·우세 판정 정확도 우선",
-      "defaults": {"temperature": 0.2, "json_mode": true},
+      "chain": [
+        "qwen3_5_9b",
+        "gemma4_12b"
+      ],
+      "why": "Phase 46 1등: qwen3.5:9b 숫자·JSON 정확도 우선",
+      "defaults": {
+        "temperature": 0.2,
+        "json_mode": true
+      },
       "require_commercial": true
     },
     "image_product": {
       "kind": "image",
-      "desc": "실사 제품컷",
-      "chain": ["flux1_schnell"],
-      "upgrade": {"enabled": true, "models": ["z_image_turbo"]},
-      "why": "현재 flux1_schnell, Z-Image Turbo 설치되면 자동 우선",
-      "defaults": {"width": 768, "height": 1344},
+      "desc": "실사 제품컷·분위기 장면(product_short·cozy_scene)",
+      "chain": [
+        "z_image_turbo",
+        "flux1_schnell"
+      ],
+      "why": "Phase 46 1등: z_image_turbo (미설치 시 flux1_schnell)",
+      "defaults": {
+        "width": 768,
+        "height": 1344
+      },
       "require_commercial": true
     },
     "image_cartoon": {
       "kind": "image",
-      "desc": "웹툰·카툰",
-      "chain": ["flux1_schnell"],
-      "upgrade": {"enabled": true, "models": ["flux2_klein_4b", "anima"]},
-      "why": "현재 flux1_schnell, FLUX.2 Klein 4B / Anima 설치되면 우선 (Anima 는 라이선스 확인 전 상업 주의라 건너뜀)",
-      "defaults": {"width": 768, "height": 1344},
-      "require_commercial": true
+      "desc": "웹툰·카툰(econ_cartoon)",
+      "chain": [
+        "flux2_klein_4b",
+        "flux1_schnell",
+        "anima"
+      ],
+      "why": "Phase 46 1등: flux2_klein_4b + 흰 테두리 방지 꼬리말 (anima 는 라이선스 확인 전 상업 주의라 건너뜀)",
+      "defaults": {
+        "width": 768,
+        "height": 1344
+      },
+      "require_commercial": true,
+      "prompt_suffix": "full bleed, borderless, edge-to-edge illustration filling the entire frame",
+      "negative_suffix": "white border, white frame, margin, padding, letterbox, panel border, polaroid frame"
     },
     "video_motion": {
       "kind": "video",
       "desc": "첫 3초 훅 모션 I2V",
-      "chain": ["wan2_2_5b"],
+      "chain": [
+        "wan2_2_5b"
+      ],
       "fallback": "kenburns",
-      "why": "Wan 2.2 5B 자리 예약, 미설치면 정적 켄번즈/2D 모션",
-      "defaults": {"duration_sec": 3.0, "camera_preset": "push_in", "fps": 24},
+      "why": "Wan 2.2 TI2V 5B 설치 완료 (12GB: 타일 VAE 디코드), 실패/미설치면 켄번즈",
+      "defaults": {
+        "duration_sec": 3.0,
+        "camera_preset": "push_in",
+        "fps": 24
+      },
       "require_commercial": true
     }
   }

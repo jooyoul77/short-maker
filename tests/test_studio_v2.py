@@ -109,12 +109,33 @@ class TestRouter(unittest.TestCase):
         router.route_and_run("structured_json", {"prompt": "p", "temperature": 0.0}, models=models(), runners=rec2.runners())
         self.assertEqual(rec2.calls[0][1].temperature, 0.0)          # payload 가 기본값을 덮는다
 
-    def test_image_product_upgrade_switch(self):
+    def test_image_product_first_place_z_image(self):
         ms = models(merge(BASE_FILES, ZIMG_FILES))
         self.assertEqual(router.resolve("image_product", ms)["model"], "z_image_turbo")
+        for alias in ("product_short", "cozy_scene", "product_studio"):   # Phase 46 별칭
+            self.assertEqual(router.resolve(alias, ms)["model"], "z_image_turbo")
         cfg = router.load_config()
-        cfg["routes"]["image_product"]["upgrade"]["enabled"] = False
+        cfg["routes"]["image_product"]["chain"] = ["flux1_schnell"]          # 설정만 바꿔 교체
         self.assertEqual(router.resolve("image_product", ms, cfg)["model"], "flux1_schnell")
+
+    def test_aliases_text(self):
+        ms = models()
+        self.assertEqual(router.resolve("script_tone", ms)["model"], "gemma4_12b")
+        self.assertEqual(router.resolve("structured_json", ms)["model"], "qwen3_5_9b")
+
+    def test_cartoon_borderless_suffix(self):
+        rec = Recorder()
+        out = router.route_and_run("econ_cartoon", {"prompt": "a worried shopper"}, models=models(), runners=rec.runners())
+        req = rec.calls[0][1]
+        self.assertEqual(out["task_type"], "image_cartoon")
+        self.assertIn("borderless", req.prompt)
+        self.assertIn("full bleed", req.prompt)
+        self.assertIn("white border", req.negative)
+        self.assertEqual(router.apply_suffix({"prompt": "x, full bleed, borderless, edge-to-edge illustration filling the entire frame"},
+                                             router.load_config()["routes"]["image_cartoon"])["prompt"].count("borderless"), 1)
+        rec2 = Recorder()
+        router.route_and_run("cozy_scene", {"prompt": "warm kitchen"}, models=models(), runners=rec2.runners())
+        self.assertNotIn("borderless", rec2.calls[0][1].prompt)            # 실사엔 꼬리말 없음
 
     def test_image_cartoon_skips_noncommercial_anima(self):
         r = router.resolve("image_cartoon", models(merge(BASE_FILES, ANIMA_FILES)))
@@ -208,7 +229,8 @@ class TestVideoAdapter(unittest.TestCase):
         g = cv.build_workflow(m, VideoRequest(model="wan2_2_5b", start_image="a.png", prompt="a pot", seed=9), "start.png")
         cls = {n["class_type"] for n in g.values()}
         self.assertTrue({"UNETLoader", "CLIPLoader", "VAELoader", "LoadImage", "Wan22ImageToVideoLatent", "KSampler",
-                         "VAEDecode", "CreateVideo", "SaveVideo"} <= cls)
+                         "VAEDecodeTiled", "CreateVideo", "SaveVideo"} <= cls)
+        self.assertEqual(g["10"]["inputs"]["tile_size"], 512)          # Phase 46: 12GB 타일 디코드
         self.assertEqual(g["1"]["inputs"]["unet_name"], "wan2.2_ti2v_5B_fp16.safetensors")
         self.assertEqual(g["3"]["inputs"]["type"], "wan")
         self.assertEqual((g["8"]["inputs"]["width"], g["8"]["inputs"]["height"], g["8"]["inputs"]["length"]), (704, 1280, 73))
