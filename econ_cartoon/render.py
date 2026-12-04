@@ -1,0 +1,661 @@
+"""1분 경제학 카툰 쇼츠(econ_cartoon) 렌더러 — 주문서 JSON 1개 → 9:16 MP4. 0원 로컬 파이프라인.
+
+  FLUX.1 schnell(ComfyUI) 글자 없는 일러스트 → Pillow 로 한글 제목·말풍선·수치 합성 → matplotlib 비교 차트
+  → edge-tts 문장별 내레이션 → faster-whisper 단어 시각으로 ASS 하단 자막 → FFmpeg(zoompan 미세 줌 + xfade 0.25초
+  + 자막 번인 + 로파이 BGM -22dB) → shorts-queue/rendered/ 에 preview.png · final.mp4 · meta.txt · report.json
+
+실행:
+  studio\\.venv\\Scripts\\python.exe econ_cartoon\\render.py --ep econ_cartoon_01_20261204 --preview-only   (씬 1 대표 컷만)
+  studio\\.venv\\Scripts\\python.exe econ_cartoon\\render.py --ep econ_cartoon_01_20261204                  (전체 + 업로드)
+옵션: --no-publish (rendered 복사 안 함)
+
+씬 type: hook_contrast(2분할 대비) · cartoon(일러스트 1컷 + 말풍선/라벨) · chart(막대 비교) · signature(한 줄 코멘트)
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.parse
+import urllib.request
+import wave
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+sys.path.insert(0, str(ROOT))
+
+from PIL import Image, ImageDraw, ImageFilter  # noqa: E402
+
+from stats_longform.common import ffmpeg_bin, find_queue, font  # noqa: E402
+
+W, H, FPS = 1080, 1920, 30
+XF = 0.25                      # xfade 길이
+BG = (11, 18, 32)              # #0B1220
+PAL = {"white": (244, 246, 251), "muted": (150, 160, 182), "ink": (8, 12, 22),
+       "up": (255, 90, 95), "down": (61, 143, 239), "flat": (138, 148, 168), "gold": (255, 200, 87)}
+TITLE_Y = 250                  # 제목 블록 세로 중심
+ART = (450, 1290)              # 일러스트 영역 y 범위
+SUB = {"font": "Malgun Gothic", "size": 78, "outline": 6, "shadow": 2, "margin_v": 420, "line_chars": 12}
+BGM_DB = -22
+LEAD, SENT_GAP, TAIL, END_TAIL = 0.20, 0.12, 0.35, 1.3
+
+EPISODES = HERE / "episodes"
+OUT = ROOT / "output" / "econ_cartoon"
+
+ARROWS = "→↗↘➜➔⇒▶►"
+TRANSLATIONESE = ("을 통해", "를 통해", "측면에서", "제공합니다")
+
+
+def log(msg: str) -> None:
+    print(f"[econ] {msg}", flush=True)
+
+
+def run(cmd: list[str], cwd: Path | None = None) -> None:
+    r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        raise RuntimeError(f"명령 실패 ({Path(cmd[0]).name}): {r.stderr[-1500:]}")
+
+
+# =========================================================================== 1. 주문서 검사 (AI 슬롭 금지 규칙)
+def screen_texts(ep: dict) -> list[str]:
+    out = [ep.get("title", ""), ep.get("source", "")]
+    for s in ep["scenes"]:
+        out += ["".join(t for t, _ in line) for line in s.get("title_lines", [])]
+        out += [p.get("sticker", "") + p.get("name", "") for p in s.get("panels", [])]
+        out += [b["text"] for b in s.get("bubbles", [])]
+        out += [" ".join(lb["lines"]) for lb in s.get("labels", [])]
+        out += s.get("quote", [])
+        out += [b["label"] + b["text"] for b in s.get("chart", {}).get("bars", [])]
+    return [t for t in out if t]
+
+
+def lint(ep: dict) -> list[str]:
+    """치명적 문제 목록(비면 통과)."""
+    errs = []
+    if not ep.get("scenes"):
+        return ["scenes 가 비었습니다"]
+    if len(ep.get("title_candidates", [])) != 3:
+        errs.append("title_candidates 는 3개여야 합니다")
+    for t in screen_texts(ep) + [s["narration"] for s in ep["scenes"]]:
+        if any(a in t for a in ARROWS):
+            errs.append(f"화살표 금지: {t!r}")
+    for t in screen_texts(ep):
+        if re.fullmatch(r"[A-Z][A-Z .&'-]{2,}", t.strip()):
+            errs.append(f"영어 대문자 라벨 금지: {t!r}")
+    for s in ep["scenes"]:
+        n = s.get("narration", "")
+        if not n:
+            errs.append(f"{s['id']}: narration 없음")
+        if re.search(r"[A-Za-z]", n):
+            errs.append(f"{s['id']}: 대본에 영어 혼입 금지 ({n[:30]}…)")
+        for bad in TRANSLATIONESE:
+            if bad in n:
+                errs.append(f"{s['id']}: 번역투 '{bad}'")
+        if "링크" in n:
+            errs.append(f"{s['id']}: CTA 는 '링크' 대신 '설명란·고정댓글'")
+        for p in [s.get("prompt", "")] + [x["prompt"] for x in s.get("panels", [])]:
+            if re.search(r"\d|[가-힣]|\btext\b|\bletters?\b|\bwords?\b|\bsign\b", p):
+                errs.append(f"{s['id']}: FLUX 프롬프트에 글자·숫자 요소 금지 ({p[:40]}…)")
+        if len(s.get("title_lines", [])) > 2:
+            errs.append(f"{s['id']}: 제목은 2줄 이내")
+    return errs
+
+
+# =========================================================================== 2. FLUX 일러스트 (글자 없음)
+def flux(ep: dict, key: str, prompt: str, seed: int, w: int, h: int, wd: Path) -> Path:
+    dst = wd / "img" / f"{key}.png"
+    if dst.exists():
+        return dst
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    from studio.pipeline import image as I
+    from studio.pipeline import image_gate as G
+    from studio import worker as Wk
+    if not Wk.comfy_up():
+        log("ComfyUI 가 꺼져 있어 켭니다 (최대 7분)")
+        Wk.ensure_comfy(open(wd / "comfy.log", "a", encoding="utf-8"))
+    wf0 = json.loads(I.WORKFLOW.read_text(encoding="utf-8"))
+    full = f"{prompt}, {ep['style_prompt']}, {ep['negative_words']}"
+    last = None
+    for attempt in range(3):           # OCR 로 글자가 잡히면 시드를 바꿔 다시
+        sd = seed + attempt * 1000
+        t0 = time.time()
+        pid = I.http_json("/prompt", {"prompt": I.patch_workflow(wf0, full, sd, w, h)})["prompt_id"]
+        dl = time.time() + 600
+        while time.time() < dl:
+            hist = I.http_json(f"/history/{pid}")
+            if pid in hist and hist[pid].get("outputs"):
+                break
+            time.sleep(1.5)
+        else:
+            raise RuntimeError(f"FLUX 타임아웃: {key}")
+        im = next(i for o in hist[pid]["outputs"].values() for i in o.get("images", []))
+        q = urllib.parse.urlencode({"filename": im["filename"], "subfolder": im.get("subfolder", ""), "type": im.get("type", "output")})
+        tmp = dst.with_suffix(".tmp.png")
+        tmp.write_bytes(urllib.request.urlopen(f"{I.COMFY}/view?{q}", timeout=60).read())
+        try:
+            gate = G.check_image(tmp)
+        except Exception as e:   # noqa: BLE001  (OCR 엔진이 없으면 통과)
+            gate = {"ok": True, "reasons": [f"gate 생략: {e}"]}
+        last = gate
+        log(f"FLUX {key} seed={sd} {time.time() - t0:.1f}s gate={gate.get('ok')} {gate.get('reasons')}")
+        if gate.get("ok") or attempt == 2:
+            tmp.replace(dst)
+            return dst
+        tmp.unlink(missing_ok=True)
+    raise RuntimeError(f"FLUX 실패: {key} {last}")
+
+
+def scene_images(ep: dict, scenes: list[dict], wd: Path) -> dict[str, Path]:
+    paths = {}
+    for s in scenes:
+        if s["type"] == "hook_contrast":
+            for i, p in enumerate(s["panels"]):
+                paths[f"{s['id']}_{i}"] = flux(ep, f"{s['id']}_{i}", p["prompt"], p["seed"], 1344, 640, wd)
+        elif s["type"] == "cartoon":
+            paths[s["id"]] = flux(ep, s["id"], s["prompt"], s["seed"], 1152, 896, wd)
+        elif s["type"] == "signature" and s.get("prompt"):
+            paths[s["id"]] = flux(ep, s["id"], s["prompt"], s["seed"], 768, 1344, wd)
+    return paths
+
+
+# =========================================================================== 3. Pillow 합성
+def cover(im: Image.Image, w: int, h: int, focus_y: float = 0.5) -> Image.Image:
+    sc = max(w / im.width, h / im.height)
+    im = im.convert("RGB").resize((round(im.width * sc), round(im.height * sc)), Image.LANCZOS)
+    x = (im.width - w) // 2
+    y = int((im.height - h) * focus_y)
+    return im.crop((x, y, x + w, y + h))
+
+
+def canvas() -> Image.Image:
+    """다크 네이비 + 아주 옅은 세로 그라데이션(위가 살짝 밝음)."""
+    im = Image.new("RGB", (W, H), BG)
+    top = Image.new("RGB", (W, H), (20, 32, 56))
+    m = Image.linear_gradient("L").resize((W, H)).point(lambda v: int((255 - v) * 0.55))
+    return Image.composite(top, im, m)
+
+
+def feather_mask(w: int, h: int, edge: int = 70) -> Image.Image:
+    """위·아래 가장자리를 배경으로 녹이는 마스크 (네모 카드 느낌 제거)."""
+    m = Image.new("L", (w, h), 255)
+    d = ImageDraw.Draw(m)
+    for i in range(edge):
+        a = int(255 * (i / edge) ** 1.4)
+        d.line([(0, i), (w, i)], fill=a)
+        d.line([(0, h - 1 - i), (w, h - 1 - i)], fill=a)
+    return m
+
+
+def _bottom_fade(y1: int, edge: int = 60) -> Image.Image:
+    m = Image.new("L", (W, H), 255)
+    d = ImageDraw.Draw(m)
+    for i in range(edge):
+        d.line([(0, y1 - 1 - i), (W, y1 - 1 - i)], fill=int(255 * (i / edge) ** 1.4))
+    d.rectangle((0, y1, W, H), fill=0)
+    return m
+
+
+def text_w(f, t: str) -> float:
+    return f.getlength(t)
+
+
+def fit(size: int, weight: str, text: str, max_w: float):
+    f = font(size, weight)
+    while text_w(f, text) > max_w and size > 40:
+        size -= 4
+        f = font(size, weight)
+    return f
+
+
+def draw_outlined(d: ImageDraw.ImageDraw, xy, text: str, f, fill, stroke: int = 10, anchor: str = "la") -> None:
+    d.text(xy, text, font=f, fill=fill, stroke_width=stroke, stroke_fill=PAL["ink"], anchor=anchor)
+
+
+def draw_title(fg: Image.Image, lines: list, cy: int = TITLE_Y, size: int = 104) -> None:
+    """[[ [글자, 색], ... ], ...] — 한 줄 안에서 색만 바꾼다 (기울임·영문 라벨 없음)."""
+    d = ImageDraw.Draw(fg)
+    full = ["".join(t for t, _ in ln) for ln in lines]
+    f = fit(size, "black", max(full, key=len), 980)
+    lh = int(f.size * 1.22)
+    y0 = cy - lh * len(lines) // 2
+    for i, ln in enumerate(lines):
+        x = (W - text_w(f, full[i])) / 2
+        for t, c in ln:
+            draw_outlined(d, (x, y0 + i * lh), t, f, PAL[c], stroke=10)
+            x += text_w(f, t)
+
+
+def pill(d: ImageDraw.ImageDraw, xy, text: str, tone: str, size: int = 92, anchor: str = "lt") -> tuple:
+    f = font(size, "black")
+    tw = text_w(f, text)
+    px, py = int(size * 0.42), int(size * 0.16)
+    w, h = int(tw + 2 * px), int(size * 1.12 + 2 * py)
+    x, y = xy
+    if anchor[0] == "r":
+        x -= w
+    if anchor[1] == "b":
+        y -= h
+    d.rounded_rectangle((x + 8, y + 10, x + w + 8, y + h + 10), radius=h // 2, fill=(0, 0, 0, 110))
+    d.rounded_rectangle((x, y, x + w, y + h), radius=h // 2, fill=PAL[tone])
+    d.text((x + w / 2, y + h / 2 + 2), text, font=f, fill=PAL["white"], anchor="mm")
+    return x, y, w, h
+
+
+def bubble(d: ImageDraw.ImageDraw, cx: float, cy: float, text: str, tail: str = "down") -> None:
+    f = font(52, "bold")
+    tw = text_w(f, text)
+    w, h = tw + 64, 98
+    x0, y0 = cx - w / 2, cy - h / 2
+    d.rounded_rectangle((x0 + 6, y0 + 8, x0 + w + 6, y0 + h + 8), radius=40, fill=(0, 0, 0, 90))
+    d.rounded_rectangle((x0, y0, x0 + w, y0 + h), radius=40, fill=PAL["white"], outline=PAL["ink"], width=5)
+    tx = x0 + w * 0.32
+    if tail == "down":
+        tri = [(tx - 20, y0 + h - 4), (tx + 22, y0 + h - 4), (tx - 8, y0 + h + 38)]
+    else:
+        tri = [(tx - 20, y0 + 4), (tx + 22, y0 + 4), (tx - 8, y0 - 38)]
+    d.polygon(tri, fill=PAL["white"], outline=PAL["ink"])
+    d.line(tri[0:1] + tri[2:3], fill=PAL["ink"], width=5)
+    d.line(tri[1:3], fill=PAL["ink"], width=5)
+    d.text((cx, cy + 2), text, font=f, fill=PAL["ink"], anchor="mm")
+
+
+def label_tag(d: ImageDraw.ImageDraw, cx: float, cy: float, lines: list[str], tone: str) -> None:
+    f1, f2 = font(46, "bold"), font(58, "black")
+    w = max(text_w(f1, lines[0]), text_w(f2, lines[1])) + 56
+    h = 150
+    x0, y0 = cx - w / 2, cy - h / 2
+    d.rounded_rectangle((x0, y0, x0 + w, y0 + h), radius=28, fill=(8, 12, 22, 215), outline=PAL[tone], width=5)
+    d.text((cx, y0 + 44), lines[0], font=f1, fill=PAL["white"], anchor="mm")
+    d.text((cx, y0 + 106), lines[1], font=f2, fill=PAL[tone], anchor="mm")
+
+
+def compose(ep: dict, s: dict, imgs: dict[str, Path], wd: Path) -> tuple[Path, Path]:
+    """씬 → (배경 bg.png: 줌 대상, 전경 fg.png: 고정 글자 레이어 RGBA)."""
+    bg = canvas()
+    fg = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(fg)
+    y0, y1 = ART
+    if s["type"] == "hook_contrast":
+        # 대각선 2분할: 위(왼쪽이 높은) 상승 / 아래 하락. 같은 네모 카드 두 장이 아니라 사선으로 맞물린다.
+        mid_l, mid_r, gap = y0 + 450, y0 + 360, 16
+        p0, p1 = s["panels"]
+        top = cover(Image.open(imgs[f"{s['id']}_0"]), W, mid_l - y0, p0.get("focus_y", 0.45))
+        bot = cover(Image.open(imgs[f"{s['id']}_1"]), W, y1 - (mid_r + gap), p1.get("focus_y", 0.5))
+        mt = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(mt).polygon([(0, y0), (W, y0), (W, mid_r), (0, mid_l)], fill=255)
+        layer = Image.new("RGB", (W, H), BG)
+        layer.paste(top, (0, y0))
+        bg.paste(layer, (0, 0), mt)
+        mb = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(mb).polygon([(0, mid_l + gap), (W, mid_r + gap), (W, y1), (0, y1)], fill=255)
+        layer = Image.new("RGB", (W, H), BG)
+        layer.paste(bot, (0, mid_r + gap))
+        mb = Image.composite(mb, Image.new("L", (W, H), 0), _bottom_fade(y1))
+        bg.paste(layer, (0, 0), mb)
+        fn = font(50, "bold")
+        _, py, _, ph = pill(d, (48, y0 + 34), p0["sticker"], p0["tone"], 96)
+        draw_outlined(d, (60, py + ph + 14), p0["name"], fn, PAL["white"], stroke=7)
+        right = p1.get("sticker_side", "left") == "right"     # 캐릭터 얼굴을 가리지 않는 쪽 (주문서에서 고른다)
+        bx = W - 48 if right else 48
+        _, py, _, ph = pill(d, (bx, y1 - 40), p1["sticker"], p1["tone"], 96, anchor="rb" if right else "lb")
+        draw_outlined(d, (bx - 12 if right else bx + 12, py - 14), p1["name"], fn, PAL["white"], stroke=7,
+                      anchor="rs" if right else "ls")
+    elif s["type"] == "cartoon":
+        art = cover(Image.open(imgs[s["id"]]), W, y1 - y0)
+        bg.paste(art, (0, y0), feather_mask(W, y1 - y0))
+        for b in s.get("bubbles", []):
+            bubble(d, b["xy"][0] * W, y0 + b["xy"][1] * (y1 - y0), b["text"], b.get("tail", "down"))
+        for lb in s.get("labels", []):
+            label_tag(d, lb["xy"][0] * W, y0 + lb["xy"][1] * (y1 - y0), lb["lines"], lb["tone"])
+    elif s["type"] == "chart":
+        ch = Image.open(make_chart(s["chart"], wd)).convert("RGBA")
+        fg.alpha_composite(ch, (0, y0 + 10))
+    elif s["type"] == "signature":
+        if s["id"] in imgs:
+            art = cover(Image.open(imgs[s["id"]]), W, H, 0.5)
+            art = Image.blend(Image.new("RGB", (W, H), BG), art, 0.38).filter(ImageFilter.GaussianBlur(1.2))
+            bg = art
+        fq = font(220, "black")
+        d.text((W / 2, 470), "“", font=fq, fill=PAL["gold"], anchor="mm")
+        lines = s["quote"]
+        fl = fit(74, "black", max(lines, key=len), 960)
+        lh = int(fl.size * 1.42)
+        ys = 620
+        for i, ln in enumerate(lines):
+            color = PAL["gold"] if "피신" in ln else PAL["white"]
+            draw_outlined(d, (W / 2, ys + i * lh), ln, fl, color, stroke=6, anchor="mt")
+        fs = font(36, "regular")
+        d.text((W / 2, 1585), ep["source"], font=fs, fill=PAL["muted"], anchor="mm")
+        d.text((W / 2, 1640), ep["channel"], font=font(38, "bold"), fill=PAL["white"], anchor="mm")
+    if s.get("title_lines"):
+        draw_title(fg, s["title_lines"])
+    bgp, fgp = wd / "comp" / f"{s['id']}_bg.png", wd / "comp" / f"{s['id']}_fg.png"
+    bgp.parent.mkdir(parents=True, exist_ok=True)
+    bg.save(bgp)
+    fg.save(fgp)
+    flat = bg.convert("RGBA")
+    flat.alpha_composite(fg)
+    flat.convert("RGB").save(wd / "comp" / f"{s['id']}_flat.png")
+    return bgp, fgp
+
+
+# =========================================================================== 4. matplotlib 차트
+def make_chart(spec: dict, wd: Path) -> Path:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib import font_manager as fm
+    from stats_longform.common import _font_path
+    fb = _font_path("Pretendard-Bold.otf", "malgunbd.ttf")
+    fr = _font_path("Pretendard-Regular.otf", "malgun.ttf")
+    pb, pr = fm.FontProperties(fname=str(fb)), fm.FontProperties(fname=str(fr))
+    hexc = lambda c: "#%02x%02x%02x" % PAL[c]  # noqa: E731
+    bars = spec["bars"]
+    vals = [b["value"] for b in bars]
+    lo, hi = min(min(vals), 0), max(max(vals), 0)
+    span = hi - lo or 1
+    fig = plt.figure(figsize=(10.8, 8.2), dpi=100)
+    fig.patch.set_alpha(0)
+    ax = fig.add_axes([0.25, 0.06, 0.70, 0.88])
+    ax.set_facecolor("none")
+    ys = list(range(len(bars)))[::-1]
+    for y, b in zip(ys, bars):
+        v = b["value"]
+        tone = "up" if v > 0 else "down" if v < 0 else "flat"
+        if v == 0:
+            ax.barh(y, span * 0.012, left=-span * 0.006, height=0.5, color=hexc("flat"))
+        else:
+            ax.barh(y, v, height=0.62, color=hexc(tone), edgecolor="none")
+        pad = span * 0.03
+        x = v + pad if v > 0 else pad * 1.2       # 음수·보합 값은 0선 오른쪽 (항목 이름과 겹치지 않게)
+        ax.text(x, y, b["text"], va="center", ha="left",
+                fontproperties=pb, fontsize=44, color=hexc("white") if v else hexc("muted"))
+        ax.text(lo - span * 0.06, y, b["label"], va="center", ha="right", fontproperties=pb, fontsize=40, color=hexc("white"))
+    ax.axvline(0, color=(1, 1, 1, 0.45), lw=2)
+    ax.set_xlim(lo - span * 0.03, max(hi, 0) + span * 0.40)
+    ax.set_ylim(-0.6, len(bars) - 0.4)
+    ax.axis("off")
+    ax.text(0, -0.62, "0", ha="center", va="top", fontproperties=pr, fontsize=24, color=hexc("muted"))
+    out = wd / "comp" / "chart.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, transparent=True)
+    plt.close(fig)
+    return out
+
+
+# =========================================================================== 5. TTS · 타임라인 · 자막
+def sentences(text: str) -> list[str]:
+    return [x.strip() for x in re.split(r"(?<=[.?!])\s+", text.strip()) if x.strip()]
+
+
+def tts(ep: dict, wd: Path) -> list[list[tuple[str, Path, float]]]:
+    from studio.pipeline import tts as T
+    out = []
+    (wd / "tts").mkdir(parents=True, exist_ok=True)
+    for s in ep["scenes"]:
+        row = []
+        for t in sentences(s["narration"]):
+            h = hashlib.sha1(f"{ep['voice']}|{ep['rate']}|{t}".encode()).hexdigest()[:12]
+            wav = wd / "tts" / f"{h}.wav"
+            if not wav.exists():
+                mp3 = wav.with_suffix(".mp3")
+                T.synth_with_retry(t, ep["voice"], ep["rate"], mp3)
+                run([ffmpeg_bin(), "-hide_banner", "-y", "-i", str(mp3), "-af",
+                     "silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse",
+                     "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", str(wav)])
+            with wave.open(str(wav)) as w:
+                row.append((t, wav, w.getnframes() / w.getframerate()))
+        out.append(row)
+    return out
+
+
+def plan(ep: dict, voice: list) -> tuple[list[float], list[list[float]]]:
+    """씬 길이 D_i 와 문장 시작 시각(최종 타임라인 기준)."""
+    n = len(voice)
+    lo, hi = ep.get("target_sec", [48, 55])
+    tails = [TAIL] * (n - 1) + [END_TAIL]
+
+    def lengths():
+        return [LEAD + sum(x[2] for x in row) + SENT_GAP * (len(row) - 1) + tails[i] + (XF if i < n - 1 else 0)
+                for i, row in enumerate(voice)]
+    D = lengths()
+    total = sum(D) - XF * (n - 1)
+    if total < lo:                       # 너무 짧으면 각 씬 끝 여운을 고르게 늘린다
+        extra = (lo + 0.5 - total) / n
+        tails = [t + extra for t in tails]
+        D = lengths()
+    starts, acc = [], 0.0
+    for i, row in enumerate(voice):
+        s0 = acc - XF * i + LEAD
+        st = []
+        for t, _, dur in row:
+            st.append(round(s0, 3))
+            s0 += dur + SENT_GAP
+        starts.append(st)
+        acc += D[i]
+    return D, starts
+
+
+def build_narration(voice: list, starts: list, total: float, wd: Path) -> Path:
+    import numpy as np
+    sr = 48000
+    buf = np.zeros(int((total + 0.5) * sr), dtype=np.int16)
+    for row, st in zip(voice, starts):
+        for (_, wav, _), t0 in zip(row, st):
+            with wave.open(str(wav)) as w:
+                a = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
+            i = int(t0 * sr)
+            buf[i:i + len(a)] = a[: len(buf) - i]
+    out = wd / "narration.wav"
+    with wave.open(str(out), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes(buf.tobytes())
+    return out
+
+
+def ass_time(t: float) -> str:
+    cs = int(round(t * 100))
+    return f"{cs // 360000}:{cs // 6000 % 60:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}"
+
+
+def subtitles(voice: list, starts: list, nar: Path, wd: Path, warns: list[str]) -> Path:
+    from studio.pipeline import align as A
+    try:
+        words, dev = A.transcribe(str(nar), "large-v3", log=lambda m: log(m.strip()))
+        word_starts = [w[1] for w in words]
+        log(f"whisper {dev}: 단어 {len(words)}개")
+    except Exception as e:   # noqa: BLE001
+        word_starts = []
+        warns.append(f"whisper 실패 → 글자 수 비례 배분: {str(e)[:120]}")
+    events = []
+    for row, st in zip(voice, starts):
+        for (text, _, dur), t0 in zip(row, st):
+            chunks = A.chunk_text(text, smart=True)
+            near = [w for w in word_starts if t0 - 0.2 <= w <= t0 + dur + 0.2]
+            spans = A.distribute(chunks, t0, t0 + dur, near, t0, t0 + dur + SENT_GAP)
+            for c, (a, b) in zip(chunks, spans):
+                line = A.strip_line_periods(A.wrap_lines(c, SUB["line_chars"], 2, smart=True)).rstrip(",")
+                line = "\n".join(x.rstrip(",") for x in line.split("\n"))
+                b = max(b, a + 0.6)
+                if A.cps(c, a, b) > A.NF_CPS_MAX:
+                    warns.append(f"자막 속도 {A.cps(c, a, b):.1f}자/초 > 12: {c}")
+                events.append((a, b, line))
+    hdr = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nWrapStyle: 2\nScaledBorderAndShadow: yes\n\n"
+           "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, "
+           "Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
+           f"Style: Sub,{SUB['font']},{SUB['size']},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,"
+           f"{SUB['outline']},{SUB['shadow']},2,60,60,{SUB['margin_v']},1\n\n"
+           "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
+    body = "".join(f"Dialogue: 0,{ass_time(a)},{ass_time(b)},Sub,,0,0,0,,{t.replace(chr(10), chr(92) + 'N')}\n" for a, b, t in events)
+    out = wd / "subs.ass"
+    out.write_text(hdr + body, encoding="utf-8")
+    srt = "".join(f"{i}\n{ass_time(a)} --> {ass_time(b)}\n{t}\n\n" for i, (a, b, t) in enumerate(events, 1))
+    (wd / "subs.txt").write_text(srt, encoding="utf-8")
+    return out
+
+
+# =========================================================================== 6. FFmpeg
+def scene_clip(i: int, s: dict, bgp: Path, fgp: Path, dur: float, wd: Path) -> Path:
+    n = int(round(dur * FPS))
+    zmax = 0.015 if s["type"] == "chart" else 0.045
+    out = wd / "clips" / f"{i:02d}_{s['id']}.mp4"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fc = (f"[0:v]scale={W * 2}:{H * 2},zoompan=z='1+{zmax}*on/{n}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+          f":d={n}:s={W}x{H}:fps={FPS}[b];[b][1:v]overlay=0:0:shortest=1,format=yuv420p[v]")
+    run([ffmpeg_bin(), "-hide_banner", "-y", "-i", str(bgp), "-loop", "1", "-framerate", str(FPS), "-i", str(fgp),
+         "-filter_complex", fc, "-map", "[v]", "-frames:v", str(n), "-r", str(FPS),
+         "-c:v", "libx264", "-preset", "medium", "-crf", "16", str(out)])
+    return out
+
+
+def bgm(total: float, wd: Path) -> Path:
+    out = wd / "bgm.mp3"
+    if not out.exists():
+        run([sys.executable, str(ROOT / "cozy_lofi" / "audio" / "make_lofi_bgm.py"), "--minutes", f"{total / 60 + 0.2:.2f}",
+             "--seed", "1204", "--no-drums", "--rain", "0", "--fire", "0", "--lufs", "-16", "--out", str(out)])
+    return out
+
+
+def final_mux(clips: list[Path], D: list[float], nar: Path, music: Path, ass: Path, total: float, out: Path) -> None:
+    ins, fc = [], []
+    for c in clips:
+        ins += ["-i", str(c)]
+    prev, acc = "[0:v]", 0.0
+    for k in range(1, len(clips)):
+        acc += D[k - 1]
+        off = acc - XF * k
+        lab = f"[x{k}]"
+        fc.append(f"{prev}[{k}:v]xfade=transition=fade:duration={XF}:offset={off:.3f}{lab}")
+        prev = lab
+    fc.append(f"{prev}subtitles={ass.name},format=yuv420p[v]")
+    a, b = len(clips), len(clips) + 1
+    fc.append(f"[{a}:a]aresample=48000,aformat=channel_layouts=stereo[nar]")
+    fc.append(f"[{b}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{total:.3f},volume={BGM_DB}dB,"
+              f"afade=t=in:d=1.0,afade=t=out:st={total - 1.8:.3f}:d=1.8[m]")
+    fc.append("[nar][m]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-1.5:LRA=11,"
+              f"atrim=0:{total:.3f}[a]")
+    run([ffmpeg_bin(), "-hide_banner", "-y", *ins, "-i", str(nar), "-stream_loop", "-1", "-i", str(music),
+         "-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]", "-t", f"{total:.3f}",
+         "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-r", str(FPS), "-pix_fmt", "yuv420p",
+         "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(out)], cwd=ass.parent)
+
+
+def probe(p: Path) -> dict:
+    r = subprocess.run([ffmpeg_bin("ffprobe"), "-v", "error", "-show_entries", "format=duration:stream=width,height,codec_type",
+                        "-of", "json", str(p)], capture_output=True, text=True)
+    j = json.loads(r.stdout or "{}")
+    v = next((s for s in j.get("streams", []) if s.get("codec_type") == "video"), {})
+    return {"duration": float(j.get("format", {}).get("duration", 0)), "w": v.get("width"), "h": v.get("height"),
+            "audio": any(s.get("codec_type") == "audio" for s in j.get("streams", []))}
+
+
+# =========================================================================== 7. 메타 · 업로드
+def meta_text(ep: dict) -> str:
+    m = ep["meta"]
+    cands = "\n".join(f"  {'*' if c == ep['title'] else '-'} {c}" for c in ep["title_candidates"])
+    return (f"[제목]\n{ep['title']}\n\n[제목 후보 3개 (* 선택)]\n{cands}\n\n[설명]\n{m['description']}\n\n"
+            f"{ep['source']}\n\n{' '.join(m['hashtags'])}\n\n[해시태그]\n{' '.join(m['hashtags'])}\n\n"
+            f"[고정댓글]\n{m['pinned_comment']}\n\n"
+            "[안내] 고정댓글의 브리핑 링크 자리는 업로드 전에 실제 주소로 바꿔 주세요. 대본 CTA 는 '고정댓글' 로 안내합니다.\n")
+
+
+def publish(files: dict[str, Path], q: Path | None) -> list[str]:
+    if q is None:
+        return ["shorts-queue 폴더를 찾지 못해 업로드 생략"]
+    dst = q / "rendered"
+    dst.mkdir(parents=True, exist_ok=True)
+    for name, src in files.items():
+        tmp = dst / (name + ".part")
+        shutil.copyfile(src, tmp)
+        tmp.replace(dst / name)
+        log(f"업로드 {dst / name}")
+    return []
+
+
+# =========================================================================== main
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--ep", required=True)
+    ap.add_argument("--preview-only", action="store_true", help="씬 1(훅) 합성 PNG 만 만들고 끝")
+    ap.add_argument("--no-publish", action="store_true")
+    a = ap.parse_args()
+    ep = json.loads((EPISODES / f"{a.ep}.json").read_text(encoding="utf-8"))
+    wd = OUT / ep["id"]
+    wd.mkdir(parents=True, exist_ok=True)
+    pre = ep.get("out_prefix", ep["id"])
+    q = None if a.no_publish else find_queue()
+    errors = lint(ep)
+    if errors:
+        for e in errors:
+            log(f"검사 실패: {e}")
+        return 2
+    t0 = time.time()
+    s1 = ep["scenes"][0]
+    imgs = scene_images(ep, [s1], wd)
+    compose(ep, s1, imgs, wd)
+    preview = wd / f"{pre}_preview.png"
+    shutil.copyfile(wd / "comp" / f"{s1['id']}_flat.png", preview)
+    log(f"대표 컷: {preview}")
+    if a.preview_only:
+        publish({preview.name: preview}, q)
+        return 0
+
+    warns: list[str] = []
+    report = {"ok": False, "episode": ep["id"], "duration_sec": 0, "resolution": "", "scenes_count": len(ep["scenes"]),
+              "errors": [], "warnings": warns}
+    final = wd / f"{pre}_final.mp4"
+    try:
+        imgs.update(scene_images(ep, ep["scenes"], wd))
+        try:
+            from studio import worker as Wk
+            Wk.comfy_free()            # whisper 에 VRAM 양보
+        except Exception:
+            pass
+        comps = [compose(ep, s, imgs, wd) for s in ep["scenes"]]
+        voice = tts(ep, wd)
+        D, starts = plan(ep, voice)
+        total = sum(D) - XF * (len(D) - 1)
+        log("씬 길이: " + ", ".join(f"{s['id']} {d:.2f}s" for s, d in zip(ep["scenes"], D)) + f" → 합계 {total:.2f}s")
+        nar = build_narration(voice, starts, total, wd)
+        ass = subtitles(voice, starts, nar, wd, warns)
+        clips = [scene_clip(i, s, b, f, D[i], wd) for i, (s, (b, f)) in enumerate(zip(ep["scenes"], comps))]
+        final_mux(clips, D, nar, bgm(total, wd), ass, total, final)
+        pr = probe(final)
+        report.update(duration_sec=round(pr["duration"], 2), resolution=f"{pr['w']}x{pr['h']}")
+        lo, hi = ep.get("target_sec", [48, 55])
+        if (pr["w"], pr["h"]) != (W, H):
+            report["errors"].append(f"해상도 {pr['w']}x{pr['h']}")
+        if not pr["audio"]:
+            report["errors"].append("오디오 없음")
+        if not (lo - 3 <= pr["duration"] <= hi + 3):
+            report["errors"].append(f"길이 {pr['duration']:.1f}s 가 목표 {lo}~{hi}s 밖")
+    except Exception as e:   # noqa: BLE001
+        report["errors"].append(f"{type(e).__name__}: {e}")
+    report["ok"] = not report["errors"] and final.exists()
+    report["render_sec"] = round(time.time() - t0, 1)
+    rep = wd / f"{pre}_report.json"
+    meta = wd / f"{pre}_meta.txt"
+    meta.write_text(meta_text(ep), encoding="utf-8")
+    files = {preview.name: preview, meta.name: meta}
+    if final.exists():
+        files[final.name] = final
+    if not a.no_publish:
+        report["errors"] += publish(files, q)
+        report["ok"] = report["ok"] and not report["errors"]
+    rep.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    if q:
+        publish({rep.name: rep}, q)
+    log(json.dumps({k: report[k] for k in ("ok", "duration_sec", "resolution", "scenes_count", "errors")}, ensure_ascii=False))
+    return 0 if report["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

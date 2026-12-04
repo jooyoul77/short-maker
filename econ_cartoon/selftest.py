@@ -1,0 +1,65 @@
+"""econ_cartoon 점검 (네트워크·GPU 불필요): 주문서 검사·슬롭 금지 규칙·타임라인·합성·차트."""
+from __future__ import annotations
+
+import copy
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
+import render as R  # noqa: E402
+
+fails = 0
+
+
+def check(name: str, cond: bool) -> None:
+    global fails
+    print(("PASS " if cond else "FAIL ") + name)
+    fails += 0 if cond else 1
+
+
+for p in sorted(R.EPISODES.glob("*.json")):
+    ep = json.loads(p.read_text(encoding="utf-8"))
+    check(f"{p.stem}: 주문서 검사 통과 {R.lint(ep)}", R.lint(ep) == [])
+
+ep = json.loads(next(R.EPISODES.glob("*.json")).read_text(encoding="utf-8"))
+bad = copy.deepcopy(ep)
+bad["scenes"][0]["narration"] += " 지금 바로 확인 →"
+check("화살표 차단", any("화살표" in e for e in R.lint(bad)))
+bad = copy.deepcopy(ep)
+bad["scenes"][1]["title_lines"] = [[["MARKET BRIEF", "white"]]]
+check("영어 대문자 라벨 차단", any("대문자" in e for e in R.lint(bad)))
+bad = copy.deepcopy(ep)
+bad["scenes"][1]["narration"] = "AI 칩 수요를 통해 올랐어요. 링크 확인하세요."
+errs = R.lint(bad)
+check("영어 혼입·번역투·링크 CTA 차단", all(any(k in e for e in errs) for k in ("영어", "번역투", "링크")))
+bad = copy.deepcopy(ep)
+bad["scenes"][0]["panels"][0]["prompt"] += ", a sign reading 3.9"
+check("FLUX 프롬프트 글자·숫자 차단", any("FLUX" in e for e in R.lint(bad)))
+
+check("문장 분리", R.sentences("가요. 왜요? 좋아!") == ["가요.", "왜요?", "좋아!"])
+check("ASS 시각", R.ass_time(61.234) == "0:01:01.23")
+
+voice = [[("a", Path("x"), 2.0)], [("b", Path("x"), 3.0), ("c", Path("x"), 2.0)]]
+D, st = R.plan({"target_sec": [10, 12]}, voice)
+total = sum(D) - R.XF * (len(D) - 1)
+check(f"짧으면 목표 최소 길이까지 늘림 ({total:.2f}s)", 10 <= total <= 11)
+check("둘째 씬 첫 문장 = 첫 씬 길이 - xfade + LEAD", abs(st[1][0] - (D[0] - R.XF + R.LEAD)) < 1e-3)
+
+with tempfile.TemporaryDirectory() as td:
+    wd = Path(td)
+    ch = R.make_chart(ep["scenes"][2]["chart"], wd)
+    check("차트 PNG", ch.exists() and ch.stat().st_size > 5000)
+    bgp, fgp = R.compose(ep, ep["scenes"][2], {}, wd)
+    from PIL import Image
+    check("합성 레이어 1080x1920", Image.open(bgp).size == (1080, 1920) and Image.open(fgp).mode == "RGBA")
+    sig = copy.deepcopy(ep["scenes"][4])
+    sig.pop("prompt", None)
+    R.compose(ep, {**sig, "id": "sig_noimg"}, {}, wd)
+    check("시그니처 카드(이미지 없이도)", (wd / "comp" / "sig_noimg_flat.png").exists())
+
+print("ALL PASS" if not fails else f"{fails} FAIL")
+sys.exit(1 if fails else 0)

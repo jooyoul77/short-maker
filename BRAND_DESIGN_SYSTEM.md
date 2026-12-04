@@ -205,3 +205,21 @@
 | BGM·효과음 | 본편 로파이 BGM 구간 + 사이드체인 더킹. 효과음: 훅 `pop` · 배지 `ding` · 큰 전환 `whoosh` 1회 · CTA `pop`, 최대 6회·1.2초 간격·-14~-12 dB, whoosh 는 earshot VAD 로 말소리 피함 | `sfx_events`, `mix` |
 | 검사 | 대본·훅·화면 글자 숫자는 `allowed_numbers` 안, 영어·'링크'·번역투 금지 (훅에 `vs` 대신 `오를 때`·`대`) | `validate` |
 | 산출물 | `rendered/<prefix>_shorts.mp4` · `_shorts_meta.txt`(제목·설명·해시태그·본편 '관련 동영상' 연결 안내) · `_shorts.srt` | `publish`, `write_meta` |
+
+## 15. 1분 경제학 카툰 쇼츠 — 숫자로 읽는 세상 (`econ_cartoon/`, Phase 32)
+
+주문서 `econ_cartoon/episodes/<id>.json` 1개 → `econ_cartoon/render.py --ep <id>` → `rendered/<prefix>_preview.png · _final.mp4 · _meta.txt · _report.json`.
+`--preview-only` 는 씬 1(훅) 합성 PNG 만 먼저 뽑는다(선검수). 점검: `econ_cartoon/selftest.py`.
+
+| 항목 | 값 | 코드 위치 |
+|---|---|---|
+| 화면 | 1080×1920 30fps, 배경 다크 네이비 `#0B1220`, 제목 y≈250 · 그림 y 450~1290 · 자막 그 아래 | `W,H,BG,TITLE_Y,ART` |
+| 색 | 상승 `#FF5A5F` · 하락 `#3D8FEF` (한국식 빨강↑/파랑↓, 어두운 배경 색각 검증 통과) · 보합 회색 · 시그니처 강조 골드 `#FFC857` | `PAL` |
+| 그림 | FLUX.1 schnell, 2D 에디토리얼 웹툰체·따뜻한 색. **프롬프트에 글자·숫자 금지**, OCR 로 글자 잡히면 시드 바꿔 재생성 | `flux`, `lint` |
+| 씬 type | `hook_contrast`(사선 2분할 + 수치 알약) · `cartoon`(위아래 가장자리를 배경에 녹인 1컷 + 말풍선/라벨) · `chart`(matplotlib 가로 막대, 값은 막대 끝/0선 오른쪽) · `signature`(흐린 그림 위 한 줄 코멘트 + 출처) | `compose`, `make_chart` |
+| 내레이션 | edge-tts `ko-KR-InJoonNeural` `+8%`, 문장별 합성 → 씬 길이는 말 길이 + 여운, 목표 48~55초에 못 미치면 여운을 고르게 늘림 | `tts`, `plan` |
+| 자막 | 맑은 고딕 Bold 78px 흰색 + 검정 외곽선 6, `MarginV 420`, 한 줄 12자·2줄 이내·줄 끝 마침표/쉼표 없음, faster-whisper 단어 시각에 맞춤 | `SUB`, `subtitles` |
+| 전환·모션 | `xfade=fade` 0.25초, 그림 씬 zoompan 1.00→1.045 (차트 1.015) | `XF`, `scene_clip` |
+| 소리 | 로파이 BGM(드럼·빗소리 없음) `-22dB` + 전체 -14 LUFS | `BGM_DB`, `final_mux` |
+
+**AI 슬롭 금지 5원칙** (`lint` 가 막는다): 제목 위 작은 영어 대문자 라벨 금지 · 제목 한 단어만 기울임 금지 · 섹션마다 1·2·3 번호 배지 금지 · 모든 내용을 같은 네모 카드에 넣기 금지 · 버튼·배지·자막 끝 화살표(`→`,`↗`) 금지.

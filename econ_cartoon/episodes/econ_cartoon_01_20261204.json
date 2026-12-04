@@ -1,0 +1,81 @@
+{
+  "id": "econ_cartoon_01_20261204",
+  "out_prefix": "econ_cartoon_01",
+  "channel": "숫자로 읽는 세상",
+  "date": "2026-12-04",
+  "source": "출처: 2026.12.04 글로벌 경제 브리핑",
+  "voice": "ko-KR-InJoonNeural",
+  "rate": "+8%",
+  "target_sec": [48, 55],
+  "title_candidates": [
+    "같은 날 반도체 +3.9% vs 비트코인 -12%, 왜 정반대로 갔을까",
+    "비트코인 -12% 빠진 날, 반도체는 왜 +3.9% 올랐을까",
+    "하루 만에 15.9%p 벌어진 반도체와 비트코인, 돈은 어디로 갔나"
+  ],
+  "title": "같은 날 반도체 +3.9% vs 비트코인 -12%, 왜 정반대로 갔을까",
+  "style_prompt": "clean 2D editorial webtoon cartoon illustration, flat warm colors, soft cel shading, bold clean outlines, deep dark navy blue background, cozy warm lighting, simple composition, high quality",
+  "negative_words": "no text, no letters, no numbers, no words, no logo, no watermark, no signage",
+  "scenes": [
+    {
+      "id": "hook",
+      "type": "hook_contrast",
+      "narration": "같은 날, 반도체는 3.9% 올랐는데 비트코인은 12%나 빠졌어요. 왜 정반대로 갔을까요?",
+      "title_lines": [[["반도체 ", "white"], ["+3.9%", "up"]], [["vs 비트코인 ", "white"], ["-12%", "down"]]],
+      "panels": [
+        {"prompt": "a cheerful cute computer microchip character with tiny arms and legs, big happy smile, jumping up joyfully with raised arms, sparkles around, warm golden glow", "seed": 41201, "sticker": "+3.9%", "tone": "up", "name": "반도체"},
+        {"prompt": "a worried cute round golden coin character with a sad face, falling down through heavy blue rain under a dark storm cloud, sweat drops", "seed": 41202, "sticker": "-12%", "tone": "down", "name": "비트코인", "focus_y": 0.95, "sticker_side": "left"}
+      ]
+    },
+    {
+      "id": "explain_1",
+      "type": "cartoon",
+      "narration": "이유는 돈의 피신이에요. 이번 달 미국 금리 회의에서 금리를 내릴지 아직 아무도 몰라요. 이렇게 불확실할 땐 위험한 자산부터 돈이 빠져요. 코인에서 나온 돈은 실적이 받쳐주는 인공지능 반도체로 몰렸고요.",
+      "title_lines": [[["왜 갈렸을까?", "white"]]],
+      "prompt": "a group of cute little cartoon money bags with tiny legs running away from a shaky wobbling pile of golden coins under a storm cloud on the left, toward a sturdy bright computer chip factory building with warm glowing windows on the right, wide editorial cartoon scene",
+      "seed": 41203,
+      "bubbles": [
+        {"text": "금리 인하, 될까?", "xy": [0.27, 0.10], "tail": "down"},
+        {"text": "실적 있는 쪽으로!", "xy": [0.70, 0.86], "tail": "up"}
+      ]
+    },
+    {
+      "id": "chart",
+      "type": "chart",
+      "narration": "숫자로 보면 더 선명해요. 반도체는 3.9% 상승, 미국 대표 지수는 거의 제자리, 비트코인은 12% 하락. 같은 하루인데 돈이 가는 길이 완전히 갈렸죠.",
+      "title_lines": [[["같은 날, 자산별 등락", "white"]]],
+      "chart": {
+        "unit": "%",
+        "bars": [
+          {"label": "반도체", "value": 3.9, "text": "+3.9%"},
+          {"label": "S&P500", "value": 0.0, "text": "보합"},
+          {"label": "비트코인", "value": -12.0, "text": "-12.0%"}
+        ]
+      }
+    },
+    {
+      "id": "explain_2",
+      "type": "cartoon",
+      "narration": "진짜 승부는 오늘 밤이에요. 미국 11월 고용보고서가 나와요. 고용이 너무 뜨거우면 금리 인하에 브레이크, 적당히 식으면 연말 랠리 기대가 살아나요.",
+      "title_lines": [[["오늘 밤 ", "white"], ["진짜 승부", "up"]]],
+      "prompt": "a big shiny old-fashioned brass balance scale in the center, on the left pan a glowing hot red cartoon thermometer with steam, on the right pan a calm steaming cup of warm tea, cute editorial cartoon, symmetrical composition",
+      "seed": 41204,
+      "labels": [
+        {"lines": ["고용 과열", "인하 브레이크"], "xy": [0.24, 0.84], "tone": "up"},
+        {"lines": ["적당히 식으면", "연말 랠리"], "xy": [0.76, 0.84], "tone": "down"}
+      ]
+    },
+    {
+      "id": "outro",
+      "type": "signature",
+      "narration": "숫자 하나에 시장이 흔들릴 땐, 가격보다 돈이 어디로 피신했는지를 먼저 보세요. 오늘 브리핑 원문은 고정댓글에 있어요.",
+      "quote": ["숫자 하나에", "시장이 흔들릴 땐,", "가격보다", "'돈이 어디로 피신했는지'를", "먼저 보세요."],
+      "prompt": "a small cartoon person holding a magnifying glass following a trail of tiny golden coins walking into a cozy warm lit shelter at night, calm quiet city silhouette, lots of empty dark navy sky",
+      "seed": 41205
+    }
+  ],
+  "meta": {
+    "description": "같은 날 반도체는 +3.9%, 비트코인은 -12%.\n12월 미국 금리 결정을 앞두고 불확실성이 커지자 위험자산에서 먼저 돈이 빠지고, 실적이 받쳐주는 인공지능·반도체로 돈이 옮겨갔습니다.\n오늘 밤 미국 11월 고용보고서가 연말 흐름을 가를 변수입니다.\n\n※ 투자 권유가 아닌 시장 해설입니다.",
+    "hashtags": ["#숫자로읽는세상", "#경제쇼츠", "#반도체", "#비트코인", "#금리", "#고용보고서", "#shorts"],
+    "pinned_comment": "📌 오늘(12/4) 글로벌 경제 브리핑 원문: [브리핑 링크를 여기에 붙여 넣으세요]\n여러분은 오늘 밤 고용보고서, 뜨거울 것 같나요 식을 것 같나요?"
+  }
+}
