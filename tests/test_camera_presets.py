@@ -95,6 +95,20 @@ class RealismPresetTest(unittest.TestCase):
         self.assertIn("Kodak Portra 400", seen["req"].prompt)
         self.assertIn("octane render", seen["req"].negative)
 
+    def test_deep_focus_strips_bokeh(self):
+        """Phase 49 deep_focus_realism — soft bokeh 제거 + f/5.6 깊은 심도, 필름 질감은 유지."""
+        from ai_gateway.presets import apply_realism, realism_preset
+        p = realism_preset("deep_focus_realism")
+        self.assertIsNone(HANGUL.search(p["prompt_en"] + p["negative_en"]))
+        pr, ng = apply_realism("rainy window, a mug, soft bokeh, calm mood", "text", "deep_focus_realism")
+        self.assertNotIn("bokeh", pr.lower())
+        self.assertIn("calm mood", pr)
+        self.assertIn("Kodak Portra 400", pr)
+        self.assertIn("shot at f/5.6 deep focus", pr)
+        self.assertIn("shallow depth of field", ng)
+        self.assertIn("plastic", ng)
+        self.assertEqual(apply_realism(pr, ng, "deep_focus_realism"), (pr, ng))
+
 
 if __name__ == "__main__":
     unittest.main()

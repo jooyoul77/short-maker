@@ -7,6 +7,11 @@
 A(왼쪽) = 기존 output/bench/img/<scene>__z_image_turbo.png (bench_suite 시드 42 그대로)
 B(오른쪽) = 같은 시드·프롬프트·해상도 + realism="film_realism" → <scene>__z_image_film.png
 결과: output/bench/realism_ab_grid.png · realism_ab_report.json → 드라이브 shorts-queue/rendered/
+
+Phase 49 (작업 지시서 #42): --v2
+  A(왼쪽) = <scene>__z_image_film.png (Phase 48 B)
+  B(오른쪽) = 같은 시드·해상도 + realism="deep_focus_realism" (soft bokeh 제거 + f/5.6) → <scene>__z_image_deep.png
+  결과: realism_ab_grid_v2.png · realism_ab_v2_report.json
 """
 from __future__ import annotations
 
@@ -27,9 +32,20 @@ from ai_gateway.presets import apply_realism, realism_preset  # noqa: E402
 DRIVE_OUT = Path(r"G:\내 드라이브\shorts-queue\rendered")
 OUT = ROOT / "output" / "bench"
 LABEL_A, LABEL_B = "기존 기본값", "필름 그레인 + 직물·종이 질감"
+VARIANTS = {
+    "v1": {"phase": 48, "task": "작업 지시서 #41 — z_image_turbo 35mm 필름·생활 질감 A/B",
+           "a": "z_image_turbo", "a_realism": None, "b": "z_image_film", "realism": "film_realism",
+           "labels": (LABEL_A, LABEL_B), "grid": "realism_ab_grid.png", "report": "realism_ab_report.json",
+           "title": "실사 질감 A/B — z_image_turbo"},
+    "v2": {"phase": 49, "task": "작업 지시서 #42 — soft bokeh 제거 + f/5.6 깊은 심도 A/B",
+           "a": "z_image_film", "a_realism": "film_realism", "b": "z_image_deep", "realism": "deep_focus_realism",
+           "labels": ("필름 질감 (soft bokeh)", "f/5.6 깊은 심도"), "grid": "realism_ab_grid_v2.png",
+           "report": "realism_ab_v2_report.json", "title": "배경 선명도 A/B — z_image_turbo"},
+}
 
 
-def build_ab_grid(a_png: Path, b_png: Path, out_png: Path, sub: str = "", cell_w: int = 640) -> Path:
+def build_ab_grid(a_png: Path, b_png: Path, out_png: Path, sub: str = "", cell_w: int = 640,
+                  labels: tuple[str, str] = (LABEL_A, LABEL_B), title: str = "실사 질감 A/B — z_image_turbo") -> Path:
     from PIL import Image, ImageDraw
     BG, INK, MUTED, CARD, ACC = (11, 18, 32), (244, 246, 251), (150, 160, 182), (22, 32, 52), (255, 196, 87)
     cell_h = int(cell_w * 1344 / 768)
@@ -37,9 +53,9 @@ def build_ab_grid(a_png: Path, b_png: Path, out_png: Path, sub: str = "", cell_w
     W, H = PAD * 3 + cell_w * 2, TITLE_H + LAB_H + cell_h + PAD
     im = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(im)
-    d.text((PAD, 22), "실사 질감 A/B — z_image_turbo", font=_font(42, "black"), fill=INK)
+    d.text((PAD, 22), title, font=_font(42, "black"), fill=INK)
     d.text((PAD, 80), sub, font=_font(20, "regular"), fill=MUTED)
-    for j, (png, lab, col) in enumerate(((a_png, LABEL_A, INK), (b_png, LABEL_B, ACC))):
+    for j, (png, lab, col) in enumerate(((a_png, labels[0], INK), (b_png, labels[1], ACC))):
         x = PAD + j * (cell_w + PAD)
         d.rounded_rectangle((x, TITLE_H, x + cell_w, TITLE_H + LAB_H - 12), 12, fill=CARD)
         f = _font(34, "bold")
@@ -61,24 +77,28 @@ def build_ab_grid(a_png: Path, b_png: Path, out_png: Path, sub: str = "", cell_w
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--scene", default="cozy_scene", choices=("cozy_scene", "product_studio"))
-    ap.add_argument("--realism", default="film_realism")
+    ap.add_argument("--realism", default=None, help="B 프리셋 (기본: v1=film_realism, v2=deep_focus_realism)")
+    ap.add_argument("--v2", action="store_true", help="Phase 49: film(A) vs deep_focus(B)")
     ap.add_argument("--grid-only", action="store_true")
     ap.add_argument("--no-upload", action="store_true")
     a = ap.parse_args(argv)
+    v = VARIANTS["v2" if a.v2 else "v1"]
+    a.realism = a.realism or v["realism"]
 
     suite = json.loads(DEFAULT_SUITE.read_text(encoding="utf-8"))["image"]
     sc = next(s for s in suite["scenarios"] if s["id"] == a.scene)
-    a_png = OUT / "img" / f"{a.scene}__z_image_turbo.png"
-    b_png = OUT / "img" / f"{a.scene}__z_image_film.png"
-    grid, rep_path = OUT / "realism_ab_grid.png", OUT / "realism_ab_report.json"
+    a_png = OUT / "img" / f"{a.scene}__{v['a']}.png"
+    b_png = OUT / "img" / f"{a.scene}__{v['b']}.png"
+    grid, rep_path = OUT / v["grid"], OUT / v["report"]
+    prompt_a, neg_a = apply_realism(sc["prompt"], suite["negative"], v["a_realism"])
     prompt_b, neg_b = apply_realism(sc["prompt"], suite["negative"], a.realism)
-    report = {"phase": 48, "task": "작업 지시서 #41 — z_image_turbo 35mm 필름·생활 질감 A/B",
+    report = {"phase": v["phase"], "task": v["task"],
               "started_at": time.strftime("%Y-%m-%d %H:%M:%S"), "model": "z_image_turbo", "scene": a.scene,
               "conditions": {"seed": suite["seed"], "width": suite["width"], "height": suite["height"],
                              "steps": "registry default_steps (A 와 동일)"},
-              "A": {"label": LABEL_A, "image": str(a_png.relative_to(ROOT)), "prompt": sc["prompt"],
-                    "negative": suite["negative"]},
-              "B": {"label": LABEL_B, "image": str(b_png.relative_to(ROOT)), "realism": a.realism,
+              "A": {"label": v["labels"][0], "image": str(a_png.relative_to(ROOT)), "realism": v["a_realism"],
+                    "prompt": prompt_a, "negative": neg_a},
+              "B": {"label": v["labels"][1], "image": str(b_png.relative_to(ROOT)), "realism": a.realism,
                     "prompt": prompt_b, "negative": neg_b},
               "realism_preset": realism_preset(a.realism)}
     ok = True
@@ -97,7 +117,7 @@ def main(argv=None) -> int:
                                 "peak_vram_mb": r.get("peak_vram_mb"), "error": r.get("error") or res.get("error")})
             ok = bool(res.get("ok"))
     sub = f"같은 시드 {suite['seed']} · {suite['width']}x{suite['height']} · {a.scene} · 왼쪽 A / 오른쪽 B"
-    build_ab_grid(a_png, b_png, grid, sub)
+    build_ab_grid(a_png, b_png, grid, sub, labels=v["labels"], title=v["title"])
     report["grid"] = str(grid.relative_to(ROOT))
     report["finished_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
     rep_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")

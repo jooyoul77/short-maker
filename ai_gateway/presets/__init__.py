@@ -58,9 +58,22 @@ def _append(base: str, tail: str) -> str:
     return f"{base}, {tail}" if base else tail
 
 
+def _strip(prompt: str, terms) -> str:
+    """Phase 49: 쉼표로 나뉜 프롬프트 조각 중 strip_terms 와 같은 조각(예: 'soft bokeh')을 뺀다."""
+    drop = {t.strip().lower() for t in terms or ()}
+    if not drop:
+        return prompt
+    parts = [s.strip() for s in (prompt or "").split(",")]
+    return ", ".join(s for s in parts if s and s.lower() not in drop)
+
+
 def apply_realism(prompt: str, negative: str = "", preset_id: str | None = "film_realism") -> tuple[str, str]:
-    """프롬프트·네거티브 꼬리에 실사 질감 보정 문구를 (중복 없이) 붙인다. preset_id 가 비면 그대로."""
+    """프롬프트·네거티브 꼬리에 실사 질감 보정 문구를 (중복 없이) 붙인다. preset_id 가 비면 그대로.
+    Phase 49: "extends" 로 부모 프리셋을 먼저 적용하고, "strip_terms" 조각은 프롬프트에서 지운다."""
     if not preset_id:
         return prompt, negative
     p = realism_preset(preset_id)
+    if p.get("extends"):
+        prompt, negative = apply_realism(prompt, negative, p["extends"])
+    prompt = _strip(prompt, p.get("strip_terms"))
     return _append(prompt, p["prompt_en"]), _append(negative, p["negative_en"])

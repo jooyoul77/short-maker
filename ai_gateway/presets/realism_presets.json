@@ -1,15 +1,38 @@
 {
   "version": 1,
   "schema": "realism_presets_v1",
-  "note": "Phase 48: z_image_turbo 실사 이미지의 매끈한 플라스틱(AI) 질감 보정. 주문서/라우터 payload 에 \"realism\": \"film_realism\" 을 주면 프롬프트·네거티브 꼬리에 붙는다.",
+  "note": "Phase 48: z_image_turbo 실사 이미지의 매끈한 플라스틱(AI) 질감 보정. 주문서/라우터 payload 에 \"realism\": \"film_realism\" 을 주면 프롬프트·네거티브 꼬리에 붙는다. Phase 49: deep_focus_realism = film_realism + 'soft bokeh' 등 흐림 문구 제거(strip_terms) + f/5.6 깊은 심도.",
   "presets": [
     {
       "id": "film_realism",
       "label_ko": "필름 그레인 + 직물·종이 질감",
       "why_ko": "찻잔·화분은 리얼한데 책·전등갓 같은 매끈한 면이 플라스틱처럼 보이는 문제 보정",
-      "applies_to": ["product_studio", "cozy_scene", "product_short", "image_product"],
+      "applies_to": [
+        "product_studio",
+        "cozy_scene",
+        "product_short",
+        "image_product"
+      ],
       "prompt_en": "shot on 35mm Kodak Portra 400 film, subtle organic film grain, tactile linen lampshade fabric, visible rough paper grain with handwritten ink notes on open book, natural imperfect dust and subtle wood scratches, candid smartphone/DSLR raw photo, soft natural shadow falloff",
       "negative_en": "plastic, CGI, 3D render, smooth airbrushed surface, synthetic, wax, Unreal Engine, octane render, overly clean, stock photo"
+    },
+    {
+      "id": "deep_focus_realism",
+      "label_ko": "필름 질감 + f/5.6 깊은 심도(배경 또렷)",
+      "why_ko": "soft bokeh 때문에 창틀·책상 모서리·배경이 CG 블러처럼 뭉개지는 문제 보정",
+      "extends": "film_realism",
+      "applies_to": [
+        "product_studio",
+        "cozy_scene",
+        "product_short",
+        "image_product"
+      ],
+      "strip_terms": [
+        "soft bokeh",
+        "bokeh"
+      ],
+      "prompt_en": "shot at f/5.6 deep focus, crisp sharp window frame and wooden sill, clear rain droplets on glass, sharp background depth, no artificial blur",
+      "negative_en": "bokeh, shallow depth of field, blurry background, mushy edges, out of focus window frame"
     }
   ]
 }
