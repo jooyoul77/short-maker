@@ -6,6 +6,7 @@
   POST /v1/image/generate    {"model","prompt","seed","width","height","steps"} → ImageResult
   POST /v1/text/generate     {"model","prompt","system","temperature","seed","json_mode"} → TextResult
   POST /v1/bench/run         {"suite"?, "models"?: [...], "only"?: "image"|"text"} → 벤치 요약 + 결과 경로
+  POST /v1/route             {"task_type", "payload": {...}, "dry_run"?: true} → 역할별 모델 자동 배정·실행 (Phase 40)
 GPU 작업은 잠금 1개로 한 번에 하나만 돈다. 127.0.0.1 에만 열린다.
 """
 from __future__ import annotations
@@ -21,7 +22,7 @@ from urllib.parse import parse_qs, urlparse
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from ai_gateway import generate_image, generate_text, registry  # noqa: E402
+from ai_gateway import generate_image, generate_text, registry, router  # noqa: E402
 from ai_gateway.adapters.base import ImageRequest, TextRequest  # noqa: E402
 
 GPU_LOCK = threading.Lock()
@@ -30,8 +31,10 @@ GPU_LOCK = threading.Lock()
 class Gateway:
     """요청 처리 로직 (HTTP 와 분리 — 테스트에서 detect/실행 함수를 바꿔 끼운다)."""
 
-    def __init__(self, detect=registry.detect_installed, image_fn=generate_image, text_fn=generate_text, bench_fn=None):
+    def __init__(self, detect=registry.detect_installed, image_fn=generate_image, text_fn=generate_text, bench_fn=None,
+                 route_runners=None):
         self.detect, self.image_fn, self.text_fn, self.bench_fn = detect, image_fn, text_fn, bench_fn
+        self.route_runners = route_runners
 
     def handle(self, method: str, path: str, body: dict | None) -> tuple[int, dict]:
         u = urlparse(path)
@@ -41,7 +44,7 @@ class Gateway:
                 ms = registry.public_view(self.detect())
                 return 200, {"models": [m for m in ms if not kind or m["kind"] == kind]}
             if method == "GET" and u.path in ("/", "/health"):
-                return 200, {"ok": True, "endpoints": ["/v1/models", "/v1/image/generate", "/v1/text/generate", "/v1/bench/run"]}
+                return 200, {"ok": True, "endpoints": ["/v1/models", "/v1/image/generate", "/v1/text/generate", "/v1/bench/run", "/v1/route"]}
             if method == "POST" and u.path == "/v1/image/generate":
                 req = ImageRequest.from_dict(body or {})
                 if not req.model or not req.prompt:
@@ -54,10 +57,21 @@ class Gateway:
                     return 400, {"error": "model·prompt 필수"}
                 with GPU_LOCK:
                     return 200, self.text_fn(req, self.detect()).to_dict()
+            if method == "POST" and u.path == "/v1/route":
+                b = body or {}
+                if not b.get("task_type"):
+                    return 400, {"error": "task_type 필수", "task_types": list(router.load_config()["routes"])}
+                if b.get("dry_run"):
+                    return 200, router.resolve(b["task_type"], self.detect())
+                with GPU_LOCK:
+                    return 200, router.route_and_run(b["task_type"], b.get("payload") or {}, models=self.detect(),
+                                                     runners=self.route_runners)
             if method == "POST" and u.path == "/v1/bench/run":
                 with GPU_LOCK:
                     return 200, (self.bench_fn or _bench)(body or {})
             return 404, {"error": f"없는 경로: {method} {u.path}"}
+        except router.RouteError as e:
+            return 400, {"error": str(e)}
         except KeyError as e:
             return 404, {"error": str(e)}
         except Exception as e:  # noqa: BLE001

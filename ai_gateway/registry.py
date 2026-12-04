@@ -1,7 +1,7 @@
 """모델 등록부 (Phase 39) — 모델별 메타데이터 + 집 PC 설치 여부 자동 탐지.
 
 새 모델 추가 = MODELS 에 dict 1개. 필드:
-  id · kind(image|text|bgm) · adapter(comfyui|ollama|cmd) · license · commercial_ok · default_steps · notes
+  id · kind(image|text|bgm|video) · adapter(comfyui|comfyui_video|ollama|cmd) · license · commercial_ok · default_steps · notes
   comfyui: files {models 하위폴더: [glob, ...]} (전부 있어야 installed) + workflow(그래프 조립 규칙)
            ai_gateway/workflows/<id>.json (ComfyUI Export(API)) 이 있으면 그 그래프를 우선 쓴다.
   ollama : ollama_name (ollama list 이름)
@@ -67,6 +67,18 @@ MODELS: list[dict] = [
                   "clip_type": "stable_diffusion", "vae": "qwen_image_vae*.safetensors", "latent": "EmptyLatentImage",
                   "cfg": 4.0, "sampler": "euler_ancestral", "scheduler": "simple"},
      "download": "huggingface.co/circlestone-labs/Anima → split_files 의 diffusion_models·text_encoders·vae",
+     "license_checked": "2026-12-04"},
+    # ------------------------------------------------------------------ 영상 (I2V, Phase 40 — 자리 예약)
+    {"id": "wan2_2_5b", "kind": "video", "adapter": "comfyui_video", "license": "apache-2.0", "commercial_ok": True,
+     "default_steps": 20, "notes": ("Wan 2.2 TI2V 5B. 첫 3초 훅 모션 I2V. 24fps·704x1280, 12GB VRAM 은 fp8/오프로딩 권장. "
+                                    "미설치면 라우터가 정적 켄번즈로 폴백."),
+     "files": {"diffusion_models": ["wan2.2_ti2v_5b*.safetensors"], "text_encoders": ["umt5_xxl*.safetensors"],
+               "vae": ["wan2.2_vae*.safetensors"]},
+     "workflow": {"type": "wan22_ti2v", "unet": "wan2.2_ti2v_5b*.safetensors", "clip": "umt5_xxl*.safetensors",
+                  "clip_type": "wan", "vae": "wan2.2_vae*.safetensors", "shift": 8.0, "cfg": 5.0,
+                  "sampler": "uni_pc", "scheduler": "simple"},
+     "download": ("huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged → diffusion_models/wan2.2_ti2v_5B_fp16.safetensors, "
+                  "text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors, vae/wan2.2_vae.safetensors (주말 수동 설치)"),
      "license_checked": "2026-12-04"},
     # ------------------------------------------------------------------ 텍스트 (Ollama)
     {"id": "qwen3_5_9b", "kind": "text", "adapter": "ollama", "ollama_name": "qwen3.5:9b", "license": "apache-2.0",
@@ -179,7 +191,7 @@ def detect_installed(comfy_files=_AUTO, tags=_AUTO,
     out = []
     for m in MODELS:
         e = copy.deepcopy(m)
-        if m["adapter"] == "comfyui":
+        if m["adapter"] in ("comfyui", "comfyui_video"):
             ok, found, missing = _comfy_status(m, comfy_files)
             e.update(installed=ok, resolved_files=found, missing=missing)
         elif m["adapter"] == "ollama":

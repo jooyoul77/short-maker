@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "basis": "Phase 39 벤치마크(output/bench/bench_report.json) 실측 — 2026-12-04",
+  "how_it_works": "upgrade.enabled=true 이고 설치된 후보가 있으면 그 모델을 먼저 쓴다 → 없으면 chain 순서대로 설치된 첫 모델 → 전부 미설치면 fallback. require_commercial=true 면 상업 '주의' 모델은 건너뛴다.",
+  "routes": {
+    "script_hook": {
+      "kind": "text",
+      "desc": "쇼츠 훅·구어체 대본",
+      "chain": ["gemma4_12b", "qwen3_5_9b"],
+      "why": "gemma4_12b 말투가 가장 자연스러움, 미설치 시 qwen3_5_9b",
+      "defaults": {"temperature": 0.7, "json_mode": false},
+      "require_commercial": true
+    },
+    "structured_json": {
+      "kind": "text",
+      "desc": "스펙·수치 비교표 JSON",
+      "chain": ["qwen3_5_9b", "gemma4_12b"],
+      "why": "qwen3_5_9b 수치·우세 판정 정확도 우선",
+      "defaults": {"temperature": 0.2, "json_mode": true},
+      "require_commercial": true
+    },
+    "image_product": {
+      "kind": "image",
+      "desc": "실사 제품컷",
+      "chain": ["flux1_schnell"],
+      "upgrade": {"enabled": true, "models": ["z_image_turbo"]},
+      "why": "현재 flux1_schnell, Z-Image Turbo 설치되면 자동 우선",
+      "defaults": {"width": 768, "height": 1344},
+      "require_commercial": true
+    },
+    "image_cartoon": {
+      "kind": "image",
+      "desc": "웹툰·카툰",
+      "chain": ["flux1_schnell"],
+      "upgrade": {"enabled": true, "models": ["flux2_klein_4b", "anima"]},
+      "why": "현재 flux1_schnell, FLUX.2 Klein 4B / Anima 설치되면 우선 (Anima 는 라이선스 확인 전 상업 주의라 건너뜀)",
+      "defaults": {"width": 768, "height": 1344},
+      "require_commercial": true
+    },
+    "video_motion": {
+      "kind": "video",
+      "desc": "첫 3초 훅 모션 I2V",
+      "chain": ["wan2_2_5b"],
+      "fallback": "kenburns",
+      "why": "Wan 2.2 5B 자리 예약, 미설치면 정적 켄번즈/2D 모션",
+      "defaults": {"duration_sec": 3.0, "camera_preset": "push_in", "fps": 24},
+      "require_commercial": true
+    }
+  }
+}

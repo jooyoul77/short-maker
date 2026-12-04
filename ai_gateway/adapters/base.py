@@ -80,6 +80,47 @@ class TextResult:
         return asdict(self)
 
 
+@dataclass
+class VideoRequest:
+    """I2V 표준 요청 (Phase 40) — 첫 3초 훅 모션용. camera_preset 은 comfyui_video.CAMERA_PRESETS 키."""
+    model: str
+    start_image: str                  # 시작 프레임 PNG/JPG 경로
+    prompt: str = ""
+    camera_preset: str = "push_in"
+    duration_sec: float = 3.0
+    seed: int = 42
+    width: int = 704                  # Wan 2.2 TI2V 5B 기본 해상도(세로 704x1280)
+    height: int = 1280
+    fps: int = 24
+    steps: int | None = None
+    negative: str = ""
+    out_path: str | None = None       # None 이면 output/ai_gateway/<model>_<seed>.mp4
+    timeout_sec: float = 1800
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "VideoRequest":
+        keys = cls.__dataclass_fields__.keys()
+        return cls(**{"model": "", "start_image": "", **{k: v for k, v in d.items() if k in keys}})
+
+
+@dataclass
+class VideoResult:
+    ok: bool
+    model: str | None
+    path: str | None = None
+    installed: bool = False
+    elapsed_sec: float = 0.0
+    peak_vram_mb: int | None = None
+    commercial_ok: bool = False
+    license: str = "unknown"
+    error: str | None = None
+    checklist: list = field(default_factory=list)
+    extra: dict = field(default_factory=dict)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
 # --------------------------------------------------------------------------- VRAM
 def gpu_used_mb() -> int | None:
     """GPU 0 의 현재 사용 VRAM(MB). nvidia-smi 가 없으면 None."""
