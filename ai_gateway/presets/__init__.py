@@ -1,0 +1,35 @@
+"""Phase 41 카메라·조명·렌즈 프리셋 (Hildegard cinema.toml Apache-2.0 참고, 9:16 쇼츠용).
+
+    from ai_gateway.presets import camera_preset, compose_prompt
+    compose_prompt("macro_product", "a stainless steel kettle on a marble counter")
+"""
+from __future__ import annotations
+
+import json
+from functools import lru_cache
+from pathlib import Path
+
+CAMERA_PRESETS = Path(__file__).resolve().parent / "camera_presets.json"
+
+
+@lru_cache(maxsize=None)
+def load_camera_presets(path: str | None = None) -> dict:
+    return json.loads(Path(path or CAMERA_PRESETS).read_text(encoding="utf-8"))
+
+
+def camera_preset(preset_id: str) -> dict:
+    for p in load_camera_presets()["presets"]:
+        if p["id"] == preset_id:
+            return p
+    raise KeyError(f"카메라 프리셋 없음: {preset_id}")
+
+
+def compose_prompt(preset_id: str, subject: str, *, video: bool = False) -> str:
+    """피사체 + 프리셋 문구. video=True 면 I2V 용 짧은 무빙 문구를 쓴다."""
+    p = camera_preset(preset_id)
+    tail = p["wan_motion_en"] if video else p["prompt_en"]
+    return f"{subject.strip().rstrip(',')}, {tail}" if subject.strip() else tail
+
+
+def negative_prompt() -> str:
+    return load_camera_presets()["negative_en"]
