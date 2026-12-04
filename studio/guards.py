@@ -160,5 +160,8 @@ def apply_order_guards(o: dict) -> dict:
     if hits and not o.get("before_after"):
         warns.append(f"물리 작동/변화 문장({', '.join(hits[:3])})이 있습니다. 억지 I2V 대신 "
                      f"\"before_after\": [{{\"match\": \"<그 문장>\"}}] 로 비포->애프터 빠른 컷을 권장합니다.")
+    # Phase 37: 실사용 효과음 값 검사
+    if "sfx_profile" in o and str(o["sfx_profile"] or "none").strip().lower() not in ("spray", "wipe", "boil", "chop", "none"):
+        warns.append(f"sfx_profile '{o['sfx_profile']}' 은 모르는 값입니다 (spray|wipe|boil|chop|none). 실사용 효과음 없이 진행합니다.")
     o["_warnings"] = list(dict.fromkeys(warns))
     return o

@@ -101,11 +101,14 @@
 | 가격·숫자 배지 등장 | `ding` — 배지 수만큼(최대 2) | -13 dB |
 | CTA 배지 등장 | `pop` | -14 dB |
 | 비포 → 애프터 컷 전환 (Phase 24) | `snap` — before→after 마다 | -13 dB |
+| 실사용 효과음 `sfx_profile` (Phase 37) | `spray`(칙)·`wipe`(쓱)·`boil`(보글)·`chop`(탁) — 훅 `pop` 과 비포애프터 `snap` 을 이 소리로 바꾸고, 비포애프터 컷이 없으면 시연 씬(beat `solution`/`demo`, 없으면 2번째 씬) 시작에 1회 | -13 dB |
 
 - **매 컷마다 넣지 않는다.** 영상당 최대 6회, 효과음끼리 최소 1.2초 간격.
 - 볼륨은 항상 **-14 ~ -12 dB** 로 고정(clamp). 내레이션(A1)을 가리지 않도록 `earshot`(VAD, 음성 구간 감지)으로
   말소리를 찾아 whoosh/pop 을 ±0.3초 안에서 **말소리가 가장 적은 곳**으로 자동 이동.
-- 소리 파일: `assets/sfx/<kind>.wav` 가 있으면 그것(직접 넣은 무료 효과음), 없으면 FFmpeg 합성음(0원).
+- 소리 파일: `assets/sfx/<kind>.wav` 가 있으면 그것(직접 넣은 무료 효과음), 없으면 합성음(0원).
+  Phase 37부터 `whoosh`(0.25초)·`pop`(0.12초)·`ding`(0.35초)·`alert_low`(0.2초)와 실사용 4종은 numpy 로 합성(피크 -3 dBFS, 앞뒤 페이드):
+  `studio\.venv\Scripts\python.exe -m studio.pipeline.audio_kit` (없는 것만) / `--force` (다시 만들고 옛 파일은 `assets/_audio_backup/`).
 - 코드: `studio/pipeline/sfx.py`, 믹스 `studio/pipeline/ffmpeg.py::final_args`.
 
 ## 8. 내레이션 (TTS)
@@ -167,7 +170,7 @@
 }
 ```
 생략한 키는 `presets/genre_product_fast.json` → `export_viral_30fps.json` 기본값(이 문서의 모든 규칙)이 적용된다.
-선택 키: `overlay`, `badges`, `cta_text`, `clip_max_sec`, `tts_engine`(gemini|edge), `sfx`,
+선택 키: `overlay`, `badges`, `cta_text`, `clip_max_sec`, `tts_engine`(gemini|edge), `sfx`, `sfx_profile`(spray|wipe|boil|chop|none, §7),
 `before_after`(물리 작동 씬 목록, §6-1) — 설명은 `studio/worker.py` 머리말.
 
 ## 13. 16:9 통계 롱폼 — 숫자로 읽는 세상 (`stats_longform/`, Phase 27)
@@ -210,6 +213,7 @@
 
 주문서 `econ_cartoon/episodes/<id>.json` 1개 → `econ_cartoon/render.py --ep <id>` → `rendered/<prefix>_preview.png · _final.mp4 · _meta.txt · _report.json`.
 `--preview-only` 는 씬 1(훅) 합성 PNG 만 먼저 뽑는다(선검수). 점검: `econ_cartoon/selftest.py`.
+`--variant v2` 는 시험 빌드: `<prefix>_v2_test.mp4 · _v2_report.json · _v2_preview.png` (meta 없음 → 업로더 대상 아님).
 
 | 항목 | 값 | 코드 위치 |
 |---|---|---|
@@ -219,8 +223,9 @@
 | 씬 type | `hook_contrast`(사선 2분할 + 수치 알약) · `cartoon`(위아래 가장자리를 배경에 녹인 1컷 + 말풍선/라벨) · `chart`(matplotlib 가로 막대, 값은 막대 끝/0선 오른쪽) · `signature`(흐린 그림 위 한 줄 코멘트 + 출처) | `compose`, `make_chart` |
 | 내레이션 | edge-tts `ko-KR-InJoonNeural` `+8%`, 문장별 합성 → 씬 길이는 말 길이 + 여운, 목표 48~55초에 못 미치면 여운을 고르게 늘림 | `tts`, `plan` |
 | 자막 | 맑은 고딕 Bold 78px 흰색 + 검정 외곽선 6, `MarginV 420`, 한 줄 12자·2줄 이내·줄 끝 마침표/쉼표 없음, faster-whisper 단어 시각에 맞춤 | `SUB`, `subtitles` |
-| 전환·모션 | `xfade=fade` 0.25초, 그림 씬 zoompan 1.00→1.045 (차트 1.015) | `XF`, `scene_clip` |
-| 소리 | 로파이 BGM(드럼·빗소리 없음) `-22dB` + 전체 -14 LUFS | `BGM_DB`, `final_mux` |
+| 전환·모션 | `xfade=fade` 0.25초, 그림 씬 zoompan 1.00→1.045 (차트 1.015). 말풍선·라벨은 씬 시작 0.35초에 0.12초 페이드로 '톡' 등장 | `XF`, `POP_AT`, `scene_clip` |
+| 그려지는 차트 (Phase 37) | 지표 차트는 matplotlib 프레임 누적(30fps, 약 4.75초 = 대기 0.3 + 그리기 4.0 + 여운): 주가선·밴드·보조지표가 왼쪽→오른쪽으로 그려지고(펜 끝 흰 점), 신호 표시(X·O·박스·라벨)는 그 날까지 그려지는 순간 0→120%→100% 로 톡, 선 끝 이름은 다 그린 뒤 페이드인. 제목·70/30 기준선은 처음부터. 끄려면 `"chart": {"animate": false}` | `animate_chart`, `ANIM` |
+| 소리 (Phase 37) | 내레이션 + BGM `assets/bgm/calm_econ_loop.wav`(72BPM 잔잔한 코드 루프, 주문서 `"bgm"` 으로 교체 가능 — YuE2 Studio 등으로 만든 wav 를 같은 이름으로 덮어써도 자동 교체) **말할 때 내레이션 대비 13.5%**, 쉬는 틈 +3dB 덕킹, 앞 1초·뒤 1.8초 페이드 + 효과음: 씬 전환 `whoosh` -13 · 말풍선/라벨 `pop` -14 · 차트 진짜 신호 O `ding` -12 · 가짜 신호 X `alert_low` -13 (서로 0.3초 이상) → numpy 믹스 피크 -1 dBFS 이하 → -14 LUFS, 리미터 -1.5 dB. 리포트 `audio.final.clipping`·`chart_anim` 으로 확인 | `sfx_plan`, `mix_audio`, `audio_check`, `chart_anim_check` |
 
 **지표 특강 확장 (Phase 33, `bollinger_rsi_01`)**
 - 비유는 일상 사물·생활 공간으로: 볼린저밴드 = 늘어나는 고무줄 울타리, RSI = 심리 온도계 + 가게 앞 줄. 온도계·가게는 FLUX 가 눈금 숫자·간판을 그리기 쉬우니 "plain blank tube", "blank walls" 로 막고 후보 여러 장 중 글자 없는 컷을 고른다.

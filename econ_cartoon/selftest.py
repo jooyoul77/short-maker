@@ -84,6 +84,33 @@ with tempfile.TemporaryDirectory() as td:
     R.compose(bb, {**bb["scenes"][-1], "id": "foot"}, {"foot": wd / "comp" / "sig_noimg_flat.png"}, wd)
     check("하단 안내(footer_note) 합성", (wd / "comp" / "foot_flat.png").exists())
 
+    # Phase 37: 그려지는 차트 + 말풍선 팝인 + 효과음 계획 + 믹스
+    check("차트 씬은 차트 레이어 분리(fg 에 안 굽힘)", (wd / "comp" / "chart_chart.json").exists())
+    an = R.animate_chart({"kind": "bollinger_rsi", "seed": 7}, wd, "anim_t", fps=6)
+    fr = sorted(Path(an["dir"]).glob("f_*.png"))
+    import numpy as np
+    alpha = [np.asarray(Image.open(f))[..., 3].astype(bool).sum() for f in (fr[2], fr[len(fr) // 2], fr[-1])]
+    check(f"차트 애니메이션: 프레임 {len(fr)}장, 그릴수록 늘어남 {alpha}", len(fr) == an["frames"] and alpha[0] < alpha[1] < alpha[2])
+    sg = an["signals"]
+    check(f"신호 순서 X→O→추세, 효과음 alert_low·ding {an['events']}",
+          sg["fake"] < sg["real"] < sg["trend"] <= R.ANIM["delay"] + R.ANIM["draw"]
+          and [e["kind"] for e in an["events"]][:2] == ["alert_low", "ding"])
+    R.compose(bb, bb["scenes"][0], {"hook": wd / "comp" / "sig_noimg_flat.png"}, wd)
+    check("말풍선은 팝인 레이어로", (wd / "comp" / "hook_pop.png").exists())
+    ev = R.sfx_plan(bb["scenes"], [6, 10, 10, 9, 10], [None, None, None, an, None], [True, True, True, False, True], 44)
+    kinds = [e["kind"] for e in ev]
+    check(f"효과음 계획: 전환 whoosh 4·신호 ding/alert {kinds}", kinds.count("whoosh") == 4 and "ding" in kinds and "alert_low" in kinds)
+    check("효과음 간격 >= 0.3초", all(b["t"] - a["t"] >= R.SFX_MIN_GAP - 1e-6 for a, b in zip(ev, ev[1:])))
+    from studio.pipeline import audio_kit as AK
+    sr = AK.SR
+    t = np.arange(int(8 * sr)) / sr          # 말소리 1.2~3.0초 · 3.8~5.6초 (BGM 페이드 구간 밖)
+    voice = 0.5 * np.sin(2 * np.pi * 180 * t) * (((t > 1.2) & (t < 3.0)) | ((t > 3.8) & (t < 5.6)))
+    nar = AK.write_wav(wd / "nar.wav", voice)
+    mixp, ai = R.mix_audio(nar, 8.0, [{"t": 1.0, "kind": "ding", "gain_db": -12}], AK.bgm_path(), wd)
+    mx = AK.read_wav(mixp)
+    check(f"믹스: BGM 내레이션 대비 12~15%, 피크 -1 dBFS 이하 {ai}",
+          12 <= ai["bgm_vs_voice_pct"] <= 15 and float(np.abs(mx).max()) <= 10 ** (-1 / 20) + 1e-3)
+
 bb = json.loads((R.EPISODES / "bollinger_rsi_01.json").read_text(encoding="utf-8"))
 check("용어 발음: 자막은 RSI, 음성은 한글", R.say(bb, "RSI와 MACD") == "알에스아이와 맥디")
 bad = copy.deepcopy(bb)

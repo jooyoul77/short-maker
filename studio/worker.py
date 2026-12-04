@@ -36,6 +36,7 @@ shorts-queue\\
     "clip_max_sec": 2.4,                    # I2V 클립 앞부분만 사용 (훅 컷은 hook_clip_max_sec 2.0)
     "tts_engine": "gemini",                 # gemini | edge (gemini 실패·한도 초과 시 영상 전체 edge-tts 자동 폴백)
     "sfx": true,                            # false 면 효과음 끔
+    "sfx_profile": "chop",                  # (Phase 37) 실사용 효과음 spray|wipe|boil|chop|none — 훅·시연 컷에 자동 믹싱
     "title_candidates": ["제목1", "제목2", "제목3"],  # title 이 없을 때 숫자·혜택 점수로 1개 자동 선택
     # (Phase 24) 기계 작동·조리 변화·세척 결과 씬은 I2V 대신 비포->애프터 빠른 컷(0.7~0.9초 교차 + snap 효과음)
     "before_after": [{"match": "3초 만에 다져져요", "before": "(영문, 생략 가능)", "after": "(영문, 생략 가능)"},
@@ -415,6 +416,13 @@ def apply_order_export(pj: dict, o: dict) -> list[str]:
     elif isinstance(o.get("sfx"), dict):
         ex["sfx"] = {**(ex.get("sfx") or {}), **o["sfx"]}
         ch.append("sfx")
+    if "sfx_profile" in o:      # (Phase 37) 실사용 효과음: spray|wipe|boil|chop|none
+        p = str(o["sfx_profile"] or "none").strip().lower()
+        sx = ex.setdefault("sfx", {})
+        sx["profile"] = p if p in ("spray", "wipe", "boil", "chop") else "none"
+        if sx["profile"] != "none" and o.get("sfx") is not False:
+            sx["enabled"] = True
+        ch.append("sfx_profile")
     return ch
 
 

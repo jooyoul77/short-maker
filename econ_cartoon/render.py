@@ -2,12 +2,15 @@
 
   FLUX.1 schnell(ComfyUI) 글자 없는 일러스트 → Pillow 로 한글 제목·말풍선·수치 합성 → matplotlib 비교 차트
   → edge-tts 문장별 내레이션 → faster-whisper 단어 시각으로 ASS 하단 자막 → FFmpeg(zoompan 미세 줌 + xfade 0.25초
-  + 자막 번인 + 로파이 BGM -22dB) → shorts-queue/rendered/ 에 preview.png · final.mp4 · meta.txt · report.json
+  + 자막 번인) → shorts-queue/rendered/ 에 preview.png · final.mp4 · meta.txt · report.json
+  (Phase 37) 지표 차트는 matplotlib 프레임 누적으로 왼쪽→오른쪽 그려지고(30fps 약 4.75초) 신호 표시가 '톡' 등장,
+  말풍선·라벨은 씬 시작 0.35초에 팝인. 소리 = 내레이션 + BGM(assets/bgm/calm_econ_loop.wav 또는 주문서 "bgm",
+  말할 때 내레이션 대비 13.5% 덕킹) + 효과음(전환 whoosh · 팝인 pop · 신호 O ding · 가짜 신호 X alert_low), 피크 -1 dBFS 이하.
 
 실행:
   studio\\.venv\\Scripts\\python.exe econ_cartoon\\render.py --ep econ_cartoon_01_20261204 --preview-only   (씬 1 대표 컷만)
   studio\\.venv\\Scripts\\python.exe econ_cartoon\\render.py --ep econ_cartoon_01_20261204                  (전체 + 업로드)
-옵션: --no-publish (rendered 복사 안 함)
+옵션: --no-publish (rendered 복사 안 함) · --variant v2 (시험 빌드: {prefix}_v2_test.mp4 + _v2_report.json, meta 없음)
 
 씬 type: hook_contrast(2분할 대비) · cartoon(일러스트 1컷 + 말풍선/라벨) · chart(막대 비교) · signature(한 줄 코멘트)
 """
@@ -44,7 +47,6 @@ ART = (450, 1290)              # 일러스트 영역 y 범위
 SUB = {"font": "Malgun Gothic", "size": 78, "outline": 6, "shadow": 2, "margin_v": 420, "line_chars": 12}
 CHART_BG = (15, 23, 42)        # #0F172A 지표 차트 바탕
 FOOTER_Y = 1560               # footer_note(투자 안내 등) 세로 중심 — 자막(MarginV 420) 바로 아래
-BGM_DB = -22
 LEAD, SENT_GAP, TAIL, END_TAIL = 0.20, 0.12, 0.35, 1.3
 
 EPISODES = HERE / "episodes"
@@ -285,10 +287,15 @@ def label_tag(d: ImageDraw.ImageDraw, cx: float, cy: float, lines: list[str], to
 
 
 def compose(ep: dict, s: dict, imgs: dict[str, Path], wd: Path) -> tuple[Path, Path]:
-    """씬 → (배경 bg.png: 줌 대상, 전경 fg.png: 고정 글자 레이어 RGBA)."""
+    """씬 → (배경 bg.png: 줌 대상, 전경 fg.png: 고정 글자 레이어 RGBA).
+    (Phase 37) 말풍선·라벨은 {id}_pop.png 로 따로 저장해 씬 시작 POP_AT 초에 '톡' 등장시키고,
+    지표 차트는 {id}_chart.png(+ .json 위치)로 따로 저장해 그려지는 애니메이션으로 얹는다. flat.png 는 완성 상태."""
     bg = canvas()
     fg = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(fg)
+    pop = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    dp = ImageDraw.Draw(pop)
+    chart_layer = None
     y0, y1 = ART
     if s["type"] == "hook_contrast":
         # 대각선 2분할: 위(왼쪽이 높은) 상승 / 아래 하락. 같은 네모 카드 두 장이 아니라 사선으로 맞물린다.
@@ -319,9 +326,9 @@ def compose(ep: dict, s: dict, imgs: dict[str, Path], wd: Path) -> tuple[Path, P
         art = cover(Image.open(imgs[s["id"]]), W, y1 - y0)
         bg.paste(art, (0, y0), feather_mask(W, y1 - y0))
         for b in s.get("bubbles", []):
-            bubble(d, b["xy"][0] * W, y0 + b["xy"][1] * (y1 - y0), b["text"], b.get("tail", "down"))
+            bubble(dp, b["xy"][0] * W, y0 + b["xy"][1] * (y1 - y0), b["text"], b.get("tail", "down"))
         for lb in s.get("labels", []):
-            label_tag(d, lb["xy"][0] * W, y0 + lb["xy"][1] * (y1 - y0), lb["lines"], lb["tone"])
+            label_tag(dp, lb["xy"][0] * W, y0 + lb["xy"][1] * (y1 - y0), lb["lines"], lb["tone"])
     elif s["type"] == "chart":
         kind = s["chart"].get("kind")
         if kind in ("bollinger_rsi", "bollinger_macd", "bollinger_volume"):
@@ -330,7 +337,10 @@ def compose(ep: dict, s: dict, imgs: dict[str, Path], wd: Path) -> tuple[Path, P
             ch = Image.open(maker(s["chart"], wd)).convert("RGBA")
             band = Image.new("RGB", (W, ch.height), CHART_BG)       # 차트 바탕 #0F172A, 위아래는 배경에 녹인다
             bg.paste(band, (0, y0 - 20), feather_mask(W, ch.height, 60))
-            fg.alpha_composite(ch, (0, y0 - 20))
+            if s["chart"].get("animate", True):                    # 그려지는 차트 (씬 클립에서 프레임으로 얹는다)
+                chart_layer = (ch, (0, y0 - 20))
+            else:
+                fg.alpha_composite(ch, (0, y0 - 20))
         else:
             ch = Image.open(make_chart(s["chart"], wd)).convert("RGBA")
             fg.alpha_composite(ch, (0, y0 + 10))
@@ -359,8 +369,17 @@ def compose(ep: dict, s: dict, imgs: dict[str, Path], wd: Path) -> tuple[Path, P
     bgp.parent.mkdir(parents=True, exist_ok=True)
     bg.save(bgp)
     fg.save(fgp)
+    popp, chp = wd / "comp" / f"{s['id']}_pop.png", wd / "comp" / f"{s['id']}_chart.json"
+    popp.unlink(missing_ok=True)
+    chp.unlink(missing_ok=True)
     flat = bg.convert("RGBA")
+    if chart_layer:
+        flat.alpha_composite(*chart_layer)
+        chp.write_text(json.dumps({"xy": list(chart_layer[1]), "spec": s["chart"]}, ensure_ascii=False), encoding="utf-8")
     flat.alpha_composite(fg)
+    if pop.getbbox():
+        pop.save(popp)
+        flat.alpha_composite(pop)
     flat.convert("RGB").save(wd / "comp" / f"{s['id']}_flat.png")
     return bgp, fgp
 
@@ -456,7 +475,7 @@ def bb_series(seed: int, n: int = 130):
     raise RuntimeError("볼린저·RSI 예시 데이터 조건을 만족하는 시드를 못 찾음")
 
 
-def make_bb_chart(spec: dict, wd: Path) -> Path:
+def make_bb_chart(spec: dict, wd: Path, keep: bool = False):
     """다크 네이비 2단 차트: 위 = 주가 + 볼린저밴드(20, 2) + 가짜 신호(X)·진짜 반등(O), 아래 = RSI(14) + 70/30 선.
     y축은 패널마다 하나(이중 축 없음), 선 이름은 범례 대신 선 끝에 바로 적는다."""
     import matplotlib
@@ -493,41 +512,44 @@ def make_bb_chart(spec: dict, wd: Path) -> Path:
     a1.plot(t[s0:], c[s0:], color=white, lw=3, solid_capstyle="round")
     e = len(c) - 1
     for v, key in ((up[e], "upper"), (mid[e], "mid"), (lo[e], "lower")):
-        a1.text(e + 2, v, L[key], va="center", ha="left", fontproperties=pb, fontsize=26, color=muted)
+        a1.text(e + 2, v, L[key], va="center", ha="left", fontproperties=pb, fontsize=26, color=muted, gid="end")
     yr = np.nanmax(up[s0:]) - np.nanmin(lo[s0:])
     a1.set_ylim(np.nanmin(lo[s0:]) - yr * 0.16, np.nanmax(up[s0:]) + yr * 0.10)
     a1.set_xlim(s0 - 1, e + 1)
     # 가짜 신호 X: 하단 닿았지만 RSI 가 아직 높다 → 더 빠짐
-    a1.scatter([x], [c[x]], marker="x", s=420, lw=5, color=hexc("up"), zorder=5)
+    a1.scatter([x], [c[x]], marker="x", s=420, lw=5, color=hexc("up"), zorder=5, gid="sig:fake")
     a1.text(x, c[x] + yr * 0.07, L["fake"], ha="center", va="bottom", fontproperties=pb, fontsize=30, color=white,
-            path_effects=halo, zorder=6)
+            path_effects=halo, zorder=6, gid="sig:fake")
     # 진짜 반등 O: 하단 + RSI 30 아래
-    a1.scatter([o], [c[o]], marker="o", s=900, facecolors="none", edgecolors=hexc("gold"), lw=5, zorder=5)
+    a1.scatter([o], [c[o]], marker="o", s=900, facecolors="none", edgecolors=hexc("gold"), lw=5, zorder=5, gid="sig:real")
     a1.text(o, c[o] - yr * 0.085, L["real"], ha="center", va="top", fontproperties=pb, fontsize=30, color=hexc("gold"),
-            path_effects=halo, zorder=6)
+            path_effects=halo, zorder=6, gid="sig:real")
     # 상단 돌파 + RSI 70 위 유지 구간
     r0, r1 = ride[0], ride[-1]
     a1.text(r0 - 3, c[r0], L["trend"], ha="right", va="center", fontproperties=pb, fontsize=28, color=white,
-            path_effects=halo, zorder=6)
-    a1.text(s0, a1.get_ylim()[1], L["price_title"], ha="left", va="top", fontproperties=pb, fontsize=28, color=muted)
+            path_effects=halo, zorder=6, gid="sig:trend")
+    a1.text(s0, a1.get_ylim()[1], L["price_title"], ha="left", va="top", fontproperties=pb, fontsize=28, color=muted, gid="static")
     # ---- 아래: RSI
-    a2.axhspan(70, 100, color=hexc("up"), alpha=0.12, lw=0)
-    a2.axhspan(0, 30, color=hexc("down"), alpha=0.14, lw=0)
-    a2.axhline(70, color=hexc("up"), lw=2, ls=(0, (5, 4)))
-    a2.axhline(30, color=hexc("down"), lw=2, ls=(0, (5, 4)))
+    a2.axhspan(70, 100, color=hexc("up"), alpha=0.12, lw=0, gid="static")
+    a2.axhspan(0, 30, color=hexc("down"), alpha=0.14, lw=0, gid="static")
+    a2.axhline(70, color=hexc("up"), lw=2, ls=(0, (5, 4)), gid="static")
+    a2.axhline(30, color=hexc("down"), lw=2, ls=(0, (5, 4)), gid="static")
     a2.plot(t[s0:], rsi[s0:], color=white, lw=2.6)
-    a2.text(e + 2, 70, L["hot"], va="center", ha="left", fontproperties=pb, fontsize=24, color=white)
-    a2.text(e + 2, 30, L["cold"], va="center", ha="left", fontproperties=pb, fontsize=24, color=white)
+    a2.text(e + 2, 70, L["hot"], va="center", ha="left", fontproperties=pb, fontsize=24, color=white, gid="static")
+    a2.text(e + 2, 30, L["cold"], va="center", ha="left", fontproperties=pb, fontsize=24, color=white, gid="static")
     a2.set_ylim(5, 100)
-    for i, col in ((x, hexc("up")), (o, hexc("gold"))):
-        a2.scatter([i], [rsi[i]], s=160, color=col, edgecolors=hexc("ink"), lw=2, zorder=5)
+    for i, col, g in ((x, hexc("up"), "sig:fake"), (o, hexc("gold"), "sig:real")):
+        a2.scatter([i], [rsi[i]], s=160, color=col, edgecolors=hexc("ink"), lw=2, zorder=5, gid=g)
         a2.text(i + 2.2, rsi[i], f"{rsi[i]:.0f}", va="center", ha="left", fontproperties=pb, fontsize=26, color=white,
-                path_effects=halo)
-    a2.text(s0, 99, L["rsi_title"], ha="left", va="top", fontproperties=pb, fontsize=26, color=muted)
+                path_effects=halo, gid=g)
+    a2.text(s0, 99, L["rsi_title"], ha="left", va="top", fontproperties=pb, fontsize=26, color=muted, gid="static")
     # 같은 날을 위·아래로 잇는 세로 점선 (이중 축 없이 두 패널을 맞춰 읽게)
-    for i, col in ((x, hexc("up")), (o, hexc("gold"))):
+    for i, col, g in ((x, hexc("up"), "sig:fake"), (o, hexc("gold"), "sig:real")):
         for ax in (a1, a2):
-            ax.axvline(i, color=col, lw=1.4, ls=(0, (2, 4)), alpha=0.55, zorder=1)
+            ax.axvline(i, color=col, lw=1.4, ls=(0, (2, 4)), alpha=0.55, zorder=1, gid=g)
+    if keep:      # 그려지는 차트 애니메이션용 (신호 시각 = 그 날까지 그려졌을 때, 효과음 종류)
+        return fig, {"x0": s0 - 1, "x1": e + 1, "head": (a1, t, c),
+                     "sig": {"fake": (int(x), "alert_low"), "real": (int(o), "ding"), "trend": (int(r0), "pop")}}
     out = wd / "comp" / "chart_bb_rsi.png"
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, transparent=True)
@@ -591,7 +613,7 @@ def squeeze_series(seed: int, n: int = 112):
     raise RuntimeError("스퀴즈·MACD 예시 데이터 조건을 만족하는 시드를 못 찾음")
 
 
-def make_bb_macd_chart(spec: dict, wd: Path) -> Path:
+def make_bb_macd_chart(spec: dict, wd: Path, keep: bool = False):
     """다크 네이비 2단 차트: 위 = 주가 + 볼린저밴드(20, 2) + 스퀴즈 구간 박스 + 상단 돌파,
     아래 = MACD(12, 26, 9) 선·시그널 선 + 0선 히스토그램 + 골든크로스 동그라미·양전환. 이중 축 없음, 선 이름은 선 끝에."""
     import matplotlib
@@ -632,7 +654,7 @@ def make_bb_macd_chart(spec: dict, wd: Path) -> Path:
     a1.plot(t[s0:], mid[s0:], color=band_c, lw=1.6, ls=(0, (4, 4)), alpha=0.8)
     a1.plot(t[s0:], c[s0:], color=white, lw=3, solid_capstyle="round")
     for v, key in ((up[e], "upper"), (mid[e], "mid"), (lo[e], "lower")):
-        a1.text(e + 2, v, L[key], va="center", ha="left", fontproperties=pb, fontsize=26, color=muted)
+        a1.text(e + 2, v, L[key], va="center", ha="left", fontproperties=pb, fontsize=26, color=muted, gid="end")
     ymin, ymax = np.nanmin(lo[s0:]), np.nanmax(up[s0:])
     yr = ymax - ymin
     a1.set_ylim(ymin - yr * 0.08, ymax + yr * 0.12)
@@ -641,19 +663,19 @@ def make_bb_macd_chart(spec: dict, wd: Path) -> Path:
     bl, bh = np.nanmin(lo[q0:q1 + 1]), np.nanmax(up[q0:q1 + 1])
     pad = yr * 0.035
     a1.add_patch(Rectangle((q0 - 0.5, bl - pad), q1 - q0 + 1, bh - bl + 2 * pad, fc=(1, 0.784, 0.341, 0.05),
-                           ec=gold, lw=2.6, ls=(0, (5, 3)), zorder=4))
+                           ec=gold, lw=2.6, ls=(0, (5, 3)), zorder=4, gid="sig:squeeze"))
     a1.text((q0 + q1) / 2, bl - pad - yr * 0.03, L["squeeze"], ha="center", va="top", fontproperties=pb, fontsize=30,
-            color=gold, path_effects=halo, zorder=6)
+            color=gold, path_effects=halo, zorder=6, gid="sig:squeeze")
     # 상단 돌파 점 + 이름
-    a1.scatter([b], [c[b]], s=200, color=hexc("up"), edgecolors=hexc("ink"), lw=2, zorder=6)
+    a1.scatter([b], [c[b]], s=200, color=hexc("up"), edgecolors=hexc("ink"), lw=2, zorder=6, gid="sig:breakout")
     a1.annotate(L["breakout"], (b, c[b]), xytext=(b - 3, max(c[b], bh + pad) + yr * 0.16), ha="right", va="bottom",
-                fontproperties=pb, fontsize=30, color=hexc("up"), path_effects=halo, zorder=6,
+                fontproperties=pb, fontsize=30, color=hexc("up"), path_effects=halo, zorder=6, gid="sig:breakout",
                 arrowprops={"arrowstyle": "-", "color": hexc("up"), "lw": 2, "shrinkA": 4, "shrinkB": 8})
-    a1.text(s0, a1.get_ylim()[1], L["price_title"], ha="left", va="top", fontproperties=pb, fontsize=28, color=muted)
+    a1.text(s0, a1.get_ylim()[1], L["price_title"], ha="left", va="top", fontproperties=pb, fontsize=28, color=muted, gid="static")
     # ---- 아래: MACD
     hc = [hexc("up") if v >= 0 else hexc("down") for v in h[s0:]]
     a2.bar(t[s0:], h[s0:], width=0.75, color=hc, alpha=0.55, lw=0)
-    a2.axhline(0, color=(1, 1, 1, 0.35), lw=1.6)
+    a2.axhline(0, color=(1, 1, 1, 0.35), lw=1.6, gid="static")
     a2.plot(t[s0:], m[s0:], color=white, lw=2.8)
     a2.plot(t[s0:], sg[s0:], color=gold, lw=2.2, ls=(0, (5, 3)))
     lo2 = min(np.min(m[s0:]), np.min(sg[s0:]), np.min(h[s0:]))
@@ -662,20 +684,24 @@ def make_bb_macd_chart(spec: dict, wd: Path) -> Path:
     a2.set_ylim(lo2 - r2 * 0.30, hi2 + r2 * 0.22)
     gap = r2 * 0.09                                   # 선 끝 이름이 겹치지 않게 위·아래로 벌린다
     ym, ys = (m[e] + gap, sg[e] - gap) if m[e] >= sg[e] else (m[e] - gap, sg[e] + gap)
-    a2.text(e + 2, ym, L["macd"], va="center", ha="left", fontproperties=pb, fontsize=24, color=white)
-    a2.text(e + 2, ys, L["signal"], va="center", ha="left", fontproperties=pb, fontsize=24, color=gold)
+    a2.text(e + 2, ym, L["macd"], va="center", ha="left", fontproperties=pb, fontsize=24, color=white, gid="end")
+    a2.text(e + 2, ys, L["signal"], va="center", ha="left", fontproperties=pb, fontsize=24, color=gold, gid="end")
     # 골든크로스 동그라미 (MACD 가 시그널을 아래에서 위로)
-    a2.scatter([g], [m[g]], marker="o", s=700, facecolors="none", edgecolors=gold, lw=4, zorder=6)
+    a2.scatter([g], [m[g]], marker="o", s=700, facecolors="none", edgecolors=gold, lw=4, zorder=6, gid="sig:golden")
     a2.text(g - 2.5, m[g] - r2 * 0.12, L["golden"], ha="right", va="top", fontproperties=pb, fontsize=28, color=gold,
-            path_effects=halo, zorder=7)
+            path_effects=halo, zorder=7, gid="sig:golden")
     # 양전환 (MACD 0선 위로)
-    a2.scatter([z], [m[z]], s=130, color=hexc("up"), edgecolors=hexc("ink"), lw=2, zorder=6)
+    a2.scatter([z], [m[z]], s=130, color=hexc("up"), edgecolors=hexc("ink"), lw=2, zorder=6, gid="sig:zero")
     a2.text(z + 2.5, -r2 * 0.05, L["zero"], ha="left", va="top", fontproperties=pb, fontsize=26,
-            color=hexc("up"), path_effects=halo, zorder=7)
-    a2.text(s0, a2.get_ylim()[1], L["macd_title"], ha="left", va="top", fontproperties=pb, fontsize=26, color=muted)
+            color=hexc("up"), path_effects=halo, zorder=7, gid="sig:zero")
+    a2.text(s0, a2.get_ylim()[1], L["macd_title"], ha="left", va="top", fontproperties=pb, fontsize=26, color=muted, gid="static")
     # 골든크로스 날을 위·아래로 잇는 세로 점선
     for ax in (a1, a2):
-        ax.axvline(g, color=gold, lw=1.4, ls=(0, (2, 4)), alpha=0.55, zorder=1)
+        ax.axvline(g, color=gold, lw=1.4, ls=(0, (2, 4)), alpha=0.55, zorder=1, gid="sig:golden")
+    if keep:
+        return fig, {"x0": s0 - 1, "x1": e + 1, "head": (a1, t, c),
+                     "sig": {"squeeze": (int(q1), "pop"), "golden": (int(g), "ding"), "breakout": (int(b), "pop"),
+                             "zero": (int(z), None)}}
     out = wd / "comp" / "chart_bb_macd.png"
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, transparent=True)
@@ -725,7 +751,7 @@ def breakout_series(seed: int, n: int = 112):
     raise RuntimeError("볼린저·거래량 예시 데이터 조건을 만족하는 시드를 못 찾음")
 
 
-def make_bb_volume_chart(spec: dict, wd: Path) -> Path:
+def make_bb_volume_chart(spec: dict, wd: Path, keep: bool = False):
     """다크 네이비 2단 차트: 위 = 주가 + 볼린저밴드(20, 2) + 가짜 돌파(X, 파랑)·진짜 돌파(O, 골드),
     아래 = 거래량 막대 + 직전 20일 평균 점선 — 가짜 구간은 평균 이하(파랑), 진짜 돌파 날은 2.5배(골드)와 뒤이은 큰 거래(빨강).
     이중 축 없음, 선 이름은 선 끝에 직접."""
@@ -765,36 +791,39 @@ def make_bb_volume_chart(spec: dict, wd: Path) -> Path:
     a1.plot(t[s0:], mid[s0:], color=band_c, lw=1.6, ls=(0, (4, 4)), alpha=0.8)
     a1.plot(t[s0:], c[s0:], color=white, lw=3, solid_capstyle="round")
     for val, key in ((up[e], "upper"), (mid[e], "mid"), (lo[e], "lower")):
-        a1.text(e + 2, val, L[key], va="center", ha="left", fontproperties=pb, fontsize=26, color=muted)
+        a1.text(e + 2, val, L[key], va="center", ha="left", fontproperties=pb, fontsize=26, color=muted, gid="end")
     ymin, ymax = np.nanmin(lo[s0:]), np.nanmax(up[s0:])
     yr = ymax - ymin
     a1.set_ylim(ymin - yr * 0.06, ymax + yr * 0.12)
     a1.set_xlim(s0 - 1, e + 1)
     fx = max(fake, key=lambda i: c[i])                       # 가장 높이 고개 내민 날에 X
-    a1.scatter([fx], [c[fx]], marker="x", s=420, lw=5, color=hexc("down"), zorder=6)
+    a1.scatter([fx], [c[fx]], marker="x", s=420, lw=5, color=hexc("down"), zorder=6, gid="sig:fake")
     a1.text(fx, c[fx] + yr * 0.07, L["fake"], ha="center", va="bottom", fontproperties=pb, fontsize=30,
-            color=hexc("down"), path_effects=halo, zorder=7)
-    a1.scatter([r], [c[r]], marker="o", s=900, facecolors="none", edgecolors=gold, lw=5, zorder=6)
+            color=hexc("down"), path_effects=halo, zorder=7, gid="sig:fake")
+    a1.scatter([r], [c[r]], marker="o", s=900, facecolors="none", edgecolors=gold, lw=5, zorder=6, gid="sig:real")
     a1.text(r + 2.5, c[r] - yr * 0.02, L["real"], ha="left", va="top", fontproperties=pb, fontsize=30, color=gold,
-            path_effects=halo, zorder=7)
-    a1.text(s0, a1.get_ylim()[1], L["price_title"], ha="left", va="top", fontproperties=pb, fontsize=28, color=muted)
+            path_effects=halo, zorder=7, gid="sig:real")
+    a1.text(s0, a1.get_ylim()[1], L["price_title"], ha="left", va="top", fontproperties=pb, fontsize=28, color=muted, gid="static")
     # ---- 아래: 거래량
     quiet = set(range(max(f - 2, 0), min(f + 4, len(c))))
     cols = [hexc("down") if i in quiet else gold if i == r else hexc("up") if r < i <= r + 3 else "#5B6B8C"
             for i in t[s0:]]
     a2.bar(t[s0:], v[s0:], width=0.75, color=cols, lw=0)
     a2.plot(t[s0:], avg[s0:], color=white, lw=2, ls=(0, (4, 3)), alpha=0.85)
-    a2.text(e + 2, avg[e], L["avg"], va="center", ha="left", fontproperties=pb, fontsize=22, color=white)
+    a2.text(e + 2, avg[e], L["avg"], va="center", ha="left", fontproperties=pb, fontsize=22, color=white, gid="end")
     a2.set_ylim(0, v[s0:].max() * 1.32)
     qx = (min(quiet) + max(quiet)) / 2
     a2.text(qx, max(v[max(f - 8, 0):f + 8].max(), avg[f]) * 1.08, L["quiet"], ha="center", va="bottom", fontproperties=pb, fontsize=26,
-            color=hexc("down"), path_effects=halo, zorder=7)
+            color=hexc("down"), path_effects=halo, zorder=7, gid="sig:quiet")
     a2.text(r + 1.8, v[r] * 1.02, L["burst"], ha="left", va="top", fontproperties=pb, fontsize=28, color=gold,
-            path_effects=halo, zorder=7)
-    a2.text(s0, a2.get_ylim()[1], L["vol_title"], ha="left", va="top", fontproperties=pb, fontsize=26, color=muted)
-    for i, col in ((fx, hexc("down")), (r, gold)):         # 같은 날을 위·아래로 잇는 세로 점선
+            path_effects=halo, zorder=7, gid="sig:real")
+    a2.text(s0, a2.get_ylim()[1], L["vol_title"], ha="left", va="top", fontproperties=pb, fontsize=26, color=muted, gid="static")
+    for i, col, g in ((fx, hexc("down"), "sig:fake"), (r, gold, "sig:real")):   # 같은 날을 위·아래로 잇는 세로 점선
         for ax in (a1, a2):
-            ax.axvline(i, color=col, lw=1.4, ls=(0, (2, 4)), alpha=0.55, zorder=1)
+            ax.axvline(i, color=col, lw=1.4, ls=(0, (2, 4)), alpha=0.55, zorder=1, gid=g)
+    if keep:
+        return fig, {"x0": s0 - 1, "x1": e + 1, "head": (a1, t, c),
+                     "sig": {"fake": (int(fx), "alert_low"), "quiet": (int(max(quiet)), None), "real": (int(r), "ding")}}
     out = wd / "comp" / "chart_bb_volume.png"
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, transparent=True)
@@ -805,6 +834,112 @@ def make_bb_volume_chart(spec: dict, wd: Path) -> Path:
          "real_idx": int(r), "real_vol_ratio": round(float(ratio), 2),
          "rise_after_real_pct": round(float((c[e] / c[r] - 1) * 100), 1)}, ensure_ascii=False), encoding="utf-8")
     return out
+
+
+# =========================================================================== 4-1. 그려지는 차트 애니메이션 (Phase 37)
+CHART_MAKERS = {"bollinger_rsi": "make_bb_chart", "bollinger_macd": "make_bb_macd_chart",
+                "bollinger_volume": "make_bb_volume_chart"}
+ANIM = {"delay": 0.30, "draw": 4.0, "pop": 0.28, "end_fade": 0.30, "tail": 0.45}   # 초 (합계 약 4.75초)
+
+
+def _ease_io(p):
+    import numpy as np
+    return 0.5 - 0.5 * np.cos(np.pi * np.clip(p, 0, 1))
+
+
+def _ease_back(q: float) -> float:
+    """0→1, 살짝 넘쳤다 돌아오는 '톡' 곡선."""
+    c1 = 1.70158
+    q = min(max(q, 0.0), 1.0)
+    return 1 + (c1 + 1) * (q - 1) ** 3 + c1 * (q - 1) ** 2
+
+
+def animate_chart(spec: dict, wd: Path, sid: str, fps: int = FPS) -> dict:
+    """matplotlib 프레임 누적 렌더: 주가선·밴드·보조지표가 왼쪽→오른쪽으로 그려지고(펜 끝 점),
+    신호 표시(X·O·박스·라벨)는 그 날까지 그려지는 순간 '톡' 나타나며, 선 끝 이름은 다 그린 뒤 페이드인.
+    → wd/anim/<sid>/f_0000.png … (1080x880 RGBA) + 신호 시각/효과음 목록."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from matplotlib.collections import PathCollection
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Rectangle
+    from matplotlib.text import Annotation, Text
+    from matplotlib.transforms import blended_transform_factory
+    fig, info = globals()[CHART_MAKERS[spec["kind"]]](spec, wd, keep=True)
+    out = wd / "anim" / sid
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    x0, x1 = info["x0"], info["x1"]
+    n = int(round((ANIM["delay"] + ANIM["draw"] + ANIM["tail"]) * fps))
+    ts = np.arange(n) / fps
+    xs = x0 + (x1 - x0) * _ease_io((ts - ANIM["delay"]) / ANIM["draw"])
+    t_end = ANIM["delay"] + ANIM["draw"]
+    sig_t = {}
+    for name, (idx, _) in info["sig"].items():
+        k = int(np.argmax(xs >= idx)) if (xs >= idx).any() else n - 1
+        sig_t[name] = float(ts[k])
+    groups: dict[str, list] = {"data": [], "end": [], "sig": []}
+    for ax in fig.axes:
+        for a in [*ax.lines, *ax.collections, *ax.patches, *ax.texts]:
+            g = a.get_gid() or ""
+            if g == "static":
+                continue
+            base = 1.0 if a.get_alpha() is None else a.get_alpha()
+            if g.startswith("sig:"):
+                groups["sig"].append((a, g[4:], base, a.get_sizes().copy() if isinstance(a, PathCollection) else None))
+            elif g == "end" or isinstance(a, Text):
+                groups["end"].append((a, base))
+            else:
+                groups["data"].append((ax, a))
+    hax, ht, hc = info["head"]                     # 펜 끝: 주가선 맨 앞에서 빛나는 점
+    glow = hax.scatter([], [], s=520, color=(1, 1, 1, 0.18), lw=0, zorder=8)
+    dot = hax.scatter([], [], s=90, color="#ffffff", lw=0, zorder=9)
+    for i in range(n):
+        t, xk = ts[i], float(xs[i])
+        clip = {ax: Rectangle((x0 - 1, -1), xk - x0 + 1, 3, transform=blended_transform_factory(ax.transData, ax.transAxes))
+                for ax in fig.axes}
+        for ax, a in groups["data"]:
+            a.set_clip_path(clip[ax])
+        for a, base in groups["end"]:
+            q = (t - t_end) / ANIM["end_fade"]
+            a.set_visible(q > 0)
+            a.set_alpha(base * min(1.0, max(q, 0.0)))
+        for a, name, base, sizes in groups["sig"]:
+            q = (t - sig_t[name]) / ANIM["pop"]
+            a.set_visible(q > 0)
+            if q <= 0:
+                continue
+            if sizes is not None:                  # 점·동그라미·X: 0 → 120% → 100% 크기
+                a.set_sizes(sizes * max(_ease_back(q), 0.0) ** 2)
+            elif isinstance(a, (Text, Line2D)):
+                a.set_alpha(base * min(1.0, q * 1.6))
+                if isinstance(a, Annotation) and a.arrow_patch is not None:
+                    a.arrow_patch.set_alpha(min(1.0, q * 1.6))
+        drawing = ANIM["delay"] <= t <= t_end + 0.15
+        if drawing and ht[0] <= xk <= ht[-1]:
+            yk = float(np.interp(xk, ht, hc))
+            fade = min(1.0, max(0.0, (t_end + 0.15 - t) / 0.15))
+            glow.set_offsets([[xk, yk]])
+            dot.set_offsets([[xk, yk]])
+            glow.set_alpha(0.18 * fade)
+            dot.set_alpha(fade)
+        else:
+            glow.set_offsets(np.empty((0, 2)))
+            dot.set_offsets(np.empty((0, 2)))
+        fig.canvas.draw()
+        Image.fromarray(np.asarray(fig.canvas.buffer_rgba())).save(out / f"f_{i:04d}.png", compress_level=1)
+    size = fig.canvas.get_width_height()
+    plt.close(fig)
+    events = [{"t": round(sig_t[nm], 3), "kind": kind, "why": f"chart:{nm}"}
+              for nm, (_, kind) in info["sig"].items() if kind]
+    meta = {"dir": str(out), "frames": n, "fps": fps, "size": list(size), "draw_sec": ANIM["draw"],
+            "anim_sec": round(n / fps, 2), "signals": {k: round(v, 3) for k, v in sig_t.items()},
+            "events": sorted(events, key=lambda e: e["t"])}
+    (out / "anim.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    return meta
 
 
 # =========================================================================== 5. TTS · 타임라인 · 자막
@@ -928,29 +1063,113 @@ def subtitles(voice: list, starts: list, nar: Path, wd: Path, warns: list[str]) 
     return out
 
 
-# =========================================================================== 6. FFmpeg
-def scene_clip(i: int, s: dict, bgp: Path, fgp: Path, dur: float, wd: Path) -> Path:
+# =========================================================================== 6. FFmpeg · 소리
+POP_AT = 0.35                  # 말풍선·라벨 '톡' 등장 (씬 시작 기준 초, xfade 끝난 직후)
+SFX_GAIN = {"whoosh": -13.0, "pop": -14.0, "ding": -12.0, "alert_low": -13.0}   # dB (파일 피크 -3 dBFS 기준)
+SFX_MIN_GAP = 0.30
+BGM_UNDER = 0.135              # 말할 때 BGM = 내레이션 대비 13.5% (12~15%)
+BGM_OPEN_DB = 3.0              # 말 쉬는 틈엔 +3dB 만 살짝 올라온다 (덕킹)
+PEAK_MAX = 10 ** (-1.0 / 20)   # 믹스 피크 상한 -1 dBFS
+
+
+def scene_clip(i: int, s: dict, bgp: Path, fgp: Path, dur: float, wd: Path) -> tuple[Path, dict | None]:
+    """씬 클립. 배경 미세 줌 + (그려지는 차트 프레임) + 글자 레이어 + (말풍선·라벨 POP_AT 초 페이드인).
+    반환: (클립, 차트 애니메이션 정보 또는 None)."""
     n = int(round(dur * FPS))
     zmax = 0.015 if s["type"] == "chart" else 0.045
     out = wd / "clips" / f"{i:02d}_{s['id']}.mp4"
     out.parent.mkdir(parents=True, exist_ok=True)
-    fc = (f"[0:v]scale={W * 2}:{H * 2},zoompan=z='1+{zmax}*on/{n}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
-          f":d={n}:s={W}x{H}:fps={FPS}[b];[b][1:v]overlay=0:0:shortest=1,format=yuv420p[v]")
-    run([ffmpeg_bin(), "-hide_banner", "-y", "-i", str(bgp), "-loop", "1", "-framerate", str(FPS), "-i", str(fgp),
-         "-filter_complex", fc, "-map", "[v]", "-frames:v", str(n), "-r", str(FPS),
-         "-c:v", "libx264", "-preset", "medium", "-crf", "16", str(out)])
+    ins = ["-i", str(bgp)]
+    fc = [f"[0:v]scale={W * 2}:{H * 2},zoompan=z='1+{zmax}*on/{n}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+          f":d={n}:s={W}x{H}:fps={FPS}[b]"]
+    last, k = "[b]", 1
+    anim = None
+    chj = wd / "comp" / f"{s['id']}_chart.json"
+    if chj.exists():
+        cj = json.loads(chj.read_text(encoding="utf-8"))
+        anim = animate_chart(cj["spec"], wd, s["id"])
+        ins += ["-framerate", str(FPS), "-i", str(Path(anim["dir"]) / "f_%04d.png")]
+        fc.append(f"{last}[{k}:v]overlay={cj['xy'][0]}:{cj['xy'][1]}:eof_action=repeat[c]")
+        last, k = "[c]", k + 1
+    ins += ["-loop", "1", "-framerate", str(FPS), "-i", str(fgp)]
+    fc.append(f"{last}[{k}:v]overlay=0:0:shortest=1[f]")
+    last, k = "[f]", k + 1
+    popp = wd / "comp" / f"{s['id']}_pop.png"
+    if popp.exists():
+        ins += ["-loop", "1", "-framerate", str(FPS), "-i", str(popp)]
+        fc.append(f"[{k}:v]format=rgba,fade=t=in:st={POP_AT}:d=0.12:alpha=1[p];{last}[p]overlay=0:0:shortest=1[g]")
+        last = "[g]"
+    fc.append(f"{last}format=yuv420p[v]")
+    run([ffmpeg_bin(), "-hide_banner", "-y", *ins, "-filter_complex", ";".join(fc), "-map", "[v]", "-frames:v", str(n),
+         "-r", str(FPS), "-c:v", "libx264", "-preset", "medium", "-crf", "16", str(out)])
+    return out, anim
+
+
+def scene_starts(D: list[float]) -> list[float]:
+    """최종 타임라인에서 씬 i 가 시작(= xfade 시작)하는 시각."""
+    out, acc = [], 0.0
+    for i, d in enumerate(D):
+        out.append(round(acc - XF * i, 3))
+        acc += d
     return out
 
 
-def bgm(total: float, wd: Path) -> Path:
-    out = wd / "bgm.mp3"
-    if not out.exists():
-        run([sys.executable, str(ROOT / "cozy_lofi" / "audio" / "make_lofi_bgm.py"), "--minutes", f"{total / 60 + 0.2:.2f}",
-             "--seed", "1204", "--no-drums", "--rain", "0", "--fire", "0", "--lufs", "-16", "--out", str(out)])
-    return out
+def sfx_plan(scenes: list[dict], D: list[float], anims: list[dict | None], pops: list[bool], total: float) -> list[dict]:
+    """씬 전환 whoosh · 말풍선/라벨 pop · 차트 신호 ding(O)/alert_low(X)/pop. 서로 SFX_MIN_GAP 이상 (우선순위 순)."""
+    st = scene_starts(D)
+    ev = []
+    for i, s in enumerate(scenes):
+        if i > 0:
+            ev.append({"t": max(0.0, st[i] - 0.05), "kind": "whoosh", "why": "transition", "prio": 2})
+        if pops[i]:
+            ev.append({"t": st[i] + POP_AT, "kind": "pop", "why": "bubble", "prio": 1})
+        for e in (anims[i] or {}).get("events", []):
+            ev.append({"t": st[i] + e["t"], "kind": e["kind"], "why": e["why"], "prio": 0 if e["kind"] != "pop" else 1})
+    chosen: list[dict] = []
+    for e in sorted(ev, key=lambda x: (x["prio"], x["t"])):
+        if e["t"] > total - 0.3 or any(abs(e["t"] - c["t"]) < SFX_MIN_GAP for c in chosen):
+            continue
+        chosen.append(e)
+    return [{"t": round(e["t"], 3), "kind": e["kind"], "why": e["why"], "gain_db": SFX_GAIN[e["kind"]]}
+            for e in sorted(chosen, key=lambda x: x["t"])]
 
 
-def final_mux(clips: list[Path], D: list[float], nar: Path, music: Path, ass: Path, total: float, out: Path) -> None:
+def mix_audio(nar: Path, total: float, events: list[dict], music: Path, wd: Path) -> tuple[Path, dict]:
+    """numpy 믹스: 내레이션 + BGM(말할 때 13.5%, 쉴 때 +3dB 덕킹, 앞뒤 페이드) + 효과음 → mix.wav (피크 -1 dBFS 이하)."""
+    import numpy as np
+    from studio.pipeline import audio_kit as AK
+    N = int(round(total * AK.SR))
+    v = AK.read_wav(nar)[:N]
+    v = np.pad(v, ((0, N - len(v)), (0, 0)))
+    vr = AK.speech_rms(v)
+    m = AK.loop_to(AK.read_wav(music), N)
+    mr = float(np.sqrt((m ** 2).mean())) or 1e-6
+    under = BGM_UNDER * vr / mr
+    g = AK.duck_gain(v, N, under, under * 10 ** (BGM_OPEN_DB / 20))
+    fin, fout = int(1.0 * AK.SR), int(1.8 * AK.SR)
+    g[:fin] *= np.linspace(0, 1, fin)
+    g[-fout:] *= np.linspace(1, 0, fout)
+    bgm_t = m * g[:, None]
+    fx = np.zeros((N, 2))
+    for e in events:
+        x = AK.read_wav(AK.ensure(e["kind"])) * 10 ** (e["gain_db"] / 20)
+        i = int(e["t"] * AK.SR)
+        fx[i:i + len(x)] += x[: N - i]
+    mix = v + bgm_t + fx
+    peak = float(np.abs(mix).max())
+    scale = min(1.0, PEAK_MAX / peak) if peak else 1.0
+    out = wd / "mix.wav"
+    AK.write_wav(out, mix * scale)
+    act = AK.frame_rms(v) > AK.frame_rms(v).max() * 10 ** (-32 / 20)
+    br = AK.frame_rms(bgm_t)[: len(act)]
+    info = {"bgm": str(music), "bgm_vs_voice_pct": round(100 * float(np.sqrt((br[act] ** 2).mean())) / vr, 1),
+            "bgm_gap_vs_voice_pct": round(100 * float(np.sqrt((br[~act] ** 2).mean())) / vr, 1) if (~act).any() else None,
+            "mix_peak_dbfs_before": round(AK.db(peak), 2), "mix_scale_db": round(AK.db(scale), 2),
+            "sfx_count": len(events)}
+    return out, info
+
+
+def final_mux(clips: list[Path], D: list[float], mix: Path, ass: Path, total: float, out: Path) -> None:
     ins, fc = [], []
     for c in clips:
         ins += ["-i", str(c)]
@@ -962,16 +1181,41 @@ def final_mux(clips: list[Path], D: list[float], nar: Path, music: Path, ass: Pa
         fc.append(f"{prev}[{k}:v]xfade=transition=fade:duration={XF}:offset={off:.3f}{lab}")
         prev = lab
     fc.append(f"{prev}subtitles={ass.name},format=yuv420p[v]")
-    a, b = len(clips), len(clips) + 1
-    fc.append(f"[{a}:a]aresample=48000,aformat=channel_layouts=stereo[nar]")
-    fc.append(f"[{b}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{total:.3f},volume={BGM_DB}dB,"
-              f"afade=t=in:d=1.0,afade=t=out:st={total - 1.8:.3f}:d=1.8[m]")
-    fc.append("[nar][m]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-1.5:LRA=11,"
+    a = len(clips)
+    fc.append(f"[{a}:a]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,alimiter=limit=0.84:level=disabled,"
               f"atrim=0:{total:.3f}[a]")
-    run([ffmpeg_bin(), "-hide_banner", "-y", *ins, "-i", str(nar), "-stream_loop", "-1", "-i", str(music),
+    run([ffmpeg_bin(), "-hide_banner", "-y", *ins, "-i", str(mix),
          "-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]", "-t", f"{total:.3f}",
          "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-r", str(FPS), "-pix_fmt", "yuv420p",
          "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(out)], cwd=ass.parent)
+
+
+def audio_check(p: Path) -> dict:
+    """최종 MP4 오디오: 최대 음량(dBFS)·평균·클리핑 여부 (max_volume >= -0.1 dB 이면 클리핑 의심)."""
+    r = subprocess.run([ffmpeg_bin(), "-hide_banner", "-i", str(p), "-vn", "-af", "volumedetect", "-f", "null", "-"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    mx = re.search(r"max_volume: (-?[\d.]+) dB", r.stderr)
+    mean = re.search(r"mean_volume: (-?[\d.]+) dB", r.stderr)
+    mxv = float(mx.group(1)) if mx else None
+    return {"max_volume_db": mxv, "mean_volume_db": float(mean.group(1)) if mean else None,
+            "clipping": mxv is None or mxv >= -0.1}
+
+
+def chart_anim_check(final: Path, t0: float, anim: dict, wd: Path, sid: str) -> dict:
+    """최종 영상에서 차트 씬의 '그리기 초반'과 '다 그린 뒤' 프레임을 뽑아 차트 영역 픽셀 차이로 재생을 확인."""
+    import numpy as np
+    xy = json.loads((wd / "comp" / f"{sid}_chart.json").read_text(encoding="utf-8"))["xy"]
+    w, h = anim["size"]
+    shots = []
+    for tag, tt in (("early", t0 + ANIM["delay"] + 0.6), ("mid", t0 + ANIM["delay"] + ANIM["draw"] * 0.55),
+                    ("done", t0 + anim["anim_sec"] + 0.3)):
+        png = wd / f"check_{sid}_{tag}.png"
+        run([ffmpeg_bin(), "-hide_banner", "-y", "-ss", f"{tt:.3f}", "-i", str(final), "-frames:v", "1", str(png)])
+        shots.append(np.asarray(Image.open(png).convert("L").crop((xy[0], xy[1], xy[0] + w, xy[1] + h)), float))
+    d1 = float(np.abs(shots[1] - shots[0]).mean())
+    d2 = float(np.abs(shots[2] - shots[1]).mean())
+    return {"diff_early_mid": round(d1, 2), "diff_mid_done": round(d2, 2), "ok": d1 > 1.0 and d2 > 1.0,
+            "frames": anim["frames"], "anim_sec": anim["anim_sec"], "signals": anim["signals"]}
 
 
 def probe(p: Path) -> dict:
@@ -1013,11 +1257,12 @@ def main() -> int:
     ap.add_argument("--ep", required=True)
     ap.add_argument("--preview-only", action="store_true", help="씬 1(훅) 합성 PNG 만 만들고 끝")
     ap.add_argument("--no-publish", action="store_true")
+    ap.add_argument("--variant", help="시험 빌드 이름(예: v2) → {prefix}_v2_test.mp4 · _v2_report.json (meta 없음, 업로더 대상 아님)")
     a = ap.parse_args()
     ep = json.loads((EPISODES / f"{a.ep}.json").read_text(encoding="utf-8"))
     wd = OUT / ep["id"]
     wd.mkdir(parents=True, exist_ok=True)
-    pre = ep.get("out_prefix", ep["id"])
+    pre = ep.get("out_prefix", ep["id"]) + (f"_{a.variant}" if a.variant else "")
     q = None if a.no_publish else find_queue()
     errors = lint(ep)
     if errors:
@@ -1038,7 +1283,7 @@ def main() -> int:
     warns: list[str] = []
     report = {"ok": False, "episode": ep["id"], "duration_sec": 0, "resolution": "", "scenes_count": len(ep["scenes"]),
               "errors": [], "warnings": warns}
-    final = wd / f"{pre}_final.mp4"
+    final = wd / (f"{pre}_test.mp4" if a.variant else f"{pre}_final.mp4")
     try:
         imgs.update(scene_images(ep, ep["scenes"], wd))
         try:
@@ -1053,9 +1298,29 @@ def main() -> int:
         log("씬 길이: " + ", ".join(f"{s['id']} {d:.2f}s" for s, d in zip(ep["scenes"], D)) + f" → 합계 {total:.2f}s")
         nar = build_narration(voice, starts, total, wd)
         ass = subtitles(voice, starts, nar, wd, warns)
-        clips = [scene_clip(i, s, b, f, D[i], wd) for i, (s, (b, f)) in enumerate(zip(ep["scenes"], comps))]
-        final_mux(clips, D, nar, bgm(total, wd), ass, total, final)
+        made = [scene_clip(i, s, b, f, D[i], wd) for i, (s, (b, f)) in enumerate(zip(ep["scenes"], comps))]
+        clips, anims = [c for c, _ in made], [an for _, an in made]
+        pops = [(wd / "comp" / f"{s['id']}_pop.png").exists() for s in ep["scenes"]]
+        events = sfx_plan(ep["scenes"], D, anims, pops, total)
+        from studio.pipeline import audio_kit as AK
+        music = AK.bgm_path(ep.get("bgm"))
+        mix, ainfo = mix_audio(nar, total, events, music, wd)
+        log("효과음: " + ", ".join(f"{e['kind']}@{e['t']:.2f}s" for e in events))
+        log(f"BGM {music.name}: 말할 때 내레이션 대비 {ainfo['bgm_vs_voice_pct']}%")
+        final_mux(clips, D, mix, ass, total, final)
         pr = probe(final)
+        ac = audio_check(final)
+        report["audio"] = {**ainfo, "final": ac, "sfx": events}
+        if ac["clipping"]:
+            report["errors"].append(f"오디오 클리핑 의심 (max {ac['max_volume_db']} dB)")
+        st = scene_starts(D)
+        report["chart_anim"] = {}
+        for i, (s, an) in enumerate(zip(ep["scenes"], anims)):
+            if an:
+                chk = chart_anim_check(final, st[i], an, wd, s["id"])
+                report["chart_anim"][s["id"]] = chk
+                if not chk["ok"]:
+                    report["errors"].append(f"{s['id']}: 차트 애니메이션 변화가 보이지 않음 {chk}")
         report.update(duration_sec=round(pr["duration"], 2), resolution=f"{pr['w']}x{pr['h']}")
         lo, hi = ep.get("target_sec", [48, 55])
         if (pr["w"], pr["h"]) != (W, H):
@@ -1071,7 +1336,7 @@ def main() -> int:
     rep = wd / f"{pre}_report.json"
     meta = wd / f"{pre}_meta.txt"
     meta.write_text(meta_text(ep), encoding="utf-8")
-    files = {preview.name: preview, meta.name: meta}
+    files = {preview.name: preview} if a.variant else {preview.name: preview, meta.name: meta}
     if final.exists():
         files[final.name] = final
     if not a.no_publish:

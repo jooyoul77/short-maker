@@ -6,6 +6,8 @@
   3) 숫자·가격 강조: 모션 오버레이 배지가 뜨는 순간 ding (배지 개수만큼, 보통 1~2회)
   4) CTA 배지     : 마지막 CTA 배지 등장 pop 1회
   5) (Phase 24) 비포->애프터 컷: before -> after 로 바뀌는 순간 snap (컷과 정확히 맞춘다, VAD 로 옮기지 않음)
+  6) (Phase 37) export.sfx.profile(주문서 sfx_profile = spray|wipe|boil|chop|none): 훅 pop·비포애프터 snap 을
+     실사용 소리로 바꾸고, 비포애프터 컷이 없으면 시연 씬 시작에 1회 (why "usage").
 + 전체 최대 max_events(기본 6)회, 효과음끼리 최소 min_gap(기본 1.2s) 간격.
 + 볼륨: -14 ~ -12 dB 로 고정(clamp). 내레이션(A1)을 가리지 않게
   earshot(VAD, 음성 구간 감지)로 내레이션 말소리를 찾아 whoosh/pop 은 ±0.3s 안에서 말소리가 가장 적은 곳으로 옮긴다.
@@ -40,7 +42,11 @@ RECIPES = {
     "snap": ("aevalsrc='0.8*sin(2*PI*1800*t)*exp(-90*t)+0.6*sin(2*PI*240*t)*exp(-45*t)':s=48000:d=0.09,"
              "afade=t=in:st=0:d=0.002,alimiter=limit=0.9"),
 }
-LENGTH = {"whoosh": 0.45, "pop": 0.16, "ding": 0.6, "snap": 0.09}
+LENGTH = {"whoosh": 0.25, "pop": 0.12, "ding": 0.35, "snap": 0.09, "alert_low": 0.2,
+          "spray": 0.45, "wipe": 0.5, "boil": 1.2, "chop": 0.15}
+# (Phase 37) 주문서 sfx_profile: 제품 실사용 소리. 훅 진입 pop 대신 + 시연(before_after 전환·시연 씬 시작)에 깐다.
+PROFILES = ("spray", "wipe", "boil", "chop")
+DEMO_BEATS = ("solution", "demo", "usage", "use", "how")
 
 
 def settings(project: dict) -> dict:
@@ -58,8 +64,12 @@ def ensure_sfx(kind: str = "whoosh") -> Path:
     f = SFX_DIR / f"{kind}.wav"
     if f.exists():
         return f
+    from studio.pipeline import audio_kit
+    if kind in audio_kit.SFX:                     # (Phase 37) numpy 합성 효과음 (whoosh·pop·ding·alert_low·실사용 4종)
+        return audio_kit.ensure(kind)
     if kind not in RECIPES:
-        raise ValueError(f"알 수 없는 효과음: {kind} (whoosh|pop|ding|snap 또는 assets/sfx/{kind}.wav 를 넣으세요)")
+        raise ValueError(f"알 수 없는 효과음: {kind} (whoosh|pop|ding|snap|alert_low|spray|wipe|boil|chop "
+                         f"또는 assets/sfx/{kind}.wav 를 넣으세요)")
     SFX_DIR.mkdir(parents=True, exist_ok=True)
     ff.run_ffmpeg(["-f", "lavfi", "-i", RECIPES[kind], "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le",
                    f.relative_to(ROOT).as_posix()], ROOT)
@@ -139,18 +149,25 @@ def plan(project: dict, ov_plan: dict | None = None, narration_wav: Path | None 
     dur = float(project["meta"]["duration"])
     hook_on = bool((ov_plan or {}).get("hook")) or bool(((project.get("export") or {}).get("hook") or {}).get("enabled"))
     ev: list[dict] = []                     # (우선순위 순으로 쌓는다)
+    prof = profile(st)
     if st["hook"] and hook_on:
-        ev.append({"kind": "pop", "t": 0.03, "why": "hook", "prio": 0})
+        ev.append({"kind": prof or "pop", "t": 0.03, "why": "hook", "prio": 0})
     if st["numbers"] and ov_plan:
         for b in ov_plan.get("badges", []):
             ev.append({"kind": "ding", "t": round(max(0.0, b["start"] - 0.02), 3), "why": "number", "prio": 1})
     if st["cta"] and ov_plan and ov_plan.get("cta"):
         ev.append({"kind": "pop", "t": round(ov_plan["cta"]["start"], 3), "why": "cta", "prio": 2})
+    sw: list[float] = []
     if st.get("before_after", True):
         from studio.pipeline import before_after as ba
-        for t in ba.switch_times(project):
-            ev.append({"kind": st.get("ba_kind") or "snap", "t": round(max(0.0, t - 0.01), 3),
+        sw = ba.switch_times(project)
+        for t in sw:
+            ev.append({"kind": prof or st.get("ba_kind") or "snap", "t": round(max(0.0, t - 0.01), 3),
                        "why": "before_after", "prio": 1})
+    if prof and not sw:                     # 비포애프터 컷이 없으면 시연 씬 시작에 실사용 소리 1회
+        t = demo_time(project)
+        if t is not None:
+            ev.append({"kind": prof, "t": round(t, 3), "why": "usage", "prio": 1})
     if st["transitions"]:
         kind = st.get("kind") or "whoosh"
         for t in _transitions(project, st):
@@ -163,7 +180,7 @@ def plan(project: dict, ov_plan: dict | None = None, narration_wav: Path | None 
             ln = LENGTH.get(e["kind"], 0.4)
             if e["why"] == "number":
                 e["t"] = nudge(scores, hop, e["t"], 0.12, -0.25, 0.0, dur)
-            elif e["why"] not in ("hook", "before_after"):   # 훅·비포애프터는 화면 컷과 맞춰야 한다
+            elif e["why"] not in ("hook", "before_after", "usage"):   # 훅·비포애프터·시연은 화면 컷과 맞춰야 한다
                 e["t"] = nudge(scores, hop, e["t"], ln * 0.6, -0.3, 0.15, dur)
 
     chosen: list[dict] = []
@@ -187,4 +204,23 @@ def plan(project: dict, ov_plan: dict | None = None, narration_wav: Path | None 
         out.append({"kind": e["kind"], "t": e["t"], "why": e["why"],
                     "gain_db": clamp_gain(st["gains"].get(e["kind"], st["gain_db"])),
                     "src": ensure_sfx(e["kind"]).relative_to(ROOT).as_posix()})
-    return {"events": out, "vad": bool(mask)}
+    return {"events": out, "vad": bool(mask), **({"profile": prof} if prof else {})}
+
+
+def profile(st: dict) -> str | None:
+    """export.sfx.profile → spray|wipe|boil|chop, none/없음/모르는 값이면 None."""
+    p = str(st.get("profile") or "").strip().lower()
+    return p if p in PROFILES else None
+
+
+def demo_time(project: dict) -> float | None:
+    """시연 씬 시작 시각: beat 가 solution/demo/usage 인 첫 씬, 없으면 두 번째 씬 (훅 다음)."""
+    from studio.core import timeline
+    starts = timeline.clip_starts(project)
+    beat_of = {s["id"]: str(s.get("beat") or "").lower() for s in project.get("scenes", [])}
+    first: dict[str, float] = {}
+    for c, t in zip(project["clips"], starts):
+        first.setdefault(c["scene_id"], t)
+    order = list(first)
+    pick = next((sid for sid in order if beat_of.get(sid) in DEMO_BEATS), order[1] if len(order) > 1 else None)
+    return None if pick is None else first[pick] + 0.1
