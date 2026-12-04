@@ -1,0 +1,711 @@
+"""집 PC 네이버 블로그 자동 업로더 (Phase 62, 작업 지시서 #55).
+
+클라우드 브라우저는 네이버 로그인이 막히므로, 이미 네이버 로그인 세션이 살아 있는
+집 PC 크롬 프로필(기본: C:\\point-bot 안의 프로필)로 스마트에디터 ONE 에 글을 쓴다.
+
+원고 형식
+  - JSON : {"title", "category", "body", "images": [...], "tags": [...], "mode": "draft|publish"}
+  - 마크다운(.md/.txt) : 맨 위 `---` 머리말(title·category·tags·images·mode) + 본문
+본문 안의 `![설명](경로)` 줄과 `{{img:0}}` 자리표시는 그 자리에 이미지/GIF 를 넣는다.
+본문에서 안 쓴 images[] 는 글 끝에 순서대로 붙인다. 경로는 원고 파일 기준 상대경로 가능.
+
+사용 예
+  python naver_blog_poster.py --dry-run                       # 로그인·글쓰기 창 진입만 확인
+  python naver_blog_poster.py --post 원고.md --draft          # 임시저장
+  python naver_blog_poster.py --post 원고.json --publish      # 발행
+  python naver_blog_poster.py --watch [--once]                # 드라이브 shorts-queue/blog_drafts/ 감시
+
+종료 코드: 0 성공 · 1 실패 · 2 로그인 필요(needs_login, 재시도하지 않음)
+리포트 : rendered/naver_blog_poster_report.json (+ 드라이브 shorts-queue/rendered/)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+import youtube_uploader as yu  # noqa: E402  (리포트·드라이브 규칙 재사용)
+
+POINT_BOT = Path(os.environ.get("POINT_BOT_DIR", r"C:\point-bot"))
+PROFILE_COPY = ROOT / "naver_profile_copy"          # 원본 프로필이 잠겨 있을 때 쓰는 복사본 (커밋 금지)
+REPORT_NAME = "naver_blog_poster_report.json"
+SHOT_DIR = ROOT / "output" / "naver_blog_poster"
+WRITE_URL = "https://blog.naver.com/GoBlogWrite.naver"
+IMAGE_EXT = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"}
+DRAFT_EXT = {".json", ".md", ".markdown", ".txt"}
+TITLE_MAX = 100
+TAG_MAX = 30
+
+EXIT_OK, EXIT_FAIL, EXIT_LOGIN = 0, 1, 2
+
+log = yu.log
+
+
+class NeedsLogin(Exception):
+    pass
+
+
+class PostError(Exception):
+    pass
+
+
+# --------------------------------------------------------------------- 원고 파싱
+IMG_MD_RE = re.compile(r"^\s*!\[[^\]]*\]\(\s*<?([^)>]+?)>?\s*\)\s*$")
+IMG_PH_RE = re.compile(r"^\s*\{\{\s*img\s*:\s*(\d+)\s*\}\}\s*$")
+
+
+def _split_list(v) -> list[str]:
+    if v is None:
+        return []
+    if isinstance(v, list):
+        return [str(x).strip() for x in v if str(x).strip()]
+    return [x.strip() for x in re.split(r"[,\n]", str(v)) if x.strip()]
+
+
+def _parse_front_matter(text: str) -> tuple[dict, str]:
+    text = text.replace("\r\n", "\n").lstrip("\ufeff")
+    if not text.startswith("---\n"):
+        return {}, text
+    end = text.find("\n---", 4)
+    if end < 0:
+        return {}, text
+    meta: dict = {}
+    key = None
+    for ln in text[4:end].split("\n"):
+        if not ln.strip():
+            continue
+        m = re.match(r"^([A-Za-z_가-힣]+)\s*:\s*(.*)$", ln)
+        if m:
+            key, val = m.group(1).strip(), m.group(2).strip()
+            if val.startswith("[") and val.endswith("]"):
+                meta[key] = [x.strip().strip("'\"") for x in val[1:-1].split(",") if x.strip()]
+            elif val:
+                meta[key] = val.strip("'\"")
+            else:
+                meta[key] = []
+        elif key and ln.strip().startswith("- "):
+            if not isinstance(meta.get(key), list):
+                meta[key] = []
+            meta[key].append(ln.strip()[2:].strip().strip("'\""))
+    rest = text[end + 4:]
+    return meta, rest[1:] if rest.startswith("\n") else rest
+
+
+KEY_ALIAS = {"제목": "title", "카테고리": "category", "본문": "body", "이미지": "images", "태그": "tags", "모드": "mode"}
+
+
+def load_post(path: Path) -> dict:
+    """원고 파일 → {title, category, body, images, tags, mode, base_dir}."""
+    raw = path.read_text(encoding="utf-8-sig")
+    if path.suffix.lower() == ".json":
+        data = json.loads(raw)
+    else:
+        data, body = _parse_front_matter(raw)
+        data = {KEY_ALIAS.get(k, k): v for k, v in data.items()}
+        if not data.get("title"):          # 머리말 없으면 첫 `# 제목` 줄을 제목으로
+            lines = body.split("\n")
+            for i, ln in enumerate(lines):
+                if ln.strip():
+                    if ln.lstrip().startswith("#"):
+                        data["title"] = ln.lstrip("# ").strip()
+                        body = "\n".join(lines[i + 1:])
+                    break
+        data["body"] = body
+    data = {KEY_ALIAS.get(k, k): v for k, v in data.items()}
+    if isinstance(data.get("body"), list):
+        data["body"] = "\n".join(map(str, data["body"]))
+    return {
+        "title": str(data.get("title") or "").strip(),
+        "category": str(data.get("category") or "").strip(),
+        "body": str(data.get("body") or "").strip("\n"),
+        "images": _split_list(data.get("images")),
+        "tags": [t.lstrip("#") for t in _split_list(data.get("tags"))],
+        "mode": str(data.get("mode") or "").strip().lower(),
+        "base_dir": str(path.resolve().parent),
+        "source": str(path),
+    }
+
+
+def resolve_image(p: str, base_dir: str) -> Path:
+    q = Path(os.path.expandvars(p.strip()))
+    return q if q.is_absolute() else Path(base_dir) / q
+
+
+def build_blocks(post: dict) -> list[tuple[str, str]]:
+    """본문 → [("text", 문단) | ("image", 절대경로)] 순서 목록."""
+    blocks: list[tuple[str, str]] = []
+    used: set[int] = set()
+    buf: list[str] = []
+
+    def flush():
+        if buf:
+            txt = "\n".join(buf).strip("\n")
+            if txt.strip():
+                blocks.append(("text", txt))
+            buf.clear()
+
+    for ln in post["body"].split("\n"):
+        m = IMG_MD_RE.match(ln)
+        ph = IMG_PH_RE.match(ln)
+        if m:
+            flush()
+            blocks.append(("image", str(resolve_image(m.group(1), post["base_dir"]))))
+        elif ph:
+            flush()
+            idx = int(ph.group(1))
+            if 0 <= idx < len(post["images"]):
+                used.add(idx)
+                blocks.append(("image", str(resolve_image(post["images"][idx], post["base_dir"]))))
+        else:
+            buf.append(ln)
+    flush()
+    for i, im in enumerate(post["images"]):
+        if i not in used:
+            blocks.append(("image", str(resolve_image(im, post["base_dir"]))))
+    return blocks
+
+
+def validate_post(post: dict) -> list[str]:
+    errs = []
+    if not post["title"]:
+        errs.append("제목(title)이 비어 있음")
+    if len(post["title"]) > TITLE_MAX:
+        errs.append(f"제목이 {TITLE_MAX}자 초과")
+    blocks = build_blocks(post)
+    if not any(k == "text" for k, _ in blocks):
+        errs.append("본문(body)이 비어 있음")
+    for k, v in blocks:
+        if k == "image":
+            p = Path(v)
+            if not p.is_file():
+                errs.append(f"이미지 없음: {v}")
+            elif p.suffix.lower() not in IMAGE_EXT:
+                errs.append(f"지원하지 않는 이미지 형식: {p.name}")
+    if len(post["tags"]) > TAG_MAX:
+        errs.append(f"태그가 {TAG_MAX}개 초과")
+    if post["mode"] and post["mode"] not in ("draft", "publish"):
+        errs.append(f"mode 는 draft/publish 만 가능: {post['mode']}")
+    return errs
+
+
+# --------------------------------------------------------------------- 프로필 찾기
+def _is_chrome_user_data(d: Path) -> bool:
+    return (d / "Local State").is_file() or (d / "Default" / "Network" / "Cookies").is_file() \
+        or (d / "Default" / "Cookies").is_file()
+
+
+def find_profile(explicit: str | None = None) -> Path | None:
+    """네이버 로그인 세션이 든 크롬 user-data 폴더(또는 Playwright storage_state JSON)를 찾는다."""
+    if explicit:
+        p = Path(explicit)
+        return p if p.exists() else None
+    if os.environ.get("NAVER_PROFILE"):
+        p = Path(os.environ["NAVER_PROFILE"])
+        if p.exists():
+            return p
+    if not POINT_BOT.is_dir():
+        return None
+    named = ["chrome_naver_profile", "naver_profile", "chrome_profile", "chrome_user_data",
+             "user_data", "profile", "profiles", "browser_profile", ".chrome", "chrome"]
+    for n in named:
+        d = POINT_BOT / n
+        if d.is_dir() and _is_chrome_user_data(d):
+            return d
+    # 깊이 3 까지 크롬 프로필처럼 생긴 폴더 탐색
+    for depth in ("*", "*/*", "*/*/*"):
+        for d in sorted(POINT_BOT.glob(depth)):
+            if d.is_dir() and "node_modules" not in d.parts and _is_chrome_user_data(d):
+                return d
+    # Playwright storage_state 쿠키 파일
+    for pat in ("*naver*state*.json", "*storage*state*.json", "*naver*cookie*.json", "auth*.json"):
+        for f in sorted(POINT_BOT.rglob(pat)):
+            if "node_modules" not in f.parts:
+                return f
+    return None
+
+
+def copy_profile(src: Path, dst: Path = PROFILE_COPY) -> Path:
+    """잠긴 원본 대신 쓸 복사본. 캐시류는 빼고 로그인 쿠키·Local State 만 챙긴다."""
+    skip = {"Cache", "Code Cache", "GPUCache", "Service Worker", "ShaderCache", "GrShaderCache",
+            "Crashpad", "component_crx_cache", "optimization_guide_model_store", "Safe Browsing"}
+    if dst.exists():
+        shutil.rmtree(dst, ignore_errors=True)
+
+    def ignore(_d, names):
+        return [n for n in names if n in skip or n.startswith("Singleton") or n == "lockfile"]
+
+    shutil.copytree(src, dst, ignore=ignore, dirs_exist_ok=True)
+    return dst
+
+
+# --------------------------------------------------------------------- 브라우저
+LOCK_HINTS = ("ProcessSingleton", "already in use", "user data directory", "existing browser session",
+              "기존 브라우저 세션")
+
+
+def launch(pw, profile: Path, headless: bool, allow_copy: bool = True):
+    """(context, 실제_프로필_설명) 반환. JSON 이면 storage_state 로, 폴더면 persistent 로 연다."""
+    common = dict(locale="ko-KR", viewport={"width": 1400, "height": 950})
+    args = ["--disable-blink-features=AutomationControlled"]
+    if profile.is_file():
+        browser = pw.chromium.launch(channel="chrome", headless=headless, args=args,
+                                     ignore_default_args=["--enable-automation"])
+        return browser.new_context(storage_state=str(profile), **common), f"storage_state:{profile.name}"
+    try:
+        ctx = pw.chromium.launch_persistent_context(
+            user_data_dir=str(profile), channel="chrome", headless=headless, args=args,
+            ignore_default_args=["--enable-automation"], **common)
+        return ctx, str(profile)
+    except Exception as e:
+        msg = str(e)
+        if not (allow_copy and any(h.lower() in msg.lower() for h in LOCK_HINTS)):
+            raise
+        log(f"원본 프로필이 사용 중 → 복사본으로 실행: {PROFILE_COPY}")
+        cp = copy_profile(profile)
+        ctx = pw.chromium.launch_persistent_context(
+            user_data_dir=str(cp), channel="chrome", headless=headless, args=args,
+            ignore_default_args=["--enable-automation"], **common)
+        return ctx, f"{cp} (copy of {profile})"
+
+
+def is_login_url(url: str) -> bool:
+    u = (url or "").lower()
+    return "nid.naver.com" in u or "nidlogin" in u or "/login" in u
+
+
+def check_login(page) -> None:
+    if is_login_url(page.url):
+        raise NeedsLogin(f"네이버 로그인 화면으로 이동됨: {page.url.split('?')[0]}")
+
+
+SEL = {
+    "editor": [".se-content", "div.se-components-wrap", ".se-wrap"],
+    "title": [".se-documentTitle .se-text-paragraph", ".se-title-text .se-text-paragraph",
+              ".se-documentTitle [contenteditable='true']", ".se-placeholder.__se_placeholder.se-fs32"],
+    "body": [".se-component.se-text .se-text-paragraph", ".se-section-text .se-text-paragraph",
+             ".se-main-container .se-text-paragraph"],
+    "image_btn": ["button.se-image-toolbar-button", "button[data-name='image']",
+                  "button.se-toolbar-button-image", "button:has-text('사진')"],
+    "save_btn": ["button[class*='save_btn']", "button:has-text('저장'):not(:has-text('임시'))",
+                 "button:has-text('저장')"],
+    "publish_btn": ["button[class*='publish_btn']", "button:has-text('발행')"],
+}
+POPUP_CLOSE = [
+    ".se-popup-button-cancel",                 # "작성 중인 글이 있습니다" → 취소(새로 쓰기)
+    ".se-help-panel-close-button",             # 도움말 패널
+    "button.se-help-panel-close-button",
+    "button[class*='close']:visible >> nth=0",
+]
+
+
+def editor_frame(page, timeout: float = 25.0):
+    """스마트에디터 ONE 이 있는 프레임(구형 mainFrame iframe 또는 페이지 자체)."""
+    end = time.time() + timeout
+    while time.time() < end:
+        check_login(page)
+        for fr in [page.main_frame] + [f for f in page.frames if f != page.main_frame]:
+            try:
+                if fr.locator(", ".join(SEL["editor"])).count():
+                    return fr
+            except Exception:
+                continue
+        page.wait_for_timeout(500)
+    check_login(page)
+    return None
+
+
+def first_visible(fr, selectors: list[str], timeout: float = 8.0):
+    end = time.time() + timeout
+    while True:
+        for s in selectors:
+            try:
+                loc = fr.locator(s).first
+                if loc.count() and loc.is_visible():
+                    return loc
+            except Exception:
+                pass
+        if time.time() > end:
+            return None
+        time.sleep(0.3)
+
+
+def close_popups(fr) -> int:
+    n = 0
+    for s in POPUP_CLOSE[:3]:
+        try:
+            loc = fr.locator(s).first
+            if loc.count() and loc.is_visible():
+                loc.click(timeout=2000)
+                n += 1
+                time.sleep(0.4)
+        except Exception:
+            pass
+    return n
+
+
+def blog_id_of(url: str) -> str | None:
+    m = re.search(r"blogId=([A-Za-z0-9_-]+)", url or "") or \
+        re.search(r"blog\.naver\.com/([A-Za-z0-9_-]+)/(?:postwrite|\d+)", url or "")
+    return m.group(1) if m else None
+
+
+def open_write(page) -> object:
+    page.goto(WRITE_URL, wait_until="domcontentloaded", timeout=45000)
+    page.wait_for_timeout(2500)
+    check_login(page)
+    fr = editor_frame(page)
+    if fr is None:
+        raise PostError(f"스마트에디터 ONE 을 찾지 못함 (현재 주소 {page.url.split('?')[0]})")
+    close_popups(fr)
+    return fr
+
+
+def validate_selectors(fr) -> dict:
+    return {k: first_visible(fr, v, timeout=3.0) is not None for k, v in SEL.items()}
+
+
+def shot(page, tag: str) -> str | None:
+    try:
+        SHOT_DIR.mkdir(parents=True, exist_ok=True)
+        p = SHOT_DIR / f"{datetime.now():%Y%m%d_%H%M%S}_{tag}.png"
+        page.screenshot(path=str(p))
+        return str(p)
+    except Exception:
+        return None
+
+
+# --------------------------------------------------------------------- 입력
+def type_text(page, text: str) -> None:
+    lines = text.split("\n")
+    for i, ln in enumerate(lines):
+        if ln:
+            page.keyboard.insert_text(ln)
+        if i < len(lines) - 1:
+            page.keyboard.press("Enter")
+    page.wait_for_timeout(150)
+
+
+def insert_image(page, fr, path: Path) -> None:
+    before = fr.locator(".se-component.se-image, .se-component.se-imageGroup").count()
+    btn = first_visible(fr, SEL["image_btn"], timeout=8.0)
+    if btn is None:
+        raise PostError("사진 버튼을 찾지 못함")
+    with page.expect_file_chooser(timeout=15000) as fc:
+        btn.click()
+    fc.value.set_files(str(path))
+    end = time.time() + 90
+    while time.time() < end:
+        if fr.locator(".se-component.se-image, .se-component.se-imageGroup").count() > before:
+            break
+        page.wait_for_timeout(500)
+    else:
+        raise PostError(f"이미지 업로드가 끝나지 않음: {path.name}")
+    page.wait_for_timeout(1200)
+    # 이미지 뒤에 커서를 두기: 마지막 문단 끝 클릭 → 없으면 End
+    page.keyboard.press("End")
+
+
+def fill_post(page, fr, post: dict) -> int:
+    title = first_visible(fr, SEL["title"], timeout=10.0)
+    if title is None:
+        raise PostError("제목 칸을 찾지 못함")
+    title.click()
+    page.keyboard.insert_text(post["title"])
+    body = first_visible(fr, SEL["body"], timeout=10.0)
+    if body is None:
+        raise PostError("본문 칸을 찾지 못함")
+    body.click()
+    n_img = 0
+    blocks = build_blocks(post)
+    for i, (kind, val) in enumerate(blocks):
+        if kind == "text":
+            type_text(page, val)
+            if i < len(blocks) - 1:
+                page.keyboard.press("Enter")
+        else:
+            insert_image(page, fr, Path(val))
+            n_img += 1
+            page.keyboard.press("Enter")
+    return n_img
+
+
+def save_draft(page, fr) -> None:
+    btn = first_visible(fr, SEL["save_btn"], timeout=8.0)
+    if btn is None:
+        raise PostError("저장 버튼을 찾지 못함")
+    btn.click()
+    page.wait_for_timeout(2500)
+
+
+def pick_category(fr, category: str) -> bool:
+    if not category:
+        return False
+    dd = first_visible(fr, ["button[class*='selectbox_button']", "button[aria-label*='카테고리']",
+                            "div[class*='option_category'] button"], timeout=4.0)
+    if dd is None:
+        return False
+    dd.click()
+    time.sleep(0.6)
+    opt = first_visible(fr, [f"label:has-text('{category}')", f"span[class*='text']:text-is('{category}')",
+                             f"li:has-text('{category}')"], timeout=4.0)
+    if opt is None:
+        return False
+    opt.click()
+    time.sleep(0.4)
+    return True
+
+
+def add_tags(page, fr, tags: list[str]) -> int:
+    box = first_visible(fr, ["#tag-input", "input[class*='tag_input']", "input[placeholder*='태그']"], timeout=4.0)
+    if box is None:
+        return 0
+    n = 0
+    for t in tags[:TAG_MAX]:
+        box.click()
+        page.keyboard.insert_text(t)
+        page.keyboard.press("Enter")
+        n += 1
+        time.sleep(0.15)
+    return n
+
+
+def publish(page, fr, post: dict) -> dict:
+    btn = first_visible(fr, SEL["publish_btn"], timeout=8.0)
+    if btn is None:
+        raise PostError("발행 버튼을 찾지 못함")
+    btn.click()
+    page.wait_for_timeout(1500)
+    cat_ok = pick_category(fr, post["category"])
+    n_tags = add_tags(page, fr, post["tags"])
+    confirm = first_visible(fr, ["button[class*='confirm_btn']", "div[class*='layer_btn'] button:has-text('발행')",
+                                 "div[class*='layer_popup'] button:has-text('발행')"], timeout=8.0)
+    if confirm is None:
+        raise PostError("발행 확인 버튼을 찾지 못함")
+    confirm.click()
+    end = time.time() + 40
+    url = None
+    while time.time() < end:
+        page.wait_for_timeout(1000)
+        if re.search(r"(logNo=\d+|blog\.naver\.com/[^/]+/\d+)", page.url):
+            url = page.url
+            break
+    return {"category_set": cat_ok, "tags_added": n_tags, "url": url}
+
+
+# --------------------------------------------------------------------- 리포트
+def write_report(data: dict, name: str = REPORT_NAME, to_drive: bool = True) -> Path:
+    yu.REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    data = {"tool": "naver_blog_poster", "finished_at": datetime.now().isoformat(timespec="seconds"), **data}
+    p = yu.REPORT_DIR / name
+    tmp = p.with_name(p.name + ".part")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, p)
+    log(f"리포트 저장: {p}")
+    if to_drive:
+        d = yu.find_drive_rendered()
+        if d is None:
+            log("구글 드라이브 shorts-queue 폴더를 못 찾아 드라이브 업로드는 건너뜀")
+        else:
+            try:
+                t = d / (p.name + ".part")
+                shutil.copy2(p, t)
+                os.replace(t, d / p.name)
+                log(f"드라이브 업로드: {d / p.name}")
+                data["drive_report"] = str(d / p.name)
+            except OSError as e:
+                log(f"드라이브 복사 실패: {e}")
+    return p
+
+
+def find_blog_drafts(create: bool = True) -> Path | None:
+    d = yu.find_drive_rendered()
+    if d is None:
+        return None
+    q = d.parent / "blog_drafts"
+    if create:
+        for sub in (q, q / "done", q / "failed"):
+            sub.mkdir(parents=True, exist_ok=True)
+    return q if q.is_dir() else None
+
+
+# --------------------------------------------------------------------- 실행
+def run_one(pw, profile: Path, post: dict | None, mode: str, headless: bool) -> dict:
+    """mode: dry-run | draft | publish. 리포트용 dict 반환 (예외는 status 로 변환)."""
+    rep = {"ok": False, "mode": mode, "status": "error", "profile": None, "write_url": None,
+           "blog_id": None, "selectors": None, "post": None, "url": None, "error": None, "screenshot": None}
+    if post:
+        rep["post"] = {"title": post["title"], "category": post["category"], "tags": post["tags"],
+                       "source": post.get("source"),
+                       "blocks": [k for k, _ in build_blocks(post)]}
+    ctx = page = None
+    try:
+        ctx, rep["profile"] = launch(pw, profile, headless)
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        fr = open_write(page)
+        rep["write_url"] = page.url.split("#")[0]
+        rep["blog_id"] = blog_id_of(page.url) or blog_id_of(fr.url)
+        rep["selectors"] = validate_selectors(fr)
+        if mode == "dry-run":
+            missing = [k for k in ("editor", "title", "body") if not rep["selectors"][k]]
+            rep["ok"] = not missing
+            rep["status"] = "logged_in_editor_ready" if not missing else "editor_incomplete"
+            if missing:
+                rep["error"] = f"화면에서 못 찾은 요소: {missing}"
+        else:
+            rep["images_inserted"] = fill_post(page, fr, post)
+            if mode == "draft":
+                save_draft(page, fr)
+                rep["status"] = "draft_saved"
+            else:
+                rep.update(publish(page, fr, post))
+                rep["status"] = "published" if rep.get("url") else "publish_clicked"
+            rep["ok"] = True
+    except NeedsLogin as e:
+        rep["status"], rep["error"] = "needs_login", str(e)
+        log(f"로그인 필요 — 재시도하지 않음: {e}")
+    except Exception as e:  # noqa: BLE001
+        rep["error"] = f"{type(e).__name__}: {e}"
+        log(f"실패: {rep['error']}")
+    finally:
+        if page is not None:
+            rep["screenshot"] = shot(page, rep["status"])
+        if ctx is not None:
+            try:
+                ctx.close()
+            except Exception:
+                pass
+    return rep
+
+
+def exit_code(rep: dict) -> int:
+    return EXIT_OK if rep["ok"] else EXIT_LOGIN if rep["status"] == "needs_login" else EXIT_FAIL
+
+
+def _sync_playwright():
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError as e:
+        raise SystemExit("playwright 미설치: pip install playwright") from e
+    return sync_playwright
+
+
+def resolve_profile_or_report(args) -> Path | None:
+    prof = find_profile(args.profile)
+    if prof is None:
+        rep = {"ok": False, "mode": "dry-run" if args.dry_run else "?", "status": "profile_not_found",
+               "error": f"네이버 로그인 프로필을 못 찾음 (--profile 또는 NAVER_PROFILE 지정, 탐색 위치 {POINT_BOT})"}
+        write_report(rep, to_drive=not args.no_drive)
+        log(rep["error"])
+    return prof
+
+
+def cmd_single(args) -> int:
+    post = None
+    mode = "dry-run" if args.dry_run else "publish" if args.publish else "draft"
+    if args.post:
+        post = load_post(Path(args.post))
+        if not args.publish and not args.draft and post["mode"] in ("draft", "publish") and not args.dry_run:
+            mode = post["mode"]
+        errs = validate_post(post)
+        if errs:
+            rep = {"ok": False, "mode": mode, "status": "invalid_post", "error": errs, "post": post["title"]}
+            write_report(rep, to_drive=not args.no_drive)
+            log(f"원고 오류: {errs}")
+            return EXIT_FAIL
+    elif mode != "dry-run":
+        log("--post 원고가 필요함 (또는 --dry-run / --watch)")
+        return EXIT_FAIL
+    prof = resolve_profile_or_report(args)
+    if prof is None:
+        return EXIT_FAIL
+    with _sync_playwright()() as pw:
+        rep = run_one(pw, prof, post, mode, args.headless)
+    write_report(rep, to_drive=not args.no_drive)
+    print(json.dumps({k: rep.get(k) for k in ("ok", "status", "blog_id", "url", "error")}, ensure_ascii=False))
+    return exit_code(rep)
+
+
+def cmd_watch(args) -> int:
+    q = Path(args.queue) if args.queue else find_blog_drafts()
+    if q is None:
+        log("드라이브 shorts-queue 폴더를 못 찾음 (--queue 로 blog_drafts 경로 지정)")
+        return EXIT_FAIL
+    for sub in ("done", "failed"):
+        (q / sub).mkdir(parents=True, exist_ok=True)
+    log(f"감시 폴더: {q}")
+    prof = resolve_profile_or_report(args)
+    if prof is None:
+        return EXIT_FAIL
+    last = EXIT_OK
+    while True:
+        files = sorted(f for f in q.iterdir() if f.is_file() and f.suffix.lower() in DRAFT_EXT
+                       and not f.name.startswith(("~", ".")))
+        for f in files:
+            log(f"원고 처리: {f.name}")
+            try:
+                post = load_post(f)
+                errs = validate_post(post)
+            except Exception as e:  # noqa: BLE001
+                post, errs = None, [f"원고 읽기 실패: {e}"]
+            mode = "publish" if args.publish else "draft" if args.draft else (
+                post["mode"] if post and post["mode"] in ("draft", "publish") else "draft")
+            if errs:
+                rep = {"ok": False, "mode": mode, "status": "invalid_post", "error": errs}
+            else:
+                with _sync_playwright()() as pw:
+                    rep = run_one(pw, prof, post, mode, args.headless)
+            rep["draft_file"] = f.name
+            write_report(rep, name=f"{f.stem}_blog_report.json", to_drive=not args.no_drive)
+            last = exit_code(rep)
+            dest = q / ("done" if rep["ok"] else "failed") / f.name
+            try:
+                os.replace(f, dest)
+            except OSError as e:
+                log(f"원고 이동 실패: {e}")
+            if last == EXIT_LOGIN:
+                log("로그인이 풀려 감시를 멈춤 (needs_login)")
+                return EXIT_LOGIN
+        if args.once:
+            return last
+        time.sleep(args.interval)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(description="집 PC 네이버 블로그 자동 업로더 (스마트에디터 ONE)")
+    ap.add_argument("--post", help="원고 파일 (.json / .md / .txt)")
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--draft", action="store_true", help="임시저장 (기본)")
+    g.add_argument("--publish", action="store_true", help="발행")
+    g.add_argument("--dry-run", action="store_true", help="로그인·글쓰기 창 진입·화면 요소 확인만")
+    ap.add_argument("--watch", action="store_true", help="드라이브 shorts-queue/blog_drafts/ 감시")
+    ap.add_argument("--once", action="store_true", help="--watch 를 한 번만 돌고 끝냄")
+    ap.add_argument("--interval", type=int, default=60, help="--watch 확인 간격(초)")
+    ap.add_argument("--queue", help="blog_drafts 폴더 경로 직접 지정")
+    ap.add_argument("--profile", help=f"크롬 user-data 폴더 또는 storage_state JSON (기본: {POINT_BOT} 에서 자동 탐색)")
+    ap.add_argument("--headless", action="store_true", help="창 없이 실행 (권장하지 않음)")
+    ap.add_argument("--no-drive", action="store_true", help="리포트를 드라이브에 복사하지 않음")
+    ap.add_argument("--show-profile", action="store_true", help="찾은 프로필 경로만 출력")
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.show_profile:
+        p = find_profile(args.profile)
+        print(json.dumps({"profile": str(p) if p else None}, ensure_ascii=False))
+        return EXIT_OK if p else EXIT_FAIL
+    if args.watch:
+        return cmd_watch(args)
+    return cmd_single(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

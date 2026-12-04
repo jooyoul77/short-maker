@@ -35,3 +35,5 @@ external_studios/
 models_audio/
 # Phase 57: Qwen3-TTS 전용 가상환경 (torch cu128 + qwen-tts, ComfyUI·studio venv 와 분리)
 tts_venv/
+# Phase 62: 네이버 로그인 세션 프로필 복사본 (naver_blog_poster.py)
+naver_profile_copy/
