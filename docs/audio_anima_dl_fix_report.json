@@ -1,0 +1,156 @@
+{
+  "phase": 56,
+  "order": "작업 지시서 #49",
+  "checked_at": "2026-12-04T23:51:52",
+  "huggingface_hub": "2.5.0",
+  "cause": "Phase 55 PS 스크립트: PowerShell 5.1 Invoke-RestMethod 가 JSON 배열을 한 객체로 파이프에 넘겨 Where-Object type -eq 'file' 필터가 무력화 → 폴더 항목(speech_tokenizer 등)까지 curl 로 요청해 404",
+  "fix": "저장소는 huggingface_hub.snapshot_download(revision 고정), Anima 는 list_repo_files 확인 후 hf_hub_download + sha256",
+  "repos": [
+    {
+      "key": "qwen3_tts",
+      "repo": "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
+      "revision": "0c0e3051f131929182e2c023b9537f8b1c68adfe",
+      "license": "Apache-2.0",
+      "ok": true,
+      "sha": "0c0e3051f131929182e2c023b9537f8b1c68adfe",
+      "files": 13,
+      "total_gb": 4.52,
+      "subfolders": [
+        "speech_tokenizer"
+      ]
+    },
+    {
+      "key": "cosyvoice2",
+      "repo": "FunAudioLLM/CosyVoice2-0.5B",
+      "revision": "eec1ae6c79877dbd9379285cf8789c9e0879293d",
+      "license": "Apache-2.0",
+      "ok": true,
+      "sha": "eec1ae6c79877dbd9379285cf8789c9e0879293d",
+      "files": 19,
+      "total_gb": 4.86,
+      "subfolders": [
+        "CosyVoice-BlankEN",
+        "asset"
+      ]
+    },
+    {
+      "key": "yue_s1_kr",
+      "repo": "m-a-p/YuE-s1-7B-anneal-jp-kr-cot",
+      "revision": "9dd546b94b2316c0b994176c98c831d74f66a425",
+      "license": "Apache-2.0",
+      "ok": true,
+      "sha": "9dd546b94b2316c0b994176c98c831d74f66a425",
+      "files": 12,
+      "total_gb": 12.45,
+      "subfolders": [
+        "assets/logo"
+      ]
+    },
+    {
+      "key": "yue_s2",
+      "repo": "m-a-p/YuE-s2-1B-general",
+      "revision": "9dfa90b7013f6b5e7eb5eb2991620dca33058a0e",
+      "license": "Apache-2.0",
+      "ok": true,
+      "sha": "9dfa90b7013f6b5e7eb5eb2991620dca33058a0e",
+      "files": 9,
+      "total_gb": 3.93,
+      "subfolders": [
+        "assets/logo"
+      ]
+    },
+    {
+      "key": "yue_codec",
+      "repo": "m-a-p/xcodec_mini_infer",
+      "revision": "fe781a67815ab47b4a3a5fce1e8d0a692da7e4e5",
+      "license": "Apache-2.0",
+      "ok": true,
+      "sha": "fe781a67815ab47b4a3a5fce1e8d0a692da7e4e5",
+      "files": 88,
+      "total_gb": 1.91,
+      "subfolders": [
+        "RepCodec",
+        "RepCodec/examples",
+        "RepCodec/examples/tokens",
+        "RepCodec/repcodec",
+        "RepCodec/repcodec/configs",
+        "RepCodec/repcodec/layers",
+        "RepCodec/repcodec/modules",
+        "RepCodec/train_configs",
+        "RepCodec/trainer",
+        "decoders",
+        "descriptaudiocodec/dac",
+        "descriptaudiocodec/dac/compare",
+        "descriptaudiocodec/dac/model",
+        "descriptaudiocodec/dac/nn",
+        "descriptaudiocodec/dac/utils",
+        "final_ckpt",
+        "models",
+        "modules",
+        "quantization",
+        "semantic_ckpts/hf_1_325000",
+        "utils",
+        "vocos"
+      ]
+    },
+    {
+      "key": "yue2_3b",
+      "repo": "m-a-p/YuE2-3B",
+      "revision": "8f24312f187763b9854adeec87e437e2b03bbff1",
+      "license": "CC-BY-NC-4.0",
+      "ok": true,
+      "sha": "8f24312f187763b9854adeec87e437e2b03bbff1",
+      "files": 28,
+      "total_gb": 7.3,
+      "subfolders": [
+        "assets",
+        "assets/audio",
+        "examples",
+        "licenses"
+      ]
+    },
+    {
+      "key": "yue2_vae",
+      "repo": "m-a-p/YuE2-Vae",
+      "revision": "152733a19ad43aa67e367f9b5503ef8075bb5126",
+      "license": "CC-BY-NC-4.0",
+      "ok": true,
+      "sha": "152733a19ad43aa67e367f9b5503ef8075bb5126",
+      "files": 15,
+      "total_gb": 0.53,
+      "subfolders": [
+        "assets",
+        "licenses"
+      ]
+    }
+  ],
+  "anima": {
+    "repo": "circlestone-labs/Anima",
+    "revision": "1bb9a04f43992ebb2ad28bcdb79bf14fc6ddf101",
+    "files": [
+      {
+        "path": "split_files/diffusion_models/anima-turbo-v1.2.safetensors",
+        "comfy_dst": "diffusion_models/anima-turbo-v1.2.safetensors",
+        "exists": true,
+        "bytes": 4182230656,
+        "sha256": "61399914175858db09b03f329a93193277a8e682077695b5ee006c12fb22be21"
+      },
+      {
+        "path": "split_files/text_encoders/qwen_3_06b_base.safetensors",
+        "comfy_dst": "text_encoders/qwen_3_06b_base.safetensors",
+        "exists": true,
+        "bytes": 1192135096,
+        "sha256": "cd2a512003e2f9f3cd3c32a9c3573f820bb28c940f73c57b1ddaa983d9223eba"
+      },
+      {
+        "path": "split_files/vae/qwen_image_vae.safetensors",
+        "comfy_dst": "vae/qwen_image_vae.safetensors",
+        "exists": true,
+        "bytes": 253806246,
+        "sha256": "a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f"
+      }
+    ],
+    "ok": true
+  },
+  "all_ok": true
+}
