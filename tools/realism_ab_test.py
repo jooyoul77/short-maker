@@ -19,6 +19,11 @@ Phase 50 (작업 지시서 #43): --v3
              → 4x-UltraSharp 4배 업스케일(ComfyUI) → 1080x1920 다운샘플 → <scene>__z_image_f11_sharp.png
              (UltraSharp 없거나 ComfyUI 실패 시 PIL 언샤프 마스크 폴백, 리포트 sharpen.method 에 기록)
   결과: realism_ab_grid_v3.png · realism_ab_v3_report.json
+
+Phase 51 (작업 지시서 #44): --v4
+  A(왼쪽) = <scene>__z_image_f11_sharp.png (Phase 50 B, 프롬프트에 'with blurred' 남아 있음)
+  B(오른쪽) = 같은 시드 + deep_focus_realism('blurred' 자동 제거) + f/11 + UltraSharp → <scene>__z_image_f11_noblur_sharp.png
+  결과: realism_ab_grid_v4.png · realism_ab_v4_report.json
 """
 from __future__ import annotations
 
@@ -56,6 +61,11 @@ VARIANTS = {
            "b": "z_image_f11", "realism": "deep_focus_realism", "sharpen": True,
            "labels": ("f/5.6 깊은 심도", "f/11 + 선명화"), "grid": "realism_ab_grid_v3.png",
            "report": "realism_ab_v3_report.json", "title": "배경 끝까지 선명 A/B — z_image_turbo"},
+    "v4": {"phase": 51, "task": "작업 지시서 #44 — deep_focus_realism 'blurred' 단어 자동 제거 검증",
+           "a": "z_image_f11_sharp", "a_realism": "deep_focus_realism", "a_report": "realism_ab_v3_report.json",
+           "b": "z_image_f11_noblur", "realism": "deep_focus_realism", "sharpen": True,
+           "labels": ("blurred 포함", "blurred 완전 제거"), "grid": "realism_ab_grid_v4.png",
+           "report": "realism_ab_v4_report.json", "title": "blurred 단어 제거 A/B — z_image_turbo"},
 }
 UPSCALE_MODEL = "4x-UltraSharp.pth"
 SHARP_SIZE = (1080, 1920)
@@ -188,10 +198,11 @@ def main(argv=None) -> int:
     ap.add_argument("--realism", default=None, help="B 프리셋 (기본: v1=film_realism, v2=deep_focus_realism)")
     ap.add_argument("--v2", action="store_true", help="Phase 49: film(A) vs deep_focus(B)")
     ap.add_argument("--v3", action="store_true", help="Phase 50: f/5.6(A) vs f/11 + UltraSharp(B)")
+    ap.add_argument("--v4", action="store_true", help="Phase 51: blurred 포함(A) vs blurred 제거(B), 둘 다 f/11 + UltraSharp")
     ap.add_argument("--grid-only", action="store_true")
     ap.add_argument("--no-upload", action="store_true")
     a = ap.parse_args(argv)
-    v = VARIANTS["v3" if a.v3 else "v2" if a.v2 else "v1"]
+    v = VARIANTS["v4" if a.v4 else "v3" if a.v3 else "v2" if a.v2 else "v1"]
     a.realism = a.realism or v["realism"]
 
     suite = json.loads(DEFAULT_SUITE.read_text(encoding="utf-8"))["image"]

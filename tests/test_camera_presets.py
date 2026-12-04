@@ -113,6 +113,22 @@ class RealismPresetTest(unittest.TestCase):
         self.assertIn("plastic", ng)
         self.assertEqual(apply_realism(pr, ng, "deep_focus_realism"), (pr, ng))
 
+    def test_deep_focus_strips_blurred_inside_fragment(self):
+        """Phase 51 — 'with blurred warm city lights outside' → 'warm city lights outside', 다른 문구는 유지."""
+        from ai_gateway.presets import apply_realism
+        src = ("cozy rainy night interior, raindrops on a window with blurred warm city lights outside, "
+               "a wooden desk, soft bokeh, Blurred background, calm lofi mood")
+        pr, ng = apply_realism(src, "text", "deep_focus_realism")
+        head = pr.split(", shot on 35mm")[0]
+        self.assertNotIn("blurred", head.lower())
+        self.assertNotIn("bokeh", head.lower())
+        self.assertIn("raindrops on a window warm city lights outside", head)
+        self.assertIn("background", head)
+        self.assertIn("calm lofi mood", head)
+        self.assertIn("blurred corners", ng)          # 네거티브는 건드리지 않는다
+        self.assertIn("zero lens blur", pr)           # 프리셋 자체 문구는 유지
+        self.assertEqual(apply_realism(pr, ng, "deep_focus_realism"), (pr, ng))
+
 
 if __name__ == "__main__":
     unittest.main()

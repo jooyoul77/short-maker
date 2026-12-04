@@ -59,12 +59,25 @@ def _append(base: str, tail: str) -> str:
 
 
 def _strip(prompt: str, terms) -> str:
-    """Phase 49: 쉼표로 나뉜 프롬프트 조각 중 strip_terms 와 같은 조각(예: 'soft bokeh')을 뺀다."""
-    drop = {t.strip().lower() for t in terms or ()}
+    """Phase 49: 쉼표로 나뉜 프롬프트 조각 중 strip_terms 와 같은 조각(예: 'soft bokeh')을 뺀다.
+    Phase 51: 조각 안에 섞인 단어도 지운다 — 'with blurred warm city lights outside' → 'warm city lights outside'
+    (긴 문구 먼저, 단어 경계 기준, 대소문자 무시)."""
+    import re
+    drop = sorted({t.strip().lower() for t in terms or () if t and t.strip()}, key=len, reverse=True)
     if not drop:
         return prompt
-    parts = [s.strip() for s in (prompt or "").split(",")]
-    return ", ".join(s for s in parts if s and s.lower() not in drop)
+    pats = [re.compile(r"(?<![\w-])" + re.escape(t).replace(r"\ ", r"\s+") + r"(?![\w-])", re.I) for t in drop]
+    out = []
+    for s in (prompt or "").split(","):
+        s = s.strip()
+        if not s or s.lower() in drop:
+            continue
+        for pat in pats:
+            s = pat.sub(" ", s)
+        s = re.sub(r"\s+", " ", s).strip()
+        if s:
+            out.append(s)
+    return ", ".join(out)
 
 
 def apply_realism(prompt: str, negative: str = "", preset_id: str | None = "film_realism") -> tuple[str, str]:
