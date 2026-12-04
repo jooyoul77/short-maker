@@ -5,6 +5,7 @@ from .base import ImageRequest, ImageResult, TextRequest, TextResult, VramMonito
 from .comfyui_image import ComfyImageAdapter
 from .comfyui_video import ComfyVideoAdapter
 from .ollama_text import OllamaTextAdapter
+from .qwen4_api import Qwen4APIAdapter
 from .tts import EdgeTTSAdapter, Qwen3TTSAdapter
 
 
@@ -19,4 +20,6 @@ def make(adapter: str, **kw):
         return ComfyVideoAdapter(**kw)
     if adapter == "ollama":
         return OllamaTextAdapter(**kw)
+    if adapter == "qwen4_api":
+        return Qwen4APIAdapter(**kw)
     raise NotImplementedError(f"어댑터 미구현: {adapter} (cmd 어댑터는 설치 확인 전용)")

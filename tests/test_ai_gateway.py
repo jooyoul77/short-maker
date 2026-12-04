@@ -77,7 +77,7 @@ class TestRegistry(unittest.TestCase):
             for k in ("id", "kind", "adapter", "license", "commercial_ok", "default_steps", "notes"):
                 self.assertIn(k, m, f"{m['id']} 에 {k} 없음")
             self.assertIn(m["kind"], ("image", "text", "bgm", "video", "tts"))
-            self.assertIn(m["adapter"], ("comfyui", "comfyui_video", "ollama", "cmd", "qwen3_tts", "edge_tts"))
+            self.assertIn(m["adapter"], ("comfyui", "comfyui_video", "ollama", "cmd", "qwen3_tts", "edge_tts", "qwen4_api"))
             self.assertIsInstance(m["commercial_ok"], bool)
         ids = [m["id"] for m in registry.MODELS]
         self.assertEqual(len(ids), len(set(ids)))

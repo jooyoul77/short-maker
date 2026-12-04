@@ -27,7 +27,14 @@
       },
       "humanizer": true,
       "humanizer_note": "Phase 42: AI 티 빼기 5원칙(docs/SCRIPT_HUMANIZER_RULES.md)을 시스템 지시문에 자동 삽입 + 결과를 anti_ai_check 로 검수. payload.script_kind=econ_cartoon|product_short 로 채널 시그니처 선택",
-      "require_commercial": true
+      "require_commercial": true,
+      "upgrade": {
+        "enabled": true,
+        "models": [
+          "qwen4_api_plus"
+        ],
+        "note": "Phase 64: DASHSCOPE_API_KEY 가 있으면 Qwen4 API(DashScope) 먼저, 없거나 호출 실패면 chain(로컬 Ollama)으로 자동 폴백"
+      }
     },
     "structured_json": {
       "kind": "text",
@@ -41,7 +48,14 @@
         "temperature": 0.2,
         "json_mode": true
       },
-      "require_commercial": true
+      "require_commercial": true,
+      "upgrade": {
+        "enabled": true,
+        "models": [
+          "qwen4_api_35b"
+        ],
+        "note": "Phase 64: DASHSCOPE_API_KEY 가 있으면 Qwen4 API(DashScope) 먼저, 없거나 호출 실패면 chain(로컬 Ollama)으로 자동 폴백"
+      }
     },
     "image_product": {
       "kind": "image",

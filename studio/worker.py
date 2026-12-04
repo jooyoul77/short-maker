@@ -70,6 +70,7 @@ from datetime import datetime
 from pathlib import Path
 
 from studio.core.paths import ROOT, KitPaths, check_kit_name
+from studio.progress import NULL as NULL_PROGRESS, Progress
 
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)   # 윈도우: 자식 프로세스가 콘솔 창을 띄우지 않게 한다
 COMFY_URL = "http://127.0.0.1:8188"
@@ -427,8 +428,9 @@ def apply_order_export(pj: dict, o: dict) -> list[str]:
 
 
 class Runner:
-    def __init__(self, order: dict, fh):
+    def __init__(self, order: dict, fh, progress=None):
         self.o, self.fh = order, fh
+        self.pg = progress or NULL_PROGRESS
         self.kit = order["kit"]
         self.kp = KitPaths(self.kit)
         self.env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
@@ -469,6 +471,7 @@ class Runner:
             preset_export = o.get("preset_export") or ("1080x1920" if o["fps"] == 30 else "smooth_60fps")
 
         # 1) init
+        self.pg.update(5, "킷 준비(init)")
         if new_kit:
             kp.ensure_dirs()
             script = ROOT / "kits" / self.kit / "script.json"
@@ -494,6 +497,7 @@ class Runner:
             log("기존 킷이 있어 주문의 narration 은 무시합니다 (바꾸려면 force_init).", self.fh)
 
         # 2) 프리셋 (자막/BGM/내보내기 = fps·RIFE 설정)
+        self.pg.update(10, "프리셋 적용")
         self.cli("preset", "--kit", self.kit, "--preset-export", preset_export, *preset_args)
         from studio.core import project as proj
         pj = proj.load(self.kit)
@@ -517,6 +521,7 @@ class Runner:
         if gpu:
             mode = o.get("image") or ("all" if new_kit else "none")
             if mode in ("all", "auto"):
+                self.pg.update(15, "장면 이미지 생성")
                 ensure_comfy(self.fh)
                 comfy_free()
                 img_args = ["image", "--kit", self.kit]
@@ -530,6 +535,7 @@ class Runner:
             p = proj.load(self.kit)
             did_clip = False
             if any(c["kind"] == "still" for c in p["clips"]):
+                self.pg.update(35, "영상 클립 생성(I2V)")
                 ensure_comfy(self.fh)
                 clip_args = ["clip", "--kit", self.kit, "--all-stills", "--no-rife"]
                 if o.get("chain_last_frame"):
@@ -540,11 +546,13 @@ class Runner:
                 did_clip = True
                 comfy_free()          # LTX-V -> RIFE/업스케일 전환: VRAM 정리
             if o["rife"]:
+                self.pg.update(60, "프레임 보간(RIFE)")
                 ensure_comfy(self.fh)
                 # strict: RIFE 가 안 되면 잔상 있는 ffmpeg 보간으로 몰래 대체하지 않고 실패 처리한다
                 self.cli("interp", "--kit", self.kit, "--strict")   # 이미 RIFE 로 보간된 클립은 건너뜀
                 comfy_free()
             if o.get("upscale") and not did_clip:
+                self.pg.update(68, "업스케일")
                 # 이미 video 클립만 있는 킷: 태그 덕분에 이미 업스케일된 클립은 건너뛴다. 실패해도 주문을 실패시키지 않는다
                 try:
                     self.cli("upscale", "--kit", self.kit, "--engine", o.get("upscale_engine") or "auto")
@@ -552,6 +560,7 @@ class Runner:
                     log(f"[경고] 업스케일 실패(원본 클립 유지, 주문은 계속): {e}", self.fh)
 
         # 4) tts → align → proxy → build → render (+cover)
+        self.pg.update(75, "음성·자막·최종 렌더")
         self.cli("all", "--kit", self.kit, "--cover", o.get("cover_title") or o.get("title") or "")
         return self.collect()
 
@@ -613,11 +622,14 @@ def process(q: Path, order_file: Path, fh) -> bool:
         return False
     t0 = time.time()
     log(f"=== 주문 시작: {name} ===", fh)
+    pg = Progress(name, q)
+    pg.update(0, "주문 접수")
     try:
         order = validate_order(json.loads(proc.read_text(encoding="utf-8-sig")))
         for w in order.get("_warnings", []):
             log(f"[경고] {w}", fh)
-        res = Runner(order, fh).run()
+        res = Runner(order, fh, pg).run()
+        pg.update(95, "결과 업로드")
         outdir = q / "rendered"
         for k, (src, dst) in res.items():
             copy_atomic(Path(src), outdir / dst)
@@ -628,9 +640,11 @@ def process(q: Path, order_file: Path, fh) -> bool:
             (outdir / f"{order['output_name']}_order.json").write_text(json.dumps(order, ensure_ascii=False, indent=2), encoding="utf-8")
         proc.unlink(missing_ok=True)
         log(f"=== 완료: {name} ({time.time() - t0:.0f}s) ===", fh)
+        pg.done(f"완료 ({time.time() - t0:.0f}초)")
         return True
     except Exception as e:  # 한 주문이 실패해도 워커는 계속 돈다
         log(f"=== 실패: {name}: {e} ===", fh)
+        pg.fail(f"실패: {str(e).splitlines()[0] if str(e) else type(e).__name__}")
         err = q / "failed" / f"{name}_error.log"
         err.write_text(f"[{now()}] 주문 {name} 실패\n\n{e}\n\n{traceback.format_exc()}\n"
                        f"---- 워커 로그 ----\n{read_tail(LOG_DIR / 'worker.log', 120)}", encoding="utf-8")
@@ -949,12 +963,16 @@ def process_task(q: Path, f: Path, fh) -> bool:
     log(f"=== 클로드 task 시작: {name} ===", fh)
     t0 = time.time()
     res_log = done / f"{stamp}_{name}_result.log"
+    pg = Progress(name, q)
+    pg.update(0, "작업 지시서 접수")
     try:
         if not text:
             raise RuntimeError("task 파일이 비어 있습니다.")
+        pg.update(5, "git 스냅샷")
         if not snapshot(name, fh):
             raise RuntimeError("git 스냅샷 실패 - 안전을 위해 실행하지 않습니다.")
         log("(2) claude -p 실행", fh)
+        pg.update(10, "클로드 작업 중 (끝나면 100%)")
         r = subprocess.run(claude_cmd(text), cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=CLAUDE_TIMEOUT, env=claude_env(), creationflags=NOWIN)
         res_log.write_text(f"[{now()}] task {name} (코드 {r.returncode}, {time.time() - t0:.0f}s)\n\n"
@@ -962,9 +980,11 @@ def process_task(q: Path, f: Path, fh) -> bool:
         if r.returncode != 0:
             raise RuntimeError(f"claude 종료 코드 {r.returncode}\n{(r.stderr or r.stdout)[-1500:]}")
         log(f"=== 클로드 task 완료: {name} ({time.time() - t0:.0f}s) -> done\\{res_log.name} ===", fh)
+        pg.done(f"완료 ({time.time() - t0:.0f}초)")
         return True
     except Exception as e:
         log(f"=== 클로드 task 실패: {name}: {e} ===", fh)
+        pg.fail(f"실패: {str(e).splitlines()[0] if str(e) else type(e).__name__}")
         (q / "failed").mkdir(exist_ok=True)
         (q / "failed" / f"{name}_error.log").write_text(
             f"[{now()}] task {name} 실패\n\n{e}\n\n{traceback.format_exc()}", encoding="utf-8")

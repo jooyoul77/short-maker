@@ -1,7 +1,7 @@
 """모델 등록부 (Phase 39) — 모델별 메타데이터 + 집 PC 설치 여부 자동 탐지.
 
 새 모델 추가 = MODELS 에 dict 1개. 필드:
-  id · kind(image|text|bgm|video|tts) · adapter(comfyui|comfyui_video|ollama|cmd|qwen3_tts|edge_tts) · license · commercial_ok · default_steps · notes
+  id · kind(image|text|bgm|video|tts) · adapter(comfyui|comfyui_video|ollama|cmd|qwen3_tts|edge_tts|qwen4_api) · license · commercial_ok · default_steps · notes
   tts    : venv_python + model_dir (qwen3_tts) 또는 detect_python_modules (edge_tts), default_voice (Phase 58)
   comfyui: files {models 하위폴더: [glob, ...]} (전부 있어야 installed) + workflow(그래프 조립 규칙)
            ai_gateway/workflows/<id>.json (ComfyUI Export(API)) 이 있으면 그 그래프를 우선 쓴다.
@@ -108,6 +108,19 @@ MODELS: list[dict] = [
     {"id": "gemma4_12b", "kind": "text", "adapter": "ollama", "ollama_name": "gemma4:12b", "license": "apache-2.0",
      "commercial_ok": True, "default_steps": None, "notes": "Gemma 4 12B Q4_K_M (Gemma 4 는 Apache-2.0 공개).",
      "download": "ollama pull gemma4:12b", "license_checked": "2026-12-04"},
+    # ------------------------------------------------------------------ 텍스트 (Qwen4 API, Phase 64 — DASHSCOPE_API_KEY 있을 때만 installed)
+    {"id": "qwen4_api_plus", "kind": "text", "adapter": "qwen4_api", "api_model": "qwen3.5-plus",
+     "license": "alibaba-cloud-api", "commercial_ok": True, "default_steps": None, "requires_env": "DASHSCOPE_API_KEY",
+     "notes": "DashScope OpenAI 호환 API qwen3.5-plus — 대본·프롬프트 대량 생성(초저가). 키 없으면 Ollama 폴백.",
+     "download": "API 키 발급 후 환경변수 DASHSCOPE_API_KEY 설정 (코드에 하드코딩 금지)", "license_checked": "2026-12-05"},
+    {"id": "qwen4_api_35b", "kind": "text", "adapter": "qwen4_api", "api_model": "qwen4-35b-a3b",
+     "license": "alibaba-cloud-api", "commercial_ok": True, "default_steps": None, "requires_env": "DASHSCOPE_API_KEY",
+     "notes": "DashScope API qwen4-35b-a3b (MoE 3B 활성) — 가장 싼 대량 생성용.",
+     "download": "환경변수 DASHSCOPE_API_KEY", "license_checked": "2026-12-05"},
+    {"id": "qwen4_api_max", "kind": "text", "adapter": "qwen4_api", "api_model": "qwen-max",
+     "license": "alibaba-cloud-api", "commercial_ok": True, "default_steps": None, "requires_env": "DASHSCOPE_API_KEY",
+     "notes": "DashScope API qwen-max — 고품질(상대적으로 비쌈), payload model 로 강제할 때만.",
+     "download": "환경변수 DASHSCOPE_API_KEY", "license_checked": "2026-12-05"},
     # ------------------------------------------------------------------ TTS (Phase 58)
     {"id": "qwen3_tts", "kind": "tts", "adapter": "qwen3_tts", "license": "apache-2.0", "commercial_ok": True,
      "default_steps": None, "default_voice": "Sohee",
@@ -256,6 +269,12 @@ def detect_installed(comfy_files=_AUTO, tags=_AUTO,
             e.update(installed=ok, missing=[] if ok else [f"ollama:{m['ollama_name']}"])
             if not ollama_up:
                 e["missing"].append("Ollama 서버 꺼짐(11434)")
+        elif m["adapter"] == "qwen4_api":   # Phase 64: 키 환경변수가 있으면 "설치"로 본다 (키 값은 저장 안 함)
+            ok = bool(str(environ.get(m.get("requires_env", "DASHSCOPE_API_KEY"), "")).strip())
+            e.update(installed=ok, missing=[] if ok else [f"env {m.get('requires_env', 'DASHSCOPE_API_KEY')}"])
+            if not ok:
+                from ai_gateway.adapters.qwen4_api import warn_missing_key
+                warn_missing_key(environ)
         elif m["kind"] == "tts":
             ok, missing = tts_check(m)
             e.update(installed=ok, missing=missing)
