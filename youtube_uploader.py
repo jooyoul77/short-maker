@@ -250,7 +250,8 @@ def open_studio(page) -> None:
     page.goto(STUDIO, wait_until="domcontentloaded", timeout=60_000)
     page.wait_for_timeout(2500)
     check_login(page)
-    if first_visible(page, ["#create-icon", "ytcp-button#create-icon", "#avatar-btn"], 30) is None:
+    if first_visible(page, ["#avatar-btn", "#create-icon", "ytcp-button#create-icon",
+                            "button[aria-label*='만들기']"], 30) is None:
         check_login(page)
         raise UploadError("유튜브 스튜디오가 열리지 않음")
 
@@ -372,13 +373,114 @@ def grab_video_url(page) -> str | None:
     return None
 
 
-def upload_video(page, video: Path, meta: dict, checks_timeout: int) -> str:
+# 2026-12 스튜디오 개편: 우측 상단 '만들기'가 글자 있는 알약 버튼으로 바뀌어 #create-icon 이 사라짐
+CREATE_SELECTORS = [
+    "ytcp-button#create-icon", "#create-icon",
+    "button[aria-label*='만들기']", "button[aria-label*='Create']",
+    "ytcp-button:has-text('만들기')", "ytcp-button:has-text('Create')",
+    "button:has-text('만들기')", "button:has-text('Create')",
+    "[role=button][aria-label*='만들기']",
+]
+UPLOAD_MENU_SELECTORS = [
+    "#text-item-0", "tp-yt-paper-item:has-text('동영상 업로드')",
+    "[role=menuitem]:has-text('동영상 업로드')", "[role=menuitem]:has-text('Upload videos')",
+    "text=동영상 업로드", "text=Upload videos",
+]
+# 대시보드 오른쪽 위 ↑ 아이콘(동영상 업로드 바로가기)
+UPLOAD_ICON_SELECTORS = [
+    "ytcp-icon-button#upload-icon", "#upload-icon",
+    "[aria-label='동영상 업로드']", "[aria-label='Upload videos']",
+    "ytcp-icon-button[aria-label*='업로드']", "button[aria-label*='업로드']",
+]
+FILE_PICKER_SELECTORS = ["ytcp-uploads-file-picker", "#select-files-button", "ytcp-uploads-dialog"]
+POPUP_CLOSE_SELECTORS = [
+    "ytcp-warm-welcome-dialog #dismiss-button", "ytcp-feature-discovery-callout #dismiss-button",
+    "tp-yt-paper-dialog[opened] #close-button", "tp-yt-paper-dialog[opened] #dismiss-button",
+    "ytcp-dialog[opened] #close-button", "ytcp-dialog[opened] #dismiss-button",
+    "tp-yt-paper-dialog[opened] button[aria-label='닫기']", "tp-yt-paper-dialog[opened] button[aria-label='Close']",
+]
+
+
+def close_popups(page) -> int:
+    """온보딩·안내 팝업이 버튼을 가리면 닫는다. 닫은 개수를 돌려준다."""
+    closed = 0
+    for sel in POPUP_CLOSE_SELECTORS:
+        try:
+            loc = page.locator(sel).first
+            if loc.count() and loc.is_visible():
+                loc.click(timeout=3000)
+                page.wait_for_timeout(500)
+                closed += 1
+        except Exception:
+            pass
+    return closed
+
+
+def file_picker_ready(page, timeout: float = 10.0) -> bool:
+    end = time.time() + timeout
+    while True:
+        try:
+            if page.locator("input[type=file]").count() and first_visible(page, FILE_PICKER_SELECTORS, 0.1):
+                return True
+        except Exception:
+            pass
+        if time.time() > end:
+            return False
+        page.wait_for_timeout(300)
+
+
+def channel_id_of(url: str) -> str | None:
+    m = re.search(r"/channel/(UC[\w-]{10,})", url or "")
+    return m.group(1) if m else None
+
+
+def open_upload_dialog(page) -> str:
+    """'동영상 업로드' 파일 선택 창까지 연다. 사용한 경로(create_menu·upload_icon·direct_url)를 돌려준다."""
     open_studio(page)
-    must(page, ["#create-icon", "ytcp-button#create-icon"], "만들기 버튼").click()
-    page.wait_for_timeout(800)
-    must(page, ["#text-item-0", "tp-yt-paper-item:has-text('동영상 업로드')",
-                "text=동영상 업로드", "text=Upload videos"], "동영상 업로드 메뉴").click()
-    page.wait_for_timeout(1500)
+    if close_popups(page):
+        log("안내 팝업 닫음")
+    # 1) 만들기 → 동영상 업로드
+    btn = first_visible(page, CREATE_SELECTORS, 15)
+    if btn is not None:
+        try:
+            btn.click()
+            page.wait_for_timeout(800)
+            item = first_visible(page, UPLOAD_MENU_SELECTORS, 8)
+            if item is not None:
+                item.click()
+                if file_picker_ready(page, 10):
+                    return "create_menu"
+            page.keyboard.press("Escape")
+        except Exception as e:
+            log(f"만들기 메뉴 실패: {str(e).splitlines()[0][:120]}")
+    # 2) 대시보드 ↑ 업로드 아이콘
+    if close_popups(page):
+        log("안내 팝업 닫음")
+    icon = first_visible(page, UPLOAD_ICON_SELECTORS, 5)
+    if icon is not None:
+        try:
+            icon.click()
+            if file_picker_ready(page, 10):
+                return "upload_icon"
+        except Exception as e:
+            log(f"업로드 아이콘 실패: {str(e).splitlines()[0][:120]}")
+    # 3) 업로드 직접 주소 (?d=ud)
+    cid = channel_id_of(page.url)
+    url = f"https://studio.youtube.com/channel/{cid}/videos/upload?d=ud" if cid else STUDIO + "?d=ud"
+    log(f"업로드 직접 주소로 시도: {url}")
+    page.goto(url, wait_until="domcontentloaded", timeout=60_000)
+    page.wait_for_timeout(2500)
+    check_login(page)
+    close_popups(page)
+    if file_picker_ready(page, 20):
+        return "direct_url"
+    check_login(page)
+    raise UploadError("화면에서 '만들기 버튼' 을(를) 찾지 못함 (업로드 아이콘·직접 주소도 실패)")
+
+
+def upload_video(page, video: Path, meta: dict, checks_timeout: int) -> str:
+    how = open_upload_dialog(page)
+    log(f"업로드 창 열림 ({how})")
     page.locator("input[type=file]").first.set_input_files(str(video))
     log("파일 첨부 완료, 세부정보 입력 중")
 
@@ -511,7 +613,7 @@ def run_login_check(profile: Path, wait_min: int) -> int:
         while time.time() < end:
             page.wait_for_timeout(3000)
             if not is_login_url(page.url) and "studio.youtube.com" in page.url:
-                if first_visible(page, ["#create-icon", "#avatar-btn"], 3) is not None:
+                if first_visible(page, ["#avatar-btn", "#create-icon", "button[aria-label*='만들기']"], 3) is not None:
                     ok = True
                     break
         ch = current_channel(page) if ok else ""
@@ -588,8 +690,11 @@ def run(args) -> int:
         try:
             rep["channel"] = ensure_channel(page, args.channel)
             if args.dry_run:
-                log("dry-run: 파싱·로그인·채널 전환 확인 완료, 업로드는 하지 않음")
-                return finish(EXIT_OK, ok=True, status="dry_run_ok",
+                how = open_upload_dialog(page)   # 만들기 → 파일 선택 창까지만, 파일은 넣지 않음
+                log(f"dry-run: 업로드 창 열림 ({how}) — 파일 선택 직전에서 멈춤, 업로드는 하지 않음")
+                screenshot(page, episode, "dryrun_upload")
+                page.keyboard.press("Escape")
+                return finish(EXIT_OK, ok=True, status="dry_run_ok", upload_entry=how,
                               comment_text=meta["pinned_comment"] or None)
 
             if args.pin_only:
@@ -629,7 +734,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--profile", default=str(DEFAULT_PROFILE), help="전용 크롬 프로필 폴더")
     ap.add_argument("--login-check", action="store_true", help="최초 1회 로그인 / 로그인 상태 확인")
     ap.add_argument("--login-wait", type=int, default=10, help="--login-check 대기 시간(분)")
-    ap.add_argument("--dry-run", action="store_true", help="파싱·로그인·채널 전환까지만")
+    ap.add_argument("--dry-run", action="store_true", help="파싱·로그인·채널 전환·업로드 창 열기까지만 (파일은 안 넣음)")
     ap.add_argument("--force", action="store_true", help="이미 업로드된 에피소드도 다시 업로드")
     ap.add_argument("--pin-only", action="store_true", help="업로드 없이 리포트의 영상에 고정댓글만 다시 달기")
     ap.add_argument("--headless", action="store_true", help="창 없이 실행 (권장하지 않음)")
