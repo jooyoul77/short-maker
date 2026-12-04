@@ -813,7 +813,10 @@ TASK_MAX_BYTES = 64 * 1024
 CLAUDE_TIMEOUT = 4 * 3600
 QUEUE_TOKEN_FILE = Path("claude-oauth-token.txt")  # process_task 에서 shorts-queue 루트 기준으로 갱신
 # 무인 실행 권한: 필요한 도구만 허용 (바꾸려면 환경변수 CLAUDE_BRIDGE_ARGS 에 claude 인자를 통째로 지정)
-CLAUDE_DEFAULT_ARGS = ["--allowedTools", "Bash,Read,Write,Edit,Glob,Grep", "--permission-mode", "acceptEdits"]
+# 무인 워커는 비용 절감을 위해 Sonnet 으로 돈다 (Phase 61, 작업 지시서 #54). 바꾸려면 CLAUDE_BRIDGE_MODEL.
+CLAUDE_DEFAULT_MODEL = os.environ.get("CLAUDE_BRIDGE_MODEL", "sonnet")
+CLAUDE_DEFAULT_ARGS = ["--model", CLAUDE_DEFAULT_MODEL,
+                       "--allowedTools", "Bash,Read,Write,Edit,Glob,Grep", "--permission-mode", "acceptEdits"]
 
 
 def _git(*args: str, fh=None) -> int:

@@ -1,0 +1,16 @@
+from ai_gateway import audio_mastering as am
+
+
+def test_announcer_filter_chain():
+    f = am.get_announcer_filter()
+    for part in ["highpass=f=80", "equalizer=f=200:t=q:w=1.2:g=2.5", "equalizer=f=3500:t=q:w=1.5:g=3.0",
+                 "acompressor=threshold=-18dB:ratio=3.5:attack=10:release=120", "loudnorm=I=-14:TP=-1.5:LRA=7"]:
+        assert part in f
+
+
+def test_worker_uses_sonnet():
+    import importlib.util
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "studio" / "worker.py").read_text(encoding="utf-8")
+    assert '"--model", CLAUDE_DEFAULT_MODEL' in src and '"sonnet"' in src
+    assert importlib.util  # noqa
