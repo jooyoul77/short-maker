@@ -1,7 +1,7 @@
 {
   "version": 1,
   "schema": "realism_presets_v1",
-  "note": "Phase 48: z_image_turbo 실사 이미지의 매끈한 플라스틱(AI) 질감 보정. 주문서/라우터 payload 에 \"realism\": \"film_realism\" 을 주면 프롬프트·네거티브 꼬리에 붙는다. Phase 49: deep_focus_realism = film_realism + 'soft bokeh' 등 흐림 문구 제거(strip_terms) + f/5.6 깊은 심도. Phase 50: deep_focus_realism 을 f/11 팬포커스(무한 심도·먼 창틀/책상 모서리까지 또렷)로 강화, 배경 흐림 네거티브 추가. Phase 51: strip_terms 에 'with blurred'·'blurred' 추가, 조각 안의 단어도 지움('with blurred warm city lights outside' → 'warm city lights outside'). Phase 54: deep_focus_realism 에 50mm 표준 화각·직선 유지 문구 + 광각 왜곡·어안 네거티브 추가(오른쪽 끝 창틀·책상이 넓게 펼쳐지는 원근 왜곡 방지).",
+  "note": "Phase 48: z_image_turbo 실사 이미지의 매끈한 플라스틱(AI) 질감 보정. 주문서/라우터 payload 에 \"realism\": \"film_realism\" 을 주면 프롬프트·네거티브 꼬리에 붙는다. Phase 49: deep_focus_realism = film_realism + 'soft bokeh' 등 흐림 문구 제거(strip_terms) + f/5.6 깊은 심도. Phase 50: deep_focus_realism 을 f/11 팬포커스(무한 심도·먼 창틀/책상 모서리까지 또렷)로 강화, 배경 흐림 네거티브 추가. Phase 51: strip_terms 에 'with blurred'·'blurred' 추가, 조각 안의 단어도 지움('with blurred warm city lights outside' → 'warm city lights outside'). Phase 54: deep_focus_realism 에 50mm 표준 화각·직선 유지 문구 + 광각 왜곡·어안 네거티브 추가(오른쪽 끝 창틀·책상이 넓게 펼쳐지는 원근 왜곡 방지). Phase 55: webtoon_pro = flux2_klein_4b 카툰용 상위 프리셋(상업 웹툰·극장판 애니급 선화·셀 명암·림 라이트·배경 디테일). 'flat cel shading'·'flat vector' 같은 평면 문구는 자동 제거. payload \"realism\" 또는 \"style\": \"webtoon_pro\".",
   "presets": [
     {
       "id": "film_realism",
@@ -35,6 +35,25 @@
       ],
       "prompt_en": "shot at f/11 pan-focus, infinite depth of field, tack-sharp background wooden window frame and far right desk corner, crisp architectural wood grain everywhere, zero lens blur, clear rain droplets on glass, 50mm standard lens, natural perspective, minimal lens distortion, straight architectural lines",
       "negative_en": "bokeh, shallow depth of field, blurry background, mushy edges, out of focus window frame, depth of field blur, soft background, blurred corners, unfocused background, wide angle distortion, stretched corners, perspective flare, fisheye"
+    },
+    {
+      "id": "webtoon_pro",
+      "label_ko": "상업 웹툰·극장판 애니급 카툰",
+      "why_ko": "flux2_klein_4b 기본 카툰이 단순 flat vector(납작한 색면·빈 배경)처럼 보이는 문제 보정",
+      "applies_to": [
+        "econ_cartoon",
+        "image_cartoon"
+      ],
+      "strip_terms": [
+        "flat cel shading",
+        "flat vector",
+        "flat colors",
+        "flat shading",
+        "flat illustration",
+        "simple background"
+      ],
+      "prompt_en": "Korean premium webtoon illustration, crisp clean ink linework, dramatic cel shading with soft rim lighting, rich environmental depth, expressive character acting, studio anime color grading, high detail background, 50mm framing",
+      "negative_en": "flat vector, clip art, simple flat colors, empty background, plain backdrop, low detail, sketchy lines, muddy shading, 3d render, photorealistic, wide angle distortion"
     }
   ]
 }

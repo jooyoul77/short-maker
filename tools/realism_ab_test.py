@@ -40,6 +40,10 @@ Phase 53 (작업 지시서 #46): --v6  [--denoise 0.38]
 Phase 54 (작업 지시서 #47): --v7
   flux2_klein_4b 768x1344·시드 42, deep_focus_realism(50mm 표준 화각·광각 왜곡 네거티브) 1장
   결과: realism_50mm_check.png · realism_50mm_report.json
+
+Phase 55 (작업 지시서 #48): --webtoon
+  flux2_klein_4b 768x1344·시드 42, econ_cartoon 장면 — A 기존 카툰 프롬프트 / B style="webtoon_pro"
+  결과: webtoon_pro_ab_grid.png · webtoon_pro_report.json
 """
 from __future__ import annotations
 
@@ -393,6 +397,62 @@ def run_v7(scene: str, upload: bool) -> int:
     return 0 if ok else 1
 
 
+def run_webtoon(upload: bool, grid_only: bool = False) -> int:
+    """Phase 55: flux2_klein_4b 시드 42 — A 기존 카툰 프롬프트 / B webtoon_pro. 둘 다 econ_cartoon 라우트(흰 테두리 꼬리말 동일)."""
+    suite = json.loads(DEFAULT_SUITE.read_text(encoding="utf-8"))["image"]
+    sc = next(s for s in suite["scenarios"] if s["id"] == "econ_cartoon")
+    img = OUT / "img"
+    a_png, b_png = img / "econ_cartoon__flux2_klein_base_s42.png", img / "econ_cartoon__flux2_klein_webtoon_pro.png"
+    grid, rep_path = OUT / "webtoon_pro_ab_grid.png", OUT / "webtoon_pro_report.json"
+    seed, w, h = 42, suite["width"], suite["height"]
+    pb, nb = apply_realism(sc["prompt"], suite["negative"], "webtoon_pro")
+    report = {"phase": 55, "task": "작업 지시서 #48 — webtoon_pro 상위 카툰 프리셋 A/B (flux2_klein_4b)",
+              "started_at": time.strftime("%Y-%m-%d %H:%M:%S"), "model": "flux2_klein_4b", "route": "econ_cartoon",
+              "conditions": {"seed": seed, "width": w, "height": h, "steps": "registry default_steps (A·B 동일)",
+                             "route_suffix": "routing_config image_cartoon prompt_suffix/negative_suffix (A·B 동일)"},
+              "A": {"label": "기존 카툰", "image": str(a_png.relative_to(ROOT)), "style": None,
+                    "prompt": sc["prompt"], "negative": suite["negative"]},
+              "B": {"label": "webtoon_pro", "image": str(b_png.relative_to(ROOT)), "style": "webtoon_pro",
+                    "prompt": pb, "negative": nb, "flat_removed": "flat cel shading" not in pb.lower()},
+              "preset": realism_preset("webtoon_pro")}
+    ok = True
+    if not grid_only:
+        from ai_gateway.adapters import ComfyImageAdapter
+        if not ensure_comfy(ComfyImageAdapter(registry.COMFY_URL)):
+            report["error"], ok = "ComfyUI 꺼짐", False
+        else:
+            models = registry.detect_installed()
+            for key, png, style in (("A", a_png, None), ("B", b_png, "webtoon_pro")):
+                t0 = time.time()
+                payload = {"model": "flux2_klein_4b", "prompt": sc["prompt"], "negative": suite["negative"],
+                           "seed": seed, "width": w, "height": h, "out_path": str(png)}
+                if style:
+                    payload["style"] = style
+                res = router.route_and_run("econ_cartoon", payload, models=models)
+                r = res.get("result") or {}
+                report[key].update({"ok": res.get("ok"), "elapsed_sec": r.get("elapsed_sec"),
+                                    "wall_sec": round(time.time() - t0, 2), "peak_vram_mb": r.get("peak_vram_mb"),
+                                    "error": r.get("error") or res.get("error")})
+                ok = ok and bool(res.get("ok")) and png.is_file()
+    sub = f"flux2_klein_4b · 시드 {seed} · {w}x{h} · 같은 장면·라우트 · 왼쪽 기존 / 오른쪽 webtoon_pro"
+    build_ab_grid(a_png, b_png, grid, sub, labels=("기존 카툰", "webtoon_pro"),
+                  title="상위 카툰 프리셋 A/B — webtoon_pro")
+    report["grid"] = str(grid.relative_to(ROOT))
+    report["finished_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    if upload and ok:
+        try:
+            DRIVE_OUT.mkdir(parents=True, exist_ok=True)
+            report["uploaded_to"] = str(DRIVE_OUT)
+            rep_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+            for p in (grid, rep_path):
+                shutil.copy2(p, DRIVE_OUT / p.name)
+        except Exception as e:  # noqa: BLE001
+            report["upload_error"] = str(e)
+    rep_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({k: v for k, v in report.items() if k not in ("preset", "conditions")}, ensure_ascii=False, indent=2))
+    return 0 if ok else 1
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--scene", default="cozy_scene", choices=("cozy_scene", "product_studio"))
@@ -407,7 +467,10 @@ def main(argv=None) -> int:
     ap.add_argument("--grid-only", action="store_true")
     ap.add_argument("--no-upload", action="store_true")
     ap.add_argument("--v7", action="store_true", help="Phase 54: flux2_klein_4b 50mm 표준 화각 1장 검증")
+    ap.add_argument("--webtoon", action="store_true", help="Phase 55: flux2_klein_4b 기존 카툰(A) vs webtoon_pro(B)")
     a = ap.parse_args(argv)
+    if a.webtoon:
+        return run_webtoon(not a.no_upload, a.grid_only)
     if a.v7:
         return run_v7(a.scene, not a.no_upload)
     if a.v6:

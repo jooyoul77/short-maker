@@ -140,5 +140,63 @@ class RealismPresetTest(unittest.TestCase):
         self.assertEqual(apply_realism(pr, ng, "deep_focus_realism"), (pr, ng))
 
 
+class WebtoonProTest(unittest.TestCase):
+    """Phase 55 webtoon_pro — flat 문구 제거 + 상업 웹툰급 선화·명암, style 키로도 받는다."""
+
+    def test_webtoon_pro_strips_flat(self):
+        from ai_gateway.presets import apply_realism, realism_preset
+        p = realism_preset("webtoon_pro")
+        self.assertIn("econ_cartoon", p["applies_to"])
+        self.assertIsNone(HANGUL.search(p["prompt_en"] + p["negative_en"]))
+        pr, ng = apply_realism("webtoon, a kid in a hoodie, clean bold line art, flat cel shading, bright colors",
+                               "text", "webtoon_pro")
+        self.assertNotIn("flat cel shading", pr)
+        self.assertIn("bright colors", pr)
+        for t in ("crisp clean ink linework", "dramatic cel shading with soft rim lighting",
+                  "high detail background", "50mm framing"):
+            self.assertIn(t, pr)
+        self.assertIn("flat vector", ng)
+        self.assertNotIn("Kodak", pr)                               # 실사 필름 문구는 섞이지 않음
+        self.assertEqual(apply_realism(pr, ng, "webtoon_pro"), (pr, ng))
+
+    def test_router_style_key(self):
+        from ai_gateway import router
+        seen = {}
+
+        def fake(req, models):
+            seen["req"] = req
+            from ai_gateway.adapters.base import ImageResult
+            return ImageResult(ok=True, model=req.model)
+        models = [{"id": "flux2_klein_4b", "kind": "image", "installed": True, "commercial_ok": True}]
+        res = router.route_and_run("econ_cartoon", {"prompt": "a kid, flat cel shading", "style": "webtoon_pro"},
+                                   models=models, runners={"image": fake})
+        self.assertTrue(res["ok"])
+        self.assertIn("Korean premium webtoon illustration", seen["req"].prompt)
+        self.assertNotIn("flat cel shading", seen["req"].prompt)
+        self.assertIn("full bleed", seen["req"].prompt)             # 흰 테두리 방지 꼬리말 유지
+
+
+class AudioAnimaAuditTest(unittest.TestCase):
+    """Phase 55 TTS·작곡·Anima 점검표 — 네트워크·GPU 없이 고정값 검사."""
+
+    def test_candidates(self):
+        from ai_gateway import audio_anima_audit as A
+        ids = {c["id"]: c for c in A.CANDIDATES}
+        self.assertTrue({"qwen3_tts_1_7b", "cosyvoice2_0_5b", "yue2_3b", "anima_turbo"} <= set(ids))
+        self.assertFalse(ids["yue2_3b"]["commercial_ok"])
+        self.assertTrue(ids["anima_turbo"]["outputs_commercial_ok"])
+        for c in A.CANDIDATES:
+            self.assertEqual(len(c["revision"]), 40)
+            for f in c["files"]:
+                self.assertRegex(f["sha256"], r"^[0-9a-f]{64}$")
+                self.assertGreater(f["bytes"], 5e7)
+
+    def test_registry_yue2_noncommercial(self):
+        from ai_gateway import registry
+        y = next(m for m in registry.MODELS if m["id"] == "yue2")
+        self.assertEqual(y["license"], "cc-by-nc-4.0")
+        self.assertFalse(y["commercial_ok"])
+
+
 if __name__ == "__main__":
     unittest.main()

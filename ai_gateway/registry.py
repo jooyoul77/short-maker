@@ -58,9 +58,10 @@ MODELS: list[dict] = [
      "download": ("huggingface.co/Comfy-Org/flux2-klein → diffusion_models/flux-2-klein-4b(-fp8).safetensors, "
                   "text_encoders/qwen_3_4b.safetensors, vae/flux2-vae.safetensors (9B 는 받지 말 것: 비상업)"),
      "license_checked": "2026-12-04"},
-    {"id": "anima", "kind": "image", "adapter": "comfyui", "license": "check-required", "commercial_ok": False,
-     "default_steps": 30, "notes": ("애니/웹툰 그림체 후보(Cosmos 기반 2B). 가중치 라이선스에 비상업 조항이 있을 수 있어 "
-                                    "모델 카드 확인 전까지 상업 '주의'로 둔다. 설치 후 workflows/anima.json(Export API) 권장."),
+    {"id": "anima", "kind": "image", "adapter": "comfyui", "license": "circlestone-nc", "commercial_ok": False,
+     "default_steps": 30, "notes": ("애니/웹툰 그림체 후보(Cosmos 기반 2B). Phase 55 모델 카드 확인: 모델은 비상업 라이선스, "
+                                    "생성 이미지는 상업 사용 가능. 라우터는 모델 기준이라 건너뜀(쓰려면 model 강제). "
+                                    "Turbo v1.2 = CFG 1·8~12스텝. 설치 후 workflows/anima.json(Export API) 권장."),
      "files": {"diffusion_models": ["anima*.safetensors"], "text_encoders": ["qwen_3_06b*.safetensors"],
                "vae": ["qwen_image_vae*.safetensors"]},
      "workflow": {"type": "unet", "unet": "anima*.safetensors", "clip": "qwen_3_06b*.safetensors",
@@ -89,8 +90,10 @@ MODELS: list[dict] = [
      "commercial_ok": True, "default_steps": None, "notes": "Gemma 4 12B Q4_K_M (Gemma 4 는 Apache-2.0 공개).",
      "download": "ollama pull gemma4:12b", "license_checked": "2026-12-04"},
     # ------------------------------------------------------------------ BGM
-    {"id": "yue2", "kind": "bgm", "adapter": "cmd", "license": "apache-2.0", "commercial_ok": True,
-     "default_steps": None, "notes": "YuE 계열 가사·BGM 생성. 현재는 수동 생성 wav 를 audio_kit 이 덮어쓰기로 사용.",
+    {"id": "yue2", "kind": "bgm", "adapter": "cmd", "license": "cc-by-nc-4.0", "commercial_ok": False,
+     "default_steps": None, "notes": ("YuE 계열 가사·BGM 생성. 현재는 수동 생성 wav 를 audio_kit 이 덮어쓰기로 사용. "
+                                    "Phase 55: YuE2-3B 가중치는 CC-BY-NC-4.0(비상업)·리눅스·24GB 권장으로 확인 → "
+                                    "상업용은 YuE v1(Apache-2.0, s1-7B-anneal-jp-kr-cot) 사용."),
      "detect_env": "YUE_DIR", "detect_cmd": "yue",
      "download": "github.com/multimodal-art-projection/YuE (설치 후 환경변수 YUE_DIR=설치폴더)",
      "license_checked": "2026-12-04"},

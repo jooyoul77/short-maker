@@ -30,3 +30,6 @@ rendered/
 
 # 외부 오픈소스 스튜디오 clone (Phase 41): 본 저장소에 포함하지 않는다
 external_studios/
+
+# Phase 55: TTS·작곡 모델 가중치 (scripts/download_audio_anima.bat 로 받음)
+models_audio/
