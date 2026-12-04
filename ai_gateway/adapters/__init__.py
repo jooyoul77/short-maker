@@ -5,9 +5,14 @@ from .base import ImageRequest, ImageResult, TextRequest, TextResult, VramMonito
 from .comfyui_image import ComfyImageAdapter
 from .comfyui_video import ComfyVideoAdapter
 from .ollama_text import OllamaTextAdapter
+from .tts import EdgeTTSAdapter, Qwen3TTSAdapter
 
 
 def make(adapter: str, **kw):
+    if adapter == "qwen3_tts":
+        return Qwen3TTSAdapter(**kw)
+    if adapter == "edge_tts":
+        return EdgeTTSAdapter(**kw)
     if adapter == "comfyui":
         return ComfyImageAdapter(**kw)
     if adapter == "comfyui_video":

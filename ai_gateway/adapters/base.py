@@ -124,6 +124,43 @@ class VideoResult:
         return asdict(self)
 
 
+@dataclass
+class TTSRequest:
+    """내레이션 TTS 표준 요청 (Phase 58). speaker 가 비면 모델 기본 목소리(qwen3_tts=Sohee, edge_tts=SunHi)."""
+    model: str
+    text: str
+    speaker: str = ""
+    language: str = "Korean"
+    instruct: str = ""                # Qwen3-TTS 말투 지시(예: "차분하고 단호하게"), edge 는 무시
+    rate: str = "+0%"                 # edge-tts 속도, qwen 은 무시
+    out_path: str | None = None       # None 이면 output/ai_gateway/<model>_<hash>.wav
+    timeout_sec: float = 1800
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "TTSRequest":
+        keys = cls.__dataclass_fields__.keys()
+        return cls(**{"model": "", "text": "", **{k: v for k, v in d.items() if k in keys}})
+
+
+@dataclass
+class TTSResult:
+    ok: bool
+    model: str
+    path: str | None = None
+    speaker: str = ""
+    audio_sec: float | None = None
+    sample_rate: int | None = None
+    elapsed_sec: float = 0.0
+    peak_vram_mb: int | None = None
+    commercial_ok: bool = False
+    license: str = "unknown"
+    error: str | None = None
+    extra: dict = field(default_factory=dict)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
 # --------------------------------------------------------------------------- VRAM
 def gpu_used_mb() -> int | None:
     """GPU 0 의 현재 사용 VRAM(MB). nvidia-smi 가 없으면 None."""

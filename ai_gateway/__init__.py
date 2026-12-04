@@ -10,10 +10,20 @@
 from __future__ import annotations
 
 from .adapters.base import (ImageRequest, ImageResult, TextRequest, TextResult,  # noqa: F401
-                            VideoRequest, VideoResult)
+                            TTSRequest, TTSResult, VideoRequest, VideoResult)
 
 __all__ = ["ImageRequest", "ImageResult", "TextRequest", "TextResult", "VideoRequest", "VideoResult",
-           "generate_image", "generate_text", "generate_video", "route_and_run"]
+           "TTSRequest", "TTSResult", "generate_image", "generate_text", "generate_video", "generate_tts",
+           "route_and_run", "speak"]
+
+
+def speak(text: str, out_path: str | None = None, **kw) -> dict:
+    """쇼츠 내레이션 한 줄 호출 (Phase 58): qwen3_tts(Sohee) → 실패/미설치 시 edge_tts 폴백.
+
+      from ai_gateway import speak
+      speak("반도체가 3.9퍼센트 올랐습니다", "rendered/line01.wav", instruct="차분하고 단호하게")
+    """
+    return route_and_run("tts_voice", {"text": text, "out_path": out_path, **kw})
 
 
 def route_and_run(task_type: str, payload: dict, **kw) -> dict:
@@ -40,6 +50,18 @@ def generate_video(req: VideoRequest, models: list[dict] | None = None) -> Video
         return VideoResult(ok=False, model=m["id"], error=f"영상 모델 아님: {m['kind']}")
     if not m.get("installed"):
         return not_installed_result(m)
+    return adapters.make(m["adapter"]).generate(m, req)
+
+
+def generate_tts(req: TTSRequest, models: list[dict] | None = None) -> TTSResult:
+    """Phase 58: 내레이션 TTS — qwen3_tts(Sohee) 기본, edge_tts 폴백은 router(tts_voice)가 담당."""
+    from . import adapters, registry
+    m = registry.get(req.model, models)
+    if m["kind"] != "tts":
+        return TTSResult(ok=False, model=m["id"], error=f"TTS 모델 아님: {m['kind']}")
+    if not m.get("installed"):
+        return TTSResult(ok=False, model=m["id"], commercial_ok=m["commercial_ok"], license=m["license"],
+                         error="미설치: " + ", ".join(m.get("missing", [])))
     return adapters.make(m["adapter"]).generate(m, req)
 
 

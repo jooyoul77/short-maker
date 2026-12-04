@@ -1,7 +1,8 @@
 """모델 등록부 (Phase 39) — 모델별 메타데이터 + 집 PC 설치 여부 자동 탐지.
 
 새 모델 추가 = MODELS 에 dict 1개. 필드:
-  id · kind(image|text|bgm|video) · adapter(comfyui|comfyui_video|ollama|cmd) · license · commercial_ok · default_steps · notes
+  id · kind(image|text|bgm|video|tts) · adapter(comfyui|comfyui_video|ollama|cmd|qwen3_tts|edge_tts) · license · commercial_ok · default_steps · notes
+  tts    : venv_python + model_dir (qwen3_tts) 또는 detect_python_modules (edge_tts), default_voice (Phase 58)
   comfyui: files {models 하위폴더: [glob, ...]} (전부 있어야 installed) + workflow(그래프 조립 규칙)
            ai_gateway/workflows/<id>.json (ComfyUI Export(API)) 이 있으면 그 그래프를 우선 쓴다.
   ollama : ollama_name (ollama list 이름)
@@ -92,6 +93,24 @@ MODELS: list[dict] = [
     {"id": "gemma4_12b", "kind": "text", "adapter": "ollama", "ollama_name": "gemma4:12b", "license": "apache-2.0",
      "commercial_ok": True, "default_steps": None, "notes": "Gemma 4 12B Q4_K_M (Gemma 4 는 Apache-2.0 공개).",
      "download": "ollama pull gemma4:12b", "license_checked": "2026-12-04"},
+    # ------------------------------------------------------------------ TTS (Phase 58)
+    {"id": "qwen3_tts", "kind": "tts", "adapter": "qwen3_tts", "license": "apache-2.0", "commercial_ok": True,
+     "default_steps": None, "default_voice": "Sohee",
+     "notes": ("Qwen3-TTS 12Hz 1.7B CustomVoice — 기본 성우 Sohee(Phase 57 사용자 호평). tts_venv(torch cu128 + qwen-tts, "
+               "sdpa)에서 tools/qwen3_tts_worker.py 하위 프로세스로 실행, 호출마다 모델 로드(약 10~20초). "
+               "실행 전 ComfyUI VRAM 비움. instruct 로 말투 지시 가능."),
+     "model_dir": "models_audio/Qwen__Qwen3-TTS-12Hz-1.7B-CustomVoice",
+     "venv_python": "tts_venv/Scripts/python.exe" if os.name == "nt" else "tts_venv/bin/python",
+     "detect_python_modules": ["qwen_tts"],
+     "download": ("scripts\\download_audio_anima.bat (models_audio/ 에 Qwen3-TTS-12Hz-1.7B-CustomVoice) + "
+                  "py -3.12 -m venv tts_venv → torch(cu128)·qwen-tts 설치"),
+     "license_checked": "2026-12-05"},
+    {"id": "edge_tts", "kind": "tts", "adapter": "edge_tts", "license": "ms-edge-read-aloud", "commercial_ok": True,
+     "default_steps": None, "default_voice": "ko-KR-SunHiNeural",
+     "notes": ("기존 파이프라인 내레이션 엔진 — 빠른 폴백(GPU 0, 네트워크 필요). MS Edge 읽어주기 서비스라 "
+               "공식 상업 라이선스 문서는 없음 → 주력은 qwen3_tts."),
+     "detect_python_modules": ["edge_tts"],
+     "download": "studio venv: pip install edge-tts", "license_checked": "2026-12-05"},
     # ------------------------------------------------------------------ BGM
     {"id": "yue2", "kind": "bgm", "adapter": "cmd", "license": "cc-by-nc-4.0", "commercial_ok": False,
      "default_steps": None, "notes": ("YuE 계열 가사·BGM 생성. 현재는 수동 생성 wav 를 audio_kit 이 덮어쓰기로 사용. "
@@ -179,8 +198,24 @@ def _ollama_installed(name: str, tags: list[str]) -> bool:
 _AUTO = object()
 
 
+def tts_status(m: dict) -> tuple[bool, list[str]]:
+    """TTS 설치 확인 (Phase 58): qwen3_tts = tts_venv 파이썬 + 모델 폴더(config.json), edge_tts = studio venv 모듈."""
+    import importlib.util
+    missing = []
+    if m.get("venv_python"):
+        if not (ROOT / m["venv_python"]).is_file():
+            missing.append(f"가상환경 {m['venv_python']}")
+        md = ROOT / m.get("model_dir", "")
+        if m.get("model_dir") and not (md / "config.json").is_file():
+            missing.append(f"모델 폴더 {m['model_dir']}")
+    else:
+        missing += [f"pip {n}" for n in m.get("detect_python_modules", []) if importlib.util.find_spec(n) is None]
+    return not missing, missing
+
+
 def detect_installed(comfy_files=_AUTO, tags=_AUTO,
-                     cmd_lookup=shutil.which, environ=None, include_unknown: bool = True) -> list[dict]:
+                     cmd_lookup=shutil.which, environ=None, include_unknown: bool = True,
+                     tts_check=tts_status) -> list[dict]:
     """MODELS 복사본에 installed(true/false)·resolved_files·missing·checklist 를 채워 돌려준다.
 
     comfy_files/tags 를 넘기면(테스트) 실제 PC 를 보지 않는다(tags=None = Ollama 꺼짐). Ollama 에만 있고 등록부에 없는 모델은
@@ -206,6 +241,9 @@ def detect_installed(comfy_files=_AUTO, tags=_AUTO,
             e.update(installed=ok, missing=[] if ok else [f"ollama:{m['ollama_name']}"])
             if not ollama_up:
                 e["missing"].append("Ollama 서버 꺼짐(11434)")
+        elif m["kind"] == "tts":
+            ok, missing = tts_check(m)
+            e.update(installed=ok, missing=missing)
         else:
             d = environ.get(m.get("detect_env", ""), "")
             ok = bool(d and Path(d).is_dir()) or bool(m.get("detect_cmd") and cmd_lookup(m["detect_cmd"]))

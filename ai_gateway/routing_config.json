@@ -7,7 +7,9 @@
     "product_short": "image_product",
     "product_studio": "image_product",
     "cozy_scene": "image_product",
-    "econ_cartoon": "image_cartoon"
+    "econ_cartoon": "image_cartoon",
+    "narration": "tts_voice",
+    "tts": "tts_voice"
   },
   "aliases_note": "작업 지시서 이름(script_tone·product_short·cozy_scene·econ_cartoon)도 그대로 받는다 → 오른쪽 route 로 연결",
   "routes": {
@@ -87,6 +89,19 @@
         "width": 704,
         "height": 1216,
         "steps": 28
+      },
+      "require_commercial": true
+    },
+    "tts_voice": {
+      "kind": "tts",
+      "desc": "쇼츠 내레이션 TTS",
+      "chain": [
+        "qwen3_tts",
+        "edge_tts"
+      ],
+      "why": "Phase 57 사용자 호평: Qwen3-TTS 1.7B Sohee(Apache-2.0) 기본, 미설치·실패 시 edge-tts(SunHi) 빠른 폴백",
+      "defaults": {
+        "language": "Korean"
       },
       "require_commercial": true
     }

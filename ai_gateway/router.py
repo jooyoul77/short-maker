@@ -17,6 +17,7 @@ Phase 46: aliases(script_tone·product_short·cozy_scene·econ_cartoon → 표�
   route 의 prompt_suffix/negative_suffix 를 이미지 프롬프트 꼬리에 자동으로 붙인다(카툰 흰 테두리 방지).
 Phase 48: 이미지 payload["realism"]="film_realism" → presets/realism_presets.json 의 필름·질감 문구를 덧붙인다.
 Phase 55: 카툰은 payload["style"]="webtoon_pro"(또는 realism 키) → 상업 웹툰급 선화·명암 프리셋.
+Phase 58: tts_voice(별칭 narration·tts) → qwen3_tts(Sohee) 기본, 실패/미설치 시 edge_tts 폴백.
 """
 from __future__ import annotations
 
@@ -28,11 +29,11 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from ai_gateway import registry  # noqa: E402
-from ai_gateway.adapters.base import ImageRequest, TextRequest, VideoRequest  # noqa: E402
+from ai_gateway.adapters.base import ImageRequest, TextRequest, TTSRequest, VideoRequest  # noqa: E402
 
 CONFIG_PATH = Path(__file__).resolve().parent / "routing_config.json"
-TASK_TYPES = ("script_hook", "structured_json", "image_product", "image_cartoon", "video_motion")
-REQUEST_CLS = {"text": TextRequest, "image": ImageRequest, "video": VideoRequest}
+TASK_TYPES = ("script_hook", "structured_json", "image_product", "image_cartoon", "video_motion", "tts_voice")
+REQUEST_CLS = {"text": TextRequest, "image": ImageRequest, "video": VideoRequest, "tts": TTSRequest}
 
 
 class RouteError(ValueError):
@@ -100,9 +101,10 @@ def build_request(kind: str, model_id: str | None, payload: dict, defaults: dict
 
 
 def _default_runners() -> dict:
-    from ai_gateway import generate_image, generate_text, generate_video
+    from ai_gateway import generate_image, generate_text, generate_tts, generate_video
     from ai_gateway.adapters.comfyui_video import render_kenburns
-    return {"text": generate_text, "image": generate_image, "video": generate_video, "kenburns": render_kenburns}
+    return {"text": generate_text, "image": generate_image, "video": generate_video, "tts": generate_tts,
+            "kenburns": render_kenburns}
 
 
 def route_and_run(task_type: str, payload: dict | None = None, models: list[dict] | None = None,

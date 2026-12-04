@@ -39,9 +39,10 @@ def merge(*dicts):
     return out
 
 
-def models(files=None, tags=("qwen3.5:9b", "gemma4:12b")):
+def models(files=None, tags=("qwen3.5:9b", "gemma4:12b"), tts=("qwen3_tts", "edge_tts")):
     return registry.detect_installed(comfy_files=files or BASE_FILES, tags=list(tags), cmd_lookup=lambda c: None,
-                                     environ={}, include_unknown=False)
+                                     environ={}, include_unknown=False,
+                                     tts_check=lambda m: (m["id"] in tts, [] if m["id"] in tts else ["없음"]))
 
 
 class Recorder:
@@ -88,7 +89,8 @@ class TestRouter(unittest.TestCase):
         ms = models()
         got = {r["task_type"]: r["model"] for r in router.table(ms)}
         self.assertEqual(got, {"script_hook": "gemma4_12b", "structured_json": "qwen3_5_9b",
-                               "image_product": "flux1_schnell", "image_cartoon": "flux1_schnell", "video_motion": None})
+                               "image_product": "flux1_schnell", "image_cartoon": "flux1_schnell", "video_motion": None,
+                               "tts_voice": "qwen3_tts"})
 
     def test_script_hook_falls_back_to_qwen_when_gemma_missing(self):
         self.assertEqual(router.resolve("script_hook", models(tags=["qwen3.5:9b"]))["model"], "qwen3_5_9b")
@@ -181,6 +183,83 @@ class TestRouter(unittest.TestCase):
         self.assertEqual(gw.handle("POST", "/v1/route", {})[0], 400)
         self.assertEqual(gw.handle("POST", "/v1/route", {"task_type": "nope"})[0], 400)
         self.assertIn("/v1/route", gw.handle("GET", "/health", None)[1]["endpoints"])
+
+
+# =========================================================================== Phase 58 TTS
+class TestTTS(unittest.TestCase):
+    @staticmethod
+    def runners(fail=()):
+        from ai_gateway.adapters.base import TTSResult
+        calls = []
+
+        def tts(req, ms):
+            calls.append(req)
+            ok = req.model not in fail
+            return TTSResult(ok=ok, model=req.model, path=req.out_path, error=None if ok else "boom")
+        return {"tts": tts}, calls
+
+    def test_route_default_and_alias(self):
+        for t in ("tts_voice", "narration", "tts"):
+            self.assertEqual(router.resolve(t, models())["model"], "qwen3_tts")
+        self.assertEqual(router.resolve("tts_voice", models(tts=("edge_tts",)))["model"], "edge_tts")
+
+    def test_runtime_failure_falls_back_to_edge(self):
+        run, calls = self.runners(fail={"qwen3_tts"})
+        out = router.route_and_run("tts_voice", {"text": "안녕하세요", "speaker": "Sohee"}, models=models(), runners=run)
+        self.assertEqual((out["ok"], out["model"]), (True, "edge_tts"))
+        self.assertEqual([c.model for c in calls], ["qwen3_tts", "edge_tts"])
+        self.assertEqual(calls[0].language, "Korean")
+
+    def test_qwen_adapter_parses_worker_result(self):
+        from ai_gateway.adapters.base import TTSRequest
+        from ai_gateway.adapters.tts import Qwen3TTSAdapter
+        seen = {}
+
+        class P:
+            returncode = 0
+            stderr = ""
+            stdout = 'loading\nRESULT {"ok": true, "audio_sec": 2.5, "sample_rate": 24000, "peak_vram_mb": 4200, "rtf": 1.1}'
+
+        def fake_run(cmd, **kw):
+            seen["cmd"] = cmd
+            return P()
+        m = registry.get("qwen3_tts", models())
+        with tempfile.TemporaryDirectory() as d:
+            r = Qwen3TTSAdapter(runner=fake_run, free_vram=False).generate(
+                m, TTSRequest(model="qwen3_tts", text="한 줄", out_path=str(Path(d) / "a.wav")))
+        self.assertTrue(r.ok)
+        self.assertEqual((r.speaker, r.audio_sec, r.commercial_ok, r.license), ("Sohee", 2.5, True, "apache-2.0"))
+        self.assertIn("--speaker", seen["cmd"])
+        self.assertEqual(seen["cmd"][seen["cmd"].index("--speaker") + 1], "Sohee")
+        P.stdout = 'RESULT {"ok": false, "error": "CUDA OOM"}'
+        r2 = Qwen3TTSAdapter(runner=fake_run, free_vram=False).generate(m, TTSRequest(model="qwen3_tts", text="x"))
+        self.assertEqual((r2.ok, r2.error), (False, "CUDA OOM"))
+
+    def test_edge_adapter_mp3(self):
+        from ai_gateway.adapters.base import TTSRequest
+        from ai_gateway.adapters.tts import EdgeTTSAdapter
+
+        class Comm:
+            def __init__(self, text, voice, rate="+0%"):
+                self.voice = voice
+
+            async def save(self, p):
+                Path(p).write_bytes(b"ID3" + self.voice.encode())
+        m = registry.get("edge_tts", models())
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "e.mp3"
+            r = EdgeTTSAdapter(communicate=Comm).generate(m, TTSRequest(model="edge_tts", text="한 줄", speaker="Sohee",
+                                                                       out_path=str(out)))
+            self.assertTrue(r.ok and out.is_file())
+        self.assertEqual(r.speaker, "ko-KR-SunHiNeural")      # qwen 성우 이름은 edge 기본 목소리로 바뀐다
+
+    def test_server_tts_endpoint(self):
+        run, calls = self.runners()
+        gw = Gateway(detect=models, route_runners=run)
+        self.assertEqual(gw.handle("POST", "/v1/tts/generate", {})[0], 400)
+        code, j = gw.handle("POST", "/v1/tts/generate", {"text": "안녕"})
+        self.assertEqual((code, j["ok"], j["model"]), (200, True, "qwen3_tts"))
+        self.assertIn("/v1/tts/generate", gw.handle("GET", "/health", None)[1]["endpoints"])
 
 
 # =========================================================================== Wan 2.2 I2V 어댑터
