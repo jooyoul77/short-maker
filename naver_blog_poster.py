@@ -577,29 +577,76 @@ def add_tags(page, fr, tags: list[str]) -> int:
     return n
 
 
-def publish(page, fr, post: dict) -> dict:
-    btn = first_visible(fr, SEL["publish_btn"], timeout=8.0)
-    if btn is None:
-        raise PostError("발행 버튼을 찾지 못함")
-    btn.click()
-    page.wait_for_timeout(1500)
-    cat_ok = pick_category(fr, post["category"], post.get("category_no", ""))
-    opts = ensure_public_search(fr)
-    n_tags = add_tags(page, fr, post["tags"])
-    confirm = first_visible(fr, ["button[class*='confirm_btn']", "div[class*='layer_btn'] button:has-text('발행')",
-                                 "div[class*='layer_popup'] button:has-text('발행')"], timeout=8.0)
-    if confirm is None:
-        raise PostError("발행 확인 버튼을 찾지 못함")
-    confirm.click()
-    end = time.time() + 40
-    url = None
-    while time.time() < end:
-        page.wait_for_timeout(1000)
-        if re.search(r"(logNo=\d+|blog\.naver\.com/[^/]+/\d+)", page.url):
-            url = page.url
+LOADING_SEL = "[class*='loading']:visible, [class*='progress']:visible, [class*='uploading']:visible"
+
+
+def wait_media_ready(page, fr, limit: float = 90.0) -> float:
+    """GIF→동영상 변환·사진 업로드 표시가 사라질 때까지 기다린다 (변환 중 발행하면 무시됨). 기다린 초 반환."""
+    t0 = time.time()
+    while time.time() - t0 < limit:
+        try:
+            if fr.locator(LOADING_SEL).count() == 0:
+                break
+        except Exception:
             break
+        page.wait_for_timeout(1000)
+    page.wait_for_timeout(1500)
+    return round(time.time() - t0, 1)
+
+
+def visible_notices(fr) -> list[str]:
+    """발행이 안 될 때 화면에 뜬 안내·토스트 문구 수집 (리포트용)."""
+    try:
+        return fr.evaluate("""() => [...document.querySelectorAll(
+            "[class*='toast'], [class*='alert'], [class*='popup'], [role='alert'], [role='dialog']")]
+            .filter(e => e.offsetParent !== null).map(e => e.innerText.trim()).filter(t => t).slice(0, 5)""")
+    except Exception:
+        return []
+
+
+def publish(page, fr, post: dict, attempts: int = 3) -> dict:
+    dialogs: list[str] = []
+
+    def _on_dialog(d):
+        dialogs.append(d.message)
+        try:
+            d.accept()
+        except Exception:
+            pass
+    page.on("dialog", _on_dialog)
+    waited = wait_media_ready(page, fr)
+    cat_ok, opts, n_tags, url, notices = False, {}, 0, None, []
+    for attempt in range(1, attempts + 1):
+        btn = first_visible(fr, SEL["publish_btn"], timeout=8.0)
+        if btn is None:
+            raise PostError("발행 버튼을 찾지 못함")
+        btn.click()
+        page.wait_for_timeout(1500)
+        cat_ok = pick_category(fr, post["category"], post.get("category_no", "")) or cat_ok
+        opts = ensure_public_search(fr)
+        if n_tags == 0:
+            n_tags = add_tags(page, fr, post["tags"])
+        confirm = first_visible(fr, ["button[class*='confirm_btn']", "div[class*='layer_btn'] button:has-text('발행')",
+                                     "div[class*='layer_popup'] button:has-text('발행')"], timeout=8.0)
+        if confirm is None:
+            raise PostError("발행 확인 버튼을 찾지 못함")
+        confirm.click()
+        end = time.time() + 40
+        while time.time() < end:
+            page.wait_for_timeout(1000)
+            if re.search(r"(logNo=\d+|blog\.naver\.com/[^/]+/\d+)", page.url):
+                url = page.url
+                break
+        if url:
+            break
+        notices = visible_notices(fr)
+        log(f"발행 후 주소가 안 바뀜 (시도 {attempt}/{attempts}) 안내={notices} 대화상자={dialogs}")
+        shot(page, f"publish_retry{attempt}")
+        page.keyboard.press("Escape")
+        waited += wait_media_ready(page, fr, 60.0)
     return {"category_set": cat_ok, "tags_added": n_tags, "url": url, **opts,
-            "links": post.get("_links")}
+            "links": post.get("_links"), "publish_attempts": attempt, "media_wait_sec": waited,
+            "notices": notices, "dialogs": dialogs}
 
 
 def ensure_public_search(fr) -> dict:
