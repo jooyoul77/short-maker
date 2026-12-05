@@ -6,7 +6,9 @@ AI 가 제품을 새로 그리면 모양·로고·질감이 실제 상품과 달
 를 주면 FLUX/z_image 가상 제품 생성과 Wan/LTX I2V 를 건너뛰고,
   실제 사진 → 9:16 배경 맞춤(흐린 배경 + 가운데 원본) → 부드러운 Ken Burns 줌/패닝 → 빠른 컷 전환
 으로 만든다. 컷 길이는 ai_gateway/presets/coupang_rhythm.json (쿠팡 인기 쇼츠 실측 리듬)을 따른다:
-  첫 훅 컷 1.5~2.0초 · 본문 1.2~2.2초, 컷 경계는 가까운 자막 시작(±0.35초)에 맞추고 전환에 snap 효과음.
+  (Phase 72) 첫 훅 컷 0.9~1.2초 · 본문 1.2~1.6초, 컷 경계는 가까운 자막 시작(±0.35초)에 맞추고 2컷마다 kitchen_snap.
+  컷마다 줌인 → 왼쪽 패닝 → 디테일 포커스(focus_detail, 1.35~1.45배 크롭) → 줌아웃 … 으로 초점 영역을 바꾼다.
+  음성(Qwen3-TTS 소희)·동적 자막까지 한 번에 만드는 완성본은 studio/pipeline/focus_short.py (Phase 72).
 
 project.json 에는 씬당 still 클립 1개만 남기고(대본 길이 맞춤 그대로), 렌더용 사본에서만 컷을 쪼갠다
 (before_after.expand · timeline.tempo_expand 와 같은 방식).
@@ -26,13 +28,15 @@ from pathlib import Path
 from studio.core.paths import ROOT
 
 PRESET = ROOT / "ai_gateway" / "presets" / "coupang_rhythm.json"
-DEFAULT_RHYTHM = {
-    "hook_cut_sec": [1.5, 2.0], "hook_cut_target_sec": 1.75, "body_cut_sec": [1.2, 2.2], "body_cut_target_sec": 1.6,
+DEFAULT_RHYTHM = {   # Phase 72(작업 지시서 #66): 첫 컷 0.9~1.2초 · 본문 1.2~1.6초
+    "hook_cut_sec": [0.9, 1.2], "hook_cut_target_sec": 1.0, "body_cut_sec": [1.2, 1.6], "body_cut_target_sec": 1.4,
     "caption_snap_sec": 0.35,
-    "motion": {"zoom_range": [1.0, 1.08], "pan_px_ratio": 0.05,
-               "cycle": ["zoom_in", "pan_left", "zoom_out", "pan_right", "pan_up", "zoom_in"]},
-    "sfx": {"kind": "snap", "every_n_cuts": 2},
+    "motion": {"zoom_range": [1.0, 1.08], "pan_px_ratio": 0.05, "focus_zoom": [1.35, 1.45],
+               "cycle": ["zoom_in", "pan_left", "focus_detail", "zoom_out", "pan_right", "focus_detail"]},
+    "sfx": {"kind": "kitchen_snap", "every_n_cuts": 2},
 }
+# focus_detail 컷의 초점(화면 비율). fit_9x16 은 상품을 화면 위쪽 44% 중심에 두므로 그 주변 디테일을 돌아가며 본다.
+FOCUS_POINTS = [(0.5, 0.40), (0.33, 0.46), (0.67, 0.42), (0.5, 0.52)]
 MIN_CUT = 0.8            # 이보다 짧은 컷은 만들지 않는다 (사진이 읽히지 않음)
 IMG_EXT = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 
@@ -211,11 +215,11 @@ def plan_scene(dur: float, fps: int, rh: dict, hook: bool, cues: list[int] | Non
         lo, hi, tgt = (lo_h, hi_h, tgt_h) if first else (lo_b, hi_b, tgt_b)
         rest = total_f - cur
         tail = min_f if first else lo_b      # 자르고 남는 컷의 최소 길이 (훅 뒤는 MIN_CUT, 본문은 본문 하한)
-        if rest <= int(tgt * 1.5):           # 한 컷으로 충분
+        if rest <= max(hi, int(tgt * 1.15)):  # 한 컷으로 충분 (Phase 72: 상한을 넘는 긴 컷을 만들지 않는다)
             out.append(rest)
             break
         if rest < lo + tail:                 # 둘로 나누면 한쪽이 너무 짧다 → 상한 근처면 한 컷, 아니면 반반
-            if rest <= hi + F(0.6):
+            if rest <= hi + F(0.3):
                 out.append(rest)
                 break
             out += [rest // 2, rest - rest // 2]
@@ -231,6 +235,10 @@ def plan_scene(dur: float, fps: int, rh: dict, hook: bool, cues: list[int] | Non
 def _kb(move: str, rh: dict, k: int, single: bool) -> dict:
     z0, z1 = (float(x) for x in rh["motion"]["zoom_range"])
     pan = float(rh["motion"].get("pan_px_ratio", 0.05))
+    if move == "focus_detail":                       # Phase 72: 디테일 크롭 (전체 → 부분으로 초점 이동)
+        f0, f1 = (float(x) for x in rh["motion"].get("focus_zoom", [1.35, 1.45]))
+        fx, fy = FOCUS_POINTS[(k // 2) % len(FOCUS_POINTS)]
+        return {"move": move, "z0": f0, "z1": f1, "fx": fx, "fy": fy}
     if move == "zoom_out":
         kb = {"move": move, "z0": z1, "z1": z0}
     elif move.startswith("pan_"):

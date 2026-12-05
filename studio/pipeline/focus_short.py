@@ -1,0 +1,507 @@
+"""제품 쇼츠 '실사진 포커스 이동 + 음성·자막' 완성본 렌더러 (Phase 72, 작업 지시서 #66).
+
+쿠팡 제품 쇼츠의 기본 파이프라인. AI 동영상(Wan 2.2/LTX I2V)·RIFE 를 전혀 쓰지 않는다.
+
+  정지 사진(실제 상품 사진 우선, 부족한 장면만 FLUX.2 klein 4B 50mm 무인물 제품 컷)
+  → 카메라 포커스 이동(줌인·좌우 패닝·디테일 크롭) · 쿠팡 리듬 컷(첫 컷 0.9~1.2초 · 본문 1.2~1.6초)
+  → Qwen3-TTS 소희 내레이션 + 아나운서 방송 EQ 마스터링(-14 LUFS)
+  → faster-whisper 단어 타임스탬프 동적 강조 자막(kinetic_subs, 큼직한 9:16 중앙)
+  → 컷 전환 2번에 1번 kitchen_snap(-13 dB) → 1080x1920 30fps MP4 + 커버 + 리포트
+
+주문서 (기존 product_short 키 + 아래):
+  "real_photo_mode": true,
+  "reference_images": [{"id": "full", "path": "kits/x/photos/1.jpg", "focus": [[0.5, 0.4]]}, "https://...jpg"],
+  "stills": [{"id": "blade", "prompt": "(영문, 사람·손 없이 제품만)", "focus": [[0.5, 0.35]], "seed": 7}],
+  "shot_plan": [{"match": "쓱 밀면", "visuals": ["blade", "full"]}],   # 문장 일부 → 그 문장 동안 쓸 장면 id
+  "tts_instruct": "밝고 또렷한 아나운서 톤", "speaker": "Sohee"
+  같은 id 가 reference_images 와 stills 에 다 있으면 실제 사진을 쓴다 (정지컷은 부족한 장면만 생성).
+
+  studio\\.venv\\Scripts\\python.exe -m studio.pipeline.focus_short 주문서.json [--no-upload] [--reuse]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from studio.core.paths import ROOT
+from studio.pipeline import real_photo as rp
+
+W, H, FPS = 1080, 1920, 30
+OUT_ROOT = ROOT / "output" / "focus_short"
+RENDERED = ROOT / "rendered"
+DRIVE_OUT = Path(r"G:\내 드라이브\shorts-queue\rendered")
+NO_PEOPLE_NEG = ("hands, hand, fingers, arm, person, people, human, woman, man, face, body parts, "
+                 "text, letters, words, logo, watermark, label text, blurry, deformed product, melted plastic, "
+                 "floating objects, duplicate product, cartoon, illustration, CGI, plastic render, handwriting, notes, "
+                 "paper, book, notebook, sticker, wide angle distortion, fisheye, bokeh, blurry background")
+STILL_SUFFIX = ("product only, no people, no hands, empty scene, photorealistic real product photography, "
+                "shot on 50mm standard lens, f/8, natural perspective, sharp focus, soft natural daylight, "
+                "clean uncluttered surface, vertical 9:16, "
+                "no text, no letters, no words, no logo")
+SUB_STYLE = {"size": 96, "margin_v": 640, "outline": 8, "shadow": 3}      # 큼직한 중앙 강조 자막 (y≈1100~1280)
+SUB_MAX_CHARS = 10                                                       # 96px → 화면 폭 기준 한 줄 10자
+HOOK_STYLE = {"size": 112, "y": 300}                                     # BRAND §3: 위쪽 15.6%, 노란 굵은 글자
+
+
+def log(msg: str) -> None:
+    print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
+
+
+def _ff() -> str:
+    exe = shutil.which("ffmpeg")
+    if not exe:
+        raise RuntimeError("ffmpeg 가 PATH 에 없습니다.")
+    return exe
+
+
+def _run(args: list[str], cwd: Path | None = None) -> None:
+    r = subprocess.run([_ff(), "-y", "-hide_banner", "-loglevel", "error", *args], cwd=str(cwd or ROOT),
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        raise RuntimeError("ffmpeg 실패: " + r.stderr.strip()[-800:])
+
+
+def _probe_dur(p: Path) -> float:
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(p)],
+                       capture_output=True, text=True)
+    return float(r.stdout.strip() or 0)
+
+
+def sentences(narration: str) -> list[str]:
+    return [s.strip() for s in re.split(r"(?<=[.!?？])\s+", narration.strip()) if s.strip()]
+
+
+# ===================================================================== 1) 장면 소스
+def _cover_fit(src: Path, dst: Path) -> Path:
+    """정지컷(이미 세로)은 9:16 꽉 채움, 고품질 리사이즈."""
+    from PIL import Image, ImageOps
+    im = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
+    s = max(W / im.width, H / im.height)
+    im = im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS)
+    l, t = (im.width - W) // 2, (im.height - H) // 2
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    im.crop((l, t, l + W, t + H)).save(dst)
+    return dst
+
+
+def collect_visuals(order: dict, work: Path, bases: list[Path], reuse: bool = False) -> tuple[dict, list[str]]:
+    """{id: {"path", "source": "real_photo"|"flux_still", "focus": [...], ...}} 와 경고."""
+    warns: list[str] = []
+    vis: dict[str, dict] = {}
+    img = work / "img"
+    bg = "white" if str(order.get("real_photo_fit") or "").lower() == "white" else "blur"
+    for k, ref in enumerate(order.get("reference_images") or []):
+        meta = ref if isinstance(ref, dict) else {"path": ref}
+        vid = str(meta.get("id") or f"real{k + 1:02d}")
+        src_ref = str(meta.get("path") or meta.get("url") or "")
+        src, err = rp._resolve(src_ref, bases, img / "real_src")
+        if err:
+            warns.append("실사진: " + err)
+            continue
+        dst = img / f"real_{vid}.png"
+        try:
+            from PIL import Image
+            with Image.open(src) as im:
+                tall = im.height / max(1, im.width) >= 1.6
+            (_cover_fit(src, dst) if tall else rp.fit_9x16(src, dst, W, H, bg))
+        except Exception as e:  # noqa: BLE001
+            warns.append(f"실사진을 열 수 없습니다 ({src_ref}): {e}")
+            continue
+        vis[vid] = {"id": vid, "path": dst, "source": "real_photo", "origin": src_ref,
+                    "focus": meta.get("focus") or [list(p) for p in rp.FOCUS_POINTS[:2]], "fitted": "cover" if tall else bg}
+    stills = order.get("stills") or ([] if len(vis) >= 3 else default_stills(order))
+    need = [s for s in stills if str(s.get("id")) not in vis]
+    if need:
+        vis.update(generate_stills(need, img, order, reuse, warns))
+    return vis, warns
+
+
+HAND_PHRASE = re.compile(r"(first[- ]person\s+)?(close[- ]up\s+of\s+)?(a\s+)?(person'?s\s+|someone'?s\s+)?"
+                         r"hands?\s+(using|holding|with)\s+", re.I)
+
+
+def default_stills(order: dict) -> list[dict]:
+    """주문서에 stills·실사진이 부족할 때 product_en 으로 만드는 기본 정지컷 4장 (전체·디테일·사용 장소·구성품).
+    product_en 에 '손으로 쓰는' 문구가 있으면 떼어 내고 제품 이름만 쓴다."""
+    prod = HAND_PHRASE.sub("", str(order.get("product_en") or "")).strip(" ,")
+    if not prod:
+        return []
+    prod = prod.split(",")[0].strip()
+    return [
+        {"id": "full", "prompt": f"{prod}, front three-quarter view on a light wooden kitchen countertop, bright clean home"},
+        {"id": "detail", "prompt": f"macro close-up detail of the key working part of {prod}, detail shot",
+         "focus": [[0.5, 0.5], [0.4, 0.45]]},
+        {"id": "place", "prompt": f"{prod} in its everyday place in a tidy modern home, neat and organized, side view"},
+        {"id": "set", "prompt": f"top-down flat lay of {prod} with its included parts neatly arranged on a light wooden surface"},
+    ]
+
+
+def generate_stills(stills: list[dict], img: Path, order: dict, reuse: bool, warns: list[str]) -> dict:
+    """FLUX.2 klein 4B 50mm 표준 화각·f/8 무인물 제품 정지컷 (STILL_SUFFIX). 손·사람 단어가 있으면 만들지 않는다.
+    deep_focus_realism 프리셋은 '펼친 책·손글씨 메모·창틀' 같은 장면 문구가 섞여 제품 컷에 글자가 생겨 쓰지 않는다."""
+    from ai_gateway import router
+    from ai_gateway.quality_gate import NEGATED, HAND_PATTERNS
+    out: dict[str, dict] = {}
+    models = None
+    for i, s in enumerate(stills):
+        sid = str(s["id"])
+        raw = img / f"still_{sid}_raw.png"
+        dst = img / f"still_{sid}.png"
+        prompt = f"{s['prompt'].rstrip(', ')}, {STILL_SUFFIX}"
+        clean = NEGATED.sub(" ", prompt)
+        if any(re.search(p, clean, re.I) for p in HAND_PATTERNS):
+            warns.append(f"정지컷 {sid}: 손/사람 단어가 있어 생성하지 않았습니다 (prompt 수정 필요)")
+            continue
+        if not (reuse and raw.exists()):
+            if models is None:
+                from ai_gateway import registry
+                models = registry.detect_installed()
+            seed = int(s.get("seed", int(order.get("seed", 7200)) + i))
+            log(f"정지컷 생성 {sid} (flux2_klein_4b · 50mm · 시드 {seed})")
+            res = router.route_and_run("image_product", {
+                "model": order.get("still_model") or "flux2_klein_4b", "prompt": prompt,
+                "negative": NO_PEOPLE_NEG, "seed": seed,
+                "width": 768, "height": 1344, "out_path": str(raw)}, models=models)
+            if not res.get("ok"):
+                r = res.get("result") or {}
+                warns.append(f"정지컷 {sid} 생성 실패: {r.get('error') or res.get('error')}")
+                continue
+        _cover_fit(raw, dst)
+        out[sid] = {"id": sid, "path": dst, "source": "flux_still", "model": order.get("still_model") or "flux2_klein_4b",
+                    "prompt": prompt, "focus": s.get("focus") or [[0.5, 0.45]]}
+    return out
+
+
+# ===================================================================== 2) 음성
+def make_voice(order: dict, work: Path, reuse: bool = False) -> dict:
+    from ai_gateway import speak
+    from ai_gateway.audio_mastering import master_announcer_voice, measure_loudness
+    raw, out, meta = work / "voice_raw.wav", work / "narration.wav", work / "voice_info.json"
+    info: dict = {}
+    if reuse and raw.exists() and meta.exists():
+        info.update(json.loads(meta.read_text(encoding="utf-8")))
+        info["reused"] = True
+    else:
+        log("Qwen3-TTS(소희) 내레이션 합성")
+        r = speak(order["narration"], str(raw), speaker=order.get("speaker") or "Sohee",
+                  instruct=order.get("tts_instruct") or "밝고 또렷한 홈쇼핑 아나운서 톤, 조금 빠르게")
+        res = r.get("result") or {}
+        if not r.get("ok"):
+            raise RuntimeError(f"TTS 실패: {res.get('error') or r.get('error')}")
+        info.update({"engine": r.get("model"), "speaker": res.get("speaker"),
+                     "fallback": r.get("fallback_from") or (r.get("model") != "qwen3_tts" or None)})
+        meta.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
+    # 말 앞뒤 무음 정리 + 쇼츠 템포(atempo) — 소희 기본 속도가 느리면 tempo 로 당긴다
+    tempo = float(order.get("voice_tempo") or 1.0)
+    trimmed = work / "voice_trim.wav"
+    af = ("silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05,"
+          "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.08,areverse")
+    if abs(tempo - 1.0) > 1e-3:
+        af += f",atempo={tempo:.3f}"
+    _run(["-i", str(raw), "-af", af, "-ar", "48000", "-ac", "1", str(trimmed)])
+    m = master_announcer_voice(trimmed, out)
+    info.update({"mastering": m["filter"], "tempo": tempo, "loudness": measure_loudness(out),
+                 "seconds": round(_probe_dur(out), 3), "path": str(out)})
+    return info
+
+
+# ===================================================================== 3) 컷 계획
+def plan_cuts(total: float, cues: list[float], rh: dict) -> list[float]:
+    fr = rp.plan_scene(total, FPS, rh, hook=True, cues=[int(round(c * FPS)) for c in cues])
+    return [f / FPS for f in fr]
+
+
+def assign_shots(cuts: list[float], sent_spans: list[tuple[float, float, str]], order: dict, vis: dict,
+                 rh: dict) -> list[dict]:
+    """컷마다 (장면 id, 카메라 움직임). 문장 → shot_plan.visuals 를 돌려 쓰고, 연속 같은 장면이면 다음 후보로."""
+    plan = order.get("shot_plan") or []
+    ids_all = list(vis)
+    cycle = list(rh["motion"]["cycle"]) or ["zoom_in"]
+    shots, t, prev, used = [], 0.0, None, {}
+    for k, d in enumerate(cuts):
+        mid = t + d / 2
+        si = next((i for i, (a, b, _) in enumerate(sent_spans) if a <= mid < b), len(sent_spans) - 1)
+        text = sent_spans[si][2] if sent_spans else ""
+        cands = next(([v for v in p.get("visuals", []) if v in vis] for p in plan
+                      if p.get("match") and str(p["match"]) in text), []) or ids_all
+        n = used.get(si, 0)
+        vid = cands[n % len(cands)]
+        if vid == prev and len(ids_all) > 1:
+            alt = [c for c in cands if c != prev] or [c for c in ids_all if c != prev]
+            vid = alt[n % len(alt)]
+        used[si] = n + 1
+        move = cycle[k % len(cycle)]
+        if k == 0:
+            move = "zoom_in"                                    # 첫 컷: 전체 → 줌인 (훅)
+        kb = rp._kb(move, rh, k, False)
+        if move == "focus_detail":
+            fp = vis[vid]["focus"]
+            fx, fy = fp[(k // 2) % len(fp)]
+            kb.update({"fx": float(fx), "fy": float(fy)})
+        shots.append({"i": k, "start": round(t, 3), "dur": round(d, 3), "visual": vid,
+                      "source": vis[vid]["source"], "move": move, "kb": kb, "sentence": si + 1})
+        prev, t = vid, t + d
+    return shots
+
+
+# ===================================================================== 4) 자막 (kinetic_subs)
+def build_subs(words: list[dict], hook_text: str | None, hook_sec: float, out: Path) -> Path:
+    from ai_gateway import kinetic_subs as ks
+    style = {**ks.STYLE, **SUB_STYLE}
+    head = ks.ass_header(style)
+    hook_style = (f"Style: Hook,Malgun Gothic,{HOOK_STYLE['size']},&H0000E5FF,&H0000E5FF,&H00111111,&H59000000,"
+                  f"-1,0,0,0,100,100,0,0,1,14,4,8,60,60,{HOOK_STYLE['y'] - 60},1\n")
+    head = head.replace("\n\n[Events]", "\n" + hook_style + "\n[Events]")
+    body = "".join(f"Dialogue: 1,{ks._ts(e['start'])},{ks._ts(e['end'])},Kinetic,,0,0,0,,{e['text']}\n"
+                   for e in ks.build_events(words, style, SUB_MAX_CHARS))
+    if hook_text:
+        lines = _wrap_hook(hook_text)
+        pop = "{\\fscx55\\fscy55\\t(0,90,\\fscx112\\fscy112)\\t(90,180,\\fscx100\\fscy100)\\fad(0,120)}"
+        body = f"Dialogue: 2,{ks._ts(0)},{ks._ts(hook_sec)},Hook,,0,0,0,,{pop}{lines}\n" + body
+    out.write_text(head + body, encoding="utf-8-sig")
+    return out
+
+
+def _wrap_hook(text: str, n: int = 9) -> str:
+    words, lines, cur = text.split(), [], ""
+    for w in words:
+        if cur and len((cur + " " + w).replace(" ", "")) > n:
+            lines.append(cur)
+            cur = w
+        else:
+            cur = (cur + " " + w).strip()
+    lines.append(cur)
+    return "\\N".join(lines[:2])
+
+
+# ===================================================================== 5) 렌더
+def render_segments(shots: list[dict], vis: dict, work: Path) -> Path:
+    from studio.pipeline import ffmpeg as ff
+    seg_dir = work / "seg"
+    if seg_dir.exists():
+        shutil.rmtree(seg_dir)
+    seg_dir.mkdir(parents=True)
+    lst = []
+    for s in shots:
+        clip = {"id": f"c{s['i'] + 1:03d}", "kind": "still", "src": str(vis[s["visual"]]["path"]),
+                "in": 0.0, "out": s["dur"], "kb": s["kb"]}
+        name = f"seg_{s['i'] + 1:03d}.mp4"
+        args, _ = ff.segment_args(clip, name, W, H, FPS)
+        _run(args, seg_dir)
+        lst.append(f"file '{name}'")
+    (seg_dir / "list.txt").write_text("\n".join(lst) + "\n", encoding="utf-8")
+    video = work / "video_noaudio.mp4"
+    _run(["-f", "concat", "-safe", "0", "-i", "list.txt", "-c", "copy", str(video)], seg_dir)
+    return video
+
+
+def sfx_events(shots: list[dict], kind: str, every: int, total: float, min_gap: float = 1.2,
+               max_events: int = 8) -> list[float]:
+    """컷 전환 2번에 1번, 화면 컷과 정확히 맞춘 시각 (-0.01초). 서로 1.2초 이상."""
+    sw = [s["start"] for s in shots[1:]]
+    out: list[float] = []
+    for t in sw[::max(1, every)]:
+        t = round(max(0.0, t - 0.01), 3)
+        if t > total - 0.2 or (out and t - out[-1] < min_gap):
+            continue
+        out.append(t)
+        if len(out) >= max_events:
+            break
+    return out
+
+
+def mux(video: Path, voice: Path, sfx: Path, times: list[float], gain_db: float, ass: Path, out: Path,
+        total: float) -> None:
+    inputs = ["-i", str(video), "-i", str(voice)]
+    parts, labels = [], []
+    for k, t in enumerate(times):
+        inputs += ["-i", str(sfx)]
+        ms = int(round(t * 1000))
+        parts.append(f"[{k + 2}:a]aformat=sample_rates=48000:channel_layouts=stereo,volume={gain_db}dB,"
+                     f"adelay={ms}|{ms}[s{k}]")
+        labels.append(f"[s{k}]")
+    parts.append("[1:a]aformat=sample_rates=48000:channel_layouts=stereo,apad[v]")
+    n = len(labels) + 1
+    parts.append(f"[v]{''.join(labels)}amix=inputs={n}:duration=first:normalize=0,"
+                 f"atrim=0:{total:.3f},loudnorm=I=-14:TP=-1.5:LRA=7[a]")
+    parts.append(f"[0:v]ass={ass.name},format=yuv420p[vo]")
+    _run([*inputs, "-filter_complex", ";".join(parts), "-map", "[vo]", "-map", "[a]",
+          "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-r", str(FPS), "-pix_fmt", "yuv420p",
+          "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", f"{total:.3f}", "-movflags", "+faststart",
+          str(out.resolve())], ass.parent)
+
+
+def make_cover(vis_path: Path, title: str, out: Path) -> Path:
+    """대표 장면 + 위쪽 굵은 흰 글자(검정 테두리) 1~2줄, 핵심어 옐로."""
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
+    from studio.pipeline.cover import find_font
+    im = Image.open(vis_path).convert("RGB").resize((W, H))
+    font = ImageFont.truetype(str(find_font()), 112)
+    lines = [ln for ln in title.split("\n") if ln.strip()][:2]
+    shadow = Image.new("L", (W, H), 0)
+    sd = ImageDraw.Draw(shadow)
+    d = ImageDraw.Draw(im)
+    y = 230
+    pos = []
+    for i, ln in enumerate(lines):
+        w = d.textlength(ln, font=font)
+        x = (W - w) / 2
+        pos.append((x, y, ln, i))
+        sd.text((x, y + 10), ln, font=font, fill=150, stroke_width=12, stroke_fill=150)
+        y += 140
+    im.paste((0, 0, 0), (0, 0), shadow.filter(ImageFilter.GaussianBlur(14)))
+    for x, y, ln, i in pos:
+        d.text((x, y), ln, font=font, fill=(255, 229, 0) if i == 0 else (255, 255, 255),
+               stroke_width=12, stroke_fill=(17, 17, 17))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    im.save(out)
+    return out
+
+
+# ===================================================================== 진입점
+def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: bool = False,
+          bases: list[Path] | None = None, video_name: str | None = None) -> dict:
+    """완성본을 out_dir 에 {이름}.mp4(video_name 으로 변경 가능)·{이름}_cover.png·{이름}_report.json 으로 만든다.
+    반환: 리포트 dict (outputs 에 파일 이름)."""
+    from ai_gateway import kinetic_subs as ks
+    from ai_gateway.audio_mastering import measure_loudness
+    from ai_gateway.quality_gate import check_shorts_order
+    from studio.pipeline import audio_kit
+    name = str(order.get("output_name") or order.get("kit") or "focus_short")
+    work = OUT_ROOT / name
+    work.mkdir(parents=True, exist_ok=True)
+    out_dir = Path(out_dir or RENDERED)
+    t0 = time.time()
+    rep: dict = {"schema": "focus_short_report_v1", "phase": 72, "task": "작업 지시서 #66", "id": name,
+                 "title": order.get("title"), "started_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                 "pipeline": "real_photo_mode(실사진·정지컷 포커스 이동) + Qwen3-TTS 소희 + 아나운서 마스터링 + "
+                             "kinetic_subs + kitchen_snap", "ai_video_used": False}
+
+    gate = check_shorts_order(order)
+    rep["quality_gate"] = {"passes": gate["passes"], "reasons": gate["reasons"], "metrics": gate["metrics"]}
+    if not gate["passes"]:
+        raise RuntimeError("quality_gate 차단: " + " / ".join(gate["reasons"]))
+    log("quality_gate 통과")
+
+    vis, warns = collect_visuals(order, work, [*(bases or []), ROOT, ROOT / "kits" / str(order.get("kit") or "")], reuse)
+    if not vis:
+        raise RuntimeError("쓸 수 있는 사진/정지컷이 없습니다: " + " / ".join(warns))
+    rep["warnings"] = warns
+
+    voice = make_voice(order, work, reuse)
+    narr = Path(voice["path"])
+    log(f"내레이션 {voice['seconds']}s · {voice['loudness']}")
+    winfo: dict = {}
+    words = ks.transcribe_words(narr, script=order["narration"], info=winfo)
+    sents = sentences(order["narration"])
+    # 문장 구간: 대본 어절 순서대로 문장마다 어절 수만큼 묶는다
+    spans, wi = [], 0
+    for s in sents:
+        n = len(s.split())
+        ws = words[wi:wi + n]
+        if ws:
+            spans.append((ws[0]["start"], ws[-1]["end"], s))
+        wi += n
+    tail = float(order.get("tail_sec", 0.45))
+    total = round(round((voice["seconds"] + tail) * FPS) / FPS, 3)
+    spans = [(0.0 if i == 0 else a, spans[i + 1][0] if i + 1 < len(spans) else total, s)
+             for i, (a, b, s) in enumerate(spans)]
+    rh = rp.load_rhythm()
+    line_starts = [ln[0]["start"] for ln in ks.group_lines(words, SUB_MAX_CHARS)]
+    cuts = plan_cuts(total, line_starts, rh)
+    shots = assign_shots(cuts, spans, order, vis, rh)
+    log(f"컷 {len(shots)}개 · 첫 컷 {cuts[0]:.2f}s · 평균 {total / len(cuts):.2f}s")
+
+    ass = build_subs(words, order.get("hook_text"), float(order.get("hook_seconds", 1.8)), work / "subs.ass")
+    video = render_segments(shots, vis, work)
+    kind = str(order.get("sfx_kind") or rh["sfx"].get("kind") or "kitchen_snap")
+    sfx_path = audio_kit.ensure(kind) if kind in audio_kit.SFX else None
+    times = sfx_events(shots, kind, int(rh["sfx"].get("every_n_cuts", 2)), total) if sfx_path else []
+    gain = -13.0
+    final = out_dir / (video_name or f"{name}.mp4")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    if sfx_path:
+        mux(video, narr, sfx_path, times, gain, ass, final, total)
+    else:
+        mux(video, narr, narr, [], gain, ass, final, total)
+    cover_src = vis[order.get("cover_visual")]["path"] if order.get("cover_visual") in vis else vis[shots[0]["visual"]]["path"]
+    cover = make_cover(cover_src, str(order.get("cover_title") or order.get("hook_text") or name), out_dir / f"{name}_cover.png")
+
+    # ---------------------------------------------------------------- 리포트
+    p = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                        "stream=width,height,r_frame_rate", "-of", "json", str(final)], capture_output=True, text=True)
+    st = (json.loads(p.stdout or "{}").get("streams") or [{}])[0]
+    durs = [s["dur"] for s in shots]
+    srcs = {k: sum(1 for s in shots if s["source"] == k) for k in ("real_photo", "flux_still")}
+    rep.update({
+        "outputs": {"video": final.name, "cover": cover.name, "report": f"{name}_report.json"},
+        "video": {"width": st.get("width"), "height": st.get("height"), "fps": st.get("r_frame_rate"),
+                  "duration_sec": round(_probe_dur(final), 3)},
+        "total_duration_sec": round(total, 3),
+        "cuts": {"count": len(durs), "first_cut_sec": round(durs[0], 3), "avg_cut_sec": round(sum(durs) / len(durs), 3),
+                 "min_cut_sec": round(min(durs), 3), "max_cut_sec": round(max(durs), 3),
+                 "rhythm": {k: rh[k] for k in ("hook_cut_sec", "body_cut_sec", "hook_cut_target_sec", "body_cut_target_sec")},
+                 "in_target": 0.9 <= durs[0] <= 1.2 and 1.2 <= sum(durs[1:]) / max(1, len(durs) - 1) <= 1.6},
+        "image_sources": {
+            "summary": {"real_photo_images": sum(1 for v in vis.values() if v["source"] == "real_photo"),
+                        "flux_still_images": sum(1 for v in vis.values() if v["source"] == "flux_still"),
+                        "cuts_by_source": srcs},
+            "images": [{"id": v["id"], "source": v["source"], "label": "실사" if v["source"] == "real_photo" else "정지컷",
+                        "file": str(Path(v["path"]).relative_to(ROOT)), **({"origin": v["origin"]} if v.get("origin") else {}),
+                        **({"model": v["model"], "prompt": v["prompt"]} if v.get("model") else {})} for v in vis.values()]},
+        "shots": shots,
+        "audio": {"tts": {k: voice.get(k) for k in ("engine", "speaker", "fallback", "tempo", "seconds")},
+                  "mastering": voice["mastering"], "narration_loudness": voice["loudness"],
+                  "final_loudness": measure_loudness(final),
+                  "sfx": {"kind": kind, "gain_db": gain, "times": times, "every_n_cuts": rh["sfx"].get("every_n_cuts")}},
+        "subtitles": {"engine": "faster-whisper kinetic_subs", "whisper": {k: winfo.get(k) for k in ("model", "device", "elapsed_sec")},
+                      "style": {**SUB_STYLE, "position": "9:16 중앙 아래(y≈1100~1280)", "active": "#FFE500 팝업"},
+                      "lines": [" ".join(w["word"] for w in ln) for ln in ks.group_lines(words, SUB_MAX_CHARS)],
+                      "hook": order.get("hook_text")},
+        "elapsed_sec": round(time.time() - t0, 1), "finished_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+    })
+    lufs = (rep["audio"]["final_loudness"] or {}).get("lufs")
+    rep["lufs"] = lufs
+    rep["lufs_ok"] = lufs is not None and -15.5 <= lufs <= -13.5
+    rep_path = out_dir / f"{name}_report.json"
+    rep_path.write_text(json.dumps(rep, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+    files = [final, cover, rep_path]
+    if upload:
+        try:
+            DRIVE_OUT.mkdir(parents=True, exist_ok=True)
+            for f in files:
+                tmp = DRIVE_OUT / (f.name + ".part")
+                shutil.copy2(f, tmp)
+                tmp.replace(DRIVE_OUT / f.name)
+            rep["uploaded_to"] = str(DRIVE_OUT)
+            log(f"드라이브 업로드: {', '.join(f.name for f in files)}")
+        except OSError as e:
+            rep["upload_error"] = str(e)
+            log(f"드라이브 업로드 실패: {e}")
+        rep_path.write_text(json.dumps(rep, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+        if rep.get("uploaded_to"):
+            shutil.copy2(rep_path, DRIVE_OUT / rep_path.name)
+    log(f"완료: {final.name} {rep['video']['duration_sec']}s · 컷 {len(durs)} · 평균 {rep['cuts']['avg_cut_sec']}s · {lufs} LUFS")
+    return rep
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("order")
+    ap.add_argument("--out", default=None, help="결과 폴더 (기본 rendered/)")
+    ap.add_argument("--no-upload", action="store_true")
+    ap.add_argument("--reuse", action="store_true", help="이미 만든 정지컷·TTS 원본 재사용")
+    a = ap.parse_args(argv)
+    order = json.loads(Path(a.order).read_text(encoding="utf-8-sig"))
+    build(order, Path(a.out) if a.out else None, upload=not a.no_upload, reuse=a.reuse, bases=[Path(a.order).parent])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

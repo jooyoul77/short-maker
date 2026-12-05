@@ -10,7 +10,7 @@ from studio.core.paths import ROOT
 from studio.pipeline import ffmpeg as ff
 from studio.pipeline import real_photo as rp
 
-RH = {**rp.DEFAULT_RHYTHM, "hook_cut_target_sec": 1.6, "body_cut_target_sec": 1.4}
+RH = {**rp.DEFAULT_RHYTHM, "hook_cut_target_sec": 1.0, "body_cut_target_sec": 1.4}
 
 
 def _project(durs, subs=None):
@@ -38,9 +38,11 @@ def test_preset_file_valid():
     data = json.loads((ROOT / "ai_gateway" / "presets" / "coupang_rhythm.json").read_text(encoding="utf-8"))
     assert data["schema"] == "coupang_rhythm_v1"
     lo, hi = data["hook_cut_sec"]
-    assert 1.5 <= lo < hi <= 2.0
+    assert 0.9 <= lo < hi <= 1.2           # Phase 72: 첫 컷 0.9~1.2초
     lo, hi = data["body_cut_sec"]
-    assert 1.2 <= lo < hi <= 2.2
+    assert 1.2 <= lo < hi <= 1.6           # Phase 72: 본문 1.2~1.6초
+    assert data["sfx"]["kind"] == "kitchen_snap"
+    assert "focus_detail" in data["motion"]["cycle"]
 
 
 def test_enabled_requires_images():
@@ -62,9 +64,11 @@ def test_plan_scene_sum_and_ranges(dur):
         fr = rp.plan_scene(dur, 30, RH, hook=hook)
         assert sum(fr) == round(dur * 30)
         assert all(f >= int(rp.MIN_CUT * 30) or len(fr) == 1 for f in fr)
-        assert all(f <= round(2.2 * 30) + 18 for f in fr)
+        assert all(f <= round(1.6 * 30) + 9 for f in fr)
         if hook and dur >= 2.5:
-            assert 1.5 * 30 <= fr[0] <= 2.0 * 30
+            assert 0.9 * 30 <= fr[0] <= 1.2 * 30
+        if dur >= 5.0:   # 평균 컷 1.2~1.6초 근처
+            assert 0.9 <= dur / len(fr) <= 1.6
 
 
 def test_plan_scene_prefers_caption_starts():

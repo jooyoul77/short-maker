@@ -1,8 +1,8 @@
 {
   "schema": "coupang_rhythm_v1",
-  "phase": 66,
+  "phase": 72,
   "updated_at": "2026-12-05T10:48:08",
-  "note": "쿠팡 인기 쇼츠 컷 리듬(내용이 아니라 컷 길이만). product_short real_photo_mode 의 컷 템포 기준.",
+  "note": "쿠팡 인기 쇼츠 컷 리듬(내용이 아니라 컷 길이만). product_short real_photo_mode(실사진 포커스 이동) 의 컷 템포 기준. Phase 72: 첫 컷 0.9~1.2초·본문 1.2~1.6초로 고정.",
   "sources": [
     {
       "url": "https://www.youtube.com/shorts/4VGIRvxyReo",
@@ -28,16 +28,16 @@
   ],
   "skipped": [],
   "hook_cut_sec": [
-    1.5,
-    2.0
+    0.9,
+    1.2
   ],
-  "hook_cut_target_sec": 1.5,
+  "hook_cut_target_sec": 1.0,
   "body_cut_sec": [
     1.2,
-    2.2
+    1.6
   ],
-  "body_cut_target_sec": 1.3,
-  "photo_tempo_note": "실측(실영상) 컷 + 약 0.2~0.8초 = 정지 사진 가독 보정",
+  "body_cut_target_sec": 1.4,
+  "photo_tempo_note": "Phase 72(작업 지시서 #66): 실영상 실측(첫 컷 중앙값 0.67초·본문 중앙값 1.03초)에 정지 사진 가독 보정 +0.3초 → 첫 컷 0.9~1.2·평균 1.2~1.6초",
   "hook_transitions_target": 3,
   "measured": {
     "videos": 3,
@@ -66,17 +66,21 @@
       1.08
     ],
     "pan_px_ratio": 0.05,
+    "focus_zoom": [
+      1.35,
+      1.45
+    ],
     "cycle": [
       "zoom_in",
       "pan_left",
+      "focus_detail",
       "zoom_out",
       "pan_right",
-      "pan_up",
-      "zoom_in"
+      "focus_detail"
     ]
   },
   "sfx": {
-    "kind": "snap",
+    "kind": "kitchen_snap",
     "every_n_cuts": 2
   },
   "caption_snap_sec": 0.35

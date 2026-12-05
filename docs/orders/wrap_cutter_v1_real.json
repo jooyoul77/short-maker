@@ -1,0 +1,196 @@
+{
+  "kit": "wrap_cutter_v1_real",
+  "template": "product_short",
+  "output_name": "wrap_cutter_v1_real",
+  "title_candidates": [
+    "랩 뜯다 3초 만에 엉켰죠? 자석 슬라이딩 랩 커터기 ✂️ #주방꿀템 #살림템",
+    "쓱 밀면 1초 컷! 냉장고에 붙이는 랩 커터 #주방꿀템 #살림템",
+    "랩 엉킴 끝내는 주방템 추천"
+  ],
+  "hook_text": "랩 3초 만에 엉켰죠?",
+  "hook_seconds": 1.8,
+  "cover_title": "랩 엉킴 끝!\n자석 랩 커터",
+  "narration": "랩 뜯다 3초 만에 둘둘 말린 적 있죠? 이건 한 번 당기고 쓱 밀면 칼같이 잘려요. 자석이라 냉장고 옆에 착 붙여 쓰면 주방 서랍이 깔끔해요. 종이호일이랑 쿠킹호일도 규격만 맞으면 다 들어갑니다. 단, 폭 30cm 넘는 업소용 큰 랩은 안 들어가요. 살림은 손 덜 가는 게 최고죠. 설명란과 고정댓글에 있어요.",
+  "real_photo_mode": true,
+  "reference_images": [],
+  "speaker": "Sohee",
+  "tts_instruct": "밝고 또렷한 홈쇼핑 아나운서 톤, 리듬감 있게 조금 빠르게",
+  "voice_tempo": 1.1,
+  "sfx_kind": "kitchen_snap",
+  "seed": 7266,
+  "stills": [
+    {
+      "id": "tangled",
+      "seed": 7201,
+      "prompt": "a crumpled tangled sheet of transparent plastic cling film stuck to itself in a messy ball on a white marble kitchen countertop, an opened cling wrap roll beside it, bright clean home kitchen",
+      "focus": [
+        [
+          0.4,
+          0.58
+        ],
+        [
+          0.78,
+          0.5
+        ]
+      ]
+    },
+    {
+      "id": "full",
+      "seed": 7202,
+      "prompt": "a long low horizontal white plastic cling wrap dispenser box, about 30 cm wide, shaped like a kitchen foil box, with a transparent sliding cutter rail running along the full length of its top front edge, a sheet of clear film hanging from the front slot, front three-quarter view, sitting on a light wooden kitchen countertop, white tiled wall, bright clean home kitchen",
+      "focus": [
+        [
+          0.5,
+          0.56
+        ],
+        [
+          0.6,
+          0.52
+        ]
+      ]
+    },
+    {
+      "id": "blade",
+      "seed": 7213,
+      "prompt": "close-up detail of the top front edge of a long low horizontal white plastic cling wrap dispenser box sitting on a light wooden countertop, a transparent sliding cutter rail with a small clear slider block running along the edge, a sheet of clear plastic film coming out under the rail with a perfectly straight clean cut edge, 45 degree angle detail shot",
+      "focus": [
+        [
+          0.4,
+          0.47
+        ],
+        [
+          0.68,
+          0.55
+        ]
+      ]
+    },
+    {
+      "id": "magnet_back",
+      "seed": 7204,
+      "prompt": "the flat back panel of a long low horizontal white plastic cling wrap dispenser box, about 30 cm wide, shaped like a kitchen foil box, with a transparent sliding cutter rail running along the full length of its top front edge, lying face down on a light wooden countertop showing two black rectangular rubber magnet strips on the back panel, top-down detail shot",
+      "focus": [
+        [
+          0.5,
+          0.34
+        ],
+        [
+          0.5,
+          0.62
+        ]
+      ]
+    },
+    {
+      "id": "fridge",
+      "seed": 7205,
+      "prompt": "a long low horizontal white plastic cling wrap dispenser box, about 30 cm wide, shaped like a kitchen foil box, with a transparent sliding cutter rail running along the full length of its top front edge, stuck by magnets to the flat white side panel of a refrigerator at eye level, a sheet of film hanging down, modern minimal home kitchen, side view",
+      "focus": [
+        [
+          0.5,
+          0.41
+        ],
+        [
+          0.55,
+          0.58
+        ]
+      ]
+    },
+    {
+      "id": "drawer",
+      "seed": 7206,
+      "prompt": "an open kitchen drawer neatly organized with dividers, wooden spatulas and steel utensils in tidy rows, lots of empty space, minimal clean modern kitchen, top-down view",
+      "focus": [
+        [
+          0.42,
+          0.52
+        ],
+        [
+          0.62,
+          0.45
+        ]
+      ]
+    },
+    {
+      "id": "foil",
+      "seed": 7207,
+      "prompt": "three identical long low horizontal white dispenser boxes stacked on a light wooden countertop, one holding aluminum foil, one holding brown parchment baking paper, one holding clear cling wrap, matching set, front view, bright clean kitchen",
+      "focus": [
+        [
+          0.5,
+          0.4
+        ],
+        [
+          0.5,
+          0.56
+        ]
+      ]
+    },
+    {
+      "id": "big_roll",
+      "seed": 7208,
+      "prompt": "a huge wide commercial catering roll of clear cling wrap, about 45 cm wide, lying on a stainless steel countertop next to a smaller 30 cm long white household cling wrap dispenser box, the big roll clearly longer than the box, size comparison, bright kitchen",
+      "focus": [
+        [
+          0.38,
+          0.6
+        ],
+        [
+          0.8,
+          0.6
+        ]
+      ]
+    }
+  ],
+  "shot_plan": [
+    {
+      "match": "랩 뜯다",
+      "visuals": [
+        "tangled",
+        "full"
+      ]
+    },
+    {
+      "match": "쓱 밀면",
+      "visuals": [
+        "full",
+        "blade"
+      ]
+    },
+    {
+      "match": "자석이라",
+      "visuals": [
+        "magnet_back",
+        "fridge",
+        "drawer"
+      ]
+    },
+    {
+      "match": "종이호일",
+      "visuals": [
+        "foil",
+        "full"
+      ]
+    },
+    {
+      "match": "업소용",
+      "visuals": [
+        "big_roll",
+        "blade"
+      ]
+    },
+    {
+      "match": "살림은",
+      "visuals": [
+        "fridge",
+        "drawer"
+      ]
+    },
+    {
+      "match": "설명란",
+      "visuals": [
+        "full",
+        "fridge"
+      ]
+    }
+  ],
+  "cover_visual": "fridge"
+}

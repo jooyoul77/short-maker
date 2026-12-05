@@ -28,7 +28,7 @@ DEFAULTS = {"enabled": False, "kind": "whoosh", "gain_db": -13.0, "lead": 0.12,
             "hook": True, "transitions": True, "max_transitions": 2, "numbers": True, "cta": True,
             "before_after": True, "ba_kind": "snap",
             "max_events": 6, "min_gap": 1.2, "transition_gap": 3.0, "vad": True,
-            "gains": {"whoosh": -13.0, "pop": -14.0, "ding": -13.0, "snap": -13.0}}
+            "gains": {"whoosh": -13.0, "pop": -14.0, "ding": -13.0, "snap": -13.0, "kitchen_snap": -13.0}}
 
 # 합성 레시피 (lavfi). 전부 0.6초 이하로 짧고 깔끔하게.
 RECIPES = {
@@ -42,7 +42,7 @@ RECIPES = {
     "snap": ("aevalsrc='0.8*sin(2*PI*1800*t)*exp(-90*t)+0.6*sin(2*PI*240*t)*exp(-45*t)':s=48000:d=0.09,"
              "afade=t=in:st=0:d=0.002,alimiter=limit=0.9"),
 }
-LENGTH = {"whoosh": 0.25, "pop": 0.12, "ding": 0.35, "snap": 0.09, "alert_low": 0.2,
+LENGTH = {"whoosh": 0.25, "pop": 0.12, "ding": 0.35, "snap": 0.09, "kitchen_snap": 0.18, "alert_low": 0.2,
           "spray": 0.45, "wipe": 0.5, "boil": 1.2, "chop": 0.15}
 # (Phase 37) 주문서 sfx_profile: 제품 실사용 소리. 훅 진입 pop 대신 + 시연(before_after 전환·시연 씬 시작)에 깐다.
 PROFILES = ("spray", "wipe", "boil", "chop")

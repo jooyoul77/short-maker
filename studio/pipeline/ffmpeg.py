@@ -145,7 +145,12 @@ def segment_args(clip: dict, out_rel: str, w: int, h: int, fps: int,
         mv, a = str(kb.get("move") or "zoom_in"), float(kb.get("pan", 0.05))
         sgn = {"pan_left": -1, "pan_right": 1, "pan_up": -1, "pan_down": 1}.get(mv, 0)
         off = f"{sgn}*{_f(a)}*({p}-0.5)"
-        if mv in ("pan_left", "pan_right"):
+        if "fx" in kb or "fy" in kb:
+            # Phase 72 포커스 이동: 사진 안 디테일(칼날·자석 뒷면 등) 중심 (fx, fy ∈ 0~1) 으로 크롭해 다가간다
+            fx, fy = float(kb.get("fx", 0.5)), float(kb.get("fy", 0.5))
+            cx = f"max(0,min(iw-iw/zoom,iw*{_f(fx)}-iw/zoom/2))"
+            cy = f"max(0,min(ih-ih/zoom,ih*{_f(fy)}-ih/zoom/2))"
+        elif mv in ("pan_left", "pan_right"):
             cx = f"max(0,min(iw-iw/zoom,{cx}+iw*{off}))"
         elif mv in ("pan_up", "pan_down"):
             cy = f"max(0,min(ih-ih/zoom,{cy}+ih*{off}))"

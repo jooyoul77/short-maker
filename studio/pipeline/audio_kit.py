@@ -208,10 +208,25 @@ def sfx_chop() -> np.ndarray:
     return fades(normalize(stereo(thump + 0.6 * click + wood)), 0.001, 0.02)
 
 
+def sfx_kitchen_snap() -> np.ndarray:
+    """(Phase 72) 주방 '스윽-착' 0.18s: 플라스틱 슬라이드 마찰(짧은 노이즈 스윕) + 자석이 붙는 단단한 클릭.
+    실사진 포커스 컷 전환용 — snap 보다 살짝 길고 부드러워 쿠팡 제품 쇼츠 리듬에 맞는다."""
+    t = _t(0.18)
+    u = t / t[-1]
+    slide = onepole_lp(onepole_hp(_rng(61).standard_normal(len(t)), 1800 + 2200 * u), 6500)
+    slide *= np.where(t < 0.11, np.sin(np.pi * np.clip(t / 0.11, 0, 1)) ** 1.5, 0.0) * 0.45
+    tc = np.clip(t - 0.105, 0, None)
+    on = (t >= 0.105).astype(float)
+    click = onepole_hp(_rng(62).standard_normal(len(t)), 3200) * np.exp(-tc / 0.002) * on
+    body = (np.sin(2 * np.pi * 1450 * tc) * np.exp(-70 * tc) * 0.55
+            + np.sin(2 * np.pi * 260 * tc) * np.exp(-45 * tc) * 0.5) * on
+    return fades(normalize(stereo(slide + 0.8 * click + body, pan=-0.35 + 0.5 * u)), 0.002, 0.02)
+
+
 SFX = {"whoosh": sfx_whoosh, "pop": sfx_pop, "ding": sfx_ding, "alert_low": sfx_alert_low,
-       "spray": sfx_spray, "wipe": sfx_wipe, "boil": sfx_boil, "chop": sfx_chop}
+       "spray": sfx_spray, "wipe": sfx_wipe, "boil": sfx_boil, "chop": sfx_chop, "kitchen_snap": sfx_kitchen_snap}
 LENGTH = {"whoosh": 0.25, "pop": 0.12, "ding": 0.35, "alert_low": 0.2,
-          "spray": 0.45, "wipe": 0.5, "boil": 1.2, "chop": 0.15}
+          "spray": 0.45, "wipe": 0.5, "boil": 1.2, "chop": 0.15, "kitchen_snap": 0.18}
 PROFILES = ("spray", "wipe", "boil", "chop")          # product_short 주문서 sfx_profile (+ "none")
 
 

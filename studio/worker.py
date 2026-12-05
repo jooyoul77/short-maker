@@ -660,6 +660,36 @@ def quality_gate_ok(q: Path, name: str, order: dict, fh, pg=None, proc: Path | N
     return False
 
 
+def use_focus_short(order: dict) -> bool:
+    """(Phase 72) 제품 쇼츠 + real_photo_mode(가드 기본 true) → focus_short. "pipeline": "classic" 이면 예전 Runner."""
+    from studio import guards
+    return (bool(order.get("real_photo_mode")) and guards.is_product(order)
+            and str(order.get("pipeline") or "focus_short") == "focus_short")
+
+
+def run_focus_short(q: Path, order: dict, fh, pg) -> dict:
+    """실사진(없으면 FLUX.2 klein 무인물 정지컷) 포커스 이동 + Qwen3-TTS 소희 + kinetic_subs + kitchen_snap.
+    AI 동영상(I2V)·RIFE 를 쓰지 않는다. 결과는 output/focus_short/<이름>/out → process() 가 rendered\\ 로 복사."""
+    from studio.pipeline import focus_short
+    o = dict(order)
+    if not o.get("narration"):
+        sj = ROOT / "kits" / o["kit"] / "script.json"
+        if sj.exists():
+            o["narration"] = json.loads(sj.read_text(encoding="utf-8")).get("narration")
+    if not o.get("narration"):
+        raise ValueError("focus_short 제품 쇼츠에는 narration(대본)이 필요합니다.")
+    name = o["output_name"]
+    out = focus_short.OUT_ROOT / name / "out"
+    log("[focus_short] 실사진·정지컷 포커스 이동 + 소희 음성 + 동적 자막 (AI 동영상 생성 안 함)", fh)
+    pg.update(20, "정지컷·음성·자막·렌더(focus_short)")
+    rep = focus_short.build(o, out, upload=False, bases=[q, q / "orders", q / "reference"],
+                            video_name=f"{name}_final.mp4")
+    files = {"final": (out / rep["outputs"]["video"], f"{name}_final.mp4"),
+             "cover": (out / rep["outputs"]["cover"], f"{name}_cover.png"),
+             "report": (out / rep["outputs"]["report"], f"{name}_report.json")}
+    return {k: (str(src), dst) for k, (src, dst) in files.items() if src.exists()}
+
+
 def process(q: Path, order_file: Path, fh) -> bool:
     name = order_file.stem
     proc = q / "processing" / order_file.name
@@ -678,7 +708,10 @@ def process(q: Path, order_file: Path, fh) -> bool:
             log(f"[경고] {w}", fh)
         if not quality_gate_ok(q, name, order, fh, pg, proc):   # Phase 70: 렌더링 전 1차 필터
             return False
-        res = Runner(order, fh, pg).run()
+        if use_focus_short(order):   # Phase 72: 제품 쇼츠 기본 = 실사진 포커스 이동 + 소희 음성 + 동적 자막
+            res = run_focus_short(q, order, fh, pg)
+        else:
+            res = Runner(order, fh, pg).run()
         pg.update(95, "결과 업로드")
         outdir = q / "rendered"
         for k, (src, dst) in res.items():

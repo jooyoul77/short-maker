@@ -99,10 +99,26 @@
   상대 경로는 `shorts-queue\` → `orders\` → `reference\` → 저장소 → `kits\<kit>\` 순으로 찾는다. 배경 `"real_photo_fit": "blur"`(기본)|`"white"`.
 - 동작: FLUX/z_image 가상 제품 생성·Wan/LTX I2V·RIFE 를 **건너뛰고**, 사진을 9:16(1080×1920)에 **자르지 않고** 맞춘다
   (같은 사진을 흐리게·어둡게 깐 배경 + 화면 위쪽 44% 중심에 원본, 아래 자막 띠 비움).
-- 컷 템포: `ai_gateway/presets/coupang_rhythm.json` (쿠팡 인기 쇼츠 3편 실측). **첫 훅 컷 1.5~2.0초 · 본문 1.2~2.2초**,
+- 컷 템포: `ai_gateway/presets/coupang_rhythm.json` (쿠팡 인기 쇼츠 3편 실측). **첫 훅 컷 0.9~1.2초 · 본문 1.2~1.6초**(Phase 72),
   컷 경계는 범위 안의 **자막 시작 시각**을 우선 골라 자막과 화면이 같이 바뀐다. 컷마다 사진을 돌려 쓰고(연속 같은 사진 금지)
-  Ken Burns 를 `줌인 → 왼쪽 패닝 → 줌아웃 → 오른쪽 패닝 → 위 패닝` 순으로 교차(줌 1.00→1.08, 패닝 5%, smoothstep).
-- 효과음: 컷 전환 **2번에 1번** `snap`, 화면 컷과 정확히 맞춤 — §7 의 최대 6회·1.2초 간격 규칙은 그대로.
+  카메라 포커스를 `줌인 → 왼쪽 패닝 → 디테일 포커스 → 줌아웃 → 오른쪽 패닝 → 디테일 포커스` 순으로 바꾼다
+  (줌 1.00→1.08, 패닝 5%, 디테일 포커스 = 사진 안 한 점(칼날·자석 등)으로 1.35→1.45배 크롭, smoothstep).
+- 효과음: 컷 전환 **2번에 1번** `kitchen_snap`(스윽-착 0.18초), 화면 컷과 정확히 맞춤 — §7 의 1.2초 간격 규칙은 그대로.
+
+### 6-3. 제품 쇼츠 기본 파이프라인 — 실사진 포커스 이동 + 음성·자막 (Phase 72)
+
+- **쿠팡 제품 쇼츠는 AI 동영상(Wan 2.2·LTX I2V)·RIFE 를 만들지 않는다.** 손 겹침·제품 이질감이 사라진다.
+  `template: product_short`/제품 장르 주문은 가드가 `real_photo_mode: true` 를 기본으로 넣고, 워커가 `studio/pipeline/focus_short.py` 로 만든다
+  (예전 I2V 방식은 `"real_photo_mode": false` 또는 `"pipeline": "classic"`).
+- 그림: ① 실제 상품 사진(`reference_images`, `{"id","path|url","focus":[[x,y]]}`) 우선 → ② 모자란 장면만 `stills`
+  (FLUX.2 klein 4B · 50mm·f/8 · **사람·손 절대 없음** — 손 단어가 있으면 1차 필터가 막고 생성도 안 함). stills 가 없으면 `product_en` 으로 기본 4장.
+  `shot_plan: [{"match": "문장 일부", "visuals": ["id", ...]}]` 로 문장마다 보여 줄 장면(전체 → 칼날 → 자석 뒷면 → 냉장고 부착 …)을 정한다.
+- 음성: Qwen3-TTS **소희**(`speak`) → 앞뒤 무음 정리 + `voice_tempo`(기본 1.0) → 아나운서 방송 EQ 마스터링(-14 LUFS). 최종 믹스도 -14 LUFS.
+- 자막: `ai_gateway/kinetic_subs.py`(faster-whisper 단어 시간) 큼직한 중앙 강조 자막 96px·한 줄 10자·MarginV 640(y≈1100~1280),
+  말하는 어절만 옐로 팝업. 훅 문구(`hook_text`)는 §3 대로 위쪽 노란 글자 1.8초.
+- 결과: `{이름}.mp4`(1080×1920·30fps)·`{이름}_cover.png`·`{이름}_report.json`(이미지 출처 실사/정지컷·평균 컷·총 길이·LUFS·1차 필터).
+  단독 실행 `studio\.venv\Scripts\python.exe -m studio.pipeline.focus_short 주문서.json [--reuse] [--no-upload]` → `rendered\` + 드라이브.
+  예시 주문서 `docs/orders/wrap_cutter_v1_real.json`.
 - 리듬 다시 뽑기: `studio\.venv\Scripts\python.exe tools\coupang_rhythm.py --extract --verify --publish`
   (yt-dlp + PySceneDetect, 받기 실패 영상은 건너뜀, 결과 `coupang_rhythm_report.json`). 레퍼런스는 **리듬만** 쓴다.
 - 코드: `studio/pipeline/real_photo.py` (`apply_order`, `plan_scene`, `expand`), 렌더 `ffmpeg.segment_args`(`kb`), 효과음 `sfx.plan`.
@@ -116,7 +132,7 @@
 | 가격·숫자 배지 등장 | `ding` — 배지 수만큼(최대 2) | -13 dB |
 | CTA 배지 등장 | `pop` | -14 dB |
 | 비포 → 애프터 컷 전환 (Phase 24) | `snap` — before→after 마다 | -13 dB |
-| 실사진 컷 전환 (Phase 66) | `snap` — 컷 전환 2번에 1번 (§6-2) | -13 dB |
+| 실사진 컷 전환 (Phase 66→72) | `kitchen_snap`(스윽-착 0.18초) — 컷 전환 2번에 1번 (§6-2·6-3) | -13 dB |
 | 실사용 효과음 `sfx_profile` (Phase 37) | `spray`(칙)·`wipe`(쓱)·`boil`(보글)·`chop`(탁) — 훅 `pop` 과 비포애프터 `snap` 을 이 소리로 바꾸고, 비포애프터 컷이 없으면 시연 씬(beat `solution`/`demo`, 없으면 2번째 씬) 시작에 1회 | -13 dB |
 
 - **매 컷마다 넣지 않는다.** 영상당 최대 6회, 효과음끼리 최소 1.2초 간격.

@@ -208,8 +208,10 @@ def find_hand_prompts(order: dict) -> list[str]:
 
 def check_hands(order: dict) -> list[str]:
     if order.get("real_photo_mode"):
-        return []
-    hits = find_hand_prompts(order)
+        # 실제 사진은 손이 있어도 된다. 단 부족한 장면을 채우는 FLUX 정지컷(stills, Phase 72)은 무인물이어야 한다
+        hits = find_hand_prompts({"stills": order.get("stills") or []})
+    else:
+        hits = find_hand_prompts(order)
     if not hits:
         return []
     return [f"[손] AI 손 생성 프롬프트 금지 — {', '.join(hits[:3])}"

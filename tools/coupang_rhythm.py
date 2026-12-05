@@ -34,6 +34,8 @@ PRESET = ROOT / "ai_gateway" / "presets" / "coupang_rhythm.json"
 REPORT = OUT / "coupang_rhythm_report.json"
 BINS = [0.0, 0.8, 1.2, 1.6, 2.2, 3.0, 1e9]
 BIN_LABELS = ["<0.8", "0.8-1.2", "1.2-1.6", "1.6-2.2", "2.2-3.0", ">=3.0"]
+HOOK_RANGE = (0.9, 1.2)    # Phase 72: 첫 컷
+BODY_RANGE = (1.2, 1.6)    # Phase 72: 본문 컷
 
 
 # --------------------------------------------------------------------------- 1) 다운로드
@@ -93,14 +95,14 @@ def build_template(per: list[dict]) -> dict:
     hook_med = float(np.median(firsts)) if firsts else 1.8
     hist = np.histogram(allc, bins=BINS)[0].tolist() if allc else [0] * len(BIN_LABELS)
     tot = max(1, sum(hist))
-    # 레퍼런스는 실영상(손·동작)이라 훅 0.6~1.2초로 매우 빠르다. 실제 '정지 사진'은 읽을 시간이 필요하므로
-    # 범위는 지시서 기준(훅 1.5~2.0·본문 1.2~2.2)으로 고정하고, 실측값으로 그 안의 목표 템포만 빠른 쪽으로 당긴다.
+    # 레퍼런스는 실영상(손·동작)이라 훅 0.6~1.2초로 매우 빠르다. 정지 사진은 읽을 시간이 조금 필요하므로
+    # 범위는 Phase 72(작업 지시서 #66) 기준(첫 컷 0.9~1.2·본문 1.2~1.6)으로 고정하고, 실측값으로 그 안의 목표만 당긴다.
     return {
-        "hook_cut_sec": [1.5, 2.0],
-        "hook_cut_target_sec": round(clamp(hook_med + 0.8, 1.5, 2.0), 2),
-        "body_cut_sec": [1.2, 2.2],
-        "body_cut_target_sec": round(clamp(p50 + 0.2, 1.3, 1.9), 2),
-        "photo_tempo_note": "실측(실영상) 컷 + 약 0.2~0.8초 = 정지 사진 가독 보정",
+        "hook_cut_sec": list(HOOK_RANGE),
+        "hook_cut_target_sec": round(clamp(hook_med + 0.3, *HOOK_RANGE), 2),
+        "body_cut_sec": list(BODY_RANGE),
+        "body_cut_target_sec": round(clamp(p50 + 0.3, *BODY_RANGE), 2),
+        "photo_tempo_note": "Phase 72: 실측(실영상) 컷 + 약 0.3초 = 정지 사진 가독 보정 (첫 컷 0.9~1.2·본문 1.2~1.6초)",
         "hook_transitions_target": int(round(float(np.median(hooks)))) if hooks else 2,
         "measured": {"videos": len(per), "cuts": len(allc), "avg_cut_sec": _r(np.mean(allc)) if allc else None,
                      "median_cut_sec": _r(np.median(allc)) if allc else None,
@@ -110,8 +112,8 @@ def build_template(per: list[dict]) -> dict:
     }
 
 
-DEFAULT_TEMPLATE = {"hook_cut_sec": [1.5, 2.0], "hook_cut_target_sec": 1.75, "body_cut_sec": [1.2, 2.2], "body_cut_target_sec": 1.6,
-                    "hook_transitions_target": 2}
+DEFAULT_TEMPLATE = {"hook_cut_sec": list(HOOK_RANGE), "hook_cut_target_sec": 1.0, "body_cut_sec": list(BODY_RANGE),
+                    "body_cut_target_sec": 1.4, "hook_transitions_target": 2}
 
 
 def extract() -> dict:
@@ -131,16 +133,16 @@ def extract() -> dict:
               f"3초 안 전환 {s['hook_cuts_under_3s']} · {s['detector']}", flush=True)
     tpl = build_template(per) if per else {**DEFAULT_TEMPLATE, "measured": None}
     preset = {
-        "schema": "coupang_rhythm_v1", "phase": 66,
+        "schema": "coupang_rhythm_v1", "phase": 72,
         "updated_at": datetime.now().isoformat(timespec="seconds"),
-        "note": "쿠팡 인기 쇼츠 컷 리듬(내용이 아니라 컷 길이만). product_short real_photo_mode 의 컷 템포 기준.",
+        "note": "쿠팡 인기 쇼츠 컷 리듬(내용이 아니라 컷 길이만). product_short real_photo_mode(실사진 포커스 이동) 의 컷 템포 기준.",
         "sources": [{"url": p["url"], "duration_sec": p["duration_sec"], "total_cuts": p["total_cuts"],
                      "avg_cut_sec": p["avg_cut_sec"], "hook_cuts_under_3s": p["hook_cuts_under_3s"]} for p in per],
         "skipped": skipped,
         **tpl,
-        "motion": {"zoom_range": [1.0, 1.08], "pan_px_ratio": 0.05,
-                   "cycle": ["zoom_in", "pan_left", "zoom_out", "pan_right", "pan_up", "zoom_in"]},
-        "sfx": {"kind": "snap", "every_n_cuts": 2},
+        "motion": {"zoom_range": [1.0, 1.08], "pan_px_ratio": 0.05, "focus_zoom": [1.35, 1.45],
+                   "cycle": ["zoom_in", "pan_left", "focus_detail", "zoom_out", "pan_right", "focus_detail"]},
+        "sfx": {"kind": "kitchen_snap", "every_n_cuts": 2},
         "caption_snap_sec": 0.35,
     }
     PRESET.write_text(json.dumps(preset, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

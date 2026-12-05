@@ -1,0 +1,81 @@
+"""Phase 72 (작업 지시서 #66): 제품 쇼츠 실사진 포커스 이동 파이프라인 — 네트워크·GPU 불필요."""
+from __future__ import annotations
+
+import json
+
+from studio import guards
+from studio.core.paths import ROOT
+from studio.pipeline import audio_kit
+from studio.pipeline import ffmpeg as ff
+from studio.pipeline import focus_short as fs
+from studio.pipeline import real_photo as rp
+
+ORDER = ROOT / "docs" / "orders" / "wrap_cutter_v1_real.json"
+
+
+def test_product_default_real_photo_mode():
+    o = guards.apply_order_guards({"kit": "x", "template": "product_short", "narration": "랩 3초 만에 엉켰죠?"})
+    assert o["real_photo_mode"] is True
+    o = guards.apply_order_guards({"kit": "x", "template": "product_short", "real_photo_mode": False})
+    assert o["real_photo_mode"] is False
+    o = guards.apply_order_guards({"kit": "x", "narration": "안녕하세요"})
+    assert "real_photo_mode" not in o
+
+
+def test_worker_routes_product_to_focus_short():
+    from studio.worker import use_focus_short
+    assert use_focus_short({"template": "product_short", "real_photo_mode": True})
+    assert not use_focus_short({"template": "product_short", "real_photo_mode": True, "pipeline": "classic"})
+    assert not use_focus_short({"template": "product_short", "real_photo_mode": False})
+
+
+def test_wrap_cutter_order_passes_gate_and_has_no_hands():
+    from ai_gateway.quality_gate import check_shorts_order
+    o = json.loads(ORDER.read_text(encoding="utf-8"))
+    r = check_shorts_order(o)
+    assert r["passes"], r["reasons"]
+    bad = {**o, "stills": [{"id": "a", "prompt": "hands holding the box"}]}
+    assert any("[손]" in x for x in check_shorts_order(bad)["reasons"])
+
+
+def test_plan_cuts_rhythm():
+    rh = rp.load_rhythm()
+    cuts = fs.plan_cuts(26.0, [3.1, 5.0, 8.2, 12.0], rh)
+    assert abs(sum(cuts) - 26.0) < 1 / 30 + 1e-6
+    assert 0.9 <= cuts[0] <= 1.2
+    assert 1.2 <= sum(cuts[1:]) / (len(cuts) - 1) <= 1.6
+    assert max(cuts) <= 1.6 + 0.3
+
+
+def test_assign_shots_follows_plan_and_avoids_repeats(tmp_path):
+    rh = rp.load_rhythm()
+    vis = {k: {"id": k, "path": tmp_path / f"{k}.png", "source": "flux_still", "focus": [[0.4, 0.5]]}
+           for k in ("a", "b", "c")}
+    order = {"shot_plan": [{"match": "첫", "visuals": ["a", "b"]}, {"match": "둘", "visuals": ["c"]}]}
+    cuts = fs.plan_cuts(8.0, [], rh)
+    spans = [(0.0, 4.0, "첫 문장"), (4.0, 8.0, "둘째 문장")]
+    shots = fs.assign_shots(cuts, spans, order, vis, rh)
+    assert shots[0]["visual"] in ("a", "b") and shots[0]["move"] == "zoom_in"
+    assert all(x["visual"] != y["visual"] for x, y in zip(shots, shots[1:]))
+    assert any(s["move"] == "focus_detail" and "fx" in s["kb"] for s in shots)
+
+
+def test_focus_detail_kb_filter():
+    clip = {"id": "c001", "kind": "still", "src": "x.png", "in": 0.0, "out": 1.4,
+            "kb": {"move": "focus_detail", "z0": 1.35, "z1": 1.45, "fx": 0.4, "fy": 0.47}}
+    args, _ = ff.segment_args(clip, "o.mp4", 1080, 1920, 30)
+    fc = args[args.index("-filter_complex") + 1]
+    assert "iw*0.4-iw/zoom/2" in fc and "ih*0.47-ih/zoom/2" in fc
+
+
+def test_kitchen_snap_and_events():
+    x = audio_kit.sfx_kitchen_snap()
+    assert x.shape[1] == 2 and abs(x.shape[0] / audio_kit.SR - 0.18) < 0.01
+    shots = [{"start": round(i * 1.3, 3)} for i in range(12)]
+    t = fs.sfx_events(shots, "kitchen_snap", 2, 15.6)
+    assert t and all(b - a >= 1.2 for a, b in zip(t, t[1:]))
+
+
+def test_default_stills_strip_hands():
+    st = fs.default_stills({"product_en": "first-person close-up of hands using a sleek white wrap cutter, kitchen"})
+    assert st and all("hand" not in s["prompt"].lower() for s in st)

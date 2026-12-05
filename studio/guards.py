@@ -148,6 +148,12 @@ def apply_order_guards(o: dict) -> dict:
         else:
             o["chain_last_frame"] = False
             warns.append(CHAIN_WARN)
+    if is_product(o, genre) and "real_photo_mode" not in o:
+        # Phase 72(작업 지시서 #66): 제품 쇼츠 기본 = 실사진/무인물 정지컷 포커스 이동 + 소희 음성 + 동적 자막
+        # (AI 동영상 I2V 생성 안 함). 예전 I2V 파이프라인은 주문서에 "real_photo_mode": false 를 적을 때만.
+        o["real_photo_mode"] = True
+        warns.append("제품 쇼츠 기본값: real_photo_mode=true (실사진·정지컷 포커스 이동, AI 동영상 생성 안 함). "
+                     "예전 I2V 방식은 \"real_photo_mode\": false")
     cands = o.get("title_candidates")
     if isinstance(cands, list) and cands and not o.get("title"):   # Phase 23: 제목 후보 3개 -> 최적 1개
         best, scored = pick_title([str(c) for c in cands])

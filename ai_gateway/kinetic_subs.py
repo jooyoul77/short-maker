@@ -68,13 +68,24 @@ def load_whisper(model_size: str = "small", device: str = "auto"):
     raise RuntimeError(f"faster-whisper 로드 실패: {last}")
 
 
+def _load_16k(audio: str | Path):
+    """ffmpeg 로 16kHz 모노 float32 배열. faster-whisper 내장 디코더(PyAV)는 av 버전에 따라
+    `open() got an unexpected keyword argument 'metadata_errors'` 로 깨져서 직접 디코딩한다 (Phase 72)."""
+    import numpy as np
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(audio), "-f", "f32le", "-ac", "1", "-ar", "16000", "-"],
+                       capture_output=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"오디오 디코딩 실패: {audio}: {r.stderr[-300:]!r}")
+    return np.frombuffer(r.stdout, dtype="<f4").copy()
+
+
 def transcribe_words(audio: str | Path, model_size: str = "small", device: str = "auto",
                      language: str = "ko", script: str | None = None, info: dict | None = None) -> list[dict]:
     """[{word, start, end, prob}] — 한국어 어절 단위. script 를 주면 align_to_script 로 글자 교정."""
     model, dev, ct = load_whisper(model_size, device)
     t0 = time.time()
     try:
-        segs, meta = model.transcribe(str(audio), language=language, word_timestamps=True,
+        segs, meta = model.transcribe(_load_16k(audio), language=language, word_timestamps=True,
                                       vad_filter=False, beam_size=5,
                                       initial_prompt=script)
         words = [{"word": w.word.strip(), "start": round(w.start, 3), "end": round(w.end, 3),
@@ -214,13 +225,14 @@ def ass_header(style: dict | None = None) -> str:
     )
 
 
-def build_events(words: list[dict], style: dict | None = None) -> list[dict]:
-    """줄마다, 그 줄의 어절 수만큼 이벤트를 만든다. 이벤트 k 에서 k번째 어절만 옐로+팝업."""
+def build_events(words: list[dict], style: dict | None = None, max_chars: float | None = None) -> list[dict]:
+    """줄마다, 그 줄의 어절 수만큼 이벤트를 만든다. 이벤트 k 에서 k번째 어절만 옐로+팝업.
+    max_chars: 큰 글씨(Phase 72 제품 쇼츠 96px → 10자)처럼 한 줄 글자 수를 바꿀 때."""
     s = {**STYLE, **(style or {})}
     pop = (f"\\fscx{s['pop_peak']}\\fscy{s['pop_peak']}"
            f"\\t(0,{s['pop_in_ms']},\\fscx{s['pop_peak']}\\fscy{s['pop_peak']})"
            f"\\t({s['pop_in_ms']},{s['pop_in_ms'] + s['pop_settle_ms']},\\fscx{s['pop_hold']}\\fscy{s['pop_hold']})")
-    lines = group_lines(words)
+    lines = group_lines(words, max_chars or MAX_LINE_CHARS)
     events = []
     for li, line in enumerate(lines):
         nxt_start = lines[li + 1][0]["start"] if li + 1 < len(lines) else line[-1]["end"] + 0.4
