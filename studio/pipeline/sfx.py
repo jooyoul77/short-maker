@@ -164,6 +164,11 @@ def plan(project: dict, ov_plan: dict | None = None, narration_wav: Path | None 
         for t in sw:
             ev.append({"kind": prof or st.get("ba_kind") or "snap", "t": round(max(0.0, t - 0.01), 3),
                        "why": "before_after", "prio": 1})
+    if st.get("real_photo", True):          # (Phase 66) 실사진 컷 전환: 2컷마다 짧은 snap (화면 컷과 정확히 맞춤)
+        from studio.pipeline import real_photo as rp
+        rk = rp.load_rhythm()["sfx"].get("kind") or "snap"
+        for t in rp.switch_times(project):
+            ev.append({"kind": rk, "t": round(max(0.0, t - 0.01), 3), "why": "real_photo", "prio": 2})
     if prof and not sw:                     # 비포애프터 컷이 없으면 시연 씬 시작에 실사용 소리 1회
         t = demo_time(project)
         if t is not None:
@@ -180,7 +185,7 @@ def plan(project: dict, ov_plan: dict | None = None, narration_wav: Path | None 
             ln = LENGTH.get(e["kind"], 0.4)
             if e["why"] == "number":
                 e["t"] = nudge(scores, hop, e["t"], 0.12, -0.25, 0.0, dur)
-            elif e["why"] not in ("hook", "before_after", "usage"):   # 훅·비포애프터·시연은 화면 컷과 맞춰야 한다
+            elif e["why"] not in ("hook", "before_after", "usage", "real_photo"):   # 훅·비포애프터·시연은 화면 컷과 맞춰야 한다
                 e["t"] = nudge(scores, hop, e["t"], ln * 0.6, -0.3, 0.15, dur)
 
     chosen: list[dict] = []

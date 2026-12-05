@@ -314,7 +314,12 @@ def cmd_image(a) -> int:
     from studio.pipeline import image
     from studio.pipeline import before_after as ba
     p0 = __import__("studio.core.project", fromlist=["x"]).load(a.kit)
+    from studio.pipeline import real_photo as rp
     ids = [a.scene] if a.scene else [s["id"] for s in p0["scenes"]]
+    rp_ids = {s["id"] for s in p0["scenes"] if rp.is_rp(s)}
+    if rp_ids & set(ids):   # Phase 66: 실제 상품 사진 씬은 AI 가상 제품을 그리지 않는다
+        print(f"[real_photo] 이미지 생성 건너뜀(실제 사진 씬): {', '.join(sorted(rp_ids & set(ids)))}", flush=True)
+        ids = [i for i in ids if i not in rp_ids]
     ba_ids = {s["id"] for s in p0["scenes"] if ba.is_ba(s)}
     try:
         from studio.pipeline import image_gate
@@ -339,7 +344,8 @@ def cmd_image(a) -> int:
 def _clip_ids(a, p0) -> list[str] | None:
     # Phase 24: before_after(물리 작동) 씬은 I2V 를 만들지 않는다 (렌더에서 비포->애프터 정지 컷으로 처리)
     from studio.pipeline import before_after as ba
-    skip = {s["id"] for s in p0["scenes"] if ba.is_ba(s)}
+    from studio.pipeline import real_photo as rp
+    skip = {s["id"] for s in p0["scenes"] if ba.is_ba(s) or rp.is_rp(s)}   # Phase 66: 실사진 씬도 I2V 안 함
     if getattr(a, "all_stills", False):  # 정지컷(still) 씬만 순차 I2V — "모든 씬 I2V 일괄 생성"
         ids = []
         for c in p0["clips"]:
@@ -348,7 +354,7 @@ def _clip_ids(a, p0) -> list[str] | None:
     else:
         ids = [a.scene] if a.scene else [s["id"] for s in p0["scenes"]]
     if skip & set(ids):
-        print(f"[before_after] I2V 건너뜀(비포->애프터 컷 씬): {', '.join(sorted(skip & set(ids)))}", flush=True)
+        print(f"[before_after/real_photo] I2V 건너뜀(비포->애프터·실사진 컷 씬):{', '.join(sorted(skip & set(ids)))}", flush=True)
     return [i for i in ids if i not in skip]
 
 

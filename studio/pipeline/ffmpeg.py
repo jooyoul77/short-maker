@@ -134,6 +134,25 @@ def segment_args(clip: dict, out_rel: str, w: int, h: int, fps: int,
             f"setsar=1,fps={fps},format=yuv420p")
     enc = ["-an", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-g", "60", "-pix_fmt", "yuv420p",
            "-frames:v", str(frames), out_rel]
+    if clip["kind"] == "still" and isinstance(clip.get("kb"), dict):
+        # Phase 66 실사진 모드: 컷마다 지정된 줌/패닝 (부드러운 smoothstep, 가장자리 밖으로 안 나가게 clamp)
+        n = max(frames - 1, 1)
+        kb = clip["kb"]
+        z0, z1 = float(kb.get("z0", 1.0)), float(kb.get("z1", 1.08))
+        p = f"(on/{n})*(on/{n})*(3-2*(on/{n}))"
+        z = f"{_f(z0)}+({_f(z1 - z0)})*{p}"
+        cx, cy = "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+        mv, a = str(kb.get("move") or "zoom_in"), float(kb.get("pan", 0.05))
+        sgn = {"pan_left": -1, "pan_right": 1, "pan_up": -1, "pan_down": 1}.get(mv, 0)
+        off = f"{sgn}*{_f(a)}*({p}-0.5)"
+        if mv in ("pan_left", "pan_right"):
+            cx = f"max(0,min(iw-iw/zoom,{cx}+iw*{off}))"
+        elif mv in ("pan_up", "pan_down"):
+            cy = f"max(0,min(ih-ih/zoom,{cy}+ih*{off}))"
+        kbf = (f"scale={w * 2}:{h * 2}:force_original_aspect_ratio=increase:flags=lanczos,crop={w * 2}:{h * 2},"
+               f"zoompan=z='{z}':x='{cx}':y='{cy}':d=1:s={w}x{h}:fps={fps},setsar=1,format=yuv420p")
+        return (["-loop", "1", "-framerate", str(fps), "-i", clip["src"],
+                 "-filter_complex", f"[0:v]{kbf}[v]", "-map", "[v]", *enc], warns)
     if clip["kind"] == "still":
         # Ken Burns: 2배로 키운 뒤 float 좌표 zoompan (정수 반올림 떨림 최소화). 클립 번호 홀짝으로 줌인/줌아웃 교대.
         n = max(frames, 1)

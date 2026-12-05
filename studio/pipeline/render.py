@@ -46,7 +46,8 @@ def clip_key(clip: dict, meta: dict) -> str:
     mtime = src.stat().st_mtime_ns if src.exists() else 0
     raw = json.dumps([clip["src"], mtime, clip["kind"], clip["in"], clip["out"], clip.get("speed", 1.0),
                       clip.get("freeze_tail", 0.0), meta["width"], meta["height"], meta["fps"], clip.get("zoom", 1.0)]
-                     + ([True] if clip.get("reverse") else []))
+                     + ([True] if clip.get("reverse") else [])
+                     + ([clip["kb"]] if clip.get("kb") else []))
     return hashlib.sha1(raw.encode()).hexdigest()
 
 
@@ -156,6 +157,11 @@ def build(kit: str, log=print, progress=None) -> dict:
     if missing:
         log(f"  [before_after][경고] {', '.join(missing)}: before/after 이미지가 없어 기존 클립을 그대로 씁니다 "
             f"(image --kit {kit} --scene <id> 로 만드세요)")
+    # Phase 66: 실제 상품 사진 모드 — 쿠팡 리듬(훅 1.5~2.0s·본문 1.2~2.2s) 사진 컷 + Ken Burns 줌/패닝 (렌더용 사본만)
+    from studio.pipeline import real_photo as rp
+    project, rp_scenes, rp_switch = rp.expand(project)
+    if rp_scenes:
+        log(f"  [real_photo] {', '.join(rp_scenes)}: 실사진 컷 {len(rp_switch) + 1}개 (전환 {len(rp_switch)}회)")
     project, n_extra = timeline.tempo_expand(project, _src_len_cached())     # v4: 긴 클립을 컷으로 쪼갠 렌더용 사본
     if n_extra:
         _ts = timeline.tempo_settings(project)
@@ -249,7 +255,8 @@ def build(kit: str, log=print, progress=None) -> dict:
     ok = diff <= 0.05
     proj.record_report(kit, "build", secs, segments=len(names), rebuilt=rebuilt, reused=reused,
                        base_duration=round(base_len, 3), meta_duration=meta["duration"], ok=ok,
-                       before_after={"scenes": ba_scenes, "switches": ba_switch} if ba_scenes else None)
+                       before_after={"scenes": ba_scenes, "switches": ba_switch} if ba_scenes else None,
+                       real_photo={"scenes": rp_scenes, "switches": rp_switch} if rp_scenes else None)
     if not ok:
         raise RuntimeError(f"base.mp4 길이 {base_len:.3f}s 가 meta.duration {meta['duration']}s 와 "
                            f"{diff:.3f}s 다릅니다 (허용 0.05s).")

@@ -40,8 +40,13 @@ shorts-queue\\
     "title_candidates": ["제목1", "제목2", "제목3"],  # title 이 없을 때 숫자·혜택 점수로 1개 자동 선택
     # (Phase 24) 기계 작동·조리 변화·세척 결과 씬은 I2V 대신 비포->애프터 빠른 컷(0.7~0.9초 교차 + snap 효과음)
     "before_after": [{"match": "3초 만에 다져져요", "before": "(영문, 생략 가능)", "after": "(영문, 생략 가능)"},
-                     {"scene": "s05", "action_type": "mechanical"}]
+                     {"scene": "s05", "action_type": "mechanical"}],
+    # (Phase 66) 실제 쿠팡 상품 사진 모드: AI 제품 생성·I2V 대신 실제 사진 9:16 맞춤 + Ken Burns + 쿠팡 리듬 컷
+    "real_photo_mode": true,
+    "reference_images": ["kits/airfryer/photos/1.jpg", "https://...jpg", {"path": "2.jpg", "scenes": ["s03"]}],
+    "real_photo_fit": "blur"                # blur(흐린 배경, 기본) | white
   }
+  reference_images 상대 경로는 shorts-queue\\, shorts-queue\\orders\\, shorts-queue\\reference\\, 저장소, kits\\<kit>\\ 순으로 찾는다.
   가드: product_short/제품 장르 + chain_last_frame=true → 경고 후 자동 false. 대본에 '링크' → '고정댓글' 안내 경고.
 파이프라인: [init] → [image] → clip(정지컷 I2V) → interp(RIFE) → tts → align → build → render(+cover)
 클로드 브리지(--bridge, 기본 꺼짐): shorts-queue\\ 바로 아래에 새 claude_task_*.txt 가 생기면
@@ -512,12 +517,27 @@ class Runner:
                 if not new_kit and (o.get("image") or "none") == "none":
                     log("[주의] 기존 킷이라 이미지를 새로 만들지 않습니다. after 이미지가 없으면 비포->애프터 컷이 적용되지 않습니다 "
                         "(주문에 \"image\": \"all\" 을 넣으세요).", self.fh)
+        rp_all = False
+        if o.get("real_photo_mode"):   # Phase 66: 실제 상품 사진 + 줌/패닝 + 쿠팡 리듬 컷 (AI 제품 생성·I2V 건너뜀)
+            from studio.pipeline import real_photo as rp
+            if not o.get("reference_images"):
+                log("[경고] real_photo_mode 인데 reference_images 가 없어 기존(AI 생성) 방식으로 진행합니다.", self.fh)
+            else:
+                bases = [q, q / "orders", q / "reference"] if (q := find_queue(None)) else []
+                ids, rw = rp.apply_order(pj, o, base_dirs=bases)
+                for w in rw:
+                    log("[경고] " + w, self.fh)
+                if ids:
+                    changed.append("real_photo(" + ",".join(ids) + ")")
+                    rp_all = len(ids) == len(pj["scenes"])
         if changed:
             proj.save(self.kit, pj)
             log("주문 내보내기 옵션 적용: " + ", ".join(changed), self.fh)
 
-        # 3) GPU 단계
-        gpu = bool(o["gpu"])
+        # 3) GPU 단계 (실사진 모드로 모든 씬이 실제 사진이면 FLUX/z_image·I2V·RIFE 전부 건너뜀)
+        gpu = bool(o["gpu"]) and not rp_all
+        if rp_all:
+            log("[real_photo] 모든 씬이 실제 상품 사진 → 이미지 생성·I2V·RIFE 건너뜀", self.fh)
         if gpu:
             mode = o.get("image") or ("all" if new_kit else "none")
             if mode in ("all", "auto"):
