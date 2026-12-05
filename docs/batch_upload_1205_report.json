@@ -1,0 +1,34 @@
+{
+  "batch": "batch_upload_1205",
+  "work_order": "#70",
+  "date": "2026-12-05",
+  "channel": "뜨하하",
+  "visibility": "public",
+  "ok": true,
+  "uploads": [
+    {
+      "episode": "winter_gift_vol1_v1",
+      "title": "남자 겨울 선물 3만 원대, 실패 없는 4가지 #남자친구선물 #겨울선물",
+      "url": "https://youtube.com/shorts/nlUd-jV4Evk",
+      "status": "published",
+      "pinned_comment": true,
+      "coupang_links": [
+        "https://link.coupang.com/a/jdVGBlibAG",
+        "https://link.coupang.com/a/jdVD50M6EK",
+        "https://link.coupang.com/a/jdVFurCeLk",
+        "https://link.coupang.com/a/jdVzxcOgzA"
+      ],
+      "partners_disclosure": true
+    },
+    {
+      "episode": "wrap_cutter_v1_real",
+      "title": "랩 뜯다 3초 만에 엉켰죠? 자석 슬라이딩 랩 커터기 ✂️ #주방꿀템 #살림템",
+      "url": "https://youtube.com/shorts/huiDwKkvWOg",
+      "status": "published",
+      "pinned_comment": true,
+      "coupang_links": [],
+      "partners_disclosure": false,
+      "note": "wrap_cutter_v1_real_report.json·주문서·kits 에 쿠팡 링크가 없어 제품 요약 + 해시태그(#주방꿀템 #살림템 #랩커터기)만 넣음"
+    }
+  ]
+}
