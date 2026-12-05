@@ -59,6 +59,7 @@ class TextRequest:
     max_tokens: int = 1024
     json_mode: bool = False
     timeout_sec: float = 900
+    images: list = field(default_factory=list)   # Phase 67: 비전 입력 (이미지 경로, Ollama 멀티모달 — gemma4:12b)
 
     @classmethod
     def from_dict(cls, d: dict) -> "TextRequest":

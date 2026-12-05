@@ -5,8 +5,10 @@ tokens_per_sec = eval_count / eval_duration (Ollama 가 돌려주는 생성 토�
 """
 from __future__ import annotations
 
+import base64
 import json
 import urllib.request
+from pathlib import Path
 
 from .base import Stopwatch, TextRequest, TextResult, VramMonitor
 
@@ -40,7 +42,10 @@ class OllamaTextAdapter:
         name = model.get("ollama_name") or model["id"]
         res = TextResult(ok=False, model=model["id"], commercial_ok=bool(model.get("commercial_ok")),
                          license=model.get("license", "unknown"))
-        msgs = ([{"role": "system", "content": req.system}] if req.system else []) + [{"role": "user", "content": req.prompt}]
+        user = {"role": "user", "content": req.prompt}
+        if req.images:   # Phase 67: 비전 입력 — 경로를 base64 로 실어 보낸다
+            user["images"] = [base64.b64encode(Path(p).read_bytes()).decode("ascii") for p in req.images]
+        msgs = ([{"role": "system", "content": req.system}] if req.system else []) + [user]
         body = {"model": name, "messages": msgs, "stream": False, "think": False,
                 "options": {"temperature": req.temperature, "seed": int(req.seed), "num_predict": req.max_tokens,
                             "num_ctx": 8192}}
