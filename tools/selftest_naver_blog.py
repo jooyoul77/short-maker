@@ -69,6 +69,17 @@ images:
     check(r["title"] == "머리말 없는 제목" and r["body"].strip() == "본문", "# 제목 줄 → 제목")
     check(any("제목" in e for e in nb.validate_post({**r, "title": ""})), "빈 제목 잡아냄")
 
+    # Phase 65: 링크 카드 자리표시 + 카테고리 번호
+    lk = t / "lk.md"
+    lk.write_text("---\ntitle: 링크 글\ncategory_no: 11\n---\n소개\n{{link:https://link.coupang.com/a/abc}}\n끝",
+                  encoding="utf-8")
+    s = nb.load_post(lk)
+    check(s["category_no"] == "11", "category_no 머리말")
+    kinds = nb.build_blocks(s)
+    check(kinds == [("text", "소개"), ("link", "https://link.coupang.com/a/abc"), ("text", "끝")],
+          f"링크 카드 블록: {kinds}")
+    check(nb.validate_post(s) == [], "링크 원고 검증 통과")
+
     prof = t / "pb" / "chrome_profile"
     (prof / "Default" / "Network").mkdir(parents=True)
     (prof / "Local State").write_text("{}", encoding="utf-8")

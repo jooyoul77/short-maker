@@ -60,6 +60,7 @@ class PostError(Exception):
 # --------------------------------------------------------------------- 원고 파싱
 IMG_MD_RE = re.compile(r"^\s*!\[[^\]]*\]\(\s*<?([^)>]+?)>?\s*\)\s*$")
 IMG_PH_RE = re.compile(r"^\s*\{\{\s*img\s*:\s*(\d+)\s*\}\}\s*$")
+LINK_PH_RE = re.compile(r"^\s*\{\{\s*link\s*:\s*(https?://\S+?)\s*\}\}\s*$")   # Phase 65: 링크 카드
 
 
 def _split_list(v) -> list[str]:
@@ -99,7 +100,8 @@ def _parse_front_matter(text: str) -> tuple[dict, str]:
     return meta, rest[1:] if rest.startswith("\n") else rest
 
 
-KEY_ALIAS = {"제목": "title", "카테고리": "category", "본문": "body", "이미지": "images", "태그": "tags", "모드": "mode"}
+KEY_ALIAS = {"제목": "title", "카테고리": "category", "본문": "body", "이미지": "images", "태그": "tags", "모드": "mode",
+             "카테고리번호": "category_no"}
 
 
 def load_post(path: Path) -> dict:
@@ -129,6 +131,7 @@ def load_post(path: Path) -> dict:
         "images": _split_list(data.get("images")),
         "tags": [t.lstrip("#") for t in _split_list(data.get("tags"))],
         "mode": str(data.get("mode") or "").strip().lower(),
+        "category_no": str(data.get("category_no") or "").strip(),
         "base_dir": str(path.resolve().parent),
         "source": str(path),
     }
@@ -140,7 +143,7 @@ def resolve_image(p: str, base_dir: str) -> Path:
 
 
 def build_blocks(post: dict) -> list[tuple[str, str]]:
-    """본문 → [("text", 문단) | ("image", 절대경로)] 순서 목록."""
+    """본문 → [("text", 문단) | ("image", 절대경로) | ("link", URL)] 순서 목록."""
     blocks: list[tuple[str, str]] = []
     used: set[int] = set()
     buf: list[str] = []
@@ -155,7 +158,11 @@ def build_blocks(post: dict) -> list[tuple[str, str]]:
     for ln in post["body"].split("\n"):
         m = IMG_MD_RE.match(ln)
         ph = IMG_PH_RE.match(ln)
-        if m:
+        lk = LINK_PH_RE.match(ln)
+        if lk:
+            flush()
+            blocks.append(("link", lk.group(1)))
+        elif m:
             flush()
             blocks.append(("image", str(resolve_image(m.group(1), post["base_dir"]))))
         elif ph:
@@ -394,13 +401,61 @@ def type_text(page, text: str) -> None:
 
 
 def insert_image(page, fr, path: Path) -> None:
+    """사진 업로드. 실패하면 같은 폴더의 `{이름}_640{확장자}`(작은 GIF 등)로 한 번 더 시도."""
+    try:
+        _insert_image(page, fr, path)
+    except PostError:
+        alt = path.with_name(f"{path.stem}_640{path.suffix}")
+        if not alt.is_file():
+            raise
+        log(f"업로드 실패 → 작은 파일로 재시도: {alt.name}")
+        page.keyboard.press("Escape")
+        _insert_image(page, fr, alt)
+
+
+def insert_link(page, fr, url: str) -> bool:
+    """URL 을 붙여넣기(클립보드) → 스마트에디터가 링크 카드(oglink)를 만든다.
+    카드가 안 생겨도 붙여넣은 URL 은 클릭 가능한 링크로 남는다. 카드 생성 여부 반환."""
+    sel = ".se-component.se-oglink"
+    before = fr.locator(sel).count()
+    try:
+        page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin="https://blog.naver.com")
+    except Exception:
+        pass
+    page.evaluate("t => navigator.clipboard.writeText(t)", url)
+    page.keyboard.press("Control+V")
+    end = time.time() + 15
+    while time.time() < end:
+        if fr.locator(sel).count() > before:
+            page.wait_for_timeout(800)
+            go_end(page, fr)
+            return True
+        page.wait_for_timeout(500)
+    log(f"링크 카드 미생성 → URL 텍스트 링크로 남김: {url}")
+    page.keyboard.press("Enter")
+    return False
+
+
+def _insert_image(page, fr, path: Path) -> None:
     before = fr.locator(".se-component.se-image, .se-component.se-imageGroup").count()
-    btn = first_visible(fr, SEL["image_btn"], timeout=8.0)
-    if btn is None:
-        raise PostError("사진 버튼을 찾지 못함")
-    with page.expect_file_chooser(timeout=15000) as fc:
-        btn.click()
-    fc.value.set_files(str(path))
+    chooser = None
+    for attempt in range(4):   # GIF 처리 직후엔 사진 버튼이 잠시 반응하지 않는다 → 재시도
+        btn = first_visible(fr, SEL["image_btn"], timeout=8.0)
+        if btn is None:
+            raise PostError("사진 버튼을 찾지 못함")
+        try:
+            with page.expect_file_chooser(timeout=10000) as fc:
+                btn.click()
+            chooser = fc.value
+            break
+        except Exception:  # noqa: BLE001
+            log(f"사진 창이 안 열림 → 재시도 {attempt + 1}/3")
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(3000)
+            go_end(page, fr)
+    if chooser is None:
+        raise PostError(f"사진 선택 창이 열리지 않음: {path.name}")
+    chooser.set_files(str(path))
     end = time.time() + 90
     while time.time() < end:
         if fr.locator(".se-component.se-image, .se-component.se-imageGroup").count() > before:
@@ -409,8 +464,45 @@ def insert_image(page, fr, path: Path) -> None:
     else:
         raise PostError(f"이미지 업로드가 끝나지 않음: {path.name}")
     page.wait_for_timeout(1200)
-    # 이미지 뒤에 커서를 두기: 마지막 문단 끝 클릭 → 없으면 End
+    go_end(page, fr)
+
+
+def editor_layout(fr) -> list[str]:
+    """검수용: 본문 컴포넌트 순서 요약 ['text:첫 20자', 'image', 'oglink', ...]."""
+    try:
+        return fr.evaluate("""() => [...document.querySelectorAll('.se-component:not(.se-documentTitle)')].map(e => {
+            const k = (e.className.match(/se-component (se-[a-zA-Z]+)/) || [,'?'])[1].replace('se-', '');
+            return k === 'text' ? 'text:' + e.innerText.trim().slice(0, 20) : k; })""")
+    except Exception:
+        return []
+
+
+def go_end(page, fr) -> None:
+    """커서를 문서 맨 끝 문단 끝으로 (이미지·링크 카드 뒤 순서가 섞이지 않게)."""
+    for s in ("button.se-help-panel-close-button", ".se-sidebar-close-button", "button[class*='sidebar'][class*='close']"):
+        try:
+            b = fr.locator(s).first
+            if b.count() and b.is_visible():
+                b.click(timeout=1500)
+        except Exception:
+            pass
+    comps = fr.locator(".se-component:not(.se-documentTitle)")
+    last = comps.last if comps.count() else None
+    if last is None or "se-text" not in (last.get_attribute("class") or ""):
+        # 끝이 이미지·카드면 그 컴포넌트를 선택한 뒤 아래 화살표/Enter 로 새 문단을 만든다
+        if last is not None:
+            last.click()
+            page.keyboard.press("ArrowDown")
+            page.wait_for_timeout(300)
+        comps = fr.locator(".se-component:not(.se-documentTitle)")
+        last = comps.last
+    para = last.locator(".se-text-paragraph").last
+    if para.count():
+        para.scroll_into_view_if_needed()
+        para.click()
+    page.keyboard.press("Control+End")
     page.keyboard.press("End")
+    page.wait_for_timeout(200)
 
 
 def fill_post(page, fr, post: dict) -> int:
@@ -424,16 +516,19 @@ def fill_post(page, fr, post: dict) -> int:
         raise PostError("본문 칸을 찾지 못함")
     body.click()
     n_img = 0
+    post["_links"] = {"cards": 0, "text_only": 0}
     blocks = build_blocks(post)
     for i, (kind, val) in enumerate(blocks):
         if kind == "text":
             type_text(page, val)
             if i < len(blocks) - 1:
                 page.keyboard.press("Enter")
+        elif kind == "link":
+            ok = insert_link(page, fr, val)
+            post["_links"]["cards" if ok else "text_only"] += 1
         else:
-            insert_image(page, fr, Path(val))
+            insert_image(page, fr, Path(val))   # 끝나면 커서는 맨 끝 빈 문단
             n_img += 1
-            page.keyboard.press("Enter")
     return n_img
 
 
@@ -445,8 +540,9 @@ def save_draft(page, fr) -> None:
     page.wait_for_timeout(2500)
 
 
-def pick_category(fr, category: str) -> bool:
-    if not category:
+def pick_category(fr, category: str, category_no: str = "") -> bool:
+    """category_no(블로그 categoryNo)가 있으면 그 번호로, 없으면 이름으로 고른다."""
+    if not category and not category_no:
         return False
     dd = first_visible(fr, ["button[class*='selectbox_button']", "button[aria-label*='카테고리']",
                             "div[class*='option_category'] button"], timeout=4.0)
@@ -454,8 +550,12 @@ def pick_category(fr, category: str) -> bool:
         return False
     dd.click()
     time.sleep(0.6)
-    opt = first_visible(fr, [f"label:has-text('{category}')", f"span[class*='text']:text-is('{category}')",
-                             f"li:has-text('{category}')"], timeout=4.0)
+    sels = [f"[data-testid='categoryBtn_{category_no}'] + label",
+            f"label:has([data-testid='categoryItemText_{category_no}'])"] if category_no else []
+    if category:
+        sels += [f"label:has-text('{category}')", f"span[class*='text']:text-is('{category}')",
+                 f"li:has-text('{category}')"]
+    opt = first_visible(fr, sels, timeout=4.0)
     if opt is None:
         return False
     opt.click()
@@ -483,7 +583,8 @@ def publish(page, fr, post: dict) -> dict:
         raise PostError("발행 버튼을 찾지 못함")
     btn.click()
     page.wait_for_timeout(1500)
-    cat_ok = pick_category(fr, post["category"])
+    cat_ok = pick_category(fr, post["category"], post.get("category_no", ""))
+    opts = ensure_public_search(fr)
     n_tags = add_tags(page, fr, post["tags"])
     confirm = first_visible(fr, ["button[class*='confirm_btn']", "div[class*='layer_btn'] button:has-text('발행')",
                                  "div[class*='layer_popup'] button:has-text('발행')"], timeout=8.0)
@@ -497,7 +598,23 @@ def publish(page, fr, post: dict) -> dict:
         if re.search(r"(logNo=\d+|blog\.naver\.com/[^/]+/\d+)", page.url):
             url = page.url
             break
-    return {"category_set": cat_ok, "tags_added": n_tags, "url": url}
+    return {"category_set": cat_ok, "tags_added": n_tags, "url": url, **opts,
+            "links": post.get("_links")}
+
+
+def ensure_public_search(fr) -> dict:
+    """발행 레이어에서 전체공개·검색허용을 켠다."""
+    out = {}
+    for key, sel in (("open_public", "#open_public"), ("search_allowed", "#publish-option-search")):
+        try:
+            box = fr.locator(sel).first
+            if box.count() and not box.is_checked():
+                fr.locator(f"label[for='{sel[1:]}']").first.click()
+                time.sleep(0.3)
+            out[key] = bool(box.count() and box.is_checked())
+        except Exception:
+            out[key] = None
+    return out
 
 
 # --------------------------------------------------------------------- 리포트
@@ -561,6 +678,8 @@ def run_one(pw, profile: Path, post: dict | None, mode: str, headless: bool) -> 
                 rep["error"] = f"화면에서 못 찾은 요소: {missing}"
         else:
             rep["images_inserted"] = fill_post(page, fr, post)
+            rep["links"] = post.get("_links")
+            rep["layout"] = editor_layout(fr)
             if mode == "draft":
                 save_draft(page, fr)
                 rep["status"] = "draft_saved"
