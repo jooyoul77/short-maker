@@ -1,0 +1,44 @@
+# 제작 기준선 v1 (STANDARDS.md)
+
+> Phase 70 (작업 지시서 #63). 렌더링(이미지·영상 생성) **전에** 이 기준선을 자동 검사한다.
+> 어긋나면 `ai_gateway/quality_gate.py` 가 `FAIL` 로 막아 GPU 시간을 아낀다.
+> 색·자막·훅·배지 같은 디자인 규칙은 `BRAND_DESIGN_SYSTEM.md` 가 기준이고, 이 문서는 "만들기 전에 거르는 선" 이다.
+
+## 1. 쇼츠 컷 리듬
+- 첫 컷 **0.6~1.2초**, 평균 컷 **0.9~1.7초**.
+- 자동 차단: 예상 평균 컷 **> 1.8초** 또는 첫 컷 **> 1.5초**.
+- 예상 컷 길이 계산 순서
+  1. 주문서 `cut_durations`(초 목록) 또는 `cuts[].dur` 가 있으면 그대로 쓴다.
+  2. `real_photo_mode: true` 면 쿠팡 리듬 템플릿(`ai_gateway/presets/coupang_rhythm.json`, 훅 1.5초·본문 1.3초)으로 계산.
+  3. 없으면 내레이션 길이(공백 뺀 글자 ÷ 초당 7자) ÷ 컷 수(`cut_count` → `cuts` → 씬별 `cuts` → `scenes` 수 → 대본 줄 수). 첫 컷은 `first_cut_sec` → `hook_clip_max_sec` → 평균.
+
+## 2. 1편 = 1개념
+- 한 편에는 **비유 1개 + 상황 1개 + 예외 1개** 만 담는다.
+- 자동 차단: 제목·훅·대본·내레이션에서 **지표/주제가 2개 이상** 잡히면 FAIL
+  (볼린저밴드·RSI·MACD·거래량·이동평균선·스토캐스틱·일목균형표·OBV·CCI·ATR·VWAP·피보나치·PER·PBR,
+  또는 주문서 `indicators`·`concepts`·`topics`·`products` 목록 2개 이상).
+
+## 3. 손 클로즈업 AI 생성 절대 금지
+- AI 이미지·영상 프롬프트에 `hand`·`hands`·`finger(s)`·`palm`·`thumb`·`wrist`·`손가락`·`손바닥`·`손 클로즈업`·`손으로`·`손에 쥐/들`·`한 손`·`두 손` 이 들어가면 FAIL.
+- 검사 대상은 프롬프트 키(`*prompt*`·`*_en`·`visual`·`motion`·`shot` …)뿐이다. 대본·`negative*` 키·`no hands` 같은 부정문은 제외.
+- **예외**: `real_photo_mode: true`(실제 상품 사진) 는 손이 찍혀 있어도 통과. 손 동작이 필요하면 실사진 모드나 `before → after` 컷으로 바꾼다.
+
+## 4. 첫 3초 훅
+- 첫 3초 안에 **질문·숫자·장면** 중 하나가 있어야 한다.
+- 화면 훅 `hook_text` 는 0초부터 보이므로 전체를, 내레이션은 첫 문장의 앞 3초 분량(약 21자)만 본다.
+- 장면 훅은 `hook_scene`, 첫 씬 `mode: "before_after"`, 또는 첫 문장에 걸린 `before_after` 로 인정.
+
+## 5. 차트
+- Python 으로 그린 **1포인트 단순 차트만** 허용(동그라미·강조 1곳).
+- **지표 2개 이상 겹치기 금지** (예: 볼린저밴드 위에 RSI 겹치기 X). → 2번 규칙으로 함께 걸러진다.
+
+## 6. 블로그·블로거 원고
+- **200자 이내, 1인칭 메모체** ("써보니 ~더라고요" 처럼 내 경험 메모).
+- (현재 자동 차단 대상은 쇼츠 주문서뿐. 블로그 원고 검사는 다음 단계.)
+
+## 자동 필터 사용법
+- 코드: `from ai_gateway.quality_gate import check_shorts_order` → `{"passes", "reasons", "metrics"}`.
+- 명령줄: `python -m ai_gateway.quality_gate 주문서.json` (통과 0 / 차단 1).
+- 무인 워커(`studio/worker.py`): 주문서를 받으면 렌더링 전에 먼저 검사하고, 차단되면 렌더링 없이
+  `rendered/gate_rejected_<output_name>.json` 에 사유를 남기고 주문서를 `failed/` 로 옮긴다.
+- 시험 리포트: `tools\quality_gate_report.py [--publish] [주문서.json …]` → `quality_gate_report.json`.

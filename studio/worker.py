@@ -632,6 +632,34 @@ def copy_atomic(src: Path, dst: Path) -> None:
     os.replace(tmp, dst)
 
 
+def quality_gate_ok(q: Path, name: str, order: dict, fh, pg=None, proc: Path | None = None) -> bool:
+    """(Phase 70) STANDARDS.md 1차 필터. 통과면 True. 실패면 rendered/gate_rejected_<id>.json 을 남기고
+    주문서를 failed/ 로 옮긴 뒤 False (렌더링·GPU 를 쓰지 않는다)."""
+    from ai_gateway.quality_gate import check_shorts_order
+    r = check_shorts_order(order)
+    if r["passes"]:
+        log("[gate] 1차 필터 통과", fh)
+        return True
+    oid = str(order.get("output_name") or name)
+    rep = {"schema": "quality_gate_rejected_v1", "id": oid, "order_file": f"{name}.json",
+           "checked_at": now(), "passes": False, "reasons": r["reasons"], "metrics": r["metrics"],
+           "standards": "STANDARDS.md"}
+    out = q / "rendered" / f"gate_rejected_{oid}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
+    log(f"=== 1차 필터 차단: {name} → rendered\\{out.name} ===", fh)
+    for x in r["reasons"]:
+        log(f"  - {x}", fh)
+    if pg is not None:
+        pg.fail(f"1차 필터 차단: {r['reasons'][0]}")
+    if proc is not None:
+        try:
+            shutil.move(str(proc), str(q / "failed" / proc.name))
+        except OSError:
+            pass
+    return False
+
+
 def process(q: Path, order_file: Path, fh) -> bool:
     name = order_file.stem
     proc = q / "processing" / order_file.name
@@ -648,6 +676,8 @@ def process(q: Path, order_file: Path, fh) -> bool:
         order = validate_order(json.loads(proc.read_text(encoding="utf-8-sig")))
         for w in order.get("_warnings", []):
             log(f"[경고] {w}", fh)
+        if not quality_gate_ok(q, name, order, fh, pg, proc):   # Phase 70: 렌더링 전 1차 필터
+            return False
         res = Runner(order, fh, pg).run()
         pg.update(95, "결과 업로드")
         outdir = q / "rendered"
@@ -811,9 +841,10 @@ def run_git_queue(files: list[tuple[str, bytes]], drive_q: Path | None, fh, brid
             f = mirror / "orders" / name
             f.write_bytes(data)
             ok = process(mirror, f, fh)
-            if ok and drive_q is not None:
+            if drive_q is not None:
                 try:
-                    for rf in (mirror / "rendered").glob(f"{o['output_name']}_*"):
+                    pats = [f"{o['output_name']}_*"] if ok else [f"gate_rejected_{o['output_name']}.json"]
+                    for rf in (r for p in pats for r in (mirror / "rendered").glob(p)):
                         copy_atomic(rf, drive_q / "rendered" / rf.name)
                 except OSError as e:
                     log(f"[gitq] 드라이브 rendered 복사 실패(미러에는 있음): {e}", fh)
