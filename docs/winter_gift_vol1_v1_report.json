@@ -1,0 +1,543 @@
+{
+  "schema": "focus_short_report_v1",
+  "phase": 75,
+  "task": "작업 지시서 #69",
+  "id": "winter_gift_vol1_v1",
+  "title": "남자 겨울 선물 3만 원대, 실패 없는 4가지 #남자친구선물 #겨울선물",
+  "started_at": "2026-12-05 18:23:31",
+  "pipeline": "real_photo_mode(실사진·정지컷 포커스 이동) + Qwen3-TTS 소희 + 아나운서 마스터링 + kinetic_subs + kitchen_snap",
+  "ai_video_used": false,
+  "quality_gate": {
+    "passes": true,
+    "reasons": [],
+    "metrics": {
+      "cuts": {
+        "first": 1.0,
+        "avg": 1.37,
+        "count": 15,
+        "total": 20.14,
+        "method": "coupang_rhythm"
+      },
+      "concepts": [],
+      "hook": {
+        "question": true,
+        "number": true,
+        "scene": false,
+        "hook_text": "남자 선물 3만 원대?",
+        "first_3s_speech": "남자 겨울 선물, 3만 원대로 실패 안 하는 법 아세요"
+      },
+      "real_photo_mode": true
+    }
+  },
+  "warnings": [],
+  "external_clips": [
+    {
+      "id": "muffler_clip",
+      "origin": "dreamina_cashmere_muffler.mp4",
+      "source": "G:\\내 드라이브\\shorts-queue\\clips\\dreamina_cashmere_muffler.mp4",
+      "source_size": "832x1120",
+      "source_fps": "60/1",
+      "source_rotation": 270,
+      "source_duration_sec": 5.033,
+      "crop": {
+        "mode": "manual",
+        "w": 585,
+        "h": 1040,
+        "x": 85,
+        "y": 0
+      },
+      "crop_size": "585x1040",
+      "output_size": "1080x1920",
+      "duration": 5.033,
+      "watermark": {
+        "removed": true,
+        "overlapping_corners": [],
+        "overlap_pct": {
+          "top_left": 0.0,
+          "top_right": 0.0,
+          "bottom_left": 0.0,
+          "bottom_right": 0.0
+        },
+        "corner_zone": {
+          "top": {
+            "w_ratio": 0.1,
+            "h_ratio": 0.05
+          },
+          "bottom": {
+            "w_ratio": 0.25,
+            "h_ratio": 0.065
+          }
+        },
+        "kept_ratio": 0.653
+      },
+      "used_segments": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          1.0,
+          2.4
+        ],
+        [
+          2.4,
+          3.8
+        ]
+      ]
+    }
+  ],
+  "watermark_removed": true,
+  "outputs": {
+    "video": "winter_gift_vol1_v1.mp4",
+    "cover": "winter_gift_vol1_v1_cover.png",
+    "report": "winter_gift_vol1_v1_report.json"
+  },
+  "video": {
+    "width": 1080,
+    "height": 1920,
+    "fps": "30/1",
+    "duration_sec": 24.033
+  },
+  "total_duration_sec": 24.033,
+  "cuts": {
+    "count": 18,
+    "first_cut_sec": 1.0,
+    "avg_cut_sec": 1.335,
+    "min_cut_sec": 1.0,
+    "max_cut_sec": 1.567,
+    "rhythm": {
+      "hook_cut_sec": [
+        0.9,
+        1.2
+      ],
+      "body_cut_sec": [
+        1.2,
+        1.6
+      ],
+      "hook_cut_target_sec": 1.0,
+      "body_cut_target_sec": 1.4
+    },
+    "in_target": true
+  },
+  "image_sources": {
+    "summary": {
+      "real_photo_images": 8,
+      "flux_still_images": 0,
+      "external_clips": 1,
+      "cuts_by_source": {
+        "real_photo": 15,
+        "flux_still": 0,
+        "external_clip": 3
+      }
+    },
+    "images": [
+      {
+        "id": "cover_all",
+        "source": "real_photo",
+        "label": "실사",
+        "file": "output\\focus_short\\winter_gift_vol1_v1\\img\\real_cover_all.png",
+        "origin": "blog_drafts/magazine_20261205/cover.png"
+      },
+      {
+        "id": "scarf_man",
+        "source": "real_photo",
+        "label": "실사",
+        "file": "output\\focus_short\\winter_gift_vol1_v1\\img\\real_scarf_man.png",
+        "origin": "blog_drafts/magazine_20261205/body1_scarf.png"
+      },
+      {
+        "id": "scarf_fold",
+        "source": "real_photo",
+        "label": "실사",
+        "file": "output\\focus_short\\winter_gift_vol1_v1\\img\\real_scarf_fold.png",
+        "origin": "blog_drafts/magazine_20261205/cover.png"
+      },
+      {
+        "id": "wallet_cover",
+        "source": "real_photo",
+        "label": "실사",
+        "file": "output\\focus_short\\winter_gift_vol1_v1\\img\\real_wallet_cover.png",
+        "origin": "blog_drafts/magazine_20261205/cover.png"
+      },
+      {
+        "id": "wallet_card",
+        "source": "real_photo",
+        "label": "실사",
+        "file": "output\\focus_short\\winter_gift_vol1_v1\\img\\real_wallet_card.png",
+        "origin": "blog_drafts/magazine_20261205/body2_set.png"
+      },
+      {
+        "id": "skincare",
+        "source": "real_photo",
+        "label": "실사",
+        "file": "output\\focus_short\\winter_gift_vol1_v1\\img\\real_skincare.png",
+        "origin": "blog_drafts/magazine_20261205/body2_set.png"
+      },
+      {
+        "id": "diffuser",
+        "source": "real_photo",
+        "label": "실사",
+        "file": "output\\focus_short\\winter_gift_vol1_v1\\img\\real_diffuser.png",
+        "origin": "blog_drafts/magazine_20261205/body2_set.png"
+      },
+      {
+        "id": "diffuser_cover",
+        "source": "real_photo",
+        "label": "실사",
+        "file": "output\\focus_short\\winter_gift_vol1_v1\\img\\real_diffuser_cover.png",
+        "origin": "blog_drafts/magazine_20261205/cover.png"
+      },
+      {
+        "id": "muffler_clip",
+        "source": "external_clip",
+        "label": "외부 실사 클립",
+        "file": "output\\focus_short\\winter_gift_vol1_v1\\clips\\muffler_clip_9x16.mp4",
+        "origin": "dreamina_cashmere_muffler.mp4"
+      }
+    ]
+  },
+  "shots": [
+    {
+      "i": 0,
+      "start": 0.0,
+      "dur": 1.0,
+      "visual": "muffler_clip",
+      "source": "external_clip",
+      "move": "clip",
+      "clip_in": 0.0,
+      "clip_out": 1.0,
+      "sentence": 1
+    },
+    {
+      "i": 1,
+      "start": 1.0,
+      "dur": 1.233,
+      "visual": "scarf_man",
+      "source": "real_photo",
+      "move": "pan_left",
+      "kb": {
+        "move": "pan_left",
+        "z0": 1.12,
+        "z1": 1.1400000000000001,
+        "pan": 0.05
+      },
+      "sentence": 1
+    },
+    {
+      "i": 2,
+      "start": 2.233,
+      "dur": 1.267,
+      "visual": "scarf_fold",
+      "source": "real_photo",
+      "move": "focus_detail",
+      "kb": {
+        "move": "focus_detail",
+        "z0": 1.35,
+        "z1": 1.45,
+        "fx": 0.3,
+        "fy": 0.68
+      },
+      "sentence": 1
+    },
+    {
+      "i": 3,
+      "start": 3.5,
+      "dur": 1.4,
+      "visual": "muffler_clip",
+      "source": "external_clip",
+      "move": "clip",
+      "clip_in": 1.0,
+      "clip_out": 2.4,
+      "sentence": 2
+    },
+    {
+      "i": 4,
+      "start": 4.9,
+      "dur": 1.4,
+      "visual": "scarf_fold",
+      "source": "real_photo",
+      "move": "pan_right",
+      "kb": {
+        "move": "pan_right",
+        "z0": 1.12,
+        "z1": 1.1400000000000001,
+        "pan": 0.05
+      },
+      "sentence": 2
+    },
+    {
+      "i": 5,
+      "start": 6.3,
+      "dur": 1.4,
+      "visual": "scarf_man",
+      "source": "real_photo",
+      "move": "focus_detail",
+      "kb": {
+        "move": "focus_detail",
+        "z0": 1.35,
+        "z1": 1.45,
+        "fx": 0.55,
+        "fy": 0.55
+      },
+      "sentence": 3
+    },
+    {
+      "i": 6,
+      "start": 7.7,
+      "dur": 1.4,
+      "visual": "muffler_clip",
+      "source": "external_clip",
+      "move": "clip",
+      "clip_in": 2.4,
+      "clip_out": 3.8,
+      "sentence": 3
+    },
+    {
+      "i": 7,
+      "start": 9.1,
+      "dur": 1.4,
+      "visual": "wallet_card",
+      "source": "real_photo",
+      "move": "pan_left",
+      "kb": {
+        "move": "pan_left",
+        "z0": 1.12,
+        "z1": 1.1400000000000001,
+        "pan": 0.05
+      },
+      "sentence": 4
+    },
+    {
+      "i": 8,
+      "start": 10.5,
+      "dur": 1.233,
+      "visual": "skincare",
+      "source": "real_photo",
+      "move": "focus_detail",
+      "kb": {
+        "move": "focus_detail",
+        "z0": 1.35,
+        "z1": 1.45,
+        "fx": 0.2,
+        "fy": 0.5
+      },
+      "sentence": 5
+    },
+    {
+      "i": 9,
+      "start": 11.733,
+      "dur": 1.5,
+      "visual": "wallet_card",
+      "source": "real_photo",
+      "move": "zoom_out",
+      "kb": {
+        "move": "zoom_out",
+        "z0": 1.08,
+        "z1": 1.0
+      },
+      "sentence": 5
+    },
+    {
+      "i": 10,
+      "start": 13.233,
+      "dur": 1.233,
+      "visual": "skincare",
+      "source": "real_photo",
+      "move": "pan_right",
+      "kb": {
+        "move": "pan_right",
+        "z0": 1.12,
+        "z1": 1.1400000000000001,
+        "pan": 0.05
+      },
+      "sentence": 6
+    },
+    {
+      "i": 11,
+      "start": 14.467,
+      "dur": 1.4,
+      "visual": "cover_all",
+      "source": "real_photo",
+      "move": "focus_detail",
+      "kb": {
+        "move": "focus_detail",
+        "z0": 1.35,
+        "z1": 1.45,
+        "fx": 0.45,
+        "fy": 0.62
+      },
+      "sentence": 6
+    },
+    {
+      "i": 12,
+      "start": 15.867,
+      "dur": 1.4,
+      "visual": "diffuser",
+      "source": "real_photo",
+      "move": "zoom_in",
+      "kb": {
+        "move": "zoom_in",
+        "z0": 1.0,
+        "z1": 1.08
+      },
+      "sentence": 7
+    },
+    {
+      "i": 13,
+      "start": 17.267,
+      "dur": 1.567,
+      "visual": "diffuser_cover",
+      "source": "real_photo",
+      "move": "pan_left",
+      "kb": {
+        "move": "pan_left",
+        "z0": 1.12,
+        "z1": 1.1400000000000001,
+        "pan": 0.05
+      },
+      "sentence": 7
+    },
+    {
+      "i": 14,
+      "start": 18.833,
+      "dur": 1.3,
+      "visual": "diffuser",
+      "source": "real_photo",
+      "move": "focus_detail",
+      "kb": {
+        "move": "focus_detail",
+        "z0": 1.35,
+        "z1": 1.45,
+        "fx": 0.8,
+        "fy": 0.62
+      },
+      "sentence": 8
+    },
+    {
+      "i": 15,
+      "start": 20.133,
+      "dur": 1.4,
+      "visual": "diffuser_cover",
+      "source": "real_photo",
+      "move": "zoom_out",
+      "kb": {
+        "move": "zoom_out",
+        "z0": 1.08,
+        "z1": 1.0
+      },
+      "sentence": 8
+    },
+    {
+      "i": 16,
+      "start": 21.533,
+      "dur": 1.3,
+      "visual": "cover_all",
+      "source": "real_photo",
+      "move": "pan_right",
+      "kb": {
+        "move": "pan_right",
+        "z0": 1.12,
+        "z1": 1.1400000000000001,
+        "pan": 0.05
+      },
+      "sentence": 9
+    },
+    {
+      "i": 17,
+      "start": 22.833,
+      "dur": 1.2,
+      "visual": "scarf_man",
+      "source": "real_photo",
+      "move": "focus_detail",
+      "kb": {
+        "move": "focus_detail",
+        "z0": 1.35,
+        "z1": 1.45,
+        "fx": 0.55,
+        "fy": 0.55
+      },
+      "sentence": 9
+    }
+  ],
+  "audio": {
+    "tts": {
+      "engine": "qwen3_tts",
+      "speaker": "Sohee",
+      "fallback": null,
+      "tempo": 1.25,
+      "seconds": 23.59
+    },
+    "mastering": "highpass=f=80,equalizer=f=200:t=q:w=1.2:g=2.5,equalizer=f=3500:t=q:w=1.5:g=3.0,acompressor=threshold=-18dB:ratio=3.5:attack=10:release=120,loudnorm=I=-14:TP=-1.5:LRA=7",
+    "narration_loudness": {
+      "lufs": -14.9,
+      "true_peak": -1.49,
+      "lra": 2.1
+    },
+    "final_loudness": {
+      "lufs": -14.17,
+      "true_peak": -3.46,
+      "lra": 2.1
+    },
+    "sfx": {
+      "kind": "fabric_soft",
+      "gain_db": -15.0,
+      "times": [
+        0.99,
+        3.49,
+        6.29,
+        9.09,
+        11.723,
+        14.457,
+        17.257,
+        20.123
+      ],
+      "every_n_cuts": 2
+    }
+  },
+  "subtitles": {
+    "engine": "faster-whisper kinetic_subs",
+    "whisper": {
+      "model": "faster-whisper-small",
+      "device": "cpu",
+      "elapsed_sec": 5.49
+    },
+    "style": {
+      "size": 96,
+      "margin_v": 640,
+      "outline": 8,
+      "shadow": 3,
+      "position": "9:16 중앙 아래(y≈1100~1280)",
+      "active": "#FFE500 팝업"
+    },
+    "lines": [
+      "남자 겨울 선물,",
+      "3만 원대로 실패 안",
+      "하는 법 아세요?",
+      "레노마 캐시미어",
+      "머플러,",
+      "2만9천9백 원.",
+      "가볍고 따뜻해요.",
+      "엘르 옴므 지갑은",
+      "3만8천5백 원.",
+      "헤라 옴므 2종은",
+      "8만 원대예요.",
+      "좀 아쉽지만 호불호가",
+      "없어요.",
+      "팩토리노멀 차량",
+      "디퓨저는",
+      "2만9천8백 원.",
+      "차가 호텔 로비가",
+      "돼요.",
+      "4가지 최저가 비교는",
+      "고정댓글에서",
+      "확인하세요."
+    ],
+    "hook": "남자 선물 3만 원대?"
+  },
+  "elapsed_sec": 34.7,
+  "finished_at": "2026-12-05 18:24:06",
+  "lufs": -14.17,
+  "lufs_ok": true,
+  "quality_gate_passed": true,
+  "uploaded_to": "G:\\내 드라이브\\shorts-queue\\rendered"
+}

@@ -235,7 +235,9 @@ def build_events(words: list[dict], style: dict | None = None, max_chars: float 
     lines = group_lines(words, max_chars or MAX_LINE_CHARS)
     events = []
     for li, line in enumerate(lines):
-        nxt_start = lines[li + 1][0]["start"] if li + 1 < len(lines) else line[-1]["end"] + 0.4
+        # 다음 줄 첫 이벤트는 0.05초 일찍 뜨므로, 그 시각에 이 줄을 끝내 두 줄이 겹쳐 보이지 않게 한다 (Phase 75)
+        nxt_start = (max(0.0, lines[li + 1][0]["start"] - 0.05) if li + 1 < len(lines)
+                     else line[-1]["end"] + 0.4)
         line_end = min(nxt_start, line[-1]["end"] + 0.4)
         for k, w in enumerate(line):
             start = w["start"] if k else min(w["start"], max(0.0, w["start"] - 0.05))

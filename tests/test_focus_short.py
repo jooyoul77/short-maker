@@ -79,3 +79,13 @@ def test_kitchen_snap_and_events():
 def test_default_stills_strip_hands():
     st = fs.default_stills({"product_en": "first-person close-up of hands using a sleek white wrap cutter, kitchen"})
     assert st and all("hand" not in s["prompt"].lower() for s in st)
+
+
+def test_kinetic_lines_do_not_overlap():
+    """Phase 75: 다음 줄 첫 이벤트(0.05초 앞당김)와 이전 줄 마지막 이벤트가 겹치지 않는다."""
+    from ai_gateway import kinetic_subs as ks
+    words = [{"word": w, "start": i * 0.3, "end": i * 0.3 + 0.25}
+             for i, w in enumerate("남자 겨울 선물, 3만 원대로 실패 안 하는 법 아세요?".split())]
+    ev = ks.build_events(words, None, 10)
+    for a, b in zip(ev, ev[1:]):
+        assert a["end"] <= b["start"] + 1e-6

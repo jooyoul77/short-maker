@@ -1,0 +1,214 @@
+{
+  "kit": "winter_gift_vol1_v1",
+  "template": "product_short",
+  "output_name": "winter_gift_vol1_v1",
+  "phase": 75,
+  "task": "작업 지시서 #69",
+  "title_candidates": [
+    "남자 겨울 선물 3만 원대, 실패 없는 4가지 #남자친구선물 #겨울선물",
+    "2만 9천 원 캐시미어 머플러부터, 남자 선물 4종 #겨울선물추천",
+    "남친 선물 고민 끝, 4가지 가격 비교 #남자친구선물"
+  ],
+  "title": "남자 겨울 선물 3만 원대, 실패 없는 4가지 #남자친구선물 #겨울선물",
+  "hook_text": "남자 선물 3만 원대?",
+  "hook_seconds": 2.0,
+  "cover_title": "남자 겨울 선물\n3만 원대 4가지",
+  "narration": "남자 겨울 선물, 3만 원대로 실패 안 하는 법 아세요? 레노마 캐시미어 머플러, 2만9천9백 원. 가볍고 따뜻해요. 엘르 옴므 지갑은 3만8천5백 원. 헤라 옴므 2종은 8만 원대예요. 좀 아쉽지만 호불호가 없어요. 팩토리노멀 차량 디퓨저는 2만9천8백 원. 차가 호텔 로비가 돼요. 4가지 최저가 비교는 고정댓글에서 확인하세요.",
+  "real_photo_mode": true,
+  "external_clips": [
+    {
+      "id": "muffler_clip",
+      "path": "dreamina_cashmere_muffler.mp4",
+      "crop": "585:1040:85:0"
+    }
+  ],
+  "reference_images": [
+    {
+      "id": "cover_all",
+      "path": "blog_drafts/magazine_20261205/cover.png",
+      "focus": [
+        [
+          0.5,
+          0.6
+        ],
+        [
+          0.45,
+          0.62
+        ]
+      ]
+    },
+    {
+      "id": "scarf_man",
+      "path": "blog_drafts/magazine_20261205/body1_scarf.png",
+      "focus": [
+        [
+          0.55,
+          0.55
+        ],
+        [
+          0.45,
+          0.68
+        ]
+      ]
+    },
+    {
+      "id": "scarf_fold",
+      "path": "blog_drafts/magazine_20261205/cover.png",
+      "focus": [
+        [
+          0.22,
+          0.55
+        ],
+        [
+          0.3,
+          0.68
+        ]
+      ]
+    },
+    {
+      "id": "wallet_cover",
+      "path": "blog_drafts/magazine_20261205/cover.png",
+      "focus": [
+        [
+          0.52,
+          0.63
+        ],
+        [
+          0.55,
+          0.6
+        ]
+      ]
+    },
+    {
+      "id": "wallet_card",
+      "path": "blog_drafts/magazine_20261205/body2_set.png",
+      "focus": [
+        [
+          0.55,
+          0.57
+        ],
+        [
+          0.5,
+          0.6
+        ]
+      ]
+    },
+    {
+      "id": "skincare",
+      "path": "blog_drafts/magazine_20261205/body2_set.png",
+      "focus": [
+        [
+          0.2,
+          0.5
+        ],
+        [
+          0.4,
+          0.47
+        ]
+      ]
+    },
+    {
+      "id": "diffuser",
+      "path": "blog_drafts/magazine_20261205/body2_set.png",
+      "focus": [
+        [
+          0.81,
+          0.6
+        ],
+        [
+          0.8,
+          0.62
+        ]
+      ]
+    },
+    {
+      "id": "diffuser_cover",
+      "path": "blog_drafts/magazine_20261205/cover.png",
+      "focus": [
+        [
+          0.89,
+          0.6
+        ],
+        [
+          0.85,
+          0.6
+        ]
+      ]
+    }
+  ],
+  "stills": [],
+  "speaker": "Sohee",
+  "tts_instruct": "밝고 또렷한 홈쇼핑 아나운서 톤, 리듬감 있게 조금 빠르게",
+  "voice_tempo": 1.25,
+  "sfx_kind": "fabric_soft",
+  "sfx_gain_db": -15,
+  "seed": 7500,
+  "shot_plan": [
+    {
+      "match": "실패 안 하는",
+      "visuals": [
+        "muffler_clip",
+        "scarf_man",
+        "scarf_fold"
+      ]
+    },
+    {
+      "match": "레노마",
+      "visuals": [
+        "muffler_clip",
+        "scarf_fold"
+      ]
+    },
+    {
+      "match": "가볍고",
+      "visuals": [
+        "scarf_man",
+        "muffler_clip"
+      ]
+    },
+    {
+      "match": "엘르 옴므",
+      "visuals": [
+        "wallet_card",
+        "wallet_cover"
+      ]
+    },
+    {
+      "match": "헤라 옴므",
+      "visuals": [
+        "skincare",
+        "wallet_card"
+      ]
+    },
+    {
+      "match": "호불호",
+      "visuals": [
+        "skincare",
+        "cover_all"
+      ]
+    },
+    {
+      "match": "디퓨저",
+      "visuals": [
+        "diffuser",
+        "diffuser_cover"
+      ]
+    },
+    {
+      "match": "호텔 로비",
+      "visuals": [
+        "diffuser",
+        "diffuser_cover"
+      ]
+    },
+    {
+      "match": "최저가 비교",
+      "visuals": [
+        "cover_all",
+        "scarf_man",
+        "wallet_card"
+      ]
+    }
+  ],
+  "cover_visual": "muffler_clip"
+}
