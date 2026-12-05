@@ -15,6 +15,9 @@
   "shot_plan": [{"match": "쓱 밀면", "visuals": ["blade", "full"]}],   # 문장 일부 → 그 문장 동안 쓸 장면 id
   "tts_instruct": "밝고 또렷한 아나운서 톤", "speaker": "Sohee"
   같은 id 가 reference_images 와 stills 에 다 있으면 실제 사진을 쓴다 (정지컷은 부족한 장면만 생성).
+  (Phase 73) "external_clips": [{"id": "hand", "path": "dreamina_x.mp4"}] = 드라이브 shorts-queue/clips/ 외부 실사 클립.
+  가로면 가운데 9:16, 세로면 6% 안전 크롭으로 워터마크를 빼고 shot_plan 에서 id 로 쓴다 (studio/pipeline/external_clips.py).
+  "sfx_kind": "fabric_soft" (담요·침구용 부드러운 효과음), "sfx_gain_db": -15.
 
   studio\\.venv\\Scripts\\python.exe -m studio.pipeline.focus_short 주문서.json [--no-upload] [--reuse]
 """
@@ -115,6 +118,11 @@ def collect_visuals(order: dict, work: Path, bases: list[Path], reuse: bool = Fa
             continue
         vis[vid] = {"id": vid, "path": dst, "source": "real_photo", "origin": src_ref,
                     "focus": meta.get("focus") or [list(p) for p in rp.FOCUS_POINTS[:2]], "fitted": "cover" if tall else bg}
+    if order.get("external_clips"):     # Phase 73: 외부 실사 클립 (shorts-queue/clips/, 워터마크 자동 크롭)
+        from studio.pipeline import external_clips as xc
+        cv, cw = xc.collect(order, work, bases, reuse)
+        vis.update(cv)
+        warns += cw
     stills = order.get("stills") or ([] if len(vis) >= 3 else default_stills(order))
     need = [s for s in stills if str(s.get("id")) not in vis]
     if need:
@@ -224,6 +232,8 @@ def assign_shots(cuts: list[float], sent_spans: list[tuple[float, float, str]], 
     ids_all = list(vis)
     cycle = list(rh["motion"]["cycle"]) or ["zoom_in"]
     shots, t, prev, used = [], 0.0, None, {}
+    from studio.pipeline.external_clips import ClipCursor
+    cursor = ClipCursor()
     for k, d in enumerate(cuts):
         mid = t + d / 2
         si = next((i for i, (a, b, _) in enumerate(sent_spans) if a <= mid < b), len(sent_spans) - 1)
@@ -236,6 +246,13 @@ def assign_shots(cuts: list[float], sent_spans: list[tuple[float, float, str]], 
             alt = [c for c in cands if c != prev] or [c for c in ids_all if c != prev]
             vid = alt[n % len(alt)]
         used[si] = n + 1
+        if vis[vid]["source"] == "external_clip":      # 외부 클립: 카메라 움직임 없이 클립 구간을 그대로
+            v = vis[vid]
+            a, b = cursor.take(vid, d, float(v["clip"]["duration"]), float(v.get("skip_head", 0.0)))
+            shots.append({"i": k, "start": round(t, 3), "dur": round(d, 3), "visual": vid, "source": "external_clip",
+                          "move": "clip", "clip_in": a, "clip_out": b, "sentence": si + 1})
+            prev, t = vid, t + d
+            continue
         move = cycle[k % len(cycle)]
         if k == 0:
             move = "zoom_in"                                    # 첫 컷: 전체 → 줌인 (훅)
@@ -289,8 +306,13 @@ def render_segments(shots: list[dict], vis: dict, work: Path) -> Path:
     seg_dir.mkdir(parents=True)
     lst = []
     for s in shots:
-        clip = {"id": f"c{s['i'] + 1:03d}", "kind": "still", "src": str(vis[s["visual"]]["path"]),
-                "in": 0.0, "out": s["dur"], "kb": s["kb"]}
+        if s["source"] == "external_clip":   # 이미 1080x1920 으로 크롭된 클립의 구간 (모자라면 마지막 프레임 유지)
+            seg_len = s["clip_out"] - s["clip_in"]
+            clip = {"id": f"c{s['i'] + 1:03d}", "kind": "video", "src": str(Path(vis[s["visual"]]["path"]).resolve()),
+                    "in": s["clip_in"], "out": s["clip_out"], "freeze_tail": max(0.0, s["dur"] - seg_len)}
+        else:
+            clip = {"id": f"c{s['i'] + 1:03d}", "kind": "still", "src": str(vis[s["visual"]]["path"]),
+                    "in": 0.0, "out": s["dur"], "kb": s["kb"]}
         name = f"seg_{s['i'] + 1:03d}.mp4"
         args, _ = ff.segment_args(clip, name, W, H, FPS)
         _run(args, seg_dir)
@@ -378,7 +400,8 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
     work.mkdir(parents=True, exist_ok=True)
     out_dir = Path(out_dir or RENDERED)
     t0 = time.time()
-    rep: dict = {"schema": "focus_short_report_v1", "phase": 72, "task": "작업 지시서 #66", "id": name,
+    rep: dict = {"schema": "focus_short_report_v1", "phase": order.get("phase", 72),
+                 "task": order.get("task", "작업 지시서 #66"), "id": name,
                  "title": order.get("title"), "started_at": time.strftime("%Y-%m-%d %H:%M:%S"),
                  "pipeline": "real_photo_mode(실사진·정지컷 포커스 이동) + Qwen3-TTS 소희 + 아나운서 마스터링 + "
                              "kinetic_subs + kitchen_snap", "ai_video_used": False}
@@ -423,22 +446,33 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
     kind = str(order.get("sfx_kind") or rh["sfx"].get("kind") or "kitchen_snap")
     sfx_path = audio_kit.ensure(kind) if kind in audio_kit.SFX else None
     times = sfx_events(shots, kind, int(rh["sfx"].get("every_n_cuts", 2)), total) if sfx_path else []
-    gain = -13.0
+    gain = float(order.get("sfx_gain_db", -13.0))
     final = out_dir / (video_name or f"{name}.mp4")
     out_dir.mkdir(parents=True, exist_ok=True)
     if sfx_path:
         mux(video, narr, sfx_path, times, gain, ass, final, total)
     else:
         mux(video, narr, narr, [], gain, ass, final, total)
-    cover_src = vis[order.get("cover_visual")]["path"] if order.get("cover_visual") in vis else vis[shots[0]["visual"]]["path"]
-    cover = make_cover(cover_src, str(order.get("cover_title") or order.get("hook_text") or name), out_dir / f"{name}_cover.png")
+    cv = order.get("cover_visual") if order.get("cover_visual") in vis else shots[0]["visual"]
+    cover_src = vis[cv]["path"]
+    if vis[cv]["source"] == "external_clip":        # 클립이면 가운데 프레임을 커버 배경으로
+        cover_src = work / f"cover_frame_{cv}.png"
+        _run(["-ss", f"{vis[cv]['clip']['duration'] / 2:.2f}", "-i", str(vis[cv]["path"]), "-frames:v", "1",
+              str(cover_src)])
+    cover =make_cover(cover_src, str(order.get("cover_title") or order.get("hook_text") or name), out_dir / f"{name}_cover.png")
 
     # ---------------------------------------------------------------- 리포트
     p = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
                         "stream=width,height,r_frame_rate", "-of", "json", str(final)], capture_output=True, text=True)
     st = (json.loads(p.stdout or "{}").get("streams") or [{}])[0]
     durs = [s["dur"] for s in shots]
-    srcs = {k: sum(1 for s in shots if s["source"] == k) for k in ("real_photo", "flux_still")}
+    srcs = {k: sum(1 for s in shots if s["source"] == k) for k in ("real_photo", "flux_still", "external_clip")}
+    xclips = [{"id": v["id"], "origin": v.get("origin"), **v["clip"],
+               "used_segments": [[s["clip_in"], s["clip_out"]] for s in shots if s["visual"] == v["id"]]}
+              for v in vis.values() if v["source"] == "external_clip"]
+    if xclips:
+        rep["external_clips"] = xclips
+        rep["watermark_removed"] = all(c["watermark"]["removed"] for c in xclips)
     rep.update({
         "outputs": {"video": final.name, "cover": cover.name, "report": f"{name}_report.json"},
         "video": {"width": st.get("width"), "height": st.get("height"), "fps": st.get("r_frame_rate"),
@@ -451,8 +485,9 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
         "image_sources": {
             "summary": {"real_photo_images": sum(1 for v in vis.values() if v["source"] == "real_photo"),
                         "flux_still_images": sum(1 for v in vis.values() if v["source"] == "flux_still"),
-                        "cuts_by_source": srcs},
-            "images": [{"id": v["id"], "source": v["source"], "label": "실사" if v["source"] == "real_photo" else "정지컷",
+                        "external_clips": len(xclips), "cuts_by_source": srcs},
+            "images": [{"id": v["id"], "source": v["source"],
+                        "label": {"real_photo": "실사", "external_clip": "외부 실사 클립"}.get(v["source"], "정지컷"),
                         "file": str(Path(v["path"]).relative_to(ROOT)), **({"origin": v["origin"]} if v.get("origin") else {}),
                         **({"model": v["model"], "prompt": v["prompt"]} if v.get("model") else {})} for v in vis.values()]},
         "shots": shots,
@@ -469,6 +504,7 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
     lufs = (rep["audio"]["final_loudness"] or {}).get("lufs")
     rep["lufs"] = lufs
     rep["lufs_ok"] = lufs is not None and -15.5 <= lufs <= -13.5
+    rep["quality_gate_passed"] = gate["passes"]
     rep_path = out_dir / f"{name}_report.json"
     rep_path.write_text(json.dumps(rep, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
     files = [final, cover, rep_path]
@@ -499,7 +535,9 @@ def main(argv=None) -> int:
     ap.add_argument("--reuse", action="store_true", help="이미 만든 정지컷·TTS 원본 재사용")
     a = ap.parse_args(argv)
     order = json.loads(Path(a.order).read_text(encoding="utf-8-sig"))
-    build(order, Path(a.out) if a.out else None, upload=not a.no_upload, reuse=a.reuse, bases=[Path(a.order).parent])
+    q = DRIVE_OUT.parent                         # 드라이브 shorts-queue/ (blog_drafts/·clips/ 상대 경로용)
+    build(order, Path(a.out) if a.out else None, upload=not a.no_upload, reuse=a.reuse,
+          bases=[Path(a.order).parent, q, q / "clips"])
     return 0
 
 

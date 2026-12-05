@@ -223,10 +223,22 @@ def sfx_kitchen_snap() -> np.ndarray:
     return fades(normalize(stereo(slide + 0.8 * click + body, pan=-0.35 + 0.5 * u)), 0.002, 0.02)
 
 
+def sfx_fabric_soft() -> np.ndarray:
+    """(Phase 73) 패브릭 '포슥' 0.32s: 담요·이불을 쓸어 넘기는 부드러운 마찰 — 저역 위주 노이즈 스윕,
+    느린 어택, 클릭 없음. 홈·침구 쇼츠의 컷 전환용 (kitchen_snap 보다 훨씬 부드럽다)."""
+    t = _t(0.32)
+    u = t / t[-1]
+    x = onepole_lp(onepole_hp(_rng(71).standard_normal(len(t)), 250 + 350 * u), 1800 + 1400 * np.sin(np.pi * u))
+    grain = np.clip(1 + 0.25 * onepole_lp(_rng(72).standard_normal(len(t)), 60) * 8, 0.5, 1.5)
+    env = np.sin(np.pi * np.clip(u * 1.1, 0, 1)) ** 2
+    return fades(normalize(stereo(x * env * grain, pan=0.4 - 0.8 * u)), 0.01, 0.06)
+
+
 SFX = {"whoosh": sfx_whoosh, "pop": sfx_pop, "ding": sfx_ding, "alert_low": sfx_alert_low,
-       "spray": sfx_spray, "wipe": sfx_wipe, "boil": sfx_boil, "chop": sfx_chop, "kitchen_snap": sfx_kitchen_snap}
+       "spray": sfx_spray, "wipe": sfx_wipe, "boil": sfx_boil, "chop": sfx_chop, "kitchen_snap": sfx_kitchen_snap,
+       "fabric_soft": sfx_fabric_soft}
 LENGTH = {"whoosh": 0.25, "pop": 0.12, "ding": 0.35, "alert_low": 0.2,
-          "spray": 0.45, "wipe": 0.5, "boil": 1.2, "chop": 0.15, "kitchen_snap": 0.18}
+          "spray": 0.45, "wipe": 0.5, "boil": 1.2, "chop": 0.15, "kitchen_snap": 0.18, "fabric_soft": 0.32}
 PROFILES = ("spray", "wipe", "boil", "chop")          # product_short 주문서 sfx_profile (+ "none")
 
 

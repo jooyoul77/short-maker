@@ -122,6 +122,12 @@
 - 리듬 다시 뽑기: `studio\.venv\Scripts\python.exe tools\coupang_rhythm.py --extract --verify --publish`
   (yt-dlp + PySceneDetect, 받기 실패 영상은 건너뜀, 결과 `coupang_rhythm_report.json`). 레퍼런스는 **리듬만** 쓴다.
 - 코드: `studio/pipeline/real_photo.py` (`apply_order`, `plan_scene`, `expand`), 렌더 `ffmpeg.segment_args`(`kb`), 효과음 `sfx.plan`.
+- **외부 실사 클립 브리지 (Phase 73)**: Dreamina·Hailuo 등에서 받은 `.mp4` 를 드라이브 `shorts-queue/clips/`(또는 로컬 `clips/`)에 넣고
+  주문서 `"external_clips": [{"id": "hand", "path": "파일.mp4"}]` + `shot_plan` 에 그 id 를 쓴다 (`studio/pipeline/external_clips.py`).
+  워터마크 자동 크롭: 가로·정사각 → **가운데 9:16 세로 크롭**(1120x832 → 468x832, 정사각은 위아래 12%도 자름), 세로 → **각 변 6% 안전 크롭** → 1080x1920.
+  모서리 구역(가로 25%·세로 12%)과 겹치면 리포트 `watermark_removed: false`·경고. 클립은 컷 길이(1.0~1.6초)만큼 겹치지 않게 차례로 잘라
+  정지 사진 포커스 컷 사이에 섞는다(카메라 움직임 없음). 담요·침구는 `"sfx_kind": "fabric_soft"`, `"sfx_gain_db": -15`.
+  예시 `docs/orders/bubble_blanket_v1.json`.
 
 ## 7. 효과음 믹싱 기준
 
@@ -133,6 +139,7 @@
 | CTA 배지 등장 | `pop` | -14 dB |
 | 비포 → 애프터 컷 전환 (Phase 24) | `snap` — before→after 마다 | -13 dB |
 | 실사진 컷 전환 (Phase 66→72) | `kitchen_snap`(스윽-착 0.18초) — 컷 전환 2번에 1번 (§6-2·6-3) | -13 dB |
+| 담요·침구 컷 전환 (Phase 73) | `fabric_soft`(포슥 0.32초, 클릭 없음) — 컷 전환 2번에 1번 | -15 dB |
 | 실사용 효과음 `sfx_profile` (Phase 37) | `spray`(칙)·`wipe`(쓱)·`boil`(보글)·`chop`(탁) — 훅 `pop` 과 비포애프터 `snap` 을 이 소리로 바꾸고, 비포애프터 컷이 없으면 시연 씬(beat `solution`/`demo`, 없으면 2번째 씬) 시작에 1회 | -13 dB |
 
 - **매 컷마다 넣지 않는다.** 영상당 최대 6회, 효과음끼리 최소 1.2초 간격.

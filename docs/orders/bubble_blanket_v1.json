@@ -1,0 +1,43 @@
+{
+  "kit": "bubble_blanket_v1",
+  "template": "product_short",
+  "output_name": "bubble_blanket_v1",
+  "phase": 73,
+  "task": "작업 지시서 #67",
+  "title_candidates": [
+    "미국 틱톡 4만 7천 원 버블 담요, 국내는 1만 원대? #담요추천 #겨울템",
+    "담요 4종 촉감·관리·가격 비교 1분 정리 #담요추천 #살림템",
+    "소파에서 폰 보려면 이 담요 #겨울템"
+  ],
+  "title": "미국 틱톡 4만 7천 원 버블 담요, 국내는 1만 원대? #담요추천 #겨울템",
+  "hook_text": "4만 7천 원 버블 담요?",
+  "hook_seconds": 1.8,
+  "cover_title": "틱톡 4만 7천 원\n버블 담요 정체",
+  "narration": "미국 틱톡에서 4만7천원에 터진 버블 담요 아세요? 손 닿는 촉감은 버블이 1등인데, 가격과 관리는 밍크가 편해요. 버블이랑 양털은 폭신하지만 털 빠짐이랑 세탁 엉킴은 주의해야 합니다. 소파에서 손 놓고 폰 보려면 똑딱이 망토형이 제일 실용적이에요. 촉감·관리·가격 비교표는 설명란과 고정댓글에 있어요.",
+  "real_photo_mode": true,
+  "external_clips": [
+    {"id": "bubble_hand", "path": "dreamina_bubble_hand.mp4", "crop_x": 0.5}
+  ],
+  "reference_images": [
+    {"id": "sofa_bubble", "path": "blog_drafts/blog_20261205_1500/cover.png", "focus": [[0.45, 0.5], [0.6, 0.6]]},
+    {"id": "bubble_close", "path": "blog_drafts/blog_20261205_1500/body1_bubble.png", "focus": [[0.5, 0.45], [0.35, 0.55]]},
+    {"id": "fleece", "path": "blog_drafts/blog_20261205_1500/body2_fleece.png", "focus": [[0.5, 0.5], [0.5, 0.6]]},
+    {"id": "minky_woman", "path": "blog_drafts/blog_20261205_1500/body3_minky.png", "focus": [[0.55, 0.6], [0.6, 0.45]]},
+    {"id": "wear_cape", "path": "blog_drafts/blog_20261205_1500/body4_wear.png", "focus": [[0.45, 0.45], [0.6, 0.55]]}
+  ],
+  "stills": [],
+  "speaker": "Sohee",
+  "tts_instruct": "밝고 또렷한 홈쇼핑 아나운서 톤, 리듬감 있게 조금 빠르게",
+  "voice_tempo": 1.1,
+  "sfx_kind": "fabric_soft",
+  "sfx_gain_db": -15,
+  "seed": 7300,
+  "shot_plan": [
+    {"match": "미국 틱톡", "visuals": ["bubble_hand", "sofa_bubble", "bubble_close"]},
+    {"match": "손 닿는", "visuals": ["bubble_hand", "bubble_close", "minky_woman"]},
+    {"match": "버블이랑 양털", "visuals": ["fleece", "bubble_close", "bubble_hand"]},
+    {"match": "소파에서", "visuals": ["wear_cape", "minky_woman", "sofa_bubble"]},
+    {"match": "비교표", "visuals": ["sofa_bubble", "bubble_close", "fleece"]}
+  ],
+  "cover_visual": "sofa_bubble"
+}

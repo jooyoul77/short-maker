@@ -682,7 +682,8 @@ def run_focus_short(q: Path, order: dict, fh, pg) -> dict:
     out = focus_short.OUT_ROOT / name / "out"
     log("[focus_short] 실사진·정지컷 포커스 이동 + 소희 음성 + 동적 자막 (AI 동영상 생성 안 함)", fh)
     pg.update(20, "정지컷·음성·자막·렌더(focus_short)")
-    rep = focus_short.build(o, out, upload=False, bases=[q, q / "orders", q / "reference"],
+    # Phase 73: 주문서 external_clips 는 shorts-queue/clips/ (파일 이름만 써도 됨) 에서 찾아 워터마크 크롭 후 쓴다
+    rep = focus_short.build(o, out, upload=False, bases=[q, q / "orders", q / "reference", q / "clips"],
                             video_name=f"{name}_final.mp4")
     files = {"final": (out / rep["outputs"]["video"], f"{name}_final.mp4"),
              "cover": (out / rep["outputs"]["cover"], f"{name}_cover.png"),

@@ -37,3 +37,6 @@ models_audio/
 tts_venv/
 # Phase 62: 네이버 로그인 세션 프로필 복사본 (naver_blog_poster.py)
 naver_profile_copy/
+
+# Phase 73: 외부 실사 클립 받은 편지함 (Dreamina·Hailuo mp4, 커밋 금지)
+clips/
