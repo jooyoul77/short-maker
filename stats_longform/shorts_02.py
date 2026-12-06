@@ -25,6 +25,8 @@ from stats_longform.common import PAL, font, tts_text  # noqa: E402
 SW, SH, FPS = 1080, 1920, 30
 WORK = ROOT / "work" / "stats_02" / "shorts"
 LONG_BG = ROOT / "work" / "stats_02" / "bg"
+EP_MODE = "02"
+SRC_BADGE = "출처 · 연준·FRED"
 CTA_SEC = 3.0
 SUB_Y, SUB_LINE, SUB_SIZE = 1565, 12, 78
 CARD = (50, 520, 1030, 880)
@@ -80,7 +82,7 @@ def top_layer(p: float) -> Image.Image:
     a = int(255 * min(1, p * 2))
     d.rectangle((60, 92, 68, 132), fill=(*PAL["gold"], a))
     d.text((84, 112), "숫자로 읽는 세상", font=font(38, "bold"), fill=(*PAL["gold"], a), anchor="lm", stroke_width=2, stroke_fill=(0, 0, 0, a))
-    src = "출처 · 연준·FRED"
+    src = SRC_BADGE
     fb = font(32, "bold")
     tw = d.textlength(src, font=fb)
     d.rounded_rectangle((SW - 60 - tw - 44, 86, SW - 60, 138), radius=26, fill=(*PAL["navy2"], int(a * .92)), outline=(*PAL["gold"], a), width=3)
@@ -149,7 +151,7 @@ def make_voice(reuse: bool) -> dict:
     from ai_gateway.audio_mastering import master_announcer_voice
     WORK.mkdir(parents=True, exist_ok=True)
     lr.WORK = WORK
-    lr.EPISODE = "02"
+    lr.EPISODE = EP_MODE
     vd = WORK / "voice"
     vd.mkdir(exist_ok=True)
     items = [{"text": lr._speak(t), "out": str(vd / f"b{i:02d}.wav")} for i, (t, _) in enumerate(BEATS)]

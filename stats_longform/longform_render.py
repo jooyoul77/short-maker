@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from stats_longform.chart_animator import render_chart_clip, W, H, FPS, GOLD, NAVY  # noqa: E402
+from stats_longform.chart_animator import render_chart_clip, render_split_clip, W, H, FPS, GOLD, NAVY  # noqa: E402
 
 from stats_longform.common import ECON_TTS_SPEED, econ_atempo  # noqa: E402
 
@@ -36,6 +36,9 @@ VOICE_INSTRUCT = "차분하고 신뢰감 있는 경제 다큐 내레이터 톤�
 STILL_SUFFIX = ("deep navy blue and gold color palette, cinematic infographic atmosphere, 50mm lens, f/8, sharp focus, "
                 "clean composition, no people, no hands, no faces, no text, no letters, no numbers, no logos")
 NEG = "people, person, hands, fingers, faces, text, letters, numbers, watermark, logo, caption, blurry, distorted"
+
+
+GATE_LOG: dict = {}
 
 
 def log(m: str):
@@ -63,11 +66,13 @@ def cover_fit(src: Path, dst: Path, size=(W, H)):
     im.crop((l, t, l + size[0], t + size[1])).save(dst)
 
 
-EPISODE = "01"      # --episode 02 → episodes_02 (배경 프롬프트·TTS 읽기 정규화·썸네일)
+EPISODE = "01"      # --episode 02 → episodes_02, 03 → episodes_03 (배경 프롬프트·TTS 읽기 정규화·썸네일)
 
 
 def make_images(keys: list[str], reuse: bool) -> dict[str, Path]:
-    if EPISODE == "02":
+    if EPISODE == "03":
+        from stats_longform.episodes_03 import BG_PROMPTS
+    elif EPISODE == "02":
         from stats_longform.episodes_02 import BG_PROMPTS
     else:
         from stats_longform.episodes_01 import BG_PROMPTS
@@ -157,6 +162,11 @@ def _speak(s: str) -> str:
     from stats_longform.common import tts_text   # 작업 지시서 #80: 전 호기 숫자 한글 읽기(자막은 원문 숫자)
     if EPISODE == "02":
         s = s.replace("FOMC", "에프오엠씨").replace("FRED", "프레드").replace("25bp", "이십오 비피")
+    if EPISODE == "03":
+        from stats_longform.episodes_03 import TTS_REPLACE, spoken_fix
+        for a_, b_ in TTS_REPLACE:
+            s = s.replace(a_, b_)
+        return spoken_fix(tts_text(s))
     return tts_text(s)
 
 
@@ -285,25 +295,50 @@ def scene_plan(ch: dict, timing: dict) -> list[dict]:
 
 
 def split_long_scenes(plan: list[dict], fallback_bg: str | None, max_sec: float = 4.0) -> list[dict]:
-    """작업 지시서 #80: 한 화면 정지 4초 초과 금지. 긴 장면은 ≤4초 조각으로 쪼개고, 조각마다 줌 방향을 번갈아 바꾼다.
-    차트 장면은 첫 조각만 차트(애니메이션)·나머지는 배경 컷어웨이로 전환해 화면을 바꾼다."""
+    """작업 지시서 #80: 한 화면 정지 4초 초과 금지. 긴 장면은 ≤4초 조각으로 쪼갠다(#96: 조각마다 화면 요소가 바뀐다).
+    - chart: 첫 조각만 차트 애니메이션, 이후 조각은 '마지막 프레임 줌(hold)'과 cut_bgs 컷어웨이를 번갈아
+    - split: 계속 줌·숫자 유지(이어지는 조각), 3조각마다 cut_bgs 컷어웨이
+    - bg: cut_bgs 가 있으면 조각마다 다른 배경으로 교차"""
     import math
     out = []
     for sc in plan:
         n = max(1, math.ceil(sc["dur"] / max_sec - 1e-9))
+        cuts = sc.get("cut_bgs") or []
         if n == 1:
-            out.append(sc)
+            out.append(dict(sc, k=0))
             continue
         step = sc["dur"] / n
         for k in range(n):
-            piece = dict(sc, start=sc["start"] + k * step, dur=step)
-            if sc["type"] == "chart" and k > 0:
-                piece = {"type": "bg", "bg": sc.get("bg") or fallback_bg, "weight": sc.get("weight", 1.0),
-                         "start": piece["start"], "dur": step}
+            piece = dict(sc, start=sc["start"] + k * step, dur=step, k=k, t_off=k * step)
+            if k > 0 and sc["type"] == "chart":
+                if k % 2 == 0 and cuts:
+                    piece = {"type": "bg", "bg": cuts[(k // 2 - 1) % len(cuts)], "weight": sc.get("weight", 1.0), "start": piece["start"], "dur": step, "k": k}
+                else:
+                    piece = dict(piece, type="hold", cont=True)
+            elif k > 0 and sc["type"] == "split":
+                if k % 3 == 2 and cuts:
+                    piece = {"type": "bg", "bg": cuts[(k // 3) % len(cuts)], "weight": sc.get("weight", 1.0), "start": piece["start"], "dur": step, "k": k}
+                else:
+                    piece = dict(piece, cont=True)
+            elif k > 0 and sc["type"] == "bg" and cuts:
+                piece = dict(piece, bg=([sc.get("bg")] + cuts)[k % (len(cuts) + 1)])
             out.append(piece)
     for i, sc in enumerate(out):
         sc["variant"] = f"{sc['type']}_{'l' if i % 2 else 'r'}"
     return out
+
+
+def gate_items(plan: list[dict]) -> list[dict]:
+    """리듬 게이트용: 차트는 종류(bars·kpis·line…)까지 구분해 1분당 시각 요소 종류를 센다."""
+    return [dict(p, type=(f"chart_{p['chart']['kind']}" if p.get("type") == "chart" and p.get("chart") else p.get("type"))) for p in plan]
+
+
+def scene_bg_keys(sc: dict) -> set[str]:
+    ks = {sc["bg"]} if sc.get("bg") else set()
+    ks |= set(sc.get("cut_bgs") or [])
+    if sc.get("split"):
+        ks |= {sc["split"]["left"]["bg"], sc["split"]["right"]["bg"]}
+    return ks
 
 
 def title_card(ch_no: int, title: str, dst: Path):
@@ -336,25 +371,34 @@ def render_chapter(ci: int, ch: dict, timing: dict, bgs: dict[str, Path], reuse:
     D = timing["duration"]
     plan = scene_plan(ch, timing)
     from ai_gateway.quality_gate import check_plan
-    gate = check_plan(plan)
+    gate = check_plan(gate_items(plan))
+    GATE_LOG[ch["id"]] = {"pieces": len(plan), "max_piece_sec": round(max(p["dur"] for p in plan), 2), "passes": gate["passes"],
+                          "warnings": gate["warnings"], "kinds": sorted({g["type"] for g in gate_items(plan)})}
     for w in gate["warnings"]:
         log(f"  [{ch['id']}] {w}")
     if not gate["passes"]:
         raise RuntimeError(f"[{ch['id']}] 리듬 게이트 실패: {gate['reasons']}")
-    parts, first_bg = [], True
+    parts, first_bg, last_png = [], not ch.get("no_title"), None
     for si, sc in enumerate(plan):
         clip = sd / f"s{si}.mp4"
         dur = sc["dur"]
-        fade = f"fade=t=in:st=0:d=0.35,fade=t=out:st={max(dur - 0.35, 0):.2f}:d=0.35"
-        if sc["type"] == "bg":
-            g = sd / f"s{si}_bg.png"
-            grade_bg(bgs[sc["bg"]], g)
+        nxt = plan[si + 1] if si + 1 < len(plan) else None
+        no_in = bool(sc.get("cont")) and sc["type"] in ("hold", "split")        # 같은 장면의 이어지는 조각: 검은 페이드 없이 이어붙인다
+        no_out = bool(nxt and nxt.get("cont") and nxt["type"] in ("hold", "split"))
+        fade = ",".join(x for x in (None if no_in else "fade=t=in:st=0:d=0.35", None if no_out else f"fade=t=out:st={max(dur - 0.35, 0):.2f}:d=0.35") if x) or "null"
+        if sc["type"] in ("bg", "hold"):
+            if sc["type"] == "hold":
+                g = last_png
+            else:
+                g = sd / f"s{si}_bg.png"
+                grade_bg(bgs[sc["bg"]], g)
             frames = int(dur * FPS) + 1
-            vf = (f"scale=3200:1800:flags=lanczos,zoompan=z='1.0+0.1*on/{frames}':x='iw/2-(iw/zoom/2)+({'-' if si % 2 else ''}60)*on/{frames}'"
+            zexp = f"1.0+0.1*on/{frames}" if sc["type"] == "bg" else f"1.0+0.045*on/{frames}"
+            vf = (f"scale=3200:1800:flags=lanczos,zoompan=z='{zexp}':x='iw/2-(iw/zoom/2)+({'-' if si % 2 else ''}60)*on/{frames}'"
                   f":y='ih/2-(ih/zoom/2)':d={frames}:s={W}x{H}:fps={FPS},{fade},format=yuv420p")
             ff(["-loop", "1", "-i", str(g), "-vf", vf, "-t", f"{dur:.3f}", "-r", str(FPS), "-c:v", "libx264", "-preset", "veryfast",
                 "-crf", "16", str(clip)])
-            if first_bg:
+            if first_bg and sc["type"] == "bg":
                 first_bg = False
                 tc = sd / "title.png"
                 title_card(ci + 1, ch["title"], tc)
@@ -363,10 +407,16 @@ def render_chapter(ci: int, ch: dict, timing: dict, bgs: dict[str, Path], reuse:
                     "[1]format=rgba,fade=t=in:st=0.4:d=0.6:alpha=1,fade=t=out:st=4.6:d=0.6:alpha=1[t];[0][t]overlay=shortest=1,format=yuv420p",
                     "-t", f"{dur:.3f}", "-r", str(FPS), "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", str(tmp)])
                 tmp.replace(clip)
+        elif sc["type"] == "split":
+            raw = sd / f"s{si}_split.mp4"
+            render_split_clip(sc["split"], bgs, raw, dur, t0=sc.get("t_off", 0.0), flip=bool(si % 2), still_png=sd / f"s{si}_last.png")
+            ff(["-i", str(raw), "-vf", f"{fade},format=yuv420p", "-t", f"{dur:.3f}", "-r", str(FPS), "-c:v", "libx264", "-preset", "veryfast",
+                "-crf", "16", str(clip)])
         else:
             base = sd / f"s{si}_anim.mp4"
             bgp = bgs.get(sc.get("bg") or "", None) or bgs[ch["scenes"][0].get("bg") or next(iter(bgs))]
-            render_chart_clip(sc["chart"], base, bg_path=bgp, anim_sec=min(4.5, dur - 0.5), still_png=sd / f"s{si}_last.png")
+            last_png = sd / f"s{si}_last.png"
+            render_chart_clip(sc["chart"], base, bg_path=bgp, anim_sec=min(4.5, dur - 0.5), still_png=last_png)
             ff(["-i", str(base), "-vf", f"tpad=stop_mode=clone:stop_duration={dur:.3f},{fade},format=yuv420p", "-t", f"{dur:.3f}",
                 "-r", str(FPS), "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", str(clip)])
         parts.append(clip)
@@ -464,7 +514,7 @@ def main(argv=None) -> int:
     ap.add_argument("--skip-images", action="store_true")
     ap.add_argument("--engine", default="qwen", choices=["qwen", "edge"])
     ap.add_argument("--name", default="stats_01_wealth_gap")
-    ap.add_argument("--episode", default="01", choices=["01", "02"])
+    ap.add_argument("--episode", default="01", choices=["01", "02", "03"])
     ap.add_argument("--preview", action="store_true", help="1장 앞 30초만 먼저 렌더해 검수(10분+ 롱폼은 필수, #80)")
     ap.add_argument("--approve-preview", action="store_true", help="30초 미리보기 검수 통과 표시 → 전체 렌더 허용")
     ap.add_argument("--skip-preview", action="store_true", help="미리보기 절차 건너뜀(비권장)")
@@ -476,6 +526,12 @@ def main(argv=None) -> int:
         WORK = ROOT / "work" / "stats_02"
         if a.name == "stats_01_wealth_gap":
             a.name = "stats_02_fomc_preview"
+    if EPISODE == "03":
+        WORK = ROOT / "work" / "stats_03"
+        if a.name == "stats_01_wealth_gap":
+            a.name = "stats_longform_02_crash_1206"
+        if a.script == str(ROOT / "work" / "stats_01" / "script.json"):
+            a.script = str(WORK / "script.json")
     t0 = time.time()
     WORK.mkdir(parents=True, exist_ok=True)
     script = json.loads(Path(a.script).read_text(encoding="utf-8"))
@@ -492,7 +548,7 @@ def main(argv=None) -> int:
         log(f"예상 {est_sec / 60:.0f}분 롱폼 → 먼저 1장 30초 미리보기부터: python -m stats_longform.longform_render --preview "
             f"(검수 후 --approve-preview, 이후 전체 렌더)")
         return 3
-    keys = sorted({s["bg"] for c in chs for s in c["scenes"] if s.get("bg")} | {"thumb"})
+    keys = sorted({k for c in chs for s in c["scenes"] for k in scene_bg_keys(s)} | {"thumb"})
     bgs = make_images(keys, reuse=True if a.skip_images else a.reuse)
     free_comfy()
     v = make_voice(script, chs, a.engine, a.reuse)
@@ -517,12 +573,15 @@ def main(argv=None) -> int:
         from vtuber_overlay import overlay_in_place
         log("버튜버 PIP: " + str(overlay_in_place(final, Path(v["narration"]), "longform", pip=True)))
     thumb = WORK / "thumb.png"
-    if EPISODE == "02":
+    if EPISODE == "03":
+        from stats_longform.thumb_03 import make_thumb_03
+        make_thumb_03(bgs["thumb"], thumb)
+    elif EPISODE == "02":
         from stats_longform.thumb_02 import make_thumb_02
         make_thumb_02(bgs["thumb"], thumb)
     else:
         make_thumb(bgs["thumb"], thumb)
-    thumb_out = WORK / ("stats_02_thumb.png" if EPISODE == "02" else "stats_01_thumb.png")
+    thumb_out = WORK / {"03": "stats_longform_02_crash_1206_thumb.png", "02": "stats_02_thumb.png"}.get(EPISODE, "stats_01_thumb.png")
     shutil.copy2(thumb, thumb_out)
     probe = json.loads(run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,width,height,r_frame_rate:format=duration,size",
                             "-of", "json", str(final)]).stdout)
@@ -532,9 +591,19 @@ def main(argv=None) -> int:
            "chars": sum(c["chars"] for c in chs), "chapters": {c["id"]: round(v["timing"][c["id"]]["duration"], 1) for c in chs},
            "probe": probe, "subs": subs, "render_sec": round(time.time() - t0), "facts_source": script["facts"]["source"],
            "unverified_numbers": {c["id"]: c["unverified_numbers"] for c in chs if c["unverified_numbers"]}}
+    rep["quality_gate"] = GATE_LOG
+    rep["vtuber_pip"] = not a.no_vtuber
+    rep["tts_speed"] = ECON_TTS_SPEED
+    rep["used_numbers"] = None
+    rpt = WORK / (f"{a.name}_report.json" if EPISODE != "03" else "stats_02_report.json")
+    if EPISODE == "03":
+        from stats_longform.episodes_03 import USED_NUMBERS, EXCLUDED
+        rep["used_numbers"], rep["excluded"] = USED_NUMBERS, EXCLUDED
+        rep["upload_state"] = "drive_only_private_review (월요일 아침 사용자 확인 후 공개)"
+    rpt.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
     if not a.only_chapters:
-        rep["publish"] = publish([final, thumb_out], upload=not a.no_upload)
-    (WORK / f"{a.name}_report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
+        rep["publish"] = publish([final, thumb_out] + ([rpt] if EPISODE == "03" else []), upload=not a.no_upload)
+        rpt.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
     log(f"완료 {final} · {total:.0f}초")
     return 0
 

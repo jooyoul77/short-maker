@@ -40,11 +40,15 @@ def ease(x: float) -> float:
     return 1 - (1 - x) ** 3
 
 
+def clamp(x: float, lo: float = 0.0, hi: float = 1.0) -> float:
+    return min(max(x, lo), hi)
+
+
 def load_bg(path: str | Path | None) -> np.ndarray:
     from PIL import Image, ImageEnhance, ImageFilter
     if path and Path(path).exists():
-        im = Image.open(path).convert("RGB").resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(6))
-        im = ImageEnhance.Brightness(im).enhance(0.38)
+        im = Image.open(path).convert("RGB").resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(3))
+        im = ImageEnhance.Brightness(im).enhance(0.66)
     else:
         im = Image.new("RGB", (W, H), NAVY)
     return np.asarray(im, dtype=np.float32)
@@ -87,7 +91,7 @@ class Canvas:
 
 
 def _panel(c: Canvas, spec: dict):
-    c.rect(120, 90, W - 240, H - 180, PANEL, alpha=0.88, r=36)
+    c.rect(120, 90, W - 240, H - 180, PANEL, alpha=0.66, r=36)
     c.rect(120, 90, 14, H - 180, GOLD, alpha=1.0, r=7)
     c.text(190, 165, spec.get("title", ""), size=40, ha="left", bold=True)
     if spec.get("source"):
@@ -247,3 +251,101 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+# ---------------------------------------------------------------- 풀스크린 대비 장면 (작업 지시서 #96)
+_TONES = {"up": (1.0, (255, 214, 140), 0.10), "down": (0.78, (255, 70, 70), 0.22), "cold": (0.85, (90, 150, 255), 0.18), "neutral": (0.9, (0, 0, 0), 0.0)}
+
+
+def _side_frame(im, z: float, size: tuple[int, int], tone: str):
+    """im(RGB PIL, 가로 1920) → 가운데 기준 줌(z) 크롭 size, 톤 보정(밝기·색 틴트)."""
+    from PIL import Image
+    w, h = im.size
+    cw, ch = size
+    sc = max(cw / w, ch / h) * z
+    nw, nh = max(cw, int(w * sc)), max(ch, int(h * sc))
+    a = im.resize((nw, nh), Image.BILINEAR)
+    l, t = (nw - cw) // 2, (nh - ch) // 2
+    a = np.asarray(a.crop((l, t, l + cw, t + ch)), dtype=np.float32)
+    br, tint, k = _TONES.get(tone, _TONES["neutral"])
+    a = a * br * (1 - k) + np.array(tint, np.float32) * k * 0.9
+    return a
+
+
+def render_split_clip(spec: dict, bgs: dict, out_mp4: str | Path, dur: float, t0: float = 0.0, flip: bool = False,
+                      fps: int = FPS, still_png: str | Path | None = None) -> dict:
+    """좌우 풀스크린 이미지 대비(8만 달러 vs 4만 달러 등). 이미지는 계속 천천히 줌, 숫자는 t0 기준 1.6초 카운트업.
+
+    spec = {title, left:{bg,tone,chip,label,num?,fmt?,unit?,text?,sub}, right:{...}}. 두 칸 사이 금색 구분선 + VS 배지.
+    프레임 시각은 t0 + i/fps — 4초로 쪼갠 이어지는 조각이 같은 줌·같은 숫자 상태로 이어진다.
+    """
+    from PIL import Image, ImageDraw
+    from stats_longform.common import font
+    out = Path(out_mp4)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    half = W // 2
+    sides = []
+    for key in ("left", "right"):
+        s = spec[key]
+        sides.append((s, Image.open(bgs[s["bg"]]).convert("RGB")))
+    n = max(2, int(round(dur * fps)))
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(fps),
+           "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", str(out)]
+    pr = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    f_title, f_chip, f_lab, f_sub = font(46, "bold"), font(38, "bold"), font(52, "bold"), font(42, "bold")
+    yy = np.linspace(0, 1, H, dtype=np.float32)[:, None, None]
+    shade = 1 - 0.55 * np.clip((yy - 0.66) / 0.34, 0, 1) - 0.45 * np.clip((0.2 - yy) / 0.2, 0, 1)   # 위 제목·아래 자막 가독
+    last = None
+    try:
+        for i in range(n):
+            t = t0 + i / fps
+            z = 1.0 + 0.018 * t
+            frame = np.zeros((H, W, 3), np.float32)
+            for k, (s, im) in enumerate(sides):
+                frame[:, k * half:(k + 1) * half] = _side_frame(im, z if (k == 0) != flip else 1.0 + 0.018 * t, (half, H), s.get("tone", "neutral"))
+            frame *= shade
+            img = Image.fromarray(frame.clip(0, 255).astype("uint8"))
+            d = ImageDraw.Draw(img, "RGBA")
+            p = ease(t / 0.5)
+            d.rectangle((0, 0, W, 128), fill=(6, 12, 30, int(190 * p)))
+            d.text((W // 2, 66), spec.get("title", ""), font=f_title, fill=(*(242, 184, 75), int(255 * p)), anchor="mm", stroke_width=3, stroke_fill=(5, 10, 25, 255))
+            for k, (s, _) in enumerate(sides):
+                cx = k * half + half // 2
+                pk = ease((t - 0.2 * k) / 0.45)
+                chip = s.get("chip", "")
+                if chip:
+                    cw_ = d.textlength(chip, font=f_chip) + 52
+                    col = (255, 107, 107) if s.get("tone") == "down" else (242, 184, 75)
+                    d.rounded_rectangle((cx - cw_ / 2, 200 - 8 + (1 - pk) * 30, cx + cw_ / 2, 262 + (1 - pk) * 30), 30, fill=(6, 12, 30, int(215 * pk)),
+                                        outline=(*col, int(255 * pk)), width=3)
+                    d.text((cx, 231 + (1 - pk) * 30), chip, font=f_chip, fill=(244, 246, 251, int(255 * pk)), anchor="mm")
+                d.text((cx, 330 + (1 - pk) * 20), s.get("label", ""), font=f_lab, fill=(244, 246, 251, int(255 * pk)), anchor="mm", stroke_width=4, stroke_fill=(5, 10, 25, 255))
+                if s.get("num") is not None:
+                    v = s["num"] * ease((t - 0.35) / 1.6)
+                    big = s.get("fmt", "{:,.0f}").format(v) + (s.get("unit", "") and " " + s["unit"])
+                else:
+                    big = s.get("text", "")
+                col = (255, 107, 107, 255) if s.get("tone") == "down" else (242, 184, 75, 255)
+                fin = (s.get("fmt", "{:,.0f}").format(s["num"]) + " " + s.get("unit", "")) if s.get("num") is not None else big
+                sz = 150
+                while sz > 56 and font(sz, "black").getlength(fin) > half - 190:
+                    sz -= 6
+                fb = font(sz, "black")
+                d.text((cx, 520), big, font=fb, fill=col, anchor="mm", stroke_width=8, stroke_fill=(5, 10, 25, 255))
+                if s.get("sub"):
+                    d.text((cx, 690), s["sub"], font=f_sub, fill=(244, 246, 251, int(255 * ease((t - 0.8) / 0.5))), anchor="mm", stroke_width=4, stroke_fill=(5, 10, 25, 255))
+            d.rectangle((half - 3, 128, half + 3, H), fill=(242, 184, 75, 235))
+            r = 54 + 4 * math.sin(t * 4)
+            d.ellipse((half - r, 540 - r, half + r, 540 + r), fill=(6, 12, 30, 245), outline=(242, 184, 75, 255), width=5)
+            d.text((half, 540), "VS", font=font(46, "black"), fill=(242, 184, 75, 255), anchor="mm")
+            last = np.asarray(img)
+            pr.stdin.write(last.tobytes())
+    finally:
+        pr.stdin.close()
+        pr.wait()
+    if still_png and last is not None:
+        from PIL import Image as _I
+        _I.fromarray(last).save(still_png)
+    if pr.returncode:
+        raise RuntimeError("ffmpeg 스플릿 인코딩 실패")
+    return {"path": str(out), "frames": n}
