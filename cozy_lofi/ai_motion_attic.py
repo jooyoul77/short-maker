@@ -447,6 +447,7 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--cpu", action="store_true")
     ap.add_argument("--no-upload", action="store_true")
+    ap.add_argument("--no-short", action="store_true", help="full 모드에서 유입용 9:16 쇼츠(#106) 자동 생성 끄기")
     a = ap.parse_args()
     OUT.mkdir(exist_ok=True)
     WORK.mkdir(parents=True, exist_ok=True)
@@ -495,6 +496,9 @@ def main() -> None:
         meta.write_text(build_meta("stargaze_10h"), encoding="utf-8")
         info["meta_en"] = str(meta)
         log(f"영문 메타: {meta}  → youtube_uploader.py --channel \"Cozy Block Lofi\" --video {out} --meta {meta}")
+        if not a.no_short:   # #106: 본편과 함께 유입용 9:16 쇼츠 1편 (렌더·영문 메타·업로드 명령까지)
+            from cozy_lofi.short_ep import build_short
+            info["short"] = build_short(upload=not a.no_upload, nvenc=not a.cpu)
     write_report(info)
     if not a.no_upload and RENDERED.parent.exists() and a.mode == "preview":
         RENDERED.mkdir(parents=True, exist_ok=True)

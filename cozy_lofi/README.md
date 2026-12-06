@@ -173,3 +173,6 @@ NVENC(RTX)가 있으면 자동으로 쓰고, 없으면 libx264 로 인코딩합�
 
 ## 글로벌 영어 채널 (Phase 96, #105)
 향후 모든 에피소드는 영문 메타가 기본. `python -m cozy_lofi.metadata_en stargaze_10h --out x_meta.txt` → `youtube_uploader.py --channel "Cozy Block Lofi" --video x.mp4 --meta x_meta.txt` ([언어] English 자동 설정). 10시간 본편 `ai_motion_attic.py full` 은 `_meta.txt` 를 자동 생성. 기존 한국어 1화는 그대로.
+
+## 유입용 9:16 쇼츠 (Phase 97, 작업 지시서 #106)
+`python -m cozy_lofi.short_ep build` → `output/cozy_ep06_short_vertical.mp4` (1080x1920·18초·100% 영문 자막 2줄·`cozy_sleep_01.mp3` 하이라이트) + `_meta.txt`(제목·설명·태그·언어 English). `ai_motion_attic.py full` 이 끝나면 자동 호출(`--no-short` 로 끔). 업로드: `python youtube_uploader.py --channel "Cozy Block Lofi" --video <쇼츠> --meta <쇼츠_meta.txt> --instrumental` (대사 없는 영상은 STT 게이트 생략, 4프레임 검수만).

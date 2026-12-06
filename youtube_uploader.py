@@ -887,6 +887,10 @@ def qc_script(video: Path, args) -> str:
 def qc_gate(video: Path, args) -> dict:
     try:
         from ai_gateway import quality_gate as qg
+        if getattr(args, "instrumental", False):   # 음악·무대사 영상(Cozy Block Lofi 쇼츠 #106): 대본이 없으니 4프레임 검수만
+            fa = qg.frame_audit(video, None, "portrait")
+            return {"video": str(video), "frames": fa, "stt": {"ok": True, "skipped": "instrumental"},
+                    "ok": bool(fa["ok"]), "status": "PASS" if fa["ok"] else "qc_failed"}
         script = qc_script(video, args)
         if not script.strip():
             return {"ok": False, "status": "qc_failed", "error": "STT 비교 대본 없음 (--script/--order 또는 *_report.json 필요)"}
@@ -1035,6 +1039,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--no-drive", action="store_true", help="리포트를 드라이브에 복사하지 않음")
     ap.add_argument("--order", help="주문서 JSON (STT 대본·불합격 시 1회 자동 재렌더용)")
     ap.add_argument("--script", help="STT 비교용 TTS 대본 텍스트 파일")
+    ap.add_argument("--instrumental", action="store_true", help="대사 없는 음악 영상: STT 게이트 생략, 프레임 검수만")
     ap.add_argument("--qc-landscape", action="store_true", help="가로(16:9) 영상 품질 게이트")
     ap.add_argument("--checks-timeout", type=int, default=CHECKS_TIMEOUT_DEFAULT, help="저작권 검사 대기 최대 초")
     return ap
