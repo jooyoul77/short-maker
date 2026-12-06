@@ -163,3 +163,10 @@ NVENC(RTX)가 있으면 자동으로 쓰고, 없으면 libx264 로 인코딩합�
 - 무드 `stargaze_attic`: 맑은 밤 + 게임룰 `send_command_feedback`·`command_block_output`·`advance_time` false (채팅 로그 없음).
 - 시간은 `--sky-rate/--sky-from/--sky-to` 로 봇이 `/time set` 을 잘게 보냄: 밤 14000→22000(0.224틱/초), 일출 22500→24000(5틱/초, 5분).
 - **본편(#93 분리 합성)**: ① 실내 레이어 = 하늘 시간 고정·10분 심리스 루프(`--stream_loop` 반복, 불꽃·랜턴 자연 속도) ② 하늘 레이어 = 같은 고정 카메라로 밤 14000→22000(20분 1회) + 일출 22500→24000(5분) 촬영 → 밤 패스를 9h55m 로 늘려(2fps) 일출과 10초 크로스페이드 ③ 창 유리 마스크(`--window-rect x:y:w:h` 기본 `960:0:960:620`, 또는 `--window-mask 마스크.png` 흰=하늘)로 alphamerge → 실내 위 overlay, 최종 NVENC 1회 인코딩. 같은 별자리 반복 없이 10시간 천천히 이동 + 마지막 5분 동쪽 일출. 창 위치는 `composite-test`(20초 합성)로 먼저 확인. 오디오 `make_lofi_bgm.py --preset stargaze_piano`.
+
+
+## 6화 최종 — AI 리얼 모션 루프 + 10시간 하늘 합성 (Phase 93, 작업 지시서 #100)
+`studio\.venv\Scripts\python.exe cozy_lofii_motion_attic.py loop|preview|full|selftest`
+- 확정본 `cozy_voxel_attic_i2v_8s.mp4`(드라이브 → `assets/`) → 정방향 8초 + 역방향 8초(크로스페이드 0.5초) = 15.5초 심리스 루프.
+- 열린 창·천창 하늘 픽셀만 마스크 교체: 별자리(10시간 비반복 이동)·유성·산타·눈송이·마지막 5분 일출. 실내는 영상 그대로.
+- 오디오: `cozy_sleep_01~03` 크로스페이드 + 영상 속 장작 소리(22%). 미리보기 `rendered/cozy_ep06_final_preview_30s.mp4`, 본편 `output/ep06_stargaze_attic_10h.mp4`(4프로세스 병렬, 약 5시간), 상태 `output/cozy_ep06_report.json`.
