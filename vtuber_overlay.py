@@ -35,6 +35,8 @@ LAYOUTS = {
     "longform": {"h": 430, "margin_r": 28, "bottom": None},
     "shorts": {"h": 470, "margin_r": 16, "bottom": 1340},
 }
+# --vtuber-pip(기본 OFF): 우측 하단 둥근 앵커 창. d=지름, margin_r=우측 여백, bottom=창 하단 y(자막 영역 y≈1450 위), crop_top=스프라이트 상단 잘라낼 높이 비율
+PIP = {"d": 360, "margin_r": 60, "bottom": 1400, "border": 5, "bg": (34, 52, 86), "ring": (255, 255, 255), "shift_y": -10}
 # 입 전환 임계값: 말하는 구간 RMS 의 95퍼센타일(ref) 대비 비율
 TH_HALF, TH_OPEN = 0.25, 0.65
 BLINK_DUR = 0.12
@@ -165,6 +167,27 @@ def _canvas_bytes(sp: Image.Image, pad: int) -> dict[int, bytes]:
     return res
 
 
+def _pip_bytes(sp_full: Image.Image) -> dict[int, bytes]:
+    """원본 스프라이트를 폭=지름으로 줄여 상반신(머리~스카프)이 원 안에 오도록 앉히고, 원형 마스크+얇은 테두리를 씌운 raw RGBA(dy=0..BOUNCE_PX)."""
+    from PIL import ImageDraw
+    d, bw = PIP["d"], PIP["border"]
+    sc = d / sp_full.width
+    sp = sp_full.resize((d, round(sp_full.height * sc)), Image.LANCZOS)
+    mask = Image.new("L", (d * 4, d * 4), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, d * 4 - 1, d * 4 - 1), fill=255)
+    mask = mask.resize((d, d), Image.LANCZOS)
+    res = {}
+    for dy in range(BOUNCE_PX + 1):
+        c = Image.new("RGBA", (d, d), PIP["bg"] + (255,))
+        c.alpha_composite(sp, (0, PIP["shift_y"] + BOUNCE_PX - dy))
+        ring = Image.new("RGBA", (d * 4, d * 4), (0, 0, 0, 0))
+        ImageDraw.Draw(ring).ellipse((0, 0, d * 4 - 1, d * 4 - 1), outline=PIP["ring"] + (255,), width=bw * 4)
+        c.alpha_composite(ring.resize((d, d), Image.LANCZOS))
+        c.putalpha(mask)
+        res[dy] = c.tobytes()
+    return res
+
+
 def probe_video(p: Path) -> dict:
     import json
     ffprobe = str(Path(_ffmpeg()).with_name("ffprobe.exe")) if Path(_ffmpeg()).with_name("ffprobe.exe").exists() \
@@ -179,7 +202,7 @@ def probe_video(p: Path) -> dict:
 
 # ── 3) 합성 ──────────────────────────────────────────────────────
 def apply_overlay(video: Path, wav: Path, out: Path, layout: str = "auto", fps: float | None = None,
-                  start: float = 0.0) -> dict:
+                  start: float = 0.0, pip: bool = False) -> dict:
     """video 위에 버튜버를 입혀 out 으로 저장(오디오는 video 의 것을 그대로 복사). 반환: 요약 dict."""
     video, wav, out = Path(video), Path(wav), Path(out)
     info = probe_video(video)
@@ -197,13 +220,19 @@ def apply_overlay(video: Path, wav: Path, out: Path, layout: str = "auto", fps: 
     bl = blink_frames(n, fps)
     bo = bounce_px(n, fps)
 
-    sp = load_sprites(cfg["h"])
-    pad = BOUNCE_PX
-    cache = {k: _canvas_bytes(v, pad) for k, v in sp.items()}
-    cw, ch = sp["mouth_closed"].size[0], sp["mouth_closed"].size[1] + 2 * pad
-    ox = W - cw - cfg["margin_r"]
-    bottom = cfg["bottom"] if cfg["bottom"] is not None else H
-    oy = bottom - cfg["h"] - pad                       # 스프라이트 몸통 하단이 bottom 에 닿는다(바운스 시 위로만 이동)
+    if pip:
+        full = load_sprites(690)           # 원본 높이 그대로(480x690)
+        cache = {k: _pip_bytes(v) for k, v in full.items()}
+        cw = ch = PIP["d"]
+        ox, oy = W - cw - PIP["margin_r"], PIP["bottom"] - ch
+    else:
+        sp = load_sprites(cfg["h"])
+        pad = BOUNCE_PX
+        cache = {k: _canvas_bytes(v, pad) for k, v in sp.items()}
+        cw, ch = sp["mouth_closed"].size[0], sp["mouth_closed"].size[1] + 2 * pad
+        ox = W - cw - cfg["margin_r"]
+        bottom = cfg["bottom"] if cfg["bottom"] is not None else H
+        oy = bottom - cfg["h"] - pad                   # 스프라이트 몸통 하단이 bottom 에 닿는다(바운스 시 위로만 이동)
 
     cmd = [_ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(video),
            "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{cw}x{ch}", "-r", f"{fps:.6f}", "-i", "-",
@@ -222,7 +251,7 @@ def apply_overlay(video: Path, wav: Path, out: Path, layout: str = "auto", fps: 
             raise RuntimeError(err[-1500:])
     except BrokenPipeError:
         raise RuntimeError(p.stderr.read().decode("utf-8", "replace")[-1500:])
-    return {"layout": layout, "frames": n, "fps": fps, "pos": [ox, oy], "sprite": [cw, ch],
+    return {"layout": layout, "pip": pip, "frames": n, "fps": fps, "pos": [ox, oy], "sprite": [cw, ch],
             "mouth_open_pct": round(float((st == 2).mean() * 100), 1), "mouth_half_pct": round(float((st == 1).mean() * 100), 1),
             "blinks": int(((bl[1:] & ~bl[:-1])).sum() + int(bl[0])), "out": str(out)}
 
@@ -276,6 +305,7 @@ def main(argv=None) -> int:
     ap.add_argument("--video"); ap.add_argument("--wav"); ap.add_argument("--out")
     ap.add_argument("--layout", default="auto", choices=["auto", "longform", "shorts"])
     ap.add_argument("--start", type=float, default=0.0, help="wav 가 영상보다 늦게 시작하면 초 단위 오프셋")
+    ap.add_argument("--vtuber-pip", action="store_true", help="우측 하단 둥근 앵커 창(PIP, 지름 360) 모드 (기본 OFF)")
     ap.add_argument("--test", action="store_true", help="10초 시험 클립 → rendered/vtuber_overlay_test.mp4")
     ap.add_argument("--test-layout", default="longform", choices=["longform", "shorts"])
     a = ap.parse_args(argv)
@@ -285,7 +315,7 @@ def main(argv=None) -> int:
         return 0
     if not (a.video and a.wav and a.out):
         ap.error("--video --wav --out 이 필요합니다 (또는 --test)")
-    print(apply_overlay(Path(a.video), Path(a.wav), Path(a.out), a.layout, start=a.start))
+    print(apply_overlay(Path(a.video), Path(a.wav), Path(a.out), a.layout, start=a.start, pip=a.vtuber_pip))
     return 0
 
 
