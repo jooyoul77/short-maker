@@ -1023,7 +1023,17 @@ def claude_logged_in(fh) -> bool:
 _AUTH_WARN_AT = 0.0
 
 
-def process_task(q: Path, f: Path, fh) -> bool:
+LIGHT_TASK_RE = __import__("re").compile(r"extract_sub|light|parallel|병렬", __import__("re").I)
+
+
+class _NoProgress:
+    """가벼운(병렬) task 는 progress.json 을 건드리지 않는다."""
+    def update(self, *a, **k): pass
+    def done(self, *a, **k): pass
+    def fail(self, *a, **k): pass
+
+
+def process_task(q: Path, f: Path, fh, light: bool = False) -> bool:
     global _AUTH_WARN_AT, QUEUE_TOKEN_FILE
     QUEUE_TOKEN_FILE = q / "claude-oauth-token.txt"
     name = f.stem
@@ -1048,13 +1058,13 @@ def process_task(q: Path, f: Path, fh) -> bool:
     log(f"=== 클로드 task 시작: {name} ===", fh)
     t0 = time.time()
     res_log = done / f"{stamp}_{name}_result.log"
-    pg = Progress(name, q)
+    pg = _NoProgress() if light else Progress(name, q)
     pg.update(0, "작업 지시서 접수")
     try:
         if not text:
             raise RuntimeError("task 파일이 비어 있습니다.")
         pg.update(5, "git 스냅샷")
-        if not snapshot(name, fh):
+        if not light and not snapshot(name, fh):   # 가벼운 병렬 task 는 코드를 안 고치므로 스냅샷 생략(git 락 충돌 방지)
             raise RuntimeError("git 스냅샷 실패 - 안전을 위해 실행하지 않습니다.")
         log("(2) claude -p 실행", fh)
         pg.update(10, "클로드 작업 중 (끝나면 100%)")
@@ -1173,6 +1183,24 @@ def main(argv=None) -> int:
     seen: dict = {}
     tseen: dict = {}
     skip: set = set()
+    # 멀티 워커: 일반 task 는 서로 직렬(heavy_lock), 이름에 extract_sub/light/parallel/병렬 이 든 가벼운 task 는 동시에 실행
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    pool = ThreadPoolExecutor(max_workers=8)
+    inflight: set = set()
+    heavy_lock = threading.Lock()
+
+    def run_one(qq, tf, light):
+        try:
+            if light:
+                process_task(qq, tf, fh, light=True)
+            else:
+                with heavy_lock:
+                    process_task(qq, tf, fh)
+        except Exception as e:
+            log(f"[멀티] task 스레드 오류 {tf.name}: {e}", fh)
+        finally:
+            inflight.discard(tf.name)
     if a.bridge and q:
         # Phase 25: 켜는 시점에 이미 있던 번호 task(claude_task_<숫자>_*.txt)도 done/ 에 결과 로그가 없으면 바로 실행한다.
         # (처리된 task 는 시작 때 done/ 으로 옮겨지므로 루트에 남은 번호 task 는 미처리다.) 번호 없는 옛 파일은 계속 무시.
@@ -1190,9 +1218,13 @@ def main(argv=None) -> int:
                         process(q, f, fh)
                     if a.bridge:
                         for tf in (sorted(q.glob("claude_task_*.txt")) if a.once else stable_tasks(q, tseen, skip)):
-                            if tf.name in skip:
+                            if tf.name in skip or tf.name in inflight:
                                 continue
-                            process_task(q, tf, fh)
+                            if a.once:
+                                process_task(q, tf, fh)
+                            else:
+                                inflight.add(tf.name)
+                                pool.submit(run_one, q, tf, bool(LIGHT_TASK_RE.search(tf.name)))
                 except OSError as e:
                     log(f"큐 폴더 접근 오류(드라이브 동기화 끊김?) -> GitHub 큐로 계속: {e}", fh)
                     gnext = 0.0       # 드라이브가 막히면 바로 git 쪽을 확인
@@ -1210,7 +1242,7 @@ def main(argv=None) -> int:
                     log(f"[gitq] 오류(무시하고 계속): {e}", fh)
             if a.once:
                 break
-            if check_restart(fh):
+            if not inflight and check_restart(fh):   # 실행 중인 task 가 있으면 재시작 보류(끊김 방지)
                 return RESTART_EXIT
             time.sleep(a.interval)
     except KeyboardInterrupt:
