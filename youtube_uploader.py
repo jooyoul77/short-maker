@@ -37,7 +37,15 @@ DEFAULT_PROFILE = ROOT / "chrome_youtube_profile"
 REPORT_DIR = ROOT / "rendered"
 SHOT_DIR = ROOT / "output" / "youtube_uploader"
 STUDIO = "https://studio.youtube.com/"
-CHANNELS = ("뜨하하", "숫자로 읽는 세상")
+CHANNELS = ("뜨하하", "숫자로 읽는 세상", "오늘의 리빙픽")
+
+LITTLY_URL = "litt.ly/livingpick26"
+
+
+def livingpick_note(number: str) -> str:
+    """오늘의 리빙픽 설명란·고정댓글 기본 문구 (쿠팡 직링크는 유튜브에서 클릭 불가)."""
+    return (f"👉 구매 링크는 채널 프로필({LITTLY_URL}) → [{number}번]에서 바로 보실 수 있어요!\n"
+            "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.")
 
 TITLE_MAX = 100
 DESC_MAX = 5000
@@ -87,7 +95,16 @@ def parse_meta(text: str) -> dict:
     if tags and "#" not in desc:
         desc = (desc + "\n\n" + tags).strip()
     pinned = secs.get("고정댓글", "")
-    return {"title": title, "description": desc, "pinned_comment": pinned, "hashtags": tags}
+    number = secs.get("상품번호", "").strip().strip("[]").removesuffix("번").strip()
+    link = next((ln.strip() for ln in secs.get("쿠팡링크", "").split("\n") if ln.strip()), "")
+    if number:                                   # 작업 지시서 #85: 직링크 대신 리틀리 안내문을 기본으로
+        note = livingpick_note(number)
+        if LITTLY_URL not in desc:
+            desc = (note + "\n\n" + desc).strip() if desc else note
+        if LITTLY_URL not in pinned:
+            pinned = (note + "\n\n" + pinned).strip() if pinned else note
+    return {"title": title, "description": desc, "pinned_comment": pinned, "hashtags": tags,
+            "product_number": number, "coupang_link": link}
 
 
 def validate_meta(meta: dict) -> list[str]:
@@ -861,6 +878,10 @@ def run(args) -> int:
     errs = validate_meta(meta)
     if errs:
         return finish(EXIT_FAIL, error="; ".join(errs))
+    if meta.get("product_number"):
+        rep["product_number"] = meta["product_number"]
+    if meta.get("coupang_link"):
+        rep["coupang_link"] = meta["coupang_link"]      # 리틀리 등록용으로 리포트에만 기록
     log(f"제목: {meta['title']}")
     log(f"설명 {len(meta['description'])}자 · 고정댓글 {len(meta['pinned_comment'])}자")
 

@@ -50,6 +50,13 @@
 - 한 번에 전체 렌더 금지. `python -m stats_longform.longform_render --preview` 로 **1장 앞 30초만** 만들어 검수 →
   `--approve-preview` 로 승인 → 그 뒤 전체(챕터별 분할 렌더 후 concat). 승인 전 10분+ 전체 렌더는 종료 코드 3 으로 막힌다(`--skip-preview` 로 우회 가능, 비권장).
 
+## 10. 오늘의 리빙픽(@livingpick26) 상품 번호·리틀리 안내 (작업 지시서 #85)
+- 유튜브 쇼츠 설명란·댓글의 쿠팡 직링크는 클릭이 막힘 → 채널 프로필 `https://litt.ly/livingpick26` 의 번호 목록으로 안내. 현재 마지막 번호 `07`(미니 실링기), 다음은 `08`.
+- 주문서에 `"product_number": "08"` (선택 `"coupang_link"`). 있으면 마지막 3초(`cta_sec`)에 CTA 자막 `프로필 링크 → [08번]` 자동 표시 (`focus_short.cta_overlay`).
+- 메타 `*_meta.txt` 에 `[상품번호]`(`08`)·`[쿠팡링크]` 섹션 → `youtube_uploader.py` 가 설명란·고정댓글 맨 위에 기본 문구를 넣는다 (채널명 `오늘의 리빙픽`):
+  `👉 구매 링크는 채널 프로필(litt.ly/livingpick26) → [08번]에서 바로 보실 수 있어요!` + 쿠팡 파트너스 수수료 문구.
+- 쿠팡 단축링크는 설명란에 넣지 않고 업로드 리포트 JSON `coupang_link` 필드에만 기록(리틀리 등록용). 포커스 렌더 리포트에도 `product_number`·`cta_text`·`coupang_link` 기록.
+
 ## 자동 필터 사용법
 - 코드: `from ai_gateway.quality_gate import check_shorts_order` → `{"passes", "reasons", "metrics"}`.
 - 명령줄: `python -m ai_gateway.quality_gate 주문서.json` (통과 0 / 차단 1).

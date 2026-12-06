@@ -368,7 +368,8 @@ def mux(video: Path, voice: Path, sfx: Path, times: list[float], gain_db: float,
 # ===================================================================== 5-b) 고정 틀: 배지 + 마지막 BEFORE vs AFTER 분할 컷 (작업 지시서 #76)
 BADGE_STYLE = {"before": ((55, 55, 60, 235), (255, 255, 255)),
                "after": ((255, 229, 0, 245), (17, 17, 17)),
-               "spec": ((255, 255, 255, 238), (17, 17, 17))}
+               "spec": ((255, 255, 255, 238), (17, 17, 17)),
+               "cta": ((255, 229, 0, 245), (17, 17, 17))}
 BADGE_XY = (48, 90)          # 상단 둥근 배지 왼쪽 위 (스펙 배지는 오른쪽 끝 정렬)
 
 
@@ -483,6 +484,25 @@ def badge_overlays(shots: list[dict], vis: dict, order: dict, t_end: float, work
     return res
 
 
+def cta_text(order: dict) -> str | None:
+    """작업 지시서 #85: product_number 가 있으면 마지막 CTA 자막 '프로필 링크 → [08번]'."""
+    n = str(order.get("product_number") or "").strip()
+    return f"프로필 링크 → [{n}번]" if n else None
+
+
+def cta_overlay(order: dict, total: float, work: Path) -> dict | None:
+    """마지막 3초(cta_sec) 하단 CTA 배지 오버레이."""
+    text = cta_text(order)
+    if not text:
+        return None
+    from PIL import Image
+    p = make_badge(text, "cta", work / "badges" / "cta.png", 64)
+    with Image.open(p) as im:
+        w = im.width
+    start = max(0.0, round(total - float(order.get("cta_sec", 3.0)), 3))
+    return {"kind": "cta", "start": start, "end": total, "path": p, "x": (W - w) // 2, "y": 1480}
+
+
 def make_cover(vis_path: Path, title: str, out: Path) -> Path:
     """대표 장면 + 위쪽 굵은 흰 글자(검정 테두리) 1~2줄, 핵심어 옐로."""
     from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -570,6 +590,13 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
         shots, t_cmp = apply_compare(shots, total, vis, cids, order, rh, work)
         rep["compare"] = {"before": cids[0], "after": cids[1], "start_sec": t_cmp, "dur_sec": round(total - t_cmp, 3)}
     overlays = badge_overlays(shots, vis, order, t_cmp, work)
+    cta = cta_overlay(order, total, work)
+    if cta:
+        overlays.append(cta)
+        rep["product_number"] = str(order["product_number"])
+        rep["cta_text"] = cta_text(order)
+    if order.get("coupang_link"):
+        rep["coupang_link"] = order["coupang_link"]
     rep["badges"] = [{k: (str(v) if k == "path" else v) for k, v in o.items() if k != "path"} for o in overlays]
     log(f"컷 {len(shots)}개 · 첫 컷 {cuts[0]:.2f}s · 평균 {total / len(cuts):.2f}s")
 
