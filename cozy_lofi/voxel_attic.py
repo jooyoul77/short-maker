@@ -1,7 +1,7 @@
 """Cozy Block Lofi 4화 — 2D 복셀 다락방 (게임 미실행, 정지 일러스트 + OpenCV 애니메이션) (Phase 90, 작업 지시서 #94).
 
   (studio\\.venv\\Scripts\\python.exe 로 실행 — numpy·opencv 필요, 마인크래프트 서버·GPU 불필요)
-  python voxel_attic.py preview            # 30초 미리보기(22초 밤 + 8초 일출) → 드라이브 rendered/cozy_ep04_voxel_preview_30s.mp4
+  python voxel_attic.py preview            # 30초 미리보기(22초 밤 + 8초 일출) → 드라이브 rendered/cozy_ep05_voxel_preview_30s.mp4
   python voxel_attic.py full               # 10시간(36000초, 마지막 5분 일출). 프레임을 ffmpeg 로 직접 스트리밍 (매우 오래 걸림)
   python voxel_attic.py full --fps 12 --hours 10 --out x.mp4
   python voxel_attic.py selftest           # 짧은 5프레임 + 규격 점검
@@ -9,7 +9,7 @@
 원본: assets/cozy_voxel_attic_v2.png (G:\\내 드라이브\\shorts-queue\\cozy_voxel_attic_v2.png 복사본) → 1920x1080.
 애니메이션 4종: ① 랜턴 4개 숨쉬기 글로우 ② 벽난로 불꽃 일렁임·불티·바닥 반사 ③ 주인공 이불·강아지·고양이 호흡(4.5초, ~1.6px)
                ④ 창밖: 눈송이 + 별자리 대각선 이동(10시간 비반복) + 마지막 5분 일출(+ 실내 아침 틴트).
-오디오: make_lofi_bgm.py --preset stargaze_piano (빗소리 0).
+오디오: 수면 로파이 3곡(assets/bgm) 3초 크로스페이드 + 장작 12%. 창밖: 유성(3~8분)·산타 썰매(40~60분).
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ ASSET = HERE / "assets" / "cozy_voxel_attic_v2.png"
 DRIVE_SRC = Path(r"G:\내 드라이브\shorts-queue\cozy_voxel_attic_v2.png")
 OUT = HERE / "output"
 RENDERED = Path(r"G:\내 드라이브\shorts-queue\rendered")
-REPORT_NAME = "cozy_ep04_report.json"
+REPORT_NAME = "cozy_ep05_report.json"
 PRESET = "stargaze_piano"
 W, H = 1920, 1080
 SRC_W, SRC_H = 1672, 941          # 원본 좌표계 — 아래 모든 좌표는 원본 기준, S 배로 확대
@@ -256,6 +256,87 @@ def blue_or_dark(f: np.ndarray) -> np.ndarray:
     return np.clip((b + 4) / 14.0, 0, 1)
 
 
+
+# ---------------------------------------------------------------- 창밖 이벤트 (유성·산타 썰매)
+METEOR_DUR, SANTA_DUR_PREVIEW, SANTA_DUR_FULL = 1.3, 6.0, 75.0
+
+
+def sky_events(total: float, dawn: float) -> dict:
+    """유성/산타 시작 시각 목록 (결정적). 미리보기: 유성 6초·산타 14초. 본편: 유성 3~8분, 산타 40~60분 간격."""
+    if total <= 60:
+        return {"meteors": [(6.0, 0)], "santas": [14.0], "santa_dur": SANTA_DUR_PREVIEW}
+    rng = np.random.default_rng(95)
+    night = total - dawn
+    met, t = [], float(rng.uniform(120, 300))
+    while t < night - 10:
+        met.append((t, int(rng.integers(1 << 30))))
+        if rng.random() < 0.3 and t + 9 < night:  # 가끔 1~2개 연달아
+            met.append((t + float(rng.uniform(4, 9)), int(rng.integers(1 << 30))))
+        t += float(rng.uniform(180, 480))
+    san, t = [], float(rng.uniform(900, 1800))
+    while t < night - SANTA_DUR_FULL - 5:
+        san.append(t)
+        t += float(rng.uniform(2400, 3600))
+    return {"meteors": met, "santas": san, "santa_dur": SANTA_DUR_FULL}
+
+
+def draw_sky_events(reg: np.ndarray, sk: np.ndarray, bx0: int, by0: int, nt: float, ev: dict, fade: float) -> None:
+    """reg(하늘 ROI, BGR float)에 유성 꼬리·산타 썰매 실루엣을 하늘 마스크 sk 로 더한다."""
+    if fade <= 0:
+        return
+    h, w = reg.shape[:2]
+    lay = np.zeros((h, w), np.float32)
+    x_lo, x_hi = 380 * SX, 900 * SX
+    # 유성
+    for st, seed in ev["meteors"]:
+        u = (nt - st) / METEOR_DUR
+        if not 0 <= u <= 1:
+            continue
+        r = np.random.default_rng(seed + int(st))
+        ang = np.deg2rad(r.uniform(20, 55))
+        sgn = 1 if r.random() < 0.5 else -1
+        L = r.uniform(170, 230) * SX
+        x0 = (r.uniform(480, 800) if sgn > 0 else r.uniform(500, 820)) * SX - sgn * L * 0.5 * np.cos(ang)
+        y0 = r.uniform(190, 250) * SY - L * 0.5 * np.sin(ang)
+        dx, dy = sgn * np.cos(ang), np.sin(ang)
+        hu = u ** 0.8
+        hx, hy = x0 + dx * L * hu, y0 + dy * L * hu
+        al = float(np.sin(np.pi * u) ** 0.7)
+        tail = L * 0.45
+        for k in range(14):
+            a0, a1 = k / 14, (k + 1) / 14
+            p0 = (hx - dx * tail * a0 - bx0, hy - dy * tail * a0 - by0)
+            p1 = (hx - dx * tail * a1 - bx0, hy - dy * tail * a1 - by0)
+            cv2.line(lay, (int(p0[0] * 8), int(p0[1] * 8)), (int(p1[0] * 8), int(p1[1] * 8)),
+                     al * (1 - a0) ** 1.6, max(1, int(round(1.6 * (1 - a0) + 0.6))), cv2.LINE_AA, 3)
+        cv2.circle(lay, (int((hx - bx0) * 8), int((hy - by0) * 8)), int(1.6 * 8), al, -1, cv2.LINE_AA, 3)
+    lay = cv2.GaussianBlur(lay, (0, 0), 1.3)
+    # 산타 썰매 (복셀 블록 실루엣, 은은하게)
+    sl = np.zeros((h, w), np.float32)
+    for st in ev["santas"]:
+        u = (nt - st) / ev["santa_dur"]
+        if not 0 <= u <= 1:
+            continue
+        al = float(smooth(0, 0.12, u) * smooth(1, 0.88, u)) * 0.55
+        cx = (x_lo - 40 * SX) + (x_hi - x_lo + 80 * SX) * u
+        cy = (205 - 18 * np.sin(u * np.pi)) * SY + 3 * np.sin(u * 26)
+        b = 4.0 * SX  # 복셀 한 칸
+        # (dx칸, dy칸, 가로칸, 세로칸) — 오른쪽으로 진행: 루돌프 2마리 + 줄 + 썰매 + 산타
+        blocks = [(-14, 0, 3, 1), (-14, -1, 1, 1), (-13, 1, 1, 1), (-11, 1, 1, 1),   # 루돌프 앞
+                  (-9, 0, 3, 1), (-9, -1, 1, 1), (-8, 1, 1, 1), (-6, 1, 1, 1),       # 루돌프 뒤
+                  (-5, 0, 3, 0.3), (-2, 0, 6, 1.5), (-2, -1, 1, 1), (4, -1, 1, 1),   # 줄·썰매 몸체·곡선
+                  (-1, -2, 2, 2), (-1, -3, 2, 1),                                     # 산타·모자
+                  (-3, 2, 9, 0.4)]                                                    # 활주
+        for bxk, byk, bw_, bh_ in blocks:
+            x1_, y1_ = cx + bxk * b - bx0, cy + byk * b - by0
+            cv2.rectangle(sl, (int(x1_), int(y1_)), (int(x1_ + bw_ * b), int(y1_ + bh_ * b)), al, -1)
+        cv2.circle(sl, (int(cx - 14 * b - bx0 + 0.5 * b), int(cy - 0.3 * b - by0)), 2, al * 1.3, -1)  # 루돌프 코 포인트
+    sl = cv2.GaussianBlur(sl, (0, 0), 0.8)
+    warm = np.array([200, 235, 255], np.float32)   # BGR 은은한 따뜻한 흰빛
+    santa_c = np.array([150, 190, 255], np.float32)
+    reg[:] = np.clip(reg + (lay[..., None] * warm * 150 + sl[..., None] * santa_c * 0.95) * sk * fade, 0, 255)
+
+
 # ---------------------------------------------------------------- 프레임 렌더
 def sunrise_colors(p: float) -> tuple[np.ndarray, np.ndarray]:
     """(위쪽, 지평선쪽) BGR — 밤 남색 → 보라 → 주황 → 여명."""
@@ -272,6 +353,10 @@ def sunrise_colors(p: float) -> tuple[np.ndarray, np.ndarray]:
 
 
 def render_frame(A: Assets, t: float, total: float, dawn_len: float) -> np.ndarray:
+    key = (total, dawn_len)
+    if getattr(A, '_ev_key', None) != key:
+        A._ev_key, A._ev = key, sky_events(total, dawn_len)
+    ev = A._ev
     tl = timeline(t, total, dawn_len)
     p, nt = tl["dawn"], tl["night_t"]
     f = A.plate.astype(np.float32)
@@ -304,6 +389,7 @@ def render_frame(A: Assets, t: float, total: float, dawn_len: float) -> np.ndarr
         lay = (samp(A.star_faint) * 0.85 + samp(A.star_bright) * tw + samp(A.star_lines) * 0.8)[..., None]
         reg_add = lay * A.star_tint * 0.95 * star_fade
         reg[:] = np.clip(reg + reg_add * sk, 0, 255)
+    draw_sky_events(reg, sk, bx0, by0, nt, ev, star_fade)
     if p > 0:
         top, bot = sunrise_colors(p)
         h = reg.shape[0]
@@ -395,14 +481,75 @@ def render_frame(A: Assets, t: float, total: float, dawn_len: float) -> np.ndarr
 
 
 # ---------------------------------------------------------------- 오디오
+BGM_DIR = HERE / "assets" / "bgm"
+BGM_FILES = ["cozy_sleep_01.mp3", "cozy_sleep_02.mp3", "cozy_sleep_03.mp3"]
+DRIVE_QUEUE = Path(r"G:\내 드라이브\shorts-queue")
+XFADE = 3.0
+FIRE_VOL = 0.12
+
+
+def _dur(f: Path) -> float:
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(f)],
+                       capture_output=True, text=True)
+    return float(r.stdout.strip())
+
+
+def make_fire_wav(out: Path, sec: float = 60.0, sr: int = 44100) -> Path:
+    """아주 옅은 장작 타는 소리(저역 럼블 + 드문 탁탁 클릭) — 루프 가능하도록 끝을 처음에 섞는다."""
+    import wave
+    rng = np.random.default_rng(7)
+    n = int(sec * sr)
+    lo = np.cumsum(rng.normal(0, 1, n)); lo -= np.convolve(lo, np.ones(sr // 2) / (sr // 2), "same")
+    lo = cv2.GaussianBlur(lo.astype(np.float32)[None, :], (0, 0), sigmaX=40).ravel()
+    lo = lo / (np.abs(lo).max() + 1e-9) * 0.35
+    y = lo.copy()
+    for _ in range(int(sec * 5)):
+        i = int(rng.integers(0, n - 4000))
+        m = int(rng.integers(300, 3000))
+        env = np.exp(-np.arange(m) / (m / 5.0))
+        y[i:i + m] += rng.normal(0, 1, m) * env * float(rng.uniform(0.1, 0.8))
+    k = sr  # 1초 크로스페이드로 이음새 제거
+    y[:k] = y[:k] * np.linspace(0, 1, k) + y[-k:] * np.linspace(1, 0, k)
+    y = y[:-k]
+    y = y / (np.abs(y).max() + 1e-9) * 0.9
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(out), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
+        w.writeframes((y * 32767).astype(np.int16).tobytes())
+    return out
+
+
 def make_audio(minutes: float, out_wav: Path) -> Path:
-    mk = HERE / "audio" / "make_lofi_bgm.py"
-    out_wav.parent.mkdir(parents=True, exist_ok=True)
-    cmd = [sys.executable, str(mk), "--minutes", f"{minutes:.3f}", "--preset", PRESET, "--out", str(out_wav)]
-    log("BGM: " + " ".join(cmd[1:]))
+    """수면 로파이 3곡 3초 크로스페이드 루프 사이클(이음새까지 크로스페이드) + 장작 소리 12% 믹스.
+    반환 파일은 1사이클 — ffmpeg 에서 -stream_loop -1 로 반복."""
+    BGM_DIR.mkdir(parents=True, exist_ok=True)
+    for n in BGM_FILES:
+        if not (BGM_DIR / n).exists() and (DRIVE_QUEUE / n).exists():
+            shutil.copy2(DRIVE_QUEUE / n, BGM_DIR / n)
+    songs = [BGM_DIR / n for n in BGM_FILES]
+    if not all(x.exists() for x in songs):
+        raise SystemExit("수면 로파이 mp3 없음: " + str(BGM_DIR))
+    durs = [_dur(x) for x in songs]
+    chain_in = songs + [songs[0]]
+    fc, last = [], "0:a"
+    for i in range(1, len(chain_in)):
+        fc.append(f"[{last}][{i}:a]acrossfade=d={XFADE}:c1=tri:c2=tri[x{i}]")
+        last = f"x{i}"
+    t_end = sum(durs) - XFADE * (len(songs) - 1)      # 마지막 1번 곡이 시작되는 시각
+    fc.append(f"[{last}]atrim=start={XFADE}:end={t_end + XFADE},asetpts=PTS-STARTPTS,aresample=44100,"
+              f"aformat=channel_layouts=stereo[mus]")
+    fire = make_fire_wav(OUT / "cozy_ep05_fire.wav")
+    k = len(chain_in)
+    fc.append(f"[{k}:a]aformat=channel_layouts=stereo,volume={FIRE_VOL}[fire]")
+    fc.append("[mus][fire]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[out]")
+    cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
+    for x in chain_in:
+        cmd += ["-i", str(x)]
+    cmd += ["-stream_loop", "-1", "-i", str(fire), "-filter_complex", ";".join(fc), "-map", "[out]", str(out_wav)]
+    log("BGM 사이클 합성: " + " → ".join(x.name for x in chain_in) + f" + 장작 {int(FIRE_VOL * 100)}%")
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0 or not out_wav.exists():
-        raise SystemExit("BGM 생성 실패:\n" + (r.stdout + r.stderr)[-1500:])
+        raise SystemExit("BGM 합성 실패:\n" + (r.stdout + r.stderr)[-1500:])
     return out_wav
 
 
@@ -411,7 +558,7 @@ def ffmpeg_cmd(out: Path, audio: Path, fps: int, dur: float, nvenc: bool) -> lis
            else ["-c:v", "libx264", "-preset", "medium", "-crf", "19"])
     return ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
             "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-",
-            "-i", str(audio), "-t", f"{dur:.3f}", *enc, "-pix_fmt", "yuv420p",
+            "-stream_loop", "-1", "-i", str(audio), "-t", f"{dur:.3f}", *enc, "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "192k", "-af", f"afade=t=in:d=1.5,afade=t=out:st={max(0, dur - 3):.2f}:d=3",
             "-movflags", "+faststart", "-shortest", str(out)]
 
@@ -459,18 +606,13 @@ def main() -> None:
 
     if a.mode == "preview":
         total, dawn_len, fps = PREVIEW_SEC, PREVIEW_DAWN_SEC, a.fps or FPS
-        out = a.out or OUT / "cozy_ep04_voxel_preview_30s.mp4"
-        slug = "ep04_voxel_preview_30s"
+        out = a.out or OUT / "cozy_ep05_voxel_preview_30s.mp4"
+        slug = "ep05_voxel_preview_30s"
     else:
         total, dawn_len, fps = a.hours * 3600.0, FULL_DAWN_SEC, a.fps or 15
-        out = a.out or OUT / "cozy_ep04_voxel_attic_10h.mp4"
-        slug = "ep04_voxel_attic_10h"
-    audio = make_audio(min(total / 60.0, 15.0) if a.mode == "full" else 0.55, OUT / f"cozy_ep04_bgm_{a.mode}.wav")
-    if a.mode == "full":  # 15분 BGM 을 전체 길이로 무한 반복
-        looped = OUT / "cozy_ep04_bgm_loop.wav"
-        subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-stream_loop", "-1", "-i", str(audio),
-                        "-t", f"{total:.0f}", str(looped)], check=True)
-        audio = looped
+        out = a.out or OUT / "cozy_ep05_voxel_attic_10h.mp4"
+        slug = "ep05_voxel_attic_10h"
+    audio = make_audio(0, OUT / "cozy_ep05_bgm_cycle.wav")
     res = render(out, total, dawn_len, fps, audio, not a.cpu)
     A = res.pop("A")
     if res["returncode"] != 0 or not out.exists():
@@ -478,15 +620,15 @@ def main() -> None:
     # 점검 프레임 4장
     thumbs = []
     for label, tt in (("night", 5.0), ("night_late", total - dawn_len - 1), ("dawn_mid", total - dawn_len * 0.5), ("dawn_end", total - 0.3)):
-        p_ = OUT / f"cozy_ep04_{a.mode}_{label}.png"
+        p_ = OUT / f"cozy_ep05_{a.mode}_{label}.png"
         cv2.imwrite(str(p_), render_frame(A, max(0.0, tt), total, dawn_len))
         thumbs.append(str(p_))
     probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,width,height,r_frame_rate,duration",
                             "-of", "json", str(out)], capture_output=True, text=True)
     report = {
-        "episode": slug, "work_order": "#94", "phase": 90, "mode": a.mode,
+        "episode": slug, "work_order": "#95", "phase": 91, "mode": a.mode,
         "source_image": str(ASSET), "source_size": list(A.src_size), "output_size": [W, H], "fps": fps,
-        "duration_sec": total, "dawn_sec": dawn_len, "audio_preset": PRESET, "game_required": False,
+        "duration_sec": total, "dawn_sec": dawn_len, "audio": {"tracks": BGM_FILES, "crossfade_sec": XFADE, "fire_volume": FIRE_VOL}, "game_required": False,
         "animations": {
             "lanterns": [{"center_src": d[0], "period_sec": d[2], "amplitude": "±13%"} for d in A.lantern_def],
             "fireplace": "다중 사인 불꽃 일렁임 + 불티 3 + 바닥 주황 반사 플리커",
@@ -494,6 +636,7 @@ def main() -> None:
             "window": {"snow_flakes": 130, "star_drift_px_total": ([-340, 210] if total > 60 else [round(-7.5 * (total - dawn_len)), round(4.6 * (total - dawn_len))]),
                        "sunrise": f"마지막 {dawn_len:.0f}초: 보라→주황→여명, 해 상승, 실내 창가 아침 틴트"},
         },
+        "sky_events": {k_: v_ for k_, v_ in sky_events(total, dawn_len).items()},
         "render": res, "output": str(out), "check_frames": thumbs,
         "ffprobe": json.loads(probe.stdout or "{}"),
         "made_at": time.strftime("%Y-%m-%d %H:%M:%S"),
