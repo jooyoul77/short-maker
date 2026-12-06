@@ -11,6 +11,8 @@
   2) AI 손 생성 프롬프트(hand·hands·fingers·손가락·손 클로즈업 …) — real_photo_mode 는 제외
   3) 1편 = 1개념 위반: 한 편에 지표/주제 2개 이상
   4) 첫 3초 훅(질문·숫자·장면) 누락
+  5) 정지 화면 > 4.0초 (작업 지시서 #80, 롱폼·쇼츠 공통) — 줌/팬/강조 또는 컷 전환 필수
+경고(차단 아님): 같은 장면 스타일 3회 연속, 1분당 시각 요소 3종 미만
 
 CLI: python -m ai_gateway.quality_gate 주문서.json [...]
 """
@@ -27,6 +29,9 @@ RHYTHM_PRESET = Path(__file__).resolve().parent / "presets" / "coupang_rhythm.js
 MAX_AVG_CUT_SEC = 1.8
 MAX_FIRST_CUT_SEC = 1.5
 HOOK_WINDOW_SEC = 3.0
+MAX_STILL_SEC = 4.0          # 한 화면 정지 최대 길이(롱폼·쇼츠 공통)
+MIN_VISUAL_KINDS_PER_MIN = 3
+MAX_SAME_STYLE_RUN = 2       # 같은 스타일 3회 연속 금지
 SPEECH_CPS = 7.0            # 한국어 TTS 대략 초당 7자(공백 제외)
 
 # ---------------------------------------------------------------- 2) 손
@@ -280,6 +285,55 @@ def check_hook(order: dict) -> tuple[list[str], dict]:
     return ["[훅] 첫 3초 훅(질문 '?'·숫자·장면) 없음 — hook_text 나 첫 문장을 질문/숫자로, 또는 hook_scene 지정"], h
 
 
+# ====================================================================== 5) 정지 화면·장면 다양성 (#80)
+def _scene_durs(order: dict) -> list[float]:
+    d = list(_explicit_cuts(order))
+    for sc in _scenes(order):
+        v = _num(sc.get("dur") or sc.get("duration") or sc.get("sec"))
+        if v:
+            d.append(v)
+    return d
+
+
+def check_still_duration(durs: list[float], what: str = "컷") -> list[str]:
+    """컷/장면 하나가 4.0초를 넘으면 FAIL 사유."""
+    bad = [x for x in durs if x > MAX_STILL_SEC + 1e-6]
+    if not bad:
+        return []
+    return [f"[정지] {what} {len(bad)}개가 {MAX_STILL_SEC:.0f}초 초과(최대 {max(bad):.1f}초) — "
+            f"{MAX_STILL_SEC:.0f}초 넘는 정지 화면 금지, 줌/팬/강조 또는 컷 전환으로 쪼개세요"]
+
+
+def check_scene_variety(items: list[dict]) -> list[str]:
+    """items: [{type, variant?, dur}] 시간순. 같은 스타일 3연속·1분 창 시각 요소 3종 미만이면 경고 목록."""
+    warn: list[str] = []
+    keys = [(i.get("type"), i.get("variant")) for i in items]
+    run = 1
+    for k in range(1, len(keys)):
+        run = run + 1 if keys[k] == keys[k - 1] else 1
+        if run > MAX_SAME_STYLE_RUN:
+            warn.append(f"[다양성] 같은 장면 스타일 {keys[k]} 3회 연속(장면 {k - 1}~{k + 1}) — 중간에 다른 요소를 끼우세요")
+            break
+    t, starts = 0.0, []
+    for i in items:
+        starts.append(t)
+        t += float(i.get("dur") or 0)
+    for w0 in range(0, int(t // 60) + 1):
+        lo, hi = w0 * 60.0, min((w0 + 1) * 60.0, t)
+        if hi - lo < 30:   # 짧은 꼬리 구간은 제외
+            continue
+        kinds = {items[k].get("type") for k in range(len(items)) if starts[k] < hi and starts[k] + float(items[k].get("dur") or 0) > lo}
+        if len(kinds) < MIN_VISUAL_KINDS_PER_MIN:
+            warn.append(f"[다양성] {w0}분대 시각 요소 {len(kinds)}종 < {MIN_VISUAL_KINDS_PER_MIN}종 (차트·카드·실사/일러스트·텍스트 강조 혼합)")
+    return warn
+
+
+def check_plan(items: list[dict]) -> dict:
+    """렌더러용: 장면 계획(type·variant·dur) 검사 → {passes, reasons, warnings}."""
+    reasons = check_still_duration([float(i.get("dur") or 0) for i in items], "장면")
+    return {"passes": not reasons, "reasons": reasons, "warnings": check_scene_variety(items)}
+
+
 # ====================================================================== 진입점
 def check_shorts_order(order: dict) -> dict:
     if not isinstance(order, dict):
@@ -289,10 +343,15 @@ def check_shorts_order(order: dict) -> dict:
     r2 = check_hands(order)
     r3, concepts = check_one_concept(order)
     r4, hook = check_hook(order)
-    reasons += r1 + r2 + r3 + r4
+    r5 = check_still_duration(_scene_durs(order))
+    reasons += r1 + r2 + r3 + r4 + r5
+    warnings = check_scene_variety([{"type": sc.get("type") or sc.get("mode"), "variant": sc.get("variant") or sc.get("style"),
+                                     "dur": _num(sc.get("dur") or sc.get("duration") or sc.get("sec")) or 0}
+                                    for sc in _scenes(order)]) if _scenes(order) else []
     return {
         "passes": not reasons,
         "reasons": reasons,
+        "warnings": warnings,
         "metrics": {"cuts": cuts, "concepts": concepts, "hook": hook,
                     "real_photo_mode": bool(order.get("real_photo_mode"))},
     }
@@ -309,6 +368,8 @@ def main(argv=None) -> int:
         print(f"{'PASS' if r['passes'] else 'FAIL'}  {a}")
         for x in r["reasons"]:
             print("   - " + x)
+        for x in r.get("warnings", []):
+            print("   ! " + x)
         bad += not r["passes"]
     return 1 if bad else 0
 

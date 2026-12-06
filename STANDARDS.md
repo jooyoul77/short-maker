@@ -36,6 +36,20 @@
 - **200자 이내, 1인칭 메모체** ("써보니 ~더라고요" 처럼 내 경험 메모).
 - (현재 자동 차단 대상은 쇼츠 주문서뿐. 블로그 원고 검사는 다음 단계.)
 
+## 7. 지루함 방지 리듬 (롱폼·쇼츠 공통, 작업 지시서 #80)
+- 한 화면 정지 **최대 4.0초**. 넘으면 줌/팬/강조 또는 컷 전환으로 쪼갠다. `quality_gate` 가 컷·장면 길이 > 4.0초면 **FAIL**.
+- **같은 장면 스타일 3회 연속 금지**, **1분당 시각 요소 3종 이상**(차트·카드·실사/일러스트·텍스트 강조) 혼합 — 위반은 `warnings`(경고).
+- 롱폼 렌더러(`stats_longform`)는 4초 넘는 장면을 자동으로 ≤4초 조각으로 쪼개고(줌 방향 번갈아, 차트는 첫 조각만 차트·나머지 배경 컷어웨이) 게이트로 재검사한다.
+
+## 8. TTS 숫자 오독 방지 (음성 ≠ 자막)
+- 음성 `tts_text` = 숫자를 **한글로 읽는 대로**: `15만`→`십오만`, `3.5%`→`삼점오 퍼센트`, `2026년`→`이천이십육년`.
+- 화면 자막 `subtitle_text` = **아라비아 숫자 그대로**(`15만`, `3.5%`, `2026년`).
+- 코드: `ai_gateway/tts_numbers.py` `to_spoken()`·`split_tts_subtitle()` (stats_longform `tts_text`, econ_cartoon `say` 가 사용). 고유어 수사(개·명·시)는 주문서에서 직접 한글로 쓴다.
+
+## 9. 롱폼 첫 장 30초 미리보기 (10분 이상)
+- 한 번에 전체 렌더 금지. `python -m stats_longform.longform_render --preview` 로 **1장 앞 30초만** 만들어 검수 →
+  `--approve-preview` 로 승인 → 그 뒤 전체(챕터별 분할 렌더 후 concat). 승인 전 10분+ 전체 렌더는 종료 코드 3 으로 막힌다(`--skip-preview` 로 우회 가능, 비권장).
+
 ## 자동 필터 사용법
 - 코드: `from ai_gateway.quality_gate import check_shorts_order` → `{"passes", "reasons", "metrics"}`.
 - 명령줄: `python -m ai_gateway.quality_gate 주문서.json` (통과 0 / 차단 1).

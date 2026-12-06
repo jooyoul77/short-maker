@@ -152,15 +152,9 @@ def _sino(n: int) -> str:
 
 
 def tts_text(text: str) -> str:
-    """화면 자막용 문장 → 읽기용. 소수점은 '점 + 한 자리씩'(0.633 → 영 점 육삼삼), '+' 기호 제거, 가운뎃점 정리."""
-    def dec(m: re.Match) -> str:
-        ip, fp = m.group(1), m.group(2)
-        ip_r = _sino(int(ip)) if int(ip) < 100 else ip     # '5 점' 을 '다섯 점'으로 읽지 않게
-        return f"{ip_r} 점 " + "".join(_DIG[int(d)] for d in fp)
-    t = re.sub(r"\+(?=\s*\d)", "", text)
-    t = re.sub(r"(?<![\d,])(\d+)\.(\d+)", dec, t)
-    t = t.replace("·", ", ").replace("…", ", ")
-    return re.sub(r"\s{2,}", " ", t).strip()
+    """화면 자막용 문장 → 읽기용(작업 지시서 #80). 숫자는 전부 한글로(3.5% → 삼점오 퍼센트), 자막은 원문 그대로 둔다."""
+    from ai_gateway.tts_numbers import to_spoken
+    return to_spoken(text)
 
 
 def nchars(text: str) -> int:

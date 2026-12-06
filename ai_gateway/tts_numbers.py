@@ -1,0 +1,76 @@
+"""TTS 숫자 오독 방지 (작업 지시서 #80): 음성(tts_text)은 한글 읽기, 자막(subtitle_text)은 아라비아 숫자.
+
+    to_spoken("15만 원, 3.5%, 2026년")  -> "십오만 원, 삼점오 퍼센트, 이천이십육년"
+    split_tts_subtitle("금리 3.5%")      -> {"subtitle_text": "금리 3.5%", "tts_text": "금리 삼점오 퍼센트"}
+
+한자어(사이노) 수로만 읽는다. 단위(개·명·시·살 등 고유어 수사)는 오독 가능성이 있어 주문서에서 직접 한글로 쓴다.
+"""
+from __future__ import annotations
+
+import re
+
+_D = "영일이삼사오육칠팔구"
+_SMALL = ["", "십", "백", "천"]
+_BIG = ["", "만", "억", "조", "경"]
+
+
+def _four(n: int, lead_one: bool) -> str:
+    out = ""
+    for i in range(3, -1, -1):
+        d = (n // 10 ** i) % 10
+        if not d:
+            continue
+        out += ("" if d == 1 and i > 0 and not (lead_one and i == 0) else _D[d]) + _SMALL[i]
+    return out
+
+
+def int_to_ko(n: int) -> str:
+    if n == 0:
+        return "영"
+    parts, g = [], 0
+    while n:
+        n, r = divmod(n, 10000)
+        if r:
+            s = _four(r, True)
+            parts.append(s + _BIG[g])
+        g += 1
+    s = "".join(reversed(parts))
+    return "만" if s == "일만" else s
+
+
+def _digits(s: str) -> str:
+    return "".join(_D[int(c)] for c in s)
+
+
+_NUM = r"\d{1,3}(?:,\d{3})+|\d+"
+_RE = re.compile(rf"(?<![\d.])({_NUM})(?:\.(\d+))?(\s*%)?")
+
+
+def to_spoken(text: str) -> str:
+    """텍스트 속 아라비아 숫자를 읽는 대로 한글로 바꾼다. '+' 기호는 지우고 '%' 는 '퍼센트'."""
+    t = re.sub(r"\+(?=\s*\d)", "", text)
+
+    def rep(m: re.Match) -> str:
+        ip = int(m.group(1).replace(",", ""))
+        s = int_to_ko(ip)
+        if m.group(2):
+            s += "점" + _digits(m.group(2))
+        if m.group(3):
+            s += " 퍼센트"
+        return s
+    t = _RE.sub(rep, t)
+    t = t.replace("·", ", ").replace("…", ", ")
+    return re.sub(r"\s{2,}", " ", t).strip()
+
+
+def split_tts_subtitle(text: str) -> dict:
+    """한 문장을 자막용(숫자 그대로)과 음성용(한글 숫자)으로 나눈다."""
+    return {"subtitle_text": text, "tts_text": to_spoken(text)}
+
+
+_ARABIC = re.compile(r"\d")
+
+
+def digits_left_in_tts(tts_text: str) -> bool:
+    """tts_text 에 아라비아 숫자가 남아 있으면 True (오독 위험)."""
+    return bool(_ARABIC.search(tts_text))

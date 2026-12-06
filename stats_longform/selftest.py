@@ -30,10 +30,11 @@ def check(name: str, cond: bool, detail: str = "") -> None:
 ep = load_episode(EP)
 
 # 1) TTS 읽기 정규화
-check("tts 소수점", tts_text("지니계수 0.633") == "지니계수 영 점 육삼삼", tts_text("지니계수 0.633"))
-check("tts 5.8배", tts_text("5.8배") == "오 점 팔배", tts_text("5.8배"))
-check("tts 금액 유지", tts_text("4억 9,700만 원") == "4억 9,700만 원")
-check("tts + 제거", tts_text("+5.6% 증가") == "오 점 육% 증가", tts_text("+5.6% 증가"))
+check("tts 소수점", tts_text("지니계수 0.633") == "지니계수 영점육삼삼", tts_text("지니계수 0.633"))
+check("tts 5.8배", tts_text("5.8배") == "오점팔배", tts_text("5.8배"))
+check("tts 금액 한글", tts_text("4억 9,700만 원") == "사억 구천칠백만 원", tts_text("4억 9,700만 원"))
+check("tts 퍼센트", tts_text("+3.5% 증가") == "삼점오 퍼센트 증가", tts_text("+3.5% 증가"))
+check("tts 연도·만", tts_text("2026년 15만") == "이천이십육년 십오만", tts_text("2026년 15만"))
 
 # 2) 숫자 검증 (사실 조작 방지)
 al = ep["allowed_numbers"]

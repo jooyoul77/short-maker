@@ -152,10 +152,10 @@ def _tts_batch(items: list[dict], engine: str):
 
 def _speak(s: str) -> str:
     """화면 자막 문장 → 읽기용 (2호기만: 소수점은 '삼 점 칠오', 알파벳 약어는 한글 발음)."""
-    if EPISODE != "02":
-        return s
-    from stats_longform.common import tts_text
-    return tts_text(s.replace("FOMC", "에프오엠씨").replace("FRED", "프레드").replace("25bp", "이십오 비피"))
+    from stats_longform.common import tts_text   # 작업 지시서 #80: 전 호기 숫자 한글 읽기(자막은 원문 숫자)
+    if EPISODE == "02":
+        s = s.replace("FOMC", "에프오엠씨").replace("FRED", "프레드").replace("25bp", "이십오 비피")
+    return tts_text(s)
 
 
 def make_voice(script: dict, chapters: list[dict], engine: str, reuse: bool) -> dict:
@@ -278,7 +278,30 @@ def scene_plan(ch: dict, timing: dict) -> list[dict]:
         cand = min(starts, key=lambda x: abs(x - acc)) if starts else acc
         bounds.append(max(cand, bounds[-1] + 3.5))
     bounds.append(D)
-    return [dict(sc, start=bounds[i], dur=bounds[i + 1] - bounds[i]) for i, sc in enumerate(ch["scenes"])]
+    plan = [dict(sc, start=bounds[i], dur=bounds[i + 1] - bounds[i]) for i, sc in enumerate(ch["scenes"])]
+    return split_long_scenes(plan, ch["scenes"][0].get("bg"))
+
+
+def split_long_scenes(plan: list[dict], fallback_bg: str | None, max_sec: float = 4.0) -> list[dict]:
+    """작업 지시서 #80: 한 화면 정지 4초 초과 금지. 긴 장면은 ≤4초 조각으로 쪼개고, 조각마다 줌 방향을 번갈아 바꾼다.
+    차트 장면은 첫 조각만 차트(애니메이션)·나머지는 배경 컷어웨이로 전환해 화면을 바꾼다."""
+    import math
+    out = []
+    for sc in plan:
+        n = max(1, math.ceil(sc["dur"] / max_sec - 1e-9))
+        if n == 1:
+            out.append(sc)
+            continue
+        step = sc["dur"] / n
+        for k in range(n):
+            piece = dict(sc, start=sc["start"] + k * step, dur=step)
+            if sc["type"] == "chart" and k > 0:
+                piece = {"type": "bg", "bg": sc.get("bg") or fallback_bg, "weight": sc.get("weight", 1.0),
+                         "start": piece["start"], "dur": step}
+            out.append(piece)
+    for i, sc in enumerate(out):
+        sc["variant"] = f"{sc['type']}_{'l' if i % 2 else 'r'}"
+    return out
 
 
 def title_card(ch_no: int, title: str, dst: Path):
@@ -310,6 +333,12 @@ def render_chapter(ci: int, ch: dict, timing: dict, bgs: dict[str, Path], reuse:
         return final
     D = timing["duration"]
     plan = scene_plan(ch, timing)
+    from ai_gateway.quality_gate import check_plan
+    gate = check_plan(plan)
+    for w in gate["warnings"]:
+        log(f"  [{ch['id']}] {w}")
+    if not gate["passes"]:
+        raise RuntimeError(f"[{ch['id']}] 리듬 게이트 실패: {gate['reasons']}")
     parts, first_bg = [], True
     for si, sc in enumerate(plan):
         clip = sd / f"s{si}.mp4"
@@ -407,6 +436,22 @@ def publish(files: list[Path], upload: bool) -> dict:
     return rep
 
 
+PREVIEW_SEC = 30.0
+PREVIEW_CPS = 6.5            # 한국어 내레이션 대략 초당 글자 수(공백 제외) — 10분 판정용
+LONGFORM_MIN_SEC = 600.0
+
+
+def _finish_preview(chapter_mp4: Path, narration: Path, name: str) -> int:
+    """1장 앞 30초만 잘라 영상+내레이션(+BGM)을 합쳐 preview_30s.mp4 로 저장."""
+    aud = WORK / "preview_audio.m4a"
+    mix_audio(narration, PREVIEW_SEC + 1, aud)
+    out = WORK / f"{name}_preview_30s.mp4"
+    ff(["-i", str(chapter_mp4), "-i", str(aud), "-map", "0:v", "-map", "1:a", "-t", f"{PREVIEW_SEC:.0f}", "-c:v", "libx264",
+        "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-shortest", "-movflags", "+faststart", str(out)])
+    log(f"미리보기 완료 {out} — 검수 후 `--approve-preview` 로 승인하면 나머지 장을 분할 렌더·이어붙입니다")
+    return 0
+
+
 def main(argv=None) -> int:
     global WORK, EPISODE
     ap = argparse.ArgumentParser()
@@ -418,6 +463,9 @@ def main(argv=None) -> int:
     ap.add_argument("--engine", default="qwen", choices=["qwen", "edge"])
     ap.add_argument("--name", default="stats_01_wealth_gap")
     ap.add_argument("--episode", default="01", choices=["01", "02"])
+    ap.add_argument("--preview", action="store_true", help="1장 앞 30초만 먼저 렌더해 검수(10분+ 롱폼은 필수, #80)")
+    ap.add_argument("--approve-preview", action="store_true", help="30초 미리보기 검수 통과 표시 → 전체 렌더 허용")
+    ap.add_argument("--skip-preview", action="store_true", help="미리보기 절차 건너뜀(비권장)")
     ap.add_argument("--vtuber", action="store_true", help="마지막 단계: 우측 하단 고정 버튜버(립싱크·깜빡임) 입히기 (vtuber_overlay.py)")
     a = ap.parse_args(argv)
     EPISODE = a.episode
@@ -429,6 +477,18 @@ def main(argv=None) -> int:
     WORK.mkdir(parents=True, exist_ok=True)
     script = json.loads(Path(a.script).read_text(encoding="utf-8"))
     chs = [c for c in script["chapters"] if not a.only_chapters or c["id"] in a.only_chapters.split(",")]
+    ok_mark = WORK / "preview_ok"
+    if a.approve_preview:
+        ok_mark.write_text(time.strftime("%Y-%m-%d %H:%M:%S"), encoding="utf-8")
+        log(f"미리보기 승인 기록 {ok_mark} — 이제 전체(분할) 렌더 가능")
+        return 0
+    est_sec = sum(c.get("chars", len(c["narration"])) for c in chs) / PREVIEW_CPS
+    if a.preview:
+        chs = chs[:1]
+    elif est_sec >= LONGFORM_MIN_SEC and not a.only_chapters and not a.skip_preview and not ok_mark.exists():
+        log(f"예상 {est_sec / 60:.0f}분 롱폼 → 먼저 1장 30초 미리보기부터: python -m stats_longform.longform_render --preview "
+            f"(검수 후 --approve-preview, 이후 전체 렌더)")
+        return 3
     keys = sorted({s["bg"] for c in chs for s in c["scenes"] if s.get("bg")} | {"thumb"})
     bgs = make_images(keys, reuse=True if a.skip_images else a.reuse)
     free_comfy()
@@ -439,6 +499,8 @@ def main(argv=None) -> int:
         log(f"챕터 {ci + 1}/{len(chs)} 렌더 {ch['id']} ({v['timing'][ch['id']]['duration']:.0f}초)")
         parts.append(render_chapter(ci, ch, v["timing"][ch["id"]], bgs, a.reuse))
     total = sum(t["duration"] for t in v["timing"].values())
+    if a.preview:
+        return _finish_preview(parts[0], Path(v["narration"]), a.name)
     lst = WORK / "chapters" / "all.txt"
     lst.write_text("".join(f"file '{p.name}'\n" for p in parts), encoding="utf-8")
     vid = WORK / "video_only.mp4"
