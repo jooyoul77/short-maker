@@ -347,7 +347,7 @@ def main() -> None:
         q.add_argument("--fade", type=float, default=4.0)
         q.add_argument("--quality", type=int, default=20, help="NVENC cq (낮을수록 고화질)")
         q.add_argument("--out", type=Path, default=None)
-        q.add_argument("--desc-title", default="모닥불 오두막에서 듣는 로파이", help="설명문 첫 줄 제목")
+        q.add_argument("--desc-title", default="Cozy Cabin Campfire Lofi", help="설명문 첫 줄 제목 (기본 영문, #105)")
         q.add_argument("--lofi-args", nargs=argparse.REMAINDER, help="make_lofi_bgm.py 에 넘길 추가 인자 (맨 뒤에)")
     a = ap.parse_args()
     {"record": cmd_record, "pack": cmd_pack, "session": cmd_session}[a.cmd](a)

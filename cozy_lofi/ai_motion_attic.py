@@ -489,6 +489,12 @@ def main() -> None:
             "audio": {"tracks": V.BGM_FILES, "crossfade_sec": V.XFADE, "video_fire_volume": FIRE_VOL},
             "layers": "실내=AI 리얼 모션 루프 15.5초(정방향8+역방향8, XF 0.5) / 하늘=마스크 합성(별자리·유성·산타·눈송이·일출)",
             "made_at": time.strftime("%Y-%m-%d %H:%M:%S")}
+    if a.mode == "full":   # #105: 10시간 본편 영문 메타(제목·설명·태그·언어 English) 자동 생성
+        from cozy_lofi.metadata_en import build_meta
+        meta = out.with_name(out.stem + "_meta.txt")
+        meta.write_text(build_meta("stargaze_10h"), encoding="utf-8")
+        info["meta_en"] = str(meta)
+        log(f"영문 메타: {meta}  → youtube_uploader.py --channel \"Cozy Block Lofi\" --video {out} --meta {meta}")
     write_report(info)
     if not a.no_upload and RENDERED.parent.exists() and a.mode == "preview":
         RENDERED.mkdir(parents=True, exist_ok=True)

@@ -37,7 +37,7 @@ DEFAULT_PROFILE = ROOT / "chrome_youtube_profile"
 REPORT_DIR = ROOT / "rendered"
 SHOT_DIR = ROOT / "output" / "youtube_uploader"
 STUDIO = "https://studio.youtube.com/"
-CHANNELS = ("뜨하하", "숫자로 읽는 세상", "오늘의 리빙픽")
+CHANNELS = ("뜨하하", "숫자로 읽는 세상", "오늘의 리빙픽", "Cozy Block Lofi")
 
 LITTLY_URL = "litt.ly/livingpick26"
 
@@ -103,7 +103,8 @@ def parse_meta(text: str) -> dict:
             desc = (note + "\n\n" + desc).strip() if desc else note
         if LITTLY_URL not in pinned:
             pinned = (note + "\n\n" + pinned).strip() if pinned else note
-    return {"title": title, "description": desc, "pinned_comment": pinned, "hashtags": tags,
+    language = secs.get("언어", "").strip().split(chr(10))[0].strip()      # 예: English (작업 지시서 #105)
+    return {"title": title, "description": desc, "pinned_comment": pinned, "hashtags": tags, "language": language,
             "product_number": number, "coupang_link": link}
 
 
@@ -492,6 +493,37 @@ def ensure_not_for_kids(page, timeout: float = 5.0) -> bool:
     return is_checked(loc)
 
 
+def set_video_language(page, language: str) -> bool:
+    """'더보기'(Show more) 의 동영상 언어 드롭다운을 고른다. 실패해도 업로드는 계속(경고만)."""
+    if not language:
+        return False
+    try:
+        more = first_visible(page, ["ytcp-button#toggle-button", "#toggle-button",
+                                    "ytcp-button:has-text('더보기')", "ytcp-button:has-text('Show more')"], 3)
+        if more is not None:
+            robust_click(page, more)
+            page.wait_for_timeout(800)
+        dd = first_visible(page, ["ytcp-form-language-input ytcp-dropdown-trigger",
+                                  "ytcp-form-language-input #trigger", "ytcp-form-language-input"], 4)
+        if dd is None:
+            log(f"동영상 언어 드롭다운을 못 찾음 — 수동 확인 필요 ({language})")
+            return False
+        robust_click(page, dd)
+        page.wait_for_timeout(600)
+        opt = first_visible(page, [f"tp-yt-paper-item:has-text('{language}')",
+                                   f"yt-formatted-string:has-text('{language}')"], 4)
+        if opt is None:
+            log(f"언어 항목 '{language}' 없음 — 수동 확인 필요")
+            return False
+        robust_click(page, opt)
+        page.wait_for_timeout(500)
+        log(f"동영상 언어 설정: {language}")
+        return True
+    except Exception as e:  # noqa: BLE001
+        log(f"동영상 언어 설정 실패(무시): {e}")
+        return False
+
+
 def dialog_text(page) -> str:
     try:
         return norm(page.locator("ytcp-uploads-dialog").first.inner_text(timeout=3000))
@@ -719,6 +751,7 @@ def upload_video(page, video: Path, meta: dict, checks_timeout: int) -> str:
     if not ensure_not_for_kids(page, 20):
         raise UploadError("화면에서 '아동용 아님 선택' 을(를) 찾지 못함")
     page.wait_for_timeout(500)
+    set_video_language(page, meta.get("language", ""))
     early_url = grab_video_url(page)
 
     advance_to_visibility(page, checks_timeout)   # 세부정보 → (동영상 요소) → 검사 → 공개 상태

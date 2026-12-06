@@ -170,3 +170,6 @@ NVENC(RTX)가 있으면 자동으로 쓰고, 없으면 libx264 로 인코딩합�
 - 확정본 `cozy_voxel_attic_i2v_8s.mp4`(드라이브 → `assets/`) → 정방향 8초 + 역방향 8초(크로스페이드 0.5초) = 15.5초 심리스 루프.
 - 열린 창·천창 하늘 픽셀만 마스크 교체: 별자리(10시간 비반복 이동)·유성·산타·눈송이·마지막 5분 일출. 실내는 영상 그대로.
 - 오디오: `cozy_sleep_01~03` 크로스페이드 + 영상 속 장작 소리(22%). 미리보기 `rendered/cozy_ep06_final_preview_30s.mp4`, 본편 `output/ep06_stargaze_attic_10h.mp4`(4프로세스 병렬, 약 5시간), 상태 `output/cozy_ep06_report.json`.
+
+## 글로벌 영어 채널 (Phase 96, #105)
+향후 모든 에피소드는 영문 메타가 기본. `python -m cozy_lofi.metadata_en stargaze_10h --out x_meta.txt` → `youtube_uploader.py --channel "Cozy Block Lofi" --video x.mp4 --meta x_meta.txt` ([언어] English 자동 설정). 10시간 본편 `ai_motion_attic.py full` 은 `_meta.txt` 를 자동 생성. 기존 한국어 1화는 그대로.
