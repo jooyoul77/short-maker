@@ -250,13 +250,18 @@ def assign_shots(cuts: list[float], sent_spans: list[tuple[float, float, str]], 
         si = next((i for i, (a, b, _) in enumerate(sent_spans) if a <= mid < b), len(sent_spans) - 1)
         text = sent_spans[si][2] if sent_spans else ""
         cands = next(([v for v in p.get("visuals", []) if v in vis] for p in plan
-                      if p.get("match") and str(p["match"]) in text), []) or ids_all
+                      if p.get("match") and str(p["match"]) in text), [])
+        from_all = not cands                                    # 문장 후보가 아예 없을 때만 전체로 넓힘 (#88)
+        cands = cands or ids_all
         recent = {v for v, i in last.items() if k - i < RECENT_GUARD}
         order_key = sorted(cands, key=lambda v: (count.get(v, 0), last.get(v, -99)))
         vid = next((v for v in order_key if v not in recent), None)
-        if vid is None:      # 후보가 전부 최근에 쓰였으면 전체 사진 중 안 쓴·덜 쓴 사진으로 넓힌다
-            wide = sorted((v for v in ids_all if v not in recent), key=lambda v: (count.get(v, 0), last.get(v, -99)))
-            vid = wide[0] if wide else order_key[0]
+        if vid is None:
+            if from_all:
+                wide = sorted((v for v in ids_all if v not in recent), key=lambda v: (count.get(v, 0), last.get(v, -99)))
+                vid = wide[0] if wide else order_key[0]
+            else:            # 문장 후보 중 가장 덜 쓴 사진을 그대로 다시 쓴다 (다른 문장 사진 끌어오기 금지)
+                vid = order_key[0]
         if vid == prev and len(ids_all) > 1:                  # 연속 같은 사진은 절대 금지
             alt = [v for v in order_key if v != prev] or [v for v in ids_all if v != prev]
             vid = alt[0]

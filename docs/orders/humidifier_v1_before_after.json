@@ -13,12 +13,12 @@
   "script": [
     "가습기 물통 안쪽 닦을 때마다 손 안 들어가서 답답했죠?",
     "뚜껑 열면 손이 통째로 들어가는 통세척 구조예요.",
-    "삼 점 오 리터 대용량이라 하루 종일 물 채울 일이 거의 없어요.",
+    "3.5리터 대용량이라 하루 종일 물 채울 일이 거의 없어요.",
     "은은한 무드등에 소리도 조용해서 자기 전에 켜두기 좋아요.",
     "단, 물을 가득 채우면 꽤 무거워서 한 번에 들 땐 조심하세요.",
-    "정가 삼만 육천구백 원이 지금 이만 삼천팔백 원이에요. 설명란과 고정댓글에 있어요."
+    "정가 36,900원이 지금 23,800원이에요. 설명란과 고정댓글에 있어요."
   ],
-  "narration": "가습기 물통 안쪽 닦을 때마다 손 안 들어가서 답답했죠? 뚜껑 열면 손이 통째로 들어가는 통세척 구조예요. 삼 점 오 리터 대용량이라 하루 종일 물 채울 일이 거의 없어요. 은은한 무드등에 소리도 조용해서 자기 전에 켜두기 좋아요. 단, 물을 가득 채우면 꽤 무거워서 한 번에 들 땐 조심하세요. 정가 삼만 육천구백 원이 지금 이만 삼천팔백 원이에요. 설명란과 고정댓글에 있어요.",
+  "narration": "가습기 물통 안쪽 닦을 때마다 손 안 들어가서 답답했죠? 뚜껑 열면 손이 통째로 들어가는 통세척 구조예요. 3.5리터 대용량이라 하루 종일 물 채울 일이 거의 없어요. 은은한 무드등에 소리도 조용해서 자기 전에 켜두기 좋아요. 단, 물을 가득 채우면 꽤 무거워서 한 번에 들 땐 조심하세요. 정가 36,900원이 지금 23,800원이에요. 설명란과 고정댓글에 있어요.",
   "speaker": "Sohee",
   "tts_instruct": "밝고 또렷한 홈쇼핑 아나운서 톤, 리듬감 있게 조금 빠르게",
   "voice_tempo": 1.1,
@@ -86,7 +86,8 @@
       "visuals": [
         "before",
         "photo_mist_close",
-        "photo_full"
+        "photo_full",
+        "photo_switch"
       ]
     },
     {
@@ -94,7 +95,8 @@
       "visuals": [
         "after",
         "photo_wash",
-        "photo_full"
+        "photo_full",
+        "photo_light"
       ]
     },
     {
@@ -102,7 +104,8 @@
       "visuals": [
         "photo_full",
         "photo_mist",
-        "photo_mist_wide"
+        "photo_mist_wide",
+        "photo_mist_close"
       ]
     },
     {
@@ -110,7 +113,8 @@
       "visuals": [
         "photo_light",
         "photo_switch",
-        "photo_mist"
+        "photo_mist",
+        "photo_mist_wide"
       ]
     },
     {
@@ -118,7 +122,7 @@
       "visuals": [
         "after",
         "photo_wash",
-        "before"
+        "photo_full"
       ]
     },
     {
@@ -126,12 +130,13 @@
       "visuals": [
         "photo_full",
         "photo_mist",
-        "photo_light"
+        "photo_light",
+        "photo_switch"
       ]
     }
   ],
   "cover_visual": "after",
-  "task": "작업 지시서 #87",
+  "task": "작업 지시서 #88",
   "badges": {
     "before": "물통 분리 전",
     "after": "통째로 분리 통세척",
