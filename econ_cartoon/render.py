@@ -1475,6 +1475,7 @@ def main() -> int:
     ap.add_argument("--no-publish", action="store_true")
     ap.add_argument("--variant", help="시험 빌드 이름(예: v2) → {prefix}_v2_test.mp4 · _v2_report.json (meta 없음, 업로더 대상 아님)")
     ap.add_argument("--layout", choices=["fullbleed", "classic"], help="주문서 layout 덮어쓰기")
+    ap.add_argument("--vtuber", action="store_true", help="마지막 단계: 9:16 우측 여백에 고정 버튜버(립싱크·깜빡임) 입히기 (vtuber_overlay.py)")
     a = ap.parse_args()
     ep = json.loads((EPISODES / f"{a.ep}.json").read_text(encoding="utf-8"))
     if a.layout:
@@ -1538,6 +1539,9 @@ def main() -> int:
         log("효과음: " + ", ".join(f"{e['kind']}@{e['t']:.2f}s" for e in events))
         log(f"BGM {music.name}: 말할 때 내레이션 대비 {ainfo['bgm_vs_voice_pct']}%")
         final_mux(clips, D, mix, ass, total, final)
+        if a.vtuber:
+            from vtuber_overlay import overlay_in_place
+            log("버튜버 오버레이: " + str(overlay_in_place(final, nar, "shorts")))
         pr = probe(final)
         ac = audio_check(final)
         report["audio"] = {**ainfo, "final": ac, "sfx": events}

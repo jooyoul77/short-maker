@@ -402,6 +402,7 @@ def main(argv=None) -> int:
     ap.add_argument("--skip-images", action="store_true")
     ap.add_argument("--engine", default="qwen", choices=["qwen", "edge"])
     ap.add_argument("--name", default="stats_01_wealth_gap")
+    ap.add_argument("--vtuber", action="store_true", help="마지막 단계: 우측 하단 고정 버튜버(립싱크·깜빡임) 입히기 (vtuber_overlay.py)")
     a = ap.parse_args(argv)
     t0 = time.time()
     WORK.mkdir(parents=True, exist_ok=True)
@@ -426,6 +427,9 @@ def main(argv=None) -> int:
     final = WORK / f"{a.name}.mp4"
     ff(["-i", str(vid), "-i", str(aud), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "copy", "-movflags", "+faststart",
         "-shortest", str(final)])
+    if a.vtuber:
+        from vtuber_overlay import overlay_in_place
+        log("버튜버 오버레이: " + str(overlay_in_place(final, Path(v["narration"]), "longform")))
     thumb = WORK / "thumb.png"
     make_thumb(bgs["thumb"], thumb)
     thumb_out = WORK / "stats_01_thumb.png"
