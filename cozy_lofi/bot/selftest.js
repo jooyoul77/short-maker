@@ -117,7 +117,7 @@ ok('조경: 막힌 칸(isFree=false)에는 아무것도 놓지 않음', () => {
 })
 
 ok('무드: sunset_cozy 12500 · night_lantern 14000 · rainy_lofi 13000+비, 시간 정지', () => {
-  assert.deepStrictEqual(Object.keys(MOODS), ['sunset_cozy', 'night_lantern', 'rainy_lofi'])
+  assert.deepStrictEqual(Object.keys(MOODS), ['sunset_cozy', 'night_lantern', 'rainy_lofi', 'indoor_rain_night'])
   const s = moodCommands('sunset_cozy'); const nl = moodCommands('night_lantern'); const r = moodCommands('rainy_lofi')
   assert.ok(s.includes('/time set 12500') && s.includes('/weather clear 1000000') && s.includes('/gamerule advance_time false'))
   assert.ok(nl.includes('/time set 14000'))
@@ -349,6 +349,45 @@ ok('완공 후 카메라 tour: 전체 ↔ 장미 ↔ 모닥불을 부드럽게 �
   const sway = camera.driftPath([pShots[0]], 120, 'sway')
   assert.deepStrictEqual(sway.at(0).pos, sway.at(120).pos)
   assert.ok(Math.abs(sway.at(30).yaw - sway.at(0).yaw) > 3) // 미세하게 움직임
+})
+
+// ---------- 실내 고정 앵글 (Phase 85) ----------
+ok('indoor_fixed: 방 청사진 — 창문·벽난로·카펫·책장·랜턴 + 카메라 한 프레임', () => {
+  const indoor = require('./lib/indoor')
+  const bp = JSON.parse(fs.readFileSync(path.join(__dirname, 'blueprints', 'cozy_indoor_room.json'), 'utf8'))
+  const c = compile(bp, { mcData, strict: true })
+  const at = (x, y, z) => c.blocks.find(b => b.x === x && b.y === y && b.z === z)
+  assert.strictEqual(at(3, 2, 0).name, 'glass_pane') // 비 오는 창
+  assert.strictEqual(at(8, 1, 1).name, 'campfire') // 벽난로 불
+  assert.strictEqual(at(8, 2, 1), undefined) // 연기 통로
+  assert.ok(c.blocks.some(b => b.name === 'bookshelf') && c.blocks.some(b => /carpet/.test(b.name)) && c.blocks.some(b => b.name === 'lantern'))
+  const origin = [100, -60, 40]
+  const shot = indoor.indoorShot(bp, origin)
+  assert.deepStrictEqual(shot.pos, [105.5, -59, 47.6])
+  assert.ok(Math.abs(Math.abs(shot.yaw) - 180) < 2, `정북 응시 yaw=${shot.yaw}`) // 창+벽난로가 있는 북쪽 벽
+  // 카메라(방 안쪽) 위치가 방 내부이고, 창(x2~5)·벽난로(x7~9)가 시야 안
+  const [x, , z] = bp.camera.indoor_fixed.pos
+  assert.ok(x > 1 && x < 9 && z > 1 && z < 8)
+  const half = Math.atan(Math.tan(35 * Math.PI / 180) * 16 / 9) * 180 / Math.PI // FOV70 수평 반각
+  const angOf = wx => Math.abs(Math.atan2(wx - x, z - 0)) * 180 / Math.PI
+  assert.ok(angOf(2) < half && angOf(9.5) < half, '창·벽난로가 화면 밖')
+  const w = indoor.wolfCmds(bp, origin)
+  assert.ok(w[1].includes('minecraft:wolf 105.5 -59 44.5') && w[1].includes('Sitting:1b') && w[1].includes('NoAI:1b'))
+})
+ok('indoor_fixed: 무드 indoor_rain_night = midnight + 비 고정', () => {
+  const cmds = require('./lib/mood').moodCommands('indoor_rain_night')
+  assert.ok(cmds.includes('/time set 18000') && cmds.some(c => c.startsWith('/weather rain')) && cmds.includes('/gamerule advance_time false'))
+})
+ok('indoor_fixed: breathe 카메라 — 미세(<0.3칸), 주기 끝=처음(이음매 없음), 급회전 없음', () => {
+  const shot = { id: 'indoor_fixed', pos: [5.5, 1, 7.6], target: [5.5, 2.3, 0.5] }
+  const d = camera.driftPath([shot], 20, 'breathe')
+  assert.deepStrictEqual(d.at(0), d.at(20)); assert.deepStrictEqual(d.at(0), d.at(40))
+  let maxMove = 0; let maxYaw = 0
+  for (let t = 0; t <= 20; t += 0.1) {
+    const q = d.at(t); maxMove = Math.max(maxMove, Math.hypot(...q.pos.map((v, i) => v - shot.pos[i]))); maxYaw = Math.max(maxYaw, Math.abs(((q.yaw - d.at(0).yaw + 540) % 360) - 180))
+  }
+  assert.ok(maxMove < 0.3 && maxMove > 0.02, `이동 ${maxMove}`)
+  assert.ok(maxYaw < 2.5, `회전 ${maxYaw}`)
 })
 
 console.log(`selftest OK (${n}개)`)

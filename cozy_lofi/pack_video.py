@@ -116,9 +116,66 @@ def cut(src: Path, dst: Path, start: float, end: float | None) -> Path:
     return dst
 
 
+# ---------------------------------------------------------------- session: 실내 고정 (Phase 85)
+def session_indoor(a) -> None:
+    """실내 고정 앵글: 봇이 방을 다 지은 뒤(건축 장면은 녹화 안 함) 카메라가 고정되면 그때부터 녹화.
+    카메라는 breath-period 초 주기로 아주 미세하게 숨 쉬고, 녹화본은 그 주기의 정수배로 잘라 이음매 없는 루프 클립으로 쓴다."""
+    REC_DIR.mkdir(exist_ok=True)
+    deadline = time.time() + a.window_wait * 60
+    while a.window == "auto" and not find_minecraft_window():
+        if time.time() > deadline:
+            sys.exit(f"Minecraft 창을 {a.window_wait:g}분 동안 찾지 못했습니다 (게임을 켜고 127.0.0.1:25565 접속)")
+        print("[session] Minecraft 창 대기 중…", flush=True)
+        time.sleep(5)
+    node = shutil.which("node") or sys.exit("node 가 PATH 에 없습니다")
+    extra = [t[1:-1] if len(t) >= 2 and t[0] == t[-1] and t[0] in "\"'" else t for t in shlex.split(a.bot_args, posix=False)]
+    P = a.breath_period
+    bot_cmd = [node, "build_bot.js", "--delay", str(a.delay), *(["--clear"] if not a.no_clear else []), "--shot-mode", "indoor_fixed",
+               "--breath-period", str(P), "--drift-seconds", str(int(a.idle + 90)), *extra]
+    marker = HERE / "logs" / "camera_ready.json"
+    marker.unlink(missing_ok=True)
+    print("[session] 봇 실행(건축 먼저, 녹화는 카메라 고정 후):", " ".join(bot_cmd[1:]))
+    bot = subprocess.Popen(bot_cmd, cwd=HERE / "bot")
+    try:
+        while not marker.exists():
+            if bot.poll() is not None:
+                sys.exit(f"봇이 카메라 고정 전에 종료됨 (code {bot.returncode})")
+            if time.time() > deadline + 3600:
+                sys.exit("카메라 고정 신호(logs/camera_ready.json) 대기 시간 초과")
+            time.sleep(1)
+        ready = json.loads(marker.read_text(encoding="utf-8"))
+        stamp = time.strftime("%Y%m%d_%H%M%S")
+        raw = REC_DIR / f"indoor_{stamp}.mkv"
+        rec = subprocess.Popen(record_cmd(a.window, raw), stdin=subprocess.PIPE)
+        t_rec = time.time()
+        print(f"[session] 실내 고정 녹화 {a.idle:.0f}s (호흡 주기 {P}s)", flush=True)
+        time.sleep(a.idle)
+        try:
+            rec.stdin.write(b"q")
+            rec.stdin.flush()
+            rec.wait(timeout=30)
+        except Exception:
+            rec.kill()
+    finally:
+        if bot.poll() is None:
+            bot.terminate()
+    # 호흡 위상이 처음과 같아지는 지점(마커 + k*P)에서 P 의 정수배만큼 자른다 (ffmpeg 시작 지연 ~1s 감안해 2초 여유)
+    lag = t_rec - ready["t"] / 1000 + 2.0
+    start = (-(-lag // P)) * P - (t_rec - ready["t"] / 1000)
+    n = int((a.idle - start - 1) // P)
+    if n < 1:
+        sys.exit(f"녹화 {a.idle}s 가 호흡 주기 {P}s 보다 짧아 루프 클립을 못 만듭니다")
+    loop = cut(raw, REC_DIR / f"indoor_{stamp}_loop.mkv", start, start + n * P)
+    print(f"[session] 루프 클립 {loop.name} = {n * P}s ({n}주기)")
+    a.intro, a.main = None, loop
+    cmd_pack(a)
+
+
 # ---------------------------------------------------------------- session (원클릭)
 def cmd_session(a) -> None:
     """녹화 시작 → 봇 건축 → 완성 후 idle 초 더 녹화 → 건축/완성 구간 분리 → 로파이 합성."""
+    if a.indoor_fixed:
+        return session_indoor(a)
     REC_DIR.mkdir(exist_ok=True)
     # 창이 포커스를 잃으면 게임이 'Game Menu' 일시정지 화면을 띄워 그 화면이 그대로 녹화된다 → 미리 막는다
     opts = Path.home() / "AppData" / "Roaming" / ".minecraft" / "options.txt"
@@ -226,7 +283,10 @@ def cmd_pack(a) -> None:
     else:
         vsrc = vlabels[0]
     fade_out = max(0.0, total - a.fade)
-    fc.append(f"{vsrc}fade=t=in:st=0:d=1.5,fade=t=out:st={fade_out:.3f}:d={a.fade}[vout]")
+    if a.fade > 0:
+        fc.append(f"{vsrc}fade=t=in:st=0:d=1.5,fade=t=out:st={fade_out:.3f}:d={a.fade}[vout]")
+    else:  # --fade 0: 루프 소재(반복해서 이어 붙일 클립)는 페이드 없이
+        fc.append(f"{vsrc}null[vout]")
 
     loop_audio = aud["duration"] < total
     inputs += (["-stream_loop", "-1"] if loop_audio else []) + ["-i", str(audio)]
@@ -236,7 +296,7 @@ def cmd_pack(a) -> None:
         alab = "[mix]"
     else:
         alab = "[lofi]"
-    fc.append(f"{alab}afade=t=in:st=0:d=2,afade=t=out:st={fade_out:.3f}:d={a.fade}[aout]")
+    fc.append(f"{alab}afade=t=in:st=0:d=2,afade=t=out:st={fade_out:.3f}:d={a.fade}[aout]" if a.fade > 0 else f"{alab}anull[aout]")
 
     out = Path(a.out) if a.out else OUT_DIR / f"cozy_lofi_{time.strftime('%Y%m%d_%H%M%S')}.mp4"
     cmd = [ff(), "-hide_banner", "-loglevel", "warning", "-stats", "-y", *inputs,
@@ -273,6 +333,8 @@ def main() -> None:
     s.add_argument("--delay", type=int, default=300, help="봇 블록 간격 ms (타임랩스용으로 느긋하게)")
     s.add_argument("--no-clear", action="store_true", help="부지를 비우지 않고 이어 짓기")
     s.add_argument("--bot-args", default="", help='build_bot.js 추가 인자 한 줄 (예: --bot-args "--design 숲속카페 --time 12500")')
+    s.add_argument("--indoor-fixed", action="store_true", help="실내 고정 앵글(건축 장면 없이 방 안 고정 카메라 루프) — Phase 85")
+    s.add_argument("--breath-period", type=float, default=20, help="실내 고정 카메라 호흡 주기(초). 녹화 루프 클립은 이 값의 배수")
     s.add_argument("--allow-pause", action="store_true", help="pauseOnLostFocus:true 여도 진행")
     s.add_argument("--window-wait", type=float, default=30, help="Minecraft 창이 뜰 때까지 기다릴 분")
     for q in (p, s):

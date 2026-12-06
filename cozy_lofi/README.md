@@ -146,3 +146,13 @@ NVENC(RTX)가 있으면 자동으로 쓰고, 없으면 libx264 로 인코딩합�
 - 오프라인 모드 서버라서 정품 계정 스킨이 기본 스킨으로 보일 수 있습니다 (관전 모드 녹화에는 영향 없음).
 - 봇이 "킥"되거나 접속이 안 되면: 서버 창이 켜져 있는지, 버전이 1.21.11 인지 확인하세요.
 - 테스트: `cd bot && node selftest.js` (서버·LLM 불필요)
+
+
+---
+
+## 실내 고정 앵글 (Phase 85, 작업 지시서 #90)
+
+`build_bot.js` 기본 촬영 모드 = `--shot-mode indoor_fixed` (기존 바깥 대각선은 `--shot-mode orbit`, 1~3화는 orbit 으로 고정).
+- 청사진 `bot/blueprints/cozy_indoor_room.json`: 10x8 통나무방. 북쪽 벽에 **비 오는 큰 창 + 벽난로(모닥불)**, 카펫·책장·랜턴·앉은 늑대. 무드 `indoor_rain_night` = `/time set 18000`(midnight) + `/weather rain` 고정.
+- 건축 장면은 녹화하지 않는다: 봇이 다 지은 뒤 녹화자를 방 안 고정 카메라(`camera.indoor_fixed`)로 옮기고 `logs/camera_ready.json` 을 쓰면 그때부터 녹화. 카메라는 20초 주기로 ±0.7° 숨 쉬듯만 움직이고 녹화본은 20초 정수배로 잘려 이음매 없는 루프가 된다.
+- `studio\.venv\Scripts\python.exe indoor_episode.py preflight | preview | full` — 30초 미리보기 `cozy_ep02_preview_30s.mp4`, 60분 본편 `ep02_cozy_cabin_indoor_60min.mp4`(루프 클립 복사 반복 + 로파이·빗소리·장작 소리), 리포트 `cozy_ep02_report.json` (드라이브 `shorts-queue/rendered/`).

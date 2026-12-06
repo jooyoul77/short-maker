@@ -4,7 +4,8 @@
 const MOODS = {
   sunset_cozy: { time: 12500, weather: 'clear', label: '따뜻한 노을' },
   night_lantern: { time: 14000, weather: 'clear', label: '은은한 초저녁 · 랜턴 불빛' },
-  rainy_lofi: { time: 13000, weather: 'rain', label: '잔잔한 비 내리는 저녁' }
+  rainy_lofi: { time: 13000, weather: 'rain', label: '잔잔한 비 내리는 저녁' },
+  indoor_rain_night: { time: 18000, weather: 'rain', label: '한밤중(/time set midnight) 비 — 실내 따뜻한 불빛 vs 창밖 어둠' }
 }
 const DEFAULT_MOOD = 'sunset_cozy'
 

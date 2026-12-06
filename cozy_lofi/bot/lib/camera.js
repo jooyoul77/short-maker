@@ -50,7 +50,7 @@ const lerp3 = (a, b, u) => a.map((v, i) => lerp(v, b[i], u))
 /**
  * @param {object[]} shots  [메인, 클로즈업1, 클로즈업2…] (pos·target 필요)
  * @param {number} seconds 전체 길이 (이 시간 뒤 정확히 처음 자세로 돌아옴)
- * @param {'tour'|'sway'} mode tour = 전체 뷰 ↔ 클로즈업을 부드럽게 오감, sway = 메인 뷰에서 아주 느린 좌우 호(±6°)
+ * @param {'tour'|'sway'|'breathe'} mode breathe = 실내용 초미세 호흡, tour = 전체 뷰 ↔ 클로즈업을 부드럽게 오감, sway = 메인 뷰에서 아주 느린 좌우 호(±6°)
  * @returns {{at:(t:number)=>{pos:number[],yaw:number,pitch:number}, segments:object[]}}
  */
 function driftPath (shots, seconds, mode = 'tour') {
@@ -62,6 +62,14 @@ function driftPath (shots, seconds, mode = 'tour') {
     const t = tgtOf(s); const a = deg * Math.PI / 180
     const dx = s.pos[0] - t[0]; const dz = s.pos[2] - t[2]
     return [t[0] + dx * Math.cos(a) - dz * Math.sin(a), s.pos[1], t[2] + dx * Math.sin(a) + dz * Math.cos(a)]
+  }
+  if (mode === 'breathe') {
+    // 실내 고정: 숨 쉬듯 ±0.7° 좌우 + 위아래 3cm (주기 = seconds, 시작·끝 같은 자세 → 반복 재생 이음매 없음)
+    const w = t => 2 * Math.PI * (t % seconds) / seconds
+    return {
+      segments: [{ kind: 'breathe', from: 0, to: seconds }],
+      at: t => { const p = orbit(A, 0.7 * Math.sin(w(t))); p[1] += 0.03 * Math.sin(2 * w(t)); return pose(p, tgtOf(A)) }
+    }
   }
   const closes = shots.slice(1, 3)
   if (mode === 'sway' || !closes.length) {

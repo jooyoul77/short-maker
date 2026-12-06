@@ -9,6 +9,8 @@
 //   node build_bot.js --mood-only                      시간대·날씨 고정 규칙만 적용하고 종료
 //   node build_bot.js --decorate-only                  건물은 그대로 두고 주변 조경(나무·꽃·오솔길·가로등·연못)만 적용
 //   node build_bot.js --no-surroundings                 조경 없이 건축만 (기본은 건축 전에 조경)
+//   node build_bot.js --shot-mode indoor_fixed|orbit    촬영 모드 (기본 indoor_fixed: 청사진에 camera.indoor_fixed 가 있으면 완공 후 방 안 고정 앵글,
+//                                                       없으면 orbit = 기존 바깥 대각선). indoor_fixed 기본 청사진 = cozy_indoor_room, 기본 무드 = indoor_rain_night
 //   node build_bot.js --camera-only                     마지막 건물의 카메라 /tp 좌표만 다시 출력
 //
 // 어린왕자 작은 행성 모드 (서버가 공허(Void) 월드면 자동, 강제: --planet / 끄기: --no-planet)
@@ -35,6 +37,7 @@ const { planSurroundings, KEEP_OUT, RING } = require('./lib/surroundings')
 const { MOODS, DEFAULT_MOOD, moodCommands } = require('./lib/mood')
 const planet = require('./lib/planet')
 const { planEcosystem, kindFor } = require('./lib/ecosystem')
+const indoor = require('./lib/indoor')
 
 // ---------- 인자 ----------
 const argv = process.argv.slice(2)
@@ -49,12 +52,13 @@ const CFG = {
   bots: Math.max(1, Math.min(4, Number(opt('bots', 1)))),
   delay: Number(opt('delay', 120)), // 블록 사이 대기(ms). 영상용으로 느리게: 300~600
   mode: opt('mode', 'auto'), // auto | setblock | real
-  mood: opt('mood', DEFAULT_MOOD), // sunset_cozy · night_lantern · rainy_lofi
+  shotMode: opt('shot-mode', 'indoor_fixed'), // indoor_fixed | orbit
+  mood: opt('mood', null), // 아래에서 shotMode 에 맞는 기본값 결정 // sunset_cozy · night_lantern · rainy_lofi
   time: opt('time', null) === null ? null : Number(opt('time')), // 주면 무드의 시간을 덮어씀 (15000 밤 · 23000 새벽)
   surroundings: !flag('no-surroundings'),
   decorateOnly: flag('decorate-only'),
   redecorate: flag('redecorate'), // 이미 꾸민 부지에 한 번 더 (기본은 부지당 1회)
-  blueprint: opt('blueprint', path.join(__dirname, 'blueprints', 'cozy_cabin.json')),
+  blueprint: null, // 아래에서 결정
   design: opt('design', null),
   origin: opt('origin', null),
   clear: flag('clear') || flag('clear-only'),
@@ -71,8 +75,13 @@ const CFG = {
   eco: opt('eco', 'auto'), // auto | cabin | cafe | greenhouse | none
   camDrift: opt('cam-drift', null), // tour | sway (없으면 고정)
   driftSeconds: Number(opt('drift-seconds', 150)),
+  breathPeriod: Number(opt('breath-period', 20)), // 실내 고정 카메라 호흡 주기(초) — 녹화 길이는 이 값의 배수로
   driftVia: opt('drift-via', 'spectate') // spectate = 보이지 않는 카메라 거치대를 관전(부드러운 보간) · tp = 녹화자를 직접 /tp
 }
+
+CFG.indoorMode = CFG.shotMode === 'indoor_fixed'
+CFG.mood = CFG.mood || (CFG.indoorMode ? 'indoor_rain_night' : DEFAULT_MOOD)
+CFG.blueprint = opt('blueprint', path.join(__dirname, 'blueprints', CFG.indoorMode && !CFG.design ? 'cozy_indoor_room.json' : 'cozy_cabin.json'))
 
 const ROOT = path.join(__dirname, '..')
 const LOG_DIR = path.join(ROOT, 'logs')
@@ -296,8 +305,8 @@ async function ensurePlanet (bot, p, keepFlat) {
 }
 
 // ---------- 완공 후 카메라 움직임 ----------
-async function cameraDrift (bot, viewer, shots, seconds, mode) {
-  const path_ = camera.driftPath(shots, seconds, mode)
+async function cameraDrift (bot, viewer, shots, seconds, mode, { period = seconds, onStart = null } = {}) {
+  const path_ = camera.driftPath(shots, period, mode)
   log(`[drift] ${mode} ${seconds}s via ${CFG.driftVia}: ${path_.segments.map(s => `${s.id || s.kind}(${(s.to - s.from).toFixed(0)}s)`).join(' → ')}`)
   const EYE = 1.62 // 관전 대상(마커 거치대)은 눈높이 0 → 녹화자 /tp 좌표와 같은 화면이 되게 눈높이만큼 올림
   const p0 = path_.at(0)
@@ -309,6 +318,7 @@ async function cameraDrift (bot, viewer, shots, seconds, mode) {
     bot.chat(`/spectate @e[tag=cozy_cam,limit=1] ${viewer}`); await sleep(500)
   }
   fs.writeFileSync(path.join(LOG_DIR, 'drift_start.json'), JSON.stringify({ t: Date.now(), seconds, mode }))
+  if (onStart) onStart()
   const t0 = Date.now(); const step = 100
   for (let k = 1; ; k++) {
     const t = (Date.now() - t0) / 1000
@@ -493,7 +503,7 @@ function worldBox (origin, bounds) {
 
 function writeCamera (state) {
   const focus = state.bp.camera && state.bp.camera.focus ? state.bp.camera.focus.map((v, i) => v + state.origin[i]) : null
-  const list = state.planet ? planet.planetShots(state.planet, state.ecoFocus || {}) : camera.shots(state.box, focus, state.bp.front || 'south')
+  const list = state.indoorShot ? [state.indoorShot] : state.planet ? planet.planetShots(state.planet, state.ecoFocus || {}) : camera.shots(state.box, focus, state.bp.front || 'south')
   const text = camera.formatShots(list)
   fs.writeFileSync(path.join(ROOT, 'camera_shots.txt'), text + '\n', 'utf8')
   return { list, text }
@@ -538,6 +548,8 @@ async function main () {
   const box = worldBox(origin, bounds)
   saveSite(bp.name, origin, box, P ? { planet: P.id } : {})
   const safeY = box.max[1] + 2
+  const indoorShot = CFG.indoorMode ? indoor.indoorShot(bp, origin) : null // 청사진에 camera.indoor_fixed 가 있을 때만
+  if (CFG.indoorMode && !indoorShot) log(`[camera] ${bp.name} 에 camera.indoor_fixed 없음 → 기존 orbit 앵글로 진행`)
   log(`[origin] 건물 원점 ${origin.join(',')}  월드 범위 ${box.min} ~ ${box.max}${P ? `  (행성 #${P.id})` : ''}`)
   if (CFG.planetOnly) { log('[planet] --planet-only: 행성만 만들고 종료'); bots.forEach(b => b.quit()); return finish(SERVER.errors.length ? 2 : 0) }
 
@@ -557,7 +569,7 @@ async function main () {
   }
 
   // 생태계(어린왕자 장미·꿀벌·고양이·여우) 자리는 조경보다 먼저 정한다 → 나무가 장미·클로즈업 시선을 가리지 않게
-  const ecoKind = CFG.eco === 'auto' ? kindFor(bp) : (CFG.eco === 'none' ? null : CFG.eco)
+  const ecoKind = indoorShot ? null : CFG.eco === 'auto' ? kindFor(bp) : (CFG.eco === 'none' ? null : CFG.eco)
   let eco = null
   if (ecoKind) {
     const prev = (readSites()[bp.name] || {}).eco
@@ -592,7 +604,7 @@ async function main () {
   }
 
   // 부지가 정해졌으니 카메라부터 계산 (녹화자 자동 이동에 shots[0] = hero_se 사용)
-  const state = { bp, origin, box, bounds, blueprint: bp.name, at: new Date().toISOString(), planet: P, ecoFocus }
+  const state = { bp, origin, box, bounds, blueprint: bp.name, at: new Date().toISOString(), planet: P, ecoFocus, indoorShot }
   const cam = writeCamera(state)
   fs.writeFileSync(STATE_FILE, JSON.stringify({ origin, box, blueprint: bp.name, bp: { name: bp.name, front: bp.front, camera: bp.camera }, planet: P, ecoFocus, world: WORLD.level, at: state.at, camera: cam.list }, null, 2))
 
@@ -606,7 +618,11 @@ async function main () {
     joinedNow = true
   }
   const viewer = pickViewer()
-  if (viewer) {
+  if (viewer && indoorShot) {
+    // 실내 고정: 건축 장면은 영상에 안 쓴다 → 녹화자는 건축이 끝난 뒤에야 방 안 고정 앵글로 이동
+    lead.chat(`/gamemode spectator ${viewer}`); await sleep(300)
+    log(`[viewer] ${viewer} → 관전 모드 (건축 중 대기, 완공 후 [indoor_fixed] 로 이동)`)
+  } else if (viewer) {
     const s = cam.list[0]
     lead.chat(`/gamemode spectator ${viewer}`); await sleep(300)
     lead.chat(`/tp ${viewer} ${s.pos.join(' ')} ${s.yaw} ${s.pitch}`)
@@ -665,7 +681,15 @@ async function main () {
   console.log('\n' + cam.text + '\n')
   log(`[camera] camera_shots.txt 저장`)
 
-  if (!CFG.stay) {
+  if (indoorShot) {
+    // 완공 후: 늑대 앉히기 → 봇은 멀리(렌더 거리 밖) → 녹화자를 방 안 고정 앵글로
+    for (const c of indoor.wolfCmds(bp, origin)) { lead.chat(c); await sleep(200) }
+    await sleep(800)
+    const wolves = Object.values(lead.entities).filter(e => e.name === 'wolf').length
+    log(`[indoor] 늑대 ${wolves}마리 확인 (앉은 자세는 화면에서 확인)`)
+    lead.chat(`/tp ${lead.username} ${origin[0] + 5} ${origin[1] + 60} ${origin[2] - 400}`); lead.creative.startFlying()
+    await sleep(500)
+  } else if (!CFG.stay) {
     // 카메라에 안 걸리게 집 뒤 하늘로 퇴장
     for (const b of bots) await flyLeg(b, new Vec3(origin[0] + 4.5, safeY + 12, origin[2] - 25.5), 8000).catch(() => {})
     // 행성: 하늘 멀리(화면·엔티티 표시 거리 밖)로 — 카메라 움직임 동안 접속은 유지
@@ -673,7 +697,14 @@ async function main () {
     await sleep(500)
   }
   // 완공 후 카메라: 전체 행성 ↔ 장미/모닥불 클로즈업 (정확히 처음 자세로 돌아와서 반복 재생 이음매가 없다)
-  if (CFG.camDrift && viewer && lead.players[viewer]) {
+  if (indoorShot && viewer && lead.players[viewer]) {
+    const s = indoorShot
+    lead.chat(`/tp ${viewer} ${s.pos.join(' ')} ${s.yaw} ${s.pitch}`); await sleep(4000) // 방 청크·창밖 풍경 로딩
+    await cameraDrift(lead, viewer, [s], CFG.driftSeconds, 'breathe', {
+      period: CFG.breathPeriod,
+      onStart: () => fs.writeFileSync(path.join(LOG_DIR, 'camera_ready.json'), JSON.stringify({ t: Date.now(), period: CFG.breathPeriod, seconds: CFG.driftSeconds, shot: s.id, mood: CFG.mood }))
+    })
+  } else if (CFG.camDrift && viewer && lead.players[viewer]) {
     const closeShots = cam.list.filter(x => x.id.endsWith('_close'))
     const order = ['rose_close', 'campfire_close', 'nest_close', 'flowers_close']
     closeShots.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
