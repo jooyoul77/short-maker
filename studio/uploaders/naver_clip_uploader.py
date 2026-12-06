@@ -8,9 +8,10 @@ https://clipcreators.naver.com/web/upload 에서
 로그인이 풀려 있으면 재시도·재가입 없이 `clip_upload_blocked` 리포트만 남기고 종료 코드 2.
 
 안전장치(등록 직전 필수)
-  1) 4프레임 검수: 영상 25·50·75·95% 지점 프레임을 뽑아 빈 화면/검은 화면을 자동 확인하고
-     contact sheet 를 남긴다. 사람 눈 검수를 마쳤다면 스펙 `"eye_checked": true`.
-  2) Whisper STT 발음 검수: 영상 음성을 faster-whisper 로 받아 TTS 대본(가격·수량은 한글 읽기)과 비교(유사도 >= 0.80).
+  1) 4프레임 검수(Phase 95): 15·40·65·85% 프레임의 해상도·검은 화면·여백·자막 잘림 자동 검증 + contact sheet.
+  2) Whisper STT 발음 검수: 영상 음성을 faster-whisper(GPU)로 받아 TTS 대본(가격·수량은 한글 읽기)과 비교
+     (유사도 >= 0.80, 숫자·단위 누락률 <= 20%). 불합격이고 스펙에 "order"(주문서 JSON)가 있으면 number_ko 띄어쓰기를
+     다시 잡아 1회 자동 재렌더 후 재검수. 둘 다 PASS 여야 등록, 아니면 status `qc_failed`.
   3) 하루 1편 이하: output/naver_clip_uploader/state.json 에 성공 건수를 기록, 오늘 이미 올렸으면 거부(우회 옵션 없음).
 
 스펙(JSON)
@@ -185,12 +186,18 @@ def whisper_check(video: Path, spec: dict, transcribe=None) -> dict:
 
 
 def run_qa(spec: dict, transcribe=None) -> dict:
+    """Phase 95(#103): ai_gateway.quality_gate 의 4프레임 + Whisper STT 자동 게이트. 둘 다 PASS 여야 ok.
+    스펙에 "order": "주문서.json" 이 있으면 STT 불합격 시 띄어쓰기를 다시 잡아 1회 자동 재렌더."""
+    from ai_gateway import quality_gate as qg
+    from studio.pipeline.number_ko import normalize_tts_text
     video = Path(spec["video"])
-    fr = extract_frames(video, WORK / "frames")
-    st = whisper_check(video, spec, transcribe)
-    eye = bool(spec.get("eye_checked"))
-    return {"ok": bool(fr["ok"] and st["ok"] and eye), "frames": fr, "stt": st, "eye_checked": eye,
-            "note": "" if eye else "contact sheet 를 눈으로 확인한 뒤 스펙에 \"eye_checked\": true"}
+    script = spec.get("tts_text") or normalize_tts_text(spec.get("narration") or "")
+    rr = None
+    if spec.get("order") and Path(spec["order"]).is_file():
+        rr = qg.make_focus_short_rerender(spec["order"], video.parent)
+    g = qg.run_upload_gate(video, script, rr, transcribe, out_dir=WORK / "frames")
+    g["eye_checked"] = bool(spec.get("eye_checked"))      # 참고용 기록 (더는 필수 아님)
+    return g
 
 
 # --------------------------------------------------------------------- 화면 조작
@@ -409,9 +416,9 @@ def main(argv: list[str] | None = None) -> int:
             qa = run_qa(spec)
             rep = {"mode": "qa" if args.qa_only else "upload", "qa": qa}
             if args.qa_only:
-                rep.update(ok=qa["ok"], status="qa_pass" if qa["ok"] else "qa_fail")
+                rep.update(ok=qa["ok"], status="qa_pass" if qa["ok"] else "qc_failed")
             elif not qa["ok"]:
-                rep.update(ok=False, status="qa_fail")
+                rep.update(ok=False, status="qc_failed")
             else:
                 rep = {**run(spec, "upload", args), "qa": qa}
     write_report(rep, args.no_drive)

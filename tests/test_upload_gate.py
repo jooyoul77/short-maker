@@ -1,0 +1,73 @@
+"""Phase 95 (#103): 업로드 전 4프레임 + Whisper STT 게이트. 네트워크·GPU 불필요(STT 는 주입)."""
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from ai_gateway import quality_gate as qg  # noqa: E402
+from studio.pipeline.number_ko import normalize_tts_text, respace_tts_text  # noqa: E402
+
+SCRIPT = "정가 36,900원이 지금 23,800원이에요."
+
+
+def test_respace():
+    assert respace_tts_text("이만 삼천팔백 원") == "이만 삼천 팔백 원"
+    assert respace_tts_text("지금 23,800원이에요") == "지금 이만 삼천 팔백 원이에요"
+
+
+def test_number_spans():
+    sp = qg.number_spans(normalize_tts_text(SCRIPT))
+    assert len(sp) == 2
+
+
+def test_stt_pass_and_fail():
+    exp = normalize_tts_text(SCRIPT)
+    assert qg.audio_stt_audit("x", SCRIPT, transcribe=lambda v: exp)["ok"]
+    r = qg.audio_stt_audit("x", SCRIPT, transcribe=lambda v: exp.replace("이만", "음만").replace("삼만", "상만"))
+    assert not r["ok"] and r["missing_numbers"]
+
+
+def _mk(tmp, vf, size="1080x1920"):
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg 없음")
+    p = tmp / "t.mp4"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"{vf}{':' if '=' in vf else '='}s={size}:d=3:r=10",
+                    "-pix_fmt", "yuv420p", str(p)], check=True)
+    return p
+
+
+def test_frame_audit_black_fails(tmp_path):
+    p = _mk(tmp_path, "color=c=black")
+    r = qg.frame_audit(p, tmp_path / "f")
+    assert not r["ok"] and any("검은" in x for x in r["problems"])
+
+
+def test_frame_audit_pass_and_resolution(tmp_path):
+    p = _mk(tmp_path, "testsrc2")
+    assert qg.frame_audit(p, tmp_path / "f")["ok"]
+    q = _mk(tmp_path / ".", "testsrc2", "640x360")
+    assert not qg.frame_audit(q, tmp_path / "f2")["ok"]
+
+
+def test_gate_rerenders_once(tmp_path):
+    p = _mk(tmp_path, "testsrc2")
+    exp = normalize_tts_text(SCRIPT)
+    calls = []
+    state = {"bad": True}
+
+    def rerender(t):
+        calls.append(t)
+        state["bad"] = False
+
+    def tr(v):
+        return exp.replace("이만", "음만") if state["bad"] else exp
+
+    g = qg.run_upload_gate(p, SCRIPT, rerender, tr, out_dir=tmp_path / "f")
+    assert g["ok"] and g["rerendered"] and len(calls) == 1
+    # 재렌더 후에도 틀리면 qc_failed
+    g2 = qg.run_upload_gate(p, SCRIPT, lambda t: None, lambda v: "전혀 다른 말", out_dir=tmp_path / "f")
+    assert g2["status"] == "qc_failed"

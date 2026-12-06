@@ -835,6 +835,45 @@ def finish_simple(episode: str, rep: dict, args, error: str) -> int:
     return EXIT_FAIL
 
 
+def qc_script(video: Path, args) -> str:
+    """STT 비교 대본: --script > --order narration > 영상 옆 {에피소드}_report.json 의 tts_text."""
+    if getattr(args, "script", None):
+        return Path(args.script).read_text(encoding="utf-8-sig")
+    if getattr(args, "order", None):
+        return str(json.loads(Path(args.order).read_text(encoding="utf-8-sig")).get("narration") or "")
+    rp = video.with_name(episode_of(video) + "_report.json")
+    if rp.is_file():
+        try:
+            d = json.loads(rp.read_text(encoding="utf-8"))
+            return str(d.get("tts_text") or "")
+        except (OSError, json.JSONDecodeError):
+            pass
+    return ""
+
+
+def qc_gate(video: Path, args) -> dict:
+    try:
+        from ai_gateway import quality_gate as qg
+        script = qc_script(video, args)
+        if not script.strip():
+            return {"ok": False, "status": "qc_failed", "error": "STT 비교 대본 없음 (--script/--order 또는 *_report.json 필요)"}
+        rr = qg.make_focus_short_rerender(args.order, video.parent) if getattr(args, "order", None) else None
+        return qg.run_upload_gate(video, script, rr, expect="landscape" if args.qc_landscape else "portrait")
+    except Exception as e:  # noqa: BLE001 — 게이트가 못 돌면 통과시키지 않는다
+        return {"ok": False, "status": "qc_failed", "error": f"게이트 실행 실패: {str(e)[:300]}"}
+
+
+def qc_reason(qc: dict) -> str:
+    bits = []
+    if qc.get("error"):
+        bits.append(qc["error"])
+    bits += (qc.get("frames") or {}).get("problems", [])
+    st = qc.get("stt") or {}
+    if st and not st.get("ok"):
+        bits.append(f"STT 유사도 {st.get('ratio')} · 숫자 누락률 {st.get('number_miss_rate')} {st.get('missing_numbers') or ''}")
+    return "; ".join(str(b) for b in bits)[:600]
+
+
 def run(args) -> int:
     video, meta_p = Path(args.video), Path(args.meta)
     episode = episode_of(video)
@@ -884,6 +923,13 @@ def run(args) -> int:
         rep["coupang_link"] = meta["coupang_link"]      # 리틀리 등록용으로 리포트에만 기록
     log(f"제목: {meta['title']}")
     log(f"설명 {len(meta['description'])}자 · 고정댓글 {len(meta['pinned_comment'])}자")
+
+    if not args.dry_run and not args.pin_only:      # Phase 95(#103): 4프레임 + Whisper STT 게이트 — 둘 다 PASS 여야 업로드
+        qc = qc_gate(video, args)
+        rep["qc"] = qc
+        if not qc.get("ok"):
+            log("품질 게이트 불합격 — 업로드 중단 (qc_failed)")
+            return finish(EXIT_FAIL, ok=False, status="qc_failed", error="품질 게이트 불합격: " + qc_reason(qc))
 
     try:
         from playwright.sync_api import sync_playwright
@@ -954,6 +1000,9 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--pin-only", action="store_true", help="업로드 없이 리포트의 영상에 고정댓글만 다시 달기")
     ap.add_argument("--headless", action="store_true", help="창 없이 실행 (권장하지 않음)")
     ap.add_argument("--no-drive", action="store_true", help="리포트를 드라이브에 복사하지 않음")
+    ap.add_argument("--order", help="주문서 JSON (STT 대본·불합격 시 1회 자동 재렌더용)")
+    ap.add_argument("--script", help="STT 비교용 TTS 대본 텍스트 파일")
+    ap.add_argument("--qc-landscape", action="store_true", help="가로(16:9) 영상 품질 게이트")
     ap.add_argument("--checks-timeout", type=int, default=CHECKS_TIMEOUT_DEFAULT, help="저작권 검사 대기 최대 초")
     return ap
 

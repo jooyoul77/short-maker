@@ -357,11 +357,218 @@ def check_shorts_order(order: dict) -> dict:
     }
 
 
+# ====================================================================== 업로드 전 게이트 (작업 지시서 #103)
+FRAME_FRACS = (0.15, 0.40, 0.65, 0.85)
+STT_MIN_RATIO = 0.80          # 전체 글자 유사도
+NUM_MISS_MAX = 0.20           # 숫자·단위 구절 누락/오인식률 상한
+_KO_NUM_CH = "영일이삼사오육칠팔구십백천만억조"
+_NUM_UNITS = "밀리리터|리터|kg|cm|mm|개월|원|개|병|명|초|분|시간|번|장|대|도|퍼센트|프로|배"
+# normalize_tts_text 후엔 1000 이상 수가 한글 읽기라 한글 숫자열만 본다 (짧은 아라비아 수는 STT 표기가 갈려 제외)
+_NUM_SPAN = re.compile(rf"[{_KO_NUM_CH}]{{2,}}(?:\s+[{_KO_NUM_CH}]+)*(?:\s*(?:{_NUM_UNITS}))?")
+
+
+def _probe_stream(video: Path) -> dict:
+    import subprocess
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                        "stream=width,height:format=duration", "-of", "json", str(video)],
+                       capture_output=True, text=True)
+    try:
+        d = json.loads(r.stdout or "{}")
+        s = (d.get("streams") or [{}])[0]
+        return {"width": int(s.get("width") or 0), "height": int(s.get("height") or 0),
+                "duration": float((d.get("format") or {}).get("duration") or 0)}
+    except (ValueError, TypeError):
+        return {"width": 0, "height": 0, "duration": 0.0}
+
+
+def _frame_checks(im, expect: str) -> list[str]:
+    """프레임 1장 규칙 검증 → 문제 목록. 검은 화면·단색·상하좌우 여백·자막 잘림."""
+    from PIL import ImageStat
+    problems: list[str] = []
+    g = im.convert("L")
+    st = ImageStat.Stat(g)
+    if st.mean[0] < 12:
+        problems.append("검은 화면")
+    elif st.stddev[0] < 6:
+        problems.append("단색/빈 화면")
+    w, h = g.size
+    small = g.resize((max(1, w // 8), max(1, h // 8)))
+    sw, sh = small.size
+    px = small.load()
+    dark_rows = [all(px[x, y] < 16 for x in range(sw)) for y in range(sh)]
+    if expect == "portrait":
+        top = next((i for i, d in enumerate(dark_rows) if not d), sh)
+        bot = next((i for i, d in enumerate(reversed(dark_rows)) if not d), sh)
+        if top > sh * 0.12 or bot > sh * 0.12:
+            problems.append(f"위/아래 검은 여백 과다({top / sh:.0%}/{bot / sh:.0%})")
+    # 자막 잘림: 자막 띠(화면 55~80%)에서 밝은(흰/노랑 글자) 픽셀이 좌우 가장자리에 붙어 있으면 잘린 것
+    y0, y1 = int(sh * 0.55), int(sh * 0.80)
+    edge = max(1, int(sw * 0.012))
+    band = (y1 - y0) * edge * 2
+    hot = sum(1 for y in range(y0, y1) for x in list(range(edge)) + list(range(sw - edge, sw)) if px[x, y] > 235)
+    if band and hot / band > 0.12:
+        problems.append("자막이 화면 가장자리에서 잘림")
+    return problems
+
+
+def frame_audit(video, out_dir=None, expect: str = "portrait", min_height: int = 1280) -> dict:
+    """렌더된 MP4 의 15/40/65/85% 4프레임을 뽑아 규칙 검증 (해상도·검은 화면·여백·자막 잘림)."""
+    import subprocess
+    from PIL import Image
+    video = Path(video)
+    out_dir = Path(out_dir or (Path(__file__).resolve().parents[1] / "output" / "qc_frames"))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    info = _probe_stream(video)
+    res: dict = {"ok": False, "video": str(video), **info, "frames": [], "problems": []}
+    if info["duration"] <= 0:
+        res["problems"].append("영상 길이를 못 읽음")
+        return res
+    if expect == "portrait" and not (info["height"] > info["width"] and info["height"] >= min_height):
+        res["problems"].append(f"해상도/비율 부적합: {info['width']}x{info['height']} (세로 {min_height}px 이상 필요)")
+    elif expect == "landscape" and not (info["width"] > info["height"] and info["width"] >= 1280):
+        res["problems"].append(f"해상도/비율 부적합: {info['width']}x{info['height']}")
+    paths = []
+    for i, frac in enumerate(FRAME_FRACS, 1):
+        p = out_dir / f"{video.stem}_qc{i}.jpg"
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{info['duration'] * frac:.2f}", "-i", str(video),
+                        "-frames:v", "1", "-q:v", "3", str(p)], check=False)
+        if not p.is_file():
+            res["problems"].append(f"프레임 {i}({int(frac * 100)}%) 추출 실패")
+            continue
+        with Image.open(p) as im:
+            im.load()
+            pr = _frame_checks(im, expect)
+        paths.append(p)
+        res["frames"].append({"at": frac, "path": str(p), "problems": pr})
+        res["problems"] += [f"{int(frac * 100)}% 프레임: {x}" for x in pr]
+    if len(paths) == 4:
+        sheet = Image.new("RGB", (4 * 270, 480))
+        for i, p in enumerate(paths):
+            with Image.open(p) as im:
+                sheet.paste(im.convert("RGB").resize((270, 480)), (i * 270, 0))
+        sp = out_dir / f"{video.stem}_qc_sheet.jpg"
+        sheet.save(sp, quality=88)
+        res["sheet"] = str(sp)
+    res["ok"] = not res["problems"]
+    return res
+
+
+def _norm_ko(s: str) -> str:
+    return re.sub(r"[^0-9A-Za-z가-힣]", "", s or "")
+
+
+def number_spans(text: str) -> list[str]:
+    """대본에서 숫자·단위 구절(한글 읽기/아라비아)을 공백 없이 뽑는다."""
+    out = []
+    for m in _NUM_SPAN.finditer(text or ""):
+        s = _norm_ko(m.group(0))
+        if s:
+            out.append(s)
+    return out
+
+
+def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_MIN_RATIO,
+                    num_miss_max: float = NUM_MISS_MAX) -> dict:
+    """영상(또는 wav) 음성을 로컬 faster-whisper(GPU)로 받아쓰고 대본과 비교.
+    script 는 TTS 에 실제 넣은 한글 읽기 대본(가격·수량이 한글)이어야 한다 — 아니면 normalize 한다."""
+    import difflib
+    from studio.pipeline.number_ko import normalize_tts_text
+    exp = normalize_tts_text(script or "")
+    if not _norm_ko(exp):
+        return {"ok": False, "error": "비교할 대본 없음", "ratio": 0.0, "number_miss_rate": 1.0}
+    if transcribe is None:
+        from ai_gateway import kinetic_subs as ks
+
+        def transcribe(v):  # noqa: E306
+            return " ".join(w["word"] for w in ks.transcribe_words(v, model_size="small"))
+    heard = transcribe(str(video))
+    heard_n = _norm_ko(normalize_tts_text(heard))
+    a = _norm_ko(exp)
+    ratio = difflib.SequenceMatcher(None, a, heard_n).ratio() if heard_n else 0.0
+    spans = number_spans(exp)
+    missing = []
+    for sp in spans:
+        if sp in heard_n:
+            continue
+        # 오인식 허용: 구절과 가장 비슷한 부분이 85% 이상이면 인정
+        best = max((difflib.SequenceMatcher(None, sp, heard_n[i:i + len(sp) + 1]).ratio()
+                    for i in range(0, max(1, len(heard_n) - len(sp) + 1))), default=0.0)
+        if best < 0.85:
+            missing.append(sp)
+    miss_rate = len(missing) / len(spans) if spans else 0.0
+    ok = ratio >= min_ratio and miss_rate <= num_miss_max
+    return {"ok": ok, "ratio": round(ratio, 3), "threshold": min_ratio, "number_spans": len(spans),
+            "number_miss_rate": round(miss_rate, 3), "number_miss_max": num_miss_max, "missing_numbers": missing,
+            "heard": heard[:400], "expected": exp[:400]}
+
+
+def run_upload_gate(video, script: str, rerender=None, transcribe=None, expect: str = "portrait",
+                    out_dir=None) -> dict:
+    """업로드 직전 최종 게이트. frame_audit + audio_stt_audit 가 모두 PASS 여야 ok.
+    STT 가 숫자/전체 기준에 걸리면 number_ko.respace_tts_text 로 띄어쓰기를 다시 잡아
+    rerender(new_tts_text) 를 1회 호출하고 재검수한다 (rerender 가 없으면 재렌더 없이 불합격)."""
+    from studio.pipeline.number_ko import normalize_tts_text, respace_tts_text
+    video = Path(video)
+    rep: dict = {"video": str(video), "rerendered": False}
+    rep["frames"] = frame_audit(video, out_dir, expect)
+    rep["stt"] = audio_stt_audit(video, script, transcribe)
+    if not rep["stt"]["ok"] and rerender is not None and not rep["stt"].get("error"):
+        base = normalize_tts_text(script)
+        new = respace_tts_text(base)
+        if new != base:
+            try:
+                rerender(new)
+                rep["rerendered"] = True
+                rep["retry_tts_text"] = new
+                rep["stt_first"] = rep["stt"]
+                rep["frames"] = frame_audit(video, out_dir, expect)
+                rep["stt"] = audio_stt_audit(video, new, transcribe)
+            except Exception as e:  # noqa: BLE001
+                rep["rerender_error"] = str(e)[:300]
+        else:
+            rep["rerender_skipped"] = "띄어쓰기를 더 바꿀 곳이 없음"
+    rep["ok"] = bool(rep["frames"]["ok"] and rep["stt"]["ok"])
+    rep["status"] = "PASS" if rep["ok"] else "qc_failed"
+    return rep
+
+
+def make_focus_short_rerender(order_path, out_dir):
+    """focus_short 주문서로 TTS 만 새 대본(tts_text_override)으로 다시 합성해 같은 mp4 를 덮어쓰는 콜백."""
+    order_path = Path(order_path)
+
+    def _re(new_text: str) -> None:
+        from studio.pipeline import focus_short as fs
+        order = json.loads(order_path.read_text(encoding="utf-8-sig"))
+        order["tts_text_override"] = new_text
+        q = fs.DRIVE_OUT.parent
+        fs.build(order, Path(out_dir), upload=False, reuse=True, bases=[order_path.parent, q, q / "clips"])
+    return _re
+
+
+def script_from_order(order_path) -> str:
+    return str(json.loads(Path(order_path).read_text(encoding="utf-8-sig")).get("narration") or "")
+
+
 def main(argv=None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args:
         print("사용법: python -m ai_gateway.quality_gate 주문서.json [...]")
+        print("        python -m ai_gateway.quality_gate --video 영상.mp4 --script 대본.txt|--order 주문서.json [--landscape]")
         return 2
+    if args[0] == "--video":
+        import argparse
+        ap = argparse.ArgumentParser()
+        ap.add_argument("--video", required=True)
+        ap.add_argument("--script")
+        ap.add_argument("--order")
+        ap.add_argument("--landscape", action="store_true")
+        a = ap.parse_args(args)
+        text = (Path(a.script).read_text(encoding="utf-8-sig") if a.script
+                else script_from_order(a.order) if a.order else "")
+        rr = make_focus_short_rerender(a.order, Path(a.video).parent) if a.order else None
+        r = run_upload_gate(a.video, text, rr, expect="landscape" if a.landscape else "portrait")
+        print(json.dumps(r, ensure_ascii=False, indent=2, default=str))
+        return 0 if r["ok"] else 1
     bad = 0
     for a in args:
         r = check_shorts_order(json.loads(Path(a).read_text(encoding="utf-8-sig")))

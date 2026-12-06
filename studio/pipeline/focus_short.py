@@ -197,12 +197,14 @@ def make_voice(order: dict, work: Path, reuse: bool = False) -> dict:
     from ai_gateway.audio_mastering import master_announcer_voice, measure_loudness
     raw, out, meta = work / "voice_raw.wav", work / "narration.wav", work / "voice_info.json"
     info: dict = {}
-    if reuse and raw.exists() and meta.exists():
-        info.update(json.loads(meta.read_text(encoding="utf-8")))
+    override = order.get("tts_text_override")      # 작업 지시서 #103: STT 게이트가 재띄어쓰기한 대본
+    old = json.loads(meta.read_text(encoding="utf-8")) if meta.exists() else {}
+    if reuse and raw.exists() and old and (not override or old.get("tts_text") == override):
+        info.update(old)
         info["reused"] = True
     else:
         from studio.pipeline.number_ko import normalize_tts_text
-        tts_text = normalize_tts_text(order["narration"])      # 작업 지시서 #87: 가격·수량 한글 읽기 + 단위 띄어쓰기
+        tts_text = override or normalize_tts_text(order["narration"])      # 작업 지시서 #87: 가격·수량 한글 읽기 + 단위 띄어쓰기
         if tts_text != order["narration"]:
             log(f"TTS 숫자 변환: {order['narration']} → {tts_text}")
         log("Qwen3-TTS(소희) 내레이션 합성")
