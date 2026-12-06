@@ -89,3 +89,22 @@ def test_kinetic_lines_do_not_overlap():
     ev = ks.build_events(words, None, 10)
     for a, b in zip(ev, ev[1:]):
         assert a["end"] <= b["start"] + 1e-6
+
+
+def test_guard_product_short_defaults_no_i2v():
+    from studio.guards import apply_order_guards
+    o = apply_order_guards({"template": "product_short"})
+    assert o["real_photo_mode"] is True and o["no_i2v"] is True
+    assert "no_i2v" not in apply_order_guards({"template": "product_short", "real_photo_mode": False})
+
+
+def test_compare_ids_and_badges(tmp_path):
+    from studio.pipeline import focus_short as fs
+    vis = {"before": {"source": "real_photo"}, "after": {"source": "real_photo"}}
+    assert fs.compare_ids({}, vis) == ("before", "after")
+    assert fs.compare_ids({"compare": False}, vis) is None
+    shots = [{"start": 0.0, "dur": 1.0, "visual": "before"}, {"start": 1.0, "dur": 1.0, "visual": "before"},
+             {"start": 2.0, "dur": 1.0, "visual": "after"}]
+    ov = fs.badge_overlays(shots, vis, {"badges": {"spec": "C타입"}}, 3.0, tmp_path)
+    kinds = [(o["kind"], o["start"], o["end"]) for o in ov]
+    assert ("before", 0.0, 2.0) in kinds and ("after", 2.0, 3.0) in kinds and any(k[0] == "spec" for k in kinds)

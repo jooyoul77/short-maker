@@ -152,6 +152,7 @@ def apply_order_guards(o: dict) -> dict:
         # Phase 72(작업 지시서 #66): 제품 쇼츠 기본 = 실사진/무인물 정지컷 포커스 이동 + 소희 음성 + 동적 자막
         # (AI 동영상 I2V 생성 안 함). 예전 I2V 파이프라인은 주문서에 "real_photo_mode": false 를 적을 때만.
         o["real_photo_mode"] = True
+        o.setdefault("no_i2v", True)   # 작업 지시서 #76: I2V(Wan/LTX/ComfyUI 영상) 기본 비활성
         warns.append("제품 쇼츠 기본값: real_photo_mode=true (실사진·정지컷 포커스 이동, AI 동영상 생성 안 함). "
                      "예전 I2V 방식은 \"real_photo_mode\": false")
     cands = o.get("title_candidates")

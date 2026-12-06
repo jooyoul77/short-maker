@@ -339,7 +339,7 @@ def sfx_events(shots: list[dict], kind: str, every: int, total: float, min_gap: 
 
 
 def mux(video: Path, voice: Path, sfx: Path, times: list[float], gain_db: float, ass: Path, out: Path,
-        total: float) -> None:
+        total: float, overlays: list[dict] | None = None) -> None:
     inputs = ["-i", str(video), "-i", str(voice)]
     parts, labels = [], []
     for k, t in enumerate(times):
@@ -352,11 +352,135 @@ def mux(video: Path, voice: Path, sfx: Path, times: list[float], gain_db: float,
     n = len(labels) + 1
     parts.append(f"[v]{''.join(labels)}amix=inputs={n}:duration=first:normalize=0,"
                  f"atrim=0:{total:.3f},loudnorm=I=-14:TP=-1.5:LRA=7[a]")
-    parts.append(f"[0:v]ass={ass.name},format=yuv420p[vo]")
+    prev = "[0:v]"
+    for k, o in enumerate(overlays or []):          # 상단 둥근 배지 (구간별 enable)
+        idx = len(labels) + 2 + k
+        inputs += ["-loop", "1", "-t", f"{total:.3f}", "-i", str(o["path"])]
+        parts.append(f"{prev}[{idx}:v]overlay={o['x']}:{o['y']}:enable='between(t,{o['start']:.3f},{o['end']:.3f})'[o{k}]")
+        prev = f"[o{k}]"
+    parts.append(f"{prev}ass={ass.name},format=yuv420p[vo]")
     _run([*inputs, "-filter_complex", ";".join(parts), "-map", "[vo]", "-map", "[a]",
           "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-r", str(FPS), "-pix_fmt", "yuv420p",
           "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", f"{total:.3f}", "-movflags", "+faststart",
           str(out.resolve())], ass.parent)
+
+
+# ===================================================================== 5-b) 고정 틀: 배지 + 마지막 BEFORE vs AFTER 분할 컷 (작업 지시서 #76)
+BADGE_STYLE = {"before": ((55, 55, 60, 235), (255, 255, 255)),
+               "after": ((255, 229, 0, 245), (17, 17, 17)),
+               "spec": ((255, 255, 255, 238), (17, 17, 17))}
+BADGE_XY = (48, 90)          # 상단 둥근 배지 왼쪽 위 (스펙 배지는 오른쪽 끝 정렬)
+
+
+def make_badge(text: str, kind: str, out: Path, size: int = 54) -> Path:
+    """상단 둥근 배지 PNG(RGBA). kind: before(회색)|after(노랑)|spec(흰색)."""
+    from PIL import Image, ImageDraw, ImageFont
+    from studio.pipeline.cover import find_font
+    fill, fg = BADGE_STYLE[kind]
+    font = ImageFont.truetype(str(find_font()), size)
+    l, t, r, b = font.getbbox(text)
+    padx, pady = 34, 20
+    w, h = (r - l) + padx * 2, (b - t) + pady * 2
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((0, 0, w - 1, h - 1), radius=h // 2, fill=fill, outline=(17, 17, 17, 255), width=4)
+    d.text((padx - l, pady - t), text, font=font, fill=fg)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    im.save(out)
+    return out
+
+
+def _badge_text(label: str, text: str | None) -> str:
+    return f"{label} · {text}" if text else label
+
+
+def compare_ids(order: dict, vis: dict) -> tuple[str, str] | None:
+    """BEFORE/AFTER 분할 컷에 쓸 장면 id. 주문서 "compare": {"before","after"} 또는 id 가 'before'·'after'. "compare": false 면 끔."""
+    c = order.get("compare")
+    if c is False:
+        return None
+    c = c if isinstance(c, dict) else {}
+    b, a = str(c.get("before") or "before"), str(c.get("after") or "after")
+    return (b, a) if b in vis and a in vis and vis[b]["source"] != "external_clip" and vis[a]["source"] != "external_clip" else None
+
+
+def make_compare(before: Path, after: Path, order: dict, out: Path) -> Path:
+    """1080x1920 상하 분할: 위 BEFORE · 아래 AFTER (각 1080x960 가운데 크롭) + 가운데 흰 구분선·VS + 배지."""
+    from PIL import Image, ImageDraw, ImageFont
+    from studio.pipeline.cover import find_font
+    bd = order.get("badges") or {}
+    canvas = Image.new("RGB", (W, H), (17, 17, 17))
+    half = H // 2
+    for k, src in enumerate((before, after)):
+        im = Image.open(src).convert("RGB")
+        top = (im.height - half) // 2
+        canvas.paste(im.crop((0, top, W, top + half)), (0, k * half))
+    d = ImageDraw.Draw(canvas)
+    d.rectangle((0, half - 6, W, half + 6), fill=(255, 255, 255))
+    vf = ImageFont.truetype(str(find_font()), 60)
+    d.ellipse((W // 2 - 62, half - 62, W // 2 + 62, half + 62), fill=(17, 17, 17), outline=(255, 229, 0), width=6)
+    d.text((W // 2, half), "VS", font=vf, fill=(255, 229, 0), anchor="mm")
+    tmp = out.parent / "badges"
+    for k, (kind, label) in enumerate((("before", "BEFORE"), ("after", "AFTER"))):
+        b = Image.open(make_badge(_badge_text(label, bd.get(kind)), kind, tmp / f"cmp_{kind}.png"))
+        canvas.paste(b, (BADGE_XY[0], BADGE_XY[1] if k == 0 else half + 40), b)
+    if bd.get("spec"):
+        b = Image.open(make_badge(str(bd["spec"]), "spec", tmp / "cmp_spec.png"))
+        canvas.paste(b, (W - BADGE_XY[0] - b.width, half + 40), b)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    canvas.save(out)
+    return out
+
+
+def apply_compare(shots: list[dict], total: float, vis: dict, ids: tuple[str, str], order: dict, rh: dict,
+                  work: Path) -> tuple[list[dict], float]:
+    """마지막 compare_sec(기본 3.0)초를 분할 컷 1개로 바꾼다. 반환: (새 shots, 분할 컷 시작 시각)."""
+    cs = min(float(order.get("compare_sec", 3.0)), total / 2)
+    t0 = round(round((total - cs) * FPS) / FPS, 3)
+    keep = [dict(s) for s in shots if s["start"] < t0 - 0.3]
+    last = keep[-1]
+    last["dur"] = round(t0 - last["start"], 3)
+    vis["compare"] = {"id": "compare", "path": make_compare(vis[ids[0]]["path"], vis[ids[1]]["path"], order,
+                                                             work / "img" / "compare.png"),
+                      "source": "compare", "focus": [[0.5, 0.5]]}
+    k = len(keep)
+    keep.append({"i": k, "start": t0, "dur": round(total - t0, 3), "visual": "compare", "source": "compare",
+                 "move": "zoom_in", "kb": rp._kb("zoom_in", rh, k, False), "sentence": last["sentence"]})
+    return keep, t0
+
+
+def badge_overlays(shots: list[dict], vis: dict, order: dict, t_end: float, work: Path) -> list[dict]:
+    """컷 전환마다 상단 상태 배지(BEFORE/AFTER, id 가 before*/after* 인 장면) + 스펙 배지. t_end 이후는 분할 컷이 자체 배지."""
+    bd = order.get("badges") or {}
+    out: list[dict] = []
+    cur = None
+    for s in shots:
+        if s["start"] >= t_end - 1e-6:
+            break
+        vid = str(s["visual"])
+        kind = "before" if vid.startswith("before") else "after" if vid.startswith("after") else None
+        end = min(s["start"] + s["dur"], t_end)
+        if kind and cur and cur["kind"] == kind and abs(cur["end"] - s["start"]) < 1e-3:
+            cur["end"] = end
+        elif kind:
+            cur = {"kind": kind, "start": s["start"], "end": end}
+            out.append(cur)
+        else:
+            cur = None
+    from PIL import Image
+    res = []
+    for o in out:
+        label = "BEFORE" if o["kind"] == "before" else "AFTER"
+        p = make_badge(_badge_text(label, bd.get(o["kind"])), o["kind"], work / "badges" / f"{o['kind']}.png")
+        res.append({**o, "path": p, "x": BADGE_XY[0], "y": BADGE_XY[1]})
+    if bd.get("spec"):
+        p = make_badge(str(bd["spec"]), "spec", work / "badges" / "spec.png", 46)
+        with Image.open(p) as im:
+            sw = im.width
+        res.append({"kind": "spec", "start": min(float(order.get("hook_seconds", 1.8)), t_end), "end": t_end,  # 훅 자막과 안 겹치게
+                    "path": p, "x": W - BADGE_XY[0] - sw,
+                    "y": BADGE_XY[1] + 96 if res else BADGE_XY[1]})
+    return res
 
 
 def make_cover(vis_path: Path, title: str, out: Path) -> Path:
@@ -404,7 +528,7 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
                  "task": order.get("task", "작업 지시서 #66"), "id": name,
                  "title": order.get("title"), "started_at": time.strftime("%Y-%m-%d %H:%M:%S"),
                  "pipeline": "real_photo_mode(실사진·정지컷 포커스 이동) + Qwen3-TTS 소희 + 아나운서 마스터링 + "
-                             "kinetic_subs + kitchen_snap", "ai_video_used": False}
+                             "kinetic_subs + kitchen_snap", "ai_video_used": False, "no_i2v": True}
 
     gate = check_shorts_order(order)
     rep["quality_gate"] = {"passes": gate["passes"], "reasons": gate["reasons"], "metrics": gate["metrics"]}
@@ -439,6 +563,14 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
     line_starts = [ln[0]["start"] for ln in ks.group_lines(words, SUB_MAX_CHARS)]
     cuts = plan_cuts(total, line_starts, rh)
     shots = assign_shots(cuts, spans, order, vis, rh)
+    overlays: list[dict] = []
+    cids = compare_ids(order, vis)
+    t_cmp = total
+    if cids and len(shots) >= 3:                      # 작업 지시서 #76: 마지막 3초 BEFORE vs AFTER 상하 분할
+        shots, t_cmp = apply_compare(shots, total, vis, cids, order, rh, work)
+        rep["compare"] = {"before": cids[0], "after": cids[1], "start_sec": t_cmp, "dur_sec": round(total - t_cmp, 3)}
+    overlays = badge_overlays(shots, vis, order, t_cmp, work)
+    rep["badges"] = [{k: (str(v) if k == "path" else v) for k, v in o.items() if k != "path"} for o in overlays]
     log(f"컷 {len(shots)}개 · 첫 컷 {cuts[0]:.2f}s · 평균 {total / len(cuts):.2f}s")
 
     ass = build_subs(words, order.get("hook_text"), float(order.get("hook_seconds", 1.8)), work / "subs.ass")
@@ -450,9 +582,9 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
     final = out_dir / (video_name or f"{name}.mp4")
     out_dir.mkdir(parents=True, exist_ok=True)
     if sfx_path:
-        mux(video, narr, sfx_path, times, gain, ass, final, total)
+        mux(video, narr, sfx_path, times, gain, ass, final, total, overlays)
     else:
-        mux(video, narr, narr, [], gain, ass, final, total)
+        mux(video, narr, narr, [], gain, ass, final, total, overlays)
     cv = order.get("cover_visual") if order.get("cover_visual") in vis else shots[0]["visual"]
     cover_src = vis[cv]["path"]
     if vis[cv]["source"] == "external_clip":        # 클립이면 가운데 프레임을 커버 배경으로
@@ -487,7 +619,7 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
                         "flux_still_images": sum(1 for v in vis.values() if v["source"] == "flux_still"),
                         "external_clips": len(xclips), "cuts_by_source": srcs},
             "images": [{"id": v["id"], "source": v["source"],
-                        "label": {"real_photo": "실사", "external_clip": "외부 실사 클립"}.get(v["source"], "정지컷"),
+                        "label": {"real_photo": "실사", "external_clip": "외부 실사 클립", "compare": "BEFORE/AFTER 분할"}.get(v["source"], "정지컷"),
                         "file": str(Path(v["path"]).relative_to(ROOT)), **({"origin": v["origin"]} if v.get("origin") else {}),
                         **({"model": v["model"], "prompt": v["prompt"]} if v.get("model") else {})} for v in vis.values()]},
         "shots": shots,
