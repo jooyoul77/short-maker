@@ -480,7 +480,8 @@ def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_
         from ai_gateway import kinetic_subs as ks
 
         def transcribe(v):  # noqa: E306
-            return " ".join(w["word"] for w in ks.transcribe_words(v, model_size="small"))
+            t = " ".join(w["word"] for w in ks.transcribe_words(v, model_size="small"))
+            return re.sub(r"\s+([,.%])(?=\d|\s|$)", r"\g<1>", t)   # whisper 단어 사이 '4 ,850'·'21 .6 %' 분리 복원
     heard = transcribe(str(video))
     heard_n = _norm_ko(normalize_tts_text(heard))
     a = _norm_ko(exp)

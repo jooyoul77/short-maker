@@ -131,12 +131,12 @@ def draw_donut(c: Canvas, spec: dict, p: float):
     # y축이 뒤집혀 있어 각도 방향이 반대 → 시계 방향으로 12시에서 시작하도록 theta 변환
     ax.add_patch(Wedge((cx, cy), R, 0, 360, width=rw, fc=BLUE, alpha=0.35, ec="none"))
     ax.add_patch(Wedge((cx, cy), R, -90, -90 + ang, width=rw, fc=GOLD, ec="none"))
-    c.text(cx, cy - 15, f"{v:.0f}%", size=84, color=GOLD, bold=True)
+    c.text(cx, cy - 15, spec.get("center") or f"{v:.0f}%", size=84, color=GOLD, bold=True)
     c.text(cx, cy + 75, spec.get("label", ""), size=30, color=TEXT)
     c.rect(1130, 480, 22, 22, GOLD, r=5)
-    c.text(1175, 491, f"{spec.get('label', '')}  {spec['value']:g}%", size=34, ha="left")
+    c.text(1175, 491, spec.get("label", "") if spec.get("center") else f"{spec.get('label', '')}  {spec['value']:g}%", size=34, ha="left")
     c.rect(1130, 560, 22, 22, BLUE, alpha=0.6, r=5)
-    c.text(1175, 571, f"{spec.get('rest_label', '나머지')}  {100 - spec['value']:g}%", size=34, ha="left")
+    c.text(1175, 571, spec.get("rest_label", "나머지") if spec.get("center") else f"{spec.get('rest_label', '나머지')}  {100 - spec['value']:g}%", size=34, ha="left")
 
 
 def draw_gauge(c: Canvas, spec: dict, p: float):
@@ -176,6 +176,14 @@ def draw_line(c: Canvas, spec: dict, p: float):
             c.text(x, y - 40, spec.get("fmt", "{:g}").format(pts[i]["y"]), size=28, bold=True)
 
 
+def _fit_pt(text: str, max_px: float, pt: int, min_pt: int = 34) -> int:
+    """카드 폭(px)에 맞게 글자 크기(pt, dpi100)를 줄인다 — 한글≈1em, 숫자·영문≈0.58em, 공백≈0.3em."""
+    em = sum(0.3 if ch == " " else (1.0 if ord(ch) > 0x2E80 else 0.58) for ch in text) or 1
+    while pt > min_pt and em * pt * 100 / 72 * 1.05 > max_px:
+        pt -= 2
+    return pt
+
+
 def draw_kpis(c: Canvas, spec: dict, p: float):
     items = spec["items"]
     cols = 3
@@ -189,10 +197,31 @@ def draw_kpis(c: Canvas, spec: dict, p: float):
         y = 290 + (k // cols) * (ch + gap) + (1 - a) * 30
         c.rect(x, y, cw, ch, "#16295A", alpha=0.95 * a, r=24)
         c.text(x + cw / 2, y + 80, it["label"], size=30, color=DIM, alpha=a)
-        c.text(x + cw / 2, y + 168, it["value"], size=68, color=GOLD, bold=True, alpha=a)
+        c.text(x + cw / 2, y + 168, it["value"], size=_fit_pt(it["value"], cw - 50, 68), color=GOLD, bold=True, alpha=a)
 
 
-DRAW = {"bars": draw_bars, "donut": draw_donut, "gauge": draw_gauge, "line": draw_line, "kpis": draw_kpis}
+def draw_table(c: Canvas, spec: dict, p: float):
+    """가격표형 비교표(작업 지시서 #108): cols=[왼쪽 제목, 오른쪽 제목], rows=[[왼, 오, 'hi'?], ...] — 행이 위에서 차례로 나타난다."""
+    rows = spec["rows"]
+    x0, x1 = 200, W - 200 - spec.get("right_pad", 0) + 200
+    y0, rh = 270, 112
+    c.rect(x0, y0, x1 - x0, 84, "#1B3270", alpha=0.95, r=18)
+    c.text(x0 + 40, y0 + 42, spec["cols"][0], size=30, color=DIM, ha="left", bold=True)
+    c.text(x1 - 40, y0 + 42, spec["cols"][1], size=30, color=DIM, ha="right", bold=True)
+    for k, r in enumerate(rows):
+        a = ease(p * (1 + 0.5 * (len(rows) - 1)) - 0.5 * k)
+        if a <= 0:
+            continue
+        hi = len(r) > 2 and r[2] == "hi"
+        y = y0 + 100 + k * rh + (1 - a) * 24
+        c.rect(x0, y, x1 - x0, rh - 14, "#2A1F3F" if hi else "#16295A", alpha=0.95 * a, r=18)
+        if hi:
+            c.rect(x0, y, 10, rh - 14, GOLD, alpha=a, r=5)
+        c.text(x0 + 40, y + (rh - 14) / 2, r[0], size=33, color=TEXT, ha="left", alpha=a)
+        c.text(x1 - 40, y + (rh - 14) / 2, r[1], size=40, color=GOLD if hi else TEXT, ha="right", bold=True, alpha=a)
+
+
+DRAW = {"table": draw_table, "bars": draw_bars, "donut": draw_donut, "gauge": draw_gauge, "line": draw_line, "kpis": draw_kpis}
 
 
 def _composite(bg: np.ndarray, rgba: np.ndarray) -> np.ndarray:

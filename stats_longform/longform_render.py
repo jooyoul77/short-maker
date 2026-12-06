@@ -66,11 +66,15 @@ def cover_fit(src: Path, dst: Path, size=(W, H)):
     im.crop((l, t, l + size[0], t + size[1])).save(dst)
 
 
+SUB_MV, SUB_FS = 38, 60     # 자막 하단 여백·글자 크기 (4호기: 뉴스 하단 바 위로 올림)
+NEWS_ON = False             # 작업 지시서 #108: 뉴스 보도 스타일(좌상단 섹션 태그 + 하단 헤드라인 바)
 EPISODE = "01"      # --episode 02 → episodes_02, 03 → episodes_03 (배경 프롬프트·TTS 읽기 정규화·썸네일)
 
 
 def make_images(keys: list[str], reuse: bool) -> dict[str, Path]:
-    if EPISODE == "03":
+    if EPISODE == "04":
+        from stats_longform.episodes_auto_ev import BG_PROMPTS
+    elif EPISODE == "03":
         from stats_longform.episodes_03 import BG_PROMPTS
     elif EPISODE == "02":
         from stats_longform.episodes_02 import BG_PROMPTS
@@ -160,6 +164,11 @@ def _tts_batch(items: list[dict], engine: str):
 def _speak(s: str) -> str:
     """화면 자막 문장 → 읽기용 (2호기만: 소수점은 '삼 점 칠오', 알파벳 약어는 한글 발음)."""
     from stats_longform.common import tts_text   # 작업 지시서 #80: 전 호기 숫자 한글 읽기(자막은 원문 숫자)
+    if EPISODE == "04":
+        from stats_longform.episodes_auto_ev import TTS_REPLACE, spoken_fix
+        for a_, b_ in TTS_REPLACE:
+            s = s.replace(a_, b_)
+        return spoken_fix(tts_text(s))
     if EPISODE == "02":
         s = s.replace("FOMC", "에프오엠씨").replace("FRED", "프레드").replace("25bp", "이십오 비피")
     if EPISODE == "03":
@@ -260,7 +269,7 @@ def build_ass(cues: list[dict], path: Path) -> dict:
     head = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\nWrapStyle: 2\nScaledBorderAndShadow: yes\n\n"
             "[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,"
             "StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\n"
-            "Style: Default,Malgun Gothic,60,&H00FFFFFF,&H000000FF,&H00200E06,&H96000000,-1,0,0,0,100,100,0,0,1,4,2,2,60,60,38,1\n\n"
+            f"Style: Default,Malgun Gothic,{SUB_FS},&H00FFFFFF,&H000000FF,&H00200E06,&H96000000,-1,0,0,0,100,100,0,0,1,4,2,2,60,60,{SUB_MV},1\n\n"
             "[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n")
     ev, max_cps, max_len, n = [], 0.0, 0, 0
     for c in cues:
@@ -361,6 +370,37 @@ def watermark(dst: Path):
     im.save(dst)
 
 
+def news_overlay(news: dict, dst: Path):
+    """뉴스 보도 그래픽(#108): 좌상단 섹션 태그 + 하단 헤드라인 로어 서드 바(속보 칩·헤드라인·출처) + 우상단 채널 워터마크."""
+    from PIL import Image, ImageDraw, ImageFont
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    fb = lambda sz: ImageFont.truetype(FONT_BOLD, sz)  # noqa: E731
+    tag = news["tag"]
+    f = fb(34)
+    tw = d.textlength(tag, font=f)
+    d.rounded_rectangle((36, 24, 36 + tw + 60, 80), 10, fill=(196, 28, 44, 245))
+    d.rectangle((36, 24, 46, 80), fill=(255, 255, 255, 255))
+    d.text((36 + 30, 52), tag, font=f, fill=(255, 255, 255, 255), anchor="lm")
+    d.text((W - 48, 52), "숫자로 읽는 세상", font=fb(30), fill=(242, 184, 75, 220), anchor="rm", stroke_width=2, stroke_fill=(5, 10, 25, 200))
+    y0 = H - 78
+    d.rectangle((0, y0, W, H), fill=(7, 14, 36, 238))
+    d.rectangle((0, y0, W, y0 + 4), fill=(242, 184, 75, 255))
+    d.rectangle((0, y0 + 4, 170, H), fill=(196, 28, 44, 255))
+    d.text((85, y0 + 41), "리포트", font=fb(32), fill=(255, 255, 255, 255), anchor="mm")
+    head = news["headline"]
+    fh = 40
+    while fh > 28 and ImageFont.truetype(FONT_BOLD, fh).getlength(head) > 1100:
+        fh -= 2
+    d.text((196, y0 + 42), head, font=fb(fh), fill=(255, 255, 255, 255), anchor="lm")
+    src = "출처 " + news["src"]
+    fs = 22
+    while fs > 15 and ImageFont.truetype(FONT_BOLD, fs).getlength(src) > 520:
+        fs -= 1
+    d.text((W - 30, y0 + 42), src, font=fb(fs), fill=(170, 184, 214, 255), anchor="rm")
+    im.save(dst)
+
+
 def render_chapter(ci: int, ch: dict, timing: dict, bgs: dict[str, Path], reuse: bool) -> Path:
     cd = WORK / "chapters"
     sd = cd / ch["id"]
@@ -425,7 +465,10 @@ def render_chapter(ci: int, ch: dict, timing: dict, bgs: dict[str, Path], reuse:
     ass = f"{ch['id']}.ass"
     sub_info = build_ass(timing["cues"], sd / ass)
     wm = sd / "wm.png"
-    watermark(wm)
+    if NEWS_ON and ch.get("news"):
+        news_overlay(ch["news"], wm)
+    else:
+        watermark(wm)
     fonts = WORK / "fonts"
     fonts.mkdir(exist_ok=True)
     shutil.copy2(FONT_BOLD, fonts / "malgunbd.ttf")
@@ -514,7 +557,7 @@ def main(argv=None) -> int:
     ap.add_argument("--skip-images", action="store_true")
     ap.add_argument("--engine", default="qwen", choices=["qwen", "edge"])
     ap.add_argument("--name", default="stats_01_wealth_gap")
-    ap.add_argument("--episode", default="01", choices=["01", "02", "03"])
+    ap.add_argument("--episode", default="01", choices=["01", "02", "03", "04"])
     ap.add_argument("--preview", action="store_true", help="1장 앞 30초만 먼저 렌더해 검수(10분+ 롱폼은 필수, #80)")
     ap.add_argument("--approve-preview", action="store_true", help="30초 미리보기 검수 통과 표시 → 전체 렌더 허용")
     ap.add_argument("--skip-preview", action="store_true", help="미리보기 절차 건너뜀(비권장)")
@@ -532,6 +575,16 @@ def main(argv=None) -> int:
             a.name = "stats_longform_02_crash_1206"
         if a.script == str(ROOT / "work" / "stats_01" / "script.json"):
             a.script = str(WORK / "script.json")
+    if EPISODE == "04":
+        global SUB_MV, SUB_FS, NEWS_ON
+        WORK = ROOT / "work" / "stats_03_auto_ev"
+        SUB_MV, SUB_FS, NEWS_ON = 100, 54, True
+        if a.name == "stats_01_wealth_gap":
+            a.name = "stats_longform_03_auto_ev"
+        if a.script == str(ROOT / "work" / "stats_01" / "script.json"):
+            a.script = str(WORK / "script.json")
+        import vtuber_overlay
+        vtuber_overlay.PIP_LONGFORM["margin_b"] = 98       # 하단 헤드라인 바(높이 78) 위로
     t0 = time.time()
     WORK.mkdir(parents=True, exist_ok=True)
     script = json.loads(Path(a.script).read_text(encoding="utf-8"))
@@ -573,7 +626,10 @@ def main(argv=None) -> int:
         from vtuber_overlay import overlay_in_place
         log("버튜버 PIP: " + str(overlay_in_place(final, Path(v["narration"]), "longform", pip=True)))
     thumb = WORK / "thumb.png"
-    if EPISODE == "03":
+    if EPISODE == "04":
+        from stats_longform.thumb_auto_ev import make_thumb_auto_ev
+        make_thumb_auto_ev(bgs["thumb"], thumb)
+    elif EPISODE == "03":
         from stats_longform.thumb_03 import make_thumb_03
         make_thumb_03(bgs["thumb"], thumb)
     elif EPISODE == "02":
@@ -581,7 +637,7 @@ def main(argv=None) -> int:
         make_thumb_02(bgs["thumb"], thumb)
     else:
         make_thumb(bgs["thumb"], thumb)
-    thumb_out = WORK / {"03": "stats_longform_02_crash_1206_thumb.png", "02": "stats_02_thumb.png"}.get(EPISODE, "stats_01_thumb.png")
+    thumb_out = WORK / {"04": "stats_longform_03_auto_ev_thumb.png", "03": "stats_longform_02_crash_1206_thumb.png", "02": "stats_02_thumb.png"}.get(EPISODE, "stats_01_thumb.png")
     shutil.copy2(thumb, thumb_out)
     probe = json.loads(run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,width,height,r_frame_rate:format=duration,size",
                             "-of", "json", str(final)]).stdout)
@@ -596,12 +652,16 @@ def main(argv=None) -> int:
     rep["tts_speed"] = ECON_TTS_SPEED
     rep["used_numbers"] = None
     rpt = WORK / (f"{a.name}_report.json" if EPISODE != "03" else "stats_02_report.json")
+    if EPISODE == "04":
+        rep["news_style"] = True
     if EPISODE == "03":
         from stats_longform.episodes_03 import USED_NUMBERS, EXCLUDED
         rep["used_numbers"], rep["excluded"] = USED_NUMBERS, EXCLUDED
         rep["upload_state"] = "drive_only_private_review (월요일 아침 사용자 확인 후 공개)"
     rpt.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
-    if not a.only_chapters:
+    if not a.only_chapters and EPISODE == "04":
+        rep["publish"] = {"note": "드라이브 업로드는 품질 게이트 통과 후 finalize_auto_ev 에서"}
+    elif not a.only_chapters:
         rep["publish"] = publish([final, thumb_out] + ([rpt] if EPISODE == "03" else []), upload=not a.no_upload)
         rpt.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
     log(f"완료 {final} · {total:.0f}초")

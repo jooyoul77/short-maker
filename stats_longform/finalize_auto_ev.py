@@ -1,0 +1,99 @@
+"""3호기(#108) 마무리 — Phase 95 품질 게이트(4프레임 + Whisper STT) → 통과 시에만 드라이브 업로드 → stats_03_report.json.
+
+  python -m stats_longform.finalize_auto_ev [--no-upload]
+유튜브는 올리지 않는다(공개 금지·보고 후 메인 비서가 확인). 게이트 실패 시 업로드하지 않고 qc_failed 로 기록.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from stats_longform import longform_render as lr  # noqa: E402
+from stats_longform import episodes_auto_ev as ev  # noqa: E402
+from stats_longform import shorts_auto_ev as sa  # noqa: E402
+
+WORK = ROOT / "work" / "stats_03_auto_ev"
+OUT = ROOT / "rendered"
+LONG = "stats_longform_03_auto_ev"
+SHORT = "stats_short_03_auto_ev"
+
+
+def dur(p: Path) -> float:
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(p)], capture_output=True, text=True)
+    return round(float(r.stdout.strip()), 1)
+
+
+def read_script_long() -> str:
+    lr.EPISODE = "04"
+    s = json.loads((WORK / "script.json").read_text(encoding="utf-8"))
+    sents = []
+    for c in s["chapters"]:
+        sents += [lr._speak(x) for x in lr.split_sentences(c["narration"])]
+    return " ".join(sents)
+
+
+def read_script_short() -> str:
+    lr.EPISODE = "04"
+    return " ".join(lr._speak(t) for t, _ in sa.s2.BEATS)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--no-upload", action="store_true")
+    a = ap.parse_args(argv)
+    from ai_gateway.quality_gate import run_upload_gate
+    import shutil
+    OUT.mkdir(exist_ok=True)
+    for n in (f"{LONG}.mp4", f"{LONG}_thumb.png"):
+        shutil.copy2(WORK / n, OUT / n)          # 롱폼은 렌더러가 게이트 전 업로드하지 않으므로 여기서 로컬 복사
+    lf, sf = OUT / f"{LONG}.mp4", OUT / f"{SHORT}.mp4"
+    qc = {}
+    qc["longform"] = run_upload_gate(lf, read_script_long(), expect="landscape", out_dir=WORK / "qc")
+    qc["short"] = run_upload_gate(sf, read_script_short(), expect="portrait", out_dir=WORK / "qc")
+    thumb = OUT / f"{LONG}_thumb.png"
+    files = [lf, sf, thumb, OUT / f"{SHORT}_meta.txt", OUT / f"{SHORT}.srt"]
+    sc = json.loads((WORK / "script.json").read_text(encoding="utf-8"))
+    rep = {
+        "episode": "stats_03_auto_ev", "order": "#108", "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"), "base_date": ev.BASE_DATE,
+        "files": {"longform": str(lf), "short": str(sf), "thumb": str(thumb)},
+        "duration_sec": {"longform": dur(lf), "short": dur(sf)},
+        "chapters": [{"id": c["id"], "title": c["title"], "news_tag": c["news"]["tag"], "headline": c["news"]["headline"], "chars": c["chars"]} for c in sc["chapters"]],
+        "quality_gate": {k: {"status": v["status"], "frames_ok": v["frames"]["ok"], "frame_problems": v["frames"]["problems"],
+                             "frame_sheet": v["frames"].get("sheet"), "stt_ok": v["stt"].get("ok"), "stt_ratio": v["stt"].get("ratio"),
+                             "stt_number_miss_rate": v["stt"].get("number_miss_rate"), "rerendered": v["rerendered"]} for k, v in qc.items()},
+        "used_numbers_derived": ev.DERIVED, "excluded": ev.EXCLUDED, "disclaimer": ev.DISCLAIMER,
+        "drive_ids": {}, "drive_dir": None,
+        "youtube": "not_uploaded (공개 금지 — 보고 후 메인 비서가 최종 확인하거나 private 초안만)",
+        "notes": ["지시서의 '아반떼 vs 모델Y 가격표 비교표'는 모델Y 가격이 확정 수치에 없어 아반떼·투싼 가격표로 대체(모델Y 는 소비자 인용으로만)",
+                  "지시서 팩트는 사용자 제공값이며 원문 기사·보고서와 별도 대조하지 않음(출처 표기만 유지)",
+                  "FLUX 정지컷 배경 + 데이터 카드 (실제 공장·전시장 사진·뉴스 캡처 미사용)"],
+    }
+    allok = all(v["ok"] for v in qc.values())
+    rep["upload_state"] = "skipped_by_flag" if a.no_upload else ("uploaded" if allok else "qc_failed_not_uploaded")
+    rp = WORK / "stats_03_report.json"
+    rp.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
+    if allok and not a.no_upload:
+        pub = lr.publish(files + [rp], upload=True)
+        rep["publish"] = pub
+        d = Path(pub.get("uploaded_to", ""))
+        rep["drive_dir"] = str(d)
+        # 드라이브 파일 ID (G: 동기화 → 폴더 메타 조회는 Drive 커넥터로 별도 확인; 로컬은 경로·크기 기록)
+        rep["drive_ids"] = {f.name: {"path": str(d / f.name), "bytes": (d / f.name).stat().st_size if (d / f.name).exists() else None} for f in files}
+    OUT.mkdir(exist_ok=True)
+    rp.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
+    (OUT / "stats_03_report.json").write_text(rp.read_text(encoding="utf-8"), encoding="utf-8")
+    if allok and not a.no_upload:
+        lr.publish([OUT / "stats_03_report.json"], upload=True)
+    print(json.dumps({"upload_state": rep["upload_state"], "gate": rep["quality_gate"]}, ensure_ascii=False, indent=1))
+    return 0 if allok else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
