@@ -23,6 +23,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from stats_longform.chart_animator import render_chart_clip, W, H, FPS, GOLD, NAVY  # noqa: E402
 
+from stats_longform.common import ECON_TTS_SPEED, econ_atempo  # noqa: E402
+
 EP = "stats_01_wealth_gap"
 WORK = ROOT / "work" / "stats_01"
 OUT_DIR = ROOT / "rendered"
@@ -180,10 +182,10 @@ def make_voice(script: dict, chapters: list[dict], engine: str, reuse: bool) -> 
             t += LEAD_S
         for i, s in enumerate(sent_map[ch["id"]]):
             src = vd / f"{ch['id']}_{i:03d}.wav"
-            pcm = vd / f"{ch['id']}_{i:03d}_48k.wav"
+            pcm = vd / f"{ch['id']}_{i:03d}_48k_x{ECON_TTS_SPEED:.2f}.wav"   # 속도별 캐시(#91)
             if not pcm.exists():
                 ff(["-i", str(src), "-af", "silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.03,"
-                    "areverse,silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.05,areverse",
+                    "areverse,silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.05,areverse," + econ_atempo(),
                     "-ar", str(rate), "-ac", "1", "-sample_fmt", "s16", str(pcm)])
             with wave.open(str(pcm)) as w:
                 data = w.readframes(w.getnframes())
@@ -466,7 +468,8 @@ def main(argv=None) -> int:
     ap.add_argument("--preview", action="store_true", help="1장 앞 30초만 먼저 렌더해 검수(10분+ 롱폼은 필수, #80)")
     ap.add_argument("--approve-preview", action="store_true", help="30초 미리보기 검수 통과 표시 → 전체 렌더 허용")
     ap.add_argument("--skip-preview", action="store_true", help="미리보기 절차 건너뜀(비권장)")
-    ap.add_argument("--vtuber", action="store_true", help="마지막 단계: 우측 하단 고정 버튜버(립싱크·깜빡임) 입히기 (vtuber_overlay.py)")
+    ap.add_argument("--vtuber", action="store_true", help="(기본 ON, 호환용) 둥근 앵커 PIP 버튜버")
+    ap.add_argument("--no-vtuber", action="store_true", help="버튜버 PIP 끄기")
     a = ap.parse_args(argv)
     EPISODE = a.episode
     if EPISODE == "02":
@@ -510,9 +513,9 @@ def main(argv=None) -> int:
     final = WORK / f"{a.name}.mp4"
     ff(["-i", str(vid), "-i", str(aud), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "copy", "-movflags", "+faststart",
         "-shortest", str(final)])
-    if a.vtuber:
+    if not a.no_vtuber:      # 작업 지시서 #91: 둥근 앵커 PIP 기본 ON
         from vtuber_overlay import overlay_in_place
-        log("버튜버 오버레이: " + str(overlay_in_place(final, Path(v["narration"]), "longform")))
+        log("버튜버 PIP: " + str(overlay_in_place(final, Path(v["narration"]), "longform", pip=True)))
     thumb = WORK / "thumb.png"
     if EPISODE == "02":
         from stats_longform.thumb_02 import make_thumb_02

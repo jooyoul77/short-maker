@@ -20,7 +20,7 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import vtuber_overlay as vo  # noqa: E402
-from stats_longform.common import ffmpeg_bin, find_queue, font  # noqa: E402
+from stats_longform.common import ECON_TTS_SPEED, econ_atempo, ffmpeg_bin, find_queue, font  # noqa: E402
 
 W, H, FPS, SR = 1080, 1920, 30, 24000
 GAP, LEAD, TAIL = 0.35, 0.4, 1.0
@@ -64,7 +64,8 @@ def synth(d: Path) -> list[Path]:
 
 
 def read_wav(p: Path) -> np.ndarray:
-    r = subprocess.run([ffmpeg_bin(), "-hide_banner", "-loglevel", "error", "-i", str(p), "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"],
+    r = subprocess.run([ffmpeg_bin(), "-hide_banner", "-loglevel", "error", "-i", str(p), "-af", econ_atempo(),   # v3: 말속도 1.15~1.2배
+                        "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"],
                        capture_output=True, check=True)
     x = np.frombuffer(r.stdout, np.float32)
     nz = np.where(np.abs(x) > 0.01)[0]                       # 앞뒤 무음 다듬기
@@ -218,7 +219,8 @@ def main() -> int:
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
     q = find_queue()
-    out = Path(a.out) if a.out else (q / "rendered" / "vtuber_1min_test.mp4")
+    out = Path(a.out) if a.out else (q / "rendered" / "vtuber_1min_test_v3.mp4")
+    print(f"말속도 x{ECON_TTS_SPEED}")
     WORK.mkdir(parents=True, exist_ok=True)
     wavs = synth(WORK / "tts")
     nar = WORK / "narration.wav"

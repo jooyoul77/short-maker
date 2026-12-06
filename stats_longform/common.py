@@ -151,6 +151,14 @@ def _sino(n: int) -> str:
     return ((_DIG[t] if t > 1 else "") + "십" if t else "") + (_DIG[o] if o else "")
 
 
+ECON_TTS_SPEED = 1.17   # 작업 지시서 #91: 경제 채널 말속도 1.15~1.2배 (1.2 초과 금지 → 뭉개짐 방지)
+
+
+def econ_atempo() -> str:
+    """ffmpeg -af 에 붙이는 말속도 필터. 1.2 초과로 못 올리게 클램프."""
+    return f"atempo={min(max(ECON_TTS_SPEED, 1.0), 1.2):.2f}"
+
+
 def tts_text(text: str) -> str:
     """화면 자막용 문장 → 읽기용(작업 지시서 #80). 숫자는 전부 한글로(3.5% → 삼점오 퍼센트), 자막은 원문 그대로 둔다."""
     from ai_gateway.tts_numbers import to_spoken

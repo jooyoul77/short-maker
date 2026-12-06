@@ -37,6 +37,7 @@ LAYOUTS = {
 }
 # --vtuber-pip(기본 OFF): 우측 하단 둥근 앵커 창. d=지름, margin_r=우측 여백, bottom=창 하단 y(자막 영역 y≈1450 위), crop_top=스프라이트 상단 잘라낼 높이 비율
 PIP = {"d": 360, "margin_r": 60, "bottom": 1400, "border": 5, "bg": (34, 52, 86), "ring": (255, 255, 255), "shift_y": -10}
+PIP_LONGFORM = {"d": 300, "margin_r": 40, "margin_b": 40}   # 16:9 롱폼 PIP (작업 지시서 #91)
 # 입 전환 임계값: 말하는 구간 RMS 의 95퍼센타일(ref) 대비 비율
 TH_HALF, TH_OPEN = 0.31, 0.80   # 감도 약 80%(기존 0.25/0.65 → 입 벌림 과하지 않게)
 SILENCE_REL = 0.12              # ref 의 12% 미만 = 무음·숨 고르기 → 반드시 closed
@@ -45,11 +46,12 @@ BOUNCE_PX = 3        # 호흡 바운스 진폭(px, 0~3)
 BREATH_PERIOD = 3.0  # 초(2.5~3.5)
 
 
-def overlay_in_place(video: Path, wav: Path, layout: str = "auto") -> dict:
-    """파이프라인 마지막 단계용: video 를 버튜버가 입혀진 파일로 제자리 교체(임시 파일 → replace)."""
+def overlay_in_place(video: Path, wav: Path, layout: str = "auto", pip: bool = False) -> dict:
+    """파이프라인 마지막 단계용: video 를 버튜버가 입혀진 파일로 제자리 교체(임시 파일 → replace).
+    pip=True 면 경제 채널 기본 둥근 앵커 PIP(작업 지시서 #91)."""
     video = Path(video)
     tmp = video.with_name(video.stem + "_vt_tmp.mp4")
-    info = apply_overlay(video, wav, tmp, layout)
+    info = apply_overlay(video, wav, tmp, layout, pip=pip)
     tmp.replace(video)
     info["out"] = str(video)
     return info
@@ -181,10 +183,10 @@ def _canvas_bytes(sp: Image.Image, pad: int) -> dict[int, bytes]:
     return res
 
 
-def _pip_bytes(sp_full: Image.Image) -> dict[int, bytes]:
+def _pip_bytes(sp_full: Image.Image, d: int | None = None) -> dict[int, bytes]:
     """원본 스프라이트를 폭=지름으로 줄여 상반신(머리~스카프)이 원 안에 오도록 앉히고, 원형 마스크+얇은 테두리를 씌운 raw RGBA(dy=0..BOUNCE_PX)."""
     from PIL import ImageDraw
-    d, bw = PIP["d"], PIP["border"]
+    d, bw = d or PIP["d"], PIP["border"]
     sc = d / sp_full.width
     sp = sp_full.resize((d, round(sp_full.height * sc)), Image.LANCZOS)
     mask = Image.new("L", (d * 4, d * 4), 0)
@@ -236,9 +238,13 @@ def apply_overlay(video: Path, wav: Path, out: Path, layout: str = "auto", fps: 
 
     if pip:
         full = load_sprites(690)           # 원본 높이 그대로(480x690)
-        cache = {k: _pip_bytes(v) for k, v in full.items()}
-        cw = ch = PIP["d"]
-        ox, oy = W - cw - PIP["margin_r"], PIP["bottom"] - ch
+        if layout == "longform":           # 16:9 → 지름 300, 우측 하단 모서리 여백 40
+            cw = ch = PIP_LONGFORM["d"]
+            ox, oy = W - cw - PIP_LONGFORM["margin_r"], H - ch - PIP_LONGFORM["margin_b"]
+        else:
+            cw = ch = PIP["d"]
+            ox, oy = W - cw - PIP["margin_r"], PIP["bottom"] - ch
+        cache = {k: _pip_bytes(v, cw) for k, v in full.items()}
     else:
         sp = load_sprites(cfg["h"])
         pad = BOUNCE_PX

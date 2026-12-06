@@ -57,6 +57,12 @@
   `👉 구매 링크는 채널 프로필(litt.ly/livingpick26) → [08번]에서 바로 보실 수 있어요!` + 쿠팡 파트너스 수수료 문구.
 - 쿠팡 단축링크는 설명란에 넣지 않고 업로드 리포트 JSON `coupang_link` 필드에만 기록(리틀리 등록용). 포커스 렌더 리포트에도 `product_number`·`cta_text`·`coupang_link` 기록.
 
+## 11. 경제 채널(`숫자로 읽는 세상`) 앵커 PIP · 말속도 (작업 지시서 #91)
+
+- `econ_cartoon`·`stats_longform` 은 둥근 앵커 PIP(입 뻐끔·눈 깜빡임·호흡, `vtuber_overlay.apply_overlay(pip=True)`)가 **기본 ON**. 끄기: `--no-vtuber`(econ 주문서 `"vtuber": false`).
+- TTS 말속도 `ECON_TTS_SPEED = 1.17`(`stats_longform/common.py`, 1.15~1.2배, 1.2 초과 금지). 문장 wav 에 `atempo` 를 적용한 뒤 실측 길이로 자막·컷·입 모양을 맞춘다.
+- 검증 영상: `rendered/vtuber_1min_test_v3.mp4` (`python tools/vtuber_pip_test.py`).
+
 ## 자동 필터 사용법
 - 코드: `from ai_gateway.quality_gate import check_shorts_order` → `{"passes", "reasons", "metrics"}`.
 - 명령줄: `python -m ai_gateway.quality_gate 주문서.json` (통과 0 / 차단 1).

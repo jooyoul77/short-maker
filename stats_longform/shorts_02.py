@@ -161,7 +161,7 @@ def make_voice(reuse: bool) -> dict:
     for i, (text, card) in enumerate(BEATS):
         src, pcm = vd / f"b{i:02d}.wav", vd / f"b{i:02d}_48k.wav"
         lr.ff(["-i", str(src), "-af", "silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.03,areverse,"
-               "silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.05,areverse,atempo=1.08",
+               "silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.05,areverse," + lr.econ_atempo(),
                "-ar", str(rate), "-ac", "1", "-sample_fmt", "s16", str(pcm)])
         with wave.open(str(pcm)) as w:
             data = w.readframes(w.getnframes())
@@ -258,7 +258,7 @@ def main(argv=None) -> int:
     lr.ff(["-i", str(sil), "-i", str(mixed), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "copy", "-movflags", "+faststart", "-shortest", str(final)])
     if not a.no_vtuber:
         from vtuber_overlay import overlay_in_place
-        log("버튜버: " + str(overlay_in_place(final, Path(v["narration"]), "shorts")))
+        log("버튜버 PIP: " + str(overlay_in_place(final, Path(v["narration"]), "shorts", pip=True)))
     srt(chunk_subs(v["cues"]), WORK / "stats_02_shorts.srt")
     meta = WORK / "stats_02_shorts_meta.txt"
     meta.write_text(

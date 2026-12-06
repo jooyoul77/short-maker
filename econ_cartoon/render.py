@@ -39,7 +39,7 @@ sys.path.insert(0, str(ROOT))
 
 from PIL import Image, ImageDraw, ImageFilter  # noqa: E402
 
-from stats_longform.common import ffmpeg_bin, find_queue, font  # noqa: E402
+from stats_longform.common import econ_atempo, ffmpeg_bin, find_queue, font  # noqa: E402
 
 W, H, FPS = 1080, 1920, 30
 XF = 0.25                      # xfade 길이
@@ -1114,13 +1114,14 @@ def tts(ep: dict, wd: Path) -> list[list[tuple[str, Path, float]]]:
         row = []
         for t in sentences(s["narration"]):
             spoken = say(ep, t)
-            h = hashlib.sha1(f"{ep['voice']}|{ep['rate']}|{spoken}".encode()).hexdigest()[:12]
+            tempo = econ_atempo()          # 작업 지시서 #91: 말속도 1.15~1.2배 (길이는 wav 실측 → 자막·컷 자동 동기)
+            h = hashlib.sha1(f"{ep['voice']}|{ep['rate']}|{tempo}|{spoken}".encode()).hexdigest()[:12]
             wav = wd / "tts" / f"{h}.wav"
             if not wav.exists():
                 mp3 = wav.with_suffix(".mp3")
                 T.synth_with_retry(spoken, ep["voice"], ep["rate"], mp3)
                 run([ffmpeg_bin(), "-hide_banner", "-y", "-i", str(mp3), "-af",
-                     "silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse",
+                     "silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse," + tempo,
                      "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", str(wav)])
             with wave.open(str(wav)) as w:
                 row.append((t, wav, w.getnframes() / w.getframerate()))
@@ -1476,7 +1477,8 @@ def main() -> int:
     ap.add_argument("--no-publish", action="store_true")
     ap.add_argument("--variant", help="시험 빌드 이름(예: v2) → {prefix}_v2_test.mp4 · _v2_report.json (meta 없음, 업로더 대상 아님)")
     ap.add_argument("--layout", choices=["fullbleed", "classic"], help="주문서 layout 덮어쓰기")
-    ap.add_argument("--vtuber", action="store_true", help="마지막 단계: 9:16 우측 여백에 고정 버튜버(립싱크·깜빡임) 입히기 (vtuber_overlay.py)")
+    ap.add_argument("--vtuber", action="store_true", help="(기본 ON, 호환용) 둥근 앵커 PIP 버튜버")
+    ap.add_argument("--no-vtuber", action="store_true", help="버튜버 PIP 끄기 (주문서 \"vtuber\": false 도 동일)")
     a = ap.parse_args()
     ep = json.loads((EPISODES / f"{a.ep}.json").read_text(encoding="utf-8"))
     if a.layout:
@@ -1540,9 +1542,9 @@ def main() -> int:
         log("효과음: " + ", ".join(f"{e['kind']}@{e['t']:.2f}s" for e in events))
         log(f"BGM {music.name}: 말할 때 내레이션 대비 {ainfo['bgm_vs_voice_pct']}%")
         final_mux(clips, D, mix, ass, total, final)
-        if a.vtuber:
+        if not a.no_vtuber and ep.get("vtuber", True) is not False:   # 작업 지시서 #91: 둥근 앵커 PIP 기본 ON
             from vtuber_overlay import overlay_in_place
-            log("버튜버 오버레이: " + str(overlay_in_place(final, nar, "shorts")))
+            log("버튜버 PIP: " + str(overlay_in_place(final, nar, "shorts", pip=True)))
         pr = probe(final)
         ac = audio_check(final)
         report["audio"] = {**ainfo, "final": ac, "sfx": events}
