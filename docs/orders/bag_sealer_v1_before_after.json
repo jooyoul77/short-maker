@@ -1,0 +1,145 @@
+{
+  "kit": "bag_sealer_v1_before_after",
+  "output_name": "bag_sealer_v1_before_after_final",
+  "title": "먹다 남은 과자봉지, 3초 만에 새것처럼 밀봉 🍪 #주방꿀템 #살림템",
+  "cover_title": "과자봉지 집게 버리세요",
+  "hook_text": "먹다 남은 과자봉지, 아직도 집게 찾으세요?",
+  "template": "product_short",
+  "real_photo_mode": true,
+  "sfx_profile": "kitchen_snap",
+  "script": [
+    "먹다 남은 과자봉지, 아직도 집게 찾으세요?",
+    "이 미니 실링기는 쓱 밀기만 하면 3초 만에 밀봉돼요.",
+    "C타입 충전이라 건전지 갈 필요도 없고 자석으로 냉장고에 딱 붙어요.",
+    "뒷면 칼날로 봉지 뜯기까지 한 번에 해결되죠.",
+    "단, 얇은 일반 비닐은 녹을 수 있어 과자봉지 두께에 쓰는 게 좋아요.",
+    "주방에 하나 붙여두면 은근히 매일 씁니다. 설명란과 고정댓글에 있어요."
+  ],
+  "narration": "먹다 남은 과자봉지, 아직도 집게 찾으세요? 이 미니 실링기는 쓱 밀기만 하면 3초 만에 밀봉돼요. C타입 충전이라 건전지 갈 필요도 없고 자석으로 냉장고에 딱 붙어요. 뒷면 칼날로 봉지 뜯기까지 한 번에 해결되죠. 단, 얇은 일반 비닐은 녹을 수 있어 과자봉지 두께에 쓰는 게 좋아요. 주방에 하나 붙여두면 은근히 매일 씁니다. 설명란과 고정댓글에 있어요.",
+  "sfx_kind": "kitchen_snap",
+  "speaker": "Sohee",
+  "tts_instruct": "밝고 또렷한 홈쇼핑 아나운서 톤, 리듬감 있게 조금 빠르게",
+  "voice_tempo": 1.1,
+  "seed": 8808,
+  "hook_seconds": 1.5,
+  "reference_images": [
+    {
+      "id": "before",
+      "path": "G:/내 드라이브/shorts-queue/bag_sealer_before.png",
+      "focus": [
+        [
+          0.55,
+          0.5
+        ],
+        [
+          0.58,
+          0.42
+        ]
+      ]
+    },
+    {
+      "id": "before_clip",
+      "path": "G:/내 드라이브/shorts-queue/bag_sealer_before.png",
+      "focus": [
+        [
+          0.2,
+          0.88
+        ],
+        [
+          0.45,
+          0.5
+        ]
+      ]
+    },
+    {
+      "id": "after",
+      "path": "G:/내 드라이브/shorts-queue/bag_sealer_after.png",
+      "focus": [
+        [
+          0.55,
+          0.5
+        ],
+        [
+          0.45,
+          0.4
+        ]
+      ]
+    },
+    {
+      "id": "after_sealer",
+      "path": "G:/내 드라이브/shorts-queue/bag_sealer_after.png",
+      "focus": [
+        [
+          0.3,
+          0.4
+        ],
+        [
+          0.55,
+          0.35
+        ]
+      ]
+    },
+    {
+      "id": "after_bag",
+      "path": "G:/내 드라이브/shorts-queue/bag_sealer_after.png",
+      "focus": [
+        [
+          0.6,
+          0.6
+        ],
+        [
+          0.6,
+          0.45
+        ]
+      ]
+    }
+  ],
+  "stills": [],
+  "shot_plan": [
+    {
+      "match": "먹다 남은",
+      "visuals": [
+        "before",
+        "before_clip"
+      ]
+    },
+    {
+      "match": "이 미니",
+      "visuals": [
+        "before",
+        "after_sealer",
+        "after"
+      ]
+    },
+    {
+      "match": "C타입",
+      "visuals": [
+        "after_sealer",
+        "after_bag"
+      ]
+    },
+    {
+      "match": "뒷면",
+      "visuals": [
+        "after_sealer",
+        "after"
+      ]
+    },
+    {
+      "match": "단, 얇은",
+      "visuals": [
+        "after_bag",
+        "before"
+      ]
+    },
+    {
+      "match": "주방에",
+      "visuals": [
+        "after",
+        "after_sealer"
+      ]
+    }
+  ],
+  "cover_visual": "after",
+  "task": "작업 지시서 #73"
+}
