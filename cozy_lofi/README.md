@@ -162,4 +162,4 @@ NVENC(RTX)가 있으면 자동으로 쓰고, 없으면 libx264 로 인코딩합�
 - 청사진 `bot/blueprints/cozy_stargaze_attic.json`: 동쪽(+X) 큰 창 + 동향 계단식 천창, 카메라는 서쪽에서 올려다봄, 창밖 낮은 능선 + 등불 3개(`bot/lib/stargaze.js`).
 - 무드 `stargaze_attic`: 맑은 밤 + 게임룰 `send_command_feedback`·`command_block_output`·`advance_time` false (채팅 로그 없음).
 - 시간은 `--sky-rate/--sky-from/--sky-to` 로 봇이 `/time set` 을 잘게 보냄: 밤 14000→22000(0.224틱/초), 일출 22500→24000(5틱/초, 5분).
-- 본편: 12분 밤 루프(10초 크로스페이드로 이음매 제거) `-stream_loop` 복사 반복 + 일출 5분 클립 → 10시간. 오디오 `make_lofi_bgm.py --preset stargaze_piano`.
+- **본편(#93 분리 합성)**: ① 실내 레이어 = 하늘 시간 고정·10분 심리스 루프(`--stream_loop` 반복, 불꽃·랜턴 자연 속도) ② 하늘 레이어 = 같은 고정 카메라로 밤 14000→22000(20분 1회) + 일출 22500→24000(5분) 촬영 → 밤 패스를 9h55m 로 늘려(2fps) 일출과 10초 크로스페이드 ③ 창 유리 마스크(`--window-rect x:y:w:h` 기본 `960:0:960:620`, 또는 `--window-mask 마스크.png` 흰=하늘)로 alphamerge → 실내 위 overlay, 최종 NVENC 1회 인코딩. 같은 별자리 반복 없이 10시간 천천히 이동 + 마지막 5분 동쪽 일출. 창 위치는 `composite-test`(20초 합성)로 먼저 확인. 오디오 `make_lofi_bgm.py --preset stargaze_piano`.
