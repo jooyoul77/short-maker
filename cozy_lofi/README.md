@@ -156,3 +156,10 @@ NVENC(RTX)가 있으면 자동으로 쓰고, 없으면 libx264 로 인코딩합�
 - 청사진 `bot/blueprints/cozy_indoor_room.json`: 10x8 통나무방. 북쪽 벽에 **비 오는 큰 창 + 벽난로(모닥불)**, 카펫·책장·랜턴·앉은 늑대. 무드 `indoor_rain_night` = `/time set 18000`(midnight) + `/weather rain` 고정.
 - 건축 장면은 녹화하지 않는다: 봇이 다 지은 뒤 녹화자를 방 안 고정 카메라(`camera.indoor_fixed`)로 옮기고 `logs/camera_ready.json` 을 쓰면 그때부터 녹화. 카메라는 20초 주기로 ±0.7° 숨 쉬듯만 움직이고 녹화본은 20초 정수배로 잘려 이음매 없는 루프가 된다.
 - `studio\.venv\Scripts\python.exe indoor_episode.py preflight | preview | full` — 30초 미리보기 `cozy_ep02_preview_30s.mp4`, 60분 본편 `ep02_cozy_cabin_indoor_60min.mp4`(루프 클립 복사 반복 + 로파이·빗소리·장작 소리), 리포트 `cozy_ep02_report.json` (드라이브 `shorts-queue/rendered/`).
+
+## 3화 별자리 다락방 · 10시간 일출 엔딩 (Phase 87, 작업 지시서 #92)
+`studio\.venv\Scripts\python.exe cozy_lofi\stargaze_episode.py preflight|preview|full|selftest`
+- 청사진 `bot/blueprints/cozy_stargaze_attic.json`: 동쪽(+X) 큰 창 + 동향 계단식 천창, 카메라는 서쪽에서 올려다봄, 창밖 낮은 능선 + 등불 3개(`bot/lib/stargaze.js`).
+- 무드 `stargaze_attic`: 맑은 밤 + 게임룰 `send_command_feedback`·`command_block_output`·`advance_time` false (채팅 로그 없음).
+- 시간은 `--sky-rate/--sky-from/--sky-to` 로 봇이 `/time set` 을 잘게 보냄: 밤 14000→22000(0.224틱/초), 일출 22500→24000(5틱/초, 5분).
+- 본편: 12분 밤 루프(10초 크로스페이드로 이음매 제거) `-stream_loop` 복사 반복 + 일출 5분 클립 → 10시간. 오디오 `make_lofi_bgm.py --preset stargaze_piano`.

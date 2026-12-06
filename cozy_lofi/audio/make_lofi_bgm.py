@@ -11,6 +11,7 @@
   python make_lofi_bgm.py --minutes 3 --seed 7                    # 테스트 3분
   python make_lofi_bgm.py --minutes 30 --rain 1.2 --fire 0.8       # 롱폼 30분
   python make_lofi_bgm.py --minutes 20 --no-drums --wav            # 드럼 없는 수면용 + WAV 보관
+  python make_lofi_bgm.py --minutes 15 --preset stargaze_piano     # 별자리 다락방: 여백 많은 피아노·오르골 + 장작 + 밤공기 (Phase 87)
 """
 from __future__ import annotations
 
@@ -30,6 +31,28 @@ import numpy as np
 SR = 44100
 HERE = Path(__file__).resolve().parent
 TAIL = 8.0  # 구간 경계를 넘어 울리는 소리(잔향) 버퍼 길이(초)
+
+# ---------------------------------------------------------------- 프리셋 (Phase 87)
+DEFAULTS = dict(rain=1.0, fire=1.0, vinyl=1.0, night=0.0, music=1.0, drums=1.0, bpm=74.0, no_drums=False, style="lofi", lufs=-16.0)
+PRESETS = {
+    # 마인크래프트 C418 느낌: 빗소리 없음, 드럼 없음, 여백 많은 피아노·오르골 + 아주 낮은 장작 + 은은한 귀뚜라미·바람
+    "stargaze_piano": dict(rain=0.0, fire=0.45, vinyl=0.0, night=1.0, music=0.9, bpm=58.0, no_drums=True, style="music_box", lufs=-20.0),
+}
+
+
+def resolve_settings(a) -> dict:
+    """CLI 에서 직접 준 값 > 프리셋 > 기본값"""
+    base = dict(DEFAULTS)
+    if a.preset:
+        if a.preset not in PRESETS:
+            sys.exit(f"알 수 없는 --preset {a.preset} (가능: {', '.join(PRESETS)})")
+        base.update(PRESETS[a.preset])
+    for k in DEFAULTS:
+        v = getattr(a, k, None)
+        if v is not None and v is not False:
+            base[k] = v
+    return base
+
 
 # ---------------------------------------------------------------- 화성
 QUAL = {
@@ -72,6 +95,7 @@ class Song:
     bars: int
     segments: list[Segment]
     events: list[dict] = field(default_factory=list)
+    style: str = "lofi"  # lofi | music_box
 
     @property
     def beat(self) -> float:
@@ -82,7 +106,7 @@ class Song:
         return 4 * self.beat
 
 
-def plan_song(minutes: float, bpm: float, rng: np.random.Generator, drums_on: bool) -> Song:
+def plan_song(minutes: float, bpm: float, rng: np.random.Generator, drums_on: bool, style: str = "lofi") -> Song:
     bar_s = 240.0 / bpm
     bars = max(8, int(round(minutes * 60 / bar_s / 4)) * 4)
     segs: list[Segment] = []
@@ -108,7 +132,7 @@ def plan_song(minutes: float, bpm: float, rng: np.random.Generator, drums_on: bo
         ))
         b += length
         n += 1
-    song = Song(bpm, bars, segs)
+    song = Song(bpm, bars, segs, style=style)
     song.events = make_events(song, rng)
     return song
 
@@ -145,6 +169,9 @@ def make_events(song: Song, rng: np.random.Generator) -> list[dict]:
             notes = voicing(root, q, prev)
             prev = notes
             last_bar_of_song = bi == song.bars - 1
+            if song.style == "music_box":
+                sparse_bar(ev, song, seg, i, bi, T, notes, key_pc, rng)
+                continue
 
             def chord(t, dur, vel, top_only=False):
                 ns = notes[-2:] if top_only else notes
@@ -191,6 +218,36 @@ def make_events(song: Song, rng: np.random.Generator) -> list[dict]:
                                    vel=rng.uniform(0.3, 0.42), pan=rng.uniform(-0.35, 0.35)))
     ev.sort(key=lambda e: e["t"])
     return [e for e in ev if e["t"] >= 0]
+
+
+def sparse_bar(ev: list, song: Song, seg: Segment, i: int, bi: int, T: float, notes: list[int], key_pc: int,
+               rng: np.random.Generator) -> None:
+    """C418 풍: 한 마디에 음 0~3개, 긴 여백. 4마디마다 같은 모티프를 되풀이해 '반복되는 멜로디'가 귀에 남게 한다."""
+    beat = song.beat
+    penta = [(key_pc + x) % 12 for x in (0, 2, 4, 7, 9)]
+
+    def pitch(idx: int, octave_hi: bool = False) -> int:
+        pc = penta[idx % 5]
+        m = 67 + (pc - 67) % 12 + 12 * (idx // 5)
+        return m + (12 if octave_hi else 0)
+
+    last_bar = bi == song.bars - 1
+    if i % 2 == 0 and not last_bar:  # 낮은 화음 한 음 (오래 울림)
+        ev.append(dict(kind="pn", t=T + rng.normal(0, 0.01), midi=notes[0] - 12, dur=3.2 * beat, vel=rng.uniform(0.34, 0.46), pan=-0.15))
+    if bi % 4 == 0:  # 모티프: 구간별 고정 (seg.start 로 시드) — 되풀이
+        mr = np.random.default_rng(seg.start * 31 + 7)
+        pos = [0.0, 1.5, 2.5, 3.0][: int(mr.integers(3, 5))]
+        for k, ps in enumerate(pos):
+            ev.append(dict(kind="mb" if k == 0 else "pn", t=T + ps * beat + rng.normal(0, 0.012), midi=pitch(int(mr.integers(0, 7))),
+                           dur=rng.uniform(1.4, 2.4) * beat, vel=rng.uniform(0.42, 0.55), pan=rng.uniform(-0.3, 0.3)))
+        return
+    if rng.random() < 0.3 or last_bar:  # 쉬는 마디
+        return
+    for _ in range(int(rng.integers(1, 3))):
+        ps = float(rng.choice([0.5, 1.0, 2.0, 2.5, 3.0]))
+        hi = rng.random() < 0.3
+        ev.append(dict(kind="mb" if hi else "pn", t=T + ps * beat + rng.normal(0, 0.015), midi=pitch(int(rng.integers(0, 8)), hi),
+                       dur=rng.uniform(1.6, 3.0) * beat, vel=rng.uniform(0.3, 0.45), pan=rng.uniform(-0.4, 0.4)))
 
 
 def drum_bar(pattern: str, T: float, beat: float, swing: float, rng, fill: bool) -> list[dict]:
@@ -274,6 +331,29 @@ class Synth:
         env = (1 - np.exp(-t / 0.003)) * np.exp(-t / decay)
         env *= np.where(t > dur, np.exp(-(t - dur) / 0.11), 1.0)
         return (car + tine + body) * env * vel * 0.16
+
+    # --- 부드러운 어쿠스틱 피아노풍 (사인 배음 + 약한 비조화, 긴 감쇠) — 잔향은 keys 버스에서
+    def piano(self, midi: float, dur: float, vel: float) -> np.ndarray:
+        f = mtof(midi)
+        n = int((dur + 2.2) * SR)
+        t = np.arange(n) / SR
+        decay = float(np.clip(3.2 * (220.0 / f) ** 0.4, 1.2, 4.5))
+        y = np.zeros(n)
+        for k, a in enumerate((1.0, 0.5, 0.22, 0.12, 0.06), start=1):
+            fk = f * k * (1 + 0.0004 * k * k)
+            y += a * np.sin(2 * np.pi * fk * t) * np.exp(-t / (decay / (1 + 0.6 * (k - 1))))
+        env = (1 - np.exp(-t / 0.006)) * np.where(t > dur + 1.4, np.exp(-(t - dur - 1.4) / 0.4), 1.0)
+        return y * env * vel * 0.13
+
+    # --- 오르골 (밝은 종 배음 비율, 빠른 감쇠)
+    def musicbox(self, midi: float, dur: float, vel: float) -> np.ndarray:
+        f = mtof(midi + 12)
+        n = int((dur + 1.0) * SR)
+        t = np.arange(n) / SR
+        y = np.sin(2 * np.pi * f * t) * np.exp(-t / 0.9) + 0.35 * np.sin(2 * np.pi * f * 2.76 * t) * np.exp(-t / 0.25) \
+            + 0.12 * np.sin(2 * np.pi * f * 5.4 * t) * np.exp(-t / 0.08)
+        env = (1 - np.exp(-t / 0.002)) * np.where(t > dur + 0.5, np.exp(-(t - dur - 0.5) / 0.2), 1.0)
+        return y * env * vel * 0.10
 
     def bass(self, midi: float, dur: float, vel: float) -> np.ndarray:
         f = mtof(midi)
@@ -362,6 +442,10 @@ def render_section(song: Song, syn: Synth, idx: int, sec_len: int, seed: int, mi
         k = e["kind"]
         if k == "ep":
             add_mono(keys, p, syn.ep(e["t"], e["midi"], e["dur"], e["vel"]), *pan_gains(e["pan"]))
+        elif k == "pn":
+            add_mono(keys, p, syn.piano(e["midi"], e["dur"], e["vel"]), *pan_gains(e["pan"]))
+        elif k == "mb":
+            add_mono(keys, p, syn.musicbox(e["midi"], e["dur"], e["vel"]), *pan_gains(e["pan"]))
         elif k == "bass":
             add_mono(music, p, syn.bass(e["midi"], e["dur"], e["vel"]), 1.0, 1.0)
         else:
@@ -378,7 +462,7 @@ def render_section(song: Song, syn: Synth, idx: int, sec_len: int, seed: int, mi
     for c in range(2):
         wet[:, c] = np.fft.irfft(np.fft.rfft(keys[:, c], nfft) * np.fft.rfft(syn.ir[:, c], nfft), nfft)[:n]
     duck = (1 - 0.18 * kick_env)[:, None]
-    out = (keys * 0.85 + wet * 0.5 + music) * duck * mix["music"] + drums * mix["drums"]
+    out = (keys * 0.85 + wet * (0.9 if song.style == 'music_box' else 0.5) + music) * duck * mix["music"] + drums * mix["drums"]
     out += ambience(syn, s, sec_len, n, song, seed + idx * 7919, mix)
     return out
 
@@ -417,6 +501,18 @@ def ambience(syn: Synth, s: int, sec_len: int, n: int, song: Song, seed: int, mi
         for _ in range(rng.poisson(0.15 * sec_len / SR)):
             pp = syn.pops[int(rng.integers(len(syn.pops)))]
             add_mono(out, int(rng.integers(0, sec_len)), pp * 0.07 * mix["fire"], *pan_gains(0.35))
+    if mix.get("night", 0) > 0:  # 은은한 밤 공기: 느린 바람 + 멀리서 우는 귀뚜라미 무리
+        wind = fft_filter(rng.standard_normal((L, 2)), lo=120, hi=700, tilt=-0.6)
+        wind /= wind.std() + 1e-9
+        gust = 0.65 + 0.35 * np.sin(2 * np.pi * 7 * t_abs / total + 1.3) * np.sin(2 * np.pi * 3 * t_abs / total)
+        out[:L] += wind * (0.012 * gust * fade)[:, None] * mix["night"]
+        for _ in range(rng.poisson(0.5 * sec_len / SR)):  # 귀뚜라미: 4.3kHz 짧은 3연타 묶음
+            p = int(rng.integers(0, max(1, sec_len - SR)))
+            fr = rng.uniform(4100, 4700)
+            for b in range(int(rng.integers(4, 10))):
+                tt = np.arange(int(0.07 * SR)) / SR
+                chirp = np.sin(2 * np.pi * fr * tt) * np.sin(np.pi * tt / 0.07) ** 2 * (0.5 + 0.5 * np.sin(2 * np.pi * 90 * tt))
+                add_mono(out, p + int(b * 0.2 * SR), chirp * 0.004 * mix["night"], *pan_gains(rng.uniform(-0.9, 0.9)))
     if mix["vinyl"] > 0:
         hiss = fft_filter(rng.standard_normal((L, 2)), lo=2500, hi=12000)
         hiss /= hiss.std() + 1e-9
@@ -462,29 +558,39 @@ def fmt_ts(sec: float) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description="Cozy lofi BGM generator")
     ap.add_argument("--minutes", type=float, default=3.0)
-    ap.add_argument("--bpm", type=float, default=74.0)
+    ap.add_argument("--bpm", type=float, default=None)
+    ap.add_argument("--preset", default=None, help=f"설정 묶음: {', '.join(PRESETS)}")
+    ap.add_argument("--print-preset", default=None, metavar="NAME", help="프리셋 해석 결과를 JSON 으로 출력하고 종료 (합성 안 함)")
+    ap.add_argument("--night", type=float, default=None, help="밤 공기(바람·귀뚜라미) 볼륨")
+    ap.add_argument("--style", default=None, choices=["lofi", "music_box"])
     ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--out", type=Path, default=None, help="출력 .mp3 또는 .wav")
     ap.add_argument("--wav", action="store_true", help="중간 WAV 도 보관")
     ap.add_argument("--no-drums", action="store_true")
-    ap.add_argument("--rain", type=float, default=1.0)
-    ap.add_argument("--fire", type=float, default=1.0)
-    ap.add_argument("--vinyl", type=float, default=1.0)
-    ap.add_argument("--music", type=float, default=1.0)
-    ap.add_argument("--drums", type=float, default=1.0)
-    ap.add_argument("--lufs", type=float, default=-16.0, help="목표 라우드니스 (배경음악 권장 -16)")
+    ap.add_argument("--rain", type=float, default=None)
+    ap.add_argument("--fire", type=float, default=None)
+    ap.add_argument("--vinyl", type=float, default=None)
+    ap.add_argument("--music", type=float, default=None)
+    ap.add_argument("--drums", type=float, default=None)
+    ap.add_argument("--lufs", type=float, default=None, help="목표 라우드니스 (배경음악 권장 -16)")
     ap.add_argument("--bitrate", default="192k")
     a = ap.parse_args()
+    if a.print_preset:
+        a.preset = a.print_preset
+        print(json.dumps(resolve_settings(a), ensure_ascii=False))
+        return
+    cfg = resolve_settings(a)
 
     seed = a.seed if a.seed is not None else int(time.time()) % 100000
     rng = np.random.default_rng(seed)
-    song = plan_song(a.minutes, a.bpm, rng, drums_on=not a.no_drums)
+    song = plan_song(a.minutes, cfg['bpm'], rng, drums_on=not cfg['no_drums'], style=cfg['style'])
     sec_bars = 4  # song.bars 는 항상 4 의 배수
     sec_len = int(round(sec_bars * song.bar * SR))
     n_sec = song.bars // sec_bars
     total = n_sec * sec_len
     total_sec = total / SR
-    mix = dict(rain=a.rain, fire=a.fire, vinyl=a.vinyl, music=a.music, drums=a.drums)
+    mix = dict(rain=cfg['rain'], fire=cfg['fire'], vinyl=cfg['vinyl'], night=cfg['night'], music=cfg['music'], drums=cfg['drums'])
+    a.lufs = cfg['lufs']
 
     out_dir = HERE / "out"
     out_dir.mkdir(exist_ok=True)

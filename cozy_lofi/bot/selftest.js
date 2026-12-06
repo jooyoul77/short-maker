@@ -117,7 +117,7 @@ ok('조경: 막힌 칸(isFree=false)에는 아무것도 놓지 않음', () => {
 })
 
 ok('무드: sunset_cozy 12500 · night_lantern 14000 · rainy_lofi 13000+비, 시간 정지', () => {
-  assert.deepStrictEqual(Object.keys(MOODS), ['sunset_cozy', 'night_lantern', 'rainy_lofi', 'indoor_rain_night'])
+  assert.deepStrictEqual(Object.keys(MOODS), ['sunset_cozy', 'night_lantern', 'rainy_lofi', 'stargaze_attic', 'indoor_rain_night'])
   const s = moodCommands('sunset_cozy'); const nl = moodCommands('night_lantern'); const r = moodCommands('rainy_lofi')
   assert.ok(s.includes('/time set 12500') && s.includes('/weather clear 1000000') && s.includes('/gamerule advance_time false'))
   assert.ok(nl.includes('/time set 14000'))
@@ -388,6 +388,66 @@ ok('indoor_fixed: breathe 카메라 — 미세(<0.3칸), 주기 끝=처음(이�
   }
   assert.ok(maxMove < 0.3 && maxMove > 0.02, `이동 ${maxMove}`)
   assert.ok(maxYaw < 2.5, `회전 ${maxYaw}`)
+})
+
+ok('stargaze: 청사진 — 동쪽(+X) 큰 창·동향 천창·벽난로, 카메라는 서쪽에서 정동(yaw -90)을 올려다봄', () => {
+  const bp = JSON.parse(fs.readFileSync(path.join(__dirname, 'blueprints', 'cozy_stargaze_attic.json'), 'utf8'))
+  const c = compile(bp, { mcData, strict: true })
+  const at = (x, y, z) => c.blocks.find(b => b.x === x && b.y === y && b.z === z)
+  for (const y of [1, 2, 3, 4]) assert.strictEqual(at(12, y, 4).name, 'glass_pane', `동쪽 창 y=${y}`)
+  assert.strictEqual(at(8, 1, 1).name, 'campfire')
+  assert.ok(c.blocks.filter(b => b.name === 'glass' && b.y >= 5).length >= 40, '동향 천창 유리')
+  assert.ok(!c.blocks.some(b => b.x === 0 && b.name === 'glass_pane'), '서쪽 벽에 창 없음')
+  const shot = require('./lib/indoor').indoorShot(bp, [100, -60, 40])
+  assert.ok(Math.abs(shot.yaw + 90) < 1.5, `정동 응시 yaw=${shot.yaw}`) // yaw -90 = 동(+X)
+  assert.ok(shot.pitch < -15 && shot.pitch > -30, `올려다봄 pitch=${shot.pitch}`) // 하늘이 화면 절반 이상
+  assert.ok(bp.camera.indoor_fixed.pos[0] < 3 && bp.camera.indoor_fixed.target[0] === 12)
+  assert.ok(c.blocks.length < 6000 && c.blocks.some(b => b.name === 'bookshelf') && c.blocks.some(b => b.name === 'lantern'))
+})
+ok('stargaze: 무드 = 맑은 밤 + 채팅 클린 게임룰(send_command_feedback·command_block_output·advance_time false)', () => {
+  const m = require('./lib/mood')
+  const cmds = m.moodCommands('stargaze_attic')
+  for (const g of ['/gamerule send_command_feedback false', '/gamerule command_block_output false', '/gamerule advance_time false', '/time set 14000', '/weather clear 1000000']) assert.ok(cmds.includes(g), g)
+  const old = m.moodCommands('stargaze_attic', { modern: false })
+  assert.ok(old.includes('/gamerule sendCommandFeedback false') && old.includes('/gamerule commandBlockOutput false') && old.includes('/gamerule doDaylightCycle false'))
+  assert.ok(!cmds.some(c => c.startsWith('/weather rain')))
+})
+ok('stargaze: 시간 드라이버 — 밤 14000→22000 단조 증가·정지, 일출 22500→24000 은 23999 에서 멈춤, 명령 초당 12개 이하', () => {
+  const sg = require('./lib/stargaze')
+  const rate = 8000 / (9 * 3600 + 55 * 60) // 9시간 55분
+  const night = sg.skyPlan({ rate })
+  assert.ok(Math.abs(night.seconds - 35700) < 1e-6 && Math.abs(rate - 0.224) < 0.001)
+  let prev = -1
+  for (let t = 0; t <= 36000; t += 30) { const v = sg.skyTimeAt(night, t); assert.ok(v >= prev && v >= 14000 && v <= 22000); prev = v }
+  assert.strictEqual(sg.skyTimeAt(night, 40000), 22000)
+  const dawn = sg.skyPlan({ from: 22500, to: 24000, rate: 1500 / 300 })
+  assert.strictEqual(sg.skyTimeAt(dawn, 0), 22500); assert.strictEqual(sg.skyTimeAt(dawn, 150), 23250); assert.strictEqual(sg.skyTimeAt(dawn, 400), 23999)
+  for (const r of [rate, 5, 12, 40]) { const c = sg.sendCadence(r); assert.ok(1000 / c.intervalMs <= 12.5, `r=${r}`); assert.ok(c.stepTicks >= 1) }
+  assert.throws(() => sg.skyPlan({ rate: 0 })); assert.throws(() => sg.skyPlan({ from: 100, to: 50, rate: 1 }))
+})
+ok('stargaze: 지평선 — 동쪽 먼 곳 낮은 능선(눈높이 근처 이하) + 등불 2~3개, 결정적, 시야 가림 없음', () => {
+  const sg = require('./lib/stargaze')
+  const bp = JSON.parse(fs.readFileSync(path.join(__dirname, 'blueprints', 'cozy_stargaze_attic.json'), 'utf8'))
+  const o = [100, -60, 40]
+  const a = sg.horizonCommands(bp, o)
+  assert.deepStrictEqual(a, sg.horizonCommands(bp, o))
+  assert.ok(a[0].startsWith('/forceload add'))
+  const fills = a.filter(c => c.startsWith('/fill'))
+  assert.ok(fills.length > 20)
+  for (const f of fills) {
+    const t = f.split(' '); const x0 = +t[1]; const yTop = +t[5]
+    assert.ok(x0 >= o[0] + 42, '능선은 방에서 40칸 이상 동쪽'); assert.ok(yTop <= o[1] - 1 + bp.horizon.max_h, `능선 높이 ${yTop}`)
+    assert.ok(/blackstone$/.test(f))
+  }
+  const lanterns = a.filter(c => c.includes('lantern'))
+  assert.ok(lanterns.length >= 2 && lanterns.length <= 3, `등불 ${lanterns.length}`)
+  assert.deepStrictEqual(sg.horizonCommands({}, o), [])
+})
+ok('stargaze: 별자리 BGM 프리셋 stargaze_piano — 장작·밤공기 켜짐, 빗소리 0, 드럼 없음', () => {
+  const { execFileSync } = require('child_process')
+  const out = execFileSync(process.env.PYTHON || 'python', [path.join(__dirname, '..', 'audio', 'make_lofi_bgm.py'), '--print-preset', 'stargaze_piano'], { encoding: 'utf8' })
+  const p = JSON.parse(out)
+  assert.strictEqual(p.rain, 0); assert.ok(p.fire > 0 && p.night > 0 && p.no_drums === true && p.style === 'music_box')
 })
 
 console.log(`selftest OK (${n}개)`)

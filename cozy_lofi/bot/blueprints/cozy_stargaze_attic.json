@@ -1,0 +1,948 @@
+{
+ "schema": "cozy-blueprint/v1",
+ "name": "cozy_stargaze_attic",
+ "theme": "astronomer attic, east window",
+ "description": "천문학자의 다락방 13x9: 동쪽(+X) 큰 창 + 동향 계단식 천창, 서쪽 뒷벽. 카메라는 서쪽에서 동쪽 창·하늘을 올려다봄. 지평선 능선·등불은 horizon 블록이 별도 생성.",
+ "front": "west",
+ "ops": [
+  {
+   "op": "fill",
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    12,
+    0,
+    8
+   ],
+   "block": "spruce_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    0,
+    1,
+    0
+   ],
+   "to": [
+    0,
+    7,
+    0
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    0,
+    1,
+    8
+   ],
+   "to": [
+    0,
+    7,
+    8
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    0,
+    8,
+    0
+   ],
+   "to": [
+    0,
+    8,
+    8
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    1,
+    1,
+    0
+   ],
+   "to": [
+    1,
+    7,
+    0
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    1,
+    1,
+    8
+   ],
+   "to": [
+    1,
+    7,
+    8
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    1,
+    8,
+    0
+   ],
+   "to": [
+    1,
+    8,
+    8
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    2,
+    1,
+    0
+   ],
+   "to": [
+    2,
+    7,
+    0
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    2,
+    1,
+    8
+   ],
+   "to": [
+    2,
+    7,
+    8
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    2,
+    8,
+    0
+   ],
+   "to": [
+    2,
+    8,
+    8
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    3,
+    1,
+    0
+   ],
+   "to": [
+    3,
+    7,
+    0
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    3,
+    1,
+    8
+   ],
+   "to": [
+    3,
+    7,
+    8
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    3,
+    8,
+    0
+   ],
+   "to": [
+    3,
+    8,
+    8
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    4,
+    1,
+    0
+   ],
+   "to": [
+    4,
+    6,
+    0
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    4,
+    1,
+    8
+   ],
+   "to": [
+    4,
+    6,
+    8
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    4,
+    7,
+    0
+   ],
+   "to": [
+    4,
+    7,
+    8
+   ],
+   "block": "glass"
+  },
+  {
+   "op": "fill",
+   "from": [
+    5,
+    1,
+    0
+   ],
+   "to": [
+    5,
+    6,
+    0
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    5,
+    1,
+    8
+   ],
+   "to": [
+    5,
+    6,
+    8
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    5,
+    7,
+    0
+   ],
+   "to": [
+    5,
+    7,
+    8
+   ],
+   "block": "glass"
+  },
+  {
+   "op": "fill",
+   "from": [
+    6,
+    1,
+    0
+   ],
+   "to": [
+    6,
+    6,
+    0
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    6,
+    1,
+    8
+   ],
+   "to": [
+    6,
+    6,
+    8
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    6,
+    7,
+    0
+   ],
+   "to": [
+    6,
+    7,
+    8
+   ],
+   "block": "glass"
+  },
+  {
+   "op": "fill",
+   "from": [
+    7,
+    1,
+    0
+   ],
+   "to": [
+    7,
+    5,
+    0
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    7,
+    1,
+    8
+   ],
+   "to": [
+    7,
+    5,
+    8
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    7,
+    6,
+    0
+   ],
+   "to": [
+    7,
+    6,
+    8
+   ],
+   "block": "glass"
+  },
+  {
+   "op": "fill",
+   "from": [
+    8,
+    1,
+    0
+   ],
+   "to": [
+    8,
+    5,
+    0
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    8,
+    1,
+    8
+   ],
+   "to": [
+    8,
+    5,
+    8
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    8,
+    6,
+    0
+   ],
+   "to": [
+    8,
+    6,
+    8
+   ],
+   "block": "glass"
+  },
+  {
+   "op": "fill",
+   "from": [
+    9,
+    1,
+    0
+   ],
+   "to": [
+    9,
+    5,
+    0
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    9,
+    1,
+    8
+   ],
+   "to": [
+    9,
+    5,
+    8
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    9,
+    6,
+    0
+   ],
+   "to": [
+    9,
+    6,
+    8
+   ],
+   "block": "glass"
+  },
+  {
+   "op": "fill",
+   "from": [
+    10,
+    1,
+    0
+   ],
+   "to": [
+    10,
+    4,
+    0
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    10,
+    1,
+    8
+   ],
+   "to": [
+    10,
+    4,
+    8
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    10,
+    5,
+    0
+   ],
+   "to": [
+    10,
+    5,
+    8
+   ],
+   "block": "glass"
+  },
+  {
+   "op": "fill",
+   "from": [
+    11,
+    1,
+    0
+   ],
+   "to": [
+    11,
+    4,
+    0
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    11,
+    1,
+    8
+   ],
+   "to": [
+    11,
+    4,
+    8
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    11,
+    5,
+    0
+   ],
+   "to": [
+    11,
+    5,
+    8
+   ],
+   "block": "glass"
+  },
+  {
+   "op": "fill",
+   "from": [
+    12,
+    1,
+    0
+   ],
+   "to": [
+    12,
+    4,
+    0
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    12,
+    1,
+    8
+   ],
+   "to": [
+    12,
+    4,
+    8
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    12,
+    5,
+    0
+   ],
+   "to": [
+    12,
+    5,
+    8
+   ],
+   "block": "glass"
+  },
+  {
+   "op": "fill",
+   "from": [
+    0,
+    1,
+    1
+   ],
+   "to": [
+    0,
+    7,
+    7
+   ],
+   "block": "dark_oak_planks"
+  },
+  {
+   "op": "fill",
+   "from": [
+    0,
+    1,
+    0
+   ],
+   "to": [
+    0,
+    7,
+    0
+   ],
+   "block": "stripped_dark_oak_log[axis=y]"
+  },
+  {
+   "op": "fill",
+   "from": [
+    12,
+    1,
+    0
+   ],
+   "to": [
+    12,
+    4,
+    0
+   ],
+   "block": "stripped_dark_oak_log[axis=y]"
+  },
+  {
+   "op": "fill",
+   "from": [
+    0,
+    1,
+    8
+   ],
+   "to": [
+    0,
+    7,
+    8
+   ],
+   "block": "stripped_dark_oak_log[axis=y]"
+  },
+  {
+   "op": "fill",
+   "from": [
+    12,
+    1,
+    8
+   ],
+   "to": [
+    12,
+    4,
+    8
+   ],
+   "block": "stripped_dark_oak_log[axis=y]"
+  },
+  {
+   "op": "fill",
+   "from": [
+    12,
+    1,
+    1
+   ],
+   "to": [
+    12,
+    4,
+    7
+   ],
+   "block": "glass_pane"
+  },
+  {
+   "op": "fill",
+   "from": [
+    12,
+    5,
+    1
+   ],
+   "to": [
+    12,
+    5,
+    7
+   ],
+   "block": "glass"
+  },
+  {
+   "op": "fill",
+   "from": [
+    4,
+    1,
+    0
+   ],
+   "to": [
+    4,
+    1,
+    0
+   ],
+   "block": "stripped_dark_oak_log[axis=y]"
+  },
+  {
+   "op": "block",
+   "at": [
+    3,
+    1,
+    8
+   ],
+   "block": "spruce_door[facing=north,half=lower,hinge=left]"
+  },
+  {
+   "op": "block",
+   "at": [
+    3,
+    2,
+    8
+   ],
+   "block": "spruce_door[facing=north,half=upper,hinge=left]"
+  },
+  {
+   "op": "fill",
+   "from": [
+    3,
+    1,
+    2
+   ],
+   "to": [
+    10,
+    1,
+    6
+   ],
+   "block": "brown_carpet"
+  },
+  {
+   "op": "fill",
+   "from": [
+    4,
+    1,
+    3
+   ],
+   "to": [
+    9,
+    1,
+    5
+   ],
+   "block": "red_carpet"
+  },
+  {
+   "op": "fill",
+   "from": [
+    7,
+    1,
+    0
+   ],
+   "to": [
+    9,
+    3,
+    1
+   ],
+   "block": "stone_bricks"
+  },
+  {
+   "op": "clear",
+   "from": [
+    8,
+    1,
+    1
+   ],
+   "to": [
+    8,
+    3,
+    1
+   ]
+  },
+  {
+   "op": "block",
+   "at": [
+    8,
+    1,
+    1
+   ],
+   "block": "campfire[lit=true,facing=south]"
+  },
+  {
+   "op": "blocks",
+   "block": "smooth_stone_slab[type=bottom]",
+   "at": [
+    [
+     7,
+     1,
+     2
+    ],
+    [
+     8,
+     1,
+     2
+    ],
+    [
+     9,
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "op": "fill",
+   "from": [
+    5,
+    1,
+    7
+   ],
+   "to": [
+    8,
+    3,
+    7
+   ],
+   "block": "bookshelf"
+  },
+  {
+   "op": "block",
+   "at": [
+    11,
+    1,
+    6
+   ],
+   "block": "barrel[facing=up]"
+  },
+  {
+   "op": "block",
+   "at": [
+    11,
+    2,
+    6
+   ],
+   "block": "lantern[hanging=false]"
+  },
+  {
+   "op": "blocks",
+   "block": "spruce_slab[type=top]",
+   "at": [
+    [
+     11,
+     1,
+     1
+    ],
+    [
+     11,
+     1,
+     2
+    ],
+    [
+     11,
+     1,
+     7
+    ]
+   ]
+  },
+  {
+   "op": "block",
+   "at": [
+    11,
+    2,
+    1
+   ],
+   "block": "potted_blue_orchid"
+  },
+  {
+   "op": "block",
+   "at": [
+    11,
+    2,
+    7
+   ],
+   "block": "potted_azure_bluet"
+  },
+  {
+   "op": "block",
+   "at": [
+    10,
+    1,
+    6
+   ],
+   "block": "oak_fence"
+  },
+  {
+   "op": "block",
+   "at": [
+    10,
+    2,
+    6
+   ],
+   "block": "lightning_rod[facing=east]"
+  },
+  {
+   "op": "blocks",
+   "block": "lantern[hanging=true]",
+   "at": [
+    [
+     3,
+     7,
+     2
+    ],
+    [
+     3,
+     7,
+     6
+    ]
+   ]
+  },
+  {
+   "op": "block",
+   "at": [
+    1,
+    1,
+    1
+   ],
+   "block": "lantern[hanging=false]"
+  },
+  {
+   "op": "blocks",
+   "block": "spruce_stairs[facing=east,half=bottom]",
+   "at": [
+    [
+     1,
+     1,
+     6
+    ],
+    [
+     1,
+     1,
+     7
+    ]
+   ]
+  }
+ ],
+ "horizon": {
+  "x0": 42,
+  "x1": 72,
+  "z0": -62,
+  "z1": 70,
+  "seed": "stargaze",
+  "max_h": 3,
+  "lights": 3
+ },
+ "camera": {
+  "focus": [
+   12,
+   5,
+   4
+  ],
+  "indoor_fixed": {
+   "pos": [
+    1.5,
+    1,
+    4.5
+   ],
+   "target": [
+    12,
+    4.8,
+    4.5
+   ],
+   "wolf": [
+    9,
+    1,
+    4
+   ],
+   "notes": "서쪽 안쪽에서 동쪽(+X) 창·천창을 올려다봄. 하늘이 화면 70%+, 아래쪽에 벽난로·늑대·지평선"
+  }
+ }
+}

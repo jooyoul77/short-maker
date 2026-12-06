@@ -38,6 +38,7 @@ const { MOODS, DEFAULT_MOOD, moodCommands } = require('./lib/mood')
 const planet = require('./lib/planet')
 const { planEcosystem, kindFor } = require('./lib/ecosystem')
 const indoor = require('./lib/indoor')
+const stargaze = require('./lib/stargaze')
 
 // ---------- 인자 ----------
 const argv = process.argv.slice(2)
@@ -55,6 +56,9 @@ const CFG = {
   shotMode: opt('shot-mode', 'indoor_fixed'), // indoor_fixed | orbit
   mood: opt('mood', null), // 아래에서 shotMode 에 맞는 기본값 결정 // sunset_cozy · night_lantern · rainy_lofi
   time: opt('time', null) === null ? null : Number(opt('time')), // 주면 무드의 시간을 덮어씀 (15000 밤 · 23000 새벽)
+  skyRate: opt('sky-rate', null) === null ? null : Number(opt('sky-rate')), // 주면 별·해가 흐름: 초당 게임 틱 (0.224 = 8000틱/9h55m)
+  skyFrom: opt('sky-from', null) === null ? null : Number(opt('sky-from')), // 기본 = 무드 시간
+  skyTo: Number(opt('sky-to', 22000)), // 이 틱에서 멈춤 (밤 22000 · 일출 24000)
   surroundings: !flag('no-surroundings'),
   decorateOnly: flag('decorate-only'),
   redecorate: flag('redecorate'), // 이미 꾸민 부지에 한 번 더 (기본은 부지당 1회)
@@ -338,6 +342,22 @@ async function cameraDrift (bot, viewer, shots, seconds, mode, { period = second
   }
   bot.chat(`/tp ${viewer} ${p0.pos.join(' ')} ${p0.yaw} ${p0.pitch}`)
   log(`[drift] 완료 (${((Date.now() - t0) / 1000).toFixed(1)}s)`)
+}
+
+// ---------- 별자리·일출 시간 드라이버 (lib/stargaze.js) ----------
+async function runSky (bot, seconds) {
+  const from = CFG.skyFrom ?? (CFG.time ?? MOODS[CFG.mood].time)
+  const plan = stargaze.skyPlan({ from, to: CFG.skyTo, rate: CFG.skyRate })
+  const { stepTicks, intervalMs } = stargaze.sendCadence(plan.rate)
+  log(`[sky] ${plan.from} → ${plan.to} 틱, 초당 ${plan.rate} 틱 (${(plan.seconds / 60).toFixed(1)}분 분량), ${intervalMs}ms 마다 ${stepTicks}틱`)
+  const t0 = Date.now(); let last = -1
+  while ((Date.now() - t0) / 1000 < seconds) {
+    const t = stargaze.skyTimeAt(plan, (Date.now() - t0) / 1000)
+    if (t !== last) { bot.chat(`/time set ${t}`); last = t }
+    if (t >= Math.min(plan.to, stargaze.MAX_TICK)) break
+    await sleep(intervalMs)
+  }
+  fs.writeFileSync(path.join(LOG_DIR, 'sky_end.json'), JSON.stringify({ at: Date.now(), time: last, plan }))
 }
 
 // ---------- 이동 ----------
@@ -684,6 +704,9 @@ async function main () {
   if (indoorShot) {
     // 완공 후: 늑대 앉히기 → 봇은 멀리(렌더 거리 밖) → 녹화자를 방 안 고정 앵글로
     for (const c of indoor.wolfCmds(bp, origin)) { lead.chat(c); await sleep(200) }
+    const hz = stargaze.horizonCommands(bp, origin) // 동쪽 먼 지평선 능선 + 작은 등불 (청사진 horizon)
+    for (const c of hz) { lead.chat(c); await sleep(120) }
+    if (hz.length) log(`[horizon] 능선·등불 명령 ${hz.length}개 적용`)
     await sleep(800)
     const wolves = Object.values(lead.entities).filter(e => e.name === 'wolf').length
     log(`[indoor] 늑대 ${wolves}마리 확인 (앉은 자세는 화면에서 확인)`)
@@ -700,6 +723,7 @@ async function main () {
   if (indoorShot && viewer && lead.players[viewer]) {
     const s = indoorShot
     lead.chat(`/tp ${viewer} ${s.pos.join(' ')} ${s.yaw} ${s.pitch}`); await sleep(4000) // 방 청크·창밖 풍경 로딩
+    if (CFG.skyRate) runSky(lead, CFG.driftSeconds).catch(e => log(`[sky] ${e.message}`)) // 카메라 호흡과 동시에 별자리 이동
     await cameraDrift(lead, viewer, [s], CFG.driftSeconds, 'breathe', {
       period: CFG.breathPeriod,
       onStart: () => fs.writeFileSync(path.join(LOG_DIR, 'camera_ready.json'), JSON.stringify({ t: Date.now(), period: CFG.breathPeriod, seconds: CFG.driftSeconds, shot: s.id, mood: CFG.mood }))

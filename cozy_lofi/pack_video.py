@@ -61,7 +61,7 @@ def video_codec(quality: int) -> list[str]:
 
 def find_minecraft_window() -> str | None:
     # 브라우저 탭 제목("Minecraft ... - Chrome")을 게임 창으로 오인하지 않게 브라우저 프로세스 제외
-    ps = ("Get-Process | Where-Object { $_.MainWindowTitle -like 'Minecraft*' -and "
+    ps = ("Get-Process | Where-Object { $_.MainWindowTitle -like 'Minecraft*' -and $_.MainWindowTitle -notlike '*Launcher*' -and "
           "$_.ProcessName -notin @('chrome','msedge','firefox','brave','opera','whale') } | "
           "Select-Object -First 1 -ExpandProperty MainWindowTitle")
     r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, encoding="utf-8", errors="replace")
