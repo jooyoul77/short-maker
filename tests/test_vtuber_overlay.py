@@ -14,7 +14,7 @@ def test_blink_interval_and_duration():
     starts = np.flatnonzero(b[1:] & ~b[:-1])
     gaps = np.diff(starts) / 30
     assert gaps.min() >= 2.9 and gaps.max() <= 5.2
-    assert b.sum() / len(starts) <= 4.5
+    assert 3.5 <= b.sum() / len(starts) <= 5.5
 
 
 def test_bounce_range():

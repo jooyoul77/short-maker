@@ -38,10 +38,11 @@ LAYOUTS = {
 # --vtuber-pip(기본 OFF): 우측 하단 둥근 앵커 창. d=지름, margin_r=우측 여백, bottom=창 하단 y(자막 영역 y≈1450 위), crop_top=스프라이트 상단 잘라낼 높이 비율
 PIP = {"d": 360, "margin_r": 60, "bottom": 1400, "border": 5, "bg": (34, 52, 86), "ring": (255, 255, 255), "shift_y": -10}
 # 입 전환 임계값: 말하는 구간 RMS 의 95퍼센타일(ref) 대비 비율
-TH_HALF, TH_OPEN = 0.25, 0.65
-BLINK_DUR = 0.12
+TH_HALF, TH_OPEN = 0.31, 0.80   # 감도 약 80%(기존 0.25/0.65 → 입 벌림 과하지 않게)
+SILENCE_REL = 0.12              # ref 의 12% 미만 = 무음·숨 고르기 → 반드시 closed
+BLINK_DUR = (0.12, 0.18)        # 눈 감는 시간(초) 무작위
 BOUNCE_PX = 3        # 호흡 바운스 진폭(px, 0~3)
-BREATH_PERIOD = 3.6  # 초
+BREATH_PERIOD = 3.0  # 초(2.5~3.5)
 
 
 def overlay_in_place(video: Path, wav: Path, layout: str = "auto") -> dict:
@@ -103,7 +104,7 @@ def mouth_states(rms: np.ndarray, th_half=TH_HALF, th_open=TH_OPEN, min_hold: in
     cur = 0
     for i in range(n):
         v = r[i]
-        if rms[i] <= floor:
+        if rms[i] <= floor or v < SILENCE_REL:
             tgt = 0
         elif v >= th_open or (cur == 2 and v >= th_open * 0.78):
             tgt = 2
@@ -126,13 +127,13 @@ def mouth_states(rms: np.ndarray, th_half=TH_HALF, th_open=TH_OPEN, min_hold: in
 
 
 def blink_frames(n_frames: int, fps: float, seed: int = 7) -> np.ndarray:
-    """3~5초마다 0.12초 눈 감기 (불리언 배열)."""
+    """3~5초 무작위 간격마다 0.12~0.18초 눈 감기 (불리언 배열)."""
     rng = random.Random(seed)
     b = np.zeros(n_frames, bool)
     t = rng.uniform(1.2, 2.5)
-    dur = max(1, round(BLINK_DUR * fps))
     while t * fps < n_frames:
         s = int(t * fps)
+        dur = max(1, round(rng.uniform(*BLINK_DUR) * fps))
         b[s: s + dur] = True
         t += rng.uniform(3.0, 5.0)
     return b
@@ -154,6 +155,19 @@ def load_sprites(h: int) -> dict[str, Image.Image]:
         im = Image.open(p).convert("RGBA")
         w = round(im.width * h / im.height)
         out[k] = im.resize((w, h), Image.LANCZOS)
+    # 말하는 중에도 깜빡이도록: 눈 감은 시트와 입 닫은 시트의 차이 영역(=눈)만 입 모양 시트에 덧붙인 블링크 변형
+    base, eyes = out["mouth_closed"], out["eyes_closed"]
+    diff = np.abs(np.asarray(base, np.int16) - np.asarray(eyes, np.int16)).sum(axis=2) > 30
+    ys, xs = np.nonzero(diff)
+    if ys.size:
+        box = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
+        for k in STATES:
+            v = out[k].copy()
+            v.paste(eyes.crop(box), box[:2])
+            out["blink_" + k] = v
+    else:
+        for k in STATES:
+            out["blink_" + k] = out[k]
     return out
 
 
@@ -242,8 +256,7 @@ def apply_overlay(video: Path, wav: Path, out: Path, layout: str = "auto", fps: 
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
         for i in range(n):
-            # 눈 감은 스프라이트는 입 닫은 상태 기준 → 입이 닫힌 프레임에서만 깜빡임(0.12초)을 보여 준다
-            key = "eyes_closed" if (bl[i] and st[i] == 0) else STATES[st[i]]
+            key = ("blink_" if bl[i] else "") + STATES[st[i]]
             p.stdin.write(cache[key][int(bo[i])])
         p.stdin.close()
         err = p.stderr.read().decode("utf-8", "replace")
