@@ -61,8 +61,14 @@ def cover_fit(src: Path, dst: Path, size=(W, H)):
     im.crop((l, t, l + size[0], t + size[1])).save(dst)
 
 
+EPISODE = "01"      # --episode 02 → episodes_02 (배경 프롬프트·TTS 읽기 정규화·썸네일)
+
+
 def make_images(keys: list[str], reuse: bool) -> dict[str, Path]:
-    from stats_longform.episodes_01 import BG_PROMPTS
+    if EPISODE == "02":
+        from stats_longform.episodes_02 import BG_PROMPTS
+    else:
+        from stats_longform.episodes_01 import BG_PROMPTS
     from ai_gateway import router, registry
     img = WORK / "bg"
     img.mkdir(parents=True, exist_ok=True)
@@ -144,6 +150,14 @@ def _tts_batch(items: list[dict], engine: str):
     return "edge_tts"
 
 
+def _speak(s: str) -> str:
+    """화면 자막 문장 → 읽기용 (2호기만: 소수점은 '삼 점 칠오', 알파벳 약어는 한글 발음)."""
+    if EPISODE != "02":
+        return s
+    from stats_longform.common import tts_text
+    return tts_text(s.replace("FOMC", "에프오엠씨").replace("FRED", "프레드").replace("25bp", "이십오 비피"))
+
+
 def make_voice(script: dict, chapters: list[dict], engine: str, reuse: bool) -> dict:
     """문장 wav → 챕터별 48kHz mono 이어붙이기(문장 간 0.3s). 반환: 챕터별 문장 타이밍(챕터 시작 기준 초)."""
     from ai_gateway.audio_mastering import master_announcer_voice
@@ -154,7 +168,7 @@ def make_voice(script: dict, chapters: list[dict], engine: str, reuse: bool) -> 
         ss = split_sentences(ch["narration"])
         sent_map[ch["id"]] = ss
         for i, s in enumerate(ss):
-            items.append({"text": s, "out": str(vd / f"{ch['id']}_{i:03d}.wav")})
+            items.append({"text": _speak(s), "out": str(vd / f"{ch['id']}_{i:03d}.wav")})
     eng = _tts_batch(items, engine)
     timing, tracks = {}, []
     rate = 48000
@@ -394,6 +408,7 @@ def publish(files: list[Path], upload: bool) -> dict:
 
 
 def main(argv=None) -> int:
+    global WORK, EPISODE
     ap = argparse.ArgumentParser()
     ap.add_argument("--script", default=str(WORK / "script.json"))
     ap.add_argument("--only-chapters")
@@ -402,8 +417,14 @@ def main(argv=None) -> int:
     ap.add_argument("--skip-images", action="store_true")
     ap.add_argument("--engine", default="qwen", choices=["qwen", "edge"])
     ap.add_argument("--name", default="stats_01_wealth_gap")
+    ap.add_argument("--episode", default="01", choices=["01", "02"])
     ap.add_argument("--vtuber", action="store_true", help="마지막 단계: 우측 하단 고정 버튜버(립싱크·깜빡임) 입히기 (vtuber_overlay.py)")
     a = ap.parse_args(argv)
+    EPISODE = a.episode
+    if EPISODE == "02":
+        WORK = ROOT / "work" / "stats_02"
+        if a.name == "stats_01_wealth_gap":
+            a.name = "stats_02_fomc_preview"
     t0 = time.time()
     WORK.mkdir(parents=True, exist_ok=True)
     script = json.loads(Path(a.script).read_text(encoding="utf-8"))
@@ -431,8 +452,12 @@ def main(argv=None) -> int:
         from vtuber_overlay import overlay_in_place
         log("버튜버 오버레이: " + str(overlay_in_place(final, Path(v["narration"]), "longform")))
     thumb = WORK / "thumb.png"
-    make_thumb(bgs["thumb"], thumb)
-    thumb_out = WORK / "stats_01_thumb.png"
+    if EPISODE == "02":
+        from stats_longform.thumb_02 import make_thumb_02
+        make_thumb_02(bgs["thumb"], thumb)
+    else:
+        make_thumb(bgs["thumb"], thumb)
+    thumb_out = WORK / ("stats_02_thumb.png" if EPISODE == "02" else "stats_01_thumb.png")
     shutil.copy2(thumb, thumb_out)
     probe = json.loads(run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,width,height,r_frame_rate:format=duration,size",
                             "-of", "json", str(final)]).stdout)

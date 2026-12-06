@@ -1,0 +1,283 @@
+"""2호기 9:16 쇼츠 (30~45초) — FOMC 전 체크 포인트. 롱폼과 같은 배경·팔레트, Qwen3-TTS 소희, 마지막 3초 CTA.
+
+  python -m stats_longform.shorts_02 [--reuse] [--no-vtuber]
+산출: work/stats_02/shorts/stats_02_shorts.mp4 · stats_02_shorts_meta.txt (+ rendered/)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import shutil
+import subprocess
+import sys
+import wave
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from stats_longform import longform_render as lr  # noqa: E402
+from stats_longform.common import PAL, font, tts_text  # noqa: E402
+
+SW, SH, FPS = 1080, 1920, 30
+WORK = ROOT / "work" / "stats_02" / "shorts"
+LONG_BG = ROOT / "work" / "stats_02" / "bg"
+CTA_SEC = 3.0
+SUB_Y, SUB_LINE, SUB_SIZE = 1565, 12, 78
+CARD = (50, 520, 1030, 880)
+
+# (읽을 문장, 카드) — 카드: (칩, 큰 글자, 부제). 숫자는 episodes_02 의 확인된 수치뿐.
+BEATS = [
+    ("FOMC 결과 전에, 세 가지만 보세요.", ("미리 보기", "체크 3가지", "12월 FOMC · 기준일 2026-12-06")),
+    ("하나. 12월 9일 오후 2시, 미국 동부 시간에 결정과 새 점도표가 같이 나와요.", ("체크 1", "12/9(수) 오후 2:00", "결정 + 새 점도표 동시 발표 (미 동부)")),
+    ("한국 시간으로는 12월 10일 새벽 4시예요.", ("체크 1", "12/10(목) 새벽 4:00", "한국 시간")),
+    ("둘. 지금 금리는 3.75퍼센트에서 4.00퍼센트예요.", ("체크 2", "3.75~4.00%", "현재 정책금리 목표 범위")),
+    ("10월 표결은 10 대 2, 두 명은 인상을 원했어요.", ("체크 2", "표결 10-2", "12월에도 의견이 갈리는지")),
+    ("셋. 9월 점도표 중간값은 2027년 말 4.1퍼센트예요.", ("체크 3", "4.1%", "9월 점도표 · 2027년 말 중간값")),
+    ("이번에 바뀌는지, 2027년 값을 보세요.", ("체크 3", "4.1% → ?", "12월 점도표에서 달라지는지")),
+    ("투자 권유가 아닌 정보 제공이고, 책임은 본인에게 있어요.", ("안내", "투자 권유 아님", "정보 제공 · 책임은 본인 · 기준일 2026-12-06")),
+    ("자세한 건 풀영상에서 풀어 드릴게요.", ("출처", "연준 · FRED", "federalreserve.gov · 기준일 2026-12-06")),
+]
+HOOK = ["FOMC 전", "체크 3가지"]
+CTA = "풀영상은 관련 동영상 👇"
+TITLE = "FOMC 전 체크 포인트 3가지 | 12월 9일 결정·점도표 (2026.12.06 기준)"
+
+
+def log(m): lr.log(m)
+
+
+def ease(x): x = min(max(x, 0.0), 1.0); return 1 - (1 - x) ** 3
+
+
+def back(x):
+    x = min(max(x, 0.0), 1.0); c1 = 1.7
+    return 1 + (c1 + 1) * (x - 1) ** 3 + c1 * (x - 1) ** 2
+
+
+def vbg(path: Path) -> Image.Image:
+    im = Image.open(path).convert("RGB")
+    w, h = im.size
+    cw = int(h * SW / SH)
+    im = im.crop(((w - cw) // 2, 0, (w - cw) // 2 + cw, h)).resize((SW, SH), Image.LANCZOS).filter(ImageFilter.GaussianBlur(5))
+    a = np.asarray(im).astype(np.float32) * 0.62 + np.array(PAL["navy"], np.float32) * 0.38
+    yy = np.linspace(0, 1, SH)[:, None, None]
+    a *= 1 - 0.55 * np.clip((0.27 - yy) / 0.27, 0, 1) - 0.6 * np.clip((yy - 0.74) / 0.26, 0, 1)
+    return Image.fromarray(a.clip(0, 255).astype(np.uint8))
+
+
+def fit(text, size, weight, maxw):
+    while size > 30 and font(size, weight).getlength(text) > maxw:
+        size -= 4
+    return font(size, weight)
+
+
+def top_layer(p: float) -> Image.Image:
+    im = Image.new("RGBA", (SW, SH), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    a = int(255 * min(1, p * 2))
+    d.rectangle((60, 92, 68, 132), fill=(*PAL["gold"], a))
+    d.text((84, 112), "숫자로 읽는 세상", font=font(38, "bold"), fill=(*PAL["gold"], a), anchor="lm", stroke_width=2, stroke_fill=(0, 0, 0, a))
+    src = "출처 · 연준·FRED"
+    fb = font(32, "bold")
+    tw = d.textlength(src, font=fb)
+    d.rounded_rectangle((SW - 60 - tw - 44, 86, SW - 60, 138), radius=26, fill=(*PAL["navy2"], int(a * .92)), outline=(*PAL["gold"], a), width=3)
+    d.text((SW - 60 - 22 - tw, 112), src, font=fb, fill=(*PAL["white"], a), anchor="lm")
+    for i, line in enumerate(HOOK):
+        q = back((p - 0.1 - 0.25 * i) / 0.6)
+        if q <= 0:
+            continue
+        f = fit(line, int(120 * (0.55 + 0.45 * min(q, 1.1))), "black", SW - 100)
+        col = PAL["gold"] if i else PAL["white"]
+        d.text((SW / 2, 255 + 140 * i), line, font=f, fill=(*col, int(255 * min(1, q * 1.5))), anchor="mm", stroke_width=9, stroke_fill=(0, 0, 0, int(255 * min(1, q * 1.5))))
+    return im
+
+
+_CARD: dict = {}
+
+
+def card_layer(card, t: float) -> Image.Image:
+    """t = 카드 등장 후 경과 초. 팝인 후 정지."""
+    a = ease(t / 0.3)
+    s = 0.92 + 0.08 * min(back(t / 0.45), 1.05)
+    key = card
+    if key not in _CARD:
+        chip, big, sub = card
+        im = Image.new("RGBA", (SW, SH), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        x0, y0, x1, y1 = CARD
+        d.rounded_rectangle(CARD, 36, fill=(*PAL["panel"], 232))
+        d.rectangle((x0 + 20, y0, x1 - 20, y0 + 10), fill=(*PAL["gold"], 255))
+        d.text(((x0 + x1) / 2, y0 + 68), chip, font=font(46, "bold"), fill=(*PAL["gold2"], 255), anchor="mm")
+        d.text(((x0 + x1) / 2, (y0 + y1) / 2 + 12), big, font=fit(big, 124, "black", x1 - x0 - 70), fill=(*PAL["gold"], 255), anchor="mm", stroke_width=3, stroke_fill=(5, 10, 25, 255))
+        d.text(((x0 + x1) / 2, y1 - 62), sub, font=fit(sub, 40, "bold", x1 - x0 - 70), fill=(*PAL["white"], 255), anchor="mm")
+        _CARD[key] = im
+    im = _CARD[key]
+    cx, cy = (CARD[0] + CARD[2]) / 2, (CARD[1] + CARD[3]) / 2
+    if s != 1.0:
+        w, h = int(SW * s), int(SH * s)
+        sc = im.resize((w, h), Image.BILINEAR)
+        out = Image.new("RGBA", (SW, SH), (0, 0, 0, 0))
+        out.alpha_composite(sc, (int(cx - cx * s), int(cy - cy * s)))
+        im = out
+    if a < 1:
+        im = im.copy()
+        im.putalpha(im.getchannel("A").point(lambda v: int(v * a)))
+    return im
+
+
+_SUB: dict = {}
+
+
+def sub_layer(line: str) -> Image.Image:
+    if line not in _SUB:
+        im = Image.new("RGBA", (SW, SH), (0, 0, 0, 0))
+        ImageDraw.Draw(im).text((SW / 2, SUB_Y), line, font=font(SUB_SIZE, "bold"), fill=(255, 255, 255, 255), anchor="mm", stroke_width=8, stroke_fill=(0, 0, 0, 255))
+        _SUB[line] = im
+    return _SUB[line]
+
+
+def cta_layer(t: float) -> Image.Image:
+    from stats_longform.shorts_render import cta_layer as cl  # 같은 규칙(흰 알약+👇)
+    return cl(CTA, t)
+
+
+# ---------------------------------------------------------------- 음성
+def make_voice(reuse: bool) -> dict:
+    from ai_gateway.audio_mastering import master_announcer_voice
+    WORK.mkdir(parents=True, exist_ok=True)
+    lr.WORK = WORK
+    lr.EPISODE = "02"
+    vd = WORK / "voice"
+    vd.mkdir(exist_ok=True)
+    items = [{"text": lr._speak(t), "out": str(vd / f"b{i:02d}.wav")} for i, (t, _) in enumerate(BEATS)]
+    if not (reuse and all(Path(i["out"]).exists() for i in items)):
+        lr._tts_batch(items, "qwen")
+    rate, gap, lead = 48000, 0.28, 0.2
+    sil = lambda s: b"\x00\x00" * int(rate * s)  # noqa: E731
+    frames, t, cues = [sil(lead)], lead, []
+    for i, (text, card) in enumerate(BEATS):
+        src, pcm = vd / f"b{i:02d}.wav", vd / f"b{i:02d}_48k.wav"
+        lr.ff(["-i", str(src), "-af", "silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.03,areverse,"
+               "silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.05,areverse,atempo=1.08",
+               "-ar", str(rate), "-ac", "1", "-sample_fmt", "s16", str(pcm)])
+        with wave.open(str(pcm)) as w:
+            data = w.readframes(w.getnframes())
+        dur = len(data) / 2 / rate
+        cues.append({"text": text, "card": card, "start": t, "end": t + dur})
+        frames += [data, sil(gap)]
+        t += dur + gap
+    t_end = t
+    total = max(t_end + 0.4, 30.5)      # 마지막 3초 = CTA (마지막 말 "풀영상에서…" 과 겹쳐 시작)
+    frames.append(sil(total - t_end))
+    raw = WORK / "narration_raw.wav"
+    with wave.open(str(raw), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
+        w.writeframes(b"".join(frames))
+    mastered = WORK / "narration.wav"
+    master_announcer_voice(raw, mastered)
+    return {"cues": cues, "total": round(total * FPS) / FPS, "narration": mastered}
+
+
+def chunk_subs(cues):
+    subs = []
+    for c in cues:
+        lines = lr.cue_lines(c["text"], SUB_LINE)
+        tot = sum(len(x.replace(" ", "")) for x in lines) or 1
+        t = c["start"]
+        span = c["end"] - c["start"] + 0.15
+        for ln in lines:
+            d = span * len(ln.replace(" ", "")) / tot
+            subs.append((ln, t, t + d))
+            t += d
+    for k in range(len(subs) - 1):
+        if subs[k][2] > subs[k + 1][1]:
+            subs[k] = (subs[k][0], subs[k][1], subs[k + 1][1])
+    return subs
+
+
+def render(v: dict, bg: Image.Image, out_silent: Path) -> None:
+    total, cues, subs = v["total"], v["cues"], chunk_subs(v["cues"])
+    n = int(round(total * FPS))
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{SW}x{SH}", "-r", str(FPS), "-i", "-",
+           "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", str(out_silent)]
+    pr = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    cta_start = total - CTA_SEC
+    for i in range(n):
+        T = i / FPS
+        z = 1.0 + 0.05 * T / total
+        hw, hh = SW / (2 * z), SH / (2 * z)
+        fr = bg.transform((SW, SH), Image.AFFINE, (1 / z, 0, SW / 2 - hw, 0, 1 / z, SH / 2 - hh), resample=Image.BILINEAR).convert("RGBA")
+        fr.alpha_composite(top_layer(min(T / 1.2, 1.0)))
+        cur = None
+        for c in cues:
+            if T >= c["start"] - 0.05:
+                cur = c
+        if cur is not None and T < cta_start + 1.0:
+            # 같은 카드가 이어지면 첫 등장 시각 기준으로 팝(재팝 없음)
+            first = next(c for c in cues if c["card"] == cur["card"])
+            fr.alpha_composite(card_layer(cur["card"], T - first["start"] + 0.05))
+        if T < cta_start:
+            for ln, s, e in subs:
+                if s <= T < e:
+                    fr.alpha_composite(sub_layer(ln))
+                    break
+        else:
+            fr.alpha_composite(cta_layer(T - cta_start))
+        pr.stdin.write(np.asarray(fr.convert("RGB")).tobytes())
+    pr.stdin.close()
+    pr.wait()
+    (WORK / "subs.json").write_text(json.dumps([{"t": s, "e": e, "text": ln} for ln, s, e in subs], ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def srt(subs, path: Path):
+    def ts(x):
+        ms = int(round(x * 1000)); return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
+    path.write_text("".join(f"{i + 1}\n{ts(s)} --> {ts(e)}\n{ln}\n\n" for i, (ln, s, e) in enumerate(subs)), encoding="utf-8")
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--reuse", action="store_true")
+    ap.add_argument("--no-vtuber", action="store_true")
+    a = ap.parse_args(argv)
+    WORK.mkdir(parents=True, exist_ok=True)
+    v = make_voice(a.reuse)
+    log(f"음성 {v['total']:.1f}초")
+    bg = vbg(LONG_BG / "ch1_a.png")
+    sil = WORK / "silent.mp4"
+    render(v, bg, sil)
+    mixed = WORK / "audio.m4a"
+    lr.ff(["-i", str(v["narration"]), "-stream_loop", "-1", "-i", str(lr.BGM), "-filter_complex",
+           f"[1:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=0.09,afade=t=in:d=1,afade=t=out:st={v['total'] - 2:.2f}:d=2,atrim=0:{v['total']:.2f}[b];"
+           f"[0:a]aformat=sample_rates=48000:channel_layouts=stereo[n];[n][b]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11[a]",
+           "-map", "[a]", "-t", f"{v['total']:.2f}", "-c:a", "aac", "-b:a", "192k", str(mixed)])
+    final = WORK / "stats_02_shorts.mp4"
+    lr.ff(["-i", str(sil), "-i", str(mixed), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "copy", "-movflags", "+faststart", "-shortest", str(final)])
+    if not a.no_vtuber:
+        from vtuber_overlay import overlay_in_place
+        log("버튜버: " + str(overlay_in_place(final, Path(v["narration"]), "shorts")))
+    srt(chunk_subs(v["cues"]), WORK / "stats_02_shorts.srt")
+    meta = WORK / "stats_02_shorts_meta.txt"
+    meta.write_text(
+        f"[제목]\n{TITLE}\n\n[설명]\n12월 FOMC 결과가 나오기 전에 볼 체크 포인트 3가지.\n"
+        "1) 12/9(수) 오후 2:00(미 동부) 결정과 새 점도표가 같이 발표 — 한국 시간 12/10(목) 새벽 4:00\n"
+        "2) 현재 정책금리 3.75~4.00%. 9월 인상(12-0), 10월 동결(10-2, 2명은 인상 희망)\n"
+        "3) 9월 점도표 중간값 2026말 4.1%·2027말 4.1%·2028말 3.9% — 12월에 바뀌는지, 특히 2027년 값\n\n"
+        "풀영상은 관련 동영상에서 보세요.\n\n"
+        "※ 투자 권유가 아닌 정보 제공이며 책임은 본인에게 있습니다.\n"
+        "출처: 연준 FOMC 캘린더 https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm / "
+        "9월 결정 https://www.federalreserve.gov/newsevents/pressreleases/monetary20260916a.htm / "
+        "10월 결정 https://www.federalreserve.gov/newsevents/pressreleases/monetary20261028a.htm / "
+        "9월 점도표 https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20260916.htm · FRED https://fred.stlouisfed.org/series/FEDTARMD\n"
+        "기준일: 2026-12-06\n\n[고정댓글]\n출처·기준일(2026-12-06): 연준 공식 페이지, FRED. 투자 권유가 아닌 정보 제공이며 책임은 본인에게 있습니다.\n\n"
+        "[해시태그]\n#FOMC #기준금리 #점도표 #숫자로읽는세상 #shorts\n", encoding="utf-8")
+    rep = lr.publish([final, meta, WORK / "stats_02_shorts.srt"], upload=False)
+    log(f"완료 {final} {v['total']:.1f}초 {rep}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

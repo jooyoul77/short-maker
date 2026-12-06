@@ -91,14 +91,17 @@ def _panel(c: Canvas, spec: dict):
     c.rect(120, 90, 14, H - 180, GOLD, alpha=1.0, r=7)
     c.text(190, 165, spec.get("title", ""), size=40, ha="left", bold=True)
     if spec.get("source"):
-        c.text(W - 190, H - 135, "출처 " + spec["source"], size=20, color=DIM, ha="right")
+        if spec.get("right_pad"):      # 우측 하단 캐릭터 오버레이를 피해 출처를 왼쪽에 (2호기~)
+            c.text(190, H - 135, "출처 " + spec["source"], size=20, color=DIM, ha="left")
+        else:
+            c.text(W - 190, H - 135, "출처 " + spec["source"], size=20, color=DIM, ha="right")
 
 
 def draw_bars(c: Canvas, spec: dict, p: float):
     items = spec["items"]
     n = len(items)
     vmax = max(i["value"] for i in items) * 1.12
-    x0, x1, base, top = 260, W - 260, H - 290, 300
+    x0, x1, base, top = 260, W - 260 - spec.get("right_pad", 0), H - 290, 300
     slot = (x1 - x0) / n
     bw = min(230, slot * 0.55)
     fmt = spec.get("fmt", "{:.1f}")
@@ -149,7 +152,7 @@ def draw_gauge(c: Canvas, spec: dict, p: float):
 
 def draw_line(c: Canvas, spec: dict, p: float):
     pts = spec["points"]            # [{"x": "2020", "y": 1.2}, ...]
-    x0, x1, base, top = 280, W - 280, H - 290, 320
+    x0, x1, base, top = 280, W - 280 - spec.get("right_pad", 0), H - 290, 320
     ys = [q["y"] for q in pts]
     lo, hi = min(ys + [0]), max(ys) * 1.15
     xy = [(x0 + (x1 - x0) * i / (len(pts) - 1), base - (base - top) * (q["y"] - lo) / (hi - lo)) for i, q in enumerate(pts)]
