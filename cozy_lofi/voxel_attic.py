@@ -301,15 +301,17 @@ def draw_sky_events(reg: np.ndarray, sk: np.ndarray, bx0: int, by0: int, nt: flo
         dx, dy = sgn * np.cos(ang), np.sin(ang)
         hu = u ** 0.8
         hx, hy = x0 + dx * L * hu, y0 + dy * L * hu
-        al = float(np.sin(np.pi * u) ** 0.7)
-        tail = L * 0.45
+        # 원근 페이드아웃: 지평선 쪽(아래)으로 갈수록 작아지고 아득하게 사라진다
+        persp = 1.0 - 0.8 * u
+        al = float(smooth(0, 0.1, u) * (1.0 - u) ** 1.3)
+        tail = L * 0.45 * persp
         for k in range(14):
             a0, a1 = k / 14, (k + 1) / 14
             p0 = (hx - dx * tail * a0 - bx0, hy - dy * tail * a0 - by0)
             p1 = (hx - dx * tail * a1 - bx0, hy - dy * tail * a1 - by0)
             cv2.line(lay, (int(p0[0] * 8), int(p0[1] * 8)), (int(p1[0] * 8), int(p1[1] * 8)),
-                     al * (1 - a0) ** 1.6, max(1, int(round(1.6 * (1 - a0) + 0.6))), cv2.LINE_AA, 3)
-        cv2.circle(lay, (int((hx - bx0) * 8), int((hy - by0) * 8)), int(1.6 * 8), al, -1, cv2.LINE_AA, 3)
+                     al * (1 - a0) ** 1.6, max(1, int(round((1.6 * (1 - a0) + 0.6) * persp))), cv2.LINE_AA, 3)
+        cv2.circle(lay, (int((hx - bx0) * 8), int((hy - by0) * 8)), int(max(0.5, 1.6 * persp) * 8), al, -1, cv2.LINE_AA, 3)
     lay = cv2.GaussianBlur(lay, (0, 0), 1.3)
     # 산타 썰매 (복셀 블록 실루엣, 은은하게)
     sl = np.zeros((h, w), np.float32)
@@ -317,10 +319,12 @@ def draw_sky_events(reg: np.ndarray, sk: np.ndarray, bx0: int, by0: int, nt: flo
         u = (nt - st) / ev["santa_dur"]
         if not 0 <= u <= 1:
             continue
-        al = float(smooth(0, 0.12, u) * smooth(1, 0.88, u)) * 0.55
+        # 원근 페이드아웃: 가로지르며 지평선(아래) 쪽으로 점점 작아지고 흐려진다
+        al = float(smooth(0, 0.12, u) * (1.0 - smooth(0.35, 1.0, u))) * 0.55
+        persp = 1.0 - 0.75 * smooth(0.0, 1.0, u)
         cx = (x_lo - 40 * SX) + (x_hi - x_lo + 80 * SX) * u
-        cy = (205 - 18 * np.sin(u * np.pi)) * SY + 3 * np.sin(u * 26)
-        b = 4.0 * SX  # 복셀 한 칸
+        cy = (205 - 18 * np.sin(u * np.pi * 0.6) + 45 * u * u) * SY + 3 * persp * np.sin(u * 26)
+        b = 4.0 * SX * persp  # 복셀 한 칸(멀어질수록 작아짐)
         # (dx칸, dy칸, 가로칸, 세로칸) — 오른쪽으로 진행: 루돌프 2마리 + 줄 + 썰매 + 산타
         blocks = [(-14, 0, 3, 1), (-14, -1, 1, 1), (-13, 1, 1, 1), (-11, 1, 1, 1),   # 루돌프 앞
                   (-9, 0, 3, 1), (-9, -1, 1, 1), (-8, 1, 1, 1), (-6, 1, 1, 1),       # 루돌프 뒤
