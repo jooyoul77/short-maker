@@ -49,7 +49,8 @@ STILL_SUFFIX = ("product only, no people, no hands, empty scene, photorealistic 
                 "no text, no letters, no words, no logo")
 SUB_STYLE = {"size": 96, "margin_v": 640, "outline": 8, "shadow": 3}      # 큼직한 중앙 강조 자막 (y≈1100~1280)
 SUB_MAX_CHARS = 10                                                       # 96px → 화면 폭 기준 한 줄 10자
-HOOK_STYLE = {"size": 112, "y": 300}                                     # BRAND §3: 위쪽 15.6%, 노란 굵은 글자
+RECENT_GUARD = 4                                                         # 같은 사진은 앞 4컷 안에 다시 쓰지 않음 (#87)
+HOOK_STYLE = {"size": 112, "y": 300}                                   # BRAND §3: 위쪽 15.6%, 노란 굵은 글자
 
 
 def log(msg: str) -> None:
@@ -200,13 +201,17 @@ def make_voice(order: dict, work: Path, reuse: bool = False) -> dict:
         info.update(json.loads(meta.read_text(encoding="utf-8")))
         info["reused"] = True
     else:
+        from studio.pipeline.number_ko import normalize_tts_text
+        tts_text = normalize_tts_text(order["narration"])      # 작업 지시서 #87: 가격·수량 한글 읽기 + 단위 띄어쓰기
+        if tts_text != order["narration"]:
+            log(f"TTS 숫자 변환: {order['narration']} → {tts_text}")
         log("Qwen3-TTS(소희) 내레이션 합성")
-        r = speak(order["narration"], str(raw), speaker=order.get("speaker") or "Sohee",
+        r = speak(tts_text, str(raw), speaker=order.get("speaker") or "Sohee",
                   instruct=order.get("tts_instruct") or "밝고 또렷한 홈쇼핑 아나운서 톤, 조금 빠르게")
         res = r.get("result") or {}
         if not r.get("ok"):
             raise RuntimeError(f"TTS 실패: {res.get('error') or r.get('error')}")
-        info.update({"engine": r.get("model"), "speaker": res.get("speaker"),
+        info.update({"tts_text": tts_text, "engine": r.get("model"), "speaker": res.get("speaker"),
                      "fallback": r.get("fallback_from") or (r.get("model") != "qwen3_tts" or None)})
         meta.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
     # 말 앞뒤 무음 정리 + 쇼츠 템포(atempo) — 소희 기본 속도가 느리면 tempo 로 당긴다
@@ -235,7 +240,9 @@ def assign_shots(cuts: list[float], sent_spans: list[tuple[float, float, str]], 
     plan = order.get("shot_plan") or []
     ids_all = list(vis)
     cycle = list(rh["motion"]["cycle"]) or ["zoom_in"]
-    shots, t, prev, used = [], 0.0, None, {}
+    shots, t, prev = [], 0.0, None
+    count: dict[str, int] = {}      # 작업 지시서 #87: 영상 전체 사진별 사용 횟수
+    last: dict[str, int] = {}       # 마지막으로 쓴 컷 번호
     from studio.pipeline.external_clips import ClipCursor
     cursor = ClipCursor()
     for k, d in enumerate(cuts):
@@ -244,12 +251,17 @@ def assign_shots(cuts: list[float], sent_spans: list[tuple[float, float, str]], 
         text = sent_spans[si][2] if sent_spans else ""
         cands = next(([v for v in p.get("visuals", []) if v in vis] for p in plan
                       if p.get("match") and str(p["match"]) in text), []) or ids_all
-        n = used.get(si, 0)
-        vid = cands[n % len(cands)]
-        if vid == prev and len(ids_all) > 1:
-            alt = [c for c in cands if c != prev] or [c for c in ids_all if c != prev]
-            vid = alt[n % len(alt)]
-        used[si] = n + 1
+        recent = {v for v, i in last.items() if k - i < RECENT_GUARD}
+        order_key = sorted(cands, key=lambda v: (count.get(v, 0), last.get(v, -99)))
+        vid = next((v for v in order_key if v not in recent), None)
+        if vid is None:      # 후보가 전부 최근에 쓰였으면 전체 사진 중 안 쓴·덜 쓴 사진으로 넓힌다
+            wide = sorted((v for v in ids_all if v not in recent), key=lambda v: (count.get(v, 0), last.get(v, -99)))
+            vid = wide[0] if wide else order_key[0]
+        if vid == prev and len(ids_all) > 1:                  # 연속 같은 사진은 절대 금지
+            alt = [v for v in order_key if v != prev] or [v for v in ids_all if v != prev]
+            vid = alt[0]
+        count[vid] = count.get(vid, 0) + 1
+        last[vid] = k
         if vis[vid]["source"] == "external_clip":      # 외부 클립: 카메라 움직임 없이 클립 구간을 그대로
             v = vis[vid]
             a, b = cursor.take(vid, d, float(v["clip"]["duration"]), float(v.get("skip_head", 0.0)))
@@ -269,6 +281,23 @@ def assign_shots(cuts: list[float], sent_spans: list[tuple[float, float, str]], 
                       "source": vis[vid]["source"], "move": move, "kb": kb, "sentence": si + 1})
         prev, t = vid, t + d
     return shots
+
+
+def _photo_stats(shots: list[dict]) -> dict:
+    """작업 지시서 #87 검수용: 사진 id별 사용 컷 수·최대 재사용·같은 사진이 다시 나온 최소 간격(컷)."""
+    usage: dict[str, int] = {}
+    last: dict[str, int] = {}
+    gap = None
+    for s in shots:
+        v = str(s["visual"])
+        if v == "compare":
+            continue
+        usage[v] = usage.get(v, 0) + 1
+        if v in last:
+            g = s["i"] - last[v]
+            gap = g if gap is None else min(gap, g)
+        last[v] = s["i"]
+    return {"photo_usage": usage, "photo_max_reuse": max(usage.values(), default=0), "photo_min_gap_cuts": gap}
 
 
 # ===================================================================== 4) 자막 (kinetic_subs)
@@ -659,6 +688,10 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
                         "file": str(Path(v["path"]).relative_to(ROOT)), **({"origin": v["origin"]} if v.get("origin") else {}),
                         **({"model": v["model"], "prompt": v["prompt"]} if v.get("model") else {})} for v in vis.values()]},
         "shots": shots,
+        **_photo_stats(shots),
+        "tts_text": voice.get("tts_text") or order["narration"],
+        "youtube_uploaded": False,
+        **({"images": order["images"]} if order.get("images") else {}),
         "audio": {"tts": {k: voice.get(k) for k in ("engine", "speaker", "fallback", "tempo", "seconds")},
                   "mastering": voice["mastering"], "narration_loudness": voice["loudness"],
                   "final_loudness": measure_loudness(final),

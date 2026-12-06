@@ -13,12 +13,12 @@
   "script": [
     "가습기 물통 안쪽 닦을 때마다 손 안 들어가서 답답했죠?",
     "뚜껑 열면 손이 통째로 들어가는 통세척 구조예요.",
-    "3.5리터 대용량이라 하루 종일 물 채울 일이 거의 없어요.",
+    "삼 점 오 리터 대용량이라 하루 종일 물 채울 일이 거의 없어요.",
     "은은한 무드등에 소리도 조용해서 자기 전에 켜두기 좋아요.",
     "단, 물을 가득 채우면 꽤 무거워서 한 번에 들 땐 조심하세요.",
-    "정가 36,900원이 지금 23,800원이에요. 설명란과 고정댓글에 있어요."
+    "정가 삼만 육천구백 원이 지금 이만 삼천팔백 원이에요. 설명란과 고정댓글에 있어요."
   ],
-  "narration": "가습기 물통 안쪽 닦을 때마다 손 안 들어가서 답답했죠? 뚜껑 열면 손이 통째로 들어가는 통세척 구조예요. 3.5리터 대용량이라 하루 종일 물 채울 일이 거의 없어요. 은은한 무드등에 소리도 조용해서 자기 전에 켜두기 좋아요. 단, 물을 가득 채우면 꽤 무거워서 한 번에 들 땐 조심하세요. 정가 36,900원이 지금 23,800원이에요. 설명란과 고정댓글에 있어요.",
+  "narration": "가습기 물통 안쪽 닦을 때마다 손 안 들어가서 답답했죠? 뚜껑 열면 손이 통째로 들어가는 통세척 구조예요. 삼 점 오 리터 대용량이라 하루 종일 물 채울 일이 거의 없어요. 은은한 무드등에 소리도 조용해서 자기 전에 켜두기 좋아요. 단, 물을 가득 채우면 꽤 무거워서 한 번에 들 땐 조심하세요. 정가 삼만 육천구백 원이 지금 이만 삼천팔백 원이에요. 설명란과 고정댓글에 있어요.",
   "speaker": "Sohee",
   "tts_instruct": "밝고 또렷한 홈쇼핑 아나운서 톤, 리듬감 있게 조금 빠르게",
   "voice_tempo": 1.1,
@@ -32,106 +32,52 @@
       ]
     },
     {
-      "path": "G:/내 드라이브/shorts-queue/dp_g50uh_3.jpg",
-      "scenes": [
-        "before_scale"
-      ]
-    },
-    {
       "path": "G:/내 드라이브/shorts-queue/dp_g50uh_2.jpg",
-      "scenes": [
-        "after",
-        "after_tank"
-      ]
-    },
-    {
-      "path": "G:/내 드라이브/shorts-queue/dp_g50uh_1.jpg",
       "scenes": [
         "after"
       ]
     },
     {
+      "path": "G:/내 드라이브/shorts-queue/dp_g50uh_5.jpg",
+      "scenes": [
+        "photo_full"
+      ]
+    },
+    {
+      "path": "G:/내 드라이브/shorts-queue/dp_g50uh_3.jpg",
+      "scenes": [
+        "photo_mist"
+      ]
+    },
+    {
+      "path": "G:/내 드라이브/shorts-queue/dp_g50uh_7.jpg",
+      "scenes": [
+        "photo_mist_wide"
+      ]
+    },
+    {
+      "path": "G:/내 드라이브/shorts-queue/dp_g50uh_6.jpg",
+      "scenes": [
+        "photo_mist_close"
+      ]
+    },
+    {
       "path": "G:/내 드라이브/shorts-queue/dp_g50uh_4.jpg",
       "scenes": [
-        "after_light"
+        "photo_light"
       ]
-    }
-  ],
-  "stills": [
-    {
-      "id": "before",
-      "prompt": "white ultrasonic humidifier, compact cylindrical body with a small warm night-light glow, water tank turned upside down on a bathroom sink, very narrow small opening, white limescale stains inside, no people, no hands, no text, no letters, no logo, 50mm lens, f/8, clean product photo, soft natural light, vertical",
-      "focus": [
-        [
-          0.5,
-          0.55
-        ],
-        [
-          0.5,
-          0.45
-        ]
-      ],
-      "seed": 8401
     },
     {
-      "id": "before_scale",
-      "prompt": "close up of the inside of a narrow-mouth humidifier water tank, white chalky limescale and pink slime film on the wall, no people, no hands, no text, no letters, no logo, 50mm lens, f/8, clean product photo, soft natural light, vertical",
-      "focus": [
-        [
-          0.5,
-          0.6
-        ],
-        [
-          0.5,
-          0.4
-        ]
-      ],
-      "seed": 8402
+      "path": "G:/내 드라이브/shorts-queue/dp_g50uh_8.jpg",
+      "scenes": [
+        "photo_wash"
+      ]
     },
     {
-      "id": "after",
-      "prompt": "white ultrasonic humidifier, compact cylindrical body with a small warm night-light glow, wide open top lid, large wide opening, spotless clean transparent water tank filled with clear water, on a wooden bedside table, no people, no hands, no text, no letters, no logo, 50mm lens, f/8, clean product photo, soft natural light, vertical",
-      "focus": [
-        [
-          0.5,
-          0.5
-        ],
-        [
-          0.5,
-          0.42
-        ]
-      ],
-      "seed": 8403
-    },
-    {
-      "id": "after_light",
-      "prompt": "white ultrasonic humidifier, compact cylindrical body with a small warm night-light glow, gentle warm mood light glowing softly in a dim bedroom, quiet mist rising, bedside table, no people, no hands, no text, no letters, no logo, 50mm lens, f/8, clean product photo, soft natural light, vertical",
-      "focus": [
-        [
-          0.5,
-          0.55
-        ],
-        [
-          0.5,
-          0.4
-        ]
-      ],
-      "seed": 8404
-    },
-    {
-      "id": "after_tank",
-      "prompt": "large 3.5 liter clear water tank of a humidifier completely full of clean water, wide mouth, sitting on a kitchen counter, no people, no hands, no text, no letters, no logo, 50mm lens, f/8, clean product photo, soft natural light, vertical",
-      "focus": [
-        [
-          0.5,
-          0.5
-        ],
-        [
-          0.5,
-          0.6
-        ]
-      ],
-      "seed": 8405
+      "path": "G:/내 드라이브/shorts-queue/dp_g50uh_9.jpg",
+      "scenes": [
+        "photo_switch"
+      ]
     }
   ],
   "shot_plan": [
@@ -139,51 +85,57 @@
       "match": "가습기 물통",
       "visuals": [
         "before",
-        "before_scale"
+        "photo_mist_close",
+        "photo_full"
       ]
     },
     {
       "match": "뚜껑",
       "visuals": [
-        "before",
         "after",
-        "after_tank"
+        "photo_wash",
+        "photo_full"
       ]
     },
     {
-      "match": "3.5리터",
+      "match": "리터 대용량",
       "visuals": [
-        "after_tank",
-        "after"
+        "photo_full",
+        "photo_mist",
+        "photo_mist_wide"
       ]
     },
     {
       "match": "은은한",
       "visuals": [
-        "after_light",
-        "after"
+        "photo_light",
+        "photo_switch",
+        "photo_mist"
       ]
     },
     {
       "match": "단, 물을",
       "visuals": [
-        "after_tank",
+        "after",
+        "photo_wash",
         "before"
       ]
     },
     {
       "match": "정가",
       "visuals": [
-        "after",
-        "after_light"
+        "photo_full",
+        "photo_mist",
+        "photo_light"
       ]
     }
   ],
   "cover_visual": "after",
-  "task": "작업 지시서 #86",
+  "task": "작업 지시서 #87",
   "badges": {
     "before": "물통 분리 전",
     "after": "통째로 분리 통세척",
     "spec": "3.5L · 23,800원"
-  }
+  },
+  "images": "실사진 9장 (dp_g50uh_1~9.jpg, 듀플렉스 공식 스토어 5941630587)"
 }
