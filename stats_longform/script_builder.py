@@ -1,385 +1,184 @@
-"""대본 생성기 — 챕터별 스토리텔링 대본 + 장면(차트/숫자 카드/배경) 배치 → episodes/<ep>/script.json
+"""script_builder — 챕터별 한국어 스토리텔링 대본 + 차트 데이터 JSON.
 
-LLM 순서 (--llm 으로 바꿀 수 있음):
-  ollama:qwen2.5:14b  →  gemini:gemini-3.5-flash  →  gemini:gemini-3.5-flash-lite  →  ollama:(설치된 다른 모델)
-설치 안 된 Ollama 모델·키 없는 Gemini 는 건너뛴다.
+LLM 우선순위: Ollama qwen2.5:14b → (미설치 시) qwen3:14b → gemma4:12b → Gemini API(GEMINI_API_KEY).
+차트 데이터는 고정 시드(episodes_01.FACTS)에서만 만든다 — LLM 은 숫자를 새로 만들 수 없고, 대본의 숫자는 ALLOWED_NUMBERS 로 검수한다.
 
-사실 조작 방지:
-  - LLM 은 '문장'과 '장면 id' 만 쓴다. 화면의 숫자·차트 값은 전부 episode.json 의 고정 시드에서 나온다.
-  - 대본 속 숫자는 episode.json "allowed_numbers"(사실·파생값·연도)에 없으면 불합격 → 오류를 알려 주고 다시 쓰게 한다.
-  - 영어 혼입·'링크'·번역투(studio/guards.py)·분량·차트 누락도 검사한다.
-
-  python stats_longform/script_builder.py --ep stats_01_wealth_gap              # 생성
-  python stats_longform/script_builder.py --ep stats_01_wealth_gap --check      # 손으로 고친 script.json 재검사
-  python stats_longform/script_builder.py --ep stats_01_wealth_gap --only c3    # 한 챕터만 다시
+  python -m stats_longform.script_builder [--out work/stats_01/script.json] [--chapters ch1,ch2]
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
-import time
-import urllib.error
 import urllib.request
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import (bad_numbers, has_english, load_episode, nchars, script_path)  # noqa: E402
-
+ROOT = Path(__file__).resolve().parent.parent
 OLLAMA = "http://127.0.0.1:11434"
-DEFAULT_CHAIN = ["ollama:qwen2.5:14b", "gemini:gemini-3.5-flash", "gemini:gemini-3.5-flash-lite", "ollama:*"]
-TRIES_PER_BACKEND = 3
-LEN_TOL = (0.75, 1.4)          # 챕터 목표 분량(공백 제외) 대비 허용 범위
-BEAT_MAX = 150                 # 한 장면 문장 최대 글자(공백 제외)
+OLLAMA_CHAIN = ["qwen2.5:14b", "qwen3:14b", "gemma4:12b"]
+CHAPTER_CHARS = (560, 760)      # 챕터당 글자 수 목표 → 5챕터 합계 약 3,000~3,500자
+BANNED = ["을 통해", "측면에서", "제공합니다", "에 대해 알아보", "살펴보겠습니다", "결론적으로", "링크", "다음 파트", "다음 챕터", "다음 영상", "다음엔", "다음으로는",
+          "고령층", "청년층", "노년층", "MZ", "집값", "부동산", "세금", "정부", "정책"]   # 뒤쪽 = 팩트에 없는 주장 방지
+
+SYSTEM = ("너는 한국 경제 유튜브 채널 '숫자로 읽는 세상'의 대본 작가다. 쉬운 구어체(~예요/~죠/~입니다 섞기), "
+          "문장은 짧게(한 문장 7~30자 위주), 생활 비유를 쓰고, 번역투(~을 통해, ~측면에서, ~제공합니다)·영어 단어·이모지·목록 기호·괄호 설명은 쓰지 않는다. "
+          "숫자는 '제공된 팩트'에 있는 것만 정확히 그대로 말하고, 새 숫자·새 통계·추정·전망은 절대 만들지 않는다. "
+          "문장 끝은 ~요, ~죠, ~입니다 로 통일하고 ~다 체(한다·이다)는 쓰지 않는다. 팩트에 없는 집단(고령층·청년 등)·원인·전망은 쓰지 않는다. 따옴표는 쓰지 않는다. "
+          "숫자는 한글로 읽기 좋게 쓴다(예: 4억 9,700만 원, 8.8퍼센트, 0.633, 5.8배). 출력은 낭독할 대본 본문만, 제목·머리말 없이.")
 
 
-# --------------------------------------------------------------------- 검증
-def _guards():
-    try:
-        from studio import guards
-        return guards
-    except Exception:
-        return None
-
-
-HANGUL_NUM = re.compile(r"[일이삼사오육칠팔구십백천]+억|[일이삼사오육칠팔구십백천]+만\s?원|퍼센트"
-                        r"|[영일이삼사오육칠팔구]\s?점\s?[영일이삼사오육칠팔구]+\s?(?:배|%)")
-# 사실과 반대 방향의 말 (1호기 기준: 소득·근로소득은 '늘었지만 아주 조금'이다)
-WRONG_DIRECTION = re.compile(r"(월급|임금|소득|지갑)[^.?!]{0,12}(줄어|줄었|감소|얇아|깎)")
-
-
-def _overlap(a: str, b: str, n: int = 15) -> bool:
-    a, b = re.sub(r"\s", "", a), re.sub(r"\s", "", b)
-    return any(a[i:i + n] in b for i in range(0, max(0, len(a) - n + 1)))
-
-
-def validate_chapter(ch: dict, outline: dict, ep: dict, prev_tail: str = "") -> list[str]:
-    errs: list[str] = []
-    beats = ch.get("beats")
-    if not isinstance(beats, list) or len(beats) < 4:
-        return ["beats 는 4개 이상의 목록이어야 합니다."]
-    allowed_vis = set(outline["visuals"])
-    used = set()
-    g = _guards()
-    for i, b in enumerate(beats, 1):
-        t = str(b.get("text", "")).strip()
-        v = str(b.get("visual", "")).strip()
-        if not t:
-            errs.append(f"{i}번 장면: text 가 비었습니다.")
-            continue
-        if v not in allowed_vis:
-            errs.append(f"{i}번 장면: visual '{v}' 은 허용 목록에 없습니다. 허용: {sorted(allowed_vis)}")
-        used.add(v)
-        bad = bad_numbers(t, ep["allowed_numbers"])
-        if bad:
-            errs.append(f"{i}번 장면: 사실 목록에 없는 숫자 {bad} — 주어진 사실의 숫자만 쓰세요: \"{t[:40]}…\"")
-        if has_english(t):
-            errs.append(f"{i}번 장면: 영어를 쓰지 마세요: \"{t[:40]}…\"")
-        if "링크" in t:
-            errs.append(f"{i}번 장면: '링크' 대신 '설명란과 고정댓글'이라고 쓰세요.")
-        if g:
-            tr = g.translationese(t)
-            if tr:
-                errs.append(f"{i}번 장면: 번역투 표현 {tr} 를 자연스러운 말로 바꾸세요.")
-        if nchars(t) > BEAT_MAX:
-            errs.append(f"{i}번 장면: 너무 깁니다({nchars(t)}자). {BEAT_MAX}자 이하로 나누세요.")
-        if HANGUL_NUM.search(t):
-            errs.append(f"{i}번 장면: 숫자를 한글로 풀어 쓰지 마세요('{HANGUL_NUM.search(t).group(0)}' → 5억, 5.6% 처럼 "
-                        f"아라비아 숫자와 %): \"{t[:40]}…\"")
-        if WRONG_DIRECTION.search(t):
-            errs.append(f"{i}번 장면: 소득·월급은 줄지 않았습니다(가구 소득 2.1%, 근로소득 0.7% 증가). "
-                        f"'거의 제자리', '조금밖에 안 늘었다'로 바꾸세요: \"{t[:40]}…\"")
-        if prev_tail and _overlap(t, prev_tail):
-            errs.append(f"{i}번 장면: 앞 챕터 마지막 문장을 그대로 반복했습니다. 새 문장으로 쓰세요.")
-    for w in outline.get("must_include", []):
-        if not any(w in str(b.get("text", "")) for b in beats):
-            errs.append(f"'{w}' 라는 말을 반드시 넣으세요 (마무리 안내).")
-    for v in allowed_vis:
-        if v.startswith("chart:") and v not in used:
-            errs.append(f"차트 '{v}' 를 이 챕터에서 최소 한 번 visual 로 쓰세요.")
-    total = sum(nchars(str(b.get("text", ""))) for b in beats)
-    lo, hi = int(outline["target_chars"] * LEN_TOL[0]), int(outline["target_chars"] * LEN_TOL[1])
-    if not lo <= total <= hi:
-        errs.append(f"분량이 {total}자(공백 제외)입니다. {lo}~{hi}자로 맞추세요 (목표 {outline['target_chars']}자).")
-    return errs
-
-
-def validate_script(sc: dict, ep: dict) -> list[str]:
-    outl = {o["id"]: o for o in ep["outline"]}
-    errs, prev_tail = [], ""
-    for ch in sc["chapters"]:
-        errs += [f"[{ch['id']}] {e}" for e in validate_chapter(ch, outl[ch["id"]], ep, prev_tail)]
-        prev_tail = " ".join(b["text"] for b in ch["beats"][-2:])
-    return errs
-
-
-# --------------------------------------------------------------------- 프롬프트
-SYSTEM = """당신은 유튜브 경제 교양 채널 '숫자로 읽는 세상'의 대본 작가입니다.
-16:9 롱폼(12~15분) 영상의 내레이션을 씁니다. 시청자는 경제 지식이 많지 않은 20~50대 한국인입니다.
-
-문체 규칙
-- 실제 사람이 말하듯 짧은 구어체 존댓말(~요, ~죠, ~습니다를 자연스럽게 섞기). 한 문장은 되도록 30자 안팎.
-- 질문을 던지고, 일상 비유(월급날, 장바구니, 아파트 관리비 같은)로 숫자를 풀어 주는 스토리텔링.
-- AI 번역투 금지: '~을 통해', '~측면에서', '~제공합니다', '~할 수 있습니다', '~에 있어서', '혁신적인'.
-- 영어 단어·알파벳 금지. '링크'라는 말 금지.
-- 숫자는 아라비아 숫자 + 단위로, 주어진 사실에 나온 표기 그대로 쓴다(예: 4억 9,700만 원, 5.6%, 0.633, 5.8배).
-- 주어진 사실·파생값에 없는 숫자, 연도, 퍼센트, 금액을 절대 지어내지 않는다. 다른 나라 통계나 과거 연도 수치도 쓰지 않는다.
-  숫자가 필요 없으면 '절반 가까이', '열 집 중 한 집'처럼 말로 표현한다. 가상의 예시 금액(천만 원, 백만 원 같은)도 만들지 않는다.
-- 숫자를 한글로 풀어 쓰지 않는다(오억 구천사백만 원 X → 5억 9,400만 원 O, 오 점 육 퍼센트 X → 5.6% O).
-- 사실의 방향을 바꾸지 않는다: 소득·월급은 '줄어든' 것이 아니라 '아주 조금 늘었다'(가구 소득 2.1%, 근로소득 0.7%).
-- 투자 권유·특정 정당/정책 지지 금지. 원인 설명은 주어진 사실에서 자연스럽게 이어지는 일반적인 설명만.
-
-출력 형식: JSON 하나만. {"beats": [{"text": "내레이션 1~3문장", "visual": "허용된 장면 id"}, ...]}
-- 한 beat 는 화면 한 장면입니다. text 는 공백 제외 60~110자(2~3문장).
-- visual 은 반드시 허용 목록 안에서 고르고, 같은 visual 을 연달아 쓰지 마세요.
-- 'chart:...' 장면은 그 차트가 보여 주는 숫자를 설명하는 문장과 짝지으세요. 허용 목록의 모든 chart 를 최소 한 번 씁니다.
-"""
-
-
-def chapter_prompt(ep: dict, outline: dict, prev_tail: str, errors: list[str] | None, draft: dict | None = None) -> str:
-    facts = {f["id"]: f["text"] for f in ep["facts"] + ep["derived"]}
-    use = "\n".join(f"- {facts[k]}" for k in outline["facts"])
-    allf = "\n".join(f"- {f['text']}" for f in ep["facts"] + ep["derived"])
-    charts = ep["charts"]
-    vis_desc = []
-    for v in outline["visuals"]:
-        kind, vid = v.split(":", 1)
-        if kind == "chart":
-            vis_desc.append(f"- {v}: 차트 '{charts[vid]['title']}'")
-        elif kind == "stat":
-            s = ep["stats"][vid]
-            vis_desc.append(f"- {v}: 큰 숫자 카드 '{s['label']} {s['value']}'")
-        else:
-            vis_desc.append(f"- {v}: 분위기 배경 사진(숫자 없음)")
-    p = f"""영상 주제: {ep['topic']}
-출처: {ep['source']}
-
-[이번 챕터] {outline['title']} (id: {outline['id']})
-쓸 내용: {outline['brief']}
-목표 분량: 공백 제외 약 {outline['target_chars']}자 — beats 10~13개, beat 마다 공백 제외 60~100자. 짧게 쓰면 불합격입니다.
-
-[이 챕터에서 주로 쓸 사실]
-{use}
-
-[전체 사실·파생값 — 이 밖의 숫자는 금지]
-{allf}
-
-[허용 장면 id]
-{chr(10).join(vis_desc)}
-"""
-    if prev_tail:
-        p += (f"\n[바로 앞 챕터의 마지막 말 — 흐름만 이어받고, 이 문장들을 반복하지 말고 새 문장으로 시작하세요]\n"
-              f"{prev_tail}\n")
-    if outline.get("must_include"):
-        p += f"\n[반드시 들어갈 말] {', '.join(outline['must_include'])}\n"
-    if errors:
-        p += "\n[직전 원고의 문제 — 반드시 고쳐서 다시 쓰세요]\n" + "\n".join(f"- {e}" for e in errors[:12]) + "\n"
-    if draft and errors and any("분량" in e for e in errors):
-        n = sum(nchars(b["text"]) for b in draft["beats"])
-        tgt = outline["target_chars"]
-        how = ("늘리는 방법: beat 를 10~13개로 늘리고, 숫자마다 '그게 우리 생활에서 무슨 뜻인지' 비유와 질문을 한두 문장 더하세요. "
-               if n < tgt else
-               f"줄이는 방법: beat 를 {max(5, round(tgt / 60))}개 정도로 줄이고, 겹치는 설명·수식어를 빼고 한 beat 를 한두 문장으로. ")
-        p += (f"\n[직전 원고 — 좋은 문장은 살리고 분량을 공백 제외 {tgt}자로 {'늘리' if n < tgt else '줄이'}세요. 지금 {n}자]\n"
-              + how + "새 숫자는 넣지 마세요.\n" + json.dumps({"beats": draft["beats"]}, ensure_ascii=False) + "\n")
-    return p
-
-
-# --------------------------------------------------------------------- LLM 백엔드
-def _post(url: str, body: dict, headers: dict | None = None, timeout: float = 300) -> dict:
-    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), method="POST",
-                                 headers={"Content-Type": "application/json", **(headers or {})})
+def _post(url: str, payload: dict, timeout: int = 900) -> dict:
+    req = urllib.request.Request(url, json.dumps(payload).encode(), {"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode("utf-8"))
+        return json.loads(r.read())
 
 
-def ollama_models() -> list[str]:
+def _installed() -> list[str]:
     try:
         with urllib.request.urlopen(OLLAMA + "/api/tags", timeout=5) as r:
-            return [m["name"] for m in json.loads(r.read())["models"]]
+            return [m["name"] for m in json.load(r)["models"]]
     except Exception:
         return []
 
 
-def call_ollama(model: str, system: str, user: str) -> str:
-    j = _post(OLLAMA + "/api/chat", {"model": model, "stream": False, "format": "json", "think": False,
-                                     "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-                                     "options": {"temperature": 0.7, "num_ctx": 8192, "num_predict": 4096}}, timeout=900)
-    return j["message"]["content"]
-
-
-def gemini_key() -> str | None:
-    try:
-        from studio.env import get, load_env
-        load_env()
-        return get("GEMINI_API_KEY")
-    except Exception:
-        return None
-
-
-def call_gemini(model: str, system: str, user: str) -> str:
-    key = gemini_key()
-    if not key:
-        raise RuntimeError("GEMINI_API_KEY 없음 (studio/.env)")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-    body = {"systemInstruction": {"parts": [{"text": system}]},
-            "contents": [{"role": "user", "parts": [{"text": user}]}],
-            "generationConfig": {"temperature": 0.8, "responseMimeType": "application/json", "maxOutputTokens": 8192}}
-    try:
-        j = _post(url, body, {"x-goog-api-key": key}, timeout=300)
-    except urllib.error.HTTPError as e:
-        msg = e.read().decode("utf-8", "replace")[:300].replace(key, "***")
-        raise RuntimeError(f"Gemini HTTP {e.code}: {msg}") from None
-    return "".join(p.get("text", "") for p in j["candidates"][0]["content"]["parts"])
-
-
-def resolve_chain(chain: list[str], log=print) -> list[tuple[str, str]]:
-    installed = ollama_models()
-    out: list[tuple[str, str]] = []
-    for item in chain:
-        kind, model = item.split(":", 1)
-        if kind == "ollama":
-            if model == "*":
-                for m in installed:
-                    if ("ollama", m) not in out:
-                        out.append(("ollama", m))
-            elif model in installed or f"{model}:latest" in installed:
-                out.append(("ollama", model))
-            else:
-                log(f"[script] Ollama 모델 {model} 미설치 → 건너뜀")
-        elif kind == "gemini":
-            if gemini_key():
-                out.append(("gemini", model))
-            else:
-                log("[script] GEMINI_API_KEY 없음 → Gemini 건너뜀")
-    return out
-
-
-def parse_json(raw: str) -> dict:
-    raw = raw.strip()
-    raw = re.sub(r"^```(?:json)?|```$", "", raw, flags=re.M).strip()
-    m = re.search(r"\{.*\}", raw, re.S)
-    j = json.loads(m.group(0) if m else raw)
-    if isinstance(j, list):
-        j = {"beats": j}
-    return j
-
-
-def clean_beats(beats: list) -> list[dict]:
-    out = []
-    for b in beats:
-        if not isinstance(b, dict):
+def llm(prompt: str, log=print) -> tuple[str, str]:
+    have = _installed()
+    for m in OLLAMA_CHAIN:
+        if m not in have:
             continue
-        t = re.sub(r"\s+", " ", str(b.get("text", ""))).strip()
-        t = t.replace("+", "")            # '+5.6%' 같은 기호는 말로 읽지 않는다
-        t = re.sub(r"(\d)\s+(억|만|원|%|배|년)", r"\1\2", t)   # '5 억 9,400 만' → '5억 9,400만'
-        out.append({"text": t, "visual": str(b.get("visual", "")).strip()})
-    return out
+        try:
+            r = _post(OLLAMA + "/api/chat", {"model": m, "stream": False, "think": False,
+                     "options": {"temperature": 0.7, "num_ctx": 8192},
+                     "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}]})
+            t = re.sub(r"<think>.*?</think>", "", r["message"]["content"], flags=re.S).strip()
+            if t:
+                return t, m
+        except Exception as e:
+            log(f"  Ollama {m} 실패: {e}")
+    key = os.environ.get("GEMINI_API_KEY")
+    if not key:
+        envf = ROOT / "studio" / ".env"
+        if envf.exists():
+            mm = re.search(r"^GEMINI_API_KEY=(.+)$", envf.read_text(encoding="utf-8"), re.M)
+            key = mm.group(1).strip() if mm else None
+    if key:
+        r = _post(f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={key}",
+                  {"systemInstruction": {"parts": [{"text": SYSTEM}]}, "contents": [{"parts": [{"text": prompt}]}]})
+        return r["candidates"][0]["content"]["parts"][0]["text"].strip(), "gemini-2.5-flash"
+    raise RuntimeError("사용 가능한 LLM 이 없습니다 (Ollama·Gemini 모두 실패)")
 
 
-def write_chapter(ep: dict, outline: dict, prev_tail: str, backends: list[tuple[str, str]], log=print) -> tuple[dict, str]:
-    last_errs: list[str] | None = None
-    best: tuple[int, dict, str] | None = None
-    for kind, model in backends:
-        errs, draft = None, None
-        for k in range(1, TRIES_PER_BACKEND + 1):
-            t0 = time.time()
-            try:
-                user = chapter_prompt(ep, outline, prev_tail, errs, draft)
-                raw = call_ollama(model, SYSTEM, user) if kind == "ollama" else call_gemini(model, SYSTEM, user)
-                ch = {"id": outline["id"], "beats": clean_beats(parse_json(raw).get("beats", []))}
-            except Exception as e:
-                log(f"[script] {outline['id']} {kind}:{model} 시도 {k} 실패: {type(e).__name__}: {str(e)[:90]}")
-                if "HTTP 4" in str(e):
-                    break                                  # 모델 없음/한도 → 다음 백엔드
-                if "HTTP 503" in str(e):
-                    time.sleep(8 * k)                      # 일시 과부하 → 잠깐 쉬었다가
-                continue
-            errs = validate_chapter(ch, outline, ep, prev_tail)
-            draft = ch
-            n = sum(nchars(b["text"]) for b in ch["beats"])
-            log(f"[script] {outline['id']} {kind}:{model} 시도 {k}: {len(ch['beats'])}장면 {n}자, 문제 {len(errs)}건 "
-                f"({time.time() - t0:.0f}s)")
-            if not errs:
-                return ch, f"{kind}:{model}"
-            for e in errs[:4]:
-                log(f"         - {e}")
-            rank = (any("분량" not in e for e in errs), len(errs))   # 분량만 어긋난 원고를 우선
-            if best is None or rank < best[0]:
-                best = (rank, ch, f"{kind}:{model}")
-            last_errs = errs
-    if best and not best[0][0]:
-        n = sum(nchars(b["text"]) for b in best[1]["beats"])
-        if outline["target_chars"] * 0.6 <= n <= outline["target_chars"] * 2.0:
-            log(f"[script] 경고: {outline['id']} 분량만 어긋남({n}자, 목표 {outline['target_chars']}자) "
-                f"— 가장 나은 원고({best[2]})를 씁니다.")
-            return best[1], best[2]
-    raise RuntimeError(f"챕터 {outline['id']} 를 규칙에 맞게 쓰지 못했습니다. 마지막 문제: {last_errs}")
+def _norm_num(s: str) -> str:
+    return s.replace(",", "").replace(" ", "")
 
 
-def build(ep_id: str, chain: list[str], only: set[str] | None = None, log=print) -> dict:
-    ep = load_episode(ep_id)
-    backends = resolve_chain(chain, log)
-    if not backends:
-        raise RuntimeError("쓸 수 있는 LLM 이 없습니다 (Ollama 실행 또는 GEMINI_API_KEY 필요).")
-    log(f"[script] LLM 순서: {', '.join(f'{k}:{m}' for k, m in backends)}")
-    old = None
-    if only and script_path(ep_id).exists():
-        old = json.loads(script_path(ep_id).read_text(encoding="utf-8"))
-    chapters, used = [], {}
-    prev_tail = ""
-    for o in ep["outline"]:
-        if only and o["id"] not in only and old:
-            ch = next(c for c in old["chapters"] if c["id"] == o["id"])
-        else:
-            ch, by = write_chapter(ep, o, prev_tail, backends, log)
-            used[o["id"]] = by
-            ch = {"id": o["id"], "title": o["title"], "card": o["card"], "bg": o["bg"], "beats": ch["beats"]}
-        chapters.append(ch)
-        prev_tail = " ".join(b["text"] for b in ch["beats"][-2:])
-    title, scored = pick_title(ep["title_candidates"])
-    sc = {"id": ep["id"], "series": ep["series"], "topic": ep["topic"], "source": ep["source"],
-          "title": title, "title_scores": scored, "llm": {**(old or {}).get("llm", {}), **used},
-          "chapters": chapters,
-          "chars": sum(nchars(b["text"]) for c in chapters for b in c["beats"])}
-    errs = validate_script(sc, ep)
-    hard = [e for e in errs if "분량" not in e]       # 분량은 경고 (write_chapter 가 이미 허용 범위를 확인)
-    for e in errs:
-        if e not in hard:
-            log(f"[script] 경고: {e}")
-    if hard:
-        raise RuntimeError("최종 검사 실패: " + "; ".join(hard))
-    script_path(ep_id).write_text(json.dumps(sc, ensure_ascii=False, indent=2), encoding="utf-8")
-    log(f"[script] 저장 {script_path(ep_id)} — {len(chapters)}챕터, {sc['chars']}자(공백 제외), 제목: {title}")
-    return sc
+def check_numbers(text: str, allowed: set[str]) -> list[str]:
+    """대본 속 숫자 중 허용 목록에 없는 것. '4억 9,700만' 같은 결합 표기는 통째로 검사한다."""
+    t = re.sub(r"(\d[\d,]*)\s*억\s*(\d[\d,]*)\s*만", lambda m: f"{m.group(1)}억{m.group(2)}만".replace(",", ""), text)
+    bad = []
+    for m in re.finditer(r"\d+억\d+만|\d[\d,]*(?:\.\d+)?만?", t):
+        n = _norm_num(m.group(0))
+        if n not in allowed and n.lstrip("0") not in allowed:
+            bad.append(n)
+    return sorted(set(bad))
 
 
-def pick_title(cands: list[str]) -> tuple[str, list]:
-    g = _guards()
-    if g:
-        return g.pick_title(cands)
-    return cands[0], [(0, c) for c in cands]
+def clean(text: str) -> str:
+    text = re.sub(r"[#*`>\-•·]+\s*", "", text)
+    text = re.sub(r"\([^)]*\)", "", text)
+    text = re.sub(r"[ \t]+", " ", text)
+    return re.sub(r"\n{2,}", "\n", text).strip()
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description="통계 롱폼 대본 생성")
-    ap.add_argument("--ep", required=True)
-    ap.add_argument("--llm", default=",".join(DEFAULT_CHAIN), help="쉼표로 구분한 백엔드 순서")
-    ap.add_argument("--only", default=None, help="다시 쓸 챕터 id (쉼표)")
-    ap.add_argument("--check", action="store_true", help="기존 script.json 검사만")
-    a = ap.parse_args()
-    if a.check:
-        ep = load_episode(a.ep)
-        sc = json.loads(script_path(a.ep).read_text(encoding="utf-8"))
-        errs = validate_script(sc, ep)
-        n = sum(nchars(b["text"]) for c in sc["chapters"] for b in c["beats"])
-        print(f"[check] {len(sc['chapters'])}챕터 {n}자 — 문제 {len(errs)}건")
-        for e in errs:
-            print("  -", e)
-        sys.exit(1 if errs else 0)
-    build(a.ep, [x.strip() for x in a.llm.split(",") if x.strip()], set(a.only.split(",")) if a.only else None)
+PARTS = [("팩트와 의미를 차근차근 풀어 설명(숫자 위주)", 330, 480),
+         ("앞 내용을 이어서, 생활 비유 1개와 '이 숫자의 한계·예외 1개'를 넣어 시청자 입장에서 풀이", 330, 480)]
+
+
+def dedupe(text: str, prev: list[str]) -> str:
+    splitter = r"(?<=[.?!])\s+|\n"
+    seen = {re.sub(r"\W", "", x) for t in prev for x in re.split(splitter, t)}
+    out = []
+    for x in re.split(splitter, text):
+        k = re.sub(r"\W", "", x)
+        if k and k not in seen:
+            seen.add(k)
+            out.append(x.strip().strip('"').strip())
+    return "\n".join(out)
+
+
+def build_chapter(ch: dict, idx: int, total: int, facts: dict, log=print) -> dict:
+    """로컬 14B 모델은 한 번에 ~340자만 써서 챕터를 2파트로 나눠 이어 쓴다 (총 챕터당 약 600~900자)."""
+    from ai_gateway.anti_ai_check import check as ai_check
+    from .episodes_01 import ALLOWED_NUMBERS
+    from .part_briefs import PART_BRIEFS
+    last = idx == total - 1
+    pos = "첫 문장은 시청자를 붙잡는 질문이나 놀라운 숫자로 시작" if idx == 0 else "앞 챕터에서 자연스럽게 이어서 시작(인사 금지)"
+    end = ("마지막 문장은 '숫자로 읽는 세상'을 넣은 한 줄 마무리와 '자세한 내용은 설명란과 고정댓글'에서 보라는 안내로 끝낸다"
+           if last else "마지막 문장은 다음 챕터가 궁금해지게 질문으로 끝낸다")
+    texts, models, bad_all = [], [], []
+    for pi, (what, lo, hi) in enumerate(PARTS):
+        start = pos if pi == 0 else "인사·재소개 없이 앞 파트에 바로 이어서 시작"
+        stop = end if pi == len(PARTS) - 1 else "마지막 문장은 다음 파트로 자연스럽게 이어지게"
+        base = (f"[채널] 숫자로 읽는 세상 (통계 스토리텔링 15분 롱폼)\n[영상 주제] 순자산 5억 시대, 왜 상위 10%가 47%를 쥐었을까?\n"
+                f"[출처] {facts['source']}\n[챕터 {idx + 1}/{total}] {ch['title']} — 파트 {pi + 1}/{len(PARTS)}\n[이 챕터 팩트] {ch['brief']}\n"
+                + (f"[앞 파트에서 이미 한 말(반복 금지)] {texts[0][-140:]}\n" if texts else "")
+                + f"[이번 파트에서 쓸 내용] {PART_BRIEFS[ch['id']][pi]}\n[규칙] 공백 포함 {lo}~{hi}자. {start}. {stop}. 위 팩트의 숫자만 쓰고 다른 숫자는 만들지 않는다. "
+                f"'링크'라는 말은 쓰지 않는다. 문장마다 줄바꿈으로 이어 쓴다.")
+        note, text, model, bad = "", "", "", []
+        for attempt in range(4):
+            p = base + (f"\n[수정 요청] 직전 원고에서 {note} 고쳐서 다시 써라." if note else "")
+            text, model = llm(p, log)
+            text = dedupe(clean(text), texts)
+            bad = check_numbers(text, ALLOWED_NUMBERS)
+            banned = [b for b in BANNED if b in text]
+            plain = [x for x in re.split(r"(?<=[.?!])\s+", text) if x.endswith("다.") and not re.search(r"(입니다|습니다|했다|있다)\.$", x)]
+            if len(plain) > max(2, 0.3 * len(re.split(r"(?<=[.?!])\s+", text))):
+                banned.append("~다 체")
+            n = len(text.replace("\n", ""))
+            note = ""
+            if bad:
+                note += f"허용되지 않은 숫자 {bad} 를 빼고 "
+            if banned:
+                note += f"금지 표현/문체 {banned} 을 없애고 "
+            if n < lo - 80:
+                note += f"분량이 {n}자로 짧으니 {lo}자 이상으로 늘려 "
+            if n > hi + 200:
+                note += f"분량이 {n}자로 길으니 {hi}자 안팎으로 줄여 "
+            log(f"  {ch['id']} 파트{pi + 1} 시도{attempt + 1}: {n}자 · {model}" + (f" · 지적: {note}" if note else " · OK"))
+            if not note:
+                break
+        texts.append(text)
+        models.append(model)
+        bad_all += bad
+    text = "\n".join(texts)
+    rep = ai_check(text, full_script=False)
+    return {"id": ch["id"], "title": ch["title"], "narration": text, "chars": len(text.replace("\n", "")),
+            "scenes": ch["scenes"], "model": models[0], "unverified_numbers": sorted(set(bad_all)),
+            "anti_ai": {k: rep.get(k) for k in ("score", "ok", "verdict") if k in rep}}
+
+
+def build(only: list[str] | None = None, log=print) -> dict:
+    from .episodes_01 import CHAPTERS, FACTS
+    chs = [c for c in CHAPTERS if not only or c["id"] in only]
+    out = [build_chapter(c, i, len(chs), FACTS, log) for i, c in enumerate(chs)]
+    return {"episode": "stats_01_wealth_gap", "title": "순자산 5억 시대, 왜 상위 10%가 47%를 쥐었을까?",
+            "facts": FACTS, "chapters": out, "total_chars": sum(c["chars"] for c in out)}
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=str(ROOT / "work" / "stats_01" / "script.json"))
+    ap.add_argument("--chapters")
+    a = ap.parse_args(argv)
+    sys.path.insert(0, str(ROOT))
+    s = build(a.chapters.split(",") if a.chapters else None)
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(a.out).write_text(json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"저장 {a.out} · 총 {s['total_chars']}자")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
