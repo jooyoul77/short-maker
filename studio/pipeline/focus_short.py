@@ -101,23 +101,27 @@ def collect_visuals(order: dict, work: Path, bases: list[Path], reuse: bool = Fa
     bg = "white" if str(order.get("real_photo_fit") or "").lower() == "white" else "blur"
     for k, ref in enumerate(order.get("reference_images") or []):
         meta = ref if isinstance(ref, dict) else {"path": ref}
-        vid = str(meta.get("id") or f"real{k + 1:02d}")
+        # 작업 지시서 #86: "scenes": [장면 id…] 로 사진을 장면에 고정 (같은 id 가 이미 있으면 먼저 온 사진 유지)
+        ids = [str(x) for x in (meta.get("scenes") or [])] or [str(meta.get("id") or f"real{k + 1:02d}")]
         src_ref = str(meta.get("path") or meta.get("url") or "")
         src, err = rp._resolve(src_ref, bases, img / "real_src")
         if err:
             warns.append("실사진: " + err)
             continue
-        dst = img / f"real_{vid}.png"
-        try:
-            from PIL import Image
-            with Image.open(src) as im:
-                tall = im.height / max(1, im.width) >= 1.6
-            (_cover_fit(src, dst) if tall else rp.fit_9x16(src, dst, W, H, bg))
-        except Exception as e:  # noqa: BLE001
-            warns.append(f"실사진을 열 수 없습니다 ({src_ref}): {e}")
-            continue
-        vis[vid] = {"id": vid, "path": dst, "source": "real_photo", "origin": src_ref,
-                    "focus": meta.get("focus") or [list(p) for p in rp.FOCUS_POINTS[:2]], "fitted": "cover" if tall else bg}
+        for vid in ids:
+            if vid in vis:
+                continue
+            dst = img / f"real_{vid}.png"
+            try:
+                from PIL import Image
+                with Image.open(src) as im:
+                    tall = im.height / max(1, im.width) >= 1.6
+                (_cover_fit(src, dst) if tall else rp.fit_9x16(src, dst, W, H, bg))
+            except Exception as e:  # noqa: BLE001
+                warns.append(f"실사진을 열 수 없습니다 ({src_ref}): {e}")
+                break
+            vis[vid] = {"id": vid, "path": dst, "source": "real_photo", "origin": src_ref,
+                        "focus": meta.get("focus") or [list(p) for p in rp.FOCUS_POINTS[:2]], "fitted": "cover" if tall else bg}
     if order.get("external_clips"):     # Phase 73: 외부 실사 클립 (shorts-queue/clips/, 워터마크 자동 크롭)
         from studio.pipeline import external_clips as xc
         cv, cw = xc.collect(order, work, bases, reuse)
@@ -425,9 +429,14 @@ def make_compare(before: Path, after: Path, order: dict, out: Path) -> Path:
     for k, (kind, label) in enumerate((("before", "BEFORE"), ("after", "AFTER"))):
         b = Image.open(make_badge(_badge_text(label, bd.get(kind)), kind, tmp / f"cmp_{kind}.png"))
         canvas.paste(b, (BADGE_XY[0], BADGE_XY[1] if k == 0 else half + 40), b)
+        if k == 1:
+            ab = b
     if bd.get("spec"):
         b = Image.open(make_badge(str(bd["spec"]), "spec", tmp / "cmp_spec.png"))
-        canvas.paste(b, (W - BADGE_XY[0] - b.width, half + 40), b)
+        y = half + 40
+        if BADGE_XY[0] + ab.width + 24 > W - BADGE_XY[0] - b.width:   # #86: AFTER 배지와 겹치면 아래 줄로
+            y = half + 40 + ab.height + 16
+        canvas.paste(b, (W - BADGE_XY[0] - b.width, y), b)
     out.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(out)
     return out

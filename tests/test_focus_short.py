@@ -108,3 +108,27 @@ def test_compare_ids_and_badges(tmp_path):
     ov = fs.badge_overlays(shots, vis, {"badges": {"spec": "C타입"}}, 3.0, tmp_path)
     kinds = [(o["kind"], o["start"], o["end"]) for o in ov]
     assert ("before", 0.0, 2.0) in kinds and ("after", 2.0, 3.0) in kinds and any(k[0] == "spec" for k in kinds)
+
+
+def test_make_compare_badges_do_not_overlap(tmp_path):
+    from PIL import Image
+    from studio.pipeline import focus_short as fs
+    for n in ("b", "a"):
+        Image.new("RGB", (fs.W, fs.H), (80, 80, 80)).save(tmp_path / f"{n}.png")
+    order = {"badges": {"before": "물통 분리 전", "after": "통째로 분리 통세척", "spec": "3.5L · 23,800원"}}
+    out = fs.make_compare(tmp_path / "b.png", tmp_path / "a.png", order, tmp_path / "img" / "compare.png")
+    assert out.exists()
+    ab = Image.open(tmp_path / "img" / "badges" / "cmp_after.png")
+    sb = Image.open(tmp_path / "img" / "badges" / "cmp_spec.png")
+    assert fs.BADGE_XY[0] + ab.width + 24 > fs.W - fs.BADGE_XY[0] - sb.width  # 같은 줄이면 겹칠 조합 → 아래 줄로
+
+
+def test_reference_scenes_pin(tmp_path):
+    from PIL import Image
+    from studio.pipeline import focus_short as fs
+    Image.new("RGB", (900, 900), (200, 0, 0)).save(tmp_path / "p1.jpg")
+    Image.new("RGB", (900, 1100), (0, 200, 0)).save(tmp_path / "p2.jpg")
+    o = {"reference_images": [{"path": str(tmp_path / "p2.jpg"), "scenes": ["after", "tank"]},
+                              {"path": str(tmp_path / "p1.jpg"), "scenes": ["after"]}], "stills": []}
+    vis, _ = fs.collect_visuals(o, tmp_path / "w", [tmp_path])
+    assert set(vis) == {"after", "tank"} and vis["after"]["origin"].endswith("p2.jpg")

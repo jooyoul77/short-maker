@@ -24,7 +24,39 @@
   "voice_tempo": 1.1,
   "seed": 8408,
   "hook_seconds": 1.2,
-  "reference_images": [],
+  "reference_images": [
+    {
+      "path": "G:/내 드라이브/shorts-queue/dp_g50uh_1.jpg",
+      "scenes": [
+        "before"
+      ]
+    },
+    {
+      "path": "G:/내 드라이브/shorts-queue/dp_g50uh_3.jpg",
+      "scenes": [
+        "before_scale"
+      ]
+    },
+    {
+      "path": "G:/내 드라이브/shorts-queue/dp_g50uh_2.jpg",
+      "scenes": [
+        "after",
+        "after_tank"
+      ]
+    },
+    {
+      "path": "G:/내 드라이브/shorts-queue/dp_g50uh_1.jpg",
+      "scenes": [
+        "after"
+      ]
+    },
+    {
+      "path": "G:/내 드라이브/shorts-queue/dp_g50uh_4.jpg",
+      "scenes": [
+        "after_light"
+      ]
+    }
+  ],
   "stills": [
     {
       "id": "before",
@@ -148,10 +180,10 @@
     }
   ],
   "cover_visual": "after",
-  "task": "작업 지시서 #84",
+  "task": "작업 지시서 #86",
   "badges": {
-    "before": "손 안 들어가는 좁은 입구",
-    "after": "손이 통째로 통세척",
+    "before": "물통 분리 전",
+    "after": "통째로 분리 통세척",
     "spec": "3.5L · 23,800원"
   }
 }
