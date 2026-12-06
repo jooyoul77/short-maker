@@ -915,7 +915,7 @@ QUEUE_TOKEN_FILE = Path("claude-oauth-token.txt")  # process_task 에서 shorts-
 # 무인 워커는 비용 절감을 위해 Sonnet 으로 돈다 (Phase 61, 작업 지시서 #54). 바꾸려면 CLAUDE_BRIDGE_MODEL.
 CLAUDE_DEFAULT_MODEL = os.environ.get("CLAUDE_BRIDGE_MODEL", "sonnet")
 CLAUDE_DEFAULT_ARGS = ["--model", CLAUDE_DEFAULT_MODEL,
-                       "--allowedTools", "Bash,Read,Write,Edit,Glob,Grep", "--permission-mode", "acceptEdits"]
+                       "--allowedTools", "Bash,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch", "--permission-mode", "acceptEdits"]
 
 
 def _git(*args: str, fh=None) -> int:
