@@ -936,8 +936,43 @@ def upload_video(page, video: Path, meta: dict, checks_timeout: int, landscape: 
     return watch_url(vid) if landscape else shorts_url(vid)
 
 
-def post_and_pin(page, vid: str, text: str, tries: int = 4) -> bool:
-    """watch 페이지(댓글 영역이 쇼츠 화면보다 안정적)에서 댓글 작성 → 점3개 → 고정."""
+def comment_key(text: str) -> str:
+    """댓글 비교용 글자만. 유튜브가 ▶ 같은 기호를 그림으로 바꿔 보여줘서 기호·공백은 뺀다 (#119)."""
+    return re.sub(r"[\W_]+", "", text or "")
+
+
+def find_comment(page, text: str):
+    """같은 내용의 댓글 중 고정된 것을 우선해 (댓글, 고정 여부)를 돌려준다. 없으면 (None, False)."""
+    key, first = comment_key(text), None
+    for thread in page.locator("ytd-comment-thread-renderer").all():
+        body = thread.locator("#content-text").first
+        if not body.count() or key not in comment_key(body.inner_text()):
+            continue
+        badge = thread.locator("ytd-pinned-comment-badge-renderer").first
+        if badge.count() and badge.is_visible():
+            return thread, True
+        first = first or thread
+    return first, False
+
+
+def comments_loaded(page, timeout: float = 20.0) -> bool:
+    """기존 댓글이 화면에 떴거나 '댓글 0개'가 확인돼야 True — 못 읽은 채로 새로 달지 않기 위함."""
+    end = time.time() + timeout
+    while time.time() < end:
+        if page.locator("ytd-comment-thread-renderer").count():
+            return True
+        head = page.locator("ytd-comments-header-renderer #count").first
+        if head.count() and re.search(r"(?<!\d)0(?!\d)", head.inner_text()):
+            return True
+        page.mouse.wheel(0, 500)
+        page.wait_for_timeout(900)
+    return False
+
+
+def post_and_pin(page, vid: str, text: str, tries: int = 3) -> bool:
+    """watch 페이지(댓글 영역이 쇼츠 화면보다 안정적)에서 댓글 작성 → 점3개 → 고정.
+    같은 댓글이 있으면 새로 달지 않고, 한 번 실행에 댓글 등록은 최대 1회."""
+    posted = False
     for attempt in range(1, tries + 1):
         try:
             page.goto(f"https://www.youtube.com/watch?v={vid}", wait_until="domcontentloaded", timeout=60_000)
@@ -948,9 +983,16 @@ def post_and_pin(page, vid: str, text: str, tries: int = 4) -> bool:
                 page.wait_for_timeout(900)
                 if first_visible(page, ["#simplebox-placeholder", "#placeholder-area"], 1):
                     break
-            first_line = norm(text.split("\n")[0])[:20]
-            if page.locator("ytd-comment-thread-renderer").filter(has_text=first_line).count() > 0:
+            if not comments_loaded(page):
+                raise UploadError("댓글 목록을 읽지 못함 — 중복 방지를 위해 새로 달지 않음")
+            mine, pinned = find_comment(page, text)
+            if pinned:
+                log("같은 댓글이 이미 고정돼 있음 — 아무것도 바꾸지 않음")
+                return True
+            if mine is not None:
                 log("같은 댓글이 이미 있음 — 새로 달지 않고 고정만 시도")      # 재시도 때 중복 게시 방지
+            elif posted:
+                raise UploadError("등록한 댓글이 아직 안 보임 — 다시 달지 않음")
             else:
                 must(page, ["#simplebox-placeholder", "#placeholder-area"], "댓글 입력칸", 15).click()
                 box = must(page, ["#contenteditable-root", "ytd-commentbox #contenteditable-root"], "댓글 입력칸", 10)
@@ -963,20 +1005,26 @@ def post_and_pin(page, vid: str, text: str, tries: int = 4) -> bool:
                         page.keyboard.press("Shift+Enter")
                 must(page, ["ytd-commentbox #submit-button button", "#submit-button button",
                             "#submit-button"], "댓글 버튼").click()
+                posted = True
                 log("댓글 등록")
                 page.wait_for_timeout(4000)
-            mine =page.locator("ytd-comment-thread-renderer").filter(has_text=first_line).first
-            mine.wait_for(timeout=20_000)
+                mine, _ = find_comment(page, text)
+                if mine is None:
+                    raise UploadError("등록한 댓글이 아직 안 보임")
+            mine.scroll_into_view_if_needed()
             mine.hover()
             mine.locator("#action-menu button, #action-menu yt-icon-button").first.click()
             page.wait_for_timeout(800)
-            must(page, ["ytd-menu-service-item-renderer:has-text('고정')",
-                        "tp-yt-paper-item:has-text('고정')",
-                        "ytd-menu-service-item-renderer:has-text('Pin')"], "고정 메뉴", 8).click()
+            must(page, ["ytd-menu-service-item-renderer:has-text('고정'):not(:has-text('해제'))",
+                        "tp-yt-paper-item:has-text('고정'):not(:has-text('해제'))",
+                        "ytd-menu-service-item-renderer:has-text('Pin'):not(:has-text('Unpin'))"],
+                 "고정 메뉴", 8).click()
             page.wait_for_timeout(800)
             must(page, ["yt-confirm-dialog-renderer #confirm-button",
                         "#confirm-button button", "#confirm-button"], "고정 확인", 8).click()
             page.wait_for_timeout(2500)
+            if not find_comment(page, text)[1]:
+                raise UploadError("고정 표시가 확인되지 않음")
             log("고정댓글 완료")
             return True
         except NeedsLogin:
@@ -1173,7 +1221,16 @@ def run(args) -> int:
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
         page.set_default_timeout(30_000)
         try:
-            rep["channel"] = ensure_channel(page, args.channel)
+            if args.pin_only:       # #119: 고정댓글만 달 때는 채널을 바꾸지 않고, 다르면 중단
+                rep["url"] = prev_url      # 실패해도 리포트의 영상 주소는 남긴다 (중복 업로드 방지)
+                open_studio(page)
+                cur = current_channel(page)
+                log(f"현재 채널: {cur or '(확인 불가)'}")
+                if cur != args.channel:
+                    raise UploadError(f"화면 채널이 '{cur}' — '{args.channel}' 이 아니라서 중단")
+                rep["channel"] = cur
+            else:
+                rep["channel"] = ensure_channel(page, args.channel)
             if args.dry_run:
                 how = open_upload_dialog(page)   # 만들기 → 파일 선택 창까지만, 파일은 넣지 않음
                 log(f"dry-run: 업로드 창 열림 ({how}) — 파일 선택 직전에서 멈춤, 업로드는 하지 않음")
