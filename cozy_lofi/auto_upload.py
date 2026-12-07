@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -25,6 +26,7 @@ DEFAULT_LONG = HERE / "output" / "ep06_stargaze_attic_10h.mp4"
 DEFAULT_SHORT = HERE / "output" / "cozy_ep06_short_vertical.mp4"
 REPORT_KEY = "cozy_ep06"          # → cozy_ep06_upload_report.json
 MIN_LONG_SEC = 35990.0
+BLOCK_SHOT = "cozy_ep06_upload_block.png"
 
 
 def probe(video: Path) -> dict:
@@ -53,6 +55,10 @@ def upload_one(video: Path, meta: Path, landscape: bool) -> dict:
     rc = subprocess.call(cmd, cwd=str(ROOT))
     rp = yu.report_path(yu.episode_of(video))
     rep = json.loads(rp.read_text(encoding="utf-8")) if rp.is_file() else {}
+    shot = rep.get("block_shot")
+    if rc and shot and Path(shot).is_file():          # #113: 막힌 화면은 고정 이름으로도 남긴다
+        yu.REPORT_DIR.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(shot, yu.REPORT_DIR / BLOCK_SHOT)
     return {**rep, "exit_code": rc}
 
 
@@ -67,13 +73,14 @@ def qc_summary(rep: dict) -> dict | None:
 
 def entry(video: Path, rep: dict) -> dict:
     return {"video": str(video), "url": rep.get("url"), "status": rep.get("status"), "exit_code": rep.get("exit_code"),
-            "pinned_comment": rep.get("pinned_comment"), "error": rep.get("error"), "qc_4frames": qc_summary(rep)}
+            "pinned_comment": rep.get("pinned_comment"), "error": rep.get("error"), "qc_4frames": qc_summary(rep),
+            **{k: rep[k] for k in ("block_text", "block_shot", "verify_page") if rep.get(k)}}
 
 
 def run(long_video: Path = DEFAULT_LONG, short_video: Path | None = DEFAULT_SHORT) -> int:
     from cozy_lofi.metadata_en import build_meta
 
-    out: dict = {"work_order": "#112", "channel": CHANNEL, "ok": False, "long": None, "short": None}
+    out: dict = {"work_order": "#113", "channel": CHANNEL, "ok": False, "long": None, "short": None}
 
     def finish(code: int) -> int:
         out["ok"] = code == 0
@@ -95,6 +102,8 @@ def run(long_video: Path = DEFAULT_LONG, short_video: Path | None = DEFAULT_SHOR
     rep = upload_one(long_video, meta, landscape=True)
     out["long"] = entry(long_video, rep)
     if not rep.get("url"):
+        if short_video is not None:
+            out["short"] = {"video": str(short_video), "url": None, "status": "held", "error": "본편 링크가 없어 업로드 보류"}
         return finish(rep.get("exit_code") or 1)
     full_url = yu.watch_url(yu.video_id_of(rep["url"]))
     out["long"]["url"] = full_url

@@ -933,14 +933,45 @@ def post_and_pin(page, vid: str, text: str, tries: int = 4) -> bool:
     return False
 
 
-def screenshot(page, episode: str, tag: str) -> None:
+def screenshot(page, episode: str, tag: str) -> str | None:
     try:
         SHOT_DIR.mkdir(parents=True, exist_ok=True)
         p = SHOT_DIR / f"{episode}_{tag}_{datetime.now():%H%M%S}.png"
         page.screenshot(path=str(p), full_page=False)
         log(f"화면 캡처: {p}")
+        return str(p)
     except Exception:
-        pass
+        return None
+
+
+BLOCK_TEXT_SELECTORS = ["ytcp-uploads-dialog", "ytcp-confirmation-dialog", "ytcp-dialog", "tp-yt-paper-dialog",
+                        "[role=dialog]"]
+
+
+def visible_dialog_text(page) -> str:
+    """화면에 보이는 대화상자들의 안내 문구 원문 (#113). 겹친 중복은 뺀다."""
+    found: list[str] = []
+    for sel in BLOCK_TEXT_SELECTORS:
+        try:
+            for loc in page.locator(sel).all():
+                if loc.is_visible():
+                    t = loc.inner_text(timeout=3000).strip()
+                    if t and not any(t in f for f in found):
+                        found.append(t)
+        except Exception:
+            continue
+    return "\n---\n".join(found)[:3000]
+
+
+def probe_verify_page(page, episode: str) -> dict:
+    """현재 채널 세션으로 youtube.com/verify 를 열어 읽기만 한다 (아무것도 입력·클릭하지 않음)."""
+    try:
+        page.goto("https://www.youtube.com/verify", wait_until="domcontentloaded", timeout=60_000)
+        page.wait_for_timeout(5000)
+        return {"url": page.url.split("?")[0], "text": page.locator("body").inner_text(timeout=5000).strip()[:1500],
+                "shot": screenshot(page, episode, "verify_page")}
+    except Exception as e:
+        return {"error": str(e).splitlines()[0][:200]}
 
 
 # --------------------------------------------------------------------- 실행 모드
@@ -1121,11 +1152,19 @@ def run(args) -> int:
             log(f"로그인 필요: {e} — 재시도하지 않고 종료")
             return finish(EXIT_LOGIN, ok=False, status="needs_login", error=str(e))
         except NeedsVerification as e:
-            screenshot(page, episode, "needs_verification")
-            return finish(EXIT_FAIL, ok=False, status="needs_verification", error=str(e))
+            text = visible_dialog_text(page)
+            log(f"화면 안내 문구:\n{text}")
+            shot = screenshot(page, episode, "needs_verification")
+            verify = probe_verify_page(page, episode)
+            log(f"youtube.com/verify ({rep['channel']} 세션): {verify.get('text') or verify.get('error')}")
+            return finish(EXIT_FAIL, ok=False, status="needs_verification", error=str(e),
+                          block_text=text, block_shot=shot, verify_page=verify)
         except Exception as e:
-            screenshot(page, episode, "error")
-            return finish(EXIT_FAIL, ok=False, status="error", error=str(e).splitlines()[0][:500])
+            text = visible_dialog_text(page)
+            log(f"오류: {str(e).splitlines()[0][:500]}\n화면 안내 문구:\n{text}")
+            shot = screenshot(page, episode, "error")
+            return finish(EXIT_FAIL, ok=False, status="error", error=str(e).splitlines()[0][:500],
+                          block_text=text, block_shot=shot)
         finally:
             try:
                 ctx.close()
