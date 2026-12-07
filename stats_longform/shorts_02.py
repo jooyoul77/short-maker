@@ -240,11 +240,22 @@ def srt(subs, path: Path):
     path.write_text("".join(f"{i + 1}\n{ts(s)} --> {ts(e)}\n{ln}\n\n" for i, (ln, s, e) in enumerate(subs)), encoding="utf-8")
 
 
+def check_short_facts(episode: str) -> bool:
+    """작업 지시서 #111: 쇼츠 문구의 핵심 숫자가 research_facts.json 에 없으면 렌더하지 않는다."""
+    from ai_gateway.fact_check import fact_whitelist_check, facts_path, format_report, short_texts
+    rep = fact_whitelist_check(short_texts(BEATS, HOOK, TITLE), facts_path(Path(__file__).resolve().parent, episode))
+    for line in ([] if rep["ok"] else format_report(rep)):
+        log(line)
+    return rep["ok"]
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--reuse", action="store_true")
     ap.add_argument("--no-vtuber", action="store_true")
     a = ap.parse_args(argv)
+    if not check_short_facts("stats_02_fomc_preview"):
+        return 4
     WORK.mkdir(parents=True, exist_ok=True)
     v = make_voice(a.reuse)
     log(f"음성 {v['total']:.1f}초")

@@ -70,7 +70,7 @@ def rerender_long(original: list[str]):
             (WORK / "chapters" / f"{cid}.mp4").unlink(missing_ok=True)
         if lr.main(["--episode", "04", "--script", str(WORK / "script.json"), "--reuse", "--skip-images", "--no-upload"]) != 0:
             raise RuntimeError("롱폼 재렌더 실패")
-        for n in (f"{LONG}.mp4", f"{LONG}.srt"):
+        for n in (f"{LONG}.mp4", f"{LONG}.srt", f"{LONG}_cuts.json"):
             shutil.copy2(WORK / n, OUT / n)
     return _re
 
@@ -96,9 +96,9 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     from ai_gateway.quality_gate import run_upload_gate
     OUT.mkdir(exist_ok=True)
-    for n in (f"{LONG}.mp4", f"{LONG}_thumb.png", f"{LONG}.srt"):
-        if n.endswith(".srt") and not (WORK / n).exists():
-            continue                             # #110 이전 렌더본에는 srt 가 없다
+    for n in (f"{LONG}.mp4", f"{LONG}_thumb.png", f"{LONG}.srt", f"{LONG}_cuts.json"):
+        if n.endswith((".srt", "_cuts.json")) and not (WORK / n).exists():
+            continue                             # #110·#111 이전 렌더본에는 srt·컷 목록이 없다
         shutil.copy2(WORK / n, OUT / n)          # 롱폼은 렌더러가 게이트 전 업로드하지 않으므로 여기서 로컬 복사
     lf, sf = OUT / f"{LONG}.mp4", OUT / f"{SHORT}.mp4"
     qc = {}
@@ -117,7 +117,10 @@ def main(argv=None) -> int:
         "quality_gate": {k: {"status": v["status"], "frames_ok": v["frames"]["ok"], "frame_problems": v["frames"]["problems"],
                              "frame_sheet": v["frames"].get("sheet"), "stt_ok": v["stt"].get("ok"), "stt_ratio": v["stt"].get("ratio"),
                              "stt_number_miss_rate": v["stt"].get("number_miss_rate"), "rerendered": v["rerendered"],
-                             "error_cuts": [c["cut"] for c in v.get("error_cuts", [])], "error_cuts_path": v.get("error_cuts_path")}
+                             "error_cuts": [c["cut"] for c in v.get("error_cuts", [])], "error_cuts_path": v.get("error_cuts_path"),
+                             "min_cut_similarity": v["stt"].get("min_cut_similarity"),
+                             "failed_cuts": [{k_: c[k_] for k_ in ("cut", "timestamp", "similarity", "number_match", "reasons")}
+                                             for c in v.get("failed_cuts", [])]}
                          for k, v in qc.items()},
         "used_numbers_derived": ev.DERIVED, "excluded": ev.EXCLUDED, "disclaimer": ev.DISCLAIMER,
         "drive_ids": {}, "drive_dir": None,

@@ -453,6 +453,163 @@ def frame_audit(video, out_dir=None, expect: str = "portrait", min_height: int =
     return res
 
 
+# ---------------------------------------------------------------- 롱폼 전수 컷 스캔 (작업 지시서 #111)
+LONGFORM_SEC = 180.0          # 가로 영상이 이보다 길면(또는 컷 목록이 있으면) 4프레임 대신 전수 검사
+SCAN_FPS, SCAN_W, SCAN_H = 4, 480, 270
+SCAN_BAND = (0.12, 0.62)      # 검사 영역(세로 비율): 워터마크·자막·앵커 PIP·뉴스 바를 뺀 본화면
+CUT_PROBE_SEC = 0.5           # 전환 직후 0.35초 페이드를 지난 시점의 프레임을 본다
+STILL_DIFF = 0.6              # 기준 프레임과의 평균 밝기 차(0~255)가 이 미만이면 정지
+CUT_DIFF = 12.0               # 컷 목록이 없을 때 전환으로 보는 프레임 간 차
+FLAT_BLOCK_MAX = 0.92         # 평평한 블록 비율이 이 이상이면 그림이 안 뜬 화면
+
+
+def find_cuts(video: Path) -> Path | None:
+    """렌더러가 남긴 컷 목록 {영상}_cuts.json."""
+    video = Path(video)
+    for stem in dict.fromkeys((video.stem, re.sub(r"_final$", "", video.stem))):
+        p = video.with_name(stem + "_cuts.json")
+        if p.is_file():
+            return p
+    return None
+
+
+def _gray_frames(video: Path):
+    import subprocess
+    import numpy as np
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-i", str(video), "-an", "-vf",
+                          f"fps={SCAN_FPS},scale={SCAN_W}:{SCAN_H},format=gray", "-f", "rawvideo", "-"],
+                         stdout=subprocess.PIPE)
+    try:
+        while True:
+            buf = p.stdout.read(SCAN_W * SCAN_H)
+            if len(buf) < SCAN_W * SCAN_H:
+                break
+            yield np.frombuffer(buf, np.uint8).reshape(SCAN_H, SCAN_W)
+    finally:
+        p.stdout.close()
+        p.wait()
+
+
+def _scan_problems(band) -> list[str]:
+    """본화면 영역 1장 → 검은 화면 / 단색 / 이미지 로딩 실패."""
+    import numpy as np
+    if band.mean() < 12 and np.percentile(band, 99) < 40:
+        return ["검은 화면"]
+    if band.std() < 6:
+        return ["단색/빈 화면"]
+    h, w = (band.shape[0] // 16) * 16, (band.shape[1] // 16) * 16
+    blocks = band[:h, :w].reshape(h // 16, 16, w // 16, 16).astype(np.float32)
+    if (blocks.std(axis=(1, 3)) < 1.0).mean() >= FLAT_BLOCK_MAX:
+        return ["이미지 로딩 실패 의심(화면 대부분이 평면)"]
+    return []
+
+
+def scan_longform_frames(video, cuts=None, out_dir=None) -> dict:
+    """모든 컷/챕터 전환마다 1프레임 검사 + 전 구간 4초 초과 정지 검사 + 컷 목록의 UI 겹침 검사.
+    cuts: 컷 목록 JSON 경로 또는 dict {"cuts": [{t, dur, chapter?}], "ui_boxes": [...]}. 없으면 영상에서 전환을 찾는다."""
+    import numpy as np
+    from PIL import Image
+    video = Path(video)
+    out_dir = Path(out_dir or (ROOT / "output" / "qc_frames"))
+    info = _probe_stream(video)
+    res: dict = {"ok": False, "video": str(video), **info, "mode": "longform_scan", "frames": [], "stills": [],
+                 "ui_overlaps": [], "problems": []}
+    if info["duration"] <= 0:
+        res["problems"].append("영상 길이를 못 읽음")
+        return res
+    if not (info["width"] > info["height"] and info["width"] >= 1280):
+        res["problems"].append(f"해상도/비율 부적합: {info['width']}x{info['height']}")
+    cuts = cuts or find_cuts(video)
+    if isinstance(cuts, (str, Path)):
+        cuts = json.loads(Path(cuts).read_text(encoding="utf-8"))
+    planned = (cuts or {}).get("cuts") or []
+    res["cuts_source"] = "render_plan" if planned else "detected"
+    probes: dict[int, list[dict]] = {}
+    for n, c in enumerate(planned, 1):
+        at = float(c["t"]) + min(CUT_PROBE_SEC, float(c.get("dur") or 1.0) / 2)
+        probes.setdefault(int(round(at * SCAN_FPS)), []).append(
+            {"cut": n, "t": round(float(c["t"]), 2), "at": at, "chapter": c.get("chapter")})
+    y0, y1 = int(SCAN_H * SCAN_BAND[0]), int(SCAN_H * SCAN_BAND[1])
+    out_dir.mkdir(parents=True, exist_ok=True)
+    ref = prev = None
+    ref_i = count = 0
+    pending: list[int] = []          # 컷 목록이 없을 때: 전환을 찾은 뒤 검사할 프레임 번호
+
+    def check(i: int, frame, item: dict) -> None:
+        item = {**item, "timestamp": _clock(item["t"]), "problems": _scan_problems(frame[y0:y1])}
+        if item["problems"]:
+            path = out_dir / f"{video.stem}_cut{item['cut']:03d}.jpg"
+            Image.fromarray(frame).save(path)
+            item["path"] = str(path)
+            res["problems"] += [f"컷 {item['cut']} ({item['timestamp']}): {x}" for x in item["problems"]]
+        res["frames"].append(item)
+
+    def close_still(end_i: int) -> None:
+        sec = (end_i - ref_i) / SCAN_FPS
+        if ref is not None and sec > MAX_STILL_SEC + 1.0 / SCAN_FPS:
+            start = ref_i / SCAN_FPS
+            res["stills"].append({"start": round(start, 2), "sec": round(sec, 2), "timestamp": _clock(start)})
+            res["problems"].append(f"{_clock(start)} 부터 {sec:.1f}초 정지 화면 (>{MAX_STILL_SEC:.0f}초)")
+
+    for i, frame in enumerate(_gray_frames(video)):
+        count = i + 1
+        band = frame[y0:y1].astype(np.int16)
+        for item in probes.pop(i, []):
+            check(i, frame, item)
+        if not planned:
+            if prev is None or np.abs(band - prev).mean() >= CUT_DIFF:
+                pending.append(i + int(CUT_PROBE_SEC * SCAN_FPS))
+            if pending and i >= pending[0]:
+                pending.pop(0)
+                n = len(res["frames"]) + 1
+                check(i, frame, {"cut": n, "t": round(i / SCAN_FPS - CUT_PROBE_SEC, 2), "at": i / SCAN_FPS})
+        if ref is None or np.abs(band - ref).mean() >= STILL_DIFF:
+            close_still(i)
+            ref, ref_i = band, i
+        prev = band
+    close_still(count)
+    for items in probes.values():     # 영상이 컷 목록보다 짧다
+        for item in items:
+            res["problems"].append(f"컷 {item['cut']} ({_clock(item['t'])}): 프레임 없음")
+    if count == 0:
+        res["problems"].append("프레임을 읽지 못함")
+    elif abs(count / SCAN_FPS - info["duration"]) > 2.0:
+        res["problems"].append(f"디코딩된 길이 {count / SCAN_FPS:.0f}초 ≠ 영상 길이 {info['duration']:.0f}초")
+    res["ui_overlaps"] = check_ui_overlap((cuts or {}).get("ui_boxes") or [])
+    res["problems"] += [x["detail"] for x in res["ui_overlaps"]]
+    res["cuts_checked"] = len(res["frames"])
+    res["ok"] = not res["problems"]
+    return res
+
+
+def check_ui_overlap(boxes: list[dict]) -> list[dict]:
+    """앵커 PIP 상자가 뉴스 자막바·자막·차트 핵심 수치 상자와 겹치는지. boxes: [{kind, name, box: [x0,y0,x1,y1]}].
+    PIP 에 "shape": "circle" 이 있으면 투명한 모서리만 스치는 것은 겹침으로 보지 않는다."""
+    out = []
+    for pip in (b for b in boxes if b["kind"] == "pip"):
+        a = pip["box"]
+        for b in boxes:
+            if b["kind"] == "pip":
+                continue
+            c = b["box"]
+            w, h = min(a[2], c[2]) - max(a[0], c[0]), min(a[3], c[3]) - max(a[1], c[1])
+            if w > 0 and h > 0 and pip.get("shape") == "circle":
+                cx, cy, r = (a[0] + a[2]) / 2, (a[1] + a[3]) / 2, min(a[2] - a[0], a[3] - a[1]) / 2
+                if (cx - min(max(cx, c[0]), c[2])) ** 2 + (cy - min(max(cy, c[1]), c[3])) ** 2 >= r * r:
+                    continue
+            if w > 0 and h > 0:
+                out.append({"with": b["kind"], "name": b.get("name", ""), "area": round(w * h),
+                            "detail": f"[UI 겹침] 앵커 PIP ↔ {b.get('name') or b['kind']} ({w:.0f}x{h:.0f}px)"})
+    return out
+
+
+def frame_gate(video, out_dir=None, expect: str = "portrait") -> dict:
+    """롱폼(가로 + 컷 목록이 있거나 3분 이상)은 전수 컷 스캔, 그 밖은 4프레임 샘플."""
+    if expect == "landscape" and (find_cuts(video) or _probe_stream(Path(video))["duration"] >= LONGFORM_SEC):
+        return scan_longform_frames(video, out_dir=out_dir)
+    return frame_audit(video, out_dir, expect)
+
+
 def _norm_ko(s: str) -> str:
     return re.sub(r"[^0-9A-Za-z가-힣]", "", s or "")
 
@@ -664,9 +821,11 @@ def _heard_numbers(text: str):
     return count, units
 
 
-def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = None) -> list[dict]:
+def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = None,
+               stats: list[dict] | None = None) -> list[dict]:
     """컷마다 ① 숫자(대본·자막·STT) ② 뭉개짐·오발음 ③ 자막-음성 타이밍 검사 → 문제 컷 목록.
-    words: [{word, start?, end?}] (STT). subtitles: [{start, end, text}] (SRT)."""
+    words: [{word, start?, end?}] (STT). subtitles: [{start, end, text}] (SRT).
+    stats 에 list 를 주면 통과한 컷까지 모든 컷의 유사도·숫자 일치율·시각을 담는다(작업 지시서 #111)."""
     from collections import Counter
     from studio.pipeline.number_ko import apply_pronunciation, normalize_tts_text
     shown = split_cuts(script)
@@ -753,6 +912,11 @@ def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = No
                     off.append(f"말이 {v1:.2f}s 에 끝났는데 자막은 {s1:.2f}s 까지")
                 if off:
                     reasons.append({"type": "timing", "detail": " · ".join(off)})
+        if stats is not None:
+            total = len(want[i])
+            stats.append({"cut": i + 1, "similarity": round(sim, 3) if canon[i] else 1.0,
+                          "number_match": round(1 - (len(missing[i]) + len(wrong_unit[i])) / total, 3) if total else 1.0,
+                          "start": s0 if s0 is not None else v0, "end": s1 if s1 is not None else v1})
         if reasons:
             errors.append({"cut": i + 1, "index": i, "start": s0 if s0 is not None else v0,
                            "end": s1 if s1 is not None else v1, "voice_start": v0, "voice_end": v1,
@@ -761,19 +925,44 @@ def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = No
     return errors
 
 
+def _clock(sec: float | None) -> str | None:
+    if sec is None:
+        return None
+    m, x = divmod(max(float(sec), 0.0), 60)
+    return f"{int(m):02d}:{x:04.1f}"
+
+
+def failed_cut_list(error_cuts: list[dict], stats: list[dict]) -> list[dict]:
+    """컷 번호·타임스탬프 요약 (작업 지시서 #111). 통째로 안 들린 컷은 앞 컷 끝 ~ 다음 컷 시작으로 위치를 잡는다."""
+    out = []
+    for c in error_cuts:
+        i, st = c["index"], stats[c["index"]]
+        start, end = st["start"], st["end"]
+        if start is None:
+            start = next((x["end"] for x in reversed(stats[:i]) if x["end"] is not None), 0.0)
+        if end is None:
+            end = next((x["start"] for x in stats[i + 1:] if x["start"] is not None), None)
+        out.append({"cut": c["cut"], "start": start, "end": end, "timestamp": _clock(start),
+                    "similarity": st["similarity"], "number_match": st["number_match"],
+                    "reasons": [r["type"] for r in c["reasons"]], "script": c["script"]})
+    return out
+
+
 def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_MIN_RATIO,
                     num_miss_max: float = NUM_MISS_MAX, subtitles=None) -> dict:
     """영상(또는 wav) 음성을 로컬 faster-whisper(GPU)로 받아쓰고 대본·자막과 비교.
     script 는 TTS 에 실제 넣은 한글 읽기 대본(가격·수량이 한글)이어야 한다 — 아니면 normalize 한다.
     subtitles: SRT 경로 또는 [{start, end, text}] (있으면 자막 숫자·타이밍도 검사).
     transcribe 는 문자열 또는 [{word, start, end}] 를 돌려준다.
-    ok = 전체 유사도·숫자 누락률 기준 통과 + 문제 컷(error_cuts) 0개."""
+    ok = 전체 유사도·숫자 누락률 기준 통과 + 문제 컷(failed_cuts) 0개.
+    평균에 묻히지 않게 컷 최저 유사도(min_cut_similarity)·최저 숫자 일치율(min_cut_number_match)도 돌려준다."""
     import difflib
     from collections import Counter
     from studio.pipeline.number_ko import apply_pronunciation, normalize_tts_text
     exp = normalize_tts_text(apply_pronunciation(script or ""))
     if not _norm_ko(exp):
-        return {"ok": False, "error": "비교할 대본 없음", "ratio": 0.0, "number_miss_rate": 1.0, "error_cuts": []}
+        return {"ok": False, "error": "비교할 대본 없음", "ratio": 0.0, "number_miss_rate": 1.0, "error_cuts": [],
+                "failed_cuts": []}
     if transcribe is None:
         from ai_gateway import kinetic_subs as ks
 
@@ -797,12 +986,18 @@ def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_
     miss_rate = len(missing) / len(want) if want else 0.0
     if isinstance(subtitles, (str, Path)):
         subtitles = parse_srt(subtitles)
-    error_cuts = audit_cuts(script, words, subtitles)
+    stats: list[dict] = []
+    error_cuts = audit_cuts(script, words, subtitles, stats)
+    worst = min(stats, key=lambda x: x["similarity"], default=None)
     ok = ratio >= min_ratio and miss_rate <= num_miss_max and not error_cuts
     return {"ok": ok, "ratio": round(ratio, 3), "threshold": min_ratio, "number_spans": len(want),
             "number_miss_rate": round(miss_rate, 3), "number_miss_max": num_miss_max,
             "missing_numbers": [_fmt_num(v) for v in missing], "cuts_total": len(split_cuts(script)),
             "subtitles_checked": bool(subtitles), "error_cuts": error_cuts,
+            "failed_cuts": failed_cut_list(error_cuts, stats),
+            "min_cut_similarity": worst["similarity"] if worst else None, "min_cut": worst["cut"] if worst else None,
+            "min_cut_threshold": CUT_SIM_MIN,
+            "min_cut_number_match": min((x["number_match"] for x in stats), default=1.0),
             "error_counts": dict(Counter(r["type"] for c in error_cuts for r in c["reasons"])),
             "heard": heard[:400], "expected": exp[:400]}
 
@@ -861,7 +1056,7 @@ def run_upload_gate(video, script: str, rerender=None, transcribe=None, expect: 
         return audio_stt_audit(video, text, transcribe, subtitles=subtitles or find_srt(video))
 
     rep: dict = {"video": str(video), "rerendered": False, "attempts": []}
-    rep["frames"] = frame_audit(video, out_dir, expect)
+    rep["frames"] = frame_gate(video, out_dir, expect)
     rep["stt"] = check(script)
     text = script
     for attempt in range(1, max_retries + 1):
@@ -883,12 +1078,13 @@ def run_upload_gate(video, script: str, rerender=None, transcribe=None, expect: 
         rep.setdefault("stt_first", rep["stt"])
         rep["rerendered"] = True
         rep["retry_tts_text"] = text
-        rep["frames"] = frame_audit(video, out_dir, expect)
+        rep["frames"] = frame_gate(video, out_dir, expect)
         rep["stt"] = check(text)
         rep["attempts"].append({"attempt": attempt, "fixes": fixes, "ok": rep["stt"]["ok"],
                                 "error_cuts": [c["cut"] for c in rep["stt"].get("error_cuts", [])]})
     rep["ok"] = bool(rep["frames"]["ok"] and rep["stt"]["ok"])
     rep["status"] = "PASS" if rep["ok"] else "qc_failed"
+    rep["failed_cuts"] = rep["stt"].get("failed_cuts", [])
     err_path = out_dir / f"{video.stem}_error_cuts.json"
     if rep["stt"]["ok"]:
         err_path.unlink(missing_ok=True)
@@ -898,7 +1094,8 @@ def run_upload_gate(video, script: str, rerender=None, transcribe=None, expect: 
         err_path.write_text(json.dumps(
             {"video": str(video), "status": "qc_failed", "retries": len(rep["attempts"]),
              "ratio": rep["stt"].get("ratio"), "number_miss_rate": rep["stt"].get("number_miss_rate"),
-             "error": rep["stt"].get("error") or rep.get("rerender_error"), "error_cuts": rep["error_cuts"]},
+             "error": rep["stt"].get("error") or rep.get("rerender_error"), "failed_cuts": rep["failed_cuts"],
+             "min_cut_similarity": rep["stt"].get("min_cut_similarity"), "error_cuts": rep["error_cuts"]},
             ensure_ascii=False, indent=2), encoding="utf-8")
         rep["error_cuts_path"] = str(err_path)
     first = (rep.get("stt_first") or rep["stt"]).get("error_cuts", [])

@@ -40,6 +40,8 @@ def main(argv=None) -> int:
     ap.add_argument("--reuse", action="store_true")
     ap.add_argument("--no-vtuber", action="store_true")
     a = ap.parse_args(argv)
+    if not s2.check_short_facts("stats_longform_02_crash_1206"):
+        return 4
     s2.EP_MODE = "03"
     lr.EPISODE = "03"
     W = s2.WORK

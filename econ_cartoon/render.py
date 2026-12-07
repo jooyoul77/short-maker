@@ -1489,6 +1489,9 @@ def main() -> int:
     pre = ep.get("out_prefix", ep["id"]) + (f"_{a.variant}" if a.variant else "")
     q = None if a.no_publish else find_queue()
     errors = lint(ep)
+    from ai_gateway.fact_check import episode_texts, fact_whitelist_check, facts_path, format_report   # 작업 지시서 #111
+    fact = fact_whitelist_check(episode_texts(ep), facts_path(Path(__file__).resolve().parent, ep["id"]))
+    errors += format_report(fact) if not fact["ok"] else []
     if errors:
         for e in errors:
             log(f"검사 실패: {e}")
@@ -1506,7 +1509,7 @@ def main() -> int:
 
     warns: list[str] = []
     report = {"ok": False, "episode": ep["id"], "duration_sec": 0, "resolution": "", "scenes_count": len(ep["scenes"]),
-              "errors": [], "warnings": warns}
+              "errors": [], "warnings": warns, "fact_check": fact}
     final = wd / (f"{pre}_test.mp4" if a.variant else f"{pre}_final.mp4")
     test_sheet = None
     try:

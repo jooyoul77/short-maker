@@ -317,6 +317,53 @@ def write_srt(chapters: list[dict], timing: dict, out: Path) -> Path:
     return out
 
 
+# ---------------------------------------------------------------- 화면 배치 검사·컷 목록 (작업 지시서 #111)
+def ui_boxes(chapters: list[dict], vtuber: bool) -> list[dict]:
+    """앵커 PIP · 하단 뉴스 바 · 자막(16자 한 줄) · 차트 핵심 수치의 화면 좌표."""
+    if not vtuber:
+        return []
+    from vtuber_overlay import PIP_LONGFORM as P
+    from stats_longform.chart_animator import number_boxes, split_number_boxes
+    boxes = [{"kind": "pip", "name": "앵커 PIP", "shape": "circle",
+              "box": [W - P["margin_r"] - P["d"], H - P["margin_b"] - P["d"], W - P["margin_r"], H - P["margin_b"]]}]
+    sub_w = min(16 * SUB_FS, W - 120)
+    boxes.append({"kind": "subtitle", "name": "자막", "box": [(W - sub_w) // 2, H - SUB_MV - round(SUB_FS * 1.2),
+                                                           (W + sub_w) // 2, H - SUB_MV]})
+    if NEWS_ON and any(c.get("news") for c in chapters):
+        boxes.append({"kind": "news_bar", "name": "뉴스 하단 바", "box": [0, H - 78, W, H]})
+    for ch in chapters:
+        for sc in ch["scenes"]:
+            found = (number_boxes(sc["chart"]) if sc.get("chart") else
+                     split_number_boxes(sc["split"]) if sc.get("split") else [])
+            boxes += [{"kind": "chart_number", "name": f"{ch['id']} 수치 '{b['name']}'", "box": b["box"]} for b in found]
+    return boxes
+
+
+def write_cuts(chapters: list[dict], timing: dict, boxes: list[dict], out: Path) -> Path:
+    """모든 컷·챕터 전환 시각(영상 전체 기준) — 업로드 게이트의 전수 프레임 검사용."""
+    cuts, off = [], 0.0
+    for ch in chapters:
+        cuts += [{"t": round(off + p["start"], 3), "dur": round(p["dur"], 3), "type": p["type"], "chapter": ch["id"]}
+                 for p in scene_plan(ch, timing[ch["id"]])]
+        off += timing[ch["id"]]["duration"]
+    out.write_text(json.dumps({"duration": round(off, 3), "cuts": cuts, "ui_boxes": boxes}, ensure_ascii=False),
+                   encoding="utf-8")
+    return out
+
+
+def check_facts(script: dict, report: Path) -> dict:
+    """대본·자막·차트 숫자 ↔ facts/<에피소드>/research_facts.json. 실패하면 report 에 남긴다."""
+    from ai_gateway.fact_check import fact_whitelist_check, facts_path, format_report, script_texts
+    rep = fact_whitelist_check(script_texts(script), facts_path(Path(__file__).resolve().parent, script.get("episode", "")))
+    if rep["ok"]:
+        report.unlink(missing_ok=True)
+    else:
+        for line in format_report(rep):
+            log(line)
+        report.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
+    return rep
+
+
 # ---------------------------------------------------------------- ③ 장면 / 챕터
 def scene_plan(ch: dict, timing: dict) -> list[dict]:
     """가중치 → 시간. 경계는 가장 가까운 문장 시작에 맞추고, 장면마다 최소 3.5초."""
@@ -624,6 +671,17 @@ def main(argv=None) -> int:
         ok_mark.write_text(time.strftime("%Y-%m-%d %H:%M:%S"), encoding="utf-8")
         log(f"미리보기 승인 기록 {ok_mark} — 이제 전체(분할) 렌더 가능")
         return 0
+    fact = check_facts(script, WORK / "fact_check_failed.json")       # 작업 지시서 #111: GPU 를 쓰기 전에 막는다
+    if not fact["ok"]:
+        log("근거에 없는 숫자 → 렌더 중단 (research_facts.json 에 출처·기준일과 함께 추가하거나 대본을 고치세요)")
+        return 4
+    from ai_gateway.quality_gate import check_ui_overlap
+    boxes = ui_boxes(chs, not a.no_vtuber)
+    overlaps = check_ui_overlap(boxes)
+    if overlaps:
+        for o in overlaps:
+            log(o["detail"])
+        return 4
     est_sec = sum(c.get("chars", len(c["narration"])) for c in chs) / PREVIEW_CPS
     if a.preview:
         chs = chs[:1]
@@ -643,6 +701,7 @@ def main(argv=None) -> int:
     total = sum(t["duration"] for t in v["timing"].values())
     if not a.preview and not a.only_chapters:
         write_srt(chs, v["timing"], WORK / f"{a.name}.srt")
+        write_cuts(chs, v["timing"], boxes, WORK / f"{a.name}_cuts.json")
     if a.preview:
         return _finish_preview(parts[0], Path(v["narration"]), a.name)
     lst = WORK / "chapters" / "all.txt"
@@ -680,6 +739,7 @@ def main(argv=None) -> int:
            "probe": probe, "subs": subs, "render_sec": round(time.time() - t0), "facts_source": script["facts"]["source"],
            "unverified_numbers": {c["id"]: c["unverified_numbers"] for c in chs if c["unverified_numbers"]}}
     rep["quality_gate"] = GATE_LOG
+    rep["fact_check"] = {"facts_file": fact["facts_file"], "numbers_checked": fact["checked"], "ok": fact["ok"]}
     rep["vtuber_pip"] = not a.no_vtuber
     rep["tts_speed"] = ECON_TTS_SPEED
     rep["used_numbers"] = None
@@ -694,7 +754,8 @@ def main(argv=None) -> int:
     if not a.only_chapters and EPISODE == "04":
         rep["publish"] = {"note": "드라이브 업로드는 품질 게이트 통과 후 finalize_auto_ev 에서"}
     elif not a.only_chapters:
-        rep["publish"] = publish([final, thumb_out, WORK / f"{a.name}.srt"] + ([rpt] if EPISODE == "03" else []),
+        extra = [p for p in (WORK / f"{a.name}_cuts.json",) if p.exists()] + ([rpt] if EPISODE == "03" else [])
+        rep["publish"] = publish([final, thumb_out, WORK / f"{a.name}.srt"] + extra,
                                  upload=not a.no_upload)
         rpt.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
     log(f"완료 {final} · {total:.0f}초")

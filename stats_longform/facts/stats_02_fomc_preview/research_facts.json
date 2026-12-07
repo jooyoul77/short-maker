@@ -1,0 +1,7 @@
+{"episode": "stats_02_fomc_preview", "note": "episodes_02.USED_NUMBERS 에서 옮김",
+ "facts": [
+  {"text": "9/16: 25bp(0.25%) 인상 → 정책금리 3.75%~4.00%, 표결 12 대 0 (12명 전원)", "source": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260916a.htm", "as_of": "2026-09-16"},
+  {"text": "10/28: 3.75%~4.00% 동결, 표결 10 대 2 (찬성 10명, 반대 2명은 25bp 인상 희망)", "source": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261028a.htm", "as_of": "2026-10-28"},
+  {"text": "9월 점도표 중간값 2026말 4.1%, 2027말 4.1%, 2028말 3.9%", "source": "https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20260916.htm", "as_of": "2026-09-16"},
+  {"text": "6월 점도표 중간값 2026말 3.8%, 2027말 3.6%", "source": "https://fred.stlouisfed.org/series/FEDTARMD", "as_of": "2026-12-06"}
+ ]}

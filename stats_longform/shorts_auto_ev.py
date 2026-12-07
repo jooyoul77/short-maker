@@ -63,6 +63,8 @@ def main(argv=None) -> int:
     ap.add_argument("--reuse", action="store_true")
     ap.add_argument("--no-vtuber", action="store_true")
     a = ap.parse_args(argv)
+    if not s2.check_short_facts("stats_longform_03_auto_ev"):
+        return 4
     lr.EPISODE = "04"
     W = s2.WORK
     W.mkdir(parents=True, exist_ok=True)

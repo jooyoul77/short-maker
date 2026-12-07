@@ -262,6 +262,48 @@ def render_chart_clip(spec: dict, out_mp4: str | Path, bg_path: str | Path | Non
     return {"path": str(out), "frames": n, "last_frame_png": str(still)}
 
 
+def number_boxes(spec: dict) -> list[dict]:
+    """완성 상태 차트에서 숫자가 든 글자(출처 제외)의 화면 좌표 → [{name, box: [x0,y0,x1,y1]}] (UI 겹침 검사, #111)."""
+    c = Canvas()
+    try:
+        c.clear()
+        _panel(c, spec)
+        DRAW[spec["kind"]](c, spec, 1.0)
+        c.fig.canvas.draw()
+        r = c.fig.canvas.get_renderer()
+        out = []
+        for t in c.ax.texts:
+            s = t.get_text()
+            if not any(ch.isdigit() for ch in s) or s.startswith("출처 "):
+                continue
+            b = t.get_window_extent(r)          # matplotlib 좌표는 아래가 0
+            out.append({"name": s, "box": [round(b.x0), round(H - b.y1), round(b.x1), round(H - b.y0)]})
+        return out
+    finally:
+        c.close()
+
+
+def split_number_boxes(spec: dict) -> list[dict]:
+    """render_split_clip 의 큰 숫자(y=520)·부제(y=690) 좌표."""
+    from stats_longform.common import font
+    half, out = W // 2, []
+    for k, key in enumerate(("left", "right")):
+        s, cx = spec[key], k * half + half // 2
+        if s.get("num") is not None:
+            big = s.get("fmt", "{:,.0f}").format(s["num"]) + " " + s.get("unit", "")
+        else:
+            big = s.get("text", "")
+        sz = 150
+        while sz > 56 and font(sz, "black").getlength(big) > half - 190:
+            sz -= 6
+        for text, y, f in ((big, 520, font(sz, "black")), (s.get("sub", ""), 690, font(42, "bold"))):
+            if any(ch.isdigit() for ch in text):
+                w = f.getlength(text)
+                out.append({"name": text, "box": [round(cx - w / 2), round(y - f.size * 0.6),
+                                                  round(cx + w / 2), round(y + f.size * 0.6)]})
+    return out
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--demo", action="store_true")

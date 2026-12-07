@@ -63,6 +63,12 @@
 - TTS 말속도 `ECON_TTS_SPEED = 1.17`(`stats_longform/common.py`, 1.15~1.2배, 1.2 초과 금지). 문장 wav 에 `atempo` 를 적용한 뒤 실측 길이로 자막·컷·입 모양을 맞춘다.
 - 검증 영상: `rendered/vtuber_1min_test_v3.mp4` (`python tools/vtuber_pip_test.py`).
 
+## 12. 롱폼 오류 방지 3종 게이트 (작업 지시서 #111)
+- **음성 = 컷 최저점**: 평균 점수가 높아도 컷(문장) 1개가 미달이면 불합격. 숫자 일치율은 컷마다 100%. 리포트 `failed_cuts`(컷 번호·타임스탬프·유사도), 실패 컷만 최대 2회 부분 재합성.
+- **영상 = 전수 컷 스캔**: 가로 롱폼(컷 목록 `{영상}_cuts.json` 이 있거나 3분 이상)은 모든 컷·챕터 전환마다 1프레임(검은 화면·단색·로딩 실패) + 전 구간 4초 초과 정지 검사. 정지 판정은 자막·PIP·뉴스 바를 뺀 본화면 기준.
+- **UI 겹침**: 앵커 PIP(원형)가 뉴스 하단 바·자막·차트 핵심 수치에 닿으면 렌더 전에 중단.
+- **숫자 잠금**: 대본·자막·차트의 통계·금액·%는 `stats_longform|econ_cartoon/facts/<에피소드>/research_facts.json`(`text`·`source`·`as_of` 필수)에 있어야 렌더. 새 에피소드는 대본보다 근거 파일을 먼저, 원자료를 보고 쓴다(대본에서 베끼지 않는다). 점검 `python -m ai_gateway.fact_check script.json research_facts.json`.
+
 ## 자동 필터 사용법
 - 코드: `from ai_gateway.quality_gate import check_shorts_order` → `{"passes", "reasons", "metrics"}`.
 - 명령줄: `python -m ai_gateway.quality_gate 주문서.json` (통과 0 / 차단 1).
