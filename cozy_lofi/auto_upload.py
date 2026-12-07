@@ -80,7 +80,7 @@ def entry(video: Path, rep: dict) -> dict:
 def run(long_video: Path = DEFAULT_LONG, short_video: Path | None = DEFAULT_SHORT) -> int:
     from cozy_lofi.metadata_en import build_meta
 
-    out: dict = {"work_order": "#113", "channel": CHANNEL, "ok": False, "long": None, "short": None}
+    out: dict = {"work_order": "#114", "channel": CHANNEL, "ok": False, "long": None, "short": None}
 
     def finish(code: int) -> int:
         out["ok"] = code == 0

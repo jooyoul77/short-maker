@@ -67,13 +67,31 @@ class NeedsVerification(UploadError):
 
 
 VERIFY_MARKERS = ("우선 전화번호를 인증", "verify your phone number")
+# #114: 인증 직후엔 "설정 완료 · 이미 이 기능을 이용할 수 있습니다 · 새로고침" 안내가 뜨고 첨부한 파일이 버려진다
+REFRESH_MARKERS = ("이미 이 기능을 이용할 수 있습니다", "You already have access to this feature")
 
 
-def check_verification(page, wait_s: float = 8.0) -> None:
-    """파일 첨부 직후 뜨는 '전화번호 인증' 팝업 감지 (#112)."""
-    sels = [f"text={m}" for m in VERIFY_MARKERS]
-    if first_visible(page, sels, wait_s) is not None:
+def check_verification(page, wait_s: float = 8.0) -> bool:
+    """파일 첨부 직후 팝업 감지. '전화번호 인증' 필요면 예외(#112), '새로고침' 안내면 True(#114)."""
+    sels = [f"text={m}" for m in VERIFY_MARKERS + REFRESH_MARKERS]
+    if first_visible(page, sels, wait_s) is None:
+        return False
+    if first_visible(page, [f"text={m}" for m in VERIFY_MARKERS], 0) is not None:
         raise NeedsVerification("15분 초과 영상은 채널 전화번호 인증이 필요 (https://www.youtube.com/verify)")
+    return True
+
+
+def attach_video(page, video: Path, tries: int = 3) -> None:
+    """업로드 창을 열고 파일을 넣는다. 새로고침 안내가 뜨면 스튜디오를 다시 열어 재첨부한다."""
+    for attempt in range(1, tries + 1):
+        how = open_upload_dialog(page)   # open_studio 의 goto 가 새로고침 역할
+        log(f"업로드 창 열림 ({how})")
+        page.locator("input[type=file]").first.set_input_files(str(video))
+        if not check_verification(page):
+            return
+        log(f"'새로고침' 안내 — 페이지를 다시 열고 재첨부 ({attempt}/{tries})")
+        page.wait_for_timeout(3000)
+    raise UploadError(f"'페이지를 새로고침해 보세요' 안내가 {tries}번 반복됨")
 
 
 def log(msg: str) -> None:
@@ -833,11 +851,8 @@ def open_upload_dialog(page) -> str:
 
 def upload_video(page, video: Path, meta: dict, checks_timeout: int, landscape: bool = False,
                  upload_timeout: int = 10 * 3600) -> str:
-    how = open_upload_dialog(page)
-    log(f"업로드 창 열림 ({how})")
-    page.locator("input[type=file]").first.set_input_files(str(video))
+    attach_video(page, video)
     log("파일 첨부 완료, 세부정보 입력 중")
-    check_verification(page)
 
     title_box = must(page, ["ytcp-uploads-dialog #title-textarea #textbox",
                             "#title-textarea #textbox"], "제목 칸", 90)
