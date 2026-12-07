@@ -74,13 +74,13 @@ def qc_summary(rep: dict) -> dict | None:
 def entry(video: Path, rep: dict) -> dict:
     return {"video": str(video), "url": rep.get("url"), "status": rep.get("status"), "exit_code": rep.get("exit_code"),
             "pinned_comment": rep.get("pinned_comment"), "error": rep.get("error"), "qc_4frames": qc_summary(rep),
-            **{k: rep[k] for k in ("block_text", "block_shot", "verify_page") if rep.get(k)}}
+            **{k: rep[k] for k in ("block_text", "block_shot", "verify_page", "popup_attempts") if rep.get(k)}}
 
 
 def run(long_video: Path = DEFAULT_LONG, short_video: Path | None = DEFAULT_SHORT) -> int:
     from cozy_lofi.metadata_en import build_meta
 
-    out: dict = {"work_order": "#114", "channel": CHANNEL, "ok": False, "long": None, "short": None}
+    out: dict = {"work_order": "#115", "channel": CHANNEL, "ok": False, "long": None, "short": None}
 
     def finish(code: int) -> int:
         out["ok"] = code == 0

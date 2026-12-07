@@ -73,25 +73,65 @@ REFRESH_MARKERS = ("이미 이 기능을 이용할 수 있습니다", "You alrea
 
 def check_verification(page, wait_s: float = 8.0) -> bool:
     """파일 첨부 직후 팝업 감지. '전화번호 인증' 필요면 예외(#112), '새로고침' 안내면 True(#114)."""
-    sels = [f"text={m}" for m in VERIFY_MARKERS + REFRESH_MARKERS]
+    # visible=true: '확인' 으로 닫힌 이전 팝업이 숨은 채 남아도 새 팝업을 놓치지 않는다 (#115)
+    sels = [f"text={m} >> visible=true" for m in VERIFY_MARKERS + REFRESH_MARKERS]
     if first_visible(page, sels, wait_s) is None:
         return False
-    if first_visible(page, [f"text={m}" for m in VERIFY_MARKERS], 0) is not None:
+    if first_visible(page, [f"text={m} >> visible=true" for m in VERIFY_MARKERS], 0) is not None:
         raise NeedsVerification("15분 초과 영상은 채널 전화번호 인증이 필요 (https://www.youtube.com/verify)")
     return True
 
 
-def attach_video(page, video: Path, tries: int = 3) -> None:
-    """업로드 창을 열고 파일을 넣는다. 새로고침 안내가 뜨면 스튜디오를 다시 열어 재첨부한다."""
-    for attempt in range(1, tries + 1):
-        how = open_upload_dialog(page)   # open_studio 의 goto 가 새로고침 역할
-        log(f"업로드 창 열림 ({how})")
-        page.locator("input[type=file]").first.set_input_files(str(video))
-        if not check_verification(page):
+POPUP_OK_SELECTORS = [
+    "[role=dialog] button:has-text('확인') >> visible=true", "ytcp-button:has-text('확인') >> visible=true",
+    "button:has-text('확인') >> visible=true", "button:has-text('OK') >> visible=true",
+]
+ROUND_REST_S = 5 * 60
+
+
+def attach_video(page, video: Path, channel: str | None = None, attempts: list | None = None,
+                 rounds: int = 3, rest_s: int = ROUND_REST_S) -> None:
+    """업로드 창을 열고 파일을 넣는다. '새로고침' 안내가 뜨면 (#115) 라운드마다
+    ① '확인' 후 같은 창에 재첨부 ② about:blank 를 거쳐 스튜디오를 새로 열고 재첨부, 라운드 사이 5분 휴식."""
+    attempts = [] if attempts is None else attempts
+
+    def try_attach(rnd: int, method: str) -> bool:
+        if channel:
+            cur = current_channel(page)
+            if cur != channel:
+                raise UploadError(f"채널이 다름 (현재 '{cur}', 원하는 '{channel}') — 올리지 않고 중단")
+        box = page.locator("input[type=file]").first
+        if method == "same_dialog":
+            box.set_input_files([])
+        box.set_input_files(str(video))
+        blocked = check_verification(page)
+        rec = {"round": rnd, "method": method, "at": datetime.now().isoformat(timespec="seconds"),
+               "popup": visible_dialog_text(page).split("---")[-1].strip() if blocked else None,
+               "shot": screenshot(page, video.stem, f"r{rnd}_{method}")}
+        attempts.append(rec)
+        log(f"{rnd}라운드 {method}: " + ("'새로고침' 안내" if blocked else "파일 접수"))
+        return not blocked
+
+    for rnd in range(1, rounds + 1):
+        if rnd > 1:
+            log(f"{rest_s // 60}분 쉬고 {rnd}라운드")
+            time.sleep(rest_s)
+            page.goto("about:blank")
+        log(f"업로드 창 열림 ({open_upload_dialog(page)})")
+        if try_attach(rnd, "fresh_open"):
             return
-        log(f"'새로고침' 안내 — 페이지를 다시 열고 재첨부 ({attempt}/{tries})")
-        page.wait_for_timeout(3000)
-    raise UploadError(f"'페이지를 새로고침해 보세요' 안내가 {tries}번 반복됨")
+        ok_btn = first_visible(page, POPUP_OK_SELECTORS, 5)
+        if ok_btn is not None:
+            ok_btn.click()
+            page.wait_for_timeout(2000)
+            if file_picker_ready(page, 5) and try_attach(rnd, "same_dialog"):
+                return
+        page.goto("about:blank")
+        page.wait_for_timeout(2000)
+        log(f"업로드 창 열림 ({open_upload_dialog(page)})")
+        if try_attach(rnd, "blank_reload"):
+            return
+    raise UploadError(f"'페이지를 새로고침해 보세요' 안내가 {rounds}라운드 동안 반복됨 (첨부 {len(attempts)}회)")
 
 
 def log(msg: str) -> None:
@@ -850,8 +890,8 @@ def open_upload_dialog(page) -> str:
 
 
 def upload_video(page, video: Path, meta: dict, checks_timeout: int, landscape: bool = False,
-                 upload_timeout: int = 10 * 3600) -> str:
-    attach_video(page, video)
+                 upload_timeout: int = 10 * 3600, channel: str | None = None, attempts: list | None = None) -> str:
+    attach_video(page, video, channel, attempts)
     log("파일 첨부 완료, 세부정보 입력 중")
 
     title_box = must(page, ["ytcp-uploads-dialog #title-textarea #textbox",
@@ -1151,7 +1191,8 @@ def run(args) -> int:
                 url = prev_url
                 log(f"고정댓글만 다시 시도: {url}")
             else:
-                url = upload_video(page, video, meta, args.checks_timeout, landscape=args.qc_landscape)
+                url = upload_video(page, video, meta, args.checks_timeout, landscape=args.qc_landscape,
+                                   channel=args.channel, attempts=rep.setdefault("popup_attempts", []))
                 log(f"게시 완료: {url}")
             rep["url"] = url
             pinned = False
