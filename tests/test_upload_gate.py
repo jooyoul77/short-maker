@@ -71,3 +71,19 @@ def test_gate_rerenders_once(tmp_path):
     # 재렌더 후에도 틀리면 qc_failed
     g2 = qg.run_upload_gate(p, SCRIPT, lambda t: None, lambda v: "전혀 다른 말", out_dir=tmp_path / "f")
     assert g2["status"] == "qc_failed"
+
+
+def test_number_values_korean_vs_arabic():
+    """#109: 한글 수읽기와 STT 아라비아 표기는 같은 값이면 일치."""
+    assert qg.number_values("사천이백삼십사만 원") == qg.number_values("4,234만 원") == [42340000.0]
+    assert qg.number_values("육십사만 구천 대") == qg.number_values("64만 9천 대") == [649000.0]
+    assert qg.number_values("이십일 점 육 퍼센트") == qg.number_values("-21.6%") == [21.6]
+    assert qg.number_values("이 사업은 일본 삼성") == []
+
+
+def test_stt_value_gate_accepts_arabic_and_catches_wrong_value():
+    script = "하이브리드 풀옵션은 4,234만 원, 시작가는 336만 원 올랐습니다."
+    ok = qg.audio_stt_audit("x", script, transcribe=lambda v: "하이브리드 풀옵션은 4,234만 원, 시작가는 336만 원 올랐습니다.")
+    assert ok["ok"] and ok["number_miss_rate"] == 0
+    bad = qg.audio_stt_audit("x", script, transcribe=lambda v: "하이브리드 풀옵션은 423만 원, 시작가는 33만 원 올랐습니다.")
+    assert bad["number_miss_rate"] > qg.NUM_MISS_MAX and not bad["ok"]

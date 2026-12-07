@@ -317,7 +317,10 @@ BG_PROMPTS = {
     "thumb": f"split composition: left a closed old european factory gate in cold blue grey light, right a glowing modern compact sedan interior screen in warm gold light, cinematic high contrast, {_STYLE}",
 }
 
-TTS_REPLACE = [("SNE", "에스엔이"), ("KAMA", "카마"), ("BYD", "비와이디"), ("SDV", "에스디브이"), ("모델 Y", "모델 와이"), ("모델Y", "모델 와이")]
+TTS_REPLACE = [("SNE", "에스엔이"), ("KAMA", "카마"), ("BYD", "비와이디"), ("SDV", "에스디브이"), ("모델 Y", "모델 와이"), ("모델Y", "모델 와이"),
+               # #109 재검수: STT 로 뭉개짐이 확인된 구절만 한글 읽기·띄어쓰기 보정
+               ("3막,", "삼 막,"), ("4.5배의 원가", "사 점 오 배의 원가"), ("9.9인치", "구 점 구 인치"),
+               ("2,062만 원에서", "이천 영육십이 만 원에서")]
 # 숫자 읽기 뒤 '숫자+단위' 붙여쓰기를 띄어쓰기로 (CLAUDE.md)
 _UNIT_AFTER = "달러|유로|엔|원|퍼센트|개월|대|명|배|인치|위|년|월|일|조|억|만"
 

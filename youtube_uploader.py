@@ -791,22 +791,24 @@ def post_and_pin(page, vid: str, text: str, tries: int = 4) -> bool:
                 page.wait_for_timeout(900)
                 if first_visible(page, ["#simplebox-placeholder", "#placeholder-area"], 1):
                     break
-            must(page, ["#simplebox-placeholder", "#placeholder-area"], "댓글 입력칸", 15).click()
-            box = must(page, ["#contenteditable-root", "ytd-commentbox #contenteditable-root"], "댓글 입력칸", 10)
-            box.click()
-            lines = text.split("\n")
-            for i, ln in enumerate(lines):
-                if ln:
-                    page.keyboard.insert_text(ln)
-                if i < len(lines) - 1:
-                    page.keyboard.press("Shift+Enter")
-            must(page, ["ytd-commentbox #submit-button button", "#submit-button button",
-                        "#submit-button"], "댓글 버튼").click()
-            log("댓글 등록")
-            page.wait_for_timeout(4000)
-
             first_line = norm(text.split("\n")[0])[:20]
-            mine = page.locator("ytd-comment-thread-renderer").filter(has_text=first_line).first
+            if page.locator("ytd-comment-thread-renderer").filter(has_text=first_line).count() > 0:
+                log("같은 댓글이 이미 있음 — 새로 달지 않고 고정만 시도")      # 재시도 때 중복 게시 방지
+            else:
+                must(page, ["#simplebox-placeholder", "#placeholder-area"], "댓글 입력칸", 15).click()
+                box = must(page, ["#contenteditable-root", "ytd-commentbox #contenteditable-root"], "댓글 입력칸", 10)
+                box.click()
+                lines = text.split("\n")
+                for i, ln in enumerate(lines):
+                    if ln:
+                        page.keyboard.insert_text(ln)
+                    if i < len(lines) - 1:
+                        page.keyboard.press("Shift+Enter")
+                must(page, ["ytd-commentbox #submit-button button", "#submit-button button",
+                            "#submit-button"], "댓글 버튼").click()
+                log("댓글 등록")
+                page.wait_for_timeout(4000)
+            mine =page.locator("ytd-comment-thread-renderer").filter(has_text=first_line).first
             mine.wait_for(timeout=20_000)
             mine.hover()
             mine.locator("#action-menu button, #action-menu yt-icon-button").first.click()

@@ -43,6 +43,18 @@ DEFAULT_SCRIPT = "같은 날 반도체는 3.9퍼센트 오르고, 비트코인�
 _whisper_cache: dict = {}
 
 
+def _ensure_cuda_dlls() -> None:
+    """studio venv 에 cuBLAS 가 없어 Whisper 가 CPU 로 떨어지는 것을 막는다: tts_venv 의 torch/lib DLL 경로를 빌려 쓴다."""
+    import os
+    d = ROOT / "tts_venv" / "Lib" / "site-packages" / "torch" / "lib"
+    if d.is_dir() and str(d) not in os.environ.get("PATH", ""):
+        try:
+            os.add_dll_directory(str(d))
+        except (AttributeError, OSError):
+            pass
+        os.environ["PATH"] = str(d) + os.pathsep + os.environ.get("PATH", "")
+
+
 def log(msg: str) -> None:
     print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
 
@@ -50,6 +62,7 @@ def log(msg: str) -> None:
 # ── 1. 음성 → 단어 타임스탬프 ─────────────────────────────────────────────
 def load_whisper(model_size: str = "small", device: str = "auto"):
     """(WhisperModel, device, compute_type). CUDA 실패(cuBLAS/cuDNN DLL 없음 등)면 CPU int8."""
+    _ensure_cuda_dlls()
     from faster_whisper import WhisperModel
     tries = [("cuda", "float16"), ("cpu", "int8")] if device == "auto" else \
         [(device, "float16" if device == "cuda" else "int8")]

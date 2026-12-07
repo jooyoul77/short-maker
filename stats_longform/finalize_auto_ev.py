@@ -15,6 +15,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+import os  # noqa: E402
+_CUDA = ROOT / "tts_venv" / "Lib" / "site-packages" / "torch" / "lib"   # studio venv 에 cuBLAS 가 없어 CPU 폴백(9분 영상 10분+)되는 것 방지
+if _CUDA.is_dir():
+    os.add_dll_directory(str(_CUDA))
+    os.environ["PATH"] = str(_CUDA) + os.pathsep + os.environ["PATH"]
 from stats_longform import longform_render as lr  # noqa: E402
 from stats_longform import episodes_auto_ev as ev  # noqa: E402
 from stats_longform import shorts_auto_ev as sa  # noqa: E402

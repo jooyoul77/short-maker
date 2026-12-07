@@ -467,6 +467,67 @@ def number_spans(text: str) -> list[str]:
     return out
 
 
+_KD = {c: i for i, c in enumerate("영일이삼사오육칠팔구")}
+_KS = {"십": 10, "백": 100, "천": 1000}
+_KB = {"만": 10 ** 4, "억": 10 ** 8, "조": 10 ** 12}
+_VAL_UNITS = ("밀리리터|리터|kg|cm|mm|개월|퍼센트|프로|%|유로|달러|원|개|병|명|초|분|시간|번|장|대|도|배|년|월|일|위|호|포인트|점")
+_ARAB = r"\d[\d,]*(?:\.\d+)?"
+_KTOK = rf"(?<![가-힣])[{_KO_NUM_CH}]+"
+_KDEC = r"(?:\s*점\s*(?:[영일이삼사오육칠팔구]\s*)+)?"
+_VAL_RUN = re.compile(rf"(?:{_ARAB}|{_KTOK})(?:\s*(?:{_ARAB}|[{_KO_NUM_CH}]+))*{_KDEC}(?:(?![가-힣])|(?=\s*(?:{_VAL_UNITS})))")
+
+
+def _eval_run(run: str) -> float | None:
+    """'사천이백삼십사만'·'64만 9천'·'4,234만'·'4,234,000'·'이십일 점 육' → 숫자 값."""
+    run = run.strip()
+    frac = 0.0
+    m = re.search(r"\s*점\s*((?:[영일이삼사오육칠팔구]\s*)+)$", run)
+    if m:
+        digits = "".join(str(_KD[c]) for c in m.group(1) if c in _KD)
+        frac = float("0." + digits) if digits else 0.0
+        run = run[:m.start()]
+    total = section = cur = 0
+    seen_cur = False
+    for tok in re.findall(rf"{_ARAB}|[{_KO_NUM_CH}]", run):
+        if tok[0].isdigit():
+            v = float(tok.replace(",", ""))
+            cur, seen_cur = (int(v) if v == int(v) else v), True
+            if v != int(v) and not frac:
+                frac, cur = v - int(v), int(v)
+        elif tok in _KD:
+            cur, seen_cur = _KD[tok], True
+        elif tok in _KS:
+            section += (cur if seen_cur and cur else 1) * _KS[tok]
+            cur, seen_cur = 0, False
+        elif tok in _KB:
+            section += cur
+            total += (section or 1) * _KB[tok]
+            section, cur, seen_cur = 0, 0, False
+    val = total + section + cur + frac
+    return float(val)
+
+
+def number_values(text: str, min_value: float = 10.0) -> list[float]:
+    """텍스트(한글 읽기/아라비아 뒤섞임)의 숫자를 값으로 변환. 10 미만 정수는 STT 표기가 갈려 퍼센트·소수만 남긴다."""
+    out: list[float] = []
+    for m in _VAL_RUN.finditer(text or ""):
+        run = m.group(0)
+        tail = (text or "")[m.end():m.end() + 6].lstrip()
+        try:
+            v = _eval_run(run)
+        except (ValueError, KeyError):
+            continue
+        if v is None or v == 0:
+            continue
+        pct = bool(re.match(r"(퍼센트|프로|%)", tail))
+        if not (v >= min_value or v != int(v) or pct):
+            continue
+        if re.fullmatch(r"[가-힣]", run.strip()) and not re.match(rf"\s*(?:{_VAL_UNITS})", (text or "")[m.end():m.end() + 6]):
+            continue        # '이'·'사'·'오' 같은 한 글자는 단위가 붙을 때만 수로 본다
+        out.append(round(v, 6))
+    return out
+
+
 def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_MIN_RATIO,
                     num_miss_max: float = NUM_MISS_MAX) -> dict:
     """영상(또는 wav) 음성을 로컬 faster-whisper(GPU)로 받아쓰고 대본과 비교.
@@ -486,16 +547,20 @@ def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_
     heard_n = _norm_ko(normalize_tts_text(heard))
     a = _norm_ko(exp)
     ratio = difflib.SequenceMatcher(None, a, heard_n).ratio() if heard_n else 0.0
-    spans = number_spans(exp)
+    from collections import Counter
+    want = number_values(exp)
+    have = Counter()      # raw·normalize 표기가 같은 숫자를 두 번 세지 않게 값마다 큰 쪽 개수만
+    a1, a2 = Counter(number_values(heard)), Counter(number_values(normalize_tts_text(heard)))
+    for k in set(a1) | set(a2):
+        have[k] = max(a1[k], a2[k])
+    spans = want
     missing = []
-    for sp in spans:
-        if sp in heard_n:
-            continue
-        # 오인식 허용: 구절과 가장 비슷한 부분이 85% 이상이면 인정
-        best = max((difflib.SequenceMatcher(None, sp, heard_n[i:i + len(sp) + 1]).ratio()
-                    for i in range(0, max(1, len(heard_n) - len(sp) + 1))), default=0.0)
-        if best < 0.85:
-            missing.append(sp)
+    for v in want:
+        if have.get(v, 0) > 0:
+            have[v] -= 1
+        else:
+            missing.append(v)
+    missing = [f"{v:g}" if v == int(v) else str(v) for v in missing]
     miss_rate = len(missing) / len(spans) if spans else 0.0
     ok = ratio >= min_ratio and miss_rate <= num_miss_max
     return {"ok": ok, "ratio": round(ratio, 3), "threshold": min_ratio, "number_spans": len(spans),
