@@ -470,7 +470,7 @@ def number_spans(text: str) -> list[str]:
 _KD = {c: i for i, c in enumerate("영일이삼사오육칠팔구")}
 _KS = {"십": 10, "백": 100, "천": 1000}
 _KB = {"만": 10 ** 4, "억": 10 ** 8, "조": 10 ** 12}
-_VAL_UNITS = ("밀리리터|리터|kg|cm|mm|개월|퍼센트|프로|%|유로|달러|원|개|병|명|초|분|시간|번|장|대|도|배|년|월|일|위|호|포인트|점")
+_VAL_UNITS = ("밀리리터|리터|kg|cm|mm|개월|퍼센트|프로|%|유로|달러|원|개|병|명|초|분|시간|번|장|대|도|배|년|월|일|위|호|포인트|점|엔|인치")
 _ARAB = r"\d[\d,]*(?:\.\d+)?"
 _KTOK = rf"(?<![가-힣])[{_KO_NUM_CH}]+"
 _KDEC = r"(?:\s*점\s*(?:[영일이삼사오육칠팔구]\s*)+)?"
@@ -507,107 +507,418 @@ def _eval_run(run: str) -> float | None:
     return float(val)
 
 
-def number_values(text: str, min_value: float = 10.0) -> list[float]:
-    """텍스트(한글 읽기/아라비아 뒤섞임)의 숫자를 값으로 변환. 10 미만 정수는 STT 표기가 갈려 퍼센트·소수만 남긴다."""
-    out: list[float] = []
+_MONEY_PCT = {"원": "원", "달러": "달러", "유로": "유로", "엔": "엔", "%": "%", "퍼센트": "%", "프로": "%"}
+
+
+def _iter_numbers(text: str):
+    """텍스트 속 숫자 구절 → (match, 값). '이'·'사' 같은 한 글자는 단위가 붙을 때만 수로 본다."""
     for m in _VAL_RUN.finditer(text or ""):
         run = m.group(0)
-        tail = (text or "")[m.end():m.end() + 6].lstrip()
         try:
             v = _eval_run(run)
         except (ValueError, KeyError):
             continue
         if v is None or v == 0:
             continue
-        pct = bool(re.match(r"(퍼센트|프로|%)", tail))
-        if not (v >= min_value or v != int(v) or pct):
+        if re.fullmatch(r"[가-힣]", run.strip()) and not re.match(rf"\s*(?:{_VAL_UNITS})", text[m.end():m.end() + 6]):
             continue
-        if re.fullmatch(r"[가-힣]", run.strip()) and not re.match(rf"\s*(?:{_VAL_UNITS})", (text or "")[m.end():m.end() + 6]):
-            continue        # '이'·'사'·'오' 같은 한 글자는 단위가 붙을 때만 수로 본다
-        out.append(round(v, 6))
+        yield m, round(v, 6)
+
+
+def number_items(text: str, min_value: float = 10.0) -> list[tuple[float, str]]:
+    """(값, 단위) 목록. 단위는 금액·외화·퍼센트만 구분하고 나머지는 ''.
+    10 미만 정수는 STT 표기가 갈려 금액·외화·퍼센트·소수만 남긴다."""
+    out: list[tuple[float, str]] = []
+    for m, v in _iter_numbers(text or ""):
+        um = re.match(r"\s*(퍼센트|프로|%|유로|달러|원|엔(?!진))", text[m.end():m.end() + 6])
+        unit = _MONEY_PCT[um.group(1)] if um else ""
+        if v >= min_value or v != int(v) or unit:
+            out.append((v, unit))
     return out
 
 
-def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_MIN_RATIO,
-                    num_miss_max: float = NUM_MISS_MAX) -> dict:
-    """영상(또는 wav) 음성을 로컬 faster-whisper(GPU)로 받아쓰고 대본과 비교.
-    script 는 TTS 에 실제 넣은 한글 읽기 대본(가격·수량이 한글)이어야 한다 — 아니면 normalize 한다."""
+def number_values(text: str, min_value: float = 10.0) -> list[float]:
+    """텍스트(한글 읽기/아라비아 뒤섞임)의 숫자를 값으로 변환."""
+    return [v for v, _ in number_items(text, min_value)]
+
+
+def _fmt_num(v: float, unit: str = "") -> str:
+    return (f"{int(v)}" if v == int(v) else f"{v}") + unit
+
+
+# ---------------------------------------------------------------- 컷(문장) 단위 검수 (작업 지시서 #110)
+CUT_SIM_MIN = 0.75            # 컷(문장) 자모 유사도 하한
+WORD_SIM_MIN = 0.65           # 3음절 이상 단어의 자모 유사도 하한
+SYNC_START_MAX = 1.0          # 자막 등장 ↔ 말 시작 허용 차이(초)
+SYNC_END_LATE_MAX = 1.0       # 자막이 사라진 뒤에도 말이 이어지는 허용 시간
+SYNC_END_EARLY_MAX = 2.0      # 말이 끝난 뒤에도 자막이 남는 허용 시간
+MAX_RETRIES = 2
+CANDIDATES_PATH = ROOT / "output" / "qc" / "pronunciation_candidates.json"
+
+
+def split_cuts(script: str) -> list[str]:
+    """대본 → 컷(문장) 목록. focus_short.sentences·longform.split_sentences 와 같은 경계."""
+    return [x.strip() for x in re.split(r"(?<=[.!?？])\s+|\n+", script or "") if x.strip()]
+
+
+def parse_srt(path) -> list[dict]:
+    def sec(t: str) -> float:
+        h, m, rest = t.split(":")
+        return int(h) * 3600 + int(m) * 60 + float(rest.replace(",", "."))
+    out = []
+    for block in re.split(r"\n\s*\n", Path(path).read_text(encoding="utf-8-sig").replace("\r\n", "\n")):
+        m = re.search(r"(\d+:\d+:\d+[,.]\d+)\s*-->\s*(\d+:\d+:\d+[,.]\d+)[^\n]*\n(.+)", block, re.S)
+        if m:
+            out.append({"start": sec(m.group(1)), "end": sec(m.group(2)), "text": " ".join(m.group(3).split())})
+    return out
+
+
+def find_srt(video: Path) -> Path | None:
+    video = Path(video)
+    for stem in dict.fromkeys((video.stem, re.sub(r"_final$", "", video.stem))):
+        p = video.with_name(stem + ".srt")
+        if p.is_file():
+            return p
+    return None
+
+
+def _canon(text: str) -> str:
+    """비교용 표준형: 발음 사전 적용 + 숫자 구절은 아라비아 값 + 글자·숫자만."""
+    from studio.pipeline.number_ko import apply_pronunciation
+    t = apply_pronunciation(text or "").replace("%", " 퍼센트")
+    out, last = [], 0
+    for m, v in _iter_numbers(t):
+        out += [t[last:m.start()], _fmt_num(v)]
+        last = m.end()
+    out.append(t[last:])
+    return _norm_ko("".join(out).replace("퍼센트", "프로")).lower()
+
+
+def _jamo(s: str) -> str:
+    import unicodedata
+    return unicodedata.normalize("NFD", s)
+
+
+def _sim(a: str, b: str) -> float:
     import difflib
+    return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio() if a and b else 0.0
+
+
+def _best_window(word: str, hay: str) -> tuple[float, str]:
+    """hay(표준형) 안에서 word 와 가장 비슷한 구간 → (자모 유사도, 구간)."""
+    target, best = _jamo(word), (0.0, "")
+    for size in (len(word) - 1, len(word), len(word) + 1):
+        for i in range(max(1, len(hay) - size + 1)):
+            seg = hay[i:i + size]
+            r = _sim(target, _jamo(seg))
+            if r > best[0]:
+                best = (r, seg)
+    return best
+
+
+def _assign(items: list[str], targets: list[str]) -> list[int]:
+    """items(STT 단어·자막 줄)를 글자 정렬로 targets(컷 표준형) 번호에 배정한다."""
+    import difflib
+    ref = "".join(targets)
+    owner = [i for i, t in enumerate(targets) for _ in t]
+    canon = [_canon(x) for x in items]
+    hyp = "".join(canon)
+    if not ref or not hyp:
+        return [0] * len(items)
+    pos = [0] * len(hyp)
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, ref, hyp, autojunk=False).get_opcodes():
+        for j in range(j1, j2):
+            k = i1 + (j - j1) if tag == "equal" else i1 + (j - j1) * (i2 - i1) // max(1, j2 - j1)
+            pos[j] = min(max(k, 0), len(ref) - 1)
+    out, at, prev = [], 0, 0
+    for c in canon:
+        if c:
+            prev = max(prev, owner[pos[at + len(c) // 2]])
+            at += len(c)
+        out.append(prev)
+    return out
+
+
+def _merge_split_numbers(words: list[dict]) -> list[dict]:
+    """whisper 가 '4' ',850' 처럼 가른 숫자 조각을 앞 단어에 붙인다."""
+    out: list[dict] = []
+    for w in words:
+        if out and re.match(r"[,.%]", w["word"]) and re.search(r"\d$", out[-1]["word"]):
+            out[-1] = {**out[-1], "word": out[-1]["word"] + w["word"], "end": w.get("end")}
+        else:
+            out.append(dict(w))
+    return out
+
+
+def _heard_numbers(text: str):
+    """STT 문장의 (값 → 개수, 값 → 단위들). 원문·정규화 표기를 두 번 세지 않게 값마다 큰 쪽 개수만."""
+    from collections import Counter
     from studio.pipeline.number_ko import normalize_tts_text
-    exp = normalize_tts_text(script or "")
+    count, units = Counter(), {}
+    for variant in (text, normalize_tts_text(text)):
+        items = number_items(variant, 0)
+        for v, n in Counter(v for v, _ in items).items():
+            count[v] = max(count[v], n)
+        for v, u in items:
+            units.setdefault(v, set()).add(u)
+    return count, units
+
+
+def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = None) -> list[dict]:
+    """컷마다 ① 숫자(대본·자막·STT) ② 뭉개짐·오발음 ③ 자막-음성 타이밍 검사 → 문제 컷 목록.
+    words: [{word, start?, end?}] (STT). subtitles: [{start, end, text}] (SRT)."""
+    from collections import Counter
+    from studio.pipeline.number_ko import apply_pronunciation, normalize_tts_text
+    shown = split_cuts(script)
+    spoken = [normalize_tts_text(apply_pronunciation(x)) for x in shown]
+    canon = [_canon(x) for x in spoken]
+    words = _merge_split_numbers(words)
+    heard_words: list[list[dict]] = [[] for _ in shown]
+    for w, i in zip(words, _assign([w["word"] for w in words], canon)):
+        heard_words[i].append(w)
+    subs: list[list[dict]] = [[] for _ in shown]
+    for c, i in zip(subtitles or [], _assign([c["text"] for c in subtitles or []], canon)):
+        subs[i].append(c)
+    heard = [apply_pronunciation(" ".join(w["word"] for w in ws), "stt_equiv") for ws in heard_words]
+    nums = [_heard_numbers(h) for h in heard]
+    left = [Counter(c) for c, _ in nums]
+    want = [number_items(x) for x in spoken]
+    missing: list[list[tuple[float, str]]] = [[] for _ in shown]
+    wrong_unit: list[list[str]] = [[] for _ in shown]
+    pending: list[tuple[int, float, str]] = []
+    for i, items in enumerate(want):          # 먼저 자기 컷에서 찾고
+        for v, u in items:
+            if left[i][v] > 0:
+                left[i][v] -= 1
+                got = {x for x in nums[i][1].get(v, set()) if x}
+                if u and got and u not in got:
+                    wrong_unit[i].append(f"{_fmt_num(v, u)} → {_fmt_num(v, '/'.join(sorted(got)))}")
+            else:
+                pending.append((i, v, u))
+    for i, v, u in pending:                   # 컷 경계에서 넘어간 숫자는 앞뒤 컷의 남는 값으로
+        j = next((j for j in (i - 1, i + 1) if 0 <= j < len(shown) and left[j][v] > 0), None)
+        if j is None:
+            missing[i].append((v, u))
+        else:
+            left[j][v] -= 1
+
+    errors = []
+    for i, text in enumerate(shown):
+        reasons: list[dict] = []
+        bad_words: list[dict] = []
+        sub_text = " ".join(c["text"] for c in subs[i])
+        if missing[i]:
+            reasons.append({"type": "number_misread", "detail": "음성에서 못 들은 숫자: "
+                            + ", ".join(_fmt_num(v, u) for v, u in missing[i]),
+                            "numbers": [_fmt_num(v) for v, _ in missing[i]]})
+        if wrong_unit[i]:
+            reasons.append({"type": "unit_misread", "detail": "단위가 다름: " + ", ".join(wrong_unit[i])})
+        if subtitles:
+            a = Counter(number_values(spoken[i]))
+            b = Counter(number_values(normalize_tts_text(apply_pronunciation(sub_text))))
+            if a != b:
+                reasons.append({"type": "number_subtitle", "detail":
+                                f"자막 숫자 {[_fmt_num(v) for v in b.elements()]} ≠ 대본 숫자 {[_fmt_num(v) for v in a.elements()]}"})
+        near = _canon(" ".join(heard[max(0, i - 1):i + 2]))
+        mine = _canon(heard[i])
+        sim = _sim(_jamo(canon[i]), _jamo(mine))
+        for tok in spoken[i].split():
+            c = _canon(tok)
+            if len(c) < 3 or any(ch.isdigit() for ch in c) or number_values(tok, 0) or c in near:
+                continue
+            r, seg = _best_window(c, mine or near)
+            if r < WORD_SIM_MIN:
+                bad_words.append({"expected": tok, "heard": seg, "similarity": round(r, 3)})
+        if canon[i] and (sim < CUT_SIM_MIN or bad_words):
+            detail = f"음절 유사도 {sim:.2f}"
+            if bad_words:
+                detail += " · " + ", ".join(f"{w['expected']}→{w['heard']}" for w in bad_words)
+            reasons.append({"type": "mispronounced", "detail": detail, "words": bad_words})
+        times = [w for w in heard_words[i] if w.get("start") is not None and w.get("end") is not None]
+        # 문장 앞의 숨소리·군말("하,")은 whisper 가 한 글자로 적는다 — 대본 첫머리가 아니면 말 시작으로 치지 않는다
+        while len(times) > 1 and len(_canon(times[0]["word"])) <= 1 and not canon[i].startswith(_canon(times[0]["word"])):
+            times = times[1:]
+        v0, v1 = (times[0]["start"], times[-1]["end"]) if times else (None, None)
+        s0, s1 = (subs[i][0]["start"], subs[i][-1]["end"]) if subs[i] else (None, None)
+        if subtitles and times and canon[i]:
+            if s0 is None:
+                reasons.append({"type": "timing", "detail": "이 문장의 자막이 없음"})
+            else:
+                off = []
+                if abs(v0 - s0) > SYNC_START_MAX:
+                    off.append(f"말 시작 {v0:.2f}s ↔ 자막 등장 {s0:.2f}s")
+                if v1 - s1 > SYNC_END_LATE_MAX:
+                    off.append(f"자막이 {s1:.2f}s 에 사라졌는데 말은 {v1:.2f}s 까지")
+                if s1 - v1 > SYNC_END_EARLY_MAX:
+                    off.append(f"말이 {v1:.2f}s 에 끝났는데 자막은 {s1:.2f}s 까지")
+                if off:
+                    reasons.append({"type": "timing", "detail": " · ".join(off)})
+        if reasons:
+            errors.append({"cut": i + 1, "index": i, "start": s0 if s0 is not None else v0,
+                           "end": s1 if s1 is not None else v1, "voice_start": v0, "voice_end": v1,
+                           "script": text, "subtitle": sub_text or None, "tts": spoken[i], "stt": heard[i],
+                           "similarity": round(sim, 3), "reasons": reasons})
+    return errors
+
+
+def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_MIN_RATIO,
+                    num_miss_max: float = NUM_MISS_MAX, subtitles=None) -> dict:
+    """영상(또는 wav) 음성을 로컬 faster-whisper(GPU)로 받아쓰고 대본·자막과 비교.
+    script 는 TTS 에 실제 넣은 한글 읽기 대본(가격·수량이 한글)이어야 한다 — 아니면 normalize 한다.
+    subtitles: SRT 경로 또는 [{start, end, text}] (있으면 자막 숫자·타이밍도 검사).
+    transcribe 는 문자열 또는 [{word, start, end}] 를 돌려준다.
+    ok = 전체 유사도·숫자 누락률 기준 통과 + 문제 컷(error_cuts) 0개."""
+    import difflib
+    from collections import Counter
+    from studio.pipeline.number_ko import apply_pronunciation, normalize_tts_text
+    exp = normalize_tts_text(apply_pronunciation(script or ""))
     if not _norm_ko(exp):
-        return {"ok": False, "error": "비교할 대본 없음", "ratio": 0.0, "number_miss_rate": 1.0}
+        return {"ok": False, "error": "비교할 대본 없음", "ratio": 0.0, "number_miss_rate": 1.0, "error_cuts": []}
     if transcribe is None:
         from ai_gateway import kinetic_subs as ks
 
         def transcribe(v):  # noqa: E306
-            t = " ".join(w["word"] for w in ks.transcribe_words(v, model_size="small"))
-            return re.sub(r"\s+([,.%])(?=\d|\s|$)", r"\g<1>", t)   # whisper 단어 사이 '4 ,850'·'21 .6 %' 분리 복원
-    heard = transcribe(str(video))
+            return ks.transcribe_words(v, model_size="small")
+    raw = transcribe(str(video))
+    words = [{"word": w} for w in raw.split()] if isinstance(raw, str) else list(raw)
+    heard = " ".join(w["word"] for w in _merge_split_numbers(words))
+    heard = re.sub(r"\s+([,.%])(?=\d|\s|$)", r"\g<1>", heard)
+    heard = apply_pronunciation(apply_pronunciation(heard, "stt_equiv"))
     heard_n = _norm_ko(normalize_tts_text(heard))
-    a = _norm_ko(exp)
-    ratio = difflib.SequenceMatcher(None, a, heard_n).ratio() if heard_n else 0.0
-    from collections import Counter
+    ratio = difflib.SequenceMatcher(None, _norm_ko(exp), heard_n).ratio() if heard_n else 0.0
     want = number_values(exp)
-    have = Counter()      # raw·normalize 표기가 같은 숫자를 두 번 세지 않게 값마다 큰 쪽 개수만
-    a1, a2 = Counter(number_values(heard)), Counter(number_values(normalize_tts_text(heard)))
-    for k in set(a1) | set(a2):
-        have[k] = max(a1[k], a2[k])
-    spans = want
+    have = _heard_numbers(heard)[0]
     missing = []
     for v in want:
         if have.get(v, 0) > 0:
             have[v] -= 1
         else:
             missing.append(v)
-    missing = [f"{v:g}" if v == int(v) else str(v) for v in missing]
-    miss_rate = len(missing) / len(spans) if spans else 0.0
-    ok = ratio >= min_ratio and miss_rate <= num_miss_max
-    return {"ok": ok, "ratio": round(ratio, 3), "threshold": min_ratio, "number_spans": len(spans),
-            "number_miss_rate": round(miss_rate, 3), "number_miss_max": num_miss_max, "missing_numbers": missing,
+    miss_rate = len(missing) / len(want) if want else 0.0
+    if isinstance(subtitles, (str, Path)):
+        subtitles = parse_srt(subtitles)
+    error_cuts = audit_cuts(script, words, subtitles)
+    ok = ratio >= min_ratio and miss_rate <= num_miss_max and not error_cuts
+    return {"ok": ok, "ratio": round(ratio, 3), "threshold": min_ratio, "number_spans": len(want),
+            "number_miss_rate": round(miss_rate, 3), "number_miss_max": num_miss_max,
+            "missing_numbers": [_fmt_num(v) for v in missing], "cuts_total": len(split_cuts(script)),
+            "subtitles_checked": bool(subtitles), "error_cuts": error_cuts,
+            "error_counts": dict(Counter(r["type"] for c in error_cuts for r in c["reasons"])),
             "heard": heard[:400], "expected": exp[:400]}
 
 
+def plan_fixes(script: str, stt: dict, attempt: int) -> list[dict]:
+    """문제 컷만 읽기 보정 → [{index, old, tts}]. 1차: 발음 사전 + 띄어쓰기, 2차: 남은 숫자까지 한글 읽기.
+    자막 숫자가 대본과 다른 것만 있는 컷은 재합성으로 못 고치므로 뺀다."""
+    from studio.pipeline.number_ko import apply_pronunciation, respace_tts_text, spell_numbers
+    sents = split_cuts(script)
+    bad = [c["index"] for c in stt.get("error_cuts", []) if any(r["type"] != "number_subtitle" for r in c["reasons"])]
+    if not stt.get("error_cuts"):          # 컷은 못 짚었는데 전체 기준에 걸리면 숫자 문장(없으면 전부)
+        bad = [i for i, x in enumerate(sents) if number_values(x)] or list(range(len(sents)))
+    out = []
+    for i in bad:
+        new = apply_pronunciation(sents[i])
+        if attempt >= 2:
+            new = spell_numbers(new)
+        out.append({"index": i, "old": sents[i], "tts": respace_tts_text(new)})
+    return out
+
+
+def record_candidates(video: Path, error_cuts: list[dict], path: Path | None = None) -> Path:
+    """오발음 표현을 후보 파일에 누적 (확인 후 pronunciation_dict.json 으로 옮긴다)."""
+    path = Path(path or CANDIDATES_PATH)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    for c in error_cuts:
+        found = []
+        for r in c["reasons"]:
+            if r["type"] == "mispronounced":
+                found += [(w["expected"], w["heard"]) for w in r.get("words", [])]
+            elif r["type"] in ("number_misread", "unit_misread"):
+                found.append((c["tts"], c["stt"]))
+        for expected, got in found:
+            e = data.setdefault(expected, {"count": 0, "heard": [], "videos": []})
+            e["count"] += 1
+            e["heard"] = list(dict.fromkeys(e["heard"] + [got]))[-5:]
+            e["videos"] = list(dict.fromkeys(e["videos"] + [video.name]))[-5:]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return path
+
+
 def run_upload_gate(video, script: str, rerender=None, transcribe=None, expect: str = "portrait",
-                    out_dir=None) -> dict:
+                    out_dir=None, subtitles=None, max_retries: int = MAX_RETRIES) -> dict:
     """업로드 직전 최종 게이트. frame_audit + audio_stt_audit 가 모두 PASS 여야 ok.
-    STT 가 숫자/전체 기준에 걸리면 number_ko.respace_tts_text 로 띄어쓰기를 다시 잡아
-    rerender(new_tts_text) 를 1회 호출하고 재검수한다 (rerender 가 없으면 재렌더 없이 불합격)."""
-    from studio.pipeline.number_ko import normalize_tts_text, respace_tts_text
+    STT 불합격이면 문제 컷만 보정해 rerender(new_tts_text, fixes) → 재검수, 최대 max_retries 회
+    (rerender 가 없으면 재시도 없이 불합격). 끝내 불합격이면 {영상}_error_cuts.json 을 남긴다.
+    subtitles 를 안 주면 영상 옆 같은 이름의 .srt 를 찾아 매번 다시 읽는다."""
     video = Path(video)
-    rep: dict = {"video": str(video), "rerendered": False}
+    out_dir = Path(out_dir or (ROOT / "output" / "qc_frames"))
+
+    def check(text: str) -> dict:
+        return audio_stt_audit(video, text, transcribe, subtitles=subtitles or find_srt(video))
+
+    rep: dict = {"video": str(video), "rerendered": False, "attempts": []}
     rep["frames"] = frame_audit(video, out_dir, expect)
-    rep["stt"] = audio_stt_audit(video, script, transcribe)
-    if not rep["stt"]["ok"] and rerender is not None and not rep["stt"].get("error"):
-        base = normalize_tts_text(script)
-        new = respace_tts_text(base)
-        if new != base:
-            try:
-                rerender(new)
-                rep["rerendered"] = True
-                rep["retry_tts_text"] = new
-                rep["stt_first"] = rep["stt"]
-                rep["frames"] = frame_audit(video, out_dir, expect)
-                rep["stt"] = audio_stt_audit(video, new, transcribe)
-            except Exception as e:  # noqa: BLE001
-                rep["rerender_error"] = str(e)[:300]
-        else:
-            rep["rerender_skipped"] = "띄어쓰기를 더 바꿀 곳이 없음"
+    rep["stt"] = check(script)
+    text = script
+    for attempt in range(1, max_retries + 1):
+        if rerender is None or rep["stt"]["ok"] or rep["stt"].get("error"):
+            break
+        fixes = plan_fixes(text, rep["stt"], attempt)
+        if not fixes:
+            rep["rerender_skipped"] = "재합성으로 고칠 수 있는 컷 없음 (자막 숫자를 직접 고치세요)"
+            break
+        sents = split_cuts(text)
+        for f in fixes:
+            sents[f["index"]] = f["tts"]
+        text = " ".join(sents)
+        try:
+            rerender(text, fixes)
+        except Exception as e:  # noqa: BLE001
+            rep["rerender_error"] = str(e)[:300]
+            break
+        rep.setdefault("stt_first", rep["stt"])
+        rep["rerendered"] = True
+        rep["retry_tts_text"] = text
+        rep["frames"] = frame_audit(video, out_dir, expect)
+        rep["stt"] = check(text)
+        rep["attempts"].append({"attempt": attempt, "fixes": fixes, "ok": rep["stt"]["ok"],
+                                "error_cuts": [c["cut"] for c in rep["stt"].get("error_cuts", [])]})
     rep["ok"] = bool(rep["frames"]["ok"] and rep["stt"]["ok"])
     rep["status"] = "PASS" if rep["ok"] else "qc_failed"
+    err_path = out_dir / f"{video.stem}_error_cuts.json"
+    if rep["stt"]["ok"]:
+        err_path.unlink(missing_ok=True)
+    else:
+        rep["error_cuts"] = rep["stt"].get("error_cuts", [])
+        out_dir.mkdir(parents=True, exist_ok=True)
+        err_path.write_text(json.dumps(
+            {"video": str(video), "status": "qc_failed", "retries": len(rep["attempts"]),
+             "ratio": rep["stt"].get("ratio"), "number_miss_rate": rep["stt"].get("number_miss_rate"),
+             "error": rep["stt"].get("error") or rep.get("rerender_error"), "error_cuts": rep["error_cuts"]},
+            ensure_ascii=False, indent=2), encoding="utf-8")
+        rep["error_cuts_path"] = str(err_path)
+    first = (rep.get("stt_first") or rep["stt"]).get("error_cuts", [])
+    if first:
+        rep["pronunciation_candidates"] = str(record_candidates(video, first))
     return rep
 
 
-def make_focus_short_rerender(order_path, out_dir):
-    """focus_short 주문서로 TTS 만 새 대본(tts_text_override)으로 다시 합성해 같은 mp4 를 덮어쓰는 콜백."""
+def make_focus_short_rerender(order_path, out_dir, video_name: str | None = None):
+    """focus_short 주문서로 문제 문장만 다시 합성해(tts_resynth) 같은 mp4 를 덮어쓰는 콜백."""
     order_path = Path(order_path)
 
-    def _re(new_text: str) -> None:
+    def _re(new_text: str, fixes: list[dict] | None = None) -> None:
         from studio.pipeline import focus_short as fs
         order = json.loads(order_path.read_text(encoding="utf-8-sig"))
         order["tts_text_override"] = new_text
+        order["tts_resynth"] = fixes or []
         q = fs.DRIVE_OUT.parent
-        fs.build(order, Path(out_dir), upload=False, reuse=True, bases=[order_path.parent, q, q / "clips"])
+        fs.build(order, Path(out_dir), upload=False, reuse=True, bases=[order_path.parent, q, q / "clips"],
+                 video_name=video_name)
     return _re
 
 
@@ -627,12 +938,13 @@ def main(argv=None) -> int:
         ap.add_argument("--video", required=True)
         ap.add_argument("--script")
         ap.add_argument("--order")
+        ap.add_argument("--srt")
         ap.add_argument("--landscape", action="store_true")
         a = ap.parse_args(args)
         text = (Path(a.script).read_text(encoding="utf-8-sig") if a.script
                 else script_from_order(a.order) if a.order else "")
-        rr = make_focus_short_rerender(a.order, Path(a.video).parent) if a.order else None
-        r = run_upload_gate(a.video, text, rr, expect="landscape" if a.landscape else "portrait")
+        rr = make_focus_short_rerender(a.order, Path(a.video).parent, Path(a.video).name) if a.order else None
+        r = run_upload_gate(a.video, text, rr, expect="landscape" if a.landscape else "portrait", subtitles=a.srt)
         print(json.dumps(r, ensure_ascii=False, indent=2, default=str))
         return 0 if r["ok"] else 1
     bad = 0

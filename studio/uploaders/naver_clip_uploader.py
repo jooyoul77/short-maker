@@ -194,7 +194,7 @@ def run_qa(spec: dict, transcribe=None) -> dict:
     script = spec.get("tts_text") or normalize_tts_text(spec.get("narration") or "")
     rr = None
     if spec.get("order") and Path(spec["order"]).is_file():
-        rr = qg.make_focus_short_rerender(spec["order"], video.parent)
+        rr = qg.make_focus_short_rerender(spec["order"], video.parent, video.name)
     g = qg.run_upload_gate(video, script, rr, transcribe, out_dir=WORK / "frames")
     g["eye_checked"] = bool(spec.get("eye_checked"))      # 참고용 기록 (더는 필수 아님)
     return g

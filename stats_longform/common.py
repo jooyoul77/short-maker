@@ -162,7 +162,8 @@ def econ_atempo() -> str:
 def tts_text(text: str) -> str:
     """화면 자막용 문장 → 읽기용(작업 지시서 #80). 숫자는 전부 한글로(3.5% → 삼점오 퍼센트), 자막은 원문 그대로 둔다."""
     from ai_gateway.tts_numbers import to_spoken
-    return to_spoken(text)
+    from studio.pipeline.number_ko import apply_pronunciation      # 작업 지시서 #110: 발음 사전
+    return to_spoken(apply_pronunciation(text))
 
 
 def nchars(text: str) -> int:

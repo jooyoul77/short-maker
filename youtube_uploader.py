@@ -896,7 +896,8 @@ def qc_gate(video: Path, args) -> dict:
         script = qc_script(video, args)
         if not script.strip():
             return {"ok": False, "status": "qc_failed", "error": "STT 비교 대본 없음 (--script/--order 또는 *_report.json 필요)"}
-        rr = qg.make_focus_short_rerender(args.order, video.parent) if getattr(args, "order", None) else None
+        rr = (qg.make_focus_short_rerender(args.order, video.parent, video.name)
+              if getattr(args, "order", None) else None)
         return qg.run_upload_gate(video, script, rr, expect="landscape" if args.qc_landscape else "portrait")
     except Exception as e:  # noqa: BLE001 — 게이트가 못 돌면 통과시키지 않는다
         return {"ok": False, "status": "qc_failed", "error": f"게이트 실행 실패: {str(e)[:300]}"}
@@ -910,6 +911,7 @@ def qc_reason(qc: dict) -> str:
     st = qc.get("stt") or {}
     if st and not st.get("ok"):
         bits.append(f"STT 유사도 {st.get('ratio')} · 숫자 누락률 {st.get('number_miss_rate')} {st.get('missing_numbers') or ''}")
+        bits += [f"컷 {c['cut']}: " + " / ".join(r["detail"] for r in c["reasons"]) for c in st.get("error_cuts") or []]
     return "; ".join(str(b) for b in bits)[:600]
 
 

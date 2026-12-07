@@ -192,6 +192,52 @@ def generate_stills(stills: list[dict], img: Path, order: dict, reuse: bool, war
 
 
 # ===================================================================== 2) 음성
+def _speak_order(text: str, out: Path, order: dict) -> dict:
+    from ai_gateway import speak
+    return speak(text, str(out), speaker=order.get("speaker") or "Sohee",
+                 instruct=order.get("tts_instruct") or "밝고 또렷한 홈쇼핑 아나운서 톤, 조금 빠르게")
+
+
+def splice_sentences(raw: Path, old_text: str, fixes: list[dict], order: dict, work: Path, words=None) -> bool:
+    """원본 음성(voice_raw.wav)에서 문제 문장 구간만 새로 합성한 소리로 바꿔 끼운다.
+    문장 경계를 못 잡거나 합성에 실패하면 False (호출 쪽이 전체를 다시 합성)."""
+    import wave
+    sents = sentences(old_text)
+    if not sents or any(not 0 <= f["index"] < len(sents) for f in fixes):
+        return False
+    if words is None:
+        from ai_gateway import kinetic_subs as ks
+        words = ks.transcribe_words(raw, script=old_text)
+    if len(words) != sum(len(s.split()) for s in sents):
+        return False
+
+    def pcm(src: Path, dst: Path, rate: int | None = None):
+        _run(["-i", str(src), *(["-ar", str(rate)] if rate else []), "-ac", "1", "-c:a", "pcm_s16le", str(dst)])
+        with wave.open(str(dst)) as w:
+            return w.getframerate(), w.readframes(w.getnframes())
+
+    rate, data = pcm(raw, work / "splice_base.wav")
+    bounds, wi = [0], 0
+    for s in sents[:-1]:                      # 경계 = 앞 문장 끝과 다음 문장 시작의 가운데
+        wi += len(s.split())
+        bounds.append(int((words[wi - 1]["end"] + words[wi]["start"]) / 2 * rate) * 2)
+    bounds.append(len(data))
+    parts = [data[bounds[i]:bounds[i + 1]] for i in range(len(sents))]
+    gap = bytes(int(rate * 0.12) * 2)
+    for f in fixes:
+        new = work / f"resynth_{f['index']:02d}.wav"
+        if not _speak_order(f["tts"], new, order).get("ok"):
+            return False
+        parts[f["index"]] = gap + pcm(new, work / f"resynth_{f['index']:02d}_pcm.wav", rate)[1] + gap
+        log(f"문장 {f['index'] + 1} 만 다시 합성: {f['tts']}")
+    with wave.open(str(raw), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(b"".join(parts))
+    return True
+
+
 def make_voice(order: dict, work: Path, reuse: bool = False) -> dict:
     from ai_gateway import speak
     from ai_gateway.audio_mastering import master_announcer_voice, measure_loudness
@@ -199,17 +245,22 @@ def make_voice(order: dict, work: Path, reuse: bool = False) -> dict:
     info: dict = {}
     override = order.get("tts_text_override")      # 작업 지시서 #103: STT 게이트가 재띄어쓰기한 대본
     old = json.loads(meta.read_text(encoding="utf-8")) if meta.exists() else {}
-    if reuse and raw.exists() and old and (not override or old.get("tts_text") == override):
+    fixes = order.get("tts_resynth")                # 작업 지시서 #110: 문제 문장만 다시 합성
+    if fixes and raw.exists() and old and splice_sentences(raw, old.get("tts_text") or "", fixes, order, work):
+        info.update(old)
+        info.update({"tts_text": override, "resynth_sentences": [f["index"] + 1 for f in fixes]})
+        meta.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
+    elif reuse and raw.exists() and old and not fixes and (not override or old.get("tts_text") == override):
         info.update(old)
         info["reused"] = True
     else:
-        from studio.pipeline.number_ko import normalize_tts_text
-        tts_text = override or normalize_tts_text(order["narration"])      # 작업 지시서 #87: 가격·수량 한글 읽기 + 단위 띄어쓰기
+        from studio.pipeline.number_ko import apply_pronunciation, normalize_tts_text
+        # 작업 지시서 #87: 가격·수량 한글 읽기 + 단위 띄어쓰기
+        tts_text = override or normalize_tts_text(apply_pronunciation(order["narration"]))
         if tts_text != order["narration"]:
             log(f"TTS 숫자 변환: {order['narration']} → {tts_text}")
         log("Qwen3-TTS(소희) 내레이션 합성")
-        r = speak(tts_text, str(raw), speaker=order.get("speaker") or "Sohee",
-                  instruct=order.get("tts_instruct") or "밝고 또렷한 홈쇼핑 아나운서 톤, 조금 빠르게")
+        r = _speak_order(tts_text, raw, order)
         res = r.get("result") or {}
         if not r.get("ok"):
             raise RuntimeError(f"TTS 실패: {res.get('error') or r.get('error')}")
@@ -335,6 +386,25 @@ def _wrap_hook(text: str, n: int = 9) -> str:
             cur = (cur + " " + w).strip()
     lines.append(cur)
     return "\\N".join(lines[:2])
+
+
+def write_srt(words: list[dict], out: Path) -> Path:
+    """화면 자막 줄과 같은 .srt — 업로드 게이트의 자막 숫자·타이밍 검사용 (작업 지시서 #110)."""
+    from ai_gateway import kinetic_subs as ks
+
+    def ts(x: float) -> str:
+        ms = int(round(max(0.0, x) * 1000))
+        return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
+
+    lines = ks.group_lines(words, SUB_MAX_CHARS)
+    blocks = []
+    for i, ln in enumerate(lines):
+        end = ln[-1]["end"] + 0.4
+        if i + 1 < len(lines):
+            end = min(end, lines[i + 1][0]["start"])
+        blocks.append(f"{i + 1}\n{ts(ln[0]['start'])} --> {ts(end)}\n{' '.join(w['word'] for w in ln)}\n")
+    out.write_text("\n".join(blocks), encoding="utf-8")
+    return out
 
 
 # ===================================================================== 5) 렌더
@@ -657,6 +727,7 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
         mux(video, narr, sfx_path, times, gain, ass, final, total, overlays)
     else:
         mux(video, narr, narr, [], gain, ass, final, total, overlays)
+    srt = write_srt(words, final.with_suffix(".srt"))
     cv = order.get("cover_visual") if order.get("cover_visual") in vis else shots[0]["visual"]
     cover_src = vis[cv]["path"]
     if vis[cv]["source"] == "external_clip":        # 클립이면 가운데 프레임을 커버 배경으로
@@ -715,7 +786,7 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
     rep["quality_gate_passed"] = gate["passes"]
     rep_path = out_dir / f"{name}_report.json"
     rep_path.write_text(json.dumps(rep, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
-    files = [final, cover, rep_path]
+    files = [final, cover, rep_path, srt]
     if upload:
         try:
             DRIVE_OUT.mkdir(parents=True, exist_ok=True)

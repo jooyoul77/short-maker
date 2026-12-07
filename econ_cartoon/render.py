@@ -1103,7 +1103,8 @@ def say(ep: dict, text: str) -> str:
     for k, v in sorted(ep.get("terms", {}).items(), key=lambda kv: -len(kv[0])):
         text = text.replace(k, v)
     from ai_gateway.tts_numbers import to_spoken   # 작업 지시서 #80: 음성은 한글 숫자, 자막은 원문 숫자
-    return to_spoken(text)
+    from studio.pipeline.number_ko import apply_pronunciation      # 작업 지시서 #110: 발음 사전
+    return to_spoken(apply_pronunciation(text))
 
 
 def tts(ep: dict, wd: Path) -> list[list[tuple[str, Path, float]]]:

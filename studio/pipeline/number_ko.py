@@ -6,9 +6,14 @@ Qwen3-TTS 는 `23,800원` 을 `이만삼천팔백원` 으로 붙여 읽으면서
 """
 from __future__ import annotations
 
+import json
 import re
+from pathlib import Path
 
 from ai_gateway.tts_numbers import _D, int_to_ko
+
+PRON_PATH = Path(__file__).with_name("pronunciation_dict.json")      # 작업 지시서 #110: 전 채널 공통 발음 사전
+_SINO_UNITS = r"%|퍼센트|원|달러|유로|엔|년|월|일|배|인치|리터|위|만|억|조"
 
 UNITS = ("밀리리터", "리터", "ml", "mL", "kg", "cm", "mm", "개월", "원", "개", "병", "명", "초", "분", "시간", "번", "장", "대", "도")
 _UNIT = "|".join(re.escape(u) for u in sorted(UNITS, key=len, reverse=True))
@@ -37,6 +42,34 @@ def respace_tts_text(text: str) -> str:
         s = re.sub(rf"([{_KO_NUM}])\s*({_UNIT})$", r"\1 \2", s)
         return re.sub(r"\s+", " ", s)
     return _KO_RUN.sub(rep, text)
+
+
+def load_pronunciation() -> dict:
+    """{"replace": {...}, "stt_equiv": {...}}. 파일이 없거나 깨지면 빈 사전."""
+    try:
+        d = json.loads(PRON_PATH.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        d = {}
+    return {k: dict(d.get(k) or {}) for k in ("replace", "stt_equiv")}
+
+
+def apply_pronunciation(text: str, section: str = "replace") -> str:
+    """발음 사전의 표기를 읽기로 바꾼다 (긴 표기부터)."""
+    table = load_pronunciation()[section]
+    for key in sorted(table, key=len, reverse=True):
+        text = text.replace(key, table[key])
+    return text
+
+
+def spell_numbers(text: str) -> str:
+    """재합성 2차용: 1000 미만이라도 한자어 단위가 붙은 아라비아 수는 한글로 읽고 단위를 띄운다.
+    "1개"·"2번" 같은 고유어 수사 자리는 건드리지 않는다."""
+    def rep(m: re.Match) -> str:
+        s = _spaced_int(int(m.group(1).replace(",", "")))
+        if m.group(2):
+            s += " 점 " + " ".join(_D[int(c)] for c in m.group(2))
+        return s + " " + ("퍼센트" if m.group(3) == "%" else m.group(3))
+    return re.sub(rf"(?<![\d.,])(\d{{1,3}}(?:,\d{{3}})+|\d+)(?:\.(\d+))?\s*({_SINO_UNITS})", rep, text)
 
 
 def normalize_tts_text(text: str) -> str:

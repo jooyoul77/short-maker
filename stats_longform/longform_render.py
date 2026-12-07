@@ -161,7 +161,15 @@ def _tts_batch(items: list[dict], engine: str):
     return "edge_tts"
 
 
+TTS_OVERRIDE: dict[str, str] = {}      # 작업 지시서 #110: 게이트가 보정한 문장 {원래 읽기: 새 읽기}
+
+
 def _speak(s: str) -> str:
+    out = _spoken(s)
+    return TTS_OVERRIDE.get(out, out)
+
+
+def _spoken(s: str) -> str:
     """화면 자막 문장 → 읽기용 (2호기만: 소수점은 '삼 점 칠오', 알파벳 약어는 한글 발음)."""
     from stats_longform.common import tts_text   # 작업 지시서 #80: 전 호기 숫자 한글 읽기(자막은 원문 숫자)
     if EPISODE == "04":
@@ -285,6 +293,28 @@ def build_ass(cues: list[dict], path: Path) -> dict:
             t += d
     path.write_text(head + "\n".join(ev) + "\n", encoding="utf-8")
     return {"cues": n, "max_line_chars": max_len, "max_cps": round(max_cps, 1)}
+
+
+def write_srt(chapters: list[dict], timing: dict, out: Path) -> Path:
+    """번인 자막(build_ass)과 같은 시간의 .srt — 업로드 게이트의 자막 숫자·타이밍 검사용 (작업 지시서 #110)."""
+    def ts(x: float) -> str:
+        ms = int(round(x * 1000))
+        return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
+
+    blocks, off = [], 0.0
+    for ch in chapters:
+        for c in timing[ch["id"]]["cues"]:
+            lines = cue_lines(c["text"])
+            tot = sum(len(x) for x in lines) or 1
+            t = off + c["start"]
+            span = c["end"] - c["start"] + GAP_S * 0.6
+            for ln in lines:
+                d = span * len(ln) / tot
+                blocks.append(f"{len(blocks) + 1}\n{ts(t)} --> {ts(t + d)}\n{ln}\n")
+                t += d
+        off += timing[ch["id"]]["duration"]
+    out.write_text("\n".join(blocks), encoding="utf-8")
+    return out
 
 
 # ---------------------------------------------------------------- ③ 장면 / 챕터
@@ -611,6 +641,8 @@ def main(argv=None) -> int:
         log(f"챕터 {ci + 1}/{len(chs)} 렌더 {ch['id']} ({v['timing'][ch['id']]['duration']:.0f}초)")
         parts.append(render_chapter(ci, ch, v["timing"][ch["id"]], bgs, a.reuse))
     total = sum(t["duration"] for t in v["timing"].values())
+    if not a.preview and not a.only_chapters:
+        write_srt(chs, v["timing"], WORK / f"{a.name}.srt")
     if a.preview:
         return _finish_preview(parts[0], Path(v["narration"]), a.name)
     lst = WORK / "chapters" / "all.txt"
@@ -662,7 +694,8 @@ def main(argv=None) -> int:
     if not a.only_chapters and EPISODE == "04":
         rep["publish"] = {"note": "드라이브 업로드는 품질 게이트 통과 후 finalize_auto_ev 에서"}
     elif not a.only_chapters:
-        rep["publish"] = publish([final, thumb_out] + ([rpt] if EPISODE == "03" else []), upload=not a.no_upload)
+        rep["publish"] = publish([final, thumb_out, WORK / f"{a.name}.srt"] + ([rpt] if EPISODE == "03" else []),
+                                 upload=not a.no_upload)
         rpt.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
     log(f"완료 {final} · {total:.0f}초")
     return 0

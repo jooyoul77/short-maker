@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -49,19 +50,62 @@ def read_script_short() -> str:
     return " ".join(lr._speak(t) for t, _ in sa.s2.BEATS)
 
 
+def drop_voice(vd: Path, stem: str) -> None:
+    """해당 문장 wav(+속도별 캐시)만 지워 다음 렌더에서 그 문장만 다시 합성하게 한다."""
+    for p in list(vd.glob(f"{stem}.*")) + list(vd.glob(f"{stem}_48k*")):
+        p.unlink(missing_ok=True)
+
+
+def rerender_long(original: list[str]):
+    """게이트 재시도(#110): 문제 문장만 새 읽기로 합성하고 그 챕터만 다시 렌더."""
+    def _re(new_text: str, fixes: list[dict]) -> None:
+        s = json.loads((WORK / "script.json").read_text(encoding="utf-8"))
+        where = [(c["id"], i) for c in s["chapters"] for i in range(len(lr.split_sentences(c["narration"])))]
+        if len(where) != len(original):
+            raise RuntimeError(f"문장 수 불일치 {len(where)} != {len(original)} — 부분 재합성 불가")
+        for f in fixes:
+            cid, i = where[f["index"]]
+            lr.TTS_OVERRIDE[original[f["index"]]] = f["tts"]
+            drop_voice(WORK / "voice", f"{cid}_{i:03d}")
+            (WORK / "chapters" / f"{cid}.mp4").unlink(missing_ok=True)
+        if lr.main(["--episode", "04", "--script", str(WORK / "script.json"), "--reuse", "--skip-images", "--no-upload"]) != 0:
+            raise RuntimeError("롱폼 재렌더 실패")
+        for n in (f"{LONG}.mp4", f"{LONG}.srt"):
+            shutil.copy2(WORK / n, OUT / n)
+    return _re
+
+
+def rerender_short():
+    """게이트 재시도(#110): 문제 문장이 든 비트만 새 읽기로 다시 합성."""
+    def _re(new_text: str, fixes: list[dict]) -> None:
+        beats = [lr._spoken(t) for t, _ in sa.s2.BEATS]
+        for f in fixes:                     # 대본 문장 → 그 문장이 든 비트 (2차 재시도는 보정된 읽기에서 찾는다)
+            i = next((i for i, b in enumerate(beats) if f["old"] in lr.TTS_OVERRIDE.get(b, b)), None)
+            if i is None:
+                raise RuntimeError(f"비트를 찾지 못함: {f['old']}")
+            lr.TTS_OVERRIDE[beats[i]] = lr.TTS_OVERRIDE.get(beats[i], beats[i]).replace(f["old"], f["tts"])
+            drop_voice(sa.s2.WORK / "voice", f"b{i:02d}")
+        if sa.main(["--reuse"]) != 0:
+            raise RuntimeError("쇼츠 재렌더 실패")
+    return _re
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-upload", action="store_true")
     a = ap.parse_args(argv)
     from ai_gateway.quality_gate import run_upload_gate
-    import shutil
     OUT.mkdir(exist_ok=True)
-    for n in (f"{LONG}.mp4", f"{LONG}_thumb.png"):
+    for n in (f"{LONG}.mp4", f"{LONG}_thumb.png", f"{LONG}.srt"):
+        if n.endswith(".srt") and not (WORK / n).exists():
+            continue                             # #110 이전 렌더본에는 srt 가 없다
         shutil.copy2(WORK / n, OUT / n)          # 롱폼은 렌더러가 게이트 전 업로드하지 않으므로 여기서 로컬 복사
     lf, sf = OUT / f"{LONG}.mp4", OUT / f"{SHORT}.mp4"
     qc = {}
-    qc["longform"] = run_upload_gate(lf, read_script_long(), expect="landscape", out_dir=WORK / "qc")
-    qc["short"] = run_upload_gate(sf, read_script_short(), expect="portrait", out_dir=WORK / "qc")
+    long_text, short_text = read_script_long(), read_script_short()
+    from ai_gateway.quality_gate import split_cuts
+    qc["longform"] = run_upload_gate(lf, long_text, rerender_long(split_cuts(long_text)), expect="landscape", out_dir=WORK / "qc")
+    qc["short"] = run_upload_gate(sf, short_text, rerender_short(), expect="portrait", out_dir=WORK / "qc")
     thumb = OUT / f"{LONG}_thumb.png"
     files = [lf, sf, thumb, OUT / f"{SHORT}_meta.txt", OUT / f"{SHORT}.srt"]
     sc = json.loads((WORK / "script.json").read_text(encoding="utf-8"))
@@ -72,7 +116,9 @@ def main(argv=None) -> int:
         "chapters": [{"id": c["id"], "title": c["title"], "news_tag": c["news"]["tag"], "headline": c["news"]["headline"], "chars": c["chars"]} for c in sc["chapters"]],
         "quality_gate": {k: {"status": v["status"], "frames_ok": v["frames"]["ok"], "frame_problems": v["frames"]["problems"],
                              "frame_sheet": v["frames"].get("sheet"), "stt_ok": v["stt"].get("ok"), "stt_ratio": v["stt"].get("ratio"),
-                             "stt_number_miss_rate": v["stt"].get("number_miss_rate"), "rerendered": v["rerendered"]} for k, v in qc.items()},
+                             "stt_number_miss_rate": v["stt"].get("number_miss_rate"), "rerendered": v["rerendered"],
+                             "error_cuts": [c["cut"] for c in v.get("error_cuts", [])], "error_cuts_path": v.get("error_cuts_path")}
+                         for k, v in qc.items()},
         "used_numbers_derived": ev.DERIVED, "excluded": ev.EXCLUDED, "disclaimer": ev.DISCLAIMER,
         "drive_ids": {}, "drive_dir": None,
         "youtube": "not_uploaded (공개 금지 — 보고 후 메인 비서가 최종 확인하거나 private 초안만)",

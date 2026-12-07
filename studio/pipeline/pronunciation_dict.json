@@ -1,0 +1,10 @@
+{
+  "_comment": "발음 사전(#110). replace: 대본 표기 → TTS 읽기(모든 채널 합성 전에 적용). stt_equiv: Whisper 가 달리 적는 표기 → 대본 읽기(검수에만 적용). 후보는 output/qc/pronunciation_candidates.json 에 쌓이며, 확인한 것만 여기로 옮긴다.",
+  "replace": {
+    "SNE": "에스엔이",
+    "KAMA": "카마",
+    "BYD": "비와이디",
+    "SDV": "에스디브이"
+  },
+  "stt_equiv": {}
+}

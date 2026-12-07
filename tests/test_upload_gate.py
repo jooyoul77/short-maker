@@ -59,7 +59,7 @@ def test_gate_rerenders_once(tmp_path):
     calls = []
     state = {"bad": True}
 
-    def rerender(t):
+    def rerender(t, fixes):
         calls.append(t)
         state["bad"] = False
 
@@ -69,7 +69,7 @@ def test_gate_rerenders_once(tmp_path):
     g = qg.run_upload_gate(p, SCRIPT, rerender, tr, out_dir=tmp_path / "f")
     assert g["ok"] and g["rerendered"] and len(calls) == 1
     # 재렌더 후에도 틀리면 qc_failed
-    g2 = qg.run_upload_gate(p, SCRIPT, lambda t: None, lambda v: "전혀 다른 말", out_dir=tmp_path / "f")
+    g2 = qg.run_upload_gate(p, SCRIPT, lambda t, f: None, lambda v: "전혀 다른 말", out_dir=tmp_path / "f")
     assert g2["status"] == "qc_failed"
 
 
