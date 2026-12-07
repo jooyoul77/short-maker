@@ -189,13 +189,16 @@ def build_short(sec: float = 18.0, out: Path | None = None, fps: int = 24, pan: 
     return rep
 
 
-def build_short_meta() -> str:
-    m = SHORT_META
+def build_short_meta(full_url: str | None = None) -> str:
+    m = dict(SHORT_META)
+    if full_url:                       # #112: 설명란·고정댓글에 10시간 본편 링크
+        m["desc"] = f"Full 10-hour version: {full_url}\n\n{m['desc']}"
+        m["pinned"] = f"Full 10-hour loop: {full_url}\nSweet dreams \U0001F319"
     assert len(m["title"]) <= 100
     for s in (m["title"], m["desc"], m["pinned"]):
         assert not any("\uac00" <= c <= "\ud7a3" for c in s), "영문만 허용 (한글 금지)"
     return (f"[제목]\n{m['title']}\n\n[설명]\n{m['desc']}\n\n[해시태그]\n{m['tags']}\n\n"
-            f"[언어]\nEnglish\n\n[고정댓글]\n{m['pinned']}\n")
+            f"[태그]\n{', '.join(x.lstrip('#') for x in m['tags'].split())}\n\n[언어]\nEnglish\n\n[고정댓글]\n{m['pinned']}\n")
 
 
 def upload_cmd(video: Path, meta: Path) -> list[str]:

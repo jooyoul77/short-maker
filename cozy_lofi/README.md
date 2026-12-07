@@ -176,3 +176,6 @@ NVENC(RTX)가 있으면 자동으로 쓰고, 없으면 libx264 로 인코딩합�
 
 ## 유입용 9:16 쇼츠 (Phase 97, 작업 지시서 #106)
 `python -m cozy_lofi.short_ep build` → `output/cozy_ep06_short_vertical.mp4` (1080x1920·18초·100% 영문 자막 2줄·`cozy_sleep_01.mp3` 하이라이트) + `_meta.txt`(제목·설명·태그·언어 English). `ai_motion_attic.py full` 이 끝나면 자동 호출(`--no-short` 로 끔). 업로드: `python youtube_uploader.py --channel "Cozy Block Lofi" --video <쇼츠> --meta <쇼츠_meta.txt> --instrumental` (대사 없는 영상은 STT 게이트 생략, 4프레임 검수만).
+
+## 자동 공개 업로드 (작업 지시서 #112)
+`ai_motion_attic.py full`(10시간) 이 끝나면 수동 대기 없이 `cozy_lofi/auto_upload.py` 가 4프레임 검수 → 본편 공개 업로드 → 본편 링크를 넣은 유입 쇼츠 업로드까지 한다. 끄기는 `--no-upload`. 단독 실행 `python -m cozy_lofi.auto_upload`. 500MB 이상은 파일 전송이 끝난 뒤에 게시한다. 같은 파일 이름으로 이미 올린 기록(`rendered/*_upload_report.json`)이 있으면 다시 올리지 않으므로 새 화는 파일 이름을 바꾼다. 결과 `rendered/cozy_ep06_upload_report.json`(+ 드라이브). 15분 넘는 영상은 채널 전화번호 인증(https://www.youtube.com/verify)이 선행 조건이며, 없으면 `needs_verification` 으로 멈추고 쇼츠도 올리지 않는다.

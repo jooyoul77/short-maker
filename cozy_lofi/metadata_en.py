@@ -36,7 +36,7 @@ def build_meta(key: str = "stargaze_10h", chapters: list[tuple[str, str]] | None
     ch = "\n".join(f"{ts} {name}" for ts, name in (chapters or t["chapters"]))
     desc = f"{t['intro']}\n\n{ch}\n\n{MUSIC_NOTE}\n\n{' '.join(t['tags'])}"
     return (f"[제목]\n{title}\n\n[설명]\n{desc}\n\n[해시태그]\n{' '.join(t['tags'])}\n\n"
-            f"[언어]\n{LANGUAGE}\n\n[고정댓글]\n{t['pinned']}\n")
+            f"[태그]\n{', '.join(x.lstrip('#') for x in t['tags'])}\n\n[언어]\n{LANGUAGE}\n\n[고정댓글]\n{t['pinned']}\n")
 
 
 def main() -> None:

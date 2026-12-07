@@ -27,6 +27,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+sys.path.append(str(HERE.parent))               # `from cozy_lofi.…` (스크립트로 직접 실행할 때)
 import voxel_attic as V  # noqa: E402  (별 캔버스·유성·산타·타임라인·일출 색 재사용)
 
 SRC_DRIVE = Path(r"G:\내 드라이브\shorts-queue\cozy_voxel_attic_i2v_8s.mp4")
@@ -446,7 +447,7 @@ def main() -> None:
     ap.add_argument("--hours", type=float, default=10.0)
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--cpu", action="store_true")
-    ap.add_argument("--no-upload", action="store_true")
+    ap.add_argument("--no-upload", action="store_true", help="드라이브 복사·유튜브 자동 업로드 끄기")
     ap.add_argument("--no-short", action="store_true", help="full 모드에서 유입용 9:16 쇼츠(#106) 자동 생성 끄기")
     a = ap.parse_args()
     OUT.mkdir(exist_ok=True)
@@ -495,7 +496,7 @@ def main() -> None:
         meta = out.with_name(out.stem + "_meta.txt")
         meta.write_text(build_meta("stargaze_10h"), encoding="utf-8")
         info["meta_en"] = str(meta)
-        log(f"영문 메타: {meta}  → youtube_uploader.py --channel \"Cozy Block Lofi\" --video {out} --meta {meta}")
+        log(f"영문 메타: {meta}")
         if not a.no_short:   # #106: 본편과 함께 유입용 9:16 쇼츠 1편 (렌더·영문 메타·업로드 명령까지)
             from cozy_lofi.short_ep import build_short
             info["short"] = build_short(upload=not a.no_upload, nvenc=not a.cpu)
@@ -506,6 +507,13 @@ def main() -> None:
         shutil.copy2(OUT / REPORT_NAME, RENDERED / REPORT_NAME)
         log(f"드라이브 업로드: {RENDERED / out.name}")
     log(f"완료: {out}")
+    # #112: 10시간 본편은 4프레임 검수 통과 시 @CozyBlockLofi 자동 공개 업로드 (시험용 짧은 렌더는 제외)
+    if a.mode == "full" and not a.no_upload and a.hours >= 10:
+        from cozy_lofi.auto_upload import run as auto_upload
+        short = Path(info["short"]["output"]) if info.get("short") else None
+        rc = auto_upload(out, short)
+        if rc:
+            raise SystemExit(rc)
 
 
 if __name__ == "__main__":

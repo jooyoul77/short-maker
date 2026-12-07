@@ -62,6 +62,20 @@ class UploadError(Exception):
     pass
 
 
+class NeedsVerification(UploadError):
+    """15분 초과 영상인데 채널 전화번호 인증이 안 됨. 사람이 인증해야 하므로 재시도하지 않는다."""
+
+
+VERIFY_MARKERS = ("우선 전화번호를 인증", "verify your phone number")
+
+
+def check_verification(page, wait_s: float = 8.0) -> None:
+    """파일 첨부 직후 뜨는 '전화번호 인증' 팝업 감지 (#112)."""
+    sels = [f"text={m}" for m in VERIFY_MARKERS]
+    if first_visible(page, sels, wait_s) is not None:
+        raise NeedsVerification("15분 초과 영상은 채널 전화번호 인증이 필요 (https://www.youtube.com/verify)")
+
+
 def log(msg: str) -> None:
     print(f"[{datetime.now():%H:%M:%S}] {msg}", flush=True)
 
@@ -104,7 +118,9 @@ def parse_meta(text: str) -> dict:
         if LITTLY_URL not in pinned:
             pinned = (note + "\n\n" + pinned).strip() if pinned else note
     language = secs.get("언어", "").strip().split(chr(10))[0].strip()      # 예: English (작업 지시서 #105)
+    video_tags = [t.strip().lstrip("#") for t in secs.get("태그", "").replace(chr(10), ",").split(",") if t.strip()]
     return {"title": title, "description": desc, "pinned_comment": pinned, "hashtags": tags, "language": language,
+            "tags": video_tags,
             "product_number": number, "coupang_link": link}
 
 
@@ -138,6 +154,10 @@ def video_id_of(url: str) -> str | None:
 
 def shorts_url(vid: str) -> str:
     return f"https://youtube.com/shorts/{vid}"
+
+
+def watch_url(vid: str) -> str:
+    return f"https://www.youtube.com/watch?v={vid}"
 
 
 def norm(s: str) -> str:
@@ -493,6 +513,9 @@ def ensure_not_for_kids(page, timeout: float = 5.0) -> bool:
     return is_checked(loc)
 
 
+LANGUAGE_LABELS = {"English": ("영어", "English"), "en": ("영어", "English")}
+
+
 def set_video_language(page, language: str) -> bool:
     """'더보기'(Show more) 의 동영상 언어 드롭다운을 고른다. 실패해도 업로드는 계속(경고만)."""
     if not language:
@@ -510,8 +533,10 @@ def set_video_language(page, language: str) -> bool:
             return False
         robust_click(page, dd)
         page.wait_for_timeout(600)
-        opt = first_visible(page, [f"tp-yt-paper-item:has-text('{language}')",
-                                   f"yt-formatted-string:has-text('{language}')"], 4)
+        labels = LANGUAGE_LABELS.get(language, (language,))
+        opt = first_visible(page, [f"tp-yt-paper-item:text-is('{x}')" for x in labels]
+                            + [f"yt-formatted-string:text-is('{x}')" for x in labels]
+                            + [f"tp-yt-paper-item:has-text('{x}')" for x in labels], 4)
         if opt is None:
             log(f"언어 항목 '{language}' 없음 — 수동 확인 필요")
             return False
@@ -522,6 +547,78 @@ def set_video_language(page, language: str) -> bool:
     except Exception as e:  # noqa: BLE001
         log(f"동영상 언어 설정 실패(무시): {e}")
         return False
+
+
+def set_video_tags(page, tags: list[str]) -> bool:
+    """'더보기' 안의 태그 칸에 쉼표로 입력. 실패해도 업로드는 계속(설명의 해시태그는 남는다)."""
+    if not tags:
+        return False
+    try:
+        sels = ["ytcp-uploads-dialog #tags-container input#text-input", "#tags-container input",
+                "ytcp-uploads-dialog input[aria-label='태그']", "ytcp-uploads-dialog input[aria-label='Tags']"]
+        box = first_visible(page, sels, 2)
+        if box is None:
+            more = first_visible(page, ["ytcp-button#toggle-button", "#toggle-button"], 3)
+            if more is not None:
+                robust_click(page, more)
+                page.wait_for_timeout(800)
+            box = first_visible(page, sels, 4)
+        if box is None:
+            log("태그 칸을 못 찾음 — 수동 확인 필요")
+            return False
+        box.click()
+        page.keyboard.insert_text(",".join(tags) + ",")
+        page.wait_for_timeout(500)
+        log(f"태그 {len(tags)}개 입력")
+        return True
+    except Exception as e:  # noqa: BLE001
+        log(f"태그 입력 실패(무시): {e}")
+        return False
+
+
+# 대용량(10시간 본편): '게시' 버튼은 전송 중에도 눌리므로, 전송이 끝나기 전에 브라우저를 닫으면 업로드가 끊긴다.
+BIG_FILE_BYTES = 500 * 1024 * 1024
+PROGRESS_SELECTORS = ["ytcp-uploads-dialog ytcp-video-upload-progress .progress-label",
+                      "ytcp-uploads-dialog .progress-label", "ytcp-uploads-dialog ytcp-video-upload-progress"]
+UPLOADING_RE = re.compile(r"업로드 중|% ?업로드|Uploading|% uploaded", re.I)
+UPLOADED_RE = re.compile(r"업로드 완료|업로드가 완료|처리|검사|Upload complete|Processing|Checks", re.I)
+UPLOAD_BROKEN = ("업로드 실패", "업로드 한도", "동영상이 너무 깁니다", "처리 중단", "Upload failed",
+                 "upload limit", "Video is too long", "Processing abandoned")
+
+
+def progress_text(page) -> str:
+    for sel in PROGRESS_SELECTORS:
+        try:
+            loc = page.locator(sel).first
+            if loc.count():
+                t = norm(loc.inner_text(timeout=3000))
+                if t:
+                    return t
+        except Exception:
+            continue
+    return ""
+
+
+def wait_upload_complete(page, timeout_s: int, poll_ms: int = 10_000, log_every_s: float = 300) -> str:
+    """파일 전송 완료 문구가 연속 2번 보일 때까지 기다린다. 실패 문구·시간 초과면 UploadError."""
+    end = time.time() + timeout_s
+    ok, last_log = 0, 0.0
+    while time.time() < end:
+        check_login(page)
+        label = progress_text(page)
+        whole = label + " " + dialog_text(page)
+        bad = next((k for k in UPLOAD_BROKEN if k.lower() in whole.lower()), None)
+        if bad:
+            raise UploadError(f"업로드 실패 문구: {bad} / {label[:120]}")
+        ok = ok + 1 if label and not UPLOADING_RE.search(label) and UPLOADED_RE.search(label) else 0
+        if ok >= 2:
+            log(f"파일 전송 완료: {label[:100]}")
+            return label
+        if time.time() - last_log >= log_every_s:
+            log(f"전송 중: {label[:100] or '(진행 문구 없음)'}")
+            last_log = time.time()
+        page.wait_for_timeout(poll_ms)
+    raise UploadError(f"{timeout_s // 3600}시간 안에 파일 전송이 끝나지 않음")
 
 
 def dialog_text(page) -> str:
@@ -734,11 +831,13 @@ def open_upload_dialog(page) -> str:
     raise UploadError("화면에서 '만들기 버튼' 을(를) 찾지 못함 (업로드 아이콘·직접 주소도 실패)")
 
 
-def upload_video(page, video: Path, meta: dict, checks_timeout: int) -> str:
+def upload_video(page, video: Path, meta: dict, checks_timeout: int, landscape: bool = False,
+                 upload_timeout: int = 10 * 3600) -> str:
     how = open_upload_dialog(page)
     log(f"업로드 창 열림 ({how})")
     page.locator("input[type=file]").first.set_input_files(str(video))
     log("파일 첨부 완료, 세부정보 입력 중")
+    check_verification(page)
 
     title_box = must(page, ["ytcp-uploads-dialog #title-textarea #textbox",
                             "#title-textarea #textbox"], "제목 칸", 90)
@@ -752,11 +851,14 @@ def upload_video(page, video: Path, meta: dict, checks_timeout: int) -> str:
         raise UploadError("화면에서 '아동용 아님 선택' 을(를) 찾지 못함")
     page.wait_for_timeout(500)
     set_video_language(page, meta.get("language", ""))
+    set_video_tags(page, meta.get("tags") or [])
     early_url = grab_video_url(page)
 
     advance_to_visibility(page, checks_timeout)   # 세부정보 → (동영상 요소) → 검사 → 공개 상태
     early_url = grab_video_url(page) or early_url
     select_public(page)
+    if video.stat().st_size >= BIG_FILE_BYTES:
+        wait_upload_complete(page, upload_timeout)
     publish(page)
 
     url = None
@@ -776,7 +878,7 @@ def upload_video(page, video: Path, meta: dict, checks_timeout: int) -> str:
                 break
         except Exception:
             pass
-    return shorts_url(vid)
+    return watch_url(vid) if landscape else shorts_url(vid)
 
 
 def post_and_pin(page, vid: str, text: str, tries: int = 4) -> bool:
@@ -890,7 +992,7 @@ def qc_gate(video: Path, args) -> dict:
     try:
         from ai_gateway import quality_gate as qg
         if getattr(args, "instrumental", False):   # 음악·무대사 영상(Cozy Block Lofi 쇼츠 #106): 대본이 없으니 4프레임 검수만
-            fa = qg.frame_audit(video, None, "portrait")
+            fa = qg.frame_audit(video, None, "landscape" if args.qc_landscape else "portrait")
             return {"video": str(video), "frames": fa, "stt": {"ok": True, "skipped": "instrumental"},
                     "ok": bool(fa["ok"]), "status": "PASS" if fa["ok"] else "qc_failed"}
         script = qc_script(video, args)
@@ -1003,7 +1105,7 @@ def run(args) -> int:
                 url = prev_url
                 log(f"고정댓글만 다시 시도: {url}")
             else:
-                url = upload_video(page, video, meta, args.checks_timeout)
+                url = upload_video(page, video, meta, args.checks_timeout, landscape=args.qc_landscape)
                 log(f"게시 완료: {url}")
             rep["url"] = url
             pinned = False
@@ -1018,6 +1120,9 @@ def run(args) -> int:
         except NeedsLogin as e:
             log(f"로그인 필요: {e} — 재시도하지 않고 종료")
             return finish(EXIT_LOGIN, ok=False, status="needs_login", error=str(e))
+        except NeedsVerification as e:
+            screenshot(page, episode, "needs_verification")
+            return finish(EXIT_FAIL, ok=False, status="needs_verification", error=str(e))
         except Exception as e:
             screenshot(page, episode, "error")
             return finish(EXIT_FAIL, ok=False, status="error", error=str(e).splitlines()[0][:500])
