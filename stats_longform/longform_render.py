@@ -511,7 +511,7 @@ def render_chapter(ci: int, ch: dict, timing: dict, bgs: dict[str, Path], reuse:
                 grade_bg(bgs[sc["bg"]], g)
             frames = int(dur * FPS) + 1
             zexp = f"1.0+0.1*on/{frames}" if sc["type"] == "bg" else f"1.0+0.045*on/{frames}"
-            vf = (f"scale=3200:1800:flags=lanczos,zoompan=z='{zexp}':x='iw/2-(iw/zoom/2)+({'-' if si % 2 else ''}60)*on/{frames}'"
+            vf = (f"scale=5760:3240:flags=lanczos,zoompan=z='{zexp}':x='iw/2-(iw/zoom/2)+({'-' if si % 2 else ''}108)*on/{frames}'"
                   f":y='ih/2-(ih/zoom/2)':d={frames}:s={W}x{H}:fps={FPS},{fade},format=yuv420p")
             ff(["-loop", "1", "-i", str(g), "-vf", vf, "-t", f"{dur:.3f}", "-r", str(FPS), "-c:v", "libx264", "-preset", "veryfast",
                 "-crf", "16", str(clip)])

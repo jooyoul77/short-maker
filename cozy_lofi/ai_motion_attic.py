@@ -1,15 +1,16 @@
 """Cozy Block Lofi 6화 최종 — AI 리얼 모션 실내 루프 + 창밖 10시간 하늘 합성 (Phase 93, 작업 지시서 #100).
 
   (studio\\.venv\\Scripts\\python.exe 로 실행 — numpy·opencv·ffmpeg 필요, GPU·게임·ComfyUI 불필요)
-  python ai_motion_attic.py loop       # 확정본 8초 → 정방향 8초 + 역방향 8초(크로스페이드 0.5초) = 15.5초 심리스 루프 + 하늘 마스크 점검 이미지
+  python ai_motion_attic.py loop       # 확정본 8초 → 정방향 7초(xf 1초 크로스페이드) 심리스 루프 — 역재생 없음 + 하늘 마스크 점검 이미지
   python ai_motion_attic.py preview    # 30초 최종 미리보기(22초 밤 + 8초 일출) → 드라이브 rendered/cozy_ep06_final_preview_30s.mp4
   python ai_motion_attic.py full       # 10시간(36000초, 9h55m~10h 일출) → output/ep06_stargaze_attic_10h.mp4  (프레임을 ffmpeg 로 스트리밍, 매우 오래 걸림)
+  python ai_motion_attic.py light    # 10시간 경량본(순방향 루프만, 하늘 합성 없음) → output/ep06_cozy_10h_loop.mp4
   python ai_motion_attic.py selftest   # 루프 길이·마스크·합성 규격 점검
 
 원본: G:\\내 드라이브\\shorts-queue\\cozy_voxel_attic_i2v_8s.mp4 → assets\\ 복사 (1280x720 24fps 8초, 오디오 포함).
 실내(침대·동물·벽난로·랜턴·창틀·마을 지붕·나무)는 영상 모션 그대로, 열린 창·천창의 하늘 픽셀만 마스크로 교체:
   새 별·별자리(10시간 동안 대각선 이동, 비반복) + 유성(3~8분) + 산타 썰매(40~60분) + 눈송이 + 마지막 5분 일출.
-오디오: 수면 로파이 3곡 3초 크로스페이드 사이클 + 원본 영상 장작 소리(저볼륨, 0.5초 이음새 크로스페이드 루프).
+오디오: 수면 로파이 3곡 3초 크로스페이드 사이클 + 원본 영상 장작 소리(저볼륨, 1초 이음새 크로스페이드 루프).
 """
 from __future__ import annotations
 
@@ -37,11 +38,12 @@ WORK = OUT / "_ep06"
 RENDERED = Path(r"G:\내 드라이브\shorts-queue\rendered")
 PREVIEW_NAME = "cozy_ep06_final_preview_30s.mp4"
 FULL_NAME = "ep06_stargaze_attic_10h.mp4"
+LIGHT_NAME = "ep06_cozy_10h_loop.mp4"
 REPORT_NAME = "cozy_ep06_report.json"
 W, H = 1920, 1080
 SW, SH = 1280, 720
 K = W / SW                                     # 1.5
-XF_SEC = 0.5
+XF_SEC = 1.0
 FIRE_VOL = 0.22                                # 원본 영상 장작 소리 (BGM 대비 낮게)
 HORIZON_Y = 515                                # 1080 좌표계 지평선 평균 (해·여명 위치)
 SUN_CX = 735
@@ -49,7 +51,7 @@ SUN_CX = 735
 log = V.log
 
 
-# ---------------------------------------------------------------- 루프 (정방향 8초 + 역방향 8초, 0.5초 크로스페이드)
+# ---------------------------------------------------------------- 루프 (정방향 7초(xf 1초 크로스페이드) 심리스 루프 — 역재생 없음)
 def read_frames(path: Path) -> tuple[list[np.ndarray], float]:
     cap = cv2.VideoCapture(str(path))
     fps = cap.get(cv2.CAP_PROP_FPS) or 24.0
@@ -66,16 +68,21 @@ def read_frames(path: Path) -> tuple[list[np.ndarray], float]:
 
 
 def build_loop(frames: list[np.ndarray], fps: float, xf_sec: float = XF_SEC) -> list[np.ndarray]:
-    """F(정방향) → R(F 역방향). F 끝 xf 구간을 R 앞 xf 구간과 섞는다. 길이 = 2N - xf.
-    R 의 마지막은 F[0] 이라 루프 이음새(끝→처음)도 연속이다."""
+    """정방향 전용 심리스 루프 (역재생 없음). 길이 = N - xf.
+    클립 끝 꼬리(frames[unit]~frames[n-1])를 머리(frames[0]~frames[xf-1])에 알파 0→1로 섞는다.
+    out[0] = frames[unit] (앞 클립의 마지막 프레임 다음 장면), out[xf-1] ≈ frames[xf-1], out[-1] = frames[unit-1]
+    → out[-1] → out[0] 이 원본의 연속된 두 프레임이라 이음매가 '프레임 1장 차이'로 끝난다.
+    눈·불꽃·오로라가 거꾸로 가지 않고 계속 앞으로만 흐른다."""
     n = len(frames)
     xf = max(1, int(round(xf_sec * fps)))
-    rev = frames[::-1]
-    out = [f for f in frames[: n - xf]]
-    for k in range(xf):
-        a = (k + 1) / (xf + 1)
-        out.append(cv2.addWeighted(frames[n - xf + k], 1 - a, rev[k], a, 0))
-    out += rev[xf:]
+    unit = n - xf
+    out: list[np.ndarray] = []
+    for t in range(unit):
+        if t < xf:
+            a = t / xf                       # 0→1: 꼬리에서 머리로 넘어감
+            out.append(cv2.addWeighted(frames[unit + t], 1 - a, frames[t], a, 0))
+        else:
+            out.append(frames[t])
     return out
 
 
@@ -181,7 +188,7 @@ class Comp:
         self.x0, self.x1 = int(xs.min()), int(xs.max()) + 1
         self.sk = self.mask[self.y0:self.y1, self.x0:self.x1][..., None].copy()
         self.pl = self.plate[self.y0:self.y1, self.x0:self.x1].copy()
-        # 1080p 로 미리 확대 (루프 372장 ≈ 2.3GB 방지: 확대는 렌더 때 프레임당)
+        # 1080p 로 미리 확대 (루프 168장을 1080p 로 들고 있지 않게: 확대는 렌더 때 프레임당)
         self.loop = loop
         # 별 캔버스 (voxel_attic 와 동일 생성기, 원점만 이 창 구도에 맞춤)
         st = SimpleNamespace()
@@ -295,7 +302,7 @@ def render_frame(C: Comp, t: float, total: float, dawn_len: float) -> np.ndarray
 
 # ---------------------------------------------------------------- 오디오
 def extract_fire_loop(out_wav: Path, sr: int = 44100) -> Path:
-    """원본 영상 오디오 → 끝 0.5초를 앞 0.5초와 섞어 이음새 없는 루프 wav."""
+    """원본 영상 오디오 → 끝 1초를 앞 1초와 섞어 이음새 없는 루프 wav."""
     import wave
     r = subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(SRC), "-vn", "-ac", "1",
                         "-ar", str(sr), "-f", "f32le", "-"], capture_output=True)
@@ -346,6 +353,37 @@ def make_audio(out_wav: Path) -> Path:
     if r.returncode != 0 or not out_wav.exists():
         raise SystemExit("오디오 합성 실패:\n" + (r.stdout + r.stderr)[-1500:])
     return out_wav
+
+
+def _enc_args(nvenc: bool) -> list[str]:
+    return (["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "21", "-b:v", "0"] if nvenc
+            else ["-c:v", "libx264", "-preset", "medium", "-crf", "20"])
+
+
+def make_10h_light(C: Comp, total: float, fps: int, nvenc: bool = True) -> Path:
+    """고친 순방향 루프(7초)를 mp4 로 한 번 굽고 -stream_loop -1 로 10시간 본편을 만든다.
+    하늘 별 이동·유성·산타·일출 합성은 full 모드 담당. 이 모드는 실내 루프만이라 인코딩이 가볍다."""
+    seg = OUT / f"cozy_ep06_loop_{C.loop_sec:.2f}s.mp4"
+    p = subprocess.Popen(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                          "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-",
+                          "-an", *_enc_args(nvenc), "-pix_fmt", "yuv420p", str(seg)], stdin=subprocess.PIPE)
+    for f in C.loop:
+        p.stdin.write(cv2.resize(f, (W, H), interpolation=cv2.INTER_LANCZOS4).tobytes())
+    p.stdin.close()
+    if p.wait():
+        raise SystemExit("루프 세그먼트 인코딩 실패")
+    log(f"루프 세그먼트: {seg} ({C.loop_len}프레임 = {C.loop_sec:.2f}초, 역재생 없음)")
+    audio = make_audio(WORK / "bgm_fire_cycle.wav")
+    out = OUT / LIGHT_NAME
+    r = subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "warning", "-stats",
+                        "-stream_loop", "-1", "-i", str(seg), "-stream_loop", "-1", "-i", str(audio),
+                        "-map", "0:v", "-map", "1:a", "-t", f"{total:.3f}", "-r", str(fps),
+                        *_enc_args(nvenc), "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
+                        "-af", f"afade=t=in:d=2,afade=t=out:st={max(0.0, total - 5):.2f}:d=5",
+                        "-movflags", "+faststart", "-shortest", str(out)])
+    if r.returncode != 0 or not out.exists():
+        raise SystemExit("10시간 인코딩 실패")
+    return out
 
 
 # ---------------------------------------------------------------- 렌더
@@ -442,7 +480,7 @@ def save_checks(C: Comp, total: float, dawn: float, tag: str) -> list[str]:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("mode", choices=["loop", "preview", "full", "selftest"])
+    ap.add_argument("mode", choices=["loop", "preview", "full", "light", "selftest"])
     ap.add_argument("--fps", type=int, default=24)
     ap.add_argument("--hours", type=float, default=10.0)
     ap.add_argument("--out", type=Path, default=None)
@@ -456,7 +494,8 @@ def main() -> None:
     C = Comp()
     if a.mode in ("loop", "selftest"):
         sec = C.loop_sec
-        assert abs(sec - 15.5) < 0.1, f"루프 길이 {sec}"
+        xf = max(1, int(round(XF_SEC * C.src_fps)))
+        assert abs(sec - (C.src_frames - xf) / C.src_fps) < 0.1, f"루프 길이 {sec}"
         seam = float(np.abs(C.loop[-1].astype(np.int16) - C.loop[0].astype(np.int16)).mean())
         step = float(np.mean([np.abs(C.loop[i].astype(np.int16) - C.loop[i + 1].astype(np.int16)).mean() for i in range(0, C.loop_len - 1, 9)]))
         for t in (0.0, 10.0, 24.0, 29.9):
@@ -464,10 +503,21 @@ def main() -> None:
             assert fr.shape == (H, W, 3) and fr.dtype == np.uint8
         cv2.imwrite(str(WORK / "skymask.png"), (C.mask * 255).astype(np.uint8))
         log(f"루프 {C.loop_len}프레임 = {sec:.2f}초, 이음새 차이 {seam:.2f} (평균 프레임간 {step:.2f}), 하늘 ROI {C.x0},{C.y0}-{C.x1},{C.y1}")
-        write_report({"loop": {"frames": C.loop_len, "sec": round(sec, 3), "forward_sec": 8.0, "reverse_sec": 8.0,
+        write_report({"loop": {"frames": C.loop_len, "sec": round(sec, 3), "forward_sec": round(C.src_frames / C.src_fps, 3), "reverse_sec": 0.0,
                                "crossfade_sec": XF_SEC, "seam_diff": round(seam, 3), "normal_frame_diff": round(step, 3)}})
         if a.mode == "selftest":
             print("selftest OK")
+        return
+
+    if a.mode == "light":
+        total = a.hours * 3600.0
+        out = make_10h_light(C, total, a.fps, nvenc=not a.cpu)
+        info = {"status": "done", "mode": "light", "output": str(out), "duration_sec": total, "ffprobe": probe(out),
+                "loop": {"frames": C.loop_len, "sec": round(C.loop_sec, 3), "crossfade_sec": XF_SEC, "reverse_sec": 0.0},
+                "layers": "실내=AI 리얼 모션 순방향 루프(역재생 없음) 반복 — 하늘 별 이동·일출 합성 없음",
+                "made_at": time.strftime("%Y-%m-%d %H:%M:%S")}
+        write_report(info)
+        log(f"완료: {out}")
         return
 
     if a.mode == "preview":
@@ -489,7 +539,7 @@ def main() -> None:
     info = {"status": "done", "mode": a.mode, "output": str(out), "render": res, "ffprobe": probe(out),
             "sky_events": {k: v for k, v in V.sky_events(total, dawn_len).items()},
             "audio": {"tracks": V.BGM_FILES, "crossfade_sec": V.XFADE, "video_fire_volume": FIRE_VOL},
-            "layers": "실내=AI 리얼 모션 루프 15.5초(정방향8+역방향8, XF 0.5) / 하늘=마스크 합성(별자리·유성·산타·눈송이·일출)",
+            "layers": "실내=AI 리얼 모션 순방향 루프 7.0초(역재생 없음, XF 1.0) / 하늘=마스크 합성(별자리·유성·산타·눈송이·일출)",
             "made_at": time.strftime("%Y-%m-%d %H:%M:%S")}
     if a.mode == "full":   # #105: 10시간 본편 영문 메타(제목·설명·태그·언어 English) 자동 생성
         from cozy_lofi.metadata_en import build_meta

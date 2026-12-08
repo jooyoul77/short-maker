@@ -154,12 +154,12 @@ def segment_args(clip: dict, out_rel: str, w: int, h: int, fps: int,
             cx = f"max(0,min(iw-iw/zoom,{cx}+iw*{off}))"
         elif mv in ("pan_up", "pan_down"):
             cy = f"max(0,min(ih-ih/zoom,{cy}+ih*{off}))"
-        kbf = (f"scale={w * 2}:{h * 2}:force_original_aspect_ratio=increase:flags=lanczos,crop={w * 2}:{h * 2},"
+        kbf = (f"scale={w * 3}:{h * 3}:force_original_aspect_ratio=increase:flags=lanczos,crop={w * 3}:{h * 3},"
                f"zoompan=z='{z}':x='{cx}':y='{cy}':d=1:s={w}x{h}:fps={fps},setsar=1,format=yuv420p")
         return (["-loop", "1", "-framerate", str(fps), "-i", clip["src"],
                  "-filter_complex", f"[0:v]{kbf}[v]", "-map", "[v]", *enc], warns)
     if clip["kind"] == "still":
-        # Ken Burns: 2배로 키운 뒤 float 좌표 zoompan (정수 반올림 떨림 최소화). 클립 번호 홀짝으로 줌인/줌아웃 교대.
+        # Ken Burns: 3배로 키운 뒤 float 좌표 zoompan (정수 반올림 떨림 최소화). 클립 번호 홀짝으로 줌인/줌아웃 교대.
         n = max(frames, 1)
         zin = (int("".join(ch for ch in clip["id"] if ch.isdigit()) or 0) % 2) == 0
         rate = ZOOM_PER_SEC / fps  # 프레임당 확대량: 씬 길이와 무관하게 줌 속도를 일정하게 맞춘다
@@ -167,7 +167,7 @@ def segment_args(clip: dict, out_rel: str, w: int, h: int, fps: int,
         zb = float(clip.get("zoom", 1.0) or 1.0)
         if zb > 1.0:   # Phase 24: 정지 컷 펀치인 (before_after 에서 같은 after 컷이 이어질 때)
             z = f"{_f(zb)}*({z})"
-        kb = (f"scale={w * 2}:{h * 2}:force_original_aspect_ratio=increase:flags=lanczos,crop={w * 2}:{h * 2},"
+        kb = (f"scale={w * 3}:{h * 3}:force_original_aspect_ratio=increase:flags=lanczos,crop={w * 3}:{h * 3},"
               f"zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={w}x{h}:fps={fps},"
               f"setsar=1,format=yuv420p")
         return (["-loop", "1", "-framerate", str(fps), "-i", clip["src"],

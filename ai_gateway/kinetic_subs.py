@@ -282,7 +282,7 @@ def render_clip(image: Path, audio: Path, ass: Path, out_mp4: Path, duration: fl
     """9:16 꽉 채움 + 느린 줌인(1.00→1.06) + 동적 자막. ass 경로 이스케이프를 피하려고 cwd=ass 폴더."""
     frames = int(duration * 30)
     vf = (f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
-          f"scale={W * 2}:{H * 2},zoompan=z='1+0.06*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+          f"scale={W * 3}:{H * 3}:flags=lanczos,zoompan=z='1+0.06*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
           f":d={frames}:s={W}x{H}:fps=30,ass={ass.name},format=yuv420p")
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-i", str(image.resolve()), "-i", str(audio.resolve()),
            "-t", f"{duration}", "-vf", vf, "-af", "apad", "-c:v", "libx264", "-preset", "medium", "-crf", "18",

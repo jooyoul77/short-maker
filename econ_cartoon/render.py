@@ -1279,7 +1279,7 @@ def _cut_clip(s: dict, tag: str, k: int, n: int, wd: Path, fb: bool, out: Path) 
         z = f"1+0.045*on/{n}"
     bgp, fgp = wd / "comp" / f"{tag}_bg.png", wd / "comp" / f"{tag}_fg.png"
     ins = ["-i", str(bgp)]
-    fc = [f"[0:v]scale={W * 2}:{H * 2},zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+    fc = [f"[0:v]scale={W * 3}:{H * 3}:flags=lanczos,zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
           f":d={n}:s={W}x{H}:fps={FPS}[b]"]
     last, j = "[b]", 1
     anim = None

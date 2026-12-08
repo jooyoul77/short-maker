@@ -312,7 +312,7 @@ def kenburns_filter(preset: str, duration_sec: float, fps: int, width: int, heig
     # 중앙 기준 + 이동(남는 폭의 절반 범위에서 진행률만큼)
     x = f"(iw-iw/zoom)/2+({dx})*(iw-iw/zoom)/2*(2*on/{n}-1)"
     y = f"(ih-ih/zoom)/2+({dy})*(ih-ih/zoom)/2*(1-2*on/{n})"
-    return (f"scale={width * 2}:{height * 2}:force_original_aspect_ratio=increase,crop={width * 2}:{height * 2},"
+    return (f"scale={width * 3}:{height * 3}:force_original_aspect_ratio=increase:flags=lanczos,crop={width * 3}:{height * 3},"
             f"zoompan=z='{z}':x='{x}':y='{y}':d={n}:s={width}x{height}:fps={fps},format=yuv420p")
 
 

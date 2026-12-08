@@ -279,7 +279,7 @@ def build_segment(kind, src, dur, idx, work, nvenc):
     else:  # 사진: 부드러운 줌인 (매 컷 1.0 -> 1.15)
         z = f"1+0.15*on/{frames}"
         vf = (f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
-              f"scale={int(W*1.5)}:{int(H*1.5)},"
+              f"scale={int(W*3)}:{int(H*3)}:flags=lanczos,"
               f"zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
               f"d={frames}:s={W}x{H}:fps={FPS},setsar=1,format=yuv420p")
         cmd = ["ffmpeg", "-y", "-i", str(src), "-vf", vf, "-frames:v", str(frames),
