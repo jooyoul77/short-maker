@@ -1044,18 +1044,24 @@ def record_candidates(video: Path, error_cuts: list[dict], path: Path | None = N
 
 
 def run_upload_gate(video, script: str, rerender=None, transcribe=None, expect: str = "portrait",
-                    out_dir=None, subtitles=None, max_retries: int = MAX_RETRIES) -> dict:
+                    out_dir=None, subtitles=None, max_retries: int = MAX_RETRIES,
+                    use_sidecar: bool = True) -> dict:
     """업로드 직전 최종 게이트. frame_audit + audio_stt_audit 가 모두 PASS 여야 ok.
     STT 불합격이면 문제 컷만 보정해 rerender(new_tts_text, fixes) → 재검수, 최대 max_retries 회
     (rerender 가 없으면 재시도 없이 불합격). 끝내 불합격이면 {영상}_error_cuts.json 을 남긴다.
     subtitles 를 안 주면 영상 옆 같은 이름의 .srt 를 찾아 매번 다시 읽는다."""
     video = Path(video)
     out_dir = Path(out_dir or (ROOT / "output" / "qc_frames"))
+    from studio.pipeline import script_sidecar as _sc
+    side = _sc.read(video) if use_sidecar else None     # #123: 이 mp4 가 실제로 읽은 대본이 있으면 그것으로 검수
+    if side:
+        script = side
 
     def check(text: str) -> dict:
         return audio_stt_audit(video, text, transcribe, subtitles=subtitles or find_srt(video))
 
-    rep: dict = {"video": str(video), "rerendered": False, "attempts": []}
+    rep: dict = {"video": str(video), "rerendered": False, "attempts": [],
+                 "script_source": str(_sc.txt_path(video)) if side else "caller"}
     rep["frames"] = frame_gate(video, out_dir, expect)
     rep["stt"] = check(script)
     text = script
@@ -1084,6 +1090,10 @@ def run_upload_gate(video, script: str, rerender=None, transcribe=None, expect: 
                                 "error_cuts": [c["cut"] for c in rep["stt"].get("error_cuts", [])]})
     rep["ok"] = bool(rep["frames"]["ok"] and rep["stt"]["ok"])
     rep["status"] = "PASS" if rep["ok"] else "qc_failed"
+    try:                                    # #123: 최종 발화 대본을 mp4 옆에 갱신 (재업로드·재검수의 기준)
+        _sc.write(video, text, gate=rep["status"])
+    except OSError as e:
+        rep["script_sidecar_error"] = str(e)[:200]
     rep["failed_cuts"] = rep["stt"].get("failed_cuts", [])
     err_path = out_dir / f"{video.stem}_error_cuts.json"
     if rep["stt"]["ok"]:

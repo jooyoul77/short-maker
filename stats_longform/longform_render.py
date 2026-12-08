@@ -716,6 +716,9 @@ def main(argv=None) -> int:
     if not a.no_vtuber:      # 작업 지시서 #91: 둥근 앵커 PIP 기본 ON
         from vtuber_overlay import overlay_in_place
         log("버튜버 PIP: " + str(overlay_in_place(final, Path(v["narration"]), "longform", pip=True)))
+    from studio.pipeline import script_sidecar as _sc        # #123: 이 mp4 가 실제로 읽은 대본을 옆에 남긴다
+    _sc.write(final, " ".join(_speak(x) for c in chs for x in split_sentences(c["narration"])),
+              kind="longform", name=a.name, narration="\n".join(c["narration"] for c in chs))
     thumb = WORK / "thumb.png"
     if EPISODE == "04":
         from stats_longform.thumb_auto_ev import make_thumb_auto_ev
@@ -730,6 +733,13 @@ def main(argv=None) -> int:
         make_thumb(bgs["thumb"], thumb)
     thumb_out = WORK / {"04": "stats_longform_03_auto_ev_thumb.png", "03": "stats_longform_02_crash_1206_thumb.png", "02": "stats_02_thumb.png"}.get(EPISODE, "stats_01_thumb.png")
     shutil.copy2(thumb, thumb_out)
+    thumb_extra = []                                    # #123: 썸네일 B/C안 + 훅 목록(A/B 테스트용)
+    for suf in ("_B.png", "_C.png", "_variants.json"):
+        src = thumb.with_name(thumb.stem + suf)
+        if src.exists():
+            dst = thumb_out.with_name(thumb_out.stem + suf)
+            shutil.copy2(src, dst)
+            thumb_extra.append(dst)
     probe = json.loads(run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,width,height,r_frame_rate:format=duration,size",
                             "-of", "json", str(final)]).stdout)
     subs = {c["id"]: json.loads((WORK / "chapters" / c["id"] / "subs_info.json").read_text()) for c in chs
@@ -755,7 +765,8 @@ def main(argv=None) -> int:
         rep["publish"] = {"note": "드라이브 업로드는 품질 게이트 통과 후 finalize_auto_ev 에서"}
     elif not a.only_chapters:
         extra = [p for p in (WORK / f"{a.name}_cuts.json",) if p.exists()] + ([rpt] if EPISODE == "03" else [])
-        rep["publish"] = publish([final, thumb_out, WORK / f"{a.name}.srt"] + extra,
+        side_files = [p for p in (_sc.txt_path(final), _sc.json_path(final)) if p.exists()]
+        rep["publish"] = publish([final, thumb_out, *thumb_extra, WORK / f"{a.name}.srt"] + side_files + extra,
                                  upload=not a.no_upload)
         rpt.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
     log(f"완료 {final} · {total:.0f}초")

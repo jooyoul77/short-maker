@@ -728,6 +728,9 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
     else:
         mux(video, narr, narr, [], gain, ass, final, total, overlays)
     srt = write_srt(words, final.with_suffix(".srt"))
+    from studio.pipeline import script_sidecar as _sc        # #123: 이 mp4 가 실제로 읽은 대본을 옆에 남긴다
+    _sc.write(final, voice.get("tts_text") or order["narration"], kind="focus_short", name=name,
+              narration=order["narration"])
     cv = order.get("cover_visual") if order.get("cover_visual") in vis else shots[0]["visual"]
     cover_src = vis[cv]["path"]
     if vis[cv]["source"] == "external_clip":        # 클립이면 가운데 프레임을 커버 배경으로

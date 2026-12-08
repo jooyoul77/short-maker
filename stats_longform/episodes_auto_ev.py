@@ -46,7 +46,7 @@ EXCLUDED = [
     "원인의 단일 확정 서술, 주가·판매 전망, 매수·매도·구매 권유",
 ]
 
-ALLOWED_ENG = {"SNE", "KAMA", "BYD", "SDV", "KBS"}
+ALLOWED_ENG = {"SNE", "KAMA", "BYD", "SDV", "KBS", "TIGER", "KODEX"}
 EXTRA_BANNED = ["사세요", "파세요", "매수하", "매도하", "수익 보장", "반드시 오릅니다", "무조건", "추천", "대박", "구매하세요"]
 DISCLAIMER = "본 영상은 투자·구매 권유가 아닌 2026년 12월 공식 보도·통계 기반 정보 정리입니다"
 

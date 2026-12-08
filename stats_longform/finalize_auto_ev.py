@@ -38,6 +38,11 @@ def dur(p: Path) -> float:
 
 def read_script_long() -> str:
     lr.EPISODE = "04"
+    from studio.pipeline import script_sidecar as _sc     # #123: 렌더가 남긴 '실제 발화 대본'을 먼저 쓴다
+    for mp4 in (OUT / f"{LONG}.mp4", WORK / f"{LONG}.mp4"):
+        side = _sc.read(mp4)
+        if side:
+            return side
     s = json.loads((WORK / "script.json").read_text(encoding="utf-8"))
     sents = []
     for c in s["chapters"]:
@@ -96,10 +101,9 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     from ai_gateway.quality_gate import run_upload_gate
     OUT.mkdir(exist_ok=True)
-    for n in (f"{LONG}.mp4", f"{LONG}_thumb.png", f"{LONG}.srt", f"{LONG}_cuts.json"):
-        if n.endswith((".srt", "_cuts.json")) and not (WORK / n).exists():
-            continue                             # #110·#111 이전 렌더본에는 srt·컷 목록이 없다
-        shutil.copy2(WORK / n, OUT / n)          # 롱폼은 렌더러가 게이트 전 업로드하지 않으므로 여기서 로컬 복사
+    for p in sorted(WORK.glob(f"{LONG}*")):      # mp4·srt·컷·대본·썸네일 B/C 까지 한 번에 (#123)
+        if p.is_file():
+            shutil.copy2(p, OUT / p.name)        # 롱폼은 렌더러가 게이트 전 업로드하지 않으므로 여기서 로컬 복사
     lf, sf = OUT / f"{LONG}.mp4", OUT / f"{SHORT}.mp4"
     qc = {}
     long_text, short_text = read_script_long(), read_script_short()
@@ -107,7 +111,11 @@ def main(argv=None) -> int:
     qc["longform"] = run_upload_gate(lf, long_text, rerender_long(split_cuts(long_text)), expect="landscape", out_dir=WORK / "qc")
     qc["short"] = run_upload_gate(sf, short_text, rerender_short(), expect="portrait", out_dir=WORK / "qc")
     thumb = OUT / f"{LONG}_thumb.png"
-    files = [lf, sf, thumb, OUT / f"{SHORT}_meta.txt", OUT / f"{SHORT}.srt"]
+    from studio.pipeline import script_sidecar as _sc
+    thumb_extra = [p for p in (OUT / f"{LONG}_thumb_B.png", OUT / f"{LONG}_thumb_C.png",
+                               OUT / f"{LONG}_thumb_variants.json") if p.exists()]
+    side = [p for p in (_sc.txt_path(lf), _sc.json_path(lf), _sc.txt_path(sf), _sc.json_path(sf)) if p.exists()]
+    files = [lf, sf, thumb, OUT / f"{SHORT}_meta.txt", OUT / f"{SHORT}.srt"] + thumb_extra + side
     sc = json.loads((WORK / "script.json").read_text(encoding="utf-8"))
     rep = {
         "episode": "stats_03_auto_ev", "order": "#108", "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"), "base_date": ev.BASE_DATE,

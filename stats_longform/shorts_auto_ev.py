@@ -84,6 +84,8 @@ def main(argv=None) -> int:
         lr.log("버튜버 PIP: " + str(overlay_in_place(final, Path(v["narration"]), "shorts", pip=True)))
     srt = W / f"{NAME}.srt"
     s2.srt(s2.chunk_subs(v["cues"]), srt)
+    from studio.pipeline import script_sidecar as _sc        # #123: 이 mp4 가 실제로 읽은 대본을 옆에 남긴다
+    _sc.write(final, " ".join(lr._speak(t) for t, _ in s2.BEATS), kind="shorts", name=NAME)
     meta = W / f"{NAME}_meta.txt"
     meta.write_text(NL.join([
         "[제목]", s2.TITLE, "", "[설명]",
@@ -96,7 +98,7 @@ def main(argv=None) -> int:
         "기준 시점: 2026-12", "", "[고정댓글]",
         "출처: SNE리서치(12/3), 한국자동차산업협회(KAMA), 가디언(12/6), 폭스바겐 내부 문건 보도, 올리버 와이만. 투자·구매 권유가 아닙니다.", "",
         "[해시태그]", "#아반떼 #전기차 #원가 #숫자로읽는세상 #shorts", ""]), encoding="utf-8")
-    rep = lr.publish([final, meta, srt], upload=False)
+    rep = lr.publish([final, meta, srt, _sc.txt_path(final), _sc.json_path(final)], upload=False)
     lr.log(f"완료 {final} {v['total']:.1f}초 {rep}")
     return 0
 
