@@ -967,13 +967,14 @@ def startup_task_skip(q: Path) -> tuple[set, list]:
     return skip, pending
 
 
-def claude_cmd(prompt: str) -> list[str]:
+def claude_cmd(prompt: str | None = None) -> list[str]:
     exe = shutil.which("claude") or shutil.which("claude.cmd")
     if not exe:
         raise RuntimeError("claude CLI 를 찾지 못했습니다 (PATH 에 claude 가 있어야 합니다: npm i -g @anthropic-ai/claude-code).")
     extra = os.environ.get("CLAUDE_BRIDGE_ARGS")
     import shlex
-    return [exe, "-p", prompt, *(shlex.split(extra) if extra else CLAUDE_DEFAULT_ARGS)]
+    args = [exe, "-p", *(shlex.split(extra) if extra else CLAUDE_DEFAULT_ARGS)]
+    return args if prompt is None else args + [prompt]
 
 
 def claude_env() -> dict:
@@ -1051,6 +1052,8 @@ def process_task(q: Path, f: Path, fh, light: bool = False) -> bool:
         if f.stat().st_size > TASK_MAX_BYTES:
             raise RuntimeError(f"task 파일이 너무 큽니다 (>{TASK_MAX_BYTES} bytes)")
         text = f.read_text(encoding="utf-8-sig").strip()
+        if len(text.encode("utf-8")) > 60000:
+            raise RuntimeError(f"지시서가 너무 큽니다 ({len(text.encode('utf-8'))} bytes) — 25,000자 이하로 나눠 올리세요.")
         shutil.move(str(f), str(dst))          # 먼저 옮겨서 중복 실행을 막는다
     except Exception as e:
         log(f"task 이동/읽기 실패, 다음 주기에 재시도: {e}", fh)
@@ -1068,7 +1071,7 @@ def process_task(q: Path, f: Path, fh, light: bool = False) -> bool:
             raise RuntimeError("git 스냅샷 실패 - 안전을 위해 실행하지 않습니다.")
         log("(2) claude -p 실행", fh)
         pg.update(10, "클로드 작업 중 (끝나면 100%)")
-        r = subprocess.run(claude_cmd(text), cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
+        r = subprocess.run(claude_cmd(), input=text, cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=CLAUDE_TIMEOUT, env=claude_env(), creationflags=NOWIN)
         res_log.write_text(f"[{now()}] task {name} (코드 {r.returncode}, {time.time() - t0:.0f}s)\n\n"
                            f"---- stdout ----\n{r.stdout}\n---- stderr ----\n{r.stderr}\n", encoding="utf-8")
