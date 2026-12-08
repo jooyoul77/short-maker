@@ -5,6 +5,7 @@
   python ai_motion_attic.py preview    # 30초 최종 미리보기(22초 밤 + 8초 일출) → 드라이브 rendered/cozy_ep06_final_preview_30s.mp4
   python ai_motion_attic.py full       # 10시간(36000초, 9h55m~10h 일출) → output/ep06_stargaze_attic_10h.mp4  (프레임을 ffmpeg 로 스트리밍, 매우 오래 걸림)
   python ai_motion_attic.py light    # 10시간 경량본(순방향 루프만, 하늘 합성 없음) → output/ep06_cozy_10h_loop.mp4
+      (다른 에피소드: light --src 클립.mp4 --out-name 본편.mp4 --report-name 리포트.json)
   python ai_motion_attic.py selftest   # 루프 길이·마스크·합성 규격 점검
 
 원본: G:\\내 드라이브\\shorts-queue\\cozy_voxel_attic_i2v_8s.mp4 → assets\\ 복사 (1280x720 24fps 8초, 오디오 포함).
@@ -38,7 +39,9 @@ WORK = OUT / "_ep06"
 RENDERED = Path(r"G:\내 드라이브\shorts-queue\rendered")
 PREVIEW_NAME = "cozy_ep06_final_preview_30s.mp4"
 FULL_NAME = "ep06_stargaze_attic_10h.mp4"
-LIGHT_NAME = "ep06_cozy_10h_loop.mp4"
+DEFAULT_LIGHT_NAME = "ep06_cozy_10h_loop.mp4"
+LIGHT_NAME = DEFAULT_LIGHT_NAME
+TASK = {"phase": 93, "task": "#100"}          # light 에서 --src 등을 주면 그 에피소드 값으로 바뀐다
 REPORT_NAME = "cozy_ep06_report.json"
 W, H = 1920, 1080
 SW, SH = 1280, 720
@@ -169,27 +172,30 @@ def build_sky_mask(frames: list[np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
 
 # ---------------------------------------------------------------- 합성기
 class Comp:
-    def __init__(self) -> None:
+    def __init__(self, sky: bool = True) -> None:
+        """sky=False: 루프만 준비(light 모드 — 다른 구도의 클립에는 다락방 하늘 마스크가 맞지 않는다)."""
         if not SRC.exists():
             SRC.parent.mkdir(parents=True, exist_ok=True)
-            if SRC_DRIVE.exists():
+            if SRC_DRIVE is not None and SRC_DRIVE.exists():
                 shutil.copy2(SRC_DRIVE, SRC)
             else:
-                raise SystemExit(f"확정본 영상 없음: {SRC_DRIVE}")
+                raise SystemExit(f"확정본 영상 없음: {SRC_DRIVE or SRC}")
         raw, self.src_fps = read_frames(SRC)
         self.src_frames = len(raw)
         self.mask720_ref = raw
         loop = build_loop(raw, self.src_fps)
         self.loop_len = len(loop)
         self.loop_sec = self.loop_len / self.src_fps
+        self.loop = loop
+        if not sky:
+            return
         self.mask, self.plate = build_sky_mask(raw)
         ys, xs = np.nonzero(self.mask > 0.02)
         self.y0, self.y1 = int(ys.min()), int(ys.max()) + 1
         self.x0, self.x1 = int(xs.min()), int(xs.max()) + 1
         self.sk = self.mask[self.y0:self.y1, self.x0:self.x1][..., None].copy()
         self.pl = self.plate[self.y0:self.y1, self.x0:self.x1].copy()
-        # 1080p 로 미리 확대 (루프 168장을 1080p 로 들고 있지 않게: 확대는 렌더 때 프레임당)
-        self.loop = loop
+        # 루프 168장은 1080p 로 들고 있지 않는다: 확대는 렌더 때 프레임당
         # 별 캔버스 (voxel_attic 와 동일 생성기, 원점만 이 창 구도에 맞춤)
         st = SimpleNamespace()
         V.Assets._build_stars(st)
@@ -320,6 +326,12 @@ def extract_fire_loop(out_wav: Path, sr: int = 44100) -> Path:
     return out_wav
 
 
+def has_audio(path: Path) -> bool:
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0",
+                        str(path)], capture_output=True, text=True)
+    return bool(r.stdout.strip())
+
+
 def make_audio(out_wav: Path) -> Path:
     """수면 로파이 3곡 3초 크로스페이드 사이클 + 원본 영상 장작 소리(저볼륨). 1사이클 wav — ffmpeg 에서 -stream_loop."""
     for n in V.BGM_FILES:
@@ -340,15 +352,20 @@ def make_audio(out_wav: Path) -> Path:
     t_end = sum(durs) - V.XFADE * (len(songs) - 1)
     fc.append(f"[{last}]atrim=start={V.XFADE}:end={t_end + V.XFADE},asetpts=PTS-STARTPTS,aresample=44100,"
               f"aformat=channel_layouts=stereo[mus]")
-    fire = extract_fire_loop(WORK / "fire_from_video_loop.wav")
-    k = len(chain_in)
-    fc.append(f"[{k}:a]aformat=channel_layouts=stereo,volume={FIRE_VOL}[fire]")
-    fc.append("[mus][fire]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[out]")
+    fire = extract_fire_loop(WORK / "fire_from_video_loop.wav") if has_audio(SRC) else None
+    if fire:
+        fc.append(f"[{len(chain_in)}:a]aformat=channel_layouts=stereo,volume={FIRE_VOL}[fire]")
+        fc.append("[mus][fire]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[out]")
+    else:                                   # 원본 클립에 소리가 없으면 BGM 만
+        fc.append("[mus]alimiter=limit=0.95[out]")
     cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
     for x in chain_in:
         cmd += ["-i", str(x)]
-    cmd += ["-stream_loop", "-1", "-i", str(fire), "-filter_complex", ";".join(fc), "-map", "[out]", str(out_wav)]
-    log("오디오 사이클: " + " → ".join(x.name for x in chain_in) + f" + 영상 장작소리 {int(FIRE_VOL * 100)}%")
+    if fire:
+        cmd += ["-stream_loop", "-1", "-i", str(fire)]
+    cmd += ["-filter_complex", ";".join(fc), "-map", "[out]", str(out_wav)]
+    log("오디오 사이클: " + " → ".join(x.name for x in chain_in)
+        + (f" + 영상 장작소리 {int(FIRE_VOL * 100)}%" if fire else " (원본에 오디오 없음 — 장작소리 층 생략)"))
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0 or not out_wav.exists():
         raise SystemExit("오디오 합성 실패:\n" + (r.stdout + r.stderr)[-1500:])
@@ -363,7 +380,8 @@ def _enc_args(nvenc: bool) -> list[str]:
 def make_10h_light(C: Comp, total: float, fps: int, nvenc: bool = True) -> Path:
     """고친 순방향 루프(7초)를 mp4 로 한 번 굽고 -stream_loop -1 로 10시간 본편을 만든다.
     하늘 별 이동·유성·산타·일출 합성은 full 모드 담당. 이 모드는 실내 루프만이라 인코딩이 가볍다."""
-    seg = OUT / f"cozy_ep06_loop_{C.loop_sec:.2f}s.mp4"
+    tag = "cozy_ep06" if LIGHT_NAME == DEFAULT_LIGHT_NAME else Path(LIGHT_NAME).stem
+    seg = OUT / f"{tag}_loop_{C.loop_sec:.2f}s.mp4"
     p = subprocess.Popen(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
                           "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-",
                           "-an", *_enc_args(nvenc), "-pix_fmt", "yuv420p", str(seg)], stdin=subprocess.PIPE)
@@ -456,9 +474,9 @@ def write_report(extra: dict) -> None:
             cur = json.loads(p.read_text(encoding="utf-8"))
         except Exception:
             cur = {}
-    if cur.get("task") != "#100":
+    if cur.get("task") != TASK["task"]:
         cur = {}
-    cur.update({"phase": 93, "task": "#100", "source": str(SRC_DRIVE), "updated_at": time.strftime("%Y-%m-%d %H:%M:%S")})
+    cur.update({**TASK, "source": str(SRC_DRIVE or SRC), "updated_at": time.strftime("%Y-%m-%d %H:%M:%S")})
     cur.update(extra)
     p.write_text(json.dumps(cur, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -479,6 +497,7 @@ def save_checks(C: Comp, total: float, dawn: float, tag: str) -> list[str]:
 
 
 def main() -> None:
+    global SRC, SRC_DRIVE, WORK, LIGHT_NAME, REPORT_NAME, TASK
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("mode", choices=["loop", "preview", "full", "light", "selftest"])
     ap.add_argument("--fps", type=int, default=24)
@@ -487,11 +506,25 @@ def main() -> None:
     ap.add_argument("--cpu", action="store_true")
     ap.add_argument("--no-upload", action="store_true", help="드라이브 복사·유튜브 자동 업로드 끄기")
     ap.add_argument("--no-short", action="store_true", help="full 모드에서 유입용 9:16 쇼츠(#106) 자동 생성 끄기")
+    ap.add_argument("--src", type=Path, default=None, help="light 전용: 루프 원본 클립")
+    ap.add_argument("--out-name", default=None, help=f"light 전용: output/ 아래 본편 파일명 (기본 {DEFAULT_LIGHT_NAME})")
+    ap.add_argument("--report-name", default=None, help=f"light 전용: output/ 아래 리포트 파일명 (기본 {REPORT_NAME})")
     a = ap.parse_args()
     OUT.mkdir(exist_ok=True)
+    if a.src or a.out_name or a.report_name:
+        if a.mode != "light":
+            ap.error("--src/--out-name/--report-name 은 light 모드 전용")
+        if a.src:
+            if not (a.out_name and a.report_name):
+                ap.error("--src 를 주면 --out-name 과 --report-name 도 필요 (ep06 결과물 덮어쓰기 방지)")
+            SRC, SRC_DRIVE = a.src.resolve(), None
+            WORK = OUT / f"_{Path(a.out_name).stem}"
+            TASK = {"episode": Path(a.out_name).stem, "task": "#130"}
+        LIGHT_NAME = a.out_name or LIGHT_NAME
+        REPORT_NAME = a.report_name or REPORT_NAME
     WORK.mkdir(parents=True, exist_ok=True)
 
-    C = Comp()
+    C = Comp(sky=a.mode != "light")
     if a.mode in ("loop", "selftest"):
         sec = C.loop_sec
         xf = max(1, int(round(XF_SEC * C.src_fps)))
@@ -511,8 +544,12 @@ def main() -> None:
 
     if a.mode == "light":
         total = a.hours * 3600.0
+        t0 = time.time()
         out = make_10h_light(C, total, a.fps, nvenc=not a.cpu)
         info = {"status": "done", "mode": "light", "output": str(out), "duration_sec": total, "ffprobe": probe(out),
+                "size_bytes": out.stat().st_size, "elapsed_sec": round(time.time() - t0),
+                "audio": {"tracks": V.BGM_FILES, "crossfade_sec": V.XFADE, "source_clip_has_audio": has_audio(SRC),
+                          "video_fire_volume": FIRE_VOL if has_audio(SRC) else None},
                 "loop": {"frames": C.loop_len, "sec": round(C.loop_sec, 3), "crossfade_sec": XF_SEC, "reverse_sec": 0.0},
                 "layers": "실내=AI 리얼 모션 순방향 루프(역재생 없음) 반복 — 하늘 별 이동·일출 합성 없음",
                 "made_at": time.strftime("%Y-%m-%d %H:%M:%S")}

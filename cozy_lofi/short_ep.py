@@ -48,6 +48,17 @@ SHORT_META = {
     "tags": "#lofi #sleepmusic #cozyattic #stargazing #ambient",
     "pinned": "Full 10-hour loop is on our channel. Sweet dreams \U0001F319",
 }
+SHORT_METAS = {
+    "stargaze_10h": SHORT_META,
+    "aurora_tent_10h": {
+        "title": "Cozy Snow Tent Under the Aurora \U0001F319 (10H Sleep Loop on Channel) #lofi #sleepmusic",
+        "desc": ("Can't sleep? Rest beside a warm little tent in the snow while emerald and violet aurora drift "
+                 "overhead and a small campfire glows.\n\nWatch the full 10-hour snowy tent & aurora sleep loop on "
+                 "our channel: Cozy Block Lofi\n\n#lofi #sleepmusic #aurora #cozytent #ambient"),
+        "tags": "#lofi #sleepmusic #aurora #cozytent #ambient",
+        "pinned": "Full 10-hour loop is on our channel. Sweet dreams \U0001F319",
+    },
+}
 log = V.log
 
 
@@ -119,9 +130,27 @@ def pick_highlight(sec: float) -> float:
     return float(lo + int(np.argmax(win[lo:hi])))
 
 
+def main_frames(path: Path, n: int, fps: int) -> list[np.ndarray]:
+    """--main mp4 의 앞부분을 쇼츠 fps 로 n장 (원본이 짧으면 순방향 반복). 1920x1080 으로 맞춘다."""
+    cap = cv2.VideoCapture(str(path))
+    src_fps = cap.get(cv2.CAP_PROP_FPS) or float(fps)
+    got: list[np.ndarray] = []
+    need = int(np.ceil(n * src_fps / fps)) + 1
+    while len(got) < need:
+        ok, f = cap.read()
+        if not ok:
+            break
+        got.append(cv2.resize(f, (M.W, M.H), interpolation=cv2.INTER_LANCZOS4))
+    cap.release()
+    if not got:
+        raise SystemExit(f"영상을 읽을 수 없음: {path}")
+    return [got[int(i * src_fps / fps) % len(got)] for i in range(n)]
+
+
 def frame_at(C, i: int, n: int, fps: int, pan: tuple[int, int], layers) -> np.ndarray:
+    """C: ep06 합성기(M.Comp) 또는 --main 에서 읽은 프레임 리스트."""
     t = i / fps
-    f = M.render_frame(C, t, V.PREVIEW_SEC, V.PREVIEW_DAWN_SEC)           # 1920x1080 BGR
+    f = C[i] if isinstance(C, list) else M.render_frame(C, t, V.PREVIEW_SEC, V.PREVIEW_DAWN_SEC)   # 1920x1080 BGR
     p = i / max(1, n - 1)
     cx = pan[0] + (pan[1] - pan[0]) * (p * p * (3 - 2 * p))               # smoothstep 패닝
     x0 = int(round(min(max(cx - CROP_W / 2, 0), M.W - CROP_W)))
@@ -141,7 +170,8 @@ def frame_at(C, i: int, n: int, fps: int, pan: tuple[int, int], layers) -> np.nd
 
 
 def build_short(sec: float = 18.0, out: Path | None = None, fps: int = 24, pan: tuple[int, int] = PAN_CX,
-                nvenc: bool = True, upload: bool = True) -> dict:
+                nvenc: bool = True, upload: bool = True, main_video: Path | None = None,
+                top: str = TOP_TEXT, bottom: str = BOTTOM_TEXT, meta_key: str = "stargaze_10h") -> dict:
     """본편 하이라이트 → 1080x1920 영문 쇼츠 1편 + 영문 메타. 반환: 리포트 dict."""
     assert MIN_SEC <= sec <= MAX_SEC, f"쇼츠 길이는 {MIN_SEC:.0f}~{MAX_SEC:.0f}초"
     OUT.mkdir(exist_ok=True)
@@ -152,9 +182,9 @@ def build_short(sec: float = 18.0, out: Path | None = None, fps: int = 24, pan: 
     if not BGM.exists():
         raise SystemExit(f"BGM 없음: {BGM}")
     start = pick_highlight(sec)
-    C = M.Comp()
-    layers = (text_layer(TOP_TEXT, 92, 900), text_layer(BOTTOM_TEXT, 54, 900))
     n = int(round(sec * fps))
+    C = main_frames(Path(main_video), n, fps) if main_video else M.Comp()
+    layers = (text_layer(top, 92, 900), text_layer(bottom, 54, 900))
     enc = (["-c:v", "h264_nvenc", "-preset", "p5", "-cq", "20", "-b:v", "0"] if nvenc
            else ["-c:v", "libx264", "-preset", "medium", "-crf", "18"])
     cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
@@ -172,10 +202,11 @@ def build_short(sec: float = 18.0, out: Path | None = None, fps: int = 24, pan: 
         raise SystemExit(f"쇼츠 렌더 실패 rc={rc} (NVENC 문제면 --cpu)")
     cv2.imwrite(str(out.with_suffix(".check.png")), frame_at(C, n // 2, n, fps, pan, layers))
     meta = out.with_name(out.stem + "_meta.txt")
-    meta.write_text(build_short_meta(), encoding="utf-8")
+    meta.write_text(build_short_meta(key=meta_key), encoding="utf-8")
     probe = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,width,height,duration",
                                        "-of", "json", str(out)], capture_output=True, text=True).stdout or "{}")
-    rep = {"work_order": "#106", "output": str(out), "meta": str(meta), "size": [SW, SH], "duration_sec": sec, "bgm": BGM.name,
+    rep = {"work_order": "#130" if main_video else "#106", "main": str(main_video) if main_video else None,
+           "text": [top, bottom], "output": str(out), "meta": str(meta), "size": [SW, SH], "duration_sec": sec, "bgm": BGM.name,
            "bgm_start_sec": start, "pan_cx": list(pan), "language": "English", "channel": "Cozy Block Lofi",
            "ffprobe": probe, "elapsed_sec": round(time.time() - t0, 1), "made_at": time.strftime("%Y-%m-%d %H:%M:%S"),
            "upload_cmd": upload_cmd(out, meta)}
@@ -189,8 +220,8 @@ def build_short(sec: float = 18.0, out: Path | None = None, fps: int = 24, pan: 
     return rep
 
 
-def build_short_meta(full_url: str | None = None) -> str:
-    m = dict(SHORT_META)
+def build_short_meta(full_url: str | None = None, key: str = "stargaze_10h") -> str:
+    m = dict(SHORT_METAS[key])
     if full_url:                       # #112: 설명란·고정댓글에 10시간 본편 링크
         m["desc"] = f"Full 10-hour version: {full_url}\n\n{m['desc']}"
         m["pinned"] = f"Full 10-hour loop: {full_url}\nSweet dreams \U0001F319"
@@ -231,6 +262,11 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--pan", default=f"{PAN_CX[0]},{PAN_CX[1]}", help="크롭 중심 x 시작,끝 (1920 좌표)")
     ap.add_argument("--cpu", action="store_true")
+    ap.add_argument("--name", default=NAME, help="output/ 아래 출력 파일명 (--out 이 우선)")
+    ap.add_argument("--top", default=TOP_TEXT)
+    ap.add_argument("--bottom", default=BOTTOM_TEXT)
+    ap.add_argument("--main", type=Path, default=None, help="세로 크롭 원본 mp4 (없으면 ep06 합성 화면)")
+    ap.add_argument("--meta-key", default="stargaze_10h", choices=sorted(SHORT_METAS))
     ap.add_argument("--no-upload", action="store_true", help="드라이브 복사 안 함")
     a = ap.parse_args()
     if a.mode == "selftest":
@@ -238,7 +274,8 @@ def main() -> None:
     if a.mode == "upload":
         raise SystemExit(upload(a.video))
     p0, p1 = (int(x) for x in a.pan.split(","))
-    build_short(a.sec, a.out, pan=(p0, p1), nvenc=not a.cpu, upload=not a.no_upload)
+    build_short(a.sec, a.out or OUT / a.name, pan=(p0, p1), nvenc=not a.cpu, upload=not a.no_upload,
+                main_video=a.main, top=a.top, bottom=a.bottom, meta_key=a.meta_key)
 
 
 if __name__ == "__main__":

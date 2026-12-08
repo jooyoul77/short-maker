@@ -1,6 +1,6 @@
 """Cozy Block Lofi 10시간 본편 + 유입 쇼츠 자동 공개 업로드 (작업 지시서 #112).
 
-  python -m cozy_lofi.auto_upload [--long x_10h.mp4] [--short y.mp4 | --no-short]
+  python -m cozy_lofi.auto_upload [--long x_10h.mp4] [--short y.mp4 | --no-short] [--meta-key k] [--report name]
 
 순서: 본편(영문 메타·4프레임 검수) → 본편 URL 을 쇼츠 설명·고정댓글에 넣고 쇼츠 업로드 → 종합 리포트
 (rendered/cozy_ep06_upload_report.json + 드라이브 shorts-queue/rendered/). 본편이 실패하면 쇼츠는 올리지 않는다.
@@ -77,14 +77,17 @@ def entry(video: Path, rep: dict) -> dict:
             **{k: rep[k] for k in ("block_text", "block_shot", "verify_page", "popup_attempts") if rep.get(k)}}
 
 
-def run(long_video: Path = DEFAULT_LONG, short_video: Path | None = DEFAULT_SHORT) -> int:
+def run(long_video: Path = DEFAULT_LONG, short_video: Path | None = DEFAULT_SHORT,
+        meta_key: str = "stargaze_10h", report_key: str = REPORT_KEY) -> int:
     from cozy_lofi.metadata_en import build_meta
 
-    out: dict = {"work_order": "#115", "channel": CHANNEL, "ok": False, "long": None, "short": None}
+    if report_key == yu.episode_of(long_video):      # 업로더의 영상별 리포트(중복 업로드 방지용)를 덮어쓰지 않는다
+        report_key += "_summary"
+    out: dict = {"work_order": "#115" if meta_key == "stargaze_10h" else "#130", "channel": CHANNEL, "ok": False, "long": None, "short": None}
 
     def finish(code: int) -> int:
         out["ok"] = code == 0
-        yu.write_report(REPORT_KEY, out)
+        yu.write_report(report_key, out)
         return code
 
     if not long_video.is_file():
@@ -98,7 +101,7 @@ def run(long_video: Path = DEFAULT_LONG, short_video: Path | None = DEFAULT_SHOR
         return finish(1)
 
     meta = long_video.with_name(long_video.stem + "_meta.txt")
-    meta.write_text(build_meta("stargaze_10h"), encoding="utf-8")
+    meta.write_text(build_meta(meta_key), encoding="utf-8")
     rep = upload_one(long_video, meta, landscape=True)
     out["long"] = entry(long_video, rep)
     if not rep.get("url"):
@@ -112,9 +115,12 @@ def run(long_video: Path = DEFAULT_LONG, short_video: Path | None = DEFAULT_SHOR
         return finish(0 if out["long"]["pinned_comment"] else 1)
     from cozy_lofi import short_ep
     if not short_video.is_file():
+        if meta_key != "stargaze_10h":       # 기본 렌더는 ep06 화면이라 다른 에피소드에는 쓰지 않는다
+            out["short"] = {"video": str(short_video), "url": None, "status": "held", "error": "쇼츠 파일 없음"}
+            return finish(1)
         short_ep.build_short(out=short_video)
     smeta = short_video.with_name(short_video.stem + "_meta.txt")
-    smeta.write_text(short_ep.build_short_meta(full_url), encoding="utf-8")
+    smeta.write_text(short_ep.build_short_meta(full_url, meta_key), encoding="utf-8")
     srep = upload_one(short_video, smeta, landscape=False)
     out["short"] = entry(short_video, srep)
     done = all(out[k]["url"] and out[k]["pinned_comment"] for k in ("long", "short"))
@@ -126,8 +132,10 @@ def main() -> int:
     ap.add_argument("--long", type=Path, default=DEFAULT_LONG)
     ap.add_argument("--short", type=Path, default=DEFAULT_SHORT)
     ap.add_argument("--no-short", action="store_true")
+    ap.add_argument("--meta-key", default="stargaze_10h", help="metadata_en 템플릿 키")
+    ap.add_argument("--report", default=REPORT_KEY, help="종합 리포트 이름 → <이름>_upload_report.json")
     a = ap.parse_args()
-    return run(a.long.resolve(), None if a.no_short else a.short.resolve())
+    return run(a.long.resolve(), None if a.no_short else a.short.resolve(), a.meta_key, a.report)
 
 
 if __name__ == "__main__":

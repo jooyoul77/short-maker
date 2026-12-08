@@ -24,6 +24,15 @@ TEMPLATES = {
         "tags": ["#lofi", "#sleepmusic", "#cozyattic", "#stargazing", "#10hours", "#ambient"],
         "pinned": "Sweet dreams. Where are you listening from tonight? Tell us below.",
     },
+    "aurora_tent_10h": {
+        "title": "10 Hours Cozy Snow Tent & Aurora | Sleep Lofi, Warm Campfire",
+        "intro": ("Spend 10 quiet hours in a snowy field where emerald and violet aurora drift above a warm little tent. "
+                  "A cozy family of sleepers rests inside while the campfire flickers by the entrance and soft snow falls. "
+                  "Press play, dim the lights and drift off with calm sleep lofi."),
+        "chapters": [("00:00:00", "Snowy Tent & Aurora")],
+        "tags": ["#lofi", "#sleepmusic", "#aurora", "#cozytent", "#10hours", "#ambient"],
+        "pinned": "Sleep well under the aurora. What helps you fall asleep tonight? Tell us below.",
+    },
 }
 
 MUSIC_NOTE = "Music: original lofi composed for this channel — 0% copyright claims, safe for sleep, study and work."
