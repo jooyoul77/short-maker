@@ -17,6 +17,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import string
 import subprocess
 import sys
@@ -92,13 +93,29 @@ def collect_repo() -> dict:
     return info
 
 
+def decode_out(raw: bytes) -> str:
+    """Windows 콘솔(cp949)과 UTF-8 출력을 모두 받아들인다."""
+    raw = raw or b""
+    for enc in ("utf-8", "cp949"):
+        try:
+            return raw.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("utf-8", "replace")
+
+
 def collect_rtk() -> dict:
     """`rtk gain` 출력. rtk 가 없거나 실패해도 수집 전체는 계속한다."""
     out = {"command": "rtk gain", "ok": False, "returncode": None, "raw": "", "error": None}
+    exe = shutil.which("rtk") or shutil.which("rtk.cmd") or shutil.which("rtk.exe")
+    if not exe:
+        out["error"] = "rtk 명령을 PATH 에서 찾지 못함 (설치 여부·PATH 확인)"
+        return out
+    out["exe"] = exe
+    cmd = ["cmd", "/c", exe, "gain"] if os.name == "nt" else [exe, "gain"]
     try:
-        r = subprocess.run("rtk gain", shell=True, cwd=str(ROOT), capture_output=True,
-                           text=True, encoding="utf-8", errors="replace", timeout=RTK_TIMEOUT)
-        raw = ((r.stdout or "") + (("\n" + r.stderr) if r.stderr else "")).strip()
+        r = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, timeout=RTK_TIMEOUT)
+        raw = (decode_out(r.stdout) + "\n" + decode_out(r.stderr)).strip()
         out["returncode"] = r.returncode
         out["raw"] = raw[:4000]
         out["ok"] = r.returncode == 0 and bool(raw)
@@ -117,8 +134,10 @@ def collect_renders(queue: Path | None, day: date) -> dict:
         roots.append(Path(queue) / "rendered")
     roots.append(ROOT / "rendered")
     cutoff = time.time() - RENDER_DAYS * 86400
-    seen: set[str] = set()
-    files: list[dict] = []
+    # 드라이브 rendered/ 와 로컬 rendered/ 에 같은 파일이 복사돼 있으므로 '파일 이름'으로 한 번만 센다
+    # (같은 이름이면 mtime 이 가장 최근인 사본을 남긴다).
+    by_name: dict[str, tuple[float, dict]] = {}
+    dups = 0
     for root in roots:
         try:
             if not Path(root).is_dir():
@@ -130,23 +149,28 @@ def collect_renders(queue: Path | None, day: date) -> dict:
                     st = p.stat()
                 except OSError:
                     continue
-                key = str(p.resolve()).lower()
-                if key in seen or st.st_mtime < cutoff or st.st_size <= 0:
+                if st.st_mtime < cutoff or st.st_size <= 0:
                     continue
-                seen.add(key)
-                side = p.with_suffix(".script.txt")
-                files.append({
+                key = p.name.lower()
+                entry = {
                     "name": p.name,
                     "root": str(Path(root)),
                     "mtime": datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M:%S"),
                     "size_mb": round(st.st_size / 1048576, 1),
-                    "has_script_sidecar": side.is_file(),
-                })
+                    "has_script_sidecar": p.with_suffix(".script.txt").is_file(),
+                }
+                if key in by_name:
+                    dups += 1
+                    if st.st_mtime <= by_name[key][0]:
+                        continue
+                by_name[key] = (st.st_mtime, entry)
         except OSError:
             continue
+    files = [e for _, e in by_name.values()]
     files.sort(key=lambda f: f["mtime"], reverse=True)
     today = [f for f in files if f["mtime"][:10] == day.isoformat()]
     return {"roots": [str(r) for r in roots], "days_scanned": RENDER_DAYS,
+            "duplicate_copies_skipped": dups,
             "count_today": len(today), "count_7d": len(files), "recent": files[:RENDER_MAX]}
 
 
@@ -253,8 +277,10 @@ def collect_external(day: date) -> dict | None:
 # ------------------------------------------------------------------ 요약
 def python_summary(payload: dict) -> list[str]:
     q, r, k, t = payload["queue"], payload["renders"], payload["keywords"], payload["rtk"]
+    dup = r.get("duplicate_copies_skipped") or 0
     out = [f"- 렌더: 최근 {r['days_scanned']}일 {r['count_7d']}건 · 당일 {r['count_today']}건"
-           + (f" (최신 {r['recent'][0]['name']}, {r['recent'][0]['mtime']})" if r["recent"] else "")]
+           + (f" (드라이브·로컬 중복 {dup}건 제외)" if dup else "")
+           + (f" · 최신 {r['recent'][0]['name']} ({r['recent'][0]['mtime']})" if r["recent"] else "")]
     out.append(f"- 큐 작업: 당일 성공 {q['tasks_ok_on_day']}건 / 실패 {q['tasks_failed_on_day']}건 · "
                f"failed 폴더 당일 {q['failed_dir_on_day']}건"
                + ("" if q["found"] else " (큐 폴더를 찾지 못함)"))
