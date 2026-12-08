@@ -631,13 +631,18 @@ _VAL_UNITS = ("밀리리터|리터|kg|cm|mm|개월|퍼센트|프로|%|유로|달
 _ARAB = r"\d[\d,]*(?:\.\d+)?"
 _KTOK = rf"(?<![가-힣])[{_KO_NUM_CH}]+"
 _KDEC = r"(?:\s*점\s*(?:[영일이삼사오육칠팔구]\s*)+)?"
-_VAL_RUN = re.compile(rf"(?:{_ARAB}|{_KTOK})(?:\s*(?:{_ARAB}|[{_KO_NUM_CH}]+))*{_KDEC}(?:(?![가-힣])|(?=\s*(?:{_VAL_UNITS})))")
+_VAL_RUN = re.compile(rf"(?:{_ARAB}|{_KTOK})(?:\s*(?:{_ARAB}|[{_KO_NUM_CH}]+))*{_KDEC}\s*([만억조])?(?:(?![가-힣])|(?=\s*(?:{_VAL_UNITS})))")
 
 
 def _eval_run(run: str) -> float | None:
     """'사천이백삼십사만'·'64만 9천'·'4,234만'·'4,234,000'·'이십일 점 육' → 숫자 값."""
     run = run.strip()
     frac = 0.0
+    big = 1.0                                  # #126: '148.5만'·'백사십팔 점 오 만' → 소수 전체에 만·억·조를 곱한다
+    mbig = re.search(r"(?:\s*점\s*(?:[영일이삼사오육칠팔구]\s*)+|[.]\d+)\s*([만억조])\s*$", run)
+    if mbig:
+        big = float(_KB[mbig.group(1)])
+        run = run[:mbig.start(1)].strip()          # 소수부는 남기고 만·억·조만 떼어 낸다
     m = re.search(r"\s*점\s*((?:[영일이삼사오육칠팔구]\s*)+)$", run)
     if m:
         digits = "".join(str(_KD[c]) for c in m.group(1) if c in _KD)
@@ -661,7 +666,7 @@ def _eval_run(run: str) -> float | None:
             total += (section or 1) * _KB[tok]
             section, cur, seen_cur = 0, 0, False
     val = total + section + cur + frac
-    return float(val)
+    return float(val) * big
 
 
 _MONEY_PCT = {"원": "원", "달러": "달러", "유로": "유로", "엔": "엔", "%": "%", "퍼센트": "%", "프로": "%"}
@@ -973,8 +978,8 @@ def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_
     heard = " ".join(w["word"] for w in _merge_split_numbers(words))
     heard = re.sub(r"\s+([,.%])(?=\d|\s|$)", r"\g<1>", heard)
     heard = apply_pronunciation(apply_pronunciation(heard, "stt_equiv"))
-    heard_n = _norm_ko(normalize_tts_text(heard))
-    ratio = difflib.SequenceMatcher(None, _norm_ko(exp), heard_n).ratio() if heard_n else 0.0
+    exp_c, heard_c = _canon(exp), _canon(heard)     # #126: 한글 수사·아라비아·띄어쓰기가 달라도 같은 값이면 같은 표준형
+    ratio = difflib.SequenceMatcher(None, exp_c, heard_c).ratio() if heard_c else 0.0
     want = number_values(exp)
     have = _heard_numbers(heard)[0]
     missing = []
