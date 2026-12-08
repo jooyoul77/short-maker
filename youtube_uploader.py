@@ -27,6 +27,7 @@ import os
 import re
 import shutil
 import string
+import subprocess
 import sys
 import time
 from datetime import datetime
@@ -635,7 +636,7 @@ def set_video_tags(page, tags: list[str]) -> bool:
 
 
 # 대용량(10시간 본편): '게시' 버튼은 전송 중에도 눌리므로, 전송이 끝나기 전에 브라우저를 닫으면 업로드가 끊긴다.
-BIG_FILE_BYTES = 500 * 1024 * 1024
+BIG_FILE_BYTES = 500 * 1024 * 1024   # 로그 표시용 (전송 대기는 크기와 무관하게 항상)
 PROGRESS_SELECTORS = ["ytcp-uploads-dialog ytcp-video-upload-progress .progress-label",
                       "ytcp-uploads-dialog .progress-label", "ytcp-uploads-dialog ytcp-video-upload-progress"]
 UPLOADING_RE = re.compile(r"업로드 중|% ?업로드|Uploading|% uploaded", re.I)
@@ -657,18 +658,34 @@ def progress_text(page) -> str:
     return ""
 
 
+def upload_done_label(label: str, seen_100: bool = False) -> bool:
+    """진행 라벨이 '전송 100% 완료' 후보인지. %가 100 미만이거나 '업로드 중' 이면 아니다."""
+    if not label or re.search(r"업로드 중|Uploading", label, re.I):
+        return False
+    m = re.search(r"(\d+)\s*%", label)
+    if m:
+        return int(m.group(1)) >= 100 and bool(UPLOADED_RE.search(label))
+    if re.search(r"업로드 완료|업로드가 완료|Upload complete", label, re.I):
+        return True
+    # % 없는 처리·검사 문구는 100 이후 단계일 때만
+    after = seen_100 or re.search(r"(처리|검사)(가)? ?완료|(Processing|Checks) complete", label, re.I)
+    return bool(after and UPLOADED_RE.search(label))
+
+
 def wait_upload_complete(page, timeout_s: int, poll_ms: int = 10_000, log_every_s: float = 300) -> str:
-    """파일 전송 완료 문구가 연속 2번 보일 때까지 기다린다. 실패 문구·시간 초과면 UploadError."""
+    """파일 전송 완료(100%) 문구가 연속 2번 보일 때까지 기다린다. 실패 문구·시간 초과면 UploadError."""
     end = time.time() + timeout_s
-    ok, last_log = 0, 0.0
+    ok, last_log, last_label, seen_100 = 0, 0.0, "", False
     while time.time() < end:
         check_login(page)
         label = progress_text(page)
+        last_label = label or last_label
         whole = label + " " + dialog_text(page)
         bad = next((k for k in UPLOAD_BROKEN if k.lower() in whole.lower()), None)
         if bad:
             raise UploadError(f"업로드 실패 문구: {bad} / {label[:120]}")
-        ok = ok + 1 if label and not UPLOADING_RE.search(label) and UPLOADED_RE.search(label) else 0
+        seen_100 = seen_100 or bool(re.search(r"(?<!\d)100\s*%", label))
+        ok = ok + 1 if upload_done_label(label, seen_100) else 0
         if ok >= 2:
             log(f"파일 전송 완료: {label[:100]}")
             return label
@@ -676,7 +693,8 @@ def wait_upload_complete(page, timeout_s: int, poll_ms: int = 10_000, log_every_
             log(f"전송 중: {label[:100] or '(진행 문구 없음)'}")
             last_log = time.time()
         page.wait_for_timeout(poll_ms)
-    raise UploadError(f"{timeout_s // 3600}시간 안에 파일 전송이 끝나지 않음")
+    raise UploadError(f"전송 미완료 — {timeout_s // 60}분 안에 100% 확인 못 함 "
+                      f"(마지막 진행 라벨: {last_label[:120] or '없음'})")
 
 
 def dialog_text(page) -> str:
@@ -912,9 +930,17 @@ def upload_video(page, video: Path, meta: dict, checks_timeout: int, landscape: 
     advance_to_visibility(page, checks_timeout)   # 세부정보 → (동영상 요소) → 검사 → 공개 상태
     early_url = grab_video_url(page) or early_url
     select_public(page)
-    if video.stat().st_size >= BIG_FILE_BYTES:
-        wait_upload_complete(page, upload_timeout)
+    log(f"파일 전송 100% 대기 ({video.stat().st_size / 1024 / 1024:.0f}MB)")
+    wait_upload_complete(page, upload_timeout)
     publish(page)
+    # 창을 닫기 전 최종 확인: 아직 전송 중이면 최대 30분 더 기다린다 (실패해도 게시는 유효)
+    label = progress_text(page)
+    log(f"게시 후 진행 라벨: {label[:100] or '(없음)'}")
+    if UPLOADING_RE.search(label):
+        try:
+            wait_upload_complete(page, 1800)
+        except Exception as e:  # noqa: BLE001 — URL 리포트는 남긴다
+            log(f"게시 후 전송 확인 실패: {str(e)[:200]}")
 
     url = None
     end = time.time() + 180
@@ -1106,6 +1132,18 @@ def finish_simple(episode: str, rep: dict, args, error: str) -> int:
     return EXIT_FAIL
 
 
+def probe_size(video: Path) -> tuple[int, int]:
+    """ffprobe 로 (가로, 세로). 실패하면 (0, 0)."""
+    try:
+        out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                              "stream=width,height", "-of", "csv=p=0:s=x", str(video)],
+                             capture_output=True, text=True, timeout=60, check=True).stdout
+        m = re.search(r"(\d+)x(\d+)", out)
+        return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+    except Exception:  # noqa: BLE001
+        return (0, 0)
+
+
 def qc_script(video: Path, args) -> str:
     """STT 비교 대본: --script > --order narration > 영상 옆 {에피소드}_report.json 의 tts_text."""
     if getattr(args, "script", None):
@@ -1190,6 +1228,18 @@ def run(args) -> int:
         return finish(EXIT_FAIL, error=f"메타 파일 없음: {meta_p}")
     if not args.dry_run and not args.pin_only and not video.is_file():
         return finish(EXIT_FAIL, error=f"영상 파일 없음: {video}")
+    if video.is_file():       # 해상도로 가로/세로 자동 판별 (판별이 --qc-landscape 보다 우선)
+        w, h = probe_size(video)
+        if w and h:
+            landscape = w >= h
+            log(f"해상도 {w}x{h} → " + ("가로 자동 판별 (--qc-landscape 자동 적용)" if landscape
+                                       else "세로 자동 판별 (--qc-landscape 해제)"))
+            if args.qc_landscape and not landscape:
+                log("--qc-landscape 지정됐지만 영상이 세로라 판별 결과를 따름")
+            args.qc_landscape = landscape
+        else:
+            log("경고: 해상도 판별 실패 — --qc-landscape 지정값 그대로 사용")
+        rep["aspect"] = {"width": w, "height": h, "landscape": bool(args.qc_landscape)}
     meta = parse_meta(meta_p.read_text(encoding="utf-8-sig"))
     errs = validate_meta(meta)
     if errs:
