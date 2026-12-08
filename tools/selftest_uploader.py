@@ -73,6 +73,8 @@ check(any("NOT_MFK" in s for s in g["not_for_kids"]) and any("NOT_MADE_FOR_KIDS"
       "'아동용 아님' 셀렉터")
 check(any("PUBLIC" in s for s in g["public"]), "'공개' 셀렉터")
 check([n for n, _ in yu.STEP_MARKERS][0] == "visibility", "단계 판정은 공개 상태부터")
+check("#pinned-comment-badge" in yu.PIN_BADGE_SELECTORS and "ytw-pinned-comment-badge-renderer" in yu.PIN_BADGE_SELECTORS, "고정 배지 선택자(신·구)")
+check("pin" in yu.selector_groups(), "고정 선택자 그룹")
 
 # Phase 45: 저작권 검사 완료 즉시 통과 (모의 DOM)
 class FakeLoc:

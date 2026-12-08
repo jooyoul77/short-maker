@@ -89,6 +89,7 @@
 ### 14-1 업로더 (`51cc414`, `youtube_uploader.py`)
 - 게시 전에 전송 진행 라벨이 **100% + 완료 문구로 연속 2회** 확인될 때까지 기다린다. 크기와 무관하게 항상 기다린다(`BIG_FILE_BYTES` 는 로그 표시용). 게시 뒤에도 '업로드 중'이면 최대 30분 더 기다리고, 그래도 안 되면 URL 리포트는 남긴다.
 - 가로/세로는 `ffprobe` 해상도로 **자동 판별**한다(`probe_size` → `w >= h` 면 landscape). 판별값이 `--qc-landscape` 지정보다 우선하며, 판별에 실패했을 때만 지정값을 쓴다. 리포트에 `aspect` 를 남긴다.
+- 고정댓글 확인은 배지(`#pinned-comment-badge`, `ytw-pinned-comment-badge-renderer`)로 판정한다. 태그명 하나(`ytd-`)에 의존하지 않는다. 확인이 안 되면 `published_pin_unverified` 로 남기고 새 댓글을 다시 달지 않는다. 점검은 `--pin-check`(읽기 전용).
 
 ### 14-2 Ken Burns·코지 루프 (`72249ba`)
 - `zoompan` 은 원본을 **3배**(`scale=w*3:h*3`, lanczos)로 키운 뒤 float 좌표로 돌린다(정수 반올림 떨림 방지). 2배로 되돌리지 않는다 — `studio/pipeline/ffmpeg.py` `segment_args` 의 motion·still 두 곳.

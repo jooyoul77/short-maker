@@ -73,11 +73,12 @@ def main() -> int:
             mine.hover()
             mine.locator(MENU).first.click()
             page.wait_for_timeout(800)
-            yu.must(page, ["ytd-menu-service-item-renderer:has-text('고정')", "tp-yt-paper-item:has-text('고정')",
-                           "ytd-menu-service-item-renderer:has-text('Pin')"], "고정 메뉴", 8).click()
+            yu.must(page, yu.PIN_MENU_SELECTORS, "고정 메뉴", 8).click()   # '고정 해제'는 걸리지 않는다 (#133)
             page.wait_for_timeout(800)
             yu.must(page, ["yt-confirm-dialog-renderer #confirm-button", "#confirm-button button", "#confirm-button"], "고정 확인", 8).click()
-            page.wait_for_timeout(2500)
+            if not yu.wait_pinned(page, a.text or a.marker):
+                print("확인 실패 — 고정 표시를 확인하지 못함")
+                return 1
             yu.log("고정 완료")
             if a.drop:
                 load_comments(page, a.video_id)

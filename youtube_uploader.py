@@ -813,6 +813,7 @@ def selector_groups() -> dict[str, list[str]]:
         "next": NEXT_SELECTORS, "done": DONE_SELECTORS, "not_for_kids": NOT_KIDS_SELECTORS,
         "public": PUBLIC_SELECTORS, "still_processing_close": STILL_PROCESSING_CLOSE,
         "step_markers": [s for _, sels in STEP_MARKERS for s in sels],
+        "pin": PIN_BADGE_SELECTORS + PIN_MENU_SELECTORS,
     }
 
 
@@ -962,6 +963,20 @@ def upload_video(page, video: Path, meta: dict, checks_timeout: int, landscape: 
     return watch_url(vid) if landscape else shorts_url(vid)
 
 
+# 고정 배지·메뉴 (#133): 유튜브가 ytd- → ytw- 로 바꿔도 깨지지 않게 후보를 함께 본다. 배지 문구(로케일)로는 판정하지 않는다.
+PIN_BADGE_SELECTORS = ["#pinned-comment-badge",
+                       "ytw-pinned-comment-badge-renderer",
+                       "ytd-pinned-comment-badge-renderer"]     # 옛 이름도 남긴다
+PIN_MENU_SELECTORS = ["ytd-menu-service-item-renderer:has-text('고정'):not(:has-text('해제'))",
+                      "tp-yt-paper-item:has-text('고정'):not(:has-text('해제'))",
+                      "ytd-menu-service-item-renderer:has-text('Pin'):not(:has-text('Unpin'))"]
+UNPIN_MENU_SELECTORS = ["ytd-menu-service-item-renderer:has-text('고정 해제')",
+                        "tp-yt-paper-item:has-text('고정 해제')",
+                        "ytd-menu-service-item-renderer:has-text('Unpin')"]
+COMMENT_THREAD = "ytd-comment-thread-renderer"
+COMMENT_MENU = "#action-menu button, #action-menu yt-icon-button"
+
+
 def comment_key(text: str) -> str:
     """댓글 비교용 글자만. 유튜브가 ▶ 같은 기호를 그림으로 바꿔 보여줘서 기호·공백은 뺀다 (#119)."""
     return re.sub(r"[\W_]+", "", text or "")
@@ -970,15 +985,71 @@ def comment_key(text: str) -> str:
 def find_comment(page, text: str):
     """같은 내용의 댓글 중 고정된 것을 우선해 (댓글, 고정 여부)를 돌려준다. 없으면 (None, False)."""
     key, first = comment_key(text), None
-    for thread in page.locator("ytd-comment-thread-renderer").all():
+    for thread in page.locator(COMMENT_THREAD).all():
         body = thread.locator("#content-text").first
-        if not body.count() or key not in comment_key(body.inner_text()):
+        if not body.count():
             continue
-        badge = thread.locator("ytd-pinned-comment-badge-renderer").first
+        body_key = comment_key(body.inner_text())
+        # 긴 댓글은 접히거나 일부만 렌더될 수 있어 앞 40자 일치도 같은 댓글로 본다 (중복 게시 방지)
+        if key not in body_key and not (len(key) >= 40 and key[:40] in body_key):
+            continue
+        badge = thread.locator(", ".join(PIN_BADGE_SELECTORS)).first
         if badge.count() and badge.is_visible():
             return thread, True
         first = first or thread
     return first, False
+
+
+def find_same_first_line(page, text: str):
+    """첫 줄이 같게 시작하는 댓글. 있으면 새로 달지 않는다."""
+    head = comment_key(next((ln for ln in text.split("\n") if comment_key(ln)), ""))
+    if not head:
+        return None
+    for thread in page.locator(COMMENT_THREAD).all():
+        body = thread.locator("#content-text").first
+        if body.count() and comment_key(body.inner_text()).startswith(head):
+            return thread
+    return None
+
+
+def comment_excerpt(thread, n: int = 30) -> str:
+    try:
+        return norm(thread.locator("#content-text").first.inner_text())[:n]
+    except Exception:
+        return ""
+
+
+def pinned_via_menu(page, thread) -> bool:
+    """배지가 안 보일 때의 보조 판정: 점3개 메뉴에 '고정 해제'가 있는지 열어 보고 닫는다. 항목은 누르지 않는다."""
+    try:
+        thread.scroll_into_view_if_needed()
+        thread.hover()
+        thread.locator(COMMENT_MENU).first.click(timeout=5000)
+        page.wait_for_timeout(800)
+        return first_visible(page, UNPIN_MENU_SELECTORS, 3) is not None
+    except Exception as e:  # noqa: BLE001 — 확인을 못 하면 고정 아님으로 본다
+        log(f"메뉴 확인 실패: {str(e).splitlines()[0][:120]}")
+        return False
+    finally:
+        try:
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(500)
+        except Exception:
+            pass
+
+
+def wait_pinned(page, text: str, timeout: float = 15.0) -> bool:
+    """고정 표시가 늦게 뜨는 것까지 기다린다."""
+    end = time.time() + timeout
+    while time.time() < end:
+        thread, pinned = find_comment(page, text)
+        if pinned:
+            return True
+        if thread:
+            thread.scroll_into_view_if_needed()
+        page.mouse.wheel(0, -400)      # 고정된 댓글은 목록 맨 위로 올라간다
+        page.wait_for_timeout(800)
+    return False
 
 
 def comments_loaded(page, timeout: float = 20.0) -> bool:
@@ -995,30 +1066,57 @@ def comments_loaded(page, timeout: float = 20.0) -> bool:
     return False
 
 
-def post_and_pin(page, vid: str, text: str, tries: int = 3) -> bool:
+def open_comments(page, vid: str) -> bool:
+    """watch 페이지를 열고 댓글 목록까지 불러온다. 목록을 못 읽으면 False."""
+    page.goto(watch_url(vid), wait_until="domcontentloaded", timeout=60_000)
+    page.wait_for_timeout(4000)
+    check_login(page)
+    for _ in range(6):   # 댓글 영역은 스크롤해야 불러온다
+        page.mouse.wheel(0, 700)
+        page.wait_for_timeout(900)
+        if first_visible(page, ["#simplebox-placeholder", "#placeholder-area"], 1):
+            break
+    return comments_loaded(page)
+
+
+def post_and_pin(page, vid: str, text: str, tries: int = 3) -> dict:
     """watch 페이지(댓글 영역이 쇼츠 화면보다 안정적)에서 댓글 작성 → 점3개 → 고정.
-    같은 댓글이 있으면 새로 달지 않고, 한 번 실행에 댓글 등록은 최대 1회."""
-    posted = False
+    같은 댓글이 있으면 새로 달지 않고, 한 번 실행에 댓글 등록은 최대 1회.
+    돌려주는 값: pinned·posted(댓글이 올라가 있음)·pin_clicked·check(badge|menu|none)·attempts·errors·match."""
+    res = {"pinned": False, "posted": False, "pin_clicked": False, "check": "none",
+           "attempts": 0, "errors": [], "match": ""}
+    submitted = False
+
+    def judged(check: str, thread) -> None:
+        res.update(check=check, match=comment_excerpt(thread) if thread is not None else "")
+        log(f"고정 판정: {check} · 댓글 '{res['match']}'")
+
+    def done(check: str, thread, msg: str) -> dict:
+        judged(check, thread)
+        res.update(pinned=True, posted=True)
+        log(msg)
+        return res
+
     for attempt in range(1, tries + 1):
+        res["attempts"] = attempt
         try:
-            page.goto(f"https://www.youtube.com/watch?v={vid}", wait_until="domcontentloaded", timeout=60_000)
-            page.wait_for_timeout(4000)
-            check_login(page)
-            for _ in range(6):   # 댓글 영역은 스크롤해야 불러온다
-                page.mouse.wheel(0, 700)
-                page.wait_for_timeout(900)
-                if first_visible(page, ["#simplebox-placeholder", "#placeholder-area"], 1):
-                    break
-            if not comments_loaded(page):
+            if not open_comments(page, vid):
                 raise UploadError("댓글 목록을 읽지 못함 — 중복 방지를 위해 새로 달지 않음")
             mine, pinned = find_comment(page, text)
             if pinned:
-                log("같은 댓글이 이미 고정돼 있음 — 아무것도 바꾸지 않음")
-                return True
+                return done("badge", mine, "같은 댓글이 이미 고정돼 있음 — 아무것도 바꾸지 않음")
             if mine is not None:
+                res["posted"] = True
+                if pinned_via_menu(page, mine):
+                    return done("menu", mine, "같은 댓글이 이미 고정돼 있음 (메뉴 확인) — 아무것도 바꾸지 않음")
+                judged("none", mine)
                 log("같은 댓글이 이미 있음 — 새로 달지 않고 고정만 시도")      # 재시도 때 중복 게시 방지
-            elif posted:
+            elif submitted:
                 raise UploadError("등록한 댓글이 아직 안 보임 — 다시 달지 않음")
+            elif (similar := find_same_first_line(page, text)) is not None:
+                res["posted"] = True
+                judged("none", similar)
+                raise UploadError("같은 첫 줄의 댓글이 이미 있음 — 새로 달지 않음 (사람이 확인)")
             else:
                 must(page, ["#simplebox-placeholder", "#placeholder-area"], "댓글 입력칸", 15).click()
                 box = must(page, ["#contenteditable-root", "ytd-commentbox #contenteditable-root"], "댓글 입력칸", 10)
@@ -1031,7 +1129,7 @@ def post_and_pin(page, vid: str, text: str, tries: int = 3) -> bool:
                         page.keyboard.press("Shift+Enter")
                 must(page, ["ytd-commentbox #submit-button button", "#submit-button button",
                             "#submit-button"], "댓글 버튼").click()
-                posted = True
+                submitted = res["posted"] = True
                 log("댓글 등록")
                 page.wait_for_timeout(4000)
                 mine, _ = find_comment(page, text)
@@ -1039,27 +1137,97 @@ def post_and_pin(page, vid: str, text: str, tries: int = 3) -> bool:
                     raise UploadError("등록한 댓글이 아직 안 보임")
             mine.scroll_into_view_if_needed()
             mine.hover()
-            mine.locator("#action-menu button, #action-menu yt-icon-button").first.click()
+            mine.locator(COMMENT_MENU).first.click()
             page.wait_for_timeout(800)
-            must(page, ["ytd-menu-service-item-renderer:has-text('고정'):not(:has-text('해제'))",
-                        "tp-yt-paper-item:has-text('고정'):not(:has-text('해제'))",
-                        "ytd-menu-service-item-renderer:has-text('Pin'):not(:has-text('Unpin'))"],
-                 "고정 메뉴", 8).click()
+            must(page, PIN_MENU_SELECTORS, "고정 메뉴", 8).click()
             page.wait_for_timeout(800)
             must(page, ["yt-confirm-dialog-renderer #confirm-button",
                         "#confirm-button button", "#confirm-button"], "고정 확인", 8).click()
-            page.wait_for_timeout(2500)
-            if not find_comment(page, text)[1]:
-                raise UploadError("고정 표시가 확인되지 않음")
-            log("고정댓글 완료")
-            return True
+            res["pin_clicked"] = True
+            if wait_pinned(page, text, 15):
+                return done("badge", find_comment(page, text)[0], "고정댓글 완료")
+            mine = find_comment(page, text)[0]
+            if mine is not None and pinned_via_menu(page, mine):
+                return done("menu", mine, "고정댓글 완료")
+            judged("none", mine)
+            raise UploadError("고정 표시가 확인되지 않음")
         except NeedsLogin:
             raise
         except Exception as e:
-            log(f"고정댓글 시도 {attempt}/{tries} 실패: {str(e).splitlines()[0][:160]}")
+            msg = str(e).splitlines()[0][:160]
+            res["errors"].append(msg)
+            log(f"고정댓글 시도 {attempt}/{tries} 실패: {msg}")
             if attempt < tries:
                 page.wait_for_timeout(15_000 * attempt)   # 게시 직후엔 댓글창이 늦게 열린다
-    return False
+    return res
+
+
+def pin_outcome(res: dict) -> tuple[str, str | None]:
+    """post_and_pin 결과 → (status, error). '실패'와 '확인 못 함'을 구분한다."""
+    if res["pinned"]:
+        return "published", None
+    if res["pin_clicked"]:
+        return ("published_pin_unverified",
+                "고정은 시도했지만 고정 표시를 확인하지 못함 — 새 댓글을 다시 달지 말고 사람이 화면에서 한 번만 확인")
+    if res["posted"]:
+        return ("published_pin_failed",
+                "영상은 공개됐고 댓글도 있지만 고정 실패 — 새 댓글을 달지 말고 화면에서 고정만 확인")
+    return "published_pin_failed", "영상은 공개됐지만 고정댓글 실패 — 화면에 댓글이 없는지 먼저 확인"
+
+
+def run_pin_check(args) -> int:
+    """읽기 전용 감사: 댓글 게시·수정·삭제·고정/해제 클릭·리포트 쓰기·채널 전환 없음."""
+    video, meta_p = Path(args.video), Path(args.meta)
+    episode = episode_of(video)
+    out = {"status": "error", "url": None, "check": "none", "matched_text": "", "threads": 0}
+
+    def finish(**kw) -> int:
+        out.update(kw)
+        print(json.dumps(out, ensure_ascii=False))
+        return EXIT_OK if out["status"] == "pinned_ok" else EXIT_FAIL
+
+    try:
+        out["url"] = json.loads(report_path(episode).read_text(encoding="utf-8")).get("url")
+    except (OSError, json.JSONDecodeError):
+        pass
+    vid = video_id_of(out["url"] or "")
+    if not vid:
+        return finish(error="이전 리포트에 영상 주소가 없음")
+    if not meta_p.is_file():
+        return finish(error=f"메타 파일 없음: {meta_p}")
+    text = parse_meta(meta_p.read_text(encoding="utf-8-sig"))["pinned_comment"]
+    if not comment_key(text):
+        return finish(error="메타에 [고정댓글] 이 없음")
+
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        try:
+            ctx = launch(pw, Path(args.profile), headless=args.headless)
+        except UploadError as e:
+            return finish(error=str(e))
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        page.set_default_timeout(30_000)
+        try:
+            if not open_comments(page, vid):
+                return finish(error="댓글 목록을 읽지 못함")
+            check = "badge" if wait_pinned(page, text, 15) else "none"
+            thread = find_comment(page, text)[0]
+            if check == "none" and thread is not None and pinned_via_menu(page, thread):
+                check = "menu"
+            status = "comment_missing" if thread is None else ("not_pinned" if check == "none" else "pinned_ok")
+            if thread is not None:
+                thread.scroll_into_view_if_needed()
+            SHOT_DIR.mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=str(SHOT_DIR / f"{episode}_pin_check.png"))
+            return finish(status=status, check=check,
+                          matched_text=comment_excerpt(thread, 60) if thread is not None else "",
+                          threads=page.locator(COMMENT_THREAD).count())
+        except NeedsLogin as e:
+            return finish(status="needs_login", error=str(e))
+        except Exception as e:  # noqa: BLE001
+            return finish(error=str(e).splitlines()[0][:300])
+        finally:
+            ctx.close()
 
 
 def screenshot(page, episode: str, tag: str) -> str | None:
@@ -1302,15 +1470,16 @@ def run(args) -> int:
                                    channel=args.channel, attempts=rep.setdefault("popup_attempts", []))
                 log(f"게시 완료: {url}")
             rep["url"] = url
-            pinned = False
-            if meta["pinned_comment"]:
-                pinned = post_and_pin(page, video_id_of(url), meta["pinned_comment"])
-                rep["comment_text"] = meta["pinned_comment"]
-            if meta["pinned_comment"] and not pinned:
+            if not meta["pinned_comment"]:
+                return finish(EXIT_OK, ok=True, status="published", pinned_comment=False)
+            res = post_and_pin(page, video_id_of(url), meta["pinned_comment"])
+            rep["comment_text"] = meta["pinned_comment"]
+            rep["pin_check"] = {k: res[k] for k in ("check", "attempts", "errors")}
+            status, error = pin_outcome(res)
+            if not res["pinned"]:
                 screenshot(page, episode, "pin_fail")
-                return finish(EXIT_FAIL, ok=False, status="published_pin_failed", pinned_comment=False,
-                              error="영상은 공개됐지만 고정댓글 실패 — 직접 달아 주세요")
-            return finish(EXIT_OK, ok=True, status="published", pinned_comment=pinned)
+                return finish(EXIT_FAIL, ok=False, status=status, pinned_comment=False, error=error)
+            return finish(EXIT_OK, ok=True, status=status, pinned_comment=True)
         except NeedsLogin as e:
             log(f"로그인 필요: {e} — 재시도하지 않고 종료")
             return finish(EXIT_LOGIN, ok=False, status="needs_login", error=str(e))
@@ -1346,6 +1515,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--dry-run", action="store_true", help="파싱·로그인·채널 전환·업로드 창 열기까지만 (파일은 안 넣음)")
     ap.add_argument("--force", action="store_true", help="이미 업로드된 에피소드도 다시 업로드")
     ap.add_argument("--pin-only", action="store_true", help="업로드 없이 리포트의 영상에 고정댓글만 다시 달기")
+    ap.add_argument("--pin-check", action="store_true", help="리포트의 영상에 댓글이 고정돼 있는지 읽기만 하고 확인")
     ap.add_argument("--headless", action="store_true", help="창 없이 실행 (권장하지 않음)")
     ap.add_argument("--no-drive", action="store_true", help="리포트를 드라이브에 복사하지 않음")
     ap.add_argument("--order", help="주문서 JSON (STT 대본·불합격 시 1회 자동 재렌더용)")
@@ -1360,12 +1530,12 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.login_check:
         return run_login_check(Path(args.profile), args.login_wait)
-    if not args.video or not args.channel:
-        build_parser().error("--video 와 --channel 이 필요합니다 (또는 --login-check)")
+    if not args.video or not (args.channel or args.pin_check):
+        build_parser().error("--video 와 --channel 이 필요합니다 (또는 --login-check, --pin-check 는 --video 만)")
     if not args.meta:
         v = Path(args.video)
         args.meta = str(v.with_name(episode_of(v) + "_meta.txt"))
-    return run(args)
+    return run_pin_check(args) if args.pin_check else run(args)
 
 
 if __name__ == "__main__":
