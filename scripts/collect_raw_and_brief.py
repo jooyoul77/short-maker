@@ -5,6 +5,9 @@
   data/raw/YYYY-MM-DD_local.json   원본 수치만 (해석 없음)
   data/brief/YYYY-MM-DD.md         1차 요약 (Ollama qwen3:14b, 없으면 Python 요약)
 
+`data/raw/YYYY-MM-DD_youtube.json`(scripts/youtube_raw.py, #127)이 있으면 함께 읽어
+유튜브 3채널 구독자·영상별 조회수까지 요약에 넣는다(없으면 '없음'으로 적고 계속).
+
 사용:
   python scripts/collect_raw_and_brief.py                  # 오늘
   python scripts/collect_raw_and_brief.py --date 2026-12-08
@@ -274,6 +277,33 @@ def collect_external(day: date) -> dict | None:
         return {"file": str(p), "error": f"{type(e).__name__}: {e}"}
 
 
+def collect_youtube(day: date) -> dict | None:
+    """scripts/youtube_raw.py 가 남긴 유튜브 3채널 원본 수치(있으면 읽기만)."""
+    p = RAW_DIR / f"{day.isoformat()}_youtube.json"
+    if not p.is_file():
+        return None
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        return {"file": str(p), "error": f"{type(e).__name__}: {e}"}
+    channels = []
+    for ch in data.get("channels") or []:
+        vids = [v for v in (ch.get("videos") or []) if isinstance(v, dict)]
+        top = sorted([v for v in vids if v.get("views") is not None],
+                     key=lambda v: v["views"], reverse=True)[:3]
+        channels.append({
+            "name": ch.get("name"), "subscribers": ch.get("subscribers"),
+            "total_views": ch.get("total_views"), "video_count": ch.get("video_count"),
+            "videos_listed": len(vids), "videos_today": ch.get("videos_today"),
+            "top_by_views": [{"title": v.get("title"), "views": v.get("views"),
+                              "kind": v.get("kind"), "views_delta": v.get("views_delta")}
+                             for v in top],
+        })
+    return {"file": str(p), "collected_at": data.get("collected_at"),
+            "delta_from": data.get("delta_from"),
+            "channels": channels, "errors": data.get("errors") or []}
+
+
 # ------------------------------------------------------------------ 요약
 def python_summary(payload: dict) -> list[str]:
     q, r, k, t = payload["queue"], payload["renders"], payload["keywords"], payload["rtk"]
@@ -293,6 +323,14 @@ def python_summary(payload: dict) -> list[str]:
     out.append(f"- RTK: {'성공' if t['ok'] else '실패'}" + ("" if t["ok"] else f" ({t['error']})"))
     ext = payload.get("external_metrics")
     out.append("- 외부 지표(조회수·클릭): " + (f"{ext['file']} 포함" if ext else "없음"))
+    yt = payload.get("youtube")
+    if yt and yt.get("channels"):
+        parts = [f"{c['name']} 구독자 {c['subscribers']}·영상 {c['videos_listed']}편" for c in yt["channels"]]
+        out.append("- 유튜브: " + " / ".join(parts))
+    elif yt and yt.get("error"):
+        out.append(f"- 유튜브: 읽기 실패 ({yt['error']})")
+    else:
+        out.append("- 유튜브: data/raw/*_youtube.json 없음 — scripts/youtube_raw.py 를 먼저 돌린다")
     return out
 
 
@@ -403,12 +441,15 @@ def main() -> int:
         "repo": collect_repo(), "rtk": collect_rtk(),
         "renders": collect_renders(queue, day), "queue": collect_queue(queue, day),
         "keywords": collect_keywords(day), "external_metrics": collect_external(day),
+        "youtube": collect_youtube(day),
         "notes": [], "model": a.model,
     }
     if not payload["queue"]["found"]:
         payload["notes"].append("shorts-queue 폴더를 찾지 못해 큐 집계는 0으로 기록")
     if payload["keywords"] is None:
         payload["notes"].append("output/keywords_*.json 없음 — sa_keywords.py 를 아직 안 돌린 상태")
+    if payload["youtube"] is None:
+        payload["notes"].append("data/raw/*_youtube.json 없음 — scripts/youtube_raw.py 를 아직 안 돌린 상태")
     log(f"렌더 7일 {payload['renders']['count_7d']}건 · 큐 성공 {payload['queue']['tasks_ok_on_day']} / "
         f"실패 {payload['queue']['tasks_failed_on_day']} · RTK {'ok' if payload['rtk']['ok'] else 'fail'}")
 
@@ -418,7 +459,7 @@ def main() -> int:
     else:
         prompt = LLM_PROMPT.format(day=day.isoformat(),
                                    data=json.dumps({k: payload[k] for k in
-                                                    ("renders", "queue", "keywords", "rtk", "external_metrics")},
+                                                    ("renders", "queue", "keywords", "rtk", "external_metrics", "youtube")},
                                                    ensure_ascii=False)[:12000])
         log(f"로컬 요약 요청: {a.model}")
         llm_text, llm_error = ollama_generate(prompt, a.model, a.ollama_url)
