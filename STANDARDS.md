@@ -56,6 +56,7 @@
 - 메타 `*_meta.txt` 에 `[상품번호]`(`08`)·`[쿠팡링크]` 섹션 → `youtube_uploader.py` 가 설명란·고정댓글 맨 위에 기본 문구를 넣는다 (채널명 `오늘의 리빙픽`):
   `👉 구매 링크는 채널 프로필(litt.ly/livingpick26) → [08번]에서 바로 보실 수 있어요!` + 쿠팡 파트너스 수수료 문구.
 - 쿠팡 단축링크는 설명란에 넣지 않고 업로드 리포트 JSON `coupang_link` 필드에만 기록(리틀리 등록용). 포커스 렌더 리포트에도 `product_number`·`cta_text`·`coupang_link` 기록.
+- 리틀리 블록은 `python scripts/littly_sync.py --number NN --title "[NN] …" --url <쿠팡링크> --price <판매가>` 로 넣고 `--list` 로 확인하며, 실제 쓰기 전에 `--dry-run` 으로 위치를 본다.
 
 ## 11. 경제 채널(`숫자로 읽는 세상`) 앵커 PIP · 말속도 (작업 지시서 #91)
 

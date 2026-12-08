@@ -1,0 +1,32 @@
+{
+  "data": {
+    "blocks": [
+      {
+        "type": "link",
+        "key": "banner1",
+        "use": true,
+        "title": "▶️ 오늘의 리빙픽 유튜브",
+        "url": "https://www.youtube.com/@livingpick26",
+        "image": null
+      },
+      {
+        "type": "link",
+        "key": "item009",
+        "use": true,
+        "title": "[09] 테스트 상품 아홉",
+        "url": "https://link.coupang.com/a/test09",
+        "image": "https://example.com/09.jpg",
+        "price": 9900
+      },
+      {
+        "type": "link",
+        "key": "item007",
+        "use": true,
+        "title": "[07] 미니 실링기",
+        "url": "https://link.coupang.com/a/test07",
+        "image": "https://example.com/07.jpg",
+        "price": 5900
+      }
+    ]
+  }
+}
