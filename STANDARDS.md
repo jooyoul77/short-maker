@@ -69,6 +69,35 @@
 - **UI 겹침**: 앵커 PIP(원형)가 뉴스 하단 바·자막·차트 핵심 수치에 닿으면 렌더 전에 중단.
 - **숫자 잠금**: 대본·자막·차트의 통계·금액·%는 `stats_longform|econ_cartoon/facts/<에피소드>/research_facts.json`(`text`·`source`·`as_of` 필수)에 있어야 렌더. 새 에피소드는 대본보다 근거 파일을 먼저, 원자료를 보고 쓴다(대본에서 베끼지 않는다). 점검 `python -m ai_gateway.fact_check script.json research_facts.json`.
 
+## 13. 역할 분담 — 반복은 0토큰, 판단은 사람, 개발은 클로드 (2026-12-08 합의)
+
+1. **반복 실행 = Python / `.bat` (0토큰)**
+   - 키워드 수집(`scripts/sa_keywords.py`), 렌더(`ffmpeg`·ComfyUI), 업로드, 실행·성공·실패·조회수 원본 로그 적재(`scripts/collect_raw_and_brief.py` → `data/raw/`)는 클로드 없이 Python/배치로만 돌린다.
+   - 원본은 해석 없이 숫자·사실 그대로 JSON 으로 쌓는다. 가공·추정은 이 단계에서 하지 않는다.
+2. **규칙·판단 = 주열님 + 금떵이**
+   - 쌓인 Raw Data 를 함께 보고 개선점·제작 우선순위·썸네일·대본·제목 기준을 정한다.
+   - 확정된 기준은 이 파일(`STANDARDS.md`) 한 곳에만 적는다. 다른 문서·지시서와 어긋나면 이 파일이 우선한다.
+3. **개선·신규 개발 = 집 PC 클로드 (새 세션 + `RTK`)**
+   - 클로드는 기존 파이프라인 개선이나 새 기능·템플릿 개발에만 쓴다. 탐색부터 시키지 않는다.
+   - 투입 전 금떵이가 대상 파일·줄·검증 기준을 적은 지시서(`shorts-queue/claude_task_*.txt`)를 올리고, 작업 1건마다 세션을 새로 열며 터미널 출력은 `RTK`(`rtk gain`)로 줄인다.
+   - 클로드가 새 기준을 제안해도 이 파일에 반영되기 전에는 기준이 아니다.
+4. **하루 흐름**: ① 0토큰 적재(`data/raw/YYYY-MM-DD_local.json`) → ② 로컬 `qwen3:14b` 1차 요약(`data/brief/YYYY-MM-DD.md`) → ③ 주열님+금떵이 판독 → ④ 확정 기준을 이 파일에 반영 → ⑤ 코드 변경만 클로드 지시서로.
+
+## 14. 확정 기술 기준 (커밋으로 고정 — 되돌리지 않는다)
+
+### 14-1 업로더 (`51cc414`, `youtube_uploader.py`)
+- 게시 전에 전송 진행 라벨이 **100% + 완료 문구로 연속 2회** 확인될 때까지 기다린다. 크기와 무관하게 항상 기다린다(`BIG_FILE_BYTES` 는 로그 표시용). 게시 뒤에도 '업로드 중'이면 최대 30분 더 기다리고, 그래도 안 되면 URL 리포트는 남긴다.
+- 가로/세로는 `ffprobe` 해상도로 **자동 판별**한다(`probe_size` → `w >= h` 면 landscape). 판별값이 `--qc-landscape` 지정보다 우선하며, 판별에 실패했을 때만 지정값을 쓴다. 리포트에 `aspect` 를 남긴다.
+
+### 14-2 Ken Burns·코지 루프 (`72249ba`)
+- `zoompan` 은 원본을 **3배**(`scale=w*3:h*3`, lanczos)로 키운 뒤 float 좌표로 돌린다(정수 반올림 떨림 방지). 2배로 되돌리지 않는다 — `studio/pipeline/ffmpeg.py` `segment_args` 의 motion·still 두 곳.
+- 코지 10시간 본편은 8초 확정본을 **7초 순방향 + 1초 크로스페이드**로 이어 붙인 심리스 루프를 `-stream_loop -1` 로 늘린다. **역재생(reverse) 루프 금지**. 경량 모드(`light`)는 순방향 루프만, 하늘 합성 없음(`cozy_lofi/ai_motion_attic.py`).
+
+### 14-3 STT·대본·썸네일 (`7b2e52d`)
+- 고유명사·영어 브랜드는 `studio/pipeline/pronunciation_dict.json` 의 `replace`(대본 표기→TTS 읽기)·`stt_equiv`(Whisper 표기→대본)에 **짝으로** 넣는다. 후보는 `output/qc/pronunciation_candidates.json` 에서 확인된 것만 옮긴다.
+- 렌더가 끝난 mp4 옆에 **실제 발화 대본**을 남긴다: `<이름>.script.txt` + `<이름>_script.json` (`studio/pipeline/script_sidecar.py`). 업로드 직전 게이트(`quality_gate.run_upload_gate`)는 작업 폴더 `script.json` 대신 이 대본을 먼저 읽는다.
+- 롱폼 썸네일 3원칙(`stats_longform/thumb_template.py`): ① 핵심 숫자·문구는 **상단 1/2**(`SAFE_TOP=360px`) 안쪽에만 ② 배경은 흐리게·주인공만 선명, 색 강조는 핵심 숫자 **한 곳만** ③ 제목을 반복하지 말고 '왜?'를 부르는 훅 2~3개를 A/B 후보로 함께 낸다.
+
 ## 자동 필터 사용법
 - 코드: `from ai_gateway.quality_gate import check_shorts_order` → `{"passes", "reasons", "metrics"}`.
 - 명령줄: `python -m ai_gateway.quality_gate 주문서.json` (통과 0 / 차단 1).
