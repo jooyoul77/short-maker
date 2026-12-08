@@ -826,11 +826,38 @@ def _heard_numbers(text: str):
     return count, units
 
 
+def _silent_before(media, a: float, b: float, speech_from: float | None = None,
+                   speech_to: float | None = None) -> bool | None:
+    """media 의 [a, b) 가 무음인가. 10ms 프레임 최대 RMS 가 -40 dBFS 미만이거나 말소리 구간
+    [speech_from, speech_to) RMS 보다 20 dB 이상 낮으면 True. 못 읽거나 50ms 미만이면 None (#134)."""
+    try:
+        from studio.pipeline.audio_kit import SR, db, frame_rms, read_wav
+        if b - a < 0.05:
+            return None
+        x = read_wav(Path(media))
+        seg = x[max(0, round(a * SR)):max(0, round(b * SR))]
+        if len(seg) < round(0.05 * SR):
+            return None
+        peak = db(frame_rms(seg, 480).max())
+        if peak < -40.0:
+            return True
+        if speech_from is None or speech_to is None:
+            return False
+        talk = x[max(0, round(speech_from * SR)):max(0, round(speech_to * SR))]
+        if len(talk) < 480:
+            return False
+        level = db((frame_rms(talk, 480) ** 2).mean() ** 0.5)
+        return bool(level - peak >= 20.0)
+    except Exception:  # noqa: BLE001 — 판정 불가면 보정하지 않는다
+        return None
+
+
 def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = None,
-               stats: list[dict] | None = None) -> list[dict]:
+               stats: list[dict] | None = None, media=None) -> list[dict]:
     """컷마다 ① 숫자(대본·자막·STT) ② 뭉개짐·오발음 ③ 자막-음성 타이밍 검사 → 문제 컷 목록.
     words: [{word, start?, end?}] (STT). subtitles: [{start, end, text}] (SRT).
-    stats 에 list 를 주면 통과한 컷까지 모든 컷의 유사도·숫자 일치율·시각을 담는다(작업 지시서 #111)."""
+    stats 에 list 를 주면 통과한 컷까지 모든 컷의 유사도·숫자 일치율·시각을 담는다(작업 지시서 #111).
+    media(영상·wav)를 주면 whisper 가 문장 앞 무음을 첫 단어에 붙인 경우 말 시작을 자막 시작으로 보정한다(#134)."""
     from collections import Counter
     from studio.pipeline.number_ko import apply_pronunciation, normalize_tts_text
     shown = split_cuts(script)
@@ -904,6 +931,11 @@ def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = No
             times = times[1:]
         v0, v1 = (times[0]["start"], times[-1]["end"]) if times else (None, None)
         s0, s1 = (subs[i][0]["start"], subs[i][-1]["end"]) if subs[i] else (None, None)
+        raw_v0 = None
+        if (media is not None and v0 is not None and s0 is not None and s0 - v0 > SYNC_START_MAX
+                and _silent_before(media, v0, s0, s0, v1) is True):
+            raw_v0, v0 = v0, s0
+        adjusted = {} if raw_v0 is None else {"voice_start_raw": raw_v0, "voice_start": v0}
         if subtitles and times and canon[i]:
             if s0 is None:
                 reasons.append({"type": "timing", "detail": "이 문장의 자막이 없음"})
@@ -921,12 +953,12 @@ def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = No
             total = len(want[i])
             stats.append({"cut": i + 1, "similarity": round(sim, 3) if canon[i] else 1.0,
                           "number_match": round(1 - (len(missing[i]) + len(wrong_unit[i])) / total, 3) if total else 1.0,
-                          "start": s0 if s0 is not None else v0, "end": s1 if s1 is not None else v1})
+                          "start": s0 if s0 is not None else v0, "end": s1 if s1 is not None else v1, **adjusted})
         if reasons:
             errors.append({"cut": i + 1, "index": i, "start": s0 if s0 is not None else v0,
                            "end": s1 if s1 is not None else v1, "voice_start": v0, "voice_end": v1,
                            "script": text, "subtitle": sub_text or None, "tts": spoken[i], "stt": heard[i],
-                           "similarity": round(sim, 3), "reasons": reasons})
+                           "similarity": round(sim, 3), "reasons": reasons, **adjusted})
     return errors
 
 
@@ -992,13 +1024,15 @@ def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_
     if isinstance(subtitles, (str, Path)):
         subtitles = parse_srt(subtitles)
     stats: list[dict] = []
-    error_cuts = audit_cuts(script, words, subtitles, stats)
+    error_cuts = audit_cuts(script, words, subtitles, stats, media=str(video))
     worst = min(stats, key=lambda x: x["similarity"], default=None)
     ok = ratio >= min_ratio and miss_rate <= num_miss_max and not error_cuts
     return {"ok": ok, "ratio": round(ratio, 3), "threshold": min_ratio, "number_spans": len(want),
             "number_miss_rate": round(miss_rate, 3), "number_miss_max": num_miss_max,
             "missing_numbers": [_fmt_num(v) for v in missing], "cuts_total": len(split_cuts(script)),
             "subtitles_checked": bool(subtitles), "error_cuts": error_cuts,
+            "silence_adjusted": [{"cut": x["cut"], "voice_start_raw": x["voice_start_raw"],
+                                  "voice_start": x["voice_start"]} for x in stats if "voice_start_raw" in x],
             "failed_cuts": failed_cut_list(error_cuts, stats),
             "min_cut_similarity": worst["similarity"] if worst else None, "min_cut": worst["cut"] if worst else None,
             "min_cut_threshold": CUT_SIM_MIN,
@@ -1009,10 +1043,11 @@ def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_
 
 def plan_fixes(script: str, stt: dict, attempt: int) -> list[dict]:
     """문제 컷만 읽기 보정 → [{index, old, tts}]. 1차: 발음 사전 + 띄어쓰기, 2차: 남은 숫자까지 한글 읽기.
-    자막 숫자가 대본과 다른 것만 있는 컷은 재합성으로 못 고치므로 뺀다."""
+    자막 숫자·타이밍만 걸린 컷은 재합성으로 못 고치므로 뺀다(#134)."""
     from studio.pipeline.number_ko import apply_pronunciation, respace_tts_text, spell_numbers
     sents = split_cuts(script)
-    bad = [c["index"] for c in stt.get("error_cuts", []) if any(r["type"] != "number_subtitle" for r in c["reasons"])]
+    bad = [c["index"] for c in stt.get("error_cuts", [])
+           if any(r["type"] not in ("number_subtitle", "timing") for r in c["reasons"])]
     if not stt.get("error_cuts"):          # 컷은 못 짚었는데 전체 기준에 걸리면 숫자 문장(없으면 전부)
         bad = [i for i, x in enumerate(sents) if number_values(x)] or list(range(len(sents)))
     out = []

@@ -100,6 +100,8 @@
 - 렌더가 끝난 mp4 옆에 **실제 발화 대본**을 남긴다: `<이름>.script.txt` + `<이름>_script.json` (`studio/pipeline/script_sidecar.py`). 업로드 직전 게이트(`quality_gate.run_upload_gate`)는 작업 폴더 `script.json` 대신 이 대본을 먼저 읽는다.
 - 롱폼 썸네일 3원칙(`stats_longform/thumb_template.py`): ① 핵심 숫자·문구는 **상단 1/2**(`SAFE_TOP=360px`) 안쪽에만 ② 배경은 흐리게·주인공만 선명, 색 강조는 핵심 숫자 **한 곳만** ③ 제목을 반복하지 말고 '왜?'를 부르는 훅 2~3개를 A/B 후보로 함께 낸다.
 
+- 게이트 싱크는 [v0,s0) 무음이면 v0=s0 보정, timing-only 컷은 재합성 안 함 — #134
+
 ## 자동 필터 사용법
 - 코드: `from ai_gateway.quality_gate import check_shorts_order` → `{"passes", "reasons", "metrics"}`.
 - 명령줄: `python -m ai_gateway.quality_gate 주문서.json` (통과 0 / 차단 1).
