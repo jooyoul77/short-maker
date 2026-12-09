@@ -1,11 +1,14 @@
-"""자막 타이밍 — faster-whisper (스펙 §5-5).  타이밍은 whisper에서, 글자는 대본에서.
+"""자막 타이밍 — Qwen3 강제정렬 우선, 안 되면 faster-whisper (스펙 §5-5, #146).  타이밍은 정렬기에서, 글자는 대본에서.
 
+Qwen3-ForcedAligner(align_qwen)를 못 쓰거나 검증에 걸리면 이번 실행 전체를 whisper 로 한다.
 whisper를 못 쓰는 환경(모델 다운로드 실패 등)이면 글자 수 비례 타이밍으로 폴백하고
 subtitles[].timing_source 를 "proportional" 로 남긴 뒤, 큰 경고를 출력한다.
 """
 from __future__ import annotations
 
+import json
 import math
+import os
 import re
 import time
 from pathlib import Path
@@ -15,7 +18,9 @@ from studio.core.cuda_dlls import enable_nvidia_dlls
 
 enable_nvidia_dlls()  # 스펙 §4-3: faster_whisper import 전에 DLL 경로 등록
 
-from studio.core.paths import KitPaths  # noqa: E402
+from studio.core.paths import ROOT, KitPaths  # noqa: E402
+from studio.pipeline import align_qwen  # noqa: E402
+from studio.pipeline.number_ko import apply_pronunciation, normalize_tts_text  # noqa: E402
 
 MAX_CHUNK = 16     # 한 덩어리 최대 글자(공백 제외)
 MIN_CHUNK = 5      # 이보다 짧으면 이웃과 병합
@@ -257,7 +262,92 @@ def distribute(chunks: list[str], win_start: float, win_end: float, word_starts:
     return out
 
 
-def run(kit: str, model_size: str = "large-v3", report: bool = False, log=print) -> dict:
+# --------------------------------------------------------------------- Qwen3 강제정렬 (#146)
+def _qwen_pass(items: list[dict]) -> tuple[dict, list[str], set]:
+    """정렬 1회 -> ({id: (토큰, 스팬, unit 수)}, 거부 사유, 거부된 id). 실행 자체가 실패하면 예외."""
+    res = align_qwen.run(ROOT, items)
+    if not res.get("ok"):
+        raise RuntimeError(res.get("error") or "정렬기 실패")
+    got = {x["id"]: x for x in res.get("items") or []}
+    errors = {x["id"]: x["error"] for x in res.get("errors") or []}
+    good, reasons, bad = {}, [], set()
+    for it in items:
+        iid = it["id"]
+        r = got.get(iid)
+        if r is None:
+            why = [f"{iid}: {errors.get(iid, '결과 없음')}"]
+        else:
+            tokens = it["text"].split()
+            spans, miss = align_qwen.merge_units(tokens, r["units"])
+            why = align_qwen.validate([{"id": iid, "wav_sec": r["wav_sec"], "tokens": len(tokens),
+                                        "token_miss": miss, "units": r["units"]}])
+        if why:
+            reasons += why
+            bad.add(iid)
+        else:
+            good[iid] = (tokens, spans, len(r["units"]))
+    return good, reasons, bad
+
+
+def transcribe_qwen(kp, project, log=print) -> tuple[list[tuple[str, float, float]], str, dict, dict]:
+    """대본 강제정렬 -> (단어(절대초), engine, {나레이션 id: 덩어리 시각}, 정보). 안 되면 예외."""
+    netflix = bool(project["subtitle_styles"]["shorts"].get("netflix", False))
+    scenes: dict[str, dict] = {}
+    items: list[dict] = []
+    for n in project["narration"]:
+        wav = ROOT / n["audio"] if n.get("audio") else kp.narration_scene_wav(n["id"])
+        text = align_qwen.spoken_form(n["text"])
+        if not wav.is_file() or not text:
+            log(f"  [align] {n['id']}: 씬 음성이 없어 강제정렬에서 제외")
+            continue
+        scenes[n["id"]] = n
+        items.append({"id": n["id"], "wav": str(wav), "text": text})
+    if not items:
+        raise RuntimeError("씬 음성(wav)이 하나도 없음")
+
+    good, reasons, bad = _qwen_pass(items)
+    retried: list[str] = []
+    if bad:   # 어긋난 씬만 발음 사전형으로 1회 재정렬
+        log(f"  [align] qwen 재시도(발음 사전형): {' | '.join(reasons[:3])}")
+        again = [dict(it, text=normalize_tts_text(apply_pronunciation(scenes[it["id"]]["text"])))
+                 for it in items if it["id"] in bad]
+        good2, reasons2, bad2 = _qwen_pass(again)
+        if bad2:
+            more = f" 외 {len(reasons2) - 3}건" if len(reasons2) > 3 else ""
+            raise RuntimeError(" | ".join(reasons2[:3]) + more)
+        good.update(good2)
+        retried = [it["id"] for it in again]
+
+    words: list[tuple[str, float, float]] = []
+    chunk_spans: dict[str, list[tuple[float, float]]] = {}
+    for nid, n in scenes.items():
+        tokens, spans, _ = good[nid]
+        offset = float(n["start"]) - float(n.get("trim_in") or 0)
+        placed = [(round(max(0.0, s + offset), 3), round(max(0.0, e + offset), 3)) for s, e in spans]
+        words += [(t, s, e) for t, (s, e) in zip(tokens, placed)]
+        if nid in retried:        # 사전형은 표시 단어와 토큰 수가 달라 distribute() 로 넘긴다
+            continue
+        chunks = chunk_text(n["text"], smart=netflix)
+        ranges = align_qwen.map_chunk_tokens(chunks, n["text"])
+        if ranges is None or ranges[-1][1] != len(tokens):
+            raise RuntimeError(f"{nid}: 자막 덩어리와 읽기형 토큰이 어긋남")
+        chunk_spans[nid] = align_qwen.spans_from_tokens(ranges, placed, n["start"], n["start"] + n["duration"])
+    info = {"scenes": len(scenes), "units": sum(g[2] for g in good.values()), "retried": retried,
+            "ids": set(scenes)}
+    return words, align_qwen.ENGINE, chunk_spans, info
+
+
+def _qwen_source_label() -> str:
+    """timing_source 값. schema.json 이 "qwen" 을 허용하지 않으면 "whisper" (build·render 검증이 막히지 않게)."""
+    try:
+        schema = json.loads(proj.SCHEMA_PATH.read_text(encoding="utf-8"))
+        allowed = schema["properties"]["subtitles"]["items"]["properties"]["timing_source"]["enum"]
+    except (OSError, ValueError, KeyError):
+        return "whisper"
+    return "qwen" if "qwen" in allowed else "whisper"
+
+
+def run(kit: str, model_size: str = "large-v3", report: bool = False, log=print, aligner=None) -> dict:
     t0 = time.time()
     kp = KitPaths(kit)
     project = proj.load(kit)
@@ -270,32 +360,60 @@ def run(kit: str, model_size: str = "large-v3", report: bool = False, log=print)
     words: list[tuple[str, float, float]] = []
     engine = "proportional"
     note = ""
-    try:
-        words, engine = transcribe(str(kp.narration_wav), model_size, log)
-    except Exception as e:
-        note = f"{type(e).__name__}: {str(e)[:160]}"
-        log("\n  " + "!" * 60)
-        log(f"  [경고] faster-whisper를 쓸 수 없어 글자 수 비례 타이밍으로 대체합니다.\n  원인: {note}")
-        log("  자막 싱크가 어긋날 수 있습니다. 모델/네트워크/CUDA 문제를 해결한 뒤 align을 다시 실행하세요.")
-        log("  " + "!" * 60 + "\n")
+    aligner = (aligner or os.environ.get("SHORTS_ALIGNER") or "auto").lower()
+    if aligner not in ("auto", "qwen", "whisper"):
+        aligner = "auto"
+    qwen_spans: dict[str, list[tuple[float, float]]] = {}
+    qwen_info: dict = {}
+    qwen_line = ""
+    if aligner != "whisper":
+        try:
+            ok, why = align_qwen.available(ROOT)
+            if not ok:
+                raise RuntimeError(why)
+            words, engine, qwen_spans, qwen_info = transcribe_qwen(kp, project, log)
+            retried = qwen_info["retried"]
+            qwen_line = (f"qwen: 씬 {qwen_info['scenes']}개 · unit {qwen_info['units']} · 실패 0 · 검증 통과"
+                         + (f" (사전형 재시도: {', '.join(retried)})" if retried else ""))
+        except Exception as e:
+            qwen_line = f"qwen: 건너뜀 — {str(e)[:300]}"
+            log(f"  [align] {qwen_line} -> faster-whisper 로 진행")
+    if not qwen_info:
+        try:
+            words, engine = transcribe(str(kp.narration_wav), model_size, log)
+        except Exception as e:
+            note = f"{type(e).__name__}: {str(e)[:160]}"
+            log("\n  " + "!" * 60)
+            log(f"  [경고] faster-whisper를 쓸 수 없어 글자 수 비례 타이밍으로 대체합니다.\n  원인: {note}")
+            log("  자막 싱크가 어긋날 수 있습니다. 모델/네트워크/CUDA 문제를 해결한 뒤 align을 다시 실행하세요.")
+            log("  " + "!" * 60 + "\n")
+    label = _qwen_source_label() if qwen_info else "whisper"
 
     subs: list[dict] = []
-    lines_report: list[str] = [f"engine: {engine}", f"model: {model_size}", f"note: {note}", ""]
-    lines_report.append("== whisper 원문 ==")
+    lines_report: list[str] = [f"engine: {engine}"] + ([qwen_line] if qwen_line else [])
+    lines_report += [f"model: {model_size}", f"note: {note}", ""]
+    if qwen_info and label != "qwen":
+        lines_report.insert(2, f'timing_source: "{label}" 로 기록 (schema.json 허용값에 "qwen" 없음)')
+    lines_report.append("== qwen 단어 ==" if qwen_info else "== whisper 원문 ==")
     lines_report += [f"{s:7.2f} {e:7.2f}  {w}" for w, s, e in words] or ["(없음)"]
     lines_report.append("")
     k = 0
     for n in project["narration"]:
         a, b = n["start"], n["start"] + n["duration"]
         in_scene = [(w, s, e) for w, s, e in words if a - 0.05 <= (s + e) / 2 <= b + 0.05]
+        if qwen_info and n["id"] not in qwen_info["ids"]:
+            in_scene = []                      # 정렬하지 않은 씬은 이웃 씬 단어를 쓰지 않는다
         if in_scene:
             ws, we = in_scene[0][1], min(b, in_scene[-1][2] + 0.1)
-            src = "whisper"
+            src = label
         else:
             ws, we = a, b
             src = "proportional"
         chunks = chunk_text(n["text"], smart=netflix)
-        spans = distribute(chunks, ws, we, [s for _, s, _ in in_scene], a, b)
+        if n["id"] in qwen_spans:
+            spans, src = qwen_spans[n["id"]], label
+        else:
+            spans = distribute(chunks, ws, we, [s for _, s, _ in in_scene], a, b)
         lines_report.append(f"== {n['scene_id']} 구간 {a:.2f}~{b:.2f}  ({src}) ==")
         for c, (s, e) in zip(chunks, spans):
             k += 1

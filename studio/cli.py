@@ -565,7 +565,7 @@ def cmd_tts(a) -> int:
 def cmd_align(a) -> int:
     from studio.pipeline import align
     try:
-        r = align.run(a.kit, a.model, a.report)
+        r = align.run(a.kit, a.model, a.report, aligner=a.aligner)
     except FileNotFoundError as e:
         print("[오류]", e)
         return 2
@@ -705,12 +705,13 @@ def cmd_all(a) -> int:
         _stamp_set(a.kit, "align", None)
 
     # 2) align — narration.wav 가 같으면 재사용
-    wav_sig = f"{kp.narration_wav.stat().st_size}:{kp.narration_wav.stat().st_mtime_ns}:{a.model}"
+    wav_sig = (f"{kp.narration_wav.stat().st_size}:{kp.narration_wav.stat().st_mtime_ns}:{a.model}"
+               f":{a.aligner or os.environ.get('SHORTS_ALIGNER') or 'auto'}")
     if p["subtitles"] and not a.force and _stamp_get(a.kit, "align") == wav_sig:
         print("[2/5] align  재사용")
     else:
-        print("[2/5] align  faster-whisper 로 자막 타이밍")
-        r = align.run(a.kit, a.model, report=True)
+        print(f"[2/5] align  자막 타이밍(정렬기 {a.aligner or os.environ.get('SHORTS_ALIGNER') or 'auto'})")
+        r = align.run(a.kit, a.model, report=True, aligner=a.aligner)
         print(f"      자막 {r['subtitles']}개 ({r['engine']})")
         if r["fallback"]:
             print("      [주의] whisper 폴백이라 완료 표시를 하지 않습니다 -> 다음 실행 때 align을 다시 시도합니다.")
@@ -822,7 +823,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-silence-trim", dest="no_silence_trim", action="store_true", help="문장 사이 무음 정리(0.25s 상한)를 끈다")
     p.add_argument("--scenes", default=None, help="쉼표로 구분한 씬 ID만 다시 생성")
     p.set_defaults(fn=cmd_tts)
-    p = sub.add_parser("align", help="faster-whisper 자막 타이밍"); kit(p)
+    def aligner_arg(p):
+        p.add_argument("--aligner", choices=["auto", "qwen", "whisper"], default=None,
+                       help="자막 정렬기(auto: Qwen3 강제정렬 우선, 안 되면 faster-whisper)")
+
+    p = sub.add_parser("align", help="자막 타이밍 (Qwen3 강제정렬 / faster-whisper)"); kit(p); aligner_arg(p)
     p.add_argument("--model", default="large-v3"); p.add_argument("--report", action="store_true")
     p.set_defaults(fn=cmd_align)
     p = sub.add_parser("proxy", help="미리보기 프록시·썸네일"); kit(p); p.set_defaults(fn=cmd_proxy)
@@ -837,6 +842,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cover", default=None, nargs="?", const="", help="커버 PNG 생성")
     p.add_argument("--voice", default=None); p.add_argument("--rate", default=None)
     p.add_argument("--model", default="large-v3"); p.add_argument("--force", action="store_true")
+    aligner_arg(p)
     p.set_defaults(fn=cmd_all)
     return ap
 
