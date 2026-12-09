@@ -167,10 +167,10 @@ def run(kit: str, voice: str | None = None, rate: str | None = None,
     others = {n.get("engine") for n in project["narration"] if n not in targets and n.get("audio")}
     if scene_ids and others == {"edge"}:
         engine = "edge"           # 일부 씬만 다시 만들 때는 나머지 씬과 같은 엔진(목소리)을 쓴다
-    gemini_model, fallback = None, None
+    gemini_model, fallback, gemini_info = None, None, {}
     if engine == "gemini" and voice is None:
         try:
-            gemini_model = _gemini_all(kp, targets, nar, sr, log)
+            gemini_model, gemini_info = _gemini_all(kp, targets, nar, sr, log)
         except Exception as e:
             fallback = str(e).splitlines()[0][:300]
             log(f"  [tts] Gemini TTS 실패 -> edge-tts 로 전체 폴백: {fallback[:160]}")
@@ -206,6 +206,8 @@ def run(kit: str, voice: str | None = None, rate: str | None = None,
     assemble_narration(kit, project)
     secs = time.time() - t0
     extra = {"gemini_model": gemini_model} if gemini_model else {}
+    if gemini_model and gemini_info:      # #148: 어떻게 잘랐는지(asr/energy)·지시문 낭독 제거 초
+        extra.update(gemini_cut=gemini_info.get("source"), preamble_sec=gemini_info.get("preamble_sec", 0.0))
     if fallback:
         extra["fallback_reason"] = fallback      # Phase 24: 왜 edge 로 갔는지 리포트에 남긴다 (키 원문은 없음)
     proj.record_report(kit, "tts", secs, scenes=n_ok, narration_seconds=project["meta"]["duration"], engine=engine,
@@ -237,13 +239,14 @@ def _edge_scene(kp: KitPaths, n: dict, sr: int, log) -> Path:
     return final_wav
 
 
-def _gemini_all(kp: KitPaths, targets: list[dict], nar: dict, sr: int, log) -> str:
+def _gemini_all(kp: KitPaths, targets: list[dict], nar: dict, sr: int, log) -> tuple[str, dict]:
     """한 영상 = 한 모델 (씬마다 모델이 바뀌면 음색이 섞인다).
 
     Phase 24: 씬마다 요청하면 무료 한도(모델당 하루 10회)를 씬 11개짜리 영상 하나가 다 써 버린다(chopper_v2 폴백 원인).
-    -> 모델당 '요청 1회'로 전체 대본을 합성하고 gemini_tts.split_pcm 으로 씬 경계에서 자른다.
+    -> 모델당 '요청 1회'로 전체 대본을 합성하고 씬 경계에서 자른다(#148: whisper 단어 시각 기준 split_by_words,
+       ASR 을 못 쓰면 split_pcm 에너지 방식. 앞머리에 낭독된 지시문은 잘라낸다).
     오늘 하루 한도가 끝난 모델(studio/state/gemini_quota.json)은 요청하지 않는다. 전부 성공했을 때만 씬 wav 를 교체한다.
-    성공한 모델 이름을 돌려준다."""
+    (성공한 모델 이름, 분할 info)를 돌려준다."""
     from studio.pipeline import gemini_tts
     order = [m.strip() for m in str(nar.get("gemini_model") or "").split(",") if m.strip()] or gemini_tts.models()
     order, skipped = gemini_tts.available_models(order)
@@ -255,8 +258,17 @@ def _gemini_all(kp: KitPaths, targets: list[dict], nar: dict, sr: int, log) -> s
     for model in order:
         staged: list[tuple[Path, Path]] = []
         try:
-            parts, used = gemini_tts.synth_script(texts, voice=nar.get("gemini_voice"), style=nar.get("gemini_style"),
-                                                   model=model)
+            parts, used, info = gemini_tts.synth_script(texts, voice=nar.get("gemini_voice"),
+                                                         style=nar.get("gemini_style"), model=model)
+            if info.get("kept") != list(range(len(targets))):
+                raise TTSError("빈 대본 씬이 있어 합성할 수 없습니다: "
+                               + ", ".join(n["id"] for i, n in enumerate(targets) if i not in info.get("kept", [])))
+            sy = info.get("synth") or {}
+            log(f"  [tts] gemini {used} 프롬프트={sy.get('prompt_mode')} '{sy.get('prompt_head')}' "
+                f"대본 {sy.get('chars')}자 음성 {sy.get('audio_sec')}s style_dropped={sy.get('style_dropped')}")
+            log(f"  [tts] gemini {used} 분할={info['source']} 프리앰블 {info['preamble_sec']:.2f}s 제거 "
+                f"매핑 {info['mapped']} 폴백경계 {info['fallback_bounds']} 의심 {info['suspect']}"
+                + (f" ({info['why']})" if info.get("why") else ""))
             log(f"  [tts] gemini {used}: 요청 1회로 {len(targets)}씬 합성 -> 씬 경계에서 자름")
             for n, pcm in zip(targets, parts):
                 raw = kp.tts / f"{n['id']}.gemini.raw.wav"
@@ -281,7 +293,7 @@ def _gemini_all(kp: KitPaths, targets: list[dict], nar: dict, sr: int, log) -> s
             continue
         for tmp, final in staged:
             os.replace(tmp, final)
-        return used
+        return used, info
     raise gemini_tts.GeminiTTSError("모든 Gemini 모델 실패: " + " | ".join(errors))
 
 

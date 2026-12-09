@@ -28,6 +28,11 @@ MAX_SCENE_SEC = 240.0
 MIN_DUR, MIN_GAP = 0.60, 0.05          # align.py 와 같은 값
 BRIDGE = Path("tools") / "qwen_align_batch.py"
 MAX_SKIP = 2
+ASR_MIN = float(os.environ.get("SHORTS_ASR_MIN", "0.5"))     # 씬 wav ASR 전사 ↔ 대본 겹침 하한 (#148)
+
+
+class TTSScriptMismatch(RuntimeError):
+    """TTS 음성이 대본과 체계적으로 다르다 — whisper 로 조용히 폴백하지 않고 align 을 멈춘다."""
 
 
 def venv_python(root=ROOT) -> Path | None:
@@ -180,6 +185,71 @@ def spans_from_tokens(chunk_ranges: list[tuple[int, int]], token_spans: list, sc
         e = min(max(e, s + 0.05), scene_end)
         out.append((round(s, 3), round(e, 3)))
     return out
+
+
+# --------------------------------------------------------------------- 대본 일치 (#148)
+_DIGIT_OR_LATIN = re.compile(r"[0-9A-Za-z%]")
+
+
+def guard_enabled() -> bool:
+    return os.environ.get("SHORTS_TTS_GUARD", "").strip().lower() != "off"
+
+
+def cmp_tokens(text: str) -> list[str]:
+    """ASR 과 비교할 한글 토큰. 숫자에서 온 토큰·라틴 문자가 섞인 토큰은 뺀다
+    (숫자는 #110·#111 게이트가, 라틴 표기는 ASR 마다 달라 오탐만 만든다)."""
+    out: list[str] = []
+    for w in str(text).split():
+        if _DIGIT_OR_LATIN.search(w):
+            continue
+        out += [t for t in spoken_form(w).split() if _norm(t) and not _DIGIT_OR_LATIN.search(t)]
+    return out
+
+
+def overlap(script: str, heard: list[str]) -> float | None:
+    """대본 비교 토큰 중 heard 에서 순서대로 찾은 비율(LCS). 비교 토큰이 없으면 None(검사 제외)."""
+    toks = [_norm(t) for t in cmp_tokens(script)]
+    if not toks:
+        return None
+    hs = [_norm(h) for h in heard if _norm(h)]
+    prev = [0] * (len(hs) + 1)
+    for t in toks:
+        cur = [0]
+        for j, h in enumerate(hs):
+            cur.append(prev[j] + 1 if _related(t, h) else max(prev[j + 1], cur[j]))
+        prev = cur
+    return round(prev[-1] / len(toks), 3)
+
+
+def _heard_in(heard_words, lo: float, hi: float) -> list[str]:
+    out = []
+    for w in heard_words:
+        if isinstance(w, str):
+            out.append(w)
+            continue
+        word, s, e = (w["w"], w["start"], w["end"]) if isinstance(w, dict) else w
+        if lo <= (float(s) + float(e)) / 2 <= hi:
+            out.append(str(word))
+    return out
+
+
+def shift_hint(heard_words, window: tuple[float, float], scenes: list[tuple], own_id: str | None = None):
+    """씬 밀림 근거: window 안의 단어가 이웃 씬 대본과 자기 씬보다 0.25 이상 더 잘 맞고 0.5 이상이면 (그 씬 id, 겹침).
+    scenes=[(id, text, start, duration)], own_id 가 없으면 start 가 window 시작에 가장 가까운 씬을 자기 씬으로 본다."""
+    heard = _heard_in(heard_words, window[0], window[1])
+    if own_id is None and scenes:
+        own_id = min(scenes, key=lambda x: abs(float(x[2]) - (window[0] + 0.05)))[0]
+    own = next((overlap(t, heard) for i, t, *_ in scenes if i == own_id), None) or 0.0
+    best_id, best = None, 0.0
+    for sid, text, *_ in scenes:
+        if sid == own_id:
+            continue
+        v = overlap(text, heard) or 0.0
+        if v > best:
+            best_id, best = sid, v
+    if best_id is not None and best >= 0.5 and best - own >= 0.25:
+        return best_id, best
+    return None, best
 
 
 # --------------------------------------------------------------------- 음성 구간 (#147)

@@ -327,8 +327,54 @@ def _qwen_pass(items: list[dict], anchor: bool = False) -> tuple[dict, list[str]
     return good, reasons, bad, why_by
 
 
-def transcribe_qwen(kp, project, log=print) -> tuple[list[tuple[str, float, float]], str, dict, dict]:
-    """대본 강제정렬 -> (단어(절대초), engine, {나레이션 id: 덩어리 시각}, 정보). 안 되면 예외."""
+def guard_scores(project: dict, words: list, ids: set | None = None) -> dict:
+    """씬 wav(=narration.wav 의 씬 구간)를 whisper 로 받아쓴 단어 ↔ 대본 겹침 (#148).
+    반환 {"asr": {id: 겹침|None}, "shift": {id: (이웃 id, 겹침)}}. 씬 구간 = [start-0.05, start+duration+0.15]."""
+    scenes = [(n["id"], n["text"], float(n["start"]), float(n["duration"])) for n in project["narration"]]
+    asr: dict = {}
+    shift: dict = {}
+    for sid, text, st, du in scenes:
+        if ids is not None and sid not in ids:
+            continue
+        lo, hi = st - 0.05, st + du + 0.15
+        heard = align_qwen._heard_in(words, lo, hi)
+        ov = align_qwen.overlap(text, heard)
+        asr[sid] = ov
+        if ov is not None and ov < align_qwen.ASR_MIN:
+            hint = align_qwen.shift_hint(words, (lo, hi), scenes, own_id=sid)
+            if hint[0]:
+                shift[sid] = hint
+    return {"asr": asr, "shift": shift}
+
+
+def guard_summary(asr: dict | None, off: bool = False, mismatch: bool = False) -> dict:
+    """record_report 용: {"min","below","mismatch","asr"[, "off"]}."""
+    vals = [v for v in (asr or {}).values() if v is not None]
+    d = {"min": round(min(vals), 3) if vals else None,
+         "below": sum(1 for v in vals if v < align_qwen.ASR_MIN), "mismatch": mismatch, "asr": asr is not None}
+    if off:
+        d["off"] = True
+    return d
+
+
+def guard_lines(g: dict | None) -> list[str]:
+    if not g:
+        return ["== TTS 대본 일치 ==", "  (ASR 없음 또는 SHORTS_TTS_GUARD=off — 검사 안 함)", ""]
+    out = [f"== TTS 대본 일치 (기준 {align_qwen.ASR_MIN:.2f}) ==", "  씬  | 겹침 | 판정 | 밀림의심"]
+    for sid, ov in g["asr"].items():
+        verdict = "제외(비교 토큰 없음)" if ov is None else ("불일치" if ov < align_qwen.ASR_MIN else "통과")
+        sh = g["shift"].get(sid)
+        out.append(f"  {sid} | {'-' if ov is None else f'{ov:.2f}'} | {verdict} | "
+                   + (f"{sh[0]} 대본과 {sh[1]:.2f}" if sh else "-"))
+    return out + [""]
+
+
+def transcribe_qwen(kp, project, log=print, model_size: str = "large-v3",
+                    cache: dict | None = None) -> tuple[list[tuple[str, float, float]], str, dict, dict]:
+    """대본 강제정렬 -> (단어(절대초), engine, {나레이션 id: 덩어리 시각}, 정보). 안 되면 예외.
+    #148: 정렬 전에 narration.wav 를 whisper 로 1회 받아써 씬별 대본 일치를 검사한다. 전사 결과는 cache["words"]·["engine"]
+    ·["guard"] 에 남겨 qwen 전체 실패 시 whisper 폴백이 재사용한다(두 번 전사하지 않는다)."""
+    cache = cache if cache is not None else {}
     netflix = bool(project["subtitle_styles"]["shorts"].get("netflix", False))
     scenes: dict[str, dict] = {}
     items: list[dict] = []
@@ -345,6 +391,14 @@ def transcribe_qwen(kp, project, log=print) -> tuple[list[tuple[str, float, floa
     if not items:
         raise RuntimeError("씬 음성(wav)이 하나도 없음")
 
+    guard = None
+    if align_qwen.guard_enabled():
+        try:
+            cache["words"], cache["engine"] = transcribe(str(kp.narration_wav), model_size, log)
+            guard = guard_scores(project, cache["words"], set(scenes))
+            cache["guard"] = guard
+        except Exception as e:
+            log(f"  [align] 대본 일치 검사용 ASR 실패 -> 게이트 건너뜀: {type(e).__name__}: {str(e)[:100]}")
     good, reasons, bad, why_by = _qwen_pass(items)
     stage_of: dict[str, str] = {iid: "V0" for iid in good}
     by_id = {it["id"]: it for it in items}
@@ -377,6 +431,24 @@ def transcribe_qwen(kp, project, log=print) -> tuple[list[tuple[str, float, floa
 
     if bad:
         retry("V3", v3)
+    if guard:
+        low = [(iid, ov) for iid, ov in guard["asr"].items() if ov is not None and ov < align_qwen.ASR_MIN]
+        limit = max(2, math.ceil(0.3 * len(scenes)))
+        if len(low) >= limit:       # 체계적 불일치: whisper 로 조용히 넘어가지 않고 멈춘다
+            cache["guard_mismatch"] = True
+            raise align_qwen.TTSScriptMismatch(
+                f"TTS 음성과 대본이 다릅니다({len(low)}/{len(scenes)}씬): "
+                + " · ".join(f"{i} {v:.2f}" for i, v in low[:6]) + (" …" if len(low) > 6 else "")
+                + f" → studio.cli tts {kp.kit} 로 다시 합성하세요")
+        for iid, ov in low:         # 1~소수 씬: 이 씬을 거부로 내려 기존 폴백(whisper)으로 간다
+            sh = guard["shift"].get(iid)
+            why = [f"{iid}: 대본 불일치(ASR 겹침 {ov:.2f} < {align_qwen.ASR_MIN:.2f})"]
+            if sh:
+                why.append(f"{iid}: 씬 밀림 의심({sh[0]} 대본과 {sh[1]:.2f})")
+            good.pop(iid, None)
+            bad.add(iid)
+            why_by[iid] = why
+            reasons += why
     if bad:
         more = f" 외 {len(reasons) - 3}건" if len(reasons) > 3 else ""
         raise RuntimeError(" | ".join(reasons[:3]) + more)
@@ -397,7 +469,7 @@ def transcribe_qwen(kp, project, log=print) -> tuple[list[tuple[str, float, floa
             raise RuntimeError(f"{nid}: 자막 덩어리와 읽기형 토큰이 어긋남")
         chunk_spans[nid] = align_qwen.spans_from_tokens(ranges, placed, n["start"], n["start"] + n["duration"])
     info = {"scenes": len(scenes), "units": sum(g[2] for g in good.values()), "retried": retried,
-            "ids": set(scenes), "windows": windows, "stage": stage_of}
+            "ids": set(scenes), "windows": windows, "stage": stage_of, "guard": guard}
     return words, align_qwen.ENGINE, chunk_spans, info
 
 
@@ -430,21 +502,36 @@ def run(kit: str, model_size: str = "large-v3", report: bool = False, log=print,
     qwen_spans: dict[str, list[tuple[float, float]]] = {}
     qwen_info: dict = {}
     qwen_line = ""
+    cache: dict = {}
+    guard_on = align_qwen.guard_enabled()
+    mismatch: align_qwen.TTSScriptMismatch | None = None
     if aligner != "whisper":
         try:
             ok, why = align_qwen.available(ROOT)
             if not ok:
                 raise RuntimeError(why)
-            words, engine, qwen_spans, qwen_info = transcribe_qwen(kp, project, log)
+            words, engine, qwen_spans, qwen_info = transcribe_qwen(kp, project, log, model_size, cache)
             retried = qwen_info["retried"]
             qwen_line = (f"qwen: 씬 {qwen_info['scenes']}개 · unit {qwen_info['units']} · 실패 0 · 검증 통과"
                          + (f" (재시도 채택: {', '.join(retried)})" if retried else ""))
+        except align_qwen.TTSScriptMismatch as e:
+            mismatch = e
         except Exception as e:
             qwen_line = f"qwen: 건너뜀 — {str(e)[:300]}"
             log(f"  [align] {qwen_line} -> faster-whisper 로 진행")
+    if mismatch is not None:
+        g = cache.get("guard")
+        proj.record_report(kit, "align", time.time() - t0, tts_guard=guard_summary(g["asr"] if g else None, mismatch=True),
+                           note=str(mismatch)[:300])
+        if report:
+            kp.align_report.write_text("\n".join(guard_lines(g) + [f"중단: {mismatch}"]) + "\n", encoding="utf-8")
+        raise mismatch          # subtitles 는 건드리지 않는다
     if not qwen_info:
         try:
-            words, engine = transcribe(str(kp.narration_wav), model_size, log)
+            if "words" in cache:     # 게이트가 이미 받아쓴 결과 재사용 (두 번 전사하지 않는다)
+                words, engine = cache["words"], cache["engine"]
+            else:
+                words, engine = transcribe(str(kp.narration_wav), model_size, log)
         except Exception as e:
             note = f"{type(e).__name__}: {str(e)[:160]}"
             log("\n  " + "!" * 60)
@@ -452,6 +539,14 @@ def run(kit: str, model_size: str = "large-v3", report: bool = False, log=print,
             log("  자막 싱크가 어긋날 수 있습니다. 모델/네트워크/CUDA 문제를 해결한 뒤 align을 다시 실행하세요.")
             log("  " + "!" * 60 + "\n")
     label = _qwen_source_label() if qwen_info else "whisper"
+    # #148 대본 일치: qwen 경로는 transcribe_qwen 이 이미 계산·적용했다. whisper 가 곧 타이밍 소스인 경로
+    # (SHORTS_ALIGNER=whisper·qwen 미설치·폴백)에서는 판정이 달라지므로 값만 남기고 막지는 않는다.
+    guard = cache.get("guard") or (qwen_info.get("guard") if qwen_info else None)
+    if guard is None and guard_on and words and engine != "proportional":
+        try:
+            guard = guard_scores(project, words)
+        except Exception:
+            guard = None
 
     subs: list[dict] = []
     lines_report: list[str] = [f"engine: {engine}"] + ([qwen_line] if qwen_line else [])
@@ -460,6 +555,7 @@ def run(kit: str, model_size: str = "large-v3", report: bool = False, log=print,
         lines_report.insert(2, f'timing_source: "{label}" 로 기록 (schema.json 허용값에 "qwen" 없음)')
     lines_report.append("== qwen 단어 ==" if qwen_info else "== whisper 원문 ==")
     lines_report += [f"{s:7.2f} {e:7.2f}  {w}" for w, s, e in words] or ["(없음)"]
+    lines_report += guard_lines(guard) if guard_on else guard_lines(None)
     if qwen_info:
         lines_report.append("== 음성 구간 ==")
         for iid, (ss, se, wsec) in qwen_info["windows"].items():
@@ -517,6 +613,7 @@ def run(kit: str, model_size: str = "large-v3", report: bool = False, log=print,
     secs = time.time() - t0
     if qwen_info and qwen_info["retried"] and not note:
         note = "qwen 변형 채택 " + ", ".join(qwen_info["retried"])
-    proj.record_report(kit, "align", secs, engine=engine, subtitles=len(subs), note=note, cps_over=len(cps_over))
+    proj.record_report(kit, "align", secs, engine=engine, subtitles=len(subs), note=note, cps_over=len(cps_over),
+                       tts_guard=guard_summary(guard["asr"] if guard else None, off=not guard_on))
     return {"subtitles": len(subs), "engine": engine, "seconds": secs, "fallback": engine == "proportional",
             "cps_over": cps_over}

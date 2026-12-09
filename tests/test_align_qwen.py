@@ -136,7 +136,10 @@ def kit(tmp_path, monkeypatch):
 
 
 def fake_whisper(*a, **k):
-    return [("오", 0.1, 0.4), ("가지입니다", 2.0, 2.7)], "cuda/fake/large-v3"
+    """대본(오 막은 마감 …)과 맞는 받아쓰기 — 대본 일치 게이트(#148)가 이 결과로 판정한다."""
+    ws = [("오", 0.1, 0.4), ("막은", 0.5, 0.8), ("마감", 0.9, 1.2), ("전에", 1.3, 1.5), ("끝낼", 1.6, 1.8),
+          ("일", 1.9, 2.0), ("세", 2.1, 2.2), ("가지입니다", 2.3, 2.7)]
+    return ws, "cuda/fake/large-v3"
 
 
 def test_run_falls_back_to_whisper(kit, monkeypatch):
@@ -151,7 +154,7 @@ def test_run_uses_qwen_and_keeps_schema_valid(kit, monkeypatch):
     monkeypatch.setattr(q, "available", lambda root=None: (True, ""))
     monkeypatch.setattr(q, "run", lambda root, items, **k: {
         "ok": True, "errors": [], "items": [{"id": "n01", "wav_sec": 2.81, "units": SAMPLE_UNITS}]})
-    monkeypatch.setattr(align, "transcribe", lambda *a, **k: pytest.fail("whisper 를 부르면 안 됨"))
+    monkeypatch.setattr(align, "transcribe", fake_whisper)      # 게이트가 1회 부른다(대본과 맞는 단어)
     r = align.run("t146", report=True, log=lambda *_: None)
     assert r["engine"] == "qwen-align/Qwen3-ForcedAligner-0.6B"
     subs = proj.load("t146")["subtitles"]
@@ -243,7 +246,7 @@ def test_run_marks_timing_source_qwen(kit, monkeypatch):
     monkeypatch.setattr(q, "available", lambda root=None: (True, ""))
     monkeypatch.setattr(q, "run", lambda root, items, **k: {
         "ok": True, "errors": [], "items": [{"id": "n01", "wav_sec": 2.81, "units": SAMPLE_UNITS}]})
-    monkeypatch.setattr(align, "transcribe", lambda *a, **k: pytest.fail("whisper 를 부르면 안 됨"))
+    monkeypatch.setattr(align, "transcribe", fake_whisper)      # 게이트가 1회 부른다(대본과 맞는 단어)
     align.run("t146", report=True, log=lambda *_: None)
     p = proj.load("t146")
     assert p["subtitles"] and all(s["timing_source"] == "qwen" for s in p["subtitles"])
@@ -290,3 +293,133 @@ def test_ladder_rejects_anchor_miss(kit, monkeypatch):
         ("일", 2.0, 2.1), ("세", 2.1, 2.2), ("가지입니다", 2.2, 2.55)]]))
     r = align.run("t146", report=True, log=lambda *_: None)
     assert len(calls2) == 3 and r["engine"] == "cuda/fake/large-v3"
+
+
+# ===================================================================== #148 대본 일치 게이트
+BAG_N01 = "먹다 남은 과자봉지,"
+
+
+def test_overlap_basic():
+    assert q.overlap("아직도 집게 찾으세요?", ["아직도", "집게", "찾으세요"]) == 1.0
+    assert q.overlap("아직도 집게 찾으세요?", []) == 0.0
+    assert q.overlap(BAG_N01, ["밝고", "친절하게"]) == 0.0           # 147: 지시문을 읽은 n01
+
+
+def test_overlap_ignores_numbers_and_latin():
+    assert q.overlap("36,900원", ["삼만", "육천구백", "원"]) is None          # 비교 토큰이 없으면 검사 제외
+    assert q.overlap("3초 만에", ["세초만에"]) == 1.0                          # "3초" 는 비교하지 않는다
+    assert q.overlap("C타입 충전이라", ["씨", "타입", "충전이라"]) == 1.0
+    assert q.cmp_tokens("C타입 3초 만에 KODEX 좋아요") == ["만에", "좋아요"]
+
+
+def test_shift_hint_points_to_neighbour():
+    scenes = [("n02", "아직도 집게 찾으세요", 0.0, 2.0), ("n03", "이 미니 실링기는 쓱 밀기만", 2.0, 3.5)]
+    heard = [("아직도", 2.0, 2.3), ("집게", 2.4, 2.7), ("찾으세요", 2.8, 3.3), ("하나", 3.4, 3.6)]
+    sid, ratio = q.shift_hint(heard, (1.95, 5.65), scenes)
+    assert sid == "n02" and ratio == 1.0
+    assert q.shift_hint(heard, (1.95, 5.65), scenes, own_id="n02")[0] is None      # 자기 씬이면 힌트 없음
+
+
+def make_kit(tmp_path, monkeypatch, texts):
+    monkeypatch.setattr(paths, "ROOT", tmp_path)
+    monkeypatch.setattr(align, "ROOT", tmp_path)
+    monkeypatch.delenv("SHORTS_ALIGNER", raising=False)
+    monkeypatch.delenv("SHORTS_TTS_GUARD", raising=False)
+    kp = paths.KitPaths("t148")
+    for d in (kp.kit_dir, kp.tts, kp.out):
+        d.mkdir(parents=True, exist_ok=True)
+    kp.narration_wav.write_bytes(b"x")
+    nar = []
+    for i, t in enumerate(texts):
+        nid = f"n{i + 1:02d}"
+        kp.narration_scene_wav(nid).write_bytes(b"x")
+        nar.append({"id": nid, "scene_id": f"s{i + 1:02d}", "start": 3.0 * i, "duration": 3.0,
+                    "audio": f"assets/t148/tts/{nid}.wav", "text": t})
+    project = {"meta": {"width": 1080, "duration": 3.0 * len(texts)},
+               "subtitle_styles": {"shorts": {"max_chars_per_line": 10, "max_lines": 2}},
+               "narration": nar, "subtitles": [{"id": "keep", "start": 0, "end": 1, "text": "그대로"}]}
+    kp.project.write_text(json.dumps(project, ensure_ascii=False), encoding="utf-8")
+    return kp
+
+
+def qwen_ok(monkeypatch, texts):
+    """대본 그대로 정렬되는 가짜 qwen (씬마다 토큰당 0.4초)."""
+    monkeypatch.setattr(q, "available", lambda root=None: (True, ""))
+
+    def fake(root, items, **k):
+        out = []
+        for it in items:
+            toks = it["text"].split()
+            us = units(*[(t, 0.1 + 0.8 * j, 0.1 + 0.8 * j + 0.7) for j, t in enumerate(toks)])
+            out.append({"id": it["id"], "wav_sec": us[-1]["end"] + 0.1, "units": us})
+        return {"ok": True, "errors": [], "items": out}
+
+    monkeypatch.setattr(q, "run", fake)
+
+
+def heard_for(texts, bad=()):
+    """씬 i 구간(3초 간격)에 대본을 읽은 단어를. bad 에 든 씬은 대본과 무관한 말."""
+    ws = []
+    for i, t in enumerate(texts):
+        for j, w in enumerate(["안녕하세요", "반갑습니다", "감사합니다"] if i in bad else t.split()):
+            ws.append((w, 3.0 * i + 0.2 + 0.4 * j, 3.0 * i + 0.5 + 0.4 * j))
+    return ws, "cuda/fake/large-v3"
+
+
+T3 = ["하늘 바다 구름", "사과 배 포도", "가방 신발 모자"]
+
+
+def test_gate_rejects_low_overlap_scene(tmp_path, monkeypatch):
+    kp = make_kit(tmp_path, monkeypatch, T3)
+    qwen_ok(monkeypatch, T3)
+    monkeypatch.setattr(align, "transcribe", lambda *a, **k: heard_for(T3, bad=(1,)))
+    with pytest.raises(RuntimeError) as e:
+        align.transcribe_qwen(kp, proj.load("t148"), log=lambda *_: None)
+    assert "n02: 대본 불일치(ASR 겹침 0.00 < 0.50)" in str(e.value)
+    assert not isinstance(e.value, q.TTSScriptMismatch)
+
+
+def test_gate_single_mismatch_falls_back_to_whisper(tmp_path, monkeypatch):
+    make_kit(tmp_path, monkeypatch, T3)
+    qwen_ok(monkeypatch, T3)
+    calls = []
+    monkeypatch.setattr(align, "transcribe", lambda *a, **k: calls.append(1) or heard_for(T3, bad=(1,)))
+    r = align.run("t148", report=True, log=lambda *_: None)
+    assert r["engine"] == "cuda/fake/large-v3" and len(calls) == 1          # 전사는 1회만(폴백이 재사용)
+    rep = proj.load("t148")
+    assert rep["subtitles"] and all(s["timing_source"] == "whisper" for s in rep["subtitles"])
+    guard = json.loads(paths.KitPaths("t148").report.read_text(encoding="utf-8"))["stages"]["align"]["tts_guard"]
+    assert guard["below"] == 1 and guard["mismatch"] is False and guard["asr"] is True
+    assert "== TTS 대본 일치" in paths.KitPaths("t148").align_report.read_text(encoding="utf-8")
+
+
+def test_gate_systemic_mismatch_raises_and_keeps_subtitles(tmp_path, monkeypatch):
+    kp = make_kit(tmp_path, monkeypatch, T3)
+    qwen_ok(monkeypatch, T3)
+    monkeypatch.setattr(align, "transcribe", lambda *a, **k: heard_for(T3, bad=(0, 1)))
+    with pytest.raises(q.TTSScriptMismatch) as e:
+        align.run("t148", report=True, log=lambda *_: None)
+    assert "2/3씬" in str(e.value) and "studio.cli tts t148" in str(e.value)
+    assert proj.load("t148")["subtitles"] == [{"id": "keep", "start": 0, "end": 1, "text": "그대로"}]
+    guard = json.loads(kp.report.read_text(encoding="utf-8"))["stages"]["align"]["tts_guard"]
+    assert guard["mismatch"] is True and guard["below"] == 2
+
+
+def test_gate_off_switch(tmp_path, monkeypatch):
+    make_kit(tmp_path, monkeypatch, T3)
+    qwen_ok(monkeypatch, T3)
+    monkeypatch.setenv("SHORTS_TTS_GUARD", "off")
+    monkeypatch.setattr(align, "transcribe", lambda *a, **k: pytest.fail("게이트가 꺼져 있으면 ASR 을 안 부른다"))
+    r = align.run("t148", report=True, log=lambda *_: None)
+    assert r["engine"] == "qwen-align/Qwen3-ForcedAligner-0.6B"
+    assert json.loads(paths.KitPaths("t148").report.read_text(encoding="utf-8"))["stages"]["align"]["tts_guard"]["off"]
+
+
+def test_gate_whisper_aligner_records_but_does_not_block(tmp_path, monkeypatch):
+    make_kit(tmp_path, monkeypatch, T3)
+    monkeypatch.setenv("SHORTS_ALIGNER", "whisper")
+    monkeypatch.setattr(align, "transcribe", lambda *a, **k: heard_for(T3, bad=(0, 1)))
+    r = align.run("t148", report=True, log=lambda *_: None)
+    assert r["engine"] == "cuda/fake/large-v3"
+    guard = json.loads(paths.KitPaths("t148").report.read_text(encoding="utf-8"))["stages"]["align"]["tts_guard"]
+    assert guard["below"] == 2 and guard["mismatch"] is False

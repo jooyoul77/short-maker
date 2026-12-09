@@ -30,9 +30,8 @@ API = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateC
 # 무료 티어 실측(2026-12-03): 2.5-flash-preview-tts 는 하루 10회(영상 1편) 한도 -> 3.8-flash 를 먼저 쓴다.
 MODELS = ["gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts", "gemini-3.8-flash-lite-tts"]
 DEFAULT_VOICE = "Kore"
-# 뜨하하 채널 톤: 밝고 자연스러운 한국어 쇼츠 내레이터 (스타일 지시는 읽지 않고 톤으로만 반영된다)
-DEFAULT_STYLE = ("밝고 자연스러운 한국어 쇼츠 내레이터 톤으로, 친구에게 꿀템을 추천하듯 경쾌하고 약간 빠르게, "
-                 "과장된 광고 톤이나 기계적인 억양 없이 말해 주세요")
+# 스타일은 "태그 고르기" 에만 쓴다(#148). 이 문장도 프롬프트에 들어가지 않는다 — 3.x 와 2.5 모두 지시문을 소리 내 읽은 사고가 있었다.
+DEFAULT_STYLE = "밝고 경쾌하게"
 SAMPLE_RATE = 24000
 
 
@@ -147,43 +146,78 @@ def _call(model: str, prompt: str, voice: str, timeout: float = 90) -> bytes:
 
 
 # Phase 23 실측(Whisper 받아쓰기): gemini-3.x TTS 는 자연어 스타일 지시문(한국어·영어 모두)을 그대로 읽어 버리고
-# systemInstruction 도 400 으로 거절한다. 3.x 는 오디오 태그 한 개만 붙이면 대본만 정확히 읽는다.
-# gemini-2.5 TTS 는 "지시문:\n대본" 형식을 톤으로만 반영한다.
+# systemInstruction 도 400 으로 거절한다.
+# #148: 2.5 로 폴백하면 "지시문: 대본" 형식(줄바꿈 포함)의 한국어 지시문이 contents 에 그대로 들어가 읽힐 수 있었다
+#   (bag_sealer_v1 n01 에서 whisper 가 "밝고 친절하게" 를 들었다). 그래서 모든 모델이 같은 `"{tag} {대본}"` 한 가지만 쓴다.
+#   gemini_style 은 STYLE_TAGS 키워드로 tag 를 고르는 데만 쓰고, 문장은 절대 프롬프트에 넣지 않는다.
 DEFAULT_TAG = "[bright and cheerful]"
+CALM_TAG = "[calm and clear]"
+WARM_TAG = "[warm and friendly]"
+STYLE_TAGS: list[tuple[tuple[str, ...], str]] = [
+    (("밝", "경쾌", "신나", "활기", "홈쇼핑", "아나운서"), DEFAULT_TAG),
+    (("차분", "정중", "뉴스", "단호"), CALM_TAG),
+    (("따뜻", "포근"), WARM_TAG),
+]
+_TAG_RE = re.compile(r"^\[[a-z][a-z ]{0,30}\]$")
 
 
 def prompt_mode(model: str) -> str:
-    return "style" if model.startswith("gemini-2.5") else "tag"
+    return "tag"
+
+
+def pick_tag(style: str | None) -> tuple[str, bool]:
+    """gemini_style -> (오디오 태그, 문장을 버렸는가). 표 밖의 문장은 버리고 기본 태그를 쓴다."""
+    st = (style or "").strip()
+    if not st:
+        return DEFAULT_TAG, False
+    if _TAG_RE.match(st):
+        return st, False
+    for keys, tag in STYLE_TAGS:
+        if any(k in st for k in keys):
+            return tag, False
+    return DEFAULT_TAG, True
 
 
 def build_prompt(text: str, style: str | None = None, model: str = "gemini-2.5-flash-preview-tts",
-                 tag: str | None = None) -> str:
-    if prompt_mode(model) == "tag":
-        return f"{(tag or DEFAULT_TAG).strip()} {text.strip()}"
-    return f"{(style or DEFAULT_STYLE).strip()}:\n{text.strip()}"
+                 tag: str | None = None, info: dict | None = None) -> str:
+    """모든 모델 공통: `"{tag} {대본}"`. style 문장은 들어가지 않는다. info 가 있으면 style_dropped 를 남긴다."""
+    t, dropped = (tag.strip(), False) if tag else pick_tag(style)
+    if info is not None:
+        info["style_dropped"] = dropped
+        info["tag"] = t
+    return f"{t} {text.strip()}"
+
+
+# 길이 가드(요청 1건 기준 글자/초). 지시문 낭독은 이 식으로 잡히지 않는다(앞 2초 정도는 비율을 거의 못 바꾼다).
+# 지시문 낭독을 잡는 것은 split_by_words 의 프리앰블 제거와 align_qwen 의 대본 일치 게이트다.
+CPS_MIN, CPS_MAX = 2.3, 8.5
 
 
 def synth(text: str, out_wav: Path, voice: str | None = None, style: str | None = None,
-          tries: int = 2, wait: float = 3.0, model_list: list[str] | None = None) -> str:
-    """text -> out_wav(24kHz mono). 성공한 모델 이름을 돌려준다. 전부 실패하면 GeminiTTSError."""
+          tries: int = 2, wait: float = 3.0, model_list: list[str] | None = None,
+          info: dict | None = None) -> str:
+    """text -> out_wav(24kHz mono). 성공한 모델 이름을 돌려준다. 전부 실패하면 GeminiTTSError.
+    info 가 있으면 model·prompt_mode·prompt_head(앞 40자)·chars·audio_sec·style_dropped 를 채운다(키 원문 없음)."""
     out_wav = Path(out_wav)
     out_wav.parent.mkdir(parents=True, exist_ok=True)
     errors: list[str] = []
+    chars = _weight(text)
     for model in (model_list or models()):
-        prompt = build_prompt(text, style, model)
+        meta: dict = {}
+        prompt = build_prompt(text, style, model, info=meta)
         for k in range(tries):
             try:
                 pcm = _call(model, prompt, voice or DEFAULT_VOICE)
-                # 지시문을 읽어 버린 사고 방지: 한국어 기준 초당 ~2자보다 훨씬 길면 실패로 본다
-                if len(pcm) / (SAMPLE_RATE * 2) > max(4.0, len(text) * 0.35):
-                    raise GeminiTTSError(f"{model}: 음성이 대본보다 지나치게 깁니다(지시문 낭독 의심)")
+                sec = len(pcm) / (SAMPLE_RATE * 2)
                 if len(pcm) < SAMPLE_RATE * 2 * 0.2:      # 0.2초 미만이면 비정상
                     raise GeminiTTSError(f"{model}: 오디오가 너무 짧습니다 ({len(pcm)} bytes)")
-                with wave.open(str(out_wav), "wb") as w:
-                    w.setnchannels(1)
-                    w.setsampwidth(2)
-                    w.setframerate(SAMPLE_RATE)
-                    w.writeframes(pcm)
+                if chars >= 6 and not (CPS_MIN <= chars / sec <= CPS_MAX):
+                    raise GeminiTTSError(f"{model}: 글자/초 {chars / sec:.1f} 가 {CPS_MIN}~{CPS_MAX} 밖입니다"
+                                         f"(대본 {chars}자, 음성 {sec:.1f}초)")
+                write_pcm(out_wav, pcm)
+                if info is not None:
+                    info.update(model=model, prompt_mode=prompt_mode(model), prompt_head=prompt[:40], chars=chars,
+                                audio_sec=round(sec, 2), style_dropped=meta.get("style_dropped", False))
                 return model
             except GeminiQuotaError as e:
                 errors.append(str(e))
@@ -222,7 +256,7 @@ def _weight(text: str) -> int:
 
 def split_pcm(pcm: bytes, texts: list[str], sr: int = SAMPLE_RATE, hop_ms: int = 10,
               window: float = 0.9) -> list[bytes]:
-    """대본 전체를 한 번에 읽은 16bit mono PCM 을 씬 대본(texts) 개수만큼 자른다.
+    """[에너지 방식 — ASR(whisper)을 못 쓸 때만 쓴다. 기본은 split_by_words] 대본 전체를 한 번에 읽은 16bit mono PCM 을 씬 대본(texts) 개수만큼 자른다.
 
     1) 말소리 구간(처음~끝 유성음) 길이를 씬 글자 수 비율로 나눠 경계 예상 위치(target)를 잡고
     2) target ±window 초(단, 이웃 경계 예상 위치와의 가운데를 넘지 않음) 안에서 조용한 구간을 찾는다.
@@ -234,6 +268,14 @@ def split_pcm(pcm: bytes, texts: list[str], sr: int = SAMPLE_RATE, hop_ms: int =
     n = len(texts)
     if n <= 1:
         return [pcm]
+    a, bounds = _energy_bounds(pcm, texts, sr, hop_ms, window)
+    return [a[bounds[i]:bounds[i + 1]].tobytes() for i in range(n)]
+
+
+def _energy_bounds(pcm: bytes, texts: list[str], sr: int = SAMPLE_RATE, hop_ms: int = 10, window: float = 0.9):
+    """(샘플 배열, 경계 샘플 인덱스 [0, c1, …, 끝]) — split_pcm 의 본체."""
+    from array import array
+    n = len(texts)
     a = array("h")
     a.frombytes(pcm[: len(pcm) // 2 * 2])
     hop = max(1, sr * hop_ms // 1000)
@@ -282,22 +324,242 @@ def split_pcm(pcm: bytes, texts: list[str], sr: int = SAMPLE_RATE, hop_ms: int =
                 return sum(eng[max(0, x - 1):x + 2])
             best = min(range(lo, max(lo + 1, hi)), key=lambda x: (sm(x), abs(x - target)))
         cuts.append(best)
-    bounds = [0] + [c * hop for c in cuts] + [len(a)]
-    return [a[bounds[i]:bounds[i + 1]].tobytes() for i in range(n)]
+    return a, [0] + [c * hop for c in cuts] + [len(a)]
+
+
+# --------------------------------------------------------------------- #148: ASR 기반 씬 분할
+ASR_MAP_MIN = 0.60          # 매핑된 토큰이 이보다 적으면 에너지 방식으로 되돌린다
+PREAMBLE_MIN_SEC = 0.30
+PREAMBLE_OVERLAP_MAX = 0.30
+_MAX_SKIP = 2               # align_qwen.MAX_SKIP 과 같은 값 (이 모듈은 표준 라이브러리만 쓴다)
+_FIRST_SKIP = 10            # 첫 토큰만은 앞머리 낭독(프리앰블) 때문에 더 멀리서 찾는다
+
+
+def _norm(s: str) -> str:
+    return re.sub(r"[^0-9a-z가-힣]", "", str(s).lower())
+
+
+def _related(token: str, unit: str) -> bool:
+    """align_qwen._related 와 같은 규칙(접두 2자 일치/포함)."""
+    return token[:2] == unit[:2] or unit in token or token in unit
+
+
+def _map_tokens(tokens: list[str], heard: list[str]) -> list[int | None]:
+    """대본 토큰 -> heard 단어 인덱스(순서 보존, heard 쪽 skip 최대 2. 아직 매핑이 없을 때는 앞머리 낭독을 위해 더 멀리)."""
+    out: list[int | None] = []
+    j = 0
+    mapped = False
+    for tok in tokens:
+        nt = _norm(tok)
+        if not nt:
+            out.append(None)
+            continue
+        limit = _MAX_SKIP if mapped else _FIRST_SKIP
+        hit = None
+        k, skipped = j, 0
+        while k < len(heard) and skipped <= limit:
+            nu = _norm(heard[k])
+            if nu and (_related(nt, nu) and (skipped <= _MAX_SKIP or len(nt) >= 2)):
+                hit = k
+                break
+            if nu:
+                skipped += 1
+            k += 1
+        if hit is None:
+            out.append(None)
+        else:
+            out.append(hit)
+            j = hit + 1
+            mapped = True
+    return out
+
+
+SNAP_RADIUS = 0.30          # ASR 가운데 경계를 조용한 구간으로 당겨 올 최대 거리(초)
+
+
+def _snapper(a, sr: int, hop_ms: int = 10):
+    """whisper 단어 시각은 쉼 근처에서 0.1~1초 어긋난다(실측: 단어 끝이 쉼을 먹거나 첫 단어 시작이 쉼 앞으로 당겨진다).
+    그래서 ASR 로는 '어느 쉼인가'(= 이전 씬 마지막 단어 시작 ~ 다음 씬 첫 단어 끝)만 정하고, 정확한 위치는 그 안에서
+    가장 긴 조용한 구간 가운데로 잡는다. 쉼이 없으면 ASR 가운데 ±SNAP_RADIUS, 그래도 없으면 ASR 가운데 그대로."""
+    hop = max(1, sr * hop_ms // 1000)
+    nf = len(a) // hop
+    eng = [sum(abs(x) for x in a[i * hop:(i + 1) * hop]) / hop for i in range(nf)]
+    peak = sorted(eng)[int(nf * 0.95)] if eng else 1.0
+    thr = max((peak or 1.0) * 0.06, 60.0)
+    sec = hop_ms / 1000
+
+    def runs(lo_t: float, hi_t: float, min_run: float):
+        lo, hi = max(0, int(lo_t / sec)), min(nf, int(hi_t / sec) + 1)
+        out, j = [], lo
+        while j < hi:
+            if eng[j] <= thr:
+                k = j
+                while k < hi and eng[k] <= thr:
+                    k += 1
+                if (k - j) * sec >= min_run:
+                    out.append(((k - j) * sec, (j + k) // 2 * sec))
+                j = k
+            else:
+                j += 1
+        return out
+
+    def snap(center: float, radius: float = SNAP_RADIUS, lo: float | None = None, hi: float | None = None,
+             min_run: float = 0.06) -> float:
+        """lo~hi(없으면 center±radius) 안에서 가장 긴 조용한 구간의 가운데. 없으면 center."""
+        a_, b_ = (center - radius, center + radius) if lo is None or hi is None else (min(lo, hi), max(lo, hi))
+        best = None
+        for ln, mid in runs(a_, b_, min_run):
+            score = min(ln, 0.6) - 0.1 * abs(mid - center)
+            if best is None or score > best[0]:
+                best = (score, mid)
+        return best[1] if best else center
+
+    return snap
+
+
+def split_by_words(pcm: bytes, texts: list[str], words: list[dict], sr: int = SAMPLE_RATE) -> tuple[list[bytes], dict]:
+    """전체 오디오(pcm)를 단어 시각(words=[{"w","start","end"}])로 씬(texts) 경계에서 자른다. whisper 호출 없음.
+
+    경계 = 씬 i 의 마지막 매핑 단어 end 와 씬 i+1 의 첫 매핑 단어 start 의 가운데.
+    프리앰블(대본 앞에 낭독된 지시문)은 잘라낸다. 매핑이 60% 미만이면 에너지 방식(split_pcm)으로 되돌린다(예외 없음).
+    반환 (parts, info) — info: source·preamble_sec·mapped·fallback_bounds·suspect·bounds."""
+    from array import array
+    n = len(texts)
+    a = array("h")
+    a.frombytes(pcm[: len(pcm) // 2 * 2])
+    total = len(a)
+    dur = total / sr
+
+    def energy(why: str, mapped: str = "0/0") -> tuple[list[bytes], dict]:
+        parts = split_pcm(pcm, texts, sr)
+        return parts, {"source": "energy", "preamble_sec": 0.0, "mapped": mapped, "fallback_bounds": [],
+                       "suspect": [], "bounds": [], "why": why}
+
+    if n <= 1:
+        return [pcm], {"source": "energy", "preamble_sec": 0.0, "mapped": "0/0", "fallback_bounds": [],
+                       "suspect": [], "bounds": [], "why": "씬 1개"}
+    toks: list[str] = []
+    owner: list[int] = []
+    for i, t in enumerate(texts):
+        for w in t.split():
+            if _norm(w):
+                toks.append(w)
+                owner.append(i)
+    heard = [str(w.get("w", "")) for w in words or []]
+    if not toks or not heard:
+        return energy("ASR 단어 없음")
+    idx = _map_tokens(toks, heard)
+    got = sum(1 for x in idx if x is not None)
+    mapped_s = f"{got}/{len(toks)}"
+    if got / len(toks) < ASR_MAP_MIN:
+        return energy(f"매핑률 {got / len(toks):.0%} < {ASR_MAP_MIN:.0%}", mapped_s)
+    first = [None] * n      # 씬별 첫·마지막 매핑 단어 인덱스
+    last = [None] * n
+    for tok_i, wi in enumerate(idx):
+        if wi is None:
+            continue
+        o = owner[tok_i]
+        first[o] = wi if first[o] is None else min(first[o], wi)
+        last[o] = wi if last[o] is None else max(last[o], wi)
+
+    snap = _snapper(a, sr)
+    # 프리앰블: 첫 매핑 단어 앞에 대본과 상관없는 단어가 있으면 지시문 낭독으로 본다
+    pre_sec = 0.0
+    firsts = [f for f in first if f is not None]
+    if firsts:
+        f0 = min(firsts)
+        t0 = float(words[f0]["start"])
+        before = [h for h in heard[:f0] if _norm(h)]
+        if t0 >= PREAMBLE_MIN_SEC and before:
+            head = [t for t in toks[:8]]
+            rel = sum(1 for h in before if any(_related(_norm(t), _norm(h)) for t in head if _norm(t)))
+            if rel / len(before) < PREAMBLE_OVERLAP_MAX:
+                pre_sec = round(max(0.0, min(snap(t0 - 0.08, 0.2), t0)), 3)
+
+    fb_bounds: list[int] = []
+    ebounds = None
+    cuts: list[float] = []
+    for i in range(n - 1):
+        e_prev = next((float(words[last[k]]["end"]) for k in range(i, -1, -1) if last[k] is not None
+                       and (k == i)), None)
+        s_next = next((float(words[first[k]]["start"]) for k in range(i + 1, i + 2) if first[k] is not None), None)
+        if e_prev is None or s_next is None:
+            if ebounds is None:
+                try:
+                    ebounds = _energy_bounds(pcm, texts, sr)[1]
+                except GeminiTTSError:
+                    ebounds = [round(dur * k / n * sr) for k in range(n + 1)]
+            cuts.append(ebounds[i + 1] / sr)
+            fb_bounds.append(i)
+        else:
+            mid = (e_prev + s_next) / 2 if s_next >= e_prev else s_next
+            ls = float(words[last[i]]["start"])
+            fe = float(words[first[i + 1]]["end"])
+            c = snap(mid, lo=ls, hi=fe, min_run=0.08)
+            cuts.append(c if c != mid else snap(mid))
+    # 단조 보정 + 범위
+    lo = pre_sec
+    sample_cuts: list[int] = []
+    for c in cuts:
+        c = min(max(c, lo + 0.05), dur - 0.05)
+        sample_cuts.append(int(round(c * sr)))
+        lo = c
+    bounds = [int(round(pre_sec * sr))] + sample_cuts + [total]
+    parts = [a[bounds[i]:bounds[i + 1]].tobytes() for i in range(n)]
+    # 씬별 글자/초 점검 (고치지 않고 보고만)
+    rates = []
+    for i, p in enumerate(parts):
+        sec = len(p) / 2 / sr
+        rates.append(_weight(texts[i]) / sec if sec > 0 else 0.0)
+    med = sorted(rates)[len(rates) // 2] or 1.0
+    suspect = [(i, round(r / med, 2)) for i, r in enumerate(rates) if not (0.45 <= r / med <= 2.2)]
+    return parts, {"source": "asr", "preamble_sec": pre_sec, "mapped": mapped_s, "fallback_bounds": fb_bounds,
+                   "suspect": suspect, "bounds": [round(b / sr, 3) for b in bounds]}
+
+
+def _asr_words(pcm: bytes, sr: int = SAMPLE_RATE) -> list[dict] | None:
+    """전체 오디오의 단어 시각 (studio.pipeline.align.transcribe, 지연 import). 못 쓰면 None -> 에너지 방식."""
+    import tempfile
+    try:
+        from studio.pipeline import align
+        with tempfile.TemporaryDirectory() as td:
+            f = Path(td) / "all.wav"
+            write_pcm(f, pcm, sr)
+            ws, _eng = align.transcribe(str(f), os.environ.get("SHORTS_TTS_ASR_MODEL", "large-v3"), log=lambda *_: None)
+        return [{"w": w, "start": float(s), "end": float(e)} for w, s, e in ws]
+    except Exception as e:  # faster-whisper 미설치·모델 없음·ffmpeg 실패
+        print(f"  [tts] ASR 분할 불가 -> 에너지 방식: {type(e).__name__}: {str(e)[:100]}")
+        return None
 
 
 def synth_script(texts: list[str], voice: str | None = None, style: str | None = None,
-                 model: str | None = None, tries: int = 2) -> tuple[list[bytes], str]:
-    """씬 대본 목록 -> (씬별 PCM 목록, 모델). 요청은 모델당 1회 (Phase 24).
-    대본은 줄바꿈으로 이어 붙여 씬 사이에 자연스러운 쉼이 생기게 한다."""
+                 model: str | None = None, tries: int = 2, cut: str = "asr",
+                 asr=None) -> tuple[list[bytes], str, dict]:
+    """씬 대본 목록 -> (씬별 PCM 목록, 모델, info). 요청은 모델당 1회 (Phase 24).
+    빈 대본 씬은 호출 전에 걸러낸다(info["kept"] = 남은 씬의 원래 인덱스). 대본은 줄바꿈으로 이어 붙인다.
+    cut="asr"(기본)은 whisper 단어 시각으로, "energy" 는 조용한 구간으로 자른다. asr 는 테스트용 (pcm)->단어목록 함수."""
     import tempfile
-    full = "\n".join(t.strip() for t in texts if t.strip())
+    kept = [i for i, t in enumerate(texts) if t and t.strip()]
+    if not kept:
+        raise GeminiTTSError("합성할 대본이 없습니다(모든 씬이 빈 문자열)")
+    clean = [texts[i].strip() for i in kept]
+    full = "\n".join(clean)
+    sinfo: dict = {}
     with tempfile.TemporaryDirectory() as td:
         f = Path(td) / "all.wav"
-        used = synth(full, f, voice=voice, style=style, tries=tries, model_list=[model] if model else None)
+        used = synth(full, f, voice=voice, style=style, tries=tries, model_list=[model] if model else None, info=sinfo)
         pcm = read_pcm(f)
-    parts = split_pcm(pcm, texts)
+    words = None
+    if cut == "asr":
+        words = (asr or _asr_words)(pcm)
+    if words:
+        parts, info = split_by_words(pcm, clean, words)
+    else:
+        parts = split_pcm(pcm, clean)
+        info = {"source": "energy", "preamble_sec": 0.0, "mapped": "0/0", "fallback_bounds": [], "suspect": [],
+                "bounds": [], "why": "ASR 없음" if cut == "asr" else "cut=energy"}
     short = [i for i, p in enumerate(parts) if len(p) < SAMPLE_RATE * 2 * 0.2]
     if short:
         raise GeminiTTSError(f"{used}: 씬 나누기 실패(0.2초 미만 조각 {len(short)}개)")
-    return parts, used
+    info.update(kept=kept, synth=sinfo)
+    return parts, used, info
