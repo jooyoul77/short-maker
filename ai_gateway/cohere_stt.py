@@ -60,7 +60,7 @@ def transcribe(items: list[tuple[str, Path]], model: str = "nano", language: str
         res["exit_code"] = p.returncode
         if p.returncode != 0:
             res["ok"] = False
-            res.setdefault("error", tail)
+            res.setdefault("error", "; ".join(res.get("errors") or []) or tail)
         return res
     except subprocess.TimeoutExpired:
         return {"ok": False, "error": f"시간초과 {timeout}s", "items": []}
