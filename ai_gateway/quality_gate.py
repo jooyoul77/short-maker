@@ -720,6 +720,10 @@ def _fmt_num(v: float, unit: str = "") -> str:
 CUT_SIM_MIN = 0.75            # 컷(문장) 자모 유사도 하한
 WORD_SIM_MIN = 0.65           # 3음절 이상 단어의 자모 유사도 하한
 SYNC_START_MAX = 1.0          # 자막 등장 ↔ 말 시작 허용 차이(초)
+ONSET_GAP_MIN = 0.15          # 말 시작으로 인정하려면 앞에 이만큼의 무음이 있어야 한다(초)
+ONSET_LIFT_DB = 8.0           # 바닥(10%)과 말소리(90%) 차이가 이보다 작으면 판정 불가
+FIRST_WORD_MAX_SEC = 1.0      # 이보다 긴 '첫 단어'는 앞 무음을 흡수했을 수 있다(보정 트리거, 판정 임계값 아님)
+FIRST_WORD_MIN_PROB = 0.3     # 첫 단어 확률이 이보다 낮아도 같은 트리거
 SYNC_END_LATE_MAX = 1.0       # 자막이 사라진 뒤에도 말이 이어지는 허용 시간
 SYNC_END_EARLY_MAX = 2.0      # 말이 끝난 뒤에도 자막이 남는 허용 시간
 MAX_RETRIES = 2
@@ -860,6 +864,49 @@ def _silent_before(media, a: float, b: float, speech_from: float | None = None,
         return None
 
 
+def _speech_onset(media, a: float, b: float, sub_start: float, hop_sec: float = 0.01) -> dict | None:
+    """[a, b)에서 '앞 무음 → 말소리'로 올라서는 마지막 지점을 찾는다 (#152).
+    완성 영상은 BGM 때문에 #134의 -40 dBFS/20 dB 판정이 안 먹으므로, 창 안의 바닥(10퍼센타일)과
+    말소리(90퍼센타일) 차이를 기준으로 삼는다. 그 지점 뒤가 실제로 말소리로 이어지지 않으면
+    (진짜로 늦은 자막) None — 판정을 통과시키지 않는다."""
+    try:
+        import numpy as np
+        from studio.pipeline.audio_kit import SR, frame_rms, read_wav
+        x = read_wav(Path(media))
+        seg = x[max(0, round(a * SR)):max(0, round(b * SR))]
+        hop = round(hop_sec * SR)
+        if len(seg) < hop * 30:
+            return None
+        rms = frame_rms(seg, hop)
+        lv = 20.0 * np.log10(np.maximum(rms, 1e-9))
+        floor, peak = float(np.percentile(lv, 10)), float(np.percentile(lv, 90))
+        if peak - floor < ONSET_LIFT_DB:
+            return None
+        thr = floor + max(6.0, (peak - floor) * 0.35)
+        loud = lv >= thr
+        need = max(2, int(round(ONSET_GAP_MIN / hop_sec)))
+        cand, gap_frames, run = None, 0, 0
+        for j, on in enumerate(loud):
+            if on:
+                if run >= need and (a + j * hop_sec) <= sub_start + 0.1:
+                    cand, gap_frames = j, run
+                run = 0
+            else:
+                run += 1
+        if cand is None:
+            return None
+        tail = loud[cand:cand + need]
+        after = loud[cand + need:cand + need * 4]
+        if tail.size < need or tail.mean() < 0.8:     # 무음이 끝나면 곧 말소리여야 한다
+            return None
+        if after.size and after.mean() < 0.5:         # 그 뒤로 말이 이어져야 한다(늦은 자막과 구분)
+            return None
+        return {"onset": round(a + cand * hop_sec, 3), "gap_sec": round(gap_frames * hop_sec, 2),
+                "floor_db": round(floor, 1), "peak_db": round(peak, 1), "threshold_db": round(thr, 1)}
+    except Exception:        # noqa: BLE001 — 판정 불가면 보정하지 않는다
+        return None
+
+
 def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = None,
                stats: list[dict] | None = None, media=None) -> list[dict]:
     """컷마다 ① 숫자(대본·자막·STT) ② 뭉개짐·오발음 ③ 자막-음성 타이밍 검사 → 문제 컷 목록.
@@ -939,11 +986,23 @@ def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = No
             times = times[1:]
         v0, v1 = (times[0]["start"], times[-1]["end"]) if times else (None, None)
         s0, s1 = (subs[i][0]["start"], subs[i][-1]["end"]) if subs[i] else (None, None)
-        raw_v0 = None
+        raw_v0, onset = None, None
         if (media is not None and v0 is not None and s0 is not None and s0 - v0 > SYNC_START_MAX
                 and _silent_before(media, v0, s0, s0, v1) is True):
             raw_v0, v0 = v0, s0
-        adjusted = {} if raw_v0 is None else {"voice_start_raw": raw_v0, "voice_start": v0}
+        elif media is not None and v0 is not None and s0 is not None and times:
+            first = times[0]
+            dur0 = float(first.get("end") or 0) - float(first.get("start") or 0)
+            low_prob = first.get("prob") is not None and float(first["prob"]) < FIRST_WORD_MIN_PROB
+            if (dur0 > FIRST_WORD_MAX_SEC or low_prob) and s0 - v0 >= 0.3:
+                found = _speech_onset(media, v0, s0 + 0.6, s0)
+                if found and found["onset"] - v0 >= 0.3 and abs(s0 - found["onset"]) <= SYNC_START_MAX:
+                    raw_v0, v0, onset = v0, found["onset"], found
+        adjusted = {}
+        if raw_v0 is not None:
+            adjusted = {"voice_start_raw": raw_v0, "voice_start": v0}
+            if onset is not None:
+                adjusted["onset_adjust"] = onset
         if subtitles and times and canon[i]:
             if s0 is None:
                 reasons.append({"type": "timing", "detail": "이 문장의 자막이 없음"})
