@@ -13,6 +13,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import wave
+from array import array
 from pathlib import Path
 
 from ai_gateway.tts_numbers import int_to_ko
@@ -180,9 +182,68 @@ def spans_from_tokens(chunk_ranges: list[tuple[int, int]], token_spans: list, sc
     return out
 
 
+# --------------------------------------------------------------------- 음성 구간 (#147)
+def speech_window(wav, ratio: float = 0.05, min_voiced: float = 0.03) -> tuple[float, float, float]:
+    """(speech_start, speech_end, wav_sec). 20ms 창·10ms 이동 평균 절대진폭, 임계 = 99퍼센타일*ratio.
+    임계 이상이 min_voiced 연속인 첫·마지막 지점. 읽기 실패·전부 무음이면 (0, wav_sec, wav_sec)."""
+    wav_sec = 0.0
+    try:
+        with wave.open(str(wav), "rb") as w:
+            rate, ch, width, n = w.getframerate(), w.getnchannels(), w.getsampwidth(), w.getnframes()
+            raw = w.readframes(n)
+        wav_sec = n / rate if rate else 0.0
+        if width != 2 or not rate or n == 0:
+            return 0.0, wav_sec, wav_sec
+        a = array("h")
+        a.frombytes(raw[: len(raw) - len(raw) % 2])
+        if sys.byteorder == "big":
+            a.byteswap()
+        win, hop = max(1, int(rate * 0.02)), max(1, int(rate * 0.01))
+        amp = []
+        for st in range(0, max(1, n - win + 1), hop):
+            seg = a[st * ch:(st + win) * ch]
+            amp.append(sum(abs(x) for x in seg) / max(1, len(seg)))
+        if not amp:
+            return 0.0, wav_sec, wav_sec
+        peak = sorted(amp)[min(len(amp) - 1, int(len(amp) * 0.99))]
+        if peak <= 0:
+            return 0.0, wav_sec, wav_sec
+        thr = peak * ratio
+        need = max(1, round(min_voiced / 0.01))
+        first = last = None
+        run_n = 0
+        for i, v in enumerate(amp):
+            if v >= thr:
+                run_n += 1
+                if run_n >= need:
+                    if first is None:
+                        first = i - need + 1
+                    last = i
+            else:
+                run_n = 0
+        if first is None:
+            return 0.0, wav_sec, wav_sec
+        s0 = first * hop / rate
+        e0 = min(wav_sec, last * hop / rate + 0.02)
+        return round(s0, 3), round(e0, 3), round(wav_sec, 3)
+    except Exception:
+        return 0.0, wav_sec, wav_sec
+
+
 # --------------------------------------------------------------------- 검증
+def clustered(units: list[dict]) -> bool:
+    """qwen-asr fix_timestamp 가 이상치를 한 시각에 몰아넣은 흔적: 0.02초 미만 unit 3개↑ 또는 같은 시작 3개↑."""
+    if sum(1 for u in units if u["end"] - u["start"] < 0.02) >= 3:
+        return True
+    cnt: dict[int, int] = {}
+    for u in units:
+        k = round(u["start"] / 0.02)
+        cnt[k] = cnt.get(k, 0) + 1
+    return any(c >= 3 for c in cnt.values())
+
+
 def validate(items: list[dict]) -> list[str]:
-    """항목: {id, wav_sec, tokens(개수), token_miss, units}. 빈 리스트면 통과."""
+    """항목: {id, wav_sec, tokens(개수), token_miss, units, [speech_start, speech_end]}. 빈 리스트면 통과."""
     bad: list[str] = []
     for it in items:
         iid, wav, units = it["id"], float(it["wav_sec"]), it.get("units") or []
@@ -194,12 +255,23 @@ def validate(items: list[dict]) -> list[str]:
         limit = max(1, math.ceil(0.10 * it["tokens"]))
         if it["token_miss"] > limit:
             bad.append(f"{iid}: 토큰 불일치 과다({it['token_miss']} > {limit})")
-        if units[0]["start"] > 0.35:
-            bad.append(f"{iid}: 시작이 늦음({units[0]['start']:.2f} > 0.35)")
-        if units[-1]["end"] < 0.85 * wav:
-            bad.append(f"{iid}: 끝이 늦음({units[-1]['end']:.2f} < 0.85×{wav:.2f})")
+        ss, se = it.get("speech_start"), it.get("speech_end")
+        has_speech = ss is not None and se is not None
+        first, last = float(units[0]["start"]), float(units[-1]["end"])
+        if first - (ss if has_speech else 0.0) > 0.35:
+            bad.append(f"{iid}: 시작이 늦음({first:.2f} > {(ss if has_speech else 0.0):.2f}+0.35)")
+        if has_speech:
+            tol = max(0.30, 0.15 * (se - ss))
+            if last < se - tol:
+                bad.append(f"{iid}: 끝이 늦음({last:.2f} < 음성끝 {se:.2f}-{tol:.2f})")
+            if last > se + 1.0:
+                bad.append(f"{iid}: 끝이 음성 밖({last:.2f} > {se:.2f}+1.0)")
+        elif last < 0.85 * wav:
+            bad.append(f"{iid}: 끝이 늦음({last:.2f} < 0.85×{wav:.2f})")
         if any(b["start"] < a["start"] - 0.05 for a, b in zip(units, units[1:])):
             bad.append(f"{iid}: 시각이 거꾸로 감")
+        if clustered(units):
+            bad.append(f"{iid}: 시각 뭉침")
     return bad
 
 

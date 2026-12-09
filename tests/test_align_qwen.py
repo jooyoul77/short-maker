@@ -173,5 +173,120 @@ def test_run_rejected_scene_falls_back(kit, monkeypatch):
     monkeypatch.setattr(q, "run", bad_run)
     monkeypatch.setattr(align, "transcribe", fake_whisper)
     r = align.run("t146", report=True, log=lambda *_: None)
-    assert len(calls) == 2 and r["engine"] == "cuda/fake/large-v3"
+    assert len(calls) == 3 and r["engine"] == "cuda/fake/large-v3"
     assert "끝이 늦음" in kit.align_report.read_text(encoding="utf-8")
+
+
+# ---------------------------------------------------------------- #147
+import math
+import struct
+import wave
+
+
+def write_wav(path, parts, rate=48000, ch=2):
+    """parts: [(초, 진폭)] — 진폭 0 이면 무음, 아니면 440Hz 사인."""
+    frames = bytearray()
+    for sec, amp in parts:
+        for i in range(int(rate * sec)):
+            v = int(amp * math.sin(2 * math.pi * 440 * i / rate)) if amp else 0
+            frames += struct.pack("<h", v) * ch
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(ch)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(bytes(frames))
+
+
+def test_speech_window_trims_silence(tmp_path):
+    f = tmp_path / "a.wav"
+    write_wav(f, [(0.30, 0), (1.00, 12000), (0.50, 0)])
+    ss, se, sec = q.speech_window(f)
+    assert abs(ss - 0.30) <= 0.05 and abs(se - 1.30) <= 0.05 and abs(sec - 1.80) <= 0.02
+
+
+def test_speech_window_silent_or_broken(tmp_path):
+    f = tmp_path / "s.wav"
+    write_wav(f, [(1.0, 0)])
+    ss, se, sec = q.speech_window(f)
+    assert ss == 0.0 and se == sec and abs(sec - 1.0) <= 0.02
+    assert q.speech_window(tmp_path / "없음.wav")[0] == 0.0
+
+
+N01 = units(("먹다", 0.0, 0.3), ("남은", 0.3, 0.6), ("과자", 0.6, 0.85), ("봉지", 0.85, 1.08))
+
+
+def test_validate_uses_speech_window():
+    ok = {"id": "n01", "wav_sec": 1.46, "tokens": 4, "token_miss": 0, "units": N01}
+    assert "끝이 늦음" in q.validate([ok])[0]                      # speech 없이는 0.85×1.46=1.241 에 걸림
+    assert q.validate([dict(ok, speech_start=0.0, speech_end=1.10)]) == []
+    short = units(("먹다", 0.0, 0.2), ("남은", 0.2, 0.4), ("과자", 0.4, 0.5), ("봉지", 0.5, 0.60))
+    assert "끝이 늦음" in q.validate([dict(ok, units=short, speech_start=0.0, speech_end=1.10)])[0]
+    far = units(("먹다", 0.0, 0.5), ("남은", 0.5, 1.0), ("과자", 1.0, 1.6), ("봉지", 1.6, 2.4))
+    assert "음성 밖" in q.validate([dict(ok, units=far, speech_start=0.0, speech_end=1.10)])[0]
+
+
+def test_validate_start_relative_to_speech():
+    late = units(("이", 2.16, 2.32), ("미니", 2.32, 2.6), ("실링기는", 2.6, 3.4))
+    it = {"id": "n03", "wav_sec": 3.55, "tokens": 3, "token_miss": 0, "units": late, "speech_start": 0.01, "speech_end": 3.46}
+    assert "시작이 늦음" in q.validate([it])[0]
+    early = units(("이", 0.05, 0.3), ("미니", 0.3, 1.6), ("실링기는", 1.6, 3.4))
+    assert q.validate([dict(it, units=early)]) == []
+
+
+def test_validate_clustered():
+    cl = units(("가", 0.0, 1.0), ("나", 1.0, 1.0), ("다", 1.0, 1.0), ("라", 1.0, 1.0))
+    it = {"id": "n05", "wav_sec": 1.0, "tokens": 4, "token_miss": 0, "units": cl}
+    assert "시각 뭉침" in "".join(q.validate([it]))
+
+
+def test_run_marks_timing_source_qwen(kit, monkeypatch):
+    monkeypatch.setattr(q, "available", lambda root=None: (True, ""))
+    monkeypatch.setattr(q, "run", lambda root, items, **k: {
+        "ok": True, "errors": [], "items": [{"id": "n01", "wav_sec": 2.81, "units": SAMPLE_UNITS}]})
+    monkeypatch.setattr(align, "transcribe", lambda *a, **k: pytest.fail("whisper 를 부르면 안 됨"))
+    align.run("t146", report=True, log=lambda *_: None)
+    p = proj.load("t146")
+    assert p["subtitles"] and all(s["timing_source"] == "qwen" for s in p["subtitles"])
+    assert not [e for e in proj.validate(p)[0] if "timing_source" in e or "subtitles" in e]
+    rep = kit.align_report.read_text(encoding="utf-8")
+    assert "schema 허용값에" not in rep and "== 음성 구간 ==" in rep
+
+
+def _ladder_run(kit, monkeypatch, fix_units):
+    """단계 0 은 어긋난 units, 이후 단계(V1)는 fix_units 를 돌려주는 가짜 정렬기."""
+    monkeypatch.setattr(q, "available", lambda root=None: (True, ""))
+    bad = units(("오", 5.0, 5.2), ("막은", 5.2, 5.5), ("마감", 5.5, 5.9), ("가지입니다", 5.9, 6.0))
+    calls = []
+
+    def fake(root, items, **k):
+        calls.append([i["text"] for i in items])
+        return {"ok": True, "errors": [], "items": [{"id": "n01", "wav_sec": 2.81,
+                                                      "units": bad if len(calls) == 1 else fix_units}]}
+
+    monkeypatch.setattr(q, "run", fake)
+    monkeypatch.setattr(align, "transcribe", fake_whisper)
+    return calls
+
+
+def test_ladder_adopts_v1(kit, monkeypatch):
+    # 음성 창: 0.00~2.74 (진짜 wav 로)
+    write_wav(kit.narration_scene_wav("n01"), [(2.74, 12000), (0.07, 0)])
+    calls = _ladder_run(kit, monkeypatch, SAMPLE_UNITS)
+    r = align.run("t146", report=True, log=lambda *_: None)
+    assert r["engine"] == "qwen-align/Qwen3-ForcedAligner-0.6B" and len(calls) == 2
+    assert "n01: V1" in kit.align_report.read_text(encoding="utf-8")
+    assert "." not in calls[1][0]                                    # 문장부호 제거형으로 재정렬
+
+
+def test_ladder_rejects_anchor_miss(kit, monkeypatch):
+    write_wav(kit.narration_scene_wav("n01"), [(0.50, 0), (2.30, 12000), (0.05, 0)])   # 음성 0.50~2.80
+    calls = _ladder_run(kit, monkeypatch, SAMPLE_UNITS)                                # 첫 unit 0.00 < 0.50-… 이라도 시작은 통과, 끝 2.72 는 통과
+    # SAMPLE_UNITS 의 첫 unit(0.00)은 음성 시작(0.50)보다 이르므로 앵커(≤0.65) 통과 → 채택
+    align.run("t146", report=True, log=lambda *_: None)
+    assert len(calls) == 2
+    # 끝이 음성 끝(2.80)-0.15 보다 이른 결과는 채택하지 않고 다음 단계·폴백으로 간다
+    calls2 = _ladder_run(kit, monkeypatch, units(*[(w, a, b) for w, a, b in [
+        ("오", 0.5, 0.7), ("막은", 0.7, 1.1), ("마감", 1.1, 1.5), ("전에", 1.5, 1.8), ("끝낼", 1.8, 2.0),
+        ("일", 2.0, 2.1), ("세", 2.1, 2.2), ("가지입니다", 2.2, 2.55)]]))
+    r = align.run("t146", report=True, log=lambda *_: None)
+    assert len(calls2) == 3 and r["engine"] == "cuda/fake/large-v3"

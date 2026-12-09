@@ -263,30 +263,68 @@ def distribute(chunks: list[str], win_start: float, win_end: float, word_starts:
 
 
 # --------------------------------------------------------------------- Qwen3 강제정렬 (#146)
-def _qwen_pass(items: list[dict]) -> tuple[dict, list[str], set]:
-    """정렬 1회 -> ({id: (토큰, 스팬, unit 수)}, 거부 사유, 거부된 id). 실행 자체가 실패하면 예외."""
-    res = align_qwen.run(ROOT, items)
+ANCHOR = 0.15      # 변형(V1·사전형·V3)으로 통과한 씬은 첫·끝 unit 이 음성 가장자리 0.15초 안이어야 한다
+
+
+def _plain(text: str) -> str:
+    """V1: 문장부호 제거형."""
+    return " ".join(re.sub(r"[,.?!~…\"'()\[\]]", " ", align_qwen.spoken_form(text)).split())
+
+
+def _cut_silence(wav: str, ss: float, se: float, wsec: float, iid: str) -> tuple[str, float] | None:
+    """V3: 앞뒤 무음을 잘라낸 임시 wav. (경로, 시작 오프셋). 실패하면 None."""
+    from studio.pipeline import ffmpeg as ff
+    st, en = max(0.0, ss - 0.05), min(wsec, se + 0.05)
+    if en - st < 0.2:
+        return None
+    out_dir = ROOT / "work" / "qwen146" / "cut"
+    try:
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out = out_dir / f"{iid}_{os.getpid()}.wav"
+        ff.run_ffmpeg(["-ss", f"{st:.3f}", "-t", f"{en - st:.3f}", "-i", wav, str(out)], cwd=ROOT)
+        return str(out), st
+    except Exception:
+        return None
+
+
+def _qwen_pass(items: list[dict], anchor: bool = False) -> tuple[dict, list[str], set, dict]:
+    """정렬 1회 -> ({id: (토큰, 스팬, unit 수)}, 거부 사유, 거부된 id, {id: 사유}). 실행 자체가 실패하면 예외.
+    item: id·wav·text (+ speech=(시작, 끝, 길이) 원본 음성 창, offset=잘라낸 wav 의 시작 오프셋)."""
+    req = [{k: v for k, v in it.items() if k in ("id", "wav", "text")} for it in items]
+    res = align_qwen.run(ROOT, req)
     if not res.get("ok"):
         raise RuntimeError(res.get("error") or "정렬기 실패")
     got = {x["id"]: x for x in res.get("items") or []}
     errors = {x["id"]: x["error"] for x in res.get("errors") or []}
-    good, reasons, bad = {}, [], set()
+    good, reasons, bad, why_by = {}, [], set(), {}
     for it in items:
         iid = it["id"]
         r = got.get(iid)
         if r is None:
             why = [f"{iid}: {errors.get(iid, '결과 없음')}"]
         else:
+            off = float(it.get("offset") or 0.0)
+            units = [dict(u, start=round(u["start"] + off, 3), end=round(u["end"] + off, 3)) for u in r["units"]]
             tokens = it["text"].split()
-            spans, miss = align_qwen.merge_units(tokens, r["units"])
-            why = align_qwen.validate([{"id": iid, "wav_sec": r["wav_sec"], "tokens": len(tokens),
-                                        "token_miss": miss, "units": r["units"]}])
+            spans, miss = align_qwen.merge_units(tokens, units)
+            sp = it.get("speech")
+            row = {"id": iid, "wav_sec": float(sp[2]) if sp and sp[2] > 0 else r["wav_sec"], "tokens": len(tokens),
+                   "token_miss": miss, "units": units}
+            if sp and sp[2] > 0:
+                row.update(speech_start=sp[0], speech_end=sp[1])
+            why = align_qwen.validate([row])
+            if not why and anchor and sp and sp[2] > 0:
+                if units[0]["start"] > sp[0] + ANCHOR:
+                    why = [f"{iid}: 앵커 벗어남(첫 {units[0]['start']:.2f} > {sp[0]:.2f}+{ANCHOR})"]
+                elif units[-1]["end"] < sp[1] - ANCHOR:
+                    why = [f"{iid}: 앵커 벗어남(끝 {units[-1]['end']:.2f} < {sp[1]:.2f}-{ANCHOR})"]
         if why:
             reasons += why
             bad.add(iid)
+            why_by[iid] = why
         else:
             good[iid] = (tokens, spans, len(r["units"]))
-    return good, reasons, bad
+    return good, reasons, bad, why_by
 
 
 def transcribe_qwen(kp, project, log=print) -> tuple[list[tuple[str, float, float]], str, dict, dict]:
@@ -294,6 +332,7 @@ def transcribe_qwen(kp, project, log=print) -> tuple[list[tuple[str, float, floa
     netflix = bool(project["subtitle_styles"]["shorts"].get("netflix", False))
     scenes: dict[str, dict] = {}
     items: list[dict] = []
+    windows: dict[str, tuple[float, float, float]] = {}
     for n in project["narration"]:
         wav = ROOT / n["audio"] if n.get("audio") else kp.narration_scene_wav(n["id"])
         text = align_qwen.spoken_form(n["text"])
@@ -301,22 +340,47 @@ def transcribe_qwen(kp, project, log=print) -> tuple[list[tuple[str, float, floa
             log(f"  [align] {n['id']}: 씬 음성이 없어 강제정렬에서 제외")
             continue
         scenes[n["id"]] = n
-        items.append({"id": n["id"], "wav": str(wav), "text": text})
+        windows[n["id"]] = align_qwen.speech_window(wav)
+        items.append({"id": n["id"], "wav": str(wav), "text": text, "speech": windows[n["id"]]})
     if not items:
         raise RuntimeError("씬 음성(wav)이 하나도 없음")
 
-    good, reasons, bad = _qwen_pass(items)
-    retried: list[str] = []
-    if bad:   # 어긋난 씬만 발음 사전형으로 1회 재정렬
-        log(f"  [align] qwen 재시도(발음 사전형): {' | '.join(reasons[:3])}")
-        again = [dict(it, text=normalize_tts_text(apply_pronunciation(scenes[it["id"]]["text"])))
-                 for it in items if it["id"] in bad]
-        good2, reasons2, bad2 = _qwen_pass(again)
-        if bad2:
-            more = f" 외 {len(reasons2) - 3}건" if len(reasons2) > 3 else ""
-            raise RuntimeError(" | ".join(reasons2[:3]) + more)
-        good.update(good2)
-        retried = [it["id"] for it in again]
+    good, reasons, bad, why_by = _qwen_pass(items)
+    stage_of: dict[str, str] = {iid: "V0" for iid in good}
+    by_id = {it["id"]: it for it in items}
+
+    def retry(name: str, make) -> None:
+        nonlocal reasons
+        again = [x for x in (make(by_id[i]) for i in sorted(bad)) if x]
+        if not again:
+            return
+        log(f"  [align] qwen 재시도({name}): {' | '.join(reasons[:3])}")
+        g2, r2, b2, w2 = _qwen_pass(again, anchor=True)
+        for iid, v in g2.items():
+            good[iid] = v
+            stage_of[iid] = name
+            bad.discard(iid)
+            why_by.pop(iid, None)
+        for iid, w in w2.items():
+            why_by[iid] = w
+        reasons = [x for w in why_by.values() for x in w]
+
+    retry("V1", lambda it: dict(it, text=_plain(scenes[it["id"]]["text"])))
+    retry("사전형", lambda it: dict(it, text=normalize_tts_text(apply_pronunciation(scenes[it["id"]]["text"]))))
+
+    def v3(it):
+        if not any("시작이 늦음" in w for w in why_by.get(it["id"], [])):
+            return None
+        ss, se, wsec = windows[it["id"]]
+        cut = _cut_silence(it["wav"], ss, se, wsec, it["id"])
+        return dict(it, wav=cut[0], offset=cut[1]) if cut else None
+
+    if bad:
+        retry("V3", v3)
+    if bad:
+        more = f" 외 {len(reasons) - 3}건" if len(reasons) > 3 else ""
+        raise RuntimeError(" | ".join(reasons[:3]) + more)
+    retried = [f"{i}: {st}" for i, st in stage_of.items() if st != "V0"]
 
     words: list[tuple[str, float, float]] = []
     chunk_spans: dict[str, list[tuple[float, float]]] = {}
@@ -325,7 +389,7 @@ def transcribe_qwen(kp, project, log=print) -> tuple[list[tuple[str, float, floa
         offset = float(n["start"]) - float(n.get("trim_in") or 0)
         placed = [(round(max(0.0, s + offset), 3), round(max(0.0, e + offset), 3)) for s, e in spans]
         words += [(t, s, e) for t, (s, e) in zip(tokens, placed)]
-        if nid in retried:        # 사전형은 표시 단어와 토큰 수가 달라 distribute() 로 넘긴다
+        if tokens != align_qwen.spoken_form(n["text"]).split():   # 사전형 등은 토큰이 달라 distribute() 로 넘긴다
             continue
         chunks = chunk_text(n["text"], smart=netflix)
         ranges = align_qwen.map_chunk_tokens(chunks, n["text"])
@@ -333,7 +397,7 @@ def transcribe_qwen(kp, project, log=print) -> tuple[list[tuple[str, float, floa
             raise RuntimeError(f"{nid}: 자막 덩어리와 읽기형 토큰이 어긋남")
         chunk_spans[nid] = align_qwen.spans_from_tokens(ranges, placed, n["start"], n["start"] + n["duration"])
     info = {"scenes": len(scenes), "units": sum(g[2] for g in good.values()), "retried": retried,
-            "ids": set(scenes)}
+            "ids": set(scenes), "windows": windows, "stage": stage_of}
     return words, align_qwen.ENGINE, chunk_spans, info
 
 
@@ -374,7 +438,7 @@ def run(kit: str, model_size: str = "large-v3", report: bool = False, log=print,
             words, engine, qwen_spans, qwen_info = transcribe_qwen(kp, project, log)
             retried = qwen_info["retried"]
             qwen_line = (f"qwen: 씬 {qwen_info['scenes']}개 · unit {qwen_info['units']} · 실패 0 · 검증 통과"
-                         + (f" (사전형 재시도: {', '.join(retried)})" if retried else ""))
+                         + (f" (재시도 채택: {', '.join(retried)})" if retried else ""))
         except Exception as e:
             qwen_line = f"qwen: 건너뜀 — {str(e)[:300]}"
             log(f"  [align] {qwen_line} -> faster-whisper 로 진행")
@@ -396,6 +460,10 @@ def run(kit: str, model_size: str = "large-v3", report: bool = False, log=print,
         lines_report.insert(2, f'timing_source: "{label}" 로 기록 (schema.json 허용값에 "qwen" 없음)')
     lines_report.append("== qwen 단어 ==" if qwen_info else "== whisper 원문 ==")
     lines_report += [f"{s:7.2f} {e:7.2f}  {w}" for w, s, e in words] or ["(없음)"]
+    if qwen_info:
+        lines_report.append("== 음성 구간 ==")
+        for iid, (ss, se, wsec) in qwen_info["windows"].items():
+            lines_report.append(f"  {iid} speech {ss:.2f}~{se:.2f} / {wsec:.2f}  (trail {max(0.0, wsec - se):.2f})")
     lines_report.append("")
     k = 0
     for n in project["narration"]:
@@ -447,6 +515,8 @@ def run(kit: str, model_size: str = "large-v3", report: bool = False, log=print,
     if report:
         kp.align_report.write_text("\n".join(lines_report) + "\n", encoding="utf-8")
     secs = time.time() - t0
+    if qwen_info and qwen_info["retried"] and not note:
+        note = "qwen 변형 채택 " + ", ".join(qwen_info["retried"])
     proj.record_report(kit, "align", secs, engine=engine, subtitles=len(subs), note=note, cps_over=len(cps_over))
     return {"subtitles": len(subs), "engine": engine, "seconds": secs, "fallback": engine == "proportional",
             "cps_over": cps_over}

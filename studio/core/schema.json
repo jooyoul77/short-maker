@@ -120,7 +120,7 @@
           "end": { "type": "number", "minimum": 0 },
           "text": { "type": "string", "minLength": 1 },
           "style": { "type": "string" },
-          "timing_source": { "type": "string", "enum": ["whisper", "proportional", "manual"] }
+          "timing_source": { "type": "string", "enum": ["whisper", "proportional", "manual", "qwen"] }
         }
       }
     },
