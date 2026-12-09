@@ -62,7 +62,8 @@ def parse_spec(text: str) -> dict:
 def build_prompt(spec_text: str, slug: str) -> str:
     return (f"{spec_text}\n\n---\n모듈 파일명은 {slug}.py, 테스트는 `from {slug} import ...` 로 가져온다. "
             f"위 스펙대로 구현하라.\n출력은 정확히 다음 형식이다:\n# === MODULE ===\n```python\n...\n```\n"
-            f"# === TEST ===\n```python\n...\n```")
+            f"# === TEST ===\n```python\n...\n```\n"
+            f"테스트 파일에서 math 등 필요한 stdlib import를 반드시 포함하라.")
 
 
 def split_blocks(raw: str) -> tuple[str, str] | None:

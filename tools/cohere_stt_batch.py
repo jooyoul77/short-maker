@@ -44,6 +44,42 @@ def read_wav_16k(path: str) -> list[float]:
     return out
 
 
+def _is_kernel_err(e: Exception) -> bool:
+    t = str(e).lower()
+    return "kernels" in t or "trust" in t
+
+
+def _is_429(e: Exception) -> bool:
+    t = str(e)
+    return "429" in t or "Too Many Requests" in t
+
+
+def load_model(model_id, auto_cls):
+    """커널은 성능 옵션일 뿐 — 없으면 torch forward 로 떨어진다. 실패 순서를 tried 에 남긴다."""
+    tried = []
+    # 1) 커널 끄기 (원격 코드 실행 없음)
+    try:
+        m = auto_cls.from_pretrained(model_id, device_map="auto", use_kernels=False)
+        return m, "use_kernels=False", tried
+    except TypeError as e:            # transformers 4.x: use_kernels 인자 없음
+        tried.append(f"use_kernels kwarg 없음: {type(e).__name__}")
+    except Exception as e:
+        tried.append(f"use_kernels=False: {type(e).__name__}: {e}"[:300])
+        if not _is_kernel_err(e):
+            raise
+    # 2) 인자 없이 기본 로드
+    try:
+        m = auto_cls.from_pretrained(model_id, device_map="auto")
+        return m, "default", tried
+    except Exception as e:
+        tried.append(f"default: {type(e).__name__}: {e}"[:300])
+        if not _is_kernel_err(e):
+            raise
+    # 3) 커널 신뢰 허용 (2순위)
+    m = auto_cls.from_pretrained(model_id, device_map="auto", trust_remote_code=True)
+    return m, "trust_remote_code=True", tried
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Cohere Transcribe 2 batch (venv-cohere)")
     ap.add_argument("--in", dest="inp", required=True)
@@ -69,8 +105,21 @@ def main() -> int:
         res.update(torch=torch.__version__, transformers=transformers.__version__,
                    cuda=torch.cuda.get_device_name(0) if torch.cuda.is_available() else None)
         t0 = time.perf_counter()
-        processor = AutoProcessor.from_pretrained(model_id)
-        model = AutoModelForSpeechSeq2Seq.from_pretrained(model_id, device_map="auto")
+        try:
+            processor = AutoProcessor.from_pretrained(model_id)
+        except Exception as e:
+            if not _is_kernel_err(e):
+                raise
+            processor = AutoProcessor.from_pretrained(model_id, trust_remote_code=True)
+        try:
+            model, mode, tried = load_model(model_id, AutoModelForSpeechSeq2Seq)
+        except Exception as e:
+            if not _is_429(e):
+                raise
+            time.sleep(60)             # HF rate limit: 60초 쉬고 1회만 재시도
+            model, mode, tried = load_model(model_id, AutoModelForSpeechSeq2Seq)
+            tried.insert(0, f"429 후 재시도: {e}"[:300])
+        res["load_mode"], res["load_tries"] = mode, tried
         res["load_sec"] = round(time.perf_counter() - t0, 2)
     except Exception as e:
         res["errors"].append(f"모델 로드 실패: {type(e).__name__}: {e}"[:500])

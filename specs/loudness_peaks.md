@@ -31,6 +31,7 @@ WAV 음성에서 평소보다 크게 말한 강조 구간을 찾고, 그 구간�
 - 네트워크·GPU·환경변수·절대경로 금지. eval/exec/__import__ 금지. print 금지.
 - 확실하지 않은 API 를 지어내지 말고 NotImplementedError 로 남길 것.
 - 테스트는 tmp_path 만 쓴다.
+- 테스트 파일에서도 필요한 stdlib import(`math` 등)를 빠뜨리지 말 것.
 
 ## 출력 형식
 `# === MODULE ===` 아래 ```python 블록 하나, `# === TEST ===` 아래 ```python 블록 하나. 다른 말 금지.
