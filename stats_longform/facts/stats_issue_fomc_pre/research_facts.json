@@ -1,0 +1,9 @@
+{"episode": "stats_issue_fomc_pre", "note": "작업 지시서 #137 FOMC 사전 1분 이슈 쇼츠 — 지시서 §1 근거 6건",
+ "facts": [
+  {"text": "한국시간 2026-12-10(목) 새벽 4시 기준금리 결정과 점도표(경제전망요약) 발표, 4시 30분 케빈 워시 의장 기자회견", "source": "연준 FOMC 캘린더 https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm", "as_of": "2026-12-09"},
+  {"text": "CME 페드워치: 25bp 인상 확률 95%대(95.2%, 한국시간 2026-12-09 07:30), 50bp 인상 확률 5% 안팎(4.4~5.4%)", "source": "CME FedWatch · 연합뉴스 2026-12-09 보도", "as_of": "2026-12-09"},
+  {"text": "현재 정책금리 3.75~4.00%, 25bp(0.25%포인트) 인상 시 4.00~4.25%", "source": "연준 10월 결정문 · FRED FEDTARMD", "as_of": "2026-12-09"},
+  {"text": "9월 점도표 중간값 2027년 말 4.1%", "source": "연준 9월 경제전망요약 https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20260916.htm", "as_of": "2026-09-16"},
+  {"text": "10월 근원 PCE 전년 대비 3.3% 상승(9월 3.1%), 연준 물가 목표 2%", "source": "미국 경제분석국(BEA) · 연합뉴스 2026-12-09 보도", "as_of": "2026-12-09"},
+  {"text": "케빈 워시 의장은 12월 회의에서도 점도표 작성에 참여하지 않을 전망", "source": "연합뉴스·매일경제 2026-12-09 보도", "as_of": "2026-12-09"}
+ ]}

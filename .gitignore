@@ -41,3 +41,8 @@ naver_profile_copy/
 
 # Phase 73: 외부 실사 클립 받은 편지함 (Dreamina·Hailuo mp4, 커밋 금지)
 clips/
+
+# #139: 로컬 가상환경은 커밋 금지
+.venv-align/
+studio/.venv/
+tts_venv/
