@@ -103,6 +103,11 @@
 
 - 게이트 싱크는 [v0,s0) 무음이면 v0=s0 보정, timing-only 컷은 재합성 안 함 — #134
 
+## 15. LLM 분업 — 초안은 0원 모델, 검수·병합은 클로드 (2026-12-09 합의)
+- 다른 파일과 안 얽힌 새 독립 모듈 1파일 + pytest 는 로컬 `qwen3:14b` 또는 무료 Gemini 로 초안을 낸다: `python scripts/draft_module_llm.py --spec specs/<모듈>.md`. 스펙에 함수 시그니처·허용 import·금지 규칙을 못 박고, 초안은 `work/llm_modules/` 에만 쓴다.
+- 초안은 계약 검사 + 미니테스트 1세트를 통과해야 쓰며, 통과 결과(`rendered/llm_module_*.json`)를 보고 클로드가 검수·수정해 실경로로 옮긴다(자동 병합 금지).
+- `quality_gate`·`worker`·업로더처럼 여러 파일이 얽힌 핵심 로직은 계속 클로드가 직접 쓴다. 로컬 모델이 낸 코드는 검수 전에는 기준이 아니다.
+
 ## 자동 필터 사용법
 - 코드: `from ai_gateway.quality_gate import check_shorts_order` → `{"passes", "reasons", "metrics"}`.
 - 명령줄: `python -m ai_gateway.quality_gate 주문서.json` (통과 0 / 차단 1).
