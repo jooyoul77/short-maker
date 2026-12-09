@@ -72,7 +72,9 @@ EPISODE = "01"      # --episode 02 → episodes_02, 03 → episodes_03 (배경 �
 
 
 def make_images(keys: list[str], reuse: bool) -> dict[str, Path]:
-    if EPISODE == "05":
+    if EPISODE == "06":
+        from stats_longform.episodes_auto_fomc import BG_PROMPTS
+    elif EPISODE == "05":
         from stats_longform.episodes_auto_tax import BG_PROMPTS
     elif EPISODE == "04":
         from stats_longform.episodes_auto_ev import BG_PROMPTS
@@ -174,6 +176,12 @@ def _speak(s: str) -> str:
 def _spoken(s: str) -> str:
     """화면 자막 문장 → 읽기용 (2호기만: 소수점은 '삼 점 칠오', 알파벳 약어는 한글 발음)."""
     from stats_longform.common import tts_text   # 작업 지시서 #80: 전 호기 숫자 한글 읽기(자막은 원문 숫자)
+    if EPISODE == "06":
+        from stats_longform.episodes_auto_fomc import TTS_REPLACE
+        from stats_longform.episodes_auto_ev import spoken_fix
+        for a_, b_ in TTS_REPLACE:
+            s = s.replace(a_, b_)
+        return spoken_fix(tts_text(s))
     if EPISODE == "05":
         from stats_longform.episodes_auto_tax import TTS_REPLACE, spoken_fix
         for a_, b_ in TTS_REPLACE:
@@ -641,7 +649,7 @@ def main(argv=None) -> int:
     ap.add_argument("--skip-images", action="store_true")
     ap.add_argument("--engine", default="qwen", choices=["qwen", "edge"])
     ap.add_argument("--name", default="stats_01_wealth_gap")
-    ap.add_argument("--episode", default="01", choices=["01", "02", "03", "04", "05"])
+    ap.add_argument("--episode", default="01", choices=["01", "02", "03", "04", "05", "06"])
     ap.add_argument("--preview", action="store_true", help="1장 앞 30초만 먼저 렌더해 검수(10분+ 롱폼은 필수, #80)")
     ap.add_argument("--approve-preview", action="store_true", help="30초 미리보기 검수 통과 표시 → 전체 렌더 허용")
     ap.add_argument("--skip-preview", action="store_true", help="미리보기 절차 건너뜀(비권장)")
@@ -664,6 +672,15 @@ def main(argv=None) -> int:
         SUB_MV, SUB_FS, NEWS_ON = 100, 54, True
         if a.name == "stats_01_wealth_gap":
             a.name = "stats_longform_03_auto_ev"
+        if a.script == str(ROOT / "work" / "stats_01" / "script.json"):
+            a.script = str(WORK / "script.json")
+        import vtuber_overlay
+        vtuber_overlay.PIP_LONGFORM["margin_b"] = 98       # 하단 헤드라인 바(높이 78) 위로
+    if EPISODE == "06":
+        WORK = ROOT / "work" / "stats_05_fomc"
+        SUB_MV, SUB_FS, NEWS_ON = 100, 54, True
+        if a.name == "stats_01_wealth_gap":
+            a.name = "stats_longform_05_fomc"
         if a.script == str(ROOT / "work" / "stats_01" / "script.json"):
             a.script = str(WORK / "script.json")
         import vtuber_overlay
@@ -735,7 +752,10 @@ def main(argv=None) -> int:
     _sc.write(final, " ".join(_speak(x) for c in chs for x in split_sentences(c["narration"])),
               kind="longform", name=a.name, narration="\n".join(c["narration"] for c in chs))
     thumb = WORK / "thumb.png"
-    if EPISODE == "05":
+    if EPISODE == "06":
+        from stats_longform.thumb_auto_fomc import make_thumb_auto_fomc
+        make_thumb_auto_fomc(bgs["thumb"], thumb)
+    elif EPISODE == "05":
         from stats_longform.thumb_auto_tax import make_thumb_auto_tax
         make_thumb_auto_tax(bgs["thumb"], thumb)
     elif EPISODE == "04":
@@ -749,7 +769,7 @@ def main(argv=None) -> int:
         make_thumb_02(bgs["thumb"], thumb)
     else:
         make_thumb(bgs["thumb"], thumb)
-    thumb_out = WORK / {"05": "stats_longform_04_solo_yearend_tax_thumb.png", "04": "stats_longform_03_auto_ev_thumb.png", "03": "stats_longform_02_crash_1206_thumb.png", "02": "stats_02_thumb.png"}.get(EPISODE, "stats_01_thumb.png")
+    thumb_out = WORK / {"06": "stats_longform_05_fomc_thumb.png", "05": "stats_longform_04_solo_yearend_tax_thumb.png", "04": "stats_longform_03_auto_ev_thumb.png", "03": "stats_longform_02_crash_1206_thumb.png", "02": "stats_02_thumb.png"}.get(EPISODE, "stats_01_thumb.png")
     shutil.copy2(thumb, thumb_out)
     thumb_extra = []                                    # #123: 썸네일 B/C안 + 훅 목록(A/B 테스트용)
     for suf in ("_B.png", "_C.png", "_variants.json"):
@@ -772,15 +792,15 @@ def main(argv=None) -> int:
     rep["tts_speed"] = ECON_TTS_SPEED
     rep["used_numbers"] = None
     rpt = WORK / (f"{a.name}_report.json" if EPISODE != "03" else "stats_02_report.json")
-    if EPISODE in ("04", "05"):
+    if EPISODE in ("04", "05", "06"):
         rep["news_style"] = True
     if EPISODE == "03":
         from stats_longform.episodes_03 import USED_NUMBERS, EXCLUDED
         rep["used_numbers"], rep["excluded"] = USED_NUMBERS, EXCLUDED
         rep["upload_state"] = "drive_only_private_review (월요일 아침 사용자 확인 후 공개)"
     rpt.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
-    if not a.only_chapters and EPISODE in ("04", "05"):
-        gate_by = "finalize_auto_tax" if EPISODE == "05" else "finalize_auto_ev"
+    if not a.only_chapters and EPISODE in ("04", "05", "06"):
+        gate_by = {"06": "finalize_auto_fomc", "05": "finalize_auto_tax"}.get(EPISODE, "finalize_auto_ev")
         rep["publish"] = {"note": f"드라이브 업로드는 품질 게이트 통과 후 {gate_by} 에서"}
     elif not a.only_chapters:
         extra = [p for p in (WORK / f"{a.name}_cuts.json",) if p.exists()] + ([rpt] if EPISODE == "03" else [])
