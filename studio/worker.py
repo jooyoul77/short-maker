@@ -56,6 +56,10 @@ shorts-queue\\
   새 *.json 주문서 / *.txt 지시서(--bridge 일 때만)가 올라오면 드라이브 주문과 똑같이 실행한다. 결과는 output/worker/gitq/rendered\\ 에
   저장하고 드라이브가 살아 있으면 그쪽 rendered\\ 에도 복사한다. 드라이브를 못 찾아도 워커가 죽지 않는다. 처음 켤 때 이미 있던 파일은
   '처리됨'으로 기록(재실행 방지). 끄기: --no-git-queue, 실행 없이 확인: --git-dry-run.
+직행(direct_run, #149): 큐 루트 또는 orders/ 의 direct_run_*.json(스키마 direct_run_v1, studio/direct_run.py)은 --bridge 와 무관하게
+  클로드 없이 파이썬만으로 실행한다(job = product_short | issue_short). 파일은 먼저 done/ 으로 옮기고(중복 실행 차단),
+  결과는 rendered/{name}_* 로 복사한다. 로그: done/{시각}_{파일}_result.log(성공·실패 모두), 실패는 failed/{파일}_error.log.
+  GPU 작업이 겹치지 않게 claude task 와 같은 heavy_lock 아래에서 돈다. 클로드 CLI 는 claude_task_*.txt(process_task)에만 쓴다.
 GPU 단계는 한 번에 하나만(워커가 순차 실행). ComfyUI 가 꺼져 있으면 자동으로 켠다.
 """
 from __future__ import annotations
@@ -750,6 +754,8 @@ def stable_orders(q: Path, seen: dict) -> list[Path]:
     """크기·수정시각이 두 번 연속 같고 JSON 으로 읽히는 파일만 (동기화 중인 반쪽 파일 방지)."""
     ready = []
     for f in sorted((q / "orders").glob("*.json")):
+        if DIRECT_RE.match(f.name):      # 직행 파일은 validate_order 로 보내지 않는다(process_direct 전용)
+            continue
         try:
             st = f.stat()
         except OSError:
@@ -763,6 +769,116 @@ def stable_orders(q: Path, seen: dict) -> list[Path]:
                 pass
         seen[f.name] = sig
     return ready
+
+
+# --------------------------------------------------------------------- 직행 (direct_run, #149)
+DIRECT_RE = re.compile(r"^direct_run_.*\.json$")
+DIRECT_SEEN = LOG_DIR / "direct_seen.json"
+DIRECT_MAX_BYTES = 64 * 1024
+
+
+def direct_files(q: Path) -> list[Path]:
+    """큐 루트와 orders/ 의 direct_run_*.json."""
+    out = []
+    for d in (q, q / "orders"):
+        try:
+            out += [f for f in sorted(d.glob("direct_run_*.json")) if DIRECT_RE.match(f.name)]
+        except OSError:
+            pass
+    return out
+
+
+def stable_direct(q: Path, seen: dict, skip: set | None = None) -> list[Path]:
+    """stable_orders 와 같은 규칙: 두 번 연속 크기·mtime 이 같고 JSON 으로 읽히는 파일만."""
+    ready = []
+    for f in direct_files(q):
+        if skip and f.name in skip:
+            continue
+        try:
+            st = f.stat()
+        except OSError:
+            continue
+        sig = (st.st_size, st.st_mtime_ns)
+        if seen.get(str(f)) == sig and st.st_size <= DIRECT_MAX_BYTES:
+            try:
+                json.loads(f.read_text(encoding="utf-8-sig"))
+                ready.append(f)
+            except (json.JSONDecodeError, OSError):
+                pass
+        elif seen.get(str(f)) == sig:       # 너무 큰 파일도 실행기로 보내 이유가 로그에 남게 한다
+            ready.append(f)
+        seen[str(f)] = sig
+    return ready
+
+
+def startup_direct_skip(q: Path) -> tuple[set, list]:
+    """시작 시 (무시할 direct 파일 이름, 바로 실행할 미처리 목록). done/*_{stem}_result.log 가 없으면 미처리."""
+    finished = {m.group(1) for f in (q / "done").glob("*_result.log")
+                if (m := re.match(r"^\d{8}-\d{6}_(.+)_result\.log$", f.name))}
+    skip, pending = set(), []
+    for f in direct_files(q):
+        if f.stem in finished:
+            skip.add(f.name)
+        else:
+            pending.append(f.name)
+    return skip, pending
+
+
+def process_direct(q: Path, f: Path, fh) -> bool:
+    """direct_run_*.json 한 개를 클로드 없이 실행한다. 성공 True."""
+    from studio import direct_run
+    stem = f.stem
+    done = q / "done"
+    done.mkdir(exist_ok=True)
+    (q / "failed").mkdir(exist_ok=True)
+    (q / "rendered").mkdir(exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    dst = done / f"{stamp}_{f.name}"
+    try:
+        shutil.move(str(f), str(dst))          # 먼저 옮겨서 중복 실행을 막는다
+    except OSError as e:
+        log(f"직행 파일 이동 실패(동기화 중일 수 있음), 다음 주기에 재시도: {e}", fh)
+        return False
+    t0 = time.time()
+    log(f"=== 직행 시작: {stem} ===", fh)
+    pg = Progress(stem, q)
+    pg.update(0, "직행 작업 접수")
+    head = [f"[{now()}] direct_run {stem}"]
+    out_files: list[str] = []
+    tail: list[str] = []
+    rc, ok = 1, False
+    try:
+        d = direct_run.parse_direct(dst, q)
+        head[0] += f" job={d['job']} dry_run={d['options']['dry_run']}"
+        head.append(f"검증: 통과 (name={d['name']}, no_upload={d['options']['no_upload']}, reuse={d['options']['reuse']})")
+        res = direct_run.run_direct(d["job"], d["payload"], q, fh, pg, dry_run=d["options"]["dry_run"],
+                                    name=d["name"], options=d["options"])
+        tail = list(res["result"].get("stdout_tail") or [])
+        outdir = q / "rendered"
+        if not d["options"]["dry_run"]:
+            pg.update(95, "결과 업로드")
+            for src, name_out in res["files"]:
+                copy_atomic(Path(src), outdir / name_out)
+                out_files.append(name_out)
+                log(f"복사: rendered/{name_out}", fh)
+            (outdir / f"{d['name']}_order.json").write_text(
+                json.dumps(d["payload"], ensure_ascii=False, indent=2), encoding="utf-8")
+        rc, ok = 0, True
+        log(f"=== 직행 완료: {stem} ({time.time() - t0:.0f}s) ===", fh)
+        pg.done(f"완료 ({time.time() - t0:.0f}초)")
+    except Exception as e:  # 한 작업이 실패해도 워커는 계속 돈다
+        head.append(f"검증/실행 실패: {str(e).splitlines()[0] if str(e) else type(e).__name__}")
+        log(f"=== 직행 실패: {stem}: {e} ===", fh)
+        pg.fail(f"실패: {str(e).splitlines()[0] if str(e) else type(e).__name__}")
+        (q / "failed" / f"{stem}_error.log").write_text(
+            f"[{now()}] 직행 {stem} 실패\n\n{e}\n\n{traceback.format_exc()}\n"
+            f"---- 워커 로그 ----\n{read_tail(LOG_DIR / 'worker.log', 120)}", encoding="utf-8")
+    finally:
+        (done / f"{stamp}_{stem}_result.log").write_text(
+            "\n".join(head) + "\n\n---- stdout tail ----\n" + "\n".join(tail[-60:])
+            + "\n\n---- 출력 파일 ----\n" + ("\n".join(out_files) or "(없음)")
+            + f"\n\n코드 {rc} · {time.time() - t0:.0f}s\n", encoding="utf-8")
+    return ok
 
 
 # --------------------------------------------------------------------- GitHub 큐 (이중화)
@@ -857,7 +973,30 @@ def run_git_queue(files: list[tuple[str, bytes]], drive_q: Path | None, fh, brid
     seen = seen if seen is not None else set()
     done_names: list[str] = []
     for name, data, sg in gitq_pick(files, seen, bridge):
-        if name.lower().endswith(".json"):
+        if DIRECT_RE.match(name):       # 직행 파일은 validate_order 로 보내지 않는다
+            from studio import direct_run
+            try:
+                dd = direct_run.parse_direct_obj(json.loads(data.decode("utf-8-sig")), drive_q or mirror)
+            except Exception as e:
+                log(f"[gitq] 직행 검증 실패 {name}: {e}", fh)
+                if not dry_run:
+                    seen.add(sg)
+                continue
+            if dry_run:
+                log(f"[gitq][dry-run] 직행 실행 예정: {name} (job={dd['job']}, name={dd['name']})", fh)
+                done_names.append(name)
+                continue
+            ensure_dirs_at(mirror)
+            f = mirror / "orders" / name
+            f.write_bytes(data)
+            ok = process_direct(mirror, f, fh)
+            if drive_q is not None:
+                try:
+                    for rf in (mirror / "rendered").glob(f"{dd['name']}_*"):
+                        copy_atomic(rf, drive_q / "rendered" / rf.name)
+                except OSError as e:
+                    log(f"[gitq] 드라이브 rendered 복사 실패(미러에는 있음): {e}", fh)
+        elif name.lower().endswith(".json"):
             try:
                 o = validate_order(json.loads(data.decode("utf-8-sig")))
             except Exception as e:
@@ -1204,6 +1343,28 @@ def main(argv=None) -> int:
             log(f"[멀티] task 스레드 오류 {tf.name}: {e}", fh)
         finally:
             inflight.discard(tf.name)
+    dseen: dict = {}
+    inflight_d: set = set()
+    dskip: set = set()
+
+    def run_direct_one(qq, df):
+        try:
+            with heavy_lock:                       # 동시 렌더 금지: claude task 와 같은 락
+                process_direct(qq, df, fh)
+        except Exception as e:
+            log(f"[직행] 스레드 오류 {df.name}: {e}", fh)
+        finally:
+            inflight_d.discard(df.name)
+    if q and not a.once:
+        # direct_run: 처리 결과 로그(done/*_result.log)가 없는 파일은 바로 실행하고, 나머지는 기준선으로 기록한다.
+        (q / "done").mkdir(exist_ok=True)
+        dskip, dpending = startup_direct_skip(q)
+        try:
+            DIRECT_SEEN.write_text(json.dumps(sorted(dskip), ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass
+        log(f"직행(direct_run) 감시 켜짐 (기존 {len(dskip)}개는 무시"
+            + (f", 미처리 {len(dpending)}개는 바로 실행: {', '.join(dpending)}" if dpending else "") + ")", fh)
     if a.bridge and q:
         # Phase 25: 켜는 시점에 이미 있던 번호 task(claude_task_<숫자>_*.txt)도 done/ 에 결과 로그가 없으면 바로 실행한다.
         # (처리된 task 는 시작 때 done/ 으로 옮겨지므로 루트에 남은 번호 task 는 미처리다.) 번호 없는 옛 파일은 계속 무시.
@@ -1216,9 +1377,17 @@ def main(argv=None) -> int:
         while True:
             if q:
                 try:
-                    files = sorted((q / "orders").glob("*.json")) if a.once else stable_orders(q, seen)
+                    files = [f for f in sorted((q / "orders").glob("*.json")) if not DIRECT_RE.match(f.name)] if a.once else stable_orders(q, seen)
                     for f in files:
                         process(q, f, fh)
+                    for df in (direct_files(q) if a.once else stable_direct(q, dseen, dskip)):
+                        if df.name in dskip or df.name in inflight_d:
+                            continue
+                        if a.once:
+                            process_direct(q, df, fh)
+                        else:
+                            inflight_d.add(df.name)
+                            pool.submit(run_direct_one, q, df)
                     if a.bridge:
                         for tf in (sorted(q.glob("claude_task_*.txt")) if a.once else stable_tasks(q, tseen, skip)):
                             if tf.name in skip or tf.name in inflight:
@@ -1245,7 +1414,7 @@ def main(argv=None) -> int:
                     log(f"[gitq] 오류(무시하고 계속): {e}", fh)
             if a.once:
                 break
-            if not inflight and check_restart(fh):   # 실행 중인 task 가 있으면 재시작 보류(끊김 방지)
+            if not inflight and not inflight_d and check_restart(fh):   # 실행 중인 task 가 있으면 재시작 보류(끊김 방지)
                 return RESTART_EXIT
             time.sleep(a.interval)
     except KeyboardInterrupt:
