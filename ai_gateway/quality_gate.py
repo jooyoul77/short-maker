@@ -628,10 +628,15 @@ _KD = {c: i for i, c in enumerate("영일이삼사오육칠팔구")}
 _KS = {"십": 10, "백": 100, "천": 1000}
 _KB = {"만": 10 ** 4, "억": 10 ** 8, "조": 10 ** 12}
 _VAL_UNITS = ("밀리리터|리터|kg|cm|mm|개월|퍼센트|프로|%|유로|달러|원|개|병|명|초|분|시간|번|장|대|도|배|년|월|일|위|호|포인트|점|엔|인치")
+# #145: 숫자에 조사가 바로 붙은 토큰(삼십보다·30이하)도 수로 본다. 긴 조사가 먼저 와야 한다.
+# 조사 경계는 '30일까지'(날짜)·'30이에요'의 일·이를 수사에 붙이지 않는다(_VAL_RUN 의 lookbehind).
+_KO_PARTICLE = ("으로부터|으로서|으로써|에서는|에서도|까지는|부터는|이라고는|이라고|"
+                "보다|이하|이상|부터|까지|이나|이란|이랑|으로|에서|에게|에는|에도|"
+                "은|는|이|가|을|를|에|의|도|만|로|과|와|랑|씩|쯤")
 _ARAB = r"\d[\d,]*(?:\.\d+)?"
 _KTOK = rf"(?<![가-힣])[{_KO_NUM_CH}]+"
 _KDEC = r"(?:\s*점\s*(?:[영일이삼사오육칠팔구]\s*)+)?"
-_VAL_RUN = re.compile(rf"(?:{_ARAB}|{_KTOK})(?:\s*(?:{_ARAB}|[{_KO_NUM_CH}]+))*{_KDEC}\s*([만억조])?(?:(?![가-힣])|(?=\s*(?:{_VAL_UNITS})))")
+_VAL_RUN = re.compile(rf"(?:{_ARAB}|{_KTOK})(?:\s*(?:{_ARAB}|[{_KO_NUM_CH}]+))*{_KDEC}\s*([만억조])?(?:(?![가-힣])|(?=\s*(?:{_VAL_UNITS}))|(?<!일)(?<![\d일]이)(?=(?:{_KO_PARTICLE}))(?P<particle>))")
 
 
 def _eval_run(run: str) -> float | None:
@@ -676,6 +681,9 @@ def _iter_numbers(text: str):
     """텍스트 속 숫자 구절 → (match, 값). '이'·'사' 같은 한 글자는 단위가 붙을 때만 수로 본다."""
     for m in _VAL_RUN.finditer(text or ""):
         run = m.group(0)
+        # #145: 조사로 끊긴 한글 토큰은 '사이에'·'구조가'·'조사를' 같은 낱말일 수 있어 자릿수가 분명할 때만 수로 본다.
+        if m.group("particle") is not None and not re.search(r"\d|[십백천]|[일이삼사오육칠팔구][만억]|점\s*[영일이삼사오육칠팔구]", run):
+            continue
         try:
             v = _eval_run(run)
         except (ValueError, KeyError):
