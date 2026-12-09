@@ -14,7 +14,7 @@ from studio.pipeline.number_ko import normalize_tts_text  # noqa: E402
 def run(name, video, script, model="small"):
     words = ks.transcribe_words(str(video), model_size=model)
     heard = re.sub(r"\s+([,.%])(?=\d|\s|$)", r"\g<1>", " ".join(w["word"] for w in words))
-    r = qg.audio_stt_audit(video, script, transcribe=lambda v: heard)
+    r = qg.audio_stt_audit(video, script, transcribe=lambda v: heard, cohere_rescue=False)
     # 문장별 숫자 대조
     sents = [s for s in re.split(r"(?<=[.?!])\s+", normalize_tts_text(script)) if qg.number_values(s)]
     return {"name": name, "model": model, "ok": r["ok"], "ratio": r["ratio"], "number_miss_rate": r["number_miss_rate"],

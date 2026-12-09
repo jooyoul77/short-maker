@@ -19,8 +19,10 @@ CLI: python -m ai_gateway.quality_gate 주문서.json [...]
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -361,6 +363,14 @@ def check_shorts_order(order: dict) -> dict:
 FRAME_FRACS = (0.15, 0.40, 0.65, 0.85)
 STT_MIN_RATIO = 0.80          # 전체 글자 유사도
 NUM_MISS_MAX = 0.20           # 숫자·단위 구절 누락/오인식률 상한
+# Cohere 2b 조건부 구제 (#158): 숫자 오탐(number_misread) 단독 컷에만 2차 교차검증
+COHERE_RESCUE_MODEL = "2b"
+COHERE_RESCUE_ENV = "SHORTS_COHERE_RESCUE"      # "0" 이면 끔. 기본 켜짐.
+COHERE_RESCUE_MAX_CUTS = 8                      # 이보다 많으면 TTS 자체 문제로 보고 Whisper 판정 유지
+COHERE_RESCUE_MAX_SEC = 12.0                    # 컷 하나에서 2b 에 넣는 최대 길이
+COHERE_RESCUE_PAD = (0.15, 0.15)                # 앞/뒤 여유(초)
+COHERE_RESCUE_TIMEOUT = 900                     # 서브프로세스 상한(초)
+_RESCUE_REASONS = {"number_misread"}            # unit_misread 는 대상 아님(verify_cut 이 단위를 비교하지 않는다)
 _KO_NUM_CH = "영일이삼사오육칠팔구십백천만억조"
 _NUM_UNITS = "밀리리터|리터|kg|cm|mm|개월|원|개|병|명|초|분|시간|번|장|대|도|퍼센트|프로|배"
 # normalize_tts_text 후엔 1000 이상 수가 한글 읽기라 한글 숫자열만 본다 (짧은 아라비아 수는 STT 표기가 갈려 제외)
@@ -1052,8 +1062,109 @@ def failed_cut_list(error_cuts: list[dict], stats: list[dict]) -> list[dict]:
     return out
 
 
+def cohere_rescue_targets(error_cuts: list[dict]) -> tuple[list[dict], list[dict]]:
+    """구제 대상(숫자 오탐 단독 컷)과 건너뛴 컷. 순수 함수."""
+    targets, skipped = [], []
+    for c in error_cuts or []:
+        types = {r["type"] for r in c.get("reasons", [])}
+        if not (types & _RESCUE_REASONS):
+            continue
+        other = types - _RESCUE_REASONS
+        if other:
+            skipped.append({"cut": c["cut"], "why": "다른 사유 동반: " + ",".join(sorted(other))})
+        else:
+            targets.append(c)
+    return targets, skipped
+
+
+def _extract_cut_wav(media, start, end, out_dir, pad=COHERE_RESCUE_PAD, name: str = "cohere_cut") -> tuple:
+    """media 의 [start-pad, end+pad] 를 16kHz 모노 16-bit wav 로 자른다. 실패는 (None, 사유)."""
+    import subprocess
+    try:
+        from stats_longform.common import ffmpeg_bin
+        if end is None:
+            dur = _probe_stream(Path(media)).get("duration") or 0.0
+            if not dur:
+                r = subprocess.run([ffmpeg_bin("ffprobe"), "-v", "error", "-show_entries", "format=duration",
+                                    "-of", "default=nw=1:nk=1", str(media)], capture_output=True, text=True)
+                dur = float((r.stdout or "0").strip() or 0)
+            if not dur:
+                return None, "끝 시각을 알 수 없음"
+            end = dur
+        a = max(0.0, float(start or 0.0) - pad[0])
+        b = float(end) + pad[1]
+        length = min(COHERE_RESCUE_MAX_SEC, b - a)
+        if length < 0.2:
+            return None, "구간 너무 짧음"
+        out_dir = Path(out_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out = out_dir / f"{name}.wav"
+        r = subprocess.run([ffmpeg_bin(), "-v", "error", "-y", "-ss", f"{a:.3f}", "-t", f"{length:.3f}",
+                            "-i", str(media), "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(out)],
+                           capture_output=True, text=True)
+        if r.returncode != 0 or not out.is_file():
+            return None, ("ffmpeg 실패: " + (r.stderr or "")[:150])
+        return out, ""
+    except Exception as e:  # noqa: BLE001
+        return None, str(e)[:200]
+
+
+def cohere_rescue_cuts(media, error_cuts: list[dict], stats: list[dict], *, root=None, out_dir=None,
+                       model: str = COHERE_RESCUE_MODEL, timeout: int = COHERE_RESCUE_TIMEOUT) -> dict:
+    """숫자 오탐 컷만 Cohere 2b 로 한 번에 다시 받아써 구제. 예외를 던지지 않는다."""
+    base = {"rescued": [], "kept": [], "skipped": []}
+    try:
+        targets, skipped = cohere_rescue_targets(error_cuts)
+        base["skipped"] = skipped
+        if not targets:
+            return {"called": False, "reason": "숫자 오탐 컷 없음", **base}
+        if len(targets) > COHERE_RESCUE_MAX_CUTS:
+            return {"called": False, "reason": f"숫자 오탐 컷 {len(targets)}개 > 상한 {COHERE_RESCUE_MAX_CUTS} — TTS 자체 문제 의심", **base}
+        from ai_gateway import cohere_stt
+        ok, why = cohere_stt.available(root) if root is not None else cohere_stt.available()
+        if not ok:
+            return {"called": False, "reason": why, **base}
+        import tempfile
+        work = Path(out_dir) if out_dir else Path(tempfile.mkdtemp(prefix="cohere_rescue_"))
+        spans = {f["cut"]: f for f in failed_cut_list(targets, stats)}
+        items, used = [], []
+        for c in targets:
+            f = spans.get(c["cut"], {})
+            wav, why = _extract_cut_wav(media, f.get("start"), f.get("end"), work, name=f"cohere_cut_{c['cut']}")
+            if wav is None:
+                base["skipped"].append({"cut": c["cut"], "why": why})
+                continue
+            items.append((str(c["cut"]), str(wav)))
+            used.append(c)
+        if not items:
+            return {"called": False, "reason": "구간 추출 실패", **base}
+        t0 = time.time()
+        res = cohere_stt.transcribe(items, model=model, timeout=timeout)
+        out = {"called": True, "model": model, "ok": bool(res.get("ok")), "error": res.get("error"),
+               "elapsed_sec": round(time.time() - t0, 2), "rescued_cuts": [], "rescued": [], "kept": [],
+               "skipped": base["skipped"]}
+        if not res.get("ok"):
+            out["kept"] = [{"cut": c["cut"], "why": "2b 실행 실패"} for c in used]
+            return out
+        got = {str(it["id"]): it for it in res.get("items", []) if it.get("ok")}
+        for c in used:
+            it = got.get(str(c["cut"]))
+            if it is None:
+                out["kept"].append({"cut": c["cut"], "why": "2b 결과 없음"})
+                continue
+            v = cohere_stt.verify_cut(c["script"], it.get("text") or "")
+            row = {"cut": c["cut"], "ratio": v["ratio"], "numbers_ok": v["numbers_ok"],
+                   "missing": v["missing_numbers"], "match": v["match"], "text": (it.get("text") or "")[:120]}
+            (out["rescued"] if v["match"] else out["kept"]).append(row)
+        out["rescued_cuts"] = [r["cut"] for r in out["rescued"]]
+        return out
+    except Exception as e:  # noqa: BLE001
+        return {"called": False, "reason": f"오류: {str(e)[:200]}", **base}
+
+
 def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_MIN_RATIO,
-                    num_miss_max: float = NUM_MISS_MAX, subtitles=None) -> dict:
+                    num_miss_max: float = NUM_MISS_MAX, subtitles=None, cohere_rescue=None,
+                    cohere_root=None) -> dict:
     """영상(또는 wav) 음성을 로컬 faster-whisper(GPU)로 받아쓰고 대본·자막과 비교.
     script 는 TTS 에 실제 넣은 한글 읽기 대본(가격·수량이 한글)이어야 한다 — 아니면 normalize 한다.
     subtitles: SRT 경로 또는 [{start, end, text}] (있으면 자막 숫자·타이밍도 검사).
@@ -1092,9 +1203,32 @@ def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_
         subtitles = parse_srt(subtitles)
     stats: list[dict] = []
     error_cuts = audit_cuts(script, words, subtitles, stats, media=str(video))
+    want_rescue = (bool(cohere_rescue) if cohere_rescue is not None
+                   else os.environ.get(COHERE_RESCUE_ENV, "1").strip() != "0")
+    rescue = None
+    if want_rescue and error_cuts:
+        rescue = cohere_rescue_cuts(video, error_cuts, stats, root=cohere_root)
+        rescued = {r["cut"] for r in rescue.get("rescued", [])}
+        if rescued:
+            keep = []
+            for c in error_cuts:
+                if c["cut"] not in rescued:
+                    keep.append(c)
+                    continue
+                for r in c["reasons"]:          # 이 컷의 number_misread 가 들고 온 값들을 전역 missing 에서 뺀다
+                    for sv in r.get("numbers") or []:
+                        try:
+                            missing.remove(float(sv))
+                        except (ValueError, TypeError):
+                            pass
+                if c["index"] < len(stats):
+                    stats[c["index"]]["number_match"] = 1.0
+                    stats[c["index"]]["cohere_rescued"] = True
+            error_cuts = keep
+            miss_rate = len(missing) / len(want) if want else 0.0
     worst = min(stats, key=lambda x: x["similarity"], default=None)
     ok = ratio >= min_ratio and miss_rate <= num_miss_max and not error_cuts
-    return {"ok": ok, "ratio": round(ratio, 3), "threshold": min_ratio, "number_spans": len(want),
+    result = {"ok": ok, "ratio": round(ratio, 3), "threshold": min_ratio, "number_spans": len(want),
             "number_miss_rate": round(miss_rate, 3), "number_miss_max": num_miss_max,
             "missing_numbers": [_fmt_num(v) for v in missing], "cuts_total": len(split_cuts(script)),
             "subtitles_checked": bool(subtitles), "error_cuts": error_cuts,
@@ -1106,6 +1240,9 @@ def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_
             "min_cut_number_match": min((x["number_match"] for x in stats), default=1.0),
             "error_counts": dict(Counter(r["type"] for c in error_cuts for r in c["reasons"])),
             "heard": heard[:400], "expected": exp[:400]}
+    if rescue is not None:
+        result["cohere_rescue"] = rescue
+    return result
 
 
 def plan_fixes(script: str, stt: dict, attempt: int) -> list[dict]:
@@ -1152,7 +1289,7 @@ def record_candidates(video: Path, error_cuts: list[dict], path: Path | None = N
 
 def run_upload_gate(video, script: str, rerender=None, transcribe=None, expect: str = "portrait",
                     out_dir=None, subtitles=None, max_retries: int = MAX_RETRIES,
-                    use_sidecar: bool = True) -> dict:
+                    use_sidecar: bool = True, cohere_rescue=None) -> dict:
     """업로드 직전 최종 게이트. frame_audit + audio_stt_audit 가 모두 PASS 여야 ok.
     STT 불합격이면 문제 컷만 보정해 rerender(new_tts_text, fixes) → 재검수, 최대 max_retries 회
     (rerender 가 없으면 재시도 없이 불합격). 끝내 불합격이면 {영상}_error_cuts.json 을 남긴다.
@@ -1165,7 +1302,8 @@ def run_upload_gate(video, script: str, rerender=None, transcribe=None, expect: 
         script = side
 
     def check(text: str) -> dict:
-        return audio_stt_audit(video, text, transcribe, subtitles=subtitles or find_srt(video))
+        return audio_stt_audit(video, text, transcribe, subtitles=subtitles or find_srt(video),
+                               cohere_rescue=cohere_rescue, cohere_root=None)
 
     rep: dict = {"video": str(video), "rerendered": False, "attempts": [],
                  "script_source": str(_sc.txt_path(video)) if side else "caller"}
@@ -1202,6 +1340,7 @@ def run_upload_gate(video, script: str, rerender=None, transcribe=None, expect: 
     except OSError as e:
         rep["script_sidecar_error"] = str(e)[:200]
     rep["failed_cuts"] = rep["stt"].get("failed_cuts", [])
+    rep["cohere_2b_rescued"] = [r["cut"] for r in (rep["stt"].get("cohere_rescue") or {}).get("rescued", [])]
     err_path = out_dir / f"{video.stem}_error_cuts.json"
     if rep["stt"]["ok"]:
         err_path.unlink(missing_ok=True)
@@ -1212,7 +1351,8 @@ def run_upload_gate(video, script: str, rerender=None, transcribe=None, expect: 
             {"video": str(video), "status": "qc_failed", "retries": len(rep["attempts"]),
              "ratio": rep["stt"].get("ratio"), "number_miss_rate": rep["stt"].get("number_miss_rate"),
              "error": rep["stt"].get("error") or rep.get("rerender_error"), "failed_cuts": rep["failed_cuts"],
-             "min_cut_similarity": rep["stt"].get("min_cut_similarity"), "error_cuts": rep["error_cuts"]},
+             "min_cut_similarity": rep["stt"].get("min_cut_similarity"), "error_cuts": rep["error_cuts"],
+             "cohere_rescue": rep["stt"].get("cohere_rescue")},
             ensure_ascii=False, indent=2), encoding="utf-8")
         rep["error_cuts_path"] = str(err_path)
     first = (rep.get("stt_first") or rep["stt"]).get("error_cuts", [])

@@ -39,9 +39,11 @@ def test_transcribe_bridge_error_is_quiet(tmp_path, monkeypatch):
     assert res["ok"] is False and res["items"] == []
 
 
-def test_not_wired():
-    for f in ("ai_gateway/quality_gate.py", "studio/worker.py", "youtube_uploader.py",
-              "stats_longform/finalize_auto_tax.py"):
+def test_cohere_wired_only_for_number_rescue():
+    src = (ROOT / "ai_gateway/quality_gate.py").read_text(encoding="utf-8").lower()
+    assert "cohere_stt" in src                      # 조건부 구제로 연결됨
+    assert "number_misread" in src
+    for f in ("studio/worker.py", "youtube_uploader.py", "stats_longform/finalize_auto_tax.py"):
         p = ROOT / f
         if p.is_file():
             assert "cohere" not in p.read_text(encoding="utf-8").lower(), f

@@ -27,7 +27,8 @@ def test_number_spans():
 def test_stt_pass_and_fail():
     exp = normalize_tts_text(SCRIPT)
     assert qg.audio_stt_audit("x", SCRIPT, transcribe=lambda v: exp)["ok"]
-    r = qg.audio_stt_audit("x", SCRIPT, transcribe=lambda v: exp.replace("이만", "음만").replace("삼만", "상만"))
+    r = qg.audio_stt_audit("x", SCRIPT, transcribe=lambda v: exp.replace("이만", "음만").replace("삼만", "상만"),
+                          cohere_rescue=False)
     assert not r["ok"] and r["missing_numbers"]
 
 
@@ -69,7 +70,8 @@ def test_gate_rerenders_once(tmp_path):
     g = qg.run_upload_gate(p, SCRIPT, rerender, tr, out_dir=tmp_path / "f")
     assert g["ok"] and g["rerendered"] and len(calls) == 1
     # 재렌더 후에도 틀리면 qc_failed
-    g2 = qg.run_upload_gate(p, SCRIPT, lambda t, f: None, lambda v: "전혀 다른 말", out_dir=tmp_path / "f")
+    g2 = qg.run_upload_gate(p, SCRIPT, lambda t, f: None, lambda v: "전혀 다른 말", out_dir=tmp_path / "f",
+                             cohere_rescue=False)
     assert g2["status"] == "qc_failed"
 
 
