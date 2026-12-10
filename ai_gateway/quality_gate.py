@@ -685,11 +685,19 @@ def _eval_run(run: str) -> float | None:
 
 
 _MONEY_PCT = {"원": "원", "달러": "달러", "유로": "유로", "엔": "엔", "%": "%", "퍼센트": "%", "프로": "%"}
+# 작업 지시서 #173: 한글 수사에 단위가 공백 없이 붙은 표기('삼십사세'·'29개월')를 수사/단위로 띄운다.
+_KO_NUM_CHARS = "영일이삼사오육칠팔구십백천만억조"
+_GLUE_UNIT = re.compile(r"(\d+|[" + _KO_NUM_CHARS + "]{2,})(?=(개월|세|살|개|가지))")
+
+
+def _num_space(text: str) -> str:
+    # '삼십사세면' → '삼십사 세면'. 두 글자 이상 수사나 아라비아 수 + 단위일 때만 띄운다('만세' 같은 낱말 보호).
+    return _GLUE_UNIT.sub(r"\1 ", text or "")
 
 
 def _iter_numbers(text: str):
     """텍스트 속 숫자 구절 → (match, 값). '이'·'사' 같은 한 글자는 단위가 붙을 때만 수로 본다."""
-    for m in _VAL_RUN.finditer(text or ""):
+    for m in _VAL_RUN.finditer(_num_space(text or "")):
         run = m.group(0)
         # #145: 조사로 끊긴 한글 토큰은 '사이에'·'구조가'·'조사를' 같은 낱말일 수 있어 자릿수가 분명할 때만 수로 본다.
         if m.group("particle") is not None and not re.search(r"\d|[십백천]|[일이삼사오육칠팔구][만억]|점\s*[영일이삼사오육칠팔구]", run):
@@ -769,7 +777,7 @@ def find_srt(video: Path) -> Path | None:
 def _canon(text: str) -> str:
     """비교용 표준형: 발음 사전 적용 + 숫자 구절은 아라비아 값 + 글자·숫자만."""
     from studio.pipeline.number_ko import apply_pronunciation
-    t = apply_pronunciation(text or "").replace("%", " 퍼센트")
+    t = _num_space(apply_pronunciation(text or "")).replace("%", " 퍼센트")
     out, last = [], 0
     for m, v in _iter_numbers(t):
         out += [t[last:m.start()], _fmt_num(v)]
