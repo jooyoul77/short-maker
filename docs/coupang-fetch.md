@@ -1,4 +1,4 @@
-# coupang_fetch 사용법 (#164·#165)
+# coupang_fetch 사용법 (#164·#165·#166)
 
 쿠팡 상품 URL → `product.json` + 이미지. 코드 `studio/tools/coupang_fetch.py`, 설계 `specs/coupang_fetch.md`.
 
@@ -25,10 +25,16 @@
 - `<out>/product.json` (`coupang_product_v1`): 상품명·가격·할인율·옵션·스펙·요약·`llm.provider`
 - `<out>/images/01_main.jpg`, `02.jpg` …
 - LLM 순서: Gemini → qwen3:14b → gemma4:12b. LLM 만 실패하면 `ok`는 유지된다.
+- `list_price`·`discount_percent`·`brand`·`rating`·`review_count`·`seller` 도 채운다. 근거가 없으면 `null`. 이미지 실패 표기: `Images: ok=3 failed=2 [404 https://…][timeout https://…]` (`images.failed[].status`)
+
+## 가격 해석
+- ld+json/OG 가 우선, 빈 값만 화면 마크업(`price-container`)에서 채운다. 취소선(`line-through`·`<del>`)은 정가다.
+- 숫자와 `원`이 태그로 갈라져도 태그를 지운 뒤 읽는다. ld 가 정가를 판매가로 주면 바로잡고(`raw.price_fixed`), 값이 서로 다르면 ld 를 두고 `raw.price_conflict` 에 남긴다. 구조가 없으면 본문 콤마 숫자의 최소/최대(`raw.price_source=body-fallback`), 20개를 넘으면 `null`.
 
 ## 채팅에서 쓰기
 채팅에 URL → 워커 task 로 위 명령(`--publish`) 실행 → Drive `shorts-queue/rendered/<name>_coupang.json`·`<name>_coupang_01.jpg…` 회수.
 
 ## 알려진 한계
-- 2026-12-10 시험: 직접 요청은 403, `--browser`(headless)도 차단 페이지. **실제 쿠팡 페이지 파싱은 검증되지 않았다**(테스트 HTML 로만 확인).
+- 직접 요청은 403, `--browser`(headless)는 차단 페이지. `--headful` 과 저장 HTML 은 실물(9500067675) 확인(2026-12-10).
+- 브랜드는 "OOO의 다른 상품들" 블록에서 읽는데, 이 블록이 늦게 로딩되면 `null` 이다.
 - 제휴 링크를 자동으로 열면 본인 클릭으로 잡힐 수 있다. 일반 상품 URL 을 쓴다.

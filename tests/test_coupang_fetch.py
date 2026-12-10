@@ -315,3 +315,93 @@ def test_main_default_out_name(monkeypatch):
     assert seen["browser"] is True and seen["headless"] is False
     assert cf._BROWSER_PROFILE == "work/p"
     cf._BROWSER_PROFILE = None
+
+# ── #166: 갈라진 가격 태그 · 병합 · 메타 · 이미지 실패 ──
+import urllib.error
+
+SPLIT_PRICE = ('<span class="total-price"><strong>19,900</strong><span class="unit">원</span></span>'
+               '<span class="origin-price">25,900<span class="unit">원</span></span>')
+# 저장 HTML(9500067675) 상단 가격 상자를 클래스 이름 그대로 줄인 것
+REAL_BOX = ('<div class="price-container twc-relative false price-container-v2"><div class="price-layout-container price-layout-normal">'
+            '<div class="twc-pl-[6px] twc-font-bold twc-text-white">45%</div>'
+            '<div class="twc-text-[22px] twc-font-bold twc-text-red-700">6,990원</div>'
+            '<div class="twc-text-[14px] twc-line-through twc-text-bluegray-600">12,750원</div></div></div>')
+
+def _ld_page(price, body, extra=None):
+    prod = {"@type": "Product", "name": "실링기", "offers": {"price": str(price)}, **(extra or {})}
+    return f'<script type="application/ld+json">{json.dumps(prod)}</script>{body}'
+
+def _prices(d):
+    return d["price"], d["list_price"], d["discount_percent"]
+
+def test_price_split_tags_sale_wins():
+    d = cf.parse_product_html('<meta property="og:title" content="분리">' + SPLIT_PRICE, "")
+    assert (d["price"], d["list_price"]) == (19900, 25900)
+
+def test_price_strikethrough_list():
+    r = cf.parse_price_block('<del>25,900원</del><span class="sale-price">19,900</span>원')
+    assert (r["price"], r["list_price"]) == (19900, 25900)
+
+def test_price_swap_guard():
+    r = cf.parse_price_block('<span class="sale-price">30,000</span><span class="origin-price">20,000</span>')
+    assert (r["price"], r["list_price"]) == (20000, 30000)
+    assert r["source"].endswith("+swapped")
+
+def test_price_box_real_classes_ignores_recommendations():
+    other = '<div class="recommend-item__price"><span class="origin-price">99,000원</span></div>'
+    r = cf.parse_price_block(REAL_BOX + "x" * 2000 + other)
+    assert _prices(r) == (6990, 12750, 45) and r["source"] == "price-box"
+
+def test_jsonld_plus_body_list_and_discount():
+    d = cf.parse_product_html(_ld_page(6990, "<div>정가 12,750원 <b>45%</b></div>"), "")
+    assert _prices(d) == (6990, 12750, 45)
+
+def test_jsonld_strikethrough_and_rating_count():
+    extra = {"offers": {"price": "6990", "priceSpecification": {"price": "12750", "priceType": "https://schema.org/StrikethroughPrice"}},
+             "aggregateRating": {"ratingValue": 4.4, "ratingCount": "230"}}
+    d = cf.parse_product_html(_ld_page(6990, "", extra), "")
+    assert _prices(d) == (6990, 12750, 45) and d["review_count"] == 230
+
+def test_discount_derived():
+    d = cf.parse_product_html(_ld_page(6990, "<div>정가 12,750원</div>"), "")
+    assert d["discount_percent"] == 45
+
+def test_ld_list_as_sale_fixed():
+    d = cf.parse_product_html(_ld_page(25900, SPLIT_PRICE), "")
+    assert (d["price"], d["list_price"], d["price_fixed"]) == (19900, 25900, "ld_list_as_price")
+
+def test_price_conflict_kept_and_noise_not_merged():
+    d = cf.parse_product_html(_ld_page(18000, SPLIT_PRICE), "")
+    assert d["price"] == 18000 and d["price_conflict"] == [18000, 19900]
+    noisy = cf.parse_product_html(_ld_page(6990, "<div>추천 52,200원 41,310원</div>"), "")
+    assert _prices(noisy) == (6990, None, None)
+
+def test_meta_bits_review_seller_brand():
+    r = cf.parse_meta_bits('<a>상품평<!-- --> (<!-- -->1,234<!-- -->)</a><div>판매자 쿠팡(주)</div><table><tr><th>브랜드</th><td>퍼니홈</td></tr></table>')
+    assert r == {"review_count": 1234, "seller": "쿠팡(주)", "brand": "퍼니홈"}
+
+def test_meta_bits_real_markup():
+    html = ('<a>판매자 가입</a><span class="rating-count-txt twc-text-[12px]">230 개 상품평</span>'
+            '<div class="seller-info twc-py-[14px]"><div class="twc-flex">판매자:<a href="#">Coupang (Shanghai) Trading Co., Ltd.<div>x</div></a></div></div>'
+            '<h4 class="brandshop-title">퍼니홈의&nbsp;다른 상품들</h4>')
+    assert cf.parse_meta_bits(html) == {"review_count": 230, "seller": "Coupang (Shanghai) Trading Co., Ltd.", "brand": "퍼니홈"}
+    assert cf.parse_meta_bits("<div>상품평 (1.2만)</div><a>판매자 상품 보러가기</a>") == {}
+
+def test_image_failure_status(tmp_path, monkeypatch, capsys):
+    def fail(url, timeout=20):
+        raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+    monkeypatch.setattr(cf, "_default_fetch_bytes", fail)
+    fetcher = lambda url, timeout=20: {"url": url, "html": SAMPLE_HTML}
+    res = cf.fetch_product("https://www.coupang.com/vp/products/123", tmp_path, fetcher=fetcher, llm=False)
+    assert res["images"]["failed"][0]["status"] == 404
+    assert res["images"]["failed"][0]["error"] == "HTTP 404 Not Found"
+    assert res["raw"]["image_failed"] >= 1
+    saved = json.loads((tmp_path / "product.json").read_text(encoding="utf-8"))
+    assert saved["images"]["failed"][0]["status"] == 404
+    monkeypatch.setattr(cf, "fetch_product", lambda u, out, **kw: res)
+    cf.main(["https://www.coupang.com/vp/products/123", "--out", str(tmp_path)])
+    assert "[404 https://" in capsys.readouterr().out
+
+def test_price_block_too_noisy():
+    r = cf.parse_price_block(" ".join(f"{i},000원" for i in range(1, 26)))
+    assert r["price"] is None and r["source"] == "too-noisy"

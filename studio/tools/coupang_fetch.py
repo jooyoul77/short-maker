@@ -1,4 +1,4 @@
-import json, re, sys, argparse, pathlib, typing, urllib.request, urllib.parse, datetime, time, html as htmllib, hashlib
+import json, re, sys, argparse, pathlib, typing, urllib.error, urllib.request, urllib.parse, datetime, time, html as htmllib, hashlib
 from pathlib import Path
 
 _BROWSER_PROFILE = None
@@ -82,9 +82,172 @@ def _extract_ld(obj):
             if found: return found
     return None
 
+# ── 화면 마크업 파싱 (#166). 쿠팡 클래스 이름은 2026-12 저장 HTML 에서 확인한 것: price-container · twc-line-through · twc-text-red-700
+_LIST_HINTS = ("base-price", "origin-price", "original-price", "list-price", "price-origin", "regular-price", "old-price", "strike", "line-through")
+_SALE_HINTS = ("sale-price", "total-price", "final-price", "price-value", "lowest-price", "discount-price", "actual-price", "prod-sale-price")
+_PRICE_BOX = 'class="price-container'
+
+def _drop_scripts(html: str) -> str:
+    return re.sub(r"<(script|style)\b[^>]*>.*?</\1\s*>", " ", html or "", flags=re.S | re.I)
+
+def _strip_tags(fragment: str) -> str:
+    text = re.sub(r"<[^>]+>", " ", _drop_scripts(fragment))
+    return re.sub(r"\s+", " ", htmllib.unescape(text)).strip()
+
+def _money(fragment: str) -> list[int]:
+    return [int(x.replace(",", "")) for x in re.findall(r"(?<![\d,.])(\d{1,3}(?:,\d{3})+)(?![\d,])", _strip_tags(fragment))]
+
+def _element_fragment(html: str, marker: str, *, window: int = 400) -> str:
+    i = html.find(marker)
+    return "" if i < 0 else html[max(0, i - window): i + len(marker) + window]
+
+def _elements(html: str, wanted: tuple):
+    # 힌트가 맞는 요소만 (시작, 끝, 태그, 힌트 문자열). 같은 이름 태그의 중첩을 세어 닫는 위치를 찾는다
+    for m in re.finditer(r"""<([a-zA-Z][\w-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>""", html):
+        tag = m.group(1).lower()
+        hint = " ".join(a or b for a, b in re.findall(r"""\b(?:class|id|style|data-[\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""", m.group(2))).lower()
+        if tag not in ("del", "s", "strike") and not any(h in hint for h in wanted): continue
+        if tag in ("img", "input", "br", "hr", "meta", "link") or m.group(2).endswith("/"): continue
+        depth, end = 1, len(html)
+        for t in re.compile(rf"<(/?){re.escape(tag)}(?![\w-])[^>]*>", re.I).finditer(html, m.end()):
+            depth += -1 if t.group(1) else 1
+            if depth == 0:
+                end = t.end(); break
+        yield m.start(), end, tag, hint
+
+def _near_percent(html: str, start: int, end: int) -> int | None:
+    pat = r"(?<![\d.])(\d{1,2})\s*%"
+    before = re.findall(pat, _strip_tags(html[:start])[-200:])
+    if before: return int(before[-1]) or None
+    after = re.search(pat, _strip_tags(html[start:end + 1500])[:200])
+    return (int(after.group(1)) or None) if after else None
+
+def parse_price_block(html: str) -> dict:
+    res = {"price": None, "list_price": None, "discount_percent": None, "source": None}
+    clean = _drop_scripts(html)
+    box = _element_fragment(clean, _PRICE_BOX, window=1500)
+    scope = box or clean
+    sale_hints = _SALE_HINTS + (("text-red-700",) if box else ())
+    lists, sales = [], []
+    for start, end, tag, hint in _elements(scope, _LIST_HINTS + sale_hints):
+        if tag in ("del", "s", "strike") or any(h in hint for h in _LIST_HINTS): lists.append((start, end))
+        else: sales.append((start, end))
+    list_span = sale_span = None
+    for a, b in lists:
+        nums = _money(scope[a:b])
+        if nums:
+            res["list_price"], list_span = nums[0], (a, b); break
+    for a, b in sales:
+        frag, pos = "", a
+        for c, d in lists:  # 판매가 상자 안에 든 정가는 빼고 읽는다
+            if c >= pos and d <= b:
+                frag += scope[pos:c] + " "; pos = d
+        nums = _money(frag + scope[pos:b])
+        if nums:
+            res["price"], sale_span = nums[0], (a, b); break
+    text = _strip_tags(scope)
+    for key, labels in (("list_price", "정상가|정가|소비자가|원가"), ("price", "판매가|할인가|최종가")):
+        m = None if res[key] else re.search(rf"(?<![가-힣])(?:{labels})\s*[:：]?\s*(\d{{1,3}}(?:,\d{{3}})+)", text)
+        if m: res[key] = int(m.group(1).replace(",", ""))
+    if res["price"] or res["list_price"]:
+        res["source"] = "price-box" if box else "markup"
+        span = sale_span or list_span
+        if span: res["discount_percent"] = _near_percent(scope, *span)
+        else:
+            m = re.search(r"(?<![\d.])(\d{1,2})\s*%", text)
+            if m: res["discount_percent"] = int(m.group(1)) or None
+    else:
+        body = _strip_tags(clean)
+        uniq = list(dict.fromkeys(_money(clean)))
+        if len(uniq) > 20: res["source"] = "too-noisy"
+        elif uniq:
+            res["source"] = "body-fallback"
+            res["price"] = min(uniq)
+            if len(uniq) >= 2: res["list_price"] = max(uniq)
+            m = re.search(r"(?<![\d.])(\d{1,2})\s*%", body)
+            if m: res["discount_percent"] = int(m.group(1)) or None
+    if res["list_price"] and res["price"] and res["price"] > res["list_price"]:
+        res["price"], res["list_price"] = res["list_price"], res["price"]
+        res["source"] += "+swapped"
+    return res
+
+def _meta_bits(html: str) -> tuple[dict, dict, dict]:
+    # (값, 출처, 숫자로 읽지 않은 원문)
+    clean = _drop_scripts(html)
+    text = _strip_tags(clean)
+    bits, sources, notes = {}, {}, {}
+
+    def put(key, value, source):
+        if value not in (None, "") and key not in bits: bits[key], sources[key] = value, source
+
+    def plain(fragment):
+        return _strip_tags(fragment).strip(" :：")[:80] or None
+
+    def row(label):
+        m = re.search(rf"<th[^>]*>\s*(?:<[^>]+>\s*)*{label}\s*(?:<[^>]+>\s*)*</th>\s*<td[^>]*>(.*?)</td>", clean, re.S | re.I)
+        return plain(m.group(1)) if m else None
+
+    for tag in re.findall(r"<meta\b[^>]*>", clean, re.I):
+        if re.search(r"""property\s*=\s*["'](?:product|og):brand["']""", tag, re.I):
+            m = re.search(r"""content\s*=\s*(?:"([^"]*)"|'([^']*)')""", tag, re.I)
+            if m: put("brand", plain(m.group(1) or m.group(2) or ""), "meta")
+    put("brand", row("브랜드"), "spec-table")
+    m = re.search(r"""class="brandshop-title"[^>]*>([^<]+)<""", clean)
+    if m:
+        t = re.match(r"(.+?)의 다른 상품들$", plain(m.group(1)) or "")
+        if t: put("brand", t.group(1).strip(), "brandshop-title")
+
+    m = re.search(r"""class="seller-info\b[^"]*".{0,300}?<a\b[^>]*>([^<]+)""", clean, re.S)
+    if m: put("seller", plain(m.group(1)), "seller-info")
+    m = re.search(r""">\s*판매자\s*[:：]\s*(?:<[^>]+>\s*)*([^<]{2,60})""", clean)
+    if m: put("seller", plain(m.group(1)), "body-label")
+    m = re.search(r"""class="(?:seller|vendor)-name\b[^"]*"[^>]*>([^<]+)""", clean)
+    if m: put("seller", plain(m.group(1)), "class")
+    put("seller", row("판매자"), "spec-table")
+    m = re.search(r""">\s*판매자\s+(?!상품|가입|특가|정보|는)([^<]{2,60}?)\s*<""", clean)
+    if m: put("seller", plain(m.group(1)), "body-label")
+
+    labeled = [("rating-count-txt", re.search(r"""class="rating-count-txt\b[^"]*"[^>]*>\s*([\d.,]+\s*만?)\s*개""", clean)),
+               ("body-label", re.search(r"(?:상품평|리뷰|구매평)\s*\(\s*([\d.,]+\s*만?)\s*\)", text)),
+               ("body-label", re.search(r"(?<![\d.,])([\d.,]+\s*만?)\s*개\s*(?:의\s*)?(?:상품평|리뷰)", text)),
+               ("spec-table", re.match(r"([\d.,]+\s*만?)", row(r"(?:상품평|리뷰)(?:\s*수)?") or ""))]
+    for source, m in labeled:
+        if not m: continue
+        raw = m.group(1).strip()
+        if re.fullmatch(r"\d{1,3}(?:,\d{3})+|\d+", raw) and 0 < int(raw.replace(",", "")) <= 99999:
+            put("review_count", int(raw.replace(",", "")), source)
+        else: notes.setdefault("review_count_text", raw[:20])
+
+    m = re.search(r"평점\s*[:：]?\s*([0-5](?:\.\d)?)(?![\d.])", text)
+    if m: put("rating", float(m.group(1)), "body-label")
+    m = re.match(r"([0-5](?:\.\d)?)(?![\d.])", row("평점") or "")
+    if m: put("rating", float(m.group(1)), "spec-table")
+    return bits, sources, notes
+
+def parse_meta_bits(html: str) -> dict:
+    return _meta_bits(html)[0]
+
+def _merge_price(data: dict, pb: dict) -> None:
+    price = data["price"]
+    # 구조 없이 긁은 숫자(body-fallback)는 이미 아는 판매가와 맞을 때만 믿는다
+    if price and (pb["source"] or "").startswith("body-fallback") and pb["price"] != price: return
+    if not price:
+        data["price"], data["price_source"] = pb["price"], pb["source"]
+    elif pb["price"] and pb["list_price"] and price == pb["list_price"] != pb["price"]:
+        data["price"], data["price_source"], data["price_fixed"] = pb["price"], pb["source"], "ld_list_as_price"
+    elif pb["price"] and pb["price"] != price:
+        data["price_conflict"] = [price, pb["price"]]
+    price = data["price"]
+    if not data["list_price"] and pb["list_price"] and (not price or pb["list_price"] >= price):
+        data["list_price"] = pb["list_price"]
+    if not data["discount_percent"]:
+        if pb["discount_percent"] and not data["price_conflict"]: data["discount_percent"] = pb["discount_percent"]
+        elif price and data["list_price"] and data["list_price"] > price:
+            data["discount_percent"] = round((data["list_price"] - price) / data["list_price"] * 100)
+
 def parse_product_html(html: str, url: str) -> dict:
     data = {"url": url, "name": None, "brand": None, "price": None, "list_price": None, "discount_percent": None,
-            "currency": "KRW", "rating": None, "review_count": None, "seller": None, "options": [], "specs": {}, "image": None, "images": []}
+            "currency": "KRW", "rating": None, "review_count": None, "seller": None, "options": [], "specs": {}, "image": None, "images": [], "price_source": None, "price_fixed": None, "price_conflict": None}
     for m in re.finditer(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', html, re.S | re.I):
         try:
             prod = _extract_ld(json.loads(m.group(1).strip()))
@@ -96,6 +259,10 @@ def parse_product_html(html: str, url: str) -> dict:
                 if isinstance(offers, list) and offers: offers = offers[0]
                 if isinstance(offers, dict):
                     data["price"] = parse_price(offers.get("price"))
+                    if data["price"]: data["price_source"] = "ld+json"
+                    spec = offers.get("priceSpecification")
+                    if isinstance(spec, dict) and str(spec.get("priceType", "")).endswith("StrikethroughPrice"):
+                        data["list_price"] = parse_price(spec.get("price"))
                     data["currency"] = offers.get("priceCurrency") or "KRW"
                     seller = offers.get("seller")
                     if isinstance(seller, dict): data["seller"] = seller.get("name")
@@ -104,7 +271,7 @@ def parse_product_html(html: str, url: str) -> dict:
                 if isinstance(aggr, dict):
                     try: data["rating"] = float(aggr.get("ratingValue"))
                     except Exception: pass
-                    try: data["review_count"] = int(aggr.get("reviewCount"))
+                    try: data["review_count"] = int(aggr.get("reviewCount") or aggr.get("ratingCount"))
                     except Exception: pass
                 imgs = prod.get("image")
                 if isinstance(imgs, list) and imgs: data["image"] = imgs[0]; data["images"] = [str(x) for x in imgs]
@@ -120,16 +287,15 @@ def parse_product_html(html: str, url: str) -> dict:
     if not data["image"]:
         data["image"] = og.get("og:image")
         if data["image"] and not data["images"]: data["images"] = [data["image"]]
-    if not data["price"]: data["price"] = parse_price(og.get("product:price:amount"))
     if not data["price"]:
-        prices = [int(p.replace(",", "")) for p in re.findall(r"(\d{1,3}(?:,\d{3})+)\s*원", html)]
-        uniq = []
-        for p in prices:
-            if p not in uniq: uniq.append(p)
-        if len(uniq) >= 2: data["list_price"] = max(uniq); data["price"] = min(uniq)
-        elif len(uniq) == 1: data["price"] = uniq[0]
-        pm = re.search(r"(\d{1,2})\s*%", html)
-        if pm: data["discount_percent"] = int(pm.group(1))
+        data["price"] = parse_price(og.get("product:price:amount"))
+        if data["price"]: data["price_source"] = "og"
+    _merge_price(data, parse_price_block(html))
+    bits, sources, notes = _meta_bits(html)
+    for k, v in bits.items():
+        if data[k] in (None, ""): data[k] = v
+        else: sources.pop(k, None)
+    data["meta_sources"], data["meta_notes"] = sources, notes
     specs = {}
     for m in re.finditer(r"<th[^>]*>(.*?)</th>\s*<td[^>]*>(.*?)</td>", html, re.S | re.I):
         k = re.sub(r"<[^>]+>", "", m.group(1)).strip()
@@ -249,9 +415,13 @@ def download_images(urls: list[str], out_dir: str | Path, *, limit: int = 12, ti
             fname = "01_main" + ext if idx == 0 else f"{idx+1:02d}{ext}"
             p = out / fname
             p.write_bytes(b)
-            res.append({"url": u, "path": str(p), "bytes": len(b), "ok": True, "error": None})
+            res.append({"url": u, "path": str(p), "bytes": len(b), "ok": True, "status": 200, "error": None})
         except Exception as e:
-            res.append({"url": u, "path": None, "bytes": 0, "ok": False, "error": str(e)})
+            status = None
+            if isinstance(e, urllib.error.HTTPError): status, why = e.code, f"HTTP {e.code} {e.reason}"
+            elif isinstance(e, urllib.error.URLError): why = f"URLError {e.reason}"
+            else: why = str(e) or type(e).__name__
+            res.append({"url": u, "path": None, "bytes": 0, "ok": False, "status": status, "error": why[:120]})
     return res
 
 def fetch_html(url: str, *, timeout: int = 20, fetcher=None) -> str:
@@ -334,7 +504,7 @@ def _assemble(out: Path, html_text: str, url, resolved, err, *, callers, images:
             item = {"url": d["url"], "path": Path(d["path"]).relative_to(out).as_posix(), "bytes": d["bytes"]}
             if not main_img: main_img = item
             else: detail_imgs.append(item)
-        else: failed.append({"url": d["url"], "error": d["error"]})
+        else: failed.append({"url": d["url"], "status": d["status"], "error": d["error"]})
     res_payload = {
         "ok": bool(html_text and not err), "schema": "coupang_product_v1",
         "fetched_at": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).isoformat(),
@@ -348,7 +518,10 @@ def _assemble(out: Path, html_text: str, url, resolved, err, *, callers, images:
         "selling_points": s_data.get("selling_points", []), "category_guess": s_data.get("category_guess"),
         "llm": {"ok": struct.get("ok"), "provider": struct.get("provider"), "attempts": struct.get("attempts", [])},
         "images": {"main": main_img, "detail": detail_imgs, "failed": failed},
-        "raw": {"jsonld": 1 if "application/ld+json" in html_text else 0, "html_bytes": len(html_text.encode("utf-8")), "image_candidates": len(img_candidates), **(raw_extra or {})},
+        "raw": {"jsonld": 1 if "application/ld+json" in html_text else 0, "html_bytes": len(html_text.encode("utf-8")), "image_candidates": len(img_candidates),
+                "image_ok": len(downloaded) - len(failed), "image_failed": len(failed),
+                **{k: parsed.get(k) for k in ("price_source", "price_fixed", "price_conflict", "meta_sources")},
+                **parsed.get("meta_notes", {}), **(raw_extra or {})},
         "error": err
     }
     (out / "product.json").write_text(json.dumps(res_payload, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -445,6 +618,12 @@ def main(argv: list | None = None) -> int:
                     (tgt / f"{prefix}_coupang_{idx+1:02d}{im.suffix}").write_bytes(im.read_bytes())
         except Exception as e:
             sys.stdout.write(f"Publish failed: {e}\n")
+    imgs_info = res.get("images") or {}
+    failed = imgs_info.get("failed") or []
+    ok_count = bool(imgs_info.get("main")) + len(imgs_info.get("detail") or [])
+    if ok_count or failed:
+        tags = "".join(f"[{f.get('status') or ('timeout' if 'timed out' in str(f.get('error')) else 'error')} {f['url'][:120]}]" for f in failed[:3])
+        _say(f"Images: ok={ok_count} failed={len(failed)}" + (f" {tags}" if tags else ""))
     _say(f"Result: ok={res.get('ok')} name={res.get('name')} price={res.get('price')} error={res.get('error')} out={out}")
     return 0 if res.get("ok") else 1
 
