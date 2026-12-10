@@ -59,7 +59,7 @@ shorts-queue\\
 직행(direct_run, #149): 큐 루트 또는 orders/ 의 direct_run_*.json(스키마 direct_run_v1, studio/direct_run.py)은 --bridge 와 무관하게
   클로드 없이 파이썬만으로 실행한다(job = product_short | issue_short). 파일은 먼저 done/ 으로 옮기고(중복 실행 차단),
   결과는 rendered/{name}_* 로 복사한다. 로그: done/{시각}_{파일}_result.log(성공·실패 모두), 실패는 failed/{파일}_error.log.
-  GPU 작업이 겹치지 않게 claude task 와 같은 heavy_lock 아래에서 돈다. 클로드 CLI 는 claude_task_*.txt(process_task)에만 쓴다.
+  GPU 작업이 겹치지 않게 claude task 와 같은 HEAVY_LOCK 아래에서 돈다. 클로드 CLI 는 claude_task_*.txt(process_task)에만 쓴다.
 GPU 단계는 한 번에 하나만(워커가 순차 실행). ComfyUI 가 꺼져 있으면 자동으로 켠다.
 """
 from __future__ import annotations
@@ -72,9 +72,11 @@ import shutil
 import string
 import subprocess
 import sys
+import threading
 import time
 import traceback
 import urllib.request
+from contextlib import nullcontext
 from datetime import datetime
 from pathlib import Path
 
@@ -86,6 +88,8 @@ COMFY_URL = "http://127.0.0.1:8188"
 COMFY_BAT = ROOT / "5_start_comfyui.bat"
 DEFAULT_POLL = 30
 LOG_DIR = ROOT / "output" / "worker"
+# GPU 렌더·코드 수정은 모든 실행 경로에서 한 번에 하나만. 재진입 불가이므로 process*() 안에서는 잡지 않는다.
+HEAVY_LOCK = threading.Lock()
 CAND_NAMES = ("shorts-queue",)
 CAND_PARENTS = ("내 드라이브", "My Drive", "MyDrive")
 
@@ -885,6 +889,8 @@ def process_direct(q: Path, f: Path, fh) -> bool:
 GITQ_REL = "queue/orders"
 GITQ_DIR = LOG_DIR / "gitq"                 # 로컬 미러 큐 (orders/processing/rendered/failed) - 커밋 안 됨
 GITQ_STATE = LOG_DIR / "gitq_seen.json"
+GITQ_FAILED = LOG_DIR / "gitq_failed.json"   # 실행했는데 실패한 지시서 기록 (재실행 안 함)
+GITQ_FAILED_KEEP = 100
 GITQ_INTERVAL = 300
 GITQ_SKIP = {".gitkeep", "README.md", "readme.md"}
 
@@ -946,6 +952,25 @@ def gitq_save(seen: set) -> None:
     GITQ_STATE.write_text(json.dumps(sorted(seen), ensure_ascii=False), encoding="utf-8")
 
 
+def gitq_record_failed(sg: str, name: str, st: dict, fh=None) -> None:
+    """실패 상세를 최근 GITQ_FAILED_KEEP 건만 남긴다. 기록 실패는 워커를 멈추지 않는다."""
+    try:
+        data = json.loads(GITQ_FAILED.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    data.pop(sg, None)
+    data[sg] = {"name": name, "rc": st.get("rc"), "executed": bool(st.get("executed")),
+                "reason": st.get("reason", ""), "at": datetime.now().isoformat(timespec="seconds")}
+    try:
+        GITQ_FAILED.parent.mkdir(parents=True, exist_ok=True)
+        GITQ_FAILED.write_text(json.dumps(dict(list(data.items())[-GITQ_FAILED_KEEP:]), ensure_ascii=False, indent=2),
+                               encoding="utf-8")
+    except OSError as e:
+        log(f"[gitq] 실패 기록 저장 실패: {e}", fh)
+
+
 def gitq_pick(files: list[tuple[str, bytes]], seen: set, bridge: bool) -> list[tuple[str, bytes, str]]:
     """아직 처리 안 한 새 파일만 [(이름, 내용, sig)]. .txt 는 --bridge 일 때만. 깨진 JSON 은 건너뜀(상태에 안 남겨 다음에 재시도)."""
     out = []
@@ -989,7 +1014,8 @@ def run_git_queue(files: list[tuple[str, bytes]], drive_q: Path | None, fh, brid
             ensure_dirs_at(mirror)
             f = mirror / "orders" / name
             f.write_bytes(data)
-            ok = process_direct(mirror, f, fh)
+            with HEAVY_LOCK:
+                ok = process_direct(mirror, f, fh)
             if drive_q is not None:
                 try:
                     for rf in (mirror / "rendered").glob(f"{dd['name']}_*"):
@@ -1013,7 +1039,8 @@ def run_git_queue(files: list[tuple[str, bytes]], drive_q: Path | None, fh, brid
             ensure_dirs_at(mirror)
             f = mirror / "orders" / name
             f.write_bytes(data)
-            ok = process(mirror, f, fh)
+            with HEAVY_LOCK:
+                ok = process(mirror, f, fh)
             if drive_q is not None:
                 try:
                     pats = [f"{o['output_name']}_*"] if ok else [f"gate_rejected_{o['output_name']}.json"]
@@ -1029,13 +1056,26 @@ def run_git_queue(files: list[tuple[str, bytes]], drive_q: Path | None, fh, brid
             mirror.mkdir(parents=True, exist_ok=True)
             tf = mirror / (name if name.startswith("claude_task_") else "claude_task_" + name)
             tf.write_bytes(data)
-            ok = process_task(mirror, tf, fh)
+            st: dict = {}
+            try:
+                with task_lock(tf.name):
+                    ok = process_task(mirror, tf, fh, light=bool(LIGHT_TASK_RE.search(tf.name)), result=st)
+            except Exception as e:
+                if not st.get("executed"):
+                    raise
+                ok = False            # 실행 뒤 마무리(로그 저장 등)에서 터져도 재실행하지 않는다
+                st["reason"] = st.get("reason") or f"{type(e).__name__}: {e}"
             if not ok:
-                continue              # 로그인 필요 등 → 상태에 안 남겨 다음 주기에 재시도(파일은 미러에 남음)
+                if not st.get("executed"):      # 로그인 필요 등 → 상태에 안 남겨 다음 주기에 재시도(파일은 미러에 남음)
+                    log(f"[gitq] task 대기(재시도): {name} ({st.get('reason', '')})", fh)
+                    continue
+                log(f"[gitq] task 실패 → 재실행 안 함: {name} (code={st.get('rc')}, {st.get('reason', '')})", fh)
         seen.add(sg)
         done_names.append(name)
         if state_save:
             state_save(seen)
+        if name.lower().endswith(".txt") and not ok:
+            gitq_record_failed(sg, name, st, fh)
     return done_names
 
 
@@ -1166,6 +1206,11 @@ _AUTH_WARN_AT = 0.0
 LIGHT_TASK_RE = __import__("re").compile(r"extract_sub|light|parallel|병렬", __import__("re").I)
 
 
+def task_lock(name: str):
+    """가벼운(병렬) task 는 락 없이, 나머지는 HEAVY_LOCK."""
+    return nullcontext() if LIGHT_TASK_RE.search(name) else HEAVY_LOCK
+
+
 class _NoProgress:
     """가벼운(병렬) task 는 progress.json 을 건드리지 않는다."""
     def update(self, *a, **k): pass
@@ -1173,7 +1218,10 @@ class _NoProgress:
     def fail(self, *a, **k): pass
 
 
-def process_task(q: Path, f: Path, fh, light: bool = False) -> bool:
+def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None = None) -> bool:
+    """result 를 주면 {"executed", "rc", "reason"} 를 채운다. executed = 파일을 done/ 으로 옮기고 실행 단계에 들어갔는가."""
+    result = {} if result is None else result
+    result.update(executed=False, rc=None, reason="")
     global _AUTH_WARN_AT, QUEUE_TOKEN_FILE
     QUEUE_TOKEN_FILE = q / "claude-oauth-token.txt"
     name = f.stem
@@ -1182,6 +1230,7 @@ def process_task(q: Path, f: Path, fh, light: bool = False) -> bool:
             _AUTH_WARN_AT = time.time()
             log(f"[claude] 로그인 필요 - task 대기: {name}. 터미널에서 `claude` 실행 후 /login 하세요 "
                 f"(또는 `claude setup-token` 토큰을 shorts-queue\\claude-oauth-token.txt 에 저장). 로그인되면 자동 실행됩니다.", fh)
+        result["reason"] = "클로드 로그인 필요"
         return False
     done = q / "done"
     done.mkdir(exist_ok=True)
@@ -1196,7 +1245,9 @@ def process_task(q: Path, f: Path, fh, light: bool = False) -> bool:
         shutil.move(str(f), str(dst))          # 먼저 옮겨서 중복 실행을 막는다
     except Exception as e:
         log(f"task 이동/읽기 실패, 다음 주기에 재시도: {e}", fh)
+        result["reason"] = f"task 이동/읽기 실패: {e}"
         return False
+    result["executed"] = True
     log(f"=== 클로드 task 시작: {name} ===", fh)
     t0 = time.time()
     res_log = done / f"{stamp}_{name}_result.log"
@@ -1212,6 +1263,7 @@ def process_task(q: Path, f: Path, fh, light: bool = False) -> bool:
         pg.update(10, "클로드 작업 중 (끝나면 100%)")
         r = subprocess.run(claude_cmd(), input=text, cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=CLAUDE_TIMEOUT, env=claude_env(), creationflags=NOWIN)
+        result["rc"] = r.returncode
         res_log.write_text(f"[{now()}] task {name} (코드 {r.returncode}, {time.time() - t0:.0f}s)\n\n"
                            f"---- stdout ----\n{r.stdout}\n---- stderr ----\n{r.stderr}\n", encoding="utf-8")
         if r.returncode != 0:
@@ -1220,6 +1272,7 @@ def process_task(q: Path, f: Path, fh, light: bool = False) -> bool:
         pg.done(f"완료 ({time.time() - t0:.0f}초)")
         return True
     except Exception as e:
+        result["reason"] = str(e).splitlines()[0] if str(e) else type(e).__name__
         log(f"=== 클로드 task 실패: {name}: {e} ===", fh)
         pg.fail(f"실패: {str(e).splitlines()[0] if str(e) else type(e).__name__}")
         (q / "failed").mkdir(exist_ok=True)
@@ -1325,19 +1378,17 @@ def main(argv=None) -> int:
     seen: dict = {}
     tseen: dict = {}
     skip: set = set()
-    # 멀티 워커: 일반 task 는 서로 직렬(heavy_lock), 이름에 extract_sub/light/parallel/병렬 이 든 가벼운 task 는 동시에 실행
-    import threading
+    # 멀티 워커: 일반 task 는 서로 직렬(HEAVY_LOCK), 이름에 extract_sub/light/parallel/병렬 이 든 가벼운 task 는 동시에 실행
     from concurrent.futures import ThreadPoolExecutor
     pool = ThreadPoolExecutor(max_workers=8)
     inflight: set = set()
-    heavy_lock = threading.Lock()
 
     def run_one(qq, tf, light):
         try:
             if light:
                 process_task(qq, tf, fh, light=True)
             else:
-                with heavy_lock:
+                with HEAVY_LOCK:
                     process_task(qq, tf, fh)
         except Exception as e:
             log(f"[멀티] task 스레드 오류 {tf.name}: {e}", fh)
@@ -1349,7 +1400,7 @@ def main(argv=None) -> int:
 
     def run_direct_one(qq, df):
         try:
-            with heavy_lock:                       # 동시 렌더 금지: claude task 와 같은 락
+            with HEAVY_LOCK:                       # 동시 렌더 금지: claude task 와 같은 락
                 process_direct(qq, df, fh)
         except Exception as e:
             log(f"[직행] 스레드 오류 {df.name}: {e}", fh)
@@ -1379,12 +1430,14 @@ def main(argv=None) -> int:
                 try:
                     files = [f for f in sorted((q / "orders").glob("*.json")) if not DIRECT_RE.match(f.name)] if a.once else stable_orders(q, seen)
                     for f in files:
-                        process(q, f, fh)
+                        with HEAVY_LOCK:
+                            process(q, f, fh)
                     for df in (direct_files(q) if a.once else stable_direct(q, dseen, dskip)):
                         if df.name in dskip or df.name in inflight_d:
                             continue
                         if a.once:
-                            process_direct(q, df, fh)
+                            with HEAVY_LOCK:
+                                process_direct(q, df, fh)
                         else:
                             inflight_d.add(df.name)
                             pool.submit(run_direct_one, q, df)
@@ -1393,7 +1446,8 @@ def main(argv=None) -> int:
                             if tf.name in skip or tf.name in inflight:
                                 continue
                             if a.once:
-                                process_task(q, tf, fh)
+                                with task_lock(tf.name):
+                                    process_task(q, tf, fh)
                             else:
                                 inflight.add(tf.name)
                                 pool.submit(run_one, q, tf, bool(LIGHT_TASK_RE.search(tf.name)))
