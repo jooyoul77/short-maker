@@ -143,3 +143,4 @@
 ## #171 script_pronounce_guard (LLM 초안)
 - `4.00%`→`사 퍼센트`, `18명`→`열여덟 명` 같은 TTS 구어체 변환 + 숫자 보존 검사 독립 모듈. 2라운드 만에 pytest 통과(1라운드 qwen3:14b 는 테스트 3개 계약 위반, 통과본은 Gemini `gemini-3.8-flash` 작성).
 - 파이프라인 미연결(실험 모듈). 스펙 `specs/script_pronounce_guard.md`.
+- 2026-12-10 #172 uploader --visibility(public/unlisted/private) 추가, tests/test_uploader_visibility.py

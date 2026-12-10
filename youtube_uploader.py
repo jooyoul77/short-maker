@@ -487,6 +487,19 @@ PUBLIC_SELECTORS = [
     "ytcp-uploads-dialog tp-yt-paper-radio-button:has-text('공개'):not(:has-text('비공개')):not(:has-text('일부 공개'))",
     "ytcp-uploads-dialog tp-yt-paper-radio-button:has-text('Public')",
 ]
+# 작업 지시서 #172: 일부 공개(unlisted)·비공개(private) 선택
+UNLISTED_SELECTORS = [
+    "tp-yt-paper-radio-button[name='UNLISTED']", "[role=radio][name='UNLISTED']",
+    "ytcp-uploads-dialog tp-yt-paper-radio-button:has-text('일부 공개')",
+    "ytcp-uploads-dialog tp-yt-paper-radio-button:has-text('Unlisted')",
+]
+PRIVATE_SELECTORS = [
+    "tp-yt-paper-radio-button[name='PRIVATE']", "[role=radio][name='PRIVATE']",
+    "ytcp-uploads-dialog tp-yt-paper-radio-button:has-text('비공개')",
+    "ytcp-uploads-dialog tp-yt-paper-radio-button:has-text('Private')",
+]
+VISIBILITY_SELECTORS = {"public": PUBLIC_SELECTORS, "unlisted": UNLISTED_SELECTORS, "private": PRIVATE_SELECTORS}
+VISIBILITY_LABEL = {"public": "공개", "unlisted": "일부 공개", "private": "비공개"}
 STILL_PROCESSING_CLOSE = [
     "ytcp-uploads-still-processing-dialog #close-button",
     "ytcp-uploads-still-processing-dialog ytcp-button:has-text('닫기')",
@@ -739,16 +752,22 @@ def advance_to_visibility(page, checks_timeout: int, max_clicks: int = 10) -> No
         raise UploadError(f"'다음' 으로 공개 상태 단계까지 넘어가지 못함 (마지막 단계: {step})")
 
 
-def select_public(page) -> None:
-    loc = must(page, PUBLIC_SELECTORS, "공개 선택", 20)
+def select_visibility(page, visibility: str = "public") -> None:
+    """공개 상태 라디오(공개·일부 공개·비공개)를 고른다 (작업 지시서 #172)."""
+    label = VISIBILITY_LABEL.get(visibility, "공개")
+    loc = must(page, VISIBILITY_SELECTORS.get(visibility, PUBLIC_SELECTORS), f"{label} 선택", 20)
     for _ in range(3):
         if is_checked(loc):
             break
         robust_click(page, loc)
         page.wait_for_timeout(700)
     if not is_checked(loc):
-        raise UploadError("'공개' 를 선택하지 못함")
-    log("'공개' 선택")
+        raise UploadError(f"'{label}' 를 선택하지 못함")
+    log(f"'{label}' 선택")
+
+
+def select_public(page) -> None:
+    select_visibility(page, "public")
 
 
 def publish(page, upload_wait_s: int = 1800) -> None:
@@ -909,7 +928,8 @@ def open_upload_dialog(page) -> str:
 
 
 def upload_video(page, video: Path, meta: dict, checks_timeout: int, landscape: bool = False,
-                 upload_timeout: int = 10 * 3600, channel: str | None = None, attempts: list | None = None) -> str:
+                 upload_timeout: int = 10 * 3600, channel: str | None = None, attempts: list | None = None,
+                 visibility: str = "public") -> str:
     attach_video(page, video, channel, attempts)
     log("파일 첨부 완료, 세부정보 입력 중")
 
@@ -930,7 +950,7 @@ def upload_video(page, video: Path, meta: dict, checks_timeout: int, landscape: 
 
     advance_to_visibility(page, checks_timeout)   # 세부정보 → (동영상 요소) → 검사 → 공개 상태
     early_url = grab_video_url(page) or early_url
-    select_public(page)
+    select_visibility(page, visibility)
     log(f"파일 전송 100% 대기 ({video.stat().st_size / 1024 / 1024:.0f}MB)")
     wait_upload_complete(page, upload_timeout)
     publish(page)
@@ -1361,6 +1381,7 @@ def run(args) -> int:
     video, meta_p = Path(args.video), Path(args.meta)
     episode = episode_of(video)
     rep = base_report(args.channel)
+    rep["visibility"] = getattr(args, "visibility", "public")
 
     # 중복 업로드 방지: 이전 리포트에 영상 주소가 있으면(고정댓글 실패 포함) 멈춘다
     old = report_path(episode)
@@ -1467,7 +1488,8 @@ def run(args) -> int:
                 log(f"고정댓글만 다시 시도: {url}")
             else:
                 url = upload_video(page, video, meta, args.checks_timeout, landscape=args.qc_landscape,
-                                   channel=args.channel, attempts=rep.setdefault("popup_attempts", []))
+                                   channel=args.channel, attempts=rep.setdefault("popup_attempts", []),
+                                   visibility=getattr(args, "visibility", "public"))
                 log(f"게시 완료: {url}")
             rep["url"] = url
             if not meta["pinned_comment"]:
@@ -1523,6 +1545,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--instrumental", action="store_true", help="대사 없는 음악 영상: STT 게이트 생략, 프레임 검수만")
     ap.add_argument("--qc-landscape", action="store_true", help="가로(16:9) 영상 품질 게이트")
     ap.add_argument("--checks-timeout", type=int, default=CHECKS_TIMEOUT_DEFAULT, help="저작권 검사 대기 최대 초")
+    ap.add_argument("--visibility", choices=("public", "unlisted", "private"), default="public",
+                    help="공개 상태 (기본 public, 작업 지시서 #172)")
     return ap
 
 
