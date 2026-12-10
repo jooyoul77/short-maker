@@ -687,7 +687,7 @@ def _eval_run(run: str) -> float | None:
 _MONEY_PCT = {"원": "원", "달러": "달러", "유로": "유로", "엔": "엔", "%": "%", "퍼센트": "%", "프로": "%"}
 # 작업 지시서 #173: 한글 수사에 단위가 공백 없이 붙은 표기('삼십사세'·'29개월')를 수사/단위로 띄운다.
 _KO_NUM_CHARS = "영일이삼사오육칠팔구십백천만억조"
-_GLUE_UNIT = re.compile(r"(\d+|[" + _KO_NUM_CHARS + "]{2,})(?=(개월|세|살|개|가지))")
+_GLUE_UNIT = re.compile(r"(\d+|[" + _KO_NUM_CHARS + "]{2,})(?=(개월|세|살|가지|개(?!월))[가-힣])")
 
 
 def _num_space(text: str) -> str:

@@ -24,3 +24,9 @@ def test_wrong_age_is_still_caught():
     stt = "3차 일반형은 소득 조건 없이 19세에서 43세면 됩니다."
     errs = audit_cuts(script, [{"word": w} for w in stt.split()], subtitles=None)
     assert errs and any(r["type"] == "number_misread" for r in errs[0]["reasons"])
+
+
+def test_price_units_are_not_lost_by_glue_spacing():
+    # #173 회귀: 띄어쓰기를 넣으면서 '3개 9,900원' 의 원 단위가 사라지던 문제
+    assert number_items("3개 9,900원", 0) == [(3.0, ""), (9900.0, "원")]
+    assert number_items("3개월 15,000원", 0) == [(3.0, ""), (15000.0, "원")]
