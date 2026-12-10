@@ -370,6 +370,24 @@ def _emoji(size: int) -> ImageFont.FreeTypeFont | None:
     return ImageFont.truetype(str(p), size) if p.exists() else None
 
 
+CTA_SIZE, CTA_SIZE_MIN = 58, 30
+
+
+def cta_size_for(text: str, draw) -> int:
+    """CTA 글자 크기 — 알약이 화면 밖으로 잘리지 않게 글자를 줄인다 (작업 지시서 #174).
+
+    기존에는 58px 고정이라 긴 CTA("…받아보실 수 있습니다")가 좌우로 잘렸다(161·172번 실측).
+    """
+    body = text.replace("👇", "").strip()
+    emo_w = 76 if "👇" in text else 0
+    size = CTA_SIZE
+    while size > CTA_SIZE_MIN:
+        if draw.textlength(body, font=font(size, "black")) + emo_w <= SW - 88:
+            return size
+        size -= 2
+    return CTA_SIZE_MIN
+
+
 def cta_layer(text: str, t: float) -> Image.Image:
     """흰 알약 + 검정 글자, 아래에서 올라오며 등장, 👇 는 두 번만 콕콕 (BRAND §5)."""
     im = Image.new("RGBA", (SW, SH), (0, 0, 0, 0))
@@ -378,8 +396,9 @@ def cta_layer(text: str, t: float) -> Image.Image:
     y = CTA_Y + 60 * (1 - a)
     emo = "👇" if "👇" in text else ""
     body = text.replace("👇", "").strip()
-    f = font(58, "black")
-    ef = _emoji(58) if emo else None
+    size = cta_size_for(text, d)
+    f = font(size, "black")
+    ef = _emoji(size) if emo else None
     tw = d.textlength(body, font=f) + (76 if emo else 0)
     x0 = SW / 2 - tw / 2 - 44
     d.rounded_rectangle((x0 + 6, y - 52 + 10, SW - x0 + 6, y + 52 + 10), radius=52, fill=(0, 0, 0, int(85 * a)))
