@@ -155,3 +155,9 @@
 - `studio/pipeline/anchor_loop.py`(PIL 5초 루프·오프닝 3.6초·PIP d340), `shorts_02 --anchor {none,opening,pip}`(기본 none).
 - LTXV I2V 시도는 육안 불합격(고개 숙임·입 벌어짐·끝 겹침) — PIL 루프 사용. `--i2v` 는 기본 출력 경로를 덮으니 `--out` 지정.
 - ffmpeg 9.1: 모노 + 앞 무음 + `-b:a 192k` 는 인코딩이 멈춘다(스테레오로 회피). yuv420p 에서 홀수 크롭 → rawvideo 밀림.
+
+## #189 핵심어 자모 CER·발음 프로브·배치 해시 (2026-12-11, 게이트 연결은 보류)
+- 선검증이 핵심어(`voice_metrics`·`critical_terms.json`·발음 사전)를 따로 검사: 컷 0.18, 숫자+단위 0.0, 2음절 이하 0.15, 3음절 이상 0.25. `pronunciation_probe` + 레지스트리, 배치 워커는 `<wav>.hash` 가 같을 때만 건너뜀.
+- S&P 는 `에스 앤 피` 로 띄움(ㄴ+ㅍ 연음으로 'SMP'처럼 들림). 공백은 검사에서 지우므로 게이트 통과와는 무관한 발음용 교정.
+- 보류: 게이트의 3음절 단어 검사(0.65)를 핵심어 검사로 교체하면 목록 밖 뭉개짐이 통과한다(`test_cut_audit_still_detects_mispronunciation`). 유지+추가 안은 `work/189_gate_C.patch`.
+- 남은 것: edge-tts 폴백은 여전히 존재 파일 skip, #189 이전 `voice_manifest.json` 잠금은 새 검사를 거치지 않음.

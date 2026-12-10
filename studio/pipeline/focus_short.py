@@ -245,7 +245,8 @@ def _precheck(raw: Path, plan: dict, order: dict, work: Path) -> dict:
     speaker, instruct = vc._voice(order)
     rep = vc.locked_report(work, raw, plan, order)
     if rep is None:
-        rep = vc.precheck_voice(raw, plan, speaker=speaker, instruct=instruct, work=work)
+        rep = vc.precheck_voice(raw, plan, speaker=speaker, instruct=instruct, work=work,
+                                critical_terms=order.get("critical_terms"))
         if rep["status"] == "fail" and rep["failed"]:
             log(f"발음 선검증 실패 컷 {rep['failed']} — 그 컷만 다시 합성")
             rep = vc.splice_failed(raw, plan, rep["failed"], order, work, report=rep)

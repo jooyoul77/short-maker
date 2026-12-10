@@ -2,11 +2,12 @@
 
     tts_venv\Scripts\python.exe tools\qwen3_tts_batch_worker.py --jobs jobs.json
 jobs.json = {"speaker": "Sohee", "language": "Korean", "instruct": "...", "items": [{"text": "...", "out": "a.wav"}, ...]}
-이미 out 파일이 있으면 건너뛴다(이어하기). 진행은 stdout 에 'PROGRESS i/n', 끝에 RESULT {json}.
+out 이 있고 사이드카(<out>.hash)의 대본·화자·지시·언어 해시가 같을 때만 건너뛴다(이어하기). --force 는 전부 재합성. 진행은 stdout 에 'PROGRESS i/n', 끝에 RESULT {json}.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import time
 from pathlib import Path
@@ -15,12 +16,30 @@ ROOT = Path(__file__).resolve().parents[1]
 MODEL_DIR = ROOT / "models_audio" / "Qwen__Qwen3-TTS-12Hz-1.7B-CustomVoice"
 
 
+def tts_hash(text: str, speaker: str, instruct: str, language: str) -> str:
+    return hashlib.sha256("\x00".join((text, speaker, instruct, language)).encode("utf-8")).hexdigest()[:16]
+
+
+def sidecar(out: Path) -> Path:
+    return out.with_suffix(out.suffix + ".hash")
+
+
+def should_synth(out: Path, digest: str, force: bool = False) -> bool:
+    if force or not out.exists() or out.stat().st_size <= 1000:
+        return True
+    try:
+        return sidecar(out).read_text(encoding="utf-8").strip() != digest
+    except (OSError, ValueError):
+        return True
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--jobs", required=True)
+    ap.add_argument("--force", action="store_true")
     a = ap.parse_args()
     jobs = json.loads(Path(a.jobs).read_text(encoding="utf-8"))
-    res = {"ok": False, "done": 0, "total": len(jobs["items"])}
+    res = {"ok": False, "done": 0, "total": len(jobs["items"]), "skipped": 0, "synth": 0}
     try:
         import soundfile as sf
         import torch
@@ -32,15 +51,22 @@ def main() -> int:
         audio = 0.0
         for i, it in enumerate(jobs["items"]):
             out = Path(it["out"])
-            if out.exists() and out.stat().st_size > 1000:
+            kw = {"text": it["text"], "language": it.get("language") or jobs.get("language", "Korean"),
+                  "speaker": it.get("speaker") or jobs.get("speaker", "Sohee")}
+            instruct = it.get("instruct") or jobs.get("instruct")
+            if instruct:
+                kw["instruct"] = instruct
+            digest = tts_hash(kw["text"], kw["speaker"], instruct or "", kw["language"])
+            if not should_synth(out, digest, a.force):
                 res["done"] += 1
+                res["skipped"] += 1
                 continue
-            kw = {"text": it["text"], "language": jobs.get("language", "Korean"), "speaker": jobs.get("speaker", "Sohee")}
-            if jobs.get("instruct"):
-                kw["instruct"] = jobs["instruct"]
+            sidecar(out).unlink(missing_ok=True)          # 쓰다가 죽으면 다음에 다시 합성
             wavs, sr = model.generate_custom_voice(**kw)
             out.parent.mkdir(parents=True, exist_ok=True)
             sf.write(str(out), wavs[0], sr)
+            sidecar(out).write_text(digest, encoding="utf-8")
+            res["synth"] += 1
             audio += len(wavs[0]) / sr
             res["done"] += 1
             print(f"PROGRESS {i + 1}/{res['total']} ({time.time() - t0:.0f}s, 음성 {audio:.0f}s)", flush=True)

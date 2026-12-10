@@ -17,10 +17,11 @@ from collections import Counter
 from pathlib import Path
 
 from studio.tools import script_pronounce_guard as guard
+from studio.tools import voice_metrics as vm
 from studio.tools import voice_plan as vp
 
 SCHEMA = "voice_precheck_v1"
-CER_MAX = 0.18
+CER_MAX = vm.CUT_CER_MAX
 MIN_SECONDS, MAX_LEAD, MAX_TAIL, MAX_CLIP = 0.3, 1.2, 1.5, 0.001
 GAP_SEC = 0.12
 HINT_TERMS = ("퍼센트", "기가바이트", "테라바이트", "금융위원회", "금융감독원", "한국은행", "연방준비제도",
@@ -81,16 +82,6 @@ def audio_health(wav, max_tail_silence: float = MAX_TAIL) -> dict:
     return out
 
 
-def _edit_distance(a: str, b: str) -> int:
-    prev = list(range(len(b) + 1))
-    for i, ca in enumerate(a, 1):
-        cur = [i]
-        for j, cb in enumerate(b, 1):
-            cur.append(min(prev[j] + 1, cur[-1] + 1, prev[j - 1] + (ca != cb)))
-        prev = cur
-    return prev[-1]
-
-
 def _comparable(text: str) -> str:
     """대본·STT 양쪽에 같은 정규화를 적용해 발음 형태끼리 비교한다."""
     from studio.pipeline.number_ko import apply_pronunciation
@@ -119,7 +110,7 @@ def _listen(raw, transcribe, hint: str) -> list[dict]:
 
 
 def precheck_voice(raw, plan: dict, *, transcribe=None, speaker: str | None = None, instruct: str | None = None,
-                   work=None, max_tail_silence: float = MAX_TAIL) -> dict:
+                   work=None, max_tail_silence: float = MAX_TAIL, critical_terms=None) -> dict:
     speaker = speaker or vp.DEFAULT_SPEAKER
     instruct = instruct or vp.DEFAULT_INSTRUCT
     rep = {"schema": SCHEMA, "ok": True, "status": "skipped", "reason": "", "raw": str(raw), "audio": {},
@@ -127,24 +118,28 @@ def precheck_voice(raw, plan: dict, *, transcribe=None, speaker: str | None = No
     try:
         rep["audio"] = audio_health(raw, max_tail_silence)
         words = _listen(raw, transcribe, _hint(plan))
-        from ai_gateway.quality_gate import _assign, _canon, _heard_numbers, _jamo, _merge_split_numbers
+        from ai_gateway.quality_gate import _assign, _canon, _heard_numbers, _merge_split_numbers
         merged = _merge_split_numbers(words)
         exp = [_comparable(c["spoken"]) for c in plan["cuts"]]
         canon = [_canon(x) for x in exp]
         groups: list[list[dict]] = [[] for _ in exp]
         for w, i in zip(merged, _assign([_comparable(w["word"]) for w in merged], canon)):
             groups[i].append(w)
-        for c, e, ec, ws in zip(plan["cuts"], exp, canon, groups):
-            heard = " ".join(w["word"] for w in ws)
-            hn = _comparable(heard)
-            a, b = _jamo(ec).replace(" ", ""), _jamo(_canon(hn)).replace(" ", "")
-            cer = _edit_distance(a, b) / max(1, len(a))
+        said = [" ".join(w["word"] for w in ws) for ws in groups]
+        normed = [_comparable(x) for x in said]
+        for i, (c, e, ec, ws) in enumerate(zip(plan["cuts"], exp, canon, groups)):
+            heard, hn = said[i], normed[i]
+            cer = vm.jamo_cer(ec, _canon(hn))
             lost = Counter(_heard_numbers(e)[0]) - Counter(_heard_numbers(hn)[0])
             # '물기 하나'·'한 번' 같은 관용 표현은 수량이 아니다 — 화면에 숫자가 없으면 10 미만은 글자 비교에 맡긴다
             digits = bool(re.search(r"\d", c["display"]))
             missing = [f"{v:g}" for v in lost.elements() if digits or v >= 10]
             dates = guard.verify_dates_preserved(c["display"], hn)["missing"]
-            if not heard or missing or dates:
+            near = _canon(" ".join(normed[max(0, i - 1):i + 2]))
+            critical = vm.without_reported(
+                vm.critical_violations(c["display"], c["spoken"], hn, extra=critical_terms, context=near),
+                [float(x) for x in missing])
+            if not heard or missing or dates or critical:
                 status = "fail"
             elif cer <= CER_MAX:
                 status = "pass"
@@ -153,7 +148,8 @@ def precheck_voice(raw, plan: dict, *, transcribe=None, speaker: str | None = No
             rep["cuts"].append({"cut": c["cut"], "display": c["display"], "spoken": c["spoken"],
                                 "hash": cut_hash(c["spoken"], speaker, instruct), "status": status,
                                 "cer": round(cer, 3), "heard": heard, "missing_numbers": missing,
-                                "missing_dates": dates,
+                                "missing_dates": dates, "critical": critical,
+                                "critical_worst": max((v["cer"] for v in critical), default=None),
                                 "span": [ws[0]["start"], ws[-1]["end"]] if ws else None})
         rep["words"] = words
     except Exception as e:  # noqa: BLE001 — 실패-오픈: 검사를 못 하면 막지 않는다
@@ -198,7 +194,8 @@ def lock_and_save(work, report: dict, plan: dict) -> Path:
     cuts = report["cuts"]
     entries = []
     for i, c in enumerate(cuts):
-        e = {"cut": c["cut"], "hash": c["hash"], "status": c["status"], "cer": c["cer"], "wav": None}
+        e = {"cut": c["cut"], "hash": c["hash"], "status": c["status"], "cer": c["cer"], "wav": None,
+             "critical": c.get("critical", []), "critical_worst": c.get("critical_worst")}
         prev = cuts[i - 1]["span"] if i else None
         nxt = cuts[i + 1]["span"] if i + 1 < len(cuts) else None
         if params and c["status"] == "pass" and c["span"] and (not i or prev) and (i + 1 == len(cuts) or nxt):
@@ -236,7 +233,7 @@ def locked_report(work, raw, plan: dict, order: dict | None = None) -> dict | No
     if not want or set(want) - set(passed) or not Path(raw).exists() or m.get("raw_sha256") != _sha(raw):
         return None
     return {"schema": SCHEMA, "ok": True, "status": "pass", "reason": "잠금", "raw": str(raw), "audio": {},
-            "cuts": [{**passed[h], "display": c["display"], "spoken": c["spoken"]} for h, c in zip(want, plan["cuts"])],
+            "cuts": [{"critical": [], "critical_worst": None, **passed[h], "display": c["display"], "spoken": c["spoken"]} for h, c in zip(want, plan["cuts"])],
             "failed": [], "worst_cer": max(passed[h]["cer"] for h in want), "cached": True, "words": []}
 
 
@@ -294,7 +291,8 @@ def splice_failed(raw, plan: dict, failed: list[int], order: dict, work, *, atte
     from ai_gateway import kinetic_subs as ks
     from studio.pipeline.focus_short import splice_sentences
     speaker, instruct = _voice(order)
-    kw = {"transcribe": transcribe, "speaker": speaker, "instruct": instruct, "work": work}
+    kw = {"transcribe": transcribe, "speaker": speaker, "instruct": instruct, "work": work,
+          "critical_terms": order.get("critical_terms")}
     rep = report or precheck_voice(raw, plan, **kw)
     # splice_sentences 는 문장부호로만 나누므로 끝 부호를 붙여 컷 번호와 맞춘다
     old_text = " ".join(c["spoken"] if re.search(r"[.!?？]$", c["spoken"]) else c["spoken"] + "."
@@ -312,7 +310,8 @@ def splice_failed(raw, plan: dict, failed: list[int], order: dict, work, *, atte
             break
         for i, c in enumerate(rep["cuts"]):
             if c["status"] == "pass":
-                new["cuts"][i] = {**new["cuts"][i], "status": "pass", "cer": c["cer"]}
+                new["cuts"][i] = {**new["cuts"][i], "status": "pass", "cer": c["cer"],
+                                  "critical": c.get("critical", []), "critical_worst": c.get("critical_worst")}
         _judge(new)
         rep = _save_report(new, work)
         failed = rep["failed"]

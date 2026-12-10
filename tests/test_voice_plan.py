@@ -58,3 +58,15 @@ def test_rule_path_decimals_and_dates():
     assert vp.rule_spoken("7.10%") == "칠점 일 퍼센트"
     assert vp.rule_spoken("3.40%") == "삼점 사 퍼센트"
     assert "점" not in vp.rule_spoken("2026.12.11")
+
+
+def test_registry_applies_whole_token(tmp_path, monkeypatch):
+    from studio.pipeline import number_ko as nk
+    from studio.tools import pronunciation_probe as pp
+    monkeypatch.setattr(nk, "PRON_PATH", tmp_path / "none.json")     # 사전 효과와 분리
+    monkeypatch.setattr(pp, "REGISTRY", tmp_path / "reg.json")
+    before = vp.rule_spoken("엔스케일 투자")
+    pp.put("엔스케일", "엔 스케일")
+    assert "엔 스케일" in vp.rule_spoken("엔스케일 투자")
+    pp.REGISTRY.unlink()
+    assert vp.rule_spoken("엔스케일 투자") == before == "엔스케일 투자"

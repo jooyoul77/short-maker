@@ -153,7 +153,8 @@ def _precheck_beats(items: list[dict], assemble, cues: list[dict], total: float)
     from studio.tools import voice_precheck as vc
     plan = {"cuts": [{"cut": i + 1, "display": t, "spoken": items[i]["text"]} for i, (t, _) in enumerate(BEATS)]}
     # 끝의 CTA 여백(수 초 무음)은 의도한 것이라 뒤 무음은 보지 않는다
-    kw = {"instruct": lr.VOICE_INSTRUCT, "work": WORK, "max_tail_silence": float("inf")}
+    kw = {"instruct": lr.VOICE_INSTRUCT, "work": WORK, "max_tail_silence": float("inf"),
+          "critical_terms": None}
     rep = vc.precheck_voice(WORK / "narration_raw.wav", plan, **kw)
     if rep["status"] == "fail" and rep["failed"]:
         redo = []

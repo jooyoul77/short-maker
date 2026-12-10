@@ -19,7 +19,7 @@ from studio.core.paths import ROOT
 from studio.tools import script_pronounce_guard as guard
 
 SCHEMA = "voice_plan_v1"
-RULE_VERSION = "r1"
+RULE_VERSION = "r2"
 CUT_SPLIT = r"(?<=[.!?？])\s+|\n+"          # ai_gateway.quality_gate.split_cuts 와 같은 경계 (테스트로 고정)
 LONG_CUT = 60
 CACHE_DIR = ROOT / "output" / ".cache" / "pronounce"
@@ -36,7 +36,8 @@ def split_display(narration: str) -> list[str]:
 
 def rule_spoken(display: str) -> str:
     from studio.pipeline.number_ko import apply_pronunciation, normalize_tts_text
-    text = guard.read_dates_and_decimals(apply_pronunciation(display))
+    from studio.tools.pronunciation_probe import apply_registry    # #189: 프로브가 고른 표기(토큰 전체만)
+    text = guard.read_dates_and_decimals(apply_pronunciation(apply_registry(display)))
     return guard.normalize_for_tts(normalize_tts_text(text))
 
 

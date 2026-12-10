@@ -105,3 +105,46 @@ def test_idiomatic_native_number_is_not_a_quantity(tmp_path):
     assert rep["ok"], rep["cuts"]
     _, _, rep = run(tmp_path, ["물겨나 뿐인데 샐러드가 달라집니다."], script="물기 하나 뿐인데 샐러드가 달라집니다.")
     assert rep["cuts"][0]["missing_numbers"] == []
+
+
+def test_mangled_dict_term_fails(tmp_path, monkeypatch):
+    from studio.pipeline import number_ko as nk
+    d = nk.load_pronunciation()
+    d["replace"]["휘발유"] = "기름값"
+    monkeypatch.setattr(nk, "load_pronunciation", lambda: d)
+    _, _, rep = run(tmp_path, ["피발류 8.6% 덕분입니다."], script="휘발유 8.6% 덕분입니다.")
+    assert rep["cuts"][0]["status"] == "fail" and rep["failed"] == [1]
+    assert "기름값" in [v["term"] for v in rep["cuts"][0]["critical"]]
+
+
+@pytest.mark.parametrize("heard,ok", [("그런데 낯선 딱 지수는 3.03% 빠졌습니다.", False),
+                                      ("그런데 나스닥 지수는 3.03% 빠졌습니다.", True)])
+def test_nasdaq_term(tmp_path, heard, ok):
+    _, _, rep = run(tmp_path, [heard], script="그런데 나스닥 지수는 3.03% 빠졌습니다.")
+    assert rep["ok"] is ok, rep["cuts"]
+
+
+# #187 이 실제로 받아쓴 줄들 (대본, STT) — None 은 대본 그대로
+REAL_187 = [
+    ("물가는 예상대로, 증시는 무너졌습니다.", "물가는 예상대로 증시는 무너졌습니다."),
+    ("11월 물가는 한 달 전보다 0.1% 내렸습니다.", None),
+    ("1년 전보다는 3.7% 예상과 똑같았습니다.", None),
+    ("휘발유 8.6%, 에너지 4.6% 덕분입니다.", "피발류 8.6%, 에너지 4.6% 덕분입니다."),
+    ("근원 물가는 0.2%, 1년으로 2.9% 올랐습니다.", None),
+    ("그런데 다우 3.14%, 나스닥 지수는 3.03% 빠졌습니다.", "그런데 다오 3.14% 나스닥 지수는 3.03% 빠졌습니다."),
+    ("S&P 500은 2.88%, 종목 97%가 하락했습니다.", "에스앤피 500은 2.88% 종목 97%가 하락했습니다."),
+    ("10년 물금리는 장종 4.99%까지 마감은 4.91%였습니다.", None),
+    ("왜일까요? 물가가 연준 목표의 2배에 가까웠습니다.", "왜일까요? 물가가 연준 목표에 2배에 가까웠습니다."),
+    ("시장은 1월 금리 인상 확률을 75.8%로 봅니다.", None),
+    ("엔비디아가 투자한 데이터센터 업체가 공사를 멈췄습니다.", "엔비디아가 투자한 데이터 센터 업체가 공사를 멈췄습니다."),
+    ("연말 손절 매도까지 겹쳤습니다.", None),
+    ("어제 버티던 시장이 하루만에 뒤집혔습니다. 다음은 환율입니다.", "어제 버티던 시장에 하루만에 뒤집혔습니다. 다음은 환율입니다."),
+]
+
+
+def test_real_187_only_gasoline_and_dow_fail(tmp_path):
+    script = " ".join(s for s, _ in REAL_187)
+    _, _, rep = run(tmp_path, [h or s for s, h in REAL_187], script=script)
+    bad = [c["display"] for c in rep["cuts"] if c["status"] == "fail"]
+    assert len(bad) == 2 and "휘발유" in bad[0] and "다우" in bad[1], [
+        (c["cut"], c["display"], c["cer"], c["missing_numbers"], c["critical"]) for c in rep["cuts"] if c["status"] == "fail"]
