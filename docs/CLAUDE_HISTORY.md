@@ -149,3 +149,4 @@
 - `voice_plan`(화면/음성 분리)·`script_pronounce_guard` 보강·`voice_precheck`(컷별 STT·잠금) → `focus_short.make_voice`·`shorts_02.make_voice` 연결, 불합격이면 렌더 전 중단.
 - `voice_info.tts_text` 는 게이트용(숫자 표기 유지), 실제 TTS 입력은 `spoken_text` — '열여덟 명'·'시월'은 게이트 자막 숫자 검사에서 불합격 나기 때문.
 - 선검증은 컷 평균(CER 0.18)이라 긴 문장의 한 글자 뭉개짐은 통과한다(업로드 게이트가 잡는 몫).
+- 2026-12-11 #186 pronunciation_dict CPI·AI·S&P + 라틴 키 경계 매칭, tests/test_pronunciation_latin.py

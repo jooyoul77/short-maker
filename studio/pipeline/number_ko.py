@@ -53,11 +53,17 @@ def load_pronunciation() -> dict:
     return {k: dict(d.get(k) or {}) for k in ("replace", "stt_equiv")}
 
 
+_LATIN_KEY = re.compile(r"^[A-Za-z0-9&.\- ]+$")
+
+
 def apply_pronunciation(text: str, section: str = "replace") -> str:
-    """발음 사전의 표기를 읽기로 바꾼다 (긴 표기부터)."""
+    """발음 사전의 표기를 읽기로 바꾼다 (긴 표기부터). 영문 약어 키는 단어 경계에서만 바꾼다(AI ⊂ AIR 방지)."""
     table = load_pronunciation()[section]
     for key in sorted(table, key=len, reverse=True):
-        text = text.replace(key, table[key])
+        if _LATIN_KEY.match(key):
+            text = re.sub(rf"(?<![A-Za-z]){re.escape(key)}(?![A-Za-z])", table[key].replace("\\", "\\\\"), text)
+        else:
+            text = text.replace(key, table[key])
     return text
 
 
