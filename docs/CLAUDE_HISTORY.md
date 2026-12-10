@@ -136,3 +136,6 @@
 - ① `pytest tests` 에 test_ai_gateway·test_studio_v2·test_camera_presets·test_anti_ai_check·test_real_photo·test_quality_gate·test_focus_short·test_external_clips·test_stats_longform·test_naver_clip_uploader·test_upload_gate·test_tts_cut_audit·test_longform_gate111 포함.
 - ② #169
 - ③ 유효
+
+## #170 draft_module_llm 수리
+- 코드펜스 줄 단위 파싱, 호출 타임아웃·폴백(`--source auto`·`--budget`), pytest 실패를 다음 라운드로 전달.
