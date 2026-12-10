@@ -140,16 +140,6 @@ def _shorts():
     return shorts_auto_fomc
 
 
-def to_drive(files: list[Path]) -> Path:
-    """rendered/ 의 파일을 드라이브로만 복사 (.part 후 이름 바꾸기)."""
-    lr.DRIVE_OUT.mkdir(parents=True, exist_ok=True)
-    for p in files:
-        tmp = lr.DRIVE_OUT / (p.name + ".part")
-        shutil.copy2(p, tmp)
-        tmp.replace(lr.DRIVE_OUT / p.name)
-    return lr.DRIVE_OUT
-
-
 def dur(p: Path) -> float:
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(p)], capture_output=True, text=True)
     return round(float(r.stdout.strip()), 1)
