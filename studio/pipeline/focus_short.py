@@ -198,7 +198,8 @@ def _speak_order(text: str, out: Path, order: dict) -> dict:
                  instruct=order.get("tts_instruct") or "밝고 또렷한 홈쇼핑 아나운서 톤, 조금 빠르게")
 
 
-def splice_sentences(raw: Path, old_text: str, fixes: list[dict], order: dict, work: Path, words=None) -> bool:
+def splice_sentences(raw: Path, old_text: str, fixes: list[dict], order: dict, work: Path, words=None, *,
+                     speak=None) -> bool:
     """원본 음성(voice_raw.wav)에서 문제 문장 구간만 새로 합성한 소리로 바꿔 끼운다.
     문장 경계를 못 잡거나 합성에 실패하면 False (호출 쪽이 전체를 다시 합성)."""
     import wave
@@ -226,7 +227,7 @@ def splice_sentences(raw: Path, old_text: str, fixes: list[dict], order: dict, w
     gap = bytes(int(rate * 0.12) * 2)
     for f in fixes:
         new = work / f"resynth_{f['index']:02d}.wav"
-        if not _speak_order(f["tts"], new, order).get("ok"):
+        if not (speak or _speak_order)(f["tts"], new, order).get("ok"):
             return False
         parts[f["index"]] = gap + pcm(new, work / f"resynth_{f['index']:02d}_pcm.wav", rate)[1] + gap
         log(f"문장 {f['index'] + 1} 만 다시 합성: {f['tts']}")
@@ -238,34 +239,69 @@ def splice_sentences(raw: Path, old_text: str, fixes: list[dict], order: dict, w
     return True
 
 
+def _precheck(raw: Path, plan: dict, order: dict, work: Path) -> dict:
+    """작업 지시서 #184: 컷별 음성 선검증 → 실패 컷 재합성 → 통과 컷 잠금."""
+    from studio.tools import voice_precheck as vc
+    speaker, instruct = vc._voice(order)
+    rep = vc.locked_report(work, raw, plan, order)
+    if rep is None:
+        rep = vc.precheck_voice(raw, plan, speaker=speaker, instruct=instruct, work=work)
+        if rep["status"] == "fail" and rep["failed"]:
+            log(f"발음 선검증 실패 컷 {rep['failed']} — 그 컷만 다시 합성")
+            rep = vc.splice_failed(raw, plan, rep["failed"], order, work, report=rep)
+        if rep["status"] != "skipped":
+            vc.lock_and_save(work, rep, plan)
+    if rep["status"] == "skipped":
+        log(f"경고: 발음 선검증 건너뜀 ({rep['reason']}) — 업로드 게이트에서 검사")
+    elif not rep["ok"]:
+        raise RuntimeError(f"발음 선검증 실패: 컷 {rep['failed']} / {rep['reason']}")
+    return {k: rep[k] for k in ("status", "failed", "worst_cer", "cached")}
+
+
 def make_voice(order: dict, work: Path, reuse: bool = False) -> dict:
-    from ai_gateway import speak
     from ai_gateway.audio_mastering import master_announcer_voice, measure_loudness
     raw, out, meta = work / "voice_raw.wav", work / "narration.wav", work / "voice_info.json"
+    from studio.tools import voice_plan as vp
+    from studio.tools import voice_precheck as vc
     info: dict = {}
     override = order.get("tts_text_override")      # 작업 지시서 #103: STT 게이트가 재띄어쓰기한 대본
     old = json.loads(meta.read_text(encoding="utf-8")) if meta.exists() else {}
     fixes = order.get("tts_resynth")                # 작업 지시서 #110: 문제 문장만 다시 합성
-    if fixes and raw.exists() and old and splice_sentences(raw, old.get("tts_text") or "", fixes, order, work):
+    # 작업 지시서 #184: 화면 표기(narration)는 그대로 두고, TTS 가 읽을 문자열(spoken)을 컷별로 만든다.
+    # tts_text(게이트·사이드카용)는 숫자 표기를 예전대로 둔다 — voice_plan 모듈 설명 참고.
+    plan = vp.build_plan(override or order["narration"], order, llm=False if override else None)
+    spoken = vp.join_cuts([x["spoken"] for x in plan["cuts"]])
+    tts_text = override or vp.join_cuts([x["gate"] for x in plan["cuts"]])
+    same = old.get("spoken_text") == spoken if "spoken_text" in old else old.get("tts_text") == tts_text
+
+    def keep(extra: dict) -> None:
         info.update(old)
-        info.update({"tts_text": override, "resynth_sentences": [f["index"] + 1 for f in fixes]})
+        info.update(extra)
         meta.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
-    elif reuse and raw.exists() and old and not fixes and (not override or old.get("tts_text") == override):
+
+    if fixes and raw.exists() and old and splice_sentences(raw, old.get("tts_text") or "", fixes, order, work):
+        keep({"tts_text": override, "spoken_text": spoken,
+              "resynth_sentences": [x["index"] + 1 for x in fixes]})
+    elif reuse and raw.exists() and old and not fixes and same:
         info.update(old)
         info["reused"] = True
+    elif reuse and raw.exists() and old and not fixes and vc.assemble_from_lock(raw, plan, order, work):
+        log("잠긴 컷은 그대로 두고 바뀐 컷만 다시 합성")
+        keep({"tts_text": tts_text, "spoken_text": spoken, "reused": "partial"})
     else:
-        from studio.pipeline.number_ko import apply_pronunciation, normalize_tts_text
-        # 작업 지시서 #87: 가격·수량 한글 읽기 + 단위 띄어쓰기
-        tts_text = override or normalize_tts_text(apply_pronunciation(order["narration"]))
-        if tts_text != order["narration"]:
-            log(f"TTS 숫자 변환: {order['narration']} → {tts_text}")
+        if spoken != order["narration"]:
+            log(f"TTS 읽기 변환: {order['narration']} → {spoken}")
         log("Qwen3-TTS(소희) 내레이션 합성")
-        r = _speak_order(tts_text, raw, order)
+        r = _speak_order(spoken, raw, order)
         res = r.get("result") or {}
         if not r.get("ok"):
             raise RuntimeError(f"TTS 실패: {res.get('error') or r.get('error')}")
-        info.update({"tts_text": tts_text, "engine": r.get("model"), "speaker": res.get("speaker"),
+        info.update({"tts_text": tts_text, "spoken_text": spoken, "engine": r.get("model"),
+                     "speaker": res.get("speaker"),
                      "fallback": r.get("fallback_from") or (r.get("model") != "qwen3_tts" or None)})
+        meta.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
+    if order.get("voice_precheck") is not False:      # 작업 지시서 #184: 불합격이면 렌더로 넘어가지 않는다
+        info["precheck"] = _precheck(raw, plan, order, work)
         meta.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
     # 말 앞뒤 무음 정리 + 쇼츠 템포(atempo) — 소희 기본 속도가 느리면 tempo 로 당긴다
     tempo = float(order.get("voice_tempo") or 1.0)

@@ -1,0 +1,107 @@
+"""작업 지시서 #184 3단: 컷별 음성 선검증·잠금 — 모의 transcribe, 네트워크·GPU 불필요."""
+from __future__ import annotations
+
+import wave
+
+import pytest
+
+from studio.tools import voice_plan as vp
+from studio.tools import voice_precheck as vc
+from tests.voice_mocks import tone, words
+
+SCRIPT = "오늘은 새 소식을 전해 드립니다. 모집. 금리는 4.00%입니다."
+HEARD = ["오늘은 새 소식을 전해 드립니다.", "모집.", "금리는 4.00%입니다."]
+
+
+def run(tmp_path, heard, script=SCRIPT, **kw):
+    plan = vp.build_plan(script, llm=False)
+    raw = tone(tmp_path / "voice_raw.wav")
+    return plan, raw, vc.precheck_voice(raw, plan, transcribe=lambda p: words(*heard), work=tmp_path, **kw)
+
+
+def test_all_pass(tmp_path):
+    _, _, rep = run(tmp_path, HEARD)
+    assert rep["ok"] and rep["status"] == "pass" and [c["status"] for c in rep["cuts"]] == ["pass"] * 3
+    assert (tmp_path / "voice_precheck_report.json").exists()
+
+
+def test_only_mangled_cut_fails(tmp_path):
+    _, _, rep = run(tmp_path, [HEARD[0], "무집.", HEARD[2]])
+    assert not rep["ok"] and rep["failed"] == [2]
+    assert [c["status"] for c in rep["cuts"]] == ["pass", "fail", "pass"]
+
+
+@pytest.mark.parametrize("heard", ["금리는 사점영영 퍼센트입니다.", "금리는 4.00 퍼센트입니다.", "금리는 사 퍼센트입니다."])
+def test_number_spelling_difference_is_not_an_error(tmp_path, heard):
+    _, _, rep = run(tmp_path, [HEARD[0], HEARD[1], heard])
+    assert rep["ok"], rep["cuts"][2]
+
+
+def test_wrong_number_fails(tmp_path):
+    _, _, rep = run(tmp_path, [HEARD[0], HEARD[1], "금리는 5%입니다."])
+    assert rep["failed"] == [3] and rep["cuts"][2]["missing_numbers"] == ["4"]
+
+
+def test_word_count_mismatch_is_unknown(tmp_path):
+    _, _, rep = run(tmp_path, ["오늘은 전해.", HEARD[1], HEARD[2]])
+    assert rep["cuts"][0]["status"] == "unknown" and rep["ok"] and rep["failed"] == []
+
+
+def test_stt_unavailable_is_skipped(tmp_path):
+    plan = vp.build_plan(SCRIPT, llm=False)
+    raw = tone(tmp_path / "voice_raw.wav")
+
+    def boom(p):
+        raise RuntimeError("CUDA 없음")
+
+    for fn in (boom, lambda p: None):
+        rep = vc.precheck_voice(raw, plan, transcribe=fn)
+        assert rep["status"] == "skipped" and rep["ok"] and rep["reason"]
+
+
+def test_prompt_is_hint_not_script(tmp_path):
+    seen = {}
+
+    def fn(raw, prompt=None):
+        seen["prompt"] = prompt
+        return words(*HEARD)
+
+    vc.precheck_voice(tone(tmp_path / "a.wav"), vp.build_plan(SCRIPT, llm=False), transcribe=fn)
+    assert seen["prompt"].startswith("경제 뉴스 아나운서") and "모집" not in seen["prompt"]
+
+
+def test_lock_cached_and_partial_assembly(tmp_path):
+    plan, raw, rep = run(tmp_path, HEARD)
+    vc.lock_and_save(tmp_path, rep, plan)
+    assert len(list((tmp_path / "voice_cuts").glob("*.wav"))) == 3
+    hit = vc.locked_report(tmp_path, raw, plan, {})
+    assert hit["cached"] and hit["status"] == "pass"
+    new = vp.build_plan(SCRIPT.replace("모집.", "마감."), llm=False)
+    assert vc.locked_report(tmp_path, raw, new, {}) is None
+    said = []
+
+    def speak(text, out, order):
+        said.append(text)
+        tone(out, 0.5)
+        return {"ok": True}
+
+    assert vc.assemble_from_lock(raw, new, {}, tmp_path, speak=speak)
+    assert said == ["마감."]
+    with wave.open(str(raw)) as w:
+        assert w.getnframes() > 0
+
+
+@pytest.mark.parametrize("kw,bad", [
+    (dict(sec=0.1), "길이"), (dict(sec=1.0, lead=2.0), "앞 무음"), (dict(sec=1.0, amp=60000), "클리핑"),
+])
+def test_audio_health(tmp_path, kw, bad):
+    h = vc.audio_health(tone(tmp_path / "x.wav", **kw))
+    assert h["ok"] is False and any(bad in r for r in h["reasons"])
+    assert vc.audio_health(tone(tmp_path / "ok.wav"))["ok"] is True
+
+
+def test_idiomatic_native_number_is_not_a_quantity(tmp_path):
+    _, _, rep = run(tmp_path, ["물기 하나뿐인데 샐러드가 달라집니다."], script="물기 하나 뿐인데 샐러드가 달라집니다.")
+    assert rep["ok"], rep["cuts"]
+    _, _, rep = run(tmp_path, ["물겨나 뿐인데 샐러드가 달라집니다."], script="물기 하나 뿐인데 샐러드가 달라집니다.")
+    assert rep["cuts"][0]["missing_numbers"] == []

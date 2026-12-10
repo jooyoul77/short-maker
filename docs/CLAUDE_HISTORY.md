@@ -144,3 +144,8 @@
 - `4.00%`→`사 퍼센트`, `18명`→`열여덟 명` 같은 TTS 구어체 변환 + 숫자 보존 검사 독립 모듈. 2라운드 만에 pytest 통과(1라운드 qwen3:14b 는 테스트 3개 계약 위반, 통과본은 Gemini `gemini-3.8-flash` 작성).
 - 파이프라인 미연결(실험 모듈). 스펙 `specs/script_pronounce_guard.md`.
 - 2026-12-10 #172 uploader --visibility(public/unlisted/private) 추가, tests/test_uploader_visibility.py
+
+## #184 발음·자막 4단 파이프라인 (2026-12-11)
+- `voice_plan`(화면/음성 분리)·`script_pronounce_guard` 보강·`voice_precheck`(컷별 STT·잠금) → `focus_short.make_voice`·`shorts_02.make_voice` 연결, 불합격이면 렌더 전 중단.
+- `voice_info.tts_text` 는 게이트용(숫자 표기 유지), 실제 TTS 입력은 `spoken_text` — '열여덟 명'·'시월'은 게이트 자막 숫자 검사에서 불합격 나기 때문.
+- 선검증은 컷 평균(CER 0.18)이라 긴 문장의 한 글자 뭉개짐은 통과한다(업로드 게이트가 잡는 몫).

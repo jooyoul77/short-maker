@@ -147,6 +147,34 @@ def cta_layer(t: float) -> Image.Image:
 
 
 # ---------------------------------------------------------------- 음성
+def _precheck_beats(items: list[dict], assemble, cues: list[dict], total: float) -> tuple[list[dict], float]:
+    """작업 지시서 #184: 조립 직후 비트별 STT 검사. 실패 비트만 1회 다시 합성하고, 그래도 실패면 중단."""
+    from studio.pipeline.number_ko import respace_tts_text
+    from studio.tools import voice_precheck as vc
+    plan = {"cuts": [{"cut": i + 1, "display": t, "spoken": items[i]["text"]} for i, (t, _) in enumerate(BEATS)]}
+    # 끝의 CTA 여백(수 초 무음)은 의도한 것이라 뒤 무음은 보지 않는다
+    kw = {"instruct": lr.VOICE_INSTRUCT, "work": WORK, "max_tail_silence": float("inf")}
+    rep = vc.precheck_voice(WORK / "narration_raw.wav", plan, **kw)
+    if rep["status"] == "fail" and rep["failed"]:
+        redo = []
+        for n in rep["failed"]:
+            it = items[n - 1]
+            text = respace_tts_text(it["text"])
+            if text == it["text"]:
+                text = text.replace(" ", ", ", 1)
+            Path(it["out"]).unlink(missing_ok=True)      # 배치 워커는 있는 파일을 건너뛴다
+            redo.append({"text": text, "out": it["out"]})
+        log(f"발음 선검증 실패 비트 {rep['failed']} — 다시 합성")
+        lr._tts_batch(redo, "qwen")
+        cues, total = assemble()
+        rep = vc.precheck_voice(WORK / "narration_raw.wav", plan, **kw)
+    if rep["status"] == "skipped":
+        log(f"경고: 발음 선검증 건너뜀 ({rep['reason']})")
+    elif not rep["ok"]:
+        raise RuntimeError(f"발음 선검증 실패: 컷 {rep['failed']} / {rep['reason']}")
+    return cues, total
+
+
 def make_voice(reuse: bool) -> dict:
     from ai_gateway.audio_mastering import master_announcer_voice
     WORK.mkdir(parents=True, exist_ok=True)
@@ -157,27 +185,32 @@ def make_voice(reuse: bool) -> dict:
     items = [{"text": lr._speak(t), "out": str(vd / f"b{i:02d}.wav")} for i, (t, _) in enumerate(BEATS)]
     if not (reuse and all(Path(i["out"]).exists() for i in items)):
         lr._tts_batch(items, "qwen")
-    rate, gap, lead = 48000, 0.28, 0.2
-    sil = lambda s: b"\x00\x00" * int(rate * s)  # noqa: E731
-    frames, t, cues = [sil(lead)], lead, []
-    for i, (text, card) in enumerate(BEATS):
-        src, pcm = vd / f"b{i:02d}.wav", vd / f"b{i:02d}_48k.wav"
-        lr.ff(["-i", str(src), "-af", "silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.03,areverse,"
-               "silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.05,areverse," + lr.econ_atempo(),
-               "-ar", str(rate), "-ac", "1", "-sample_fmt", "s16", str(pcm)])
-        with wave.open(str(pcm)) as w:
-            data = w.readframes(w.getnframes())
-        dur = len(data) / 2 / rate
-        cues.append({"text": text, "card": card, "start": t, "end": t + dur})
-        frames += [data, sil(gap)]
-        t += dur + gap
-    t_end = t
-    total = max(t_end + 0.4, 30.5)      # 마지막 3초 = CTA (마지막 말 "풀영상에서…" 과 겹쳐 시작)
-    frames.append(sil(total - t_end))
+    def assemble():
+        rate, gap, lead = 48000, 0.28, 0.2
+        sil = lambda s: b"\x00\x00" * int(rate * s)  # noqa: E731
+        frames, t, cues = [sil(lead)], lead, []
+        for i, (text, card) in enumerate(BEATS):
+            src, pcm = vd / f"b{i:02d}.wav", vd / f"b{i:02d}_48k.wav"
+            lr.ff(["-i", str(src), "-af", "silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.03,areverse,"
+                   "silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.05,areverse," + lr.econ_atempo(),
+                   "-ar", str(rate), "-ac", "1", "-sample_fmt", "s16", str(pcm)])
+            with wave.open(str(pcm)) as w:
+                data = w.readframes(w.getnframes())
+            dur = len(data) / 2 / rate
+            cues.append({"text": text, "card": card, "start": t, "end": t + dur})
+            frames += [data, sil(gap)]
+            t += dur + gap
+        t_end = t
+        total = max(t_end + 0.4, 30.5)      # 마지막 3초 = CTA (마지막 말 "풀영상에서…" 과 겹쳐 시작)
+        frames.append(sil(total - t_end))
+        raw = WORK / "narration_raw.wav"
+        with wave.open(str(raw), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
+            w.writeframes(b"".join(frames))
+        return cues, total
+
+    cues, total = _precheck_beats(items, assemble, *assemble())
     raw = WORK / "narration_raw.wav"
-    with wave.open(str(raw), "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
-        w.writeframes(b"".join(frames))
     mastered = WORK / "narration.wav"
     master_announcer_voice(raw, mastered)
     return {"cues": cues, "total": round(total * FPS) / FPS, "narration": mastered}

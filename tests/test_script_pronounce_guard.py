@@ -1,6 +1,8 @@
 import sys, pathlib
+import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-from studio.tools.script_pronounce_guard import normalize_for_tts, verify_numbers_preserved, guard_script_lines
+from studio.tools.script_pronounce_guard import (guard_cut, guard_script_lines, normalize_for_tts,
+                                                verify_dates_preserved, verify_numbers_preserved)
 
 
 def test_table_cases_decimals():
@@ -78,3 +80,70 @@ def test_native_100_fallback_and_boundary():
     assert normalize_for_tts("45명") == "마흔다섯 명"
     v = verify_numbers_preserved("45명", "마흔다섯 명")
     assert v["ok"] is True
+
+
+# ---------------------------------------------------------------- 작업 지시서 #184
+def test_184_latin_boundary():
+    assert normalize_for_tts("5GB") == "오 기가바이트"
+    assert normalize_for_tts("5GB 저장") == "오 기가바이트 저장"
+    assert normalize_for_tts("5G") == "파이브쥐"
+
+
+def test_184_longest_unit_first():
+    assert normalize_for_tts("3개월") == "삼 개월"
+    assert normalize_for_tts("12개월") == "십이 개월"
+    assert normalize_for_tts("2개") == "두 개"
+    assert normalize_for_tts("3시간") == "세 시간"
+
+
+@pytest.mark.parametrize("display,spoken,ok", [
+    ("3개월", "세월", False), ("2명", "이용", False), ("18명", "열여덟", False),
+    ("18명", "열여덟 명", True), ("4.00%", "사 퍼센트", True), ("5GB", "파이브쥐B", False),
+])
+def test_184_verify_boundaries(display, spoken, ok):
+    assert verify_numbers_preserved(display, spoken)["ok"] is ok
+
+
+def test_184_decimals_and_abbreviations():
+    assert normalize_for_tts("4.00%") == "사 퍼센트"
+    assert normalize_for_tts("7.10%") == "칠점 일 퍼센트"
+    assert normalize_for_tts("3.40%") == "삼점 사 퍼센트"
+    assert normalize_for_tts("금융위 발표") == "금융위원회 발표"
+    assert normalize_for_tts("한은") == "한국은행"
+    assert normalize_for_tts("AI ETF") == "에이아이 이티에프"
+    assert normalize_for_tts("verify") == "verify"
+    assert guard_cut("verify", normalize_for_tts("verify"))["latin_left"] is True
+
+
+def test_184_abbreviation_false_friends():
+    for s in ["금융위기 때", "금융위원회", "제한은 없어요", "권한은 큽니다", "국민연금 수령액"]:
+        assert normalize_for_tts(s) == s
+
+
+def test_184_natural_readings():
+    assert normalize_for_tts("6월") == "유월"
+    assert normalize_for_tts("10월") == "시월"
+    assert normalize_for_tts("4시") == "네 시"
+    assert normalize_for_tts("3번째") == "세 번째"
+    assert normalize_for_tts("20대") == "이십 대"
+    assert normalize_for_tts("B2B") == "B2B"
+    assert normalize_for_tts("3.75퍼센트") == "삼점 칠오 퍼센트"
+    assert normalize_for_tts("2026-12-11") == "이천이십육 년 십이 월 십일 일"
+
+
+@pytest.mark.parametrize("display,spoken,ok", [
+    ("2026년 12월 11일", "이천이십육년 십이월 십일일", True),
+    ("2026년 12월 11일", "이공이육년 십이 월 십일 일", True),
+    ("2026년 12월 11일", "이천이십육년 십이월 십이일", False),
+    ("2026년 12월 11일", "이천이십오년 십이월 십일일", False),
+    ("12/11", "십이월 십일일", True),
+    ("12/11", "12/11", True),
+    ("12/11", "십일월 십일일", False),
+    ("12/11", "십이월 십일", False),
+    ("2026.12.11", normalize_for_tts("2026.12.11"), True),
+    ("2026.12.11", "이천이십육년 십이월 십일일", True),
+    ("2026.12.11", "이천이십육년 십일월 십일일", False),
+    ("2026.12.11", "이천이십육점 일이", False),
+])
+def test_184_dates(display, spoken, ok):
+    assert verify_dates_preserved(display, spoken)["ok"] is ok

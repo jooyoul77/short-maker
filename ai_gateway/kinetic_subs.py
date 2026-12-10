@@ -93,21 +93,22 @@ def _load_16k(audio: str | Path):
 
 
 def transcribe_words(audio: str | Path, model_size: str = "small", device: str = "auto",
-                     language: str = "ko", script: str | None = None, info: dict | None = None) -> list[dict]:
+                     language: str = "ko", script: str | None = None, info: dict | None = None, *,
+                     prompt: str | None = None) -> list[dict]:
     """[{word, start, end, prob}] — 한국어 어절 단위. script 를 주면 align_to_script 로 글자 교정."""
     model, dev, ct = load_whisper(model_size, device)
     t0 = time.time()
     try:
         segs, meta = model.transcribe(_load_16k(audio), language=language, word_timestamps=True,
                                       vad_filter=False, beam_size=5,
-                                      initial_prompt=script)
+                                      initial_prompt=f"{script or ''} {prompt}".strip()[:200] if prompt else script)
         words = [{"word": w.word.strip(), "start": round(w.start, 3), "end": round(w.end, 3),
                   "prob": round(w.probability, 3)} for s in segs for w in (s.words or []) if w.word.strip()]
     except Exception as e:  # noqa: BLE001 — CUDA 런타임 DLL 은 transcribe 시점에 터지기도 한다
         if dev != "cuda" or device != "auto":
             raise
         log(f"whisper cuda 실행 실패 → cpu 재시도: {str(e)[:120]}")
-        return transcribe_words(audio, model_size, "cpu", language, script, info)
+        return transcribe_words(audio, model_size, "cpu", language, script, info, prompt=prompt)
     if info is not None:
         info.update({"model": f"faster-whisper-{model_size}", "device": dev, "compute_type": ct,
                      "elapsed_sec": round(time.time() - t0, 2), "raw_words": [dict(w) for w in words],
