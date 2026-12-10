@@ -834,13 +834,40 @@ def _merge_split_numbers(words: list[dict]) -> list[dict]:
     return out
 
 
+_NAT_ONE = {"하나": 1, "한": 1, "둘": 2, "두": 2, "셋": 3, "세": 3, "넷": 4, "네": 4, "다섯": 5, "여섯": 6, "일곱": 7, "여덟": 8, "아홉": 9}
+_NAT_TEN = {"열": 10, "스물": 20, "서른": 30, "마흔": 40, "쉰": 50, "예순": 60, "일흔": 70, "여든": 80, "아흔": 90}
+_NAT_UNIT = "명|개|살|시|번|달|해|권|장|대|마리"
+
+
+def _native_value(tok: str) -> float | None:
+    tok = re.sub(rf"({_NAT_UNIT})$", "", (tok or "").strip())
+    m = re.fullmatch(r"(아흔|여든|일흔|예순|쉰|마흔|서른|스물|열)(하나|한|둘|두|셋|세|넷|네|다섯|여섯|일곱|여덟|아홉)?", tok)
+    if m:
+        return float(_NAT_TEN[m.group(1)] + _NAT_ONE.get(m.group(2) or "", 0))
+    return float(_NAT_ONE[tok]) if tok in _NAT_ONE else None
+
+
+def native_items(text: str) -> list[tuple[float, str]]:
+    """고유어 수사(+단위)만 (값, '') 로. 한 글자 수사(한·두·세)는 단위가 붙을 때만 인정한다."""
+    out: list[tuple[float, str]] = []
+    toks = re.findall(r"[가-힣]+", text or "")
+    for i, t in enumerate(toks):
+        v = _native_value(t)
+        if v is None:
+            continue
+        has_unit = bool(re.search(rf"({_NAT_UNIT})$", t)) or (i + 1 < len(toks) and re.fullmatch(rf"{_NAT_UNIT}", toks[i + 1]))
+        if has_unit or len(t) > 1:
+            out.append((v, ""))
+    return out
+
+
 def _heard_numbers(text: str):
     """STT 문장의 (값 → 개수, 값 → 단위들). 원문·정규화 표기를 두 번 세지 않게 값마다 큰 쪽 개수만."""
     from collections import Counter
     from studio.pipeline.number_ko import normalize_tts_text
     count, units = Counter(), {}
     for variant in (text, normalize_tts_text(text)):
-        items = number_items(variant, 0)
+        items = number_items(variant, 0) + native_items(variant)
         for v, n in Counter(v for v, _ in items).items():
             count[v] = max(count[v], n)
         for v, u in items:
@@ -938,7 +965,7 @@ def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = No
     heard = [apply_pronunciation(" ".join(w["word"] for w in ws), "stt_equiv") for ws in heard_words]
     nums = [_heard_numbers(h) for h in heard]
     left = [Counter(c) for c, _ in nums]
-    want = [number_items(x) for x in spoken]
+    want = [number_items(x) + native_items(x) for x in spoken]
     missing: list[list[tuple[float, str]]] = [[] for _ in shown]
     wrong_unit: list[list[str]] = [[] for _ in shown]
     pending: list[tuple[int, float, str]] = []
@@ -980,7 +1007,7 @@ def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = No
         sim = _sim(_jamo(canon[i]), _jamo(mine))
         for tok in spoken[i].split():
             c = _canon(tok)
-            if len(c) < 3 or any(ch.isdigit() for ch in c) or number_values(tok, 0) or c in near:
+            if len(c) < 3 or any(ch.isdigit() for ch in c) or number_values(tok, 0) or _native_value(tok) is not None or c in near:
                 continue
             r, seg = _best_window(c, mine or near)
             if r < WORD_SIM_MIN:
