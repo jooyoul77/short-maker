@@ -213,3 +213,105 @@ def test_main_cli(tmp_path, monkeypatch):
     assert ret == 0
     ret_invalid = cf.main(["https://invalid-site.com/foo"])
     assert ret_invalid == 2
+
+# ── #165: 저장 HTML 모드 · headful · 폴더명 해시 ──
+import re
+
+DUMMY_CALLERS = [lambda: {"ok": True, "text": '{"summary": "요약"}', "provider": "dummy", "elapsed_sec": 0.1}]
+
+def _sample_file(tmp_path, text=SAMPLE_HTML, encoding="utf-8"):
+    p = tmp_path / "page.html"
+    p.write_text(text, encoding=encoding)
+    return p
+
+def test_default_out_name():
+    short = "https://link.coupang.com/a/abc123"
+    a = cf.default_out_name(short)
+    assert re.fullmatch(r"coupang_[0-9a-f]{8}", a) and a != "prod"
+    assert cf.default_out_name(short) == a
+    assert cf.default_out_name("https://link.coupang.com/a/zzz") != a
+    assert cf.default_out_name(short, "123", "이름") == "이름"
+    assert cf.default_out_name(short, "123") == "123"
+    assert cf.default_out_name(short, "../../x") == a
+    assert cf.default_out_name() == "coupang_unknown"
+
+def test_default_out_name_html_bytes(tmp_path):
+    assert re.fullmatch(r"coupang_[0-9a-f]{8}", cf.default_out_name(html_path=_sample_file(tmp_path)))
+
+def test_canonical_url_from_html():
+    og = '<meta property="og:url" content="https://www.coupang.com/vp/products/2">'
+    canon = '<link href="https://www.coupang.com/vp/products/1?a=1&amp;b=2" rel="canonical">'
+    assert cf.canonical_url_from_html(og + canon) == "https://www.coupang.com/vp/products/1?a=1&b=2"
+    assert cf.canonical_url_from_html(og) == "https://www.coupang.com/vp/products/2"
+    assert cf.canonical_url_from_html("<html></html>") is None
+    assert cf.canonical_url_from_html('<link rel="canonical" href="/relative">') is None
+    assert cf.canonical_url_from_html('<link rel="canonical" href="//www.coupang.com/vp/products/3">') == "https://www.coupang.com/vp/products/3"
+
+def _run_from_html(tmp_path, **kw):
+    out = tmp_path / "out"
+    res = cf.fetch_product_from_html(_sample_file(tmp_path), out, callers=DUMMY_CALLERS, fetch_bytes=lambda u, t: b"\xff\xd8fake", **kw)
+    return res, out
+
+def test_fetch_product_from_html_e2e(tmp_path):
+    res, out = _run_from_html(tmp_path)
+    assert res["ok"] is True and res["mode"] == "html" and res["llm"]["ok"] is True
+    assert res["name"] == "제주 삼다수 2L 6개"
+    assert res["raw"]["source"] == "local_html"
+    assert (out / "product.json").exists()
+    assert (out / "images" / "01_main.jpg").exists()
+
+def test_fetch_product_from_html_no_network(tmp_path, monkeypatch):
+    def boom(*a, **k): raise AssertionError("network")
+    for name in ("fetch_html", "fetch_html_browser", "resolve_short_link", "_default_fetch_bytes"):
+        monkeypatch.setattr(cf, name, boom)
+    res, _ = _run_from_html(tmp_path, url="https://link.coupang.com/a/abc123")
+    assert res["ok"] is True and res["images"]["failed"] == []
+
+def test_fetch_product_from_html_no_url(tmp_path):
+    res, _ = _run_from_html(tmp_path, url=None)
+    assert res["ok"] is True
+    assert res["input_url"] is None and res["resolved_url"] is None
+
+def test_fetch_product_from_html_unparsable(tmp_path):
+    out = tmp_path / "out"
+    res = cf.fetch_product_from_html(_sample_file(tmp_path, "<html><body>차단</body></html>", "cp949"), out, callers=DUMMY_CALLERS)
+    assert res["ok"] is False and "unparsable" in res["error"]
+    assert (out / "product.json").exists()
+    missing = cf.fetch_product_from_html(tmp_path / "none.html", tmp_path / "out2")
+    assert missing["ok"] is False and missing["error"]
+
+def test_main_html_mode(tmp_path, monkeypatch):
+    monkeypatch.setattr(cf, "structure_with_fallback", lambda *a, **k: pytest.fail("LLM called"))
+    p = _sample_file(tmp_path)
+    out = tmp_path / "out"
+    assert cf.main(["--html", str(p), "--out", str(out), "--no-images", "--no-llm"]) == 0
+    data = json.loads((out / "product.json").read_text(encoding="utf-8"))
+    assert data["llm"] == {"ok": False, "provider": "skipped", "attempts": []}
+    assert data["summary"] is None and data["selling_points"] == []
+    assert cf.main(["--html", str(tmp_path / "none.html")]) == 2
+    assert cf.main([]) == 2
+
+def test_headful_flag_plumbing(tmp_path, monkeypatch):
+    seen = {}
+    def fake(url, **kw):
+        seen.update(kw)
+        return SAMPLE_HTML
+    monkeypatch.setattr(cf, "fetch_html_browser", fake)
+    saved = tmp_path / "saved" / "page.html"
+    cf.fetch_product("https://www.coupang.com/vp/products/123", tmp_path / "out", browser=True, headless=False,
+                     images=False, callers=DUMMY_CALLERS, save_html=saved)
+    assert seen["headless"] is False
+    assert "삼다수" in saved.read_text(encoding="utf-8")
+
+def test_main_default_out_name(monkeypatch):
+    seen = {}
+    def fake(url, out, **kw):
+        seen.update(kw, out=out)
+        return {"ok": True, "name": "더미"}
+    monkeypatch.setattr(cf, "fetch_product", fake)
+    url = "https://link.coupang.com/a/abc123"
+    assert cf.main([url, "--no-images", "--headful", "--user-data-dir", "work/p"]) == 0
+    assert seen["out"] == f"output/coupang/{cf.default_out_name(url)}"
+    assert seen["browser"] is True and seen["headless"] is False
+    assert cf._BROWSER_PROFILE == "work/p"
+    cf._BROWSER_PROFILE = None

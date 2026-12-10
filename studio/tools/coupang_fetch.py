@@ -2,6 +2,7 @@ import json, re, sys, argparse, pathlib, typing, urllib.request, urllib.parse, d
 from pathlib import Path
 
 _BROWSER_PROFILE = None
+LAST_BROWSER: dict = {}
 
 def normalize_url(url: str) -> str:
     u = url.strip()
@@ -30,6 +31,29 @@ def product_ids_from_url(url: str) -> dict:
     for k, target in [("productId", "product_id"), ("itemId", "item_id"), ("vendorItemId", "vendor_item_id")]:
         if k in q and q[k]: res[target] = q[k][0]
     return res
+
+def canonical_url_from_html(html: str) -> str | None:
+    found = {}
+    for tag in re.findall(r"<(?:link|meta)\b[^>]*>", html or "", re.I):
+        attrs = {k.lower(): a or b for k, a, b in re.findall(r"""([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""", tag)}
+        if attrs.get("rel", "").lower() == "canonical": key, val = "canonical", attrs.get("href")
+        else: key, val = attrs.get("property", "").lower(), attrs.get("content")
+        if val: found.setdefault(key, val)
+    for key in ("canonical", "og:url", "product:url"):
+        u = htmllib.unescape(found.get(key, "")).strip()
+        if u.startswith("//"): u = "https:" + u
+        if u.lower().startswith(("http://", "https://")): return u
+    return None
+
+def default_out_name(url: str = "", product_id: str | None = None, name: str | None = None, *, html_path: str | Path | None = None) -> str:
+    if name: return name
+    # product_id 는 저장 HTML 의 canonical 에서도 오므로 숫자만 폴더명으로 쓴다
+    if product_id and str(product_id).isdigit(): return str(product_id)
+    if url: return "coupang_" + hashlib.sha256(normalize_url(url).encode("utf-8")).hexdigest()[:8]
+    if html_path:
+        try: return "coupang_" + hashlib.sha256(Path(html_path).read_bytes()).hexdigest()[:8]
+        except OSError: pass
+    return "coupang_unknown"
 
 def parse_price(text: str) -> int | None:
     if not text or str(text).strip().startswith("-"): return None
@@ -242,30 +266,40 @@ def fetch_html(url: str, *, timeout: int = 20, fetcher=None) -> str:
     except Exception as e:
         raise RuntimeError(str(e)[:200])
 
-def fetch_html_browser(url: str, *, profile: str | None = None, timeout_ms: int = 30000, scroll: int = 3) -> str:
+def fetch_html_browser(url: str, *, profile: str | None = None, timeout_ms: int = 30000, scroll: int = 3, headless: bool = True) -> str:
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
         raise RuntimeError("playwright not installed")
+    t0 = time.time()
+    LAST_BROWSER.clear()
+    LAST_BROWSER.update({"channel": None, "headless": headless, "final_url": None, "title": None, "elapsed_sec": None})
     try:
         with sync_playwright() as p:
             prof = profile or _BROWSER_PROFILE
-            if prof:
-                ctx = p.chromium.launch_persistent_context(prof, channel="chrome", headless=True)
-                page = ctx.pages[0] if ctx.pages else ctx.new_page()
-            else:
-                browser = p.chromium.launch(channel="chrome", headless=True)
-                ctx = browser.new_context()
-                page = ctx.new_page()
+            view = {} if headless else {"no_viewport": True}
+            def launch(channel):
+                if prof:
+                    extra = {} if headless else {"args": ["--start-maximized"]}
+                    return p.chromium.launch_persistent_context(prof, channel=channel, headless=headless, **view, **extra)
+                return p.chromium.launch(channel=channel, headless=headless)
+            try: handle, used = launch("chrome"), "chrome"
+            except Exception: handle, used = launch(None), "chromium"
+            LAST_BROWSER["channel"] = used
+            ctx = handle if prof else handle.new_context(**view)
+            page = ctx.pages[0] if ctx.pages else ctx.new_page()
             page.goto(url, timeout=timeout_ms)
             for _ in range(scroll):
                 page.evaluate("window.scrollBy(0, window.innerHeight);")
                 time.sleep(0.5)
             content = page.content()
+            LAST_BROWSER.update({"final_url": page.url, "title": page.title()})
             ctx.close()
             return content
     except Exception as e:
         raise RuntimeError(str(e)[:200])
+    finally:
+        LAST_BROWSER["elapsed_sec"] = round(time.time() - t0, 3)
 
 def resolve_short_link(url: str, *, fetcher=None, timeout: int = 20) -> str:
     if fetcher:
@@ -279,23 +313,20 @@ def resolve_short_link(url: str, *, fetcher=None, timeout: int = 20) -> str:
             return resp.geturl()
     except Exception: return url
 
-def fetch_product(url: str, out_dir: str | Path, *, fetcher=None, callers=None, images: bool = True, max_images: int = 12, browser: bool = False) -> dict:
-    out = Path(out_dir)
-    out.mkdir(parents=True, exist_ok=True)
-    norm = normalize_url(url)
-    resolved = resolve_short_link(norm, fetcher=fetcher) if "link.coupang.com" in norm else norm
-    pids = product_ids_from_url(resolved)
-    html_text, err = "", None
-    try:
-        html_text = fetch_html_browser(resolved) if browser else fetch_html(resolved, fetcher=fetcher)
-    except Exception as e: err = str(e)
+def _structure(parsed: dict, callers, llm: bool, err) -> dict:
+    empty = {"ok": False, "data": None, "provider": None, "attempts": [], "error": err or "no html"}
+    if not llm: return {**empty, "provider": "skipped"}
+    return structure_with_fallback(parsed, callers=callers) if parsed.get("name") or parsed.get("price") else empty
+
+def _assemble(out: Path, html_text: str, url, resolved, err, *, callers, images: bool, max_images: int, llm: bool, fetch_bytes=None, extra=None, raw_extra=None) -> dict:
+    pids = product_ids_from_url(resolved or "")
     parsed = parse_product_html(html_text, resolved) if html_text else {}
     img_candidates = collect_image_urls(html_text) if html_text else []
-    struct = structure_with_fallback(parsed, callers=callers) if parsed.get("name") or parsed.get("price") else {"ok": False, "data": None, "provider": None, "attempts": [], "error": err or "no html"}
+    struct = _structure(parsed, callers, llm, err)
     s_data = struct.get("data") or {}
     downloaded = []
     if images and img_candidates:
-        downloaded = download_images(img_candidates, out / "images", limit=max_images)
+        downloaded = download_images(img_candidates, out / "images", limit=max_images, fetch_bytes=fetch_bytes)
     err = err or (None if parsed.get("name") or parsed.get("price") else f"blocked or unparsable page ({len(html_text)} chars)")
     main_img, detail_imgs, failed = None, [], []
     for d in downloaded:
@@ -307,7 +338,7 @@ def fetch_product(url: str, out_dir: str | Path, *, fetcher=None, callers=None, 
     res_payload = {
         "ok": bool(html_text and not err), "schema": "coupang_product_v1",
         "fetched_at": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).isoformat(),
-        "input_url": url, "resolved_url": resolved, "product_id": pids.get("product_id"),
+        "input_url": url, "resolved_url": resolved, **(extra or {}), "product_id": pids.get("product_id"),
         "item_id": pids.get("item_id"), "vendor_item_id": pids.get("vendor_item_id"),
         "name": parsed.get("name"), "brand": parsed.get("brand"), "price": parsed.get("price"),
         "list_price": parsed.get("list_price"), "discount_percent": parsed.get("discount_percent"),
@@ -317,31 +348,89 @@ def fetch_product(url: str, out_dir: str | Path, *, fetcher=None, callers=None, 
         "selling_points": s_data.get("selling_points", []), "category_guess": s_data.get("category_guess"),
         "llm": {"ok": struct.get("ok"), "provider": struct.get("provider"), "attempts": struct.get("attempts", [])},
         "images": {"main": main_img, "detail": detail_imgs, "failed": failed},
-        "raw": {"jsonld": 1 if "application/ld+json" in html_text else 0, "html_bytes": len(html_text.encode("utf-8")), "image_candidates": len(img_candidates)},
+        "raw": {"jsonld": 1 if "application/ld+json" in html_text else 0, "html_bytes": len(html_text.encode("utf-8")), "image_candidates": len(img_candidates), **(raw_extra or {})},
         "error": err
     }
     (out / "product.json").write_text(json.dumps(res_payload, ensure_ascii=False, indent=2), encoding="utf-8")
     return res_payload
 
+def fetch_product(url: str, out_dir: str | Path, *, fetcher=None, callers=None, images: bool = True, max_images: int = 12, browser: bool = False, headless: bool = True, save_html: str | Path | None = None, llm: bool = True) -> dict:
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    norm = normalize_url(url)
+    resolved = resolve_short_link(norm, fetcher=fetcher) if "link.coupang.com" in norm else norm
+    html_text, err = "", None
+    try:
+        html_text = fetch_html_browser(resolved, headless=headless) if browser else fetch_html(resolved, fetcher=fetcher)
+    except Exception as e: err = str(e)
+    if save_html and html_text:
+        try:
+            Path(save_html).parent.mkdir(parents=True, exist_ok=True)
+            Path(save_html).write_text(html_text, encoding="utf-8")
+        except OSError as e: sys.stdout.write(f"Save HTML failed: {e}\n")
+    return _assemble(out, html_text, url, resolved, err, callers=callers, images=images, max_images=max_images, llm=llm)
+
+def _read_html(path: str | Path) -> str:
+    data = Path(path).read_bytes()
+    for enc in ("utf-8-sig", "cp949"):
+        try: return data.decode(enc)
+        except UnicodeDecodeError: pass
+    return data.decode("utf-8", errors="replace")
+
+def fetch_product_from_html(html_path: str | Path, out_dir: str | Path, *, url: str | None = None, callers=None, images: bool = True, max_images: int = 12, fetch_bytes=None, llm: bool = True) -> dict:
+    try:
+        html_text = _read_html(html_path)
+    except OSError as e:
+        return {"ok": False, "error": f"cannot read html: {e}"[:200]}
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    resolved = url or canonical_url_from_html(html_text) or None
+    return _assemble(out, html_text, url, resolved, None, callers=callers, images=images, max_images=max_images, llm=llm,
+                     fetch_bytes=fetch_bytes, extra={"mode": "html"}, raw_extra={"source": "local_html"})
+
+def _say(msg: str) -> None:
+    # cp949 콘솔에서 상품명·페이지 제목의 특수문자 때문에 죽지 않게
+    enc = sys.stdout.encoding or "utf-8"
+    sys.stdout.write(msg.encode(enc, errors="replace").decode(enc) + "\n")
+
 def main(argv: list | None = None) -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("url")
+    parser.add_argument("url", nargs="?")
+    parser.add_argument("--url", dest="url_opt", default=None)
+    parser.add_argument("--html", default=None)
+    parser.add_argument("--headful", action="store_true")
+    parser.add_argument("--save-html", default=None)
+    parser.add_argument("--no-llm", action="store_true")
     parser.add_argument("--out", default=None)
     parser.add_argument("--no-images", action="store_true")
     parser.add_argument("--max-images", type=int, default=12)
     parser.add_argument("--browser", action="store_true")
-    parser.add_argument("--profile", default=None)
+    parser.add_argument("--profile", "--user-data-dir", dest="profile", default=None)
     parser.add_argument("--name", default=None)
     parser.add_argument("--publish", action="store_true")
     args = parser.parse_args(argv)
-    if not is_coupang_url(args.url):
-        sys.stdout.write(f"Invalid URL: {args.url}\n")
+    args.url = args.url_opt or args.url
+    html_url = args.url
+    if args.html:
+        if not Path(args.html).is_file():
+            _say(f"HTML file not found: {args.html}")
+            return 2
+        html_url = args.url or canonical_url_from_html(_read_html(args.html))
+    elif not args.url or not is_coupang_url(args.url):
+        _say(f"Invalid URL: {args.url}" if args.url else "usage: coupang_fetch URL | --html FILE [--url URL]")
         return 2
     global _BROWSER_PROFILE
     _BROWSER_PROFILE = args.profile
-    pids = product_ids_from_url(args.url)
-    out = args.out or f"output/coupang/{args.name or pids.get('product_id') or 'prod'}"
-    res = fetch_product(args.url, out, images=not args.no_images, max_images=args.max_images, browser=args.browser)
+    pids = product_ids_from_url(html_url or "")
+    out_name = default_out_name(args.url or "", pids.get("product_id"), args.name, html_path=args.html)
+    out = args.out or f"output/coupang/{out_name}"
+    common = {"images": not args.no_images, "max_images": args.max_images, "llm": not args.no_llm}
+    if args.html:
+        res = fetch_product_from_html(args.html, out, url=args.url, **common)
+    else:
+        LAST_BROWSER.clear()
+        res = fetch_product(args.url, out, browser=args.browser or args.headful, headless=not args.headful, save_html=args.save_html, **common)
+        if LAST_BROWSER: _say(f"Browser: {json.dumps(LAST_BROWSER, ensure_ascii=False)}")
     if args.publish and res.get("ok"):
         try:
             from studio.worker import find_queue
@@ -349,14 +438,14 @@ def main(argv: list | None = None) -> int:
             if q:
                 tgt = q / "rendered"
                 tgt.mkdir(parents=True, exist_ok=True)
-                prefix = args.name or pids.get('product_id') or 'item'
+                prefix = out_name
                 (tgt / f"{prefix}_coupang.json").write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
                 imgs = list((Path(out) / "images").glob("*")) if (Path(out) / "images").exists() else []
                 for idx, im in enumerate(imgs):
                     (tgt / f"{prefix}_coupang_{idx+1:02d}{im.suffix}").write_bytes(im.read_bytes())
         except Exception as e:
             sys.stdout.write(f"Publish failed: {e}\n")
-    sys.stdout.write(f"Result: ok={res.get('ok')} name={res.get('name')}\n")
+    _say(f"Result: ok={res.get('ok')} name={res.get('name')} price={res.get('price')} error={res.get('error')} out={out}")
     return 0 if res.get("ok") else 1
 
 if __name__ == "__main__":
