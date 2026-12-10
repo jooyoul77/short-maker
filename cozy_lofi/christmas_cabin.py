@@ -389,10 +389,8 @@ def long_meta() -> str:
         "A quiet log cabin, a crackling fireplace and ten hours of warm piano Christmas carols. "
         "Two friends share hot cocoa by the tree while snow falls outside the window, and a cat and a dog "
         "doze on the windowsill. Nothing happens, on purpose.\n\n"
-        "Bright, cheerful solo piano carols run into softer, warmer winter piano — one continuous mix with no "
+        "Bright, cheerful solo piano carols and softer, warmer winter piano take turns in one continuous mix with no "
         "vocals and no interruptions, made for working, studying, reading, cooking or falling asleep.\n\n"
-        "00:00:00  Warm Piano Carols by the Fire\n"
-        "05:00:00  Softer Winter Piano\n\n"
         "Music: original instrumental piano recorded for this channel - no vocals, no copyright claims, safe for "
         "study, work and sleep.\n\n"
         + " ".join(LONG_HASH))
@@ -484,7 +482,7 @@ def _finish_upload(out: dict, code: int) -> int:
 def build_preview(sec: float = 30.0) -> Path:
     ensure_assets()
     seg = render_loop()
-    total = min(sec, LOOP_SEC)
+    total = sec                      # 영상·소리 모두 -stream_loop -1 이라 루프(20초)보다 길어도 된다
     out = OUT / PREVIEW_NAME
     _ff(["-stream_loop", "-1", "-i", str(seg), "-stream_loop", "-1", "-i", str(audio_cycle()),
          "-map", "0:v", "-map", "1:a", "-t", f"{total:.2f}", "-c:v", "libx264", "-preset", "medium",
