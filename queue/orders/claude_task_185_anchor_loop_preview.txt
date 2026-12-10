@@ -83,7 +83,7 @@
 
 ## 9. 완료·보고
 - `main` 커밋·푸시. 메시지: `feat(anchor): 실사 뉴스 앵커 5초 아이들 루프·쇼츠 오프닝/PIP (#185)`
-- 결과 로그 `shorts-queue/claude_task_185_news_anchor_loop_result.log`: ① 커밋 ② 신규·변경 파일 ③ pytest 통과/실패 수 ④ 루프 수치 ⑤ I2V 시도 결과 ⑥ 프리뷰 경로·길이 ⑦ PIP 좌표 ⑧ 못 한 것 ⑨ 3줄 요약.
+- 결과 로그 `G:\내 드라이브\shorts-queue\claude_task_185_anchor_loop_preview_result.log`(드라이브 폴더에 직접 쓴다 — 저장소 안에 `shorts-queue` 폴더를 만들지 마라): ① 커밋 ② 신규·변경 파일 ③ pytest 통과/실패 수 ④ 루프 수치 ⑤ I2V 시도 결과 ⑥ 프리뷰 경로·길이 ⑦ PIP 좌표 ⑧ 못 한 것 ⑨ 3줄 요약.
 - `docs/CLAUDE_HISTORY.md` 에 5줄 이내로 덧붙인다.
 
 ## 10. 하지 말 것
