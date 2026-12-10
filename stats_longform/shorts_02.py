@@ -1,6 +1,6 @@
 """2호기 9:16 쇼츠 (30~45초) — FOMC 전 체크 포인트. 롱폼과 같은 배경·팔레트, Qwen3-TTS 소희, 마지막 3초 CTA.
 
-  python -m stats_longform.shorts_02 [--reuse] [--no-vtuber]
+  python -m stats_longform.shorts_02 [--reuse] [--no-vtuber] [--anchor {none,opening,pip}] [--anchor-loop MP4]
 산출: work/stats_02/shorts/stats_02_shorts.mp4 · stats_02_shorts_meta.txt (+ rendered/)
 """
 from __future__ import annotations
@@ -282,10 +282,24 @@ def check_short_facts(episode: str) -> bool:
     return rep["ok"]
 
 
+def apply_anchor(final: Path, mode: str, loop: Path) -> None:
+    """렌더·mux 뒤의 합성 단계. 루프가 없으면 그 자리에서 만든다."""
+    from studio.pipeline import anchor_loop as al
+    if not loop.exists():
+        al.make_loop(al.DEFAULT_SRC, loop)
+    if mode == "opening":
+        log("앵커 오프닝: " + str(al.prepend_opening(final, loop, final, opening_seconds=3.6,
+                                                 hook_text=" ".join(HOOK), sub_text="숫자로 읽는 세상")))
+    else:
+        log("앵커 PIP: " + str(al.compose_pip(final, loop, final)))
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--reuse", action="store_true")
     ap.add_argument("--no-vtuber", action="store_true")
+    ap.add_argument("--anchor", choices=("none", "opening", "pip"), default="none", help="실사 앵커 루프 (#185)")
+    ap.add_argument("--anchor-loop", default=str(ROOT / "rendered" / "anchor_real_desk_loop_5s.mp4"))
     a = ap.parse_args(argv)
     if not check_short_facts("stats_02_fomc_preview"):
         return 4
@@ -302,9 +316,13 @@ def main(argv=None) -> int:
            "-map", "[a]", "-t", f"{v['total']:.2f}", "-c:a", "aac", "-b:a", "192k", str(mixed)])
     final = WORK / "stats_02_shorts.mp4"
     lr.ff(["-i", str(sil), "-i", str(mixed), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "copy", "-movflags", "+faststart", "-shortest", str(final)])
-    if not a.no_vtuber:
+    if a.anchor == "pip":
+        log("앵커 PIP 로 버튜버 PIP 대체")
+    elif not a.no_vtuber:
         from vtuber_overlay import overlay_in_place
         log("버튜버 PIP: " + str(overlay_in_place(final, Path(v["narration"]), "shorts", pip=True)))
+    if a.anchor != "none":
+        apply_anchor(final, a.anchor, Path(a.anchor_loop))
     srt(chunk_subs(v["cues"]), WORK / "stats_02_shorts.srt")
     meta = WORK / "stats_02_shorts_meta.txt"
     meta.write_text(

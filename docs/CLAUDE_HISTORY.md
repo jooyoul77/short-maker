@@ -150,3 +150,8 @@
 - `voice_info.tts_text` 는 게이트용(숫자 표기 유지), 실제 TTS 입력은 `spoken_text` — '열여덟 명'·'시월'은 게이트 자막 숫자 검사에서 불합격 나기 때문.
 - 선검증은 컷 평균(CER 0.18)이라 긴 문장의 한 글자 뭉개짐은 통과한다(업로드 게이트가 잡는 몫).
 - 2026-12-11 #186 pronunciation_dict CPI·AI·S&P + 라틴 키 경계 매칭, tests/test_pronunciation_latin.py
+
+## #185 실사 뉴스 앵커 아이들 루프 (2026-12-11)
+- `studio/pipeline/anchor_loop.py`(PIL 5초 루프·오프닝 3.6초·PIP d340), `shorts_02 --anchor {none,opening,pip}`(기본 none).
+- LTXV I2V 시도는 육안 불합격(고개 숙임·입 벌어짐·끝 겹침) — PIL 루프 사용. `--i2v` 는 기본 출력 경로를 덮으니 `--out` 지정.
+- ffmpeg 9.1: 모노 + 앞 무음 + `-b:a 192k` 는 인코딩이 멈춘다(스테레오로 회피). yuv420p 에서 홀수 크롭 → rawvideo 밀림.
