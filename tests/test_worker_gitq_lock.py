@@ -18,6 +18,7 @@ def sandbox(tmp_path, monkeypatch):
     monkeypatch.setattr(worker, "GITQ_STATE", logs / "gitq_seen.json")
     monkeypatch.setattr(worker, "GITQ_FAILED", logs / "gitq_failed.json")
     monkeypatch.setattr(worker, "QUEUE_TOKEN_FILE", worker.QUEUE_TOKEN_FILE)
+    monkeypatch.setattr(worker, "BRIDGE_STATE", logs / "bridge_seen.json")
 
 
 class DepthLock:
@@ -76,7 +77,7 @@ def test_gitq_failed_record_keeps_latest_100():
 @pytest.mark.parametrize("logged_in, executed, rc", [(True, True, 7), (False, False, None)])
 def test_process_task_fills_result(tmp_path, monkeypatch, logged_in, executed, rc):
     monkeypatch.setattr(worker, "claude_logged_in", lambda fh: logged_in)
-    monkeypatch.setattr(worker, "claude_cmd", lambda *a: ["claude"])
+    monkeypatch.setattr(worker, "claude_cmd", lambda *a, **k: ["claude"])
     monkeypatch.setattr(worker, "claude_env", lambda: {})
     monkeypatch.setattr(worker.subprocess, "run",
                         lambda *a, **k: SimpleNamespace(returncode=7, stdout="", stderr="boom"))
@@ -130,3 +131,35 @@ def test_gitq_bad_json_keeps_existing_behaviour():
     seen: set = set()
     worker.run_git_queue([("broken.json", b"{"), ("bad.json", b"[1]")], None, io.StringIO(), seen=seen)
     assert seen == {worker._sig("bad.json", b"[1]")}
+
+
+def test_light_task_gets_haiku_and_turn_cap(monkeypatch):
+    monkeypatch.setattr(worker.shutil, "which", lambda n: "claude")
+    monkeypatch.setenv("CLAUDE_BRIDGE_LIGHT_MODEL", "haiku")
+    monkeypatch.delenv("CLAUDE_BRIDGE_ARGS", raising=False)
+    monkeypatch.delenv("CLAUDE_LIGHT_MAX_TURNS", raising=False)
+    monkeypatch.setattr(worker, "_light_model_ok", lambda exe, m: True)
+    monkeypatch.setattr(worker, "_supports_max_turns", lambda exe: True)
+    args = worker.claude_cmd("지시서", light=True)
+    assert "--model" in args and args[args.index("--model") + 1] == "haiku"
+    assert args[args.index("--max-turns") + 1] == "15"
+
+
+def test_heavy_task_keeps_sonnet_and_50_turns(monkeypatch):
+    monkeypatch.setattr(worker.shutil, "which", lambda n: "claude")
+    monkeypatch.delenv("CLAUDE_BRIDGE_MODEL", raising=False)
+    monkeypatch.delenv("CLAUDE_BRIDGE_ARGS", raising=False)
+    monkeypatch.delenv("CLAUDE_MAX_TURNS", raising=False)
+    monkeypatch.setattr(worker, "_supports_max_turns", lambda exe: True)
+    args = worker.claude_cmd(light=False)
+    assert args[args.index("--model") + 1] == "sonnet"
+    assert args[args.index("--max-turns") + 1] == "50"
+
+
+def test_light_model_falls_back_when_unavailable(monkeypatch):
+    monkeypatch.setattr(worker.shutil, "which", lambda n: "claude")
+    monkeypatch.delenv("CLAUDE_BRIDGE_ARGS", raising=False)
+    monkeypatch.setattr(worker, "_light_model_ok", lambda exe, m: False)
+    monkeypatch.setattr(worker, "_supports_max_turns", lambda exe: False)
+    args = worker.claude_cmd(light=True)
+    assert args[args.index("--model") + 1] == "sonnet" and "--max-turns" not in args

@@ -1,0 +1,138 @@
+# CLAUDE.md 이력
+
+이 문서는 규칙이 아니라 **이력**이다. 작업 기준은 `CLAUDE.md`·`STANDARDS.md`·`BRAND_DESIGN_SYSTEM.md`.
+각 항목: ① 한 줄 요약 ② 근거(지시서 번호·커밋) ③ 지금도 유효한가. #169 에서 `CLAUDE.md`(`bf3d113` 판)로부터 옮겼다. 원문 전체는 `git show bf3d113:CLAUDE.md`.
+
+## Phase 46 — 1등 모델 라우팅·Wan 2.2 첫 시험
+- ① 실사=`z_image_turbo`, 카툰=`flux2_klein_4b`+흰 테두리 방지 꼬리말(`prompt_suffix`), 입말=`gemma4:12b`, JSON=`qwen3.5:9b`. 별칭은 `routing_config.json` `aliases`.
+- ② #39 `e9d902c`
+- ③ 유효: `CLAUDE.md` 모델·라우팅
+
+## Phase 47 — Wan 2.2 5B 고해상도·깜빡임 억제
+- ① `tools\wan22_test.py` 기본 704x1216 → OOM 시 576x1024 폴백, 2.5초 61프레임, 28스텝, VAEDecodeTiled. `twinkling`·`flicker` 자동 제거, 깜빡임·카메라 흔들림·직선 휘어짐 네거티브 상시.
+- ② #40 `fb79be1`
+- ③ 유효(Wan 실험용). 제품 쇼츠는 Phase 80 `no_i2v` 로 대체됨
+
+## Phase 48~51 — 실사 질감·팬포커스 프리셋
+- ① `film_realism`(35mm 그레인·직물·종이 질감 + plastic/CGI 네거티브, `ai_gateway/presets/realism_presets.json`), `deep_focus_realism`(+ `soft bokeh`·`blurred` 문구 자동 제거(조각 안 단어까지) + f/11 팬포커스·배경 흐림 네거티브). `4x-UltraSharp` 4배 업스케일 → 1080x1920 다운샘플(미설치 시 PIL 언샤프). A/B `tools\realism_ab_test.py`(`--v3`).
+- ② #41~#44 `2601514`·`8b3cd63`·`05e15b5`·`facd1e0`
+- ③ 유효: payload `"realism"`
+
+## Phase 52 — 필름 후보정
+- ① `ai_gateway/postprocess.py` `apply_film_finish(in, out, strength=0.6)`: 할레이션(오렌지 번짐 12% Screen)·S-커브+블랙 리프트·코닥 웜 톤·미세 그레인, 로컬 0.5초. 영상은 `get_ffmpeg_film_filter()` 를 `-vf` 로. A/B `--v5`.
+- ② #45 `90391ae`
+- ③ 유효(선택 후보정)
+
+## Phase 53 — Hires.fix 2차 재묘사
+- ① 뭉개진 구석 디테일은 UltraSharp 로 못 살린다 → `"hires_fix": true`(768x1344 → 1152x2016 확대 → VAEEncode → KSampler denoise 0.38·6스텝, dict 로 변경). UltraSharp·Hires.fix·FLUX.2 klein 3자 비교 `--v6`.
+- ② #46 `f3d3601`
+- ③ 유효: payload `"hires_fix"`
+
+## Phase 54 — 50mm 표준 화각
+- ① `deep_focus_realism` 에 50mm 화각·직선 유지, 광각·어안 왜곡 네거티브 추가. 검증 `tools\realism_ab_test.py --v7`.
+- ② #47 `d882cad`
+- ③ 유효
+
+## Phase 55 — 상위 카툰 `webtoon_pro`·오디오/애니 설치 준비
+- ① `"style": "webtoon_pro"`(=`realism` 키): 상업 웹툰급 선화·셀 명암·림 라이트, `flat cel shading` 류 자동 제거(A/B `--webtoon`). `scripts\download_audio_anima.bat`: revision 고정·sha256, 5=상업 안전 전부, 6=YuE2 시험용, `-DryRun`, `models_audio/`. 점검표 `python -m ai_gateway.audio_anima_audit --publish`. YuE2 는 CC-BY-NC·24GB 권장 → YuE v1 jp-kr(Apache-2.0). Anima 는 모델 비상업, 생성 그림은 상업 OK.
+- ② #48 `4dd6736`
+- ③ 유효
+
+## Phase 56 — 다운로더를 huggingface_hub 로 전환
+- ① `scripts\hf_audio_anima_fetch.py`(snapshot_download·hf_hub_download, 미설치 시 자동 pip). 검증 `--verify --report docs\audio_anima_dl_fix_report.json`. curl URL 직접 조립 폐지.
+- ② #49 `10cacc9`
+- ③ 유효
+
+## Phase 57 — Anima·Qwen3-TTS 실측
+- ① `tools\audio_anima_bench.py`(`--only image|tts|yue`, `--no-upload`). Anima Turbo v1.2 = registry `anima`(CFG 1·10스텝·er_sde·`prompt_prefix`), 라우터가 건너뛰므로 `"model": "anima"` 강제. Qwen3-TTS 는 `tts_venv/`(torch cu128 + qwen-tts, sdpa) + `tools\qwen3_tts_worker.py`. 결과 `audio_anima_bench_report.json`·`anima_vs_webtoon_pro_grid.png`·`qwen3_tts_sample.wav`·`edge_tts_sample.wav`.
+- ② #50 `3f322d5`
+- ③ 유효
+
+## Phase 58 — 내레이션 TTS 게이트웨이
+- ① `tts_voice`(별칭 `narration`·`tts`) = `qwen3_tts`(1.7B, Sohee, Apache-2.0) → `edge_tts`(SunHi) 폴백. `speak("대사", "out.wav", instruct="차분하게")`·`POST /v1/tts/generate`. 후보 A/B `tools\vtuber_analyst_ab.py`.
+- ② #51 `3a573b8`
+- ③ 유효: 교체는 `routing_config.json` chain
+
+## Phase 59 — Illustrious-XL
+- ① registry `illustrious_xl` = `OnomaAIResearch/Illustrious-XL-v2.0`(OpenRAIL-M, 상업 OK, 6.94GB). 768x1344·CFG 5·24스텝·dpmpp_2m+karras·`default_negative`. 받기 `download_audio_anima.bat` 7번, 8번 v0.1 은 FAIPL(비교용). FLUX.2 klein·Anima 와 3파전.
+- ② #52 `6f43bce`
+- ③ 유효
+
+## Phase 61 — 아나운서 마스터링·워커 Sonnet
+- ① `ai_gateway/audio_mastering.py` `master_announcer_voice`: 80Hz 하이패스·200Hz·3.5kHz·컴프레서·-14 LUFS. 시험 `tools\announcer_audio_test.py`. CosyVoice2-0.5B 는 가중치만 있고 코드·의존성이 없어 미가동(별도 venv 필요, `announcer_audio_report.json`). 워커 `--model sonnet`.
+- ② #54 `3646018`
+- ③ 유효. 워커 인자는 #169 로 확장
+
+## Phase 62·65 — 네이버 블로그 업로더
+- ① 스마트에디터 ONE 자동 입력, JSON/머리말 마크다운 원고. 65: 링크 카드·`category_no`·GIF 실패 시 `{이름}_640.gif` 재시도·대표이미지=첫 사진·대문 배너(높이 350).
+- ② #55 `843e8e9`, #58 `3819daf`
+- ③ 유효: `CLAUDE.md` 업로드
+
+## Phase 64 — 진척률·Qwen4 API
+- ① `progress.json`(`{task, percent, stage, status, updated_at}`, `studio/progress.py`). `ai_gateway/adapters/qwen4_api.py`(DashScope): `qwen4_api_plus`=qwen3.5-plus, `qwen4_api_35b`=qwen4-35b-a3b, `qwen4_api_max`=qwen-max. 키가 있을 때만 `script_hook`·`structured_json` upgrade, 실패 시 Ollama. 스모크 `tools\selftest_phase64.py [--live]`.
+- ② #57 `9729a85`
+- ③ 유효
+
+## Phase 66 → 72 → 80 — 실사진 제품 쇼츠
+- ① 66 `real_photo_mode` 도입(AI 제품 생성·I2V·RIFE 생략, Ken Burns) → 72 쿠팡 리듬·포커스 이동(`focus_short.py`) 기본화 → 80 `no_i2v` 고정, 배지·마지막 3초 비교.
+- ② #59 `26e218f`, #66 `41bca83`, #76 `6d519f0`
+- ③ 유효: `CLAUDE.md` 제품 쇼츠 한 벌
+
+## Phase 67 — 실사용 쇼츠 분석
+- ① yt-dlp → PySceneDetect → `gemma4:12b` 비전(`TextRequest(images=[경로])`, base64) → `real_short_storyboard_v1`(`camera_angle·subject_action·text_overlay_pos·reusable_for_real_photo`). 랩 커터기 2편 `--wrap-cutter --publish` → `rendered/wrap_cutter_real_storyboard.json`. `--no-vision` 은 컷 분할만.
+- ② #60 `2d3d32f`
+- ③ 유효(도구)
+
+## Phase 69 — 차트 강의 커리큘럼
+- ① 친절한 재승씨 목록 → 키워드별 최대 25편 → 자막만(`work/kindhan_subs/`) → `qwen3.5:9b`(폴백 `gemma4:12b`) 4천 자 메모 → 1편=1개념(제목·1줄 규칙·동그라미 1곳·예외 1개) → `rendered/kindhan_chart_curriculum.json·.md`. `--skip-subs`·`--list-only`.
+- ② #62 `7f51b84`
+- ③ 유효(도구)
+
+## Phase 70 — 제작 전 1차 필터
+- ① `quality_gate.check_shorts_order`·`STANDARDS.md`. 컷 길이는 주문서 `cut_durations`. 시험 `tools\quality_gate_report.py --publish`.
+- ② #63 `5aa6e9e`
+- ③ 유효
+
+## Phase 73·75 — 외부 클립 워터마크 크롭
+- ① Dreamina·Hailuo 클립의 비율별 크롭을 맞춰 가며 확정. 75 에서 3:4 안전 크롭 반영. 예시 `docs/orders/bubble_blanket_v1.json`·`winter_gift_vol1_v1.json`.
+- ② #67 `d69db95`, #69 `ae662f1`
+- ③ 유효: 현재 크롭 규칙은 `CLAUDE.md`
+
+## Phase 87·89·90 — cozy_lofi 별자리·복셀
+- ① 87: 동쪽(+X) 창 청사진 `cozy_stargaze_attic`·무드 `stargaze_attic`(채팅 게임룰 3개 false + 맑음)·`--sky-rate`(밤 14000→22000, 일출 22500→24000)·`--preset stargaze_piano`, 12분 밤 루프 반복 + 5분 일출. 90: 게임 없이 `assets/cozy_voxel_attic_v2.png` + OpenCV(랜턴 4개·벽난로·호흡 4.5초·눈·별·일출), 미리보기 `rendered/cozy_ep04_voxel_preview_30s.mp4`·`cozy_ep04_report.json`.
+- ② #92 `a9dcfe7`, #93 `77be0ec`, #94 `2a99769`
+- ③ 유효: 실행 명령은 `CLAUDE.md`
+
+## Phase 39·40 — 벤치마크·라우터·리듬 분석기
+- ① 같은 시드·프롬프트 비교 결과 `output/bench/bench_report.json`·`bench_grid.png`. 라우터 작업 성격 `script_hook`·`structured_json`·`image_product`·`image_cartoon`·`video_motion`(`cozy_scene`·`script_tone` 별칭). 리듬 분석 출력 `rhythm_blueprint_v1`(컷 길이·3초 훅 전환·구도·오디오 피크·자막 호흡).
+- ② #32 `c0197aa`, #33 `0a64c97`
+- ③ 유효
+
+## 지시서별 변경 이력
+
+| 지시서 | 커밋 | 무엇이 바뀌었나 |
+|---|---|---|
+| #54 | `3646018` | 아나운서 마스터링 추가, 무인 워커 모델 `sonnet` |
+| #76 | `6d519f0` | 제품 쇼츠 `no_i2v` 기본·배지·마지막 3초 비교 |
+| #91 | `dde0d05` | 경제 채널 앵커 PIP 기본 ON, 말속도 1.17 |
+| #92 | `a9dcfe7` | cozy_lofi 별자리 다락방·일출 템플릿 |
+| #94 | `2a99769` | 게임 없는 2D 복셀 다락방 파이프라인 |
+| #102 | `012c727` | 네이버 클립 + 쇼핑커넥트 업로더 |
+| #103 | `d918e96` | 업로드 전 4프레임·STT 품질 게이트(불합격 시 `respace_tts_text`·`tts_text_override` 로 1회 재렌더, `--script`/`--qc-landscape`) |
+| #110 | `9de4a2f` | 컷 단위 숫자·발음·타이밍 게이트(컷 자모 유사도 <0.75, 3음절↑ 단어 <0.65, 사전 `replace`/`stt_equiv`, `focus_short`·3호기 `finalize_auto_ev` 재합성) |
+| #111 | `76c6501` | 롱폼 3종 게이트(컷 최저점·전수 스캔·숫자 잠금) |
+
+## Phase 78 — 통계 롱폼 1호기 제작 경로
+- ① `episodes_01.py`(팩트 시드·차트 spec) → `script_builder.py`(`qwen2.5:14b`→`qwen3:14b`→`gemma4:12b`→Gemini) → `curated_script_01.py`(손질본, `work/stats_01/script.json`) → `longform_render.py`(FLUX 배경 + `chart_animator.py` + `tools/qwen3_tts_batch_worker.py`/edge-tts + 16자 자막 + BGM). 결과 `rendered/stats_01_wealth_gap.mp4`·`stats_01_thumb.png`.
+- ② 커밋 `130d5e3` (CLAUDE.md 표기는 Phase 78)
+- ③ 유효: 실행 명령·숫자 규칙은 `CLAUDE.md`
+
+## Phase 41 — 외부 스튜디오·카메라 프리셋
+- ① hildegard(`presets/`·`comfy-nodes/` 만 Apache-2.0, 앱 AGPL)·opsis(Apache-2.0)·shotforge(라이선스 없음, 참고만). 점검 `python -m ai_gateway.external_audit --publish`. 프리셋 `ai_gateway/presets/camera_presets.json` `compose_prompt(id, subject)`. 모델은 `scripts\download_models.bat`(Wan 2.2 5B·FLUX.2 klein 4B·Z-Image Turbo, sha256, `-DryRun`).
+- ② #34 `bddb8ca`
+- ③ 유효
+
+## 기존 테스트 목록 메모
+- ① `pytest tests` 에 test_ai_gateway·test_studio_v2·test_camera_presets·test_anti_ai_check·test_real_photo·test_quality_gate·test_focus_short·test_external_clips·test_stats_longform·test_naver_clip_uploader·test_upload_gate·test_tts_cut_audit·test_longform_gate111 포함.
+- ② #169
+- ③ 유효

@@ -72,6 +72,7 @@ import shutil
 import string
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -1091,10 +1092,16 @@ TASK_MAX_BYTES = 64 * 1024
 CLAUDE_TIMEOUT = 4 * 3600
 QUEUE_TOKEN_FILE = Path("claude-oauth-token.txt")  # process_task 에서 shorts-queue 루트 기준으로 갱신
 # 무인 실행 권한: 필요한 도구만 허용 (바꾸려면 환경변수 CLAUDE_BRIDGE_ARGS 에 claude 인자를 통째로 지정)
-# 무인 워커는 비용 절감을 위해 Sonnet 으로 돈다 (Phase 61, 작업 지시서 #54). 바꾸려면 CLAUDE_BRIDGE_MODEL.
+# 무인 워커 실행 인자: 일반 task=sonnet, light task=haiku (#169). CLAUDE_BRIDGE_MODEL·CLAUDE_BRIDGE_LIGHT_MODEL 로 바꾼다.
+# 턴 상한(--max-turns)은 CLAUDE_MAX_TURNS·CLAUDE_LIGHT_MAX_TURNS.
 CLAUDE_DEFAULT_MODEL = os.environ.get("CLAUDE_BRIDGE_MODEL", "sonnet")
-CLAUDE_DEFAULT_ARGS = ["--model", CLAUDE_DEFAULT_MODEL,
-                       "--allowedTools", "Bash,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch", "--permission-mode", "acceptEdits"]
+CLAUDE_LIGHT_MODEL_DEFAULT = "haiku"
+CLAUDE_MAX_TURNS_DEFAULT = 50
+CLAUDE_LIGHT_MAX_TURNS_DEFAULT = 15
+CLAUDE_ALLOWED_ARGS = ["--allowedTools", "Bash,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch",
+                       "--permission-mode", "acceptEdits"]
+CLAUDE_PROBE_TIMEOUT = 60
+_CLAUDE_PROBE: dict = {"max_turns": None, "light_model": None}   # 워커 프로세스당 1회만 확인
 
 
 def _git(*args: str, fh=None) -> int:
@@ -1146,13 +1153,76 @@ def startup_task_skip(q: Path) -> tuple[set, list]:
     return skip, pending
 
 
-def claude_cmd(prompt: str | None = None) -> list[str]:
+def _env_str(name: str, default: str) -> str:
+    return (os.environ.get(name) or default).strip() or default
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = (os.environ.get(name) or "").strip()
+    try:
+        return int(raw) if raw else default
+    except ValueError:
+        return default
+
+
+def _claude_probe(exe: str, args: list[str]) -> tuple[bool, str]:
+    """claude 를 짧게 1회 실행해 (성공 여부, 출력)을 돌려준다. 빈 임시 폴더에서 돌려 저장소를 건드리지 않는다."""
+    try:
+        r = subprocess.run([exe, *args], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=CLAUDE_PROBE_TIMEOUT, env=claude_env(), creationflags=NOWIN, cwd=tempfile.gettempdir())
+    except Exception as e:
+        return False, type(e).__name__
+    return r.returncode == 0, ((r.stdout or "") + (r.stderr or "")).strip()
+
+
+def _supports_max_turns(exe: str) -> bool:
+    if _CLAUDE_PROBE["max_turns"] is None:
+        ok, out = _claude_probe(exe, ["--help"])
+        ok = ok and "--max-turns" in out
+        if not ok:      # --help 에 안 보여도 받는 버전이 있어 실제 실행으로 한 번 더 확인
+            ok, out = _claude_probe(exe, ["-p", "ok", "--max-turns", "1"])
+        _CLAUDE_PROBE["max_turns"] = ok
+        log("[claude] --max-turns 지원 확인" if ok else
+            f"[claude] --max-turns 미지원 - 턴 상한 없이 실행 ({out[-200:]})")
+    return _CLAUDE_PROBE["max_turns"]
+
+
+def _light_model_ok(exe: str, model: str) -> bool:
+    cached = _CLAUDE_PROBE["light_model"]
+    if cached is None or cached[0] != model:
+        turns = ["--max-turns", "1"] if _supports_max_turns(exe) else []
+        ok, out = _claude_probe(exe, ["-p", "ok", "--model", model, *turns])
+        cached = _CLAUDE_PROBE["light_model"] = (model, ok)
+        log(f"[claude] light 모델 프로브 {model}: " + ("성공" if ok else f"실패 ({out[-200:]})"))
+    return cached[1]
+
+
+def _max_turns_args(exe: str, light: bool) -> list[str]:
+    default = CLAUDE_LIGHT_MAX_TURNS_DEFAULT if light else CLAUDE_MAX_TURNS_DEFAULT
+    n = _env_int("CLAUDE_LIGHT_MAX_TURNS" if light else "CLAUDE_MAX_TURNS", default)
+    if n <= 0:
+        n = default
+    return ["--max-turns", str(n)] if _supports_max_turns(exe) else []
+
+
+def claude_cmd(prompt: str | None = None, light: bool = False) -> list[str]:
     exe = shutil.which("claude") or shutil.which("claude.cmd")
     if not exe:
         raise RuntimeError("claude CLI 를 찾지 못했습니다 (PATH 에 claude 가 있어야 합니다: npm i -g @anthropic-ai/claude-code).")
     extra = os.environ.get("CLAUDE_BRIDGE_ARGS")
     import shlex
-    args = [exe, "-p", *(shlex.split(extra) if extra else CLAUDE_DEFAULT_ARGS)]
+    if extra:   # CLAUDE_BRIDGE_ARGS 는 인자를 통째로 대체한다 (모델·턴 상한 인자를 붙이지 않음)
+        args = [exe, "-p", *shlex.split(extra)]
+    else:
+        args = [exe, "-p", "--model", CLAUDE_DEFAULT_MODEL]
+        if light:
+            cand = _env_str("CLAUDE_BRIDGE_LIGHT_MODEL", CLAUDE_LIGHT_MODEL_DEFAULT)
+            if _light_model_ok(exe, cand):
+                args[-1] = cand
+            else:
+                log(f"[claude] light 모델 '{cand}' 사용 불가 - '{CLAUDE_DEFAULT_MODEL}' 로 폴백 "
+                    f"(CLAUDE_BRIDGE_LIGHT_MODEL 로 변경)")
+        args += _max_turns_args(exe, light) + CLAUDE_ALLOWED_ARGS
     return args if prompt is None else args + [prompt]
 
 
@@ -1261,7 +1331,7 @@ def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None 
             raise RuntimeError("git 스냅샷 실패 - 안전을 위해 실행하지 않습니다.")
         log("(2) claude -p 실행", fh)
         pg.update(10, "클로드 작업 중 (끝나면 100%)")
-        r = subprocess.run(claude_cmd(), input=text, cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
+        r = subprocess.run(claude_cmd(light=light), input=text, cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=CLAUDE_TIMEOUT, env=claude_env(), creationflags=NOWIN)
         result["rc"] = r.returncode
         res_log.write_text(f"[{now()}] task {name} (코드 {r.returncode}, {time.time() - t0:.0f}s)\n\n"
