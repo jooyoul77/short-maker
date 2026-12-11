@@ -1,0 +1,48 @@
+{
+  "schema": "anchor_ref_tone_v1",
+  "source": {
+    "url": "https://youtu.be/vDQw8V4QwHk",
+    "clip_sec": 60,
+    "from_sec": 0.0,
+    "sample_rate": 16000,
+    "analyzed_at": "2026-12-11T22:57:57",
+    "note": "수치만 저장한다. 참고 오디오·복제 음성은 저장하지 않는다."
+  },
+  "seconds": 35.29,
+  "f0_hz": {
+    "median": 224.8,
+    "p05": 86.6,
+    "p95": 355.6,
+    "range": 268.9,
+    "voiced_ratio": 0.852
+  },
+  "rate": {
+    "syllables_per_min_est": 264.7,
+    "speech_sec": 35.13,
+    "speech_ratio": 0.996
+  },
+  "pause": {
+    "sentence_end_count": 0,
+    "rule": "pause>=250ms",
+    "sentence_end_mean_ms": null,
+    "all_pause_mean_ms": null
+  },
+  "sentence_end": {
+    "f0_drop_hz_median": null,
+    "rms_drop_db_median": null
+  },
+  "presets": {
+    "ref_anchor": {
+      "gap": 0.3,
+      "rate": 1.0
+    },
+    "ref_anchor_calm": {
+      "gap": 0.33,
+      "rate": 0.97
+    },
+    "ref_anchor_crisp": {
+      "gap": 0.27,
+      "rate": 1.05
+    }
+  }
+}
