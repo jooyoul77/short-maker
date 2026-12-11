@@ -501,6 +501,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_329d1b554af9811a": {
+      "name": "claude_task_206_voice_design_anchor.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-11 23:42:33",
+      "updated_at": "2026-12-11 23:42:33",
+      "pending_since": "2026-12-11 23:42:33",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
