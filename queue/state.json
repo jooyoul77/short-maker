@@ -478,12 +478,18 @@
     "qk_b52fb86460a46f08": {
       "name": "claude_task_205_seoyeon_tone_analysis.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-11 23:24:15",
+        "expires_at": "2026-12-11 23:34:15",
+        "renewed_at": "2026-12-11 23:24:15"
+      },
       "created_at": "2026-12-11 23:24:13",
-      "updated_at": "2026-12-11 23:24:13",
+      "updated_at": "2026-12-11 23:24:15",
       "pending_since": "2026-12-11 23:24:13",
       "next_retry_at": null,
       "last_error": null,
