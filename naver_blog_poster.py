@@ -13,6 +13,7 @@
   python naver_blog_poster.py --dry-run                       # 로그인·글쓰기 창 진입만 확인
   python naver_blog_poster.py --post 원고.md --draft          # 임시저장
   python naver_blog_poster.py --post 원고.json --publish      # 발행
+  python naver_blog_poster.py --post 원고.md --publish --schedule 10:30   # 네이버 예약 발행(10분 단위)
   python naver_blog_poster.py --watch [--once]                # 드라이브 shorts-queue/blog_drafts/ 감시
 
 종료 코드: 0 성공 · 1 실패 · 2 로그인 필요(needs_login, 재시도하지 않음)
@@ -174,8 +175,9 @@ def build_blocks(post: dict) -> list[tuple[str, str]]:
         else:
             buf.append(ln)
     flush()
+    placed = {Path(v).resolve() for k, v in blocks if k == "image"}   # ![]() 로 이미 넣은 파일
     for i, im in enumerate(post["images"]):
-        if i not in used:
+        if i not in used and resolve_image(im, post["base_dir"]).resolve() not in placed:
             blocks.append(("image", str(resolve_image(im, post["base_dir"]))))
     return blocks
 
@@ -604,7 +606,50 @@ def visible_notices(fr) -> list[str]:
         return []
 
 
-def publish(page, fr, post: dict, attempts: int = 3) -> dict:
+def parse_schedule(v: str, now: datetime | None = None) -> datetime:
+    """'HH:MM'(오늘) 또는 'YYYY-MM-DD HH:MM'. 네이버 예약은 10분 단위·미래 시각만."""
+    now = now or datetime.now()
+    v = v.strip()
+    if re.fullmatch(r"\d{1,2}:\d{2}", v):
+        v = f"{now:%Y-%m-%d} {v}"
+    at = datetime.strptime(v, "%Y-%m-%d %H:%M")
+    if at.minute % 10:
+        raise ValueError("예약 시각은 10분 단위여야 함")
+    if at <= now:
+        raise ValueError(f"예약 시각이 이미 지남: {at:%Y-%m-%d %H:%M}")
+    return at
+
+
+def set_schedule(fr, at: datetime) -> None:
+    """발행 레이어에서 '예약' 을 고른다. 화면 값이 다르면 PostError (즉시 발행 방지)."""
+    fr.locator("label[for='radio_time2']").first.click()
+    time.sleep(0.8)
+    hour = fr.locator("select[title*='예약 발행 시간']").first
+    minute = fr.locator("select[title*='예약 발행 분']").first
+    hour.select_option(f"{at.hour:02d}")
+    minute.select_option(f"{at.minute:02d}")
+    time.sleep(0.5)
+    shown = fr.locator("input[class*='input_date']").first.input_value()
+    got = [int(x) for x in re.findall(r"\d+", shown)]
+    if (not fr.locator("#radio_time2").is_checked() or got != [at.year, at.month, at.day]   # 날짜 바꾸기는 미지원
+            or hour.input_value() != f"{at.hour:02d}" or minute.input_value() != f"{at.minute:02d}"):
+        raise PostError(f"예약 시각 설정 실패 (화면 날짜 {shown}) → 발행하지 않음")
+
+
+def is_reserved(page, title: str, at: datetime) -> bool:
+    """글쓰기 창의 '예약 발행 N건' 목록에 제목·시각이 있는지 확인."""
+    fr = open_write(page)
+    btn = first_visible(fr, ["button[class*='reserve_btn']"], timeout=8.0)
+    if btn is None:
+        return False
+    btn.click()
+    page.wait_for_timeout(2500)
+    when = f"{at:%Y.%m.%d %H:%M}"
+    return any(title in t and when in t
+               for t in fr.locator("li:has(#post_delete_button)").all_inner_texts())
+
+
+def publish(page, fr, post: dict, attempts: int = 3, schedule: datetime | None = None) -> dict:
     dialogs: list[str] = []
 
     def _on_dialog(d):
@@ -616,6 +661,8 @@ def publish(page, fr, post: dict, attempts: int = 3) -> dict:
     page.on("dialog", _on_dialog)
     waited = wait_media_ready(page, fr)
     cat_ok, opts, n_tags, url, notices = False, {}, 0, None, []
+    if schedule:
+        attempts = 1          # 예약은 주소가 안 바뀔 수 있어 재시도하면 중복 예약된다
     for attempt in range(1, attempts + 1):
         btn = first_visible(fr, SEL["publish_btn"], timeout=8.0)
         if btn is None:
@@ -630,7 +677,24 @@ def publish(page, fr, post: dict, attempts: int = 3) -> dict:
                                      "div[class*='layer_popup'] button:has-text('발행')"], timeout=8.0)
         if confirm is None:
             raise PostError("발행 확인 버튼을 찾지 못함")
+        if schedule:
+            if post["category"] and not cat_ok:
+                raise PostError("카테고리를 고르지 못함 → 예약하지 않음")
+            set_schedule(fr, schedule)
+            shot(page, "schedule_layer")
         confirm.click()
+        if schedule:
+            try:                                   # 레이어가 닫힐 때까지 (바로 창을 닫으면 요청이 끊긴다)
+                confirm.wait_for(state="hidden", timeout=40000)
+            except Exception:
+                pass
+            page.wait_for_timeout(8000)
+            notices = visible_notices(fr)
+            shot(page, "schedule_clicked")
+            return {"reserved": is_reserved(page, post["title"], schedule),"category_set": cat_ok, "tags_added": n_tags, "url": None, **opts,
+                    "scheduled_at": f"{schedule:%Y-%m-%d %H:%M}", "after_url": page.url.split("?")[0],
+                    "links": post.get("_links"), "publish_attempts": 1, "media_wait_sec": waited,
+                    "notices": visible_notices(fr), "dialogs": dialogs}
         end = time.time() + 40
         while time.time() < end:
             page.wait_for_timeout(1000)
@@ -701,7 +765,8 @@ def find_blog_drafts(create: bool = True) -> Path | None:
 
 
 # --------------------------------------------------------------------- 실행
-def run_one(pw, profile: Path, post: dict | None, mode: str, headless: bool) -> dict:
+def run_one(pw, profile: Path, post: dict | None, mode: str, headless: bool,
+            schedule: datetime | None = None) -> dict:
     """mode: dry-run | draft | publish. 리포트용 dict 반환 (예외는 status 로 변환)."""
     rep = {"ok": False, "mode": mode, "status": "error", "profile": None, "write_url": None,
            "blog_id": None, "selectors": None, "post": None, "url": None, "error": None, "screenshot": None}
@@ -731,9 +796,11 @@ def run_one(pw, profile: Path, post: dict | None, mode: str, headless: bool) -> 
                 save_draft(page, fr)
                 rep["status"] = "draft_saved"
             else:
-                rep.update(publish(page, fr, post))
-                rep["status"] = "published" if rep.get("url") else "publish_clicked"
+                rep.update(publish(page, fr, post, schedule=schedule))
+                rep["status"] = "scheduled" if schedule else "published" if rep.get("url") else "publish_clicked"
             rep["ok"] = True
+            if schedule and not rep.get("reserved"):
+                rep.update(ok=False, status="schedule_unconfirmed", error="예약 목록에서 글을 찾지 못함")
     except NeedsLogin as e:
         rep["status"], rep["error"] = "needs_login", str(e)
         log(f"로그인 필요 — 재시도하지 않음: {e}")
@@ -792,8 +859,14 @@ def cmd_single(args) -> int:
     prof = resolve_profile_or_report(args)
     if prof is None:
         return EXIT_FAIL
+    schedule = None
+    if args.schedule:
+        if mode != "publish":
+            log("--schedule 은 --publish 와 함께만 사용")
+            return EXIT_FAIL
+        schedule = parse_schedule(args.schedule)
     with _sync_playwright()() as pw:
-        rep = run_one(pw, prof, post, mode, args.headless)
+        rep = run_one(pw, prof, post, mode, args.headless, schedule)
     write_report(rep, to_drive=not args.no_drive)
     print(json.dumps({k: rep.get(k) for k in ("ok", "status", "blog_id", "url", "error")}, ensure_ascii=False))
     return exit_code(rep)
@@ -851,6 +924,7 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--draft", action="store_true", help="임시저장 (기본)")
     g.add_argument("--publish", action="store_true", help="발행")
     g.add_argument("--dry-run", action="store_true", help="로그인·글쓰기 창 진입·화면 요소 확인만")
+    ap.add_argument("--schedule", help="--publish 예약 발행 시각 'HH:MM' 또는 'YYYY-MM-DD HH:MM' (10분 단위, 당일)")
     ap.add_argument("--watch", action="store_true", help="드라이브 shorts-queue/blog_drafts/ 감시")
     ap.add_argument("--once", action="store_true", help="--watch 를 한 번만 돌고 끝냄")
     ap.add_argument("--interval", type=int, default=60, help="--watch 확인 간격(초)")

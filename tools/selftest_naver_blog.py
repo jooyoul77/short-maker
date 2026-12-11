@@ -22,6 +22,12 @@ def check(cond: bool, msg: str) -> None:
 
 with tempfile.TemporaryDirectory() as td:
     t = Path(td)
+    (t / "c.jpg").write_bytes(b"x")
+    dup = {"body": chr(10).join(["글", "![](c.jpg)"]), "images": ["c.jpg"], "base_dir": str(t)}
+    check([k for k, _ in nb.build_blocks(dup)] == ["text", "image"], "본문에 넣은 이미지는 끝에 다시 안 붙음")
+
+with tempfile.TemporaryDirectory() as td:
+    t = Path(td)
     (t / "a.png").write_bytes(b"\x89PNG\r\n")
     (t / "b.gif").write_bytes(b"GIF89a")
     (t / "c.jpg").write_bytes(b"\xff\xd8")
