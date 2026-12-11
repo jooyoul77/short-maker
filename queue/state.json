@@ -343,12 +343,18 @@
     "qk_ffb77314d2c6d3a9": {
       "name": "claude_task_200_capsule_coffee_blog_1930.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-11 20:33:36",
+        "expires_at": "2026-12-11 20:43:36",
+        "renewed_at": "2026-12-11 20:33:36"
+      },
       "created_at": "2026-12-11 20:33:34",
-      "updated_at": "2026-12-11 20:33:34",
+      "updated_at": "2026-12-11 20:33:36",
       "pending_since": "2026-12-11 20:33:34",
       "next_retry_at": null,
       "last_error": null,
