@@ -204,3 +204,9 @@
 - ① 요약: ⑤ 소리가 `narration.wav`(BGM 믹스 전)도 잰다, `studio/tools/market_signal_scanner.py`(무료 yfinance 4대 지표·훅 초안, `docs/market-signals.md`), `shorts_render` DEPRECATED 격리(`docs/deprecated-shorts-render.md`).
 - ② 근거 커밋: `feat(shorts)` (#201 A)·`feat(stats)` (#201 B)·`chore(stats)` (#201 C).
 - ③ 유효: 유효. 남은 일: 스캐너 JSON → 아침 주문서 자동 연결은 없음. `shorts_render` 렌더 본체 삭제는 카드 레이어를 분리한 뒤.
+
+## #203 리빙픽 3초 CTA 72px·대본 끝 번호 안내 (2026-12-11)
+
+- ① 요약: `focus_short.cta_text` → `프로필 → litt.ly [NN번]`(번호 없으면 `프로필 → litt.ly`), 배지 72px·y=1360, `cta_sec` 기본 4.0, `STANDARDS.md` §10 에 대본 끝 멘트 `프로필에서 [번호]번 보세요` 기록.
+- ② 근거 커밋: `feat(shorts)` (#203).
+- ③ 유효: 유효. 88px 이상은 폭 908px+ 로 오른쪽 UI 와 겹쳐 금지. 새로 만드는 영상부터 적용되고 기존 렌더는 그대로다.

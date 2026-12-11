@@ -643,23 +643,27 @@ def badge_overlays(shots: list[dict], vis: dict, order: dict, t_end: float, work
     return res
 
 
-def cta_text(order: dict) -> str | None:
-    """작업 지시서 #85: product_number 가 있으면 마지막 CTA 자막 '프로필 링크 → [08번]'."""
-    n = str(order.get("product_number") or "").strip()
-    return f"프로필 링크 → [{n}번]" if n else None
+def cta_text(order: dict) -> str:
+    """#203: 마지막 CTA 배지 문구. 번호가 있으면 '프로필 → litt.ly [12번]', 없으면 '프로필 → litt.ly'.
+    make_badge 가 한 줄 전용이므로 줄바꿈을 넣지 않는다."""
+    n = str(order.get("product_number") or order.get("littly_no") or "").strip()
+    return f"프로필 → litt.ly [{n}번]" if n else "프로필 → litt.ly"
+
+
+CTA_FONT_SIZE = 72     # 88 이상 금지: 폭 908px+ 로 오른쪽 UI 버튼과 겹친다
+CTA_Y = 1360           # 자막 하단 y≈1280 아래, 하단 UI y≈1500 위
+CTA_SEC_DEFAULT = 4.0  # 주문서 cta_sec 가 있으면 그 값을 우선
 
 
 def cta_overlay(order: dict, total: float, work: Path) -> dict | None:
-    """마지막 3초(cta_sec) 하단 CTA 배지 오버레이."""
+    """마지막 cta_sec(기본 4.0)초 하단 CTA 배지 오버레이."""
     text = cta_text(order)
-    if not text:
-        return None
     from PIL import Image
-    p = make_badge(text, "cta", work / "badges" / "cta.png", 64)
+    p = make_badge(text, "cta", work / "badges" / "cta.png", CTA_FONT_SIZE)
     with Image.open(p) as im:
         w = im.width
-    start = max(0.0, round(total - float(order.get("cta_sec", 3.0)), 3))
-    return {"kind": "cta", "start": start, "end": total, "path": p, "x": (W - w) // 2, "y": 1480}
+    start = max(0.0, round(total - float(order.get("cta_sec", CTA_SEC_DEFAULT)), 3))
+    return {"kind": "cta", "start": start, "end": total, "path": p, "x": (W - w) // 2, "y": CTA_Y}
 
 
 def make_cover(vis_path: Path, title: str, out: Path) -> Path:
@@ -756,7 +760,8 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
     cta = cta_overlay(order, total, work)
     if cta:
         overlays.append(cta)
-        rep["product_number"] = str(order["product_number"])
+        if order.get("product_number"):
+            rep["product_number"] = str(order["product_number"])
         rep["cta_text"] = cta_text(order)
     if order.get("coupang_link"):
         rep["coupang_link"] = order["coupang_link"]

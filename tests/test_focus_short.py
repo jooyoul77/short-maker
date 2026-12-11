@@ -132,3 +132,31 @@ def test_reference_scenes_pin(tmp_path):
                               {"path": str(tmp_path / "p1.jpg"), "scenes": ["after"]}], "stills": []}
     vis, _ = fs.collect_visuals(o, tmp_path / "w", [tmp_path])
     assert set(vis) == {"after", "tank"} and vis["after"]["origin"].endswith("p2.jpg")
+
+
+def test_cta_text_has_number_and_single_line():
+    assert fs.cta_text({"product_number": "12"}) == "프로필 → litt.ly [12번]"
+    assert fs.cta_text({"littly_no": "08"}) == "프로필 → litt.ly [08번]"
+    assert fs.cta_text({}) == "프로필 → litt.ly"
+    for o in ({"product_number": "12"}, {"littly_no": "08"}, {}):
+        assert "\n" not in fs.cta_text(o)
+
+
+def test_cta_overlay_72px_y1360_default_4sec(tmp_path, monkeypatch):
+    from PIL import Image
+    seen = {}
+
+    def fake_make_badge(text, kind, out, size=54):
+        seen.update(text=text, kind=kind, size=size)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGBA", (752, 117), (0, 0, 0, 0)).save(out)
+        return out
+
+    monkeypatch.setattr(fs, "make_badge", fake_make_badge)
+    ov = fs.cta_overlay({"product_number": "12"}, 26.0, tmp_path)
+    assert seen["size"] == fs.CTA_FONT_SIZE == 72 and seen["kind"] == "cta"
+    assert seen["text"] == "프로필 → litt.ly [12번]"
+    assert ov["y"] == 1360 and ov["end"] == 26.0 and abs(ov["start"] - 22.0) < 1e-6
+    assert ov["x"] == (fs.W - 752) // 2
+    ov3 = fs.cta_overlay({"product_number": "12", "cta_sec": 3.0}, 26.0, tmp_path)
+    assert abs(ov3["start"] - 23.0) < 1e-6          # 주문서 값이 있으면 그 값을 우선
