@@ -198,3 +198,9 @@
 - ① 요약: 컷 리듬·첫 3초 훅·소리 3룰, `kpi_report` O/X 성적표(`video_kpi_report.json`), `strict_kpi`(기본 off), 이슈·제품 쇼츠 연결, issue_short 주문 `video_precheck`·`strict_kpi` 키 허용.
 - ② 근거 커밋: `feat(video)` (#199 A·B)·`feat(shorts)` (#199 C)·`fix(queue)` (#199 D).
 - ③ 유효: 유효. 3룰은 advisory(`strict_kpi` 일 때만 불합격). `shorts_render` 는 휴면이라 미연결.
+
+## #201 내레이션 무음 검사·시장 신호 스캐너·shorts_render 정리 (2026-12-11)
+
+- ① 요약: ⑤ 소리가 `narration.wav`(BGM 믹스 전)도 잰다, `studio/tools/market_signal_scanner.py`(무료 yfinance 4대 지표·훅 초안, `docs/market-signals.md`), `shorts_render` DEPRECATED 격리(`docs/deprecated-shorts-render.md`).
+- ② 근거 커밋: `feat(shorts)` (#201 A)·`feat(stats)` (#201 B)·`chore(stats)` (#201 C).
+- ③ 유효: 유효. 남은 일: 스캐너 JSON → 아침 주문서 자동 연결은 없음. `shorts_render` 렌더 본체 삭제는 카드 레이어를 분리한 뒤.
