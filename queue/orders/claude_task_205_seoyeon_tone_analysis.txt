@@ -1,0 +1,102 @@
+[205] 서연 톤 실측 + seoyeon_style 프리셋 + Kyudan 한국어 TTS 가용성/라이선스 확인 — 앵커 보이스 (주말 P1-1)
+작성: 금떵이 2026-12-11 23:30 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main 973e7af (#204 완료 커밋 뒤)
+작업 성격: 측정·기록 + lab 코드(프리셋 1종·분석 옵션 1개) + 리포트 1장 + pytest + 커밋·푸시. TTS 합성·렌더·업로드·모델 다운로드 없음. 25~40분.
+근거: 주열님 2026-12-11 전달 '서연 음성 작업 지시서' 단계 1(톤 수치 분석) · 단계 2·3은 성우 녹음이 없어 대기 · #204 참고 앵커 톤 실측(같은 측정 코드를 그대로 쓴다).
+
+■ 0. 하지 말 것 (하나라도 어기면 실패)
+ - **모델 가중치 다운로드 금지.** Kyudan 모델은 1개 4.5GB다. HuggingFace **API·README·manifest 메타데이터 조회만** 한다. `huggingface-cli download`·`git lfs`·`snapshot_download` 금지.
+ - **서연 오디오를 남기지 않는다.** `work\` 임시 폴더에만 받고, 분석이 끝나면 원본 wav·16k 변환본·폴더를 즉시 `del`. 저장소·드라이브·`assets\`·`rendered\`·채널 음성 어디에도 남기지 않는다. `git add` 로 들어가지 않게 `git status` 로 확인.
+ - 음성 복제(fish-speech·화자 임베딩)·파인튜닝·재학습 금지. 이번 작업은 **수치 측정과 메타데이터 조회뿐**이다.
+ - **수치를 지어내지 말 것.** 측정이 안 되는 항목(예: 샘플에 숫자가 없어 '숫자 앞 쉼'을 못 재는 경우)은 `null` + 이유를 적는다. 실패하면 JSON 을 손으로 만들지 않는다.
+ - 운영 파이프라인 값(`ECON_TTS_SPEED=1.17`, `VOICE_INSTRUCT`, `stats_longform\*`) 변경 금지. 바뀌는 것은 lab 의 `PRESETS`·분석 옵션·테스트뿐이다.
+ - `queue\`·`queue\state.json` 은 워커 몫 — 읽지도 쓰지도 않는다(이 지시서 파일 자체도 건드리지 않는다).
+ - `git add -A` 금지. TTS 합성(`--run`)·`--news-samples`·유튜브/네이버 업로드·브라우저 로그인 금지.
+
+■ 0-1. 중복 감지 (먼저 확인)
+ 아래가 **둘 다** 참이면 이미 끝난 작업이다. 아무것도 고치지 말고 "중복 감지: #205 이미 반영(<커밋/경로>)" 한 줄만 결과 로그에 남기고 끝낸다.
+  - `docs\reviews\seoyeon_ref_tone.json` 이 이미 있다
+  - `anchor_voice_lab.py` 의 `PRESETS` 에 `seoyeon_style` 이 이미 있다
+ `git status --short` 에 미커밋 변경이 있으면 내가 만든 파일만 add 한다.
+
+■ 1. 대상 오디오 (주소 확정 — 페이지에서 다시 찾을 필요 없음)
+ - 데모 페이지: https://kyudan1.github.io/Korean-Qwen3-TTS/  (16개 한국어 목소리, 정적 GitHub Pages)
+ - **서연 샘플 직링크: https://kyudan1.github.io/Korean-Qwen3-TTS/audio/voices/seoyeon.wav**
+ - 내가 확인한 값(다르면 결과 로그 맨 앞에 적고 진행): **7.36초 · 24,000Hz · 모노 · pcm_s16le · 353,324 bytes**
+ - 샘플 문장: "경제 소식입니다. 오늘 오전 국내 주요 지수는 안정적인 흐름으로 거래를 시작했습니다."
+ - 참고: 같은 폴더에 minji.wav·dohyun.wav(비교군)와 `audio\numbers\*.wav`(숫자 예시)가 있다. **숫자 예시는 민준·민지 화자로 만든 것이라 서연 톤 수치에 섞지 마라.**
+
+■ 2. 코드 (새로 만들지 말고 기존 구조에 얹는다)
+ `studio\tools\anchor_voice_lab.py` 만 고친다. 기존 `measure_ref_style()`(#204)를 **그대로 재사용**해야 #204 앵커 수치와 같은 자로 잰 값이 된다.
+ 2-1. `--analyze-file <wav> [--out-json <경로>]` 추가 (네트워크 없음, yt-dlp 아님)
+   - 입력 wav(24kHz 등 아무 포맷) → `ffmpeg -y -hide_banner -loglevel error -i <src> -vn -ac 1 -ar 16000 -sample_fmt s16 <tmp>\ref_16k.wav` → `measure_ref_style(tmp wav)` → 기본 저장 경로 `docs\reviews\seoyeon_ref_tone.json`.
+   - 임시 16k wav 와 임시 폴더는 `finally` 에서 삭제. `--keep-audio` 는 기존처럼 디버그 전용.
+   - 저장 스키마: `{"schema": "seoyeon_ref_tone_v1", "source": {"url", "file_name", "bytes", "orig_sample_rate", "orig_channels", "seconds", "analyzed_at", "note": "수치만 저장한다. 참고 오디오·복제 음성은 저장하지 않는다."}, "seconds", "f0_hz", "rate", "pause", "sentence_end", "noise", "number_gap", "preset": {...}}` — `f0_hz`·`rate`·`pause`·`sentence_end` 는 `measure_ref_style()` 반환 그대로.
+ 2-2. `measure_ref_style()` 에 `noise` 블록 추가(기존 키는 그대로 두어 #204 동작 불변).
+   - 프레임 dBFS: `20*log10(max(rms,1e-8))`. 조용한 프레임 = dBFS < -45 의 중앙 → `quiet_dbfs`(없으면 null), `speech_p90_dbfs`, `snr_db_est = p90 - quiet`, `peak_dbfs`, `clipped`(샘플 |x|>=0.999 개수).
+ 2-3. `number_gap`(숫자 앞 쉼) — 문장에 숫자가 없으면 `{"measurable": false, "reason": "샘플 문장에 숫자 없음"}`. 숫자가 있으면 숫자 토큰 직전 쉼(ms)을 재서 `{"measurable": true, "n": n, "mean_ms": …, "values_ms": [...]}`. **서연 샘플에는 숫자가 없으므로 이번엔 false 가 정상이다.**
+ 2-4. `seoyeon_style` 프리셋 1종 추가 (`ref_presets()` 옆에 `load_seoyeon_tone()` + `seoyeon_presets()`, `PRESETS = {**PRESETS, **ref_presets(), **seoyeon_presets()}`)
+   - 입력: `docs\reviews\seoyeon_ref_tone.json`. 없거나 깨지면 기본값 `{"pause_ms": 300, "syllables_per_min": 300, "f0_median_hz": 200, "end_f0_drop_hz": 12}` 로 계산하고 label 에 "기본값(분석 전)" 을 찍는다(`_num()` 재사용, 0·None 은 기본값).
+   - `gap = round(min(0.34, max(0.20, pause_ms/1000)), 2)` — 실측 쉼이 0.34초를 넘으면 상한 0.34 로 자르고 그 사실을 label·리포트에 남긴다(문장 사이 쉼이 길면 1분 쇼츠가 늘어진다).
+   - `rate = round(min(1.20, max(1.00, 325 / syllables_per_min)), 2)` — 지시서 목표 300~350음절/분의 중앙 325 를 맞추는 배속. 실측이 325 이상이면 1.00(가속 없음).
+   - `instruct`: "경제 뉴스 여성 앵커처럼 낮고 안정된 톤으로, 문장 끝을 단정하게 내리고, 숫자는 또박또박 천천히" (`end_f0_drop_hz >= 8` 이면 "단정하게 내리고", 아니면 "가볍게 두고" — `ref_presets()` 와 같은 규칙).
+   - `lead 0.2`, `tail 0.4`, `pitch_hz`: 실측 F0 중앙값(숫자, Hz) — **메타데이터일 뿐 합성에 적용되지 않는다**(lab 합성 경로에 피치 시프트가 없다. 리포트에 명시). 피치는 instruct 문장으로만 전달된다.
+   - `label`: "서연 톤 실측(중앙 {f0}Hz·쉼 {pause}ms·{syl}음절/분)" / JSON 없으면 "서연 톤 기본값(분석 전)".
+ 2-5. `selftest()`: `"프리셋 7개"` → `"프리셋 8개": len(PRESETS) == 8` 로 고치고, 항목 하나 추가 — `"서연 프리셋": "seoyeon_style" in PRESETS and 0.20 <= PRESETS["seoyeon_style"]["gap"] <= 0.34 and 1.00 <= PRESETS["seoyeon_style"]["rate"] <= 1.20`.
+ 2-6. `tests\test_anchor_voice_lab.py`: 기존 첫 테스트의 기대 목록에 `"seoyeon_style"` 을 **끝에** 붙인다(`[…4종] + REF3 + ["seoyeon_style"]`). 기존 `0.95<=rate<=1.2`·`0.18<=gap<=0.34` 전제는 그대로 만족해야 한다. 테스트 2개 추가(네트워크·ffmpeg 없이):
+   - `test_seoyeon_preset_from_json`: tmp 에 최소 JSON(`pause.sentence_end_mean_ms=750`, `rate.syllables_per_min_est=278.8`, `f0_hz.median=216.2`, `sentence_end.f0_drop_hz_median=30.3`)을 쓰고 `seoyeon_presets(load_seoyeon_tone(path))` → gap 0.34·rate ≈1.17·label 에 "750" 포함.
+   - `test_seoyeon_preset_fallback`: 없는 경로 → gap 0.30·rate ≈1.08·label 에 "기본값" 포함.
+
+■ 3. 실행 (집 PC `D:\shorts-maker`, 이 순서 고정)
+ 0) `git pull --ff-only` → `git log --oneline -3` 에 973e7af 이상이 있는지 확인(다르면 해시를 로그에 적고 진행)
+ 1) `python -m studio.tools.anchor_voice_lab --selftest` → 8줄 `OK` + `SELFTEST 통과`
+ 2) `python -m pytest tests/test_anchor_voice_lab.py -q` → **15 passed** (기존 13 + 신규 2)
+ 3) 다운로드: `mkdir work\seoyeon_ref` → `curl.exe -L -o work\seoyeon_ref\seoyeon.wav https://kyudan1.github.io/Korean-Qwen3-TTS/audio/voices/seoyeon.wav`
+    (curl.exe 가 없으면 `powershell -Command "Invoke-WebRequest -OutFile work\seoyeon_ref\seoyeon.wav https://kyudan1.github.io/Korean-Qwen3-TTS/audio/voices/seoyeon.wav"`)
+    `ffprobe` 로 7.36초·24000Hz·모노·353,324 bytes 확인. 404·HTML 이 왔으면(=파일이 아님) 그 사실만 적고 §6 으로.
+ 4) `python -m studio.tools.anchor_voice_lab --analyze-file work\seoyeon_ref\seoyeon.wav` → 6개 블록 출력 + `저장: …seoyeon_ref_tone.json`
+ 5) **즉시 삭제**: `del work\seoyeon_ref\seoyeon.wav` → `rmdir work\seoyeon_ref` → `if exist work\seoyeon_ref\seoyeon.wav echo 남음` 이 아무것도 안 찍히는지 확인
+ 6) `type docs\reviews\seoyeon_ref_tone.json` → 숫자인지 눈으로 확인. 판정 기준(밖이면 **값을 고치지 말고** 그대로 두고 보고):
+    `f0_hz.median` 120~300Hz · `f0_hz.range` 10~250Hz · `rate.syllables_per_min_est` 150~500 · `pause.sentence_end_count` ≥ 1 · `noise.snr_db_est` > 30 · `noise.clipped` == 0
+ 7) `python -m studio.tools.anchor_voice_lab --dry-run` → 프리셋 8줄에 `seoyeon_style` 이 보이고 예상 길이가 나오는지
+ 8) `python -m pytest tests -q > work\205_pytest_after.txt 2>&1` → 통과·실패 수와 **실패 테스트 이름 집합**을 로그에 적는다. #190 기준선은 `559 passed, 1 failed`(`tests/test_rhythm_tts80.py::test_split_long_scenes`, 변경 전부터 실패). **개수 비교 금지 — 실패 이름 집합 비교.** 새 실패 0 이면 통과다. 이 1건을 고치려 들지 말 것.
+
+■ 4. Kyudan 모델 확인 (다운로드 금지 — 메타데이터만, 5분)
+ 아래 3개 명령으로 **직접 확인한 값**을 적는다(내가 본 값은 §5 표와 같지만, 네가 본 값을 적어라).
+ 1) `python -c "import urllib.request,json;d=json.load(urllib.request.urlopen('https://huggingface.co/api/models/Kyudan/Qwen3-TTS-12Hz-1.7B-Korean-seoyeon'));print(d.get('id'),'|license',d.get('cardData',{}).get('license'),'|gated',d.get('gated'),'|modified',d.get('lastModified'),'|downloads',d.get('downloads'))"`
+ 2) `python -c "import urllib.request,json;d=json.load(urllib.request.urlopen('https://huggingface.co/api/models/Kyudan/Qwen3-TTS-12Hz-1.7B-Korean-seoyeon?blobs=true'));[print(s['rfilename'],s.get('size')) for s in d.get('siblings',[])]"`
+ 3) `python -c "import urllib.request;print(urllib.request.urlopen('https://huggingface.co/Kyudan/Qwen3-TTS-12Hz-1.7B-Korean-seoyeon/raw/main/README.md').read().decode('utf-8'))"` → 라이선스·화자·학습데이터·한계 문단을 읽는다.
+ 4) 16종 목록: `python -c "import urllib.request,json;d=json.load(urllib.request.urlopen('https://huggingface.co/api/models?author=Kyudan&limit=100'));print('\n'.join(sorted(m['id'] for m in d if 'Korean' in m['id'])))"` → 16개인지 센다. `minji`·`dohyun` 이 있는지 확인.
+ 5) 베이스 모델: `https://huggingface.co/api/models/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice` → 라이선스가 `apache-2.0` 인지 확인(파인튜닝분과 라이선스가 다르다는 근거).
+ 6) 구동 여부: `model.safetensors` 3,833,402,520 + `speech_tokenizer/model.safetensors` 682,293,092 바이트 = 약 4.52GB. RTX 4070 12GB 에서 bf16(≈4.5GB 상주)로 들어가고 여유가 약 7GB 남는다 — **파일 크기로 판단**하고 실제 로드는 하지 않는다. 공식 README 의 "처음 실행할 때 약 4.5GB 다운로드"·`transformers==4.57.3`·`accelerate==1.12.0`·Python 3.10 문구도 인용.
+
+■ 5. `docs\reviews\seoyeon_tone_report.md` (이 목차 그대로, 표 중심)
+ 1) **결론 3줄**: 라이선스가 CC BY-NC 4.0(비상업)이라 서연 체크포인트 음성을 수익 채널에 쓰는 것은 허용되지 않는다 → 톤 참고(수치·말투)만 하고 실제 음성은 성우 녹음으로 만든다. 단계 2 는 성우 녹음 입력이 없어 대기.
+ 2) **톤 측정 표**(항목·값·판정/비고): F0 중앙/p05/p95/범위/유성비 · 음절/분(목표 300~350 대비) · 문장 끝 쉼 평균·개수·규칙 · 문장 끝 F0 하강(Hz)·RMS 하강(dB) · 노이즈/선명도(quiet dBFS·SNR·peak·clipped) · **숫자 앞 쉼(측정 불가 사유)**.
+ 3) **모델 표**: repo id · 공개 여부(gated) · 라이선스 · 상업적 이용(불가) · 화자 이름(`seoyeon` 등 16종) · 크기 4.52GB · 출력 24kHz · 학습데이터(in-house, 미배포) · 베이스 Qwen3-TTS 1.7B CustomVoice(Apache-2.0) · RTX 4070 12GB 구동(가능/근거).
+ 4) **프리셋 표**: `seoyeon_style` 의 label·gap·rate·lead·tail·pitch_hz·instruct 원문, 기본값 대비 차이, "피치는 instruct 로만 전달되고 시프트는 적용되지 않음".
+ 5) **단계 2·3 상태**: `voice_reference\` 없음 → 지시서 3-단계 2 규칙에 따라 중단, **"성우 3~10초 깨끗한 녹음 필요"**. 녹음 조건(조용한 곳·16kHz 이상·경제 대본 2문장)과 읽을 대본 문장 2개를 그대로 적는다.
+ 6) **다음 조치 1개**: 주열님이나 주변 분의 3~10초 깨끗한 한국어 녹음을 `voice_reference\` 에 넣어 주면 단계 2(제로샷 합성)로 진행.
+ 7) 출처 링크: 데모 페이지·seoyeon.wav·HF repo·GitHub 코드·#204 JSON.
+
+■ 6. 실패했을 때
+ - 다운로드·분석이 실패하면 `seoyeon_ref_tone.json` 을 만들지 말고, 오류 원문 300자와 함께 §5-2 표를 "측정 실패(원인)" 로 채운다. 프리셋은 기본값으로 계산되고 label 에 "기본값(분석 전)" 이 찍힌다. 이때도 코드·테스트·리포트·CLAUDE_HISTORY 커밋은 그대로 한다.
+ - HF 조회가 막히면(네트워크·403) 그 사실을 적고, 내가 준 값(§4-1·2·5)은 "금떵이 확인값, 재확인 못 함" 으로 표기한다. **지어내지 말 것.**
+
+■ 7. 커밋·푸시
+ 7-1. `docs\CLAUDE_HISTORY.md` 끝에 `## #205 서연 톤 실측·seoyeon_style 프리셋·Kyudan 라이선스 (2026-12-11)` 3줄(기존 형식: ① 한 줄 요약 — 실측 수치·프리셋 값·라이선스 결론 ② 근거(`<커밋>`·지시서 #205) ③ 지금도 유효한가 — **lab 비교용, 운영 파이프라인 미적용 / 서연 모델은 비상업(NC)**).
+ 7-2. 커밋 (force 금지):
+   - `feat(voice): #205 서연 톤 실측·seoyeon_style 프리셋` — `studio/tools/anchor_voice_lab.py`, `tests/test_anchor_voice_lab.py`
+   - `docs(voice): #205 서연 톤 리포트·Kyudan 한국어 TTS 가용성/라이선스` — `docs/reviews/seoyeon_ref_tone.json`, `docs/reviews/seoyeon_tone_report.md`, `docs/CLAUDE_HISTORY.md`
+ 7-3. `git push origin main` → `git log -2 --oneline` 해시를 로그에 적는다. `git status --short` 로 wav·`work\` 가 안 들어갔는지 확인.
+ 7-4. 결과 로그: `G:\내 드라이브\shorts-queue\done\claude_task_205_seoyeon_tone_analysis_result.log` (저장소 안에 shorts-queue 폴더를 만들지 말 것)
+
+■ 8. 결과 로그에 꼭 남길 것 (복사해도 되게)
+ ① 커밋 SHA 2개 ② 신규·변경 파일 목록 ③ 6항목 측정값(f0 4개·속도·쉼·끝하강·노이즈·숫자앞쉼) ④ HF 확인값(라이선스·gated·크기·화자 수·베이스 라이선스) ⑤ 프리셋 gap·rate·label·instruct 원문 ⑥ pytest before/after(통과·실패 수와 실패 이름, 신규 실패 0) ⑦ 서연 wav 삭제 확인(명령과 출력) ⑧ `voice_reference\` 유무와 단계 2 보고 문구 ⑨ 못 한 것·남은 위험 ⑩ 다음 조치 1줄
+
+■ 9. 완료 기준 (이게 다 참이어야 끝)
+ - `docs\reviews\seoyeon_ref_tone.json` 이 있고 `f0_hz.median`·`rate.syllables_per_min_est`·`pause.sentence_end_mean_ms` 가 숫자다(측정 실패면 §6 형식).
+ - `PRESETS["seoyeon_style"]` 존재, gap 0.20~0.34, rate 1.00~1.20, label 에 실측값.
+ - `--selftest` 8줄 OK, `tests/test_anchor_voice_lab.py` 15 passed, 전체 pytest 신규 실패 0.
+ - `docs\reviews\seoyeon_tone_report.md` 에 라이선스 결론(상업적 이용 불가)과 "성우 3~10초 깨끗한 녹음 필요" 가 있다.
+ - 서연 wav 가 로컬·저장소·드라이브 어디에도 남아 있지 않다.
+ - 커밋 2개가 origin/main 에 올라가 있다.
