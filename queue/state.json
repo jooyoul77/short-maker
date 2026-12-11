@@ -1,0 +1,63 @@
+{
+  "schema": "queue_state_v1",
+  "cutover_at": "2026-12-11 09:50:13",
+  "items": {
+    "qk_04433be504c37192": {
+      "name": "claude_task_185_anchor_loop_preview.txt",
+      "kind": "task",
+      "state": "archived",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-11 09:50:13",
+      "updated_at": "2026-12-11 09:50:13",
+      "pending_since": "2026-12-11 09:50:13",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": "2026-12-11 09:50:13"
+    },
+    "qk_a21516b490b5063b": {
+      "name": "claude_task_188_cpi_crash_kireumgab.txt",
+      "kind": "task",
+      "state": "archived",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-11 09:50:13",
+      "updated_at": "2026-12-11 09:50:13",
+      "pending_since": "2026-12-11 09:50:13",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": "2026-12-11 09:50:13"
+    },
+    "qk_9fdec0e5a436403f": {
+      "name": "claude_task_190_single_queue_watchdog.txt",
+      "kind": "task",
+      "state": "archived",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-11 09:50:13",
+      "updated_at": "2026-12-11 09:50:13",
+      "pending_since": "2026-12-11 09:50:13",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": "2026-12-11 09:50:13"
+    }
+  },
+  "counters": {
+    "consecutive_failures": 0,
+    "last_success_at": null
+  },
+  "archive": [
+    "claude_task_185_anchor_loop_preview.txt",
+    "claude_task_188_cpi_crash_kireumgab.txt",
+    "claude_task_190_single_queue_watchdog.txt"
+  ]
+}

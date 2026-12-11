@@ -50,3 +50,6 @@ tts_venv/
 # #156: Cohere STT 전용 venv·HF 캐시
 .venv-cohere/
 cohere_hf/
+
+# #190: 텔레그램 토큰 (커밋 금지)
+config/telegram.json

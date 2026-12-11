@@ -120,7 +120,7 @@ def test_gitq_paths_under_lock_and_light_bypass(tmp_path, monkeypatch):
         ("claude_task_9_heavy.txt", b"x"), ("claude_task_10_light_bulk.txt", b"y"), ("order_x.json", b"{}")])
     q = tmp_path / "q"
     (q / "orders").mkdir(parents=True)
-    assert worker.main(["--queue", str(q), "--bridge", "--once"]) == 0
+    assert worker.main(["--queue", str(q), "--bridge", "--once", "--no-git-store"]) == 0   # #190: 예전 경로
     assert seen_calls == {"claude_task_9_heavy.txt": (1, False),
                           "claude_task_10_light_bulk.txt": (0, True),
                           "order_x.json": (1, False)}

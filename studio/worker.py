@@ -56,6 +56,8 @@ shorts-queue\\
   새 *.json 주문서 / *.txt 지시서(--bridge 일 때만)가 올라오면 드라이브 주문과 똑같이 실행한다. 결과는 output/worker/gitq/rendered\\ 에
   저장하고 드라이브가 살아 있으면 그쪽 rendered\\ 에도 복사한다. 드라이브를 못 찾아도 워커가 죽지 않는다. 처음 켤 때 이미 있던 파일은
   '처리됨'으로 기록(재실행 방지). 끄기: --no-git-queue, 실행 없이 확인: --git-dry-run.
+단일 큐(#190, 기본 --git-store): 저장소 queue/ 상태 머신(studio/queue/, 10분 lease·3회 실패 dead_letter)이 유일한 원본이고
+  드라이브 orders/·claude_task_*.txt 는 읽기 전용으로 가져오기만 한다. 위의 이중화·직접 감시 설명은 --no-git-store 일 때의 동작이다.
 직행(direct_run, #149): 큐 루트 또는 orders/ 의 direct_run_*.json(스키마 direct_run_v1, studio/direct_run.py)은 --bridge 와 무관하게
   클로드 없이 파이썬만으로 실행한다(job = product_short | issue_short). 파일은 먼저 done/ 으로 옮기고(중복 실행 차단),
   결과는 rendered/{name}_* 로 복사한다. 로그: done/{시각}_{파일}_result.log(성공·실패 모두), 실패는 failed/{파일}_error.log.
@@ -1390,6 +1392,47 @@ def acquire_lock() -> bool:
     return True
 
 
+def imported_by_store(f: Path) -> bool:
+    """단일 큐가 이미 가져간 드라이브 파일(그대로 남아 있음)은 --no-git-store 로 되돌려도 다시 돌리지 않는다."""
+    try:
+        rec = json.loads((LOG_DIR / "legacy_import.json").read_text(encoding="utf-8")).get(str(f))
+        s = f.stat()
+        return bool(rec and rec.get("imported") and rec.get("sig") == f"{s.st_size}:{s.st_mtime_ns}")
+    except (OSError, ValueError):
+        return False
+
+
+def run_store(a, q: Path | None, fh) -> int:
+    """#190: GitHub 단일 큐 루프."""
+    from studio.queue.heartbeat import Heartbeat
+    from studio.queue.runner import StoreRunner
+    from studio.queue.store import GitQueueStore
+    hb = Heartbeat(LOG_DIR / "heartbeat.json", mirror=(q / "rendered") if q else None)
+    store = GitQueueStore(log=lambda m: log(m, fh), local_dir=LOG_DIR)
+    run = StoreRunner(sys.modules[__name__], store, hb, q, fh, a.bridge, local_dir=LOG_DIR)
+    log("단일 큐(git-store) 켜짐: 저장소 queue/ (60s 마다 확인)", fh)
+    if not a.once:
+        run.beater.tick()
+        run.beater.start()
+    try:
+        while True:
+            try:
+                if q is None:
+                    q = run.drive_q = find_queue(a.queue)
+                run.step(a.once)
+            except Exception as e:      # 큐 오류가 워커를 죽이지 않게
+                log(f"[queue] 오류(무시하고 계속): {type(e).__name__}: {e}", fh)
+                run.beater.tick()
+            if a.once:
+                break
+            if not run.keys and check_restart(fh):
+                return RESTART_EXIT
+            time.sleep(max(a.interval, 60))
+    except KeyboardInterrupt:
+        log("종료", fh)
+    return 0
+
+
 def main(argv=None) -> int:
     try:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -1403,6 +1446,9 @@ def main(argv=None) -> int:
     ap.add_argument("--no-git-queue", action="store_true", help="GitHub queue/orders/ 이중화 감시 끄기")
     ap.add_argument("--git-dry-run", action="store_true", help="GitHub 큐를 한 번 확인해 실행 예정 목록만 출력하고 끝냄(실행 안 함)")
     ap.add_argument("--git-interval", type=int, default=GITQ_INTERVAL)
+    ap.add_argument("--git-store", dest="git_store", action="store_true", default=True, help="GitHub 단일 큐 상태머신 (기본 켜짐)")
+    ap.add_argument("--no-git-store", dest="git_store", action="store_false", help="예전 드라이브+GitHub 이중 감시")
+    ap.add_argument("--store-dry-run", action="store_true", help="단일 큐의 claim 예정·archived 목록만 출력(실행·기록 없음)")
     ap.add_argument("--once", action="store_true", help="한 번 훑고 끝냄(테스트용). 주문은 즉시 처리(안정화 대기 없음)")
     a = ap.parse_args(argv)
 
@@ -1412,10 +1458,11 @@ def main(argv=None) -> int:
             ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
         except Exception:
             pass
-    if not a.once and not a.git_dry_run and not acquire_lock():
+    peek = a.git_dry_run or a.store_dry_run
+    if not a.once and not peek and not acquire_lock():
         print("이미 워커가 실행 중입니다 (output/worker/worker.lock). 종료합니다.")
         return 3
-    if not a.once and not a.git_dry_run:   # stop_worker.ps1 이 CommandLine 을 못 읽는 프로세스도 PID 로 정지할 수 있게 기록
+    if not a.once and not peek:   # stop_worker.ps1 이 CommandLine 을 못 읽는 프로세스도 PID 로 정지할 수 있게 기록
         try:
             LOG_DIR.mkdir(parents=True, exist_ok=True)
             (LOG_DIR / "worker.pid").write_text(str(os.getpid()), encoding="ascii")
@@ -1423,6 +1470,12 @@ def main(argv=None) -> int:
             pass
     q = find_queue(a.queue)
     use_git = not a.no_git_queue
+    use_store = use_git and a.git_store      # --no-git-queue 는 GitHub 큐 전체를 끈다
+    if a.store_dry_run:
+        from studio.queue.runner import StoreRunner
+        from studio.queue.store import GitQueueStore
+        StoreRunner(sys.modules[__name__], GitQueueStore(git=False), None, q, None, a.bridge).dry_run()
+        return 0
     if a.git_dry_run:
         LOG_DIR.mkdir(parents=True, exist_ok=True)
         fh = open(LOG_DIR / "worker.log", "a", encoding="utf-8")
@@ -1441,6 +1494,8 @@ def main(argv=None) -> int:
         log(f"워커 시작. 큐: {q}  (감시 {a.interval}s, Ctrl+C 로 종료)", fh)
     else:
         log(f"워커 시작. 드라이브 큐를 찾지 못함 -> GitHub {GITQ_REL}/ 만 감시 (감시 {a.interval}s)", fh)
+    if use_store:
+        return run_store(a, q, fh)
     gseen = gitq_seen()
     gnext = 0.0
     if use_git:
@@ -1494,12 +1549,21 @@ def main(argv=None) -> int:
         remember_tasks(skip)
         log(f"클로드 브리지 켜짐: claude_task_*.txt 감시 (기존 {len(skip)}개는 무시"
             + (f", 미처리 {len(pending)}개는 바로 실행: {', '.join(pending)}" if pending else "") + ")", fh)
+    hb_beater = None
+    if not a.once:        # 예전 방식에서도 워치독이 볼 heartbeat 는 찍는다
+        from studio.queue.heartbeat import Heartbeat
+        from studio.queue.runner import Beater
+        hb_beater = Beater(Heartbeat(LOG_DIR / "heartbeat.json"), lambda: HEAVY_LOCK.locked() or bool(inflight or inflight_d))
+        hb_beater.tick()
+        hb_beater.start()
     try:
         while True:
+            if hb_beater:
+                hb_beater.tick()
             if q:
                 try:
                     files = [f for f in sorted((q / "orders").glob("*.json")) if not DIRECT_RE.match(f.name)] if a.once else stable_orders(q, seen)
-                    for f in files:
+                    for f in [f for f in files if not imported_by_store(f)]:
                         with HEAVY_LOCK:
                             process(q, f, fh)
                     for df in (direct_files(q) if a.once else stable_direct(q, dseen, dskip)):
