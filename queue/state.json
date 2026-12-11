@@ -203,12 +203,18 @@
     "qk_90241f9b9d44f316": {
       "name": "claude_task_195_fx_1330_preview_v2.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-11 12:17:52",
+        "expires_at": "2026-12-11 12:27:52",
+        "renewed_at": "2026-12-11 12:17:52"
+      },
       "created_at": "2026-12-11 12:17:47",
-      "updated_at": "2026-12-11 12:17:47",
+      "updated_at": "2026-12-11 12:17:52",
       "pending_since": "2026-12-11 12:17:47",
       "next_retry_at": null,
       "last_error": null,
