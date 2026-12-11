@@ -33,6 +33,7 @@ import time
 from pathlib import Path
 
 from studio.core.paths import ROOT
+from studio.pipeline import product_hooks, product_meta
 from studio.pipeline import real_photo as rp
 
 W, H, FPS = 1080, 1920, 30
@@ -702,6 +703,10 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
                  "pipeline": "real_photo_mode(실사진·정지컷 포커스 이동) + Qwen3-TTS 소희 + 아나운서 마스터링 + "
                              "kinetic_subs + kitchen_snap", "ai_video_used": False, "no_i2v": True}
 
+    order = product_meta.apply_order_defaults(order)      # 작업 지시서 #193: 리틀리 번호·가격 정리
+    order, hook = product_hooks.apply_order(order)        # 도입부 훅 변주 (hook_fields 없으면 그대로)
+    rep["hook"] = hook
+
     gate = check_shorts_order(order)
     rep["quality_gate"] = {"passes": gate["passes"], "reasons": gate["reasons"], "metrics": gate["metrics"]}
     if not gate["passes"]:
@@ -775,6 +780,13 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
         _run(["-ss", f"{vis[cv]['clip']['duration'] / 2:.2f}", "-i", str(vis[cv]["path"]), "-frames:v", "1",
               str(cover_src)])
     cover =make_cover(cover_src, str(order.get("cover_title") or order.get("hook_text") or name), out_dir / f"{name}_cover.png")
+    meta_file = None                                      # 작업 지시서 #193: 리틀리 번호가 있는 주문만
+    if product_meta.littly_number(order):
+        try:
+            meta_file = product_meta.write_meta(order, out_dir, name)
+        except Exception as e:  # noqa: BLE001 — 메타 실패로 렌더를 버리지 않는다
+            rep["meta_error"] = str(e)
+            log(f"경고: 메타 생성 실패: {e}")
 
     # ---------------------------------------------------------------- 리포트
     p = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
@@ -817,16 +829,18 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
         "subtitles": {"engine": "faster-whisper kinetic_subs", "whisper": {k: winfo.get(k) for k in ("model", "device", "elapsed_sec")},
                       "style": {**SUB_STYLE, "position": "9:16 중앙 아래(y≈1100~1280)", "active": "#FFE500 팝업"},
                       "lines": [" ".join(w["word"] for w in ln) for ln in ks.group_lines(words, SUB_MAX_CHARS)],
-                      "hook": order.get("hook_text")},
+                      "hook": order.get("hook_text"), "hook_style": hook["style"]},
         "elapsed_sec": round(time.time() - t0, 1), "finished_at": time.strftime("%Y-%m-%d %H:%M:%S"),
     })
+    if meta_file:
+        rep["outputs"]["meta"] = meta_file.name
     lufs = (rep["audio"]["final_loudness"] or {}).get("lufs")
     rep["lufs"] = lufs
     rep["lufs_ok"] = lufs is not None and -15.5 <= lufs <= -13.5
     rep["quality_gate_passed"] = gate["passes"]
     rep_path = out_dir / f"{name}_report.json"
     rep_path.write_text(json.dumps(rep, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
-    files = [final, cover, rep_path, srt]
+    files = [final, cover, rep_path, srt] + ([meta_file] if meta_file else [])
     if upload:
         try:
             DRIVE_OUT.mkdir(parents=True, exist_ok=True)

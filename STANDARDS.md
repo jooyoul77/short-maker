@@ -25,6 +25,9 @@
 
 ## 4. 첫 3초 훅
 - 첫 3초 안에 **질문·숫자·장면** 중 하나가 있어야 한다.
+- 도입부 훅은 `hook_style` 로 `question|pain|warning|contrast` 를 돌려 쓴다(`auto` 는 가장 오래 안 쓴 스타일, #193 `studio/pipeline/product_hooks.py`).
+- 화면 훅은 2줄 × 9자(공백 제외) 안에 들어가야 한다(넘으면 잘린다).
+- 어떤 스타일이든 첫 3초 규칙(질문·숫자·장면)을 지킨다.
 - 화면 훅 `hook_text` 는 0초부터 보이므로 전체를, 내레이션은 첫 문장의 앞 3초 분량(약 21자)만 본다.
 - 장면 훅은 `hook_scene`, 첫 씬 `mode: "before_after"`, 또는 첫 문장에 걸린 `before_after` 로 인정.
 
@@ -56,6 +59,8 @@
 - 메타 `*_meta.txt` 에 `[상품번호]`(`08`)·`[쿠팡링크]` 섹션 → `youtube_uploader.py` 가 설명란·고정댓글 맨 위에 기본 문구를 넣는다 (채널명 `오늘의 리빙픽`):
   `👉 구매 링크는 채널 프로필(litt.ly/livingpick26) → [08번]에서 바로 보실 수 있어요!` + 쿠팡 파트너스 수수료 문구.
 - 쿠팡 단축링크는 설명란에 넣지 않고 업로드 리포트 JSON `coupang_link` 필드에만 기록(리틀리 등록용). 포커스 렌더 리포트에도 `product_number`·`cta_text`·`coupang_link` 기록.
+- 설명란·고정댓글은 `littly_no`·`product_name`·`price`·`benefits` 로 자동 생성하며(#193 `product_meta.py`) `[번호]·제품명·가격·핵심 장점·대가성 문구`를 반드시 포함한다(추상적 "프로필 링크 확인" 금지).
+- 새 주문서는 `hook_fields`·`littly_no`·`price`·`benefits`·`caution` 을 적는다.
 - 리틀리 블록은 `python scripts/littly_sync.py --number NN --title "[NN] …" --url <쿠팡링크> --price <판매가>` 로 넣고 `--list` 로 확인하며, 실제 쓰기 전에 `--dry-run` 으로 위치를 본다.
 
 ## 11. 경제 채널(`숫자로 읽는 세상`) 앵커 PIP · 말속도 (작업 지시서 #91)
