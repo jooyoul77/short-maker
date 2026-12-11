@@ -161,3 +161,10 @@
 - S&P 는 `에스 앤 피` 로 띄움(ㄴ+ㅍ 연음으로 'SMP'처럼 들림). 공백은 검사에서 지우므로 게이트 통과와는 무관한 발음용 교정.
 - 보류: 게이트의 3음절 단어 검사(0.65)를 핵심어 검사로 교체하면 목록 밖 뭉개짐이 통과한다(`test_cut_audit_still_detects_mispronunciation`). 유지+추가 안은 `work/189_gate_C.patch`.
 - 남은 것: edge-tts 폴백은 여전히 존재 파일 skip, #189 이전 `voice_manifest.json` 잠금은 새 검사를 거치지 않음.
+
+## #190 GitHub 단일 큐 · 독립 워치독 (2026-12-11)
+
+- 증상: 새벽 워커 정지(06:50~07:45), 드라이브 동기화 누락·미픽업.
+- 큐 원본을 저장소 `queue/` 로 통일(10분 lease·idempotency·3회 실패 dead_letter). 드라이브 주문은 읽기 전용 import. 되돌리기 `--no-git-store`.
+- 워치독 `shorts-queue-watchdog`(1분)이 워커 밖에서 heartbeat 확인, 텔레그램 3종. 상태 파일은 기존 감시와 겹쳐 `queue_watchdog_state.json` 사용.
+- 규칙은 `queue/README.md`.
