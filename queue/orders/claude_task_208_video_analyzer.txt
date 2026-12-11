@@ -1,0 +1,120 @@
+[208] 유튜브 영상 요약·적용 판단 CLI 신설 — video-analyzer (URL 1개 → 1페이지 리포트)
+작성: 금떵이 2026-12-12 00:40 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main e26dab6
+근거: 주열님 전달 '영상 분석 도구 작업 지시서'(2026-12-11) 첨부 전문. 이 지시서 범위 밖 기능은 만들지 않는다.
+성격: 새 폴더 video-analyzer\ 만 추가한다. 기존 파이프라인(TTS 11컷·voice_manifest.json·normalize_and_lock.py·studio\*·presets·STANDARDS.md)은 읽기만 하고 고치지 않는다. 30~50분.
+
+■ 0. 하지 말 것 (하나라도 어기면 실패)
+ - video-analyzer\ 밖의 기존 파일 수정 금지. 예외는 ①docs\CLAUDE_HISTORY.md 끝에 #208 3줄 추가 ②아래 커밋 단계. .gitignore·queue\·studio\·tools\·scripts\·presets\ 는 건드리지 않는다.
+ - 영상 전체 저장 금지. 오디오는 임시(work\video_analyzer\<id>\)로만 받고 전사 후 즉시 삭제한다. mp4·m4a·wav·webm 을 커밋하지 않는다.
+ - 유료 API 전환 금지(Claude API·GPT·ElevenLabs 등). Gemini 는 무료 키(studio\.env)만, 실패하면 로컬 Ollama.
+ - 키 원문 출력 금지. 콘솔·리포트·로그·커밋 어디에도 GEMINI_API_KEY 값이 나오면 안 된다(mask·bool 만).
+ - queue\ 는 워커 몫 — 읽지도 쓰지도 않는다(이 지시서 파일 포함).
+ - '최강'·'무조건'·'완벽' 같은 과장 표현 금지. 자막에 없는 수치·기능을 만들어 쓰지 않는다.
+ - 쿠키·브라우저 프로필을 복사·업로드하지 않는다. yt-dlp 에 넘기는 것은 --cookies-from-browser chrome 1회까지.
+ - git add -A 금지(파일 지정). force push 금지.
+
+■ 0-1. 중복 감지 (먼저 확인)
+ video-analyzer\video_analyzer.py 가 있고 video-analyzer\reports\*.md 가 2개 있으면 끝난 작업이다. "중복 감지: #208 이미 반영" 한 줄만 결과 로그에 남기고 끝낸다.
+
+■ 1. 준비 확인 (각 명령의 핵심 출력만 로그에)
+ 0) git pull --ff-only → git log --oneline -3
+ 1) studio\.venv\Scripts\python.exe -c "import yt_dlp; print('ytdlp', yt_dlp.version.__version__)"
+ 2) studio\.venv\Scripts\python.exe -c "import faster_whisper, numpy; print('fw ok')"
+ 3) studio\.venv\Scripts\python.exe -c "from studio.gemini_text import api_key; print('gemini_key', bool(api_key()))"   ← 값 출력 금지
+ 4) studio\.venv\Scripts\python.exe -c "from ai_gateway.adapters.ollama_text import OllamaTextAdapter as A; print('ollama_up', A().is_up())"
+    → True 면 http://127.0.0.1:11434/api/tags 로 qwen3:14b 존재 확인. 없으면 gemma4:12b → qwen3.5:9b 순으로 대체하고 어느 것을 썼는지 기록.
+ 5) studio\.venv\Scripts\python.exe -c "import youtube_transcript_api; print('yta ok')" → 없으면 `studio\.venv\Scripts\python.exe -m pip install -q youtube-transcript-api` 1회. 설치가 실패해도 계속 진행(yt-dlp 자막 경로가 있다).
+ 두 엔진이 모두 불가(gemini_key False + ollama_up False)면: 자막·메타·리포트 뼈대까지만 만들고 리포트에 "요약 엔진 없음(확인: gemini_key False·ollama_down)"을 명시한 뒤 §6으로.
+
+■ 2. 구현 — video-analyzer\ (이 폴더만)
+ 2-1. video_analyzer.py — CLI. 외부 의존성은 **지연 import**(모듈 상단에서 yt_dlp·faster_whisper 를 import 하지 않는다. --selftest 가 아무 파이썬에서 돌아야 한다).
+  인자: --url(필수) · --reuse-cache(전사·메타 재사용, 프롬프트 재시험용) · --engine auto|gemini|ollama(기본 auto) · --model(Ollama 모델명) · --out-dir(기본 video-analyzer\reports) · --keep-audio(디버그) · --selftest(네트워크·모델 없이 내장 픽스처 자막으로 리포트 렌더 + 키 마스킹 확인 후 'SELFTEST OK' 출력)
+  단계:
+   ① 메타: `yt-dlp --skip-download --no-warnings --dump-single-json <URL>` → title·channel·upload_date·duration·view_count. 실패하면 `--print "%(title)s\t%(channel)s\t%(upload_date)s\t%(duration)s\t%(view_count)s"` 로 1회 재시도. work\video_analyzer\<video_id>\meta.json 저장.
+   ② 자막 사다리(위에서 성공하면 멈춘다. 어느 단계에서 성공했는지 로그·리포트에 남긴다):
+      a. youtube-transcript-api 한국어(ko, ko-KR)
+      b. youtube-transcript-api 영어(en) → 사용하되 LLM 프롬프트에 "영어 자막이므로 한국어로 옮겨 분석" 한 줄을 덧붙인다(별도 번역 호출 금지)
+      c. `yt-dlp --write-auto-subs --write-subs --sub-langs "ko.*,en.*" --skip-download` → vtt/srt 파싱(중복 타임스탬프·[음악]/[Music] 태그 제거, 문장 이어붙이기). scripts\extract_sub.py 의 파서 로직은 참고만 하고 video-analyzer 안에 독립 구현한다(그 파일 수정 금지)
+      d. 자막 없음 → 오디오만: `yt-dlp -f bestaudio -o work\video_analyzer\<id>\audio.%(ext)s <URL>` → faster-whisper 전사(language="ko", vad_filter=True). 모델·장치는 studio\pipeline\align.py 의 transcribe() 와 같은 방식: 16k mono numpy 입력, cuda/int8_float16 → 실패 시 cpu/int8 폴백, 모델 크기도 그 함수와 같은 값. 전사 후 오디오 파일 즉시 삭제(--keep-audio 없을 때)하고 삭제 확인까지 로그에 남긴다.
+      e. a~d 모두 실패 → 리포트에 "자막 없음, STT 실패: <원인 원문 200자>" + 단계별 실패 사유를 쓴다. 이때도 메타·리포트 파일은 만든다(숨기지 않는다).
+      yt-dlp 가 "Sign in to confirm you're not a bot" 류로 막히면 같은 명령에 --cookies-from-browser chrome 을 1회만 붙여 재시도하고 결과를 로그에 적는다.
+   ③ 전사문 저장: work\video_analyzer\<id>\transcript.txt (커밋 금지 경로). --reuse-cache 면 이걸 읽는다.
+   ④ 요약·판단: prompt.txt 를 읽어 {transcript} 자리에 전사문을 넣는다.
+      - auto: GEMINI_API_KEY 가 있으면 `studio.gemini_text.generate(prompt)` 먼저(반환 dict 의 text·error·model 사용). text 가 비면 Ollama.
+      - Ollama: urllib 로 POST http://127.0.0.1:11434/api/chat — {"model":<모델>,"messages":[{"role":"user","content":prompt}],"stream":false,"think":false,"options":{"temperature":0.2,"num_ctx":8192}} → message.content. 400/404 면 think 키를 빼고 1회 재시도. 타임아웃 300초.
+      - 전사문이 8,000자 초과면 Ollama 일 때만 3,000자 단위 구간 5줄 요약 → 그 요약으로 최종 판단. Gemini 는 나누지 않는다.
+      - 답한 엔진·모델(`gemini-2.5-flash` / `qwen3:14b` 등)을 리포트 머리에 적는다.
+   ⑤ 리포트: video-analyzer\reports\YYYY-MM-DD_<video_id>.md
+      첫 줄: `원본: <URL> · 분석: YYYY-MM-DD HH:MM (KST)`
+      머리 3줄: 제목/채널/업로드일/길이(mm:ss)/조회수 · `자막: 유튜브 한국어 자막 | 유튜브 영어 자막(LLM 번역) | STT(faster-whisper, vad)` · `요약 엔진: <엔진·모델>`
+      본문은 prompt.txt 의 5개 항목 그대로, 1페이지 이내(대략 60줄·3,500자 이내).
+      키 마스킹: 리포트·stdout 에 AIza…·AQ.…·sk-·Bearer 패턴이 남지 않았는지 정규식으로 확인하고 남아 있으면 <key> 로 치환한다.
+   ⑥ 종료 코드: 정상 0, 판단 없이 끝나면 2. 표준출력에 단계별 소요 초와 '다운로드 제외 시간'을 찍는다.
+ 2-2. prompt.txt — 고정 프롬프트. 아래를 그대로 넣는다(이것이 v1 이다):
+ ────────────────────────────────
+ 아래 유튜브 자막을 분석해줘. 우리 방향은 다음과 같다.
+ - 1인 크리에이터, 안정화 우선, 30일 1만원 목표 (리빙픽+네이버 쿠팡 80%)
+ - TTS 11컷 파이프라인, 서연 톤 Voice Design, Qwen3-TTS 로컬 무료
+ - 돈이 없으므로 무료·로컬 우선, 유료 전환 금지
+
+ 출력 형식:
+ 1. 핵심 결론 3줄 (각 줄 한 문장, 40자 이내)
+ 2. 주장하는 방법 (도구, 비용, 전제조건)
+ 3. 우리 방향과 비교: 적용 가능 / 나중에 검토 / 불가 중 하나 + 이유 2줄
+ 4. 리스크 3개
+ 5. 확인 안 된 부분 (자막만으로 알 수 없는 것)
+
+ 자막:
+ {transcript}
+ ────────────────────────────────
+ 2-3. requirements.txt — yt-dlp / youtube-transcript-api 두 줄 + 주석 "faster-whisper·numpy 는 studio\.venv 에 이미 있음(새로 설치하지 않는다)".
+ 2-4. README.md — 5줄: 설치(pip 2개) · 실행(`studio\.venv\Scripts\python.exe video-analyzer\video_analyzer.py --url <URL>`) · 결과(reports\) · 엔진(auto: Gemini 무료 → Ollama qwen3:14b) · 주의(유료 API·영상 저장 금지, work\ 는 임시).
+ 2-5. video-analyzer\logs\ — 실행 1회당 `<YYYY-MM-DD>_<video_id>.run.json`(자막 경로 a~e, 엔진·모델, 단계별 초, 재시도 횟수, 실패 원인). 확장자는 .json/.md 로 한다(.log 는 .gitignore 대상이라 커밋되지 않는다).
+
+■ 3. 실전 테스트 2편 (프롬프트 재시험 포함)
+ 3-1. 테스트 1 — https://youtu.be/cOwNaeR0vQY (Ideogram 4.6, 이미지 생성 모델)
+  `studio\.venv\Scripts\python.exe video-analyzer\video_analyzer.py --url https://youtu.be/cOwNaeR0vQY`
+  기대 취지: 판정이 **'불가' 또는 '나중에 검토'** 이고, "지금은 손대지 않고 안정화 이후 썸네일 정도만 시험"이라는 뜻이 판정·이유에 드러나야 한다. 리스크에는 12GB VRAM·모델 9GB급 내려받기·JSON 프롬프트/LoRA 의존·상용 라이선스 조건(연 매출 기준) 같은 실제 내용이 들어가야 한다.
+ 3-2. 테스트 2 — https://youtu.be/8vzrOFY-QzI (Doremi, AI 음악 모델 6종 비교)
+  `studio\.venv\Scripts\python.exe video-analyzer\video_analyzer.py --url https://youtu.be/8vzrOFY-QzI`
+  기대 취지: 판정이 **'불가'** 이고, "노래/음악 생성 도구라 TTS 나레이션 대체가 아니다" + "크레딧 팩(유료) 전제"가 이유에 드러나야 한다.
+ 3-3. 기대 취지와 다르면(예: '적용 가능'으로 나옴, 근거가 자막에 없는 내용) prompt.txt 를 보완한다.
+  - v2: "판단 기준" 4줄 추가 — ①'적용 가능'은 무료·로컬로 지금 바로 돌릴 수 있고 나레이션·제작 파이프라인에 직접 쓰이며 안정화 단계에서 지금 손대도 될 때뿐이다 ②영상이 다루는 도구가 TTS·나레이션 대체가 아니면(이미지·음악·영상 생성) 그 사실을 판정 이유 첫 줄에 쓰고 '불가' 또는 '나중에 검토'로 쓴다 ③유료 크레딧·구독·상용 라이선스가 전제면 비용 줄에 쓰고 그 자체를 '불가' 이유로 삼는다 ④부수 용도(썸네일·BGM)만 있으면 '나중에 검토 + 안정화 이후 ○○에만 시험'으로 쓴다.
+  - 그래도 다르면 v3: 판정 줄 형식을 "판정: <세 낱말 중 하나> — 지금/안정화 이후 중 언제"로 고정.
+  - 재실행은 `--reuse-cache` 로 한다(다시 내려받지 않는다). 보완·재실행은 **최대 2회**까지. 각 버전의 판정 문장과 무엇을 고쳤는지 로그에 남긴다. **영상 ID별 정답을 코드·프롬프트에 넣지 않는다.**
+ 3-4. 두 리포트를 열어 눈으로 확인: 첫 줄에 URL·분석 시각이 있는지, 핵심 결론 3줄이 실제로 3줄인지, 판정이 세 낱말 중 하나인지, 1페이지를 넘지 않는지, '최강'·'무조건' 이 없는지, 키가 없는지.
+
+■ 4. 실행 로그·문서
+ - video-analyzer\logs\ 에 테스트 2편의 run.json 을 남긴다(자막 단계·엔진·모델·소요 초·재시도).
+ - 두 리포트를 best-effort 로 `G:\내 드라이브\shorts-queue\rendered\video_analyzer\` 에도 복사한다(G: 없으면 생략하고 로그에 적는다).
+ - docs\CLAUDE_HISTORY.md 끝에 3줄:
+   `## #208 유튜브 영상 분석 CLI(video-analyzer) (2026-12-12)`
+   ① 요약 — 파일 목록·프롬프트 v최종·테스트 2편 판정·자막 경로·엔진(Gemini/Ollama 중 무엇이 답했는지)·소요.
+   ② 근거 — <커밋 해시>·지시서 #208·video-analyzer\reports\*.
+   ③ 유효 — 독립 폴더 실험 도구, 운영 파이프라인 미연결 / 남은 위험(유튜브 자막 차단 가능성)·다음 조치.
+
+■ 5. 테스트·커밋·푸시
+ 5-1. `studio\.venv\Scripts\python.exe -m pytest tests -q` → 통과·실패 수와 실패 이름 집합을 적는다. 이번 변경은 새 폴더 추가뿐이라 **새 실패 0** 이어야 한다(기존에 실패하던 테스트는 고치지 않는다).
+ 5-2. 커밋(파일 지정, force 금지):
+   - `feat(video-analyzer): #208 유튜브 요약·적용 판단 CLI` — video-analyzer\video_analyzer.py, prompt.txt, requirements.txt, README.md
+   - `docs(video-analyzer): #208 테스트 리포트 2편·실행 로그` — reports\*, logs\*, docs\CLAUDE_HISTORY.md
+ 5-3. `git push origin main` → `git log -3 --oneline` 해시를 로그에 적는다. `git status --short` 로 work\·오디오·키가 안 들어갔는지 확인.
+ 5-4. 결과 로그: `G:\내 드라이브\shorts-queue\done\claude_task_208_video_analyzer_result.log`
+
+■ 6. 실패했을 때
+ - yt-dlp 설치·실행 실패: 에러 원문 300자와 시도한 명령을 적고, youtube-transcript-api 경로만으로 테스트 1편을 끝낸 뒤 남은 것은 실패로 보고한다.
+ - 자막·STT 전부 실패: 리포트에 "자막 없음, STT 실패: <원인>" 을 남기고 그대로 커밋한다(리포트를 지어내지 않는다).
+ - Gemini 실패·할당량 초과: error 원문 200자를 로그에 남기고 Ollama 로 폴백한다(폴백 사실을 리포트 머리에 적는다).
+ - Ollama 모델 없음·OOM: 다른 로컬 모델로 1회 시도 후, 그래도 안 되면 "요약 엔진 없음" 으로 §6대로 마무리.
+ - 어떤 경우에도 **없는 수치·판단을 지어내지 않는다.** 만든 파일과 원문 에러만 남긴다.
+
+■ 7. 결과 로그에 꼭 남길 것 (복사해도 되게)
+ ① 커밋 SHA ② 신규 파일 목록 ③ 테스트 2편의 자막 경로(a~e 중 무엇)·자막 글자 수 ④ 엔진·모델(Gemini 성공/실패 원문·Ollama 폴백 여부·Ollama 모델명) ⑤ 프롬프트 버전(v1/v2/v3)과 보완 내용 ⑥ 테스트 2편 판정 문장 원문 ⑦ 단계별 소요 초(다운로드 제외 합계) ⑧ pytest 통과·실패 수 ⑨ 드라이브 복사 결과 ⑩ 못 한 것·남은 위험 ⑪ 다음 조치 1줄
+
+■ 8. 완료 기준 (이게 다 참이어야 끝)
+ - `video-analyzer\video_analyzer.py` 가 `--url` 로 끝까지 돌고, `--selftest` 가 'SELFTEST OK' 를 낸다.
+ - `video-analyzer\prompt.txt`·`requirements.txt`·`README.md`·`reports\2026-12-12_cOwNaeR0vQY.md`·`reports\2026-12-12_8vzrOFY-QzI.md`·`logs\*.run.json` 이 커밋돼 origin/main 에 있다.
+ - 두 리포트 첫 줄에 원본 URL·분석 시각이 있고, 판정이 '적용 가능/나중에 검토/불가' 중 하나이며, 1페이지를 넘지 않고, 키·과장 표현이 없다.
+ - 두 판정이 §3 의 기대 취지와 맞는다(안 맞으면 왜 안 맞는지가 로그에 적혀 있다).
+ - 유료 결제 없이 돌았다. mp4·오디오·work\ 가 커밋에 없다.
+ - 마지막 보고는 CLAUDE.md 규칙대로 3줄 이내 쉬운 한국어.
