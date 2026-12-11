@@ -228,3 +228,9 @@
 - ① 요약: seed 101/202/303, 프롬프트 `A Korean woman in her late 20s, news anchor, mid-low timbre, calm and trustworthy, clear pronunciation, moderate natural pace, not sleepy, not breathy, no drawn-out vowels, no long pauses`. 길이/LUFS/음절·분 = 7.44s/-19.6/282.0, 6.32s/-27.9/332.4, 8.72s/-23.1/240.6. seed 101 재현(`max_abs_diff` 0.0). 3컷×3후보 9/9 통과, 평균 CER 0.000/0.000/0.005. 단, 후보 3 cut1 은 "인상"이 "이상"으로 받아써졌는데 통과(CER 0.016). 규칙 체인은 `4.00~4.25%` → `사~사점 이오 퍼센트`(`~` 남음), `원·달러` 가운뎃점 남음.
 - ② 근거: `7d1a3e2`·`fc1ccc3`(STT PyAV 충돌 회피·mp3 복사·테스트 경로)·지시서 #206·`docs/reviews/voice_design_config.json`·`docs/reviews/voice_design_stt_report.md`.
 - ③ 유효: **lab 결과, 운영 파이프라인 미적용 / 후보 선택 전 잠금 없음(`locked:false`)** / 다음은 주열님 청취 선택.
+
+## #208 유튜브 영상 분석 CLI(video-analyzer) (2026-12-12)
+
+- ① 요약: `video-analyzer/`(video_analyzer.py·prompt.txt·requirements.txt·README.md), 프롬프트 v2(판단 기준 4줄), 테스트 cOwNaeR0vQY=나중에 검토 · 8vzrOFY-QzI=불가, 자막 경로 a(유튜브 한국어), 엔진 gemini-3.8-flash(v1 때는 Gemini 503 → qwen3:14b), 다운로드 제외 23.5·7.3초.
+- ② 근거: `361f8f8`·지시서 #208·`video-analyzer/reports/*`.
+- ③ 유효: **독립 폴더 실험 도구, 운영 파이프라인 미연결** / 남은 위험: 유튜브 자막 차단 가능성, STT 는 CUDA DLL(cublas64_12) 없어 CPU 폴백(6분 영상 423초), 요약에 자막 밖 추정이 섞일 수 있음 / 다음: 리포트 수치는 자막과 대조 후 사용.

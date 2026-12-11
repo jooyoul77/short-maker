@@ -1,0 +1,55 @@
+{
+  "runs": [
+    {
+      "url": "https://youtu.be/cOwNaeR0vQY",
+      "video_id": "cOwNaeR0vQY",
+      "at": "2026-12-12T00:21:40+09:00",
+      "subtitle_step": "a",
+      "subtitle_chars": 2934,
+      "engine": "ollama",
+      "model": "qwen3:14b",
+      "seconds": {
+        "meta": 2.9,
+        "subtitle_a": 1.4,
+        "llm": 18.1,
+        "total": 22.4,
+        "excluding_download": 18.1
+      },
+      "retries": 0,
+      "failures": [
+        {
+          "step": "gemini",
+          "reason": "HTTP 503: { \"error\": { \"code\": 503, \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\", \"status\": \"UNAVAILABLE\" } }"
+        }
+      ],
+      "notes": [],
+      "cached": false,
+      "report": "2026-12-12_cOwNaeR0vQY.md",
+      "report_lines": 29,
+      "report_chars": 792
+    },
+    {
+      "url": "https://youtu.be/cOwNaeR0vQY",
+      "video_id": "cOwNaeR0vQY",
+      "at": "2026-12-12T00:22:24+09:00",
+      "subtitle_step": "a",
+      "subtitle_chars": 2934,
+      "engine": "gemini",
+      "model": "gemini-3.8-flash",
+      "seconds": {
+        "llm": 23.4,
+        "total": 23.5,
+        "excluding_download": 23.5
+      },
+      "retries": 0,
+      "failures": [],
+      "notes": [
+        "전사·메타 캐시 재사용"
+      ],
+      "cached": true,
+      "report": "2026-12-12_cOwNaeR0vQY.md",
+      "report_lines": 29,
+      "report_chars": 1070
+    }
+  ]
+}
