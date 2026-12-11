@@ -159,7 +159,7 @@
 ## #189 핵심어 자모 CER·발음 프로브·배치 해시 (2026-12-11, 게이트 연결은 보류)
 - 선검증이 핵심어(`voice_metrics`·`critical_terms.json`·발음 사전)를 따로 검사: 컷 0.18, 숫자+단위 0.0, 2음절 이하 0.15, 3음절 이상 0.25. `pronunciation_probe` + 레지스트리, 배치 워커는 `<wav>.hash` 가 같을 때만 건너뜀.
 - S&P 는 `에스 앤 피` 로 띄움(ㄴ+ㅍ 연음으로 'SMP'처럼 들림). 공백은 검사에서 지우므로 게이트 통과와는 무관한 발음용 교정.
-- 보류: 게이트의 3음절 단어 검사(0.65)를 핵심어 검사로 교체하면 목록 밖 뭉개짐이 통과한다(`test_cut_audit_still_detects_mispronunciation`). 유지+추가 안은 `work/189_gate_C.patch`.
+- 보류: 게이트의 3음절 단어 검사(0.65)를 핵심어 검사로 교체하면 목록 밖 뭉개짐이 통과한다(`test_cut_audit_still_detects_mispronunciation`). 유지+추가 안은 `work/189_gate_C.patch`. → #197 에서 통일(3음절 단어 검사는 유지).
 - 남은 것: edge-tts 폴백은 여전히 존재 파일 skip, #189 이전 `voice_manifest.json` 잠금은 새 검사를 거치지 않음.
 
 ## #190 GitHub 단일 큐 · 독립 워치독 (2026-12-11)
@@ -180,3 +180,9 @@
 - ① 요약: `ai_gateway/local_llm_guard.py`(3회·600초, patch.diff 만, `docs/local-llm-guard.md`), `ai_gateway/vram_guard.py`(TTS·ComfyUI 진입 전 keep_alive 0), 알림 쿨다운을 종류→원인 단위로.
 - ② 근거 커밋: `feat(guard)`·`feat(vram)`·`fix(alerts)` (#196 A·B·C).
 - ③ 유효: 유효. 저장소 하위 폴더에서 `git apply` 는 patch 를 조용히 건너뛰므로 `GIT_CEILING_DIRECTORIES` 가 필수. 테스트는 `tests/conftest.py` 가 VRAM 언로드를 끈다.
+
+## #197 소수 숫자 게이트·선검증/게이트 기준 통일·영상 5대 경량 룰 (2026-12-11)
+
+- ① 요약: 소수 자릿수 잘림(`105.76`↔`105.7`)은 오탐으로 보지 않음(`voice_metrics.numbers_match`), 게이트 발음 판정을 선검증과 같은 자모 CER 0.18·unknown 규칙으로, `video_precheck.py` + `video_manifest.json` 컷 잠금(`docs/video-precheck.md`).
+- ② 근거 커밋: `fix(gate)`·`refactor(gate)`·`feat(video)` (#197 A·B·C).
+- ③ 유효: 유효. `_canon` 은 소수점을 지우므로 소수 판정은 원문 숫자로 한다.
