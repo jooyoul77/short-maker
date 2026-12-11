@@ -367,6 +367,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_5d4402c62b2d57ff": {
+      "name": "claude_task_201_narration_silence_market_scanner_cleanup.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-11 21:11:07",
+      "updated_at": "2026-12-11 21:11:07",
+      "pending_since": "2026-12-11 21:11:07",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
