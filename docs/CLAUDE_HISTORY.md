@@ -219,6 +219,6 @@
 
 ## #205 서연 톤 실측·seoyeon_style 프리셋·Kyudan 라이선스 (2026-12-11)
 
-- ① 요약: 서연 7.36초 샘플 실측 중앙 222.2Hz·280.3음절/분(추정, 글자 수로는 약 363)·문장끝 쉼 790ms → `seoyeon_style` gap 0.34/rate 1.16, Kyudan 서연 모델은 CC BY-NC 4.0 이라 수익 채널 사용 불가.
+- ① 요약: 서연 7.36초 샘플 실측 중앙 222.2Hz·문장끝 쉼 790ms·F0 하강 31.8Hz·SNR 72dB, 속도는 봉우리 추정 280.3음절/분(과소)·대본 음절 기준 319.7음절/분 → `seoyeon_style` gap 0.34/rate 1.16(우리 TTS 1.0≈280 전제), Kyudan 서연 모델은 CC BY-NC 4.0 이라 수익 채널 사용 불가.
 - ② 근거: `30b4b53`·지시서 #205 (`docs/reviews/seoyeon_tone_report.md`).
 - ③ 유효: **lab 비교용, 운영 파이프라인 미적용 / 서연 모델은 비상업(NC)**. 성우 녹음(`voice_reference/`) 대기.
