@@ -613,22 +613,27 @@
     "qk_cb2a12dcc48ee58c": {
       "name": "claude_task_210_cozy_live_motion_shorts.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:12528:2026-12-11T12:04:36",
-        "pid": 12528,
-        "acquired_at": "2026-12-12 01:08:06",
-        "expires_at": "2026-12-12 01:21:15",
-        "renewed_at": "2026-12-12 01:11:15"
-      },
+      "lease": null,
       "created_at": "2026-12-12 00:58:53",
-      "updated_at": "2026-12-12 01:08:06",
+      "updated_at": "2026-12-12 01:25:44",
       "pending_since": "2026-12-12 00:58:53",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 1055,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261212-010809_claude_task_210_cozy_live_motion_shorts_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-12 01:25:44"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -651,7 +656,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-12 01:07:23"
+    "last_success_at": "2026-12-12 01:25:44"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
