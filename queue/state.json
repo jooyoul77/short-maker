@@ -80,12 +80,18 @@
     "qk_8e87b571abaa462c": {
       "name": "claude_task_999_drive_import_selftest.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:28572:2026-12-11T09:53:16",
+        "pid": 28572,
+        "acquired_at": "2026-12-11 10:03:36",
+        "expires_at": "2026-12-11 10:13:36",
+        "renewed_at": "2026-12-11 10:03:36"
+      },
       "created_at": "2026-12-11 10:03:33",
-      "updated_at": "2026-12-11 10:03:33",
+      "updated_at": "2026-12-11 10:03:36",
       "pending_since": "2026-12-11 10:03:33",
       "next_retry_at": null,
       "last_error": null,
