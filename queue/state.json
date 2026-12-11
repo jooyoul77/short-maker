@@ -166,12 +166,18 @@
     "qk_bb596529f5174b4c": {
       "name": "claude_task_194_fx_1330_preview_fix.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:28572:2026-12-11T09:53:16",
+        "pid": 28572,
+        "acquired_at": "2026-12-11 11:56:12",
+        "expires_at": "2026-12-11 12:06:12",
+        "renewed_at": "2026-12-11 11:56:12"
+      },
       "created_at": "2026-12-11 11:54:08",
-      "updated_at": "2026-12-11 11:54:08",
+      "updated_at": "2026-12-11 11:56:12",
       "pending_since": "2026-12-11 11:54:08",
       "next_retry_at": null,
       "last_error": null,
