@@ -27,6 +27,7 @@
 | ④ 자막 | `subtitle` + `sync` 룰 | 둘 중 하나라도 불합격 |
 | ⑤ 소리 | `check_sound` (ffmpeg, 오디오만) | 0.5초 이상 무음(-35dB, 앞 0.5초·끝 1.2초 제외) 또는 컷 음량 편차 10dB 초과 (6dB 초과는 경고) |
 
+- ⑤ 는 최종 mp4(BGM 믹스 뒤) + `work/<이름>/narration.wav`(믹스 전 내레이션, 있으면 · 이슈 쇼츠) 두 트랙을 잰다. 끝 여백(CTA 3초)은 `narration_end`(마지막 대사 끝)로 제외 (#201).
 - 컷 프로파일: 제품 쇼츠는 `product`(0.7~3.0초), 이슈 쇼츠는 `issue`(2.0~5.0초).
 - 결과: 리포트 `kpi` + `work/<이름>/video_kpi_report.json` + 로그 한 줄 `품질 KPI: …`.
 - `strict_kpi` (주문 키, 기본 false): false 면 리포트·경고만. true 면 실패 반환(이슈: 종료 코드 5, 제품: RuntimeError·드라이브 업로드 안 함)하고 실패 컷을 잠금·재렌더 대상으로 표시한다. 검사 자체를 못 하면 막지 않는다.

@@ -324,10 +324,71 @@ def _db(name: str, err: str) -> float | None:
     return None if not m else -91.0 if m[1] == "-inf" else float(m[1])
 
 
+def _duration(err: str) -> float | None:
+    m = re.search(r"Duration:\s*(\d+):(\d+):([\d.]+)", err)
+    return (int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3])) if m else None
+
+
+def _silences(err: str, total: float | None) -> list[tuple[float, float]]:
+    """silencedetect 로그 → [(시작, 끝)]. 끝까지 무음이면 silence_end 가 안 나와 total 로 닫는다."""
+    found, start = [], None
+    for kind, value in re.findall(r"silence_(start|end):\s*(-?[\d.]+)", err):
+        if kind == "start":
+            start = max(0.0, float(value))
+        elif start is not None:
+            found.append((start, float(value)))
+            start = None
+    if start is not None and total:
+        found.append((start, total))
+    return found
+
+
+def _span(a: float, b: float) -> dict:
+    return {"start": round(a, 3), "end": round(b, 3), "dur": round(b - a, 3)}
+
+
+def _silence_head(silences: list[dict]) -> str:
+    if not silences:
+        return "무음 없음"
+    x = silences[0]
+    more = f" 외 {len(silences) - 1}곳" if len(silences) > 1 else ""
+    return f"무음 {x['dur']:.1f}s({x['start']:.1f}~{x['end']:.1f}s){more}"
+
+
+def _check_narration(narration, run, exe, silence_sec, silence_db, tail_allow, narration_end,
+                     head_allow, end_allow) -> dict:
+    """BGM 믹스 전 내레이션 wav 의 끊김 검사 (#201). 못 읽으면 skipped(실패-오픈)."""
+    out = {"path": str(narration), "ok": True, "skipped": True, "silences": [], "mean_dbfs": None,
+           "max_dbfs": None, "detail": "내레이션 검사 없음"}
+    try:
+        if not Path(narration).is_file():
+            return out
+        r = run([exe, "-hide_banner", "-nostats", "-i", str(narration), "-vn", "-af",
+                 f"silencedetect=n={silence_db:g}dB:d={silence_sec:g},volumedetect", "-f", "null", "-"])
+        err = r.stderr or ""
+        mean = _db("mean_volume", err)
+        if r.returncode != 0 or mean is None:
+            return out
+        total = _duration(err)
+        end = narration_end if narration_end is not None else (total - tail_allow if total else None)
+        silences = [_span(a, b) for a, b in _silences(err, total)
+                    if not (b <= head_allow + 0.01 or (end is not None and a >= end - end_allow))]
+        out.update({"ok": not silences, "skipped": False, "silences": silences, "mean_dbfs": mean,
+                    "max_dbfs": _db("max_volume", err), "detail": "내레이션 " + _silence_head(silences)})
+    except Exception as e:  # noqa: BLE001
+        out["detail"] = f"내레이션 검사 없음 ({type(e).__name__})"
+    return out
+
+
 def check_sound(video, run=None, cuts=None, silence_sec: float = 0.5, silence_db: float = -35,
                 head_allow: float = 0.5, tail_allow: float = 1.2, warn_db: float = 6.0,
-                fail_db: float = 10.0) -> dict:
-    """최종 mp4 의 오디오만 읽는다(-vn). 렌더 없음."""
+                fail_db: float = 10.0, *, narration=None, narration_end: float | None = None,
+                narration_head_allow: float = 0.3, narration_tail_allow: float = 0.5) -> dict:
+    """최종 mp4 의 오디오만 읽는다(-vn). 렌더 없음.
+
+    narration(믹스 전 wav)을 주면 한 번 더 재서 BGM 에 묻힌 끊김을 잡는다. out["silences"] 는 최종 트랙만,
+    내레이션 구간은 out["narration"]["silences"]. narration_end = 마지막 대사가 끝나는 시각.
+    """
     out = {"ok": True, "skipped": True, "silences": [], "cuts": [], "spread_db": None, "mean_dbfs": None,
            "max_dbfs": None, "warnings": [], "detail": ""}
     try:
@@ -346,18 +407,8 @@ def check_sound(video, run=None, cuts=None, silence_sec: float = 0.5, silence_db
         if r.returncode != 0 or mean is None:
             out["detail"] = err.strip()[-200:] or "음량 측정 실패"
             return out
-        m = re.search(r"Duration:\s*(\d+):(\d+):([\d.]+)", err)
-        total = (int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3])) if m else probe(video, run).get("duration")
-        found, start = [], None
-        for kind, value in re.findall(r"silence_(start|end):\s*(-?[\d.]+)", err):
-            if kind == "start":
-                start = max(0.0, float(value))
-            elif start is not None:
-                found.append((start, float(value)))
-                start = None
-        if start is not None and total:      # 끝까지 무음이면 silence_end 가 안 나온다
-            found.append((start, total))
-        silences = [{"start": round(a, 3), "end": round(b, 3), "dur": round(b - a, 3)} for a, b in found
+        total = _duration(err) or probe(video, run).get("duration")
+        silences = [_span(a, b) for a, b in _silences(err, total)
                     if not (b <= head_allow + 0.01 or (total and a >= total - tail_allow - 0.01))]
         per = []
         if cuts and len(cuts) <= 40:
@@ -373,14 +424,19 @@ def check_sound(video, run=None, cuts=None, silence_sec: float = 0.5, silence_db
             warnings.append(f"컷 음량 편차 {spread:.1f}dB (>{warn_db:g}dB)")
         if mean < -30 or (peak is not None and peak >= -0.2):
             warnings.append(f"전체 음량 주의: 평균 {mean:.1f}dBFS · 최대 {peak}dBFS (너무 작거나 클리핑)")
-        head = (f"무음 {silences[0]['dur']:.1f}s({silences[0]['start']:.1f}~{silences[0]['end']:.1f}s)"
-                + (f" 외 {len(silences) - 1}곳" if len(silences) > 1 else "")) if silences else "무음 없음"
-        parts = [head] + ([f"편차 {spread:.1f}dB"] if spread is not None else [])
+        parts = [_silence_head(silences)] + ([f"편차 {spread:.1f}dB"] if spread is not None else [])
         if not silences:
             parts.append(f"{mean:.1f}dBFS")
         out.update({"ok": not silences and not (spread is not None and spread > fail_db), "skipped": False,
                     "silences": silences, "cuts": per, "spread_db": spread, "mean_dbfs": mean, "max_dbfs": peak,
                     "warnings": warnings, "detail": " · ".join(parts)})
+        if narration is not None:
+            nar = _check_narration(narration, run, exe, silence_sec, silence_db, tail_allow, narration_end,
+                                   narration_head_allow, narration_tail_allow)
+            out["narration"] = nar
+            if not nar["skipped"]:
+                out["ok"] = out["ok"] and nar["ok"]
+                out["detail"] = f"최종 {out['detail']} · {nar['detail']}"
     except Exception as e:  # noqa: BLE001 — 실패-오픈
         out["detail"] = f"{type(e).__name__}: {str(e)[:200]}"
     return out
@@ -557,7 +613,8 @@ def _check_once(video, shots, words, srt, work, expect, probe_fn, frame_fn, sub_
 
     def sound_rule():
         res = check_sound(video, **(sound_kw or {}))
-        nos = sorted({n for x in res["silences"] for n in _overlapping(shots, x["start"], x["end"])})
+        gaps = [*res["silences"], *(res.get("narration") or {}).get("silences", [])]
+        nos = sorted({n for x in gaps for n in _overlapping(shots, x["start"], x["end"])})
         res["cut_nos"] = nos
         if strict_kpi:
             failed.update(nos)

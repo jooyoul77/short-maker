@@ -139,12 +139,19 @@ def build_meta(o: dict) -> str:
                     "[고정댓글]", pinned, "", "[해시태그]", tags, ""])
 
 
-def precheck_final(final, shots, srt, work, *, hook_texts=None, voice=None, strict: bool = False, **kw) -> dict:
+def precheck_final(final, shots, srt, work, *, hook_texts=None, voice=None, strict: bool = False,
+                   narration_end: float | None = None, **kw) -> dict:
     """렌더 뒤 영상 5대 룰 (#198) + 품질 KPI (#199). 어떤 예외도 밖으로 던지지 않는다. locked/dirty 는 직전 manifest 대비."""
     try:
         from studio.tools import video_precheck as vpc
         kw.setdefault("sub_style", SUB_STYLE)
         kw.setdefault("sound_kw", {"cuts": shots})
+        narr = Path(work) / "narration.wav" if work else None      # BGM 믹스 전 내레이션 (#201)
+        if narr is not None and narr.is_file():
+            kw["sound_kw"] = dict(kw["sound_kw"] or {})
+            kw["sound_kw"].setdefault("narration", str(narr))
+            if narration_end is not None:
+                kw["sound_kw"]["narration_end"] = float(narration_end)
         rep = vpc.precheck_video(final, shots=shots, words=None, srt=srt, work=work, expect="portrait",
                                  kpi_profile="issue", hook_texts=hook_texts, voice_report=voice,
                                  strict_kpi=strict, **kw)
@@ -165,12 +172,13 @@ def precheck_final(final, shots, srt, work, *, hook_texts=None, voice=None, stri
 
 
 def precheck_and_lock(final, shots_fn, srt, work, log=print, *, hook_texts=None, voice=None,
-                      strict: bool = False) -> dict:
+                      strict: bool = False, narration_end: float | None = None) -> dict:
     """검사 → video_manifest.json(mode: spec). 두 stats_longform 렌더러 공용, 렌더를 깨지 않는다."""
     try:
         from studio.tools import video_precheck as vpc
         shots = shots_fn(vpc)
-        rep = precheck_final(final, shots, srt, work, hook_texts=hook_texts, voice=voice, strict=strict)
+        rep = precheck_final(final, shots, srt, work, hook_texts=hook_texts, voice=voice, strict=strict,
+                             narration_end=narration_end)
         vpc.lock_and_save(work, rep, shots, spec_only=True)
         if rep.get("kpi_full"):
             vpc.kpi_save(work, rep["kpi_full"])
@@ -229,7 +237,7 @@ def render_all(o: dict, out_root: Path, reuse: bool, vtuber: bool, anchor: str =
         o["_video_precheck"] = precheck_and_lock(
             final, lambda vpc: vpc.shots_from_cues(v["cues"]), srt, W, lr.log,
             hook_texts=[*o["hook"], o["beats"][0][0]], voice=vpc.load_voice_report(W),
-            strict=bool(o.get("strict_kpi")))
+            strict=bool(o.get("strict_kpi")), narration_end=round(float(v["cues"][-1]["end"]), 3))
     ap = anchor_plan({**o, "anchor": anchor, "anchor_loop": anchor_loop}, v["total"])
     if ap["reason"]:
         lr.log("앵커 생략: " + ap["reason"])
@@ -279,7 +287,7 @@ def main(argv=None) -> int:
         print("[dry-run] 출력 예정: " + ", ".join(str(f) for f in files))
         print(f"[dry-run] 영상 선검증: 예정(컷 {len(o['beats'])}개)")
         print("[dry-run] 품질 KPI: " + ("끔(video_precheck: false)" if o.get("video_precheck") is False
-                                       else "예정(① 음성 리포트·②③⑤ 렌더 뒤)"))
+                                       else "예정(① 음성 리포트·②③⑤ 렌더 뒤 · ⑤는 내레이션 wav 도 함께)"))
         t = o.get("next_teaser")
         print("[dry-run] 다음 편 예고: " + (f'"{t}" (마지막 3초)' if t else "없음"))
         return 0
