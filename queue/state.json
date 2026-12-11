@@ -102,6 +102,38 @@
       },
       "source": "drive-import",
       "archived_at": null
+    },
+    "qk_b3e28d16fc45c807": {
+      "name": "claude_task_192_fx_1330_preview.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-11 11:45:54",
+      "updated_at": "2026-12-11 11:45:54",
+      "pending_since": "2026-12-11 11:45:54",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_7ac6c2558177bf06": {
+      "name": "claude_task_193_hook_variation_pinned_comment.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-11 11:45:54",
+      "updated_at": "2026-12-11 11:45:54",
+      "pending_since": "2026-12-11 11:45:54",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
