@@ -1,0 +1,94 @@
+[209] anchor_v2 잠금(후보 B) + 11컷 참조 음성 일관성·STT 게이트
+작성: 금떵이 2026-12-12 01:05 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main 최신(#207 완료 뒤)
+작업 성격: 코드는 main 에 이미 들어간다(`studio\tools\anchor_v2_lock_lab.py`·`tools\qwen3_tts_clone_worker.py`·`tests\test_anchor_v2_lock_lab.py`). 이 지시서는 **원본 잠금 1회 + Base 모델 확인(없으면 1회 내려받기) + 11컷 복제 합성(최대 33클립) + F0 실측 + STT 게이트 + 통합 미리듣기 + 드라이브 복사 + pytest + 기록**만 한다.
+근거: 주열님 확정(#207 A/B/C 중 **B 속도·쉼** 선택, `candidate_4_seed202_pause`) · `docs\reviews\anchor_tone_v2_report.md`(#207 실측 F0 197.5Hz·294.9음절/분·문장끝 쉼 880ms) · #206 설정.
+
+■ 0. 하지 말 것 (하나라도 어기면 실패)
+ - **#206·#207 결과물 보존.** `work\voice_design_lab\candidates\*`(candidate_2·시드 확인), `work\anchor_tone_v2\candidates\candidate_{3,4,5}_seed202_*`, `control_seed202_206prompt.*` 는 **읽기만** 한다. 덮어쓰기·이름변경·삭제 금지. 실행 전·후 `candidate_4_seed202_pause.wav` 의 sha256 이 **ebe21090fd5b6980** 인지 확인한다.
+ - **참조 음성은 하나뿐.** `studio\assets\voices\anchor_v2_seed202_pause.wav`(후보 B 사본)만 쓴다. 실존 인물·서연 음성은 내려받지도 쓰지도 않는다. 프롬프트·이름에 조수빈·김주하·한민용·서연 을 넣지 않는다.
+ - **대본·seed 규칙 고정.** 11컷 문장(코드 `CUTS`)·참조 대본(`REF_TEXT`)·시작 seed **202**·재합성 시 +1 을 바꾸지 않는다. 문장을 고치면 이번 검증이 무효다.
+ - **운영 파이프라인 미연결.** `studio\pipeline\*`·`studio\worker.py`·`studio\presets.py`·`ECON_TTS_SPEED`·`stats_longform\*`·`anchor_voice_lab.py` 프리셋을 건드리지 않는다. 새 음성을 실제 영상 제작에 넣지 않는다.
+ - **커밋 금지 파일.** `work\`·`models_audio\`·`studio\assets\` 는 `.gitignore` 대상이다. `git add -A` 금지, wav·mp3 커밋 금지.
+ - `pip install` 금지(Base 가중치 다운로드는 huggingface_hub 로만, pip 아님). `queue\`·`queue\state.json` 은 워커 몫 — 건드리지 않는다.
+ - 유튜브·네이버 업로드 금지. **수치를 지어내지 말 것** — 실패하면 실패 원문을 적고 §9 로 간다.
+
+■ 0-1. 중복 감지 (먼저 확인)
+ 아래 셋이 **모두** 참이면 이미 끝난 작업이다. 아무것도 다시 돌리지 말고 "중복 감지: #209 이미 반영(<경로>)" 한 줄만 결과 로그에 남기고 끝낸다.
+  - `docs\reviews\cut_manifest.json` 이 있고 그 안 `"locked": true`
+  - `docs\reviews\anchor_v2_11cuts_report.md` 가 있다
+  - `G:\내 드라이브\shorts-queue\rendered\voice_design_v2_locked\anchor_v2_11cuts_full.mp3` 가 있다
+
+■ 1. 준비 확인 (실패하면 §9)
+ 0) `git pull --ff-only` → `git log --oneline -6`. `feat(voice): #209 …` 커밋과 이 지시서 커밋이 보이는지 확인. 없으면 pull 한 번 더, 그래도 없으면 해시를 로그에 적고 진행.
+ 1) `studio\.venv\Scripts\python.exe -m studio.tools.anchor_v2_lock_lab --selftest` → `OK` 18줄 + `SELFTEST 통과`
+ 2) `studio\.venv\Scripts\python.exe -m pytest tests\test_anchor_v2_lock_lab.py -q` → **11 passed**
+ 3) `dir work\anchor_tone_v2\candidates\candidate_4_seed202_pause.wav` — 있으면 그 파일이 잠글 원본이다. 없으면 드라이브 사본(`G:\내 드라이브\shorts-queue\rendered\voice_design_v2\candidate_4_seed202_pause.wav`)을 코드가 찾는다.
+
+■ 2. 원본 잠금
+ `studio\.venv\Scripts\python.exe -m studio.tools.anchor_v2_lock_lab --lock`
+ - 하는 일: 후보 B 를 `studio\assets\voices\anchor_v2_seed202_pause.wav` 로 복사 → sha256 확인 → `docs\reviews\voice_design_config.json` 에 `locked: true`·`selected_candidate`·`ref_audio_path`·`ref_text`·`anchor_v2`(모델·샘플링·실측) 기록. **복사 전에 sha256 이 ebe21090fd5b6980 인지 검사**하고, 다르면 잠그지 않고 실패를 돌려준다.
+ - 기대 출력: `"ok": true`, `"sha256": "ebe21090fd5b6980"`, `"sha256_source": "ebe21090fd5b6980"`, `locked_path` 가 `...\studio\assets\voices\anchor_v2_seed202_pause.wav`.
+ - `"ok": false` 면 `error` 원문을 적고 **합성으로 넘어가지 않는다**(§9). 이미 잠긴 다른 파일이 있다는 오류면 덮어쓰지 말고 보고한다.
+ - `anchor_v2.measured_f0_median_hz` 가 190~205Hz 근처인지 확인한다(#207 실측 197.5Hz). 크게 다르면 값을 고치지 말고 그대로 적는다(중요한 결과다).
+
+■ 3. Base 모델 확인 (없으면 1회 내려받는다)
+ `studio\.venv\Scripts\python.exe -m studio.tools.anchor_v2_lock_lab --ensure-model`
+ - 기대: `{"weights": true, "ok": true, "gb": 4.2...}`. `downloaded: true` 면 **소요 시간을 로그에 적는다**(4.2GB).
+ - 다운로드가 1시간을 넘거나 네트워크 오류로 실패하면 에러 원문 300자를 적고 §9. `pip install` 로 해결하려 하지 않는다.
+
+■ 4. 11컷 복제 합성 + F0 + STT 게이트
+ `studio\.venv\Scripts\python.exe -m studio.tools.anchor_v2_lock_lab --synth --max-retry 2`
+ - 하는 일: 잠근 원본을 참조 음성으로 `generate_voice_clone`(ICL, 참조 프롬프트 1회 캐시)으로 11컷을 합성 → 컷마다 F0 중앙·속도·쉼 실측 → faster-whisper `large-v3` 로 받아쓰기 → 운영과 같은 판정(자모 CER ≤ 0.18·숫자 누락 0·핵심어 위반 0·숫자 표기 일치) → **실패 컷만** seed 를 1 올려 최대 2회 재합성 → 통과 컷을 `docs\reviews\cut_manifest.json` 에 `locked: true` 로 잠금 → 리포트 `docs\reviews\anchor_v2_11cuts_report.md`.
+ - 기대 출력: `PASS` 11줄(각 컷 F0 Hz·CER·heard), `summary.passed: 11`, `f0.stdev` 12 이하, `manifest`·`report` 경로.
+ - 컷 파일: `work\anchor_v2_11cuts\cuts\anchor_v2_b01_try1.wav` … `anchor_v2_b11_try1.wav` (재합성분은 `_try2`·`_try3`).
+ - OOM 이면 `python -c "from ai_gateway.vram_guard import free_gpu; print(free_gpu(comfy=True))"` 로 VRAM 을 비우고 같은 명령 **1회만** 재시도. 그래도 OOM 이면 실패 항목과 VRAM 로그를 남기고 §9.
+ - **FAIL 컷이 남아도 대본·seed·판정 기준을 바꾸지 않는다.** 재합성은 코드가 이미 2회까지 했다. 결과가 FAIL 이면 그것이 결과다 — `locked: false` 로 남기고 로그에 적는다.
+ - STT 가 11컷 전부 `STT 실패`(CUDA·cuDNN)면 에러 원문 300자를 적고, 리포트는 "STT 실패(원인)" 로 남긴다. 합성 파일·리포트는 그대로 둔다.
+
+■ 5. 통합 미리듣기 (-20 LUFS)
+ `studio\.venv\Scripts\python.exe -m studio.tools.anchor_v2_lock_lab --assemble`
+ - 하는 일: 통과 컷을 순서대로 0.35초 무음으로 이어 붙이고(24k·mono·s16 통일) → `work\anchor_v2_11cuts\anchor_v2_11cuts_full.wav` → loudnorm 2패스로 `anchor_v2_11cuts_full.mp3`(192k, **-20 LUFS**, TP -1.5).
+ - 기대: `"ok": true`, `cuts: 11`, `mp3_seconds` 35~70, `lufs` -21.5~-18.5.
+ - `loudnorm_skipped: true` 면 mp3 는 만들어졌지만 음량 정규화가 빠진 것이다 — 그 사실을 로그에 적는다(값을 지어내지 않는다).
+
+■ 6. 드라이브 복사 + 확인
+ `studio\.venv\Scripts\python.exe -m studio.tools.anchor_v2_lock_lab --publish`
+ - 하는 일: 통과 컷 wav·mp3, 통합 wav·mp3, 리포트, 설정, `cut_manifest.json`, 잠근 원본 사본을 `G:\내 드라이브\shorts-queue\rendered\voice_design_v2_locked\` 로 복사한다(덮어쓰기 무해).
+ `dir "G:\내 드라이브\shorts-queue\rendered\voice_design_v2_locked"`
+ - 기대 파일: 컷 wav 11 + 컷 mp3 11 + `anchor_v2_11cuts_full.wav`·`.mp3` 2 + `anchor_v2_11cuts_report.md` + `voice_design_config.json` + `cut_manifest.json` + `anchor_v2_seed202_pause.wav`(잠근 원본 사본) = **28개 안팎**. 크기 0 인 파일이 있으면 원인을 적는다. 다른 폴더·파일은 건드리지 않는다.
+
+■ 7. 전체 테스트
+ `studio\.venv\Scripts\python.exe -m pytest tests -q > work\209_pytest_after.txt 2>&1`
+ - 통과·실패 수와 **실패 테스트 이름 집합**을 적는다. 이번 변경은 파일 3개 추가뿐이라 **새 실패 0** 이어야 한다(기존 실패 예: `test_rhythm_tts80::test_split_long_scenes`).
+ - 기존 실패는 고치지 말 것. 새 실패가 `anchor_v2_lock` 관련이면 §9.
+
+■ 8. 기록·커밋·푸시
+ 8-1. `docs\CLAUDE_HISTORY.md` 끝에 3줄 추가:
+  `## #209 anchor_v2 잠금(후보 B) + 11컷 참조 음성 일관성·STT (2026-12-12)`
+   - ① 요약 — 잠근 원본(경로·sha256·F0), 모델·방식(Base·generate_voice_clone·ICL), 11컷 통과 수·평균 CER·숫자 누락 컷, F0 중앙·범위·표준편차와 판정, 재합성한 컷이 있으면 그 컷·횟수·seed, 통합 mp3 길이·LUFS.
+   - ② 근거 — `<커밋 해시>`·지시서 #209·`docs/reviews/anchor_v2_11cuts_report.md`·`docs/reviews/cut_manifest.json`·`docs/reviews/voice_design_config.json`.
+   - ③ 유효 — **lab 검증, 운영 파이프라인 미연결** / 통과 컷만 manifest 에 잠금 / 남은 위험(컷별 표본 1개, F0 는 청취 판단 보조) / 다음은 잠근 원본·manifest 를 운영 TTS 경로에 연결하는 작업.
+ 8-2. 커밋 (force 금지, `git add` 는 파일 지정):
+   - `feat(voice): #209 anchor_v2 잠금 랩·참조 음성 복제 워커·11컷 검증 테스트` — `studio/tools/anchor_v2_lock_lab.py`, `tools/qwen3_tts_clone_worker.py`, `tests/test_anchor_v2_lock_lab.py`
+   - `docs(voice): #209 후보 B 잠금·11컷 일관성·STT 리포트` — `docs/reviews/voice_design_config.json`, `docs/reviews/cut_manifest.json`, `docs/reviews/anchor_v2_11cuts_report.md`, `docs/CLAUDE_HISTORY.md`
+   - 코드를 고쳤다면(§9 최소 수정) `fix(voice): #209 <한 줄>` 로 따로.
+ 8-3. `git push origin main` → `git log -3 --oneline` 해시를 적는다. `git status --short` 로 wav·mp3·`work\` 가 커밋에 없는지 확인.
+ 8-4. 결과 로그: `G:\내 드라이브\shorts-queue\done\claude_task_209_anchor_v2_11cuts_lock_result.log`
+
+■ 9. 실패했을 때
+ - 원본 없음·sha 불일치: **합성하지 않는다.** 찾은 경로·sha·시도한 경로를 적고 끝낸다(설정은 `locked` 를 올리지 않은 상태로 둔다).
+ - 모델 다운로드 실패: 에러 원문 300자 + `models_audio\Qwen__Qwen3-TTS-12Hz-1.7B-Base` 안의 파일 목록.
+ - 합성 실패: `RESULT` JSON 의 `error` 원문을 적는다. 코드에서 고칠 수 있는 최소 수정(예: 인자 이름, `prompt_mode`)만 하고, 고친 내용·이유·재실행 결과를 남긴다. **대본·seed·참조 음성·판정 기준은 절대 바꾸지 않는다.**
+ - 드라이브를 못 찾으면 `net use` 로 `G:` 를 확인하고, 없으면 `work\` 경로를 적는다(파일은 남긴다).
+ - 어떤 경우에도 **부분 결과를 지어내지 않는다.** 만든 파일과 원문 에러만 남긴다.
+
+■ 10. 결과 로그에 꼭 남길 것
+ ① 커밋 SHA(2~3개) ② 신규·변경 파일 ③ 잠근 원본 경로·sha256(실행 뒤 재확인)과 sha256_source ④ 잠금 시 실측 F0(190~205Hz 근처인지) ⑤ Base 모델 상태(weights·gb·downloaded·다운로드 소요) ⑥ `--synth` 이후 컷별: attempt·seed·F0 중앙·CER·heard·판정 ⑦ 재합성한 컷과 횟수·seed ⑧ 11컷 통과 수·평균 CER·숫자 누락 컷 ⑨ F0 중앙·최소·최대·표준편차·flagged 컷 ⑩ 통합 mp3 길이·LUFS·peak, loudnorm 사용 여부 ⑪ 드라이브 경로와 파일 수(0바이트 유무) ⑫ pytest 통과·실패 수와 실패 이름 집합(새 실패 0) ⑬ 못 한 것·남은 위험 ⑭ 다음 조치 1줄(잠근 원본·manifest 를 운영 TTS 경로에 연결).
+
+■ 11. 완료 기준 (이게 다 참이어야 끝)
+ - `studio\assets\voices\anchor_v2_seed202_pause.wav` 가 있고 sha256 이 ebe21090fd5b6980 이다.
+ - `docs\reviews\voice_design_config.json` 에 `locked: true`·`selected_candidate: "candidate_4_seed202_pause"`·`ref_audio_path`·`ref_text`·`anchor_v2` 가 있다.
+ - `docs\reviews\cut_manifest.json` 에 11컷 각각의 `locked`·`stt.cer`·`f0_median_hz`·`attempt` 가 있다(통과든 실패든).
+ - `docs\reviews\anchor_v2_11cuts_report.md` 에 결론·잠근 원본·합성 조건·11컷 대본·컷별 결과·음색 일관성·통합 미리듣기 절이 있다.
+ - `work\anchor_v2_11cuts\anchor_v2_11cuts_full.mp3` 가 있고 -21.5~-18.5 LUFS 이며, 드라이브 `voice_design_v2_locked\` 에 28개 안팎이 있다.
+ - `pytest tests\test_anchor_v2_lock_lab.py -q` 11 passed, 전체 pytest 새 실패 0. 커밋이 origin/main 에 올라가 있다.
