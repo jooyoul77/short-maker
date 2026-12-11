@@ -1,0 +1,122 @@
+[195] #192 환율 쇼츠 시각 발음 교정 — '2시'를 '두 시'로 읽는 규칙 적용, 새 슬러그로 재렌더·새 일부공개 업로드
+작성: 금떵이 2026-12-11 12:40 · 리포 jooyoul77/short-maker (D:\shorts-maker)
+앞선 결과: #194 가 9I-0MBDdV-8 로 일부공개 업로드했고 주열님이 직접 들어봤다. 지적은 한 가지다 —
+  "2시.이시발음.두시 이렇게 풀어써야함". 12·13번 컷의 "2시" 가 TTS 에서 한자어 '이시' 로 읽혔다.
+이번 작업: TTS 문장의 시각을 고유어 수사로 읽는 규칙(커밋 84f0e28)을 적용해 같은 대본을 새 슬러그로 다시 렌더하고
+  **새 일부공개(unlisted)** 영상으로 올린다. 기존 9I-0MBDdV-8 은 주열님 확인 전이라 손대지 않는다.
+
+■ 0. #194 대비 바뀌는 것 (문장은 1개, 나머지는 발음 규칙만)
+1) 4번: "달러 인덱스는 하루 만에 크게 올라 105.76입니다." → "달러 인덱스는 하루 만에 크게 올랐습니다."
+   #194 에서 게이트가 소수를 잘못 대조해 2차에서 이미 이 문장으로 렌더·업로드했다. 그 최종 음성 문장을 그대로 주문서에 담는다.
+   카드의 "105.76 / +1.12% · 21개월 최고" 는 그대로 둔다(수치는 화면에 남는다).
+2) 12·13번의 "2시" 는 **주문서 화면 문장 그대로 둔다**. 음성만 규칙이 "두 시" 로 바꾼다(아래 1-3 에서 확인).
+그 밖의 문장·제목·카드·팩트·메타·CTA·해시태그·비트 순서는 #194 최종과 완전히 같다. 새 숫자 없음.
+
+■ 1. 작업 순서
+1-0. 중복 확인: G:\내 드라이브\shorts-queue\rendered\ 에 `issue_20261211_fx_1330_preview_v2_upload_report.json` 이 있고 ok=true·url 이 있으면
+     "중복 감지: 이미 업로드됨 <url>" 한 줄만 남기고 끝낸다.
+1-1. cd /d D:\shorts-maker → git log -1 --oneline 기록. 다른 미커밋 변경은 건드리지 않는다.
+1-2. 새 규칙이 작업 트리에 있는지 확인: findstr /C:"read_clock_hours" studio\tools\script_pronounce_guard.py
+     없으면 (다른 파일은 건드리지 않는다. git pull·reset·stash 금지):
+       git fetch origin
+       git checkout origin/main -- studio/tools/script_pronounce_guard.py stats_longform/common.py ai_gateway/quality_gate.py specs/script_pronounce_guard.md tests/test_script_pronounce_guard.py tests/test_gate_native_numbers.py
+1-3. 규칙 자체 검사 (반드시 studio\.venv 파이썬):
+     studio\.venv\Scripts\python.exe -m pytest tests\test_script_pronounce_guard.py tests\test_gate_native_numbers.py -q
+       기대: 71 passed · failed 0 (숫자가 조금 달라도 failed 0 이면 통과. 실패하면 렌더하지 말고 실패 목록 그대로 보고·중단)
+     studio\.venv\Scripts\python.exe -c "from stats_longform.common import tts_text; print(tts_text('그리고 내일 오후 2시, 미국 셧다운 예산 시한입니다.'))"
+       기대: 그리고 내일 오후 두 시, 미국 셧다운 예산 시한입니다.  (기대와 다르면 렌더하지 말고 중단·보고)
+1-4. 작업 폴더는 **새로** 만든다: work\issue_20261211_fx_1330_preview_v2 (§3 JSON 을 order_195.json 으로 저장). --reuse 는 절대 쓰지 않는다.
+     #194 폴더(work\issue_20261211_fx_1330_preview)·#192·#194 파일은 지우지 않는다.
+1-5. 숫자 잠금 dry-run:
+     studio\.venv\Scripts\python.exe -m stats_longform.shorts_issue_json --order work\issue_20261211_fx_1330_preview_v2\order_195.json --out-root work\issue_20261211_fx_1330_preview_v2 --dry-run
+     기대: "[숫자 잠금] 통과 (검사한 핵심 숫자 28개)" · 13컷 · 종료 코드 0. 실패(4)면 숫자를 고치지 말고 위반 목록 그대로 보고·중단.
+1-6. 렌더 (--dry-run·--reuse 없이):
+     studio\.venv\Scripts\python.exe -m stats_longform.shorts_issue_json --order work\issue_20261211_fx_1330_preview_v2\order_195.json --out-root work\issue_20261211_fx_1330_preview_v2
+     로그의 "음성 xx.x초"·"버튜버 PIP"·"발음 선검증 실패 비트" 줄을 기록한다.
+1-7. TTS 문장 확인(이번 작업의 핵심):
+     work\issue_20261211_fx_1330_preview_v2\shorts\issue_20261211_fx_1330_preview_v2_final.script.txt 를 읽어
+     ① "두 시" 가 정확히 2번(12·13번 컷) ② "이시" 가 0번 ③ "오후 2시" 가 0번 인지 확인하고, 파일 첫 300자와 확인 결과를 로그에 남긴다.
+     하나라도 어긋나면 업로드하지 말고 그 문장 그대로 보고·중단.
+1-8. 길이·해상도: ffprobe 로 1080x1920·30fps·길이 확인. 52.0~57.0초면 그대로, 57.0~58.5초면 그대로 진행하고 수치를 남긴다(58.5 초과면 §2-3).
+1-9. 4단 발음 선검증 리포트(shorts\voice_precheck_report.json): status·failed·worst_cer·재합성 라운드·audio.seconds·컷별 cer/heard.
+     status pass 여야 한다. fail 이면 §2 로 고치고 다시 1-6(해당 컷 wav 삭제). 그래도 fail 이면 중단·보고.
+1-10. 프레임 눈검사 5장(0.5·13·35·48·마지막 1초): 훅 카드("원·달러 1,331원"/"2주 만에 1,330원대") 잘림, 카드 넘침, PIP 가림, 영문·깨진 글자,
+      4번 카드 "+1.12% · 21개월 최고" 표기, **12번 자막이 화면에서 "내일 오후 2시"인지**(화면은 아라비아 숫자 유지, 음성만 '두 시').
+1-11. rendered\ 복사 (mp4·srt·meta·final.script.txt·final_script.json·voice_precheck_report.json·order_195.json→issue_20261211_fx_1330_preview_v2_order.json).
+1-12. 업로드(일부공개만):
+     studio\.venv\Scripts\python.exe youtube_uploader.py --video rendered\issue_20261211_fx_1330_preview_v2_final.mp4 --meta rendered\issue_20261211_fx_1330_preview_v2_meta.txt --script rendered\issue_20261211_fx_1330_preview_v2_final.script.txt --channel "숫자로 읽는 세상" --visibility unlisted
+     - public 대체 금지(일부공개 3회 실패 시 산출물만 두고 보고). --order·--qc-landscape·--force·--headless 금지.
+     - 제목에 채널명 접미사 금지. 기존 영상(9I-0MBDdV-8·SxERUe5xChc·38KAP6d6NWA) 불가침.
+1-13. 검증: upload_report(json) 의 ok·status·url·visibility·pinned_comment·qc.stt.ratio·number_miss_rate·min_cut_similarity·failed_cuts,
+     oEmbed 200: curl.exe -s -o NUL -w "%{http_code}" "https://www.youtube.com/oembed?url=https://youtube.com/shorts/<id>&format=json"
+1-14. 결과 로그 `G:\내 드라이브\shorts-queue\claude_task_195_fx_1330_preview_v2_result.log` (§4 형식) + stdout 요약.
+     드라이브 rendered\ 에 산출물 복사.
+
+■ 2. 막혔을 때만
+2-1. 선검증·게이트가 "두 시"(값 2) 때문에 실패하면 **문장을 바꾸지 말고** 컷·heard·cer·missing_numbers 그대로 보고·중단한다(규칙·게이트 수정은 이 지시서 범위 밖).
+2-2. 그 밖의 단어 때문에 실패하면 그 컷만 뜻이 같은 말로 바꾼다(최대 2컷·1라운드). 숫자·카드·순서·제목·메타 변경 금지.
+     숫자(특히 소수) 때문에 실패하면 그 숫자를 음성에서 빼고 카드에만 남긴다(4번에서 이미 그렇게 했다). 바꾼 컷은 before/after·heard·cer·missing_numbers 를 남기고 해당 컷 wav 만 지우고 재렌더.
+2-3. 길이 58.5초 초과: 13번에서 앞 "내일 오후 2시 " 제거(b12 wav 삭제) 1회. 그래도 넘으면 중단·보고.
+2-4. 그 밖의 제목·메타·CTA·해시태그·카드·팩트·비트 순서·발음 사전은 건드리지 않는다.
+
+■ 3. 주문 JSON — work\issue_20261211_fx_1330_preview_v2\order_195.json  (숫자 잠금 로컬 통과본, 값 변경 금지)
+
+{
+  "schema": "direct_run_v1",
+  "name": "issue_20261211_fx_1330_preview_v2",
+  "job": "issue_short",
+  "payload": {
+    "title": "원·달러 1,331원 돌파… 내일 오후 2시 미국 셧다운 시한 (2026.12.11 기준)",
+    "hook": ["원·달러 1,331원", "2주 만에 1,330원대"],
+    "beats": [
+      ["오늘 아침 달러 환율이 1,331원을 뚫었습니다.", ["원·달러", "1,331원", "12월 11일 오전 · 1,330원 돌파"]],
+      ["어제 1,321원에서 하루 만에 10원 가까이 올랐습니다.", ["하루 상승", "+10원", "전일 1,321원 → 1,331원"]],
+      ["2주 만에 1,330원대 복귀입니다.", ["재진입", "1,330원대", "2주 만 · 야간 1,332원"]],
+      ["달러 인덱스는 하루 만에 크게 올랐습니다.", ["달러 인덱스", "105.76", "+1.12% · 21개월 최고"]],
+      ["달러·엔도 161.74엔, 7월 일본 개입 자리입니다.", ["달러·엔", "161.74엔", "지난 7월 실개입 수준"]],
+      ["다음 경계선은 162엔입니다.", ["엔 경계선", "162엔", "일본 당국 개입 목전"]],
+      ["배경은 뉴욕증시 3% 급락과 1월 인상 확률 77%입니다.", ["배경", "뉴욕증시 -3%", "1월 인상 확률 77%"]],
+      ["인공지능 투자 경계에 달러가 몰렸습니다.", ["수급", "외국인 매도", "인공지능 자금 경계 · 달러 실수요"]],
+      ["오전엔 수출 달러 매도가 상단을 누릅니다.", ["오전", "수출 달러 매도", "반도체 네고 물량이 상단"]],
+      ["오후와 밤엔 1,340원 시험 구간입니다.", ["장중 전망", "1,340원 시험", "오후 물량 감소 · 1,329원~1,340원"]],
+      ["밤부터 새벽까지 연준 인사들이 줄줄이 말합니다.", ["오늘 밤", "연준 인사 발언", "밤부터 새벽까지 연속"]],
+      ["그리고 내일 오후 2시, 미국 셧다운 예산 시한입니다.", ["시한", "내일 오후 2시", "미국 셧다운 예산 시한"]],
+      ["내일 오후 2시 결과와 주말 달러 흐름, 다음 편에서 짚어드리겠습니다. 구독해 주세요.", ["다음 편", "결과와 주말 달러", "구독하고 기다려 주세요"]]
+    ],
+    "cta": "다음 편 환율 분석도 구독해서 받아보세요",
+    "source_badge": "출처 · 서울외환시장 · ICE",
+    "vtuber": true,
+    "facts": [
+      {"text": "원·달러 환율 12월 11일 오전 1,331.0원(1,331원) 돌파, 전일 종가 1,321.2원(1,321원) 대비 9.8원(약 10원) 상승, 2주 만에 1,330원대 재진입", "source": "서울외환시장 원·달러 호가", "as_of": "2026-12-11"},
+      {"text": "야간 원·달러 종가 1,332.1원(1,332원), 오름세 지속", "source": "서울외환시장 야간 거래", "as_of": "2026-12-11"},
+      {"text": "달러 인덱스 105.76, 하루 1.12% 상승, 21개월 만의 최고치", "source": "ICE 달러 인덱스", "as_of": "2026-12-11"},
+      {"text": "달러·엔 환율 161.74엔, 지난 7월 30일 일본 외환당국 실개입 수준까지 상승, 162엔 목전", "source": "뉴욕 외환시장", "as_of": "2026-12-11"},
+      {"text": "간밤 뉴욕증시 3대 지수 3% 안팎 급락, 1월 추가 금리 인상 확률 77%", "source": "뉴욕증시 마감 시세·CME 페드워치", "as_of": "2026-12-11"},
+      {"text": "인공지능 데이터센터 자금난 우려로 외국인 순매도와 달러 실수요가 유입", "source": "국내 증시 수급·외환시장", "as_of": "2026-12-11"},
+      {"text": "장중 원·달러 1,329원~1,340원 전망, 오전 반도체 수출 네고 물량이 상단을 누름", "source": "외환시장 전망", "as_of": "2026-12-11"},
+      {"text": "12월 12일 오후 2시(한국시간) 미국 연방정부 셧다운 예산 시한", "source": "미국 의회 예산 일정", "as_of": "2026-12-11"},
+      {"text": "12월 11일 밤부터 12일 새벽까지 연준 인사 연속 발언(리치먼드 연방준비은행 의장, 연준 이사 월러·쿡)", "source": "연준 공식 일정·경제 캘린더", "as_of": "2026-12-11"}
+    ],
+    "meta": {
+      "description": [
+        "12월 11일 오전 원·달러 환율이 1,331원을 넘어 2주 만에 1,330원대에 다시 들어섰습니다. 전일 종가 1,321원에서 하루 만에 10원 가까이 올랐습니다.",
+        "달러 인덱스는 1.12% 오른 105.76으로 21개월 만의 최고치, 달러·엔은 161.74엔으로 지난 7월 일본 당국이 실개입했던 수준입니다.",
+        "배경은 간밤 뉴욕증시 3% 급락과 1월 금리 인상 확률 77%, 인공지능 데이터센터 자금 경계입니다.",
+        "오늘 밤 연준 인사 발언과 내일 오후 2시 미국 연방정부 셧다운 예산 시한이 다음 변수입니다."
+      ],
+      "pinned": "출처·기준일: 서울외환시장 원·달러 호가·야간 거래, ICE 달러 인덱스, 뉴욕 외환시장, 뉴욕증시 마감·CME 페드워치(2026-12-11), 미국 의회 예산 일정. 투자 권유가 아닌 정보 제공이며 판단과 책임은 본인에게 있습니다.",
+      "hashtags": "#원달러환율 #환율 #달러인덱스 #엔화 #미국셧다운 #금리인상 #숫자로읽는세상 #shorts"
+    }
+  },
+  "options": {"dry_run": false, "no_upload": false, "reuse": false}
+}
+
+■ 4. 결과 로그 형식 (#194 와 같다)
+1) git 해시  2) 길이·해상도·fps·컷 수  3) 선검증 status·failed·worst_cer·라운드·audio.seconds·컷별 cer/heard(missing_numbers 포함)
+4) 게이트 status·stt_ratio·숫자 누락률·최저 컷 유사도·실패 컷  5) URL·unlisted·고정댓글·oEmbed 코드
+6) 커밋 해시(없으면 "없음")  7) rendered 복사 파일·바이트  8) TTS 문장 확인 결과(1-7: "두 시" 2번·"이시" 0번·"오후 2시" 0번)와 바꾼 문장 before/after
+9) 남은 위험  10) 걸린 시간
+
+■ 5. 금지
+- 기존 9I-0MBDdV-8 은 삭제·수정·비공개 전환하지 않는다(주열님 확인 대기).
+- 기존 영상 SxERUe5xChc·38KAP6d6NWA 불가침. public 업로드 금지. 채널명·채널 설정 변경 금지.
