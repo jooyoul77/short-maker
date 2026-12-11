@@ -1,0 +1,118 @@
+[212] anchor_v2 운영 연결 + 11컷 무음 트림 재조립 + 정리 3종 (집 PC 단일 큐)
+작성: 금떵이 2026-12-12 07:55 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main a4841ec
+작업 성격: 코드·측정·정리 4블록(A~D). **블록마다 커밋한다** — 턴이 모자라 끝나도 앞 블록 성과가 남게.
+단일 큐: 이 파일은 queue\orders\ 로만 들어왔다. 제품 쇼츠 렌더·유튜브·네이버 발행 금지. 08:30 정기 주문은 이 작업 뒤에 순서대로 처리된다(간섭하지 말 것).
+근거: #209 잠금(`anchor_v2_seed202_pause.wav` sha256 ebe21090fd5b6980, `Qwen3-TTS-12Hz-1.7B-Base` 참조 복제)·`docs\reviews\anchor_v2_11cuts_report.md`(통합 mp3 66.56초)·#211 실행 로그(“이미지 중복(12장)과 11:00 예약 누락 — 업로더를 고쳐 다시 걸었습니다(커밋은 안 함)”).
+
+■ 0. 하지 말 것 (하나라도 어기면 실패)
+ - **#206·#207·#209 산출물 보존.** `work\anchor_tone_v2\*`, `work\anchor_v2_11cuts\cuts\*`, `studio\assets\voices\anchor_v2_seed202_pause.wav`, `docs\reviews\anchor_v2_11cuts_report.md`, `docs\reviews\cut_manifest.json`, `docs\reviews\voice_design_config.json`(기존 항목) 은 **읽기만**. 덮어쓰기·이름변경·삭제 금지.
+ - `work\anchor_v2_11cuts\anchor_v2_11cuts_full.mp3`(#209, 66.6초)도 **덮어쓰지 않는다** — 새 파일 이름을 쓴다.
+ - **운영 파이프라인 최소 수정.** 이 지시서가 지정한 파일만 고친다. `stats_longform\longform_render.py` 의 `_tts_batch` 는 **고치지 않는다**(롱폼·기존 테스트 보호). `focus_short`·`studio\worker.py`·`ECON_TTS_SPEED` 값·`presets.py`·제품 쇼츠 경로는 건드리지 않는다.
+ - 참조 음성은 `anchor_v2_seed202_pause.wav` 하나뿐. 실존 인물·서연·아나운서 이름을 프롬프트·파일명에 넣지 않는다.
+ - `git add -A` 금지(파일 지정). wav·mp3·`work\`·`models_audio\`·`tts_venv\`·`.env` 커밋 금지. `queue\`·`queue\state.json` 은 워커 몫 — 건드리지 않는다.
+ - `pip install` 은 `studio\.venv` 에 **yfinance 하나만**(D-1). 다른 패키지 설치 금지.
+ - 수치를 지어내지 말 것. 실패하면 실패 원문(300자)만 적고 다음 블록으로 간다.
+ - **드라이브 정리(999 셀프테스트)는 금떵이가 이미 끝냈다** — `shorts-queue` 루트의 `claude_task_999_drive_import_selftest.txt` 를 `shorts-queue\done\` 으로 옮겼다(2026-12-12 07:52). 워커는 그 파일을 찾지도 옮기지도 지우지도 말고, **D-6 의 확인 한 줄만** 한다.
+
+■ 1. 준비
+ 1) `git pull --ff-only` → `git log --oneline -4`
+ 2) `studio\.venv\Scripts\python.exe -m pytest tests -q > work\212_pytest_before.txt 2>&1` → 통과·실패 수와 실패 테스트 이름 집합을 적는다(**이것이 기준선**이다. 기존 실패 예: `test_rhythm_tts80::test_split_long_scenes`).
+ 3) `dir docs\reviews\anchor_v2_11cuts_report.md docs\reviews\cut_manifest.json studio\assets\voices\anchor_v2_seed202_pause.wav` — 셋 다 있어야 한다. 없으면 §9.
+
+================================================================ 블록 A — anchor_v2 를 이슈 쇼츠 TTS 운영 경로에 연결
+ A-1. 읽기만 하고 현재 호출부를 확인한다(고치기 전 형태 파악용, 전체 파일을 다 읽지 말고 이 두 곳만):
+   - `stats_longform\shorts_02.py` 의 `make_voice()` 안 `lr._tts_batch(items, "qwen")`(약 194행)와 `_precheck_beats()` 안 `lr._tts_batch(redo, "qwen")`(약 175행)
+   - `stats_longform\longform_render.py` 의 `_tts_batch(items, engine)`(약 137행) — Sohee CustomVoice 배치 워커를 부른다. **고치지 않는다.**
+ A-2. 새 모듈 `studio\tools\anchor_voice.py` 를 만든다(LLM·네트워크 없음, 합성은 옵션 줄 때만):
+   - `locked() -> dict | None` — `docs/reviews/voice_design_config.json` 을 읽어 `locked is True` 이고 `anchor_v2` 가 있고 `ref_audio_path` 파일이 실제로 있으며 sha256 16자 접두가 `ebe21090fd5b6980` 과 같을 때만 `{"ref_audio","ref_text","seed","sampling"}` 을 돌려준다. 아니면 None.
+   - `available() -> bool` — `locked()` + `tts_venv\Scripts\python.exe` + `models_audio\Qwen__Qwen3-TTS-12Hz-1.7B-Base` 가 있을 때 True. 환경변수 `ANCHOR_V2_TTS=0` 이면 **무조건 False**(롤백 스위치).
+   - `batch(items: list[dict], *, engine: str = "qwen", fallback=None, log=print) -> dict` — items 는 `[{"text","out"}]`.
+     ① `available()` 이 False 면 `fallback`(있으면) 결과에 `{"engine": "fallback", "reason": ...}` 를 붙여 돌려준다.
+     ② jobs json 을 `work\anchor_voice_jobs.json` 에 쓴다: `{"language":"Korean","ref_audio":<절대경로>,"ref_text":...,"x_vector_only_mode":false,"sampling":{...},"items":[{"text","out","seed":202}]}`.
+     ③ `tts_venv` 파이썬으로 `tools\qwen3_tts_clone_worker.py --jobs ...` 실행, stdout 의 `RESULT {json}` 마지막 줄을 파싱. `ok` 면 `{"engine":"qwen3_tts_clone","worker":res}`.
+     ④ 실패(returncode≠0 또는 결과 없음)면 로그에 원문 200자를 남기고 `fallback` 이 있으면 폴백 실행 → `{"engine":"fallback","error":...}`. **폴백이 없으면 실패를 그대로 돌려준다**(조용히 다른 목소리로 바꾸지 않는다).
+   - `--selftest` (`python -m studio.tools.anchor_voice --selftest`): 가짜 폴더로 (a) 설정 없음→None (b) `locked:false`→None (c) sha 불일치→None (d) 정상→dict (e) `ANCHOR_V2_TTS=0`→available False (f) jobs json 모양 키 검사 (g) fallback 호출 횟수. **합성·모델 로드 없이** OK/FAIL 줄과 마지막 `SELFTEST 통과`.
+ A-3. `stats_longform\shorts_02.py` 두 호출부만 바꾼다:
+   - `make_voice()`: `lr._tts_batch(items, "qwen")` → `av.batch(items, engine="qwen", fallback=lambda it: lr._tts_batch(it, "qwen"), log=log)`. 결과 dict 의 `engine` 을 로그에 한 줄 남긴다(`TTS 엔진: qwen3_tts_clone` / `fallback`).
+   - `_precheck_beats()` 의 재합성 호출도 같은 방식.
+   - 실패 시 동작은 지금과 같아야 한다(합성 실패면 지금처럼 예외). 폴백이 성공하면 계속 진행.
+ A-4. 테스트 `tests\test_anchor_voice.py` 신규(모델·네트워크 없이): A-2 selftest 와 같은 경우를 pytest 로. `ANCHOR_V2_TTS=0` 케이스 포함.
+    `studio\.venv\Scripts\python.exe -m pytest tests\test_anchor_voice.py -q` → 전부 통과.
+ A-5. **실합성 스모크 1회**(이 지시서에서 GPU 를 쓰는 유일한 곳, 문장 2개):
+    `work\212_smoke.py` 를 만들어 `av.batch([{"text":"경제 소식입니다.","out":"work\\212_smoke_a.wav"},{"text":"오늘 밤 새벽 네 시, 미국 기준금리가 결정됩니다.","out":"work\\212_smoke_b.wav"}])` 를 실행하고,
+    - `engine` 값(기대 `qwen3_tts_clone`), 두 wav 길이·0바이트 아님,
+    - `python -c "from studio.tools.anchor_tone_v2_lab import measure_voice; import json;print(json.dumps(measure_voice(r'work\212_smoke_b.wav')['f0'], ensure_ascii=False))"` 로 F0 중앙(기대 175~210Hz 근처, 잠근 원본 197.5Hz)을 적는다.
+    - OOM 이면 `python -c "from ai_gateway.vram_guard import free_gpu; print(free_gpu(comfy=True))"` 1회 후 **한 번만** 재시도. 그래도 실패면 에러 원문을 적고 A-6 으로(연결 코드·테스트는 그대로 커밋).
+    - 이 스모크 wav 는 `work\` 아래라 커밋되지 않는다. 드라이브에도 올리지 않는다.
+ A-6. `studio\.venv\Scripts\python.exe -m pytest tests -q > work\212_pytest_A.txt 2>&1` → **새 실패 0**(기준선과 비교, 실패 이름 집합 동일).
+ A-7. 커밋: `feat(voice): #212 anchor_v2 참조 복제를 이슈 쇼츠 TTS 운영 경로에 연결` — `studio/tools/anchor_voice.py`, `stats_longform/shorts_02.py`, `tests/test_anchor_voice.py` 만.
+
+================================================================ 블록 B — 11컷 무음 트림·운영 속도 재조립 (66.6초 → 45~50초대)
+ 배경(금떵이 실측, 드라이브 컷 wav 기준): 11컷 합 63.04초 중 **컷 앞 2.76초·뒤 9.38초가 무음**, 컷 사이 0.35×10=3.5초. #209 통합 mp3 66.56초.
+ B-1. `studio\tools\anchor_v2_lock_lab.py` 에 트림·속도 옵션을 **추가**한다(기존 `--assemble` 동작은 그대로 두고 분기):
+   - `--trim` : 컷마다 앞뒤 무음을 운영(`shorts_02.assemble`)과 **같은 필터**로 자른다 —
+     `silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.03,areverse,silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.05,areverse`
+   - `--gap 0.30` : 컷 사이 무음(트림 모드 기본 0.30, 기존 0.35 는 무트림 모드 기본값 유지)
+   - `--atempo 1.17` : 트림 뒤 배속(`stats_longform.common.ECON_TTS_SPEED` 를 기본값으로 읽어도 된다). 트림 모드에서만.
+   - `--out-name <이름>` : `work\anchor_v2_11cuts\<이름>.wav/.mp3` 로 저장(기본 `anchor_v2_11cuts_full`). **기존 파일 이름은 쓰지 않는다.**
+   - 측정: 결과 wav/mp3 길이·LUFS(기존 `_loudnorm_measure`/`vd.probe` 재사용), 컷별 트림 후 길이, 전체 무음(-45dB·0.15초 이상 구간 합)과 비율.
+   - `--selftest` 에 트림 모드 검사(가짜 3컷 wav 로 앞뒤 패딩 제거·gap 적용·파일명 분기)를 더한다.
+ B-2. 실행 2회(같은 잠긴 컷 11개, 재합성 없음):
+   a) `studio\.venv\Scripts\python.exe -m studio.tools.anchor_v2_lock_lab --assemble --trim --out-name anchor_v2_11cuts_full_trim`
+      → 기대 **55.0~55.5초**(금떵이 사전 실측 55.2초), 컷 합 52.0~52.5초
+   b) `studio\.venv\Scripts\python.exe -m studio.tools.anchor_v2_lock_lab --assemble --trim --atempo 1.17 --out-name anchor_v2_11cuts_full_trim_op`
+      → 기대 **47.0~47.6초**(사전 실측 47.3초) ← **이것이 운영 리듬(정본)**
+   범위를 크게 벗어나면 값을 고치지 말고 실측값과 원인(컷 누락·필터 미적용)을 적는다.
+ B-3. 품질: 트림 후 컷별 길이가 0바이트가 아니고, b01 첫 음소·b11 마지막 음소가 잘리지 않았는지 b01/b11 트림 전후 파형 앞뒤 0.1초 RMS 로 확인(앞 0.03·뒤 0.05초 여유가 남아야 한다).
+ B-4. 드라이브 복사: `rendered\voice_design_v2_locked\` 에 `anchor_v2_11cuts_full_trim.mp3/.wav`, `anchor_v2_11cuts_full_trim_op.mp3/.wav`, `anchor_v2_11cuts_trim_report.md` 를 넣는다(기존 `anchor_v2_11cuts_full.mp3` 는 그대로 둔다). 0바이트 없음 확인.
+ B-5. 리포트 `docs\reviews\anchor_v2_11cuts_trim_report.md` — ① 결론(66.56 → 55.2 → 47.3초, 무음 몇 초 감소) ② 비교표(원본·트림·운영: 길이·무음 합·비율·LUFS) ③ 적용 필터·gap·atempo 값과 근거(운영 `shorts_02` 와 같은 값, `ECON_TTS_SPEED=1.17`) ④ 컷별 트림 전/후 길이표 ⑤ 한계(내부 문장 쉼은 손대지 않았다 — 잠근 톤 B 의 특징, 좋고 나쁨은 청취 판단) ⑥ 파일 경로.
+ B-6. `studio\.venv\Scripts\python.exe -m studio.tools.anchor_v2_lock_lab --selftest` → 전 줄 OK, `-m pytest tests\test_anchor_v2_lock_lab.py -q` 통과. 이어서 `-m pytest tests -q > work\212_pytest_B.txt 2>&1` 새 실패 0.
+ B-7. 커밋: `feat(voice): #212 11컷 무음 트림·운영 속도 재조립`(`studio/tools/anchor_v2_lock_lab.py`, `tests/test_anchor_v2_lock_lab.py`) + `docs(voice): #212 무음 트림·운영 리듬 비교 리포트`(`docs/reviews/anchor_v2_11cuts_trim_report.md`, `docs/CLAUDE_HISTORY.md`).
+
+================================================================ 블록 C — naver_blog_poster.py 집 PC 로컬 수정본 점검·커밋
+ C-1. `git status --short > work\212_status.txt 2>&1` → 내용을 결과 로그에 그대로 적고, 변경 파일을 **코드 / 임시 / 키·세션 / 로그** 로 분류한다.
+ C-2. `git diff -- naver_blog_poster.py > work\212_poster.diff 2>&1` 를 읽고 다음 두 가지가 실제로 들어 있는지 확인한다:
+   (a) **이미지 중복 삽입** — 본문에 `![](cover.jpg)` 처럼 이미 넣은 이미지가 `images[]` 의 "안 쓴 이미지 끝에 붙이기"에서 **또** 붙던 문제(6장 → 12장).
+   (b) **예약 발행 누락** — 11:00 예약이 안 걸리던 문제(업로더가 예약 시각을 받아 거는 쪽).
+   둘 다 있으면 그대로 커밋 대상. 다르면 실제로 무엇을 고쳤는지 3줄로 요약하고, 그 판단 근거(함수 이름·줄)를 적는다.
+   **자격증명·쿠키·세션 문자열·비밀번호가 diff 에 있으면 커밋하지 않고** 해당 줄만 가린 채 보고한다.
+ C-3. `studio\.venv\Scripts\python.exe tools\selftest_naver_blog.py` → FAIL 0. 이어서 `tools\selftest_naver_blog.py` 에 **중복 케이스**를 추가한다: 머리말 `images: [a.png]` 이고 본문에 `![](a.png)` 가 있으면 블록에 `a.png` 이미지가 **정확히 1번**만 나온다. 추가 후 다시 실행해 FAIL 0.
+ C-4. 커밋(파일 지정): `fix(blog): #211 이미지 중복 삽입·예약 발행 누락 수정` — `naver_blog_poster.py`, `tools/selftest_naver_blog.py` 만. 임시 파일은 커밋하지도 **삭제하지도** 않는다(필요하면 `work\` 로 복사만).
+ C-5. `git push origin main` 은 블록 D 뒤에 한 번에 한다(아래 E-2).
+
+================================================================ 블록 D — market_signal_scanner 200일선 + yfinance
+ D-1. `studio\.venv\Scripts\python.exe -c "import yfinance; print(yfinance.__version__)"` → 없으면 `studio\.venv\Scripts\python.exe -m pip install yfinance`(설치 버전·소요를 적는다). 있으면 버전만 적는다.
+ D-2. `studio\tools\market_signal_scanner.py` 의 `signals_for()` 에 두 값을 더한다:
+   - `"ma200_dist_pct": round((close / ma - 1) * 100, 2)`
+   - `"ma200_near": abs(close / ma - 1) <= 0.03`  (200일선 ±3% 근접)
+ D-3. `score()` 의 200일선 항을 **이벤트성**으로 바꾼다: `ma200_event in ("cross_up", "cross_down") or sig.get("ma200_near")` 일 때만 1점. **`above`/`below` 단독은 0점**(지금은 상시 1점이 깔린다). `signals_for` 의 `ma200_event` 값 자체는 그대로 둔다(훅·사실 초안이 쓴다).
+ D-4. `tests\test_market_signal_scanner.py` 갱신: `ma200_event:"above"` → 0점, `"below"` → 0점, `cross_up` → 1점, `ma200_near:true` → 1점, 4점 상한 유지. `-m pytest tests\test_market_signal_scanner.py -q` 통과.
+ D-5. 실조회 1회: `studio\.venv\Scripts\python.exe -m studio.tools.market_signal_scanner --out work\market_signals_latest.json`
+   - 같은 날 캐시(`work\market_signals_cache\*_20261212.json`)가 이미 있으면 실조회가 아니다 → 그 파일들을 `work\212_cache_backup\` 으로 **옮기고**(삭제 금지) 다시 실행한다.
+   - 결과에서 ① 종목별 점수 분포(수정 전엔 15종목 전부 최소 1점이었다) ② `score 3 이상` 후보 수 ③ 후보가 0이면 그 사실 그대로(억지로 min-score 를 낮추지 않는다) ④ 실패 티커가 있으면 이유(`errors`).
+ D-6. 워치독 헛경보 확인(읽기만): 드라이브 `G:\내 드라이브\shorts-queue\rendered\worker_watchdog_latest.json` 을 열어 `level`·`stall_streak`·`checked_at` 을 적는다(기대 `level: "ok"`, `stall_streak: 0`). 루트에 `claude_task_*.txt` 가 남아 있으면 **이름과 시각만** 적는다(옮기지 말 것).
+ D-7. 커밋: `fix(radar): #212 200일선을 이벤트성(돌파·이탈·근접 ±3%)으로 보완` — `studio/tools/market_signal_scanner.py`, `tests/test_market_signal_scanner.py`, 그리고 `yfinance` 를 `studio/requirements.txt` 에 추가(그 파일이 있으면).
+
+================================================================ 블록 E — 마무리
+ E-1. `studio\.venv\Scripts\python.exe -m pytest tests -q > work\212_pytest_after.txt 2>&1` → 통과·실패 수, 실패 이름 집합이 **기준선(§1-2)과 같은지** 적는다.
+ E-2. `git push origin main` → `git log -6 --oneline` 의 해시를 적는다. `git status --short` 로 wav·mp3·`work\` 가 커밋에 없는지 확인.
+ E-3. `docs\CLAUDE_HISTORY.md` 끝에 3줄(요약/근거 커밋 해시/유효·남은 위험). 이 커밋은 `docs(hist): #212 기록` 으로 push 뒤에 한 번 더.
+ E-4. 결과 로그 `G:\내 드라이브\shorts-queue\done\claude_task_212_anchor_v2_trim_cleanup_result.log` 에 §10 항목을 적는다.
+
+■ 9. 실패했을 때
+ - 설정·원본 없음: 블록 A 는 코드·테스트만 커밋하고 `available()` 이 False 인 이유를 적는다(합성 0회).
+ - 스모크 OOM·모델 로드 실패: 원문 300자 + `models_audio\Qwen__Qwen3-TTS-12Hz-1.7B-Base` 파일 목록. 코드는 커밋.
+ - 트림 결과가 기대 범위를 크게 벗어남: 값을 맞추려 필터·gap 을 임의로 바꾸지 말고 실측과 원인 후보만 적는다.
+ - 블록 C 의 diff 가 자격증명을 포함: 커밋 금지, 가린 상태로 보고.
+ - 어떤 경우에도 **부분 결과를 지어내지 않는다.**
+
+■ 10. 결과 로그에 꼭 남길 것
+ ① 커밋 SHA 4~6개 ② 신규·변경 파일 ③ 블록 A: `anchor_voice` selftest 결과·스모크 `engine`·스모크 F0 중앙·두 wav 길이 ④ 블록 B: 트림·운영 두 mp3 길이와 LUFS, 무음 합/비율, 컷 합, 기대범위 대비 ⑤ 블록 C: status 분류·diff 요약(무엇을 고쳤는지)·selftest FAIL 0·커밋한 파일 ⑥ 블록 D: yfinance 버전, 점수 분포(전/후), 후보 수, errors ⑦ 워치독 `level`·`stall_streak` ⑧ pytest 기준선·A·B·최종 실패 수와 이름 집합(새 실패 0) ⑨ 드라이브 경로와 파일 수 ⑩ 못 한 것·남은 위험 ⑪ 다음 조치 1줄.
+
+■ 11. 완료 기준 (이게 다 참이어야 끝)
+ - `studio\tools\anchor_voice.py` 가 있고 `--selftest` 통과, `stats_longform\shorts_02.py` 두 호출부가 이를 거친다. `lr._tts_batch` 는 그대로.
+ - 스모크 합성이 `engine: qwen3_tts_clone` 으로 성공(또는 실패 원문이 기록됨).
+ - `work\anchor_v2_11cuts\anchor_v2_11cuts_full_trim_op.mp3` 가 47.0~47.6초이고 드라이브 `voice_design_v2_locked\` 에 `_trim`·`_trim_op` mp3/wav 와 `anchor_v2_11cuts_trim_report.md` 가 있다. #209 `anchor_v2_11cuts_full.mp3` 는 66.5초 그대로.
+ - `naver_blog_poster.py` 수정본이 커밋되어 origin/main 에 있고 `tools\selftest_naver_blog.py` FAIL 0.
+ - `market_signal_scanner.py` 가 `above`/`below` 단독으로 점수를 주지 않고 `ma200_near` 를 쓰며, `pytest tests\test_market_signal_scanner.py -q` 통과, 실조회 1회 결과가 기록됨.
+ - 전체 `pytest tests -q` 새 실패 0, push 완료.
