@@ -33,6 +33,12 @@
 **일부러 워커를 멈출 때(`27_stop_worker.bat`)는 워치독도 끈다**(안 끄면 10분 뒤 다시 켠다).
 상태: `output/worker/status.json`·`heartbeat.json`·`queue_watchdog_state.json`·`queue_watchdog.log`·`alerts.jsonl`.
 
+## 로그온 여부 관계없이 실행
+기본 등록은 `InteractiveToken`(로그온 중에만 실행)이다. 로그오프 중에도 감시하려면 `powershell -ExecutionPolicy Bypass -File install_watchdog_task.ps1 -Mode s4u`(권한 오류가 나면 관리자 PowerShell).
+1. S4U 는 비밀번호 없이 "로그온 여부 관계없이 실행"이 되지만 네트워크 드라이브(G:)는 안 보일 수 있다(워치독은 로컬 저장소·git 만 쓰므로 문제 없음).
+2. 이때 워커 작업(`shorts-queue-worker`)도 같은 S4U 로 등록해야 재시작이 의미가 있다.
+3. 로그오프 상태에서 `schtasks /Run` 이 세션 없음(0x800710E0)으로 실패하면 워치독은 재시작 실패로 세지 않고 "로그오프 상태 — 알림만" 으로 기록한다.
+
 ## 텔레그램 설정
 `TELEGRAM_BOT_TOKEN`·`TELEGRAM_CHAT_ID` 를 환경변수 → `studio/.env` → `config/telegram.json`(`{"bot_token","chat_id"}`, 커밋 금지) 순으로 찾는다. 확인 `python -m studio.queue.notify --test`.
 
