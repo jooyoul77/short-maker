@@ -1,0 +1,3 @@
+yt-dlp
+youtube-transcript-api
+# faster-whisper·numpy 는 studio\.venv 에 이미 있음(새로 설치하지 않는다)

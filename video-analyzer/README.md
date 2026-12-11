@@ -1,0 +1,5 @@
+- 설치: `studio\.venv\Scripts\python.exe -m pip install yt-dlp youtube-transcript-api`
+- 실행: `studio\.venv\Scripts\python.exe video-analyzer\video_analyzer.py --url <URL>`
+- 결과: `video-analyzer\reports\` (실행 기록은 `video-analyzer\logs\`)
+- 엔진: auto = Gemini 무료 → Ollama `qwen3:14b`
+- 주의: 유료 API·영상 저장 금지, `work\` 는 임시
