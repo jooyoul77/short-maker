@@ -1,0 +1,11 @@
+{
+  "rc": 0,
+  "seconds": 5,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261211-100338_claude_task_999_drive_import_selftest_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json"
+  ],
+  "finished_at": "2026-12-11 10:03:44"
+}

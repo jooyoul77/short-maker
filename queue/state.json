@@ -80,29 +80,33 @@
     "qk_8e87b571abaa462c": {
       "name": "claude_task_999_drive_import_selftest.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:28572:2026-12-11T09:53:16",
-        "pid": 28572,
-        "acquired_at": "2026-12-11 10:03:36",
-        "expires_at": "2026-12-11 10:13:36",
-        "renewed_at": "2026-12-11 10:03:36"
-      },
+      "lease": null,
       "created_at": "2026-12-11 10:03:33",
-      "updated_at": "2026-12-11 10:03:36",
+      "updated_at": "2026-12-11 10:03:44",
       "pending_since": "2026-12-11 10:03:33",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 5,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261211-100338_claude_task_999_drive_import_selftest_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-11 10:03:44"
+      },
       "source": "drive-import",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-11 09:59:19"
+    "last_success_at": "2026-12-11 10:03:44"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
