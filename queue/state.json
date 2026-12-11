@@ -451,12 +451,18 @@
     "qk_41e30243e5de791e": {
       "name": "claude_task_204_anchor_tone_samples.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-11 22:55:47",
+        "expires_at": "2026-12-11 23:05:47",
+        "renewed_at": "2026-12-11 22:55:47"
+      },
       "created_at": "2026-12-11 22:55:44",
-      "updated_at": "2026-12-11 22:55:44",
+      "updated_at": "2026-12-11 22:55:47",
       "pending_since": "2026-12-11 22:55:44",
       "next_retry_at": null,
       "last_error": null,
