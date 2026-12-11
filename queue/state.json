@@ -238,29 +238,33 @@
     "qk_99aeb875509cd417": {
       "name": "claude_task_196_local_llm_guard_vram_alerts.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:12528:2026-12-11T12:04:36",
-        "pid": 12528,
-        "acquired_at": "2026-12-11 13:22:47",
-        "expires_at": "2026-12-11 13:32:47",
-        "renewed_at": "2026-12-11 13:22:47"
-      },
+      "lease": null,
       "created_at": "2026-12-11 13:22:45",
-      "updated_at": "2026-12-11 13:22:47",
+      "updated_at": "2026-12-11 13:28:46",
       "pending_since": "2026-12-11 13:22:45",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 356,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261211-132249_claude_task_196_local_llm_guard_vram_alerts_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-11 13:28:46"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-11 12:24:24"
+    "last_success_at": "2026-12-11 13:28:46"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
