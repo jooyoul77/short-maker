@@ -317,12 +317,18 @@
     "qk_91f5d3a4103724d6": {
       "name": "claude_task_199_quality_director_kpi.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-11 17:00:49",
+        "expires_at": "2026-12-11 17:10:49",
+        "renewed_at": "2026-12-11 17:00:49"
+      },
       "created_at": "2026-12-11 17:00:46",
-      "updated_at": "2026-12-11 17:00:46",
+      "updated_at": "2026-12-11 17:00:49",
       "pending_since": "2026-12-11 17:00:46",
       "next_retry_at": null,
       "last_error": null,
