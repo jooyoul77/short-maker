@@ -1,0 +1,55 @@
+[204] 참고 앵커 클립 톤 실측 + ref 프리셋 3종 10초 샘플 → 드라이브 — 앵커 보이스 (주말 P1-2)
+작성: 금떵이 2026-12-11 23:05 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main e2ae319 (#204 코드 선반영)
+작업 성격: 코드는 main 에 이미 들어갔다(e2ae319, 리눅스 검증 클론에서 pytest 13개 통과). 이 지시서는 **실행·확인·기록**만 한다. 참고 클립 분석 1회 + TTS 6문장 합성 + 드라이브 복사 + pytest. 15~25분.
+근거: 주열님 2026-12-11 "앵커톤들을수 있어?위치는?" · #185 실사 앵커 프리뷰 · #198 D anchor_voice_lab.py(프리셋 4종) · 주말 P1-2 "국내 뉴스 앵커 보이스 톤 튜닝"
+
+■ 0. 하지 말 것 (하나라도 어기면 실패)
+ - 음성 복제(fish-speech·화자 임베딩)·참고 오디오 커밋/보관 금지. `--analyze-audio` 가 임시 wav 를 스스로 지운다. 직접 내려받은 파일도 남기지 않는다(del).
+ - 유튜브·네이버 업로드, 브라우저 로그인 금지. `queue/` 폴더와 `queue/state.json` 은 워커 몫 — 읽지도 쓰지도 않는다.
+ - 운영 파이프라인 값(`ECON_TTS_SPEED=1.17`, `VOICE_INSTRUCT`, `stats_longform/*`) 변경 금지. 바뀌는 것은 lab 의 `PRESETS` 뿐이다.
+ - **수치를 지어내지 말 것.** 다운로드·분석이 실패하면 `docs/reviews/anchor_ref_tone.json` 을 손으로 만들지 않는다(코드도 실패 시 쓰지 않는다). §4 를 따른다.
+ - TTS 모델·`tts_venv` 새로 설치 금지. 모델 `models_audio\Qwen__Qwen3-TTS-12Hz-1.7B-CustomVoice`, 화자 Sohee.
+ - 드라이브는 `shorts-queue\rendered\anchor_voice_samples\` 안의 **같은 이름 파일만** 덮어쓴다. 다른 폴더·파일은 건드리지 않는다.
+ - `work/` 산출물(wav·mp3·jobs.json)은 커밋하지 않는다(`.gitignore` 에 있음). `git add -A` 금지.
+
+■ 1. 무엇이 들어갔나 (main e2ae319 — 코드를 새로 쓰지 말고 이대로 쓴다)
+ `studio/tools/anchor_voice_lab.py`
+  · `PRESETS` 7종 = 기존 4종(`anchor_default`·`anchor_news_calm`·`anchor_news_firm`·`anchor_explain`) + `ref_anchor`·`ref_anchor_calm`·`ref_anchor_crisp`.
+  · ref 3종은 `docs/reviews/anchor_ref_tone.json` 실측값에서 계산된다: gap=clamp(문장끝쉼ms/1000, 0.20, 0.34), rate=1.00(380음절/분 이상이면 1.03), calm=gap+0.03·rate 0.97, crisp=gap-0.03·rate 1.05. label 에 중앙Hz·쉼ms·음절/분이 찍힌다. JSON 이 없으면 기본값(중앙150Hz·쉼300ms·330음절/분)으로 계산하고 label 이 "기본값(분석 전)"이 된다.
+  · `--analyze-audio [URL] [--from-sec 초]`: yt-dlp 오디오 → ffmpeg 로 앞 60초 모노 16kHz wav → F0(40ms 창·10ms 홉 자기상관, 70~350Hz)·음절핵(포락선 최대)·쉼·문장끝 피치/에너지 하강 측정 → 원본·임시 wav 삭제 → `docs/reviews/anchor_ref_tone.json` 저장. 60초 분석에 0.3초 안팎.
+  · `--news-samples [--upload]`: `NEWS_SAMPLE_LINES` 2문장(약 10초)으로 ref 3종 합성 → `work\anchor_voice_lab\samples\anchor_sample_1_calm.wav|mp3`, `anchor_sample_2_ref.wav|mp3`, `anchor_sample_3_crisp.wav|mp3` → `--upload` 이면 드라이브 복사. 길이 8~12초 밖이면 `warn`.
+  · `--selftest` 7항목(프리셋 7개·ref 3종·jobs 구조·쉼 측정·입력 없는 compose·합성 피치·합성 쉼).
+ `tests/test_anchor_voice_lab.py` 13개 — 합성 wav 로 피치·쉼·하강을 보고 네트워크·TTS 없이 돈다.
+ 참고 클립: https://youtu.be/vDQw8V4QwHk — JTBC 주말 뉴스룸·한민용 앵커(주열님이 2026-12-11 보내 준 클립).
+
+■ 2. 실행 (집 PC `D:\shorts-maker`, 이 순서 고정 — 3)과 5) 사이에 다른 작업 끼우지 말 것)
+ 0) `git pull --ff-only` → `git log --oneline -3` 에 e2ae319 이상이 있는지 확인.
+ 1) `python -m studio.tools.anchor_voice_lab --selftest` → 7줄 `OK` 와 `SELFTEST 통과`.
+ 2) `python -m pytest tests/test_anchor_voice_lab.py -q` → `13 passed`.
+ 3) `python -m studio.tools.anchor_voice_lab --analyze-audio` → f0_hz·rate·pause·sentence_end 를 찍고 `저장: …anchor_ref_tone.json`.
+    실패하면 이 순서로만:
+     (a) `yt-dlp -U` (업데이트; 이미 최신이면 그대로)
+     (b) 같은 명령 재실행
+     (c) 수동 진단: `yt-dlp -f bestaudio -o work\tmp.%(ext)s --extractor-args "youtube:player_client=web_safari,tv" https://youtu.be/vDQw8V4QwHk` → 성공하면 코드는 고치지 말고 실패 원인만 보고(진단 파일은 `del`)
+     (d) 앞 60초가 인트로라 발화가 적으면(`voiced_ratio<0.15` 또는 `speech_ratio<0.15`) `--from-sec 30`, 그래도 적으면 `--from-sec 45`
+ 4) `type docs\reviews\anchor_ref_tone.json` → 아래가 **숫자**인지 눈으로 확인.
+    `f0_hz.median`(Hz) · `f0_hz.range`(Hz) · `rate.syllables_per_min_est` · `pause.sentence_end_mean_ms` · `pause.sentence_end_count` · `sentence_end.f0_drop_hz_median` · `presets.ref_anchor.gap`·`rate`
+    검증 기준: median 80~260Hz, range 10~250Hz, syllables_per_min 150~500, sentence_end_count ≥ 2, 쉼 120~1200ms. **밖이면 값을 고치지 말고** 그대로 두고 보고에 적는다. `null` 이면 3-(d)로 한 번 더.
+ 5) `python -m studio.tools.anchor_voice_lab --news-samples --upload` → 3줄 모두 `OK`, 길이 9~11초(8~12 허용), 마지막 줄 `드라이브: {...}` 가 `ok: true`.
+ 6) `dir "G:\내 드라이브\shorts-queue\rendered\anchor_voice_samples"` → `anchor_sample_1_calm`·`2_ref`·`3_crisp` 각 wav+mp3 = 6개와 크기 확인.
+ 7) `python -m pytest -q` → 전체. 이번 변경 밖의 실패가 있으면 `git stash` 하지 말고 HEAD(e2ae319)에서도 같은지 보기만 하고 고치지 않는다.
+ 8) `docs/CLAUDE_HISTORY.md` 끝에 `## #204 참고 앵커 톤 실측·ref 프리셋 3종 (2026-12-11)` 3줄 추가 — 기존 형식 그대로: ① 한 줄 요약(실측 수치·프리셋·샘플 경로) ② 근거(`e2ae319`·지시서 #204) ③ 지금도 유효한가(**lab 비교용, 운영 파이프라인 미적용**).
+ 9) 커밋: `git add docs/reviews/anchor_ref_tone.json docs/CLAUDE_HISTORY.md` → `git commit -m "docs(anchor): #204 참고 앵커 톤 실측·10초 샘플 3종"` → `git push`.
+    `git status` 로 wav·mp3·`work/` 가 안 들어갔는지 확인. (기존 큐 커밋 규칙대로 force 없이.)
+
+■ 3. 결과에 꼭 남길 것 (그대로 복사해도 되게)
+ 1) 실측: `f0_hz.median`/`p05`/`p95`/`range`/`voiced_ratio`, `syllables_per_min_est`(+`speech_ratio`), `sentence_end_mean_ms`(+`count`·`rule`), `f0_drop_hz_median`·`rms_drop_db_median`
+ 2) 프리셋 3종의 gap·rate·instruct 원문(`anchor_ref_tone.json` 의 `presets` + `work\anchor_voice_lab\samples\samples_report.json`)
+ 3) 샘플 3개: 파일명·길이(초)·`chars_per_sec`·쉼(초)·`warn` 유무
+ 4) 드라이브 복사 경로 6개
+ 5) pytest 결과(통과 수, 실패가 기존인지)
+ 6) `--from-sec` 를 썼다면 어느 값이었고 무엇이 달라졌는지
+
+■ 4. 분석이 끝내 실패하면
+ - `anchor_ref_tone.json` 을 만들지 말고 5)~9)는 그대로 진행한다. 이때 프리셋은 기본값으로 계산되고 label 에 "기본값(분석 전)"이 찍힌다. `CLAUDE_HISTORY.md` 에는 "분석 실패(원인 한 줄) — 샘플은 기본값 프리셋으로 생성"으로 적고, 커밋은 `docs/CLAUDE_HISTORY.md` 만 한다(JSON 커밋 금지).
+ - 오류 원문은 yt-dlp 메시지 300자를 그대로 남긴다.
