@@ -1,0 +1,207 @@
+[190] GitHub 단일 큐 + 상태 머신(10분 lease·idempotency·dead_letter) · 독립 워치독(60초 감시·백오프 재시작·텔레그램 3종)
+작성: 금떵이 2026-12-11 09:45 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main 9a64700 (#189 A·B·D·E 반영 뒤)
+작업 성격: 코드 추가 + 테스트 + 커밋·푸시 (+ 워치독 작업 스케줄러 등록 1회). 영상 렌더·TTS·업로드·GPU 작업은 하지 않는다(§10).
+예상 50~80분. 턴 상한 50 이므로 §2~§8 을 먼저 통째로 구현하고, 테스트는 마지막에 몰아서 돌린다(중간에 전체 pytest 반복 금지).
+
+■ 왜 하는가 (뮤즈 엔지니어링 컨설팅 1단계)
+실측 증상: 오늘 새벽 워커가 06:50 경 멈춰 #188 지시서가 07:45 에야 실행됐고, 드라이브 동기화 누락·미픽업이 간헐 발생한다.
+뮤즈 컨설팅 결론(주열님 합의):
+  ① 큐는 GitHub 단일 원본으로 통일하고 10분 임대(lease)로 중복·유실을 막는다. ② 감시는 워커 **밖** 별도 프로세스가 60초마다 본다(워커가 죽으면 자기 heartbeat 도 못 찍으므로).
+  ③ Drive 는 mp4/png 같은 큰 미디어 전달에만 쓴다. ④ 텔레그램 알림은 3종만(워커 다운 10분+ / 큐 정체 30분+ / 3회 연속 실패). 나머지는 상태 파일 기록만.
+주열님 조건: 지금 도는 작업에 영향 0. `short_13` 은 09:35 완료됐다. 진입 경로(`18_watch_drive.bat` → `shorts_worker_hidden.vbs` → `worker_loop.bat`)와
+`install_worker_task.ps1` 은 **손대지 않는다**(켜는 방식 그대로 두고 내부만 바꾼다). 렌더 파이프라인 코드는 건드리지 않는다.
+
+■ 0. 중복 실행 방지 (가장 먼저 — 이 지시서는 드라이브와 GitHub queue/orders/ 에 같은 이름으로 이중 투입됐다)
+ 0-1. 아래 중 하나라도 참이면 **중복 실행**이다. 아무것도 고치지 말고 "중복 감지: #190 이미 구현(<커밋/경로>)" 한 줄만 결과 로그에 남기고 끝낸다.
+      - `studio\queue\store.py` 가 이미 있다
+      - `git log --oneline -40` 에 `feat(queue)` 또는 `feat(watchdog)` 커밋이 있다
+      - `G:\내 드라이브\shorts-queue\done\` 또는 `G:\내 드라이브\shorts-queue\` 에 `*190*_result.log` 가 있다(내가 방금 쓴 것 포함)
+      - `queue\state.json` 이 이미 있고 `schema` 가 `queue_state_v1` 이다
+ 0-2. `git status --short` 로 미커밋 변경이 있으면 **건드리지 않는다**. 내가 만든 파일만 add 한다.
+ 0-3. `kits\`, `work\`, `output\`, `assets\`, `G:\내 드라이브\shorts-queue\orders\*.png`(short_11~13 사진)는 읽지도 고치지도 않는다.
+      `queue\orders\` 의 기존 지시서 3개(185·188·190)는 파일을 고치지 말고 §4-7 대로 `archived` 로만 등록한다.
+
+■ 1. 기준선 먼저 숫자로 남긴다
+ 1-1. `cd /d D:\shorts-maker` → `git log -1 --oneline` 이 `9a64700` 이거나 그 이후인지 확인(다르면 해시를 로그에 적고 진행).
+ 1-2. 기준선 pytest(반드시 이 파이썬): `studio\.venv\Scripts\python.exe -m pytest tests -q > work\190_pytest_before.txt 2>&1`
+      마지막 요약 줄과 **실패 테스트 이름 집합**을 결과 로그 §3 에 적는다. 기준은 `559 passed, 1 failed`(#189 결과).
+      알려진 기존 실패: `tests/test_rhythm_tts80.py::test_split_long_scenes`(변경 전부터 실패). **개수 비교 금지 — 실패 이름 집합 비교.**
+      새 실패 0 이면 통과다. 이 1건을 고치려 들지 말 것.
+ 1-3. 큐 관련 기존 테스트가 지금 초록인지 확인: `... -m pytest tests/test_worker_gitq_lock.py tests/test_direct_run.py -q`
+
+■ 2. 지금 코드 사실 (열어서 확인하고 시작. 아래는 2026-12-11 기준 main 실측)
+ `studio\worker.py` (1551줄)
+   - `find_queue():110`, `ensure_dirs():140`, `validate_order():356`, `process():703`, `stable_orders():758`, `process_direct():832`
+   - `GITQ_*:891~897`(queue/orders 이중화 미러), `git_queue_fetch():908`, `gitq_pick():975`, `run_git_queue():994`
+   - `snapshot():1115`(작업 전 `git add -A -- . :(exclude)kits` 로컬 커밋), `process_task():1291`(claude -p, 로그인 필요 시 executed=False 로 대기)
+   - `check_restart():274` + `RESTART_EXIT=2:258` + `output\worker\restart.flag` → 워커가 유휴에서 종료코드 2 로 끝나면 `worker_loop.bat` 이 15초 뒤 새 코드로 다시 띄운다
+   - `acquire_lock():1373`(output\worker\worker.lock), `HEAVY_LOCK:75`(모든 실행 경로 직렬화), `main():1393`
+   - `Progress`(studio\progress.py): `progress.json` = task·percent·stage·status·started_at·updated_at, 드라이브 `rendered\` 와 `output\worker\` 에 쓴다
+ 진입 체인: `18_watch_drive.bat` → `shorts_worker_hidden.vbs` → `worker_loop.bat`(무한 루프, `python -m studio.worker --bridge`, 종료코드 3=중복 실행이면 끝)
+ 작업 스케줄러: `install_worker_task.ps1` 이 `shorts-queue-worker`(AtLogOn·Interactive·hidden·시간제한 없음) 등록, 시작 시 1회 실행
+ 기존 감시: `scripts\worker_watchdog.py` + `register_watchdog.bat`(`ShortsWorkerWatchdog`, 10분마다, 알림만·자동 재시작 없음, `--selftest` 있음)
+ 드라이브 큐: 루트 `G:\내 드라이브\shorts-queue` = 주문서 `orders\`, 진행 `processing\`, 결과 `rendered\`, 실패 `failed\`, 완료 로그 `done\`
+   - 워커는 `claude_task_*.txt` 를 **큐 루트**에서, 주문 JSON 은 **orders\** 에서 집는다(지시서를 orders\ 에 넣으면 안 집힌다)
+   - `queue\orders\README.md` 는 "드라이브 막혔을 때 대체" 설명 → §4-9 에서 새 구조로 다시 쓴다
+ .gitignore: `output/` 은 커밋 안 됨 → heartbeat·status·lease 같은 런타임 파일은 `output\worker\` 에만 두고, **커밋되는 것은 `queue\` 아래 상태·페이로드뿐**이다.
+
+■ 3. 새 파일 지도
+ 신규(라이브러리)
+   `studio\queue\__init__.py`
+   `studio\queue\model.py`      상태 상수·`QueueItem`·`idempotency_key()`·lease 계산
+   `studio\queue\store.py`      `GitQueueStore`: `poll/claim/complete/fail/recover/import_drive/summary` + git 동기화
+   `studio\queue\heartbeat.py`  `write_heartbeat()/read_heartbeat()/is_alive()` (원자적 쓰기)
+   `studio\queue\status.py`     `build_status()` — queue/store/heartbeat 를 모아 status.json
+   `studio\queue\notify.py`     텔레그램 `send(kind, text)` + `--test`
+   `studio\queue\watchdog.py`   독립 워치독 `--once / --loop / --selftest / --reset`
+ 신규(큐 데이터, 커밋 대상)
+   `queue\state.json`, `queue\orders\`, `queue\processing\`, `queue\done\`, `queue\dead_letter\`, `queue\README.md`(§4-9)
+ 신규(실행·등록)
+   `watchdog.py`(루트, 3줄: `from studio.queue.watchdog import main; raise SystemExit(main())`)
+   `install_watchdog_task.ps1`, `80_install_watchdog_task.bat`, `81_uninstall_watchdog_task.bat`
+ 신규(테스트)
+   `tests\test_queue_store.py`, `tests\test_queue_watchdog.py`, `tests\test_queue_heartbeat.py`
+ 수정
+   `studio\worker.py`(플래그·루프·heartbeat 연결만), `queue\orders\README.md`, `.gitignore`(config/telegram.json), `docs\CLAUDE_HISTORY.md`(항목 1개)
+
+■ 4. 상태 머신 계약 (반드시 이대로)
+ 4-1. 상태 = 폴더. 폴더가 진실이고 `queue\state.json` 은 메타(시도·lease·시각)를 담는다. 둘이 어긋나면 **폴더를 진실로** 삼아 state.json 을 보정하고 로그를 남긴다.
+      | 상태 | 파일 위치 | 의미 |
+      | pending | `queue\orders\<name>` | 집기 기다림 |
+      | processing | `queue\processing\<name>` | 워커가 lease 보유 |
+      | done | `queue\done\<name>` + `queue\done\<name>.result.json` | 완료 |
+      | failed | `queue\orders\<name>` 로 돌아감(state="failed") | 시도 실패, 재시도 대기(attempts<3) |
+      | dead_letter | `queue\dead_letter\<name>` + `<name>.error.json` | 3회 실패 격리 |
+      전이: pending --claim--> processing --성공--> done / --실패(attempts<3)--> failed→pending / --실패(attempts>=3)--> dead_letter
+            processing --lease 만료 + 소유자 사망--> pending(attempts 유지, lease_recoveries+1)
+            processing --lease 만료 + 소유자 생존--> processing 유지(긴 렌더 보호. 절대 뺏지 않는다)
+ 4-2. `queue\state.json` 스키마
+      {"schema":"queue_state_v1","cutover_at":"YYYY-MM-DD HH:MM:SS","items":{
+         "qk_<16hex>":{"name":"claude_task_191_x.txt","kind":"task|order|direct","state":"pending|processing|done|failed|dead_letter|archived",
+           "attempts":0,"lease_recoveries":0,
+           "lease":{"owner":"<worker_id>","pid":1234,"acquired_at":"...","expires_at":"...","renewed_at":"..."}|null,
+           "created_at":"...","updated_at":"...","next_retry_at":"...|null","last_error":"...|null",
+           "result":{"rc":0,"seconds":123,"log":"...","finished_at":"..."}|null,
+           "source":"github|drive-import","archived_at":"...|null"}},
+       "counters":{"consecutive_failures":0,"last_success_at":"...|null"},
+       "archive":["claude_task_185_anchor_loop_preview.txt","claude_task_188_cpi_crash_kireumgab.txt","claude_task_190_single_queue_watchdog.txt"]}
+      시각은 전부 로컬 `"%Y-%m-%d %H:%M:%S"` 문자열. 쓰기는 tmp→`os.replace` 원자적. UTF-8(BOM 없이).
+ 4-3. idempotency_key = `"qk_" + sha1(kind + "\n" + payload_bytes).hexdigest()[:16]`.
+      같은 키가 pending/processing/done/dead_letter/archived 에 이미 있으면 새 항목을 만들지 않고 폴 기록에 `duplicate <key> <name>` 만 남긴다.
+      **이름이 달라도 내용이 같으면 같은 키** — 드라이브·GitHub 이중 투입이 한 번만 실행되는 이유다. 내용이 바뀌면 새 키(새 작업)다.
+ 4-4. lease = 10분. `claim()` 이 `processing` 으로 옮기고 lease 를 쓴다. 소유 워커는 작업 중 60초마다 `renew()`.
+      `recover()`(워커 시작 시 + 매 폴 60초에 한 번): lease 만료 항목에 대해 **소유자 사망 증거**가 있을 때만 pending 복구.
+      사망 증거 = heartbeat 파일 없음 / heartbeat 의 worker_id 불일치+마지막 beat 10분 초과 / lease.pid 프로세스 없음(tasklist).
+      lease_recoveries 가 5 를 넘으면 dead_letter 로 보낸다(무한 재시작 방지).
+ 4-5. 실패 처리: 작업 실패 시 attempts+1. attempts<3 → state="failed", `next_retry_at` = now+60초(2회차는 +180초), 파일은 orders 로.
+      attempts>=3 → dead_letter 이동 + `<name>.error.json`(실패 사유·마지막 로그 tail 120줄) + `counters.consecutive_failures += 1` + 알림 ③ 즉시.
+      **클로드 로그인 필요(process_task 가 executed=False 로 돌려준 경우)는 실패가 아니다** → pending 유지, attempts 증가 없음(기존 동작 유지).
+ 4-6. 성공: done 이동 + `<name>.result.json`(rc·seconds·log 경로·출력 파일 목록·finished_at) + `counters.consecutive_failures=0` + last_success_at 갱신.
+ 4-7. 컷오버 시드: `state.json` 을 만들 때 지금 `queue\orders\` 에 있는 185·188·190 세 지시서와 README 를 **state="archived"** 로 넣는다(재실행 금지).
+      앞으로 state 에 없는 페이로드가 나타나면 = 새 작업이므로 pending 으로 등록한다.
+ 4-8. git 동기화: 모든 전이는 `queue\` 만 `git add` → `git commit -m "[queue] <state> <key> <name>"` → `git push origin main`.
+      push 실패 시 `git pull --rebase --autostash origin main` 후 최대 3회 재시도, **force 금지**. 끝내 실패하면 로컬 커밋만 남기고 status 에 기록하고 큐는 계속 돈다.
+      git 호출은 store 모듈 전역 `threading.Lock` 으로 직렬화(클로드 task 의 커밋·푸시와 겹치면 rebase 로 흡수).
+ 4-9. `queue\README.md` 다시 쓰기: 상태·폴더·state.json 스키마·새 작업 넣는 법(파일 추가 후 push 만 하면 된다)·lease 규칙·워치독 3종 알림·텔레그램 설정·드라이브는 미디어 전달 전용(주문서는 호환 import 로만 들어온다).
+
+■ 5. 워커 통합 (`studio\worker.py` 최소 수정 — 함수 시그니처와 렌더 동작은 그대로)
+ 5-1. 새 인자: `--git-store`(기본 **ON**), `--no-git-store`(예전 이중 감시 동작 그대로), `--store-dry-run`(실행 없이 pending/claim 예정·아카이브 목록만 출력).
+      업그레이드 순간 이미 렌더 중인 주문은 지금 프로세스가 끝까지 처리하고, 새 코드는 재기동 뒤부터 적용된다(작업을 끊지 않는다).
+ 5-2. 루프: `store.poll()` → pending(재시도 시각 지난 것 포함) → `claim()` → 페이로드를 `output\worker\gitq\orders\<name>` 에 쓰고
+      **기존 `process()` / `process_task()` / `process_direct()` 를 그대로 호출** → 반환값으로 `complete()`/`fail()`. HEAVY_LOCK 은 지금처럼 바깥에서 잡는다.
+ 5-3. heartbeat(`output\worker\heartbeat.json`, 30초 간격 + 작업 시작/끝):
+      {"schema":"queue_heartbeat_v1","worker_id":"<hostname>:<pid>:<started_iso>","pid":1234,"started_at":"...","last_beat":"...",
+       "last_success":"...","current":{"kind":"task","name":"claude_task_191_x.txt","started_at":"..."}|null,
+       "queue":{"pending":0,"processing":1},"consecutive_failures":0}
+      **last_beat 는 작업이 없어도 매 틱 갱신**(노는 워커를 죽었다고 오판하지 않게), last_success 는 성공 직후에만. 원자적 쓰기.
+      드라이브가 살아 있으면 `rendered\heartbeat.json` 에 best-effort 복사(없으면 조용히 넘어감).
+ 5-4. 드라이브 호환 = **읽기 전용 import** (08:30 매일 쇼츠 주문서·새벽 재투입 지시서가 계속 돌아야 한다):
+      매 폴 ① `orders\*.json`(direct_run_* 포함) ② 큐 루트 `claude_task_*.txt` 를 훑어 아직 안 가져온 것만 store 로 import(source="drive-import", state=pending).
+      가져온 목록은 `output\worker\legacy_import.json`(이름+sig)에 남겨 두 번 가져오지 않는다. **드라이브 파일은 옮기지도 지우지도 않는다.**
+      컷오버 이전 파일(수정시각 < cutover_at)은 "가져오지 않음"으로만 기록해 영원히 실행하지 않는다(`claude_task_v4.txt`·`v5.txt` 같은 옛 파일 보호).
+      드라이브에서 직접 실행하던 경로(drive orders/root task 실행)는 끈다(이중 실행 방지). `--no-git-store` 면 예전 그대로 동작.
+ 5-5. 결과물: 렌더 결과(mp4·png)는 지금처럼 드라이브 `rendered\` 로 복사한다(큐에 커밋 금지). progress.json 기록도 그대로 둔다.
+
+■ 6. 독립 워치독 (`studio\queue\watchdog.py`)
+ 6-1. 실행: `python -m studio.queue.watchdog --once` (작업 스케줄러가 60초마다 호출). `--loop` 는 60초 간격 자체 루프(선택). 루트 `watchdog.py` 는 같은 main 진입점.
+ 6-2. 판정(시계·프로세스 확인은 주입 가능하게 만들어 테스트한다):
+      alive  = heartbeat 존재 && (now-last_beat) < 600초 && (그 pid 생존 || (now-last_beat) < 120초)
+      down   = not alive  → 알림 ①
+      stall  = pending>0 && oldest_pending_min >= 30 && processing==0 && alive → 알림 ②
+      failed3 = 방금 dead_letter 로 간 항목이 있거나 counters.consecutive_failures>=3 → 알림 ③
+      그 외(재시작 성공·복구·정상)는 status.json/로그만, **텔레그램 금지**.
+ 6-3. 재시작(다운일 때만): 알림 ① → 살아 있는 좀비 정리(`taskkill /PID <heartbeat pid> /T /F`, 없으면 `27_stop_worker.bat`) → 20초 대기 →
+      `schtasks /Run /TN shorts-queue-worker` → 실패하면 `start "" wscript.exe //B //Nologo shorts_worker_hidden.vbs` → 90초 안에 heartbeat 신선/pid 생존 확인.
+      백오프: 시도 간격 1분 → 2분 → 5분(다음 시도 시각을 `output\worker\watchdog_state.json` 에 기록).
+      **3회 연속 실패 → suspended=true, 알림 ①("자동 재시작 3회 실패 — 중단, 수동 확인 필요")**, 그 뒤 자동 재시작 안 함.
+      heartbeat 가 다시 신선해지면 자동 해제 + 카운터 0.
+      로그오프 등 "세션 없음" 응답(schtasks 오류)은 재시작 실패로 세지 않고 "로그오프 상태 — 알림만" 으로 기록.
+ 6-4. 1분 스케줄러가 겹쳐도 안전하게: `output\worker\watchdog.lock` 단일 인스턴스(이미 돌고 있으면 조용히 종료). 예외는 전부 잡아 로그만 남기고 종료코드 0(스케줄러 오류 누적 방지).
+ 6-5. 알림 재전송: 같은 종류는 60분에 1회. `--reset` 은 suspended·백오프 카운터 초기화.
+ 6-6. `--selftest`: 시계·프로세스·notify 를 가짜로 넣어 아래 시나리오를 출력하고 통과/실패를 돌려준다(기존 `scripts\worker_watchdog.py --selftest` 스타일):
+      신선=ok / 11분 정지=down+알림① / pid 죽음=down / 백오프 1·2·5 / 3회 실패=suspended+알림① / pending 31분=알림② / healthy-but-slow=알림 없음.
+
+■ 7. 상태 파일 (`output\worker\`, 커밋 안 함, 드라이브 `rendered\` 에 best-effort 미러)
+ 7-1. `status.json`: {"schema":"queue_status_v1","updated_at":"...","worker":{...heartbeat 요약...},
+      "queue":{"pending":n,"processing":n,"failed":n,"done_today":n,"dead_letter":n,"oldest_pending_min":n},
+      "watchdog":{"level":"ok|down|stall|suspended","restarts":n,"next_attempt_at":"...","suspended":false,"last_alert":{"worker_down":"...","queue_stall":null,"dead_letter":null}},
+      "alerts":[최근 20건 {"at","kind","text"}]}
+ 7-2. `watchdog_state.json`: {"attempts":n,"next_attempt_at":"...","suspended":false,"last_alert":{...},"last_recovery":"...","last_run":"..."}
+ 7-3. `alerts.jsonl`(선택): 한 줄 1건 append. 텔레그램 토큰·chat_id 는 절대 쓰지 않는다.
+
+■ 8. 텔레그램 (3종만)
+ 8-1. `studio\queue\notify.py` `send(kind, text)`: 토큰·chat_id 는 env `TELEGRAM_BOT_TOKEN`·`TELEGRAM_CHAT_ID` → `studio\.env` 의 같은 키 → `config\telegram.json`({"bot_token","chat_id"}) 순으로 찾는다.
+      없으면 보내지 않고 "텔레그램 미설정 — 알림은 status.json 에만 기록" 을 1회만 로그(매번 반복 금지). 값은 출력·로그·커밋에 절대 남기지 않는다(있으면 `***` 로 마스킹).
+      `config/telegram.json` 을 `.gitignore` 에 추가.
+ 8-2. `python -m studio.queue.notify --test`: 설정 여부(키 이름만)와 전송 결과(ok/fail, HTTP 코드) 출력. 미설정이면 "미설정" 만.
+ 8-3. 본문: `[shorts-maker] <제목>\n<내용 3~5줄>\n<시각>` — 4096자 제한, 초과 시 자른다. 요청은 urllib(외부 라이브러리 추가 금지), 타임아웃 10초, 실패는 조용히 로그.
+
+■ 9. 테스트 (이 이름 그대로. 실제 git·네트워크·프로세스·스케줄러를 부르면 안 된다 — runner/clock/alive 주입, tmp_path 사용)
+ tests\test_queue_store.py
+   test_new_payload_becomes_pending / test_seeded_legacy_is_archived_not_run
+   test_claim_moves_to_processing_with_10min_lease / test_concurrent_claim_single_winner
+   test_complete_moves_to_done_and_writes_result
+   test_fail_retries_then_dead_letter_after_three_attempts
+   test_lease_expired_recovers_only_when_owner_dead(소유자 생존 시 유지도 함께)
+   test_idempotency_blocks_same_payload_different_name
+   test_import_drive_orders_twice_imports_once / test_import_skips_files_older_than_cutover
+   test_git_push_failure_keeps_local_state_and_logs
+   test_reconcile_folder_wins_over_state_file
+ tests\test_queue_watchdog.py
+   test_fresh_heartbeat_is_ok / test_stale_11min_triggers_down_alert / test_dead_pid_triggers_down
+   test_backoff_sequence_1_2_5 / test_three_failed_restarts_suspend_and_alert
+   test_queue_stall_31min_alerts_and_does_not_repeat_within_60min
+   test_only_three_kinds_send_telegram(정상·재시작성공·복구는 전송 0회) / test_recovery_resets_backoff_and_suspend
+ tests\test_queue_heartbeat.py
+   test_heartbeat_updates_last_beat_every_tick_but_last_success_only_on_success / test_heartbeat_atomic_write_no_partial_json
+ 기존 `tests\test_worker_gitq_lock.py`·`tests\test_direct_run.py` 는 계속 초록이어야 한다(예전 경로 보존).
+
+■ 10. 하지 말 것
+ - 렌더·GPU·ComfyUI·TTS·STT·업로드 실행 금지. `kits\`·`work\`·`assets\`·`output\`·드라이브 orders 파일 수정 금지.
+ - `18_watch_drive.bat`·`shorts_worker_hidden.vbs`·`worker_loop.bat`·`install_worker_task.ps1`·`24_restart_worker.bat`·`scripts\worker_watchdog.py` 를 지우거나 고치지 않는다(기존 감시는 1주일 병행 후 주열님이 끈다).
+ - `main` force push 금지, `queue\orders\` 기존 지시서 삭제 금지, 비밀값 출력 금지, 외부 라이브러리 추가 금지(python 표준 라이브러리 + 기존 의존성만).
+
+■ 11. 검증 (전부 실제로 돌리고 출력 요약을 결과 로그에 붙인다)
+ 11-1. 신규 3개 파일: `studio\.venv\Scripts\python.exe -m pytest tests/test_queue_store.py tests/test_queue_watchdog.py tests/test_queue_heartbeat.py -q`
+ 11-2. 전체: `... -m pytest tests -q > work\190_pytest_after.txt 2>&1` — before/after 실패 **이름** 비교, 신규 실패 0
+ 11-3. `... -m studio.queue.watchdog --selftest` → 통과
+ 11-4. `... -m studio.worker --store-dry-run --once` → pending/claim 예정·archived 목록만 출력(실행 없음)임을 확인
+ 11-5. `... -m studio.queue.store --summary`(또는 --doctor): pending/processing/done/dead_letter 수와 oldest pending 분 출력
+ 11-6. 작업 스케줄러 등록(1회): `80_install_watchdog_task.bat`(또는 `powershell -File install_watchdog_task.ps1`) → `schtasks /Query /TN "shorts-queue-watchdog" /FO LIST` 로 등록 확인.
+      관리자 권한이 없어 실패하면 그 사실과 정확한 오류를 로그에 적고 §12 로 넘어간다(등록 스크립트는 남겨 둔다).
+ 11-7. 등록 뒤 `python -m studio.queue.watchdog --once` 1회 실행 → `output\worker\status.json`·`watchdog_state.json`·로그 확인(텔레그램 미설정이면 그 로그).
+
+■ 12. 커밋·푸시·재기동
+ 12-1. 커밋 2개 권장: `feat(queue): GitHub 단일 큐 상태머신·10분 lease·idempotency·dead_letter (#190 A)` / `feat(watchdog): 독립 워치독 60초 감시·백오프 재시작·텔레그램 3종 (#190 B)` + `docs(history): #190 항목`. `queue\` 상태 파일·README·등록 스크립트·테스트를 모두 포함.
+ 12-2. `git push origin main` (force 금지). push 뒤 `git log -2 --oneline` 해시를 결과 로그에 적는다.
+ 12-3. 재기동: `echo .> output\worker\restart.flag` — 실행 중인 워커가 **유휴가 되는 순간** 스스로 종료코드 2 로 끝나고 `worker_loop.bat` 이 새 코드로 다시 띄운다. 지금 렌더 중인 작업을 죽이지 말 것.
+ 12-4. 결과 로그(드라이브 `shorts-queue\done\` 규칙 그대로, 저장소 안에 shorts-queue 폴더를 만들지 말 것): ① 커밋 SHA 2개 ② 신규·변경 파일 목록
+      ③ pytest before/after(통과·실패 수와 실패 이름) ④ selftest·dry-run·summary 출력 요약 ⑤ 워치독 등록 결과(schtasks 출력) ⑥ 텔레그램 설정 상태
+      ⑦ 못 한 것 ⑧ 남은 위험 ⑨ 다음 단계(2단계 로컬 LLM 가드) 제안 1줄.
+
+■ 13. 완료 기준 (이게 다 참이어야 끝)
+ - 신규 3개 테스트 파일 전부 통과, 전체 pytest 신규 실패 0, 기존 실패 1건만 유지
+ - `queue\state.json` 에 185·188·190 이 archived 로 있고, pending 인 항목이 없다(내가 방금 실행된 190 은 archived)
+ - 워커가 `--git-store` 기본으로 켜져 있고 `--no-git-store` 로 예전 동작이 그대로 재현된다
+ - 워치독이 별도 프로세스로 등록돼 60초마다 돌고, 다운 10분+/정체 30분+/3회 실패일 때만 텔레그램을 시도한다(미설정이면 status.json 만)
+ - 커밋 2개가 origin/main 에 올라가 있고 restart.flag 로 워커가 새 코드로 재기동된다
