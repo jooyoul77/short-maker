@@ -505,12 +505,18 @@
     "qk_329d1b554af9811a": {
       "name": "claude_task_206_voice_design_anchor.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-11 23:42:35",
+        "expires_at": "2026-12-11 23:52:35",
+        "renewed_at": "2026-12-11 23:42:35"
+      },
       "created_at": "2026-12-11 23:42:33",
-      "updated_at": "2026-12-11 23:42:33",
+      "updated_at": "2026-12-11 23:42:35",
       "pending_since": "2026-12-11 23:42:33",
       "next_retry_at": null,
       "last_error": null,
