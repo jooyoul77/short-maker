@@ -79,6 +79,10 @@ DRIVE_SUBDIR = ("rendered", "voice_design_v2_locked")
 F0_TOL_HZ = 25.0
 F0_STDEV_MAX_HZ = 12.0
 GAP_SEC = 0.35                                 # 컷 사이 무음(이어붙일 때)
+TRIM_GAP_SEC = 0.30                            # 트림 모드 기본 gap (#212, 운영 shorts_02 는 0.28)
+# 운영(`shorts_02.assemble`)과 같은 앞뒤 무음 제거 필터
+TRIM_FILTER = ("silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.03,areverse,"
+               "silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.05,areverse")
 LUFS_TARGET = -20.0
 PEAK_TP = -1.5
 
@@ -488,12 +492,38 @@ def _ff(args: list[str], timeout: int = 600) -> subprocess.CompletedProcess:
                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
 
 
-def assemble(work=None) -> dict:
-    """통과 컷을 순서대로 0.35초 무음으로 이어 붙이고 -20 LUFS mp3 로 만든다."""
+def silence_stats(path, noise_db: float = -45.0, min_sec: float = 0.15) -> dict:
+    """ffmpeg silencedetect — 길이 min_sec 이상인 무음 구간의 합과 전체 대비 비율."""
+    try:
+        total = float(vd.probe(path).get("seconds") or 0)
+        p = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-af",
+                            f"silencedetect=noise={noise_db}dB:d={min_sec}", "-f", "null", "-"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+        durs = [float(x) for x in re.findall(r"silence_duration:\s*([\d.]+)", p.stderr or "")]
+        tot = round(sum(durs), 2)
+        return {"silence_sec": tot, "silence_ratio": round(tot / total, 4) if total else None, "segments": len(durs)}
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return {"silence_sec": None, "silence_ratio": None, "segments": None}
+
+
+def assemble(work=None, trim: bool = False, gap: float | None = None, atempo: float | None = None,
+             out_name: str | None = None) -> dict:
+    """통과 컷을 순서대로 무음(기본 0.35초)으로 이어 붙이고 -20 LUFS mp3 로 만든다.
+
+    trim=True(#212): 컷마다 앞뒤 무음을 운영과 같은 필터로 자르고(gap 기본 0.30), atempo 가 있으면 컷마다 배속.
+    트림 모드는 기존 `anchor_v2_11cuts_full` 이름을 덮어쓰지 않도록 out_name 이 필수다.
+    """
     work = Path(work or DEFAULT_WORK)
     man_path = work / "cut_manifest.json"
-    out: dict = {"ok": False, "wav": str(work / "anchor_v2_11cuts_full.wav"),
-                 "mp3": str(work / "anchor_v2_11cuts_full.mp3"), "cuts": 0, "seconds": None, "lufs": None}
+    name = out_name or "anchor_v2_11cuts_full"
+    if trim and name == "anchor_v2_11cuts_full":
+        return {"ok": False, "error": "트림 모드는 --out-name 이 필요하다(기존 anchor_v2_11cuts_full 보존)"}
+    if atempo and not trim:
+        return {"ok": False, "error": "--atempo 는 --trim 모드에서만 쓴다"}
+    gap_sec = float(gap if gap is not None else (TRIM_GAP_SEC if trim else GAP_SEC))
+    out: dict = {"ok": False, "wav": str(work / f"{name}.wav"),
+                 "mp3": str(work / f"{name}.mp3"), "cuts": 0, "seconds": None, "lufs": None,
+                 "trim": trim, "gap": gap_sec, "atempo": atempo if trim else None, "cut_rows": []}
     try:
         man = json.loads(MANIFEST_PATH.read_text(encoding="utf-8")) if MANIFEST_PATH.is_file() else \
             json.loads(man_path.read_text(encoding="utf-8"))
@@ -510,14 +540,19 @@ def assemble(work=None) -> dict:
         norm = []
         for c in files:                        # 포맷 통일(24k·mono·s16) — 컷마다 sr 이 달라도 이어붙는다
             p = tmp / f"{c['id']}.wav"
-            r = _ff(["-i", c["wav"], "-vn", "-ac", "1", "-ar", "24000", "-sample_fmt", "s16", str(p)])
+            af = []
+            if trim:
+                af = ["-af", TRIM_FILTER + (f",atempo={float(atempo):.2f}" if atempo else "")]
+            r = _ff(["-i", c["wav"], "-vn", *af, "-ac", "1", "-ar", "24000", "-sample_fmt", "s16", str(p)])
             if r.returncode == 0 and p.is_file():
                 norm.append(p)
+                out["cut_rows"].append({"id": c["id"], "before": vd.probe(c["wav"]).get("seconds"),
+                                        "after": vd.probe(p).get("seconds")})
         if not norm:
             out["error"] = "컷 포맷 변환 실패"
             return out
         sil = tmp / "gap.wav"
-        _ff(["-f", "lavfi", "-i", f"anullsrc=r=24000:cl=mono", "-t", str(GAP_SEC), "-c:a", "pcm_s16le", str(sil)])
+        _ff(["-f", "lavfi", "-i", f"anullsrc=r=24000:cl=mono", "-t", str(gap_sec), "-c:a", "pcm_s16le", str(sil)])
         seq: list[Path] = []
         for i, p in enumerate(norm):
             if i and sil.is_file():
@@ -532,6 +567,8 @@ def assemble(work=None) -> dict:
             return out
         out["cuts"] = len(norm)
         out["seconds"] = vd.probe(full).get("seconds")
+        out["cuts_sum_sec"] = round(sum(r["after"] or 0 for r in out["cut_rows"]), 2)
+        out.update({"wav_" + k: v for k, v in silence_stats(full).items()})
         meas = _loudnorm_measure(full)
         out["lufs_in"], out["peak_in"] = meas.get("I"), meas.get("TP")
         mp3 = Path(out["mp3"])
@@ -734,6 +771,44 @@ def _tone_wav(path: Path, freq: float = 200.0, sec: float = 1.0, sr: int = 24000
     return path
 
 
+def _trim_selftest(tmp: Path) -> dict:
+    """가짜 3컷(앞 0.5초·뒤 1.0초 무음 패딩 + 톤 1초)으로 트림·gap·파일명 분기를 본다."""
+    global MANIFEST_PATH
+    res: dict = {}
+    cuts = []
+    for i in range(1, 4):
+        p = tmp / "trimsrc" / f"c{i}.wav"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        sr = 24000
+        import math as _m
+        tone = array("h", (int(6000 * _m.sin(2 * _m.pi * 200 * k / sr)) for k in range(sr)))
+        pad_a, pad_b = array("h", [0] * (sr // 2)), array("h", [0] * sr)
+        with wave.open(str(p), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(sr)
+            w.writeframes((pad_a + tone + pad_b).tobytes())
+        cuts.append({"id": f"b{i:02d}", "locked": True, "wav": str(p)})
+    man = tmp / "trim_manifest.json"
+    man.write_text(json.dumps({"cuts": cuts}), encoding="utf-8")
+    old = MANIFEST_PATH
+    MANIFEST_PATH = man
+    try:
+        work = tmp / "trimwork"
+        r = assemble(work, trim=True, gap=0.30, out_name="t_trim")
+        raw = assemble(work, trim=False, out_name="t_raw")
+        guard = assemble(work, trim=True)
+        res["트림 앞뒤 패딩 제거"] = bool(r.get("ok")) and all(0.95 <= x["after"] <= 1.2 for x in r["cut_rows"])             and all(x["before"] >= 2.4 for x in r["cut_rows"])
+        res["트림 gap 0.30 적용"] = bool(r.get("ok")) and abs(r["seconds"] - (r["cuts_sum_sec"] + 0.60)) < 0.08
+        res["무트림은 gap 0.35·원본 길이"] = bool(raw.get("ok")) and abs(raw["seconds"] - (3 * 2.5 + 0.70)) < 0.08
+        res["파일명 분기"] = (Path(r["wav"]).name == "t_trim.wav" and Path(raw["wav"]).name == "t_raw.wav"
+                              and Path(r["wav"]).is_file())
+        res["트림은 out-name 없으면 거부"] = guard.get("ok") is False and "out-name" in (guard.get("error") or "")
+    finally:
+        MANIFEST_PATH = old
+    return res
+
+
 def selftest() -> bool:
     from studio.tools.anchor_tone_v2_lab import measure_voice  # 실측기 존재 확인
     res: dict = {}
@@ -768,6 +843,7 @@ def selftest() -> bool:
                                  and f["delta_vs_anchor"]["b01"] == 2.5)
         rows2 = [{"id": f"b{i:02d}", "f0_median": 200.0 + (i % 3)} for i in range(1, 12)]
         res["F0 일관이면 ok"] = f0_consistency(rows2, 197.5)["ok"] is True
+        res.update(_trim_selftest(tmp))
         res["manifest 스키마"] = MANIFEST_SCHEMA.startswith("anchor_v2") and report_md({}).startswith("# anchor_v2")
     for k, v in res.items():
         print(f"  {'OK' if v else 'NG'} {k}")
@@ -785,6 +861,10 @@ def main(argv=None) -> int:
     ap.add_argument("--no-download", action="store_true")
     ap.add_argument("--synth", action="store_true", help="11컷 복제 합성 + F0 + STT 게이트")
     ap.add_argument("--assemble", action="store_true", help="11컷 -20 LUFS 통합 미리듣기")
+    ap.add_argument("--trim", action="store_true", help="(--assemble) 컷마다 앞뒤 무음을 운영과 같은 필터로 자른다")
+    ap.add_argument("--gap", type=float, default=None, help="(--assemble) 컷 사이 무음 초(트림 기본 0.30, 무트림 0.35)")
+    ap.add_argument("--atempo", type=float, default=None, help="(--assemble --trim) 트림 뒤 배속, 예 1.17")
+    ap.add_argument("--out-name", default=None, help="(--assemble) work 아래 저장 이름(확장자 없이)")
     ap.add_argument("--publish", action="store_true", help="이미 만든 컷·통합 파일·리포트를 드라이브로 복사")
     ap.add_argument("--all", action="store_true", help="lock → synth → assemble → 리포트")
     ap.add_argument("--upload", action="store_true", help="드라이브 voice_design_v2_locked 로 복사")
@@ -823,9 +903,9 @@ def main(argv=None) -> int:
                   f"F0 {r.get('f0_median')}Hz CER {(r.get('gate') or {}).get('cer')} heard={r.get('heard')}")
         rc |= 0 if rep.get("ok") else 1
     if a.assemble:
-        asm = assemble(a.work)
+        asm = assemble(a.work, trim=a.trim, gap=a.gap, atempo=a.atempo, out_name=a.out_name)
         print(json.dumps(asm, ensure_ascii=False, indent=1))
-        if asm.get("ok") and REPORT_PATH.is_file():
+        if asm.get("ok") and not a.trim and REPORT_PATH.is_file():   # 트림 모드는 #209 리포트를 건드리지 않는다
             try:
                 rep = json.loads((Path(a.work or DEFAULT_WORK) / "result.json").read_text(encoding="utf-8"))
             except (OSError, ValueError):
