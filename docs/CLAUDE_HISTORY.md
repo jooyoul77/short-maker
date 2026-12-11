@@ -186,3 +186,9 @@
 - ① 요약: 소수 자릿수 잘림(`105.76`↔`105.7`)은 오탐으로 보지 않음(`voice_metrics.numbers_match`), 게이트 발음 판정을 선검증과 같은 자모 CER 0.18·unknown 규칙으로, `video_precheck.py` + `video_manifest.json` 컷 잠금(`docs/video-precheck.md`).
 - ② 근거 커밋: `fix(gate)`·`refactor(gate)`·`feat(video)` (#197 A·B·C).
 - ③ 유효: 유효. `_canon` 은 소수점을 지우므로 소수 판정은 원문 숫자로 한다.
+
+## #198 이슈 쇼츠 영상 선검증·다음 편 예고·앵커 옵션·보이스 랩 (2026-12-11)
+
+- ① 요약: `stats_longform` 렌더 뒤 `video_precheck` 자동 실행(`mode: spec`), `next_teaser`(마지막 3초), 이슈 쇼츠 `anchor: none|opening|pip`, `studio/tools/anchor_voice_lab.py`.
+- ② 근거 커밋: `feat(shorts)` (#198 A·B·C)·`feat(voice)` (#198 D).
+- ③ 유효: 유효. `shorts_render` 는 `lr.time_chunks` 등 8개 함수가 `longform_render` 에 없어 #198 이전부터 실행 불가(미수정).
