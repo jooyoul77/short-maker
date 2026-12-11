@@ -1,0 +1,236 @@
+[193] 오늘의 리빙픽 — 도입부 문제형 훅 3~4종 변주 + 리틀리 [번호]·제품별 고정댓글/설명란 자동 생성·업로더 연동
+작성: 금떵이 2026-12-11 11:55 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main 48c1e81 (#191·#999 뒤)
+작업 성격: 코드 추가 + 테스트 + 커밋·푸시. 영상 렌더·TTS·STT·GPU·유튜브 업로드 실행은 하지 않는다(§8).
+예상 50~80분. 턴 상한 50 이므로 §3·§4·§5 를 먼저 통째로 쓰고 테스트는 마지막에 몰아서 돌린다(중간 전체 pytest 반복 금지).
+
+■ 왜 하는가 (뮤즈 컨설팅 1순위 = 리빙픽 전환율)
+ 증상 ①: 제품 쇼츠 도입부가 매번 같은 템플릿("~아직도 …하세요?", "~지치셨죠?")이라 AI 유사·반복 템플릿 판정과 이탈 위험이 있다.
+   실측 근거: 최근 주문서 hook_text 가 `먹다 남은 과자봉지, 아직도 집게 찾으세요?` · `가습기 물통, 아직도 손 안 들어가죠?` · `양배추 채, 아직도 식칼로 썰고 계신가요?` 로 전부 같은 question 형.
+ 증상 ②: 고정댓글·설명란이 `👉 구매 링크는 채널 프로필(litt.ly/livingpick26) → [12번]에서 바로 보실 수 있어요!` 한 줄로 끝나
+   제품명·가격·핵심 장점이 댓글에 없다. 뮤즈 지적: 추상적 "프로필 링크 확인" 대신 제품을 댓글에서 바로 보여 줘야 클릭이 산다.
+ 실측 근거(현재 유튜브 설명): `[07]`만 `C타입 충전 · 자석 부착 · 뒷면 칼날까지 한 번에 되는 미니 비닐 실링기! (9,900원)` 처럼 구체적이고,
+   `[09]`·`[08]`·`[12]` 는 일반 안내문만 있다. 즉 지금은 사람이 손으로 쓸 때만 구체화된다 → 자동 생성으로 고정한다.
+ 주열님 조건: 지금 도는 렌더에 영향 0. 새 필드가 없는 기존 주문서는 **지금과 똑같이** 동작해야 한다(하위 호환).
+
+■ 0. 중복 실행 방지 (먼저 확인)
+ 0-1. 아래 중 하나라도 참이면 **중복 실행**이다. 아무것도 고치지 말고 "중복 감지: #193 이미 구현(<경로/커밋>)" 한 줄만 결과 로그에 남기고 끝낸다.
+      - `studio\pipeline\product_hooks.py` 또는 `studio\pipeline\product_meta.py` 가 이미 있다
+      - `git log --oneline -40` 에 `feat(hooks)` 또는 `feat(meta)` 커밋이 있다
+      - `tests\test_product_hooks.py` 가 이미 있다
+ 0-2. `git status --short` 에 미커밋 변경이 있으면 **건드리지 않는다**(내가 만든 파일만 add).
+ 0-3. `kits\`, `work\`, `output\`, `assets\`, `rendered\`, `queue\orders\` 의 기존 지시서(185·188·190)·`docs\orders\*.json`·`docs\orders\*_meta.txt` 는 고치지 않는다.
+      (읽는 것은 된다 — `docs\orders\wrap_cutter_v1_real.json` 은 시험 입력으로 쓴다.)
+
+■ 1. 기준선을 숫자로 남긴다
+ 1-1. `cd /d D:\shorts-maker` → `git log -1 --oneline` 이 `48c1e81` 이거나 그 이후인지 확인(다르면 해시를 로그에 적고 진행).
+ 1-2. `studio\.venv\Scripts\python.exe -m pytest tests -q > work\193_pytest_before.txt 2>&1`
+      마지막 요약 줄과 **실패 테스트 이름 집합**을 결과 로그 §3 에 적는다. 알려진 기존 실패: `tests/test_rhythm_tts80.py::test_split_long_scenes`.
+      **개수 비교 금지 — 실패 이름 집합 비교.** 새 실패 0 이면 통과다. 그 1건을 고치려 들지 말 것.
+ 1-3. 관련 기존 테스트가 지금 초록인지: `... -m pytest tests/test_focus_short.py tests/test_quality_gate.py tests/test_direct_run.py tests/test_cta_fit.py -q`
+
+■ 2. 지금 코드 사실 (2026-12-11 main 실측 — 열어서 확인하고 시작)
+ `studio\pipeline\focus_short.py` (865줄)
+   - `HOOK_STYLE = {"size":112,"y":300}`:34 · `SUB_STYLE`:35 · `build()`:686 · `check_shorts_order` 게이트 호출:702~707(여기서 `[훅]` 불합격이면 렌더 중단)
+   - `make_voice()`:262 → `voice_plan.build_plan`(:271) + `voice_precheck`(:242, #184 4단) — **이 두 모듈은 건드리지 않는다**
+   - `build_subs()`:399 → `_wrap_hook(text, n=9)`:416 — **단어 경계로 줄을 나누고 `lines[:2]` 만 쓴다**(3줄째는 조용히 버려진다)
+     실측: `양배추 채, 아직도 식칼로 썰고 계신가요?`(공백제외 18자)는 3줄이 되어 `계신가요?` 가 화면에서 사라진다.
+   - `cta_text()`:639 — `order["product_number"]` 가 있을 때만 `프로필 링크 → [NN번]` 배지
+   - `make_cover()`:658 · 리포트 dict:699~ · 드라이브 복사 `files=[final, cover, rep_path, srt]`:829~
+ `studio\worker.py`
+   - `run_focus_short()`:681 → `focus_short.build(...)` 반환 리포트에서 `{"final","cover","report"}` 3개만 돌려준다(:699~702)
+   - `process()`:726~733 이 그 dict 를 `rendered\<이름>_final.mp4` 등으로 복사하고 `{output_name}_order.json` 도 같이 복사한다
+ `youtube_uploader.py` (1567줄)
+   - `LITTLY_URL = "litt.ly/livingpick26"`:44 · `livingpick_note(number)`:46 (2줄: 안내문 + 대가성 문구)
+   - `parse_meta()`:161 — `[상품번호]` 가 있으면 desc/pinned 맨 위에 `livingpick_note` 를 붙이되 **이미 `litt.ly/livingpick26` 이 본문에 있으면 안 붙인다**(중복 방지)
+   - `validate_meta()`:186 — TITLE_MAX 100 · DESC_MAX 5000 · COMMENT_MAX 10000
+   - `post_and_pin()`:1100~ — 댓글 작성→점3개→고정, 같은 댓글 재게시 방지, `wait_pinned()`. **유튜브 쪽 동작은 이미 있으니 고치지 않는다**
+   - `run()`:1380 — `args.meta` 없으면 `<episode>_meta.txt` 로 채우고(:1560~1564) 파일이 없으면 `EXIT_FAIL`(:1416)
+   - `build_parser()`:1531~ — `--order` 가 **이미 있다**(STT 대본·재렌더용, :1543)
+ `STANDARDS.md`
+   - §4 첫 3초 훅: `ai_gateway/quality_gate.py` `check_hook()`:283 이 **질문('?')·숫자·장면 중 하나**를 요구(없으면 렌더 차단)
+   - §10 리틀리: `[상품번호]`·`[쿠팡링크]` 섹션 → 업로더가 기본 문구를 넣는다
+ `docs\CLAUDE_HISTORY.md` 끝에 `## #193 …` 항목 형식(① 요약 ② 근거 커밋 ③ 유효 여부)으로 추가
+ 테스트 규약: 표준 라이브러리 + tmp_path, 네트워크·GPU·ffmpeg 호출 금지
+
+■ 3. A — `studio\pipeline\product_hooks.py` (도입부 훅 4종 변주, 표준 라이브러리만)
+ 3-1. 상수
+      `STYLES = ("question", "pain", "warning", "contrast")`
+      `HOOK_STYLES = STYLES + ("custom",)`
+      `MAX_LINES, LINE_CHARS = 2, 9`            # focus_short._wrap_hook 과 같은 상한
+      `HISTORY_PATH = ROOT/"output"/"focus_short"/"hook_history.json"` (환경변수 `FOCUS_HOOK_HISTORY` 로 덮어쓰기 가능)
+ 3-2. 문구 표 (`TEMPLATES`, 이대로. `{slot}` 은 3-3 의 값으로 채운다)
+      question : "아직도 {pain}?" · "{pain}, 아직도 그렇게 하세요?" · "{thing} 없이 {pain}?"
+      pain     : "{pain}에 지치셨죠?" · "{pain}마다 {loss} 아프셨죠?" · "{pain}, 언제까지 참으세요?"
+      warning  : "{price} 아끼다 {loss} 버립니다" · "{price}, 이렇게 쓰면 손해" · "{thing} 그냥 쓰면 {loss}?"
+      contrast : "{price} 하나로 {benefit} 끝" · "{thing} 하나로 {benefit} 끝" · "이제 {pain} 안 하셔도 돼요"
+ 3-3. 입력 필드 (`order["hook_fields"]` dict, 전부 선택. 값은 짧은 우리말)
+      `pain`(불편, 예 "식칼로 채썰기") · `benefit`(해결, 예 "다이얼 한 번") · `price`(예 13900 또는 "13,900원") · `loss`(예 "손목") · `thing`(예 "채칼")
+      `thing` 이 없으면 `product_meta.product_name(order)` 의 첫 낱말(≤6자)로 채운다.
+      `price` 는 `product_meta.format_price()` 로 `"13,900원"` 형태로 맞춘다.
+ 3-4. 후보 고르기 `render(style, fields) -> list[str]` : `TEMPLATES[style]` 순서대로, **필요한 slot 이 다 있는 것만** 채워 돌려준다.
+ 3-5. 합격 판정 (반드시 이 순서)
+      `fits(text)` = `hook_lines(text)` 가 2줄 이하이고, **버려진 낱말이 없고**, 각 줄이 공백 제외 9자 이하
+        (`hook_lines` 는 `focus_short._wrap_hook` 과 같은 알고리즘을 이 모듈에 따로 둔다 — 순환 import 금지. 같은 결과인지는 테스트로 고정)
+      `passes_gate(text)` = `'?' in text or re.search(r"\d", text)`   # quality_gate.check_hook 과 같은 기준
+      채택 = `fits and passes_gate` 인 첫 후보.
+      한 후보도 없으면 ① `question` 스타일 후보로 한 번 더 시도 → ② 그래도 없으면 주문서의 기존 `hook_text` 유지(있으면) → ③ 없으면 빈 값 + 경고.
+      **`check_shorts_order` 를 깨뜨리는 값은 절대 내보내지 않는다.**
+ 3-6. 회전 `choose_style(order, entries)` (순수 함수, 시계 안 씀)
+      - `order["hook_style"]` 이 `STYLES` 안이면 그 값(명시 우선).
+      - `"custom"` 이면 회전하지 않음(기존 방식).
+      - `"auto"` 또는 없음 + `hook_fields` 있음 → `entries` 를 뒤에서부터 훑어 **가장 오래 안 쓴 스타일(LRU)** 선택, 동률이면 `STYLES` 순서.
+        마지막 1회와 같은 스타일은 절대 고르지 않는다(사용 가능한 스타일이 1개뿐일 때만 예외).
+      - `hook_fields` 없음 → `custom`(주문서 hook_text 그대로 = 기존 동작).
+ 3-7. 이력 파일 `hook_history.json` (커밋 안 됨 — output/ 은 .gitignore)
+      `{"schema":"focus_hook_history_v1","updated_at":"YYYY-MM-DD HH:MM:SS","entries":[{"at","name","style","hook_text","source"} ...]}` 최근 40건만 유지.
+      쓰기는 tmp → `os.replace` 원자적. 파일이 깨졌으면 경고 로그 후 새로 시작(예외 던지지 않는다).
+      **같은 `name` + 같은 `hook_text` 항목이 마지막에 있으면 다시 append 하지 않는다**(같은 주문 재렌더가 회전을 두 칸 먹지 않게).
+ 3-8. 적용 함수 `apply_order(order, *, history_path=None, commit=True) -> tuple[dict, dict]`
+      반환: (새 주문서 dict, `{"style","source","text","candidates","fallback"}`)
+      - `source` = `"order"`(주문서 hook_text 유지) | `"generated"` | `"fallback"`
+      - 새 `hook_text` 를 `order["hook_text"]` 에 넣고, `order["hook_style"]` 도 기록.
+      - `order["hook_rewrite_opening"]` 기본 **False**. True 이고 `hook_fields` 로 문장이 만들어졌으면
+        **내레이션 첫 문장도 같은 문장으로 바꾼다** — `script` 가 list 면 `script[0]`, `narration` 은 `script` 를 공백으로 이은 값으로 다시 만든다
+        (script 가 없으면 narration 의 첫 문장만 치환). **나머지 문장은 절대 건드리지 않는다.**
+        (숫자 표기는 그대로 둔다 — #184 `voice_plan` 이 화면/음성을 나누고 `voice_precheck` 가 컷별로 검사하므로 그대로 호환된다.)
+      - `commit=True` 일 때만 이력에 append.
+ 3-9. CLI (검수용)
+      `python -m studio.pipeline.product_hooks <order.json> [--style question|pain|warning|contrast|auto] [--commit]`
+      기본은 **dry-run**(이력 안 씀): 스타일별 후보 12개를 `fits/gate` 판정과 함께, 그리고 채택 결과를 JSON 으로 출력.
+
+■ 4. B — `studio\pipeline\product_meta.py` (리틀리 번호·제품별 고정댓글·설명란, 표준 라이브러리만)
+ 4-1. 주문서 필드 (전부 선택)
+      `littly_no`(= `product_number` 와 같은 뜻, 둘 중 아무거나) · `product_name`(없으면 `title` 의 `#해시태그`·이모지 제거본) ·
+      `price`(int/"13900"/"13,900원") · `benefits`(list, 최대 3) · `caution`(1줄) · `description_intro`(문자열) 또는 `description_lines`(list, 최대 4) ·
+      `hashtags`(list 또는 "#a #b" 문자열) · `tags`(list) · `coupang_link`(리포트에만)
+ 4-2. `format_price(v)` → `"13,900원"` / `format_price("13900")` 도 같게. 값이 없거나 0 이면 `None`.
+ 4-3. `note_block(no, product=None, price=None, benefits=())` — **설명란·고정댓글 공통 링크 안내**
+      - `no` 없으면 `""`
+      - 제품 정보 없으면 **지금 문구와 완전히 같게**: `👉 구매 링크는 채널 프로필(litt.ly/livingpick26) → [12번]에서 바로 보실 수 있어요!`
+      - 제품 정보 있으면: `👉 채널 프로필(litt.ly/livingpick26) → [12번] '대한명도 3단 채칼' 13,900원에서 바로 보실 수 있어요!`
+        (제품명 없이 가격만/가격 없이 제품명만도 자연스럽게. `LITTLY_URL` 문자열은 항상 포함)
+ 4-4. `build_meta(order) -> dict`
+      `{"schema":"product_meta_v1","title","description","pinned_comment","product_number","littly_no","coupang_link","tags","language","fallback"}`
+      **설명란** (순서 고정, 빈 항목 줄은 생략)
+        ① `description_intro` 있으면 그 문단 / `description_lines` 있으면 각 줄 / 둘 다 없으면 **대본 첫 2문장**(`script` 의 앞 2개, 없으면 narration 문장 분리)
+        ② `✔ 상품명: {product_name}`
+        ③ `✔ 가격: {price}` + (가격 있으면) `※ 가격과 할인율은 판매 시점에 따라 달라질 수 있습니다.`
+        ④ `✔ 핵심: {benefit1} · {benefit2} · {benefit3}`   (benefits 있을 때만, 3개까지만)
+        ⑤ `※ 주의: {caution}`                              (caution 있을 때만)
+        ⑥ `{note_block}`                                   (no 있을 때만)
+        ⑦ `이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.`  ← **항상**
+        ⑧ `{해시태그}` (있을 때만)
+      **고정댓글** (짧고 구체적으로. 첫 줄은 중복 판정용이라 제품명이 들어가게)
+        ① `👉 [{no}번] {product_name} · {price}`            (no 있고 product_name 있을 때)
+        ② `· {benefit1} · {benefit2} · {benefit3}`          (benefits 있을 때, 한 줄)
+        ③ `👉 채널 프로필(litt.ly/livingpick26)에서 [{no}번] 바로 보기`
+        ④ 대가성 문구(항상)
+        no 가 없으면 ①·③ 없이 `note_block` 대신 `order["pinned_comment"]`(있으면 그대로), 없으면 빈 문자열 → 기존 동작과 같다.
+      **금지**: 설명란·고정댓글에 `coupang.com`·`link.coupang.com` 직링크를 넣지 않는다(리포트 `coupang_link` 에만). `#` 없는 태그를 지어내지 않는다.
+ 4-5. `sections(meta) -> str` — 지금 `youtube_uploader.parse_meta` 가 읽는 형식 그대로
+      `[제목]` / `[설명]` / `[고정댓글]` / `[상품번호]`(no 있을 때) / `[쿠팡링크]`(있을 때) / `[태그]`(쉼표) / `[해시태그]`
+      섹션 사이 빈 줄 1개, 파일은 UTF-8(BOM 없이).
+ 4-6. `write_meta(order, out_dir, name) -> Path` → `{name}_meta.txt` (부모 폴더 생성, 원자적 쓰기 권장)
+ 4-7. `apply_order_defaults(order) -> dict` — `littly_no`↔`product_number` 상호 채우기(둘 중 하나만 있어도 둘 다 동작),
+      `price` 정규화, `product_name` 기본값. 새 dict 반환.
+ 4-8. CLI `python -m studio.pipeline.product_meta <order.json> [--out DIR]` → 완성된 meta 텍스트를 그대로 출력(파일은 --out 줄 때만).
+
+■ 5. 연결 (최소 수정 — 함수 시그니처·렌더 동작은 그대로)
+ 5-1. `focus_short.build()`: `def build(...)` 첫 줄 근처(:697, `gate = check_shorts_order(order)` **앞**)에서
+      `order = product_meta.apply_order_defaults(order)` → `order, hook = product_hooks.apply_order(order)` (렌더 1회당 1번, commit=True).
+      `hook` 은 리포트 `subtitles` 옆에 새 키로 남긴다: `rep["hook"] = hook`(스타일·출처·후보) + `rep["subtitles"]["hook_style"] = hook["style"]`.
+ 5-2. 같은 함수에서 대표 이미지 저장 뒤(`cover = make_cover(...)` 다음):
+      `meta = product_meta.write_meta(order, out_dir, name)` → `rep["outputs"]["meta"] = meta.name` → 드라이브 업로드 `files` 목록에 `meta` 추가.
+      `meta` 생성이 실패해도 렌더는 성공으로 둔다(경고만, `rep["meta_error"]`).
+ 5-3. `worker.run_focus_short()`: 반환 dict 에 `"meta": (out / rep["outputs"]["meta"], f"{name}_meta.txt")` 추가
+      (`rep["outputs"].get("meta")` 가 있을 때만). `process()` 는 손대지 않는다(그대로 rendered\ 로 복사된다).
+ 5-4. `youtube_uploader.py`
+      - `livingpick_note(number)` → `product_meta.note_block(number)` 위임(인자 없는 기존 호출 결과는 **글자까지 같아야** 한다).
+        `product_meta` import 는 `run()` 안이 아니라 모듈 위에서 해도 된다(표준 라이브러리만 쓰는 모듈이라 가볍다). 순환 import 주의: product_meta 는 youtube_uploader 를 import 하지 않는다.
+      - `run()` 의 `if not meta_p.is_file():`(:1416) **앞**에 자동 생성:
+        `args.order` 가 있으면 그 파일, 없으면 `<video 부모>/<episode>_order.json`, 없으면 `rendered/<episode>_order.json` 을 찾아
+        `product_meta.build_meta` + `write_meta` 로 `meta_p` 를 만들고 로그 `메타 자동 생성(주문서): <경로> · 고정댓글 {n}자`.
+        주문서가 없거나 `littly_no`/`product_number` 가 없으면 **지금처럼 `EXIT_FAIL(메타 파일 없음)`** 그대로 둔다.
+        리포트 `rep["meta_generated"] = True/False`, `rep["meta_source"] = "<order 경로>"`.
+      - `--dry-run` 이면 생성된 meta 의 `title`·`pinned_comment` 를 로그로 보여 주고 업로드 창은 열지 않는다(지금 dry-run 흐름 유지).
+      - `post_and_pin`·고정 확인 로직은 **고치지 않는다**(이미 상단 고정까지 된다). 메타가 구체화되면 그 댓글이 그대로 고정된다.
+ 5-5. 문서
+      - `STANDARDS.md` §4 에 3줄 추가: 도입부 훅은 `hook_style` 로 `question|pain|warning|contrast` 를 돌려 쓰고(auto 는 LRU), 화면 훅은 2줄×9자 안에 들어가야 하며(넘으면 잘린다), 어떤 스타일이든 첫 3초 규칙(질문·숫자·장면)을 지킨다.
+      - `STANDARDS.md` §10 에 2줄 추가: 설명란·고정댓글은 `littly_no`·`product_name`·`price`·`benefits` 로 자동 생성하며 `[번호]·제품명·가격·핵심 장점·대가성 문구`를 반드시 포함한다(추상적 "프로필 링크 확인" 금지). 새 주문서는 `hook_fields`·`littly_no`·`price`·`benefits`·`caution` 을 적는다.
+      - `docs\CLAUDE_HISTORY.md` 끝에 `## #193 도입부 훅 변주·고정댓글 자동 생성 (2026-12-11)` + ①②③ 3줄.
+
+■ 6. 테스트 (이 이름 그대로, 네트워크·GPU·ffmpeg 없이)
+ `tests\test_product_hooks.py`
+   test_auto_rotation_never_repeats_last_style
+   test_lru_picks_least_recently_used_style
+   test_explicit_style_wins_and_is_recorded
+   test_all_four_styles_pass_first_3s_gate            (quality_gate.check_hook 로 확인)
+   test_generated_hook_uses_at_most_two_lines_of_9    (focus_short._wrap_hook 결과에 모든 낱말이 남는지)
+   test_warning_without_price_falls_back_to_compliant_style
+   test_missing_hook_fields_keeps_authored_hook_text   (하위 호환: hook_text 그대로, style="custom")
+   test_rewrite_opening_replaces_only_first_sentence    (script[1:]·narration 나머지 불변)
+   test_rewrite_opening_keeps_184_voice_plan_cuts       (voice_plan.build_plan 컷 수·첫 컷 gate 문자열 일치)
+   test_history_atomic_write_and_corrupt_file_resets
+   test_same_order_rerender_does_not_advance_rotation
+ `tests\test_product_meta.py`
+   test_concrete_pinned_comment_has_number_name_price_disclosure
+   test_description_never_contains_coupang_direct_link
+   test_meta_roundtrip_through_uploader_parse_meta_no_duplicate_note   (`youtube_uploader.parse_meta` 결과에 `litt.ly/livingpick26` 1회)
+   test_missing_littly_no_matches_legacy_note          (`livingpick_note("12")` 와 글자까지 같음)
+   test_price_format_variants                          (13900 / "13900" / "13,900원")
+   test_benefits_limited_to_three_and_caution_line
+   test_write_meta_sections_and_tags
+   test_pinned_comment_within_youtube_limit            (COMMENT_MAX 이하, 첫 줄에 제품명)
+ 기존 `tests\test_focus_short.py`·`test_quality_gate.py`·`test_direct_run.py`·`test_cta_fit.py` 는 계속 초록이어야 한다.
+
+■ 7. 하지 말 것
+ - 렌더·GPU·ComfyUI·TTS·STT·유튜브/클립 업로드 실행 금지. `kits\`·`work\`·`assets\`·`output\`·`rendered\`·드라이브 orders 파일 수정 금지.
+ - `voice_plan.py`·`voice_precheck.py`·`script_pronounce_guard.py`·`kinetic_subs.py`·`quality_gate.py` 를 고치지 않는다(그대로 쓰기만).
+ - `_wrap_hook` 의 2줄 상한을 늘리지 않는다(기존 영상 화면이 바뀐다). 대신 생성 단계에서 상한을 지킨다.
+ - `queue\orders\` 기존 지시서 삭제 금지, `main` force push 금지, 비밀값 출력 금지, 외부 라이브러리 추가 금지.
+
+■ 8. 검증 (전부 실제로 돌리고 출력 요약을 결과 로그에 붙인다)
+ 8-1. 신규 2개: `... -m pytest tests/test_product_hooks.py tests/test_product_meta.py -q`
+ 8-2. 전체: `... -m pytest tests -q > work\193_pytest_after.txt 2>&1` — before/after 실패 **이름** 비교, 신규 실패 0
+ 8-3. 샘플 주문서 `work\193_sample_order.json` 을 만들어(커밋 금지) 아래 값을 넣고 CLI 두 개를 돌린다:
+      `{"kit":"mandoline_slicer_v1","output_name":"hook193_sample","template":"product_short","real_photo_mode":true,
+        "title":"양배추 썰다 10분 다 가죠? 식칼 내려놓는 3단 만능 채칼","hook_text":"양배추 채, 아직도 식칼로 썰고 계신가요?",
+        "hook_fields":{"pain":"식칼로 채썰기","benefit":"다이얼 한 번","price":13900,"loss":"손목","thing":"채칼"},
+        "hook_style":"auto","hook_rewrite_opening":true,
+        "littly_no":"12","product_name":"대한명도 3단 채칼","price":13900,
+        "benefits":["3단 두께 조절","안전 홀더","세척 간편"],"caution":"세척할 때 칼날이 날카로워요",
+        "script":["양배추 채, 아직도 식칼로 썰고 계신가요?","두께는 들쭉날쭉하고, 시간만 십 분 다 가요.","그런데 이 채칼은 다이얼 한 번만 돌리면 끝나요."],
+        "narration":"양배추 채, 아직도 식칼로 썰고 계신가요? 두께는 들쭉날쭉하고, 시간만 십 분 다 가요. 그런데 이 채칼은 다이얼 한 번만 돌리면 끝나요.",
+        "hashtags":["#채칼","#양배추채칼","#주방꿀템"]}`
+      - `... -m studio.pipeline.product_hooks work\193_sample_order.json` → 스타일별 후보·합격 판정·채택 결과(JSON)
+      - `... -m studio.pipeline.product_meta work\193_sample_order.json` → 완성 meta 텍스트 그대로
+      - `... -c "import json;from ai_gateway.quality_gate import check_shorts_order;print(check_shorts_order(json.load(open('work/193_sample_order.json',encoding='utf-8-sig'))))"`
+        → 이건 원본 주문서라 훅은 원래 값이지만, 생성 훅을 넣은 사본으로도 `passes: true` 인지 확인해 결과에 적는다.
+ 8-4. 하위 호환 확인(숫자로): `docs\orders\wrap_cutter_v1_real.json`(littly_no 없음)으로
+      `... -m studio.pipeline.product_hooks docs\orders\wrap_cutter_v1_real.json` → `style="custom"`, `hook_text` 불변
+      `... -m studio.pipeline.product_meta docs\orders\wrap_cutter_v1_real.json` → `fallback: true`, 고정댓글에 `litt.ly` 없음(= 기존과 동일)
+ 8-5. `git status --short` 로 커밋 대상이 내가 만든 파일뿐인지 확인.
+
+■ 9. 커밋·푸시·재기동
+ 9-1. 커밋 3개 권장:
+      `feat(hooks): 도입부 문제형 훅 4종 변주·이력 회전 (#193 A)`
+      `feat(meta): 리틀리 번호·제품명·가격 고정댓글·설명란 자동 생성·업로더 연동 (#193 B)`
+      `docs(history): #193 항목`
+ 9-2. `git push origin main` (force 금지). push 뒤 `git log -3 --oneline` 해시를 결과 로그에 적는다.
+ 9-3. worker.py 를 고쳤으므로 `echo .> output\worker\restart.flag` — 실행 중 렌더는 끝까지 두고 유휴가 되면 새 코드로 재기동된다.
+      지금 렌더 중인 작업이 있으면 죽이지 말 것(flag 만 남기고 끝낸다).
+
+■ 10. 결과 로그 (드라이브 `shorts-queue\done\` 규칙 그대로, 저장소 안에 shorts-queue 폴더를 만들지 말 것)
+ ① 커밋 SHA 3개 ② 신규·변경 파일 목록 ③ pytest before/after(통과·실패 수와 실패 이름 집합)
+ ④ `product_hooks` 스타일별 후보·채택 결과 ⑤ 샘플 주문서의 완성 meta 텍스트 전문(설명란·고정댓글)
+ ⑥ 하위 호환 확인 결과(`custom`/`fallback`) ⑦ 8-3 의 quality_gate 판정 ⑧ 못 한 것 ⑨ 남은 위험
+ ⑩ 다음 단계 1줄 제안(예: 네이버 클립 설명글에도 `product_meta.pinned_comment` 재사용).
+
+■ 11. 완료 기준 (이게 다 참이어야 끝)
+ - 신규 2개 테스트 파일 전부 통과, 전체 pytest 신규 실패 0, 기존 실패 1건만 유지
+ - `hook_style: auto` + `hook_fields` 로 돌리면 스타일이 직전과 겹치지 않고 바뀌며, 생성된 모든 훅이 3초 게이트를 통과하고 2줄 안에 다 보인다
+ - `hook_fields`/`hook_style` 이 없는 기존 주문서는 hook_text·리포트·동작이 **전과 똑같다**
+ - `littly_no`·`product_name`·`price`·`benefits` 가 있는 주문서로 렌더하면 `{이름}_meta.txt` 가 생기고,
+   그 파일의 고정댓글에 `[번호]·제품명·가격·핵심 장점·대가성 문구`가 모두 들어 있으며 쿠팡 직링크는 없다
+ - 업로더는 meta 파일이 없고 `_order.json` 이 있으면 meta 를 자동 생성해 지금의 고정댓글 흐름 그대로 쓴다
+ - 커밋 3개가 origin/main 에 올라가 있고 restart.flag 가 남아 워커가 새 코드로 재기동된다
