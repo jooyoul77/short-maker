@@ -1,0 +1,88 @@
+[207] 후보 2번(seed202) 아나운서 톤 강화 — A/B/C 3후보 + 숫자 문장 STT 게이트
+작성: 금떵이 2026-12-12 00:40 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main 최신(#206 완료 뒤)
+작업 성격: 코드는 main 에 이미 들어간다(`studio\tools\anchor_tone_v2_lab.py`·`tests\test_anchor_tone_v2_lab.py`). 이 지시서는 **기준점 실측 1회 + 후보 A/B/C 합성(최대 8클립) + 숫자 STT + 드라이브 복사 + pytest + 기록**만 한다. 모델은 #206 에서 받은 것을 그대로 쓴다(재다운로드 금지).
+근거: 주열님 전달 '아나운서 톤 강화 지시서'(첨부, 2026-12-12) · #206 실측(candidate_2 F0 231.9Hz·332.4음절/분·문장끝 쉼 300ms) · #205 서연 목표(222.2Hz·790ms).
+
+■ 0. 하지 말 것 (하나라도 어기면 실패)
+ - **기준점 보존.** `work\voice_design_lab\candidates\candidate_2_seed202.wav|.mp3` 와 #206 결과물(`candidate_1_seed101`·`candidate_3_seed303`, `docs\reviews\voice_design_stt_report.md`)은 **읽기만** 한다. 덮어쓰기·이름변경·삭제 금지. 실행 뒤 sha256 이 8ee409f2c8bdbd2b 인지 다시 확인한다.
+ - **프롬프트·seed·문장 고정.** 프롬프트 3종은 코드의 `VARIANTS` 문자열 그대로, seed 는 셋 다 **202**, 문장은 `"경제 소식입니다. 오전 국내 주요지수는 안정적인 흐름으로 거래를 시작했습니다."` 그대로다. 문자열을 고치거나 변수를 두 개씩 바꾸지 않는다.
+ - **실존 인물·서연 이름 금지.** 프롬프트에 조수빈·김주하·한민용·서연 이름을 넣지 않는다. 서연 wav 를 내려받지 않고, 참조 오디오·복제·파인튜닝은 없다(`voice_reference\` 만들지 않는다).
+ - **11컷 전체 재합성 금지.** 이번 합성은 후보 A/B/C(문장 1개) + 대조군 1 + 시드 확인 1 + 숫자 문장 3 = **최대 8개 짧은 클립**뿐이다.
+ - **실패 컷 재합성 금지.** 숫자 STT 가 FAIL 이면 그것이 결과다. 고치지 말고 그대로 기록한다.
+ - 운영 파이프라인 값(`ECON_TTS_SPEED`, `VOICE_INSTRUCT`, `stats_longform\*`)·`anchor_voice_lab.py` 프리셋·`presets.py` 변경 금지. 새 목소리를 운영에 연결하지 않고 `locked` 를 true 로 바꾸지 않는다.
+ - `pip install` 금지(모델·패키지는 #206 그대로). `queue\`·`queue\state.json` 은 워커 몫 — 건드리지 않는다.
+ - `work\`·`models_audio\` 는 `.gitignore` 대상이다. `git add -A` 금지, wav·mp3 커밋 금지.
+ - 유튜브·네이버 업로드, 유료 API 전환 금지. **수치를 지어내지 말 것** — 실패하면 실패 원문을 적고 §9 로 간다.
+
+■ 0-1. 중복 감지 (먼저 확인)
+ 아래가 **둘 다** 참이면 이미 끝난 작업이다. 아무것도 다시 돌리지 말고 "중복 감지: #207 이미 반영(<경로>)" 한 줄만 결과 로그에 남기고 끝낸다.
+  - `docs\reviews\anchor_tone_v2_report.md` 가 이미 있고 `docs\reviews\voice_design_config.json` 에 `tone_v2` 키가 있다
+  - `G:\내 드라이브\shorts-queue\rendered\voice_design_v2\` 에 `candidate_3_seed202_pitch.mp3` 가 있다
+
+■ 1. 준비 확인 (실패하면 §9)
+ 0) `git pull --ff-only` → `git log --oneline -6`. `feat(voice): #207 …` 커밋과 이 지시서 커밋이 보이는지 확인. 없으면 pull 한 번 더, 그래도 없으면 해시를 로그에 적고 진행.
+ 1) `studio\.venv\Scripts\python.exe -m studio.tools.anchor_tone_v2_lab --selftest` → `OK` 13줄 + `SELFTEST 통과`
+ 2) `studio\.venv\Scripts\python.exe -m pytest tests\test_anchor_tone_v2_lab.py -q` → **10 passed**
+ 3) 모델 가중치 확인: `studio\.venv\Scripts\python.exe -m studio.tools.voice_design_lab --ensure-model` → `{"weights": true, "ok": true, ...}`. `downloaded` 가 true 면(다시 받았다면) 소요 시간을 로그에 적는다.
+
+■ 2. 기준점 확인 (여기서 막히면 합성으로 넘어가지 않는다)
+ 1) `dir work\voice_design_lab\candidates\candidate_2_seed202.wav` — 있으면 그 경로가 기준점이다(#206 산출물, 원본 유지).
+ 2) 없으면 코드가 드라이브 사본(`G:\내 드라이브\shorts-queue\rendered\voice_design_candidates\candidate_2_seed202.wav`)을 찾는다. **그 경우 sha256 이 8ee409f2c8bdbd2b 인지 먼저 확인**하고, 다르면 **멈추고 보고**한다(다른 파일을 기준점으로 삼지 않는다 — 지시서 2).
+ 3) `studio\.venv\Scripts\python.exe -m studio.tools.anchor_tone_v2_lab --analyze-baseline`
+    - 기대: `"ok": true`, `"source"` 가 `work/voice_design_lab` 또는 `drive`, `"sha256": "8ee409f2c8bdbd2b"`, `cause` 2~3줄.
+    - 이 명령이 `docs\reviews\anchor_tone_v2_report.md` 를 만든다(1) 결론·2) 기준점 실측). 리포트 상단에 원인 1~2줄이 들어갔는지 `type docs\reviews\anchor_tone_v2_report.md` 로 눈으로 확인한다.
+    - `ok: false` 면 원인(파일 없음 등)을 적고 §9. **리포트를 손으로 쓰지 않는다.**
+
+■ 3. 후보 A/B/C 합성 (seed 202 고정, 프롬프트만 변경)
+ `studio\.venv\Scripts\python.exe -m studio.tools.anchor_tone_v2_lab --candidates --check-seed --upload`
+ - 하는 일: 같은 문장을 후보 A(`candidate_3_seed202_pitch`)·B(`candidate_4_seed202_pause`)·C(`candidate_5_seed202_clear`)로 각 1회 + 대조군(`control_seed202_206prompt`, 같은 seed·#206 프롬프트) + 시드 재현 확인 1회 → mp3 변환 → 실측(F0·속도·쉼·끝 억양) → `docs\reviews\voice_design_config.json` 에 `baseline_2026_12_12`·`tone_v2` 기록(`locked:false`) → 드라이브 복사 → 리포트 재작성.
+ - 기대 출력: 후보 3줄 `OK`(각 5~10초·F0 중앙·음절/분·끝쉼·점수), `seed_check: {"reproducible": true}`, `prompt_effect`, `drive.ok: true`.
+ - **seed 고정에서 프롬프트 차이가 수치로 미미하면**(코드가 판정: |ΔF0|<3Hz·|Δ쉼|<40ms·|Δ속도|<12음절/분) 코드가 자동으로 seed 를 203 으로 1 올려 A/B/C 를 다시 뽑고 `seed_shift.reason` 에 사유를 적는다. 그대로 두고 로그에 적는다(지시서 2단계 규칙). 이때 후보 파일명도 `candidate_3_seed203_pitch` 처럼 실제 seed 로 바뀐다 — 정상이다.
+ - `reproducible: false` 이거나 `max_abs_diff` 가 0 이 아니면 **값을 고치지 말고** 그대로 적는다(중요한 결과다).
+ - OOM 이면 `python -c "from ai_gateway.vram_guard import free_gpu; print(free_gpu(comfy=True))"` 로 VRAM 을 비우고 같은 명령 **1회만** 재시도. 그래도 OOM 이면 실패 항목과 VRAM 로그를 남기고 §9.
+ - 성공 파일: `work\anchor_tone_v2\candidates\candidate_{3,4,5}_seed202_*.wav|.mp3`, `control_seed202_206prompt.wav|.mp3`.
+
+■ 4. 숫자 문장 STT 게이트
+ `studio\.venv\Scripts\python.exe -m studio.tools.anchor_tone_v2_lab --stt-number --upload`
+ - 하는 일: A/B/C 각각으로 정규화 구어체 `"금리는 사 퍼센트로 동결됐습니다."`(원문 `4%` → 구어체 `사 퍼센트`)를 합성 → faster-whisper `large-v3` 로 받아쓰기 → 운영과 같은 판정(`voice_metrics.critical_violations` + 숫자 표기 대조, CER ≤ 0.18·숫자 누락 0) → 리포트 5항과 `work\anchor_tone_v2\stt_number_report.json` 기록 → 드라이브 복사.
+ - 기대 출력: 3줄 `PASS`/`FAIL` 과 `summary`. **FAIL 이 있어도 재합성하지 않는다.**
+ - STT 가 전부 `STT 실패` 면(CUDA·cuDNN) 에러 원문 300자를 적고, 리포트는 "STT 실패(원인)" 로 남긴다. 합성 파일·리포트는 그대로 커밋한다.
+
+■ 5. 드라이브 확인
+ `dir "G:\내 드라이브\shorts-queue\rendered\voice_design_v2"`
+ - 기대: 후보 A/B/C wav+mp3 = 6, 대조군 wav+mp3 = 2, 숫자 문장 3클립 wav+mp3 = 6, `voice_design_config.json` 1 = **15개 안팎**. 크기 0 인 파일이 있으면 원인을 적는다. 다른 폴더·파일은 건드리지 않는다.
+
+■ 6. 전체 테스트
+ `studio\.venv\Scripts\python.exe -m pytest tests -q > work\207_pytest_after.txt 2>&1`
+ - 통과·실패 수와 **실패 테스트 이름 집합**을 적는다. 이번 변경은 파일 2개 추가뿐이라 **새 실패 0** 이어야 한다.
+ - 기존 실패(`test_rhythm_tts80::test_split_long_scenes` 등)는 고치지 말 것. 새 실패가 `anchor_tone_v2` 관련이면 §9.
+
+■ 7. 기록·커밋·푸시
+ 7-1. `docs\CLAUDE_HISTORY.md` 끝에 3줄 추가:
+  `## #207 후보 2번(seed202) 아나운서 톤 강화 A/B/C (2026-12-12)`
+   - ① 요약 — 기준점 실측(F0 중앙·속도·문장끝 쉼·끝 하강)·원인 1줄, 후보 A/B/C 각 seed·F0 중앙·음절/분·끝쉼·점수, seed 이동 여부와 사유, 숫자 문장 3/3 여부와 CER.
+   - ② 근거 — `<커밋 해시>`·지시서(2026-12-12 아나운서 톤 강화)·`docs/reviews/anchor_tone_v2_report.md`·`docs/reviews/voice_design_config.json`.
+   - ③ 유효 — **lab 결과, 운영 파이프라인 미적용 / 후보 선택 전 잠금 없음(`locked:false`)** / 다음은 주열님 청취 선택.
+ 7-2. 커밋 (force 금지, `git add` 는 파일 지정):
+   - `docs(voice): #207 후보 2번 톤 강화 A/B/C 리포트·설정` — `docs/reviews/anchor_tone_v2_report.md`, `docs/reviews/voice_design_config.json`, `docs/CLAUDE_HISTORY.md`
+   - 코드를 고쳤다면(§9 최소 수정) `fix(voice): #207 <한 줄>` 로 따로.
+ 7-3. `git push origin main` → `git log -3 --oneline` 해시를 적는다. `git status --short` 로 wav·mp3·`work\` 가 커밋에 없는지 확인.
+ 7-4. 결과 로그: `G:\내 드라이브\shorts-queue\done\claude_task_207_anchor_tone_enhance_result.log`
+
+■ 8. (없음 — 번호 유지용)
+
+■ 9. 실패했을 때
+ - 기준점 없음·sha 불일치: **합성하지 않는다.** 찾은 경로·sha·시도한 경로를 적고 끝낸다(리포트는 "기준점 없음" 상태로 남긴다).
+ - 합성 실패: `RESULT` JSON 의 `error` 원문을 적는다. 코드에서 고칠 수 있는 최소 수정(예: 인자 이름)만 하고, 고친 내용·이유·재실행 결과를 남긴다. **프롬프트·seed·문장은 절대 바꾸지 않는다.**
+ - 드라이브를 못 찾으면 `net use` 로 `G:` 를 확인하고, 없으면 `work\` 경로를 적는다(파일은 남긴다).
+ - 어떤 경우에도 **부분 결과를 지어내지 않는다.** 만든 파일과 원문 에러만 남긴다.
+
+■ 10. 결과 로그에 꼭 남길 것
+ ① 커밋 SHA ② 신규·변경 파일 ③ 기준점 경로·sha256(실행 뒤 재확인) ④ 기준점 실측(F0 중앙·범위·속도 2종·문장끝 쉼·첫 문장 뒤 쉼·끝 하강)과 원인 ⑤ 후보 A/B/C 각 seed·프롬프트·길이·peak·LUFS·sha256·F0·속도·쉼·끝 하강·점수 ⑥ 대조군 대비 Δ(ΔF0·Δ쉼·Δ속도·Δ끝하강) ⑦ seed 이동 여부·사유 ⑧ 시드 재현성(`max_abs_diff`·reproducible) ⑨ 숫자 문장 3클립 STT 결과·CER·판정 ⑩ pytest 통과·실패 수와 실패 이름 집합(새 실패 0) ⑪ 드라이브 경로와 파일 수 ⑫ 못 한 것·남은 위험 ⑬ 다음 조치 1줄(주열님이 A/B/C 3개를 듣고 1개 선택).
+
+■ 11. 완료 기준 (이게 다 참이어야 끝)
+ - `docs\reviews\anchor_tone_v2_report.md` 상단에 기준점 실측과 원인 1~2줄이 있고, 4항 비교표에 후보 A/B/C 행이 값과 함께 있다.
+ - `docs\reviews\voice_design_config.json` 에 `baseline_2026_12_12`·`tone_v2` 가 있고 `locked` 는 `false`.
+ - 후보 A/B/C wav+mp3 가 `work\anchor_tone_v2\candidates\` 와 드라이브 `voice_design_v2\` 에 있고, 기준점 wav 의 sha256 이 8ee409f2c8bdbd2b 그대로다.
+ - 숫자 문장 3클립의 STT 판정이 리포트 5항에 있다(통과든 실패든).
+ - `pytest tests\test_anchor_tone_v2_lab.py -q` 10 passed, 전체 pytest 새 실패 0. 커밋이 origin/main 에 올라가 있다.
