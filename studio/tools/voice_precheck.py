@@ -13,7 +13,6 @@ import shutil
 import subprocess
 import wave
 from array import array
-from collections import Counter
 from pathlib import Path
 
 from studio.tools import script_pronounce_guard as guard
@@ -88,6 +87,12 @@ def _comparable(text: str) -> str:
     return vp.rule_spoken(apply_pronunciation(apply_pronunciation(text), "stt_equiv"))
 
 
+def compare_form(text: str) -> str:
+    """선검증의 최종 비교 표준형 (업로드 게이트도 같은 함수를 쓴다, #197)."""
+    from ai_gateway.quality_gate import _canon
+    return _canon(_comparable(text))
+
+
 def _hint(plan: dict) -> str:
     spoken = " ".join(c["spoken"] for c in plan["cuts"])
     return " ".join(["경제 뉴스 아나운서", *(t for t in HINT_TERMS if t in spoken)])[:200]
@@ -121,7 +126,7 @@ def precheck_voice(raw, plan: dict, *, transcribe=None, speaker: str | None = No
         from ai_gateway.quality_gate import _assign, _canon, _heard_numbers, _merge_split_numbers
         merged = _merge_split_numbers(words)
         exp = [_comparable(c["spoken"]) for c in plan["cuts"]]
-        canon = [_canon(x) for x in exp]
+        canon = [compare_form(c["spoken"]) for c in plan["cuts"]]
         groups: list[list[dict]] = [[] for _ in exp]
         for w, i in zip(merged, _assign([_comparable(w["word"]) for w in merged], canon)):
             groups[i].append(w)
@@ -129,11 +134,11 @@ def precheck_voice(raw, plan: dict, *, transcribe=None, speaker: str | None = No
         normed = [_comparable(x) for x in said]
         for i, (c, e, ec, ws) in enumerate(zip(plan["cuts"], exp, canon, groups)):
             heard, hn = said[i], normed[i]
-            cer = vm.jamo_cer(ec, _canon(hn))
-            lost = Counter(_heard_numbers(e)[0]) - Counter(_heard_numbers(hn)[0])
+            cer = vm.jamo_cer(ec, compare_form(heard))
+            lost, _, rounded = vm.match_values(list(_heard_numbers(e)[0].elements()), _heard_numbers(hn)[0])
             # '물기 하나'·'한 번' 같은 관용 표현은 수량이 아니다 — 화면에 숫자가 없으면 10 미만은 글자 비교에 맡긴다
             digits = bool(re.search(r"\d", c["display"]))
-            missing = [f"{v:g}" for v in lost.elements() if digits or v >= 10]
+            missing = [f"{v:g}" for v in lost if digits or v >= 10 or v != int(v)]
             dates = guard.verify_dates_preserved(c["display"], hn)["missing"]
             near = _canon(" ".join(normed[max(0, i - 1):i + 2]))
             critical = vm.without_reported(
@@ -151,6 +156,8 @@ def precheck_voice(raw, plan: dict, *, transcribe=None, speaker: str | None = No
                                 "missing_dates": dates, "critical": critical,
                                 "critical_worst": max((v["cer"] for v in critical), default=None),
                                 "span": [ws[0]["start"], ws[-1]["end"]] if ws else None})
+            if rounded:
+                rep["cuts"][-1]["rounded_numbers"] = [f"{w:g}→{h:g}" for w, h in rounded]
         rep["words"] = words
     except Exception as e:  # noqa: BLE001 — 실패-오픈: 검사를 못 하면 막지 않는다
         rep["cuts"] = []

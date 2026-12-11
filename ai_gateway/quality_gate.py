@@ -735,7 +735,7 @@ def _fmt_num(v: float, unit: str = "") -> str:
 
 
 # ---------------------------------------------------------------- 컷(문장) 단위 검수 (작업 지시서 #110)
-CUT_SIM_MIN = 0.75            # 컷(문장) 자모 유사도 하한
+CUT_SIM_MIN = 0.75            # deprecated: 보고용 자모 유사도. 판정에 쓰지 않음(#197) — voice_metrics.CUT_CER_MAX
 WORD_SIM_MIN = 0.65           # 3음절 이상 단어의 자모 유사도 하한
 SYNC_START_MAX = 1.0          # 자막 등장 ↔ 말 시작 허용 차이(초)
 ONSET_GAP_MIN = 0.15          # 말 시작으로 인정하려면 앞에 이만큼의 무음이 있어야 한다(초)
@@ -965,6 +965,8 @@ def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = No
     media(영상·wav)를 주면 whisper 가 문장 앞 무음을 첫 단어에 붙인 경우 말 시작을 자막 시작으로 보정한다(#134)."""
     from collections import Counter
     from studio.pipeline.number_ko import apply_pronunciation, normalize_tts_text
+    from studio.tools import voice_metrics as vm
+    from studio.tools.voice_precheck import compare_form
     shown = split_cuts(script)
     spoken = [normalize_tts_text(apply_pronunciation(x)) for x in shown]
     canon = [_canon(x) for x in spoken]
@@ -982,21 +984,41 @@ def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = No
     missing: list[list[tuple[float, str]]] = [[] for _ in shown]
     wrong_unit: list[list[str]] = [[] for _ in shown]
     pending: list[tuple[int, float, str]] = []
-    for i, items in enumerate(want):          # 먼저 자기 컷에서 찾고
-        for v, u in items:
-            if left[i][v] > 0:
-                left[i][v] -= 1
-                got = {x for x in nums[i][1].get(v, set()) if x}
-                if u and got and u not in got:
-                    wrong_unit[i].append(f"{_fmt_num(v, u)} → {_fmt_num(v, '/'.join(sorted(got)))}")
-            else:
+    rounding: list[list[dict]] = [[] for _ in shown]
+
+    def take(k: int, v: float, tol: bool) -> float | None:
+        """k번 컷의 남은 STT 값에서 v 를 하나 소비 → 맞춘 값. tol 이면 소수 자릿수 잘림 허용(#197)."""
+        h = v if left[k][v] > 0 else None
+        if h is None and tol:
+            h = next((h for h, n in left[k].items() if n > 0 and vm.numbers_match(v, h)), None)
+        if h is not None:
+            left[k][h] -= 1
+        return h
+
+    def matched(i: int, k: int, v: float, u: str, h: float) -> None:
+        if h != v:
+            rounding[i].append({"want": v, "heard": h})
+        got = {x for x in nums[k][1].get(h, set()) if x}
+        if k == i and u and got and u not in got:
+            wrong_unit[i].append(f"{_fmt_num(v, u)} → {_fmt_num(h, '/'.join(sorted(got)))}")
+
+    for tol in (False, True):                 # 먼저 자기 컷에서: 완전 일치 → 자릿수 차이
+        rest = pending if tol else [(i, v, u) for i, items in enumerate(want) for v, u in items]
+        pending = []
+        for i, v, u in rest:
+            h = take(i, v, tol)
+            if h is None:
                 pending.append((i, v, u))
+            else:
+                matched(i, i, v, u, h)
     for i, v, u in pending:                   # 컷 경계에서 넘어간 숫자는 앞뒤 컷의 남는 값으로
-        j = next((j for j in (i - 1, i + 1) if 0 <= j < len(shown) and left[j][v] > 0), None)
-        if j is None:
-            missing[i].append((v, u))
+        for tol, j in [(t, j) for t in (False, True) for j in (i - 1, i + 1) if 0 <= j < len(shown)]:
+            h = take(j, v, tol)
+            if h is not None:
+                matched(i, j, v, u, h)
+                break
         else:
-            left[j][v] -= 1
+            missing[i].append((v, u))
 
     errors = []
     for i, text in enumerate(shown):
@@ -1009,12 +1031,16 @@ def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = No
                             "numbers": [_fmt_num(v) for v, _ in missing[i]]})
         if wrong_unit[i]:
             reasons.append({"type": "unit_misread", "detail": "단위가 다름: " + ", ".join(wrong_unit[i])})
+        sub_rounding: list[dict] = []
         if subtitles:
-            a = Counter(number_values(spoken[i]))
-            b = Counter(number_values(normalize_tts_text(apply_pronunciation(sub_text))))
-            if a != b:
+            a = number_values(spoken[i])
+            b = number_values(normalize_tts_text(apply_pronunciation(sub_text)))
+            lost, left_over, pairs = vm.match_values(a, Counter(b))
+            sub_rounding = [{"want": w, "subtitle": h} for w, h in pairs]
+            if lost or left_over:
                 reasons.append({"type": "number_subtitle", "detail":
-                                f"자막 숫자 {[_fmt_num(v) for v in b.elements()]} ≠ 대본 숫자 {[_fmt_num(v) for v in a.elements()]}"})
+                                f"자막 숫자 {[_fmt_num(v) for v in b]} ≠ 대본 숫자 {[_fmt_num(v) for v in a]}",
+                                **({"rounding": sub_rounding} if sub_rounding else {})})
         near = _canon(" ".join(heard[max(0, i - 1):i + 2]))
         mine = _canon(heard[i])
         sim = _sim(_jamo(canon[i]), _jamo(mine))
@@ -1025,8 +1051,16 @@ def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = No
             r, seg = _best_window(c, mine or near)
             if r < WORD_SIM_MIN:
                 bad_words.append({"expected": tok, "heard": seg, "similarity": round(r, 3)})
-        if canon[i] and (sim < CUT_SIM_MIN or bad_words):
-            detail = f"음절 유사도 {sim:.2f}"
+        # #197: 선검증과 같은 자모 CER·같은 표준형. 두 표기 중 하나라도 기준 안이면 통과
+        cer, unknown = vm.jamo_cer(canon[i], mine), False
+        if canon[i] and cer > vm.CUT_CER_MAX:
+            said = " ".join(w["word"] for w in heard_words[i])
+            cer = min(cer, vm.jamo_cer(compare_form(spoken[i]), compare_form(said)))
+        over = bool(canon[i]) and cer > vm.CUT_CER_MAX
+        if over and mine and not bad_words:   # 어절 수까지 다르면 컷 경계를 믿을 수 없다 → unknown
+            unknown = len(heard[i].split()) != len(spoken[i].split())
+        if canon[i] and (bad_words or (over and not unknown)):
+            detail = f"음절 유사도 {sim:.2f} · CER {cer:.2f}"
             if bad_words:
                 detail += " · " + ", ".join(f"{w['expected']}→{w['heard']}" for w in bad_words)
             reasons.append({"type": "mispronounced", "detail": detail, "words": bad_words})
@@ -1069,6 +1103,10 @@ def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = No
         if stats is not None:
             total = len(want[i])
             stats.append({"cut": i + 1, "similarity": round(sim, 3) if canon[i] else 1.0,
+                          "cer": round(cer, 3) if canon[i] else 0.0,
+                          **({"pronunciation": "unknown"} if unknown else {}),
+                          **({"number_rounding": rounding[i]} if rounding[i] else {}),
+                          **({"rounding": sub_rounding} if sub_rounding else {}),
                           "number_match": round(1 - (len(missing[i]) + len(wrong_unit[i])) / total, 3) if total else 1.0,
                           "start": s0 if s0 is not None else v0, "end": s1 if s1 is not None else v1, **adjusted})
         if reasons:
@@ -1214,6 +1252,7 @@ def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_
     import difflib
     from collections import Counter
     from studio.pipeline.number_ko import apply_pronunciation, normalize_tts_text
+    from studio.tools import voice_metrics as vm
     exp = normalize_tts_text(apply_pronunciation(script or ""))
     if not _norm_ko(exp):
         return {"ok": False, "error": "비교할 대본 없음", "ratio": 0.0, "number_miss_rate": 1.0, "error_cuts": [],
@@ -1232,12 +1271,7 @@ def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_
     ratio = difflib.SequenceMatcher(None, exp_c, heard_c).ratio() if heard_c else 0.0
     want = number_values(exp)
     have = _heard_numbers(heard)[0]
-    missing = []
-    for v in want:
-        if have.get(v, 0) > 0:
-            have[v] -= 1
-        else:
-            missing.append(v)
+    missing = vm.missing_values(want, have)
     miss_rate = len(missing) / len(want) if want else 0.0
     if isinstance(subtitles, (str, Path)):
         subtitles = parse_srt(subtitles)
@@ -1276,7 +1310,8 @@ def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_
                                   "voice_start": x["voice_start"]} for x in stats if "voice_start_raw" in x],
             "failed_cuts": failed_cut_list(error_cuts, stats),
             "min_cut_similarity": worst["similarity"] if worst else None, "min_cut": worst["cut"] if worst else None,
-            "min_cut_threshold": CUT_SIM_MIN,
+            "min_cut_threshold": vm.CUT_CER_MAX,
+            "min_cut_cer": max((x["cer"] for x in stats), default=None),
             "min_cut_number_match": min((x["number_match"] for x in stats), default=1.0),
             "error_counts": dict(Counter(r["type"] for c in error_cuts for r in c["reasons"])),
             "heard": heard[:400], "expected": exp[:400]}

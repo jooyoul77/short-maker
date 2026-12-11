@@ -1,4 +1,4 @@
-"""자모 CER·핵심어 검사 (작업 지시서 #189). 선검증(voice_precheck)이 쓴다. 업로드 게이트 연결(항목 C)은 보류 중.
+"""자모 CER·핵심어 검사 (작업 지시서 #189). 선검증(voice_precheck)과 업로드 게이트가 같은 임계값·같은 숫자 비교를 쓴다(#197).
 
 임계값의 단일 출처. ai_gateway.quality_gate 는 순환을 피해 함수 안에서만 import 한다.
 """
@@ -7,6 +7,8 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
+from collections import Counter
+from decimal import Decimal
 
 from studio.core.paths import ROOT
 
@@ -15,6 +17,61 @@ TERM_NUMBER_MAX = 0.0       # 숫자+단위
 TERM_SHORT_MAX = 0.15       # 도메인 명사·고유명사 2음절 이하
 TERM_LONG_MAX = 0.25        # 3음절 이상
 CRITICAL_PATH = ROOT / "studio" / "pipeline" / "critical_terms.json"
+
+
+# ---------------------------------------------------------------- 소수 숫자 비교 (#197 A)
+def decimal_digits(v: float) -> str:
+    """소수부 자릿 문자열 (105.76→"76", 105.0→""). 끝 0 은 버린다."""
+    s = format(Decimal(repr(float(v))), "f")
+    return s.split(".", 1)[1].rstrip("0") if "." in s else ""
+
+
+def numbers_match(a: float, b: float) -> bool:
+    """같은 값이거나, 정수부가 같고 소수 자릿수만 잘린 값이면 True. 반올림 근사는 쓰지 않는다."""
+    if a == b:
+        return True
+    if int(a) != int(b) or (a < 0) != (b < 0):
+        return False
+    x, y = decimal_digits(a), decimal_digits(b)
+    return x.startswith(y) or y.startswith(x)
+
+
+def match_values(want: list[float], heard, tol: bool = True):
+    """(못 맞춘 want, 남은 heard Counter, [(want, heard)] 자릿수 차이로 맞춘 짝). heard 값 하나는 한 번만 쓴다."""
+    left = Counter(heard)
+    rest, missing, rounded = [], [], []
+    for v in want:                      # 완전 일치를 먼저 다 소비한다
+        if left[v] > 0:
+            left[v] -= 1
+        else:
+            rest.append(v)
+    for v in rest:
+        h = next((h for h, n in left.items() if n > 0 and numbers_match(v, h)), None) if tol else None
+        if h is None:
+            missing.append(v)
+        else:
+            left[h] -= 1
+            rounded.append((v, h))
+    return missing, +left, rounded
+
+
+def missing_values(want: list[float], heard, tol: bool = True) -> list[float]:
+    return match_values(want, heard, tol)[0]
+
+
+def number_diff(want: list[float], got: list[float]) -> tuple[list[float], list[float]]:
+    """(missing, extra) — 자막 대조용."""
+    missing, left, _ = match_values(want, Counter(got))
+    return missing, list(left.elements())
+
+
+def _decimal_term_heard(term: str, hyp: str) -> bool:
+    """소수 핵심어: 원문 숫자의 자릿수 접두사(정수부 이상)가 hyp 에 숫자 경계로 있으면 들은 것이다."""
+    m = re.match(r"-?(\d+)\.(\d+)", term)
+    if not m:
+        return False
+    ip, digits = m.group(1), m.group(1) + m.group(2)
+    return any(re.search(rf"(?<![0-9]){digits[:k]}(?![0-9])", hyp) for k in range(len(ip), len(digits) + 1))
 
 
 def jamo(s: str) -> str:
@@ -107,6 +164,8 @@ def critical_violations(display: str, spoken: str, heard: str, *, extra=None, co
     for term, kind in _collect(display, spoken, extra):
         c = canon(term)
         if context and c in context:          # 컷 경계를 넘어간 단어
+            continue
+        if _decimal_term_heard(term, hyp):    # canon 은 소수점을 지우므로 원문에서 판정 (#197)
             continue
         cer, seg = best_match_cer(c, hyp)
         limit = term_threshold(term)
