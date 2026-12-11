@@ -1,0 +1,144 @@
+[196] 로컬 LLM 샌드박스 가드(3회·10분 상한·격리) · GPU 작업 전 Ollama VRAM 언로드 · 알림 3종 쿨다운 정리 (뮤즈 2순위 마무리)
+작성: 금떵이 2026-12-11 13:25 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main f1c2b8d (#195 완료 뒤)
+작업 성격: 코드 추가 + 테스트 + 문서 + 커밋·푸시. 실제 TTS 합성·렌더·업로드·GPU·Ollama 실호출은 하지 않는다(§6). 예상 60~90분.
+턴 상한이 있으니 §2~§5 구현을 먼저 통째로 하고, 테스트는 마지막에 몰아 돌린다(중간 전체 pytest 반복 금지).
+
+■ 왜 하는가
+뮤즈 교차 검토(2026-12-11) 2순위 '최소형 무인 안정화'의 남은 3가지다. 주열님이 이 항목(#196)을 골랐다.
+ ① 로컬 qwen3:14b 에게 코드 수정을 맡길 때 저장소를 직접 건드리면 되돌리기 어렵다 → work/ 샌드박스에서 patch.diff 만 만들고, 3회·10분을 넘으면 격리(상위 모델/수동 전환)한다.
+ ② RTX 4070 12GB 에서 qwen3:14b 가 VRAM 에 남은 채 Qwen3-TTS/FLUX/Wan 이 올라가면 OOM 이 난다 → GPU 작업 직전에 Ollama 를 keep_alive 0 으로 내린다(꺼져 있으면 조용히 통과).
+ ③ #190 워치독의 텔레그램 3종은 이미 있지만 쿨다운이 '종류' 단위라 원인이 다른 알림까지 묻히고, 미설정 환경의 alerts.jsonl 기록을 고정하는 테스트가 없다 → 원인 단위로 정리하고 테스트로 못 박는다.
+
+■ 0. 중복 방지·기준선 (먼저 확인하고 시작)
+ 0-1. 아래가 이미 있으면 그 부분은 건너뛰고 "이미 구현(<경로/커밋>)" 만 로그에 남긴다. 셋 다 있으면 아무것도 고치지 말고 끝낸다.
+      - `ai_gateway\local_llm_guard.py` (①), `ai_gateway\vram_guard.py` (②), `tests\test_queue_notify.py` (③)
+ 0-2. `git log -1 --oneline` 이 `f1c2b8d` 이거나 그 이후인지 확인(다르면 해시를 로그에 적고 진행).
+ 0-3. `git status --short` 에 미커밋 변경이 있으면 건드리지 않는다. 내가 만든 파일만 add 한다.
+ 0-4. 기준선 pytest(반드시 이 파이썬): `studio\.venv\Scripts\python.exe -m pytest tests -q > work\196_pytest_before.txt 2>&1`
+      마지막 요약 줄과 **실패 테스트 이름 집합**을 결과 로그에 적는다. 기준은 `559 passed, 1 failed`.
+      알려진 기존 실패 `tests\test_rhythm_tts80.py::test_split_long_scenes` 는 고치지 말 것. **개수 비교 금지 — 이름 집합 비교.**
+ 0-5. `... -m pytest tests/test_queue_watchdog.py -q` → 지금 `10 passed` 여야 한다. 이 파일은 **고치거나 지우지 않는다**(§5).
+ 0-6. `kits\`·`work\`·`output\`·`assets\`·`queue\` 는 읽기만 한다. `queue\` 는 워커가 관리하므로 상태 파일·orders 를 손대지 않는다.
+
+■ 1. 지금 코드 사실 (열어서 확인. 아래는 2026-12-11 13:00 main 실측)
+ - `studio\queue\notify.py` (109줄): `KINDS={worker_down,queue_stall,dead_letter}`, `REALERT=timedelta(minutes=60)`, `alert(kind,title,lines,local_dir,now,force,sender,log)`, 토큰은 env → `studio\.env` → `config\telegram.json`, 미설정이면 `telegram_unconfigured.flag` 1회 + "텔레그램 미설정…" 로그, `alerts.jsonl` 한 줄 append. 3종 외 kind 는 ValueError.
+ - `studio\queue\watchdog.py` (271줄): `BACKOFF_MIN=(1,2,5)`, `MAX_RESTARTS=3`, `STALL_MIN=30`, `alert()` 래퍼, `once()` 에서 worker_down/queue_stall/dead_letter 만 notify. 다운 판정은 `heartbeat.is_alive`(STALE_SEC 600초).
+ - `studio\queue\runner.py:128` 이 dead_letter 실패 때 `notify.alert("dead_letter", …)` 를 직접 부른다(원인 = 항목 이름).
+ - `studio\queue\status.py`: `build_status()` 가 `watchdog.last_alert` 를 3종 키로, 최근 알림 20건을 `alerts.jsonl` 에서 읽는다.
+ - `ai_gateway\adapters\tts.py`: `Qwen3TTSAdapter._free_comfy()` 가 **ComfyUI 만** 비우고 `tools\qwen3_tts_worker.py` 를 Popen 한다. Ollama 언로드 없음.
+ - `tools\qwen3_tts_batch_worker.py`: `Qwen3TTSModel.from_pretrained(..., device_map="cuda:0")` 로 모델을 올린다(롱폼·쇼츠 배치). 여기서도 Ollama 언로드 없음.
+ - `stats_longform\longform_render.py:137 _tts_batch()` 가 `tts_venv` 로 배치 워커를 Popen 한다. `stats_longform\shorts_02.py` 가 이 함수를 재사용한다.
+ - `ai_gateway\adapters\base.py` 는 표준 라이브러리만 import 한다(os·subprocess·threading·time·dataclasses) → `tts_venv` 에서 `ai_gateway.vram_guard` 를 import 해도 안전하다. `ai_gateway\__init__.py` 도 `adapters.base` 데이터클래스만 import 한다.
+ - `ai_gateway\adapters\comfyui_image.py:147 free()`, `generate()` 756줄대, `ai_gateway\adapters\comfyui_video.py:230 generate()`.
+ - `.gitignore` 에 `work/`·`output/` 이 이미 있다 → 샌드박스·상태 파일은 커밋되지 않는다.
+
+■ 2. [A] 로컬 LLM 샌드박스 가드 — 신규 `ai_gateway\local_llm_guard.py`
+ 목적: 저위험·보조 코드 수정/스크립트 작업을 qwen3:14b 에게 맡길 때 **원본 저장소는 읽기만** 하고, 산출물은 `work\llm_sandbox\<id>\patch.diff` 하나로 남긴다. 상한을 넘으면 격리 플래그를 세우고 멈춘다.
+ 2-1. task.json (이 키 이름 그대로):
+   {"id":"196_sample","goal":"notify.alert 에 cause 인자 추가 설명 diff 만들기",
+    "model":"qwen3:14b","base_url":"http://127.0.0.1:11434","sandbox_root":"work/llm_sandbox",
+    "files":["studio/queue/notify.py"],"max_attempts":3,"max_seconds":600,"apply":false}
+   - `id`·`goal`·`files` 필수. `files` 는 저장소 루트 기준 상대경로이고 존재해야 한다(아니면 종료코드 2 + 사유).
+   - `max_attempts` 기본 3(하드 상한 3 — 3보다 큰 값은 3으로 깎고 경고), `max_seconds` 기본 600(하드 상한 600).
+ 2-2. 샌드박스: `<sandbox_root>\<id>\work\` 에 `files` 사본만 복사한다(원본은 `shutil.copy2` 로 읽기만). 모든 쓰기 함수는 `_inside(sandbox, path)` 검사를 통과해야 하고, 밖이면 `SandboxViolation` 을 던진다. **원본 저장소 파일에 write 하는 코드 경로가 하나도 없어야 한다.**
+ 2-3. 생성기 주입: `run_task(task, generator=None, clock=datetime.now, applier=None, log=print)`.
+   - `generator(task, context, remaining_sec) -> str` 기본 구현 `_ollama_generate()`: POST `{base_url}/api/chat`, `{"model","messages":[{system},{user}],"stream":False,"think":False,"options":{"temperature":0.2,"num_ctx":8192}}`, timeout=remaining_sec. system 에 "unified diff 만 출력, 설명·코드펜스 금지, 경로는 a/… b/… 상대경로만".
+   - context = `files` 별 현재 내용(각 4,000자 상한) + 이전 시도 거부 사유.
+   - 응답에서 ```diff 펜스·앞뒤 설명을 걷어내고 첫 `--- ` / `diff --git` 부터 diff 만 남긴다. diff 가 없으면 거부 사유 "diff 없음" 으로 다음 시도.
+ 2-4. patch 검증(전부 샌드박스 안에서): `git apply --check --whitespace=nowarn <patch>` 를 `cwd=<sandbox>\work` 로 실행(`--unsafe-paths` 금지, `-p1` 기본).
+   - 거부 규칙(거부도 **1회 시도로 계산**): 경로에 `..` 또는 절대경로(`/`, `\`, `X:`), `files` 목록 밖 경로, `kits/`·`output/`·`assets/`·`models`·`.env`·`queue/` 가 포함된 경로, patch 200KB 초과, 바이너리 diff(`GIT binary patch`).
+   - 거부 사유는 다음 시도 프롬프트에 넣는다. `git apply --check` 실패면 stderr 앞 400자를 사유로.
+ 2-5. 상한과 격리:
+   - 시도 횟수 ≥ 3 이거나 `clock() - started >= max_seconds` 면 즉시 중단. 생성 호출 timeout 은 **남은 시간**으로 넘긴다(넘기면 status="timeout").
+   - 결과 파일 `<sandbox_root>\<id>\state.json` (원자적 쓰기: tmp → os.replace, UTF-8 BOM 없이):
+     {"schema":"llm_sandbox_v1","id","goal","model","status":"ok|failed|timeout|attempts_exceeded|skipped",
+      "attempts":0,"elapsed_sec":0.0,"patch":"…\\patch.diff|null","sandbox":"…\\work",
+      "escalate":false,"escalate_reason":null,"next":null,"rejects":["사유",…],"finished_at":"YYYY-MM-DD HH:MM:SS"}
+   - 상한 초과(attempts_exceeded·timeout)·생성기 예외·Ollama 미실행이면 `escalate=true`, `next="parent_model"`(Ollama 미실행은 `status="skipped"`, `escalate_reason="local_llm_unavailable"`, `next="manual"`).
+   - `escalate=true` 면 `<sandbox_root>\<id>\escalate.flag` 에 같은 내용의 JSON 한 줄을 쓴다. `should_escalate(id, root=None) -> dict|None` 헬퍼로 읽는다.
+ 2-6. apply: `apply=true` 이고 `git apply --check` 통과일 때만 **샌드박스 안에서** `git apply` 한다. 원본 저장소 반영은 사람/상위 모델 몫이며 이 모듈은 하지 않는다. patch.diff 는 항상 남긴다.
+ 2-7. CLI: `python -m ai_gateway.local_llm_guard --task work\196_task.json [--dry-run]` → 마지막 줄에 `RESULT {json}` 한 줄(status·attempts·patch 경로·escalate). `--dry-run` 은 샌드박스 사본+프롬프트 파일만 만들고 모델은 부르지 않는다(네트워크 0).
+ 2-8. `python -m ai_gateway.local_llm_guard --selftest`: 가짜 generator·가짜 clock 으로 ① 정상 1회 통과 ② 3회 거부 → attempts_exceeded + escalate.flag ③ 10분 초과 → timeout ④ 경로 탈출 diff 거부 ⑤ 생성기 예외 → skipped/manual 를 돌려 `SELFTEST 통과/실패` 출력. **네트워크·Ollama 호출 금지.**
+ 2-9. `docs\local-llm-guard.md` 짧게(15~25줄): 언제 쓰는지, task.json 예시, 상태·격리 의미, `--dry-run`/`--selftest`, "원본 저장소는 절대 안 고친다" 한 줄.
+
+■ 3. [B] Ollama VRAM 언로드 — 신규 `ai_gateway\vram_guard.py`
+ 3-1. 표준 라이브러리만. 함수:
+   - `running(base_url=None, opener=None) -> list[str]`: GET `/api/ps` → `models[].name`(없으면 `model` 키). 실패는 `[]`.
+   - `unload(base_url=None, opener=None, timeout=5.0) -> dict`: 각 모델에 POST `/api/generate` `{"model":name,"keep_alive":0}`. 반환 `{"ok":bool,"unloaded":[names],"skipped":bool,"error":str|None}`. 모델이 0개면 POST 없이 `skipped=True`(Ollama 는 살아 있음). 연결 거부/URLError 면 `skipped=True, error=None` — **예외를 밖으로 던지지 않는다.**
+   - `free_gpu(comfy=True, ollama=True, log=print) -> dict`: ComfyUI free 가 가능하면(기존 `ComfyImageAdapter.free`, import 실패·미기동은 무시) 먼저 비우고 이어서 `unload()`. 어떤 경우에도 raise 하지 않는다. `os.environ["SHORTS_SKIP_VRAM_FREE"]=="1"` 이면 아무것도 하지 않고 `{"skipped":True,"reason":"env"}`.
+   - 로그는 한 줄만: `VRAM unload: qwen3:14b, gemma4:12b` / `VRAM unload: 모델 없음` / `VRAM unload: Ollama 미실행(통과)`. 반복 로그 금지. 토큰·URL 자격증명 없음(11434 뿐).
+   - 기본 base_url = `os.environ.get("AI_GATEWAY_OLLAMA", "http://127.0.0.1:11434")`.
+ 3-2. 연결 지점(전부 실제로 고친다):
+   1) `ai_gateway\adapters\tts.py` `Qwen3TTSAdapter`: `_free_comfy()` 를 `_free_gpu()` 로 바꿔 `vram_guard.free_gpu(comfy=True, ollama=True)` 한 번 호출한 뒤 Popen. `free_vram=False` 면 전체 생략(기존 테스트 보존).
+   2) `tools\qwen3_tts_batch_worker.py` `main()`: 모델 `from_pretrained` **직전**에 `free_gpu(comfy=False)`. import 는 `sys.path.insert(0, str(ROOT))` 후 `from ai_gateway.vram_guard import free_gpu` — 실패하면(경로·의존성) 조용히 넘어가되 `res["vram_free"]="import_failed"` 기록. import 때문에 워커가 죽으면 안 된다(try/except).
+   3) `tools\qwen3_tts_worker.py` `main()`: `import torch` 직전에 같은 호출, 결과를 `res["vram_unload"]` 에 한 줄 기록.
+   4) `stats_longform\longform_render.py::_tts_batch()`: qwen 분기 Popen 직전 `free_gpu(comfy=False)`(studio venv). `log("  VRAM 언로드 …")` 한 줄.
+   5) `ai_gateway\adapters\comfyui_image.py::generate()`: 첫 `/prompt` 제출 전 `free_gpu(comfy=False)` 1회(Ollama 만; ComfyUI 자기 자신은 비우지 않는다). `comfyui_video.py::generate()` 도 동일.
+ 3-3. 순서·중복: 같은 호출 안에서 Comfy free 를 두 번 부르지 않게 정리한다. 언로드 실패는 렌더/TTS 를 막지 않는다(경고 로그만, 결과 `extra`/`res` 에 한 필드).
+ 3-4. `python -m ai_gateway.vram_guard --selftest`: 가짜 opener 로 ① 모델 2개 → POST 2회 + `keep_alive:0` ② 모델 0개 → POST 0회 ③ 연결 거부 → skipped·예외 없음 ④ `SHORTS_SKIP_VRAM_FREE=1` → 호출 0회. `SELFTEST 통과/실패` 출력. **실제 Ollama 호출 금지.**
+ 3-5. `python -m ai_gateway.vram_guard --status`(선택): `running()` 결과만 한 줄 출력. 없으면 생략 가능.
+
+■ 4. [C] 알림 3종 정리(구멍만 메운다 — 3종·60분·alerts.jsonl 구조는 유지)
+ 4-1. `studio\queue\notify.py` `alert(...)` 에 **맨 끝 인자** `cause: str | None = None` 추가. 쿨다운 키 = `kind` (cause 없음) / `f"{kind}@{cause}"` (있음). `alert_last.json` 은 `{키: "YYYY-MM-DD HH:MM:SS"}` 로 키별 시각을 저장하고, 읽을 때 예전 형식(종류만 있는 키)도 그대로 인식한다(하위 호환).
+ 4-2. 같은 키는 60분 1회(`force=True` 예외). **원인이 다르면 같은 kind 라도 각각 1회** 알린다(dead_letter 항목 A·B).
+ 4-3. `studio\queue\runner.py` dead_letter 호출에 `cause=name` 전달. `studio\queue\watchdog.py` dead_letter 는 `cause=",".join(sorted(new_dead))` 또는 새 격리 항목 이름(없으면 `None`), worker_down·queue_stall 은 cause 없음.
+ 4-4. `status.py` `watchdog.last_alert` 는 **종류별 최신 시각**을 계속 3키로 낸다(`kind@cause` 키 중 최댓값). alerts.jsonl 레코드에 `cause` 필드를 추가(없으면 생략 가능).
+ 4-5. 미설정 환경: `alerts.jsonl` 기록 → flag 1회 로그 → 전송 시도 없음, 이 순서를 테스트로 고정. `--test` 미설정이면 "미설정" 만 출력하고 종료코드 0(현행 유지).
+ 4-6. 3종 외 kind 는 지금처럼 ValueError. 그리고 `Watchdog.once()` 가 `ok|legacy|starting|suspended`·복구·재시작 성공에서 notify 를 **한 번도** 부르지 않음을 테스트로 고정한다(텔레그램 3종 제한의 핵심).
+ 4-7. `queue\README.md` 한 줄만 수정: "텔레그램은 3종만(같은 종류 60분 1회)" → "텔레그램은 3종만(같은 **원인** 60분 1회)".
+
+■ 5. 하지 말 것
+ - 렌더·GPU·ComfyUI·TTS·STT·업로드 실행 금지, `ollama pull`/모델 다운로드 금지, 실제 Ollama·ComfyUI 호출 금지(가짜 opener 로만 검증).
+ - 기존 테스트 `tests\test_queue_watchdog.py`·`tests\test_queue_store.py`·`tests\test_queue_heartbeat.py` 를 고치거나 지우지 않는다(추가만). `tests\test_tts_batch_worker.py` 의 기존 계약(torch 미import 확인)도 유지.
+ - `18_watch_drive.bat`·`shorts_worker_hidden.vbs`·`worker_loop.bat`·`install_worker_task.ps1`·`install_watchdog_task.ps1`·`scripts\worker_watchdog.py` 수정 금지.
+ - `queue\` 아래 상태·orders 파일 수정·삭제 금지(워커 몫). force push 금지, 비밀값 출력 금지, 외부 라이브러리 추가 금지(표준 라이브러리 + 기존 의존성만).
+ - `work\`·`kits\`·`assets\`·`output\` 내용 수정 금지(가드가 만드는 `work\llm_sandbox\` 만 예외).
+
+■ 6. 테스트 (이 이름 그대로, tmp_path·가짜 opener·가짜 clock 만. 실제 git·네트워크·프로세스 금지)
+ tests\test_local_llm_guard.py
+   test_task_requires_id_goal_files / test_sandbox_copies_only_listed_files
+   test_patch_written_inside_sandbox_only(원본 저장소 파일 mtime·내용 불변까지 확인)
+   test_rejects_parent_escape_and_absolute_path / test_rejects_path_outside_files_list
+   test_three_rejects_end_with_attempts_exceeded_and_escalate_flag
+   test_ten_minute_budget_stops_with_timeout(가짜 clock 으로 601초)
+   test_generator_exception_marks_skipped_manual
+   test_dry_run_makes_no_model_call / test_apply_off_by_default
+   test_selftest_passes
+ tests\test_vram_guard.py
+   test_unloads_each_running_model_with_keep_alive_zero / test_no_running_model_makes_no_post
+   test_ollama_down_is_silent_skip / test_free_gpu_never_raises / test_env_escape_hatch_skips
+   test_tts_adapter_frees_before_worker_runs(주입 runner 로 호출 순서 기록)
+   test_batch_worker_frees_before_model_load(모듈 함수 monkeypatch)
+   test_comfy_image_unloads_ollama_before_prompt(가짜 _http_json 으로 /prompt 앞 호출 확인)
+ tests\test_queue_notify.py
+   test_only_three_kinds_allowed / test_unset_telegram_still_writes_alerts_jsonl_and_flag_once
+   test_same_kind_same_cause_suppressed_within_60min / test_same_kind_different_cause_not_suppressed
+   test_force_bypasses_cooldown / test_old_alert_last_format_still_read
+   test_credentials_not_in_alerts_jsonl(가짜 토큰을 env 로 넣고 파일에 그 문자열이 없음)
+   test_status_last_alert_has_three_kind_keys / test_watchdog_never_alerts_on_healthy_paths
+
+■ 7. 검증 (전부 실제로 돌리고 출력 요약을 결과 로그에 붙인다)
+ 7-1. `studio\.venv\Scripts\python.exe -m pytest tests/test_local_llm_guard.py tests/test_vram_guard.py tests/test_queue_notify.py -q`
+ 7-2. `... -m pytest tests/test_queue_watchdog.py tests/test_queue_store.py tests/test_queue_heartbeat.py tests/test_tts_batch_worker.py -q` → 기존 초록 유지
+ 7-3. `... -m pytest tests -q > work\196_pytest_after.txt 2>&1` → before/after 실패 **이름** 비교, 신규 실패 0
+ 7-4. `... -m ai_gateway.local_llm_guard --selftest` / `... -m ai_gateway.vram_guard --selftest` → 둘 다 통과
+ 7-5. `python -m studio.queue.notify --test` → 미설정이면 "미설정" 만(토큰 값이 출력에 없음)
+ 7-6. `... -m ai_gateway.local_llm_guard --task <임시 task.json> --dry-run` → 샌드박스 사본·프롬프트 생성, 모델 호출 0회 확인(`work\` 아래에만 생성)
+
+■ 8. 커밋·푸시
+ 8-1. 커밋 3개 권장(테스트·문서 포함):
+   `feat(guard): 로컬 LLM 샌드박스 가드 — 3회·10분 상한·경로 거부·격리 플래그 (#196 A)`
+   `feat(vram): GPU 작업 전 Ollama keep_alive 0 언로드 가드 (#196 B)`
+   `fix(alerts): 알림 3종 원인 단위 쿨다운·미설정 alerts.jsonl 테스트 (#196 C)` + `docs(history): #196 항목`
+ 8-2. `git push origin main` (force 금지). push 뒤 `git log -4 --oneline` 해시를 결과 로그에 적는다.
+ 8-3. 결과 로그(드라이브 `shorts-queue\done\` 규칙 그대로, 저장소 안에 shorts-queue 폴더를 만들지 말 것):
+   ① 커밋 SHA ② 신규·변경 파일 목록 ③ pytest before/after(통과·실패 수와 실패 이름) ④ 두 selftest 출력 ⑤ notify·dry-run 결과
+   ⑥ 못 한 것 ⑦ 남은 위험(예: tts_venv 에서 ai_gateway import 실패 가능성, Ollama /api/ps 버전 차이) ⑧ 다음 단계 1줄.
+
+■ 9. 완료 기준 (이게 다 참이어야 끝)
+ - 신규 3개 테스트 파일 전부 통과, 전체 pytest 신규 실패 0, 기존 실패 1건만 유지, `test_queue_watchdog.py` 10 passed 유지
+ - `ai_gateway\local_llm_guard.py` 가 원본 저장소를 쓰지 않고 `work\llm_sandbox\<id>\{patch.diff,state.json,escalate.flag}` 만 만든다(3회·600초 상한, 초과 시 escalate=true·next=parent_model)
+ - `ai_gateway\vram_guard.py` 가 `keep_alive: 0` 으로 모델을 내리고, Ollama·ComfyUI 가 꺼져 있으면 조용히 통과하며 절대 raise 하지 않는다
+ - TTS 어댑터·단문/배치 TTS 워커·롱폼 배치·ComfyUI 이미지/영상 진입 전에 이 가드가 실제로 불린다(테스트로 확인)
+ - 알림은 3종 그대로이고, 같은 원인 60분 1회 / 다른 원인은 따로, 미설정이어도 alerts.jsonl 에 남는다
+ - 커밋이 origin/main 에 올라가 있다
