@@ -446,12 +446,17 @@ def write_srt(words: list[dict], out: Path) -> Path:
 
 
 # ===================================================================== 5) 렌더
-def render_segments(shots: list[dict], vis: dict, work: Path) -> Path:
+def render_segments(shots: list[dict], vis: dict, work: Path, lock: dict | None = None) -> Path:
+    """lock({컷 번호: video_manifest 항목})이 있으면 해시가 맞는 세그먼트는 다시 렌더하지 않는다 (#197)."""
     from studio.pipeline import ffmpeg as ff
     seg_dir = work / "seg"
-    if seg_dir.exists():
+    kept: set[int] = set()
+    if lock:
+        from studio.tools.video_precheck import check_cut_lock
+        kept = set(check_cut_lock(shots, seg_dir, lock)["locked"])
+    elif seg_dir.exists():
         shutil.rmtree(seg_dir)
-    seg_dir.mkdir(parents=True)
+    seg_dir.mkdir(parents=True, exist_ok=True)
     lst = []
     for s in shots:
         if s["source"] == "external_clip":   # 이미 1080x1920 으로 크롭된 클립의 구간 (모자라면 마지막 프레임 유지)
@@ -462,8 +467,9 @@ def render_segments(shots: list[dict], vis: dict, work: Path) -> Path:
             clip = {"id": f"c{s['i'] + 1:03d}", "kind": "still", "src": str(vis[s["visual"]]["path"]),
                     "in": 0.0, "out": s["dur"], "kb": s["kb"]}
         name = f"seg_{s['i'] + 1:03d}.mp4"
-        args, _ = ff.segment_args(clip, name, W, H, FPS)
-        _run(args, seg_dir)
+        if s["i"] + 1 not in kept:
+            args, _ = ff.segment_args(clip, name, W, H, FPS)
+            _run(args, seg_dir)
         lst.append(f"file '{name}'")
     (seg_dir / "list.txt").write_text("\n".join(lst) + "\n", encoding="utf-8")
     video = work / "video_noaudio.mp4"
@@ -758,7 +764,15 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
     log(f"컷 {len(shots)}개 · 첫 컷 {cuts[0]:.2f}s · 평균 {total / len(cuts):.2f}s")
 
     ass = build_subs(words, order.get("hook_text"), float(order.get("hook_seconds", 1.8)), work / "subs.ass")
-    video = render_segments(shots, vis, work)
+    from studio.tools import video_precheck as vpc
+    use_precheck = order.get("video_precheck", True) is not False
+    lock = None
+    if use_precheck:
+        for s in shots:               # 같은 id 의 그림이 바뀌면 컷 해시도 바뀐다
+            s["src_sha"] = vpc._sha(vis[s["visual"]]["path"])
+        if order.get("video_manifest_lock") is True:
+            lock = vpc.locked_cuts(work)
+    video = render_segments(shots, vis, work, lock=lock)
     kind = str(order.get("sfx_kind") or rh["sfx"].get("kind") or "kitchen_snap")
     sfx_path = audio_kit.ensure(kind) if kind in audio_kit.SFX else None
     times = sfx_events(shots, kind, int(rh["sfx"].get("every_n_cuts", 2)), total) if sfx_path else []
@@ -773,6 +787,27 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
     from studio.pipeline import script_sidecar as _sc        # #123: 이 mp4 가 실제로 읽은 대본을 옆에 남긴다
     _sc.write(final, voice.get("tts_text") or order["narration"], kind="focus_short", name=name,
               narration=order["narration"])
+
+    def _video_rerender(failed: list[int], _round: int) -> dict:
+        """실패 컷만 다시 렌더 → concat → mux (#197)."""
+        try:
+            keep = {str(c["cut"]): {**c, "status": "pass"}
+                    for c in vpc.check_cut_lock(shots, work / "seg")["cuts"] if c["cut"] not in failed}
+            v = render_segments(shots, vis, work, lock=keep)
+            mux(v, narr, sfx_path or narr, times, gain, ass, final, total, overlays)
+            return {"ok": True}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)[:300]}
+
+    if use_precheck:                                          # #197: 결과는 리포트만, 렌더를 실패시키지 않는다
+        try:
+            vrep = vpc.precheck_video(final, shots=shots, words=words, srt=srt, work=work,
+                                      rerender=_video_rerender if order.get("video_precheck_rerender") else None)
+            rep["video_precheck"] = vrep
+            vpc.lock_and_save(work, vrep, shots)
+            log(f"영상 선검증: {vrep['status']} {vrep['reason']}")
+        except Exception as e:  # noqa: BLE001
+            log(f"경고: 영상 선검증 실패: {e}")
     cv = order.get("cover_visual") if order.get("cover_visual") in vis else shots[0]["visual"]
     cover_src = vis[cv]["path"]
     if vis[cv]["source"] == "external_clip":        # 클립이면 가운데 프레임을 커버 배경으로
