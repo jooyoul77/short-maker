@@ -192,3 +192,9 @@
 - ① 요약: `stats_longform` 렌더 뒤 `video_precheck` 자동 실행(`mode: spec`), `next_teaser`(마지막 3초), 이슈 쇼츠 `anchor: none|opening|pip`, `studio/tools/anchor_voice_lab.py`.
 - ② 근거 커밋: `feat(shorts)` (#198 A·B·C)·`feat(voice)` (#198 D).
 - ③ 유효: 유효. `shorts_render` 는 `lr.time_chunks` 등 8개 함수가 `longform_render` 에 없어 #198 이전부터 실행 불가(미수정).
+
+## #199 품질감독 5대 KPI 성적표 (2026-12-11)
+
+- ① 요약: 컷 리듬·첫 3초 훅·소리 3룰, `kpi_report` O/X 성적표(`video_kpi_report.json`), `strict_kpi`(기본 off), 이슈·제품 쇼츠 연결, issue_short 주문 `video_precheck`·`strict_kpi` 키 허용.
+- ② 근거 커밋: `feat(video)` (#199 A·B)·`feat(shorts)` (#199 C)·`fix(queue)` (#199 D).
+- ③ 유효: 유효. 3룰은 advisory(`strict_kpi` 일 때만 불합격). `shorts_render` 는 휴면이라 미연결.
