@@ -1,0 +1,154 @@
+[197] 소수 숫자 게이트 수정 · 선검증↔업로드 게이트 기준 통일 · 영상 5대 경량 룰 + video_manifest 컷 잠금 (뮤즈 3순위)
+작성: 금떵이 2026-12-11 13:40 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main 5901271 (#196 완료 뒤)
+작업 성격: 코드 수정·추가 + 테스트 + 문서 + 커밋·푸시. 실제 TTS·렌더·업로드·GPU·Ollama·ComfyUI 호출은 하지 않는다(§5). 예상 90~120분.
+턴 상한이 있으니 §2~§4 구현을 먼저 통째로 하고, pytest 는 §6 마지막에 몰아 돌린다(중간 전체 pytest 반복 금지).
+
+■ 왜 하는가
+뮤즈 교차 검토(2026-12-11) 3순위다. 주열님이 이 항목(#197)을 골랐다.
+ ① #192·#194 환율 쇼츠가 멀쩡한 음성을 두 번 재렌더하고도 막혔다. 원인은 소수다 — 대본 "105.76"·"1.12" 를 음성이 "105.7"·"1" 로 들리면 게이트·선검증이 '숫자 누락'으로 오탐한다(아래 §0-1 재현). 실제로 선검증 CER 은 0.02~0.05 로 좋았는데도 컷 2개가 fail 이었다(§0-1 재현에서 같은 값이 나온다).
+ ② #189 에서 미룬 'C'(선검증 기준을 업로드 게이트와 통일)를 마무리한다. 지금은 같은 음성이 선검증(자모 CER 0.18)과 게이트(자모 difflib 0.75)에서 서로 다른 잣대로 판정돼, 선검증 통과분이 게이트에서 뒤집힐 수 있다.
+ ③ 영상은 아직 렌더 뒤 검사가 없다. 무거운 AI 없이 ffprobe·Pillow·sha256·whisper 타임스탬프·ffmpeg 프레임 5대로 컷별 사전 검증하고, 통과 컷은 video_manifest.json 에 잠가 실패 컷만 최대 2라운드 다시 렌더할 수 있게 한다.
+
+■ 0. 재현·중복 확인 (먼저 확인하고 시작)
+ 0-1. 버그 재현(지금은 아래가 전부 오탐으로 나와야 정상이다. 재현되면 §2 로 간다):
+   studio\.venv\Scripts\python.exe -c "from ai_gateway.quality_gate import audit_cuts as a; print([(c['cut'],r['type'],r['detail']) for c in a('원달러 환율은 105.76원까지 내려갔습니다.', [{'word':w} for w in '원달러 환율은 105.7원까지 내려갔습니다'.split()]) for r in c['reasons']])"
+   → 지금 `number_misread … 105.76원` 이 나온다. 이어서 소수 3단 대조:
+   ... -c "from ai_gateway.quality_gate import audit_cuts as a; s='원달러 환율은 105.76원까지 내려갔습니다.'; [print(x, [(r['type'],r['detail']) for c in a(s,[{'word':w} for w in '원달러 환율은 백오 점 칠육 원까지 내려갔습니다'.split()],[{'start':0.0,'end':2.0,'text':f'원달러 환율은 {x}원까지 내려갔습니다'}]) for r in c['reasons']]) for x in ('105.76','105.7','105')]"
+   → 105.7·105 는 `number_subtitle`, 105.76 은 통과. 그리고 핵심어:
+   ... -c "from studio.tools import voice_metrics as vm, voice_plan as vp; p=vp.build_plan('원달러 환율은 105.76원까지 내려갔습니다.', llm=False)['cuts'][0]; print(vm.critical_violations('105.76원', p['spoken'], vm.canon('백오 점 칠 원')))"
+   → `{'term': '105.76원', 'cer': 0.125, 'threshold': 0.0 …}` 1건.
+ 0-2. 아래가 이미 있으면 그 부분만 건너뛰고 "이미 구현(<경로/커밋>)" 을 로그에 남긴다. 셋 다 있으면 아무것도 고치지 말고 끝낸다.
+   - `studio\tools\voice_metrics.py` 의 `numbers_match`·`missing_values` (①), `studio\tools\video_precheck.py` (③), `tests\test_gate_decimal.py`.
+ 0-3. `git log -1 --oneline` 이 `5901271` 이거나 그 이후인지 확인(다르면 해시를 로그에 적고 진행). `git status --short` 에 미커밋 변경이 있으면 건드리지 않고 내가 만든 파일만 add.
+ 0-4. 기준선 pytest(반드시 이 파이썬): `studio\.venv\Scripts\python.exe -m pytest tests -q > work\197_pytest_before.txt 2>&1`
+   마지막 요약 줄과 **실패 테스트 이름 집합**을 결과 로그에 적는다(개수 비교 금지 — 이름 집합 비교). 알려진 기존 실패 `tests\test_rhythm_tts80.py::test_split_long_scenes` 는 고치지 말 것. 폰트·ffmpeg 경로 때문에 나는 실패는 그대로 둔다.
+ 0-5. `kits\`·`work\`·`output\`·`assets\`·`queue\` 는 읽기만 한다. `queue\` 상태·orders 는 워커 몫이라 손대지 않는다.
+
+■ 1. 지금 코드 사실 (2026-12-11 13:30 main 5901271 실측. 열어서 확인하고 시작)
+ - `ai_gateway\quality_gate.py` (1457줄)
+   · `audit_cuts(script, words, subtitles=None, stats=None, media=None)` 960행: 컷별 ① 숫자 ② 뭉개짐 ③ 타이밍.
+     - 984~1000행 `left = [Counter(c) …]`, `want = [number_items(x)+native_items(x)]` → 값 **완전 일치**로만 소비(`left[i][v] > 0`). 안 맞으면 `missing[i]` → `number_misread`.
+     - 1016~1021행 자막 숫자: `a = Counter(number_values(spoken[i]))`, `b = Counter(number_values(normalize_tts_text(apply_pronunciation(sub_text))))`, `a != b` 면 `number_subtitle`.
+     - 1026~1030행 발음: `sim = _sim(_jamo(canon[i]), _jamo(mine))` → `sim < CUT_SIM_MIN`(0.75) 또는 `bad_words` 면 `mispronounced`. `bad_words` 는 3음절 이상 토큰을 `_best_window` 로 보고 `WORD_SIM_MIN`(0.65) 미만일 때.
+     - 1084행 `stats.append({... "number_match": …})`, 1089행 `failed_cut_list`.
+   · `_heard_numbers(text)` 872행 → `(Counter(값→개수), {값: {단위}})`. 4곳이 이걸 쓴다(`audit_cuts`·`audio_stt_audit`·`voice_precheck`·`voice_plan._accept`).
+   · `number_items` 716행 / `number_values` 728행 / `_fmt_num` 733행 / `_canon` 777행(숫자 구절을 `_fmt_num` 값으로 바꾸고 `_norm_ko` 로 '.'·공백 제거).
+   · `audio_stt_audit` 1205행: 1240~1252행 전역 `want`/`have` 카운터 완전 일치 → `missing`, `miss_rate`. `ok = ratio >= min_ratio and miss_rate <= num_miss_max and not error_cuts`. 1279행 `"min_cut_threshold": CUT_SIM_MIN`.
+   · `run_upload_gate` 1330행 → `frame_gate` + `audio_stt_audit`, 실패 컷만 `plan_fixes`→`rerender` 최대 2회.
+ - `studio\tools\voice_metrics.py` (91줄): 모듈 첫 줄이 "업로드 게이트 연결(항목 C)은 보류 중" 이라고 적고 있다. `CUT_CER_MAX=0.18`·`TERM_NUMBER_MAX=0.0`·`TERM_SHORT_MAX=0.15`·`TERM_LONG_MAX=0.25`, `jamo`·`jamo_cer`·`canon`·`best_match_cer`·`term_threshold`·`critical_terms`·`critical_violations`·`without_reported`. `canon` 은 순환을 피해 함수 안에서 `ai_gateway.quality_gate._canon` 을 import 한다.
+ - `studio\tools\voice_precheck.py` (318줄): `precheck_voice` 100행대 — `lost = Counter(_heard_numbers(e)[0]) - Counter(_heard_numbers(hn)[0])`(134행) → `missing`(137행). `missing`·`dates`·`critical` 이면 **status="fail"**, 아니면 `cer <= CER_MAX` pass, 아니면 어절 수가 다르면 `unknown`, 같으면 fail(141~146행). `ok = not failed and audio ok`.
+ - `studio\pipeline\number_ko.py`: `normalize_tts_text("105.76")` → `"백오 점 칠육"`, `"1.12"` → `"일 점 일이"`. `_NUM` 정규식이 소수를 잡는다.
+ - `studio\tools\script_pronounce_guard.py`: `_NUM_RE`(160행), `_read_number`/`_read_decimal`(138~152행) → `"백오점 칠육"`, `_clean_num_str`(89행, 소수 끝 0 제거), `_number_found`(276행), `verify_numbers_preserved`(329행), `guard_cut`(356행).
+ - `studio\tools\voice_plan.py`: `rule_spoken`(표시→읽기) / `gate_form`(게이트·사이드카용).
+ - `studio\pipeline\focus_short.py` (878줄): `W,H,FPS = 1080,1920,30`, `SUB_STYLE={"size":96,"margin_v":640,"outline":8,"shadow":3}`, `SUB_MAX_CHARS=10`. `build()` 687행 → quality_gate → visuals → `make_voice` → whisper words → `shots` → `build_subs`(.ass) → `render_segments` 449행(`work\seg\seg_001.mp4 …` + concat → `work\video_noaudio.mp4`) → `mux(...)` → `final` → `write_srt` 429행 → `_sc.write` → 커버 → 리포트. `shots[i] = {i,start,dur,visual,source,move,kb|clip_in,clip_out,sentence}`.
+ - `ai_gateway\kinetic_subs.py`: `group_lines(words, max_chars)` 196행(어절 폭 0.35·문장부호·0.6초 쉼), `build_events` 242행, `STYLE`(`size`92, `margin_v`470), `ass_header` PlayResX/Y=1080/1920.
+ - `studio\pipeline\cover.py::find_font()` 19행: `C:\Windows\Fonts\malgun.ttf` 없으면 **RuntimeError**.
+ - `ai_gateway\quality_gate.py::find_srt` 768행 / `parse_srt` 756행 (영상 옆 .srt).
+ - `tests\conftest.py`: 테스트는 `SHORTS_SKIP_VRAM_FREE=1` 로 돈다(#196).
+
+■ 2. [A] 소수 숫자 비교 — 공용 헬퍼 + 5곳 연결 (버그 수정)
+ 원칙: **자릿수가 잘린 것만 인정하고, 값이 다른 것은 계속 실패**시킨다. 반올림 근사는 쓰지 않는다.
+ 2-1. `studio\tools\voice_metrics.py` 에 추가(단일 출처. quality_gate 는 기존처럼 함수 안에서 import):
+   - `def decimal_digits(v: float) -> str`: 소수부의 '자릿 문자열'(`105.76`→`"76"`, `105.0`/`105`→`""`, `1.12`→`"12"`). `format(Decimal(repr(float(v))), "f")` 로 부동소수 잔재를 없애고 **끝 0 을 버린다**(`repr(105.0)`=`'105.0'` 이라 안 버리면 `105` 의 자릿이 `"0"` 이 되어 `105`↔`105.76` 이 오히려 실패한다 — 실측 함정).
+   - `def numbers_match(a: float, b: float) -> bool`: `a == b` → True. 아니면 `int(a) == int(b)` 이고 한쪽 `decimal_digits` 가 다른 쪽의 **접두사**(빈 문자열 포함)일 때만 True.
+     · True: `105.76`↔`105.7`, `105.76`↔`105`, `1.12`↔`1.1`, `5.0`↔`5`, `0.633`↔`0.63`, `3.75`↔`3.7`
+     · False: `105.76`↔`105.2`, `1.12`↔`1.2`, `97`↔`91`, `105.76`↔`10`, `0.5`↔`0.05`
+   - `def missing_values(want: list[float], heard, tol: bool = True) -> list[float]`: `heard` 는 `Counter`/dict(값→개수). 1차로 **완전 일치**를 소비하고, 남은 want 만 `numbers_match` 로 남은 heard 를 소비한다(heard 값 하나는 한 번만). 끝까지 못 맞춘 want 만 반환. `tol=False` 면 예전 동작(완전 일치만).
+   - `def number_diff(want: list[float], got: list[float]) -> tuple[list[float], list[float]]`: 같은 규칙으로 `(missing, extra)` — 자막 대조용.
+ 2-2. 연결(전부 실제로 고친다. `_heard_numbers` 시그니처는 바꾸지 않는다):
+   1) `voice_precheck.precheck_voice` 132~137행: `lost` 카운터 빼기를 `vm.missing_values([v for v,_ in want_items], _heard_numbers(hn)[0])` 로 교체. `want_items = number_items(e)+native_items(e)` 를 한 번만 계산. `missing` 문자열 목록 형식(`f"{v:g}"`)과 10 미만 필터는 그대로 두되 **필터를 `digits or v >= 10 or v != int(v)` 로 넓힌다**(소수는 10 미만이어도 값 비교로 판정해야 오탐이 사라진다).
+   2) `quality_gate.audit_cuts` 984~1000행: 컷 안 완전 일치 → 남은 값은 `numbers_match` 로 컷 안에서, 그 다음 앞뒤 컷(기존 `pending` 루프와 같은 순서)에서 소비. 완전 일치가 우선이어야 같은 값이 두 번 쓰이지 않는다. 작은 헬퍼 `take(cut_index, value) -> float|None`(일치한 heard 값 또는 None)로 묶고 import 는 함수 첫머리에서 한 번.
+   3) `quality_gate.audit_cuts` 1016~1021행 `number_subtitle`: `Counter` 비교 대신 `vm.number_diff(...)`. `missing`·`extra` 가 **둘 다 비어야** 통과. detail 문자열은 지금 형식 유지(`자막 숫자 [...] ≠ 대본 숫자 [...]`), 뒤에 ` (소수 자릿수 차이 허용)` 을 붙이지 말고 `rounding` 키로만 남긴다.
+   4) `quality_gate.audio_stt_audit` 1240~1252행: 같은 방식으로 `missing` 계산(전역 `miss_rate`, `missing_numbers` 는 그대로). 기준선 회귀 `test_one_wrong_number_blocks_even_if_rate_is_low`(100~1000원, 500→505)는 **계속 실패해야 한다**.
+   5) `voice_metrics.critical_violations`: 소수 용어는 CER 판정 전에 값 비교를 먼저 한다. **`c = canon(term)` 은 소수점을 지워 `"10576원"` 이 되므로 `c` 에서 소수를 찾으면 안 된다 — `term` 원문에서 `re.match(r"-?\d+(?:\.\d+)?", term)` 로 잡는다.** 그리고 `hyp`(자모 표준형)에서 자릿 문자열의 접두사를 **숫자 경계**로 검색한다: `digits = term 숫자만`, `ip = 정수부 자릿수`, `cands = [digits[:k] for k in range(len(ip), len(digits)+1)]`, `re.search(rf"(?<![0-9]){p}(?![0-9])", hyp)` 중 하나라도 맞으면 그 용어는 위반이 아니다. (실측: `105.76원` ↔ `1057원`·`105원` 통과, `1052원`·`12배` 는 위반 유지.) 소수가 아닌 숫자 용어(`97%`)는 지금처럼 `TERM_NUMBER_MAX=0.0`(완전 일치) 유지 — `test_basics`·`test_table_failures` 가 그대로 통과해야 한다. import 는 함수 첫머리에서 한 번만.
+ 2-3. 기록: 오탐을 없애되 흔적은 남긴다. `audit_cuts` 의 `stats` 각 컷에 `"number_rounding": [{"want": 105.76, "heard": 105.7}, …]`(없으면 키 생략), `voice_precheck` 컷 dict 에 `"rounded_numbers": ["105.76→105.7", …]`(없으면 생략). 판정은 바꾸지 않는다.
+ 2-4. 하지 말 것: `number_items`·`_fmt_num`·`_canon` 의 숫자 추출 규칙을 바꾸지 않는다(`test_gate_number_particle.py`·`test_number_ko.py`·`test_gate_glued_units.py` 가 고정하고 있다). `_canon` 은 소수점을 지우므로(`105.76원`→`10576원`) 소수 판정은 반드시 원문에서 한다 — `_canon` 자체를 고치면 기존 테스트가 깨진다. `number_subtitle`·`number_misread` 의 **오탐만** 없애고, 값이 실제로 다른 경우의 검출력은 유지한다.
+ 2-5. 착수 전에 참고: 위 2-1~2-4 방식은 기존 게이트·선검증 테스트 106개(`test_gate_*`·`test_tts_cut_audit`·`test_voice_*`·`test_upload_gate`·`test_longform_gate111`)를 **그대로 통과하는 것을 별도 환경에서 확인했다**. 통과가 안 되는 테스트가 나오면 내 테스트를 고치지 말고 코드를 맞춘다.
+
+■ 3. [B] 선검증 ↔ 업로드 게이트 기준 통일 (#189 C 마무리)
+ 목표: 같은 (대본, STT 어절, 자막) 입력이면 **선검증이 통과시킨 컷을 게이트가 발음·숫자로 뒤집지 않는다**. 방향은 한쪽만 보장하면 된다(게이트가 타이밍·자막으로 더 잡는 것은 정상).
+ 3-1. 임계값 단일 출처: 게이트 컷 판정을 `sim < CUT_SIM_MIN` 에서 `vm.jamo_cer(canon[i], mine) > vm.CUT_CER_MAX` 로 바꾼다(선검증과 같은 0.18). `_sim`/`CUT_SIM_MIN` 은 **보고용으로만** 남기고 `# 판정에 쓰지 않음(#197)` 주석 + `deprecated` 표시. `audio_stt_audit` 의 `min_cut_threshold` 는 `vm.CUT_CER_MAX`(0.18)로 바꾸고 `min_cut_cer`·`min_cut_similarity`(difflib, 기존 키 유지)를 함께 낸다.
+ 3-2. `unknown` 규칙 통일: 게이트에서 CER 초과라도 **어절 수가 다르고 bad_words 가 비어 있으면** `mispronounced` 로 실패시키지 않고 stats 에 `"pronunciation": "unknown"` 만 남긴다(선검증의 unknown 과 같은 뜻). 어절 수가 같으면 지금처럼 실패.
+ 3-3. #189 보류 사유 유지: 3음절 단어 검사(`WORD_SIM_MIN=0.65`)를 핵심어 검사로 **교체하지 않는다**. 유지 + (숫자·핵심어는 §2 의 공용 함수로) 추가만 한다. `tests\test_gate_number_particle.py::test_cut_audit_still_detects_mispronunciation` 이 계속 통과해야 한다.
+ 3-4. 정규화 통일: 선검증 STT 쪽 `_comparable()`(rule_spoken 경유)와 게이트의 `apply_pronunciation(..., "stt_equiv")`→`_canon` 이 소수·날짜에서 같은 값을 내도록, 선검증도 최종 비교는 `_canon(_comparable(x))` 한 줄로 모은다(지금 구조 유지, 중복 제거만). `_comparable` 은 규칙 함수 호출을 그대로 둔다.
+ 3-5. 문서: `studio\tools\voice_metrics.py` 첫 줄의 "업로드 게이트 연결(항목 C)은 보류 중" 을 "게이트와 같은 임계값·같은 숫자 비교를 쓴다(#197)" 로 고치고, `docs\CLAUDE_HISTORY.md` 의 `#189` 항목 끝 "보류" 줄에 "→ #197 에서 통일(3음절 단어 검사는 유지)" 한 줄 덧붙인다.
+
+■ 4. [C] 영상 5대 경량 룰 + `video_manifest.json` 컷 잠금
+ 신규 `studio\tools\video_precheck.py` (스키마 `video_manifest_v1`, `voice_precheck.py` 자매 모듈). 무거운 AI·GPU·네트워크 없음. 새 외부 라이브러리 금지(표준 라이브러리 + Pillow + 기존 ffmpeg/ffprobe 실행).
+ 4-1. 함수(이 이름 그대로):
+   - `def probe(path, run=None) -> dict`: `{ok, duration, width, height, fps, has_audio, audio_codec, audio_channels, error}`. `ffprobe -v error -show_format -show_streams -of json`. 실패해도 raise 하지 않고 `ok=False, error`.
+   - `def check_container(pr: dict, expect: str = "portrait", max_sec: float = 59.0) -> dict`: ① 길이 `<= max_sec`, ② 해상도 portrait `1080x1920` / landscape `1920x1080`, ③ 오디오 스트림 존재. 각 항목 `{rule, ok, detail}`.
+   - `def check_subtitle_fit(lines, style=None, font=None, canvas=(1080,1920), margin=60) -> dict`: ② Pillow. 줄마다 `ImageDraw.textbbox((0,0), text, font=…)` 폭 + `2*(outline+shadow)` 가 `canvas[0]-2*margin` 을 넘으면 fail(잘림), 빈 줄 fail, 3줄 이상 fail(한 줄 원칙). 폰트는 `cover.find_font()` → 예외면 `ImageFont.load_default(size=style size)`(Pillow 13 에서 동작 확인) → 그것도 안 되면 `load_default()` 로 계속하고 결과에 `"font_fallback": true`, 이때는 가용 폭에 10% 여유를 준다. **예외를 밖으로 던지지 않는다.**
+   - `def cut_spec_hash(shot: dict) -> str`: `{visual, dur, move, kb 또는 clip_in/out}` 를 정렬 JSON → sha256 앞 12자. 같은 그림·같은 길이·같은 움직임이면 같은 해시.
+   - `def check_cut_lock(shots, seg_dir, manifest=None) -> dict`: ③ 컷별 `seg_dir/seg_NNN.mp4` 의 sha256(없으면 None) 과 `cut_spec_hash` 를 manifest 의 잠긴 항목과 비교 → `{"cuts":[{cut, spec_hash, file_hash, status: "locked"|"dirty"|"missing"}], "dirty":[…], "locked":[…]}`, `manifest=None` 이면 전부 dirty 로 본다(첫 실행).
+   - `def check_sync(words, subtitles, max_off: float = 0.2) -> dict`: ④ 자막 블록 시작 ↔ 그 블록 첫 단어 시작 `<= max_off`, 블록 끝은 `마지막 단어 끝` ~ `+0.5초`(write_srt 의 +0.4 규칙) 사이. 어절이 블록 밖으로 새면 fail. `words`·`subtitles` 는 이미 있는 것만 쓴다(**새 STT 호출 금지**).
+   - `def check_frames(video, run=None, black_min: float = 0.2, still_max: float = 4.0, filter_black=None) -> dict`: ⑤ ffmpeg `-vf "blackdetect=d=0.2:pix_th=0.10,freezedetect=n=-60dB:d=0.5" -f null -` 의 **stderr** 파싱 → `{"black":[{start,end}], "freeze":[{start,end}], "ok": …, "skipped": bool}`. stderr 줄은 `black_start:0 black_end:1.966667 black_duration:1.966667`·`lavfi.freezedetect.freeze_start: 0` 처럼 `:` 뒤 공백이 있을 수도 없을 수도 있다(둘 다 파싱). 규칙: 검은 화면 `black_min` 이상 → fail. 정지 화면은 `still_max`(4.0초, `STANDARDS.md` 정지 4초) 초과만 fail, 그 이하는 경고(실사진 쇼츠는 정지컷이 정상). **freezedetect 는 start/end 짝으로 여러 구간을 낼 수 있으니 구간 길이를 합산해 `still_max` 초과 여부를 본다.** `ffmpeg` 가 없으면 `skipped=True, ok=True`.
+   - `def precheck_video(video, *, shots=None, words=None, srt=None, work=None, expect="portrait", rerender=None, max_rounds=2, probe_fn=None, frame_fn=None) -> dict`: 5룰을 모아 `{schema:"video_precheck_v1", ok, status:"pass|fail|skipped", rules:{container,subtitle,cuts,sync,frames}, failed_cuts:[…], rounds, reason}`. `rerender` 콜백이 있으면 실패 컷만 `rerender(failed_cuts, round)` 호출 후 다시 검사, **최대 2라운드**(3라운드 금지). 콜백이 없으면 1회 검사만. 어떤 경우에도 raise 하지 않는다(실패-오픈: 검사 불가는 `skipped`).
+   - `def lock_and_save(work, rep: dict, shots=None, seg_dir=None) -> Path`: `work\video_manifest.json` 에 `{"schema":"video_manifest_v1","video":…, "raw_sha256":…, "cuts":[{cut, spec_hash, file_hash, status, rules, checked_at}], "rounds":…}` 를 원자적(tmp→`os.replace`, UTF-8 BOM 없이)으로 쓴다. 통과(`status in ("locked","pass")`) 컷만 다음 실행에서 재사용 대상.
+   - `def locked_cuts(work) -> dict[str, dict]`: manifest 읽기(없거나 깨지면 `{}`).
+   - `python -m studio.tools.video_precheck <영상> [--cuts cuts.json] [--work <폴더>] [--expect portrait|landscape]` CLI, 마지막 줄 `RESULT {json}`.
+   - `python -m studio.tools.video_precheck --selftest`: 가짜 probe·가짜 frame·tmp_path 로 ① 정상 통과 ② 60초 → fail ③ 검은 화면 → fail ④ 자막 1줄 폭 초과 → fail ⑤ 해시 바뀐 컷만 dirty ⑥ 2라운드에서 멈춤. `SELFTEST 통과/실패` 출력. **실제 영상·ffmpeg 없이 돈다.**
+ 4-2. 연결(기존 파이프라인을 깨지 않는 선택형):
+   - `studio\pipeline\focus_short.py`: `render_segments(shots, vis, work, lock=None)` 로 인자 하나 추가(기본 None=지금과 동일). `lock` 이 dict(잠긴 컷)면 그 컷의 세그먼트가 `file_hash` 까지 맞을 때 렌더를 건너뛰고 재사용, 아니면 기존대로 렌더. `build()` 끝(`write_srt` 뒤, 커버 만들기 전)에:
+     `if order.get("video_precheck", True) is not False:` → `precheck_video(final, shots=shots, words=words, srt=srt, work=work, rerender=(_video_rerender if order.get("video_precheck_rerender") else None))` 결과를 `rep["video_precheck"]` 에 넣고 `lock_and_save`. **이것 때문에 렌더를 실패시키지 않는다**(리포트만). `order.get("video_manifest_lock")` 가 True 일 때만 `render_segments(..., lock=locked_cuts(work))`.
+   - `_video_rerender(failed_cuts, round)` 는 build 안의 작은 클로저로: 해당 컷만 `ff.segment_args` 로 다시 렌더 → concat → `mux` 재실행. 30줄 이내, 실패하면 `{"ok": False, "error": …}` 만 돌려주고 멈춘다.
+ 4-3. 문서: `docs\video-precheck.md` (15~25줄) — 5룰 표, `video_manifest.json` 의미(잠긴 컷 유지·실패 컷 2라운드), 주문서 키 3개(`video_precheck`·`video_precheck_rerender`·`video_manifest_lock`), "검사 불가면 막지 않는다" 한 줄.
+
+■ 5. 하지 말 것
+ - 실제 TTS·STT(whisper 모델 로드)·렌더·업로드·GPU·ComfyUI·Ollama 호출 금지. 새 모델 다운로드 금지. `--selftest` 는 가짜 함수만.
+ - `18_watch_drive.bat`·`shorts_worker_hidden.vbs`·`worker_loop.bat`·`install_worker_task.ps1`·`install_watchdog_task.ps1`·`scripts\worker_watchdog.py`·`queue\` 상태 수정 금지. force push 금지.
+ - 기존 테스트를 약화·삭제하지 않는다(추가만). 특히 `test_gate_number_particle.py`·`test_tts_cut_audit.py`·`test_gate_native_numbers.py`·`test_voice_metrics.py`·`test_upload_gate.py`·`test_voice_precheck.py` 의 단정을 느슨하게 고치지 말 것. 통과가 안 되면 코드를 고친다.
+ - `work\`·`kits\`·`assets\`·`output\` 내용 수정 금지(내가 만드는 `work\197_*`·`work\video_precheck\` 만 예외). 비밀값 출력 금지.
+
+■ 6. 테스트 (이 이름 그대로, tmp_path·가짜 함수만. 실제 ffmpeg 는 §7-5 한 번만)
+ tests\test_gate_decimal.py  (A)
+   test_numbers_match_prefix_rules / test_numbers_match_rejects_other_digits
+   test_missing_values_exact_first_then_tolerant / test_missing_values_counts_once
+   test_stt_tail_drop_is_not_number_misread(105.76 vs 105.7, 1.12 vs 1.1)
+   test_stt_whole_decimal_drop_is_not_number_misread(105 vs 105.76)
+   test_wrong_decimal_digit_still_fails(105.76 vs 105.2)
+   test_subtitle_decimal_truncation_not_reported(105.7 vs 105.76 → number_subtitle 없음)
+   test_decimal_critical_term_not_violated / test_integer_term_stays_strict(97% vs 91%)
+   test_voice_precheck_decimal_cut_passes(CER<0.18, missing 빈 목록, status pass)
+   test_stats_carry_number_rounding(통과했지만 기록은 남는다)
+ tests\test_gate_precheck_parity.py  (B)
+   test_gate_uses_same_cer_threshold(min_cut_threshold == vm.CUT_CER_MAX)
+   test_precheck_pass_implies_gate_not_mispronounced(같은 대본·어절·자막)
+   test_precheck_pass_implies_gate_not_number_misread
+   test_word_count_mismatch_is_unknown_not_fail
+   test_word_check_still_detects_mispronunciation(#189 유지)
+   test_decimal_tolerance_shared_by_both
+ tests\test_video_precheck.py  (C)
+   test_probe_reports_duration_size_audio / test_duration_over_59_seconds_fails
+   test_missing_audio_stream_fails / test_wrong_resolution_fails
+   test_subtitle_line_too_wide_fails / test_subtitle_font_fallback_still_works
+   test_cut_spec_hash_changes_with_spec / test_cut_lock_marks_dirty_and_locked
+   test_precheck_rerender_only_failed_cuts / test_rerender_stops_after_two_rounds
+   test_sync_offset_over_point_two_fails / test_black_frames_fail_but_still_photo_ok
+   test_manifest_written_atomically_and_read_back / test_precheck_is_fail_open
+   test_selftest_passes
+
+■ 7. 검증 (전부 실제로 돌리고 출력 요약을 결과 로그에 붙인다)
+ 7-1. `... -m pytest tests/test_gate_decimal.py tests/test_gate_precheck_parity.py tests/test_video_precheck.py -q`
+ 7-2. `... -m pytest tests/test_gate_number_particle.py tests/test_tts_cut_audit.py tests/test_gate_native_numbers.py tests/test_voice_metrics.py tests/test_voice_precheck.py tests/test_upload_gate.py tests/test_gate_glued_units.py tests/test_voice_4stage_dryrun.py tests/test_gate_timing_silence.py -q` → 기존 초록 유지
+ 7-3. `... -m pytest tests -q > work\197_pytest_after.txt 2>&1` → before/after **실패 이름 집합** 비교, 신규 실패 0
+ 7-4. `... -m studio.tools.video_precheck --selftest` → 통과
+ 7-5. 실제 ffmpeg 1회 확인(합성 2초, GPU 없음): `ffmpeg -y -f lavfi -i color=c=black:s=1080x1920:r=30:d=2 -f lavfi -i sine=f=440:d=2 -shortest -c:v libx264 -pix_fmt yuv420p work\197_black.mp4` → `... -m studio.tools.video_precheck work\197_black.mp4` 가 `black` 으로 fail, `testsrc2` 로 만든 같은 길이 컬러 클립은 통과. (ffmpeg 가 없으면 건너뛰고 로그에 적는다)
+ 7-6. §0-1 재현 명령 3개를 다시 돌려 **오탐 0건**임을 보인다(105.7·105·핵심어 모두 통과).
+
+■ 8. 커밋·푸시
+ 8-1. 커밋 3개 권장(테스트·문서 포함):
+   `fix(gate): 소수 자릿수 잘림을 오탐으로 보지 않는다 — 공용 numbers_match·missing_values (#197 A)`
+   `refactor(gate): 선검증과 같은 자모 CER·숫자 기준으로 통일 (#197 B)`
+   `feat(video): 5대 경량 사전 검증·video_manifest 컷 잠금·2라운드 재렌더 (#197 C)` + `docs(history): #197 항목`
+ 8-2. `git push origin main`(force 금지). push 뒤 `git log -5 --oneline` 해시를 결과 로그에 적는다.
+ 8-3. 결과 로그(드라이브 `shorts-queue\done\` 규칙 그대로):
+   ① 커밋 SHA ② 신규·변경 파일 목록 ③ pytest before/after(통과·실패 수와 **실패 이름 집합 차이**) ④ selftest·ffmpeg 결과 ⑤ §0-1 재현 3건의 전후 ⑥ 못 한 것 ⑦ 남은 위험(예: 59초 상한과 실제 롱폼, 정지컷 freeze 오탐 여지) ⑧ 다음 단계 1줄.
+
+■ 9. 완료 기준 (이게 다 참이어야 끝)
+ - `105.76`·`1.12` 가 STT 에서 `105.7`·`105`·`1.1` 로 들려도 `number_misread`·`number_subtitle`·핵심어 위반이 나지 않고, `105.2`·`1.2` 같은 **다른 값**은 계속 잡힌다
+ - 선검증이 통과시킨 컷을 게이트가 발음·숫자로 뒤집지 않는다(같은 0.18·같은 숫자 비교), 3음절 단어 검사 0.65 는 유지
+ - `studio\tools\video_precheck.py` 가 5룰을 내고, `video_manifest.json` 에 컷별 해시·상태를 잠그며, 실패 컷만 `rerender` 로 **최대 2라운드** 돈다
+ - `precheck_video` 는 어떤 경우에도 raise 하지 않고, `focus_short.build` 가 `rep["video_precheck"]` 를 남기되 렌더를 깨지 않는다
+ - 신규 3개 테스트 파일 통과, 전체 pytest 신규 실패 0(기존 실패 이름 집합 유지), selftest 통과
+ - 커밋이 origin/main 에 올라가 있다
