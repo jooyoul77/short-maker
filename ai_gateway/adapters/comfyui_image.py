@@ -15,6 +15,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
+from .. import vram_guard
 from .base import ImageRequest, ImageResult, Stopwatch, VramMonitor
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -157,6 +158,7 @@ class ComfyImageAdapter:
         mon = VramMonitor(probe=self.vram_probe) if self.vram_probe else VramMonitor()
         try:
             graph = build_workflow(model, req)
+            vram = vram_guard.free_gpu(comfy=False)             # Ollama 만 내린다 (#196)
             with Stopwatch() as sw, mon:
                 r = self._http_json("/prompt", {"prompt": graph, "client_id": uuid.uuid4().hex})
                 if r.get("node_errors"):
@@ -193,5 +195,7 @@ class ComfyImageAdapter:
         except Exception as e:  # noqa: BLE001 — 실패도 표준 결과로 돌려준다
             res.error = f"{type(e).__name__}: {e}"
             res.elapsed_sec = getattr(locals().get("sw"), "sec", 0.0) or 0.0
+        if "vram" in locals():
+            res.extra = {**(res.extra or {}), "vram_unload": vram}
         res.peak_vram_mb = mon.peak_mb
         return res

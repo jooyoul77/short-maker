@@ -28,6 +28,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
+from .. import vram_guard
 from .base import Stopwatch, VideoRequest, VideoResult, VramMonitor
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -242,6 +243,7 @@ class ComfyVideoAdapter:
         except Exception as e:  # noqa: BLE001
             res.error = f"{type(e).__name__}: {e}"
             return res
+        vram = vram_guard.free_gpu(comfy=False)                 # Ollama 만 내린다 (#196)
         tries = []
         sizes = [(req.width, req.height)] + [s for s in RESOLUTION_LADDER if s[0] * s[1] < req.width * req.height]
         for i, (w, h) in enumerate(sizes):
@@ -251,7 +253,7 @@ class ComfyVideoAdapter:
             if res.ok or not is_oom(res.error) or i == len(sizes) - 1:
                 break
             self._free_vram()                                  # OOM → 메모리 비우고 한 칸 낮은 해상도로
-        res.extra = {**(res.extra or {}), "tries": tries, "oom_fallback": len(tries) > 1}
+        res.extra = {**(res.extra or {}), "tries": tries, "oom_fallback": len(tries) > 1, "vram_unload": vram}
         res.peak_vram_mb = max(t["peak_vram_mb"] or 0 for t in tries) or None
         return res
 

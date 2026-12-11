@@ -141,6 +141,8 @@ def _tts_batch(items: list[dict], engine: str):
     py = ROOT / "tts_venv" / "Scripts" / "python.exe"
     if engine == "qwen" and py.exists():
         log(f"Qwen3-TTS 배치 합성 {len(items)}문장 (소희)")
+        from ai_gateway.vram_guard import free_gpu
+        free_gpu(comfy=False, log=lambda m: log("  " + m))
         p = subprocess.Popen([str(py), str(ROOT / "tools" / "qwen3_tts_batch_worker.py"), "--jobs", str(jobs)],
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
         last = ""

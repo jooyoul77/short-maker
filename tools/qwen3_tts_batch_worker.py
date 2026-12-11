@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
 import time
 from pathlib import Path
 
@@ -44,6 +45,12 @@ def main() -> int:
         import soundfile as sf
         import torch
         from qwen_tts import Qwen3TTSModel
+        try:                                   # Ollama VRAM 언로드 (#196). 실패해도 합성은 계속
+            sys.path.insert(0, str(ROOT))
+            from ai_gateway.vram_guard import free_gpu
+            res["vram_free"] = free_gpu(comfy=False)
+        except Exception:  # noqa: BLE001
+            res["vram_free"] = "import_failed"
         t0 = time.time()
         model = Qwen3TTSModel.from_pretrained(str(MODEL_DIR), device_map="cuda:0", dtype=torch.bfloat16,
                                               attn_implementation="sdpa")

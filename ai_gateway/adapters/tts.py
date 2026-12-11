@@ -1,7 +1,7 @@
 """TTS 어댑터 (Phase 58) — Qwen3-TTS 1.7B CustomVoice(Sohee, 기본) · edge-tts(빠른 폴백).
 
 Qwen3-TTS 는 ComfyUI·studio venv 와 분리된 tts_venv(torch cu128 + qwen-tts)에서 tools/qwen3_tts_worker.py 를
-하위 프로세스로 돌린다(마지막 줄 `RESULT {...}` JSON 을 읽음). 실행 전에 ComfyUI VRAM 을 비운다.
+하위 프로세스로 돌린다(마지막 줄 `RESULT {...}` JSON 을 읽음). 실행 전에 ComfyUI·Ollama VRAM 을 비운다.
 edge-tts 는 studio venv 에서 바로 MS 클라우드 음성(ko-KR-SunHiNeural)을 받아 ffmpeg 로 wav 변환한다(GPU 0).
 """
 from __future__ import annotations
@@ -44,15 +44,12 @@ class Qwen3TTSAdapter:
     def __init__(self, runner=subprocess.run, free_vram=True):
         self.runner, self.free_vram = runner, free_vram
 
-    def _free_comfy(self) -> None:
+    def _free_gpu(self) -> dict | None:
+        """ComfyUI free + Ollama 언로드 (#196). free_vram=False 면 전체 생략."""
         if not self.free_vram:
-            return
-        try:
-            from . import ComfyImageAdapter
-            from .. import registry
-            ComfyImageAdapter(registry.COMFY_URL).free()
-        except Exception:  # noqa: BLE001 — ComfyUI 꺼져 있으면 그냥 넘어간다
-            pass
+            return None
+        from .. import vram_guard
+        return vram_guard.free_gpu(comfy=True, ollama=True)
 
     def generate(self, m: dict, req: TTSRequest) -> TTSResult:
         speaker = req.speaker or m.get("default_voice", "Sohee")
@@ -65,7 +62,7 @@ class Qwen3TTSAdapter:
                "--language", req.language or "Korean"]
         if req.instruct:
             cmd += ["--instruct", req.instruct]
-        self._free_comfy()
+        vram = self._free_gpu()
         t0 = time.time()
         try:
             p = self.runner(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -83,7 +80,8 @@ class Qwen3TTSAdapter:
             return _base(m, ok=False, speaker=speaker, elapsed_sec=wall, error=r.get("error"), extra=r)
         return _base(m, ok=True, path=str(out), speaker=speaker, audio_sec=r.get("audio_sec"),
                      sample_rate=r.get("sample_rate"), elapsed_sec=wall, peak_vram_mb=r.get("peak_vram_mb"),
-                     extra={k: r.get(k) for k in ("load_sec", "generate_sec", "rtf", "attn_implementation", "torch")})
+                     extra={**{k: r.get(k) for k in ("load_sec", "generate_sec", "rtf", "attn_implementation", "torch")},
+                            **({"vram_unload": vram} if vram else {})})
 
 
 class EdgeTTSAdapter:
