@@ -101,6 +101,447 @@
     "note": "서연 톤 수치는 #205 실측(문장 끝 쉼 790ms, 독립 재측정 750ms — 둘 다 표본 1개)을 lab 의 seoyeon_style 프리셋(gap 상한 0.34초·rate 1.16 = 우리 TTS 1.0≈280음절/분 전제·pitch 222.2Hz)에만 반영했다. VoiceDesign 합성 경로에는 피치 시프트·배속을 적용하지 않는다 — 속도·쉼은 instruct 문장(moderate natural pace, no long pauses, not sleepy)으로만 제어한다. 합성 뒤 잰 실제 음절/분·쉼은 candidates 항목의 pace 에 적는다."
   },
   "locked": false,
-  "locked_note": "주열님이 후보 3개를 듣고 1개를 고르기 전에는 잠그지 않는다(선택 뒤 그 seed 만 고정).",
-  "note": "프롬프트는 영어 한 문장만 instruct 로 넣는다. 한국어 설명은 기록용 병기다."
+  "locked_note": "주열님이 후보 A/B/C 중 1개를 고르기 전에는 잠그지 않는다(선택 뒤 그 seed 만 고정).",
+  "note": "프롬프트는 영어 한 문장만 instruct 로 넣는다. 한국어 설명은 기록용 병기다.",
+  "baseline_2026_12_12": {
+    "name": "candidate_2_seed202",
+    "seed": 202,
+    "prompt": "A Korean woman in her late 20s, news anchor, mid-low timbre, calm and trustworthy, clear pronunciation, moderate natural pace, not sleepy, not breathy, no drawn-out vowels, no long pauses",
+    "file": "D:\\shorts-maker\\work\\voice_design_lab\\candidates\\candidate_2_seed202.wav",
+    "source": "work/voice_design_lab",
+    "sha256": "8ee409f2c8bdbd2b",
+    "rule": "기준점 — 덮어쓰기·삭제 금지(지시서 2). 이 파일로 채널 음성을 쓰지 않는다.",
+    "measured": {
+      "seconds": 6.32,
+      "f0": {
+        "median": 231.9,
+        "p05": 155.3,
+        "p95": 347.8,
+        "p25": 192.8,
+        "p75": 262.9,
+        "range": 192.5,
+        "iqr": 70.1,
+        "voiced_ratio": 0.86
+      },
+      "pace": {
+        "syllables_per_min": 332.3,
+        "script_chars": 35,
+        "seconds": 6.32,
+        "pause_sec": 0.968,
+        "pause_count": 3,
+        "internal_pause_count": 1,
+        "silence_ratio": 0.153,
+        "pause_after_first_sentence_ms": 312.0,
+        "pause_start_sec": [
+          0.0,
+          1.53,
+          5.89
+        ]
+      },
+      "sentence_end_pause_ms": 300.0,
+      "end_fall": {
+        "f0_drop_hz": 26.3,
+        "rms_drop_db": 3.5
+      },
+      "lufs": -27.9,
+      "peak_dbfs": -11.51
+    },
+    "target_seoyeon": {
+      "pause_ms": 790.0,
+      "syllables_per_min": 280.3,
+      "f0_median_hz": 222.2,
+      "end_f0_drop_hz": 31.8,
+      "source": "seoyeon_ref_tone.json",
+      "sentence_end_pause_ms": 790.0,
+      "script_syllables_per_min": 319.7
+    }
+  },
+  "tone_v2": {
+    "schema": "anchor_tone_v2_v1",
+    "generated_at": "2026-12-12 00:35",
+    "model": {
+      "id": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "apache-2.0",
+      "dir": "D:\\shorts-maker\\models_audio\\Qwen__Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "weights_gb": 4.21,
+      "weights": true,
+      "bytes": 4515695644,
+      "gb": 4.21,
+      "ok": true,
+      "downloaded": false
+    },
+    "sampling": {
+      "do_sample": true,
+      "temperature": 0.9,
+      "top_k": 50,
+      "top_p": 1.0,
+      "repetition_penalty": 1.05
+    },
+    "test_line": "경제 소식입니다. 오전 국내 주요지수는 안정적인 흐름으로 거래를 시작했습니다.",
+    "number_line": {
+      "id": "num",
+      "label": "숫자 문장",
+      "orig": "금리는 4%로 동결됐습니다.",
+      "spoken": "금리는 사 퍼센트로 동결됐습니다."
+    },
+    "one_variable": "seed 202 고정·문장 고정·프롬프트만 A/B/C 로 다름",
+    "control": {
+      "name": "control_seed202_206prompt",
+      "prompt": "A Korean woman in her late 20s, news anchor, mid-low timbre, calm and trustworthy, clear pronunciation, moderate natural pace, not sleepy, not breathy, no drawn-out vowels, no long pauses",
+      "seed": 202,
+      "metrics": {
+        "file": "D:\\shorts-maker\\work\\anchor_tone_v2\\candidates\\control_seed202_206prompt.wav",
+        "bytes": 418604,
+        "seconds": 8.72,
+        "f0": {
+          "median": 179.8,
+          "p05": 117.3,
+          "p95": 290.9,
+          "p25": 150.9,
+          "p75": 202.5,
+          "range": 173.7,
+          "iqr": 51.6,
+          "voiced_ratio": 0.826
+        },
+        "pace": {
+          "syllables_per_min": 240.8,
+          "script_chars": 35,
+          "seconds": 8.72,
+          "pause_sec": 2.944,
+          "pause_count": 4,
+          "internal_pause_count": 2,
+          "silence_ratio": 0.338,
+          "pause_after_first_sentence_ms": 1064.0,
+          "pause_start_sec": [
+            0.0,
+            1.55,
+            4.33,
+            7.65
+          ]
+        },
+        "sentence_end_pause_ms": 830.0,
+        "sentence_end_pause_count": 2,
+        "pause_rule": "pause>=250ms",
+        "end_fall": {
+          "f0_drop_hz": -28.9,
+          "rms_drop_db": -0.6
+        },
+        "rate_peak": 250.4,
+        "silence_ratio": 0.659,
+        "noise": {
+          "quiet_dbfs": -78.1,
+          "speech_p90_dbfs": -13.3,
+          "snr_db_est": 64.7,
+          "peak_dbfs": -3.99,
+          "clipped": 0
+        },
+        "lufs": -18.3,
+        "peak_dbfs": -3.92
+      },
+      "note": "같은 seed·같은 문장으로 #206 프롬프트를 다시 뽑은 대조군(프롬프트 변경분만 남긴다)"
+    },
+    "candidates": [
+      {
+        "key": "A",
+        "label": "A 음높이·안정감",
+        "name": "candidate_3_seed202_pitch",
+        "seed": 202,
+        "prompt": "A Korean woman in her late 20s, professional news anchor, mid-low timbre, steady and authoritative, calm and trustworthy, clear pronunciation, moderate measured pace, falling sentence endings, short pause after each sentence, not breathy, not sleepy, no drawn-out vowels",
+        "changed": "mid-low timbre + steady and authoritative + falling sentence endings + short pause after each sentence",
+        "seed_shifted": false,
+        "wav": "D:\\shorts-maker\\work\\anchor_tone_v2\\candidates\\candidate_3_seed202_pitch.wav",
+        "mp3": "D:\\shorts-maker\\work\\anchor_tone_v2\\candidates\\candidate_3_seed202_pitch.mp3",
+        "sha256": "b419d69770781e71",
+        "metrics": {
+          "file": "D:\\shorts-maker\\work\\anchor_tone_v2\\candidates\\candidate_3_seed202_pitch.wav",
+          "bytes": 353324,
+          "seconds": 7.36,
+          "f0": {
+            "median": 235.3,
+            "p05": 122.1,
+            "p95": 333.3,
+            "p25": 200.0,
+            "p75": 296.3,
+            "range": 211.2,
+            "iqr": 96.3,
+            "voiced_ratio": 0.834
+          },
+          "pace": {
+            "syllables_per_min": 285.3,
+            "script_chars": 35,
+            "seconds": 7.36,
+            "pause_sec": 1.872,
+            "pause_count": 4,
+            "internal_pause_count": 2,
+            "silence_ratio": 0.254,
+            "pause_after_first_sentence_ms": 896.0,
+            "pause_start_sec": [
+              0.0,
+              1.42,
+              4.04,
+              6.76
+            ]
+          },
+          "sentence_end_pause_ms": 910.0,
+          "sentence_end_pause_count": 1,
+          "pause_rule": "pause>=250ms",
+          "end_fall": {
+            "f0_drop_hz": 13.7,
+            "rms_drop_db": 8.8
+          },
+          "rate_peak": 283.6,
+          "silence_ratio": 0.747,
+          "noise": {
+            "quiet_dbfs": -76.6,
+            "speech_p90_dbfs": -18.3,
+            "snr_db_est": 58.3,
+            "peak_dbfs": -8.62,
+            "clipped": 0
+          },
+          "lufs": -23.1,
+          "peak_dbfs": -8.61
+        },
+        "vs_control": {
+          "f0_median_hz": 55.5,
+          "sentence_end_pause_ms": 80.0,
+          "syllables_per_min": 44.5,
+          "end_f0_drop_hz": 42.6
+        },
+        "anchor_score": {
+          "items": {
+            "1_중저음·안정": {
+              "score": 2,
+              "why": "F0 235.3Hz(목표 222.2) · 사분위 폭 96.3Hz"
+            },
+            "2_또박한_발음": {
+              "score": null,
+              "why": "숫자 문장 STT 전"
+            },
+            "3_문장_끝_내리막": {
+              "score": 3,
+              "why": "문장 끝 F0 하강 +13.7Hz"
+            },
+            "4_숨·문장경계": {
+              "score": 5,
+              "why": "문장 끝 쉼 910ms(목표 790ms) · 첫 문장 뒤 896.0ms"
+            },
+            "5_측정된_속도": {
+              "score": 4,
+              "why": "285.3음절/분(목표 300~350)"
+            }
+          },
+          "total": 14,
+          "max": 25,
+          "scored_items": 4,
+          "note": "수치 루브릭(1~5점×5항목). 청취 평가가 아니며, 음색·억양의 좋고 나쁨은 수치로 가릴 수 없다."
+        }
+      },
+      {
+        "key": "B",
+        "label": "B 속도·쉼",
+        "name": "candidate_4_seed202_pause",
+        "seed": 202,
+        "prompt": "A Korean woman in her late 20s, professional news anchor, mid-low timbre, calm and trustworthy, clear pronunciation, slightly slower than conversational speed, deliberate short pauses before key words and after each sentence, falling sentence endings, not breathy, not sleepy",
+        "changed": "slightly slower than conversational speed + deliberate short pauses before key words and after each sentence",
+        "seed_shifted": false,
+        "wav": "D:\\shorts-maker\\work\\anchor_tone_v2\\candidates\\candidate_4_seed202_pause.wav",
+        "mp3": "D:\\shorts-maker\\work\\anchor_tone_v2\\candidates\\candidate_4_seed202_pause.mp3",
+        "sha256": "ebe21090fd5b6980",
+        "metrics": {
+          "file": "D:\\shorts-maker\\work\\anchor_tone_v2\\candidates\\candidate_4_seed202_pause.wav",
+          "bytes": 341804,
+          "seconds": 7.12,
+          "f0": {
+            "median": 197.5,
+            "p05": 120.9,
+            "p95": 250.0,
+            "p25": 163.3,
+            "p75": 222.2,
+            "range": 129.1,
+            "iqr": 58.9,
+            "voiced_ratio": 0.811
+          },
+          "pace": {
+            "syllables_per_min": 294.9,
+            "script_chars": 35,
+            "seconds": 7.12,
+            "pause_sec": 2.072,
+            "pause_count": 4,
+            "internal_pause_count": 2,
+            "silence_ratio": 0.291,
+            "pause_after_first_sentence_ms": 880.0,
+            "pause_start_sec": [
+              0.0,
+              1.31,
+              3.83,
+              6.34
+            ]
+          },
+          "sentence_end_pause_ms": 880.0,
+          "sentence_end_pause_count": 1,
+          "pause_rule": "pause>=250ms",
+          "end_fall": {
+            "f0_drop_hz": 26.6,
+            "rms_drop_db": 11.7
+          },
+          "rate_peak": 308.3,
+          "silence_ratio": 0.711,
+          "noise": {
+            "quiet_dbfs": -79.7,
+            "speech_p90_dbfs": -13.2,
+            "snr_db_est": 66.5,
+            "peak_dbfs": -3.56,
+            "clipped": 0
+          },
+          "lufs": -18.3,
+          "peak_dbfs": -3.3
+        },
+        "vs_control": {
+          "f0_median_hz": 17.7,
+          "sentence_end_pause_ms": 50.0,
+          "syllables_per_min": 54.1,
+          "end_f0_drop_hz": 55.5
+        },
+        "anchor_score": {
+          "items": {
+            "1_중저음·안정": {
+              "score": 3,
+              "why": "F0 197.5Hz(목표 222.2) · 사분위 폭 58.9Hz"
+            },
+            "2_또박한_발음": {
+              "score": null,
+              "why": "숫자 문장 STT 전"
+            },
+            "3_문장_끝_내리막": {
+              "score": 5,
+              "why": "문장 끝 F0 하강 +26.6Hz"
+            },
+            "4_숨·문장경계": {
+              "score": 5,
+              "why": "문장 끝 쉼 880ms(목표 790ms) · 첫 문장 뒤 880.0ms"
+            },
+            "5_측정된_속도": {
+              "score": 4,
+              "why": "294.9음절/분(목표 300~350)"
+            }
+          },
+          "total": 17,
+          "max": 25,
+          "scored_items": 4,
+          "note": "수치 루브릭(1~5점×5항목). 청취 평가가 아니며, 음색·억양의 좋고 나쁨은 수치로 가릴 수 없다."
+        }
+      },
+      {
+        "key": "C",
+        "label": "C 발음·선명도",
+        "name": "candidate_5_seed202_clear",
+        "seed": 202,
+        "prompt": "A Korean woman in her late 20s, professional news anchor, mid-low timbre, calm and trustworthy, crisp consonants, precise enunciation, clear pronunciation of numbers and proper nouns, moderate measured pace, falling sentence endings, not breathy, not sleepy",
+        "changed": "crisp consonants + precise enunciation + clear pronunciation of numbers and proper nouns",
+        "seed_shifted": false,
+        "wav": "D:\\shorts-maker\\work\\anchor_tone_v2\\candidates\\candidate_5_seed202_clear.wav",
+        "mp3": "D:\\shorts-maker\\work\\anchor_tone_v2\\candidates\\candidate_5_seed202_clear.mp3",
+        "sha256": "e25311f45e3e58df",
+        "metrics": {
+          "file": "D:\\shorts-maker\\work\\anchor_tone_v2\\candidates\\candidate_5_seed202_clear.wav",
+          "bytes": 341804,
+          "seconds": 7.12,
+          "f0": {
+            "median": 238.8,
+            "p05": 153.1,
+            "p95": 326.5,
+            "p25": 216.2,
+            "p75": 285.7,
+            "range": 173.5,
+            "iqr": 69.5,
+            "voiced_ratio": 0.828
+          },
+          "pace": {
+            "syllables_per_min": 294.9,
+            "script_chars": 35,
+            "seconds": 7.12,
+            "pause_sec": 1.776,
+            "pause_count": 3,
+            "internal_pause_count": 1,
+            "silence_ratio": 0.249,
+            "pause_after_first_sentence_ms": 704.0,
+            "pause_start_sec": [
+              0.0,
+              1.3,
+              6.27
+            ]
+          },
+          "sentence_end_pause_ms": 700.0,
+          "sentence_end_pause_count": 1,
+          "pause_rule": "pause>=250ms",
+          "end_fall": {
+            "f0_drop_hz": 15.2,
+            "rms_drop_db": 6.8
+          },
+          "rate_peak": 279.9,
+          "silence_ratio": 0.753,
+          "noise": {
+            "quiet_dbfs": -78.2,
+            "speech_p90_dbfs": -21.0,
+            "snr_db_est": 57.2,
+            "peak_dbfs": -9.39,
+            "clipped": 0
+          },
+          "lufs": -25.2,
+          "peak_dbfs": -9.42
+        },
+        "vs_control": {
+          "f0_median_hz": 59.0,
+          "sentence_end_pause_ms": -130.0,
+          "syllables_per_min": 54.1,
+          "end_f0_drop_hz": 44.1
+        },
+        "anchor_score": {
+          "items": {
+            "1_중저음·안정": {
+              "score": 3,
+              "why": "F0 238.8Hz(목표 222.2) · 사분위 폭 69.5Hz"
+            },
+            "2_또박한_발음": {
+              "score": null,
+              "why": "숫자 문장 STT 전"
+            },
+            "3_문장_끝_내리막": {
+              "score": 3,
+              "why": "문장 끝 F0 하강 +15.2Hz"
+            },
+            "4_숨·문장경계": {
+              "score": 5,
+              "why": "문장 끝 쉼 700ms(목표 790ms) · 첫 문장 뒤 704.0ms"
+            },
+            "5_측정된_속도": {
+              "score": 4,
+              "why": "294.9음절/분(목표 300~350)"
+            }
+          },
+          "total": 15,
+          "max": 25,
+          "scored_items": 4,
+          "note": "수치 루브릭(1~5점×5항목). 청취 평가가 아니며, 음색·억양의 좋고 나쁨은 수치로 가릴 수 없다."
+        }
+      }
+    ],
+    "seed_check": {
+      "candidate": "candidate_3_seed202_pitch",
+      "max_abs_diff": 0.0,
+      "reproducible": true
+    },
+    "prompt_effect": {
+      "weak": false,
+      "weak_for": [],
+      "thresholds": {
+        "f0_median_hz": 3.0,
+        "sentence_end_pause_ms": 40.0,
+        "syllables_per_min": 12.0
+      }
+    },
+    "seed_shift": null,
+    "anchor_voice_lab_note": "anchor_voice_lab.py 의 프리셋(gap·rate·pitch)은 이 경로에 적용하지 않는다 — VoiceDesign 은 instruct 로만 톤을 제어한다. 후보별 파라미터를 잠그지 않는다.",
+    "locked": false
+  }
 }

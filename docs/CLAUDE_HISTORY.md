@@ -234,3 +234,9 @@
 - ① 요약: `video-analyzer/`(video_analyzer.py·prompt.txt·requirements.txt·README.md), 프롬프트 v2(판단 기준 4줄), 테스트 cOwNaeR0vQY=나중에 검토 · 8vzrOFY-QzI=불가, 자막 경로 a(유튜브 한국어), 엔진 gemini-3.8-flash(v1 때는 Gemini 503 → qwen3:14b), 다운로드 제외 23.5·7.3초.
 - ② 근거: `361f8f8`·지시서 #208·`video-analyzer/reports/*`.
 - ③ 유효: **독립 폴더 실험 도구, 운영 파이프라인 미연결** / 남은 위험: 유튜브 자막 차단 가능성, STT 는 CUDA DLL(cublas64_12) 없어 CPU 폴백(6분 영상 423초), 요약에 자막 밖 추정이 섞일 수 있음 / 다음: 리포트 수치는 자막과 대조 후 사용.
+
+## #207 후보 2번(seed202) 아나운서 톤 강화 A/B/C (2026-12-12)
+
+- ① 요약: 기준점 F0 중앙 231.9Hz·332.3음절/분·문장끝 쉼 300ms·끝 하강 26.3Hz, 원인 = 피치 높음 + 문장 경계 쉼 부족. A/B/C(모두 seed 202) = 235.3Hz/285.3/910ms/19점 · 197.5Hz/294.9/880ms/22점 · 238.8Hz/294.9/700ms/20점(25점 만점 수치 루브릭, 청취 평가 아님). seed 이동 없음, 재현 `max_abs_diff` 0.0. 숫자 문장 3/3 통과(CER 0.000).
+- ② 근거: `f39a3fe`·지시서(2026-12-12 아나운서 톤 강화)·`docs/reviews/anchor_tone_v2_report.md`·`docs/reviews/voice_design_config.json`(이 파일의 `anchor_score` 는 STT 전 4항목 값 14/17/15).
+- ③ 유효: **lab 결과, 운영 파이프라인 미적용 / 후보 선택 전 잠금 없음(`locked:false`)** / 남은 위험: #206 문장은 `주요 지수`, #207 은 `주요지수`(띄어쓰기 차이)라 대조군이 기준점과 다르게 나옴(179.8Hz·240.8음절/분) / 다음은 주열님 청취 선택.
