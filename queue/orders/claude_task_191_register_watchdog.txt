@@ -1,0 +1,54 @@
+[191] 워치독 작업 스케줄러 등록 마무리 + "로그온 여부 관계없이 실행" 안내 (#190 후속)
+작성: 금떵이 2026-12-11 10:00 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main 3c13bf0 (#190 A·B 반영 뒤)
+작업 성격: 등록 1회 + 문서 1곳 + 커밋·푸시. 렌더·TTS·업로드·GPU 금지. 5분 이내 작업.
+
+■ 왜
+ #190 에서 만든 독립 워치독(`studio\queue\watchdog.py`, 작업 이름 `shorts-queue-watchdog`)의 **작업 스케줄러 등록만 실패**했다.
+ 당시 실패 메시지: "This PowerShell command contains multiple operations. The following part requires approval" — 무인 세션의 명령 분석기가 **복합 명령**을 막은 것이지 관리자 권한 문제가 아니다.
+ 그래서 이번에는 **단일 명령 한 줄**(`schtasks /Create /XML ...`)로 등록한다. 그리고 #190 지시서가 요구한 "로그온 여부 관계없이 실행" 안내가 `queue\README.md` 에 빠져 있어 함께 채운다.
+
+■ 0. 먼저 확인
+ 0-1. `git log -1 --oneline` 이 3c13bf0 이거나 그 이후인지. `schtasks /Query /TN "shorts-queue-watchdog" /FO LIST` 로 **이미 등록돼 있으면** §1 은 건너뛰고 §2·§3 만 한다.
+ 0-2. 워커가 새 코드로 도는지: `output\worker\heartbeat.json` 의 `last_beat` 가 2분 이내인지 확인(아니면 로그에 적고 진행).
+
+■ 1. 등록 (단일 명령만 쓴다 — 복합 명령·파이프·`&&` 금지)
+ 1-1. 아래 내용으로 `watchdog_task.xml` 을 저장소 루트에 만든다(UTF-16LE, BOM 포함 — schtasks 가 요구):
+      <?xml version="1.0" encoding="UTF-16"?>
+      <Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+        <RegistrationInfo><Description>shorts-maker queue watchdog (1 min)</Description></RegistrationInfo>
+        <Triggers><TimeTrigger><StartBoundary>2026-12-11T00:00:00</StartBoundary><Enabled>true</Enabled>
+          <Repetition><Interval>PT1M</Interval><StopAtDurationEnd>false</StopAtDurationEnd></Repetition>
+        </TimeTrigger></Triggers>
+        <Principals><Principal id="Author"><UserId>USERID</UserId>
+          <LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
+        <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+          <StartWhenAvailable>true</StartWhenAvailable><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+          <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT10M</ExecutionTimeLimit></Settings>
+        <Actions Context="Author"><Exec>
+          <Command>D:\shorts-maker\studio\.venv\Scripts\pythonw.exe</Command>
+          <Arguments>-m studio.queue.watchdog --once</Arguments>
+          <WorkingDirectory>D:\shorts-maker</WorkingDirectory></Exec></Actions>
+      </Task>
+      ※ `USERID` 자리에는 `whoami` 를 실행해 나온 결과(예: `joo\joo`, `DESKTOP-XX\주열`)를 **그대로** 넣는다. 실제 저장소 경로가 D:\shorts-maker 가 아니면 Command·WorkingDirectory·/XML 경로를 현재 경로로 바꾼다.
+      ※ XML 은 `%USERDOMAIN%` 같은 환경변수를 확장하지 않으므로 반드시 실제 문자열로 넣는다.
+ 1-2. 등록은 **한 줄 명령**: `schtasks /Create /TN "shorts-queue-watchdog" /XML "D:\shorts-maker\watchdog_task.xml" /F`
+      - 성공하면 "성공: ... 작업이 만들어졌습니다" 가 나온다. 실패하면 오류 문구를 그대로 결과 로그에 적고 §1-4 로 간다.
+ 1-3. 검증(각각 한 줄씩): `schtasks /Query /TN "shorts-queue-watchdog" /FO LIST` → 상태 `준비`, 다음 실행 시간이 1분 간격인지.
+      `schtasks /Run /TN "shorts-queue-watchdog"` → `output\worker\queue_watchdog.log` 마지막 줄에 `level=...` 이 새로 찍히는지 30초 뒤 확인.
+ 1-4. 위가 권한·정책으로 막히면 **더 우회하지 말고** 실패 문구·시도한 명령을 결과 로그에 남기고 주열님이 `80_install_watchdog_task.bat` 를 더블클릭하면 된다고 적는다(그 .bat 은 그대로 둔다).
+ 1-5. 등록에 성공했으면 `watchdog_task.xml` 을 저장소에 커밋한다(다른 PC 에서 같은 방식으로 등록할 수 있게).
+
+■ 2. 문서 보강 — `queue\README.md` 에 "로그온 여부 관계없이 실행" 절 추가
+ - 기본 등록은 `InteractiveToken`(로그온 중에만 실행)이다. 로그오프 상태에서도 감시하려면:
+   `install_watchdog_task.ps1` 에 `-Mode s4u` 스위치를 추가해 `New-ScheduledTaskPrincipal -LogonType S4U -UserId $who` 로 등록하고,
+   README 에 ① S4U 는 비밀번호 없이 "로그온 여부 관계없이 실행"이 되지만 **네트워크 드라이브(G:)는 안 보일 수 있다**(워치독은 로컬 저장소·git 만 쓰므로 문제 없음)
+   ② 이때 **워커 작업(`shorts-queue-worker`)도 같은 S4U 로 등록해야** 재시작이 의미가 있다
+   ③ 로그오프 상태에서 `schtasks /Run` 이 세션 없음(0x800710E0)으로 실패하면 워치독은 재시작 실패로 세지 않고 "로그오프 상태 — 알림만" 으로 기록한다
+   를 3줄로 적는다. 스크립트는 기존 기본 동작(Interactive)을 바꾸지 말고 스위치로만 분기한다.
+ - 절대 하지 말 것: 기존 `shorts-queue-worker` 작업을 이번에 재등록하거나 S4U 로 바꾸지 않는다(주열님이 직접 결정할 일).
+
+■ 3. 마무리
+ 3-1. `.. -m pytest tests/test_queue_watchdog.py -q` 한 번(초록 확인).
+ 3-2. 커밋 1개: `chore(watchdog): 작업 스케줄러 등록 XML·S4U 안내 (#191)` → `git push origin main`.
+ 3-3. 결과 로그(드라이브 `shorts-queue\done\`): ① 커밋 SHA ② `schtasks /Query` 출력 요약(등록 여부·상태·간격) ③ `queue_watchdog.log` 마지막 3줄 ④ 실패했다면 정확한 오류 문구 ⑤ README 에 추가한 3줄 요약 ⑥ 남은 것.
+ 3-4. 작업 스케줄러에 등록됐다고 보고할 때는 **작업 이름·주기·실행 계정·다음 실행 시각**을 함께 적는다(주열님이 나중에 확인할 수 있게).
