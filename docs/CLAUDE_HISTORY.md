@@ -174,3 +174,9 @@
 - ① 요약: 훅 4종 LRU 회전(`product_hooks.py`), 리틀리 번호·제품명·가격 고정댓글·설명란 자동 생성(`product_meta.py`)·업로더 연동.
 - ② 근거 커밋: `feat(hooks)`·`feat(meta)` (#193 A·B).
 - ③ 유효: 유효. `hook_fields` 없는 주문서는 기존 동작, 메타는 리틀리 번호가 있는 주문만 생성.
+
+## #196 로컬 LLM 샌드박스 가드·Ollama VRAM 언로드·알림 쿨다운 (2026-12-11)
+
+- ① 요약: `ai_gateway/local_llm_guard.py`(3회·600초, patch.diff 만, `docs/local-llm-guard.md`), `ai_gateway/vram_guard.py`(TTS·ComfyUI 진입 전 keep_alive 0), 알림 쿨다운을 종류→원인 단위로.
+- ② 근거 커밋: `feat(guard)`·`feat(vram)`·`fix(alerts)` (#196 A·B·C).
+- ③ 유효: 유효. 저장소 하위 폴더에서 `git apply` 는 patch 를 조용히 건너뛰므로 `GIT_CEILING_DIRECTORIES` 가 필수. 테스트는 `tests/conftest.py` 가 VRAM 언로드를 끈다.
