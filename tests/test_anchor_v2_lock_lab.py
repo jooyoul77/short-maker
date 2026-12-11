@@ -182,3 +182,12 @@ def test_report_sections_and_manifest_guard(tmp_path, monkeypatch):
     text = lab.report_md(rep, assembled={"ok": True, "cuts": 11, "mp3_seconds": 45.0, "lufs": -20.1,
                                         "peak_dbfs": -1.6})
     assert "11/11컷 통과" in text and "-20.1 LUFS" in text and "일관" in text
+
+
+def test_prompt_mode_is_read_from_worker_log():
+    log = ("PROGRESS 1/1\nRESULT {\"out\": \"a.wav\", \"ok\": true}\n"
+           "RESULT {\"ok\": true, \"prompt_mode\": \"cached\", \"prompt_sec\": 4.2, \"load_sec\": 31.0}")
+    got = lab.prompt_mode(log)
+    assert got["mode"] == "cached" and got["prompt_sec"] == 4.2 and got["load_sec"] == 31.0
+    assert lab.prompt_mode("RESULT {\"ok\": false}")["mode"] == "unknown"
+    assert lab.prompt_mode("")["mode"] == "unknown"

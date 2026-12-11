@@ -350,6 +350,24 @@ def f0_consistency(rows: list[dict], anchor_f0: float | None) -> dict:
     return out
 
 
+def prompt_mode(log: str) -> dict:
+    """워커 stdout 의 마지막 RESULT JSON 에서 참조 프롬프트 캐시 여부를 꺼낸다(없으면 unknown)."""
+    got: dict = {"mode": "unknown"}
+    for line in reversed((log or "").splitlines()):
+        line = line.strip()
+        if not line.startswith("RESULT "):
+            continue
+        try:
+            res = json.loads(line[len("RESULT "):])
+        except ValueError:
+            continue
+        if "prompt_mode" in res:
+            got = {k: res.get(k) for k in ("prompt_mode", "prompt_sec", "load_sec", "prompt_error")}
+            got["mode"] = got.pop("prompt_mode")
+            break
+    return got
+
+
 def synth_and_verify(work=None, max_retry: int = MAX_RETRY, force: bool = False) -> dict:
     """11컷 복제 합성 → F0 실측 → STT 게이트 → 실패 컷 재합성(최대 2회) → 통과 컷 manifest 잠금."""
     work = Path(work or DEFAULT_WORK)
@@ -378,7 +396,9 @@ def synth_and_verify(work=None, max_retry: int = MAX_RETRY, force: bool = False)
         jobs = write_jobs(work, items, name=f"jobs_try{attempt}.json")
         ok, log = synth(jobs, force)
         step = {"attempt": attempt, "cuts": [i["id"] for i in items], "seeds": [i["seed"] for i in items],
-                "synth_ok": ok, "log": log[-1200:]}
+                "synth_ok": ok, "log": log[-1200:], "prompt": prompt_mode(log)}
+        if step["prompt"].get("mode") != "unknown":
+            rep.setdefault("prompt", step["prompt"])
         rep["attempts"].append(step)
         if not ok:
             step["error"] = "합성 실패 — RESULT 로그 확인"
@@ -441,7 +461,7 @@ def write_manifest(rep: dict, work=None) -> str:
                    "f0_median_hz": (anchor.get("measured") or {}).get("f0", {}).get("median")},
         "model": {"id": MODEL_ID, "license": MODEL_LICENSE, "method": "generate_voice_clone(ICL)",
                   "x_vector_only_mode": X_VECTOR_ONLY, "sampling": rep.get("sampling"),
-                  "weights_gb": (rep.get("model") or {}).get("gb")},
+                  "prompt": rep.get("prompt"), "weights_gb": (rep.get("model") or {}).get("gb")},
         "gate": {"stt": STT_MODEL, "cer_max": vm.CUT_CER_MAX, "number_missing_max": 0,
                  "retry": rep.get("max_retry"), "seed_rule": f"재합성마다 seed +{SEED_STEP}"},
         "cuts": [{"id": r["id"], "label": r.get("label"), "spoken": r.get("spoken"), "wav": r.get("wav"),
@@ -600,7 +620,9 @@ def report_md(rep: dict, assembled: dict | None = None) -> str:
           "| 잠금 방식 | 회사·이름 없는 가상 음성(VoiceDesign Apache-2.0 산출물) — 실존 인물 복제 아님 |", ""]
     L += ["## 3) 합성 조건", "", "| 항목 | 값 |", "| --- | --- |",
           f"| 모델 | `{MODEL_ID}` ({MODEL_LICENSE}, 상업 이용 가능) · {(rep.get('model') or {}).get('gb')}GB |",
-          f"| 방식 | `generate_voice_clone` ICL 모드(x_vector_only={X_VECTOR_ONLY}) · 참조 프롬프트 1회 캐시 |",
+          f"| 방식 | `generate_voice_clone` ICL 모드(x_vector_only={X_VECTOR_ONLY}) · "
+          f"참조 프롬프트 {(rep.get('prompt') or {}).get('mode', 'unknown')}"
+          f"{' (프롬프트 준비 ' + str((rep.get('prompt') or {}).get('prompt_sec')) + '초)' if (rep.get('prompt') or {}).get('prompt_sec') else ''} |",
           f"| 샘플링 | {', '.join(f'{k}={v}' for k, v in (rep.get('sampling') or {}).items())} |",
           f"| 시드 | 첫 시도 {SELECTED_SEED} · 재합성마다 +{SEED_STEP} |",
           f"| 재합성 | 실패 컷 최대 {rep.get('max_retry')}회 |",
