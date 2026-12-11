@@ -100,8 +100,8 @@
     },
     "note": "서연 톤 수치는 #205 실측(문장 끝 쉼 790ms, 독립 재측정 750ms — 둘 다 표본 1개)을 lab 의 seoyeon_style 프리셋(gap 상한 0.34초·rate 1.16 = 우리 TTS 1.0≈280음절/분 전제·pitch 222.2Hz)에만 반영했다. VoiceDesign 합성 경로에는 피치 시프트·배속을 적용하지 않는다 — 속도·쉼은 instruct 문장(moderate natural pace, no long pauses, not sleepy)으로만 제어한다. 합성 뒤 잰 실제 음절/분·쉼은 candidates 항목의 pace 에 적는다."
   },
-  "locked": false,
-  "locked_note": "주열님이 후보 A/B/C 중 1개를 고르기 전에는 잠그지 않는다(선택 뒤 그 seed 만 고정).",
+  "locked": true,
+  "locked_note": "주열님이 #207 후보 B(속도·쉼)를 골라 잠갔다. 합성은 VoiceDesign(프롬프트)이 아니라 `Qwen/Qwen3-TTS-12Hz-1.7B-Base` 의 `generate_voice_clone`(참조 음성 복제, ICL)로 한다 — 문장이 바뀌어도 음색이 같다.",
   "note": "프롬프트는 영어 한 문장만 instruct 로 넣는다. 한국어 설명은 기록용 병기다.",
   "baseline_2026_12_12": {
     "name": "candidate_2_seed202",
@@ -584,5 +584,73 @@
       ],
       "note": "숫자 낭독은 세 후보 모두 통과(STT 가 '4%'로 받아씀). 점수는 이 CER 을 반영한 값이다."
     }
+  },
+  "selected_candidate": "candidate_4_seed202_pause",
+  "ref_audio_path": "studio/assets/voices/anchor_v2_seed202_pause.wav",
+  "ref_text": "경제 소식입니다. 오전 국내 주요지수는 안정적인 흐름으로 거래를 시작했습니다.",
+  "locked_at": "2026-12-12 00:59",
+  "anchor_v2": {
+    "schema": "anchor_v2_v1",
+    "selected_candidate": "candidate_4_seed202_pause",
+    "selected_by": "주열님(2026-12-12, #207 A/B/C 중 B)",
+    "seed": 202,
+    "wav": "anchor_v2_seed202_pause.wav",
+    "ref_audio_path": "studio/assets/voices/anchor_v2_seed202_pause.wav",
+    "ref_text": "경제 소식입니다. 오전 국내 주요지수는 안정적인 흐름으로 거래를 시작했습니다.",
+    "sha256": "ebe21090fd5b6980",
+    "sha256_source": "ebe21090fd5b6980",
+    "source_path": "D:\\shorts-maker\\work\\anchor_tone_v2\\candidates\\candidate_4_seed202_pause.wav",
+    "source": "work/anchor_tone_v2",
+    "locked_at": "2026-12-12 00:59",
+    "voice_prompt_207": "A Korean woman in her late 20s, professional news anchor, mid-low timbre, calm and trustworthy, clear pronunciation, slightly slower than conversational speed, deliberate short pauses before key words and after each sentence, falling sentence endings, not breathy, not sleepy",
+    "model": {
+      "id": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+      "license": "apache-2.0",
+      "commercial_use": "가능(Apache-2.0)",
+      "dir": "D:\\shorts-maker\\models_audio\\Qwen__Qwen3-TTS-12Hz-1.7B-Base",
+      "x_vector_only_mode": false,
+      "method": "generate_voice_clone(ICL: 참조 오디오 코드 + 화자 임베딩, 프롬프트 1회 캐시)"
+    },
+    "sampling": {
+      "do_sample": true,
+      "temperature": 0.9,
+      "top_k": 50,
+      "top_p": 1.0,
+      "repetition_penalty": 1.05
+    },
+    "measured": {
+      "seconds": 7.12,
+      "f0": {
+        "median": 197.5,
+        "p05": 120.9,
+        "p95": 250.0,
+        "p25": 163.3,
+        "p75": 222.2,
+        "range": 129.1,
+        "iqr": 58.9,
+        "voiced_ratio": 0.811
+      },
+      "pace": {
+        "syllables_per_min": 294.9,
+        "script_chars": 35,
+        "seconds": 7.12,
+        "pause_sec": 2.072,
+        "pause_count": 4,
+        "internal_pause_count": 2,
+        "silence_ratio": 0.291,
+        "pause_after_first_sentence_ms": 880.0,
+        "pause_start_sec": [
+          0.0,
+          1.31,
+          3.83,
+          6.34
+        ]
+      },
+      "sentence_end_pause_ms": 880.0,
+      "lufs": -18.3,
+      "peak_dbfs": -3.3
+    },
+    "measured_f0_median_hz": 197.5,
+    "note": "잠금 시점 실측은 참조 음성 자체의 톤(#207 B: F0 197.5Hz·294.9음절/분·문장끝 쉼 880ms)과 같아야 한다."
   }
 }

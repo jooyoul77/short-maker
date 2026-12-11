@@ -1,0 +1,283 @@
+{
+  "schema": "anchor_v2_cut_manifest_v1",
+  "generated_at": "2026-12-12 01:00",
+  "locked": true,
+  "anchor": {
+    "wav": "anchor_v2_seed202_pause.wav",
+    "path": "studio/assets/voices/anchor_v2_seed202_pause.wav",
+    "sha256": "ebe21090fd5b6980",
+    "ref_text": "경제 소식입니다. 오전 국내 주요지수는 안정적인 흐름으로 거래를 시작했습니다.",
+    "selected_candidate": "candidate_4_seed202_pause",
+    "seed": 202,
+    "f0_median_hz": 197.5
+  },
+  "model": {
+    "id": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "license": "apache-2.0",
+    "method": "generate_voice_clone(ICL)",
+    "x_vector_only_mode": false,
+    "sampling": {
+      "do_sample": true,
+      "temperature": 0.9,
+      "top_k": 50,
+      "top_p": 1.0,
+      "repetition_penalty": 1.05
+    },
+    "weights_gb": 4.23
+  },
+  "gate": {
+    "stt": "large-v3",
+    "cer_max": 0.18,
+    "number_missing_max": 0,
+    "retry": 2,
+    "seed_rule": "재합성마다 seed +1"
+  },
+  "cuts": [
+    {
+      "id": "b01",
+      "label": "발표 시각",
+      "spoken": "오늘 밤 새벽 네 시, 미국 기준금리가 결정됩니다.",
+      "wav": "D:\\shorts-maker\\work\\anchor_v2_11cuts\\cuts\\anchor_v2_b01_try1.wav",
+      "mp3": "D:\\shorts-maker\\work\\anchor_v2_11cuts\\cuts\\anchor_v2_b01_try1.mp3",
+      "sha256": "189709ffcdaccd9e",
+      "seconds": 4.32,
+      "f0_median_hz": 192.8,
+      "attempt": 1,
+      "seed": 202,
+      "stt": {
+        "heard": "오늘 밤 새벽 4시, 미국 기준금리가 결정됩니다.",
+        "cer": 0.043,
+        "number_missing": [],
+        "pass": true
+      },
+      "locked": true
+    },
+    {
+      "id": "b02",
+      "label": "시장 예상",
+      "spoken": "시장은 이미 답을 정해 두고 기다리고 있습니다.",
+      "wav": "D:\\shorts-maker\\work\\anchor_v2_11cuts\\cuts\\anchor_v2_b02_try1.wav",
+      "mp3": "D:\\shorts-maker\\work\\anchor_v2_11cuts\\cuts\\anchor_v2_b02_try1.mp3",
+      "sha256": "6bf02e22a25b6e3d",
+      "seconds": 3.76,
+      "f0_median_hz": 175.8,
+      "attempt": 1,
+      "seed": 202,
+      "stt": {
+        "heard": "시장은 이미 답을 정해두고 기다리고 있습니다.",
+        "cer": 0.0,
+        "number_missing": [],
+        "pass": true
+      },
+      "locked": true
+    },
+    {
+      "id": "b03",
+      "label": "금리 인상",
+      "spoken": "한 번에 영 점 이오 퍼센트포인트 인상, 확률이 구십오 퍼센트를 넘습니다.",
+      "wav": "D:\\shorts-maker\\work\\anchor_v2_11cuts\\cuts\\anchor_v2_b03_try1.wav",
+      "mp3": "D:\\shorts-maker\\work\\anchor_v2_11cuts\\cuts\\anchor_v2_b03_try1.mp3",
+      "sha256": "d898626d6d81d2c1",
+      "seconds": 6.0,
+      "f0_median_hz": 197.5,
+      "attempt": 1,
+      "seed": 202,
+      "stt": {
+        "heard": "한 번에 0.25%포인트 인상, 확률이 95%를 넘습니다.",
+        "cer": 0.0,
+        "number_missing": [],
+        "pass": true
+      },
+      "locked": true
+    },
+    {
+      "id": "b04",
+      "label": "금리 경로",
+      "spoken": "지금 금리 상단은 사 퍼센트, 결과가 나오면 사 점 이오 퍼센트가 됩니다.",
+      "wav": "D:\\shorts-maker\\work\\anchor_v2_11cuts\\cuts\\anchor_v2_b04_try1.wav",
+      "mp3": "D:\\shorts-maker\\work\\anchor_v2_11cuts\\cuts\\anchor_v2_b04_try1.mp3",
+      "sha256": "558630bc57585fb1",
+      "seconds": 6.0,
+      "f0_median_hz": 192.8,
+      "attempt": 1,
+      "seed": 202,
+      "stt": {
+        "heard": "지금 금리 상단은 4%, 결과가 나오면 4.25%가 됩니다.",
+        "cer": 0.0,
+        "number_missing": [],
+        "pass": true
+      },
+      "locked": true
+    },
+    {
+      "id": "b05",
+      "label": "핵심",
+      "spoken": "그런데 이미 반영된 숫자는 시장을 흔들지 못합니다.",
+      "wav": "D:\\shorts-maker\\work\\anchor_v2_11cuts\\cuts\\anchor_v2_b05_try1.wav",
+      "mp3": "D:\\shorts-maker\\work\\anchor_v2_11cuts\\cuts\\anchor_v2_b05_try1.mp3",
+      "sha256": "b6a33b9af7d3f306",
+      "seconds": 4.96,
+      "f0_median_hz": 195.1,
+      "attempt": 1,
+      "seed": 202,
+      "stt": {
+        "heard": "그런데 이미 반영된 숫자는 시장을 흔들지 못합니다.",
+        "cer": 0.0,
+        "number_missing": [],
+        "pass": true
+      },
+      "locked": true
+    },
+    {
+      "id": "b06",
+      "label": "변수 1",
+      "spoken": "진짜 변수는 이천이십칠년 점도표입니다.",
+      "wav": "D:\\shorts-maker\\work\\anchor_v2_11cuts\\cuts\\anchor_v2_b06_try1.wav",
+      "mp3": "D:\\shorts-maker\\work\\anchor_v2_11cuts\\cuts\\anchor_v2_b06_try1.mp3",
+      "sha256": "a552cc3d09128eda",
+      "seconds": 3.84,
+      "f0_median_hz": 195.1,
+      "attempt": 1,
+      "seed": 202,
+      "stt": {
+        "heard": "진짜 변수는 2027년 점도표입니다.",
+        "cer": 0.0,
+        "number_missing": [],
+        "pass": true
+      },
+      "locked": true
+    },
+    {
+      "id": "b07",
+      "label": "9월 점도표",
+      "spoken": "구 월 점도표는 이천이십칠년 말 사 점 일 퍼센트였습니다. 이번에 이 숫자가 올라가면 긴축이 길어집니다.",
+      "wav": "D:\\shorts-maker\\work\\anchor_v2_11cuts\\cuts\\anchor_v2_b07_try1.wav",
+      "mp3": "D:\\shorts-maker\\work\\anchor_v2_11cuts\\cuts\\anchor_v2_b07_try1.mp3",
+      "sha256": "1eb864cb2ca44763",
+      "seconds": 8.72,
+      "f0_median_hz": 195.1,
+      "attempt": 1,
+      "seed": 202,
+      "stt": {
+        "heard": "9월 점도표는 2027년 말 4.1%였습니다. 이번에 이 숫자가 올라가면 긴축이 길어집니다.",
+        "cer": 0.0,
+        "number_missing": [],
+        "pass": true
+      },
+      "locked": true
+    },
+    {
+      "id": "b08",
+      "label": "기자회견",
+      "spoken": "워시 의장은 이번에도 점도표에 참여하지 않을 전망이고, 새벽 네 시 삼십 분에 직접 말합니다.",
+      "wav": "D:\\shorts-maker\\work\\anchor_v2_11cuts\\cuts\\anchor_v2_b08_try1.wav",
+      "mp3": "D:\\shorts-maker\\work\\anchor_v2_11cuts\\cuts\\anchor_v2_b08_try1.mp3",
+      "sha256": "5456571d70db04fa",
+      "seconds": 7.68,
+      "f0_median_hz": 186.0,
+      "attempt": 1,
+      "seed": 202,
+      "stt": {
+        "heard": "워시 의장은 이번에도 점도표에 참여하지 않을 전망이고 새벽 4시 30분에 직접 말합니다.",
+        "cer": 0.023,
+        "number_missing": [],
+        "pass": true
+      },
+      "locked": true
+    },
+    {
+      "id": "b09",
+      "label": "변수 2",
+      "spoken": "두 번째 변수는 빅스텝입니다. 확률은 오 퍼센트 정도로 낮습니다.",
+      "wav": "D:\\shorts-maker\\work\\anchor_v2_11cuts\\cuts\\anchor_v2_b09_try1.wav",
+      "mp3": "D:\\shorts-maker\\work\\anchor_v2_11cuts\\cuts\\anchor_v2_b09_try1.mp3",
+      "sha256": "16668cca5c3d1acf",
+      "seconds": 5.76,
+      "f0_median_hz": 190.0,
+      "attempt": 1,
+      "seed": 202,
+      "stt": {
+        "heard": "두 번째 변수는 빅스텝입니다, 확률은 5% 정도로 낮습니다.",
+        "cer": 0.0,
+        "number_missing": [],
+        "pass": true
+      },
+      "locked": true
+    },
+    {
+      "id": "b10",
+      "label": "배경",
+      "spoken": "물가가 아직 삼 점 삼 퍼센트, 목표 이 퍼센트를 웃도는 것도 이유입니다.",
+      "wav": "D:\\shorts-maker\\work\\anchor_v2_11cuts\\cuts\\anchor_v2_b10_try1.wav",
+      "mp3": "D:\\shorts-maker\\work\\anchor_v2_11cuts\\cuts\\anchor_v2_b10_try1.mp3",
+      "sha256": "d6c216fb8fe48bdb",
+      "seconds": 6.32,
+      "f0_median_hz": 193.9,
+      "attempt": 1,
+      "seed": 202,
+      "stt": {
+        "heard": "물가가 아직 3.3%, 목표 2%를 웃도는 것도 이유입니다.",
+        "cer": 0.0,
+        "number_missing": [],
+        "pass": true
+      },
+      "locked": true
+    },
+    {
+      "id": "b11",
+      "label": "안내",
+      "spoken": "투자 권유가 아닙니다. 결과는 내일 아침에 숫자로 정리합니다.",
+      "wav": "D:\\shorts-maker\\work\\anchor_v2_11cuts\\cuts\\anchor_v2_b11_try1.wav",
+      "mp3": "D:\\shorts-maker\\work\\anchor_v2_11cuts\\cuts\\anchor_v2_b11_try1.mp3",
+      "sha256": "b4b53150b7d88b8a",
+      "seconds": 5.68,
+      "f0_median_hz": 190.5,
+      "attempt": 1,
+      "seed": 202,
+      "stt": {
+        "heard": "투자 권유가 아닙니다, 결과는 내일 아침에 숫자로 정리합니다.",
+        "cer": 0.0,
+        "number_missing": [],
+        "pass": true
+      },
+      "locked": true
+    }
+  ],
+  "summary": {
+    "cuts": 11,
+    "passed": 11,
+    "failed": 0,
+    "mean_cer": 0.006,
+    "stt_failed": 0,
+    "number_missing_cuts": [],
+    "attempts_used": 1
+  },
+  "f0_consistency": {
+    "cuts_measured": 11,
+    "anchor_hz": 197.5,
+    "min": 175.8,
+    "median": 192.8,
+    "max": 197.5,
+    "mean": 191.3,
+    "stdev": 5.7,
+    "spread": 21.7,
+    "delta_vs_anchor": {
+      "b01": -4.7,
+      "b02": -21.7,
+      "b03": 0.0,
+      "b04": -4.7,
+      "b05": -2.4,
+      "b06": -2.4,
+      "b07": -2.4,
+      "b08": -11.5,
+      "b09": -7.5,
+      "b10": -3.6,
+      "b11": -7.0
+    },
+    "flagged": [],
+    "tol_hz": 25.0,
+    "stdev_max_hz": 12.0,
+    "ok": true
+  },
+  "note": "통과 컷(`locked: true`)만 운영에서 쓴다. `locked` 는 11컷 STT 전부 통과 + F0 측정 10컷 이상일 때만 true. 이 파일은 lab 결과이며 운영 파이프라인 연결은 별도 작업이다."
+}

@@ -240,3 +240,9 @@
 - ① 요약: 기준점 F0 중앙 231.9Hz·332.3음절/분·문장끝 쉼 300ms·끝 하강 26.3Hz, 원인 = 피치 높음 + 문장 경계 쉼 부족. A/B/C(모두 seed 202) = 235.3Hz/285.3/910ms/19점 · 197.5Hz/294.9/880ms/22점 · 238.8Hz/294.9/700ms/20점(25점 만점 수치 루브릭, 청취 평가 아님). seed 이동 없음, 재현 `max_abs_diff` 0.0. 숫자 문장 3/3 통과(CER 0.000).
 - ② 근거: `f39a3fe`·지시서(2026-12-12 아나운서 톤 강화)·`docs/reviews/anchor_tone_v2_report.md`·`docs/reviews/voice_design_config.json`(이 파일의 `anchor_score` 는 STT 전 4항목 값 14/17/15).
 - ③ 유효: **lab 결과, 운영 파이프라인 미적용 / 후보 선택 전 잠금 없음(`locked:false`)** / 남은 위험: #206 문장은 `주요 지수`, #207 은 `주요지수`(띄어쓰기 차이)라 대조군이 기준점과 다르게 나옴(179.8Hz·240.8음절/분) / 다음은 주열님 청취 선택.
+
+## #209 anchor_v2 잠금(후보 B) + 11컷 참조 음성 일관성·STT (2026-12-12)
+
+- ① 요약: 잠근 원본 `studio/assets/voices/anchor_v2_seed202_pause.wav`(sha256 `ebe21090fd5b6980`, F0 197.5Hz), `Qwen3-TTS-12Hz-1.7B-Base`·`generate_voice_clone`(ICL). 11/11컷 통과·평균 CER 0.006·숫자 누락 0·재합성 없음(전부 seed 202). F0 중앙 192.8Hz(175.8~197.5)·표준편차 5.7 → 일관. 통합 mp3 66.562초·-20.5 LUFS.
+- ② 근거: `ecfe9f5`·지시서 #209·`docs/reviews/anchor_v2_11cuts_report.md`·`docs/reviews/cut_manifest.json`·`docs/reviews/voice_design_config.json`.
+- ③ 유효: **lab 검증, 운영 파이프라인 미연결** / 통과 컷만 manifest 에 잠금 / 남은 위험: 컷별 표본 1개, F0 는 청취 판단 보조 / 다음: 잠근 원본·manifest 를 운영 TTS 경로에 연결.
