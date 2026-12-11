@@ -2,6 +2,8 @@
 
 5룰: container(ffprobe) · subtitle(Pillow 폭) · cuts(sha256) · sync(이미 있는 단어 타임스탬프) · frames(ffmpeg).
 AI·GPU·네트워크 없음. 검사를 못 하면 막지 않는다(skipped).
+
+#199: 컷 리듬·첫 3초 훅·소리 3룰 + 5대 KPI 성적표(video_kpi_report.json). 3룰·KPI 는 strict_kpi 일 때만 불합격 처리.
 """
 from __future__ import annotations
 
@@ -25,6 +27,15 @@ SIZES = {"portrait": (1080, 1920), "landscape": (1920, 1080)}
 SUB_STYLE = {"size": 96, "outline": 8, "shadow": 3}     # focus_short.SUB_STYLE 와 같은 값
 REUSABLE = ("locked", "pass")
 MAX_ROUNDS = 2
+
+KPI_SCHEMA = "video_kpi_v1"
+KPI_REPORT_NAME = "video_kpi_report.json"
+VOICE_REPORT_NAME = "voice_precheck_report.json"
+KPI_NAMES = ("대사·발음", "컷·신", "첫 3초 훅", "자막", "소리")
+KPI_ADVISORY = frozenset({"rhythm", "hook", "sound"})          # strict_kpi 가 아니면 status·ok 에 영향 없음
+CUT_RHYTHM = {"default": (2.0, 5.0), "issue": (2.0, 5.0), "product": (0.7, 3.0)}
+HOOK_QUESTION = r"[?？]|왜|이유|그대로|안\s*돼|안\s*됩니다|까요|나요|줄까요|때문|모르|실수|놓치"
+HOOK_NUMBER = r"\d[\d,\.]*\s*(원|배|초|%|퍼센트|명|개|만|억|조|위|년|월|일|시간|분)"
 
 
 def _exec(args: list[str]):
@@ -265,6 +276,210 @@ def check_frames(video, run=None, black_min: float = 0.2, still_max: float = 4.0
     return out
 
 
+# ------------------------------------------------------------------ ⑥ 컷 리듬 (#199 ②)
+def check_cut_rhythm(shots=None, subs=None, profile: str = "default", max_sec: float | None = None) -> dict:
+    lo, hi = CUT_RHYTHM.get(profile, CUT_RHYTHM["default"])
+    if max_sec is not None:
+        hi = max_sec
+    if shots:
+        cuts = [(cut_no(s, k), float(s["start"]), float(s["dur"])) for k, s in enumerate(shots)]
+    else:
+        cuts = [(i + 1, float(s["start"]), float(s["end"]) - float(s["start"])) for i, s in enumerate(subs or [])]
+    if not cuts:
+        return {"ok": True, "skipped": True, "long": [], "short": [], "warnings": [], "detail": "컷 정보 없음"}
+    long = [{"cut": n, "start": s, "dur": round(d, 3)} for n, s, d in cuts if d > hi + 1e-6]
+    short = [{"cut": n, "start": s, "dur": round(d, 3)} for n, s, d in cuts if d < lo - 1e-6]
+    worst = max(cuts, key=lambda c: c[2])
+    avg = sum(c[2] for c in cuts) / len(cuts)
+    at = f"(컷 {worst[0]})" if long else ""
+    detail = f"가장 긴 컷 {worst[2]:.1f}s{at} · 평균 {avg:.1f}s"
+    warnings = [f"짧은 컷 {len(short)}개(<{lo:.1f}s)"] if short else []
+    return {"ok": not long, "skipped": False, "long": long, "short": short, "warnings": warnings,
+            "avg_sec": round(avg, 3), "max_cut_sec": round(worst[2], 3), "count": len(cuts),
+            "detail": " · ".join([detail, *warnings])}
+
+
+# ------------------------------------------------------------------ ⑦ 첫 3초 훅 (#199 ③)
+def check_hook(subs=None, hook_texts=None, sec: float = 3.0) -> dict:
+    texts = [str(t).strip() for t in (hook_texts or []) if t and str(t).strip()]
+    texts += [str(s.get("text") or "").strip() for s in (subs or []) if s.get("start", 0.0) < sec]
+    texts = [t for t in texts if t]
+    if not texts:
+        return {"ok": True, "skipped": True, "hits": [], "text": "", "detail": "첫 3초 텍스트 없음"}
+    joined = " / ".join(texts)
+    hits, seen = [], set()
+    for kind, pattern in (("question", HOOK_QUESTION), ("number", HOOK_NUMBER)):
+        for m in re.finditer(pattern, joined):
+            if (kind, m[0]) not in seen:
+                seen.add((kind, m[0]))
+                hits.append({"type": kind, "text": m[0]})
+    detail = ("·".join(f"'{h['text']}'" for h in hits[:4]) + " 감지" if hits
+              else f'첫 3초에 질문·숫자 없음: "{joined[:40]}"')
+    return {"ok": bool(hits), "skipped": False, "hits": hits, "text": joined[:120], "detail": detail}
+
+
+# ------------------------------------------------------------------ ⑧ 소리 (#199 ⑤)
+def _db(name: str, err: str) -> float | None:
+    m = re.search(name + r":\s*(-?[\d.]+|-inf)\s*dB", err)
+    return None if not m else -91.0 if m[1] == "-inf" else float(m[1])
+
+
+def check_sound(video, run=None, cuts=None, silence_sec: float = 0.5, silence_db: float = -35,
+                head_allow: float = 0.5, tail_allow: float = 1.2, warn_db: float = 6.0,
+                fail_db: float = 10.0) -> dict:
+    """최종 mp4 의 오디오만 읽는다(-vn). 렌더 없음."""
+    out = {"ok": True, "skipped": True, "silences": [], "cuts": [], "spread_db": None, "mean_dbfs": None,
+           "max_dbfs": None, "warnings": [], "detail": ""}
+    try:
+        exe = shutil.which("ffmpeg") if run is None else "ffmpeg"
+        if not exe:
+            out["detail"] = "ffmpeg 없음"
+            return out
+        if run is None and not Path(video).is_file():
+            out["detail"] = "영상 파일 없음"
+            return out
+        run = run or _exec
+        r = run([exe, "-hide_banner", "-nostats", "-i", str(video), "-vn", "-af",
+                 f"silencedetect=n={silence_db:g}dB:d={silence_sec:g},volumedetect", "-f", "null", "-"])
+        err = r.stderr or ""
+        mean, peak = _db("mean_volume", err), _db("max_volume", err)
+        if r.returncode != 0 or mean is None:
+            out["detail"] = err.strip()[-200:] or "음량 측정 실패"
+            return out
+        m = re.search(r"Duration:\s*(\d+):(\d+):([\d.]+)", err)
+        total = (int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3])) if m else probe(video, run).get("duration")
+        found, start = [], None
+        for kind, value in re.findall(r"silence_(start|end):\s*(-?[\d.]+)", err):
+            if kind == "start":
+                start = max(0.0, float(value))
+            elif start is not None:
+                found.append((start, float(value)))
+                start = None
+        if start is not None and total:      # 끝까지 무음이면 silence_end 가 안 나온다
+            found.append((start, total))
+        silences = [{"start": round(a, 3), "end": round(b, 3), "dur": round(b - a, 3)} for a, b in found
+                    if not (b <= head_allow + 0.01 or (total and a >= total - tail_allow - 0.01))]
+        per = []
+        if cuts and len(cuts) <= 40:
+            for k, s in enumerate(cuts):
+                rr = run([exe, "-hide_banner", "-nostats", "-ss", f"{s['start']:.3f}", "-t", f"{s['dur']:.3f}",
+                          "-i", str(video), "-vn", "-af", "volumedetect", "-f", "null", "-"])
+                v = _db("mean_volume", rr.stderr or "") if rr.returncode == 0 else None
+                if v is not None:
+                    per.append({"cut": cut_no(s, k), "mean_dbfs": v})
+        spread = round(max(c["mean_dbfs"] for c in per) - min(c["mean_dbfs"] for c in per), 2) if per else None
+        warnings = []
+        if spread is not None and warn_db < spread <= fail_db:
+            warnings.append(f"컷 음량 편차 {spread:.1f}dB (>{warn_db:g}dB)")
+        if mean < -30 or (peak is not None and peak >= -0.2):
+            warnings.append(f"전체 음량 주의: 평균 {mean:.1f}dBFS · 최대 {peak}dBFS (너무 작거나 클리핑)")
+        head = (f"무음 {silences[0]['dur']:.1f}s({silences[0]['start']:.1f}~{silences[0]['end']:.1f}s)"
+                + (f" 외 {len(silences) - 1}곳" if len(silences) > 1 else "")) if silences else "무음 없음"
+        parts = [head] + ([f"편차 {spread:.1f}dB"] if spread is not None else [])
+        if not silences:
+            parts.append(f"{mean:.1f}dBFS")
+        out.update({"ok": not silences and not (spread is not None and spread > fail_db), "skipped": False,
+                    "silences": silences, "cuts": per, "spread_db": spread, "mean_dbfs": mean, "max_dbfs": peak,
+                    "warnings": warnings, "detail": " · ".join(parts)})
+    except Exception as e:  # noqa: BLE001 — 실패-오픈
+        out["detail"] = f"{type(e).__name__}: {str(e)[:200]}"
+    return out
+
+
+# ------------------------------------------------------------------ 5대 KPI 성적표 (#199)
+def load_voice_report(work) -> dict | None:
+    try:
+        d = json.loads((Path(work) / VOICE_REPORT_NAME).read_text(encoding="utf-8-sig"))
+        return d if isinstance(d, dict) else None
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def kpi_report(rep: dict, *, voice: dict | None = None, strict: bool = False, shots=None) -> dict:
+    """precheck_video 리포트 → ①~⑤ O/X/- 성적표. 순수 함수, 예외를 던지지 않는다."""
+    rules = (rep or {}).get("rules") or {}
+
+    def rule(name):
+        r = rules.get(name)
+        return r if isinstance(r, dict) and not r.get("skipped") else None
+
+    def one_voice():
+        v = voice
+        if not v or v.get("status") not in ("pass", "fail") or not v.get("cuts"):
+            return "-", "음성 선검증 없음", []
+        if v.get("ok"):
+            from studio.tools import voice_metrics as vm
+            worst = v.get("worst_cer")
+            return "O", "발음 통과" if worst is None else f"CER 최대 {worst:.3f} ≤ {vm.CUT_CER_MAX:.2f}", []
+        failed = list(v.get("failed") or [])
+        why = f"컷 {', '.join(map(str, failed))} 발음 불합격" if failed else str(v.get("reason") or "음성 불합격")
+        return "X", why, failed
+
+    def two_rhythm():
+        r = rule("rhythm")
+        if r is None:
+            return "-", "컷 정보 없음", []
+        return "O" if r.get("ok", True) else "X", str(r.get("detail") or ""), [c["cut"] for c in r.get("long") or []]
+
+    def three_hook():
+        r = rule("hook")
+        if r is None:
+            return "-", "첫 3초 텍스트 없음", []
+        ok = r.get("ok", True)
+        return "O" if ok else "X", str(r.get("detail") or ""), [] if ok else _overlapping(shots, 0.0, 3.0)
+
+    def four_subs():
+        sub, sync = rule("subtitle"), rule("sync")
+        if sub is None and sync is None:
+            return "-", "자막 검사 없음", []
+        bad = [(n, r) for n, r in (("subtitle", sub), ("sync", sync)) if r is not None and not r.get("ok", True)]
+        if not bad:
+            return "O", "폭·싱크 정상" if sync is not None else "폭 정상(싱크 검사 없음)", []
+        cuts = sorted({c for _, r in bad for c in r.get("cut_nos", rep.get("failed_cuts") or [])})
+        name, r = bad[0]
+        first = (r.get("bad") or [{}])[0]
+        why = str(first.get("detail") or "불합격")
+        if name == "subtitle":
+            why = "자막 " + why + (f"(컷 {cuts[0]})" if cuts else "")
+        return "X", why, cuts
+
+    def five_sound():
+        r = rule("sound")
+        if r is None:
+            return "-", "소리 검사 없음", []
+        return "O" if r.get("ok", True) else "X", str(r.get("detail") or ""), list(r.get("cut_nos") or [])
+
+    items = []
+    for i, (name, fn) in enumerate(zip(KPI_NAMES, (one_voice, two_rhythm, three_hook, four_subs, five_sound)), 1):
+        try:
+            mark, detail, cuts = fn()
+        except Exception as e:  # noqa: BLE001
+            mark, detail, cuts = "-", f"{type(e).__name__}: {str(e)[:100]}", []
+        items.append({"kpi": i, "name": name, "mark": mark, "detail": detail, "cuts": cuts})
+    counts = {m: sum(1 for x in items if x["mark"] == m) for m in ("O", "X", "-")}
+    marks = " ".join(f"{'①②③④⑤'[x['kpi'] - 1]}{x['mark']}" for x in items)
+    notes = [f"{'①②③④⑤'[x['kpi'] - 1]} {x['detail']}" for x in items if x["mark"] != "O"]
+    line = " · ".join([f"품질 KPI: {marks} ({counts['O']}/5)", *notes])[:200]
+    return {"schema": KPI_SCHEMA, "ok": counts["X"] == 0, "counts": counts, "items": items, "line": line,
+            "strict": bool(strict)}
+
+
+def kpi_save(work, kpi: dict) -> Path | None:
+    """work/video_kpi_report.json 원자적 저장. 못 쓰면 조용히 넘어간다."""
+    if not work or not kpi:
+        return None
+    try:
+        out = Path(work) / KPI_REPORT_NAME
+        out.parent.mkdir(parents=True, exist_ok=True)
+        data = {**kpi, "video": kpi.get("video"), "saved_at": time.strftime("%Y-%m-%d %H:%M:%S")}
+        tmp = out.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+        os.replace(tmp, out)
+        return out
+    except Exception:  # noqa: BLE001
+        return None
+
+
 # ------------------------------------------------------------------ 모으기
 def _overlapping(shots, start: float, end: float) -> list[int]:
     return [cut_no(s, k) for k, s in enumerate(shots or [])
@@ -279,8 +494,8 @@ def _subs(video, srt) -> list[dict]:
     return parse_srt(p) if p and Path(p).is_file() else []
 
 
-def _check_once(video, shots, words, srt, work, expect, probe_fn, frame_fn,
-                sub_style=None) -> tuple[dict, list[int]]:
+def _check_once(video, shots, words, srt, work, expect, probe_fn, frame_fn, sub_style=None, *, strict_kpi=False,
+                kpi_profile="default", hook_texts=None, sound_kw=None) -> tuple[dict, list[int]]:
     rules, failed = {}, set()
 
     def guard(name, fn):
@@ -305,14 +520,20 @@ def _check_once(video, shots, words, srt, work, expect, probe_fn, frame_fn,
 
     def subtitle_rule():
         res = check_subtitle_fit([s["text"] for s in subs], style=sub_style)
+        nos = set()
         for b in res["bad"]:
-            failed.update(_overlapping(shots, subs[b["index"]]["start"], subs[b["index"]]["end"]))
+            nos.update(_overlapping(shots, subs[b["index"]]["start"], subs[b["index"]]["end"]))
+        failed.update(nos)
+        res["cut_nos"] = sorted(nos)
         return res
 
     def sync_rule():
         res = check_sync(words, subs)
+        nos = set()
         for b in res["bad"]:
-            failed.update(_overlapping(shots, b["start"], b["end"]))
+            nos.update(_overlapping(shots, b["start"], b["end"]))
+        failed.update(nos)
+        res["cut_nos"] = sorted(nos)
         return res
 
     def frames_rule():
@@ -322,24 +543,52 @@ def _check_once(video, shots, words, srt, work, expect, probe_fn, frame_fn,
                 failed.update(_overlapping(shots, x["start"], x["end"]))
         return res
 
+    def rhythm_rule():
+        res = check_cut_rhythm(shots, subs, profile=kpi_profile)
+        if strict_kpi:
+            failed.update(c["cut"] for c in res["long"])
+        return res
+
+    def hook_rule():
+        res = check_hook(subs, hook_texts)
+        if strict_kpi and not res["ok"]:
+            failed.update(_overlapping(shots, 0.0, 3.0))
+        return res
+
+    def sound_rule():
+        res = check_sound(video, **(sound_kw or {}))
+        nos = sorted({n for x in res["silences"] for n in _overlapping(shots, x["start"], x["end"])})
+        res["cut_nos"] = nos
+        if strict_kpi:
+            failed.update(nos)
+        return res
+
     guard("container", lambda: check_container((probe_fn or probe)(video), expect))
     guard("subtitle", subtitle_rule)
     guard("cuts", cuts_rule)
     guard("sync", sync_rule)
     guard("frames", frames_rule)
+    guard("rhythm", rhythm_rule)
+    guard("hook", hook_rule)
+    guard("sound", sound_rule)
     return rules, sorted(failed)
 
 
 def precheck_video(video, *, shots=None, words=None, srt=None, work=None, expect="portrait", rerender=None,
-                   max_rounds=2, probe_fn=None, frame_fn=None, sub_style: dict | None = None) -> dict:
+                   max_rounds=2, probe_fn=None, frame_fn=None, sub_style: dict | None = None, strict_kpi: bool = False,
+                   kpi_profile: str = "default", hook_texts=None, voice_report: dict | None = None,
+                   sound_kw: dict | None = None) -> dict:
     rep = {"schema": SCHEMA, "video": str(video), "ok": True, "status": "skipped", "rules": {},
            "failed_cuts": [], "rounds": 0, "reason": ""}
     try:
         limit = min(int(max_rounds), MAX_ROUNDS)
         while True:
             rep["rules"], rep["failed_cuts"] = _check_once(video, shots, words, srt, work, expect, probe_fn, frame_fn,
-                                                          sub_style)
-            bad = [k for k, v in rep["rules"].items() if not v.get("ok", True)]
+                                                          sub_style, strict_kpi=strict_kpi,
+                                                          kpi_profile=kpi_profile, hook_texts=hook_texts,
+                                                          sound_kw=sound_kw)
+            bad = [k for k, v in rep["rules"].items()
+                   if not v.get("ok", True) and (k not in KPI_ADVISORY or strict_kpi)]
             if not bad or not rerender or not rep["failed_cuts"] or rep["rounds"] >= limit:
                 break
             rep["rounds"] += 1
@@ -350,12 +599,21 @@ def precheck_video(video, *, shots=None, words=None, srt=None, work=None, expect
             if isinstance(res, dict) and res.get("ok") is False:
                 rep["rerender_error"] = res.get("error")
                 break
-        checked = any(not v.get("skipped") for v in rep["rules"].values())
+        checked = any(not v.get("skipped") for k, v in rep["rules"].items()
+                      if k not in KPI_ADVISORY or strict_kpi)
         rep["status"] = "fail" if bad else "pass" if checked else "skipped"
         rep["ok"] = not bad
         rep["reason"] = f"불합격: {', '.join(bad)}" if bad else ""
     except Exception as e:  # noqa: BLE001
         rep.update({"ok": True, "status": "skipped", "reason": f"{type(e).__name__}: {str(e)[:200]}"})
+    voice = voice_report if voice_report is not None else load_voice_report(work) if work else None
+    kpi = kpi_report(rep, voice=voice, strict=strict_kpi, shots=shots)
+    kpi["video"] = str(video)
+    rep["kpi"], rep["kpi_line"] = kpi, kpi["line"]
+    rep["kpi_failed_cuts"] = sorted({c for x in kpi["items"] if x["mark"] == "X" for c in x["cuts"]})
+    if strict_kpi and not kpi["ok"]:
+        rep.update({"ok": False, "status": "fail", "reason": "KPI 불합격: " + kpi["line"],
+                    "failed_cuts": sorted(set(rep["failed_cuts"]) | set(rep["kpi_failed_cuts"]))})
     return rep
 
 
@@ -447,6 +705,25 @@ def selftest() -> bool:
             "바뀐 컷만 dirty": check_cut_lock(shots, work / "seg", _read_manifest(work))["dirty"] == [2],
             "2라운드 정지": calls == [1, 2] and looped["rounds"] == 2,
         }
+
+        def snd(args):
+            return subprocess.CompletedProcess(args, 0, "", "Duration: 00:00:10.00,\nsilence_start: 3\n"
+                                               "silence_end: 4\nmean_volume: -16.0 dB\nmax_volume: -2.0 dB\n")
+
+        slow = [{"i": 0, "start": 0.0, "dur": 6.2}, {"i": 1, "start": 6.2, "dur": 3.0}]
+        loose = precheck_video(work / "v.mp4", shots=slow, srt=[], probe_fn=lambda _: good,
+                               frame_fn=lambda _: clean, hook_texts=["이거 하나면 끝"], sound_kw={"run": snd})
+        tight = precheck_video(work / "v.mp4", shots=slow, srt=[], probe_fn=lambda _: good,
+                               frame_fn=lambda _: clean, hook_texts=["이거 하나면 끝"], sound_kw={"run": snd},
+                               strict_kpi=True)
+        results.update({
+            "컷 리듬 정체 컷": not check_cut_rhythm(slow)["ok"],
+            "훅 숫자 감지": check_hook(hook_texts=["1,330원"])["ok"],
+            "중간 무음 fail": not check_sound(work / "v.mp4", run=snd)["ok"],
+            "KPI 5항목·한 줄": len(loose["kpi"]["items"]) == 5 and loose["kpi_line"].startswith("품질 KPI:"),
+            "KPI 는 기본 통과": loose["ok"] and loose["status"] == "pass",
+            "strict_kpi 불합격": not tight["ok"] and tight["status"] == "fail" and 1 in tight["failed_cuts"],
+        })
     for name, ok in results.items():
         print(f"  {'OK' if ok else 'NG'} {name}")
     ok = all(results.values())
