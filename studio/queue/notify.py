@@ -53,23 +53,25 @@ def send(kind: str, text: str) -> str:
 
 
 def alert(kind: str, title: str, lines: list[str], local_dir: Path | None = None, now: datetime | None = None,
-          force: bool = False, sender=None, log=print) -> bool:
-    """알림 1건: 같은 종류는 60분에 1회(force 제외). alerts.jsonl 에 남기고 텔레그램을 시도한다."""
+          force: bool = False, sender=None, log=print, cause: str | None = None) -> bool:
+    """알림 1건: 같은 종류·원인은 60분에 1회(force 제외). alerts.jsonl 에 남기고 텔레그램을 시도한다."""
     if kind not in KINDS:
         raise ValueError(f"알림 종류는 3개뿐입니다: {kind}")
     local = Path(local_dir or LOCAL_DIR)
     now = now or datetime.now()
     last_path = local / "alert_last.json"
     last = read_json(last_path, {}) or {}
-    t = parse(last.get(kind))
+    key = f"{kind}@{cause}" if cause else kind
+    t = parse(last.get(key))
     if not force and t and now - t < REALERT:
         return False
-    last[kind] = fmt(now)
+    last[key] = fmt(now)
     write_json(last_path, last)
     body = "\n".join(lines[:5])
     try:
         with open(local / "alerts.jsonl", "a", encoding="utf-8") as fh:
-            fh.write(json.dumps({"at": fmt(now), "kind": kind, "text": f"{title} | {body}"}, ensure_ascii=False) + "\n")
+            rec = {"at": fmt(now), "kind": kind, "text": f"{title} | {body}", **({"cause": cause} if cause else {})}
+            fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
     except OSError:
         pass
     res = (sender or send)(kind, f"[shorts-maker] {title}\n{body}\n{fmt(now)}")

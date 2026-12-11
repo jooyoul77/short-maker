@@ -126,6 +126,7 @@ class StoreRunner:
         state = self.store.fail(key, reason, self.w.read_tail(self.local / "worker.log", 120))
         if state == "dead_letter":
             notify.alert("dead_letter", "작업 3회 실패 — dead_letter 격리", [name, reason[:200]], self.local,
+                         cause=name,
                          log=lambda m: self.w.log(m, self.fh))
 
     def step(self, once: bool = False) -> None:

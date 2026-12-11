@@ -29,7 +29,7 @@
 
 ## 워치독 (`shorts-queue-watchdog`, 1분)
 설치 `80_install_watchdog_task.bat`, 제거 `81_uninstall_watchdog_task.bat`, 초기화 `python -m studio.queue.watchdog --reset`.
-텔레그램은 3종만(같은 종류 60분 1회): ① 워커 다운 10분+ (자동 재시작 1·2·5분 간격, 3회 실패 시 중단) ② 큐 정체 30분+ ③ 작업 3회 실패.
+텔레그램은 3종만(같은 원인 60분 1회): ① 워커 다운 10분+ (자동 재시작 1·2·5분 간격, 3회 실패 시 중단) ② 큐 정체 30분+ ③ 작업 3회 실패.
 **일부러 워커를 멈출 때(`27_stop_worker.bat`)는 워치독도 끈다**(안 끄면 10분 뒤 다시 켠다).
 상태: `output/worker/status.json`·`heartbeat.json`·`queue_watchdog_state.json`·`queue_watchdog.log`·`alerts.jsonl`.
 

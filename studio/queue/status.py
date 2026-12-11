@@ -20,6 +20,11 @@ def recent_alerts(local: Path, n: int = 20) -> list[dict]:
         return []
 
 
+def latest_alert(last: dict, kind: str) -> str | None:
+    """`kind` 와 `kind@원인` 키 중 가장 최근 시각."""
+    return max((v for k, v in last.items() if k.split("@", 1)[0] == kind and v), default=None)
+
+
 def build_status(summary: dict, local_dir: Path | None = None, now: datetime | None = None,
                  mirror: Path | None = None) -> dict:
     local = Path(local_dir or LOCAL_DIR)
@@ -33,7 +38,7 @@ def build_status(summary: dict, local_dir: Path | None = None, now: datetime | N
                                                   "oldest_pending_min", "git_error")},
             "watchdog": {"level": wd.get("level"), "restarts": wd.get("restarts", 0),
                          "next_attempt_at": wd.get("next_attempt_at"), "suspended": bool(wd.get("suspended")),
-                         "last_alert": {k: last.get(k) for k in ("worker_down", "queue_stall", "dead_letter")}},
+                         "last_alert": {k: latest_alert(last, k) for k in ("worker_down", "queue_stall", "dead_letter")}},
             "alerts": recent_alerts(local)}
     write_json(local / NAME, data)
     if mirror and Path(mirror).is_dir():

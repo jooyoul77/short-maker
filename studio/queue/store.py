@@ -428,6 +428,7 @@ class GitQueueStore:
                 "done_today": sum(1 for i in items.values() if i["state"] == DONE and i["updated_at"][:10] == fmt(now)[:10]),
                 "dead_letter": n[DEAD], "archived": n[ARCHIVED],
                 "dead_keys": sorted(k for k, i in items.items() if i["state"] == DEAD),
+                "dead_names": {k: i.get("name") or k for k, i in items.items() if i["state"] == DEAD},
                 "oldest_pending_min": int(max(((now - t).total_seconds() / 60 for t in waits if t), default=0)),
                 "consecutive_failures": st.get("counters", {}).get("consecutive_failures", 0),
                 "last_success_at": st.get("counters", {}).get("last_success_at"), "git_error": self.git_error}

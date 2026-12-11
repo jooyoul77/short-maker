@@ -57,8 +57,9 @@ class Watchdog:
         except OSError:
             pass
 
-    def alert(self, kind: str, title: str, lines: list[str], force: bool = False) -> None:
-        notify.alert(kind, title, lines, self.local, self.clock(), force=force, sender=self.sender, log=self.log)
+    def alert(self, kind: str, title: str, lines: list[str], force: bool = False, cause: str | None = None) -> None:
+        notify.alert(kind, title, lines, self.local, self.clock(), force=force, sender=self.sender, log=self.log,
+                     cause=cause)
 
     def heartbeat(self) -> dict | None:
         return hbm.read_heartbeat(self.local / hbm.NAME)
@@ -113,9 +114,12 @@ class Watchdog:
 
         new_dead = set(s.get("dead_keys", [])) - set(st.get("seen_dead", []))
         if new_dead or s.get("consecutive_failures", 0) >= 3:
-            self.alert("dead_letter", "작업 실패 격리(dead_letter)",
-                       [f"격리 {len(s.get('dead_keys', []))}건 (신규 {len(new_dead)}건)",
-                        f"연속 실패 {s.get('consecutive_failures', 0)}", "queue/dead_letter/*.error.json 확인"])
+            names = s.get("dead_names", {})     # runner 와 같은 원인(항목 이름)을 써야 두 번 울리지 않는다
+            for cause in sorted(names.get(k, k) for k in new_dead) or [None]:
+                self.alert("dead_letter", "작업 실패 격리(dead_letter)",
+                           [f"격리 {len(s.get('dead_keys', []))}건 (신규 {len(new_dead)}건)",
+                            f"연속 실패 {s.get('consecutive_failures', 0)}", cause or "queue/dead_letter/*.error.json 확인"],
+                           cause=cause)
         st["seen_dead"] = s.get("dead_keys", [])
 
         waiting = s.get("pending", 0) + s.get("failed", 0)
