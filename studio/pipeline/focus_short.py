@@ -799,13 +799,25 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "error": str(e)[:300]}
 
+    rep["kpi"], kpi_fail = None, None
     if use_precheck:                                          # #197: 결과는 리포트만, 렌더를 실패시키지 않는다
         try:
             vrep = vpc.precheck_video(final, shots=shots, words=words, srt=srt, work=work,
-                                      rerender=_video_rerender if order.get("video_precheck_rerender") else None)
+                                      rerender=_video_rerender if order.get("video_precheck_rerender") else None,
+                                      kpi_profile="product", sound_kw={"cuts": shots},
+                                      hook_texts=[order["hook_text"]] if order.get("hook_text") else None,
+                                      voice_report=vpc.load_voice_report(work),
+                                      strict_kpi=order.get("strict_kpi") is True)
             rep["video_precheck"] = vrep
             vpc.lock_and_save(work, vrep, shots)
             log(f"영상 선검증: {vrep['status']} {vrep['reason']}")
+            kpi = vrep.get("kpi")
+            if kpi:                                           # #199: 품질 KPI 성적표
+                rep["kpi"] = kpi
+                vpc.kpi_save(work, kpi)
+                log(kpi["line"])
+                if order.get("strict_kpi") is True and not kpi["ok"]:
+                    kpi_fail = kpi["line"]
         except Exception as e:  # noqa: BLE001
             log(f"경고: 영상 선검증 실패: {e}")
     cv = order.get("cover_visual") if order.get("cover_visual") in vis else shots[0]["visual"]
@@ -875,6 +887,8 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
     rep["quality_gate_passed"] = gate["passes"]
     rep_path = out_dir / f"{name}_report.json"
     rep_path.write_text(json.dumps(rep, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+    if kpi_fail:                       # 리포트는 남기고, 불합격 영상은 드라이브로 보내지 않는다
+        raise RuntimeError("품질 KPI 불합격: " + kpi_fail)
     files = [final, cover, rep_path, srt] + ([meta_file] if meta_file else [])
     if upload:
         try:

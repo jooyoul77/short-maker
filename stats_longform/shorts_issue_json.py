@@ -4,7 +4,7 @@
       [--anchor none|opening|pip] [--anchor-loop <mp4>]
 산출: <out-root>/shorts/{name}_final.mp4 · {name}.srt · {name}_meta.txt · {name}_final.script.txt/json
 마지막 줄: @@OUTPUT {"files": [...]}   (--dry-run 은 렌더 없이 숫자 잠금·예상 길이·출력 목록만)
-종료 코드: 0 성공 · 2 주문 오류 · 4 숫자 잠금 실패(렌더·TTS 0회)
+종료 코드: 0 성공 · 2 주문 오류 · 4 숫자 잠금 실패(렌더·TTS 0회) · 5 품질 KPI 불합격(strict_kpi 주문만)
 """
 from __future__ import annotations
 
@@ -139,12 +139,18 @@ def build_meta(o: dict) -> str:
                     "[고정댓글]", pinned, "", "[해시태그]", tags, ""])
 
 
-def precheck_final(final, shots, srt, work, **kw) -> dict:
-    """렌더 뒤 영상 5대 룰 (#198). 어떤 예외도 밖으로 던지지 않는다. locked/dirty 는 직전 manifest 대비."""
+def precheck_final(final, shots, srt, work, *, hook_texts=None, voice=None, strict: bool = False, **kw) -> dict:
+    """렌더 뒤 영상 5대 룰 (#198) + 품질 KPI (#199). 어떤 예외도 밖으로 던지지 않는다. locked/dirty 는 직전 manifest 대비."""
     try:
         from studio.tools import video_precheck as vpc
         kw.setdefault("sub_style", SUB_STYLE)
-        rep = vpc.precheck_video(final, shots=shots, words=None, srt=srt, work=work, expect="portrait", **kw)
+        kw.setdefault("sound_kw", {"cuts": shots})
+        rep = vpc.precheck_video(final, shots=shots, words=None, srt=srt, work=work, expect="portrait",
+                                 kpi_profile="issue", hook_texts=hook_texts, voice_report=voice,
+                                 strict_kpi=strict, **kw)
+        if rep.get("kpi"):                      # 전체는 저장용, 밖으로는 축약
+            rep["kpi_full"] = rep["kpi"]
+            rep["kpi"] = {k: rep["kpi_full"][k] for k in ("ok", "line", "counts")}
         prev = vpc.locked_cuts(work)
         rep["locked"], rep["dirty"] = [], []
         if prev:
@@ -158,18 +164,23 @@ def precheck_final(final, shots, srt, work, **kw) -> dict:
                 "locked": [], "dirty": []}
 
 
-def precheck_and_lock(final, shots_fn, srt, work, log=print) -> dict:
+def precheck_and_lock(final, shots_fn, srt, work, log=print, *, hook_texts=None, voice=None,
+                      strict: bool = False) -> dict:
     """검사 → video_manifest.json(mode: spec). 두 stats_longform 렌더러 공용, 렌더를 깨지 않는다."""
     try:
         from studio.tools import video_precheck as vpc
         shots = shots_fn(vpc)
-        rep = precheck_final(final, shots, srt, work)
+        rep = precheck_final(final, shots, srt, work, hook_texts=hook_texts, voice=voice, strict=strict)
         vpc.lock_and_save(work, rep, shots, spec_only=True)
+        if rep.get("kpi_full"):
+            vpc.kpi_save(work, rep["kpi_full"])
     except Exception as e:  # noqa: BLE001
         rep = {"status": "skipped", "reason": f"{type(e).__name__}: {str(e)[:200]}", "failed_cuts": [],
                "locked": [], "dirty": []}
     log(f"영상 선검증: {rep.get('status')} {rep.get('reason', '')}")
-    return {k: rep.get(k) for k in ("status", "failed_cuts", "locked", "dirty")}
+    if rep.get("kpi"):
+        log(rep["kpi"]["line"])
+    return {k: rep.get(k) for k in ("status", "failed_cuts", "locked", "dirty", "kpi", "kpi_failed_cuts")}
 
 
 def anchor_plan(o: dict, total: float) -> dict:
@@ -214,7 +225,11 @@ def render_all(o: dict, out_root: Path, reuse: bool, vtuber: bool, anchor: str =
     srt = W / f"{name}.srt"
     s2.srt(s2.chunk_subs(v["cues"]), srt)
     if o.get("video_precheck", True) is not False:          # vtuber·anchor 합성 전 화면을 본다
-        o["_video_precheck"] = precheck_and_lock(final, lambda vpc: vpc.shots_from_cues(v["cues"]), srt, W, lr.log)
+        from studio.tools import video_precheck as vpc
+        o["_video_precheck"] = precheck_and_lock(
+            final, lambda vpc: vpc.shots_from_cues(v["cues"]), srt, W, lr.log,
+            hook_texts=[*o["hook"], o["beats"][0][0]], voice=vpc.load_voice_report(W),
+            strict=bool(o.get("strict_kpi")))
     ap = anchor_plan({**o, "anchor": anchor, "anchor_loop": anchor_loop}, v["total"])
     if ap["reason"]:
         lr.log("앵커 생략: " + ap["reason"])
@@ -263,6 +278,8 @@ def main(argv=None) -> int:
         print(f"[dry-run] 예상 길이 약 {estimate_sec(o)}초 (공백 제외 글자수/{CPS}) · 컷 {len(o['beats'])}개")
         print("[dry-run] 출력 예정: " + ", ".join(str(f) for f in files))
         print(f"[dry-run] 영상 선검증: 예정(컷 {len(o['beats'])}개)")
+        print("[dry-run] 품질 KPI: " + ("끔(video_precheck: false)" if o.get("video_precheck") is False
+                                       else "예정(① 음성 리포트·②③⑤ 렌더 뒤)"))
         t = o.get("next_teaser")
         print("[dry-run] 다음 편 예고: " + (f'"{t}" (마지막 3초)' if t else "없음"))
         return 0
@@ -271,6 +288,12 @@ def main(argv=None) -> int:
     t = o.get("next_teaser")
     print("@@OUTPUT " + json.dumps({"files": [str(f) for f in done], "video_precheck": o.get("_video_precheck"),
                                     "next_teaser": {"text": t, "sec": 3.0} if t else None}, ensure_ascii=False))
+    kpi = (o.get("_video_precheck") or {}).get("kpi")
+    if kpi:
+        print(kpi["line"])
+        if o.get("strict_kpi") and not kpi["ok"]:
+            print("[KPI] 불합격 — strict_kpi")
+            return 5
     return 0
 
 
