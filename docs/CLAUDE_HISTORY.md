@@ -168,3 +168,9 @@
 - 큐 원본을 저장소 `queue/` 로 통일(10분 lease·idempotency·3회 실패 dead_letter). 드라이브 주문은 읽기 전용 import. 되돌리기 `--no-git-store`.
 - 워치독 `shorts-queue-watchdog`(1분)이 워커 밖에서 heartbeat 확인, 텔레그램 3종. 상태 파일은 기존 감시와 겹쳐 `queue_watchdog_state.json` 사용.
 - 규칙은 `queue/README.md`.
+
+## #193 도입부 훅 변주·고정댓글 자동 생성 (2026-12-11)
+
+- ① 요약: 훅 4종 LRU 회전(`product_hooks.py`), 리틀리 번호·제품명·가격 고정댓글·설명란 자동 생성(`product_meta.py`)·업로더 연동.
+- ② 근거 커밋: `feat(hooks)`·`feat(meta)` (#193 A·B).
+- ③ 유효: 유효. `hook_fields` 없는 주문서는 기존 동작, 메타는 리틀리 번호가 있는 주문만 생성.
