@@ -1,0 +1,108 @@
+[203] 리빙픽 마지막 CTA 72px 확대 + 대본 끝 번호 안내 — 제품 쇼츠 (Round 1 A안 2단계)
+작성: 금떵이 2026-12-11 22:10 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main a7e8b63 (#202 완료 뒤)
+작업 성격: 코드 4줄 + 테스트 2개 + 문서 2곳. **렌더·TTS·업로드·로그인 금지.** 20~30분.
+근거: `docs/reviews/r1_claude_review.md` §2 (클로 검토 — 지금 64px·y=1480 은 하단 UI 와 자막 사이에서 작고, 번호가 없으면 배지가 아예 안 나온다)
+
+■ 0. 하지 말 것 (하나라도 어기면 실패)
+ - 영상 렌더(TTS·STT·ffmpeg)·유튜브/네이버 업로드·브라우저 로그인 금지. **pytest 만** 돌린다.
+ - `queue/` 폴더와 `queue/state.json` 은 워커 몫이다. 읽지도 쓰지도 않는다.
+ - 비밀값(`studio/.env`, 토큰·쿠키)을 읽거나 출력하지 않는다.
+ - 작업 전부터 있던 미커밋 변경은 건드리지 않는다. 커밋은 §4 의 파일만.
+ - 배지를 **88px 이상으로 키우지 않는다**(폭 908px+ 로 오른쪽 UI 버튼과 겹침). 문구에 `\n` 을 넣지 않는다(`make_badge` 는 한 줄 전용).
+ - 다른 배지(BEFORE/AFTER/spec)의 크기·위치와 `make_badge` 의 기본값 `size=54` 는 건드리지 않는다.
+
+■ 1. 지금 상태 (main a7e8b63 실측)
+ - `studio/pipeline/focus_short.py`
+   · 530행 `make_badge(text, kind, out, size=54)` — `font.getbbox` 로 한 줄만 잰다. 줄바꿈 넣으면 깨진다.
+   · 646~649행 `cta_text(order)` → `f"프로필 링크 → [{n}번]"`, 번호가 없으면 `None`(배지 안 나옴).
+   · 652~663행 `cta_overlay(order, total, work)` — `make_badge(..., 64)`, `"y": 1480`, `cta_sec` 기본 `3.0`.
+   · 756행 `build()` 가 `cta_overlay` 를 overlays 에 넣는다. 759~760행 리포트는 `product_number` 가 있을 때만 `cta_text` 를 기록.
+ - 화면 여유: 자막 하단 y≈1280(96px·MarginV 640), 쇼츠 하단 UI 는 대략 y≥1500.
+ - 폭 계산(한글 폰트 실측): `프로필 → litt.ly [12번]` = 64px 679px → **72px 752~815px**, 88px 908px+. 1080 안에서 135px 안팎 여백이 남아 72px 가 안전하다.
+
+■ 2. 수정 (A 코드 → B 테스트 → C 문서 → D 이력)
+
+A. `studio/pipeline/focus_short.py`
+ 1) `cta_text` — 문구 교체 + 번호가 없어도 배지가 나오게 한다. 반환형을 `str | None` → `str` 로.
+    ```python
+    def cta_text(order: dict) -> str:
+        """#203: 마지막 CTA 배지 문구. 번호가 있으면 '프로필 → litt.ly [12번]', 없으면 '프로필 → litt.ly'.
+        make_badge 가 한 줄 전용이므로 줄바꿈을 넣지 않는다."""
+        n = str(order.get("product_number") or order.get("littly_no") or "").strip()
+        return f"프로필 → litt.ly [{n}번]" if n else "프로필 → litt.ly"
+    ```
+    - `product_number` 를 먼저 보고 없으면 `littly_no` 를 쓴다. 아침 자동 주문서는 `littly_no` 만 넣는다(#193) — 이게 없으면 실제 영상에서 번호가 빠진다.
+    - `링크` 단어를 뺀다(유튜브 쇼츠 설명·댓글 링크는 눌리지 않는다, 2026-12-06 확인).
+    - `cta_overlay` 의 `if not text:` 가드는 남겨도 되고 지워도 된다(어차피 항상 값이 있다).
+ 2) `cta_overlay` 위에 상수 3개를 둔다(테스트가 같이 쓴다):
+    ```python
+    CTA_FONT_SIZE = 72     # 88 이상 금지: 폭 908px+ 로 오른쪽 UI 버튼과 겹친다
+    CTA_Y = 1360           # 자막 하단 y≈1280 아래, 하단 UI y≈1500 위
+    CTA_SEC_DEFAULT = 4.0  # 주문서 cta_sec 가 있으면 그 값을 우선
+    ```
+ 3) `cta_overlay` — `make_badge(text, "cta", work / "badges" / "cta.png", CTA_FONT_SIZE)`, `"y": CTA_Y`,
+    `start = max(0.0, round(total - float(order.get("cta_sec", CTA_SEC_DEFAULT)), 3))`, `"end": total`.
+    `x` 는 지금처럼 `(W - w) // 2` 가운데. docstring 의 "마지막 3초" → "마지막 cta_sec(기본 4.0)초".
+ 4) `build()` 759~760행: 조건을 그대로 두거나 `rep["cta_text"] = cta_text(order)` 로 항상 넣게 바꿔도 된다(둘 중 하나만, 그 밖의 동작은 손대지 말 것).
+
+B. 테스트 — `tests/test_focus_short.py` 끝에 2개 추가.
+   **한글 폰트가 없는 리눅스 검증 클론에서도 통과해야 한다** → 실제 배지 PNG 렌더에 의존하지 말고 `make_badge` 를 monkeypatch 해서 인자를 잡는다.
+```python
+def test_cta_text_has_number_and_single_line():
+    assert fs.cta_text({"product_number": "12"}) == "프로필 → litt.ly [12번]"
+    assert fs.cta_text({"littly_no": "08"}) == "프로필 → litt.ly [08번]"
+    assert fs.cta_text({}) == "프로필 → litt.ly"
+    for o in ({"product_number": "12"}, {"littly_no": "08"}, {}):
+        assert "\n" not in fs.cta_text(o)
+
+
+def test_cta_overlay_72px_y1360_default_4sec(tmp_path, monkeypatch):
+    from PIL import Image
+    seen = {}
+
+    def fake_make_badge(text, kind, out, size=54):
+        seen.update(text=text, kind=kind, size=size)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGBA", (752, 117), (0, 0, 0, 0)).save(out)
+        return out
+
+    monkeypatch.setattr(fs, "make_badge", fake_make_badge)
+    ov = fs.cta_overlay({"product_number": "12"}, 26.0, tmp_path)
+    assert seen["size"] == fs.CTA_FONT_SIZE == 72 and seen["kind"] == "cta"
+    assert seen["text"] == "프로필 → litt.ly [12번]"
+    assert ov["y"] == 1360 and ov["end"] == 26.0 and abs(ov["start"] - 22.0) < 1e-6
+    assert ov["x"] == (fs.W - 752) // 2
+    ov3 = fs.cta_overlay({"product_number": "12", "cta_sec": 3.0}, 26.0, tmp_path)
+    assert abs(ov3["start"] - 23.0) < 1e-6          # 주문서 값이 있으면 그 값을 우선
+```
+   - 기존 테스트 중 `cta_text`·`cta_overlay` 를 직접 부르는 곳은 없다(grep 0건). 기존 테스트는 고치지 않는다.
+
+C. 문서 — `STANDARDS.md` §10 58행 한 줄을 아래 두 줄로 바꾼다(새 파일 만들지 말 것, 이 문서만).
+```
+- 주문서에 `"product_number": "08"` (없으면 `"littly_no"`). 마지막 `cta_sec`(기본 **4.0**)초 동안 CTA 배지 **`프로필 → litt.ly [08번]`**(번호가 없으면 `프로필 → litt.ly`)를 **72px·가운데·y=1360** 에 띄운다 (`focus_short.cta_overlay`). **88px 이상 금지** — 폭 908px+ 로 오른쪽 UI 버튼과 겹친다.
+- 제품 쇼츠 대본 끝 멘트는 **"프로필에서 [번호]번 보세요"** 로 쓴다(TTS 는 `프로필에서 십이 번 보세요` 처럼 한글 수사, 주문서에 `"cta_sec": 4.0`). 같은 안내를 화면 배지와 소리로 한 번씩 준다.
+```
+
+D. `docs/CLAUDE_HISTORY.md` 끝에 기존 형식 그대로 #203 항목을 붙인다.
+```
+## #203 리빙픽 3초 CTA 72px·대본 끝 번호 안내 (2026-12-11)
+
+- ① 요약: `focus_short.cta_text` → `프로필 → litt.ly [NN번]`(번호 없으면 `프로필 → litt.ly`), 배지 72px·y=1360, `cta_sec` 기본 4.0, `STANDARDS.md` §10 에 대본 끝 멘트 `프로필에서 [번호]번 보세요` 기록.
+- ② 근거 커밋: `feat(shorts)` (#203).
+- ③ 유효: 유효. 88px 이상은 폭 908px+ 로 오른쪽 UI 와 겹쳐 금지. 새로 만드는 영상부터 적용되고 기존 렌더는 그대로다.
+```
+
+■ 3. 검증 (필수)
+ - `studio\.venv\Scripts\python.exe -m pytest tests -q` 를 돌려 **새 테스트 2개가 PASS** 인지, **기존 실패 수가 이 작업 전보다 늘지 않았는지**만 본다(리눅스 기준선 773 passed / 9 failed 는 폰트·ffmpeg 차이이고, 이 PC 기준선은 그 PC 값이 기준).
+ - 렌더는 하지 않는다. 배지 폭은 위 계산값(72px 에서 752~815px)을 그대로 보고에 적는다.
+
+■ 4. 커밋·푸시
+ - `git add studio/pipeline/focus_short.py tests/test_focus_short.py STANDARDS.md docs/CLAUDE_HISTORY.md`
+ - `git commit -m "feat(shorts): 리빙픽 3초 CTA 72px·y=1360·cta_sec 4.0 + 대본 끝 번호 안내 (#203)"`
+ - `git pull --rebase` → `git push origin main`. 충돌이 나면 `queue/` 쪽 변경은 워커 몫이니 건드리지 말고 내가 고친 코드·문서 파일만 해결한다.
+ - 푸시한 커밋 해시(`git log -1 --format=%h`)를 보고에 적는다.
+
+■ 5. 보고 (3줄 이내, 쉬운 한국어)
+ 1) 무엇을 바꿨는지 — 문구 `프로필 → litt.ly [NN번]`, 72px, y=1360, `cta_sec` 기본 4.0
+ 2) pytest 결과 — 새 테스트 2개 PASS, 기존 실패 수 변화 없음/있음
+ 3) 커밋 해시 + 배지 폭(px)
