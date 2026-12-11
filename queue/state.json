@@ -264,12 +264,18 @@
     "qk_f04275f2f086c699": {
       "name": "claude_task_197_decimal_gate_video_precheck.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-11 13:51:13",
+        "expires_at": "2026-12-11 14:01:13",
+        "renewed_at": "2026-12-11 13:51:13"
+      },
       "created_at": "2026-12-11 13:51:11",
-      "updated_at": "2026-12-11 13:51:11",
+      "updated_at": "2026-12-11 13:51:13",
       "pending_since": "2026-12-11 13:51:11",
       "next_retry_at": null,
       "last_error": null,
