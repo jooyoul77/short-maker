@@ -260,6 +260,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_f04275f2f086c699": {
+      "name": "claude_task_197_decimal_gate_video_precheck.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-11 13:51:11",
+      "updated_at": "2026-12-11 13:51:11",
+      "pending_since": "2026-12-11 13:51:11",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
