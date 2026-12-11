@@ -163,6 +163,23 @@ _RANK_DAE = re.compile(r"\s*(?:은행|지수|기업|그룹|증권|보험|금융|
 _ISO_DATE = re.compile(r"(?<![\d.])(\d{4})([-.])(\d{1,2})\2(\d{1,2})(?![\d.]*\d)")
 
 
+# ---------------------------------------------------------------- 시각 읽기 (작업 지시서 #195)
+# '2시' 를 TTS 가 한자어로 읽으면 '이시' 로 들린다 → 고유어 수사 '두 시'. 화면 자막은 '2시' 그대로 둔다.
+# 뒤에 시간·시리즈·시장·시작·시점·설명·대기·기회·험 등이 오면 시각이 아니므로 건드리지 않는다.
+CLOCK_HOURS = ["", "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉", "열", "열한", "열두"]
+_CLOCK_HOUR_RE = re.compile(r"(?<!\d)(1[0-2]|[1-9])시(?!간|리즈|장|작|점|설|대|기|험)")
+
+
+def read_clock_hours(text: str) -> str:
+    """'1시'~'12시' 를 고유어 시각 읽기('한 시'~'열두 시')로. '24시간'·'2시리즈' 는 그대로 둔다."""
+    return _CLOCK_HOUR_RE.sub(lambda m: f"{CLOCK_HOURS[int(m.group(1))]} 시", text)
+
+
+def clock_hours(text: str) -> list[int]:
+    """시각으로 읽힌 숫자(1~12) 목록. 게이트가 '두 시'와 '2시' 를 같은 값으로 세는 데 쓴다."""
+    return [int(m.group(1)) for m in _CLOCK_HOUR_RE.finditer(text or "")]
+
+
 def expand_econ_abbr(text: str) -> str:
     """경제 약어를 정식 명칭으로 (긴 표기부터, 앞에 한글·영숫자가 붙은 자리는 건드리지 않음)."""
     for key in sorted(ECON_ABBR, key=len, reverse=True):
@@ -191,6 +208,7 @@ def normalize_for_tts(text: str) -> str:
     text = expand_econ_abbr(text)
     for k, v in EN_ABBR.items():
         text = re.sub(rf"(?<![0-9A-Za-z]){k}(?![0-9A-Za-z])", v, text)
+    text = read_clock_hours(text)      # 시각은 고유어 수사로 먼저 바꾼다(이시 → 두 시)
 
     def repl(m: re.Match) -> str:
         num_str, unit = m.group(1), m.group(2)

@@ -27,3 +27,21 @@ def test_single_digit_natives():
 
 def test_twelve():
     assert _audit("표결은 열두 명 전원 찬성이었습니다.", "표결은 12명 전원 찬성이었습니다.") == []
+
+
+# ---------------------------------------------------------------- 시각 읽기 (#195)
+def test_clock_hour_matches_arabic():
+    assert _audit("그리고 내일 오후 두 시, 미국 셧다운 예산 시한입니다.",
+                  "그리고 내일 오후 2시 미국 셧다운 예산 시한입니다") == []
+    assert _audit("오전 열한 시에 발표합니다.", "오전 11시에 발표합니다.") == []
+    assert _audit("열두 시 정각입니다.", "12시 정각입니다.") == []
+
+
+def test_clock_hour_wrong_value_still_fails():
+    errors = _audit("내일 오후 두 시 시한입니다.", "내일 오후 3시 시한입니다")
+    assert _types(errors).count("number_misread") == 1
+
+
+def test_non_clock_si_is_not_an_hour():
+    assert _audit("작업에 2시간 걸립니다.", "작업에 2시간 걸립니다") == []
+    assert _audit("작업에 두 시간 걸립니다.", "작업에 2 시간 걸립니다") == []

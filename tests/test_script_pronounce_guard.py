@@ -2,7 +2,8 @@ import sys, pathlib
 import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from studio.tools.script_pronounce_guard import (guard_cut, guard_script_lines, normalize_for_tts,
-                                                verify_dates_preserved, verify_numbers_preserved)
+                                                read_clock_hours, verify_dates_preserved,
+                                                verify_numbers_preserved)
 
 
 def test_table_cases_decimals():
@@ -147,3 +148,37 @@ def test_184_natural_readings():
 ])
 def test_184_dates(display, spoken, ok):
     assert verify_dates_preserved(display, spoken)["ok"] is ok
+
+
+# ---------------------------------------------------------------- 작업 지시서 #195 (시각 읽기)
+@pytest.mark.parametrize("display,spoken", [
+    ("1시", "한 시"), ("2시", "두 시"), ("3시", "세 시"), ("4시", "네 시"),
+    ("5시", "다섯 시"), ("9시", "아홉 시"), ("10시", "열 시"),
+    ("11시", "열한 시"), ("12시", "열두 시"),
+    ("오후 2시", "오후 두 시"), ("오전 11시", "오전 열한 시"),
+    ("2시 30분", "두 시 30분"), ("12시 정각", "열두 시 정각"),
+    ("2시에 시작", "두 시에 시작"), ("2시부터", "두 시부터"), ("2시까지", "두 시까지"),
+])
+def test_195_clock_hours_use_native_numbers(display, spoken):
+    assert read_clock_hours(display) == spoken
+
+
+@pytest.mark.parametrize("text", [
+    "24시간", "2시간", "2시리즈", "2시장", "2시점", "2시설", "2시대", "2시기", "2시험",
+    "12시작", "13시", "112시", "정시", "시간",
+])
+def test_195_clock_hours_leave_other_words_alone(text):
+    assert read_clock_hours(text) == text
+
+
+def test_195_clock_hours_in_normalize_and_tts_text():
+    assert normalize_for_tts("2시") == "두 시"
+    assert normalize_for_tts("24시간") == "스물네 시간"
+    assert verify_numbers_preserved("내일 오후 2시", "내일 오후 두 시")["ok"] is True
+    from stats_longform.common import tts_text          # 실제 TTS 로 들어가는 경로
+    assert tts_text("그리고 내일 오후 2시, 미국 셧다운 예산 시한입니다.") == \
+        "그리고 내일 오후 두 시, 미국 셧다운 예산 시한입니다."
+    assert tts_text("2시 30분 도착") == "두 시 삼십분 도착"
+    assert tts_text("12시") == "열두 시"
+    assert tts_text("2시간") == "이시간"          # 시각으로 바꾸지 않는다(기존 동작 유지)
+    assert "두 시" not in tts_text("2시간")

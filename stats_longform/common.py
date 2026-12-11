@@ -160,10 +160,14 @@ def econ_atempo() -> str:
 
 
 def tts_text(text: str) -> str:
-    """화면 자막용 문장 → 읽기용(작업 지시서 #80). 숫자는 전부 한글로(3.5% → 삼점오 퍼센트), 자막은 원문 그대로 둔다."""
+    """화면 자막용 문장 → 읽기용(작업 지시서 #80). 숫자는 전부 한글로(3.5% → 삼점오 퍼센트), 자막은 원문 그대로 둔다.
+
+    시각(1시~12시)은 한자어로 읽으면 '이시' 로 들리므로 먼저 고유어 수사로 바꾼다(작업 지시서 #195).
+    """
     from ai_gateway.tts_numbers import to_spoken
     from studio.pipeline.number_ko import apply_pronunciation      # 작업 지시서 #110: 발음 사전
-    return to_spoken(apply_pronunciation(text))
+    from studio.tools.script_pronounce_guard import read_clock_hours  # 작업 지시서 #195: 두 시·열두 시
+    return to_spoken(read_clock_hours(apply_pronunciation(text)))
 
 
 def nchars(text: str) -> int:

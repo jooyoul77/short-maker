@@ -873,6 +873,7 @@ def _heard_numbers(text: str):
     """STT 문장의 (값 → 개수, 값 → 단위들). 원문·정규화 표기를 두 번 세지 않게 값마다 큰 쪽 개수만."""
     from collections import Counter
     from studio.pipeline.number_ko import normalize_tts_text
+    from studio.tools.script_pronounce_guard import clock_hours
     count, units = Counter(), {}
     for variant in (text, normalize_tts_text(text)):
         items = number_items(variant, 0) + native_items(variant)
@@ -880,6 +881,10 @@ def _heard_numbers(text: str):
             count[v] = max(count[v], n)
         for v, u in items:
             units.setdefault(v, set()).add(u)
+    # #195: 숫자에 바로 붙은 시각('2시')은 number_items 가 세지 않아 고유어 '두 시' 와 맞지 않는다
+    for h in clock_hours(text or ""):
+        count[float(h)] = max(count[float(h)], 1)
+        units.setdefault(float(h), set()).add("")
     return count, units
 
 
