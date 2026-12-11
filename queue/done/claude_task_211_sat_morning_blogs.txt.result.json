@@ -1,0 +1,14 @@
+{
+  "rc": 0,
+  "seconds": 562,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261212-012632_claude_task_211_sat_morning_blogs_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "naver_blog_poster_report.json",
+    "naver_blog_publish_1212_report.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-12 01:35:54"
+}
