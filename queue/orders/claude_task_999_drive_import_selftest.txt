@@ -1,0 +1,11 @@
+[999] 단일 큐 드라이브 import 경로 확인 (자동 점검 — 아무것도 하지 않는다)
+작성: 금떵이 2026-12-11 10:05 · 리포 jooyoul77/short-maker · 기준 main 9c254cb
+
+이 지시서는 #190 단일 큐의 "드라이브 → queue import" 경로가 실제로 도는지 확인하는 시험용이다.
+- 코드·파일을 만들거나 고치지 마라. `git` 명령도 쓰지 마라. 렌더·TTS·업로드·GPU 작업 금지.
+- 터미널에서 아래 두 줄만 확인하고,
+    1) `git -C D:\shorts-maker log -1 --oneline`
+    2) `git -C D:\shorts-maker status --short`
+  stdout 에 정확히 아래 3줄만 출력하고 끝낸다(그 외 설명 금지).
+
+드라이브 import 경로 확인 OK | queue/orders 에 이 파일이 생겼고 processing→done 으로 넘어가는 중 | HEAD=<위 1)의 한 줄>
