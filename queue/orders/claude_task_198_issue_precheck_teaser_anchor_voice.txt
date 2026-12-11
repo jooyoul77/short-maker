@@ -1,0 +1,156 @@
+[198] 이슈 쇼츠 영상 선검증 연결 · 마지막 3초 다음편 예고 슬롯 · 앵커 루프 선택 옵션 · 앵커 톤 보이스 랩 (금떵이 4순위)
+작성: 금떵이 2026-12-11 16:10 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main 1df8b82 (#197 완료 뒤)
+작업 성격: 코드 추가·수정 + 테스트 + 문서 + 커밋·푸시. 실제 TTS 합성은 §7-6 한 번만(가능할 때), 그 외 TTS·렌더·업로드·GPU·ComfyUI·Ollama 호출 금지. 예상 100~130분.
+턴 상한이 있으니 §2~§5 구현을 먼저 통째로 하고, pytest 는 §7 마지막에 몰아 돌린다(중간 전체 pytest 반복 금지).
+
+■ 왜 하는가
+#197 로 영상 5대 경량 룰(`studio\tools\video_precheck.py`)과 `video_manifest.json` 컷 잠금이 들어왔는데, 자동 실행이 **제품 쇼츠(focus_short) 한 곳에만** 붙어 있다. 이슈·통계 쇼츠(`stats_longform`)는 아직 렌더 뒤 검사가 없고, 마지막 3초는 CTA 한 줄뿐이라 다음 편 예고를 넣을 자리가 없다. #185 실사 앵커 루프는 `shorts_02` 에만 선택 플래그가 있어 주문서(direct_run)로는 쓸 수 없다. 그리고 신뢰감 있는 국내 뉴스 앵커 톤을 A/B 로 고를 도구가 없다(지금은 `VOICE_INSTRUCT` 한 줄을 손으로 고치는 방식).
+
+■ 0. 재현·중복 확인 (먼저 확인하고 시작)
+ 0-1. 아래가 이미 되어 있으면 그 부분은 건너뛰고 결과 로그에 "이미 구현(<경로/커밋>)" 을 남긴다.
+   - `studio\pipeline\focus_short.py` 767~807행: 제품 쇼츠는 `precheck_video` + `lock_and_save` + `_video_rerender` 가 이미 붙어 있다(§2 에서 손대지 않는다).
+   - `stats_longform\short_02` 계열에 `video_precheck` 호출이 있는지: `grep -rn "video_precheck" stats_longform` → 지금은 0건이어야 정상.
+   - `next_teaser`·`teaser_layer`·`anchor_voice_lab`·`shots_from_cues` 가 이미 있는지: `grep -rn "next_teaser\|shots_from_cues\|anchor_voice_lab" .` → 지금은 0건이어야 정상.
+ 0-2. `git log -1 --oneline` 이 `1df8b82` 이거나 그 이후인지 확인(다르면 해시를 로그에 적고 진행). `git status --short` 에 미커밋 변경이 있으면 건드리지 않고 내가 만든 파일만 add.
+ 0-3. 기준선 pytest(반드시 이 파이썬): `studio\.venv\Scripts\python.exe -m pytest tests -q > work\198_pytest_before.txt 2>&1`
+   마지막 요약 줄과 **실패 테스트 이름 집합**을 적는다(개수 비교 금지 — 이름 집합 비교). 알려진 기존 실패 `tests\test_rhythm_tts80.py::test_split_long_scenes` 는 고치지 말 것. 폰트·ffmpeg 경로 때문에 나는 실패는 그대로 둔다.
+ 0-4. `kits\`·`work\`·`output\`·`assets\`·`queue\` 는 읽기만 한다. `queue\` 상태·orders 는 워커 몫이라 손대지 않는다.
+
+■ 1. 지금 코드 사실 (2026-12-11 15:50 main 1df8b82 실측. 열어서 확인하고 시작)
+ - `stats_longform\shorts_issue_json.py` (210줄) — 주문 JSON 1개 → 1분 이슈 쇼츠.
+   · `load_order` 24행: `studio.direct_run.check_issue` 로 검증한 o 를 돌려준다(o 키 = `check_issue` 가 만든 것 + name/facts/bg).
+   · `render_all(o, out_root, reuse, vtuber)` 134~171행: `s2.CTA=o["cta"]`·`s2.BEATS`·`install_top_layer` → `s2.make_voice(reuse)` → `s2.render(v, bg, sil)` → mux → `final = W/<name>_final.mp4` → (vtuber 면 `vtuber_overlay.overlay_in_place`) → `srt = W/<name>.srt` (`s2.chunk_subs(v["cues"])` 기반) → `script_sidecar.write` → meta → 파일 목록 반환.
+   · `main` 173행: `--order --out-root --reuse --no-vtuber --dry-run` 만 있다(`--anchor` 없음).
+ - `stats_longform\shorts_02.py` (348줄) — 카드·자막·앵커 PIP·BGM 렌더러.
+   · `CTA_SEC=3.0`(30행), `SUB_Y,SUB_LINE,SUB_SIZE=1565,12,78`(31행), `CARD=(50,520,1030,880)`(32행).
+   · `render(v, bg, out_silent)` 237행: 프레임 루프에서 `cta_start=total-CTA_SEC`(243행), `if T < cta_start:` 자막 else `cta_layer(T-cta_start)`(258~264행). 카드 팝은 `card_layer(cur["card"], …)`.
+   · `cta_layer(t)` 는 `shorts_render.cta_layer(CTA, t)` 로 위임(흰 알약 + 👇, `CTA_Y=1765`).
+   · `apply_anchor(final, mode, loop)` 286행: `anchor_loop.make_loop`(없으면 생성) → `prepend_opening(안 3.6초)` / `compose_pip`.
+   · `main` 298행: `--anchor {none,opening,pip}`·`--anchor-loop`(기본 `rendered\anchor_real_desk_loop_5s.mp4`) 가 이미 있다. **이슈 경로(shorts_issue_json)에는 이 플래그가 없다 — §4 에서 연결만 한다.**
+ - `tools\`·`studio\pipeline\anchor_loop.py`: `compose_pip(video,loop,out,start,end,d=340,margin_r=60,bottom=1400)` 271행 → PIP 박스는 **우하단** `x 680~1020 · y 1060~1400`(브리핑의 '좌하단'과 다르다. 실제 값은 우하단이며 바꾸지 않는다). `prepend_opening` 236행, `MAX_OPENING_SEC=4.0`, 오프닝 레이어에 훅 문구를 얹는다.
+ - `stats_longform\shorts_render.py` (789줄) — 본편 유도 세로 쇼츠(에피소드 기준).
+   · `CTA_SEC=3.0`(54행)·`CTA_Y=1765`(58행)·`cta_layer(text,t)`(391행)·`plan()` 455행(`cta_start` 포함)·`at()` 526~548행(`T >= pl["cta_start"]` 에서 `cta_layer(self.spec["cta_text"], …)`)·`validate()` 137~153행(영어·'링크'·허용 숫자 검사)·`render(ep_id, do_publish)` 720행.
+   · 주문서는 `episode.json` 의 `"shorts"` 블록(`get_spec` 100행이 `{"cta_text": CTA_DEFAULT, …}` 기본값).
+ - `studio\direct_run.py`: `TOP_KEYS`·`JOB_KEYS` 표가 12~31행. `JOB_KEYS["issue_short"] = {title,hook,beats,cta,source_badge,facts,meta,bg,vtuber,badge,news_head}`(26~29행), `ALLOWED_PATH_DIRS=("kits","assets","input","work")`(30행), `check_issue` 109~166행, `safe_path` 78행. 모르는 키는 ValueError(주문 오류 2).
+ - `studio\tools\video_precheck.py` (450줄 남짓): `MAX_SEC=59.0`(28행), `SUB_STYLE={"size":96,"outline":8,"shadow":3}`(29행), `check_subtitle_fit(lines, style=None, font=None, canvas=(1080,1920), margin=60)` 91행, `cut_spec_hash(shot)` 132행(`visual·dur·move` + `kb` 또는 `clip_in/out` + `src_sha`), `check_cut_lock(shots, seg_dir, manifest=None)` 146행, `_subs(video, srt)` 251행(`srt` 가 list 면 그대로 사용 — `{text,start,end}`), `_check_once(..., probe_fn, frame_fn)` 259행, `precheck_video(video, *, shots=None, words=None, srt=None, work=None, expect="portrait", rerender=None, max_rounds=2, probe_fn=None, frame_fn=None)` 309행, `lock_and_save(work, rep, shots=None, seg_dir=None)` 354행(파일 sha256 이 없으면 status `missing`), `locked_cuts(work)` 346행, `--selftest`/CLI 400행대.
+   **함정 두 개(실측)**: ① `cuts` 룰은 `work\seg\seg_NNN.mp4` 가 없으면 `skipped` 이고 `lock_and_save` 는 그 컷을 `missing` 으로 적는다 → 세그먼트가 없는 렌더러에 그대로 쓰면 manifest 가 전부 missing 이 된다(§3-1 의 `spec_only` 로 해결). ② `SUB_STYLE` 이 96px 인데 이슈 쇼츠 자막은 78px(`SUB_LINE=12`)이라, 그대로 두면 12자 한 줄(936px ≤ 960px 가용)도 96px 로 재서 폭 초과 오탐이 난다 → `sub_style` 인자로 실제 크기를 넘긴다(§3-2).
+ - `stats_longform\longform_render.py`: `VOICE_INSTRUCT` 35행 = "차분하고 신뢰감 있는 경제 다큐 내레이터 톤으로, 또박또박 또렷하게, 숫자는 천천히". `_tts_batch(items, engine)` 138행 → `work\tts_jobs.json` = `{"speaker":"Sohee","language":"Korean","instruct":VOICE_INSTRUCT,"items":[{"text","out"}]}` → `tts_venv\Scripts\python.exe tools\qwen3_tts_batch_worker.py --jobs <jobs>`.
+ - `tools\qwen3_tts_batch_worker.py`: 입력은 위 jobs JSON 뿐(문장별 out wav). **호흡·속도 파라미터는 없다** → 쉼·속도는 합성 뒤 조립(무음 삽입 + `atempo`)으로 만든다.
+ - `stats_longform\common.py`: `ECON_TTS_SPEED=1.17`·`econ_atempo()` 157행(1.2 클램프). `shorts_02.make_voice` 179행 조립: `lead=0.2`, 문장 사이 `gap=0.28`, `total=max(t_end+0.4, 30.5)`.
+ - `tools\announcer_audio_test.py::probe_cosyvoice()` 44행: CosyVoice2 가중치는 `models_audio\FunAudioLLM__CosyVoice2-0.5B` 에 있지만 **코드(cosyvoice 패키지)·의존성이 어느 venv 에도 없어 status="env_missing"** 이다. 이슈 쇼츠는 `s2.make_voice` 안에서만 TTS 호출.
+
+■ 2. [A] 이슈 쇼츠 렌더 경로에 영상 선검증 연결 (제품 쇼츠는 손대지 않는다)
+ 목표: `stats_longform` 두 렌더러(주문 JSON 이슈 쇼츠 · 에피소드 세그 쇼츠)가 렌더 뒤 **자동으로** 5룰을 돌리고 `video_manifest.json` 을 남긴다. 검사 때문에 렌더를 실패시키지 않는다(실패-오픈).
+ 2-1. `studio\tools\video_precheck.py` 에 두 가지를 **추가만** 한다(기존 함수 시그니처·기본 동작 유지):
+   - `def shots_from_cues(cues, visual="card") -> list[dict]`: 자막/비트 큐 목록(`{text,start,end}` 또는 `(text,start,end)`)에서 컷 스펙을 만든다. 컷 i: `{"i": i, "start": s, "dur": round(e - s, 3), "visual": f"{visual}{i+1}", "move": "card", "kb": {"card": 카드문자열 또는 "", "text": 큐 문장}}`. 같은 문장·같은 길이면 같은 해시가 나와야 한다(`cut_spec_hash` 그대로 사용, `src_sha` 없음).
+   - `def shots_from_segs(segs) -> list[dict]`: `shorts_render` 의 `plan()["segs"]`(`{visual,start,end,dur?}`)에서 같은 모양의 컷 스펙.
+   - `lock_and_save(work, rep, shots=None, seg_dir=None, spec_only=False)`: `spec_only=True` 면 파일 해시를 보지 않고(`file_hash=None`) 컷별 `spec_hash` 만 잠근다. status 규칙: `cut in rep["failed_cuts"]` → `"fail"`, `rep["status"]=="pass"` → `"locked"`, `"skipped"` → `"dirty"`. manifest 에 `"mode": "spec"` 한 줄을 남긴다. 기본 `spec_only=False` 는 지금과 완전히 같아야 한다(`tests\test_video_precheck.py` 가 지킨다).
+   - `precheck_video(..., sub_style: dict | None = None)`: `_check_once` 로 넘겨 `check_subtitle_fit(lines, style=sub_style)` 에 쓰게 한다. `None` 이면 지금과 같다.
+ 2-2. `stats_longform\shorts_issue_json.py`:
+   - `def precheck_final(final, shots, srt, work, **kw) -> dict`: `vpc.precheck_video(final, shots=shots, words=None, srt=srt, work=work, expect="portrait", sub_style={"size": 78, "outline": 8, "shadow": 3}, **kw)` 를 부르고 **어떤 예외도 밖으로 던지지 않는다**(예외면 `{"status":"skipped","reason":…}`). 반환 dict 에 `"locked"`(현재 컷 중 manifest 와 spec_hash 가 맞는 컷 번호 목록)·`"dirty"` 를 더한다(기존 `locked_cuts(work)` + `cut_spec_hash` 비교, 없으면 두 키는 빈 목록).
+   - `render_all` 에서 `final`/`srt` 가 만들어진 뒤(vtuber·anchor 합성 **전**) 다음을 한다:
+     `shots = vpc.shots_from_cues([{**c, "text": c["text"]} for c in v["cues"]])` → `vrep = precheck_final(final, shots, srt, W)` → `vpc.lock_and_save(W, vrep, shots, spec_only=True)` → `log(f"영상 선검증: {vrep['status']} {vrep['reason']}")`. 호출은 `o.get("video_precheck", True) is not False` 일 때만. 리포트는 반환 dict 가 아니라 `log` 로 남기고, `main` 의 `@@OUTPUT` json 에 `"video_precheck": {status, failed_cuts, locked, dirty}` 를 더한다(기존 `files` 키는 유지).
+   - `--dry-run` 출력에 `영상 선검증: 예정(컷 N개)` 한 줄을 더한다(렌더 없이).
+ 2-3. `stats_longform\shorts_render.py::render()` 720행: 최종 mp4 를 만든 뒤 `**publish 전에**` 같은 방식으로 `precheck_final(최종 mp4, vpc.shots_from_segs(pl["segs"]), srt 경로, work)` + `lock_and_save(..., spec_only=True)` 를 부르고 `rep["video_precheck"]` 에 넣는다. 여기서도 예외로 렌더를 깨지 않는다. (`render()` 가 만드는 srt 경로를 그대로 넘긴다. 없으면 `None`.)
+ 2-4. **컷별 재렌더는 두 렌더러 모두 하지 않는다**: `shorts_02.render`·`shorts_render` 는 프레임을 한 파이프로 흘려 한 번에 인코딩해 세그먼트 파일이 없다. 컷별 재렌더는 제품 쇼츠 경로에만 있다(#197). 이 사실을 `docs\video-precheck.md` 에 한 줄로 적고, 결과 로그 '남은 위험' 에도 적는다. **비트 단위 세그먼트 렌더로 바꾸는 리팩터는 이번 범위가 아니다**(출력·자막 타이밍 회귀 위험).
+
+■ 3. [B] `숫자로 읽는 세상` 마지막 3초 '다음 편 예고' 슬롯
+ 목표: 주문서·대본에서 `next_teaser` 문자열을 주면 마지막 3초(기존 CTA 구간) 안에 예고 줄이 자동으로 얹힌다. **총 길이는 늘리지 않는다**(= 59초 상한 유지).
+ 3-1. `stats_longform\shorts_render.py`:
+   - `TEASER_SEC = CTA_SEC`(3.0), `TEASER_Y = CTA_Y - 122`(= 1643), `TEASER_SIZE=44`, `TEASER_MAX_CHARS=34`.
+   - `def teaser_layer(text: str, t: float) -> Image.Image`: CTA 알약 **위**에 남색 반투명 둥근 띠 + 골드 글씨 한 줄. `t/0.28` 로 아래에서 살짝 올라오며 페이드, 폭은 `SW-160` 안으로 `fit(...)` 축소(넘치면 글자 크기를 줄인다 — 잘리면 안 된다). 알약(1713~1817)과 자막(1565±39) 사이 1604~1665 안에 들어가야 한다.
+   - `at()` 544행 근처: `if T >= pl["cta_start"]:` 블록에서 `cta_layer` 앞에 `if self.spec.get("next_teaser"): fr.alpha_composite(teaser_layer(...))`.
+   - `validate()`: `next_teaser` 가 있으면 ① 34자 초과 ② 영어 혼입(`has_english`) ③ '링크' 포함 ④ `bad_numbers`(허용 목록 밖 숫자) 를 기존 오류 목록에 더한다.
+   - `get_spec` 기본값에 `"next_teaser": None` 을 넣고, `plan()` 반환에 `"teaser_sec": TEASER_SEC if spec.get("next_teaser") else 0` 를 넣는다(테스트용).
+   - `total > 59.0` 이면 예고를 그리지 않고 `log("다음 편 예고 생략: 총 길이 …초 > 59초")`.
+ 3-2. `stats_longform\shorts_02.py`:
+   - 모듈 전역 `TEASER: str | None = None`(기본 None → 지금과 동일 출력), `teaser_layer` 는 `shorts_render.teaser_layer` 를 위임 호출(같은 규칙).
+   - `render()` 264행: `else:` 블록에서 `cta_layer` **앞**에 `if TEASER: fr.alpha_composite(teaser_layer(TEASER, T - cta_start))`.
+   - `total > 59.0` 이면 같은 규칙으로 생략.
+ 3-3. `stats_longform\shorts_issue_json.py`:
+   - `load_order` 뒤 `o.get("next_teaser")` 를 `s2.TEASER` 에 넣는다(없으면 None). `--dry-run` 출력에 `다음 편 예고: "<문구>" (마지막 3초)` 또는 `없음` 한 줄.
+   - `main` 의 `@@OUTPUT` json 에 `"next_teaser": {"text":…, "sec":3.0}` 또는 `null`.
+ 3-4. `studio\direct_run.py`: `JOB_KEYS["issue_short"]` 에 `"next_teaser"` 를 더하고 `check_issue` 에서 `out["next_teaser"] = _str(p["next_teaser"], "next_teaser", LIM_CARD)`(60자) — 없으면 키를 넣지 않는다(`None` 금지). 제어문자·개행은 기존 `_str` 규칙 그대로.
+
+■ 4. [C] `#185` 실사 앵커 루프 선택 옵션 (이슈 쇼츠 경로)
+ 목표: 주문서/CLI 로 `anchor: none|opening|pip` 를 고르면 이슈 쇼츠에도 앵커 루프가 얹힌다. 기본값은 지금과 같다(`none`, 버튜버 PIP 유지).
+ 4-1. `stats_longform\shorts_issue_json.py`:
+   - `def anchor_plan(o: dict, total: float) -> dict`: 순수 함수. `{"mode": "none"|"opening"|"pip", "loop": str, "skip_vtuber": bool, "reason": str}` 를 돌려준다. 규칙: `o.get("anchor","none")` 이 none 이면 `{"mode":"none","skip_vtuber":False}`. opening 인데 `total + 3.6 > 59.0` 이면 `{"mode":"none","skip_vtuber":False,"reason":"오프닝 3.6초를 더하면 59초 초과"}`. loop 경로는 `o.get("anchor_loop")` 또는 `ROOT/rendered/anchor_real_desk_loop_5s.mp4`. opening·pip 이면 `skip_vtuber=True`(얼굴이 겹치지 않게 — `shorts_02.main` 과 같은 규칙).
+   - `render_all(..., anchor: str = "none", anchor_loop=None)`: vtuber 분기 **앞**에서 `ap = anchor_plan({**o, "anchor": anchor, "anchor_loop": anchor_loop}, v["total"])` 를 계산하고, `ap["skip_vtuber"]` 면 버튜버를 건너뛴 뒤 `s2.apply_anchor(final, ap["mode"], Path(ap["loop"]))` 를 부른다(합성 뒤 srt·meta 는 그대로). `ap["reason"]` 은 `log`.
+   - `main` 에 `--anchor {none,opening,pip}`(기본 none) · `--anchor-loop <mp4>`(기본 `rendered\anchor_real_desk_loop_5s.mp4`) 를 더하고 `render_all` 에 넘긴다. CLI 플래그가 있으면 주문서 값보다 우선한다.
+   - 앵커 합성 뒤에도 `video_precheck` 는 **합성 뒤 최종 파일**에 대해 한 번 더 돌리지 않는다(이미 앞에서 봤고, 앵커는 얼굴 PIP 라 검은 화면·길이 규칙에 영향 없음). 다만 PIP 가 자막·예고 줄과 겹치지 않는지 확인: PIP `y 1060~1400` ↔ 자막 1526~1604 ↔ 예고 1604~1665 → 겹치지 않는다. 이 좌표를 `docs\video-precheck.md` 가 아니라 `docs\anchor-teaser-layout.md`(새 10줄 문서: PIP 박스·자막·예고 줄 y 좌표 표)에 적는다.
+ 4-2. `studio\direct_run.py`: `JOB_KEYS["issue_short"]` 에 `"anchor"`·`"anchor_loop"` 를 더한다. `check_issue` 에서 `anchor` 는 `none|opening|pip` 만 허용(아니면 ValueError), `anchor_loop` 는 `safe_path(p["anchor_loop"], queue, "anchor_loop")`(파일 존재 필수) 로 검증해 `str` 로 넣는다. `rendered\` 는 `ALLOWED_PATH_DIRS` 에 없으므로 **주문서로는 넘길 수 없다** — 넣지 말고, 필요하면 `assets\`·`work\` 에 둔 파일만 받는다(이 사실을 §7 로그의 '남은 위험' 에 한 줄).
+ 4-3. 기본값 보존: `anchor` 키가 없는 주문서는 지금과 완전히 같은 결과(버튜버 PIP, 앵커 없음)여야 한다.
+
+■ 5. [D] 앵커 톤 보이스 프리셋 + A/B 샘플 랩 (토큰 절약형·로컬/규칙 기반)
+ 신규 `studio\tools\anchor_voice_lab.py`. LLM·네트워크 없음. 실제 합성은 `--run` 을 줄 때만(로컬 Qwen3-TTS 배치 워커).
+ 5-1. 프리셋 표(이 이름 그대로, 값은 조정 가능하되 4개 유지):
+   `PRESETS = {"anchor_default": …, "anchor_news_calm": …, "anchor_news_firm": …, "anchor_explain": …}` — 각 항목 `{"label": 한글 이름, "instruct": str, "gap": 문장 사이 쉼 초, "rate": atempo 배율, "lead": 앞 무음, "tail": 뒤 무음}`.
+   · `anchor_default` = 현재 운영값 그대로(`longform_render.VOICE_INSTRUCT`, gap 0.28, rate 1.17(=ECON_TTS_SPEED), lead 0.2, tail 0.4) — 기준선.
+   · 나머지 셋은 "신뢰감 있는 국내 뉴스 앵커 톤" 계열로 직접 쓴다(예: 차분·단호·해설). instruct 는 짧은 한국어 한 줄, `rate` 는 1.0~1.2, `gap` 0.18~0.34.
+ 5-2. `def sample_jobs(preset: str, out_dir) -> dict`: 그 프리셋의 jobs JSON(`{"speaker":"Sohee","language":"Korean","instruct":…,"items":[…]}`)을 만들어 경로를 돌려준다. 문장은 **10초 안팎 3문장** 고정 표 `SAMPLE_LINES`(앵커 톤이 드러나게: 숫자 포함 한 문장, 단정형 한 문장, 예고 한 문장 — 예: "밤사이 미국 증시는 기술주 중심으로 올랐습니다.", "기준금리는 연 3.75퍼센트로 유지됐습니다.", "다음 편에서는 미 셧다운 시한을 짚어 보겠습니다."). `stats_longform.longform_render._speak` 를 쓰지 말고 `stats_longform.common.tts_text` 만 쓴다(전역 상태 오염 방지).
+ 5-3. `def compose(wavs, gap, rate, lead, tail, out_wav)`: ffmpeg 로 문장 사이 무음 + `atempo=rate` + 48k 모노 16bit 로 이어 붙인다(임시 파일은 `work\` 아래, 끝나면 지운다). 실패하면 raise 하지 말고 `{"ok": False, "error": …}`.
+ 5-4. `def measure(wav) -> dict`: `wave` 모듈만으로 `{seconds, speech_chars, chars_per_sec, pauses:[{start,end}], pause_sec, silence_ratio, peak_dbfs}` — 8ms 프레임 RMS, `-45dBFS` 미만 구간을 쉼으로 본다. 모델·라이브러리 없음.
+ 5-5. `def run(presets="all", work=None, force=False) -> dict`: 프리셋마다 `tts_venv\Scripts\python.exe tools\qwen3_tts_batch_worker.py --jobs <jobs>` 실행(없거나 실패하면 `{"ok": False, "error": …}` 로 기록하고 계속) → `compose` → `measure` → `work\<프리셋>\sample_10s.wav` + `work\anchor_voice_report.json`(`{schema:"anchor_voice_lab_v1", presets:{이름:{instruct, gap, rate, metrics, wav, ok}}, cosyvoice: probe 결과}`). `--dry-run` 이면 jobs JSON 과 예상 길이(글자수/CPS 6.5)만 출력하고 합성하지 않는다.
+ 5-6. `def probe_cosyvoice() -> dict`: `models_audio\FunAudioLLM__CosyVoice2-0.5B` 가중치 존재 + `tts_venv`/현재 파이썬에서 `cosyvoice`·`hyperpyyaml` import 가능 여부만 본다(`tools\announcer_audio_test.probe_cosyvoice` 와 같은 판정, 단 이 파일은 그 모듈을 import 하지 말고 20줄 이내로 자체 구현). `env_missing` 이어도 랩은 정상 종료(리포트에 `"cosyvoice": {"status": "env_missing", …}`).
+ 5-7. CLI: `python -m studio.tools.anchor_voice_lab [--presets all|이름,이름] [--work 폴더] [--run] [--dry-run] [--selftest]`. `--selftest` 는 tmp 폴더에서 ① 프리셋 4개 로드 ② `sample_jobs` 구조 ③ `wave` 로 만든 가짜 wav 로 `measure` 값 ④ `compose` 를 ffmpeg 없이 건너뛰어도 실패하지 않음 을 확인하고 `SELFTEST 통과/실패` 출력.
+ 5-8. 기존 운영 파이프라인은 **건드리지 않는다**: `longform_render.VOICE_INSTRUCT`·`shorts_02`·`focus_short` 의 instruct 기본값을 바꾸지 않는다. 이 랩은 비교용이다.
+ 5-9. 문서 `docs\anchor-voice-lab.md` (12~18줄): 프리셋 표(이름·instruct·gap·rate), 실행 3줄, 결과 위치, "운영 기본값은 anchor_default 그대로" 한 줄.
+
+■ 6. 하지 말 것
+ - 실제 TTS·STT(whisper)·렌더·업로드·GPU·ComfyUI·Ollama 호출 금지(예외: §7-6 의 보이스 랩 1회). 새 모델 다운로드 금지. 웹 검색 금지.
+ - `18_watch_drive.bat`·`shorts_worker_hidden.vbs`·`worker_loop.bat`·`install_worker_task.ps1`·`install_watchdog_task.ps1`·`scripts\worker_watchdog.py`·`queue\` 상태 수정 금지. force push 금지.
+ - 기존 테스트를 약화·삭제하지 않는다(추가만). 특히 `tests\test_video_precheck.py`·`tests\test_issue_short_json.py`·`tests\test_direct_run.py`·`tests\test_stats_longform.py`·`tests\test_anchor_loop.py` 의 단정을 느슨하게 고치지 말 것. 통과가 안 되면 코드를 고친다.
+ - `focus_short.py` 의 기존 영상 선검증 연결은 손대지 않는다(중복 구현 금지).
+ - `shorts_02.py`/`shorts_render.py` 의 기존 CTA 위치·글자 크기·알약 모양을 바꾸지 않는다(예고 줄은 **추가**만). `next_teaser` 가 없을 때 출력이 지금과 픽셀 단위로 같아야 한다.
+ - `work\`·`kits\`·`assets\`·`output\` 내용 수정 금지(내가 만드는 `work\198_*`·`work\anchor_voice_lab\` 만 예외). 비밀값 출력 금지.
+
+■ 7. 테스트 (이 이름 그대로, tmp_path·가짜 함수만. 실제 ffmpeg·TTS 는 §7-5·§7-6 한 번씩)
+ tests\test_issue_video_precheck.py  (A)
+   test_shots_from_cues_hash_is_stable / test_shots_from_cues_changes_with_text_or_dur
+   test_shots_from_segs_maps_visuals
+   test_lock_spec_only_writes_mode_and_locked / test_lock_spec_only_marks_failed_cut
+   test_lock_default_still_marks_missing(기존 동작 보존)
+   test_precheck_final_is_fail_open(probe_fn 이 예외를 던져도 status skipped)
+   test_issue_subtitle_78px_twelve_chars_passes(sub_style={"size":78} 로 12자 통과, 14자 실패)
+   test_issue_render_calls_precheck(mock: precheck_final 를 바꿔 끼고 render_all 이 부르는지만 — TTS·ffmpeg 없이)
+ tests\test_issue_anchor_teaser.py  (B·C)
+   test_direct_run_accepts_next_teaser_and_anchor / test_direct_run_rejects_bad_anchor
+   test_anchor_loop_path_must_exist_and_be_allowed
+   test_anchor_plan_none_keeps_vtuber / test_anchor_plan_opening_over_59s_falls_back
+   test_teaser_layer_draws_above_cta / test_teaser_validate_blocks_english_and_long
+   test_teaser_skipped_over_59_seconds
+ tests\test_anchor_voice_lab.py  (D)
+   test_four_presets_and_default_matches_pipeline(VOICE_INSTRUCT·1.17·0.28 일치)
+   test_sample_jobs_schema / test_compose_skips_without_tts(파일 없음 → ok False, raise 없음)
+   test_measure_finds_pauses(가짜 wav) / test_dry_run_report_has_no_wav
+   test_cosyvoice_missing_does_not_fail
+   test_selftest_passes
+
+■ 8. 검증 (전부 실제로 돌리고 출력 요약을 결과 로그에 붙인다)
+ 8-1. `... -m pytest tests/test_issue_video_precheck.py tests/test_issue_anchor_teaser.py tests/test_anchor_voice_lab.py -q`
+ 8-2. `... -m pytest tests/test_video_precheck.py tests/test_issue_short_json.py tests/test_direct_run.py tests/test_stats_longform.py tests/test_anchor_loop.py tests/test_focus_short.py tests/test_cta_fit.py -q` → 기존 초록 유지
+ 8-3. `... -m pytest tests -q > work\198_pytest_after.txt 2>&1` → before/after **실패 이름 집합** 비교, 신규 실패 0
+ 8-4. `... -m studio.tools.anchor_voice_lab --selftest` → 통과 · `... --dry-run` → 프리셋 4개 jobs·예상 길이 출력
+ 8-5. 실제 렌더 없이 이슈 쇼츠 dry-run 1회: `... -m stats_longform.shorts_issue_json --order <기존 테스트가 쓰는 임시 주문> --out-root work\198_dry --dry-run` 으로 `영상 선검증: 예정(컷 N개)`·`다음 편 예고:` 줄이 나오는지 확인(주문 파일은 `work\198_dry\order.json` 에 직접 만든다).
+ 8-6. 보이스 랩 1회(가능할 때만): `... -m studio.tools.anchor_voice_lab --run` → `work\anchor_voice_lab\<프리셋>\sample_10s.wav` 4개와 `anchor_voice_report.json`(길이·chars_per_sec·pause_sec·peak) 이 나오는지. `tts_venv`·GPU 가 없거나 실패하면 건너뛰고 로그에 이유를 적는다(실패로 치지 않는다).
+ 8-7. `next_teaser` 가 없을 때 픽셀 동일 확인은 코드로만: `shorts_render.plan()` 결과의 `teaser_sec == 0` 이고 `TEASER`/`spec["next_teaser"]` 가 None 인 경로에서 `teaser_layer` 가 호출되지 않음을 테스트로 고정한다(실제 프레임 비교는 하지 않는다 — TTS 필요).
+
+■ 9. 커밋·푸시·결과 로그
+ 9-1. 커밋 3~4개 권장(테스트·문서 포함):
+   `feat(video): 이슈·통계 쇼츠 렌더 뒤 영상 선검증 자동 연결 (#198 A)`
+   `feat(shorts): 마지막 3초 다음 편 예고 슬롯 (#198 B)`
+   `feat(shorts): 이슈 쇼츠 앵커 루프 선택 옵션·주문서 키 (#198 C)`
+   `feat(voice): 앵커 톤 프리셋 A/B 샘플 랩 (#198 D)` + `docs(history): #198 항목`
+ 9-2. `git push origin main`(force 금지). push 뒤 `git log -6 --oneline` 해시를 결과 로그에 적는다.
+ 9-3. 결과 로그:
+   ① 커밋 SHA ② 신규·변경 파일 목록 ③ pytest before/after(통과·실패 수와 **실패 이름 집합 차이**) ④ selftest·dry-run 출력 ⑤ §8-6 보이스 샘플 결과(있으면 길이·chars_per_sec·pause_sec 표) ⑥ 못 한 것(예: 이슈 쇼츠 컷별 재렌더 미지원·rendered\ 경로 주문서 제한) ⑦ 남은 위험(예: 예고 줄 34자 초과 시 축소, 59초 근접 시 오프닝 생략, 앵커 PIP 와 예고 줄 간격 4px 여유) ⑧ 다음 단계 1줄
+ 9-4. `docs\CLAUDE_HISTORY.md` 에 `## #198 …` 항목(① 요약 ② 근거 커밋 ③ 유효) 을 기존 형식대로 추가한다.
+
+■ 10. 완료 기준 (이게 다 참이어야 끝)
+ - `stats_longform` 두 렌더 경로가 렌더 뒤 자동으로 5룰을 돌리고 `video_manifest.json`(`mode: spec`)을 남기며, 검사 실패로 렌더를 깨지 않는다
+ - 제품 쇼츠(focus_short) 경로와 `video_precheck` 기본 동작(`spec_only=False`)이 이전과 같다(기존 테스트 초록)
+ - 주문서 `next_teaser` 를 주면 마지막 3초에 CTA 위 예고 줄이 얹히고, 총 길이는 늘지 않으며 59초 초과 시 생략된다. 없으면 출력이 지금과 같다
+ - 주문서/CLI `anchor: opening|pip` 로 이슈 쇼츠에 앵커 루프를 얹을 수 있고 기본값은 `none`, 앵커 사용 시 버튜버 PIP 는 꺼진다
+ - `studio\tools\anchor_voice_lab.py` 가 프리셋 4개·jobs·조립·규칙 기반 측정·CosyVoice 판정을 내고 `--selftest`·`--dry-run` 이 통과하며 운영 기본값을 바꾸지 않는다
+ - 신규 3개 테스트 파일 통과, 전체 pytest 신규 실패 0(기존 실패 이름 집합 유지), 커밋이 origin/main 에 올라가 있다
