@@ -1,0 +1,56 @@
+{
+  "schema": "seoyeon_ref_tone_v1",
+  "source": {
+    "url": "https://kyudan1.github.io/Korean-Qwen3-TTS/audio/voices/seoyeon.wav",
+    "file_name": "seoyeon.wav",
+    "bytes": 353324,
+    "orig_sample_rate": 24000,
+    "orig_channels": 1,
+    "seconds": 7.36,
+    "analyzed_at": "2026-12-11T23:26:37",
+    "note": "수치만 저장한다. 참고 오디오·복제 음성은 저장하지 않는다."
+  },
+  "seconds": 7.36,
+  "f0_hz": {
+    "median": 222.2,
+    "p05": 149.5,
+    "p95": 355.6,
+    "range": 206.0,
+    "voiced_ratio": 0.862
+  },
+  "rate": {
+    "syllables_per_min_est": 280.3,
+    "speech_sec": 5.78,
+    "speech_ratio": 0.785
+  },
+  "pause": {
+    "sentence_end_count": 1,
+    "rule": "pause>=250ms",
+    "sentence_end_mean_ms": 790.0,
+    "all_pause_mean_ms": 790.0
+  },
+  "sentence_end": {
+    "f0_drop_hz_median": 31.8,
+    "rms_drop_db_median": 7.8
+  },
+  "noise": {
+    "quiet_dbfs": -89.9,
+    "speech_p90_dbfs": -17.8,
+    "snr_db_est": 72.2,
+    "peak_dbfs": -7.13,
+    "clipped": 0
+  },
+  "number_gap": {
+    "measurable": false,
+    "reason": "샘플 문장에 숫자 없음"
+  },
+  "preset": {
+    "label": "서연 톤 실측(중앙 222Hz·쉼 790ms·280음절/분) · 쉼 상한 0.34초 적용",
+    "instruct": "경제 뉴스 여성 앵커처럼 낮고 안정된 톤으로, 문장 끝을 단정하게 내리고, 숫자는 또박또박 천천히",
+    "gap": 0.34,
+    "rate": 1.16,
+    "lead": 0.2,
+    "tail": 0.4,
+    "pitch_hz": 222.2
+  }
+}
