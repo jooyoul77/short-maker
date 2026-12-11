@@ -1,0 +1,44 @@
+작업 지시서 #211 — 2026-12-12(토) 오전 네이버 블로그 2편 발행 · 10:30 정보글 + 11:00 주간 매거진 Vol.2
+
+[배경]
+- 원격 클라우드 브라우저는 네이버가 로그인을 차단("이 환경에서는 로그인할 수 없어요")한다. 집 PC의 기존 네이버 세션(naver_blog_poster.py)으로 발행한다.
+- 두 글 모두 원고·이미지 제작과 드라이브 업로드가 끝났다. 새로 만들지 말고 아래 파일을 그대로 쓴다.
+- 두 글 모두 **쿠팡 파트너스 링크 0건 · 대가성 문구 0건**이 이번 지시의 핵심 규칙이다. 링크 카드나 대가성 문구를 추가하지 않는다(오늘 19:30 특가 글이 수익형 1편).
+- 원고는 이미 naver_blog_poster.py 머리말(title/category/category_no/tags/images/mode) 형식이다. images 경로는 원고 파일 기준 상대경로이므로, 드라이브에서 원고와 이미지 폴더를 같은 구조로 받으면 그대로 동작한다.
+
+[1편 — 10:30 국내 인기템 순수 정보·비교 글]
+- 원고: `G:\내 드라이브\shorts-queue\blog_drafts\blog_20261212_1030_draft.md` (Drive id 1KXeMWCRE4qroz2UAVeXgqqwSM-riP_PB)
+- 이미지 6장 폴더: `G:\내 드라이브\shorts-queue\blog_drafts\blog_20261212_1030\`
+  (`cover.jpg` 대표, `table_compare.png` 비교표, `body_puresell.jpg`, `body_dearcus.jpg`, `body_pvc.jpg`, `body_scene.jpg`)
+- 제목: 싱크대 물막이, 5,000원짜리와 26,000원짜리 차이 | 실리콘·처마·PVC 3방식 비교
+- 카테고리: ◆ 살림·주방·해외꿀템 (categoryNo: 11) / 전체공개·댓글허용·검색허용
+- 태그 5개: 싱크대물막이, 싱크대물튀김방지, 주방물막이, 처마물막이, 실리콘물막이
+- 실행: `python naver_blog_poster.py --post "G:\내 드라이브\shorts-queue\blog_drafts\blog_20261212_1030_draft.md" --publish`
+- 대표 이미지가 `cover.jpg`로 잡히는지(og:image) 확인한다.
+
+[2편 — 11:00 주간 매거진 Vol.2 (건강 매거진)]
+- 원고: `G:\내 드라이브\shorts-queue\blog_drafts\magazine_20261212_draft.md` (Drive id 1qPyW2mE8TGp7cSTaVPBGnYkeSqxeYcjp)
+- 이미지 4장 폴더: `G:\내 드라이브\shorts-queue\blog_drafts\magazine_20261212\`
+  (`cover.jpg` 표지형 대표, `table_index.png` INDEX 비교표, `body1.jpg`, `body2.jpg`)
+- 제목: [건강 매거진 Vol.2] 겨울 밤을 버티는 네 가지 | 면역·숙면·보온 웰니스 셀렉션
+- 카테고리: ★ 시즌 매거진 · 룩북 (categoryNo: 14) / 전체공개·댓글허용·검색허용
+- 태그 5개: 겨울건강매거진, 온습도계, 암막커튼, 락토핏, 족욕기
+- 실행: `python naver_blog_poster.py --post "G:\내 드라이브\shorts-queue\blog_drafts\magazine_20261212_draft.md" --publish`
+- 이 글에는 링크 카드가 없다(순수 정보·큐레이션). 대표 이미지 `cover.jpg`(표지 타이포 합성본) 확인.
+
+[순서]
+1편 발행 → 1편 검증 → 2편 발행 → 2편 검증. 두 글 사이에 30초 이상 간격을 둔다(스마트에디터 자동저장 충돌 방지).
+
+[검증 항목 — 글마다]
+- 실제 URL(`https://blog.naver.com/ohjooyoul/...`)과 발행 시각
+- og:title, og:image(대표 이미지가 cover인지)
+- 본문 이미지 수(1편 6장 / 2편 4장) 렌더 여부, 비교표·INDEX 표가 깨지지 않는지
+- 카테고리·태그 5개 적용
+- `link.coupang.com` 0건, 쿠팡 파트너스 대가성 문구 0건(본문 HTML 기준)
+
+[리포트]
+`G:\내 드라이브\shorts-queue\rendered\naver_blog_publish_1212_report.json` 에 두 글의 제목·URL·발행 시각·검증 결과를 적는다.
+
+[주의]
+- 집 PC 네이버 세션이 로그아웃이면 임의로 새 계정을 만들지 말고 `rendered/naver_blog_publish_1212_report.json`에 `"status": "blocked_login"` 과 화면 상태를 적고 멈춘다. 2편은 1편이 실패하면 진행하지 않는다.
+- 본문 문구·수치(가격은 2026-12-12 확인 기준)를 임의로 바꾸지 않는다. 오타가 보이면 발행 후 같은 URL로 수정 발행하고 결과 로그에 남긴다.
