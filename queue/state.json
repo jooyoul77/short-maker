@@ -106,22 +106,34 @@
     "qk_b3e28d16fc45c807": {
       "name": "claude_task_192_fx_1330_preview.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:28572:2026-12-11T09:53:16",
-        "pid": 28572,
-        "acquired_at": "2026-12-11 11:45:57",
-        "expires_at": "2026-12-11 11:55:57",
-        "renewed_at": "2026-12-11 11:45:57"
-      },
+      "lease": null,
       "created_at": "2026-12-11 11:45:54",
-      "updated_at": "2026-12-11 11:45:57",
+      "updated_at": "2026-12-11 11:50:24",
       "pending_since": "2026-12-11 11:45:54",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 264,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261211-114559_claude_task_192_fx_1330_preview_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "issue_20261211_fx_1330_preview_cut04_failed.wav",
+          "issue_20261211_fx_1330_preview_narration_raw.wav",
+          "issue_20261211_fx_1330_preview_order.json",
+          "issue_20261211_fx_1330_preview_render.log",
+          "issue_20261211_fx_1330_preview_render_round1.log",
+          "issue_20261211_fx_1330_preview_voice_precheck_report.json",
+          "issue_20261211_fx_1330_preview_voice_precheck_report_round1.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-11 11:50:24"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -144,7 +156,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-11 10:03:44"
+    "last_success_at": "2026-12-11 11:50:24"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
