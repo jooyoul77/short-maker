@@ -321,6 +321,7 @@ def candidates(work=None, upload: bool = False, check_seed: bool = False, force:
     (work / "candidates_report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
     if upload:
         files = [Path(v["wav"]) for v in rep["candidates"].values() if v.get("wav") and v["name"] != "seed101_repeat"]
+        files += [Path(v["mp3"]) for v in rep["candidates"].values() if v.get("mp3") and v["name"] != "seed101_repeat"]
         files.append(CONFIG_PATH)
         rep["drive"] = publish(files)
     rep["ok"] = all(v.get("ok") for k, v in rep["candidates"].items() if k != "seed101_repeat")
@@ -402,8 +403,9 @@ def transcribe(wav, model_size: str = STT_MODEL) -> dict:
     for device, ctype in (("cuda", "int8_float16"), ("cpu", "int8")):
         try:
             from faster_whisper import WhisperModel
+            from studio.pipeline.align import _load_16k   # PyAV 디코더를 거치지 않는다(av 19 충돌 회피)
             m = WhisperModel(model_size, device=device, compute_type=ctype)
-            segs, info = m.transcribe(str(wav), language="ko", beam_size=5, vad_filter=False,
+            segs, info = m.transcribe(_load_16k(str(wav)),language="ko", beam_size=5, vad_filter=False,
                                       condition_on_previous_text=False)
             text = " ".join(s.text.strip() for s in segs).strip()
             return {"ok": True, "engine": f"{device}/{ctype}/{model_size}", "text": text}

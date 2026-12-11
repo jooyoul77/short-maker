@@ -1,6 +1,7 @@
 """#206: VoiceDesign 후보 3종 + 정규화 경제 3컷 STT 게이트 랩. TTS·faster-whisper·네트워크 없이 돈다."""
 import json
 import re
+from pathlib import Path
 
 from studio.tools import voice_design_lab as lab
 
@@ -29,7 +30,7 @@ def test_jobs_json_has_seed_and_instruct(tmp_path):
 
 
 def labs(jobs):
-    return {i["out"].rsplit("/", 1)[-1].replace(".wav", "") for i in jobs["items"]}
+    return {Path(i["out"]).stem for i in jobs["items"]}
 
 
 def test_cuts_are_colloquial_without_digits():
