@@ -80,6 +80,7 @@ def signals_for(rows: list[dict]) -> dict:
             "vol_ratio": None if ratio is None else round(ratio, 2),
             "vol_surge": ratio is not None and ratio >= 2.0,
             "ma200": round(ma, 2), "above_ma200": above, "ma200_event": event,
+            "ma200_dist_pct": round((close / ma - 1) * 100, 2), "ma200_near": abs(close / ma - 1) <= 0.03,
             "close": round(close, 2), "prev_close": round(prev, 2),
             "chg_1d_pct": round((close / prev - 1) * 100, 2) if prev else 0.0,
             "pct_from_52w_high": round((close / hi - 1) * 100, 2) if hi else 0.0,
@@ -87,11 +88,12 @@ def signals_for(rows: list[dict]) -> dict:
 
 
 def score(sig: dict) -> int:
-    """차원당 1점(0~4): 52주 근접 · RSI 극단 · 거래량 2배 · 200일선(위/아래/돌파/이탈)."""
+    """차원당 1점(0~4): 52주 근접 · RSI 극단 · 거래량 2배 · 200일선 이벤트(돌파·이탈 또는 ±3% 근접).
+    above/below 단독은 상시 참이라 점수를 주지 않는다(#212)."""
     return sum((bool(sig.get("near_52w_high") or sig.get("near_52w_low")),
                 bool(sig.get("rsi_overbought") or sig.get("rsi_oversold")),
                 bool(sig.get("vol_surge")),
-                sig.get("ma200_event") in ("above", "below", "cross_up", "cross_down")))
+                sig.get("ma200_event") in ("cross_up", "cross_down") or bool(sig.get("ma200_near"))))
 
 
 def select(items: list[dict], min_score: int = 3) -> list[dict]:

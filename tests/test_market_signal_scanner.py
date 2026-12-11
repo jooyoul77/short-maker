@@ -50,6 +50,20 @@ def test_score_counts_capped_at_four():
     assert ms.score({**every, "ma200_event": "cross_up"}) == 4 and ms.score({}) == 0
 
 
+def test_score_ma200_is_event_only():
+    assert ms.score({"ma200_event": "above"}) == 0 and ms.score({"ma200_event": "below"}) == 0
+    assert ms.score({"ma200_event": "cross_up"}) == 1 and ms.score({"ma200_event": "cross_down"}) == 1
+    assert ms.score({"ma200_event": "above", "ma200_near": True}) == 1
+    assert ms.score({"ma200_event": "below", "ma200_near": False}) == 0
+    every = {k: True for k in ("near_52w_high", "rsi_overbought", "vol_surge", "ma200_near")}
+    assert ms.score({**every, "ma200_event": "cross_up"}) == 4
+
+
+def test_signals_ma200_near_fields():
+    sig = ms.signals_for(ms.synthetic_rows("cross_up"))
+    assert "ma200_dist_pct" in sig and sig["ma200_near"] == (abs(sig["ma200_dist_pct"]) <= 3.0)
+
+
 def test_candidates_sorted_and_filtered():
     def mk(t, s, chg, stale=False):
         return {"ticker": t, "score": s, "stale": stale, "signals": {"chg_1d_pct": chg}}
