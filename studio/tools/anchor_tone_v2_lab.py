@@ -464,6 +464,13 @@ def number_stt_test(work=None, upload: bool = False, force: bool = False, seed_s
             hit = next((r for r in rep["results"] if r["candidate"] == v["name"]), None)
             if row.get("metrics") and hit:
                 row["anchor_score"] = anchor_score(row["metrics"], target_tone(), hit["gate"].get("cer"))
+        prev["number_stt"] = {"generated_at": rep["generated_at"], "line": NUMBER_LINE,
+                             "summary": rep["summary"],
+                             "results": [{"candidate": r["candidate"], "seed": r["seed"], "heard": r.get("heard"),
+                                          "cer": (r.get("gate") or {}).get("cer"),
+                                          "pass": (r.get("gate") or {}).get("pass")}
+                                         for r in rep["results"]]}
+        update_config(prev)          # 설정의 점수·숫자 STT 결과를 STT 뒤 기준으로 다시 쓴다
         REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
         REPORT_PATH.write_text(report_md(prev, number_rep=rep), encoding="utf-8")
     if upload:
@@ -561,6 +568,7 @@ def update_config(rep: dict) -> str:
                        for v in (rep.get("variants") or _variants())],
         "seed_check": rep.get("seed_check"), "prompt_effect": rep.get("prompt_effect"),
         "seed_shift": rep.get("seed_shift"),
+        "number_stt": rep.get("number_stt"),
         "anchor_voice_lab_note": "anchor_voice_lab.py 의 프리셋(gap·rate·pitch)은 이 경로에 적용하지 않는다 — "
                                  "VoiceDesign 은 instruct 로만 톤을 제어한다. 후보별 파라미터를 잠그지 않는다.",
         "locked": False,
@@ -716,6 +724,16 @@ def report_md(rep: dict, number_rep: dict | None = None) -> str:
         L.append(f"- 프롬프트 효과: 수치 차이 {'미미' if pe.get('weak') else '확인됨'} "
                  f"(기준 |ΔF0|<{WEAK_EFFECT['f0_median_hz']}Hz·|Δ쉼|<{WEAK_EFFECT['sentence_end_pause_ms']}ms"
                  f"·|Δ속도|<{WEAK_EFFECT['syllables_per_min']}음절/분).")
+    cm = (ctrl or {}).get("metrics") or {}
+    if bm and cm:
+        d_f0 = _diff((cm.get("f0") or {}).get("median"), (bm.get("f0") or {}).get("median"))
+        d_rate = _diff((cm.get("pace") or {}).get("syllables_per_min"),
+                       (bm.get("pace") or {}).get("syllables_per_min"))
+        if d_f0 is not None and d_rate is not None and (abs(d_f0) > 15 or abs(d_rate) > 30):
+            L.append(f"- **주의:** 대조군(같은 seed·#206 프롬프트)이 기준점과 크게 다르게 나왓다"
+                     f"(F0 {d_f0:+.1f}Hz·속도 {d_rate:+.1f}음절/분). 문장 차이(`주요 지수` vs `주요지수`)만으로도 "
+                     f"샘플링 경로가 갈라져 다른 소리가 나온다는 뜻이다 — **후보 비교는 대조군 기준(Δ)으로 읽고**, "
+                     f"#206 파일과의 차이를 프롬프트 하나의 효과로 보면 안 된다.")
     L += ["", "| 후보 | ΔF0 | Δ문장끝쉼 | Δ속도 | Δ끝하강 |", "| --- | --- | --- | --- | --- |"]
     for v in rep.get("variants") or _variants():
         d = (rep.get("rows", {}).get(v["name"]) or {}).get("vs_control") or {}

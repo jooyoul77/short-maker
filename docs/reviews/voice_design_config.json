@@ -314,8 +314,8 @@
               "why": "F0 235.3Hz(목표 222.2) · 사분위 폭 96.3Hz"
             },
             "2_또박한_발음": {
-              "score": null,
-              "why": "숫자 문장 STT 전"
+              "score": 5,
+              "why": "숫자 문장 CER 0.000"
             },
             "3_문장_끝_내리막": {
               "score": 3,
@@ -330,11 +330,12 @@
               "why": "285.3음절/분(목표 300~350)"
             }
           },
-          "total": 14,
+          "total": 19,
           "max": 25,
-          "scored_items": 4,
+          "scored_items": 5,
           "note": "수치 루브릭(1~5점×5항목). 청취 평가가 아니며, 음색·억양의 좋고 나쁨은 수치로 가릴 수 없다."
-        }
+        },
+        "num_cer": 0.0
       },
       {
         "key": "B",
@@ -409,8 +410,8 @@
               "why": "F0 197.5Hz(목표 222.2) · 사분위 폭 58.9Hz"
             },
             "2_또박한_발음": {
-              "score": null,
-              "why": "숫자 문장 STT 전"
+              "score": 5,
+              "why": "숫자 문장 CER 0.000"
             },
             "3_문장_끝_내리막": {
               "score": 5,
@@ -425,11 +426,12 @@
               "why": "294.9음절/분(목표 300~350)"
             }
           },
-          "total": 17,
+          "total": 22,
           "max": 25,
-          "scored_items": 4,
+          "scored_items": 5,
           "note": "수치 루브릭(1~5점×5항목). 청취 평가가 아니며, 음색·억양의 좋고 나쁨은 수치로 가릴 수 없다."
-        }
+        },
+        "num_cer": 0.0
       },
       {
         "key": "C",
@@ -503,8 +505,8 @@
               "why": "F0 238.8Hz(목표 222.2) · 사분위 폭 69.5Hz"
             },
             "2_또박한_발음": {
-              "score": null,
-              "why": "숫자 문장 STT 전"
+              "score": 5,
+              "why": "숫자 문장 CER 0.000"
             },
             "3_문장_끝_내리막": {
               "score": 3,
@@ -519,11 +521,12 @@
               "why": "294.9음절/분(목표 300~350)"
             }
           },
-          "total": 15,
+          "total": 20,
           "max": 25,
-          "scored_items": 4,
+          "scored_items": 5,
           "note": "수치 루브릭(1~5점×5항목). 청취 평가가 아니며, 음색·억양의 좋고 나쁨은 수치로 가릴 수 없다."
-        }
+        },
+        "num_cer": 0.0
       }
     ],
     "seed_check": {
@@ -542,6 +545,44 @@
     },
     "seed_shift": null,
     "anchor_voice_lab_note": "anchor_voice_lab.py 의 프리셋(gap·rate·pitch)은 이 경로에 적용하지 않는다 — VoiceDesign 은 instruct 로만 톤을 제어한다. 후보별 파라미터를 잠그지 않는다.",
-    "locked": false
+    "locked": false,
+    "number_stt": {
+      "generated_at": "2026-12-12 00:35",
+      "line": {
+        "id": "num",
+        "label": "숫자 문장",
+        "orig": "금리는 4%로 동결됐습니다.",
+        "spoken": "금리는 사 퍼센트로 동결됐습니다."
+      },
+      "summary": {
+        "clips": 3,
+        "passed": 3,
+        "mean_cer": 0.0
+      },
+      "results": [
+        {
+          "candidate": "candidate_3_seed202_pitch",
+          "seed": 202,
+          "heard": "금리는 4%로 동결됐습니다.",
+          "cer": 0.0,
+          "pass": true
+        },
+        {
+          "candidate": "candidate_4_seed202_pause",
+          "seed": 202,
+          "heard": "금리는 4%로 동결됐습니다.",
+          "cer": 0.0,
+          "pass": true
+        },
+        {
+          "candidate": "candidate_5_seed202_clear",
+          "seed": 202,
+          "heard": "금리는 4%로 동결됐습니다.",
+          "cer": 0.0,
+          "pass": true
+        }
+      ],
+      "note": "숫자 낭독은 세 후보 모두 통과(STT 가 '4%'로 받아씀). 점수는 이 CER 을 반영한 값이다."
+    }
   }
 }
