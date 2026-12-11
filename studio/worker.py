@@ -699,6 +699,8 @@ def run_focus_short(q: Path, order: dict, fh, pg) -> dict:
     files = {"final": (out / rep["outputs"]["video"], f"{name}_final.mp4"),
              "cover": (out / rep["outputs"]["cover"], f"{name}_cover.png"),
              "report": (out / rep["outputs"]["report"], f"{name}_report.json")}
+    if rep["outputs"].get("meta"):                       # 작업 지시서 #193
+        files["meta"] = (out / rep["outputs"]["meta"], f"{name}_meta.txt")
     return {k: (str(src), dst) for k, (src, dst) in files.items() if src.exists()}
 
 

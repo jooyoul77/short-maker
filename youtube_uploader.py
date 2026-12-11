@@ -33,6 +33,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from studio.pipeline import product_meta
+
 ROOT = Path(__file__).resolve().parent
 DEFAULT_PROFILE = ROOT / "chrome_youtube_profile"
 REPORT_DIR = ROOT / "rendered"
@@ -40,13 +42,12 @@ SHOT_DIR = ROOT / "output" / "youtube_uploader"
 STUDIO = "https://studio.youtube.com/"
 CHANNELS = ("뜨하하", "숫자로 읽는 세상", "오늘의 리빙픽", "Cozy Block Lofi")
 
-LITTLY_URL = "litt.ly/livingpick26"
+LITTLY_URL = product_meta.LITTLY_URL
 
 
 def livingpick_note(number: str) -> str:
     """오늘의 리빙픽 설명란·고정댓글 기본 문구 (쿠팡 직링크는 유튜브에서 클릭 불가)."""
-    return (f"👉 구매 링크는 채널 프로필({LITTLY_URL}) → [{number}번]에서 바로 보실 수 있어요!\n"
-            "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.")
+    return f"{product_meta.note_block(number)}\n{product_meta.DISCLOSURE}"
 
 TITLE_MAX = 100
 DESC_MAX = 5000
@@ -1377,6 +1378,26 @@ def qc_reason(qc: dict) -> str:
     return "; ".join(str(b) for b in bits)[:600]
 
 
+def auto_meta(video: Path, meta_p: Path, order_arg: str | None) -> Path | None:
+    """메타 파일이 없을 때 주문서(리틀리 번호 있는 것)로 만든다 (작업 지시서 #193). 만든 주문서 경로를 돌려준다."""
+    name = f"{episode_of(video)}_order.json"
+    cands = [Path(order_arg)] if order_arg else [video.parent / name, REPORT_DIR / name]
+    src = next((p for p in cands if p.is_file()), None)
+    if src is None:
+        return None
+    try:
+        order = json.loads(src.read_text(encoding="utf-8-sig"))
+        if not product_meta.littly_number(order):
+            return None
+        product_meta.write_file(order, meta_p)
+    except (OSError, ValueError, TypeError, AttributeError) as e:
+        log(f"메타 자동 생성 실패: {src}: {e}")
+        return None
+    pinned = product_meta.build_meta(order)["pinned_comment"]
+    log(f"메타 자동 생성(주문서): {src} · 고정댓글 {len(pinned)}자")
+    return src
+
+
 def run(args) -> int:
     video, meta_p = Path(args.video), Path(args.meta)
     episode = episode_of(video)
@@ -1413,6 +1434,11 @@ def run(args) -> int:
 
     if args.channel not in CHANNELS:
         return finish(EXIT_FAIL, error=f"지원하지 않는 채널: {args.channel} (가능: {', '.join(CHANNELS)})")
+    rep["meta_generated"] = False
+    if not meta_p.is_file():
+        src = auto_meta(video, meta_p, getattr(args, "order", None))
+        if src:
+            rep["meta_generated"], rep["meta_source"] = True, str(src)
     if not meta_p.is_file():
         return finish(EXIT_FAIL, error=f"메타 파일 없음: {meta_p}")
     if not args.dry_run and not args.pin_only and not video.is_file():
@@ -1439,6 +1465,8 @@ def run(args) -> int:
         rep["coupang_link"] = meta["coupang_link"]      # 리틀리 등록용으로 리포트에만 기록
     log(f"제목: {meta['title']}")
     log(f"설명 {len(meta['description'])}자 · 고정댓글 {len(meta['pinned_comment'])}자")
+    if args.dry_run and rep["meta_generated"]:
+        log(f"dry-run 자동 생성 고정댓글:\n{meta['pinned_comment']}")
 
     if not args.dry_run and not args.pin_only:      # Phase 95(#103): 4프레임 + Whisper STT 게이트 — 둘 다 PASS 여야 업로드
         qc = qc_gate(video, args)
