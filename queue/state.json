@@ -371,29 +371,34 @@
     "qk_5d4402c62b2d57ff": {
       "name": "claude_task_201_narration_silence_market_scanner_cleanup.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:12528:2026-12-11T12:04:36",
-        "pid": 12528,
-        "acquired_at": "2026-12-11 21:11:10",
-        "expires_at": "2026-12-11 21:21:10",
-        "renewed_at": "2026-12-11 21:11:10"
-      },
+      "lease": null,
       "created_at": "2026-12-11 21:11:07",
-      "updated_at": "2026-12-11 21:11:10",
+      "updated_at": "2026-12-11 21:19:41",
       "pending_since": "2026-12-11 21:11:07",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 508,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261211-211112_claude_task_201_narration_silence_market_scanner_cleanup_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-11 21:19:41"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-11 20:36:19"
+    "last_success_at": "2026-12-11 21:19:41"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
