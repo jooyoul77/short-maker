@@ -313,6 +313,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_91f5d3a4103724d6": {
+      "name": "claude_task_199_quality_director_kpi.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-11 17:00:46",
+      "updated_at": "2026-12-11 17:00:46",
+      "pending_since": "2026-12-11 17:00:46",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
