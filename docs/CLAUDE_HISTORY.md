@@ -246,3 +246,9 @@
 - ① 요약: 잠근 원본 `studio/assets/voices/anchor_v2_seed202_pause.wav`(sha256 `ebe21090fd5b6980`, F0 197.5Hz), `Qwen3-TTS-12Hz-1.7B-Base`·`generate_voice_clone`(ICL). 11/11컷 통과·평균 CER 0.006·숫자 누락 0·재합성 없음(전부 seed 202). F0 중앙 192.8Hz(175.8~197.5)·표준편차 5.7 → 일관. 통합 mp3 66.562초·-20.5 LUFS.
 - ② 근거: `ecfe9f5`·지시서 #209·`docs/reviews/anchor_v2_11cuts_report.md`·`docs/reviews/cut_manifest.json`·`docs/reviews/voice_design_config.json`.
 - ③ 유효: **lab 검증, 운영 파이프라인 미연결** / 통과 컷만 manifest 에 잠금 / 남은 위험: 컷별 표본 1개, F0 는 청취 판단 보조 / 다음: 잠근 원본·manifest 를 운영 TTS 경로에 연결.
+
+## #212 11컷 무음 트림·운영 속도 재조립 (2026-12-12)
+
+- ① 요약: 잠근 11컷을 재합성 없이 앞뒤 무음 트림(운영 shorts_02 와 같은 필터·gap 0.30) → mp3 66.56초 → 54.70초(트림) → 47.28초(+atempo 1.17, 운영 리듬 정본). 무음 합 20.19초 → 7.6초.
+- ② 근거: 지시서 #212 블록 B·`docs/reviews/anchor_v2_11cuts_trim_report.md`·`anchor_v2_lock_lab --assemble --trim`.
+- ③ 유효: 트림본이 사전 실측(55.0~55.5초)보다 0.3초 짧음 / 문장 내부 쉼은 그대로(청취 판단).
