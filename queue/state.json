@@ -53,29 +53,34 @@
     "qk_b0068d9c2468f0c3": {
       "name": "claude_task_191_register_watchdog.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:28572:2026-12-11T09:53:16",
-        "pid": 28572,
-        "acquired_at": "2026-12-11 09:58:26",
-        "expires_at": "2026-12-11 10:08:26",
-        "renewed_at": "2026-12-11 09:58:26"
-      },
+      "lease": null,
       "created_at": "2026-12-11 09:58:20",
-      "updated_at": "2026-12-11 09:58:26",
+      "updated_at": "2026-12-11 09:59:19",
       "pending_since": "2026-12-11 09:58:20",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 50,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261211-095829_claude_task_191_register_watchdog_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-11 09:59:19"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": null
+    "last_success_at": "2026-12-11 09:59:19"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
