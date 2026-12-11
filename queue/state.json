@@ -669,29 +669,34 @@
     "qk_5c54fa4582ae9b7b": {
       "name": "claude_task_212_anchor_v2_trim_cleanup.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:12528:2026-12-11T12:04:36",
-        "pid": 12528,
-        "acquired_at": "2026-12-12 07:55:59",
-        "expires_at": "2026-12-12 08:05:59",
-        "renewed_at": "2026-12-12 07:55:59"
-      },
+      "lease": null,
       "created_at": "2026-12-12 07:55:56",
-      "updated_at": "2026-12-12 07:55:59",
+      "updated_at": "2026-12-12 08:16:11",
       "pending_since": "2026-12-12 07:55:56",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 1209,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261212-075601_claude_task_212_anchor_v2_trim_cleanup_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-12 08:16:11"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-12 01:35:54"
+    "last_success_at": "2026-12-12 08:16:11"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
