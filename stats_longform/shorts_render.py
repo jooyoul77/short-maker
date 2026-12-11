@@ -56,6 +56,11 @@ SUB_SIZE = 78
 SUB_LINE = 12                             # 78px → 한 줄 12자 (BRAND §2 넷플릭스 지침, 화면 폭 기준)
 SUB_Y = 1565
 CTA_Y = 1765
+TEASER_SEC = CTA_SEC                      # 다음 편 예고 (#198) — CTA 구간에 얹어 총 길이를 늘리지 않는다
+TEASER_Y = CTA_Y - 122
+TEASER_SIZE = 44
+TEASER_MAX_CHARS = 34
+TEASER_LIMIT_SEC = 59.0
 MIN_SEC, MAX_SEC = 30.0, 45.0
 BGM_GAIN = 0.26
 CTA_DEFAULT = "풀영상은 관련 동영상 👇"
@@ -102,7 +107,7 @@ def auto_spec(ep: dict, sc: dict) -> dict:
 
 def get_spec(ep: dict, sc: dict | None) -> dict:
     spec = ep.get("shorts") or auto_spec(ep, sc or {"chapters": []})
-    spec = {"cta_text": CTA_DEFAULT, "hook_colors": {}, "charts": {}, **spec}
+    spec = {"cta_text": CTA_DEFAULT, "hook_colors": {}, "charts": {}, "next_teaser": None, **spec}
     return spec
 
 
@@ -149,6 +154,17 @@ def validate(spec: dict, ep: dict) -> list[str]:
             errs.append(f"알 수 없는 장면: {b['visual']}")
     if has_english(spec["cta_text"]) or "링크" in spec["cta_text"]:
         errs.append(f"CTA 문구 규칙 위반: {spec['cta_text']}")
+    t = spec.get("next_teaser")
+    if t:
+        if len(t) > TEASER_MAX_CHARS:
+            errs.append(f"다음 편 예고 {TEASER_MAX_CHARS}자 초과: {t}")
+        if has_english(t):
+            errs.append(f"영어 혼입: {t}")
+        if "링크" in t:
+            errs.append(f"'링크' 금지: {t}")
+        bn = bad_numbers(t, al)
+        if bn:
+            errs.append(f"허용 목록 밖 숫자 {bn}: {t}")
     return errs
 
 
@@ -418,6 +434,29 @@ def cta_layer(text: str, t: float) -> Image.Image:
     return im
 
 
+def teaser_layer(text: str, t: float) -> Image.Image:
+    """CTA 알약 위 남색 반투명 띠 + 골드 한 줄 (#198). 폭을 넘으면 글자를 줄인다(잘림 금지)."""
+    im = Image.new("RGBA", (SW, SH), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    a = ca.ease(t / 0.28)
+    y = TEASER_Y + 16 * (1 - a)
+    size = TEASER_SIZE
+    while size > 12 and d.textlength(text, font=font(size, "bold")) > SW - 160:
+        size -= 2
+    f = font(size, "bold")
+    half = d.textlength(text, font=f) / 2 + 30
+    d.rounded_rectangle((SW / 2 - half, y - 22, SW / 2 + half, y + 22), radius=22, fill=(*PAL["navy"], int(220 * a)))
+    d.text((SW / 2, y), text, font=f, fill=(*PAL["gold"], int(255 * a)), anchor="mm")
+    return im
+
+
+def teaser_for(text: str | None, total: float) -> str | None:
+    if text and total > TEASER_LIMIT_SEC:
+        log(f"다음 편 예고 생략: 총 길이 {total:.1f}초 > {TEASER_LIMIT_SEC:.0f}초")
+        return None
+    return text or None
+
+
 # ===================================================================== 배경 (FLUX 16:9 → 9:16)
 def vbg(path: Path) -> Image.Image:
     """가운데 608×1080 을 잘라 1080×1920 으로 키우고 흐림+어둡게+네이비 톤 + 위·아래 글자 띠 어둡게."""
@@ -476,7 +515,8 @@ def plan(spec: dict, ep: dict, beats: list[dict]) -> dict:
         if subs[k][2] > subs[k + 1][1] - 0.02:
             subs[k] = (subs[k][0], subs[k][1], subs[k + 1][1] - 0.02)
     subs[-1] = (subs[-1][0], subs[-1][1], min(subs[-1][2], total - 0.05))
-    return {"segs": segs, "subs": subs, "total": total, "cta_start": total - CTA_SEC, "beats": beats}
+    return {"segs": segs, "subs": subs, "total": total, "cta_start": total - CTA_SEC, "beats": beats,
+            "teaser_sec": TEASER_SEC if spec.get("next_teaser") and total <= TEASER_LIMIT_SEC else 0}
 
 
 def sfx_events(pl: dict, narration: Path) -> list[dict]:
@@ -518,6 +558,7 @@ class Frames:
         self.bg = {k: vbg(Path(p)) for k, p in bgs.items() if any(s["bg"] == k for s in pl["segs"])}
         self.top_final = top_layer(spec, 1.0)
         self.final: dict[int, Image.Image] = {}
+        self.teaser = teaser_for(spec.get("next_teaser"), pl["total"])
 
     def chart(self, i: int, sg: dict, t: float) -> Image.Image | None:
         if sg["kind"] != "chart":
@@ -537,11 +578,19 @@ class Frames:
         if L is not None:
             fr.alpha_composite(L)
         fr.alpha_composite(self.top_final if T >= 1.2 else top_layer(self.spec, T / 1.0))
+        teasing = self.teaser is not None and T >= pl["cta_start"]
         for txt, s, e in pl["subs"]:
             if s <= T < e:
-                fr.alpha_composite(sub_layer(txt))
+                layer = sub_layer(txt)
+                if teasing and "\n" in txt:            # 두 줄 자막은 예고 줄과 겹치지 않게 올린다
+                    up = Image.new("RGBA", (SW, SH), (0, 0, 0, 0))
+                    up.paste(layer, (0, -int(SUB_SIZE * 1.3) // 2))
+                    layer = up
+                fr.alpha_composite(layer)
                 break
         if T >= pl["cta_start"]:
+            if teasing:
+                fr.alpha_composite(teaser_layer(self.teaser, T - pl["cta_start"]))
             fr.alpha_composite(cta_layer(self.spec["cta_text"], T - pl["cta_start"]))
         if T < 0.12:                                   # 첫 프레임 검은 화면 방지 + 짧은 페이드 인
             fr = Image.blend(Image.new("RGBA", (SW, SH), (*PAL["navy"], 255)), fr, 0.4 + 0.6 * T / 0.12)
@@ -755,7 +804,16 @@ def render(ep_id: str, do_publish: bool = True) -> dict:
     title = write_meta(spec, ep, sc, pl, sd / "meta.txt")
     fr.at(min(pl["total"] - 0.5, pl["cta_start"] + 1.0)).convert("RGB").save(sd / "preview_cta.png")
     fr.at(min(8.0, pl["total"] / 3)).convert("RGB").save(sd / "preview_mid.png")
+    vrep = {"status": "skipped"}
+    try:
+        from stats_longform.shorts_issue_json import precheck_and_lock
+        # SRT 파일을 다시 읽으면 두 줄 자막이 한 줄로 합쳐져 폭 오탐이 난다 → 같은 내용을 목록으로 넘긴다
+        cues = [{"text": t, "start": s, "end": e} for t, s, e in pl["subs"]]
+        vrep = precheck_and_lock(out, lambda vpc: vpc.shots_from_segs(pl["segs"]), cues, sd, log)
+    except Exception as e:  # noqa: BLE001 — 검사 때문에 렌더를 깨지 않는다
+        log(f"영상 선검증 건너뜀: {e}")
     rep = {"ep": ep_id, "title": title, "verify": verify(out), "sfx": events, "auto": bool(spec.get("auto")),
+           "video_precheck": vrep,
            "subs": {"count": len(pl["subs"]),
                     "max_line_chars": max(nchars(l) for t, _, _ in pl["subs"] for l in t.split("\n")),
                     "over_cps12": sum(1 for t, s, e in pl["subs"] if nchars(t) / max(0.01, e - s) > 12.0)}}

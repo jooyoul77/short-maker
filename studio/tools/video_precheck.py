@@ -166,6 +166,29 @@ def check_cut_lock(shots, seg_dir, manifest=None) -> dict:
             "locked": [c["cut"] for c in cuts if c["status"] == "locked"]}
 
 
+def shots_from_cues(cues, visual: str = "card") -> list[dict]:
+    """자막·비트 큐({text,start,end[,card]} 또는 (text,start,end)) → 세그먼트 파일 없는 렌더러용 컷 스펙 (#198)."""
+    shots = []
+    for i, c in enumerate(cues):
+        if isinstance(c, dict):
+            text, s, e, card = c.get("text"), c["start"], c["end"], c.get("card")
+        else:
+            text, s, e = c[:3]
+            card = None
+        card = "|".join(map(str, card)) if isinstance(card, (list, tuple)) else str(card or "")
+        shots.append({"i": i, "start": s, "dur": round(e - s, 3), "visual": f"{visual}{i + 1}", "move": "card",
+                      "kb": {"card": card, "text": str(text)}})
+    return shots
+
+
+def shots_from_segs(segs) -> list[dict]:
+    """shorts_render plan()["segs"]({visual,start,end}) → 컷 스펙 (#198)."""
+    return [{"i": i, "start": g["start"], "dur": round(g.get("dur", g["end"] - g["start"]), 3), "visual": g["visual"],
+             "move": "card", "kb": {"card": json.dumps(g.get("spec") or {}, ensure_ascii=False, sort_keys=True, default=str),
+                                    "text": ""}}
+            for i, g in enumerate(segs)]
+
+
 # ------------------------------------------------------------------ ④ 자막-음성 싱크
 def check_sync(words, subtitles, max_off: float = 0.2) -> dict:
     if not words or not subtitles:
@@ -256,7 +279,8 @@ def _subs(video, srt) -> list[dict]:
     return parse_srt(p) if p and Path(p).is_file() else []
 
 
-def _check_once(video, shots, words, srt, work, expect, probe_fn, frame_fn) -> tuple[dict, list[int]]:
+def _check_once(video, shots, words, srt, work, expect, probe_fn, frame_fn,
+                sub_style=None) -> tuple[dict, list[int]]:
     rules, failed = {}, set()
 
     def guard(name, fn):
@@ -280,7 +304,7 @@ def _check_once(video, shots, words, srt, work, expect, probe_fn, frame_fn) -> t
         return {"ok": not gone, "skipped": False, "missing": gone, **res}
 
     def subtitle_rule():
-        res = check_subtitle_fit([s["text"] for s in subs])
+        res = check_subtitle_fit([s["text"] for s in subs], style=sub_style)
         for b in res["bad"]:
             failed.update(_overlapping(shots, subs[b["index"]]["start"], subs[b["index"]]["end"]))
         return res
@@ -307,13 +331,14 @@ def _check_once(video, shots, words, srt, work, expect, probe_fn, frame_fn) -> t
 
 
 def precheck_video(video, *, shots=None, words=None, srt=None, work=None, expect="portrait", rerender=None,
-                   max_rounds=2, probe_fn=None, frame_fn=None) -> dict:
+                   max_rounds=2, probe_fn=None, frame_fn=None, sub_style: dict | None = None) -> dict:
     rep = {"schema": SCHEMA, "video": str(video), "ok": True, "status": "skipped", "rules": {},
            "failed_cuts": [], "rounds": 0, "reason": ""}
     try:
         limit = min(int(max_rounds), MAX_ROUNDS)
         while True:
-            rep["rules"], rep["failed_cuts"] = _check_once(video, shots, words, srt, work, expect, probe_fn, frame_fn)
+            rep["rules"], rep["failed_cuts"] = _check_once(video, shots, words, srt, work, expect, probe_fn, frame_fn,
+                                                          sub_style)
             bad = [k for k, v in rep["rules"].items() if not v.get("ok", True)]
             if not bad or not rerender or not rep["failed_cuts"] or rep["rounds"] >= limit:
                 break
@@ -351,15 +376,23 @@ def locked_cuts(work) -> dict[str, dict]:
         return {}
 
 
-def lock_and_save(work, rep: dict, shots=None, seg_dir=None) -> Path:
+def lock_and_save(work, rep: dict, shots=None, seg_dir=None, spec_only: bool = False) -> Path:
+    """spec_only: 세그먼트 파일이 없는 렌더러용 — 파일 해시 없이 컷 스펙 해시만 잠근다 (#198)."""
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
     seg_dir = Path(seg_dir or work / "seg")
     prev = _read_manifest(work)
-    res = check_cut_lock(shots or [], seg_dir, prev or None)
+    if spec_only:
+        res = {"cuts": [{"cut": cut_no(s, k), "spec_hash": cut_spec_hash(s), "file_hash": None, "status": "dirty"}
+                        for k, s in enumerate(shots or [])]}
+    else:
+        res = check_cut_lock(shots or [], seg_dir, prev or None)
     now = time.strftime("%Y-%m-%d %H:%M:%S")
     for c in res["cuts"]:
-        if c["file_hash"] is None:
+        if spec_only:
+            c["status"] = ("fail" if c["cut"] in rep.get("failed_cuts", [])
+                           else "locked" if rep.get("status") == "pass" else "dirty")
+        elif c["file_hash"] is None:
             c["status"] = "missing"
         elif c["cut"] in rep.get("failed_cuts", []):
             c["status"] = "fail"
@@ -373,6 +406,8 @@ def lock_and_save(work, rep: dict, shots=None, seg_dir=None) -> Path:
     video = rep.get("video")
     data = {"schema": MANIFEST_SCHEMA, "video": video, "raw_sha256": _sha(video) if video else None,
             "cuts": res["cuts"], "rounds": rep.get("rounds", 0)}
+    if spec_only:
+        data["mode"] = "spec"
     out = work / MANIFEST_NAME
     tmp = out.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")

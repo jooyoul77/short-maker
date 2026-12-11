@@ -17,4 +17,9 @@
 - `video_precheck_rerender` (기본 false): 실패 컷 재렌더.
 - `video_manifest_lock` (기본 false): 다음 실행에서 잠긴 컷 세그먼트 재사용.
 
+## 이슈·통계 쇼츠 (#198)
+
+- `shorts_issue_json`·`shorts_render` 는 렌더 뒤 자동 검사 후 `video_manifest.json` 을 `mode: spec`(컷 스펙 해시만)으로 남긴다. 실패해도 렌더는 계속한다. 끄기: 주문 객체 `video_precheck: false`.
+- **컷별 재렌더는 없다**: 두 렌더러는 프레임을 한 번에 인코딩해 세그먼트 파일이 없다(재렌더는 제품 쇼츠만).
+
 단독: `python -m studio.tools.video_precheck <영상> [--cuts cuts.json] [--work 폴더] [--expect portrait|landscape]`, `--selftest`.

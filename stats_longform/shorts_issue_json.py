@@ -1,6 +1,7 @@
 """issue_short — 주문 JSON 한 개로 만드는 1분 이슈 쇼츠(#149). shorts_02 렌더러(카드·자막·앵커 PIP·BGM)를 그대로 쓴다.
 
   python -m stats_longform.shorts_issue_json --order <json> --out-root <폴더> [--reuse] [--no-vtuber] [--dry-run]
+      [--anchor none|opening|pip] [--anchor-loop <mp4>]
 산출: <out-root>/shorts/{name}_final.mp4 · {name}.srt · {name}_meta.txt · {name}_final.script.txt/json
 마지막 줄: @@OUTPUT {"files": [...]}   (--dry-run 은 렌더 없이 숫자 잠금·예상 길이·출력 목록만)
 종료 코드: 0 성공 · 2 주문 오류 · 4 숫자 잠금 실패(렌더·TTS 0회)
@@ -18,6 +19,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 NL = chr(10)
 CPS = 6.5                       # 한국어 내레이션 초당 글자 수(공백 제외) — 예상 길이용
+MAX_TOTAL_SEC, OPENING_SEC = 59.0, 3.6
+SUB_STYLE = {"size": 78, "outline": 8, "shadow": 3}      # shorts_02 자막 크기 (#198)
 DISCLAIMER = "※ 투자 권유가 아닌 정보 제공입니다. 투자 판단과 책임은 본인에게 있습니다."
 
 
@@ -38,7 +41,12 @@ def load_order(path: Path) -> dict:
     facts = d.pop("facts", None)          # 불완전한 근거는 스키마 오류(2)가 아니라 숫자 잠금 실패(4)로 다룬다
     d["facts"] = [{"text": "-", "source": "-", "as_of": "-"}]
     bg = d.pop("bg", None)               # 경로는 direct_run 이 큐 기준으로 이미 검사했다 — 여기서는 존재만 본다
+    loop = d.pop("anchor_loop", None)     # bg 와 같은 이유: 큐 기준 경로 검사는 direct_run 이 이미 했다
     o = check_issue(d, ROOT / "work")
+    if loop is not None:
+        if not isinstance(loop, str) or not Path(loop).is_file():
+            raise ValueError("anchor_loop: 파일이 없습니다")
+        o["anchor_loop"] = loop
     if bg is not None:
         if not isinstance(bg, str) or not Path(bg).is_file():
             raise ValueError("bg: 파일이 없습니다")
@@ -64,7 +72,7 @@ def check_facts(o: dict, out_root: Path) -> dict:
     fp.parent.mkdir(parents=True, exist_ok=True)
     fp.write_text(json.dumps({"episode": o["name"], "facts": o["facts"]}, ensure_ascii=False, indent=2), encoding="utf-8")
     texts = short_texts([(s, tuple(c)) for s, c in o["beats"]], o["hook"], o["title"])
-    texts += [("화면 " + k, o[k]) for k in ("cta", "source_badge", "badge", "news_head") if o.get(k)]
+    texts += [("화면 " + k, o[k]) for k in ("cta", "source_badge", "badge", "news_head", "next_teaser") if o.get(k)]
     return fact_whitelist_check(texts, fp)
 
 
@@ -131,7 +139,51 @@ def build_meta(o: dict) -> str:
                     "[고정댓글]", pinned, "", "[해시태그]", tags, ""])
 
 
-def render_all(o: dict, out_root: Path, reuse: bool, vtuber: bool) -> list[Path]:
+def precheck_final(final, shots, srt, work, **kw) -> dict:
+    """렌더 뒤 영상 5대 룰 (#198). 어떤 예외도 밖으로 던지지 않는다. locked/dirty 는 직전 manifest 대비."""
+    try:
+        from studio.tools import video_precheck as vpc
+        kw.setdefault("sub_style", SUB_STYLE)
+        rep = vpc.precheck_video(final, shots=shots, words=None, srt=srt, work=work, expect="portrait", **kw)
+        prev = vpc.locked_cuts(work)
+        rep["locked"], rep["dirty"] = [], []
+        if prev:
+            for k, s in enumerate(shots or []):
+                n = vpc.cut_no(s, k)
+                same = prev.get(str(n), {}).get("spec_hash") == vpc.cut_spec_hash(s)
+                rep["locked" if same else "dirty"].append(n)
+        return rep
+    except Exception as e:  # noqa: BLE001 — 실패-오픈
+        return {"status": "skipped", "reason": f"{type(e).__name__}: {str(e)[:200]}", "failed_cuts": [],
+                "locked": [], "dirty": []}
+
+
+def precheck_and_lock(final, shots_fn, srt, work, log=print) -> dict:
+    """검사 → video_manifest.json(mode: spec). 두 stats_longform 렌더러 공용, 렌더를 깨지 않는다."""
+    try:
+        from studio.tools import video_precheck as vpc
+        shots = shots_fn(vpc)
+        rep = precheck_final(final, shots, srt, work)
+        vpc.lock_and_save(work, rep, shots, spec_only=True)
+    except Exception as e:  # noqa: BLE001
+        rep = {"status": "skipped", "reason": f"{type(e).__name__}: {str(e)[:200]}", "failed_cuts": [],
+               "locked": [], "dirty": []}
+    log(f"영상 선검증: {rep.get('status')} {rep.get('reason', '')}")
+    return {k: rep.get(k) for k in ("status", "failed_cuts", "locked", "dirty")}
+
+
+def anchor_plan(o: dict, total: float) -> dict:
+    """앵커 루프(#185) 적용 계획. 순수 함수."""
+    mode = o.get("anchor") or "none"
+    loop = str(o.get("anchor_loop") or ROOT / "rendered" / "anchor_real_desk_loop_5s.mp4")
+    reason = ""
+    if mode == "opening" and total + OPENING_SEC > MAX_TOTAL_SEC:
+        mode, reason = "none", "오프닝 3.6초를 더하면 59초 초과"
+    return {"mode": mode, "loop": loop, "skip_vtuber": mode != "none", "reason": reason}
+
+
+def render_all(o: dict, out_root: Path, reuse: bool, vtuber: bool, anchor: str = "none",
+               anchor_loop=None) -> list[Path]:
     from stats_longform import longform_render as lr
     from stats_longform import shorts_02 as s2
     out_root = Path(out_root)
@@ -141,6 +193,7 @@ def render_all(o: dict, out_root: Path, reuse: bool, vtuber: bool) -> list[Path]
     s2.HOOK = list(o["hook"])
     s2.TITLE = o["title"]
     s2.CTA = o["cta"]
+    s2.TEASER = o.get("next_teaser")
     s2.SRC_BADGE = o["source_badge"]
     s2.BEATS = [(s, tuple(c)) for s, c in o["beats"]]
     install_top_layer(s2, o.get("badge"), o.get("news_head"))
@@ -158,11 +211,18 @@ def render_all(o: dict, out_root: Path, reuse: bool, vtuber: bool) -> list[Path]
     final = W / f"{name}_final.mp4"
     lr.ff(["-i", str(sil), "-i", str(mixed), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "copy",
            "-movflags", "+faststart", "-shortest", str(final)])
-    if vtuber:
-        from vtuber_overlay import overlay_in_place
-        lr.log("버튜버 PIP: " + str(overlay_in_place(final, Path(v["narration"]), "shorts", pip=True)))
     srt = W / f"{name}.srt"
     s2.srt(s2.chunk_subs(v["cues"]), srt)
+    if o.get("video_precheck", True) is not False:          # vtuber·anchor 합성 전 화면을 본다
+        o["_video_precheck"] = precheck_and_lock(final, lambda vpc: vpc.shots_from_cues(v["cues"]), srt, W, lr.log)
+    ap = anchor_plan({**o, "anchor": anchor, "anchor_loop": anchor_loop}, v["total"])
+    if ap["reason"]:
+        lr.log("앵커 생략: " + ap["reason"])
+    if vtuber and not ap["skip_vtuber"]:
+        from vtuber_overlay import overlay_in_place
+        lr.log("버튜버 PIP: " + str(overlay_in_place(final, Path(v["narration"]), "shorts", pip=True)))
+    if ap["mode"] != "none":
+        s2.apply_anchor(final, ap["mode"], Path(ap["loop"]))
     from studio.pipeline import script_sidecar as sc          # 실제 발화 대본을 mp4 옆에 남긴다
     sc.write(final, " ".join(lr._speak(t) for t, _ in s2.BEATS), kind="shorts", name=name)
     meta = W / f"{name}_meta.txt"
@@ -181,6 +241,8 @@ def main(argv=None) -> int:
     ap.add_argument("--reuse", action="store_true")
     ap.add_argument("--no-vtuber", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--anchor", choices=("none", "opening", "pip"), default=None, help="실사 앵커 루프 (기본 none)")
+    ap.add_argument("--anchor-loop", default=None, help="기본 rendered/anchor_real_desk_loop_5s.mp4")
     a = ap.parse_args(argv)
     try:
         o = load_order(Path(a.order))
@@ -200,9 +262,15 @@ def main(argv=None) -> int:
     if a.dry_run:
         print(f"[dry-run] 예상 길이 약 {estimate_sec(o)}초 (공백 제외 글자수/{CPS}) · 컷 {len(o['beats'])}개")
         print("[dry-run] 출력 예정: " + ", ".join(str(f) for f in files))
+        print(f"[dry-run] 영상 선검증: 예정(컷 {len(o['beats'])}개)")
+        t = o.get("next_teaser")
+        print("[dry-run] 다음 편 예고: " + (f'"{t}" (마지막 3초)' if t else "없음"))
         return 0
-    done = render_all(o, out_root, a.reuse, vtuber=o.get("vtuber", True) and not a.no_vtuber)
-    print("@@OUTPUT " + json.dumps({"files": [str(f) for f in done]}, ensure_ascii=False))
+    done = render_all(o, out_root, a.reuse, vtuber=o.get("vtuber", True) and not a.no_vtuber,
+                      anchor=a.anchor or o.get("anchor", "none"), anchor_loop=a.anchor_loop or o.get("anchor_loop"))
+    t = o.get("next_teaser")
+    print("@@OUTPUT " + json.dumps({"files": [str(f) for f in done], "video_precheck": o.get("_video_precheck"),
+                                    "next_teaser": {"text": t, "sec": 3.0} if t else None}, ensure_ascii=False))
     return 0
 
 

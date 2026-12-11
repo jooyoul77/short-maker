@@ -27,6 +27,7 @@ WORK = ROOT / "work" / "stats_02" / "shorts"
 LONG_BG = ROOT / "work" / "stats_02" / "bg"
 EP_MODE = "02"
 SRC_BADGE = "출처 · 연준·FRED"
+TEASER: str | None = None      # 다음 편 예고 (#198). None 이면 기존 출력과 같다
 CTA_SEC = 3.0
 SUB_Y, SUB_LINE, SUB_SIZE = 1565, 12, 78
 CARD = (50, 520, 1030, 880)
@@ -146,6 +147,11 @@ def cta_layer(t: float) -> Image.Image:
     return cl(CTA, t)
 
 
+def teaser_layer(text: str, t: float) -> Image.Image:
+    from stats_longform.shorts_render import teaser_layer as tl  # 같은 규칙
+    return tl(text, t)
+
+
 # ---------------------------------------------------------------- 음성
 def _precheck_beats(items: list[dict], assemble, cues: list[dict], total: float) -> tuple[list[dict], float]:
     """작업 지시서 #184: 조립 직후 비트별 STT 검사. 실패 비트만 1회 다시 합성하고, 그래도 실패면 중단."""
@@ -241,6 +247,10 @@ def render(v: dict, bg: Image.Image, out_silent: Path) -> None:
            "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", str(out_silent)]
     pr = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     cta_start = total - CTA_SEC
+    teaser = None
+    if TEASER:
+        from stats_longform.shorts_render import teaser_for
+        teaser = teaser_for(TEASER, total)
     for i in range(n):
         T = i / FPS
         z = 1.0 + 0.05 * T / total
@@ -261,6 +271,8 @@ def render(v: dict, bg: Image.Image, out_silent: Path) -> None:
                     fr.alpha_composite(sub_layer(ln))
                     break
         else:
+            if teaser:
+                fr.alpha_composite(teaser_layer(teaser, T - cta_start))
             fr.alpha_composite(cta_layer(T - cta_start))
         pr.stdin.write(np.asarray(fr.convert("RGB")).tobytes())
     pr.stdin.close()
