@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 413,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261211-225550_claude_task_204_anchor_tone_samples_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-11 23:02:43"
+}
