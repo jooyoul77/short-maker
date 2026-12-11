@@ -1,0 +1,191 @@
+[201] 이슈 쇼츠 내레이션 무음 검사(BGM 앞단) · 0원 섹터·지표 스캐너 MVP · 휴면 shorts_render 정리 (주열님 요청 "미리 할꺼는 클로에게 큰 작업을 미리 시키는거")
+작성: 금떵이 2026-12-11 21:20 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main 41fdba6 (#200 완료 뒤)
+작업 성격: 코드 추가·수정 + 테스트 + 문서 + 커밋·푸시. TTS·STT(whisper)·렌더·업로드·GPU·ComfyUI·Ollama 호출 금지. 새 패키지 설치는 §4-6 의 yfinance 1회만 선택(실패해도 진행). 네트워크는 §4-6 실조회 1회만 선택.
+예상 90~120분. 턴 상한이 있으니 §2~§4 구현을 먼저 통째로 끝내고, pytest 는 §6~§7 마지막에 몰아 돌린다(중간 전체 pytest 반복 금지).
+
+■ 왜 하는가
+1) #199 ⑤ 소리 KPI 는 **BGM 이 섞인 최종 mp4** 를 잰다. 그래서 TTS 가 실제로 끊긴 0.5초 공백이 BGM(-35dB 위)에 묻혀 "무음 없음"으로 통과한다. 이슈 쇼츠는 BGM 믹스 전에 `narration.wav`(마스터된 내레이션 합본)를 이미 갖고 있으니, 그 파일로 한 번 더 재면 진짜 끊김이 잡힌다. (#199 후속 보완)
+2) `숫자로 읽는 세상` 은 소재를 사람이 매번 찾는다. 무료 yfinance 일봉으로 지수·섹터 ETF 15개를 훑어 **4대 지표가 3개 이상 겹친** 티커만 추리고 첫 3초 훅 초안까지 주는 0원 스캐너가 있으면 아침 08:30 주문서 작성이 10분 줄어든다.
+3) `stats_longform\shorts_render.py` 는 `longform_render` 에서 사라진 이름 8개(`time_chunks`·`fmt_srt`·`probe`·`stage_bg`·`has_nvenc`·`_tts_one`·`VOICE`·`SR`)를 참조해 **실행 불가**인 구버전 경로다(#198 확인). 그런데 `shorts_02.py` 와 테스트 2개가 이 파일의 카드 레이어(`cta_layer`·`teaser_layer`·`teaser_for`·`cta_size_for`)를 import 한다 → 지우면 안 되고, DEPRECATED 로 명확히 격리·문서화해야 한다.
+
+■ 0. 먼저 확인 (시작 전 5분)
+ 0-1. `cd /d D:\shorts-maker` → `git log -1 --oneline` 이 `41fdba6` 이거나 그 이후인지 확인(다르면 해시를 로그에 적고 진행). `git status --short` 에 미커밋 변경이 있으면 **건드리지 않고** 내가 만든 파일만 add 한다.
+ 0-2. 중복 확인 — 아래가 이미 있으면 그 부분은 건너뛰고 결과 로그에 "이미 구현(<경로/커밋>)" 한 줄을 남긴다.
+      `findstr /s /i /c:"market_signal_scanner" *.py` · `findstr /s /i /c:"narration_end" *.py` · `findstr /c:"DEPRECATED" stats_longform\shorts_render.py`
+ 0-3. 기준선 pytest(반드시 이 파이썬): `studio\.venv\Scripts\python.exe -m pytest tests -q > work\201_pytest_before.txt 2>&1`
+      마지막 요약 줄과 **실패 테스트 이름 집합**을 결과 로그 §3 에 적는다. **개수 비교 금지 — 이름 집합 비교.** #199 이후 기준선에서 이미 실패하던 것(예: `tests\test_rhythm_tts80.py::test_split_long_scenes`, 한글 폰트가 없어 나는 폰트 실패 2건)은 고치지 말고 그대로 둔다.
+ 0-4. `kits\`·`work\`·`output\`·`assets\`·`queue\` 는 읽기만 한다(내가 만드는 `work\201_*` 만 예외). `queue\` 상태·orders 는 워커 몫이라 손대지 않는다. 비밀값 출력 금지.
+
+■ 1. 지금 코드 사실 (2026-12-11 21:10 main 41fdba6 실측. 열어서 확인하고 시작. 브리프와 다른 점 2개를 먼저 적어 둔다)
+ - **브리프의 `requirements.txt` 는 루트에 없다.** 실제 의존성 파일은 `studio\requirements.txt`(11줄: fastapi·faster-whisper·edge-tts·yt-dlp·opencv·rapidocr·earshot·playwright) 하나뿐이다. 루트에 새로 만들지 말고 이 파일에 추가한다.
+ - **`ai_gateway\voice_precheck.py` 는 없다.** 실제 모듈은 `studio\tools\voice_precheck.py` + `studio\tools\voice_metrics.py` 다(#199 에서 확인). ① 대사·발음은 이미 있으니 이번에 만들지 않는다.
+ - `studio\tools\video_precheck.py` (761줄)
+   · 상수 26~38행: `SCHEMA`, `MANIFEST_SCHEMA`, `MAX_SEC=59.0`, `SIZES`, `SUB_STYLE`, `KPI_SCHEMA="video_kpi_v1"`, `KPI_NAMES=("대사·발음","컷·신","첫 3초 훅","자막","소리")`, `KPI_ADVISORY=frozenset({"rhythm","hook","sound"})`, `CUT_RHYTHM`, `HOOK_QUESTION`, `HOOK_NUMBER`.
+   · `check_hook(subs=None, hook_texts=None, sec=3.0)` 301행, `check_sound(video, run=None, cuts=None, silence_sec=0.5, silence_db=-35, head_allow=0.5, tail_allow=1.2, warn_db=6.0, fail_db=10.0)` 327행, `kpi_report(rep, *, voice, strict, shots)` 398행, `_check_once(...)` 497행(`sound_rule` 558~565행: `res["silences"]` 만 컷에 매핑), `precheck_video(...)` 577행, `_cmd_selftest` 722행 부근.
+   · `check_sound` 반환 키(그대로 유지 필수): `ok·skipped·silences·cuts·spread_db·mean_dbfs·max_dbfs·warnings·detail`.
+   · `_check_once` 의 `guard("sound", sound_rule)` 은 `KPI_ADVISORY` 라 **strict_kpi 가 아니면 status·ok 를 바꾸지 않는다**(이 성질을 깨지 말 것).
+ - `stats_longform\shorts_issue_json.py` (301줄) — 이슈 쇼츠 실제 운영 경로
+   · 23행 `SUB_STYLE`, 142행 `precheck_final(final, shots, srt, work, *, hook_texts=None, voice=None, strict=False, **kw)` → 147행 `kw.setdefault("sound_kw", {"cuts": shots})`, 148행 `vpc.precheck_video(..., kpi_profile="issue", ... strict_kpi=strict, **kw)`.
+   · 167행 `precheck_and_lock(final, shots_fn, srt, work, log, *, hook_texts, voice, strict)` → `precheck_final` 호출 + `vpc.lock_and_save` + `vpc.kpi_save`.
+   · 196행 `render_all(...)` 218행 `v = s2.make_voice(reuse)` → `v["narration"]`(Path) = `<out-root>\shorts\narration.wav`, `v["cues"]`(각 `{text,card,start,end}`), `v["total"]`. 222행 BGM 믹스(`lr.BGM` + amix), 234행 `precheck_and_lock(final, lambda vpc: vpc.shots_from_cues(v["cues"]), srt, W, lr.log, hook_texts=..., voice=..., strict=...)` — **여기서 `W` = out-root\shorts 이고 `narration.wav` 가 같은 폴더에 있다.**
+ - `stats_longform\shorts_02.py` (348줄): 26행 `WORK`, 185행 `make_voice(reuse)`, 합본 규칙 — lead 0.2s, 비트 간 gap 0.28s, `total = max(t_end + 0.4, 30.5)`, 221행 `mastered = WORK\narration.wav`(`master_announcer_voice` 는 highpass·EQ·컴프레서·loudnorm 만 → **길이 보존**). 213행 `narration_raw.wav` 는 156행 `_precheck_beats` 가 `voice_precheck` 로 이미 비트별 검사(끝 무음은 `max_tail_silence=inf` 로 무시).
+   · 즉 이슈 쇼츠의 마지막 3초(CTA)와 `total` 이 30.5초로 늘어난 구간은 **의도된 무음**이다. 새 검사가 이걸 끊김으로 오판하면 안 된다.
+ - `stats_longform\shorts_render.py` (847줄) — 구버전 9:16 유입 쇼츠 렌더러
+   · 44행 `import longform_render as lr`. 없는 이름을 참조하는 곳: 500행 `lr.time_chunks`, 605행 `lr.VOICE`, 612행 `lr._tts_one`, 620·629·630·661행 `lr.SR`, 715행 `lr.fmt_srt`, 721·722행 `lr.probe`, 762행 `lr.stage_bg`, 783행 `lr.has_nvenc`. (있는 것은 `lr.run`·`lr._tts_batch`·`lr.log`·`lr.BGM`·`lr.VOICE_INSTRUCT`·`lr.econ_atempo`·`lr.WORK`·`lr.EPISODE` 뿐)
+   · 831행 `main()` — `--ep` 로 렌더, `--frames` 로 미리보기. `if __name__ == "__main__"` 은 파일 끝.
+   · 이 파일을 import 하는 곳: `stats_longform\shorts_02.py`(146·151행 `cta_layer`·`teaser_layer`, 252행 `teaser_for`), `tests\test_cta_fit.py`(`SW`·`cta_layer`·`cta_size_for`), `tests\test_issue_anchor_teaser.py`(`teaser_layer`·`validate`·`teaser_for`·`plan`·`Frames`, 그리고 81행 `monkeypatch.setattr(sr.lr, "time_chunks", ...)`) — **이 테스트는 `sr.plan()` 이 `getattr(lr, "time_chunks")` 를 먼저 보게 만든다.** `stats_longform\selftest.py` 137~176행도 `get_spec·validate·vlayer·reframe_layer·plan·top_layer·cta_layer·rich_segments·auto_spec·prefix_of` 를 쓴다.
+ - `studio\direct_run.py`: 38행 `LIM_SENTENCE, LIM_CARD, LIM_TITLE, LIM_LINE = 300, 60, 200, 300` → **hook 문자열 1개는 60자 상한**. `NAME_RE` 35행.
+ - `ai_gateway\fact_check.py`: `fact_whitelist_check(texts, facts_path)` 99행 — 숫자를 **값+단위**로 대조한다(`extract_numbers` 45행, `load_facts` 77행). 새 스캐너가 훅에 쓴 숫자를 `facts` 초안에 같은 반올림으로 넣어 두면 숫자 잠금을 그대로 통과한다.
+ - `.gitignore`: `work/` 가 무시된다 → `work\market_signals_latest.json` 은 커밋되지 않는 로컬 산출물이다(정상).
+
+■ 2. [A] 이슈 쇼츠 내레이션 무음 검사 (BGM 믹스 앞단) — `#199` ⑤ 후속
+ 2-1. `studio\tools\video_precheck.py` — `check_sound` 를 **뒤에만** 확장(기존 인자 순서·기본값 그대로, 기존 호출부 의미 불변)
+   `check_sound(video, run=None, cuts=None, silence_sec=0.5, silence_db=-35, head_allow=0.5, tail_allow=1.2, warn_db=6.0, fail_db=10.0, *, narration=None, narration_end=None, narration_head_allow=0.3, narration_tail_allow=0.5)`
+   - `narration=None` 이면 지금과 100% 똑같이 동작한다(기존 테스트·렌더 영향 0).
+   - `narration` 경로가 **파일로 존재하면** 같은 `run` 으로 `ffmpeg -hide_banner -nostats -i <narration> -vn -af silencedetect=n=-35dB:d=0.5,volumedetect -f null -` 를 **한 번 더** 돌린다(렌더·인코딩 없음). 파싱은 기존 `silence_start/end`·`_db()`·`Duration:` 로직을 함수로 뽑아 재사용한다(`_silences(err, total)` 같은 순수 헬퍼 — 기존 동작 동일하게).
+   - 제외 규칙: 시작이 `narration_head_allow`(0.3초) 안에서 끝나는 무음은 앞 여백, 그리고 **시작이 `narration_end - narration_tail_allow` 이후인 무음은 뒤 여백**으로 제외한다. `narration_end` 가 없으면 파일 Duration − `tail_allow` 로 본다.
+     · 여기서 `narration_end` 는 **마지막 대사가 끝나는 시각**(이슈 쇼츠는 `cues[-1]["end"]`)이다. CTA 3초·30.5초 최소 길이 여백을 끊김으로 세지 않기 위한 장치다.
+   - 반환: 기존 키 그대로 + `out["narration"] = {"path","ok","skipped","silences","mean_dbfs","max_dbfs","detail"}`.
+     · `narration` 이 없거나 못 읽으면 `{"ok": True, "skipped": True, "detail": "내레이션 검사 없음"}` (실패-오픈).
+   - `out["ok"]` = (최종 트랙 ok) **그리고** (narration ok). `out["silences"]` 는 **최종 트랙 것만** 유지하고(소비자 호환), narration 구간은 `out["narration"]["silences"]` 에만 둔다. `detail` 은 예: `"최종 무음 없음 · 내레이션 무음 0.6s(12.3~12.9s)"` / `"최종 무음 없음 · 내레이션 무음 없음"`.
+ 2-2. `_check_once` 의 `sound_rule` — ⑤ 컷 매핑에 내레이션 무음도 포함
+   - `nos` = `res["silences"]` ∪ `res["narration"]["silences"]` 를 각각 `_overlapping(shots, ...)` 로 매핑한 컷 번호 합집합(현재 558~565행 로직 확장).
+   - `strict_kpi` 일 때만 `failed` 에 들어가는 성질은 그대로.
+ 2-3. `kpi_report` ⑤ — detail 에 두 트랙을 모두 보이게. `five_sound` 457~462행에서 `detail` 이 비어 있으면 `check_sound` 의 detail 을 쓰고, `mark` 판정은 `rules["sound"]["ok"]` 그대로(내레이션 X → ⑤ X).
+ 2-4. `stats_longform\shorts_issue_json.py` — 배선(자동, 주문서에 키 추가 없음)
+   - `precheck_final` 에 `narration_end=None` 인자를 더한다(기존 인자 뒤, 키워드 전용). 147행 기본값을 이렇게 바꾼다:
+     ```
+     kw.setdefault("sound_kw", {"cuts": shots})
+     narr = Path(work) / "narration.wav" if work else None
+     if narr is not None and narr.is_file():
+         kw["sound_kw"].setdefault("narration", str(narr))
+         if narration_end is not None:
+             kw["sound_kw"]["narration_end"] = float(narration_end)
+     ```
+     (`work` 가 None 이거나 파일이 없으면 아무 일도 일어나지 않아야 한다 — 기존 테스트가 `tmp_path/"v.mp4"` 로 부른다.)
+   - `precheck_and_lock(... , narration_end=None)` 로 넘겨 받아 `precheck_final` 에 전달.
+   - `render_all` 234행 호출에 `narration_end=round(float(v["cues"][-1]["end"]), 3)` 를 더한다.
+   - `--dry-run` 출력에 `품질 KPI: 예정(① 음성 리포트·②③⑤ 렌더 뒤 · ⑤는 내레이션 wav 도 함께)` 로 한 줄 보강.
+ 2-5. `stats_longform\shorts_02.py` 는 **배선을 바꾸지 않는다**(video_precheck 를 부르지 않는 경로다). 대신 `check_sound` 가 "경로 하나"만 받아 어느 렌더러든 쓸 수 있게 만든 것으로 충분하다. 결과 로그에 그 판단을 한 줄 적는다.
+ 2-6. `docs\video-precheck.md` — ⑤ 설명에 한 줄: "최종 mp4(BGM 믹스 뒤) + `work\narration.wav`(믹스 전 내레이션, 있으면) 두 트랙을 잰다. 끝 여백(CTA 3초)은 `narration_end` 로 제외." 25→35줄 안팎.
+
+■ 3. [B] `숫자로 읽는 세상` 0원 섹터·지표 스캐너 MVP — 신규 `studio\tools\market_signal_scanner.py`
+ 3-1. 원칙: 무료·0원(유료 API 금지), 무거운 의존성 최소(yfinance + numpy/pandas 만), **import 시점에 네트워크·yfinance 를 건드리지 않는다**(지연 import). 계산은 순수 함수로 분리해 `--selftest` 가 오프라인 합성 데이터로 검증.
+ 3-2. 유니버스 상수 `UNIVERSE` — 15개, `(ticker, name_ko, group)`:
+   `SPY 미국 S&P500(지수)`, `QQQ 미국 나스닥100(지수)`, `DIA 미국 다우30(지수)`, `IWM 미국 러셀2000(지수)`,
+   `XLK 미국 기술(섹터)`, `XLF 미국 금융(섹터)`, `XLE 미국 에너지(섹터)`, `XLV 미국 헬스케어(섹터)`, `XLI 미국 산업재(섹터)`, `SOXX 미국 반도체(섹터)`, `KWEB 중국 인터넷(섹터)`,
+   `TLT 미국 20년 국채(금리)`, `GLD 금(원자재)`, `069500.KS 코스피200(한국)`, `229200.KS 코스닥150(한국)`.
+ 3-3. 데이터: `yf.Ticker(t).history(period="2y", interval="1d", auto_adjust=True)` 를 **순차**로(0.4초 간격, 실패 1회 재시도). 원본 일봉은 `work\market_signals_cache\<ticker>_<YYYYMMDD>.json` 으로 저장하고, 같은 날 재실행은 캐시를 쓴다(`--offline` 이면 캐시만, 캐시 없으면 그 티커는 `errors`).
+   - 행need 최소 200개. 200개 미만이면 `errors` 에 `"데이터 부족(n)"` 으로 넣고 점수 계산에서 뺀다.
+   - 마지막 봉 날짜가 오늘(KST) 기준 **7일보다 오래되면** `stale: true` 로 표시하고 후보에서 뺀다(휴장·시차로 5일까지는 정상).
+ 3-4. 4대 지표 — 전부 순수 함수(`list[float]`/`list[dict]` 입력), 이름 그대로:
+   · `rsi14(closes, period=14)` — Wilder: 첫 값은 14개 단순평균, 이후 `avg = (avg*(n-1) + cur)/n`. 값 없으면 `None`.
+   · `signals_for(rows)` → dict:
+     ```
+     {"near_52w_high": close >= hi*0.95, "near_52w_low": close <= lo*1.05,   # hi/lo = 최근 252봉 고가/저가
+      "rsi": 41.2, "rsi_overbought": rsi >= 70, "rsi_oversold": rsi <= 30,
+      "vol_ratio": 2.31, "vol_surge": vol_ratio >= 2.0,                     # 오늘 거래량 ÷ 직전 20봉 평균(오늘 제외)
+      "ma200": 5123.4, "above_ma200": close > ma200,
+      "ma200_event": "cross_up" | "cross_down" | "above" | "below",          # 전일 종가·전일 MA 대비 오늘 넘었/깨졌
+      "close": ..., "prev_close": ..., "chg_1d_pct": ..., "pct_from_52w_high": ..., "pct_from_52w_low": ...}
+     ```
+     거래량이 0 이거나 20봉 평균이 0 이면 `vol_ratio=None`, `vol_surge=False`(오탐 금지).
+   · `score(sig)` → 0~4 정수. 차원 1개당 1점: ① 52주 근접(고가·신저가 중 하나) ② RSI(과열·과매도) ③ 거래량 2배 ④ 200일선(위/아래 + 당일 돌파·이탈).
+   · 후보 = `score >= min_score`(기본 3). 정렬: 점수 내림차순 → `abs(chg_1d_pct)` 내림차순 → 티커.
+ 3-5. 첫 3초 훅 초안 `make_hook(cand)` — `숫자로 읽는 세상` 규격을 코드로 강제한다:
+   - **60자 이하**(`direct_run.LIM_CARD`), **숫자+단위 1개 이상**, **물음표 또는 왜/까요/인가**, **영문 티커·영문 낱말 금지**(한국어 이름만), 종목명은 `name_ko` 의 앞부분(예: "미국 반도체").
+   - 템플릿 우선순위(값은 반올림해 문장과 `fact_draft` 가 **같은 표기**를 쓰게 한다):
+     ① 신고가 근접 + RSI 과열 → `"미국 반도체 52주 신고가 1.8% 앞… 지금이 과열일까요?"`
+     ② 신저가 근접 + RSI 과매도 → `"중국 인터넷 52주 최저가 2.4% 앞… 바닥일까요?"`
+     ③ 거래량 2배 + 200일선 돌파 → `"거래량 2.3배 터진 미국 금융, 지금이 시작일까요?"`
+     ④ 200일선 이탈 → `"미국 에너지 200일선 아래로… 하루 2.1% 빠졌습니다. 왜일까요?"`
+     ⑤ 그 외 → `"미국 산업재 신호 3개 겹침… 무슨 일일까요?"`
+   - `hook_alt` 한 줄 더(다른 템플릿, 같은 규칙). 두 문장 모두 `video_precheck.check_hook(hook_texts=[문장])["ok"] is True` 여야 한다(질문·숫자 규칙 재사용, 새 정규식 만들지 말 것).
+   - `fact_draft`: `[{"text": "<name_ko> 종가 245.30달러, 52주 최고가 대비 1.8% (2026-12-10 종가, 거래량 2.3배)", "source": "Yahoo Finance", "as_of": "2026-12-10"}]` — **훅에 쓴 모든 숫자가 이 text 안에 같은 표기로 들어가야 한다**(숫자 잠금 `fact_whitelist_check` 를 그대로 통과시키기 위한 조건). 국내 티커(`.KS`)는 단위 `원`, 미국은 `달러`.
+ 3-6. 출력 `work\market_signals_latest.json` (`--out` 으로 변경 가능). 스키마:
+   ```
+   {"schema": "market_signals_v1", "generated_at": "...", "source": "Yahoo Finance (yfinance)",
+    "as_of_max": "2026-12-10", "min_score": 3, "scanned": 15, "cache": "used|fresh",
+    "universe": [{"ticker","name_ko","group"}],
+    "errors": [{"ticker","reason"}],
+    "candidates": [{"ticker","name_ko","score","signals":{...위 dict...},"as_of","stale":false,
+                    "hook","hook_alt","fact_draft":[{...}]}]}
+   ```
+   콘솔 요약(한 화면): 스캔 수·후보 수·상위 5줄(`티커 점수 훅`)·`저장: <경로>`.
+ 3-7. CLI
+   - `--selftest` : **오프라인 합성 데이터만**. ① RSI 경계(과열·과매도·중립) ② 52주 근접·신저가 ③ 거래량 2배(오늘 제외 평균) ④ 200일선 돌파/이탈 ⑤ 점수 합산·정렬 ⑥ 훅 60자·숫자·물음표·영문 없음 + `check_hook` 통과 ⑦ 훅 숫자 ⊆ `fact_draft`(임시 facts 파일로 `fact_whitelist_check` ok) ⑧ 데이터 부족·stale 제외 ⑨ 캐시 없이 `--offline` 이면 `errors` 로만 끝나고 예외 없음. 마지막 줄 `SELFTEST 통과`(실패 시 `SELFTEST 실패 n건` + 종료 1).
+   - `--dry-run` : 네트워크·파일 쓰기 없이 **합성 데이터로 전체 파이프라인**(계산→점수→훅→요약)만 돌려 콘솔에 찍고 종료 0. (`--dry-run` 은 "실조회 없이 배선 확인"용이다.)
+   - `--offline` : 캐시만 사용. `--tickers A,B` 로 유니버스 대체. `--min-score N`. `--out PATH`. `--quiet`.
+   - 실제 조회 실행은 `--dry-run` 없이. yfinance import 실패 → `"[의존성] yfinance 가 없습니다: pip install yfinance"` + **종료 3**. 네트워크/전부 실패로 후보 계산 불가 → `errors` 출력 + 종료 3. 정상인데 후보 0개는 **종료 0**(정상 결과다).
+ 3-8. `studio\requirements.txt` 에 `yfinance>=0.2.54          # #201: 0원 섹터·지표 스캐너(무료 Yahoo 일봉). 없어도 --selftest/--dry-run 은 동작` 한 줄 추가(루트 `requirements.txt` 새로 만들지 말 것).
+ 3-9. `docs\market-signals.md` 신규(20~30줄): 목적·유니버스 표·4대 지표 정의·점수 규칙·실행 예(`--selftest`·`--dry-run`·실조회)·출력 스키마·다음 단계(이 JSON 을 아침 08:30 주문서 훅으로 옮기는 일은 아직 자동 연결 아님).
+
+■ 4. [C] 휴면 `stats_longform\shorts_render.py` 정리 (지우지 않는다)
+ 4-1. 상단에 DEPRECATED 배너 — docstring 첫 줄 다음에 명확히:
+   ```
+   DEPRECATED (#201): 이 파일의 렌더 본체(short.mp4 생산)는 폐기됐다. longform_render 가 API 를 바꾸면서
+   SR·VOICE·_tts_one·fmt_srt·probe·stage_bg·has_nvenc·time_chunks 8개가 사라져 이 경로는 실행되지 않는다.
+   대체: stats_longform\shorts_issue_json.py (이슈 쇼츠) · 새 통계 쇼츠는 shorts_02.py 기반.
+   남기는 이유: shorts_02.py·테스트 2개가 카드 레이어(SW/SH/CTA_Y/SUB_*, cta_layer, cta_size_for, teaser_layer,
+   teaser_for, validate, plan, Frames, rich_segments, top_layer, vlayer, reframe_layer)를 공유한다.
+   ```
+   그리고 모듈 변수 `__deprecated__ = True`, `DEPRECATED_REASON = "longform_render API v1 제거(8개): SR, VOICE, _tts_one, fmt_srt, probe, stage_bg, has_nvenc, time_chunks"`.
+ 4-2. 실행 자체를 막는다 — `main()` 831행 첫 줄에서 `print("[DEPRECATED] shorts_render 는 실행 불가 경로입니다 — stats_longform.shorts_issue_json / shorts_02 를 쓰세요. (" + DEPRECATED_REASON + ")")` 후 `raise SystemExit(2)`. `render()`·`prepare()` 같은 내부 함수는 지우지 않는다(테스트가 `plan`/`Frames` 를 쓴다).
+ 4-3. 없는 `lr.*` 참조 8개는 **명확한 실패**로 바꾼다 — 조용한 AttributeError·부분 렌더(TTS 수십 회 뒤 죽는 일) 금지:
+   - 모듈 상단에 작은 헬퍼 `def _legacy(name):` → `v = getattr(lr, name, None)`; 없으면 `raise RuntimeError(f"[DEPRECATED] longform_render.{name} 없음 — shorts_issue_json/shorts_02 로 이전 (#201)")`. 있으면 돌려준다.
+   - 500·605·612·620·629·630·661·715·721·722·762·783행의 `lr.X` 를 `_legacy("X")` 로 바꾼다. **`getattr(lr, ...)` 를 먼저 보는 성질 덕분에** `tests\test_issue_anchor_teaser.py` 81행의 `monkeypatch.setattr(sr.lr, "time_chunks", ...)` 는 그대로 동작해야 한다(그 테스트가 초록이어야 한다).
+   - (선택·여유 있으면) `time_chunks` 만 로컬 폴백(비례 배분)을 넣어 `python -m stats_longform.selftest` 9번 항목이 통과하게 해도 된다. **단 기존 pytest 실패 이름 집합은 절대 늘리지 않는다.**
+ 4-4. `docs\deprecated-shorts-render.md` 신규(15~20줄): 왜 남기는지, 무엇이 대체인지, import 해도 되는 것/안 되는 것, pytest 와의 관계.
+ 4-5. `docs\CLAUDE_HISTORY.md` 에 `## #201 내레이션 무음 검사·시장 신호 스캐너·shorts_render 정리` 항목(① 요약 ② 근거 커밋 ③ 유효/남은 일) 기존 형식대로.
+
+■ 5. 하지 말 것
+ - TTS·STT·실제 영상 렌더·업로드·GPU·ComfyUI·Ollama 호출 금지. 웹 검색 금지. ffmpeg 는 §7-5 의 합성 클립 1회만.
+ - `shorts_render.py` 를 삭제·이동하지 않는다. `shorts_02.py`·`shorts_issue_json.py` 의 시각 요소(자막·카드·CTA·예고)를 바꾸지 않는다.
+ - `voice_precheck.py`·`voice_metrics.py`·`quality_gate.py` 의 판정 기준(CER 0.18 등)을 바꾸지 않는다.
+ - 기존 테스트를 약화·삭제하지 않는다(추가만). `check_sound` 의 기존 인자 의미·반환 키를 바꾸지 않는다(뒤에 키를 **추가**만).
+ - 기본 실행(`--strict_kpi` 없음)에서 렌더·컷 잠금·종료 코드가 지금과 같아야 한다. ⑤ 는 advisory 그대로.
+ - `queue\` 상태·`18_watch_drive.bat`·`shorts_worker_hidden.vbs`·`worker_loop.bat`·`install_worker_task.ps1`·`install_watchdog_task.ps1`·`scripts\worker_watchdog.py` 수정 금지. force push 금지.
+ - `work\`·`kits\`·`assets\`·`output\` 내용 수정 금지(내가 만드는 `work\201_*` 만 예외). 비밀값 출력 금지.
+ - 유료 API·유료 모델 사용 금지(스캐너는 yfinance 무료만). 스캐너가 주문서를 자동 생성·발행하지 않는다(초안 JSON 까지만).
+
+■ 6. 테스트 (전부 오프라인·가짜 `run`·tmp_path)
+ 6-1. 신규 `tests\test_sound_narration.py`
+   `test_sound_narration_flags_tts_gap_masked_by_bgm` (최종 트랙 무음 없음 + narration 12.0~12.9s → `ok is False`, `narration["silences"]` 1건, ⑤ X)
+   `test_sound_narration_ignores_cta_tail` (narration 무음이 `narration_end` 뒤 → `ok is True`)
+   `test_sound_narration_missing_file_is_skipped` (경로 없음 → `narration["skipped"] is True`, `ok is True`, 기존 키 유지)
+   `test_sound_without_narration_unchanged` (`narration=None` 결과가 기존과 동일 딕셔너리 키 집합 + ok 값)
+   `test_issue_precheck_passes_narration_kw` (`work` 에 더미 `narration.wav` 만들고 `vpc.precheck_video` 를 monkeypatch 해 `sound_kw` 에 `narration`·`narration_end` 가 들어오는지 확인)
+ 6-2. 신규 `tests\test_market_signal_scanner.py`
+   `test_rsi14_wilder_bounds` / `test_rsi14_needs_warmup`
+   `test_signals_near_52w_high_and_low` / `test_signals_volume_excludes_today`
+   `test_signals_ma200_cross_up_and_down` / `test_signals_insufficient_rows`
+   `test_score_counts_capped_at_four` / `test_candidates_sorted_and_filtered`
+   `test_hook_korean_number_question_under_60` / `test_hook_passes_video_precheck_check_hook` / `test_hook_numbers_are_in_fact_draft` (임시 facts 파일 + `fact_whitelist_check`)
+   `test_offline_without_cache_returns_errors` / `test_selftest_passes` / `test_dry_run_writes_nothing(tmp_path, monkeypatch)`
+ 6-3. 기존 초록 유지: `tests\test_issue_video_precheck.py`·`test_video_precheck.py`·`test_video_kpi.py`·`test_cta_fit.py`·`test_issue_anchor_teaser.py`·`test_issue_short_json.py`.
+
+■ 7. 검증 (전부 실제로 돌리고 출력 요약을 결과 로그에 붙인다)
+ 7-1. `... -m pytest tests/test_sound_narration.py tests/test_market_signal_scanner.py -q`
+ 7-2. `... -m pytest tests/test_video_precheck.py tests/test_video_kpi.py tests/test_issue_video_precheck.py tests/test_cta_fit.py tests/test_issue_anchor_teaser.py tests/test_issue_short_json.py -q` → 기존 초록 유지
+ 7-3. `... -m pytest tests -q > work\201_pytest_after.txt 2>&1` → before/after **실패 이름 집합** 비교, 신규 실패 0
+ 7-4. `... -m studio.tools.market_signal_scanner --selftest` → `SELFTEST 통과`. `... --dry-run` → 요약 5줄 + `work\market_signals_latest.json` 이 **안 생겼는지** 확인.
+ 7-5. 실제 ffmpeg 1회(0원·합성): 1080x1920 3초 클립 2개를 `work\201_smoke\` 에 만든다 — (a) 중간 1초 무음 + BGM처럼 -20dB 톤을 섞은 mp4(무음이 묻힘) + (b) 같은 구간이 살아 있는 `narration.wav`. `python -c` 로 `check_sound(a, narration=b, narration_end=2.5)` 를 돌려 **기존 방식(최종만)은 통과, 내레이션을 넣으면 ⑤ X** 가 되는지 확인하고 출력을 로그에 붙인다. ffmpeg 가 없으면 건너뛰고 이유를 적는다.
+ 7-6. `... -m stats_longform.shorts_issue_json --order <임시 주문> --out-root work\201_dry --dry-run` → `품질 KPI: 예정(...)` 줄 확인(주문 오류 2 가 나면 §2-4 미완).
+ 7-7. `python stats_longform/shorts_render.py --ep stats_01_wealth_gap` → `[DEPRECATED] ...` 한 줄 + 종료 코드 2(렌더 시도 없음). `python -m stats_longform.selftest` 는 돌리지 않거나, 돌렸으면 before/after 결과를 그대로 적는다(깨져도 §4-3 선택 항목이므로 감점 아님 — 단 새로 깨뜨린 것이면 고친다).
+ 7-8. `git diff --stat` 으로 `queue\`·`work\`·`assets\` 변경이 없는지 확인.
+
+■ 8. 커밋·푸시·결과 로그
+ 8-1. 커밋 3~4개 권장:
+   `feat(shorts): 이슈 쇼츠 내레이션 무음 검사 — BGM 믹스 전 narration.wav ⑤ 보완 (#201 A)`
+   `feat(stats): 0원 섹터·지표 스캐너 market_signal_scanner + 훅 초안 (#201 B)`
+   `chore(stats): 휴면 shorts_render DEPRECATED 격리·문서화 (#201 C)` · `docs(history): #201 항목`
+ 8-2. `git push origin main`(force 금지) → `git log -6 --oneline` 해시를 결과 로그에 적는다.
+ 8-3. 결과 로그: ① 커밋 SHA ② 신규·변경 파일 목록 ③ pytest before/after(통과·실패 수 + **실패 이름 집합 차이**) ④ selftest·dry-run·smoke 출력 ⑤ 지표 임계값 표(52주 5%·RSI 30/70·거래량 2.0배·MA200)와 훅 규칙(60자·숫자·물음표) ⑥ 스캐너 실조회를 했으면 유니버스 15개 중 성공/실패 수와 후보 수(안 했으면 "안 함") ⑦ 못 한 것 ⑧ 남은 위험 ⑨ 다음 단계 1줄.
+   · 남은 위험 후보: 내레이션 wav 가 없으면 ⑤ 는 여전히 BGM 뒤 트랙만 본다 / 52주·RSI 는 일봉 종가 기준이라 장중 급변 미반영 / yfinance 는 비공식이라 간헐 429(캐시로 완화) / 훅 숫자는 반올림 표기가 바뀌면 숫자 잠금에서 걸린다.
+ 8-4. 결과 로그는 `queue\done\` 규약대로 워커가 처리하고 완료 커밋을 origin/main 에 푸시한다.
+
+■ 9. 완료 기준 (이게 다 참이어야 끝)
+ - 이슈 쇼츠 렌더 뒤 ⑤ 가 **최종 mp4 + narration.wav** 두 트랙을 재고, BGM 에 묻힌 0.5초 이상 TTS 공백이 ⑤ X 로 잡힌다. narration 이 없으면 지금과 똑같이 동작한다(실패-오픈).
+ - `studio\tools\market_signal_scanner.py` 가 `--selftest`(오프라인)·`--dry-run`(네트워크·파일 없음)으로 완주하고, 실조회 경로가 `work\market_signals_latest.json`(schema `market_signals_v1`)을 남기며 후보마다 4대 지표·점수·60자 훅 초안·fact 초안을 담는다. 네트워크 없이도 pytest 가 전부 초록.
+ - `stats_longform\shorts_render.py` 는 삭제되지 않고 DEPRECATED 배너·`__deprecated__`·`main()` 즉시 종료(2)·8개 참조의 명확한 실패로 격리되며, `test_cta_fit`/`test_issue_anchor_teaser` 가 계속 초록이다. 문서 2개가 남는다.
+ - 전체 pytest 신규 실패 0(기존 실패 이름 집합 유지), 커밋이 origin/main 에 올라가 있다.
