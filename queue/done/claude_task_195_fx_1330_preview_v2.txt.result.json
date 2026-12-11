@@ -1,0 +1,20 @@
+{
+  "rc": 0,
+  "seconds": 388,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261211-121755_claude_task_195_fx_1330_preview_v2_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "issue_20261211_fx_1330_preview_v2.srt",
+    "issue_20261211_fx_1330_preview_v2_final.mp4",
+    "issue_20261211_fx_1330_preview_v2_final.script.txt",
+    "issue_20261211_fx_1330_preview_v2_final_script.json",
+    "issue_20261211_fx_1330_preview_v2_meta.txt",
+    "issue_20261211_fx_1330_preview_v2_order.json",
+    "issue_20261211_fx_1330_preview_v2_upload_report.json",
+    "issue_20261211_fx_1330_preview_v2_voice_precheck_report.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-11 12:24:24"
+}
