@@ -25,6 +25,11 @@ with tempfile.TemporaryDirectory() as td:
     (t / "c.jpg").write_bytes(b"x")
     dup = {"body": chr(10).join(["글", "![](c.jpg)"]), "images": ["c.jpg"], "base_dir": str(t)}
     check([k for k, _ in nb.build_blocks(dup)] == ["text", "image"], "본문에 넣은 이미지는 끝에 다시 안 붙음")
+    (t / "a.png").write_bytes(b"x")
+    d2 = {"body": chr(10).join(["글", "![](a.png)", "끝"]), "images": ["a.png", "c.jpg"], "base_dir": str(t)}
+    imgs = [v for k, v in nb.build_blocks(d2) if k == "image"]
+    check(sum(Path(v).name == "a.png" for v in imgs) == 1, "머리말 images 와 본문 ![]() 가 같은 a.png → 정확히 1번")
+    check(sum(Path(v).name == "c.jpg" for v in imgs) == 1, "안 쓴 이미지(c.jpg)는 끝에 1번만 붙음")
 
 with tempfile.TemporaryDirectory() as td:
     t = Path(td)
