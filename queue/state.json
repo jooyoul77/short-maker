@@ -478,29 +478,34 @@
     "qk_b52fb86460a46f08": {
       "name": "claude_task_205_seoyeon_tone_analysis.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:12528:2026-12-11T12:04:36",
-        "pid": 12528,
-        "acquired_at": "2026-12-11 23:24:15",
-        "expires_at": "2026-12-11 23:34:15",
-        "renewed_at": "2026-12-11 23:24:15"
-      },
+      "lease": null,
       "created_at": "2026-12-11 23:24:13",
-      "updated_at": "2026-12-11 23:24:15",
+      "updated_at": "2026-12-11 23:30:07",
       "pending_since": "2026-12-11 23:24:13",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 348,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261211-232418_claude_task_205_seoyeon_tone_analysis_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-11 23:30:07"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-11 23:02:43"
+    "last_success_at": "2026-12-11 23:30:07"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
