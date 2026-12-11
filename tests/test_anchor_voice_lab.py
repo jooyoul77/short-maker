@@ -13,7 +13,7 @@ REF3 = ["ref_anchor", "ref_anchor_calm", "ref_anchor_crisp"]
 def test_seven_presets_and_default_matches_pipeline():
     from stats_longform.common import ECON_TTS_SPEED
     from stats_longform.longform_render import VOICE_INSTRUCT
-    assert list(lab.PRESETS) == ["anchor_default", "anchor_news_calm", "anchor_news_firm", "anchor_explain"] + REF3
+    assert list(lab.PRESETS) == ["anchor_default", "anchor_news_calm", "anchor_news_firm", "anchor_explain"] + REF3 + ["seoyeon_style"]
     d = lab.PRESETS["anchor_default"]
     assert (d["instruct"], d["rate"], d["gap"], d["lead"], d["tail"]) == (VOICE_INSTRUCT, ECON_TTS_SPEED, 0.28, 0.2, 0.4)
     assert ECON_TTS_SPEED == 1.17
@@ -115,7 +115,7 @@ def test_news_samples_names_two_lines(tmp_path, monkeypatch):
 def test_dry_run_report_has_no_wav(tmp_path, monkeypatch):
     monkeypatch.setattr(lab, "_synth", lambda *a: (_ for _ in ()).throw(AssertionError("합성 금지")))
     rep = lab.run("all", tmp_path, dry_run=True)
-    assert len(rep["presets"]) == 7 and all(p["ok"] and p["expected_sec"] > 5 for p in rep["presets"].values())
+    assert len(rep["presets"]) == 8 and all(p["ok"] and p["expected_sec"] > 5 for p in rep["presets"].values())
     assert not list(tmp_path.rglob("*.wav")) and all("wav" not in p for p in rep["presets"].values())
 
 
@@ -131,6 +131,20 @@ def test_cosyvoice_missing_does_not_fail(tmp_path, monkeypatch):
 def test_publish_samples_without_drive(monkeypatch, tmp_path):
     monkeypatch.setattr(lab, "_publish_samples", lambda files: {"ok": False, "error": "드라이브 없음"})
     assert lab.news_samples(work=tmp_path, upload=True)["drive"]["ok"] is False
+
+
+def test_seoyeon_preset_from_json(tmp_path):
+    src = tmp_path / "tone.json"
+    src.write_text(json.dumps({"pause": {"sentence_end_mean_ms": 750}, "rate": {"syllables_per_min_est": 278.8},
+                               "f0_hz": {"median": 216.2}, "sentence_end": {"f0_drop_hz_median": 30.3}}),
+                   encoding="utf-8")
+    p = lab.seoyeon_presets(lab.load_seoyeon_tone(src))["seoyeon_style"]
+    assert p["gap"] == 0.34 and abs(p["rate"] - 1.17) < 0.005 and "750" in p["label"]
+
+
+def test_seoyeon_preset_fallback(tmp_path):
+    p = lab.seoyeon_presets(lab.load_seoyeon_tone(tmp_path / "none.json"))["seoyeon_style"]
+    assert p["gap"] == 0.30 and abs(p["rate"] - 1.08) < 0.005 and "기본값" in p["label"]
 
 
 def test_selftest_passes():

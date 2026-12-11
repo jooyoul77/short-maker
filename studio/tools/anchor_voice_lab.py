@@ -3,6 +3,7 @@
   python -m studio.tools.anchor_voice_lab [--presets all|이름,이름] [--work 폴더] [--run|--dry-run|--selftest]
   python -m studio.tools.anchor_voice_lab --analyze-audio [URL]     # 참고 클립 톤 수치만 → docs/reviews/anchor_ref_tone.json
   python -m studio.tools.anchor_voice_lab --news-samples [--upload] # 2문장 10초 샘플 3종
+  python -m studio.tools.anchor_voice_lab --analyze-file WAV        # #205 로컬 파일 톤 수치 → docs/reviews/seoyeon_ref_tone.json
 
 비교용이다. 운영 파이프라인의 instruct·속도는 바꾸지 않는다. 참고 오디오는 분석 후 바로 지운다(음성 복제 없음).
 """
@@ -117,8 +118,51 @@ def ref_presets(tone: dict | None = None) -> dict:
                              "gap": max(0.18, round(gap - 0.03, 2)), "rate": 1.05, "lead": 0.2, "tail": 0.4},
     }
 
+# ---- #205 서연 톤: 수치만 쓴다. 서연 모델(CC BY-NC)·오디오는 쓰지도 남기지도 않는다.
+SEOYEON_TONE_PATH = ROOT / "docs" / "reviews" / "seoyeon_ref_tone.json"
+SEOYEON_REF_URL = "https://kyudan1.github.io/Korean-Qwen3-TTS/audio/voices/seoyeon.wav"
+SEOYEON_REF_TEXT = "경제 소식입니다. 오늘 오전 국내 주요 지수는 안정적인 흐름으로 거래를 시작했습니다."
+SEOYEON_FALLBACK = {"pause_ms": 300.0, "syllables_per_min": 300.0, "f0_median_hz": 200.0, "end_f0_drop_hz": 12.0}
+SEOYEON_GAP_MIN, SEOYEON_GAP_MAX, SEOYEON_TARGET_SYL = 0.20, 0.34, 325.0
 
-PRESETS = {**PRESETS, **ref_presets()}     # 기준선 4종 뒤에 ref 3종(순서 보존)
+
+def load_seoyeon_tone(path=None) -> dict:
+    """서연 샘플 실측 수치(없거나 깨지면 기본값)."""
+    try:
+        d = json.loads(Path(path or SEOYEON_TONE_PATH).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        d = {}
+    if not isinstance(d, dict):
+        d = {}
+    keys = {"pause_ms": ("pause", "sentence_end_mean_ms"), "syllables_per_min": ("rate", "syllables_per_min_est"),
+            "f0_median_hz": ("f0_hz", "median"), "end_f0_drop_hz": ("sentence_end", "f0_drop_hz_median")}
+    t = {k: _num((d.get(a) or {}).get(b), SEOYEON_FALLBACK[k]) for k, (a, b) in keys.items()}
+    t["source"] = "seoyeon_ref_tone.json" if d else "fallback"
+    return t
+
+
+def seoyeon_presets(tone: dict | None = None) -> dict:
+    """#205: seoyeon_style 1종. pitch_hz 는 기록용이며 합성에 적용되지 않는다(톤은 instruct 로만 전달)."""
+    t = tone or load_seoyeon_tone()
+    src = str(t.get("source", "fallback"))
+    raw_gap = t["pause_ms"] / 1000.0
+    gap = round(min(SEOYEON_GAP_MAX, max(SEOYEON_GAP_MIN, raw_gap)), 2)
+    rate = round(min(1.20, max(1.00, SEOYEON_TARGET_SYL / t["syllables_per_min"])), 2)
+    if src == "fallback":
+        label = "서연 톤 기본값(분석 전)"
+    else:
+        label = (f"서연 톤 실측(중앙 {t['f0_median_hz']:.0f}Hz·쉼 {t['pause_ms']:.0f}ms"
+                 f"·{t['syllables_per_min']:.0f}음절/분)")
+        if raw_gap > SEOYEON_GAP_MAX:
+            label += f" · 쉼 상한 {SEOYEON_GAP_MAX}초 적용"
+    end = "문장 끝을 단정하게 내리고" if t["end_f0_drop_hz"] >= 8 else "문장 끝을 가볍게 두고"
+    return {"seoyeon_style": {"label": label, "from": src,
+                              "instruct": f"경제 뉴스 여성 앵커처럼 낮고 안정된 톤으로, {end}, 숫자는 또박또박 천천히",
+                              "gap": gap, "rate": rate, "lead": 0.2, "tail": 0.4,
+                              "pitch_hz": t["f0_median_hz"]}}
+
+
+PRESETS = {**PRESETS, **ref_presets(), **seoyeon_presets()}     # 기준선 4종 → ref 3종 → 서연(순서 보존)
 
 
 # ---------------------------------------------------------------- #204 참고 오디오 분석
@@ -234,6 +278,11 @@ def measure_ref_style(wav) -> dict:
         sent, rule = sorted(pauses, key=dur, reverse=True)[:5], "top5 longest"
     peaks = _syllable_peaks(rms, hop_sec)
     hz, db = _end_drops(f0, rms, [p[0] for p in sent], hop_sec)
+    dbfs = 20 * np.log10(np.maximum(rms.astype(np.float64), 1e-8))
+    quiet = dbfs[dbfs < SILENCE_DB]
+    quiet_db = float(np.median(quiet)) if quiet.size else None
+    p90 = float(np.percentile(dbfs, 90))
+    peak = float(np.abs(x).max()) if x.size else 0.0
     return {
         "seconds": round(total, 2),
         "f0_hz": {"median": round(float(np.median(v)), 1) if v.size else None,
@@ -249,7 +298,38 @@ def measure_ref_style(wav) -> dict:
                   "all_pause_mean_ms": round(float(np.mean([dur(p) * 1000 for p in pauses])), 1) if pauses else None},
         "sentence_end": {"f0_drop_hz_median": round(float(np.median(hz)), 1) if hz else None,
                          "rms_drop_db_median": round(float(np.median(db)), 1) if db else None},
+        "noise": {"quiet_dbfs": round(quiet_db, 1) if quiet_db is not None else None,
+                  "speech_p90_dbfs": round(p90, 1),
+                  "snr_db_est": round(p90 - quiet_db, 1) if quiet_db is not None else None,
+                  "peak_dbfs": round(20 * math.log10(peak), 2) if peak > 0 else None,
+                  "clipped": int(np.count_nonzero(np.abs(x) >= 0.999))},
     }
+
+
+def measure_number_gap(wav, text: str) -> dict:
+    """숫자 토큰 직전 쉼. STT 정렬이 없어 글자 위치 비율로 시각을 추정한다. 숫자가 없으면 측정 불가."""
+    text = str(text or "")
+    found = [m.start() for m in re.finditer(r"\d[\d,.]*", text)]
+    if not found:
+        return {"measurable": False, "reason": "샘플 문장에 숫자 없음"}
+    _, rms = _f0_rms(_read_16k(wav))
+    segs, pauses = _segments(rms, F0_HOP_SEC)
+    total = sum(e - s + 1 for s, e in segs)
+    if not total:
+        return {"measurable": False, "reason": "발화 구간 없음"}
+    chars = len(re.sub(r"\s", "", text))
+    values = []
+    for pos in found:
+        target = total * len(re.sub(r"\s", "", text[:pos])) / chars    # 발화 프레임 기준 위치
+        spoken, near = 0, []
+        for j, (s, e) in enumerate(segs[:-1]):
+            spoken += e - s + 1
+            near.append((abs(spoken - target), j))
+        dist, j = min(near) if near else (None, None)
+        hit = dist is not None and dist * F0_HOP_SEC <= 0.5
+        values.append(round((pauses[j][1] - pauses[j][0]) * F0_HOP_SEC * 1000, 1) if hit else 0.0)
+    return {"measurable": True, "n": len(values), "mean_ms": round(float(np.mean(values)), 1),
+            "values_ms": values, "method": "글자 위치 비율 추정(±0.5초)"}
 
 
 def fetch_ref_audio(url: str = REF_URL, seconds: int = ANALYZE_SEC, offset: float = 0.0) -> tuple[Path, Path]:
@@ -310,6 +390,51 @@ def analyze(url: str = REF_URL, out_json=None, keep: bool = False, offset: float
            "presets": {k: {"gap": v["gap"], "rate": v["rate"]} for k, v in ref_presets(tone).items()}}
     p = Path(out_json or REF_TONE_PATH)
     p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
+    return rep
+
+
+def _probe_audio(path: Path) -> dict:
+    """원본 파일의 표본율·채널 수(ffprobe)."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries",
+                        "stream=sample_rate,channels", "-of", "json", str(path)],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    if r.returncode != 0:
+        raise RuntimeError(f"ffprobe 실패: {(r.stderr or '')[-300:]}")
+    st = json.loads(r.stdout)["streams"][0]
+    return {"sample_rate": int(st["sample_rate"]), "channels": int(st["channels"])}
+
+
+def analyze_file(src, out_json=None, keep: bool = False, text: str = SEOYEON_REF_TEXT) -> dict:
+    """#205: 로컬 오디오 → 수치 JSON. 변환본은 남기지 않는다(keep=True 는 디버그 전용). 원본 삭제는 호출자 몫."""
+    src = Path(src)
+    if not src.is_file():
+        raise FileNotFoundError(f"입력 파일 없음: {src}")
+    info = _probe_audio(src)
+    tmp = Path(tempfile.mkdtemp(prefix="seoyeon_ref_"))
+    wav = tmp / "ref_16k.wav"
+    try:
+        r = subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(src), "-vn", "-ac", "1",
+                            "-ar", str(ANALYZE_SR), "-sample_fmt", "s16", str(wav)],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
+        if r.returncode != 0 or not wav.is_file():
+            raise RuntimeError(f"ffmpeg 실패: {(r.stderr or '')[-300:]}")
+        st = measure_ref_style(wav)
+        number_gap = measure_number_gap(wav, text)
+    finally:
+        if not keep:
+            shutil.rmtree(tmp, ignore_errors=True)
+    rep = {"schema": "seoyeon_ref_tone_v1",
+           "source": {"url": SEOYEON_REF_URL, "file_name": src.name, "bytes": src.stat().st_size,
+                      "orig_sample_rate": info["sample_rate"], "orig_channels": info["channels"],
+                      "seconds": st["seconds"], "analyzed_at": datetime.now().isoformat(timespec="seconds"),
+                      "note": "수치만 저장한다. 참고 오디오·복제 음성은 저장하지 않는다."},
+           **st, "number_gap": number_gap}
+    p = Path(out_json or SEOYEON_TONE_PATH)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
+    preset = seoyeon_presets(load_seoyeon_tone(p))["seoyeon_style"]      # 저장한 수치로 계산(단일 출처)
+    rep["preset"] = {k: v for k, v in preset.items() if k != "from"}
     p.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
     return rep
 
@@ -546,7 +671,9 @@ def selftest() -> bool:
         ref = _synth_ref_wav(tmp / "ref.wav")
         st = measure_ref_style(ref)
         results = {
-            "프리셋 7개": len(PRESETS) == 7,
+            "프리셋 8개": len(PRESETS) == 8,
+            "서연 프리셋": "seoyeon_style" in PRESETS and 0.20 <= PRESETS["seoyeon_style"]["gap"] <= 0.34
+                          and 1.00 <= PRESETS["seoyeon_style"]["rate"] <= 1.20,
             "ref 프리셋 3종": all(n in PRESETS for n in SAMPLE_NAMES),
             "jobs 구조": jobs["speaker"] == "Sohee" and len(jobs["items"]) == len(SAMPLE_LINES),
             "쉼 측정": len(m["pauses"]) == 1 and abs(m["pause_sec"] - 0.5) < 0.03 and abs(m["seconds"] - 2.5) < 0.01,
@@ -593,6 +720,9 @@ def main(argv=None) -> int:
     ap.add_argument("--work", default=None)
     ap.add_argument("--analyze-audio", nargs="?", const=REF_URL, default=None,
                     help="참고 클립 앞 60초 톤 수치 분석 → docs/reviews/anchor_ref_tone.json")
+    ap.add_argument("--analyze-file", default=None,
+                    help="로컬 오디오 톤 수치 분석 → docs/reviews/seoyeon_ref_tone.json (네트워크 없음)")
+    ap.add_argument("--out-json", default=None, help="--analyze-file 저장 경로")
     ap.add_argument("--news-samples", action="store_true", help="경제 뉴스 2문장 10초 샘플 3종 합성")
     ap.add_argument("--upload", action="store_true", help="--news-samples 결과를 드라이브로 복사")
     ap.add_argument("--from-sec", type=float, default=0.0, help="분석 시작 위치(초). 앞부분이 인트로면 30 처럼")
@@ -613,6 +743,16 @@ def main(argv=None) -> int:
         print(json.dumps({k: rep[k] for k in ("seconds", "f0_hz", "rate", "pause", "sentence_end")},
                          ensure_ascii=False, indent=1))
         print(f"저장: {REF_TONE_PATH}")
+        return 0
+    if a.analyze_file:
+        try:
+            rep = analyze_file(a.analyze_file, a.out_json, keep=a.keep_audio)
+        except Exception as e:  # noqa: BLE001 — 실패하면 JSON 을 만들지 않는다
+            print(f"[오류] {str(e)[:300]}")
+            return 3
+        print(json.dumps({k: rep[k] for k in ("f0_hz", "rate", "pause", "sentence_end", "noise", "number_gap")},
+                         ensure_ascii=False, indent=1))
+        print(f"저장: {a.out_json or SEOYEON_TONE_PATH}")
         return 0
     if a.news_samples:
         rep = news_samples(upload=a.upload)
