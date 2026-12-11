@@ -1,0 +1,106 @@
+{
+  "schema": "voice_design_config_v1",
+  "generated_at": "2026-12-11 23:46",
+  "model": {
+    "id": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "params": "1.7B",
+    "license": "apache-2.0",
+    "commercial_use": "가능(Apache-2.0)",
+    "sample_rate": 24000,
+    "dir": "D:\\shorts-maker\\models_audio\\Qwen__Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "weights_gb": 4.21,
+    "run": "RTX 4070 12GB · bfloat16 · sdpa"
+  },
+  "prompt": {
+    "instruct_en": "A Korean woman in her late 20s, news anchor, mid-low timbre, calm and trustworthy, clear pronunciation, moderate natural pace, not sleepy, not breathy, no drawn-out vowels, no long pauses",
+    "instruct_ko_note": "20대 후반 한국 여성, 뉴스 앵커, 중저음, 차분하고 신뢰감, 또렷한 발음, 자연스러운 중간 속도",
+    "forbidden": "실존 인물·서연 이름 금지(#205 서연 모델 CC BY-NC)"
+  },
+  "test_line": "경제 소식입니다. 오전 국내 주요 지수는 안정적인 흐름으로 거래를 시작했습니다.",
+  "sampling": {
+    "do_sample": true,
+    "temperature": 0.9,
+    "top_k": 50,
+    "top_p": 1.0,
+    "repetition_penalty": 1.05
+  },
+  "candidates": [
+    {
+      "name": "candidate_1_seed101",
+      "seed": 101,
+      "wav": "candidate_1_seed101.wav",
+      "mp3": "candidate_1_seed101.mp3",
+      "seconds": 7.44,
+      "peak_dbfs": -1.6,
+      "lufs": -19.6,
+      "sha256": "58d8c8bdc60fa486",
+      "pace": {
+        "syllables_per_min": 282.0,
+        "seconds": 7.44,
+        "pause_sec": 1.792,
+        "pause_count": 5,
+        "silence_ratio": 0.241
+      }
+    },
+    {
+      "name": "candidate_2_seed202",
+      "seed": 202,
+      "wav": "candidate_2_seed202.wav",
+      "mp3": "candidate_2_seed202.mp3",
+      "seconds": 6.32,
+      "peak_dbfs": -11.51,
+      "lufs": -27.9,
+      "sha256": "8ee409f2c8bdbd2b",
+      "pace": {
+        "syllables_per_min": 332.4,
+        "seconds": 6.32,
+        "pause_sec": 0.968,
+        "pause_count": 3,
+        "silence_ratio": 0.153
+      }
+    },
+    {
+      "name": "candidate_3_seed303",
+      "seed": 303,
+      "wav": "candidate_3_seed303.wav",
+      "mp3": "candidate_3_seed303.mp3",
+      "seconds": 8.72,
+      "peak_dbfs": -6.51,
+      "lufs": -23.1,
+      "sha256": "a4968bceb07719e4",
+      "pace": {
+        "syllables_per_min": 240.6,
+        "seconds": 8.72,
+        "pause_sec": 2.856,
+        "pause_count": 3,
+        "silence_ratio": 0.328
+      }
+    }
+  ],
+  "seed_check": {
+    "seed": 101,
+    "a": "D:\\shorts-maker\\work\\voice_design_lab\\candidates\\candidate_1_seed101.wav",
+    "b": "D:\\shorts-maker\\work\\voice_design_lab\\candidates\\seed101_repeat.wav",
+    "max_abs_diff": 0.0,
+    "reproducible": true
+  },
+  "seoyeon_tone": {
+    "source": "docs\\reviews\\seoyeon_ref_tone.json",
+    "measured": {
+      "sentence_end_pause_ms": 790.0,
+      "syllables_per_min": 280.3,
+      "f0_median_hz": 222.2
+    },
+    "applied": {
+      "gap_sec": 0.34,
+      "rate": 1.16,
+      "pitch_hz": 222.2,
+      "preset": "seoyeon_style",
+      "where": "studio/tools/anchor_voice_lab.py PRESETS(비교용)"
+    },
+    "note": "서연 톤 수치는 #205 실측(문장 끝 쉼 790ms, 독립 재측정 750ms — 둘 다 표본 1개)을 lab 의 seoyeon_style 프리셋(gap 상한 0.34초·rate 1.16 = 우리 TTS 1.0≈280음절/분 전제·pitch 222.2Hz)에만 반영했다. VoiceDesign 합성 경로에는 피치 시프트·배속을 적용하지 않는다 — 속도·쉼은 instruct 문장(moderate natural pace, no long pauses, not sleepy)으로만 제어한다. 합성 뒤 잰 실제 음절/분·쉼은 candidates 항목의 pace 에 적는다."
+  },
+  "locked": false,
+  "locked_note": "주열님이 후보 3개를 듣고 1개를 고르기 전에는 잠그지 않는다(선택 뒤 그 seed 만 고정).",
+  "note": "프롬프트는 영어 한 문장만 instruct 로 넣는다. 한국어 설명은 기록용 병기다."
+}

@@ -222,3 +222,9 @@
 - ① 요약: 서연 7.36초 샘플 실측 중앙 222.2Hz·문장끝 쉼 790ms·F0 하강 31.8Hz·SNR 72dB, 속도는 봉우리 추정 280.3음절/분(과소)·대본 음절 기준 319.7음절/분 → `seoyeon_style` gap 0.34/rate 1.16(우리 TTS 1.0≈280 전제), Kyudan 서연 모델은 CC BY-NC 4.0 이라 수익 채널 사용 불가.
 - ② 근거: `30b4b53`·지시서 #205 (`docs/reviews/seoyeon_tone_report.md`).
 - ③ 유효: **lab 비교용, 운영 파이프라인 미적용 / 서연 모델은 비상업(NC)**. 성우 녹음(`voice_reference/`) 대기.
+
+## #206 VoiceDesign 후보 3종·정규화 3컷 STT 게이트 (2026-12-11)
+
+- ① 요약: seed 101/202/303, 프롬프트 `A Korean woman in her late 20s, news anchor, mid-low timbre, calm and trustworthy, clear pronunciation, moderate natural pace, not sleepy, not breathy, no drawn-out vowels, no long pauses`. 길이/LUFS/음절·분 = 7.44s/-19.6/282.0, 6.32s/-27.9/332.4, 8.72s/-23.1/240.6. seed 101 재현(`max_abs_diff` 0.0). 3컷×3후보 9/9 통과, 평균 CER 0.000/0.000/0.005. 단, 후보 3 cut1 은 "인상"이 "이상"으로 받아써졌는데 통과(CER 0.016). 규칙 체인은 `4.00~4.25%` → `사~사점 이오 퍼센트`(`~` 남음), `원·달러` 가운뎃점 남음.
+- ② 근거: `7d1a3e2`·`fc1ccc3`(STT PyAV 충돌 회피·mp3 복사·테스트 경로)·지시서 #206·`docs/reviews/voice_design_config.json`·`docs/reviews/voice_design_stt_report.md`.
+- ③ 유효: **lab 결과, 운영 파이프라인 미적용 / 후보 선택 전 잠금 없음(`locked:false`)** / 다음은 주열님 청취 선택.

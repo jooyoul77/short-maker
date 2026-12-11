@@ -1,0 +1,308 @@
+{
+  "schema": "voice_design_stt_v1",
+  "generated_at": "2026-12-11 23:51",
+  "stt_model": "large-v3",
+  "model": {
+    "id": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "license": "apache-2.0",
+    "dir": "D:\\shorts-maker\\models_audio\\Qwen__Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "weights": true,
+    "bytes": 4515695644,
+    "gb": 4.21,
+    "ok": true,
+    "downloaded": false
+  },
+  "prompt": "A Korean woman in her late 20s, news anchor, mid-low timbre, calm and trustworthy, clear pronunciation, moderate natural pace, not sleepy, not breathy, no drawn-out vowels, no long pauses",
+  "cuts": [
+    {
+      "id": "cut1",
+      "label": "금리 범위·%p",
+      "orig": "기준금리는 연 4.00~4.25%, 0.25%포인트 인상입니다.",
+      "spoken": "기준금리는 연 사 퍼센트에서 사 점 이오 퍼센트로, 영 점 이오 퍼센트포인트 인상입니다."
+    },
+    {
+      "id": "cut2",
+      "label": "지수·소수",
+      "orig": "S&P 500은 0.01% 올랐고, 나스닥은 0.16% 상승했습니다.",
+      "spoken": "에스 앤 피 오백은 영 점 영일 퍼센트 올랐고, 나스닥은 영 점 일육 퍼센트 상승했습니다."
+    },
+    {
+      "id": "cut3",
+      "label": "기관·환율",
+      "orig": "금융위는 원·달러 환율 1,300원대 중반 흐름을 주시하고 있습니다.",
+      "spoken": "금융위원회는 원 달러 환율 천삼백 원대 중반 흐름을 주시하고 있습니다."
+    }
+  ],
+  "results": [
+    {
+      "cut": "cut1",
+      "label": "금리 범위·%p",
+      "candidate": "candidate_1_seed101",
+      "seed": 101,
+      "wav": "D:\\shorts-maker\\work\\voice_design_lab\\stt_cuts\\cut1_candidate_1_seed101.wav",
+      "heard": "기준금리는 연 4%에서 4.25%로 0.25%포인트 인상입니다.",
+      "stt_engine": "cuda/int8_float16/large-v3",
+      "metrics": {
+        "seconds": 7.44,
+        "sample_rate": 24000,
+        "channels": 1,
+        "peak_dbfs": -9.37,
+        "lufs": -24.5,
+        "bytes": 357164
+      },
+      "stt_error": null,
+      "mp3": "D:\\shorts-maker\\work\\voice_design_lab\\stt_cuts\\cut1_candidate_1_seed101.mp3",
+      "gate": {
+        "cer": 0.0,
+        "cer_max": 0.18,
+        "number_violations": [],
+        "term_violations": [],
+        "strict_number_missing": [],
+        "pass": true
+      }
+    },
+    {
+      "cut": "cut1",
+      "label": "금리 범위·%p",
+      "candidate": "candidate_2_seed202",
+      "seed": 202,
+      "wav": "D:\\shorts-maker\\work\\voice_design_lab\\stt_cuts\\cut1_candidate_2_seed202.wav",
+      "heard": "기준금리는 연 4%에서 4.25%로 0.25%포인트 인상입니다.",
+      "stt_engine": "cuda/int8_float16/large-v3",
+      "metrics": {
+        "seconds": 8.4,
+        "sample_rate": 24000,
+        "channels": 1,
+        "peak_dbfs": -4.3,
+        "lufs": -18.8,
+        "bytes": 403244
+      },
+      "stt_error": null,
+      "mp3": "D:\\shorts-maker\\work\\voice_design_lab\\stt_cuts\\cut1_candidate_2_seed202.mp3",
+      "gate": {
+        "cer": 0.0,
+        "cer_max": 0.18,
+        "number_violations": [],
+        "term_violations": [],
+        "strict_number_missing": [],
+        "pass": true
+      }
+    },
+    {
+      "cut": "cut1",
+      "label": "금리 범위·%p",
+      "candidate": "candidate_3_seed303",
+      "seed": 303,
+      "wav": "D:\\shorts-maker\\work\\voice_design_lab\\stt_cuts\\cut1_candidate_3_seed303.wav",
+      "heard": "기준금리는 연 4%에서 4.25%로 0.25%포인트 이상입니다.",
+      "stt_engine": "cuda/int8_float16/large-v3",
+      "metrics": {
+        "seconds": 7.52,
+        "sample_rate": 24000,
+        "channels": 1,
+        "peak_dbfs": -7.26,
+        "lufs": -27.7,
+        "bytes": 361004
+      },
+      "stt_error": null,
+      "mp3": "D:\\shorts-maker\\work\\voice_design_lab\\stt_cuts\\cut1_candidate_3_seed303.mp3",
+      "gate": {
+        "cer": 0.016,
+        "cer_max": 0.18,
+        "number_violations": [],
+        "term_violations": [],
+        "strict_number_missing": [],
+        "pass": true
+      }
+    },
+    {
+      "cut": "cut2",
+      "label": "지수·소수",
+      "candidate": "candidate_1_seed101",
+      "seed": 101,
+      "wav": "D:\\shorts-maker\\work\\voice_design_lab\\stt_cuts\\cut2_candidate_1_seed101.wav",
+      "heard": "S&P500은 0.01% 올랐고 나스닥은 0.16% 상승했습니다.",
+      "stt_engine": "cuda/int8_float16/large-v3",
+      "metrics": {
+        "seconds": 14.8,
+        "sample_rate": 24000,
+        "channels": 1,
+        "peak_dbfs": -5.62,
+        "lufs": -19.4,
+        "bytes": 710444
+      },
+      "stt_error": null,
+      "mp3": "D:\\shorts-maker\\work\\voice_design_lab\\stt_cuts\\cut2_candidate_1_seed101.mp3",
+      "gate": {
+        "cer": 0.0,
+        "cer_max": 0.18,
+        "number_violations": [],
+        "term_violations": [],
+        "strict_number_missing": [],
+        "pass": true
+      }
+    },
+    {
+      "cut": "cut2",
+      "label": "지수·소수",
+      "candidate": "candidate_2_seed202",
+      "seed": 202,
+      "wav": "D:\\shorts-maker\\work\\voice_design_lab\\stt_cuts\\cut2_candidate_2_seed202.wav",
+      "heard": "S&P 500은 0.01% 올랐고, 나스닥은 0.16% 상승했습니다.",
+      "stt_engine": "cuda/int8_float16/large-v3",
+      "metrics": {
+        "seconds": 10.32,
+        "sample_rate": 24000,
+        "channels": 1,
+        "peak_dbfs": -6.44,
+        "lufs": -25.2,
+        "bytes": 495404
+      },
+      "stt_error": null,
+      "mp3": "D:\\shorts-maker\\work\\voice_design_lab\\stt_cuts\\cut2_candidate_2_seed202.mp3",
+      "gate": {
+        "cer": 0.0,
+        "cer_max": 0.18,
+        "number_violations": [],
+        "term_violations": [],
+        "strict_number_missing": [],
+        "pass": true
+      }
+    },
+    {
+      "cut": "cut2",
+      "label": "지수·소수",
+      "candidate": "candidate_3_seed303",
+      "seed": 303,
+      "wav": "D:\\shorts-maker\\work\\voice_design_lab\\stt_cuts\\cut2_candidate_3_seed303.wav",
+      "heard": "S&P500은 0.01% 올랐고 나스닥은 0.16% 상승했습니다.",
+      "stt_engine": "cuda/int8_float16/large-v3",
+      "metrics": {
+        "seconds": 11.6,
+        "sample_rate": 24000,
+        "channels": 1,
+        "peak_dbfs": -8.12,
+        "lufs": -27.5,
+        "bytes": 556844
+      },
+      "stt_error": null,
+      "mp3": "D:\\shorts-maker\\work\\voice_design_lab\\stt_cuts\\cut2_candidate_3_seed303.mp3",
+      "gate": {
+        "cer": 0.0,
+        "cer_max": 0.18,
+        "number_violations": [],
+        "term_violations": [],
+        "strict_number_missing": [],
+        "pass": true
+      }
+    },
+    {
+      "cut": "cut3",
+      "label": "기관·환율",
+      "candidate": "candidate_1_seed101",
+      "seed": 101,
+      "wav": "D:\\shorts-maker\\work\\voice_design_lab\\stt_cuts\\cut3_candidate_1_seed101.wav",
+      "heard": "금융위원회는 원달러 환율 1,300원대 중반 흐름을 주시하고 있습니다.",
+      "stt_engine": "cuda/int8_float16/large-v3",
+      "metrics": {
+        "seconds": 7.52,
+        "sample_rate": 24000,
+        "channels": 1,
+        "peak_dbfs": -3.56,
+        "lufs": -17.6,
+        "bytes": 361004
+      },
+      "stt_error": null,
+      "mp3": "D:\\shorts-maker\\work\\voice_design_lab\\stt_cuts\\cut3_candidate_1_seed101.mp3",
+      "gate": {
+        "cer": 0.0,
+        "cer_max": 0.18,
+        "number_violations": [],
+        "term_violations": [],
+        "strict_number_missing": [],
+        "pass": true
+      }
+    },
+    {
+      "cut": "cut3",
+      "label": "기관·환율",
+      "candidate": "candidate_2_seed202",
+      "seed": 202,
+      "wav": "D:\\shorts-maker\\work\\voice_design_lab\\stt_cuts\\cut3_candidate_2_seed202.wav",
+      "heard": "금융위원회는 원달러 환율 1,300원대 중반 흐름을 주시하고 있습니다.",
+      "stt_engine": "cuda/int8_float16/large-v3",
+      "metrics": {
+        "seconds": 5.84,
+        "sample_rate": 24000,
+        "channels": 1,
+        "peak_dbfs": -2.87,
+        "lufs": -16.9,
+        "bytes": 280364
+      },
+      "stt_error": null,
+      "mp3": "D:\\shorts-maker\\work\\voice_design_lab\\stt_cuts\\cut3_candidate_2_seed202.mp3",
+      "gate": {
+        "cer": 0.0,
+        "cer_max": 0.18,
+        "number_violations": [],
+        "term_violations": [],
+        "strict_number_missing": [],
+        "pass": true
+      }
+    },
+    {
+      "cut": "cut3",
+      "label": "기관·환율",
+      "candidate": "candidate_3_seed303",
+      "seed": 303,
+      "wav": "D:\\shorts-maker\\work\\voice_design_lab\\stt_cuts\\cut3_candidate_3_seed303.wav",
+      "heard": "금융위원회는 원달러 환율 1300원대 중반 흐름을 주시하고 있습니다.",
+      "stt_engine": "cuda/int8_float16/large-v3",
+      "metrics": {
+        "seconds": 5.36,
+        "sample_rate": 24000,
+        "channels": 1,
+        "peak_dbfs": -6.91,
+        "lufs": -20.2,
+        "bytes": 257324
+      },
+      "stt_error": null,
+      "mp3": "D:\\shorts-maker\\work\\voice_design_lab\\stt_cuts\\cut3_candidate_3_seed303.mp3",
+      "gate": {
+        "cer": 0.0,
+        "cer_max": 0.18,
+        "number_violations": [],
+        "term_violations": [],
+        "strict_number_missing": [],
+        "pass": true
+      }
+    }
+  ],
+  "summary": {
+    "candidate_1_seed101": {
+      "cuts": 3,
+      "passed": 3,
+      "mean_cer": 0.0,
+      "stt_ok": 3
+    },
+    "candidate_2_seed202": {
+      "cuts": 3,
+      "passed": 3,
+      "mean_cer": 0.0,
+      "stt_ok": 3
+    },
+    "candidate_3_seed303": {
+      "cuts": 3,
+      "passed": 3,
+      "mean_cer": 0.005,
+      "stt_ok": 3
+    }
+  },
+  "ok": true,
+  "synth_log": "maker\\\\work\\\\voice_design_lab\\\\stt_cuts\\\\cut2_candidate_2_seed202.wav\", \"seed\": 202, \"chars\": 50, \"ok\": true, \"skipped\": true}, {\"out\": \"D:\\\\shorts-maker\\\\work\\\\voice_design_lab\\\\stt_cuts\\\\cut2_candidate_3_seed303.wav\", \"seed\": 303, \"chars\": 50, \"ok\": true, \"skipped\": true}, {\"out\": \"D:\\\\shorts-maker\\\\work\\\\voice_design_lab\\\\stt_cuts\\\\cut3_candidate_1_seed101.wav\", \"seed\": 101, \"chars\": 39, \"ok\": true, \"skipped\": true}, {\"out\": \"D:\\\\shorts-maker\\\\work\\\\voice_design_lab\\\\stt_cuts\\\\cut3_candidate_2_seed202.wav\", \"seed\": 202, \"chars\": 39, \"ok\": true, \"skipped\": true}, {\"out\": \"D:\\\\shorts-maker\\\\work\\\\voice_design_lab\\\\stt_cuts\\\\cut3_candidate_3_seed303.wav\", \"seed\": 303, \"chars\": 39, \"ok\": true, \"skipped\": true}], \"vram_free\": {\"ok\": true, \"unloaded\": [], \"skipped\": true, \"error\": null, \"comfy\": false}, \"torch\": \"2.11.0+cu128\", \"cuda\": true, \"load_sec\": 2.9, \"tts_model_type\": \"voice_design\", \"total_audio_sec\": 0}\n'sox'��(��) ���� �Ǵ� �ܺ� ����, ������ �� �ִ� ���α׷�, �Ǵ�\n��ġ ������ �ƴմϴ�.\nSoX could not be found!\n\n    If you do not have SoX, proceed here:\n     - - - http://sox.sourceforge.net/ - - -\n\n    If you do (or think that you should) have SoX, double-check your\n    path variables.",
+  "rule_chain": {
+    "cut1": "기준금리는 연 사~사점 이오 퍼센트, 영점 이오 퍼센트포인트 인상입니다.",
+    "cut2": "에스 앤 피 오백은 영점 영일 퍼센트 올랐고, 나스닥은 영점 일육 퍼센트 상승했습니다.",
+    "cut3": "금융위원회는 원·달러 환율 천삼백 원대 중반 흐름을 주시하고 있습니다."
+  }
+}
