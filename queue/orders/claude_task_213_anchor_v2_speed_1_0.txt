@@ -1,0 +1,113 @@
+[213] anchor_v2 운영 속도 1.0배속(트림만) + ANCHOR_V2_TTS 롤백을 studio/.env 에서도
+작성: 금떵이 2026-12-12 09:05 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main 91c887b
+작업 성격: 코드·측정·문서 3블록(A~C). **블록마다 커밋한다.**
+근거: #212 결과 — 잠근 11컷 재조립이 트림만 54.70초, 트림+atempo 1.17 이 47.28초(`docs/reviews/anchor_v2_11cuts_trim_report.md`). 주열님이 **47.3초(1.17배) 대신 54.7초(1.0배, 트림만)를 운영 정본**으로 승인했다(2026-12-12 08:54).
+
+■ 0. 하지 말 것 (하나라도 어기면 실패)
+ - **`ECON_TTS_SPEED = 1.17` 값 자체를 바꾸지 않는다.** 롱폼(`stats_longform/longform_render.py`)·카툰(`econ_cartoon/render.py`)·`tools/vtuber_pip_test.py` 는 소희 CustomVoice 경로라 1.17 그대로다. `econ_atempo()` 의 기존 동작도 그대로 둔다.
+ - `longform_render.py`·`econ_cartoon/*`·`presets.py`·`focus_short`·`studio/worker.py`·제품 쇼츠 경로는 **읽기만**.
+ - #206·#207·#209·#212 산출물(`work/anchor_v2_11cuts/*`, `studio/assets/voices/anchor_v2_seed202_pause.wav`, `docs/reviews/voice_design_config.json`, `docs/reviews/cut_manifest.json`, `docs/reviews/anchor_v2_11cuts_report.md`) 덮어쓰기·이름변경·삭제 금지.
+ - 유튜브·네이버 발행 금지, 쇼츠 렌더·업로드 금지(GPU 합성 0회). `pip install` 금지.
+ - `git add -A` 금지(파일 지정). wav·mp3·`work/`·`models_audio/`·`tts_venv/`·`.env` 커밋 금지. `queue/`·`queue/state.json` 은 워커 몫 — 건드리지 않는다.
+ - 수치를 지어내지 말 것. 실패하면 실패 원문(300자)만 적고 다음 블록으로.
+
+■ 1. 준비
+ 1) `git pull --ff-only` → `git log --oneline -3`
+ 2) `git rev-parse HEAD > work\backups\213_head.txt`, `studio\.venv\Scripts\python.exe -m pip freeze > work\backups\213_pip.txt`(`work\backups` 없으면 만든다)
+ 3) `studio\.venv\Scripts\python.exe -m pytest tests -q > work\213_pytest_before.txt 2>&1` → 통과·실패 수와 **실패 테스트 이름 집합**을 적는다(#212 기준선: 837 통과·기존 실패 1건 `test_rhythm_tts80::test_split_long_scenes`. 다르면 실제 값을 기준선으로 삼는다)
+
+================================================================ 블록 A — anchor_v2 운영 속도를 1.0배속(트림만)으로
+ A-1. 읽기만(고치기 전 형태 확인): `stats_longform\shorts_02.py` 의 `_tts()`(약 157~164행) · `_precheck_beats()`(약 167~196행) · `make_voice()` 안 `assemble()` 의 `lr.econ_atempo()`(약 208~214행), `stats_longform\common.py` 의 `ECON_TTS_SPEED`·`econ_atempo()`(약 154~159행).
+ A-2. `stats_longform\common.py` — **추가만** 한다(기존 상수·함수 수정 금지):
+   ```python
+   ANCHOR_V2_TTS_SPEED = 1.0          # 작업 지시서 #213: anchor_v2 참조 복제는 배속하지 않는다(무음 트림만)
+   ANCHOR_V2_ENGINES = ("qwen3_tts_clone",)
+
+   def tts_speed(engine: str | None = None) -> float:
+       """문장 wav 에 걸 말속도. ECON_TTS_SPEED 환경변수를 명시했을 때만 그 값(1.0~1.2 클램프),
+       anchor_v2 복제 엔진이면 1.0, 그 외(소희 폴백·미지정)는 ECON_TTS_SPEED(1.17)."""
+
+   def atempo_for(engine: str | None = None) -> str:
+       """tts_speed(engine) 를 ffmpeg 필터 문자열로. 1.0 이면 `atempo=1.00`(호출부에서 생략 판단)."""
+   ```
+   - `os.environ.get("ECON_TTS_SPEED")` 가 비어 있지 않으면 `float()` 로 읽어 **1.0~1.2 로 클램프**해 그 값을 쓴다. 숫자가 아니면(`"abc"`) 조용히 무시하고 기본 규칙으로 간다.
+   - 환경변수가 없을 때: `engine` 이 `ANCHOR_V2_ENGINES` 에 있으면 `ANCHOR_V2_TTS_SPEED`, 아니면 `ECON_TTS_SPEED`.
+ A-3. `stats_longform\shorts_02.py` — 세 곳만 고친다:
+   ① `_tts(items, state: dict | None = None)`: 지금처럼 `av.batch(...)` 를 부르고 `log(f"TTS 엔진: ...")` 를 남긴 뒤, 성공 engine 값을 `state["engine"]` 에 적는다(`state` 가 None 이면 그냥 넘어간다). 실패 시 동작(예외)은 지금과 같다.
+   ② `_precheck_beats(items, assemble, cues, total, state)`: 재합성 `_tts(redo)` 에 `state` 를 넘긴다. **엔진은 첫 합성 기준으로 고정**한다 — 재합성 결과 엔진이 다르면 `log("경고: 재합성 엔진이 달라짐(...) — 속도는 첫 엔진 기준")` 한 줄만 남기고 `state["engine"]` 은 바꾸지 않는다.
+   ③ `make_voice()`: `state: dict = {}` 를 만들어 `_tts(items, state)`·`_precheck_beats(items, assemble, *assemble(), state)` 에 넘긴다. `assemble()` 안에서
+      ```python
+      speed = lr.tts_speed(state.get("engine") or ("qwen3_tts_clone" if av.available() else "fallback"))
+      ```
+      (`--reuse` 로 합성 없이 기존 wav 를 쓸 때의 판단 — 지금 엔진이 anchor_v2 면 1.0)
+      필터는 **트림 2단은 그대로** 두고 `speed` 가 1.0 이 아니면 뒤에 `,atempo=x.xx` 만 덧붙인다. 1.0 이면 `atempo` 필터를 **넣지 않는다**(문자열도 남기지 않는다). gap 0.28·lead 0.2·뒤 0.4 는 건드리지 않는다.
+      필터 문자열은 테스트할 수 있게 작은 함수로 뺀다: `def cut_filter(speed: float) -> str: ...` (모듈 레벨).
+      로그 한 줄: `말속도 x1.00 (qwen3_tts_clone) — 배속 없음` / `말속도 x1.17 (fallback) — ECON_TTS_SPEED`.
+ A-4. 테스트 `tests\test_shorts_02_speed.py` 신규(ffmpeg·모델·네트워크 없이, `monkeypatch.delenv("ECON_TTS_SPEED")` 로 시작):
+   - `tts_speed("qwen3_tts_clone") == 1.0`, `tts_speed("fallback") == 1.17`, `tts_speed(None) == 1.17`, `ECON_TTS_SPEED == 1.17`(상수 불변)
+   - `ECON_TTS_SPEED=1.10` → `tts_speed("qwen3_tts_clone") == 1.10`(명시 오버라이드)
+   - `ECON_TTS_SPEED=1.5` → `1.2` 클램프, `ECON_TTS_SPEED=abc` → `qwen3_tts_clone` 1.0 / `fallback` 1.17
+   - `cut_filter(1.0)` 에 `atempo` 가 **없고** 트림 필터(`silenceremove=start_periods=1`)가 있다, `cut_filter(1.17)` 은 `atempo=1.17` 로 끝난다
+   - `import stats_longform.shorts_02` 가 GPU·네트워크 없이 import 된다
+ A-5. `studio\.venv\Scripts\python.exe -m pytest tests\test_shorts_02_speed.py -q` → 전부 통과. 이어 `-m pytest tests\test_anchor_voice_lab.py -q` 통과. `-m pytest tests -q > work\213_pytest_A.txt 2>&1` → **새 실패 0**(§1-3 기준선과 실패 이름 집합 동일).
+ A-6. 커밋: `feat(voice): #213 anchor_v2 운영 속도 1.0(트림만) — 배속은 ECON_TTS_SPEED 명시 때만` — `stats_longform/common.py`, `stats_longform/shorts_02.py`, `tests/test_shorts_02_speed.py` 만.
+
+================================================================ 블록 B — ANCHOR_V2_TTS=0 롤백을 studio/.env 에서도 읽기
+ B-1. `studio\tools\anchor_voice.py`:
+   - 새 함수 둘(모듈 레벨, LLM·네트워크 없음):
+     ```python
+     ENV_FILES = ("studio/.env", ".env")
+
+     def dotenv_value(name: str, root: Path | None = None) -> str:
+         """studio/.env 값(읽기 전용). os.environ 은 건드리지 않는다. 없거나 못 읽으면 ""."""
+
+     def rollback_off(root: Path | None = None) -> bool:
+         """ANCHOR_V2_TTS=0 이면 True. OS 환경변수 우선, 없으면 studio/.env(작업 지시서 #213)."""
+     ```
+     - `dotenv_value` 는 `studio/env.py` 의 `parse()` 를 재사용한다(표준 라이브러리만, 부작용 없음). 파일은 `root/studio/.env` → `root/.env` 순으로 첫 번째 **있는** 파일만 읽는다. 읽기 실패·깨진 줄은 예외 없이 `""`(운영을 막지 않는다).
+     - `rollback_off`: `os.environ.get("ANCHOR_V2_TTS")` 가 비어 있지 않으면 그 값만 본다(OS 우선). 비어 있으면 `dotenv_value("ANCHOR_V2_TTS", root)`. `"0"` 일 때만 True.
+   - `available()`: `if os.environ.get("ANCHOR_V2_TTS", "").strip() == "0":` → `if rollback_off(root):`.
+   - `batch()` 의 `why` 문자열: `"ANCHOR_V2_TTS=0 (환경변수 또는 studio/.env)"` 로 바꾼다(폴백 로그 한 줄).
+   - 모듈 docstring 의 롤백 줄을 `롤백 스위치: ANCHOR_V2_TTS=0 (OS 환경변수 또는 studio/.env) 이면 항상 폴백(소희 CustomVoice)을 쓴다.` 로 갱신.
+ B-2. `--selftest` 에 두 줄 추가(가짜 폴더만, 합성 0회): (h) `studio/.env` 에 `ANCHOR_V2_TTS=0` → `available(root) is False` (i) OS `ANCHOR_V2_TTS=1` + `.env` 0 → `available(root) is True`(OS 우선). 기존 (a)~(g) 는 그대로 두고 **전 줄 OK + `SELFTEST 통과`**.
+ B-3. `tests\test_anchor_voice.py` 에 추가(기존 케이스 유지):
+   - tmp `studio/.env` 에 `ANCHOR_V2_TTS=0` → `available(root) is False`, `batch(...)` 가 폴백 1회·`engine == "fallback"`
+   - `monkeypatch.setenv("ANCHOR_V2_TTS", "1")` + `.env` 0 → `available(root) is True`
+   - `.env` 에 `YOUTUBE_API_KEY=xxx` 만 → 영향 없음
+   - `.env` 가 쓰레기 문자열(예: `\x00\x01==`·`###`)이어도 예외 없이 통과
+   - 기존 `env` 픽스처(tmp_path)에 `studio/` 폴더가 없어도 동작(=`""` 처리) 확인
+ B-4. `studio\.venv\Scripts\python.exe -m studio.tools.anchor_voice --selftest` → 전 줄 OK. `-m pytest tests\test_anchor_voice.py -q` 통과. `-m pytest tests -q > work\213_pytest_B.txt 2>&1` → 새 실패 0.
+ B-5. 커밋: `feat(voice): #213 ANCHOR_V2_TTS=0 롤백을 studio/.env 에서도 읽기` — `studio/tools/anchor_voice.py`, `tests/test_anchor_voice.py` 만.
+
+================================================================ 블록 C — 1.0 실측 1회 · 문서 · push
+ C-1. 실측(재합성 없음, GPU 없음, 잠근 11컷 재사용):
+   `studio\.venv\Scripts\python.exe -m studio.tools.anchor_v2_lock_lab --assemble --trim --gap 0.28 --out-name anchor_v2_11cuts_full_trim_op10`
+   - 기대: **54.4~54.6초**(#212 트림 54.70초에서 gap 0.30→0.28 로 10구간 -0.2초). atempo 0(배속 없음)이므로 컷 합 51.69초가 그대로다.
+   - 실행 출력의 `seconds`·`cut_rows` 를 그대로 적고(길이·컷 합·무음 합·LUFS), 필요하면 `from studio.tools import voice_design_lab as vd; vd.probe(<wav>)` 로 다시 잰다. 컷별 트림 길이가 #212 표와 같은지 1~2개만 확인한다.
+   - 범위를 크게 벗어나면 값을 맞추려 필터·gap 을 임의로 바꾸지 말고 실측값과 원인 후보만 적는다.
+   - 이 파일은 `work\` 아래라 커밋하지 않는다(드라이브 복사도 하지 않는다 — #212 산출물이 정본).
+ C-2. 운영 총 길이 계산(코드로 확인, 렌더 없음): `assemble()` 의 규칙(`lead 0.2` + 컷 합 + `gap 0.28`×10 + 뒤 0.4)으로 **54.9~55.2초**가 나오는지 손계산해 리포트에 적는다(쇼츠 60초 이내 확인). 실제 렌더는 하지 않는다.
+ C-3. 문서:
+   - `STANDARDS.md` §11 에 한 줄 추가: `- anchor_v2 참조 복제로 만든 쇼츠(`stats_longform/shorts_02.py`)는 **1.0배속(무음 트림만)** — `ANCHOR_V2_TTS_SPEED`(`stats_longform/common.py`). `ECON_TTS_SPEED` 환경변수를 명시했을 때만 오버라이드(1.0~1.2 클램프). 롤백 `ANCHOR_V2_TTS=0`(OS 환경변수 또는 `studio/.env`).`
+   - `docs\reviews\anchor_v2_speed_1_0_report.md` 신규(1장): ① 결론(운영 정본 1.17 47.28초 → 1.0 54.5초대, 트림만) ② 실측표(트림 gap 0.30 · 트림 gap 0.28(1.0 운영) · 트림+1.17 비교, 길이·컷 합·LUFS) ③ 코드 변경(어떤 함수가 무엇을 결정하는지: `tts_speed`·`cut_filter`·`state["engine"]`, `.env` 롤백) ④ 한계(문장 내부 쉼은 그대로, 54.7초대라 쇼츠 60초 여유 5초) ⑤ 다음(운영 렌더 1회는 다음 이슈 쇼츠에서 확인).
+   - `docs\CLAUDE_HISTORY.md` 끝에 #213 3줄(요약/근거 커밋/유효·남은 위험).
+ C-4. `studio\.venv\Scripts\python.exe -m pytest tests -q > work\213_pytest_after.txt 2>&1` → 통과·실패 수와 실패 이름 집합이 기준선과 같은지 적는다.
+ C-5. `git push origin main` → `git log -4 --oneline` 해시 4개를 적는다. `git status --short` 로 wav·mp3·`work\` 가 커밋에 없는지 확인.
+ C-6. 커밋: `docs(voice): #213 anchor_v2 1.0배속 운영 기준·실측 리포트` — `STANDARDS.md`, `docs/reviews/anchor_v2_speed_1_0_report.md`, `docs/CLAUDE_HISTORY.md` 만(push 뒤 별도 커밋).
+ C-7. 결과 로그 `G:\내 드라이브\shorts-queue\done\claude_task_213_anchor_v2_speed_1_0_result.log` 에 ■10 항목을 적는다.
+
+■ 9. 실패했을 때
+ - `tts_speed` 규칙이 기존 테스트(`test_anchor_voice_lab` 의 `ECON_TTS_SPEED == 1.17`)를 깨면 상수는 손대지 말고 새 함수만으로 해결한다.
+ - 실측 파일 생성 실패(컷 wav 없음 등): 원문 300자만 적고 C-3 으로(코드·테스트는 그대로 커밋).
+ - `.env` 읽기가 환경에 따라 예외를 내면 `dotenv_value` 를 `try/except Exception: return ""` 로 감싸고 그 사실을 적는다.
+ - 어떤 경우에도 **부분 결과를 지어내지 않는다.**
+
+■ 10. 결과 로그에 꼭 남길 것
+ ① 커밋 SHA 4개 ② 신규·변경 파일 ③ `tts_speed` 규칙 요약과 `ECON_TTS_SPEED` 오버라이드 확인 결과 ④ `.env` 롤백: selftest (h)(i) 결과·pytest 케이스 이름 ⑤ 실측 길이·LUFS(gap 0.28)와 기대범위 대비 ⑥ 운영 총 길이 손계산 ⑦ pytest 기준선·A·B·최종 실패 수와 이름 집합(새 실패 0) ⑧ STANDARDS·리포트·히스토리 반영 여부 ⑨ push 결과·최종 해시 ⑩ 못 한 것·남은 위험 ⑪ 다음 조치 1줄
+
+■ 11. 완료 기준 (이게 다 참이어야 끝)
+ - `anchor_v2` 엔진(`qwen3_tts_clone`)으로 합성되면 `shorts_02` 문장 wav 에 `atempo` 가 **걸리지 않고**(트림만), 소희 폴백이면 지금처럼 1.17 이 걸린다. `ECON_TTS_SPEED` 환경변수를 주면 그 값(1.0~1.2)이 이긴다.
+ - `ECON_TTS_SPEED = 1.17` 상수와 `econ_atempo()` 는 그대로이고 `longform_render.py`·`econ_cartoon/render.py` 는 손대지 않았다.
+ - `ANCHOR_V2_TTS=0` 이 `studio/.env` 에만 있어도 `anchor_voice.available()` 이 False 가 되고 폴백으로 간다(OS 환경변수가 있으면 OS 우선). `--selftest` 전 줄 OK.
+ - `pytest tests -q` 새 실패 0, `pytest tests/test_shorts_02_speed.py tests/test_anchor_voice.py -q` 전부 통과, push 완료.
+ - `docs/reviews/anchor_v2_speed_1_0_report.md` 와 `STANDARDS.md` §11 한 줄, `docs/CLAUDE_HISTORY.md` #213 3줄이 origin/main 에 있다.
