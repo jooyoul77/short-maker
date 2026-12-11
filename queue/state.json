@@ -559,12 +559,18 @@
     "qk_134fbfa0defa68ff": {
       "name": "claude_task_207_anchor_tone_enhance.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-12 00:34:30",
+        "expires_at": "2026-12-12 00:44:30",
+        "renewed_at": "2026-12-12 00:34:30"
+      },
       "created_at": "2026-12-12 00:27:21",
-      "updated_at": "2026-12-12 00:27:21",
+      "updated_at": "2026-12-12 00:34:30",
       "pending_since": "2026-12-12 00:27:21",
       "next_retry_at": null,
       "last_error": null,
