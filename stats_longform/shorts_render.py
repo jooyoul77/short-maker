@@ -1,5 +1,12 @@
 """통계 롱폼 → 본편 유입용 9:16 세로 쇼츠 (1080×1920 30fps, 30~45초) 자동 파생.
 
+DEPRECATED (#201): 이 파일의 렌더 본체(short.mp4 생산)는 폐기됐다. longform_render 가 API 를 바꾸면서
+SR·VOICE·_tts_one·fmt_srt·probe·stage_bg·has_nvenc·time_chunks 8개가 사라져 이 경로는 실행되지 않는다.
+대체: stats_longform/shorts_issue_json.py (이슈 쇼츠) · 새 통계 쇼츠는 shorts_02.py 기반.
+남기는 이유: shorts_02.py·테스트 2개가 카드 레이어(SW/SH/CTA_Y/SUB_*, cta_layer, cta_size_for, teaser_layer,
+teaser_for, validate, plan, Frames, rich_segments, top_layer, vlayer, reframe_layer)를 공유한다.
+상세: docs/deprecated-shorts-render.md
+
 롱폼(`longform_render.py`)을 돌릴 때 마지막 단계(`shorts`)로 함께 만들어진다. 단독 실행도 된다.
 
 화면 (BRAND_DESIGN_SYSTEM §14)
@@ -44,6 +51,19 @@ import chart_animator as ca  # noqa: E402
 import longform_render as lr  # noqa: E402
 from common import (FPS, PAL, ROOT, bad_numbers, color, ffmpeg_bin, find_queue, font, has_english,  # noqa: E402
                     load_episode, load_script, nchars, tts_text, work_dir)
+
+__deprecated__ = True
+DEPRECATED_REASON = ("longform_render API v1 제거(8개): SR, VOICE, _tts_one, fmt_srt, probe, stage_bg, "
+                     "has_nvenc, time_chunks")
+
+
+def _legacy(name: str):
+    """사라진 longform_render 이름을 부르면 조용히 죽지 않고 바로 알린다 (#201)."""
+    v = getattr(lr, name, None)
+    if v is None:
+        raise RuntimeError(f"[DEPRECATED] longform_render.{name} 없음 — shorts_issue_json/shorts_02 로 이전 (#201)")
+    return v
+
 
 SW, SH = 1080, 1920
 TOP, MID, BOT = (0, 480), (480, 1440), (1440, 1920)
@@ -497,7 +517,7 @@ def plan(spec: dict, ep: dict, beats: list[dict]) -> dict:
     for i, b in enumerate(beats):
         dur = LEAD + b["audio_sec"] + PAD + (TAIL - PAD if i == len(beats) - 1 else 0)
         kind, cs, bg = resolve_visual(b["visual"], spec, ep)
-        subs = [(c, t + LEAD + s, t + LEAD + e) for c, s, e in lr.time_chunks(b["text"], b["sentences"], b["audio_sec"], SUB_LINE)]
+        subs = [(c, t + LEAD + s, t + LEAD + e) for c, s, e in _legacy('time_chunks')(b["text"], b["sentences"], b["audio_sec"], SUB_LINE)]
         sent_starts = [t + LEAD + a for a, _ in b["sentences"]] or [t + LEAD]
         if segs and segs[-1]["visual"] == b["visual"]:
             run = segs[-1]
@@ -602,22 +622,22 @@ def tts(beats: list[dict], d: Path) -> None:
     d.mkdir(parents=True, exist_ok=True)
     jobs = []
     for i, b in enumerate(beats):
-        key = hashlib.sha1(f"{lr.VOICE}|{RATE}|{tts_text(b['text'])}".encode()).hexdigest()[:10]
+        key = hashlib.sha1(f"{_legacy('VOICE')}|{RATE}|{tts_text(b['text'])}".encode()).hexdigest()[:10]
         b["wav"], b["meta"] = str(d / f"s{i:02d}_{key}.wav"), str(d / f"s{i:02d}_{key}.json")
         if not Path(b["wav"]).exists():
             jobs.append(b)
 
     async def go():
         sem = asyncio.Semaphore(4)
-        res = await asyncio.gather(*[lr._tts_one(b["text"], Path(b["wav"]).with_suffix(".mp3"), sem, rate=RATE) for b in jobs])
+        res = await asyncio.gather(*[_legacy('_tts_one')(b["text"], Path(b["wav"]).with_suffix(".mp3"), sem, rate=RATE) for b in jobs])
         for b, sents in zip(jobs, res):
             Path(b["meta"]).write_text(json.dumps({"sentences": sents}), encoding="utf-8")
     if jobs:
-        log(f"edge-tts {lr.VOICE} {RATE} {len(jobs)}개 합성")
+        log(f"edge-tts {_legacy('VOICE')} {RATE} {len(jobs)}개 합성")
         asyncio.run(go())
         for b in jobs:
             mp3 = Path(b["wav"]).with_suffix(".mp3")
-            lr.run([ffmpeg_bin(), "-hide_banner", "-y", "-i", str(mp3), "-ac", "1", "-ar", str(lr.SR), b["wav"]])
+            lr.run([ffmpeg_bin(), "-hide_banner", "-y", "-i", str(mp3), "-ac", "1", "-ar", str(_legacy('SR')), b["wav"]])
             mp3.unlink()
     for b in beats:
         with wave.open(b["wav"]) as w:
@@ -626,17 +646,17 @@ def tts(beats: list[dict], d: Path) -> None:
 
 
 def narration(pl: dict, out: Path) -> Path:
-    n = int(round(pl["total"] * lr.SR))
-    nar = np.zeros(n + lr.SR, np.float32)
+    n = int(round(pl["total"] * _legacy('SR')))
+    nar = np.zeros(n + _legacy('SR'), np.float32)
     for b in pl["beats"]:
         with wave.open(b["wav"]) as w:
             a = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
-        st = int(round((b["start"] + LEAD) * lr.SR))
+        st = int(round((b["start"] + LEAD) * _legacy('SR')))
         nar[st:st + len(a)] += a
     with wave.open(str(out), "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
-        w.setframerate(lr.SR)
+        w.setframerate(_legacy('SR'))
         w.writeframes((np.clip(nar[:n], -1, 1) * 32767).astype(np.int16).tobytes())
     return out
 
@@ -658,7 +678,7 @@ def bgm_source(ep_wd: Path, sd: Path) -> tuple[Path, float]:
 def mix(pl: dict, nar: Path, bgm: tuple[Path, float], events: list[dict], out: Path) -> Path:
     total = pl["total"]
     args = [ffmpeg_bin(), "-hide_banner", "-y", "-i", str(nar), "-ss", f"{bgm[1]:.2f}", "-stream_loop", "-1", "-i", str(bgm[0])]
-    fc = [f"[1:a]aresample={lr.SR},aformat=channel_layouts=stereo,atrim=0:{total:.3f},volume={BGM_GAIN},"
+    fc = [f"[1:a]aresample={_legacy('SR')},aformat=channel_layouts=stereo,atrim=0:{total:.3f},volume={BGM_GAIN},"
           f"afade=t=in:d=1,afade=t=out:st={max(0, total - 2.5):.3f}:d=2.5[bg]",
           "[0:a]aformat=channel_layouts=stereo,asplit=2[v][sc]",
           "[bg][sc]sidechaincompress=threshold=0.02:ratio=4:attack=60:release=600:makeup=1[duck]"]
@@ -666,10 +686,10 @@ def mix(pl: dict, nar: Path, bgm: tuple[Path, float], events: list[dict], out: P
     for k, e in enumerate(events):
         args += ["-i", e["src"]]
         ms = int(round(e["t"] * 1000))
-        fc.append(f"[{k + 2}:a]aresample={lr.SR},aformat=channel_layouts=stereo,adelay={ms}|{ms},volume={e['gain_db']}dB[s{k}]")
+        fc.append(f"[{k + 2}:a]aresample={_legacy('SR')},aformat=channel_layouts=stereo,adelay={ms}|{ms},volume={e['gain_db']}dB[s{k}]")
         labels.append(f"[s{k}]")
     fc.append(f"{''.join(labels)}amix=inputs={len(labels)}:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11[out]")
-    lr.run(args + ["-filter_complex", ";".join(fc), "-map", "[out]", "-ar", str(lr.SR), "-c:a", "pcm_s16le", str(out)])
+    lr.run(args + ["-filter_complex", ";".join(fc), "-map", "[out]", "-ar", str(_legacy('SR')), "-c:a", "pcm_s16le", str(out)])
     return out
 
 
@@ -712,14 +732,14 @@ def write_meta(spec: dict, ep: dict, sc: dict | None, pl: dict, out: Path) -> st
 
 
 def write_srt(pl: dict, out: Path) -> None:
-    out.write_text("\n".join(f"{i}\n{lr.fmt_srt(s)} --> {lr.fmt_srt(e)}\n{t}\n" for i, (t, s, e) in enumerate(pl["subs"], 1)),
+    out.write_text("\n".join(f"{i}\n{_legacy('fmt_srt')(s)} --> {_legacy('fmt_srt')(e)}\n{t}\n" for i, (t, s, e) in enumerate(pl["subs"], 1)),
                    encoding="utf-8-sig")
 
 
 # ===================================================================== 렌더
 def verify(path: Path) -> dict:
-    v = lr.probe(path, "stream=codec_type,width,height,r_frame_rate").split()
-    dur = float(lr.probe(path))
+    v = _legacy('probe')(path, "stream=codec_type,width,height,r_frame_rate").split()
+    dur = float(_legacy('probe')(path))
     return {"duration_sec": round(dur, 2), "streams": v,
             "ok": "1080" in v and "1920" in v and "30/1" in v and "audio" in v and MIN_SEC <= dur <= MAX_SEC}
 
@@ -759,7 +779,7 @@ def prepare(ep_id: str) -> tuple[dict, dict, dict | None, Path, dict]:
         raise ValueError("쇼츠 주문서 규칙 위반:\n  " + "\n  ".join(errs))
     sd = work_dir(ep_id) / "shorts"
     sd.mkdir(parents=True, exist_ok=True)
-    bgs = lr.stage_bg(ep, work_dir(ep_id))
+    bgs = _legacy('stage_bg')(ep, work_dir(ep_id))
     beats = [dict(b) for b in spec["beats"]]
     tts(beats, sd / "tts")
     pl = plan(spec, ep, beats)
@@ -780,7 +800,7 @@ def render(ep_id: str, do_publish: bool = True) -> dict:
     audio = mix(pl, nar, bgm_source(work_dir(ep_id), sd), events, sd / "mix.wav")
 
     venc = (["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "19", "-b:v", "10M", "-maxrate", "16M",
-             "-bufsize", "20M", "-g", "60", "-bf", "2"] if lr.has_nvenc()
+             "-bufsize", "20M", "-g", "60", "-bf", "2"] if _legacy('has_nvenc')()
             else ["-c:v", "libx264", "-preset", "medium", "-crf", "19", "-g", "60"])
     out = sd / "shorts.mp4"
     tmp = sd / "shorts.tmp.mp4"
@@ -788,7 +808,7 @@ def render(ep_id: str, do_publish: bool = True) -> dict:
     p = subprocess.Popen([ffmpeg_bin(), "-hide_banner", "-loglevel", "error", "-y",
                           "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{SW}x{SH}", "-r", str(FPS), "-i", "-",
                           "-i", str(audio), "-map", "0:v", "-map", "1:a", *venc, "-pix_fmt", "yuv420p", "-r", str(FPS),
-                          "-c:a", "aac", "-b:a", "192k", "-ar", str(lr.SR), "-shortest", "-movflags", "+faststart",
+                          "-c:a", "aac", "-b:a", "192k", "-ar", str(_legacy('SR')), "-shortest", "-movflags", "+faststart",
                           "-metadata", f"title={spec.get('title') or spec['title_candidates'][0]}",
                           "-metadata", "comment=숫자로 읽는 세상 · stats_longform shorts", str(tmp)], stdin=subprocess.PIPE)
     fr = Frames(pl, spec, bgs)
@@ -826,21 +846,9 @@ def render(ep_id: str, do_publish: bool = True) -> dict:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="통계 롱폼 → 9:16 유입 쇼츠")
-    ap.add_argument("--ep", required=True)
-    ap.add_argument("--no-publish", action="store_true")
-    ap.add_argument("--frames", default=None, help="이 시각(초)들의 미리보기 png 만 만든다 (쉼표)")
-    a = ap.parse_args()
-    if a.frames:
-        ep, spec, sc, sd, ctx = prepare(a.ep)
-        fr = Frames(ctx["pl"], spec, ctx["bgs"])
-        log(f"길이 {ctx['pl']['total']:.1f}초")
-        for s in a.frames.split(","):
-            fr.at(float(s)).convert("RGB").save(sd / f"frame_{float(s):05.1f}.png")
-            log(f"frame {s}s -> {sd / f'frame_{float(s):05.1f}.png'}")
-        return
-    rep = render(a.ep, not a.no_publish)
-    sys.exit(0 if rep["verify"]["ok"] else 1)
+    print("[DEPRECATED] shorts_render 는 실행 불가 경로입니다 — stats_longform.shorts_issue_json / shorts_02 "
+          "를 쓰세요. (" + DEPRECATED_REASON + ")")
+    raise SystemExit(2)
 
 
 if __name__ == "__main__":
