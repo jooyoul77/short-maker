@@ -32,6 +32,15 @@ MAX_OPENING_SEC = 4.0          # STANDARDS.md §7 (한 화면 정지 4.0초 초�
 CHANNEL = "숫자로 읽는 세상"
 DEFAULT_SRC = ROOT / "assets" / "anchor" / "anchor_real_desk_9x16.png"
 DEFAULT_LOOP = ROOT / "rendered" / "anchor_real_desk_loop_5s.mp4"
+SERIOUS_SRC = ROOT / "assets" / "anchor" / "anchor_real_desk_serious_9x16.png"
+SERIOUS_LOOP = ROOT / "rendered" / "anchor_real_desk_serious_loop_5s.mp4"
+
+
+def loop_for(mood: str = "default") -> tuple[Path, Path]:
+    """표정 → (원본 이미지, 루프 mp4). serious 만 진지, 나머지는 기본(미소)."""
+    return (SERIOUS_SRC, SERIOUS_LOOP) if mood == "serious" else (DEFAULT_SRC, DEFAULT_LOOP)
+
+
 I2V_PROMPT = ("photorealistic Korean female news anchor in navy blazer seated at a glass studio desk, hands folded on papers, "
               "subtle natural blink, gentle breathing, faint warm smile, lips closed and still (not speaking), static camera, "
               "no head turn, no zoom, soft broadcast studio lighting, consistent appearance")

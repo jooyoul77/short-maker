@@ -194,11 +194,14 @@ def precheck_and_lock(final, shots_fn, srt, work, log=print, *, hook_texts=None,
 def anchor_plan(o: dict, total: float) -> dict:
     """앵커 루프(#185) 적용 계획. 순수 함수."""
     mode = o.get("anchor") or "none"
-    loop = str(o.get("anchor_loop") or ROOT / "rendered" / "anchor_real_desk_loop_5s.mp4")
+    from studio.pipeline import anchor_loop as al
+    mood = o.get("anchor_mood") or "default"
+    src, default_loop = al.loop_for(mood)
+    loop = str(o.get("anchor_loop") or default_loop)
     reason = ""
     if mode == "opening" and total + OPENING_SEC > MAX_TOTAL_SEC:
         mode, reason = "none", "오프닝 3.6초를 더하면 59초 초과"
-    return {"mode": mode, "loop": loop, "skip_vtuber": mode != "none", "reason": reason}
+    return {"mode": mode, "loop": loop, "mood": mood, "src": str(src), "skip_vtuber": mode != "none", "reason": reason}
 
 
 def render_all(o: dict, out_root: Path, reuse: bool, vtuber: bool, anchor: str = "none",
@@ -215,6 +218,7 @@ def render_all(o: dict, out_root: Path, reuse: bool, vtuber: bool, anchor: str =
     s2.TEASER = o.get("next_teaser")
     s2.SRC_BADGE = o["source_badge"]
     s2.BEATS = [(s, tuple(c)) for s, c in o["beats"]]
+    s2.CLOSE_BLOCK = bool(o.get("close_block", True))
     install_top_layer(s2, o.get("badge"), o.get("news_head"))
     name, W = o["name"], s2.WORK
     W.mkdir(parents=True, exist_ok=True)
@@ -232,7 +236,7 @@ def render_all(o: dict, out_root: Path, reuse: bool, vtuber: bool, anchor: str =
     lr.ff(["-i", str(sil), "-i", str(mixed), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "copy",
            "-movflags", "+faststart", "-shortest", str(final)])
     srt = W / f"{name}.srt"
-    s2.srt(s2.chunk_subs(v["cues"]), srt)
+    s2.srt(s2.chunk_subs(v["cues"], v["total"]), srt)
     if o.get("video_precheck", True) is not False:          # vtuber·anchor 합성 전 화면을 본다
         from studio.tools import video_precheck as vpc
         o["_video_precheck"] = precheck_and_lock(
@@ -246,7 +250,8 @@ def render_all(o: dict, out_root: Path, reuse: bool, vtuber: bool, anchor: str =
         from vtuber_overlay import overlay_in_place
         lr.log("버튜버 PIP: " + str(overlay_in_place(final, Path(v["narration"]), "shorts", pip=True)))
     if ap["mode"] != "none":
-        s2.apply_anchor(final, ap["mode"], Path(ap["loop"]))
+        lr.log(f"앵커: {ap['mode']} · 표정={ap['mood']} · {ap['loop']}")
+        s2.apply_anchor(final, ap["mode"], Path(ap["loop"]), Path(ap["src"]))
     from studio.pipeline import script_sidecar as sc          # 실제 발화 대본을 mp4 옆에 남긴다
     sc.write(final, " ".join(lr._speak(t) for t, _ in s2.BEATS), kind="shorts", name=name)
     meta = W / f"{name}_meta.txt"

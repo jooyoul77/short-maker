@@ -288,3 +288,10 @@
 - 요약: `video-analyzer/reports/2026-12-12_2qGl88bTVtc.md` · 판정 불가(유료 광고비 50~60% 전제·TTS 쇼츠와 무관) · 자막 경로 a(유튜브 한국어 자막 3048자) · 엔진 Gemini gemini-3.8-flash · 총 58.9초.
 - 근거: 커밋 da0e96c · 주열님 요청 링크 https://youtu.be/2qGl88bTVtc · 리포트 `video-analyzer/reports/2026-12-12_2qGl88bTVtc.md` (§6 방법 5줄).
 - 유효: 도구 코드 무변경(prompt v2 그대로)·§6 부록만 수기 추가 / 남은 위험: 유튜브 봇 차단·자막 없음, v2 수치 혼입(run 로그 notes `unverified_numbers`).
+
+## #228 경제 쇼츠 _v4 — 숫자 덩어리 자막·마무리 한 화면·진지 앵커 (2026-12-12)
+
+- `shorts_02.num_atoms`: 숫자 덩어리('2조 6,918억원을')는 줄 중간에서 안 쪼갠다(2줄이 폭 920 초과면 3줄). 폭 1.12배 완화는 기존 테스트·게이트(자막 폭 960)와 충돌해 뺐다.
+- `CLOSE_BLOCK`(이슈 쇼츠 기본 ON, `close_block:false`): 마지막 큐를 한 블록으로 CTA 구간까지 유지, SRT 는 줄별 항목 유지.
+- `anchor_mood: serious|default` → `anchor_loop.loop_for`, 진지 루프 `rendered/anchor_real_desk_serious_loop_5s.mp4`(L1 진지원본 1.48 < 미소원본 2.39).
+- 기존 `frames`·`sound` 선검증 불합격은 _v3 와 동일(이번 변경 무관). `direct_run` 이 아닌 CLI 직접 렌더.

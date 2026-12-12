@@ -137,20 +137,43 @@ def card_layer(card, t: float) -> Image.Image:
 _SUB: dict = {}
 
 
+NUM_LINK = {"대", "조", "억", "만", "원", "년", "월", "일", "시", "분", "초", "개", "명", "배", "%", "퍼센트", "포인트", "달러", "엔", "위안", "톤"}
+
+
+def num_atoms(words: list[str]) -> list[str]:
+    """연속된 숫자 덩어리('2조 6,918억원을', '2027년 3월 19일까지', '82 대 14')를 한 어절로 묶는다(#228)."""
+    has = lambda x: bool(re.search(r"\d", x))  # noqa: E731
+    out, i, n = [], 0, len(words)
+    while i < n:
+        if not has(words[i]):
+            out.append(words[i]); i += 1
+            continue
+        grp, i = [words[i]], i + 1
+        while i < n:
+            if has(words[i]):
+                grp.append(words[i]); i += 1
+            elif words[i] in NUM_LINK and i + 1 < n and has(words[i + 1]):
+                grp += [words[i], words[i + 1]]; i += 2
+            else:
+                break
+        out.append(" ".join(grp))
+    return out
+
+
 def sub_lines(text: str, *, maxw: float = SUB_MAXW, size: int = SUB_SIZE, max_chars: int = SUB_MAX_CHARS) -> list[str]:
-    """자막 한 문장 → 줄 목록(#222). 어절 단위로만 나누고, 2줄이면 폭이 비슷하고 1글자 어절 경계를 피한다."""
+    """자막 한 문장 → 줄 목록(#222·#228). 어절 단위로만 나누고 숫자 덩어리는 쪼개지 않는다."""
     t = re.sub(r"[\"'“”‘’]", "", text)
-    words = t.split()
+    words = num_atoms(t.split())
     if not words:
         return []
     f = font(size, "bold")
     w = lambda s: f.getlength(s)  # noqa: E731
     ok = lambda s: w(s) <= maxw and len(s) <= max_chars  # noqa: E731
     clean = lambda ls: [x.rstrip(".,") for x in ls if x.rstrip(".,")]  # noqa: E731
-    # 한 어절이 혼자 한도를 넘으면 그 어절만 강제로 자른다
+    # 공백 없는 단어가 혼자 한도를 넘을 때만 강제로 자른다(숫자 덩어리는 그대로)
     fixed = []
     for wd in words:
-        while not ok(wd) and len(wd) > 1:
+        while " " not in wd and not ok(wd) and len(wd) > 1:
             k = len(wd)
             while k > 1 and not ok(wd[:k]):
                 k -= 1
@@ -168,7 +191,7 @@ def sub_lines(text: str, *, maxw: float = SUB_MAXW, size: int = SUB_SIZE, max_ch
             continue
         sc = (abs(w(a) - w(b))
               + (maxw * 0.6 if len(words[i - 1]) == 1 else 0) + (maxw * 0.6 if len(words[i]) == 1 else 0)
-             + (maxw if re.search(r"\d", words[i - 1]) and re.match(r"\d", words[i]) else 0))  # '2조 6,918억' 같은 금액은 붙여 둔다
+              + (maxw * 0.5 if w(b) < maxw * 0.45 else 0))
         if best is None or sc < best[0]:
             best = (sc, [a, b])
     if best:
@@ -189,7 +212,14 @@ def sub_lines(text: str, *, maxw: float = SUB_MAXW, size: int = SUB_SIZE, max_ch
 def sub_layer(line: str) -> Image.Image:
     if line not in _SUB:
         im = Image.new("RGBA", (SW, SH), (0, 0, 0, 0))
-        ImageDraw.Draw(im).text((SW / 2, SUB_Y), line, font=fit(line, SUB_SIZE, "bold", SUB_MAXW), fill=(255, 255, 255, 255), anchor="mm", stroke_width=8, stroke_fill=(0, 0, 0, 255))
+        d = ImageDraw.Draw(im)
+        if "\n" in line:   # 마무리 블록(#228): 가장 긴 줄 기준 폰트
+            longest = max(line.split("\n"), key=len)
+            fo = fit(longest, SUB_SIZE, "bold", SUB_MAXW)
+            d.multiline_text((SW / 2, SUB_Y), line, font=fo, fill=(255, 255, 255, 255), anchor="mm", align="center",
+                             spacing=fo.size * 0.22, stroke_width=8, stroke_fill=(0, 0, 0, 255))
+        else:
+            d.text((SW / 2, SUB_Y), line, font=fit(line, SUB_SIZE, "bold", SUB_MAXW), fill=(255, 255, 255, 255), anchor="mm", stroke_width=8, stroke_fill=(0, 0, 0, 255))
         _SUB[line] = im
     return _SUB[line]
 
@@ -321,10 +351,19 @@ def make_voice(reuse: bool, *, pauses: dict | None = None) -> dict:
     return {"cues": cues, "total": round(total * FPS) / FPS, "narration": mastered}
 
 
-def chunk_subs(cues):
+CLOSE_BLOCK: bool = False   # 이슈 쇼츠만 True: 마지막 큐를 한 화면 블록으로(#228)
+
+
+def chunk_subs(cues, total: float | None = None, *, close_block: bool | None = None):
+    if close_block is None:
+        close_block = CLOSE_BLOCK
     subs = []
-    for c in cues:
+    for ci, c in enumerate(cues):
         lines = sub_lines(c["text"]) or [c["text"]]
+        if close_block and ci == len(cues) - 1 and len(lines) >= 2:
+            end = max(c["end"] + 0.15, total or 0.0)
+            subs.append(("\n".join(lines), c["start"], end))
+            continue
         tot = sum(len(x.replace(" ", "")) for x in lines) or 1
         t = c["start"]
         span = c["end"] - c["start"] + 0.15
@@ -339,7 +378,8 @@ def chunk_subs(cues):
 
 
 def render(v: dict, bg: Image.Image, out_silent: Path) -> None:
-    total, cues, subs = v["total"], v["cues"], chunk_subs(v["cues"])
+    total, cues, subs = v["total"], v["cues"], chunk_subs(v["cues"], v["total"])
+    close = subs[-1] if subs and "\n" in subs[-1][0] else None
     n = int(round(total * FPS))
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{SW}x{SH}", "-r", str(FPS), "-i", "-",
            "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", str(out_silent)]
@@ -369,6 +409,8 @@ def render(v: dict, bg: Image.Image, out_silent: Path) -> None:
                     fr.alpha_composite(sub_layer(ln))
                     break
         else:
+            if close is not None and T >= close[1]:
+                fr.alpha_composite(sub_layer(close[0]))
             if teaser:
                 fr.alpha_composite(teaser_layer(teaser, T - cta_start))
             fr.alpha_composite(cta_layer(T - cta_start))
@@ -379,9 +421,20 @@ def render(v: dict, bg: Image.Image, out_silent: Path) -> None:
 
 
 def srt(subs, path: Path):
+    """SRT 는 항목당 한 줄 유지(parse_srt 가 여러 줄을 합쳐 읽음). 블록('\\n')은 줄별로 시간을 나눈다."""
     def ts(x):
         ms = int(round(x * 1000)); return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
-    path.write_text("".join(f"{i + 1}\n{ts(s)} --> {ts(e)}\n{ln}\n\n" for i, (ln, s, e) in enumerate(subs)), encoding="utf-8")
+    items = []
+    for ln, s, e in subs:
+        parts = ln.split("\n")
+        if len(parts) == 1:
+            items.append((ln, s, e)); continue
+        tot = sum(len(x.replace(" ", "")) for x in parts) or 1
+        t = s
+        for x in parts:
+            d = (e - s) * len(x.replace(" ", "")) / tot
+            items.append((x, t, t + d)); t += d
+    path.write_text("".join(f"{i + 1}\n{ts(s)} --> {ts(e)}\n{ln}\n\n" for i, (ln, s, e) in enumerate(items)), encoding="utf-8")
 
 
 def check_short_facts(episode: str) -> bool:
@@ -393,11 +446,11 @@ def check_short_facts(episode: str) -> bool:
     return rep["ok"]
 
 
-def apply_anchor(final: Path, mode: str, loop: Path) -> None:
+def apply_anchor(final: Path, mode: str, loop: Path, src: Path | None = None) -> None:
     """렌더·mux 뒤의 합성 단계. 루프가 없으면 그 자리에서 만든다."""
     from studio.pipeline import anchor_loop as al
     if not loop.exists():
-        al.make_loop(al.DEFAULT_SRC, loop)
+        al.make_loop(src or al.DEFAULT_SRC, loop)
     if mode == "opening":
         log("앵커 오프닝: " + str(al.prepend_opening(final, loop, final, opening_seconds=3.6,
                                                  hook_text=" ".join(HOOK), sub_text="숫자로 읽는 세상")))
