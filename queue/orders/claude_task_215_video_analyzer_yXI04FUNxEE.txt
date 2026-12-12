@@ -1,0 +1,65 @@
+[215] video-analyzer 실전 분석 — 주열님 요청 4번째 링크(클리프 애스니스 AI·퀀트 인터뷰)
+작성: 금떵이 2026-12-12 13:4x · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main b8bcc10
+작업 성격: **분석 실행만**. 도구 코드·프롬프트를 고치지 않는다. 리포트 1편 + 실행 로그 + 히스토리 3줄만 추가한다. 15~40분.
+근거: 주열님이 보낸 유튜브 링크(2026-12-12 13:4x). 제목은 YouTube oEmbed 로 확인한 값이고, 길이·조회수·자막은 실행하면서 확인해 리포트에 적는다.
+ - https://youtu.be/yXI04FUNxEE — 「헤지펀드와 퀀트는 AI를 이렇게 쓴다 | 클리프 애스니스(Cliff Asness) "바이브 코더는 알파를 내주는 쪽"」 / WhatTheyTalked
+ - 앞선 #214(12vdkYE37dk·MruzW8_4_ZU·hb7BoGkT0jE)와 **다른 이슈**다. #214 의 리포트·로그·커밋을 건드리지 않는다.
+
+■ 0. 하지 말 것 (하나라도 어기면 실패)
+ - `video-analyzer\video_analyzer.py`·`prompt.txt`(v2)·`requirements.txt`·`README.md` 수정 금지. 판정이 기대와 달라도 프롬프트를 고치지 않는다.
+ - `video-analyzer\` 밖 기존 파일 수정 금지. 예외는 ①`docs\CLAUDE_HISTORY.md` 끝에 #215 3줄 추가 ②아래 커밋·push 단계. `queue\`·`studio\`·`STANDARDS.md`·`presets\`·`scripts\`·`tools\`·`.gitignore` 는 건드리지 않는다(`queue\` 는 워커 몫).
+ - #214 산출물(`video-analyzer\reports\*_12vdkYE37dk.md`·`*_MruzW8_4_ZU.md`·`*_hb7BoGkT0jE.md`, 해당 logs) 덮어쓰기·이름변경·삭제 금지.
+ - 영상·오디오 저장·커밋 금지(mp4·m4a·wav·webm). 오디오는 `work\video_analyzer\<id>\` 임시만 받고 전사 후 즉시 삭제한다.
+ - 유료 API·결제 금지. Gemini 는 무료 키(`studio\.env`)만, 실패하면 로컬 Ollama. `pip install` 금지.
+ - 키 원문 출력 금지 — 콘솔·리포트·로그·커밋 어디에도 GEMINI_API_KEY 값이 나오면 안 된다(mask·bool 만).
+ - 쿠키·브라우저 프로필 복사·업로드 금지. yt-dlp 에 넘기는 것은 `--cookies-from-browser chrome` 1회까지.
+ - `git add -A` 금지(파일 지정). force push 금지.
+ - 수치·판정을 지어내지 않는다. 자막을 못 얻으면 없다고 리포트에 쓴다.
+
+■ 1. 준비
+ 1) `git pull --ff-only` → `git log --oneline -3`
+ 2) `studio\.venv\Scripts\python.exe video-analyzer\video_analyzer.py --selftest` → `SELFTEST OK` 인지 먼저 확인. 안 나오면 원문 300자만 적고 §5.
+ 3) 요약 엔진 확인(값 출력 금지):
+    `studio\.venv\Scripts\python.exe -c "from studio.gemini_text import api_key; print('gemini_key', bool(api_key()))"`
+    `studio\.venv\Scripts\python.exe -c "from ai_gateway.adapters.ollama_text import OllamaTextAdapter as A; print('ollama_up', A().is_up())"`
+    → 둘 다 False 면 §5(리포트 뼈대만). Ollama 가 True 면 `http://127.0.0.1:11434/api/tags` 로 모델명을 확인해 기록한다(도구 기본: qwen3:14b).
+
+■ 2. 실행
+ `studio\.venv\Scripts\python.exe video-analyzer\video_analyzer.py --url https://youtu.be/yXI04FUNxEE`
+ - 자막 경로(a~e)·자막 글자 수·엔진·모델·단계별 소요 초·재시도를 그대로 기록한다.
+ - "Sign in to confirm you're not a bot" 이 나오면 같은 명령에 `--cookies-from-browser chrome` 을 **1회만** 붙여 재시도하고 결과를 적는다.
+ - 자막이 없으면 도구가 자동으로 오디오 다운로드 + faster-whisper 전사(d)로 간다. 인터뷰 영상이라 길면 전사에 시간이 걸리니 중간에 끊지 말고 기다린다(워커 lease 는 60초마다 연장된다).
+ - 실패해도 리포트 파일은 만들어진다. 원문 에러 300자와 단계별 실패 사유를 적고 §3으로.
+ - 판정을 미리 정하지 않는다 — 프롬프트 v2 기준으로만 쓴다(유료 구독·상용 라이선스가 전제면 비용 줄에 적고 그 자체를 '불가' 이유로 삼는다).
+
+■ 3. 확인
+ `video-analyzer\reports\<분석일>_yXI04FUNxEE.md` — 첫 줄에 원본 URL·분석 시각, 판정이 '적용 가능/나중에 검토/불가' 중 하나, 1페이지 이내, 키·'최강'·'무조건' 없음. `video-analyzer\logs\<분석일>_yXI04FUNxEE.run.json` 도 있는지 확인.
+
+■ 4. 문서·드라이브
+ - `docs\CLAUDE_HISTORY.md` 끝에 3줄:
+   `## #215 video-analyzer 실전 분석 — 클리프 애스니스 AI·퀀트 인터뷰 (2026-12-12)`
+   ① 요약 — 리포트 경로·판정·자막 경로(a~e)·엔진(Gemini/Ollama 중 답한 쪽과 모델)·소요.
+   ② 근거 — <커밋 해시>·주열님 요청 링크·`video-analyzer\reports\<분석일>_yXI04FUNxEE.md`.
+   ③ 유효 — 도구 코드 무변경(prompt v2 그대로) / 남은 위험(유튜브 봇 차단·자막 없음, 긴 인터뷰 STT 시간).
+ - best-effort: `G:\내 드라이브\shorts-queue\rendered\video_analyzer\` 에 리포트 복사(G: 없으면 생략하고 로그에 적는다).
+
+■ 5. 커밋·push
+ - `git status --short` 로 `work\`·오디오·키가 안 들어갔는지 확인한다.
+ - 파일 지정 add → 커밋 1개: `docs(video-analyzer): #215 클리프 애스니스 AI·퀀트 인터뷰 분석 리포트 (yXI04FUNxEE)` — report 1편, log 1편, `docs/CLAUDE_HISTORY.md`
+ - `git push origin main` → `git log -2 --oneline` 해시를 로그에 적는다.
+
+■ 6. 실패했을 때
+ - selftest 실패: 원문 300자만 적고 중단한다(도구를 고치지 않는다).
+ - 요약 엔진 둘 다 불가: 리포트 뼈대(메타·자막 유무)까지만 만들고 리포트에 "요약 엔진 없음(확인: gemini_key False·ollama_down)" 을 명시한 뒤 §5로.
+ - 자막·STT 전부 실패: 리포트에 "자막 없음, STT 실패: <원인 200자>" 를 남기고 그대로 커밋한다(리포트를 지어내지 않는다).
+ - 결과 로그: `G:\내 드라이브\shorts-queue\done\claude_task_215_video_analyzer_yXI04FUNxEE_result.log`
+
+■ 7. 결과 로그에 꼭 남길 것 (복사해도 되게)
+ ① 커밋 SHA ② 제목·채널·길이·조회수 ③ 자막 경로(a~e)·자막 글자 수 ④ 엔진·모델(Gemini 성공/실패 원문·Ollama 폴백 여부·모델명) ⑤ 판정 문장 원문 ⑥ 단계별 소요 초 ⑦ 신규 파일 목록 ⑧ 드라이브 복사 결과 ⑨ 못 한 것·남은 위험 ⑩ 다음 조치 1줄
+
+■ 8. 완료 기준 (이게 다 참이어야 끝)
+ - `video-analyzer\reports\<분석일>_yXI04FUNxEE.md` 와 `video-analyzer\logs\<분석일>_yXI04FUNxEE.run.json` 이 origin/main 에 있다.
+ - 리포트: 첫 줄에 원본 URL·분석 시각, 판정이 세 낱말 중 하나, 1페이지 이내, 키·과장 표현 없음.
+ - `video-analyzer\video_analyzer.py`·`prompt.txt` 는 실행 전과 같다(무변경). #214 리포트·로그는 그대로다.
+ - mp4·오디오·`work\` 가 커밋에 없다. 유료 결제 없이 돌았다.
+ - 마지막 보고는 CLAUDE.md 규칙대로 3줄 이내 쉬운 한국어.
