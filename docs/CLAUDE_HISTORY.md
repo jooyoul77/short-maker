@@ -317,3 +317,7 @@
 - 근거: 이번 커밋(feat/lock/docs 3개), 합성·재렌더 0회, 관련 pytest·`--selftest` 통과.
 - 유효: B는 테스트 3컷 근거이고 운영 11컷 실측·청취는 다음 렌더에서 쌓인다. 남은 위험: 정렬 실패 컷은 비강조로 통과.
 - 보강(#236 후속): 클론 워커는 `soundfile.write` 로 **float wav** 를 쓴다 — `anchor_emphasis` 가 s16 컷만 받던 게이트를 형식 무관으로 고쳤다(처리는 24000Hz mono, 결과는 원본 sample_rate·channels·sample_fmt 로 되쓰기). 이 수정 전에는 운영 컷이 전부 "형식 불일치"로 비강조 통과했다. `tests/test_anchor_emphasis.py::test_batch_applies_emphasis_on_clone_success` 가 float 컷·클론 성공 경로를 검사한다.
+
+- #237 B안 강조 11컷 샘플: 운영 경로(anchor_voice.batch→anchor_emphasis)로 11컷 합성·합본 59.23초, 강조 11/11 적용, 컷 CER 최대 0.043, LUFS -20.4.
+- 근거 커밋 62f9b51(#236). 랩 studio/tools/anchor_b_11cuts_lab.py, 리포트 docs/reviews/anchor_b_11cuts_report.md, 대조본(강조 전) 포함.
+- 유효: STT 수치 통과. 남은 위험: 사람 귀 청취 미확인(주열님 판단 대기), 합본 전체 재전사 안 함.
