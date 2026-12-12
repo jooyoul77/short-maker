@@ -1885,22 +1885,27 @@
     "qk_eb69d41c823ff4e6": {
       "name": "claude_task_248_anchor_lipsync_preview.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:12528:2026-12-11T12:04:36",
-        "pid": 12528,
-        "acquired_at": "2026-12-12 20:36:33",
-        "expires_at": "2026-12-12 20:54:42",
-        "renewed_at": "2026-12-12 20:44:42"
-      },
+      "lease": null,
       "created_at": "2026-12-12 20:36:31",
-      "updated_at": "2026-12-12 20:36:33",
+      "updated_at": "2026-12-12 20:49:45",
       "pending_since": "2026-12-12 20:36:31",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 789,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261212-203636_claude_task_248_anchor_lipsync_preview_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-12 20:49:45"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -1939,7 +1944,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-12 19:52:02"
+    "last_success_at": "2026-12-12 20:49:45"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
