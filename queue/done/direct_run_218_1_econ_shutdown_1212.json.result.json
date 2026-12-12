@@ -1,0 +1,17 @@
+{
+  "rc": 0,
+  "seconds": 128,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261212-134157_direct_run_218_1_econ_shutdown_1212_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "issue_20261212_shutdown_senate.srt",
+    "issue_20261212_shutdown_senate_final.mp4",
+    "issue_20261212_shutdown_senate_final.script.txt",
+    "issue_20261212_shutdown_senate_final_script.json",
+    "issue_20261212_shutdown_senate_meta.txt",
+    "issue_20261212_shutdown_senate_order.json",
+    "progress.json",
+    "status.json"
+  ],
+  "finished_at": "2026-12-12 13:44:07"
+}
