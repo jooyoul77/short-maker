@@ -351,3 +351,6 @@
 - 2026-12-12 #254 앵커 눈·시선 2·3단계: 다중 깜빡임(쉼 기반 3~5초)·시선 고개 마스크 워프·음성 타임라인 자동 배치·12초 미리보기, 게이트 4항목 미달(SSIM·p2p·홍채·입 t=4.0)
   - 설정 anchor_tuning_stage2_v1(새 이름), 리포트 docs/reviews/anchor_studio_stage2_254_report.md
   - 홍채 상대 이동 1.0~2.5px 미달(그래프 -1.0, 원고 +0.1~0.5) — 원인 미규명, 추천: 조정 후 재테스트
+- 2026-12-13 #255 앵커 눈: 비대칭 깜빡임 blink_a3·쉼 전용 pick_blink_plan3·iris_shift 평탄부 확대(−2.4px)·A/B/C 12초 3종 렌더
+- #255 게이트: 홍채 2.16px·얼굴 SSIM 0.948·p2p 식 #253 대비 미달(7.62/7.03 재현 안 됨 → 절대기준 철회)
+- #255 결과물 rendered/anchor_studio_255/ · 리포트 docs/reviews/anchor_studio_stage3_255_report.md

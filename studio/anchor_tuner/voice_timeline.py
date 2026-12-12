@@ -211,3 +211,62 @@ if __name__ == "__main__":
     import sys
     if "--stage2" in sys.argv:
         print(make_stage2_config())
+
+
+# ---- #255: 쉼 전용 불규칙 깜빡임 + 그래프 시선 1곳(원고 시선 없음) + 시안 3종 정의 ----
+VARIANTS = {"A": {"blink": False, "depth": 0.0, "gaze": False, "name": "깜빡임 끔·정면(입 기준선)"},
+            "B": {"blink": True, "depth": 0.8, "gaze": False, "name": "쉼 깜빡임 2회·depth 0.8·정면"},
+            "C": {"blink": True, "depth": 0.8, "gaze": True, "name": "B + 그래프 시선 1곳"}}
+
+
+def build_stage3(an: dict, motion: dict, graph_sentence: int = 2) -> dict:
+    """순수 함수(테스트용). 반환 {auto, blinks, gaze_windows, warnings, verify, variants}."""
+    from . import eyelid_curve as EC
+    dur = an["duration"]; speech = speech_segments(an["silences"], dur); warns: list[str] = []
+    if not speech:
+        return {"auto": [], "blinks": [], "gaze_windows": [], "warnings": ["음성 문장 없음"], "verify": [], "variants": VARIANTS}
+    gi = min(max(graph_sentence, 1), len(speech)) - 1
+    plan = EC.pick_blink_plan3(an["silences"], dur)
+    blinks = [{"t": round(t, 3), "reason": why} for t, why in plan]
+    s, e = speech[gi]
+    start, end = s + 0.15, e - 0.25
+    for b in blinks:   # 시선 해제 램프가 깜빡임과 겹치면 해제를 앞당긴다
+        if b["t"] < end + RAMP and b["t"] + EC.BLINK_LEN3 > start - 0.05 and b["t"] > start:
+            end = min(end, b["t"] - RAMP - 0.02)
+    win, ev = [], []
+    if end - start > 0.3:
+        win.append({"start": round(start, 3), "end": round(end, 3), "target": "graph",
+                    "reason": f"그래프 설명 문장 {s:.2f}~{e:.2f}초: 시작+0.15 ~ {end:.2f}(깜빡임과 램프 겹침 방지로 앞당김 포함)"})
+        ev += [{"t": win[0]["start"], "kind": "gaze", "value": "graph", "reason": "그래프 설명 문장"},
+               {"t": win[0]["end"], "kind": "gaze", "value": "front", "reason": "그래프 시선 해제(쉼 안에서 복귀)"}]
+    else:
+        warns.append("그래프 문장이 너무 짧아 그래프 시선 생략")
+    for b in blinks:
+        ev.append({"t": b["t"], "kind": "blink", "value": "stage3", "reason": b["reason"]})
+    n_sil = sum(1 for a_, b_ in an["silences"] if b_ - a_ >= EC.BLINK_LEN3 + 0.1)
+    if len(blinks) < 3:
+        warns.append(f"쉼 {n_sil}곳 → {len(blinks)}회, 간격 {max(len(blinks) - 1, 0)}개")
+    if blinks and blinks[0]["t"] > 4.0:
+        warns.append(f"처음 {blinks[0]['t']:.1f}초에는 깜빡임이 없다(쉼 전용 규칙)")
+    verify = []
+    for b in blinks:
+        t = b["t"]; ins = any(s0 - 0.1 <= t <= e0 + 0.1 for s0, e0 in an["silences"])
+        ws = [r for tt, r in zip(an["win_t"], an["win_rms"]) if tt + 0.1 > t and tt < t + EC.BLINK_LEN3]
+        mx = max(ws) if ws else 0.0; db = 20 * __import__("math").log10(max(mx, 1e-9))
+        verify.append({"t": t, "inside_silence_pm0.1": ins, "max_rms_100ms": round(mx, 5), "max_rms_db": round(db, 1), "below_-35dB": db < -35.0})
+    ev.sort(key=lambda x: x["t"])
+    return {"auto": ev, "blinks": blinks, "gaze_windows": win, "warnings": warns, "verify": verify, "variants": VARIANTS}
+
+
+def make_stage3_config(base="studio/anchor_tuner/configs/anchor_tuning_stage2_v1.json", name="anchor_tuning_stage3_v1", graph_sentence=2, graph_iris=-2.0):
+    """#254 설정을 읽기만 하고 새 이름으로 저장. 머리 기준선 nod=tilt=0."""
+    import copy
+    cfg = copy.deepcopy(schema.load_config(schema.ROOT / base))
+    an = analyze(cfg["timeline"]["audio"], cfg["timeline"]["duration_s"])
+    r = build_stage3(an, cfg["motion"], graph_sentence)
+    cfg["name"] = name; cfg["locked"] = False
+    cfg["motion"]["nod_strength"] = 0.0; cfg["motion"]["tilt_strength"] = 0.0
+    cfg["motion"]["gaze"]["graph"]["iris"] = graph_iris
+    cfg["timeline"].update(auto=r["auto"], blinks=r["blinks"], gaze_windows=r["gaze_windows"], stage2_warnings=r["warnings"], stage3_verify=r["verify"])
+    cfg["mouth"] = {**cfg["mouth"], "blink_depth": 0.8, "variants": r["variants"]}
+    return schema.save_config(cfg)

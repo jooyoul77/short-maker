@@ -118,9 +118,13 @@ def build_driving(cfg, out_mp4, audio=None, log=print) -> dict:
     cache, avals, out_diff, poses = {}, [], 0, []
     for i in range(n):
         t = i / FPS
-        a = round(EC.multi_a(t, starts), 4); avals.append(a)
+        depth = (cfg.get("mouth") or {}).get("blink_depth")   # #255: 있으면 비대칭 곡선 blink_a3, 없으면 #254 곡선
+        a = round(EC.multi_a3(t, starts, depth=float(depth)) if depth is not None else EC.multi_a(t, starts), 4); avals.append(a)
         if stage2:
-            ps = M.pose2(t, cfg["motion"], ev, windows); io = round(ps["iris"], 1); poses.append([round(ps[k], 3) for k in ("dx", "dy", "rot", "iris")])
+            ps = M.pose2(t, cfg["motion"], ev, windows); io = round(ps["iris"], 1)
+            if depth is not None and a > 0:
+                io = 0.0     # #255: 깜빡임 동안 눈동자 고정
+            poses.append([round(ps[k], 3) for k in ("dx", "dy", "rot", "iris")])
             if (a, io) not in cache:
                 f = img.copy()
                 if abs(io) >= 0.05:
@@ -224,11 +228,14 @@ def main(argv=None):
     ap.add_argument("--out", default="rendered/anchor_studio_stage1_12s.mp4")
     ap.add_argument("--dry-run", action="store_true"); ap.add_argument("--check", action="store_true")
     ap.add_argument("--bbox-shift", type=int, default=None); ap.add_argument("--extra", nargs="*", default=[])
-    ap.add_argument("--workdir", default=str(WORK))
+    ap.add_argument("--workdir", default=str(WORK)); ap.add_argument("--variant", choices=["A", "B", "C"], default=None)
     a = ap.parse_args(argv)
     if a.check:
         print(json.dumps(check_ready(), ensure_ascii=False, indent=1)); return 0
     cfg = schema.load_config(a.config) if a.config else schema.default_config()
+    if a.variant:
+        from . import variants
+        cfg = variants.apply_variant(cfg, a.variant)
     mc = cfg.get("mouth") or schema.MOUTH_DEFAULT
     bs = mc["bbox_shift"] if a.bbox_shift is None else a.bbox_shift
     wd = Path(a.workdir); audio = Path(a.audio) if Path(a.audio).is_absolute() else ROOT / a.audio

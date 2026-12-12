@@ -216,3 +216,64 @@ def pick_blink_starts(silences, dur=11.05, lo=0.9, hi=10.3, gap=(3.0, 5.0), defa
     """깜빡임 시작 시각 list[float] (2~3개). 이유는 pick_blink_plan 참고."""
     ss = [e for _, e in (silences or [])]
     return [t for t, _ in pick_blink_plan(silences, dur, lo, hi, gap, default_iv, sentence_starts=ss)]
+
+
+# ---- #255: 비대칭 깜빡임(닫힘 빠르고 열림 느림) + 쉼 전용 불규칙 배치. blink_a/multi_a/pick_blink_plan 은 역호환으로 그대로 ----
+BLINK_LEN3 = 0.36   # 닫힘 0.08(2프레임) + 유지 0.08(3프레임 안팎) + 열림 0.20(5프레임)
+
+
+def blink_a3(t, t0, close_s=0.08, hold_s=0.08, open_s=0.20, depth=1.0):
+    """a = depth x 스무스스텝. 0~close_s 0->depth, hold_s 유지, open_s 동안 depth->0 (닫힘:열림 = 2:5)."""
+    u = t - t0
+    if u <= 0 or u >= close_s + hold_s + open_s:
+        return 0.0
+    if u < close_s:
+        return depth * _ss(u / close_s)
+    if u <= close_s + hold_s:
+        return float(depth)
+    return depth * (1.0 - _ss((u - close_s - hold_s) / open_s))
+
+
+def multi_a3(t, starts, close_s=0.08, hold_s=0.08, open_s=0.20, depth=1.0):
+    """여러 깜빡임 — 겹치면 깊은 쪽."""
+    return max((blink_a3(t, t0, close_s, hold_s, open_s, depth) for t0 in starts), default=0.0)
+
+
+def pick_blink_plan3(silences, dur=11.05, lo=1.0, hi=10.3, gap=(3.0, 5.0), blink_len=BLINK_LEN3,
+                     lead=0.10, margin=0.05, min_diff=0.3, avoid=()):
+    """[(t, reason)] — 쉼 안에서만. 쉼 시작+lead 에 시작, 쉼이 짧으면 가운데. 깜빡임 전체가 쉼±margin 안에 들어와야 하고
+    쉼이 blink_len+2*margin 미만이면 후보 제외. 쉼이 아닌 곳은 채우지 않는다(횟수가 줄어도 그대로).
+    선택: 인접 간격 gap 범위 + 3회 이상이면 인접 간격끼리 min_diff 이상 달라야 함, 가능한 최대 횟수, 같으면 가장 왼쪽 조합."""
+    from itertools import combinations
+    cands = []
+    for s, e in sorted(silences or []):
+        if e - s < blink_len + 2 * margin - 1e-9:
+            continue
+        t = s + lead; why = f"쉼 {s:.3f}~{e:.3f} 시작+{lead:.2f}"
+        if t + blink_len > e + margin + 1e-9:
+            t = (s + e) / 2 - blink_len / 2; why = f"쉼 {s:.3f}~{e:.3f} 가운데"
+        if t < s - margin - 1e-9 or t + blink_len > e + margin + 1e-9:
+            continue
+        if t < lo - 1e-9 or t + blink_len > hi + 1e-9 or t + blink_len > dur:
+            continue
+        if any(t < b and t + blink_len > a for a, b in avoid):
+            continue
+        cands.append((round(t, 3), why))
+
+    def ok(sel):
+        ts = [t for t, _ in sel]; g = [b - a for a, b in zip(ts, ts[1:])]
+        if any(x < gap[0] - 1e-9 or x > gap[1] + 1e-9 for x in g):
+            return False
+        return not (len(sel) >= 3 and any(abs(x - y) < min_diff - 1e-9 for x, y in zip(g, g[1:])))
+    for n in range(len(cands), 0, -1):
+        for combo in combinations(cands, n):
+            if ok(combo):
+                return list(combo)
+    return []
+
+
+def eye_frame_ids(t0, depth=1.0, fps=25):
+    """B 의 첫 깜빡임 기준 프레임 번호: open=i0-1, peak=a 최대(첫 프레임), reopen=peak+3."""
+    i0 = int(round(t0 * fps)); vals = [blink_a3(i / fps, t0, depth=depth) for i in range(i0, i0 + 12)]
+    pk = i0 + int(max(range(len(vals)), key=lambda k: (round(vals[k], 6), -k)))
+    return {"i0": i0, "open": max(i0 - 1, 0), "peak": pk, "reopen": pk + 3}

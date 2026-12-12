@@ -230,14 +230,27 @@ def warp_head(img, base, center, rot, dx, dy, mask):
 
 
 def iris_shift(eye, img, base, dx):
-    """홍채(+주변 공막)를 가로 dx px 통째로 이동(평평한 가중치 → 홍채 가장자리가 실제로 dx 만큼 움직임). 눈 윤곽 안쪽에서만."""
-    r = eye.irs * 1.4
+    """#255: 홍채를 가로 dx px 통째로 이동. 가중치 d<=1.15*irs 는 1.0(림벌 링 포함), 1.15~1.45*irs 에서 0 으로 페더, ROI=1.6*irs.
+    눈 윤곽 밖 0. 홍채가 빠진 자리(초승달)에 어두운 잔재가 남으면 공막 밝기(눈 흰자 중앙값)로 채운다."""
+    irs = eye.irs; r = 1.6 * irs
     x0, x1, y0, y1 = int(eye.iris[0] - r) - 2, int(eye.iris[0] + r) + 3, int(eye.iris[1] - r) - 2, int(eye.iris[1] + r) + 3
     roi = base[y0:y1, x0:x1]
-    sh = cv2.warpAffine(roi, np.float32([[1, 0, dx], [0, 1, 0]]), (x1 - x0, y1 - y0), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    M = np.float32([[1, 0, dx], [0, 1, 0]])
+    sh = cv2.warpAffine(roi, M, (x1 - x0, y1 - y0), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
     Y, X = np.mgrid[y0:y1, x0:x1].astype(np.float32)
-    d = np.sqrt(((X - eye.iris[0]) / r) ** 2 + ((Y - eye.iris[1]) / r) ** 2)
-    w = 1 - np.clip((d - 0.7) / 0.3, 0, 1) ** 2 * (3 - 2 * np.clip((d - 0.7) / 0.3, 0, 1))
+    d = np.sqrt((X - eye.iris[0]) ** 2 + (Y - eye.iris[1]) ** 2) / irs
+    u = np.clip((d - 1.15) / 0.30, 0, 1); w = 1 - u * u * (3 - 2 * u)
     xi = np.clip((X - eye.x0).astype(int), 0, len(eye.top) - 1)
-    w = (w * np.clip((Y - eye.top[xi]) / 2.0, 0, 1) * np.clip((eye.bot[xi] - Y) / 2.0, 0, 1))[..., None]
+    ap = np.clip((Y - eye.top[xi]) / 2.0, 0, 1) * np.clip((eye.bot[xi] - Y) / 2.0, 0, 1)
+    g = roi.astype(np.float32).mean(axis=2)
+    sm = (ap > 0.99) & (d > 1.1) & (g > np.percentile(g[(ap > 0.99) & (d > 1.1)], 50) if ((ap > 0.99) & (d > 1.1)).any() else False)
+    if sm.sum() >= 10:
+        scl = np.median(roi[sm].reshape(-1, 3), axis=0).astype(np.float32); sg = float(scl.mean())
+        m0 = ((d <= 1.05) & (ap > 0.5)).astype(np.uint8)
+        m1 = cv2.warpAffine(m0, M, (x1 - x0, y1 - y0), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT)
+        vac = cv2.GaussianBlur(((m0 > 0) & (m1 == 0)).astype(np.float32), (0, 0), 0.7)
+        dark = (sh.mean(axis=2) < sg - 20).astype(np.float32)
+        fw = (vac * dark)[..., None]
+        sh = sh * (1 - fw) + scl[None, None, :] * fw
+    w = (w * ap)[..., None]
     img[y0:y1, x0:x1] = np.clip(img[y0:y1, x0:x1] * (1 - w) + sh * w + 0.5, 0, 255).astype(np.uint8)
