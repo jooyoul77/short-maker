@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 184,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261212-211749_claude_task_251_anchor_blink_render_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-12 21:20:54"
+}
