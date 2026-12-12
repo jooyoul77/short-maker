@@ -65,6 +65,15 @@ SENT_SPLIT = re.compile(r"(?<=[.!?…])\s+|\n+")
 AVG_LIMIT = 16      # 평균 글자 수(공백 제외) 이 값 초과 → 경고 (목표 7~12)
 LONG_LIMIT = 22     # 한 문장 이 값 초과 → 경고
 
+# #238 채널별 예외 — 새 설정으로만 얹는다(BANNED·인사형 훅은 모든 채널 공통). None/"default" = 기존 동작.
+CHANNEL_PROFILES: dict[str, dict] = {
+    "default": {},
+    "shorts_hook": {"skip_first_sentence": True, "avg_limit": 20, "long_limit": 26},
+    "product_review": {"memo": True, "avg_limit": 24, "long_limit": 32, "full_script": False},
+    "econ_short": {"strict_preserve": True},
+    "blog": {"avg_limit": 28, "long_limit": 40},
+}
+
 
 def sentences(text: str) -> list[str]:
     return [s.strip() for s in SENT_SPLIT.split(text or "") if s and s.strip()]
@@ -74,10 +83,16 @@ def _len(s: str) -> int:
     return len(re.sub(r"[\s.,!?…~\"'·]", "", s))
 
 
-def check(text: str, full_script: bool | None = None, reference: str | None = None) -> dict:
+def check(text: str, full_script: bool | None = None, reference: str | None = None,
+          channel: str | None = None) -> dict:
     """대본 1편 검사. full_script=None 이면 4문장 이상일 때 전체 대본으로 보고 ④ 단점 유무까지 본다.
     reference(원문)가 오면 humanize_preserve 로 숫자·인용·서법·대구 보존도 함께 본다."""
+    prof = CHANNEL_PROFILES.get(channel or "default", {})
+    avg_limit = prof.get("avg_limit", AVG_LIMIT)
+    long_limit = prof.get("long_limit", LONG_LIMIT)
     sents = sentences(text)
+    if full_script is None and "full_script" in prof:
+        full_script = prof["full_script"]
     full = len(sents) >= 4 if full_script is None else bool(full_script)
     issues: list[dict] = []
 
@@ -101,7 +116,7 @@ def check(text: str, full_script: bool | None = None, reference: str | None = No
     preserve = None
     if reference is not None:
         from ai_gateway.humanize_preserve import check_preserve
-        preserve = check_preserve(reference, text or "")
+        preserve = check_preserve(reference, text or "", strict=bool(prof.get("strict_preserve")))
         seen = {(i["rule"], i["detail"]) for i in issues}
         issues.extend(i for i in preserve["issues"] if (i["rule"], i["detail"]) not in seen)
     if full and not CAVEAT.search(text or ""):
@@ -109,13 +124,15 @@ def check(text: str, full_script: bool | None = None, reference: str | None = No
     if len(re.findall(r"마치|처럼", text or "")) > 2:
         add("warn", 3, "비유가 여러 개", "", "생활 비유 1개만 끝까지")
 
+    if prof.get("skip_first_sentence"):
+        sents = sents[1:]          # 훅 첫 문장은 길이 계산에서만 제외
     lens = [_len(s) for s in sents]
     avg = round(sum(lens) / len(lens), 1) if lens else 0.0
     longest = max(sents, key=_len) if sents else ""
-    if avg > AVG_LIMIT:
+    if avg > avg_limit:
         add("warn", 2, "평균 문장이 김", f"평균 {avg}자", "7~12자 단문으로 쪼개기")
     for s, n in zip(sents, lens):
-        if n > LONG_LIMIT:
+        if n > long_limit:
             add("warn", 2, "긴 문장", f"{n}자: {s}", "한 호흡에 읽히게 나누기")
 
     errors = sum(1 for i in issues if i["level"] == "error")
@@ -150,15 +167,54 @@ PRESERVE_RULES = """[보존 규칙 — im-not-ai v2.5.4 정합]
 - 'A가 아니라 B' 대구는 1회까지만 쓴다.
 - '~로 읽힌다', '본질적으로', '방어 가능', '짚고 넘어가' 는 쓰지 않는다."""
 
+# #238 로컬 LLM 용 요약(전문 복사 아님) — build_system 이 PRESERVE_RULES 뒤에 붙인다.
+PROMPT_SUMMARY = """[AI 말투 8종 — 쓰지 않는다] 로 읽힌다 / 본질적으로 / 방어 가능 / 짚고 넘어가 / 핵심은 ~이다 / ~할 때입니다 / 다음 걸음 / ~이기 이전에
+[그 밖] 'A가 아니라 B' 대구는 1회까지 · '~고 ~고' 기계적 병렬 금지 · 번역투(~에 대해·~을 통해·~에 있어서·~측면에서) 금지"""
+
 
 def build_system(kind: str | None = None, base: str = "", signature: str | None = None) -> str:
     """kind=econ_cartoon|product_short — 5원칙 + 채널 시그니처를 붙인 시스템 지시문."""
     sig = signature or SIGNATURES.get(kind or "", "")
     head = "너는 한국 유튜브 쇼츠 대본 작가다. 실제 사람이 옆에서 말하듯 쓴다."
-    parts = [base.strip() or head, HUMANIZER_RULES, PRESERVE_RULES]
+    parts = [base.strip() or head, HUMANIZER_RULES, PRESERVE_RULES, PROMPT_SUMMARY]
     if sig:
         parts.append(f"마지막 문장(시그니처): \"{sig}\"")
     return "\n".join(parts)
+
+
+# ── #238 쇼츠 대본 자동 게이트 (경고 로그만 — 차단·예외 없음) ─────────────────────────
+def gate_script(text: str, *, job: str = "", channel: str = "default",
+                rewritten: str | None = None, log_dir: Path | None = None) -> dict:
+    res = {"checked": False, "channel": channel, "verdict": "", "score": 0, "errors": 0, "warnings": 0,
+           "rules": [], "used": None, "text": None, "log": None, "note": ""}
+    try:
+        use, used = text, "original"
+        if rewritten:
+            from ai_gateway.humanize_preserve import safe_rewrite
+            sr = safe_rewrite(text or "", rewritten, kind="econ_cartoon" if channel == "econ_short" else None,
+                              channel=channel)
+            use, used = sr["text"], sr["used"]
+        if not isinstance(use, str) or not use.strip():
+            res["note"] = "텍스트 없음"
+            return res
+        r = check(use, channel=channel, reference=text if (rewritten and used == "rewritten") else None)
+        res.update(checked=True, verdict=r["verdict"], score=r["score"], errors=r["errors"],
+                   warnings=r["warnings"], rules=sorted({i["rule"] for i in r["issues"]}),
+                   used=used, text=use)
+        from datetime import datetime
+        d = Path(log_dir) if log_dir else OUT
+        d.mkdir(parents=True, exist_ok=True)
+        now = datetime.now()
+        f = d / f"script_gate_{now:%Y%m%d}.jsonl"
+        row = {"ts": now.isoformat(timespec="seconds"), "job": job, "channel": channel, "verdict": r["verdict"],
+               "score": r["score"], "errors": r["errors"], "warnings": r["warnings"], "rules": res["rules"],
+               "used": used, "chars": len(use)}
+        with f.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        res["log"] = str(f)
+    except Exception as e:  # 게이트는 어떤 경우에도 호출자를 막지 않는다
+        res["note"] = f"gate 오류: {e}"
+    return res
 
 
 # ── 판별 샘플 (selftest / 단위 테스트 공용) ──────────────────────────────────────

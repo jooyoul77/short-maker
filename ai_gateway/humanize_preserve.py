@@ -204,6 +204,21 @@ def check_preserve(before: str, after: str, strict: bool = False, kind: str | No
             "issues": issues}
 
 
+def safe_rewrite(original: str, rewritten: str | None, *, kind: str | None = None,
+                 channel: str | None = None) -> dict:
+    """윤문본에 보존 error 가 하나라도 있으면 원본을 쓴다(#238). 예외 없음."""
+    try:
+        if not rewritten or not str(rewritten).strip():
+            return {"used": "original", "text": original, "report": {"skipped": "윤문본 없음"}}
+        strict = kind == "econ_cartoon" or channel == "econ_short"
+        rep = check_preserve(original, rewritten, strict=strict, kind=kind)
+        if rep["errors"] > 0:
+            return {"used": "original", "text": original, "report": rep}
+        return {"used": "rewritten", "text": rewritten, "report": rep}
+    except Exception as e:
+        return {"used": "original", "text": original, "report": {"error": str(e)}}
+
+
 # ── selftest ─────────────────────────────────────────────────────────────────
 SAMPLES: list[dict] = [
     {"id": "num_inject", "expect": "수치 주입",

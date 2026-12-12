@@ -765,6 +765,23 @@ def find_blog_drafts(create: bool = True) -> Path | None:
 
 
 # --------------------------------------------------------------------- 실행
+def _blog_anti_ai_warn(rep: dict, post: dict, mode: str) -> None:
+    """#238 발행 전 AI 말투 경고만 — 발행을 막지 않는다."""
+    try:
+        from ai_gateway.anti_ai_check import OUT, check
+        body = "\n".join(t for k, t in build_blocks(post) if k == "text")
+        r = check(body, channel="blog")
+        rules = sorted({i["rule"] for i in r["issues"]})
+        rep["anti_ai"] = {k: r[k] for k in ("verdict", "score", "errors", "warnings")}
+        OUT.mkdir(parents=True, exist_ok=True)
+        row = {"ts": datetime.now().isoformat(timespec="seconds"), "title": post.get("title"), "mode": mode,
+               **rep["anti_ai"], "rules": rules}
+        with (OUT / f"blog_warn_{datetime.now():%Y%m%d}.jsonl").open("a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    except Exception as e:
+        log(f"anti_ai 경고 생략: {e}")
+
+
 def run_one(pw, profile: Path, post: dict | None, mode: str, headless: bool,
             schedule: datetime | None = None) -> dict:
     """mode: dry-run | draft | publish. 리포트용 dict 반환 (예외는 status 로 변환)."""
@@ -796,6 +813,7 @@ def run_one(pw, profile: Path, post: dict | None, mode: str, headless: bool,
                 save_draft(page, fr)
                 rep["status"] = "draft_saved"
             else:
+                _blog_anti_ai_warn(rep, post, mode)
                 rep.update(publish(page, fr, post, schedule=schedule))
                 rep["status"] = "scheduled" if schedule else "published" if rep.get("url") else "publish_clicked"
             rep["ok"] = True

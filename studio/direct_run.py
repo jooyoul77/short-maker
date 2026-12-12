@@ -340,6 +340,26 @@ def run_product(name: str, payload: dict, queue: Path, fh, progress, dry_run: bo
     return {"files": [(str(src), dst) for src, dst in res.values()], "result": {"plan": plan, "stdout_tail": []}}
 
 
+def _anti_ai_gate(job: str, payload: dict, fh) -> dict | None:
+    """#238 대본 AI 티 게이트 — 경고 로그만. payload 불변·예외 없음·흐름 불변."""
+    try:
+        from ai_gateway.anti_ai_check import gate_script
+        if job == "issue_short":
+            beats = [b[0] for b in (payload.get("beats") or []) if isinstance(b, (list, tuple)) and b]
+            parts = list(payload.get("hook") or []) + beats + [payload.get("cta") or ""]
+            text, ch = " ".join(str(x) for x in parts if x), "econ_short"
+        elif job == "product_short":
+            text, ch = str(payload.get("narration") or payload.get("hook_text") or ""), "product_review"
+        else:
+            return None
+        g = gate_script(text, job=job, channel=ch)
+        if fh:
+            print(f"[anti_ai] gate {g['verdict'] or 'skip'} score={g['score']} rules={g['rules']}", file=fh)
+        return {k: g[k] for k in ("verdict", "score", "errors", "warnings", "log")}
+    except Exception:
+        return None
+
+
 def run_direct(job: str, payload: dict, queue: Path, fh, progress, dry_run: bool = False,
                name: str | None = None, options: dict | None = None) -> dict:
     """{"files": [(원본경로, rendered 에 쓸 이름)], "result": {...}}. name 은 payload(output_name) 로도 정해진다."""
@@ -347,8 +367,13 @@ def run_direct(job: str, payload: dict, queue: Path, fh, progress, dry_run: bool
     name = name or payload.get("output_name")
     if not isinstance(name, str) or not NAME_RE.match(name):
         raise ValueError("name 이 올바르지 않습니다")
+    gate = _anti_ai_gate(job, payload, fh)
     if job == "issue_short":
-        return run_issue(name, payload, options, dry_run, progress)
-    if job == "product_short":
-        return run_product(name, payload, Path(queue), fh, progress, dry_run)
-    raise ValueError(f"알 수 없는 job: {job}")
+        out = run_issue(name, payload, options, dry_run, progress)
+    elif job == "product_short":
+        out = run_product(name, payload, Path(queue), fh, progress, dry_run)
+    else:
+        raise ValueError(f"알 수 없는 job: {job}")
+    if gate and isinstance(out, dict) and isinstance(out.get("result"), dict):
+        out["result"]["anti_ai_gate"] = gate
+    return out

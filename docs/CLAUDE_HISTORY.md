@@ -321,3 +321,7 @@
 - #237 B안 강조 11컷 샘플: 운영 경로(anchor_voice.batch→anchor_emphasis)로 11컷 합성·합본 59.23초, 강조 11/11 적용, 컷 CER 최대 0.043, LUFS -20.4.
 - 근거 커밋 62f9b51(#236). 랩 studio/tools/anchor_b_11cuts_lab.py, 리포트 docs/reviews/anchor_b_11cuts_report.md, 대조본(강조 전) 포함.
 - 유효: STT 수치 통과. 남은 위험: 사람 귀 청취 미확인(주열님 판단 대기), 합본 전체 재전사 안 함.
+
+- #238 im-not-ai 4단계: safe_rewrite·gate_script(쇼츠 게이트, 경고만)·CHANNEL_PROFILES·PROMPT_SUMMARY·블로그 발행 전 경고(output/anti_ai/*.jsonl)
+- 게이트는 차단하지 않음. 윤문본에 숫자·인용 error 있으면 원본 사용. 자동 재윤문은 1주 오탐률 후 판단
+- 테스트: tests/test_script_gate.py, tests/test_anti_ai_channel.py

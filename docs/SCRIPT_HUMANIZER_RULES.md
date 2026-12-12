@@ -66,3 +66,10 @@
 | `가/이 아니라` 3회+ (warn) | 3 | 1회만 남기고 평서문(전멸 금지) |
 
 출처: epoko77-ai/im-not-ai v2.5.4 (MIT) — https://github.com/epoko77-ai/im-not-ai · 설치·사용: [HUMANIZE_KR.md](HUMANIZE_KR.md)
+
+## 자동 게이트·채널 예외 (#238)
+- **쇼츠 대본 게이트**: `studio/direct_run.py run_direct()` 가 `ai_gateway.anti_ai_check.gate_script()` 를 1회 호출한다. 경고 로그(`output/anti_ai/script_gate_YYYYMMDD.jsonl`)만 남기고 통과 — 렌더·발행은 절대 막지 않으며 payload 도 바꾸지 않는다(결과에 `anti_ai_gate` 만 붙음). 오탐률 = `verdict=ai_tone` 줄 수 ÷ 전체 줄 수.
+- **윤문본 안전 사용**: `humanize_preserve.safe_rewrite()` — 숫자 주입·직접 인용 소실·대구 전멸 등 error 가 하나라도 있으면 원본을 쓴다. 자동 재윤문은 1주일 오탐률을 본 뒤 판단.
+- **채널 예외**: `check(text, channel=…)` / `CHANNEL_PROFILES` — `shorts_hook`(첫 문장 길이 제외·허용치 20/26), `product_review`(메모체 20→24/32, `full_script=False`), `econ_short`(수치 소실도 error), `blog`(28/40), 기본 `default` 는 기존과 동일. 금지표현·인사형 훅은 모든 채널 공통.
+- **로컬 LLM**: `build_system()` 에 `PROMPT_SUMMARY`(AI 말투 8종·대구·번역투 요약) 추가.
+- **블로그**: `naver_blog_poster.run_one()` 이 발행 직전(`publish` 모드만) `channel="blog"` 검사 → `output/anti_ai/blog_warn_YYYYMMDD.jsonl`, 리포트 `anti_ai`. 경고만. 구글 블로거는 저장소에 발행기가 없어 미연결.
