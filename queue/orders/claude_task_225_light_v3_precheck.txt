@@ -1,0 +1,26 @@
+[225] v3 두 쇼츠의 컷별 STT 결과 출력 (읽기 전용 · 수정·렌더 금지 · light)
+작성: 금떵이 2026-12-12 15:03 · 리포 jooyoul77/short-maker (D:\shorts-maker)
+목적: #222로 새로 렌더한 `_v3` 두 편이 **모든 컷에서 자막(원문 숫자)과 실제 음성(구어체)** 이 같은지 확인해야 한다. 특히 숫자(소수점·억·원·퍼센트)가 음성에서 빠지거나 뭉개지지 않았는지 본다.
+
+■ 0. 하지 말 것
+ - 코드·파일 수정·삭제, git commit/push, 렌더·TTS·업로드·pytest 금지(GPU 0회).
+ - 드라이브(G:) 복사는 시도하지 않아도 된다(차단되면 그냥 건너뛴다).
+
+■ 1. 읽을 파일
+ - `work\issue_issue_20261212_shutdown_senate_v3\shorts\voice_precheck_report.json`
+ - `work\issue_issue_20261212_kospi_blackfriday_v3\shorts\voice_precheck_report.json`
+ (경로가 없으면 `dir work` 로 `*_v3` 폴더를 찾아 그 안의 `shorts\voice_precheck_report.json` 을 읽는다.)
+
+■ 2. 출력 (결과 로그에 그대로)
+ 각 파일마다:
+ - 최상단: 파일 경로, `status`, `reason`, `worst_cer`, `audio`(ok·seconds·lead_silence·tail_silence)
+ - 표: `cut | status | cer | heard | spoken`  ← heard 는 자르지 말고 그대로, spoken 은 report 의 `cuts[].spoken` 그대로
+ - 표 아래에 한 줄로: `missing_numbers` 가 비어 있지 않은 컷만 모아 `cut: [값들]` 형태로 적는다.
+
+■ 3. 결과 로그
+ `G:\내 드라이브\shorts-queue\done\claude_task_225_light_v3_precheck_result.log`
+ (G: 가 막히면 stdout 에만 출력한다 — 워커가 결과 로그로 남긴다.)
+
+■ 4. 완료 기준
+ - 두 파일의 컷별 표(14줄씩)가 출력에 있다.
+ - 저장소 변경 없음.
