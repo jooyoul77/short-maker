@@ -1,0 +1,101 @@
+[257] A안(80%) 눈썹·눈꼬리 당김 다듬기 — 눈썹 아래 마스크 상한 + 눈꼬리 가중치 감쇠 (12초 1편)
+작성: 금떵이 2026-12-13 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main `adce79d`
+앞 단계: #256(`19b2d76`) — 위꺼풀 전용 깜빡임(아래꺼풀·홍채 고정) A 80% / B 100%. 주열님이 **A(80%) 채택**하고 "눈썹·눈꼬리 당김만 살짝 다듬기"를 골랐다.
+목적: **#256 A 조건을 그대로 두고** 딱 두 가지만 고친다. ① 깜빡일 때 눈썹(특히 가운데)이 아래로 끌려 내려오는 것 ② 닫힌 선의 바깥 눈꼬리가 위로 뾰족하게 꺾이는 것(hook). 새 시안은 **1편(80%)**뿐이다. 100%는 만들지 않는다.
+
+■ 0. 이번 산출물 (이것만. 늘리지 않는다)
+ 1. `studio/anchor_tuner/eyelid_curve.py` — **새 함수만 추가**: `brow_floor()`, `blink_upper257()`, `fix_a_upper257()`, `fix_b_upper257()`, `frame_for_upper257()`. 기존 `blink`·`blink_upper`·`fix_a_upper`·`fix_b_upper`·`frame_for`·`frame_for_upper`·`upper_geom`·`curves`·`blink_a3`·`eye_frame_ids` 는 **한 글자도 바꾸지 않는다**(git diff 로 확인, #256 A 재현 보존).
+ 2. `studio/anchor_tuner/mouth_musetalk.py` — `cfg["mouth"].get("eyelid_mode") == "upper257"` 이면 `EC.frame_for_upper257` 를 쓰는 분기 1줄. 기존 `upper`/기본 분기·인자 불변.
+ 3. `studio/anchor_tuner/configs/anchor_tuning_stage5_v1.json` 신규 — stage4 복사, `name="anchor_tuning_stage5_v1"`, `saved_at` 갱신, `history` 1줄, `mouth.eyelid_mode="upper257"`, `mouth.variants={"A":{"blink":true,"depth":0.8,"gaze":false,"name":"위꺼풀 80% · 눈썹·눈꼬리 다듬기"}}`(B 삭제), `mouth.blink_depth=0.8`. **stage1·2·3·4·config 4개 파일 무수정**(sha256_16 + git diff 대조 로그).
+ 4. `studio/anchor_tuner/variants_polish.py` 신규 — `python -m studio.anchor_tuner.variants_polish` **한 명령**으로 12초 1편 렌더(#256 `variants_upper.py` 구조 그대로, `only=("A",)`).
+ 5. `studio/anchor_tuner/stage5_gates.py` 신규 — §6 게이트·증거 이미지·비교 이미지.
+ 6. `tests/test_anchor_tuner_brow_corner.py` 신규 — GPU·MuseTalk·네트워크 없이 통과.
+ 7. `rendered/anchor_studio_257/` — §4·§5 파일(12초 mp4 1편 · 눈 클로즈업 3장 · 눈썹 증거 · 눈꼬리 4배 · 뷰어 1:1 · 256A vs 257 피크 · `gates_stage5.json` · `timeline_stage5.json`).
+ 8. `docs/reviews/anchor_studio_stage5_257_report.md` — §9 형식 + §6 수치 표 + 못 한 것.
+
+■ 1. 입력 잠금 (새로 만들지 않는다)
+ - 얼굴 `assets/anchor/anchor_real_desk_serious_9x16.png`(sha256_16 `f7585b74e3cc7d67`) · 음성 `work\anchor_b_11cuts\anchor_v2_11cuts_b_emphasis.mp3`(**재합성 금지**, #256과 같은 파일) · MuseTalk 1.5 v15·bbox_shift 0→-2→+2 · `hold_s=0.95`.
+ - 고개·시선: `nod_strength=0`·`tilt_strength=0`·`gaze_windows=[]` — **#256 A와 똑같이 시선 없음**(바뀌는 것은 눈꺼풀·눈썹·눈꼬리 처리뿐. 구도가 달라지면 비교가 무효다).
+ - 깜빡임: 4.208초·7.462초, 비대칭 곡선(닫힘 0.08·유지 0.08·열림 0.20초), **depth 0.8**. 바꾸지 않는다.
+ - `studio/pipeline/*`·`studio/tools/*`·`ai_gateway/*`·`stats_longform/*` 무수정. 업로드·공개 없음. 새 부품·모델 다운로드 없음.
+
+■ 2. 코드 — 고칠 지점 두 곳 (`eyelid_curve.py`, 신규 함수)
+ 기준 실측(내가 256A mp4에서 직접 잰 값, 이걸 개선 기준으로 쓴다):
+ - 눈꺼풀 위 경계 YU 575.5~590.4 · 눈썹 아래끝 랜드마크 542.6~563.5 → **간격 24~36px**. 그런데 `blink_upper` 소스 구간 상단 `Y0 = yu-(span+d)` 는 **최대 38px**(span 26 + d≤12) 위까지 올라가 **눈썹 안으로 들어간다**. 256A 정지104 대비 peak108 차분: 행 556~566 에서 **max 98 · 평균 12.2**, 행 545~556 에서 max 48. → 눈썹 당김의 직접 원인.
+ - 바깥 눈꼬리: H0→0 이 3~4px 안에서 일어나 `d` 가 그 폭에서 0으로 떨어진다. 256A 래시 라인 이동량(열별, 아래 §6③ 추적식)은 코너 쪽 5열에서 0→5px 로 급상승(코너 안 7열은 9~11px). → **뾰족한 hook**.
+
+ A. `brow_floor(P, k, xs, margin=2.0)` — 열별 **눈썹 아래끝 + margin**.
+    - 인덱스: 오른눈(화면 왼쪽) `[46,53,52,65,55]`, 왼눈 `[276,283,282,295,285]` (mediapipe 478 랜드마크의 눈썹 **아래쪽** 5점. `face_landmarks_185.json` 의 `P` 를 그대로 쓴다).
+    - x 정렬·중복 제거 후 PCHIP 으로 x→y 보간(눈 x 구간이 눈썹 x 구간 안에 있으므로 외삽 불필요). 안전하게 그 열 좌우 2px 최대값을 쓴다(눈썹 털이 더 내려온 경우 포함).
+ B. `blink_upper257(img, P, a, *, span=26, band=12, shade=SHADE, sigx=SIGX, brow_margin=2.0, taper_out=10.0, taper_in=6.0)` — `blink_upper` 복사 후 **세 줄만** 바꾼다:
+    ① **눈썹 상한(핵심)**: `Y0_j = max(yu - (span + d_j), browFloor_j)`. 즉 소스/블렌드 구간 상단이 **눈썹 아래끝+2px 보다 절대 위로 올라가지 않는다**. `Y0` 위 행은 `mu=ys`(항등) → **원본 비트 그대로**. 나머지 매핑식(`g = linspace(Y0_j, yu, 200)`, `t=(g-Y0)/(yu-Y0)`, `s=스무스스텝`, `out = g + d*s`, `w_u = clip(yu+d-ys+0.5,0,1)`)은 그대로.
+    ② **눈꼬리 감쇠**: `d` 계산(`d=np.minimum(a*HS, H0)`) **직후** 열 가중치를 곱한다. `u_out=clip((xb-xs)/taper_out,0,1)`, `u_in=clip((xs-xa)/taper_in,0,1)`, `tap=(0.55+0.45*_ss(u_out))*(0.70+0.30*_ss(u_in))`, `d_j *= tap_j`. 이어서 `d` 를 1D 가우시안(sigma 1.5)으로 한 번 평활하고 **다시 `d=np.minimum(d,H0)`** 로 자른다. 목적은 코너에서 0으로 떨어지는 폭을 4px→10px 로 펴 **래시 라인이 급히 꺾이지 않게** 하는 것. (더 나은 방식이 있으면 바꿔도 되지만 §6③ 게이트를 통과해야 하고, 바꾼 이유·전/후 수치를 리포트에 적는다.)
+    ③ **음영**: `fix_a_upper` 와 같은 식을 쓰되 경계를 새 `yu+d` 로 두고 **위쪽으로만** 페더(아래꺼풀 쪽 0). 눈썹 위 행은 절대 건드리지 않는다.
+    - 그 외: 아래꺼풀·하안검·홍채 경로 없음(`out = U*w_u + I*(1-w_u)`), `IRIS_SHIFT_PX=0`, 반환 RGB uint8, `a<=0` 이면 `img` 그대로.
+ C. `fix_a_upper257`·`fix_b_upper257` = #256 함수 복사 + `upper_geom` 대신 **257 기하(tap 적용된 d)** 를 쓰도록만 변경. `frame_for_upper257 = fix_b_upper257(fix_a_upper257(blink_upper257(...)))`.
+ D. `eyelid_curve.py` 머리 docstring 에 한 줄 추가: `#257: 눈썹 아래 상한 + 눈꼬리 감쇠(새 함수만, #256 경로 불변)`.
+
+■ 3. 설정·렌더
+ - `anchor_tuning_stage5_v1.json`: `timeline` 은 stage4 그대로(오디오·`duration_s`·`blinks` 2개·`gaze_windows=[]`). `mouth.eyelid_mode="upper257"`, variants A만.
+ - `variants_polish.py`: `WD=work/anchor_studio_257`, `OUT=rendered/anchor_studio_257`, 출력 `anchor_studio_257_12s.mp4`. 규격 **1080×1920 · 25fps · 12.00초 · h264 crf18 +faststart · aac 192k · 소리 포함**. 순서: 드라이빙 → MuseTalk → 12초 조립(`MM.assemble`). 결과 JSON `work/anchor_studio_257/variants_result.json`. MuseTalk 실패 시 `_nolipsync.mp4` 로 남기고 오류 300자 보고(드라이빙만으로도 게이트 ②·③ 은 잴 수 있다).
+ - 렌더 **전에** MuseTalk 없이 정지 확인(빠름): a=0,0.25,0.5,0.75,0.8,1.0 눈 크롭 4배 한 줄 → `rendered/anchor_studio_257/anchor_studio_257_curve_strip.png`. **눈썹이 1px이라도 움직이거나 코너에 뾰족한 것이 보이면 렌더 전에 고친다.**
+
+■ 4. 눈 클로즈업 3프레임 (#256과 같은 프레임 번호 고정)
+ `open=104` · `peak=108` · `reopen=111`(depth 0.8, `eye_frame_ids` 그대로). 크롭 x450~670 · y550~620, 2배 lanczos, **최종 mp4 실제 프레임**.
+ `anchor_studio_257_eye_open.png` · `_eye_peak.png` · `_eye_reopen.png` · `_eye_seq8.png`(103~110).
+
+■ 5. 증거·비교 이미지 (이름 그대로)
+ 1. `anchor_studio_257_brow_hold_proof.png` — 크롭 x440~690 · y520~605(눈썹 포함) **3배**, 행=open104/peak108 + 세 번째 행에 차분 |peak−open|×4 히트맵. 칸마다 라벨. → 눈썹이 안 움직이는 것을 눈으로 보는 용도.
+ 2. `anchor_studio_257_outer_corner_4x.png` — 두 눈의 **바깥 눈꼬리**(오른눈 x478~500, 왼눈 x618~640 · y568~600) **4배**, 2행(open/peak) × 2열(오른눈/왼눈).
+ 3. `verify_257_viewer_scale.png` — **축소 없는 1:1**(시청자가 1080p로 볼 때의 실제 픽셀 크기). 크롭 x300~780 · y430~720. 2행 **256A(위)/257(아래)** × 2열 open104/peak108, 칸 라벨. 256A 프레임은 `rendered/anchor_studio_256/anchor_studio_256_A_upper80_12s.mp4` 에서 뽑고, 없으면 Drive `shorts-queue/rendered/anchor_studio_256/` 사본을 쓴다(둘 다 없으면 이 칸은 "비교 불가"로 비우고 리포트에 적는다).
+ 4. `verify_257_peak_256A_vs_257.png` — 피크 프레임 비교. 위 = 1:1 얼굴 크롭(x300~780·y430~720, 좌 256A / 우 257), 아래 = 눈 3배 확대(x450~670·y540~610, 좌 256A / 우 257). 라벨 필수.
+
+■ 6. 게이트 (`stage5_gates.py`) — 시안별이 아니라 **257 vs 256A** 두 열로 적는다. 판정은 주열님이 한다.
+ ① 규격: ffprobe 1080×1920 · 25/1 · 12.00±0.04초 · h264+aac · 오디오 존재 · 300프레임.
+ ② **눈썹 고정(이번 핵심)**
+    (a) **워프 전 비트 동일**: `frame_for_upper257(img,P,0.8)` vs `img` — 눈썹 밴드(행 `browTop-4 ~ browLow`(열별), x `[xa-10, xb+10]`) `max|diff|` = **0**. a=0.8·1.0 둘 다 0. (browTop = 눈썹 위끝 랜드마크 최소 y)
+    (b) **최종 mp4**(정지104 vs peak108) 같은 밴드: `max|diff| ≤ 8`(인코딩 노이즈)·평균 ≤ 1.0. **같은 식으로 256A 를 재서 두 값을 나란히**(내 측정 256A: max 98 · 평균 12.2 — 이 값이 나오는지부터 확인, 안 맞으면 식을 맞춘 뒤 이유를 적는다).
+    (c) 눈썹 아래끝 행 이동: 열별로 `[browTop, browLow+4]` 안 세로 그래디언트 최대 행을 정지/peak 에서 찾아 `|Δrow|` 중앙값 ≤ 0.3px · p95 ≤ 0.6px (mp4). 256A 값 병기.
+ ③ **바깥 눈꼬리 hook**
+    래시 라인 추적식(고정): 각 열에서 `[YU-6, YL+6]` 안 **위에서부터 첫 번째 밝기 <92 행**. 정지·peak 각각 구해 이동량·형상을 잰다.
+    (a) peak 래시 라인 열간 차 `max|Δrow|` : 전체 ≤ **2.0px**, 바깥 25% 구간 ≤ **1.0px**. (256A 실측: 바깥 5열에서 5px/4열 상승)
+    (b) peak 래시 라인 2차 차분 `max|r[i-1]-2r[i]+r[i+1]|` ≤ **1.0px** (전체·바깥 25%).
+    (c) 래시 라인 연속: `[xa+1, xb-1]` 모든 열에서 밝기 <92 픽셀이 존재(끊김 0). 코너 안 8px 래시 최소밝기 − 코너 래시 최소밝기 ≤ **25레벨**(밝은 홈 금지).
+    (d) 코너 바깥 피부는 안 움직인다: x > xb+1 에서 |Δ|>6 픽셀 수 **0**.
+    (e) **필수 육안**: `anchor_studio_257_outer_corner_4x.png` 와 `verify_257_peak_256A_vs_257.png` 를 직접 열어 보고 "뾰족한 hook 이 남았는지" 한 줄 판정. 수치가 통과여도 눈에 뾰족하면 **미달**로 적는다.
+ ④ 아래꺼풀·홍채 고정(회귀): #256 과 같은 식 — 워프 전 아래꺼풀 밴드(`y ≥ YL+2`, 아래 30px) `max|diff|` = 0 / mp4 밴드 평균차 ≤ 2 · phase 이동 ≤ 0.35px / a=0.8 슬리버 홍채 무게중심 이동 ≤ 0.2px. **#256 A 대비 나빠지면 실패.**
+ ⑤ 눈꺼풀 품질: 속눈썹 두께 변화 ≤ 30%(#256 A 30.2% — 넘으면 값과 원인만 적고 완화하지 않는다) · 쌍꺼풀 이중 극소 0열 · 위꺼풀 경계 이동이 이론값 `min(a*h,H0)*tap` 과 상관 ≥ 0.98.
+ ⑥ 얼굴·입: 눈 박스 밖 변경 픽셀 0 · 상반부 SSIM(최종 vs 드라이빙) ≥ 0.95 · **입 SSIM vs 256A**(t=1.5·4.0·7.0) 각 ≥ 0.97(입은 안 건드렸으니 통과해야 정상).
+ ⑦ **중단 기준 6항목(257 단독)**: ① 눈썹 당김 남음 ② 눈꼬리 hook 남음 ③ 아래꺼풀 이동 ④ 겹친 눈동자·이중 눈꺼풀선 ⑤ 다른 사람/갑자기 늙어 보임 ⑥ 입 악화. 각 항목 통과/미달과 근거 수치. **게이트를 느슨하게 바꿔 통과시키지 않는다.** 식을 바꾸면 이유와 전/후 값을 표에 남긴다.
+ ⑧ `gates_stage5.json`(257·256A 두 열) · `timeline_stage5.json`(깜빡임 시각·a 배열·프레임 번호·`Y0`/`browFloor` 열별 샘플 10개·tap 값) 로 남긴다.
+
+■ 7. Drive 전달
+ `G:\내 드라이브\shorts-queue\rendered\anchor_studio_257\` 에 §0 7번 전부 복사 + `ls -l` 로그. 폴더 id 조회 가능하면 리포트에. 실패해도 작업 실패 아님.
+
+■ 8. 커밋
+ 파일 지정: `studio/anchor_tuner/eyelid_curve.py` · `mouth_musetalk.py` · `variants_polish.py` · `stage5_gates.py` · `configs/anchor_tuning_stage5_v1.json` · `tests/test_anchor_tuner_brow_corner.py` · `docs/reviews/anchor_studio_stage5_257_report.md` · `docs/CLAUDE_HISTORY.md` 3줄 append(읽지 않음).
+ 메시지: `feat(anchor): #257 A안 눈썹·눈꼬리 당김 다듬기 — 눈썹 아래 마스크 상한, 눈꼬리 감쇠, 위꺼풀 80% 12초` → push → SHA 보고.
+ `git add -A` 금지. `work/`·`rendered/`·`*.mp4`·`*.png`·`*.mp3`·모델·venv·`queue/state.json` 커밋 금지. stage1~4 설정 4개 diff 에 안 나와야 한다.
+
+■ 9. 보고 형식 (이 이름·순서 그대로, 항목마다 근거 수치)
+ - 시안 파일명(1편):
+ - 눈 클로즈업 3프레임 파일명:
+ - **눈썹 고정 여부**: (a) 워프 전 max|diff| / (b) mp4 밴드 max·평균 (256A 값 병기) / (c) 눈썹 아래끝 행 이동 중앙·p95
+ - **눈꼬리 hook 여부**: (a)(b)(c)(d) 수치 + (e) 4배 육안 한 줄(남았으면 남았다고)
+ - 아래꺼풀·홍채·입 유지(회귀 수치)
+ - 중단 기준 6항목 / 호출 수 / 추천(채택 가능/추가 수정 필요)과 이유
+ 그 아래: §6 표(257 · 256A 두 열) · `Y0`/`browFloor`/`tap` 값 · 위꺼풀 이동 이론/실측 · 속눈썹 두께 · 입 SSIM · 디스크 여유 · VRAM 피크 · MuseTalk 실행시간·bbox 이력 · pytest 마지막 줄(실제 출력) · 버린 시도 · 못 한 것.
+ **확인 못 한 것을 통과로 쓰지 않는다. 눈으로 본 것과 잰 것을 구분해서 쓴다.** 판정은 주열님이 한다.
+
+■ 10. 하지 말 것 (하나라도 어기면 실패)
+ - `blink_upper`·`frame_for_upper`·`blink`·`frame_for` 수정(#256 재현 보존) · stage1~4 설정 수정.
+ - 아래꺼풀·하안검·홍채를 조금이라도 움직이는 것 · 눈썹을 워프하는 것(눈썹은 **고정 대상**이다).
+ - TTS 재합성 · 시선·고개 추가(구도 변경) · 손·자막·그래프 컷 · 유료 도구 · InsightFace · 모델 다운로드 · 실존 아나운서 복제 · 100% 시안 추가.
+ - 수치 지어내기, 게이트 완화, 확인 못 한 것 통과 표기.
+ - ComfyUI(8188) 켜지 않는다. Ollama 동시 실행 금지(`python -m ai_gateway.vram_guard --status` 확인).
+
+■ 11. 토큰·호출 절약
+ - 시작 전 계획 **3줄** 쓰고 바로 실행. **도구 호출 상한 16회.** 렌더는 `variants_polish.py` 한 명령. 파일 수정은 heredoc 1~2회로 몰아서. 긴 출력은 `work/anchor_studio_257/logs/*.log`.
+ - 같은 파일 2번 읽기 금지 · 저장소 전체 탐색 금지 · `--help` 금지 · `docs/CLAUDE_HISTORY.md` 읽지 않는다(3줄만 append) · Drive 폴더 id 없으면 넘어간다.
+ - pytest 는 `tests/test_anchor_tuner_brow_corner.py tests/test_anchor_tuner_upper_eyelid.py -q` **1회**.
+ - 시간 상한 **45분**(코드 15 · 정지 확인 3 · 렌더 12 · 게이트 8 · 보고·커밋 7). 넘으면 그때까지 통과한 것만 내고 못 한 것을 적는다.
