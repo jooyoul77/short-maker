@@ -69,6 +69,7 @@
 - `econ_cartoon`·`stats_longform` 은 둥근 앵커 PIP(입 뻐끔·눈 깜빡임·호흡, `vtuber_overlay.apply_overlay(pip=True)`)가 **기본 ON**. 끄기: `--no-vtuber`(econ 주문서 `"vtuber": false`).
 - TTS 말속도 `ECON_TTS_SPEED = 1.17`(`stats_longform/common.py`, 1.15~1.2배, 1.2 초과 금지). 문장 wav 에 `atempo` 를 적용한 뒤 실측 길이로 자막·컷·입 모양을 맞춘다.
 - 검증 영상: `rendered/vtuber_1min_test_v3.mp4` (`python tools/vtuber_pip_test.py`).
+- anchor_v2 참조 복제로 만든 쇼츠(`stats_longform/shorts_02.py`)는 **1.0배속(무음 트림만)** — `ANCHOR_V2_TTS_SPEED`(`stats_longform/common.py`). `ECON_TTS_SPEED` 환경변수를 명시했을 때만 오버라이드(1.0~1.2 클램프). 롤백 `ANCHOR_V2_TTS=0`(OS 환경변수 또는 `studio/.env`).
 
 ## 12. 롱폼 오류 방지 3종 게이트 (작업 지시서 #111)
 - **음성 = 컷 최저점**: 평균 점수가 높아도 컷(문장) 1개가 미달이면 불합격. 숫자 일치율은 컷마다 100%. 리포트 `failed_cuts`(컷 번호·타임스탬프·유사도), 실패 컷만 최대 2회 부분 재합성.

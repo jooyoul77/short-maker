@@ -258,3 +258,9 @@
 - ① 요약: `studio/tools/anchor_voice.py`(ANCHOR_V2_TTS=0 롤백·폴백) 를 `shorts_02` TTS 두 호출부에 연결, 스모크 engine=qwen3_tts_clone(F0 192.8Hz). 블로그 poster 중복 이미지·예약 수정 확정, 스캐너 200일선은 돌파·이탈·±3% 근접만 1점.
 - ② 근거: `7d2191a`·`70a4496`·`9b8249b`·`623c140`(본체는 스냅샷 `ef72c5e`)·`4555020`.
 - ③ 유효: pytest 837 통과·기존 실패 1건(`test_split_long_scenes`) 그대로 / 남은 위험: 롱폼 `_tts_batch` 는 아직 소희, 후보 0개(200일선 아래 종목 다수), 트림본 54.70초(기대보다 0.3초 짧음).
+
+## #213 anchor_v2 운영 1.0배속·.env 롤백 (2026-12-12)
+
+- ① 요약: anchor_v2 복제 엔진은 `atempo` 없이 무음 트림만(`tts_speed`·`cut_filter`), `ECON_TTS_SPEED` 명시 때만 오버라이드. `ANCHOR_V2_TTS=0` 을 `studio/.env` 에서도 읽음. 실측 gap 0.28 → 54.48초.
+- ② 근거: `daeff6b`·`8067c24`(문서 커밋은 이어서).
+- ③ 유효: pytest 845 통과·기존 실패 1건(`test_split_long_scenes`) 그대로 / 남은 위험: 운영 렌더 실측 전(손계산 55.09초), 폴백이면 1.17 적용.
