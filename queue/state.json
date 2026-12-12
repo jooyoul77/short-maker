@@ -872,29 +872,32 @@
     "qk_a57332d6278179b7": {
       "name": "claude_task_217_light_read_voice_precheck.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:12528:2026-12-11T12:04:36",
-        "pid": 12528,
-        "acquired_at": "2026-12-12 13:35:45",
-        "expires_at": "2026-12-12 13:45:45",
-        "renewed_at": "2026-12-12 13:35:45"
-      },
+      "lease": null,
       "created_at": "2026-12-12 13:35:41",
-      "updated_at": "2026-12-12 13:35:45",
+      "updated_at": "2026-12-12 13:36:43",
       "pending_since": "2026-12-12 13:35:41",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 55,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261212-133548_claude_task_217_light_read_voice_precheck_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-12 13:36:43"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
-    "consecutive_failures": 2,
-    "last_success_at": "2026-12-12 13:09:56"
+    "consecutive_failures": 0,
+    "last_success_at": "2026-12-12 13:36:43"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
