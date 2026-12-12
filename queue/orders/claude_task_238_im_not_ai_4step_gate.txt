@@ -1,0 +1,164 @@
+[238] im-not-ai 확장 4단계 — 쇼츠 대본 자동 게이트 · 로컬 LLM 프롬프트 · 채널 예외 · 블로그 경고 로그
+작성: 금떵이 2026-12-12 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main 3e67a3b
+작업 성격: **코드 수정 + 테스트** 만. 렌더·TTS·발행·업로드 0회, 모델 이미지 호출 0회, 유료 API 0회.
+근거: 주열님이 승인한 「im-not-ai 확장 실행 지시서」(2026-12-12, `attachments/2026-12-12/im-not-ai 확장 실행 지시서-603ddae6c1c64e9c86c9b38c82baf41e.txt`) — #233 완료 상태(숫자·직접인용·서법·대구 보존 검사 + AI 말투 8종, 수동 검사)에서 자동화 4단계로 넘긴다.
+우선순위(지시서 그대로): 1단계 쇼츠 대본 게이트 → 2단계 로컬 LLM 프롬프트 → 3단계 채널 예외 최소 버전 → 4단계 블로그 **경고만**. 자동 재윤문은 이번에 하지 않는다(1주일 오탐률 뒤 판단).
+
+■ 0. 하지 말 것 (하나라도 어기면 실패)
+ - **발행·렌더 자동 차단 금지.** 게이트는 경고 로그만 남기고 통과한다. 게이트 함수는 어떤 경우에도 예외를 던지지 않고, `run_direct`/`run_one` 의 정상 흐름·종료코드·발행 결과를 바꾸지 않는다. 오탐으로 파이프라인이 멈추면 이 작업 전체가 실패다.
+ - **숫자·직접인용이 바뀐 윤문 결과 사용 금지.** `check_preserve` 결과에 `error`(수치 주입, strict 수치 소실, 직접 인용 소실, 대구 전멸)가 하나라도 있으면 **윤문본을 버리고 원본**을 쓴다.
+ - **유료 API 호출 금지**(Gemini·DashScope/Qwen4·OpenAI·Anthropic API 등). 검사는 기존 정규식 코드 + 필요하면 로컬 Ollama(`qwen3:14b`/`gemma4:12b`)만.
+ - **번호·표현 잠금 보존(추가만).** `ai_gateway/anti_ai_check.py` 의 `BANNED` 목록·`SIGNATURES`·`GREETING_HOOK`·`LIFE_SCENE`·`CAVEAT` 값과 `ai_gateway/humanize_preserve.py` 의 임계값(`PAIR_RATIO`·`strict` 판정·점수식)은 **바꾸지 않는다**. 채널 예외는 새 설정으로만 얹는다.
+ - **전체 저장소 탐색 금지, 같은 파일 2번 읽기 금지, `docs/CLAUDE_HISTORY.md` 통독 금지**(맨 끝에 3줄 append만, 읽지 않는다).
+ - `git add -A` 금지(파일 지정). `queue/`·`queue/state.json`·`output/`·`work/`·`models*/`·`.env` 커밋 금지. 로그·리포트는 `output/anti_ai/`(gitignore)에만 쓴다.
+ - 테스트는 **관련 pytest만**. 전체 `pytest tests` 금지. 실측하지 않은 수치를 지어내지 말 것(못 돌렸으면 "미실행+이유"로 적는다).
+
+■ 0-1. 토큰 절약 (#235 규칙 — 꼭 지킨다)
+ - **호출 상한 18회**(수정형). 셸 1회에 여러 파일을 묶어 읽는다(`sed -n`·`grep -n`·`cat` 동시 실행).
+ - **이미 읽은 파일 재독 금지.** 아래 §1 좌표표에 파일·함수·줄 위치를 이미 찍어 두었다 — 확인하러 다시 열지 말고 그대로 쓴다.
+ - 손댈 파일은 §0-2 의 8개뿐. 그 밖의 파일은 읽기만, 수정 금지.
+ - 18회를 넘길 것 같으면 **거기서 멈추고** 어디까지 했는지 보고한다.
+
+■ 0-2. 손댈 파일 (이 8개만)
+ 1. `ai_gateway/humanize_preserve.py` — `safe_rewrite()` 추가(기존 함수 수정 금지)
+ 2. `ai_gateway/anti_ai_check.py` — `check(..., channel=None)`·`CHANNEL_PROFILES`·`gate_script()`·프롬프트 요약 추가
+ 3. `studio/direct_run.py` — `run_direct()` 안 **1곳** 게이트 호출
+ 4. `naver_blog_poster.py` — `run_one()` 안 **1곳** 경고 호출
+ 5. `tests/test_script_gate.py` (신규)
+ 6. `tests/test_anti_ai_channel.py` (신규)
+ 7. `docs/SCRIPT_HUMANIZER_RULES.md` — "자동 게이트·채널 예외" 절 1개 추가
+ 8. `docs/CLAUDE_HISTORY.md` — 3줄 append(읽지 않음)
+
+■ 1. 확인된 좌표 (금떵이가 2026-12-12 main 3e67a3b 에서 1회 확인함 — 재탐색 금지)
+| 역할 | 파일 | 함수·상수 (줄) |
+|---|---|---|
+| 보존 검사 | `ai_gateway/humanize_preserve.py` | `check_preserve(before, after, strict=False, kind=None)` · `check_numbers` · `check_quotes` · `number_values` · `run_selftest` |
+| AI 티 검사 | `ai_gateway/anti_ai_check.py` | `check(text, full_script=None, reference=None)` · `SENT_SPLIT` · `AVG_LIMIT=16` · `LONG_LIMIT=22` |
+| 대본 생성 시스템 지시문 | `ai_gateway/anti_ai_check.py` | `HUMANIZER_RULES` · `PRESERVE_RULES` · `build_system(kind=None, base="", signature=None)` |
+| 로컬 LLM 주입 지점(수정 금지·참고만) | `ai_gateway/router.py` | `route_and_run()` 안 137~151줄이 `build_system()` 으로 `payload["system"]` 을 만들고 결과에 `anti_ai` 를 붙인다. `ai_gateway/routing_config.json` `routes.script_hook.humanizer=true` |
+| **쇼츠 대본 단일 길목** | `studio/direct_run.py` | `run_direct(job, payload, queue, fh, progress, dry_run=False, name=None, options=None)` — `issue_short`→`run_issue()`, `product_short`→`run_product()` 로 갈라지는 유일 지점 |
+| 이슈 대본 스키마 | `studio/direct_run.py` | `check_issue(p, queue)` → `payload: {title, hook:[2], beats:[N][문장,[칩,큰글자,부제]], cta, facts, ...}`(문장 상한 `LIM_SENTENCE=300`) |
+| 제품 주문 | `studio/worker.py` | `validate_order(o)` → `narration`·`hook_text`·`title` |
+| 블로그 발행 | `naver_blog_poster.py` | `run_one(pw, profile, post, mode, headless, schedule=None)` 안에서 `rep.update(publish(page, fr, post, schedule=schedule))` 직전. 본문 텍스트는 `build_blocks(post)` 의 `("text", …)` 블록 |
+| 기존 테스트 | `tests/test_anti_ai_check.py` · `tests/test_humanize_preserve.py` | 2026-12-12 기준 **33 passed, 6 subtests passed** (금떵이 실행 확인) |
+| 리포트 폴더 | `output/anti_ai/` | gitignore 대상. 기존 `anti_ai_check_report.json`·`humanize_preserve_report.json` |
+| 구글 블로거 | **저장소에 발행 스크립트 없음** (`grep -ri blogger` → docs 2건뿐) | 새로 만들지 않는다. 보고에 1줄 |
+
+================================================================ 블록 A — 1단계: 쇼츠 대본 자동 게이트
+
+A-1. `ai_gateway/humanize_preserve.py` 에 신규 `safe_rewrite()` (추가만)
+```python
+def safe_rewrite(original: str, rewritten: str | None, *, kind: str | None = None,
+                 channel: str | None = None) -> dict:
+    # 반환: {"used": "rewritten" | "original", "text": str, "report": dict}
+```
+ - `rewritten` 이 None/빈 문자열 → `{"used": "original", "text": original, "report": {"skipped": "윤문본 없음"}}`.
+ - `check_preserve(original, rewritten, kind=kind)` 를 돌려 `errors > 0` 이면 **원본**을 돌려준다(`used="original"`). `errors == 0` 이면 윤문본.
+ - 예외 금지(내부 try/except → 원본 반환 + `report["error"]` 기록).
+
+A-2. `ai_gateway/anti_ai_check.py` 에 신규 `gate_script()` (추가만)
+```python
+def gate_script(text: str, *, job: str = "", channel: str = "default",
+                rewritten: str | None = None, log_dir: Path | None = None) -> dict:
+```
+ - 반환 계약: `{"checked": bool, "channel": str, "verdict": str, "score": int, "errors": int, "warnings": int,
+   "rules": [str], "used": "original"|"rewritten"|None, "text": str|None, "log": str|None, "note": str}`.
+ - `rewritten` 이 있으면 `safe_rewrite()` 를 먼저 태우고, **검사·로그는 실제로 쓸 텍스트**(`used` 기준)로 한다.
+ - **절대 raise 하지 않는다.** 텍스트가 비었으면 `{"checked": False, "note": "텍스트 없음"}`.
+ - 로그: `output/anti_ai/script_gate_YYYYMMDD.jsonl` 에 1줄 append(키 고정 — `ts, job, channel, verdict, score, errors, warnings, rules, used, chars`). 폴더 없으면 만든다.
+ - AI 말투가 걸려도 `verdict` 만 기록하고 **호출자는 무조건 계속 진행**한다(차단 개념 없음).
+
+A-3. `studio/direct_run.py` `run_direct()` 안 **1곳** 호출
+ - 위치: `name` 검증이 끝난 직후, `if job == "issue_short":` 분기 **앞**.
+ - 텍스트 만들기:
+   - `issue_short`: `" ".join(payload["hook"] + [b[0] for b in payload["beats"]] + [payload.get("cta","")])` (없는 키는 빈 값, 예외 금지)
+   - `product_short`: `validate_order` 전이므로 `payload.get("narration") or payload.get("hook_text") or ""`. 없으면 `checked=False` 로 skip 로그 1줄.
+ - 채널: `issue_short → "econ_short"`, `product_short → "product_review"`.
+ - 게이트 결과는 `result` dict 에 `"anti_ai_gate": {verdict, score, errors, warnings, log}` 로만 붙인다. **payload 를 바꾸지 않는다**(`check_issue`/`FORBIDDEN_KEYS` 스키마 오염 금지). `fh` 가 있으면 `print(f"[anti_ai] gate {verdict} score={score} rules=…", file=fh)` 1줄.
+ - `dry_run` 에서도 게이트는 돈다(렌더 없음).
+ - 검증: `tests/test_direct_run.py` 가 그대로 통과해야 한다(게이트 때문에 깨지면 실패).
+
+A-4. 테스트 `tests/test_script_gate.py` (신규, 숫자 3 + 인용 1)
+ 1. 숫자 포함 대본 3개(예: `"대출 3억에 금리 1%p." / "한 달 25만 원이 더 나가요." / "지난달 12.4%, 이번 달 9.8%."`)를 원문→윤문본(숫자 하나를 바꾼 것)으로 `safe_rewrite` → **3건 모두 `used="original"`**.
+ 2. 직접 인용 1개(`한국은행은 "기준금리를 0.25%p 내린다"고 밝혔다.`)를 인용문을 바꾼 윤문본으로 → `used="original"`.
+ 3. 숫자·인용을 건드리지 않은 정상 윤문 → `used="rewritten"`.
+ 4. `gate_script` 가 AI 말투 대본에서도 예외 없이 dict 반환 + `script_gate_*.jsonl` 이 1줄 늘어난다.
+ 5. `gate_script("")` → `checked=False`, 예외 없음.
+
+================================================================ 블록 B — 2단계: 로컬 LLM 프롬프트 이식 (파일 1곳)
+
+B-1. `ai_gateway/anti_ai_check.py` 의 `PRESERVE_RULES` **바로 뒤에 요약 블록 1개** 추가(전문 복사 금지, ≤ 6줄/500자)
+```
+[AI 말투 8종 — 쓰지 않는다] 로 읽힌다 / 본질적으로 / 방어 가능 / 짚고 넘어가 / 핵심은 ~이다 / ~할 때입니다 / 다음 걸음 / ~이기 이전에
+[그 밖] 'A가 아니라 B' 대구는 1회까지 · '~고 ~고' 기계적 병렬 금지 · 번역투(~에 대해·~을 통해·~에 있어서·~측면에서) 금지
+```
+ - `build_system()` 이 이 블록을 포함하도록 **한 곳만** 손댄다(문자열 상수명은 `PROMPT_SUMMARY` 등 자유). `HUMANIZER_RULES` 5원칙 문구는 줄이지 않는다(그대로 두고 요약만 더한다).
+ - 프롬프트가 길어지면 로컬 LLM 속도가 떨어지므로 **추가분 길이를 보고**한다: `len(build_system("econ_cartoon"))` 전/후 값.
+
+B-2. 전후 비교 테스트(로컬 Ollama만, 유료 API 금지)
+ - 순서: ① **변경 전** 상태에서 `route.route_and_run("script_hook", {"prompt": "<고정 주제 프롬프트>", "script_kind": "econ_cartoon"})` 1회 → `anti_ai` 검수 수 기록 → ② 프롬프트 수정 → ③ **같은 프롬프트**로 1회 → 수 기록.
+   (①은 수정 전에 먼저 돌려 두거나, `git stash` 로 되돌려 재현 — 방법을 보고에 적는다.)
+ - 고정 주제: "이번 주 전세보증금 반환 지연 통계 한 편" 같은 한 줄. `temperature` 는 routing 기본값 그대로.
+ - Ollama(`qwen3:14b` 또는 `gemma4:12b`)가 안 뜨면 **"미실행 + 이유"** 로 보고하고 유료 API로 대체하지 않는다.
+ - 결과 저장: `output/anti_ai/prompt_ab_20261212.json` — `{before:{verdict,score,errors,warnings,rules}, after:{...}, model, note}`.
+
+================================================================ 블록 C — 3단계: 채널별 예외 규칙 최소 버전 (`anti_ai_check.py` 설정만)
+
+C-1. 설정 추가
+```python
+CHANNEL_PROFILES = {
+  "default":       {},                                                   # 지금 동작 그대로
+  "shorts_hook":   {"skip_first_sentence": True, "avg_limit": 20, "long_limit": 26},
+  "product_review":{"memo": True, "avg_limit": 24, "long_limit": 32, "full_script": False},
+  "econ_short":    {"strict_preserve": True},                            # 예외 없음
+  "blog":          {"avg_limit": 28, "long_limit": 40},
+}
+```
+ - `check(text, full_script=None, reference=None, channel=None)` 로 시그니처 확장(기본 `None` = 지금과 100% 동일 → 기존 33 테스트 회귀 0).
+ - `shorts_hook`: **첫 문장은 길이 검사에서 제외**(`avg`·`long` 계산에서 빼고, `GREETING_HOOK`·금지표현 검사는 그대로), 허용치 상향 적용.
+ - `product_review`: 메모체 허용 — 문장 길이 규칙 완화, `full_script=False` 고정(4문장 미만 메모에서 '단점·예외 없음' 오탐 방지). `BANNED` 금지표현·인사형 훅은 그대로.
+ - `econ_short`: 숫자·직접인용 보존은 **예외 없이 엄격** — `check_preserve(..., strict=True)` 를 강제하고, 수치 소실도 `error` 로 본다.
+ - `reference` 가 없으면 보존 비교는 생략(지금과 같다).
+
+C-2. 테스트 `tests/test_anti_ai_channel.py` (신규, 채널별 2개씩 = 6 샘플)
+ - `shorts_hook` 샘플 2개: "월급날 통장, 사흘 만에 반 토막." / "3억 대출, 이자만 40만 원." → 채널 지정 시 **통과**(오탐 0).
+ - `product_review` 샘플 2개: 200자 안팎 메모체 리뷰("써봤는데 생각보다 튼튼해요. 물 300ml 넣고… 다만 뚜껑이 뻑뻑해요.") → 통과.
+ - `econ_short` 샘플 2개: 숫자가 사라진 윤문(`25만 원` → `돈`) → **여전히 error**(엄격 유지 확인).
+ - 기존 `default` 채널 결과가 #233 때와 동일함을 1개 샘플로 확인.
+
+================================================================ 블록 D — 4단계: 블로그 발행 전 검사 (경고만)
+
+D-1. `naver_blog_poster.py` `run_one()` 안 **1곳**
+ - 위치: `mode != "dry-run"` 이고 `publish()` 를 부르는 지점 **직전**.
+ - 본문: `"\n".join(t for k, t in build_blocks(post) if k == "text")` → `anti_ai_check.check(body, channel="blog")`.
+ - `rep["anti_ai"] = {verdict, score, errors, warnings}` 로 리포트에 남기고, `output/anti_ai/blog_warn_YYYYMMDD.jsonl` 에 1줄(`ts, title, mode, verdict, score, errors, warnings, rules`).
+ - **발행을 절대 막지 않는다**: try/except 로 감싸 실패는 `log("anti_ai 경고 생략: …")` 1줄만. `rep["ok"]`·`status`·종료코드 불변.
+ - `dry-run`·`draft` 모드에서는 호출하지 않는다(발행 전 검사만).
+ - 검증: `python naver_blog_poster.py --help` 수준으로 import·문법 확인. 실제 발행 실행은 **하지 않는다**(브라우저·네이버 로그인 무관).
+
+D-2. 구글 블로거 1편
+ - 저장소에 발행 스크립트가 없다(§1). 이번 단계에서는 연결하지 않고, 보고에 `"구글 블로거: 저장소 발행 스크립트 없음 — 이번 단계 미연결"` 1줄을 남긴다. 새 발행기를 만들지 않는다.
+
+================================================================ 블록 E — 검증·커밋·보고
+
+E-1. 실행할 테스트(관련만, 호출 절약)
+ - `python -m pytest tests/test_humanize_preserve.py tests/test_anti_ai_check.py tests/test_script_gate.py tests/test_anti_ai_channel.py tests/test_direct_run.py -q`
+ - `python -m ai_gateway.humanize_preserve --selftest` (기존 5/5 유지) · `python -m ai_gateway.anti_ai_check --selftest` (기존 6/6 유지)
+ - 기대: 기존 33 + 신규 테스트 전부 통과, 실패 0.
+
+E-2. 커밋
+ - 파일 지정 add(위 8개). 메시지: `feat(humanize): #238 대본 자동 게이트·로컬 LLM 프롬프트·채널 예외·블로그 경고` (+ 필요하면 `test`/`docs` 커밋 분리).
+ - `main` 에 push. `docs/CLAUDE_HISTORY.md` 에 3줄 append(읽지 않고).
+ - `queue/`·`output/`·로그 파일 커밋 금지.
+
+E-3. 보고 형식 (지시서 원문 그대로 채운다 — 이 6줄이 답이다)
+ - 수정한 파일 목록: (경로 + 한 줄 설명)
+ - 호출 수: (셸·파일 읽기·테스트 실행 합계, 상한 18 대비)
+ - 테스트 결과: 숫자 보존 / 인용 보존 / 채널별 오탐 (각각 실제 수치)
+ - 경고 로그 위치: (`output/anti_ai/script_gate_*.jsonl`, `blog_warn_*.jsonl`, `prompt_ab_20261212.json` 실경로)
+ - 로컬 LLM 전후: (before/after 검출 수, 모델명, 미실행이면 이유)
+ - 다음 판단이 필요한 것 1개: **1주일 오탐률(경고 건수 ÷ 게이트 통과 대본 수)을 보고 자동 재윤문을 켤지 여부** — 게이트 로그에서 셀 수 있게 필드 고정한 상태를 확인해 적는다.
+
+■ 2. 판정 기준 (스스로 끝낼지 결정)
+ - 위 A~E 를 모두 채우고 테스트 실패 0 이면 완료. 하나라도 못 채우면 **어디서 멈췄는지 + 남은 일**을 그대로 보고하고 끝낸다(상한 18회 초과 금지).
+ - 오탐이 나와도 코드를 되돌려 차단 쪽으로 가지 말 것 — 채널 예외 값으로 흡수하고 보고에 남긴다.
