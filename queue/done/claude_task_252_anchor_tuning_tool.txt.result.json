@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 632,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261212-213315_claude_task_252_anchor_tuning_tool_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-12 21:43:48"
+}

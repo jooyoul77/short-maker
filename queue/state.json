@@ -2007,29 +2007,34 @@
     "qk_e31959a712b65c54": {
       "name": "claude_task_252_anchor_tuning_tool.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:12528:2026-12-11T12:04:36",
-        "pid": 12528,
-        "acquired_at": "2026-12-12 21:33:13",
-        "expires_at": "2026-12-12 21:43:13",
-        "renewed_at": "2026-12-12 21:33:13"
-      },
+      "lease": null,
       "created_at": "2026-12-12 21:33:10",
-      "updated_at": "2026-12-12 21:33:13",
+      "updated_at": "2026-12-12 21:43:48",
       "pending_since": "2026-12-12 21:33:10",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 632,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261212-213315_claude_task_252_anchor_tuning_tool_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-12 21:43:48"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-12 21:20:54"
+    "last_success_at": "2026-12-12 21:43:48"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
