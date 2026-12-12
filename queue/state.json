@@ -1954,12 +1954,18 @@
     "qk_1b0f27657faaa852": {
       "name": "claude_task_250_anchor_blink_fix.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-12 21:11:34",
+        "expires_at": "2026-12-12 21:21:34",
+        "renewed_at": "2026-12-12 21:11:34"
+      },
       "created_at": "2026-12-12 21:11:31",
-      "updated_at": "2026-12-12 21:11:31",
+      "updated_at": "2026-12-12 21:11:34",
       "pending_since": "2026-12-12 21:11:31",
       "next_retry_at": null,
       "last_error": null,
