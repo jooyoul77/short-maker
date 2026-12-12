@@ -813,12 +813,18 @@
     "qk_9217d8a765abf628": {
       "name": "claude_task_215_video_analyzer_yXI04FUNxEE.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-12 13:08:59",
+        "expires_at": "2026-12-12 13:18:59",
+        "renewed_at": "2026-12-12 13:08:59"
+      },
       "created_at": "2026-12-12 13:06:55",
-      "updated_at": "2026-12-12 13:06:55",
+      "updated_at": "2026-12-12 13:08:59",
       "pending_since": "2026-12-12 13:06:55",
       "next_retry_at": null,
       "last_error": null,
