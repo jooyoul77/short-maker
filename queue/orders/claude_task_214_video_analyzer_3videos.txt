@@ -1,0 +1,77 @@
+[214] video-analyzer 실전 분석 3편 — 주열님 요청 링크(제작업 환경 공개 / Claude Duet 가이드 / Qwen4·Gemma4 로컬 LLM 비교)
+작성: 금떵이 2026-12-12 13:2x · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main 00338d4
+작업 성격: **분석 실행만**. 도구 코드·프롬프트를 고치지 않는다. 리포트 3편 + 실행 로그 3편 + 히스토리 3줄만 추가한다. 40~90분.
+근거: 주열님이 보낸 유튜브 링크 3개(2026-12-12 13:02·13:1x). 제목은 YouTube oEmbed 로 확인한 값이고, 길이·조회수·자막은 실행하면서 확인해 리포트에 적는다.
+ - ① https://youtu.be/12vdkYE37dk — 「전 이렇게 구성했습니다 — 외부망 분리부터 PC 3대 로컬 LLM 공유, 자작 편집 툴까지 제작업 환경 공개」 / 소울시커 Soul Seeker
+ - ② https://youtu.be/MruzW8_4_ZU — 「따끈따끈한 클로드 듀엣 15분안에 완벽 가이드 | Claude Duet」 / StefanCho With AI
+ - ③ https://youtu.be/hb7BoGkT0jE — 「드디어 공개된 Qwen4 Open Weight 모델, 직접 돌려 봤습니다 | Gemma4 · Qwen3.8 한국어 비교 (Local LLM)」 / 벌써 미래 | Future, Already
+
+■ 0. 하지 말 것 (하나라도 어기면 실패)
+ - `video-analyzer\video_analyzer.py`·`prompt.txt`(v2)·`requirements.txt`·`README.md` 수정 금지. 판정이 기대와 달라도 이번에 프롬프트를 고치지 않는다(도구 개선은 별도 이슈).
+ - `video-analyzer\` 밖 기존 파일 수정 금지. 예외는 ①`docs\CLAUDE_HISTORY.md` 끝에 #214 3줄 추가 ②아래 커밋·push 단계. `queue\`·`studio\`·`STANDARDS.md`·`presets\`·`scripts\`·`tools\`·`.gitignore` 는 건드리지 않는다(`queue\` 는 워커 몫 — 읽지도 쓰지도 않는다).
+ - 영상·오디오 저장·커밋 금지(mp4·m4a·wav·webm). 오디오는 `work\video_analyzer\<id>\` 임시만 받고 전사 후 즉시 삭제한다.
+ - 유료 API·결제 금지. Gemini 는 무료 키(`studio\.env`)만, 실패하면 로컬 Ollama. `pip install` 금지(이미 있는 yt-dlp·youtube-transcript-api·faster-whisper 를 쓴다).
+ - 키 원문 출력 금지 — 콘솔·리포트·로그·커밋 어디에도 GEMINI_API_KEY 값이 나오면 안 된다(mask·bool 만).
+ - 쿠키·브라우저 프로필 복사·업로드 금지. yt-dlp 에 넘기는 것은 `--cookies-from-browser chrome` 1회까지.
+ - `git add -A` 금지(파일 지정). force push 금지.
+ - 수치·판정을 지어내지 않는다. 자막을 못 얻으면 없다고 리포트에 쓴다.
+ - 세 영상을 **동시에 돌리지 않는다**(순차 실행 — GPU·Ollama·대역폭 경합 방지). ①→②→③ 순서로 끝까지.
+
+■ 1. 준비
+ 1) `git pull --ff-only` → `git log --oneline -3`
+ 2) `studio\.venv\Scripts\python.exe video-analyzer\video_analyzer.py --selftest` → `SELFTEST OK` 인지 먼저 확인. 안 나오면 원문 300자만 적고 §6.
+ 3) 요약 엔진 확인(값 출력 금지):
+    `studio\.venv\Scripts\python.exe -c "from studio.gemini_text import api_key; print('gemini_key', bool(api_key()))"`
+    `studio\.venv\Scripts\python.exe -c "from ai_gateway.adapters.ollama_text import OllamaTextAdapter as A; print('ollama_up', A().is_up())"`
+    → 둘 다 False 면 §6(리포트 뼈대만). Ollama 가 True 면 `http://127.0.0.1:11434/api/tags` 로 모델명을 확인해 어느 모델이 답했는지 기록한다(도구 기본: qwen3:14b).
+
+■ 2. 공통 실행 규칙 (세 편 모두)
+ - 실행: `studio\.venv\Scripts\python.exe video-analyzer\video_analyzer.py --url <URL>`
+ - 자막 경로(a~e)·자막 글자 수·엔진·모델·단계별 소요 초·재시도를 그대로 기록한다.
+ - "Sign in to confirm you're not a bot" 이 나오면 같은 명령에 `--cookies-from-browser chrome` 을 **1회만** 붙여 재시도하고 결과를 적는다.
+ - 자막이 없으면 도구가 자동으로 오디오 다운로드 + faster-whisper 전사(d)로 간다. 긴 영상이면 전사에 시간이 걸리니 중간에 끊지 말고 기다린다(워커 lease 는 60초마다 연장된다).
+ - 실패해도 리포트 파일은 만들어진다. 원문 에러 300자와 단계별 실패 사유를 적고 다음 편으로 넘어간다.
+ - 리포트 확인: `video-analyzer\reports\<분석일>_<id>.md` — 첫 줄에 원본 URL·분석 시각, 판정이 세 낱말 중 하나, 1페이지 이내, 키·'최강'·'무조건' 없음.
+
+■ 3. ① 12vdkYE37dk
+ `... --url https://youtu.be/12vdkYE37dk`
+ - 외부망 분리·PC 3대 로컬 LLM 공유·자작 편집 툴 = 제작업 환경 공개 영상이다. 판정을 미리 정하지 않고 프롬프트 v2 기준으로만 쓴다.
+
+■ 4. ② MruzW8_4_ZU
+ `... --url https://youtu.be/MruzW8_4_ZU`
+ - 'Claude Duet' 사용 가이드다. 판정을 미리 정하지 않는다(유료 구독·크레딧이 전제면 비용 줄에 적고 그 자체를 '불가' 이유로 삼는다).
+
+■ 5. ③ hb7BoGkT0jE
+ `... --url https://youtu.be/hb7BoGkT0jE`
+ - Qwen4 Open Weight·Gemma4·Qwen3.8 한국어 비교(Local LLM) 영상이다. 판정을 미리 정하지 않는다.
+ - 자막 글자 수가 8,000자를 넘으면 도구가 Ollama 일 때만 구간 요약으로 나눈다(정상 동작). 어느 경로였는지 로그에 적는다.
+
+■ 6. 문서·드라이브
+ - `video-analyzer\logs\` 에 영상별 `<분석일>_<id>.run.json` 3개가 생겼는지 확인한다.
+ - `docs\CLAUDE_HISTORY.md` 끝에 3줄:
+   `## #214 video-analyzer 실전 분석 3편 (2026-12-12)`
+   ① 요약 — 리포트 3편 경로·각 판정·자막 경로(a~e)·엔진(Gemini/Ollama 중 답한 쪽과 모델)·소요.
+   ② 근거 — <커밋 해시>·주열님 요청 링크 3개·`video-analyzer\reports\*`.
+   ③ 유효 — 도구 코드 무변경(prompt v2 그대로) / 남은 위험(유튜브 봇 차단·자막 없음, 긴 영상 STT 시간).
+ - best-effort: `G:\내 드라이브\shorts-queue\rendered\video_analyzer\` 에 리포트 3편 복사(G: 없으면 생략하고 로그에 적는다).
+
+■ 7. 커밋·push
+ - `git status --short` 로 `work\`·오디오·키가 안 들어갔는지 확인한다.
+ - 파일 지정 add → 커밋 1개: `docs(video-analyzer): #214 주열님 요청 영상 3편 분석 리포트 (12vdkYE37dk·MruzW8_4_ZU·hb7BoGkT0jE)` — reports 3편, logs 3편, `docs/CLAUDE_HISTORY.md`
+ - `git push origin main` → `git log -2 --oneline` 해시를 로그에 적는다.
+
+■ 8. 실패했을 때
+ - selftest 실패: 원문 300자만 적고 중단한다(도구를 고치지 않는다).
+ - 요약 엔진 둘 다 불가: 리포트 뼈대(메타·자막 유무)까지만 만들고 리포트에 "요약 엔진 없음(확인: gemini_key False·ollama_down)" 을 명시한 뒤 §7로.
+ - 한 편이 실패해도 나머지 편은 계속한다. 실패한 편은 리포트에 실패 사유를 남기고 그대로 커밋한다(리포트를 지어내지 않는다).
+ - 결과 로그: `G:\내 드라이브\shorts-queue\done\claude_task_214_video_analyzer_3videos_result.log`
+
+■ 9. 결과 로그에 꼭 남길 것 (복사해도 되게)
+ ① 커밋 SHA ② 영상별 제목·채널·길이·조회수 ③ 자막 경로(a~e)·자막 글자 수 ④ 엔진·모델(Gemini 성공/실패 원문·Ollama 폴백 여부·모델명) ⑤ 판정 문장 원문 3개 ⑥ 단계별 소요 초 ⑦ 신규 파일 목록 ⑧ 드라이브 복사 결과 ⑨ 못 한 것·남은 위험 ⑩ 다음 조치 1줄
+
+■ 10. 완료 기준 (이게 다 참이어야 끝)
+ - `video-analyzer\reports\<분석일>_12vdkYE37dk.md`·`<분석일>_MruzW8_4_ZU.md`·`<분석일>_hb7BoGkT0jE.md` 와 `video-analyzer\logs\` 의 run.json 3개가 origin/main 에 있다.
+ - 각 리포트: 첫 줄에 원본 URL·분석 시각, 판정이 '적용 가능/나중에 검토/불가' 중 하나, 1페이지 이내, 키·과장 표현 없음.
+ - `video-analyzer\video_analyzer.py`·`prompt.txt` 는 실행 전과 같다(무변경).
+ - mp4·오디오·`work\` 가 커밋에 없다. 유료 결제 없이 돌았다.
+ - 마지막 보고는 CLAUDE.md 규칙대로 3줄 이내 쉬운 한국어.
