@@ -13,8 +13,8 @@
 
 ## 공통
 - 새 영상은 주문서 JSON(`shorts-queue\orders\`)만으로 만든다. 규칙을 바꾸면 코드(프리셋·템플릿)와 `BRAND_DESIGN_SYSTEM.md` 를 함께 고친다.
-- TTS 대본의 가격·수량은 한글 읽기+단위 띄어쓰기(`이만 삼천팔백 원`). `focus_short.make_voice()` 가 `studio/pipeline/number_ko.py` `normalize_tts_text` 로 변환하고 `voice_info.json`·리포트에 `tts_text` 를 남긴다.
-- 대본은 짧은 구어체. AI 번역투(`~을 통해`·`~측면에서`·`~제공합니다`)·영어 혼입 금지, CTA 는 "링크" 대신 "설명란·고정댓글". 검수 `python -m ai_gateway.anti_ai_check "대본"`.
+- TTS 대본의 가격·수량은 한글 읽기+단위 띄어쓰기(`이만 삼천팔백 원`). `focus_short.make_voice()` 가 `studio/pipeline/number_ko.py` `normalize_tts_text` 로 변환하고 `voice_info.json`·리포트에 `tts_text` 를 남긴다. 사진 배분은 `assign_shots`(전체 사용량 최소·4컷 재사용 금지, `photo_usage`·`photo_min_gap_cuts`).
+- 대본은 짧은 구어체. AI 번역투(`~을 통해`·`~측면에서`·`~제공합니다`)·영어 혼입 금지, CTA 는 "링크" 대신 "설명란·고정댓글". 검수 `python -m ai_gateway.anti_ai_check "대본"`(`script_hook` 생성 시 자동).
 - 제목은 숫자·혜택 후보 3개(`title_candidates`) → 1개 선택. 자막은 넷플릭스 한국어 지침(한 줄 16자 이내·가급적 한 줄, 줄 끝 마침표 없음, 초당 12자 이하).
 - 텍스트 파일은 UTF-8(BOM 없이). 워커의 클로드 서브프로세스는 `PYTHONUTF8=1`.
 
@@ -22,10 +22,10 @@
 - 진입 명령: 제품 쇼츠 `python -m studio.pipeline.focus_short 주문서.json`, 카툰 `econ_cartoon/render.py --ep <id>`, 통계 롱폼 `python -m stats_longform.longform_render`, 업로드 `youtube_uploader.py`·`python -m studio.uploaders.naver_clip_uploader`·`naver_blog_poster.py`.
 - 업로드·발행은 업로드 게이트 PASS 일 때만. 로그인 풀림·2단계 인증이면 재시도 없이 `needs_login`(클립은 `clip_upload_blocked`, 종료 2)으로 끝낸다.
 - 제품 쇼츠(`product_short`)·경제·통계 채널·업로드·품질 게이트(`ai_gateway/quality_gate.py`)·모델 라우팅(`ai_gateway/`)의 세부 규칙은 `docs/CLAUDE_DETAIL.md` 에 있다. 그 규칙을 바꾸면 상세 문서와 코드를 함께 고친다.
-- cozy_lofi: `cozy_lofi/voxel_attic.py`·`cozy_lofi/stargaze_episode.py`(preview|full|selftest), 규칙 `cozy_lofi/README.md`.
+- cozy_lofi: `cozy_lofi/voxel_attic.py`(preview|full|selftest)·`cozy_lofi/stargaze_episode.py`(preflight|preview|full|selftest), 규칙 `cozy_lofi/README.md`.
 
 ## 워커·테스트·비밀
-- 무인 워커 `studio/worker.py`: 일반 task `sonnet`(`CLAUDE_BRIDGE_MODEL`), `light` task `haiku`(`CLAUDE_BRIDGE_LIGHT_MODEL`). 턴 상한 `CLAUDE_MAX_TURNS`=50·`CLAUDE_LIGHT_MAX_TURNS`=15. 진척 `shorts-queue/rendered/progress.json`.
+- 무인 워커 `studio/worker.py`: 일반 task `sonnet`(`CLAUDE_BRIDGE_MODEL`), `light` task `haiku`(`CLAUDE_BRIDGE_LIGHT_MODEL`). 턴 상한 `CLAUDE_MAX_TURNS`=50·`CLAUDE_LIGHT_MAX_TURNS`=15. `CLAUDE_BRIDGE_ARGS` 를 주면 인자를 통째로 대체. 진척 `shorts-queue/rendered/progress.json`(`check_progress.bat`).
 - 테스트(네트워크·GPU 불필요): `studio\.venv\Scripts\python.exe -m pytest tests`. 전체 스위트는 공통 뼈대를 고칠 때만, 평소엔 관련 1~2개 파일만. 셀프테스트 목록은 `docs/CLAUDE_DETAIL.md`.
 - 불가침·커밋 금지: `studio/.env`·`queue/`(워커만 읽고 쓴다)·`chrome_youtube_profile/`·`models_*`·`tts_venv/`·`external_studios/`·`kits/`·토큰 파일. 값을 출력하지 않는다.
 
