@@ -1,0 +1,30 @@
+작업 지시서 #226 — 2026-12-12(토) 15:00 네이버 블로그 1편 발행 · 해외 떡상템 순수 정보·비교 글(코타츠)
+
+[배경]
+- 원격 클라우드 브라우저는 네이버가 로그인을 차단("이 환경에서는 로그인할 수 없어요")한다. 집 PC의 기존 네이버 세션(naver_blog_poster.py)으로 발행한다.
+- 원고·이미지 제작과 드라이브 업로드가 끝났다. 새로 만들지 말고 아래 파일을 그대로 쓴다.
+- 이 글은 **쿠팡 파트너스 링크 0건 · 대가성 문구 0건**이 이번 지시의 핵심 규칙이다(오늘 19:30 특가 글이 수익형 1편). 링크 카드나 대가성 문구를 추가하지 않는다.
+- 원고는 이미 naver_blog_poster.py 머리말(title/category/category_no/tags/images/mode) 형식이고, 이미지 5장이 원고와 **같은 폴더**에 있으므로 상대경로가 그대로 동작한다.
+
+[원고]
+- 원고: `G:\내 드라이브\shorts-queue\blog_drafts\blog_20261212_1500\blog_20261212_1500_draft.md` (Drive id `1e4OYz9d-0Xh2NnTUrL4IaZ7ASvrD_sX0`)
+- 이미지 5장 같은 폴더 (Drive 폴더 id `1mIQfQKfyHwnsOesqnIAu2rvQN6CeBrf0`)
+  (`cover.jpg` 대표, `table_compare.png` 비교표, `body_products.jpg` 제품 3컷, `body_scene.jpg` 사용 장면, `kotatsu_gif.gif` 780×439·24프레임·3초)
+- 제목: 코타츠 전기세, 510W로 한 달 1만 5천 원 | 니토리·코이즈미·국내 220V 3종 비교
+- 카테고리: ◆ 살림·주방·해외꿀템 (categoryNo: 11) / 전체공개·댓글허용·검색허용
+- 태그 5개: 코타츠, 코타츠테이블, 코타츠전기세, 니토리코타츠, 온열테이블
+- 실행: `python naver_blog_poster.py --post "G:\내 드라이브\shorts-queue\blog_drafts\blog_20261212_1500\blog_20261212_1500_draft.md" --publish`
+
+[검증 항목]
+- 실제 URL(`https://blog.naver.com/ohjooyoul/...`)과 발행 시각
+- og:title, og:image(대표 이미지가 `cover.jpg`인지)
+- 본문 이미지 5장 모두 렌더, 비교표(`table_compare.png`)가 깨지지 않는지, GIF가 mp4로 변환·자동재생되는지
+- 카테고리·태그 5개 적용
+- `link.coupang.com` 0건, 쿠팡 파트너스 대가성 문구 0건(본문 HTML 기준)
+
+[리포트]
+`G:\내 드라이브\shorts-queue\rendered\naver_blog_publish_1212_1500_report.json` 에 제목·URL·발행 시각·검증 결과를 적는다.
+
+[주의]
+- 집 PC 네이버 세션이 로그아웃이면 임의로 새 계정을 만들지 말고 `rendered/naver_blog_publish_1212_1500_report.json`에 `"status": "blocked_login"` 과 화면 상태를 적고 멈춘다.
+- 본문 문구·수치(가격은 2026-12-12 확인 기준)를 임의로 바꾸지 않는다. 오타가 보이면 발행 후 같은 URL로 수정 발행하고 결과 로그에 남긴다.
