@@ -1,6 +1,8 @@
 """B안 잠금(#236) — 운영 shorts_02 음성 후처리, 피치 불변.
 
 컷당 핵심 단어 1개를 길이 x1.10 · 음량 +1.5dB 로 강조한다(atempo 만, 피치 불변, 10ms 크로스페이드).
+처리는 항상 24000Hz mono 로 하고(ffmpeg 리샘플), 결과는 **원본 컷과 같은 형식**(sample_rate·channels·sample_fmt)으로 되쓴다.
+클론 워커는 `soundfile.write(wavs[0], sr)` 로 float wav 를 쓰므로 s16 만 받으면 운영에서 한 컷도 강조되지 않는다.
 모델·네트워크 없음. 정렬(faster-whisper)만 apply_cut 안에서 부른다. 렌더를 막지 않는다(예외 없음).
   python -m studio.tools.anchor_emphasis --selftest
 신호 처리 헬퍼는 studio.tools.anchor_power_lab 것을 그대로 쓴다.
@@ -59,15 +61,35 @@ def lock_values(root=ROOT) -> dict:
     return d
 
 
-def _is_fmt_ok(path) -> bool:
+CODEC = {"u8": "pcm_u8", "s16": "pcm_s16le", "s32": "pcm_s32le", "flt": "pcm_f32le", "dbl": "pcm_f64le"}
+
+
+def _probe(path):
+    """컷의 원본 형식. 디코딩 가능한 mono/stereo 오디오면 무엇이든 받는다(없으면 None)."""
     try:
         r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries",
                             "stream=sample_rate,channels,sample_fmt", "-of", "json", str(path)],
                            capture_output=True, text=True, timeout=60)
         s = json.loads(r.stdout)["streams"][0]
-        return int(s["sample_rate"]) == SR and int(s["channels"]) == 1 and s["sample_fmt"] == "s16"
+        sr, ch = int(s["sample_rate"]), int(s["channels"])
+        if sr <= 0 or ch not in (1, 2):
+            return None
+        return {"sample_rate": sr, "channels": ch, "sample_fmt": str(s.get("sample_fmt") or "s16")}
     except Exception:  # noqa: BLE001
-        return False
+        return None
+
+
+def _write_like(fmt: dict, y, dst: Path) -> None:
+    """24k mono 처리 결과 y 를 원본과 같은 sample_rate·channels·sample_fmt 로 dst 에 쓴다."""
+    with tempfile.TemporaryDirectory() as td:
+        t = Path(td) / "t.wav"
+        write_wav(t, y)
+        fmt_name = fmt.get("sample_fmt") if fmt.get("sample_fmt") in CODEC else "s16"
+        r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(t), "-ar", str(fmt["sample_rate"]),
+                            "-ac", str(fmt["channels"]), "-c:a", CODEC[fmt_name], str(dst)],
+                           capture_output=True, timeout=300)
+        if r.returncode != 0 or not Path(dst).is_file():
+            raise RuntimeError(f"쓰기 실패: {(r.stderr or b'')[-160:]!r}")
 
 
 def _copy(src, dst) -> None:
@@ -98,7 +120,8 @@ def apply_cut(src, dst, word, *, spoken=None, model_size: str = MODEL_SIZE, time
         _copy(src, dst)
         return {"ok": False, "applied": False, "why": why, "measure": measure or {}}
     try:
-        if not _is_fmt_ok(src):
+        fmt = _probe(src)
+        if fmt is None:
             return fail("형식 불일치")
         info = words_of(src, spoken or word, model_size)
         words = info["words"] if isinstance(info, dict) else info
@@ -133,9 +156,10 @@ def apply_cut(src, dst, word, *, spoken=None, model_size: str = MODEL_SIZE, time
         if semi is not None and abs(semi) > ptol:
             return fail("검증 실패:피치", m)
         tmp = dst.with_name(dst.name + ".tmp.wav")
-        write_wav(tmp, y)
+        _write_like(fmt, y, tmp)
         os.replace(tmp, dst)
-        return {"ok": True, "applied": True, "why": "적용", "measure": m}
+        return {"ok": True, "applied": True, "why": "적용",
+                "measure": {**m, "src_format": fmt}}
     except Exception as ex:  # noqa: BLE001  렌더를 막지 않는다
         return fail(f"오류:{type(ex).__name__}")
 
@@ -208,11 +232,19 @@ def selftest() -> bool:
                 d = td / f"{name}.wav"
                 r = me.apply_cut(src, d, w)
                 res[name + "→원본 동일"] = (not r["applied"]) and d.read_bytes() == raw
-            bad = td / "bad.wav"
-            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-ar", "16000", str(bad)], check=True)
+            bad = td / "bad.wav"                     # 오디오가 아닌 파일 → 원본 그대로
+            bad.write_bytes(b"not audio")
             d = td / "bad_o.wav"
             r = me.apply_cut(bad, d, "점도표")
             res["형식 불일치→원본 동일"] = (not r["applied"]) and r["why"] == "형식 불일치" and d.read_bytes() == bad.read_bytes()
+            flt = td / "flt.wav"                     # 클론 워커 실제 출력 형식(24k mono float)
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-c:a", "pcm_f32le", str(flt)], check=True)
+            r = me.apply_cut(flt, td / "flt_o.wav", "점도표")
+            res["float 컷도 적용(운영 형식)"] = r["applied"] and r["measure"].get("src_format", {}).get("sample_fmt") == "flt"
+            st16 = td / "16k.wav"                    # 다른 샘플레이트도 처리해 원본 레이트로 되쓴다
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-ar", "16000", str(st16)], check=True)
+            r = me.apply_cut(st16, td / "16k_o.wav", "점도표")
+            res["16k 컷도 적용·레이트 유지"] = r["applied"] and abs(r["measure"]["ratio"] - TIME) <= LEN_TOL
             it = [{"text": "점도표", "out": str(td / "c.wav"), "emphasis_word": "점도표"}]
             shutil.copyfile(src, it[0]["out"])
             me.emphasize_items(it, log=lambda m: None)

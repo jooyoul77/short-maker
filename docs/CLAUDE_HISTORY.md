@@ -316,3 +316,4 @@
 - `anchor_v2.emphasis_lock` 기록 + `studio/tools/anchor_emphasis.py`(×1.10·+1.5dB·피치 불변) 를 `anchor_voice.batch`·`shorts_02.EMPHASIS`·`issue_short.emphasis` 에 연결, 기본 쉼 0.35/0.6/0.8.
 - 근거: 이번 커밋(feat/lock/docs 3개), 합성·재렌더 0회, 관련 pytest·`--selftest` 통과.
 - 유효: B는 테스트 3컷 근거이고 운영 11컷 실측·청취는 다음 렌더에서 쌓인다. 남은 위험: 정렬 실패 컷은 비강조로 통과.
+- 보강(#236 후속): 클론 워커는 `soundfile.write` 로 **float wav** 를 쓴다 — `anchor_emphasis` 가 s16 컷만 받던 게이트를 형식 무관으로 고쳤다(처리는 24000Hz mono, 결과는 원본 sample_rate·channels·sample_fmt 로 되쓰기). 이 수정 전에는 운영 컷이 전부 "형식 불일치"로 비강조 통과했다. `tests/test_anchor_emphasis.py::test_batch_applies_emphasis_on_clone_success` 가 float 컷·클론 성공 경로를 검사한다.

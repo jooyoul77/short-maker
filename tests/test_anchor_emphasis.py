@@ -1,6 +1,8 @@
 """#236 B안 강조 후처리 — 모델·GPU 없이 ffmpeg 합성 톤만."""
+import json
 import shutil
 import subprocess
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -8,6 +10,8 @@ import pytest
 from studio.tools import anchor_emphasis as ae
 from studio.tools import anchor_voice as av
 from studio.tools.anchor_power_lab import SR, read_wav, write_wav
+
+_REAL_RUN = subprocess.run
 
 
 @pytest.fixture
@@ -42,10 +46,26 @@ def test_no_change_paths(tone, fixed, tmp_path):
         d = tmp_path / f"x{w}.wav"
         r = ae.apply_cut(tone, d, w)
         assert not r["applied"] and d.read_bytes() == raw
-    bad = tmp_path / "bad.wav"
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(tone), "-ar", "16000", str(bad)], check=True)
+    bad = tmp_path / "bad.wav"                     # 오디오가 아닌 파일
+    bad.write_bytes(b"not audio")
     r = ae.apply_cut(bad, tmp_path / "bo.wav", "점도표")
     assert not r["applied"] and r["why"] == "형식 불일치" and (tmp_path / "bo.wav").read_bytes() == bad.read_bytes()
+
+
+def test_worker_format_float_and_other_rates(tone, fixed, tmp_path):
+    """클론 워커는 float wav 를 쓴다 — s16 만 받으면 운영에서 강조가 한 컷도 안 걸린다."""
+    flt = tmp_path / "flt.wav"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(tone), "-c:a", "pcm_f32le", str(flt)], check=True)
+    r = ae.apply_cut(flt, tmp_path / "flt_o.wav", "점도표")
+    assert r["applied"] and abs(r["measure"]["ratio"] - 1.10) <= .02
+    assert r["measure"]["src_format"]["sample_fmt"] == "flt"
+    fmt = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_fmt",
+                          "-of", "csv=p=0", str(tmp_path / "flt_o.wav")], capture_output=True, text=True).stdout.strip()
+    assert fmt == "flt"                            # 원본 형식을 유지한다
+    st16 = tmp_path / "16k.wav"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(tone), "-ar", "16000", str(st16)], check=True)
+    r = ae.apply_cut(st16, tmp_path / "16k_o.wav", "점도표")
+    assert r["applied"] and r["measure"]["src_format"]["sample_rate"] == 16000
 
 
 def test_items_idempotent(tone, fixed, tmp_path):
@@ -67,7 +87,19 @@ def test_lock_values():
 
 
 def test_locked_regression():
+    import json
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    cfg = json.loads((root / av.CONFIG_REL).read_text(encoding="utf-8"))
+    lock = cfg["anchor_v2"]["emphasis_lock"]                       # #236 이 기존 잠금을 안 깼다
+    assert cfg["locked"] is True and cfg["anchor_v2"]["ref_audio_path"]
+    assert lock["method"]["time_ratio"] == 1.10 and lock["method"]["gain_db"] == 1.5
+    assert lock["pauses_sec"] == {"base": 0.35, "sentence": 0.6, "topic": 0.8}
+    ref = root / "studio/assets/voices/anchor_v2_seed202_pause.wav"
     lk = av.locked()
+    if not ref.is_file():                                          # 참조 wav 는 집 PC 산출물 — 리포에 없다
+        assert lk is None
+        return
     assert lk is not None and set(lk) == {"ref_audio", "ref_text", "seed", "sampling"}
 
 
@@ -86,6 +118,46 @@ def test_batch_fallback_skips(tmp_path, monkeypatch):
     f.write_bytes(b"abc")
     r = av.batch([{"text": "a", "out": str(f), "emphasis_word": "a"}], fallback=lambda it: "edge", log=lambda m: None)
     assert r["emphasis"] == "skipped:fallback" and f.read_bytes() == b"abc"
+
+
+def test_batch_applies_emphasis_on_clone_success(tmp_path, monkeypatch, fixed):
+    """운영 경로: 클론 성공 → emphasis_word 컷이 후처리되고 원음은 .raw.wav 로 남는다(합성은 흔내만)."""
+    monkeypatch.delenv("ANCHOR_V2_TTS", raising=False)
+    (tmp_path / "docs/reviews").mkdir(parents=True)
+    (tmp_path / "voices").mkdir()
+    ref = tmp_path / "voices/a.wav"
+    ref.write_bytes(b"x" * 100)
+    monkeypatch.setattr(av, "LOCK_SHA16", av._sha16(ref))
+    (tmp_path / av.CONFIG_REL).write_text(json.dumps({"locked": True, "anchor_v2": {
+        "ref_audio_path": "voices/a.wav", "ref_text": "t", "seed": 202, "sampling": {}}}), encoding="utf-8")
+    (tmp_path / "tts_venv/Scripts").mkdir(parents=True)
+    (tmp_path / av.PY_REL).write_bytes(b"")
+    (tmp_path / av.MODEL_REL).mkdir(parents=True)
+    out = tmp_path / "cut.wav"
+
+    def fake_run(cmd, *a, **k):
+        jobs = json.loads(Path(cmd[cmd.index("--jobs") + 1]).read_text(encoding="utf-8"))
+        dst = Path(jobs["items"][0]["out"])
+        t = np.arange(int(.5 * SR)) / SR
+        x = np.concatenate([np.zeros(int(.3 * SR)), .3 * np.sin(2 * np.pi * 220 * t), np.zeros(int(.3 * SR))])
+        s16 = tmp_path / "synth16.wav"
+        write_wav(s16, x)
+        _REAL_RUN(["ffmpeg", "-v", "error", "-y", "-i", str(s16), "-c:a", "pcm_f32le", str(dst)], check=True)
+        return subprocess.CompletedProcess(cmd, 0, 'RESULT {"ok": true, "done": 1, "failed": 0}\n', "")
+    class _Shim:                                   # anchor_voice.subprocess 만 속인다(ffprobe·ffmpeg 는 진짜)
+        def __init__(self, run):
+            self.run = run
+
+        def __getattr__(self, k):
+            return getattr(subprocess, k)
+    monkeypatch.setattr(av, "subprocess", _Shim(fake_run))
+    r = av.batch([{"text": "점도포 공개", "out": str(out), "emphasis_word": "점도표"}], log=lambda m: None, root=tmp_path)
+    assert r["engine"] == "qwen3_tts_clone"
+    assert r["emphasis"][0]["applied"] and r["emphasis"][0]["cut"] == 1
+    assert (tmp_path / "cut.raw.wav").is_file()
+    fmt = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_fmt",
+                          "-of", "csv=p=0", str(out)], capture_output=True, text=True).stdout.strip()
+    assert fmt == "flt"                            # 워커가 쓴 float 형식을 그대로 유지
 
 
 def test_check_issue_emphasis():
