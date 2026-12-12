@@ -1,0 +1,26 @@
+[221] v2 두 쇼츠의 컷별 STT 결과 출력 (읽기 전용 · 수정·렌더 금지 · light)
+작성: 금떵이 2026-12-12 14:40 · 리포 jooyoul77/short-maker (D:\shorts-maker)
+목적: #220으로 새로 렌더한 두 쇼츠가 **모든 컷에서 자막과 실제 음성이 같은지** 확인해야 한다(이전 렌더는 옛 음성 캐시가 섞였다).
+
+■ 0. 하지 말 것
+ - 코드·파일 수정·삭제, git commit/push, 렌더·TTS·업로드·pytest 금지(GPU 0회).
+ - 드라이브(G:) 복사는 시도하지 않아도 된다(차단되면 그냥 건너뛴다).
+
+■ 1. 읽을 파일
+ - `work\issue_issue_20261212_shutdown_senate_v2\shorts\voice_precheck_report.json`
+ - `work\issue_issue_20261212_kospi_blackfriday_v2\shorts\voice_precheck_report.json`
+ (경로가 없으면 `dir work` 로 `*_v2` 폴더를 찾아 그 안의 `shorts\voice_precheck_report.json` 을 읽는다.)
+
+■ 2. 출력 (결과 로그에 그대로)
+ 각 파일마다:
+ - 최상단: 파일 경로, `status`, `reason`, `worst_cer`, `audio`(ok·seconds·lead_silence·tail_silence)
+ - 표: `cut | status | cer | heard`  ← heard 는 자르지 말고 그대로
+ - 아래에 `voice_precheck_report.json` 의 `cuts[].spoken` 도 같은 표에 한 칸 더 붙여 `spoken` 컬럼으로 적는다(자막과 음성을 나란히 비교하려는 것).
+
+■ 3. 결과 로그
+ `G:\내 드라이브\shorts-queue\done\claude_task_221_light_v2_precheck_result.log`
+ (G: 가 막히면 저장소 `output\worker\` 아래 아무 곳에도 쓰지 말고, stdout 에만 출력한다 — 워커가 결과 로그로 남긴다.)
+
+■ 4. 완료 기준
+ - 두 파일의 컷별 표(15줄씩)가 출력에 있다.
+ - 저장소 변경 없음.
