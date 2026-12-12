@@ -1,0 +1,110 @@
+[253] 앵커 스튜디오 1단계 — MuseTalk 1.5 입 모듈 연결 + LICENSES.md + 12초 미리보기
+작성: 금떵이 2026-12-12 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main: 이 커밋
+근거: 주열님 확정 지시서 「앵커 스튜디오 전용 오픈소스 툴 제작 지시서」(2026-12-12)의 **1단계**.
+앞 단계: #248(MuseTalk 1.5 설치·실측 10.1GB 피크, `docs/reviews/anchor_lipsync_preview_report.md`) · #250·#251(눈꺼풀 **곡선 리매핑** 채택, 평평한 띠 폐기) · #252(`studio/anchor_tuner/` 튜너 도구, cf1cafa).
+목적: 이미 깔린 **MuseTalk 1.5를 앵커 스튜디오의 입 모양 모듈로 붙이고**, 라이선스 대장(`LICENSES.md`)과 12초 미리보기를 남긴다. **새 모델 다운로드·재설치 없음.** 눈은 #252의 평평한 스티커 방식(`anchor_tuner_eye_strip_3.png`) 절대 금지.
+
+■ 0. 이번 산출물 (이것만. 늘리지 않는다)
+ 1. `studio/anchor_tuner/mouth_musetalk.py` — MuseTalk 1.5 어댑터(입 모듈). 기존 `work\anchor_lipsync\` 설치를 그대로 호출한다.
+ 2. `studio/anchor_tuner/eyelid_curve.py` — #251 곡선 리매핑 눈꺼풀 이식(§3-A). 못 옮기면 이 파일 없이 blink off로 가고 그 사실을 적는다(§3-B).
+ 3. `studio/anchor_tuner/LICENSES.md` — 부품·출처·라이선스·버전 표 + **InsightFace 0건 검증**.
+ 4. `anchor_studio_stage1_12s.mp4` — 1080×1920 · 25fps · **12.00초**(0~11.05초 립싱크 + 11.05~12.00초 마지막 프레임 정면 유지, 끝 0.25초 페이드) · h264 crf18 `-movflags +faststart` · aac 192k.
+ 5. 눈 클로즈업 3프레임 `anchor_studio_eye_open.png` · `anchor_studio_eye_half.png` · `anchor_studio_eye_closed.png` + 묶음 `anchor_studio_eye_strip_3.png` (#250·#252와 **같은 크롭 x450~670 · y550~620, 2배 lanczos**).
+    (선택) 입 클로즈업 2장 `anchor_studio_mouth_t400.png`·`_t700.png` — 같은 방식 2배. 입 움직임 판정 보조용.
+ 6. `studio/anchor_tuner/configs/anchor_studio_stage1_v1.json` — **새 이름으로 저장**(기존 `anchor_tuning_config.json` 덮어쓰기 금지) + `mouth` 블록 신설.
+ 7. `tests/test_anchor_tuner_mouth.py` — GPU·네트워크 없이 통과.
+ 8. `docs/reviews/anchor_studio_stage1_253_report.md` — §9 7항목 + 수치.
+
+■ 1. 입력 잠금 (새로 만들지 않는다)
+ - 얼굴: `assets/anchor/anchor_real_desk_serious_9x16.png` (#185 차분·진지). **웃는 `anchor_real_desk_9x16.png` 금지.**
+ - 음성: `work\anchor_b_11cuts\anchor_v2_11cuts_b_emphasis.mp3` (59.2248초, B안 강조 잠금본). 없으면 Drive `shorts-queue\rendered\voice_design_v2_locked\anchor_b_11cuts\` 사본.
+   → `-ss 0 -t 11.05` + `afade=out:st=10.85:d=0.2`. **TTS 재합성·음성 호출 금지.** (이 파일 무음이 10.611~11.0875초라 11.05초에서 끊으면 마지막 단어가 안 잘린다.)
+ - 그래프 컷·자막·숫자 카드·손 이미지: 이번에도 넣지 않는다(입·눈 판정용). 이 판단을 리포트에 한 줄.
+ - 기존 MuseTalk 설치(`work\anchor_lipsync\`: venv Python 3.10 · torch 2.5.1+cu121 · numpy 1.26.4 · mmpose 1.3.2 · mmcv-lite 2.1.0 · mmdet 3.3.0 · `sitecustomize.py`의 `mmcv.ops` 더미)를 **재설치·업그레이드·추가 다운로드하지 않는다.** 경로가 #248과 다르면 실제 경로를 찾아 리포트에 적는다.
+ - 모델 가중치: `work\anchor_lipsync\models\musetalkV15\{unet.pth,musetalk.json}` · `sd-vae-ft-mse` · `whisper-tiny` · `dw-ll_ucoco_384.pth` · face-parse-bisent · LatentSync syncnet — **이미 받은 것만** 쓴다.
+
+■ 2. 입 모듈 어댑터 (`mouth_musetalk.py`) — 1단계의 본체
+ `studio/anchor_tuner/` 안에서만 만든다. `studio/pipeline/*`·`studio/tools/anchor_*`·`stats_longform/*`·`ai_gateway/*`는 한 글자도 고치지 않는다.
+ A. `discover()` — 아래를 찾아 dict로 돌려준다. 없으면 찾아본 후보 목록을 오류 메시지에 남긴다.
+   - 설치 루트 `work\anchor_lipsync\MuseTalk` (스크립트 `scripts\inference.py`, 설정 `configs\inference\test.yaml`)
+   - venv 파이썬 `work\anchor_lipsync\venv\Scripts\python.exe`
+   - 가중치 `work\anchor_lipsync\models\musetalkV15\unet.pth` · `musetalk.json`
+   - ffmpeg 실행 경로(MuseTalk `--ffmpeg_path`)
+ B. `check_ready()` — 위 4개 존재 + `venv\Scripts\pip.exe list`에 `insightface` 없음.
+ C. `build_driving(still, out_mp4)` — **기존 `render.py`·`face.py`·`motion.py` 함수를 재사용**해(중복 구현 금지) 얼굴 워프 + 움직임(§3 눈꺼풀·고개·시선) 적용 11.05초 무음 1080×1920 25fps h264 crf16 드라이빙 영상을 만든다. 손짓은 에셋이 없으니 `unsupported`로 둔다.
+ D. `run(driving, audio_wav, out_dir)` — #248에서 실제로 통과한 명령을 기준으로 조립한다(그때 레이아웃과 다르면 실제 `--help` 없이 스크립트·설정 파일을 열어 인자명을 확인하고, 확인 못 한 인자는 쓰지 않는다):
+   `venv\Scripts\python.exe -m scripts.inference --inference_config configs\inference\test.yaml --result_dir <out_dir> --unet_model_path models\musetalkV15\unet.pth --unet_config models\musetalkV15\musetalk.json --version v15 --bbox_shift 0 --ffmpeg_path <ffmpeg>`
+   - `-m`이 안 되면 `python scripts\inference.py`로 1회만 바꿔 본다.
+   - 이빨 뭉개짐·입 잘림일 때만 `bbox_shift -2` → `+2` 순서로 **최대 2회** 재시도(각 1~3분). 3회 이상 반복 금지.
+ E. `assemble(musetalk_out, audio, hold_s=0.95)` — 1080×1920 25fps crf18 `+faststart` + aac 192k로 12.00초 완성. 마지막 프레임 0.95초 유지 + 0.25초 페이드.
+ F. CLI — `python -m studio.anchor_tuner.mouth_musetalk --config <json> --audio <mp3> --out rendered/anchor_studio_stage1_12s.mp4` 와 `--dry-run`(명령 문자열만 출력, GPU 없이 동작) · `--check`(A·B만).
+ G. 반환/리포트 JSON — `engine`, `version`, `bbox_shift`, `install_root`, `elapsed_s`, `peak_vram_mib`(nvidia-smi), `out_path`, `log_path`. **수치 지어내기 금지.**
+ H. 실패 시 — MuseTalk 결과를 버리고 `anchor_studio_stage1_12s_nolipsync.mp4`(움직임만, 같은 12초 규격)를 남긴 뒤 "립싱크 실패 + 막힌 지점 원문 오류 300자"로 정직하게 보고한다. 통과 기준(§6) 미달이면 통과라고 쓰지 않는다.
+
+■ 3. 눈 모듈 — 무서운 눈 절대 금지 (1단계 필수 조건)
+ A. **기본 경로: #251 곡선 리매핑 이식.** `work\anchor_blink_250\`(없으면 `work\anchor_gaze_gesture\`)의 PCHIP + 열별 세로 리매핑 구현을 찾아 `eyelid_curve.py`로 옮긴다. 파라미터는 #251 그대로: `LOW_K=0.5`, 1px 페더, ×0.90 음영, 코너 높이→0, **IRIS_SHIFT_PX=0**(홍채·동공 픽셀 이동 없음), 감는 정도 a>0.55에서 하이라이트 감쇠, 코너 8px 가로 평활. 가져온 코드에는 출처 주석(`#250/#251 work/ 구현 이식, 2026-12-12`)을 단다.
+   - 적용: 12초 중 **쉼 구간 1회**만 깜빡임(닫힘 4프레임=0.16초, 뜨기 복귀). 쉼은 `voice_timeline.py` 실측값에서 가장 긴 곳, 없으면 5.0초.
+   - 금지: 눈동자 이동(±3px 포함), `#252` `motion.py`의 평평한 띠 방식, `anchor_tuner_eye_strip_3.png` 재사용.
+ B. **폴백: blink off.** A가 안 되면 `blink_interval_s: null`로 12초를 렌더하고, 리포트 **첫머리**에 "이번 미리보기는 깜빡임 꺼짐"이라고 쓴다. 이때 눈 3프레임은 Drive `shorts-queue\rendered\anchor_blink_250\anchor_blink_loop_5s.mp4`(없으면 `work\anchor_blink_250\`)의 t=0.50(뜬)·1.90(반)·2.14(감은)에서 **같은 크롭·같은 2배**로 뽑아 `_ref251` 접미사로 내고, 참고본임을 파일명과 리포트에 명시한다.
+ C. 눈 3프레임은 **A를 택한 경우 완성 mp4의 실제 프레임에서** 뽑는다(별도 생성 금지 — 배포본 그대로를 검사). 고개 모션 때문에 눈이 사각형에서 밀렸으면 밀린 픽셀 수를 적고 같은 크기로 한 번 더 크롭한다.
+
+■ 4. `LICENSES.md` (지시서 2번 항목)
+ 표 열: `부품 | 역할 | 출처(URL) | 라이선스 | 버전·커밋 | 사용 위치 | 상업 가능`
+ 최소 항목 — 전부 **설치된 실제 버전**과 **리포 안 LICENSE 파일을 열어** 확인한다(못 열면 "확인 필요"로 적는다. 추측 금지):
+ - MuseTalk 1.5 코드(Tencent Music Entertainment, MIT) / **가중치**(HF `TMElyralab/MuseTalk` — 모델카드 license 필드를 그날 값 그대로 적는다. 2026-12-12 조사에서는 `mit`로 보였고 #248 때는 "별도 표기 없음"이었다. 둘 중 하나를 고르지 말고 **오늘 확인한 사실**을 날짜와 함께 쓴다)
+ - `sd-vae-ft-mse` · `whisper-tiny` · `DWPose`(dw-ll_ucoco_384) · `face-parse-bisent`(79999_iter·resnet18) · LatentSync syncnet · `face-alignment`/S3FD
+ - `mmpose` · `mmdet` · `mmcv-lite` · `mediapipe` · `torch`/`torchvision` · `numpy` · `opencv` · `ffmpeg`(빌드·라이선스 LGPL/GPL 여부)
+ - 우리 코드 `studio/anchor_tuner/`(사내 전용)
+ 표 아래 3개를 반드시 붙인다:
+ ① InsightFace 검증 — `venv\Scripts\pip.exe list | findstr /i insight` 결과, `MuseTalk\requirements.txt` grep 결과, `git grep -i insightface` 결과 → **"비상업 부품 0건"** 판정
+ ② GPL 분리 — ffmpeg처럼 별도 실행 파일로만 호출하는 부품은 우리 코드와 링크되지 않는다는 한 줄
+ ③ 갱신 규칙 — "새 부품을 넣으면 여기 먼저 적는다" (파일 첫 줄)
+
+■ 5. 디스크·GPU 상태 (지시서 6번)
+ - 시작할 때 한 줄: `studio\.venv\Scripts\python.exe -c "import shutil;[print(d, round(shutil.disk_usage(d).free/1024**3,1), '/', round(shutil.disk_usage(d).total/1024**3,1), 'GB') for d in ('C:\\','D:\\')]"` → 결과를 리포트에 `C: 여유 00.0/전체 00.0GB · D: 여유 00.0/전체 00.0GB` 1줄로.
+ - `python -m ai_gateway.vram_guard --status` → 올라온 Ollama 모델이 있으면 내린다. **Ollama·ComfyUI 추론과 동시 실행 금지.** ComfyUI(8188)는 켜지 않고, 켜져 있으면 쓰지 않고 그 사실만 적는다.
+ - 추론 후 `nvidia-smi` 피크 MiB를 남긴다(기대 ≈10.1GB, 12GB 초과 반복 실패면 중단).
+
+■ 6. 검증 게이트 (수치로 남긴다. 통과 못 하면 통과라고 쓰지 않는다)
+ ① ffprobe — 1080×1920 · 25fps · 12.00±0.04초 · h264+aac · 오디오 있음
+ ② 얼굴 상반부(눈·이마) SSIM ≥0.95 — 입 영역이 달라지는 것은 정상이므로 **얼굴 전체 SSIM으로 판정하지 않는다**(#248이 0.929로 오판한 지점)
+ ③ 눈: 감은 프레임 홍채 잔여 픽셀 좌/우 0(≤1 허용, 육안 없음) · 뜬 프레임끼리 홍채 무게중심 이동 0.0px · 눈꺼풀 가장자리 peak-to-peak 6~8px(직선 띠 아님) · 눈밖(코·볼·이마·머리·배경) 변화 0
+ ④ 입: 대표 3지점(t=1.5·4.0·7.0) 클로즈업 육안 1줄씩 — 이빨 뭉개짐·입 잘림·얼굴 변형 없음. 입 벌림–음성 RMS 상관은 **보조 지표**로만 적고(0.2 미만이면 "입 움직임 작음"으로 정직하게), 판정 근거로 쓰지 않는다
+ ⑤ 표정: 차분·진지 유지, 웃는 얼굴 복귀 0, 노화 없음
+ ⑥ 손가락: `해당 없음`(손 에셋 없음) — 0으로 적지 않는다
+ ⑦ 눈 무서움 체크리스트 3항목(`무서운 눈`·`겹친 눈동자`·`이상한 눈꺼풀`) 각각 `통과`/`미달`/`해당 없음`
+
+■ 7. Drive 전달
+ `G:\내 드라이브\shorts-queue\rendered\anchor_studio_253\` 에 §0의 3·4·5·6번 + 리포트 + `anchor_studio_eye_strip_3.png`를 복사하고 `ls -l`을 로그에 남긴다(복사 실패는 작업 실패 아님, 로그만). 폴더 id를 리포트에 적는다.
+
+■ 8. 커밋
+ `studio/anchor_tuner/mouth_musetalk.py`, `eyelid_curve.py`(있으면), `LICENSES.md`, `schema.py`·`cli.py`·`render.py` 수정분(같은 패키지 안만), `configs/anchor_studio_stage1_v1.json`, `tests/test_anchor_tuner_mouth.py`, `docs/reviews/anchor_studio_stage1_253_report.md`, `docs/CLAUDE_HISTORY.md` 3줄 append(읽지 않음, `printf`에 `%` 금지).
+ 메시지: `feat(anchor): #253 앵커 스튜디오 1단계 — MuseTalk 1.5 입 모듈 어댑터·LICENSES.md·12초 미리보기` → push → SHA 보고.
+ `schema.py`는 `mouth`를 **선택 키**로 추가해 #252 설정 파일도 그대로 읽혀야 한다(역호환 깨면 안 됨). 잠금·덮어쓰기 금지 규칙 유지.
+
+■ 9. 보고 형식 (지시서 7항목 — 이 순서·이 이름 그대로, 그 아래에 수치)
+ - 사용한 부품과 라이선스 표:
+ - 모듈별 진행 상태: (얼굴 / 음성 / 입 / 눈 / 시선·고개 / 손 / 그래프 / 광원 / 자막 / 검수 각각 `연결`·`부분`·`미착수`·`해당 없음`)
+ - 12초 미리보기 파일명:
+ - 눈 클로즈업 3프레임 파일명:
+ - 광원 조정 전후 비교: `해당 없음(5단계 예정)`
+ - 호출 수:
+ - 다음 단계 1개:
+ 그 아래: §6 게이트 실측값 표, §5 디스크 1줄·VRAM 피크, §4 InsightFace 0건 근거, bbox_shift 시도 이력, 버린 시도, 못 한 것(오류 300자). **판정은 주열님이 한다 — 대신 결정하지 말고 근거만 정확히.**
+ 완료 stdout은 3줄 이내 쉬운 한국어 + 위 7항목.
+
+■ 10. 하지 말 것 (하나라도 어기면 실패)
+ - `studio/pipeline/*`·`studio/tools/anchor_*`·`stats_longform/*`·`ai_gateway/*`·`BRAND_DESIGN_SYSTEM.md` 수정 금지. 신규·같은 패키지 안 수정만.
+ - 모델 다운로드·venv 재설치·pip 업그레이드 금지(이미 깔린 것만). ComfyUI 켜지 않는다.
+ - 얼굴 재생성 금지(FLUX·이미지 생성 금지). 실존 아나운서 얼굴·목소리 복제 금지. 유료 API·유료 영상도구 금지.
+ - 통과한 TTS·자막·그래프 컷 재생성 금지. AI 사용 라벨('예') 문구 건드리지 않는다.
+ - 평평한 눈꺼풀 띠·눈동자 이동 금지(#252에서 이미 "더 무서워" 판정).
+ - `git add -A` 금지(파일 지정). `work/`·`*.mp4`·`*.mp3`·`*.wav`·모델·venv·`queue/state.json` 커밋 금지.
+ - 수치를 지어내지 않는다. 확인 못 한 것은 "확인 필요". 실패를 성공으로 쓰지 않는다.
+
+■ 11. 토큰 절약 (#235 규칙)
+ - 시작 전 작업 계획 **3줄** 쓰고 바로 실행.
+ - **도구 호출 상한 18회.** 셸 1회에 여러 명령 묶기, 파일 5~7개는 heredoc 1~2회로 한꺼번에, 긴 출력은 `work/anchor_studio_253/logs/*.log`로 남기고 필요한 줄만.
+ - 같은 파일 2번 읽기 금지, 저장소 전체 탐색 금지, `--help` 확인 금지, `docs/CLAUDE_HISTORY.md` **읽지 않는다**(3줄 덧붙이기만).
+ - `pytest tests/test_anchor_tuner_mouth.py tests/test_anchor_tuner.py -q` **1회만**. 전체 테스트 금지.
+ - 시간 상한 **60분**(환경 확인 5분 → 어댑터·이식 20분 → 추론·렌더 15분 → 검증·프레임 10분 → 보고·커밋 10분). 넘으면 그때까지 통과한 것만 내고 못 한 것을 적는다.
