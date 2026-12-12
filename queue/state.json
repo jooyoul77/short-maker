@@ -1777,12 +1777,18 @@
     "qk_007aa01e4d008589": {
       "name": "claude_task_244_graph_cut_rerun.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-12 19:18:36",
+        "expires_at": "2026-12-12 19:28:36",
+        "renewed_at": "2026-12-12 19:18:36"
+      },
       "created_at": "2026-12-12 19:18:33",
-      "updated_at": "2026-12-12 19:18:33",
+      "updated_at": "2026-12-12 19:18:36",
       "pending_since": "2026-12-12 19:18:33",
       "next_retry_at": null,
       "last_error": null,
