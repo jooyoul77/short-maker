@@ -1460,22 +1460,27 @@
     "qk_be761ca4db31d56b": {
       "name": "claude_task_232_saju_tarot_test.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:12528:2026-12-11T12:04:36",
-        "pid": 12528,
-        "acquired_at": "2026-12-12 16:47:40",
-        "expires_at": "2026-12-12 16:58:18",
-        "renewed_at": "2026-12-12 16:48:18"
-      },
+      "lease": null,
       "created_at": "2026-12-12 16:47:37",
-      "updated_at": "2026-12-12 16:47:40",
+      "updated_at": "2026-12-12 17:01:13",
       "pending_since": "2026-12-12 16:47:37",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 810,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261212-164742_claude_task_232_saju_tarot_test_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-12 17:01:13"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -1498,7 +1503,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-12 16:04:29"
+    "last_success_at": "2026-12-12 17:01:13"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",

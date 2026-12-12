@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 810,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261212-164742_claude_task_232_saju_tarot_test_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-12 17:01:13"
+}
