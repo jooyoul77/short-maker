@@ -1,0 +1,11 @@
+{
+  "rc": 0,
+  "seconds": 133,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261212-145807_claude_task_224_light_token_saving_review_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-12 15:00:20"
+}
