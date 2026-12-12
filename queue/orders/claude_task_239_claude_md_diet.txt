@@ -1,0 +1,115 @@
+[239] CLAUDE.md 다이어트(7,330자 → 3,500자 이하) + CLAUDE_HISTORY.md 통독 금지
+작성: 금떵이 2026-12-12 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main 0929f14
+작업 성격: **문서만**. 코드(.py)·설정·큐 수정 0, 렌더·TTS·업로드·발행 0회, 모델 호출 0회.
+근거: `#235` 토큰 낭비 진단(`downloads/claude_token_waste_audit.md`)의 **Top 2** 권고. 매 호출 자동 로드되는 `CLAUDE.md`(7,330자 ≈ 6.5k토큰 × 평균 18호출)를 줄이고, 12% 세션이 통독하던 `docs/CLAUDE_HISTORY.md`(313줄 ≈ 18.8k토큰)를 막는다. 예상 절감 약 8.2만토큰/세션(약 5%).
+
+■ 0. 하지 말 것 (하나라도 어기면 실패)
+ - **핵심 규칙 삭제 금지.** 아래 §2 의 새 `CLAUDE.md` 본문은 금떵이가 완성한 최종본이다. **한 글자도 고치거나 요약하지 말고 그대로** 파일에 쓴다(규칙 누락 방지).
+ - **내용 소실 금지.** 잘라낸 상세는 §1 의 명령으로 **원문 그대로** `docs/CLAUDE_DETAIL.md` 로 옮긴다. 손으로 다시 쓰지 않는다(한 셸 명령으로 복사).
+ - **코드·설정 수정 금지**(`.py`·`.json`·`.bat`). `BRAND_DESIGN_SYSTEM.md`·`STANDARDS.md` 도 이번엔 건드리지 않는다.
+ - `git add -A` 금지(파일 지정). `queue/`·`output/`·`work/`·`.env` 커밋 금지.
+ - **`docs/CLAUDE_HISTORY.md` 는 읽지 않는다**(`cat`·`head`·`Read`·`type` 전부 금지). §3 은 `>>` append 만 한다.
+ - **pytest 금지**(문서 작업). `python` 실행도 문법 검사 말고는 하지 않는다.
+
+■ 0-1. 토큰 절약 (#235 규칙 — 꼭 지킨다)
+ - **호출 상한 12회.** 셸 1회에 여러 명령을 묶는다(`&&`·`;`).
+ - **이미 읽은 파일 재독 금지.** 필요한 줄 위치는 §1·§2 에 다 적혀 있다 — 확인하러 원본 `CLAUDE.md` 를 다시 열지 말 것(어차피 §2 가 전부 대체한다).
+ - 손댈 파일은 §0-2 의 3개뿐. 그 밖의 파일은 읽지도 쓰지도 않는다.
+ - 12회를 넘길 것 같으면 **거기서 멈추고** 어디까지 했는지 보고한다.
+
+■ 0-2. 손댈 파일 (이 3개만)
+ 1. `docs/CLAUDE_DETAIL.md` — 신규(§1)
+ 2. `CLAUDE.md` — 전문 교체(§2)
+ 3. `docs/CLAUDE_HISTORY.md` — 3줄 append, 읽지 않음(§3)
+
+================================================================ 블록 A — 상세 문서로 옮기기 (1회 호출)
+
+A-1. 현재 `CLAUDE.md`(60줄, 7,330자)의 19~50행이 상세 본문(제품 쇼츠·경제·통계·업로드·품질 게이트·모델 라우팅)이고, 56행이 셀프테스트 목록이다. 아래를 **그대로** 실행한다(리포 루트, git bash):
+
+```
+{ printf '# CLAUDE.md 상세 (2026-12-12 #239 다이어트로 옮김)\n\n이 문서는 규칙이 아니라 참고 상세다. 판단 기준은 `CLAUDE.md`·`STANDARDS.md`·`BRAND_DESIGN_SYSTEM.md`. 필요한 절만 읽는다(통독 금지).\n\n'; sed -n '19,50p' CLAUDE.md; printf '\n## 셀프테스트 목록\n'; sed -n '56p' CLAUDE.md; } > docs/CLAUDE_DETAIL.md
+```
+
+A-2. 확인: DETAIL 파일이 **5,400~5,600자**, 첫 절이 `## 제품 쇼츠 (`product_short`)`, 마지막 절이 `## 모델·라우팅`, 그 뒤 `## 셀프테스트 목록` + `- 테스트(네트워크·GPU 불필요): …` 1줄이면 정상(금떵이 사전 검증값 5,495자). 숫자가 크게 다르면 **`CLAUDE.md` 를 덮어쓰기 전에** 멈추고 보고한다.
+
+================================================================ 블록 B — 새 `CLAUDE.md` (전문 그대로, 2,605자)
+
+B-1. 아래 heredoc 을 그대로 실행한다. **수정·추가·삭제 금지.**
+
+```
+cat > CLAUDE.md <<'CLAUDE_239_EOF'
+# shorts-maker — 작업 규칙 (모든 코딩 AI 공통)
+
+기준 문서(영상 작업 전에 읽는다. 판단이 갈리면 이 4개가 유일 기준):
+- `BRAND_DESIGN_SYSTEM.md`: 색·자막·훅·배지·효과음·대본·제목
+- `STANDARDS.md`: 제작 전 1차 필터 기준선(첫 컷·평균 컷 길이, 1편=1개념, AI 손 클로즈업 금지, 1포인트 차트, 블로그 200자 1인칭). 컷 길이 등 수치의 원본은 이 문서
+- `docs/SCRIPT_HUMANIZER_RULES.md`: 대본 AI 티 빼기 5원칙
+- `docs/HUMANIZE_KR.md`: 한국어 AI 티 제거(im-not-ai) 검수
+
+## 작업 전 (토큰 절약)
+- 코드 위치·호출 관계는 grep 전수 탐색보다 Graphify 지도를 먼저 본다: `studio\graphify-out\graph.json`·`stats_longform\graphify-out\graph.json` 안에서 `graphify query "질문" --budget 600`·`explain`·`path`. 사용법 `docs/GRAPHIFY.md`.
+- 파일은 offset/limit 로 필요한 부분만 읽고, 같은 파일은 2번 읽지 않는다. 호출은 판정형 12회·수정형 18회 이내 — 넘을 것 같으면 멈추고 어디까지 했는지 보고한다.
+- `docs/CLAUDE_HISTORY.md` 는 읽지 않는다(이력일 뿐 규칙 아님). 필요하면 마지막 10줄만 본다.
+
+## 공통
+- 새 영상은 주문서 JSON(`shorts-queue\orders\`)만으로 만든다. 규칙을 바꾸면 코드(프리셋·템플릿)와 `BRAND_DESIGN_SYSTEM.md` 를 함께 고친다.
+- TTS 대본의 가격·수량은 한글 읽기+단위 띄어쓰기(`이만 삼천팔백 원`). `focus_short.make_voice()` 가 `studio/pipeline/number_ko.py` `normalize_tts_text` 로 변환하고 `voice_info.json`·리포트에 `tts_text` 를 남긴다.
+- 대본은 짧은 구어체. AI 번역투(`~을 통해`·`~측면에서`·`~제공합니다`)·영어 혼입 금지, CTA 는 "링크" 대신 "설명란·고정댓글". 검수 `python -m ai_gateway.anti_ai_check "대본"`.
+- 제목은 숫자·혜택 후보 3개(`title_candidates`) → 1개 선택. 자막은 넷플릭스 한국어 지침(한 줄 16자 이내·가급적 한 줄, 줄 끝 마침표 없음, 초당 12자 이하).
+- 텍스트 파일은 UTF-8(BOM 없이). 워커의 클로드 서브프로세스는 `PYTHONUTF8=1`.
+
+## 파이프라인 상세 → `docs/CLAUDE_DETAIL.md` (필요할 때만 읽는다)
+- 진입 명령: 제품 쇼츠 `python -m studio.pipeline.focus_short 주문서.json`, 카툰 `econ_cartoon/render.py --ep <id>`, 통계 롱폼 `python -m stats_longform.longform_render`, 업로드 `youtube_uploader.py`·`python -m studio.uploaders.naver_clip_uploader`·`naver_blog_poster.py`.
+- 업로드·발행은 업로드 게이트 PASS 일 때만. 로그인 풀림·2단계 인증이면 재시도 없이 `needs_login`(클립은 `clip_upload_blocked`, 종료 2)으로 끝낸다.
+- 제품 쇼츠(`product_short`)·경제·통계 채널·업로드·품질 게이트(`ai_gateway/quality_gate.py`)·모델 라우팅(`ai_gateway/`)의 세부 규칙은 `docs/CLAUDE_DETAIL.md` 에 있다. 그 규칙을 바꾸면 상세 문서와 코드를 함께 고친다.
+- cozy_lofi: `cozy_lofi/voxel_attic.py`·`cozy_lofi/stargaze_episode.py`(preview|full|selftest), 규칙 `cozy_lofi/README.md`.
+
+## 워커·테스트·비밀
+- 무인 워커 `studio/worker.py`: 일반 task `sonnet`(`CLAUDE_BRIDGE_MODEL`), `light` task `haiku`(`CLAUDE_BRIDGE_LIGHT_MODEL`). 턴 상한 `CLAUDE_MAX_TURNS`=50·`CLAUDE_LIGHT_MAX_TURNS`=15. 진척 `shorts-queue/rendered/progress.json`.
+- 테스트(네트워크·GPU 불필요): `studio\.venv\Scripts\python.exe -m pytest tests`. 전체 스위트는 공통 뼈대를 고칠 때만, 평소엔 관련 1~2개 파일만. 셀프테스트 목록은 `docs/CLAUDE_DETAIL.md`.
+- 불가침·커밋 금지: `studio/.env`·`queue/`(워커만 읽고 쓴다)·`chrome_youtube_profile/`·`models_*`·`tts_venv/`·`external_studios/`·`kits/`·토큰 파일. 값을 출력하지 않는다.
+
+과거 경위·실험 수치: `docs/CLAUDE_HISTORY.md`
+**작업 완료 보고는 3줄 이내 쉬운 한국어로 요약한다.**
+CLAUDE_239_EOF
+```
+
+================================================================ 블록 C — 이력 3줄 append (읽지 않음)
+
+```
+printf '\n- 2026-12-12 #239: CLAUDE.md 다이어트(7,330자 → 2,605자). 상세는 docs/CLAUDE_DETAIL.md 로 이동, CLAUDE_HISTORY 통독 금지 규칙 추가.\n- 근거: #235 토큰 낭비 진단 Top 2 (CLAUDE.md 매 호출 상주 6.5k토큰 × 18호출).\n- 되돌리기: git revert <커밋>. 상세 원문은 그 커밋의 CLAUDE.md 에 그대로 있다.\n' >> docs/CLAUDE_HISTORY.md
+```
+
+================================================================ 블록 D — 검증 (1회 호출, 결과를 보고에 그대로 적는다)
+
+D-1. 글자 수 (git bash 의 `wc -m` 은 로케일에 따라 바이트로 셀 수 있으니 **python 으로** 센다)
+```
+python -c "import io;[print(p, len(io.open(p,encoding='utf-8').read())) for p in ('CLAUDE.md','docs/CLAUDE_DETAIL.md','docs/CLAUDE_HISTORY.md')]"
+```
+ - `CLAUDE.md` **2,605자(2,600~2,700 허용)** — 3,500자 이하 PASS. 기존 7,330자 대비 약 64% 감소. DETAIL 약 5,495자.
+
+D-2. 핵심 규칙 10개 잔존(각 1줄 이상, 결과를 보고에 그대로 적는다)
+```
+for k in "Graphify" "STANDARDS.md" "queue/" "2번 읽지 않는다" "12회" "마지막 10줄" "UTF-8" "needs_login" "3줄 이내" "CLAUDE_DETAIL.md"; do printf "%s: " "$k"; grep -c "$k" CLAUDE.md; done
+```
+ - 10개 항목이 모두 **1 이상**이어야 PASS(0이면 실패 — 멈추고 보고). 금떵이 사전 검증값: Graphify 1·STANDARDS.md 1·queue/ 2·2번 읽지 않는다 1·12회 1·마지막 10줄 1·UTF-8 1·needs_login 1·3줄 이내 1·CLAUDE_DETAIL.md 3.
+
+D-3. 문법 붕괴 없음: `git diff --stat` 로 3파일만 바뀌었는지, `CLAUDE.md` 가 **33줄**인지 확인.
+
+================================================================ 블록 E — 커밋·보고
+
+E-1. 커밋(파일 지정)
+```
+git add CLAUDE.md docs/CLAUDE_DETAIL.md docs/CLAUDE_HISTORY.md && git commit -m "docs(claude): #239 CLAUDE.md 다이어트 7,330→2,605자, 상세 docs/CLAUDE_DETAIL.md 분리, CLAUDE_HISTORY 통독 금지" && git push origin main
+```
+
+E-2. 보고 형식 (이 5줄이 답이다)
+ - 커밋 해시: (짧은 해시)
+ - 글자 수: CLAUDE.md 전 7,330 → 후 (실측), DETAIL (실측), HISTORY (실측)
+ - 핵심 규칙 10개 grep 결과: (D-2 출력 그대로 — 0이 있으면 어느 것)
+ - 호출 수: (상한 12 대비)
+ - 다음 판단이 필요한 것: **실제 토큰 절감 확인은 #235 방식(jsonl usage 집계)으로 3일 뒤 재측정** — 이번엔 측정하지 않았다고 적는다.
+
+■ 2. 판정 기준
+ - D-1·D-2 전부 PASS + push 성공이면 완료. 하나라도 어긋나면 **어디서 멈췄는지 + 남은 일**을 그대로 보고하고 끝낸다(상한 12회 초과 금지).
+ - `CLAUDE.md` 가 3,500자를 넘거나 규칙이 빠졌으면 **스스로 요약해 고치지 말고** 그대로 보고한다(금떵이가 다시 지시서를 쓴다).
