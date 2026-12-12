@@ -1,0 +1,26 @@
+{
+  "rc": 0,
+  "seconds": 934,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261212-151848_claude_task_228_econ_v4_fixes_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "issue_20261212_kospi_blackfriday_v4.srt",
+    "issue_20261212_kospi_blackfriday_v4_final.mp4",
+    "issue_20261212_kospi_blackfriday_v4_final.script.txt",
+    "issue_20261212_kospi_blackfriday_v4_final_script.json",
+    "issue_20261212_kospi_blackfriday_v4_meta.txt",
+    "issue_20261212_kospi_blackfriday_v4_order.json",
+    "issue_20261212_kospi_blackfriday_v4_verify.json",
+    "issue_20261212_shutdown_senate_v4.srt",
+    "issue_20261212_shutdown_senate_v4_final.mp4",
+    "issue_20261212_shutdown_senate_v4_final.script.txt",
+    "issue_20261212_shutdown_senate_v4_final_script.json",
+    "issue_20261212_shutdown_senate_v4_meta.txt",
+    "issue_20261212_shutdown_senate_v4_order.json",
+    "issue_20261212_shutdown_senate_v4_verify.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-12 15:34:23"
+}
