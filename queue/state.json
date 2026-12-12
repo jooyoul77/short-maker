@@ -1072,6 +1072,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_941a8918e78ab649": {
+      "name": "claude_task_222_issue_subs_anchor.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-12 14:26:58",
+      "updated_at": "2026-12-12 14:26:58",
+      "pending_since": "2026-12-12 14:26:58",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
