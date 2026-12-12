@@ -1,0 +1,63 @@
+[245] #244 후속 — 짧은 컷에 그래프가 잘리던 것 확인 (컷 길이 맞춤) + 최종 프레임·드라이브
+작성: 금떵이 2026-12-12 · 리포 jooyoul77/short-maker · 기준 main (이 커밋) · 앞 단계 = #244(삽입 성공·51.5초·PIP 숨김, 다만 2번 컷이 2.64초라 그래프 마지막 장면이 잘림)
+작업 성격: **검증 실행 1회**. 코드는 이 커밋에서 고쳤다(§0). 클로드는 고치지 않고 §1~§5 만 실행한다.
+이유: 그래프는 2.93초인데 2번 컷 구간이 2.64초라 `-5.36%`·`종가`가 뜨는 마지막 장면이 잘렸다. 이제 구간에 맞춰 동작을 조금 빠르게 줄여(2.93→2.53초) 마지막 장면까지 보이게 한다. 그게 영상에서 실제로 되는지 본다.
+
+■ 0. 이 커밋에서 고친 것 (읽기만 — 고치지 말 것)
+- `stats_longform/graph_cut_insert.py`: `fit_duration()` — 그래프 컷이 그 구간보다 길면 `setpts` 로 같은 동작을 구간 길이에 맞춰 압축(아래 0.9초까지만, 실패하면 원본 사용). `prepare(total=)` 로 CTA 앞 실제 구간을 받는다.
+- `stats_longform/shorts_issue_json.py`: `v["total"]` 전달. `stats_longform/README.md`: 규칙 한 줄.
+
+■ 0-1. 하지 말 것
+- 코드·테스트·문서 수정 금지. `git add -A`·커밋·push 금지. `queue/`·`output/`·`work/` 커밋 금지.
+- 기존 venv(`studio\.venv`·`.venv-align`·`tts_venv`)에 `pip install` 금지. Manim 은 `output/graphcut_241/.venv` 만.
+- **TTS 재합성 금지**: §2 는 `work/issue_244_kospi_graph/shorts/voice/`(#244 가 만든 wav)를 `--reuse` 로 그대로 쓴다.
+- `work/issue_244_kospi_graph/shorts/graph_on.mp4` 는 #244 산출물이다 — **덮어쓰지 말고 그대로 둔다**(§2 는 새 이름으로 복사한다).
+- `docs/CLAUDE_HISTORY.md` 읽지 않기, 전체 저장소 grep 금지, 같은 파일 재독 금지. **호출 상한 12회.**
+
+■ 1. 관련 테스트 (1호출, 40~60초)
+```
+PY=studio/.venv/Scripts/python.exe; $PY -m pytest tests/test_graph_cut.py tests/test_graph_cut_insert.py tests/test_direct_run.py tests/test_issue_short_json.py -q
+```
+기대: `97 passed`(실패 0). 실패하면 이름 그대로 보고하고 멈춘다.
+
+■ 2. 다시 렌더 — 재합성 없이 (1호출, 3~5분)
+```
+studio/.venv/Scripts/python.exe -m stats_longform.shorts_issue_json --order work/issue_244_kospi_graph/order.json --out-root work/issue_244_kospi_graph --no-vtuber --reuse && cd work/issue_244_kospi_graph/shorts && cp -v issue_244_kospi_graph_final.mp4 graph_fit.mp4 && ffprobe -v error -show_entries format=duration -show_entries stream=width,height -of default=nw=1 graph_fit.mp4 && cd -
+```
+기대 로그:
+- `그래프 컷: 2번 컷 배경 · 2.5x초(구간 2.6x초) · 5,351.09 → 5,064.32 (-5.36%)`
+- `그래프 컷: 구간 2.64초에 맞춰 2.93→2.5x초로 줄였습니다(마지막 장면까지)`
+- `앵커 PIP: {... "windows": [[0.0, 4.1x], [6.8x, 51.x]]}`
+- `@@OUTPUT {..., "graph_cut": {"beat": 1, "duration": 2.5xx, ...}}`
+※ `TTS 엔진:` 줄이 뜨면 재합성된 것이다 — 그 사실을 보고에 적는다(원래는 안 떠야 정상).
+※ `그래프 컷 생략(폴백 카드)` 가 뜨면 실패 — 그 줄 + 마지막 20줄 보고 후 멈춘다.
+
+■ 3. 그래프 컷 마지막 장면이 보이는지 프레임 2장 (1호출)
+```
+cd work/issue_244_kospi_graph/shorts && python - <<'PY'
+import json, subprocess
+subs = json.load(open("subs.json", encoding="utf-8"))
+i = next(k for k, x in enumerate(subs) if x["text"].startswith("하루 만에"))
+t0 = subs[i]["t"]; print("2번 컷 자막 시작", round(t0, 2))
+for name, ss in (("fit_end", t0 + 2.35), ("fit_mid", t0 + 1.2)):
+    out = f"graph_{name}.png"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{ss:.2f}", "-i", "graph_fit.mp4", "-frames:v", "1", out], check=True)
+    print(out, round(ss, 2))
+PY
+cd -
+```
+기대: `graph_fit_end.png` 에 **`종가 5,064.32` 와 `-5.36%`·`-286.77p` 가 모두 보이고** 골드 끝점이 찍혀 있어야 한다(이게 핵심). 얼굴 PIP 는 없어야 한다.
+
+■ 4. 드라이브 전달 (1호출)
+```
+D="/g/내 드라이브/shorts-queue/rendered/graph_cut_243"; mkdir -p "$D" && cd work/issue_244_kospi_graph/shorts && cp -v graph_fit.mp4 graph_fit_end.png graph_fit_mid.png "$D"/ && ls -l "$D" && cd -
+```
+
+■ 5. 보고 (마지막 답변, 7줄 이내)
+- 테스트: 통과 수
+- §2 로그: `그래프 컷: …` 2줄(구간/줄임) + `TTS 엔진:` 줄이 떴는지
+- PIP windows 값
+- 최종 영상: graph_fit.mp4 의 길이·해상도(60초 이내인지)
+- `graph_fit_end.png` 를 직접 봤는지 + `종가 5,064.32`·`-5.36%`·`-286.77p`·골드 끝점이 다 보이는지 한 줄
+- 드라이브에 올린 파일 목록
+- 호출 수
