@@ -1,0 +1,16 @@
+{
+  "rc": 0,
+  "seconds": 223,
+  "log": "D:\\shorts-maker\\output\\worker\\worker.log",
+  "outputs": [
+    "heartbeat.json",
+    "insulation_bubble_wrap_v1_cover.png",
+    "insulation_bubble_wrap_v1_final.mp4",
+    "insulation_bubble_wrap_v1_meta.txt",
+    "insulation_bubble_wrap_v1_order.json",
+    "insulation_bubble_wrap_v1_report.json",
+    "progress.json",
+    "status.json"
+  ],
+  "finished_at": "2026-12-12 09:15:09"
+}
