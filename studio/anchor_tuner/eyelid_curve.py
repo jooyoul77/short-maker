@@ -1,4 +1,5 @@
 """곡선 리매핑 눈꺼풀(PCHIP + 열별 세로 리매핑).
+#256: 위꺼풀 전용 — 아래꺼풀·홍채 무변경 (blink_upper/frame_for_upper, 파일 끝 추가분)
 #250/#251 work/ 구현 이식, 2026-12-12 (work/anchor_blink_250/blink.py + loop251.py fixA/fixB).
 파라미터는 #251 그대로: LOW_K=0.5, 1px 페더, x0.90 음영, 코너 높이→0, IRIS_SHIFT_PX=0(홍채·동공 이동 없음),
 a>0.55 에서 하이라이트 감쇠(fixA), 코너 8px 가로 평활(fixB). 평평한 띠·눈동자 이동 없음."""
@@ -277,3 +278,98 @@ def eye_frame_ids(t0, depth=1.0, fps=25):
     i0 = int(round(t0 * fps)); vals = [blink_a3(i / fps, t0, depth=depth) for i in range(i0, i0 + 12)]
     pk = i0 + int(max(range(len(vals)), key=lambda k: (round(vals[k], 6), -k)))
     return {"i0": i0, "open": max(i0 - 1, 0), "peak": pk, "reopen": pk + 3}
+
+
+# ---- #256: 위꺼풀 전용 워프. 아래꺼풀·하안검·눈동자는 워프하지 않는다(아래 영역 = 원본 비트 그대로). 기존 blink/frame_for 는 위에서 그대로 ----
+def upper_geom(P, k, a, sigx=SIGX):
+    """눈 k 의 열별 기하: YU/YL 경계, H0=열린 높이, HS=평활 높이, d=min(a*HS, H0)=위꺼풀 변위(a=1 이면 d=H0 → 경계가 YL 에 닿음)."""
+    fu, fl, xa, xb = curves(P, k)
+    x0, x1 = int(np.ceil(xa)) - 10, int(np.floor(xb)) + 10
+    xs = np.arange(x0, x1 + 1); xc = np.clip(xs, xa, xb)
+    YU = fu(xc); YL = fl(xc)
+    H0 = np.where((xs >= xa) & (xs <= xb), np.maximum(YL - YU, 0), 0)
+    HS = np.maximum(gaussian_filter1d(H0, sigx, mode="constant"), H0)
+    return {"xs": xs, "x0": x0, "x1": x1, "YU": YU, "YL": YL, "H0": H0, "HS": HS, "d": np.minimum(a * HS, H0),
+            "xa": xa, "xb": xb, "fu": fu, "fl": fl}
+
+
+def blink_upper(img, P, a, *, span=26, band=12, shade=SHADE, sigx=SIGX, fallback_band=False):
+    """위꺼풀(+속눈썹·쌍꺼풀)만 d 만큼 내린다. 소스 구간을 span+d 로 늘려 세로 늘임을 줄임(fallback_band=True 면 상단 band px 는 평행이동).
+    out = U*w_u + I*(1-w_u), w_u = clip(yu+d-ys+0.5,0,1): 새 경계 위쪽 1px 페더, 경계 아래는 원본(아래 레이어·w_l 없음)."""
+    if a <= 0:
+        return img.copy()
+    out = img.astype(np.float32).copy(); src = out.copy()
+    for k in E:
+        G = upper_geom(P, k, a, sigx); xs, YU, YL, HS, d, x0, x1 = G["xs"], G["YU"], G["YL"], G["HS"], G["d"], G["x0"], G["x1"]
+        pad = span + (band if fallback_band else 0)
+        yy0 = int(YU.min() - pad - d.max() - 4); yy1 = int(np.ceil(YL.max())) + 4
+        ys = np.arange(yy0, yy1 + 1, dtype=np.float32)
+        mu = np.zeros((len(ys), len(xs)), np.float32); au = mu.copy(); mx = np.tile(xs.astype(np.float32), (len(ys), 1))
+        for j in range(len(xs)):
+            yu = float(YU[j]); dj = float(d[j])
+            if fallback_band:
+                Y0 = yu - span - band; g = np.linspace(Y0, yu, 200); t = np.clip((g - Y0) / span, 0, 1)
+            else:
+                Y0 = yu - (span + dj); g = np.linspace(Y0, yu, 200); t = (g - Y0) / (yu - Y0)
+            s_ = t * t * (3 - 2 * t)
+            mu[:, j] = np.interp(ys, g + dj * s_, g); mu[ys < Y0, j] = ys[ys < Y0]
+            au[:, j] = np.clip((yu + dj) - ys + 0.5, 0, 1)
+        U = cv2.remap(src, mx, mu, cv2.INTER_CUBIC); I = src[yy0:yy1 + 1, x0:x1 + 1]
+        w_u = au[..., None]
+        out[yy0:yy1 + 1, x0:x1 + 1] = U * w_u + I * (1 - w_u)
+        if a > 0.5:
+            k2 = (a - 0.5) / 0.5
+            for j, x in enumerate(xs):
+                m = float(YU[j] + d[j])
+                f = np.clip(1 - (m - ys) / SH, 0, 1) * (ys <= m + 0.5) * np.clip(float(HS[j]) / 6, 0, 1)   # 위쪽으로만(아래꺼풀 쪽 0)
+                out[yy0:yy1 + 1, x] = out[yy0:yy1 + 1, x] * (1 - (1 - shade) * k2 * f)[:, None]
+    return np.clip(out + 0.5, 0, 255).astype(np.uint8)
+
+
+def fix_a_upper(f, P, a):
+    """fix_a 와 같은 하이라이트 감쇠. 단 수정 행을 새 위꺼풀 경계+1 · 아래꺼풀 경계(YL) 이하로 제한 → 아래꺼풀 밴드 불변."""
+    if a <= 0.55:
+        return f
+    w = min((a - 0.55) / 0.45, 1.0); ff = f.astype(np.float32); g8 = _gray(f); g = g8.astype(np.float32)
+    mu = minimum_filter1d(g, 5, axis=0, origin=2); md = minimum_filter1d(g, 5, axis=0, origin=-2)
+    m = np.zeros(g.shape, np.float32)
+    for k in "RL":
+        G = upper_geom(P, k, a)
+        for x in range(int(np.ceil(G["xa"])), int(G["xb"]) + 1):
+            j = x - G["x0"]; yc = _closure_y(g8, G["fu"], G["fl"], x)
+            hi = min(yc + 4, int(np.floor(min(G["YL"][j], G["YU"][j] + G["d"][j] + 1))) + 1)
+            if hi > yc - 5:
+                m[yc - 5:hi, x] = 1
+    enc = ((g > CAP) & (mu < CAP) & (md < CAP) & (m > 0)).astype(np.float32)
+    enc = np.maximum(enc, cv2.dilate(enc, np.ones((3, 1), np.uint8)) * 0.6) * m
+    scale = 1 - w * enc * np.clip(1 - CAP / np.maximum(g, 1), 0, 1)
+    return np.clip(ff * scale[..., None] + 0.5, 0, 255).astype(np.uint8)
+
+
+def fix_b_upper(f, P, a):
+    """fix_b(왼쪽 바깥 코너 평활)와 같되 새 위꺼풀 경계 이하(y > YU+d)의 행은 건드리지 않는다."""
+    if a < 0.55:
+        return f
+    g = _gray(f).astype(np.float32); R = f.astype(np.float32); out = R.copy()
+    G = upper_geom(P, "L", a); fu, fl, xa, xb = G["fu"], G["fl"], G["xa"], G["xb"]; xi = int(xb)
+    xs = np.arange(xi - 16, xi + 2); wmax = min((a - 0.55) / 0.45, 1.0)
+    yc = np.array([(int(fu(min(x, xb))) - 12) + int(g[int(fu(min(x, xb))) - 12:int(fl(min(x, xb))) + 8, x].argmin()) for x in xs], float)
+    yc = gaussian_filter1d(yc, 1.2, mode="nearest")
+    for x, y0 in zip(xs, yc):
+        wx = wmax * np.clip((x - (xi - 12)) / 6.0, 0, 1)
+        if wx <= 0:
+            continue
+        j = int(min(x, xb)) - G["x0"]; lim = float(G["YU"][j] + G["d"][j])
+        y0 = int(round(y0)); top = R[y0 - 7, x]; bot = R[y0 - 1, x]
+        for y in range(y0 - 6, y0 - 1):
+            if y <= lim and g[y, x] < 135:
+                t = (y - (y0 - 7)) / 6.0
+                out[y, x] = R[y, x] * (1 - wx) + (top * (1 - t) + bot * t) * wx
+    return np.clip(out + 0.5, 0, 255).astype(np.uint8)
+
+
+def frame_for_upper(img, P, a):
+    """#256: img(RGB uint8)·P → 위꺼풀만 내려온 프레임(frame_for 와 별개 경로)."""
+    if a <= 0:
+        return img
+    return fix_b_upper(fix_a_upper(blink_upper(img, P, a), P, a), P, a)

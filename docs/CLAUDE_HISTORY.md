@@ -354,3 +354,6 @@
 - 2026-12-13 #255 앵커 눈: 비대칭 깜빡임 blink_a3·쉼 전용 pick_blink_plan3·iris_shift 평탄부 확대(−2.4px)·A/B/C 12초 3종 렌더
 - #255 게이트: 홍채 2.16px·얼굴 SSIM 0.948·p2p 식 #253 대비 미달(7.62/7.03 재현 안 됨 → 절대기준 철회)
 - #255 결과물 rendered/anchor_studio_255/ · 리포트 docs/reviews/anchor_studio_stage3_255_report.md
+- 2026-12-13 #256: eyelid_curve.blink_upper/frame_for_upper 추가(위꺼풀만 d=min(a*HS,H0) 하강, 아래 영역 원본 비트 동일). mouth.eyelid_mode="upper" 분기.
+- 2026-12-13 #256: variants_upper.py 로 A(80%)·B(100%) 12초 렌더(bbox0, 각 156초), stage4_gates.py 게이트. 워프 전 아래꺼풀 diff 0, 그러나 경계행·래시 두께·이중선 게이트 일부 미달(리포트 참조).
+- 2026-12-13 #256: 폴백(상단 band 평행이동)은 더 나빠 폐기. 설정 stage4_v1 신규, 기존 3개 무변경.

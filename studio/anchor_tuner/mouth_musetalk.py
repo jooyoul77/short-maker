@@ -106,6 +106,7 @@ def build_driving(cfg, out_mp4, audio=None, log=print) -> dict:
     ev = M.shift_events(cfg["timeline"]["auto"], cfg["timeline"]["manual_offsets"])
     center = (float(P2[168][0]), float(P2[168][1]))
     starts = blink_starts(cfg, audio)
+    FF = EC.frame_for_upper if (cfg.get("mouth") or {}).get("eyelid_mode") == "upper" else EC.frame_for   # #256
     windows = cfg["timeline"].get("gaze_windows")
     stage2 = bool(windows)
     if stage2:
@@ -130,13 +131,13 @@ def build_driving(cfg, out_mp4, audio=None, log=print) -> dict:
                 if abs(io) >= 0.05:
                     for e in eyes:
                         M.iris_shift(e, f, img, io)
-                cache[(a, io)] = EC.frame_for(f, P2, a)
+                cache[(a, io)] = FF(f, P2, a)
             fr = cache[(a, io)]
             fr = M.warp_head(fr, fr, center, ps["rot"], ps["dx"], ps["dy"], mask)
             out_diff = max(out_diff, int(np.abs(fr.astype(np.int16) - img.astype(np.int16)).max(axis=2)[outside].max()))
         else:
             if a not in cache:
-                cache[a] = EC.frame_for(img, P2, a)
+                cache[a] = FF(img, P2, a)
             fr = cache[a]
             s = motion_state(cfg, ev, t)
             if abs(s["dx"]) + abs(s["dy"]) + abs(s["rot"]) > 1e-4:
