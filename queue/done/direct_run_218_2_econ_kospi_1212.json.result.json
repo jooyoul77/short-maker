@@ -1,0 +1,17 @@
+{
+  "rc": 0,
+  "seconds": 136,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261212-134503_direct_run_218_2_econ_kospi_1212_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "issue_20261212_kospi_blackfriday.srt",
+    "issue_20261212_kospi_blackfriday_final.mp4",
+    "issue_20261212_kospi_blackfriday_final.script.txt",
+    "issue_20261212_kospi_blackfriday_final_script.json",
+    "issue_20261212_kospi_blackfriday_meta.txt",
+    "issue_20261212_kospi_blackfriday_order.json",
+    "progress.json",
+    "status.json"
+  ],
+  "finished_at": "2026-12-12 13:47:19"
+}

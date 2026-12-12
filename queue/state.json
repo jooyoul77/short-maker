@@ -929,29 +929,39 @@
     "qk_27f52428520072b6": {
       "name": "direct_run_218_2_econ_kospi_1212.json",
       "kind": "direct",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:12528:2026-12-11T12:04:36",
-        "pid": 12528,
-        "acquired_at": "2026-12-12 13:45:00",
-        "expires_at": "2026-12-12 13:55:00",
-        "renewed_at": "2026-12-12 13:45:00"
-      },
+      "lease": null,
       "created_at": "2026-12-12 13:41:53",
-      "updated_at": "2026-12-12 13:45:00",
+      "updated_at": "2026-12-12 13:47:19",
       "pending_since": "2026-12-12 13:41:53",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 136,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261212-134503_direct_run_218_2_econ_kospi_1212_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "issue_20261212_kospi_blackfriday.srt",
+          "issue_20261212_kospi_blackfriday_final.mp4",
+          "issue_20261212_kospi_blackfriday_final.script.txt",
+          "issue_20261212_kospi_blackfriday_final_script.json",
+          "issue_20261212_kospi_blackfriday_meta.txt",
+          "issue_20261212_kospi_blackfriday_order.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-12 13:47:19"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-12 13:44:07"
+    "last_success_at": "2026-12-12 13:47:19"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
