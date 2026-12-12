@@ -19,7 +19,7 @@ cd studio            # 또는 stats_longform
 ..\.venv-graphify\Scripts\graphify.exe cluster-only . --no-label   # 이름 붙이기 생략 = 완전 0토큰
 ..\.venv-graphify\Scripts\graphify.exe update .     # 코드가 바뀐 뒤
 ```
-지도가 낡았는지: 리포트의 `Built from commit` 과 `git rev-parse HEAD` 비교.
+지도가 낡았는지: 리포트의 `Built from commit`(`021699ec`)을 그대로 `git rev-parse HEAD` 와 비교하면 문서만 고쳐도 달라진다. **코드가 바뀌었는지**로 판단하라 — `git log --oneline 021699ec..HEAD -- studio stats_longform` 이 비어 있으면 지도는 최신이고, 뭔가 나오면 그 폴더에서 `update .` (모델 안 씀).
 
 ## 조회 (지도 폴더 안에서)
 | 명령 | 용도 |
