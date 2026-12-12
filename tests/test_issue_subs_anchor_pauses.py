@@ -73,7 +73,8 @@ def test_gaps_for():
     s2 = _s2()
     beats = [("a", ("A", "", "")), ("b", ("A", "", "")), ("c", ("B", "", ""))]
     assert s2.gaps_for(beats, {"sentence": 0.3, "topic": 0.7}) == [0.3, 0.7, 0.3]
-    assert s2.gaps_for(beats) == [0.28, 0.28, 0.28]
+    assert s2.gaps_for(beats) == [0.35, 0.35, 0.35]       # #236 B 잠금 기본 쉼
+    assert s2.gaps_for(beats, {"base": 0.35, "sentence": 0.3, "topic": 0.7}) == [0.3, 0.7, 0.3]
 
 
 def _payload(**kw):

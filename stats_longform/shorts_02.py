@@ -274,7 +274,8 @@ def _precheck_beats(items: list[dict], assemble, cues: list[dict], total: float,
             if text == it["text"]:
                 text = text.replace(" ", ", ", 1)
             Path(it["out"]).unlink(missing_ok=True)      # 배치 워커는 있는 파일을 건너뛴다
-            redo.append({"text": text, "out": it["out"]})
+            redo.append({"text": text, "out": it["out"],
+                         **({"emphasis_word": it["emphasis_word"]} if it.get("emphasis_word") else {})})
         log(f"발음 선검증 실패 비트 {rep['failed']} — 다시 합성")
         _tts(redo, state)
         cues, total = assemble()
@@ -287,14 +288,34 @@ def _precheck_beats(items: list[dict], assemble, cues: list[dict], total: float,
 
 
 PAUSES: dict | None = None      # #222: render_all 이 주문서 값(또는 기본 리듬)을 넣는다. None 이면 예전처럼 0.28 고정
-DEFAULT_PAUSES = {"sentence": 0.6, "topic": 0.8}   # 문장 끝 0.6초 · 화제(카드 칩) 전환 0.8초
+DEFAULT_PAUSES = {"base": 0.35, "sentence": 0.6, "topic": 0.8}   # #236 B 잠금: 기본 0.35 · 문장 끝 0.6 · 화제 전환 0.8
+EMPHASIS: list | None = None    # #236: BEATS 와 같은 길이·순서의 컷별 강조어(없으면 None)
+
+
+def set_emphasis(values, beats=None) -> list | None:
+    """컷별 강조어 정규화. 문장에 없는 단어는 None 으로 낮춘다. 예외 없음."""
+    try:
+        if not values or not isinstance(values, (list, tuple)):
+            return None
+        beats = BEATS if beats is None else beats
+        out = []
+        for i in range(len(beats)):
+            v = values[i] if i < len(values) else None
+            v = v.strip() if isinstance(v, str) else None
+            if v and v not in str(beats[i][0]):
+                log(f"강조어 '{v}' 가 {i + 1}컷 문장에 없음 → 비강조")
+                v = None
+            out.append(v or None)
+        return out
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def gaps_for(beats, pauses: dict | None = None) -> list[float]:
     """비트 i 뒤 쉼. 다음 비트 카드 칩이 바뀌면 topic, 같으면 sentence(기본 0.28)."""
     p = pauses or {}
-    ps = p.get("sentence", 0.28)
-    pt = p.get("topic", ps)
+    ps = p.get("sentence") or p.get("base", 0.35)
+    pt = p.get("topic") or ps
     out = []
     for i in range(len(beats)):
         if i + 1 < len(beats) and beats[i + 1][1][0] != beats[i][1][0]:
@@ -306,7 +327,7 @@ def gaps_for(beats, pauses: dict | None = None) -> list[float]:
 
 def make_voice(reuse: bool, *, pauses: dict | None = None) -> dict:
     from ai_gateway.audio_mastering import master_announcer_voice
-    pauses = PAUSES if pauses is None else pauses          # 이 모듈을 직접 부르는 호출부는 0.28 그대로
+    pauses = PAUSES if pauses is None else pauses          # 직접 부르는 호출부 기본 쉼은 0.35(#236)
     WORK.mkdir(parents=True, exist_ok=True)
     lr.WORK = WORK
     lr.EPISODE = EP_MODE
@@ -314,6 +335,14 @@ def make_voice(reuse: bool, *, pauses: dict | None = None) -> dict:
     vd.mkdir(exist_ok=True)
     # 자막 = 원문(숫자 그대로, cues[k]["text"]) / 음성 = _speak(natural=True)
     items = [{"text": lr._speak(t, natural=True), "out": str(vd / f"b{i:02d}.wav")} for i, (t, _) in enumerate(BEATS)]
+    if EMPHASIS:
+        for i, w in enumerate(EMPHASIS[:len(items)]):
+            if w:
+                items[i]["emphasis_word"] = w
+        picked = [f"{i + 1}:{w}" for i, w in enumerate(EMPHASIS[:len(items)]) if w]
+        log(f"강조 {len(picked)}컷: " + ", ".join(picked) if picked else "강조 없음")
+    else:
+        log("강조 없음")
     state: dict = {}
     if not (reuse and all(Path(i["out"]).exists() for i in items)):
         _tts(items, state)

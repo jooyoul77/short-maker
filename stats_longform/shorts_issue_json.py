@@ -218,6 +218,8 @@ def render_all(o: dict, out_root: Path, reuse: bool, vtuber: bool, anchor: str =
     s2.TEASER = o.get("next_teaser")
     s2.SRC_BADGE = o["source_badge"]
     s2.BEATS = [(s, tuple(c)) for s, c in o["beats"]]
+    s2.EMPHASIS = s2.set_emphasis(o.get("emphasis"), s2.BEATS)   # #236 B안: 컷별 핵심 단어 강조
+    print(f"강조 지정 컷 {sum(1 for w in (s2.EMPHASIS or []) if w)}/{len(s2.BEATS)}")
     s2.CLOSE_BLOCK = bool(o.get("close_block", True))
     install_top_layer(s2, o.get("badge"), o.get("news_head"))
     name, W = o["name"], s2.WORK

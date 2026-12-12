@@ -87,7 +87,22 @@ def _fallback(fallback, items, base: dict, log) -> dict:
     if fallback is None:
         return {**base, "engine": "none", "ok": False}
     r = fallback(items)
-    return {**base, "engine": "fallback", "fallback_result": r}
+    return {**base, "engine": "fallback", "fallback_result": r, "emphasis": "skipped:fallback"}
+
+
+def _emphasize(items: list[dict], log) -> list:
+    """#236 B안: 성공(anchor_v2 복제)했을 때만 emphasis_word 컷을 후처리. 실패해도 렌더를 막지 않는다."""
+    if not any(it.get("emphasis_word") for it in items):
+        return []
+    try:
+        from studio.tools import anchor_emphasis
+        res = anchor_emphasis.emphasize_items(items, log=log)
+    except Exception as e:  # noqa: BLE001
+        log(f"TTS 강조 실패(비강조로 통과): {type(e).__name__}: {str(e)[:120]}")
+        return []
+    ok = sum(1 for r in res if r.get("applied"))
+    log(f"TTS 강조: 적용 {ok}·건너뜀 {len(res) - ok}/{len(items)}")
+    return res
 
 
 def build_jobs(items: list[dict], lk: dict) -> dict:
@@ -126,14 +141,14 @@ def batch(items: list[dict], *, engine: str = "qwen", fallback=None, log=print, 
             except ValueError:
                 res = None
         if r.returncode == 0 and res and res.get("ok"):
-            return {"engine": "qwen3_tts_clone", "worker": res}
+            return {"engine": "qwen3_tts_clone", "worker": res, "emphasis": _emphasize(items, log)}
         err = ((res or {}).get("error") or (r.stderr or out))[-200:] or f"returncode {r.returncode}"
     except (OSError, subprocess.SubprocessError) as e:
         err = f"{type(e).__name__}: {str(e)[:200]}"
     log(f"  anchor_v2 합성 실패: {err[:200]}")
     if fallback is None:
         return {"engine": "none", "ok": False, "error": err, "worker": res}
-    return {"engine": "fallback", "error": err, "fallback_result": fallback(items)}
+    return {"engine": "fallback", "error": err, "fallback_result": fallback(items), "emphasis": "skipped:fallback"}
 
 
 def selftest() -> bool:
@@ -174,6 +189,8 @@ def selftest() -> bool:
                 r = batch([{"text": "a", "out": "o.wav"}], fallback=lambda it: calls.append(it) or "edge",
                           log=lambda m: None, root=root)
                 res["폴백 1회 호출"] = len(calls) == 1 and r["engine"] == "fallback"
+                res["폴백이면 강조 skipped"] = r.get("emphasis") == "skipped:fallback"
+                res["강조 항목 없으면 emphasis 빈 리스트"] = _emphasize([{"text": "a", "out": "o.wav"}], lambda m: None) == []
                 r2 = batch([{"text": "a", "out": "o.wav"}], log=lambda m: None, root=root)
                 res["폴백 없으면 실패 그대로"] = r2.get("ok") is False and r2["engine"] == "none"
                 os.environ.pop("ANCHOR_V2_TTS")

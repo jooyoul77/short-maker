@@ -27,7 +27,7 @@ FORBIDDEN_KEYS = frozenset({"cmd", "command", "shell", "exec", "args", "module",
 JOB_KEYS = {
     "issue_short": frozenset({"title", "hook", "beats", "cta", "source_badge", "facts", "meta", "bg",
                               "vtuber", "badge", "news_head", "next_teaser", "anchor", "anchor_loop", "anchor_mood",
-                              "video_precheck", "strict_kpi", "pauses"}),
+                              "video_precheck", "strict_kpi", "pauses", "emphasis"}),
     # product_short 는 기존 주문서 키 그대로 — 키 목록은 worker.validate_order·guards 가 해석한다(None = 키 이름 형식만 검사).
     "product_short": None,
 }
@@ -169,6 +169,11 @@ def check_issue(p: dict, queue: Path) -> dict:
     for k in ("badge", "news_head"):
         if p.get(k) is not None:
             out[k] = _str(p[k], k, LIM_TITLE if k == "news_head" else 12)
+    if p.get("emphasis") is not None:
+        em = p["emphasis"]
+        if not isinstance(em, list) or len(em) > len(nb):
+            raise ValueError("emphasis: beats 개수 이하 목록이어야 합니다")
+        out["emphasis"] = [None if v is None else _str(v, f"emphasis[{i}]", LIM_CARD) for i, v in enumerate(em)]
     if p.get("next_teaser") is not None:
         out["next_teaser"] = _str(p["next_teaser"], "next_teaser", LIM_CARD)
     if p.get("anchor") is not None:
