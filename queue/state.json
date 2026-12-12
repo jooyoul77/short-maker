@@ -1804,12 +1804,18 @@
     "qk_7787025a99a99555": {
       "name": "claude_task_245_graph_cut_fit_verify.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-12 19:36:03",
+        "expires_at": "2026-12-12 19:46:03",
+        "renewed_at": "2026-12-12 19:36:03"
+      },
       "created_at": "2026-12-12 19:36:01",
-      "updated_at": "2026-12-12 19:36:01",
+      "updated_at": "2026-12-12 19:36:03",
       "pending_since": "2026-12-12 19:36:01",
       "next_retry_at": null,
       "last_error": null,
