@@ -1103,12 +1103,18 @@
     "qk_a2bc4bff2f6c24a2": {
       "name": "direct_run_222_1_econ_shutdown_1212_v3.json",
       "kind": "direct",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-12 14:41:19",
+        "expires_at": "2026-12-12 14:51:19",
+        "renewed_at": "2026-12-12 14:41:19"
+      },
       "created_at": "2026-12-12 14:37:13",
-      "updated_at": "2026-12-12 14:37:13",
+      "updated_at": "2026-12-12 14:41:19",
       "pending_since": "2026-12-12 14:37:13",
       "next_retry_at": null,
       "last_error": null,
