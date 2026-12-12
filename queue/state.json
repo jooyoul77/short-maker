@@ -1162,22 +1162,33 @@
     "qk_309d744f5aaf8e1f": {
       "name": "direct_run_222_1_econ_shutdown_1212_v3b.json",
       "kind": "direct",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:12528:2026-12-11T12:04:36",
-        "pid": 12528,
-        "acquired_at": "2026-12-12 14:46:46",
-        "expires_at": "2026-12-12 14:59:06",
-        "renewed_at": "2026-12-12 14:49:06"
-      },
+      "lease": null,
       "created_at": "2026-12-12 14:46:43",
-      "updated_at": "2026-12-12 14:46:46",
+      "updated_at": "2026-12-12 14:51:04",
       "pending_since": "2026-12-12 14:46:43",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 255,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261212-144648_direct_run_222_1_econ_shutdown_1212_v3b_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "issue_20261212_shutdown_senate_v3.srt",
+          "issue_20261212_shutdown_senate_v3_final.mp4",
+          "issue_20261212_shutdown_senate_v3_final.script.txt",
+          "issue_20261212_shutdown_senate_v3_final_script.json",
+          "issue_20261212_shutdown_senate_v3_meta.txt",
+          "issue_20261212_shutdown_senate_v3_order.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-12 14:51:04"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -1200,7 +1211,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-12 14:49:51"
+    "last_success_at": "2026-12-12 14:51:04"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
