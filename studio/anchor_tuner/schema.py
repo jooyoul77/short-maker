@@ -109,7 +109,26 @@ def validate(cfg: dict) -> dict:
         raise ConfigError("motion.gesture.point_dir: left|right|front")
     _rel(cfg["base"]["source"], "base.source")
     _rel(cfg["timeline"]["audio"], "timeline.audio")
+    if "mouth" in cfg:          # #253: 선택 키(없는 #252 설정도 그대로 읽힘)
+        validate_mouth(cfg["mouth"])
     return cfg
+
+
+MOUTH_DEFAULT = {"engine": "musetalk", "version": "v15", "bbox_shift": 0, "extra_margin": 10,
+                 "blink_curve": True, "blink_at_s": None, "hold_s": 0.95}
+
+
+def validate_mouth(m: dict) -> dict:
+    if not isinstance(m, dict) or m.get("engine") != "musetalk" or m.get("version") != "v15":
+        raise ConfigError("mouth: engine=musetalk, version=v15 만 지원")
+    _num(m.get("bbox_shift", 0), -7, 7, "mouth.bbox_shift")
+    _num(m.get("extra_margin", 10), 0, 40, "mouth.extra_margin")
+    _num(m.get("hold_s", 0.95), 0.0, 3.0, "mouth.hold_s")
+    if not isinstance(m.get("blink_curve", True), bool):
+        raise ConfigError("mouth.blink_curve: bool")
+    if m.get("blink_at_s") is not None:
+        _num(m["blink_at_s"], 0.5, 10.5, "mouth.blink_at_s")
+    return m
 
 
 def gesture_asset_exists() -> bool:

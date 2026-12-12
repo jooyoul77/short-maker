@@ -345,3 +345,6 @@
 - [2026-12-12] #252 앵커 튜닝 중간 도구: studio/anchor_tuner (슬라이더 UI·CLI·음성 타임라인·12초 미리보기·메타휴먼/LivePortrait 변환)
 - 게이트: 기본값 SSIM 1.0, 재현 1.0, 눈 감김 홍채 0. mp4 기준 눈·입 밖 MAD 1.59(기준 1.0 미달)
 - 미확인: UI 브라우저 조작, 실제 엔진 투입. 보고서 docs/reviews/anchor_tuning_252_report.md
+- #253 앵커 스튜디오 1단계: MuseTalk 1.5 입 어댑터(mouth_musetalk.py)·곡선 눈꺼풀 이식(eyelid_curve.py)·LICENSES.md·12초 미리보기, 게이트 수치는 docs/reviews/anchor_studio_stage1_253_report.md
+- #253 GPU: ComfyUI 가 켜진 채로 MuseTalk 실행, 피크 11,362MiB 는 전체 사용량(단독 아님)
+- #253 schema 에 mouth 선택 키 추가(역호환), 설정 anchor_studio_stage1_v1.json
