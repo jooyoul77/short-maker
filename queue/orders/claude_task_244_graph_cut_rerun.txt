@@ -1,0 +1,101 @@
+[244] #243 후속 — `FadeOut` 누락 고침 확인 + 실제 주문서(14컷)에 그래프 컷 삽입 실렌더
+작성: 금떵이 2026-12-12 · 리포 jooyoul77/short-maker · 기준 main (이 커밋) · 앞 단계 = #243(코드·지시서 투입, §4에서 NameError 로 멈춤)
+작업 성격: **검증 실행**. 코드는 이 커밋에서 고쳐 두었다(§0). 클로드는 고치지 않고 §1~§8 명령만 실행한다.
+이유: #243 §4 가 `NameError: name 'FadeOut' is not defined` 로 멈췄다(내 누락). `--data` 가 주문서 `graph_cut` 블록의 `beat` 키를 거부하던 것도 고쳤다. 이제 진짜 주문서로 그래프 컷이 영상에 깔리는지 본다.
+
+■ 0. 이 커밋에서 고친 것 (읽기만 — 고치지 말 것)
+- `studio/tools/graph_cut.py`: `render()` 의 manim import 에 `FadeOut` 복구(원인). `--data` 가 ① 렌더 데이터 ② `graph_cut` 블록 ③ 주문서 전체를 모두 받고, 삽입 전용 키 `beat` 는 떼어 낸다.
+- `tests/test_graph_cut.py`: 렌더 함수가 쓰는 manim 이름이 전부 import 됐는지 검사하는 회귀 테스트 + `beat` 키가 있는 주문서로 `--check` 하는 테스트 추가.
+- 나머지(#243 코드)는 그대로: 주문서 `graph_cut` 블록 → 지정 컷 배경에 2.9초 그래프 컷, 실패는 전부 카드 폴백, 그 구간만 앵커 PIP 숨김.
+
+■ 0-1. 하지 말 것
+- 코드·테스트·문서 수정 금지. `git add -A`·커밋·push 금지. `queue/`·`output/`·`work/` 커밋 금지.
+- 기존 venv(`studio\.venv`·`.venv-align`·`tts_venv`)에 `pip install` 금지. Manim 은 `output/graphcut_241/.venv` 만.
+- `docs/CLAUDE_HISTORY.md` 읽지 않기, 전체 저장소 grep 금지, 같은 파일 재독 금지. **호출 상한 18회**, 셸 1회에 `&&`·`;` 로 묶기.
+- **TTS 재합성 금지**: §4·§6 은 반드시 `--reuse` + 복사한 `voice/` 로 돌린다.
+- 원본 주문서 `queue/done/direct_run_222_2_econ_kospi_1212_v3b.json` 과 기존 산출물 `work/issue_20261212_kospi_blackfriday_v3/` 는 **읽기만** 한다(덮어쓰지 않는다).
+
+■ 1. 회귀 테스트 (1호출, 약 40~60초)
+```
+PY=studio/.venv/Scripts/python.exe; $PY -m pytest tests/test_graph_cut.py tests/test_graph_cut_insert.py tests/test_direct_run.py tests/test_issue_short_json.py -q
+```
+기대: `94 passed`(실패 0). 하나라도 실패하면 이름 그대로 보고하고 멈춘다.
+
+■ 2. 숫자 게이트 2회 (1호출)
+```
+P=output/graphcut_241/.venv/Scripts/python.exe; [ -f "$P" ] || { py -3.12 -m venv output/graphcut_241/.venv && "$P" -m pip install -q "manim>=0.19,<0.23"; }; "$P" studio/tools/graph_cut.py --check && "$P" studio/tools/graph_cut.py --data samples/issue_short_graph_cut_example.json --check
+```
+기대(두 번): `figures {"prev": "5,351.09", "close": "5,064.32", "delta": "-286.77p", "pct": "-5.36%"}` / `OK 숫자 일치 · 총 2.9초 · 1080x1920 @30fps`
+
+■ 3. 그래프 컷 단독 렌더 (1호출, 1~2분) — §243 에서 못 넘긴 단계
+```
+"$P" studio/tools/graph_cut.py --data samples/issue_short_graph_cut_example.json --out output/graph_cut_243 --out-name graph_cut_243
+```
+기대: `RESULT {... "duration_s": 2.9xx, "width": 1080, "height": 1920, "frames": 8x ...}` / `VERDICT PASS 3초 이내 · 1080x1920 · 숫자 일치`
+실패하면 traceback 첫 20줄만 그대로 보고하고 멈춘다(코드는 고치지 않는다).
+
+■ 4. 실제 주문서(14컷)에 그래프 컷 삽입 — 재합성 없이 (1호출, 5~10분)
+원본 주문서에 `graph_cut` 만 더한 새 주문서를 만들고(§0-1: 원본 읽기만), 이미 통과한 TTS(`voice/`)를 복사해 `--reuse` 로 영상만 다시 만든다.
+```
+W=work/issue_20261212_kospi_blackfriday_v3; N=work/issue_244_kospi_graph; mkdir -p "$N/shorts" && { [ -d "$W/shorts/voice" ] && cp -r "$W/shorts/voice" "$N/shorts/voice" && echo "voice 복사됨(재합성 없음)"; } ; python - <<'PY'
+import json, pathlib
+d = json.load(open("queue/done/direct_run_222_2_econ_kospi_1212_v3b.json", encoding="utf-8-sig"))
+d["name"] = "issue_244_kospi_graph"
+d["options"] = {"dry_run": False, "no_upload": True, "reuse": True}
+d["payload"]["graph_cut"] = {"beat": 2, "title": "코스피", "subtitle": "12월 11일 마감", "date_label": "전일",
+  "close_label": "종가", "prev": 5351.09, "close": 5064.32, "delta": -286.77, "pct": -5.36, "unit": "p",
+  "source": "출처 · 연합뉴스 2026.12.11"}
+p = pathlib.Path("work/issue_244_kospi_graph"); p.mkdir(parents=True, exist_ok=True)
+(p / "order.json").write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+print("order ok · 컷", len(d["payload"]["beats"]))
+PY
+studio/.venv/Scripts/python.exe -m stats_longform.shorts_issue_json --order work/issue_244_kospi_graph/order.json --out-root work/issue_244_kospi_graph --no-vtuber --reuse
+```
+기대 로그: `음성 xx초` → `그래프 컷: 2번 컷 배경 · 2.9x초 · 코스피 5,351.09 → 5,064.32 (-5.36%)` → `앵커 PIP: {..."windows": [[0.0, xx.x], [xx.x, 5x.x]]}` → `@@OUTPUT {... "graph_cut": {"beat": 1, "duration": 2.9xx, "mp4": "..."}}`
+`그래프 컷 생략(폴백 카드)` 가 뜨면 실패다 — 그 줄 + 마지막 20줄을 보고하고 멈춘다.
+(`voice 복사됨` 이 안 떴으면 TTS 를 새로 합성한 것이다 — 그 사실을 보고에 적는다.)
+
+■ 5. 산출물 보존 + 규격 확인 (1호출) — §6 이 같은 폴더를 덮어쓴다
+```
+cd work/issue_244_kospi_graph/shorts && cp -v issue_244_kospi_graph_final.mp4 graph_on.mp4 && cp -v issue_244_kospi_graph.srt graph_on.srt && cp -v graph_cut/graph_cut.mp4 graph_cut_243.mp4 && ffprobe -v error -show_entries format=duration -show_entries stream=width,height,nb_frames -of default=nw=1 graph_on.mp4 && cd -
+```
+
+■ 6. 폴백 + 재합성 금지 확인 (1호출, 2~4분)
+```
+GRAPH_CUT_PYTHON=/nope studio/.venv/Scripts/python.exe -m stats_longform.shorts_issue_json --order work/issue_244_kospi_graph/order.json --out-root work/issue_244_kospi_graph --no-vtuber --reuse
+```
+기대: `그래프 컷 생략(폴백 카드): RuntimeError: Manim 파이썬을 찾지 못했습니다…` + 정상 종료(rc 0) + 영상 생성. TTS 는 재합성되지 않아야 한다(`voice 복사` 없이도 `--reuse` 로 기존 wav 사용).
+※ 이 실행이 `issue_244_kospi_graph_final.mp4` 를 덮어쓴다 — §5 의 `graph_on.mp4` 가 원본이다.
+
+■ 7. 프레임 3장 (1호출) — 2번 컷에 차트가 실제로 깔렸는지 눈으로 볼 것
+```
+cd work/issue_244_kospi_graph/shorts && python - <<'PY'
+import json, subprocess
+subs = json.load(open("subs.json", encoding="utf-8"))
+i = next(k for k, x in enumerate(subs) if x["text"].startswith("하루 만에"))
+t0, t1 = subs[i]["t"], subs[-1]["t"]
+print("2번 컷 자막 시작", round(t0, 2), "| 마지막 자막", round(t1, 2))
+for name, ss in (("graph_on_0.4s", t0 + 0.4), ("graph_on_1.8s", t0 + 1.8), ("graph_off", t1 + 0.4)):
+    out = f"{name}.png"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{ss:.2f}", "-i", "graph_on.mp4", "-frames:v", "1", out], check=True)
+    print(name, round(ss, 2), out)
+PY
+cd -
+```
+기대: `graph_on_1.8s.png` = 코스피 차트(5,351.09 → 5,064.32, -5.36%, 하단 자막 띠는 비어 있고 자막만 얹힘), 그 구간에는 얼굴 PIP 가 없어야 한다(숨김). `graph_off.png` = 기존 배경+카드(+PIP).
+
+■ 8. 드라이브 전달 (1호출)
+```
+D="/g/내 드라이브/shorts-queue/rendered/graph_cut_243"; mkdir -p "$D" && cp -v output/graph_cut_243/graph_cut_243_probe.json "$D"/ && cd work/issue_244_kospi_graph/shorts && cp -v graph_on.mp4 graph_on.srt graph_on_0.4s.png graph_on_1.8s.png graph_off.png graph_cut_243.mp4 "$D"/ && ls -l "$D" && cd -
+```
+(첫 `cp` 는 리포 루트 기준 `output/graph_cut_243/` — §3 산출물이다.)
+
+■ 9. 보고 (마지막 답변, 8줄 이내)
+- 테스트: 통과 수 / 실패 이름
+- 숫자 게이트: figures 한 줄(§2 두 번째)
+- §3 렌더: duration_s · frames · VERDICT
+- §4 삽입: `그래프 컷: …` 한 줄 + `"graph_cut"` 부분 + `voice 복사됨` 여부
+- 최종 영상: graph_on.mp4 의 ffprobe 길이·해상도·프레임 수 · 60초 이내 여부 · 앵커 PIP windows 값
+- §6 폴백: 로그 한 줄 + 영상 생성 여부 + TTS 재합성 없었는지
+- 프레임: `graph_on_1.8s.png` 를 직접 봤는지 + 한 줄 소감(PIP 가 숫자를 가리지 않는지)
+- 호출 수 + 판단이 필요한 것 1개

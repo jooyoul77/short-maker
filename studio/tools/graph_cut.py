@@ -161,7 +161,7 @@ def check(data: dict | None = None) -> tuple[dict, dict]:
 def render(out_dir: Path, fig: dict, data: dict, stem: str = STEM) -> Path:
     import numpy as np
     from manim import (
-        UP, Create, DashedLine, Dot, FadeIn, GrowFromCenter, Line, Rectangle, Scene,
+        UP, Create, DashedLine, Dot, FadeIn, FadeOut, GrowFromCenter, Line, Rectangle, Scene,
         Text, ValueTracker, tempconfig,
     )
 
@@ -288,7 +288,11 @@ def probe(mp4: Path, png: Path) -> dict:
     return info
 
 
+GRAPH_ONLY_KEYS = frozenset({"beat"})       # 파이프라인 전용(어느 컷에 깔지) — 렌더 데이터가 아니다
+
+
 def _load_data(path: str | None) -> dict | None:
+    """`--data` → 렌더 데이터. 같은 모양의 JSON, `graph_cut` 블록, 주문서 전체를 모두 받는다."""
     if not path:
         return None
     p = Path(path)
@@ -297,12 +301,14 @@ def _load_data(path: str | None) -> dict | None:
         d = json.loads(raw)
     except ValueError as e:
         raise ValueError(f"--data 를 JSON 으로 읽지 못했습니다: {e}")
-    # 주문서 전체({"schema":...,"payload":{...,"graph_cut":{...}}})를 줘도 받아 준다
-    for key in ("graph_cut",):
-        if isinstance(d, dict) and isinstance(d.get(key), dict):
-            return d[key]
-    if isinstance(d, dict) and isinstance(d.get("payload"), dict) and isinstance(d["payload"].get("graph_cut"), dict):
-        return d["payload"]["graph_cut"]
+    payload = d.get("payload") if isinstance(d, dict) else None
+    for cand in (d.get("graph_cut") if isinstance(d, dict) else None,
+                 payload.get("graph_cut") if isinstance(payload, dict) else None):
+        if isinstance(cand, dict):
+            d = cand
+            break
+    if isinstance(d, dict):          # 어느 컷에 깔지는 렌더와 무관 — 떼어 내고 나머지는 엄격히 본다
+        d = {k: v for k, v in d.items() if k not in GRAPH_ONLY_KEYS}
     return d
 
 

@@ -90,3 +90,30 @@ def test_cli_bad_data_exit_2(tmp_path):
     f.write_text(json.dumps({"title": "코스피"}), encoding="utf-8")
     r = _cli("--data", str(f), "--check")
     assert r.returncode == 2 and "데이터 오류" in r.stdout
+
+
+# ── 회귀 방지: 렌더 함수가 쓰는 manim 이름은 전부 import 되어 있어야 한다(#243 워커 발견) ──
+def test_render_imports_every_manim_name_it_uses():
+    import re
+    src = Path(gc.__file__).read_text(encoding="utf-8")
+    body = src[src.index("def render("):src.index("def probe(")]
+    imp = body[body.index("from manim import"):]
+    imp = imp[:imp.index(")")]
+    imported = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", imp))
+    for name in ("FadeIn", "FadeOut", "Create", "DashedLine", "Dot", "GrowFromCenter", "Line",
+                 "Rectangle", "Scene", "Text", "ValueTracker", "tempconfig", "UP"):
+        assert name in imported, f"{name} 이 render() 의 manim import 에 없습니다"
+    used = {n for n in re.findall(r"\b([A-Z][A-Za-z0-9_]*)\s*\(", body)}
+    missing = sorted(used - imported - {"GraphCut", "SystemExit"})
+    assert not missing, f"render() 가 import 하지 않은 이름을 부릅니다: {missing}"
+
+
+def test_cli_check_order_with_beat_key(tmp_path):
+    """주문서 graph_cut 블록의 beat 는 렌더 데이터가 아니다 — --data 가 떼어 내고 통과해야 한다."""
+    f = tmp_path / "order.json"
+    f.write_text(json.dumps({"schema": "direct_run_v1", "name": "x", "job": "issue_short",
+                             "payload": {"graph_cut": {"beat": 2, "title": "코스피",
+                                                       "prev": 5351.09, "close": 5064.32}}},
+                            ensure_ascii=False), encoding="utf-8")
+    r = _cli("--data", str(f), "--check")
+    assert r.returncode == 0 and "-5.36%" in r.stdout, r.stdout
