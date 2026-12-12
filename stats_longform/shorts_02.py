@@ -80,7 +80,8 @@ def fit(text, size, weight, maxw):
     return font(size, weight)
 
 
-def top_layer(p: float) -> Image.Image:
+def top_layer(p: float, hook: bool = True) -> Image.Image:
+    """상단 레이어. hook=False 면 훅 2줄을 빼고 채널명·출처 배지만 남긴다(그래프 컷 위, #243)."""
     im = Image.new("RGBA", (SW, SH), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     a = int(255 * min(1, p * 2))
@@ -91,7 +92,7 @@ def top_layer(p: float) -> Image.Image:
     tw = d.textlength(src, font=fb)
     d.rounded_rectangle((SW - 60 - tw - 44, 86, SW - 60, 138), radius=26, fill=(*PAL["navy2"], int(a * .92)), outline=(*PAL["gold"], a), width=3)
     d.text((SW - 60 - 22 - tw, 112), src, font=fb, fill=(*PAL["white"], a), anchor="lm")
-    for i, line in enumerate(HOOK):
+    for i, line in enumerate(HOOK if hook else ()):
         q = back((p - 0.1 - 0.25 * i) / 0.6)
         if q <= 0:
             continue
@@ -287,6 +288,7 @@ def _precheck_beats(items: list[dict], assemble, cues: list[dict], total: float,
     return cues, total
 
 
+GRAPH: dict | None = None      # #243: render_all 이 넣는다. {"beat":0,"mp4":Path,"duration":2.9}
 PAUSES: dict | None = None      # #222: render_all 이 주문서 값(또는 기본 리듬)을 넣는다. None 이면 예전처럼 0.28 고정
 DEFAULT_PAUSES = {"base": 0.35, "sentence": 0.6, "topic": 0.8}   # #236 B 잠금: 기본 0.35 · 문장 끝 0.6 · 화제 전환 0.8
 EMPHASIS: list | None = None    # #236: BEATS 와 같은 길이·순서의 컷별 강조어(없으면 None)
@@ -406,10 +408,27 @@ def chunk_subs(cues, total: float | None = None, *, close_block: bool | None = N
     return subs
 
 
+def _graph_plan(cues, total):
+    """#243: GRAPH(그래프 컷) → (구간, 프레임 공급자). 실패하면 조용히 (None, None) = 기존 카드 경로."""
+    if not GRAPH:
+        return None, None
+    try:
+        from stats_longform import graph_cut_insert as gci
+        sp = gci.span(GRAPH, cues, total, cta_sec=CTA_SEC)
+        if not sp:
+            log("그래프 컷 생략(폴백 카드): 구간을 잡지 못했습니다")
+            return None, None
+        return sp, gci.GraphFrames(GRAPH["mp4"], SW, SH, FPS)
+    except Exception as e:  # noqa: BLE001 — 폴백이 계약이다
+        log(f"그래프 컷 생략(폴백 카드): {type(e).__name__}: {e}")
+        return None, None
+
+
 def render(v: dict, bg: Image.Image, out_silent: Path) -> None:
     total, cues, subs = v["total"], v["cues"], chunk_subs(v["cues"], v["total"])
     close = subs[-1] if subs and "\n" in subs[-1][0] else None
     n = int(round(total * FPS))
+    gspan, gframes = _graph_plan(cues, total)          # 그래프 컷(없으면 None)
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{SW}x{SH}", "-r", str(FPS), "-i", "-",
            "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", str(out_silent)]
     pr = subprocess.Popen(cmd, stdin=subprocess.PIPE)
@@ -418,32 +437,48 @@ def render(v: dict, bg: Image.Image, out_silent: Path) -> None:
     if TEASER:
         from stats_longform.shorts_render import teaser_for
         teaser = teaser_for(TEASER, total)
-    for i in range(n):
-        T = i / FPS
-        z = 1.0 + 0.05 * T / total
-        hw, hh = SW / (2 * z), SH / (2 * z)
-        fr = bg.transform((SW, SH), Image.AFFINE, (1 / z, 0, SW / 2 - hw, 0, 1 / z, SH / 2 - hh), resample=Image.BILINEAR).convert("RGBA")
-        fr.alpha_composite(top_layer(min(T / 1.2, 1.0)))
-        cur = None
-        for c in cues:
-            if T >= c["start"] - 0.05:
-                cur = c
-        if cur is not None and T < cta_start + 1.0:
-            # 같은 카드가 이어지면 첫 등장 시각 기준으로 팝(재팝 없음)
-            first = next(c for c in cues if c["card"] == cur["card"])
-            fr.alpha_composite(card_layer(cur["card"], T - first["start"] + 0.05))
-        if T < cta_start:
-            for ln, s, e in subs:
-                if s <= T < e:
-                    fr.alpha_composite(sub_layer(ln))
-                    break
-        else:
-            if close is not None and T >= close[1]:
-                fr.alpha_composite(sub_layer(close[0]))
-            if teaser:
-                fr.alpha_composite(teaser_layer(teaser, T - cta_start))
-            fr.alpha_composite(cta_layer(T - cta_start))
-        pr.stdin.write(np.asarray(fr.convert("RGB")).tobytes())
+    try:
+        for i in range(n):
+            T = i / FPS
+            gimg = None
+            if gframes is not None and gspan[0] <= T < gspan[1]:
+                try:
+                    gimg = gframes.image(int(round((T - gspan[0]) * FPS)))
+                except Exception as e:  # noqa: BLE001 — 프레임 실패는 그 프레임만 기존 배경으로
+                    log(f"그래프 컷 프레임 실패({T:.2f}s): {type(e).__name__}: {e}")
+                    gimg, gframes = None, None
+            if gimg is not None:
+                # 그래프 컷: 차트가 화면을 쓰므로 카드·훅은 빼고 채널명·출처 배지와 자막만 얹는다
+                fr = gimg.convert("RGBA")
+                fr.alpha_composite(top_layer(min(T / 1.2, 1.0), hook=False))
+            else:
+                z = 1.0 + 0.05 * T / total
+                hw, hh = SW / (2 * z), SH / (2 * z)
+                fr = bg.transform((SW, SH), Image.AFFINE, (1 / z, 0, SW / 2 - hw, 0, 1 / z, SH / 2 - hh), resample=Image.BILINEAR).convert("RGBA")
+                fr.alpha_composite(top_layer(min(T / 1.2, 1.0)))
+                cur = None
+                for c in cues:
+                    if T >= c["start"] - 0.05:
+                        cur = c
+                if cur is not None and T < cta_start + 1.0:
+                    # 같은 카드가 이어지면 첫 등장 시각 기준으로 팝(재팝 없음)
+                    first = next(c for c in cues if c["card"] == cur["card"])
+                    fr.alpha_composite(card_layer(cur["card"], T - first["start"] + 0.05))
+            if T < cta_start:
+                for ln, s, e in subs:
+                    if s <= T < e:
+                        fr.alpha_composite(sub_layer(ln))
+                        break
+            else:
+                if close is not None and T >= close[1]:
+                    fr.alpha_composite(sub_layer(close[0]))
+                if teaser:
+                    fr.alpha_composite(teaser_layer(teaser, T - cta_start))
+                fr.alpha_composite(cta_layer(T - cta_start))
+            pr.stdin.write(np.asarray(fr.convert("RGB")).tobytes())
+    finally:
+        if gframes is not None:
+            gframes.close()
     pr.stdin.close()
     pr.wait()
     (WORK / "subs.json").write_text(json.dumps([{"t": s, "e": e, "text": ln} for ln, s, e in subs], ensure_ascii=False, indent=1), encoding="utf-8")
@@ -475,8 +510,12 @@ def check_short_facts(episode: str) -> bool:
     return rep["ok"]
 
 
-def apply_anchor(final: Path, mode: str, loop: Path, src: Path | None = None) -> None:
-    """렌더·mux 뒤의 합성 단계. 루프가 없으면 그 자리에서 만든다."""
+def apply_anchor(final: Path, mode: str, loop: Path, src: Path | None = None,
+                 hide: list | None = None) -> None:
+    """렌더·mux 뒤의 합성 단계. 루프가 없으면 그 자리에서 만든다.
+
+    hide=[(s,e)] 는 PIP 를 잠깐 숨길 구간이다 — 3초 그래프 컷(#243)이 숫자를 가리지 않게.
+    """
     from studio.pipeline import anchor_loop as al
     if not loop.exists():
         al.make_loop(src or al.DEFAULT_SRC, loop)
@@ -484,7 +523,7 @@ def apply_anchor(final: Path, mode: str, loop: Path, src: Path | None = None) ->
         log("앵커 오프닝: " + str(al.prepend_opening(final, loop, final, opening_seconds=3.6,
                                                  hook_text=" ".join(HOOK), sub_text="숫자로 읽는 세상")))
     else:
-        log("앵커 PIP: " + str(al.compose_pip(final, loop, final)))
+        log("앵커 PIP: " + str(al.compose_pip(final, loop, final, hide=hide)))
 
 
 def main(argv=None) -> int:

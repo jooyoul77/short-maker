@@ -226,7 +226,7 @@
 | 해상도·음량 | 1920×1080 30fps, H.264 + AAC 192k, -14 LUFS | `longform_render.py` |
 | 팔레트 | 네이비 `#09122A`·`#111E3F` 바탕 + **골드 `#E8B84A`** 강조 + 경고/악화 **코랄 `#FF6B6B`** (강조색 최대 2개) | `common.py::PAL` |
 | 자막 | 맑은 고딕 Bold 54px, 흰색 + 검정 외곽선 5px, 중심 y=968. **한 줄 16자 이내·가급적 한 줄·줄 끝 마침표 없음**, 문장 경계(edge-tts)에 맞춰 배분 | `longform_render.py::time_chunks` (`align.chunk_text/wrap_lines` 재사용) |
-| 차트 | 패널 y 80~860 (자막 띠 y≥880 침범 금지), 약 3초 안에 한 번 그려지고 멈춤. 값은 주문서 고정 값만 | `chart_animator.py` |
+| 차트 | 패널 y 80~860 (자막 띠 y≥880 침범 금지), 약 3초 안에 한 번 그려지고 멈춤. 값은 주문서 고정 값만 | `chart_animator.py` · 세로 쇼츠 그래프 컷은 `Manim`(MIT, `studio/tools/graph_cut.py`) |
 | 사실 검증 | 대본 숫자는 `allowed_numbers` 밖이면 불합격·재작성. 파생·가정 수치는 근거를 `derived` 에, 가정 그래프는 화면·설명란에 '가정' 표기 | `script_builder.py::validate_chapter` |
 | 배경 | FLUX schnell 1920×1088 8~10장, 켄번스 1.00↔1.06 장면당 한 번. 차트 뒤는 흐림+어둡게 | `longform_render.py::stage_bg/grade` |
 | 내레이션 | edge-tts `ko-KR-InJoonNeural`, 소수는 '영 점 육삼삼'처럼 읽기 변환 | `common.py::tts_text` |
@@ -251,6 +251,7 @@
 | BGM·효과음 | 본편 로파이 BGM 구간 + 사이드체인 더킹. 효과음: 훅 `pop` · 배지 `ding` · 큰 전환 `whoosh` 1회 · CTA `pop`, 최대 6회·1.2초 간격·-14~-12 dB, whoosh 는 earshot VAD 로 말소리 피함 | `sfx_events`, `mix` |
 | 검사 | 대본·훅·화면 글자 숫자는 `allowed_numbers` 안, 영어·'링크'·번역투 금지 (훅에 `vs` 대신 `오를 때`·`대`) | `validate` |
 | 산출물 | `rendered/<prefix>_shorts.mp4` · `_shorts_meta.txt`(제목·설명·해시태그·본편 '관련 동영상' 연결 안내) · `_shorts.srt` | `publish`, `write_meta` |
+| 그래프 컷 (`Manim`, MIT) | `issue_short` 주문서 `graph_cut` 블록 하나로 **1080×1920 · 2.9초(≤3.0)** 세로 그래프 컷을 그려 지정한 컷(beat)의 **배경 영상**으로 깔아요. 값은 주문서 고정 값(`prev`·`close`)에서 계산하고, 계산·반올림이 선언값과 어긋나면 렌더 전에 멈춰요. 그 컷에서는 카드·훅을 빼고 채널명·출처 배지와 자막만 얹어요(자막 띠 y≥1500은 컷이 비워 둠). Manim 미설치·렌더 실패·숫자 불일치는 **기존 카드로 폴백**(렌더 중단 없음) | `studio/tools/graph_cut.py`, `stats_longform/graph_cut_insert.py` |
 
 ## 15. 1분 경제학 카툰 쇼츠 — 숫자로 읽는 세상 (`econ_cartoon/`, Phase 32)
 

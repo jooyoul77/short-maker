@@ -277,15 +277,38 @@ def prepend_opening(video, loop, out, *, opening_seconds: float = 3.6, hook_text
             "audio_offset": sec if audio and audio_delay else 0.0}
 
 
+def visible_windows(start: float, end: float, hide=None) -> list[tuple[float, float]]:
+    """[start,end) 에서 hide 구간들을 뺀 나머지 구간 목록. PIP 를 잠깐 가리는 데 쓴다(#243)."""
+    wins = [(max(0.0, float(start)), float(end))]
+    for span in hide or ():
+        a, b = (float(span[0]), float(span[1]))
+        nxt = []
+        for s, e in wins:
+            if b <= s or a >= e:
+                nxt.append((s, e))
+                continue
+            if a > s:
+                nxt.append((s, a))
+            if b < e:
+                nxt.append((b, e))
+        wins = nxt
+    return [(s, e) for s, e in wins if e - s > 0.05]
+
+
 def compose_pip(video, loop, out, *, start: float = 0.0, end: float | None = None, d: int = 340,
-                margin_r: int = 60, bottom: int = 1400, crop=None) -> dict:
-    """video 우하단에 루프의 얼굴 원형 PIP 를 얹는다. crop=(x, y, 한 변) 은 루프 픽셀. 오디오는 그대로 복사."""
+                margin_r: int = 60, bottom: int = 1400, crop=None, hide=None) -> dict:
+    """video 우하단에 루프의 얼굴 원형 PIP 를 얹는다. crop=(x, y, 한 변) 은 루프 픽셀. 오디오는 그대로 복사.
+
+    hide=[(s,e), …] 는 PIP 를 잠깐 숨기는 구간이다(예: 3초 그래프 컷이 숫자를 가리면 안 될 때, #243).
+    """
     video, loop, out = Path(video), Path(loop), Path(out)
     w, _, fps = _info(video)
     dur = probe_duration(video)
     end = dur if end is None else end
     ox, oy = w - d - margin_r, bottom - d
     sprites = [s.tobytes() for s in _pip_sprites(loop, d, crop, fps)]
+    wins = visible_windows(start, end, hide)
+    enable = "+".join(f"between(t,{s:.3f},{e:.3f})" for s, e in wins) if wins else "0"
     out.parent.mkdir(parents=True, exist_ok=True)
     ensure_tools()
     with tempfile.TemporaryDirectory(dir=out.parent) as td:
@@ -293,7 +316,7 @@ def compose_pip(video, loop, out, *, start: float = 0.0, end: float | None = Non
         cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(video),
                "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{d}x{d}", "-r", f"{fps:.6f}", "-i", "-",
                "-filter_complex",
-               f"[0:v][1:v]overlay={ox}:{oy}:format=auto:shortest=1:enable='between(t,{start:.3f},{end:.3f})'[v]",
+               f"[0:v][1:v]overlay={ox}:{oy}:format=auto:shortest=1:enable='{enable}'[v]",
                "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
                "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", str(tmp)]
         pr = subprocess.Popen(cmd, stdin=subprocess.PIPE)
@@ -307,7 +330,7 @@ def compose_pip(video, loop, out, *, start: float = 0.0, end: float | None = Non
             raise RuntimeError("PIP 합성 실패")
         tmp.replace(out)
     return {"out": str(out), "pos": [ox, oy], "d": d, "start": start, "end": round(end, 3),
-            "crop": list(crop) if crop else None}
+            "crop": list(crop) if crop else None, "windows": [[round(s, 3), round(e, 3)] for s, e in wins]}
 
 
 # ---------------------------------------------------------------- 프리뷰

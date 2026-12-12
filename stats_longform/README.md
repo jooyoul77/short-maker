@@ -96,3 +96,36 @@ Gemini TTS 는 무료 한도(모델당 하루 10회)와 요청당 길이 때문�
 - `visual`: `v:<shorts.charts id>` (세로 차트 `versus`·`donut`·`waffle`·`stat`) · `chart:<본편 차트>`(16:9 리프레임) · `stat:<본편 숫자 카드>` · `bg:<배경>`.
 - 같은 `visual` 이 연달아 오면 차트를 다시 그리지 않고 이어 간다. `badge_cue`/`rest_cue` = 그 차트 구간의 몇 번째 문장 시작에 띄울지.
 - 길이는 30~45초에 맞춘다 (대본 약 170~230자). 규칙은 `BRAND_DESIGN_SYSTEM.md` §14.
+
+## 그래프 컷 삽입 (`issue_short` 주문서 · `graph_cut` 블록, #243)
+
+`issue_short` 쇼츠에 **3초짜리 세로 그래프 컷**을 한 컷 배경으로 깐다. 그리는 도구는 `studio/tools/graph_cut.py`
+(Manim, MIT) 이고, 주문서 키 하나로 파이프라인이 알아서 부른다. 지정이 없으면 예전과 똑같이 카드로 나간다.
+
+```json
+"graph_cut": {
+  "beat": 2,                       // 1부터 세는 컷 번호 — 그 컷의 배경이 그래프 컷이 된다(그 컷 카드는 안 그림)
+  "title": "코스피",               // 위 큰 글자
+  "subtitle": "12월 11일 마감",    // 제목 아래 줄
+  "date_label": "전일",            // 전일 값 라벨(기본 "전일")
+  "close_label": "종가",           // 종가 라벨(기본 "종가")
+  "prev": 5351.09, "close": 5064.32,   // 필수. 화면 숫자는 전부 여기서 계산한다
+  "delta": -286.77, "pct": -5.36,      // 선택 — 넣으면 계산값과 일치해야 한다(다르면 렌더 전 중단)
+  "unit": "p",                     // 등락폭 단위(기본 "p", 환율이면 "원")
+  "source": "출처 · 연합뉴스 2026.12.11"
+}
+```
+
+- **숫자 게이트**: `prev`·`close` 로 계산한 등락폭·등락률이 선언값과 다르면 렌더 전에 멈춘다(카드로 폴백).
+  주문서 검증(`studio/direct_run.py`)에서도 같은 규칙으로 먼저 막으므로, 잘못된 숫자는 TTS 를 돌리기 전에 걸린다.
+- **폴백**: Manim 미설치·렌더 실패·규격(≤3.0초·1080×1920) 불일치면 기존 카드로 그린다. 영상은 절대 중단되지 않는다
+  (로그 `그래프 컷 생략(폴백 카드): …`).
+- **그 컷의 화면**: 그래프가 화면을 쓰므로 카드·훅 2줄은 빼고, 채널명·출처 배지와 자막만 얹는다(자막/음성 분리 유지).
+- **미리보기**: `--dry-run` 한 줄로 컷 번호·숫자·폴백 여부를 확인할 수 있다.
+  ```
+  [dry-run] 그래프 컷: 2번 컷 배경 · 2.9초 · 코스피 5,351.09 → 5,064.32 (-5.36%) · Manim 렌더는 실행 시
+  ```
+- **단독 렌더**: `python studio/tools/graph_cut.py --data spec.json --check` (숫자만) /
+  `python studio/tools/graph_cut.py --data spec.json --out output/graph_cut_243` (mp4 + 대표 프레임 + probe).
+- **Manim 파이썬**: `GRAPH_CUT_PYTHON` 환경변수 > `output/graphcut_241/.venv` > `output/graphcut/.venv` > 현재 파이썬.
+  격리 venv 만들기: `py -3.12 -m venv output/graphcut_241/.venv && output/graphcut_241/.venv/Scripts/python.exe -m pip install "manim>=0.19,<0.23"`

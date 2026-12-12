@@ -229,3 +229,35 @@ def test_startup_skip_runs_unfinished_only(tmp_path):
 def test_gitq_direct_dry_run(tmp_path):
     files = [("direct_run_g.json", json.dumps(base()).encode("utf-8"))]
     assert worker.run_git_queue(files, None, None, dry_run=True, mirror=tmp_path / "m", seen=set()) == ["direct_run_g.json"]
+
+
+# ── #243 graph_cut (Manim 3초 그래프 컷) ────────────────────────────────
+GRAPH = {"beat": 2, "title": "코스피", "subtitle": "12월 11일 마감", "prev": 5351.09, "close": 5064.32,
+         "date_label": "전일", "source": "출처 · 연합뉴스 2026.12.11"}
+
+
+def test_graph_cut_normalized(tmp_path):
+    g = parse(base(graph_cut=GRAPH), tmp_path)["payload"]["graph_cut"]
+    assert g["beat"] == 2 and g["prev"] == 5351.09 and g["close"] == 5064.32
+    assert g["date_label"] == "전일" and g["source"].startswith("출처")
+
+
+def test_graph_cut_delta_pct_optional(tmp_path):
+    g = parse(base(graph_cut={**GRAPH, "delta": -286.77, "pct": -5.36, "unit": "p"}), tmp_path)["payload"]["graph_cut"]
+    assert g["delta"] == -286.77 and g["pct"] == -5.36 and g["unit"] == "p"
+
+
+@pytest.mark.parametrize("bad,match", [
+    ({"beat": 3}, "beat"),                                   # beats 2개뿐
+    ({"beat": 0}, "beat"),
+    ({**GRAPH, "pct": -3.0}, "pct"),                          # 계산값과 다름
+    ({**GRAPH, "delta": -100.0}, "delta"),
+    ({"beat": 1, "title": "코스피", "prev": 100}, "close"),    # close 없음
+    ({"beat": 1, "title": "코스피", "prev": 0, "close": 1}, "prev"),
+    ({**GRAPH, "src": "x"}, "src"),                           # 모르는 키
+    ("코스피", "객체"),
+    ({**GRAPH, "prev": "5351.09"}, "prev"),
+])
+def test_graph_cut_invalid(tmp_path, bad, match):
+    with pytest.raises(ValueError, match=match):
+        parse(base(graph_cut=bad), tmp_path)

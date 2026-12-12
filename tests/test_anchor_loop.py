@@ -118,3 +118,24 @@ def test_shorts_02_anchor_wiring(monkeypatch, tmp_path, argv, vtuber, anchor):
     monkeypatch.setattr(s2, "apply_anchor", lambda final, mode, loop: calls["anchor"].append(mode))
     assert s2.main(argv) == 0
     assert calls == {"vtuber": vtuber, "anchor": anchor}
+
+
+# ── #243: 그래프 컷 구간에는 PIP 를 잠깐 숨긴다 ─────────────────────────
+def test_visible_windows_subtracts_hide_spans():
+    assert al.visible_windows(0, 10, None) == [(0, 10)]
+    assert al.visible_windows(0, 10, [(3, 6)]) == [(0, 3), (6, 10)]
+    assert al.visible_windows(0, 10, [(0, 4), (8, 10)]) == [(4, 8)]
+    assert al.visible_windows(0, 10, [(0, 10)]) == []
+    assert al.visible_windows(2, 8, [(1, 3)]) == [(3, 8)]
+
+
+def test_compose_pip_hide_window(loop5, tmp_path):
+    v = tmp_path / "v.mp4"
+    _tone_video(v, 2)
+    r = al.compose_pip(v, loop5, tmp_path / "p.mp4", hide=[(0.6, 1.4)])
+    assert r["windows"] == [[0.0, 0.6], [1.4, 2.0]]
+    a, b = _frame(v, 0.3), _frame(r["out"], 0.3)
+    cx, cy = 680 + 170, 1060 + 170
+    assert np.abs(a[cy, cx] - b[cy, cx]).max() > 20          # 숨김 구간 밖은 PIP 그대로
+    a, b = _frame(v, 1.0), _frame(r["out"], 1.0)
+    assert np.abs(a[cy, cx] - b[cy, cx]).max() <= 6          # 숨김 구간 안은 원본 그대로

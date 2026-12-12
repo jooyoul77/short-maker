@@ -53,3 +53,24 @@ def test_meta_always_has_source_and_asof():
     o = {"title": "t", "hook": ["a", "b"], "facts": [{"text": "x 95%", "source": "CME", "as_of": "2026-12-09"}]}
     m = build_meta(o)
     assert "출처: CME" in m and "기준: 2026-12-09" in m and "투자 권유가 아닌" in m and "[고정댓글]" in m
+
+
+# ── #243 graph_cut 삽입 지정 ─────────────────────────────────────────────
+def test_load_order_graph_cut_optional(tmp_path):
+    from stats_longform.shorts_issue_json import load_order
+    assert "graph_cut" not in load_order(order(tmp_path))                     # 지정 없으면 기존 그대로
+    o = load_order(order(tmp_path, graph_cut={"beat": 2, "title": "금리", "prev": 3.75, "close": 4.0}))
+    assert o["graph_cut"]["beat"] == 2 and o["graph_cut"]["close"] == 4.0
+
+
+def test_graph_cut_dry_run_line(tmp_path):
+    f = order(tmp_path, graph_cut={"beat": 1, "title": "금리", "prev": 3.75, "close": 4.0})
+    r = run(f, tmp_path)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "그래프 컷: 1번 컷 배경" in r.stdout and "Manim" in r.stdout
+
+
+def test_graph_cut_bad_numbers_exit_2(tmp_path):
+    f = order(tmp_path, graph_cut={"beat": 1, "title": "금리", "prev": 3.75, "close": 4.0, "pct": 1.0})
+    r = run(f, tmp_path)
+    assert r.returncode == 2 and "graph_cut" in r.stdout

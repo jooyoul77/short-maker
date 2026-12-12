@@ -107,8 +107,8 @@ def install_top_layer(s2, badge: str | None, news_head: str | None) -> None:
     from stats_longform.common import PAL, font
     orig = s2.top_layer
 
-    def top_layer(p: float):
-        im = orig(p)
+    def top_layer(p: float, hook: bool = True):
+        im = orig(p, hook)
         d = ImageDraw.Draw(im)
         a = int(255 * min(1, p * 2))
         if badge:
@@ -227,8 +227,18 @@ def render_all(o: dict, out_root: Path, reuse: bool, vtuber: bool, anchor: str =
     s2.PAUSES = o.get("pauses") or dict(s2.DEFAULT_PAUSES)   # #222: 문장 끝 0.6·화제 전환 0.8 (주문서 pauses 로 덮어쓰기)
     v = s2.make_voice(reuse)                # 문장을 고쳤으면 --reuse 금지
     lr.log(f"음성 {v['total']:.1f}초")
+    graph = None                           # #243: 그래프 컷(렌더 실패·미지정이면 None → 기존 카드)
+    if o.get("graph_cut"):
+        from stats_longform import graph_cut_insert as gci
+        graph = gci.prepare(o["graph_cut"], v["cues"], W, log=lr.log, sub_lines=s2.sub_lines)
     sil = W / "silent.mp4"
-    s2.render(v, s2.vbg(ensure_bg(s2.LONG_BG, o.get("bg"))), sil)
+    s2.GRAPH = graph
+    try:
+        s2.render(v, s2.vbg(ensure_bg(s2.LONG_BG, o.get("bg"))), sil)
+    finally:
+        s2.GRAPH = None
+    o["_graph_cut"] = ({**{k: graph[k] for k in ("beat", "duration", "figures")}, "mp4": str(graph["mp4"])}
+                       if graph else None)
     mixed = W / "audio.m4a"
     lr.ff(["-i", str(v["narration"]), "-stream_loop", "-1", "-i", str(lr.BGM), "-filter_complex",
            f"[1:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=0.09,afade=t=in:d=1,afade=t=out:st={v['total'] - 2:.2f}:d=2,atrim=0:{v['total']:.2f}[b];"
@@ -253,7 +263,12 @@ def render_all(o: dict, out_root: Path, reuse: bool, vtuber: bool, anchor: str =
         lr.log("버튜버 PIP: " + str(overlay_in_place(final, Path(v["narration"]), "shorts", pip=True)))
     if ap["mode"] != "none":
         lr.log(f"앵커: {ap['mode']} · 표정={ap['mood']} · {ap['loop']}")
-        s2.apply_anchor(final, ap["mode"], Path(ap["loop"]), Path(ap["src"]))
+        hide = None                       # #243: 앵커 PIP 가 그래프 컷 숫자를 가리지 않게 그 구간만 숨긴다
+        if ap["mode"] == "pip" and graph:
+            from stats_longform import graph_cut_insert as gci
+            sp = gci.span(graph, v["cues"], v["total"], cta_sec=s2.CTA_SEC)
+            hide = [sp] if sp else None
+        s2.apply_anchor(final, ap["mode"], Path(ap["loop"]), Path(ap["src"]), hide=hide)
     from studio.pipeline import script_sidecar as sc          # 실제 발화 대본을 mp4 옆에 남긴다
     sc.write(final, " ".join(lr._speak(t) for t, _ in s2.BEATS), kind="shorts", name=name)
     meta = W / f"{name}_meta.txt"
@@ -298,6 +313,9 @@ def main(argv=None) -> int:
                                        else "예정(① 음성 리포트·②③⑤ 렌더 뒤 · ⑤는 내레이션 wav 도 함께)"))
         t = o.get("next_teaser")
         print("[dry-run] 다음 편 예고: " + (f'"{t}" (마지막 3초)' if t else "없음"))
+        if o.get("graph_cut"):
+            from stats_longform import graph_cut_insert as gci
+            print(gci.dry_run_line(o["graph_cut"], log=lambda m: None))
         return 0
     anchor = a.anchor or o.get("anchor", "pip")      # #222: 기본 실사 앵커 PIP (끄려면 "anchor": "none")
     print(f"앵커: {anchor}")
@@ -305,6 +323,7 @@ def main(argv=None) -> int:
                       anchor=anchor, anchor_loop=a.anchor_loop or o.get("anchor_loop"))
     t = o.get("next_teaser")
     print("@@OUTPUT " + json.dumps({"files": [str(f) for f in done], "video_precheck": o.get("_video_precheck"),
+                                    "graph_cut": o.get("_graph_cut"),
                                     "next_teaser": {"text": t, "sec": 3.0} if t else None}, ensure_ascii=False))
     kpi = (o.get("_video_precheck") or {}).get("kpi")
     if kpi:

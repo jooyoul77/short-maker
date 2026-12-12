@@ -10,6 +10,7 @@ fail-closed: 모르는 키·금지 키·제어문자·경로 탈출·길이 초�
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import subprocess
@@ -27,7 +28,7 @@ FORBIDDEN_KEYS = frozenset({"cmd", "command", "shell", "exec", "args", "module",
 JOB_KEYS = {
     "issue_short": frozenset({"title", "hook", "beats", "cta", "source_badge", "facts", "meta", "bg",
                               "vtuber", "badge", "news_head", "next_teaser", "anchor", "anchor_loop", "anchor_mood",
-                              "video_precheck", "strict_kpi", "pauses", "emphasis"}),
+                              "video_precheck", "strict_kpi", "pauses", "emphasis", "graph_cut"}),
     # product_short 는 기존 주문서 키 그대로 — 키 목록은 worker.validate_order·guards 가 해석한다(None = 키 이름 형식만 검사).
     "product_short": None,
 }
@@ -37,6 +38,8 @@ KEY_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
 MAX_BYTES = 64 * 1024
 LIM_SENTENCE, LIM_CARD, LIM_TITLE, LIM_LINE, LIM_FREE = 300, 60, 200, 300, 5000
 BEATS_MIN, BEATS_MAX = 2, 24
+GRAPH_KEYS = ("beat", "title", "subtitle", "date_label", "close_label", "prev", "close", "delta", "pct", "source", "unit")
+GRAPH_TEXT = {"title": 24, "subtitle": 40, "date_label": 12, "close_label": 12, "source": 60, "unit": 4}
 ISSUE_DEFAULTS = {"cta": "결과 정리는 구독해서 받아보세요", "source_badge": "출처 · 숫자로 읽는 세상", "vtuber": True}
 _CTRL = re.compile(r"[\x00-\x1f\x7f]")
 
@@ -194,6 +197,43 @@ def check_issue(p: dict, queue: Path) -> dict:
         out["pauses"] = {k: float(v) for k, v in ps.items()}
     if p.get("anchor_loop") is not None:
         out["anchor_loop"] = str(safe_path(p["anchor_loop"], queue, "anchor_loop"))
+    if p.get("graph_cut") is not None:                 # #243: 3초 그래프 컷(Manim) 삽입 지정
+        out["graph_cut"] = check_graph_cut(p["graph_cut"], len(nb))
+    return out
+
+
+def check_graph_cut(g, nbeats: int) -> dict:
+    """payload.graph_cut 검증. 숫자는 graph_cut.py 게이트와 같은 규칙으로 미리 대조한다(모순은 주문 오류)."""
+    if not isinstance(g, dict):
+        raise ValueError("graph_cut: 객체여야 합니다")
+    bad = sorted(set(g) - set(GRAPH_KEYS))
+    if bad:
+        raise ValueError(f"graph_cut: 모르는 키 '{bad[0]}' (허용: {', '.join(GRAPH_KEYS)})")
+    out: dict = {}
+    beat = g.get("beat", 1)
+    if isinstance(beat, bool) or not isinstance(beat, int) or not 1 <= beat <= nbeats:
+        raise ValueError(f"graph_cut.beat: 1~{nbeats} 사이 정수여야 합니다")
+    out["beat"] = beat
+    out["title"] = _str(g.get("title"), "graph_cut.title", GRAPH_TEXT["title"])
+    for k, lim in GRAPH_TEXT.items():
+        if k != "title" and g.get(k) is not None:
+            out[k] = _str(g[k], f"graph_cut.{k}", lim, empty=(k == "source"))
+    for k in ("prev", "close", "delta", "pct"):
+        if g.get(k) is None:
+            continue
+        v = g[k]
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v)):
+            raise ValueError(f"graph_cut.{k}: 숫자여야 합니다")
+        out[k] = float(v)
+    if "prev" not in out or "close" not in out:
+        raise ValueError("graph_cut: prev·close 숫자가 필요합니다")
+    if out["prev"] == 0:
+        raise ValueError("graph_cut.prev: 0 은 쓸 수 없습니다")
+    calc_delta = round(out["close"] - out["prev"], 2)
+    calc_pct = round((out["close"] - out["prev"]) / out["prev"] * 100.0, 2)
+    for k, calc, unit in (("delta", calc_delta, ""), ("pct", calc_pct, "%")):
+        if k in out and abs(out[k] - calc) > 0.005:
+            raise ValueError(f"graph_cut.{k}: 계산값 {calc:+.2f}{unit} 과 다릅니다({out[k]:+.2f}{unit})")
     return out
 
 
