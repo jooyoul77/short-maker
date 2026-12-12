@@ -1306,29 +1306,33 @@
     "qk_67678d6f4e5f3701": {
       "name": "claude_task_227_video_analyzer_2qGl88bTVtc.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:12528:2026-12-11T12:04:36",
-        "pid": 12528,
-        "acquired_at": "2026-12-12 15:15:37",
-        "expires_at": "2026-12-12 15:25:37",
-        "renewed_at": "2026-12-12 15:15:37"
-      },
+      "lease": null,
       "created_at": "2026-12-12 15:15:35",
-      "updated_at": "2026-12-12 15:15:37",
+      "updated_at": "2026-12-12 15:17:19",
       "pending_since": "2026-12-12 15:15:35",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 99,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261212-151540_claude_task_227_video_analyzer_2qGl88bTVtc_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-12 15:17:19"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-12 15:13:34"
+    "last_success_at": "2026-12-12 15:17:19"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
