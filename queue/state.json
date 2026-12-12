@@ -1403,6 +1403,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_5d1de23a196737bd": {
+      "name": "claude_task_230_video_analyzer_LtcUh6i9Pzo.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-12 15:58:36",
+      "updated_at": "2026-12-12 15:58:36",
+      "pending_since": "2026-12-12 15:58:36",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
