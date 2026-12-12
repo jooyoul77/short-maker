@@ -1234,8 +1234,8 @@
         "owner": "joo:12528:2026-12-11T12:04:36",
         "pid": 12528,
         "acquired_at": "2026-12-12 14:58:04",
-        "expires_at": "2026-12-12 15:09:08",
-        "renewed_at": "2026-12-12 14:59:08"
+        "expires_at": "2026-12-12 15:10:11",
+        "renewed_at": "2026-12-12 15:00:11"
       },
       "created_at": "2026-12-12 14:58:02",
       "updated_at": "2026-12-12 14:58:04",
@@ -1249,12 +1249,18 @@
     "qk_ce2f389403e6f2f7": {
       "name": "claude_task_225_light_v3_precheck.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-12 15:00:12",
+        "expires_at": "2026-12-12 15:10:12",
+        "renewed_at": "2026-12-12 15:00:12"
+      },
       "created_at": "2026-12-12 15:00:09",
-      "updated_at": "2026-12-12 15:00:09",
+      "updated_at": "2026-12-12 15:00:12",
       "pending_since": "2026-12-12 15:00:09",
       "next_retry_at": null,
       "last_error": null,
