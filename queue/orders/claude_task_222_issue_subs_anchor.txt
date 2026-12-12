@@ -1,0 +1,105 @@
+[222] 경제 쇼츠 자막/음성 분리·어절 줄바꿈·숫자 읽기 정밀화·컷 쉼·실사 앵커 기본값
+작성: 금떵이 2026-12-12 14:35 · 리포 jooyoul77/short-maker (main `756613f`)
+목적: `숫자로 읽는 세상` 주말 경제 쇼츠(#220 `_v2`)를 사장님이 보고 지적한 3가지를 코드로 고친다.
+ ① 화면 자막에는 원래 숫자(`-5.36%`, `2조 6,918억원`, `1,327.7원`, `83.4%`), 음성만 구어체.
+ ② 자막 줄바꿈을 어절 기준·균형으로(12자 고정 절단 금지).
+ ③ 원 안 캐릭터 대신 #185 실사 여앵커를 기본으로.
+추가로 ④ 컷 사이 쉼의 차등(문장 끝/화제 전환), ⑤ 숫자 읽기 소수점·단위 정밀화.
+이 지시서는 저장소를 직접 읽고 고치는 담당자에게 준다. "2. 저장소 사실"은 내가 `756613f`에서 직접 확인한 값이다. 다르면 결과 로그 맨 앞에 그 차이를 적어라.
+
+■ 0. 절대 하지 말 것
+ - 렌더·TTS·STT·GPU·유튜브·업로드 실행 금지(이 지시서는 코드+테스트만). 쇼츠 재렌더는 내가 주문서로 따로 넣는다.
+ - `queue/` 아래 파일 추가·수정 금지(내가 넣는다). `work/` 아래 기존 산출물 삭제 금지.
+ - 기존 테스트를 고쳐 통과시키지 마라. 기존 동작(특히 `to_spoken` 기본값, `cue_lines`, `shorts_render.py`)을 바꾸지 마라.
+ - 새 패키지 설치 금지. PIL·numpy·표준 라이브러리만. 네트워크 없이 도는 테스트만.
+
+■ 1. 지금 동작(문제의 원인)
+ - `stats_longform/shorts_02.py:33` `SUB_Y, SUB_LINE, SUB_SIZE = 1565, 12, 78`. `chunk_subs()`(`:252`)가 `lr.cue_lines(text, 12)`로 **글자수 12자**에서 끊는다. 공백 포함 12자라 `한국 시간 오후 두 시가`(13자) 같은 줄이 안 되고 `한국 시간 오후 두` / `시가 시한이었습니다`로 **구(句) 중간이 잘린다**. 78px에서 실제로는 12자보다 더 들어간다(공백은 좁다).
+ - 자막 텍스트는 `cues[k]["text"]` = 비트 문장 그대로다. 음성은 `make_voice()`(`:208`)가 `lr._speak(t)`로 따로 읽는다. 즉 **분리 구조 자체는 이미 있다**(#80 `split_tts_subtitle`). 문제는 ① 주문서에 숫자를 한글로 적어 넣어 자막까지 한글로 나온 것, ② `to_spoken`이 소수·단위를 붙여 읽는 것, ③ 12자 절단이다.
+ - 컷 사이 쉼은 `shorts_02.py:220` `rate, gap, lead = 48000, 0.28, 0.2` 하나로 고정이다.
+ - 실사 앵커는 #185가 이미 만들어져 있다: `studio/pipeline/anchor_loop.py`(`make_loop`·`compose_pip`·`prepend_opening`), `stats_longform/shorts_02.py:apply_anchor()`, `stats_longform/shorts_issue_json.py`의 `--anchor`·`--anchor-loop`. 자산 `assets/anchor/anchor_real_desk_9x16.png`, 기본 루프 `rendered/anchor_real_desk_loop_5s.mp4`(없으면 `make_loop`가 만든다). 즉 **경로는 다 있고, issue_short 기본값만 `none`이라 버튜버(원 안 캐릭터)가 나온다**.
+
+■ 2. 저장소 사실(내가 확인함, `756613f`)
+ - `ai_gateway/tts_numbers.py:49` `to_spoken(text)` — `3.5%` → `삼점오 퍼센트`, `1,327.7원` → `천삼백이십칠점칠원`, `83.4%` → `팔십삼점사 퍼센트`, `-5.36%` → `-오점삼육 퍼센트`(마이너스가 그대로 남는다). `:66` `split_tts_subtitle(text)`.
+ - `stats_longform/common.py:184` `tts_text(text)` = `to_spoken(read_clock_hours(apply_pronunciation(text)))`.
+ - `stats_longform/longform_render.py:173` `_speak(s)`, `:178` `_spoken(s)`(EPISODE별 치환 → `tts_text`). `:265` `cue_lines(text, limit=16)` — 롱폼·다른 호기 공용이므로 **손대지 마라**.
+ - `stats_longform/shorts_02.py` — `BEATS`(문장, 카드), `make_voice()`(`:208`)가 `lr._speak(t)`를 TTS에 넣고 `cues.append({"text": text, ...})`에 원문(자막용)을 넣는다. `sub_layer()`(`:138`)가 78px 고정. `chunk_subs()`(`:252`). `render()`는 `chunk_subs(cues)`를 프레임마다 그린다.
+ - `stats_longform/shorts_issue_json.py:23` `SUB_STYLE = {"size": 78, "outline": 8, "shadow": 3}`(렌더 선검증이 자막 폭을 이 값으로 다시 잰다), `:295` `anchor=a.anchor or o.get("anchor", "none")`.
+ - `studio/direct_run.py:40` `ISSUE_DEFAULTS`, `:110` `check_issue`, `:174-179` anchor 검증. `JOB_KEYS["issue_short"]`(`:26`)에 새 키를 넣어야 통과한다.
+ - `ai_gateway/quality_gate.py:756` `parse_srt`는 여러 줄 자막을 **공백으로 합쳐** 읽는다 → SRT 한 항목에 2줄을 넣으면 폭 검사(`check_subtitle_fit`)가 두 줄을 합친 폭으로 재서 불합격한다. **그래서 자막은 지금처럼 "한 번에 한 줄"로 유지하고, 줄을 나누는 규칙만 고친다.**
+ - 앵커 PIP는 `compose_pip(video, loop, out, d=340, margin_r=60, bottom=1400)`; 카드 y 520~880, 자막 y 1565, 하단 뉴스바 y 1822라 겹치지 않는다(내가 `anchor_185_preview.mp4` 프레임으로 확인).
+
+■ 3. 변경 1 — 음성 숫자 읽기 정밀화 (`ai_gateway/tts_numbers.py`)
+`to_spoken(text, *, natural=False)`로 키워드를 하나 더 받는다. **기본 False일 때 출력은 지금과 100% 같아야 한다**(기존 테스트 `tests/test_rhythm_tts80.py`가 `삼점오 퍼센트`를 검사한다).
+`natural=True` 규칙:
+ 1. 소수: `점` 앞뒤에 공백 → `삼점오` 대신 `삼 점 오`.
+ 2. 앞의 마이너스: 숫자 바로 앞 `-`를 `마이너스 `로 (`-5.36%` → `마이너스 오 점 삼육 퍼센트`). `+`는 지금처럼 지운다.
+ 3. 단위 띄우기: 치환 뒤에 `억원` → `억 원`, `조원` → `조 원`, 그리고 `점<숫자들>` 바로 뒤에 붙은 `원|억|조`는 띄운다.
+기대값(그대로 테스트에 넣어라):
+ - `1,327.7원` → `천삼백이십칠 점 칠 원`
+ - `2조 6,918억원` → `이조 육천구백십팔억 원`
+ - `83.4%` → `팔십삼 점 사 퍼센트`
+ - `5.36%` → `오 점 삼육 퍼센트`
+ - `3.7%` → `삼 점 칠 퍼센트`
+ - `21개월` → `이십일개월`(그대로), `12월 9일` → `십이월 구일`(그대로)
+ - `-5.36%` → `마이너스 오 점 삼육 퍼센트`
+`split_tts_subtitle(text, *, natural=False)`도 같은 키워드를 넘긴다.
+
+■ 4. 변경 2 — 그 자연스러운 읽기를 음성 경로에만 연결
+ - `stats_longform/common.py:184` `tts_text(text, *, natural=False)` → `to_spoken(..., natural=natural)`. 기본 False 유지.
+ - `stats_longform/longform_render.py:173` `_speak(s, *, natural=False)`, `:178` `_spoken(s, natural=False)` → `tts_text(s, natural=natural)`. 롱폼 호출부는 손대지 마라(기본 False).
+ - `stats_longform/shorts_02.py:215` `items = [{"text": lr._speak(t, natural=True), ...}]`, `make_voice()` 끝의 `script_sidecar` 호출도 `lr._speak(t, natural=True)`(실제 발화 대본과 음성이 같게).
+ - **자막은 절대 `_speak`를 쓰지 마라.** `cues[k]["text"]`는 원문(숫자 그대로)이어야 한다. 지금 구조를 유지하면 되고, 주석으로 "자막=원문, 음성=_speak(natural=True)"를 남겨라.
+
+■ 5. 변경 3 — 자막 줄바꿈(어절·균형·폭) (`stats_longform/shorts_02.py`)
+ - 상수: `SUB_SIZE = 78` 유지, `SUB_Y = 1565` 유지, `SUB_LINE = 12`는 없애고
+   `SUB_MAXW = 920`(px, 1080-120 여백 - 외곽선 여유) · `SUB_MAX_CHARS = 20`.
+ - 신규 `sub_lines(text, *, maxw=SUB_MAXW, size=SUB_SIZE, max_chars=SUB_MAX_CHARS) -> list[str]` (순수 함수, 전역 상태 없음):
+   1. 따옴표 제거·공백 정리. 어절(공백) 단위로만 나눈다. **어절 중간 절단 금지**(한 어절이 혼자 `maxw`를 넘을 때만 그 어절을 강제로 자른다).
+   2. `font(size, "bold").getlength(s)`로 폭을 잰다. 한 줄에 다 들어가면(폭 ≤ maxw, 길이 ≤ max_chars) 1줄.
+   3. 아니면 **2줄 분할점**을 모든 어절 경계에서 찾아, 두 줄이 모두 (폭 ≤ maxw, 길이 ≤ max_chars)인 후보 중
+      `점수 = |폭(a)-폭(b)| + (앞 어절이 1글자면 maxw*0.6) + (뒤 어절이 1글자면 maxw*0.6)` 최소를 고른다.
+      → `두 시가`처럼 1글자 어절 경계는 피하고, 두 줄 폭은 비슷하게.
+   4. 후보가 없으면 greedy(폭·길이 한도까지 채우고 다음 줄), 그래도 남으면 3줄 이상 허용.
+   5. 각 줄 끝의 `.,`는 지금처럼 제거.
+ - `sub_layer()`(`:138`)는 `fit(line, SUB_SIZE, "bold", SUB_MAXW)`로 그려 폭 넘침을 막는다(`fit`은 이 파일에 이미 있다).
+ - `chunk_subs()`(`:252`)의 `lines = lr.cue_lines(c["text"], SUB_LINE)` → `lines = sub_lines(c["text"])`. 시간 배분은 지금 규칙(글자수 비례, cue 끝 +0.15) 그대로.
+ - 기준 예시(내가 손으로 계산한 기대 줄 분할, 폰트 실측에 따라 조금 달라도 "어절 중간 없음·1글자 경계 회피"는 지켜야 한다):
+   - `한국 시간 오후 2시가 시한이었습니다` → `한국 시간 오후 2시가` / `시한이었습니다` (지금은 `…오후 두` / `시가…`로 잘린다)
+   - `하루 만에 이만큼 빠졌습니다` → 1줄 또는 `하루 만에` / `이만큼 빠졌습니다` (절대 `…빠진` / `겁니다`처럼 서술어를 떼지 말 것)
+   - `달러 환율은 1,327.7원으로 올랐습니다` → 1~2줄, 숫자는 절대 쪼개지 말 것
+ - `stats_longform/shorts_render.py`의 `SUB_LINE`·`cue_lines`는 **다른 렌더러**다. 건드리지 마라.
+
+■ 6. 변경 4 — 컷 사이 쉼 차등 (`stats_longform/shorts_02.py` + 주문서 키)
+ - 신규 순수 함수 `gaps_for(beats, pauses=None) -> list[float]`:
+   `ps = pauses.get("sentence", 0.28)`, `pt = pauses.get("topic", ps)`. 비트 i 뒤 쉼 = **다음 비트의 카드 칩(`beats[i+1][1][0]`)이 지금과 다르면 `pt`, 같으면 `ps`**(마지막 비트 뒤는 `ps`).
+ - `make_voice(reuse, *, pauses=None)` → `assemble()`에서 `gap` 대신 `gaps[i]`를 쓴다(다른 호출부 `shorts_03·shorts_auto_*`는 인자 없이 부르므로 기본값으로 지금과 같이 0.28).
+ - `stats_longform/shorts_issue_json.render_all()`에서 `s2.make_voice(reuse, pauses=o.get("pauses"))`.
+ - `studio/direct_run.py`: `JOB_KEYS["issue_short"]`에 `"pauses"` 추가, `check_issue`에서 `{"sentence","topic"}`만 허용하고 각 값은 0.1~1.2 실수로 검증(문자열·다른 키는 ValueError).
+
+■ 7. 변경 5 — `숫자로 읽는 세상` 기본 앵커를 #185 실사 앵커 PIP로
+ - `stats_longform/shorts_issue_json.py:295` `o.get("anchor", "none")` → `o.get("anchor", "pip")`.
+   주문서에 `"anchor": "none"`을 넣으면 지금처럼 버튜버/앵커 없음. `render_all(anchor="none")` 기본 인자는 그대로 둬라(직접 호출 테스트 보호).
+ - `main()`에서 고른 앵커를 로그로 남겨라: `앵커: pip` / `앵커: none`.
+ - 앵커 PIP가 켜지면 버튜버는 자동으로 건너뛴다(`anchor_plan`의 `skip_vtuber`, 이미 구현됨). `vtuber` 기본값은 건드리지 마라(`tests/test_direct_run.py`가 True를 검사한다).
+
+■ 8. 테스트 `tests/test_issue_subs_anchor_pauses.py` (신규, 네트워크·GPU·TTS 없음)
+ 1. `to_spoken` 기본값 불변: `to_spoken("3.5%") == "삼점오 퍼센트"`, `to_spoken("1,327.7원") == "천삼백이십칠점칠원"`.
+ 2. `natural=True` 기대값 6개(위 3장 목록 그대로).
+ 3. `tts_text("코스피가 5.36% 빠졌습니다", natural=True)`에 `오 점 삼육 퍼센트` 포함, `tts_text(같은 문장)`(기본)에는 `오점삼육 퍼센트` 포함.
+ 4. `sub_lines`: ① 20자·폭 한도 안, ② 모든 줄을 공백으로 이으면 원문과 같다(어절 중간 절단 없음), ③ `한국 시간 오후 2시가 시한이었습니다`에서 `시가`로 시작하는 줄이 없다, ④ 1글자 어절로 끝나는 줄이 없다(강제 분할 경우 제외), ⑤ 폰트가 없으면 `pytest.skip`.
+ 5. `chunk_subs`: 2줄 큐에서 자막 구간 합이 cue 구간과 같고 겹치지 않는다.
+ 6. `gaps_for`: 비트 3개(칩 A,A,B) → `[ps, pt, ps]`, `pauses=None`이면 전부 0.28.
+ 7. `check_issue`: `pauses={"sentence":0.6,"topic":0.8}` 통과, `pauses={"x":1}`·`pauses={"sentence":"0.6"}`은 ValueError.
+ 8. 기본 앵커: `shorts_issue_json.main`을 `check_facts`·`render_all` 모킹으로 돌려 anchor 인자가 `pip`인지, 주문서에 `"anchor":"none"`이면 `none`인지.
+ 9. `python -m pytest tests/test_issue_subs_anchor_pauses.py -q` 전부 통과 + `python -m pytest tests -q`에서 **새 실패 0**(기존 실패가 있으면 개수·이름을 그대로 적어라).
+
+■ 9. 눈으로 확인할 산출물(렌더·TTS 없이)
+ - `rendered/issue_subs_preview_222.png` (1080×1920, 남색 배경): 아래 4문장을 `sub_lines`로 나눈 줄을 `sub_layer`로 얹어 한 장에 위아래로 쌓아라. 각 줄 위에 원문을 작게 적어 어느 문장인지 보이게.
+   `한국 시간 오후 2시가 시한이었습니다` / `하루 만에 이만큼 빠졌습니다` / `달러 환율은 1,327.7원으로 올랐습니다` / `외국인은 2조 6,918억원을 팔았습니다`
+ - 결과 로그에 `sub_lines()`가 위 4문장을 각각 어떻게 나눴는지 그대로 적어라(`["…", "…"]`).
+
+■ 10. 보고
+ - `main` 커밋·푸시. 메시지: `fix(issue): 자막 원문숫자·어절 줄바꿈·음성 숫자 정밀화·컷 쉼·#185 앵커 기본값 (#222)`
+ - 결과 로그 `shorts-queue/done/claude_task_222_issue_subs_anchor_result.log`: ① 커밋 해시 ② 바뀐 파일·핵심 diff 요약 ③ pytest(신규/전체) 통과·실패 수 ④ `sub_lines` 4문장 결과 ⑤ `to_spoken(natural=True)` 6개 값 ⑥ 프리뷰 PNG 경로 ⑦ 못 한 것·애매한 것. 마지막에 3줄 요약.
+ - `docs/CLAUDE_HISTORY.md`에 5줄 이내로 덧붙인다.
