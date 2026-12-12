@@ -329,3 +329,7 @@
 - 2026-12-12 #239: CLAUDE.md 다이어트(7,330자 → 2,801자, 1차 2,605자에서 압축 누락분 복원). 상세는 docs/CLAUDE_DETAIL.md 로 이동, CLAUDE_HISTORY 통독 금지 규칙 추가.
 - 근거: #235 토큰 낭비 진단 Top 2 (CLAUDE.md 매 호출 상주 6.5k토큰 × 18호출).
 - 되돌리기: git revert <커밋>. 상세 원문은 그 커밋의 CLAUDE.md 에 그대로 있다.
+
+- 2026-12-12 #248 앵커 립싱크 12초 미리보기(MuseTalk 1.5 격리 설치, 11.04초) + 5초 루프 기준선: 루프 통과, 립싱크는 수치 미달로 보류·눈고개 루프 추천
+- 리포트 docs/reviews/anchor_lipsync_preview_report.md, 코드 변경 없음
+- 추론 150초, nvidia-smi 피크 10134MiB, 입벌림-음성 상관 0.17
