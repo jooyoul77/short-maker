@@ -4,6 +4,7 @@
 - `BRAND_DESIGN_SYSTEM.md`: 색·자막·훅·배지·효과음·대본·제목의 단일 기준
 - `STANDARDS.md`: 제작 전 1차 필터 기준선(첫 컷 0.6~1.2초·평균 0.9~1.7초, 1편=1개념, AI 손 클로즈업 금지, 1포인트 차트, 블로그 200자 1인칭)
 - `docs/SCRIPT_HUMANIZER_RULES.md`: 대본 AI 티 빼기 5원칙(훅·7~12자 입말·생활 비유 1개·단점 1개·시그니처 마무리)
+- docs/HUMANIZE_KR.md: 한국어 AI 티 제거(im-not-ai) 설치·보존 검수
 
 - 코드 위치·호출 관계를 찾을 때는 grep 전수 탐색보다 Graphify 지도를 먼저 본다. 지도는 studio\graphify-out\graph.json · stats_longform\graphify-out\graph.json 이고, 그 폴더 안에서 graphify query "질문" --budget 600 · explain · path 로 묻는다. 사용법·갱신은 docs/GRAPHIFY.md.
 

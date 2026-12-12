@@ -302,3 +302,7 @@
 - 유효: 도구 코드 무변경(prompt v2 그대로), §6·§7 부록만 수기 추가. 남은 위험: 유튜브 봇 차단·자막 없음, v2가 프로젝트 맥락 수치('30일 1만원'·'1일 1영상'·'11컷')를 본문에 섞음(run 로그 notes에 기록).
 
 - #231 Graphify(0토큰 AST) 로 studio·stats_longform 코드 지도 생성, grep 대신 지도 우선 규칙. 실측 노드 수·소요초는 docs/GRAPHIFY.md.
+
+## #233 im-not-ai 연동 — AI 티 패턴 8종 + 보존 게이트 (2026-12-12)
+- `ai_gateway/humanize_preserve.py`(숫자·인용·서법·대구 보존 검사) 신규, `anti_ai_check.py` BANNED 8종·반복 warn 2종·`--reference`, `server.py` `reference`, 문서 `docs/HUMANIZE_KR.md`.
+- 테스트 pytest 33 passed, selftest 6/6·5/5, 플러그인 humanize-korean 2.5.4 설치 · 커밋 d36df78 (upstream 06e8c3d).
