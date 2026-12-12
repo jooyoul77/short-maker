@@ -264,3 +264,9 @@
 - ① 요약: anchor_v2 복제 엔진은 `atempo` 없이 무음 트림만(`tts_speed`·`cut_filter`), `ECON_TTS_SPEED` 명시 때만 오버라이드. `ANCHOR_V2_TTS=0` 을 `studio/.env` 에서도 읽음. 실측 gap 0.28 → 54.48초.
 - ② 근거: `daeff6b`·`8067c24`(문서 커밋은 이어서).
 - ③ 유효: pytest 845 통과·기존 실패 1건(`test_split_long_scenes`) 그대로 / 남은 위험: 운영 렌더 실측 전(손계산 55.09초), 폴백이면 1.17 적용.
+
+## #214 video-analyzer 실전 분석 3편 (2026-12-12)
+
+- ① 요약: 리포트 3편 `video-analyzer/reports/2026-12-12_{12vdkYE37dk,MruzW8_4_ZU,hb7BoGkT0jE}.md` 모두 판정 불가·자막 경로 a(유튜브 한국어 자막, 17775·7028·4564자)·엔진 gemini/gemini-3.8-flash(폴백 없음)·편당 총 32.6·33.0·36.8초.
+- ② 근거: 커밋 해시는 로그 참조·주열님 요청 링크 3개(youtu.be/12vdkYE37dk·MruzW8_4_ZU·hb7BoGkT0jE)·`video-analyzer/reports/*`.
+- ③ 유효: 도구 코드 무변경(prompt v2 그대로) / 남은 위험: 유튜브 봇 차단·자막 없음, 긴 영상 STT 시간.

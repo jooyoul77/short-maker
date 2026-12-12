@@ -1,0 +1,27 @@
+{
+  "runs": [
+    {
+      "url": "https://youtu.be/MruzW8_4_ZU",
+      "video_id": "MruzW8_4_ZU",
+      "at": "2026-12-12T13:06:35+09:00",
+      "subtitle_step": "a",
+      "subtitle_chars": 7028,
+      "engine": "gemini",
+      "model": "gemini-3.8-flash",
+      "seconds": {
+        "meta": 3.1,
+        "subtitle_a": 1.1,
+        "llm": 28.8,
+        "total": 33.0,
+        "excluding_download": 28.8
+      },
+      "retries": 0,
+      "failures": [],
+      "notes": [],
+      "cached": false,
+      "report": "2026-12-12_MruzW8_4_ZU.md",
+      "report_lines": 30,
+      "report_chars": 1088
+    }
+  ]
+}
