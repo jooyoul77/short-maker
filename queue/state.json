@@ -1619,12 +1619,18 @@
     "qk_7f48d23bc552ab49": {
       "name": "claude_task_238_im_not_ai_4step_gate.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-12 18:02:35",
+        "expires_at": "2026-12-12 18:12:35",
+        "renewed_at": "2026-12-12 18:02:35"
+      },
       "created_at": "2026-12-12 18:02:32",
-      "updated_at": "2026-12-12 18:02:32",
+      "updated_at": "2026-12-12 18:02:35",
       "pending_since": "2026-12-12 18:02:32",
       "next_retry_at": null,
       "last_error": null,
