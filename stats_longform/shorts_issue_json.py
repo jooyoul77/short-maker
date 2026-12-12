@@ -230,7 +230,8 @@ def render_all(o: dict, out_root: Path, reuse: bool, vtuber: bool, anchor: str =
     graph = None                           # #243: 그래프 컷(렌더 실패·미지정이면 None → 기존 카드)
     if o.get("graph_cut"):
         from stats_longform import graph_cut_insert as gci
-        graph = gci.prepare(o["graph_cut"], v["cues"], W, log=lr.log, sub_lines=s2.sub_lines)
+        graph = gci.prepare(o["graph_cut"], v["cues"], W, log=lr.log, sub_lines=s2.sub_lines,
+                            total=v["total"])
     sil = W / "silent.mp4"
     s2.GRAPH = graph
     try:

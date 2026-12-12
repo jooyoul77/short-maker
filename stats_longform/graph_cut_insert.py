@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -30,7 +31,9 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 FIELDS = ("title", "subtitle", "date_label", "close_label", "prev", "close", "delta", "pct", "source", "unit")
 CTA_SEC = 3.0                      # 마지막 3초는 CTA — 그래프는 그 앞까지만 깐다
-MIN_BEAT_SEC = 3.0                 # 이보다 짧은 컷은 그래프가 다 그려지기 전에 넘어간다(경고만)
+MIN_BEAT_SEC = 3.0                 # 이보다 짧은 컷은 그래프를 그 길이에 맞춰 조금 빠르게 줄인다
+FIT_MIN_SEC = 0.9                  # 더 줄이면 너무 빨라진다 — 이 아래로는 줄이지 않고 그대로 쓴다
+FIT_HOLD_SEC = 0.15                # 마지막 장면을 보여 줄 여유
 TIMEOUT = 900                      # 첫 실행은 venv 설치까지 포함될 수 있다
 
 
@@ -97,7 +100,7 @@ def python_for_manim() -> str | None:
 
 
 def prepare(spec: dict, cues: list[dict], work: Path, log=log_default, sub_lines=None,
-            timeout: int = TIMEOUT) -> dict | None:
+            timeout: int = TIMEOUT, total: float | None = None) -> dict | None:
     """graph_cut 블록 → {"beat","mp4","duration","figures","data"} 또는 None(폴백). 예외 없음."""
     try:
         from studio.tools import graph_cut as gc
@@ -131,14 +134,56 @@ def prepare(spec: dict, cues: list[dict], work: Path, log=log_default, sub_lines
             raise RuntimeError("graph_cut.mp4 가 없습니다")
         if dur <= 0 or dur > 3.05 or info.get("width") != 1080 or info.get("height") != 1920:
             raise RuntimeError(f"그래프 컷 규격 불일치({dur}초 {info.get('width')}x{info.get('height')})")
-        if cues[beat]["end"] - cues[beat]["start"] < MIN_BEAT_SEC:
-            log(f"그래프 컷: {beat + 1}번 컷이 {cues[beat]['end'] - cues[beat]['start']:.1f}초 — "
-                f"{MIN_BEAT_SEC:.1f}초보다 짧아 마지막 장면을 다 못 보여 줍니다")
-        log(f"그래프 컷: {beat + 1}번 컷 배경 · {dur:.2f}초 · {fig['prev']} → {fig['close']} ({fig['pct']})")
+        sp = span({"beat": beat}, cues, total, cta_sec=CTA_SEC)      # 깔릴 구간
+        avail = (sp[1] - sp[0]) if sp else float(cues[beat]["end"] - cues[beat]["start"])
+        mp4, dur = fit_duration(mp4, dur, avail, log)                   # 컷이 짧으면 마지막 장면까지 보이게 줄인다
+        log(f"그래프 컷: {beat + 1}번 컷 배경 · {dur:.2f}초(구간 {avail:.2f}초) · "
+            f"{fig['prev']} → {fig['close']} ({fig['pct']})")
         return {"beat": beat, "mp4": mp4, "duration": dur, "figures": fig,
                 "data": {k: d[k] for k in ("title", "subtitle", "prev", "close", "delta", "pct")}}
     except Exception as e:      # noqa: BLE001 — 폴백이 계약이다
         log(f"그래프 컷 생략(폴백 카드): {type(e).__name__}: {str(e)[:240]}")
+        return None
+
+
+def fit_duration(mp4: Path, duration: float, avail: float, log=log_default) -> tuple[Path, float]:
+    """컷이 그래프보다 짧으면 setpts 로 같은 동작을 그 길이에 맞춰 줄인다(마지막 장면까지 보이게).
+
+    avail(깔릴 구간) ≥ duration 이면 그대로. 부족분이 작으면(빠르게 줄여도 되는 범위) 줄이고,
+    그보다 심하면(0.9초 미만) 줄이지 않고 그대로 쓴다 — 판단은 부르는 쪽 로그로 남긴다.
+    """
+    target = max(FIT_MIN_SEC, float(avail) - FIT_HOLD_SEC)
+    if duration <= target + 0.05:
+        if float(avail) < MIN_BEAT_SEC:
+            log(f"그래프 컷: 구간이 {avail:.2f}초로 짧아 그대로 씁니다(마지막 장면 {max(0.0, avail - duration):.2f}초)")
+        return mp4, round(float(duration), 3)
+    factor = round(float(duration) / target, 3)
+    out = Path(mp4).with_name("graph_cut_fit.mp4")
+    exe = shutil.which("ffmpeg")
+    if not exe:
+        log("그래프 컷: ffmpeg 가 없어 길이를 줄이지 못했습니다")
+        return mp4, round(float(duration), 3)
+    r = subprocess.run([exe, "-y", "-v", "error", "-i", str(mp4), "-an",
+                        "-filter:v", f"setpts=PTS/{factor}", "-r", "30",
+                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", str(out)],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0 or not out.is_file():
+        log(f"그래프 컷: 길이 줄이기 실패({(r.stderr or '').strip()[-120:]}) — 원본 사용")
+        return mp4, round(float(duration), 3)
+    got = probe_seconds(out) or target
+    log(f"그래프 컷: 구간 {avail:.2f}초에 맞춰 {duration:.2f}→{got:.2f}초로 줄였습니다(마지막 장면까지)")
+    return out, round(got, 3)
+
+
+def probe_seconds(mp4: Path) -> float | None:
+    exe = shutil.which("ffprobe")
+    if not exe:
+        return None
+    r = subprocess.run([exe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(mp4)],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    try:
+        return float((r.stdout or "").strip())
+    except ValueError:
         return None
 
 

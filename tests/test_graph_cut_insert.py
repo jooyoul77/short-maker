@@ -207,3 +207,43 @@ def test_render_survives_broken_graph(tmp_path, monkeypatch):
     s2.render(v, bg, out)                                # 예외 없이 기존 경로로 렌더
     assert out.is_file() and out.stat().st_size > 0
     assert not _is_graph_green(_pixel(out, 2.0))
+
+
+# ── 컷이 짧을 때: 마지막 장면까지 보이도록 줄인다(#244 지적) ───────────────────
+@pytest.mark.skipif(not _has_ffmpeg(), reason="ffmpeg 없음")
+def test_fit_duration_shortens_when_cut_is_tight(tmp_path):
+    mp4 = _make_graph_mp4(tmp_path / "g.mp4")
+    out, dur = gci.fit_duration(mp4, 2.933, 2.64, log=lambda m: None)
+    assert out.name == "graph_cut_fit.mp4" and 2.3 <= dur <= 2.7
+    assert abs((gci.probe_seconds(out) or 0) - dur) < 0.1
+
+
+@pytest.mark.skipif(not _has_ffmpeg(), reason="ffmpeg 없음")
+def test_fit_duration_keeps_when_span_is_long(tmp_path):
+    mp4 = _make_graph_mp4(tmp_path / "g.mp4")
+    out, dur = gci.fit_duration(mp4, 2.933, 5.0, log=lambda m: None)
+    assert out == mp4 and dur == 2.933
+
+
+def test_prepare_fits_to_tight_beat(tmp_path, monkeypatch):
+    """구간 2.0초짜리 컷이면 그래프를 줄여서라도 마지막 장면까지 보여 준다."""
+    if not _has_ffmpeg():
+        pytest.skip("ffmpeg 없음")
+    real_run = subprocess.run
+
+    def fake_run(argv, **kw):                    # Manim 대신 실제 2.9초 mp4 를 만들어 둔다
+        if not any("graph_cut.py" in str(a) for a in argv):   # ffmpeg·ffprobe 는 진짜로 부른다
+            return real_run(argv, **kw)
+        out = Path(argv[argv.index("--out") + 1])
+        out.mkdir(parents=True, exist_ok=True)
+        _make_graph_mp4(out / "graph_cut.mp4")
+        (out / "graph_cut_probe.json").write_text(json.dumps(
+            {"duration_s": 2.933, "width": 1080, "height": 1920}), encoding="utf-8")
+        return subprocess.CompletedProcess(argv, 0, stdout="VERDICT PASS", stderr="")
+    monkeypatch.setattr(gci, "python_for_manim", lambda: sys.executable)
+    monkeypatch.setattr(gci.subprocess, "run", fake_run)
+    tight = [{"text": "가", "card": ("a", "b", "c"), "start": 0.2, "end": 1.2},
+             {"text": "나", "card": ("a", "b", "c"), "start": 1.5, "end": 2.0},
+             {"text": "다", "card": ("a", "b", "c"), "start": 3.5, "end": 4.5}]
+    plan = gci.prepare({**SPEC, "beat": 2}, tight, tmp_path, log=lambda m: None)
+    assert plan and Path(plan["mp4"]).name == "graph_cut_fit.mp4" and plan["duration"] < 2.9
