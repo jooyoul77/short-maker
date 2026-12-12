@@ -2088,29 +2088,34 @@
     "qk_497fc59e51652222": {
       "name": "claude_task_255_anchor_eye_blink_variants_abc.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:12528:2026-12-11T12:04:36",
-        "pid": 12528,
-        "acquired_at": "2026-12-13 04:09:33",
-        "expires_at": "2026-12-13 04:19:33",
-        "renewed_at": "2026-12-13 04:09:33"
-      },
+      "lease": null,
       "created_at": "2026-12-13 04:09:31",
-      "updated_at": "2026-12-13 04:09:33",
+      "updated_at": "2026-12-13 04:24:12",
       "pending_since": "2026-12-13 04:09:31",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 875,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261213-040936_claude_task_255_anchor_eye_blink_variants_abc_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-13 04:24:12"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-12 22:28:44"
+    "last_success_at": "2026-12-13 04:24:12"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
