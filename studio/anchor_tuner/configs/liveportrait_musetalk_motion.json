@@ -1,0 +1,116 @@
+{
+  "schema": "liveportrait_musetalk_motion_v1",
+  "source_config": "anchor_tuning_v1_base185",
+  "params": {
+    "eye_blink_interval": {
+      "slider": "blink_interval_s",
+      "slider_value": 4.0,
+      "value": 0.5,
+      "enabled": true,
+      "mode": "direct",
+      "unit": "norm(3~5초→0~1)"
+    },
+    "eye_lifetime": {
+      "slider": "eyelid_speed",
+      "slider_value": "slow",
+      "value": 1.0,
+      "seconds": 0.16,
+      "mode": "approx",
+      "unit": "norm(닫힘 0.16초=1)"
+    },
+    "flag_eye": {
+      "slider": "pupil_motion",
+      "slider_value": false,
+      "value": 0.0,
+      "mode": "direct",
+      "unit": "bool→0/1"
+    },
+    "gaze_direction": {
+      "slider": "gaze_target",
+      "slider_value": "front",
+      "value": [
+        0.0,
+        0.0
+      ],
+      "mode": "approx",
+      "unit": "화면 방향 벡터(-1~1)"
+    },
+    "pose_amplitude": {
+      "slider": "nod_strength,tilt_strength",
+      "slider_value": {
+        "nod": 0.3,
+        "tilt": 0.15
+      },
+      "value": {
+        "pitch": 0.3,
+        "roll": 0.15
+      },
+      "mode": "approx",
+      "unit": "0~1"
+    }
+  },
+  "unsupported": [
+    {
+      "slider": "eye_size",
+      "mode": "unsupported",
+      "engine": "liveportrait+musetalk",
+      "reason": "얼굴 형태 변경 불가: LivePortrait 는 원본 아이덴티티 고정, MuseTalk 는 입 모양(립싱크) 전용. 형태는 메타휴먼 변환 쪽"
+    },
+    {
+      "slider": "eye_spacing_px",
+      "mode": "unsupported",
+      "engine": "liveportrait+musetalk",
+      "reason": "얼굴 형태 변경 불가: LivePortrait 는 원본 아이덴티티 고정, MuseTalk 는 입 모양(립싱크) 전용. 형태는 메타휴먼 변환 쪽"
+    },
+    {
+      "slider": "nose_height_px",
+      "mode": "unsupported",
+      "engine": "liveportrait+musetalk",
+      "reason": "얼굴 형태 변경 불가: LivePortrait 는 원본 아이덴티티 고정, MuseTalk 는 입 모양(립싱크) 전용. 형태는 메타휴먼 변환 쪽"
+    },
+    {
+      "slider": "mouth_size",
+      "mode": "unsupported",
+      "engine": "liveportrait+musetalk",
+      "reason": "얼굴 형태 변경 불가: LivePortrait 는 원본 아이덴티티 고정, MuseTalk 는 입 모양(립싱크) 전용. 형태는 메타휴먼 변환 쪽"
+    },
+    {
+      "slider": "face_width",
+      "mode": "unsupported",
+      "engine": "liveportrait+musetalk",
+      "reason": "얼굴 형태 변경 불가: LivePortrait 는 원본 아이덴티티 고정, MuseTalk 는 입 모양(립싱크) 전용. 형태는 메타휴먼 변환 쪽"
+    },
+    {
+      "slider": "skin_tone",
+      "mode": "unsupported",
+      "engine": "liveportrait+musetalk",
+      "reason": "얼굴 형태 변경 불가: LivePortrait 는 원본 아이덴티티 고정, MuseTalk 는 입 모양(립싱크) 전용. 형태는 메타휴먼 변환 쪽"
+    },
+    {
+      "slider": "hair_style",
+      "mode": "unsupported",
+      "engine": "liveportrait+musetalk",
+      "reason": "얼굴 형태 변경 불가: LivePortrait 는 원본 아이덴티티 고정, MuseTalk 는 입 모양(립싱크) 전용. 형태는 메타휴먼 변환 쪽"
+    },
+    {
+      "slider": "outfit_color_hue",
+      "mode": "unsupported",
+      "engine": "liveportrait+musetalk",
+      "reason": "얼굴 형태 변경 불가: LivePortrait 는 원본 아이덴티티 고정, MuseTalk 는 입 모양(립싱크) 전용. 형태는 메타휴먼 변환 쪽"
+    },
+    {
+      "slider": "mouth_shape",
+      "mode": "unsupported",
+      "engine": "liveportrait+musetalk",
+      "reason": "입 모양 슬라이더 없음 — 립싱크 엔진이 음성에서 직접 생성"
+    },
+    {
+      "slider": "gesture",
+      "mode": "unsupported",
+      "engine": "liveportrait+musetalk",
+      "reason": "손 동작은 두 엔진 모두 담당 아님"
+    }
+  ],
+  "timeline_events": 18,
+  "warnings": []
+}

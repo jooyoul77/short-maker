@@ -1,0 +1,194 @@
+{
+  "schema": "anchor_tuning_config_v1",
+  "name": "anchor_tuning_v1_base185",
+  "saved_at": "2026-12-12T21:39:34+09:00",
+  "tool": "metahuman",
+  "locked": false,
+  "base": {
+    "expression": "#185 차분·진지",
+    "source": "assets/anchor/anchor_real_desk_serious_9x16.png",
+    "sha256_16": "f7585b74e3cc7d67"
+  },
+  "face": {
+    "eye_size": 1.0,
+    "eye_spacing_px": 0,
+    "nose_height_px": 0,
+    "mouth_size": 1.0,
+    "face_width": 1.0,
+    "outfit_color_hue": 0,
+    "skin_tone": 0,
+    "hair_style": "bob"
+  },
+  "motion": {
+    "blink_interval_s": 4.0,
+    "eyelid_speed": "slow",
+    "pupil_motion": false,
+    "gaze_target": "front",
+    "nod_strength": 0.3,
+    "tilt_strength": 0.15,
+    "gesture": {
+      "enabled": false,
+      "raise_at_s": null,
+      "point_dir": "left",
+      "lower_at_s": null
+    }
+  },
+  "timeline": {
+    "audio": "work/anchor_b_11cuts/anchor_v2_11cuts_b_emphasis.mp3",
+    "duration_s": 11.05,
+    "auto": [
+      {
+        "t": 0.35,
+        "kind": "nod",
+        "value": "light",
+        "reason": "강세 후보 0.5초(RMS 0.207, 상위15% 기준 0.154)"
+      },
+      {
+        "t": 0.402,
+        "kind": "gaze",
+        "value": "front",
+        "reason": "문장 시작"
+      },
+      {
+        "t": 1.725,
+        "kind": "pupil",
+        "value": "fixed",
+        "reason": "쉼 1.73~2.20초 눈동자 고정",
+        "until": 2.198
+      },
+      {
+        "t": 1.805,
+        "kind": "blink",
+        "value": "pause",
+        "reason": "쉼 구간 깜빡임(쉼 우선, 쉼 1.73~2.20)"
+      },
+      {
+        "t": 2.198,
+        "kind": "gaze",
+        "value": "graph",
+        "reason": "그래프 설명 문장"
+      },
+      {
+        "t": 2.55,
+        "kind": "nod",
+        "value": "light",
+        "reason": "강세 후보 2.7초(RMS 0.185, 상위15% 기준 0.154)"
+      },
+      {
+        "t": 4.108,
+        "kind": "pupil",
+        "value": "fixed",
+        "reason": "쉼 4.11~4.80초 눈동자 고정",
+        "until": 4.799
+      },
+      {
+        "t": 4.188,
+        "kind": "blink",
+        "value": "pause",
+        "reason": "쉼 구간 깜빡임(쉼 우선, 쉼 4.11~4.80)"
+      },
+      {
+        "t": 4.799,
+        "kind": "gaze",
+        "value": "front",
+        "reason": "문장 시작"
+      },
+      {
+        "t": 5.25,
+        "kind": "nod",
+        "value": "light",
+        "reason": "강세 후보 5.4초(RMS 0.208, 상위15% 기준 0.154)"
+      },
+      {
+        "t": 6.0,
+        "kind": "blink",
+        "value": "interval",
+        "reason": "주기 4.0초"
+      },
+      {
+        "t": 7.362,
+        "kind": "pupil",
+        "value": "fixed",
+        "reason": "쉼 7.36~8.05초 눈동자 고정",
+        "until": 8.05
+      },
+      {
+        "t": 7.442,
+        "kind": "blink",
+        "value": "pause",
+        "reason": "쉼 구간 깜빡임(쉼 우선, 쉼 7.36~8.05)"
+      },
+      {
+        "t": 8.05,
+        "kind": "gaze",
+        "value": "front",
+        "reason": "문장 시작"
+      },
+      {
+        "t": 10.0,
+        "kind": "blink",
+        "value": "interval",
+        "reason": "주기 4.0초"
+      },
+      {
+        "t": 10.604,
+        "kind": "gaze",
+        "value": "front",
+        "reason": "마지막 문장 끝 → 정면 복귀"
+      },
+      {
+        "t": 10.604,
+        "kind": "pupil",
+        "value": "fixed",
+        "reason": "쉼 10.60~11.05초 눈동자 고정",
+        "until": 11.05
+      },
+      {
+        "t": 10.604,
+        "kind": "note",
+        "value": "blink_skipped",
+        "reason": "쉼이 짧아 깜빡임이 쉼 안에 안 끝남 → 생략(클립 끝 정면 유지)"
+      }
+    ],
+    "manual_offsets": {
+      "gaze_s": 0.0,
+      "blink_s": 0.0,
+      "nod_s": 0.0
+    },
+    "unsupported": [
+      {
+        "item": "lip_sync",
+        "reason": "입 모양은 립싱크 엔진(MuseTalk 등) 담당. 2D 워프로 흉내 내지 않음"
+      },
+      {
+        "item": "brow_expression",
+        "reason": "눈썹 표정 변화는 사진 한 장으로 자연스럽게 못 만듦(눈썹 워프는 얼굴이 바뀌어 보임)"
+      },
+      {
+        "item": "head_yaw_3d",
+        "reason": "3D 고개 회전은 깊이 정보가 없어 불가(#249: 고개 흉내는 SSIM 0.687). 2D 이동·회전 0.6도까지만"
+      },
+      {
+        "item": "hair_motion",
+        "reason": "머리카락 흔들림은 단일 사진에서 분리 불가"
+      },
+      {
+        "item": "weight_shift",
+        "reason": "몸 무게중심 이동·어깨 움직임은 단일 사진에서 불가"
+      },
+      {
+        "item": "hair_style",
+        "reason": "bob=원본 사진 그대로(워프 없음), 변환 스크립트의 그룹(groom) 파라미터로만 전달"
+      }
+    ]
+  },
+  "warnings": [],
+  "history": [
+    {
+      "at": "2026-12-12T21:39:34+09:00",
+      "action": "created",
+      "name": "anchor_tuning_v1_base185",
+      "content_sha256_16": "ff4399602c10e52a"
+    }
+  ]
+}

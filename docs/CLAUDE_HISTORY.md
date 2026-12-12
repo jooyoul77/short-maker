@@ -342,3 +342,6 @@
 - [251] 앵커 눈 깜빡임 5초 루프 렌더(LOW_K=0.5, 코너 이중선 평활, 반사 잔상 보정은 실측상 거의 무변화)
   산출: work/anchor_blink_250/anchor_blink_loop_5s.mp4 · Drive rendered/anchor_blink_250
   보고: docs/reviews/anchor_blink_251_report.md
+- [2026-12-12] #252 앵커 튜닝 중간 도구: studio/anchor_tuner (슬라이더 UI·CLI·음성 타임라인·12초 미리보기·메타휴먼/LivePortrait 변환)
+- 게이트: 기본값 SSIM 1.0, 재현 1.0, 눈 감김 홍채 0. mp4 기준 눈·입 밖 MAD 1.59(기준 1.0 미달)
+- 미확인: UI 브라우저 조작, 실제 엔진 투입. 보고서 docs/reviews/anchor_tuning_252_report.md

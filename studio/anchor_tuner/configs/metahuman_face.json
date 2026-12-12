@@ -1,0 +1,131 @@
+{
+  "schema": "metahuman_face_v1",
+  "source_config": "anchor_tuning_v1_base185",
+  "tool": "metahuman",
+  "params": [
+    {
+      "slider": "eye_size",
+      "target": "eye_size",
+      "mode": "direct",
+      "value": 1.0,
+      "slider_value": 1.0,
+      "unit": "scale",
+      "note": "눈 세로 높이 배율"
+    },
+    {
+      "slider": "eye_spacing_px",
+      "target": "eye_separation",
+      "mode": "direct",
+      "value": 0,
+      "slider_value": 0,
+      "unit": "px",
+      "note": "사진 픽셀 기준. 메타휴먼 단위(cm/정규화)로의 환산은 확인 필요"
+    },
+    {
+      "slider": "nose_height_px",
+      "target": "nose_length",
+      "mode": "approx",
+      "value": 0,
+      "slider_value": 0,
+      "unit": "px",
+      "note": "2D 사진의 '높이'는 콧대 길이(코밑점 세로)로 근사"
+    },
+    {
+      "slider": "mouth_size",
+      "target": "mouth_width",
+      "mode": "direct",
+      "value": 1.0,
+      "slider_value": 1.0,
+      "unit": "scale",
+      "note": "입 폭 배율만 전달(입 높이는 메타휴먼 별도 항목, 이 스크립트는 미전달)"
+    },
+    {
+      "slider": "face_width",
+      "target": "jaw_width",
+      "mode": "approx",
+      "value": 1.0,
+      "slider_value": 1.0,
+      "unit": "scale",
+      "note": "광대~턱 가로 배율을 두 항목에 같은 값으로 전달"
+    },
+    {
+      "slider": "face_width",
+      "target": "cheek_width",
+      "mode": "approx",
+      "value": 1.0,
+      "slider_value": 1.0,
+      "unit": "scale",
+      "note": "광대~턱 가로 배율을 두 항목에 같은 값으로 전달"
+    },
+    {
+      "slider": "skin_tone",
+      "target": "skin_tone_warmth",
+      "mode": "direct",
+      "value": 0.0,
+      "slider_value": 0,
+      "unit": "norm(-1~1)",
+      "note": "정수 -2~2 를 /2 로 정규화"
+    },
+    {
+      "slider": "hair_style",
+      "target": "groom_style",
+      "mode": "direct",
+      "value": "bob",
+      "slider_value": "bob",
+      "unit": "name",
+      "note": "그룸 이름만 전달(에셋 매칭은 언리얼 쪽)"
+    },
+    {
+      "slider": "outfit_color_hue",
+      "target": "material_basecolor_hue",
+      "mode": "direct",
+      "value": 0,
+      "slider_value": 0,
+      "unit": "deg",
+      "note": "네이비 기준 색상 회전 각도"
+    }
+  ],
+  "unsupported": [
+    {
+      "slider": "blink_interval_s",
+      "mode": "unsupported",
+      "reason": "움직임은 이 스크립트 담당이 아님(애니메이션은 LivePortrait 변환 또는 언리얼 라이브링크 쪽)"
+    },
+    {
+      "slider": "eyelid_speed",
+      "mode": "unsupported",
+      "reason": "움직임은 이 스크립트 담당이 아님(애니메이션은 LivePortrait 변환 또는 언리얼 라이브링크 쪽)"
+    },
+    {
+      "slider": "pupil_motion",
+      "mode": "unsupported",
+      "reason": "움직임은 이 스크립트 담당이 아님(애니메이션은 LivePortrait 변환 또는 언리얼 라이브링크 쪽)"
+    },
+    {
+      "slider": "gaze_target",
+      "mode": "unsupported",
+      "reason": "움직임은 이 스크립트 담당이 아님(애니메이션은 LivePortrait 변환 또는 언리얼 라이브링크 쪽)"
+    },
+    {
+      "slider": "nod_strength",
+      "mode": "unsupported",
+      "reason": "움직임은 이 스크립트 담당이 아님(애니메이션은 LivePortrait 변환 또는 언리얼 라이브링크 쪽)"
+    },
+    {
+      "slider": "tilt_strength",
+      "mode": "unsupported",
+      "reason": "움직임은 이 스크립트 담당이 아님(애니메이션은 LivePortrait 변환 또는 언리얼 라이브링크 쪽)"
+    },
+    {
+      "slider": "gesture",
+      "mode": "unsupported",
+      "reason": "움직임은 이 스크립트 담당이 아님(애니메이션은 LivePortrait 변환 또는 언리얼 라이브링크 쪽)"
+    },
+    {
+      "slider": "mouth_height",
+      "mode": "unsupported",
+      "reason": "mouth_size 한 값을 폭에만 매핑, 높이 별도 매핑 없음"
+    }
+  ],
+  "warnings": []
+}
