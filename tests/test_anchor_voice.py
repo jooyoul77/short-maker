@@ -71,3 +71,54 @@ def test_jobs_shape(env):
 
 def test_selftest():
     assert av.selftest()
+
+
+# ---- #213: studio/.env 롤백
+def _ready(root):
+    (root / "tts_venv/Scripts").mkdir(parents=True)
+    (root / av.PY_REL).write_bytes(b"")
+    (root / av.MODEL_REL).mkdir(parents=True)
+
+
+def _dotenv(root, text):
+    (root / "studio").mkdir(exist_ok=True)
+    (root / "studio/.env").write_text(text, encoding="utf-8")
+
+
+def test_dotenv_rollback_off(env):
+    root, put, _ = env
+    put()
+    _ready(root)
+    assert av.available(root) is True
+    _dotenv(root, "ANCHOR_V2_TTS=0\n")
+    assert av.available(root) is False
+    calls = []
+    r = av.batch([{"text": "a", "out": "o.wav"}], fallback=lambda it: calls.append(it) or "x",
+                 log=lambda m: None, root=root)
+    assert len(calls) == 1 and r["engine"] == "fallback"
+
+
+def test_os_env_wins_over_dotenv(env, monkeypatch):
+    root, put, _ = env
+    put()
+    _ready(root)
+    _dotenv(root, "ANCHOR_V2_TTS=0\n")
+    monkeypatch.setenv("ANCHOR_V2_TTS", "1")
+    assert av.available(root) is True
+
+
+def test_dotenv_other_keys_no_effect(env):
+    root, put, _ = env
+    put()
+    _ready(root)
+    _dotenv(root, "YOUTUBE_API_KEY=xxx\n")
+    assert av.available(root) is True
+
+
+def test_dotenv_garbage_and_missing_dir(env):
+    root, put, _ = env
+    put()
+    assert av.dotenv_value("ANCHOR_V2_TTS", root) == ""      # studio/ 폴더 없음
+    for junk in ("\x00\x01==", "###", "=\n==\n"):
+        _dotenv(root, junk)
+        assert av.rollback_off(root) is False

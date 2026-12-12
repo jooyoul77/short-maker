@@ -2,7 +2,7 @@
 
 LLM·네트워크 없음. 합성은 `batch()` 를 부를 때만(= tts_venv 의 clone 워커 실행).
   python -m studio.tools.anchor_voice --selftest
-롤백 스위치: 환경변수 ANCHOR_V2_TTS=0 이면 항상 폴백(소희 CustomVoice)을 쓴다.
+롤백 스위치: ANCHOR_V2_TTS=0 (OS 환경변수 또는 studio/.env) 이면 항상 폴백(소희 CustomVoice)을 쓴다.
 """
 from __future__ import annotations
 
@@ -51,8 +51,33 @@ def locked(root: Path | None = None) -> dict | None:
             "sampling": dict(a.get("sampling") or {})}
 
 
+ENV_FILES = ("studio/.env", ".env")
+
+
+def dotenv_value(name: str, root: Path | None = None) -> str:
+    """studio/.env 값(읽기 전용). os.environ 은 건드리지 않는다. 없거나 못 읽으면 ""."""
+    try:
+        from studio.env import parse
+        base = Path(root or ROOT)
+        for rel in ENV_FILES:
+            p = base / rel
+            if p.is_file():
+                return str(parse(p.read_text(encoding="utf-8-sig", errors="replace")).get(name, "")).strip()
+    except Exception:  # noqa: BLE001  운영을 막지 않는다
+        return ""
+    return ""
+
+
+def rollback_off(root: Path | None = None) -> bool:
+    """ANCHOR_V2_TTS=0 이면 True. OS 환경변수 우선, 없으면 studio/.env(작업 지시서 #213)."""
+    v = os.environ.get("ANCHOR_V2_TTS", "").strip()
+    if not v:
+        v = dotenv_value("ANCHOR_V2_TTS", root)
+    return v == "0"
+
+
 def available(root: Path | None = None) -> bool:
-    if os.environ.get("ANCHOR_V2_TTS", "").strip() == "0":
+    if rollback_off(root):
         return False
     root = Path(root or ROOT)
     return bool(locked(root)) and (root / PY_REL).exists() and (root / MODEL_REL).is_dir()
@@ -74,7 +99,7 @@ def build_jobs(items: list[dict], lk: dict) -> dict:
 def batch(items: list[dict], *, engine: str = "qwen", fallback=None, log=print, root: Path | None = None) -> dict:
     root = Path(root or ROOT)
     if not available(root):
-        why = "ANCHOR_V2_TTS=0" if os.environ.get("ANCHOR_V2_TTS", "").strip() == "0" else "anchor_v2 잠금·환경 없음"
+        why = "ANCHOR_V2_TTS=0 (환경변수 또는 studio/.env)" if rollback_off(root) else "anchor_v2 잠금·환경 없음"
         log(f"anchor_v2 미사용 ({why}) → 폴백")
         return _fallback(fallback, items, {"reason": why}, log)
     lk = locked(root)
@@ -152,6 +177,13 @@ def selftest() -> bool:
                 r2 = batch([{"text": "a", "out": "o.wav"}], log=lambda m: None, root=root)
                 res["폴백 없으면 실패 그대로"] = r2.get("ok") is False and r2["engine"] == "none"
                 os.environ.pop("ANCHOR_V2_TTS")
+                (root / "studio").mkdir()
+                (root / "studio/.env").write_text("ANCHOR_V2_TTS=0\n", encoding="utf-8")
+                res["studio/.env 0→False"] = available(root) is False
+                os.environ["ANCHOR_V2_TTS"] = "1"
+                res["OS=1 + .env 0→True(OS 우선)"] = available(root) is True
+                os.environ.pop("ANCHOR_V2_TTS")
+                (root / "studio/.env").unlink()
                 j = build_jobs([{"text": "a", "out": "o.wav"}], lk)
                 res["jobs 키"] = (set(j) == {"language", "ref_audio", "ref_text", "x_vector_only_mode", "sampling", "items"}
                                  and j["items"][0] == {"text": "a", "out": "o.wav", "seed": 202}
