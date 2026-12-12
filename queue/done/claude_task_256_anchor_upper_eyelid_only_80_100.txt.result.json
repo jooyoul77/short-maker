@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 722,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261213-044937_claude_task_256_anchor_upper_eyelid_only_80_100_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-13 05:01:40"
+}
