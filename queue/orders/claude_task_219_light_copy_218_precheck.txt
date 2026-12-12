@@ -1,0 +1,22 @@
+[219] 성공한 렌더의 발음 선검증 리포트 복사 (읽기 전용 · 코드 수정·렌더 금지 · light)
+작성: 금떵이 2026-12-12 14:12 · 리포 jooyoul77/short-maker (D:\shorts-maker)
+목적: #218 로 통과한 두 쇼츠의 STT 게이트 기록을 밖에서 확인하려고 리포트만 드라이브로 복사한다.
+
+■ 0. 하지 말 것
+ - 코드·파일 수정·삭제, git commit/push, 렌더·TTS·업로드·pytest 금지(GPU 0회).
+ - `work\issue_*\` 안의 파일을 옮기거나 지우지 않는다(읽기만).
+
+■ 1. 복사 (덮어쓰기 무해)
+ - `copy /Y work\issue_20261212_shutdown_senate\shorts\voice_precheck_report.json "G:\내 드라이브\shorts-queue\done\218_shutdown_voice_precheck_report.json"`
+ - `copy /Y work\issue_20261212_kospi_blackfriday\shorts\voice_precheck_report.json "G:\내 드라이브\shorts-queue\done\218_kospi_voice_precheck_report.json"`
+ - 두 파일이 없으면 "없음"이라고 적는다.
+
+■ 2. 결과 로그
+ `G:\내 드라이브\shorts-queue\done\claude_task_219_light_copy_218_precheck_result.log` 에 아래를 적는다.
+ - 각 리포트의 `status`·`reason`·`worst_cer`
+ - 컷별 `cut | status | cer | heard` 한 줄씩 (들린 문장 그대로, 자르지 말 것)
+ - `dir "G:\내 드라이브\shorts-queue\done\218_*"` 결과
+
+■ 3. 완료 기준
+ - `218_*_voice_precheck_report.json` 두 개가 드라이브 `done\` 에 있고 결과 로그에 컷별 표가 있다.
+ - 저장소 변경 없음.
