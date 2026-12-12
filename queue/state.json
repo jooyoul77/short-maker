@@ -1645,12 +1645,18 @@
     "qk_b3e15f366ea1e20c": {
       "name": "claude_task_239_claude_md_diet.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-12 18:17:57",
+        "expires_at": "2026-12-12 18:27:57",
+        "renewed_at": "2026-12-12 18:17:57"
+      },
       "created_at": "2026-12-12 18:17:55",
-      "updated_at": "2026-12-12 18:17:55",
+      "updated_at": "2026-12-12 18:17:57",
       "pending_since": "2026-12-12 18:17:55",
       "next_retry_at": null,
       "last_error": null,
