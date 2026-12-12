@@ -1858,12 +1858,18 @@
     "qk_ee0069e66b178252": {
       "name": "claude_task_247_steamiron_blog_1930_retry.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-12 19:50:31",
+        "expires_at": "2026-12-12 20:00:31",
+        "renewed_at": "2026-12-12 19:50:31"
+      },
       "created_at": "2026-12-12 19:50:28",
-      "updated_at": "2026-12-12 19:50:28",
+      "updated_at": "2026-12-12 19:50:31",
       "pending_since": "2026-12-12 19:50:28",
       "next_retry_at": null,
       "last_error": null,
