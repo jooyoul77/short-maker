@@ -111,7 +111,24 @@ def validate(cfg: dict) -> dict:
     _rel(cfg["timeline"]["audio"], "timeline.audio")
     if "mouth" in cfg:          # #253: 선택 키(없는 #252 설정도 그대로 읽힘)
         validate_mouth(cfg["mouth"])
+    validate_stage2(cfg)
     return cfg
+
+
+def validate_stage2(cfg: dict) -> None:
+    """#254 선택 키: timeline.blinks[{t,reason}], timeline.gaze_windows[{start,end,target,reason}], motion.gaze{front|graph|script:{dx,dy,rot,iris}}."""
+    tl, m = cfg["timeline"], cfg["motion"]
+    for b in tl.get("blinks", []):
+        _num(b.get("t"), 0.0, 12.0, "timeline.blinks.t")
+    for w in tl.get("gaze_windows", []):
+        _num(w.get("start"), 0.0, 12.0, "timeline.gaze_windows.start"); _num(w.get("end"), 0.0, 12.0, "timeline.gaze_windows.end")
+        if w["end"] <= w["start"] or w.get("target") not in GAZE_TARGETS:
+            raise ConfigError("timeline.gaze_windows: end>start, target=front|graph|script")
+    for k, v in (m.get("gaze") or {}).items():
+        if k not in GAZE_TARGETS or not set(v) <= {"dx", "dy", "rot", "iris"}:
+            raise ConfigError("motion.gaze: {front|graph|script: {dx,dy,rot,iris}}")
+        for a, b in v.items():
+            _num(b, -20.0, 20.0, f"motion.gaze.{k}.{a}")
 
 
 MOUTH_DEFAULT = {"engine": "musetalk", "version": "v15", "bbox_shift": 0, "extra_margin": 10,
@@ -159,7 +176,7 @@ def compute_warnings(cfg: dict) -> list[str]:
     if len(hit) >= 3: w.append(f"늙어 보임(강한 경고): {', '.join(hit)}")
     elif len(hit) >= 2: w.append(f"늙어 보일 수 있음(주의): {', '.join(hit)}")
     if m["pupil_motion"]: w.append("눈동자 움직임은 무섭게 보일 수 있음(#중단 기준)")
-    if m["blink_interval_s"] is None: w.append("깜빡임 없음: 정지 사진처럼 보일 수 있음")
+    if m["blink_interval_s"] is None and not cfg["timeline"].get("blinks"): w.append("깜빡임 없음: 정지 사진처럼 보일 수 있음")
     return w
 
 

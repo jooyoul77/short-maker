@@ -70,8 +70,34 @@ def blink_start(cfg, audio=None):
         return EC.pick_blink_start([])      # 5.0초
 
 
+def blink_starts(cfg, audio=None):
+    """timeline.blinks 가 있으면 그 t 목록, 없으면 pick_blink_starts(쉼 기반 2~3개). mouth.blink_curve=false 면 []."""
+    from . import eyelid_curve as EC, voice_timeline
+    mc = cfg.get("mouth") or schema.MOUTH_DEFAULT
+    if not mc.get("blink_curve", True):
+        return []
+    if cfg["timeline"].get("blinks"):
+        return [float(b["t"]) for b in cfg["timeline"]["blinks"]]
+    try:
+        an = voice_timeline.analyze(audio or cfg["timeline"]["audio"])
+        return EC.pick_blink_starts([tuple(x) for x in an["silences"]])
+    except Exception:
+        return EC.pick_blink_starts([])
+
+
+def blink_frames(avals, starts):
+    """깜빡임별 프레임: open=시작-1, half=a 가 처음 0.5 이상, closed=구간 내 argmax."""
+    out = []
+    for t0 in starts:
+        i0 = int(round(t0 * FPS)); seg = avals[i0:i0 + 18]
+        k = i0 + int(np.argmax(seg)); half = next((i for i in range(i0, k + 1) if avals[i] >= 0.5), k)
+        out.append({"start_s": t0, "open": max(i0 - 1, 0), "half": half, "closed": k})
+    return out
+
+
 def build_driving(cfg, out_mp4, audio=None, log=print) -> dict:
-    """face.apply_face + motion.state(고개·시선) + 곡선 눈꺼풀 → 11.05초 무음 1080x1920 25fps crf16."""
+    """face.apply_face + 다중 곡선 눈꺼풀 + (#254) 시선=얼굴 마스크 워프·홍채 이동 → 11.05초 무음 1080x1920 25fps crf16.
+    timeline.gaze_windows 가 없으면 #253 경로(전체 프레임 워프)를 그대로 쓴다."""
     import cv2
     from . import eyelid_curve as EC, face as F, landmarks as L, motion as M, render
     out_mp4 = Path(out_mp4); out_mp4.parent.mkdir(parents=True, exist_ok=True)
@@ -79,31 +105,49 @@ def build_driving(cfg, out_mp4, audio=None, log=print) -> dict:
     img, P2, _ = F.apply_face(cfg["face"])
     ev = M.shift_events(cfg["timeline"]["auto"], cfg["timeline"]["manual_offsets"])
     center = (float(P2[168][0]), float(P2[168][1]))
-    t0 = blink_start(cfg, audio)
+    starts = blink_starts(cfg, audio)
+    windows = cfg["timeline"].get("gaze_windows")
+    stage2 = bool(windows)
+    if stage2:
+        eyes = [M.Eye(img, P2, L.EYE_L), M.Eye(img, P2, L.EYE_R)]
+        mask = M.head_mask(P2); outside = ~(mask > 0)
     n = int(round(CLIP * FPS))
     cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{L.W}x{L.H}", "-r", str(FPS), "-i", "-",
            "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p", "-r", str(FPS), "-an", str(out_mp4)]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
-    cache, avals = {}, []
+    cache, avals, out_diff, poses = {}, [], 0, []
     for i in range(n):
         t = i / FPS
-        a = EC.blink_a(t, t0) if t0 is not None else 0.0
-        a = round(a, 4); avals.append(a)
-        if a not in cache:
-            cache[a] = EC.frame_for(img, P2, a)
-        fr = cache[a]
-        s = motion_state(cfg, ev, t)
-        if abs(s["dx"]) + abs(s["dy"]) + abs(s["rot"]) > 1e-4:
-            Mx = cv2.getRotationMatrix2D(center, s["rot"], 1.0); Mx[0, 2] += s["dx"]; Mx[1, 2] += s["dy"]
-            fr = cv2.warpAffine(fr, Mx, (L.W, L.H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+        a = round(EC.multi_a(t, starts), 4); avals.append(a)
+        if stage2:
+            ps = M.pose2(t, cfg["motion"], ev, windows); io = round(ps["iris"], 1); poses.append([round(ps[k], 3) for k in ("dx", "dy", "rot", "iris")])
+            if (a, io) not in cache:
+                f = img.copy()
+                if abs(io) >= 0.05:
+                    for e in eyes:
+                        M.iris_shift(e, f, img, io)
+                cache[(a, io)] = EC.frame_for(f, P2, a)
+            fr = cache[(a, io)]
+            fr = M.warp_head(fr, fr, center, ps["rot"], ps["dx"], ps["dy"], mask)
+            out_diff = max(out_diff, int(np.abs(fr.astype(np.int16) - img.astype(np.int16)).max(axis=2)[outside].max()))
+        else:
+            if a not in cache:
+                cache[a] = EC.frame_for(img, P2, a)
+            fr = cache[a]
+            s = motion_state(cfg, ev, t)
+            if abs(s["dx"]) + abs(s["dy"]) + abs(s["rot"]) > 1e-4:
+                Mx = cv2.getRotationMatrix2D(center, s["rot"], 1.0); Mx[0, 2] += s["dx"]; Mx[1, 2] += s["dy"]
+                fr = cv2.warpAffine(fr, Mx, (L.W, L.H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
         p.stdin.write(np.ascontiguousarray(fr).tobytes())
     p.stdin.close()
     if p.wait():
         raise RuntimeError("드라이빙 영상 ffmpeg 실패")
-    k = int(np.argmax(avals)); half = next((i for i, a in enumerate(avals) if i < k and a >= 0.5), 0)
-    info = {"driving": str(out_mp4), "frames": n, "blink_start_s": t0, "blink_a": avals,
-            "eye_frames": {"open": 0, "half": half, "closed": k}, "gesture": "unsupported(손 에셋 없음)"}
-    log(f"드라이빙 완료 {out_mp4.name} 프레임 {n} 깜빡임 시작 {t0}")
+    bf = blink_frames(avals, starts)
+    info = {"driving": str(out_mp4), "frames": n, "blink_start_s": starts[0] if starts else None, "blink_starts": starts, "blink_a": avals,
+            "blink_frames": bf, "eye_frames": {k: bf[0][k] for k in ("open", "half", "closed")} if bf else {"open": 0, "half": 0, "closed": 0},
+            "outside_mask_max_diff": out_diff if stage2 else None, "poses_dx_dy_rot_iris": poses if stage2 else None,
+            "gesture": "unsupported(손 에셋 없음)"}
+    log(f"드라이빙 완료 {out_mp4.name} 프레임 {n} 깜빡임 {starts} 마스크 밖 최대차 {info['outside_mask_max_diff']}")
     return info
 
 
@@ -212,6 +256,12 @@ def main(argv=None):
         assemble(drv, audio, nolip, mc["hold_s"]); res["fallback"] = str(nolip)
         log = Path(res.get("log_path", "")); res["error_tail"] = (log.read_text(encoding="utf-8", errors="replace")[-300:] if log.is_file() else res.get("error", ""))
     res["eye_frames"] = info["eye_frames"]; res["blink_start_s"] = info["blink_start_s"]; res.pop("cmd", None)
+    for k in ("blink_starts", "blink_frames", "outside_mask_max_diff", "driving", "poses_dx_dy_rot_iris"):
+        res[k] = info[k]
+    if cfg["timeline"].get("gaze_windows"):
+        tl = cfg["timeline"]
+        (out.parent / "timeline_stage2.json").write_text(json.dumps({"blinks": tl.get("blinks"), "gaze_windows": tl["gaze_windows"], "auto": tl["auto"],
+                                                                      "warnings": tl.get("stage2_warnings", [])}, ensure_ascii=False, indent=1), encoding="utf-8")
     (wd / "result.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(res, ensure_ascii=False, indent=1))
     return 0 if res.get("out_path") else 1

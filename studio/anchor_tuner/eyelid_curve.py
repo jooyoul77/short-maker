@@ -153,3 +153,66 @@ def frame_for(img, P, a):
     if a <= 0:
         return img
     return fix_b(fix_a(blink(img, P, a), P, a), P, a)
+
+
+# ---- #254: 다중 깜빡임 + 쉼 기반 간격 배치 (blink_a·pick_blink_start 는 #253 역호환으로 그대로) ----
+BLINK_LEN = 0.64   # 0.20 닫힘 + 0.16 유지 + 0.28 열림
+
+
+def multi_a(t, starts, close_d=0.20, hold_d=0.16, open_d=0.28):
+    """여러 깜빡임의 눈감김 a — 겹치면 더 감긴 쪽 우선."""
+    return max((blink_a(t, t0, close_d, hold_d, open_d) for t0 in starts), default=0.0)
+
+
+def pick_blink_plan(silences, dur=11.05, lo=0.9, hi=10.3, gap=(3.0, 5.0), default_iv=4.0,
+                    avoid=(), sentence_starts=(), blink_len=BLINK_LEN, max_n=3):
+    """[(t, reason)] — ① lo~hi 안에 완전히 들어오는 쉼의 가운데 후보 ② 직전과 gap[0] 이상 떨어진 것만 탐욕 선택
+    ③ 간격이 gap[1] 을 넘으면 직전+default_iv 에 보충(쉼이 아니어도 됨, 문장 첫 0.1초·avoid 구간 회피, 가장 가까운 빈 곳)
+    ④ 마지막 깜빡임은 hi 전에 끝난다. avoid=[(a,b)] 는 깜빡임이 겹치면 안 되는 구간(시선 이동 중간 프레임 보호)."""
+    gmin, gmax = gap
+    top = hi - blink_len
+
+    def bad(t):
+        if t < lo - 1e-9 or t > top + 1e-9:
+            return True
+        if any(t < b and t + blink_len > a for a, b in avoid):
+            return True
+        return any(abs(t - s0) < 0.1 for s0 in sentence_starts)
+
+    def supp(last, target):
+        best, t = None, last + gmin
+        while t <= min(last + gmax, top) + 1e-9:
+            if not bad(t) and (best is None or abs(t - target) < abs(best - target)):
+                best = t
+            t += 0.05
+        return best
+
+    picked = []
+    cands = [(round((s + e) / 2, 3), f"쉼 {s:.2f}~{e:.2f}초 가운데") for s, e in sorted(silences or []) if s >= lo and e <= hi]
+    cands = [c for c in cands if not bad(c[0])]
+
+    def fill(until):
+        while picked and len(picked) < max_n and until - picked[-1][0] > gmax:
+            t = supp(picked[-1][0], picked[-1][0] + default_iv)
+            if t is None:
+                return
+            picked.append((round(t, 3), "주기 보충(직전+%.1f초, 쉼 아님)" % default_iv))
+
+    for t, why in cands:
+        if len(picked) >= max_n:
+            break
+        fill(t)
+        if len(picked) >= max_n:
+            break
+        if not picked or t - picked[-1][0] >= gmin - 1e-9:
+            picked.append((t, why))
+    if not picked and not bad(default_iv):
+        picked.append((float(default_iv), "쉼 없음 → 기본 위치"))
+    fill(dur)
+    return picked
+
+
+def pick_blink_starts(silences, dur=11.05, lo=0.9, hi=10.3, gap=(3.0, 5.0), default_iv=4.0):
+    """깜빡임 시작 시각 list[float] (2~3개). 이유는 pick_blink_plan 참고."""
+    ss = [e for _, e in (silences or [])]
+    return [t for t, _ in pick_blink_plan(silences, dur, lo, hi, gap, default_iv, sentence_starts=ss)]

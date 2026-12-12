@@ -348,3 +348,6 @@
 - #253 앵커 스튜디오 1단계: MuseTalk 1.5 입 어댑터(mouth_musetalk.py)·곡선 눈꺼풀 이식(eyelid_curve.py)·LICENSES.md·12초 미리보기, 게이트 수치는 docs/reviews/anchor_studio_stage1_253_report.md
 - #253 GPU: ComfyUI 가 켜진 채로 MuseTalk 실행, 피크 11,362MiB 는 전체 사용량(단독 아님)
 - #253 schema 에 mouth 선택 키 추가(역호환), 설정 anchor_studio_stage1_v1.json
+- 2026-12-12 #254 앵커 눈·시선 2·3단계: 다중 깜빡임(쉼 기반 3~5초)·시선 고개 마스크 워프·음성 타임라인 자동 배치·12초 미리보기, 게이트 4항목 미달(SSIM·p2p·홍채·입 t=4.0)
+  - 설정 anchor_tuning_stage2_v1(새 이름), 리포트 docs/reviews/anchor_studio_stage2_254_report.md
+  - 홍채 상대 이동 1.0~2.5px 미달(그래프 -1.0, 원고 +0.1~0.5) — 원인 미규명, 추천: 조정 후 재테스트

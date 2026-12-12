@@ -155,3 +155,89 @@ class FrameRenderer:
             M[0, 2] += s["dx"]; M[1, 2] += s["dy"]
             img = cv2.warpAffine(img, M, (L.W, L.H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
         return img, s
+
+
+# ---- #254: 시선 = 고개(얼굴 마스크 워프) + 홍채 미세 이동. 배경은 움직이지 않는다 ----
+GAZE_AMP = {"front": {"dx": 0.0, "dy": 0.0, "rot": 0.0, "iris": 0.0},
+            "graph": {"dx": -5.0, "dy": -3.0, "rot": -0.50, "iris": -2.0},
+            "script": {"dx": 4.0, "dy": 3.0, "rot": 0.40, "iris": 1.5}}
+RAMP2 = 0.45
+CLIP_S = 11.05
+
+
+def gaze_amp(motion=None):
+    """GAZE_AMP 기본값 + motion.gaze 덮어쓰기(선택 키)."""
+    amp = {k: dict(v) for k, v in GAZE_AMP.items()}
+    for k, v in ((motion or {}).get("gaze") or {}).items():
+        if k in amp:
+            amp[k].update({a: float(b) for a, b in v.items() if a in amp[k]})
+    return amp
+
+
+def gaze_pose(t, windows, amp=None, ramp=RAMP2):
+    """gaze_windows=[{start,end,target}] → {dx,dy,rot,iris}. start 부터 ramp 초 스무스스텝 in, end 부터 ramp 초 out(front 복귀)."""
+    amp = amp or GAZE_AMP
+    out = {"dx": 0.0, "dy": 0.0, "rot": 0.0, "iris": 0.0}
+    for w in windows or []:
+        a = amp.get(w["target"])
+        if not a:
+            continue
+        k = smooth((t - w["start"]) / ramp) * (1.0 - smooth((t - w["end"]) / ramp))
+        if k > 0:
+            for key in out:
+                out[key] += a[key] * k
+    return out
+
+
+def pose2(t, motion, events, windows):
+    """#254 시각 t 의 고개·홍채 상태. 끄덕임·느린 기울기는 기존 state(), 시선은 gaze_pose(옛 gaze 이벤트는 쓰지 않는다)."""
+    m = dict(motion); m["blink_interval_s"] = None; m["pupil_motion"] = False
+    s = state(min(t, CLIP_S), m, [e for e in events if e["kind"] == "nod"])
+    g = gaze_pose(min(t, CLIP_S), windows, gaze_amp(motion))
+    return {"dx": s["dx"] + g["dx"], "dy": s["dy"] + g["dy"], "rot": s["rot"] + g["rot"], "iris": g["iris"]}
+
+
+_MASK: dict = {}
+
+
+def head_mask(P, dilate=26, feather=24):
+    """OVAL+눈썹 볼록 다각형 → dilate px 팽창 → 가우시안 페더(feather px). 1회 계산 캐시. 밖은 정확히 0."""
+    key = (round(float(P[168][0]), 1), round(float(P[168][1]), 1), dilate, feather)
+    if key not in _MASK:
+        hull = cv2.convexHull(P[L.OVAL + L.BROW_L + L.BROW_R].astype(np.float32)).astype(np.int32)
+        m = np.zeros((L.H, L.W), np.uint8); cv2.fillConvexPoly(m, hull, 255)
+        m = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * dilate + 1, 2 * dilate + 1)))
+        f = cv2.GaussianBlur(m.astype(np.float32) / 255.0, (0, 0), feather / 2.0)
+        f[f < 1e-3] = 0.0
+        _MASK[key] = f
+    return _MASK[key]
+
+
+def warp_head(img, base, center, rot, dx, dy, mask):
+    """img 를 (center 기준 rot도 회전 + dx,dy 이동)한 레이어(BORDER_REPLICATE)를 mask 페더로 base 위에 합성.
+    mask==0 인 픽셀은 base 와 완전히 동일(정수 연산 보존)."""
+    if abs(rot) + abs(dx) + abs(dy) < 1e-4:
+        return base
+    A = cv2.getRotationMatrix2D(center, rot, 1.0); A[0, 2] += dx; A[1, 2] += dy
+    warped = cv2.warpAffine(img, A, (L.W, L.H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    ys, xs = np.nonzero(mask.any(axis=1))[0], np.nonzero(mask.any(axis=0))[0]
+    y0, y1, x0, x1 = ys[0], ys[-1] + 1, xs[0], xs[-1] + 1
+    m = mask[y0:y1, x0:x1, None]
+    b = base[y0:y1, x0:x1].astype(np.float32)
+    out = base.copy()
+    out[y0:y1, x0:x1] = np.clip(np.rint(b + (warped[y0:y1, x0:x1].astype(np.float32) - b) * m), 0, 255).astype(np.uint8)
+    return out
+
+
+def iris_shift(eye, img, base, dx):
+    """홍채(+주변 공막)를 가로 dx px 통째로 이동(평평한 가중치 → 홍채 가장자리가 실제로 dx 만큼 움직임). 눈 윤곽 안쪽에서만."""
+    r = eye.irs * 1.4
+    x0, x1, y0, y1 = int(eye.iris[0] - r) - 2, int(eye.iris[0] + r) + 3, int(eye.iris[1] - r) - 2, int(eye.iris[1] + r) + 3
+    roi = base[y0:y1, x0:x1]
+    sh = cv2.warpAffine(roi, np.float32([[1, 0, dx], [0, 1, 0]]), (x1 - x0, y1 - y0), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    Y, X = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+    d = np.sqrt(((X - eye.iris[0]) / r) ** 2 + ((Y - eye.iris[1]) / r) ** 2)
+    w = 1 - np.clip((d - 0.7) / 0.3, 0, 1) ** 2 * (3 - 2 * np.clip((d - 0.7) / 0.3, 0, 1))
+    xi = np.clip((X - eye.x0).astype(int), 0, len(eye.top) - 1)
+    w = (w * np.clip((Y - eye.top[xi]) / 2.0, 0, 1) * np.clip((eye.bot[xi] - Y) / 2.0, 0, 1))[..., None]
+    img[y0:y1, x0:x1] = np.clip(img[y0:y1, x0:x1] * (1 - w) + sh * w + 0.5, 0, 255).astype(np.uint8)

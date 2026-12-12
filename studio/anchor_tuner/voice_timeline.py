@@ -113,3 +113,101 @@ def build_timeline(an: dict, motion: dict, graph_sentence: int = 2) -> list[dict
 def auto_timeline(cfg: dict, graph_sentence: int = 2) -> tuple[list[dict], dict]:
     an = analyze(cfg["timeline"]["audio"], cfg["timeline"]["duration_s"])
     return build_timeline(an, cfg["motion"], graph_sentence), an
+
+
+# ---- #254: 지시서 §4 자동 배치(문장 단위) → timeline.auto + blinks + gaze_windows ----
+RAMP = 0.45   # motion.RAMP2 와 같은 값(motion 은 cv2 를 불러서 여기선 복제)
+
+
+def _gap(a0, a1, b0, b1):
+    return max(b0 - a1, a0 - b1)
+
+
+def build_stage2(an: dict, motion: dict, graph_sentence: int = 2) -> dict:
+    """순수 함수(테스트용). 반환 {auto, blinks, gaze_windows, warnings}."""
+    from . import eyelid_curve as EC
+    dur = an["duration"]; speech = speech_segments(an["silences"], dur); warns: list[str] = []
+    if not speech:
+        return {"auto": [], "blinks": [], "gaze_windows": [], "warnings": ["음성 문장 없음"]}
+    gi = min(max(graph_sentence, 1), len(speech)) - 1
+    if graph_sentence - 1 != gi:
+        warns.append(f"문장이 {len(speech)}개뿐이라 그래프 문장을 {gi + 1}번째로 보정")
+    ev, win = [], []
+    for i, (s, e) in enumerate(speech):
+        nxt = speech[i + 1][0] if i + 1 < len(speech) else dur
+        if i == gi:
+            end = e - (0.30 if (nxt - e) + 0.25 < RAMP else 0.25)   # 반환 램프가 쉼보다 길면 0.30초 전부터 복귀
+            if end - (s + 0.15) > 0.3:
+                win.append({"start": round(s + 0.15, 3), "end": round(end, 3), "target": "graph",
+                            "reason": f"그래프 설명 문장 {s:.2f}~{e:.2f}초: 시작+0.15 ~ 끝-{e - end:.2f}"})
+                ev.append({"t": round(s + 0.15, 3), "kind": "gaze", "value": "graph", "reason": "그래프 설명 문장"})
+                ev.append({"t": round(end, 3), "kind": "gaze", "value": "front", "reason": "그래프 시선 해제(쉼 안에서 복귀)"})
+            else:
+                warns.append("그래프 문장이 너무 짧아 그래프 시선 생략")
+        else:
+            ev.append({"t": round(s, 3), "kind": "gaze", "value": "front", "reason": "문장 시작 정면"})
+    others = [(e - s, s, e) for i, (s, e) in enumerate(speech) if i != gi]
+    if others:
+        ln, s, e = max(others)
+        if ln < 1.6:
+            warns.append(f"원고 후보 문장({ln:.2f}초)이 1.6초 미만 → 원고 시선 생략")
+        else:
+            t0 = s + 0.4 * ln
+            win.append({"start": round(t0, 3), "end": round(t0 + 0.8, 3), "target": "script",
+                        "reason": f"그래프 문장 제외 가장 긴 문장 {s:.2f}~{e:.2f}초의 40% 지점부터 0.8초"})
+            ev.append({"t": round(t0, 3), "kind": "gaze", "value": "script", "reason": "원고 읽는 시선(짧게)"})
+            ev.append({"t": round(t0 + 0.8, 3), "kind": "gaze", "value": "front", "reason": "원고 시선 해제"})
+    else:
+        warns.append("원고 후보 문장 없음 → 원고 시선 생략")
+    ev.append({"t": round(speech[-1][1], 3), "kind": "gaze", "value": "front", "reason": "마지막 문장 끝 → 정면 복귀"})
+    avoid = [(w["start"] - 0.05, w["end"] + RAMP) for w in win]
+    plan = EC.pick_blink_plan(an["silences"], dur, avoid=avoid, sentence_starts=[s for s, _ in speech])
+    blinks = [{"t": round(t, 3), "reason": why} for t, why in plan]
+    for b in blinks:
+        ev.append({"t": b["t"], "kind": "blink", "value": "stage2", "reason": b["reason"]})
+    if not 2 <= len(blinks) <= 3:
+        warns.append(f"깜빡임 {len(blinks)}개(목표 2~3)")
+    # ⑤ 강조 끄덕임: RMS 100ms 상위 15% 피크, 최대 2회·2.0초 간격, 깜빡임·시선 구간과 겹치면 제외
+    if motion["nod_strength"] > 0:
+        inside = [(t, r) for t, r in zip(an["win_t"], an["win_rms"]) if any(s <= t + 0.05 <= e for s, e in speech)]
+        if inside:
+            vals = sorted(r for _, r in inside); thr = vals[int(len(vals) * 0.85)] if len(vals) > 6 else vals[-1]
+            rm = dict(zip(an["win_t"], an["win_rms"])); peaks = []
+            for t, r in inside:
+                if r >= thr and r >= rm.get(round(t - 0.1, 1), 0.0) and r >= rm.get(round(t + 0.1, 1), 0.0):
+                    peaks.append((r, t))
+            chosen = []
+            for r, t in sorted(peaks, reverse=True):
+                nt = max(t - 0.15, 0.0)
+                if t >= dur - 0.7 or len(chosen) >= 2 or any(abs(nt - c[1]) < 2.0 for c in chosen):
+                    continue
+                if any(_gap(nt, nt + 0.5, b["t"], b["t"] + EC.BLINK_LEN) < 0.4 for b in blinks):
+                    continue
+                if any(_gap(nt, nt + 0.5, w["start"] - 0.1, w["end"] + RAMP) < 0 for w in win):
+                    continue
+                chosen.append((r, nt, t))
+            for r, nt, t in sorted(chosen, key=lambda c: c[1]):
+                ev.append({"t": round(nt, 3), "kind": "nod", "value": "light", "reason": f"강세 후보 {t:.1f}초(RMS {r:.3f}, 상위15% 기준 {thr:.3f})"})
+            if not chosen:
+                warns.append("끄덕임 후보가 모두 깜빡임·시선과 겹쳐 생략")
+    order = {"gaze": 0, "blink": 1, "nod": 2}
+    ev.sort(key=lambda e: (e["t"], order.get(e["kind"], 9)))
+    return {"auto": ev, "blinks": blinks, "gaze_windows": sorted(win, key=lambda w: w["start"]), "warnings": warns}
+
+
+def make_stage2_config(base="studio/anchor_tuner/configs/anchor_studio_stage1_v1.json", name="anchor_tuning_stage2_v1", graph_sentence=2):
+    """#253 설정을 읽어 새 이름으로만 저장(schema.save_config 는 기존 이름 덮어쓰기·잠금 파일 수정 거부)."""
+    import copy
+    cfg = copy.deepcopy(schema.load_config(schema.ROOT / base))
+    an = analyze(cfg["timeline"]["audio"], cfg["timeline"]["duration_s"])
+    r = build_stage2(an, cfg["motion"], graph_sentence)
+    cfg["name"] = name; cfg["locked"] = False
+    cfg["timeline"].update(auto=r["auto"], blinks=r["blinks"], gaze_windows=r["gaze_windows"], stage2_warnings=r["warnings"])
+    cfg["motion"]["gaze"] = {k: dict(v) for k, v in __import__("studio.anchor_tuner.motion", fromlist=["GAZE_AMP"]).GAZE_AMP.items()}
+    return schema.save_config(cfg)
+
+
+if __name__ == "__main__":
+    import sys
+    if "--stage2" in sys.argv:
+        print(make_stage2_config())
