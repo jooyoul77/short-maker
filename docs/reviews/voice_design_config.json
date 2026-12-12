@@ -651,6 +651,63 @@
       "peak_dbfs": -3.3
     },
     "measured_f0_median_hz": 197.5,
-    "note": "잠금 시점 실측은 참조 음성 자체의 톤(#207 B: F0 197.5Hz·294.9음절/분·문장끝 쉼 880ms)과 같아야 한다."
+    "note": "잠금 시점 실측은 참조 음성 자체의 톤(#207 B: F0 197.5Hz·294.9음절/분·문장끝 쉼 880ms)과 같아야 한다.",
+    "emphasis_lock": {
+      "schema": "anchor_emphasis_lock_v1",
+      "decision": "B — 컷당 핵심 단어 1개 강조",
+      "selected_by": "주열님",
+      "decided_at": "2026-12-12",
+      "order": "#236",
+      "reference_file": "work/anchor_power_abc/anchor_power_B_emphasis.mp3",
+      "reference_measured": {
+        "seconds": 9.76,
+        "mean_dbfs": -20.5,
+        "peak_dbfs": -4.4,
+        "source_report": "docs/reviews/anchor_power_abc_report.md"
+      },
+      "reference_seed": 202,
+      "ref_audio_path": "studio/assets/voices/anchor_v2_seed202_pause.wav",
+      "ref_sha256_16": "ebe21090fd5b6980",
+      "per_cut_emphasis_words": 1,
+      "method": {
+        "time_ratio": 1.1,
+        "gain_db": 1.5,
+        "pitch": "불변",
+        "pitch_tol_semitones": 0.3,
+        "crossfade_ms": 10,
+        "align": "faster-whisper small 어절 시각"
+      },
+      "sentence_end": "또렷하게 내린다(끝음절 DSP 없음 — A안 값 미채택)",
+      "numbers": "음성 한글 수사 덩어리 낭독·자막 원문 숫자(ai_gateway.tts_numbers.to_spoken)",
+      "pauses_sec": {
+        "base": 0.35,
+        "sentence": 0.6,
+        "topic": 0.8
+      },
+      "cut_policy": {
+        "lock_passed": true,
+        "resynth_failed_only": true,
+        "full_rerender": false
+      },
+      "stt_gate": {
+        "jamo_cer_max": 0.18,
+        "number_omission_max": 0.0,
+        "cer_source": "studio/tools/voice_metrics.py:CUT_CER_MAX"
+      },
+      "originals_preserved": [
+        "work/anchor_power_abc/anchor_power_B_emphasis.mp3",
+        "work/anchor_power_abc/anchor_power_control.mp3",
+        "work/anchor_power_abc/anchor_power_A_endfall.mp3",
+        "work/anchor_power_abc/anchor_power_C_numbers.mp3",
+        "studio/assets/voices/anchor_v2_seed202_pause.wav"
+      ],
+      "ops": {
+        "module": "studio/tools/anchor_emphasis.py",
+        "adapter": "studio/tools/anchor_voice.py:batch(items[].emphasis_word)",
+        "render": "stats_longform/shorts_02.py:EMPHASIS",
+        "order_key": "issue_short.emphasis"
+      },
+      "locked_at": "2026-12-12 17:41"
+    }
   }
 }
