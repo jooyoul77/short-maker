@@ -1645,29 +1645,33 @@
     "qk_b3e15f366ea1e20c": {
       "name": "claude_task_239_claude_md_diet.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:12528:2026-12-11T12:04:36",
-        "pid": 12528,
-        "acquired_at": "2026-12-12 18:17:57",
-        "expires_at": "2026-12-12 18:27:57",
-        "renewed_at": "2026-12-12 18:17:57"
-      },
+      "lease": null,
       "created_at": "2026-12-12 18:17:55",
-      "updated_at": "2026-12-12 18:17:57",
+      "updated_at": "2026-12-12 18:18:25",
       "pending_since": "2026-12-12 18:17:55",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 25,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261212-181800_claude_task_239_claude_md_diet_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-12 18:18:25"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-12 18:04:14"
+    "last_success_at": "2026-12-12 18:18:25"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
