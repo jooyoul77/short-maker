@@ -893,6 +893,38 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_071a963be2718452": {
+      "name": "direct_run_218_1_econ_shutdown_1212.json",
+      "kind": "direct",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-12 13:41:53",
+      "updated_at": "2026-12-12 13:41:53",
+      "pending_since": "2026-12-12 13:41:53",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_27f52428520072b6": {
+      "name": "direct_run_218_2_econ_kospi_1212.json",
+      "kind": "direct",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-12 13:41:53",
+      "updated_at": "2026-12-12 13:41:53",
+      "pending_since": "2026-12-12 13:41:53",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
