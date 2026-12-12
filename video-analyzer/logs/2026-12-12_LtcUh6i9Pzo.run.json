@@ -1,0 +1,31 @@
+{
+  "runs": [
+    {
+      "url": "https://youtu.be/LtcUh6i9Pzo",
+      "video_id": "LtcUh6i9Pzo",
+      "at": "2026-12-12T15:58:55+09:00",
+      "subtitle_step": "a",
+      "subtitle_chars": 3629,
+      "engine": "gemini",
+      "model": "gemini-3.8-flash",
+      "seconds": {
+        "meta": 2.3,
+        "subtitle_a": 1.4,
+        "llm": 15.2,
+        "total": 18.9,
+        "excluding_download": 15.2
+      },
+      "retries": 0,
+      "failures": [],
+      "notes": [
+        "unverified_numbers: ['30일 1만원','1일 1영상','쇼츠 11컷'] (프로젝트 맥락 수치, 자막에 없음)",
+        "appendix §6·§7 hand-added to report",
+        "drive copy: G:\내 드라이브\shorts-queue\rendered\video_analyzer\ 복사 완료"
+      ],
+      "cached": false,
+      "report": "2026-12-12_LtcUh6i9Pzo.md",
+      "report_lines": 28,
+      "report_chars": 1109
+    }
+  ]
+}

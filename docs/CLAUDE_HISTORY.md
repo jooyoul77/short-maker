@@ -295,3 +295,8 @@
 - `CLOSE_BLOCK`(이슈 쇼츠 기본 ON, `close_block:false`): 마지막 큐를 한 블록으로 CTA 구간까지 유지, SRT 는 줄별 항목 유지.
 - `anchor_mood: serious|default` → `anchor_loop.loop_for`, 진지 루프 `rendered/anchor_real_desk_serious_loop_5s.mp4`(L1 진지원본 1.48 < 미소원본 2.39).
 - 기존 `frames`·`sound` 선검증 불합격은 _v3 와 동일(이번 변경 무관). `direct_run` 이 아닌 CLI 직접 렌더.
+
+## #230 video-analyzer 실전 분석 — AITOZ 「11월 깃허브 무료 도구 11개」 (2026-12-12)
+- 요약: `video-analyzer/reports/2026-12-12_LtcUh6i9Pzo.md` 판정 '불가'(쇼츠 제작과 무관한 개발자 도구 모음). 자막 경로 a(유튜브 한국어 자막, 3629자), 엔진 Gemini `gemini-3.8-flash`(폴백 없음), 총 18.9초. 도구 11개 목록(§6)·붙일 만한 3개(§7, 모두 확인 필요)는 수기 부록.
+- 근거: 커밋 이 항목과 같은 커밋(docs(video-analyzer): #230) · 주열님 요청 링크 https://youtu.be/LtcUh6i9Pzo · `video-analyzer/reports/2026-12-12_LtcUh6i9Pzo.md`.
+- 유효: 도구 코드 무변경(prompt v2 그대로), §6·§7 부록만 수기 추가. 남은 위험: 유튜브 봇 차단·자막 없음, v2가 프로젝트 맥락 수치('30일 1만원'·'1일 1영상'·'11컷')를 본문에 섞음(run 로그 notes에 기록).
