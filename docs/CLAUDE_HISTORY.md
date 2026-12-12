@@ -339,3 +339,6 @@
 - 2026-12-12 #250 앵커 눈 깜빡임: 열별 세로 리매핑으로 눈꺼풀만 내림(홍채 무이동). 3프레임 생성, 왼눈 곡률 상관 0.68로 기준 미달 → 루프 미생성·다시 뽑기 추천.
 - 산출 work/anchor_blink_250/ (eye_open·half·closed.png), 보고 docs/reviews/anchor_blink_250_report.md.
 - 선택값 LOW_K=0.5(0.3/0.65 폐기). 코드 blink.py 는 work 안, 커밋 안 함.
+- [251] 앵커 눈 깜빡임 5초 루프 렌더(LOW_K=0.5, 코너 이중선 평활, 반사 잔상 보정은 실측상 거의 무변화)
+  산출: work/anchor_blink_250/anchor_blink_loop_5s.mp4 · Drive rendered/anchor_blink_250
+  보고: docs/reviews/anchor_blink_251_report.md
