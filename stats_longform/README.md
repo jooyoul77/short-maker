@@ -125,6 +125,7 @@ Gemini TTS 는 무료 한도(모델당 하루 10회)와 요청당 길이 때문�
   ```
   [dry-run] 그래프 컷: 2번 컷 배경 · 2.9초 · 코스피 5,351.09 → 5,064.32 (-5.36%) · Manim 렌더는 실행 시
   ```
+- **예시 주문서**: `samples/issue_short_graph_cut_example.json` — `--dry-run` 으로 먼저 확인하고 그대로 한 번 돌려 볼 수 있다.
 - **단독 렌더**: `python studio/tools/graph_cut.py --data spec.json --check` (숫자만) /
   `python studio/tools/graph_cut.py --data spec.json --out output/graph_cut_243` (mp4 + 대표 프레임 + probe).
 - **Manim 파이썬**: `GRAPH_CUT_PYTHON` 환경변수 > `output/graphcut_241/.venv` > `output/graphcut/.venv` > 현재 파이썬.

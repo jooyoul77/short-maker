@@ -1,0 +1,89 @@
+[243] #243 그래프 컷(Manim) → 경제/이슈 쇼츠 파이프라인 연결 — 코드 수정 없이 검증 실행만
+작성: 금떵이 2026-12-12 · 리포 jooyoul77/short-maker · 기준 main (이 커밋) · 앞 단계 = #241·#242 그래프 컷(2.93초·1080x1920·숫자 일치 승인)
+작업 성격: **검증 실행**. 코드·테스트는 이미 이 커밋에 들어 있다(§0). 클로드는 고치지 않고 §1~§7 명령만 실행한다.
+이유: 주열님이 "그래프 컷을 실제 경제 쇼츠에 얹자"고 승인했다. 이제 주문서에 `graph_cut` 블록 하나만 쓰면 그 컷 배경에 Manim 그래프가 깔린다. 이 PC에서 실제로 도는지 확인해야 한다.
+
+■ 0. 이 커밋에 들어간 것 (읽기만 — 고치지 말 것)
+- `studio/tools/graph_cut.py`: 주문서 `graph_cut` 블록(`--data`)으로 렌더. 기본값은 #241 코스피 그대로. `--check` 숫자 게이트 유지.
+- `stats_longform/graph_cut_insert.py`(신규): 컷 구간 계산 + Manim 렌더 호출 + 프레임 공급. 실패는 전부 기존 카드로 폴백.
+- `stats_longform/shorts_02.py`·`shorts_issue_json.py`: `graph_cut` 지정 컷은 그래프를 배경으로(그 컷 카드·훅 제외, 자막·음성 분리 유지), 앵커 PIP는 그래프 구간만 숨김.
+- `studio/direct_run.py`: `payload.graph_cut` 검증(beat 범위·prev/close 필수·계산 불일치 거부).
+- `samples/issue_short_graph_cut_example.json`: 검증용 4컷 주문서(2번 컷에 그래프 컷).
+- `tests/test_graph_cut.py`·`tests/test_graph_cut_insert.py` 신규, `test_direct_run.py`·`test_issue_short_json.py`·`test_anchor_loop.py` 보강.
+
+■ 0-1. 하지 말 것
+- 코드·테스트 수정 금지(고칠 곳은 내가 판단한다). `git add -A`·커밋·push 금지. `queue/`·`output/`·`work/` 커밋 금지.
+- 기존 venv(`studio\.venv`·`.venv-align`·`tts_venv`)에 `pip install` 금지. 설치는 §2 격리 venv 뿐.
+- Remotion·유료 도구 금지. `docs/CLAUDE_HISTORY.md` 읽지 않기, 전체 저장소 grep 금지, 같은 파일 재독 금지.
+- **호출 상한 18회.** 셸 1회에 `&&`로 묶는다. 넘길 것 같으면 멈추고 보고.
+- **통과한 TTS 컷 재합성 금지**: §5는 반드시 `--reuse`로 돌린다.
+
+■ 1. 관련 테스트만 (1호출, 60~120초)
+```
+PY=studio/.venv/Scripts/python.exe; $PY -m pytest tests/test_graph_cut.py tests/test_graph_cut_insert.py tests/test_direct_run.py tests/test_issue_short_json.py tests/test_anchor_loop.py -q
+```
+기대: 실패 0. `test_anchor_loop.py::test_loop_metrics_seam` 은 **이 PC에서 원래부터 실패하는 기존 항목**이다 — 그것만 실패하면 정상으로 보고한다.
+(`$PY -m pytest` 가 없으면 `python -m pytest` 로 1회만 재시도.)
+
+■ 2. 격리 venv 확인 + 숫자 게이트 2회 (1호출)
+```
+P=output/graphcut_241/.venv/Scripts/python.exe; [ -f "$P" ] || { py -3.12 -m venv output/graphcut_241/.venv && "$P" -m pip install -q --upgrade pip && "$P" -m pip install -q "manim>=0.19,<0.23"; }; "$P" studio/tools/graph_cut.py --check && "$P" studio/tools/graph_cut.py --data samples/issue_short_graph_cut_example.json --check
+```
+기대(두 번): `figures {"prev": "5,351.09", "close": "5,064.32", "delta": "-286.77p", "pct": "-5.36%"}` / `OK 숫자 일치 · 총 2.9초 · 1080x1920 @30fps`
+`숫자 불일치 — 렌더 중단` 이면 렌더하지 말고 그 줄 그대로 보고.
+
+■ 3. 주문서 dry-run (1호출)
+```
+studio/.venv/Scripts/python.exe -m stats_longform.shorts_issue_json --order samples/issue_short_graph_cut_example.json --out-root work/issue_243_selftest --dry-run
+```
+기대: `[숫자 잠금] 통과 (검사한 핵심 숫자 18개)` / `예상 길이 약 13.7초 … 컷 4개` / `[dry-run] 그래프 컷: 2번 컷 배경 · 2.9초 · 코스피 5,351.09 → 5,064.32 (-5.36%) · Manim 렌더는 실행 시`
+
+■ 4. 실제 렌더 — 그래프 컷 삽입 (1호출, 3~7분: TTS + Manim)
+```
+studio/.venv/Scripts/python.exe -m stats_longform.shorts_issue_json --order samples/issue_short_graph_cut_example.json --out-root work/issue_243_selftest --no-vtuber
+```
+기대 로그: `음성 xx초` → `그래프 컷: 2번 컷 배경 · 2.9x초 · 코스피 5,351.09 → 5,064.32 (-5.36%)` → `@@OUTPUT {... "graph_cut": {"beat": 1, "duration": 2.9xx, ...}}`
+`그래프 컷 생략(폴백 카드)` 가 뜨면 이 단계는 실패다 — 그 줄과 마지막 20줄을 그대로 보고하고 멈춘다(코드는 고치지 않는다).
+
+■ 5. 산출물 보존 (1호출) — §6 이 같은 폴더를 덮어쓰므로 먼저 복사한다
+```
+cd work/issue_243_selftest/shorts && cp -v issue_243_graph_cut_selftest_final.mp4 graph_on.mp4 && cp -v issue_243_graph_cut_selftest.srt graph_on.srt && cp -v issue_243_graph_cut_selftest_meta.txt graph_on_meta.txt && ffprobe -v error -show_entries format=duration -show_entries stream=width,height -of default=nw=1 graph_on.mp4 && cd -
+```
+
+■ 6. 폴백 + TTS 재합성 금지 확인 (1호출, 2~3분)
+```
+GRAPH_CUT_PYTHON=/nope studio/.venv/Scripts/python.exe -m stats_longform.shorts_issue_json --order samples/issue_short_graph_cut_example.json --out-root work/issue_243_selftest --no-vtuber --reuse
+```
+기대: `그래프 컷 생략(폴백 카드): RuntimeError: Manim 파이썬을 찾지 못했습니다…` + 정상 종료(rc 0) + `TTS 엔진:` 줄 없음(= 재합성 안 함). 영상은 기존 카드로 그대로 나온다.
+
+■ 7. 프레임 확인 (1호출) — 그래프 컷이 정말 그 컷에 깔렸는지 눈으로 볼 것
+```
+cd work/issue_243_selftest/shorts && python - <<'PY'
+import json, subprocess
+subs = json.load(open("subs.json", encoding="utf-8"))
+i = next(k for k, x in enumerate(subs) if x["text"].startswith("하루 만에"))
+t0 = subs[i]["t"]; t1 = subs[-1]["t"]
+for name, ss in (("graph_on_frame_0.3s", t0 + 0.3), ("graph_on_frame_1.6s", t0 + 1.6), ("graph_off_frame_last", t1 + 0.5)):
+    out = f"{name}.png"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{ss:.2f}", "-i", "graph_on.mp4", "-frames:v", "1", out], check=True)
+    print(name, round(ss, 2), out)
+print("2번 컷 시작", round(t0, 2))
+PY
+cd -
+```
+기대: `graph_on_frame_1.6s.png` 가 차트 화면(코스피 5,351.09 → 5,064.32, -5.36%, 하단 자막 띠 비어 있음)이어야 한다. `graph_off_frame_last.png` 는 기존 배경+카드. **두 장을 직접 열어 보고** 보고에 적는다.
+
+■ 8. 드라이브 전달 (1호출)
+```
+D="/g/내 드라이브/shorts-queue/rendered/graph_cut_243"; mkdir -p "$D" && cd work/issue_243_selftest/shorts && cp -v graph_on.mp4 graph_on.srt graph_on_meta.txt graph_on_frame_0.3s.png graph_on_frame_1.6s.png graph_off_frame_last.png issue_243_graph_cut_selftest_final.mp4 "$D"/ && cp -v graph_cut/graph_cut.mp4 "$D/graph_cut_243.mp4" && cp -v graph_cut/graph_cut_probe.json "$D/graph_cut_243_probe.json" && ls -l "$D" && cd -
+```
+
+■ 9. 보고 (마지막 답변, 8줄 이내)
+- 테스트: 통과 수 / 실패 이름(기존 seam 실패는 따로 표기)
+- 숫자 게이트: figures 2줄 그대로
+- 그래프 컷: duration_s · frames · VERDICT
+- 삽입: `그래프 컷: 2번 컷 배경 …` 로그 그대로 + `@@OUTPUT` 의 `"graph_cut"` 부분
+- 최종 영상: 파일명 · ffprobe 길이/해상도 · 60초 이내 여부
+- 폴백 실행: 로그 한 줄 · 영상 생성 여부 · TTS 재합성 없었는지
+- 프레임: `graph_on_frame_1.6s.png` 를 직접 봤는지 + 한 줄 소감
+- 호출 수 + 판단이 필요한 것 1개
