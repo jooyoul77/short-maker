@@ -1671,12 +1671,18 @@
     "qk_b7da758a9373cd09": {
       "name": "claude_task_240_plinkfx_sfx.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-12 18:28:15",
+        "expires_at": "2026-12-12 18:38:15",
+        "renewed_at": "2026-12-12 18:28:15"
+      },
       "created_at": "2026-12-12 18:28:12",
-      "updated_at": "2026-12-12 18:28:12",
+      "updated_at": "2026-12-12 18:28:15",
       "pending_since": "2026-12-12 18:28:12",
       "next_retry_at": null,
       "last_error": null,
