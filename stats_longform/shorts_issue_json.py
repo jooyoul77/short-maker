@@ -218,7 +218,8 @@ def render_all(o: dict, out_root: Path, reuse: bool, vtuber: bool, anchor: str =
     install_top_layer(s2, o.get("badge"), o.get("news_head"))
     name, W = o["name"], s2.WORK
     W.mkdir(parents=True, exist_ok=True)
-    v = (s2.make_voice(reuse, pauses=o["pauses"]) if o.get("pauses") else s2.make_voice(reuse))                # 문장을 고쳤으면 --reuse 금지
+    s2.PAUSES = o.get("pauses") or dict(s2.DEFAULT_PAUSES)   # #222: 문장 끝 0.6·화제 전환 0.8 (주문서 pauses 로 덮어쓰기)
+    v = s2.make_voice(reuse)                # 문장을 고쳤으면 --reuse 금지
     lr.log(f"음성 {v['total']:.1f}초")
     sil = W / "silent.mp4"
     s2.render(v, s2.vbg(ensure_bg(s2.LONG_BG, o.get("bg"))), sil)

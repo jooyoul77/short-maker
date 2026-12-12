@@ -256,6 +256,10 @@ def _precheck_beats(items: list[dict], assemble, cues: list[dict], total: float,
     return cues, total
 
 
+PAUSES: dict | None = None      # #222: render_all 이 주문서 값(또는 기본 리듬)을 넣는다. None 이면 예전처럼 0.28 고정
+DEFAULT_PAUSES = {"sentence": 0.6, "topic": 0.8}   # 문장 끝 0.6초 · 화제(카드 칩) 전환 0.8초
+
+
 def gaps_for(beats, pauses: dict | None = None) -> list[float]:
     """비트 i 뒤 쉼. 다음 비트 카드 칩이 바뀌면 topic, 같으면 sentence(기본 0.28)."""
     p = pauses or {}
@@ -272,6 +276,7 @@ def gaps_for(beats, pauses: dict | None = None) -> list[float]:
 
 def make_voice(reuse: bool, *, pauses: dict | None = None) -> dict:
     from ai_gateway.audio_mastering import master_announcer_voice
+    pauses = PAUSES if pauses is None else pauses          # 이 모듈을 직접 부르는 호출부는 0.28 그대로
     WORK.mkdir(parents=True, exist_ok=True)
     lr.WORK = WORK
     lr.EPISODE = EP_MODE
