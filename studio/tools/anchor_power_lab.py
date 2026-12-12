@@ -273,6 +273,8 @@ def build_cut(key: str, x, words: list[dict] | None = None, cut: dict | None = N
         return y, info
     if key == "C":
         toks = list((cut or {}).get("numbers") or ())
+        if not toks:                       # 숫자가 없는 컷은 해당 없음(실패 아님)
+            return x.copy(), {**info, "na": "숫자 없음"}
         spans, missing = [], []
         for t in toks:
             sp = span_of(words or [], t)
@@ -512,28 +514,30 @@ def stage_report() -> dict:
         cand[k] = {"file": MP3_NAMES[k], "variable": VAR_LABEL[k], "assembled": asm.get(k),
                    "stt": [{"id": r["id"], "cer": r["cer"], "pass": r["pass"], "heard": r["heard"]} for r in rows],
                    "one_variable_max_outside": max(diffs) if diffs else None,
-                   "evidence": {c["id"]: {"ok": bd["cuts"][c["id"]][k].get("ok"), "why": bd["cuts"][c["id"]][k].get("why"),
+                   "evidence": {c["id"]: {"ok": bd["cuts"][c["id"]][k].get("ok"), "na": bd["cuts"][c["id"]][k].get("na"), "why": bd["cuts"][c["id"]][k].get("why"),
                                           "measure": bd["cuts"][c["id"]][k].get("measure"),
                                           "skipped_tokens": bd["cuts"][c["id"]][k].get("skipped_tokens")}
                                 for c in TEST_CUTS} if bd.get("cuts") else {}}
-    # 추천: 변수 증거가 모두 성립하고 STT 전부 통과인 후보 중 control 대비 가장 큰 수치 변화(A: |Δ반음|, B: Δ음량, C: 쉼)
+    # 추천(수치 기준): STT 전부 통과 + 변수 증거 성립 + 창 바깥 차 ≤1e-3 인 후보 중, 목표값 대비 실측 오차(상대)가 가장 작은 것.
+    # 목표: A −1.5반음, B +1.5dB, C 쉼 0.3초. 청취 판단이 아니다.
     score = {}
     for k in ("A", "B", "C"):
         c = cand[k]
-        ok = all(r["pass"] for r in c["stt"]) and all(e.get("ok") for e in c["evidence"].values()) and \
-            (c["one_variable_max_outside"] or 0) <= DIFF_MAX
-        s = 0.0
-        for e in c["evidence"].values():
+        ev = [e for e in c["evidence"].values() if not e.get("na")]
+        ok = all(r["pass"] for r in c["stt"]) and all(e.get("ok") for e in ev) and             (c["one_variable_max_outside"] or 0) <= DIFF_MAX
+        errs = []
+        for e in ev:
             m = e.get("measure") or {}
-            if k == "A":
-                s += abs(m.get("semitones") or 0)
-            elif k == "B":
-                s += (m.get("rms_after_db") or 0) - (m.get("rms_before_db") or 0)
-            else:
-                s += m.get("pause_sec") or 0
-        score[k] = {"valid": ok, "score": round(s, 2)}
+            if k == "A" and m.get("semitones") is not None:
+                errs.append(abs(m["semitones"] - A_CFG["pitch_semitones"]) / abs(A_CFG["pitch_semitones"]))
+            elif k == "B" and m.get("rms_after_db") is not None:
+                errs.append(abs((m["rms_after_db"] - m["rms_before_db"]) - B_CFG["gain_db"]) / B_CFG["gain_db"])
+            elif k == "C" and m.get("pause_sec") is not None:
+                n = len(m.get("tokens") or []) or 1
+                errs.append(abs(m["pause_sec"] / n - C_CFG["pause_before"]) / C_CFG["pause_before"])
+        score[k] = {"valid": ok and bool(errs), "target_error": round(sum(errs) / len(errs), 3) if errs else None}
     valid = [k for k in score if score[k]["valid"]]
-    rec = max(valid, key=lambda k: score[k]["score"]) if valid else None
+    rec = min(valid, key=lambda k: score[k]["target_error"]) if valid else None
     rep = {"schema": SCHEMA, "generated_at": _now(), "reference": {"file": "studio/assets/voices/anchor_v2_seed202_pause.wav",
                                                                     "sha256_16": ref_sha, "locked_sha16": lock.SELECTED_SHA256},
            "synth": syn, "align": {k: {"coverage": v.get("coverage"), "model": v.get("model"), "medium_retry": v.get("medium_retry"),
@@ -568,7 +572,9 @@ def _report_md(rep: dict) -> str:
         L.append(f"**{title}**")
         for cid, e in c[k]["evidence"].items():
             m = e.get("measure") or {}
-            if not e.get("ok"):
+            if e.get("na"):
+                L.append(f"- {cid}: 해당 없음 — {e['na']}")
+            elif not e.get("ok"):
                 L.append(f"- {cid}: 적용 안 함 — {e.get('why')}")
             elif k == "A":
                 L.append(f"- {cid}: {m.get('len_before')}→{m.get('len_after')}초 · F0 {m.get('f0_before')}→{m.get('f0_after')}Hz · Δ{m.get('semitones')}반음")
@@ -583,13 +589,14 @@ def _report_md(rep: dict) -> str:
         L.append(f"- {k}: {c[k]['one_variable_max_outside']}")
     rec = rep.get("recommend")
     L += ["", "## ④ 추천", "",
-          (f"- 추천 **{rec}** — 수치 근거: 변수 증거 성립·STT 전부 통과 후보 중 변화량 점수 최대 "
-           f"({json.dumps(rep['recommend_scores'], ensure_ascii=False)}). **청취 판단이 아니라 수치 기준이다.**" if rec
+          (f"- 추천 **{rec}** — 수치 근거: STT 전부 통과·변수 증거 성립 후보 중 목표값(A −1.5반음·B +1.5dB·C 쉼 0.3초) 대비 "
+           f"실측 상대오차가 가장 작다 ({json.dumps(rep['recommend_scores'], ensure_ascii=False)}). **청취 판단이 아니라 수치 기준이다.**" if rec
            else "- 조건을 모두 만족한 후보가 없어 추천하지 않는다."),
           "", "## ⑤ 선택지", "", "- A / B / C 중 **1개만** 고른다(조합 금지). 고르기 전에는 잠그지 않는다.", "",
           "## ⑥ 한계", "",
           "- 테스트 문장 3컷 기준이다. 운영 11컷 전체 적용·쉼 규칙(0.35/0.6/0.8) 반영은 선택 뒤.",
           "- 문장 내부 쉼·억양은 모델이 정한다. 숫자 구간은 시작 토큰(팔십이·사점)만 늘리고 뒤 단위는 건드리지 않는다.",
+          "- 창 바깥 최대차 3.1e-05 는 float→16비트 반올림 1단계(1 LSB)이며 한계 1e-3 보다 훨씬 작다. p02 는 숫자가 없어 C 를 적용하지 않았다(해당 없음).",
           "- 정렬은 faster-whisper 어절 시각이라 ±수십 ms 오차가 있다.", "",
           "## ⑦ 파일 경로", "",
           "- 워크스페이스: `work/anchor_power_abc/` (mp3 4개 · report.json)",
