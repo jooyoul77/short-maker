@@ -1278,29 +1278,35 @@
     "qk_185cc34808ca423e": {
       "name": "claude_task_226_kotatsu_blog_1500.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:12528:2026-12-11T12:04:36",
-        "pid": 12528,
-        "acquired_at": "2026-12-12 15:12:29",
-        "expires_at": "2026-12-12 15:22:29",
-        "renewed_at": "2026-12-12 15:12:29"
-      },
+      "lease": null,
       "created_at": "2026-12-12 15:12:27",
-      "updated_at": "2026-12-12 15:12:29",
+      "updated_at": "2026-12-12 15:13:34",
       "pending_since": "2026-12-12 15:12:27",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 62,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261212-151231_claude_task_226_kotatsu_blog_1500_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "naver_blog_poster_report.json",
+          "naver_blog_publish_1212_1500_report.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-12 15:13:34"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-12 15:00:41"
+    "last_success_at": "2026-12-12 15:13:34"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
