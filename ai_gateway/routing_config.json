@@ -50,7 +50,7 @@
       },
       "require_commercial": true,
       "upgrade": {
-        "enabled": true,
+        "enabled": false,
         "models": [
           "qwen4_api_35b"
         ],
