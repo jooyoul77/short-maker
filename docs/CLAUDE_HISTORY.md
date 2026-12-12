@@ -286,5 +286,5 @@
 ## #227 video-analyzer 실전 분석 — 딸깍해커 「클로드로 진짜 돈 들어온 방법 5가지」 (2026-12-12)
 
 - 요약: `video-analyzer/reports/2026-12-12_2qGl88bTVtc.md` · 판정 불가(유료 광고비 50~60% 전제·TTS 쇼츠와 무관) · 자막 경로 a(유튜브 한국어 자막 3048자) · 엔진 Gemini gemini-3.8-flash · 총 58.9초.
-- 근거: 커밋 601be63 · 주열님 요청 링크 https://youtu.be/2qGl88bTVtc · 리포트 `video-analyzer/reports/2026-12-12_2qGl88bTVtc.md` (§6 방법 5줄).
+- 근거: 커밋 da0e96c · 주열님 요청 링크 https://youtu.be/2qGl88bTVtc · 리포트 `video-analyzer/reports/2026-12-12_2qGl88bTVtc.md` (§6 방법 5줄).
 - 유효: 도구 코드 무변경(prompt v2 그대로)·§6 부록만 수기 추가 / 남은 위험: 유튜브 봇 차단·자막 없음, v2 수치 혼입(run 로그 notes `unverified_numbers`).
