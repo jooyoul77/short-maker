@@ -46,6 +46,15 @@ BANNED: list[tuple[str, str, int, str]] = [
     (r"현명한\s?소비", "현명한 소비", 5, "채널 시그니처 한 줄"),
     (r"지금\s?바로\s?확인", "지금 바로 확인", 5, "'설명란·고정댓글에 있어요'"),
     (r"놓치지\s?마세요", "놓치지 마세요", 5, "채널 시그니처 한 줄"),
+    # #233 im-not-ai(v2.5.4) 정합 — 스크립트에서 실제로 나오는 패턴
+    (r"로\s?읽(힌다|혀요|힙니다)", "~로 읽힌다", 2, "그 뜻을 바로 말하기"),
+    (r"본질적으로", "본질적으로", 2, "빼고 명제로"),
+    (r"방어\s?가능(하다|합니다|해요)?", "방어 가능하다", 2, "'지킬 수 있어요' 같은 입말"),
+    (r"짚(고|어)\s?(넘어가|보면|보자|볼게요)", "짚고 넘어가", 2, "예고 없이 본론"),
+    (r"(핵심|관건|문제)은\s.{0,20}(이다|입니다|예요)", "핵심은 ~이다", 2, "주어-서술 직결"),
+    (r"(할|할\s?수\s?있는)\s?(때|시점|순간)입니다", "~할 때입니다", 5, "구체 동사로 단언"),
+    (r"다음\s?걸음", "다음 걸음", 2, "'다음에 할 일' 식 입말"),
+    (r"(이기|되기)\s?이전에", "~이기 이전에", 3, "평서문으로 (C-8 대구 변종)"),
 ]
 GREETING_HOOK = re.compile(r"^(안녕하세요|여러분|오늘은)|요즘\s?.{0,20}(시죠|셨죠|신가요|죠\?)")
 LIFE_SCENE = ("마트", "장바구니", "편의점", "월급", "통장", "지갑", "카드값", "커피", "점심", "출근", "퇴근", "주방",
@@ -65,8 +74,9 @@ def _len(s: str) -> int:
     return len(re.sub(r"[\s.,!?…~\"'·]", "", s))
 
 
-def check(text: str, full_script: bool | None = None) -> dict:
-    """대본 1편 검사. full_script=None 이면 4문장 이상일 때 전체 대본으로 보고 ④ 단점 유무까지 본다."""
+def check(text: str, full_script: bool | None = None, reference: str | None = None) -> dict:
+    """대본 1편 검사. full_script=None 이면 4문장 이상일 때 전체 대본으로 보고 ④ 단점 유무까지 본다.
+    reference(원문)가 오면 humanize_preserve 로 숫자·인용·서법·대구 보존도 함께 본다."""
     sents = sentences(text)
     full = len(sents) >= 4 if full_script is None else bool(full_script)
     issues: list[dict] = []
@@ -84,6 +94,16 @@ def check(text: str, full_script: bool | None = None) -> dict:
             m = re.search(pat, s)
             if m:
                 add("error", pr, name, s, fix)
+    if len(re.findall(r"결국", text or "")) >= 2:
+        add("warn", 2, "결국 반복", "", "한 번만")
+    if len(re.findall(r"(?:가|이)\s?아니라", text or "")) >= 3:
+        add("warn", 3, "대구 반복", "", "C-8 대구 반복 — 1회만 남기고 나머지는 평서문(전멸 금지)")
+    preserve = None
+    if reference is not None:
+        from ai_gateway.humanize_preserve import check_preserve
+        preserve = check_preserve(reference, text or "")
+        seen = {(i["rule"], i["detail"]) for i in issues}
+        issues.extend(i for i in preserve["issues"] if (i["rule"], i["detail"]) not in seen)
     if full and not CAVEAT.search(text or ""):
         add("error", 4, "단점·예외 없음", "", "아쉬운 점이나 가짜 신호 1개를 솔직하게")
     if len(re.findall(r"마치|처럼", text or "")) > 2:
@@ -101,11 +121,14 @@ def check(text: str, full_script: bool | None = None) -> dict:
     errors = sum(1 for i in issues if i["level"] == "error")
     warns = len(issues) - errors
     score = max(0, 100 - 20 * errors - 7 * warns)
-    return {"verdict": "human" if errors == 0 and score >= 70 else "ai_tone", "score": score,
-            "errors": errors, "warnings": warns, "full_script": full,
-            "stats": {"sentences": len(sents), "avg_chars": avg, "max_chars": _len(longest) if longest else 0,
-                      "longest": longest},
-            "issues": issues}
+    res = {"verdict": "human" if errors == 0 and score >= 70 else "ai_tone", "score": score,
+           "errors": errors, "warnings": warns, "full_script": full,
+           "stats": {"sentences": len(sents), "avg_chars": avg, "max_chars": _len(longest) if longest else 0,
+                     "longest": longest},
+           "issues": issues}
+    if preserve is not None:
+        res["preserve"] = preserve
+    return res
 
 
 # ── 대본 생성 시스템 지시문 (gemma4:12b / qwen3.5:9b 공통) ──────────────────────────
@@ -121,12 +144,18 @@ HUMANIZER_RULES = """[AI 티 빼기 5원칙 — 반드시 지킨다]
 5. '구독과 좋아요 부탁드립니다', '현명한 소비 하세요', '지금 바로 확인' 으로 끝내지 않는다. 마지막은 채널 시그니처 한 줄로 담백하게 끝낸다.
 영어 단어 금지. '링크' 대신 '설명란·고정댓글'."""
 
+PRESERVE_RULES = """[보존 규칙 — im-not-ai v2.5.4 정합]
+- 숫자·날짜·단위·고유명사·직접 인용은 글자 그대로 옮긴다. 새 수치·출처·인용을 만들지 않는다.
+- 당위('~해야 한다')와 추측('~할 수 있다')의 강도를 바꾸지 않는다.
+- 'A가 아니라 B' 대구는 1회까지만 쓴다.
+- '~로 읽힌다', '본질적으로', '방어 가능', '짚고 넘어가' 는 쓰지 않는다."""
+
 
 def build_system(kind: str | None = None, base: str = "", signature: str | None = None) -> str:
     """kind=econ_cartoon|product_short — 5원칙 + 채널 시그니처를 붙인 시스템 지시문."""
     sig = signature or SIGNATURES.get(kind or "", "")
     head = "너는 한국 유튜브 쇼츠 대본 작가다. 실제 사람이 옆에서 말하듯 쓴다."
-    parts = [base.strip() or head, HUMANIZER_RULES]
+    parts = [base.strip() or head, HUMANIZER_RULES, PRESERVE_RULES]
     if sig:
         parts.append(f"마지막 문장(시그니처): \"{sig}\"")
     return "\n".join(parts)
@@ -169,6 +198,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="쇼츠 대본 AI 티 감지기")
     ap.add_argument("text", nargs="?")
     ap.add_argument("--file")
+    ap.add_argument("--reference", help="원문(윤문 전) 파일 — --file 과 함께 주면 보존 검사")
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--publish", action="store_true", help="드라이브 shorts-queue/rendered/ 에 리포트 복사")
     a = ap.parse_args(argv)
@@ -183,7 +213,8 @@ def main(argv: list[str] | None = None) -> int:
             print("[anti_ai] 드라이브:", publish([out]) or "업로드 생략")
         return 0 if rep["all_pass"] else 1
     text = Path(a.file).read_text(encoding="utf-8") if a.file else (a.text or sys.stdin.read())
-    print(json.dumps(check(text), ensure_ascii=False, indent=2))
+    ref = Path(a.reference).read_text(encoding="utf-8") if (a.reference and a.file) else None
+    print(json.dumps(check(text, reference=ref), ensure_ascii=False, indent=2))
     return 0
 
 

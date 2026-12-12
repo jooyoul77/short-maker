@@ -7,7 +7,7 @@
   POST /v1/text/generate     {"model","prompt","system","temperature","seed","json_mode"} → TextResult
   POST /v1/bench/run         {"suite"?, "models"?: [...], "only"?: "image"|"text"} → 벤치 요약 + 결과 경로
   POST /v1/route             {"task_type", "payload": {...}, "dry_run"?: true} → 역할별 모델 자동 배정·실행 (Phase 40)
-  POST /v1/script/check      {"text", "full_script"?} → 대본 AI 티 검수 (Phase 42, anti_ai_check)
+  POST /v1/script/check      {"text", "full_script"?, "reference"?} → 대본 AI 티 검수 (Phase 42, anti_ai_check)
   POST /v1/tts/generate      {"text", "speaker"?, "instruct"?, "out_path"?, "model"?} → qwen3_tts(Sohee)→edge_tts 폴백 (Phase 58)
 GPU 작업은 잠금 1개로 한 번에 하나만 돈다. 127.0.0.1 에만 열린다.
 """
@@ -70,7 +70,7 @@ class Gateway:
                 if not str(b.get("text") or "").strip():
                     return 400, {"error": "text 필수"}
                 from ai_gateway import anti_ai_check
-                return 200, anti_ai_check.check(b["text"], b.get("full_script"))
+                return 200, anti_ai_check.check(b["text"], b.get("full_script"), b.get("reference"))
             if method == "POST" and u.path == "/v1/route":
                 b = body or {}
                 if not b.get("task_type"):
