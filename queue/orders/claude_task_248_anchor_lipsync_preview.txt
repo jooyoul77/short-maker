@@ -1,0 +1,82 @@
+[248] 앵커 립싱크 12초 미리보기 + 단계 2(5초 눈·고개 루프) 기준선
+작성: 금떵이 2026-12-12 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main 583136c
+근거: 주열님 지시서 2건 — 「앵커 립싱크 기술 구현 지시서」(2026-12-12), 「앵커 움직임 실행 지시서」(2026-12-12).
+목적: 완벽한 립싱크가 아니라 **어색하지 않은 움직임**. 12초 미리보기 1편으로 "립싱크를 붙일지 / 눈·고개 루프만 남길지"를 오늘 판정한다. 전체 59초 11컷은 만들지 않는다.
+
+■ 0. 이번 작업의 산출물 (이 4개만)
+ 1. `anchor_serious_loop_5s.mp4` — 단계 2 안전 기준선(입 움직임 없음, 호흡·미세 sway). #185 `anchor_loop.make_loop` 재사용.
+ 2. `anchor_lipsync_preview_12s.mp4` — 단계 3. 차분·진지 표정 + B안 음성 11.05초 + MuseTalk 1.5.
+ 3. 대표 프레임 PNG 6장(전체 4 + 입 클로즈업 2).
+ 4. `anchor_lipsync_report.md` / `.json` — 라이선스 표·수치·판정·남은 위험.
+ ※ (선택) `anchor_serious_loop_5s_i2v.mp4` — ComfyUI 가 켜져 있을 때만, 눈 깜빡임 버전 1회 시도(15분 상한).
+
+■ 1. 입력 잠금 (이것만 쓴다. 새로 만들지 않는다)
+ - 표정: `assets/anchor/anchor_real_desk_serious_9x16.png` (차분·진지 #185 표정). **웃는 `assets/anchor/anchor_real_desk_9x16.png` 는 쓰지 않는다.**
+ - 음성: `work\anchor_b_11cuts\anchor_v2_11cuts_b_emphasis.mp3` (59.2248초, B안 강조 잠금본). 없으면 Drive `shorts-queue\rendered\voice_design_v2_locked\anchor_b_11cuts\anchor_v2_11cuts_b_emphasis.mp3` 를 내려받아 쓴다.
+ - **음성 재합성·TTS 호출 금지.** 통과한 11컷·자막·숫자·카드·그래프 컷은 건드리지 않는다.
+ - 12초 구간(실측): `-ss 0 -t 11.05` + `afade=out:st=10.85:d=0.2`. 근거 — 이 파일의 무음 구간이 10.611~11.0875초이므로 11.05초에서 끊으면 마지막 단어가 잘리지 않는다. 이름은 12초 미리보기지만 **실제 길이는 11.05초**이며 결과에 실제 값을 적는다.
+
+■ 2. 하지 말 것 (하나라도 어기면 실패)
+ - `Wav2Lip` 금지(비상업). 유료 API·유료 영상도구(클링·힉스 등) 금지.
+ - **기존 파이프라인 코드 무변경**: `studio/pipeline/*`, `stats_longform/*`, `studio/tools/anchor_*`, `ai_gateway/*` 한 글자도 고치지 않는다. 새로 쓰는 코드는 `work\anchor_lipsync\`(gitignore) 안에만 둔다.
+ - 전체 59초·11컷 렌더 금지. 12초 미리보기 1편만.
+ - 이미지 재생성·배경 제거·얼굴 보정 금지. 실존 아나운서 얼굴·목소리 복제 금지.
+ - `git add -A` 금지(파일 지정). `work\`·`*.wav`·`*.mp3`·모델 가중치·venv·`queue\state.json` 커밋 금지.
+ - 수치를 지어내지 말 것. 확인 못 한 것은 "확인 필요"로 적는다.
+
+■ 3. 토큰 절약 (#235 규칙 — 꼭 지킨다)
+ - 시작 전에 작업 계획을 3줄로 쓰고 바로 실행한다.
+ - **도구 호출 상한 18회.** 셸 1회에 여러 명령을 묶고, 긴 출력은 `work\anchor_lipsync\logs\*.log` 로 남긴 뒤 필요한 줄만 읽는다(`Select-String`/`tail`).
+ - 같은 파일 2번 읽기 금지, 저장소 전체 탐색 금지, `--help` 확인 금지, `docs/CLAUDE_HISTORY.md` **읽지 않는다**(덧붙이기만).
+ - 코드 변경이 없으므로 `pytest` 를 돌리지 않는다. 검증은 실측 수치와 프레임 PNG 로 한다.
+ - 40분이 지나도 설치가 안 끝나면 **중단하고 보고**한다(아래 5-C).
+
+■ 4. 라이선스 확인 결과 (작성 시점 조사 — 결과 로그에 그대로 옮기고, 실행 중 다르면 정정)
+ | 후보 | 라이선스 | 판정 |
+ |---|---|---|
+ | Wav2Lip | README 에 비상업(연구용) 명시 | **제외** |
+ | LivePortrait | 코드 MIT 이나 얼굴 검출·정렬에 InsightFace 사전학습 모델 의존, 그 모델은 비상업 연구용 | **제외**(상업 채널 부적합). 또 오디오 구동이 아니라 driving 영상이 필요 |
+ | **MuseTalk 1.5** | 코드 MIT(GitHub LICENSE, Tencent Music Entertainment). 구성: sd-vae-ft-mse(MIT)·whisper-tiny(MIT)·DWPose/Apache-2.0·face-parse-bisent(MIT)·LatentSync syncnet(Apache-2.0)·face-alignment(BSD-3) | **채택**. 단 가중치 파일 자체에는 별도 라이선스 표기가 없으므로 리포트에 "코드 MIT, 가중치 별도 표기 없음"으로 정확히 적는다 |
+ - 실행 중 각 구성요소 라이선스 파일을 실제로 열어 확인하고, 비상업·불명확 조항이 나오면 **거기서 멈추고 보고**한다(추측으로 통과시키지 않는다).
+
+■ 5. 격리 환경 (MuseTalk 1.5, 리포·기존 venv 무변경)
+ A. 위치: `D:\shorts-maker\work\anchor_lipsync\` 아래 전부 — `venv\`, `MuseTalk\`, `models\`, `logs\`, `out\`.
+ B. 설치 사다리(막히면 다음 칸, 각 칸 10분 상한):
+  1) `python -m venv work\anchor_lipsync\venv` → `pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121`
+  2) MuseTalk 클론 → `pip install -r requirements.txt` 에서 **tensorflow·tensorboard 는 제외**(추론 불필요)
+  3) mmlab: `pip install mmengine "mmpose==1.3.2" face-alignment`. `mmcv` 컴파일이 막히면 `pip install mmcv-lite` 로 간다(추론 경로는 `mmcv.ops` 불필요 — 막히면 그 사실을 적고 진행).
+  4) 가중치: HF `TMElyralab/MuseTalk`(musetalkV15/unet.pth·musetalk.json), `stabilityai/sd-vae-ft-mse`, `openai/whisper-tiny`, `yzd-v/DWPose`(dw-ll_ucoco_384.pth), face-parse-bisent(79999_iter.pth·resnet18), LatentSync syncnet(latentsync_syncnet.pt). 이미 받은 게 있으면 재사용.
+  5) 위가 전부 막히면 ComfyUI-MuseTalk 노드가 이미 있으면 그 경로로 1회 시도.
+ C. **중단 규칙**: 시작 후 40분이 지나도 추론 1회가 안 되면 설치 실패로 끝낸다. 결과 로그에 막힌 지점과 원문 오류 300자. 이때도 단계 2 루프(6-A)와 리포트는 반드시 남긴다.
+
+■ 6. 실행 순서
+ A. **단계 2 기준선(먼저, GPU 없이 5분)**
+  `studio\.venv\Scripts\python.exe -m studio.pipeline.anchor_loop --make-loop --src assets/anchor/anchor_real_desk_serious_9x16.png --out rendered/anchor_serious_loop_5s.mp4`
+  → `--metrics rendered/anchor_serious_loop_5s.mp4` 로 `frames·consec_mean·consec_max·dups·seam` 을 남긴다. 판정: `dups<=4`, `seam<=consec_max*3`, 루프 경계 눈에 보이지 않아야 함.
+ B. **12초 소스 만들기**: 정지 이미지를 25fps 루프 영상으로(`-loop 1 -framerate 25 -i <serious.png> -t 11.05 -vf scale=756:1344:flags=lanczos -pix_fmt yuv420p -crf 16`) + 위 1번 규칙으로 자른 음성 wav. MuseTalk 는 25fps 입력을 권장한다.
+ C. **MuseTalk 추론** (v1.5 권장): `python -m scripts.inference --inference_config configs\inference\test.yaml --result_dir ..\out\musetalk --unet_model_path models\musetalkV15\unet.pth --unet_config models\musetalkV15\musetalk.json --version v15 --ffmpeg_path <ffmpeg bin>`.
+  - `--bbox_shift 0` 으로 먼저. 입 영역이 잘리거나 이빨이 뭉개지면 `-2` / `+2` 로 **최대 2회**까지만 재시도(각 1~2분). 3회 이상 반복 금지.
+  - VRAM 단독 사용: 시작 전 `python -m ai_gateway.vram_guard --status` → 로드된 Ollama 모델이 있으면 `python -c "from ai_gateway import vram_guard as v; print(v.unload())"` 로 내리고 시작한다. **Qwen3-TTS·Ollama 추론과 동시 실행 금지.**
+ D. **후처리·합성**: 결과 프레임을 1080×1920 lanczos, 25fps, h264 `crf 18`, `-movflags +faststart`, 음성 mux(aac 192k) → `rendered\anchor_lipsync_preview_12s.mp4`. 원형 크롭·자막·카드 위치는 이번엔 얹지 않는다(움직임 판정용 원본).
+ E. **단계 2-2(선택, 15분 상한)**: `127.0.0.1:8188` 이 살아 있으면 `--make-loop --i2v` 1회로 눈 깜빡임·고개 미세 움직임 버전을 만들어 `anchor_serious_loop_5s_i2v.mp4`. 프롬프트는 `anchor_loop.try_i2v` 기본값 그대로. **얼굴이 변하거나 늙어 보이거나 입이 움직이면 버리고 A만 남긴다.** ComfyUI 가 꺼져 있으면 시도하지 않고 그 사실만 적는다.
+
+■ 7. 검증·측정 (수치로 남긴다)
+ - **얼굴 동일성**: 원본 정지 이미지 대비 ⓐ 입 영역 밖 전체 프레임 평균 절대차(MuseTalk 는 입 영역만 인페인팅하므로 0에 가까워야 정상, 크면 원인 기록) ⓑ 얼굴 영역 SSIM(기대 ≥0.95) ⓒ 프레임별 얼굴 bbox 크기 변화(기대 ≤2%).
+ - **대표 프레임**: `t=1.5, 4.0, 7.0, 9.5` 전체 프레임 + 얼굴 bbox 2배 크롭 512px 2장(`t=4.0, 7.0`). 파일명 `frame_t150.png` 식. 각 장마다 "입 모양·이빨·얼굴 변형" 육안 판정 1줄.
+ - **립싱크 근사 일치**: 입 벌림 지표(입 영역 밝기 분산)와 음성 RMS 의 피어슨 상관. ≥0.2 "대략 맞음", <0.2 "어긋남 의심". 정확도 지표가 아니라 판정 보조임을 명시.
+ - **시간·메모리**: 추론 벽시계 초, `torch.cuda.max_memory_allocated()`, `nvidia-smi` 피크 MiB, 설치에 걸린 시간.
+ - **ffprobe**: 해상도·fps·길이·코덱·오디오 유무.
+
+■ 8. Drive 업로드
+ `G:\내 드라이브\shorts-queue\rendered\anchor_lipsync\` 에 0번 산출물 4종 + 프레임 PNG 6장 + (있으면 i2v mp4). 복사 실패는 작업 실패가 아니다(로그만).
+
+■ 9. 커밋
+ - `docs/reviews/anchor_lipsync_preview_report.md` 1개 신규(라이선스 표·수치·프레임 판정·추천·남은 위험) + `docs/CLAUDE_HISTORY.md` 3줄 append(읽지 않고 덧붙임). **코드 변경 없음.**
+ - `git add docs/reviews/anchor_lipsync_preview_report.md docs/CLAUDE_HISTORY.md` → `docs(anchor): #248 앵커 립싱크 12초 미리보기·5초 루프 기준선 리포트` → `git push origin main` → SHA 보고.
+
+■ 10. 중단 기준 (지시서 그대로 — 애매하면 실패로 적는다)
+ 입술이 음성과 어긋남 · 이빨이 이상함 · 얼굴이 다른 사람으로 변함 · 갑자기 늙어 보임 · 표정이 웃는 얼굴로 돌아감 → **립싱크를 버리고 단계 2(눈·고개 루프)만 남긴다.** 무리하게 통과시키지 않는다.
+
+■ 11. 결과 로그에 남길 것 (7항목, 이 순서 그대로)
+ ① 사용한 도구와 라이선스 ② 12초 미리보기 파일명(실제 길이) ③ 얼굴 동일성 유지 여부(수치) ④ 입술 어긋남·이빨 이상·얼굴 변화 여부(프레임별 1줄) ⑤ 렌더 시간과 GPU 메모리 사용량 ⑥ 호출 수 ⑦ 추천: 립싱크 적용 / 눈·고개 루프만 적용
+ + 5초 루프(단계 2) 파일명·metrics, 설치 실패 시 막힌 지점과 원문 오류 300자, 못 한 것.
