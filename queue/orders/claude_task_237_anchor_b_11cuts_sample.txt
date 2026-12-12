@@ -1,0 +1,74 @@
+[237] 앵커 B안(핵심 단어 강조) 11컷 전체 샘플 생성 — 주열님 청취용
+작성: 금떵이 2026-12-12 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main 62f9b51
+목적: `#236` 에서 잠근 B안 강조가 **운영 11컷 전체**에 어떻게 들리는지 주열님이 들어보실 수 있게, 11컷을 실제 운영 경로(`anchor_voice.batch` → `anchor_emphasis`)로 합성·후처리해 **한 파일**로 합쳐 드라이브에 올린다.
+근거: `#236`(62f9b51) — `anchor_voice.batch()` 성공 시 `anchor_emphasis.emphasize_items`, `shorts_02.EMPHASIS`/`set_emphasis`/`gaps_for`, 기본 쉼 0.35/0.6/0.8. `docs/reviews/anchor_power_abc_report.md` §⑧.
+
+■ 0. 하지 말 것 (하나라도 어기면 실패)
+ - **코드·설정 수정 금지(읽기+생성만).** `studio/tools/anchor_voice.py`·`anchor_emphasis.py`·`anchor_power_lab.py`·`anchor_v2_lock_lab.py`·`stats_longform/shorts_02.py`·`docs/reviews/voice_design_config.json`·`docs/reviews/cut_manifest.json` 는 **한 글자도 고치지 않는다.** 잠금 해제·값 변경·새 목소리·VoiceDesign 프롬프트 변경·유료 API·`pip install` 금지.
+ - **기존 산출물 덮어쓰기 금지.** `work/anchor_v2_11cuts/*`(54.70초 트림본 등), `work/anchor_power_abc/*`(후보 4개 mp3), `studio/assets/voices/anchor_v2_seed202_pause.wav` 는 읽기만.
+ - **폴백 금지.** `av.available()` 가 False 이거나 `av.locked()` 가 None 이면 **합성하지 말고** 그 사실만 결과에 적는다(소희 폴백 음성으로 만든 샘플은 의미가 없다).
+ - **자막 원칙 유지**: 음성=`CUTS[].spoken`(한글 수사), 자막·표시=`orig`(원문 숫자). `ai_gateway.tts_numbers` 경로를 건드리지 않는다.
+ - `git add -A` 금지(파일 지정). `work\`·wav·mp3·`models_audio\`·`tts_venv\`·`.env`·`queue\state.json` 커밋 금지.
+ - 수치를 지어내지 말 것. `applied`·CER·길이는 실측값만 적는다.
+
+■ 0-1. 토큰 절약 (#235 규칙 — 꼭 지킨다)
+ - **도구 호출 상한 12회.** 셸 1회에 여러 명령을 묶어라. **읽은 파일 재독 금지**, **불필요한 pytest·리포 탐색·`--help` 출력 확인 금지**. 손댈 파일은 아래 `studio/tools/anchor_b_11cuts_lab.py`(신규 1개)와 `docs/reviews/anchor_b_11cuts_report.md`·`docs/CLAUDE_HISTORY.md`(3줄) 뿐이고, 나머지는 **아래 명세에 적힌 심볼만 import 해 쓴다**.
+ - 긴 단계는 한 호출에 몰지 말고 `--selftest` → `--synth` → `--assemble` → `--publish` 로 나눠 부른다(각 단계 10분 이내 유지).
+ - pytest 는 돌리지 않는다(코드 변경이 없다). 검증은 `--selftest` 와 실행 로그로 한다.
+
+■ 1. 대본·강조어·쉼 (이 값 그대로)
+ - 대본: `studio.tools.anchor_v2_lock_lab.CUTS` **11컷**(b01~b11, FOMC 11컷 운영 대본, `spoken` 사용). 새 대본을 쓰지 않는다.
+ - 컷별 강조어 1개(음성 `spoken` 기준, 어절 1개). 아래 순서 고정:
+   | 컷 | label | 강조어 |
+   |---|---|---|
+   | b01 | 발표 시각 | 기준금리가 |
+   | b02 | 시장 예상 | 이미 |
+   | b03 | 금리 인상 | 인상 |
+   | b04 | 금리 경로 | 결과가 |
+   | b05 | 핵심 | 반영된 |
+   | b06 | 변수 1 | 점도표입니다 |
+   | b07 | 9월 점도표 | 올라가면 |
+   | b08 | 기자회견 | 워시 |
+   | b09 | 변수 2 | 빅스텝입니다 |
+   | b10 | 배경 | 물가가 |
+   | b11 | 안내 | 내일 |
+ - 쉼: `anchor_emphasis.lock_values()["pauses"]`(= config `emphasis_lock.pauses_sec`, 기대 `{base:0.35, sentence:0.6, topic:0.8}`). 적용 규칙은 **운영 함수 `shorts_02.gaps_for`** 를 그대로 쓴다 — 컷별 그룹 라벨을 `GROUPS = ["금리","금리","금리","금리","변수1","변수1","변수1","변수1","변수2","변수2","안내"]` 로 두고 `beats=[(c["spoken"], (g,)) for c,g in zip(CUTS,GROUPS)]` → 그룹이 바뀌는 컷 뒤는 0.8초, 같은 그룹은 0.6초. 첫 컷 앞 여백은 `base` 0.35초. 마지막 컷 뒤 gap 은 붙이지 않는다.
+ - 말속도: 운영과 같이 **1.0배(atempo 없음)**.
+ - 강조 처리: `#236` 잠금값 그대로(`time 1.10`·`gain_db 1.5`·피치 불변±0.3반음) — `anchor_emphasis` 가 config 에서 읽으므로 **인자로 넘기지 않는다**.
+
+■ 2. 신규 랩 `studio/tools/anchor_b_11cuts_lab.py` (모델 없이 도는 부분과 합성 부분 분리)
+ docstring: "#237 앵커 B안 강조 11컷 전체 샘플 랩 — 잠금·운영 코드 수정 없음(읽기+생성만)".
+ - import 재사용(중복 구현 금지): `from studio.tools import anchor_voice as av, anchor_emphasis as ae, anchor_v2_lock_lab as v2, voice_design_lab as vd, anchor_power_lab as pl`; `from stats_longform import shorts_02 as s2`(import 실패 시에만 로컬 동등 구현 + 리포트에 "s2 미사용" 기록).
+ - 상수: `WORK = ROOT/"work"/"anchor_b_11cuts"`, `NAME = "anchor_v2_11cuts_b_emphasis"`, `CONTROL = "anchor_v2_11cuts_control_plain"`, `REPORT = ROOT/"docs"/"reviews"/"anchor_b_11cuts_report.md"`, `RESULT = WORK/"result.json"`, `DRIVE_SUB = ("rendered","voice_design_v2_locked","anchor_b_11cuts")`, `EMPHASIS = [위 11개]`, `GROUPS = [위 11개]`.
+ - `items()` → `[{"text": c["spoken"], "out": str(WORK/"cuts"/f"anchor_b_{c['id']}.wav"), "emphasis_word": w}]` (강조어는 `s2.set_emphasis(EMPHASIS, [(c["spoken"],(g,)) for c,g in zip(v2.CUTS,GROUPS)])` 로 정규화 — 문장에 없으면 그 컷만 None 이 되고 로그가 남는다).
+ - `synth()` → `av.batch(items, log=log)`(fallback 넘기지 않는다). `r["engine"] != "qwen3_tts_clone"` 이면 `ok False` + `error` 로 끝낸다. `r["emphasis"]` 리스트를 컷별 measure 그대로 보관. 이어서 **최종 컷(강조 적용 후)** 마다 `vd.transcribe` → `vd.judge(cut, heard)` 로 게이트(자모 CER ≤ 0.18 · 숫자 누락 0 · strict 숫자 표기)와 `pl.f0_median(pl.read_wav(cut))` 를 기록. 실패 컷이 있으면 **그 컷만** `out`·`<stem>.raw.wav`·`<stem>.emph.sha` 를 지우고 `av.batch` 로 1회만 재합성(최대 2컷), 다시 게이트. 그래도 실패면 실패로 기록하고 끝낸다(지어내지 않는다).
+   → `WORK/result.json` 에 `{cuts:[{id,label,orig,spoken,emphasis_word,applied,why,measure,gate,heard,f0_median}], synth:{engine,seconds}, summary:{applied,skipped,cer_mean,number_missing_cuts,failed}}` 저장.
+ - `assemble()` → `result.json` 컷 wav 로:
+   1) 컷마다 `v2._ff(["-i",wav,"-af",v2.TRIM_FILTER,"-ac","1","-ar","24000","-sample_fmt","s16",tmp])`
+   2) 첫 컷 앞 `base`(0.35초) 무음, 컷 사이는 `gaps_for` 값(0.6/0.8) 무음(`anullsrc` 24k mono)
+   3) `concat` → `WORK/anchor_v2_11cuts_b_emphasis.wav` → `v2._loudnorm_measure` + 1패스 선형 정규화(`I=-20:TP=-1.5:LRA=11`, `v2.LUFS_TARGET`/`v2.PEAK_TP`) → **`anchor_v2_11cuts_b_emphasis.mp3` (libmp3lame 192k)**
+   4) 같은 gap 표로 **보조 대조본** `anchor_v2_11cuts_control_plain.mp3` — 각 컷의 `<stem>.raw.wav`(강조 전 원음) 를 쓴다(합성 0회, B 의 차이를 귀로 비교하려는 것). 컷에 raw 가 없으면 그 컷은 최종 wav 로 대체하고 그 사실을 적는다.
+   5) 측정: 총 길이, 컷 합, gap 합, LUFS, peak, 무음 통계(`v2.silence_stats`) — `result.json["assembly"]` 에 저장.
+ - `report()` → `docs/reviews/anchor_b_11cuts_report.md`: ① 요약(총 길이·LUFS·강조 적용 n/11·STT 통과 n/11) ② 컷별 표(id·label·orig·강조어·applied·why·길이 전→후·ratio·dB·반음·CER·숫자누락·heard) ③ gap 표(어느 컷 뒤 0.6/0.8) ④ 파일 경로·드라이브 경로 ⑤ 못 한 것·남은 위험.
+ - `publish()` → `vd.publish([mp3, wav, control mp3, REPORT, RESULT], sub=DRIVE_SUB)`.
+ - CLI: `--selftest` / `--synth` / `--assemble` / `--report` / `--publish` / `--all`(=synth→assemble→report). `--selftest`(GPU 없이 ffmpeg 만): ⓐ `EMPHASIS` 11개·각 단어가 해당 `spoken` 에 있음 ⓑ `gaps_for` 결과가 `[0.6,0.6,0.6,0.8,0.6,0.6,0.6,0.8,0.6,0.8,0.6]` ⓒ 가짜 3컷(톤+앞뒤 무음)으로 assemble 길이 = 컷합+0.35+gap합 ±0.08 ⓓ mp3 존재·LUFS −20±1 ⓔ `ae.lock_values()` 가 1.10/1.5/0.35/0.6/0.8/0.18/0.0. 전 줄 OK 여야 진행.
+
+■ 3. 실행
+```
+1) python -m studio.tools.anchor_b_11cuts_lab --selftest
+2) python -m studio.tools.anchor_b_11cuts_lab --synth
+3) python -m studio.tools.anchor_b_11cuts_lab --assemble
+4) python -m studio.tools.anchor_b_11cuts_lab --report --publish
+```
+ 가상환경은 리포 관례대로 `studio\.venv\Scripts\python.exe`(없으면 `tts_venv` 아님 — 합성은 내부에서 `tts_venv` 를 부른다).
+
+■ 4. 완료 기준
+ - `anchor_v2_11cuts_b_emphasis.mp3` 존재 · 길이·LUFS 실측값 보고(−20±1 LUFS, 44.1k/48k 무관, mono).
+ - 강조 `applied` 컷 수와 컷별 강조어·ratio(+10%)·dB(+1.5)·반음(±0.3) 실측. **적용 실패 컷은 why 그대로.**
+ - STT: 11컷 전부 자모 CER ≤ 0.18 · 숫자 누락 0 (실패 컷은 실패로 표기).
+ - 잠금·운영 파일 무변경(`git status` 로 diff 0), `voice_design_config.json`·`cut_manifest.json` 무변경.
+ - 커밋 2개: `feat(voice): #237 B안 강조 11컷 샘플 랩`(랩), `docs(voice): #237 11컷 샘플 리포트·이력`(리포트+`docs/CLAUDE_HISTORY.md` 3줄: ① 요약 ② 근거 커밋 ③ 유효·남은 위험). `git push origin main` 후 해시 보고.
+ - 드라이브 `shorts-queue/rendered/voice_design_v2_locked/anchor_b_11cuts/` 에 mp3·wav·대조 mp3·리포트·result.json 올라감.
+
+■ 5. 결과 로그에 남길 것
+ ① 커밋 SHA 2개 ② `--selftest` 결과 줄 ③ 총 길이·LUFS·peak ④ 강조 적용 n/11 (컷별 한 줄: `b03 인상 ×1.10 +1.5dB 0.52→0.57초 −18.9→−17.4dB 피치 +0.0반음`) ⑤ STT 통과 n/11·CER 목록·숫자 누락 컷 ⑥ 드라이브 경로 ⑦ 못 한 것·남은 위험 ⑧ 실패가 있으면 원문 오류 300자.
