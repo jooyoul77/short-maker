@@ -1253,29 +1253,32 @@
     "qk_ce2f389403e6f2f7": {
       "name": "claude_task_225_light_v3_precheck.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:12528:2026-12-11T12:04:36",
-        "pid": 12528,
-        "acquired_at": "2026-12-12 15:00:12",
-        "expires_at": "2026-12-12 15:10:12",
-        "renewed_at": "2026-12-12 15:00:12"
-      },
+      "lease": null,
       "created_at": "2026-12-12 15:00:09",
-      "updated_at": "2026-12-12 15:00:12",
+      "updated_at": "2026-12-12 15:00:41",
       "pending_since": "2026-12-12 15:00:09",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 27,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261212-150014_claude_task_225_light_v3_precheck_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-12 15:00:41"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-12 15:00:20"
+    "last_success_at": "2026-12-12 15:00:41"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
