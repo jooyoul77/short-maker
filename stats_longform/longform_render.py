@@ -170,12 +170,12 @@ def _tts_batch(items: list[dict], engine: str):
 TTS_OVERRIDE: dict[str, str] = {}      # 작업 지시서 #110: 게이트가 보정한 문장 {원래 읽기: 새 읽기}
 
 
-def _speak(s: str) -> str:
-    out = _spoken(s)
+def _speak(s: str, *, natural: bool = False) -> str:
+    out = _spoken(s, natural)
     return TTS_OVERRIDE.get(out, out)
 
 
-def _spoken(s: str) -> str:
+def _spoken(s: str, natural: bool = False) -> str:
     """화면 자막 문장 → 읽기용 (2호기만: 소수점은 '삼 점 칠오', 알파벳 약어는 한글 발음)."""
     from stats_longform.common import tts_text   # 작업 지시서 #80: 전 호기 숫자 한글 읽기(자막은 원문 숫자)
     if EPISODE == "06":
@@ -183,25 +183,25 @@ def _spoken(s: str) -> str:
         from stats_longform.episodes_auto_ev import spoken_fix
         for a_, b_ in TTS_REPLACE:
             s = s.replace(a_, b_)
-        return spoken_fix(tts_text(s))
+        return spoken_fix(tts_text(s, natural=natural))
     if EPISODE == "05":
         from stats_longform.episodes_auto_tax import TTS_REPLACE, spoken_fix
         for a_, b_ in TTS_REPLACE:
             s = s.replace(a_, b_)
-        return spoken_fix(tts_text(s))
+        return spoken_fix(tts_text(s, natural=natural))
     if EPISODE == "04":
         from stats_longform.episodes_auto_ev import TTS_REPLACE, spoken_fix
         for a_, b_ in TTS_REPLACE:
             s = s.replace(a_, b_)
-        return spoken_fix(tts_text(s))
+        return spoken_fix(tts_text(s, natural=natural))
     if EPISODE == "02":
         s = s.replace("FOMC", "에프오엠씨").replace("FRED", "프레드").replace("25bp", "이십오 비피")
     if EPISODE == "03":
         from stats_longform.episodes_03 import TTS_REPLACE, spoken_fix
         for a_, b_ in TTS_REPLACE:
             s = s.replace(a_, b_)
-        return spoken_fix(tts_text(s))
-    return tts_text(s)
+        return spoken_fix(tts_text(s, natural=natural))
+    return tts_text(s, natural=natural)
 
 
 def make_voice(script: dict, chapters: list[dict], engine: str, reuse: bool) -> dict:

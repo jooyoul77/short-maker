@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import shutil
 import subprocess
 import sys
@@ -30,7 +31,8 @@ EP_MODE = "02"
 SRC_BADGE = "출처 · 연준·FRED"
 TEASER: str | None = None      # 다음 편 예고 (#198). None 이면 기존 출력과 같다
 CTA_SEC = 3.0
-SUB_Y, SUB_LINE, SUB_SIZE = 1565, 12, 78
+SUB_Y, SUB_SIZE = 1565, 78
+SUB_MAXW, SUB_MAX_CHARS = 920, 20      # #222: 글자수 고정 절단 대신 어절·폭 기준
 CARD = (50, 520, 1030, 880)
 
 # (읽을 문장, 카드) — 카드: (칩, 큰 글자, 부제). 숫자는 episodes_02 의 확인된 수치뿐.
@@ -135,10 +137,59 @@ def card_layer(card, t: float) -> Image.Image:
 _SUB: dict = {}
 
 
+def sub_lines(text: str, *, maxw: float = SUB_MAXW, size: int = SUB_SIZE, max_chars: int = SUB_MAX_CHARS) -> list[str]:
+    """자막 한 문장 → 줄 목록(#222). 어절 단위로만 나누고, 2줄이면 폭이 비슷하고 1글자 어절 경계를 피한다."""
+    t = re.sub(r"[\"'“”‘’]", "", text)
+    words = t.split()
+    if not words:
+        return []
+    f = font(size, "bold")
+    w = lambda s: f.getlength(s)  # noqa: E731
+    ok = lambda s: w(s) <= maxw and len(s) <= max_chars  # noqa: E731
+    clean = lambda ls: [x.rstrip(".,") for x in ls if x.rstrip(".,")]  # noqa: E731
+    # 한 어절이 혼자 한도를 넘으면 그 어절만 강제로 자른다
+    fixed = []
+    for wd in words:
+        while not ok(wd) and len(wd) > 1:
+            k = len(wd)
+            while k > 1 and not ok(wd[:k]):
+                k -= 1
+            fixed.append(wd[:k])
+            wd = wd[k:]
+        fixed.append(wd)
+    words = fixed
+    whole = " ".join(words)
+    if ok(whole):
+        return clean([whole])
+    best = None
+    for i in range(1, len(words)):
+        a, b = " ".join(words[:i]), " ".join(words[i:])
+        if not (ok(a) and ok(b)):
+            continue
+        sc = (abs(w(a) - w(b))
+              + (maxw * 0.6 if len(words[i - 1]) == 1 else 0) + (maxw * 0.6 if len(words[i]) == 1 else 0)
+             + (maxw if re.search(r"\d", words[i - 1]) and re.match(r"\d", words[i]) else 0))  # '2조 6,918억' 같은 금액은 붙여 둔다
+        if best is None or sc < best[0]:
+            best = (sc, [a, b])
+    if best:
+        return clean(best[1])
+    lines, cur = [], ""
+    for wd in words:
+        nxt = f"{cur} {wd}".strip()
+        if cur and not ok(nxt):
+            lines.append(cur)
+            cur = wd
+        else:
+            cur = nxt
+    if cur:
+        lines.append(cur)
+    return clean(lines)
+
+
 def sub_layer(line: str) -> Image.Image:
     if line not in _SUB:
         im = Image.new("RGBA", (SW, SH), (0, 0, 0, 0))
-        ImageDraw.Draw(im).text((SW / 2, SUB_Y), line, font=font(SUB_SIZE, "bold"), fill=(255, 255, 255, 255), anchor="mm", stroke_width=8, stroke_fill=(0, 0, 0, 255))
+        ImageDraw.Draw(im).text((SW / 2, SUB_Y), line, font=fit(line, SUB_SIZE, "bold", SUB_MAXW), fill=(255, 255, 255, 255), anchor="mm", stroke_width=8, stroke_fill=(0, 0, 0, 255))
         _SUB[line] = im
     return _SUB[line]
 
@@ -205,19 +256,35 @@ def _precheck_beats(items: list[dict], assemble, cues: list[dict], total: float,
     return cues, total
 
 
-def make_voice(reuse: bool) -> dict:
+def gaps_for(beats, pauses: dict | None = None) -> list[float]:
+    """비트 i 뒤 쉼. 다음 비트 카드 칩이 바뀌면 topic, 같으면 sentence(기본 0.28)."""
+    p = pauses or {}
+    ps = p.get("sentence", 0.28)
+    pt = p.get("topic", ps)
+    out = []
+    for i in range(len(beats)):
+        if i + 1 < len(beats) and beats[i + 1][1][0] != beats[i][1][0]:
+            out.append(pt)
+        else:
+            out.append(ps)
+    return out
+
+
+def make_voice(reuse: bool, *, pauses: dict | None = None) -> dict:
     from ai_gateway.audio_mastering import master_announcer_voice
     WORK.mkdir(parents=True, exist_ok=True)
     lr.WORK = WORK
     lr.EPISODE = EP_MODE
     vd = WORK / "voice"
     vd.mkdir(exist_ok=True)
-    items = [{"text": lr._speak(t), "out": str(vd / f"b{i:02d}.wav")} for i, (t, _) in enumerate(BEATS)]
+    # 자막 = 원문(숫자 그대로, cues[k]["text"]) / 음성 = _speak(natural=True)
+    items = [{"text": lr._speak(t, natural=True), "out": str(vd / f"b{i:02d}.wav")} for i, (t, _) in enumerate(BEATS)]
     state: dict = {}
     if not (reuse and all(Path(i["out"]).exists() for i in items)):
         _tts(items, state)
     def assemble():
-        rate, gap, lead = 48000, 0.28, 0.2
+        rate, lead = 48000, 0.2
+        gaps = gaps_for(BEATS, pauses)
         engine = state.get("engine") or ("qwen3_tts_clone" if av.available() else "fallback")
         speed = tts_speed(engine)
         log(f"말속도 x{speed:.2f} ({engine}) — " + ("배속 없음" if speed == 1.0 else "ECON_TTS_SPEED"))
@@ -231,8 +298,8 @@ def make_voice(reuse: bool) -> dict:
                 data = w.readframes(w.getnframes())
             dur = len(data) / 2 / rate
             cues.append({"text": text, "card": card, "start": t, "end": t + dur})
-            frames += [data, sil(gap)]
-            t += dur + gap
+            frames += [data, sil(gaps[i])]
+            t += dur + gaps[i]
         t_end = t
         total = max(t_end + 0.4, 30.5)      # 마지막 3초 = CTA (마지막 말 "풀영상에서…" 과 겹쳐 시작)
         frames.append(sil(total - t_end))
@@ -252,7 +319,7 @@ def make_voice(reuse: bool) -> dict:
 def chunk_subs(cues):
     subs = []
     for c in cues:
-        lines = lr.cue_lines(c["text"], SUB_LINE)
+        lines = sub_lines(c["text"]) or [c["text"]]
         tot = sum(len(x.replace(" ", "")) for x in lines) or 1
         t = c["start"]
         span = c["end"] - c["start"] + 0.15

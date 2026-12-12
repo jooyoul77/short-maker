@@ -46,26 +46,37 @@ _NUM = r"\d{1,3}(?:,\d{3})+|\d+"
 _RE = re.compile(rf"(?<![\d.])({_NUM})(?:\.(\d+))?(\s*%)?")
 
 
-def to_spoken(text: str) -> str:
-    """텍스트 속 아라비아 숫자를 읽는 대로 한글로 바꾼다. '+' 기호는 지우고 '%' 는 '퍼센트'."""
+_UNIT_AFTER_DEC = re.compile(r"(점 [영일이삼사오육칠팔구]+)(?=[원억조])")
+
+
+def to_spoken(text: str, *, natural: bool = False) -> str:
+    """텍스트 속 아라비아 숫자를 읽는 대로 한글로 바꾼다. '+' 기호는 지우고 '%' 는 '퍼센트'.
+
+    natural=True(#222): 소수 '삼 점 오', 앞 '-' 는 '마이너스', 억/조 뒤 '원' 띄움. 기본 False 는 기존 출력 그대로.
+    """
     t = re.sub(r"\+(?=\s*\d)", "", text)
+    if natural:
+        t = re.sub(r"(?<![\d\w])-(?=\s*\d)", "마이너스 ", t)
 
     def rep(m: re.Match) -> str:
         ip = int(m.group(1).replace(",", ""))
         s = int_to_ko(ip)
         if m.group(2):
-            s += "점" + _digits(m.group(2))
+            s += (" 점 " if natural else "점") + _digits(m.group(2))
         if m.group(3):
             s += " 퍼센트"
         return s
     t = _RE.sub(rep, t)
+    if natural:
+        t = t.replace("억원", "억 원").replace("조원", "조 원")
+        t = _UNIT_AFTER_DEC.sub(r"\1 ", t)
     t = t.replace("·", ", ").replace("…", ", ")
     return re.sub(r"\s{2,}", " ", t).strip()
 
 
-def split_tts_subtitle(text: str) -> dict:
+def split_tts_subtitle(text: str, *, natural: bool = False) -> dict:
     """한 문장을 자막용(숫자 그대로)과 음성용(한글 숫자)으로 나눈다."""
-    return {"subtitle_text": text, "tts_text": to_spoken(text)}
+    return {"subtitle_text": text, "tts_text": to_spoken(text, natural=natural)}
 
 
 _ARABIC = re.compile(r"\d")

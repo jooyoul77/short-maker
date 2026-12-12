@@ -27,7 +27,7 @@ FORBIDDEN_KEYS = frozenset({"cmd", "command", "shell", "exec", "args", "module",
 JOB_KEYS = {
     "issue_short": frozenset({"title", "hook", "beats", "cta", "source_badge", "facts", "meta", "bg",
                               "vtuber", "badge", "news_head", "next_teaser", "anchor", "anchor_loop",
-                              "video_precheck", "strict_kpi"}),
+                              "video_precheck", "strict_kpi", "pauses"}),
     # product_short 는 기존 주문서 키 그대로 — 키 목록은 worker.validate_order·guards 가 해석한다(None = 키 이름 형식만 검사).
     "product_short": None,
 }
@@ -175,6 +175,14 @@ def check_issue(p: dict, queue: Path) -> dict:
         if p["anchor"] not in ("none", "opening", "pip"):
             raise ValueError("anchor: none | opening | pip 중 하나여야 합니다")
         out["anchor"] = p["anchor"]
+    if p.get("pauses") is not None:
+        ps = p["pauses"]
+        if not isinstance(ps, dict) or set(ps) - {"sentence", "topic"}:
+            raise ValueError("pauses: sentence·topic 키만 허용합니다")
+        for k, v in ps.items():
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0.1 <= v <= 1.2:
+                raise ValueError(f"pauses.{k}: 0.1~1.2 사이 숫자여야 합니다")
+        out["pauses"] = {k: float(v) for k, v in ps.items()}
     if p.get("anchor_loop") is not None:
         out["anchor_loop"] = str(safe_path(p["anchor_loop"], queue, "anchor_loop"))
     return out

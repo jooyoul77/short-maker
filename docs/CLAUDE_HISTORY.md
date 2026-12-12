@@ -276,3 +276,9 @@
 - ① 요약: 리포트 `video-analyzer/reports/2026-12-12_yXI04FUNxEE.md` 판정 불가·자막 경로 a(유튜브 한국어 자막, 14552자)·엔진 gemini/gemini-3.8-flash(폴백 없음)·총 31.1초.
 - ② 근거: 커밋 해시는 로그 참조·주열님 요청 링크(youtu.be/yXI04FUNxEE)·`video-analyzer/reports/2026-12-12_yXI04FUNxEE.md`.
 - ③ 유효: 도구 코드 무변경(prompt v2 그대로) / 남은 위험: 유튜브 봇 차단·자막 없음, 긴 인터뷰 STT 시간.
+
+## #222 경제 쇼츠 자막·음성 분리·줄바꿈·쉼·앵커 기본값 (2026-12-12)
+
+- 음성만 `to_spoken(natural=True)`(`삼 점 오`·`마이너스`·`억 원`), 자막은 원문 숫자 유지. `shorts_02.sub_lines` 어절·폭 균형 줄바꿈(12자 절단 폐지).
+- 컷 쉼 `gaps_for`(주문서 `pauses: {sentence, topic}` 0.1~1.2), `issue_short` 기본 앵커 `pip`(끄려면 `"anchor":"none"`).
+- 테스트 `tests/test_issue_subs_anchor_pauses.py`, 프리뷰 `rendered/issue_subs_preview_222.png`.

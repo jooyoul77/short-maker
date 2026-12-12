@@ -218,7 +218,7 @@ def render_all(o: dict, out_root: Path, reuse: bool, vtuber: bool, anchor: str =
     install_top_layer(s2, o.get("badge"), o.get("news_head"))
     name, W = o["name"], s2.WORK
     W.mkdir(parents=True, exist_ok=True)
-    v = s2.make_voice(reuse)                # 문장을 고쳤으면 --reuse 금지
+    v = (s2.make_voice(reuse, pauses=o["pauses"]) if o.get("pauses") else s2.make_voice(reuse))                # 문장을 고쳤으면 --reuse 금지
     lr.log(f"음성 {v['total']:.1f}초")
     sil = W / "silent.mp4"
     s2.render(v, s2.vbg(ensure_bg(s2.LONG_BG, o.get("bg"))), sil)
@@ -264,7 +264,7 @@ def main(argv=None) -> int:
     ap.add_argument("--reuse", action="store_true")
     ap.add_argument("--no-vtuber", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
-    ap.add_argument("--anchor", choices=("none", "opening", "pip"), default=None, help="실사 앵커 루프 (기본 none)")
+    ap.add_argument("--anchor", choices=("none", "opening", "pip"), default=None, help="실사 앵커 루프 (기본 pip)")
     ap.add_argument("--anchor-loop", default=None, help="기본 rendered/anchor_real_desk_loop_5s.mp4")
     a = ap.parse_args(argv)
     try:
@@ -291,8 +291,10 @@ def main(argv=None) -> int:
         t = o.get("next_teaser")
         print("[dry-run] 다음 편 예고: " + (f'"{t}" (마지막 3초)' if t else "없음"))
         return 0
+    anchor = a.anchor or o.get("anchor", "pip")      # #222: 기본 실사 앵커 PIP (끄려면 "anchor": "none")
+    print(f"앵커: {anchor}")
     done = render_all(o, out_root, a.reuse, vtuber=o.get("vtuber", True) and not a.no_vtuber,
-                      anchor=a.anchor or o.get("anchor", "none"), anchor_loop=a.anchor_loop or o.get("anchor_loop"))
+                      anchor=anchor, anchor_loop=a.anchor_loop or o.get("anchor_loop"))
     t = o.get("next_teaser")
     print("@@OUTPUT " + json.dumps({"files": [str(f) for f in done], "video_precheck": o.get("_video_precheck"),
                                     "next_teaser": {"text": t, "sec": 3.0} if t else None}, ensure_ascii=False))
