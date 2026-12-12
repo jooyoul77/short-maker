@@ -59,3 +59,10 @@
 
 - 워크스페이스: `work/anchor_power_abc/` (mp3 4개 · report.json)
 - 드라이브: `shorts-queue/rendered/voice_design_v2_locked/anchor_power_abc/`
+
+## ⑧ 잠금 — B안 (2026-12-12, #236)
+- 결정: 주열님이 A/B/C 중 **B(컷당 핵심 단어 1개 강조)** 선택. 끝맺음(A)·숫자 쉼(C) 값은 채택하지 않았다(끝음절 DSP 없음).
+- 잠근 값: 길이 ×1.10 · +1.5dB · 피치 불변(Δ≤0.3반음) · 10ms 크로스페이드, 쉼 0.35/0.6/0.8초, STT 자모 CER ≤0.18·숫자 누락 0%.
+- 기준: `anchor_power_B_emphasis.mp3`(9.76초·평균 −20.5dB·최대 −4.4dB), seed 202, 참조 `anchor_v2_seed202_pause.wav`(sha 접두 `ebe21090fd5b6980`).
+- 운영 연결: 주문서 `issue_short.emphasis` → `shorts_02.EMPHASIS` → `anchor_voice.batch` 성공 시 `anchor_emphasis.emphasize_items`. 미지정 컷·폴백 음성은 비강조 통과.
+- 원본 후보 4개 mp3와 참조 wav는 그대로 보존(config `emphasis_lock.originals_preserved`).

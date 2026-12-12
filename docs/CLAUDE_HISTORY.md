@@ -311,3 +311,8 @@
 - 새 랩 `studio/tools/anchor_power_lab.py`(끝맺음 A·강조 B·숫자 쉼 C, 잠근 anchor_v2 복제 3문장만 합성) + control 포함 4벌 −20 LUFS mp3, 리포트 `docs/reviews/anchor_power_abc_report.md`.
 - 근거: 커밋 2760956 + 후속, 12컷 STT 전부 CER 0.0·숫자 누락 0, 창 바깥 최대차 3.1e-05(≤1e-3), 드라이브 `shorts-queue/rendered/voice_design_v2_locked/anchor_power_abc/`.
 - 유효: 아직 잠그지 않았다(주열님이 A/B/C 중 1개 선택 대기, 조합 금지). 남은 위험: 3컷 기준이라 11컷 전체·쉼 규칙 반영은 선택 뒤, 청취 확인 전.
+
+## #236 앵커 음성 B안(핵심 단어 강조) 잠금 (2026-12-12)
+- `anchor_v2.emphasis_lock` 기록 + `studio/tools/anchor_emphasis.py`(×1.10·+1.5dB·피치 불변) 를 `anchor_voice.batch`·`shorts_02.EMPHASIS`·`issue_short.emphasis` 에 연결, 기본 쉼 0.35/0.6/0.8.
+- 근거: 이번 커밋(feat/lock/docs 3개), 합성·재렌더 0회, 관련 pytest·`--selftest` 통과.
+- 유효: B는 테스트 3컷 근거이고 운영 11컷 실측·청취는 다음 렌더에서 쌓인다. 남은 위험: 정렬 실패 컷은 비강조로 통과.
