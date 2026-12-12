@@ -1,0 +1,19 @@
+{
+  "rc": 0,
+  "seconds": 181,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261212-154723_claude_task_229_shutdown_serious_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "issue_20261212_shutdown_senate_v5.srt",
+    "issue_20261212_shutdown_senate_v5_final.mp4",
+    "issue_20261212_shutdown_senate_v5_final.script.txt",
+    "issue_20261212_shutdown_senate_v5_final_script.json",
+    "issue_20261212_shutdown_senate_v5_meta.txt",
+    "issue_20261212_shutdown_senate_v5_order.json",
+    "issue_20261212_shutdown_senate_v5_verify.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-12 15:50:25"
+}
