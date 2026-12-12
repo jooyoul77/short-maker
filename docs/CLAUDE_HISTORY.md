@@ -325,3 +325,7 @@
 - #238 im-not-ai 4단계: safe_rewrite·gate_script(쇼츠 게이트, 경고만)·CHANNEL_PROFILES·PROMPT_SUMMARY·블로그 발행 전 경고(output/anti_ai/*.jsonl)
 - 게이트는 차단하지 않음. 윤문본에 숫자·인용 error 있으면 원본 사용. 자동 재윤문은 1주 오탐률 후 판단
 - 테스트: tests/test_script_gate.py, tests/test_anti_ai_channel.py
+
+- 2026-12-12 #239: CLAUDE.md 다이어트(7,330자 → 2,605자). 상세는 docs/CLAUDE_DETAIL.md 로 이동, CLAUDE_HISTORY 통독 금지 규칙 추가.
+- 근거: #235 토큰 낭비 진단 Top 2 (CLAUDE.md 매 호출 상주 6.5k토큰 × 18호출).
+- 되돌리기: git revert <커밋>. 상세 원문은 그 커밋의 CLAUDE.md 에 그대로 있다.
