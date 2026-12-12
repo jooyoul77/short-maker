@@ -270,3 +270,9 @@
 - ① 요약: 리포트 3편 `video-analyzer/reports/2026-12-12_{12vdkYE37dk,MruzW8_4_ZU,hb7BoGkT0jE}.md` 모두 판정 불가·자막 경로 a(유튜브 한국어 자막, 17775·7028·4564자)·엔진 gemini/gemini-3.8-flash(폴백 없음)·편당 총 32.6·33.0·36.8초.
 - ② 근거: 커밋 해시는 로그 참조·주열님 요청 링크 3개(youtu.be/12vdkYE37dk·MruzW8_4_ZU·hb7BoGkT0jE)·`video-analyzer/reports/*`.
 - ③ 유효: 도구 코드 무변경(prompt v2 그대로) / 남은 위험: 유튜브 봇 차단·자막 없음, 긴 영상 STT 시간.
+
+## #215 video-analyzer 실전 분석 — 클리프 애스니스 AI·퀀트 인터뷰 (2026-12-12)
+
+- ① 요약: 리포트 `video-analyzer/reports/2026-12-12_yXI04FUNxEE.md` 판정 불가·자막 경로 a(유튜브 한국어 자막, 14552자)·엔진 gemini/gemini-3.8-flash(폴백 없음)·총 31.1초.
+- ② 근거: 커밋 해시는 로그 참조·주열님 요청 링크(youtu.be/yXI04FUNxEE)·`video-analyzer/reports/2026-12-12_yXI04FUNxEE.md`.
+- ③ 유효: 도구 코드 무변경(prompt v2 그대로) / 남은 위험: 유튜브 봇 차단·자막 없음, 긴 인터뷰 STT 시간.

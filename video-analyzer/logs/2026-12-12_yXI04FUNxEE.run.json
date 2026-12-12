@@ -1,0 +1,27 @@
+{
+  "runs": [
+    {
+      "url": "https://youtu.be/yXI04FUNxEE",
+      "video_id": "yXI04FUNxEE",
+      "at": "2026-12-12T13:09:08+09:00",
+      "subtitle_step": "a",
+      "subtitle_chars": 14552,
+      "engine": "gemini",
+      "model": "gemini-3.8-flash",
+      "seconds": {
+        "meta": 2.6,
+        "subtitle_a": 1.1,
+        "llm": 27.4,
+        "total": 31.1,
+        "excluding_download": 27.4
+      },
+      "retries": 0,
+      "failures": [],
+      "notes": [],
+      "cached": false,
+      "report": "2026-12-12_yXI04FUNxEE.md",
+      "report_lines": 27,
+      "report_chars": 931
+    }
+  ]
+}
