@@ -148,8 +148,9 @@
 - **매 컷마다 넣지 않는다.** 영상당 최대 6회, 효과음끼리 최소 1.2초 간격.
 - 볼륨은 항상 **-14 ~ -12 dB** 로 고정(clamp). 내레이션(A1)을 가리지 않도록 `earshot`(VAD, 음성 구간 감지)으로
   말소리를 찾아 whoosh/pop 을 ±0.3초 안에서 **말소리가 가장 적은 곳**으로 자동 이동.
-- 소리 파일: `assets/sfx/<kind>.wav` 가 있으면 그것(직접 넣은 무료 효과음), 없으면 합성음(0원).
-  Phase 37부터 `whoosh`(0.25초)·`pop`(0.12초)·`ding`(0.35초)·`alert_low`(0.2초)와 실사용 4종은 numpy 로 합성(피크 -3 dBFS, 앞뒤 페이드):
+- 소리 파일 우선순위: `assets/sfx/plink/<kind>.wav`(Phase 240 plinkfx CC0 실음원) → `assets/sfx/<kind>.wav`(직접 넣은 무료 효과음) → numpy 합성음(0원). 되돌리려면 plink 파일만 지운다.
+  Phase 240부터 `pop`(0.067초·피크 -5.5 dBFS)·`whoosh`(0.436초·-3.0)·`ding`(0.431초·-2.0)·`snap`(0.071초·-3.0)은 plinkfx v0.3.0(소리 CC0 1.0·엔진 MIT, github.com/maximilianfeix/plinkfx)에서 뽑아 48 kHz stereo 로 맞췄다 — 출처·재현 명령은 `assets/sfx/plink/README.md`.
+  `alert_low`(0.2초)와 실사용 4종(`spray`·`wipe`·`boil`·`chop`)·`kitchen_snap`(0.18초)·`fabric_soft`(0.32초)는 그대로 numpy 합성(피크 -3 dBFS, 앞뒤 페이드):
   `studio\.venv\Scripts\python.exe -m studio.pipeline.audio_kit` (없는 것만) / `--force` (다시 만들고 옛 파일은 `assets/_audio_backup/`).
 - 코드: `studio/pipeline/sfx.py`, 믹스 `studio/pipeline/ffmpeg.py::final_args`.
 

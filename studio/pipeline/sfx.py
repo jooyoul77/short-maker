@@ -13,7 +13,7 @@
   earshot(VAD, 음성 구간 감지)로 내레이션 말소리를 찾아 whoosh/pop 은 ±0.3s 안에서 말소리가 가장 적은 곳으로 옮긴다.
   (ding 은 숫자를 '말하는 순간' 강조가 목적이라 배지 시각 바로 앞 빈틈만 찾는다.)
 
-assets/sfx/<kind>.wav 가 있으면 그 파일(직접 넣은 무료 효과음)을, 없으면 ffmpeg 합성음을 만든다(0원).
+assets/sfx/plink/<kind>.wav(plinkfx CC0 실음원) -> assets/sfx/<kind>.wav(직접 넣은 파일) -> 합성음 순으로 쓴다(0원).
 """
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ from studio.core.paths import ROOT
 from studio.pipeline import ffmpeg as ff
 
 SFX_DIR = ROOT / "assets" / "sfx"
+PLINK_DIR = SFX_DIR / "plink"       # (Phase 240) plinkfx CC0 실음원 — 합성음보다 먼저 찾는다
 GAIN_MIN, GAIN_MAX = -14.0, -12.0
 DEFAULTS = {"enabled": False, "kind": "whoosh", "gain_db": -13.0, "lead": 0.12,
             "hook": True, "transitions": True, "max_transitions": 2, "numbers": True, "cta": True,
@@ -42,7 +43,7 @@ RECIPES = {
     "snap": ("aevalsrc='0.8*sin(2*PI*1800*t)*exp(-90*t)+0.6*sin(2*PI*240*t)*exp(-45*t)':s=48000:d=0.09,"
              "afade=t=in:st=0:d=0.002,alimiter=limit=0.9"),
 }
-LENGTH = {"whoosh": 0.25, "pop": 0.12, "ding": 0.35, "snap": 0.09, "kitchen_snap": 0.18, "alert_low": 0.2,
+LENGTH = {"whoosh": 0.436, "pop": 0.067, "ding": 0.431, "snap": 0.071, "kitchen_snap": 0.18, "alert_low": 0.2,
           "spray": 0.45, "wipe": 0.5, "boil": 1.2, "chop": 0.15}
 # (Phase 37) 주문서 sfx_profile: 제품 실사용 소리. 훅 진입 pop 대신 + 시연(before_after 전환·시연 씬 시작)에 깐다.
 PROFILES = ("spray", "wipe", "boil", "chop")
@@ -60,7 +61,10 @@ def clamp_gain(g: float) -> float:
 
 
 def ensure_sfx(kind: str = "whoosh") -> Path:
-    """assets/sfx/<kind>.wav 가 있으면 그것을, 없으면 합성해서 저장한다."""
+    """assets/sfx/plink/<kind>.wav(CC0 실음원) → assets/sfx/<kind>.wav(직접 넣은 파일) → 합성음 순."""
+    p = PLINK_DIR / f"{kind}.wav"
+    if p.exists():
+        return p
     f = SFX_DIR / f"{kind}.wav"
     if f.exists():
         return f
@@ -69,7 +73,7 @@ def ensure_sfx(kind: str = "whoosh") -> Path:
         return audio_kit.ensure(kind)
     if kind not in RECIPES:
         raise ValueError(f"알 수 없는 효과음: {kind} (whoosh|pop|ding|snap|alert_low|spray|wipe|boil|chop "
-                         f"또는 assets/sfx/{kind}.wav 를 넣으세요)")
+                         f"또는 assets/sfx/plink/{kind}.wav·assets/sfx/{kind}.wav 를 넣으세요)")
     SFX_DIR.mkdir(parents=True, exist_ok=True)
     ff.run_ffmpeg(["-f", "lavfi", "-i", RECIPES[kind], "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le",
                    f.relative_to(ROOT).as_posix()], ROOT)
