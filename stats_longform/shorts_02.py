@@ -20,7 +20,7 @@ from PIL import Image, ImageDraw, ImageFilter
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from stats_longform import longform_render as lr  # noqa: E402
-from stats_longform.common import PAL, font, tts_text  # noqa: E402
+from stats_longform.common import PAL, font, tts_speed, tts_text  # noqa: E402
 from studio.tools import anchor_voice as av  # noqa: E402
 
 SW, SH, FPS = 1080, 1920, 30
@@ -154,16 +154,29 @@ def teaser_layer(text: str, t: float) -> Image.Image:
 
 
 # ---------------------------------------------------------------- 음성
-def _tts(items: list[dict]) -> dict:
+def _tts(items: list[dict], state: dict | None = None) -> dict:
     """anchor_v2 참조 복제(#212) → 실패·미설치면 소희 배치로 폴백. 둘 다 실패면 예외."""
     r = av.batch(items, engine="qwen", fallback=lambda it: lr._tts_batch(it, "qwen"), log=log)
     log(f"TTS 엔진: {r.get('engine')}")
     if r.get("engine") == "none":
         raise RuntimeError(f"TTS 합성 실패: {r.get('error')}")
+    if state is not None:
+        if state.get("engine") and state["engine"] != r.get("engine"):
+            log(f"경고: 재합성 엔진이 달라짐({state['engine']} → {r.get('engine')}) — 속도는 첫 엔진 기준")
+        else:
+            state["engine"] = r.get("engine")
     return r
 
 
-def _precheck_beats(items: list[dict], assemble, cues: list[dict], total: float) -> tuple[list[dict], float]:
+def cut_filter(speed: float) -> str:
+    """문장 wav 무음 트림(앞·뒤) 필터. speed 가 1.0 이 아닐 때만 atempo 를 덧붙인다."""
+    f = ("silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.03,areverse,"
+         "silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.05,areverse")
+    return f if abs(speed - 1.0) < 1e-9 else f + f",atempo={speed:.2f}"
+
+
+def _precheck_beats(items: list[dict], assemble, cues: list[dict], total: float,
+                    state: dict | None = None) -> tuple[list[dict], float]:
     """작업 지시서 #184: 조립 직후 비트별 STT 검사. 실패 비트만 1회 다시 합성하고, 그래도 실패면 중단."""
     from studio.pipeline.number_ko import respace_tts_text
     from studio.tools import voice_precheck as vc
@@ -182,7 +195,7 @@ def _precheck_beats(items: list[dict], assemble, cues: list[dict], total: float)
             Path(it["out"]).unlink(missing_ok=True)      # 배치 워커는 있는 파일을 건너뛴다
             redo.append({"text": text, "out": it["out"]})
         log(f"발음 선검증 실패 비트 {rep['failed']} — 다시 합성")
-        _tts(redo)
+        _tts(redo, state)
         cues, total = assemble()
         rep = vc.precheck_voice(WORK / "narration_raw.wav", plan, **kw)
     if rep["status"] == "skipped":
@@ -200,16 +213,19 @@ def make_voice(reuse: bool) -> dict:
     vd = WORK / "voice"
     vd.mkdir(exist_ok=True)
     items = [{"text": lr._speak(t), "out": str(vd / f"b{i:02d}.wav")} for i, (t, _) in enumerate(BEATS)]
+    state: dict = {}
     if not (reuse and all(Path(i["out"]).exists() for i in items)):
-        _tts(items)
+        _tts(items, state)
     def assemble():
         rate, gap, lead = 48000, 0.28, 0.2
+        engine = state.get("engine") or ("qwen3_tts_clone" if av.available() else "fallback")
+        speed = tts_speed(engine)
+        log(f"말속도 x{speed:.2f} ({engine}) — " + ("배속 없음" if speed == 1.0 else "ECON_TTS_SPEED"))
         sil = lambda s: b"\x00\x00" * int(rate * s)  # noqa: E731
         frames, t, cues = [sil(lead)], lead, []
         for i, (text, card) in enumerate(BEATS):
             src, pcm = vd / f"b{i:02d}.wav", vd / f"b{i:02d}_48k.wav"
-            lr.ff(["-i", str(src), "-af", "silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.03,areverse,"
-                   "silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.05,areverse," + lr.econ_atempo(),
+            lr.ff(["-i", str(src), "-af", cut_filter(speed),
                    "-ar", str(rate), "-ac", "1", "-sample_fmt", "s16", str(pcm)])
             with wave.open(str(pcm)) as w:
                 data = w.readframes(w.getnframes())
@@ -226,7 +242,7 @@ def make_voice(reuse: bool) -> dict:
             w.writeframes(b"".join(frames))
         return cues, total
 
-    cues, total = _precheck_beats(items, assemble, *assemble())
+    cues, total = _precheck_beats(items, assemble, *assemble(), state)
     raw = WORK / "narration_raw.wav"
     mastered = WORK / "narration.wav"
     master_announcer_voice(raw, mastered)

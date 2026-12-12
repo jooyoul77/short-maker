@@ -159,6 +159,28 @@ def econ_atempo() -> str:
     return f"atempo={min(max(ECON_TTS_SPEED, 1.0), 1.2):.2f}"
 
 
+ANCHOR_V2_TTS_SPEED = 1.0          # 작업 지시서 #213: anchor_v2 참조 복제는 배속하지 않는다(무음 트림만)
+ANCHOR_V2_ENGINES = ("qwen3_tts_clone",)
+
+
+def tts_speed(engine: str | None = None) -> float:
+    """문장 wav 에 걸 말속도. ECON_TTS_SPEED 환경변수를 명시했을 때만 그 값(1.0~1.2 클램프),
+    anchor_v2 복제 엔진이면 1.0, 그 외(소희 폴백·미지정)는 ECON_TTS_SPEED(1.17)."""
+    import os
+    raw = (os.environ.get("ECON_TTS_SPEED") or "").strip()
+    if raw:
+        try:
+            return min(max(float(raw), 1.0), 1.2)
+        except ValueError:
+            pass
+    return ANCHOR_V2_TTS_SPEED if engine in ANCHOR_V2_ENGINES else ECON_TTS_SPEED
+
+
+def atempo_for(engine: str | None = None) -> str:
+    """tts_speed(engine) 를 ffmpeg 필터 문자열로. 1.0 이면 `atempo=1.00`(호출부에서 생략 판단)."""
+    return f"atempo={tts_speed(engine):.2f}"
+
+
 def tts_text(text: str) -> str:
     """화면 자막용 문장 → 읽기용(작업 지시서 #80). 숫자는 전부 한글로(3.5% → 삼점오 퍼센트), 자막은 원문 그대로 둔다.
 
