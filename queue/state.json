@@ -1563,6 +1563,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_2d48dec822f83908": {
+      "name": "claude_task_236_anchor_b_emphasis_lock.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-12 17:39:56",
+      "updated_at": "2026-12-12 17:39:56",
+      "pending_since": "2026-12-12 17:39:56",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
