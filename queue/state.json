@@ -1373,12 +1373,18 @@
     "qk_9613e1138255e3e7": {
       "name": "claude_task_229_shutdown_serious.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-12 15:47:21",
+        "expires_at": "2026-12-12 15:57:21",
+        "renewed_at": "2026-12-12 15:47:21"
+      },
       "created_at": "2026-12-12 15:47:18",
-      "updated_at": "2026-12-12 15:47:18",
+      "updated_at": "2026-12-12 15:47:21",
       "pending_since": "2026-12-12 15:47:18",
       "next_retry_at": null,
       "last_error": null,
