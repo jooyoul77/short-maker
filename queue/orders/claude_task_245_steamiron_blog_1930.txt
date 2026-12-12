@@ -1,0 +1,38 @@
+작업 지시서 #245 — 2026-12-12(토) 19:30 네이버 블로그 1편 발행 · 고단가 핫템 수익형(스팀다리미 4종 · 쿠팡 파트너스 링크 카드 4개)
+
+[배경]
+- 원격 클라우드 브라우저는 네이버가 로그인을 차단("이 환경에서는 로그인할 수 없어요")한다. 집 PC의 기존 네이버 세션(naver_blog_poster.py)으로 발행한다.
+- 원고·이미지 제작과 드라이브 업로드가 끝났다. 새로 만들지 말고 아래 파일을 그대로 쓴다.
+- 이 글은 **수익형 글**이다. 쿠팡 파트너스 링크 카드 4개와 하단 대가성 문구가 반드시 들어가야 한다(원고에 `{{link:...}}` 4줄과 문구가 이미 들어 있음).
+- 원고는 이미 naver_blog_poster.py 머리말(title/category/category_no/tags/images/mode) 형식이고, 이미지 7장이 원고와 **같은 폴더**에 있으므로 상대경로가 그대로 동작한다.
+
+[원고]
+- 원고: `G:\내 드라이브\shorts-queue\blog_drafts\blog_20261212_1930\blog_20261212_1930_draft.md` (Drive id `1KvxlwLgmLmLWi0vefmH5Zf2NJYFZ8-jB`)
+- 이미지 7장 같은 폴더 (Drive 폴더 id `1Q5Quj1u8YDDH6J0ROltq117PPA6d2uPT`)
+  (`cover.jpg` 대표, `table_compare.png` 4종 비교표, `body_tank_chart.png` 물통 그래프, `body_products.jpg` 제품 4컷, `body_scene.jpg` 스팀 장면, `body_detail.jpg` 흡착 헤드 디테일, `steamiron_gif.gif` 780×439·24프레임)
+- 제목: 스팀다리미 진공흡착 vs 스탠드형 차이 | 5만~18만 원 4종, 다리미판 없이 되는 기준
+- 카테고리: ⚡ 오늘의 특가 · 득템 (categoryNo: 12) / 전체공개·댓글허용·검색허용
+- 태그 5개: 스팀다리미, 진공흡착스팀다리미, 핸디형스팀다리미, 스탠드스팀다리미, 한경희스팀다리미
+- 실행: `python naver_blog_poster.py --post "G:\내 드라이브\shorts-queue\blog_drafts\blog_20261212_1930\blog_20261212_1930_draft.md" --publish`
+
+[링크 카드 4개 — 원고에 `{{link:URL}}` 로 들어 있음]
+1. 신일 2in1 폴딩 스팀다리미 SEI-HB1300NEO 56,800원(정가 99,000·42%↓) https://link.coupang.com/a/jp77YNiPzE
+2. 한경희생활과학 핸디형 진공 흡착 스팀다리미 HL-SI510 89,100원(정가 159,000·43%↓) https://link.coupang.com/a/jp8hVfYRBR
+3. 한경희생활과학 3단조절 스탠드형 스팀다리미 HESI-D1800WG 119,000원(정가 249,000·52%↓) https://link.coupang.com/a/jp8a4hlyA8
+4. 니카사 진공흡착 스팀다리미 시즌2 HN0270SK 180,000원(정가 198,000·9%↓) https://link.coupang.com/a/jp8cKB4fPo
+
+[검증 항목]
+- 실제 URL(`https://blog.naver.com/ohjooyoul/...`)과 발행 시각
+- og:title, og:image(대표 이미지가 `cover.jpg`인지)
+- 본문 이미지 7장 모두 렌더, 비교표(`table_compare.png`)와 그래프(`body_tank_chart.png`)가 깨지지 않는지, GIF가 mp4로 변환·자동재생되는지
+- 링크 카드 4개가 썸네일·별점·리뷰 수가 보이는 카드로 삽입됐는지(텍스트 URL로만 남으면 실패로 기록)
+- 카테고리·태그 5개 적용, 하단 대가성 문구("이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.") 노출
+- `link.coupang.com` 링크 4개 존재
+
+[리포트]
+`G:\내 드라이브\shorts-queue\rendered\naver_blog_publish_1212_1930_report.json` 에 제목·URL·발행 시각·검증 결과(이미지 7장·링크 카드 4개·태그·카테고리·GIF 재생)를 적는다.
+
+[주의]
+- 집 PC 네이버 세션이 로그아웃이면 임의로 새 계정을 만들지 말고 `rendered/naver_blog_publish_1212_1930_report.json`에 `"status": "blocked_login"` 과 화면 상태를 적고 멈춘다.
+- 본문 문구·수치·링크(가격은 2026-12-12 확인 기준)를 임의로 바꾸지 않는다. 오타가 보이면 발행 후 같은 URL로 수정 발행하고 결과 로그에 남긴다.
+- 링크 카드가 만들어지지 않으면 URL만 텍스트로 남기지 말고, 실패로 리포트에 적고 4개 카드 상태를 각각 기록한다.
