@@ -1407,12 +1407,18 @@
     "qk_5d1de23a196737bd": {
       "name": "claude_task_230_video_analyzer_LtcUh6i9Pzo.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-12 15:58:39",
+        "expires_at": "2026-12-12 16:08:39",
+        "renewed_at": "2026-12-12 15:58:39"
+      },
       "created_at": "2026-12-12 15:58:36",
-      "updated_at": "2026-12-12 15:58:36",
+      "updated_at": "2026-12-12 15:58:39",
       "pending_since": "2026-12-12 15:58:36",
       "next_retry_at": null,
       "last_error": null,
