@@ -856,21 +856,15 @@
     "qk_b57a6b1d7e15330b": {
       "name": "direct_run_216_2_econ_kospi_1212.json",
       "kind": "direct",
-      "state": "processing",
-      "attempts": 0,
+      "state": "failed",
+      "attempts": 1,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:12528:2026-12-11T12:04:36",
-        "pid": 12528,
-        "acquired_at": "2026-12-12 13:23:19",
-        "expires_at": "2026-12-12 13:33:19",
-        "renewed_at": "2026-12-12 13:23:19"
-      },
+      "lease": null,
       "created_at": "2026-12-12 13:20:12",
-      "updated_at": "2026-12-12 13:23:19",
-      "pending_since": "2026-12-12 13:20:12",
-      "next_retry_at": null,
-      "last_error": null,
+      "updated_at": "2026-12-12 13:25:37",
+      "pending_since": "2026-12-12 13:25:37",
+      "next_retry_at": "2026-12-12 13:26:37",
+      "last_error": "direct 실패 (워커 로그 참고)",
       "result": null,
       "source": "github",
       "archived_at": null
