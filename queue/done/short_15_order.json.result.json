@@ -1,0 +1,17 @@
+{
+  "rc": 0,
+  "seconds": 196,
+  "log": "D:\\shorts-maker\\output\\worker\\worker.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "sink_splash_guard_v1_cover.png",
+    "sink_splash_guard_v1_final.mp4",
+    "sink_splash_guard_v1_meta.txt",
+    "sink_splash_guard_v1_order.json",
+    "sink_splash_guard_v1_report.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-13 08:39:24"
+}

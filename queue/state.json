@@ -2142,29 +2142,39 @@
     "qk_1ae76282b0d627fd": {
       "name": "short_15_order.json",
       "kind": "order",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:12528:2026-12-11T12:04:36",
-        "pid": 12528,
-        "acquired_at": "2026-12-13 08:36:05",
-        "expires_at": "2026-12-13 08:46:05",
-        "renewed_at": "2026-12-13 08:36:05"
-      },
+      "lease": null,
       "created_at": "2026-12-13 08:36:01",
-      "updated_at": "2026-12-13 08:36:05",
+      "updated_at": "2026-12-13 08:39:24",
       "pending_since": "2026-12-13 08:36:01",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 196,
+        "log": "D:\\shorts-maker\\output\\worker\\worker.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "sink_splash_guard_v1_cover.png",
+          "sink_splash_guard_v1_final.mp4",
+          "sink_splash_guard_v1_meta.txt",
+          "sink_splash_guard_v1_order.json",
+          "sink_splash_guard_v1_report.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-13 08:39:24"
+      },
       "source": "drive-import",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-13 05:01:40"
+    "last_success_at": "2026-12-13 08:39:24"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
