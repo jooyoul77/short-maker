@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 428,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261212-191838_claude_task_244_graph_cut_rerun_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-12 19:25:48"
+}
