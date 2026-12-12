@@ -160,6 +160,24 @@ def test_batch_applies_emphasis_on_clone_success(tmp_path, monkeypatch, fixed):
     assert fmt == "flt"                            # 워커가 쓴 float 형식을 그대로 유지
 
 
+def test_make_voice_passes_emphasis_word(monkeypatch, tmp_path):
+    """운영 조립 전에 emphasis_word 가 컷 항목에 실린다(합성은 멈추고 항목만 본다)."""
+    from stats_longform import shorts_02 as s2
+    seen = {}
+    monkeypatch.setattr(s2, "WORK", tmp_path)
+    monkeypatch.setattr(s2, "BEATS", [("셧다운 우려가 커졌다", ("a", "b", "c")), ("점도포가 변수다", ("a", "b", "c"))])
+    monkeypatch.setattr(s2, "EMPHASIS", ["셧다운", None])
+
+    def fake_tts(items, state=None):
+        seen["items"] = items
+        raise RuntimeError("stop")
+    monkeypatch.setattr(s2, "_tts", fake_tts)
+    with pytest.raises(RuntimeError, match="stop"):
+        s2.make_voice(False)
+    words = [i.get("emphasis_word") for i in seen["items"]]
+    assert words == ["셧다운", None]
+
+
 def test_check_issue_emphasis():
     from pathlib import Path
     from studio.direct_run import check_issue
