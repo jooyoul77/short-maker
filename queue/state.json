@@ -1567,12 +1567,18 @@
     "qk_2d48dec822f83908": {
       "name": "claude_task_236_anchor_b_emphasis_lock.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-12 17:39:58",
+        "expires_at": "2026-12-12 17:49:58",
+        "renewed_at": "2026-12-12 17:39:58"
+      },
       "created_at": "2026-12-12 17:39:56",
-      "updated_at": "2026-12-12 17:39:56",
+      "updated_at": "2026-12-12 17:39:58",
       "pending_since": "2026-12-12 17:39:56",
       "next_retry_at": null,
       "last_error": null,
