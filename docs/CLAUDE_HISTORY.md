@@ -306,3 +306,8 @@
 ## #233 im-not-ai 연동 — AI 티 패턴 8종 + 보존 게이트 (2026-12-12)
 - `ai_gateway/humanize_preserve.py`(숫자·인용·서법·대구 보존 검사) 신규, `anti_ai_check.py` BANNED 8종·반복 warn 2종·`--reference`, `server.py` `reference`, 문서 `docs/HUMANIZE_KR.md`.
 - 테스트 pytest 33 passed, selftest 6/6·5/5, 플러그인 humanize-korean 2.5.4 설치 · 커밋 d36df78 (upstream 06e8c3d).
+
+## #234 앵커 음성 힘 강화 A/B/C 샘플 (2026-12-12)
+- 새 랩 `studio/tools/anchor_power_lab.py`(끝맺음 A·강조 B·숫자 쉼 C, 잠근 anchor_v2 복제 3문장만 합성) + control 포함 4벌 −20 LUFS mp3, 리포트 `docs/reviews/anchor_power_abc_report.md`.
+- 근거: 커밋 2760956 + 후속, 12컷 STT 전부 CER 0.0·숫자 누락 0, 창 바깥 최대차 3.1e-05(≤1e-3), 드라이브 `shorts-queue/rendered/voice_design_v2_locked/anchor_power_abc/`.
+- 유효: 아직 잠그지 않았다(주열님이 A/B/C 중 1개 선택 대기, 조합 금지). 남은 위험: 3컷 기준이라 11컷 전체·쉼 규칙 반영은 선택 뒤, 청취 확인 전.
