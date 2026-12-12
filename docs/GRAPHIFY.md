@@ -15,7 +15,8 @@ python -m venv .venv-graphify
 ```
 cd studio            # 또는 stats_longform
 ..\.venv-graphify\Scripts\graphify.exe extract . --code-only --exclude graphify-out
-..\.venv-graphify\Scripts\graphify.exe cluster-only .
+..\.venv-graphify\Scripts\graphify.exe cluster-only .            # 커뮤니티 이름까지 붙임(이름 붙이기에만 LLM 사용 가능)
+..\.venv-graphify\Scripts\graphify.exe cluster-only . --no-label   # 이름 붙이기 생략 = 완전 0토큰
 ..\.venv-graphify\Scripts\graphify.exe update .     # 코드가 바뀐 뒤
 ```
 지도가 낡았는지: 리포트의 `Built from commit` 과 `git rev-parse HEAD` 비교.
@@ -37,7 +38,7 @@ cd studio            # 또는 stats_longform
 | studio | 85 | 2,260 | 5,417 | 95 | 5초 | 13초 |
 | stats_longform | 40 | 456 | 1,049 | 13 | 2초 | 6초 |
 
-- 최종 리포트 `Token cost: 0 input · 0 output`. 다만 **첫 `cluster-only` 때 커뮤니티 이름을 `claude` CLI 로 붙이면서 studio 41,311 / stats_longform 33,746 input 토큰이 들었다**(재실행 시 캐시로 0 표시). 다음에 완전 0토큰으로 하려면 `claude` 를 PATH 에서 뺀 상태로 돌리면 `Community N` 이름이 남는다.
+- 최종 리포트 `Token cost: 0 input · 0 output`. 다만 **첫 `cluster-only` 때 커뮤니티 이름을 `claude` CLI 로 붙이면서 studio 41,311 / stats_longform 33,746 input 토큰이 들었다**(재실행 시 캐시로 0 표시). 다음에 완전 0토큰으로 하려면 `cluster-only . --no-label` 로 돌린다(커뮤니티 이름은 `Community N` 으로 남지만 AST·의존관계·조회는 그대로다). `claude` 를 PATH 에서 뺀 상태로 돌리는 것도 같은 결과다.
 - 사본: `docs/graphify_map/*_GRAPH_REPORT.md`.
 
 ## 범위 밖
