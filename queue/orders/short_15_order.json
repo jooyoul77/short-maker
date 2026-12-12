@@ -1,0 +1,57 @@
+{
+  "kit": "sink_splash_guard_v1",
+  "output_name": "sink_splash_guard_v1",
+  "title": "설거지할 때마다 옷 젖죠? 흡착 실리콘 싱크대 물막이 💧 달팽이리빙 퀴진드마망 #싱크대물막이 #주방꿀템 #설거지물튐방지",
+  "cover_title": "설거지 물튐 끝",
+  "hook_text": "설거지 옷 젖음, 끝?",
+  "hook_style": "auto",
+  "hook_fields": {
+    "pain": "설거지 물튐",
+    "benefit": "상판 물고임 차단",
+    "price": 10500,
+    "loss": "옷 젖음",
+    "thing": "물막이"
+  },
+  "littly_no": "22",
+  "product_number": "22",
+  "cta_sec": 4.0,
+  "product_name": "달팽이리빙 퀴진드마망 실리콘 씽크대 물막이, 크림화이트, 1개",
+  "price": 10500,
+  "benefits": [
+    "접착테이프 없이 찰싹 붙는 흡착식, 떼어 세척 가능",
+    "가로 52.5cm·높이 7cm 국내산 실리콘, 230도 열탕 소독",
+    "싱크대 앞 상판 물고임·바닥 물떨어짐 차단"
+  ],
+  "caution": "높이 7cm라 크게 튀는 물은 넘어갈 수 있고, 붙이기 전 상판 물기와 먼지를 닦아야 흡착력이 유지돼요.",
+  "template": "product_short",
+  "real_photo_mode": true,
+  "reference_images": [
+    "short_15_before.png",
+    "short_15_after_sink.png",
+    "short_15_after_detail.png",
+    "short_15_coupang_main.png"
+  ],
+  "sfx_profile": "kitchen_snap",
+  "product_en": "real photo of a cream-white ribbed silicone kitchen sink splash guard (52.5cm wide, 7cm tall) firmly suctioned along the front edge of a stainless steel kitchen sink countertop, keeping the front edge dry, sitting firmly on a flat countertop, no floating objects, no weird crank handle",
+  "image": "all",
+  "gpu": true,
+  "rife": true,
+  "upscale": false,
+  "preset_export": "viral_30fps",
+  "preset_subtitle": "viral",
+  "v4": true,
+  "fps": 30,
+  "force_init": true,
+  "script": [
+    "설거지할 때마다 배 앞쪽 옷, 축축하게 젖죠.",
+    "상판 타고 흐른 물이 바닥까지 뚝뚝 떨어져요.",
+    "그런데 이 실리콘 가림막 하나 세웠더니, 물이 앞에서 딱 멈춰요.",
+    "접착테이프 없이 찰싹 붙어서 떼어 씻기 편해요.",
+    "가로 오십이 점 오 센티, 이백삼십 도 열탕 소독도 돼요.",
+    "설거지 뒤 물기 닦는 십 분을 만 오백 원에 아끼는 셈이죠.",
+    "단, 높이 칠 센티라 세게 튀는 물은 넘어가고, 젖은 상판엔 잘 안 붙어요.",
+    "붙이기 전에 물기와 먼지만 한 번 닦아 주세요.",
+    "축축한 주방, 이번 주에 끝내세요. 설명란과 고정댓글에 있어요. 프로필에서 22번 보세요."
+  ],
+  "narration": "설거지할 때마다 배 앞쪽 옷, 축축하게 젖죠. 상판 타고 흐른 물이 바닥까지 뚝뚝 떨어져요. 그런데 이 실리콘 가림막 하나 세웠더니, 물이 앞에서 딱 멈춰요. 접착테이프 없이 찰싹 붙어서 떼어 씻기 편해요. 가로 오십이 점 오 센티, 이백삼십 도 열탕 소독도 돼요. 설거지 뒤 물기 닦는 십 분을 만 오백 원에 아끼는 셈이죠. 단, 높이 칠 센티라 세게 튀는 물은 넘어가고, 젖은 상판엔 잘 안 붙어요. 붙이기 전에 물기와 먼지만 한 번 닦아 주세요. 축축한 주방, 이번 주에 끝내세요. 설명란과 고정댓글에 있어요. 프로필에서 22번 보세요."
+}
