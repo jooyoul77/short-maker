@@ -1,0 +1,37 @@
+[242] #241 그래프 컷 다듬기 — '전일 5,351.09' 라벨 자리만 고쳐 1회 재렌더
+작성: 금떵이 2026-12-12 · 리포 jooyoul77/short-maker · 기준 main (이 커밋) · 1라운드 결과물 = `shorts-queue/rendered/graph_cut_241/`(mp4 2.93초·1080x1920·숫자 일치 확인됨)
+작업 성격: **재렌더 1회**. 코드 수정은 이미 이 커밋에 들어 있다(아래 §0 좌표 한 줄 변경). 클로드는 새 코드를 쓰지 않고 명령만 실행한다.
+이유: 1차 프레임에서 `전일 5,351.09` 가 차트 패널 왼쪽 위 모서리에 붙어 읽기 불편했다 → 오른쪽으로 옮겼다. 그 밖의 레이아웃·숫자·길이는 1차와 같다.
+
+■ 0. 하지 말 것
+ - `studio/tools/graph_cut.py` 를 **고치지 말 것**(이미 고쳐져 있다). 다른 파일도 건드리지 않는다. 파이프라인·TTS·업로드·`queue/` 수정 금지.
+ - 기존 venv(`studio\.venv`·`.venv-align`·`tts_venv`)에 `pip install` 금지. 설치는 §1 격리 venv 뿐.
+ - Remotion·유료 도구 금지. `docs/CLAUDE_HISTORY.md` 읽지 않기, 전체 저장소 grep 금지.
+ - **호출 상한 8회.** 셸 1회에 `&&`·`;` 로 묶는다. 넘길 것 같으면 멈추고 보고.
+ - `git add -A` 금지. `output/`·`queue/` 커밋 금지. 빈 커밋 금지.
+
+■ 1. 격리 venv 확인(없으면 생성) + 숫자 게이트 (1호출)
+```
+[ -f output/graphcut_241/.venv/Scripts/python.exe ] || { py -3.12 -m venv output/graphcut_241/.venv && output/graphcut_241/.venv/Scripts/python.exe -m pip install -q --upgrade pip && output/graphcut_241/.venv/Scripts/python.exe -m pip install -q "manim>=0.19,<0.23"; }; output/graphcut_241/.venv/Scripts/python.exe studio/tools/graph_cut.py --check
+```
+기대: `figures {"prev": "5,351.09", "close": "5,064.32", "delta": "-286.77p", "pct": "-5.36%"}` / `OK 숫자 일치 · 총 2.9초 · 1080x1920 @30fps`.
+`숫자 불일치 — 렌더 중단` 이면 렌더하지 말고 그대로 보고.
+
+■ 2. 재렌더 (1호출, 1~3분)
+```
+output/graphcut_241/.venv/Scripts/python.exe studio/tools/graph_cut.py --out output/graph_cut_242
+```
+기대: `RESULT {... "duration_s": 2.9x, "width": 1080, "height": 1920, "frames": 88 ...}` / `VERDICT PASS 3초 이내 · 1080x1920 · 숫자 일치`.
+실패하면 1회만: 트레이스백 첫 20줄을 그대로 보고하고 멈춘다(코드는 고치지 않는다 — 고칠 곳은 내가 판단한다).
+
+■ 3. 드라이브 전달 (1호출) — v2 이름으로 남긴다(1차 파일은 지우지 않는다)
+```
+D="/g/내 드라이브/shorts-queue/rendered/graph_cut_241"; mkdir -p "$D" && cp -v output/graph_cut_242/graph_cut_241_kospi.mp4 "$D/graph_cut_241_kospi_v2.mp4" && cp -v output/graph_cut_242/graph_cut_241_kospi_frame.png "$D/graph_cut_241_kospi_frame_v2.png" && cp -v output/graph_cut_242/graph_cut_241_probe.json "$D/graph_cut_241_probe_v2.json" && ls -l "$D"
+```
+
+■ 4. 보고 (마지막 답변, 5줄 이내)
+- 재렌더 성공/실패:
+- 파일명과 길이(duration_s·frames):
+- 숫자 일치 여부(figures 한 줄):
+- 렌더 시간(render_seconds):
+- 호출 수:

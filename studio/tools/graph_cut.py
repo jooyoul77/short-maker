@@ -91,7 +91,7 @@ def render(out_dir: Path, fig: dict) -> Path:
 
             title = txt(DATA["label"], (540, 205), WHITE_C, 96, bold=True, fit_h=0.86)
             asof = txt(DATA["asof"], (540, 300), MUTED, 44, fit_h=0.40)
-            prev_lb = txt(f"전일 {fig['prev']}", (255, 418), MUTED, 44, fit_h=0.38)
+            prev_lb = txt(f"전일 {fig['prev']}", (430, 405), MUTED, 40, fit_h=0.30)
             close_lb = txt(f"종가 {fig['close']}", (930, 1082), WHITE_C, 62, bold=True, fit_h=0.46)
             close_lb.move_to(p(930, 1082), aligned_edge=np.array([1.0, 0.0, 0.0]))
             pct = txt(fig["pct"], (540, 1245), DOWN, 170, bold=True, fit_w=6.2)
