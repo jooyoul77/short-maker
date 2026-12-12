@@ -1,0 +1,163 @@
+[240] plinkfx 효과음 보강 — 쇼츠 효과음 4종(pop·whoosh·ding·snap)을 CC0 실음원으로 교체
+작성: 금떵이 2026-12-12 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main fe8c02b
+작업 성격: **코드 1파일(`studio/pipeline/sfx.py`) 수정 + 규칙 문서 3줄 교체** 만. 렌더·TTS·업로드·발행 0회, API 호출 0회.
+근거: 주열님 요청("이것도해보자"). 무료 오픈소스 plinkfx(<https://github.com/maximilianfeix/plinkfx> v0.3.0, 소리 303종 **CC0 1.0**·엔진 MIT, 상업 사용·표기 의무 없음)의 실음원 4개를 numpy 합성음 대신 쓰게 한다.
+**효과음 배치 규칙은 그대로 두고 소리만 바꾼다** — 절제(최대 6회·1.2초 간격·전환 최대 2회), -14~-12 dB clamp, earshot VAD 로 말소리 회피.
+
+■ 0. 하지 말 것 (하나라도 어기면 실패)
+ - **음원을 새로 받거나 다시 렌더하지 말 것.** 필요한 WAV 4개가 이 커밋에 이미 들어 있다: `assets/sfx/plink/{pop,whoosh,ding,snap}.wav`
+   (48 kHz·stereo·pcm_s16le, 교체 대상 합성음과 피크를 맞춤 → 아래 표). `npx`·zip 다운로드·ffmpeg 재인코딩·덮어쓰기 금지.
+   `assets/` 는 `.gitignore` 대상이라 이 4개만 `git add -f` 로 추적돼 있다 — 커밋에서 빼거나 지우지 말 것.
+ - **배치 규칙·볼륨·개수 불변.** `DEFAULTS`(kind·gain_db·gains·hook·transitions·max_transitions 2·numbers·cta·before_after·ba_kind·max_events 6·min_gap 1.2·transition_gap 3.0·vad), `GAIN_MIN/GAIN_MAX(-14/-12)`, `RECIPES`, VAD·before_after·real_photo 로직, `plan()` 의 이벤트 순서를 **바꾸지 않는다**. 이번 변경은 "어떤 파일을 집는가" 하나뿐이다.
+ - **경제 카툰·포커스 쇼츠 손대지 말 것.** `econ_cartoon/`(`ding`·`alert_low` 가 신호 의미이고 selftest 가 종류 목록을 고정), `focus_short.py`, `kitchen_snap`(0.18초)·`fabric_soft`(0.32초)·`spray/wipe/boil/chop` 은 그대로. 새 소리는 `pop`·`whoosh`·`ding`·`snap` 4종에만 적용된다.
+ - `assets/sfx/plink/` 에 파일을 **추가·이름변경**하지 말 것(README.md + WAV 4개가 전부).
+ - `git add -A` 금지(파일 지정). `queue/`·`output/`·`kits/`·`assets/_audio_backup/` 커밋 금지.
+ - `docs/CLAUDE_HISTORY.md` 는 읽지 않는다. 전체 저장소 grep·탐색 금지(좌표는 이 지시서에 다 있다).
+
+■ 0-1. 토큰 절약 (#235 규칙)
+ - **호출 상한 15회.** 셸 1회에 여러 명령을 `&&`·`;` 로 묶는다. 넘을 것 같으면 **거기서 멈추고** 어디까지 했는지 보고한다.
+ - 같은 파일 2번 읽기 금지. 손댈 파일은 §0-2 의 2개 + 확인 명령뿐이고, 필요한 줄 위치는 이 지시서에 적혀 있다.
+ - 파일 전문을 화면에 찍지 않는다(필요한 줄만: `sed -n`, `grep -n`).
+
+■ 0-2. 손댈 파일 (2개)
+ 1. `studio/pipeline/sfx.py` — §1 패치 스크립트 1회 실행
+ 2. `BRAND_DESIGN_SYSTEM.md` — §7 소리 파일 3줄 교체(§2)
+ (신규 파일 없음. `assets/sfx/plink/README.md` 는 이미 커밋돼 있으니 **읽기만** 한다.)
+
+
+================================================================ 블록 A — `studio/pipeline/sfx.py` 패치 (1회 호출)
+
+A-1. 리포 루트(git bash)에서 아래를 **그대로** 실행한다. `patched 10711 -> 10951 chars` 처럼 글자 수가 찍히면 성공.
+`AssertionError` 가 나면 **아무것도 바뀌지 않은 상태**이므로, 파일을 손으로 고치지 말고 그 사실을 보고한다.
+
+```
+python - <<'PY'
+import pathlib
+p = pathlib.Path("studio/pipeline/sfx.py"); s = p.read_text(encoding="utf-8"); n0 = len(s)
+def rep(a, b):
+    global s
+    assert s.count(a) == 1, ("anchor", a[:40], s.count(a))
+    s = s.replace(a, b)
+rep('assets/sfx/<kind>.wav 가 있으면 그 파일(직접 넣은 무료 효과음)을, 없으면 ffmpeg 합성음을 만든다(0원).',
+    'assets/sfx/plink/<kind>.wav(plinkfx CC0 실음원) -> assets/sfx/<kind>.wav(직접 넣은 파일) -> 합성음 순으로 쓴다(0원).')
+rep('SFX_DIR = ROOT / "assets" / "sfx"\nGAIN_MIN',
+    'SFX_DIR = ROOT / "assets" / "sfx"\nPLINK_DIR = SFX_DIR / "plink"       # (Phase 240) plinkfx CC0 실음원 — 합성음보다 먼저 찾는다\nGAIN_MIN')
+rep('LENGTH = {"whoosh": 0.25, "pop": 0.12, "ding": 0.35, "snap": 0.09,',
+    'LENGTH = {"whoosh": 0.436, "pop": 0.067, "ding": 0.431, "snap": 0.071,')
+rep('''    """assets/sfx/<kind>.wav 가 있으면 그것을, 없으면 합성해서 저장한다."""
+    f = SFX_DIR / f"{kind}.wav"''',
+    '''    """assets/sfx/plink/<kind>.wav(CC0 실음원) → assets/sfx/<kind>.wav(직접 넣은 파일) → 합성음 순."""
+    p = PLINK_DIR / f"{kind}.wav"
+    if p.exists():
+        return p
+    f = SFX_DIR / f"{kind}.wav"''')
+rep('f"또는 assets/sfx/{kind}.wav 를 넣으세요)")',
+    'f"또는 assets/sfx/plink/{kind}.wav·assets/sfx/{kind}.wav 를 넣으세요)")')
+p.write_text(s, encoding="utf-8")
+print(f"patched {n0} -> {len(s)} chars")
+PY
+```
+
+A-2. 바뀌는 것 (확인용, 다시 열어보지 말 것)
+ - 모듈 docstring 마지막 줄: 소리 파일 우선순위가 plink → 직접 넣은 파일 → 합성음 으로 바뀐다.
+ - `PLINK_DIR` 상수 1줄 추가.
+ - `LENGTH`: `whoosh 0.25→0.436`, `pop 0.12→0.067`, `ding 0.35→0.431`, `snap 0.09→0.071` (plink 실음원 실측 길이. VAD 로 효과음을 옮길 때 쓰는 창 크기라 실제 길이와 맞춘다). 나머지 kind 값은 그대로.
+ - `ensure_sfx()`: `assets/sfx/plink/<kind>.wav` 가 있으면 그것을 먼저 돌려준다. 없으면 기존 동작(직접 넣은 파일 → audio_kit 합성 → RECIPES).
+ - 모르는 kind 의 ValueError 안내문에 plink 경로 추가.
+ - **지우거나 바꾸는 줄은 없다.** 순수 추가 + 숫자 4개.
+
+
+================================================================ 블록 B — `BRAND_DESIGN_SYSTEM.md` §7 (3줄 교체, 1회 호출)
+
+B-1. 아래 **옛 3줄**을 찾아(§7 표 아래 불릿) **새 4줄**로 통째로 바꾼다. 다른 문장·표는 건드리지 않는다.
+
+옛 3줄:
+```
+- 소리 파일: `assets/sfx/<kind>.wav` 가 있으면 그것(직접 넣은 무료 효과음), 없으면 합성음(0원).
+  Phase 37부터 `whoosh`(0.25초)·`pop`(0.12초)·`ding`(0.35초)·`alert_low`(0.2초)와 실사용 4종은 numpy 로 합성(피크 -3 dBFS, 앞뒤 페이드):
+  `studio\.venv\Scripts\python.exe -m studio.pipeline.audio_kit` (없는 것만) / `--force` (다시 만들고 옛 파일은 `assets/_audio_backup/`).
+```
+
+새 4줄:
+```
+- 소리 파일 우선순위: `assets/sfx/plink/<kind>.wav`(Phase 240 plinkfx CC0 실음원) → `assets/sfx/<kind>.wav`(직접 넣은 무료 효과음) → numpy 합성음(0원). 되돌리려면 plink 파일만 지운다.
+  Phase 240부터 `pop`(0.067초·피크 -5.5 dBFS)·`whoosh`(0.436초·-3.0)·`ding`(0.431초·-2.0)·`snap`(0.071초·-3.0)은 plinkfx v0.3.0(소리 CC0 1.0·엔진 MIT, github.com/maximilianfeix/plinkfx)에서 뽑아 48 kHz stereo 로 맞췄다 — 출처·재현 명령은 `assets/sfx/plink/README.md`.
+  `alert_low`(0.2초)와 실사용 4종(`spray`·`wipe`·`boil`·`chop`)·`kitchen_snap`(0.18초)·`fabric_soft`(0.32초)는 그대로 numpy 합성(피크 -3 dBFS, 앞뒤 페이드):
+  `studio\.venv\Scripts\python.exe -m studio.pipeline.audio_kit` (없는 것만) / `--force` (다시 만들고 옛 파일은 `assets/_audio_backup/`).
+```
+
+B-2. §7 표(훅 `pop` / 전환 `whoosh` / 배지 `ding` / CTA `pop` / 비포애프터 `snap` …)는 **이름이 그대로라 고치지 않는다.**
+
+
+================================================================ 블록 C — 검증 (호출 3회 이내)
+
+C-1. 어떤 파일을 집는지 (venv 파이썬):
+```
+studio\.venv\Scripts\python.exe - <<'PY'
+import sys; sys.path.insert(0, ".")
+from studio.pipeline import sfx
+for k in ("pop", "whoosh", "ding", "snap", "alert_low", "kitchen_snap", "spray"):
+    print(k, "->", sfx.ensure_sfx(k).as_posix(), sfx.LENGTH.get(k))
+PY
+```
+기대: `pop·whoosh·ding·snap` → `assets/sfx/plink/*.wav`, 나머지 3개 → `assets/sfx/*.wav`(합성 또는 직접 넣은 파일). 다른 결과면 멈추고 보고.
+
+C-2. 배치 계획이 규칙대로인지 (가짜 30초 프로젝트, 렌더 없음):
+```
+studio\.venv\Scripts\python.exe - <<'PY'
+import sys; sys.path.insert(0, ".")
+from studio.pipeline import sfx
+clips = [{"scene_id": f"s{i}", "in": 0, "out": 7.5} for i in range(1, 5)]
+pr = {"meta": {"duration": 30.0, "sample_rate": 48000, "fps": 30},
+      "export": {"sfx": {"enabled": True}},
+      "scenes": [{"id": "s1", "beat": "hook"}, {"id": "s2", "beat": "problem"},
+                 {"id": "s3", "beat": "solution"}, {"id": "s4", "beat": "cta"}],
+      "clips": clips, "audio": []}
+ov = {"hook": True, "badges": [{"start": 8.0, "end": 9.6}, {"start": 14.0, "end": 15.6}], "cta": {"start": 27.0}}
+plan = sfx.plan(pr, ov, None)
+ts = []
+for e in (plan or {}).get("events", []):
+    print(e); ts.append(e["t"])
+print("n=", len(ts), "min_gap=", round(min([b - a for a, b in zip(ts, ts[1:])] or [0]), 2))
+PY
+```
+기대(금떵이 사전 확인값과 같아야 정상):
+```
+{'kind': 'pop', 't': 0.03, 'why': 'hook', 'gain_db': -14.0, 'src': 'assets/sfx/plink/pop.wav'}
+{'kind': 'ding', 't': 7.98, 'why': 'number', 'gain_db': -13.0, 'src': 'assets/sfx/plink/ding.wav'}
+{'kind': 'ding', 't': 13.98, 'why': 'number', 'gain_db': -13.0, 'src': 'assets/sfx/plink/ding.wav'}
+{'kind': 'whoosh', 't': 22.38, 'why': 'transition', 'gain_db': -13.0, 'src': 'assets/sfx/plink/whoosh.wav'}
+{'kind': 'pop', 't': 27.0, 'why': 'cta', 'gain_db': -14.0, 'src': 'assets/sfx/plink/pop.wav'}
+n= 5 min_gap= 4.62
+```
+(`snap` 은 이 가짜 프로젝트에 비포/애프터 컷이 없어 안 나오는 게 정상. 6개 이하·간격 1.2초 이상·gain -14~-12 이면 통과.)
+
+C-3. 테스트:
+```
+studio\.venv\Scripts\python.exe -m pytest tests -q
+```
+- **새 실패 0 이면 통과.** 아래 10건은 이 저장소의 **기존 환경 실패**다(금떵이 리눅스 기준선에서도 패치 전후 동일하게 10 failed / 912 passed). 그 10건 그대로면 정상으로 본다.
+  `test_anchor_loop`(2) · `test_cta_fit`(2) · `test_focus_short`(2) · `test_issue_anchor_teaser`(1) · `test_issue_video_precheck`(2) · `test_rhythm_tts80`(1)
+- 이 10건 밖의 실패가 하나라도 나오면 **push 하지 말고** 실패 이름·메시지를 보고한다.
+
+C-4. 길이·피크 (C-1 과 묶어도 된다):
+```
+for k in pop whoosh ding snap; do ffprobe -v error -show_entries format=duration -of csv=p=0 assets/sfx/plink/$k.wav; ffmpeg -hide_banner -nostats -i assets/sfx/plink/$k.wav -af volumedetect -f null - 2>&1 | grep max_volume; done
+```
+기대: 길이 `0.067 / 0.436 / 0.431 / 0.071`초, 피크 `-5.5 / -3.0 / -2.0 / -3.0` dB.
+
+
+================================================================ 블록 D — 커밋·보고
+
+D-1. 커밋(파일 지정, `-A` 금지):
+```
+git add studio/pipeline/sfx.py BRAND_DESIGN_SYSTEM.md && git commit -m "feat(sfx): #240 효과음 4종을 plinkfx CC0 실음원으로 교체(배치 규칙 불변)" && git push origin main
+```
+ - WAV 4개와 `assets/sfx/plink/README.md` 는 **이미 커밋에 들어 있다**(이번 커밋에 다시 넣지 않아도 된다). `git status` 에 `assets/` 가 보여도 무시.
+
+D-2. 보고에 담을 것
+ 1. 코드 커밋 해시와 push 결과
+ 2. 수정 파일·diff 요약(+/- 줄 수)
+ 3. C-1 / C-2 / C-3 / C-4 의 **실제 출력값**(기대값과 다르면 그 차이)
+ 4. 호출 수(상한 15회 대비)
+ 5. 다음 판단 1개 — 예: "제품 쇼츠 1편을 실제 렌더해서 새 효과음이 내레이션을 가리지 않는지 볼지" (이번 작업에서는 렌더하지 않는다)
