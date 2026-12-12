@@ -53,3 +53,6 @@ cohere_hf/
 
 # #190: 텔레그램 토큰 (커밋 금지)
 config/telegram.json
+
+.venv-graphify/
+graphify-out/

@@ -5,6 +5,8 @@
 - `STANDARDS.md`: 제작 전 1차 필터 기준선(첫 컷 0.6~1.2초·평균 0.9~1.7초, 1편=1개념, AI 손 클로즈업 금지, 1포인트 차트, 블로그 200자 1인칭)
 - `docs/SCRIPT_HUMANIZER_RULES.md`: 대본 AI 티 빼기 5원칙(훅·7~12자 입말·생활 비유 1개·단점 1개·시그니처 마무리)
 
+- 코드 위치·호출 관계를 찾을 때는 grep 전수 탐색보다 Graphify 지도를 먼저 본다. 지도는 studio\graphify-out\graph.json · stats_longform\graphify-out\graph.json 이고, 그 폴더 안에서 graphify query "질문" --budget 600 · explain · path 로 묻는다. 사용법·갱신은 docs/GRAPHIFY.md.
+
 ## 공통
 - 새 영상은 주문서 JSON(`shorts-queue\orders\`)만으로 만든다. 규칙을 바꾸면 코드(프리셋·템플릿)와 `BRAND_DESIGN_SYSTEM.md` 를 함께 고친다.
 - TTS 대본의 가격·수량은 한글 읽기 + 단위 띄어쓰기(`이만 삼천팔백 원`). `focus_short.make_voice()` 가 `studio/pipeline/number_ko.py` `normalize_tts_text` 로 변환, `voice_info.json`·리포트에 `tts_text`. 사진 배분 `assign_shots`(전체 사용량 최소 + 4컷 재사용 금지, `photo_usage`·`photo_min_gap_cuts`).

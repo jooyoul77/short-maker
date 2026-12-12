@@ -300,3 +300,5 @@
 - 요약: `video-analyzer/reports/2026-12-12_LtcUh6i9Pzo.md` 판정 '불가'(쇼츠 제작과 무관한 개발자 도구 모음). 자막 경로 a(유튜브 한국어 자막, 3629자), 엔진 Gemini `gemini-3.8-flash`(폴백 없음), 총 18.9초. 도구 11개 목록(§6)·붙일 만한 3개(§7, 모두 확인 필요)는 수기 부록.
 - 근거: 커밋 이 항목과 같은 커밋(docs(video-analyzer): #230) · 주열님 요청 링크 https://youtu.be/LtcUh6i9Pzo · `video-analyzer/reports/2026-12-12_LtcUh6i9Pzo.md`.
 - 유효: 도구 코드 무변경(prompt v2 그대로), §6·§7 부록만 수기 추가. 남은 위험: 유튜브 봇 차단·자막 없음, v2가 프로젝트 맥락 수치('30일 1만원'·'1일 1영상'·'11컷')를 본문에 섞음(run 로그 notes에 기록).
+
+- #231 Graphify(0토큰 AST) 로 studio·stats_longform 코드 지도 생성, grep 대신 지도 우선 규칙. 실측 노드 수·소요초는 docs/GRAPHIFY.md.
