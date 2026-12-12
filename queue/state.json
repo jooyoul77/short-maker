@@ -2057,6 +2057,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_6896f58031ecffff": {
+      "name": "claude_task_254_anchor_eye_gaze_stage2.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-12 22:17:22",
+      "updated_at": "2026-12-12 22:17:22",
+      "pending_since": "2026-12-12 22:17:22",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
