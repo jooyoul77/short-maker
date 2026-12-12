@@ -1,0 +1,57 @@
+{
+  "kit": "insulation_bubble_wrap_v1",
+  "output_name": "insulation_bubble_wrap_v1",
+  "title": "겨울 창가 한기, 뽁뽁이 한 장이면 끝 ❄️ 탐사 3중 단열뽁뽁이 1x10m #단열뽁뽁이 #겨울창문단열 #난방비절약",
+  "cover_title": "창가 한기 끝",
+  "hook_text": "아직도 창가 한기?",
+  "hook_style": "auto",
+  "hook_fields": {
+    "pain": "창가 한기",
+    "benefit": "겨울 창가 단열",
+    "price": 9680,
+    "loss": "냉기",
+    "thing": "뽁뽁이"
+  },
+  "littly_no": "21",
+  "product_number": "21",
+  "cta_sec": 4.0,
+  "product_name": "탐사 국내생산 3중 단열뽁뽁이 에어캡 무지, 1 x 10 m",
+  "price": 9680,
+  "benefits": [
+    "폭 100cm·길이 10m 롤 한 개, 큰 창문도 한 번에",
+    "물만 뿌려 붙이고 봄에 떼는 방식",
+    "3중 에어캡, 창틀까지 덮으면 열 손실 30% 줄어든 실험"
+  ],
+  "caution": "철망 들어간 망입유리에는 붙이지 마세요. 창 아래 물이 고이면 바로 닦고 하루 두세 번 환기하세요.",
+  "template": "product_short",
+  "real_photo_mode": true,
+  "reference_images": [
+    "short_14_before.png",
+    "short_14_after_window.png",
+    "short_14_after_edge.png",
+    "short_14_coupang_main.png"
+  ],
+  "sfx_profile": "kitchen_snap",
+  "product_en": "real photo of a clear three-layer air-cap bubble wrap sheet attached to the inside of a white aluminium balcony window, round air bubbles facing the room, film covering the window frame edges, small potted plant on the sill, soft winter daylight, no floating objects, no weird crank handle",
+  "image": "all",
+  "gpu": true,
+  "rife": true,
+  "upscale": false,
+  "preset_export": "viral_30fps",
+  "preset_subtitle": "viral",
+  "v4": true,
+  "fps": 30,
+  "force_init": true,
+  "script": [
+    "12월 밤, 창가에 발만 대도 시리죠.",
+    "난방을 올려도 유리로 열이 계속 빠져나가요.",
+    "그런데 홑유리 창에 창틀까지 덮었더니, 열 손실이 삼십 퍼센트 줄었어요.",
+    "실내 쪽 유리에 물만 뿌려 붙이고, 봄엔 그냥 떼면 돼요.",
+    "폭 일 미터, 길이 십 미터 한 롤이면 큰 창도 한 번에 돼요.",
+    "커피 두 잔 값으로 보일러 한 칸 아끼는 셈이죠.",
+    "단, 철망 들어간 망입유리는 붙이지 마세요. 열에 깨질 수 있어요.",
+    "창 아래 물이 고이면 바로 닦고, 하루 두세 번 짧게 환기하세요.",
+    "겨울 창가, 이번 주에 끝내세요. 설명란과 고정댓글에 있어요. 프로필에서 21번 보세요."
+  ],
+  "narration": "12월 밤, 창가에 발만 대도 시리죠. 난방을 올려도 유리로 열이 계속 빠져나가요. 그런데 홑유리 창에 창틀까지 덮었더니, 열 손실이 삼십 퍼센트 줄었어요. 실내 쪽 유리에 물만 뿌려 붙이고, 봄엔 그냥 떼면 돼요. 폭 일 미터, 길이 십 미터 한 롤이면 큰 창도 한 번에 돼요. 커피 두 잔 값으로 보일러 한 칸 아끼는 셈이죠. 단, 철망 들어간 망입유리는 붙이지 마세요. 열에 깨질 수 있어요. 창 아래 물이 고이면 바로 닦고, 하루 두세 번 짧게 환기하세요. 겨울 창가, 이번 주에 끝내세요. 설명란과 고정댓글에 있어요. 프로필에서 21번 보세요."
+}
