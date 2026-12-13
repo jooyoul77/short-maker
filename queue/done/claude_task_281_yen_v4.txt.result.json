@@ -1,0 +1,20 @@
+{
+  "rc": 0,
+  "seconds": 360,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261213-213827_claude_task_281_yen_v4_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "issue_20261213_yen_boj_part2_v4.srt",
+    "issue_20261213_yen_boj_part2_v4_final.mp4",
+    "issue_20261213_yen_boj_part2_v4_final.script.txt",
+    "issue_20261213_yen_boj_part2_v4_final_script.json",
+    "issue_20261213_yen_boj_part2_v4_meta.txt",
+    "issue_20261213_yen_boj_part2_v4_order.json",
+    "issue_20261213_yen_boj_part2_v4_upload_report.json",
+    "issue_20261213_yen_boj_part2_v4_upload_verify.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-13 21:44:28"
+}
