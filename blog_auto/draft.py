@@ -7,6 +7,7 @@ import re
 from . import checks, config, feedback, local_review
 
 GEN_CONFIG = {"temperature": 0.4, "maxOutputTokens": 4096}
+LAST_GEN_ERROR = ""  # 마지막 생성 실패 사유(리포트 error 필드용, #321). 제미나이 모듈이 키를 이미 가려서 준다.
 FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.M)
 
 
@@ -39,8 +40,13 @@ def facts_text(facts: dict) -> str:
 
 
 def _gen(gen, prompt: str) -> dict | None:
+    global LAST_GEN_ERROR
     r = gen(prompt, config=GEN_CONFIG)
-    return parse_json(r.get("text")) if isinstance(r, dict) else None
+    d = parse_json(r.get("text")) if isinstance(r, dict) else None
+    if d is None:
+        err = str(r.get("error") or "") if isinstance(r, dict) else ""
+        LAST_GEN_ERROR = (err or "응답을 JSON 으로 읽지 못함")[:300]
+    return d
 
 
 def local_violations(rv: dict | None, fb: dict, slot: str) -> tuple[list[dict], list[dict]]:
@@ -72,12 +78,15 @@ def muse_warnings(rv: dict | None) -> list[str]:
 
 def make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=local_review.review) -> dict:
     """-> {"draft","status": ok|review_failed|fact_check_failed|llm_unavailable,"checks","review","warnings","revisions"}"""
+    global LAST_GEN_ERROR
+    LAST_GEN_ERROR = ""
     system = system_prompt(slot, asg, fb)
     prompt = f"{system}\n\n[facts]\n{facts_text(facts)}\n\n오늘 키워드: {facts.get('keyword')}\n위 규칙대로 JSON 하나만 출력하라."
     warnings = list(facts.get("warnings", []))
     draft = _gen(gen, prompt)
     if not draft:
-        return {"draft": None, "status": "llm_unavailable", "checks": None, "review": None, "warnings": warnings, "revisions": 0}
+        return {"draft": None, "status": "llm_unavailable", "checks": None, "review": None, "warnings": warnings, "revisions": 0,
+                "error": LAST_GEN_ERROR}
     rules_text = feedback.prompt_text(fb, slot)
     revisions = 0
     for rnd in (1, 2):

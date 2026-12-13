@@ -52,11 +52,37 @@ def commit_state(msg: str, runner=subprocess.run) -> bool:
         return False
 
 
+def _mask(text) -> str:
+    """리포트·알림에 남는 오류 문구에서 제미나이 키 값을 가린다(#321)."""
+    s = str(text or "")
+    key = config.get_env("GEMINI_API_KEY")
+    return s.replace(key, "***") if key else s
+
+
+def _archive_previous(p: Path) -> None:
+    """같은 날 같은 슬롯을 다시 돌려도 앞 실행 기록이 지워지지 않게 기존 리포트를 <이름>__HHMMSS.json 으로 보존한다(#321).
+    보존본 이름은 `*_report.json` 패턴에 걸리지 않는다. 실패해도 본 작업은 계속한다."""
+    try:
+        if not p.exists():
+            return
+        ts = datetime.fromtimestamp(p.stat().st_mtime).strftime("%H%M%S")
+        dest = p.with_name(f"{p.stem}__{ts}{p.suffix}")
+        n = 1
+        while dest.exists():
+            n += 1
+            dest = p.with_name(f"{p.stem}__{ts}_{n}{p.suffix}")
+        p.replace(dest)
+    except OSError:
+        pass
+
+
 def write_report(rep: dict, day: str, slot: str) -> Path:
     p = config.REPORTS / f"{day.replace('-', '')}_{slot}_report.json"
+    _archive_previous(p)
     config.write_json(p, rep)
     if (config.ROOT / "shorts-queue").exists():
         try:
+            _archive_previous(config.DRIVE_REPORTS / p.name)
             config.write_json(config.DRIVE_REPORTS / p.name, rep)
         except OSError:
             pass
@@ -185,7 +211,10 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps):
             entry["unverified_numbers"] = res["checks"]["unverified_numbers"]
             entry["chars"] = res["checks"]["chars"]
         (out_dir / "draft_failed.json").write_text(json.dumps({"draft": d, "checks": res.get("checks")}, ensure_ascii=False, indent=2), encoding="utf-8")
-        return end(STATE_FOR[res["status"]], res["status"], "; ".join(v["msg"] for v in (res.get("checks") or {}).get("block", []))[:200])
+        err = "; ".join(v["msg"] for v in (res.get("checks") or {}).get("block", []))[:200]
+        if not err and res.get("error"):  # #321: 제미나이 실패 사유를 리포트에 남긴다
+            err = _mask(res["error"])[:300]
+        return end(STATE_FOR[res["status"]], res["status"], err)
     d, ck = res["draft"], res["checks"]
     entry.update(title=d["title"], chars=ck["chars"], links=ck["links"], unverified_numbers=ck["unverified_numbers"])
     entry["warnings"] += [v["msg"] for v in ck["warn"]][:6]

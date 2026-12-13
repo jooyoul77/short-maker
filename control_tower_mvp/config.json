@@ -1,0 +1,30 @@
+{
+  "paths": {
+    "root": "D:\\shorts-maker",
+    "queue_dir": "G:\\내 드라이브\\shorts-queue"
+  },
+  "files": {
+    "heartbeat": "output/worker/heartbeat.json",
+    "progress": "output/worker/progress.json",
+    "worker_log": "output/worker/worker.log",
+    "queue_state": "queue/state.json",
+    "dead_letter_dir": "queue/dead_letter",
+    "alerts": "output/worker/alerts.jsonl",
+    "watchdog_log": "output/worker/watchdog.log"
+  },
+  "thresholds": {
+    "heartbeat_yellow_sec": 120,
+    "heartbeat_red_sec": 300,
+    "fail_yellow": 2,
+    "fail_red": 3,
+    "hung_min": 20,
+    "pending_red_min": 30,
+    "orphan_hours": 72,
+    "collector_stale_min": 15,
+    "worker_log_first_read_bytes": 1048576,
+    "retention_days": 14
+  },
+  "ui": {
+    "refresh_sec": 30
+  }
+}

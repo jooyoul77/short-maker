@@ -1,0 +1,3 @@
+streamlit>=1.52,<2
+pytest>=8
+psutil>=5.9
