@@ -671,6 +671,8 @@ def publish(page, fr, post: dict, attempts: int = 3, schedule: datetime | None =
         page.wait_for_timeout(1500)
         cat_ok = pick_category(fr, post["category"], post.get("category_no", "")) or cat_ok
         opts = ensure_public_search(fr)
+        if post.get("notice") and not schedule:
+            opts.update(ensure_notice(page, fr))
         if n_tags == 0:
             n_tags = add_tags(page, fr, post["tags"])
         confirm = first_visible(fr, ["button[class*='confirm_btn']", "div[class*='layer_btn'] button:has-text('발행')",
@@ -725,6 +727,42 @@ def ensure_public_search(fr) -> dict:
             out[key] = bool(box.count() and box.is_checked())
         except Exception:
             out[key] = None
+    return out
+
+
+def ensure_notice(page, fr) -> dict:
+    """발행 레이어의 '공지사항으로 등록' 체크 (--notice 일 때만). 실패해도 발행은 막지 않는다."""
+    out = {"notice_set": False, "method": "B-failed", "notice_warning": None}
+    try:
+        lab = fr.locator("label:has-text('공지사항으로 등록')").first
+        if not lab.count():
+            lab = fr.locator("text=공지사항으로 등록").first
+        DUMP_DIR = SHOT_DIR
+        DUMP_DIR.mkdir(parents=True, exist_ok=True)
+        try:
+            html = fr.locator("div[class*='layer_popup']").first.evaluate("e => e.outerHTML")
+        except Exception:
+            html = fr.content()
+        (DUMP_DIR / f"{datetime.now():%Y%m%d_%H%M%S}_publish_layer.html").write_text(html, encoding="utf-8")
+        if not lab.count():
+            return out
+        box = None
+        fid = lab.get_attribute("for")
+        if fid:
+            box = fr.locator(f"[id='{fid}']").first
+        if box is None or not box.count():
+            box = lab.locator("xpath=preceding-sibling::input[@type='checkbox'] | .//input[@type='checkbox']").first
+        if not box.count():
+            return out
+        if not box.is_checked():
+            lab.click()
+            time.sleep(0.5)
+        shot(page, "notice_checked")
+        if box.is_checked():
+            out.update(notice_set=True, method="B")
+        out["notice_warning"] = [t for t in visible_notices(fr) if "공지" in t] or None
+    except Exception as e:  # noqa: BLE001
+        out["notice_error"] = f"{type(e).__name__}: {e}"
     return out
 
 
@@ -865,6 +903,7 @@ def cmd_single(args) -> int:
         post = load_post(Path(args.post))
         if not args.publish and not args.draft and post["mode"] in ("draft", "publish") and not args.dry_run:
             mode = post["mode"]
+        post["notice"] = bool(getattr(args, "notice", False))
         errs = validate_post(post)
         if errs:
             rep = {"ok": False, "mode": mode, "status": "invalid_post", "error": errs, "post": post["title"]}
@@ -948,6 +987,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--interval", type=int, default=60, help="--watch 확인 간격(초)")
     ap.add_argument("--queue", help="blog_drafts 폴더 경로 직접 지정")
     ap.add_argument("--profile", help=f"크롬 user-data 폴더 또는 storage_state JSON (기본: {POINT_BOT} 에서 자동 탐색)")
+    ap.add_argument("--notice", action="store_true", help="--publish 시 '공지사항으로 등록' 체크 (기본 꺼짐)")
     ap.add_argument("--headless", action="store_true", help="창 없이 실행 (권장하지 않음)")
     ap.add_argument("--no-drive", action="store_true", help="리포트를 드라이브에 복사하지 않음")
     ap.add_argument("--attempts", type=int, default=3, choices=range(1, 6), metavar="N",
