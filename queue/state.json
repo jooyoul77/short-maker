@@ -2541,12 +2541,18 @@
     "qk_fe5a890f891ec3c3": {
       "name": "claude_task_269_blog_auto_pipeline.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-13 14:21:41",
+        "expires_at": "2026-12-13 14:31:41",
+        "renewed_at": "2026-12-13 14:21:41"
+      },
       "created_at": "2026-12-13 14:12:18",
-      "updated_at": "2026-12-13 14:12:18",
+      "updated_at": "2026-12-13 14:21:41",
       "pending_since": "2026-12-13 14:12:18",
       "next_retry_at": null,
       "last_error": null,
