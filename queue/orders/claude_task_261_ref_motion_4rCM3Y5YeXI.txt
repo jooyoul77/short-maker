@@ -1,0 +1,82 @@
+[261] 참고 영상 4rCM3Y5YeXI — 컷·움직임 실측 + 화면 속 방법(도구·프롬프트) 정리
+작성: 금떵이 2026-12-13 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main `333cbb4` · 선행 #260
+
+■ 배경 (먼저 읽고 방향을 잡는다)
+ - 주열님이 `https://youtu.be/4rCM3Y5YeXI`를 보내며 "클로분석"이라고만 지시했다. 제목·채널은 확인된 값이다: 「경쟁 채널 영상 수백 개, 클릭 한 번에 다 분석하는 방법 전부 무료 공개합니다 | 프롬프트 공개」 · 채널 `더 머니랩 - AI연구소` · 2026-03-23 · 조회 10,056 · 썸네일은 흑백/빨강 유튜브 로고 + "클릭 한방으로 떡상 채널 '수백개' 분석?!".
+ - 즉 **#260(`gwi5TMO__7g`, 아나운서 발성 영상)과 성격이 다르다.** 앵커 발성 참고가 아니라 **툴 시연·강의 영상**일 가능성이 높다(화면 녹화 중심, 인물 화면은 일부만). 그래서 이번 작업은 두 갈래다:
+   ⑴ #260에서 만든 분석기로 **컷 리듬·(인물이 나오면)눈·입·고개·몸·옷 움직임**을 실측한다. 인물이 없으면 없는 그대로 적는다.
+   ⑵ 화면에 비치는 **도구 이름·프롬프트 원문·절차**를 프레임으로 읽어 15줄 이내로 정리한다. 주열님의 떡상 레이더·경쟁 채널 분석에 바로 쓸 수 있는지가 이 영상의 실제 값어치다.
+ - 저작권: 원본은 분석용으로만. 화면·음성 재배포·재사용·업로드 금지, 통계·수치·짧은 인용만. 받은 mp4는 분석 후 삭제(§7).
+
+■ 0. 산출물 (이것만)
+ 1. `output/ref_analysis/ref261/` — `source.mp4`(후 삭제) · `cuts.json` · `tracks.jsonl` · `ref_motion_261.json` (커밋 금지)
+ 2. `rendered/ref_motion_261/` — `ref_motion_261_sheet.png`(필수) · `ref_motion_261_screen.png`(필수) · `ref_motion_261_blink_sheet.png`(인물 구간 있을 때만) · `ref_motion_261_timeline.png`(선택) · `ref_motion_261_metrics.json` (커밋 금지)
+ 3. `docs/reviews/ref_motion_261_report.md` (커밋 O)
+ 4. `docs/CLAUDE_HISTORY.md` 2~3줄 append (읽지 않음)
+ 5. 도구를 손봐야 했을 때만 `studio/tools/video_motion_analyzer.py` · `tests/test_video_motion_analyzer.py` · `studio/tools/LICENSES.md`
+
+■ 1. 입력 잠금
+ - URL 하나: `https://youtu.be/4rCM3Y5YeXI` (`noplaylist: True`). 화질 `bv*[height<=1080]+ba/b[height<=1080]/b`, mp4 머지.
+ - 다운로드 차단 시 우회 **2회까지만**: `player_client` = `tv` → `android_vr`. **쿠키·브라우저 프로필 금지.** 그래도 막히면 exit 2 + "다운로드 차단: <마지막 오류 300자>"만 남기고 끝낸다.
+ - 기존 파일 수정 금지. `queue/`·`queue/processing/*`·`work/anchor_studio_259*`·기존 코드·설정 건드리지 않는다.
+
+■ 2. 도구 — 재사용이 원칙 (새로 만들지 않는다)
+ - `studio/tools/video_motion_analyzer.py` 가 main 에 있고 `run`·`cuts`·`track`·`report` 가 동작하면 **그대로 쓴다.** 계약·임계값·출력 스키마를 바꾸지 않는다. 바꿀 이유가 있으면 리포트 '한계'에 전/후 값을 적는다.
+ - 파일이 없거나 PoseLandmarker / Optical Flow / blendshapes 중 빠진 것이 있으면 `queue/done/` 의 `claude_task_260_*.txt`(없으면 `queue/processing/`) **§2~§4 계약 그대로** 이번에 채워 넣는다. 부품은 §2 표만: scenedetect(BSD-3) · mediapipe(Apache-2.0) · opencv Farneback(Apache-2.0) · ffmpeg(실행 파일로만). `studio/tools/LICENSES.md` 갱신. 새 딥러닝 컷 모델·InsightFace·YOLO-pose·유료 API 금지.
+ - mediapipe 환경은 **있는 것 재사용**: `work/anchor_gaze_gesture/venv` (`-c "import mediapipe, cv2"` 확인) → 없으면 `work/ref_motion_261/venv`. 모델 `work/anchor_gaze_gesture/models/face_landmarker.task`(재다운로드 금지) · `pose_landmarker_full.task`.
+
+■ 3. 실행
+```
+studio\.venv\Scripts\python.exe -m studio.tools.video_motion_analyzer run https://youtu.be/4rCM3Y5YeXI --name ref261 --sample-fps 20 --pose-fps 10 --cleanup
+```
+ - 시작 전: 디스크 여유(C:, D:), `python -m ai_gateway.vram_guard --status`. ComfyUI(8188) 켜지 않는다. Ollama 동시 실행 금지.
+ - 길이를 모르므로 **다운로드 직후 duration 을 보고** 샘플 밀도를 정한다: 15분 이하 → 위 그대로 / 15~40분 → `--sample-fps 15 --pose-fps 8` / 40분 초과 → 15·8 로 낮추고 통계는 전 구간, 트랙이 시간에 걸리면 구간을 명시해 부분으로 적는다(전 구간이라 쓰지 않는다). 낮춘 사실과 이유를 리포트에 적는다.
+ - 속도 감: 먼저 300프레임으로 재고 총 예상이 60분을 넘으면 밀도를 한 단계 낮춘다. **시간 상한 90분** — 넘으면 잰 구간만 내고 못 잰 구간을 적는다.
+
+■ 4. 게이트 (스스로 검증, 판정은 주열님)
+ ① mp4 1개 · duration·해상도·fps 실제 값 기록(제목 확인값과 다르면 실제 값이 맞다).
+ ② 컷: `n_cuts ≥ 3`, 컷 합 = duration 의 99~101%. 1~2컷이면 "전환 거의 없음"으로 적고 진행(수치 만들지 않는다).
+ ③ 얼굴: `face_coverage` 를 **그대로** 적는다. **0.3 미만이면 눈·입·고개는 "n/a — 인물 화면 없음/매우 적음"으로 명시**하고 컷·화면 움직임만 보고한다. 게이트를 낮춰 통과시키거나 blink 수치를 만들지 않는다.
+ ④ 인물이 나오는 구간이 있으면 그 구간(예: `12:30~13:10`)을 따로 표시해 blink·jaw·고개 수치를 낸다(전체 대표값으로 쓰지 않는다).
+ ⑤ `ref_motion_261_sheet.png`·`ref_motion_261_screen.png` 를 직접 열어 라벨·크롭·글자 판독 가능 여부를 한 줄 판정.
+ ⑥ 테스트: 도구를 수정했을 때만 `studio\.venv\Scripts\python.exe -m pytest tests/test_video_motion_analyzer.py -q` **1회**, 마지막 줄을 리포트에 그대로.
+ ⑦ 확인 못 한 것을 통과로 쓰지 않는다.
+
+■ 5. 리포트 — `docs/reviews/ref_motion_261_report.md` (이 순서)
+ 1) **3줄 요약** — 이 영상이 ⑴ 컷·움직임 참고로 ⑵ 방법(도구·프롬프트) 참고로 각각 쓸 만한가? 예/아니오 + 이유.
+ 2) 입력·방법 — 제목·채널·게시일·길이·해상도·fps·컷 검출기·얼굴/포즈 모델·flow 설정·샘플 fps·소요.
+ 3) 핵심 수치 표 — #260 §5-F 키 그대로(단위 포함). 없는 값은 `n/a`(+이유).
+ 4) **컷별 표(전 컷)** — `#·시작·끝·길이·얼굴%·깜빡임 n·jaw 평균/최대·고개 °/s·몸 torso/s·화면 flow·전환 유형`. 전환 유형은 하드컷/페이드/화면전환(스크롤·창 전환) 구분.
+ 5) 컷 리듬 — p10/50/90·평균·최소·최대·표준편차, **첫 30초 컷 수(훅 구간)**, 말하는 구간 vs 화면 시연 구간의 컷 길이 차이. `STANDARDS.md`(첫 컷 0.6~1.2초·평균 0.9~1.7초)와 비교 한 줄, 그리고 **강의 영상이라 쇼츠 기준과 다름**을 명시.
+ 6) 얼굴 구간(있으면) — blink 간격·지속 p10/50/90, 10초당 개수, jaw, 고개. 구간을 함께 적는다.
+ 7) 화면 움직임 — flow mean/p90, 조용한 픽셀 비율, 큰 움직임(스크롤·창 전환) 시각. 화면 녹화 특유의 패턴인지 한 줄.
+ 8) **화면 속 방법 정리(15줄 이내)** — 화면에 적힌 **도구 이름을 본 그대로**(영문/한글 표기 유지), **프롬프트 원문**은 읽히는 만큼 `"…"` 인용, 절차 3~6단계, 무료/유료·로그인 필요 여부. 못 읽었으면 "읽지 못함"이라고 적고 추측하지 않는다.
+ 9) 우리 앵커 쇼츠 적용 — 2~4줄. 컷 리듬에서 가져올 것과 **방법에서 가져올 것**을 나눠 적고 근거 수치·시각을 붙인다.
+ 10) 한계 — 인물 없음/강의와 쇼츠 차이/flow 압축 노이즈/샘플 fps 해상도.
+ 11) 재사용 명령 2줄 · Drive 경로·폴더 id · 커밋 SHA · 테스트 마지막 줄 · 디스크 여유 · **못 한 것·버린 시도**.
+
+■ 6. 시트
+ A. `ref_motion_261_sheet.png` — 4행×3열, 칸 폭 360, 컷이 12개 넘으면 균등 12개. 칸 = 컷 중앙 프레임(+포즈 골격·상체 ROI 오버레이, 인물 있을 때), 라벨 `#7 2.41s flow 1.2 face 0%`.
+ B. `ref_motion_261_screen.png` — **이번 영상의 핵심 시트.** 도구 UI·프롬프트가 보이는 프레임 6~10개(2행). 라벨에 시각과 무엇이 보이는지(`02:14 NotebookLM 소스 목록`). 글자가 **읽히는 크기**로: 원본 해상도 크롭 + 필요하면 2~3배 확대.
+ C. `ref_motion_261_blink_sheet.png` — 인물 구간이 있을 때만, trough 기준 8프레임 × 2행(컷 근접 / 지속 중앙값).
+
+■ 7. Drive 전달 + 정리
+ - `G:\내 드라이브\shorts-queue\rendered\ref_motion_261\` 에 §0-2 전부 + 리포트 사본. `ls -l` 을 로그·리포트에. 폴더 id 조회되면 적는다. 실패해도 작업 실패 아님.
+ - `source.mp4` 삭제(`--cleanup`). `cuts.json`·`tracks.jsonl` 은 남긴다(커밋 금지).
+
+■ 8. 커밋
+ - 파일 지정: `docs/reviews/ref_motion_261_report.md` · `docs/CLAUDE_HISTORY.md` · (도구 수정 시) `studio/tools/video_motion_analyzer.py` · `tests/test_video_motion_analyzer.py` · `studio/tools/LICENSES.md`.
+ - 메시지: `feat(analysis): #261 참고 영상 4rCM3Y5YeXI 컷·움직임 실측 + 화면 속 방법 정리`
+ - `git add -A` 금지. `*.mp4`·`*.png`·`*.jsonl`·`output/`·`rendered/`·`work/`·`queue/state.json` 커밋 금지.
+
+■ 9. 하지 말 것 (하나라도 어기면 실패)
+ - 영상·프레임 업로드·재배포·블로그/쇼츠 사용, mp4 커밋·Drive `orders/` 투입.
+ - 수치 지어내기, 얼굴 없는데 blink 수치 만들기, 게이트 완화, 표본만 돌리고 "전 구간"이라 쓰기.
+ - #260 이 만든 도구의 계약·임계값 변경, mediapipe 재설치 반복, 얼굴 모델 재다운로드, 쿠키로 유튜브 우회.
+ - `queue/`·`work/anchor_studio_259*`·기존 코드·설정 수정, ComfyUI(8188), Ollama 동시 실행.
+ - 프롬프트 원문을 **들었을 법한 말로 지어 쓰기**. 화면에서 읽은 것만 인용한다.
+
+■ 10. 토큰·시간 절약
+ - 시작 전 계획 **3줄** 쓰고 바로 실행. **도구 호출 상한 24회.** 파일 작성은 heredoc 1~2회로 몰아서.
+ - 같은 파일 2번 읽기 금지 · 저장소 전체 탐색 금지 · `--help` 금지 · `docs/CLAUDE_HISTORY.md` 읽지 않는다.
+ - 긴 출력은 로그 파일로만. pytest 1회. 시간 상한 **90분**.
