@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 68,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261213-234439_claude_task_320_probe_env_for_oss_dashboard_result.log",
+  "outputs": [
+    "env_probe_oss_320.md",
+    "heartbeat.json",
+    "progress.json",
+    "status.json"
+  ],
+  "finished_at": "2026-12-13 23:45:47"
+}
