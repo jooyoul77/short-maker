@@ -1,0 +1,326 @@
+# 작업 #283 — 블로그 `.env` 병합 · 쿠팡 `subId` 자동 부여 · HTML 보기 가드 (+ dead_letter 확인)
+
+## 목적
+#282 전수 점검(`docs/AUDIT_E2E_20261214.md`)에서 나온 손실 3가지를 코드로 고친다.
+1. 키가 **루트 `.env`** 에만 있어 `blog_auto` 가 `keyword_api_off` 로 폴백한다(표 2의 2번). → `env_file()` 이 두 파일을 다 읽게.
+2. 쿠팡 링크에 **`subId` 를 만드는 코드가 없다**(1-3의 ④). → 슬롯 기준 `subId` 를 코드가 붙이게.
+3. 블로거 **HTML 보기 전환 실패**(1-2, `blogger_fail.png`)가 "이미 HTML 보기인데 실패로 판정"일 수 있다. → 가벼운 상태 체크.
+(4번째 항목인 dead_letter 3건 정리는 금떵이가 이미 커밋 `d335390` 으로 끝냈다 — 아래 3번은 **확인만** 한다.)
+
+이 작업은 **코드·테스트·문서만** 만진다. 발행·로그인·업로드는 하지 않는다.
+
+## 절대 규칙 (어기지 말 것)
+- **비밀값 금지**: `.env`·키·토큰의 **값**을 출력·기록·커밋하지 않는다. 리포트·로그·커밋 메시지에도 금지.
+  확인은 "있음/없음"만. 끝 4자리·길이·마스킹 일부도 쓰지 않는다.
+- **`.env` 파일을 고치거나 키를 옮기지 않는다.** 이번 수정은 코드(`blog_auto/config.py`)로만 한다.
+  (`studio\.env` 로 값을 복사하는 방식은 쓰지 않는다.)
+- **외부 사이트 쓰기 금지**: 블로거/네이버/쿠팡/유튜브 로그인·발행·임시저장·업로드 금지.
+  특히 `python -m blog_auto.run --slot blogger_0800 --preflight` 는 **절대 실행하지 않는다**(계정에 임시저장 글이 남는다).
+- **스케줄·상태 금지**: Task Scheduler 등록/해제/실행 금지, `blog_auto/config/blog_auto_schedule.json`·
+  `blog_auto/state/*`(inventory.json 포함)·`queue/state.json` 수정 금지. `inventory --init` 도 금지.
+- **GPU·장시간 작업 금지**: TTS·ffmpeg·ComfyUI·렌더를 새로 걸지 않는다(워커가 다른 작업 중일 수 있다).
+  `blog_auto.run` 드라이런은 §2 검증에 필요한 1회만, 그것도 키워드 단계 실측으로 충분하면 돌리지 않는다.
+- **force push 금지.** 다른 작업의 미커밋 변경이 있으면 건드리지 않고 그대로 둔다.
+
+## 환경
+- 저장소 `D:\shorts-maker` (main), 파이썬 `studio\.venv\Scripts\python.exe`
+- 테스트: `studio\.venv\Scripts\python.exe -m pytest tests` (전체) 또는 관련 파일만
+- 관련 기존 테스트(`tests` 안 `test_blog_auto_*`, `test_draft_module_llm.py`)는 2026-12-14 main 기준 **모두 통과 상태**다. 이 상태를 깨지 않는다.
+
+---
+
+## 1. `blog_auto/config.py` — `env_file()` 이 루트 `.env` + `studio\.env` 를 병합
+
+### 확인된 출발점 (2026-12-14 main)
+- `blog_auto/config.py:55-64` `env_file()` 은 **`ROOT/studio/.env` 한 파일만** 읽는다.
+- 반면 `scripts/sa_keywords.py:4` 는 "저장소 **루트** `.env`" 를 읽는다. 그래서 `sa_keywords.py 주방정리` 는
+  성공(PC 1,600·모바일 1,280)하는데 `blog_auto.keywords.select()` 는 `keyword_api_off` 로 떨어진다
+  (`blog_auto/keywords.py:64` 의 `config.has_env(...)` 가 거짓).
+- `config.get_env()`(67) · `config.has_env()`(71) 는 둘 다 `env_file()` 을 쓰므로 여기만 고치면 같이 해결된다.
+  `keywords.py:67` 의 `e = {**config.env_file()}` 도 자동으로 루트 키를 보게 된다.
+
+### 요구
+`env_file()` 이 **(1) `ROOT/.env`, (2) `ROOT/studio/.env` 순서로 읽어 하나로 병합**한다. 뒤가 앞을 덮어쓴다.
+한쪽에만 있는 키도 인식한다. 두 파일 다 없으면 지금처럼 `{}` 를 돌려주고 예외를 내지 않는다.
+파싱은 지금보다 조금만 튼튼하게: 빈 줄·`#` 주석·`export KEY=VALUE` 접두·앞뒤 따옴표 처리. 값이 `=` 를 포함해도 된다(첫 `=` 만 자른다).
+
+### 검증된 초안 (그대로 써도 된다. 더 나은 방식이면 이유를 결과에 한 줄 남긴다)
+```python
+def _parse_env_file(path: Path) -> dict:
+    """KEY=VALUE 줄만 읽는다. 값은 절대 출력하지 않는다. 주석·빈 줄·`export ` 접두·앞뒤 따옴표는 걷어낸다."""
+    out = {}
+    try:
+        text = Path(path).read_text(encoding="utf-8-sig")
+    except OSError:
+        return out
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[7:].lstrip()
+        k, sep, v = line.partition("=")
+        if sep and k.strip():
+            out[k.strip()] = v.strip().strip("\"'")
+    return out
+
+
+ENV_FILES = (".env", "studio/.env")          # 루트 → studio 순서로 병합(뒤가 덮어쓴다)
+
+
+def env_file() -> dict:
+    """루트 `.env` 와 `studio/.env` 를 모두 읽어 하나로 합친다(#283). 한쪽에만 있는 키도 인식한다."""
+    out = {}
+    for rel in ENV_FILES:
+        out.update(_parse_env_file(ROOT / rel))
+    return out
+```
+※ `ENV_FILES` 를 모듈 상수로 두고 `ROOT` 는 호출 시점에 보게 해야 테스트에서 `config.ROOT` 를 임시 폴더로 바꿀 수 있다.
+
+### 실측 확인 (값 없이)
+1. 두 파일의 키 존재만 표로: `NAVER_AD_CUSTOMER_ID` · `NAVER_AD_ACCESS_LICENSE` · `NAVER_AD_SECRET_KEY` × (루트 `.env`, `studio\.env`) → 있음/없음.
+2. 수정 전/후 각각 아래를 실행하고 **`warnings` · 후보 수 · 걸린 초**만 기록(키워드·검색량 숫자는 그대로 적어도 된다):
+```
+studio\.venv\Scripts\python.exe -c "import json,time;from blog_auto.keywords import select;t=time.time();r=select('naver_1930','2026-12-14');print(round(time.time()-t,1),r['keyword'],r['warnings']);print([(c['keyword'],c['monthly']) for c in r['candidates'][:8]])"
+```
+   - 통과 기준: `warnings` 에 `keyword_api_off` 없음, `candidates` 가 1건 이상, `monthly` 가 300 이상(0 아님).
+   - 이 호출은 `output\blog_auto\facts\2026-12-14_naver_1930_keywords.json` 한 개를 덮어쓴다(정상 동작, 그대로 둔다).
+   - **키가 403 등으로 거부되면** `keyword_api_off` 가 남는다. 그때는 HTTP 코드만 적고(값·헤더 금지) 코드 수정을 되돌리지 말고
+     "키 위치 문제는 해결됨, API 거부는 별건"으로 결과에 적는다.
+   - 한 번 실행에 3시드×3회 재시도(시도당 20초 타임아웃)까지 갈 수 있으니 **걸린 초를 꼭 기록**한다(정상이면 수 초).
+3. 부작용 확인: 이 수정으로 루트 `.env` 의 **다른 키도** `blog_auto` 에서 조회 가능해진다. 리포트·로그·facts 에 키 값이
+   새지 않는지 `output\blog_auto\logs\*`·`rendered\blog_auto\*_report.json` 를 grep 해서 확인(값은 출력하지 말고 "0건"만).
+
+### 테스트 (새 파일 `tests\test_blog_auto_env_283.py`)
+`monkeypatch.setattr(config, "ROOT", tmp_path)` 로 가짜 저장소를 만들고:
+- 루트에만 3키가 있어도 `has_env(...)` 가 참
+- 같은 키가 양쪽에 있으면 `studio/.env` 값이 이긴다
+- `studio/.env` 에만 있는 키도 읽힌다
+- 두 파일이 없으면 `{}` 이고 예외 없음
+- 주석 줄·`export K=V`·따옴표 처리
+- 키가 없을 때 `keywords.select()` 가 지금처럼 `keyword_api_off` 로 폴백하는지(회귀)
+값은 테스트 안에서만 쓰고 pytest 출력에 키 값이 찍히지 않게 한다.
+
+---
+
+## 2. `subId` 자동 부여 (슬롯 기준)
+
+### 확인된 출발점 (검사 규칙부터)
+- `blog_auto/checks.py:23` `"link_original": {"affiliate_hosts": ["link.coupang.com", "coupa.ng"], "allow_query_params": ["subId"]}`
+- `blog_auto/checks.py:195` `_norm_link()` 은 비교 전에 `subId` 쿼리를 **떼어낸다**.
+  `checks.py:267 link_original()` 은 그 정규화 값으로 원본(인벤토리·facts)과 비교하고, `checks.py:359-362` 에서 M-002 block.
+- 즉 **지금은 `subId` 가 있든 없든, 값이 무엇이든 M-002 를 통과**한다(생성 코드가 없어도 검사에 안 걸림). 문제는 추적이다:
+  링크에 `subId` 가 없으면 쿠팡 파트너스에서 어느 슬롯·채널 클릭인지 구분할 수 없다.
+- `CHK-AFF`(`checks.py:330-334`)는 링크 **개수**만 센다. `M-004` CTA 개수도 링크 개수 기준 → `subId` 를 붙여도 검사 결과는 그대로다.
+- 기존 선례: `scripts/livingpick_health.py:41 plan_subid()` 가 `subId=lp{번호:02d}` 를 붙인다(리틀리용). 형식은 같게, 값만 블로그용.
+
+### 규칙 (이대로)
+| 슬롯 | `subId` |
+|---|---|
+| `naver_1930` | `nb1930` |
+| `naver_1030` | `nb1030` |
+| `naver_1500` | `nb1500` |
+| `magazine_sat` | `nbmg` |
+| `blogger_0800` | `nbbl` |
+
+표에 없는 슬롯에만 `nb` + 슬롯 이름의 **영숫자 앞 8자**를 쓴다(한글·기호 제외).
+붙이는 조건: 호스트가 `link.coupang.com` 또는 `coupa.ng` 이고, `subId` 쿼리가 **없을 때만**. 이미 있으면 손대지 않는다(값이 달라도 유지).
+`?`/`&` 구분과 `#프래그먼트`(앞에 붙인다)를 지킨다.
+
+### 검증된 초안
+`blog_auto/inventory.py` 에 추가(`re`, `urlsplit` import 필요):
+```python
+AFFILIATE_HOSTS = ("link.coupang.com", "coupa.ng")     # checks.link_original 의 affiliate_hosts 와 같다
+SUBID_BY_SLOT = {"naver_1030": "nb1030", "naver_1500": "nb1500", "naver_1930": "nb1930",
+                 "magazine_sat": "nbmg", "blogger_0800": "nbbl"}
+URL_IN_TEXT = re.compile(r"https?://[^\s)\]>\"'<]+")
+
+
+def subid_for(slot: str) -> str:
+    if slot in SUBID_BY_SLOT:
+        return SUBID_BY_SLOT[slot]
+    tail = re.sub(r"[^0-9A-Za-z]", "", str(slot or ""))[:8]
+    return f"nb{tail}" if tail else "nb"
+
+
+def with_subid(url: str, sub_id: str) -> str:
+    """제휴 링크에 subId 가 없으면 붙인다. 이미 있거나 제휴 호스트가 아니면 원본 그대로."""
+    u = str(url or "").strip()
+    if not u or not sub_id:
+        return u
+    try:
+        p = urlsplit(u)
+    except ValueError:
+        return u
+    if (p.hostname or "").lower() not in AFFILIATE_HOSTS:
+        return u
+    if re.search(r"[?&]subId=", u):              # checks 가 허용하는 이름 그대로 본다
+        return u
+    base, sep, frag = u.partition("#")           # 프래그먼트 앞에 붙인다
+    return f"{base}{'&' if '?' in base else '?'}subId={sub_id}" + (f"#{frag}" if sep else "")
+
+
+def apply_subid(items: list[dict], slot: str) -> list[dict]:
+    """상품 목록의 shortlink·url 에 슬롯 subId 를 붙인 새 목록(입력은 안 바꾼다)."""
+    sub = subid_for(slot)
+    out = []
+    for it in items or []:
+        n = dict(it)
+        for k in ("shortlink", "url"):
+            if n.get(k):
+                n[k] = with_subid(n[k], sub)
+        out.append(n)
+    return out
+
+
+def stamp_subids_in_draft(draft: dict, slot: str) -> int:
+    """초안 본문·표의 제휴 링크 중 subId 없는 것에 붙인다(제자리 수정). 붙인 개수 반환. 두 번 불러도 0."""
+    if not isinstance(draft, dict):
+        return 0
+    sub = subid_for(slot)
+    n = 0
+
+    def fix(text):
+        nonlocal n
+        def one(m):
+            nonlocal n
+            new = with_subid(m.group(0), sub)
+            if new != m.group(0):
+                n += 1
+            return new
+        return URL_IN_TEXT.sub(one, str(text or ""))
+
+    if draft.get("body_markdown"):
+        draft["body_markdown"] = fix(draft["body_markdown"])
+    rows = draft.get("table_rows")
+    if isinstance(rows, list):
+        draft["table_rows"] = [[fix(c) for c in r] if isinstance(r, list) else r for r in rows]
+    return n
+```
+
+### 붙이는 지점과 순서 (중요 — 실측으로 확인된 함정)
+`run.py` 에서만 붙이면 늦다. **`subId=nb1930` 12자가 본문 글자수에 더해져** `CHK-LEN`(수익형 180~260, `checks.py:316-324`)이
+새로 막을 수 있다(실측: 254자 원고 → 266자 → block → `review_failed` → 발행 없음). 그래서:
+1. `blog_auto/run.py:188` `products, warn = inventory.pick(...)` **바로 다음 줄**에서
+   `products = inventory.apply_subid(products, slot)` — 프롬프트(facts)에 이미 `subId` 가 붙은 링크가 들어가게.
+2. `blog_auto/draft.py` `make_draft()` 안, **`checks.run_checks` 를 부르기 전에** 매 라운드
+   `subids += inventory.stamp_subids_in_draft(draft, slot)` — LLM 이 링크를 손으로 써도 붙고, 글자수 검사가 **붙인 뒤 길이**를 본다.
+   `subid_added: subids` 를 `status == "ok"` 와 실패 반환 dict 에 함께 담는다(`import` 에 `inventory` 추가).
+3. `blog_auto/run.py:218` `d, ck = res["draft"], res["checks"]` 다음 줄에 안전망:
+   ```python
+   entry["subid_added"] = int(res.get("subid_added") or 0) + inventory.stamp_subids_in_draft(d, slot)
+   if asg.get("revenue"):
+       entry["subid"] = inventory.subid_for(slot)
+   if entry["subid_added"]:
+       log(f"subId +{entry['subid_added']} ({inventory.subid_for(slot)})")
+   ```
+   그리고 `entry` 초기 dict(`run.py:120-123`)에 `"subid_added": 0, "subid": "",` 를 넣는다(리포트에서 확인 가능하게).
+4. `ck2 = checks.run_checks(...)`(`run.py:230`)는 수정된 `d` 로 그대로 돈다. `M-002` 는 `subId` 를 떼고 비교하므로 계속 통과해야 한다.
+
+### 테스트 (새 파일 `tests\test_blog_auto_subid_283.py`)
+최소 이만큼(모두 네트워크·LLM·발행 0):
+- `subid_for`: `naver_1930`→`nb1930`, 모르는 슬롯은 영숫자만·결정론적
+- `with_subid`: `?` 없음→`?subId=`, 쿼리 있음→`&subId=`, 이미 있음→불변, `#frag` 앞에 붙음, `coupa.ng` 도 붙음, 비제휴 URL·빈 값 불변
+- `apply_subid`: 입력 목록·dict 를 바꾸지 않는다(원본 불변)
+- `stamp_subids_in_draft`: 본문+표 합계 개수, **두 번째 호출 0**(멱등), 같은 URL 이 여러 번 나와도 중복 접미가 안 붙음
+- `checks.run_checks` 통합: `subId` 붙은 링크로 `M-002`·`M-004` 위반 0, `links` 1 유지
+- `run.run_slot("naver_1930", ...)` 드라이런 1건: 인벤토리(`updated_at` 오늘, 테마 전부 3개)·`stock=lambda items:(items,0)`·
+  가짜 `gen`(링크를 `subId` 없이 쓰는 원고) 주입 → `state == "dry_run"`, `subid_added == 1`, `subid == "nb1930"`,
+  `output\...\manuscript.md` 에 `subId=nb1930` 포함. 본문은 글자수 180~260 안에 들게 짧게.
+
+### 문서
+`docs/blog-auto.md` 의 `subId` 관련 표/문단에 **한 줄**만 추가: 슬롯별 `subId` 표(위 규칙)와 "없으면 코드가 붙인다".
+다른 문서는 건드리지 않는다.
+
+---
+
+## 3. `queue/dead_letter/` 정리 — 확인만
+- 금떵이가 이미 커밋 `d335390` 으로 `direct_run_216_1_econ_shutdown_1212.json`·`direct_run_216_2_econ_kospi_1212.json`·
+  `direct_run_222_1_econ_shutdown_1212_v3.json` 과 각 `.error.json` 을 `queue/dead_letter/archived/` 로 옮겼다.
+- 할 일: `git ls-files queue/dead_letter` 로 위 6개가 `archived/` 아래에 있는지, `queue/dead_letter` 바로 아래에 `*.json` 이 0건인지만 확인.
+  남아 있으면 같은 방식(`git mv → archived/`)으로 옮긴다.
+- **`queue/state.json` 은 손대지 않는다**(워커 소유, 폴더가 진실). `items` 에 남은 3건의 `"state": "dead_letter"` 는 그대로 두고,
+  관제탑 R-05 는 폴더 기준이라 0건으로 닫힌다. 이 내용을 결과에 한 줄 적는다.
+
+---
+
+## 4. `blog_auto/publish_blogger.py` — HTML 보기 가드 (가벼운 상태 체크만)
+
+### 확인된 출발점
+- `publish_blogger.py:106` `switched = page.locator('.CodeMirror:visible').count() > 0`
+- `:107-115` `switched` 가 거짓일 때만 최대 3회 `[aria-label="보기 전환"]` → `[role=option]:has-text("HTML 보기")` 클릭
+- `:116-121` 끝까지 거짓이면 `blogger_fail.png` + `failed "HTML 보기 전환 실패"`
+- 12/13 14:47 스크린샷은 **이미 HTML 보기 상태**(코드 줄번호 `1`)였는데 실패로 판정됐다 → 판정 방식이 원인일 가능성이 크다:
+  ① `:visible` 은 요소 폭·높이가 0 이거나 스크롤 밖이면 거짓이 될 수 있고, ② 클릭 시도 뒤에는 `switched` 를 **다시 보지 않고**
+  `:111` 에서 성공으로만 세우므로, 메뉴 구조가 바뀌어 클릭이 실패하면 이미 HTML 보기여도 실패로 끝난다.
+
+### 요구 (이 범위만)
+1. `:visible` 대신 **CodeMirror 인스턴스가 실제로 값을 받을 수 있는지**를 `page.evaluate` 로 보고, 최대 4초까지 0.5초 간격으로 기다린다.
+2. 클릭 시도 **뒤에 다시** 그 검사를 한다(누르기 전 판정에 기대지 않는다). 이미 준비돼 있으면 **클릭하지 않는다**.
+3. 그래도 안 되면 지금처럼 스크린샷 + `failed "HTML 보기 전환 실패"` (메시지·파일 이름 유지).
+4. 게시 버튼·확인 클릭·로그인 판정·타임아웃·`preflight` 반환값은 건드리지 않는다.
+
+### 검증된 초안
+```python
+def _cm_ready(page, timeout_ms: int = 4000, step_ms: int = 500) -> bool:
+    """HTML 보기(CodeMirror) 편집칸이 실제로 값을 받을 수 있는 상태인지.
+    `:visible` 은 폭·높이 0 이거나 스크롤 밖이면 거짓이 될 수 있어 인스턴스 유무로 본다."""
+    waited = 0
+    while True:
+        try:
+            if page.evaluate("() => {const c=document.querySelector('.CodeMirror'); return !!(c && c.CodeMirror);}"):
+                return True
+        except Exception:
+            pass
+        if waited >= timeout_ms:
+            return False
+        page.wait_for_timeout(step_ms)
+        waited += step_ms
+```
+`_drive()` 안 `:106-115` 를 이렇게:
+```python
+    switched = _cm_ready(page)                    # 이미 HTML 보기면 클릭하지 않는다
+    for _ in range(0 if switched else 3):
+        try:
+            page.locator('[aria-label="보기 전환"]:visible').first.click(timeout=5000)
+            page.locator('[role=option]:has-text("HTML 보기"):visible').first.click(timeout=4000)
+        except Exception:
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(1500)
+        switched = _cm_ready(page)                # 클릭 뒤 다시 본다
+        if switched:
+            break
+```
+선택자는 기존 문자열(`[role=option]:has-text("HTML 보기"):visible`)을 그대로 쓴다.
+
+### 테스트 (새 파일 `tests\test_blog_auto_blogger_guard_283.py`, 진짜 브라우저 금지)
+`pb._drive` 에 **가짜 page 객체**를 넣어 3가지만:
+1. `evaluate` 가 처음부터 True → `locator` 는 **한 번도 호출되지 않아야** 하고 `preflight_ok`.
+2. `evaluate` 가 처음엔 False, 클릭 1회 뒤 True → `locator` 클릭 1회, `preflight_ok`.
+3. 끝까지 False → `failed` + `error == "HTML 보기 전환 실패"` + `screenshot` 1회.
+가짜 page 에 필요한 것: `goto` · `wait_for_timeout` · `url`(`/post/edit/1/new` 포함) · `query_selector("body")` ·
+`inner_text` · `query_selector('input[aria-label="제목"]')`(→ `.fill`) · `locator(...)`(→ `.first.click`) · `keyboard.press` ·
+`evaluate`(setValue 호출 시 True) · `screenshot` · `get_by_role`.
+
+---
+
+## 5. 검증 · 커밋 · 푸시
+1. 관련 테스트: `studio\.venv\Scripts\python.exe -m pytest tests -k "blog_auto or draft_module" -q`
+   → **전부 통과**해야 한다(기존 테스트 + 새로 넣은 3개 파일).
+2. 전체: `studio\.venv\Scripts\python.exe -m pytest tests -q` — 실패가 나오면 **이번 변경과 무관한지** 확인.
+   무관한 실패는 고치지 말고 파일명·한 줄 사유만 결과에 적는다(관련된 실패면 고친다).
+3. `studio\.venv\Scripts\python.exe -m blog_auto.selftest --no-claude` (실행 경로에 외부 에이전트 호출 0건 확인).
+4. 커밋은 작업별로 나눠도 되고 한 번에 해도 된다. 메시지 예:
+   - `fix(blog_auto): env_file 이 루트 .env·studio/.env 를 병합 (#283)`
+   - `feat(blog_auto): 쿠팡 subId 슬롯 기준 자동 부여 (#283)`
+   - `fix(blog_auto): blogger HTML 보기 판정을 CodeMirror 인스턴스로 (#283)`
+   `git add` 는 **이 작업에서 만진 파일만** 지정한다(`git add -A` 금지).
+5. `git pull --rebase` → `git push origin main` (force 금지). 실패하면 로컬 커밋 SHA 와 사유를 남기고 1회만 재시도.
+
+## 마지막 확인 (결과 마지막에 반드시)
+1. 바뀐 파일 목록 + 커밋 SHA(들) + 푸시 성공 여부
+2. `select('naver_1930','2026-12-14')` 수정 전/후: `warnings` · 후보 수 · 걸린 초 (값 없이)
+3. 테스트 결과: 기존/신규 통과 수, 무관한 실패가 있으면 그 목록
+4. 두 `.env` 의 `NAVER_AD_*` 3키 존재 표(있음/없음만)
+5. `git ls-files queue/dead_letter` 결과에서 `archived/` 밖 `*.json` 0건 여부
+6. 실제 발행·로그인·preflight 를 하지 않았다는 한 줄
