@@ -15,7 +15,14 @@ from ai_gateway.tts_numbers import _D, int_to_ko
 PRON_PATH = Path(__file__).with_name("pronunciation_dict.json")      # 작업 지시서 #110: 전 채널 공통 발음 사전
 _SINO_UNITS = r"%|퍼센트|원|달러|유로|엔|년|월|일|배|인치|리터|위|만|억|조"
 
-UNITS = ("밀리리터", "리터", "ml", "mL", "kg", "cm", "mm", "개월", "원", "개", "병", "명", "초", "분", "시간", "번", "장", "대", "도")
+UNITS = ("밀리리터", "리터", "ml", "mL", "kg", "cm", "mm", "개월", "원", "개", "병", "명", "초", "분", "시간", "번", "장", "대", "도", "월")   # '월': 정규화가 '10월' 을 보게 (개월 은 더 긴 대안이 먼저 걸린다)
+MONTH_SPECIAL = {6: "유월", 10: "시월"}                                          # 표준 발음 (선례: script_pronounce_guard)
+
+
+def month_reading(n: int) -> str | None:
+    return MONTH_SPECIAL.get(n)
+
+
 _UNIT = "|".join(re.escape(u) for u in sorted(UNITS, key=len, reverse=True))
 _NUM = re.compile(rf"(?<![\d.,])(\d{{1,3}}(?:,\d{{3}})+|\d+)(?:\.(\d+))?(?:\s*({_UNIT}))?")
 _BIG = "만억조경"
@@ -71,6 +78,8 @@ def spell_numbers(text: str) -> str:
     """재합성 2차용: 1000 미만이라도 한자어 단위가 붙은 아라비아 수는 한글로 읽고 단위를 띄운다.
     "1개"·"2번" 같은 고유어 수사 자리는 건드리지 않는다."""
     def rep(m: re.Match) -> str:
+        if not m.group(2) and m.group(3) == "월" and month_reading(int(m.group(1).replace(",", ""))):
+            return month_reading(int(m.group(1).replace(",", "")))
         s = _spaced_int(int(m.group(1).replace(",", "")))
         if m.group(2):
             s += " 점 " + " ".join(_D[int(c)] for c in m.group(2))
@@ -82,6 +91,8 @@ def normalize_tts_text(text: str) -> str:
     def rep(m: re.Match) -> str:
         ip, frac, unit = m.group(1), m.group(2), m.group(3)
         n = int(ip.replace(",", ""))
+        if not frac and unit == "월" and month_reading(n):
+            return month_reading(n)
         if not frac and n < 1000:
             return m.group(0)                     # 짧은 수("1개", "2번")는 건드리지 않음
         s = _spaced_int(n)

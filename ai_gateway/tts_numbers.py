@@ -67,6 +67,7 @@ def to_spoken(text: str, *, natural: bool = False) -> str:
             s += " 퍼센트"
         return s
     t = _RE.sub(rep, t)
+    t = re.sub(r"(?<![가-힣])(십월|육월)", lambda m: "시월" if m.group(1) == "십월" else "유월", t)   # 월 표준 발음
     if natural:
         t = t.replace("억원", "억 원").replace("조원", "조 원")
         t = _UNIT_AFTER_DEC.sub(r"\1 ", t)

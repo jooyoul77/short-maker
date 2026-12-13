@@ -372,9 +372,9 @@ COHERE_RESCUE_PAD = (0.15, 0.15)                # 앞/뒤 여유(초)
 COHERE_RESCUE_TIMEOUT = 900                     # 서브프로세스 상한(초)
 _RESCUE_REASONS = {"number_misread"}            # unit_misread 는 대상 아님(verify_cut 이 단위를 비교하지 않는다)
 _KO_NUM_CH = "영일이삼사오육칠팔구십백천만억조"
-_NUM_UNITS = "밀리리터|리터|kg|cm|mm|개월|원|개|병|명|초|분|시간|번|장|대|도|퍼센트|프로|배"
+_NUM_UNITS = "밀리리터|리터|kg|cm|mm|개월|원|개|병|명|초|분|시간|번|장|대|도|퍼센트|프로|배|표|건|회|차|주|곳"
 # normalize_tts_text 후엔 1000 이상 수가 한글 읽기라 한글 숫자열만 본다 (짧은 아라비아 수는 STT 표기가 갈려 제외)
-_NUM_SPAN = re.compile(rf"[{_KO_NUM_CH}]{{2,}}(?:\s+[{_KO_NUM_CH}]+)*(?:\s*(?:{_NUM_UNITS}))?")
+_NUM_SPAN = re.compile(rf"(?:\d[\d,]*(?:\.\d+)?(?![\d,])|[{_KO_NUM_CH}]{{2,}}(?:\s+[{_KO_NUM_CH}]+)*)(?:\s*(?:{_NUM_UNITS}))?")
 
 
 def _probe_stream(video: Path) -> dict:
@@ -643,10 +643,11 @@ _VAL_UNITS = ("밀리리터|리터|kg|cm|mm|개월|퍼센트|프로|%|유로|달
 _KO_PARTICLE = ("으로부터|으로서|으로써|에서는|에서도|까지는|부터는|이라고는|이라고|"
                 "보다|이하|이상|부터|까지|이나|이란|이랑|으로|에서|에게|에는|에도|"
                 "은|는|이|가|을|를|에|의|도|만|로|과|와|랑|씩|쯤")
-_ARAB = r"\d[\d,]*(?:\.\d+)?"
+_ARAB = r"\d[\d,]*(?:\.\d+)?(?![\d,])"       # 자릿수 접두사 백트래킹 금지('82표'→'8')
+_WEAK_UNITS = "표|건|회|차|주|곳"                  # 수사 2자 이상·아라비아 수 + 단위일 때만 인정
 _KTOK = rf"(?<![가-힣])[{_KO_NUM_CH}]+"
 _KDEC = r"(?:\s*점\s*(?:[영일이삼사오육칠팔구]\s*)+)?"
-_VAL_RUN = re.compile(rf"(?:{_ARAB}|{_KTOK})(?:\s*(?:{_ARAB}|[{_KO_NUM_CH}]+))*{_KDEC}\s*([만억조])?(?:(?![가-힣])|(?=\s*(?:{_VAL_UNITS}))|(?<!일)(?<![\d일]이)(?=(?:{_KO_PARTICLE}))(?P<particle>))")
+_VAL_RUN = re.compile(rf"(?:{_ARAB}|{_KTOK})(?:\s*(?:{_ARAB}|[{_KO_NUM_CH}]+))*{_KDEC}\s*([만억조])?(?:(?![가-힣])|(?=\s*(?:{_VAL_UNITS}))|(?=\s+(?:{_WEAK_UNITS}))|(?<!일)(?<![\d일]이)(?=(?:{_KO_PARTICLE}))(?P<particle>))")
 
 
 def _eval_run(run: str) -> float | None:
@@ -690,9 +691,20 @@ _KO_NUM_CHARS = "영일이삼사오육칠팔구십백천만억조"
 _GLUE_UNIT = re.compile(r"(\d+|[" + _KO_NUM_CHARS + "]{2,})(?=(개월|세|살|가지|개(?!월))[가-힣])")
 
 
+_GLUE_WEAK = re.compile(rf"(\d[\d,]*(?:\.\d+)?|[{_KO_NUM_CHARS}]{{2,}})(?=(?:{_WEAK_UNITS}))")
+# 월 표준 발음(선례: script_pronounce_guard._readings) — 시월=십월, 유월=육월, 정월=일월
+MONTH_ALIAS = {"시월": "십월", "유월": "육월", "정월": "일월"}
+_MONTH_RE = re.compile(rf"(?<![가-힣])({'|'.join(MONTH_ALIAS)})")
+
+
+def _restore_months(text: str) -> str:
+    """'시월'→'십월', '유월'→'육월'. 낱말 속(예: '개시월')은 건드리지 않는다."""
+    return _MONTH_RE.sub(lambda m: MONTH_ALIAS[m.group(0)], text or "")
+
+
 def _num_space(text: str) -> str:
     # '삼십사세면' → '삼십사 세면'. 두 글자 이상 수사나 아라비아 수 + 단위일 때만 띄운다('만세' 같은 낱말 보호).
-    return _GLUE_UNIT.sub(r"\1 ", text or "")
+    return _GLUE_WEAK.sub(r"\1 ", _GLUE_UNIT.sub(r"\1 ", _restore_months(text or "")))
 
 
 def _iter_numbers(text: str):
@@ -720,7 +732,8 @@ def number_items(text: str, min_value: float = 10.0) -> list[tuple[float, str]]:
     for m, v in _iter_numbers(text or ""):
         um = re.match(r"\s*(퍼센트|프로|%|유로|달러|원|엔(?!진))", text[m.end():m.end() + 6])
         unit = _MONEY_PCT[um.group(1)] if um else ""
-        if v >= min_value or v != int(v) or unit:
+        month = bool(re.match(r"\s*월", text[m.end():m.end() + 3]))
+        if v >= min_value or v != int(v) or unit or month:
             out.append((v, unit))
     return out
 
@@ -777,7 +790,7 @@ def find_srt(video: Path) -> Path | None:
 def _canon(text: str) -> str:
     """비교용 표준형: 발음 사전 적용 + 숫자 구절은 아라비아 값 + 글자·숫자만."""
     from studio.pipeline.number_ko import apply_pronunciation
-    t = _num_space(apply_pronunciation(text or "")).replace("%", " 퍼센트")
+    t = _num_space(apply_pronunciation(_native_to_digits(text or ""))).replace("%", " 퍼센트")
     out, last = [], 0
     for m, v in _iter_numbers(t):
         out += [t[last:m.start()], _fmt_num(v)]
@@ -844,7 +857,9 @@ def _merge_split_numbers(words: list[dict]) -> list[dict]:
 
 _NAT_ONE = {"하나": 1, "한": 1, "둘": 2, "두": 2, "셋": 3, "세": 3, "넷": 4, "네": 4, "다섯": 5, "여섯": 6, "일곱": 7, "여덟": 8, "아홉": 9}
 _NAT_TEN = {"열": 10, "스물": 20, "서른": 30, "마흔": 40, "쉰": 50, "예순": 60, "일흔": 70, "여든": 80, "아흔": 90}
-_NAT_UNIT = "명|개|살|시|번|달|해|권|장|대|마리"
+_NAT_UNIT = "명|개|살|시|번|달|해|권|장|대|마리|" + _WEAK_UNITS        # 여든다섯표·여든둘 건
+_NAT_NUM_RE = re.compile(r"(?:아흔|여든|일흔|예순|쉰|마흔|서른|스물|열|하나|한|둘|두|셋|세|넷|네|다섯|여섯|일곱|여덟|아홉)"
+                         r"(?:하나|한|둘|두|셋|세|넷|네|다섯|여섯|일곱|여덟|아홉)?")
 
 
 def _native_value(tok: str) -> float | None:
@@ -853,6 +868,21 @@ def _native_value(tok: str) -> float | None:
     if m:
         return float(_NAT_TEN[m.group(1)] + _NAT_ONE.get(m.group(2) or "", 0))
     return float(_NAT_ONE[tok]) if tok in _NAT_ONE else None
+
+
+def _native_to_digits(text: str) -> str:
+    """'여든다섯표'→'85표', '열여덟 명'→'18 명'. 한 글자 수사는 단위가 붙을 때만, 낱말 중간('두리번')은 그대로."""
+    def rep(m: re.Match) -> str:
+        tok = m.group(0)
+        if m.start() and re.match(r"[가-힣]", text[m.start() - 1]):
+            return tok
+        v = _native_value(tok)
+        if v is None:
+            return tok
+        if len(tok) == 1 and not re.match(rf"\s*(?:{_NAT_UNIT})", text[m.end():m.end() + 3]):
+            return tok
+        return str(int(v))
+    return _NAT_NUM_RE.sub(rep, text or "")
 
 
 def native_items(text: str) -> list[tuple[float, str]]:
@@ -1033,7 +1063,7 @@ def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = No
             reasons.append({"type": "unit_misread", "detail": "단위가 다름: " + ", ".join(wrong_unit[i])})
         sub_rounding: list[dict] = []
         if subtitles:
-            a = number_values(spoken[i])
+            a = number_values(spoken[i]) + [v for v, _ in native_items(spoken[i])]
             b = number_values(normalize_tts_text(apply_pronunciation(sub_text)))
             lost, left_over, pairs = vm.match_values(a, Counter(b))
             sub_rounding = [{"want": w, "subtitle": h} for w, h in pairs]
