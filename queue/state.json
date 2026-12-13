@@ -3044,12 +3044,18 @@
     "qk_40d1c78e205417a9": {
       "name": "claude_task_320_probe_env_for_oss_dashboard.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:24704:2026-12-13T22:49:34",
+        "pid": 24704,
+        "acquired_at": "2026-12-13 23:44:36",
+        "expires_at": "2026-12-13 23:54:36",
+        "renewed_at": "2026-12-13 23:44:36"
+      },
       "created_at": "2026-12-13 23:44:26",
-      "updated_at": "2026-12-13 23:44:26",
+      "updated_at": "2026-12-13 23:44:36",
       "pending_since": "2026-12-13 23:44:26",
       "next_retry_at": null,
       "last_error": null,
