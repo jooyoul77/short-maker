@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import (alert, checks, config, draft as draft_mod, facts as facts_mod, feedback, guard, images, inventory,
-               keywords, ledger, publish_blogger, publish_naver, slots)
+               keywords, ledger, local_review, publish_blogger, publish_naver, slots)
 
 STATE_FOR = {"llm_unavailable": "failed", "review_failed": "review_failed", "fact_check_failed": "failed"}
 
@@ -93,7 +93,7 @@ def run_slot(slot: str, now: datetime, *, publish=False, force=False, again=Fals
     t0 = time.time()
     entry = {"state": "skipped", "title": "", "url": "", "keyword": "", "started_at": now.strftime("%H:%M:%S"), "finished_at": "",
              "duration_sec": 0, "attempts": 0, "chars": 0, "image_count": 0, "links": 0, "rules_hash": "", "warnings": [],
-             "unverified_numbers": [], "error_code": "", "error": "", "report": "", "mode": "dry" if dry else "publish"}
+             "unverified_numbers": [], "review_model": "", "review_model_source": "", "error_code": "", "error": "", "report": "", "mode": "dry" if dry else "publish"}
     fb = deps.get("fb") or feedback.load()
     entry["rules_hash"] = fb["rules_hash"]
     entry["warnings"] += fb["warnings"]
@@ -106,7 +106,8 @@ def run_slot(slot: str, now: datetime, *, publish=False, force=False, again=Fals
     def end(state, code="", err=""):
         entry.update(state=state, error_code=code, error=err, finished_at=datetime.now().strftime("%H:%M:%S"),
                      duration_sec=round(time.time() - t0, 1))
-        rp = write_report({**entry, "day": day, "slot": slot}, day, slot)
+        lr = entry.pop("_local_review", None)
+        rp = write_report({**entry, "day": day, "slot": slot, **({"local_review": lr} if lr else {})}, day, slot)
         entry["report"] = str(rp.relative_to(config.ROOT)) if str(rp).startswith(str(config.ROOT)) else str(rp)
         if code and not dry:
             alert.raise_error(code, slot, day, err, sender=sender, now_s=now.strftime("%Y-%m-%d %H:%M"))
@@ -171,6 +172,12 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps):
     # ④ draft
     res = draft_mod.make_draft(slot, asg, facts, fb, gen=gen, review=deps.get("review", draft_mod.local_review.review))
     entry["warnings"] += [w for w in res["warnings"] if w not in entry["warnings"]]
+    rv = res.get("review")
+    model, source = ((rv or {}).get("model"), (rv or {}).get("source")) if (rv or {}).get("model") else local_review.last_pick()
+    entry["review_model"], entry["review_model_source"] = model, source
+    entry["_local_review"] = {"model": model, "source": source, "verdict": (rv or {}).get("verdict", "unavailable"),
+                              "violations": (rv or {}).get("violations", []), "muse": (rv or {}).get("muse")}
+    log(f"[review] model={model or '-'} source={source} verdict={entry['_local_review']['verdict']}")
     if res["status"] != "ok":
         d = res.get("draft") or {}
         entry["title"] = d.get("title", "")
@@ -252,7 +259,10 @@ def main(argv=None) -> int:
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--again", action="store_true")
     ap.add_argument("--preflight", action="store_true")
+    ap.add_argument("--review-model", help="검수 모델 강제 지정(BLOG_REVIEW_MODEL·schedule.review_model 보다 우선)")
     a = ap.parse_args(argv)
+    if a.review_model:
+        local_review.OVERRIDE = a.review_model
     now = config.now_kst()
     publish = a.publish and not a.dry_run
     if a.due:

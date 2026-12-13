@@ -13,7 +13,7 @@
 ## 1. 누가 무엇을 하나
 - 클로: 설계·프롬프트·검수 규칙·안전장치·스케줄러·문서·테스트만. **매일 실행 경로에는 없다**(`python -m blog_auto.selftest --no-claude` 로 검사).
 - 제미나이 API: 초안 작성·수정, 검색 그라운딩.
-- 로컬 Ollama(qwen3:14b → gemma4:12b): 교차 검수.
+- 로컬 Ollama: 교차 검수. 모델은 **Meta Llama 계열 우선 → qwen3:14b → gemma4:12b**(없는 모델은 받지 않는다). 지금 쓰는 모델은 `status.json` 슬롯의 `review_model`(`review_model_source`), 확인은 `python -m blog_auto.local_review --models`. 지정은 `--review-model` > `BLOG_REVIEW_MODEL` > schedule `review_model`.
 - Python: 키워드·실측·결정론 검사·이미지·발행·원장·알림.
 
 ## 2. 실행
@@ -57,6 +57,18 @@ studio\.venv\Scripts\python.exe -m blog_auto.run --slot blogger_0800 --preflight
 - 한 줄 추가: `python -m blog_auto.feedback --add "룰 문장" --scope naver_info [--severity block] [--check banned_phrases]` · `--list` · `--render-md`.
 - 또는 `blog_auto/config/blog_feedback_rules.md` 맨 끝 `## 추가 피드백` 아래에 `- 문장` 한 줄 → 다음 실행부터 warn 룰로 자동 적용(제미나이 프롬프트·로컬 검수에 들어감).
 - 매 실행 처음에 두 파일을 읽고 `rules_hash` 를 report·status 에 남긴다. json 이 깨지면 md 만 쓰고 `feedback_json_invalid` 경고.
+
+### 뮤즈 3대 검수 규칙 (#270, 결정론이 차단 · LLM 은 경고)
+| id | 규칙 | 검사 | 심각도 |
+|---|---|---|---|
+| M-001 | 수치·가격이 원본과 일치(합계·차액은 원본으로 재계산, ±1원) | `number_grounding` | block |
+| M-002 | 제휴 링크는 인벤토리 원본 그대로(subId만 허용) | `link_original` | block |
+| M-003 | 제목과 첫 문단이 같은 주제 | `title_topic_match` | block(다른 제품으로 시작) / warn(핵심어만 없음) |
+| M-004 | CTA 는 한 개(정보글·매거진 0, 블로거는 유튜브 앵커까지) | `cta_count` | block |
+| M-005 | AI 말투·번역투·금지어 없음 | `banned_phrases` | block |
+| M-006 | 과장 표현 없음 | `exaggeration_phrases` | block |
+
+M-003 은 명백한 불일치(제목 핵심어 0회 + 다른 제품명 등장)만 차단하고, 핵심어만 없는 경우는 경고로 남긴다. 튜닝은 `muse_params` 값으로만 한다.
 
 ## 6. 알려진 한계
 - 쿠팡 차단 문구 "사용권한이 없습니다" 는 IP 단위(약 10분). 상품은 슬롯당 최대 3건·60±30초 간격.

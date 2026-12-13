@@ -1,6 +1,7 @@
 {
-  "version": 1,
+  "version": 2,
   "updated_at": "2026-12-13",
+  "source": "muse 2026-12-13 자동 감수 합의",
   "rules": [
     {"id": "F-001", "scope": "all", "rule": "첫 줄은 스펙·할인율이 아니라 그 물건이 없을 때 겪는 불편 1줄", "severity": "warn", "check": "free_text"},
     {"id": "F-002", "scope": "all", "rule": "제목은 검색 직전 키워드를 맨 앞에 (○○ 단점 비교 · ○○ vs △△ 차이 · ○○ 사용법·주의점), 100자 이내", "severity": "block", "check": "title_longtail"},
@@ -20,13 +21,25 @@
     {"id": "F-031", "scope": "magazine", "rule": "매거진 본문 700~900자", "severity": "block", "check": "length"},
     {"id": "F-040", "scope": "blogger_econ", "rule": "시세 나열 금지. 그날 핵심 키워드 1개를 이야기로: 지표표 → 왜 지금 터졌나 → 배경 1문단 → 내 지갑·투자엔 무슨 뜻인가", "severity": "warn", "check": "free_text"},
     {"id": "F-041", "scope": "blogger_econ", "rule": "블로거 본문 700~1,000자, 쿠팡 링크 0건", "severity": "block", "check": "length"},
-    {"id": "F-042", "scope": "blogger_econ", "rule": "RSS·검색 결과에 없는 수치는 쓰지 않는다", "severity": "block", "check": "number_grounding"}
+    {"id": "F-042", "scope": "blogger_econ", "rule": "RSS·검색 결과에 없는 수치는 쓰지 않는다", "severity": "block", "check": "number_grounding"},
+    {"id": "M-001", "scope": "all", "rule": "본문의 수치·가격은 실행일에 확인된 원본 값과 같아야 한다. 콤마·단위·반올림 같은 형식만 다를 수 있고, 원본에 없는 수치는 쓰지 않는다. 합계·차액은 원본 값으로 계산해 맞춘다.", "severity": "block", "check": "number_grounding"},
+    {"id": "M-002", "scope": "all", "rule": "링크는 원본과 같아야 한다. 쿠팡 링크는 인벤토리에 저장된 그 상품 링크를 그대로 쓰고(subId만 허용), 정보글·매거진에는 쿠팡 링크를 넣지 않는다.", "severity": "block", "check": "link_original"},
+    {"id": "M-003", "scope": "all", "rule": "제목이 던진 질문·제품과 본문 첫 문단의 주제가 같아야 한다. 첫 문단은 제목의 핵심어를 한 번은 담고, 다른 제품 이야기로 시작하지 않는다.", "severity": "block", "check": "title_topic_match"},
+    {"id": "M-004", "scope": "all", "rule": "행동 유도(CTA)는 한 개만. 수익형은 링크 하나에 한 번만, 블로거는 유튜브 채널 링크 하나까지만, 정보글·매거진은 0개다.", "severity": "block", "check": "cta_count"},
+    {"id": "M-005", "scope": "all", "rule": "AI 말투·번역투·금지어를 쓰지 않는다(`결론적으로`·`~할 수 있습니다`·`~을 통해`·`측면에서`·`제공합니다`·`알아보겠습니다`·`뿐만 아니라`·`본질적으로`·`핵심은 ~이다` 등).", "severity": "block", "check": "banned_phrases"},
+    {"id": "M-006", "scope": "all", "rule": "과장 표현을 쓰지 않는다(`놀라운`·`완벽한`·`혁신적인`·`최고`·`무조건`·`역대급`·`압도적`·`폭발적`·`미친 가성비`·`전 세계가 주목`). 확인된 수치로만 말한다.", "severity": "block", "check": "banned_phrases"},
+    {"id": "M-101", "scope": "shorts", "rule": "쇼츠 CTA는 한 개만(설명란·고정댓글 안내 1회).", "severity": "warn", "check": "free_text"},
+    {"id": "M-102", "scope": "shorts", "rule": "쇼츠 대본에 AI 말투 금지어와 과장 표현을 쓰지 않는다.", "severity": "warn", "check": "free_text"}
   ],
-  "banned_phrases": ["결론적으로", "할 수 있습니다", "지금 바로 확인하세요", "놀라운 성능", "완벽한", "을 통해", "측면에서", "제공합니다"],
+  "banned_phrases": ["결론적으로", "할 수 있습니다", "지금 바로 확인하세요", "놀라운 성능", "완벽한", "을 통해", "측면에서", "제공합니다", "알아보겠습니다", "뿐만 아니라", "본질적으로", "다양한"],
+  "exaggeration_phrases": ["놀라운", "완벽한", "혁신적인", "최고", "무조건", "역대급", "압도적", "폭발적", "미친 가성비", "전 세계가 주목"],
   "check_params": {
-    "naver_info": {"chars": [400, 600]},
-    "naver_revenue": {"chars": [180, 260]},
-    "magazine": {"chars": [700, 900]},
-    "blogger_econ": {"chars": [700, 1000]}
-  }
+    "naver_info": {"chars": [400, 600], "cta_max": 0, "affiliate_links": 0},
+    "naver_foreign": {"cta_max": 0, "affiliate_links": 0},
+    "naver_revenue": {"chars": [180, 260], "cta_max": 1, "affiliate_links": [1, 1]},
+    "magazine": {"chars": [700, 900], "cta_max": 0, "affiliate_links": 0},
+    "blogger_econ": {"chars": [700, 1000], "cta_max": 1, "affiliate_links": 0},
+    "shorts": {"cta_max": 1}
+  },
+  "muse_params": {"title_topic_match": {"first_paragraph_chars": 300, "min_overlap": 1}, "number_grounding": {"min_digits": 3, "allow_recomputed_totals": true}, "link_original": {"affiliate_hosts": ["link.coupang.com", "coupa.ng"], "allow_query_params": ["subId"]}, "cta_phrases": ["지금 확인", "여기서 확인", "여기서 보기", "아래 링크", "링크 남", "구매하세요", "주문하세요", "클릭하세요", "담아가세요", "바로 가기", "프로필에서", "놓치지 마세요", "서두르세요", "한정 수량"], "cta_exempt": ["이 포스팅은 쿠팡 파트너스", "면책", "출처:"]}
 }

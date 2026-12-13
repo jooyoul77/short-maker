@@ -59,7 +59,7 @@ def test_number_grounding():
     assert checks.unverified_numbers("99,999원이에요", facts) == ["99,999원"]
     assert checks.unverified_numbers("두 개 합치면 54,800원", facts) == []             # 파생 합계
     r = checks.run_checks(draft(body_markdown=BODY_OK + " 87,654원"), "naver_1030", FB, facts)
-    assert "CHK-NUM" in codes(r) and r["unverified_numbers"]
+    assert "M-001" in codes(r) and r["unverified_numbers"]   # #270: CHK-NUM → M-001
 
 
 def test_item_count_mismatch():

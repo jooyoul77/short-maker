@@ -49,8 +49,25 @@ def local_violations(rv: dict | None, fb: dict, slot: str) -> tuple[list[dict], 
     sev = {r["id"]: r["severity"] for r in feedback.for_slot(fb, slot)}
     block, warn = [], []
     for v in rv.get("violations", []):
-        (block if sev.get(v.get("rule_id")) == "block" else warn).append(v)
+        # #270: 뮤즈 규칙(M-xxx)은 결정론 검사가 차단한다. LLM 의 M-xxx 지적은 경고로만 기록
+        is_block = sev.get(v.get("rule_id")) == "block" and not str(v.get("rule_id", "")).startswith("M-")
+        (block if is_block else warn).append(v)
     return block, warn
+
+
+def muse_warnings(rv: dict | None) -> list[str]:
+    """LLM 의 muse 판정은 경고 전용(차단은 checks 의 결정론 검사)."""
+    m = (rv or {}).get("muse")
+    if not isinstance(m, dict):
+        return []
+    out = []
+    if m.get("title_topic") == "mismatch":
+        out.append("local_muse:title_topic_mismatch")
+    if m.get("number_link_original") == "issue":
+        out.append("local_muse:number_link_issue")
+    if isinstance(m.get("cta_count"), int) and m["cta_count"] > 1:
+        out.append(f"local_muse:cta_count={m['cta_count']}")
+    return out
 
 
 def make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=local_review.review) -> dict:
@@ -69,6 +86,9 @@ def make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=local
         if rv is None and "local_review_unavailable" not in warnings:
             warnings.append("local_review_unavailable")
         lblock, lwarn = local_violations(rv, fb, slot)
+        for w in muse_warnings(rv):
+            if w not in warnings:
+                warnings.append(w)
         needs = bool(ck["block"] or lblock)
         if not needs:
             return {"draft": draft, "status": "ok", "checks": ck, "review": rv, "warnings": warnings, "revisions": revisions}
