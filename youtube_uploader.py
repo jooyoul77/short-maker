@@ -1195,17 +1195,29 @@ def post_and_pin(page, vid: str, text: str, tries: int = 3) -> dict:
     return res
 
 
+def pin_cause(res: dict) -> str:
+    """post_and_pin 이 모은 errors 앞 3개를 한 줄(200자 이내)로. 없으면 '기록된 오류 없음'."""
+    errs = [str(e).strip() for e in (res.get("errors") or []) if str(e).strip()]
+    return ("; ".join(errs[:3]) or "기록된 오류 없음")[:200]
+
+
+def pin_fail_record(res: dict, shot: str | None) -> dict:
+    """리포트 rep['pin_fail'] — 고정댓글 실패 원인·캡처 경로(사후 추적용)."""
+    return {"check": res.get("check"), "attempts": res.get("attempts"), "reason": pin_cause(res), "shot": shot}
+
+
 def pin_outcome(res: dict) -> tuple[str, str | None]:
-    """post_and_pin 결과 → (status, error). '실패'와 '확인 못 함'을 구분한다."""
+    """post_and_pin 결과 → (status, error). '실패'와 '확인 못 함'을 구분하고 실패면 원인을 뒤에 붙인다."""
     if res["pinned"]:
         return "published", None
+    cause = f" · 원인: {pin_cause(res)}"
     if res["pin_clicked"]:
         return ("published_pin_unverified",
-                "고정은 시도했지만 고정 표시를 확인하지 못함 — 새 댓글을 다시 달지 말고 사람이 화면에서 한 번만 확인")
+                "고정은 시도했지만 고정 표시를 확인하지 못함 — 새 댓글을 다시 달지 말고 사람이 화면에서 한 번만 확인" + cause)
     if res["posted"]:
         return ("published_pin_failed",
-                "영상은 공개됐고 댓글도 있지만 고정 실패 — 새 댓글을 달지 말고 화면에서 고정만 확인")
-    return "published_pin_failed", "영상은 공개됐지만 고정댓글 실패 — 화면에 댓글이 없는지 먼저 확인"
+                "영상은 공개됐고 댓글도 있지만 고정 실패 — 새 댓글을 달지 말고 화면에서 고정만 확인" + cause)
+    return "published_pin_failed", "영상은 공개됐지만 고정댓글 실패 — 화면에 댓글이 없는지 먼저 확인" + cause
 
 
 def run_pin_check(args) -> int:
@@ -1390,6 +1402,41 @@ def qc_reason(qc: dict) -> str:
     return "; ".join(str(b) for b in bits)[:600]
 
 
+def video_identity(video: Path | None) -> dict:
+    """리포트용 영상 식별자 {name, bytes, mtime, path}. 파일이 없으면 name 만(예외 없음)."""
+    if video is None:
+        return {}
+    video = Path(video)
+    out: dict = {"name": video.name}
+    try:
+        st = video.stat()
+    except OSError:
+        return out
+    out["bytes"] = st.st_size
+    out["mtime"] = datetime.fromtimestamp(st.st_mtime).isoformat(timespec="seconds")
+    try:
+        out["path"] = video.resolve().relative_to(ROOT).as_posix()
+    except (ValueError, OSError):
+        out["path"] = video.name
+    return out
+
+
+def product_identity(order_arg: str | None, video: Path | None, episode: str) -> dict:
+    """리포트용 상품 식별자 {number, name, output_name, order}. 주문서가 없거나 깨지면 {} (업로드를 막지 않는다)."""
+    name = f"{episode}_order.json"
+    cands = [Path(order_arg)] if order_arg else [(video.parent if video else REPORT_DIR) / name, REPORT_DIR / name]
+    src = next((p for p in cands if p.is_file()), None)
+    if src is None:
+        return {}
+    try:
+        order = json.loads(src.read_text(encoding="utf-8-sig"))
+        vals = {"number": product_meta.littly_number(order), "name": product_meta.product_name(order),
+                "output_name": str(order.get("output_name") or order.get("name") or "").strip(), "order": src.name}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {}
+    return {k: v for k, v in vals.items() if v} if any(vals[k] for k in ("number", "name", "output_name")) else {}
+
+
 def auto_meta(video: Path | None, meta_p: Path, order_arg: str | None, episode: str | None = None) -> Path | None:
     """메타 파일이 없을 때 주문서(리틀리 번호 있는 것)로 만든다 (작업 지시서 #193). 만든 주문서 경로를 돌려준다."""
     name = f"{episode or episode_of(video)}_order.json"
@@ -1484,6 +1531,11 @@ def run(args) -> int:
         else:
             log("경고: 해상도 판별 실패 — --qc-landscape 지정값 그대로 사용")
         rep["aspect"] = {"width": w, "height": h, "landscape": bool(args.qc_landscape)}
+    if video is not None:                           # #285: 사후 추적용 식별자(--pin-only 는 이전 리포트 값을 유지)
+        rep["video"] = video_identity(video)
+    prod = product_identity(getattr(args, "order", None), video, episode)
+    if prod:
+        rep["product"] = prod
     meta = parse_meta(meta_p.read_text(encoding="utf-8-sig"))
     errs = validate_meta(meta)
     if errs:
@@ -1556,8 +1608,9 @@ def run(args) -> int:
             rep["pin_check"] = {k: res[k] for k in ("check", "attempts", "errors")}
             status, error = pin_outcome(res)
             if not res["pinned"]:
-                screenshot(page, episode, "pin_fail")
-                return finish(EXIT_FAIL, ok=False, status=status, pinned_comment=False, error=error)
+                shot = screenshot(page, episode, "pin_fail")
+                return finish(EXIT_FAIL, ok=False, status=status, pinned_comment=False, error=error,
+                              pin_fail=pin_fail_record(res, shot))
             return finish(EXIT_OK, ok=True, status=status, pinned_comment=True)
         except NeedsLogin as e:
             log(f"로그인 필요: {e} — 재시도하지 않고 종료")
