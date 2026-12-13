@@ -224,7 +224,7 @@ studio\.venv\Scripts\python.exe cozy_lofi\generate_library_concepts.py --selftes
 6. 테스트 통과 수(`pytest -q` 마지막 줄 그대로).
 7. `queue/`·`rendered/` 변경 0, ffmpeg·I2V·업로드 실행 0, 스케줄 작업 추가 0.
 8. 커밋(`main` push, force 금지):
-   `feat(cozy): #294 코지 도서관 시안 ComfyUI 백엔드(Z-Image/FLUX.2 klein)·로컬 시안 3장 + Gemini 비교`
+   `feat(cozy): #294 코지 도서관 시안 ComfyUI 백엔드(Z-Image/FLUX.2 klein)·로컬 시안 3장 + 비교 시트`
    - 커밋 대상: `cozy_lofi/generate_library_concepts.py`, `tests/test_cozy_concepts_comfy.py`, `cozy_lofi/README.md`(1줄), `docs/reports/294_comfy_models.md`
    - **PNG·리포트는 `output/` 이라 커밋되지 않는다 — 정상.** 드라이브 복사본으로 폰에서 본다.
 9. 보고(쉬운 한국어 3줄 + 표): ①시작 head·커밋 SHA ②`--comfy-check` 요약(up/down·설치/미설치 모델) ③**모델 id·3장 파일명·해상도·용량·소요초·피크 VRAM** ④비교 시트 경로 ⑤드라이브 상태 ⑥테스트 통과 수 ⑦**주열님이 고를 것**: Gemini 3장 vs Comfy 3장을 테마별 한 줄로 비교(질감·조명·동물 표현·타이머 자리 여백) + 내 추천 1개(이유 1줄) ⑧미설치 모델 설치에 필요한 명령 1줄(§2-4) ⑨Gemini 시안이 0장인 상태에서 이 3장을 어떻게 볼지(주열님이 Gemini 재시도를 원하면 별도 지시서 필요) 1줄.
