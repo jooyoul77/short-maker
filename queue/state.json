@@ -3367,12 +3367,18 @@
     "qk_c50b8accef6ae000": {
       "name": "claude_task_292_cozy_library_gemini_concepts.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:24704:2026-12-13T22:49:34",
+        "pid": 24704,
+        "acquired_at": "2026-12-14 08:33:05",
+        "expires_at": "2026-12-14 08:43:05",
+        "renewed_at": "2026-12-14 08:33:05"
+      },
       "created_at": "2026-12-14 08:26:45",
-      "updated_at": "2026-12-14 08:26:45",
+      "updated_at": "2026-12-14 08:33:05",
       "pending_since": "2026-12-14 08:26:45",
       "next_retry_at": null,
       "last_error": null,
