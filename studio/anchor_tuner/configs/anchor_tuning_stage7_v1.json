@@ -1,0 +1,16 @@
+{
+  "schema": "anchor_tuning_config_v1",
+  "name": "anchor_tuning_stage7_v1",
+  "saved_at": "2026-12-13T10:00:00+09:00",
+  "tool": "metahuman",
+  "locked": false,
+  "base": {"expression": "#185 차분·진지(정지)", "source": "assets/anchor/anchor_real_desk_serious_9x16.png", "sha256_16": "f7585b74e3cc7d67"},
+  "face": {"eye_size": 1.0, "eye_spacing_px": 0, "nose_height_px": 0, "mouth_size": 1.0, "face_width": 1.0, "outfit_color_hue": 0, "skin_tone": 0, "hair_style": "bob"},
+  "motion": {"blink_interval_s": null, "eyelid_speed": "slow", "pupil_motion": false, "gaze_target": "front", "nod_strength": 0.0, "tilt_strength": 0.0,
+             "gesture": {"enabled": false, "raise_at_s": null, "point_dir": "left", "lower_at_s": null}},
+  "timeline": {"audio": "work/anchor_b_11cuts/anchor_v2_11cuts_b_emphasis.mp3", "duration_s": 11.05, "auto": [],
+               "manual_offsets": {"gaze_s": 0.0, "blink_s": 0.0, "nod_s": 0.0}, "blinks": [], "gaze_windows": []},
+  "warnings": ["깜빡임·고개·시선 없음 — 입만 움직이는 정지 데스크(판정용)"],
+  "history": [{"at": "2026-12-13T10:00:00+09:00", "action": "created", "name": "anchor_tuning_stage7_v1", "content_sha256_16": "pending"}],
+  "mouth": {"engine": "musetalk", "version": "v15", "bbox_shift": 0, "extra_margin": 10, "blink_curve": false, "blink_at_s": null, "hold_s": 0.95}
+}
