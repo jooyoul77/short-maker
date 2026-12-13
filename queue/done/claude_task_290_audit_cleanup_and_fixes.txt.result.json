@@ -1,0 +1,14 @@
+{
+  "rc": 0,
+  "seconds": 727,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261214-075943_claude_task_290_audit_cleanup_and_fixes_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "stats_longform_02_crash_1206_upload_report.json",
+    "stats_longform_03_auto_ev_upload_report.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-14 08:11:51"
+}

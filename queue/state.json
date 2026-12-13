@@ -3311,29 +3311,36 @@
     "qk_883952005af8e1f4": {
       "name": "claude_task_290_audit_cleanup_and_fixes.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:24704:2026-12-13T22:49:34",
-        "pid": 24704,
-        "acquired_at": "2026-12-14 07:59:40",
-        "expires_at": "2026-12-14 08:09:40",
-        "renewed_at": "2026-12-14 07:59:40"
-      },
+      "lease": null,
       "created_at": "2026-12-14 07:59:38",
-      "updated_at": "2026-12-14 07:59:40",
+      "updated_at": "2026-12-14 08:11:51",
       "pending_since": "2026-12-14 07:59:38",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 727,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261214-075943_claude_task_290_audit_cleanup_and_fixes_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "stats_longform_02_crash_1206_upload_report.json",
+          "stats_longform_03_auto_ev_upload_report.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-14 08:11:51"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-14 02:59:28"
+    "last_success_at": "2026-12-14 08:11:51"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
