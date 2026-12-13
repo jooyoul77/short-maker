@@ -2697,12 +2697,18 @@
     "qk_64d94e824fac1eee": {
       "name": "claude_task_272_cold_curtain_blog_1500.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-13 15:14:48",
+        "expires_at": "2026-12-13 15:24:48",
+        "renewed_at": "2026-12-13 15:14:48"
+      },
       "created_at": "2026-12-13 15:12:42",
-      "updated_at": "2026-12-13 15:12:42",
+      "updated_at": "2026-12-13 15:14:48",
       "pending_since": "2026-12-13 15:12:42",
       "next_retry_at": null,
       "last_error": null,
