@@ -1,0 +1,217 @@
+[284] 관제탑(생존 신호등) 트레이 런처 + 로그온 자동 시작 — 검은 콘솔 창 없이 상주
+작성: 금떵이 2026-12-14 01:05 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main `d335390` (#283 뒤)
+작업 성격: 코드 추가(`control_tower_mvp` 안) + 테스트 + README + 커밋·푸시. **예약 작업 등록은 하지 않는다**(주열님이 집 PC에서 1회 실행). 렌더·TTS·업로드·GPU 작업 없음.
+예상 40~60분. 턴 상한 50 이므로 §3~§6 코드를 먼저 통째로 쓰고, 테스트는 §7 에서 마지막에 몰아서 한 번만 돌린다(중간에 전체 pytest 반복 금지).
+
+■ 왜 하는가
+2026-12-14 00:40 윈도우 실측(`control_tower_mvp\WIN_CHECK_321.md`)에서 기능은 다 도는 것을 확인했다: collector 한 번 0.1초·exit 0, pytest 26 passed, streamlit 8501 `/_stcore/health` HTTP 200 `ok`, 화면 RSS 67.6MB.
+문제는 **켜는 방법**이다. 지금은 `run_collector.bat 60` 과 `run_app.bat` 두 개의 검은 콘솔 창을 사람이 직접 띄워야 하고, PC 를 재부팅하면 아무것도 안 올라온다. 주열님은 "정전이나 컴퓨터 오류로 작업 프로세스가 끊어진다"는 걸 계속 걱정해 왔다.
+목표: PC 를 켜면 트레이에 아이콘 하나가 뜨고, 그 메뉴에서 `대시보드 열기`·`지금 즉시 수집`·`재시작`·`종료`. 창은 하나도 안 보인다.
+
+■ 0. 중복 실행 방지 (가장 먼저 — 아래 중 하나라도 참이면 이미 구현된 것이다)
+ 0-1. 다음 중 하나라도 참이면 아무것도 고치지 말고 "중복 감지: #284 이미 구현(<경로/커밋>)" 한 줄만 결과 로그에 남기고 끝낸다.
+      - `control_tower_mvp\tray.py` 가 이미 있다
+      - `control_tower_mvp\install_control_tower_task.ps1` 이 이미 있다
+      - `control_tower_mvp\tests\test_tray.py` 가 이미 있다
+      - `git log --oneline -20` 에 `feat(control-tower)` 커밋이 있다
+      - `G:\내 드라이브\shorts-queue\done\` 에 `*284*_result.log` 가 있다
+ 0-2. `git status --short` 로 미커밋 변경이 있으면 **건드리지 않는다**. 내가 만든 파일만 `git add` 한다(§9).
+ 0-3. 손대지 않는 것: `control_tower_mvp` 밖의 코드(워커·studio·blog_auto 등), `queue\` 아래 파일(이 지시서 자신 포함), `.venv`·`data\`·`logs\`·`*.log`는 커밋 금지(.gitignore 에 이미 `data/`·`*.log`).
+
+■ 1. 기준선을 숫자로 남긴다
+ 1-1. `cd /d D:\shorts-maker` → `git log -1 --oneline` 이 `d335390` 이거나 그 이후인지 확인(다르면 해시를 로그에 적고 진행).
+ 1-2. `control_tower_mvp\.venv\Scripts\python.exe -m pytest control_tower_mvp\tests -q > work\284_pytest_before.txt 2>&1`
+      기대: `26 passed`(WIN_CHECK_321 §3). **개수가 아니라 실패 테스트 이름 집합**을 결과 로그에 적는다. 새로 생긴 실패가 0 이면 통과다.
+ 1-3. `control_tower_mvp\.venv\Scripts\python.exe -c "import pystray, PIL; print(pystray.__version__, PIL.__version__)"` — 실패하면 §2 로.
+
+■ 2. 의존성 (가볍게, 새 프레임워크 금지)
+ `control_tower_mvp\requirements.txt` 에 두 줄 추가:
+   `pystray>=0.19,<1`
+   `Pillow>=10,<13`
+ 그리고 `.venv\Scripts\python.exe -m pip install -r control_tower_mvp\requirements.txt` 로 설치. 설치 로그에서 pystray·Pillow 버전을 적는다.
+ Python 3.14.3 에서 설치가 실패하면 **pip 출력 원문**을 적고 거기서 멈춘다(다른 라이브러리·exe 빌드로 대체하지 않는다 — §11).
+ streamlit 1.68.0 은 이미 있다. Electron·PyInstaller·새 웹서버 금지.
+
+■ 3. `control_tower_mvp\tray.py` — 트레이 런처
+전부 이 폴더 안에서만 동작한다. 기존 `collector.py`·`app.py`·`rules.py`·`db.py`·`sources\` 는 **읽기만** 하고 고치지 않는다(고치면 기존 26개가 깨진다).
+
+ 3-1. 상수
+   `BASE = Path(__file__).resolve().parent`
+   `VENV_PY` = `BASE\.venv\Scripts\pythonw.exe` 있으면 그것, 없으면 `python.exe`, 그것도 없으면 `sys.executable`(로그에 어느 것을 썼는지 남긴다)
+   `HOST='127.0.0.1'`, `PORT=8501`, `DASH_URL=f'http://{HOST}:{PORT}'`, `HEALTH_URL=DASH_URL+'/_stcore/health'`, `COLLECTOR_SEC=60`
+   `LOCK = BASE/'data'/'tray.lock'`(쓰기 전에 `data`·`logs` 폴더가 없으면 mkdir), `LOGDIR = BASE/'logs'`, 로그 `LOGDIR/'tray.log'`(1MB×3 회전)
+   `MENU_LABELS = ["대시보드 열기", "지금 즉시 수집", "재시작", "종료"]`
+
+ 3-2. 순수 함수로 뽑는다(테스트가 이걸 직접 부른다. 인자로 경로·pid·프로세스 목록을 주입할 수 있게)
+   `child_commands(py, base)` -> dict:
+     `"collector": [py, "collector.py", "--loop", "60"]`
+     `"dashboard": [py, "-m", "streamlit", "run", "app.py", "--server.address", "127.0.0.1", "--server.port", "8501", "--server.headless", "true", "--server.fileWatcherType", "none", "--browser.gatherUsageStats", "false"]`
+     (`fileWatcherType none` 은 D:\shorts-maker 전체를 감시하며 CPU 먹는 것을 막는 것이다. `headless true` 는 브라우저 자동 실행 금지.)
+   `is_port_open(host, port, timeout=0.3)` -> bool (socket.create_connection)
+   `wait_health(url=HEALTH_URL, timeout_sec=30, interval=1.0)` -> bool (urllib.request, 3초 타임아웃, 실패는 삼키고 재시도)
+   `read_lock(path)` -> int|None / `write_lock(path, pid)` / `pid_alive(pid)` -> bool (psutil, NoSuchProcess/좀비면 False)
+   `acquire_single_instance(path, pid, alive=pid_alive)` -> bool (락 있고 그 pid 살아 있으면 False, 죽었으면 덮어쓰고 True)
+   `stray_collectors(procs, base)` -> list[int]  (procs = iterable of `(pid, cmdline list)`; 같은 폴더의 `collector.py` + `--loop` 인 것만, 자기 pid 제외)
+   `make_icon_image(color="green", size=64)` -> PIL Image (신호등 3원, 지금 색만 켜짐)
+
+ 3-3. 자식 프로세스 관리 (창 없이)
+   `Popen(cmd, cwd=BASE, creationflags=subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP, stdin=DEVNULL, stdout=<open(LOGDIR/'collector.log'|'streamlit.log','ab')>, stderr=STDOUT)`
+   파이썬이 pythonw 로 돌면 stdout 이 없으므로 **반드시 파일로 리다이렉트**한다(안 하면 streamlit 이 죽는다).
+   `stop_children()`: `terminate()` → 10초 `wait()` → 살아 있으면 `taskkill /PID <pid> /T /F`(streamlit 자식 트리 정리). **자기가 띄운 PID 만** 죽인다. 워커·다른 python 프로세스는 절대 건드리지 않는다.
+   `start_children()`:
+     - `is_port_open(PORT)` 가 이미 True 면 dashboard 는 띄우지 않고 `logs/tray.log` 에 `기존 8501 사용(외부에서 띄운 대시보드)` 기록
+     - `stray_collectors(...)` 가 있으면 collector 도 띄우지 않고 `기존 collector 사용(pid …)` 기록
+     - 그 외에는 두 개를 띄우고 첫 5초 안에 죽는지(`poll()`) 확인해 로그에 남긴다(즉사하면 원인을 로그에서 볼 수 있게)
+
+ 3-4. 액션 (각 액션은 `threading.Thread(daemon=True)` 로 띄워 트레이 메뉴가 멈추지 않게. 예외는 전부 try/except 로 잡아 로그만 남긴다 — 트레이가 죽으면 안 된다)
+   - `대시보드 열기`: 8501 이 닫혀 있으면 dashboard 기동 → `wait_health()` 최대 30초 → `webbrowser.open(DASH_URL)`. 그래도 안 뜨면 `logs/tray.log` 에 마지막 사유 기록.
+   - `지금 즉시 수집`: `collector.py --once` 를 60초 타임아웃으로 실행, stdout 마지막 줄을 `logs/tray.log` 에 남긴다.
+   - `재시작`: `stop_children()` → 2초 → `start_children()`.
+   - `종료`: `stop_children()` → 락 파일 삭제 → `icon.stop()`.
+
+ 3-5. 트레이
+   `pystray.Menu` 에 §3-1 의 네 항목, `대시보드 열기` 는 `default=True`(더블클릭). `icon.title = "생존 신호등(관제탑)"`.
+   **pystray·PIL import 는 함수 안에서 lazy** 로 한다(모듈 import 만으로는 두 패키지 없이도 통과해야 테스트가 가볍고, import 부작용으로 트레이가 뜨면 안 된다).
+   `main()`: `acquire_single_instance()` 실패 → `ctypes.windll.user32.MessageBoxW(0, "이미 실행 중입니다. 트레이의 생존 신호등 아이콘을 확인하세요.", "생존 신호등", 0x40)` → `return 0`. 성공 → `start_children()` → `icon.run()` → 끝나면 `finally` 로 `stop_children()` + 락 삭제.
+   `if __name__ == "__main__": raise SystemExit(main())` — **import 만으로는 아무 일도 일어나지 않아야 한다**(프로세스·포트·아이콘·락 전부).
+
+ 3-6. 밖에서 정상 종료시키는 문 (`--stop`) — 트레이 아이콘은 자동화로 클릭할 수 없으니 종료 경로를 사람 손 없이 검증할 수 있게 만든다
+   - `STOP = BASE/'data'/'tray.stop'`
+   - `request_stop(path)` = 빈 파일 생성 / `stop_requested(path)` -> bool
+   - 트레이가 도는 동안 2초마다 `stop_requested()` 를 보는 daemon 스레드: 참이면 종료 처리(`stop_children()` → 락·stop 파일 삭제 → `icon.stop()`). 메뉴 `종료` 도 같은 함수를 부른다.
+   - `python tray.py --stop`: 락이 없으면 `1`(이미 안 돌고 있음) 반환, 있으면 stop 파일을 쓰고 **20초까지 락 파일이 사라지기를 기다렸다가** `0`/`1` 로 돌려준다. 시작할 때 남아 있는 옛 stop 파일은 지운다(즉시 종료되는 사고 방지).
+
+■ 4. `control_tower_mvp\control_tower_hidden.vbs` — 창 없이 tray.py 실행
+ 기존 `blog_auto_hidden.vbs`·`livingpick_health_hidden.vbs`(리포 루트)와 같은 방식. 다만 이건 상주용이라 종료코드를 넘긴다:
+```
+Dim sh, fso, d, py, cmd, rc
+Set sh = CreateObject("WScript.Shell")
+Set fso = CreateObject("Scripting.FileSystemObject")
+d = fso.GetParentFolderName(WScript.ScriptFullName)
+sh.CurrentDirectory = d
+py = d & "\.venv\Scripts\pythonw.exe"
+If Not fso.FileExists(py) Then py = d & "\.venv\Scripts\python.exe"
+If Not fso.FileExists(py) Then py = "pythonw.exe"
+cmd = """" & py & """ """ & d & "\tray.py"""
+rc = sh.Run(cmd, 0, True)
+WScript.Quit rc
+```
+ `sh.Run(..., 0, True)` = 창 없이(0) + 끝날 때까지 대기(True). `WScript.Quit rc` 로 tray 의 종료코드를 작업 스케줄러에 넘겨 `RestartOnFailure` 가 의미를 갖게 한다. 한글 주석은 기존 vbs 처럼 UTF-8 로.
+
+■ 5. `control_tower_mvp\install_control_tower_task.ps1` — 작업 스케줄러 등록
+`install_blog_auto_task.ps1`·`install_livingpick_health_task.ps1` 과 **같은 패턴**으로 쓴다($root / $log / function L / 로그 첫 줄 비우기 / try-catch / `done OK`).
+```
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$log  = Join-Path $root 'install_control_tower_task.log'
+function L($m) { ("[{0}] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m) | Out-File -Append -Encoding utf8 $log }
+"" | Out-File -Encoding utf8 $log
+try {
+  $vbs = Join-Path $root 'control_tower_hidden.vbs'
+  $tray = Join-Path $root 'tray.py'
+  $py = Join-Path $root '.venv\Scripts\python.exe'
+  L ("root={0}" -f $root)
+  L ("vbs={0} tray={1} venv python={2}" -f (Test-Path $vbs), (Test-Path $tray), (Test-Path $py))
+  foreach ($f in @($vbs, $tray)) { if (-not (Test-Path $f)) { throw ("missing file: {0}" -f $f) } }
+  if (-not (Test-Path $py)) { L 'WARN: .venv python 없음 -> run_collector.bat 을 먼저 한 번 실행해야 tray 가 뜬다' }
+
+  $who = "$env:USERDOMAIN\$env:USERNAME"
+  $act = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument ('//B //Nologo "{0}"' -f $vbs) -WorkingDirectory $root
+  $trg = New-ScheduledTaskTrigger -AtLogOn -User $who
+  $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+           -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
+  $set.StartWhenAvailable = $false
+  $set.WakeToRun = $false
+  $set.RestartCount = 3
+  $set.RestartInterval = 'PT1M'
+  $pri = New-ScheduledTaskPrincipal -UserId $who -LogonType Interactive -RunLevel Limited
+  Register-ScheduledTask -TaskName 'control-tower-mvp' -Action $act -Trigger $trg -Settings $set -Principal $pri -Force | Out-Null
+  L 'registered: control-tower-mvp'
+  $t = Get-ScheduledTask -TaskName 'control-tower-mvp'
+  $i = Get-ScheduledTaskInfo -TaskName 'control-tower-mvp'
+  L ("state={0} nextRun={1} lastResult={2}" -f $t.State, $i.NextRunTime, $i.LastTaskResult)
+  L ("triggers={0}" -f @($t.Triggers).Count)
+  L ("startWhenAvailable={0} wakeToRun={1} multiple={2} limit={3}" -f $t.Settings.StartWhenAvailable, $t.Settings.WakeToRun, $t.Settings.MultipleInstances, $t.Settings.ExecutionTimeLimit)
+  L ("action={0} {1}" -f $t.Actions[0].Execute, $t.Actions[0].Arguments)
+  L 'done OK'
+  Write-Host ("registered: control-tower-mvp (AtLogOn {0}) state={1} nextRun={2}" -f $who, $t.State, $i.NextRunTime)
+  Write-Host ("log: {0}" -f $log)
+} catch {
+  L ("ERROR: {0}" -f $_.Exception.Message)
+  Write-Host ("ERROR: {0} (see {1})" -f $_.Exception.Message, $log)
+}
+```
+ 꼭 지킬 것:
+  - 트리거는 **현재 사용자 로그온 시**: `New-ScheduledTaskTrigger -AtLogOn -User $who`. `-Daily`/`-AtStartup` 로 바꾸지 않는다(대시보드가 사용자 세션 안에서만 뜬다).
+  - `ExecutionTimeLimit` = **무제한(PT0S)**: `-ExecutionTimeLimit ([TimeSpan]::Zero)`. `-Minutes 0` 은 안 된다(즉시 종료). 로그에 `limit=PT0S` 가 찍히는지 확인한다.
+  - `-MultipleInstances IgnoreNew`, `StartWhenAvailable=$false`, `WakeToRun=$false`, `LogonType Interactive`, `RunLevel Limited`.
+  - 로그에 `registered` 와 `done OK` 가 반드시 남는다.
+  - `schtasks /create` 를 섞지 않는다(Register-ScheduledTask 하나로만).
+  - **이 스크립트를 claude -p 에서 실행하지 않는다.** 작성 + 구문 검증까지만. 구문 검증은 **cmd 창**에서(파워셸 창에서는 바깥 따옴표의 `$` 가 먼저 풀린다):
+    `powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=$null; $e=$null; [void][System.Management.Automation.Language.Parser]::ParseFile('D:\shorts-maker\control_tower_mvp\install_control_tower_task.ps1',[ref]$t,[ref]$e); if ($e.Count -gt 0) { $e | ForEach-Object { $_.Message }; exit 1 }; 'PARSE OK'"`
+    `PARSE OK` 와 종료코드 0 을 확인하고 로그에 적는다. 실행(등록)은 주열님이 집 PC에서 1회.
+
+■ 6. 문서 — `control_tower_mvp\README.md`
+"## 실행" 절 아래에 "## 트레이로 상주(창 없이)" 를 추가:
+```
+1) 한 번 등록: powershell -ExecutionPolicy Bypass -File D:\shorts-maker\control_tower_mvp\install_control_tower_task.ps1
+   확인: Get-ScheduledTask -TaskName control-tower-mvp · 로그 control_tower_mvp\install_control_tower_task.log 의 'done OK'
+2) 등록 전 시험: wscript.exe //B //Nologo D:\shorts-maker\control_tower_mvp\control_tower_hidden.vbs  (창이 뜨면 실패)
+3) 트레이 메뉴: 대시보드 열기 / 지금 즉시 수집 / 재시작 / 종료. 로그: control_tower_mvp\logs\tray.log
+4) 제거: Unregister-ScheduledTask -TaskName control-tower-mvp -Confirm:$false
+5) 트레이가 끄는 것은 자기가 띄운 collector·streamlit 뿐이다. 워커·다른 python 은 건드리지 않는다.
+```
+그리고 "## 지키는 규칙" 의 `예약 작업을 만들지 않는다` 문장을 이렇게 고친다(규칙을 몰래 어기는 대신 문서에 예외를 밝힌다):
+ `예약 작업은 만들지 않는다. 단 install_control_tower_task.ps1 은 주열님이 직접 1회 실행해 control-tower-mvp 하나만 등록한다(클로드는 실행하지 않는다).`
+
+■ 7. 테스트 (마지막에 한 번만)
+ 7-1. `control_tower_mvp\tests\test_tray.py` — 9개 이상
+   1. `import tray` 만으로 부작용 없음(프로세스·락 파일·포트·아이콘 안 뜸). import 후 `tray.MENU_LABELS` 존재.
+   2. `child_commands(py, base)`: collector == `[py, 'collector.py', '--loop', '60']`, dashboard 에 `-m streamlit run app.py`·`127.0.0.1`·`8501`·`--server.headless`·`true` 포함, cwd 기준 상대 파일명만.
+   3. `is_port_open`: 임시 소켓 listen → True, 닫은 뒤 → False.
+   4. `acquire_single_instance`: 빈 경로 → True / 살아있는 pid(`alive=lambda p: True`) → False / 죽은 pid(`alive=lambda p: False`) → True. tmp_path 사용.
+   5. `stray_collectors`: 같은 폴더 `collector.py --loop 60` 2개 중 자기 pid 제외 1개, 다른 폴더·`collector.py --once`·다른 스크립트는 무시.
+   6. `make_icon_image()` -> 64x64 (`pytest.importorskip("PIL")`).
+   7. 메뉴 구성: `MENU_LABELS == ["대시보드 열기","지금 즉시 수집","재시작","종료"]`, `build_menu(...)` 가 4항목이고 첫 항목 `default` (`pytest.importorskip("pystray")`, `icon.run()` 호출 금지).
+   8. `wait_health` — 열려 있지 않은 포트 URL 에 `timeout_sec=1` → False (1~3초 안에 돌아온다).
+   9. 로그 가림: tray 로그에 쓰는 문구가 `util.mask_secrets` 를 거치는지(키처럼 보이는 값이 남지 않는지) 확인.
+   10. `request_stop`/`stop_requested`: 없는 경로 → False, 쓴 뒤 → True (tmp_path).
+   11. `--stop` CLI: 락 없는 임시 폴더에서 `tray.main(['--stop'])`(또는 `stop_running(lock)` 헬퍼) → 1, 프로세스 안 띄움.
+ 7-2. `control_tower_mvp\tests\test_tray_install.py` — 4개 이상(파일 텍스트 계약, 윈도우 없이도 돈다)
+   - `install_control_tower_task.ps1`: `'control-tower-mvp'`, `'-AtLogOn'`, `'-User $who'`, `'IgnoreNew'`, `'TimeSpan]::Zero'`, `'ExecutionTimeLimit'`, `'done OK'`, `'wscript.exe'` 포함, `'schtasks'` 미포함.
+   - `control_tower_hidden.vbs`: `'pythonw'`, `'tray.py'`, `', 0, True'`, `'WScript.Quit'` 포함.
+   - `control_tower_mvp\README.md`: `install_control_tower_task.ps1`·`control-tower-mvp`·`Unregister-ScheduledTask` 문구가 있다.
+   - `requirements.txt`: `pystray`·`Pillow` 가 있다.
+ 7-3. 실행: `control_tower_mvp\.venv\Scripts\python.exe -m pytest control_tower_mvp\tests -q > work\284_pytest_after.txt 2>&1`
+   기대: 기존 26개 + 새 테스트 전부 통과, **새 실패 0**. 실패 이름이 있으면 원인을 고치고, 기존 테스트를 고쳐서 통과시키지 않는다(기존 26개 파일은 수정 금지).
+
+■ 8. 집 PC 실물 확인 (등록은 하지 않고, 창이 안 뜨는지만 본다)
+ 8-1. 워커 생존 기준을 먼저 적는다: `output\worker\heartbeat.json` 의 `last_beat` 값 + 워커 PID
+      `Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -like '*studio.worker*' } | Select-Object ProcessId,CommandLine`
+ 8-2. `wscript.exe //B //Nologo D:\shorts-maker\control_tower_mvp\control_tower_hidden.vbs` 1회 실행.
+   - **검은 창·콘솔이 하나도 뜨지 않아야 한다.**
+   - 15초 안에 `control_tower_mvp\logs\tray.log` 에 collector·dashboard 기동 기록, `http://127.0.0.1:8501/_stcore/health` 가 200 `ok`(`Invoke-WebRequest` 로 확인), 8501 LISTEN 1개.
+ 8-3. `control_tower_mvp\.venv\Scripts\python.exe control_tower_mvp\tray.py --stop` (종료코드 0 을 기대) → 20초 안에: 8501 LISTEN 사라짐, collector 프로세스 없음, 트레이 PID 없음, `data\tray.lock`·`data\tray.stop` 삭제됨. 남은 자식 0.
+      (`taskkill /IM pythonw.exe` 같은 넓은 킬을 쓰지 않는다 — 워커까지 죽는다.)
+ 8-4. 워커는 그대로 살아 있어야 한다 — 전후 heartbeat 가 계속 갱신되는지(또는 PID 동일) 확인해 로그에 적는다.
+ 8-5. `Register-ScheduledTask` 는 실행하지 않는다(claude -p 에서 권한이 막히고, 등록은 주열님이 1회 할 일이다).
+ 8-6. 위 실측이 안 되는 상황(세션·권한)이면 **하지 못했다고 적는다**. "될 것이다"로 쓰지 않는다.
+
+■ 9. 커밋·푸시
+ - `git add` 로 **아래만** 스테이징: `control_tower_mvp/tray.py` `control_tower_mvp/control_tower_hidden.vbs` `control_tower_mvp/install_control_tower_task.ps1` `control_tower_mvp/requirements.txt` `control_tower_mvp/README.md` `control_tower_mvp/tests/test_tray.py` `control_tower_mvp/tests/test_tray_install.py`
+ - `git status --short` 로 확인: `.venv/`·`data/`·`logs/`·`*.log`·남의 변경이 스테이징에 없어야 한다(`git add -A` 금지).
+ - `git pull --rebase` → `git push origin main` (force 금지). push 실패 시 로컬 커밋 SHA 와 사유를 남기고 1회만 재시도.
+ - 커밋 메시지: `feat(control-tower): 트레이 런처 + 로그온 자동 시작 (#284)`
+
+■ 10. 보고 (`G:\내 드라이브\shorts-queue\done\claude_task_284_control_tower_tray_result.log`; done 폴더가 없으면 `shorts-queue\` 루트에 쓰고 경로를 밝힌다)
+ ① 기준선·최종 pytest(개수 + 실패 이름 집합) ② 새 파일 목록과 줄 수, requirements 변경 ③ 창 없이 실행 실측(tray 로그 첫 5줄·health 코드·종료 후 잔여 프로세스·8501 LISTEN·워커 생존) ④ ps1 구문 검증 결과(등록은 안 했다는 사실 명시) ⑤ 커밋 SHA·push 결과 ⑥ **주열님이 집 PC에서 할 일 한 줄**: `powershell -ExecutionPolicy Bypass -File D:\shorts-maker\control_tower_mvp\install_control_tower_task.ps1` → `install_control_tower_task.log` 에 `done OK` 확인 → 재부팅 1회로 트레이 자동 시작 확인 ⑦ 못 한 것·남은 것.
+ **확인 못 한 것을 통과로 쓰지 않는다.**
+
+■ 11. 하지 말 것
+ - `Register-ScheduledTask`·`schtasks /create` 실행(등록 금지), 관리자 권한 요구, UAC 프롬프트 유도
+ - `app.py`·`collector.py`·`rules.py`·`db.py`·`sources\` 동작 변경, 기존 테스트 26개 수정
+ - PyInstaller·Electron·별도 exe 빌드, 새 웹 프레임워크, pystray 대체 라이브러리 임의 도입
+ - 워커(`shorts-queue-worker`)·다른 python 프로세스 종료, 포트 8501 외 포트 점유, 방화벽 규칙 변경
+ - `queue\` 아래 파일 변경, force push, `git add -A`, 기존 산출물 삭제·덮어쓰기
+ - `데스크톱 바로가기`·`시작프로그램` 폴더 등록(자동 시작은 작업 스케줄러 `control-tower-mvp` 하나로만)
+ - 비밀값(.env·키·토큰) 파일 열기, 로그에 토큰·경로 밖 개인정보 남기기
