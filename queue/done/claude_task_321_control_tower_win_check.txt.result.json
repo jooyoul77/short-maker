@@ -1,0 +1,11 @@
+{
+  "rc": 0,
+  "seconds": 96,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261214-003941_claude_task_321_control_tower_win_check_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json"
+  ],
+  "finished_at": "2026-12-14 00:41:17"
+}
