@@ -1,0 +1,19 @@
+[작업 321] control_tower_mvp 윈도우 실측 (읽기 전용 점검 + 전용 venv 설치)
+
+규칙 (어기면 즉시 중단하고 결과 파일에 사유 기록):
+- 쓰기는 D:\shorts-maker\control_tower_mvp\ 안에서만. 기존 venv, 기존 코드, 예약 작업, 방화벽은 건드리지 않는다.
+- 프로세스를 죽이지 않는다. 단, 이 작업에서 직접 띄운 streamlit 자식 프로세스 1개는 마지막에 그 PID 만 종료한다.
+- G:\내 드라이브\shorts-queue 에는 파일을 만들지 않는다(목록 조회만). git commit/push 금지.
+- .env, *keys*, 토큰/비밀번호 파일은 열지 않는다. 비밀값은 출력하지 않는다.
+- 시도해서 안 되면 추측하지 말고 있는 그대로 적는다.
+
+순서:
+1. cd D:\shorts-maker\control_tower_mvp . python -m venv .venv  (Python 3.14 사용). .venv\Scripts\python.exe -m pip install -r requirements.txt  (설치 시간 기록)
+2. 설치된 streamlit, pandas, psutil, pytest 버전을 pip list 로 기록.
+3. .venv\Scripts\python.exe -m pytest tests -q  (결과 전문 마지막 20줄 기록. 실패가 있으면 실패 원인 그대로)
+4. 실제 수집: .venv\Scripts\python.exe collector.py --once  (걸린 시간, 종료코드, 출력 한 줄 기록). config.json 의 실제 경로(D:, G:) 그대로 사용.
+5. .venv\Scripts\python.exe tests\verify_readonly.py  (JSON 전체 기록: 시간, peak_rss_mb, sources_unchanged, git_status_unchanged)
+6. 수집 DB 에서 마지막 state 를 읽어 R-01~R-06 의 색과 detail(앞 150자)을 표로 기록. 특히 R-04 의 '루트 잔여 복사본'과 '진짜 대기', 그리고 errors 항목(읽지 못한 원본)이 있으면 그대로.
+7. 화면: run_app.bat 의 streamlit 명령(127.0.0.1:8501, headless)을 이 작업에서 백그라운드로 1개 띄우고 15초 기다린 뒤 http://127.0.0.1:8501/_stcore/health 를 요청해 응답 기록. 그 프로세스의 최대 메모리(MB)도 psutil 로 기록. 그 뒤 그 PID(와 자식)만 종료. 8501 이 이미 사용 중이면 띄우지 말고 그 사실만 기록.
+8. 전부 D:\shorts-maker\control_tower_mvp\WIN_CHECK_321.md 에 위 번호 순서대로 기록하고, 마지막에 '막힌 것' 항목을 둔다(없으면 없음).
+9. 기존 코드는 고치지 않는다. 필요한 수정이 보이면 WIN_CHECK_321.md 에 제안만 적는다.
