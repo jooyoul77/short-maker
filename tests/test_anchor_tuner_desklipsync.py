@@ -28,4 +28,7 @@ def test_config_static():
 
 
 def test_bands():
-    assert G.MOUTH == (820, 1060, 330, 750) and G.FACE == (420, 1200, 150, 930) and G.EYE == (540, 700, 250, 830)
+    # MOUTH 는 #259 실제 프레임에서 입 위치로 교정된 값(1차 820~1060 은 가슴이었다)
+    assert G.MOUTH == (670, 800, 420, 720) and G.FACE == (420, 1200, 150, 930) and G.EYE == (540, 700, 250, 830)
+    y0, y1, x0, x1 = G.MOUTH
+    assert G.FACE[0] <= y0 < y1 <= G.FACE[1] and G.FACE[2] <= x0 < x1 <= G.FACE[3]
