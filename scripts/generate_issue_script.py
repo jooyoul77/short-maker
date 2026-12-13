@@ -27,7 +27,8 @@ WORK = ROOT / "work" / "gemini150"
 OUT_DIR = WORK / "out"
 SCHEMA = "direct_run_v1"
 TOP_KEYS = {"schema", "name", "job", "payload", "options"}
-PAYLOAD_KEYS = {"title", "hook", "beats", "cta", "source_badge", "facts", "meta", "vtuber", "badge", "news_head"}
+PAYLOAD_KEYS = {"title", "hook", "beats", "cta", "source_badge", "facts", "meta", "vtuber", "badge", "news_head", "script_mode"}
+SCRIPT_MODES = ("complete", "trailer")
 FORBIDDEN_KEYS = {"cmd", "command", "shell", "exec", "args", "module", "script", "python", "env", "cwd", "steps"}
 OPTION_KEYS = ("dry_run", "no_upload", "reuse")
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
@@ -36,6 +37,11 @@ BANNED_RE = re.compile(r"보유|계좌|증권계좌|수익률 보장|원금 보�
 LIM_SENTENCE, LIM_CARD, LIM_TITLE, LIM_LINE = 300, 60, 200, 300
 CARD_SOFT = (8, 12, 16)
 DEFAULT_CTA = "결과 정리는 구독해서 받아보세요"
+TRAILER_CTA = "전체 데이터와 해결책은 아래 관련 동영상에 있습니다"      # 29자 (유입형 trailer, #285)
+TRAILER_FORBIDDEN_RE = re.compile(r"감사합니다|고맙습니다|이상입니다|마치겠습니다|구독|좋아요|다음에 만나요|다음 영상에서")
+TRAILER_SEC = (28.0, 42.0)
+TRAILER_BEATS = (6, 8)
+TRAILER_LAST_MAX = 45
 DEFAULT_BADGE = "출처 · 숫자로 읽는 세상"
 MAX_CALLS = 3
 
@@ -91,9 +97,20 @@ def make_name(topic: str, given: str | None) -> str:
 
 
 # ------------------------------------------------------------------ 프롬프트
+TRAILER_RULES = [
+    "⑨ 비트는 정확히 4단계다: 1번=훅(0~3초) / 2~4번=문제 제기·전개(3~15초, 카드가 1.5~2초마다 바뀌게 짧게) / "
+    "5~6번=클라이맥스(15~30초) / 7번=유도(30~40초).",
+    "⑩ 전체 30~40초(공백 제외 195~260자), 문장 20~45자, 비트 7개(6~8 허용).",
+    "⑪ 결론·정답·확정 수치를 마지막에 말하지 않는다. '실제로 계산해 보니 전혀 다른 결과가 나왔습니다'처럼 예고만 한다.",
+    "⑫ '감사합니다·고맙습니다·이상입니다·구독·좋아요·다음에 만나요' 금지. 마지막 비트는 관련 동영상으로 넘기는 한 문장(45자 이하).",
+    "⑬ 클라이맥스 카드 큰 글자는 수치를 가린 표기('결과는?', '○○○')를 쓴다. 숫자는 규칙①의 facts 값만 쓴다.",
+]
+
+
 def build_prompt(topic: str, facts: list[dict], name: str, beats: int, brief: str = "",
                  cta: str = DEFAULT_CTA, badge_src: str = DEFAULT_BADGE, vtuber: bool = True,
-                 badge: str | None = None) -> str:
+                 badge: str | None = None, mode: str = "complete") -> str:
+    trailer = mode == "trailer"
     facts_json = json.dumps({"facts": facts}, ensure_ascii=False, indent=2)
     example = {"schema": SCHEMA, "name": name, "job": "issue_short",
                "payload": {"title": "…", "hook": ["…", "…"],
@@ -110,7 +127,8 @@ def build_prompt(topic: str, facts: list[dict], name: str, beats: int, brief: st
         "① 숫자는 facts[].text 에 적힌 값만 쓴다. facts 에 없는 숫자·비율·금액·날짜는 연도를 포함해 쓰지 않는다. 이 밖의 수치는 쓰지 말라.",
         "② 개인 보유 종목·계좌·증권사 계좌번호·수익률·개인 자산 언급 금지. 특정 상품 매수·매도 권유 금지.",
         "③ 세무·투자 단정 금지. 마지막 비트나 meta.pinned 에 '기준일·출처 기준이며 자문이 아님' 취지를 1회 넣는다.",
-        f"④ 존댓말, 짧은 문장(25~45자). 비트 {beats}개(6~10개 범위), 전체 50~70초 분량.",
+        (f"④ 존댓말, 짧은 문장(25~45자). 비트 {beats}개(6~10개 범위), 전체 50~70초 분량." if not trailer else
+         f"④ 존댓말, 짧은 문장. 비트 {beats}개(6~8개 범위). 분량은 ⑩ 을 따른다."),
         "⑤ 비트마다 카드 [칩 8자 이하, 큰 글자 12자 이하(숫자 1개까지), 부제 16자 이하].",
         "⑥ 영어 금지(facts 에 있는 IRP·FOMC 같은 고유명사만 예외). 이모지·말줄임표·물음표 도배 금지.",
         "⑦ 클릭베이트·공포 조장('지금 안 하면 큰일') 금지. 순서는 사실 → 왜 중요한가 → 무엇을 하면 되는가.",
@@ -118,6 +136,8 @@ def build_prompt(topic: str, facts: list[dict], name: str, beats: int, brief: st
         f"name 은 반드시 '{name}' 로 쓴다.",
         "스키마 예시:\n" + json.dumps(example, ensure_ascii=False, indent=2),
     ]
+    if trailer:
+        parts[-1:-1] = TRAILER_RULES      # 스키마 예시 앞에 ⑨~⑬
     if brief:
         parts.append("배경 메모(참고 문맥일 뿐, 이 메모의 숫자는 절대 쓰지 말고 facts 의 숫자만 쓴다):\n" + brief)
     return "\n\n".join(parts)
@@ -203,6 +223,8 @@ def schema_errors(d) -> list[str]:
             _s(p[k], k, LIM_TITLE if k == "news_head" else LIM_CARD, errs)
     if not isinstance(p.get("facts"), list) or not p.get("facts"):
         errs.append("facts: 1개 이상 필요합니다")
+    if "script_mode" in p and p["script_mode"] not in SCRIPT_MODES:
+        errs.append("script_mode: complete·trailer 중 하나여야 합니다")
     if "vtuber" in p and not isinstance(p["vtuber"], bool):
         errs.append("vtuber: true/false 여야 합니다")
     if "meta" in p:
@@ -287,8 +309,33 @@ def estimate_seconds(p: dict) -> float:
     return n / 6.5
 
 
-def validate(d, facts: list[dict]) -> tuple[list[str], list[str]]:
-    """(오류, 경고). 오류가 비어 있어야 통과."""
+def trailer_errors(p: dict) -> list[str]:
+    """유입형(trailer) 전용 검사. complete 는 호출하지 않는다."""
+    errs = []
+    cta = str(p.get("cta") or "")
+    if not ("관련 동영상" in cta or "본편" in cta):
+        errs.append("trailer: cta 가 관련 동영상·본편으로 유도하지 않습니다")
+    pinned = (p.get("meta") or {}).get("pinned") if isinstance(p.get("meta"), dict) else ""
+    texts = [cta, str(pinned or "")]
+    for b in p.get("beats") or []:
+        texts += [str(b[0])] + [str(c) for c in b[1]]
+    for t in texts:
+        m = TRAILER_FORBIDDEN_RE.search(t)
+        if m:
+            errs.append(f"trailer: 금지 표현 '{m.group(0)}': {t[:40]}")
+    sec = estimate_seconds(p)
+    if not TRAILER_SEC[0] <= sec <= TRAILER_SEC[1]:
+        errs.append(f"trailer: 길이 추정 {sec:.0f}초(허용 {TRAILER_SEC[0]:.0f}~{TRAILER_SEC[1]:.0f}초 밖)")
+    n = len(p.get("beats") or [])
+    if not TRAILER_BEATS[0] <= n <= TRAILER_BEATS[1]:
+        errs.append(f"trailer: 비트 {n}개(6~8개여야 합니다)")
+    elif len(str(p["beats"][-1][0]).strip()) > TRAILER_LAST_MAX:
+        errs.append(f"trailer: 마지막 비트 {len(str(p['beats'][-1][0]).strip())}자(45자 이하여야 합니다)")
+    return errs
+
+
+def validate(d, facts: list[dict], mode: str = "complete") -> tuple[list[str], list[str]]:
+    """(오류, 경고). 오류가 비어 있어야 통과. mode=trailer 면 유입형 규칙을 오류로 더한다."""
     errs = schema_errors(d)
     c = contract_errors(d) if isinstance(d, dict) else None
     errs += [e for e in (c or []) if e not in errs]
@@ -297,9 +344,11 @@ def validate(d, facts: list[dict]) -> tuple[list[str], list[str]]:
     p = d["payload"]
     errs += number_errors(p, facts)
     errs += banned_errors(p)
+    if mode == "trailer":
+        errs += trailer_errors(p)
     warns = []
     sec = estimate_seconds(p)
-    if not 45 <= sec <= 80:
+    if mode != "trailer" and not 45 <= sec <= 80:
         warns.append(f"길이 추정 {sec:.0f}초(권장 50~70초, 45~80초 밖)")
     for i, b in enumerate(p["beats"], 1):
         for j, c in enumerate(b[1]):
@@ -316,7 +365,10 @@ def finalize(d: dict, name: str, facts: list[dict], a) -> dict:
     if isinstance(d.get("name"), str) and NAME_RE.match(d["name"]):
         d["name"] = name                     # 유효한 이름이면 기대 이름으로 통일(틀린 이름은 그대로 두어 검증에서 거부)
     p["facts"] = [dict(f) for f in facts]
-    p["cta"] = a.cta or p.get("cta") or DEFAULT_CTA
+    trailer = getattr(a, "mode", "complete") == "trailer"
+    p["cta"] = a.cta or (TRAILER_CTA if trailer else (p.get("cta") or DEFAULT_CTA))
+    if trailer:
+        p["script_mode"] = "trailer"
     p["source_badge"] = p.get("source_badge") or DEFAULT_BADGE
     p["vtuber"] = bool(a.vtuber)
     if a.badge:
@@ -350,13 +402,17 @@ def repair_prompt(prompt: str, errs: list[str], prev: str) -> str:
 def run(a, transport=None) -> tuple[int, dict | None, list[str]]:
     topic = check_topic(a.topic)
     facts = load_facts_file(a.facts)
-    if not 6 <= a.beats <= 10:
-        raise Fail(2, "--beats: 6~10 만 허용합니다")
+    mode = getattr(a, "mode", "complete")
+    if a.beats is None:
+        a.beats = 7 if mode == "trailer" else 8
+    if not 6 <= a.beats <= (TRAILER_BEATS[1] if mode == "trailer" else 10):
+        raise Fail(2, "--beats: " + ("6~8" if mode == "trailer" else "6~10") + " 만 허용합니다")
     name = make_name(topic, a.name)
     brief = gt.scrub(load_brief(a.brief)) if a.brief else ""
     if gt.scrub({"t": topic, "f": facts}) != {"t": topic, "f": facts}:
         raise Fail(2, "topic·facts 에 키·이메일·경로·전화번호처럼 보이는 문자열이 있습니다(전송 중단)")
-    prompt = build_prompt(topic, facts, name, a.beats, brief, a.cta or DEFAULT_CTA, DEFAULT_BADGE, a.vtuber, a.badge)
+    prompt = build_prompt(topic, facts, name, a.beats, brief, a.cta or (TRAILER_CTA if mode == "trailer" else DEFAULT_CTA),
+                          DEFAULT_BADGE, a.vtuber, a.badge, mode=mode)
     hit = gt.secret_hit(prompt)
     if hit:
         raise Fail(2, f"프롬프트에서 비밀 패턴({hit}) 감지 — 전송 중단")
@@ -386,7 +442,7 @@ def run(a, transport=None) -> tuple[int, dict | None, list[str]]:
             log(f"[파싱 실패] {e}\n원문 앞 2000자: {gt._redact(last_text[:2000], key)}")
         else:
             d = finalize(d, name, facts, a) if isinstance(d, dict) else d
-            errs, warns = validate(d, facts)
+            errs, warns = validate(d, facts, mode)
             if not errs:
                 return 0, {"doc": d, "model": model, "calls": used, "warnings": warns, "seconds": estimate_seconds(d["payload"])}, warns
         log(f"[검증 실패 {attempt}/2] " + " | ".join(errs[:6]))
@@ -432,7 +488,44 @@ def selftest() -> int:
         fails += got != want
         log(f"[{'OK' if got == want else 'NG'}] {label}: {'통과' if got else '거부 — ' + ' | '.join(errs[:3])}"
             + (f" (경고 {len(warns)})" if warns else ""))
+    fails += _selftest_trailer(facts)
     return 1 if fails else 0
+
+
+def _mock_trailer(name: str, facts: list[dict]) -> dict:
+    sentences = [
+        ("지난달 카드 승인액이 전년보다 3.2퍼센트 늘었는데 연말정산은 오히려 불리할 수 있습니다.", ["충격", "3.2%", "전년 같은 달 대비"]),
+        ("그런데 카드를 많이 쓸수록 돌려받는 돈이 정말 그만큼 늘어날까요?", ["질문", "정말일까?", "쓴 만큼 돌려받나"]),
+        ("대부분은 카드로 쓴 금액 전부가 그대로 공제된다고 믿고 계십니다.", ["통념", "전부 공제?", "많이들 오해합니다"]),
+        ("하지만 카드 공제에는 먼저 반드시 넘어야 하는 높은 문턱이 있습니다.", ["문턱", "문턱 있음", "공제 시작 기준"]),
+        ("그 문턱을 넘은 금액만 계산에 들어가고 나머지는 모두 빠집니다.", ["계산", "넘은 금액만", "나머지는 제외"]),
+        ("실제로 직접 계산해 보니 생각과는 전혀 다른 결과가 나왔습니다.", ["결과", "결과는?", "계산해 보니"]),
+        ("전체 데이터와 해결책은 아래 관련 동영상에 있습니다.", ["본편", "본편에서", "아래 관련 동영상"]),
+    ]
+    return {"schema": SCHEMA, "name": name, "job": "issue_short",
+            "payload": {"title": "카드 소비 3.2% 늘었다, 공제는 왜 못 받을까", "hook": ["카드값 늘었다면", "공제는 다릅니다"],
+                        "beats": [[s, c] for s, c in sentences], "cta": TRAILER_CTA, "source_badge": DEFAULT_BADGE,
+                        "facts": facts, "script_mode": "trailer",
+                        "meta": {"description": ["카드 소비와 공제 기준 이야기입니다."],
+                                 "pinned": "기준일·출처 기준이며 세무 자문이 아닙니다. 전체 내용은 관련 동영상에서 확인하세요.",
+                                 "hashtags": "#연말정산 #카드공제 #shorts"},
+                        "vtuber": True},
+            "options": {"dry_run": False, "no_upload": False, "reuse": False}}
+
+
+def _selftest_trailer(facts: list[dict]) -> int:
+    ok = _mock_trailer("issue_selftest_trailer", facts)
+    thanks = json.loads(json.dumps(ok))
+    thanks["payload"]["beats"][6][0] = "시청해 주셔서 감사합니다."
+    nocta = json.loads(json.dumps(ok))
+    nocta["payload"]["cta"] = DEFAULT_CTA
+    fails = 0
+    for label, doc, want in (("trailer 정상", ok, True), ("trailer 감사 인사 거부", thanks, False), ("trailer cta 미유도 거부", nocta, False)):
+        errs, warns = validate(doc, facts, "trailer")
+        got = not errs
+        fails += got != want
+        log(f"[{'OK' if got == want else 'NG'}] {label}: {'통과' if got else '거부 — ' + ' | '.join(errs[:3])}")
+    return fails
 
 
 def probe() -> int:
@@ -456,7 +549,8 @@ def main(argv=None, transport=None) -> int:
     ap.add_argument("--brief")
     ap.add_argument("--out")
     ap.add_argument("--name")
-    ap.add_argument("--beats", type=int, default=8)
+    ap.add_argument("--beats", type=int, default=None, help="기본 complete=8, trailer=7")
+    ap.add_argument("--mode", choices=SCRIPT_MODES, default="complete", help="complete(완결형) | trailer(롱폼 유입형 4단계)")
     ap.add_argument("--cta")
     ap.add_argument("--badge")
     ap.add_argument("--vtuber", type=lambda s: s.lower() not in ("0", "false", "no", "off"), default=True)

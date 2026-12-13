@@ -65,6 +65,48 @@ def estimate_sec(o: dict) -> float:
     return round(sum(len(re.sub(r"\s", "", s)) for s, _ in o["beats"]) / CPS, 1)
 
 
+TRAILER_FORBIDDEN = re.compile(r"감사합니다|고맙습니다|이상입니다|마치겠습니다|구독|좋아요|다음에 만나요|다음 영상에서")
+TRAILER_TARGET = (28.0, 42.0)
+_STAGE_KO = {"hook": "훅", "body": "전개", "climax": "클라이맥스", "cta": "유도"}
+
+
+def stage_plan(o: dict) -> dict:
+    """유입형(trailer) 4단계 배분(렌더·ffmpeg 없음). 1번=훅, 마지막=CTA, 남은 비트의 앞 절반=전개·뒤 절반=클라이맥스."""
+    secs = [len(re.sub(r"\s", "", s)) / CPS for s, _ in o["beats"]]
+    n = len(secs)
+    mid = max(n - 2, 0)
+    body = (mid + 1) // 2
+    labels = ["hook"] + ["body"] * body + ["climax"] * (mid - body) + ["cta"] * (1 if n > 1 else 0)
+    stages: list[dict] = []
+    t = 0.0
+    for i, (lab, sec) in enumerate(zip(labels, secs), 1):
+        if stages and stages[-1]["stage"] == lab:
+            st = stages[-1]
+            st["beats"].append(i)
+            st["to"] = round(t + sec, 1)
+            st["sec"] = round(st["to"] - st["from"], 1)
+        else:
+            stages.append({"stage": lab, "from": round(t, 1), "to": round(t + sec, 1), "beats": [i], "sec": round(sec, 1)})
+        t += sec
+    total = round(t, 1)
+    return {"total": total, "stages": stages, "in_target": TRAILER_TARGET[0] <= total <= TRAILER_TARGET[1]}
+
+
+def trailer_dry_run_lines(o: dict) -> list[str]:
+    """--dry-run 용 검수 출력(출력만, 실패 코드 없음)."""
+    plan = stage_plan(o)
+    out = [f"[dry-run] 유입형(trailer) 4단계 · 총 {plan['total']}초 ({'목표 28~42초 안' if plan['in_target'] else '목표 28~42초 밖'})"]
+    for s in plan["stages"]:
+        b = s["beats"]
+        out.append(f"[dry-run]   {_STAGE_KO[s['stage']]:<5} {s['from']:>5.1f}~{s['to']:<5.1f}초 · 비트 {b[0]}" + (f"~{b[-1]}" if len(b) > 1 else "") + f" · {s['sec']}초")
+    cta = str(o.get("cta") or "")
+    out.append("[dry-run] CTA 문구: " + ("관련 동영상·본편 유도 OK" if ("관련 동영상" in cta or "본편" in cta) else "관련 동영상·본편 유도 없음(확인 필요)"))
+    texts = [cta] + [s for s, _ in o["beats"]] + [str((o.get("meta") or {}).get("pinned") or "")]
+    hits = sorted({m.group(0) for t in texts for m in [TRAILER_FORBIDDEN.search(t)] if m})
+    out.append("[dry-run] 금지 표현: " + (", ".join(hits) + " 발견(확인 필요)" if hits else "없음"))
+    return out
+
+
 def check_facts(o: dict, out_root: Path) -> dict:
     """payload.facts → research_facts.json → ai_gateway.fact_check 화이트리스트(#111). 렌더·TTS 호출 전에 돈다."""
     from ai_gateway.fact_check import fact_whitelist_check, short_texts
@@ -311,6 +353,9 @@ def main(argv=None) -> int:
     if a.dry_run:
         print(f"[dry-run] 예상 길이 약 {estimate_sec(o)}초 (공백 제외 글자수/{CPS}) · 컷 {len(o['beats'])}개")
         print("[dry-run] 출력 예정: " + ", ".join(str(f) for f in files))
+        if o.get("script_mode") == "trailer":
+            for line in trailer_dry_run_lines(o):
+                print(line)
         print(f"[dry-run] 영상 선검증: 예정(컷 {len(o['beats'])}개)")
         print("[dry-run] 품질 KPI: " + ("끔(video_precheck: false)" if o.get("video_precheck") is False
                                        else "예정(① 음성 리포트·②③⑤ 렌더 뒤 · ⑤는 내레이션 wav 도 함께)"))

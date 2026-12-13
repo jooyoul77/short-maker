@@ -27,7 +27,7 @@
 ## payload
 - `product_short`: 기존 주문서 키 그대로(`kit·title·narration·shot_plan…`). `worker.validate_order` → 1차 필터(`quality_gate_ok`) → focus_short/Runner. `output_name` 기본 = `name`.
 - `issue_short`: `title`(필수) · `hook`(2개) · `beats`(2~24개, `[문장, [칩, 큰 글자, 부제]]`) · `facts`(필수 `[{text, source, as_of}]`, 셋 다 채움) ·
-  선택 `cta·source_badge·meta{description[],pinned,hashtags}·bg·vtuber(기본 true)·badge·news_head`.
+  선택 `cta·source_badge·meta{description[],pinned,hashtags}·bg·vtuber(기본 true)·badge·news_head·script_mode`(`complete`|`trailer`, 기본 complete — 롱폼 본편 유입형 대본, `docs/issue-script-gen.md`).
 
 ## issue_short 렌더 (`python -m stats_longform.shorts_issue_json --order <json> --out-root <폴더> [--reuse] [--no-vtuber] [--dry-run]`)
 shorts_02 렌더러(카드·자막·앵커 PIP·BGM)를 그대로 쓴다. 숫자 잠금이 먼저다: `facts` 를 `research_facts.json` 으로 쓰고 제목·훅·대본·카드 숫자를 검사 —

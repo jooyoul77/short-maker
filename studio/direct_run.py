@@ -28,7 +28,7 @@ FORBIDDEN_KEYS = frozenset({"cmd", "command", "shell", "exec", "args", "module",
 JOB_KEYS = {
     "issue_short": frozenset({"title", "hook", "beats", "cta", "source_badge", "facts", "meta", "bg",
                               "vtuber", "badge", "news_head", "next_teaser", "anchor", "anchor_loop", "anchor_mood",
-                              "video_precheck", "strict_kpi", "pauses", "emphasis", "graph_cut", "tts_engine"}),
+                              "video_precheck", "strict_kpi", "pauses", "emphasis", "graph_cut", "tts_engine", "script_mode"}),
     # product_short 는 기존 주문서 키 그대로 — 키 목록은 worker.validate_order·guards 가 해석한다(None = 키 이름 형식만 검사).
     "product_short": None,
 }
@@ -136,6 +136,10 @@ def check_issue(p: dict, queue: Path) -> dict:
         if p["tts_engine"] not in ("edge_sunhi", "anchor_v2", "qwen"):
             raise ValueError("tts_engine: edge_sunhi | anchor_v2 | qwen 중 하나여야 합니다")
         out["tts_engine"] = p["tts_engine"]
+    if p.get("script_mode") is not None:
+        if p["script_mode"] not in ("complete", "trailer"):
+            raise ValueError("script_mode: complete | trailer 중 하나여야 합니다")
+        out["script_mode"] = p["script_mode"]
     out["cta"] = _str(p.get("cta", ISSUE_DEFAULTS["cta"]), "cta", LIM_CARD)
     out["source_badge"] = _str(p.get("source_badge", ISSUE_DEFAULTS["source_badge"]), "source_badge", LIM_CARD)
     facts = p.get("facts")
