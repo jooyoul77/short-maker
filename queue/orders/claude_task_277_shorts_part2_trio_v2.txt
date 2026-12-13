@@ -1,0 +1,72 @@
+[277] 2부작 쇼츠 3편 재렌더 — 발음·자막 게이트에 막힌 문장만 고친 v2 주문서 (렌더 → 검증 → 드라이브 → 유튜브)
+작성: 금떵이 2026-12-13 21:20 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main `0d512f1` (#275 실행 완료 뒤)
+작업 성격: `#274` 가 게이트에서 막힌 3편을 **문장만 고친 v2 주문서**로 다시 렌더. 코드 수정·새 모듈·새 패키지 금지.
+예상: 30~50분(렌더 3편 + 검증·업로드). GPU 없음.
+
+■ 0. `#274` 에서 실제로 막힌 것 (결과 로그 `20261213-203438_claude_task_274_shorts_part2_trio_result.log`)
+- 엔저편: 발음 선검증 불합격 — STT 가 "100엔"을 **"100개"**, "817.66"을 **"817.6교건"** 으로 들었다. mp4 없음.
+- 셧다운편: 컷 4 "82 대 14"가 **"82대 14"** 로 인식돼 불합격(숫자는 맞고 띄어쓰기만 다름).
+- 청년미래적금편: 렌더는 됨(44.9초·-13.96 LUFS) — 그러나 컷 12 자막 폭 **1269px > 960px**, 영상 선검증 fail.
+
+원인은 게이트가 아니라 **음성 문장**이다. 그래서 대본을 이렇게 고쳤다(숫자는 카드에 그대로 둔다 — 음성≠자막 원칙).
+1) **음성에서 소수·"100엔"·"N 대 M" 표현을 뺀다.** 소수와 투표 표기는 STT 가 다르게 받아 적기 쉽다. 카드에는 그대로 남긴다.
+ - 엔저: "100엔이 19년 만에…" → "엔화 가치가 19년 만에 가장 낮습니다" / "6월 말 951.94원에서 817.66원으로…" → "6월보다 14% 넘게 빠졌습니다" / "1.25%에서 1.5%로 0.25%p 인상입니다" → "세 번째 금리 인상입니다"
+ - 셧다운: "상원은 82 대 14로 통과시켰습니다" → "상원은 찬성 82표, 반대 14표로 통과시켰습니다" / 하원도 같은 방식("찬성 344표, 반대 74표로 넘겼습니다")
+2) **자막 폭 초과 문장을 줄인다.** 적금 컷 12: "월 50만원씩 3년이면 1,800만원입니다" → "3년 동안 넣는 원금은 1,800만원입니다".
+3) 카드·facts·숫자 값·그래프 컷은 **한 글자도 바꾸지 않았다**.
+
+■ 1. 미리 검증해 둔 사실 (내가 로컬 `bcde735`+`0d512f1` 코드로 실제로 돌린 값)
+- 주문서 3장: `docs/orders/issue_20261213_yen_boj_part2_v2.json` · `issue_20261213_shutdown_part2_v2.json` · `issue_20261213_youth_savings_part2_v2.json`
+- `studio.direct_run.check_issue` 통과(키·길이·그래프 컷 계산 일치), `ai_gateway.fact_check` 숫자 잠금 통과(검사 25·7·26개, 위반 0).
+- `--dry-run` 통과: 예상 33.2 / 36.6 / 34.5초(14컷), 엔저편 그래프 컷 2번 컷 배경 2.9초(951.94 → 817.66, −14.11%). **2.9초는 컷 길이에 맞춰 조금 줄어드는 정상 동작**이다.
+- 자막 폭(내가 `shorts_02.sub_lines` 로 실측, 기준 `SUB_MAXW`): 최대 **882 / 914 / 882px** — 전부 960px 이하. (v1 은 적금 12번이 1269px 였다.)
+- 나레이션은 새로 뽑는다(`--reuse` 금지 — 문장이 바뀌었다). 기본 성우는 `#267` 잠금(Edge SunHi +15%·+3Hz·앵커 마스터, 배속 1.0, 문장 앞무음 0.00초).
+
+■ 2. 렌더 (순서 고정: 엔저 → 셧다운 → 적금)
+```
+python -m stats_longform.shorts_issue_json --order docs/orders/issue_20261213_yen_boj_part2_v2.json --out-root work/issue_issue_20261213_yen_boj_part2_v2
+python -m stats_longform.shorts_issue_json --order docs/orders/issue_20261213_shutdown_part2_v2.json --out-root work/issue_issue_20261213_shutdown_part2_v2
+python -m stats_longform.shorts_issue_json --order docs/orders/issue_20261213_youth_savings_part2_v2.json --out-root work/issue_issue_20261213_youth_savings_part2_v2
+```
+- 시스템 python 에 numpy 가 없으면 `studio\.venv\Scripts\python.exe` 로 실행한다(#274 와 같은 상황).
+- `work/issue_issue_20261213_*_part2`(v1 폴더)·드라이브 기존 산출물은 **지우거나 덮어쓰지 않는다.**
+- 로그에서 그대로 옮겨 적을 것: `[숫자 잠금] 통과 (N개)` · `음성 …초` · `말속도 x1.00 (edge_sunhi)` · `앵커: pip · 표정=serious · …serious_loop_5s.mp4` · `그래프 컷: …`(엔저) · `영상 선검증: …` · `@@OUTPUT`.
+
+■ 3. 게이트에 또 막히면 — **한 번만**, 문장만 고친다 (코드·게이트 금지)
+1) 먼저 증거를 모은다: 작업 폴더의 `voice_precheck_report.json`(없으면 작업 폴더에서 `*precheck*.json` 을 찾는다)에서 `status="fail"` 컷의 `cut·display·spoken·heard·cer·missing_numbers·critical` 을 **원문 그대로** 결과 로그에 적는다. 영상 선검증 실패면 그 리포트의 `failed_cuts`·`kpi`·사유 문구를 적는다.
+2) 그 다음 **한 편당 1회**만 문장을 고쳐 재렌더한다(그 컷의 음성 문장에서 문제 토큰을 빼고, 숫자는 카드에 그대로 둔다). 예: STT 가 "1,680억"을 못 받아 적으면 문장을 "일본 정부는 이미 큰돈을 썼습니다"로 바꾸고 카드 "1,680억 달러"는 유지. 자막 폭 초과면 그 문장에서 수식어를 덜어 낸다.
+3) 재렌더는 **새 이름**으로 한다: 작업 폴더 `work/orders/<원래이름>_fix1.json`, `name` 도 `<원래이름>_fix1`, out-root `work/issue_<새이름>`. 원본 v2 파일은 고치지 않는다.
+4) 바꾼 문장은 `before → after` 와 사유(heard 원문)를 결과 로그 표에 남긴다. **카드·facts·숫자 값·hook·title·cta 는 바꾸지 않는다.**
+5) 그래도 실패하면 그 편은 보류하고, 남은 편을 계속 진행한다. 보류 사유에는 반드시 `heard` 원문을 넣는다(내가 다음에 고친다).
+6) 게이트·임계값·`--strict-kpi`·`quality_gate` 코드를 건드려 통과시키는 것은 **전부 금지**다.
+
+■ 4. 검증 (편마다, `work/…/issue_<name>_v2_verify.json`)
+1) 규격 1080x1920 · 30fps · h264+aac · faststart · 길이 59.0초 이하(목표 45~55초).
+2) `voice_info.json`: `engine=edge_sunhi`·`voice=ko-KR-SunHiNeural`·`rate=+15%`·`pitch=+3Hz`·`speed=1.0`·`master=anchor266`·`lufs` −15.0~−13.0·`true_peak ≤ −1.2`. 문장 wav 앞무음 최대 ≤0.005초, mp4 첫 소리 0.20±0.06초.
+3) 자막: 마지막 프레임 자막 띠(y 1440~1700) 흰 글자 bbox `40 ≤ x0`, `x1 ≤ 1040`, `y1 ≤ 1700` → 잘림 없음. **컷별 자막 폭을 실측해 최대값을 적어라**(960px 이하 확인).
+4) 발음: `voice_precheck_report.json` 전 컷 `status`(pass/unknown/fail)와 최악 CER, 그리고 mp4 옆 `*.script.txt` 로 숫자 누락 0 확인.
+5) 프레임 4장 저장(`frames/`, 540x960 축소 허용): 훅(0.5초)·중간·마무리·앵커 PIP. 엔저편은 그래프 컷 프레임 1장 추가(카드가 아니라 그래프가 깔렸는지).
+6) `영상 선검증` status·failed_cuts·kpi 를 그대로 옮겨 적는다.
+
+■ 5. 드라이브 → 유튜브 (편마다 순서대로, 실패하면 그 편에서 멈춘다)
+1) `G:\내 드라이브\shorts-queue\rendered\` 에 편마다: `*_final.mp4 · *.srt · *_meta.txt · *_final.script.txt · *_final_script.json · *_verify.json` + 주문서 사본 `docs/orders/<이름>.json` → `<이름>_order.json`, `frames/`. 0바이트 확인.
+2) 먼저 1회 `python youtube_uploader.py --video <mp4> --meta <meta> --channel "숫자로 읽는 세상" --dry-run`.
+3) 실제 업로드 3회: `python youtube_uploader.py --video <mp4> --meta <meta> --channel "숫자로 읽는 세상"` (엔저 → 셧다운 → 적금).
+ - rc 0 = 공개 완료. URL·제목·태그·`_upload_report.json` 경로를 적는다.
+ - **rc 2(needs_login)·2단계 인증·캡차 → 즉시 중단**, 스크린샷·로그만 남기고 나머지는 업로드하지 않는다(재시도 금지).
+ - 중복 판정이면 `--force` 금지. 기존 영상 수정·삭제·비공개 전환 금지. 예약 업로드 금지.
+4) 업로드 뒤: 세 편 모두 공개인지, 제목에 채널명 접미사가 없는지, 고정댓글 리포트 상태를 확인.
+
+■ 6. 보고 (`shorts-queue/done/claude_task_277_shorts_part2_trio_v2_result.log` + 최종 3줄)
+① 3편(또는 성공한 편) 파일명·길이·규격·유튜브 URL
+② 음성: engine/rate/pitch/speed/master/lufs/true_peak/앞무음 최대 (편별 표)
+③ 발음: 전 컷 status 표 + 실패 컷의 `heard` 원문 / 자막 최대 폭(px) / 그래프 컷 적용 여부 / 영상 선검증 결과
+④ 문장을 고쳤다면 `before → after` 표(사유 포함)
+⑤ 드라이브 파일 목록(바이트) · 못 한 것 · 확인 못 한 것
+**확인 못 한 것을 통과로 쓰지 않는다. 잰 것과 본 것을 구분한다.**
+
+■ 7. 하지 말 것
+- 코드 수정(`stats_longform/`·`studio/`·`ai_gateway/`)·게이트 완화·새 패키지·`queue/` 파일 추가/수정/삭제.
+- 카드·facts·숫자 값·hook·title·cta 변경, 없는 숫자 추가, `--strict-kpi` 사용.
+- v1 작업 폴더·기존 영상·기존 드라이브 산출물 삭제·덮어쓰기, `git add -A`.
+- 데스크 입싱크(#259)·새 TTS 엔진·새 효과·틱톡/인스타/클립 업로드.
