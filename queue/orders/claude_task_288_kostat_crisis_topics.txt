@@ -1,0 +1,328 @@
+# 작업 #288 — 통계청(KOSTAT) 보도자료 자동 수집 · "왜 지금 위기인지" 쇼츠 주제 후보 추출기
+
+## 0. 목적과 근거
+주열님 요청: **통계청 최신 보도자료를 자동으로 모아서, `숫자로 읽는 세상` 1분 쇼츠로 만들 만한 주제를 "왜 지금 위기인지"까지 붙여 뽑아 두는 것.**
+지금은 주열님이 통계 발표를 눈으로 찾아 주제를 고르고 있다. 그 앞단(수집·후보 정리)을 0원 로컬 LLM 으로 자동화하고,
+사람은 **후보 중 하나를 고르는 일만** 남긴다.
+
+이 작업이 만드는 것 3개:
+1. **수집 모듈** — 국가데이터처(옛 통계청) 보도자료 RSS + 게시판 목록 + 본문 파싱, 이미 다룬 발표 중복 제거 상태 파일.
+2. **후보 생성** — 수집분에서 생활·경제와 맞닿은 발표를 골라 `제목 훅`·`핵심 숫자 2~3개`·`왜 위기인지 1줄`·`출처 URL/발표일` 을
+   JSON + 마크다운으로 저장. **`direct_run`·`generate_issue_script` 에 바로 넘길 수 있는 `facts` 형식 포함.**
+3. **CLI·단위 테스트·하루 1회 스케줄 준비물**(설치 스크립트까지 만들되 **등록은 하지 않는다** — 주열님이 승인 후 실행).
+
+**이 작업은 수집·후보 생성까지만 한다. 렌더·TTS·업로드·큐 투입을 자동으로 하지 않는다.**
+
+---
+
+## 1. 절대 규칙 (하나라도 어기면 실패)
+1. **렌더·TTS·ffmpeg·ComfyUI·Whisper 새 실행 금지.** `stats_longform/*`, `studio/pipeline/*` 실제 렌더 금지.
+2. **유튜브·네이버·블로거 로그인/업로드/게시 금지.** `queue/orders/` 에 아무것도 쓰지 않는다.
+3. **스케줄 등록 금지.** `install_kostat_topics_task.ps1` 을 **만들기만** 하고 실행하지 않는다(주열님 승인 후 별도 실행). 기존 Task Scheduler 작업 변경 금지.
+4. **비밀값 금지.** `GEMINI_API_KEY` 등 키 **값을 출력·로그·리포트·커밋에 남기지 않는다**(있음/없음만). 기능 플래그 이름만 쓴다.
+5. **LLM 이 숫자를 만들지 않는다.** 후보에 들어가는 모든 숫자는 **원문(설명/본문)에 있는 값**이어야 하고, 코드가 대조 검증한다(§4-4).
+   검증에 실패한 숫자가 하나라도 있으면 그 후보는 **버린다**(`dropped` 에 이유를 남긴다). 검증 규칙은 §4-3.
+6. **위기 프레이밍은 숫자 방향 그대로.** 원문이 "감소·하락·악화·최저·최대"면 위기 후보, "감소"가 좋은 지표(예: 실업자 감소)면
+   위기로 쓰지 않는다. 방향을 뒤집거나 원인·전망을 지어내면 안 된다. `generate_issue_script` 의 `BANNED_RE`(보유·계좌·매수·매도·보장·대박 등) 표현 금지.
+7. **표준 라이브러리만.** 새 pip 의존성(requests·bs4·feedparser) 금지. `urllib` + `xml.etree` + `re` + `json`.
+8. **`force push` 금지. `queue/`·`data/` 파일 수정·삭제 금지**(`data/` 는 .gitignore — 새로 쓰기만). 다른 작업의 미커밋 변경은 건드리지 않는다.
+9. **테스트는 네트워크·Ollama·Gemini 를 부르지 않는다.** 픽스처(`tests/fixtures/kostat/`)와 가짜 클라이언트만.
+10. **기준 main 이 이 지시서와 다르면** 결과 보고 맨 앞에 "기준 달라짐"으로 적고, 확인한 실제 상태를 근거로 판단한다.
+
+---
+
+## 2. 확인된 사실 (2026-12-14 01:xx 실측, 이 환경에서 직접 호출해 확인)
+시작할 때 아래를 한 번 더 확인하고, 다르면 보고 앞머리에 적는다.
+
+### 2-1. 도메인이 바뀌었다 — `kostat.go.kr` → `mods.go.kr` (국가데이터처)
+- `https://kostat.go.kr/` 는 **301 → `https://mods.go.kr/`** 로 넘어간다. 사이트 표기는 "국가데이터처", 보도자료 게시판 제목도 "국가데이터처".
+  ⇒ 모듈은 `BASE = "https://mods.go.kr"` 으로 직접 부르고, `LEGACY = "https://kostat.go.kr"` 상수만 남겨 둔다(리다이렉트도 urllib 기본 추적으로 동작함).
+- `robots.txt` 는 `/ksows/wisenut/` 만 막는다. **`/board.es` 크롤링 허용**(확인함). 요청 간 1초 간격, 하루 1회 수준으로만 부른다.
+
+### 2-2. 보도자료 RSS (정식, 2026-12-14 확인)
+```
+https://mods.go.kr/board.es?mid=a10301010000&bid=a103010100&act=rss
+```
+- `text/xml`, **10건**, `item` 자식: `title`, `link`, `description`, `pubDate`, `seq`, `cd`.
+- `pubDate` 는 **`YYYYMMDDHHMM` 14자리 문자열**(예: `202612091356`). RFC822 형식도 들어올 수 있으니 둘 다 처리.
+- `seq` = 게시물 `list_no`, `cd` = 그 게시판 `bid` ⇒ `link` 를 파싱하지 않고 **`cd:seq` 를 중복 키로 쓸 수 있다.**
+- `description` 에 **핵심 수치가 그대로 들어 있다**(`□`·`ㅇ`·`○` 불릿 문장). 예(2026-12-09 `장래인구추계: 2025~2075년`):
+  `□ (총인구) 2025년 5,182만명에서 2030년 5,194만명 수준으로 증가한 후 감소하여 2046년…`
+- **한계(중요)**: 이 RSS 는 **물가·가계·산업활동 게시판을 포함하지 않는다.** 12-02 발표 `2026년 11월 소비자물가동향` 이 RSS 10건에 **없다**(실측).
+  ⇒ RSS 만 쓰면 매달 초 물가 발표를 통째로 놓친다. **게시판 목록 파싱을 반드시 함께 붙인다.**
+
+### 2-3. 게시판(분류) 목록·본문 주소 — 실측한 bid 표
+목록: `https://mods.go.kr/board.es?mid=<mid>&bid=<bid>` / 본문: `…&act=view&list_no=<list_no>` / RSS 변형: `…&act=rss`
+
+| key | 게시판 | mid | bid | 2026-12-14 최신 실측 |
+|---|---|---|---|---|
+| `cpi` | 소비자물가동향 | `a10301040100` | `213` | 2026년 11월 소비자물가동향 (2026-12-02) |
+| `household` | 가계동향조사 | `a10301040100` | `214` | 2026년 3/4분기 가계동향조사 결과 (2026-11-26) |
+| `finance` | 가계금융복지조사 | `a10301040100` | `215` | 2026년 가계금융복지조사 결과 (2026-12-03) |
+| `employment` | 고용동향 | `a10301030100` | `210` | 2026년 10월 고용동향 (2026-11-11) |
+| `industry` | 산업활동동향(생산·소매판매·투자) | `a10301050100` | `216` | 2026년 10월 산업활동동향 (2026-11-30) |
+| `population` | 인구동향(출생·사망·혼인) | `a10301020100` | `204` | 2026년 9월 및 3분기 인구동향 (2026-11-25) |
+| `migration` | 국내인구이동통계 | `a10301020100` | `205` | 2026년 10월 국내인구이동통계 (2026-11-25) |
+
+- `mid=a10301010000&bid=210` 은 **고용동향 전용 목록**이다. `mid` 를 물가·인구로 바꿔도 같은 고용동향 10건이 온다(실측).
+  ⇒ **목록은 반드시 위 표의 `mid`+`bid` 짝으로 부른다.** `bid` 만으로는 게시판이 갈리지 않는다.
+- `mid=a10301010000&bid=a103010100`(전체) 목록 페이지는 `list_no` 가 **0건**이다(카테고리 선택 페이지만 옴). 전체 수집은 RSS 로만 된다.
+
+### 2-4. 목록 HTML 행 구조 (그대로 잘라 쓸 수 있음, 실측)
+```html
+<a class="board_link" href="javascript:addSearchParam('/board.es?mid=a10301040100&bid=213&act=view&list_no=448189&tag=&nPage=1&ref_bid=…');" onclick="goView('448189'); return false;"> <span>
+     …(HTML 주석 잔재 `-->` 가 섞여 들어옴)… 2026년 11월 소비자물가동향
+</span> </a>
+```
+- 행 제목은 `<span>` 안에 있고 **`<!-- … -->` 주석 잔재(`-->`)와 과도한 공백·`\r` 이 섞인다.** 정규식으로 `-->`·태그·중복 공백을 걷어낸 뒤 쓴다.
+- **등록일은 `<span>` 밖, 행 뒤쪽 400자 안**에 `20\d\d-\d\d-\d\d` 형식으로 있다(예: `2026-12-02`). 행 단위로 잘라 잡는다.
+- `list_no`·`bid`·`mid` 는 href 쿼리에서 뽑는다.
+
+### 2-5. 본문 페이지 구조
+- 제목: `<h4 class="bv_title">2026년 11월 소비자물가동향</h4>`
+- 담당: `<li><strong>담당부서</strong><span>물가동향과</span></li>`, `<li><strong>전화번호</strong>…` (전화번호는 **저장하지 않는다**)
+- 본문 수치: 태그를 걷어내면 `□`/`○`/`ㅇ`/`▣` 불릿 줄로 나온다. 줄 길이 30자 이상 + 숫자 포함 줄만 쓰면 수치 줄이 깔끔하게 남는다(실측 9~12줄).
+- 붙임: `.hwpx`/`.xlsx`/`.pdf` 링크가 있고 `미리보기`/`다운로드` 버튼이 붙는다. **이 작업에서 첨부를 내려받지 않는다**(본문 텍스트로 충분).
+
+### 2-6. 실측 예시 (파싱·검증 목표값 — 이 값들이 나와야 정상)
+| 발표 | 원문 수치(실측) |
+|---|---|
+| 2026년 11월 소비자물가동향 (2026-12-02) | 전월대비 **-0.3%**, 전년동월대비 **2.7%** / 생활물가 -0.3%·2.3% / 신선식품 -5.2%·-7.4% / 신선채소 **-13.5%**, 신선과실 **-9.1%** |
+| 2026년 10월 산업활동동향 (2026-11-30) | 전산업 생산 **-2.1%**, 소매판매 **-4.2%**, 설비투자 -0.9%, 건설기성 **-5.6%**, 동행지수 -0.4p |
+| 2026년 10월 고용동향 (2026-11-11) | 취업자 **29,179천명**(+13만9천, +0.5%), 실업자 **602천명**(-5만6천, -8.5%), 청년 실업률 5.2%, 계절조정 실업률 2.5%, 고용률 70.4% |
+| 2026년 가계금융복지조사 (2026-12-03) | 본문이 `□ 가구의 경제상황`·`□ 소득분배지표` 절로 시작(수치는 표/절 안) |
+
+※ 고용동향은 실업자가 **줄어서** 좋은 뉴스다. 이런 발표는 위기 후보로 쓰지 않는다(§1-6).
+
+### 2-7. 재사용할 기존 코드 (새로 만들지 말 것)
+- `studio/env.py` — `load_env()`, `get(name, default)`, `mask(v)`. `GEMINI_API_KEY` 는 **`load_env()` + `get()`** 으로만 읽는다(직접 파일 파싱 금지).
+- `stats_longform/script_builder.py` — 로컬 LLM 체인 선례: `OLLAMA = "http://127.0.0.1:11434"`, `OLLAMA_CHAIN = ["qwen2.5:14b","qwen3:14b","gemma4:12b"]`,
+  `/api/chat` + `stream:false` + `think:false`, 실패 시 Gemini. **이 파일은 수정하지 않는다**(체인 상수만 같은 값으로 새 모듈에 둔다).
+- `scripts/collect_raw_and_brief.py` — `data/raw`·`data/brief` 쓰기 관례, `--dry-run`/`--no-llm` 플래그 관례, Ollama `/api/generate` 사용례.
+- `scripts/generate_issue_script.py` — `load_facts_file()` 이 요구하는 facts 형식(`{"facts":[{text, source, as_of}]}`, 셋 다 비지 않은 문자열)의 **수신측 계약**.
+- `studio/direct_run.py` — `issue_short` payload 키: `title`, `hook`(**정확히 2개**, 각 60자), `beats`(2~24개, `[문장, [칩, 큰 글자, 부제]]`), `facts`(`text·source·as_of` 만, 각 300자), `cta`, `source_badge`, `meta`(`description`·`pinned`·`hashtags`), `vtuber`.
+- `install_radar_task.ps1` / `radar_daily_hidden.vbs` / `41_radar_daily.bat` — 하루 1회 숨김 실행 등록 패턴(로그·`schtasks /Create /SC DAILY /ST`·검증 단계).
+- `data/` 는 **`.gitignore`** 대상이다(`git ls-files data` → 0건). 상태·후보 파일은 커밋되지 않는다. 테스트 픽스처는 `tests/fixtures/` 에 둔다(커밋됨).
+
+---
+
+## 3. 작업 A — 수집 모듈 `scripts/kostat_topics.py` (표준 라이브러리만)
+
+### A-1. 상수 (그대로 박는다)
+```python
+BASE = "https://mods.go.kr"
+LEGACY = "https://kostat.go.kr"          # 301 → mods.go.kr, 안내용으로만
+RSS_PATH = "/board.es?mid=a10301010000&bid=a103010100&act=rss"
+BOARDS = [  # §2-3 표 그대로 (key, label, mid, bid)
+    {"key": "cpi",        "label": "소비자물가동향",   "mid": "a10301040100", "bid": "213"},
+    {"key": "household",  "label": "가계동향조사",     "mid": "a10301040100", "bid": "214"},
+    {"key": "finance",    "label": "가계금융복지조사", "mid": "a10301040100", "bid": "215"},
+    {"key": "employment", "label": "고용동향",         "mid": "a10301030100", "bid": "210"},
+    {"key": "industry",   "label": "산업활동동향",     "mid": "a10301050100", "bid": "216"},
+    {"key": "population", "label": "인구동향",         "mid": "a10301020100", "bid": "204"},
+    {"key": "migration",  "label": "국내인구이동통계", "mid": "a10301020100", "bid": "205"},
+]
+SEEN = ROOT / "data" / "kostat_seen.json"
+CACHE = ROOT / "data" / "kostat_cache" / "last_good.json"
+BRIEF_MD = ROOT / "data" / "brief" / "kostat_candidates.md"
+BRIEF_JSON = ROOT / "data" / "brief" / "kostat_candidates.json"
+ARCHIVE = ROOT / "data" / "brief" / "kostat"            # YYYY-MM-DD.json
+FACTS_DIR = ROOT / "data" / "brief" / "kostat_facts"    # <id>.json
+LOG_DIR = ROOT / "output" / "kostat"                    # run_YYYY-MM-DD.log (gitignore)
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) shorts-maker/kostat-topics"
+```
+`ROOT` 는 `from studio.core.paths import ROOT` (radar 와 동일). 스크립트 직접 실행도 되게 `sys.path` 에 ROOT 를 넣는다.
+
+### A-2. 수집 흐름
+```
+1) RSS 수집        fetch(RSS_PATH) → parse_rss()
+2) 게시판 목록      BOARDS 각각 fetch(mid,bid) → parse_board_list()   ← 물가·가계·산업활동은 여기서만 잡힌다
+3) 합치기·중복     cd:seq(list_no) 키로 합치고, 정규화 제목이 같은 행은 1건으로
+4) 신규 판정        SEEN 에 없는 것만 "신규". SEEN 은 여기서 즉시 쓰지 않고 6)에서 한 번에 쓴다(실패 시 오염 방지)
+5) 본문 수집        신규 + 최근 `--days`(기본 14일) 안 + 후보 필터 통과분만, 최대 `--fetch-detail`(기본 10)건. 각 요청 사이 sleep 1s
+6) 저장            SEEN 갱신(atomic), CACHE 갱신(마지막 성공 원본 30건), 후보 생성으로 넘김
+```
+
+### A-3. 파서 계약 (각각 순수 함수, 인자=bytes/str, 반환=list/dict — 테스트가 픽스처로 직접 부른다)
+```python
+parse_rss(xml_bytes) -> list[dict]
+#   {"key":"<cd>:<seq>", "board_key":None, "bid":cd, "list_no":seq, "title":str,
+#    "url":link, "published":"YYYY-MM-DD HH:MM", "summary":description(엔티티 해제, 공백 정리)}
+
+parse_board_list(html, mid, bid) -> list[dict]
+#   {"key":"<bid>:<list_no>", "bid":bid, "mid":mid, "list_no":…, "title":str(주석 잔재·공백 제거),
+#    "url":"…/board.es?mid=…&bid=…&act=view&list_no=…", "published":"YYYY-MM-DD"}
+
+parse_detail(html) -> dict
+#   {"title":bv_title, "dept":담당부서, "bullets":[수치 줄 str…], "lines":[본문 전체 줄…],
+#    "attachments":[파일명…], "published":페이지에 있으면 "YYYY-MM-DD"}
+```
+- `published` 파싱 실패는 **예외가 아니라 `None`** — 해당 건은 후보에 못 넣고 `dropped(reason="no_date")` 로 남긴다.
+- `parse_detail` 은 `bullets` 가 비어도 실패가 아니다(표만 있는 발표가 있다). `lines` 로 폴백.
+- 인코딩: UTF-8 우선, `content-type` charset 있으면 그 값, 실패 시 `cp949` 폴백 1회.
+
+### A-4. 안전한 폴백 (네트워크 실패 시 절대 죽지 않는다)
+| 단계 | 실패 시 |
+|---|---|
+| RSS | 넘어가고 `source_ok.rss=false`, 게시판 목록으로 계속 |
+| 게시판 일부 | 그 게시판만 `false`, 나머지로 계속 |
+| 게시판 전부 + RSS 실패 | `CACHE`(`last_good.json`)로 후보 생성, 리포트에 **`stale: true` + `age_hours`** 표기 |
+| CACHE 도 없음 | **exit 3**, `output/kostat/run_*.log` 에 이유 1줄. **빈 후보 파일을 쓰지 않는다**(기존 후보 파일을 지우거나 덮어쓰지 않는다) |
+| 본문 1건 실패 | 그 건만 건너뛰고 `dropped(reason="detail_fetch_failed")` |
+
+- `fetch(url, timeout=20, retries=2)` — `HTTPError`·`URLError`·`TimeoutError`·빈 본문(0바이트) 모두 실패로 본다. 재시도 간격 2s.
+- **덮어쓰기 규칙**: 실패(stale 포함) 실행에서는 `BRIEF_MD`/`BRIEF_JSON` 을 **덮어쓰지 않는다**. 성공 실행에서만 갱신.
+
+### A-5. 중복 제거 상태 `data/kostat_seen.json`
+```json
+{"schema":"kostat_seen_v1","updated_at":"2026-12-14T06:40:12+09:00",
+ "items":{"213:448189":{"title":"2026년 11월 소비자물가동향","published":"2026-12-02",
+                        "first_seen":"2026-12-03","candidate":true}}}
+```
+- 키 = `<bid>:<list_no>` (RSS 의 `cd:seq` 와 같은 값 — 두 경로가 자연히 합쳐진다).
+- 보관 상한 **500건**, `first_seen` 오래된 것부터 버린다. 쓰기는 `tmp` → `os.replace` (원자적).
+- 파일이 깨져 있으면 **예외 없이 빈 상태로 재시작**하고 로그에 `seen_corrupt` 1줄(그 실행은 전부 신규로 처리됨을 남긴다).
+
+---
+
+## 4. 작업 B — "왜 지금 위기인지" 후보 생성 (0원 로컬 LLM 우선 → Gemini 폴백)
+
+### B-1. 후보 필터 (LLM 전에 코드로)
+- 최근 `--days`(기본 14일) 안 발표만. `published` 없으면 제외.
+- `key` 가 `SEEN.items[*].candidate == true` 인 건은 **이미 후보로 낸 것** → 기본 제외(`--rescan` 주면 다시 넣는다).
+- 생활·경제 연관 키워드(제목 또는 본문에): 물가, 소비자물가, 생활물가, 신선식품, 가계, 소득, 소비, 소매판매, 생산, 투자, 건설, 고용, 실업, 취업, 출생, 출산, 고령, 인구, 이동, 가계부채, 부채, 저축, 금융, 복지.
+- 순위: ① 위기 방향 수치가 있는 것 ② 최신 ③ 게시판 우선순위(`cpi`·`industry`·`finance`·`employment`>나머지).
+- 최종 후보 `--limit`(기본 5)건.
+
+### B-2. LLM 프롬프트 (로컬 우선, 후보 1건당 1회)
+- 입력은 **그 발표의 제목 + `bullets`(수치 줄)만**. 페이지 원문 전체를 넣지 않는다(환각·토큰 방지).
+- 요구 출력(JSON 한 개, 다른 텍스트 금지):
+```json
+{"title":"<내부용 후보 제목, 40자>", "hook":["<1줄 60자 이내>","<2줄 60자 이내>"],
+ "numbers":[{"label":"소매판매(전월비)","value":"-4.2","unit":"%"}],
+ "why_crisis":"<왜 지금 위기인지 1줄, 80자 이내>", "direction":"negative|mixed|positive"}
+```
+- 시스템 지시에 반드시 넣는다:
+  - "제공된 문장에 **없는 숫자·원인·전망·집단을 만들지 않는다.** 숫자는 제공된 표기 그대로 쓴다."
+  - "숫자가 좋아지는 방향이면 `direction` 을 `positive` 로 하고 **위기라고 쓰지 않는다.**"
+  - "투자 권유·매수·매도·수익 보장·보유·계좌 표현 금지. 이모지·영어 약어·목록기호·괄호설명 금지. ~요/~죠 체."
+- 로컬 체인: `OLLAMA_CHAIN = ["qwen3:14b", "gemma4:12b"]`(설치된 것만, `/api/tags` 로 확인) → 실패 시 Gemini(`GEMINI_API_KEY`, `load_env()`+`get()`).
+- Gemini 도 없거나 실패 → **결정론 폴백**: `why_crisis` = 첫 `□` 수치 줄을 80자로 자른 것, `hook` = ["숫자로 보면 이렇습니다", 첫 수치 요약], `numbers` = 수치 줄에서 뽑은 2~3개, `llm`=`"fallback:none"`, `quality.tier`=`"low"`. **이 경로도 후보는 만든다**(0원·무키 환경에서도 매일 돌아야 하므로).
+- `--no-llm` 은 이 결정론 폴백만 쓰는 모드(테스트·오프라인용). `--gemini-probe` 는 모델 목록만 확인하고 끝낸다(생성 호출 금지).
+
+### B-3. 숫자 검증 (후보를 버릴 수 있는 하드 게이트)
+```python
+verify_numbers(candidate_texts: list[str], source_text: str) -> list[str]
+# 후보의 title·hook·why_crisis·numbers.value 에 나온 숫자 토큰을 정규화(쉼표 제거·전각→반각·%·p 제거)해
+# source_text(제목+bullets 전체)에 그 토큰이 있는지 본다. 없는 토큰 목록을 돌려준다.
+```
+- `-4.2` 와 `4.2` 는 **부호를 무시하고 값으로 비교**한다(원문이 "4.2% 감소"일 수 있으므로). 부호는 `direction` 으로만 판단.
+- `29,179천명` → 토큰 `29179` 와 `29,179` 둘 다 인정.
+- 미검증 토큰이 1개라도 있으면 후보 **drop**: `{"source_title":…, "reason":"number_not_in_source", "detail":"4.2"}`.
+- `direction` 이 `positive` 인 후보는 **drop 하지 않고 `quality.tier="calm"`** 으로 내보낸다(주열님이 "위기 아닌 것"도 볼 수 있게) — 단 `why_crisis` 에 "위기" 단어가 있으면 drop.
+
+### B-4. 출력 형식
+
+**`data/brief/kostat_candidates.json`** (schema 고정 — 이 키 집합을 벗어나지 않는다)
+```json
+{"schema":"kostat_candidates_v1","generated_at":"2026-12-14T06:41:02+09:00",
+ "run":{"date":"2026-12-14","days":14,"limit":5,"llm":"qwen3:14b","stale":false,
+        "source_ok":{"rss":true,"boards":{"cpi":true,"industry":true,"employment":true}}},
+ "collected":{"items":27,"new":6,"details":5},
+ "candidates":[{
+   "id":"kostat-2026-12-14-01",
+   "source":{"key":"216:448159","board":"industry","label":"산업활동동향","bid":"216","list_no":"448159",
+             "title":"2026년 10월 산업활동동향",
+             "url":"https://mods.go.kr/board.es?mid=a10301050100&bid=216&act=view&list_no=448159",
+             "published":"2026-11-30","dept":"산업동향과"},
+   "title":"10월 소매판매 4.2% 줄어…생산도 2.1% 감소",
+   "hook":["가계 소비가 꺾였습니다","소매판매 4.2퍼센트 감소"],
+   "numbers":[{"label":"소매판매(전월비)","value":"-4.2","unit":"%","as_of":"2026-10"},
+              {"label":"전산업 생산(전월비)","value":"-2.1","unit":"%","as_of":"2026-10"}],
+   "why_crisis":"소비와 생산이 두 달째 같이 줄면서 4분기 내수 회복이 꺾였습니다",
+   "facts":[{"text":"2026년 10월 소매판매는 전월대비 4.2% 감소했습니다",
+             "source":"국가데이터처 2026년 10월 산업활동동향","as_of":"2026-11-30"}],
+   "direction":"negative",
+   "quality":{"tier":"crisis","numbers_verified":true,"unverified":[]},
+   "llm":"qwen3:14b"}],
+ "dropped":[{"source_title":"2026년 10월 고용동향","reason":"direction_positive","detail":"실업자 -8.5%"}]}
+```
+- `id` 규칙: `kostat-<run.date>-<2자리 순번>` (재실행 시 같은 날짜면 같은 형식, 순번은 매 실행 새로 매긴다).
+- `facts[]` 는 **`scripts/generate_issue_script.py --facts` 입력과 같은 형식**(`text`·`source`·`as_of`, 각 300자 이내, 셋 다 비지 않게). 원문 수치 문장을 **그대로** 옮긴다(요약·윤문 금지 — 숫자 검증이 원문과 맞아야 하므로).
+- `as_of` = **발표일**(`2026-11-30`). `numbers[].as_of` 는 대상 기간(`2026-10`).
+
+**`data/brief/kostat_facts/<id>.json`** — `{"facts":[…위 facts 그대로…]}`. `--emit-facts`(기본 켜짐)로 쓴다. 기존 facts 파일은 덮어쓰지 않는다(같은 id면 갱신).
+
+**`data/brief/kostat_candidates.md`** — 주열님이 30초에 훑는 표. 맨 위 4줄:
+```
+# 통계청 보도자료 주제 후보 — 2026-12-14
+수집 27건 · 신규 6건 · 후보 5건 · LLM qwen3:14b · stale=false
+다음: 후보 하나 고르면 `python scripts/generate_issue_script.py --topic "<제목>" --facts data/brief/kostat_facts/<id>.json --dry-run`
+(위기 아님 표시 = ⚪, 숫자 검증 실패분은 목록에 넣지 않고 아래 '버린 후보'에만 적는다)
+```
+그 아래 표: `# | 후보 제목 | 핵심 숫자 | 왜 위기 | 출처(발표일) | 링크 | 검증`. 그 다음 절 `## 버린 후보`(이유·제목만), 마지막에 `## 수집 상태`(게시판별 ok/실패, stale 여부).
+
+**`data/brief/kostat/YYYY-MM-DD.json`** — 그날 `kostat_candidates.json` 사본(아카이브, 지우지 않는다).
+
+### B-5. 하지 않는 것 (이 작업에서)
+- `direct_run` 주문서를 **만들어 큐에 넣지 않는다.** 렌더·업로드·TTS 를 부르지 않는다.
+- `--emit-order` 옵션은 **뼈대만** 만든다: `work/kostat/orders/kostat_<id>_direct_run.json`(`schema:"direct_run_v1"`, `job:"issue_short"`,
+  `hook` = 후보 hook 2줄, `facts` = 후보 facts, `title` = 후보 title, `options:{"dry_run":true,"no_upload":true}`).
+  `studio.direct_run` 의 검증 함수로 **통과 여부만 확인**하고 실행은 하지 않는다. `queue/` 로 옮기지 않는다.
+
+---
+
+## 5. 작업 C — CLI · 단위 테스트 · 하루 1회 스케줄 준비
+
+### C-1. CLI
+```bat
+studio\.venv\Scripts\python.exe -m scripts.kostat_topics                     :: 오늘, RSS+게시판 수집 → 후보 5건
+studio\.venv\Scripts\python.exe -m scripts.kostat_topics --dry-run           :: 파일 안 쓰고 요약 JSON 만 stdout
+studio\.venv\Scripts\python.exe -m scripts.kostat_topics --date 2026-12-14 --days 30 --limit 8 --fetch-detail 12
+studio\.venv\Scripts\python.exe -m scripts.kostat_topics --rescan            :: 이미 후보로 낸 발표도 다시 후보에 넣는다
+studio\.venv\Scripts\python.exe -m scripts.kostat_topics --no-llm            :: 결정론 폴백만(네트워크는 정상 사용)
+studio\.venv\Scripts\python.exe -m scripts.kostat_topics --offline tests\fixtures\kostat   :: 네트워크·LLM 없이 픽스처로
+studio\.venv\Scripts\python.exe -m scripts.kostat_topics --selftest          :: 픽스처 파싱·중복·스키마 자기검사
+studio\.venv\Scripts\python.exe -m scripts.kostat_topics --gemini-probe      :: 키 있음/없음·모델 목록만
+studio\.venv\Scripts\python.exe -m scripts.kostat_topics --emit-order kostat-2026-12-14-01
+```
+- 종료 코드: `0` 정상(후보 0건이어도 수집 성공이면 0) / `2` 인자 오류 / `3` 수집 실패(데이터·캐시 없음) / `4` 저장 실패. LLM 실패는 폴백으로 흡수하므로 0.
+- 실행 로그: `output/kostat/run_YYYY-MM-DD.log` — 수집 건수·게시판별 ok·LLM 모델·drop 이유만. **키 값·전화번호·담당자 이름은 로그에 남기지 않는다**(담당부서까지만).
+
+### C-2. 단위 테스트 `tests/test_kostat_topics.py` (네트워크·LLM 없이 전부 통과해야 함)
+픽스처를 `tests/fixtures/kostat/` 에 만든다 — **이번에 실제로 받은 응답을 그대로 저장**(`rss.xml` 10건, `list_cpi.html`, `list_industry.html`, `list_population.html`, `view_cpi.html`, `view_industry.html`, `view_employment.html`). 크기는 줄여도 되지만 **행 구조·주석 잔재·날짜 위치는 원본 그대로** 남긴다.
+1. `parse_rss` → 10건, 첫 건 `key`·`title`·`published`(`2026-12-09 13:56`) 정확.
+2. `parse_board_list(list_industry)` → `2026년 10월 산업활동동향` 1행, `list_no`·`published(2026-11-30)` 정확, 제목에 `-->`·`\r` 없음.
+3. `parse_detail(view_industry)` → `bullets` 에 `소매판매` + `4.2%` 포함, `dept` 채워짐.
+4. 중복: 같은 `key` 두 번 수집 → 두 번째는 신규 0. `SEEN` 500건 상한 초과 시 오래된 것부터 제거, 저장 후 JSON 스키마 유지.
+5. 폴백: fetch 를 전부 실패로 바꾼 가짜 opener + `CACHE` 존재 → `stale=true` 로 후보 생성, `BRIEF_JSON` **덮어쓰지 않음**. `CACHE` 없음 → exit 3, 파일 생성 0.
+6. `--no-llm` → 후보 생성, `llm=="fallback:none"`, `quality.tier=="low"`, 스키마 키 집합 일치.
+7. 숫자 검증: 가짜 LLM 이 원문에 없는 `7.7%` 를 넣은 응답 → 그 후보 `dropped(reason="number_not_in_source")`.
+8. 방향: `direction=="positive"` 응답 → `tier=="calm"`; `why_crisis` 에 "위기" 포함 시 drop.
+9. **계약 테스트(중요)**: 만들어 낸 `kostat_facts/<id>.json` 을 `scripts.generate_issue_script.load_facts_file()` 로 읽어 **예외 없이 통과**해야 한다(import 해서 직접 호출 — 네트워크·Gemini 호출 없음).
+10. `--selftest` rc==0.
+
+### C-3. 스케줄 준비물 (만들기만 하고 **등록·실행 금지**)
+`install_radar_task.ps1` 패턴 그대로, 작업 이름 `shorts-kostat-topics-daily`:
+- `run_kostat_topics.bat` — `set PYTHONUTF8=1`, `if not exist output\kostat mkdir output\kostat`, `studio\.venv\Scripts\pythonw.exe -m scripts.kostat_topics >> output\kostat\task.log 2>&1`
+- `kostat_topics_hidden.vbs` — `wscript.exe //B //Nologo run_kostat_topics.bat` (창 없이)
+- `install_kostat_topics_task.ps1` — `-Time "06:40"` 파라미터(기본), `schtasks /Create /TN 'shorts-kostat-topics-daily' /SC DAILY /ST <time> /TR "wscript.exe //B //Nologo <vbs>" /RL LIMITED /F`,
+  설정 `StartWhenAvailable`·`IgnoreNew`·`ExecutionTimeLimit 2시간`, 등록 후 **상태만 확인**(`/Run` 금지). 로그 `install_kostat_topics_task.log`.
+- 문서 `docs/kostat-topics.md` — 산출물 경로·CLI·종료코드·픽스처 갱신법·"등록은 주열님 승인 후 이 명령" 한 줄:
+  `powershell -ExecutionPolicy Bypass -File install_kostat_topics_task.ps1`
+
+### C-4. 기존 것을 깨지 않는다 (작업 전 상태, 2026-12-14 main `80c93e9` 기준)
+- `studio\.venv\Scripts\python.exe -m pytest tests -q` 전체 초록 유지(적어도 `test_gate_*.py`·`test_upload_gate.py`·`test_blog_auto_*.py` 는 그대로).
+- `studio\.venv\Scripts\python.exe scripts\generate_issue_script.py --selftest` rc=0 유지(이 스크립트는 **`--selftest` 만** 실행; `--probe`·실제 생성 금지).
+- `data/brief/YYYY-MM-DD.md`(기존 Raw Data 브리핑) 파일명과 겹치지 않는다 — 새 파일은 `kostat_candidates.*` 만.
+
+---
+
+## 6. 완료 조건 (스스로 확인하고 보고)
+1. `python -m scripts.kostat_topics --selftest` **rc=0**, `--offline tests\fixtures\kostat` 로 후보 JSON·MD 생성 확인.
+2. `python -m pytest tests\test_kostat_topics.py -q` **전부 통과** + 기존 테스트 회귀 없음(돌린 범위를 보고).
+3. **실제 1회 실행**(네트워크 사용, LLM 은 로컬 있으면 로컬): `data/brief/kostat_candidates.json`·`.md`·`data/kostat_seen.json` 생성.
+   보고에 **실제 후보 제목·핵심 숫자·출처 URL·발표일**을 3건 이상 그대로 적는다(§2-6 수치와 맞는지 대조).
+4. 렌더·업로드·큐 파일·스케줄 **변경 0건**임을 확인해 보고(`git status` 에 `queue/`·`rendered/` 변경 없음).
+5. 커밋: `feat(kostat): #288 통계청 보도자료 수집·위기 주제 후보 추출기` — 코드·테스트·픽스처·문서·설치 스크립트만. `main` 에 push(force 금지).
+6. 보고 형식: ①커밋 SHA ②추가/수정 파일 목록 ③테스트 결과(통과 수) ④실제 후보 3건(제목·숫자·URL·발표일) ⑤수집 실패·drop 요약 ⑥주열님이 할 일(스케줄 등록 명령 1줄).
