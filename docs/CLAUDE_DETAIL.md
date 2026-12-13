@@ -3,7 +3,7 @@
 이 문서는 규칙이 아니라 참고 상세다. 판단 기준은 `CLAUDE.md`·`STANDARDS.md`·`BRAND_DESIGN_SYSTEM.md`. 필요한 절만 읽는다(통독 금지).
 
 ## 제품 쇼츠 (`product_short`)
-- 가드 기본 `real_photo_mode: true` + `no_i2v: true` → `studio/pipeline/focus_short.py`: 실사진(없는 장면만 FLUX.2 klein 50mm 무인물·무손 `stills`, 보조 3~4장까지) + 줌/패닝·디테일 크롭 + `shot_plan` + 첫 컷 0.9~1.2초·평균 1.2~1.6초 + Qwen3-TTS 소희·마스터링(-14 LUFS) + `kinetic_subs` + `kitchen_snap`. `"real_photo_mode": false` 는 예전 I2V 방식.
+- 가드 기본 `real_photo_mode: true` + `no_i2v: true` → `studio/pipeline/focus_short.py`: 실사진(없는 장면만 FLUX.2 klein 50mm 무인물·무손 `stills`, 보조 3~4장까지) + 줌/패닝·디테일 크롭 + `shot_plan` + 첫 컷 0.9~1.2초·평균 1.2~1.6초 + Qwen3-TTS 소희(훅 임팩트 B4: 첫 문장 분리 합성·마스터 뒤 +3.5dB·0ms 팝, `voice_hook_impact:false` 로 끔)·마스터링(-14 LUFS) + `kinetic_subs` + `kitchen_snap`. `"real_photo_mode": false` 는 예전 I2V 방식.
 - 단독 `python -m studio.pipeline.focus_short 주문서.json [--reuse] [--no-upload]`, 예시 `docs/orders/wrap_cutter_v1_real.json`·`product_frame_v1_test.json`, 규칙 `BRAND_DESIGN_SYSTEM.md` §6-3.
 - 작동·조리·세척 장면은 I2V 대신 before→after 컷: `"before_after": [{"match": "그 문장"}]` 또는 씬 `"mode": "before_after"`/`"action_type": "mechanical"`(0.7~0.9초 교차 + `snap`). Wan/LTX 는 물리 인과를 뭉갠다.
 - 배지: 이미지 id `before*`/`after*` → `BEFORE`/`AFTER`(노랑=AFTER), 스펙 `"badges": {"before","after","spec"}`(훅 뒤). 둘 다 있으면 마지막 3초(`compare_sec`) `BEFORE vs AFTER` 분할(`"compare": false` 로 끔, `"compare": {"before","after"}` 로 지정). 코드 `apply_compare`·`badge_overlays`.

@@ -82,6 +82,74 @@ def sentences(narration: str) -> list[str]:
     return [s.strip() for s in re.split(r"(?<=[.!?？])\s+", narration.strip()) if s.strip()]
 
 
+HOOK_INSTRUCT = ("쇼츠 첫 문장을 치고 들어가는 훅으로, 아주 힘차고 단호하게, 첫 음절부터 최대 음량으로 "
+                 "시작해서 빠르게 던지듯, 질문 끝을 살짝 올려서")      # #265 tools/voice_tone_samples.py 와 같은 문장
+HOOK_IMPACT = {"voice_hook_impact": True, "voice_hook_boost_db": 3.5, "voice_hook_boost_sec": 1.10,
+               "voice_hook_gap_ms": 60, "voice_open_pop": True, "voice_pop_gain_db": -6.0}
+POP_SFX = ROOT / "assets" / "sfx" / "plink" / "pop.wav"
+
+
+def hook_params(order: dict) -> dict:
+    """작업 지시서 #266: HOOK_IMPACT(B4 승인값) 위에 주문서 값을 덮는다(형 변환 포함)."""
+    hp = dict(HOOK_IMPACT)
+    for k, default in HOOK_IMPACT.items():
+        v = order.get(k)
+        if v is None:
+            continue
+        if isinstance(default, bool):
+            hp[k] = v if isinstance(v, bool) else str(v).strip().lower() not in ("false", "0", "no", "off", "")
+        elif isinstance(default, int):
+            hp[k] = int(float(v))
+        else:
+            hp[k] = float(v)
+    return hp
+
+
+def split_hook(spoken: str, hook_text: str | None) -> tuple[str, str] | None:
+    """읽을 대본에서 (훅 문장, 본문) 을 나눈다. 못 나누면 None(= 분리 안 함, 지금 동작)."""
+    spoken = spoken.strip()
+    ht = (hook_text or "").strip()
+    hook = ht if ht and spoken.startswith(ht) else (sentences(spoken) or [""])[0]
+    body = spoken[len(hook):].strip()
+    if not hook or not body or len(hook) > 45 or hook[-1] not in ".!?？":
+        return None
+    return hook, body
+
+
+def _concat_gap(a: Path, b: Path, out: Path, gap_ms: int) -> None:
+    gap = max(int(gap_ms), 0) / 1000
+    fc = (f"[0:a]aresample=48000,aformat=channel_layouts=mono,apad=pad_dur={gap:.3f}[h];"
+          "[1:a]aresample=48000,aformat=channel_layouts=mono[b];[h][b]concat=n=2:v=0:a=1[o]")
+    _run(["-i", str(a), "-i", str(b), "-filter_complex", fc, "-map", "[o]",
+          "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", str(out)])
+
+
+def _trim_pcm(wav: Path, keep_lead_ms: float = 0.0, keep_tail_ms: float = 80.0, thresh_db: float = -45.0) -> dict:
+    """16bit 모노 PCM 을 샘플 단위로 앞뒤 무음 트림(silenceremove 는 0.00초 시작을 보장하지 못했다)."""
+    import array
+    import wave
+    with wave.open(str(wav)) as w:
+        ch, sw, rate, frames = w.getnchannels(), w.getsampwidth(), w.getframerate(), w.readframes(w.getnframes())
+    if ch != 1 or sw != 2:
+        raise ValueError("16bit 모노 PCM 만 지원")
+    a = array.array("h")
+    a.frombytes(frames)
+    th = int(32768 * 10 ** (thresh_db / 20))
+    idx = [i for i, v in enumerate(a) if abs(v) > th]
+    if not idx:
+        return {"lead_silence": 0.0, "trimmed": False, "seconds": len(a) / rate}
+    first = max(idx[0] - int(rate * keep_lead_ms / 1000), 0)
+    last = min(idx[-1] + 1 + int(rate * keep_tail_ms / 1000), len(a))
+    out = a[first:last]
+    with wave.open(str(wav), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(out.tobytes())
+    lead = next((i for i, v in enumerate(out) if abs(v) > th), 0)
+    return {"lead_silence": round(lead / rate, 3), "trimmed": True, "seconds": round(len(out) / rate, 3)}
+
+
 # ===================================================================== 1) 장면 소스
 def _cover_fit(src: Path, dst: Path) -> Path:
     """정지컷(이미 세로)은 9:16 꽉 채움, 고품질 리사이즈."""
@@ -275,6 +343,10 @@ def make_voice(order: dict, work: Path, reuse: bool = False) -> dict:
     spoken = vp.join_cuts([x["spoken"] for x in plan["cuts"]])
     tts_text = override or vp.join_cuts([x["gate"] for x in plan["cuts"]])
     same = old.get("spoken_text") == spoken if "spoken_text" in old else old.get("tts_text") == tts_text
+    hp = hook_params(order)                         # 작업 지시서 #266: 훅 임팩트(B4) 기본
+    split = split_hook(spoken, order.get("hook_text")) if hp["voice_hook_impact"] else None
+    if same and bool((old.get("hook_impact") or {}).get("applied")) != bool(split):
+        same = False
 
     def keep(extra: dict) -> None:
         info.update(old)
@@ -287,35 +359,64 @@ def make_voice(order: dict, work: Path, reuse: bool = False) -> dict:
     elif reuse and raw.exists() and old and not fixes and same:
         info.update(old)
         info["reused"] = True
-    elif reuse and raw.exists() and old and not fixes and vc.assemble_from_lock(raw, plan, order, work):
+    elif (reuse and raw.exists() and old and not fixes and not split
+          and vc.assemble_from_lock(raw, plan, order, work)):
         log("잠긴 컷은 그대로 두고 바뀐 컷만 다시 합성")
         keep({"tts_text": tts_text, "spoken_text": spoken, "reused": "partial"})
     else:
         if spoken != order["narration"]:
             log(f"TTS 읽기 변환: {order['narration']} → {spoken}")
-        log("Qwen3-TTS(소희) 내레이션 합성")
-        r = _speak_order(spoken, raw, order)
+        if reuse and split and raw.exists() and old:
+            log("훅 임팩트 모드: 컷 잠금 재조립 생략")
+        r, done = {}, False
+        if split:
+            log("Qwen3-TTS 훅 분리 합성 (훅 전용 지시 + 본문)")
+            hook_wav, body_wav = work / "voice_hook.wav", work / "voice_body.wav"
+            rh_ = _speak_order(split[0], hook_wav, {**order, "tts_instruct": order.get("voice_hook_instruct") or HOOK_INSTRUCT})
+            rb_ = _speak_order(split[1], body_wav, order) if rh_.get("ok") else {}
+            if rh_.get("ok") and rb_.get("ok"):
+                _concat_gap(hook_wav, body_wav, raw, hp["voice_hook_gap_ms"])
+                r, done = rb_, True
+            else:
+                log("훅 분리 합성 실패 → 전체 합성")
+                split = None
+        if not done:
+            log("Qwen3-TTS(소희) 내레이션 합성")
+            r = _speak_order(spoken, raw, order)
         res = r.get("result") or {}
         if not r.get("ok"):
             raise RuntimeError(f"TTS 실패: {res.get('error') or r.get('error')}")
         info.update({"tts_text": tts_text, "spoken_text": spoken, "engine": r.get("model"),
                      "speaker": res.get("speaker"),
                      "fallback": r.get("fallback_from") or (r.get("model") != "qwen3_tts" or None)})
+        info["hook_impact"] = ({"applied": True, "hook": split[0]} if split else {"applied": False})
         meta.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
     if order.get("voice_precheck") is not False:      # 작업 지시서 #184: 불합격이면 렌더로 넘어가지 않는다
         info["precheck"] = _precheck(raw, plan, order, work)
+        if (info.get("hook_impact") or {}).get("applied") and 1 in (info["precheck"].get("failed") or []):
+            log("훅 문장 재합성: 훅 지시 대신 본문 지시로 읽힘")
         meta.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
     # 말 앞뒤 무음 정리 + 쇼츠 템포(atempo) — 소희 기본 속도가 느리면 tempo 로 당긴다
     tempo = float(order.get("voice_tempo") or 1.0)
     trimmed = work / "voice_trim.wav"
-    af = ("silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05,"
-          "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.08,areverse")
-    if abs(tempo - 1.0) > 1e-3:
-        af += f",atempo={tempo:.3f}"
-    _run(["-i", str(raw), "-af", af, "-ar", "48000", "-ac", "1", str(trimmed)])
+    hi = info.get("hook_impact") or {}
+    if hi.get("applied"):          # 분리 합성본: atempo 만 → 샘플 단위 트림(앞무음 0.00초)
+        af = f"atempo={tempo:.3f}" if abs(tempo - 1.0) > 1e-3 else "anull"
+        _run(["-i", str(raw), "-af", af, "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", str(trimmed)])
+        tr = _trim_pcm(trimmed, keep_lead_ms=0.0)
+        info["hook_impact"] = {**hi, "boost_db": hp["voice_hook_boost_db"], "boost_sec": hp["voice_hook_boost_sec"],
+                               "gap_ms": hp["voice_hook_gap_ms"], "open_pop": hp["voice_open_pop"],
+                               "pop_gain_db": hp["voice_pop_gain_db"], "lead_silence": tr["lead_silence"]}
+    else:
+        af = ("silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05,"
+              "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.08,areverse")
+        if abs(tempo - 1.0) > 1e-3:
+            af += f",atempo={tempo:.3f}"
+        _run(["-i", str(raw), "-af", af, "-ar", "48000", "-ac", "1", str(trimmed)])
     m = master_announcer_voice(trimmed, out)
     info.update({"mastering": m["filter"], "tempo": tempo, "loudness": measure_loudness(out),
                  "seconds": round(_probe_dur(out), 3), "path": str(out)})
+    meta.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
     return info
 
 
@@ -492,20 +593,43 @@ def sfx_events(shots: list[dict], kind: str, every: int, total: float, min_gap: 
     return out
 
 
-def mux(video: Path, voice: Path, sfx: Path, times: list[float], gain_db: float, ass: Path, out: Path,
-        total: float, overlays: list[dict] | None = None) -> None:
-    inputs = ["-i", str(video), "-i", str(voice)]
+def audio_chain(n_sfx: int, gain_db: float, times: list[float], total: float, *, pop_idx: int | None = None,
+                pop_gain_db: float = -6.0, hook_boost: dict | None = None, lufs: float = -14.0,
+                tp: float = -1.5) -> list[str]:
+    """mux 의 오디오 필터 조각(문자열). 리프트는 loudnorm **뒤**에 올려야 살아남는다(#265 실측)."""
     parts, labels = [], []
     for k, t in enumerate(times):
-        inputs += ["-i", str(sfx)]
         ms = int(round(t * 1000))
         parts.append(f"[{k + 2}:a]aformat=sample_rates=48000:channel_layouts=stereo,volume={gain_db}dB,"
                      f"adelay={ms}|{ms}[s{k}]")
         labels.append(f"[s{k}]")
+    if pop_idx is not None:                      # 0ms 오프닝 팝 (adelay 없음)
+        parts.append(f"[{pop_idx}:a]aformat=sample_rates=48000:channel_layouts=stereo,volume={pop_gain_db}dB[p]")
+        labels.append("[p]")
     parts.append("[1:a]aformat=sample_rates=48000:channel_layouts=stereo,apad[v]")
-    n = len(labels) + 1
-    parts.append(f"[v]{''.join(labels)}amix=inputs={n}:duration=first:normalize=0,"
-                 f"atrim=0:{total:.3f},loudnorm=I=-14:TP=-1.5:LRA=7[a]")
+    tail = ""
+    if hook_boost:
+        lufs, tp = min(lufs, -14.5), min(tp, -2.0)
+        tail = (f",volume=enable='lt(t,{hook_boost['sec']})':volume={hook_boost['db']}dB,"
+                "alimiter=level_in=1:level=false:limit=0.891:attack=5:release=50")
+    parts.append(f"[v]{''.join(labels)}amix=inputs={len(labels) + 1}:duration=first:normalize=0,"
+                 f"atrim=0:{total:.3f},loudnorm=I={lufs}:TP={tp}:LRA=7{tail}[a]")
+    return parts
+
+
+def mux(video: Path, voice: Path, sfx: Path, times: list[float], gain_db: float, ass: Path, out: Path,
+        total: float, overlays: list[dict] | None = None, *, hook_boost: dict | None = None,
+        open_pop: Path | None = None, pop_gain_db: float = -6.0, lufs: float = -14.0, tp: float = -1.5) -> None:
+    inputs = ["-i", str(video), "-i", str(voice)]
+    for _ in times:
+        inputs += ["-i", str(sfx)]
+    pop_idx = None
+    if open_pop:
+        pop_idx = 2 + len(times)
+        inputs += ["-i", str(open_pop)]
+    parts = audio_chain(len(times), gain_db, times, total, pop_idx=pop_idx, pop_gain_db=pop_gain_db,
+                        hook_boost=hook_boost, lufs=lufs, tp=tp)
+    labels = [None] * (len(times) + (1 if open_pop else 0))
     prev = "[0:v]"
     for k, o in enumerate(overlays or []):          # 상단 둥근 배지 (구간별 enable)
         idx = len(labels) + 2 + k
@@ -784,10 +908,18 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
     gain = float(order.get("sfx_gain_db", -13.0))
     final = out_dir / (video_name or f"{name}.mp4")
     out_dir.mkdir(parents=True, exist_ok=True)
+    hi = voice.get("hook_impact") or {}
+    hx: dict = {}
+    if hi.get("applied"):                              # #266: 분리 합성이 실제로 됐을 때만 리프트·팝
+        hx["hook_boost"] = {"db": hi["boost_db"], "sec": hi["boost_sec"]}
+        if hi.get("open_pop") and POP_SFX.is_file():
+            hx.update(open_pop=POP_SFX, pop_gain_db=hi["pop_gain_db"])
+        elif hi.get("open_pop"):
+            log("오프닝 팝 파일 없음 — 팝만 건너뜀")
     if sfx_path:
-        mux(video, narr, sfx_path, times, gain, ass, final, total, overlays)
+        mux(video, narr, sfx_path, times, gain, ass, final, total, overlays, **hx)
     else:
-        mux(video, narr, narr, [], gain, ass, final, total, overlays)
+        mux(video, narr, narr, [], gain, ass, final, total, overlays, **hx)
     srt = write_srt(words, final.with_suffix(".srt"))
     from studio.pipeline import script_sidecar as _sc        # #123: 이 mp4 가 실제로 읽은 대본을 옆에 남긴다
     _sc.write(final, voice.get("tts_text") or order["narration"], kind="focus_short", name=name,
@@ -799,7 +931,7 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
             keep = {str(c["cut"]): {**c, "status": "pass"}
                     for c in vpc.check_cut_lock(shots, work / "seg")["cuts"] if c["cut"] not in failed}
             v = render_segments(shots, vis, work, lock=keep)
-            mux(v, narr, sfx_path or narr, times, gain, ass, final, total, overlays)
+            mux(v, narr, sfx_path or narr, times, gain, ass, final, total, overlays, **hx)
             return {"ok": True}
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "error": str(e)[:300]}
@@ -874,6 +1006,8 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
         "tts_text": voice.get("tts_text") or order["narration"],
         "youtube_uploaded": False,
         **({"images": order["images"]} if order.get("images") else {}),
+        "voice": {"hook_impact": {k: hi.get(k) for k in ("applied", "hook", "boost_db", "boost_sec", "gap_ms",
+                                                         "open_pop", "pop_gain_db")}},
         "audio": {"tts": {k: voice.get(k) for k in ("engine", "speaker", "fallback", "tempo", "seconds")},
                   "mastering": voice["mastering"], "narration_loudness": voice["loudness"],
                   "final_loudness": measure_loudness(final),

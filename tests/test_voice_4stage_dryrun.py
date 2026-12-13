@@ -48,7 +48,7 @@ def test_make_voice_blocks_render_on_failure(tmp_path, monkeypatch):
     monkeypatch.setattr(vc, "_default_transcribe", lambda raw, prompt=None: words(*BAD))
     monkeypatch.setattr(vp, "default_llm", lambda p: None)
     with pytest.raises(RuntimeError, match="발음 선검증 실패"):
-        fs.make_voice({"narration": SCRIPT}, tmp_path)
+        fs.make_voice({"narration": SCRIPT, "voice_hook_impact": False}, tmp_path)
     assert len(said) == 3 and not (tmp_path / "narration.wav").exists()
     assert json.loads((tmp_path / "voice_precheck_report.json").read_text(encoding="utf-8"))["failed"] == [2]
 
@@ -66,7 +66,7 @@ def test_make_voice_passes_then_locks_on_reuse(tmp_path, monkeypatch):
     from ai_gateway import audio_mastering as am
     monkeypatch.setattr(am, "master_announcer_voice", lambda a, b: (shutil.copy(a, b), {"filter": "mock"})[1])
     monkeypatch.setattr(am, "measure_loudness", lambda p: {})
-    order = {"narration": SCRIPT}
+    order = {"narration": SCRIPT, "voice_hook_impact": False}
     first = fs.make_voice(order, tmp_path)
     again = fs.make_voice(order, tmp_path, reuse=True)
     assert first["precheck"]["status"] == "pass" and again["precheck"]["cached"] is True

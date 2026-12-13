@@ -375,3 +375,8 @@
 - 2026-12-13 #261 참고 영상 4rCM3Y5YeXI(7:14, 강의): 43컷·평균 10.1초, 얼굴 6.9%라 눈·입·고개 n/a. 화면 속 방법(YouTube to NotebookLM 확장+5단계 벤치마킹 프롬프트) 정리, 도구 무수정. 리포트 docs/reviews/ref_motion_261_report.md
 - 2026-12-13 #262 더 머니랩 17편 전수 정리: A 7편 방법 카드, 완성 예시 컷 실측(표본 2편), 리포트 docs/reviews/channel_262_analysis.md
 - #262 가져오지 말 것: KARU·카카오 오픈채팅·AutoFlow 확장. 따라 해 보지 않음.
+
+## #266 리빙픽 훅 임팩트 기본 + 경제 아나운서 후보 4종
+- 요약: 리빙픽(focus_short)이 주문서 수정 없이 B4 방식(훅 분리 합성·앞무음 0.00초·loudnorm 뒤 첫 1.1초 +3.5dB·0ms 팝 -6dB)으로 나간다. 경제 여자 앵커 후보 4종 생성(rendered/voice_anchor_266).
+- 근거 커밋: 이 지시서 커밋(feat(focus_short): #266), 도구 4246e92
+- 유효 형식: 주문서 `voice_hook_impact`(기본 true)·`voice_hook_instruct`·`voice_hook_boost_db/sec`·`voice_hook_gap_ms`·`voice_open_pop`·`voice_pop_gain_db`. 끄기 `voice_hook_impact:false`.

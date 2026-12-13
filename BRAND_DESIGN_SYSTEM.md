@@ -114,6 +114,7 @@
   (FLUX.2 klein 4B · 50mm·f/8 · **사람·손 절대 없음** — 손 단어가 있으면 1차 필터가 막고 생성도 안 함). stills 가 없으면 `product_en` 으로 기본 4장.
   `shot_plan: [{"match": "문장 일부", "visuals": ["id", ...]}]` 로 문장마다 보여 줄 장면(전체 → 칼날 → 자석 뒷면 → 냉장고 부착 …)을 정한다.
 - 음성: Qwen3-TTS **소희**(`speak`) → 앞뒤 무음 정리 + `voice_tempo`(기본 1.0) → 아나운서 방송 EQ 마스터링(-14 LUFS). 최종 믹스도 -14 LUFS.
+  **훅 임팩트(#266, B4)**: 첫 문장(훅) 분리 합성 + 훅 전용 지시 + 앞무음 0.00초 + 마스터 뒤 첫 1.1초 +3.5dB + 0ms 팝 -6dB (`voice_hook_impact`, 기본 ON, 끄기 `false`).
 - 자막: `ai_gateway/kinetic_subs.py`(faster-whisper 단어 시간) 큼직한 중앙 강조 자막 96px·한 줄 10자·MarginV 640(y≈1100~1280),
   말하는 어절만 옐로 팝업. 훅 문구(`hook_text`)는 §3 대로 위쪽 노란 글자 1.8초.
 - 결과: `{이름}.mp4`(1080×1920·30fps)·`{이름}_cover.png`·`{이름}_report.json`(이미지 출처 실사/정지컷·평균 컷·총 길이·LUFS·1차 필터).
@@ -136,7 +137,7 @@
 
 | 언제 | 소리 | 볼륨 |
 |---|---|---|
-| 훅 진입(0초) | `pop` | -14 dB |
+| 훅 진입(0초) | `pop` | -14 dB (**리빙픽 `focus_short` 만 -6 dB·0 ms** — B4 승인값, #266) |
 | 큰 장면 전환(beat 변경) | `whoosh` — **최대 2회, 서로 3초 이상** | -13 dB |
 | 가격·숫자 배지 등장 | `ding` — 배지 수만큼(최대 2) | -13 dB |
 | CTA 배지 등장 | `pop` | -14 dB |
@@ -146,7 +147,7 @@
 | 실사용 효과음 `sfx_profile` (Phase 37) | `spray`(칙)·`wipe`(쓱)·`boil`(보글)·`chop`(탁) — 훅 `pop` 과 비포애프터 `snap` 을 이 소리로 바꾸고, 비포애프터 컷이 없으면 시연 씬(beat `solution`/`demo`, 없으면 2번째 씬) 시작에 1회 | -13 dB |
 
 - **매 컷마다 넣지 않는다.** 영상당 최대 6회, 효과음끼리 최소 1.2초 간격.
-- 볼륨은 항상 **-14 ~ -12 dB** 로 고정(clamp). 내레이션(A1)을 가리지 않도록 `earshot`(VAD, 음성 구간 감지)으로
+- 볼륨은 항상 **-14 ~ -12 dB** 로 고정(clamp). (이 `-14 ~ -12 dB` 고정·"-12 dB보다 큰 효과음 금지"는 **컷마다 넣는 효과음** 규칙이고, 리빙픽 0초 훅 팝 1회만 예외다.) 내레이션(A1)을 가리지 않도록 `earshot`(VAD, 음성 구간 감지)으로
   말소리를 찾아 whoosh/pop 을 ±0.3초 안에서 **말소리가 가장 적은 곳**으로 자동 이동.
 - 소리 파일 우선순위: `assets/sfx/plink/<kind>.wav`(Phase 240 plinkfx CC0 실음원) → `assets/sfx/<kind>.wav`(직접 넣은 무료 효과음) → numpy 합성음(0원). 되돌리려면 plink 파일만 지운다.
   Phase 240부터 `pop`(0.067초·피크 -5.5 dBFS)·`whoosh`(0.436초·-3.0)·`ding`(0.431초·-2.0)·`snap`(0.071초·-3.0)은 plinkfx v0.3.0(소리 CC0 1.0·엔진 MIT, github.com/maximilianfeix/plinkfx)에서 뽑아 48 kHz stereo 로 맞췄다 — 출처·재현 명령은 `assets/sfx/plink/README.md`.
