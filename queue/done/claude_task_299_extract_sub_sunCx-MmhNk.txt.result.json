@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 42,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261213-223940_claude_task_299_extract_sub_sunCx-MmhNk_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "status.json",
+    "sub_sunCx-MmhNk.txt",
+    "sub_sunCx-MmhNk_analysis.md"
+  ],
+  "finished_at": "2026-12-13 22:40:23"
+}
