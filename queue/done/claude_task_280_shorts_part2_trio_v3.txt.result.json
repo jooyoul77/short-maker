@@ -1,0 +1,28 @@
+{
+  "rc": 0,
+  "seconds": 855,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261213-211839_claude_task_280_shorts_part2_trio_v3_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "issue_20261213_shutdown_part2_v3.srt",
+    "issue_20261213_shutdown_part2_v3_final.mp4",
+    "issue_20261213_shutdown_part2_v3_final.script.txt",
+    "issue_20261213_shutdown_part2_v3_final_script.json",
+    "issue_20261213_shutdown_part2_v3_meta.txt",
+    "issue_20261213_shutdown_part2_v3_order.json",
+    "issue_20261213_shutdown_part2_v3_upload_report.json",
+    "issue_20261213_shutdown_part2_v3_upload_verify.json",
+    "issue_20261213_youth_savings_part2_v3.srt",
+    "issue_20261213_youth_savings_part2_v3_final.mp4",
+    "issue_20261213_youth_savings_part2_v3_final.script.txt",
+    "issue_20261213_youth_savings_part2_v3_final_script.json",
+    "issue_20261213_youth_savings_part2_v3_meta.txt",
+    "issue_20261213_youth_savings_part2_v3_order.json",
+    "issue_20261213_youth_savings_part2_v3_upload_report.json",
+    "issue_20261213_youth_savings_part2_v3_upload_verify.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-13 21:32:55"
+}
