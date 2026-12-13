@@ -2557,12 +2557,18 @@
     "qk_271b25b38f883418": {
       "name": "claude_task_270_blog_llama_muse_rules.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-13 14:48:36",
+        "expires_at": "2026-12-13 14:58:36",
+        "renewed_at": "2026-12-13 14:48:36"
+      },
       "created_at": "2026-12-13 14:35:08",
-      "updated_at": "2026-12-13 14:35:08",
+      "updated_at": "2026-12-13 14:48:36",
       "pending_since": "2026-12-13 14:35:08",
       "next_retry_at": null,
       "last_error": null,
