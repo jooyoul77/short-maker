@@ -2584,12 +2584,18 @@
     "qk_210d5d734a3a5c36": {
       "name": "claude_task_269a_blog_core_naver.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-13 15:00:05",
+        "expires_at": "2026-12-13 15:10:05",
+        "renewed_at": "2026-12-13 15:00:05"
+      },
       "created_at": "2026-12-13 15:00:02",
-      "updated_at": "2026-12-13 15:00:02",
+      "updated_at": "2026-12-13 15:00:05",
       "pending_since": "2026-12-13 15:00:02",
       "next_retry_at": null,
       "last_error": null,
