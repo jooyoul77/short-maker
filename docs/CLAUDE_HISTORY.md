@@ -361,3 +361,7 @@
 - 2026-12-13 #257 A안 눈썹 아래 상한(brow_floor)·눈꼬리 감쇠(upper_geom257 taper14/floor0.35) 새 함수 추가, stage5 설정·variants_polish·stage5_gates, 12초 1편
 - 눈썹 밴드 mp4 max 5·평균 0.084(256A 34·2.0), 눈꼬리 2차 차분·코너 밖 px 일부 미달 → 추가 수정 필요 판정
 - 리포트 docs/reviews/anchor_studio_stage5_257_report.md
+
+- 2026-12-13 #258 GIF 자연 깜빡임 베이스(driving_258) + MuseTalk 입 싱크만, 코드 눈꺼풀 0 — variants_gifblink·stage6_gates 신규
+- #258 결과: 규격·깜빡임 보존·워터마크 통과, 눈 SSIM 0.947/0.959·RMS 상관 0.226 미달, 판정 주열님
+- #258 보고서 docs/reviews/anchor_studio_stage6_258_report.md
