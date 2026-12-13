@@ -1,0 +1,49 @@
+[259b] #259 재개 — 정지 확인 기준을 인코딩 노이즈까지 반영해 렌더·게이트·커밋까지 끝낸다
+작성: 금떵이 2026-12-13 · 리포 jooyoul77/short-maker · 기준 main `8cd28b6`
+1차 결과(2026-12-13 09:36, 118s): 정지 확인에서 중단. 드라이빙 디코드 프레임 max|diff| 5 / 10 / 10 (기준 0). 코드·테스트는 작성됨, 커밋·영상·증거 없음.
+원인 판단: **1차 지시서의 정지 확인 기준(디코드 픽셀 차이 == 0)이 내 실수다.** `MM.build_driving` 은 h264 crf16 으로 인코딩하므로, 인코딩 전 픽셀이 완전히 같아도 디코드 후 프레임은 비트 단위로 같을 수 없다. #248·#253·#256·#258 모두 같은 h264 crf16 드라이빙으로 MuseTalk 을 정상 통과시켰고(#248 입 싱크는 육안 합격), 이번에도 같은 경로를 쓴다. **무손실(ffv1) 전환은 시도하지 않는다** — MuseTalk 리더(decord/ffmpeg) 호환 위험이 있고, 최종 산출물은 어차피 crf18 로 다시 인코딩된다.
+바뀌는 것: 정지 확인을 **두 층**으로 나눈다. ⑴ 코드 수준 **276프레임 전수 정확한 0**(깜빡임·시선·고개·홍채) ⑵ 디코드 수준은 인코딩 노이즈 범위 안인지(원수치 기록). 게이트를 느슨하게 하는 것이 아니라, 원래 의도(움직임 0)를 코드 수준에서 더 촘촘히 확인하고 디코드 차이는 노이즈로 분리해 수치로 남기는 것이다. 이 판단과 근거를 리포트 첫머리에 적는다.
+
+■ 0. 이번 작업 범위 — 1차가 남긴 것을 재사용하고 끝까지 간다 (새로 만들지 않는다)
+ - 먼저 `git status --short` 로 아래 4개가 작업 트리에 있는지 확인한다(1차가 커밋 없이 남긴 것):
+   `studio/anchor_tuner/configs/anchor_tuning_stage7_v1.json` · `studio/anchor_tuner/variants_desklipsync.py` · `studio/anchor_tuner/stage7_gates.py` · `tests/test_anchor_tuner_desklipsync.py`
+ - **있으면 그대로 쓰고 §2 최소 수정만** 한다(다시 쓰지 않는다). 없으면 1차 지시서 `queue/done/claude_task_259_desk_lipsync_only_12s.txt` 의 §2·§3·§5 사양대로 다시 만든다.
+ - 산출물·이름·경로·Drive 폴더·컷·증거 이미지·커밋 메시지·보고 형식은 **1차 지시서 §0·§5·§6·§7·§8·§9 그대로**다. 요약: `rendered/anchor_studio_259/anchor_studio_259_12s.mp4`(1080×1920·25fps·12.00초·h264 crf18 faststart·aac192k) · `verify_259_mouth_sheet.png`(2행×6열, 1행 FACE 1:1·2행 MOUTH 1:1, 말하는 중 3 + 쉼 3) · `anchor_studio_259_eye_strip.png`(f0·50·100·150·200·250) · `verify_259_vs_png.png` · `verify_259_full_frames.png` · `gates_stage7.json` · `config_259.json` · Drive `G:\내 드라이브\shorts-queue\rendered\anchor_studio_259\` · `docs/reviews/anchor_studio_stage7_259_report.md`.
+ - 입력 잠금·무수정 목록·하지 말 것(눈깜빡임/시선/홍채/고개 0, TTS 재합성 금지, 기존 코드·설정 무수정, `git add -A` 금지, ComfyUI·Ollama 금지)도 1차 지시서 그대로다.
+
+■ 1. 코드 수정 — `variants_desklipsync.py` 의 **정지 확인 블록만** 바꾼다
+ A. 코드 수준 전수 검사 (**정확한 0**, 이게 진짜 판정이다):
+   - `info["blink_starts"] == []` 이고 `max(info["blink_a"]) == 0.0`
+   - `MM.build_driving` 이 끝난 **같은 cfg**(그 안에서 `timeline.auto` 가 다시 채워졌을 수 있다)로 `ev = M.shift_events(cfg["timeline"]["auto"], cfg["timeline"]["manual_offsets"])` 를 만들고, **t = 0, 1/25, …, 275/25 전 276개**에 대해 `s = MM.motion_state(cfg, ev, t)` 를 호출해 `abs(s["dx"]) + abs(s["dy"]) + abs(s["rot"]) + abs(s["iris"])` 의 **최대값이 정확히 0.0** 인지 확인. 값을 `motion_state_max` 로 result.json 에 저장.
+   - 위 둘 중 하나라도 어긋나면 **진짜 움직임이 들어간 것**이므로 MuseTalk 을 돌리지 말고 멈춰 보고한다.
+ B. 디코드 수준(인코딩 노이즈) — 값을 재서 저장하고, 아래 범위 안이면 진행한다:
+   - 대조 프레임 driving f0·f100·f150·f275
+   - 평균 |diff|: f0↔f100 **≤ 0.15** · f0↔f275 **≤ 1.5**
+   - 최대 |diff|: f0↔f100 **≤ 12** · f0↔f275 **≤ 20**
+   - 눈 밴드 `EYE_DARK=(560,660,250,830)` `dark_ratio` 를 f0·50·100·150·200·250 에서 재서 **max−min ≤ 0.005**
+   - 위 원수치 전부를 `static_check` dict 로 `work/anchor_studio_259/result.json` 에 저장하고 리포트 표에도 적는다.
+   - 범위를 벗어나면 **MuseTalk 을 돌리지 말고 멈춰 보고**(원인 후보: 드라이빙이 실제로 움직임 / 인코더 설정 변경 / 프레임 수 틀림).
+ C. `stage7_gates.py` 수치 조정 — **바꾼 곳마다 이유와 1차 값을 표에 남긴다. 다른 게이트는 1차 그대로**:
+   - ② 깜빡임 판정: `max−min ≤ 0.012` (1차 0.010 → 인코딩 노이즈 여유) 그리고 `count_runs(thr=0.10) == 0` 유지. min 값·f별 값은 그대로 기록.
+   - ③⑵ 정지성 범위: **0~275 프레임으로 한정**(f294~299 는 조립 페이드아웃 구간이므로 판정 제외, 값만 별도 표기). 임계 **≤ 2.0** (1차 1.5 → 인코딩 노이즈 반영). 초과하면 그 구간이 눈·얼굴 **구조 변화**인지 육안으로 확인해 적는다.
+   - ③⑴(시간축 mad ≤ 0.8 · SSIM ≥ 0.99)은 **기준 그대로**. 인코딩 노이즈로 넘으면 **미달로 적고** 원수치·프레임을 남긴다(더 풀지 않는다).
+   - ③⑶ 드라이빙 대비 눈 밴드 SSIM 은 1차처럼 **기록만**(#258 실측 0.9468 이 MuseTalk 재합성 하한). mad ≤ 4.0 · dark 차 ≤ 0.02 판정은 그대로.
+   - ④·⑤·⑥·⑦·⑧·⑨ 는 1차 지시서 §6 그대로(④⑶ 쉼 구간 입 닫힘 포함).
+
+■ 2. 실행 순서 (한 번에 묶어서)
+ ① `python -m studio.anchor_tuner.variants_desklipsync` ② `python -m studio.anchor_tuner.stage7_gates` ③ `ffprobe` 규격 확인 ④ pytest 1회: `tests/test_anchor_tuner_desklipsync.py tests/test_anchor_tuner_blink_variants.py -q` ⑤ Drive 복사 + `ls -l` ⑥ 커밋·push.
+ - 커밋 파일 지정: `studio/anchor_tuner/configs/anchor_tuning_stage7_v1.json` · `studio/anchor_tuner/variants_desklipsync.py` · `studio/anchor_tuner/stage7_gates.py` · `tests/test_anchor_tuner_desklipsync.py` · `docs/reviews/anchor_studio_stage7_259_report.md` · `docs/CLAUDE_HISTORY.md` 3줄 append(읽지 않음).
+ - 메시지: `feat(anchor): #259 데스크 구도 정지 + MuseTalk 입 싱크만 — 깜빡임·시선·고개 0, 12초 1편` → push → SHA 보고.
+ - MuseTalk 세 번(0 → -2 → +2) 다 실패하면 1차 지시서 §3-C 대로 `_nolipsync.mp4` + `error_tail` + exit 1.
+
+■ 3. 보고 — 1차 지시서 §9 형식 그대로 + 첫머리에 아래 3줄
+ - "1차 중단 원인: 디코드 인코딩 노이즈를 픽셀 0 기준으로 잰 내 기준 오류" + 이번 정지 확인 2층(코드 전수 0 / 디코드 노이즈 범위) 설명
+ - `static_check` 원수치 표(평균·최대 diff 4쌍, 눈 dark_ratio 6프레임, motion_state_max)
+ - 게이트 수치 조정 내역(② 0.010→0.012, ③⑵ 1.5→2.0·범위 0~275)과 이유
+ 그 뒤에 1차 §9 항목(깜빡임 0 · 정지성 · 입 싱크·쉼 구간 · 육안 5항목 · 이음새·워터마크·동일인 · 중단 기준 5항목 · bbox 이력·시간·VRAM · 호출 수 · pytest 마지막 줄 · 추천과 이유 · 디스크 여유 · 버린 시도 · 못 한 것).
+ **확인 못 한 것을 통과로 쓰지 않는다. 눈으로 본 것과 잰 것을 구분한다. 판정은 주열님이 한다.**
+
+■ 4. 토큰·시간
+ - 계획 3줄 → 실행. **도구 호출 상한 12회**, 파일 수정은 heredoc 1회로. 긴 출력은 `work/anchor_studio_259/logs/*.log`.
+ - 같은 파일 2번 읽기 금지 · 저장소 전체 탐색 금지 · `docs/CLAUDE_HISTORY.md` 읽지 않음 · 1차 지시서는 필요한 절만 읽는다.
+ - 시간 상한 **40분**(수정 6 · 렌더 8 · 게이트 8 · 보고·커밋 12). 넘으면 그때까지 통과한 것만 내고 못 한 것을 적는다.
