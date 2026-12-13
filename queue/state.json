@@ -2202,29 +2202,34 @@
     "qk_b2d6f7963696efe4": {
       "name": "claude_task_258_gif_blink_musetalk.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:12528:2026-12-11T12:04:36",
-        "pid": 12528,
-        "acquired_at": "2026-12-13 09:15:14",
-        "expires_at": "2026-12-13 09:25:14",
-        "renewed_at": "2026-12-13 09:15:14"
-      },
+      "lease": null,
       "created_at": "2026-12-13 09:15:12",
-      "updated_at": "2026-12-13 09:15:14",
+      "updated_at": "2026-12-13 09:20:31",
       "pending_since": "2026-12-13 09:15:12",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 313,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261213-091517_claude_task_258_gif_blink_musetalk_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-13 09:20:31"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-13 09:07:03"
+    "last_success_at": "2026-12-13 09:20:31"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
