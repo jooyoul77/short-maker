@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 648,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261213-124940_claude_task_264_livingpick_gemini_automation_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-13 13:00:28"
+}
