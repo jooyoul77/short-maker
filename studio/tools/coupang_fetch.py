@@ -245,6 +245,41 @@ def _merge_price(data: dict, pb: dict) -> None:
         elif price and data["list_price"] and data["list_price"] > price:
             data["discount_percent"] = round((data["list_price"] - price) / data["list_price"] * 100)
 
+# ── #264 A: 재고·판매상태 판정 (순수 함수, 네트워크 없음) ──
+# 우선순위 blocked > ended > sold_out > on_sale > unknown. 근거 없이 on_sale 을 만들지 않는다.
+AVAILABILITY = ("on_sale", "sold_out", "ended", "blocked", "unknown")
+AVAIL_MARKERS = {  # #264 §2-1 (순서 = 우선순위, 실측 문구가 다르면 여기에 추가)
+    "blocked": ("사용권한이 없습니다", "접근 권한이 없습니다", "비정상적인 접근"),
+    "ended": ("판매가 종료", "판매종료", "삭제된 상품", "판매 중지"),
+    "sold_out": ("일시품절", "품절된 상품", "품절"),
+}
+ON_SALE_MARKERS = ("장바구니", "바로구매", "구매하기")
+
+def _avail_match(html: str):
+    for state in ("blocked", "ended", "sold_out"):
+        for mk in AVAIL_MARKERS[state]:
+            if mk in html: return state, mk
+    return None, None
+
+def parse_availability(html: str) -> str:
+    if not html or not html.strip(): return "unknown"
+    state, _ = _avail_match(html)
+    if state: return state
+    if any(m in html for m in ON_SALE_MARKERS): return "on_sale"
+    return "unknown"
+
+def availability_evidence(html: str, state: str | None = None) -> str | None:
+    if not html: return None
+    state = state or parse_availability(html)
+    if state in ("on_sale",): markers = ON_SALE_MARKERS
+    elif state in AVAIL_MARKERS: markers = AVAIL_MARKERS[state]
+    else: return None
+    for mk in markers:
+        i = html.find(mk)
+        if i >= 0:
+            return re.sub(r"\s+", " ", html[max(0, i - 40): i + len(mk) + 40]).strip()
+    return None
+
 def parse_product_html(html: str, url: str) -> dict:
     data = {"url": url, "name": None, "brand": None, "price": None, "list_price": None, "discount_percent": None,
             "currency": "KRW", "rating": None, "review_count": None, "seller": None, "options": [], "specs": {}, "image": None, "images": [], "price_source": None, "price_fixed": None, "price_conflict": None}
@@ -311,6 +346,8 @@ def parse_product_html(html: str, url: str) -> dict:
             opts.append(txt)
             if len(opts) >= 20: break
     data["options"] = opts
+    data["availability"] = parse_availability(html)
+    data["availability_evidence"] = availability_evidence(html, data["availability"])
     return data
 
 def collect_image_urls(html: str, *, limit: int = 30) -> list[str]:
@@ -483,6 +520,36 @@ def resolve_short_link(url: str, *, fetcher=None, timeout: int = 20) -> str:
             return resp.geturl()
     except Exception: return url
 
+def check_stock(url: str, *, fetcher=None, browser: bool = False, headless: bool = True,
+                blocked_wait: int = 900, sleep=time.sleep, timeout: int = 20) -> dict:
+    """#264 §2-3: 한 건 재고 판정. 차단이면 blocked_wait 후 1회만 재시도, 그래도 막히면 그 항목만 끝낸다."""
+    out = {"ok": False, "url": url, "resolved": None, "name": None, "price": None, "availability": "unknown",
+           "evidence": None, "blocked": False, "attempts": 0, "error": None}
+    try:
+        resolved = resolve_short_link(url, fetcher=fetcher, timeout=timeout)
+    except Exception:
+        resolved = url
+    out["resolved"] = resolved
+    for attempt in (1, 2):
+        out["attempts"] = attempt
+        try:
+            html = (fetch_html_browser(resolved, headless=headless) if browser
+                    else fetch_html(resolved, timeout=timeout, fetcher=fetcher))
+        except Exception as e:
+            out["error"] = str(e)[:200]; out["availability"] = "unknown"
+            return out
+        if not html:
+            out["error"] = "empty html"; return out
+        parsed = parse_product_html(html, resolved)
+        out.update({"name": parsed.get("name"), "price": parsed.get("price"),
+                    "availability": parsed["availability"], "evidence": parsed["availability_evidence"], "error": None})
+        if parsed["availability"] != "blocked": break
+        if attempt == 1: sleep(blocked_wait)
+    if out["availability"] == "blocked":
+        out["blocked"] = True; out["availability"] = "unknown"
+    out["ok"] = out["availability"] in ("on_sale", "sold_out", "ended")
+    return out
+
 def _structure(parsed: dict, callers, llm: bool, err) -> dict:
     empty = {"ok": False, "data": None, "provider": None, "attempts": [], "error": err or "no html"}
     if not llm: return {**empty, "provider": "skipped"}
@@ -566,6 +633,31 @@ def _say(msg: str) -> None:
     enc = sys.stdout.encoding or "utf-8"
     sys.stdout.write(msg.encode(enc, errors="replace").decode(enc) + "\n")
 
+_STOCK_RC = {"on_sale": 0, "sold_out": 0, "ended": 0}
+
+def _main_check_stock(args) -> int:
+    """#264 §2-4: 한 줄 JSON. 0 판정 / 4 차단 / 5 판정불가 / 1 실패 / 2 사용법."""
+    if args.html:
+        if not Path(args.html).is_file():
+            _say(f"HTML file not found: {args.html}"); return 2
+        h = _read_html(args.html)
+        p = parse_product_html(h, args.url or "")
+        res = {"ok": p["availability"] in _STOCK_RC, "url": args.url, "resolved": args.url, "name": p["name"], "price": p["price"],
+               "availability": p["availability"], "evidence": p["availability_evidence"],
+               "blocked": p["availability"] == "blocked", "attempts": 1}
+    else:
+        if not args.url or not is_coupang_url(args.url):
+            _say("usage: coupang_fetch --check-stock URL | --html FILE"); return 2
+        if args.delay > 0:
+            import random
+            time.sleep(max(0.0, args.delay + random.uniform(-args.jitter, args.jitter)))
+        res = check_stock(args.url, browser=args.browser or args.headful, headless=not args.headful, blocked_wait=args.blocked_wait)
+    keys = ("ok", "url", "resolved", "name", "price", "availability", "evidence", "blocked", "attempts")
+    _say(json.dumps({k: res.get(k) for k in keys}, ensure_ascii=False))
+    if res.get("blocked"): return 4
+    if res["availability"] in _STOCK_RC: return 0
+    return 1 if res.get("error") else 5
+
 def main(argv: list | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("url", nargs="?")
@@ -581,8 +673,13 @@ def main(argv: list | None = None) -> int:
     parser.add_argument("--profile", "--user-data-dir", dest="profile", default=None)
     parser.add_argument("--name", default=None)
     parser.add_argument("--publish", action="store_true")
+    parser.add_argument("--check-stock", action="store_true")
+    parser.add_argument("--delay", type=float, default=60.0)
+    parser.add_argument("--jitter", type=float, default=30.0)
+    parser.add_argument("--blocked-wait", type=int, default=900)
     args = parser.parse_args(argv)
     args.url = args.url_opt or args.url
+    if args.check_stock: return _main_check_stock(args)
     html_url = args.url
     if args.html:
         if not Path(args.html).is_file():
