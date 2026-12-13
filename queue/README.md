@@ -19,6 +19,9 @@
 
 폴더와 `state.json` 이 어긋나면 폴더가 맞다. `dead_letter/`·`done/` 파일을 `orders/` 로 옮기면 수동 재시도다.
 
+`dead_letter/archived/` 는 해결돼서 정리한 옛 항목을 모아 두는 곳이다(집계·재실행 대상 아님, 하위 폴더라 워커·관제탑이 읽지 않는다).
+`state.json` 의 `dead_letter` 집계는 폴더 기준 R-05 만 쓰므로, 파일을 옮겨도 `state.json` 은 손대지 않는다.
+
 ## state.json
 `{"schema":"queue_state_v1","cutover_at":…,"items":{키:{name,kind,state,attempts,lease_recoveries,lease{owner,pid,acquired_at,expires_at,renewed_at},created_at,updated_at,pending_since,next_retry_at,last_error,result,source,archived_at}},"counters":{consecutive_failures,last_success_at},"archive":[이름]}`
 전이마다 `queue/` 만 `[queue] …` 로 커밋·push 한다(force 없음, 실패하면 로컬 커밋만 남기고 계속).
