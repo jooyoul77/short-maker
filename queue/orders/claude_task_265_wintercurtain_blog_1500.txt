@@ -1,0 +1,31 @@
+작업 지시서 #265 — 2026-12-13(일) 15:00 네이버 블로그 1편 발행 · 해외 떡상템 트랙 정보·비교 글(창가 냉기 3방식)
+
+[배경]
+- 원격 클라우드 브라우저는 네이버가 로그인을 차단("이 환경에서는 로그인할 수 없어요")한다. 집 PC의 기존 네이버 세션(naver_blog_poster.py)으로 발행한다.
+- 원고·이미지 제작과 드라이브 업로드가 끝났다. 새로 만들지 말고 아래 파일을 그대로 쓴다.
+- 이 글은 **쿠팡 파트너스 링크 0건 · 대가성 문구 0건**이 이번 지시의 핵심 규칙이다(오늘 19:30이 수익형 1편). 링크 카드나 대가성 문구를 추가하지 않는다.
+- 원고는 이미 naver_blog_poster.py 머리말(title/category/category_no/tags/images/mode) 형식이고, 이미지 6장이 원고와 **같은 폴더**에 있으므로 상대경로가 그대로 동작한다.
+
+[원고]
+- 원고: `G:\내 드라이브\shorts-queue\blog_drafts\blog_20261213_1500\blog_20261213_1500_draft.md` (Drive id `1jlqktUwCPx62VtIy4lMW61wYAPjG3bpl`)
+- 이미지 6장 같은 폴더 (Drive 폴더 id `1oxgNkYiQ6jqDG0SpUb6K3XB6xU6PmxfF`)
+  (`cover.jpg` 대표 1200×675, `table_compare.png` 4방식 비교표 1080×762, `body_products.jpg` 실제 제품 3컷 콜라주, `body_bubble.jpg` 에어캡 단독 컷, `curtain_gif.gif` 780×439·18프레임·3.06초, `body_scene.jpg` 커튼 레일에 비닐 거는 장면)
+- 제목: 방한커튼 vs 뽁뽁이 차이 | 창가 냉기 잡는 3방식, 다이소 단냉 커튼 904원부터
+- 카테고리: ◆ 살림·주방·해외꿀템 (categoryNo: 11) / 전체공개·댓글허용·검색허용
+- 태그 5개: 방한커튼, 뽁뽁이, 창문단열, 다이소단냉커튼, 방풍비닐
+- 실행: `python naver_blog_poster.py --post "G:\내 드라이브\shorts-queue\blog_drafts\blog_20261213_1500\blog_20261213_1500_draft.md" --publish`
+
+[검증 항목]
+- 실제 URL(`https://blog.naver.com/ohjooyoul/...`)과 발행 시각
+- og:title, og:image(대표 이미지가 `cover.jpg`인지)
+- 본문 이미지 6장 모두 렌더, 비교표(`table_compare.png`)가 깨지지 않는지, GIF가 mp4로 변환·자동재생되는지
+- 카테고리·태그 5개 적용
+- `link.coupang.com` 0건, 쿠팡 파트너스 대가성 문구 0건(본문 HTML 기준)
+
+[리포트]
+`G:\내 드라이브\shorts-queue\rendered\naver_blog_publish_1213_1500_report.json` 에 제목·URL·발행 시각·검증 결과를 적는다.
+
+[주의]
+- 집 PC 네이버 세션이 로그아웃이면 임의로 새 계정을 만들지 말고 `rendered/naver_blog_publish_1213_1500_report.json`에 `"status": "blocked_login"` 과 화면 상태를 적고 멈춘다.
+- 발행 버튼이 3회 클릭에도 반응하지 않으면(12/12 19:30·12/13 10:30 사례) RSS로 중복 발행이 없는지 먼저 확인하고, 없으면 임시저장을 정리한 뒤 한 번만 다시 시도하고 결과를 리포트에 남긴다.
+- 본문 문구·수치(가격은 2026-12-13 확인 기준)를 임의로 바꾸지 않는다. 오타가 보이면 발행 후 같은 URL로 수정 발행하고 결과 로그에 남긴다.
