@@ -2557,29 +2557,34 @@
     "qk_271b25b38f883418": {
       "name": "claude_task_270_blog_llama_muse_rules.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:12528:2026-12-11T12:04:36",
-        "pid": 12528,
-        "acquired_at": "2026-12-13 14:48:36",
-        "expires_at": "2026-12-13 14:58:36",
-        "renewed_at": "2026-12-13 14:48:36"
-      },
+      "lease": null,
       "created_at": "2026-12-13 14:35:08",
-      "updated_at": "2026-12-13 14:48:36",
+      "updated_at": "2026-12-13 14:59:55",
       "pending_since": "2026-12-13 14:35:08",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 676,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261213-144838_claude_task_270_blog_llama_muse_rules_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-13 14:59:55"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-13 14:21:19"
+    "last_success_at": "2026-12-13 14:59:55"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
