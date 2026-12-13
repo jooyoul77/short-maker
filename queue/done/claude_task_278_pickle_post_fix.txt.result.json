@@ -1,0 +1,13 @@
+{
+  "rc": 0,
+  "seconds": 450,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261213-205645_claude_task_278_pickle_post_fix_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "pickle_invite_fix_report.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-13 21:04:16"
+}
