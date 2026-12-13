@@ -1,0 +1,171 @@
+[269] 블로그 완전 자동화 — 집 PC 제미나이·Ollama·Python (클로는 설계·안전장치만)
+작성: 금떵이 2026-12-13 14:30 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main 9b849f1 이상 (#268 처리 중)
+작업 성격: 코드 신규 작성 + 프롬프트 템플릿 + 스케줄러 등록 스크립트 + 오프라인 테스트 + 문서 + 커밋·푸시.
+**이번 작업에서 실제 블로그 발행은 하지 않는다**(드라이런만). 오늘(12/13) 남은 15:00·19:30과 12/14 08:00 은 금떵이가 맡는다(파이프라인 첫 실발행은 12/14 10:30, 블로거는 12/15 08:00부터).
+예상 2~3시간. 턴 상한이 있으니 §15 테스트와 §16 드라이런은 마지막에 몰아서 돌린다(중간 전체 pytest 반복 금지).
+
+■ 왜 하는가
+1) 주열님 확정(2026-12-13 04:02·05:04): "너가 하는 일은 없고 자동화에 오류만 감리", "블로그 발행도 전부 자동화로", "클로 설계 제미나이 llm".
+2) 지금 네이버 3편(10:30·15:00·19:30)·토 11:00 매거진·구글 블로거 08:00은 매 회차 클로드가 붙어 원고·이미지·발행을 손으로 조립한다 → 매일 클로드 토큰이 나가고, 회차마다 사고(12/12 19:30 발행 버튼 3회 무반응, 12/9 19:30 테마 뒤섞여 삭제 재발행)가 난다.
+3) 그래서 **설계·프롬프트·안전장치·스케줄러는 여기서 클로가 한 번 만들고**, 매일 도는 실행(키워드 선정 → 본문/비교표 → 이미지 → 발행 → 검수)은 **제미나이 API + 로컬 Ollama + Python**이 클로드 없이 돈다. 실행 경로에 `claude` 호출이 0건이어야 한다.
+
+■ 0. 먼저 확인 (시작 전 10분, 확인한 사실을 결과 로그에 두 줄로 적고 시작)
+ 0-1. `cd /d D:\shorts-maker` → `git log -1 --oneline`(9b849f1 이상인지) · `git status --short`(미커밋 변경은 건드리지 않고 내가 만든 파일만 add).
+ 0-2. 파이썬은 반드시 `studio\.venv\Scripts\python.exe`. `studio\.venv\Scripts\python.exe -c "import sys;print(sys.version)"` · `... -m pytest tests -q` 기준선을 `work\269_pytest_before.txt` 에 남긴다(**실패 테스트 이름 집합**을 적는다. 개수 비교 금지. 이미 실패하던 것은 고치지 않는다).
+ 0-3. 키 존재 확인(값 출력 금지): `studio\.venv\Scripts\python.exe -m studio.env --check`. 이어서 존재 여부만 본다 — `GEMINI_API_KEY`, `NAVER_AD_CUSTOMER_ID`/`NAVER_AD_ACCESS_LICENSE`/`NAVER_AD_SECRET_KEY`, `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID`. 없으면 그 기능은 "미설정"으로 상태에 적고 계속한다(중단 사유 아님).
+ 0-4. 현재 코드 사실(2026-12-13 main 9b849f1 실측. 열어서 확인하고 브리프와 다르면 두 줄로 적는다)
+   · `naver_blog_poster.py`(970줄) — 집 PC 크롬 프로필로 스마트에디터 ONE 발행.
+     플래그: `--post <json|md|txt>` · `--publish` · `--draft` · `--dry-run`(로그인·에디터 진입만 확인) · `--schedule HH:MM` · `--watch/--once/--interval` · `--queue` · `--profile` · `--headless` · `--no-drive` · `--show-profile`.
+     종료코드 `0 성공 · 1 실패 · 2 로그인 필요(needs_login, 재시도 금지)`(48행 `EXIT_OK/EXIT_FAIL/EXIT_LOGIN`, 839행 `exit_code`).
+     원고 머리말 키: `title`(100자 이내) · `category` · `category_no` · `tags` · `images` · `mode`; 본문에 `![설명](경로)` · `{{img:N}}` · `{{link:URL}}` 자리표시 지원(146행 `build_blocks`).
+     리포트: `rendered\naver_blog_poster_report.json` + 드라이브 `shorts-queue\rendered\`(732행 `write_report`).
+     내부에 `publish(attempts=3)` 기본값(652행)이 있어 클릭을 3번까지 한다 → **파이프라인은 `--attempts 1` 로 1회만 클릭하고 판단은 파이프라인이 한다**(§8-3에서 플래그 추가).
+     발행 후 이미 `ai_gateway.anti_ai_check.check(body, channel="blog")` 로 경고만 남긴다(768행) — 차단 아님.
+   · `studio\gemini_text.py` 140행 `generate(prompt, api_key=None, models=None, config=None, transport=None, max_calls=None) -> {"text","error","model","calls"}` — 키는 `GEMINI_API_KEY`, 로그 마스킹 내장, 모델 사슬 `gemini-2.5-flash → 2.5-flash-lite → 3.8-flash`, 429는 retryDelay가 짧을 때만 1회.
+   · `ai_gateway\adapters\ollama_text.py` — `http://127.0.0.1:11434/api/chat`, `think:false`, `format:"json"` 지원. `studio\tools\coupang_fetch.py` 359행 `call_gemini` · 371행 `call_ollama` · 382행 `structure_with_fallback`(gemini→qwen3:14b→gemma4:12b) 폴백 사슬 모양을 그대로 재사용한다.
+   · `scripts\sa_keywords.py` — 네이버 검색광고 키워드 API(HMAC 서명, `.env`의 `NAVER_AD_*`), `fetch(seed, env)` → `keywordList`(`relKeyword`·`monthlyPcQcCnt`·`monthlyMobileQcCnt`·`compIdx`, 값이 `"< 10"` 문자열일 수 있음). **복붙하지 말고 import 해서 재사용**.
+   · `studio\tools\coupang_fetch.py` — `parse_product_html(html,url)`(name·brand·price·list_price·discount_percent·rating·review_count·specs·image·images) · `check_stock(url,...)`(availability on_sale/sold_out/ended/blocked/unknown, `--delay 60` 예절) · `collect_image_urls(html)`(coupangcdn URL) · 차단 문구 "사용권한이 없습니다"는 IP 단위로 뜨고 약 10분 뒤 회복.
+   · 스케줄러 패턴은 `install_worker_task.ps1`(Register-ScheduledTask + schtasks 폴백, `InteractiveToken`, 로그 파일) · `shorts_worker_hidden.vbs` · `worker_loop.bat` 을 그대로 본뜬다.
+   · 테스트: `tests\` 99개, `studio\.venv\Scripts\python.exe -m pytest tests`. 텍스트 파일은 UTF-8(BOM 없이).
+ 0-5. `queue\`·`kits\`·`work\`·`output\`·`assets\`·`rendered\` 는 읽기만 한다(내가 만드는 `work\269_*` 만 예외). `queue\` 는 워커 몫이라 손대지 않는다. 비밀값(키·토큰)은 출력·커밋·로그 금지.
+
+■ 1. 경계 — 실행 경로에서 클로드는 0
+ - 스케줄러가 부르는 것은 `studio\.venv\Scripts\python.exe -m blog_auto.run ...` 뿐이다. 파이프라인 코드·프롬프트·bat·ps1 어디에도 `claude` 프로세스 실행·`queue/orders` 지시서 생성·CLI 호출을 넣지 않는다.
+ - 자기검사: `findstr /s /i /c:"claude" blog_auto\*.py blog_auto\*.bat blog_auto\*.ps1` 결과가 **0건**이어야 한다(주석·문서 제외). 이 검사를 `python -m blog_auto.selftest --no-claude` 로 넣는다.
+ - 클로가 만드는 것: 아키텍처·프롬프트 템플릿·검수 규칙·안전장치·스케줄러·문서·테스트. 클로가 만들지 않는 것: 매일의 원고·이미지·발행.
+
+■ 2. 아키텍처 (새 패키지 `blog_auto\`)
+ 실행 진입 하나: `studio\.venv\Scripts\python.exe -m blog_auto.run --slot naver_1030|naver_1500|naver_1930|magazine_sat|blogger_0800 [--date YYYY-MM-DD] [--publish] [--dry-run] [--force] [--again] [--preflight]`
+ **기본값은 `--dry-run`** — `--publish` 를 줘야 발행한다(사고 방지). 스케줄러만 `--publish` 를 준다.
+ 파이프라인 8단(모든 단계가 `output\blog_auto\logs\YYYYMMDD_HHMM_<slot>.log` 에 남는다):
+   ① `guard` 락·멱등·시간창·킬스위치(§11) → ② `keywords` 시드·롱테일 선정(§6-1) → ③ `facts` 실측 수집(§6-2) → ④ `draft` 제미나이 초안 → 로컬 LLM 검수 → 1회 수정(§4) → ⑤ `checks` 결정론 검사(§4-3) → ⑥ `images` 커버·표·콜라주·GIF(§7) → ⑦ `publish_naver`/`publish_blogger`(§8·§9) → ⑧ `ledger`+`status`+`alert`(§13)
+ 모듈: `run.py` `config.py` `slots.py` `guard.py` `keywords.py` `facts.py` `draft.py` `local_review.py` `checks.py` `images.py` `publish_naver.py` `publish_blogger.py` `inventory.py` `ledger.py` `alert.py` `feedback.py` `selftest.py` · `prompts\` · `state\` · `config\blog_feedback_rules.json|md` · `config\blog_auto_schedule.json`
+ 산출물: `rendered\blog_auto\<YYYYMMDD>_<slot>_report.json`(+드라이브 `shorts-queue\rendered\blog_auto\`) · `output\blog_auto\drafts\<YYYYMMDD>_<slot>\`(원고 md + 이미지 + facts json) · `blog_auto\state\ledger.jsonl` · `blog_auto\state\status.json`
+
+■ 3. 슬롯 규칙 (하루 5회 · KST)
+ ┌ slot ──────┬ 시각 ─┬ 카테고리(no) ───────┬ 수익 링크 ┬ 분량
+ │ naver_1030 │10:30 │◆ 살림·주방·해외꿀템(11)│ 없음     │ 400~600자
+ │ naver_1500 │15:00 │◆ 살림·주방·해외꿀템(11)│ 없음     │ 400~600자
+ │ naver_1930 │19:30 │⚡ 오늘의 특가·득템(12)│ 있음(1편)│ 200자 내외
+ │ magazine_sat│ 토 11:00 │★ 시즌 매거진·룩북(14)│ 없음 │ 700~900자
+ │ blogger_0800│08:00 │라벨 `글로벌 경제·시장`│ 없음     │ 700~1,000자
+ └────────────┴───────┴───────────────────┴─────────┴──────────────
+ 3-1. 하루 3편 중 **2편은 쿠팡 링크·대가성 문구 0건인 순수 정보·비교 글**, **1편만 수익형** — 이 배정은 LLM에게 맡기지 말고 `slots.py` 가 날짜로 결정한다(결정론). 수익형은 `naver_1930` 고정.
+ 3-2. `naver_1030` = 국내 핫템/생활 정보. `naver_1500` = 해외(일본·미국) 떡상템의 한국판 비교 — **해외 기사 가격·전력은 원화·국내 단위로 환산해 적는다**(`13,990엔`처럼 외화만 남기지 않는다, 환율은 실행일 기준 검색값).
+ 3-3. `naver_1930` = 5만~20만 원대 가전·생활장비·스마트홈 3~4종, **테마 통일**(청소면 청소, 주방이면 주방). 4종 합계·정가 대비 절약액을 표로.
+ 3-4. 매거진은 5주 로테이션(리빙→건강→여행→패션/뷰티→시즌·자동차)을 `state\magazine.json` 에 들고 돈다. 2026-12-19 는 **여행 Vol.2** 차례(건강 Vol.2 가 12/12 발행). 매거진도 **쿠팡 링크·링크 카드·대가성 문구 0건**, 에디터 레터 + INDEX 비교표 + ITEM 01~04 큐레이션.
+ 3-5. 공통 톤(**프롬프트에 그대로 넣는다**)
+   · 첫 줄은 스펙·할인율이 아니라 **그 물건이 없을 때 겪는 불편 1줄**.
+   · 제목은 검색 직전 키워드를 맨 앞에(`○○ 단점 비교` · `○○ vs △△ 차이` · `○○ 사용법·주의점`), 100자 이내.
+   · 리뷰·레시피·온도·시간을 지어내지 않는다. 확인된 수치만. 단점·주의점 1~2개를 먼저 짚는다.
+   · 생활템은 `~해요` 구어체, 번역투·과장 금지. 소제목 번호 배지·문장 끝 화살표(`→`·`↗`) 남발 금지.
+   · 시각 비교표(단가표·전기세·원가) 1개 **필수**, 이미지 또는 표로.
+   · 본문에 언급한 품목 수 = 실제 리스트 수. 제로폭 문자(`\u200b` 등) 0. 태그 5개.
+   · 수익형 글 하단 고정 문구: `이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.`
+ 3-6. 블로거(08:00)는 시세 나열 금지 — 그날 핵심 키워드 1개를 이야기로. 구성: 그래프 1~2장 + 지표표 → 왜 지금 터졌나 → 배경 맥락 1문단 → 내 지갑·투자엔 무슨 뜻인가. 하단에 `숫자로 읽는 세상` 유튜브 채널(`https://www.youtube.com/@%EC%88%AB%EC%9E%90%EB%A1%9C_%EC%9D%BD%EB%8A%94_%EC%84%B8%EC%83%81`) **클릭형 `<a href target="_blank">`**, 면책 문구 `본 글은 공개된 거시경제 지표와 시장 일정 정리를 목적으로 하며, 특정 종목의 매수·매도를 권유하지 않습니다.`
+
+■ 4. 글 생성 2단 — 제미나이 작성 → 로컬 LLM 교차 검수 → 1회 수정
+ 4-1. 작성(제미나이): `studio.gemini_text.generate` 재사용. 시스템 지시 = `prompts\base_tone.md` + 슬롯 프롬프트 + **피드백 룰 전문(§5)** + facts 요약. 출력은 JSON 하나: `{"title","keyword","hook","body_markdown","table_rows":[["항목","A","B"]],"tags":[5],"fact_used":["수치"],"image_plan":["cover","table","products","scene","gif"]}`. `config={"temperature":0.4,"maxOutputTokens":4096}`.
+ 4-2. 로컬 검수(ollama): `prompts\check_local.md` + 같은 룰 파일 + 원고 → Ollama `qwen3:14b`(없으면 `gemma4:12b`) `format:"json"` 로 `{"verdict":"pass|revise","violations":[{"rule_id","quote","fix"}],"rewrite_hint":""}`. 검사 항목: 금지어·AI 말투·번역투, 대가성 문구 필요/금지, 정보글 링크 유무, 글자 수, 표 유무, 제목 규칙, 톤(~해요), 숫자 목록.
+   · `revise` 면 위반 목록만 붙여 **제미나이에게 1회만** 수정 요청 → 수정본으로 로컬 검수 1회 더 → 그래도 불합격이면 `status="review_failed"` 로 **발행하지 않고** 끝낸다(경고 3회 이상이면 경고로 통과, `block` 위반만 차단).
+   · Ollama가 죽어 있으면(3초 헬스체크 실패) 결정론 검사만 하고 `warn: local_review_unavailable` 로 진행한다(블로그가 멈추지 않게).
+ 4-3. 결정론 검사(`checks.py`, LLM 판단 금지): ①글자수(공백·줄바꿈 포함, 슬롯별 상·하한) ②금지어 목록(`config\blog_feedback_rules.json`) ③제로폭·BOM 문자 0 ④`link.coupang.com` 유무(정보글 0건/수익형 ≥1건) ⑤대가성 문구(수익형 필수/정보글 0건) ⑥태그 5개·제목 100자 ⑦표 1개 이상 ⑧숫자 대조(§6-3) ⑨본문 품목 수 일치 ⑩이미지 수 4~8 ⑪`ai_gateway.anti_ai_check.check(body, channel="blog")` 는 **경고만** 기록(차단 금지 — 쇼츠용 규칙이라 블로그에 그대로 쓰면 오탐이 난다).
+
+■ 5. 피드백 룰 파일 — 사람이 얹기만 하면 다음 회차부터 적용
+ - `blog_auto\config\blog_feedback_rules.json` (기계 판독 원본)
+   `{"version":1,"updated_at":"2026-12-13","rules":[{"id":"F-001","scope":"all|naver_info|naver_revenue|naver_foreign|magazine|blogger_econ","rule":"...","severity":"block|warn","check":"banned_phrases|no_affiliate|affiliate_required|length|table_required|tag_count|title_longtail|zero_width|number_grounding|free_text"}],"banned_phrases":["..."],"check_params":{"naver_info":{"chars":[400,600]},"naver_revenue":{"chars":[180,260]},"magazine":{"chars":[700,900]},"blogger_econ":{"chars":[700,1000]}}}`
+ - `blog_auto\config\blog_feedback_rules.md` (사람용). 머리말 `<!-- 자동 생성 · 수정 금지 -->` 아래에 json 요약을 렌더하고, 맨 끝에 **`## 추가 피드백 (여기에 한 줄씩 적으면 다음 회차부터 자동 적용)`** 섹션을 둔다.
+ - `feedback.py` 로딩 규칙: ①json rules ②md의 `## 추가 피드백` 아래 `- ` 줄은 `severity=warn, check=free_text` 룰로 승격(규칙 id 자동 `F-MD-n`) ③두 파일을 **매 실행 처음에** 읽고 `rules_hash=sha1` 을 report·status·원고 머리말 주석에 남긴다 ④json 스키마 오류는 그 실행을 멈추지 않고 `warn: feedback_json_invalid` 로 기록 후 md만 사용.
+ - 추가 CLI: `python -m blog_auto.feedback --add "룰 문장" --scope naver_info [--severity block] [--check banned_phrases]` · `--list` · `--render-md`(md 재생성, 추가 피드백 섹션은 보존).
+ - **초기 룰 채우기**: §3-5·§3-6 규칙 전부를 룰로 옮긴다(금지어: `결론적으로`·`~할 수 있습니다`·`지금 바로 확인하세요`·`놀라운 성능`·`완벽한` / 요구: 정보글 링크 0·수익형 링크 ≥1·태그 5·표 1·제로폭 0 …). 이것이 앞으로 뮤즈·주열님 피드백을 받는 그릇이다(금떵이가 여기에 얹는다).
+
+■ 6. 실측 수집과 숫자 대조 (지어내기 차단)
+ 6-1. 키워드: `scripts.sa_keywords` 로 슬롯 시드 3개(국내/해외/특가 테마별) 조회 → 월간 검색수(PC+모바일) 상위·경쟁 낮음·계절성 있는 후보 8개를 `output\blog_auto\facts\<날짜>_<slot>_keywords.json` 에 저장 → **경쟁 큰 대형 키워드 대신 전환 높은 롱테일**을 제목 앞머리에. SA 키 미설정이면 `data\brief\*.md`·직전 ledger 키워드에서 후보를 만들고 `warn: keyword_api_off`.
+ 6-2. 상품·수치: `studio.tools.coupang_fetch.check_stock` 으로 **슬롯당 최대 3건**(요청 전 `--delay 60`±30 지터). `blocked` 면 그 상품만 빼고, 2건 이상 막히면 이번 회차는 **링크 없는 정보글**로 내리고 `warn: coupang_blocked`. 상세 스펙이 필요하면 제미나이 검색 그라운딩(§6-4) 결과만 인용.
+ 6-3. 숫자 대조(필수): 원고의 숫자(3자리 이상, `%`·`원`·`달러`·`엔`·`℃`·`W` 동반)는 facts json에 있는 값과 형식 변형(콤마·단위·반올림)까지 허용해 대조하고, 없으면 `unverified_numbers` 로 **수정 요청 1회** → 그래도 남으면 `status="fact_check_failed"` 로 **발행 중단**(숫자 오류는 블로그 신뢰 문제).
+ 6-4. 검색: 제미나이 `generateContent` + `tools:[{"google_search":{}}]` 로 그날 사실을 받아 `groundingMetadata` 의 URL 목록까지 facts에 저장(홈페이지 인용 출처). 실패하면 Google News RSS(`https://news.google.com/rss/search?q=<키워드>&hl=ko&gl=KR&ceid=KR:ko`) 본문만 사용. **RSS·그라운딩에 없는 수치는 쓰지 않는다.**
+ 6-5. 블로거 경제 슬롯은 미국 마감지수·금리·환율·유가·금·일정을 그라운딩/RSS로 모아 `facts` 에 넣고 matplotlib(한글 폰트 `Malgun Gothic`)로 1200×675 그래프 2장을 만든다(깨짐은 눈으로 확인할 수 있게 파일 경로를 로그에 남긴다).
+
+■ 7. 이미지 (글마다 4~8장 변주 · 실패해도 발행은 계속)
+ - 장수 변주: `ledger` 의 직전 슬롯 이미지 수를 읽고 4~8 중 **다른 수**를 고른다(결정론).
+ - 대표 `cover.jpg` 1200×675: ①로컬 ComfyUI(`127.0.0.1:8188`, `ai_gateway.routing_config` 의 `image_product` = z_image_turbo→flux1_schnell) ②안 되면 제미나이 이미지 모델(키 있고 프로브 성공 시에만) ③그래도 안 되면 PIL 타이포 카드. **셋 다 실패하는 경우는 없어야 한다**(PIL이 최후 보루).
+ - 비교표 `table_compare.png` 1080폭: PIL + `Malgun Gothic`, facts 수치만으로 3~6행.
+ - 실제 제품 콜라주 `body_products.jpg`: `collect_image_urls` 로 받은 coupangcdn 실물 컷 2~4장(출처 표기). 이미지 수집 실패 시 이 칸은 빼고 장수를 맞춘다.
+ - GIF `body.gif` 780×439·8~10fps·18~24프레임·**4.5MB 이하**: cover→표→콜라주 3컷 Ken Burns(cv2+Pillow). 네이버가 mp4로 자동 변환한다.
+ - 사진·표·문단 순서는 직전 글과 다르게(ledger에 layout 서명 저장).
+
+■ 8. 네이버 발행 (`publish_naver.py`)
+ 8-1. 원고는 `naver_blog_poster.py` 머리말 형식 md로 쓴다(images 상대경로·같은 폴더).
+ 8-2. 발행 전 중복 확인 2종: ①`https://rss.blog.naver.com/ohjooyoul.xml` 에 **같은 제목·같은 키워드**가 오늘 이미 있는지 ②`ledger` 에 오늘 같은 슬롯 기록이 있는지. 있으면 발행하지 않고 `status="already_published"`.
+ 8-3. 호출: `studio\.venv\Scripts\python.exe naver_blog_poster.py --post "<원고 절대경로>" --publish --attempts 1`. 이를 위해 포스터에 `--attempts N`(기본 3, 1~5) 플래그를 추가하고 `run_one(...)`→`publish(..., attempts=args.attempts)` 로 넘긴다(기존 기본 동작 불변).
+ 8-4. 재시도 표(폭주 금지, 이 표가 전부다)
+   · 종료코드 2·리포트 `status=needs_login`·화면에 `nid.naver.com` → **재시도 0회**, `error_state=needs_login`, 즉시 종료, 알림 1회.
+   · 캡차·보안 문구 감지(`자동입력 방지`·`캡차`·`보안 인증`·`비정상적인 접근`·`이용이 제한`) → **재시도 0회**, `error_state=captcha_detected`.
+   · 그 외 실패(발행 버튼 무반응·주소 미변경) → RSS로 중복 없음 확인 후 **1회만** 재시도, 두 번째도 실패하면 `publish_failed` 로 끝.
+   · 같은 슬롯을 두 번 발행하지 않는다(`--again` 을 명시해야만 재실행).
+ 8-5. 발행 후 검증(필수, 결과를 report에): 최종 URL(`blog.naver.com/ohjooyoul/<logNo>`) · 제목 · `og:image`=cover · 본문 이미지 수 · 링크 카드 수(수익형) · 태그 5 · 카테고리 · `link.coupang.com` 건수(정보글 0) · 대가성 문구 유무.
+
+■ 9. 구글 블로거 발행 (`publish_blogger.py`) — 로그인 자동 입력 금지
+ 9-1. 방식: 집 PC 크롬 프로필(구글 로그인 살아 있는 것)로 Playwright 접속 → 글 편집기(`https://www.blogger.com/blog/post/edit/6289148162936921205/new`) → 제목 입력 → **HTML 보기**에 본문 HTML 붙여넣기 → 라벨 `글로벌 경제·시장` → 게시 → 공개 URL 확인.
+ 9-2. 이미지: Blogger 편집기는 외부 URL 이미지를 그대로 쓰므로, 그래프 PNG를 `blog_assets\YYYY-MM\<파일>.png` 로 **커밋·푸시**해 `https://raw.githubusercontent.com/jooyoul77/short-maker/main/blog_assets/...` URL 로 넣는다(푸시 실패 시 이미지 없이 HTML 표로 대체, `warn: blogger_images_local_only`). 30일 지난 `blog_assets` 는 정리 커밋.
+ 9-3. `accounts.google.com` 리다이렉트·`로그인` 화면 → **재시도 0회**, `error_state=blogger_needs_login`, 알림. **구글 비밀번호·2단계 코드를 자동 입력하지 않는다**(정책). 인증서·캡차 화면도 동일.
+ 9-4. 게시 후 피드(`https://infra-tech-kr.blogspot.com/feeds/posts/default?alt=json`)로 제목 확인 → 없으면 1회만 재시도 → 실패면 `publish_failed`.
+ 9-5. `--preflight`: 로그인 확인 + HTML 보기 진입 + **임시저장까지만**(게시 금지). 이게 통과하면 `blogger_0800` 을 `enabled=true` + `active_from="2026-12-15T00:00"` 로 켠다(12/14 08:00 은 아직 금떵이 몫 — 첫 자동 발행은 12/15 08:00). 통과 못 하면 꺼진 채 `status=blogger_needs_setup` 으로 남기고 **금떵이가 08:00을 계속 맡는다**(그 사실을 결과 로그 맨 위에 적는다).
+
+■ 10. 수익형 인벤토리 (주 1회만 브라우저, 데일리는 소비만)
+ - `inventory.py`: `state\inventory.json` 에 테마 4종×3개 상품(상품명·productId·기준가·평점·리뷰수·이미지URL·`link.coupang.com/a/...` 단축링크·확인일·테마)을 보관. `--refresh` 는 **파트너스 브라우저 세션으로만** 돌리고(주 1회·수동 실행·`00_inventory_refresh.bat`), 데일리는 파일에서 3~4종을 골라 `check_stock` 으로 가격만 재확인.
+ - 인벤토리가 없거나 8일 초과로 낡으면 `naver_1930` 은 **링크 없는 특가 비교 글로 내리고** `warn: inventory_stale` 알림(조용히 수익 0이 되지 않게).
+ - 이번 작업에서 브라우저를 새로 오래 돌리지 않는다: 인벤토리는 **빈 파일 + 스키마 + degrade 로직**까지가 P2(필수 아님). 12/14~15 는 정보글로 나가도 된다.
+
+■ 11. 안전장치 (이게 이 지시서의 핵심)
+ 11-1. 킬스위치: `config\blog_auto_schedule.json` 의 `{"enabled":true,"kill_switch":false,"slots":{"naver_1030":{"at":"10:30","window_min":10,"active_from":"2026-12-14T00:00"},"naver_1500":{...},"naver_1930":{...},"magazine_sat":{"at":"11:00","weekday":5,"active_from":"2026-12-19T00:00"},"blogger_0800":{"at":"08:00","window_min":10,"active_from":"2026-12-15T00:00","enabled":false}}}`. `enabled=false` 또는 `kill_switch=true` 면 어떤 슬롯도 발행하지 않고 `status=disabled` 로 끝난다. 슬롯별 `active_from` 이전은 `status=not_active` 로 끝난다(오늘·12/14 08:00 발행 금지가 이걸로 보장된다).
+ 11-2. 1회성 락: `state\run.lock`(pid·slot·started_at). 살아 있는 pid면 즉시 종료(중복 실행 금지), 90분 지난 락은 stale로 무시.
+ 11-3. 시간창: 슬롯 시각 ±10분 안에서만 발행한다. 그 밖이면 `status=outside_window` 로 끝내고 **발행하지 않는다**(PC 재부팅 후 늦게 도는 작업이 엉뚱한 시각에 글을 올리지 않게). `--force` 는 시간창·active_from만 무시(멱등은 유지).
+ 11-4. 멱등: `state\ledger.jsonl` 에 `{"date","slot","state","title","url","at","rules_hash","image_count"}`. 같은 날짜+슬롯에 `published` 가 있으면 `status=already_published` 로 끝난다.
+ 11-5. 알림: `studio.queue.notify`(텔레그램) 재사용 — **같은 오류코드는 하루 1회만**(`state\alert_sent.json`), 발행 성공은 알리지 않는다(조용). 하드블록(needs_login·captcha·blogger_needs_login)은 `state\errors\open.json` 에 남기고 성공 1회 때 자동 해제. 오류 시 **드라이브에도 오류 상태 파일**을 남긴다: `shorts-queue\rendered\blog_auto\errors\<YYYYMMDD>_<slot>_<code>.json`(상태·화면 캡처 경로·다음에 사람이 할 일 1줄).
+ 11-6. 폭주 금지 원칙: 재시도는 §8-4 표 밖으로 나가지 않는다. 루프·재큐·자동 재예약 없음(슬롯은 하루 한 번). 네이버·구글에 새 계정 생성·로그인 자동화·캡차 우회 시도 금지.
+ 11-7. 디스크·드라이브 없으면 로컬에만 쓰고 계속(드라이브는 보조).
+
+■ 12. 스케줄러 (Windows 작업 스케줄러 · 로그온 상태 실행)
+ - `run_blog_auto.bat`: `cd /d "%~dp0"` · `set PYTHONUTF8=1` · `studio\.venv\Scripts\python.exe -m blog_auto.run --due --publish` · 로그 append. `--due` 는 **지금 시각과 10분 안에 있는 슬롯을 스스로 찾는다**(트리거 시각을 인자로 못 넘기니까).
+ - `blog_auto_hidden.vbs`(창 없이) + `install_blog_auto_task.ps1`: 트리거 5개(매일 08:00·10:30·15:00·19:30, 매주 토 11:00), `-StartWhenAvailable` **끄기**(늦게 도는 실행 금지), `-MultipleInstances IgnoreNew`, `-ExecutionTimeLimit 45분`, `-AllowStartIfOnBatteries -DontStopIfGoingOnBatteries`, `-WakeToRun` 끄기, Principal `InteractiveToken / Limited`. 등록 뒤 `Get-ScheduledTask`·`Get-ScheduledTaskInfo` 로 상태·트리거 5개를 `install_blog_auto_task.log` 에 남긴다.
+ - `uninstall_blog_auto_task.ps1`(해제) · `00_blog_auto_dryrun.bat`(수동 드라이런) · `00_blog_auto_stop.bat`(킬스위치 true로 쓰고 작업 중지) — 셋 다 만든다.
+ - **금떵이의 `scheduled-actions` 스케줄과 겹치지 않게**: 이 작업은 오늘 발행을 하지 않고, 12/14 10:30·15:00·19:30 네이버와 12/19 토 11:00 매거진부터 맡는다. 블로거는 preflight 통과 시 12/15 08:00부터. 이 경계를 `docs\blog-auto.md` 맨 위에 표로 적는다.
+
+■ 13. 감시 인터페이스 — 금떵이가 읽는 곳 (매 실행 후 갱신·커밋)
+ `blog_auto\state\status.json` (git 커밋·푸시 → `https://raw.githubusercontent.com/jooyoul77/short-maker/main/blog_auto/state/status.json`)
+ ```
+ {"schema":"blog_auto_status_v1","updated_at":"...","day":"2026-12-14",
+  "slots":{"naver_1030":{"state":"published|failed|skipped|outside_window|not_active|review_failed|already_published",
+    "title":"","url":"","keyword":"","started_at":"","finished_at":"","duration_sec":0,"attempts":1,
+    "chars":0,"image_count":0,"links":0,"rules_hash":"","warnings":[],"unverified_numbers":[],"error_code":"","error":"","report":"rendered\\blog_auto\\...json"}},
+  "open_errors":[{"code":"needs_login","since":"","needs":"사람: 집 PC 크롬에서 네이버 1회 로그인"}],
+  "last_ok":{"slot":"","at":""}}
+ ```
+ - error_code 목록 고정: `needs_login` `captcha_detected` `blogger_needs_login` `blogger_needs_setup` `coupang_blocked` `fact_check_failed` `review_failed` `publish_failed` `llm_unavailable` `image_failed` `inventory_stale` `keyword_api_off` `feedback_json_invalid` `python_env`.
+ - 커밋 메시지: `[blog_auto] 2026-12-14 10:30 published 3,412자 https://blog.naver.com/...`. push 실패는 로컬 커밋만 남기고 계속(다음 실행에서 재시도).
+ - `blog_auto\state\published.md` 사람용 요약도 같이 갱신(날짜·슬롯·제목·URL·키워드·이미지 수) — 금떵이가 이걸 보고 notes를 정리한다.
+
+■ 14. 문서
+ `docs\blog-auto.md`: ①누가 무엇을 하나(클로 0·제미나이 작성·Ollama 검수·Python 실행) ②슬롯·시각·겹침 경계 ③상태 파일 읽는 법과 error_code 표 ④멈추기(`00_blog_auto_stop.bat`)·재실행(`--slot ... --force`) ⑤피드백 룰 추가법(§5) ⑥알려진 한계(쿠팡 IP 차단·구글 로그인 만료·Ollama 다운 시 동작). `blog_auto\README.md` 는 3줄 요약 + 명령 예시.
+
+■ 15. 테스트 (오프라인·네트워크 0, `tests\test_blog_auto_*.py`)
+ `test_blog_auto_slots.py`(배정 2정보+1수익·토요일 매거진 로테이션·시간창 ±10분) · `test_blog_auto_guard.py`(락·멱등·kill_switch·active_from·outside_window) · `test_blog_auto_checks.py`(금지어·제로폭·글자수·링크 규칙·태그·표·숫자 대조·품목 수) · `test_blog_auto_feedback.py`(json+md 병합·rules_hash·md 추가 피드백 승격·깨진 json 무시) · `test_blog_auto_retry.py`(needs_login 0회·캡차 0회·일반 실패 1회·RSS 중복 시 0회) · `test_blog_auto_publish_html.py`(블로거 HTML 조립: img/a target=_blank/면책/라벨) · `test_blog_auto_ledger.py`(이미지 장수 변주·status 스키마) · `test_blog_auto_selftest.py`(`--no-claude` 검사가 claude 문자열 0건을 확인).
+ 모든 LLM·발행·HTTP는 주입(fake)으로 대체. 마지막에 `studio\.venv\Scripts\python.exe -m pytest tests -q` 한 번, 기준선 대비 **새 실패 0**.
+
+■ 16. 드라이런 증거 (발행 없이, 오늘 날짜로)
+ 1) `python -m blog_auto.run --slot naver_1030 --dry-run` 2) `--slot naver_1930 --dry-run` 3) `--slot blogger_0800 --dry-run` 4) `--slot blogger_0800 --preflight`.
+ 각 실행의 산출물 경로·글자수·이미지 장수·검수 verdict·unverified_numbers·소요 시간을 결과 로그에 적는다. **원고 파일 경로를 남겨 금떵이가 눈으로 검수할 수 있게 한다.** 발행 호출은 하지 않는다.
+ preflight가 성공하면 `blog_auto_schedule.json` 의 `blogger_0800.enabled=true`, 실패하면 false + `blogger_needs_setup`.
+
+■ 17. 커밋·푸시 · 결과 로그
+ - 새 파일: `blog_auto\**`, `tests\test_blog_auto_*.py`, `docs\blog-auto.md`, `install_blog_auto_task.ps1`, `uninstall_blog_auto_task.ps1`, `run_blog_auto.bat`, `blog_auto_hidden.vbs`, `00_blog_auto_*.bat`, `naver_blog_poster.py`(수정: `--attempts`).
+ - `git add` 는 위 경로만. 커밋 2~3개로 나눠도 좋다(예: core / scheduler+docs / tests). push 후 해시를 적는다.
+ - 결과 로그(`work\269_result.md`)에: 0-2 기준선 실패 이름 집합 · 만든 파일 목록 · 테스트 결과 · 드라이런 4건 요약 · 스케줄 작업 등록 상태(작업명 `blog-auto`) · preflight 결과 · **클로가 손대지 않은 실행 경로 증거**(§1 자기검사 출력) · 남은 P2 항목.
+
+■ 18. 하지 말 것
+ - 오늘(12/13) 어떤 슬롯도 실제 발행하지 않는다. 12/14 10:30 이전(포함 08:00)과 12/15 08:00 이전 블로거는 발행하지 않는다(슬롯별 `active_from` 이 막는다).
+ - `queue\`·`kits\`·`rendered\` 를 수정하지 않는다(읽기만). 금떵이 쪽 `scheduled-actions`·`notes.md` 는 집 PC에 없다 — **이 지시서 본문과 `blog_auto\config\` 가 룰의 유일한 원본**이다(그 파일들을 찾으려 하지 말 것).
+ - 클로드 CLI·API 호출을 실행 경로에 넣지 않는다. 새 패키지 설치 금지(표준 라이브러리 + 이미 있는 것만: playwright·matplotlib·Pillow·cv2·requests 필요 시 venv에 이미 있는지 확인).
+ - 비밀값을 코드·로그·커밋·상태 파일에 남기지 않는다(마스킹). 네이버·구글 로그인 자동화, 캡차 우회, 새 계정 생성 금지.
+ - 실패한 발행을 반복 클릭으로 뚫으려 하지 않는다(§8-4 표가 상한).
