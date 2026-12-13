@@ -2823,22 +2823,29 @@
     "qk_fa4d2b035a99871d": {
       "name": "claude_task_276_pickle_invite_naver_blogger.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:12528:2026-12-11T12:04:36",
-        "pid": 12528,
-        "acquired_at": "2026-12-13 20:46:11",
-        "expires_at": "2026-12-13 20:56:48",
-        "renewed_at": "2026-12-13 20:46:48"
-      },
+      "lease": null,
       "created_at": "2026-12-13 20:40:59",
-      "updated_at": "2026-12-13 20:46:11",
+      "updated_at": "2026-12-13 20:47:53",
       "pending_since": "2026-12-13 20:40:59",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 98,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261213-204614_claude_task_276_pickle_invite_naver_blogger_result.log",
+        "outputs": [
+          "blogger_pickle_invite_1213_report.json",
+          "heartbeat.json",
+          "naver_blog_poster_report.json",
+          "naver_blog_publish_pickle_invite_report.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-13 20:47:53"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -2861,7 +2868,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-13 20:45:22"
+    "last_success_at": "2026-12-13 20:47:53"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",

@@ -1,0 +1,14 @@
+{
+  "rc": 0,
+  "seconds": 98,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261213-204614_claude_task_276_pickle_invite_naver_blogger_result.log",
+  "outputs": [
+    "blogger_pickle_invite_1213_report.json",
+    "heartbeat.json",
+    "naver_blog_poster_report.json",
+    "naver_blog_publish_pickle_invite_report.json",
+    "progress.json",
+    "status.json"
+  ],
+  "finished_at": "2026-12-13 20:47:53"
+}
