@@ -3284,29 +3284,34 @@
     "qk_91301b1141a82f46": {
       "name": "claude_task_289_blog_circuit_breaker.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:24704:2026-12-13T22:49:34",
-        "pid": 24704,
-        "acquired_at": "2026-12-14 02:41:13",
-        "expires_at": "2026-12-14 02:51:13",
-        "renewed_at": "2026-12-14 02:41:13"
-      },
+      "lease": null,
       "created_at": "2026-12-14 02:41:10",
-      "updated_at": "2026-12-14 02:41:13",
+      "updated_at": "2026-12-14 02:59:28",
       "pending_since": "2026-12-14 02:41:10",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 1092,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261214-024115_claude_task_289_blog_circuit_breaker_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-14 02:59:28"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-14 02:04:25"
+    "last_success_at": "2026-12-14 02:59:28"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",

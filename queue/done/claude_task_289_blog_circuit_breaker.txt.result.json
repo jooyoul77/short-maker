@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 1092,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261214-024115_claude_task_289_blog_circuit_breaker_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-14 02:59:28"
+}
