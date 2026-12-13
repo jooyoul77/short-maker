@@ -704,6 +704,42 @@ def run_focus_short(q: Path, order: dict, fh, pg) -> dict:
     return {k: (str(src), dst) for k, (src, dst) in files.items() if src.exists()}
 
 
+def auto_upload_after_render(q: Path, order: dict, res: dict, fh) -> dict:
+    """#264 §4: 주문서 auto_upload:true + 리틀리 번호 + 메타·최종본 존재일 때만 업로더를 서브프로세스로 1회 호출.
+    예외를 밖으로 던지지 않는다(렌더 성공은 그대로)."""
+    out = {"status": "skipped", "rc": None}
+    try:
+        if order.get("auto_upload") is not True:
+            return out
+        from studio.pipeline.product_meta import littly_number
+        final = (res.get("final") or (None,))[0]
+        meta = (res.get("meta") or (None,))[0]
+        if not littly_number(order) or not final or not meta or not Path(final).is_file() or not Path(meta).is_file():
+            return out
+        name = order["output_name"]
+        t0 = time.time()
+        cmd = [sys.executable, "youtube_uploader.py", "--video", str(final), "--meta", str(meta),
+               "--channel", "오늘의 리빙픽", "--order", str(q / "rendered" / f"{name}_order.json")]
+        tail = ""
+        try:
+            r = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1800)
+            rc = r.returncode
+            tail = ((r.stdout or "") + (r.stderr or ""))[-600:]
+        except Exception as e:   # timeout 포함
+            rc, tail = None, f"{type(e).__name__}: {e}"[:300]
+        status = {0: "uploaded", 2: "needs_login", 3: "already_uploaded"}.get(rc, "upload_failed")
+        out = {"at": now(), "status": status, "rc": rc, "seconds": round(time.time() - t0), "log_tail": tail}
+        (q / "rendered" / f"{name}_auto_upload.json").write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+        log(f"[auto_upload] {name}: {status} (rc={rc})", fh)
+    except Exception as e:
+        out = {"status": "upload_failed", "rc": None, "log_tail": str(e)[:300]}
+        try:
+            log(f"[auto_upload] 오류(무시): {e}", fh)
+        except Exception:
+            pass
+    return out
+
+
 def process(q: Path, order_file: Path, fh) -> bool:
     name = order_file.stem
     proc = q / "processing" / order_file.name
@@ -735,6 +771,8 @@ def process(q: Path, order_file: Path, fh) -> bool:
             copy_atomic(proc, outdir / f"{order['output_name']}_order.json")
         except OSError:   # 다른 프로세스가 processing 파일을 치웠어도 결과 자체는 성공 처리
             (outdir / f"{order['output_name']}_order.json").write_text(json.dumps(order, ensure_ascii=False, indent=2), encoding="utf-8")
+        if order.get("auto_upload") is True:   # #264 C: 기본 꺼짐 — 키가 없으면 호출 0회
+            auto_upload_after_render(q, order, res, fh)
         proc.unlink(missing_ok=True)
         log(f"=== 완료: {name} ({time.time() - t0:.0f}s) ===", fh)
         pg.done(f"완료 ({time.time() - t0:.0f}초)")
