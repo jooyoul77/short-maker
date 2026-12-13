@@ -3280,6 +3280,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_91301b1141a82f46": {
+      "name": "claude_task_289_blog_circuit_breaker.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-14 02:41:10",
+      "updated_at": "2026-12-14 02:41:10",
+      "pending_since": "2026-12-14 02:41:10",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
