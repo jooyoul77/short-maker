@@ -1,0 +1,57 @@
+{
+  "kit": "drain_trap_cover_v1",
+  "output_name": "drain_trap_cover_v1",
+  "title": "겨울 집 냄새, 범인은 하수구였어요 🚿 탐사 크롬 하수구 트랩 8,390원 #하수구트랩 #화장실냄새 #욕실꿀템",
+  "cover_title": "하수구 냄새 끝",
+  "hook_text": "아직도 하수구 냄새?",
+  "hook_style": "auto",
+  "hook_fields": {
+    "pain": "하수구 냄새",
+    "benefit": "역류·벌레 차단",
+    "price": 8390,
+    "loss": "집안 냄새",
+    "thing": "하수구 트랩"
+  },
+  "littly_no": "23",
+  "product_number": "23",
+  "cta_sec": 4.0,
+  "product_name": "탐사 프리미엄 크롬도금 냄새차단 하수구 트랩, 크롬실버, 1개",
+  "price": 8390,
+  "benefits": [
+    "물 내릴 때만 열리고 평소엔 닫혀서 하수관 냄새·벌레 역류 차단",
+    "기존 덮개 빼고 끼우면 끝, 설치 1분 · 고무 가이드로 지름 40~125mm 맞춤",
+    "크롬 도금 마감에 머리카락 거름망까지, 청소는 망만 들어내면 끝"
+  ],
+  "caution": "배수구 구멍 지름을 먼저 재야 하고(40~125mm), 1년쯤 쓰면 밀폐력이 떨어져 소모품처럼 교체가 필요해요.",
+  "template": "product_short",
+  "real_photo_mode": true,
+  "reference_images": [
+    "short_16_before.png",
+    "short_16_after_trap.png",
+    "short_16_after_detail.png",
+    "short_16_coupang_main.png"
+  ],
+  "sfx_profile": "kitchen_snap",
+  "product_en": "real photo of a round chrome-plated bathroom floor drain trap installed flush into beige ceramic floor tiles, chrome plate with concentric grooves and a black grated center, sitting firmly on the tiled floor, no floating objects, no weird crank handle",
+  "image": "all",
+  "gpu": true,
+  "rife": true,
+  "upscale": false,
+  "preset_export": "viral_30fps",
+  "preset_subtitle": "viral",
+  "v4": true,
+  "fps": 30,
+  "force_init": true,
+  "script": [
+    "겨울이라 창문 닫고 사는데, 집안 냄새가 자꾸 올라오죠.",
+    "범인은 화장실 하수구예요. 물이 마르면 하수관 냄새가 그대로 올라와요.",
+    "그런데 이거 하나 끼웠더니, 물 내릴 때만 열리고 평소엔 닫혀 있어요.",
+    "설치는 기존 덮개 빼고 끼우면 끝, 일 분이면 돼요.",
+    "머리카락 거르는 망까지 붙어 있어서 청소도 쉬워요.",
+    "크롬 도금이라 욕실이 훨씬 깔끔해 보이고요.",
+    "커피 두 잔 값, 팔천삼백구십 원이면 집안 공기값이에요.",
+    "단, 배수구 구멍 지름이 사십에서 백이십오 밀리 사이여야 맞고, 일 년쯤 쓰면 소모품이라 갈아 줘야 해요.",
+    "환기 못 하는 계절, 냄새부터 잡으세요. 설명란과 고정댓글에 있어요. 프로필에서 23번 보세요."
+  ],
+  "narration": "겨울이라 창문 닫고 사는데, 집안 냄새가 자꾸 올라오죠. 범인은 화장실 하수구예요. 물이 마르면 하수관 냄새가 그대로 올라와요. 그런데 이거 하나 끼웠더니, 물 내릴 때만 열리고 평소엔 닫혀 있어요. 설치는 기존 덮개 빼고 끼우면 끝, 일 분이면 돼요. 머리카락 거르는 망까지 붙어 있어서 청소도 쉬워요. 크롬 도금이라 욕실이 훨씬 깔끔해 보이고요. 커피 두 잔 값, 팔천삼백구십 원이면 집안 공기값이에요. 단, 배수구 구멍 지름이 사십에서 백이십오 밀리 사이여야 맞고, 일 년쯤 쓰면 소모품이라 갈아 줘야 해요. 환기 못 하는 계절, 냄새부터 잡으세요. 설명란과 고정댓글에 있어요. 프로필에서 23번 보세요."
+}
