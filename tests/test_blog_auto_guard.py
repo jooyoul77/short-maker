@@ -21,7 +21,8 @@ def test_kill_switch_and_enabled():
     assert chk(cfg=c) == "disabled"
     c = copy.deepcopy(CFG); c["enabled"] = False
     assert chk(cfg=c) == "disabled"
-    assert chk("blogger_0800", datetime(2026, 12, 15, 8, 0)) == "disabled"      # enabled=false
+    c = copy.deepcopy(CFG); c["slots"]["blogger_0800"]["enabled"] = False
+    assert chk("blogger_0800", datetime(2026, 12, 15, 8, 0), cfg=c) == "disabled"      # 슬롯 enabled=false
 
 
 def test_active_from_blocks_today():

@@ -42,13 +42,26 @@
       "at": "11:00",
       "window_min": 10,
       "weekday": 5,
-      "active_from": "2026-12-19T00:00"
+      "active_from": "2026-12-19T11:00",
+      "chars": [
+        700,
+        900
+      ],
+      "category": "★ 시즌 매거진·룩북",
+      "category_no": 14,
+      "affiliate": false
     },
     "blogger_0800": {
       "at": "08:00",
       "window_min": 10,
-      "active_from": "2026-12-15T00:00",
-      "enabled": true
+      "active_from": "2026-12-15T08:00",
+      "enabled": true,
+      "chars": [
+        700,
+        1000
+      ],
+      "category": "글로벌 경제·시장",
+      "affiliate": false
     }
   },
   "review_model": ""
