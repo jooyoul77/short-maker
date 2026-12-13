@@ -1,0 +1,17 @@
+{
+  "rc": 0,
+  "seconds": 364,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261213-210506_claude_task_279_shorts_part2_upload_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "issue_20261213_shutdown_part2_v2_upload_report.json",
+    "issue_20261213_shutdown_part2_v2_upload_verify.json",
+    "issue_20261213_yen_boj_part2_v2_fix1_upload_report.json",
+    "issue_20261213_yen_boj_part2_v2_fix1_upload_verify.json",
+    "point_bot_latest.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-13 21:11:11"
+}
