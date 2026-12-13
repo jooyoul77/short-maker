@@ -1,0 +1,50 @@
+작업 지시서 #276 — 피클(Pickle) 초대 링크 후기 글 2편 발행 · 네이버 블로그 1편 + 구글 블로거 1편
+
+[배경]
+- 주열님이 피클 초대 링크(`https://pickle.com/i/TPVTLZD3PN83`)를 자기 블로그 2곳에 뿌려 초대·후기 보상을 받으려 한다. 원고·이미지 제작과 드라이브 업로드는 끝났다. 새로 쓰거나 새로 만들지 말고 아래 파일을 그대로 쓴다.
+- 이 지시서는 #274(2부작 쇼츠)·#275(네이버 클립 업로더)가 끝난 뒤에 처리되면 된다. 발행 시각은 상관없다(정해진 슬롯 글과 별개인 추가 글이다).
+- 두 글 모두 시스템 내부 구조·모델명·도구명을 쓰지 않는다. 원고에 이미 없으니 문구·수치를 바꾸지 않는다.
+- 네이버는 이미 발행된 10:30·15:00·19:30 슬롯 글과 다른 글이다. 슬롯 상태 파일(`blog_auto/state/`)은 건드리지 않는다.
+
+[1] 네이버 블로그 (blog.naver.com/ohjooyoul) — 순수 실사용 후기
+- 원고: `G:\내 드라이브\shorts-queue\blog_drafts\blog_pickle_invite_1213\blog_pickle_invite_1213_draft.md` (Drive id `1L4CpC0ZuNciZDLtQschJ6tcTIfgg_UMw`)
+- 이미지 4장 같은 폴더 (Drive 폴더 id `1rEc8WcXsPRo9uOMsXXgrU8et4Xmb65Nf`)
+  `cover.jpg` 대표 1200×675 · `card_four.png` 자동화 4가지 카드 1080×1060 · `body_dawn.jpg` 아침 책상 1200×900 · `card_ticket.png` 한도·티켓 카드 1080×660
+- 제목: `AI 비서 피클 사용 후기 | 매일 새벽 4시 초기화, 블로그·쇼츠 자동화 4가지`
+- 카테고리: `나의 관심정보` (categoryNo 7) / 전체공개·댓글허용·검색허용
+- 태그 5개: 피클, AI비서, 피클사용후기, AI자동화, 블로그자동화
+- 링크: 본문 끝 `{{link:https://pickle.com/i/TPVTLZD3PN83}}` 1건(카드가 안 생기면 URL 텍스트 링크로 남는 것이 정상)
+- 실행:
+  `python naver_blog_poster.py --post "G:\내 드라이브\shorts-queue\blog_drafts\blog_pickle_invite_1213\blog_pickle_invite_1213_draft.md" --publish`
+
+[2] 구글 블로거 (infra-tech-kr.blogspot.com) — 정보·생산성 활용기
+- 제목 파일: `G:\내 드라이브\shorts-queue\blog_drafts\blog_pickle_invite_1213\blogger_pickle_invite_1213.title.txt` (Drive id `1WwHgznGO9UZQhbV0-vrP3u2TblltIimb`)
+- 본문 HTML: `G:\내 드라이브\shorts-queue\blog_drafts\blog_pickle_invite_1213\blogger_pickle_invite_1213.html` (Drive id `1ng2UfByGDI4rpyvDFS6lRvu96MReGKEm`)
+- 본문 이미지 2장은 이미 리포에 올라가 있다. 새로 푸시하지 말고 HTML 의 raw URL 을 그대로 둔다.
+  `blog_assets/2026-12/20261213_pickle_blogger_cover.png` / `blog_assets/2026-12/20261213_pickle_blogger_table.png`
+- 라벨: `AI·자동화`
+- 실행(리포 루트 D:\shorts-maker 에서, 먼저 `git pull --rebase`):
+  `studio\.venv\Scripts\python.exe tools\publish_blogger_once.py --title-file "G:\내 드라이브\shorts-queue\blog_drafts\blog_pickle_invite_1213\blogger_pickle_invite_1213.title.txt" --html-file "G:\내 드라이브\shorts-queue\blog_drafts\blog_pickle_invite_1213\blogger_pickle_invite_1213.html" --label "AI·자동화" --report "G:\내 드라이브\shorts-queue\rendered\blogger_pickle_invite_1213_report.json"`
+- `tools\publish_blogger_once.py` 가 없으면 pull 실패다. 그때는 결과 로그 맨 위에 `MISSING_TOOL publish_blogger_once` 한 줄만 남기고 **블로거만 보류**한 뒤 네이버는 그대로 진행한다. 러너를 새로 지어내지 않는다.
+
+[검증 — 네이버]
+- 실제 URL(`https://blog.naver.com/ohjooyoul/...`)·발행 시각, `og:title`, `og:image` 가 `cover.jpg` 인지
+- 본문 이미지 4장 렌더, 카테고리(나의 관심정보)·태그 5개 적용
+- 본문에 `pickle.com/i/TPVTLZD3PN83` 링크 1건(카드 또는 텍스트 링크)
+- 본문 HTML 기준 `link.coupang.com` 0건, 쿠팡 파트너스 대가성 문구 0건
+- 발행 전 `https://rss.blog.naver.com/ohjooyoul.xml` 에 같은 제목이 없는지, 발행 후 RSS 1건인지
+
+[검증 — 블로거]
+- `https://infra-tech-kr.blogspot.com/feeds/posts/default?alt=json` 에 제목 1건, 공개 URL 확인
+- 라벨 `AI·자동화`, 본문 이미지 2장이 raw URL 로 로드(HTTP 200)되는지
+
+[리포트]
+- 네이버: `G:\내 드라이브\shorts-queue\rendered\naver_blog_publish_pickle_invite_report.json` (제목·URL·발행 시각·검증 결과)
+- 블로거: `G:\내 드라이브\shorts-queue\rendered\blogger_pickle_invite_1213_report.json` (러너가 직접 쓴다)
+- 큐 결과 로그에도 두 글의 최종 제목과 URL 한 줄씩 적는다.
+
+[주의]
+- 네이버 세션이 로그아웃이면 새 계정을 만들지 말고 `"status": "blocked_login"` 과 화면 상태만 적고 멈춘다(블로거는 계속 진행).
+- 구글 로그인·2단계·캡차 화면이면 재시도 0회로 `blogger_needs_login`. 비밀번호·인증코드 자동 입력 금지.
+- 발행 버튼이 3회 클릭에도 반응하지 않으면(12/12~12/13 사례) RSS 로 중복이 없는지 먼저 확인하고, 없으면 임시저장을 정리한 뒤 한 번만 다시 시도하고 결과를 리포트에 남긴다.
+- 원고 문구·수치를 임의로 고치지 않는다. 오타가 보이면 발행 후 같은 URL 로 수정 발행하고 로그에 남긴다.
