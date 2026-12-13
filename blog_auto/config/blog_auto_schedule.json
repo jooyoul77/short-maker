@@ -5,17 +5,38 @@
     "naver_1030": {
       "at": "10:30",
       "window_min": 10,
-      "active_from": "2026-12-14T00:00"
+      "active_from": "2026-12-14T10:30",
+      "chars": [
+        400,
+        600
+      ],
+      "category": "◆ 살림·주방·해외꿀템",
+      "category_no": 11,
+      "affiliate": false
     },
     "naver_1500": {
       "at": "15:00",
       "window_min": 10,
-      "active_from": "2026-12-14T00:00"
+      "active_from": "2026-12-14T10:30",
+      "chars": [
+        400,
+        600
+      ],
+      "category": "◆ 살림·주방·해외꿀템",
+      "category_no": 11,
+      "affiliate": false
     },
     "naver_1930": {
       "at": "19:30",
       "window_min": 10,
-      "active_from": "2026-12-14T00:00"
+      "active_from": "2026-12-14T10:30",
+      "chars": [
+        180,
+        260
+      ],
+      "category": "⚡ 오늘의 특가·득템",
+      "category_no": 12,
+      "affiliate": true
     },
     "magazine_sat": {
       "at": "11:00",
@@ -29,5 +50,6 @@
       "active_from": "2026-12-15T00:00",
       "enabled": true
     }
-  }
+  },
+  "review_model": ""
 }
