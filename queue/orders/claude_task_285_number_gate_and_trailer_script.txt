@@ -1,0 +1,367 @@
+# 작업 #285 — 한글 수사·월 게이트 정면 수리 · 롱폼 유입형(trailer) 대본 템플릿 · 업로드 사후 기록 보강
+
+## 목적
+`#282` 전수 점검(`docs/AUDIT_E2E_20261214.md` 표 2-2)과 12/14 2부작 업로드에서 드러난 세 구멍을 코드로 막는다.
+
+1. **숫자·월 게이트가 정상 발음한 한글 수사·월을 못 읽는다.**
+   멀쩡한 컷을 불합격시키고(`82표`→`못 들은 숫자 80`), 반대로 큰 수는 아무 검사도 하지 않고 지나간다(`삼백사십사표`→숫자 0개).
+   주열님 지시: **"발음숫자 게이트는 회피한다고 되는 게 아님, 넘어서야 하는 구조임"**
+   → 대본에서 숫자를 피하는 규칙을 만들지 말고, **게이트 파서가 한글 수사·월을 정확히 아라비아 값으로 복원**하게 고친다.
+2. **롱폼 본편으로 넘기는 유입형(trailer) 4단계 대본**을 만들 수단이 없다(지금은 완결형 `complete` 뿐).
+3. **업로드 사후 기록 구멍**: 리빙픽(`focus_short`) 리포트에 영상 파일·상품 식별자가 없고,
+   통계 채널 `published_pin_failed` 4건(12/07 19:28·19:31, 12/09 00:42, 12/10 10:24)의 **원인**이 리포트에 남지 않는다.
+
+이 작업은 **코드·테스트·문서만** 만진다. 렌더·TTS·Gemini 호출·유튜브/네이버 업로드·로그인은 하지 않는다.
+
+## 절대 규칙 (어기지 말 것)
+- **비밀값 금지**: `.env`·키·토큰의 값을 출력·기록·커밋하지 않는다. 확인은 "있음/없음"만.
+- **외부 사이트·API 쓰기 금지**: 유튜브 스튜디오 로그인·업로드·댓글, 네이버, 블로거, Gemini 호출 금지.
+  `scripts\generate_issue_script.py` 는 `--selftest`·`--dry-run` 만 실행한다(`--probe`·실제 생성 금지).
+- **렌더·TTS 금지**: `studio.pipeline.focus_short`·`stats_longform.shorts_issue_json` 실제 렌더 실행 금지
+  (`shorts_issue_json --dry-run` 만), ffmpeg·TTS·ComfyUI·Whisper 새 실행 금지. 워커가 다른 작업 중일 수 있다.
+- **스케줄·상태 금지**: Task Scheduler, `queue/state.json`, `blog_auto/state/*`, `rendered/`·`orders/` 쓰기 금지.
+- **숫자 회피 규칙 금지**: 프롬프트·문서에 "복잡한 숫자는 카드에만", "아라비아 숫자로 통일" 같은 **회피 지시를 넣지 않는다.**
+  이번 수리는 게이트 쪽이다(위 목적 1).
+- **force push 금지.** 다른 작업의 미커밋 변경이 있으면 건드리지 않고 그대로 둔다.
+
+## 환경
+- 저장소 `D:\shorts-maker` (main), 파이썬 `studio\.venv\Scripts\python.exe`
+- 테스트: `studio\.venv\Scripts\python.exe -m pytest tests` (관련 파일만 돌려도 된다)
+- 이 작업 전 상태(2026-12-14 main, 확인함): `tests\test_gate_native_numbers.py`·`test_gate_number_particle.py`·
+  `test_gate_glued_units.py`·`test_number_ko.py`·`test_upload_gate.py`·`test_voice_plan.py` **37개 통과**,
+  `scripts\generate_issue_script.py --selftest` **rc=0**. 이 상태를 깨지 않는다.
+
+---
+
+## 1. 한글 수사·월 게이트 정면 수리
+
+### 1-1. 확인된 출발점 (2026-12-14 main, 실측)
+관련 코드: `ai_gateway/quality_gate.py`(파서 본체) · `ai_gateway/tts_numbers.py` · `studio/pipeline/number_ko.py` ·
+`studio/tools/voice_precheck.py`(파서를 그대로 import 해 씀, `:126`) · `studio/tools/script_pronounce_guard.py`(정답 선례)
+
+| 입력 | 지금 결과 | 있어야 할 값 | 원인 |
+|---|---|---|---|
+| `82표` | `[(8.0,'')]` (`number_items`) · `number_values` → `[]` | `82` | `_ARAB`(`:646`)가 `\d[\d,]*` 로 **자릿수 접두사에서 백트래킹**해 `8` 만 매치. `표` 가 `_VAL_UNITS`(`:640`)에 없어서 `82` 로는 못 끝냄 |
+| `344표` | `number_values` → `[34.0]` | `344` | 같은 원인 |
+| `팔십이표` | `[(80.0,'')]` | `82` | `_KTOK` 가 `팔십이` → `가-힣` lookahead 실패 → `팔십`+조사 `이` 로 백트래킹 |
+| `삼백사십사표` | `[]` (**숫자가 아예 0개 — 조용히 통과**) | `344` | 같은 백트래킹 + `표` 미등록 |
+| `시월` / `유월` | `[]` | `10` / `6` | `_KO_NUM_CH` 에 없는 표준 발음. `십월`·`육월` 은 되지만 표준 읽기는 `시월`·`유월` |
+| `육월` | `[(6.0,'')]` (이미 됨) | `6` | 회귀 테스트로 잠근다 |
+| `여든다섯` / `여든둘` | `native_items` → `85`/`82` (이미 됨) | `85`/`82` | `number_items`·`number_values`·자막 비교에는 안 잡힌다(아래) |
+| `여든다섯표` | `[]` | `85` | `_NAT_UNIT`(`:847`)에 `표` 없음 |
+
+게이트 전체(`audit_cuts`)에서 실제로 이렇게 터졌다(재현 확인):
+
+```
+# 대본 한글 · 음성/STT 아라비아 (업로드 게이트가 막은 형태)
+audit_cuts("표는 팔십이표 차이로 갈렸습니다.", 음성 "표는 82표 차이로 갈렸습니다.")
+  → [('number_misread', '음성에서 못 들은 숫자: 80'), ('number_subtitle', "자막 숫자 [] ≠ 대본 숫자 ['80']")]
+
+audit_cuts("찬성은 삼백사십사표였습니다.", 음성 "찬성은 344표였습니다.")
+  → [('number_subtitle', "자막 숫자 ['34'] ≠ 대본 숫자 []"), ('mispronounced', '음절 유사도 0.72 · CER 0.38')]
+
+audit_cuts("찬성은 삼백사십사표였습니다.", 음성/자막 동일)
+  → []          # 숫자가 0개로 세어져 '틀린 값'도 못 잡는다 (조용한 통과)
+
+audit_cuts("지난 십월 소비자물가는 육 점 사 퍼센트 올랐습니다.", 음성 "지난 시월 소비자물가는 …")
+  → [('number_misread', '음성에서 못 들은 숫자: 10')]      # TTS 가 정확히 '시월' 로 읽었는데 불합격
+```
+
+정규화 3종이 같은 문장을 서로 다르게 읽고 있다(실측):
+
+| 입력 | `number_ko.normalize_tts_text` | `number_ko.spell_numbers` | `tts_numbers.to_spoken` | `script_pronounce_guard.normalize_for_tts` |
+|---|---|---|---|---|
+| `10월 물가` | `10월 물가` | `십 월 물가` | `십월 물가` | `시월 물가` |
+| `6월 수출` | `6월 수출` | `육 월 수출` | `육월 수출` | `유월 수출` |
+| `344표 차이` | `344표 차이` | `344표 차이` | `삼백사십사표 차이` | `삼백사십사표 차이` |
+
+※ `script_pronounce_guard` 에는 이미 정답이 있다 — `:263` `_readings()` 의
+`if unit == "월" and v in (6, 10): out.append("유" if v == 6 else "시")`, `_date_found()` 의 months 별칭.
+**게이트·정규화 쪽에 그 규칙이 없는 것이 구멍**이다. 새 규칙을 발명하지 말고 이 선례를 단일 원천으로 삼는다.
+
+### 1-2. 요구 (이 범위만)
+1. `quality_gate` 파서가 **아라비아·한자어 수사·고유어 수사·월 별칭**을 모두 같은 값으로 읽는다.
+2. **자릿수 접두사 백트래킹 금지**: `82표`·`344표`·`1234명` 이 `8`·`34`·`1` 로 쪼개지지 않는다.
+3. **약단위**(`표·건·회·차·주·곳`)는 `(아라비아 수 | 수사 2자 이상) + 단위` 일 때만 인정하고,
+   `사표·사건·사회` 같은 낱말은 수로 읽지 않는다(오탐 금지 — 기존 `_GLUE_UNIT` 의 `만세` 보호와 같은 취지).
+4. **월 별칭**: `시월`→`10`, `유월`→`6`, `육월`→`6`, `정월`→`1`. 달(월) 뒤 수는 10 미만이어도 `number_items` 에서 버리지 않는다.
+5. **고유어 수사**: `여든다섯`→`85`, `여든둘`→`82`, `여든다섯표`→`85`, `열여덟 명`→`18`.
+   `_canon()`(비교 표준형)과 자막 대조(`audit_cuts` 의 `a = number_values(spoken)`)에서도 같은 값이어야 한다
+   (지금은 `여든다섯` 대본 + 자막 `85` → `number_subtitle` 오탐, `_canon` 불일치로 `mispronounced` 까지 난다).
+6. **자막 측 구절 추출**: `number_spans("표는 82표 차이")` → `["82표"]`.
+7. **정규화 3종 일치**: `normalize_tts_text`·`spell_numbers`·`to_spoken` 이 `script_pronounce_guard` 와 같은 월 표기를 낸다
+   (`10월`→`시월`, `6월`→`유월`). 그 밖의 달(`3월`·`12월`)은 지금처럼.
+8. `voice_precheck` 는 새 파서를 그대로 쓰게 유지한다(`from ai_gateway.quality_gate import _canon, _heard_numbers, _assign, _merge_split_numbers`).
+   함수를 복사하지 말고 공유하게 둔다.
+
+### 1-3. 검증된 초안 (이대로 넣으면 1-5 표가 전부 통과한다 — 임시로 넣어 확인함)
+`ai_gateway/quality_gate.py`:
+```python
+# ① 구절 추출(:375) — 자막 쪽 아라비아 수 포함, 약단위 추가
+_NUM_UNITS = "밀리리터|리터|kg|cm|mm|개월|원|개|병|명|초|분|시간|번|장|대|도|퍼센트|프로|배|표|건|회|차|주|곳"
+_NUM_SPAN = re.compile(rf"(?:\d[\d,]*(?:\.\d+)?(?![\d,])|[{_KO_NUM_CH}]{{2,}}(?:\s+[{_KO_NUM_CH}]+)*)(?:\s*(?:{_NUM_UNITS}))?")
+
+# ② 자릿수 접두사 금지 + 약단위(공백 있을 때만)
+_ARAB = r"\d[\d,]*(?:\.\d+)?(?![\d,])"
+_WEAK_UNITS = "표|건|회|차|주|곳"
+_VAL_RUN = re.compile(rf"(?:{_ARAB}|{_KTOK})(?:\s*(?:{_ARAB}|[{_KO_NUM_CH}]+))*{_KDEC}\s*([만억조])?"
+                      rf"(?:(?![가-힣])|(?=\s*(?:{_VAL_UNITS}))|(?=\s+(?:{_WEAK_UNITS}))"
+                      rf"|(?<!일)(?<![\d일]이)(?=(?:{_KO_PARTICLE}))(?P<particle>))")
+
+# ③ 월 별칭 + 약단위 띄우기(한 글자 수사는 건드리지 않는다)
+MONTH_ALIAS = {"시월": "십월", "유월": "육월", "정월": "일월"}
+_MONTH_RE = re.compile(rf"(?<![가-힣])({'|'.join(MONTH_ALIAS)})")
+_GLUE_WEAK = re.compile(rf"(\d[\d,]*(?:\.\d+)?|[{_KO_NUM_CHARS}]{{2,}})(?=(?:{_WEAK_UNITS}))")
+
+
+def _restore_months(text: str) -> str:
+    """'시월'→'십월', '유월'→'육월'. 낱말 속(예: '개시월')은 건드리지 않는다."""
+    return _MONTH_RE.sub(lambda m: MONTH_ALIAS[m.group(0)], text or "")
+
+
+def _num_space(text: str) -> str:
+    return _GLUE_WEAK.sub(r"\1 ", _GLUE_UNIT.sub(r"\1 ", _restore_months(text or "")))
+
+# ④ number_items — 달(월)은 10 미만도 남긴다
+        month = bool(re.match(r"\s*월", text[m.end():m.end() + 3]))
+        if v >= min_value or v != int(v) or unit or month:
+
+# ⑤ 고유어 수사 → 아라비아 (비교 표준형)
+_NAT_NUM_RE = re.compile(r"(?:아흔|여든|일흔|예순|마흔|서른|스물|열|하나|한|둘|두|셋|세|넷|네|다섯|여섯|일곱|여덟|아홉)"
+                         r"(?:하나|한|둘|두|셋|세|넷|네|다섯|여섯|일곱|여덟|아홉)?")
+
+
+def _native_to_digits(text: str) -> str:
+    """'여든다섯표'→'85표', '열여덟 명'→'18 명'. 한 글자 수사는 단위가 붙을 때만, 낱말 중간('두리번')은 그대로."""
+    def rep(m: re.Match) -> str:
+        tok = m.group(0)
+        if m.start() and re.match(r"[가-힣]", text[m.start() - 1]):
+            return tok
+        v = _native_value(tok)
+        if v is None:
+            return tok
+        if len(tok) == 1 and not re.match(rf"(?:{_NAT_UNIT})", text[m.end():m.end() + 3]):
+            return tok
+        return str(int(v))
+    return _NAT_NUM_RE.sub(rep, text or "")
+
+
+def _canon(text: str) -> str:
+    t = _num_space(apply_pronunciation(_native_to_digits(text or ""))).replace("%", " 퍼센트")
+    ...
+
+_NAT_UNIT = "명|개|살|시|번|달|해|권|장|대|마리|" + _WEAK_UNITS        # 여든다섯표·여든둘 건
+
+# ⑥ audit_cuts 자막 대조(:1036) — 대본이 고유어여도 비교되게
+            a = number_values(spoken[i]) + [v for v, _ in native_items(spoken[i])]
+```
+`studio/pipeline/number_ko.py` (월 표기 단일 원천):
+```python
+UNITS = (..., "도", "월")            # 정규화가 '10월' 을 보게 (개월 은 더 긴 대안이 먼저 걸린다)
+MONTH_SPECIAL = {6: "유월", 10: "시월"}
+
+
+def month_reading(n: int) -> str | None:
+    return MONTH_SPECIAL.get(n)
+```
+- `normalize_tts_text` 의 `rep` 첫머리: `if not frac and unit == "월" and month_reading(n): return month_reading(n)`
+- `spell_numbers` 의 `rep` 첫머리: `if not m.group(2) and m.group(3) == "월" and month_reading(n): return month_reading(n)`
+`ai_gateway/tts_numbers.py` — `to_spoken` 의 `_RE.sub` 뒤에:
+```python
+    t = re.sub(r"(?<![가-힣])(십월|육월)", lambda m: "시월" if m.group(1) == "십월" else "유월", t)
+```
+※ `month_reading` 정의는 `UNITS` 아래(상수부)로 올려도 된다. 순서만 맞으면 된다.
+※ **부작용(정상)**: `10월`·`6월` 이 든 컷은 `voice_precheck` 캐시 해시(`cut_hash(spoken,…)`)가 바뀌어 다음 렌더에서 1회 재합성된다.
+  이번 작업에서 렌더를 돌리지는 않는다.
+
+### 1-4. 오픈소스 라이브러리 검토 (도입은 금지)
+주열님 요청("오픈소스로 계속 확장")에 맞춰 **후보만 조사**하고 결과에 한 줄씩 남긴다.
+- `koreanize-mathtext`, `soynlp`, `KoNLPy` 계열 등 "한국어 숫자→수" 정규화 라이브러리를 이름·라이선스·의존성·유지보수 여부로 3~5개 적는다.
+- **설치·import·requirements 추가 금지.** 이유: 워커는 오프라인에서도 돌아야 하고, 숫자 파서는 결정론·회귀 고정이 생명이다.
+  실제 도입 판단은 주열님이 한다(이번 지시서는 "검토 결과 기록"까지).
+- 최종 파서는 **의존성 0 · 오프라인 · 단위 테스트**로 확정한다.
+
+### 1-5. 필수 테스트 (새 파일 `tests\test_number_gate_285.py`)
+네트워크·GPU·모델 없이 돈다. 값은 아래 표 그대로.
+
+```python
+# 값 복원 (number_items / number_values / native_items)
+82표→82, 344표→344, 팔십이표→82, 삼백사십사표→344, 일천이백삼십사→1234,
+육월→6, 시월→10, 유월→6, 6월→6, 10월→10,
+여든다섯→85, 여든둘→82, 여든다섯표→85, 여든둘 건→82, 스물한 개→21,
+사천이백삼십사만 원→42340000, 64만 9천 대→649000, 이십일 점 육 퍼센트→21.6, -21.6%→21.6
+
+# 오탐 금지 (반드시 [] 여야 한다)
+사표, 사건, 사회, 삼성, 일본, 만세, 일반형은, "이 사업은 일본 삼성", 보고서에 따르면
+
+# 구절 추출
+number_spans("표는 82표 차이") == ["82표"], number_spans("찬성은 344표") == ["344표"],
+len(number_spans(normalize_tts_text("정가 36,900원이 지금 23,800원이에요."))) == 2   # 기존 회귀
+
+# 게이트 전체 (audit_cuts) — 여기가 주열님이 막히던 자리
+("표는 팔십이표 차이로 갈렸습니다.", "표는 82표 차이로 갈렸습니다.", 자막 "표는 82표 차이로 갈렸습니다.") → []
+("찬성은 삼백사십사표였습니다.", "찬성은 344표였습니다.", 자막 동일) → []
+("지난 십월 소비자물가는 육 점 사 퍼센트 올랐습니다.", 음성 "지난 시월 소비자물가는 육 점 사 퍼센트 올랐습니다.") → []
+("여든다섯표 차이였습니다.", "85표 차이였습니다.", 자막 동일) → []
+("여든둘 개가 남았습니다.", "82개가 남았습니다.") → []
+# 틀린 값은 여전히 실패해야 한다 (관대해지면 안 된다)
+("찬성은 삼백사십사표였습니다.", "찬성은 3440표였습니다.") → number_misread 1건 이상
+("참가자는 열아홉 명입니다.", "참가자는 16명입니다.") → number_misread 1건 이상
+
+# 정규화 3종 일치
+normalize_tts_text("10월 물가") == spell_numbers("10월 물가") == to_spoken("10월 물가") == "시월 물가"
+같은 방식으로 "6월 수출" → "유월 수출"
+normalize_tts_text("3월 물가") == "3월 물가"    # 다른 달은 그대로
+```
+기존 테스트(`test_gate_native_numbers.py`·`test_gate_number_particle.py`·`test_gate_glued_units.py`·`test_number_ko.py`·`test_upload_gate.py`·`test_voice_plan.py`)가 **전부 그대로 통과**해야 한다.
+
+---
+
+## 2. 롱폼 유입형(trailer) 4단계 쇼츠 대본 템플릿
+
+### 2-1. 구조 (주열님이 정한 4단계 — 그대로)
+| 구간 | 역할 | 대본 규칙 | 컷/카드 |
+|---|---|---|---|
+| 0~3초 | 결과·충격 사실 훅 | 통념을 깨거나 손실·이득을 바로 건드린다 | 1비트, 카드 큰 글자에 핵심 수치 |
+| 3~15초 | 문제 제기 & 전개 | "왜 그럴까요?"로 질문, 표면 이유 1~2개만 | 2~4비트, 카드 전환 1.5~2초 리듬(짧은 문장으로 끊기) |
+| 15~30초 | 핵심 직전 클라이맥스 | 결정적 결론·수치를 **말하지 않고** 예고만 | 5~6비트, 큰 글자는 가림 표기(`결과는?`) |
+| 30~40초 | 절단 & 유도(CTA) | 인사 없이 **즉시 절단**, 하단 '관련 동영상' 유도 한 문장 | 마지막 1비트, 45자 이하 |
+
+완결형(`complete`)과의 차이: 전개 = A·B·C 요약 ✗ / **A가 왜 위험한지만** ○, 결론 = "C를 선택" ✗ / **"선택해야 할 단 하나의 기준은…"** ○,
+마무리 = "구독 눌러주세요" ✗ / **"전체 데이터와 해결책은 아래 본편에 있습니다"** ○.
+※ 오디오 J-cut/L-cut(0.2초 선행), 프레임 단위 즉시 컷, 롱폼 30초 재활용 클립 추출은 **렌더 쪽 일이라 이번 범위 밖**이다(아래 4절).
+
+### 2-2. `scripts\generate_issue_script.py`
+확인된 출발점: `PAYLOAD_KEYS`(:30) · `DEFAULT_CTA`(:38) · `build_prompt`(:94) · `schema_errors`(:164) ·
+`estimate_seconds`(:284) · `validate`(:290) · `finalize`(:313) · `run`(:350) · `selftest`(:416) · `main`(:452).
+`run()` 은 `--dry-run` 이면 **키 조회·API 호출 전에** 프롬프트만 출력하고 0 을 돌려준다(:359 부근) — 테스트는 이 경로를 쓴다.
+
+요구:
+1. `--mode {complete,trailer}` 추가(기본 `complete`). `run` 이 `build_prompt(..., mode=a.mode)`·`validate(d, facts, mode=a.mode)`·
+   `finalize(..., mode=a.mode)` 로 넘긴다.
+2. `TRAILER_CTA = "전체 데이터와 해결책은 아래 관련 동영상에 있습니다"` (29자, LIM_CARD 60 이내).
+   trailer 일 때 `DEFAULT_CTA`(구독 유도)를 쓰지 않는다. CLI `--cta` 는 그대로 우선.
+3. trailer 프롬프트 블록(기존 규칙 ①~⑧ 은 **그대로**, ⑨~⑬ 을 덧붙인다). ①(숫자는 facts 만)은 절대 완화하지 않는다.
+   ```
+   ⑨ 비트는 정확히 4단계다: 1번=훅(0~3초) / 2~4번=문제 제기·전개(3~15초, 카드가 1.5~2초마다 바뀌게 짧게) /
+      5~6번=클라이맥스(15~30초) / 7번=유도(30~40초).
+   ⑩ 전체 30~40초(공백 제외 195~260자), 문장 20~45자, 비트 7개(6~8 허용).
+   ⑪ 결론·정답·확정 수치를 마지막에 말하지 않는다. '실제로 계산해 보니 전혀 다른 결과가 나왔습니다'처럼 예고만 한다.
+   ⑫ '감사합니다·고맙습니다·이상입니다·구독·좋아요·다음에 만나요' 금지. 마지막 비트는 관련 동영상으로 넘기는 한 문장(45자 이하).
+   ⑬ 클라이맥스 카드 큰 글자는 수치를 가린 표기('결과는?', '○○○')를 쓴다. 숫자는 규칙①의 facts 값만 쓴다.
+   ```
+4. `trailer_errors(p)` (새 함수, `validate` 가 trailer 일 때만 호출) → 오류 목록:
+   - `cta` 에 `관련 동영상` 또는 `본편` 없음
+   - beats·cta·`meta.pinned` 에 금지 표현(`감사합니다|고맙습니다|이상입니다|마치겠습니다|구독|좋아요|다음에 만나요|다음 영상에서`)이 있음
+   - `estimate_seconds(p)` 가 28~42초 밖 (complete 는 지금처럼 **경고만**)
+   - beats 6~8 밖 (`schema_errors` 는 6~10 그대로 두고 trailer 만 좁힌다)
+   - 마지막 비트 문장 45자 초과
+5. `PAYLOAD_KEYS` 에 `script_mode` 추가. `finalize` 는 **trailer 일 때만** `p["script_mode"] = "trailer"` 를 넣는다
+   (complete 는 키를 넣지 않는다 = 기본값). `schema_errors` 는 `script_mode` 가 있으면 `{"complete","trailer"}` 만 허용.
+6. `--selftest` 에 trailer 3케이스 추가(네트워크 0회): 정상 trailer 통과 / `감사합니다` 포함 거부 / cta 미유도 거부.
+   기존 3케이스(정상·펜스·숫자 위반)는 그대로 통과해야 한다.
+7. `complete` 동작·출력·프롬프트는 **한 글자도 바뀌면 안 된다**(회귀).
+
+### 2-3. 주문서 계약 (`studio/direct_run.py`) — 한 키만 늘린다
+확인된 출발점: `JOB_KEYS["issue_short"]`(:29-31) · `check_issue`(:113).
+- `JOB_KEYS["issue_short"]` 에 `"script_mode"` 추가.
+- `check_issue` 에서 `script_mode` 가 있으면 `("complete","trailer")` 중 하나인지 검사(아니면 `ValueError`).
+- `docs/direct-run.md` 의 issue_short 키 표에 `script_mode`(선택, 기본 complete) 한 줄.
+- 이 키는 **추가형**이라 기존 주문서·워커 경로는 영향이 없다. `shorts_issue_json.load_order` 는 `parse_direct_obj` 를 그대로 쓰므로 자동으로 통과한다.
+- 계약 테스트에서 이 키 때문에 다른 검증이 깨지면, 키를 빼고 CLI 옵션만 남긴 뒤 **그 이유를 결과에 적는다**(임의로 다른 키를 고치지 않는다).
+
+### 2-4. `stats_longform\shorts_issue_json.py`
+확인된 출발점: `CPS = 6.5`(:21) · `estimate_sec`(:64) · `main` 의 `--dry-run` 출력(:311-320).
+요구:
+1. 순수 함수 `stage_plan(o) -> dict` 추가(렌더·ffmpeg 없음):
+   - 비트별 추정 초 = `len(공백 제거 문장)/CPS`, 누적 합으로 경계 계산.
+   - 배분 규칙(결정론): 1번=훅, 마지막=CTA, 남은 비트의 **앞 절반=전개, 뒤 절반=클라이맥스**(7비트면 2~4 전개, 5~6 클라이맥스, 6비트면 2~3·4~5, 8비트면 2~4·5~7).
+   - 반환: `{"total": 34.2, "stages": [{"stage": "hook|body|climax|cta", "from": 0.0, "to": 3.1, "beats": [1], "sec": 3.1}, …], "in_target": true}`
+     (`in_target` = 28 ≤ total ≤ 42)
+2. `--dry-run` 에서 `o.get("script_mode") == "trailer"` 이면 4단계 표와 검사 결과(길이·CTA 문구·금지 표현)를 **출력만** 한다.
+   **실패 코드를 새로 만들지 않는다**(검수 정보). `complete`·`script_mode` 없는 주문의 출력은 지금 그대로.
+3. `render_all`·`check_facts`·`precheck_*`·KPI·출력 경로는 건드리지 않는다.
+
+### 2-5. 문서
+`docs\issue-script-gen.md` 에 `## 유입형(trailer) 모드` 절 추가: 목적, 2-1 표, 비트 배분, 금지(인사·구독·결론), `TRAILER_CTA`,
+길이 30~40초(28~42 허용), 검증 항목, 사용 예(`--mode trailer`), 주문서 `script_mode` 키, "숫자는 facts 만" 규칙 유지 명시.
+
+### 2-6. 테스트 (새 파일 `tests\test_issue_trailer_285.py`, 네트워크·렌더 0회)
+1. `build_prompt(topic, facts, name, 7, mode="trailer")` 에 4단계 시간대(`0~3`, `3~15`, `15~30`, `30~40`)·`관련 동영상`·금지 표현 안내가 있다.
+2. `build_prompt(...)` 기본(complete) 결과에 trailer 문구가 **없다**(회귀).
+3. `main(["--topic",…,"--facts",tmp,"--mode","trailer","--dry-run"])` → rc 0, Gemini 키 없이도 통과(프롬프트만 출력). 캡처한 출력에 4단계 문구.
+4. 정상 trailer 문서 → `validate(doc, facts, "trailer")` 오류 0 / `schema_errors` 통과.
+5. `감사합니다` 포함 → 오류 1건 이상. 기본 구독 CTA → 오류. 마지막 비트 46자 → 오류. 추정 45초 → 오류.
+6. 같은 문서를 `mode="complete"` 로 → 오류 0(길이만 경고). 즉 모드별 판정이 갈리는지.
+7. `stage_plan` — 7비트 고정 문서: 훅 1비트·CTA 마지막·전개 3·클라이맥스 2, `total` 30~40, `in_target` True.
+8. `--selftest` rc 0 (기존 + trailer 3케이스).
+
+---
+
+## 3. 업로드 사후 기록 보강 (`youtube_uploader.py`)
+
+### 3-1. 확인된 출발점
+- `docs/AUDIT_E2E_20261214.md` 표 2-2: 리빙픽은 "업로드 리포트에서 리빙픽 파일 식별 못함 → 단계별 병목 재구성 불가",
+  통계 채널은 `published_pin_failed` 4건(영상은 올라갔고 고정댓글만 실패).
+- 지금 리포트 내용(`base_report` :305 · `run` :1413 · `finish` :1470 부근):
+  `episode`·`channel`·`url`·`ok`·`status`·`pinned_comment`·`comment_text`·`error`·`aspect`·`qc`·`pin_check`·`meta_generated`·`meta_source`
+  (+ `product_number`·`coupang_link` 는 메타 파일에 그 값이 있을 때만 :1492·:1494).
+  → **영상 파일명·바이트·상품명·주문서 이름이 없다.** 옛 리포트 3개(`docs\*_upload_report.json`)에는 `product_number` 조차 없다.
+- `pin_outcome`(:1198)은 `published_pin_failed` / `published_pin_unverified` 를 나누지만,
+  최종 `error` 는 "영상은 공개됐지만 고정댓글 실패 — 화면에 댓글이 없는지 먼저 확인" 같은 **일반 문구**이고,
+  `post_and_pin` 이 모은 `res["errors"]`(예: "고정 표시가 확인되지 않음", "고정 메뉴")는 `pin_check.errors` 에만 묻힌다.
+  `screenshot(page, episode, "pin_fail")`(:1559)의 경로도 **버려진다**.
+
+### 3-2. 요구
+1. 새 helper `video_identity(video)` → `{"name","bytes","mtime","path"}` (path 는 `ROOT` 기준 상대경로, 불가하면 파일명만).
+2. 새 helper `product_identity(order_arg, video, episode)` → `{"number","name","output_name","order"}`
+   - 주문서 후보: `--order` → 영상 옆 `{episode}_order.json` → `REPORT_DIR/{episode}_order.json` (지금 `auto_meta` 와 같은 규칙).
+   - 값은 `studio.pipeline.product_meta` 의 `littly_number()`·`product_name()` 을 쓴다(직접 파싱 금지).
+   - 파일이 없거나 깨지면 **조용히 `{}`** (업로드를 막지 않는다). 값·경로 전체를 로그에 찍지 않는다.
+3. `run()` 에서 `rep["video"] = video_identity(video)`(영상이 있을 때), `rep["product"] = product_identity(...)`(비어 있지 않을 때) 기록.
+   `--pin-only` 병합 경로(prev_rep 덮어쓰기)에서도 사라지지 않게 한다.
+4. 기존 `product_number`·`coupang_link` 키는 **그대로 둔다**(리틀리 동기화·대시보드가 읽는다). 새 `product` 는 추가 정보일 뿐이다.
+5. 고정댓글 실패 기록:
+   - `pin_outcome` 의 `error` 뒤에 원인을 붙인다: `f"{error} · 원인: {cause}"` (cause = `res["errors"][:3]` 을 `"; "` 로, 200자 제한).
+   - 새 순수 함수 `pin_fail_record(res, shot)` → `{"check","attempts","reason","shot"}` 를 만들어 `rep["pin_fail"]` 에 넣는다.
+   - `screenshot()` 결과를 `shot` 으로 넘긴다(지금은 버려짐). `pin_check`(check·attempts·errors)는 그대로 유지.
+6. 브라우저·업로드 동작은 **바꾸지 않는다**. 리포트에 남기는 일만 한다.
+
+### 3-3. 테스트 (새 파일 `tests\test_upload_report_285.py`, 브라우저 0회)
+`tests\test_uploader_pin_url.py` 의 패턴을 그대로 쓴다(`monkeypatch.setattr(yu,"REPORT_DIR",tmp_path)`,
+`launch` 를 `UploadError` 로 바꿔 브라우저 진입 차단, `write_report` 를 가로채 rep 확인).
+1. `--video`(가짜 mp4 파일 1개) + `--meta` + `--order`(리틀리 번호·상품명 있는 JSON) → `rep["video"]["name"]`·`rep["product"]["number"]`·`rep["product"]["name"]` 확인.
+2. 주문서 없음 → `rep["product"]` 없음, 예외 없음(업로드 중단 아님).
+3. `pin_outcome({"posted":True,"pin_clicked":False,...})` → `published_pin_failed` 이고 `error` 에 `원인:` 이 붙는다.
+4. `pin_fail_record(res, "x.png")` → `reason` 이 `res["errors"]` 첫 항목을 담고 `shot` 이 보존된다.
+5. `video_identity` 가 바이트·mtime 을 채우고, 없는 파일이면 예외 없이 `{"name": …}` 만.
+
+---
+
+## 4. 범위 밖 (다음 지시서 후보 — 이번에 하지 않는다)
+- J-cut/L-cut(다음 장면 소리 0.2초 선행), 마지막 대사 0.2초 내 프레임 절단 → `shorts_render`/`shorts_02` 렌더 영역.
+- 롱폼 본편의 갈등 고조 30초를 잘라 3초 훅만 붙이는 재활용 파이프라인 → 컷 추출 도구가 따로 필요.
+- 게이트가 계속 놓치는 발음(`피발류`·`무집`·`S&P`) 자동 사전 확장 → `script_pronounce_guard` 별건.
+
+## 5. 검증 · 커밋 · 푸시
+1. 관련 테스트:
+   `studio\.venv\Scripts\python.exe -m pytest tests -k "number or gate or upload or issue or tts or voice or trailer" -q` → **전부 통과**
+   (새 파일 3개 + 기존). 이 환경에서 원래부터 실패하던 것과 무관한 실패는 **고치지 말고** 파일명·한 줄 사유만 적는다.
+2. 전체: `studio\.venv\Scripts\python.exe -m pytest tests -q` — 이번 변경과 무관한 실패는 목록만.
+3. `studio\.venv\Scripts\python.exe scripts\generate_issue_script.py --selftest` → rc 0.
+4. 커밋은 작업별로 나눠도 된다. 메시지 예:
+   - `fix(gate): 한글 수사·월·약단위를 아라비아 값으로 복원 (#285)`
+   - `feat(issue): 롱폼 유입형 trailer 4단계 대본 모드 (#285)`
+   - `feat(upload): 리포트에 영상·상품 식별자와 고정댓글 실패 원인 기록 (#285)`
+   `git add` 는 **이 작업에서 만진 파일만** 지정한다(`git add -A` 금지).
+5. `git pull --rebase` → `git push origin main` (force 금지). 실패하면 로컬 커밋 SHA 와 사유를 남기고 1회만 재시도.
+
+## 마지막 확인 (결과 마지막에 반드시)
+1. 바뀐 파일 목록 + 커밋 SHA(들) + 푸시 성공 여부
+2. 1-5 표의 **전/후 값**: `82표`·`344표`·`팔십이표`·`삼백사십사표`·`시월`·`유월`·`여든다섯표`·`사표`·`사건`·`삼성` (수정 전/후)
+3. `audit_cuts` 재현 4건(위 1-1 코드블록)의 전/후 결과
+4. 테스트: 기존/신규 통과 수, 무관한 실패 목록
+5. `--selftest` rc, trailer dry-run 출력 예시 3~5줄(4단계 표)
+6. 리포트 예시: 3-3 의 1번 테스트로 나온 `video`·`product`·`pin_fail` 필드 값(가짜 데이터)
+7. 오픈소스 라이브러리 조사 결과(이름·라이선스·의존성·"도입 안 함" 이유) 3~5줄
+8. 렌더·TTS·Gemini 호출·업로드·로그인을 하지 않았다는 한 줄
