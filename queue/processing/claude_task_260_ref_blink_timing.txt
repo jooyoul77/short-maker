@@ -1,149 +1,147 @@
-[260] 참고 유튜브 영상 컷별 길이 · 눈 깜빡임 · 호흡 타이밍 분석 + 재사용 분석 도구(`studio/tools/video_cut_blink_analyzer.py`)
-작성: 금떵이 2026-12-13 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main `ea5b460`
-배경: #250~#257 정지 사진 눈꺼풀 워핑은 주열님 "눈꺼플이 다 뭉개지면서 망함"으로 반려, #258(GIF 깜빡임+MuseTalk)도 반려, #259(깜빡임 0 + 입만)이 이 주문 뒤에 돈다. 주열님 지시(2026-12-13 09:32): "내가보내준 유튭앵커를 컷신 다 잘라서 눈이 언제 감기는지를 보아야함" → 참고 영상 `https://youtu.be/gwi5TMO__7g` (박은주 아나운서스피치 「아나도 2회」, 18분 24초 = 1104초, 2020-09-13). 이어서(09:43): "작업환경을 유튭이나 영상을 다운받아서 분석할 수 있게 만들어놔".
-목적 두 가지 — ⑴ 이 영상의 **컷 길이·눈 깜빡임·쉼** 통계를 실측 수치로 뽑아 우리 앵커 쇼츠의 깜빡임 배치 규칙 근거로 쓴다. ⑵ 앞으로 **어떤 유튜브 URL·로컬 mp4든** 한 명령으로 같은 분석을 돌리는 도구를 저장소에 **영구 자산**으로 남긴다(일회성 스크립트 금지).
-저작권·범위: 원본 영상은 **분석용으로만** 받는다. 화면·음성을 재배포·재사용·업로드하지 않고, 컷별 길이·깜빡임 타이밍 **통계**만 남긴다. 분석이 끝나면 받은 mp4 는 지운다(§8). 시트·리포트는 내부 참고용이며 커밋하지 않는다(Drive 전달만).
+[260] 참고 앵커 영상 종합 분석 — 컷 · 눈 깜빡임 · 입 · 고개 · 어깨/손 · 옷 움직임 + 재사용 분석 환경(`studio/tools/video_motion_analyzer.py`)
+작성: 금떵이 2026-12-13 (10:05 개정) · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main `ad76c0d`
+배경: #250~#257 정지 사진 눈꺼풀 워핑은 "눈꺼플이 다 뭉개지면서 망함"으로 반려, #258(GIF 깜빡임+MuseTalk) 반려, #259(깜빡임 0 + 입만) 결과 대기. 주열님 지시 3건 — ⑴ (09:32) "내가보내준 유튭앵커를 컷신 다 잘라서 눈이 언제 감기는지를 보아야함" ⑵ (09:43) "작업환경을 유튭이나 영상을 다운받아서 분석할 수 있게 만들어놔" ⑶ (10:0x) "컷을 분석하는 오픈소스 찾아서 영상 사람의 움직임 눈 입 옷 움직임 등 분석할 수 있도록 환경을 만들어줘". 참고 영상 `https://youtu.be/gwi5TMO__7g` (박은주 아나운서스피치 「아나도 2회」, 18분 24초 = 1104초, 2020-09-13).
+목적 3가지 — ⑴ 이 영상 한 편을 **컷·눈·입·고개·어깨/손·옷**까지 실측 수치로 뜯어 우리 앵커 쇼츠의 움직임 설계 근거로 쓴다. ⑵ 앞으로 **어떤 유튜브 URL·로컬 mp4든** 한 명령으로 같은 분석을 돌리는 **재사용 도구**를 저장소 영구 자산으로 남긴다(일회성 스크립트 금지). ⑶ **오픈소스 선택 근거 + 라이선스 대장**을 남긴다.
+저작권·범위: 원본 영상은 **분석용으로만** 받는다. 화면·음성을 재배포·재사용·업로드하지 않고 통계·수치만 남긴다. 분석 후 받은 mp4 삭제(§11). 시트·리포트는 내부 참고용(시트는 커밋 X, Drive 전달만).
 
 ■ 0. 산출물 (이것만. 늘리지 않는다)
- 1. `studio/tools/video_cut_blink_analyzer.py` 신규 — 한 파일, §2 계약 그대로. **이 도구가 이번 작업의 본체다.**
- 2. `tests/test_video_cut_blink_analyzer.py` 신규 — §5. 네트워크·GPU·mediapipe 없이 통과.
- 3. `output/ref_analysis/ref260/` — `source.mp4`(분석 후 삭제) · `cuts.json` · `audio.json` · `ear.jsonl` · `ref_blink_260.json`. (커밋 금지)
- 4. `rendered/ref_blink_260/` — `ref_blink_sheet.png` · `ref_cut_sheet.png` · `ref_blink_timeline.png` · `ref_blink_260_metrics.json`. (커밋 금지)
- 5. `docs/reviews/ref_blink_260_report.md` — §7 형식. (커밋 O)
- 6. `docs/CLAUDE_HISTORY.md` 3줄 append(읽지 않음).
+ 1. `studio/tools/video_motion_analyzer.py` 신규 — **이번 작업의 본체**, §3 계약 그대로. 한 파일.
+ 2. `studio/tools/LICENSES.md` 신규 — §10 부품 라이선스 대장(§12 커밋 O).
+ 3. `tests/test_video_motion_analyzer.py` 신규 — §6. 네트워크·GPU·mediapipe 없이 통과.
+ 4. `output/ref_analysis/ref260/` — `source.mp4`(분석 후 삭제) · `cuts.json` · `audio.json` · `tracks.jsonl` · `ref_motion_260.json`. (커밋 금지)
+ 5. `rendered/ref_motion_260/` — `ref_blink_sheet.png` · `ref_motion_sheet.png` · `ref_face_timeline.png` · `ref_body_timeline.png` · `ref_motion_260_metrics.json`. (커밋 금지)
+ 6. `docs/reviews/ref_motion_260_report.md` — §9 형식. (커밋 O)
+ 7. `docs/CLAUDE_HISTORY.md` 3줄 append(읽지 않음).
 
 ■ 1. 입력 잠금
- - URL: `https://youtu.be/gwi5TMO__7g` 하나. 다른 영상·플레이리스트 받지 않는다(`noplaylist: True`).
- - 화질: `bv*[height<=1080]+ba/b[height<=1080]/b`, mp4 머지. 18분이면 200~500MB 예상. C:/D: 디스크 여유를 먼저 보고 5GB 미만이면 720p 로 내리고 그 사실을 적는다.
- - 다운로드가 "Sign in to confirm you're not a bot" 등으로 막히면 **우회 시도 2회까지만**: ⑴ `player_client` 를 `tv` → `android_vr` 순으로 1회씩, ⑵ `--cookies-from-browser chrome` 은 **시도하지 않는다**(쿠키·프로필 불가침). 그래도 막히면 지어내지 말고 exit 2 로 "다운로드 차단: <마지막 오류 300자>" 만 보고하고 끝낸다.
- - 기존 파일 수정 금지. 새 파일만 만든다. `queue/`·`work/anchor_studio_259*`·`queue/processing/*` 는 건드리지 않는다.
+ - URL: `https://youtu.be/gwi5TMO__7g` 하나(`noplaylist: True`). 화질 `bv*[height<=1080]+ba/b[height<=1080]/b`, mp4 머지.
+ - 다운로드가 "Sign in to confirm you're not a bot" 등으로 막히면 **우회 2회까지만**: ⑴ `player_client` = `tv` → `android_vr` 순 1회씩. ⑵ **쿠키·브라우저 프로필(`--cookies-from-browser`)은 쓰지 않는다**. 그래도 막히면 지어내지 말고 exit 2 로 "다운로드 차단: <마지막 오류 300자>" 만 보고하고 끝낸다.
+ - 기존 파일 수정 금지, 새 파일만. `queue/`·`queue/processing/*`·`work/anchor_studio_259*`·기존 도구·설정 건드리지 않는다.
 
-■ 2. 도구 계약 — `studio/tools/video_cut_blink_analyzer.py`
- 헤더 docstring 에 용도·명령 3개·스키마 이름(`video_cut_blink_v1`)·의존성(ffmpeg, cv2, Pillow, scenedetect 선택, mediapipe 선택)을 적는다.
- **mediapipe·scenedetect·yt_dlp 는 함수 안에서 lazy import** 한다(모듈 import 만으로는 아무것도 필요 없어야 테스트가 통과한다).
+■ 2. 오픈소스 스택 — 이 조합으로 확정한다(바꾸려면 이유·대안·라이선스를 리포트에 적고 바꾼다)
+| 역할 | 부품 | 라이선스 | 선택 이유 |
+|---|---|---|---|
+| 컷 감지 | **PySceneDetect** `ContentDetector` | BSD-3-Clause | CPU·모델 파일 불필요·결정적. 리포 `tools/analyze_real_short.split_cuts` 와 같은 threshold 27 / min_scene_len 8. 폴백: ffmpeg `select=gt(scene,0.30)` |
+| 눈·입·표정·고개 | **mediapipe FaceLandmarker**(478점 + **blendshapes** + **facial_transformation_matrixes**) | Apache-2.0 | eyeBlinkL/R·jawOpen·mouthSmile·browDown 이 0~1 점수로 바로 나오고 고개 4×4 행렬도 같이 준다 |
+| 어깨·팔·손 | **mediapipe PoseLandmarker**(33점) | Apache-2.0 | 같은 런타임·같은 모델 형식. 손 21점(HandLandmarker)은 이번엔 안 쓴다(비용) |
+| 옷·상체 미세 움직임 | **OpenCV Farneback optical flow** | Apache-2.0 | 모델 불필요, 상체 ROI 픽셀 움직임 강도 직접 측정 |
+| 오디오·쉼 | ffmpeg `silencedetect` | ffmpeg LGPL/GPL(실행 파일로만 호출) | 이미 쓰는 방식 |
+| 금지 | InsightFace(비상업), YOLO-pose(AGPL), OpenPose(모델 라이선스 불명), 유료 API | — | 상업 사용 가능한 부품만 |
+ - TransNetV2(딥러닝 컷 감지)는 GPU·모델 배포 조건 확인이 필요해 이번엔 **쓰지 않는다**(리포트 '오픈소스 선택' 절에 이유 한 줄).
+ - **패키지는 이미 있는 것을 재사용**한다: mediapipe·cv2·numpy 는 `work/anchor_gaze_gesture/venv`(§3-C). 새 pip 설치는 마지막 수단.
+ - 모델 파일(허용되는 유일한 다운로드): 얼굴 `work/anchor_gaze_gesture/models/face_landmarker.task`(이미 있음, 재다운로드 금지) / 포즈 `work/anchor_gaze_gesture/models/pose_landmarker_full.task` ← `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task` (실패 시 `.../pose_landmarker_lite/float16/latest/pose_landmarker_lite.task`).
 
- CLI (argparse, 한 파일):
+■ 3. 도구 계약 — `studio/tools/video_motion_analyzer.py`
+ 헤더 docstring: 용도 · 명령 4개 · 스키마 `video_motion_v1` · 의존성 · 라이선스(S Apache/Apache/BSD) · "원본 재배포 금지, 통계만".
+ **mediapipe·scenedetect·yt_dlp 는 함수 안에서 lazy import**(모듈 import 만으로 아무것도 필요 없어야 테스트가 통과).
  ```
- python -m studio.tools.video_cut_blink_analyzer run <INPUT> --name ref260 [--sample-fps 20] [--cleanup] [--max-seconds N]
- python -m studio.tools.video_cut_blink_analyzer cuts <INPUT> --name ref260
- python -m studio.tools.video_cut_blink_analyzer blink <cuts.json> [--sample-fps 20] [--out ear.jsonl]
- python -m studio.tools.video_cut_blink_analyzer selftest
+ python -m studio.tools.video_motion_analyzer run <INPUT> --name ref260 [--sample-fps 20] [--pose-fps 10] [--cleanup]
+ python -m studio.tools.video_motion_analyzer cuts <INPUT> --name ref260        # 다운로드+컷+오디오. scenedetect 등 이 venv 에서
+ python -m studio.tools.video_motion_analyzer track <cuts.json> --out tracks.jsonl [--sample-fps 20] [--pose-fps 10]   # mediapipe venv
+ python -m studio.tools.video_motion_analyzer report <cuts.json> --tracks tracks.jsonl [--name ref260]                # 통계·시트·리포트
+ python -m studio.tools.video_motion_analyzer selftest
  ```
- - `<INPUT>` = `http(s)://` URL 또는 존재하는 로컬 영상 경로. `--name` 기본값 = URL 이면 영상 id(`gwi5TMO__7g`), 파일이면 stem.
- - `run` = `cuts` → `blink`(별도 파이썬 프로세스로 실행, §2-C) → 통계·시트·리포트(§4·§7) → `--cleanup` 이면 mp4 삭제. 중간 산출물이 이미 있으면 재사용한다(같은 영상 두 번 받지 않는다).
- - 모든 경로는 `ROOT` 기준 상대경로로 출력 JSON 에 적는다.
+ - `<INPUT>` = `http(s)://` URL 또는 로컬 영상 경로. `--name` 기본 = 영상 id / 파일 stem.
+ - `run` = `cuts` → `track`(다른 인터프리터 subprocess, §3-C) → `report` → `--cleanup` 이면 mp4 삭제. 중간 산출물 있으면 재사용(같은 영상 두 번 받지 않는다). 모든 경로는 ROOT 기준 상대경로로 JSON 에 적는다.
+ - 종료코드: 성공 0, 다운로드 차단 2, 분석 실패 1(성공으로 넘기지 않는다).
 
- A. 컷 검출 (`cuts`)
-  - ffprobe 로 `duration`·`fps`·`width`·`height`·`codec`, 오디오 스트림 유무.
-  - scenedetect 가 import 되면 `detect(path, ContentDetector(threshold=27.0, min_scene_len=8))` — `tools/analyze_real_short.split_cuts` 와 같은 값. 결과는 `[(start,end)]` 초.
-  - 없으면 ffmpeg 폴백: `ffmpeg -hide_banner -i SRC -vf "select='gt(scene,0.30)',metadata=print:file=-" -an -f null -` 의 `pts_time` 을 경계로. 폴백을 썼으면 `detector` 에 `"ffmpeg_scene"` 로 적는다(조용히 넘기지 않는다).
-  - 컷이 1개뿐이면(전환 없음) 그 사실을 `summary` 에 적고 진행한다.
-  - `cuts.json` = `{"schema":"video_cut_blink_v1","stage":"cuts","input":…,"name":…,"source":…,"meta":{duration,fps,w,h,codec,has_audio},"detector":…,"cuts":[{i,start,end,dur}],"audio":{…}}`
-  - 오디오 분석(ffmpeg, `studio/anchor_tuner/voice_timeline.analyze` 와 같은 식): `silencedetect=noise=-32dB:d=0.18` → `silences[(s,e)]`, `speech_segments[(s,e)]`(`speech_segments(silences, duration)` 재사용 또는 같은 규칙), 0.1초 창 `rms` 는 **저장하지 않고 요약값만**(`speech_ratio`, `n_rests`, `rest_mean_s`, `rest_median_s`, `longest_rest_s`).
+ A. `cuts` — ffprobe(`duration,fps,w,h,codec,has_audio`) → PySceneDetect(없으면 ffmpeg 폴백, `detector` 에 `"pyscenedetect_content"`/`"ffmpeg_scene"` 기록) → 컷이 1개면 그 사실을 summary 에 적고 진행. 오디오: `silencedetect=noise=-32dB:d=0.18` → `silences[(s,e)]` + `speech_segments`(리포 `voice_timeline.speech_segments` 같은 규칙) + 요약(`speech_ratio`,`n_rests`,`rest_mean_s`,`rest_median_s`,`longest_rest_s`).
+   `cuts.json` = `{"schema":"video_motion_v1","stage":"cuts","input","name","source","meta":{…},"detector","cuts":[{i,start,end,dur}],"audio":{…}}`
 
- B. 눈 깜빡임 (`blink`) — mediapipe
-  - 얼굴: `work/anchor_gaze_gesture/models/face_landmarker.task` (없으면 중단·보고. 모델 다운로드 금지). `vision.FaceLandmarkerOptions(num_faces=1, running_mode=VIDEO)`.
-  - 샘플링: `step = max(1, round(fps/sample_fps))` (기본 20fps. 영상 fps 가 20 미만이면 원본 fps 그대로). 프레임 번호 `n`, 시각 `t=n/fps`.
-  - 프레임마다: 오른눈(화면 왼쪽) `[33,160,158,133,153,144]`, 왼눈 `[362,385,387,263,373,380]`.
-      `w = |p0.x-p3.x|`, `gap = (|p1.y-p5.y| + |p2.y-p4.y|)/2`, `ratio = gap/w` (x·y 모두 **픽셀** 기준, 얼굴 크기 정규화 없음 — 비율이라 무차원).
-      `ear = (ratio_r + ratio_l)/2`, `ear_r`·`ear_l` 도 따로 기록. 얼굴 없으면 `null`.
-      `mouth = |p13.y-p14.y| / face_h` (face_h = 랜드마크 bbox 높이) — 말 구간 대조용 참고값.
-      `face_box = [x,y,w,h]`(픽셀), `face_h`.
-  - 출력 `ear.jsonl` 한 줄 = `{"n":…,"t":…,"ear":…,"ear_r":…,"ear_l":…,"mouth":…,"face_box":[…]}`, 마지막 줄에 `{"meta":{…,"thr":…,"p50":…,"p80":…,"sample_fps":…,"model":"mediapipe_face_landmarker_478","face_coverage":…}}`.
-  - `thr = clamp(0.55 * p80(ear≠null), 0.05, 0.14)`. p50·p80·thr 를 JSON·리포트에 적는다(영상마다 달라서 고정값 금지).
+ B. `track` — 한 번의 디코드 패스, `step = max(1, round(fps/sample_fps))`(기본 20fps, 원본 fps 가 그보다 낮으면 원본).
+   · **얼굴**: FaceLandmarker(`num_faces=1`, `running_mode=VIDEO`, `output_face_blendshapes=True`, `output_facial_transformation_matrixes=True`).
+     - `ear_r` = 오른눈(화면 왼쪽) `[33,160,158,133,153,144]`, `ear_l` = 왼눈 `[362,385,387,263,373,380]`, `ratio = ((|p1.y-p5.y|+|p2.y-p4.y|)/2) / |p0.x-p3.x|`(픽셀), `ear = (r+l)/2`.
+     - blendshapes 에서 `eyeBlinkLeft`,`eyeBlinkRight`,`jawOpen`,`mouthSmileLeft`,`mouthSmileRight`,`browDownLeft`,`browDownRight` → `blink = (L+R)/2`, `jaw`, `smile`, `brow`.
+     - 고개: `facial_transformation_matrix`(16개 flatten) → `R = reshape(4,4)[:3,:3]` → `pitch=asin(-R[2,0])`, `yaw=atan2(R[1,0],R[0,0])`, `roll=atan2(R[2,1],R[2,2])` (도 단위). **정면 프레임에서 |yaw|,|pitch|,|roll| < 10° 인지 3프레임으로 sanity 확인**; 아니면 축 규약을 바꿔 다시 잡고 리포트에 적는다(조용히 넘기지 않는다).
+     - `face_box`, `face_h`. 얼굴 없으면 해당 필드 `null`.
+   · **포즈**(`pose_fps` 기본 10fps 로, 얼굴의 절반 샘플): PoseLandmarker(`num_faces` 아님, `running_mode=VIDEO`, `num_poses=1`). 11·12 어깨, 13·14 팔꿈치, 15·16 손목, 23·24 골반.
+     - `torso_w` = |x11-x12|(px), `shoulder_c` = 어깨 중점, `wrist_l/r`, `arm_up` = 손목 y < 어깨 y - 0.1.
+     - 속도 = 초당 이동량 ÷ `torso_w` (단위 `torso-width/s`). 손목 visibility>0.5 일 때만.
+   · **flow**(`pose_fps` 와 같은 주기): 상체 ROI = 어깨·골반 bbox 를 상하 15% 패딩, 얼굴 bbox 제외, 프레임 안으로 clip. 회색조로 줄여 폭 240 → `calcOpticalFlowFarneback(0.5,3,15,3,5,1.2)` → `mag`, `flow_mean = mean(mag)*scale(원본 px 환산)`, `flow_p90 = percentile(mag,90)*scale`, `flow_quiet_ratio = mean(mag < 0.5)`. 초당·torso 폭 정규화 값도 같이(`flow_mean_per_s`, `flow_mean_torso`). 포즈 없으면 얼굴 bbox 아래 고정 박스(화면 중앙 0.62~0.95 높이)로 대체하고 `roi_src="fallback"` 기록.
+   · `tracks.jsonl` 한 줄 = `{"n","t","ear","ear_r","ear_l","blink","jaw","smile","brow","yaw","pitch","roll","face_box","face_h","torso_w","sh_l","sh_r","wrist_l","wrist_r","arm_up","flow_mean","flow_p90","flow_quiet_ratio","roi_src"}`, 마지막 줄 `{"meta":{fps,sample_fps,pose_fps,model_face,model_pose,thr,p50,p80,n_frames,face_coverage,pose_coverage,elapsed_s}}`.
+   · `thr = clamp(0.55*p80(ear≠null), 0.05, 0.14)`.
 
- C. mediapipe 실행 환경 결정(순서대로, 첫 성공에서 멈춤. **이미 있는 패키지를 다시 설치하지 않는다**)
-   ① `--py-mp` 인자 ② 환경변수 `MP_PY` ③ `work/anchor_gaze_gesture/venv/Scripts/python.exe` 존재 → `-c "import mediapipe"` 성공 시 사용 ④ 현재 인터프리터에 mediapipe 있으면 그대로 ⑤ 위가 전부 없으면 `work/ref_blink_260/venv` 새로 만들고 `pip install mediapipe opencv-python numpy`(10분 상한, 실패하면 중단·보고).
-   `run` 은 ③~⑤로 고른 인터프리터로 `blink` 서브커맨드를 subprocess 실행하고(로그 `output/ref_analysis/ref260/logs/blink.log`), 종료코드가 0이 아니면 **성공으로 넘기지 않고** exit 1 + 로그 마지막 300자.
+ C. 실행 인터프리터 결정(순서대로, 첫 성공에서 멈춤. **이미 있는 패키지를 다시 설치하지 않는다**): ① `--py-mp` ② env `MP_PY` ③ `work/anchor_gaze_gesture/venv/Scripts/python.exe` (`-c "import mediapipe, cv2"` 성공 시) ④ 현재 인터프리터에 mediapipe 있으면 그대로 ⑤ 없으면 `work/ref_motion_260/venv` 새로 + `pip install mediapipe opencv-python numpy`(10분 상한, 실패 시 중단·보고).
+   `run` 은 고른 인터프리터로 `track` 을 subprocess 실행(로그 `output/ref_analysis/ref260/logs/track.log`), 종료코드 0 아니면 exit 1 + 로그 마지막 300자.
 
- D. 통계 함수(순수 함수, 테스트 대상)
-  - `eye_ratio(pts, idx)` → float  (idx 6점, `pts` 는 `[[x,y],…]`)
-  - `detect_blinks(ear, t, thr, max_dur_s=0.9)` → `{"blinks":[{start_s,trough_s,end_s,dur_ms,depth}], "long_closures":[…]}`:
-     · `ear < thr` 인 연속 구간, **1프레임 구멍은 메운다**
-     · 길이 `2 ≤ n`, `(end-start) ≤ max_dur_s` 인 것만 blink. 넘으면 `long_closures`(감고 있음/아래 보기)로 따로.
-     · `depth = 1 - min(ear)/thr`
-  - `cut_guard(blinks, cuts, gap_s=0.12)` → 컷 경계 **직후** `gap_s` 안에 시작한 blink 는 버리고 `dropped` 수를 남긴다(추적 리셋 오검출).
-  - `classify(t, cuts, silences, pre_s=0.8)` → 태그 목록 `["pre_cut","rest","speech","post_cut"]` (중복 허용). 대표 라벨 우선순위 `pre_cut > rest > post_cut > speech`.
-  - `cuts_from_boundaries(bounds, total, min_len=0.3)` → `[{start,end,dur}]`
-  - `summarize(...)` → §4-C 키 전부.
+ D. 순수 함수(테스트 대상) — `eye_ratio(pts, idx)` · `euler_from_matrix(m16)` · `detect_blinks(ear, t, thr, max_dur_s=0.9)` · `detect_blinks_blend(blink, t, thr=0.55, max_dur_s=0.9)` · `combine_blinks(ear_ev, blend_ev, tol_s=0.12)` · `cut_guard(blinks, cuts, gap_s=0.12)` · `classify(t, cuts, silences, pre_s=0.8)` · `cuts_from_boundaries(bounds, total, min_len=0.3)` · `motion_events(yaw,pitch,roll,jaw,arm_up,t)` · `summarize(...)` · `thr_from(p50,p80)`.
 
-■ 3. 실행 (한 명령)
- `studio\.venv\Scripts\python.exe -m studio.tools.video_cut_blink_analyzer run https://youtu.be/gwi5TMO__7g --name ref260 --sample-fps 20 --cleanup`
- - 시작 전: `python -m ai_gateway.vram_guard --status`, 디스크 여유(C:, D:). ComfyUI(8188) 켜지 않는다. Ollama 동시 실행 금지.
- - 예상: 다운로드 2~5분 · 컷 검출 1분 · blink 8~15분(1104초×20fps=22,080프레임) · 통계·시트·리포트 10분. **시간 상한 60분**.
- - 60분을 넘길 것 같으면: 이미 나온 `cuts.json`·부분 `ear.jsonl` 로 §4 통계를 내고, blink 를 30초 간격 10개 구간 표본(`--max-seconds` 대신 구간 표본)으로 줄여 돌린 뒤 "전 구간 아님"을 리포트 제목 옆에 적는다.
+■ 4. 알고리즘 세부(이 값 그대로. 바꾸면 전/후 값을 리포트에 남긴다)
+ blink(EAR): `ear < thr` 연속 구간, **1프레임 구멍 메움**, 길이 `2 ≤ n ≤ 0.9*fps` 만 blink, 넘으면 `long_closures`(감고 있음/아래보기). `depth = 1 - min(ear)/thr`.
+ blink(blendshape): `blink > 0.55` 연속 구간, 같은 길이 규칙. 두 검출을 `tol_s 0.12` 로 묶어 **일치율**을 내고, **최종 목록은 둘 중 하나라도 잡은 것의 합집합**(`src` = `"ear"|"blend"|"both"`), 일치율·각 검출 개수를 리포트에 적는다.
+ cut_guard: 컷 경계 **직후 0.12초** 안에 시작한 blink 는 버리고 `dropped_at_cut` 로 센다(추적 리셋 오검출).
+ 입: `jaw` 0~1. `mouth_open` = jaw ≥ 0.25 가 2샘플 이상. **입 벌림 사이클** = jaw 가 0.15 를 상향 통과한 횟수(말 더듬 단위). 말 구간/쉼 구간의 jaw 평균·중앙·최대를 따로 낸다(쉼에서 닫히는지가 핵심).
+ 고개: `head_speed = (|Δyaw|+|Δpitch|+|Δroll|)/Δt`(°/s). `nod` = pitch 가 3° 이상 변했다 1.2초 안에 절반 이상 돌아옴. `turn` = |yaw| ≥ 5° 가 0.3초 이상 유지. 컷마다 개수·`head_speed` mean/p90·yaw/pitch/roll 범위(p90-p10).
+ 몸: `sh_speed`(어깨 중점), `wrist_speed`(손목 평균, 보일 때만), `arm_up_ratio`(샘플 중 손목>어깨 비율). 단위 `torso-width/s`.
+ 옷: `flow_mean`,`flow_p90`(px/s), `flow_quiet_ratio`. `pose_src` fallback 비율을 적는다.
+ 맥락: 태그 `pre_cut`(컷 0.8초 전) · `rest`(silence 안) · `post_cut`(컷 0.5초 후) · `speech`. 대표 라벨 우선순위 `pre_cut > rest > post_cut > speech`.
 
-■ 4. 통계·시트 (정확히 이 값·이 그림)
- A. **컷별 표** — 모든 컷. 열: `#` · `시작` · `끝` · `길이(초)` · `얼굴%` · `깜빡임 n` · `깜빡임 시각(컷 기준 상대 초)` · `지속(ms)` · `대표 맥락`.
-   `얼굴%` = 그 컷 프레임 중 얼굴이 잡힌 비율. 50% 미만 컷은 `깜빡임 n` 을 `n/a` 로 두고 통계에서 뺀다(빼면 그 수를 적는다).
-   컷이 40개를 넘으면 리포트 본문에는 **전 컷 표를 그대로 넣고**(18분 강의라 20~60개 예상, 길어도 생략 금지) 표 아래에 길이 상위 5컷·0깜빡임 컷 비율을 요약한다.
- B. **대표 시트** `rendered/ref_blink_260/ref_blink_sheet.png` — **2행 × 8열**, 칸 320×240 고정(빈 칸 회색).
-   · 행1 = **컷 경계에 가장 가까운 깜빡임**, 행2 = **지속시간 중앙값에 가장 가까운 깜빡임**.
-   · 각 행은 그 trough 기준 **-350ms ~ +350ms** 를 원본 fps 로 다시 읽어(cv2) 8프레임 균등. 크롭 = 양눈 union 박스 + 좌우 40%·상하 120% 패딩, ×3 확대, 칸에 맞게 리사이즈(찌그러뜨리지 말고 letterbox).
-   · 라벨 영문만: `t=123.45s  -140ms  ear 0.061`. 행 제목 `blink A: nearest cut (#12, 0.31s before)` / `blink B: median 190ms`.
-   · **눈이 감긴 프레임이 실제로 감겨 보이는지 내가 직접 열어 확인**한다. 안 감겨 보이면 검출이 틀린 것이므로 `thr`·인덱스를 다시 잡고, 그래도 안 되면 "자동 검출 불신"을 리포트에 적는다(감춘 채 통계만 내지 않는다).
- C. **요약 JSON** `ref_blink_260.json` · `ref_blink_260_metrics.json` (같은 값) 키:
-   `n_cuts`, `cut_mean_s`, `cut_median_s`, `cut_p10_s`, `cut_p90_s`, `cut_min_s`, `cut_max_s`,
-   `zero_blink_cut_ratio`, `zero_blink_cut_ratio_under3s`, `zero_blink_cut_ratio_3s_plus`,
-   `n_blinks`, `blinks_per_min`, `interval_mean_s`, `interval_median_s`, `interval_p10_s`, `interval_p90_s`,
-   `dur_mean_ms`, `dur_median_ms`, `dur_p10_ms`, `dur_p90_ms`, `n_long_closures`,
-   `share_speech`, `share_rest`, `share_pre_cut`, `share_post_cut`,   ← blink 개수 기준 비율, 합 100 아님(중복 태그)
-   `blink_within_1s_after_cut`, `blinks_per_10s_p50`, `blinks_per_10s_p90`,
-   `speech_ratio`, `n_rests_per_min`, `rest_mean_s`, `rest_median_s`, `longest_rest_s`,
-   `face_coverage`, `face_h_median_px`, `thr`, `p50`, `p80`, `sample_fps`, `dropped_at_cut`, `detector`, `elapsed_s`
- D. `rendered/ref_blink_260/ref_blink_timeline.png` — 1800×420. x=0~duration, EAR 곡선(1800점 min/max), 컷 경계 회색 세로선, blink 빨간 점. x축 60초 눈금 라벨 영문(`0s`,`60s`…). y축 `EAR`.
- E. `rendered/ref_blink_260/ref_cut_sheet.png` — 4행×3열, 컷이 12개 이하면 전부, 넘으면 균등 12개. 각 칸 = 컷 중앙 프레임 폭 360, 라벨 `#7 2.41s`.
+■ 5. 통계·시트
+ A. **컷별 표**(모든 컷, 생략 금지). 열: `#` · `시작` · `끝` · `길이` · `얼굴%` · `깜빡임 n(시각)` · `감김 ms` · `jaw 평균/최대` · `입사이클/분` · `고개 °범위 · °/s` · `어깨·손목 torso/s` · `옷 flow px/s` · `맥락`. 얼굴 50% 미만 컷은 blink `n/a`(빼면 그 수를 적는다).
+ B. `ref_blink_sheet.png` — 2행×8열, 칸 320×240, 빈 칸 회색. 행1 = 컷 경계에 가장 가까운 blink, 행2 = 지속 중앙값에 가장 가까운 blink. 각 행은 trough 기준 **-350~+350ms** 를 원본 fps 로 다시 읽어(cv2) 8프레임, 크롭 = 양눈 union 박스 + 좌우 40%·상하 120% 패딩, ×3 확대 letterbox. 라벨 영문 `t=123.45s -140ms ear 0.061`, 행 제목 `blink A: nearest cut (#12, 0.31s before)` / `blink B: median 190ms`.
+ C. `ref_motion_sheet.png` — 4행×3열, 컷이 12개 이하면 전부·넘으면 균등 12개. 각 칸 = 컷 중앙 프레임(폭 360) + **포즈 골격선(어깨·팔·손목·골반) + 상체 ROI 박스** 오버레이, 라벨 `#7 2.41s flow 1.2 head 3.1`.
+ D. `ref_face_timeline.png` — 1800×420, 위 EAR·아래 jawOpen, 컷 경계 회색 세로선, blink 빨간 점, x축 60초 눈금.
+ E. `ref_body_timeline.png` — 1800×420, 위 head_speed(°/s)·아래 flow_mean(px/s), 컷 경계선, x축 60초 눈금.
+ F. **요약 JSON**(`ref_motion_260.json`=`…_metrics.json` 같은 값): `n_cuts`,`cut_mean_s`,`cut_median_s`,`cut_p10_s`,`cut_p90_s`,`cut_min_s`,`cut_max_s`,`zero_blink_cut_ratio`,`zero_blink_cut_ratio_under3s`,`zero_blink_cut_ratio_3s_plus`,`n_blinks`,`blink_src_both_ratio`,`blinks_per_min`,`interval_mean_s`,`interval_median_s`,`interval_p10_s`,`interval_p90_s`,`dur_mean_ms`,`dur_median_ms`,`dur_p10_ms`,`dur_p90_ms`,`n_long_closures`,`share_speech`,`share_rest`,`share_pre_cut`,`share_post_cut`,`blink_within_1s_after_cut`,`blinks_per_10s_p50`,`blinks_per_10s_p90`,`speech_ratio`,`n_rests_per_min`,`rest_mean_s`,`rest_median_s`,`longest_rest_s`,`jaw_mean_speech`,`jaw_mean_rest`,`jaw_max`,`mouth_cycles_per_min`,`nod_per_min`,`turn_per_min`,`head_speed_mean`,`head_speed_p90`,`yaw_range_p90`,`shoulder_speed_mean`,`wrist_speed_p90`,`arm_up_ratio`,`flow_mean_overall`,`flow_p90_overall`,`face_coverage`,`pose_coverage`,`roi_fallback_ratio`,`face_h_median_px`,`torso_w_median_px`,`thr`,`p50`,`p80`,`sample_fps`,`pose_fps`,`dropped_at_cut`,`detector`,`elapsed_s`.
 
-■ 5. 테스트 — `tests/test_video_cut_blink_analyzer.py` (6~8개, 네트워크·GPU·mediapipe 없이)
- ① `eye_ratio` 합성 6점(눈 뜬 모양 / 완전히 감은 모양) → 기대값 ±1e-6, `detect_blinks` 의 depth 계산 확인
- ② `detect_blinks` 합성 시계열(뜬 구간 0.30, 0.06 로 4프레임 파인 곳 2개, 1프레임 딥 1개, 1.2초 감김 1개) → blink 2개 · long_closures 1개 · 1프레임 딥 무시 · `dur_ms` 가 4/fps*1000 ± 1
- ③ `classify`: 컷 0.5초 전 → `pre_cut`, silence 안 → `rest`, 그 외 → `speech`, 컷 직후 → `post_cut`
- ④ `cuts_from_boundaries([5.0, 12.5], 20.0)` → 3컷 (0~5, 5~12.5, 12.5~20), `min_len` 미만 경계는 합쳐짐
- ⑤ `summarize` 합성 입력 → `zero_blink_cut_ratio` 0.75 (4컷 중 3컷 0), `zero_blink_cut_ratio_under3s` 가 3초 미만 컷만 세는지
- ⑥ `import studio.tools.video_cut_blink_analyzer` 가 mediapipe·scenedetect·yt_dlp 없이 성공(lazy import 확인), `--help` 문자열에 4개 서브커맨드
- ⑦ `thr_from(p50,p80)` 클램프: p80=0.10 → 0.055, p80=0.40 → 0.14, p80=0.02 → 0.05
- `studio\.venv\Scripts\python.exe -m pytest tests/test_video_cut_blink_analyzer.py -q` **1회**. 마지막 줄을 리포트에 그대로.
+■ 6. 테스트 — `tests/test_video_motion_analyzer.py` (8~10개, 네트워크·GPU·mediapipe 없이)
+ ① `eye_ratio` 합성 6점(뜬/감은) 기대값 ±1e-6 ② `detect_blinks` 합성(뜬 0.30 + 4프레임 딥 2개 + 1프레임 딥 + 1.2초 감김) → blink 2·long 1·1프레임 무시·`dur_ms` 오차 ≤ 1 ③ `detect_blinks_blend` 0.55 임계 동작 ④ `combine_blinks` EAR만/둘 다/붙어있는 오검출 병합·`src` 값 ⑤ `classify` 4태그·우선순위 ⑥ `euler_from_matrix` 합성 회전(rz 90°) → yaw 90° ±0.5, 항등행렬 → 0 ⑦ `cuts_from_boundaries([5,12.5],20)` → 3컷·`min_len` 미만 병합 ⑧ `motion_events` 합성 pitch 5° 딥 3회 → nod 3, jaw 0.15 상향 4회 → cycles 4 ⑨ `summarize` 합성 → `zero_blink_cut_ratio` 0.75·3초 미만 비율 분리 ⑩ lazy import(`mediapipe`·`scenedetect`·`yt_dlp` 없이 import 성공) + `thr_from` 클램프(p80 0.10→0.055, 0.40→0.14, 0.02→0.05).
+ `studio\.venv\Scripts\python.exe -m pytest tests/test_video_motion_analyzer.py -q` **1회**, 마지막 줄을 리포트에 그대로.
 
-■ 6. 게이트 (스스로 검증. 판정은 주열님이 한다)
- ① 다운로드: 영상 1개·mp4·`ffprobe` duration 1104±5초(다르면 실제 값 그대로 적고 진행). 실패면 exit 2.
- ② 컷: `n_cuts` ≥ 3 이고 컷 합이 duration 의 99~101%. 1~2컷이면 "전환 거의 없음"으로 적고 그대로 진행(수치를 만들지 않는다).
- ③ blink: `face_coverage` ≥ 0.7. 0.7 미만이면 §4-A `n/a` 컷 목록을 리포트에 적는다. `thr`·`p50`·`p80` 기록.
- ④ 육안: `ref_blink_sheet.png` 두 행에서 trough 프레임의 눈이 실제로 감겨 있는지 **한 줄로 판정**(맞음/아님/애매). "아님"이면 자동 수치의 신뢰도를 리포트에 명시하고 blink 개수·간격은 "참고값"으로만 쓴다.
- ⑤ 시각: 두 시트·타임라인이 열리고 라벨이 읽히는지(크기·깨짐) 확인. 잘린 크롭을 내지 않는다.
- ⑥ 테스트: §5 마지막 줄 실제 출력.
- ⑦ **확인 못 한 것을 통과로 쓰지 않는다.** 잰 값과 눈으로 본 값을 구분해 적는다.
+■ 7. 실행 (한 명령)
+ `studio\.venv\Scripts\python.exe -m studio.tools.video_motion_analyzer run https://youtu.be/gwi5TMO__7g --name ref260 --sample-fps 20 --pose-fps 10 --cleanup`
+ - 시작 전: 디스크 여유(C:, D:), `python -m ai_gateway.vram_guard --status`. ComfyUI(8188) 켜지 않는다. Ollama 동시 실행 금지.
+ - 예상: 다운로드 3~6분 · 컷 1~2분 · track 20~35분(22,080 프레임 얼굴 + 11,040 포즈·flow) · 통계·시트·리포트 12분.
+ - **먼저 300프레임으로 속도를 재고** 예상 총 시간이 30분을 넘으면 ⑴ 포즈를 `pose_landmarker_lite` 로, ⑵ `--sample-fps 15`(blink 해상도 67ms) 로 낮춰 다시 시작하고 **낮춘 사실과 이유를 리포트에 적는다**.
+ - **시간 상한 75분**. 넘으면 그때까지 잰 것만 내고 못 한 것을 적는다.
 
-■ 7. 리포트 — `docs/reviews/ref_blink_260_report.md` (이 순서·이 이름 그대로)
- 1) 한 줄 요약(3줄 이내) — 이 영상의 컷 리듬과 깜빡임 규칙을 한 문장으로
- 2) 입력·방법 — URL·제목·채널·길이·해상도·fps, 컷 검출기, blink 검출기·thr, 샘플 fps, 소요
- 3) **핵심 수치 표** — §4-C 키 전부(값 + 단위)
- 4) **컷별 표** — §4-A
- 5) 컷 길이 분포 — 10구간 히스토그램(개수) 또는 p10/50/90 요약 + `STANDARDS.md` 기준(첫 컷 0.6~1.2초·평균 0.9~1.7초)과 비교 한 줄. **강의 영상이라 쇼츠 기준과 다르다는 점을 명시**
- 6) 깜빡임 간격·지속 분포 — 간격 p10/50/90, 지속 p10/50/90, 10초당 개수 p50/p90
- 7) **언제 감는가** — 말 중/쉼/컷 직전/컷 직후 비율, 컷 직후 1초 이내 비율, 쉼 시작·끝 기준 오프셋 분포(±0.3초 구간별 개수)
- 8) **대표 깜빡임 해석** — 시트 두 행을 눈으로 본 소견(감김 확인·검출 신뢰도)
- 9) **우리 앵커 쇼츠에 적용** — 이 수치로 정한 규칙 3~5줄을 **숫자로** 쓴다(예: "12초 클립에 0~2회", "쉼 구간 중앙", "컷 경계 0.3초 전 피하기", "2초 미만 컷은 0회 허용"). 근거 수치를 옆에 붙인다. 판정은 주열님이 한다.
- 10) 한계 — 얼굴 크기(px)·샘플 fps 로 인한 시각 해상도, 긴 감김/아래보기 구분, 강의 영상과 쇼츠의 차이
- 11) 재사용 방법 — 새 URL·로컬 파일 명령 2줄, 출력 위치, 환경(mediapipe venv 경로)
- 12) Drive 경로·폴더 id, 커밋 SHA, 테스트 마지막 줄, 디스크 여유, **못 한 것·버린 시도**
+■ 8. 게이트 (스스로 검증. 판정은 주열님이 한다)
+ ① 다운로드: mp4 1개·duration 1104±5초(다르면 실제 값 그대로 적고 진행). 실패 exit 2.
+ ② 컷: `n_cuts ≥ 3`, 컷 합 = duration 의 99~101%. 1~2컷이면 "전환 거의 없음"으로 적고 진행(수치 만들지 않는다).
+ ③ 얼굴/포즈: `face_coverage ≥ 0.7`, `pose_coverage ≥ 0.6`. 미만이면 그 컷을 `n/a` 로 표시하고 목록을 적는다.
+ ④ blink 육안: `ref_blink_sheet.png` 두 행 trough 프레임의 눈이 실제 감겨 있는지 **한 줄 판정**(맞음/아님/애매). "아님"이면 자동 수치 신뢰도를 명시하고 blink 값은 "참고값"으로만.
+ ⑤ 고개 sanity: 정면 프레임 3장에서 각도 < 10°. 어긋나면 축 규약 수정 후 재계산.
+ ⑥ 시트·타임라인 4장이 열리고 라벨이 읽히는지. 잘린 크롭 금지.
+ ⑦ 테스트 마지막 줄 실제 출력.
+ ⑧ **확인 못 한 것을 통과로 쓰지 않는다.** 잰 값과 눈으로 본 값을 구분해 적는다.
 
-■ 8. Drive 전달 + 정리
- - `G:\내 드라이브\shorts-queue\rendered\ref_blink_260\` 에 §0-4 전부 + `ref_blink_260_report.md` 사본 복사, `ls -l` 을 로그·리포트에. 폴더 id 조회 가능하면 적는다. 실패해도 작업 실패 아님.
- - 정리: `output/ref_analysis/ref260/source.mp4` 삭제(§3 `--cleanup`), `work/ref_blink_260/venv` 가 새로 생겼으면 **그대로 둔다**(다음 실행 재사용). `ear.jsonl`·`cuts.json` 은 남긴다(재분석용, 커밋 금지).
+■ 9. 리포트 — `docs/reviews/ref_motion_260_report.md` (이 순서·이 이름)
+ 1) 한 줄 요약(3줄 이내) — 이 영상의 컷 리듬·눈·입·고개·몸·옷 움직임 규칙
+ 2) 입력·방법 — URL·제목·채널·길이·해상도·fps, 컷 검출기, 얼굴/포즈 모델·blendshape, flow 설정, 샘플 fps, 소요
+ 3) **오픈소스 선택** — §2 표 그대로 + 왜 TransNetV2·InsightFace·YOLO-pose 를 안 썼는지 한 줄씩
+ 4) **핵심 수치 표** — §5-F 키 전부(단위 포함)
+ 5) **컷별 표** — §5-A (전 컷). 길면 표 아래에 길이 상위 5컷·0깜빡임 비율 요약
+ 6) 컷 길이 분포 — 히스토그램 또는 p10/50/90 + `STANDARDS.md`(첫 컷 0.6~1.2초·평균 0.9~1.7초)와 비교 한 줄. **강의 영상이라 쇼츠 기준과 다름을 명시**
+ 7) **눈** — 간격 p10/50/90, 지속 p10/50/90, 10초당 p50/p90, 말중/쉼/컷직전/컷직후 비율, 컷 직후 1초 이내, EAR·blendshape 일치율
+ 8) **입** — 말/쉼 jaw 평균, 최대, 사이클/분, 쉼에서 입이 닫히는 비율(쉼 샘플 중 jaw<0.1 비율)
+ 9) **고개** — °/s mean/p90, yaw 범위, nod·turn/분, 컷 직전 0.5초 고개 각도 변화(전환 준비 동작이 있는지)
+ 10) **어깨·손·옷** — shoulder/wrist torso/s, arm_up 비율, flow px/s mean/p90, 조용한 픽셀 비율, 말할 때 vs 쉼 때 flow
+ 11) **대표 움직임 해석** — `ref_blink_sheet.png`·`ref_motion_sheet.png` 눈으로 본 소견(감김 확인·자세·손 위치)
+ 12) **우리 앵커 쇼츠에 적용** — 숫자로 규칙 3~6줄(예: "12초에 blink 0~2회", "쉼에서 blink", "컷 경계 0.3초 전 회피", "고개 ±3° 이내", "어깨 torso/s 0.05 이하로 고정", "옷 flow 1px/s 이하"). 근거 수치를 옆에 붙인다. 판정은 주열님.
+ 13) 한계 — 얼굴 크기(px)·샘플 fps 해상도, 긴 감김/아래보기 구분, 강의 영상과 쇼츠의 차이, flow 는 압축 노이즈에 민감
+ 14) 재사용 방법 — 새 URL·로컬 파일 명령 2줄, 출력 위치, 필요 환경(mediapipe venv·모델 파일 경로)
+ 15) 라이선스 요약(§10 표 요약 3줄) · Drive 경로·폴더 id · 커밋 SHA · 테스트 마지막 줄 · 디스크 여유 · **못 한 것·버린 시도**
 
-■ 9. 커밋
- 파일 지정: `studio/tools/video_cut_blink_analyzer.py` · `tests/test_video_cut_blink_analyzer.py` · `docs/reviews/ref_blink_260_report.md` · `docs/CLAUDE_HISTORY.md`.
- 메시지: `feat(analysis): #260 참고 앵커 영상 컷·눈깜빡임·쉼 타이밍 분석 + 재사용 도구(video_cut_blink_analyzer)` → push → SHA 보고.
- `git add -A` 금지. `*.mp4`·`*.png`·`*.jsonl`·`output/`·`rendered/`·`work/`·`queue/state.json` 커밋 금지. 기존 파일 diff 0 확인.
+■ 10. `studio/tools/LICENSES.md` (신규, `anchor_tuner/LICENSES.md` 와 같은 표 형식)
+ 열: 부품 · 역할 · 출처 URL · 라이선스 · 버전 · 사용 위치 · 상업 가능. 행: PySceneDetect(BSD-3) · mediapipe(Apache-2.0) · FaceLandmarker `face_landmarker.task`(Apache-2.0 배포 모델) · PoseLandmarker `pose_landmarker_full/lite.task`(Apache-2.0) · opencv-python(Apache-2.0) · numpy(BSD-3) · Pillow(HPND) · yt-dlp(Unlicense) · ffmpeg(GPL 빌드 — 실행 파일로만 호출) · 우리 코드(사내). 맨 아래 ① "InsightFace 미설치 확인"(`pip list | findstr /i insight` 결과 0건, `git grep -il insightface` 결과) ② "비상업 부품 0건" ③ "확인 필요" 항목 목록.
 
-■ 10. 하지 말 것 (하나라도 어기면 실패)
- - 원본 영상·프레임을 업로드·재배포·블로그/쇼츠에 쓰는 것. 받은 mp4 를 커밋하거나 Drive `orders/` 에 넣는 것.
- - 수치 지어내기, 표본만 돌리고 "전 구간"이라고 쓰기, 육안 확인을 건너뛰고 "검출 정확" 표기.
- - 쿠키·브라우저 프로필로 유튜브 우회, 유료 API, 새 모델 다운로드, mediapipe 재설치 반복(이미 있으면 그대로).
- - `queue/`·`queue/processing/claude_task_259b_*`·`work/anchor_studio_259*`·기존 코드·설정 수정, `git add -A`, ComfyUI(8188), Ollama 동시 실행.
+■ 11. Drive 전달 + 정리
+ - `G:\내 드라이브\shorts-queue\rendered\ref_motion_260\` 에 §0-5 전부 + 리포트 사본 복사, `ls -l` 을 로그·리포트에. 폴더 id 조회 가능하면 적는다. 실패해도 작업 실패 아님.
+ - 정리: `source.mp4` 삭제(`--cleanup`). `cuts.json`·`tracks.jsonl` 은 남긴다(재분석용, 커밋 금지). 새 venv(`work/ref_motion_260/venv`)가 생겼으면 그대로 둔다.
 
-■ 11. 토큰·시간 절약
- - 시작 전 계획 **3줄** 쓰고 바로 실행. **도구 호출 상한 20회.** 파일 작성은 heredoc 1~2회로 몰아서.
+■ 12. 커밋
+ 파일 지정: `studio/tools/video_motion_analyzer.py` · `studio/tools/LICENSES.md` · `tests/test_video_motion_analyzer.py` · `docs/reviews/ref_motion_260_report.md` · `docs/CLAUDE_HISTORY.md`.
+ 메시지: `feat(analysis): #260 참고 앵커 영상 컷·눈·입·고개·몸·옷 움직임 분석 + 재사용 도구(video_motion_analyzer)`
+ `git add -A` 금지. `*.mp4`·`*.png`·`*.jsonl`·`output/`·`rendered/`·`work/`·`queue/state.json` 커밋 금지. 기존 파일 diff 0.
+
+■ 13. 하지 말 것 (하나라도 어기면 실패)
+ - 원본 영상·프레임을 업로드·재배포·블로그/쇼츠에 쓰는 것, mp4 커밋·Drive `orders/` 투입.
+ - 수치 지어내기, 표본만 돌리고 "전 구간"이라 쓰기, 육안 확인 없이 "검출 정확" 표기, 게이트 완화.
+ - InsightFace·YOLO-pose·OpenPose·유료 API·새 딥러닝 컷 모델 도입. 쿠키로 유튜브 우회.
+ - mediapipe 재설치 반복(있으면 그대로), 얼굴 모델 재다운로드.
+ - `queue/`·`queue/processing/*`·`work/anchor_studio_259*`·기존 코드·설정 수정, `git add -A`, ComfyUI(8188), Ollama 동시 실행.
+
+■ 14. 토큰·시간 절약
+ - 시작 전 계획 **3줄** 쓰고 바로 실행. **도구 호출 상한 26회.** 파일 작성은 heredoc 1~2회로 몰아서.
  - 같은 파일 2번 읽기 금지 · 저장소 전체 탐색 금지 · `--help` 금지 · `docs/CLAUDE_HISTORY.md` 읽지 않는다(3줄만 append).
- - 긴 출력은 로그 파일로만. pytest 1회.
- - 시간 상한 **60분**(다운로드 5 · 컷 2 · blink 15 · 통계·시트 10 · 육안 5 · 리포트·커밋 10 · 여유). 넘으면 그때까지 잰 것만 내고 못 한 것을 적는다.
+ - 긴 출력은 로그 파일로만. pytest 1회. 시간 상한 **75분** — 넘으면 잰 것만 내고 못 한 것을 적는다.
