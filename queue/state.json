@@ -3120,6 +3120,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_e3abaacae3b8f92a": {
+      "name": "claude_task_283_blog_env_subid_deadletter.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-14 00:59:31",
+      "updated_at": "2026-12-14 00:59:31",
+      "pending_since": "2026-12-14 00:59:31",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
