@@ -1,0 +1,81 @@
+[265] 쇼츠·아나운서 성우 톤 샘플 7종 — 리빙픽 훅 임팩트안 + 숫자로 읽는 세상 뉴스 톤 (오디오만, 렌더 없음)
+작성: 금떵이 2026-12-13 13:05 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main 495a2ef (#264 완료 뒤)
+작업 성격: 이미 커밋된 도구 1개(`tools/voice_tone_samples.py`, 이 지시서와 같은 커밋)를 **실행만** 한다. 코드 수정·렌더·유튜브 업로드 없음. 새 패키지 설치 금지.
+예상 5~10분(GPU 합성 포함). 결과물은 mp3 7개 + README.txt + samples.json, 드라이브 `shorts-queue/rendered/voice_samples_265/`.
+
+■ 왜 하는가
+1) `#264`(리빙픽 자동화) 다음 순서로 승인된 작업: 리빙픽용(텐션 높은 쇼츠 톤)과 `숫자로 읽는 세상`용(김주아 아나운서처럼 또렷하고 힘 있는 뉴스 톤) 성우 샘플을 뽑아 주열님이 귀로 고른다.
+2) 2026-12-13 주열님 피드백(short_15 시청): "나쁘지 않은데 임팩트 있게 들어가는 느낌이 안 살아."
+   → 리빙픽 샘플에는 **첫 0.0초부터 무음 없이 바로 시작**하고 **첫 문장(훅)의 속도·억양·음압을 확 높인 임팩트 버전**을 반드시 넣는다.
+   → 같은 임팩트안에 **오프닝 펀치/팝 SFX 를 살짝 섞은 비교본**을 1개 더 넣어 차이를 바로 들을 수 있게 한다.
+
+■ 0. 시작 전 (1분)
+ 0-1. `cd /d D:\shorts-maker` → `git log -1 --oneline`. `495a2ef` 이상이면 그대로 진행(다르면 해시만 결과에 적고 진행).
+      `git status --short` 에 미커밋 변경이 있으면 건드리지 않는다.
+ 0-2. `tools\voice_tone_samples.py` 가 있는지 확인. **없으면 여기서 멈추고 보고**(임의로 새로 쓰지 말 것).
+ 0-3. GPU 합성 자원 확인: `dir tts_venv\Scripts\python.exe` · `dir models_audio\Qwen__Qwen3-TTS-12Hz-1.7B-CustomVoice\config.json`.
+      둘 중 하나라도 없으면 §2-2 를 건너뛰고 §2-1 만 돌린 뒤(edge 대체) 그 사실을 보고한다.
+ 0-4. `ffmpeg -version` · `ffprobe -version` 이 되는지 확인(도구가 winget 경로를 스스로 찾지만 한 번은 본다).
+ 0-5. `queue\` 는 워커 몫 — 읽기만. 다른 작업이 `queue\processing\` 에 있으면 그대로 둔다(우리 작업은 GPU 오디오만 쓴다).
+
+■ 1. 지금 톤 설정 (2026-12-13 main 실측 — 고치지 말고 참고만)
+ - 리빙픽(`studio\pipeline\focus_short.py:196` `_speak_order`): `ai_gateway.speak(speaker="Sohee", instruct="밝고 또렷한 홈쇼핑 아나운서 톤, 조금 빠르게")`
+   → `:309` `voice_tempo`(주문서 값, 기본 1.0) → `:313` 앞뒤 무음 정리(앞 0.05초 남김) → `:316` `master_announcer_voice`(highpass 80·200Hz +2.5·3.5k +3·컴프 -18/3.5·loudnorm -14 LUFS).
+ - 경제(`stats_longform\longform_render.py:35` `VOICE_INSTRUCT="차분하고 신뢰감 있는 경제 다큐 내레이터 톤으로, 또박또박 또렷하게, 숫자는 천천히"`, `stats_longform\common.py:154` `ECON_TTS_SPEED=1.17`).
+ - 효과음: `focus_short.sfx_events` 는 `shots[1:]` 부터 배치 → **0.0초에는 효과음이 없다**(그래서 오프닝 팝 비교본이 필요하다).
+   `assets\sfx\plink\pop.wav`(0.067초, 48kHz 스테레오, 피크 -3dBFS).
+ - 발음: 화면 표기와 TTS 읽기를 분리한다(`studio\tools\voice_plan.py`). 샘플 대본의 TTS 읽기 문자열은 아래 §3 에 그대로 적어 두었다(직접 다시 만들지 말 것).
+
+■ 2. 실행 (핵심)
+ 2-1. 점검 실행 — GPU 없이 전체 파이프라인 한 번(약 20초, 출력은 work 폴더로):
+      `studio\.venv\Scripts\python.exe tools\voice_tone_samples.py --out work\265_smoke --force-edge`
+      기대: 7줄 로그(`[A1_econ_default_edge.mp3] … 앞무음 0.0s … 훅1.2s …`)와 마지막 `{"ok": true, "files": 7, ...}`.
+ 2-2. 본 실행 — Qwen3-TTS + 드라이브 업로드:
+      `studio\.venv\Scripts\python.exe tools\voice_tone_samples.py --out rendered\voice_samples_265 --drive`
+      · 첫 줄에 `[qwen] 8문장 배치 합성…` 이 뜨고, 모델 1회 로드 뒤 문장별로 합성한다(VRAM 은 도구가 스스로 비운다).
+      · 마지막에 `[drive] G:\...\shorts-queue\rendered\voice_samples_265 ← 9개` 가 나와야 한다.
+      · `[drive] shorts-queue 폴더를 찾지 못해 복사 생략` 이면 G: 드라이브가 안 붙은 것이다 → `18_watch_drive.bat` 이 떠 있는지 확인하고, 그래도 안 되면 로컬 결과만 두고 보고한다(임의로 다른 경로에 올리지 말 것).
+ 2-3. qwen 합성이 실패하면 도구가 자동으로 edge 로 대체하고 README 에 `qwen3_tts: 실패 → …` 를 적는다. **그대로 진행**하고 실패 사유 첫 200자를 보고에 넣는다(재시도 3회 이상 금지).
+
+■ 3. 샘플 목록 (도구에 이미 박혀 있음 — 이름을 바꾸지 말 것)
+ | 파일 | 채널 | 엔진 | 무엇을 보여주나 |
+ |---|---|---|---|
+ | `A1_econ_default_sohee.mp3` | 경제 | qwen Sohee | 운영값 그대로(차분한 다큐 지시·1.17배·표준 마스터) = 기준선 |
+ | `A2_econ_newsfirm_sohee.mp3` | 경제 | qwen Sohee | 김주아 아나운서풍 '속보 뉴스' 지시(문장 첫머리 힘·끝 단정·숫자 강조)·1.15배 |
+ | `A3_econ_newsfirm_hot_sohee.mp3` | 경제 | qwen Sohee | A2 와 같은 합성음 + 피치 1.5% + `hot` 마스터(-13.5 LUFS·3.2k/5.2k 명료도·컴프 강화) = 음압/또렷함만 비교 |
+ | `B1_living_default_sohee.mp3` | 리빙픽 | qwen Sohee | 운영값(밝고 빠른 홈쇼핑 톤·1.08배·표준 마스터) |
+ | `B2_living_sunhi_fast_edge.mp3` | 리빙픽 | edge SunHi | GPU 없는 대조군(+20%, +2Hz) |
+ | `B3_living_impact_sohee.mp3` | 리빙픽 | qwen Sohee | **훅 임팩트안**: 첫 문장만 훅 전용 지시로 따로 합성(본문보다 빠르게) + 마스터 뒤 첫 1.1초 +3.5dB·리미터, 앞무음 0.00초 |
+ | `B4_living_impact_sfx_sohee.mp3` | 리빙픽 | qwen Sohee | B3 과 동일 + 오프닝 팝 SFX(-6dB, 0ms)만 섞음 → 첫 0.067초만 다르다 |
+ 대본(화면 표기 / TTS 읽기):
+ · 경제 표기: `미국 10년물 국채 금리가 4.88%까지 올랐는데, 유가는 오히려 7% 넘게 급락했습니다. 이유는 단 하나, 공급 과잉 우려 때문입니다.`
+   경제 읽기: `미국 십 년물 국채 금리가 사점 팔팔 퍼센트까지 올랐는데, 유가는 오히려 칠 퍼센트 넘게 급락했습니다. 이유는 단 하나, 공급 과잉 우려 때문입니다.`
+ · 리빙픽 표기: `설거지할 때마다 배 앞부분 다 젖죠? 이거 하나만 싱크대 앞에 붙이면 물 튐이 싹 사라집니다. 가격은 프로필 링크 22번에서 확인하세요.`
+   리빙픽 읽기: `설거지할 때마다 배 앞부분 다 젖죠? 이거 하나만 싱크대 앞에 붙이면 물 튐이 싹 사라집니다. 가격은 프로필 링크 이십이 번에서 확인하세요.`
+   훅/본문 분리: 훅=`설거지할 때마다 배 앞부분 다 젖죠?` · 본문=`이거 하나만 싱크대 앞에 붙이면 물 튐이 싹 사라집니다. 가격은 프로필 링크 이십이 번에서 확인하세요.`
+
+■ 4. 결과 검증 (숫자로 확인하고 보고에 적는다)
+ 4-1. 파일 7개 + `README.txt` + `samples.json` 이 `rendered\voice_samples_265\` 에 있는지.
+ 4-2. `README.txt` 표에서 아래를 확인:
+      · 모든 행 `앞무음 0.0s`
+      · `B3`/`B4` 의 `훅리프트` 가 **+2.5dB 이상**(도구가 첫 1.2초 음량 − 전체 음량으로 계산)
+      · `B1`·`B2`·`B3`·`B4` LUFS 가 **-14.5 ~ -13.0** 사이
+      · `A3` LUFS 가 `A2` 보다 0.2dB 이상 높음
+ 4-3. B4 의 팝이 실제로 섞였는지(실측): 첫 0.067초 피크가 B3 보다 0.2dB 이상 높아야 한다.
+      `ffmpeg -hide_banner -i rendered\voice_samples_265\_raw\B3_living_impact_master.wav -af "atrim=0:0.067,astats=metadata=1:reset=0" -f null -`
+      `ffmpeg -hide_banner -i rendered\voice_samples_265\_raw\B4_living_impact_sfx_sfx.wav -af "atrim=0:0.067,astats=metadata=1:reset=0" -f null -`
+      (검증 실행 실측: B3 -3.13dBFS / B4 -2.89dBFS. 새 수치가 이와 크게 다르면 README 표 값을 그대로 보고하고 판단은 주열님께 넘긴다.)
+ 4-4. 드라이브 `G:\내 드라이브\shorts-queue\rendered\voice_samples_265\` 에 같은 9개 파일이 있는지(`dir` 로 개수 확인).
+ 4-5. 이 숫자들이 기대와 다르면 **코드를 고치지 말고** 차이만 보고한다.
+
+■ 5. 보고 형식 (CLAUDE.md: 3줄 이내 쉬운 한국어 + 표)
+ 1) `결과: mp3 7개 · qwen 성공/대체 · 드라이브 9개 업로드` 
+ 2) `임팩트안(B3/B4) 앞무음 0.00초 · 훅 +3.xdB · LUFS -13.x` 같은 핵심 수치 1줄
+ 3) `다음: 주열님이 B1→B3→B4 순으로 듣고 고르시면 그 톤을 운영값으로 반영`
+ + 부록: README 표 그대로(파일·엔진·설정·길이·앞무음·LUFS·훅리프트), qwen 실패 시 사유.
+
+■ 6. 하지 말 것
+ - `studio\`·`stats_longform\`·`ai_gateway\`·`presets\` 등 운영 코드/설정 수정 금지(도구는 `tools\voice_tone_samples.py` 하나뿐).
+ - 영상 렌더·유튜브 업로드·댓글·틱톡 금지. 새 패키지 설치 금지. 기존 파일 이름 변경 금지.
+ - 실존 인물(김주아 아나운서) 음성 복제·모사 금지 — 톤 설명으로만 참고한다(VoiceDesign 클론 금지).
+ - 비밀값(토큰·키) 출력·커밋 금지. `tts_venv\`·`models_audio\` 는 읽기만.
