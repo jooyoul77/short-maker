@@ -3340,12 +3340,18 @@
     "qk_a99cb55d38d693e5": {
       "name": "claude_task_291_issue_kostat_mapper.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:24704:2026-12-13T22:49:34",
+        "pid": 24704,
+        "acquired_at": "2026-12-14 08:26:48",
+        "expires_at": "2026-12-14 08:36:48",
+        "renewed_at": "2026-12-14 08:26:48"
+      },
       "created_at": "2026-12-14 08:26:45",
-      "updated_at": "2026-12-14 08:26:45",
+      "updated_at": "2026-12-14 08:26:48",
       "pending_since": "2026-12-14 08:26:45",
       "next_retry_at": null,
       "last_error": null,
