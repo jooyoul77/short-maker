@@ -2852,12 +2852,18 @@
     "qk_2e298197db36a516": {
       "name": "claude_task_277_shorts_part2_trio_v2.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-13 20:48:20",
+        "expires_at": "2026-12-13 20:58:20",
+        "renewed_at": "2026-12-13 20:48:20"
+      },
       "created_at": "2026-12-13 20:47:16",
-      "updated_at": "2026-12-13 20:47:16",
+      "updated_at": "2026-12-13 20:48:20",
       "pending_since": "2026-12-13 20:47:16",
       "next_retry_at": null,
       "last_error": null,
