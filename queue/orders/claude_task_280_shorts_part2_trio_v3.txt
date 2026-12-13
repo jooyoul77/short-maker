@@ -1,0 +1,65 @@
+[280] 2부작 쇼츠 3편 v3 — 업로더 게이트가 지적한 숫자 문장만 고친 최종본 (렌더 → 업로드)
+작성: 금떵이 2026-12-13 21:45 · 리포 jooyoul77/short-maker · 기준 main `a583dc6` (#279 실행 완료 뒤)
+작업 성격: v3 주문서 3장으로 **한 번 더 렌더**하고 업로드까지 끝낸다. 코드·게이트 수정 금지.
+예상: 25~40분(렌더 3편 10~15분 + 업로드 15분).
+
+■ 0. #279 가 막힌 정확한 원인 (업로더 리포트 `*_upload_report.json` 실측)
+업로더 게이트(`quality_gate.audio_stt_audit`)는 **mp4 음성 STT ↔ 대본(발음 표기) ↔ 자막 숫자**를 서로 맞춰 본다. 우리 숫자 표기에서 두 가지가 어긋났다.
+1) **한글 수사 파싱**: 대본(발음) "팔십이표" → 80, "삼백사십사표" → (없음), "십일일" → 11 인데 자막 "82표" → 8·1, "344표" → 34·7, "11일" → 1 로 서로 다른 값이 나왔다.
+   → 셧다운: `숫자 누락률 0.333 ['11','80']`, `자막 숫자 ≠ 대본 숫자`. STT 유사도 0.93·CER 0.06 은 통과였다(문제는 숫자 표기뿐).
+2) **STT 가 한글 수사를 못 받아적음**: 엔저 "여섯 달" → 6 이 음성에서 안 잡힘(숫자 누락률 0.0, 유사도 0.962 통과였는데 컷 1 "6" 하나만 누락).
+3) 적금은 **우상단 출처 pill 이 좌상단 채널명과 겹침** — 렌더에 글자가 박히므로 재렌더로만 고칠 수 있다.
+
+그래서 v3 에서 바꾼 것(카드·facts·숫자 값·그래프 컷은 그대로):
+- 엔저: "일본은 여섯 달 연속…" → **"일본은 6개월 연속 무역적자였습니다"**
+- 셧다운: 음성에서 **투표 숫자·날짜를 뺐다**(카드에 그대로 남는다) — "트럼프 대통령이 밤에 서명했습니다" / "상원은 압도적인 표 차로 통과시켰습니다" / "하원은 큰 차이로 먼저 넘겼습니다". 나머지 날짜(2027-3-19·9월 30일·1월 3일·14명)는 대본·자막 파싱이 서로 같은 값이라 유지.
+- 세 편 모두 `source_badge` 를 짧게: `출처 · 머니투데이` / `출처 · 연합뉴스` / `출처 · 금융위원회` (출처 전문은 설명란·facts 에 있다).
+
+■ 1. 내가 로컬에서 미리 검증한 값 (v3)
+- 주문서: `docs/orders/issue_20261213_yen_boj_part2_v3.json` · `issue_20261213_shutdown_part2_v3.json` · `issue_20261213_youth_savings_part2_v3.json`
+- `check_issue` 통과 · 숫자 잠금 통과(25·6·26개, 위반 0) · `--dry-run` 예상 33.2/34.2/34.5초(14컷)
+- **대본↔자막 숫자 집합이 42컷 전부 일치**(불일치 0) — #279 에서 실패한 바로 그 항목이다.
+- 자막 최대 폭 882/914/882px(≤960) · 출처 pill 폭 197/173/197px(채널명 끝 309px 과 겹치지 않음)
+- 엔저편 그래프 컷: 2번 컷 배경 2.9초(951.94 → 817.66, −14.11%)
+
+■ 2. 렌더 (순서 고정, `--reuse` 금지)
+```
+python -m stats_longform.shorts_issue_json --order docs/orders/issue_20261213_yen_boj_part2_v3.json --out-root work/issue_issue_20261213_yen_boj_part2_v3
+python -m stats_longform.shorts_issue_json --order docs/orders/issue_20261213_shutdown_part2_v3.json --out-root work/issue_issue_20261213_shutdown_part2_v3
+python -m stats_longform.shorts_issue_json --order docs/orders/issue_20261213_youth_savings_part2_v3.json --out-root work/issue_issue_20261213_youth_savings_part2_v3
+```
+- v1·v2 작업 폴더와 기존 산출물은 건드리지 않는다.
+- 로그에서 확인해 옮길 것: 숫자 잠금 · 음성 초 · 말속도 x1.00 (edge_sunhi) · 앵커 pip·표정=serious · 그래프 컷(엔저) · 영상 선검증 · `@@OUTPUT`.
+
+■ 3. 검증 (편마다 `work/…/issue_<이름>_v3_upload_verify.json`)
+1) ffprobe 1080x1920·30fps·h264+aac·faststart·59초 이하.
+2) `voice_info.json`: engine=edge_sunhi·voice=ko-KR-SunHiNeural·rate=+15%·pitch=+3Hz·speed=1.0·master=anchor266·lufs −15.0~−13.0·true_peak ≤ −1.2. 문장 wav 앞무음(기준 진폭 0.01 로 재서 0.02 미만이면 통과로 본다 — #279 엔저 0.0108초는 실제 발화가 붙은 값이었다), mp4 첫 소리 0.20±0.06초.
+3) 자막: 마지막·중간 2프레임 자막 띠(y 1440~1700) 흰 글자 bbox `40 ≤ x0`, `x1 ≤ 1040`, `y1 ≤ 1700`. 컷별 자막 폭 최대값 기록.
+4) **겹침 확인(적금 핵심)**: 상단 영역(0~160행)에서 출처 pill 과 채널명("숫자로 읽는 세상") 사이에 빈 픽셀 간격이 있는지 — 프레임 1장을 2배 crop 해 눈으로 보고, 판정을 O/X 로 적는다.
+5) 발음: `voice_precheck_report.json` fail 컷 0, worst CER.
+6) 프레임 4장(`frames/`) + 엔저는 그래프 컷 1장.
+7) 영상 선검증: `frames`·`sound` 만 fail 이면 기준선(12/12 v5)과 같은 성격으로 보고 진행(#279 판단 그대로).
+
+■ 4. 업로드 — `--order` 를 함께 준다(불합격 컷 자동 보정이 설계된 경로다)
+1) dry-run 1회: `python youtube_uploader.py --video <mp4> --meta <meta> --channel "숫자로 읽는 세상" --order docs/orders/<이름>_v3.json --dry-run`
+2) 실제(엔저 → 셧다운 → 적금):
+ `python youtube_uploader.py --video <mp4> --meta <meta> --channel "숫자로 읽는 세상" --order docs/orders/<이름>_v3.json`
+ - `--order` 는 STT 불합격 컷을 그 컷만 다시 합성해 재검수하는 정식 경로다(전체 재렌더 아님). 쓰지 말라는 규칙은 #279 것이고, 이번엔 **쓰라고** 하는 것이다.
+ - 리포트 `*_upload_report.json` 의 `status`·`error`·`qc.stt.error_cuts` 를 그대로 옮겨 적는다. rc 0 + `ok:true` 면 `url` 을 적는다.
+ - **rc 2(needs_login)·2단계 인증·캡차 → 즉시 중단**(스크린샷·로그만). 중복 판정 시 `--force` 금지. 기존 영상 수정·삭제·비공개 전환·예약 업로드 금지.
+3) 그래도 숫자 누락이 남으면 **그 편만 보류**하고 `error_cuts` 의 `script`·`subtitles`·`missing_numbers`·`heard` 를 원문 그대로 보고한다. 문장을 새로 지어내지 말고, 나머지 편은 계속 진행한다.
+
+■ 5. 드라이브 복사
+`G:\내 드라이브\shorts-queue\rendered\` 에 편마다 `_final.mp4 · .srt · _meta.txt · _final.script.txt · _final_script.json · _upload_verify.json · _upload_report.json` + 주문서 사본(`docs/orders/<이름>_v3.json` → `<이름>_order.json`) + `frames/`. 0바이트 확인. 기존 파일 덮어쓰기 금지(v1·v2 산출물 유지).
+
+■ 6. 보고 (`G:\내 드라이브\shorts-queue\done\claude_task_280_shorts_part2_v3_result.log`; done 폴더가 없으면 `shorts-queue\` 루트에 쓰고 경로를 밝힌다)
+① 업로드: 편별 `ok`·URL·제목 (3편 또는 성공한 편)
+② 검증: 길이·자막 최대폭·bbox·겹침 O/X·앞무음·LUFS/true_peak·발음 fail 0 (편별 표)
+③ 업로더 리포트: `status`·`error`·`error_cuts` 원문 / 보류한 편은 사유
+④ 드라이브 파일 목록(바이트) · 못 한 것
+**확인 못 한 것을 통과로 쓰지 않는다.**
+
+■ 7. 하지 말 것
+- 코드·게이트·주문서 수정, `--strict-kpi`, 카드·facts·숫자 변경, 새 문장 창작(막히면 보고).
+- `queue/` 파일 추가·수정·삭제, `git add -A`, 기존 영상·산출물 삭제·덮어쓰기.
+- 틱톡·인스타·클립 업로드.
