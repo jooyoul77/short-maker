@@ -385,3 +385,7 @@
 - 요약: 경제 이슈 쇼츠·통계 롱폼(기본 `--engine edge`)·카툰(주문서에 voice 없을 때)의 기본 성우를 `ai_gateway/econ_voice.py` 한 곳에 잠금(SunHi +15% · +3Hz, 앞무음 0.00초, 마스터 `ECON_ANCHOR_FILTER`, 배속 1.0). `#266` 4번 승인 샘플과 같은 소리(10.19초·-13.97 LUFS).
 - 근거 커밋: 이 지시서 커밋(feat(econ_voice): #267)
 - 유효 형식: 이슈 쇼츠 주문서 `tts_engine` = `edge_sunhi`(기본) | `anchor_v2`(복제, 실패 시 SunHi 폴백) | `qwen`(소희 1.17배속). 그 밖은 ValueError. 카툰은 에피소드에 `voice`/`rate` 를 명시하면(InJoon 등) 기존 경로 그대로. 리빙픽(`focus_short`)·`ANNOUNCER_FILTER` 는 변경 없음.
+
+- 요약: 네이버 클립 업로더 tools/naver_clip_uploader.py — 기존 크롬 세션 재사용, 로그인 확인·dry-run 실측(제목칸 없음·설명 3000자·카테고리 필수), 게시 기본 off.
+- 근거 커밋: 이 지시서 커밋(feat(naver_clip): #275)
+- 유효 형식: --login-check|--dry-run|--publish 배타, --dump, --timeout 300; exit 0/1/2 login/3 verification/4 blocked/5 timeout; --publish 없으면 검토 화면에서 멈춤.
