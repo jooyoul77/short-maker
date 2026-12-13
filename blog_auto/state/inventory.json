@@ -1,10 +1,146 @@
 {
   "schema": "blog_auto_inventory_v1",
-  "updated_at": "",
+  "updated_at": "2026-12-14T01:25:00+09:00",
   "themes": {
-    "청소": [],
-    "주방": [],
-    "스마트홈": [],
-    "생활장비": []
+    "청소": [
+      {
+        "name": "로보락 H60 무선 스틱청소기, 화이트, H10A3A",
+        "productId": "8999598704",
+        "price": 94000,
+        "rating": 4.7,
+        "reviews": 78,
+        "image": "https://t5c.coupangcdn.com/thumbnails/remote/640x640ex/image/retail/images/2025/08/19/10/3/d82fa1b0-827d-4cbb-af86-2ac0a8c92115.png",
+        "shortlink": "https://link.coupang.com/a/jr6WaJO1vM",
+        "checked_at": "2026-12-14T01:25:00+09:00",
+        "theme": "청소"
+      },
+      {
+        "name": "한경희 강력한 BLDC 무선 청소기 + 충전거치대 프리미엄 패키지",
+        "productId": "8300101233",
+        "price": 126960,
+        "rating": 4.5,
+        "reviews": 990,
+        "image": "https://thumbnail7.coupangcdn.com/thumbnails/remote/640x640ex/image/vendor_inventory/809c/1726f522b022205752d0d57b34cb657c046024960a84889920da7c16517b.jpg",
+        "shortlink": "https://link.coupang.com/a/jr8nKdvIUm",
+        "checked_at": "2026-12-14T01:25:00+09:00",
+        "theme": "청소"
+      },
+      {
+        "name": "신일 무선 청소기 500W BLDC 모터 / 괴물 흡입력 / 최신형",
+        "productId": "9489054769",
+        "price": 174240,
+        "rating": null,
+        "reviews": null,
+        "image": "https://thumbnail11.coupangcdn.com/thumbnails/remote/640x640ex/image/vendor_inventory/b2fe/fa7329c2c1cbaa3abfef92f64ef740787d7f3d74d4be76b741ef41a40a75.jpg",
+        "shortlink": "https://link.coupang.com/a/jr8TtlXU2S",
+        "checked_at": "2026-12-14T01:25:00+09:00",
+        "theme": "청소"
+      }
+    ],
+    "주방": [
+      {
+        "name": "필립스 2000 시리즈 보이는 에어프라이어 4.2L, NA220/00, 블랙",
+        "productId": "8222210264",
+        "price": 87080,
+        "rating": null,
+        "reviews": null,
+        "image": "https://thumbnail12.coupangcdn.com/thumbnails/remote/640x640ex/image/retail/images/1469166397053158-e1b7b31f-521a-4fbf-ab61-6ee230404ea0.png",
+        "shortlink": "https://link.coupang.com/a/jsauokkFuC",
+        "checked_at": "2026-12-14T01:25:00+09:00",
+        "theme": "주방"
+      },
+      {
+        "name": "쿠첸 에어프라이어 5L, COV-D050I, IVORY",
+        "productId": "8017574780",
+        "price": 65550,
+        "rating": null,
+        "reviews": null,
+        "image": "https://thumbnail2.coupangcdn.com/thumbnails/remote/640x640ex/image/1025_amir_coupang_oct_80k/4c02/12281ca24ec6cbdc0c6070fba3907e841ac9e7a2ea7c57eea1baf8fa95a1.jpg",
+        "shortlink": "https://link.coupang.com/a/jsaENheY68",
+        "checked_at": "2026-12-14T01:25:00+09:00",
+        "theme": "주방"
+      },
+      {
+        "name": "닌자 크리스피 올인원 유리 에어프라이어 3.8L + 1.4L 세트, FN100KRWH, 화이트",
+        "productId": "9535512844",
+        "price": 179000,
+        "rating": null,
+        "reviews": null,
+        "image": "https://thumbnail2.coupangcdn.com/thumbnails/remote/640x640ex/image/retail/images/2026/06/02/17/4/862bc5a2-a861-4763-b37d-f2fa0de54951.jpg",
+        "shortlink": "https://link.coupang.com/a/jsaK4mlKai",
+        "checked_at": "2026-12-14T01:25:00+09:00",
+        "theme": "주방"
+      }
+    ],
+    "스마트홈": [
+      {
+        "name": "티피링크 4K 8백만 화소 실내용 회전형 AI 홈 보안 Wi-Fi 카메라, 1개, Tapo C250",
+        "productId": "9323145314",
+        "price": 78700,
+        "rating": null,
+        "reviews": null,
+        "image": "https://thumbnail2.coupangcdn.com/thumbnails/remote/640x640ex/image/retail/images/2026/01/21/14/7/98434993-97e4-48e9-86cb-413b095cc0c1.jpg",
+        "shortlink": "https://link.coupang.com/a/jsaSFcCyfk",
+        "checked_at": "2026-12-14T01:25:00+09:00",
+        "theme": "스마트홈"
+      },
+      {
+        "name": "타포 3K 5MP 회전형 스마트 홈 WiFi 카메라, Tapo C230, 1개",
+        "productId": "8488979564",
+        "price": 62900,
+        "rating": null,
+        "reviews": null,
+        "image": "https://t5a.coupangcdn.com/thumbnails/remote/640x640ex/image/vendor_inventory/98dc/2ef26ce0391b2c8084830695ac2f0a40fd5d37fc4851fa1350663b069d78.jpg",
+        "shortlink": "https://link.coupang.com/a/jsa08dIOtM",
+        "checked_at": "2026-12-14T01:25:00+09:00",
+        "theme": "스마트홈"
+      },
+      {
+        "name": "IPTIME 실외용 IP 카메라, C500-Outdoor, 1개",
+        "productId": "9669850937",
+        "price": 71910,
+        "rating": null,
+        "reviews": null,
+        "image": "https://t2a.coupangcdn.com/thumbnails/remote/640x640ex/image/retail/images/2026/07/31/16/2/68ca4280-d69b-466f-a89b-6e046aa17156.jpg",
+        "shortlink": "https://link.coupang.com/a/jsa8b2Glxc",
+        "checked_at": "2026-12-14T01:25:00+09:00",
+        "theme": "스마트홈"
+      }
+    ],
+    "생활장비": [
+      {
+        "name": "케리프 이지핸들 MAX 10L 가열 복합식 UV살균 대용량 가습기, KLH-9000UV",
+        "productId": "8354914894",
+        "price": 154750,
+        "rating": null,
+        "reviews": null,
+        "image": "https://thumbnail6.coupangcdn.com/thumbnails/remote/640x640ex/image/vendor_inventory/c1c4/cca0956fd7cd8357ed5b0d7996977dfabd387fd400d725918b1b9826bb4f.jpg",
+        "shortlink": "https://link.coupang.com/a/jr9IkFgHuK",
+        "checked_at": "2026-12-14T01:25:00+09:00",
+        "theme": "생활장비"
+      },
+      {
+        "name": "홈플래닛 스마트 복합식 가습기 10L, H1014A1",
+        "productId": "7547090774",
+        "price": 89990,
+        "rating": null,
+        "reviews": null,
+        "image": "https://t4a.coupangcdn.com/thumbnails/remote/640x640ex/image/retail/images/212060297204964-17fc7b6e-1708-42b4-b5da-7ab0c32203bd.png",
+        "shortlink": "https://link.coupang.com/a/jr91WKp8sS",
+        "checked_at": "2026-12-14T01:25:00+09:00",
+        "theme": "생활장비"
+      },
+      {
+        "name": "한경희생활과학 복합식 가습기 6L, HMH-B600",
+        "productId": "7677063087",
+        "price": 50960,
+        "rating": null,
+        "reviews": null,
+        "image": "https://t4a.coupangcdn.com/thumbnails/remote/640x640ex/image/vendor_inventory/57bf/f80ee62ef0894660566f2c1c8069c5d33e2c03de6ee79846dce1bb5719f3.jpg",
+        "shortlink": "https://link.coupang.com/a/jsaiFAWTiC",
+        "checked_at": "2026-12-14T01:25:00+09:00",
+        "theme": "생활장비"
+      }
+    ]
   }
 }
