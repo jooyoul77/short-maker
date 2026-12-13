@@ -11,7 +11,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import settings  # noqa: E402
 
-NOW = datetime(2026, 12, 14, 1, 0, 0)
+# 고정 시각을 쓰면 실제 시계가 그 시각을 지나는 순간부터 하트비트가 늙어 test_healthy_screen 이 빨강이 된다
+# (2026-12-14 01:05 이후 항상 실패). 테스트는 '방금 수집한 상태'를 보는 것이므로 실행 시각을 쓴다.
+NOW = datetime.now()
 
 
 def ts(dt):
