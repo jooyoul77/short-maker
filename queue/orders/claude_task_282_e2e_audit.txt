@@ -1,0 +1,194 @@
+# 작업 #282 — 3대 영역 전수 점검 (감사 전용, 코드 수정 금지)
+
+## 목적
+블로그 자동 발행 · 영상 제작/발행 · 수집→후보 연결까지 3대 영역이 **실제로 어디까지 자동으로 돌고, 어디서 끊겼는지**를
+로그·실행 결과·드라이런·DB 실측만으로 확인해 `docs/AUDIT_E2E_20261214.md` 한 장으로 정리한다.
+주열님이 읽고 "무엇부터 고칠지" 바로 승인할 수 있는 문서가 결과물이다.
+
+## 절대 규칙 (어기지 말 것)
+- **코드·설정·스케줄을 고치지 않는다.** 이 작업이 만드는 파일은 `docs/AUDIT_E2E_20261214.md` **한 개뿐**이다.
+  `.py`·`.json`·`.bat`·`.ps1`·`.env`·`blog_auto_schedule.json`·`config/radar_targets.json` 등은 읽기만 한다.
+- 예약 작업(Task Scheduler) 등록/해제/실행, 워커·프로세스 중지·재시작 금지.
+- **비밀값 금지**: 키·토큰·비밀번호·쿠키·프로필 경로의 값은 출력하지 않는다. `NAVER_AD_*`·`GEMINI_API_KEY` 등은
+  "있음/없음"만 쓴다. 끝 4자리·길이·일부 마스킹도 쓰지 않는다. 로그를 인용할 때도 키가 찍힌 줄은 지우고 인용한다.
+- **외부 사이트에 쓰지 않는다**: 네이버/블로거/유튜브/클립/쿠팡에 로그인·발행·업로드·임시저장·댓글 금지.
+  특히 블로거 `--preflight` 는 계정에 **임시저장 글을 남기므로 이 작업에서는 실행하지 않는다**(아래 1-2 참고).
+- 추측 금지. 확인한 것과 못 한 것을 구분해서 적는다. 못 봤으면 "미확인(이유)"으로 쓴다. 일반론·기대 동작 서술 금지.
+- 이 작업이 도는 동안 워커가 다른 렌더를 돌리고 있을 수 있다. **TTS·ffmpeg·ComfyUI 같은 GPU 장시간 작업을 새로 걸지 않는다.**
+  드라이런은 LLM/이미지 호출이 없는 가벼운 경로부터 한다.
+- 실패한 명령은 "실패(종료코드·한 줄 이유)"로만 적고 우회 설치·설정 변경을 하지 않는다.
+
+## 환경
+- 저장소 `D:\shorts-maker` (main), 파이썬 `studio\.venv\Scripts\python.exe`
+- 근거로 쓸 로그·결과 위치
+  - 큐: `queue\done\*.result.json`, `queue\dead_letter\*.error.json`, `queue\state.json`
+  - 워커: `output\worker\status.json`·`heartbeat.json`·`*.log`
+  - 블로그: `output\blog_auto\logs\`, `output\blog_auto\drafts\`, `output\blog_auto\facts\`,
+    `rendered\blog_auto\*_report.json`, `blog_auto\state\ledger.jsonl`·`status.json`·`alert_sent.json`·`errors\open.json`
+  - 영상: `rendered\*_report.json`, `rendered\naver_clip_upload_report.json`, `output\naver_clip*`, 드라이브 `G:\내 드라이브\shorts-queue\rendered\`
+  - 수집: `data\viral_radar.db`, `data\raw\`, `data\brief\`, `work\market_signals_latest.json`, `output\radar\`
+- 아래 "확인 출발점"은 **2026-12-14 main 코드에서 이미 확인된 사실**이다. 결론이 아니라 출발점이니 실측으로 확정하라.
+
+---
+
+## 1. 블로그 자동 발행 & 추적 (`blog_auto`)
+
+### 1-1 `NAVER_AD_*` 3키 → 실제 검색량 롱테일 후보인가 (`keyword_api_off` 해소 여부)
+확인 출발점
+- 키를 읽는 위치가 **두 갈래**다. `blog_auto/config.py:env_file()` → `studio\.env`,
+  `scripts/sa_keywords.py:main()` → **저장소 루트 `.env`**. 둘 다 gitignore 대상이라 파일 존재·키 이름만 본다.
+- `blog_auto/keywords.py:64` 는 `has_env(3키)` 가 참이면 `scripts.sa_keywords.fetch` 로 실검색량을 받고,
+  거짓이거나 전부 실패하면 `warnings=["keyword_api_off"]` + 파일/직전 키워드 폴백(`fallback`).
+
+할 일 (가벼운 순서로)
+1. 두 `.env` 각각에 3키가 있는지만 표로 적는다(값 금지).
+2. `studio\.venv\Scripts\python.exe scripts\sa_keywords.py 주방정리 --top 5` — 성공/HTTP 코드만 기록.
+   403 이면 `sa_keywords.py:52` 주석의 X-Customer·서명 형식 문제로 분류(값 없이).
+3. 키워드 단계만 직접 호출(LLM·이미지 호출 없음):
+   `python -c "from blog_auto.keywords import select; import json; r=select('naver_1930','2026-12-14'); print(json.dumps({k:r[k] for k in ('keyword','warnings')},ensure_ascii=False)); print([(c['keyword'],c['monthly']) for c in r['candidates'][:8]])"`
+   → `warnings` 에 `keyword_api_off` 가 없고 `candidates[].monthly` 가 300 이상이면 API 경로 정상.
+4. (3이 실패했거나 후보가 0건일 때만) `python -m blog_auto.run --slot naver_1930 --dry-run` 1회.
+   이건 제미나이·올라마·이미지까지 도는 무거운 경로다. 워커가 렌더 중이면 하지 말고 "미실행(워커 점유)"으로 적는다.
+
+판정: (A) 실제 검색량 기반 후보 / (B) 키는 있으나 폴백으로 떨어짐 / (C) API 거부로 폴백 — 근거 파일:줄과 함께.
+
+### 1-2 `output\blog_auto\blogger_fail.png`(12/13) 원인 + `blogger_0800`(12/15 시작) 정상 여부
+확인 출발점
+- `blog_auto/publish_blogger.py:118` 은 **"HTML 보기 전환 실패"** 에서만 이 스크린샷을 남긴다.
+  실패 지점은 `[aria-label="보기 전환"]` 클릭 또는 `[role=option]:has-text("HTML 보기")` 클릭.
+- `blog_auto/config/blog_auto_schedule.json` 은 `blogger_0800` `active_from 2026-12-15T08:00`, `enabled: true`.
+  그런데 `docs/blog-auto.md` 는 "**preflight 통과 시만** enabled=true"라고 적고 있다 → 누가 언제 켰는지 기록 확인.
+
+할 일
+1. 스크린샷 존재·mtime·크기, 그리고 12/13 그 슬롯의 `rendered\blog_auto\*_blogger*report.json`·
+   `blog_auto\state\ledger.jsonl`·`status.json`·`output\blog_auto\logs\` 에서 `error_code`·`error` 문구 확인.
+   `errors\open.json`·`alert_sent.json` 으로 같은 실패가 텔레그램 알림까지 갔는지 확인.
+2. 실패가 셀렉터인지 로그인(`blogger_needs_login`)인지 **스크린샷에 실제로 보이는 것 + 로그 문구**로 판정.
+   스크린샷을 열어 "HTML 보기" 메뉴가 다른 이름으로 바뀌었는지 등 구체적으로 한 줄.
+3. `blogger_0800` preflight 통과 흔적(로그·report·커밋)을 찾아 있고/없음. 없으면 "12/15 08:00 첫 실행이 같은
+   지점에서 실패할 위험"을 (C) 후보로 적고, **preflight 재실행은 하지 않는다**(계정에 임시저장 글을 남김).
+   재현이 필요하다는 결론이면 "금떵이 승인 후 별도 작업"으로 넘긴다.
+
+### 1-3 `19:30` 수익형 슬롯 ↔ `inventory.json`·`subId`·쿠팡 카드·대가성 문구·원장/상태 추적
+확인 출발점
+- `blog_auto/state/inventory.json` 은 저장소 사본이 **비어 있고 `updated_at` 이 빈 문자열**이다.
+  `blog_auto/inventory.py:is_stale()` 은 이 경우 항상 True → `pick()` 이 `([], 'inventory_stale')` →
+  `blog_auto/run.py:168-170` 이 `revenue=False` 로 **강등하고 링크 없는 정보글**로 내보낸다.
+- `inventory.py:main --refresh` 는 P2 미구현("파트너스 브라우저 세션 필요, 아직 구현 전").
+- `subId` 는 `checks.link_original`(`blog_auto/checks.py:23,195`)에서 **허용**될 뿐, 코드에 **생성**하는 곳이 보이지 않는다.
+
+할 일 (실측 표로)
+1. 실제 PC 의 `blog_auto/state/inventory.json` 을 읽어 테마별 상품 수·`updated_at`·`shortlink` 호스트 확인
+   (`python -m blog_auto.inventory` 로도 확인 가능. `--init` 은 실행하지 않는다).
+   → `inventory_stale` 이 실제로 뜨는지, 뜨면 19:30 이 매일 정보글로 강등되는지 `ledger.jsonl` 의
+   `slot=naver_1930` 최근 행에서 `warnings`·`links`·`state` 로 확인.
+2. `subId` 가 실제 발행물에 붙는지: 최근 발행 원고(`output\blog_auto\drafts\<날짜>_naver_1930\`)와
+   `rendered\blog_auto\*_report.json` 의 링크를 보고 "subId 있음/없음"만 적는다(URL 원문 그대로 길게 옮기지 말고
+   호스트+쿼리 키 이름만).
+3. 아래 고리를 각각 O/X 로 표에 적는다: ①인벤토리 소비 ②상품 3개 선택 ③쿠팡 링크 삽입 ④`subId` 부여
+   ⑤수수료 대가성 문구(`config.AFFILIATE_NOTICE`) 삽입 ⑥`ledger.jsonl` 기록 ⑦`status.json`/`published.md` 반영
+   ⑧`checks.link_original`·`cta_count` 검사 통과 여부.
+4. 인벤토리를 채우는 경로가 지금 무엇인지(수동 편집뿐인지, `00_inventory_refresh.bat` 같은 파일이 있는지) 확인.
+   없으면 (B) "수익형 슬롯이 구조적으로 링크 0건"으로 적고, 이게 이번 점검의 최상위 후보인지 판단해 TOP 5에 반영.
+
+---
+
+## 2. 영상 제작·음성·자막·발행 (리빙픽·경제·코지·클립)
+
+### 2-1 `queue/dead_letter/` 6건 분류 (일시 오류 / 구조적 버그 / 이미 고쳐진 스텁)
+확인 출발점 (파일에 이미 적혀 있는 내용 — 인용해서 시작하라)
+- `direct_run_216_1_econ_shutdown_1212.json.error.json` (`at` 2026-12-12 13:31:26) 과
+  `direct_run_216_2_econ_kospi_1212.json.error.json` (13:32:19):
+  `RuntimeError: 발음 선검증 실패: 컷 [4, 12] / 컷 [2, 4, 5] 발음 불합격` — `stats_longform\shorts_02.py:204`,
+  호출 경로 `stats_longform\shorts_issue_json.py:221 → shorts_02.py:245`. 재합성 1회 후에도 불합격.
+- `direct_run_222_1_econ_shutdown_1212_v3.json.error.json`: `payload: 모르는 키 pauses` — `studio/direct_run.py:117`.
+  그런데 **현재 main 의 `JOB_KEYS["issue_short"]` 에는 `pauses` 가 포함돼 있다**(`studio/direct_run.py:31`,
+  렌더러도 `stats_longform/shorts_issue_json.py:229` 에서 `pauses` 를 받는다). 12/12 당시엔 허용 목록에 없었을 가능성.
+- 216 로그 tail 에 다른 작업(216_2·222 등)의 줄이 섞여 있다 → 같은 로그를 여러 실행이 공유했는지 확인.
+
+할 일
+1. 3쌍(216_1·216_2·222_1_v3) 각각에 대해: 실패 단계 / 예외 한 줄 / 재시도 횟수 / 최초·최종 시각.
+2. `git log -S "pauses" --oneline -- studio/direct_run.py` 와 `git log -1 --format=%ci <해당 커밋>` 으로
+   허용 목록에 `pauses` 가 **언제** 들어갔는지 확인. dead_letter 시각(12/12 14:4x)보다 뒤면
+   "이미 해결된 스키마 문제 — 재투입하면 통과할 가능성"으로 분류하고, 실제로 지금 검증기를 통과하는지
+   그 주문서 payload 로 `studio.direct_run.check_issue` 를 **읽기 전용으로** 호출해 확인(렌더 금지).
+3. 216 계열 발음 게이트: 실패 비트의 문장을 `stats_longform/shorts_issue_json.py` 쪽 주문서 JSON에서 찾아
+   어떤 단어가 불합격했는지 확인(발음 사전 미등재 = 구조 / TTS 모델 상태 = 일시). 같은 비트가 반복되는지
+   최근 다른 실행 로그(`output\worker\*.log`, `rendered\*_report.json`)와 비교.
+4. 결론 표: 파일 / 분류(일시·구조·스텁) / 근거 / 재투입 권고(바로 재투입·수정 후 재투입·폐기).
+
+### 2-2 채널별 병목 — 리빙픽(`focus_short`) · 경제(`direct_run`+`SunHi`) · 코지(`cozy_lofi`)
+할 일
+1. 최근 7일(12/07~12/14) 성공/실패를 채널별로 세고, 각 실행을 단계로 쪼개 표시:
+   제작(대본/렌더) → 음성(TTS·발음 선검증) → 자막(정렬/STT) → 품질게이트(4프레임·KPI) → 업로드(유튜브/클립).
+   근거: `queue\done\*.result.json`, `rendered\*_report.json`, `output\worker\*.log`, `output\*logs*`.
+2. **자주 걸리는 단계**와 **사람이 손대야 했던 사건**(재시도 3회, dead_letter, `needs_login`, `qc_failed`,
+   숫자·발음 불합격 재렌더, 고정댓글 실패 등)을 빈도순으로. 각 항목에 실제 로그 한 줄 인용 + 발생 시각.
+3. 채널별로 "지금 자동으로 끝까지 가는가" 한 줄 판정: 완전자동 / 마지막 업로드만 수동 / 중간 게이트에서 자주 멈춤 / 미가동.
+
+### 2-3 `naver_clip_uploader` 2벌 중복 + 실발행까지 남은 셀렉터
+확인 출발점
+- `tools\naver_clip_uploader.py` 521줄 (CLI 인자형, 기본 게시 off) — `docs/naver-clip.md` 가 이쪽을 설명.
+- `studio\uploaders\naver_clip_uploader.py` 430줄 (Phase 94, `--spec` JSON, 쇼핑커넥트·AI 활용 설정·QC·하루 1편) —
+  `CLAUDE.md`·`docs/CLAUDE_DETAIL.md` 가 진입점으로 적은 쪽.
+- 리포트 경로도 문서마다 다르다: `output\naver_clip\naver_clip_uploader_report.json`(docs/naver-clip.md) vs
+  `rendered\naver_clip_upload_report.json`(CLAUDE_DETAIL).
+
+할 일
+1. 워커 자동 업로드·`focus_short` 배포 경로가 **어느 파일을 실제로 호출하는지** 코드로 확인(grep 결과 인용).
+2. 실제로 존재하는 리포트 파일 경로·최근 성공 시각. 마지막 리포트의 `status`·`missing_elements`·`payload.warnings`.
+3. 아직 안 잡히는 셀렉터 목록: 코드의 선택자(aria-label/role/text) 중 마지막 리포트에서 실패·미발견으로 남은 것만
+   표로 (선택자 → 화면 요소 → 현재 상태). **업로드 시도 금지**, 코드·화면 읽기만.
+4. 중복 정리 권고: 어느 쪽을 남길지, 지우면 무엇이 깨지는지(문서·테스트·호출부 기준) 한 단락.
+
+---
+
+## 3. 자동 수집·키워드 → 영상/블로그 후보 연결 고리
+
+확인 출발점
+- 매일 03:30 `shorts-radar-daily` → `studio/radar.py` → `data\viral_radar.db`.
+  `radar_db` 소비자는 `studio/server/api.py`(화면)와 `studio/remake.py:formula_text`(`product_short` 프롬프트,
+  `channel_id` 가 있을 때만)뿐 — **다음 날 주제 선정에 자동으로 들어가는 코드는 아직 못 봤다**.
+- `scripts/collect_raw_and_brief.py` → `data\raw\`, `data\brief\YYYY-MM-DD.md`. `blog_auto.keywords.fallback` 만
+  `data\brief\*.md` 를 읽는다(키워드 **폴백**용, 주제 선택 아님).
+- `studio/tools/market_signal_scanner.py` → `work\market_signals_latest.json`. 이 파일을 읽는 코드는 저장소에 없고
+  `docs/market-signals.md:32` 에 "아직 자동 연결이 아니다"라고 적혀 있다.
+
+할 일
+1. 셋 각각: ①최근 실행 흔적(파일 mtime, 최근 7일 신규 건수, 마지막 수집 시각) ②소비자 코드 유무(grep 근거)
+   ③다음 날 쇼츠/블로그 주제로 실제 쓰인 흔적(주문서·키워드 facts·원고 제목과 대조) — 3항목 표.
+2. 실제 실측: `data\viral_radar.db` 를 sqlite 읽기 전용으로 열어 최근 7일 영상·검색 수와 최신 `searched_at`.
+   `data\brief\` 최근 3개 파일 날짜, `work\market_signals_latest.json` 의 `as_of_max`·`scanned`·`candidates` 수.
+   (DB 파일은 절대 쓰기·수정하지 않는다. `?mode=ro` 로 연다.)
+3. 판정: 각각 (A) 돌고 있고 다음 단계로 이어짐 / (B) 수집만 하고 끊김 / (C) 수집 자체가 멈춤.
+   "끊긴 지점"을 파일·함수 단위로 특정하고, 이어붙이는 최소 방법을 1줄씩(예: 아침 주문서 생성기가
+   `market_signals_latest.json` 을 읽게 한다) 적는다. **구현은 하지 않는다.**
+
+---
+
+## 4. 결과 파일 `docs/AUDIT_E2E_20261214.md`
+
+구성(그대로 따른다)
+1. 머리말: 점검 시각(KST), 기준 커밋 SHA, 실제로 실행한 명령 목록(비밀값 제외), 점검에 쓴 근거 파일 목록.
+2. **한 장 요약**: 3대 영역 × (A)/(B)/(C) 건수, 한 줄 결론("자동으로 끝까지 도는 것은 무엇이고, 무엇이 끊겼는가").
+3. **표 1 — 항목별 분류**: 영역 / 항목 / 판정 A·B·C / 근거(파일:줄 또는 로그 한 줄 + 시각) / 비고.
+   1-1·1-2·1-3·2-1·2-2·2-3·3 의 모든 하위 항목을 빠뜨리지 않는다.
+4. **표 2 — 수정 우선순위 TOP 5**: 순위 / 제목 / 증상 / 근거 / 고칠 파일 / 예상 작업량(분) /
+   "주열님 승인만 있으면 되는가, 아니면 결정이 필요한가(무엇을 정해야 하는가)".
+   기준: ①수익에 직접 걸린 것(수익형 슬롯 링크 0건 등) ②매일 조용히 실패하는 것 ③12/15 08:00 처럼
+   **곧 자동 실행이 걸려 있는 것** ④사람 손이 반복되는 것 ⑤중복·문서 불일치.
+5. **미확인 목록**: 못 본 것 / 못 돌린 것 / 왜(권한·로그 없음·계정 조작 금지 등).
+6. 맨 끝 한 줄: "이번 점검에서 코드·설정·스케줄·계정을 바꾸지 않았다."
+
+문체: 짧은 한국어, 표 위주, 추측 표현("~로 보인다")은 근거가 있을 때만. 각 판정에는 반드시 근거 파일과 줄/시각을 단다.
+
+## 5. 커밋·푸시
+- `git add docs/AUDIT_E2E_20261214.md` **한 파일만** 스테이징한다(다른 변경이 있으면 건드리지 않는다).
+- `git pull --rebase` → `git push origin main` (force 금지).
+- 커밋 메시지: `docs(audit): 3대 영역 전수 점검 2026-12-14 (#282)`
+- push 실패 시 로컬 커밋 SHA 와 실패 사유를 남긴다(재시도 1회까지).
+
+## 마지막 확인 (결과 마지막 3줄에 반드시)
+1. 만든 파일: `docs/AUDIT_E2E_20261214.md`
+2. 커밋 SHA
+3. 푸시 성공 여부 (origin/main 반영 확인)
