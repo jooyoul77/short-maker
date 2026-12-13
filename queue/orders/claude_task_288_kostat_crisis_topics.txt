@@ -323,6 +323,6 @@ studio\.venv\Scripts\python.exe -m scripts.kostat_topics --emit-order kostat-202
 2. `python -m pytest tests\test_kostat_topics.py -q` **전부 통과** + 기존 테스트 회귀 없음(돌린 범위를 보고).
 3. **실제 1회 실행**(네트워크 사용, LLM 은 로컬 있으면 로컬): `data/brief/kostat_candidates.json`·`.md`·`data/kostat_seen.json` 생성.
    보고에 **실제 후보 제목·핵심 숫자·출처 URL·발표일**을 3건 이상 그대로 적는다(§2-6 수치와 맞는지 대조).
-4. 렌더·업로드·큐 파일·스케줄 **변경 0건**임을 확인해 보고(`git status` 에 `queue/`·`rendered/` 변경 없음).
+4. 렌더·업로드·스케줄 변경 0건. 본인 커밋에 `queue/`·`rendered/` 변경이 **섞이지 않았음**을 확인해 보고(워커가 자동으로 남기는 `[queue] …` 커밋은 본인 것이 아니다).
 5. 커밋: `feat(kostat): #288 통계청 보도자료 수집·위기 주제 후보 추출기` — 코드·테스트·픽스처·문서·설치 스크립트만. `main` 에 push(force 금지).
 6. 보고 형식: ①커밋 SHA ②추가/수정 파일 목록 ③테스트 결과(통과 수) ④실제 후보 3건(제목·숫자·URL·발표일) ⑤수집 실패·drop 요약 ⑥주열님이 할 일(스케줄 등록 명령 1줄).
