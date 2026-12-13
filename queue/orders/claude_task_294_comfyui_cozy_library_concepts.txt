@@ -1,9 +1,11 @@
 # 작업 #294 — Cozy Block Lofi 「세계의 비현실적인 도서관 + 살아있는 동물」 로컬 ComfyUI 시안 3장 (Z-Image Turbo / FLUX.2 klein 4B)
 
 작성: 금떵이 2026-12-14 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 기준일 **2026-12-14**
-성격: #292 시안 생성기에 **ComfyUI 백엔드 추가**(오픈소스·Apache-2.0·0원) + 설치 모델 점검 + **같은 3테마 로컬 시안 3장** + Gemini 시안과 **나란히 비교 시트**.
+성격: #292 시안 생성기에 **ComfyUI 백엔드 추가**(오픈소스·Apache-2.0·0원) + 설치 모델 점검 + **같은 3테마 로컬 시안 3장** + 비교 시트(Gemini 가 있으면 Gemini 대비, 없으면 모델 간).
 주열님 요청: "제미나이가 뽑은 코지 도서관 시안 3장이랑 집 PC 로컬 ComfyUI(오픈소스, 0원) 결과를 비교해 보고 싶다. RTX 4070 12GB에 상업적 이용 가능(Apache 2.0) 최신 오픈소스 모델(Z-Image-Turbo 또는 FLUX.2 [klein] 4B)을 우리 스튜디오에 붙여라."
-전제: **#292 결과가 `cozy_lofi/output/concepts/` 에 있다**(Gemini 3장 + `concepts_report.json`). **프롬프트는 #292와 똑같은 것을 그대로 쓴다** — 모델 비교가 목적이므로 문장을 고치면 비교가 성립하지 않는다.
+**#292 실측 결과(2026-12-14 08:35, 커밋 `fa74c42`)**: Gemini 이미지 생성기는 완성됐지만 **시안은 0장** — 첫 호출부터 무료 한도 `429 RESOURCE_EXHAUSTED`(모델 `gemini-3.1-flash-image`, 호출 2회)로 지시서대로 멈췄다. `cozy_lofi/output/concepts/` 에는 **`concepts_report.json`(실패 기록)만** 있고 PNG·시트·드라이브 복사는 없으며, 드라이브 `shorts-queue/cozy_concepts/` 폴더도 없다.
+→ 그래서 **"Gemini 3장 vs 로컬" 1:1 비교는 지금 불가능하다.** 이 작업은 ①로컬 3장을 확실히 확보하고 ②`output/concepts/` 에 PNG 가 생기면 자동으로 Gemini 비교 시트를 만들고(없으면 `null`) ③**설치된 상업용 모델이 2개 이상이면** 테마1을 다른 모델로 1장 더 뽑아 모델 간 비교를 남긴다.
+**Gemini 재시도는 이 작업에서 하지 않는다**(무료 한도·유료 전환은 주열님 결정 사항, 별도 지시서). **프롬프트는 #292와 똑같은 것을 그대로 쓴다** — 모델 비교가 목적이므로 문장을 고치면 비교가 성립하지 않는다.
 
 ## 0. 목표와 "끝났다"는 증거
 
@@ -13,7 +15,7 @@
 | B | ComfyUI 백엔드 배선 | `generate_library_concepts.py --backend comfyui` (기본값은 `gemini` 그대로 → #292 동작 보존) |
 | C | 테스트 | `pytest tests\test_cozy_concepts_comfy.py -q` **전부 통과**(네트워크 0·GPU 0), 기존 `tests\test_cozy_library_concepts.py` 회귀 0 |
 | D | 로컬 시안 3장 | `cozy_lofi/output/concepts_comfy/` 에 **1920x1080 PNG 3장** + `concepts_report.json`(모델명·스텝·시간·피크 VRAM·경로) |
-| E | Gemini와 비교 | `compare_sheet.png` (좌 Gemini / 우 Comfy, 3행) 또는 `null` + 사유 |
+| E | 비교 시트 | ①Gemini PNG 가 있으면 `compare_sheet.png`(좌 Gemini / 우 Comfy, 3행) ②없고 설치 모델이 2개 이상이면 `compare_models.png`(테마1을 모델 2개로, 좌/우) ③둘 다 안 되면 `null` + 사유 |
 | F | 드라이브 복사 | `G:\내 드라이브\shorts-queue\cozy_concepts_comfy\` 에 3장+시트+비교시트 (경로 없으면 `skipped` 사유) |
 | G | 커밋 | `main` 에 push된 SHA |
 
@@ -51,6 +53,7 @@
 7. **GPU 독점 금지**: ComfyUI 를 끄거나 죽이지 않는다. 다른 GPU 작업(Ollama·렌더) 새로 시작하지 않는다. `kill_comfy`·`vram_guard` 로 남의 프로세스를 죽이지 않는다.
 8. **force push 금지**, 브랜치 `main` 그대로. 커밋에 PNG·리포트(`output/`) 넣지 않는다(`.gitignore` 가 막지만 확인한다).
 9. **AI 손·사람 금지**(`STANDARDS.md` §3): 프롬프트는 #292 그대로라 `no people, no hands` 부정문만 있고, 추가 문장을 넣지 않는다. 이미지 안 글자·워터마크·로고 금지.
+10. **Gemini 재호출 금지**: `--backend gemini` 로 실제 생성을 실행하지 않는다(`--probe`·`--dry-run`·`--selftest` 만 허용). #292 가 429 로 막혔고, 무료 한도 소진·유료 전환은 주열님 결정이다.
 
 ## 0-3. 판단·기록 규칙
 
@@ -100,6 +103,7 @@ studio\.venv\Scripts\python.exe -c "from studio.worker import comfy_portable_dir
 --comfy-check                ComfyUI 상태·모델 표만 출력하고 종료(API 호출 0·GPU 0·파일 0)
 --comfy-model <id>           강제 모델 id (registry id)
 --allow-download             기본 꺼짐. §2-4 참고 — 이번 실행에서는 쓰지 않는다
+--compare-models             (§2-6③) 설치된 상업용 모델이 2개 이상이면 테마1을 두 번째 모델로 1장 더 생성
 ```
 환경변수 `COZY_COMFY_MODEL` 이 있으면 `--comfy-model` 다음 우선. `AI_GATEWAY_COMFY`(기본 `http://127.0.0.1:8188`)를 그대로 존중한다.
 
@@ -155,9 +159,10 @@ Z-Image·klein 이 없으면 **설치된 모델로 3장을 뽑고**(`flux1_schne
 ### 2-6. 저장·시트
 1. `cozy_lofi/output/concepts_comfy/` — raw PNG, `_1920x1080.png`, `concepts_sheet.png`, `compare_sheet.png`, 리포트.
 2. `concepts_sheet.png` — Comfy 3장 세로(각 640x360, 총 640x1080). 기존 `make_sheet` 재사용.
-3. `compare_sheet.png` — **좌 Gemini / 우 Comfy, 3행**(각 960x540 → 총 1920x1620).
-   - 좌: `GEMINI_DIR` 에서 `cozy_library_<n>_*_1920x1080.png` 를 n 순서로. **없으면 `compare_sheet: null`, `reason: "Gemini 시안 파일 없음(output/concepts/)"`** — #292 결과를 재생성하지 않는다.
-   - 라벨: `cv2.putText`(ASCII만: `1 GEMINI` / `1 COMFY`) 가 있으면 20px 흰 글씨 + 반투명 검은 띠, cv2 없으면 라벨 없이(폰트·한글 문제 회피).
+3. **비교 시트** — 두 갈래 중 되는 것 하나:
+   - ① Gemini 비교: `GEMINI_DIR` 에 `cozy_library_<n>_*_1920x1080.png` 가 **3장 다 있으면** `compare_sheet.png`(좌 Gemini / 우 Comfy, 3행, 각 960x540 → 1920x1620). **지금은 0장이라 보통 이 갈래는 건너뛴다** — 없으면 재생성하지 않고 `compare_sheet: null, reason: "Gemini 시안 파일 없음(output/concepts/)"`.
+   - ② 모델 비교(`--compare-models` 이고 설치된 상업용 모델이 2개 이상일 때): 테마1(`spiral`)만 **두 번째 모델**로 1장 더 뽑아 `compare_models.png`(좌 A모델 / 우 B모델, 각 960x540 → 1920x1080). 추가 GPU 1장·같은 프롬프트·같은 seed.
+   - 라벨: `cv2.putText`(ASCII만: `1 GEMINI` / `1 COMFY`, `A flux1_schnell` / `B z_image_turbo`) 20px 흰 글씨 + 반투명 검은 띠. cv2 없으면 라벨 없이(폰트·한글 문제 회피).
 4. 드라이브: `G:\내 드라이브\shorts-queue` 가 있으면 **`cozy_concepts_comfy` 폴더를 1회 mkdir** 후 3장+시트+비교시트 복사, 파일 크기로 검증. `shorts-queue` 자체가 없거나 mkdir/복사가 실패하면 `skipped` + 사유(예외로 죽지 않는다).
 5. 리포트: `cozy_lofi/output/concepts_comfy/concepts_report.json` (+ 타임스탬프 사본)
    ```json
@@ -168,7 +173,7 @@ Z-Image·klein 이 없으면 **설치된 모델로 3장을 뽑고**(`flux1_schne
     "size":"1344x768 -> 1920x1080","seed":294,
     "attempts":[{"theme":"spiral","model":"flux1_schnell","status":"ok","elapsed_s":0,"peak_vram_mb":0,"reason":null}],
     "concepts":[{"n":1,"theme":"spiral","prompt_sha256":"...","model":"flux1_schnell","raw_path":"...","final_path":"...","width":1920,"height":1080,"bytes":0}],
-    "sheet":"...","compare_sheet":"...","drive":{"status":"copied|skipped","dir":"...","files":["..."],"reason":null},
+    "sheet":"...","compare_sheet":"...|null","compare_models":"...|null","drive":{"status":"copied|skipped","dir":"...","files":["..."],"reason":null},
     "notes":[]}
    ```
 
@@ -199,7 +204,7 @@ studio\.venv\Scripts\python.exe cozy_lofi\generate_library_concepts.py --selftes
 8. 첫 모델 `generate()` 가 `ok=False`(`error="WorkflowError: ..."`) → 다음 모델로 폴백 1회, 성공하면 rc=0, `attempts` 에 실패 사유 남음.
 9. 두 모델 다 실패 → rc=4(또는 3), 남은 테마 수·사유 기록, 예외 없음.
 10. `--dry-run --backend comfyui` → `generate()` 0회, rc=0, 파일 0.
-11. `compare_sheet` — Gemini 파일 3장 있으면 1920x1620 생성, 없으면 `None` + `"Gemini 시안 파일 없음"`.
+11. 비교 시트 — ①Gemini 3장 있으면 `compare_sheet` 1920x1620, 없으면 `None` + `"Gemini 시안 파일 없음"` ②`--compare-models` 이고 모델 2개 이상이면 `compare_models` 1920x1080, 모델 1개면 `None` + 사유(생성 0회).
 12. `--selftest` rc=0 (ComfyUI 꺼진 상태에서도 통과).
 13. 회귀: `pytest tests\test_cozy_library_concepts.py tests\test_ai_gateway.py -q` 도 통과(시간 되면).
 
@@ -211,10 +216,10 @@ studio\.venv\Scripts\python.exe cozy_lofi\generate_library_concepts.py --selftes
 ## 4. 실행·완료 조건 (스스로 확인하고 보고)
 
 1. `--comfy-check` 실제 출력(8188 up/down, 모델 표, 선택 모델).
-2. `--backend comfyui --dry-run` 출력(모델·1344x768→1920x1080·스텝·예상).
+2. `--backend comfyui --dry-run` 출력(모델·1344x768→1920x1080·스텝·예상). **설치된 상업용 모델이 2개 이상이면 `--compare-models` 를 붙여 실행한다.**
 3. **실제 생성 1회**: `cozy_lofi/output/concepts_comfy/` 에 1920x1080 PNG **3장** + `concepts_report.json`.
    - 파일명·용량·해상도·**모델 id·스텝·소요초·피크 VRAM** 을 그대로. 3장이 안 나오면 몇 장·왜 멈췄는지.
-4. `compare_sheet.png` 경로 또는 `null` 사유.
+4. 비교 시트 경로(`compare_sheet.png` / `compare_models.png`) 또는 `null` 사유 — **Gemini 쪽은 #292 가 429 로 0장이라 원래부터 비교 대상이 없다**는 사실을 리포트에 1줄로 분명히 적는다.
 5. 드라이브 복사 결과(`copied` 파일 수 / `skipped` 사유).
 6. 테스트 통과 수(`pytest -q` 마지막 줄 그대로).
 7. `queue/`·`rendered/` 변경 0, ffmpeg·I2V·업로드 실행 0, 스케줄 작업 추가 0.
@@ -222,7 +227,7 @@ studio\.venv\Scripts\python.exe cozy_lofi\generate_library_concepts.py --selftes
    `feat(cozy): #294 코지 도서관 시안 ComfyUI 백엔드(Z-Image/FLUX.2 klein)·로컬 시안 3장 + Gemini 비교`
    - 커밋 대상: `cozy_lofi/generate_library_concepts.py`, `tests/test_cozy_concepts_comfy.py`, `cozy_lofi/README.md`(1줄), `docs/reports/294_comfy_models.md`
    - **PNG·리포트는 `output/` 이라 커밋되지 않는다 — 정상.** 드라이브 복사본으로 폰에서 본다.
-9. 보고(쉬운 한국어 3줄 + 표): ①시작 head·커밋 SHA ②`--comfy-check` 요약(up/down·설치/미설치 모델) ③**모델 id·3장 파일명·해상도·용량·소요초·피크 VRAM** ④비교 시트 경로 ⑤드라이브 상태 ⑥테스트 통과 수 ⑦**주열님이 고를 것**: Gemini 3장 vs Comfy 3장을 테마별 한 줄로 비교(질감·조명·동물 표현·타이머 자리 여백) + 내 추천 1개(이유 1줄) ⑧미설치 모델 설치에 필요한 명령 1줄(§2-4).
+9. 보고(쉬운 한국어 3줄 + 표): ①시작 head·커밋 SHA ②`--comfy-check` 요약(up/down·설치/미설치 모델) ③**모델 id·3장 파일명·해상도·용량·소요초·피크 VRAM** ④비교 시트 경로 ⑤드라이브 상태 ⑥테스트 통과 수 ⑦**주열님이 고를 것**: Gemini 3장 vs Comfy 3장을 테마별 한 줄로 비교(질감·조명·동물 표현·타이머 자리 여백) + 내 추천 1개(이유 1줄) ⑧미설치 모델 설치에 필요한 명령 1줄(§2-4) ⑨Gemini 시안이 0장인 상태에서 이 3장을 어떻게 볼지(주열님이 Gemini 재시도를 원하면 별도 지시서 필요) 1줄.
 
 ---
 
