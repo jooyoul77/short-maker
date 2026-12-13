@@ -2281,24 +2281,18 @@
     "qk_69276cd169c33a54": {
       "name": "claude_task_260_ref_blink_timing.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "archived",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:12528:2026-12-11T12:04:36",
-        "pid": 12528,
-        "acquired_at": "2026-12-13 09:46:17",
-        "expires_at": "2026-12-13 09:56:17",
-        "renewed_at": "2026-12-13 09:46:17"
-      },
+      "lease": null,
       "created_at": "2026-12-13 09:46:15",
       "updated_at": "2026-12-13 09:46:17",
       "pending_since": "2026-12-13 09:46:15",
       "next_retry_at": null,
-      "last_error": null,
+      "last_error": "payload 파일 없음",
       "result": null,
       "source": "github",
-      "archived_at": null
+      "archived_at": "2026-12-13 09:47:21"
     }
   },
   "counters": {
