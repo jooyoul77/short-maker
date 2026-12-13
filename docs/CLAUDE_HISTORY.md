@@ -373,3 +373,5 @@
 - video_cut_blink_analyzer.py 는 호환 래퍼로 교체
 
 - 2026-12-13 #261 참고 영상 4rCM3Y5YeXI(7:14, 강의): 43컷·평균 10.1초, 얼굴 6.9%라 눈·입·고개 n/a. 화면 속 방법(YouTube to NotebookLM 확장+5단계 벤치마킹 프롬프트) 정리, 도구 무수정. 리포트 docs/reviews/ref_motion_261_report.md
+- 2026-12-13 #262 더 머니랩 17편 전수 정리: A 7편 방법 카드, 완성 예시 컷 실측(표본 2편), 리포트 docs/reviews/channel_262_analysis.md
+- #262 가져오지 말 것: KARU·카카오 오픈채팅·AutoFlow 확장. 따라 해 보지 않음.
