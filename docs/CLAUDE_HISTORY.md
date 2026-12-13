@@ -365,3 +365,6 @@
 - 2026-12-13 #258 GIF 자연 깜빡임 베이스(driving_258) + MuseTalk 입 싱크만, 코드 눈꺼풀 0 — variants_gifblink·stage6_gates 신규
 - #258 결과: 규격·깜빡임 보존·워터마크 통과, 눈 SSIM 0.947/0.959·RMS 상관 0.226 미달, 판정 주열님
 - #258 보고서 docs/reviews/anchor_studio_stage6_258_report.md
+- 2026-12-13 #259b 데스크 정지+MuseTalk 입 싱크 재개(정지 확인 2층), 게이트 ②0.012·③⑵2.0·MOUTH 밴드 교정
+  결과 rendered/anchor_studio_259 · 리포트 docs/reviews/anchor_studio_stage7_259_report.md
+  쉼 입 닫힘·상관·워터마크 수치 미달, 육안 판정 대기
