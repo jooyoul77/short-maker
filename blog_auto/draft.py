@@ -1,0 +1,87 @@
+"""초안: 제미나이 작성 → 로컬 LLM 검수 → 위반만 붙여 1회 수정 → 결정론 검사."""
+from __future__ import annotations
+
+import json
+import re
+
+from . import checks, config, feedback, local_review
+
+GEN_CONFIG = {"temperature": 0.4, "maxOutputTokens": 4096}
+FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.M)
+
+
+def parse_json(text: str | None) -> dict | None:
+    if not text:
+        return None
+    t = FENCE.sub("", text.strip())
+    for cand in (t, t[t.find("{"): t.rfind("}") + 1] if "{" in t else ""):
+        try:
+            d = json.loads(cand)
+            if isinstance(d, dict) and d.get("body_markdown"):
+                d["tags"] = [str(x).lstrip("#").strip() for x in d.get("tags", []) if str(x).strip()]
+                return d
+        except ValueError:
+            continue
+    return None
+
+
+def system_prompt(slot: str, asg: dict, fb: dict) -> str:
+    kind = asg["kind"]
+    slot_txt = (config.PROMPT_DIR / f"slot_{kind}.md").read_text(encoding="utf-8")
+    slot_txt = slot_txt.replace("[theme]", str(asg.get("theme", ""))).replace("[vol]", str(asg.get("vol", "")))
+    base = (config.PROMPT_DIR / "base_tone.md").read_text(encoding="utf-8")
+    return f"{base}\n\n{slot_txt}\n\n# 피드백 룰(전부 지킨다)\n{feedback.prompt_text(fb, slot)}"
+
+
+def facts_text(facts: dict) -> str:
+    keep = {k: facts.get(k) for k in ("keyword", "day", "summary", "products", "extra_numbers", "fx") if facts.get(k)}
+    return json.dumps(keep, ensure_ascii=False)[:6000]
+
+
+def _gen(gen, prompt: str) -> dict | None:
+    r = gen(prompt, config=GEN_CONFIG)
+    return parse_json(r.get("text")) if isinstance(r, dict) else None
+
+
+def local_violations(rv: dict | None, fb: dict, slot: str) -> tuple[list[dict], list[dict]]:
+    if not rv:
+        return [], []
+    sev = {r["id"]: r["severity"] for r in feedback.for_slot(fb, slot)}
+    block, warn = [], []
+    for v in rv.get("violations", []):
+        (block if sev.get(v.get("rule_id")) == "block" else warn).append(v)
+    return block, warn
+
+
+def make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=local_review.review) -> dict:
+    """-> {"draft","status": ok|review_failed|fact_check_failed|llm_unavailable,"checks","review","warnings","revisions"}"""
+    system = system_prompt(slot, asg, fb)
+    prompt = f"{system}\n\n[facts]\n{facts_text(facts)}\n\n오늘 키워드: {facts.get('keyword')}\n위 규칙대로 JSON 하나만 출력하라."
+    warnings = list(facts.get("warnings", []))
+    draft = _gen(gen, prompt)
+    if not draft:
+        return {"draft": None, "status": "llm_unavailable", "checks": None, "review": None, "warnings": warnings, "revisions": 0}
+    rules_text = feedback.prompt_text(fb, slot)
+    revisions = 0
+    for rnd in (1, 2):
+        ck = checks.run_checks(draft, slot, fb, facts, asg=asg)
+        rv = review(draft, rules_text, slot)
+        if rv is None and "local_review_unavailable" not in warnings:
+            warnings.append("local_review_unavailable")
+        lblock, lwarn = local_violations(rv, fb, slot)
+        needs = bool(ck["block"] or lblock)
+        if not needs:
+            return {"draft": draft, "status": "ok", "checks": ck, "review": rv, "warnings": warnings, "revisions": revisions}
+        if rnd == 2:
+            only_num = ck["block"] and all(v["check"] == "number_grounding" for v in ck["block"]) and not lblock
+            return {"draft": draft, "status": "fact_check_failed" if only_num else "review_failed", "checks": ck,
+                    "review": rv, "warnings": warnings, "revisions": revisions}
+        lines = [f"- {v['rule_id']} {v['msg']}" for v in ck["block"]] + \
+                [f"- {v.get('rule_id')} '{v.get('quote','')}' → {v.get('fix','')}" for v in lblock]
+        rp = ((config.PROMPT_DIR / "revise.md").read_text(encoding="utf-8") + "\n[위반]\n" + "\n".join(lines)
+              + f"\n\n[facts]\n{facts_text(facts)}\n\n[원고]\n{json.dumps(draft, ensure_ascii=False)}")
+        revised = _gen(gen, system + "\n\n" + rp)
+        revisions += 1
+        if revised:
+            draft = revised
+    return {"draft": draft, "status": "review_failed", "checks": None, "review": None, "warnings": warnings, "revisions": revisions}

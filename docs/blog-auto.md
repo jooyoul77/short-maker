@@ -1,0 +1,66 @@
+# blog-auto — 블로그 완전 자동화
+
+## 겹침 경계 (누가 언제부터 발행하나)
+
+| 슬롯 | 시각 | 자동 발행 시작 | 그 전까지 |
+|---|---|---|---|
+| naver_1030 / naver_1500 / naver_1930 | 10:30 · 15:00 · 19:30 | 2026-12-14 10:30 | 금떵이 (12/13 15:00·19:30, 12/14 08:00 포함) |
+| magazine_sat | 토 11:00 | 2026-12-19 | 금떵이 |
+| blogger_0800 | 08:00 | 2026-12-15 (preflight 통과 시만 `enabled=true`) | 금떵이 (통과 못 하면 계속 금떵이) |
+
+`blog_auto/config/blog_auto_schedule.json` 의 슬롯별 `active_from` 이 이 경계를 코드로 막는다.
+
+## 1. 누가 무엇을 하나
+- 클로: 설계·프롬프트·검수 규칙·안전장치·스케줄러·문서·테스트만. **매일 실행 경로에는 없다**(`python -m blog_auto.selftest --no-claude` 로 검사).
+- 제미나이 API: 초안 작성·수정, 검색 그라운딩.
+- 로컬 Ollama(qwen3:14b → gemma4:12b): 교차 검수.
+- Python: 키워드·실측·결정론 검사·이미지·발행·원장·알림.
+
+## 2. 실행
+```
+studio\.venv\Scripts\python.exe -m blog_auto.run --slot naver_1030 --dry-run      # 기본값이 드라이런
+studio\.venv\Scripts\python.exe -m blog_auto.run --due --publish                  # 스케줄러가 쓰는 형태
+studio\.venv\Scripts\python.exe -m blog_auto.run --slot blogger_0800 --preflight  # 로그인·HTML 보기·임시저장까지만
+```
+파이프라인: guard → keywords → facts → draft(제미나이→Ollama 검수→1회 수정) → checks → images → publish → ledger/status/alert.
+산출물: `output\blog_auto\drafts\<날짜>_<슬롯>\`(원고·이미지·facts), `rendered\blog_auto\<날짜>_<슬롯>_report.json`, `output\blog_auto\logs\`.
+
+## 3. 상태 파일 읽는 법
+`blog_auto/state/status.json` (raw: `https://raw.githubusercontent.com/jooyoul77/short-maker/main/blog_auto/state/status.json`), 사람용 `state/published.md`.
+슬롯 `state`: published · failed · skipped · outside_window · not_active · review_failed · already_published · disabled · dry_run.
+
+| error_code | 뜻 | 사람이 할 일 |
+|---|---|---|
+| needs_login | 네이버 로그인 풀림 (재시도 0회) | 집 PC 크롬에서 네이버 1회 로그인 |
+| captcha_detected | 캡차·보안 인증 (재시도 0회) | 직접 통과 |
+| blogger_needs_login | 구글 로그인/인증 (재시도 0회, 비번 자동입력 안 함) | 크롬에서 구글 로그인 |
+| blogger_needs_setup | preflight 실패 → blogger_0800 꺼짐 | 선택자·로그인 확인 후 재실행 |
+| coupang_blocked | 쿠팡 IP 차단 2건 이상 → 링크 없는 정보글로 강등 | 약 10분 뒤 회복 |
+| fact_check_failed | 원고 숫자가 facts 에 없음 (수정 1회 후에도) → 발행 중단 | 원고 확인 |
+| review_failed | 검수·결정론 block 위반이 수정 후에도 남음 → 발행 중단 | 룰·원고 확인 |
+| publish_failed | 발행 버튼 무반응 등 (RSS 확인 후 1회만 재시도) | 화면 직접 확인 |
+| llm_unavailable | 제미나이 응답 없음/JSON 아님 | `GEMINI_API_KEY`·쿼터 확인 |
+| image_failed | 이미지 일부 실패(발행은 계속) | 로그 |
+| inventory_stale | 수익형 인벤토리 없음/8일 초과 → 링크 없는 특가 비교 글 | `00_inventory_refresh.bat` |
+| keyword_api_off | 검색광고 키 없음 → 파일·직전 키워드 폴백 | 키 확인 |
+| feedback_json_invalid | 룰 json 오류 → md 만 사용 | json 수정 |
+| python_env | 파이썬 환경 문제 | venv 확인 |
+
+같은 오류코드는 하루 1회만 텔레그램 알림(성공은 조용). 하드블록은 `state/errors/open.json` 에 남고 성공 1회에 자동 해제.
+
+## 4. 멈추기·재실행
+- 멈추기: `00_blog_auto_stop.bat` (kill_switch=true + 작업 중지). 다시 켜려면 `blog_auto_schedule.json` 의 `kill_switch` 를 false 로.
+- 작업 등록/해제: `install_blog_auto_task.ps1` / `uninstall_blog_auto_task.ps1` (작업명 `blog-auto`, 트리거 5개, 늦게 도는 실행 금지).
+- 강제 재실행: `--slot <슬롯> --publish --force` (시간창·active_from 무시, 멱등은 유지), 같은 날 이미 발행한 슬롯은 `--again` 까지 줘야 한다.
+
+## 5. 피드백 룰 추가
+- 한 줄 추가: `python -m blog_auto.feedback --add "룰 문장" --scope naver_info [--severity block] [--check banned_phrases]` · `--list` · `--render-md`.
+- 또는 `blog_auto/config/blog_feedback_rules.md` 맨 끝 `## 추가 피드백` 아래에 `- 문장` 한 줄 → 다음 실행부터 warn 룰로 자동 적용(제미나이 프롬프트·로컬 검수에 들어감).
+- 매 실행 처음에 두 파일을 읽고 `rules_hash` 를 report·status 에 남긴다. json 이 깨지면 md 만 쓰고 `feedback_json_invalid` 경고.
+
+## 6. 알려진 한계
+- 쿠팡 차단 문구 "사용권한이 없습니다" 는 IP 단위(약 10분). 상품은 슬롯당 최대 3건·60±30초 간격.
+- 구글 로그인 만료 시 블로거는 사람이 로그인해야 한다. 블로거 편집기 선택자는 preflight 로 확인한다.
+- Ollama 가 죽어 있으면 결정론 검사만 하고 `local_review_unavailable` 경고로 진행한다.
+- 인벤토리 `--refresh`(파트너스 브라우저 세션)는 미구현(P2). 비어 있으면 수익형도 링크 없는 글로 나간다.
+- 블로거 그래프는 지표표의 숫자 열로 만든다(시계열 아님).

@@ -1,0 +1,282 @@
+"""진입점: python -m blog_auto.run --slot <slot> [--date D] [--publish] [--dry-run] [--force] [--again] [--preflight] | --due
+기본은 드라이런. 스케줄러만 --publish 를 준다. 실행 경로에 외부 코딩 에이전트 호출은 없다(파이썬·제미나이 API·Ollama 만)."""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import time
+import traceback
+from datetime import datetime
+from pathlib import Path
+
+from . import (alert, checks, config, draft as draft_mod, facts as facts_mod, feedback, guard, images, inventory,
+               keywords, ledger, publish_blogger, publish_naver, slots)
+
+STATE_FOR = {"llm_unavailable": "failed", "review_failed": "review_failed", "fact_check_failed": "failed"}
+
+
+class Log:
+    def __init__(self, path: Path | None):
+        self.path = path
+        if path:
+            path.parent.mkdir(parents=True, exist_ok=True)
+
+    def __call__(self, msg: str) -> None:
+        key = config.get_env("GEMINI_API_KEY")
+        line = f"{datetime.now():%H:%M:%S} {msg}"
+        if key:
+            line = line.replace(key, "***")
+        print(line, flush=True)
+        if self.path:
+            with self.path.open("a", encoding="utf-8") as f:
+                f.write(line + "\n")
+
+
+def default_gen(prompt, config=None):
+    from studio import gemini_text
+    return gemini_text.generate(prompt, config=config)
+
+
+def commit_state(msg: str, runner=subprocess.run) -> bool:
+    paths = ["blog_auto/state/status.json", "blog_auto/state/published.md", "blog_auto/state/ledger.jsonl", "blog_auto/state/magazine.json"]
+    try:
+        paths = [p for p in paths if (config.ROOT / p).exists()]
+        runner(["git", "add", "--"] + paths, cwd=str(config.ROOT), check=True, capture_output=True)
+        runner(["git", "commit", "-m", msg, "--"] + paths, cwd=str(config.ROOT), check=True, capture_output=True)
+        runner(["git", "push", "origin", "HEAD:main"], cwd=str(config.ROOT), check=True, capture_output=True, timeout=120)
+        return True
+    except Exception:
+        return False
+
+
+def write_report(rep: dict, day: str, slot: str) -> Path:
+    p = config.REPORTS / f"{day.replace('-', '')}_{slot}_report.json"
+    config.write_json(p, rep)
+    if (config.ROOT / "shorts-queue").exists():
+        try:
+            config.write_json(config.DRIVE_REPORTS / p.name, rep)
+        except OSError:
+            pass
+    return p
+
+
+def finish(slot, day, now, entry, rows_dry, *, dry, status_path=None, commit=commit_state, record=True) -> None:
+    """status.json·ledger·published.md 갱신. 드라이런은 status 만 건드리지 않는다(실제 상태 보호)."""
+    if dry:
+        return
+    prev = config.read_json(status_path or ledger.STATUS, None)
+    st = ledger.build_status(prev, day, slot, entry, alert.open_errors(), now.strftime("%Y-%m-%d %H:%M:%S"))
+    ledger.write_status(st, status_path)
+    if record and entry["state"] in ("published", "failed", "review_failed"):
+        rec = {"date": day, "slot": slot, "state": entry["state"] if entry["state"] != "review_failed" else "failed",
+               "title": entry.get("title", ""), "url": entry.get("url", ""), "at": now.strftime("%H:%M"),
+               "rules_hash": entry.get("rules_hash", ""), "image_count": entry.get("image_count", 0),
+               "keyword": entry.get("keyword", ""), "layout": entry.get("layout", "")}
+        ledger.append(rec)
+        if entry["state"] == "published":
+            ledger.update_published_md(rec)
+            alert.clear_hard_blocks()
+    if entry["state"] in ("published", "failed", "review_failed"):
+        at = config.load_schedule().get("slots", {}).get(slot, {}).get("at", "")
+        commit(f"[blog_auto] {day} {at} {entry['state']} {entry.get('chars', 0):,}자 {entry.get('url', '')}".strip())
+
+
+def run_slot(slot: str, now: datetime, *, publish=False, force=False, again=False, preflight=False, date_str=None,
+             deps: dict | None = None) -> dict:
+    deps = deps or {}
+    dry = not publish
+    day = date_str or now.strftime("%Y-%m-%d")
+    log = deps.get("log") or Log(config.LOGS / f"{now:%Y%m%d_%H%M}_{slot}.log")
+    t0 = time.time()
+    entry = {"state": "skipped", "title": "", "url": "", "keyword": "", "started_at": now.strftime("%H:%M:%S"), "finished_at": "",
+             "duration_sec": 0, "attempts": 0, "chars": 0, "image_count": 0, "links": 0, "rules_hash": "", "warnings": [],
+             "unverified_numbers": [], "error_code": "", "error": "", "report": "", "mode": "dry" if dry else "publish"}
+    fb = deps.get("fb") or feedback.load()
+    entry["rules_hash"] = fb["rules_hash"]
+    entry["warnings"] += fb["warnings"]
+    cfg = deps.get("cfg") if deps.get("cfg") is not None else config.load_schedule()
+    rows = deps.get("rows") if deps.get("rows") is not None else ledger.read()
+    sender = deps.get("sender")
+    status_path = deps.get("status_path")
+    log(f"시작 slot={slot} day={day} mode={entry['mode']} rules_hash={fb['rules_hash']}")
+
+    def end(state, code="", err=""):
+        entry.update(state=state, error_code=code, error=err, finished_at=datetime.now().strftime("%H:%M:%S"),
+                     duration_sec=round(time.time() - t0, 1))
+        rp = write_report({**entry, "day": day, "slot": slot}, day, slot)
+        entry["report"] = str(rp.relative_to(config.ROOT)) if str(rp).startswith(str(config.ROOT)) else str(rp)
+        if code and not dry:
+            alert.raise_error(code, slot, day, err, sender=sender, now_s=now.strftime("%Y-%m-%d %H:%M"))
+        log(f"끝 state={state} code={code} {entry['duration_sec']}s report={rp}")
+        finish(slot, day, now, entry, rows, dry=dry or preflight, status_path=status_path, commit=deps.get("commit", commit_state))
+        return entry
+
+    # ① guard
+    blocked = guard.check(slot, now, cfg, rows, force=force, again=again, dry=dry or preflight, date_str=day)
+    if blocked:
+        return end(blocked)
+    lock = deps.get("lock_path")
+    if not guard.acquire_lock(slot, now, path=lock) :
+        return end("skipped", err="다른 실행이 진행 중")
+    try:
+        return _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps)
+    except Exception as e:
+        log("예외: " + traceback.format_exc()[-600:])
+        return end("failed", "publish_failed", f"{type(e).__name__}")
+    finally:
+        guard.release_lock(lock)
+
+
+def _preflight_blogger(entry, end, log, deps):
+    """로그인 확인 + HTML 보기 진입 + 임시저장까지만(게시 금지). LLM 을 쓰지 않는다."""
+    stub = {"title": "[preflight] blog_auto 점검", "body_markdown": "점검용 임시 글입니다. 게시하지 않습니다.", "table_rows": [["항목", "값"]]}
+    r = publish_blogger.publish(stub["title"], publish_blogger.build_html(stub, []), do_publish=False, driver=deps.get("blogger_driver"))
+    entry.update(attempts=r["attempts"], url=r.get("url", ""))
+    entry["preflight"] = "ok" if r["state"] == "preflight_ok" else "fail"
+    log(f"preflight {entry['preflight']} {r.get('error_code', '')} {r.get('error', '')}")
+    return end("dry_run") if entry["preflight"] == "ok" else end("failed", r.get("error_code") or "publish_failed", r.get("error", ""))
+
+
+def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps):
+    if preflight and slots.SLOTS[slot]["platform"] == "blogger":
+        return _preflight_blogger(entry, end, log, deps)
+    asg = slots.assignment(slot, day)
+    gen = deps.get("gen") or default_gen
+    out_dir = config.DRAFTS / f"{day.replace('-', '')}_{slot}"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    # ② keywords
+    kw = keywords.select(slot, day, fetch=deps.get("kw_fetch"), rows=rows)
+    entry["warnings"] += kw["warnings"]
+    keyword = kw["keyword"]
+    if slot == "magazine_sat":
+        keyword = f"{asg['theme']} Vol.{asg['vol']}"
+    entry["keyword"] = keyword
+    log(f"keyword={keyword} 후보={len(kw['candidates'])}")
+    # ③ facts (+ 수익형 인벤토리·강등)
+    products = []
+    if asg["revenue"]:
+        products, warn = inventory.pick(inventory.load(deps.get("inv_path")), asg.get("theme", ""), now)
+        if warn:
+            entry["warnings"].append(warn)
+    facts = facts_mod.collect(slot, asg["kind"], keyword, day, grounder=deps.get("grounder", facts_mod.gemini_grounded),
+                              rss=deps.get("rss", facts_mod.news_rss), products=products, stock=deps.get("stock", facts_mod.stock_check))
+    entry["warnings"] += facts["warnings"]
+    if asg["revenue"] and not facts["products"]:
+        asg.update(revenue=False, degraded=True, kind="info", chars=(400, 600))
+        entry["warnings"].append("revenue_degraded_to_info")
+        log("수익형 → 링크 없는 정보글로 강등")
+    # ④ draft
+    res = draft_mod.make_draft(slot, asg, facts, fb, gen=gen, review=deps.get("review", draft_mod.local_review.review))
+    entry["warnings"] += [w for w in res["warnings"] if w not in entry["warnings"]]
+    if res["status"] != "ok":
+        d = res.get("draft") or {}
+        entry["title"] = d.get("title", "")
+        if res.get("checks"):
+            entry["unverified_numbers"] = res["checks"]["unverified_numbers"]
+            entry["chars"] = res["checks"]["chars"]
+        (out_dir / "draft_failed.json").write_text(json.dumps({"draft": d, "checks": res.get("checks")}, ensure_ascii=False, indent=2), encoding="utf-8")
+        return end(STATE_FOR[res["status"]], res["status"], "; ".join(v["msg"] for v in (res.get("checks") or {}).get("block", []))[:200])
+    d, ck = res["draft"], res["checks"]
+    entry.update(title=d["title"], chars=ck["chars"], links=ck["links"], unverified_numbers=ck["unverified_numbers"])
+    entry["warnings"] += [v["msg"] for v in ck["warn"]][:6]
+    (out_dir / "facts.json").write_text(json.dumps(facts, ensure_ascii=False, indent=2), encoding="utf-8")
+    # ⑥ images
+    n = ledger.pick_image_count(slot, day, rows)
+    layout = ledger.pick_layout(day, slot, rows)
+    img = images.build(out_dir, d, facts, n, layout, seed=now.toordinal(), comfy=deps.get("comfy", images.comfy_cover),
+                       product_urls=[p.get("image") for p in facts["products"] if p.get("image")] or None)
+    entry["warnings"] += img["warnings"]
+    entry["image_count"], entry["layout"] = img["count"], ledger.layout_signature(layout)
+    log(f"이미지 {img['count']}장: " + ", ".join(p.name for _, p in img["files"]))
+    ck2 = checks.run_checks(d, slot, fb, facts, image_count=img["count"], asg=asg)
+    if ck2["block"]:
+        return end("review_failed", "review_failed", "; ".join(v["msg"] for v in ck2["block"])[:200])
+    # ⑦ publish
+    if asg["platform"] == "naver":
+        ms = publish_naver.write_manuscript(out_dir, d, asg, img["files"], entry["rules_hash"])
+        entry["manuscript"] = str(ms)
+        log(f"원고 {ms}")
+        if dry:
+            return end("dry_run")
+        r = publish_naver.publish(ms, d["title"], keyword, runner=deps.get("poster"), rss=deps.get("rss_titles", publish_naver.rss_titles))
+        entry.update(attempts=r["attempts"], url=r.get("url", ""))
+        if r["state"] == "published":
+            entry["verify"] = publish_naver.verify(r.get("report", {}), d, img["count"], asg["revenue"])
+            return end("published")
+        if r["state"] == "already_published":
+            return end("already_published")
+        return end("failed", r["error_code"], "발행 실패")
+    # blogger
+    graphs = images.econ_charts(out_dir, d.get("table_rows") or []) if not any(k.startswith("graph") for k, _ in img["files"]) else []
+    urls = None
+    if graphs and not dry and not preflight:
+        urls = (deps.get("push_assets") or publish_blogger.push_assets)(graphs, day)
+        if urls is None:
+            entry["warnings"].append("blogger_images_local_only")
+    html_body = publish_blogger.build_html(d, list(zip(urls or [], ["지표 그래프"] * len(urls or []))) if urls else [])
+    hp = out_dir / "blogger.html"
+    hp.write_text(html_body, encoding="utf-8")
+    entry["manuscript"] = str(hp)
+    if dry and not preflight:
+        return end("dry_run")
+    r = publish_blogger.publish(d["title"] if not preflight else f"[preflight] {d['title']}", html_body, do_publish=not preflight,
+                                driver=deps.get("blogger_driver"), feed=deps.get("feed", publish_blogger.feed_has))
+    entry.update(attempts=r["attempts"], url=r.get("url", ""))
+    if r["state"] == "preflight_ok":
+        entry["preflight"] = "ok"
+        return end("dry_run")
+    if r["state"] == "published":
+        return end("published")
+    if preflight:
+        entry["preflight"] = "fail"
+    return end("failed", r["error_code"], r.get("error", ""))
+
+
+def set_blogger_enabled(ok: bool) -> None:
+    cfg = config.load_schedule()
+    sc = cfg.setdefault("slots", {}).setdefault("blogger_0800", {})
+    sc["enabled"] = bool(ok)
+    config.write_json(config.SCHEDULE_FILE, cfg)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="blog_auto 실행 (기본 드라이런)")
+    ap.add_argument("--slot", choices=list(slots.SLOTS))
+    ap.add_argument("--due", action="store_true", help="지금 시각 ±window 안의 슬롯을 스스로 찾는다")
+    ap.add_argument("--date")
+    ap.add_argument("--publish", action="store_true")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--force", action="store_true")
+    ap.add_argument("--again", action="store_true")
+    ap.add_argument("--preflight", action="store_true")
+    a = ap.parse_args(argv)
+    now = config.now_kst()
+    publish = a.publish and not a.dry_run
+    if a.due:
+        todo = slots.due_slots(now, config.load_schedule())
+        if not todo:
+            print("지금 시각에 해당하는 슬롯 없음")
+            return 0
+    elif a.slot:
+        todo = [a.slot]
+    else:
+        ap.error("--slot 또는 --due 필요")
+    code = 0
+    for s in todo:
+        e = run_slot(s, now, publish=publish, force=a.force, again=a.again, preflight=a.preflight, date_str=a.date)
+        if a.preflight:
+            ok = e.get("preflight") == "ok"
+            set_blogger_enabled(ok)
+            if not ok:
+                alert.raise_error("blogger_needs_setup", s, now.strftime("%Y-%m-%d"), e.get("error", ""), now_s=now.strftime("%Y-%m-%d %H:%M"))
+            print("preflight", "OK" if ok else "FAIL", e.get("error_code"))
+        if e["state"] in ("failed", "review_failed"):
+            code = 1
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-13",
+  "rules": [
+    {"id": "F-001", "scope": "all", "rule": "첫 줄은 스펙·할인율이 아니라 그 물건이 없을 때 겪는 불편 1줄", "severity": "warn", "check": "free_text"},
+    {"id": "F-002", "scope": "all", "rule": "제목은 검색 직전 키워드를 맨 앞에 (○○ 단점 비교 · ○○ vs △△ 차이 · ○○ 사용법·주의점), 100자 이내", "severity": "block", "check": "title_longtail"},
+    {"id": "F-003", "scope": "all", "rule": "리뷰·레시피·온도·시간을 지어내지 않는다. 확인된 수치만 쓰고 단점·주의점 1~2개를 먼저 짚는다", "severity": "block", "check": "number_grounding"},
+    {"id": "F-004", "scope": "all", "rule": "생활템은 ~해요 구어체. 번역투·과장 금지. 소제목 번호 배지·문장 끝 화살표(→ ↗) 남발 금지", "severity": "warn", "check": "banned_phrases"},
+    {"id": "F-005", "scope": "all", "rule": "시각 비교표(단가표·전기세·원가) 1개 필수, 이미지 또는 표", "severity": "block", "check": "table_required"},
+    {"id": "F-006", "scope": "all", "rule": "태그는 정확히 5개", "severity": "block", "check": "tag_count"},
+    {"id": "F-007", "scope": "all", "rule": "제로폭 문자(U+200B 등)·BOM 0개", "severity": "block", "check": "zero_width"},
+    {"id": "F-008", "scope": "all", "rule": "본문에 언급한 품목 수는 실제 리스트 수와 같다", "severity": "warn", "check": "free_text"},
+    {"id": "F-010", "scope": "naver_info", "rule": "정보·비교 글에는 쿠팡 링크와 대가성 문구가 0건", "severity": "block", "check": "no_affiliate"},
+    {"id": "F-011", "scope": "naver_info", "rule": "정보글 본문 400~600자", "severity": "block", "check": "length"},
+    {"id": "F-012", "scope": "naver_foreign", "rule": "해외 기사 가격·전력은 원화·국내 단위로 환산해 적는다 (외화만 남기지 않는다)", "severity": "warn", "check": "free_text"},
+    {"id": "F-020", "scope": "naver_revenue", "rule": "수익형은 쿠팡 링크 1건 이상과 대가성 문구 필수", "severity": "block", "check": "affiliate_required"},
+    {"id": "F-021", "scope": "naver_revenue", "rule": "수익형 본문 200자 내외", "severity": "block", "check": "length"},
+    {"id": "F-022", "scope": "naver_revenue", "rule": "5만~20만 원대 3~4종, 테마 통일, 4종 합계·정가 대비 절약액을 표로", "severity": "warn", "check": "free_text"},
+    {"id": "F-030", "scope": "magazine", "rule": "매거진은 쿠팡 링크·링크 카드·대가성 문구 0건, 에디터 레터 + INDEX 비교표 + ITEM 01~04", "severity": "block", "check": "no_affiliate"},
+    {"id": "F-031", "scope": "magazine", "rule": "매거진 본문 700~900자", "severity": "block", "check": "length"},
+    {"id": "F-040", "scope": "blogger_econ", "rule": "시세 나열 금지. 그날 핵심 키워드 1개를 이야기로: 지표표 → 왜 지금 터졌나 → 배경 1문단 → 내 지갑·투자엔 무슨 뜻인가", "severity": "warn", "check": "free_text"},
+    {"id": "F-041", "scope": "blogger_econ", "rule": "블로거 본문 700~1,000자, 쿠팡 링크 0건", "severity": "block", "check": "length"},
+    {"id": "F-042", "scope": "blogger_econ", "rule": "RSS·검색 결과에 없는 수치는 쓰지 않는다", "severity": "block", "check": "number_grounding"}
+  ],
+  "banned_phrases": ["결론적으로", "할 수 있습니다", "지금 바로 확인하세요", "놀라운 성능", "완벽한", "을 통해", "측면에서", "제공합니다"],
+  "check_params": {
+    "naver_info": {"chars": [400, 600]},
+    "naver_revenue": {"chars": [180, 260]},
+    "magazine": {"chars": [700, 900]},
+    "blogger_econ": {"chars": [700, 1000]}
+  }
+}

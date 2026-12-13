@@ -783,7 +783,7 @@ def _blog_anti_ai_warn(rep: dict, post: dict, mode: str) -> None:
 
 
 def run_one(pw, profile: Path, post: dict | None, mode: str, headless: bool,
-            schedule: datetime | None = None) -> dict:
+            schedule: datetime | None = None, attempts: int = 3) -> dict:
     """mode: dry-run | draft | publish. 리포트용 dict 반환 (예외는 status 로 변환)."""
     rep = {"ok": False, "mode": mode, "status": "error", "profile": None, "write_url": None,
            "blog_id": None, "selectors": None, "post": None, "url": None, "error": None, "screenshot": None}
@@ -814,7 +814,7 @@ def run_one(pw, profile: Path, post: dict | None, mode: str, headless: bool,
                 rep["status"] = "draft_saved"
             else:
                 _blog_anti_ai_warn(rep, post, mode)
-                rep.update(publish(page, fr, post, schedule=schedule))
+                rep.update(publish(page, fr, post, attempts=attempts, schedule=schedule))
                 rep["status"] = "scheduled" if schedule else "published" if rep.get("url") else "publish_clicked"
             rep["ok"] = True
             if schedule and not rep.get("reserved"):
@@ -884,7 +884,7 @@ def cmd_single(args) -> int:
             return EXIT_FAIL
         schedule = parse_schedule(args.schedule)
     with _sync_playwright()() as pw:
-        rep = run_one(pw, prof, post, mode, args.headless, schedule)
+        rep = run_one(pw, prof, post, mode, args.headless, schedule, attempts=args.attempts)
     write_report(rep, to_drive=not args.no_drive)
     print(json.dumps({k: rep.get(k) for k in ("ok", "status", "blog_id", "url", "error")}, ensure_ascii=False))
     return exit_code(rep)
@@ -918,7 +918,7 @@ def cmd_watch(args) -> int:
                 rep = {"ok": False, "mode": mode, "status": "invalid_post", "error": errs}
             else:
                 with _sync_playwright()() as pw:
-                    rep = run_one(pw, prof, post, mode, args.headless)
+                    rep = run_one(pw, prof, post, mode, args.headless, attempts=args.attempts)
             rep["draft_file"] = f.name
             write_report(rep, name=f"{f.stem}_blog_report.json", to_drive=not args.no_drive)
             last = exit_code(rep)
@@ -950,6 +950,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--profile", help=f"크롬 user-data 폴더 또는 storage_state JSON (기본: {POINT_BOT} 에서 자동 탐색)")
     ap.add_argument("--headless", action="store_true", help="창 없이 실행 (권장하지 않음)")
     ap.add_argument("--no-drive", action="store_true", help="리포트를 드라이브에 복사하지 않음")
+    ap.add_argument("--attempts", type=int, default=3, choices=range(1, 6), metavar="N",
+                    help="발행 버튼 클릭 시도 횟수 1~5 (기본 3, blog_auto 는 1)")
     ap.add_argument("--show-profile", action="store_true", help="찾은 프로필 경로만 출력")
     return ap
 

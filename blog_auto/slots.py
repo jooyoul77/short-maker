@@ -1,0 +1,84 @@
+"""슬롯 정의·날짜별 결정론 배정·시간창. LLM 에게 맡기지 않는다."""
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta
+
+from . import config
+
+SLOTS = {
+    "naver_1030": {"platform": "naver", "kind": "info", "category": "◆ 살림·주방·해외꿀템", "category_no": "11",
+                   "revenue": False, "chars": (400, 600), "label": "국내 핫템/생활 정보"},
+    "naver_1500": {"platform": "naver", "kind": "foreign", "category": "◆ 살림·주방·해외꿀템", "category_no": "11",
+                   "revenue": False, "chars": (400, 600), "label": "해외 떡상템 한국판 비교"},
+    "naver_1930": {"platform": "naver", "kind": "revenue", "category": "⚡ 오늘의 특가·득템", "category_no": "12",
+                   "revenue": True, "chars": (180, 260), "label": "5만~20만 원대 특가 비교"},
+    "magazine_sat": {"platform": "naver", "kind": "magazine", "category": "★ 시즌 매거진·룩북", "category_no": "14",
+                     "revenue": False, "chars": (700, 900), "label": "시즌 매거진"},
+    "blogger_0800": {"platform": "blogger", "kind": "econ", "category": "글로벌 경제·시장", "category_no": "",
+                     "revenue": False, "chars": (700, 1000), "label": "글로벌 경제·시장 이야기"},
+}
+ORDER = ["blogger_0800", "naver_1030", "magazine_sat", "naver_1500", "naver_1930"]
+REVENUE_SLOT = "naver_1930"
+THEMES_1930 = ["청소", "주방", "스마트홈", "생활장비"]
+SEEDS = {
+    "naver_1030": ["생활용품 추천", "주방용품 추천", "겨울 생활템"],
+    "naver_1500": ["일본 생활용품", "미국 주방템", "해외 인기템"],
+    "naver_1930": ["로봇청소기", "에어프라이어", "스마트홈"],
+    "magazine_sat": ["겨울 여행", "여행 필수템", "여행 캐리어"],
+    "blogger_0800": ["미국 증시", "환율", "금리"],
+}
+MAGAZINE_ROTATION = ["리빙", "건강", "여행", "패션/뷰티", "시즌·자동차"]
+MAGAZINE_BASE = (date(2026, 12, 19), 2)      # (기준일, 로테이션 인덱스) = 여행 Vol.2
+
+
+def to_date(d) -> date:
+    if isinstance(d, datetime):
+        return d.date()
+    return d if isinstance(d, date) else date.fromisoformat(str(d))
+
+
+def assignment(slot: str, d) -> dict:
+    """그날 이 슬롯이 맡는 역할. 하루 3편 중 수익형은 naver_1930 한 편뿐."""
+    d = to_date(d)
+    info = dict(SLOTS[slot])
+    info["slot"] = slot
+    if slot == "naver_1930":
+        info["theme"] = THEMES_1930[d.toordinal() % len(THEMES_1930)]
+    if slot == "magazine_sat":
+        base, idx = MAGAZINE_BASE
+        weeks = (d - base).days // 7
+        n = idx + weeks
+        info["theme"] = MAGAZINE_ROTATION[n % 5]
+        info["vol"] = 2 + n // 5          # 순환 2바퀴째(리빙 12/5·건강 12/12·여행 12/19)가 Vol.2
+    return info
+
+
+def daily_revenue_slots() -> list[str]:
+    return [s for s, v in SLOTS.items() if v["platform"] == "naver" and v["revenue"]]
+
+
+def slot_time(slot: str, d, cfg: dict) -> datetime:
+    hh, mm = (cfg.get("slots", {}).get(slot, {}).get("at") or "00:00").split(":")
+    d = to_date(d)
+    return datetime(d.year, d.month, d.day, int(hh), int(mm))
+
+
+def in_window(slot: str, now: datetime, cfg: dict) -> bool:
+    sc = cfg.get("slots", {}).get(slot, {})
+    wk = sc.get("weekday")
+    if wk is not None and now.weekday() != wk:
+        return False
+    w = int(sc.get("window_min", 10))
+    return abs((now - slot_time(slot, now, cfg)).total_seconds()) <= w * 60
+
+
+def due_slots(now: datetime, cfg: dict) -> list[str]:
+    return [s for s in ORDER if s in cfg.get("slots", {}) and in_window(s, now, cfg)]
+
+
+def active_from(slot: str, cfg: dict) -> datetime | None:
+    v = cfg.get("slots", {}).get(slot, {}).get("active_from")
+    try:
+        return datetime.fromisoformat(v) if v else None
+    except ValueError:
+        return None
