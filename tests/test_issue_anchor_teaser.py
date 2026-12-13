@@ -95,3 +95,10 @@ def test_teaser_layer_only_called_with_next_teaser(monkeypatch, teaser, expected
 def test_shorts_02_teaser_defaults_off():
     from stats_longform import shorts_02 as s2
     assert s2.TEASER is None
+
+
+def test_tts_engine_key(tmp_path):
+    assert dr.check_issue(payload(tts_engine="edge_sunhi"), tmp_path)["tts_engine"] == "edge_sunhi"
+    assert "tts_engine" not in dr.check_issue(payload(), tmp_path)
+    with pytest.raises(ValueError, match="tts_engine"):
+        dr.check_issue(payload(tts_engine="sohee"), tmp_path)

@@ -380,3 +380,8 @@
 - 요약: 리빙픽(focus_short)이 주문서 수정 없이 B4 방식(훅 분리 합성·앞무음 0.00초·loudnorm 뒤 첫 1.1초 +3.5dB·0ms 팝 -6dB)으로 나간다. 경제 여자 앵커 후보 4종 생성(rendered/voice_anchor_266).
 - 근거 커밋: 이 지시서 커밋(feat(focus_short): #266), 도구 4246e92
 - 유효 형식: 주문서 `voice_hook_impact`(기본 true)·`voice_hook_instruct`·`voice_hook_boost_db/sec`·`voice_hook_gap_ms`·`voice_open_pop`·`voice_pop_gain_db`. 끄기 `voice_hook_impact:false`.
+
+## #267 경제 채널 기본 성우 잠금 — Edge SunHi +15% +3Hz + 앵커 마스터
+- 요약: 경제 이슈 쇼츠·통계 롱폼(기본 `--engine edge`)·카툰(주문서에 voice 없을 때)의 기본 성우를 `ai_gateway/econ_voice.py` 한 곳에 잠금(SunHi +15% · +3Hz, 앞무음 0.00초, 마스터 `ECON_ANCHOR_FILTER`, 배속 1.0). `#266` 4번 승인 샘플과 같은 소리(10.19초·-13.97 LUFS).
+- 근거 커밋: 이 지시서 커밋(feat(econ_voice): #267)
+- 유효 형식: 이슈 쇼츠 주문서 `tts_engine` = `edge_sunhi`(기본) | `anchor_v2`(복제, 실패 시 SunHi 폴백) | `qwen`(소희 1.17배속). 그 밖은 ValueError. 카툰은 에피소드에 `voice`/`rate` 를 명시하면(InJoon 등) 기존 경로 그대로. 리빙픽(`focus_short`)·`ANNOUNCER_FILTER` 는 변경 없음.

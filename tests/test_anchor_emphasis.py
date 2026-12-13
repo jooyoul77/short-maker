@@ -167,6 +167,8 @@ def test_make_voice_passes_emphasis_word(monkeypatch, tmp_path):
     monkeypatch.setattr(s2, "WORK", tmp_path)
     monkeypatch.setattr(s2, "BEATS", [("셧다운 우려가 커졌다", ("a", "b", "c")), ("점도포가 변수다", ("a", "b", "c"))])
     monkeypatch.setattr(s2, "EMPHASIS", ["셧다운", None])
+    monkeypatch.setattr(s2, "ECON_ENGINE", "anchor_v2")        # #267: 강조는 anchor_v2 에서만 적용
+    monkeypatch.setattr(s2.av, "available", lambda: True)
 
     def fake_tts(items, state=None):
         seen["items"] = items

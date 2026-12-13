@@ -67,7 +67,7 @@
 ## 11. 경제 채널(`숫자로 읽는 세상`) 앵커 PIP · 말속도 (작업 지시서 #91)
 
 - `econ_cartoon`·`stats_longform` 은 둥근 앵커 PIP(입 뻐끔·눈 깜빡임·호흡, `vtuber_overlay.apply_overlay(pip=True)`)가 **기본 ON**. 끄기: `--no-vtuber`(econ 주문서 `"vtuber": false`).
-- TTS 말속도 `ECON_TTS_SPEED = 1.17`(`stats_longform/common.py`, 1.15~1.2배, 1.2 초과 금지). 문장 wav 에 `atempo` 를 적용한 뒤 실측 길이로 자막·컷·입 모양을 맞춘다.
+- 말속도: Edge SunHi(기본)는 **1.0배속** — 속도는 `+15%` 로 이미 들어 있다. anchor_v2 복제도 1.0. 소희 폴백만 `ECON_TTS_SPEED=1.17`(1.2 초과 금지, `stats_longform/common.py`). 문장 wav 길이를 실측해 자막·컷·입 모양을 맞춘다.
 - 검증 영상: `rendered/vtuber_1min_test_v3.mp4` (`python tools/vtuber_pip_test.py`).
 - anchor_v2 참조 복제로 만든 쇼츠(`stats_longform/shorts_02.py`)는 **1.0배속(무음 트림만)** — `ANCHOR_V2_TTS_SPEED`(`stats_longform/common.py`). `ECON_TTS_SPEED` 환경변수를 명시했을 때만 오버라이드(1.0~1.2 클램프). 롤백 `ANCHOR_V2_TTS=0`(OS 환경변수 또는 `studio/.env`).
 

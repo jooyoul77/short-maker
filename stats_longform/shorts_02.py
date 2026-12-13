@@ -21,10 +21,12 @@ from PIL import Image, ImageDraw, ImageFilter
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from stats_longform import longform_render as lr  # noqa: E402
+from ai_gateway import econ_voice as ev  # noqa: E402
 from stats_longform.common import PAL, font, tts_speed, tts_text  # noqa: E402
 from studio.tools import anchor_voice as av  # noqa: E402
 
 SW, SH, FPS = 1080, 1920, 30
+ECON_ENGINE: str | None = None    # #267: 주문서 tts_engine (None → edge_sunhi)
 WORK = ROOT / "work" / "stats_02" / "shorts"
 LONG_BG = ROOT / "work" / "stats_02" / "bg"
 EP_MODE = "02"
@@ -237,11 +239,23 @@ def teaser_layer(text: str, t: float) -> Image.Image:
 
 # ---------------------------------------------------------------- 음성
 def _tts(items: list[dict], state: dict | None = None) -> dict:
-    """anchor_v2 참조 복제(#212) → 실패·미설치면 소희 배치로 폴백. 둘 다 실패면 예외."""
-    r = av.batch(items, engine="qwen", fallback=lambda it: lr._tts_batch(it, "qwen"), log=log)
+    """#267: 기본 edge_sunhi. 주문서 tts_engine=anchor_v2 면 참조 복제(#212, 실패 시 SunHi 폴백), qwen 이면 소희."""
+    eng = ECON_ENGINE or ev.ENGINE
+    if eng == "edge_sunhi":
+        ev.speak_many(items, log=log)
+        r = {"engine": "edge_sunhi"}
+    elif eng == "anchor_v2":
+        r = av.batch(items, engine="qwen", fallback=lambda it: ev.speak_many(it, log=log), log=log)
+        if r.get("engine") == "none":
+            raise RuntimeError(f"TTS 합성 실패: {r.get('error')}")
+        if r.get("engine") == "fallback":
+            log(f"anchor_v2 미사용({r.get('error') or r.get('reason') or '사유 없음'}) → edge_sunhi 로 폴백")
+            r = {**r, "engine": "edge_sunhi"}
+    elif eng == "qwen":
+        r = {"engine": "qwen3_tts" if lr._tts_batch(items, "qwen") == "qwen3_tts" else "edge_sunhi"}
+    else:
+        raise ValueError(f"tts_engine 모름: {eng}")
     log(f"TTS 엔진: {r.get('engine')}")
-    if r.get("engine") == "none":
-        raise RuntimeError(f"TTS 합성 실패: {r.get('error')}")
     if state is not None:
         if state.get("engine") and state["engine"] != r.get("engine"):
             log(f"경고: 재합성 엔진이 달라짐({state['engine']} → {r.get('engine')}) — 속도는 첫 엔진 기준")
@@ -250,9 +264,9 @@ def _tts(items: list[dict], state: dict | None = None) -> dict:
     return r
 
 
-def cut_filter(speed: float) -> str:
-    """문장 wav 무음 트림(앞·뒤) 필터. speed 가 1.0 이 아닐 때만 atempo 를 덧붙인다."""
-    f = ("silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.03,areverse,"
+def cut_filter(speed: float, lead_silence: float = 0.03) -> str:
+    """문장 wav 무음 트림(앞·뒤) 필터. speed 가 1.0 이 아닐 때만 atempo 를 덧붙인다. lead_silence: 앞에 남길 무음(초)."""
+    f = (f"silenceremove=start_periods=1:start_threshold=-48dB:start_silence={lead_silence:g},areverse,"
          "silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.05,areverse")
     return f if abs(speed - 1.0) < 1e-9 else f + f",atempo={speed:.2f}"
 
@@ -328,16 +342,22 @@ def gaps_for(beats, pauses: dict | None = None) -> list[float]:
 
 
 def make_voice(reuse: bool, *, pauses: dict | None = None) -> dict:
-    from ai_gateway.audio_mastering import master_announcer_voice
+    from ai_gateway.audio_mastering import master_econ_anchor_voice
     pauses = PAUSES if pauses is None else pauses          # 직접 부르는 호출부 기본 쉼은 0.35(#236)
     WORK.mkdir(parents=True, exist_ok=True)
     lr.WORK = WORK
     lr.EPISODE = EP_MODE
-    vd = WORK / "voice"
-    vd.mkdir(exist_ok=True)
+    eng = ECON_ENGINE or ev.ENGINE
+    if eng == "anchor_v2" and not av.available():
+        eng = "edge_sunhi"
+    tag = {"edge_sunhi": "sunhi", "qwen": "qwen"}.get(eng, "clone")
+    vd = WORK / "voice" / tag            # #267: 엔진별 폴더 — reuse 때 다른 엔진 wav 를 쓰지 않는다
+    vd.mkdir(parents=True, exist_ok=True)
     # 자막 = 원문(숫자 그대로, cues[k]["text"]) / 음성 = _speak(natural=True)
     items = [{"text": lr._speak(t, natural=True), "out": str(vd / f"b{i:02d}.wav")} for i, (t, _) in enumerate(BEATS)]
-    if EMPHASIS:
+    if EMPHASIS and eng != "anchor_v2":
+        log(f"강조 미적용(engine={eng}): edge_sunhi 는 강조 후처리 없음 — 필요하면 tts_engine=anchor_v2")
+    elif EMPHASIS:
         for i, w in enumerate(EMPHASIS[:len(items)]):
             if w:
                 items[i]["emphasis_word"] = w
@@ -351,14 +371,16 @@ def make_voice(reuse: bool, *, pauses: dict | None = None) -> dict:
     def assemble():
         rate, lead = 48000, 0.2
         gaps = gaps_for(BEATS, pauses)
-        engine = state.get("engine") or ("qwen3_tts_clone" if av.available() else "fallback")
+        engine = state.get("engine") or {"edge_sunhi": "edge_sunhi", "qwen": "qwen3_tts", "anchor_v2": "qwen3_tts_clone"}[eng]
+        state["engine"] = engine
+        lead_sil = 0.0 if engine == "edge_sunhi" else 0.03
         speed = tts_speed(engine)
         log(f"말속도 x{speed:.2f} ({engine}) — " + ("배속 없음" if speed == 1.0 else "ECON_TTS_SPEED"))
         sil = lambda s: b"\x00\x00" * int(rate * s)  # noqa: E731
         frames, t, cues = [sil(lead)], lead, []
         for i, (text, card) in enumerate(BEATS):
             src, pcm = vd / f"b{i:02d}.wav", vd / f"b{i:02d}_48k.wav"
-            lr.ff(["-i", str(src), "-af", cut_filter(speed),
+            lr.ff(["-i", str(src), "-af", cut_filter(speed, lead_silence=lead_sil),
                    "-ar", str(rate), "-ac", "1", "-sample_fmt", "s16", str(pcm)])
             with wave.open(str(pcm)) as w:
                 data = w.readframes(w.getnframes())
@@ -378,8 +400,14 @@ def make_voice(reuse: bool, *, pauses: dict | None = None) -> dict:
     cues, total = _precheck_beats(items, assemble, *assemble(), state)
     raw = WORK / "narration_raw.wav"
     mastered = WORK / "narration.wav"
-    master_announcer_voice(raw, mastered)
-    return {"cues": cues, "total": round(total * FPS) / FPS, "narration": mastered}
+    m = master_econ_anchor_voice(raw, mastered)
+    final_engine = state.get("engine")
+    sun = final_engine == "edge_sunhi"
+    info = {"engine": final_engine, "voice": ev.VOICE if sun else None, "rate": ev.RATE if sun else None,
+            "pitch": ev.PITCH if sun else None, "speed": tts_speed(final_engine),
+            "master": ev.MASTER_VERSION, "lufs": m.get("lufs"), "true_peak": m.get("true_peak")}
+    (WORK / "voice_info.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"cues": cues, "total": round(total * FPS) / FPS, "narration": mastered, "voice": info}
 
 
 CLOSE_BLOCK: bool = False   # 이슈 쇼츠만 True: 마지막 큐를 한 화면 블록으로(#228)

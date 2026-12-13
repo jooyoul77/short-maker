@@ -161,19 +161,25 @@ def econ_atempo() -> str:
 
 ANCHOR_V2_TTS_SPEED = 1.0          # 작업 지시서 #213: anchor_v2 참조 복제는 배속하지 않는다(무음 트림만)
 ANCHOR_V2_ENGINES = ("qwen3_tts_clone",)
+EDGE_SUNHI_ENGINE = "edge_sunhi"          # #267: 경제 채널 기본 성우(rate +15% 안에 속도 반영)
+NO_SPEEDUP_ENGINES = (EDGE_SUNHI_ENGINE, "qwen3_tts_clone")
 
 
 def tts_speed(engine: str | None = None) -> float:
-    """문장 wav 에 걸 말속도. ECON_TTS_SPEED 환경변수를 명시했을 때만 그 값(1.0~1.2 클램프),
-    anchor_v2 복제 엔진이면 1.0, 그 외(소희 폴백·미지정)는 ECON_TTS_SPEED(1.17)."""
+    """문장 wav 에 걸 말속도. NO_SPEEDUP_ENGINES(edge_sunhi·anchor_v2 복제)는 항상 1.0(ECON_TTS_SPEED 무시, #267).
+    그 외(소희·폴백·미지정)는 ECON_TTS_SPEED 환경변수(1.0~1.2 클램프) 또는 ECON_TTS_SPEED(1.17)."""
     import os
     raw = (os.environ.get("ECON_TTS_SPEED") or "").strip()
+    if engine in NO_SPEEDUP_ENGINES:
+        if raw:
+            print(f"[tts_speed] ECON_TTS_SPEED={raw} 무시 — {engine} 은 1.0배속", flush=True)
+        return 1.0
     if raw:
         try:
             return min(max(float(raw), 1.0), 1.2)
         except ValueError:
             pass
-    return ANCHOR_V2_TTS_SPEED if engine in ANCHOR_V2_ENGINES else ECON_TTS_SPEED
+    return ECON_TTS_SPEED
 
 
 def atempo_for(engine: str | None = None) -> str:

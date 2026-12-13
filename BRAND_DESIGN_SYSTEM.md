@@ -168,6 +168,7 @@
 - 폴백/대안: edge-tts `ko-KR-SunHiNeural`, 속도 +15%.
 - 문장 사이 무음 0.25초 이하로 정리, 씬 사이 간격 0.15초.
 - 코드: `studio/pipeline/gemini_tts.py`, `studio/pipeline/tts.py`. 비교: `tools/ab_tts.py`.
+- 경제 채널(`숫자로 읽는 세상`) 기본 성우는 **Edge SunHi `+15%` · `+3Hz` + 경제 앵커 마스터**(`ai_gateway/econ_voice.py`, #267). 속도 배수는 1.0(rate 안에 반영). 리빙픽 제품 쇼츠는 이 값을 쓰지 않는다(소희 유지).
 
 ## 9. 대본 · 제목 카피 규칙
 
@@ -230,7 +231,7 @@
 | 차트 | 패널 y 80~860 (자막 띠 y≥880 침범 금지), 약 3초 안에 한 번 그려지고 멈춤. 값은 주문서 고정 값만 | `chart_animator.py` · 세로 쇼츠 그래프 컷은 `Manim`(MIT, `studio/tools/graph_cut.py`) |
 | 사실 검증 | 대본 숫자는 `allowed_numbers` 밖이면 불합격·재작성. 파생·가정 수치는 근거를 `derived` 에, 가정 그래프는 화면·설명란에 '가정' 표기 | `script_builder.py::validate_chapter` |
 | 배경 | FLUX schnell 1920×1088 8~10장, 켄번스 1.00↔1.06 장면당 한 번. 차트 뒤는 흐림+어둡게 | `longform_render.py::stage_bg/grade` |
-| 내레이션 | edge-tts `ko-KR-InJoonNeural`, 소수는 '영 점 육삼삼'처럼 읽기 변환 | `common.py::tts_text` |
+| 내레이션 | **Edge SunHi `+15%`·`+3Hz`** + 앵커 마스터(`ai_gateway/econ_voice.py`, 기본 `--engine edge`) — `--engine qwen` 이면 소희, 소수는 '영 점 육삼삼'처럼 읽기 변환 | `common.py::tts_text`, `longform_render.py::_tts_batch` |
 | BGM | 합성 로파이(드럼·빗소리 없음) 바닥 약 -30 LUFS + 사이드체인 더킹 | `longform_render.py::stage_audio` |
 | 썸네일 | 1280×720, 큰 골드 숫자 + 흰 두 줄 + 코랄 태그 | `longform_render.py::stage_thumb` |
 | CTA | 엔딩 카드 '구독하고 다음 숫자 보기' + '통계 원문 출처는 설명란과 고정댓글에 있어요' | `_end_frame` |
@@ -266,7 +267,7 @@
 | 색 | 상승 `#FF5A5F` · 하락 `#3D8FEF` (한국식 빨강↑/파랑↓, 어두운 배경 색각 검증 통과) · 보합 회색 · 시그니처 강조 골드 `#FFC857` | `PAL` |
 | 그림 | FLUX.1 schnell, 2D 에디토리얼 웹툰체·따뜻한 색. **프롬프트에 글자·숫자 금지**, OCR 로 글자 잡히면 시드 바꿔 재생성 | `flux`, `lint` |
 | 씬 type | `hook_contrast`(사선 2분할 + 수치 알약) · `cartoon`(위아래 가장자리를 배경에 녹인 1컷 + 말풍선/라벨) · `chart`(matplotlib 가로 막대, 값은 막대 끝/0선 오른쪽) · `signature`(흐린 그림 위 한 줄 코멘트 + 출처) | `compose`, `make_chart` |
-| 내레이션 | edge-tts `ko-KR-InJoonNeural` `+8%`, 문장별 합성 → 씬 길이는 말 길이 + 여운, 목표 48~55초에 못 미치면 여운을 고르게 늘림 | `tts`, `plan` |
+| 내레이션 | 기본 **Edge SunHi `+15%`·`+3Hz`** + 앵커 마스터(주문서 `voice`/`rate`/`pitch` 가 없을 때). 기존 볼린저 시리즈는 주문서에 인준이 명시돼 있어 그대로(`InJoonNeural` `+8%`), 문장별 합성 → 씬 길이는 말 길이 + 여운, 목표 48~55초에 못 미치면 여운을 고르게 늘림 | `tts`, `plan` |
 | 자막 | 맑은 고딕 Bold 78px 흰색 + 검정 외곽선 6, `MarginV 420`, 한 줄 12자·2줄 이내·줄 끝 마침표/쉼표 없음, faster-whisper 단어 시각에 맞춤 | `SUB`, `subtitles` |
 | 전환·모션 | `xfade=fade` 0.25초, 그림 씬 zoompan 1.00→1.045 (차트 1.015). 말풍선·라벨은 씬 시작 0.35초에 0.12초 페이드로 '톡' 등장 | `XF`, `POP_AT`, `scene_clip` |
 | 그려지는 차트 (Phase 37) | 지표 차트는 matplotlib 프레임 누적(30fps, 약 4.75초 = 대기 0.3 + 그리기 4.0 + 여운): 주가선·밴드·보조지표가 왼쪽→오른쪽으로 그려지고(펜 끝 흰 점), 신호 표시(X·O·박스·라벨)는 그 날까지 그려지는 순간 0→120%→100% 로 톡, 선 끝 이름은 다 그린 뒤 페이드인. 제목·70/30 기준선은 처음부터. 끄려면 `"chart": {"animate": false}` | `animate_chart`, `ANIM` |

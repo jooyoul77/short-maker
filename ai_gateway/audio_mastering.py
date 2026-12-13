@@ -72,3 +72,45 @@ def measure_loudness(wav: str | Path) -> dict:
         return {}
     d = json.loads(m.group(0))
     return {"lufs": float(d["input_i"]), "true_peak": float(d["input_tp"]), "lra": float(d["input_lra"])}
+
+
+# #267: 경제 채널(`숫자로 읽는 세상`) 앵커 마스터 — tools/voice_anchor_266.py ANCHOR_MASTER 와 같은 문자열
+ECON_ANCHOR_FILTER = (
+    "highpass=f=90,"
+    "equalizer=f=180:t=q:w=1.2:g=1.5,"
+    "equalizer=f=3200:t=q:w=1.4:g=3.0,"
+    "equalizer=f=5200:t=q:w=1.6:g=2.0,"
+    "equalizer=f=900:t=q:w=1.2:g=-1.5,"
+    "acompressor=threshold=-20dB:ratio=4:attack=5:release=100,"
+    "loudnorm=I=-14:TP=-1.5:LRA=6"
+)
+
+
+def get_econ_anchor_filter() -> str:
+    return ECON_ANCHOR_FILTER
+
+
+def master_econ_anchor_voice(in_wav: str | Path, out_wav: str | Path | None = None, sample_rate: int = 48000) -> dict:
+    """경제 앵커 마스터. out_wav 생략/같은 경로면 임시 파일에 쓴 뒤 교체(원본 파괴 금지). 실패는 RuntimeError."""
+    import os
+    in_wav = Path(in_wav)
+    if not in_wav.exists():
+        raise FileNotFoundError(in_wav)
+    final = Path(out_wav) if out_wav else in_wav
+    inplace = final.resolve() == in_wav.resolve()
+    dst = final.with_name(final.stem + ".tmp.wav") if inplace else final
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    t0 = time.perf_counter()
+    r = subprocess.run([_ffmpeg(), "-y", "-hide_banner", "-loglevel", "error", "-i", str(in_wav),
+                        "-af", ECON_ANCHOR_FILTER, "-ar", str(sample_rate), "-ac", "1", "-c:a", "pcm_s16le", str(dst)],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    sec = round(time.perf_counter() - t0, 3)
+    if r.returncode != 0 or not dst.exists():
+        if inplace and dst.exists():
+            dst.unlink()
+        raise RuntimeError(f"ffmpeg 경제 앵커 마스터링 실패: {r.stderr.strip()[:400]}")
+    if inplace:
+        os.replace(dst, final)
+    ld = measure_loudness(final)
+    return {"in": str(in_wav), "out": str(final), "seconds": sec, "filter": ECON_ANCHOR_FILTER,
+            "sample_rate": sample_rate, "lufs": ld.get("lufs"), "true_peak": ld.get("true_peak")}

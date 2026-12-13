@@ -1107,20 +1107,33 @@ def say(ep: dict, text: str) -> str:
     return to_spoken(apply_pronunciation(text))
 
 
+def _econ_default_voice(ep: dict) -> bool:
+    """#267: 주문서에 다른 목소리를 명시하지 않았거나 SunHi 면 경제 기본 성우(+15%·+3Hz) 경로."""
+    return not ep.get("voice") or ep.get("voice") == "ko-KR-SunHiNeural"
+
+
 def tts(ep: dict, wd: Path) -> list[list[tuple[str, Path, float]]]:
+    from ai_gateway import econ_voice
     from studio.pipeline import tts as T
+    default = _econ_default_voice(ep)
+    voice = ep.get("voice") or econ_voice.VOICE
+    rate = ep.get("rate") or econ_voice.RATE
+    pitch = ep.get("pitch") or econ_voice.PITCH
     out = []
     (wd / "tts").mkdir(parents=True, exist_ok=True)
     for s in ep["scenes"]:
         row = []
         for t in sentences(s["narration"]):
             spoken = say(ep, t)
-            tempo = econ_atempo()          # 작업 지시서 #91: 말속도 1.15~1.2배 (길이는 wav 실측 → 자막·컷 자동 동기)
-            h = hashlib.sha1(f"{ep['voice']}|{ep['rate']}|{tempo}|{spoken}".encode()).hexdigest()[:12]
+            # 작업 지시서 #91: 말속도 1.15~1.2배. #267 기본 성우는 rate 안에 속도가 있어 배속 없음(1.00)
+            tempo = "atempo=1.00" if default else econ_atempo()
+            h = hashlib.sha1(f"{voice}|{rate}|{pitch}|{tempo}|{econ_voice.MASTER_VERSION}|{spoken}".encode()).hexdigest()[:12]
             wav = wd / "tts" / f"{h}.wav"
-            if not wav.exists():
+            if not wav.exists() and default:
+                econ_voice.speak(spoken, wav, voice=voice, rate=rate, pitch=pitch, master=False, work_dir=wd / "tts")
+            elif not wav.exists():
                 mp3 = wav.with_suffix(".mp3")
-                T.synth_with_retry(spoken, ep["voice"], ep["rate"], mp3)
+                T.synth_with_retry(spoken, voice, rate, mp3)
                 run([ffmpeg_bin(), "-hide_banner", "-y", "-i", str(mp3), "-af",
                      "silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse," + tempo,
                      "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", str(wav)])
@@ -1525,6 +1538,15 @@ def main() -> int:
         total = sum(D) - XF * (len(D) - 1)
         log("씬 길이: " + ", ".join(f"{s['id']} {d:.2f}s" for s, d in zip(ep["scenes"], D)) + f" → 합계 {total:.2f}s")
         nar = build_narration(voice, starts, total, wd)
+        report["tts"] = {"engine": "edge_sunhi" if _econ_default_voice(ep) else "custom",
+                         "voice": ep.get("voice") or "ko-KR-SunHiNeural", "rate": ep.get("rate") or "+15%",
+                         "pitch": ep.get("pitch") or "+3Hz", "master": None, "lufs": None, "true_peak": None}
+        try:
+            from ai_gateway import econ_voice as _ev
+            mres = _ev.master_file(nar)
+            report["tts"].update(master=_ev.MASTER_VERSION, lufs=mres.get("lufs"), true_peak=mres.get("true_peak"))
+        except Exception as e:  # noqa: BLE001  — 지금 mux 의 loudnorm 이 최종 그물
+            warns.append(f"마스터 실패: {e}")
         fb = layout(ep) == "fullbleed"
         margins = [FB_CHART_SUB_MV if fb and s["type"] == "chart" else 0 for s in ep["scenes"]]
         ass = subtitles(voice, starts, nar, wd, warns, margins)

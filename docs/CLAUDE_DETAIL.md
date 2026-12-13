@@ -11,6 +11,7 @@
 - 실사진 모드: `"reference_images": [...]` 면 AI 제품 생성·I2V·RIFE 없이 9:16 맞춤(흐린 배경) + Ken Burns + 리듬 컷(훅 0.9~1.2초·본문 1.2~1.6초, 2컷마다 `kitchen_snap`). 코드 `studio/pipeline/real_photo.py`, §6-2, 리듬 `ai_gateway/presets/coupang_rhythm.json`(`tools\coupang_rhythm.py --extract --verify [--publish]`).
 
 ## 경제·통계 채널
+- 기본 성우 = `ai_gateway/econ_voice.py` **Edge SunHi +15%·+3Hz + 앵커 마스터**(#267). 이슈 쇼츠 주문서 `tts_engine`(`edge_sunhi` 기본·`anchor_v2`·`qwen`)으로만 바꾼다. 리빙픽은 소희 그대로. 앵커 스튜디오 미리보기 오디오도 `python -m ai_gateway.econ_voice --text … --out work/anchor_studio_267/audio_11s.wav` 로 만든 SunHi 파일을 쓴다(고정 파일 `schema.AUDIO` 는 historical base).
 - 카툰: `econ_cartoon\episodes\<id>.json` 만 바꿔 `econ_cartoon/render.py --ep <id>`(`--preview-only` 먼저). FLUX 그림에 글자·숫자 금지(한글은 Pillow/ASS). 새 주문서는 `"layout": "fullbleed"`(기존 `"classic"`) + 씬마다 `"cuts"`(또는 `"split"`, 컷당 강조 2개 이하) 50초 8~10컷, `BRAND_DESIGN_SYSTEM.md` §15. 차트 효과음·BGM 시험 빌드 `--variant v2`.
 - 앵커 PIP 기본 ON(`vtuber_overlay` `pip=True`, `--no-vtuber`/`"vtuber": false` 로 끔), TTS 말속도 `ECON_TTS_SPEED=1.17`(1.2 초과 금지), `STANDARDS.md` §11. 검증 `tools\vtuber_pip_test.py`.
 - 통계 롱폼: `python -m stats_longform.longform_render [--reuse] [--only-chapters ch5] [--no-upload]`. I2V 없음. 숫자는 국가데이터처 발표 FACTS 만(`check_numbers`). `facts/<에피소드>/research_facts.json` 이 없거나 근거 밖 숫자면 렌더 중단(`ai_gateway/fact_check.py`).

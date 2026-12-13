@@ -28,7 +28,7 @@ FORBIDDEN_KEYS = frozenset({"cmd", "command", "shell", "exec", "args", "module",
 JOB_KEYS = {
     "issue_short": frozenset({"title", "hook", "beats", "cta", "source_badge", "facts", "meta", "bg",
                               "vtuber", "badge", "news_head", "next_teaser", "anchor", "anchor_loop", "anchor_mood",
-                              "video_precheck", "strict_kpi", "pauses", "emphasis", "graph_cut"}),
+                              "video_precheck", "strict_kpi", "pauses", "emphasis", "graph_cut", "tts_engine"}),
     # product_short 는 기존 주문서 키 그대로 — 키 목록은 worker.validate_order·guards 가 해석한다(None = 키 이름 형식만 검사).
     "product_short": None,
 }
@@ -132,6 +132,10 @@ def check_issue(p: dict, queue: Path) -> dict:
         card = [_str(c, f"beats[{i}] 카드{j + 1}", LIM_CARD) for j, c in enumerate(b[1])]
         nb.append([say, card])
     out["beats"] = nb
+    if p.get("tts_engine") is not None:
+        if p["tts_engine"] not in ("edge_sunhi", "anchor_v2", "qwen"):
+            raise ValueError("tts_engine: edge_sunhi | anchor_v2 | qwen 중 하나여야 합니다")
+        out["tts_engine"] = p["tts_engine"]
     out["cta"] = _str(p.get("cta", ISSUE_DEFAULTS["cta"]), "cta", LIM_CARD)
     out["source_badge"] = _str(p.get("source_badge", ISSUE_DEFAULTS["source_badge"]), "source_badge", LIM_CARD)
     facts = p.get("facts")

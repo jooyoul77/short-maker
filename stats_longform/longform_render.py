@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from stats_longform.chart_animator import render_chart_clip, render_split_clip, W, H, FPS, GOLD, NAVY  # noqa: E402
 
-from stats_longform.common import ECON_TTS_SPEED, econ_atempo  # noqa: E402
+from stats_longform.common import ECON_TTS_SPEED, atempo_for, tts_speed  # noqa: E402
 
 EP = "stats_01_wealth_gap"
 WORK = ROOT / "work" / "stats_01"
@@ -154,17 +154,9 @@ def _tts_batch(items: list[dict], engine: str):
         if p.returncode == 0:
             return "qwen3_tts"
         log("  Qwen3-TTS 실패 → edge-tts 폴백: " + last[:200])
-    import asyncio
-    import edge_tts
-
-    async def one(it):
-        mp3 = Path(it["out"]).with_suffix(".mp3")
-        await edge_tts.Communicate(it["text"], "ko-KR-SunHiNeural", rate="-3%").save(str(mp3))
-        ff(["-i", str(mp3), str(it["out"])])
-    for it in items:
-        if not (Path(it["out"]).exists() and Path(it["out"]).stat().st_size > 1000):
-            asyncio.run(one(it))
-    return "edge_tts"
+    from ai_gateway import econ_voice          # #267: 경제 채널 기본 성우(SunHi +15%·+3Hz)
+    econ_voice.speak_many(items, log=log)      # 실패하면 그 문장을 명시한 예외
+    return "edge_sunhi"
 
 
 TTS_OVERRIDE: dict[str, str] = {}      # 작업 지시서 #110: 게이트가 보정한 문장 {원래 읽기: 새 읽기}
@@ -206,8 +198,10 @@ def _spoken(s: str, natural: bool = False) -> str:
 
 def make_voice(script: dict, chapters: list[dict], engine: str, reuse: bool) -> dict:
     """문장 wav → 챕터별 48kHz mono 이어붙이기(문장 간 0.3s). 반환: 챕터별 문장 타이밍(챕터 시작 기준 초)."""
-    from ai_gateway.audio_mastering import master_announcer_voice
-    vd = WORK / "voice"
+    from ai_gateway.audio_mastering import master_econ_anchor_voice
+    from ai_gateway import econ_voice
+    want_qwen = engine == "qwen"
+    vd = WORK / "voice" / ("qwen" if want_qwen else "sunhi")
     vd.mkdir(parents=True, exist_ok=True)
     items, sent_map = [], {}
     for ch in chapters:
@@ -216,6 +210,11 @@ def make_voice(script: dict, chapters: list[dict], engine: str, reuse: bool) -> 
         for i, s in enumerate(ss):
             items.append({"text": _speak(s), "out": str(vd / f"{ch['id']}_{i:03d}.wav")})
     eng = _tts_batch(items, engine)
+    if eng == "edge_sunhi" and want_qwen:          # qwen 실패 → SunHi 폴백: 폴더·속도를 SunHi 기준으로
+        log("Qwen3-TTS 미사용 → edge_sunhi 폴백")
+    eng_eff = "qwen3_tts" if str(eng).startswith("qwen") else "edge_sunhi"
+    speed = tts_speed(eng_eff)
+    lead_sil = 0.0 if eng_eff == "edge_sunhi" else 0.03
     timing, tracks = {}, []
     rate = 48000
     for ci, ch in enumerate(chapters):
@@ -226,10 +225,11 @@ def make_voice(script: dict, chapters: list[dict], engine: str, reuse: bool) -> 
             t += LEAD_S
         for i, s in enumerate(sent_map[ch["id"]]):
             src = vd / f"{ch['id']}_{i:03d}.wav"
-            pcm = vd / f"{ch['id']}_{i:03d}_48k_x{ECON_TTS_SPEED:.2f}.wav"   # 속도별 캐시(#91)
+            pcm = vd / f"{ch['id']}_{i:03d}_48k_x{speed:.2f}.wav"   # 속도별 캐시(#91)
             if not pcm.exists():
-                ff(["-i", str(src), "-af", "silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.03,"
-                    "areverse,silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.05,areverse," + econ_atempo(),
+                ff(["-i", str(src), "-af", f"silenceremove=start_periods=1:start_threshold=-48dB:start_silence={lead_sil:g},"
+                    "areverse,silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.05,areverse"
+                    + ("" if speed == 1.0 else "," + atempo_for(eng_eff)),
                     "-ar", str(rate), "-ac", "1", "-sample_fmt", "s16", str(pcm)])
             with wave.open(str(pcm)) as w:
                 data = w.readframes(w.getnframes())
@@ -257,8 +257,11 @@ def make_voice(script: dict, chapters: list[dict], engine: str, reuse: bool) -> 
             with wave.open(str(tp)) as r:
                 w.writeframes(r.readframes(r.getnframes()))
     mastered = WORK / "narration.wav"
-    m = master_announcer_voice(full, mastered)
-    return {"engine": eng, "timing": timing, "narration": str(mastered), "mastering": {k: m.get(k) for k in ("ok", "lufs", "loudness") if k in m}}
+    m = master_econ_anchor_voice(full, mastered)
+    return {"engine": eng, "tts_speed": speed, "tts_engine": eng_eff,
+            "tts_voice": econ_voice.VOICE if eng_eff == "edge_sunhi" else "Sohee",
+            "lufs": m.get("lufs"), "true_peak": m.get("true_peak"),
+            "timing": timing, "narration": str(mastered), "mastering": {k: m.get(k) for k in ("ok", "lufs", "loudness") if k in m}}
 
 
 # ---------------------------------------------------------------- 자막
@@ -649,7 +652,7 @@ def main(argv=None) -> int:
     ap.add_argument("--reuse", action="store_true")
     ap.add_argument("--no-upload", action="store_true")
     ap.add_argument("--skip-images", action="store_true")
-    ap.add_argument("--engine", default="qwen", choices=["qwen", "edge"])
+    ap.add_argument("--engine", default="edge", choices=["qwen", "edge"])
     ap.add_argument("--name", default="stats_01_wealth_gap")
     ap.add_argument("--episode", default="01", choices=["01", "02", "03", "04", "05", "06"])
     ap.add_argument("--preview", action="store_true", help="1장 앞 30초만 먼저 렌더해 검수(10분+ 롱폼은 필수, #80)")
@@ -791,7 +794,8 @@ def main(argv=None) -> int:
     rep["quality_gate"] = GATE_LOG
     rep["fact_check"] = {"facts_file": fact["facts_file"], "numbers_checked": fact["checked"], "ok": fact["ok"]}
     rep["vtuber_pip"] = not a.no_vtuber
-    rep["tts_speed"] = ECON_TTS_SPEED
+    rep["tts_speed"] = v["tts_speed"]
+    rep["tts_engine"], rep["tts_voice"], rep["master"] = v["tts_engine"], v["tts_voice"], "anchor266"
     rep["used_numbers"] = None
     rpt = WORK / (f"{a.name}_report.json" if EPISODE != "03" else "stats_02_report.json")
     if EPISODE in ("04", "05", "06"):
