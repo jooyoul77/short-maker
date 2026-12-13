@@ -1,0 +1,57 @@
+# 작업 #320 — 대시보드용 오픈소스 적용 가능성 점검 (읽기 전용)
+
+## 목적
+시스템/수익 대시보드에 오픈소스(Healthchecks, Uptime Kuma, Metabase 등)를 적용할 수 있는지 판단하기 위해
+이 PC의 설치 환경, 포트, 예약 작업, 절전 설정만 조사한다.
+
+## 절대 규칙 (어기지 말 것)
+- 읽기 전용이다. 아무것도 설치, 삭제, 수정, 종료, 재시작하지 않는다.
+- 코드 파일, 설정 파일, 큐 폴더, `chrome_youtube_profile` 은 열거나 건드리지 않는다.
+- 프로세스를 죽이거나 서비스를 시작/중지하지 않는다.
+- 비밀값(토큰, 키, 비밀번호, 환경변수 값)은 출력하지 않는다. 이름이 필요하면 이름만 쓴다.
+- 예약 작업의 인자(Arguments)는 출력하지 않는다. 실행 파일 이름(Execute)만 쓴다.
+- 명령줄(CommandLine) 전체는 출력하지 않는다. 프로세스 이름만 쓴다.
+- 실패한 명령은 "없음/실패"라고만 기록하고 설치를 시도하지 않는다.
+- 결과 확인용 이외의 파일은 만들지 않는다.
+
+## 조사 항목 (PowerShell, 각 항목 실패해도 다음으로 진행)
+1. 실행 도구 존재 여부와 버전: docker, node, npm, pm2, java, git, python, py, wsl
+   - `Get-Command <이름>` 로 존재 확인 후 버전만 기록 (`docker --version`, `node -v`, `java -version` 등).
+   - docker 가 있으면 `docker info` 는 실행하지 말고, Docker Desktop 프로세스가 떠 있는지만 확인한다.
+   - wsl 은 `wsl -l -v` 만 (출력이 UTF-16 이므로 깨지면 "목록 확인 불가"라고 쓴다).
+2. 자원: 전체/여유 RAM(GB), C: 와 D: 의 전체/여유 용량(GB), CPU 이름과 논리 코어 수.
+3. 가동 시간과 절전: 마지막 부팅 시각과 현재까지 가동 시간, 현재 전원 구성의 "절전 모드 전환 시간"
+   (`powercfg /query SCHEME_CURRENT SUB_SLEEP STANDBYIDLE` 의 AC 값, 초 단위 또는 "안 함").
+   목적: 이 PC가 항상 켜져 있어 모니터링 서버를 돌려도 되는지 판단.
+4. 사용 중인 대기(LISTEN) 포트: `Get-NetTCPConnection -State Listen` 로 포트 번호와 프로세스 이름만.
+   특히 3000, 3001, 5000, 8000, 8080, 8100, 8501, 8502, 9090 이 비어 있는지 표로 정리.
+5. 예약 작업(Task Scheduler): 경로가 `\Microsoft\` 로 시작하지 않는 것만.
+   작업 이름, 상태(Ready/Running/Disabled), 마지막 실행 시각, 마지막 결과 코드, 트리거 종류와 주기, 실행 파일 이름.
+   - "60초 워치독" 으로 보이는 작업이 등록돼 있는지 따로 한 줄로 결론을 쓴다.
+   - 창이 깜빡이는 원인 후보로, 실행 파일이 powershell.exe / cmd.exe / python.exe 인 작업에 표시한다.
+6. 서비스: 실행 중인 서비스 중 이름에 docker, postgres, mysql, maria, mongo, redis, nginx, java, node 가 들어간 것.
+7. Python: 시스템 python 버전, 그리고 아래 가상환경 폴더에 streamlit 패키지 설치 여부만 확인
+   (`pip show` 대신 `Get-ChildItem <venv>\Lib\site-packages -Directory -Filter streamlit*` 로 폴더 존재만 본다).
+   - D:\shorts-maker\studio\.venv
+   - D:\shorts-maker\tts_venv
+   - D:\shorts-maker\.venv-align
+   - D:\shorts-maker\.venv-cohere (있으면)
+8. 방화벽/네트워크: 이 PC에서 `localhost` 외부 접속(폰에서 보기)이 필요할 때를 대비해,
+   활성 네트워크 어댑터의 IPv4 주소 대역(예: 192.168.x.x)과 네트워크 프로필(Private/Public)만 기록.
+   (주소 자체는 대역까지만, 예: 192.168.0.x)
+
+## 결과 파일
+`G:\내 드라이브\shorts-queue\rendered\env_probe_oss_320.md` 한 개만 쓴다.
+구성:
+1. 요약 표: 항목 / 있음·없음 / 버전 또는 값 / 비고
+2. 포트 점유 표
+3. 예약 작업 표 (60초 워치독 결론 한 줄 포함)
+4. 가동 시간·절전 판정 (항상 켜져 있다고 볼 수 있는지)
+5. 마지막에 "대시보드 적용 가능성" 3줄 요약만 쓴다:
+   - Docker 가능 여부, Node 가능 여부, Java 가능 여부
+   - 8501/3001/8080 등 사용 가능 포트
+   - 상시 가동 서버로 쓰기에 위험한 점(절전, RAM 부족 등)
+
+## 마지막 확인
+- 점검 중 아무것도 설치/변경하지 않았음을 결과 파일 맨 아래에 한 줄로 쓴다.
+- 코드 수정, git 커밋/푸시는 하지 않는다.
