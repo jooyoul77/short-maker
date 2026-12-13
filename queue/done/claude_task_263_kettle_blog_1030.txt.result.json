@@ -1,0 +1,14 @@
+{
+  "rc": 0,
+  "seconds": 233,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261213-103804_claude_task_263_kettle_blog_1030_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "naver_blog_poster_report.json",
+    "naver_blog_publish_1213_1030_report.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-13 10:41:57"
+}
