@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 446,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261213-204823_claude_task_277_shorts_part2_trio_v2_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-13 20:55:50"
+}
