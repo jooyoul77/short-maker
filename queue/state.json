@@ -2407,12 +2407,18 @@
     "qk_8d9ac6654e59deef": {
       "name": "claude_task_264_livingpick_gemini_automation.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-13 12:49:37",
+        "expires_at": "2026-12-13 12:59:37",
+        "renewed_at": "2026-12-13 12:49:37"
+      },
       "created_at": "2026-12-13 12:49:35",
-      "updated_at": "2026-12-13 12:49:35",
+      "updated_at": "2026-12-13 12:49:37",
       "pending_since": "2026-12-13 12:49:35",
       "next_retry_at": null,
       "last_error": null,
