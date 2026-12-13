@@ -2434,12 +2434,18 @@
     "qk_56a405783249fcf4": {
       "name": "claude_task_265_voice_tone_samples.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-13 13:07:12",
+        "expires_at": "2026-12-13 13:17:12",
+        "renewed_at": "2026-12-13 13:07:12"
+      },
       "created_at": "2026-12-13 13:07:09",
-      "updated_at": "2026-12-13 13:07:09",
+      "updated_at": "2026-12-13 13:07:12",
       "pending_since": "2026-12-13 13:07:09",
       "next_retry_at": null,
       "last_error": null,
