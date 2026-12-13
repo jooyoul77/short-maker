@@ -1,0 +1,13 @@
+{
+  "rc": 0,
+  "seconds": 65,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261213-150523_claude_task_271_naver_saju_notice_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "naver_blog_poster_report.json",
+    "naver_blog_saju_notice_20261213_report.json",
+    "progress.json",
+    "status.json"
+  ],
+  "finished_at": "2026-12-13 15:06:29"
+}
