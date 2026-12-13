@@ -3124,29 +3124,33 @@
     "qk_e3abaacae3b8f92a": {
       "name": "claude_task_283_blog_env_subid_deadletter.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:24704:2026-12-13T22:49:34",
-        "pid": 24704,
-        "acquired_at": "2026-12-14 00:59:33",
-        "expires_at": "2026-12-14 01:09:33",
-        "renewed_at": "2026-12-14 00:59:33"
-      },
+      "lease": null,
       "created_at": "2026-12-14 00:59:31",
-      "updated_at": "2026-12-14 00:59:33",
+      "updated_at": "2026-12-14 01:08:14",
       "pending_since": "2026-12-14 00:59:31",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 518,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261214-005936_claude_task_283_blog_env_subid_deadletter_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-14 01:08:14"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-14 00:49:22"
+    "last_success_at": "2026-12-14 01:08:14"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
