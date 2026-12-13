@@ -1,0 +1,334 @@
+# 작업 #291 — 이슈 키워드 허브: 1등 블로거 RSS · Google Trends · 떡상 레이더 DB · 블로그 키워드 → 통계청 후보 매핑
+
+## 0. 이 작업의 목표
+
+피클(금떵이)이 2시간마다 손으로 하던 "1등 블로거 새 글 감지"를, 집 PC 가 **0원**으로 돌리는 **키워드 허브** 하나로 만든다.
+허브가 모은 이슈 키워드를 `#288` 통계청 후보(`data/brief/kostat_candidates.json`)와 매핑해
+**"지금 이슈 × 통계청 공식 수치"** 쇼츠·블로그 주제 후보(`data/brief/mapped_topics.json`·`.md`)를 만든다.
+
+**고립된 스크립트로 만들지 않는다.** 이미 집 PC 에서 도는 자산 2개와 **한 몸**으로 연결한다(주열님 지시).
+
+| # | 항목 | "끝났다"는 증거 (숫자·경로) |
+|---|---|---|
+| A | 기존 자산 확인(읽기만) | `viral_radar.db` 테이블·행 수, `blog_auto/keywords.py` 함수 시그니처, 최신 `*_keywords.json` 파일명을 결과 보고에 그대로 적음 |
+| B | `scripts/issue_kostat_mapper.py` 신규 | 4개 소스 수집 + 매핑 + `mapped_topics.json`/`.md` 생성. `--selftest` rc=0 |
+| C | `studio/radar_db.py` 확장 | 새 테이블 2개 + 뷰 1개. **기존 테이블 3개·`--selftest` 6케이스 그대로 통과** |
+| D | `blog_auto/keywords.py` 연계 | `rank()` 재사용(수정은 얇은 함수 1개 또는 0줄). `select()` 는 **호출하지 않는다**(파일을 씀) |
+| E | 배치 연계 | `run_issue_kostat_mapper.bat` 신규 + `run_kostat_topics.bat` 에 **2줄** 추가. 스케줄러 등록 0건 |
+| F | 테스트·문서 | `tests/test_issue_kostat_mapper.py` 통과, `tests/fixtures/issue_hub/` 픽스처, `docs/issue-kostat-mapper.md` |
+| G | 실제 1회 실행 | 파일 2개 생성 + DB 새 테이블에 행 기록. 기존 `videos`·`channels`·`searches` 행 수 **변화 0** |
+
+**이번 작업에서 절대 하지 않는 것**: 렌더·TTS·업로드·발행, `queue/` 파일 추가·이동, 작업 스케줄러 등록/실행/삭제, 워커 재시작. (§0-2)
+
+---
+
+## 0-1. 읽기·수정 범위 (토큰 한정 — 이 목록 밖은 열지 않는다)
+
+**읽어도 되는 것 (이것만, 같은 파일 두 번 읽기 금지)**
+- `studio/radar_db.py` — 전체 334줄, **1회만**
+- `blog_auto/keywords.py` — 전체 100줄, **1회만**
+- `blog_auto/slots.py` — `SEEDS` 정의 부분만(`grep -n "SEEDS" -A 12`)
+- `scripts/sa_keywords.py` — `fetch`·`load_env` 부분만(26~80행)
+- `scripts/kostat_topics.py` — 아래 구간만: 1~80(상수), 426~530(`_post_json`·`gemini_key`·`installed_ollama`·`LLMClient`·`parse_llm_json`), 623~680(`build_candidate` 후보 스키마), 846~880(`render_md`·`write_outputs`)
+- `run_kostat_topics.bat`, `tests/test_kostat_topics.py` 1~60(t-픽스처 패턴), `docs/kostat-topics.md` 1~60
+- `run_radar*.bat`—없으면 넘어간다
+- 읽기 전용 확인(파이썬 한 줄, 출력 금지 아님·아래 명령만):
+  ```
+  python -c "import json;from studio import radar_db as r;print(json.dumps(r.stats(),ensure_ascii=False))"
+  ```
+
+**열지 않는다**: `studio/pipeline/**`, `stats_longform/**`, `ai_gateway/**`, `control_tower_mvp/**`, `studio/worker.py`, `studio/radar_batch.py`, `youtube_uploader.py`, `blog_auto/run.py`·`publish_*.py`, `docs/CLAUDE_HISTORY.md`, `data/viral_radar.db`(파일 직접 열기 금지 — 함수로만), `.env`(존재 여부만).
+**호출 예산: 수정형 45회 이내.** 넘을 것 같으면 남은 항목과 이유를 적고 멈춘다.
+파일 기준은 **2026-12-14 `main` (`1c5326c`)**. 줄 번호가 다르면 실제 위치를 결과에 적는다.
+
+## 0-2. 금지 (어기면 이 작업은 실패다)
+
+1. **발행·업로드·렌더 금지**: `youtube_uploader.py`, `blog_auto.run`, `naver_blog_poster.py`, `focus_short`, `econ_cartoon`, `stats_longform`, `cozy_lofi` 실행 금지. ffmpeg·GPU·TTS 금지. 브라우저 금지.
+2. **큐 금지**: `queue/` 아래 어떤 파일도 만들·옮기·지우지 않는다(`state.json` 수정 금지, `studio.queue.store` 실행 금지). 이 지시서 파일 말고 `queue/orders/` 에 아무것도 쓰지 않는다.
+3. **DB 금지**: 기존 테이블 `videos`·`channels`·`searches` 에 **ALTER·DROP·DELETE·UPDATE 금지**. 새 테이블은 `CREATE TABLE IF NOT EXISTS` 만. 컬럼명이 겹치려면 새 테이블에 `hub_` 접두사를 붙인다.
+4. **스케줄러 금지**: `schtasks /Create|/Delete|/Run|/End`, `install_*.ps1` 실행 금지(`/Query` 읽기만 허용).
+5. **워커 금지**: `24_restart_worker.bat`·`27_stop_worker.bat`·`80/81_*watchdog*` 실행 금지. 지금 이 지시서를 돌리는 게 그 워커다.
+6. **비밀값 금지**: `.env`·`config/telegram.json` 열람·출력·커밋 금지. 네이버 광고키 3종은 `blog_auto.config.has_env()` 로 존재만 확인한다. 키가 로그·예외 문자열에 섞이지 않게 `str(e)` 대신 `type(e).__name__` 사용.
+7. **기존 파일 최소 수정**: 아래 표에 적힌 파일·줄만 고친다. 리팩터·포맷 변경 금지(기존 코드 diff 0 원칙).
+8. **force push 금지**, 브랜치 `main` 그대로.
+
+## 0-3. 판단·기록 규칙
+
+- 확인한 것과 못 한 것을 구분한다. 못 돌린 검사는 **"미실행 + 이유"** 로 남긴다. 추측을 통과로 쓰지 않는다.
+- 네트워크·LLM·광고 API 는 실패해도 **스크립트가 죽지 않게** 한다(소스별 ok/fail 만 기록, rc=0). 단 **4개 소스 전부 실패**하면 rc=3.
+- 파일명·줄 번호·SHA·행 수·파일 크기는 실제 값으로 적는다.
+- 커밋은 1~2개로 나눈다: ① `studio/radar_db.py` + 테스트 ② 스크립트·테스트·픽스처·문서·bat.
+
+---
+
+## 1. 내가 확인한 기존 자산 (2026-12-14 08:20 기준 — 다시 조사하지 말고 대조만)
+
+**`studio/radar_db.py` (334줄) — 떡상 레이더 SQLite**
+- DB 경로 `db_path()` = `data/viral_radar.db` (환경변수 `RADAR_DB` 가 있으면 그쪽). `*.db`·`data/` 는 `.gitignore`.
+- `connect()` = `timeout=30`, `PRAGMA journal_mode=WAL`, `row_factory=sqlite3.Row`. `_ensure(con)` 가 매번 `SCHEMA` 를 `executescript` 한다(그래서 `CREATE TABLE IF NOT EXISTS` 만 쓰면 안전).
+- 테이블: `videos(video_id PK, channel_id, title, views, subscribers, viral_score, duration, published_at, transcript, hook_text, cut_tempo_json, ai_summary, raw_json, collected_at)` / `channels(channel_id PK, handle, title, subscriber_count, formula_summary, analyzed_at)` / `searches(id PK AI, keyword, result_count, searched_at)`, 인덱스 4개.
+- `raw_json` 에 `{"keyword": "..."}` 가 들어간다 → `top_videos(keyword=…)` 가 그걸 LIKE 로 찾는다. **키워드 축이 이미 여기 있다.**
+- `stats()` 는 3개 테이블 카운트만 돌려준다(`radar.py:456` 이 `**stats()` 로 펼쳐 씀) → **`stats()` 반환 키를 바꾸지 않는다.** 필요하면 `hub_stats()` 를 따로 만든다.
+- `--selftest` 6케이스(`init_db`·upsert 멱등·top_videos·채널·log_search·backup), `backup()` → `shorts-queue/backup/viral_radar_YYYYmmdd-HHMMSS.db`(20개 보관).
+
+**`blog_auto/keywords.py` (100줄) — 네이버 검색광고 키워드 선정**
+- `rank(rows, n=8, exclude=None, day=None)` → 3~4어절·월 150~8000회·경쟁 낮음·시즌 토큰 가중. 반환 `[{keyword, monthly, comp, score, words, fresh}]`, `monthly` 내림차순 아님(점수 우선).
+- `select(slot, day, ...)` 는 **`output/blog_auto/facts/<day>_<slot>_keywords.json` 에 파일을 쓴다** → 허브에서는 **호출 금지**. 대신 그 파일을 **읽어** 소스로 쓴다.
+- `slots.SEEDS` 5슬롯: `naver_1030`·`naver_1500`·`naver_1930`·`magazine_sat`·`blogger_0800`.
+- 행(row) 형식은 `scripts.sa_keywords.fetch(seed, env)` 반환 `keywordList` 원소(`relKeyword`, `monthlyPcQcCnt`, `monthlyMobileQcCnt`, `compIdx`) — `rank()` 가 이 형식을 먹는다.
+
+**`scripts/kostat_topics.py` — `#288` 후보 생성기 (재사용 대상)**
+- 후보 JSON `data/brief/kostat_candidates.json`, 스키마 `kostat_candidates_v1`:
+  `{schema, generated_at, run{date,days,limit,llm,stale,source_ok}, collected{items,new,details}, candidates[], dropped[]}`
+- 후보 1건: `{id:"kostat-YYYY-MM-DD-NN", source{key,board,label,bid,list_no,title,url,published,dept}, title, hook[2], numbers[{label,value,unit,as_of}], why_crisis, facts[{text,source,as_of}], direction, quality{tier,numbers_verified,unverified}, llm}`
+  - `quality.tier` ∈ `crisis|mixed|calm|low`, `direction` ∈ `negative|mixed|positive`
+- 재사용할 것: `LLMClient`(`.ask(system,user)->(text,model)`, 로컬 Ollama `qwen3:14b`→`gemma4:12b`→Gemini), `parse_llm_json`, `LLMError`, `now_iso`. **import 해서 쓴다(복사 금지).**
+- 아카이브 `data/brief/kostat/YYYY-MM-DD.json` 도 같은 형식 → 최신 후보 파일이 없으면 여기서 최신 1개를 읽는다.
+
+**실측한 소스 응답 (2026-12-14 08:25, 내가 직접 받아 확인)**
+- 네이버 블로그 RSS `https://rss.blog.naver.com/<id>.xml` → **HTTP 200, 96KB, item 50건**. item 필드:
+  `title` / `link`(`https://blog.naver.com/<id>/<글번호>?fromRss=...`) / `description`(본문 앞부분 평문) / `pubDate`(`Mon, 14 Dec 2026 00:10:00 +0900`) / `category`(`경제/주식/국제정세/사회`) / `tag`(`마이크론,삼성전자,SK하이닉스,낸드,메모리,YMTC`)
+  → **`tag` 를 그대로 키워드로 쓰면 LLM 없이도 0원**이다. 이게 이 작업의 핵심이다.
+- Google Trends 일간 RSS `https://trends.google.com/trending/rss?geo=KR` → **HTTP 200, 20.8KB, item 10건**. 필드: `title`(검색어), `ht:approx_traffic`(`500+`·`1000+`·`1만+`), `ht:news_item/ht:news_item_title`, `pubDate`. `geo=US` 도 동일.
+  - 실측 KR 10건 중 상당수가 스포츠·해외 리그(`arsenal f.c. vs afc bournemouth` 등) → **노이즈 필터가 필요하다**(§4-2).
+- 피클 쪽 `scheduled-actions/📡-1등-블로거-트렌드-감지/` 는 현재 `paused`, `state/rss.json` 에 `last_links` 3건만 있다. **그 state 파일은 우리 저장소 밖이므로 건드리지 않는다**(허브는 자기 state 를 `data/` 에 둔다).
+
+---
+
+## 2. 작업 A — 기존 자산 상태 기록 (읽기만, 10분)
+
+1. `python -m studio.radar_db stats` → `videos`·`channels`·`searches` 행 수, DB 경로·크기. **이 숫자를 before 값으로 보고에 남긴다.**
+2. `python -m studio.radar_db backup` **1회** → 백업 파일 경로를 보고에 남긴다(새 테이블 추가 전 안전판).
+3. 최근 14일 `searches` 상위 20개 키워드, `videos.raw_json` 의 keyword 태그 상위 10개(파이썬 한 줄, `top_videos(limit=50)`·`recent_searches(limit=200)` 함수 사용).
+4. `output/blog_auto/facts/` 에서 `*_keywords.json` 최신 3개 파일명 + 각 파일의 `keyword`·`candidates[0].keyword`.
+5. 네이버 광고키 존재 여부(`blog_auto.config.has_env("NAVER_AD_CUSTOMER_ID","NAVER_AD_ACCESS_LICENSE","NAVER_AD_SECRET_KEY")`) → `True/False` 만 적는다.
+
+→ 이 5개가 §4 소스 ③④ 의 실제 입력이다. 비어 있으면(신규 PC) 빈 상태로 동작해야 한다(테스트 케이스).
+
+---
+
+## 3. 작업 B — `studio/radar_db.py` 확장 (기존 스키마 불변)
+
+### B-1. 추가할 스키마 (기존 `SCHEMA` 문자열은 손대지 않고 별도 상수)
+
+```python
+HUB_SCHEMA = """
+CREATE TABLE IF NOT EXISTS hub_keywords(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  day TEXT NOT NULL,            -- YYYY-MM-DD (KST)
+  source TEXT NOT NULL,         -- naver_blog | google_trends | radar_db | blog_keywords
+  source_key TEXT NOT NULL,     -- 블로그 id / geo / video_id / 파일명 등
+  keyword TEXT NOT NULL,
+  weight REAL NOT NULL DEFAULT 1.0,
+  title TEXT, url TEXT, published TEXT,
+  extra_json TEXT,
+  collected_at TEXT NOT NULL,
+  UNIQUE(source, source_key, keyword, day));
+CREATE TABLE IF NOT EXISTS hub_topics(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  day TEXT NOT NULL,
+  kostat_id TEXT NOT NULL,
+  title TEXT, kostat_title TEXT, url TEXT, published TEXT,
+  keywords_json TEXT, numbers_json TEXT,
+  score REAL NOT NULL DEFAULT 0,
+  why_now TEXT, tier TEXT,
+  created_at TEXT NOT NULL,
+  UNIQUE(day, kostat_id));
+CREATE VIEW IF NOT EXISTS v_hub_keywords_7d AS
+  SELECT keyword, SUM(weight) AS weight, COUNT(DISTINCT source) AS sources, MAX(day) AS last_day
+  FROM hub_keywords WHERE day >= date('now','-7 day') GROUP BY keyword;
+CREATE INDEX IF NOT EXISTS ix_hub_keywords_day ON hub_keywords(day);
+CREATE INDEX IF NOT EXISTS ix_hub_keywords_kw ON hub_keywords(keyword);
+CREATE INDEX IF NOT EXISTS ix_hub_topics_day ON hub_topics(day);
+"""
+```
+- `def ensure_hub(con): con.executescript(HUB_SCHEMA)` / `def init_hub(): con=connect(); ensure_hub(con); commit; close`
+- `def upsert_hub_keywords(rows: list[dict]) -> int` — `INSERT … ON CONFLICT(source,source_key,keyword,day) DO UPDATE SET weight=excluded.weight, collected_at=excluded.collected_at` (멱등)
+- `def upsert_hub_topics(rows: list[dict]) -> int` — `ON CONFLICT(day,kostat_id) DO UPDATE SET …`(같은 날 재실행 시 갱신, 중복 0)
+- `def hub_stats() -> dict` — `{"hub_keywords": n, "hub_topics": n, "by_source": {source: n}, "db": path}`
+- CLI: `main()` 에 `hub-stats` 만 추가(기존 `init|stats|backup|--selftest` 문구는 유지, 사용법 줄에 `hub-stats` 추가).
+- `sqlite3.OperationalError: database is locked` 는 `connect()` timeout 이 30초라 대부분 흡수된다. 그래도 `upsert_*` 는 2회까지 0.5초 간격 재시도 후 `raise`.
+- **`stats()` 반환 키 변경 금지**, **`SCHEMA` 문자열 수정 금지**, `_VIDEO_COLS` 등 기존 상수 그대로.
+
+### B-2. selftest 확장
+기존 6케이스 뒤에 `⑦ HUB_SCHEMA` 를 추가: 임시 DB 에 `init_hub()` → `upsert_hub_keywords` 같은 행 2번 → 1건 유지·weight 갱신, `upsert_hub_topics` 2번 → 1건, `hub_stats()` 카운트, `v_hub_keywords_7d` 조회 1건. 기존 `chk()` 헬퍼 그대로 사용, 출력 `ALL PASS` 유지.
+
+---
+
+## 4. 작업 C — `scripts/issue_kostat_mapper.py` 신규
+
+표준 라이브러리만(`urllib`·`xml.etree`·`json`·`sqlite3`·`re`·`argparse`). `studio`·`scripts` 패키지는 import 재사용.
+상단 docstring 에 `#291`·명령·종료코드·"렌더·업로드·큐 투입 없음" 명시.
+
+### C-1. 상수
+```python
+BLOGS = [("메르 (금융 1등)","ranto28"), ("마린스토리 (리빙·가전)","ganet0306"), ("헤이두 (쿠팡 살림템)","hejdoo")]
+RSS_URL   = "https://rss.blog.naver.com/{id}.xml"
+TRENDS    = [("KR","https://trends.google.com/trending/rss?geo=KR"), ("US","https://trends.google.com/trending/rss?geo=US")]
+BRIEF_JSON = ROOT/"data"/"brief"/"kostat_candidates.json"
+BRIEF_ARCHIVE = ROOT/"data"/"brief"/"kostat"
+MAP_JSON  = ROOT/"data"/"brief"/"mapped_topics.json"
+MAP_MD    = ROOT/"data"/"brief"/"mapped_topics.md"
+STATE     = ROOT/"data"/"issue_hub_state.json"      # 본 소스별 마지막 성공·건수
+LOG_DIR   = ROOT/"output"/"issue_hub"
+MAP_SCHEMA = "issue_kostat_map_v1"
+```
+`UA = "Mozilla/5.0 ... shorts-maker/issue-hub"`, 타임아웃 20초·재시도 2회(1s,3s).
+
+### C-2. 소스 ①: 네이버 블로그 RSS (0원, LLM 불필요)
+- `parse_naver_rss(xml_bytes) -> list[dict]`: item 순회, `title`/`link`/`description`/`pubDate`/`category`/`tag` 추출.
+- 키워드: ① `tag` 를 `,` 로 쪼개 정규화(공백 정리, 2자 이상, 최대 12개) ② tag 가 없으면 `title` 에서 한글/영문 명사구 2~4어절을 뽑는 결정론 규칙.
+- `weight`: tag 2.0, title 부분일치 1.0, `category` 토큰 0.5. 같은 글에서 중복 키워드는 1건으로 합산.
+- **최근 글만**: `pubDate` 기준 `--days`(기본 3일) 이내, 블로그당 최대 10건(`--per-blog`, 기본 10).
+- 새 글 감지(선택): `STATE` 에 `last_links{blog_id: link}` 를 저장해 **새 글 수**를 로그에 남긴다(2시간 실행 시 유용). state 는 원자적 쓰기(`tmp`+`os.replace`).
+
+### C-3. 소스 ②: Google Trends RSS (0원)
+- `parse_trends(xml_bytes, geo) -> list[dict]`: `title`, `{https://trends.google.com/trending/rss}approx_traffic`, `…/news_item/…/news_item_title`(첫 1개), `pubDate`. **네임스페이스 하드코딩 필요**(실측 확인).
+- `traffic_weight("500+")=0.5`, `"1000+"=1.0`, `"2000+"·"5000+"=1.5`, `"1만+"`=3.0, 없으면 0.5. 파서는 숫자+단위(만·K·M) 일반 처리.
+- **노이즈 필터(필수)**: 아래 중 하나면 `offtopic` 버킷으로 보내고 매핑에 쓰지 않는다(로그·MD 에만 남김).
+  - 스포츠·연예 정규식: `경기|중계|선발|득점|골|리그|vs|fc|cup|match|결혼|열애|이혼|컴백|콘서트|드라마|영화 개봉|아이돌|배우|가수`
+  - 영문 소문자 위주 제목이거나 한글 음역 리그명
+  - 생활·경제 렉시콘(`물가|집값|전세|월세|금리|환율|주가|증시|반도체|수출|가계|소득|소비|고용|실업|출생|인구|난방|가스|전기|공과금|장바구니|식품|축산|원자재|관세|배달|통신|보험|대출`)에 **하나도 안 걸리는** 검색어
+- `geo` 는 KR 을 weight 1.0, US 는 0.5 로(한국 채널 기준).
+
+### C-4. 소스 ③: 떡상 레이더 DB (읽기 전용)
+- `read_radar(db_path)`:
+  - `recent_searches(limit=200)` → 최근 14일 `searches.keyword`, 같은 키워드 등장 횟수를 weight 로(`weight = 1.0 + 0.5*min(등장,3)`), `source_key="searches"`.
+  - `top_videos(limit=50, days=14)` → 각 행 `raw_json` 의 `keyword`(JSON 파싱, 실패 시 `title`), `viral_score` 를 weight 로(`1.0 + min(viral_score/100, 3.0)`), `source_key=video_id`, `title`·`published_at`.
+  - **DB 파일이 없거나 빈 DB 면 예외 없이 `[]`** (첫 설치 PC). `sqlite3` 오류는 `radar_ok=False`.
+- **쓰기는 하지 않는다**(읽기 전용). `log_search()` 호출 금지.
+
+### C-5. 소스 ④: 블로그 키워드 연계 (`blog_auto/keywords.py`)
+- `read_blog_keywords(max_files=6)`: `output/blog_auto/facts/*_keywords.json` 최신 파일들 → `keyword`(선정된 것) weight 1.5, `candidates[].keyword` weight 1.0, `monthly` 있으면 `+ min(monthly/10000, 1.0)`. `source_key = 파일명`.
+- **네이버 광고 API 장기 키워드 확장(선택, `--longtail`)**: `blog_auto.config.has_env(3키)` 가 True 일 때만
+  `from scripts import sa_keywords` → `sa_keywords.fetch(seed, {3키})` (seed = 허브 상위 키워드 3개) → `from blog_auto import keywords as bk` → `bk.rank(rows, 6, exclude=허브 키워드 집합)` → 결과를 `blog_keywords` 소스로 weight 1.2 로 추가.
+  - 키 없음/HTTP 오류 → `longtail=False, reason="keyword_api_off"` 로그만, **rc 영향 0**. `bk.select()` 는 **절대 호출 금지**(파일을 쓴다).
+- 이 단계가 "블로그 키워드와 한 몸" 의 실체다: 씨앗은 블로그 발행기가 이미 고른 키워드, 확장은 같은 `rank()` 규칙.
+
+### C-6. 키워드 병합·정규화
+- `norm(kw)`: `NFKC` → 소문자 → 따옴표·특수문자 제거 → 공백 1칸. **조사 제거는 하지 않는다**(오탐 위험).
+- 병합: `keyword → {weight: 합, sources: [...], titles: [...], urls: [...], last_day}`. 소스 3개 이상 걸린 키워드에 `+1.0` 보너스(교차 확인 신호).
+- 상위 `--limit`(기본 20)개만 매핑 입력으로 쓴다. 나머지는 `unmatched` 로 MD 하단에.
+
+### C-7. 통계청 후보 매핑 (결정론 우선, LLM 은 보조)
+- 후보 로드: `BRIEF_JSON` → 없으면 `BRIEF_ARCHIVE` 최신 파일 → 둘 다 없으면 **rc=3** (`kostat_candidates.json 없음 — 먼저 python -m scripts.kostat_topics`).
+- 후보 텍스트 = `title + hook + why_crisis + numbers[].label + source.title + source.label`.
+- 점수:
+  - 키워드 문자열이 후보 텍스트에 **그대로 포함** → `+ weight * 1.5`
+  - 키워드 토큰(2글자 이상) 전부 포함 → `+ weight * 1.0`
+  - 후보 `published` 가 7일 이내 → `+1.0`
+  - `quality.tier=="crisis"` → `+0.5`, `"calm"` → `-0.5`
+  - 키워드가 2개 이상 매칭된 후보에 `+0.5 * (매칭수-1)`
+- `LLMClient` 보조(`--no-llm` 으로 끔): 점수 상위 5개 후보에 대해 시스템 프롬프트 = "숫자를 새로 만들지 말고, 주어진 키워드 중 관련 있는 것만 고르고 '왜 지금'을 1줄(40자)로 쓰라", `format=json` 강제(Ollama). 응답 `{"keywords":[...],"why_now":"..."}`.
+  - 검증: `keywords` 는 **입력 키워드 집합에 있는 것만** 채택. `why_now`·`keywords` 에 든 숫자가 후보 `numbers`·`source.title` 에 없으면 그 응답은 버리고 결정론 `why_now`(=`why_crisis` 원문 그대로) 사용. 모델명은 `llm` 필드에 기록.
+  - LLM 실패 → `llm="fallback:none"`, rc 영향 0.
+- `why_now` 는 LLM 이 없으면 **`why_crisis` 를 그대로** 쓴다(문장 새로 쓰지 않는다 — 숫자 검증 부담을 늘리지 않기 위해).
+- 매칭 키워드가 0개인 후보는 `topics` 에 넣지 않고 `unmatched_candidates` 에 넣는다.
+
+### C-8. 산출물
+`data/brief/mapped_topics.json` (`issue_kostat_map_v1`):
+```json
+{"schema":"issue_kostat_map_v1","generated_at":"2026-12-14T08:40:00+09:00",
+ "run":{"date":"2026-12-14","days":3,"limit":20,"llm":"qwen3:14b","longtail":false,
+        "sources":{"naver_blog":{"ok":true,"items":30,"new":3},"google_trends":{"ok":true,"items":20,"kept":6},
+                   "radar_db":{"ok":true,"keywords":42},"blog_keywords":{"ok":true,"files":6}},
+        "db":{"ok":true,"inserted_keywords":96,"mapped_topics":4}},
+ "keywords":[{"keyword":"마이크론","weight":5.5,"sources":["naver_blog","google_trends"]}],
+ "topics":[{"kostat_id":"kostat-2026-12-14-01","title":"…","kostat_title":"2026년 10월 산업활동동향",
+            "url":"https://…","published":"2026-12-14","numbers":[{"label":"소매판매","value":"4.2","unit":"%","as_of":"2026년 10월"}],
+            "keywords":["반도체","소매판매"],"score":7.6,"why_now":"…","tier":"crisis","llm":"qwen3:14b"}],
+ "offtopic":[{"keyword":"arsenal f.c. vs afc bournemouth","source":"google_trends","reason":"sport"}],
+ "unmatched":[{"keyword":"…","weight":1.0}],
+ "unmatched_candidates":[{"kostat_id":"…","title":"…"}],
+ "dropped":[{"reason":"llm_number_not_in_source","detail":"…"}]}
+```
+`data/brief/mapped_topics.md`:
+```
+# 이슈 × 통계청 매핑 — 2026-12-14
+소스: 블로그 3 · 트렌드 KR/US · 레이더 42 · 블로그키워드 6 · LLM qwen3:14b
+다음: python -m scripts.generate_issue_script --topic "<제목>" --facts data/brief/kostat_facts/<id>.json --dry-run
+
+| # | 이슈 키워드 | 통계청 후보 | 핵심 숫자 | 왜 지금 | 링크 | 점수 |
+```
++ 하단 `## 걸러진 검색어(offtopic)` · `## 매칭 안 된 키워드` · `## 소스 상태`(소스별 ok/건수/오류 1줄).
+**`data/` 는 `.gitignore`** — 산출물은 커밋되지 않는다. 커밋 대상은 코드·테스트·픽스처·문서·bat 뿐.
+
+### C-9. CLI·종료 코드·로그
+```
+python -m scripts.issue_kostat_mapper                       :: 수집→매핑→파일+DB
+python -m scripts.issue_kostat_mapper --dry-run             :: 파일·DB 안 쓰고 요약 JSON 만
+python -m scripts.issue_kostat_mapper --offline tests\fixtures\issue_hub   :: 네트워크·LLM·실DB 없음
+python -m scripts.issue_kostat_mapper --limit 10 --days 7 --per-blog 5
+python -m scripts.issue_kostat_mapper --no-llm --no-trends --no-db
+python -m scripts.issue_kostat_mapper --longtail            :: 네이버 광고 API 확장(키 있을 때만)
+python -m scripts.issue_kostat_mapper --probe               :: 4개 소스 연결만 확인(RSS 3 + 트렌드 2 + DB + 후보 파일)
+python -m scripts.issue_kostat_mapper --selftest            :: 픽스처·DB 임시파일로 자기검사
+```
+- 종료 코드: `0` 정상(후보 0건이어도 수집 성공이면 0) / `2` 인자 오류 / `3` 입력 없음(후보 파일 없음, 또는 4소스 전부 실패) / `4` 파일 저장 실패 / `5` DB 오류(`--no-db` 면 발생하지 않음)
+- 로그 `output/issue_hub/run_YYYY-MM-DD.log`: 소스별 건수·ok, 키워드 수, 매핑 수, drop 이유만. **URL·제목은 남겨도 되지만 키·전화번호·이메일·담당자 이름은 금지**(`studio.gemini_text` 의 스크럽 정규식 참고).
+- `--offline DIR`: `DIR` 안의 `naver_<id>.xml`·`trends_KR.xml`·`trends_US.xml`·`kostat_candidates.json`·`radar.db`(선택) 만 읽는다. 네트워크·Ollama·Gemini·실DB 접근 0.
+
+---
+
+## 5. 작업 D — 배치 연계 (스케줄러 등록 금지)
+
+1. `run_issue_kostat_mapper.bat` 신규 (`run_kostat_topics.bat` 과 같은 형식):
+   ```
+   @echo off
+   cd /d "%~dp0"
+   set PYTHONUTF8=1
+   if not exist output\issue_hub mkdir output\issue_hub
+   studio\.venv\Scripts\python.exe -m scripts.issue_kostat_mapper %* >> output\issue_hub\task.log 2>&1
+   ```
+   (여기는 `python.exe` — 로그가 남아야 하므로 `pythonw` 아님. 스케줄 등록은 하지 않는다.)
+2. `run_kostat_topics.bat` 끝에 **2줄만** 추가(기존 줄 수정 금지):
+   ```
+   if errorlevel 1 goto :eof
+   if "%~1"=="" call run_issue_kostat_mapper.bat
+   ```
+   → 인자 없이 도는 일일 실행(스케줄·수동)에서만 통계청 수집 직후 허브가 따라 돌고, `--dry-run` 같은 인자 실행은 허브를 부르지 않는다.
+3. `install_issue_hub_task.ps1` 같은 설치 스크립트는 **만들지 않는다**(주열님 승인 전 등록 금지, 만들면 유혹이 생긴다). 문서에 "스케줄은 아직 없음 — 필요하면 나중에 `install_kostat_topics_task.ps1` 처럼 별도 승인" 한 줄만.
+
+---
+
+## 6. 작업 E — 테스트·픽스처·문서
+
+### E-1. 픽스처 `tests/fixtures/issue_hub/`
+- `naver_ranto28.xml`·`naver_ganet0306.xml`·`naver_hejdoo.xml` — **실제 받은 응답 그대로**(item 3~5건으로 줄여도 되지만 `title`·`link`·`pubDate`·`category`·`tag`·`description` 구조·한글 원문은 유지). 실제 `curl` 로 받아 저장.
+- `trends_KR.xml`·`trends_US.xml` — 실제 응답, item 10건 그대로(네임스페이스 포함).
+- `kostat_candidates.json` — 실제 `data/brief/kostat_candidates.json`(후보 2~3건)을 그대로 복사. 없으면 `--no-llm` 으로 1회 생성한 뒤 복사.
+- `radar_sample.db` — `studio.radar_db` 로 만든 소형 DB(videos 2·searches 3). **바이너리 커밋은 이 1개만**(수십 KB).
+
+### E-2. `tests/test_issue_kostat_mapper.py` (네트워크·LLM·실DB 없이 전부 통과)
+1. `parse_naver_rss` → item 수, 첫 건 `tag` 가 `,` 로 분리돼 4개 이상, `pubDate` 파싱.
+2. `norm()` — 대소문자·따옴표·중복 공백 정리, 한글 유지.
+3. `parse_trends` → 10건, `approx_traffic` `500+`→0.5 · `1000+`→1.0 · `1만+`→3.0.
+4. 노이즈 필터: `arsenal f.c. vs afc bournemouth`·`포르투 대 이스트렐라…` → `offtopic(reason="sport")`, `약`·`부동산` → 통과.
+5. `read_radar(radar_sample.db)` → `searches`·`videos` 키워드 추출, weight 규칙. **DB 없음 경로 → `[]`·예외 0**.
+6. `read_blog_keywords` — 임시 `output/blog_auto/facts/` 에 파일 2개 만들어 최신순·weight 확인.
+7. 매핑 점수: 같은 후보에 키워드 2개 매칭 시 정렬이 뒤집히는지(점수 계산 손검산 1건).
+8. `--no-llm` → `topics` 의 `llm=="fallback:none"`, `why_now == why_crisis`.
+9. 가짜 LLM(`.ask` 만 있는 객체)이 원문에 없는 숫자 `9.9%` 를 `why_now` 에 넣음 → `dropped(reason="llm_number_not_in_source")`, 결정론 `why_now` 로 대체.
+10. `--offline tests/fixtures/issue_hub --dry-run` rc=0, 파일·DB 안 씀(`MAP_JSON` 미생성).
+11. `--offline` 실제 실행 → `MAP_JSON`·`MAP_MD` 생성, 스키마 키 집합 일치, `hub_topics` 행 ≥1, 같은 입력 2회 실행 → **행 수 불변**(멱등).
+12. 후보 파일 없음(빈 디렉터리) → rc=3, 파일 생성 0.
+13. `--selftest` rc=0.
+- 기존 회귀: `pytest tests/test_kostat_topics.py -q` 통과, `python -m studio.radar_db --selftest` → `ALL PASS`.
+
+### E-3. `docs/issue-kostat-mapper.md`
+`docs/kostat-topics.md` 와 같은 톤으로: 목적 1문단 / 소스 4개 표(무엇을·얼마나·0원 여부) / DB 표(`hub_keywords`·`hub_topics`·`v_hub_keywords_7d`, "기존 3테이블 불변") / 산출물 경로(`data/` = .gitignore) / CLI 표 / 종료 코드 / 픽스처 갱신법 / "스케줄 없음·등록은 승인 후" 한 줄 / `#288` 과의 관계(후보 생성 → 허브가 매핑, 렌더·업로드는 없다).
+
+---
+
+## 7. 완료 조건 (스스로 확인하고 보고)
+
+1. `python -m scripts.issue_kostat_mapper --selftest` **rc=0**, `--offline tests\fixtures\issue_hub` 로 `mapped_topics.json`·`.md` 생성 확인.
+2. `python -m pytest tests\test_issue_kostat_mapper.py tests\test_kostat_topics.py -q` **전부 통과**, `python -m studio.radar_db --selftest` **ALL PASS**.
+3. **실제 1회 실행**(네트워크 사용, LLM 은 로컬): `data/brief/mapped_topics.json`·`.md` 생성 + `hub_keywords`·`hub_topics` 행 기록.
+   - before/after: `videos`·`channels`·`searches` **행 수 동일**(§2에서 적은 값과 대조).
+4. 보고에 **상위 매핑 3건**을 실제 값으로: 이슈 키워드(어느 소스) · 통계청 후보 제목 · 핵심 숫자 · 출처 URL · 점수 · `why_now`.
+5. `queue/`·`rendered/`·`queue/state.json` 변경 0건, 스케줄 작업 추가 0건(`schtasks /Query` 로 새 이름 없음 — 기존 목록만).
+6. 커밋(force 금지, `main` push):
+   - `feat(radar-db): #291 이슈 키워드 허브 테이블·뷰(hub_keywords·hub_topics)`
+   - `feat(issue-hub): #291 1등 블로거·Google Trends·떡상 레이더·블로그 키워드 → 통계청 매핑`
+7. 보고 형식(쉬운 한국어, 3줄 요약 + 표): ①커밋 SHA 2개 ②추가/수정 파일 ③테스트 통과 수 ④실제 매핑 3건 ⑤소스별 건수·실패·offtopic 수 ⑥주열님이 할 일(없으면 "없음").
