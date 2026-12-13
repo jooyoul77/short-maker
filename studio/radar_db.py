@@ -205,6 +205,128 @@ def stats() -> dict:
     return {**n, "db": str(p), "size_kb": round(p.stat().st_size / 1024, 1) if p.exists() else 0}
 
 
+# ------------------------------------------------------------------ #291 이슈 키워드 허브 (기존 3테이블 불변, 새 테이블만)
+HUB_SCHEMA = """
+CREATE TABLE IF NOT EXISTS hub_keywords(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  day TEXT NOT NULL,            -- YYYY-MM-DD (KST)
+  source TEXT NOT NULL,         -- naver_blog | google_trends | radar_db | blog_keywords
+  source_key TEXT NOT NULL,     -- 블로그 id / geo / video_id / 파일명 등
+  keyword TEXT NOT NULL,
+  weight REAL NOT NULL DEFAULT 1.0,
+  title TEXT, url TEXT, published TEXT,
+  extra_json TEXT,
+  collected_at TEXT NOT NULL,
+  UNIQUE(source, source_key, keyword, day));
+CREATE TABLE IF NOT EXISTS hub_topics(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  day TEXT NOT NULL,
+  kostat_id TEXT NOT NULL,
+  title TEXT, kostat_title TEXT, url TEXT, published TEXT,
+  keywords_json TEXT, numbers_json TEXT,
+  score REAL NOT NULL DEFAULT 0,
+  why_now TEXT, tier TEXT,
+  created_at TEXT NOT NULL,
+  UNIQUE(day, kostat_id));
+CREATE VIEW IF NOT EXISTS v_hub_keywords_7d AS
+  SELECT keyword, SUM(weight) AS weight, COUNT(DISTINCT source) AS sources, MAX(day) AS last_day
+  FROM hub_keywords WHERE day >= date('now','-7 day') GROUP BY keyword;
+CREATE INDEX IF NOT EXISTS ix_hub_keywords_day ON hub_keywords(day);
+CREATE INDEX IF NOT EXISTS ix_hub_keywords_kw ON hub_keywords(keyword);
+CREATE INDEX IF NOT EXISTS ix_hub_topics_day ON hub_topics(day);
+"""
+
+_HUB_KW_COLS = ["day", "source", "source_key", "keyword", "weight", "title", "url", "published", "extra_json", "collected_at"]
+_HUB_TP_COLS = ["day", "kostat_id", "title", "kostat_title", "url", "published", "keywords_json", "numbers_json",
+                "score", "why_now", "tier", "created_at"]
+
+
+def ensure_hub(con) -> None:
+    con.executescript(HUB_SCHEMA)
+
+
+def init_hub() -> None:
+    con = connect()
+    try:
+        ensure_hub(con)
+        con.commit()
+    finally:
+        con.close()
+
+
+def _hub_rows(rows: list[dict], cols: list[str], defaults: dict) -> list[dict]:
+    out = []
+    for rec in rows:
+        r = {c: rec.get(c) for c in cols}
+        for k, v in defaults.items():
+            if r.get(k) in (None, ""):
+                r[k] = v
+        for k in ("extra_json", "keywords_json", "numbers_json"):
+            if k in r and isinstance(r[k], (dict, list)):
+                r[k] = json.dumps(r[k], ensure_ascii=False)
+        out.append(r)
+    return out
+
+
+def _hub_write(sql: str, rows: list[dict]) -> int:
+    if not rows:
+        return 0
+    last = None
+    for attempt in range(3):                      # 첫 시도 + 재시도 2회(0.5초 간격)
+        con = connect()
+        try:
+            ensure_hub(con)
+            con.executemany(sql, rows)
+            con.commit()
+            return len(rows)
+        except sqlite3.OperationalError as e:
+            last = e
+            con.rollback()
+            if attempt == 2:
+                raise
+            import time
+            time.sleep(0.5)
+        finally:
+            con.close()
+    raise last  # pragma: no cover
+
+
+def upsert_hub_keywords(rows: list[dict]) -> int:
+    rs = _hub_rows(rows, _HUB_KW_COLS, {"collected_at": now(), "weight": 1.0})
+    return _hub_write(
+        """INSERT INTO hub_keywords(day,source,source_key,keyword,weight,title,url,published,extra_json,collected_at)
+           VALUES(:day,:source,:source_key,:keyword,:weight,:title,:url,:published,:extra_json,:collected_at)
+           ON CONFLICT(source,source_key,keyword,day) DO UPDATE SET
+             weight=excluded.weight, collected_at=excluded.collected_at,
+             title=COALESCE(excluded.title,hub_keywords.title), url=COALESCE(excluded.url,hub_keywords.url),
+             published=COALESCE(excluded.published,hub_keywords.published),
+             extra_json=COALESCE(excluded.extra_json,hub_keywords.extra_json)""", rs)
+
+
+def upsert_hub_topics(rows: list[dict]) -> int:
+    rs = _hub_rows(rows, _HUB_TP_COLS, {"created_at": now(), "score": 0})
+    return _hub_write(
+        """INSERT INTO hub_topics(day,kostat_id,title,kostat_title,url,published,keywords_json,numbers_json,
+             score,why_now,tier,created_at)
+           VALUES(:day,:kostat_id,:title,:kostat_title,:url,:published,:keywords_json,:numbers_json,
+             :score,:why_now,:tier,:created_at)
+           ON CONFLICT(day,kostat_id) DO UPDATE SET
+             title=excluded.title, kostat_title=excluded.kostat_title, url=excluded.url, published=excluded.published,
+             keywords_json=excluded.keywords_json, numbers_json=excluded.numbers_json, score=excluded.score,
+             why_now=excluded.why_now, tier=excluded.tier, created_at=excluded.created_at""", rs)
+
+
+def hub_stats() -> dict:
+    con = connect()
+    try:
+        ensure_hub(con)
+        n = {t: con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("hub_keywords", "hub_topics")}
+        by = {r[0]: r[1] for r in con.execute("SELECT source, COUNT(*) FROM hub_keywords GROUP BY source")}
+    finally:
+        con.close()
+    return {**n, "by_source": by, "db": str(db_path())}
+
+
 # ------------------------------------------------------------------ 백업
 def _backup_dir(drive_dir=None) -> Path | None:
     base = drive_dir or os.environ.get("RADAR_BACKUP_DIR")
@@ -297,6 +419,30 @@ def selftest() -> int:
             r = backup(bd)
             chk("⑥ backup 복사본", Path(r).exists() and Path(r).stat().st_size > 0, Path(r).name if Path(r).exists() else r)
             chk("⑥ 폴더 없음 -> 예외 없이 문자열", isinstance(backup(Path(td) / "x" / "\0bad"), str))
+            init_hub()
+            kw = {"day": "2026-12-14", "source": "naver_blog", "source_key": "b1", "keyword": "마이크론", "weight": 2.0}
+            upsert_hub_keywords([kw])
+            upsert_hub_keywords([{**kw, "weight": 3.5}])
+            hs = hub_stats()
+            con = connect()
+            try:
+                w = con.execute("SELECT weight FROM hub_keywords").fetchone()[0]
+            finally:
+                con.close()
+            chk("⑦ hub_keywords upsert 2회 -> 1건·weight 갱신", hs["hub_keywords"] == 1 and w == 3.5, str(hs))
+            tp = {"day": "2026-12-14", "kostat_id": "kostat-x-01", "title": "T", "score": 1.0}
+            upsert_hub_topics([tp])
+            upsert_hub_topics([{**tp, "score": 2.0}])
+            chk("⑦ hub_topics upsert 2회 -> 1건", hub_stats()["hub_topics"] == 1)
+            # 뷰는 date('now','-7 day') 기준이라 고정 날짜(2026-12-14)가 오래되면 0건일 수 있다 -> 오늘 날짜 행으로 검증
+            upsert_hub_keywords([{**kw, "day": datetime.now().strftime("%Y-%m-%d"), "keyword": "오늘키워드"}])
+            con = connect()
+            try:
+                vrows = con.execute("SELECT keyword FROM v_hub_keywords_7d WHERE keyword='오늘키워드'").fetchall()
+            finally:
+                con.close()
+            chk("⑦ v_hub_keywords_7d 조회", len(vrows) == 1)
+            chk("⑦ 기존 stats() 키 불변", set(stats()) == {"videos", "channels", "searches", "db", "size_kb"})
         finally:
             if old is None:
                 os.environ.pop("RADAR_DB", None)
@@ -326,7 +472,9 @@ def main(argv=None) -> int:
         init_db(); print(json.dumps(stats(), ensure_ascii=False, indent=2)); return 0
     if c == "backup":
         print(backup()); return 0
-    print("사용법: python -m studio.radar_db init|stats|backup|--selftest")
+    if c == "hub-stats":
+        print(json.dumps(hub_stats(), ensure_ascii=False, indent=2)); return 0
+    print("사용법: python -m studio.radar_db init|stats|backup|hub-stats|--selftest")
     return 2
 
 
