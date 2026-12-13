@@ -3177,12 +3177,18 @@
     "qk_d74bcd0800d9023d": {
       "name": "claude_task_286_naver_clip_selectors_unify.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:24704:2026-12-13T22:49:34",
+        "pid": 24704,
+        "acquired_at": "2026-12-14 01:22:42",
+        "expires_at": "2026-12-14 01:32:42",
+        "renewed_at": "2026-12-14 01:22:42"
+      },
       "created_at": "2026-12-14 01:21:37",
-      "updated_at": "2026-12-14 01:21:37",
+      "updated_at": "2026-12-14 01:22:42",
       "pending_since": "2026-12-14 01:21:37",
       "next_retry_at": null,
       "last_error": null,
