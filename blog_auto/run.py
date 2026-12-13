@@ -119,7 +119,7 @@ def run_slot(slot: str, now: datetime, *, publish=False, force=False, again=Fals
     t0 = time.time()
     entry = {"state": "skipped", "title": "", "url": "", "keyword": "", "started_at": now.strftime("%H:%M:%S"), "finished_at": "",
              "duration_sec": 0, "attempts": 0, "chars": 0, "image_count": 0, "links": 0, "rules_hash": "", "warnings": [],
-             "unverified_numbers": [], "review_model": "", "review_model_source": "", "error_code": "", "error": "", "report": "", "mode": "dry" if dry else "publish"}
+             "unverified_numbers": [], "review_model": "", "review_model_source": "", "error_code": "", "error": "", "report": "", "subid_added": 0, "subid": "", "mode": "dry" if dry else "publish"}
     fb = deps.get("fb") or feedback.load()
     entry["rules_hash"] = fb["rules_hash"]
     entry["warnings"] += fb["warnings"]
@@ -186,6 +186,7 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps):
     products = []
     if asg["revenue"]:
         products, warn = inventory.pick(inventory.load(deps.get("inv_path")), asg.get("theme", ""), now)
+        products = inventory.apply_subid(products, slot)
         if warn:
             entry["warnings"].append(warn)
     facts = facts_mod.collect(slot, asg["kind"], keyword, day, grounder=deps.get("grounder", facts_mod.gemini_grounded),
@@ -216,6 +217,11 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps):
             err = _mask(res["error"])[:300]
         return end(STATE_FOR[res["status"]], res["status"], err)
     d, ck = res["draft"], res["checks"]
+    entry["subid_added"] = int(res.get("subid_added") or 0) + inventory.stamp_subids_in_draft(d, slot)
+    if asg.get("revenue"):
+        entry["subid"] = inventory.subid_for(slot)
+    if entry["subid_added"]:
+        log(f"subId +{entry['subid_added']} ({inventory.subid_for(slot)})")
     entry.update(title=d["title"], chars=ck["chars"], links=ck["links"], unverified_numbers=ck["unverified_numbers"])
     entry["warnings"] += [v["msg"] for v in ck["warn"]][:6]
     (out_dir / "facts.json").write_text(json.dumps(facts, ensure_ascii=False, indent=2), encoding="utf-8")

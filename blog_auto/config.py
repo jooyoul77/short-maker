@@ -52,15 +52,33 @@ def write_json(path: Path, data) -> None:
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def env_file() -> dict:
+def _parse_env_file(path: Path) -> dict:
+    """KEY=VALUE 줄만 읽는다. 값은 절대 출력하지 않는다. 주석·빈 줄·`export ` 접두·앞뒤 따옴표는 걷어낸다."""
     out = {}
     try:
-        for line in (ROOT / "studio" / ".env").read_text(encoding="utf-8-sig").splitlines():
-            k, sep, v = line.partition("=")
-            if sep and not k.strip().startswith("#"):
-                out[k.strip()] = v.strip().strip("\"'")
+        text = Path(path).read_text(encoding="utf-8-sig")
     except OSError:
-        pass
+        return out
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[7:].lstrip()
+        k, sep, v = line.partition("=")
+        if sep and k.strip():
+            out[k.strip()] = v.strip().strip("\"'")
+    return out
+
+
+ENV_FILES = (".env", "studio/.env")          # 루트 → studio 순서로 병합(뒤가 덮어쓴다)
+
+
+def env_file() -> dict:
+    """루트 `.env` 와 `studio/.env` 를 모두 읽어 하나로 합친다(#283). 한쪽에만 있는 키도 인식한다."""
+    out = {}
+    for rel in ENV_FILES:
+        out.update(_parse_env_file(ROOT / rel))
     return out
 
 

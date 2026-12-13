@@ -63,6 +63,7 @@ studio\.venv\Scripts\python.exe -m blog_auto.run --slot blogger_0800 --preflight
 |---|---|---|---|
 | M-001 | 수치·가격이 원본과 일치(합계·차액은 원본으로 재계산, ±1원) | `number_grounding` | block |
 | M-002 | 제휴 링크는 인벤토리 원본 그대로(subId만 허용) | `link_original` | block |
+| (subId) | 슬롯별 쿠팡 `subId`: naver_1930=`nb1930`·naver_1030=`nb1030`·naver_1500=`nb1500`·magazine_sat=`nbmg`·blogger_0800=`nbbl`. 없으면 코드가 붙인다(#283, `inventory.stamp_subids_in_draft`) | — | — |
 | M-003 | 제목과 첫 문단이 같은 주제 | `title_topic_match` | block(다른 제품으로 시작) / warn(핵심어만 없음) |
 | M-004 | CTA 는 한 개(정보글·매거진 0, 블로거는 유튜브 앵커까지) | `cta_count` | block |
 | M-005 | AI 말투·번역투·금지어 없음 | `banned_phrases` | block |

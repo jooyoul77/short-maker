@@ -86,6 +86,22 @@ def is_login_screen(url: str, text: str) -> bool:
     return any(h in url for h in LOGIN_HINTS[:1]) or any(h in text[:3000] for h in LOGIN_HINTS[1:])
 
 
+def _cm_ready(page, timeout_ms: int = 4000, step_ms: int = 500) -> bool:
+    """HTML 보기(CodeMirror) 편집칸이 실제로 값을 받을 수 있는 상태인지.
+    `:visible` 은 폭·높이 0 이거나 스크롤 밖이면 거짓이 될 수 있어 인스턴스 유무로 본다."""
+    waited = 0
+    while True:
+        try:
+            if page.evaluate("() => {const c=document.querySelector('.CodeMirror'); return !!(c && c.CodeMirror);}"):
+                return True
+        except Exception:
+            pass
+        if waited >= timeout_ms:
+            return False
+        page.wait_for_timeout(step_ms)
+        waited += step_ms
+
+
 def _drive(page, title: str, html_body: str, publish: bool, label: str = LABEL) -> dict:
     """Playwright 조작. -> {"state": needs_login|ok|preflight_ok|failed, "url": str, "error": str}"""
     page.goto(config.BLOGGER_EDIT, wait_until="domcontentloaded", timeout=60000)
@@ -103,16 +119,17 @@ def _drive(page, title: str, html_body: str, publish: bool, label: str = LABEL) 
         return {"state": "failed", "url": page.url, "error": "제목 입력칸 없음"}
     t.fill(title)
     page.wait_for_timeout(3000)                  # 편집기 툴바가 다 뜰 때까지
-    switched = page.locator('.CodeMirror:visible').count() > 0      # 블로거는 마지막 보기 모드를 기억한다
-    for _ in range(0 if switched else 3):                           # 메뉴 열기만 재시도(게시 클릭 아님)
+    switched = _cm_ready(page)                    # 이미 HTML 보기면 클릭하지 않는다
+    for _ in range(0 if switched else 3):         # 메뉴 열기만 재시도(게시 클릭 아님)
         try:
             page.locator('[aria-label="보기 전환"]:visible').first.click(timeout=5000)
             page.locator('[role=option]:has-text("HTML 보기"):visible').first.click(timeout=4000)
-            switched = True
-            break
         except Exception:
             page.keyboard.press("Escape")
             page.wait_for_timeout(1500)
+        switched = _cm_ready(page)                # 클릭 뒤 다시 본다
+        if switched:
+            break
     if not switched:
         try:
             page.screenshot(path=str(config.OUT / "blogger_fail.png"))

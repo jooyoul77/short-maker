@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import re
 
-from . import checks, config, feedback, local_review
+from . import checks, config, feedback, inventory, local_review
 
 GEN_CONFIG = {"temperature": 0.4, "maxOutputTokens": 4096}
 LAST_GEN_ERROR = ""  # 마지막 생성 실패 사유(리포트 error 필드용, #321). 제미나이 모듈이 키를 이미 가려서 준다.
@@ -89,7 +89,9 @@ def make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=local
                 "error": LAST_GEN_ERROR}
     rules_text = feedback.prompt_text(fb, slot)
     revisions = 0
+    subids = 0
     for rnd in (1, 2):
+        subids += inventory.stamp_subids_in_draft(draft, slot)   # 글자수 검사가 붙인 뒤 길이를 본다(#283)
         ck = checks.run_checks(draft, slot, fb, facts, asg=asg)
         rv = review(draft, rules_text, slot)
         if rv is None and "local_review_unavailable" not in warnings:
@@ -100,11 +102,11 @@ def make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=local
                 warnings.append(w)
         needs = bool(ck["block"] or lblock)
         if not needs:
-            return {"draft": draft, "status": "ok", "checks": ck, "review": rv, "warnings": warnings, "revisions": revisions}
+            return {"draft": draft, "status": "ok", "checks": ck, "review": rv, "warnings": warnings, "revisions": revisions, "subid_added": subids}
         if rnd == 2:
             only_num = ck["block"] and all(v["check"] == "number_grounding" for v in ck["block"]) and not lblock
             return {"draft": draft, "status": "fact_check_failed" if only_num else "review_failed", "checks": ck,
-                    "review": rv, "warnings": warnings, "revisions": revisions}
+                    "review": rv, "warnings": warnings, "revisions": revisions, "subid_added": subids}
         lines = [f"- {v['rule_id']} {v['msg']}" for v in ck["block"]] + \
                 [f"- {v.get('rule_id')} '{v.get('quote','')}' → {v.get('fix','')}" for v in lblock]
         rp = ((config.PROMPT_DIR / "revise.md").read_text(encoding="utf-8") + "\n[위반]\n" + "\n".join(lines)
