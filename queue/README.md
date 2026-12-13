@@ -17,6 +17,9 @@
 | dead_letter | `dead_letter/` + `<이름>.error.json` | 3회 실패 격리 |
 | archived | `orders/` | 컷오버 이전 파일, 실행 안 함 |
 
+`queue/archived/` = 실행·집계 대상이 아닌 옛 페이로드 보관소(컷오버 이전 archived·고아 processing 파일). **여기로 옮겨도 `state.json` 은 고치지 않는다**(archived 항목은 payload 가 없어도 보정 대상이 아니다).
+※ `queue/dead_letter/archived/` 와 같은 취지이며, `payloads()` 가 `orders`/`processing`/`done`/`dead_letter` 만 읽으므로 이 폴더는 워커가 보지 않는다. `orders/` 로 되돌리면 새 pending 으로 재실행되니 금지.
+
 폴더와 `state.json` 이 어긋나면 폴더가 맞다. `dead_letter/`·`done/` 파일을 `orders/` 로 옮기면 수동 재시도다.
 
 `dead_letter/archived/` 는 해결돼서 정리한 옛 항목을 모아 두는 곳이다(집계·재실행 대상 아님, 하위 폴더라 워커·관제탑이 읽지 않는다).

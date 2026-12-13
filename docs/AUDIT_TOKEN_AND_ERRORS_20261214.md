@@ -147,3 +147,16 @@
 | `고정댓글` 로그 16건의 실패 여부 | TTS 대사와 구분 안 함 |
 
 이번 진단에서 코드·설정·스케줄·계정을 바꾸지 않았다.
+
+## 7. #290 후속 처리 (2026-12-14 08:15 KST)
+- A 큐 정리: 고아 processing 260 + orders 185·188·190 을 `queue/archived/` 로 `git mv`. `state.json` 무변경(done 111·archived 10·dead_letter 3, processing 1 = 이 지시서).
+- B 워치독: `finished_names`·`base_name`·`git_queue_summary` 추가, 큐 대기 0 이면 stall 안 냄, auto-restart 는 heartbeat 10분 이내면 보류. 실행 결과 `ok`(끝난 작업 파일 4개 무시: 258·299·320·321). `tests/test_worker_watchdog_290.py`·`--selftest` 통과.
+- C `check/` 는 `.gitignore` 로 제외하고 `git ls-files check` 는 README 1개.
+- D 고정댓글: 7일 내 4건 중 2건(`stats_longform_03_auto_ev`·`stats_longform_02_crash_1206`) `--pin-only` 시도 → 둘 다 "댓글 목록을 읽지 못함" 으로 실패, 규칙대로 중단(나머지 2건 미시도). 14일 범위는 6건. `scripts/pin_retry.py`·워커 `pin_retry_queue.jsonl` 기록 추가.
+- E 블로거: 설정(`enabled`·`active_from 12-15T08:00`)·피드(25건)·HTML 가드 테스트 OK, `--preflight` 성공(`preflight OK`, 초안 URL `https://www.blogger.com/blog/post/edit/6289148162936921205/5457126489356621255`).
+- F 클로드 usage: `--output-format json` 지원 시 `claude_usage.json(l)` 기록, `status.json` 에 `claude` 블록. 워커 재시작 후부터 적용.
+
+남은 것/주열님 확인 필요:
+1. 고정댓글 6건 수동 확인(영상 화면에서 댓글 목록 로드 실패 — 셀렉터 변경 또는 로그인 상태 의심).
+2. 블로거 점검용 초안 1개가 편집기에 남아 있음(삭제는 주열님 판단).
+3. 워커 재시작 시 F(usage) 적용, ShortsWorkerWatchdog `--auto-restart` 여부는 미확인.

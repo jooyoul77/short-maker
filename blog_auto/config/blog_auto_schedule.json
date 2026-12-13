@@ -65,13 +65,38 @@
     }
   },
   "review_model": "",
-  "index_check": {"enabled": true, "limit": 5, "gap_sec": 15, "min_interval_min": 300, "run_at": "22:00"},
+  "index_check": {
+    "enabled": true,
+    "limit": 5,
+    "gap_sec": 15,
+    "min_interval_min": 300,
+    "run_at": "22:00"
+  },
   "mode_policy": {
-    "safe": {"slots": ["naver_1030"], "jitter_min": 25},
-    "normal": {"slots": ["naver_1030", "naver_1930"], "jitter_min": 0},
-    "hold": ["naver_1500"],
-    "exempt_slots": ["magazine_sat", "blogger_0800"],
-    "window": 5, "enter_safe_missing": 2, "exit_safe_indexed_streak": 3,
-    "min_samples": 3, "stale_hours": 48
+    "safe": {
+      "slots": [
+        "naver_1030"
+      ],
+      "jitter_min": 25
+    },
+    "normal": {
+      "slots": [
+        "naver_1030",
+        "naver_1930"
+      ],
+      "jitter_min": 0
+    },
+    "hold": [
+      "naver_1500"
+    ],
+    "exempt_slots": [
+      "magazine_sat",
+      "blogger_0800"
+    ],
+    "window": 5,
+    "enter_safe_missing": 2,
+    "exit_safe_indexed_streak": 3,
+    "min_samples": 3,
+    "stale_hours": 48
   }
 }

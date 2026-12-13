@@ -62,3 +62,7 @@ blog_auto/real_photos/*.jpg
 blog_auto/real_photos/*.jpeg
 blog_auto/real_photos/*.png
 blog_auto/real_photos/*.webp
+
+# #290: check/ 는 손으로 만든 점검 산출물(스크린샷·일회용 스크립트) → 커밋하지 않는다
+check/
+!check/README.md

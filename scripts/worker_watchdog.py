@@ -20,6 +20,59 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKER_DIR = ROOT / "output" / "worker"
 DEFAULT_QUEUE = Path(r"G:\내 드라이브\shorts-queue")
 TASK_RE = re.compile(r"^claude_task_\d+.*\.txt$")
+CONFLICT_RE = re.compile(r"\s*(?:\(\d+\)|\[\d+\]|-\s*(?:복사본|copy))\s*$", re.I)
+_AUTO = object()  # evaluate 인자 "자동 계산" 표시(None 은 "정보 없음")
+LAST_IGNORED: list = []  # 직전 evaluate 가 무시한 끝난 작업 파일(상태 파일에 남김)
+
+
+def read_json(p, default=None):
+    try:
+        return json.loads(Path(p).read_text(encoding="utf-8-sig"))
+    except Exception:
+        return default
+
+
+def base_name(name: str) -> str:
+    """드라이브 동기화가 만든 '… (1).txt' / '…(2).txt' / '… - 복사본.txt' 를 원래 이름으로."""
+    stem, dot, ext = name.rpartition(".")
+    if not dot:
+        stem, ext = name, ""
+    return CONFLICT_RE.sub("", stem).rstrip() + (f".{ext}" if ext else "")
+
+
+def finished_names(queue: Path, repo: Path = ROOT) -> set:
+    """이미 끝난 작업 이름(정규화). 드라이브 done/*_result.log, queue/done/*, state.json done·archived·dead_letter + archive."""
+    out: set = set()
+    for f in (Path(queue) / "done").glob("*"):
+        m = re.match(r"^\d{8}-\d{6}_(.+?)(?:__[0-9a-f]{8})?(?:_result)?(?:\.result)?\.(?:log|json)$", f.name)
+        if m:
+            g = m.group(1)
+            out.add(base_name(g if g.lower().endswith(('.txt', '.json', '.py')) else g + '.txt'))
+    q = Path(repo) / "queue"
+    for f in (q / "done").glob("*"):
+        out.add(base_name(re.sub(r"\.result\.json$", "", f.name)))
+    st = read_json(q / "state.json", {}) or {}
+    for it in (st.get("items") or {}).values():
+        if it.get("state") in ("done", "archived", "dead_letter") and it.get("name"):
+            out.add(base_name(it["name"]))
+    out.update(base_name(n) for n in (st.get("archive") or []))
+    return out
+
+
+def git_queue_summary(repo: Path = ROOT):
+    """git 큐(state.json)의 pending/processing/failed. 없으면 None(옛 동작)."""
+    st = read_json(Path(repo) / "queue" / "state.json", {}) or {}
+    items = st.get("items") or {}
+    if not items:
+        return None
+    return {s: sum(1 for i in items.values() if i.get("state") == s) for s in ("pending", "processing", "failed")}
+
+
+def parse_time(s):
+    try:
+        return datetime.strptime(s or "", "%Y-%m-%d %H:%M:%S")
+    except Exception:
+        return None
 
 
 def pid_alive(pid):
@@ -40,13 +93,21 @@ def read_pid(worker_dir):
         return None
 
 
-def evaluate(queue, worker_dir, now, pending_min=10, max_run_h=6, alive=pid_alive):
+def evaluate(queue, worker_dir, now, pending_min=10, max_run_h=6, alive=pid_alive, done=_AUTO, qstate=_AUTO):
     queue = Path(queue)
+    LAST_IGNORED.clear()
     if not queue.exists():
         return "drive", f"큐 폴더에 접근할 수 없습니다 ({queue}) — 구글 드라이브가 연결돼 있는지 확인하세요."
+    if done is _AUTO:
+        done = finished_names(queue)
+    if qstate is _AUTO:
+        qstate = git_queue_summary()
     pend = []
     for f in queue.iterdir():
         if f.is_file() and TASK_RE.match(f.name):
+            if base_name(f.name) in done:
+                LAST_IGNORED.append(f.name)
+                continue
             age = (now - datetime.fromtimestamp(f.stat().st_mtime)).total_seconds() / 60
             if age >= pending_min:
                 pend.append((f.name, int(age)))
@@ -62,13 +123,18 @@ def evaluate(queue, worker_dir, now, pending_min=10, max_run_h=6, alive=pid_aliv
         upd = None
     pid = read_pid(worker_dir)
     dead = not alive(pid)
-    if pend and (status != "running" or dead):
+    qzero = qstate is not None and sum(qstate.get(k, 0) for k in ("pending", "processing", "failed")) == 0
+    if pend and not qzero and (status != "running" or dead):
         names = ", ".join(f"{n}({a}분)" for n, a in pend[:5])
         why = "워커 프로세스가 죽어 있음" if dead else f"진행 상태가 '{status}'(놀고 있음)"
         return "stall", f"대기 작업이 안 집혀 갑니다: {names} — {why}. 24_restart_worker.bat 실행 필요."
     if status == "running" and upd and now - upd >= timedelta(hours=max_run_h):
         h = (now - upd).total_seconds() / 3600
         return "long", f"작업 '{prog.get('task')}' 이(가) {h:.1f}시간째 실행 중입니다. 멈춘 건지 확인하세요."
+    if qzero and pend:
+        return "ok", f"정상(큐 대기 0) — 끝난 작업 파일 {len(pend) + len(LAST_IGNORED)}개 무시: " + ", ".join([n for n, _ in pend][:3] + LAST_IGNORED[:3])[:200]
+    if LAST_IGNORED:
+        return "ok", f"정상 — 끝난 작업 파일 {len(LAST_IGNORED)}개 무시: " + ", ".join(LAST_IGNORED[:3])
     return "ok", "정상"
 
 
@@ -99,7 +165,8 @@ def run(args):
     WORKER_DIR.mkdir(parents=True, exist_ok=True)
     with open(WORKER_DIR / "watchdog.log", "a", encoding="utf-8") as fh:
         fh.write(line + "\n")
-    status = {"checked_at": f"{now:%Y-%m-%d %H:%M:%S}", "level": level, "message": msg, "stall_streak": streak}
+    status = {"checked_at": f"{now:%Y-%m-%d %H:%M:%S}", "level": level, "message": msg, "stall_streak": streak,
+              "ignored_files": list(LAST_IGNORED)}
     try:
         (queue / "rendered" / "worker_watchdog_latest.json").write_text(
             json.dumps(status, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -112,9 +179,15 @@ def run(args):
             notify("워커 감시: " + {"stall": "멈춤 의심", "long": "장시간 실행", "drive": "드라이브 없음"}[level], msg)
             last_alert[level] = f"{now:%Y-%m-%d %H:%M:%S}"
         if level == "stall" and args.auto_restart and streak >= 2:
-            subprocess.Popen(["cmd.exe", "/c", str(ROOT / "24_restart_worker.bat")])
+            hb = read_json(Path(WORKER_DIR) / "heartbeat.json", {}) or {}
+            beat = parse_time(hb.get("last_beat"))
+            fresh = beat and (now - beat).total_seconds() < 600 and pid_alive(hb.get("pid"))
             with open(WORKER_DIR / "watchdog.log", "a", encoding="utf-8") as fh:
-                fh.write(f"[{now:%Y-%m-%d %H:%M:%S}] auto-restart: 24_restart_worker.bat 실행\n")
+                if fresh:
+                    fh.write(f"[{now:%Y-%m-%d %H:%M:%S}] auto-restart 보류: heartbeat 가 10분 이내(워커 살아 있음)\n")
+                else:
+                    subprocess.Popen(["cmd.exe", "/c", str(ROOT / "24_restart_worker.bat")])
+                    fh.write(f"[{now:%Y-%m-%d %H:%M:%S}] auto-restart: 24_restart_worker.bat 실행\n")
             streak = 0
     state_f.write_text(json.dumps({"streak": streak, "last_alert": last_alert}, ensure_ascii=False), encoding="utf-8")
     print(line)
@@ -149,7 +222,7 @@ def selftest():
         nonlocal ok
         alive = kw.pop("alive", lambda p: True)
         q, w = mk(**kw)
-        got, msg = evaluate(q, w, now, alive=alive)
+        got, msg = evaluate(q, w, now, alive=alive, done=set(), qstate=None)
         flag = "OK " if got == expect else "FAIL"
         ok &= got == expect
         print(f"{flag} {name}: {got} (기대 {expect}) {msg[:60]}")

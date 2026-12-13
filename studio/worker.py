@@ -704,6 +704,28 @@ def run_focus_short(q: Path, order: dict, fh, pg) -> dict:
     return {k: (str(src), dst) for k, (src, dst) in files.items() if src.exists()}
 
 
+def _queue_pin_retry(name: str, report: dict) -> None:
+    """고정댓글 실패 건을 output/worker/pin_retry_queue.jsonl 에 1줄 남긴다(같은 name+url 은 건너뜀). 예외는 삼킨다."""
+    try:
+        url = str(report.get("url") or "")
+        reason = str((report.get("pin_fail") or {}).get("reason") or "")[:200]
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        f = LOG_DIR / "pin_retry_queue.jsonl"
+        if f.exists():
+            for ln in f.read_text(encoding="utf-8").splitlines():
+                try:
+                    d = json.loads(ln)
+                except ValueError:
+                    continue
+                if d.get("name") == name and d.get("url") == url:
+                    return
+        with open(f, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"at": now(), "name": name, "status": str(report.get("status") or ""),
+                                 "url": url, "reason": reason}, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+
 def auto_upload_after_render(q: Path, order: dict, res: dict, fh) -> dict:
     """#264 §4: 주문서 auto_upload:true + 리틀리 번호 + 메타·최종본 존재일 때만 업로더를 서브프로세스로 1회 호출.
     예외를 밖으로 던지지 않는다(렌더 성공은 그대로)."""
@@ -728,9 +750,24 @@ def auto_upload_after_render(q: Path, order: dict, res: dict, fh) -> dict:
         except Exception as e:   # timeout 포함
             rc, tail = None, f"{type(e).__name__}: {e}"[:300]
         status = {0: "uploaded", 2: "needs_login", 3: "already_uploaded"}.get(rc, "upload_failed")
-        out = {"at": now(), "status": status, "rc": rc, "seconds": round(time.time() - t0), "log_tail": tail}
+        report_status, report = "", {}
+        try:   # #290: 업로더가 남긴 리포트가 rc 보다 정확하다(공개됐는데 고정댓글만 실패한 경우를 upload_failed 로 묻지 않는다)
+            for base in (ROOT / "rendered", q / "rendered"):
+                rf = base / f"{name}_upload_report.json"
+                if rf.is_file():
+                    report = json.loads(rf.read_text(encoding="utf-8"))
+                    report_status = str(report.get("status") or "")
+                    break
+        except Exception:
+            pass
+        if report_status.startswith("published_pin_"):
+            status = "published_pin_failed"
+        out = {"at": now(), "status": status, "rc": rc, "seconds": round(time.time() - t0), "log_tail": tail,
+               "report_status": report_status}
+        if status == "published_pin_failed":
+            _queue_pin_retry(name, report)
         (q / "rendered" / f"{name}_auto_upload.json").write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
-        log(f"[auto_upload] {name}: {status} (rc={rc})", fh)
+        log(("[고정댓글 실패] " if status == "published_pin_failed" else "") + f"[auto_upload] {name}: {status} (rc={rc})", fh)
     except Exception as e:
         out = {"status": "upload_failed", "rc": None, "log_tail": str(e)[:300]}
         try:
@@ -1177,7 +1214,7 @@ CLAUDE_LIGHT_MAX_TURNS_DEFAULT = 15
 CLAUDE_ALLOWED_ARGS = ["--allowedTools", "Bash,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch",
                        "--permission-mode", "acceptEdits"]
 CLAUDE_PROBE_TIMEOUT = 60
-_CLAUDE_PROBE: dict = {"max_turns": None, "light_model": None}   # 워커 프로세스당 1회만 확인
+_CLAUDE_PROBE: dict = {"max_turns": None, "light_model": None, "output_format": None}   # 워커 프로세스당 1회만 확인
 
 
 def _git(*args: str, fh=None) -> int:
@@ -1263,6 +1300,99 @@ def _supports_max_turns(exe: str) -> bool:
     return _CLAUDE_PROBE["max_turns"]
 
 
+def parse_claude_output(s: str) -> tuple[str, dict]:
+    """-p --output-format json 출력 → (사람이 읽을 결과 텍스트, 메타). 못 읽으면 (원문, {})."""
+    try:
+        d = json.loads(s)
+    except Exception:
+        return s or "", {}
+    if not isinstance(d, dict):
+        return s or "", {}
+    text = d.get("result")
+    if not isinstance(text, str):
+        text = d.get("error") if isinstance(d.get("error"), str) else ""
+    keys = ("usage", "total_cost_usd", "num_turns", "session_id", "is_error", "subtype", "duration_ms")
+    return text, {k: d[k] for k in keys if k in d}
+
+
+def _supports_output_format(exe: str) -> bool:
+    if _CLAUDE_PROBE.get("output_format") is None:
+        turns = ["--max-turns", "1"] if _supports_max_turns(exe) else []
+        ok, out = _claude_probe(exe, ["-p", "ok", "--output-format", "json", *turns])
+        ok = ok and parse_claude_output(out)[1].get("usage") is not None
+        _CLAUDE_PROBE["output_format"] = ok
+        log("[claude] --output-format json 지원 확인" if ok else f"[claude] --output-format 미지원 - text 로 실행 ({out[-160:]})")
+    return _CLAUDE_PROBE["output_format"]
+
+
+def _arg_after(args: list, flag: str):
+    try:
+        return args[args.index(flag) + 1]
+    except (ValueError, IndexError):
+        return ""
+
+
+def _model_of(args: list) -> str:
+    return str(_arg_after(args, "--model"))
+
+
+def _max_turns_of(args: list) -> int:
+    try:
+        return int(_arg_after(args, "--max-turns"))
+    except (TypeError, ValueError):
+        return 0
+
+
+def usage_line(meta: dict, model: str, max_turns: int) -> str:
+    u = meta.get("usage") or {}
+    cost = meta.get("total_cost_usd")
+    return (f"usage: turns={meta.get('num_turns', '?')}/{max_turns or '?'} out={u.get('output_tokens', 0):,} "
+            f"cache_read={u.get('cache_read_input_tokens', 0):,} cache_new={u.get('cache_creation_input_tokens', 0):,} "
+            f"in={u.get('input_tokens', 0):,} cost=" + (f"${cost:.2f}" if isinstance(cost, (int, float)) else "?") + f" model={model}")
+
+
+def record_claude_usage(task: str, rc, seconds: float, model: str, max_turns: int, meta: dict) -> None:
+    """클로드 호출 1건의 usage 를 claude_usage.jsonl 에 쌓고 claude_usage.json(last·today)을 갱신한다. 예외는 삼킨다."""
+    try:
+        u = meta.get("usage") if isinstance(meta.get("usage"), dict) else {}
+        nt = meta.get("num_turns")
+        cap = bool(isinstance(nt, int) and max_turns > 0 and nt >= max_turns)
+        rec = {"at": now(), "task": task, "rc": rc, "seconds": round(seconds), "model": model, "max_turns": max_turns,
+               "num_turns": nt, "turn_cap_hit": cap, "usage": u, "total_cost_usd": meta.get("total_cost_usd"),
+               "session_id": meta.get("session_id"), "json": bool(meta)}
+        if cap:
+            log(f"[claude] 턴 상한 도달({nt}/{max_turns}) — 지시서가 큽니다")
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        jl = LOG_DIR / "claude_usage.jsonl"
+        with open(jl, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        lines = jl.read_text(encoding="utf-8").splitlines()
+        if len(lines) > 2000:
+            lines = lines[-1500:]
+            jl.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        today = rec["at"][:10]
+        agg = {"date": today, "tasks": 0, "output_tokens": 0, "cache_read_tokens": 0, "cost_usd": 0.0}
+        for ln in lines:
+            try:
+                d = json.loads(ln)
+            except ValueError:
+                continue
+            if str(d.get("at", ""))[:10] != today:
+                continue
+            du = d.get("usage") or {}
+            agg["tasks"] += 1
+            agg["output_tokens"] += int(du.get("output_tokens") or 0)
+            agg["cache_read_tokens"] += int(du.get("cache_read_input_tokens") or 0)
+            agg["cost_usd"] += float(d.get("total_cost_usd") or 0)
+        agg["cost_usd"] = round(agg["cost_usd"], 4)
+        out = {"schema": "claude_usage_v1", "updated_at": rec["at"], "last": rec, "today": agg}
+        tmp = LOG_DIR / "claude_usage.json.tmp"
+        tmp.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(tmp, LOG_DIR / "claude_usage.json")
+    except Exception:
+        pass
+
+
 def _light_model_ok(exe: str, model: str) -> bool:
     cached = _CLAUDE_PROBE["light_model"]
     if cached is None or cached[0] != model:
@@ -1298,7 +1428,8 @@ def claude_cmd(prompt: str | None = None, light: bool = False) -> list[str]:
             else:
                 log(f"[claude] light 모델 '{cand}' 사용 불가 - '{CLAUDE_DEFAULT_MODEL}' 로 폴백 "
                     f"(CLAUDE_BRIDGE_LIGHT_MODEL 로 변경)")
-        args += _max_turns_args(exe, light) + CLAUDE_ALLOWED_ARGS
+        args += (_max_turns_args(exe, light) + (["--output-format", "json"] if _supports_output_format(exe) else [])
+                 + CLAUDE_ALLOWED_ARGS)
     return args if prompt is None else args + [prompt]
 
 
@@ -1407,13 +1538,19 @@ def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None 
             raise RuntimeError("git 스냅샷 실패 - 안전을 위해 실행하지 않습니다.")
         log("(2) claude -p 실행", fh)
         pg.update(10, "클로드 작업 중 (끝나면 100%)")
-        r = subprocess.run(claude_cmd(light=light), input=text, cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
+        cmd = claude_cmd(light=light)
+        r = subprocess.run(cmd, input=text, cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=CLAUDE_TIMEOUT, env=claude_env(), creationflags=NOWIN)
         result["rc"] = r.returncode
+        out_text, meta = parse_claude_output(r.stdout)
+        model, mt = _model_of(cmd), _max_turns_of(cmd)
+        uline = usage_line(meta, model, mt) if meta else "usage: (json 출력 아님 - 기록 없음)"
         res_log.write_text(f"[{now()}] task {name} (코드 {r.returncode}, {time.time() - t0:.0f}s)\n\n"
-                           f"---- stdout ----\n{r.stdout}\n---- stderr ----\n{r.stderr}\n", encoding="utf-8")
+                           f"---- usage ----\n{uline}\n"
+                           f"---- stdout ----\n{out_text}\n---- stderr ----\n{r.stderr}\n", encoding="utf-8")
+        record_claude_usage(name, r.returncode, time.time() - t0, model, mt, meta)
         if r.returncode != 0:
-            raise RuntimeError(f"claude 종료 코드 {r.returncode}\n{(r.stderr or r.stdout)[-1500:]}")
+            raise RuntimeError(f"claude 종료 코드 {r.returncode}\n{(r.stderr or out_text)[-1500:]}")
         log(f"=== 클로드 task 완료: {name} ({time.time() - t0:.0f}s) -> done\\{res_log.name} ===", fh)
         pg.done(f"완료 ({time.time() - t0:.0f}초)")
         return True

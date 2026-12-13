@@ -44,3 +44,13 @@ def test_blogger_success_and_preflight():
     ok = lambda t, h, p: {"state": "ok" if p else "preflight_ok", "url": "u"}
     assert pb.publish("t", "h", do_publish=True, driver=ok, feed=lambda t: True)["state"] == "published"
     assert pb.publish("t", "h", do_publish=False, driver=ok)["state"] == "preflight_ok"
+
+
+def test_html_guard_290():
+    d = {"title": "t", "body_markdown": "# 소제목\n\n본문", "table_rows": [["<script>", "v"]]}
+    imgs = [(f"https://x/{i}.png", "a") for i in range(5)]
+    h = pb.build_html(d, imgs)
+    assert "<table" in h and "&lt;script&gt;" in h and "<script>" not in h
+    assert h.count(config.YOUTUBE_URL) == 1 and h.count(config.ECON_DISCLAIMER) == 1
+    assert "<h3>소제목</h3>" in h
+    assert h.count("<img") == 3
