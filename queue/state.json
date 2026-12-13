@@ -3204,22 +3204,27 @@
     "qk_fc0f21250a2fcc94": {
       "name": "claude_task_285_number_gate_and_trailer_script.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:24704:2026-12-13T22:49:34",
-        "pid": 24704,
-        "acquired_at": "2026-12-14 01:37:22",
-        "expires_at": "2026-12-14 01:47:56",
-        "renewed_at": "2026-12-14 01:37:56"
-      },
+      "lease": null,
       "created_at": "2026-12-14 01:37:19",
-      "updated_at": "2026-12-14 01:37:22",
+      "updated_at": "2026-12-14 01:51:48",
       "pending_since": "2026-12-14 01:37:19",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 863,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261214-013724_claude_task_285_number_gate_and_trailer_script_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-14 01:51:48"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -3242,7 +3247,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-14 01:32:40"
+    "last_success_at": "2026-12-14 01:51:48"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
