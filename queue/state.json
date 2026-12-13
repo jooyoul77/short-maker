@@ -3307,6 +3307,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_883952005af8e1f4": {
+      "name": "claude_task_290_audit_cleanup_and_fixes.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-14 07:59:38",
+      "updated_at": "2026-12-14 07:59:38",
+      "pending_since": "2026-12-14 07:59:38",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
