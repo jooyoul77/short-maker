@@ -2325,12 +2325,18 @@
     "qk_8b950f10add708a8": {
       "name": "claude_task_261_ref_motion_4rCM3Y5YeXI.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:12528:2026-12-11T12:04:36",
+        "pid": 12528,
+        "acquired_at": "2026-12-13 10:26:35",
+        "expires_at": "2026-12-13 10:36:35",
+        "renewed_at": "2026-12-13 10:26:35"
+      },
       "created_at": "2026-12-13 09:49:28",
-      "updated_at": "2026-12-13 09:49:28",
+      "updated_at": "2026-12-13 10:26:35",
       "pending_since": "2026-12-13 09:49:28",
       "next_retry_at": null,
       "last_error": null,
