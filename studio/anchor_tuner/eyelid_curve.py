@@ -1,5 +1,6 @@
 """곡선 리매핑 눈꺼풀(PCHIP + 열별 세로 리매핑).
 #256: 위꺼풀 전용 — 아래꺼풀·홍채 무변경 (blink_upper/frame_for_upper, 파일 끝 추가분)
+#257: 눈썹 아래 상한 + 눈꼬리 감쇠(새 함수만, #256 경로 불변)
 #250/#251 work/ 구현 이식, 2026-12-12 (work/anchor_blink_250/blink.py + loop251.py fixA/fixB).
 파라미터는 #251 그대로: LOW_K=0.5, 1px 페더, x0.90 음영, 코너 높이→0, IRIS_SHIFT_PX=0(홍채·동공 이동 없음),
 a>0.55 에서 하이라이트 감쇠(fixA), 코너 8px 가로 평활(fixB). 평평한 띠·눈동자 이동 없음."""
@@ -8,7 +9,7 @@ from __future__ import annotations
 import cv2
 import numpy as np
 from scipy.interpolate import PchipInterpolator
-from scipy.ndimage import gaussian_filter1d, minimum_filter1d
+from scipy.ndimage import gaussian_filter1d, maximum_filter1d, minimum_filter1d
 
 IRIS_SHIFT_PX = 0
 LOW_K = 0.5
@@ -373,3 +374,106 @@ def frame_for_upper(img, P, a):
     if a <= 0:
         return img
     return fix_b_upper(fix_a_upper(blink_upper(img, P, a), P, a), P, a)
+
+
+# ---- #257: 눈썹 아래 상한 + 눈꼬리 감쇠. 위 #256 함수는 그대로, 아래는 새 함수만 ----
+_G256 = upper_geom
+BROW_LOW = {"R": [46, 53, 52, 65, 55], "L": [276, 283, 282, 295, 285]}    # 눈썹 아래쪽 5점(mediapipe 478)
+BROW_UP = {"R": [70, 63, 105, 66, 107], "L": [300, 293, 334, 296, 336]}   # 눈썹 위쪽 5점(게이트 측정용)
+
+
+def brow_floor(P, k, xs, margin=2.0):
+    """열별 눈썹 아래끝+margin (PCHIP, 눈 x 가 눈썹 구간 밖이면 끝값 유지, 열 좌우 2px 최대값=더 내려온 털 포함)."""
+    p = np.asarray(P)[BROW_LOW[k]]; o = np.argsort(p[:, 0]); x = p[o, 0]; y = p[o, 1]
+    x, u = np.unique(x, return_index=True); y = y[u]
+    yy = PchipInterpolator(x, y, extrapolate=False)(np.clip(np.asarray(xs, float), x[0], x[-1]))
+    return maximum_filter1d(yy, 5, mode="nearest") + margin
+
+
+def upper_geom257(P, k, a, sigx=SIGX, span=26, brow_margin=2.0, taper_out=14.0, taper_in=6.0, tap_floor=0.35):
+    """upper_geom + 눈꼬리 감쇠 tap + 눈썹 상한 Y0. 바깥 눈꼬리는 눈별로 R=xa쪽, L=xb쪽(눈 안쪽 코너는 taper_in)."""
+    G = dict(_G256(P, k, a, sigx)); xs = G["xs"]; xa, xb = G["xa"], G["xb"]
+    do = (xs - xa) if k == "R" else (xb - xs); di = (xb - xs) if k == "R" else (xs - xa)
+    tap = np.array([(tap_floor + (1 - tap_floor) * _ss(u / taper_out)) * (0.70 + 0.30 * _ss(v / taper_in)) for u, v in zip(do, di)])
+    d = np.minimum(gaussian_filter1d(G["d"] * tap, 1.5, mode="constant"), G["H0"])
+    bf = brow_floor(P, k, xs, brow_margin)
+    Y0 = np.minimum(np.maximum(G["YU"] - (span + d), bf), G["YU"] - 3.0)
+    G.update(d256=G["d"], d=d, tap=tap, browFloor=bf, Y0=Y0)
+    return G
+
+
+def blink_upper257(img, P, a, *, span=26, band=12, shade=SHADE, sigx=SIGX, brow_margin=2.0, taper_out=14.0, taper_in=6.0):
+    """blink_upper + ①소스 상단 Y0=max(yu-(span+d), 눈썹아래끝+2) ②d 에 눈꼬리 감쇠 tap ③음영은 새 경계 위쪽만, 눈 열(H0>0) 밖은 0."""
+    if a <= 0:
+        return img.copy()
+    out = img.astype(np.float32).copy(); src = out.copy()
+    for k in E:
+        G = upper_geom257(P, k, a, sigx, span, brow_margin, taper_out, taper_in)
+        xs, YU, YL, H0, d, Y0a, x0, x1 = G["xs"], G["YU"], G["YL"], G["H0"], G["d"], G["Y0"], G["x0"], G["x1"]
+        yy0 = int(np.floor(Y0a.min())) - 2; yy1 = int(np.ceil(YL.max())) + 4
+        ys = np.arange(yy0, yy1 + 1, dtype=np.float32)
+        mu = np.zeros((len(ys), len(xs)), np.float32); au = mu.copy(); mx = np.tile(xs.astype(np.float32), (len(ys), 1))
+        for j in range(len(xs)):
+            yu = float(YU[j]); dj = float(d[j]); Y0 = float(Y0a[j])
+            g = np.linspace(Y0, yu, 200); t = (g - Y0) / (yu - Y0); s_ = t * t * (3 - 2 * t)
+            mu[:, j] = np.interp(ys, g + dj * s_, g); mu[ys < Y0, j] = ys[ys < Y0]
+            au[:, j] = np.clip((yu + dj) - ys + 0.5, 0, 1); au[ys < Y0, j] = 0   # Y0 위 = 원본 비트 그대로
+        U = cv2.remap(src, mx, mu, cv2.INTER_CUBIC); I = src[yy0:yy1 + 1, x0:x1 + 1]
+        w_u = au[..., None]
+        out[yy0:yy1 + 1, x0:x1 + 1] = U * w_u + I * (1 - w_u)
+        if a > 0.5:
+            k2 = (a - 0.5) / 0.5
+            for j, x in enumerate(xs):
+                m = float(YU[j] + d[j])
+                f = np.clip(1 - (m - ys) / SH, 0, 1) * (ys <= m + 0.5) * np.clip(float(H0[j]) / 6, 0, 1)
+                out[yy0:yy1 + 1, x] = out[yy0:yy1 + 1, x] * (1 - (1 - shade) * k2 * f)[:, None]
+    return np.clip(out + 0.5, 0, 255).astype(np.uint8)
+
+
+def fix_a_upper257(f, P, a):
+    """fix_a_upper 와 같되 257 기하(tap 적용 d)."""
+    if a <= 0.55:
+        return f
+    w = min((a - 0.55) / 0.45, 1.0); ff = f.astype(np.float32); g8 = _gray(f); g = g8.astype(np.float32)
+    mu = minimum_filter1d(g, 5, axis=0, origin=2); md = minimum_filter1d(g, 5, axis=0, origin=-2)
+    m = np.zeros(g.shape, np.float32)
+    for k in "RL":
+        G = upper_geom257(P, k, a)
+        for x in range(int(np.ceil(G["xa"])), int(G["xb"]) + 1):
+            j = x - G["x0"]; yc = _closure_y(g8, G["fu"], G["fl"], x)
+            hi = min(yc + 4, int(np.floor(min(G["YL"][j], G["YU"][j] + G["d"][j] + 1))) + 1)
+            if hi > yc - 5:
+                m[yc - 5:hi, x] = 1
+    enc = ((g > CAP) & (mu < CAP) & (md < CAP) & (m > 0)).astype(np.float32)
+    enc = np.maximum(enc, cv2.dilate(enc, np.ones((3, 1), np.uint8)) * 0.6) * m
+    scale = 1 - w * enc * np.clip(1 - CAP / np.maximum(g, 1), 0, 1)
+    return np.clip(ff * scale[..., None] + 0.5, 0, 255).astype(np.uint8)
+
+
+def fix_b_upper257(f, P, a):
+    """fix_b_upper 와 같되 257 기하."""
+    if a < 0.55:
+        return f
+    g = _gray(f).astype(np.float32); R = f.astype(np.float32); out = R.copy()
+    G = upper_geom257(P, "L", a); fu, fl, xa, xb = G["fu"], G["fl"], G["xa"], G["xb"]; xi = int(xb)
+    xs = np.arange(xi - 16, xi + 2); wmax = min((a - 0.55) / 0.45, 1.0)
+    yc = np.array([(int(fu(min(x, xb))) - 12) + int(g[int(fu(min(x, xb))) - 12:int(fl(min(x, xb))) + 8, x].argmin()) for x in xs], float)
+    yc = gaussian_filter1d(yc, 1.2, mode="nearest")
+    for x, y0 in zip(xs, yc):
+        wx = wmax * np.clip((x - (xi - 12)) / 6.0, 0, 1)
+        if wx <= 0:
+            continue
+        j = int(min(x, xb)) - G["x0"]; lim = float(G["YU"][j] + G["d"][j])
+        y0 = int(round(y0)); top = R[y0 - 7, x]; bot = R[y0 - 1, x]
+        for y in range(y0 - 6, y0 - 1):
+            if y <= lim and g[y, x] < 135:
+                t = (y - (y0 - 7)) / 6.0
+                out[y, x] = R[y, x] * (1 - wx) + (top * (1 - t) + bot * t) * wx
+    return np.clip(out + 0.5, 0, 255).astype(np.uint8)
+
+
+def frame_for_upper257(img, P, a):
+    """#257: 위꺼풀 전용 + 눈썹 아래 상한 + 눈꼬리 감쇠."""
+    if a <= 0:
+        return img
+    return fix_b_upper257(fix_a_upper257(blink_upper257(img, P, a), P, a), P, a)

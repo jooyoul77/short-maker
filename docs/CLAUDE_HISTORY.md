@@ -357,3 +357,7 @@
 - 2026-12-13 #256: eyelid_curve.blink_upper/frame_for_upper 추가(위꺼풀만 d=min(a*HS,H0) 하강, 아래 영역 원본 비트 동일). mouth.eyelid_mode="upper" 분기.
 - 2026-12-13 #256: variants_upper.py 로 A(80%)·B(100%) 12초 렌더(bbox0, 각 156초), stage4_gates.py 게이트. 워프 전 아래꺼풀 diff 0, 그러나 경계행·래시 두께·이중선 게이트 일부 미달(리포트 참조).
 - 2026-12-13 #256: 폴백(상단 band 평행이동)은 더 나빠 폐기. 설정 stage4_v1 신규, 기존 3개 무변경.
+
+- 2026-12-13 #257 A안 눈썹 아래 상한(brow_floor)·눈꼬리 감쇠(upper_geom257 taper14/floor0.35) 새 함수 추가, stage5 설정·variants_polish·stage5_gates, 12초 1편
+- 눈썹 밴드 mp4 max 5·평균 0.084(256A 34·2.0), 눈꼬리 2차 차분·코너 밖 px 일부 미달 → 추가 수정 필요 판정
+- 리포트 docs/reviews/anchor_studio_stage5_257_report.md

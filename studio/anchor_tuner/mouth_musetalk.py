@@ -106,7 +106,7 @@ def build_driving(cfg, out_mp4, audio=None, log=print) -> dict:
     ev = M.shift_events(cfg["timeline"]["auto"], cfg["timeline"]["manual_offsets"])
     center = (float(P2[168][0]), float(P2[168][1]))
     starts = blink_starts(cfg, audio)
-    FF = EC.frame_for_upper if (cfg.get("mouth") or {}).get("eyelid_mode") == "upper" else EC.frame_for   # #256
+    FF = {"upper": EC.frame_for_upper, "upper257": EC.frame_for_upper257}.get((cfg.get("mouth") or {}).get("eyelid_mode"), EC.frame_for)   # #256·#257
     windows = cfg["timeline"].get("gaze_windows")
     stage2 = bool(windows)
     if stage2:
