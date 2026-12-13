@@ -28,7 +28,7 @@
 - `tools\publish_blogger_once.py` 가 없으면 pull 실패다. 그때는 결과 로그 맨 위에 `MISSING_TOOL publish_blogger_once` 한 줄만 남기고 **블로거만 보류**한 뒤 네이버는 그대로 진행한다. 러너를 새로 지어내지 않는다.
 
 [검증 — 네이버]
-- 실제 URL(`https://blog.naver.com/ohjooyoul/...`)·발행 시각, `og:title`, `og:image` 가 `cover.jpg` 인지
+- 실제 URL(`https://blog.naver.com/ohjooyoul/...`)·발행 시각, 모바일 페이지(`https://m.blog.naver.com/ohjooyoul/...`)에서 `og:title`, `og:image` 가 `cover.jpg` 인지
 - 본문 이미지 4장 렌더, 카테고리(나의 관심정보)·태그 5개 적용
 - 본문에 `pickle.com/i/TPVTLZD3PN83` 링크 1건(카드 또는 텍스트 링크)
 - 본문 HTML 기준 `link.coupang.com` 0건, 쿠팡 파트너스 대가성 문구 0건
