@@ -368,3 +368,6 @@
 - 2026-12-13 #259b 데스크 정지+MuseTalk 입 싱크 재개(정지 확인 2층), 게이트 ②0.012·③⑵2.0·MOUTH 밴드 교정
   결과 rendered/anchor_studio_259 · 리포트 docs/reviews/anchor_studio_stage7_259_report.md
   쉼 입 닫힘·상관·워터마크 수치 미달, 육안 판정 대기
+- 2026-12-13 [260b] studio/tools/video_motion_analyzer.py 신규(컷·눈·입·고개·몸·옷 분석, 재사용 도구) + LICENSES.md + 테스트 10개
+- 참고 영상 gwi5TMO__7g 는 3컷 강의·옆얼굴 많음 → 얼굴 47.5%(게이트 미달), 눈·입·고개·어깨는 참고값 (docs/reviews/ref_motion_260_report.md)
+- video_cut_blink_analyzer.py 는 호환 래퍼로 교체
