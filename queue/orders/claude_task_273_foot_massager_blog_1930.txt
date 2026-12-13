@@ -1,0 +1,36 @@
+작업 지시서 #273 — 2026-12-13(일) 19:30 네이버 블로그 1편 발행 · 고단가 수익형(발마사지기 3방식 비교)
+
+[배경]
+- 원격 클라우드 브라우저는 네이버가 로그인을 차단("이 환경에서는 로그인할 수 없어요")한다. 집 PC의 기존 네이버 세션(naver_blog_poster.py)으로 발행한다.
+- 원고·이미지 제작과 드라이브 업로드가 끝났다. 새로 만들지 말고 아래 파일을 그대로 쓴다.
+- 이 글은 오늘 3편 중 수익형 1편이다. 쿠팡 파트너스 단축 링크 3개(`{{link:...}}`)와 대가성 문구가 원고에 들어 있고, 발행 후 링크 카드 3개가 본문에 보여야 한다.
+- 원고는 이미 naver_blog_poster.py 머리말(title/category/category_no/tags/images/mode) 형식이고, 이미지 7장이 원고와 **같은 폴더**에 있으므로 상대경로·절대경로 모두 그대로 동작한다.
+
+[원고]
+- 원고: `G:\내 드라이브\shorts-queue\blog_drafts\blog_20261213_1930\blog_20261213_1930_draft.md` (Drive id `1nS6SufVGqxc1iE_fkxpqmN_bjnrycEzd`)
+- 이미지 7장 같은 폴더 (Drive 폴더 id `1oqxEGLs0Vs75KY-2oC_uDOpFLz9NqFIY`)
+  (`cover.jpg` 대표 1200×675, `table_compare.png` 3종 비교표 1080×708, `chart_compare.png` 무게·월 전기요금 1080×640, `body_products.jpg` 실제 제품 3컷 콜라주, `body_scene.jpg` AI 사용 장면, `body_detail.jpg` 에어백·인서트 확대, `foot_gif.gif` 3컷 Ken Burns 780×439·3.76MB)
+- 제목: 발마사지기 3방식 차이 | 롤링·공기압·EMS, 8만~10만 원 3종 단점 비교
+- 카테고리: ⚡ 오늘의 특가 · 득템 (categoryNo: 12) / 전체공개·댓글허용·검색허용
+- 태그 5개: 발마사지기, 발마사지기추천, 공기압발마사지기, EMS발마사지기, 발바닥마사지기
+- 상품(2026-12-13 파트너스 실측):
+  보눔 HL-F5000 80,160원(정가 258,600·69%↓) https://link.coupang.com/a/jrMLYyM8ho
+  비타그램 에어그라운드 플러스 VG-AM04 99,000원(정가 149,000·33%↓) https://link.coupang.com/a/jrMNkeLICy
+  슬룸 발편한케어 SL25EQ02(1개) 99,000원(정가 165,000·40%↓) https://link.coupang.com/a/jrMU9CwAk8
+- 실행: `python naver_blog_poster.py --post "G:\내 드라이브\shorts-queue\blog_drafts\blog_20261213_1930\blog_20261213_1930_draft.md" --publish`
+
+[검증 항목]
+- 실제 URL(`https://blog.naver.com/ohjooyoul/...`)과 발행 시각
+- og:title, og:image(대표 이미지가 `cover.jpg`인지)
+- 본문 이미지 7장 모두 렌더(이미지 6 + GIF→mp4 1), 비교표·차트 판독 정상, GIF mp4 변환·자동재생(loop·muted·paused=false)
+- 링크 카드 3개 삽입(별점·리뷰수 노출 여부 포함), `link.coupang.com` 링크 존재
+- 카테고리(12)·태그 5개 적용, 하단 대가성 문구 포함
+
+[리포트]
+`G:\내 드라이브\shorts-queue\rendered\naver_blog_publish_1213_1930_report.json` 에 제목·URL·발행 시각·검증 결과를 적는다.
+
+[주의]
+- 집 PC 네이버 세션이 로그아웃이면 임의로 새 계정을 만들지 말고 `rendered/naver_blog_publish_1213_1930_report.json`에 `"status": "blocked_login"` 과 화면 상태를 적고 멈춘다.
+- 발행 버튼이 3회 클릭에도 반응하지 않으면(12/12 19:30·12/13 10:30 사례) RSS로 중복 발행이 없는지 먼저 확인하고, 없으면 임시저장을 정리한 뒤 한 번만 다시 시도하고 결과를 리포트에 남긴다.
+- 발행 전 RSS(`https://rss.blog.naver.com/ohjooyoul.xml`)에 같은 제목이 없는지 확인한다(2026-12-13 19:35 확인 시 발마사지기 글 0건).
+- 본문 문구·수치(가격은 2026-12-13 확인 기준)를 임의로 바꾸지 않는다. 오타가 보이면 발행 후 같은 URL로 수정 발행하고 결과 로그에 남긴다.
