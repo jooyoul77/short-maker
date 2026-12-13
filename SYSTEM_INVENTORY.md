@@ -115,7 +115,7 @@
 ## 5. 시스템 공백 & 개선 포인트 (관제탑 연동 사전 진단)
 
 **추적이 안 되거나 흩어진 기록**
-1. 성공/실패 기록이 채널마다 다른 위치·형식: 유튜브 `rendered\*_upload_report.json`, 블로그 `blog_auto\ledger.jsonl`+`status.json`, 네이버 `output\naver_blog_poster`, 클립 `naver_clip_uploader_report.json`, 포인트봇 `logs\날짜.log`. **통합 인덱스 없음**.
+1. 성공/실패 기록이 채널마다 다른 위치·형식: 유튜브 `rendered\*_upload_report.json`, 블로그 `blog_auto\ledger.jsonl`+`status.json`, 네이버 `output\naver_blog_poster`, 클립 `rendered\naver_clip_upload_report.json`, 포인트봇 `logs\날짜.log`. **통합 인덱스 없음**.
 2. `studio/queue/status.py`가 heartbeat+큐+워치독+알림을 합친 `status.json`을 만들지만, **업로드·발행 결과는 포함하지 않음** → 관제탑의 최소 백엔드로 확장하기 좋은 지점.
 3. 블로거 발행 실패 스크린샷(`blogger_fail.png`, 12-13)이 있는데 알림으로 연결됐는지 미확인(`blog_auto/alert.py`는 하루 1회·성공은 조용히).
 4. 텔레그램 토큰 위치 미확인 → 알림이 실제로 켜져 있는지 보장 불가.

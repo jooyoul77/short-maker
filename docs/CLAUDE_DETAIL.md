@@ -18,7 +18,7 @@
 
 ## 업로드
 - 유튜브 `youtube_uploader.py`(`*_final.mp4` + `*_meta.txt` 의 `[제목]·[설명]·[고정댓글]`, 게이트용 `--order`/`--script`/`--qc-landscape`): 집 PC 프로필 `chrome_youtube_profile/`(커밋 금지), 최초 `--login-check`, 시험 `--dry-run`. 로그인 풀림·2단계 인증이면 재시도 없이 `needs_login`. 리포트 `rendered/{episode}_upload_report.json`(+ 드라이브 `shorts-queue/rendered/`).
-- 네이버 클립 `python -m studio.uploaders.naver_clip_uploader --spec docs/clip_specs/<이름>.json`(`--dry-run`·`--qa-only`): `AI 활용 설정` ON, `eye_checked`·STT(≥0.80) 필수, 하루 1편(우회 없음), 주문서에 `product_number` 금지, 게이트용 스펙 `"order"`. 로그인 풀리면 `clip_upload_blocked`(종료 2). 결과는 naver.me URL(`rendered/naver_clip_upload_report.json`).
+- 네이버 클립 `python -m studio.uploaders.naver_clip_uploader --spec docs/clip_specs/<이름>.json`(`--dry-run`·`--qa-only`·`--dump-form`(폼 DOM 덤프, 게시 안 함)): `--spec` 단독은 검토 화면에서 멈추고 `--publish` 는 `publish_allowed` 게이트(카테고리·커버 셀렉터 실측) 통과 시에만 `등록`. 구 `tools/naver_clip_uploader.py` 는 deprecated 래퍼. `AI 활용 설정` ON, `eye_checked`·STT(≥0.80) 필수, 하루 1편(우회 없음), 주문서에 `product_number` 금지, 게이트용 스펙 `"order"`. 로그인 풀리면 `clip_upload_blocked`(종료 2). 결과는 naver.me URL(`rendered/naver_clip_upload_report.json`).
 - 블로그 `naver_blog_poster.py`: 프로필 `C:\point-bot\chrome_profile`(`--profile`/`NAVER_PROFILE`, 잠기면 `naver_profile_copy/`·커밋 금지), `--draft` 기본·`--publish`(전체공개·검색허용), `--dry-run`, `--watch [--once]`(`shorts-queue/blog_drafts/`). 원고는 JSON(`title·category·body·images[]·tags[]·mode`) 또는 머리말 마크다운, 리포트 `rendered/naver_blog_poster_report.json`. 본문 `{{link:URL}}`=링크 카드, `{{img:0}}`=이미지, 머리말 `category_no`. 로그인 풀리면 재시도 없이 `needs_login`(종료 2). 검수 `tools\naver_blog_verify.py URL…`, 배너 `tools\naver_blog_banner.py --image 배너.png [--no-apply]`.
 
 ## 품질 게이트 (`ai_gateway/quality_gate.py`)

@@ -4,9 +4,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT))
-import naver_clip_uploader as u  # noqa: E402
+from studio.uploaders import naver_clip_uploader as u  # noqa: E402
 import youtube_uploader as yu  # noqa: E402
 
 META = ROOT / "docs" / "orders" / "wrap_cutter_v1_real_meta.txt"

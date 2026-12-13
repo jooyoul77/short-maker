@@ -740,6 +740,38 @@ def auto_upload_after_render(q: Path, order: dict, res: dict, fh) -> dict:
     return out
 
 
+def auto_clip_after_render(q: Path, order: dict, res: dict, fh) -> dict:
+    """#286 C-3: 주문서 auto_upload_clip:true 일 때만 클립 스펙을 만들고 업로더를 `--spec` 만으로(검토 화면에서 멈춤) 1회 호출.
+    clip_publish 키가 있으면 실행하지 않고 clip_publish_locked 기록(주열님 승인 전). 예외를 밖으로 던지지 않는다."""
+    out = {"status": "skipped", "rc": None}
+    try:
+        name = order["output_name"]
+        dst = q / "rendered" / f"{name}_auto_clip.json"
+        if "clip_publish" in order:
+            out = {"at": now(), "status": "locked", "reason": "clip_publish_locked", "rc": None}
+        elif order.get("auto_upload_clip") is not True:
+            return out
+        else:
+            final = (res.get("final") or (None,))[0]
+            meta = (res.get("meta") or (None,))[0]
+            if not final or not Path(final).is_file():
+                return out
+            from studio.pipeline.focus_short import make_clip_spec
+            spec = make_clip_spec(order, Path(final), Path(meta) if meta else None, q / "rendered")
+            cmd = [sys.executable, "-m", "studio.uploaders.naver_clip_uploader", "--spec", str(spec)]   # --publish 없음 = review
+            try:
+                r = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1800)
+                rc, tail = r.returncode, ((r.stdout or "") + (r.stderr or ""))[-600:]
+            except Exception as e:   # timeout 포함
+                rc, tail = None, f"{type(e).__name__}: {e}"[:300]
+            out = {"at": now(), "status": "review_ready" if rc == 0 else "failed", "rc": rc, "spec": str(spec), "log_tail": tail}
+        dst.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+        log(f"[auto_clip] {name}: {out['status']}", fh)
+    except Exception as e:
+        out = {"status": "failed", "rc": None, "log_tail": str(e)[:300]}
+    return out
+
+
 def process(q: Path, order_file: Path, fh) -> bool:
     name = order_file.stem
     proc = q / "processing" / order_file.name
@@ -773,6 +805,8 @@ def process(q: Path, order_file: Path, fh) -> bool:
             (outdir / f"{order['output_name']}_order.json").write_text(json.dumps(order, ensure_ascii=False, indent=2), encoding="utf-8")
         if order.get("auto_upload") is True:   # #264 C: 기본 꺼짐 — 키가 없으면 호출 0회
             auto_upload_after_render(q, order, res, fh)
+        if order.get("auto_upload_clip") is True or "clip_publish" in order:   # #286: 기본 꺼짐, 게시는 잠금
+            auto_clip_after_render(q, order, res, fh)
         proc.unlink(missing_ok=True)
         log(f"=== 완료: {name} ({time.time() - t0:.0f}s) ===", fh)
         pg.done(f"완료 ({time.time() - t0:.0f}초)")

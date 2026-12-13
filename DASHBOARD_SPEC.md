@@ -260,7 +260,7 @@ CREATE TABLE settings_thresholds (            -- §3 임계값 (화면에서 수
 | 블로그 자동화 | `blog_auto\state\ledger.jsonl`, `status.json`, `published.md`, `output\blog_auto\logs\*.log`, `blogger_fail.png`(존재·mtime) | 슬롯·모드·발행 결과·경고 | contents, process_runs |
 | 블로그 일정 | `blog_auto\config\blog_auto_schedule.json` | `slots.*.at, weekday, active_from, enabled`, `kill_switch` | schedule_expectations (자동 동기화) |
 | 네이버 발행 | `output\naver_blog_poster\*_published.png`, 발행 보고(있을 때), `output\anti_ai\blog_warn_*.jsonl` | 발행 시각·경고 | contents(naver_blog) |
-| 네이버 클립 | `output\naver_clip\naver_clip_uploader_report.json` | `finished_at, mode, status, url, payload.warnings, missing_elements` | contents(naver_clip), process_runs |
+| 네이버 클립 | `rendered\naver_clip_upload_report.json` | `finished_at, mode, status, published, url, payload.warnings, missing_elements, selector_map, cleanup` | contents(naver_clip), process_runs |
 | 리틀리 건강검진 | `scripts\livingpick_health.py` 결과(출력 위치 구현 확인 필요) | 링크 정상 여부 | alerts |
 | 포인트봇 | `C:\point-bot\logs\YYYY-MM-DD.log`, `state.json`(`clicked`) | 모드별 시작·적립 성공/로그인 만료 문구 | process_runs(ops) |
 | 레이더 | `data\viral_radar.db` mtime / 내부 최신 수집 시각 | 수집 신선도 | ops 상태 카드 |

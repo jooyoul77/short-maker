@@ -1048,17 +1048,49 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
     return rep
 
 
+def make_clip_spec(order: dict, final: Path, meta: Path | None = None, out_dir: Path | None = None) -> Path:
+    """#286 C-3: 렌더 결과에서 네이버 클립 스펙 JSON 만 만든다(`<name>_clip_spec.json`). 브라우저는 열지 않는다.
+    category1/2 는 docs/clip_specs/naver_clip_example.json 기본값, product_name 은 주문서에 있으면 채우고 없으면 빈 값."""
+    from studio.uploaders import naver_clip_uploader as clip
+    final = Path(final)
+    out_dir = Path(out_dir) if out_dir else final.parent
+    name = final.stem[:-6] if final.stem.endswith("_final") else final.stem
+    base = json.loads((ROOT / "docs" / "clip_specs" / "naver_clip_example.json").read_text(encoding="utf-8-sig"))
+    m = None
+    if meta and Path(meta).is_file():
+        m = clip.yu.parse_meta(Path(meta).read_text(encoding="utf-8-sig"))
+    p = clip.build_payload(final, m, title=order.get("title"), description=order.get("description"))
+    spec = {"video": str(final), "description": p["clip_text"],
+            "category1": base["category1"], "category2": base["category2"],
+            "product_name": str(order.get("product_name") or order.get("product_ko") or ""),
+            "cover_index": base.get("cover_index", 1), "ai_use": True,
+            "narration": order.get("narration") or "", "eye_checked": False}
+    dst = out_dir / f"{name}_clip_spec.json"
+    dst.write_text(json.dumps(spec, ensure_ascii=False, indent=2), encoding="utf-8")
+    return dst
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("order")
     ap.add_argument("--out", default=None, help="결과 폴더 (기본 rendered/)")
     ap.add_argument("--no-upload", action="store_true")
     ap.add_argument("--reuse", action="store_true", help="이미 만든 정지컷·TTS 원본 재사용")
+    ap.add_argument("--clip", action="store_true", help="#286: 렌더 뒤 네이버 클립 스펙 JSON(<name>_clip_spec.json)만 만든다(브라우저 안 연다)")
+    ap.add_argument("--clip-publish", action="store_true", help="#286: 미구현(주열님 1건 확인 뒤) — 주면 clip_publish_locked 로그 후 종료")
     a = ap.parse_args(argv)
+    if a.clip_publish:
+        print("clip_publish_locked: 클립 자동 등록은 주열님 1건 테스트 확인 전까지 잠겨 있습니다", flush=True)
+        return 2
     order = json.loads(Path(a.order).read_text(encoding="utf-8-sig"))
     q = DRIVE_OUT.parent                         # 드라이브 shorts-queue/ (blog_drafts/·clips/ 상대 경로용)
-    build(order, Path(a.out) if a.out else None, upload=not a.no_upload, reuse=a.reuse,
-          bases=[Path(a.order).parent, q, q / "clips"])
+    rep = build(order, Path(a.out) if a.out else None, upload=not a.no_upload, reuse=a.reuse,
+                bases=[Path(a.order).parent, q, q / "clips"])
+    if a.clip:
+        out = Path(a.out) if a.out else ROOT / "rendered"
+        o = rep["outputs"]
+        spec = make_clip_spec(order, out / o["video"], (out / o["meta"]) if o.get("meta") else None, out)
+        print(f"클립 스펙 저장: {spec}", flush=True)
     return 0
 
 
