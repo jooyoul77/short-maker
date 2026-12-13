@@ -15,22 +15,39 @@ def _count(v) -> int:
         return 5 if str(v).strip().startswith("<") else 0
 
 
-def rank(rows: list[dict], n: int = 8, exclude: set[str] | None = None) -> list[dict]:
-    """월 검색수 중간 이상·경쟁 낮음 우선, 4어절 이상 롱테일 가산."""
+LONGTAIL = (3, 4)        # 이 어절 수를 가장 선호
+WORD_SCORE = {1: -8, 2: -3, 3: 5, 4: 5}
+
+
+def words(kw: str) -> int:
+    return len(str(kw).split())
+
+
+def rank(rows: list[dict], n: int = 8, exclude: set[str] | None = None, day=None) -> list[dict]:
+    """3~4어절 초세부 우선 + 월 검색수 150~8000 + 경쟁 낮음 + 시즌 토큰 가산. 동점은 월 검색수 오름차순."""
     exclude = exclude or set()
-    comp = {"낮음": 0, "중간": 1, "높음": 2}
+    fresh_terms = slots.fresh_terms(day or config.now_kst())
+    recent = [set(x.split()) for x in exclude]
+    comp = {"낮음": 3, "중간": 1, "높음": -3}
     out = []
     for r in rows:
         kw = str(r.get("relKeyword") or "").strip()
         if not kw or kw in exclude:
             continue
         vol = _count(r.get("monthlyPcQcCnt")) + _count(r.get("monthlyMobileQcCnt"))
-        if vol < 300:
+        if vol < 150:
             continue
-        c = comp.get(str(r.get("compIdx")), 1)
-        longtail = 1 if len(kw.replace(" ", "")) >= 7 else 0
-        out.append({"keyword": kw, "monthly": vol, "comp": r.get("compIdx"), "score": (2 - c) * 3 + longtail * 2 + min(vol, 30000) / 10000})
-    out.sort(key=lambda x: -x["score"])
+        w = words(kw)
+        sc = WORD_SCORE.get(w, 1 if w >= 5 else -8)
+        sc += 3 if vol <= 8000 else -2
+        sc += comp.get(str(r.get("compIdx")), 1)
+        fresh = any(t in kw for t in fresh_terms)
+        sc += 4 if fresh else 0
+        kws = set(kw.split())
+        if any(len(kws & u) >= 2 for u in recent):
+            sc -= 2
+        out.append({"keyword": kw, "monthly": vol, "comp": r.get("compIdx"), "score": sc, "words": w, "fresh": fresh})
+    out.sort(key=lambda x: (-x["score"], x["monthly"]))
     return out[:n]
 
 
@@ -73,7 +90,7 @@ def select(slot: str, day: str, *, fetch=None, env=None, rows=None) -> dict:
                 pool += fetch(seed) or []
             except Exception:
                 pass
-        cands = rank(pool, 8, used)
+        cands = rank(pool, 8, used, day)
     if not cands:
         warnings.append("keyword_api_off")
         cands = fallback(slot, rows)

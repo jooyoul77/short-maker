@@ -1,0 +1,16 @@
+{
+  "schema": "blog_index_health_v1",
+  "updated_at": "2026-12-14T02:30:00+09:00",
+  "checked_at": "",
+  "blog_id": "ohjooyoul",
+  "mode": "safe",
+  "mode_changed_at": "2026-12-14T02:30:00+09:00",
+  "mode_reason": "bootstrap: 초기 안전모드(하루 1편·링크 0)",
+  "manual_until": "",
+  "counts": {"indexed": 0, "missing": 0, "unknown": 0},
+  "streak": {"indexed_from_newest": 0, "missing": 0},
+  "posts": [],
+  "summary": ["아직 점검 전 — 첫 점검은 22:00 또는 다음 발행 실행 때"],
+  "action_hint": "MISSING 2편 이상이면 안전모드 유지 / 최신 3편 연속 INDEXED 면 normal 복귀",
+  "history": []
+}

@@ -49,8 +49,9 @@ def release_lock(path=None) -> None:
         pass
 
 
-def check(slot: str, now: datetime, cfg: dict, rows: list[dict], *, force=False, again=False, dry=False, date_str=None) -> str | None:
-    """-> None(통과) | disabled | not_active | outside_window | already_published"""
+def check(slot: str, now: datetime, cfg: dict, rows: list[dict], *, force=False, again=False, dry=False, date_str=None,
+          allowed_slots: list[str] | None = None, hold: list[str] | None = None) -> str | None:
+    """-> None(통과) | disabled | mode_hold | not_active | outside_window | already_published"""
     date_str = date_str or now.strftime("%Y-%m-%d")
     if dry:                        # 드라이런·preflight 는 아무것도 발행하지 않으므로 시간 제약 없음
         return None
@@ -62,6 +63,8 @@ def check(slot: str, now: datetime, cfg: dict, rows: list[dict], *, force=False,
     if ledger.is_published(date_str, slot, rows) and not again:
         return "already_published"
     if not force:
+        if slot in (hold or []) or (allowed_slots is not None and slot not in allowed_slots):
+            return "mode_hold"
         af = slots.active_from(slot, cfg)
         if af and now < af:
             return "not_active"

@@ -15,7 +15,7 @@ EXTRA_HEAD = "## 추가 피드백 (여기에 한 줄씩 적으면 다음 회차�
 MD_HEADER = "<!-- 자동 생성 · 수정 금지 (아래 '추가 피드백' 섹션만 손으로 편집) -->"
 SCOPES = {"all", "naver_info", "naver_revenue", "naver_foreign", "magazine", "blogger_econ", "shorts"}
 CHECKS = {"banned_phrases", "no_affiliate", "affiliate_required", "length", "table_required", "tag_count",
-          "title_longtail", "zero_width", "number_grounding", "free_text", "link_original", "title_topic_match", "cta_count"}
+          "title_longtail", "zero_width", "number_grounding", "free_text", "link_original", "title_topic_match", "cta_count", "safe_links"}
 
 MUSE_CRITERIA = {   # 뮤즈 3대 검수 규칙 → 판정 기준 1줄 (.md 렌더용)
     "M-001": "결정론: 3자리 이상 수+단위를 facts 값(형식 변형·합계·차액 재계산 ±1원)과 대조, 남으면 block",

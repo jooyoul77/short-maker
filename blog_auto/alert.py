@@ -17,6 +17,7 @@ NEEDS = {
     "review_failed": "사람: 피드백 룰·원고 확인",
     "publish_failed": "사람: 발행 화면 직접 확인",
     "llm_unavailable": "사람: GEMINI_API_KEY·Ollama 확인",
+    "index_drop": "정보: 블로그 노출 누락 → 안전모드(하루 1편) 자동 전환",
     "inventory_stale": "사람: 00_inventory_refresh.bat 실행",
 }
 

@@ -48,6 +48,27 @@ studio\.venv\Scripts\python.exe -m blog_auto.run --slot blogger_0800 --preflight
 
 같은 오류코드는 하루 1회만 텔레그램 알림(성공은 조용). 하드블록은 `state/errors/open.json` 에 남고 성공 1회에 자동 해제.
 
+## 3-1. 노출 서킷 브레이커·안전모드 (#289)
+네이버에서 최근 글이 검색에 안 잡히면(누락) 스스로 감속한다. 판정은 LLM 0원 파이썬(`blog_auto/index_check.py`·`circuit.py`).
+- 상태 파일(금떵이가 GitHub 에서 읽는다): `blog_auto/state/index_health.json` — https://raw.githubusercontent.com/jooyoul77/short-maker/main/blog_auto/state/index_health.json
+  (`rendered/` 는 gitignore 라서 커밋되는 사본을 `state/` 에 둔다. 로컬 사본은 `rendered/blog_auto/index_health.json`)
+- 점검 주기: 발행 실행 직전(마지막 점검 후 300분 이상일 때) + 매일 22:00(`run_blog_index_check.bat`, 또는 같은 작업의 22:00 트리거가 `--due` 로 점검만 수행). 점검 명령 `python -m blog_auto.index_check [--dry|--probe]`
+- 점검 대상: 최근 5편(ledger+RSS), 글마다 네이버 모바일 블로그 검색 1요청(실패 시 PC 1회), 요청 간격 15초±3초. 캡차·차단·빈 응답·HTTP 오류는 `UNKNOWN`(모드 판정에 안 씀)
+
+| | 안전모드(safe, 초기값) | 정상모드(normal) |
+|---|---|---|
+| 하루 편수 | 1편 (`naver_1030` 정보글) | 2편 (`naver_1030` 정보 + `naver_1930` 수익) |
+| 링크 | 0건 (링크·CTA·대가성 문구 금지, `CHK-SAFE-LINK` block) | 기존 규칙 |
+| 시각 | 10:30 + 랜덤 0~25분 지터 | 10:30 · 19:30 |
+| 들어가는 조건 | 최근 5편 중 MISSING ≥ 2 (표본 3편 이상) — 즉시 | — |
+| 돌아오는 조건 | — | 최신부터 연속 3편 INDEXED |
+
+- `naver_1500` 은 두 모드 모두 `mode_hold`(하루 2편 상한, `mode_policy.hold`). `magazine_sat`·`blogger_0800` 은 모드와 무관(`exempt_slots`).
+- 상태 `mode_hold`: 현재 모드에서 그 슬롯은 발행하지 않음(오류 아님). 오류코드 `index_drop`: 모드가 바뀌었다는 정보 알림.
+- 점검 결과가 48시간 넘게 낡으면 현재 모드를 유지하고 경고(`index_health_stale`)만 남긴다.
+- **수동 복귀**(검색이 계속 막혀 `UNKNOWN` 만 쌓일 때): `python -m blog_auto.circuit --set normal --reason "수동 점검 통과" --hours 72` · 현황 `python -m blog_auto.circuit --show`. `manual_until` 전까지는 자동 판정보다 수동 값이 우선.
+- 실사 사진: `blog_auto/real_photos/` 에 1~2장 넣으면 커버 바로 뒤에 우선 삽입(없으면 `real_photos_missing` 경고만, 발행 계속). 키워드는 3~4어절 초세부·시즌어 가산(`keywords.rank`).
+
 ## 4. 멈추기·재실행
 - 멈추기: `00_blog_auto_stop.bat` (kill_switch=true + 작업 중지). 다시 켜려면 `blog_auto_schedule.json` 의 `kill_switch` 를 false 로.
 - 작업 등록/해제: `install_blog_auto_task.ps1` / `uninstall_blog_auto_task.ps1` (작업명 `blog-auto`, 트리거 5개, 늦게 도는 실행 금지).

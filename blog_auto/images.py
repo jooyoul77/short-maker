@@ -159,8 +159,42 @@ def scene_points(body: str, n: int) -> list[str]:
     return sents[:n] or ["오늘의 핵심 한 줄"]
 
 
+REAL_DIRS = [Path(__file__).resolve().parent / "real_photos", Path(__file__).resolve().parents[1] / "output" / "blog_auto" / "real_photos"]
+REAL_EXT = {".jpg", ".jpeg", ".png", ".webp"}
+REAL_MIN_W = 600
+
+
+def real_photo_paths(day, n: int = 2, root: Path | None = None) -> list[Path]:
+    """실사 사진 n장(결정론 회전 선택). 폭 600px 미만·'_' 시작 파일은 제외. 없으면 빈 목록."""
+    from datetime import date as _d, datetime as _dt
+    roots = [root] if root else REAL_DIRS
+    files = []
+    for r in roots:
+        try:
+            if r and r.exists():
+                files = sorted(p for p in r.iterdir() if p.suffix.lower() in REAL_EXT and not p.name.startswith("_"))
+        except OSError:
+            files = []
+        if files:
+            break
+    ok = []
+    for p in files:
+        try:
+            with Image.open(p) as g:
+                if g.width >= REAL_MIN_W:
+                    ok.append(p)
+        except Exception:
+            continue
+    if not ok:
+        return []
+    d = day if isinstance(day, _d) else _dt.strptime(str(day)[:10], "%Y-%m-%d").date()
+    start = d.toordinal() % len(ok)
+    return [ok[(start + i) % len(ok)] for i in range(min(n, len(ok)))]
+
+
 def build(out_dir: Path, draft: dict, facts: dict, n_target: int, layout: list[str], seed: int = 0, *,
-          comfy=comfy_cover, collage_fn=collage, gif_fn=ken_burns_gif, product_urls: list[str] | None = None) -> dict:
+          comfy=comfy_cover, collage_fn=collage, gif_fn=ken_burns_gif, product_urls: list[str] | None = None,
+          real_photos: list[Path] | None = None) -> dict:
     """-> {"files":[(key,path)], "warnings":[...], "cover":path, "count":n}"""
     out_dir.mkdir(parents=True, exist_ok=True)
     warnings: list[str] = []
@@ -176,6 +210,19 @@ def build(out_dir: Path, draft: dict, facts: dict, n_target: int, layout: list[s
         made["table"] = table_png(out_dir / "table_compare.png", draft.get("table_rows") or [["항목", "내용"]])
     except Exception:
         warnings.append("image_failed")
+    photos = []
+    for i, rp in enumerate((real_photos or [])[:2]):
+        try:
+            g = Image.open(rp).convert("RGB")
+            g = g.resize((1080, max(1, round(g.height * 1080 / g.width))))
+            dst = out_dir / f"photo_{i + 1}.jpg"
+            g.save(dst, quality=88)
+            made[f"photo{i}"] = dst
+            photos.append(f"photo{i}")
+        except Exception:
+            warnings.append("real_photo_failed")
+    if not photos:
+        warnings.append("real_photos_missing")
     if product_urls:
         try:
             p = collage_fn(out_dir / "body_products.jpg", product_urls)
@@ -198,7 +245,7 @@ def build(out_dir: Path, draft: dict, facts: dict, n_target: int, layout: list[s
         made[f"scene{i}"] = typo_card(out_dir / f"scene_{i + 1}.jpg", scenes[i], kw, seed + i + 1)
         i += 1
     order = [k for k in layout if k in made] + [k for k in made if k not in layout]
-    order = ["cover"] + [k for k in order if k != "cover"]
+    order = ["cover"] + photos + [k for k in order if k != "cover" and k not in photos]
     files = [(k, made[k]) for k in order][:max(n_target, 4)]
     return {"files": files, "warnings": warnings, "cover": made["cover"], "count": len(files)}
 

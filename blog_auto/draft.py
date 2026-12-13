@@ -76,12 +76,18 @@ def muse_warnings(rv: dict | None) -> list[str]:
     return out
 
 
-def make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=local_review.review) -> dict:
+SAFE_LINE = "[안전모드] 링크·URL·구매 유도·가격 비교·대가성 문구를 넣지 않는다. 정보·사용법·주의점만 쓴다."
+
+
+def make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=local_review.review, safe: bool = False,
+               keyword: str = "") -> dict:
     """-> {"draft","status": ok|review_failed|fact_check_failed|llm_unavailable,"checks","review","warnings","revisions"}"""
     global LAST_GEN_ERROR
     LAST_GEN_ERROR = ""
     system = system_prompt(slot, asg, fb)
     prompt = f"{system}\n\n[facts]\n{facts_text(facts)}\n\n오늘 키워드: {facts.get('keyword')}\n위 규칙대로 JSON 하나만 출력하라."
+    if safe:
+        prompt += "\n" + SAFE_LINE
     warnings = list(facts.get("warnings", []))
     draft = _gen(gen, prompt)
     if not draft:
@@ -92,7 +98,7 @@ def make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=local
     subids = 0
     for rnd in (1, 2):
         subids += inventory.stamp_subids_in_draft(draft, slot)   # 글자수 검사가 붙인 뒤 길이를 본다(#283)
-        ck = checks.run_checks(draft, slot, fb, facts, asg=asg)
+        ck = checks.run_checks(draft, slot, fb, facts, asg=asg, safe=safe, keyword=keyword)
         rv = review(draft, rules_text, slot)
         if rv is None and "local_review_unavailable" not in warnings:
             warnings.append("local_review_unavailable")
@@ -111,7 +117,7 @@ def make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=local
                 [f"- {v.get('rule_id')} '{v.get('quote','')}' → {v.get('fix','')}" for v in lblock]
         rp = ((config.PROMPT_DIR / "revise.md").read_text(encoding="utf-8") + "\n[위반]\n" + "\n".join(lines)
               + f"\n\n[facts]\n{facts_text(facts)}\n\n[원고]\n{json.dumps(draft, ensure_ascii=False)}")
-        revised = _gen(gen, system + "\n\n" + rp)
+        revised = _gen(gen, system + "\n\n" + rp + (("\n" + SAFE_LINE) if safe else ""))
         revisions += 1
         if revised:
             draft = revised

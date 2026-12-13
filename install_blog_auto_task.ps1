@@ -1,4 +1,4 @@
-# 작업 스케줄러 "blog-auto" 등록: 매일 08:00·10:30·15:00·19:30, 매주 토 11:00. 늦게 도는 실행 금지(StartWhenAvailable 끔).
+# 작업 스케줄러 "blog-auto" 등록: 매일 08:00·10:30·15:00·19:30·22:00(노출 점검), 매주 토 11:00. 늦게 도는 실행 금지(StartWhenAvailable 끔).
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $log  = Join-Path $root 'install_blog_auto_task.log'
@@ -13,6 +13,7 @@ try {
     (New-ScheduledTaskTrigger -Daily -At '10:30'),
     (New-ScheduledTaskTrigger -Daily -At '15:00'),
     (New-ScheduledTaskTrigger -Daily -At '19:30'),
+    (New-ScheduledTaskTrigger -Daily -At '22:00'),
     (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Saturday -At '11:00')
   )
   $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `

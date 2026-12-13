@@ -302,7 +302,8 @@ def count_items(body: str) -> tuple[int | None, int]:
     return said, listed
 
 
-def run_checks(draft: dict, slot: str, fb: dict, facts=None, image_count: int | None = None, asg: dict | None = None, inventory=None) -> dict:
+def run_checks(draft: dict, slot: str, fb: dict, facts=None, image_count: int | None = None, asg: dict | None = None, inventory=None,
+               safe: bool = False, keyword: str = "") -> dict:
     body = str(draft.get("body_markdown") or "")
     title = str(draft.get("title") or "")
     tags = draft.get("tags") or []
@@ -373,6 +374,14 @@ def run_checks(draft: dict, slot: str, fb: dict, facts=None, image_count: int | 
             fix="행동 유도는 한 개만 남기고 나머지는 지우기")
     elif cc["total"] == 0 and info["revenue"] and not any(v["rule_id"] in ("CHK-AFF",) for v in viol):
         add("M-004", "cta_count", "block", "수익형인데 링크·CTA 가 하나도 없음", fix="인벤토리 링크 1개를 넣기")
+    if safe:      # #289 안전모드: 링크·CTA·대가성 문구 0
+        n_url = len(re.findall(r"https?://\S+", body + " " + title))
+        n_cta = cc["phrase_paragraphs"] + (1 if config.AFFILIATE_NOTICE in body else 0)
+        if n_url or n_cta:
+            add("CHK-SAFE-LINK", "safe_links", "block", f"안전모드인데 본문 링크 {n_url}건·CTA/대가성 {n_cta}건", fix="링크·CTA 전부 제거")
+    kws = [w for w in str(keyword or "").split() if w]
+    if kws and sum(1 for w in kws if w in title) < min(2, len(kws)):
+        add("CHK-KWLONG", "title_longtail", "warn", "제목에 초세부 키워드 어절 부족")
     # M-005 AI 말투 / M-006 과장
     exag = list(fb.get("exaggeration_phrases") or [])
     for ph, q in banned_hits(body + " " + title, fb["banned_phrases"], mp["ai_tone_regex"], skip=set(exag)):

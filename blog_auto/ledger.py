@@ -10,7 +10,7 @@ LEDGER = config.STATE_DIR / "ledger.jsonl"
 STATUS = config.STATE_DIR / "status.json"
 PUBLISHED_MD = config.STATE_DIR / "published.md"
 STATES = ["published", "failed", "skipped", "outside_window", "not_active", "review_failed", "already_published",
-          "disabled", "fact_check_failed", "dry_run"]
+          "disabled", "fact_check_failed", "dry_run", "mode_hold"]
 
 
 def read(path: Path | None = None) -> list[dict]:

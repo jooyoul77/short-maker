@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 import re
 import subprocess
 import sys
@@ -12,8 +13,8 @@ import traceback
 from datetime import datetime
 from pathlib import Path
 
-from . import (alert, checks, config, draft as draft_mod, facts as facts_mod, feedback, guard, images, inventory,
-               keywords, ledger, local_review, publish_blogger, publish_naver, slots)
+from . import (alert, checks, circuit, config, draft as draft_mod, facts as facts_mod, feedback, guard, images, inventory,
+               index_check, keywords, ledger, local_review, publish_blogger, publish_naver, slots)
 
 STATE_FOR = {"llm_unavailable": "failed", "review_failed": "review_failed", "fact_check_failed": "failed"}
 
@@ -41,7 +42,8 @@ def default_gen(prompt, config=None):
 
 
 def commit_state(msg: str, runner=subprocess.run) -> bool:
-    paths = ["blog_auto/state/status.json", "blog_auto/state/published.md", "blog_auto/state/ledger.jsonl", "blog_auto/state/magazine.json"]
+    paths = ["blog_auto/state/status.json", "blog_auto/state/published.md", "blog_auto/state/ledger.jsonl", "blog_auto/state/magazine.json",
+             "blog_auto/state/index_health.json"]
     try:
         paths = [p for p in paths if (config.ROOT / p).exists()]
         runner(["git", "add", "--"] + paths, cwd=str(config.ROOT), check=True, capture_output=True)
@@ -141,15 +143,27 @@ def run_slot(slot: str, now: datetime, *, publish=False, force=False, again=Fals
         finish(slot, day, now, entry, rows, dry=dry or preflight, status_path=status_path, commit=deps.get("commit", commit_state))
         return entry
 
-    # ① guard
-    blocked = guard.check(slot, now, cfg, rows, force=force, again=again, dry=dry or preflight, date_str=day)
+    # ① guard (+ #289 서킷 브레이커 모드 게이트)
+    pol = circuit.policy(cfg)
+    mode = circuit.current(cfg, deps.get("circuit_state"))
+    entry["circuit"] = mode["mode"]
+    if mode["stale"]:
+        entry["warnings"].append("index_health_stale")
+    blocked = guard.check(slot, now, cfg, rows, force=force, again=again, dry=dry or preflight, date_str=day,
+                          allowed_slots=mode["allowed"], hold=pol["hold"])
     if blocked:
         return end(blocked)
+    if (publish and not preflight and mode["mode"] == "safe" and mode["jitter_min"] > 0
+            and slots.SLOTS[slot]["platform"] == "naver" and slot not in pol["exempt_slots"]
+            and not ledger.is_published(day, slot, rows)):
+        w = random.Random(f"{day}{slot}").randint(0, min(mode["jitter_min"], 25))
+        log(f"지터 {w}분 대기 (safe)")
+        deps.get("sleep", time.sleep)(w * 60)
     lock = deps.get("lock_path")
     if not guard.acquire_lock(slot, now, path=lock) :
         return end("skipped", err="다른 실행이 진행 중")
     try:
-        return _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps)
+        return _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, mode=mode)
     except Exception as e:
         log("예외: " + traceback.format_exc()[-600:])
         return end("failed", "publish_failed", f"{type(e).__name__}")
@@ -167,10 +181,16 @@ def _preflight_blogger(entry, end, log, deps):
     return end("dry_run") if entry["preflight"] == "ok" else end("failed", r.get("error_code") or "publish_failed", r.get("error", ""))
 
 
-def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps):
+def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, mode=None):
     if preflight and slots.SLOTS[slot]["platform"] == "blogger":
         return _preflight_blogger(entry, end, log, deps)
     asg = slots.assignment(slot, day)
+    asg["safe_mode"] = bool(mode and mode["mode"] == "safe" and asg["platform"] == "naver" and slot != "magazine_sat")
+    if asg["safe_mode"]:
+        asg.update(revenue=False, kind="info", chars=(400, 600))
+        if slot == "naver_1930":
+            asg["degraded"] = True
+            entry["warnings"].append("safe_mode_degraded_to_info")
     gen = deps.get("gen") or default_gen
     out_dir = config.DRAFTS / f"{day.replace('-', '')}_{slot}"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -197,7 +217,8 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps):
         entry["warnings"].append("revenue_degraded_to_info")
         log("수익형 → 링크 없는 정보글로 강등")
     # ④ draft
-    res = draft_mod.make_draft(slot, asg, facts, fb, gen=gen, review=deps.get("review", draft_mod.local_review.review))
+    res = draft_mod.make_draft(slot, asg, facts, fb, gen=gen, review=deps.get("review", draft_mod.local_review.review),
+                               safe=asg["safe_mode"], keyword=keyword)
     entry["warnings"] += [w for w in res["warnings"] if w not in entry["warnings"]]
     rv = res.get("review")
     model, source = ((rv or {}).get("model"), (rv or {}).get("source")) if (rv or {}).get("model") else local_review.last_pick()
@@ -229,11 +250,12 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps):
     n = ledger.pick_image_count(slot, day, rows)
     layout = ledger.pick_layout(day, slot, rows)
     img = images.build(out_dir, d, facts, n, layout, seed=now.toordinal(), comfy=deps.get("comfy", images.comfy_cover),
-                       product_urls=[p.get("image") for p in facts["products"] if p.get("image")] or None)
+                       product_urls=[p.get("image") for p in facts["products"] if p.get("image")] or None,
+                       real_photos=deps["real_photos"] if "real_photos" in deps else images.real_photo_paths(day))
     entry["warnings"] += img["warnings"]
     entry["image_count"], entry["layout"] = img["count"], ledger.layout_signature(layout)
     log(f"이미지 {img['count']}장: " + ", ".join(p.name for _, p in img["files"]))
-    ck2 = checks.run_checks(d, slot, fb, facts, image_count=img["count"], asg=asg)
+    ck2 = checks.run_checks(d, slot, fb, facts, image_count=img["count"], asg=asg, safe=asg["safe_mode"], keyword=keyword)
     if ck2["block"]:
         return end("review_failed", "review_failed", "; ".join(v["msg"] for v in ck2["block"])[:200])
     # ⑦ publish
@@ -284,6 +306,34 @@ def set_blogger_enabled(ok: bool) -> None:
     config.write_json(config.SCHEDULE_FILE, cfg)
 
 
+def _is_check_time(now, cfg=None) -> bool:
+    ic = (cfg or config.load_schedule()).get("index_check") or {}
+    try:
+        hh, mm = str(ic.get("run_at", "22:00")).split(":")
+        t = now.replace(hour=int(hh), minute=int(mm), second=0, microsecond=0)
+    except ValueError:
+        return False
+    return bool(ic.get("enabled")) and abs((now - t).total_seconds()) <= 10 * 60
+
+
+def _maybe_index_check(now, refresh=None, force=False) -> bool:
+    """발행 실행 전 노출 점검 1회(마지막 점검 후 min_interval_min 이상일 때만). 어떤 예외도 삼킨다."""
+    try:
+        cfg = config.load_schedule()
+        ic = cfg.get("index_check") or {}
+        if not ic.get("enabled"):
+            return False
+        chk = circuit.parse_ts(circuit.load().get("checked_at"))
+        if chk and not force and (now - chk).total_seconds() < int(ic.get("min_interval_min", 300)) * 60:
+            return False
+        out = (refresh or index_check.refresh)(cfg)
+        print("index_check:", (out.get("summary") or [""])[0], "mode=", out.get("mode"), flush=True)
+        return True
+    except Exception as e:
+        print("index_check 건너뜀:", type(e).__name__, flush=True)
+        return False
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="blog_auto 실행 (기본 드라이런)")
     ap.add_argument("--slot", choices=list(slots.SLOTS))
@@ -303,6 +353,9 @@ def main(argv=None) -> int:
     if a.due:
         todo = slots.due_slots(now, config.load_schedule())
         if not todo:
+            if publish and _is_check_time(now):          # 22:00 트리거(같은 작업)는 발행 대신 노출 점검만 한다
+                _maybe_index_check(now, force=True)
+                return 0
             print("지금 시각에 해당하는 슬롯 없음")
             return 0
     elif a.slot:
@@ -310,6 +363,8 @@ def main(argv=None) -> int:
     else:
         ap.error("--slot 또는 --due 필요")
     code = 0
+    if publish:
+        _maybe_index_check(now)
     for s in todo:
         e = run_slot(s, now, publish=publish, force=a.force, again=a.again, preflight=a.preflight, date_str=a.date)
         if a.preflight:

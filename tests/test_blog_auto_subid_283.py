@@ -69,7 +69,7 @@ def test_dry_run_adds_subid(tmp_path, monkeypatch):
     body = "물건이 없으면 불편해요. " * 12 + "https://link.coupang.com/a/k0 " + config.AFFILIATE_NOTICE
     gen = lambda p, config=None: {"text": json.dumps({"title": "로봇청소기 단점 비교", "body_markdown": body, "table_rows": [["항목", "A"], ["가격", "10,000원"]],
                                                        "tags": list("abcde")}, ensure_ascii=False), "error": None}
-    deps = dict(fb=feedback.load(), cfg=config.load_schedule(), rows=[], lock_path=tmp_path / "lock", status_path=tmp_path / "status.json",
+    deps = dict(circuit_state={"mode": "normal"}, fb=feedback.load(), cfg=config.load_schedule(), rows=[], lock_path=tmp_path / "lock", status_path=tmp_path / "status.json",
                 gen=gen, review=lambda *a, **k: None, kw_fetch=lambda s: [], stock=lambda items: (items, 0),
                 grounder=lambda q: {"ok": True, "text": "로봇청소기 10,000원", "urls": ["https://x"]},
                 comfy=None, commit=lambda m: True, sender=lambda k, t: None, log=lambda m: None, inv_path=tmp_path / "inv.json")

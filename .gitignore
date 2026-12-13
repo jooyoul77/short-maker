@@ -56,3 +56,9 @@ config/telegram.json
 
 .venv-graphify/
 graphify-out/
+
+# #289 실사 사진 원본은 커밋하지 않는다
+blog_auto/real_photos/*.jpg
+blog_auto/real_photos/*.jpeg
+blog_auto/real_photos/*.png
+blog_auto/real_photos/*.webp
