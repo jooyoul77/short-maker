@@ -212,6 +212,18 @@ def video_id_of(url: str) -> str | None:
     return m.group(1) if m else None
 
 
+def episode_for(video: Path | None, video_url: str | None, episode: str | None) -> str:
+    """#264 D: --episode > 영상 파일명 > --video-url 의 영상 id. 아무것도 없으면 ValueError."""
+    if episode:
+        return episode
+    if video is not None:
+        return episode_of(video)
+    vid = video_id_of(video_url or "")
+    if vid:
+        return vid
+    raise ValueError("에피소드를 정할 수 없음 (--video, --video-url, --episode 중 하나 필요)")
+
+
 def shorts_url(vid: str) -> str:
     return f"https://youtube.com/shorts/{vid}"
 
@@ -1378,10 +1390,10 @@ def qc_reason(qc: dict) -> str:
     return "; ".join(str(b) for b in bits)[:600]
 
 
-def auto_meta(video: Path, meta_p: Path, order_arg: str | None) -> Path | None:
+def auto_meta(video: Path | None, meta_p: Path, order_arg: str | None, episode: str | None = None) -> Path | None:
     """메타 파일이 없을 때 주문서(리틀리 번호 있는 것)로 만든다 (작업 지시서 #193). 만든 주문서 경로를 돌려준다."""
-    name = f"{episode_of(video)}_order.json"
-    cands = [Path(order_arg)] if order_arg else [video.parent / name, REPORT_DIR / name]
+    name = f"{episode or episode_of(video)}_order.json"
+    cands = [Path(order_arg)] if order_arg else [(video.parent if video else REPORT_DIR) / name, REPORT_DIR / name]
     src = next((p for p in cands if p.is_file()), None)
     if src is None:
         return None
@@ -1399,19 +1411,36 @@ def auto_meta(video: Path, meta_p: Path, order_arg: str | None) -> Path | None:
 
 
 def run(args) -> int:
-    video, meta_p = Path(args.video), Path(args.meta)
-    episode = episode_of(video)
+    video = Path(args.video) if args.video else None
+    video_url = getattr(args, "video_url", None)
+    if video_url and not video_id_of(video_url):
+        return finish_simple("", base_report(args.channel), args, f"--video-url 에서 영상 id 를 찾을 수 없음: {video_url}")
+    try:
+        episode = episode_for(video, video_url, getattr(args, "episode", None))
+    except ValueError as e:
+        return finish_simple("", base_report(args.channel), args, str(e))
+    meta_p = Path(args.meta) if args.meta else (video.with_name(episode_of(video) + "_meta.txt") if video else REPORT_DIR / f"{episode}_meta.txt")
+    if video is None and not args.meta and not getattr(args, "order", None):
+        return finish_simple(episode, base_report(args.channel), args, "고정댓글 본문이 없습니다(--meta 또는 --order)")
     rep = base_report(args.channel)
     rep["visibility"] = getattr(args, "visibility", "public")
 
     # 중복 업로드 방지: 이전 리포트에 영상 주소가 있으면(고정댓글 실패 포함) 멈춘다
     old = report_path(episode)
-    prev_url = None
+    prev_url, prev_rep = None, {}
     if old.is_file():
         try:
-            prev_url = json.loads(old.read_text(encoding="utf-8")).get("url")
+            prev_rep = json.loads(old.read_text(encoding="utf-8"))
+            prev_url = prev_rep.get("url")
         except (OSError, json.JSONDecodeError):
-            pass
+            prev_rep = {}
+    if video_url:     # #264 D: 수동 업로드분 — --video-url 이 리포트보다 우선
+        prev_url = video_url
+    if args.pin_only and prev_rep:     # 핀 전용 실행은 업로드 이력(aspect·popup_attempts 등)을 다시 만들지 않으므로 보존
+        rep.update({**base_report(args.channel), **{k: v for k, v in prev_rep.items() if k not in ("error", "dry_run")}})
+        rep["visibility"] = prev_rep.get("visibility") or rep["visibility"]
+    if args.pin_only and prev_url:
+        rep["url"] = prev_url      # --video-url 이 리포트 주소보다 우선, 실패해도 주소는 남긴다
     if args.pin_only and not prev_url:
         return finish_simple(episode, rep, args, "--pin-only: 이전 리포트에 영상 주소가 없음")
     if not args.dry_run and not args.force and not args.pin_only and old.is_file():
@@ -1436,14 +1465,14 @@ def run(args) -> int:
         return finish(EXIT_FAIL, error=f"지원하지 않는 채널: {args.channel} (가능: {', '.join(CHANNELS)})")
     rep["meta_generated"] = False
     if not meta_p.is_file():
-        src = auto_meta(video, meta_p, getattr(args, "order", None))
+        src = auto_meta(video, meta_p, getattr(args, "order", None), episode)
         if src:
             rep["meta_generated"], rep["meta_source"] = True, str(src)
     if not meta_p.is_file():
         return finish(EXIT_FAIL, error=f"메타 파일 없음: {meta_p}")
-    if not args.dry_run and not args.pin_only and not video.is_file():
+    if not args.dry_run and not args.pin_only and (video is None or not video.is_file()):
         return finish(EXIT_FAIL, error=f"영상 파일 없음: {video}")
-    if video.is_file():       # 해상도로 가로/세로 자동 판별 (판별이 --qc-landscape 보다 우선)
+    if video is not None and video.is_file():       # 해상도로 가로/세로 자동 판별 (판별이 --qc-landscape 보다 우선)
         w, h = probe_size(video)
         if w and h:
             landscape = w >= h
@@ -1557,6 +1586,8 @@ def run(args) -> int:
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="집 PC 유튜브 쇼츠 자동 업로더")
     ap.add_argument("--video", help="*_final.mp4 경로")
+    ap.add_argument("--video-url", help="이미 올라간 영상 주소(shorts/·youtu.be/·watch?v=) — --pin-only 와 함께 수동 업로드분 고정댓글용")
+    ap.add_argument("--episode", help="리포트 이름으로 쓸 에피소드(기본: 영상 파일명, --video-url 만 있으면 영상 id)")
     ap.add_argument("--meta", help="*_meta.txt 경로 (없으면 영상 옆에서 찾음)")
     ap.add_argument("--channel", choices=CHANNELS, help="올릴 채널")
     ap.add_argument("--profile", default=str(DEFAULT_PROFILE), help="전용 크롬 프로필 폴더")
@@ -1582,9 +1613,12 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.login_check:
         return run_login_check(Path(args.profile), args.login_wait)
-    if not args.video or not (args.channel or args.pin_check):
+    if args.video_url and not args.video:
+        if not (args.pin_only and args.channel):
+            build_parser().error("--video-url 만 줄 때는 --pin-only 와 --channel 이 필요합니다")
+    elif not args.video or not (args.channel or args.pin_check):
         build_parser().error("--video 와 --channel 이 필요합니다 (또는 --login-check, --pin-check 는 --video 만)")
-    if not args.meta:
+    if not args.meta and args.video:
         v = Path(args.video)
         args.meta = str(v.with_name(episode_of(v) + "_meta.txt"))
     return run_pin_check(args) if args.pin_check else run(args)
