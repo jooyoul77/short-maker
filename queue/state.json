@@ -3177,29 +3177,34 @@
     "qk_d74bcd0800d9023d": {
       "name": "claude_task_286_naver_clip_selectors_unify.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:24704:2026-12-13T22:49:34",
-        "pid": 24704,
-        "acquired_at": "2026-12-14 01:22:42",
-        "expires_at": "2026-12-14 01:32:42",
-        "renewed_at": "2026-12-14 01:22:42"
-      },
+      "lease": null,
       "created_at": "2026-12-14 01:21:37",
-      "updated_at": "2026-12-14 01:22:42",
+      "updated_at": "2026-12-14 01:32:40",
       "pending_since": "2026-12-14 01:21:37",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 595,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261214-012244_claude_task_286_naver_clip_selectors_unify_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-14 01:32:40"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-14 01:22:36"
+    "last_success_at": "2026-12-14 01:32:40"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",

@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 595,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261214-012244_claude_task_286_naver_clip_selectors_unify_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-14 01:32:40"
+}
