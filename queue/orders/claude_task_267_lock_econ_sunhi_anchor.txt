@@ -1,0 +1,201 @@
+[267] 경제 채널(`숫자로 읽는 세상`) 기본 성우 잠금 — Edge SunHi +15% · +3Hz + 앵커 마스터
+작성: 금떵이 2026-12-13 14:10 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main 4e664cd (#266 실행 완료 뒤)
+작업 성격: 코드 잠금(모듈 1개 신규 + 경제 오디오 경로 3곳 배선) + 테스트 + 문서. 영상 렌더·업로드 없음. 새 패키지 설치 금지.
+예상: 40~60분(네트워크 TTS 몇 회, GPU 0).
+
+■ 왜 하는가 (주열님 2026-12-13 결정)
+1) `#266` 여자 아나운서 후보 4종을 직접 들어 보시고 **`4번`(Edge SunHi +15% · +3Hz + 앵커 마스터)** 을 경제 채널 기본 성우로 확정하셨다.
+   ("의외로 4번이 제일 또렷하고 뉴스 앵커 맛 나죠" → "네")
+2) 지금은 만드는 경로마다 목소리가 다르다(소희 / anchor_v2 복제 / 카툰은 인준). 어느 주문서·에피소드·스크립트로 만들어도
+   **같은 목소리·같은 음량**으로 나오게 기본값을 한 곳에 잠근다.
+3) 리빙픽(제품 쇼츠)은 `#266`에서 B4 훅 임팩트가 방금 기본이 됐다 — **이번 작업으로 그 경로의 목소리·마스터를 절대 바꾸지 않는다.**
+
+■ 0. 지금 상태 (main 4e664cd 에서 내가 직접 확인한 사실 — 고치기 전에 이 표를 코드로 다시 확인한다)
+| 경로 | 지금 기본 음성 | 지금 마스터 | 고칠 파일 |
+|---|---|---|---|
+| 경제 이슈 쇼츠(운영) `issue_short` 주문 | `studio/tools/anchor_voice.batch()` → Qwen3-TTS **anchor_v2 참조 복제**(#212·#236, 실패 시 소희) | `master_announcer_voice` (80/200+2.5/3500+3, comp -18dB 3.5:1, LRA7) | `stats_longform/shorts_issue_json.py` · `stats_longform/shorts_02.py` |
+| 통계 롱폼 `stats_longform/longform_render.py` | **Qwen3-TTS Sohee** 배치(`_tts_batch`, `--engine` 기본 `qwen`) / edge 폴백은 `ko-KR-SunHiNeural` **-3%** | `master_announcer_voice` (같음) | `longform_render.py` · `common.py` |
+| 경제 카툰 쇼츠 `econ_cartoon/render.py` | edge `ep["voice"]`·`ep["rate"]`(현재 에피소드 전부 `ko-KR-InJoonNeural` +8% 명시) · 키가 없으면 기본값 자체가 없어 KeyError | 최종 mux 에서 `loudnorm=I=-14:TP=-1.5:LRA=11` | `econ_cartoon/render.py` |
+| 리빙픽 제품 쇼츠 | `studio/pipeline/focus_short.py` → `ai_gateway.speak()`(소희) + B4 훅 임팩트 | `master_announcer_voice` | **손대지 않는다** |
+| 앵커 스튜디오 `studio/anchor_tuner/` | 스스로 합성하지 않는다 — 고정 파일 `schema.AUDIO = work/anchor_b_11cuts/anchor_v2_11cuts_b_emphasis.mp3` 를 쓴다 | 없음(입력 mp3 그대로) | 이번엔 코드 변경 없음(§5 문서만) |
+
+- `--engine edge` 를 주면 롱폼은 예전부터 **SunHi -3%** 였다. 이번 잠금은 그 자리를 **+15% · +3Hz** 로 바꾸는 것이다(같은 목소리, 다른 세팅).
+- 리포 안 `repo/` 는 예전 통째 복제본이다. **수정·stage 금지.** 실행 코드는 루트의 `studio/`·`stats_longform/`·`econ_cartoon/`·`ai_gateway/` 다.
+- `queue/` 는 워커 몫 — 읽지도 쓰지도 않는다. `rendered/`·`tts_venv/`·`models_*` 는 읽기만.
+
+■ 1. 잠금 사양 (한 곳에만 적는다 — `ai_gateway/econ_voice.py` 신규)
+`tools/voice_anchor_266.py` 의 `ANCHOR_MASTER`·`edge_tts()`·`trim_edges()` 와 **문자열·수치가 같아야** 한다(승인된 4번 샘플과 같은 소리).
+
+| 항목 | 값 |
+|---|---|
+| 엔진 | `edge-tts` (`studio/requirements.txt` 의 `edge-tts>=7.3.1`, pitch 지원) |
+| 목소리 | `ko-KR-SunHiNeural` |
+| 속도 | `+15%` |
+| 피치 | `+3Hz` |
+| 앞무음 | PCM 샘플 단위 트림 `keep_lead_ms=0.0`, 꼬리 `keep_tail_ms=80.0`, 임계 `-45dB` (실측 0.00초) |
+| 마스터 | `highpass=f=90,equalizer=f=180:t=q:w=1.2:g=1.5,equalizer=f=3200:t=q:w=1.4:g=3.0,equalizer=f=5200:t=q:w=1.6:g=2.0,equalizer=f=900:t=q:w=1.2:g=-1.5,acompressor=threshold=-20dB:ratio=4:attack=5:release=100,loudnorm=I=-14:TP=-1.5:LRA=6` |
+| 말속도 배수 | **1.0** (속도는 `rate="+15%"` 안에 이미 들어 있다 — `atempo` 를 또 걸면 1.35배가 돼 뭉개진다) |
+| 포맷 | 48kHz · 모노 · 16bit PCM (`pcm_s16le`) |
+
+1-1. `ai_gateway/audio_mastering.py` — 기존 `ANNOUNCER_FILTER`·`master_announcer_voice` 는 **한 글자도 바꾸지 않는다**(리빙픽·PIP 테스트가 쓴다). 아래를 **추가**만 한다.
+```python
+# #267: 경제 채널(`숫자로 읽는 세상`) 앵커 마스터 — tools/voice_anchor_266.py ANCHOR_MASTER 와 같은 문자열
+ECON_ANCHOR_FILTER = (
+    "highpass=f=90,"
+    "equalizer=f=180:t=q:w=1.2:g=1.5,"
+    "equalizer=f=3200:t=q:w=1.4:g=3.0,"
+    "equalizer=f=5200:t=q:w=1.6:g=2.0,"
+    "equalizer=f=900:t=q:w=1.2:g=-1.5,"
+    "acompressor=threshold=-20dB:ratio=4:attack=5:release=100,"
+    "loudnorm=I=-14:TP=-1.5:LRA=6"
+)
+
+def get_econ_anchor_filter() -> str          # ECON_ANCHOR_FILTER
+def master_econ_anchor_voice(in_wav, out_wav=None, sample_rate=48000) -> dict
+    # out_wav 생략/같은 경로면 임시 .tmp.wav 로 쓴 뒤 os.replace (원본 파괴 금지).
+    # 반환: {"in","out","seconds","filter","sample_rate","lufs","true_peak"} — lufs·true_peak 는 measure_loudness(out) 실측값.
+    # ffmpeg 없거나 실패하면 RuntimeError(조용히 넘어가지 않는다).
+```
+
+1-2. `ai_gateway/econ_voice.py` (신규 — 경제 채널 음성의 유일한 기본값)
+```python
+"""경제 채널(`숫자로 읽는 세상`) 기본 성우 잠금 (#267).
+    python -m ai_gateway.econ_voice --sample --out work/267_econ_voice
+    python -m ai_gateway.econ_voice --text "문장" --out work/x/a.wav [--no-master] [--json]
+"""
+SCHEMA = "econ_voice_v1"
+ENGINE = "edge_sunhi"                 # 다른 엔진은 주문서 tts_engine 으로만
+VOICE, RATE, PITCH = "ko-KR-SunHiNeural", "+15%", "+3Hz"
+SPEED = 1.0                            # atempo 배수 (rate 안에 이미 반영)
+LEAD_MS, TAIL_MS, THRESHOLD_DB = 0.0, 80.0, -45.0
+MASTER_VERSION = "anchor266"           # 캐시 키에 들어간다
+SAMPLE_TEXT = "미국 십 년물 국채 금리가 사점 팔팔 퍼센트까지 올랐는데, 유가는 오히려 칠 퍼센트 넘게 급락했습니다. 이유는 단 하나, 공급 과잉 우려 때문입니다."
+                                        # tools/voice_anchor_266.py ECON_SPOKEN 과 같은 문장 → 승인 샘플(10.2초)과 바로 비교
+
+def params(order: dict | None = None) -> dict
+    # {"engine","voice","rate","pitch","speed","master":"anchor266"}
+    # order 의 tts_engine(기본 "edge_sunhi" | "anchor_v2" | "qwen")에 따라 speed 1.0/1.0/1.17.
+    # order 의 voice·rate·pitch 가 있으면 그 값으로 덮는다(명시 예외). engine 이 edge_sunhi 가 아니면 voice/rate/pitch 는 무시.
+def synth_mp3(text, out_mp3, *, voice=VOICE, rate=RATE, pitch=PITCH, tries=3) -> None
+    # edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).save() — tools/voice_anchor_266.py::edge_tts 와 같은 재시도(2초 간격 3회)
+def to_wav(src, out, sample_rate=48000) -> None          # -ar 48000 -ac 1 -c:a pcm_s16le
+def trim_pcm(wav, keep_lead_ms=LEAD_MS, keep_tail_ms=TAIL_MS, threshold_db=THRESHOLD_DB) -> dict
+    # 16bit 모노 PCM 샘플 단위. tools/voice_anchor_266.py::trim_edges 와 같은 방식(array "h"), 제자리 저장.
+    # 반환 {"before_sec","after_sec","lead_ms"} (lead_ms = 첫 소리까지 실제 남은 ms)
+def lead_silence(wav, threshold_db=-45.0) -> float        # -45dB·0.01초 silencedetect 실측(0.00 이면 0.0). tools/voice_anchor_266.py::lead_silence 와 같은 판정
+def speak(text, out_wav, *, voice=VOICE, rate=RATE, pitch=PITCH, master=True, work_dir=None) -> dict
+    # synth_mp3(tmp) → to_wav(out_wav) → trim_pcm(out_wav) → master 면 master_econ_anchor_voice(out_wav)
+    # 반환 {"ok","engine","voice","rate","pitch","seconds","lead_silence","lufs","true_peak","master"}
+def speak_many(items, *, order=None, work_dir=None, log=print) -> dict
+    # items = [{"text","out"(48k mono wav 경로)}, ...] — shorts_02·longform 이 이 함수 하나로 문장 배치를 만든다.
+    # 한 문장 실패는 그 문장만 재시도(3회) 후 예외로 멈춘다(엔진 섞임 금지). 마스터는 배치에서 하지 않는다
+    #  (전체 내레이션에 한 번 — 문장마다 loudnorm 을 걸면 음량이 들쭉날쭉해진다). master=True 인 speak() 만 문장 단위 마스터.
+    # 반환 {"engine","voice","rate","pitch","count","lead_max","failures"}
+def master_file(in_wav, out_wav=None) -> dict             # master_econ_anchor_voice 위임
+# CLI: --sample (SAMPLE_TEXT → <out>/sample_267_sunhi.{mp3,wav} + report.json) / --text / --text-file / --out / --no-master / --json
+```
+- report.json: `{"schema","engine","voice","rate","pitch","speed","master","master_version","seconds","lead_silence","lufs","true_peak","sha256_16"}` — 수치를 지어내지 말고 실측값만.
+- `speak()`/`speak_many()` 는 `studio` 를 import 하지 않는다(순수 표준 라이브러리 + `edge_tts` + `ffmpeg` 경로). ffmpeg 는 `studio.pipeline.ffmpeg.ensure_tools()` 를 **try 안에서만** 부른다(없으면 `shutil.which` 로 재시도).
+
+■ 2. 배선 (경제 경로 3곳 — 리빙픽은 건드리지 않는다)
+2-1. `stats_longform/common.py`
+- `ANCHOR_V2_TTS_SPEED` 아래에 `EDGE_SUNHI_ENGINE = "edge_sunhi"` 와 `NO_SPEEDUP_ENGINES = (EDGE_SUNHI_ENGINE, "qwen3_tts_clone")` 추가.
+- `tts_speed(engine)`: `NO_SPEEDUP_ENGINES` 면 **항상 1.0** (`ECON_TTS_SPEED` 환경변수도 무시 — 설정돼 있으면 로그로만 알린다). 그 외(소희·fallback·미지정)는 지금처럼 1.17/환경변수 클램프.
+- `ECON_TTS_SPEED = 1.17` 값과 `econ_atempo()` 는 그대로 둔다(소희 폴백용).
+
+2-2. `stats_longform/shorts_02.py` (경제 이슈 쇼츠 운영 경로)
+- 모듈 전역 `ECON_ENGINE: str | None = None` 추가. `shorts_issue_json.render_all()` 에서 `s2.ECON_ENGINE = o.get("tts_engine")` 로 넣는다(없으면 None → 기본 `edge_sunhi`).
+- `_tts(items, state)` (239행) 라우팅:
+  · `eng = ECON_ENGINE or econ_voice.ENGINE`
+  · `edge_sunhi` → `from ai_gateway import econ_voice as ev; r = ev.speak_many(items, log=log)` (문장 wav 를 48k 모노로 직접 만든다. 마스터 없음) → `state["engine"]="edge_sunhi"`
+  · `anchor_v2` → 지금 코드 그대로 `r = av.batch(items, engine="qwen", fallback=lambda it: ev.speak_many(it, log=log), log=log)`.
+    결과 처리를 정확히: `r["engine"] == "qwen3_tts_clone"` 이면 `state["engine"]="qwen3_tts_clone"`, `"fallback"` 이면 실제로는 SunHi 로 만들었으므로
+    `state["engine"]="edge_sunhi"` + `log("anchor_v2 미사용(<사유>) → edge_sunhi 로 폴백")`, `"none"` 이면 지금처럼 `RuntimeError`.
+    (여기서 `state["engine"]` 을 `"fallback"` 으로 두면 §2-1 규칙 때문에 1.17배 atempo 가 다시 붙어 1.35배가 된다 — 반드시 edge_sunhi 로 적는다.)
+  · `qwen` → `lr._tts_batch(items, "qwen")` (소희, 지금 그대로) + `state["engine"]="qwen3_tts"`
+  · 그 밖의 값은 `ValueError`(조용히 대체 금지).
+- `cut_filter(speed)` (253행): 인자 `lead_silence: float = 0.03` 추가 → `start_silence={lead_silence:g}`. `edge_sunhi` 는 **0**(앞무음 0.00초 유지), 그 외는 지금 값 0.03.
+- `make_voice()` (330행):
+  · 음성 파일을 **엔진별 폴더**로 분리: `tag = "sunhi" if engine == "edge_sunhi" else ("qwen" if engine == "qwen3_tts" else "clone")`, `vd = WORK / "voice" / tag` → 재사용(`reuse`) 때 다른 엔진 wav 를 잘못 쓰지 않는다.
+  · `engine` 은 `state.get("engine")`(합성 결과) 우선, 없으면 `eng`. `speed = tts_speed(engine)` 로그는 지금 그대로.
+  · `assemble()` 안의 `engine = state.get("engine") or ("qwen3_tts_clone" if av.available() else "fallback")` (지금 코드) 를 반드시 고친다 — reuse 로 합성을 건너뛰면 `edge_sunhi` 가 아니라 복제/폴백으로 잡혀 속도가 틀어진다. 새 식: `engine = state.get("engine") or (ECON_ENGINE if ECON_ENGINE in ("anchor_v2","qwen") else "edge_sunhi")` (anchor_v2 인데 `av.available()` 이 False 면 `edge_sunhi`).
+  · `cut_filter(speed, lead_silence=0.0 if engine == "edge_sunhi" else 0.03)` — `assemble()` 안 두 곳(문장 wav → `_48k.wav`)에 같은 값.
+  · `EMPHASIS` 가 있고 engine 이 `anchor_v2`/`qwen3_tts_clone` 이 아니면 강조는 **적용하지 않고** `log("강조 미적용(engine=…): edge_sunhi 는 강조 후처리 없음 — 필요하면 tts_engine=anchor_v2")` 만 남긴다(주문서마다 목소리가 조용히 바뀌면 안 된다).
+  · `master_announcer_voice(raw, mastered)` (381행) → `master_econ_anchor_voice(raw, mastered)`. 반환 `m` 의 `lufs`·`true_peak` 를 `voice_info.json`/리포트에 남긴다(`{"engine","voice","rate","pitch","speed","master":"anchor266","lufs","true_peak"}`).
+  · `lead = 0.2`(첫 문장 앞 여백)는 **그대로 둔다** — 영상 오프닝 설계값이고 이번 잠금 대상이 아니다.
+
+2-3. `stats_longform/longform_render.py` (16:9 롱폼)
+- `--engine` 기본값 `"qwen"` → `"edge"` (652행). `choices` 는 `["edge","qwen"]` 그대로.
+- `_tts_batch(items, engine)` (137행) edge 분기: `ko-KR-SunHiNeural` `-3%` 를 **지우고** `econ_voice.speak_many(items, log=log)` 로 만든다(문장 wav 48k 모노, 마스터 없음). qwen 분기는 손대지 않는다.
+  반환값: edge 분기 `"edge_sunhi"`, qwen 분기 `"qwen3_tts"`(지금 문자열 유지). 실패 시 그 문장을 명시하고 예외(조용히 넘어가지 않는다).
+- `make_voice()` (207행):
+  · `eng_eff = "qwen3_tts" if str(eng).startswith("qwen") else "edge_sunhi"`; `speed = tts_speed(eng_eff)`; `rep["tts_speed"]`(794행)도 이 값, pcm 캐시 이름 `f"{ch['id']}_{i:03d}_48k_x{speed:.2f}.wav"` (232행 — 지금 `ECON_TTS_SPEED` 를 쓰는 부분).
+  · 필터: `... start_silence={0.0 if eng_eff == "edge_sunhi" else 0.03}, areverse ... , atempo` — `econ_atempo()` 대신 `atempo_for(eng_eff)`(speed 1.0 이면 `atempo` 생략).
+  · 문장 wav 는 **엔진별 폴더** `vd = WORK / "voice" / ("qwen" if eng_eff == "qwen3_tts" else "sunhi")`.
+  · `master_announcer_voice(full, mastered)` (260행) → `master_econ_anchor_voice(full, mastered)`.
+  · 리포트: `rep["tts_speed"]`, `rep["tts_engine"]`, `rep["tts_voice"]`, `rep["master"]="anchor266"` 추가(기존 키 유지).
+
+2-4. `econ_cartoon/render.py` (1분 경제 카툰 쇼츠)
+- `tts(ep, wd)` (1110행):
+  · `voice = ep.get("voice") or econ_voice.VOICE`, `rate = ep.get("rate") or econ_voice.RATE`, `pitch = ep.get("pitch") or econ_voice.PITCH`.
+  · **기본값을 쓰는 경우(= ep 에 voice/rate 가 없을 때)와 `voice == "ko-KR-SunHiNeural"` 인 경우**는 `econ_voice.speak(spoken, wav, voice=voice, rate=rate, pitch=pitch, master=False)` 로 만든다.
+  · 그 밖(에피소드가 `ko-KR-InJoonNeural` 등 **명시한 다른 목소리**)은 지금 `T.synth_with_retry` 경로 그대로 — 기존 볼린저 시리즈 소리가 바뀌면 안 된다(명시 예외).
+  · 캐시 해시(1119행)에 `pitch` 와 `econ_voice.MASTER_VERSION` 을 넣는다: `f"{voice}|{rate}|{pitch}|{tempo}|{econ_voice.MASTER_VERSION}|{spoken}"` — 예전 캐시 wav 재사용 금지.
+  · `build_narration()` 결과(nar)를 `subtitles()` 전에 `econ_voice.master_file(nar)` 로 한 번 마스터(길이 불변). 실패하면 렌더를 멈추지 말고 `warns.append("마스터 실패: …")` + 원본 유지(지금 mux 의 loudnorm 이 최종 그물).
+  · 리포트에 `report["tts"] = {"engine": "edge_sunhi"|"custom"|…, "voice","rate","pitch","master":"anchor266","lufs","true_peak"}` 추가.
+
+2-5. 주문서 키 (`stats_longform/shorts_issue_json.py` + `studio/direct_run.py`)
+- `studio/direct_run.py` `JOB_KEYS["issue_short"]` (28행)에 `"tts_engine"` 추가. `check_issue()` 에서 값 검증: `None` 또는 `{"edge_sunhi","anchor_v2","qwen"}` 만 허용, 그 밖은 `ValueError("tts_engine: edge_sunhi | anchor_v2 | qwen 중 하나여야 합니다")`.
+- `shorts_issue_json.render_all()` (207행)에서 `s2.ECON_ENGINE = o.get("tts_engine")`, 로그 `TTS 엔진 지정: …`.
+- 기본값은 **edge_sunhi**(키가 없을 때). 이 키가 없는 기존 주문서도 그대로 돈다(전부 새 기본 음성으로 나간다 — 그게 이번 결정이다).
+
+■ 3. 테스트 (네트워크·GPU 없이 도는 것 우선, `studio\.venv\Scripts\python.exe -m pytest … -q`)
+3-1. `tests/test_econ_voice.py` (신규)
+1) 상수: `ENGINE=="edge_sunhi"`, `VOICE=="ko-KR-SunHiNeural"`, `RATE=="+15%"`, `PITCH=="+3Hz"`, `SPEED==1.0`.
+2) `params()`: 빈 값 → 위 기본값 / `{"tts_engine":"anchor_v2"}` → speed 1.0·engine anchor_v2 / `{"tts_engine":"qwen"}` → speed 1.17 / `{"voice":"ko-KR-InJoonNeural","rate":"+8%","pitch":"+0Hz"}` → 덮어쓰기.
+3) `trim_pcm`: `wave` 로 20ms 무음 + 100ms 사인(48k·16bit 모노) 을 만들어 트림 → `lead_ms == 0`, `after_sec` 0.100 ± 0.005 + 꼬리 0.080 ± 0.005.
+4) `lead_silence`: 위 트림본 → 0.0 (앞에 20ms 무음을 일부러 남긴 파일은 0.02 ± 0.005).
+5) `speak()` (ffmpeg 있고 `edge_tts` import 가능할 때만, 아니면 `pytest.skip`): `synth_mp3` 를 monkeypatch 해 0.5초 톤 wav 로 바꿔 `speak(..., master=True)` → 반환 `lead_silence in (0.0, 0.001)`·`lufs` 가 -15.5~-12.5·`seconds` 0.4~0.7. (네트워크 호출 금지)
+6) `master_econ_anchor_voice`: 필터 문자열에 §1 의 7개 조각이 전부 들어 있는지 + 결과 LUFS -15.0~-13.0, true_peak ≤ -1.2 (ffmpeg 없으면 skip).
+3-2. `tests/test_audio_mastering.py` — 기존 테스트 **한 줄도 고치지 않고** 통과. `ECON_ANCHOR_FILTER` 조각 검사만 추가(기존 `ANNOUNCER_FILTER` 가 바뀌지 않았는지도 함께 확인: `highpass=f=80` 이 그대로).
+3-3. `tests/test_shorts_02_speed.py` — 기존 기대값을 새 규칙에 맞게 고친다: `tts_speed("edge_sunhi")==1.0`, `tts_speed("qwen3_tts_clone")==1.0`, `tts_speed("fallback")==1.17`, `tts_speed(None)==1.17`, `ECON_TTS_SPEED` 를 1.10 으로 줘도 `edge_sunhi` 는 1.0, `cut_filter(1.0, lead_silence=0.0)` 에 `start_silence=0` 이 들어가고 `atempo` 가 없는지.
+3-4. `tests/test_direct_run.py`(또는 `tests/test_issue_short_json.py`) — `tts_engine: "edge_sunhi"` 가 통과하고, `tts_engine: "sohee"` 같은 미지원 값이 `ValueError` 인지 1개씩.
+3-5. 기존 `tests/test_focus_short.py`·`tests/test_focus_short_hook_impact.py`·`tests/test_anchor_voice.py` 는 **고치지 않고** 통과해야 한다(리빙픽·복제 경로 무영향 확인).
+3-6. `studio\.venv\Scripts\python.exe -m pytest tests -q` — 기존 실패가 있으면 이름을 그대로 적고, **새 실패 0**.
+
+■ 4. 샘플 생성·검증 (승인된 4번과 같은 소리인지 수치로 확인)
+4-1. `studio\.venv\Scripts\python.exe -m ai_gateway.econ_voice --sample --out work/267_econ_voice`
+4-2. 기대: `sample_267_sunhi.wav` 앞무음 **0.00초**, LUFS **-14.5~-13.5**, true_peak ≤ -1.2, 길이 **9.5~11.0초**
+     (`#266` 승인본 `4_sunhi_edge_anchor.mp3` 는 10.2초 — ±0.8초 안이면 같은 세팅으로 본다).
+4-3. `report.json` 의 값을 그대로 보고에 적는다. 기대와 다르면 **코드를 더 고치지 말고 차이만 적는다**(다음 지시서에서 조정).
+4-4. (가능하면) 3문장짜리 짧은 대본으로 `speak_many` 를 돌려 문장별 `lead_silence` 최대값이 `≤0.005` 인지 확인 — `--text` 를 세 번 부르거나 임시 파이썬 한 줄로.
+
+■ 5. 문서 (같은 커밋)
+- `BRAND_DESIGN_SYSTEM.md` §8(내레이션): 맨 끝에 한 줄 —
+  "경제 채널(`숫자로 읽는 세상`) 기본 성우는 **Edge SunHi `+15%` · `+3Hz` + 경제 앵커 마스터**(`ai_gateway/econ_voice.py`, #267). 속도 배수는 1.0(rate 안에 반영). 리빙픽 제품 쇼츠는 이 값을 쓰지 않는다(소희 유지)."
+- 같은 문서 §13(롱폼) 「내레이션」 행: `edge-tts ko-KR-InJoonNeural` → "**Edge SunHi `+15%`·`+3Hz`** + 앵커 마스터(`ai_gateway/econ_voice.py`, 기본 `--engine edge`) — `--engine qwen` 이면 소희" 로 고치고 코드 위치에 `longform_render.py::_tts_batch` 유지.
+- 같은 문서 §15(카툰) 「내레이션」 행: "기본 **Edge SunHi `+15%`·`+3Hz`** + 앵커 마스터(주문서 `voice`/`rate`/`pitch` 가 없을 때). 기존 볼린저 시리즈는 주문서에 인준이 명시돼 있어 그대로" 로 고친다.
+- `docs/CLAUDE_DETAIL.md` 「## 경제·통계 채널」 첫 줄로 불릿 추가: "기본 성우 = `ai_gateway/econ_voice.py` **Edge SunHi +15%·+3Hz + 앵커 마스터**(#267). 이슈 쇼츠 주문서 `tts_engine`(`edge_sunhi` 기본·`anchor_v2`·`qwen`)으로만 바꾼다. 리빙픽은 소희 그대로."
+- `STANDARDS.md` §11: 말속도 불릿을 "Edge SunHi(기본)는 **1.0배속** — 속도는 `+15%` 로 이미 들어 있다. anchor_v2 복제도 1.0. 소희 폴백만 `ECON_TTS_SPEED=1.17`(1.2 초과 금지)." 로 고친다.
+- `CLAUDE_HISTORY.md` 맨 끝에 `## #267 경제 채널 기본 성우 잠금 — Edge SunHi +15% +3Hz + 앵커 마스터` ①요약 ②근거 커밋 ③유효 형식(주문서 `tts_engine`, 기본값, 예외 규칙) 추가.
+- 앵커 스튜디오(`studio/anchor_tuner/`): 코드 변경 없음. `docs/reviews/` 새 보고서는 만들지 않는다. §5 첫 불릿에 "앵커 스튜디오 미리보기 오디오도 `python -m ai_gateway.econ_voice --text … --out work/anchor_studio_267/audio_11s.wav` 로 만든 SunHi 파일을 쓴다(고정 파일 `schema.AUDIO` 는 historical base)" 한 줄만 덧붙인다.
+
+■ 6. 커밋·되돌리기
+- 브랜치 `main` 에 **1커밋**: `feat(econ_voice): #267 경제 채널 기본 성우 잠금 — Edge SunHi +15% +3Hz + 앵커 마스터`
+- stage 는 바꾼 코드·테스트·문서만(`ai_gateway/econ_voice.py`, `ai_gateway/audio_mastering.py`, `stats_longform/common.py`, `stats_longform/shorts_02.py`, `stats_longform/shorts_issue_json.py`, `stats_longform/longform_render.py`, `econ_cartoon/render.py`, `studio/direct_run.py`, `tests/*`, 문서 4개). `queue/`·`rendered/`·`work/`·`tts_venv/`·`models_*`·`repo/` 는 stage 금지.
+- 테스트가 통과하지 못하면 **커밋하지 말고** `git checkout -- <바꾼 파일들>` 로 되돌린 뒤 실패 내용(테스트 이름·메시지 첫 200자)을 보고한다(반쯤 고친 상태로 main 을 남기지 않는다).
+- 푸시는 지금 규칙대로(force 금지). `git pull --rebase` 가 필요하면 그대로 한다.
+
+■ 7. 하지 말 것 (전체)
+- `studio/pipeline/focus_short.py`·`studio/pipeline/tts.py`·`ai_gateway/registry.py` 의 기본값(소희·Gemini·SunHi 폴백) 수정 금지 — 리빙픽·다른 채널이 같이 쓴다.
+- `ANNOUNCER_FILTER`·`master_announcer_voice` 변경 금지(추가만).
+- 기존 에피소드 JSON(`econ_cartoon/episodes/*.json`)의 `voice`/`rate` 수정 금지 — 인준 시리즈는 그대로 둔다.
+- 실존 인물 음성 복제·모사·클론 금지. 새 패키지 설치 금지. 비밀값(토큰·키) 출력·커밋 금지.
+- 영상 렌더·업로드·댓글·틱톡 금지. `queue/` 읽기·쓰기 금지. `repo/` 수정 금지.
+- `tools/voice_anchor_266.py` 는 그대로 둔다(승인 샘플 도구 — 참고만).
+
+■ 8. 보고 형식 (CLAUDE.md: 3줄 이내 쉬운 한국어 + 표)
+1) `잠금: econ_voice.py(Edge SunHi +15%·+3Hz + 앵커 마스터) · 경제 경로 3곳 배선 · 커밋 <해시>`
+2) `샘플: 앞무음 0.00s · LUFS -14.x · true_peak -x.x · 길이 xx.x초 (승인본 10.2초)`
+3) `테스트: pytest tests 전체 — 새 실패 0 (기존 실패: …)`
+ + 부록 표: 바꾼 파일 | 무엇이 바뀌었나 | 지금 기본값 / 주문서 `tts_engine` 별 동작(edge_sunhi·anchor_v2·qwen) / 기대와 다른 수치가 있으면 그 차이 / 리빙픽 무영향 확인(테스트 이름).
