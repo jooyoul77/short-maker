@@ -1,0 +1,77 @@
+[269b] 블로그 자동화 2/2 — 구글 블로거 08:00 + 토요 매거진 11:00 + 스케줄러·킬스위치
+작성: 금떵이 2026-12-13 15:00 · 리포 jooyoul77/short-maker (D:\shorts-maker) · 기준 main 4e2b664
+
+분할 근거: #269(31.7KB)가 `Error: Reached max turns (50)`(1,603초)로 실패해 두 개로 나눴다. **이 지시서는 2/2**이고, 네이버 코어는 #269a 가 만든다.
+예상 40~60분. **턴 25~30 안에 끝낸다**(턴 관리: 파일 하나를 여러 턴에 고치지 말고 한 턴에 여러 파일을 Write, `pytest` 전체는 처음·마지막 2회만, 넘치면 남은 것을 잘라 커밋하고 결과 로그에 적는다. 미완을 완료로 적지 않는다).
+
+■ 0. 선행 확인 (5분 — 여기서 멈출 수 있다)
+ 0-1 `cd /d D:\shorts-maker` → `git log -1 --oneline` · `git status --short` · `dir /b blog_auto`
+ 0-2 필수 파일: `blog_auto\run.py` `blog_auto\slots.py` `blog_auto\publish_naver.py` `blog_auto\config\blog_auto_schedule.json` `blog_auto\config\blog_feedback_rules.json` `blog_auto\state\status.json` `tests\test_blog_auto_core.py`
+   · 하나라도 없으면 **여기서 멈춘다**(직접 만들지 않는다). 결과 로그 맨 위에 `PRECONDITION_269A_INCOMPLETE: <없는 경로>` 한 줄을 남기고 **exit 3**.
+   · `git status --short` 에 `blog_auto\`·`tests\test_blog_auto_*` 미커밋 변경이 있으면 역시 멈추고 그 파일 목록만 보고한다(부분 완료 상태를 덮지 않는다).
+ 0-3 기준선 `... -m pytest tests -q > work\269b_pytest_before.txt` — **실패 테스트 이름 집합**만 적는다.
+ 0-4 `... -m blog_auto.local_review --models` 로 감수 모델 상태를 확인해 결과 로그에 붙인다.
+ 0-5 실제 모듈 이름이 이 지시서와 다를 수 있다(269a 가 이름을 바꿨으면 **실제 이름을 따른다**). `dir /b blog_auto` 결과를 먼저 적는다.
+
+■ 1. 구글 블로거 08:00 (`publish_blogger.py`)
+ 1-1 방식: 집 PC 크롬 프로필(구글 로그인 살아 있는 것)로 Playwright 접속 → `https://www.blogger.com/blog/post/edit/6289148162936921205/new` → 제목 입력 → **HTML 보기**에 본문 HTML 붙여넣기 → 라벨 `글로벌 경제·시장` → 게시 → 공개 URL 확인.
+ 1-2 이미지: Blogger 편집기는 외부 URL 이미지를 그대로 쓰므로 그래프 PNG 를 `blog_assets\YYYY-MM\<파일>.png` 로 **커밋·푸시**해 `https://raw.githubusercontent.com/jooyoul77/short-maker/main/blog_assets/...` URL 로 넣는다. 푸시 실패 시 HTML 표로 대체 + `warn: blogger_images_local_only`. 30일 지난 `blog_assets` 정리 커밋은 선택.
+ 1-3 로그인·인증 화면(`accounts.google.com` 리다이렉트·`로그인`·캡차·2단계) → **재시도 0회**, `error_state=blogger_needs_login`, 알림. **구글 비밀번호·2단계 코드를 자동 입력하지 않는다(정책).**
+ 1-4 게시 후 피드(`https://infra-tech-kr.blogspot.com/feeds/posts/default?alt=json`)로 제목 확인 → 없으면 **1회만** 재시도 → 실패면 `publish_failed`.
+ 1-5 `--preflight`: 로그인 확인 + HTML 보기 진입 + **임시저장까지만**(게시 금지). 통과하면 `blogger_0800` 을 `enabled=true`·`active_from="2026-12-15T08:00"` 으로 켠다. 통과 못 하면 꺼진 채 `blogger_needs_setup` 으로 남기고, **12/14 08:00 은 금떵이가 계속 맡는다 / 첫 자동 발행은 12/15 08:00** 이라는 사실을 결과 로그 맨 위에 적는다.
+ 1-6 글 구성(프롬프트·HTML 조립): 시세 나열 금지 — 그날 핵심 키워드 1개를 이야기로. 그래프 1~2장 + 지표표 → 왜 지금 터졌나 → 배경 맥락 1문단 → 내 지갑·투자엔 무슨 뜻인가. 700~1,000자. 하단에 `숫자로 읽는 세상` 유튜브 채널(`https://www.youtube.com/@숫자로_읽는_세상`) **클릭형 `<a href target="_blank">`** 과 면책 `본 글은 공개된 거시경제 지표와 시장 일정 정리를 목적으로 하며, 특정 종목의 매수·매도를 권유하지 않습니다.`
+ 1-7 그래프: matplotlib(한글 폰트 `Malgun Gothic`) 1200×675 2장. 깨짐을 눈으로 볼 수 있게 파일 경로를 로그에 남긴다. 미국 마감지수·금리·환율·유가·금·일정은 facts(그라운딩/RSS) 값만 쓴다.
+
+■ 2. 토요 매거진 11:00
+ - `slots.py` 에 `magazine_sat`(at `11:00`, weekday 5, `active_from` **2026-12-19T11:00**, chars [700,900], category `★ 시즌 매거진·룩북` no 14, affiliate false) 추가.
+ - 5주 로테이션(리빙→건강→여행→패션/뷰티→시즌·자동차)을 `blog_auto\state\magazine.json` 에 들고 돈다. **2026-12-19 는 여행 Vol.2**(건강 Vol.2 가 12/12 발행).
+ - 구성: 에디터 레터 + INDEX 비교표 + ITEM 01~04 큐레이션. **쿠팡 링크·링크 카드·대가성 문구 0건.** 룰 파일 `check_params` 에 `magazine`(`cta_max:0`,`affiliate_links:0`, chars [700,900])이 없으면 추가하고, §1-6 블로거용 `blogger_econ`(`cta_max:1`,`affiliate_links:0`, chars [700,1000])도 함께 추가한다.
+
+■ 3. 스케줄러 (Windows 작업 스케줄러 · 로그온 상태 실행)
+ - `run_blog_auto.bat`: `cd /d "%~dp0"` · `set PYTHONUTF8=1` · `studio\.venv\Scripts\python.exe -m blog_auto.run --due --publish` · 로그 append. `--due` 는 **지금 시각과 10분 안에 있는 슬롯을 스스로 찾는다**(없으면 조용히 종료, 종료코드 0).
+ - `blog_auto_hidden.vbs`(창 없이 실행) + **`scripts\register_blog_auto_tasks.ps1`**: 트리거 5개(매일 08:00·10:30·15:00·19:30, 매주 토 11:00), **`-StartWhenAvailable` 끄기**(늦게 도는 실행 금지), `-MultipleInstances IgnoreNew`, `-ExecutionTimeLimit 45분`, `-AllowStartIfOnBatteries -DontStopIfGoingOnBatteries`, `-WakeToRun` 끄기, Principal `InteractiveToken / Limited`, 작업명 `blog-auto`. 원본은 루트 `install_worker_task.ps1`(19~26행: `New-ScheduledTaskSettingsSet` + `Register-ScheduledTask` + `schtasks` 폴백)을 그대로 본뜬다. 등록 뒤 `Get-ScheduledTask`·`Get-ScheduledTaskInfo` 결과(상태·트리거 5개)를 `install_blog_auto_task.log` 에 남긴다.
+ - `scripts\unregister_blog_auto_tasks.ps1`(해제) · `00_blog_auto_dryrun.bat`(수동 드라이런) · **`00_blog_auto_stop.bat`**(`config\blog_auto_schedule.json` 의 `kill_switch` 를 true 로 쓰고 작업 중지, 다시 켜는 방법을 주석 1줄).
+ - **등록은 이번에 실행하지 않는다** — 집 PC에서 사람이 `scripts\register_blog_auto_tasks.ps1` 을 한 번 돌린다(결과 로그에 그 명령 1줄을 적는다). 문법 검사만: `powershell -NoProfile -Command "$e=$null;[void][System.Management.Automation.Language.Parser]::ParseFile('scripts\register_blog_auto_tasks.ps1',[ref]$null,[ref]$e); if($e){$e}else{'ok'}"`.
+
+■ 4. config 갱신 — `blog_auto\config\blog_auto_schedule.json`
+ `blogger_0800`(at `08:00`, window_min 10, `active_from":"2026-12-15T08:00"`, **`enabled":false`** — preflight 통과 시 true, chars [700,1000], affiliate false) 과 `magazine_sat` 을 추가한다. **기존 네이버 3슬롯 값(`active_from":"2026-12-14T10:30"` 포함)은 한 글자도 바꾸지 않는다.**
+
+■ 5. 테스트 (네트워크·발행 0건)
+ `tests\test_blog_auto_core.py` 에 케이스를 추가하거나 `tests\test_blog_auto_blogger.py` 새 1개:
+ · blogger HTML 조립: `img`·`<a target="_blank">`·면책 문구·라벨·제목
+ · blogger 로그인 화면 → 재시도 0회, `blogger_needs_login`
+ · 매거진 로테이션: 2026-12-19 → 여행 Vol.2, 본문 제휴 링크 0건
+ · schedule 로딩: `blogger_0800` `enabled=false` → `not_active`, `active_from` 이전 → `not_active`
+ · `--due`: 11:03 에 `magazine_sat` 선택 / 11:20 에는 없음
+ 마지막 `... -m pytest tests -q` **한 번** — 기준선 대비 **새 실패 0**.
+
+■ 6. 문서 (`docs\blog-auto.md` — 파일이 없으면 269a 뼈대에 이어 쓴다)
+ - 맨 위에 **겹침 경계 표**: 12/13 오늘은 금떵이 / 12/14 10:30·15:00·19:30 네이버부터 파이프라인 / 12/15 08:00 블로거(preflight 통과 시) / 12/19 11:00 매거진.
+ - 슬롯·시각·`active_from` 표(5슬롯), 상태 파일·error_code 표, 멈추기(`00_blog_auto_stop.bat`)·재실행(`--slot ... --force`), 피드백 룰 추가법, 알려진 한계(쿠팡 IP 차단·구글 로그인 만료·Ollama 다운 시 동작), 작업 등록·해제 명령.
+ - `blog_auto\README.md` 3줄 요약 + 명령 예시.
+
+■ 7. 검증·드라이런 (각 1회만)
+ ① `... -m blog_auto.run --slot blogger_0800 --dry-run --force` — 발행 없음, 결과·원고 경로 기록
+ ② `... -m blog_auto.run --slot blogger_0800 --preflight` — **1회만**. 실패하면 재시도 없이 `blogger_needs_setup` 기록
+ ③ `... -m blog_auto.run --slot magazine_sat --dry-run --force` — 매거진 로테이션·링크 0건 확인
+ ④ `... -m blog_auto.run --due` (지금이 슬롯 시간이 아니면 "없음"으로 조용히 끝나는지 확인)
+ 제미나이 키가 없어 draft 단계에서 멈추면 그 사실만 적고(재시도 금지) ①②의 실행 여부만 보고한다.
+
+■ 8. 하지 말 것
+ - 어떤 슬롯도 실제 발행하지 않는다(`--publish` 금지). 12/14 08:00 발행 금지.
+ - 네이버 코어(269a)의 룰 문장·톤·검사 기준·`active_from` 을 바꾸지 않는다(필요한 `magazine`·`blogger_econ` scope 추가만).
+ - 구글 로그인 자동 입력·캡차 우회·새 계정·새 패키지 설치 금지. `queue\`·`rendered\` 수정 금지(읽기만).
+ - 작업 스케줄러를 실제로 등록하지 않는다(**스크립트만** 만든다). 비밀값 출력·커밋·로그 금지.
+ - 실패·미확인을 성공으로 적지 않는다.
+
+■ 9. 커밋·결과 로그
+ - stage: `blog_auto\**` `tests\test_blog_auto_*` `docs\blog-auto.md` `scripts\register_blog_auto_tasks.ps1` `scripts\unregister_blog_auto_tasks.ps1` `run_blog_auto.bat` `blog_auto_hidden.vbs` `00_blog_auto_*.bat` `blog_assets\**`. 그 밖(`queue\`·`rendered\`·`work\`·비밀값) 금지.
+ - 커밋 1~2개(blogger+magazine / scheduler+docs), 브랜치 `main`, push 후 해시 기록.
+ - `work\269b_result.md`: 선행 확인 · preflight 결과 · 드라이런 3건 요약(원고 경로) · 테스트(새 실패 0) · 등록 스크립트 경로와 사람이 실행할 명령 1줄 · 커밋 SHA.
+
+■ 보고 (4줄 + 표)
+ 1) `선행: #269a <완료> · blog_auto 모듈 <이름들>`
+ 2) `블로거: preflight <성공/실패> · enabled <true/false> · dry-run <글자수·이미지>`
+ 3) `매거진: 12/19 여행 Vol.2 <준비 여부> · 제휴 링크 0건 <확인>`
+ 4) `스케줄러: <스크립트 경로> · 트리거 5개 <확인> · 킬스위치 <경로> · 커밋 <해시>`
+ + 표: 드라이런 3건(슬롯·글자수·이미지·verdict·원고 경로) · 기대와 다른 점 · 다음 결정거리(preflight 통과 후 12/15 08:00 블로거 자동 발행을 켤지 — **등록 스크립트 실행은 사람이**).
