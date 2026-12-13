@@ -1,0 +1,37 @@
+{
+  "schema": "blog_auto_status_v1",
+  "slots": {
+    "blogger_0800": {
+      "state": "not_active",
+      "title": "",
+      "url": "",
+      "keyword": "",
+      "started_at": "08:00:01",
+      "finished_at": "08:01:00",
+      "duration_sec": 0.0,
+      "attempts": 0,
+      "chars": 0,
+      "image_count": 0,
+      "links": 0,
+      "rules_hash": "400779430310",
+      "warnings": [],
+      "unverified_numbers": [],
+      "review_model": "",
+      "review_model_source": "",
+      "error_code": "",
+      "error": "",
+      "report": "rendered\\blog_auto\\20261214_blogger_0800_report.json",
+      "subid_added": 0,
+      "subid": "",
+      "mode": "publish",
+      "circuit": "safe"
+    }
+  },
+  "open_errors": [],
+  "last_ok": {
+    "slot": "",
+    "at": ""
+  },
+  "day": "2026-12-14",
+  "updated_at": "2026-12-14 08:00:01"
+}

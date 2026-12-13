@@ -1,16 +1,91 @@
 {
   "schema": "blog_index_health_v1",
-  "updated_at": "2026-12-14T02:30:00+09:00",
-  "checked_at": "",
+  "updated_at": "2026-12-14T08:00:01+09:00",
+  "checked_at": "2026-12-14T08:00:01+09:00",
   "blog_id": "ohjooyoul",
   "mode": "safe",
   "mode_changed_at": "2026-12-14T02:30:00+09:00",
   "mode_reason": "bootstrap: 초기 안전모드(하루 1편·링크 0)",
   "manual_until": "",
-  "counts": {"indexed": 0, "missing": 0, "unknown": 0},
-  "streak": {"indexed_from_newest": 0, "missing": 0},
-  "posts": [],
-  "summary": ["아직 점검 전 — 첫 점검은 22:00 또는 다음 발행 실행 때"],
+  "counts": {
+    "indexed": 0,
+    "missing": 5,
+    "unknown": 0
+  },
+  "streak": {
+    "indexed_from_newest": 0,
+    "missing": 5
+  },
+  "posts": [
+    {
+      "date": "2026-12-13",
+      "slot": "",
+      "title": "AI 비서 피클 사용 후기 | 매일 새벽 4시 초기화, 블로그·쇼츠 자동화 4가지",
+      "log_no": "224514742702",
+      "url": "https://blog.naver.com/ohjooyoul/224514742702?fromRss=true&trackingCode=rss",
+      "query": "AI 비서 피클 사용 후기 | 매일 새벽 4시 초기화, 블로그·쇼츠 자동화 4가지",
+      "verdict": "MISSING",
+      "reason": "no_result",
+      "evidence": "검색결과 없음 문구 확인",
+      "html_len": 113682,
+      "checked_at": "2026-12-14T08:00:01+09:00"
+    },
+    {
+      "date": "2026-12-13",
+      "slot": "",
+      "title": "발마사지기 3방식 차이 | 롤링·공기압·EMS, 8만~10만 원 3종 단점 비교",
+      "log_no": "224514686327",
+      "url": "https://blog.naver.com/ohjooyoul/224514686327?fromRss=true&trackingCode=rss",
+      "query": "발마사지기 3방식 차이 | 롤링·공기압·EMS, 8만~10만 원 3종 단점 비교",
+      "verdict": "MISSING",
+      "reason": "not_in_page1",
+      "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
+      "html_len": 403085,
+      "checked_at": "2026-12-14T08:00:01+09:00"
+    },
+    {
+      "date": "2026-12-13",
+      "slot": "",
+      "title": "방한커튼 vs 뽁뽁이 차이 | 창가 냉기 잡는 3방식, 다이소 단냉 커튼 904원부터",
+      "log_no": "224514452124",
+      "url": "https://blog.naver.com/ohjooyoul/224514452124?fromRss=true&trackingCode=rss",
+      "query": "방한커튼 vs 뽁뽁이 차이 | 창가 냉기 잡는 3방식, 다이소 단냉 커튼 904원부터",
+      "verdict": "MISSING",
+      "reason": "not_in_page1",
+      "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
+      "html_len": 406319,
+      "checked_at": "2026-12-14T08:00:01+09:00"
+    },
+    {
+      "date": "2026-12-13",
+      "slot": "",
+      "title": "사주·타로 무료 테스트 페이지 열어 뒀어요 | 가입·결제 없이",
+      "log_no": "224514441172",
+      "url": "https://blog.naver.com/ohjooyoul/224514441172?fromRss=true&trackingCode=rss",
+      "query": "사주·타로 무료 테스트 페이지 열어 뒀어요 | 가입·결제 없이",
+      "verdict": "MISSING",
+      "reason": "not_in_page1",
+      "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
+      "html_len": 583040,
+      "checked_at": "2026-12-14T08:00:01+09:00"
+    },
+    {
+      "date": "2026-12-13",
+      "slot": "",
+      "title": "전기주전자 스텐 vs 유리 차이 | 물때·연마제·전기세까지 3방식 비교",
+      "log_no": "224514225746",
+      "url": "https://blog.naver.com/ohjooyoul/224514225746?fromRss=true&trackingCode=rss",
+      "query": "전기주전자 스텐 vs 유리 차이 | 물때·연마제·전기세까지 3방식 비교",
+      "verdict": "MISSING",
+      "reason": "not_in_page1",
+      "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
+      "html_len": 790601,
+      "checked_at": "2026-12-14T08:00:01+09:00"
+    }
+  ],
+  "summary": [
+    "최근 5편 중 노출 0 · 누락 5 · 미확인 0 → 안전모드 유지/적용 (missing=5)"
+  ],
   "action_hint": "MISSING 2편 이상이면 안전모드 유지 / 최신 3편 연속 INDEXED 면 normal 복귀",
   "history": []
 }
