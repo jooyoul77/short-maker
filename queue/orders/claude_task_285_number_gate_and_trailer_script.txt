@@ -238,7 +238,9 @@ normalize_tts_text("3월 물가") == "3월 물가"    # 다른 달은 그대로
 
 요구:
 1. `--mode {complete,trailer}` 추가(기본 `complete`). `run` 이 `build_prompt(..., mode=a.mode)`·`validate(d, facts, mode=a.mode)`·
-   `finalize(..., mode=a.mode)` 로 넘긴다.
+   `finalize(d, name, facts, a)` 안에서 `a.mode` 를 보게 넘긴다(인자 하나 추가해도 된다).
+   `--beats` 를 주지 않으면 **complete=8, trailer=7** 로 정한다(`argparse` default 를 `None` 으로 두고 mode 로 결정).
+   그래야 프롬프트의 "비트 7개"와 규칙 ④의 "비트 {beats}개"가 어긋나지 않는다.
 2. `TRAILER_CTA = "전체 데이터와 해결책은 아래 관련 동영상에 있습니다"` (29자, LIM_CARD 60 이내).
    trailer 일 때 `DEFAULT_CTA`(구독 유도)를 쓰지 않는다. CLI `--cta` 는 그대로 우선.
 3. trailer 프롬프트 블록(기존 규칙 ①~⑧ 은 **그대로**, ⑨~⑬ 을 덧붙인다). ①(숫자는 facts 만)은 절대 완화하지 않는다.
