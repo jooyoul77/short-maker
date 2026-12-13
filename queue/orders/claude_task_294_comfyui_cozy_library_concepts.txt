@@ -1,0 +1,231 @@
+# 작업 #294 — Cozy Block Lofi 「세계의 비현실적인 도서관 + 살아있는 동물」 로컬 ComfyUI 시안 3장 (Z-Image Turbo / FLUX.2 klein 4B)
+
+작성: 금떵이 2026-12-14 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 기준일 **2026-12-14**
+성격: #292 시안 생성기에 **ComfyUI 백엔드 추가**(오픈소스·Apache-2.0·0원) + 설치 모델 점검 + **같은 3테마 로컬 시안 3장** + Gemini 시안과 **나란히 비교 시트**.
+주열님 요청: "제미나이가 뽑은 코지 도서관 시안 3장이랑 집 PC 로컬 ComfyUI(오픈소스, 0원) 결과를 비교해 보고 싶다. RTX 4070 12GB에 상업적 이용 가능(Apache 2.0) 최신 오픈소스 모델(Z-Image-Turbo 또는 FLUX.2 [klein] 4B)을 우리 스튜디오에 붙여라."
+전제: **#292 결과가 `cozy_lofi/output/concepts/` 에 있다**(Gemini 3장 + `concepts_report.json`). **프롬프트는 #292와 똑같은 것을 그대로 쓴다** — 모델 비교가 목적이므로 문장을 고치면 비교가 성립하지 않는다.
+
+## 0. 목표와 "끝났다"는 증거
+
+| # | 항목 | "끝났다"는 증거 |
+|---|---|---|
+| A | ComfyUI 환경·모델 점검 | `--comfy-check` 출력: ComfyUI **8188 up/down**, 이미지 모델별 `installed`/`license`/`commercial_ok`/용량 표, 자동 선택 모델 1개. 설치 0개여도 죽지 않고 표만 낸다 |
+| B | ComfyUI 백엔드 배선 | `generate_library_concepts.py --backend comfyui` (기본값은 `gemini` 그대로 → #292 동작 보존) |
+| C | 테스트 | `pytest tests\test_cozy_concepts_comfy.py -q` **전부 통과**(네트워크 0·GPU 0), 기존 `tests\test_cozy_library_concepts.py` 회귀 0 |
+| D | 로컬 시안 3장 | `cozy_lofi/output/concepts_comfy/` 에 **1920x1080 PNG 3장** + `concepts_report.json`(모델명·스텝·시간·피크 VRAM·경로) |
+| E | Gemini와 비교 | `compare_sheet.png` (좌 Gemini / 우 Comfy, 3행) 또는 `null` + 사유 |
+| F | 드라이브 복사 | `G:\내 드라이브\shorts-queue\cozy_concepts_comfy\` 에 3장+시트+비교시트 (경로 없으면 `skipped` 사유) |
+| G | 커밋 | `main` 에 push된 SHA |
+
+**이번 작업에서 하지 않는 것**: 영상 렌더·I2V·모션·오디오, 뽀모도로/10시간 본편, 유튜브·클립·블로그 업로드, `queue/` 투입, 스케줄러 등록, 유료 결제, 대용량 모델 자동 다운로드(§2-4).
+
+---
+
+## 0-1. 읽기·수정 범위 (토큰 한정 — 이 목록 밖은 열지 않는다)
+
+**읽어도 되는 것 (같은 파일 두 번 읽기 금지)**
+- `cozy_lofi/generate_library_concepts.py` — 전체 **1회**(#292 산출물. `STYLE`·`THEMES`·`PROMPTS`·`OUT_DIR`·`DRIVE_DIR`·`fit_1920x1080`·`convert_1920`·`make_sheet`·`drive_copy`·`_entry`·`run`·`main` 재사용 대상)
+- `ai_gateway/registry.py` — `MODELS` 의 `kind=="image"` 4개 항목, `COMFY_URL`, `comfy_models_dir`, `scan_comfy_files`, `scan_comfy_api`, `detect_installed` 만
+- `ai_gateway/adapters/comfyui_image.py` — `build_workflow`·`ComfyImageAdapter.__init__/is_up/generate` 시그니처와 반환 필드만
+- `ai_gateway/adapters/base.py` — `ImageRequest`·`ImageResult` 필드만
+- `studio/worker.py` — `comfy_up`·`comfy_portable_dir`·`build_comfy_cmd` (ComfyUI 켜는 방법 확인용, **수정 금지**)
+- `5_start_comfyui.bat` — 1회
+- `scripts/download_models.ps1` — `$Files`·`$Bundles` 표만(용량·sha256 확인)
+- `cozy_lofi/README.md` — "개별 도구" 절 1회
+- `STANDARDS.md` — §3(손 금지) 한 절
+- `.gitignore` — `output/` 무시 확인용 1회
+- `tests/test_ai_gateway.py` — registry 테스트 픽스처 패턴 참고만
+
+**열지 않는다**: `studio/pipeline/**`, `cozy_lofi/bot/**`, `cozy_lofi/server/**`, `cozy_lofi/live_*.py`, `cozy_lofi/ai_motion_attic.py`, `cozy_lofi/comfy_indoor_loop.py`(실행 금지), `pack_video.py`, `run_episodes.py`, `stats_longform/**`, `econ_cartoon/**`, `studio/worker.py` 외 `studio/*`, `youtube_uploader.py`, `docs/CLAUDE_HISTORY.md`, `.env`(값 금지).
+**호출 예산: 수정형 40회 이내.** 넘을 것 같으면 남은 항목과 이유를 적고 멈춘다.
+**기준 커밋**: `git pull --ff-only` 후 그 시점 `main` head. 시작할 때 `git log --oneline -1` 을 리포트에 적는다.
+
+## 0-2. 금지 (어기면 이 작업은 실패다)
+
+1. **프롬프트 수정 금지**: `STYLE`·`THEMES`·`PROMPTS` 문장은 #292 그대로. 모델 비교라서 문장이 달라지면 안 된다. 손대는 곳은 import·상수 추가·함수 추가·`main()` 분기뿐.
+2. **기존 파일 최소 수정**: 고치는 기존 파일은 `cozy_lofi/generate_library_concepts.py`(추가만) + `cozy_lofi/README.md`(1줄). **`ai_gateway/registry.py`·`router.py`·`adapters/*`·`studio/**` 는 한 줄도 고치지 않는다** — Z-Image Turbo·FLUX.2 klein 4B 는 **이미 등록돼 있다**(`license: apache-2.0`, `commercial_ok: true`).
+3. **영상·업로드 금지**: ffmpeg, ComfyUI I2V(Wan), `voxel_attic.py preview|full`, `comfy_indoor_loop.py`, `live_*.py`, `youtube_uploader.py`, `auto_upload.py`, `naver_blog_poster.py`, 브라우저 실행 금지.
+4. **큐·스케줄 금지**: `queue/` 파일 생성·이동·삭제 금지. 이 지시서 파일도 옮기지 않는다(워커가 옮긴다). `schtasks /Create|/Delete|/Run|/End` 금지(`/Query` 만).
+5. **대용량 자동 다운로드 금지**: 이번 실행에서 `--allow-download` 를 **쓰지 않는다**. Z-Image(bf16 11.5GB)+텍스트 인코더(7.5GB) 같은 20GB 다운로드를 워커 안에서 돌리면 타임아웃·hang 위험이 크다. **미설치면 설치된 모델로 3장을 뽑고, 설치 명령·용량·sha256 을 문서로 남긴다**(§2-4).
+6. **비밀값 금지**: `.env`·`GEMINI_API_KEY`·토큰 값을 읽거나 출력·커밋하지 않는다. 이 작업은 ComfyUI 로컬만 쓰므로 Gemini 키를 볼 필요가 없다.
+7. **GPU 독점 금지**: ComfyUI 를 끄거나 죽이지 않는다. 다른 GPU 작업(Ollama·렌더) 새로 시작하지 않는다. `kill_comfy`·`vram_guard` 로 남의 프로세스를 죽이지 않는다.
+8. **force push 금지**, 브랜치 `main` 그대로. 커밋에 PNG·리포트(`output/`) 넣지 않는다(`.gitignore` 가 막지만 확인한다).
+9. **AI 손·사람 금지**(`STANDARDS.md` §3): 프롬프트는 #292 그대로라 `no people, no hands` 부정문만 있고, 추가 문장을 넣지 않는다. 이미지 안 글자·워터마크·로고 금지.
+
+## 0-3. 판단·기록 규칙
+
+- 실측값만 쓴다. 모델명·스텝·소요초·피크 VRAM·파일 용량·해상도를 그대로 적는다. "생성됨"만 쓰지 않는다.
+- 실패는 `원인 1줄 + 다음에 필요한 것 1줄`.
+- 같은 프롬프트·같은 모델 결과가 이미 있으면 **재생성하지 않고 재사용**(`--force` 로만 재생성). 파일명에 `prompt_sha256` 앞 12자를 넣는다.
+- 파일명 규칙: `cozy_library_<n>_<theme>_<model_id>_<hash12>_raw.png` / `_1920x1080.png`
+  (예: `cozy_library_1_spiral_z_image_turbo_a1b2c3d4e5f6_1920x1080.png`)
+
+---
+
+## 1. 먼저 확인 — ComfyUI 환경 (이 결과로 경로가 갈린다)
+
+`studio\.venv\Scripts\python.exe` 로 실행한다. 세 줄의 출력을 리포트에 그대로 붙인다.
+
+```
+:: ① ComfyUI 8188 살아있나 + 설치 모델 표
+studio\.venv\Scripts\python.exe -c "from ai_gateway import registry; m=registry.detect_installed(); print('COMFY', registry.COMFY_URL, 'up=', __import__('studio.worker',fromlist=['comfy_up']).comfy_up()); [print(x['id'], x.get('installed'), x.get('license'), x.get('commercial_ok'), x.get('missing')) for x in m if x.get('kind')=='image']"
+
+:: ② ComfyUI portable 경로·모델 폴더
+studio\.venv\Scripts\python.exe -c "from studio.worker import comfy_portable_dir; from ai_gateway import registry; print(comfy_portable_dir(), registry.comfy_models_dir())"
+
+:: ③ 실제 파일 목록(폴더를 못 찾았을 때만 의미 있음 — 8188 이 켜져 있으면 API 로 읽는다)
+```
+
+- **8188 이 꺼져 있으면**: `5_start_comfyui.bat` 과 같은 방식(`studio.worker.comfy_portable_dir` + `build_comfy_cmd`)으로 **1회만** 띄우고 최대 120초 기다린다. 그래도 `comfy_up()==False` 면 **rc=3** 으로 멈추고 "ComfyUI 꺼짐 — `5_start_comfyui.bat` 더블클릭 후 재실행" 을 리포트 1줄로 남긴다(생성 0장, 억지로 다른 백엔드로 대체하지 않는다).
+- **이미지 모델이 하나도 `installed` 가 아니면**: rc=3 + §2-4 안내 문서만 남기고 멈춘다(무리한 다운로드 금지).
+- 표에 보일 것으로 예상되는 이미지 모델(레지스트리 기준 — 실측이 우선):
+
+| id | 라이선스 | 상업 | 비고 |
+|---|---|---|---|
+| `z_image_turbo` | apache-2.0 | ✅ | Tongyi Z-Image Turbo 6B, 8스텝·CFG1, bf16 11.5GB — **1순위** |
+| `flux2_klein_4b` | apache-2.0 | ✅ | FLUX.2 [klein] 4B(4B만 Apache-2.0, 9B는 비상업), 4스텝 — **2순위** |
+| `flux1_schnell` | apache-2.0 | ✅ | 현재 econ_cartoon·product_short 기본, 4스텝 — **3순위(이미 설치돼 있을 가능성 높음)** |
+| `illustrious_xl` | createml-openrail-m | ✅ | SDXL 계열 2D 작화, 24스텝 — 최후 폴백 |
+| `anima` | circlestone-nc | ❌ | **자동 선택 금지**(모델 라이선스 비상업) |
+
+---
+
+## 2. 구현 — `cozy_lofi/generate_library_concepts.py` 에 ComfyUI 백엔드 추가
+
+`#292` 파일에 **추가만** 한다. Gemini 경로(`--probe`·`--backend gemini`·기존 함수)는 손대지 않는다.
+
+### 2-1. 인자
+```
+--backend {gemini,comfyui}   기본 gemini (#292 그대로)
+--comfy-check                ComfyUI 상태·모델 표만 출력하고 종료(API 호출 0·GPU 0·파일 0)
+--comfy-model <id>           강제 모델 id (registry id)
+--allow-download             기본 꺼짐. §2-4 참고 — 이번 실행에서는 쓰지 않는다
+```
+환경변수 `COZY_COMFY_MODEL` 이 있으면 `--comfy-model` 다음 우선. `AI_GATEWAY_COMFY`(기본 `http://127.0.0.1:8188`)를 그대로 존중한다.
+
+### 2-2. 경로·상수 (추가)
+```python
+OUT_COMFY_DIR   = HERE / "output" / "concepts_comfy"
+DRIVE_COMFY_DIR = DRIVE_ROOT / "shorts-queue" / "cozy_concepts_comfy"
+GEMINI_DIR      = OUT_DIR                      # #292 결과(비교용, 읽기만)
+COMFY_W, COMFY_H = 1344, 768                   # 16:9, 16배수 → fit_1920x1080 으로 1920x1080
+COMFY_SEED       = 294
+COMFY_CHAIN    = ("z_image_turbo", "flux2_klein_4b", "flux1_schnell", "illustrious_xl")
+```
+
+### 2-3. 모델 선택
+```
+순서: --comfy-model  →  COZY_COMFY_MODEL  →  COMFY_CHAIN 중 installed && commercial_ok 인 첫 모델
+```
+- `registry.detect_installed()` 결과를 쓴다(직접 파일 스캔 금지).
+- `commercial_ok is not True` 인 모델은 **자동 선택에서 제외**(강제 지정했을 때만 쓰고 리포트에 `commercial_ok:false` 경고 1줄).
+- 고른 모델의 `default_steps`(없으면 8)를 그대로 `ImageRequest.steps` 로 넘긴다. `cfg`·`sampler`·`latent` 는 레지스트리 `workflow` 규칙에 맡긴다(그래프를 직접 만들지 않는다).
+
+### 2-4. 미설치 시 (이번 실행의 기본 경로)
+Z-Image·klein 이 없으면 **설치된 모델로 3장을 뽑고**(`flux1_schnell` 등) 아래 문서를 만든다 — `docs/reports/294_comfy_models.md`:
+
+1. 지금 설치된 것 / 빠진 것 표(§1 실측값).
+2. 4070 12GB 기준 권장: **Z-Image Turbo**(1순위) → **FLUX.2 klein 4B**(2순위).
+3. 정확한 명령(그대로 복사해 쓰게):
+   ```
+   scripts\download_models.bat -Pick 3 -DryRun     :: Z-Image Turbo — 계획만(다운로드 X)
+   scripts\download_models.bat -Pick 3             :: Z-Image Turbo 실제 다운로드 (약 20GB: unet 11.5GB + 텍스트 인코더 7.5GB + VAE 0.3GB)
+   scripts\download_models.bat -Pick 2             :: FLUX.2 klein 4B (약 16GB: unet 7.2GB + 인코더 7.5GB + VAE 0.3GB)
+   ```
+4. 용량·sha256 은 `scripts/download_models.ps1` 의 `$Files` 값을 그대로 옮긴다(지어내지 않는다).
+5. 끝나면 `--comfy-check` 로 `installed=true` 확인 → `--backend comfyui --force` 로 3장 재생성.
+6. "**9B klein 은 비상업이라 받지 않는다**" 1줄.
+
+`--allow-download` 를 준 경우에만: `-DryRun` 출력 → 디스크 여유 확인(필요 22GB) → `subprocess` **timeout 1800초** → 끝나면 파일 크기 검증 → 실패해도 설치된 모델로 계속. (이번 실행에서는 쓰지 않는다.)
+
+### 2-5. 생성
+- 테마 3개(`THEME_ORDER`)를 그대로 돌며 `PROMPTS[theme]` 를 쓴다.
+- 어댑터: `from ai_gateway.adapters.comfyui_image import ComfyImageAdapter`, `ComfyImageAdapter(base_url=registry.COMFY_URL)`. `is_up()` 이 False 면 생성 시도하지 않는다.
+- 요청:
+  ```python
+  ImageRequest(model=model_id, prompt=PROMPTS[theme], seed=COMFY_SEED,
+               width=COMFY_W, height=COMFY_H, steps=None,   # None → registry default_steps
+               negative="", out_path=str(OUT_COMFY_DIR / f"cozy_library_{n}_{theme}_{model_id}_{h12}_raw.png"),
+               timeout_sec=300)
+  ```
+- 결과 PNG 는 #292 의 `convert_1920(raw_bytes, out)` · `fit_1920x1080` 을 **재사용**해 `1920x1080`(RGB) 로 만든다(PIL→cv2→원본 순 폴백 로직 그대로).
+- 실패 시: 같은 모델 1회 재시도 금지(시간 낭비) → **체인 다음 모델로 1회 폴백**(총 2개 모델까지), 그래도 실패면 rc=3 + 남은 테마 사유. `ImageResult.error`·`elapsed_sec`·`peak_vram_mb` 를 그대로 기록.
+- 3장 중 1~2장만 나오면 rc=3(부분 성공) — **없는 것을 있다고 쓰지 않는다**.
+
+### 2-6. 저장·시트
+1. `cozy_lofi/output/concepts_comfy/` — raw PNG, `_1920x1080.png`, `concepts_sheet.png`, `compare_sheet.png`, 리포트.
+2. `concepts_sheet.png` — Comfy 3장 세로(각 640x360, 총 640x1080). 기존 `make_sheet` 재사용.
+3. `compare_sheet.png` — **좌 Gemini / 우 Comfy, 3행**(각 960x540 → 총 1920x1620).
+   - 좌: `GEMINI_DIR` 에서 `cozy_library_<n>_*_1920x1080.png` 를 n 순서로. **없으면 `compare_sheet: null`, `reason: "Gemini 시안 파일 없음(output/concepts/)"`** — #292 결과를 재생성하지 않는다.
+   - 라벨: `cv2.putText`(ASCII만: `1 GEMINI` / `1 COMFY`) 가 있으면 20px 흰 글씨 + 반투명 검은 띠, cv2 없으면 라벨 없이(폰트·한글 문제 회피).
+4. 드라이브: `G:\내 드라이브\shorts-queue` 가 있으면 **`cozy_concepts_comfy` 폴더를 1회 mkdir** 후 3장+시트+비교시트 복사, 파일 크기로 검증. `shorts-queue` 자체가 없거나 mkdir/복사가 실패하면 `skipped` + 사유(예외로 죽지 않는다).
+5. 리포트: `cozy_lofi/output/concepts_comfy/concepts_report.json` (+ 타임스탬프 사본)
+   ```json
+   {"schema":"cozy_concepts_comfy_v1","created_at":"...","backend":"comfyui",
+    "comfy":{"url":"http://127.0.0.1:8188","up":true,"started_by_worker":false},
+    "model_requested":"z_image_turbo","model_used":"flux1_schnell",
+    "inventory":[{"id":"z_image_turbo","installed":false,"license":"apache-2.0","commercial_ok":true,"missing":["diffusion_models/z_image_turbo*.safetensors"]}],
+    "size":"1344x768 -> 1920x1080","seed":294,
+    "attempts":[{"theme":"spiral","model":"flux1_schnell","status":"ok","elapsed_s":0,"peak_vram_mb":0,"reason":null}],
+    "concepts":[{"n":1,"theme":"spiral","prompt_sha256":"...","model":"flux1_schnell","raw_path":"...","final_path":"...","width":1920,"height":1080,"bytes":0}],
+    "sheet":"...","compare_sheet":"...","drive":{"status":"copied|skipped","dir":"...","files":["..."],"reason":null},
+    "notes":[]}
+   ```
+
+### 2-7. CLI·종료 코드
+```
+studio\.venv\Scripts\python.exe cozy_lofi\generate_library_concepts.py --comfy-check
+studio\.venv\Scripts\python.exe cozy_lofi\generate_library_concepts.py --backend comfyui --dry-run     :: 모델·크기·스텝·예상 시간만 (GPU 0)
+studio\.venv\Scripts\python.exe cozy_lofi\generate_library_concepts.py --backend comfyui               :: 3장 생성(있으면 재사용)
+studio\.venv\Scripts\python.exe cozy_lofi\generate_library_concepts.py --backend comfyui --theme nordic --force
+studio\.venv\Scripts\python.exe cozy_lofi\generate_library_concepts.py --selftest                     :: 기존 + comfyui 경로 점검(네트워크 0)
+```
+종료 코드: `0` 3장 확보 / `2` 인자 오류 / `3` 부분 생성·ComfyUI 꺼짐·모델 없음(사유 필수) / `4` 어댑터 반복 실패 / `5` 저장 실패.
+`--dry-run` 은 업로드·생성 0회.
+
+---
+
+## 3. 테스트 — `tests/test_cozy_concepts_comfy.py` (네트워크 0·GPU 0)
+
+어댑터·레지스트리를 **주입 가능하게** 만든다: `_comfy_adapter(url)` 팩토리와 `_installed_models()` 를 모듈 전역에 두고 테스트가 monkeypatch.
+
+1. `main()` 기본값: `--backend` 없으면 `gemini` (#292 동작 보존) — `parse_args([])` 로 확인.
+2. `choose_comfy_model(models, prefer=None, env=None)` — ①`prefer` 최우선 ②`env` ③체인 순서 ④`installed=False` 제외 ⑤`commercial_ok=False`(`anima`) 자동 제외.
+3. 설치 모델 0개 → `None` 반환 + `--comfy-check` rc=3 사유 1줄(예외 없음).
+4. `comfy_request(theme, n, model, hash12)` → `ImageRequest.width==1344`, `height==768`, `seed==294`, `steps is None`, `prompt == PROMPTS[theme]`, `out_path` 파일명 규칙 일치.
+5. 프롬프트 보존: `PROMPTS` 3개가 #292 값과 **문자열 동일**(`STYLE + "\n\n" + THEMES[...]`), 금지어 정규식(`FORBIDDEN_RE`) 통과.
+6. 가짜 어댑터(`is_up()→True`, `generate()→ImageResult(ok=True, path=tmp)`) 로 3장 흐름 → `concepts` 3개, 리포트 `schema`·`model_used`·`attempts` 길이 3, PNG 3장 존재.
+7. `is_up()→False` → 생성 호출 0회, rc=3, 리포트 `notes` 에 "ComfyUI 꺼짐" 1줄.
+8. 첫 모델 `generate()` 가 `ok=False`(`error="WorkflowError: ..."`) → 다음 모델로 폴백 1회, 성공하면 rc=0, `attempts` 에 실패 사유 남음.
+9. 두 모델 다 실패 → rc=4(또는 3), 남은 테마 수·사유 기록, 예외 없음.
+10. `--dry-run --backend comfyui` → `generate()` 0회, rc=0, 파일 0.
+11. `compare_sheet` — Gemini 파일 3장 있으면 1920x1620 생성, 없으면 `None` + `"Gemini 시안 파일 없음"`.
+12. `--selftest` rc=0 (ComfyUI 꺼진 상태에서도 통과).
+13. 회귀: `pytest tests\test_cozy_library_concepts.py tests\test_ai_gateway.py -q` 도 통과(시간 되면).
+
+`cozy_lofi/README.md` "개별 도구" 줄 1개를 아래처럼 고친다(기존 줄 교체, 1줄만):
+`- generate_library_concepts.py  도서관+동물 시안 3장 — Gemini(--probe) / 로컬 ComfyUI(--backend comfyui --comfy-check), 렌더·업로드 없음`
+
+---
+
+## 4. 실행·완료 조건 (스스로 확인하고 보고)
+
+1. `--comfy-check` 실제 출력(8188 up/down, 모델 표, 선택 모델).
+2. `--backend comfyui --dry-run` 출력(모델·1344x768→1920x1080·스텝·예상).
+3. **실제 생성 1회**: `cozy_lofi/output/concepts_comfy/` 에 1920x1080 PNG **3장** + `concepts_report.json`.
+   - 파일명·용량·해상도·**모델 id·스텝·소요초·피크 VRAM** 을 그대로. 3장이 안 나오면 몇 장·왜 멈췄는지.
+4. `compare_sheet.png` 경로 또는 `null` 사유.
+5. 드라이브 복사 결과(`copied` 파일 수 / `skipped` 사유).
+6. 테스트 통과 수(`pytest -q` 마지막 줄 그대로).
+7. `queue/`·`rendered/` 변경 0, ffmpeg·I2V·업로드 실행 0, 스케줄 작업 추가 0.
+8. 커밋(`main` push, force 금지):
+   `feat(cozy): #294 코지 도서관 시안 ComfyUI 백엔드(Z-Image/FLUX.2 klein)·로컬 시안 3장 + Gemini 비교`
+   - 커밋 대상: `cozy_lofi/generate_library_concepts.py`, `tests/test_cozy_concepts_comfy.py`, `cozy_lofi/README.md`(1줄), `docs/reports/294_comfy_models.md`
+   - **PNG·리포트는 `output/` 이라 커밋되지 않는다 — 정상.** 드라이브 복사본으로 폰에서 본다.
+9. 보고(쉬운 한국어 3줄 + 표): ①시작 head·커밋 SHA ②`--comfy-check` 요약(up/down·설치/미설치 모델) ③**모델 id·3장 파일명·해상도·용량·소요초·피크 VRAM** ④비교 시트 경로 ⑤드라이브 상태 ⑥테스트 통과 수 ⑦**주열님이 고를 것**: Gemini 3장 vs Comfy 3장을 테마별 한 줄로 비교(질감·조명·동물 표현·타이머 자리 여백) + 내 추천 1개(이유 1줄) ⑧미설치 모델 설치에 필요한 명령 1줄(§2-4).
+
+---
+
+## 5. 다음 단계 (이번엔 하지 않는다 — 문서 말미에 적어 둘 것)
+
+주열님이 Gemini/Comfy 중 한 장을 고르면: ① 그 장으로 I2V 짧은 모션(고양이 호흡·불꽃·눈) 시험 ② `50/10` 뽀모도로 타이머 오버레이 설계 ③ 25분/10시간 본편 렌더 ④ 유튜브 업로드. **각 단계는 별도 승인 후.**
