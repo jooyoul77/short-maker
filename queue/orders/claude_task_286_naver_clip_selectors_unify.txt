@@ -1,0 +1,198 @@
+# 작업 #286 — 네이버 클립 업로더 단일화 · 미확인 셀렉터 DOM 실측 완결 (실게시 절대 금지)
+
+## 0. 목적과 근거
+#282 전수 점검(`docs/AUDIT_E2E_20261214.md`)의 2-3 표와 표 2의 4번 항목을 끝낸다.
+- **증상**: 업로더가 2벌이다(`tools/naver_clip_uploader.py` 521줄 / `studio/uploaders/naver_clip_uploader.py` 430줄). `.py`·`.bat` 호출부가 **양쪽 다 0건**이라 클립은 자동 경로가 없고, 리포트 경로도 둘로 갈려 있다.
+- **증상**: 최신 실측 리포트(`output/naver_clip/naver_clip_uploader_report.json`, 2026-12-13 20:44)가 `dry_run_ok` 인데 단계는 `login_check`·`open_upload` 뿐이다. `found: entry, file_input` / `missing: popup_close, entry_menu, description, ai_use, draft, publish` / `skipped: title, hashtag, category, cover, product`. 즉 **파일 선택 뒤에 나타나는 폼 요소는 한 번도 실측·검증된 적이 없다**(`rendered/naver_clip_upload_report.json` 12/07 00:26 도 같은 상태).
+- **목표**: (1) 정식 진입점 1개로 합치고, (2) 파일 선택 후 폼 DOM 을 실제 화면에서 실측해 셀렉터를 코드에 정확히 채우고, (3) 테스트·CLI 연동 준비까지 끝낸다. **실제 `등록`(공개 게시)은 이 작업에서 절대 누르지 않는다.** 첫 실게시는 주열님이 1건 테스트로 확인한 뒤 정한다.
+
+---
+
+## 1. 절대 규칙 (하나라도 어기면 실패)
+1. **`등록`/`발행`/`게시` 버튼을 클릭하지 않는다.** `--publish` 를 실행하지 않는다. 코드에 넣어 두는 것만 허용.
+2. **`임시저장` 버튼도 클릭하지 않는다.** 계정에 초안을 남기지 않는다. 폼을 닫을 때는 `취소`(또는 확인 대화상자의 폐기 쪽)만 쓴다.
+3. **비밀번호·인증번호·캡차 입력 금지, 2단계 인증 통과 시도 금지.** 로그인 화면·인증 화면·접근 제한이 나오면 재시도 없이 즉시 종료하고 `needs_login`(exit 2)/`needs_verification`(exit 3)/`blocked`(exit 4)로 리포트만 남긴다. **이 경우 셀렉터를 추측으로 채우지 않고 그대로 보고한다.**
+4. **셀렉터를 지어내지 않는다.** 코드에 넣는 값은 이번 실행에서 저장한 DOM 덤프(`output/naver_clip/dump_*.json`)의 실제 속성에서만 만든다. 덤프에 없으면 `selector_unknown` 으로 남기고 문서에 "미확인 + 이유"로 적는다.
+5. **공지 팝업**은 `닫기`(aria-label)만 누른다. `다시 보지 않기`·`오늘 하루 보지 않기` 등 계정 설정을 바꾸는 버튼은 누르지 않는다.
+6. **기존 콘텐츠 삭제 금지.** 테스트 중 새로 생긴 항목만, 새로 생긴 것을 확인한 뒤(제목·생성시각 대조) 지운다. 기존 영상·초안·재생목록은 건드리지 않는다.
+7. **비밀값·쿠키·세션 토큰·localStorage 값을 출력·리포트·커밋에 남기지 않는다.** 덤프 JS 는 DOM 속성만 읽고, `document.cookie`·`localStorage`·input `value`(비밀번호류)는 절대 읽지 않는다.
+8. **GPU·렌더·TTS·ffmpeg 신규 작업 금지.** 검수(4프레임·Whisper)를 새로 돌리지 않는다. 테스트는 오프라인 단위 테스트만.
+9. **`queue/` 파일 수정·삭제 금지**, 다른 작업의 미커밋 변경 건드리지 않기, **force push 금지**.
+10. **브라우저 세션 상한**: 이번 작업에서 브라우저를 여는 실행은 **최대 3회, 합계 30분**을 넘기지 않는다. 넘길 것 같으면 지금까지의 덤프로 보고하고 멈춘다.
+
+---
+
+## 2. 확인된 사실 (기준 main `b477836`, 2026-12-14 01:xx)
+시작할 때 아래를 한 번 더 확인하고, 다르면 결과 보고 맨 앞에 "기준 달라짐"으로 적는다.
+
+### 2-1. `tools/naver_clip_uploader.py` (521줄)
+- `REPORT_NAME = "naver_clip_uploader_report.json"`, 저장 위치 `output/naver_clip/` (+드라이브 `shorts-queue/rendered/` 사본). 스크린샷·덤프도 `output/naver_clip/`.
+- `SEL` 8키: `popup_close` `button[class*=AnnouncementPopup_closeButton]` / `entry` `button[class*=UploadButton_trigger]` / `entry_menu` `[class*=UploadButton_menuItem]:has-text('동영상 업로드')` / `file_input` `input[type=file]` / `description` `textarea[name=description]` / `ai_use` `button[role=switch][aria-label='AI 활용 설정']` / `draft` `button[class*=ClipDetailForm_saveDraftBtn]` / `publish` `button[class*=ClipDetailForm_submitBtn]`. `CANDIDATES` 는 빈 dict.
+- `SKIP = ["title","hashtag","category","cover","product"]`. `pick_cover()`·`attach_product()` 는 항상 skip 만 돌려준다. `review_or_publish()` 는 `publish` 인자가 와도 `"category" in SKIP` 이면 **게시 불가**로 실패한다.
+- 종료 코드 `EXIT = {ok:0, fail:1, needs_login:2, needs_verification:3, blocked:4, timeout:5}`, `STEPS` 8단계, `--login-check`/`--dry-run`/`--publish`(기본 off)/`--dump`/`--timeout`(300)/`--meta`(yu.parse_meta)/`--video`(mp4 검사)/`Budget`(전체 상한)/`classify_page()`(로그인·2FA·차단 판정)/`video_ok()`(세로 영상 검사)/`build_payload()`(제목→설명 첫 줄, 태그 30개·20자, 설명 3,000자)/`_norm_tags()`/`dump_page()`(DUMP_JS: 필드·버튼·제한문구).
+- `--dry-run` 은 업로드 화면까지만 가서 요소 존재만 세므로 **폼 요소는 원래 `missing` 으로 찍힌다**(정상).
+
+### 2-2. `studio/uploaders/naver_clip_uploader.py` (430줄)
+- `REPORT_NAME = "naver_clip_upload_report.json"`, `nbp.write_report` 로 `rendered/` 에 저장(+드라이브 사본). 스크린샷·상태는 `output/naver_clip_uploader/`(`state.json` 하루 1편).
+- 스펙 기반(`docs/clip_specs/naver_clip_example.json` 형식: `video·description·category1·category2·product_name·cover_index·ai_use·narration·tts_text·eye_checked·order`), `validate_spec()`(번호표기·`product_number` 금지·해시태그 필수), `run_qa()`(4프레임 + Whisper 유사도 0.80/숫자 누락 0.2), `uploads_today()`·`record_upload()`, `--spec`/`--dry-run`/`--qa-only`/`--no-drive`.
+- **셀렉터 상수 없음.** `click_text()`(역할/텍스트로 클릭)·`set_toggle_on()`·`fill_description()`·`select_product()`·`extract_public_url()`·`upload_flow()` 9단계가 **텍스트 추측 기반**이다. `dry_probe()` 는 라벨 텍스트 존재만 센다.
+- **위험**: `--spec` 을 주면 `upload_flow()` 끝에서 `click_text(["등록"], exact=True)` 로 **곧바로 실게시**한다. 지금 호출부가 없어 사고가 없었을 뿐이다.
+- `studio/worker.py:707 auto_upload_after_render()` 는 주문서 `auto_upload:true` 일 때 `youtube_uploader.py` 만 서브프로세스로 부른다(`studio/worker.py:721`). 클립 호출 없음.
+- `studio/pipeline/focus_short.py` CLI: `main()` 1051행, 인자 `order`·`--out`·`--no-upload`·`--reuse` 뿐. 클립 옵션 없음.
+
+### 2-3. 테스트·문서
+- `tests/test_naver_clip_uploader.py` 가 **`tools/` 를 sys.path 에 넣어 `import naver_clip_uploader as u`** 로 `build_payload`·`classify_page`·`_norm_tags`·`video_ok`·`plan_steps` 를 검사한다. 통합 시 이 파일의 import 를 정식 모듈로 옮기고 **단언은 그대로 유지**한다(테스트 삭제 금지).
+- 경로를 적어 둔 문서: `docs/naver-clip.md`(25행 리포트 경로, 41행 `SEL` 표), `DASHBOARD_SPEC.md:263`(`output\naver_clip\naver_clip_uploader_report.json`), `docs/CLAUDE_DETAIL.md:21`, `SYSTEM_INVENTORY.md:118`. `docs/reviews/`·`docs/AUDIT_E2E_20261214.md` 는 **수정 금지**(점검이력).
+- 환경: 저장소 `D:\shorts-maker`(main), 파이썬 `studio\.venv\Scripts\python.exe`, 플레이라이트 크롬 프로필은 `naver_blog_poster.find_profile()` 이 찾는 집 PC 세션. `output/`·`rendered/` 는 gitignore.
+
+---
+
+## 3. 작업 A — 단일 진입점 통일 (정식 = `studio/uploaders/naver_clip_uploader.py`)
+
+### A-1. 정식 모듈로 흡수할 것 (tools 에만 있는 기능)
+아래를 **studio 모듈로 옮긴다**(복사가 아니라 이동, tools 에는 남기지 않는다).
+| 기능 | 옮길 대상 |
+|---|---|
+| `SEL`(셀렉터 사전)·`SKIP`·`CANDIDATES`·`sels()`·`all_keys()` | 모듈 상수/함수 |
+| `build_payload()`·`_norm_tags()`·`_tags_from_description()`·`_meta_get()`·`classify_page()`·`video_ok()`·`plan_steps()`·`TITLE_MAX`/`TAG_MAX`/`TAG_LEN`/`DESC_MAX` | 순수 함수부(브라우저 불필요) |
+| `Budget`(전체 timeout)·`find()`(후보 순회 + `selector_map` 기록)·`dump_page()`(DUMP_JS) | 실행 보조 |
+| `--login-check`·`--dry-run`·`--dump`·`--timeout`·`--meta`/`--video`/`--title`/`--description-file`/`--tags` CLI | 인자·모드 |
+| 종료 코드 3(`needs_verification`)·4(`blocked`)·5(`timeout`) | `exit_code()` |
+
+기존 studio 기능(spec·`validate_spec`·`run_qa`·하루 1편·`extract_public_url`·`record_upload`)은 **그대로 유지**한다. 즉 결과물은 "스펙+검수+하루1편" 위에 "실측 셀렉터+덤프+정밀 종료코드"가 얹힌 하나의 모듈이다.
+
+### A-2. 리포트 경로 통일
+- **정본 하나**: `rendered/naver_clip_upload_report.json` (`nbp.write_report(..., name=REPORT_NAME, to_drive=...)` 그대로 사용, 드라이브 사본도 이 파일).
+- `output/naver_clip/naver_clip_uploader_report.json` **쓰기를 없앤다.** 스크린샷·DOM 덤프만 `output/naver_clip/`(gitignore)에 남긴다.
+- 리포트에 **한 파일로** 아래 키가 모두 있어야 한다(없으면 `null`): `mode`(`login_check|dry_run|dump_form|review|publish|qa`), `status`, `ok`, `finished_at`, `url`, `page`, `selector_map`, `found_elements`, `missing_elements`, `skipped_fields`, `payload`(제목·태그수·경고·영상크기), `steps[]`, `qa`, `public_url`, `cleanup`(아래 B-4), `screenshots[]`, `dumps[]`, `elapsed_s`.
+- 게시하지 않은 실행은 **`published: false` 를 반드시 넣는다**(대시보드가 "발행됨"으로 오독하지 않게). `review` 모드는 `status="review_ready"`·`ok=true`·`published=false`·exit 0(검토 화면 도달은 그 모드의 성공), `dump_form` 은 `status="dump_form_ok"`·`published=false`·exit 0.
+
+### A-3. `--publish` 게이트 (안전 기본값)
+- 지금 `--spec` 만 주면 등록까지 눌러 버린다. **`--spec` 단독은 "폼 채우고 검토 화면에서 멈춤"(review)** 으로 바꾼다.
+- `등록` 클릭은 **`--publish` 를 명시했고**, `category1/category2/cover/publish` 셀렉터가 모두 `SEL` 에 차 있고 `skipped_fields` 에 `category`·`cover` 가 없을 때만 허용한다. 하나라도 없으면 `publish_blocked_selectors` 로 실패(코드 0/1 중 1)하고 클릭하지 않는다.
+- 모드 결정은 순수 함수로 분리한다: `resolve_mode(args) -> str`. 테스트가 네트워크 없이 검사한다.
+
+### A-4. `tools/naver_clip_uploader.py` = 얇은 래퍼
+- **플레이라이트·리포트·SEL 을 갖지 않는다.** `from studio.uploaders.naver_clip_uploader import ...` 로 정식 모듈을 불러 인자만 변환해 넘긴다(`main(argv)` 재사용 또는 `run_*` 호출). import 실패 시 친절한 안내와 exit 1.
+- 기존 호출 형태(`--video/--meta/--title/--description-file/--tags/--category/--product/--product-link/--cover-index/--ai-use/--publish/--dry-run/--login-check/--dump/--timeout/--profile`)는 **계속 동작**해야 한다. 스펙으로 변환해 정식 모듈에 넘긴다(`--meta` 는 `yu.parse_meta` 로 읽어 `description` 을 만든다).
+- 실행 첫 줄에 `deprecated: tools/ 경로 대신 python -m studio.uploaders.naver_clip_uploader 를 쓰세요` 를 로그로 남긴다(삭제는 하지 않는다).
+- 래퍼 줄 수는 80줄 이내를 목표로 한다.
+
+---
+
+## 4. 작업 B — 파일 선택 후 폼 DOM 실측 (이번 작업의 핵심, **게시 금지**)
+
+### B-1. 새 모드 `--dump-form`
+`--dry-run` 은 파일을 고르지 않아 폼을 못 본다. **파일을 골라 업로드가 시작된 뒤의 화면을 단계별로 덤프하는 모드**를 정식 모듈에 추가한다.
+
+```
+python -m studio.uploaders.naver_clip_uploader --dump-form --video rendered/<가장 작은 mp4>
+```
+
+동작 순서(각 단계마다 `output/naver_clip/dump_<시각>_<단계>.json` + `.png` 저장, 리포트 `dumps[]` 에 경로):
+1. `login_check` — `classify_page` 로 판정. `ok` 아니면 **즉시 종료**(exit 2/3/4), 리포트에 `needs_login` 등 남김.
+2. `open_upload` — 팝업 `닫기` → `+업로드` → `동영상 업로드` → `/web/upload`. 여기서 **대시보드/업로드 화면 덤프 1장**(`popup_close`·`entry`·`entry_menu` 실측용).
+3. `attach_video` — `input[type=file]` 에 파일 지정(업로드 시작, 25초 안에 폼 열림). 폼이 열릴 때까지 최대 90초 대기.
+4. `form_top` 덤프 — 설명칸·커버·카테고리·AI 토글·정보 태그·취소/임시저장/등록 위치.
+5. `category_panel` 덤프 — 1차 카테고리 드롭다운을 **클릭해 열고** 옵션 텍스트 목록을 덤프(선택은 하지 않아도 된다. 2차는 1차를 골라야 나오면 스펙 예시 `라이프`→`리빙` 으로 골라 열어 보고 덤프).
+6. `cover_panel` 덤프 — 커버 영역(썸네일 6개)의 요소·`aria-label`·인덱스 구조.
+7. `product_panel` 덤프 — 정보 태그/쇼핑커넥트 영역을 열어 본다. **최근 링크 발급 상품이 없으면 억지로 만들지 말고** `product_blocked_no_items` 로 기록하고 덤프만 남긴다.
+8. `ai_use` — 토글의 `aria-checked` 를 읽고, **한 번 켜 보고** 상태 변화(속성·클래스)를 덤프에 남긴다(폼 상태일 뿐 저장 아님).
+9. `footer` 덤프 — `취소`·`임시저장`·`등록` 세 버튼의 정확한 셀렉터·텍스트·비활성 여부. **클릭하지 않는다.**
+10. `cleanup` — 아래 B-4.
+
+덤프 JS 요구(기존 `DUMP_JS` 확장): 각 요소에 `tag, type, name, id, class(전체 문자열), role, aria-*(전부), data-*(전부), placeholder, maxlength, required, disabled, text(innerText 80자), visible, box{w,h}, parent2(부모 2단계 class/role)`, 그리고 페이지 단위 `iframes[{src, name}]`·`labels[]`·`buttons[]`·`selects[{name, options[]}]`. **쿠키·localStorage·세션값은 읽지 않는다.**
+
+### B-2. 채워야 하는 셀렉터 (표의 키를 그대로 `SEL` 에 넣는다)
+| 키 | 대상 | 확인 방법 | 못 찾았을 때 |
+|---|---|---|---|
+| `popup_close` | 공지 팝업 닫기 | 대시보드 덤프의 버튼 중 `닫기` + aria-label | 기존 값 유지, `unverified` 표시 |
+| `entry` | `+업로드` | 대시보드 덤프 | 기존 값 유지 |
+| `entry_menu` | 메뉴 `동영상 업로드` | 메뉴 열린 덤프의 항목 텍스트 | 기존 값 유지 |
+| `file_input` | 파일 input | 이미 확인됨(유지) | — |
+| `description` | 설명 textarea | `form_top` 덤프(name/maxlength=3000/placeholder 일치) | `selector_unknown` |
+| `category1` / `category2` | 1·2차 카테고리 | `category_panel` 덤프의 드롭다운·옵션 텍스트, 필수 표시 | `selector_unknown` + `category` 는 계속 `skipped_fields` |
+| `cover` (+`cover_item`) | 커버 썸네일 목록/개별 | `cover_panel` 덤프의 버튼·img·`aria-label`·순서 | `skipped_fields` 유지 |
+| `ai_use` | AI 활용 설정 토글 | `aria-label`/`role=switch`/`aria-checked` | 기존 값 유지, `unverified` |
+| `product_tag` / `product_pick` | 쇼핑커넥트 정보 태그·상품 선택 | `product_panel` 덤프(없으면 `product_blocked_no_items` 사유 기록) | `skipped_fields` 유지 |
+| `draft` / `publish` | 임시저장 / 등록 | `footer` 덤프의 셀렉터·텍스트(**클릭 금지**) | `selector_unknown` |
+| `cancel` | 취소(정리용) | `footer` 덤프 | 없어도 진행, 브라우저 닫기로 정리 |
+
+작성 규칙:
+- 네이버 클래스는 CSS-module 해시(`UploadButton_trigger__a1b2c`)다. **`[class*=접두]` 형태를 1순위**, `aria-label`/`role`/`name` 이 있으면 그것을 1순위로, 텍스트 기반은 마지막 후보로 둔다. 키당 후보는 **최대 3개**.
+- 각 키의 1순위 셀렉터 옆에 주석으로 **덤프 파일명+시각과 그 요소의 실제 클래스 문자열**을 남긴다(해시가 바뀌면 갱신할 수 있게).
+- 아직 못 채운 키는 `CANDIDATES` 에 후보만 두고 `SEL` 에 넣지 않는다(둘을 섞지 않는다).
+
+### B-3. 리허설 1회 (선택이 아니라 **필수**, 단 게시 금지)
+B-1 로 셀렉터를 채운 뒤, 실제 스펙으로 **검토 화면까지** 가는 리허설을 1회 한다.
+```
+python -m studio.uploaders.naver_clip_uploader --spec <임시 스펙.json>     # --publish 없음 → review 에서 멈춤
+```
+- 임시 스펙은 `output/` 아래에 만들고(커밋 금지), 영상은 `rendered/` 의 **가장 작은 기존 mp4 1개**를 쓴다. 새로 렌더하지 않는다.
+- 검수(`run_qa`)가 GPU 를 잡으면 곤란하면 `--qa-only` 로 먼저 확인만 하고, 본 실행은 스펙에 `skip_qa: true`(필요하면 이 옵션을 추가)로 통과시킨다. **렌더·재렌더는 절대 하지 않는다.**
+- 통과 판정: `status="review_ready"`, `published=false`, `steps[]` 의 `description/category1/category2/ai_use/cover` 가 `ok:true`, `public_url` 은 `null`.
+- 끝나면 **`취소` 클릭**(확인창이 뜨면 폐기/나가기 쪽) → 브라우저 컨텍스트 닫기. `등록`·`임시저장` 클릭 금지.
+- 리포트에 `review_screenshot` 경로와 각 단계 결과를 남긴다.
+
+### B-4. 정리(cleanup)와 계정 흔적 0 확인 — 매 실행마다
+1. 실행 **전에** 클립 스튜디오의 콘텐츠 목록(내 클립/업로드 관리)에서 **항목 수와 제목 목록**을 읽어 `cleanup.contents_before` 에 기록(개인정보 없음, 제목만).
+2. 폼을 `취소` 로 닫고 브라우저를 닫는다.
+3. 목록을 **다시 읽어** `contents_after` 기록. 새 항목이 생겼으면 제목·시각으로 우리 테스트 산출물임을 확인하고 그 항목만 삭제(`cleanup.deleted[]` 에 제목·시각 기록). **확인 없이 지우지 않는다.**
+4. 남은 흔적이 있으면 결과 보고에 "계정에 남음: <제목> — 주열님 확인 필요"로 **명시**한다. 숨기지 않는다.
+5. `cleanup` 블록은 리포트 키로 남긴다: `{contents_before, contents_after, cancelled, dialog_text, deleted[], leftover[]}`.
+
+### B-5. 중단 조건
+- 로그인·2FA·캡차·접근 제한 → 즉시 종료, `needs_login`(2)/`needs_verification`(3)/`blocked`(4). **재시도·우회 금지**, 셀렉터를 그 때 채우지 않는다.
+- 폼이 90초 안에 안 열림 / 업로드가 진행되지 않음 → `upload_form_timeout` 으로 중단, 덤프만 남긴다.
+- 브라우저 3회·30분 상한(B-1 각 실행은 1회로 센다).
+
+---
+
+## 5. 작업 C — 테스트와 리빙픽 연동 준비
+
+### C-1. 기존 테스트
+- `tests/test_naver_clip_uploader.py`: `import naver_clip_uploader` 를 `from studio.uploaders import naver_clip_uploader as u` 로 바꾸고 **단언 전부 유지**. 통합 후에도 전부 통과해야 한다.
+- 관련 기존 테스트도 통과 유지: `tests/test_focus_short.py`, `tests/test_worker_auto_upload.py`.
+
+### C-2. 새 테스트 `tests/test_naver_clip_selectors_286.py` (브라우저·네트워크 없이)
+1. `SEL` 필수 키 존재: `popup_close, entry, entry_menu, file_input, description, ai_use, draft, publish` + 이번에 채운 키가 있으면 포함. 각 값은 비어 있지 않은 `list[str]`, 후보 ≤3, 빈 문자열·공백 없음.
+2. 셀렉터 문자열 형식 검사: 따옴표 짝, 대괄호 짝, `[class*=` 뒤 값 존재, `:has-text(` 닫힘. `TODO`·`xxx`·`셀렉터` 같은 자리표시 문자열 금지.
+3. `SEL` 과 `CANDIDATES` 키가 겹치지 않는다(둘을 섞지 않음).
+4. `resolve_mode()`: `login_check`/`dry_run`/`dump_form`/`review`(`--spec` 만)/`publish`(`--spec`+`--publish`) 매핑. `--publish` 없이 `publish` 가 나오면 실패.
+5. `--publish` 게이트: `category1/category2/cover/publish` 중 하나를 뺀 `SEL` 사본으로 `publish_allowed(SEL)` 가 False(순수 함수로 뺀다).
+6. 리포트 경로: `REPORT_NAME == "naver_clip_upload_report.json"` 이고 정본 부모가 `ROOT/"rendered"`. 모듈 소스에 `naver_clip_uploader_report.json` 문자열이 **없다**.
+7. tools 래퍼: 소스에 `sync_playwright`·`playwright`·`page.` 가 없고, `studio.uploaders.naver_clip_uploader` 를 import 한다.
+8. `build_payload()` 회귀 3건(제목 100자 절단, 태그 30개/20자, 설명 3,000자) — 기존 테스트와 중복이어도 좋다(여기서는 정식 모듈 기준으로 확인).
+
+### C-3. 리빙픽 연동 준비 (인터페이스만, 자동 발행은 꺼 둔 채)
+- `studio/pipeline/focus_short.py`: `--clip` 추가. 렌더 결과(`rendered/<name>_final.mp4`, `_meta.txt`)에서 **클립 스펙 JSON 을 만들기만** 한다(`rendered/<name>_clip_spec.json`, `category1/2` 는 `docs/clip_specs/naver_clip_example.json` 기본값, `product_name` 은 주문서에 있으면 채우고 없으면 빈 값). **브라우저를 열지 않는다.**
+- `--clip-publish` 는 **이번에 구현하지 않는다**(`등록` 자동화는 주열님 1건 확인 뒤). 주면 `clip_publish_locked` 로그 후 종료.
+- `studio/worker.py` `auto_upload_after_render()`: 주문서에 `auto_upload_clip: true` 가 있으면 위 CLI 를 `--spec` 만으로(즉 review 에서 멈춤) 1회 호출하고 `rendered/<name>_auto_clip.json` 에 결과를 남긴다. 없으면 지금처럼 skip. **`clip_publish` 키가 주문서에 있으면 실행하지 않고 `clip_publish_locked` 로 기록**(주열님 승인 전).
+- 이 경로는 **실행해서 시험하지 않는다**. 단위 테스트로만: `auto_upload_clip` 없음 → `skipped`, `clip_publish` 있음 → `locked`.
+
+### C-4. 이번 작업에서 실행 금지
+`--publish` · `focus_short` 실렌더 · `worker.py` 실행 · `blog_auto.run` · `--qa-only`/`run_qa` 로 GPU 잡기 · 스케줄러 변경. 허용: `--login-check`, `--dry-run`, `--dump-form`, `--spec`(review), pytest.
+
+---
+
+## 6. 문서 갱신 (커밋 대상)
+- `docs/naver-clip.md` — **전면 갱신**: 정식 진입점(`python -m studio.uploaders.naver_clip_uploader`), tools 래퍼(deprecated), 정본 리포트 경로(`rendered/naver_clip_upload_report.json`), 종료 코드 표(0~5), `SEL` 실측표(키·셀렉터·측정시각·근거 덤프), `skipped_fields` 와 각 사유, `--dump-form`·`--publish` 게이트 설명, 안전 규칙(등록·임시저장 클릭 금지).
+- `DASHBOARD_SPEC.md:263` — 리포트 경로를 `rendered\naver_clip_upload_report.json` 으로, 필드 목록에 `mode/selector_map/cleanup/published` 추가.
+- `docs/CLAUDE_DETAIL.md:21` — 진입점·`--dump-form`·`--publish` 게이트 한 줄 보강.
+- `SYSTEM_INVENTORY.md:118` — 클립 리포트 이름을 정본으로 정정.
+- `docs/reports/naver_clip_selectors_286.md` — 이번 실측 요약(아래 7번 내용 그대로).
+
+---
+
+## 7. 완료 보고 (결과 로그 맨 앞에 이 표)
+1. **커밋**: SHA·메시지(예: `feat(naver_clip): #286 업로더 단일화·폼 셀렉터 실측(게시 금지)`), 변경 파일 목록.
+2. **셀렉터 실측표**: 키 / 1순위 셀렉터 / 근거 덤프 파일+시각 / verified|unverified|missing+사유.
+3. **리허설 결과**: `status`·`steps[]` 각 ok·`published:false`·`public_url:null`·스크린샷 경로.
+4. **cleanup**: `contents_before/after`, 취소 동작(대화상자 문구), 삭제한 항목, **남은 흔적**.
+5. **테스트**: 실행 명령과 통과 수(기존+신규), 실패 0.
+6. **남은 일**: 미확인 셀렉터·주열님 결정이 필요한 것(첫 실게시 1건, 쇼핑커넥트 상품 링크 발급).
+7. **중단했다면**: 어느 단계에서 무엇 때문에(`needs_login` 등) 멈췄는지, 다음에 필요한 사람 손(로그인 1회)만 정확히.
+
+## 8. 커밋·푸시
+- `git pull --rebase` → 변경(`studio/uploaders/naver_clip_uploader.py`, `tools/naver_clip_uploader.py`, `studio/pipeline/focus_short.py`, `studio/worker.py`, `tests/*`, `docs/*`, `DASHBOARD_SPEC.md`, `SYSTEM_INVENTORY.md`) → 커밋 1개(가능하면) → push. force push 금지.
+- `output/`·`rendered/` 산출물(덤프·스크린샷·리포트)은 커밋하지 않는다. 단, `docs/reports/naver_clip_selectors_286.md` 에는 **덤프 파일명·핵심 속성만** 옮겨 적는다.
