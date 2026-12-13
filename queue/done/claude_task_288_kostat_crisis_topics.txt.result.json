@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 478,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261214-015626_claude_task_288_kostat_crisis_topics_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-14 02:04:25"
+}
