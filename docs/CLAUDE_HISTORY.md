@@ -371,3 +371,5 @@
 - 2026-12-13 [260b] studio/tools/video_motion_analyzer.py 신규(컷·눈·입·고개·몸·옷 분석, 재사용 도구) + LICENSES.md + 테스트 10개
 - 참고 영상 gwi5TMO__7g 는 3컷 강의·옆얼굴 많음 → 얼굴 47.5%(게이트 미달), 눈·입·고개·어깨는 참고값 (docs/reviews/ref_motion_260_report.md)
 - video_cut_blink_analyzer.py 는 호환 래퍼로 교체
+
+- 2026-12-13 #261 참고 영상 4rCM3Y5YeXI(7:14, 강의): 43컷·평균 10.1초, 얼굴 6.9%라 눈·입·고개 n/a. 화면 속 방법(YouTube to NotebookLM 확장+5단계 벤치마킹 프롬프트) 정리, 도구 무수정. 리포트 docs/reviews/ref_motion_261_report.md
