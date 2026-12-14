@@ -130,7 +130,7 @@
 
 ### 3-3. "바람 새는 소리" 귀속 `[실측]`
 
-주의: 로컬 `rendered\stats_longform_06_jp_rates.mp4` 길이는 **685.87초(11:26)** 이고 `narration.wav` 는 686.03초다. 주열님이 들은 유튜브 영상은 **10:09(609초)** 다. **로컬 파일이 공개본과 다른 렌더일 수 있다.** 아래 수치는 로컬 파일 기준이며 공개본에 그대로 적용된다는 보장은 없다.
+주의: 로컬 `rendered\stats_longform_06_jp_rates.mp4` 길이는 **685.87초(11:26)** 이고 `narration.wav` 는 686.03초다. 이 보고서를 쓰는 중에는 "공개본 10:09"와 어긋난다고 적었으나, 그 10:09 는 **옛 영상 `cKfvzAAhlgo`(`docs/reports/299_remake_jp_report.md` ⑤)** 의 길이이고, `2532AKxMbp4` 의 공개 기록은 **`duration_sec` 686.0 · 엔진 `qwen3_tts_clone` · `anchor_v2` · 폴백 0건**(`docs/reports/305_jp_final_publish_report.md` ③)이다. 따라서 로컬 mp4 는 공개본과 **같은 렌더**로 보고, 아래 수치를 공개본에 그대로 적용한다(교정 2026-12-15, 커밋 참조).
 
 1996년 8월 문장(`srt` 8:25 부근 → t=509 s, 3초 구간), `highpass=2500Hz` 후 `volumedetect`:
 
@@ -237,7 +237,7 @@
 
 - STT 미실시(`사에서` 오독 여부 미확인). `anchor_tone_v2_lab.measure_voice` 는 import 성공 — 대체 도구 불필요했다.
 - 지시서 ⑩ `docs/reports/300_swap_jp_voice_qwen_report.md` 는 **없음**(`docs/reports` 에는 `302_jp_qwen_publish_report.md` 등만 있음). 성우 교체 이력·이전 감수 점수는 읽지 못했다.
-- 로컬 mp4(11:26)와 공개본(10:09) 길이 불일치 — 공개본 음성은 측정하지 못했다.
+- (교정됨) 로컬 mp4(11:26)와 "공개본 10:09"의 불일치는 **없다** — 10:09 는 옛 영상 `cKfvzAAhlgo` 값이고 `2532AKxMbp4` 의 공개 기록은 686.0초·`qwen3_tts_clone`(`docs/reports/305_jp_final_publish_report.md` ③)이다. 공개본 음성을 따로 내려받아 재측정하지는 않았으므로, 그 점만 미확인으로 남는다.
 - Kokoro·MeloTTS·XTTS-v2·클라우드 TTS 는 근거 링크를 확보하지 못해 판정하지 않았다.
 - ch2·ch5 드리프트는 표로 만들었으나 서술하지 않았다.
 - `git pull --rebase` 출력 확인은 생략하고 `git log --oneline -1` 만 기록했다(`9d70fc9`).
