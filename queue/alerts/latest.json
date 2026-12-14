@@ -1,12 +1,12 @@
 {
  "schema": "queue_alert_v1",
- "id": "20261214T233317-publish_failed-claude_task_305-027483",
- "at": "2026-12-14T23:33:17+09:00",
+ "id": "20261215T000933-publish_failed-claude_task_307-b1b389",
+ "at": "2026-12-15T00:09:33+09:00",
  "kind": "publish_failed",
  "source": "order",
- "subject": "claude_task_305",
- "day": "2026-12-14",
- "reason": "§2 꼬리 -32.4dB (말구간 -13.4dB 대비 19dB 낮음) 업로드 중단",
+ "subject": "claude_task_307",
+ "day": "2026-12-15",
+ "reason": "쇼츠 업로드 중복 가드(기존 fjEilUhhkDA) — 롱폼은 공개 완료, 쇼츠·상호 고정댓글 대기",
  "report_path": "docs/reports/305_jp_final_publish_report.md",
  "tagged": true
 }

@@ -1,0 +1,22 @@
+{
+  "rc": 0,
+  "seconds": 1448,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261214-234531_claude_task_307_trim_tail_rerender_and_publish_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "stats_longform_06_jp_rates.mp4",
+    "stats_longform_06_jp_rates.script.txt",
+    "stats_longform_06_jp_rates.srt",
+    "stats_longform_06_jp_rates_cuts.json",
+    "stats_longform_06_jp_rates_script.json",
+    "stats_longform_06_jp_rates_thumb.png",
+    "stats_longform_06_jp_rates_thumb_B.png",
+    "stats_longform_06_jp_rates_thumb_C.png",
+    "stats_longform_06_jp_rates_thumb_variants.json",
+    "stats_longform_06_jp_rates_upload_report.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-15 00:09:39"
+}
