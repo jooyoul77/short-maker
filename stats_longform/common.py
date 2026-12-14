@@ -195,7 +195,9 @@ def tts_text(text: str, *, natural: bool = False) -> str:
     from ai_gateway.tts_numbers import to_spoken
     from studio.pipeline.number_ko import apply_pronunciation      # 작업 지시서 #110: 발음 사전
     from studio.tools.script_pronounce_guard import read_clock_hours  # 작업 지시서 #195: 두 시·열두 시
-    return to_spoken(read_clock_hours(apply_pronunciation(text)), natural=natural)
+    base = to_spoken(read_clock_hours(apply_pronunciation(text)), natural=natural)
+    from studio import phonetic_normalizer as pn                     # #296: spoken_fix·가운뎃점·표준 발음(mode=off 면 그대로)
+    return pn.finish_spoken(text, base)
 
 
 def nchars(text: str) -> int:

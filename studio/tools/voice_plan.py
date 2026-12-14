@@ -16,10 +16,11 @@ from pathlib import Path
 from typing import Callable
 
 from studio.core.paths import ROOT
+from studio import phonetic_normalizer as pn
 from studio.tools import script_pronounce_guard as guard
 
 SCHEMA = "voice_plan_v1"
-RULE_VERSION = "r2"
+RULE_VERSION = "r3"          # #296: 표기/발음 분리 정규화기(phonetic_normalizer) 위임. 캐시 키에 mode 포함
 CUT_SPLIT = r"(?<=[.!?？])\s+|\n+"          # ai_gateway.quality_gate.split_cuts 와 같은 경계 (테스트로 고정)
 LONG_CUT = 60
 CACHE_DIR = ROOT / "output" / ".cache" / "pronounce"
@@ -35,10 +36,8 @@ def split_display(narration: str) -> list[str]:
 
 
 def rule_spoken(display: str) -> str:
-    from studio.pipeline.number_ko import apply_pronunciation, normalize_tts_text
-    from studio.tools.pronunciation_probe import apply_registry    # #189: 프로브가 고른 표기(토큰 전체만)
-    text = guard.read_dates_and_decimals(apply_pronunciation(apply_registry(display)))
-    return guard.normalize_for_tts(normalize_tts_text(text))
+    """#296: studio.phonetic_normalizer 에 위임. mode=off 는 예전 구현(사전→날짜·소수→number_ko→guard)과 같은 문자열."""
+    return pn.to_spoken(display)
 
 
 def gate_form(display: str) -> str:
@@ -105,7 +104,7 @@ def build_plan(narration: str, order: dict | None = None, llm: Callable[[str], s
     instruct = order.get("tts_instruct") or DEFAULT_INSTRUCT
     cuts, calls = [], 0
     for n, display in enumerate(split_display(narration), 1):
-        key = hashlib.sha256("\x00".join((display, RULE_VERSION, speaker, instruct)).encode("utf-8")).hexdigest()[:16]
+        key = hashlib.sha256("\x00".join((display, RULE_VERSION, pn.default_mode(), speaker, instruct)).encode("utf-8")).hexdigest()[:16]
         rule = rule_spoken(display)
         spoken, source = rule, "rule"
         if llm is not False and is_ambiguous(display, rule):
