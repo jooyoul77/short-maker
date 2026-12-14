@@ -3985,12 +3985,18 @@
     "qk_54f2fc05fcf35f55": {
       "name": "claude_task_313_visual_density_design.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:7776:2026-12-15T07:35:06",
+        "pid": 7776,
+        "acquired_at": "2026-12-15 07:50:26",
+        "expires_at": "2026-12-15 08:00:26",
+        "renewed_at": "2026-12-15 07:50:26"
+      },
       "created_at": "2026-12-15 07:45:01",
-      "updated_at": "2026-12-15 07:45:01",
+      "updated_at": "2026-12-15 07:50:26",
       "pending_since": "2026-12-15 07:45:01",
       "next_retry_at": null,
       "last_error": null,
