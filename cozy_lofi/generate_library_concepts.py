@@ -6,6 +6,7 @@
   studio\\.venv\\Scripts\\python.exe cozy_lofi\\generate_library_concepts.py --theme spiral --force
   studio\\.venv\\Scripts\\python.exe cozy_lofi\\generate_library_concepts.py --selftest   # 키·네트워크 없이 점검
 
+ComfyUI 로컬(#294): --backend comfyui [--comfy-check|--dry-run|--compare-models|--comfy-model ID]
 종료 코드: 0 정상(3장 확보) / 2 인자·키 없음 / 3 일부만 생성 / 4 API 실패·한도 초과 / 5 저장 실패.
 렌더·업로드·큐 투입 없음. 무료 한도 내 1회 실행(이미지 생성 호출 최대 6회). 키는 헤더로만 보내고 출력은 mask() 만 쓴다.
 """
@@ -476,6 +477,338 @@ def _entry(n, theme, prompt, model, final: Path, raw: Path | None) -> dict:
             "width": w, "height": h, "bytes": final.stat().st_size, "mime": "image/png"}
 
 
+# ================================================================ ComfyUI 백엔드 (#294) — 위 Gemini 경로는 그대로
+OUT_COMFY_DIR = HERE / "output" / "concepts_comfy"
+DRIVE_COMFY_DIR = DRIVE_ROOT / "shorts-queue" / "cozy_concepts_comfy"
+GEMINI_DIR = OUT_DIR                      # #292 결과(비교용, 읽기만)
+COMFY_W, COMFY_H = 1344, 768              # 16:9, 16배수 → fit_1920x1080 으로 1920x1080
+COMFY_SEED = 294
+COMFY_CHAIN = ("z_image_turbo", "flux2_klein_4b", "flux1_schnell", "illustrious_xl")
+COMFY_BAT = HERE.parent / "5_start_comfyui.bat"
+COMFY_MAX_MODELS = 2                      # 한 번 실행에서 시도할 모델 수(1차 + 폴백 1)
+
+
+def _comfy_adapter(url: str):
+    """어댑터 팩토리 — 테스트가 monkeypatch."""
+    from ai_gateway.adapters.comfyui_image import ComfyImageAdapter
+    return ComfyImageAdapter(base_url=url)
+
+
+def _installed_models() -> list[dict]:
+    """registry.detect_installed() — 테스트가 monkeypatch."""
+    from ai_gateway import registry
+    return registry.detect_installed()
+
+
+def _comfy_url() -> str:
+    from ai_gateway import registry
+    return registry.COMFY_URL
+
+
+def _ensure_comfy(adapter, wait_s: int = 120) -> bool:
+    """꺼져 있으면 5_start_comfyui.bat 를 1회만 띄우고 최대 wait_s 초 기다린다. 테스트가 monkeypatch."""
+    if adapter.is_up():
+        return True
+    import subprocess
+    try:
+        subprocess.Popen(["cmd", "/c", "start", "", "/min", str(COMFY_BAT)], cwd=str(COMFY_BAT.parent))
+    except OSError:
+        return False
+    end = time.time() + wait_s
+    while time.time() < end:
+        time.sleep(5)
+        if adapter.is_up():
+            return True
+    return False
+
+
+def comfy_image_models(models: list[dict]) -> list[dict]:
+    return [m for m in models if m.get("kind") == "image"]
+
+
+def choose_comfy_model(models: list[dict], prefer: str | None = None, env: str | None = None) -> dict | None:
+    """prefer → env → COMFY_CHAIN 중 installed && commercial_ok 첫 모델. 없으면 None.
+    prefer/env 로 강제한 모델은 commercial_ok 가 아니어도 쓴다(경고는 호출자가 남김). 미설치는 항상 제외."""
+    imgs = {m["id"]: m for m in comfy_image_models(models)}
+    for want in (prefer, env):
+        if want and want.strip() and imgs.get(want.strip(), {}).get("installed"):
+            return imgs[want.strip()]
+    for mid in COMFY_CHAIN:
+        m = imgs.get(mid)
+        if m and m.get("installed") and m.get("commercial_ok") is True:
+            return m
+    return None
+
+
+def comfy_candidates(models: list[dict], first: dict) -> list[dict]:
+    """first 다음에 시도할 폴백(체인 순서, 설치+상업 OK)까지 최대 COMFY_MAX_MODELS 개."""
+    imgs = {m["id"]: m for m in comfy_image_models(models)}
+    out = [first]
+    for mid in COMFY_CHAIN:
+        m = imgs.get(mid)
+        if m and m["id"] != first["id"] and m.get("installed") and m.get("commercial_ok") is True:
+            out.append(m)
+    return out[:COMFY_MAX_MODELS]
+
+
+def comfy_paths(n: int, theme: str, model_id: str, h12: str) -> tuple[Path, Path]:
+    base = f"cozy_library_{n}_{theme}_{model_id}_{h12}"
+    return OUT_COMFY_DIR / f"{base}_raw.png", OUT_COMFY_DIR / f"{base}_1920x1080.png"
+
+
+def comfy_request(theme: str, n: int, model_id: str, h12: str):
+    from ai_gateway.adapters.base import ImageRequest
+    raw, _ = comfy_paths(n, theme, model_id, h12)
+    return ImageRequest(model=model_id, prompt=PROMPTS[theme], seed=COMFY_SEED, width=COMFY_W, height=COMFY_H,
+                        steps=None, negative="", out_path=str(raw), timeout_sec=300)
+
+
+def _inventory(models: list[dict]) -> list[dict]:
+    return [{"id": m["id"], "installed": bool(m.get("installed")), "license": m.get("license"),
+             "commercial_ok": m.get("commercial_ok"), "missing": m.get("missing") or []}
+            for m in comfy_image_models(models)]
+
+
+def cmd_comfy_check() -> int:
+    adapter = _comfy_adapter(_comfy_url())
+    up = adapter.is_up()
+    print(f"COMFY {_comfy_url()} up={up}")
+    models = _installed_models()
+    print(f"{'id':16} {'installed':9} {'license':22} {'commercial':10} missing")
+    for r in _inventory(models):
+        print(f"{r['id']:16} {str(r['installed']):9} {str(r['license']):22} {str(r['commercial_ok']):10} {r['missing']}")
+    m = choose_comfy_model(models, None, os.environ.get("COZY_COMFY_MODEL"))
+    if not m:
+        print("선택 모델: 없음 — 설치된 상업용 이미지 모델이 없음. docs/reports/294_comfy_models.md 의 설치 명령 참고")
+        return 3
+    print(f"선택 모델: {m['id']} (steps {m.get('default_steps') or 8}, license {m.get('license')})")
+    if not up:
+        print("ComfyUI 꺼짐 — 5_start_comfyui.bat 더블클릭 후 재실행")
+        return 3
+    return 0
+
+
+def cmd_comfy_dry_run(args) -> int:
+    models = _installed_models()
+    m = choose_comfy_model(models, args.comfy_model, os.environ.get("COZY_COMFY_MODEL"))
+    if not m:
+        print("선택 모델 없음 — 설치된 상업용 이미지 모델이 없음")
+        return 3
+    themes = [args.theme] if args.theme else list(THEME_ORDER)
+    steps = m.get("default_steps") or 8
+    print(f"모델: {m['id']} / 크기 {COMFY_W}x{COMFY_H} -> {W}x{H} / steps {steps} / seed {COMFY_SEED}")
+    cands = comfy_candidates(models, m)
+    print("폴백 후보: " + ", ".join(c["id"] for c in cands[1:]) if len(cands) > 1 else "폴백 후보: 없음")
+    n_gen = len(themes) + (1 if args.compare_models and len(cands) > 1 else 0)
+    print(f"예상 생성: {n_gen}장 (소요 시간은 실측 전 — 리포트에 기록) / 출력: {OUT_COMFY_DIR}")
+    return 0
+
+
+def _theme_n(theme: str) -> int:
+    return THEME_ORDER.index(theme) + 1
+
+
+def _read_img(p: Path):
+    import cv2
+    import numpy as np
+    return cv2.imdecode(np.fromfile(str(p), np.uint8), cv2.IMREAD_COLOR)
+
+
+def make_compare(pairs: list[tuple[Path, Path]], labels: list[tuple[str, str]], out: Path) -> bool:
+    """좌/우 960x540 타일을 행으로 쌓는다. 라벨은 cv2 ASCII 만(없으면 라벨 생략)."""
+    try:
+        import cv2
+        import numpy as np
+    except ImportError:
+        return False
+    rows = []
+    for (a, b), (la, lb) in zip(pairs, labels):
+        tiles = []
+        for p, lab in ((a, la), (b, lb)):
+            im = _read_img(p)
+            if im is None:
+                return False
+            t = cv2.resize(im, (960, 540), interpolation=cv2.INTER_AREA)
+            band = t.copy()
+            cv2.rectangle(band, (0, 0), (960, 34), (0, 0, 0), -1)
+            t = cv2.addWeighted(band, 0.55, t, 0.45, 0)
+            cv2.putText(t, lab, (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2, cv2.LINE_AA)
+            tiles.append(t)
+        rows.append(np.hstack(tiles))
+    ok, buf = cv2.imencode(".png", np.vstack(rows))
+    if not ok:
+        return False
+    out.write_bytes(buf.tobytes())
+    return True
+
+
+def _drive_copy_comfy(files: list[Path]) -> dict:
+    d = DRIVE_COMFY_DIR
+    try:
+        if not DRIVE_ROOT.exists() or not d.parent.exists():
+            return {"status": "skipped", "dir": str(d), "files": [], "reason": "경로 없음(드라이브/shorts-queue 미연결)"}
+        d.mkdir(exist_ok=True)
+        done = []
+        for f in files:
+            dst = d / f.name
+            shutil.copy2(f, dst)
+            if dst.stat().st_size != f.stat().st_size:
+                return {"status": "skipped", "dir": str(d), "files": done, "reason": f"크기 불일치 {f.name}"}
+            done.append(f.name)
+        return {"status": "copied", "dir": str(d), "files": done, "reason": None}
+    except OSError as e:
+        return {"status": "skipped", "dir": str(d), "files": [], "reason": type(e).__name__}
+
+
+def _gen_one(adapter, cands: list[dict], state: dict, theme: str, n: int, report: dict) -> Path | None:
+    """한 장 생성. state['idx'] 모델 → 실패 시 다음 모델로 1회 폴백(같은 모델 재시도 없음)."""
+    h12 = prompt_hash(PROMPTS[theme])
+    while state["idx"] < len(cands):
+        model = cands[state["idx"]]
+        req = comfy_request(theme, n, model["id"], h12)
+        res = adapter.generate(model, req)
+        att = {"theme": theme, "model": model["id"], "status": "ok" if res.ok else "fail",
+               "steps": (res.extra or {}).get("steps") or model.get("default_steps") or 8,
+               "elapsed_s": round(res.elapsed_sec or 0, 1), "peak_vram_mb": res.peak_vram_mb,
+               "reason": None if res.ok else str(res.error)[:300]}
+        report["attempts"].append(att)
+        if res.ok and res.path:
+            _, final = comfy_paths(n, theme, model["id"], h12)
+            convert_1920(Path(res.path).read_bytes(), final)
+            state["used"] = model["id"]
+            return final
+        state["idx"] += 1
+        log(f"{theme}: {model['id']} 실패 — {att['reason']}")
+    return None
+
+
+def run_comfy(args) -> int:
+    models = _installed_models()
+    env = os.environ.get("COZY_COMFY_MODEL")
+    report = {"schema": "cozy_concepts_comfy_v1", "created_at": datetime.now().isoformat(timespec="seconds"),
+              "backend": "comfyui", "comfy": {"url": _comfy_url(), "up": False, "started_by_worker": False},
+              "model_requested": None, "model_used": None, "inventory": _inventory(models),
+              "size": f"{COMFY_W}x{COMFY_H} -> {W}x{H}", "seed": COMFY_SEED, "attempts": [], "concepts": [],
+              "sheet": None, "compare_sheet": None, "compare_models": None,
+              "drive": {"status": "skipped", "dir": str(DRIVE_COMFY_DIR), "files": [], "reason": None}, "notes": []}
+    rc = 0
+    try:
+        OUT_COMFY_DIR.mkdir(parents=True, exist_ok=True)
+        first = choose_comfy_model(models, args.comfy_model, env)
+        if not first:
+            report["notes"].append("설치된 상업용 이미지 모델 없음 — docs/reports/294_comfy_models.md 참고")
+            return 3
+        report["model_requested"] = first["id"]
+        if first.get("commercial_ok") is not True:
+            report["notes"].append(f"경고: {first['id']} commercial_ok:false (강제 지정)")
+        adapter = _comfy_adapter(_comfy_url())
+        was_up = adapter.is_up()
+        if not _ensure_comfy(adapter):
+            report["notes"].append("ComfyUI 꺼짐 — 5_start_comfyui.bat 더블클릭 후 재실행")
+            return 3
+        report["comfy"].update(up=True, started_by_worker=not was_up)
+        cands = comfy_candidates(models, first)
+        state = {"idx": 0, "used": None}
+        themes = [args.theme] if args.theme else list(THEME_ORDER)
+        for n, theme in enumerate(THEME_ORDER, 1):
+            h12 = prompt_hash(PROMPTS[theme])
+            if theme not in themes:
+                old = comfy_paths(n, theme, first["id"], h12)[1]
+                if old.exists():
+                    report["concepts"].append(_comfy_entry(n, theme, first["id"], h12))
+                continue
+            if state["idx"] >= len(cands):
+                report["notes"].append(f"{theme}: 건너뜀 — 모든 후보 모델 실패")
+                continue
+            mid = cands[state["idx"]]["id"]
+            raw, final = comfy_paths(n, theme, mid, h12)
+            if final.exists() and not args.force:
+                log(f"{theme}: 기존 결과 재사용 {final.name}")
+                state["used"] = mid
+                report["notes"].append(f"{theme}: 재사용(GPU 0회)")
+                report["concepts"].append(_comfy_entry(n, theme, mid, h12))
+                continue
+            log(f"{theme}: 생성 {mid}")
+            if _gen_one(adapter, cands, state, theme, n, report):
+                report["concepts"].append(_comfy_entry(n, theme, state["used"], h12))
+            else:
+                report["notes"].append(f"{theme}: 실패 — 후보 모델 소진")
+        report["model_used"] = state["used"]
+        finals = [Path(c["final_path"]) for c in sorted(report["concepts"], key=lambda c: c["n"])]
+        if len(finals) == len(THEME_ORDER) or (args.theme and finals):
+            sheet = OUT_COMFY_DIR / "concepts_sheet.png"
+            if make_sheet(finals, sheet):
+                report["sheet"] = str(sheet)
+            else:
+                report["notes"].append("시트 생략: 이미지 라이브러리 없음")
+        _comfy_compare(args, report, models, cands, state, adapter, finals)
+        extra = [Path(report[k]) for k in ("compare_sheet", "compare_models") if report[k]]
+        extra += [Path(report["sheet"])] if report["sheet"] else []
+        report["drive"] = _drive_copy_comfy(finals + extra)
+        if len(report["concepts"]) < len(THEME_ORDER) and not args.theme:
+            rc = 3 if report["concepts"] else 4
+    except OSError as e:
+        report["notes"].append(f"저장 실패: {type(e).__name__}")
+        rc = 5
+    finally:
+        try:
+            OUT_COMFY_DIR.mkdir(parents=True, exist_ok=True)
+            body = json.dumps(report, ensure_ascii=False, indent=2)
+            (OUT_COMFY_DIR / f"concepts_report_{datetime.now():%Y%m%d-%H%M%S}.json").write_text(body, encoding="utf-8")
+            (OUT_COMFY_DIR / "concepts_report.json").write_text(body, encoding="utf-8")
+        except OSError:
+            rc = rc or 5
+    log(f"rc={rc} 노트 {report['notes']}")
+    return rc
+
+
+def _comfy_entry(n: int, theme: str, model_id: str, h12: str) -> dict:
+    raw, final = comfy_paths(n, theme, model_id, h12)
+    e = _entry(n, theme, PROMPTS[theme], model_id, final, raw if raw.exists() else None)
+    e.pop("mime", None)
+    return e
+
+
+def _comfy_compare(args, report: dict, models, cands, state, adapter, finals: list[Path]) -> None:
+    # ① Gemini 비교
+    gem = []
+    for n, theme in enumerate(THEME_ORDER, 1):
+        hits = sorted(GEMINI_DIR.glob(f"cozy_library_{n}_*_1920x1080.png")) if GEMINI_DIR.exists() else []
+        gem.append(hits[0] if hits else None)
+    if all(gem) and len(finals) == len(THEME_ORDER):
+        out = OUT_COMFY_DIR / "compare_sheet.png"
+        labs = [(f"{n} GEMINI", f"{n} COMFY") for n in range(1, 4)]
+        if make_compare(list(zip(gem, finals)), labs, out):
+            report["compare_sheet"] = str(out)
+        else:
+            report["notes"].append("compare_sheet: null — cv2 없음")
+    else:
+        report["notes"].append("compare_sheet: null — Gemini 시안 파일 없음(output/concepts/)")
+    # ② 모델 비교
+    if not args.compare_models:
+        return
+    used = state["used"]
+    others = [m for m in comfy_candidates(models, next(m for m in models if m["id"] == used)) if m["id"] != used] \
+        if used else []
+    spiral = next((c for c in report["concepts"] if c["theme"] == "spiral"), None)
+    if not others or not spiral:
+        report["notes"].append("compare_models: null — 설치된 상업용 모델이 2개 미만이거나 spiral 결과 없음")
+        return
+    b = others[0]
+    h12 = prompt_hash(PROMPTS["spiral"])
+    _, bfinal = comfy_paths(1, "spiral", b["id"], h12)
+    if not bfinal.exists() or args.force:
+        sub = {"idx": 0, "used": None}
+        if not _gen_one(adapter, [b], sub, "spiral", 1, report):
+            report["notes"].append(f"compare_models: null — {b['id']} 생성 실패")
+            return
+    out = OUT_COMFY_DIR / "compare_models.png"
+    if make_compare([(Path(spiral["final_path"]), bfinal)], [(f"A {used}", f"B {b['id']}")], out):
+        report["compare_models"] = str(out)
+    else:
+        report["notes"].append("compare_models: null — cv2 없음")
+
+
 # ---------------------------------------------------------------- 셀프테스트
 def selftest() -> int:
     errs = []
@@ -500,24 +833,48 @@ def selftest() -> int:
     check(fit_1920x1080((1344, 768))[1] == (W, H), "fit 1344")
     check(choose_model({})[0] == DEFAULT_CHAIN[0], "기본 체인")
     check(model_tag("gemini-2.5-flash-image") == "25flashimage", "model_tag")
+    # comfyui 경로 (네트워크 0)
+    check(parse_args([]).backend == "gemini", "기본 backend")
+    fake = [{"id": "anima", "kind": "image", "installed": True, "commercial_ok": False},
+            {"id": "flux1_schnell", "kind": "image", "installed": True, "commercial_ok": True}]
+    check((choose_comfy_model(fake) or {}).get("id") == "flux1_schnell", "comfy 모델 선택")
+    check(choose_comfy_model([]) is None, "comfy 모델 없음")
+    check(comfy_paths(1, "spiral", "m", "h")[1].name == "cozy_library_1_spiral_m_h_1920x1080.png", "comfy 파일명")
     print("selftest " + ("OK" if not errs else "FAIL: " + ", ".join(errs)))
     return 0 if not errs else 1
 
 
-def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Cozy 도서관+동물 Gemini 시안 3장 (#292)")
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(description="Cozy 도서관+동물 시안 3장 (#292 Gemini / #294 ComfyUI)")
+    ap.add_argument("--backend", choices=("gemini", "comfyui"), default="gemini")
     ap.add_argument("--probe", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--theme", choices=THEME_ORDER)
     ap.add_argument("--model")
+    ap.add_argument("--comfy-check", action="store_true")
+    ap.add_argument("--comfy-model")
+    ap.add_argument("--allow-download", action="store_true", help="이번 작업에서는 쓰지 않음(무시)")
+    ap.add_argument("--compare-models", action="store_true")
+    return ap
+
+
+def parse_args(argv=None):
+    return build_parser().parse_args(argv)
+
+
+def main(argv=None) -> int:
     try:
-        args = ap.parse_args(argv)
+        args = parse_args(argv)
     except SystemExit:
         return 2
     if args.selftest:
         return selftest()
+    if args.comfy_check:
+        return cmd_comfy_check()
+    if args.backend == "comfyui":
+        return cmd_comfy_dry_run(args) if args.dry_run else run_comfy(args)
     if args.dry_run:
         return cmd_dry_run(args)
     if args.probe:
