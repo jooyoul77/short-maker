@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
@@ -245,7 +246,9 @@ def _tts(items: list[dict], state: dict | None = None) -> dict:
         ev.speak_many(items, log=log)
         r = {"engine": "edge_sunhi"}
     elif eng == "anchor_v2":
-        r = av.batch(items, engine="qwen", fallback=lambda it: ev.speak_many(it, log=log), log=log)
+        no_fb = os.environ.get("TTS_NO_FALLBACK", "").strip() == "1"      # #300: 폴백 금지
+        r = av.batch(items, engine="qwen",
+                     fallback=(None if no_fb else (lambda it: ev.speak_many(it, log=log))), log=log)
         if r.get("engine") == "none":
             raise RuntimeError(f"TTS 합성 실패: {r.get('error')}")
         if r.get("engine") == "fallback":
@@ -349,6 +352,8 @@ def make_voice(reuse: bool, *, pauses: dict | None = None) -> dict:
     lr.EPISODE = EP_MODE
     eng = ECON_ENGINE or ev.ENGINE
     if eng == "anchor_v2" and not av.available():
+        if os.environ.get("TTS_NO_FALLBACK", "").strip() == "1":
+            raise RuntimeError("anchor_v2 사용 불가 — TTS_NO_FALLBACK=1 이라 폴백하지 않는다")
         eng = "edge_sunhi"
     tag = {"edge_sunhi": "sunhi", "qwen": "qwen"}.get(eng, "clone")
     vd = WORK / "voice" / tag            # #267: 엔진별 폴더 — reuse 때 다른 엔진 wav 를 쓰지 않는다
