@@ -37,6 +37,10 @@ CTA_SEC = 3.0
 SUB_Y, SUB_SIZE = 1565, 78
 SUB_MAXW, SUB_MAX_CHARS = 920, 20      # #222: 글자수 고정 절단 대신 어절·폭 기준
 CARD = (50, 520, 1030, 880)
+CAM_ZOOM = (1.015, 0.045)     # #308 컷별 Ken Burns: 컷 시작 1.015배 → 컷 끝 +4.5%
+CAM_PAN_PX = 16               # #308 컷마다 좌우로 16px 팬(컷 번호 홀짝으로 방향 교대)
+CARD_GROW = 0.03              # #308 카드도 컷 동안 3% 커지며 같이 움직인다
+GRAIN = 3                     # #308 프레임마다 ±3 그레인 — 어두운 그라데이션 밴딩 제거 + 정지 화면 판정 방지
 
 # (읽을 문장, 카드) — 카드: (칩, 큰 글자, 부제). 숫자는 episodes_02 의 확인된 수치뿐.
 BEATS = [
@@ -108,10 +112,10 @@ def top_layer(p: float, hook: bool = True) -> Image.Image:
 _CARD: dict = {}
 
 
-def card_layer(card, t: float) -> Image.Image:
-    """t = 카드 등장 후 경과 초. 팝인 후 정지."""
+def card_layer(card, t: float, *, grow: float = 1.0, dx: float = 0.0) -> Image.Image:
+    """t = 카드 등장 후 경과 초. 팝인 후 grow·dx 만큼 계속 움직인다(#308 Ken Burns)."""
     a = ease(t / 0.3)
-    s = 0.92 + 0.08 * min(back(t / 0.45), 1.05)
+    s = (0.92 + 0.08 * min(back(t / 0.45), 1.05)) * grow
     key = card
     if key not in _CARD:
         chip, big, sub = card
@@ -126,11 +130,11 @@ def card_layer(card, t: float) -> Image.Image:
         _CARD[key] = im
     im = _CARD[key]
     cx, cy = (CARD[0] + CARD[2]) / 2, (CARD[1] + CARD[3]) / 2
-    if s != 1.0:
+    if s != 1.0 or dx:
         w, h = int(SW * s), int(SH * s)
-        sc = im.resize((w, h), Image.BILINEAR)
+        sc = im.resize((w, h), Image.BILINEAR) if s != 1.0 else im
         out = Image.new("RGBA", (SW, SH), (0, 0, 0, 0))
-        out.alpha_composite(sc, (int(cx - cx * s), int(cy - cy * s)))
+        out.alpha_composite(sc, (int(cx - cx * s + dx), int(cy - cy * s)))
         im = out
     if a < 1:
         im = im.copy()
@@ -457,6 +461,37 @@ def _graph_plan(cues, total):
         return None, None
 
 
+def _cam(T: float, cues, total: float) -> tuple[float, float, int]:
+    """#308 컷별 Ken Burns — (배율, 좌우 이동 px, 컷 번호). 컷마다 리셋해 화면이 멈추지 않는다.
+
+    마지막 CTA 구간(총 길이 - CTA_SEC 이후)은 별도 컷으로 본다. 순수 함수(렌더 없음).
+    """
+    cues = list(cues or [])
+    hit = None
+    for k, c in enumerate(cues):
+        if T >= float(c["start"]) - 0.05:
+            hit = (float(c["start"]), float(c["end"]), k)
+    if hit is None:
+        hit = (0.0, float(cues[0]["end"]) if cues else float(total), 0)
+    a, b, idx = hit
+    if T >= total - CTA_SEC:
+        a, b, idx = total - CTA_SEC, float(total), len(cues)
+    u = min(max((T - a) / max(b - a, 0.6), 0.0), 1.0)
+    z = CAM_ZOOM[0] + CAM_ZOOM[1] * u
+    dx = (CAM_PAN_PX if idx % 2 == 0 else -CAM_PAN_PX) * (u - 0.5) * 2
+    return z, dx, idx
+
+
+def _grain(im: Image.Image, i: int, amp: int = GRAIN) -> Image.Image:
+    """#308 프레임 번호마다 바뀌는 ±amp 그레인. 어두운 배경 밴딩을 없애고 정지 프레임을 막는다."""
+    if amp <= 0:
+        return im.convert("RGB")
+    rng = np.random.default_rng(i)          # 같은 프레임 번호 = 같은 결과(재현성)
+    a = np.asarray(im.convert("RGB")).astype(np.int16)
+    a += rng.integers(-amp, amp + 1, size=(a.shape[0], a.shape[1], 1), dtype=np.int16)
+    return Image.fromarray(a.clip(0, 255).astype(np.uint8))
+
+
 def render(v: dict, bg: Image.Image, out_silent: Path) -> None:
     total, cues, subs = v["total"], v["cues"], chunk_subs(v["cues"], v["total"])
     close = subs[-1] if subs and "\n" in subs[-1][0] else None
@@ -485,9 +520,9 @@ def render(v: dict, bg: Image.Image, out_silent: Path) -> None:
                 fr = gimg.convert("RGBA")
                 fr.alpha_composite(top_layer(min(T / 1.2, 1.0), hook=False))
             else:
-                z = 1.0 + 0.05 * T / total
+                z, dx, _ci = _cam(T, cues, total)         # #308 컷별 Ken Burns
                 hw, hh = SW / (2 * z), SH / (2 * z)
-                fr = bg.transform((SW, SH), Image.AFFINE, (1 / z, 0, SW / 2 - hw, 0, 1 / z, SH / 2 - hh), resample=Image.BILINEAR).convert("RGBA")
+                fr = bg.transform((SW, SH), Image.AFFINE, (1 / z, 0, SW / 2 - hw + dx / 2, 0, 1 / z, SH / 2 - hh), resample=Image.BILINEAR).convert("RGBA")
                 fr.alpha_composite(top_layer(min(T / 1.2, 1.0)))
                 cur = None
                 for c in cues:
@@ -496,7 +531,9 @@ def render(v: dict, bg: Image.Image, out_silent: Path) -> None:
                 if cur is not None and T < cta_start + 1.0:
                     # 같은 카드가 이어지면 첫 등장 시각 기준으로 팝(재팝 없음)
                     first = next(c for c in cues if c["card"] == cur["card"])
-                    fr.alpha_composite(card_layer(cur["card"], T - first["start"] + 0.05))
+                    u = min(max((T - float(cur["start"])) / max(float(cur["end"]) - float(cur["start"]), 0.6), 0.0), 1.0)
+                    fr.alpha_composite(card_layer(cur["card"], T - first["start"] + 0.05,
+                                                  grow=1.0 + CARD_GROW * u, dx=dx))
             if T < cta_start:
                 for ln, s, e in subs:
                     if s <= T < e:
@@ -508,7 +545,7 @@ def render(v: dict, bg: Image.Image, out_silent: Path) -> None:
                 if teaser:
                     fr.alpha_composite(teaser_layer(teaser, T - cta_start))
                 fr.alpha_composite(cta_layer(T - cta_start))
-            pr.stdin.write(np.asarray(fr.convert("RGB")).tobytes())
+            pr.stdin.write(np.asarray(_grain(fr, i)).tobytes())
     finally:
         if gframes is not None:
             gframes.close()
