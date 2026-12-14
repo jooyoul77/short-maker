@@ -665,6 +665,7 @@ def main(argv=None) -> int:
     ap.add_argument("--preview", action="store_true", help="1장 앞 30초만 먼저 렌더해 검수(10분+ 롱폼은 필수, #80)")
     ap.add_argument("--approve-preview", action="store_true", help="30초 미리보기 검수 통과 표시 → 전체 렌더 허용")
     ap.add_argument("--skip-preview", action="store_true", help="미리보기 절차 건너뜀(비권장)")
+    ap.add_argument("--no-preflight", action="store_true", help="렌더 전 TTS 길이 사전검증(#296) 건너뜀 (SHORTS_PREFLIGHT=0 도 같음)")
     ap.add_argument("--vtuber", action="store_true", help="(기본 ON, 호환용) 둥근 앵커 PIP 버튜버")
     ap.add_argument("--no-vtuber", action="store_true", help="버튜버 PIP 끄기")
     a = ap.parse_args(argv)
@@ -735,6 +736,13 @@ def main(argv=None) -> int:
         for o in overlaps:
             log(o["detail"])
         return 4
+    if not (a.preview or a.only_chapters):         # #296: 이미지·인코딩 전에 실제 TTS 길이를 잰다(fail 만 중단, 측정 불가는 경고 후 진행)
+        from studio import preflight_audio_timing as pft
+        code, _pf = pft.enforce({"name": WORK.name, "chapters": chs}, profile="longform", name=WORK.name,
+                                mode="auto" if a.engine == "edge" else "cached", spoken=_speak, no_preflight=a.no_preflight)
+        if code:
+            log("길이 사전검증 불합격 → 렌더 중단 (대본을 고친 뒤 다시 실행. 끄려면 --no-preflight)")
+            return code
     est_sec = sum(c.get("chars", len(c["narration"])) for c in chs) / PREVIEW_CPS
     if a.preview:
         chs = chs[:1]

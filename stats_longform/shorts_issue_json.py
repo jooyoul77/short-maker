@@ -61,6 +61,14 @@ def output_files(o: dict, out_root: Path) -> list[Path]:
     return [w / f"{n}_final.mp4", w / f"{n}.srt", w / f"{n}_meta.txt", w / f"{n}_final.script.txt", w / f"{n}_final.script.json"]
 
 
+class PreflightFailed(RuntimeError):
+    """#296: 길이 사전검증 불합격(종료코드 6)."""
+
+    def __init__(self, code: int):
+        super().__init__(f"preflight exit {code}")
+        self.code = code
+
+
 def estimate_sec(o: dict) -> float:
     return round(sum(len(re.sub(r"\s", "", s)) for s, _ in o["beats"]) / CPS, 1)
 
@@ -247,7 +255,7 @@ def anchor_plan(o: dict, total: float) -> dict:
 
 
 def render_all(o: dict, out_root: Path, reuse: bool, vtuber: bool, anchor: str = "none",
-               anchor_loop=None) -> list[Path]:
+               anchor_loop=None, preflight: bool = True) -> list[Path]:
     from stats_longform import longform_render as lr
     from stats_longform import shorts_02 as s2
     out_root = Path(out_root)
@@ -271,6 +279,12 @@ def render_all(o: dict, out_root: Path, reuse: bool, vtuber: bool, anchor: str =
     s2.PAUSES = o.get("pauses") or dict(s2.DEFAULT_PAUSES)   # #222: 문장 끝 0.6·화제 전환 0.8 (주문서 pauses 로 덮어쓰기)
     v = s2.make_voice(reuse)                # 문장을 고쳤으면 --reuse 금지
     lr.log(f"음성 {v['total']:.1f}초")
+    if preflight:      # #296: 실측 총길이 vs 목표(28~42초·절대 59초). 합성 0회. fail 이면 렌더 전에 멈춘다
+        from studio import preflight_audio_timing as pft
+        code, _pf = pft.enforce(o, profile="shorts_issue", mode="measured", total=v["total"], cues=v["cues"],
+                                work=W, name=name)
+        if code:
+            raise PreflightFailed(code)
     graph = None                           # #243: 그래프 컷(렌더 실패·미지정이면 None → 기존 카드)
     if o.get("graph_cut"):
         from stats_longform import graph_cut_insert as gci
@@ -332,6 +346,7 @@ def main(argv=None) -> int:
     ap.add_argument("--reuse", action="store_true")
     ap.add_argument("--no-vtuber", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--no-preflight", action="store_true", help="렌더 전 TTS 길이 사전검증(#296) 건너뜀 (SHORTS_PREFLIGHT=0 도 같음)")
     ap.add_argument("--anchor", choices=("none", "opening", "pip"), default=None, help="실사 앵커 루프 (기본 pip)")
     ap.add_argument("--anchor-loop", default=None, help="기본 rendered/anchor_real_desk_loop_5s.mp4")
     a = ap.parse_args(argv)
@@ -367,8 +382,12 @@ def main(argv=None) -> int:
         return 0
     anchor = a.anchor or o.get("anchor", "pip")      # #222: 기본 실사 앵커 PIP (끄려면 "anchor": "none")
     print(f"앵커: {anchor}")
-    done = render_all(o, out_root, a.reuse, vtuber=o.get("vtuber", True) and not a.no_vtuber,
-                      anchor=anchor, anchor_loop=a.anchor_loop or o.get("anchor_loop"))
+    try:
+        done = render_all(o, out_root, a.reuse, vtuber=o.get("vtuber", True) and not a.no_vtuber,
+                          anchor=anchor, anchor_loop=a.anchor_loop or o.get("anchor_loop"), preflight=not a.no_preflight)
+    except PreflightFailed as e:
+        print(f"[길이 사전검증] 불합격 — 렌더하지 않습니다 (종료 {e.code})")
+        return e.code
     t = o.get("next_teaser")
     print("@@OUTPUT " + json.dumps({"files": [str(f) for f in done], "video_precheck": o.get("_video_precheck"),
                                     "graph_cut": o.get("_graph_cut"),

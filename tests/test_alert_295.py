@@ -51,3 +51,11 @@ def test_unknown_kind_is_other(tmp_path):
 def test_other_day_is_new(tmp_path):
     assert rec(tmp_path)
     assert rec(tmp_path, now=T + timedelta(days=1), day="2026-12-15")
+
+
+def test_preflight_failed_kind_whitelisted(tmp_path):
+    """#296: preflight fail → kind=preflight_failed 로 기록(other 로 떨어지지 않는다)."""
+    r = rec(tmp_path, kind="preflight_failed", subject="stats_06", reason="길이 612.4초 (600~900초 밖)",
+            report_path="work/stats_06/preflight.json", source="preflight")
+    assert r["kind"] == "preflight_failed" and r["source"] == "preflight"
+    assert alerts.take_tag(tmp_path) == "[ALERT:preflight_failed] "

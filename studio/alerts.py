@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 KINDS = {"dead_letter", "qc_failed", "upload_failed", "pin_fail", "review_failed", "fact_check_failed",
-         "publish_failed", "llm_unavailable", "needs_login", "blogger_needs_setup"}
+         "publish_failed", "llm_unavailable", "needs_login", "blogger_needs_setup", "preflight_failed"}
 HISTORY_MAX = 200
 
 

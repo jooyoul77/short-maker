@@ -328,6 +328,22 @@ def _precheck(raw: Path, plan: dict, order: dict, work: Path) -> dict:
     return {k: rep[k] for k in ("status", "failed", "worst_cer", "cached")}
 
 
+def _preflight(raw: Path, order: dict, work: Path) -> dict | None:
+    """#296: 합성 직후·voice_precheck 앞의 길이 사전검증. 제품 쇼츠는 경고만(차단 없음), 어떤 예외도 밖으로 내지 않는다."""
+    try:
+        from studio import preflight_audio_timing as pft
+        tempo = float(order.get("voice_tempo") or 1.0)
+        sec = pft.default_probe(raw) / (tempo if tempo > 0 else 1.0)
+        _code, res = pft.enforce(order, profile="shorts_product", mode="measured", total=sec, work=work,
+                                 name=order.get("name") or work.name)
+        if res is None:
+            return None
+        return {k: res.get(k) for k in ("verdict", "total_sec", "min", "max", "warning", "report_path")}
+    except Exception as e:      # noqa: BLE001
+        log(f"길이 사전검증 건너뜀: {type(e).__name__}")
+        return None
+
+
 def make_voice(order: dict, work: Path, reuse: bool = False) -> dict:
     from ai_gateway.audio_mastering import master_announcer_voice, measure_loudness
     raw, out, meta = work / "voice_raw.wav", work / "narration.wav", work / "voice_info.json"
@@ -391,6 +407,7 @@ def make_voice(order: dict, work: Path, reuse: bool = False) -> dict:
                      "fallback": r.get("fallback_from") or (r.get("model") != "qwen3_tts" or None)})
         info["hook_impact"] = ({"applied": True, "hook": split[0]} if split else {"applied": False})
         meta.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
+    info["preflight"] = _preflight(raw, order, work)
     if order.get("voice_precheck") is not False:      # 작업 지시서 #184: 불합격이면 렌더로 넘어가지 않는다
         info["precheck"] = _precheck(raw, plan, order, work)
         if (info.get("hook_impact") or {}).get("applied") and 1 in (info["precheck"].get("failed") or []):

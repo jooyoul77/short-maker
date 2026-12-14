@@ -1,0 +1,17 @@
+{
+  "schema": "audio_targets_v1",
+  "profiles": {
+    "longform": {
+      "min": 600.0, "max": 900.0, "hard_max": null, "block": true,
+      "source": "stats_longform/longform_render.py:LONGFORM_MIN_SEC + #296 목표 상한(주열님 600~900초)"
+    },
+    "shorts_issue": {
+      "min": 28.0, "max": 42.0, "hard_max": 59.0, "block": true,
+      "source": "stats_longform/shorts_issue_json.py:TRAILER_TARGET, MAX_TOTAL_SEC"
+    },
+    "shorts_product": {
+      "min": 30.0, "max": 55.0, "hard_max": null, "block": false,
+      "source": "#296(주열님 30~55초) · 참고: 레거시 30~45초(shorts_render.py, DEPRECATED #201) — 제품 쇼츠는 차단하지 않고 경고만"
+    }
+  }
+}
