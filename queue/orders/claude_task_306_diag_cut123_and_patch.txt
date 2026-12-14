@@ -1,0 +1,74 @@
+# 작업 #306 — 컷 123 소리 실측 + #305 패치 적용 실패 원인 (진단만 · 코드·영상·업로드 변경 없음)
+
+작성: 금떵이 2026-12-14 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 기준일 **2026-12-14**
+성격: `#305` 가 워커에서 37초 만에 멈췄다. 남긴 알림은 두 개다 — ① `패치 git apply 실패(HEAD 불일치)` ② `§2 꼬리 -32.4dB (말구간 -13.4dB 대비 19dB 낮음) 업로드 중단`. 이 둘은 **사실 확인이 먼저**다. 이 작업은 **읽기만** 한다. 판단은 금떵이가 한다.
+
+## 0. 규칙 (어기면 실패)
+1. **코드·대본·영상·메타·업로드 아무것도 바꾸지 않는다.** 새로 만드는 파일은 `docs/reports/305_diag.txt` **하나뿐**이다.
+2. **재렌더 금지 · 업로드 금지 · `--pin-only` 금지 · `git apply` 실행 금지**(`--check` 만).
+3. 전체 `pytest` 금지(테스트를 돌릴 필요 없음).
+4. 각 명령 1회. 실패하면 그 출력 그대로 적고 다음 항목으로 넘어간다(멈추지 않는다).
+5. `rendered\**`·`work\**`·`*.mp4`·`*.wav` stage 금지, `git add -A` 금지.
+
+## 1. 저장소 상태 (출력 그대로)
+```bat
+cd /d D:\shorts-maker
+git log --oneline -5
+git rev-parse HEAD
+git status --short
+git config --get core.autocrlf
+git config --get core.eol
+```
+
+## 2. 패치가 왜 안 붙었는지
+```bat
+git apply --check -v docs\orders\patch_305_sync_end_and_term_head.diff
+```
+- 위 명령의 **에러 전문**을 그대로 적는다(예: `patch does not apply`, `while searching for`, `error: ai_gateway/...`).
+- 패치 대상 세 파일이 지금 저장소(HEAD)와 같은지 해시로 비교한다:
+```bat
+git hash-object ai_gateway/quality_gate.py studio/tools/video_precheck.py studio/tools/voice_metrics.py
+git rev-parse HEAD:ai_gateway/quality_gate.py HEAD:studio/tools/video_precheck.py HEAD:studio/tools/voice_metrics.py
+```
+- 두 줄의 해시가 **같은지 다른지**를 적는다(`git hash-object` 는 워킹트리, `HEAD:` 는 커밋). 다르면 그 파일은 워킹트리가 더러운 것이다 — `git diff --stat` 을 덧붙인다.
+
+## 3. 컷 123 소리 실측 (핵심 — 690.03초 영상, 재렌더 없음)
+`486.66~488.69` 사이에 **목소리가 있는지**를 0.2초 창으로 찍는다. `p90` 은 창의 90퍼센타일, `max` 는 창의 최대 프레임 RMS(dB)다.
+```bat
+studio\.venv\Scripts\python.exe -c "import sys;sys.path.insert(0,'.');import numpy as np;from studio.pipeline.audio_kit import SR,db,frame_rms,read_wav;x=read_wav(r'rendered\stats_longform_06_jp_rates.mp4')[:,0];[print(f'{t:.1f} p90={db(float(np.percentile(frame_rms(x[round((t-0.2)*SR):round(t*SR)],480),90))):.1f} max={db(float(frame_rms(x[round((t-0.2)*SR):round(t*SR)],480).max())):.1f}') for t in [484.0+0.2*i for i in range(31)]]"
+```
+- 위 31줄을 **그대로** `305_diag.txt` 에 붙인다(요약·반올림 금지).
+- 무음 경계도 세 기준으로 찍는다:
+```bat
+ffmpeg -hide_banner -ss 483 -t 8 -i rendered\stats_longform_06_jp_rates.mp4 -vn -af "silencedetect=n=-35dB:d=0.15" -f null - 2>&1 | findstr /C:"silence_start" /C:"silence_end"
+ffmpeg -hide_banner -ss 483 -t 8 -i rendered\stats_longform_06_jp_rates.mp4 -vn -af "silencedetect=n=-45dB:d=0.15" -f null - 2>&1 | findstr /C:"silence_start" /C:"silence_end"
+ffmpeg -hide_banner -ss 483 -t 8 -i rendered\stats_longform_06_jp_rates.mp4 -vn -af "silencedetect=n=-50dB:d=0.15" -f null - 2>&1 | findstr /C:"silence_start" /C:"silence_end"
+```
+- 판정 기준은 금떵이가 한다. **여기서 결론을 쓰지 말고 숫자만 남긴다.**
+
+## 4. 그 문장 wav 의 꼬리 (자막이 왜 2초 긴가)
+- 파일 목록:
+```bat
+dir /b work\stats_06_jp_rates\*.wav
+```
+- 렌더 리포트에서 485~490초에 걸친 큐를 찾는다(있으면 `name`·`duration`·그 큐의 `start`/`end`/`text` 를 적는다):
+```bat
+studio\.venv\Scripts\python.exe -c "import json,glob;ps=glob.glob(r'work\stats_06_jp_rates\*report*.json');print(ps);[print(p) or [print(c.get('start'),c.get('end'),c.get('text')) for c in (json.load(open(p,encoding='utf-8')).get('timing',{}).get(k,{}) or {}).get('cues',[]) if 484<c.get('end',0)<491] for p in ps]"
+```
+- 3번 표에서 마지막 말소리가 끝난 시각을 본 뒤, 그 문장의 `*_48k_x1.00.wav` 를 찾아 **길이와 꼬리 3초 프로파일**을 찍는다(파일명은 위 목록에서 고른다. 예: `ch5_012_48k_x1.00.wav`).
+```bat
+ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 work\stats_06_jp_rates\<그 파일>
+studio\.venv\Scripts\python.exe -c "import sys;sys.path.insert(0,'.');import numpy as np;from studio.pipeline.audio_kit import SR,db,frame_rms,read_wav;p=r'work\stats_06_jp_rates\<그 파일>';x=read_wav(p)[:,0];d=len(x)/SR;print('dur',round(d,3));[print(f'-{t:.1f}s p90={db(float(np.percentile(frame_rms(x[max(0,round((d-t)*SR)):round((d-t+0.2)*SR)],480),90))):.1f}') for t in [3.0,2.6,2.2,1.8,1.4,1.0,0.6,0.2]]"
+```
+- SRT 의 그 줄도 그대로: `findstr /C:"멈춰요" rendered\stats_longform_06_jp_rates.srt`
+
+## 5. 결과 남기기 (이것만 커밋)
+- 위 1~4의 출력을 `docs/reports/305_diag.txt` 에 **원문 그대로** 모아 쓴다(맨 위에 실행 시각, `git rev-parse HEAD`).
+- 커밋: `docs(diag): #305 컷 123 소리 실측 + 패치 적용 실패 원인`
+```bat
+git add docs/reports/305_diag.txt
+git commit -m "docs(diag): #305 컷 123 소리 실측 + 패치 적용 실패 원인"
+git push origin main
+```
+- push 가 실패하면 커밋만 남기고 사유를 적는다(force 금지).
+- 마지막 응답에 3번 표(31줄)와 2번 에러 전문, 4번 dur·꼬리 프로파일을 **그대로** 붙인다.
