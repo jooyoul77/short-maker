@@ -1272,7 +1272,7 @@ def cohere_rescue_cuts(media, error_cuts: list[dict], stats: list[dict], *, root
 
 def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_MIN_RATIO,
                     num_miss_max: float = NUM_MISS_MAX, subtitles=None, cohere_rescue=None,
-                    cohere_root=None) -> dict:
+                    cohere_root=None, display_script: str | None = None, suspects_out=None) -> dict:
     """영상(또는 wav) 음성을 로컬 faster-whisper(GPU)로 받아쓰고 대본·자막과 비교.
     script 는 TTS 에 실제 넣은 한글 읽기 대본(가격·수량이 한글)이어야 한다 — 아니면 normalize 한다.
     subtitles: SRT 경로 또는 [{start, end, text}] (있으면 자막 숫자·타이밍도 검사).
@@ -1330,6 +1330,11 @@ def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_
                     stats[c["index"]]["cohere_rescued"] = True
             error_cuts = keep
             miss_rate = len(missing) / len(want) if want else 0.0
+    suspects = None
+    if os.environ.get("SHORTS_STT_SUSPECTS", "1").strip() != "0":     # #296: 환각 의심 분류(임계값 불변, ① 만 재분류)
+        from ai_gateway import stt_suspects
+        error_cuts, suspects = stt_suspects.classify(
+            error_cuts, len(split_cuts(script)), out_path=suspects_out, video=str(video))
     worst = min(stats, key=lambda x: x["similarity"], default=None)
     ok = ratio >= min_ratio and miss_rate <= num_miss_max and not error_cuts
     result = {"ok": ok, "ratio": round(ratio, 3), "threshold": min_ratio, "number_spans": len(want),
@@ -1347,6 +1352,10 @@ def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_
             "heard": heard[:400], "expected": exp[:400]}
     if rescue is not None:
         result["cohere_rescue"] = rescue
+    if suspects is not None:
+        result["suspects"] = suspects
+    if display_script is not None:      # #296: 자막 숫자 검사를 display 기준으로 바꾸는 일은 다음 실행(현재는 기록만)
+        result["display_script_given"] = True
     return result
 
 
