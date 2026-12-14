@@ -1,0 +1,145 @@
+# 작업 #318 — 소수점 '쩜' 발음 확정 (tts_numbers 3줄 + 게이트 '쩜' 인식 + 기대값 갱신)
+
+작성: 금떵이 2026-12-15 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 기준 커밋 `eea0149`(main, 실행 전 `git pull` 후 실제 head 를 보고서에 적는다)
+성격: `#316` 이 소수를 `십구점사` 로 붙여 읽게 고쳤지만 실제로는 **`점`** 으로 들린다(주열님 2026-12-15 "쩜으로 읽어야 하는데 점으로 들림"). **소수점 표기만 `쩜`(십구쩜사·사쩜이오·이쩜칠)으로 바꾼다.** 샘플 mp3·영상 렌더는 만들지 않는다 — 코드·테스트·문서만.
+**GPU 0 · TTS 0 · 네트워크 0. 롤백은 `git revert <SHA>` 1회(코드 4 · 테스트 4 · 문서 2파일).**
+
+## 0. "끝났다"는 증거
+
+| # | 항목 | "끝났다"는 증거 |
+|---|---|---|
+| A | 읽기 | §2 표의 `to_spoken`/`tts_text` 값이 **한 글자도 다르지 않게** 나온다(직접 실행 결과를 보고서에 붙인다) |
+| B | 게이트 | `qg.number_values("십구쩜사 퍼센트")==[19.4]` · `("사쩜이오 퍼센트")==[4.25]` · `("이쩜칠")==[2.7]` · `("천삼백이십칠쩜칠 원")==[1327.7]` · **`("십구점사 퍼센트")==[19.4]` (STT 는 '점' 으로 적는다 — 둘 다 통과)** |
+| C | 게이트 오탐/누락 없음 | `audit_cuts("한국은행이 기준금리를 4.25퍼센트로 올렸어요.", ["…사쩜이오 퍼센트로…"])` 의 reasons 가 `[]`, `["…사쩜이 퍼센트로…"]` 는 `number_misread` 가 남는다 |
+| D | 테스트 | §6 의 12개 파일 실행 → **새 실패 0**(§1 기준선에 있던 실패만 그대로) |
+| E | 문서 | `STANDARDS.md:48` 규칙 줄이 `삼쩜오 퍼센트`(소수점은 `쩜`)로 바뀐다 |
+| F | 보고서 | `docs/reports/318_decimal_jjeom_report.md` (§8 형식) |
+| G | 커밋 | 코드+테스트+문서 **한 커밋** `fix(voice): #318 소수점 '쩜' 발음 확정 + 게이트 점/쩜 동시 인식` (push 는 worker 가 한다) |
+
+## 0-1. 읽기·예산
+
+**읽어도 되는 것(각 1회)**: `ai_gateway/tts_numbers.py` · `ai_gateway/quality_gate.py` 640~740행 · `studio/tools/script_pronounce_guard.py` 230~300행 · `ai_gateway/fact_check.py` 30행 · 고칠 테스트 4파일의 해당 줄 · `STANDARDS.md` 44~52행.
+**열지 않는다**: 그 밖의 `studio/**`·`cozy_lofi/**`·`stats_longform/**`(= `selftest.py` 33·34·36행 제외)·`queue/**`·`output/**`·`.env`(값 금지)·`docs/CLAUDE_HISTORY.md`·`#317` 산출물.
+**호출 예산 30회 이내**(읽기 8 · 수정 10 · 실행 10 · 확인 2). 넘을 것 같으면 어디까지 했는지 적고 멈춘다.
+
+## 0-2. 금지 (어기면 실패)
+
+1. **바꾸는 기존 파일은 7개만**: `ai_gateway/tts_numbers.py`, `ai_gateway/quality_gate.py`, `studio/tools/script_pronounce_guard.py`, `ai_gateway/fact_check.py`, `tests/test_rhythm_tts80.py`, `tests/test_issue_subs_anchor_pauses.py`, `tests/test_voice_fixes_316.py`, `stats_longform/selftest.py`, `STANDARDS.md` — **+ 새 파일 1개**(보고서). 그 밖의 수정 0.
+2. **`studio/tools/script_pronounce_guard.py` 의 `_read_decimal`(141행)은 고치지 않는다.** 제품 쇼츠 경로(`voice_plan`·`normalize_for_tts`)는 아직 `점` 을 쓰고, 이번 범위는 앵커·롱폼이 쓰는 `tts_numbers` 경로 하나다(다음 작업에서 통일 여부를 정한다). 그래서 §6 의 heard-side 테스트 기대값을 **`쩜` 으로 바꾸지 않는다**.
+3. **게이트·임계값 우회 금지**: `stt_equiv`(발음 사전) 추가, `WORD_SIM_MIN`·`CUT_CER_MAX` 수정, `--no-preflight` 류 금지. `점` 인식은 **지우지 말고 `쩜` 을 더한다**(옛 대본·STT 표기 보호).
+4. **샘플 mp3·TTS 합성·mp4 렌더·업로드 금지.** `git add -A` 금지, `*.mp4`·`*.wav`·`*.mp3`·`output/**` stage 금지, force push 금지, `queue/**` 수정 금지(이 지시서도 옮기지 않는다 — 워커가 옮긴다).
+5. **전체 `pytest tests` 금지.** §6 의 12개 파일만.
+6. `#316`·`#317` 커밋·산출물을 되돌리지 않는다. 영상 삭제·비공개 전환 금지.
+
+## 1. 기준선 (수정 전 · 5분 · 출력 4줄을 보고서에 그대로)
+
+```bat
+cd /d D:\shorts-maker
+git pull --ff-only || git pull --rebase
+git log --oneline -1
+git status --short
+studio\.venv\Scripts\python.exe -m pytest tests\test_rhythm_tts80.py tests\test_issue_subs_anchor_pauses.py tests\test_voice_fixes_316.py tests\test_gate_decimal.py -q
+```
+
+- 이 4파일은 지금 **전부 통과**해야 한다(기준선). 실패가 있으면 그 이름·개수를 보고서 「기준선」 절에 적고, 수정 뒤 **같은 것만** 남아 있는지로 판정한다.
+- 참고(금떵이 사전 확인, Linux 샌드박스·scipy 없음): 이 작업과 무관하게 `tests/test_focus_short.py` 2건 · `tests/test_phonetic_units_301/302.py` · `tests/test_rhythm_tts80.py::test_split_long_scenes` 가 이미 실패한다. 집 PC 에서도 실패하면 그대로 두고 고치지 않는다.
+- `git status --short` 가 깨끗해야 한다. 이미 수정된 파일이 보이면 **커밋하지 말고** 무엇인지 보고서에 적는다.
+
+## 2. 수정 1 — `ai_gateway/tts_numbers.py` (본체 · 3줄)
+
+`점` → `쩜` 만 바꾼다. 소수 자릿수·끝 0 제거(`4.00→사`)·단위 띄우기 규칙은 그대로 둔다.
+
+1. **67행**(`rep` 안)
+   - 전: `s += "점" + _digits(frac)`
+   - 후: `s += "쩜" + _digits(frac)`
+2. **50행**
+   - 전: `_UNIT_AFTER_DEC = re.compile(r"(점[영일이삼사오육칠팔구]+)(?=[원억조])")`
+   - 후: `_UNIT_AFTER_DEC = re.compile(r"(쩜[영일이삼사오육칠팔구]+)(?=[원억조])")`
+3. **76행**
+   - 전: `t = re.sub(r"(점[영일이삼사오육칠팔구]+)(?![영일이삼사오육칠팔구])(?=[가-힣])", r"\1 ", t)   # #316`
+   - 후: `t = re.sub(r"(쩜[영일이삼사오육칠팔구]+)(?![영일이삼사오육칠팔구])(?=[가-힣])", r"\1 ", t)   # #316·#318`
+4. **49행 주석**에 `#318: 소수점은 구어 발음 '쩜'(십구쩜사). '점' 은 TTS 가 '점' 으로 또박게 읽어 어색했다` 를 덧붙인다. **3~4행 docstring** 예시 `삼점오` → `삼쩜오` 두 곳.
+
+기대(수정 후 · 이 값을 보고서와 §4 테스트에 쓴다 — 금떵이가 같은 코드로 미리 확인한 값):
+
+| 입력 | `to_spoken(x)` | `to_spoken(x, natural=True)` |
+|---|---|---|
+| `3.5%` | `삼쩜오 퍼센트` | `삼쩜오 퍼센트` |
+| `1,327.7원` | `천삼백이십칠쩜칠원` | `천삼백이십칠쩜칠 원` |
+| `1.50%` | `일쩜오 퍼센트` | `일쩜오 퍼센트` |
+| `4.00~4.25%` | `사~사쩜이오 퍼센트` | `사~사쩜이오 퍼센트` |
+| `-5.36%` | `-오쩜삼육 퍼센트` | `마이너스 오쩜삼육 퍼센트` |
+| `0.25퍼센트포인트 올려 4.25퍼센트가 됐어요.` | — | `영쩜이오 퍼센트포인트 올려 사쩜이오 퍼센트가 됐어요.` |
+
+`stats_longform.common.tts_text(natural=True)` 기대: `19.4퍼센트`→`십구쩜사 퍼센트` · `4.25퍼센트로`→`사쩜이오 퍼센트로` · `1,327.7원`→`천삼백이십칠쩜칠 원` · `3.5리터`→`삼쩜오 리터` · `3.11퍼센트`→`삼쩜일일 퍼센트` · `지니계수 0.633`→`지니계수 영쩜육삼삼` · `5.8배`→`오쩜팔 배` · `+3.5% 증가`→`삼쩜오 퍼센트 증가`.
+
+## 3. 수정 2 — 숫자 파서가 `쩜` 을 소수점으로 읽게 (게이트가 눈을 감으면 안 된다)
+
+`tts_text` 가 `십구쩜사` 를 내보내는데 게이트가 `쩜` 을 모르면, **숫자가 통째로 사라져 검수가 조용히 약해진다**(핵심어 목록에서 소수가 빠지고 `number_misread`·`number_subtitle` 이 안 뜬다). 그래서 파서를 먼저 맞춘다. **`점` 은 지우지 않고 `[점쩜]` 으로 둘 다 받는다.**
+
+1. `ai_gateway/quality_gate.py:649`
+   - 전: `_KDEC = r"(?:\s*점\s*(?:[영일이삼사오육칠팔구]\s*)+)?"`
+   - 후: `_KDEC = r"(?:\s*[점쩜]\s*(?:[영일이삼사오육칠팔구]\s*)+)?"`
+2. `:658` `mbig` 안 `\s*점\s*` → `\s*[점쩜]\s*`
+3. `:662` `m = re.search(r"\s*점\s*((?:[영일이삼사오육칠팔구]\s*)+)$", run)` → `[점쩜]`
+4. `:715` 조사 판정 `점\s*[영일이삼사오육칠팔구]` → `[점쩜]\s*[영일이삼사오육칠팔구]`
+5. `studio/tools/script_pronounce_guard.py:237` `_NUMERAL_TAIL = "…영점열물른흔쉰순"` → `영점쩜열…` (`쩜` 추가)
+6. 같은 파일 `:252` `_get_number_candidates` — `cands.append(f"{sino_i}점{frac_sino}")` **다음 줄에** `cands.append(f"{sino_i}쩜{frac_sino}")   # #318: 구어 발음` 추가(점 줄은 유지). 이게 없으면 `pn.verify()` 가 `십구쩜사` 를 "숫자 누락"으로 오판해 `test_verify_ok` 가 깨진다.
+7. `ai_gateway/fact_check.py:30` `_KO_PCT` 의 `\s*점\s*` → `\s*[점쩜]\s*` (한글 퍼센트 표기에서 `사쩜이오 퍼센트` 도 숫자로 읽게).
+
+확인(출력 그대로 보고서에):
+
+```bat
+studio\.venv\Scripts\python.exe -c "from ai_gateway import quality_gate as qg;print([qg.number_values(s) for s in ['십구쩜사 퍼센트','사쩜이오 퍼센트','이쩜칠','천삼백이십칠쩜칠 원','십구점사 퍼센트','105.76원']])"
+```
+기대: `[[19.4, 4.25, 2.7, 1327.7, 19.4, 105.76]]` 꼴(단위는 `number_items` 로 볼 때 `%`·`원`) — 순서대로 `[19.4] [4.25] [2.7] [1327.7] [19.4] [105.76]`.
+
+## 4. 수정 3 — 테스트 기대값 갱신 (새 실패 0 이 목표)
+
+`tts_numbers` 경로를 쓰는 테스트만 `점`→`쩜`. **heard( STT) 쪽 `점` 표기는 건드리지 않는다.**
+
+1. `tests/test_rhythm_tts80.py` 5곳: `test_to_spoken` `"삼쩜오 퍼센트"` · `test_split` `"금리 삼쩜오 퍼센트"` · `test_299_decimal_trailing_zero_dropped` `"일쩜오 퍼센트"`(2곳, natural 포함) · `"사~사쩜이오 퍼센트"`.
+2. `tests/test_issue_subs_anchor_pauses.py` 9곳: `"삼쩜오 퍼센트"` · `"천삼백이십칠쩜칠원"` · 파라미터 `"천삼백이십칠쩜칠 원"`·`"팔십삼쩜사 퍼센트"`·`"오쩜삼육 퍼센트"`·`"삼쩜칠 퍼센트"`·`"마이너스 오쩜삼육 퍼센트"` · `test_tts_text_natural` 의 `"오쩜삼육 퍼센트"` 2곳. `"오 점 삼육" not in …` 검사는 그대로 두고 `and "오쩜 삼육" not in …` 를 덧붙인다.
+3. `tests/test_voice_fixes_316.py`: 이 파일의 `점` 은 전부 소수점 표기다 → **전부 `쩜` 으로 바꾼다**(TTS_CASES 6행·`test_decimal_attached_with_percent` 8행·docstring·정규식 검사 1행). `test_verify_ok` 가 이 변경의 핵심 확인이다(§3-6 이 없으면 여기서 깨진다).
+4. `tests/test_gate_decimal.py`: **테스트 1개 추가**(기존 줄은 그대로).
+   ```python
+   def test_gate_reads_jjeom_as_decimal():
+       assert qg.number_values("십구쩜사 퍼센트") == [19.4]
+       assert qg.number_values("사쩜이오 퍼센트") == [4.25]
+       assert qg.number_values("이쩜칠") == [2.7]
+       assert qg.number_values("십구점사 퍼센트") == [19.4]      # STT 는 '점' 으로 적어도 같은 값
+       assert "number_misread" not in types(qg.audit_cuts("한국은행이 기준금리를 4.25퍼센트로 올렸어요.",
+                                                          words("한국은행이 기준금리를 사쩜이오 퍼센트로 올렸어요")))
+   ```
+5. `stats_longform/selftest.py` 33·34·36행: `"지니계수 영쩜육삼삼"` · `"오쩜팔 배"`(34행은 수정 전에도 `오점팔 배` 로 실패해 있었다 — 실제 출력에 맞춘다) · `"삼쩜오 퍼센트 증가"`.
+
+## 5. 수정 4 — `STANDARDS.md:48` 한 줄
+
+- 전: `3.5%`→`삼점오 퍼센트`
+- 후: `3.5%`→`삼쩜오 퍼센트` + 괄호로 `(소수점은 구어 발음 쩜 — #318)`
+
+## 6. 검증 (이 12파일만 · 새 실패 0)
+
+```bat
+studio\.venv\Scripts\python.exe -m pytest tests\test_rhythm_tts80.py tests\test_issue_subs_anchor_pauses.py tests\test_voice_fixes_316.py tests\test_gate_decimal.py tests\test_gate_number_particle.py tests\test_gate_native_numbers.py tests\test_voice_precheck.py tests\test_script_pronounce_guard.py tests\test_voice_plan.py tests\test_number_ko.py tests\test_tts_cut_audit.py tests\test_phonetic_normalizer.py -q
+```
+```bat
+studio\.venv\Scripts\python.exe -m stats_longform.selftest
+```
+- 판정: `pytest` 요약 줄(통과/실패 수)과 실패 이름을 보고서에 그대로. **§1 기준선에 없던 실패가 1개라도 있으면 커밋하지 말고** §8.
+- `test_number_ko.py`·`test_voice_plan.py`·`test_script_pronounce_guard.py` 는 **`점` 기대값 그대로 통과해야 한다**(제품 쇼츠 경로는 이번 범위 밖 — §0-2.2).
+
+## 7. 보고서 `docs/reports/318_decimal_jjeom_report.md`
+
+1. 실행 head SHA · 소요 · 바꾼 파일 목록(줄 수)
+2. §1 기준선 결과 / §6 결과(요약 줄 그대로)
+3. §2 표의 실제 출력(붙여넣기)
+4. §3 게이트 값 출력 1줄
+5. 남은 것: 제품 쇼츠 경로(`script_pronounce_guard._read_decimal`·`voice_plan`)는 아직 `점` — 통일은 다음 작업에서 정한다
+6. 커밋 SHA
+
+## 8. 멈춤 조건
+
+- 기준선과 다른 실패, `git status` 오염, 파일이 지시와 다르게 이미 바뀌어 있음 → **커밋하지 말고** 3줄 보고(무엇이·어디서·무엇이 필요).
+- 호출 예산 30회를 넘길 것 같음 → 어디까지 했는지 + 남은 항목.
+- 보고는 3줄 이내 쉬운 한국어(규칙).
