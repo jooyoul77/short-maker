@@ -1,4 +1,4 @@
-[ALERT:blocked] 쇼츠 업로드 중복 가드 — 이 에피소드에 기존 업로드 기록(fjEilUhhkDA)이 있어 §6-5 지시대로 멈춤. 다음에 필요한 것: 주열님이 기존 쇼츠 처리(교체/--force 허용) 결정.
+[ALERT:blocked] #308 쇼츠 업로드 게이트 qc_failed — 4컷 "엔화는"이 "애는"으로 인식(음절 0.89·CER 0.17, 전체 STT 0.968). 렌더 정지 화면은 해소(still 0.0초). 다음에 필요한 것: 4컷 "엔화는" 발음 처리(대본·사전 변경 = 별도 지시서) 후 재업로드 결정. 이전 중복 가드 문구: 기존 쇼츠 fjEilUhhkDA(비공개) 존재.
 
 # #305·#307 일본 2편 공개 결과 (2026-12-15)
 
@@ -39,3 +39,13 @@
 1. 기존 쇼츠 `fjEilUhhkDA` 처리 결정(실제 공개 상태 확인 → 교체면 `--force` 승인).
 2. 영상 선검증 `frames` 실패(정지 화면 34초) 해소 여부 판단 — 쇼츠 시각 구조 문제.
 3. 쇼츠 업로드 후 §7-1·7-2·7-3 상호 고정댓글.
+
+## ⑦ 모션 보완(#308)
+- 원인: 배경 42초 동안 5% 완만 줌 + 카드 팝인 후 완전 정지 → `freezedetect` 가 컷 전체를 정지로 판정(34.3초).
+- 변경 파일 `stats_longform/shorts_02.py`: `CAM_ZOOM=(1.015,0.045)`·`CAM_PAN_PX=16`·`CARD_GROW=0.03`·`GRAIN=3`(커밋 06e3fe2).
+- 재렌더 1회(`--reuse`, TTS 0회): 길이 41.87초 · `still` 0.0초 `ok True` · `영상 선검증: pass` · 음성 게이트 pass 7컷 · 오디오 md5 전후 동일.
+- 옛 기록 이동: `rendered/issue_20261214_japan_rates_trailer_upload_report_pre299.json` (url `youtube.com/shorts/fjEilUhhkDA`, status published, visibility public(기록상)).
+- 메타 `{LONGFORM_URL}` → `2532AKxMbp4` 치환(2건, 잔존 0).
+- 업로드(`--force`, public): **`qc_failed`** — STT 유사도 0.968 · 숫자 누락 0.0 · `qc.frames.problems` 없음. error_cuts: 컷 4 `mispronounced` `엔화는→애는`(similarity 0.615). 지시서 §7 에 따라 재업로드 안 함. 새 쇼츠 URL 없음.
+- 고정댓글(§8): 쇼츠 미업로드라 롱폼→쇼츠·`--pin-check` 모두 미실행.
+- 남은 것: 컷 4 발음(대본·사전·음성은 #308 규칙상 손대지 않음) 처리 후 업로드 → 상호 고정댓글. 옛 비공개 `fjEilUhhkDA` 정리는 주열님 결정.
