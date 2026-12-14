@@ -277,3 +277,23 @@ def test_aud_never_raises(env, monkeypatch):
     assert _judge(env, Tr(_http(500, "oops")), work=env["tmp"] / "w6")["reason"] == "HTTP 500"
     monkeypatch.setattr(ajg, "_judge", lambda *a, **k: (_ for _ in ()).throw(ValueError("x")))
     assert ajg.judge(env["wav"])["status"] == "warn"
+
+
+def test_nat_generator_blocks_and_flag_off():
+    from scripts import generate_issue_script as g
+    facts = g.load_facts_file(ROOT / "docs" / "issue-script-gen" / "example_facts.json")
+    doc = g._mock_doc("issue_nat_test")
+    doc["payload"]["facts"] = facts
+    assert g.validate(doc, facts)[0] == []
+    for b in doc["payload"]["beats"]:
+        b[0] = b[0].rsplit("습니다", 1)[0].rsplit("어요", 1)[0].rsplit("거든요", 1)[0].rsplit("예요", 1)[0] + "습니다."
+    errs, _ = g.validate(doc, facts)
+    assert any(e.startswith("어미") for e in errs)
+    assert g.validate(doc, facts, natural=False)[0] == []
+
+
+def test_nat_prompt_has_new_rules():
+    from scripts import generate_issue_script as g
+    for mode in ("complete", "trailer"):
+        p = g.build_prompt("t", [{"text": "a", "source": "b", "as_of": "c"}], "n", 7, mode=mode)
+        assert "⑭" in p and "⑮" in p and "⑯" in p

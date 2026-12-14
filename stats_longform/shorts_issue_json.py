@@ -285,7 +285,14 @@ def render_all(o: dict, out_root: Path, reuse: bool, vtuber: bool, anchor: str =
                                 work=W, name=name)
         if code:
             raise PreflightFailed(code)
-    graph = None                           # #243: 그래프 컷(렌더 실패·미지정이면 None → 기존 카드)
+    try:      # #298: 대본 말맛 검수 + 제미나이 음성 감수. 경고·기록만(렌더·발행을 막지 않는다)
+        from studio import audio_judge_gemini as ajg
+        from studio import script_naturalness as sn
+        sn.render_check([b[0] for b in s2.BEATS], W, profile="trailer" if o.get("script_mode") == "trailer" else "shorts", order=o)
+        ajg.judge(Path(v["narration"]), script=" ".join(b[0] for b in s2.BEATS), profile="shorts", work=W, name=name, order=o)
+    except Exception as e:
+        lr.log(f"[natural] 검수 건너뜀: {type(e).__name__}")
+    graph = None                         # #243: 그래프 컷(렌더 실패·미지정이면 None → 기존 카드)
     if o.get("graph_cut"):
         from stats_longform import graph_cut_insert as gci
         graph = gci.prepare(o["graph_cut"], v["cues"], W, log=lr.log, sub_lines=s2.sub_lines,

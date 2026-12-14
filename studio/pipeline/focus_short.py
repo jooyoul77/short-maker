@@ -407,6 +407,13 @@ def make_voice(order: dict, work: Path, reuse: bool = False) -> dict:
                      "fallback": r.get("fallback_from") or (r.get("model") != "qwen3_tts" or None)})
         info["hook_impact"] = ({"applied": True, "hook": split[0]} if split else {"applied": False})
         meta.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
+    try:      # #298: 대본 말맛 검수(경고·기록만). 끄기: 주문서 natural_ok:false · SHORTS_NATURAL=0
+        from studio import script_naturalness as _sn
+        _nat = _sn.render_check(order.get("narration"), work, profile="shorts", order=order)
+        if _nat:
+            info["naturalness"] = {k: _nat[k] for k in ("verdict", "score", "metrics")}
+    except Exception:
+        pass
     info["preflight"] = _preflight(raw, order, work)
     if order.get("voice_precheck") is not False:      # 작업 지시서 #184: 불합격이면 렌더로 넘어가지 않는다
         info["precheck"] = _precheck(raw, plan, order, work)
@@ -433,6 +440,12 @@ def make_voice(order: dict, work: Path, reuse: bool = False) -> dict:
     m = master_announcer_voice(trimmed, out)
     info.update({"mastering": m["filter"], "tempo": tempo, "loudness": measure_loudness(out),
                  "seconds": round(_probe_dur(out), 3), "path": str(out)})
+    try:      # #298: 제미나이 무료 음성 감수 1콜(실패는 skip). 끄기: 주문서 audio_judge:false · SHORTS_AUDIO_JUDGE=0
+        from studio import audio_judge_gemini as _ajg
+        _aj = _ajg.judge(out, script=str(order.get("narration") or ""), profile="shorts", work=work, name=work.name, order=order)
+        info["audio_judge"] = {k: _aj.get(k) for k in ("status", "score", "verdict", "one_line", "model", "reason")}
+    except Exception:
+        pass
     meta.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
     return info
 

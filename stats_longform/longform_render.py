@@ -265,10 +265,25 @@ def make_voice(script: dict, chapters: list[dict], engine: str, reuse: bool) -> 
                 w.writeframes(r.readframes(r.getnframes()))
     mastered = WORK / "narration.wav"
     m = master_econ_anchor_voice(full, mastered)
+    _aj = _nat_audio_notes(script, mastered)
     return {"engine": eng, "tts_speed": speed, "tts_engine": eng_eff,
             "tts_voice": econ_voice.VOICE if eng_eff == "edge_sunhi" else "Sohee",
             "lufs": m.get("lufs"), "true_peak": m.get("true_peak"),
-            "timing": timing, "narration": str(mastered), "mastering": {k: m.get(k) for k in ("ok", "lufs", "loudness") if k in m}}
+            "timing": timing, "narration": str(mastered), "mastering": {k: m.get(k) for k in ("ok", "lufs", "loudness") if k in m},
+            **({"audio_judge": _aj} if _aj else {})}
+
+
+def _nat_audio_notes(script: dict, narration: Path) -> dict | None:
+    """#298: 롱폼 대본 말맛 검수(경고만, llm 없음) + 앞 90초 제미나이 음성 감수 1콜. 어떤 실패도 렌더를 막지 않는다."""
+    try:
+        from studio import audio_judge_gemini as ajg
+        from studio import script_naturalness as sn
+        sn.render_check(script, WORK, profile="longform")
+        first = ((script.get("chapters") or [{}])[0].get("narration") or "")[:600]
+        r = ajg.judge(Path(narration), script=first, profile="longform", max_sec=90, work=WORK, name=WORK.name)
+        return {k: r.get(k) for k in ("status", "score", "verdict", "one_line", "model", "reason")}
+    except Exception:
+        return None
 
 
 # ---------------------------------------------------------------- 자막

@@ -341,7 +341,7 @@ def trailer_errors(p: dict) -> list[str]:
     return errs
 
 
-def validate(d, facts: list[dict], mode: str = "complete") -> tuple[list[str], list[str]]:
+def validate(d, facts: list[dict], mode: str = "complete", *, natural: bool = True) -> tuple[list[str], list[str]]:
     """(오류, 경고). 오류가 비어 있어야 통과. mode=trailer 면 유입형 규칙을 오류로 더한다."""
     errs = schema_errors(d)
     c = contract_errors(d) if isinstance(d, dict) else None
@@ -353,6 +353,9 @@ def validate(d, facts: list[dict], mode: str = "complete") -> tuple[list[str], l
     errs += banned_errors(p)
     if mode == "trailer":
         errs += trailer_errors(p)
+    if natural and not errs:                 # #298: 어미 반복·비율 위반은 기존 2회 재생성 루프의 오류로 돌려준다(새 호출 없음)
+        from studio import script_naturalness as sn
+        errs += sn.natural_errors(p, profile="trailer" if mode == "trailer" else "shorts")
     warns = []
     sec = estimate_seconds(p)
     if mode != "trailer" and not 45 <= sec <= 80:
@@ -449,7 +452,7 @@ def run(a, transport=None) -> tuple[int, dict | None, list[str]]:
             log(f"[파싱 실패] {e}\n원문 앞 2000자: {gt._redact(last_text[:2000], key)}")
         else:
             d = finalize(d, name, facts, a) if isinstance(d, dict) else d
-            errs, warns = validate(d, facts, mode)
+            errs, warns = validate(d, facts, mode, natural=getattr(a, "natural", True))
             if not errs:
                 return 0, {"doc": d, "model": model, "calls": used, "warnings": warns, "seconds": estimate_seconds(d["payload"])}, warns
         log(f"[검증 실패 {attempt}/2] " + " | ".join(errs[:6]))
@@ -460,11 +463,11 @@ def run(a, transport=None) -> tuple[int, dict | None, list[str]]:
 def _mock_doc(name: str) -> dict:
     sentences = [
         ("지난달 카드 승인액은 전년보다 3.2퍼센트 늘었습니다.", ["소비", "3.2%", "전년 같은 달 대비"]),
-        ("한 사람이 쓴 카드값은 평균 팔십이만 원이었습니다.", ["평균", "82만 원", "1인당 카드 사용액"]),
-        ("연말정산 카드 공제는 문턱이 있습니다.", ["공제", "문턱 있음", "아무리 써도 전부는 아님"]),
+        ("한 사람이 쓴 카드값은 평균 팔십이만 원이었어요.", ["평균", "82만 원", "1인당 카드 사용액"]),
+        ("연말정산 카드 공제는 문턱이 있거든요.", ["공제", "문턱 있음", "아무리 써도 전부는 아님"]),
         ("총급여의 25퍼센트를 넘게 쓴 금액부터 공제됩니다.", ["기준", "25%", "총급여 대비"]),
-        ("그래서 올해 쓴 금액이 문턱을 넘었는지가 먼저입니다.", ["확인", "문턱 확인", "올해 사용액부터"]),
-        ("국세청 홈택스에서 내 사용액을 미리 볼 수 있습니다.", ["방법", "홈택스", "미리 조회"]),
+        ("그래서 올해 쓴 금액이 문턱을 넘었는지가 먼저예요.", ["확인", "문턱 확인", "올해 사용액부터"]),
+        ("국세청 홈택스에서 내 사용액을 미리 볼 수 있어요.", ["방법", "홈택스", "미리 조회"]),
         ("기준일과 출처 기준의 정리이며 세무 자문이 아닙니다.", ["안내", "자문 아님", "기준일 확인"]),
     ]
     return {"schema": SCHEMA, "name": name, "job": "issue_short",
@@ -503,11 +506,11 @@ def _mock_trailer(name: str, facts: list[dict]) -> dict:
     sentences = [
         ("지난달 카드 승인액이 전년보다 3.2퍼센트 늘었는데 연말정산은 오히려 불리할 수 있습니다.", ["충격", "3.2%", "전년 같은 달 대비"]),
         ("그런데 카드를 많이 쓸수록 돌려받는 돈이 정말 그만큼 늘어날까요?", ["질문", "정말일까?", "쓴 만큼 돌려받나"]),
-        ("대부분은 카드로 쓴 금액 전부가 그대로 공제된다고 믿고 계십니다.", ["통념", "전부 공제?", "많이들 오해합니다"]),
+        ("대부분은 카드로 쓴 금액 전부가 그대로 공제된다고 믿고 계세요.", ["통념", "전부 공제?", "많이들 오해합니다"]),
         ("하지만 카드 공제에는 먼저 반드시 넘어야 하는 높은 문턱이 있습니다.", ["문턱", "문턱 있음", "공제 시작 기준"]),
-        ("그 문턱을 넘은 금액만 계산에 들어가고 나머지는 모두 빠집니다.", ["계산", "넘은 금액만", "나머지는 제외"]),
+        ("그 문턱을 넘은 금액만 계산에 들어가고 나머지는 모두 빠지죠.", ["계산", "넘은 금액만", "나머지는 제외"]),
         ("실제로 직접 계산해 보니 생각과는 전혀 다른 결과가 나왔습니다.", ["결과", "결과는?", "계산해 보니"]),
-        ("전체 데이터와 해결책은 아래 관련 동영상에 있습니다.", ["본편", "본편에서", "아래 관련 동영상"]),
+        ("전체 데이터와 해결책은 아래 관련 동영상에 있어요.", ["본편", "본편에서", "아래 관련 동영상"]),
     ]
     return {"schema": SCHEMA, "name": name, "job": "issue_short",
             "payload": {"title": "카드 소비 3.2% 늘었다, 공제는 왜 못 받을까", "hook": ["카드값 늘었다면", "공제는 다릅니다"],
@@ -563,6 +566,7 @@ def main(argv=None, transport=None) -> int:
     ap.add_argument("--vtuber", type=lambda s: s.lower() not in ("0", "false", "no", "off"), default=True)
     ap.add_argument("--model")
     ap.add_argument("--max-tokens", type=int, dest="max_tokens")
+    ap.add_argument("--no-natural", dest="natural", action="store_false", help="어미 자연스러움 검사 끄기(#298, 기본 ON)")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--probe", action="store_true")
