@@ -497,7 +497,10 @@ def run(kit: str, model_size: str = "large-v3", report: bool = False, log=print,
     engine = "proportional"
     note = ""
     aligner = (aligner or os.environ.get("SHORTS_ALIGNER") or "auto").lower()
-    if aligner not in ("auto", "qwen", "whisper"):
+    if aligner not in ("auto", "qwen", "whisper", "edge_words"):
+        aligner = "auto"
+    edge_on = aligner == "edge_words"      # #296: 씬별 .words.json(Edge 단어 경계)이 있는 덩어리만 그 시각을 쓴다. 없거나 안 맞으면 기존 정렬기
+    if edge_on:
         aligner = "auto"
     qwen_spans: dict[str, list[tuple[float, float]]] = {}
     qwen_info: dict = {}
@@ -578,6 +581,13 @@ def run(kit: str, model_size: str = "large-v3", report: bool = False, log=print,
             spans, src = qwen_spans[n["id"]], label
         else:
             spans = distribute(chunks, ws, we, [s for _, s, _ in in_scene], a, b)
+        if edge_on:
+            from studio.pipeline import edge_words as _ew
+            es = _ew.scene_spans(kp.tts / f"{n['id']}.words.json", n["text"], chunks, a, b)
+            if es:
+                spans, src = es, "edge_words"
+            else:
+                log(f"  [align] {n['id']}: Edge 단어 경계 없음/불일치 → {src} 로 정렬")
         lines_report.append(f"== {n['scene_id']} 구간 {a:.2f}~{b:.2f}  ({src}) ==")
         for c, (s, e) in zip(chunks, spans):
             k += 1

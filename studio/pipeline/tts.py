@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import time
 import wave
@@ -26,16 +27,25 @@ class TTSError(RuntimeError):
     pass
 
 
-async def _synth(text: str, voice: str, rate: str, out: Path) -> None:
+async def _synth(text: str, voice: str, rate: str, out: Path, capture_words: bool = False) -> None:
+    if capture_words:      # #296: SHORTS_EDGE_WORDS=1 — 단어 경계를 <out 이름>.words.json 으로 함께 저장
+        from studio.pipeline import edge_words as ew
+        words = await ew.collect(text, voice, rate, out)
+        dur = max((w["end_ms"] for w in words), default=0)
+        ew.words_path_for(out).write_text(json.dumps(
+            {"schema": ew.SCHEMA, "voice": voice, "rate": rate, "pitch": "+0Hz", "text_sha1": ew._sha1(text),
+             "duration_ms": dur, "words": words}, ensure_ascii=False), encoding="utf-8")
+        return
     import edge_tts
     await edge_tts.Communicate(text, voice, rate=rate).save(str(out))
 
 
-def synth_with_retry(text: str, voice: str, rate: str, out: Path, tries: int = 3, wait: float = 2.0) -> None:
+def synth_with_retry(text: str, voice: str, rate: str, out: Path, tries: int = 3, wait: float = 2.0,
+                     capture_words: bool = False) -> None:
     last: Exception | None = None
     for k in range(1, tries + 1):
         try:
-            asyncio.run(_synth(text, voice, rate, out))
+            asyncio.run(_synth(text, voice, rate, out, capture_words))
             if out.exists() and out.stat().st_size > 0:
                 return
             raise TTSError("빈 파일이 생성되었습니다")
@@ -224,7 +234,8 @@ def _edge_scene(kp: KitPaths, n: dict, sr: int, log) -> Path:
         suffix = "" if len(parts_txt) == 1 else "abcdefgh"[k]
         mp3 = kp.tts / f"{n['id']}{suffix}.mp3"
         log(f"  [tts] {n['id']}{suffix}: {t}")
-        synth_with_retry(t, n["voice"], n["rate"], mp3)
+        from studio.pipeline import edge_words as _ew
+        synth_with_retry(t, n["voice"], n["rate"], mp3, capture_words=_ew.enabled() and len(parts_txt) == 1)
         wav = kp.tts / f"{n['id']}{suffix}.wav"
         mp3_to_wav(mp3, wav, sr)
         wavs.append(wav)
