@@ -1,0 +1,232 @@
+diff --git a/ai_gateway/quality_gate.py b/ai_gateway/quality_gate.py
+index de917bd..d27b58a 100644
+--- a/ai_gateway/quality_gate.py
++++ b/ai_gateway/quality_gate.py
+@@ -944,6 +944,34 @@ def _silent_before(media, a: float, b: float, speech_from: float | None = None,
+         return None
+ 
+ 
++def _voice_continues_after(media, v0: float | None, v1: float | None, s1: float | None,
++                           margin_db: float = 6.0) -> bool | None:
++    """#305: STT 가 말 끝을 일찍 끊었는지 완성 영상 소리로 확인한다(시작 쪽 _silent_before 의 짝).
++
++    자막 끝(s1)이 말 끝(v1)보다 늦을 때, [v1, s1) 구간에도 말 구간과 비슷한 크기의 소리가
++    이어지면 실제로는 말이 계속된 것이므로 STT 절단 오탐이다. 완성 영상은 BGM 때문에
++    _silent_before 의 -40 dBFS/20 dB 판정이 안 먹으므로(#152), 말 구간과 꼬리 구간의
++    90퍼센타일 프레임 RMS 차이로 본다. 말 구간보다 margin_db 이상 작으면(BGM 만 남음) False.
++    못 재면 None — 부르는 쪽은 기존 판정을 유지한다(맞히지 않고 통과시키지 않는다).
++    """
++    try:
++        import numpy as np
++        from studio.pipeline.audio_kit import SR, db, frame_rms, read_wav
++        if media is None or v1 is None or s1 is None or s1 - v1 < 0.05:
++            return None
++        x = read_wav(Path(media))
++        talk_from = max(0.0, min(v0 if v0 is not None else v1 - 2.0, v1 - 0.5))
++        talk = x[round(talk_from * SR):round(v1 * SR), 0]
++        tail = x[round(v1 * SR):round(s1 * SR), 0]
++        if len(tail) < round(0.1 * SR) or len(talk) < round(0.3 * SR):
++            return None
++        level = db(float(np.percentile(frame_rms(talk, 480), 90)))
++        peak = db(float(np.percentile(frame_rms(tail, 480), 90)))
++        return bool(peak >= level - margin_db)
++    except Exception:  # noqa: BLE001 — 판정 불가면 기존 판정 유지
++        return None
++
++
+ def _speech_onset(media, a: float, b: float, sub_start: float, hop_sec: float = 0.01) -> dict | None:
+     """[a, b)에서 '앞 무음 → 말소리'로 올라서는 마지막 지점을 찾는다 (#152).
+     완성 영상은 BGM 때문에 #134의 -40 dBFS/20 dB 판정이 안 먹으므로, 창 안의 바닥(10퍼센타일)과
+@@ -1126,7 +1154,7 @@ def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = No
+                     off.append(f"말 시작 {v0:.2f}s ↔ 자막 등장 {s0:.2f}s")
+                 if v1 - s1 > SYNC_END_LATE_MAX:
+                     off.append(f"자막이 {s1:.2f}s 에 사라졌는데 말은 {v1:.2f}s 까지")
+-                if s1 - v1 > SYNC_END_EARLY_MAX:
++                if s1 - v1 > SYNC_END_EARLY_MAX and _voice_continues_after(media, v0, v1, s1) is not True:
+                     off.append(f"말이 {v1:.2f}s 에 끝났는데 자막은 {s1:.2f}s 까지")
+                 if off:
+                     reasons.append({"type": "timing", "detail": " · ".join(off)})
+diff --git a/studio/tools/video_precheck.py b/studio/tools/video_precheck.py
+index 389548d..6189fc9 100644
+--- a/studio/tools/video_precheck.py
++++ b/studio/tools/video_precheck.py
+@@ -201,7 +201,8 @@ def shots_from_segs(segs) -> list[dict]:
+ 
+ 
+ # ------------------------------------------------------------------ ④ 자막-음성 싱크
+-def check_sync(words, subtitles, max_off: float = 0.2) -> dict:
++def check_sync(words, subtitles, max_off: float = 0.2, media=None) -> dict:
++    from ai_gateway.quality_gate import _voice_continues_after
+     if not words or not subtitles:
+         return {"ok": True, "skipped": True, "bad": []}
+     counts = [len(str(s.get("text") or "").split()) for s in subtitles]
+@@ -224,7 +225,7 @@ def check_sync(words, subtitles, max_off: float = 0.2) -> dict:
+                 why.append(f"자막 {s['start']:.2f}s ↔ 말 {first:.2f}s")
+             if s["end"] < last - 0.02:
+                 why.append(f"자막 끝 {s['end']:.2f}s 뒤로 말이 {last:.2f}s 까지")
+-            elif s["end"] > last + 0.5 + 0.002:
++            elif s["end"] > last + 0.5 + 0.002 and _voice_continues_after(media, first, last, s["end"]) is not True:
+                 why.append(f"말이 {last:.2f}s 에 끝났는데 자막은 {s['end']:.2f}s 까지")
+         if why:
+             bad.append({"index": n, "start": s["start"], "end": s["end"], "detail": " · ".join(why)})
+@@ -584,7 +585,7 @@ def _check_once(video, shots, words, srt, work, expect, probe_fn, frame_fn, sub_
+         return res
+ 
+     def sync_rule():
+-        res = check_sync(words, subs)
++        res = check_sync(words, subs, media=video)
+         nos = set()
+         for b in res["bad"]:
+             nos.update(_overlapping(shots, b["start"], b["end"]))
+diff --git a/studio/tools/voice_metrics.py b/studio/tools/voice_metrics.py
+index 94c0939..cd01484 100644
+--- a/studio/tools/voice_metrics.py
++++ b/studio/tools/voice_metrics.py
+@@ -136,6 +136,23 @@ def _fixed_terms() -> list[str]:
+         return []
+ 
+ 
++_TERM_COMMA = re.compile(r"(?<!\d),(?!\d)")
++
++
++def _term_head(term: str) -> str:
++    """#305: 사전 값이 구두점으로 이어져 있으면 숫자가 든 앞 조각만 비교한다.
++
++    사전 값 '100엔, 이' 는 canon 에서 '100엔이' 가 되어, 조사를 적지 않은 STT('100엔 816원')와
++    0.25 차이로 헛걸림이 났다(#303 후보 1 은 cer 0.0·누락 0 이었는데 이것만으로 탈락).
++    쉼표 뒤 조사는 핵심어가 아니다. 숫자 사이 쉼표(7,000)·소수점(105.76)은 자르지 않고,
++    숫자가 든 조각이 없으면(예: '미·일') 원문을 그대로 둔다.
++    """
++    parts = [x.strip() for x in _TERM_COMMA.split(term or "") if x.strip()]
++    if len(parts) < 2:
++        return term
++    return next((x for x in parts if re.search(r"\d", canon(x))), term)
++
++
+ def _collect(display: str, spoken: str, extra=None) -> list[tuple[str, str]]:
+     """[(핵심어, 출처 number|dict|list|order)] — canon 이 같으면 먼저 것만."""
+     from ai_gateway.quality_gate import _fmt_num, native_items, number_items
+@@ -147,6 +164,7 @@ def _collect(display: str, spoken: str, extra=None) -> list[tuple[str, str]]:
+     found += [(str(t), "order") for t in extra or [] if str(t) and _in_display(str(t), display)]
+     out, seen = [], set()
+     for term, kind in found:
++        term = _term_head(term)          # #305
+         key = canon(term)
+         if key and key not in seen:
+             seen.add(key)
+diff --git a/tests/test_gate_end_truncation.py b/tests/test_gate_end_truncation.py
+new file mode 100644
+index 0000000..2053d9d
+--- /dev/null
++++ b/tests/test_gate_end_truncation.py
+@@ -0,0 +1,57 @@
++"""#305 게이트 싱크 끝쪽: STT 가 마지막 어절을 일찍 끊은 오탐과 진짜 늦은 자막을 가른다 (네트워크·GPU 불필요)."""
++import sys
++from pathlib import Path
++
++import numpy as np
++
++sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
++from ai_gateway import quality_gate as qg  # noqa: E402
++from studio.pipeline.audio_kit import SR, write_wav  # noqa: E402
++
++
++def _tone(sec: float, amp: float = 0.3, freq: float = 440.0) -> np.ndarray:
++    t = np.arange(round(sec * SR)) / SR
++    return (amp * np.sin(2 * np.pi * freq * t)).astype(np.float32)
++
++
++def _types(media, words, sub_start, sub_end, text="테스트"):
++    stats: list[dict] = []
++    errors = qg.audit_cuts("테스트", words, [{"start": sub_start, "end": sub_end, "text": text}], stats, media=media)
++    return [r["type"] for c in errors for r in c["reasons"]]
++
++
++def test_cut123_measured_values_are_stt_truncation(tmp_path, monkeypatch):
++    """#303 롱폼 컷 123 실측 고정: 말 486.66 · 자막 488.69 · 실제 음성 487.9 (STT 절단)."""
++    seen = {}
++
++    def fake(media, v0, v1, s1, *a, **kw):
++        seen.update(media=media, v0=v0, v1=v1, s1=s1)
++        return True
++
++    monkeypatch.setattr(qg, "_voice_continues_after", fake)
++    types = _types(str(tmp_path / "cut123.mp4"), [{"word": "테스트", "start": 486.0, "end": 486.66}], 486.0, 488.69)
++    assert "timing" not in types
++    assert (seen["v1"], seen["s1"]) == (486.66, 488.69)
++
++
++def test_voice_at_speech_level_after_word_end_passes(tmp_path):
++    """말은 1.00s 에 끝났다고 STT 가 봤지만 3.05s 까지 같은 크기 소리가 이어지면 오탐으로 통과."""
++    wav = write_wav(tmp_path / "continues.wav", _tone(3.0))
++    assert "timing" not in _types(str(wav), [{"word": "테스트", "start": 0.0, "end": 1.0}], 0.0, 3.05)
++
++
++def test_silent_tail_after_word_end_still_fails(tmp_path):
++    wav = write_wav(tmp_path / "silent.wav", np.concatenate([_tone(1.0), np.zeros(round(2.1 * SR), np.float32)]))
++    assert "timing" in _types(str(wav), [{"word": "테스트", "start": 0.0, "end": 1.0}], 0.0, 3.05)
++
++
++def test_bgm_only_tail_is_not_a_voice(tmp_path):
++    """완성 영상처럼 꼬리에 BGM 만 남은 경우(-30 dB)는 통과시키지 않는다 — 우회가 아니다."""
++    quiet = _tone(2.1, amp=0.03, freq=220.0)
++    wav = write_wav(tmp_path / "bgm.wav", np.concatenate([_tone(1.0), quiet]))
++    assert "timing" in _types(str(wav), [{"word": "테스트", "start": 0.0, "end": 1.0}], 0.0, 3.05)
++
++
++def test_unreadable_media_keeps_old_behaviour(tmp_path):
++    words = [{"word": "테스트", "start": 0.0, "end": 1.0}]
++    assert _types("x", words, 0.0, 3.05) == _types(None, words, 0.0, 3.05) == ["timing"]
+diff --git a/tests/test_video_precheck.py b/tests/test_video_precheck.py
+index 529365f..0e058b5 100644
+--- a/tests/test_video_precheck.py
++++ b/tests/test_video_precheck.py
+@@ -115,6 +115,23 @@ def test_sync_offset_over_point_two_fails():
+     assert v.check_sync([], [sub])["skipped"]
+ 
+ 
++def test_sync_subtitle_tail_with_real_voice_passes(tmp_path):
++    """#305: 말은 2.00s 에 끝났다고 봤는데 2.60s 까지 같은 크기 소리가 이어지면 STT 절단 오탐."""
++    import numpy as np
++
++    from studio.pipeline.audio_kit import SR, write_wav
++    words = [{"word": "가", "start": 1.0, "end": 2.0}]
++    sub = {"start": 1.0, "end": 2.6, "text": "가"}
++    tone = (0.3 * np.sin(2 * np.pi * 440 * np.arange(round(2.7 * SR)) / SR)).astype(np.float32)
++    voice = write_wav(tmp_path / "voice.wav", tone)
++    quiet = np.concatenate([tone[:round(2.0 * SR)],
++                            (0.03 * np.sin(2 * np.pi * 220 * np.arange(round(0.7 * SR)) / SR)).astype(np.float32)])
++    bgm = write_wav(tmp_path / "bgm.wav", quiet)
++    assert v.check_sync(words, [sub], media=str(voice))["ok"]
++    assert not v.check_sync(words, [sub], media=str(bgm))["ok"]      # BGM 만 남은 꼬리는 통과 금지
++    assert not v.check_sync(words, [sub])["ok"]                       # media 없으면 기존 그대로
++
++
+ def test_black_frames_fail_but_still_photo_ok():
+     black = "[blackdetect @ 0] black_start:0 black_end:1.966667 black_duration:1.966667\n"
+     assert not v.check_frames("x", run=fake(stderr=black))["ok"]
+diff --git a/tests/test_voice_metrics.py b/tests/test_voice_metrics.py
+index be30056..3a806f3 100644
+--- a/tests/test_voice_metrics.py
++++ b/tests/test_voice_metrics.py
+@@ -51,3 +51,20 @@ def test_sources_context_and_dedupe():
+     assert vm.critical_violations("나스닥", "나스닥", "낯선 딱", context=vm.canon("나스닥 지수")) == []
+     v = vm.critical_violations("97%", "97%", "아무 말")
+     assert v and vm.without_reported(v, [97.0]) == []
++
++
++def test_dict_value_with_comma_not_phantom_violation(monkeypatch, tmp_path):
++    """#305: 사전 값 '100엔, 이' — 쉼표 뒤 조사가 핵심어에 붙어 '100엔 816원'이 헛걸림으로 탈락하던 것(#303 후보 1)."""
++    import json
++    p = tmp_path / "pron.json"
++    p.write_text(json.dumps({"replace": {"100엔이": "100엔, 이"}}, ensure_ascii=False), encoding="utf-8")
++    monkeypatch.setattr(nk, "PRON_PATH", p)
++    display = "100엔이 816원, 2007년 이후 19년 만에 최저죠."
++    spoken = "100엔, 이 팔백십육 원, 천칠년 이후 십구년 만에 최저죠."
++    assert vm._term_head("100엔, 이") == "100엔"
++    assert vm._term_head("29만 7,000 원") == "29만 7,000 원"      # 숫자 사이 쉼표는 자르지 않는다
++    assert vm._term_head("105.76원") == "105.76원"                # 소수점
++    assert vm._term_head("미·일 격차") == "미·일 격차"            # 숫자가 없으면 그대로
++    assert "100엔, 이" not in vm.critical_terms(display, spoken)
++    assert vm.critical_violations(display, spoken, "백엔 이 816원 2007년 이후 19년 만에 최저죠.") == []
++    assert vm.critical_violations(display, spoken, "816원 2007년 이후 19년 만에 최저죠.")   # 100 이 사라지면 여전히 잡는다
