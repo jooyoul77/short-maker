@@ -51,3 +51,20 @@ def test_sources_context_and_dedupe():
     assert vm.critical_violations("나스닥", "나스닥", "낯선 딱", context=vm.canon("나스닥 지수")) == []
     v = vm.critical_violations("97%", "97%", "아무 말")
     assert v and vm.without_reported(v, [97.0]) == []
+
+
+def test_dict_value_with_comma_not_phantom_violation(monkeypatch, tmp_path):
+    """#305: 사전 값 '100엔, 이' — 쉼표 뒤 조사가 핵심어에 붙어 '100엔 816원'이 헛걸림으로 탈락하던 것(#303 후보 1)."""
+    import json
+    p = tmp_path / "pron.json"
+    p.write_text(json.dumps({"replace": {"100엔이": "100엔, 이"}}, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(nk, "PRON_PATH", p)
+    display = "100엔이 816원, 2007년 이후 19년 만에 최저죠."
+    spoken = "100엔, 이 팔백십육 원, 천칠년 이후 십구년 만에 최저죠."
+    assert vm._term_head("100엔, 이") == "100엔"
+    assert vm._term_head("29만 7,000 원") == "29만 7,000 원"      # 숫자 사이 쉼표는 자르지 않는다
+    assert vm._term_head("105.76원") == "105.76원"                # 소수점
+    assert vm._term_head("미·일 격차") == "미·일 격차"            # 숫자가 없으면 그대로
+    assert "100엔, 이" not in vm.critical_terms(display, spoken)
+    assert vm.critical_violations(display, spoken, "백엔 이 816원 2007년 이후 19년 만에 최저죠.") == []
+    assert vm.critical_violations(display, spoken, "816원 2007년 이후 19년 만에 최저죠.")   # 100 이 사라지면 여전히 잡는다

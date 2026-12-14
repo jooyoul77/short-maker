@@ -944,6 +944,34 @@ def _silent_before(media, a: float, b: float, speech_from: float | None = None,
         return None
 
 
+def _voice_continues_after(media, v0: float | None, v1: float | None, s1: float | None,
+                           margin_db: float = 6.0) -> bool | None:
+    """#305: STT 가 말 끝을 일찍 끊었는지 완성 영상 소리로 확인한다(시작 쪽 _silent_before 의 짝).
+
+    자막 끝(s1)이 말 끝(v1)보다 늦을 때, [v1, s1) 구간에도 말 구간과 비슷한 크기의 소리가
+    이어지면 실제로는 말이 계속된 것이므로 STT 절단 오탐이다. 완성 영상은 BGM 때문에
+    _silent_before 의 -40 dBFS/20 dB 판정이 안 먹으므로(#152), 말 구간과 꼬리 구간의
+    90퍼센타일 프레임 RMS 차이로 본다. 말 구간보다 margin_db 이상 작으면(BGM 만 남음) False.
+    못 재면 None — 부르는 쪽은 기존 판정을 유지한다(맞히지 않고 통과시키지 않는다).
+    """
+    try:
+        import numpy as np
+        from studio.pipeline.audio_kit import SR, db, frame_rms, read_wav
+        if media is None or v1 is None or s1 is None or s1 - v1 < 0.05:
+            return None
+        x = read_wav(Path(media))
+        talk_from = max(0.0, min(v0 if v0 is not None else v1 - 2.0, v1 - 0.5))
+        talk = x[round(talk_from * SR):round(v1 * SR), 0]
+        tail = x[round(v1 * SR):round(s1 * SR), 0]
+        if len(tail) < round(0.1 * SR) or len(talk) < round(0.3 * SR):
+            return None
+        level = db(float(np.percentile(frame_rms(talk, 480), 90)))
+        peak = db(float(np.percentile(frame_rms(tail, 480), 90)))
+        return bool(peak >= level - margin_db)
+    except Exception:  # noqa: BLE001 — 판정 불가면 기존 판정 유지
+        return None
+
+
 def _speech_onset(media, a: float, b: float, sub_start: float, hop_sec: float = 0.01) -> dict | None:
     """[a, b)에서 '앞 무음 → 말소리'로 올라서는 마지막 지점을 찾는다 (#152).
     완성 영상은 BGM 때문에 #134의 -40 dBFS/20 dB 판정이 안 먹으므로, 창 안의 바닥(10퍼센타일)과
@@ -1126,7 +1154,7 @@ def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = No
                     off.append(f"말 시작 {v0:.2f}s ↔ 자막 등장 {s0:.2f}s")
                 if v1 - s1 > SYNC_END_LATE_MAX:
                     off.append(f"자막이 {s1:.2f}s 에 사라졌는데 말은 {v1:.2f}s 까지")
-                if s1 - v1 > SYNC_END_EARLY_MAX:
+                if s1 - v1 > SYNC_END_EARLY_MAX and _voice_continues_after(media, v0, v1, s1) is not True:
                     off.append(f"말이 {v1:.2f}s 에 끝났는데 자막은 {s1:.2f}s 까지")
                 if off:
                     reasons.append({"type": "timing", "detail": " · ".join(off)})

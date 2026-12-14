@@ -115,6 +115,23 @@ def test_sync_offset_over_point_two_fails():
     assert v.check_sync([], [sub])["skipped"]
 
 
+def test_sync_subtitle_tail_with_real_voice_passes(tmp_path):
+    """#305: 말은 2.00s 에 끝났다고 봤는데 2.60s 까지 같은 크기 소리가 이어지면 STT 절단 오탐."""
+    import numpy as np
+
+    from studio.pipeline.audio_kit import SR, write_wav
+    words = [{"word": "가", "start": 1.0, "end": 2.0}]
+    sub = {"start": 1.0, "end": 2.6, "text": "가"}
+    tone = (0.3 * np.sin(2 * np.pi * 440 * np.arange(round(2.7 * SR)) / SR)).astype(np.float32)
+    voice = write_wav(tmp_path / "voice.wav", tone)
+    quiet = np.concatenate([tone[:round(2.0 * SR)],
+                            (0.03 * np.sin(2 * np.pi * 220 * np.arange(round(0.7 * SR)) / SR)).astype(np.float32)])
+    bgm = write_wav(tmp_path / "bgm.wav", quiet)
+    assert v.check_sync(words, [sub], media=str(voice))["ok"]
+    assert not v.check_sync(words, [sub], media=str(bgm))["ok"]      # BGM 만 남은 꼬리는 통과 금지
+    assert not v.check_sync(words, [sub])["ok"]                       # media 없으면 기존 그대로
+
+
 def test_black_frames_fail_but_still_photo_ok():
     black = "[blackdetect @ 0] black_start:0 black_end:1.966667 black_duration:1.966667\n"
     assert not v.check_frames("x", run=fake(stderr=black))["ok"]

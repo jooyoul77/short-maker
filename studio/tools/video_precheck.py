@@ -201,7 +201,8 @@ def shots_from_segs(segs) -> list[dict]:
 
 
 # ------------------------------------------------------------------ ④ 자막-음성 싱크
-def check_sync(words, subtitles, max_off: float = 0.2) -> dict:
+def check_sync(words, subtitles, max_off: float = 0.2, media=None) -> dict:
+    from ai_gateway.quality_gate import _voice_continues_after
     if not words or not subtitles:
         return {"ok": True, "skipped": True, "bad": []}
     counts = [len(str(s.get("text") or "").split()) for s in subtitles]
@@ -224,7 +225,7 @@ def check_sync(words, subtitles, max_off: float = 0.2) -> dict:
                 why.append(f"자막 {s['start']:.2f}s ↔ 말 {first:.2f}s")
             if s["end"] < last - 0.02:
                 why.append(f"자막 끝 {s['end']:.2f}s 뒤로 말이 {last:.2f}s 까지")
-            elif s["end"] > last + 0.5 + 0.002:
+            elif s["end"] > last + 0.5 + 0.002 and _voice_continues_after(media, first, last, s["end"]) is not True:
                 why.append(f"말이 {last:.2f}s 에 끝났는데 자막은 {s['end']:.2f}s 까지")
         if why:
             bad.append({"index": n, "start": s["start"], "end": s["end"], "detail": " · ".join(why)})
@@ -584,7 +585,7 @@ def _check_once(video, shots, words, srt, work, expect, probe_fn, frame_fn, sub_
         return res
 
     def sync_rule():
-        res = check_sync(words, subs)
+        res = check_sync(words, subs, media=video)
         nos = set()
         for b in res["bad"]:
             nos.update(_overlapping(shots, b["start"], b["end"]))

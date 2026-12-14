@@ -136,6 +136,23 @@ def _fixed_terms() -> list[str]:
         return []
 
 
+_TERM_COMMA = re.compile(r"(?<!\d),(?!\d)")
+
+
+def _term_head(term: str) -> str:
+    """#305: 사전 값이 구두점으로 이어져 있으면 숫자가 든 앞 조각만 비교한다.
+
+    사전 값 '100엔, 이' 는 canon 에서 '100엔이' 가 되어, 조사를 적지 않은 STT('100엔 816원')와
+    0.25 차이로 헛걸림이 났다(#303 후보 1 은 cer 0.0·누락 0 이었는데 이것만으로 탈락).
+    쉼표 뒤 조사는 핵심어가 아니다. 숫자 사이 쉼표(7,000)·소수점(105.76)은 자르지 않고,
+    숫자가 든 조각이 없으면(예: '미·일') 원문을 그대로 둔다.
+    """
+    parts = [x.strip() for x in _TERM_COMMA.split(term or "") if x.strip()]
+    if len(parts) < 2:
+        return term
+    return next((x for x in parts if re.search(r"\d", canon(x))), term)
+
+
 def _collect(display: str, spoken: str, extra=None) -> list[tuple[str, str]]:
     """[(핵심어, 출처 number|dict|list|order)] — canon 이 같으면 먼저 것만."""
     from ai_gateway.quality_gate import _fmt_num, native_items, number_items
@@ -147,6 +164,7 @@ def _collect(display: str, spoken: str, extra=None) -> list[tuple[str, str]]:
     found += [(str(t), "order") for t in extra or [] if str(t) and _in_display(str(t), display)]
     out, seen = [], set()
     for term, kind in found:
+        term = _term_head(term)          # #305
         key = canon(term)
         if key and key not in seen:
             seen.add(key)
