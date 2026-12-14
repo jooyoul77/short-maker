@@ -137,7 +137,16 @@ def split_sentences(text: str) -> list[str]:
 
 
 def _tts_batch(items: list[dict], engine: str):
-    jobs = WORK / "tts_jobs.json"
+    if engine == "anchor_v2":                       # #300: 잠근 성우 복제. 폴백 없음(실패=중단)
+        from studio.tools import anchor_voice as av
+        if not av.available():
+            raise RuntimeError("anchor_v2 사용 불가(잠금 sha·tts_venv·모델 중 하나 없음) — 폴백하지 않는다")
+        log(f"Qwen3-TTS 참조 복제 {len(items)}문장 (anchor_v2_seed202_pause)")
+        r = av.batch(items, engine="qwen", fallback=None, log=log)
+        if r.get("engine") != "qwen3_tts_clone":
+            raise RuntimeError(f"anchor_v2 합성 실패: {str(r.get('error'))[:200]} — edge 폴백 금지")
+        return "qwen3_tts_clone"
+    jobs =WORK / "tts_jobs.json"
     jobs.write_text(json.dumps({"speaker": "Sohee", "language": "Korean", "instruct": VOICE_INSTRUCT, "items": items},
                                ensure_ascii=False), encoding="utf-8")
     py = ROOT / "tts_venv" / "Scripts" / "python.exe"
@@ -208,7 +217,8 @@ def make_voice(script: dict, chapters: list[dict], engine: str, reuse: bool) -> 
     from ai_gateway.audio_mastering import master_econ_anchor_voice
     from ai_gateway import econ_voice
     want_qwen = engine == "qwen"
-    vd = WORK / "voice" / ("qwen" if want_qwen else "sunhi")
+    want_clone = engine == "anchor_v2"
+    vd = WORK / "voice" / ("clone" if want_clone else ("qwen" if want_qwen else "sunhi"))
     vd.mkdir(parents=True, exist_ok=True)
     items, sent_map = [], {}
     for ch in chapters:
@@ -217,9 +227,9 @@ def make_voice(script: dict, chapters: list[dict], engine: str, reuse: bool) -> 
         for i, s in enumerate(ss):
             items.append({"text": _speak(s), "out": str(vd / f"{ch['id']}_{i:03d}.wav")})
     eng = _tts_batch(items, engine)
-    if eng == "edge_sunhi" and want_qwen:          # qwen 실패 → SunHi 폴백: 폴더·속도를 SunHi 기준으로
+    if eng == "edge_sunhi" and (want_qwen or want_clone):     # qwen 실패 → SunHi 폴백: 폴더·속도를 SunHi 기준으로
         log("Qwen3-TTS 미사용 → edge_sunhi 폴백")
-    eng_eff = "qwen3_tts" if str(eng).startswith("qwen") else "edge_sunhi"
+    eng_eff = {"qwen3_tts": "qwen3_tts", "qwen3_tts_clone": "qwen3_tts_clone"}.get(str(eng), "edge_sunhi")
     speed = tts_speed(eng_eff)
     lead_sil = 0.0 if eng_eff == "edge_sunhi" else 0.03
     timing, tracks = {}, []
@@ -267,7 +277,8 @@ def make_voice(script: dict, chapters: list[dict], engine: str, reuse: bool) -> 
     m = master_econ_anchor_voice(full, mastered)
     _aj = _nat_audio_notes(script, mastered)
     return {"engine": eng, "tts_speed": speed, "tts_engine": eng_eff,
-            "tts_voice": econ_voice.VOICE if eng_eff == "edge_sunhi" else "Sohee",
+            "tts_voice": ("anchor_v2_seed202_pause" if eng_eff == "qwen3_tts_clone"
+                          else (econ_voice.VOICE if eng_eff == "edge_sunhi" else "Sohee")),
             "lufs": m.get("lufs"), "true_peak": m.get("true_peak"),
             "timing": timing, "narration": str(mastered), "mastering": {k: m.get(k) for k in ("ok", "lufs", "loudness") if k in m},
             **({"audio_judge": _aj} if _aj else {})}
@@ -674,7 +685,8 @@ def main(argv=None) -> int:
     ap.add_argument("--reuse", action="store_true")
     ap.add_argument("--no-upload", action="store_true")
     ap.add_argument("--skip-images", action="store_true")
-    ap.add_argument("--engine", default="edge", choices=["qwen", "edge"])
+    ap.add_argument("--engine", default="edge", choices=["qwen", "edge", "anchor_v2"],
+                    help="edge(기본) | qwen(소희) | anchor_v2(잠근 성우 복제 seed202_pause·폴백 없음)")
     ap.add_argument("--name", default="stats_01_wealth_gap")
     ap.add_argument("--episode", default="01", choices=["01", "02", "03", "04", "05", "06", "07"])
     ap.add_argument("--preview", action="store_true", help="1장 앞 30초만 먼저 렌더해 검수(10분+ 롱폼은 필수, #80)")
