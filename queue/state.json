@@ -3508,12 +3508,18 @@
     "qk_760ad5a2601b548f": {
       "name": "claude_task_296_shift_left_audio_pronunciation_architecture.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:37184:2026-12-14T11:24:27",
+        "pid": 37184,
+        "acquired_at": "2026-12-14 11:27:47",
+        "expires_at": "2026-12-14 11:37:47",
+        "renewed_at": "2026-12-14 11:27:47"
+      },
       "created_at": "2026-12-14 11:27:38",
-      "updated_at": "2026-12-14 11:27:38",
+      "updated_at": "2026-12-14 11:27:47",
       "pending_since": "2026-12-14 11:27:38",
       "next_retry_at": null,
       "last_error": null,
