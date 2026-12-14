@@ -3535,29 +3535,34 @@
     "qk_53831cea7a4a0715": {
       "name": "claude_task_297_publish_293_jp_rates.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:37184:2026-12-14T11:24:27",
-        "pid": 37184,
-        "acquired_at": "2026-12-14 12:50:40",
-        "expires_at": "2026-12-14 13:00:40",
-        "renewed_at": "2026-12-14 12:50:40"
-      },
+      "lease": null,
       "created_at": "2026-12-14 12:50:37",
-      "updated_at": "2026-12-14 12:50:40",
+      "updated_at": "2026-12-14 12:55:29",
       "pending_since": "2026-12-14 12:50:37",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 286,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261214-125042_claude_task_297_publish_293_jp_rates_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "stats_longform_06_jp_rates_upload_report.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-14 12:55:29"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-14 11:58:09"
+    "last_success_at": "2026-12-14 12:55:29"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
