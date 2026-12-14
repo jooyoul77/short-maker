@@ -3589,29 +3589,46 @@
     "qk_2e8fc6951ec1ac4d": {
       "name": "claude_task_299_takedown_jp_and_remake_real_anchor.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:37184:2026-12-14T11:24:27",
-        "pid": 37184,
-        "acquired_at": "2026-12-14 13:17:08",
-        "expires_at": "2026-12-14 13:27:08",
-        "renewed_at": "2026-12-14 13:17:08"
-      },
+      "lease": null,
       "created_at": "2026-12-14 13:17:05",
-      "updated_at": "2026-12-14 13:17:08",
+      "updated_at": "2026-12-14 15:18:40",
       "pending_since": "2026-12-14 13:17:05",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 7289,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261214-131710_claude_task_299_takedown_jp_and_remake_real_anchor_result.log",
+        "outputs": [
+          "cKfvzAAhlgo_upload_report.json",
+          "heartbeat.json",
+          "issue_20261214_japan_rates_trailer_upload_report.json",
+          "progress.json",
+          "stats_longform_06_jp_rates.mp4",
+          "stats_longform_06_jp_rates.script.txt",
+          "stats_longform_06_jp_rates.srt",
+          "stats_longform_06_jp_rates_cuts.json",
+          "stats_longform_06_jp_rates_script.json",
+          "stats_longform_06_jp_rates_thumb.png",
+          "stats_longform_06_jp_rates_thumb_B.png",
+          "stats_longform_06_jp_rates_thumb_C.png",
+          "stats_longform_06_jp_rates_thumb_variants.json",
+          "stats_longform_06_jp_rates_upload_report.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-14 15:18:40"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-14 13:16:28"
+    "last_success_at": "2026-12-14 15:18:40"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
