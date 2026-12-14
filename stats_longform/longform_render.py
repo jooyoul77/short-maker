@@ -32,6 +32,26 @@ DRIVE_OUT = Path(r"G:\내 드라이브\shorts-queue\rendered")
 FONT_BOLD = r"C:\Windows\Fonts\malgunbd.ttf"
 BGM = ROOT / "assets" / "bgm" / "calm_econ_loop.wav"
 GAP_S, CH_GAP_S, LEAD_S = 0.40, 1.0, 0.8
+
+
+def trim_tail(pcm: bytes, rate: int, thresh_db: float = -30.0, keep_sec: float = 0.20) -> bytes:
+    """#307: 문장 wav 끝의 긴 무음(룸톤·숨소리 꼬리)을 잘라 자막이 말보다 길어지는 사고를 막는다.
+
+    캐시된 pcm 에도 적용되므로 재합성 없이 오디오와 자막이 함께 짧아진다. 0.4초보다 짧아지면 손대지 않는다.
+    """
+    import array
+    a = array.array("h")
+    a.frombytes(pcm)
+    lim = 32768 * (10 ** (thresh_db / 20))
+    win = max(1, int(rate * 0.02))
+    end = len(a)
+    while end > 0:
+        seg = a[max(0, end - win):end]
+        if any(abs(x) > lim for x in seg):
+            break
+        end -= win
+    trimmed = a[:min(len(a), end + int(rate * keep_sec))]
+    return pcm if len(trimmed) < int(rate * 0.40) else trimmed.tobytes()
 VOICE_INSTRUCT = "차분하고 신뢰감 있는 경제 다큐 내레이터 톤으로, 또박또박 또렷하게, 숫자는 천천히"
 STILL_SUFFIX = ("deep navy blue and gold color palette, cinematic infographic atmosphere, 50mm lens, f/8, sharp focus, "
                 "clean composition, no people, no hands, no faces, no text, no letters, no numbers, no logos")
@@ -250,6 +270,7 @@ def make_voice(script: dict, chapters: list[dict], engine: str, reuse: bool) -> 
                     "-ar", str(rate), "-ac", "1", "-sample_fmt", "s16", str(pcm)])
             with wave.open(str(pcm)) as w:
                 data = w.readframes(w.getnframes())
+            data = trim_tail(data, rate)          # #307
             dur = len(data) / 2 / rate
             cues.append({"text": s, "start": t, "end": t + dur})
             frames += [data, sil(GAP_S)]
