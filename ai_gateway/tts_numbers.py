@@ -46,7 +46,8 @@ _NUM = r"\d{1,3}(?:,\d{3})+|\d+"
 _RE = re.compile(rf"(?<![\d.])({_NUM})(?:\.(\d+))?(\s*%)?")
 
 
-_UNIT_AFTER_DEC = re.compile(r"(점 [영일이삼사오육칠팔구]+)(?=[원억조])")
+# #316: 소수는 붙여 읽고(십구점사) 단위만 띄운다(#299 의 '점' 분리는 Qwen 이 뭉갰다).
+_UNIT_AFTER_DEC = re.compile(r"(점[영일이삼사오육칠팔구]+)(?=[원억조])")
 
 
 def to_spoken(text: str, *, natural: bool = False) -> str:
@@ -63,7 +64,7 @@ def to_spoken(text: str, *, natural: bool = False) -> str:
         s = int_to_ko(ip)
         frac = (m.group(2) or "").rstrip("0")     # #299: 소수 끝 0 은 읽지 않는다 (1.50 → 일점오, 4.00 → 사)
         if frac:
-            s += (" 점 " if natural else "점") + _digits(frac)
+            s += "점" + _digits(frac)
         if m.group(3):
             s += " 퍼센트"
         return s
@@ -72,7 +73,7 @@ def to_spoken(text: str, *, natural: bool = False) -> str:
     if natural:
         t = t.replace("억원", "억 원").replace("조원", "조 원")
         t = _UNIT_AFTER_DEC.sub(r"\1 ", t)
-        t = re.sub(r"(점 [영일이삼사오육칠팔구](?: [영일이삼사오육칠팔구])*)(?=[가-힣])", r"\1 ", t)   # #299
+        t = re.sub(r"(점[영일이삼사오육칠팔구]+)(?=[가-힣])", r"\1 ", t)   # #316
     t = t.replace("·", ", ").replace("…", ", ")
     return re.sub(r"\s{2,}", " ", t).strip()
 

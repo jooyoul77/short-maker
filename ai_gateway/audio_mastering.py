@@ -78,8 +78,8 @@ def measure_loudness(wav: str | Path) -> dict:
 ECON_ANCHOR_FILTER = (
     "highpass=f=90,"
     "equalizer=f=180:t=q:w=1.2:g=1.5,"
-    "equalizer=f=3200:t=q:w=1.4:g=3.0,"
-    "equalizer=f=5200:t=q:w=1.6:g=2.0,"
+    "equalizer=f=3200:t=q:w=1.4:g=1.5,"
+    "equalizer=f=5200:t=q:w=1.6:g=0.5,"
     "equalizer=f=900:t=q:w=1.2:g=-1.5,"
     "acompressor=threshold=-20dB:ratio=4:attack=5:release=100,"
     "loudnorm=I=-14:TP=-1.5:LRA=6"

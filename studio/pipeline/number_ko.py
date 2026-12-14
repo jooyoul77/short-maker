@@ -39,13 +39,15 @@ _KO_RUN = re.compile(rf"[{_KO_NUM}]{{2,}}(?:\s*(?:{_UNIT}))?")
 
 _UNIT_WORD = "달러|유로|엔당|엔|원|퍼센트|개월|대|명|배|인치|위"
 _UNIT_NUM = "십백천만억조영일이삼사오육칠팔구"
-_UNIT_SPACE_RE = re.compile(rf"([{_UNIT_NUM}])({_UNIT_WORD})(?![가-힣]*다\b)")
+_UNIT_SPACE_RE = re.compile(rf"([{_UNIT_NUM}])({_UNIT_WORD})")
+_WORD_KEEP = re.compile(r"영 원(?=하|한|할|해|했|히)")   # #316: '영원' 낱말 복원
 
 
 def space_units(text: str) -> str:
     """읽기(한글 수사)와 단위를 띄운다 — '백엔이'→'백 엔이', '팔백십육원'→'팔백십육 원'. (#301)
-    자막·숫자는 건드리지 않고 TTS 입력만 바꾼다(Qwen 복제가 붙여 읽어 숫자 100 이 사라졌다)."""
-    return _UNIT_SPACE_RE.sub(r"\1 \2", text)
+    자막·숫자는 건드리지 않고 TTS 입력만 바꾼다(Qwen 복제가 붙여 읽어 숫자 100 이 사라졌다).
+    #316: '영원하지' 오분리·'원대입니다' 미분리 수정"""
+    return _WORD_KEEP.sub("영원", _UNIT_SPACE_RE.sub(r"\1 \2", text))
 
 
 def respace_tts_text(text: str) -> str:
