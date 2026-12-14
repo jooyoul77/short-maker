@@ -1,12 +1,12 @@
 {
  "schema": "queue_alert_v1",
- "id": "20261214T180536-qc_failed-stats_longform_06_jp_rates-625e01",
- "at": "2026-12-14T18:05:36+09:00",
- "kind": "qc_failed",
- "source": "uploader",
- "subject": "stats_longform_06_jp_rates",
+ "id": "20261214T233317-publish_failed-claude_task_305-027483",
+ "at": "2026-12-14T23:33:17+09:00",
+ "kind": "publish_failed",
+ "source": "order",
+ "subject": "claude_task_305",
  "day": "2026-12-14",
- "reason": "품질 게이트 불합격: STT 유사도 0.975 · 숫자 누락률 0.0 ; 컷 123: 말이 486.66s 에 끝났는데 자막은 488.69s 까지",
- "report_path": "rendered/stats_longform_06_jp_rates_upload_report.json",
+ "reason": "§2 꼬리 -32.4dB (말구간 -13.4dB 대비 19dB 낮음) 업로드 중단",
+ "report_path": "docs/reports/305_jp_final_publish_report.md",
  "tagged": true
 }
