@@ -61,8 +61,9 @@ def to_spoken(text: str, *, natural: bool = False) -> str:
     def rep(m: re.Match) -> str:
         ip = int(m.group(1).replace(",", ""))
         s = int_to_ko(ip)
-        if m.group(2):
-            s += (" 점 " if natural else "점") + _digits(m.group(2))
+        frac = (m.group(2) or "").rstrip("0")     # #299: 소수 끝 0 은 읽지 않는다 (1.50 → 일점오, 4.00 → 사)
+        if frac:
+            s += (" 점 " if natural else "점") + _digits(frac)
         if m.group(3):
             s += " 퍼센트"
         return s
@@ -71,6 +72,7 @@ def to_spoken(text: str, *, natural: bool = False) -> str:
     if natural:
         t = t.replace("억원", "억 원").replace("조원", "조 원")
         t = _UNIT_AFTER_DEC.sub(r"\1 ", t)
+        t = re.sub(r"(점 [영일이삼사오육칠팔구](?: [영일이삼사오육칠팔구])*)(?=[가-힣])", r"\1 ", t)   # #299
     t = t.replace("·", ", ").replace("…", ", ")
     return re.sub(r"\s{2,}", " ", t).strip()
 
