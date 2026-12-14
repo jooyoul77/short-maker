@@ -3985,22 +3985,26 @@
     "qk_54f2fc05fcf35f55": {
       "name": "claude_task_313_visual_density_design.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:7776:2026-12-15T07:35:06",
-        "pid": 7776,
-        "acquired_at": "2026-12-15 07:50:26",
-        "expires_at": "2026-12-15 08:07:11",
-        "renewed_at": "2026-12-15 07:57:11"
-      },
+      "lease": null,
       "created_at": "2026-12-15 07:45:01",
-      "updated_at": "2026-12-15 07:50:26",
+      "updated_at": "2026-12-15 07:58:18",
       "pending_since": "2026-12-15 07:45:01",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 468,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261215-075029_claude_task_313_visual_density_design_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-15 07:58:18"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -4039,7 +4043,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-15 07:50:01"
+    "last_success_at": "2026-12-15 07:58:18"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
