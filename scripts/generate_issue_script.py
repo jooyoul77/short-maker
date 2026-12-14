@@ -105,6 +105,12 @@ TRAILER_RULES = [
     "⑫ '감사합니다·고맙습니다·이상입니다·구독·좋아요·다음에 만나요' 금지. 마지막 비트는 관련 동영상으로 넘기는 한 문장(45자 이하).",
     "⑬ 클라이맥스 카드 큰 글자는 수치를 가린 표기('결과는?', '○○○')를 쓴다. 숫자는 규칙①의 facts 값만 쓴다.",
 ]
+TRAILER_NATURAL_NOTE = "※ 유입형은 ⑭~⑯의 어미 규칙을 그대로 따르되, 반전·질문은 클라이맥스 예고 문장에서 쓴다(정답·확정 수치는 여전히 말하지 않는다)."
+NATURAL_RULES = [
+    "⑭ 문장 끝을 '~습니다·~입니다·~됩니다'로 끝내지 않는다. 같은 어미를 두 문장 연속 쓰지 않고, 전체 비트의 절반을 넘기지 않는다(7비트면 최대 3개, 8비트면 최대 4개).",
+    "⑮ 질문 1개('~일까요?'), 구어체 설명 2개('~거든요'·'~셈이죠'·'~더라고요'), 반전 1개('그런데 진짜 문제는'·'그런데 여기서 반대로 갑니다')를 넣는다. 문장 길이는 10~30자로 섞는다.",
+    "⑯ 4단은 ① 충격 훅(1~2번) → ② 원인(3~4번) → ③ 반전(5~6번) → ④ 내 지갑 연결·유도(마지막) 순서다. 반전 비트에는 '그런데'로 시작하는 문장을 하나 둔다.",
+]
 
 
 def build_prompt(topic: str, facts: list[dict], name: str, beats: int, brief: str = "",
@@ -138,6 +144,7 @@ def build_prompt(topic: str, facts: list[dict], name: str, beats: int, brief: st
     ]
     if trailer:
         parts[-1:-1] = TRAILER_RULES      # 스키마 예시 앞에 ⑨~⑬
+    parts[-1:-1] = NATURAL_RULES + ([TRAILER_NATURAL_NOTE] if trailer else [])      # 스키마 예시 앞에 ⑭~⑯ (#298)
     if brief:
         parts.append("배경 메모(참고 문맥일 뿐, 이 메모의 숫자는 절대 쓰지 말고 facts 의 숫자만 쓴다):\n" + brief)
     return "\n\n".join(parts)
