@@ -4159,12 +4159,18 @@
     "qk_0bc5054b6624116f": {
       "name": "claude_task_319_visual_phase1_mockups.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:7776:2026-12-15T07:35:06",
+        "pid": 7776,
+        "acquired_at": "2026-12-15 08:35:39",
+        "expires_at": "2026-12-15 08:45:39",
+        "renewed_at": "2026-12-15 08:35:39"
+      },
       "created_at": "2026-12-15 08:32:23",
-      "updated_at": "2026-12-15 08:32:23",
+      "updated_at": "2026-12-15 08:35:39",
       "pending_since": "2026-12-15 08:32:23",
       "next_retry_at": null,
       "last_error": null,
