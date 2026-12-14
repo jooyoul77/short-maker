@@ -3885,6 +3885,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_2c2ac8455ba8594f": {
+      "name": "claude_task_309_fix_cut4_yenhwa_and_publish.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-15 07:29:59",
+      "updated_at": "2026-12-15 07:29:59",
+      "pending_since": "2026-12-15 07:29:59",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
