@@ -3798,12 +3798,18 @@
     "qk_a0040579c4c734e7": {
       "name": "claude_task_306_diag_cut123_and_patch.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:37184:2026-12-14T11:24:27",
+        "pid": 37184,
+        "acquired_at": "2026-12-14 23:38:02",
+        "expires_at": "2026-12-14 23:48:02",
+        "renewed_at": "2026-12-14 23:38:02"
+      },
       "created_at": "2026-12-14 23:37:59",
-      "updated_at": "2026-12-14 23:37:59",
+      "updated_at": "2026-12-14 23:38:02",
       "pending_since": "2026-12-14 23:37:59",
       "next_retry_at": null,
       "last_error": null,
