@@ -127,7 +127,7 @@
     "vtuber": false,
     "anchor": "none",
     "anchor_mood": "serious",
-    "tts_engine": "edge_sunhi",
+    "tts_engine": "anchor_v2",
     "script_mode": "trailer"
   },
   "options": {
