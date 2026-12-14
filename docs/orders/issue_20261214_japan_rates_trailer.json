@@ -4,7 +4,7 @@
   "job": "issue_short",
   "payload": {
     "pauses": {"sentence": 0.45, "topic": 0.55},
-    "emphasis": [null, null, "엔화는", null, null, null, null],
+    "emphasis": [null, null, null, null, null, null, null],
     "title": "일본 금리 31년 만에 최고, 왜 엔화는 19년 만에 816원 최저일까 (2026.12.14)",
     "hook": [
       "금리 31년 만에 최고",
@@ -28,7 +28,7 @@
         ]
       ],
       [
-        "그런데 엔화는 반대예요. 달러당 161.72엔, 4개월 만에 가장 약합니다.",
+        "그런데 엔화 흐름은 반대예요. 달러당 161.72엔, 4개월 만에 가장 약합니다.",
         [
           "161.72엔",
           "4개월 만",
