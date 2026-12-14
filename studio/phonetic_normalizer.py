@@ -25,7 +25,7 @@ from studio.tools import script_pronounce_guard as guard
 
 SCHEMA = "phonetic_v1"
 MODES = ("off", "safe", "full")
-DEFAULT_MODE = "full"
+DEFAULT_MODE = "safe"
 PIPELINE = ("registry", "replace", "date", "read_dates", "number_ko", "guard", "unit_space", "middle_dot",
             "spoken_fix", "g2p")
 

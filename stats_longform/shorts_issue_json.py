@@ -384,7 +384,8 @@ def main(argv=None) -> int:
     print(f"앵커: {anchor}")
     try:
         done = render_all(o, out_root, a.reuse, vtuber=o.get("vtuber", True) and not a.no_vtuber,
-                          anchor=anchor, anchor_loop=a.anchor_loop or o.get("anchor_loop"), preflight=not a.no_preflight)
+                          anchor=anchor, anchor_loop=a.anchor_loop or o.get("anchor_loop"),
+                          **({"preflight": False} if a.no_preflight else {}))
     except PreflightFailed as e:
         print(f"[길이 사전검증] 불합격 — 렌더하지 않습니다 (종료 {e.code})")
         return e.code

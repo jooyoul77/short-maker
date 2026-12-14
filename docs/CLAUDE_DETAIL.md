@@ -38,3 +38,7 @@
 
 ## 셀프테스트 목록
 - 테스트(네트워크·GPU 불필요): `studio\.venv\Scripts\python.exe -m pytest tests`, 같은 파이썬으로 `tools\selftest_phase24.py`·`tools\selftest_phase23.py`·`econ_cartoon\selftest.py`·`tools\selftest_uploader.py`·`tools\selftest_naver_blog.py`·`tools\selftest_phase37.py`.
+
+- 렌더 전 사전 검증(#296): 길이 `studio/preflight_audio_timing.py`, 표기/발음 분리 `studio/phonetic_normalizer.py`(기본 `safe`, `SHORTS_PHONETIC_MODE=off|safe|full`).
+- 끄기: `--no-preflight`·`SHORTS_PREFLIGHT=0`, Edge 단어경계 `SHORTS_EDGE_WORDS=1`일 때만 수집.
+- 설계·감리 문서: `docs/architecture/AUDIO_PRONUNCIATION_SHIFT_LEFT_20261214.md`
