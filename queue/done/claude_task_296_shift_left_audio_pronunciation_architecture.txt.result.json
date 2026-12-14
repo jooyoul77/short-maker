@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 871,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261214-114337_claude_task_296_shift_left_audio_pronunciation_architecture_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-14 11:58:09"
+}

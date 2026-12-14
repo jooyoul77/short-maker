@@ -3508,29 +3508,34 @@
     "qk_760ad5a2601b548f": {
       "name": "claude_task_296_shift_left_audio_pronunciation_architecture.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 1,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:37184:2026-12-14T11:24:27",
-        "pid": 37184,
-        "acquired_at": "2026-12-14 11:43:35",
-        "expires_at": "2026-12-14 11:53:35",
-        "renewed_at": "2026-12-14 11:43:35"
-      },
+      "lease": null,
       "created_at": "2026-12-14 11:27:38",
-      "updated_at": "2026-12-14 11:43:35",
+      "updated_at": "2026-12-14 11:58:09",
       "pending_since": "2026-12-14 11:42:22",
       "next_retry_at": null,
-      "last_error": "claude 종료 코드 1",
-      "result": null,
+      "last_error": null,
+      "result": {
+        "rc": 0,
+        "seconds": 871,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261214-114337_claude_task_296_shift_left_audio_pronunciation_architecture_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-14 11:58:09"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-14 11:23:08"
+    "last_success_at": "2026-12-14 11:58:09"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
