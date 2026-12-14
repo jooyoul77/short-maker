@@ -3825,12 +3825,18 @@
     "qk_da1a00d1623b3b55": {
       "name": "claude_task_307_trim_tail_rerender_and_publish.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:37184:2026-12-14T11:24:27",
+        "pid": 37184,
+        "acquired_at": "2026-12-14 23:45:28",
+        "expires_at": "2026-12-14 23:55:28",
+        "renewed_at": "2026-12-14 23:45:28"
+      },
       "created_at": "2026-12-14 23:45:26",
-      "updated_at": "2026-12-14 23:45:26",
+      "updated_at": "2026-12-14 23:45:28",
       "pending_since": "2026-12-14 23:45:26",
       "next_retry_at": null,
       "last_error": null,
