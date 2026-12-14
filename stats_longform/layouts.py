@@ -41,7 +41,7 @@ def route(scene: dict, sentence: str = "") -> str:
             raise ValueError(f"알 수 없는 layout: {scene['layout']}")
         return scene["layout"]
     kind = (scene.get("card") or {}).get("kind")
-    if scene.get("split"):
+    if scene.get("split") is not None:
         return "L3"
     if kind == "kpi":
         return "L5"

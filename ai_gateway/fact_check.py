@@ -175,6 +175,11 @@ def script_texts(script: dict) -> list[tuple[str, str]]:
                     if s.get("num") is not None:
                         out.append((f"{w} 분할 수치", s.get("fmt", "{:,.0f}").format(s["num"]) + " " + s.get("unit", "")))
                     out += [(f"{w} 분할 문구", str(s.get(k, ""))) for k in ("chip", "label", "text", "sub")]
+            card = sc.get("card") or {}
+            if card:
+                out += [(f"{w} 카드 {k}", str(card.get(k, ""))) for k in ("kicker", "text", "sub", "caption", "bubble", "pill", "src", "date", "label", "value")]
+                out += [(f"{w} 카드 KPI {i.get('label','')}", f"{i.get('label','')}: {i.get('value','')}") for i in (card.get("kpis") or [])]
+                out += [(f"{w} 카드 칩 {i}", str(x)) for i, x in enumerate((sc.get("chips") or []) + (card.get("chips") or []))]
     return [(a, b) for a, b in out if b]
 
 

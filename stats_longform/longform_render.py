@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -32,6 +33,7 @@ DRIVE_OUT = Path(r"G:\내 드라이브\shorts-queue\rendered")
 FONT_BOLD = r"C:\Windows\Fonts\malgunbd.ttf"
 BGM = ROOT / "assets" / "bgm" / "calm_econ_loop.wav"
 GAP_S, CH_GAP_S, LEAD_S = 0.40, 1.0, 0.8
+LAYOUTS_ON = os.environ.get("LAYOUTS_ON", "0") == "1"      # #319 — 기본 OFF
 
 
 def trim_tail(pcm: bytes, rate: int, thresh_db: float = -30.0, keep_sec: float = 0.20) -> bytes:
@@ -391,6 +393,16 @@ def write_srt(chapters: list[dict], timing: dict, out: Path) -> Path:
     return out
 
 
+def fade_filter(no_in: bool, no_out: bool, dur: float, si: int, n_plan: int, on: bool | None = None) -> str:
+    """#319 — on 이면 컷 경계 하드컷(챕터 첫/마지막 컷만 0.25초), off 면 현행 0.35초 검정 페이드."""
+    on = LAYOUTS_ON if on is None else on
+    if on:
+        return ",".join(x for x in ("fade=t=in:st=0:d=0.25" if si == 0 else None,
+                                     f"fade=t=out:st={max(dur - 0.25, 0):.2f}:d=0.25" if si == n_plan - 1 else None) if x) or "null"
+    return ",".join(x for x in (None if no_in else "fade=t=in:st=0:d=0.35",
+                                 None if no_out else f"fade=t=out:st={max(dur - 0.35, 0):.2f}:d=0.35") if x) or "null"
+
+
 # ---------------------------------------------------------------- 화면 배치 검사·컷 목록 (작업 지시서 #111)
 def ui_boxes(chapters: list[dict], pip: bool = True) -> list[dict]:
     """앵커 PIP · 하단 뉴스 바 · 자막(16자 한 줄) · 차트 핵심 수치의 화면 좌표. pip=False 면 PIP 상자만 뺀다."""
@@ -404,7 +416,10 @@ def ui_boxes(chapters: list[dict], pip: bool = True) -> list[dict]:
     boxes.append({"kind": "subtitle", "name": "자막", "box": [(W - sub_w) // 2, H - SUB_MV - round(SUB_FS * 1.2),
                                                            (W + sub_w) // 2, H - SUB_MV]})
     if NEWS_ON and any(c.get("news") for c in chapters):
-        boxes.append({"kind": "news_bar", "name": "뉴스 하단 바", "box": [0, H - 78, W, H]})
+        lower_h = 78
+        if LAYOUTS_ON:
+            from stats_longform.layouts import LOWER_H as lower_h  # noqa: N811  (순환 import 회피: 켤 때만)
+        boxes.append({"kind": "news_bar", "name": "뉴스 하단 바", "box": [0, H - lower_h, W, H]})
     for ch in chapters:
         for sc in ch["scenes"]:
             found = (number_boxes(sc["chart"]) if sc.get("chart") else
@@ -576,7 +591,7 @@ def render_chapter(ci: int, ch: dict, timing: dict, bgs: dict[str, Path], reuse:
         nxt = plan[si + 1] if si + 1 < len(plan) else None
         no_in = bool(sc.get("cont")) and sc["type"] in ("hold", "split")        # 같은 장면의 이어지는 조각: 검은 페이드 없이 이어붙인다
         no_out = bool(nxt and nxt.get("cont") and nxt["type"] in ("hold", "split"))
-        fade = ",".join(x for x in (None if no_in else "fade=t=in:st=0:d=0.35", None if no_out else f"fade=t=out:st={max(dur - 0.35, 0):.2f}:d=0.35") if x) or "null"
+        fade = fade_filter(no_in, no_out, dur, si, len(plan))
         if sc["type"] in ("bg", "hold"):
             if sc["type"] == "hold":
                 g = last_png
@@ -699,7 +714,7 @@ def _finish_preview(chapter_mp4: Path, narration: Path, name: str) -> int:
 
 
 def main(argv=None) -> int:
-    global WORK, EPISODE, SUB_MV, SUB_FS, NEWS_ON
+    global WORK, EPISODE, SUB_MV, SUB_FS, NEWS_ON, LAYOUTS_ON
     ap = argparse.ArgumentParser()
     ap.add_argument("--script", default=str(WORK / "script.json"))
     ap.add_argument("--only-chapters")
@@ -714,10 +729,12 @@ def main(argv=None) -> int:
     ap.add_argument("--approve-preview", action="store_true", help="30초 미리보기 검수 통과 표시 → 전체 렌더 허용")
     ap.add_argument("--skip-preview", action="store_true", help="미리보기 절차 건너뜀(비권장)")
     ap.add_argument("--no-preflight", action="store_true", help="렌더 전 TTS 길이 사전검증(#296) 건너뜀 (SHORTS_PREFLIGHT=0 도 같음)")
+    ap.add_argument("--layouts", action="store_true", help="#319 1단계 레이아웃·페이드 정책")
     ap.add_argument("--vtuber", action="store_true", help="(deprecated) --pip-vtuber 별칭")
     ap.add_argument("--pip-vtuber", action="store_true", help="(기본 OFF) 둥근 버튜버 PIP")
     ap.add_argument("--no-vtuber", action="store_true", help="호환용(이미 기본)")
     a = ap.parse_args(argv)
+    LAYOUTS_ON = LAYOUTS_ON or a.layouts
     use_pip = (a.pip_vtuber or a.vtuber) and not a.no_vtuber
     EPISODE = a.episode
     if EPISODE == "02":
@@ -733,39 +750,47 @@ def main(argv=None) -> int:
     if EPISODE == "04":
         WORK = ROOT / "work" / "stats_03_auto_ev"
         SUB_MV, SUB_FS, NEWS_ON = 100, 54, True
+        if LAYOUTS_ON:
+            SUB_MV = 118
         if a.name == "stats_01_wealth_gap":
             a.name = "stats_longform_03_auto_ev"
         if a.script == str(ROOT / "work" / "stats_01" / "script.json"):
             a.script = str(WORK / "script.json")
         import vtuber_overlay
-        vtuber_overlay.PIP_LONGFORM["margin_b"] = 98       # 하단 헤드라인 바(높이 78) 위로
+        vtuber_overlay.PIP_LONGFORM["margin_b"] = 116 if LAYOUTS_ON else 98       # 하단 헤드라인 바(높이 78) 위로
     if EPISODE == "06":
         WORK = ROOT / "work" / "stats_05_fomc"
         SUB_MV, SUB_FS, NEWS_ON = 100, 54, True
+        if LAYOUTS_ON:
+            SUB_MV = 118
         if a.name == "stats_01_wealth_gap":
             a.name = "stats_longform_05_fomc"
         if a.script == str(ROOT / "work" / "stats_01" / "script.json"):
             a.script = str(WORK / "script.json")
         import vtuber_overlay
-        vtuber_overlay.PIP_LONGFORM["margin_b"] = 98       # 하단 헤드라인 바(높이 78) 위로
+        vtuber_overlay.PIP_LONGFORM["margin_b"] = 116 if LAYOUTS_ON else 98       # 하단 헤드라인 바(높이 78) 위로
     if EPISODE == "07":
         WORK = ROOT / "work" / "stats_06_jp_rates"
         SUB_MV, SUB_FS, NEWS_ON = 100, 54, True
+        if LAYOUTS_ON:
+            SUB_MV = 118
         if a.name == "stats_01_wealth_gap":
             a.name = "stats_longform_06_jp_rates"
         if a.script == str(ROOT / "work" / "stats_01" / "script.json"):
             a.script = str(WORK / "script.json")
         import vtuber_overlay
-        vtuber_overlay.PIP_LONGFORM["margin_b"] = 98       # 하단 헤드라인 바(높이 78) 위로
+        vtuber_overlay.PIP_LONGFORM["margin_b"] = 116 if LAYOUTS_ON else 98       # 하단 헤드라인 바(높이 78) 위로
     if EPISODE == "05":
         WORK = ROOT / "work" / "stats_04_solo_tax"
         SUB_MV, SUB_FS, NEWS_ON = 100, 54, True
+        if LAYOUTS_ON:
+            SUB_MV = 118
         if a.name == "stats_01_wealth_gap":
             a.name = "stats_longform_04_solo_yearend_tax"
         if a.script == str(ROOT / "work" / "stats_01" / "script.json"):
             a.script = str(WORK / "script.json")
         import vtuber_overlay
-        vtuber_overlay.PIP_LONGFORM["margin_b"] = 98       # 하단 헤드라인 바(높이 78) 위로
+        vtuber_overlay.PIP_LONGFORM["margin_b"] = 116 if LAYOUTS_ON else 98       # 하단 헤드라인 바(높이 78) 위로
     t0 = time.time()
     WORK.mkdir(parents=True, exist_ok=True)
     script = json.loads(Path(a.script).read_text(encoding="utf-8"))
