@@ -50,6 +50,25 @@ def test_econ_filter_eq_reduced():
     assert "w=1.4:g=3.0" not in f and "w=1.6:g=2.0" not in f
 
 
+@pytest.mark.parametrize("src,expect", [
+    ("4.25%", "사점이오 퍼센트"),
+    ("5.36%", "오점삼육 퍼센트"),
+    ("13.75%", "십삼점칠오 퍼센트"),
+    ("0.25%", "영점이오 퍼센트"),
+    ("-5.36%", "마이너스 오점삼육 퍼센트"),
+    ("3.11%", "삼점일일 퍼센트"),
+    ("2.7%", "이점칠 퍼센트"),
+    ("4.00%", "사 퍼센트"),
+])
+def test_decimal_attached_with_percent(src, expect):
+    """% 가 붙은 소수도 자리 안에서 쪼개지지 않는다(#316 2차 — 두 자리 소수에서 '점삼 육' 으로 갈라지던 버그)."""
+    import re
+    from ai_gateway.tts_numbers import to_spoken
+    out = to_spoken(src, natural=True)
+    assert out == expect
+    assert not re.search(r"점[영일이삼사오육칠팔구] [영일이삼사오육칠팔구]", out)
+
+
 @pytest.mark.parametrize("src", [TTS_CASES[0][0], TTS_CASES[1][0], TTS_CASES[6][0]])
 def test_verify_ok(src):
     from studio import phonetic_normalizer as pn

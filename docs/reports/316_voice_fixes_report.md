@@ -40,3 +40,17 @@ test_number_ko·test_audio_mastering·test_pronunciation_latin·test_econ_voice 
 
 ## 5. 하지 않은 것
 `4.00` 끝 0 처리(보류) · `년` 공백 · 문장 분할 · 샘플링·참조 교체 · 전체 롱폼 재렌더·mp4·업로드. 귀 확인(소수 붙여 읽기·EQ 체감)은 주열님 판단 대기.
+
+## 6. 후속 수정 — 금떵이 검증에서 찾은 것 (2026-12-15 08:20, 커밋 추가)
+
+1. **`%` 가 붙은 두 자리 소수가 자리 안에서 갈라지던 버그 (워커 테스트가 못 잡음)**
+   - `to_spoken("4.25%", natural=True)` → `사점이 오 퍼센트`, `"5.36%"` → `오점삼 육 퍼센트`.
+   - 원인: `tts_numbers.py` 75행의 새 정규식 `(점[영일이삼사오육칠팔구]+)(?=[가-힣])` 이 `점이오 퍼센트` 에서 뒤로 물러나 `점이`+`오`(한글)를 잡았다. `퍼센트` 를 대본에 풀어 쓴 문장(`4.25퍼센트`)은 단위가 붙어 있어 정상이었고, `%` 로 쓴 문장만 걸렸다.
+   - 수정: `(?![영일이삼사오육칠팔구])` 가드를 붙여 숫자 자리 안으로 되돌아가지 못하게 했다 → `사점이오 퍼센트` / `오점삼육 퍼센트` / `십삼점칠오 퍼센트`.
+   - **샘플 mp3 는 영향 없음** — 6문장 모두 `퍼센트` 를 풀어 쓴 대본이라 위 경로를 타지 않았다(`sample_316_after.mp3` 재생성 불필요).
+2. **#316 으로 의미가 바뀐 옛 기대값 2개 파일 갱신** (수정 1 이 의도적으로 바꾼 동작): `tests/test_issue_subs_anchor_pauses.py` `test_natural` 5행·`test_tts_text_natural`, `tests/test_rhythm_tts80.py` `test_299_decimal_trailing_zero_dropped` 1행 — `천삼백이십칠 점 칠 원` → `천삼백이십칠점칠 원` 식.
+3. **검증 범위를 넓혀 다시 돌린 결과** — 19개 파일 **329 passed / 3 failed**:
+   - `tests/test_phonetic_units_301.py::test_tts_text_spaces_units`, `tests/test_phonetic_units_302.py::test_tts_text_spaces_units` → §3 과 같은 이유(`"100엔이": "100엔, 이"`, #307)로 **이번 작업 전부터 실패**. 미수정.
+   - `tests/test_rhythm_tts80.py::test_split_long_scenes` → `bg`↔`hold` 타입 기대 불일치. `#316` 은 `stats_longform/` 을 한 줄도 건드리지 않았으므로 **무관한 기존 실패**.
+4. **업로드 게이트 확인**: `quality_gate.number_values("사점이오 퍼센트") == [4.25]`, `"천삼백이십칠점칠 원" == [1327.7]` — 소수를 붙여 읽어도 게이트 숫자 대조는 공백 유무를 모두 파싱해 정상.
+5. `tests/test_voice_fixes_316.py` 에 `test_decimal_attached_with_percent` 8케이스(% 붙은 소수)를 추가 — 이번에 놓쳤던 경로의 회귀 방지.

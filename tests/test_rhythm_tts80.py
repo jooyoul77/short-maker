@@ -44,4 +44,4 @@ def test_299_decimal_trailing_zero_dropped():
     assert to_spoken("1.50%") == "일점오 퍼센트"
     assert to_spoken("4.00%") == "사 퍼센트"
     assert to_spoken("4.00~4.25%") == "사~사점이오 퍼센트"
-    assert to_spoken("1.50%", natural=True) == "일 점 오 퍼센트"
+    assert to_spoken("1.50%", natural=True) == "일점오 퍼센트"          # #316: natural 소수도 붙여 읽기

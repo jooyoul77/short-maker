@@ -73,7 +73,7 @@ def to_spoken(text: str, *, natural: bool = False) -> str:
     if natural:
         t = t.replace("억원", "억 원").replace("조원", "조 원")
         t = _UNIT_AFTER_DEC.sub(r"\1 ", t)
-        t = re.sub(r"(점[영일이삼사오육칠팔구]+)(?=[가-힣])", r"\1 ", t)   # #316
+        t = re.sub(r"(점[영일이삼사오육칠팔구]+)(?![영일이삼사오육칠팔구])(?=[가-힣])", r"\1 ", t)   # #316
     t = t.replace("·", ", ").replace("…", ", ")
     return re.sub(r"\s{2,}", " ", t).strip()
 
