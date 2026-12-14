@@ -659,6 +659,11 @@ def quality_gate_ok(q: Path, name: str, order: dict, fh, pg=None, proc: Path | N
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
     log(f"=== 1차 필터 차단: {name} → rendered\\{out.name} ===", fh)
+    try:
+        from studio import alerts
+        alerts.record("qc_failed", oid, str(r["reasons"][0])[:160], f"rendered/{out.name}", source="worker")
+    except Exception:
+        pass
     for x in r["reasons"]:
         log(f"  - {x}", fh)
     if pg is not None:
@@ -766,10 +771,25 @@ def auto_upload_after_render(q: Path, order: dict, res: dict, fh) -> dict:
                "report_status": report_status}
         if status == "published_pin_failed":
             _queue_pin_retry(name, report)
+        try:
+            from studio import alerts
+            if status == "published_pin_failed":
+                pf = report.get("pin_fail") or {}
+                alerts.record("pin_fail", name, str(pf.get("reason") if isinstance(pf, dict) else pf or report_status)[:160],
+                              f"rendered/{name}_upload_report.json", source="worker")
+            elif status == "upload_failed" and report_status != "qc_failed":
+                alerts.record("upload_failed", name, (report_status or tail)[:160], f"rendered/{name}_auto_upload.json", source="worker")
+        except Exception:
+            pass
         (q / "rendered" / f"{name}_auto_upload.json").write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
         log(("[고정댓글 실패] " if status == "published_pin_failed" else "") + f"[auto_upload] {name}: {status} (rc={rc})", fh)
     except Exception as e:
         out = {"status": "upload_failed", "rc": None, "log_tail": str(e)[:300]}
+        try:
+            from studio import alerts
+            alerts.record("upload_failed", order.get("output_name", "?"), str(e)[:160], "", source="worker")
+        except Exception:
+            pass
         try:
             log(f"[auto_upload] 오류(무시): {e}", fh)
         except Exception:

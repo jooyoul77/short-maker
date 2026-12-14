@@ -66,3 +66,19 @@ def test_llm_unavailable_fails_without_publish(tmp_path, monkeypatch):
     monkeypatch.setattr("blog_auto.ledger.LEDGER", tmp_path / "ledger.jsonl")
     e = run.run_slot("naver_1030", datetime(2026, 12, 14, 10, 31), publish=True, deps=deps(tmp_path, "not json", poster=lambda m: 1 / 0))
     assert e["state"] == "failed" and e["error_code"] == "llm_unavailable"
+
+
+def test_review_failed_commit_has_alert_tag_295(tmp_path, monkeypatch):
+    for n in ("REPORTS", "DRAFTS", "FACTS"):
+        monkeypatch.setattr(config, n, tmp_path / n)
+    monkeypatch.setattr("blog_auto.alert.SENT", tmp_path / "sent.json")
+    monkeypatch.setattr("blog_auto.alert.OPEN", tmp_path / "open.json")
+    monkeypatch.setattr("blog_auto.alert.config.DRIVE_REPORTS", tmp_path / "nodrive" / "a" / "b")
+    monkeypatch.setattr("blog_auto.ledger.LEDGER", tmp_path / "ledger.jsonl")
+    short = dict(DRAFT, body_markdown="로봇청소기는 편해요. 가격은 10,000원이에요.")
+    msgs = []
+    e = run.run_slot("naver_1030", datetime(2026, 12, 14, 10, 31), publish=True,
+                     deps=deps(tmp_path, json.dumps(short), sleep=lambda m: None, poster=lambda m: 1 / 0, commit=lambda m: msgs.append(m) or True))
+    assert e["state"] == "review_failed", e
+    assert msgs and msgs[0].startswith("[ALERT:review_failed] [blog_auto]")
+    assert json.loads((tmp_path / "queue/alerts/latest.json").read_text(encoding="utf-8"))["kind"] == "review_failed"

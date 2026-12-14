@@ -82,3 +82,20 @@ def test_video_identity(tmp_path):
     got = yu.video_identity(f)
     assert got["name"] == "a.mp4" and got["bytes"] == 3 and got["mtime"] and got["path"]
     assert yu.video_identity(tmp_path / "missing.mp4") == {"name": "missing.mp4"}
+
+
+def test_note_alert_ignores_dry_run_295(tmp_path, monkeypatch):
+    from studio.queue import model
+    monkeypatch.setattr(model, "ROOT", tmp_path)
+    yu.note_alert({"status": "qc_failed"}, "ep", _args())          # _args 는 --dry-run
+    assert not (tmp_path / "queue" / "alerts" / "latest.json").exists()
+
+
+def test_note_alert_records_qc_failed_295(tmp_path, monkeypatch):
+    import argparse
+    from studio.queue import model
+    monkeypatch.setattr(model, "ROOT", tmp_path)
+    monkeypatch.setattr(yu, "REPORT_DIR", tmp_path / "rendered")
+    yu.note_alert({"status": "qc_failed", "error": "STT 컷 5개"}, "ep", argparse.Namespace(dry_run=False))
+    d = json.loads((tmp_path / "queue/alerts/latest.json").read_text(encoding="utf-8"))
+    assert d["kind"] == "qc_failed" and d["subject"] == "ep" and d["source"] == "uploader"

@@ -247,6 +247,26 @@ def report_path(episode: str) -> Path:
     return REPORT_DIR / f"{episode}_upload_report.json"
 
 
+def note_alert(rep: dict, episode: str, args=None) -> None:
+    """#295: 업로더 직행 경로(롱폼·트레일러)의 qc_failed·고정댓글 실패를 queue/alerts 에 남긴다. 예외 없음, dry-run 무시."""
+    try:
+        if getattr(args, "dry_run", False) or rep.get("dry_run"):
+            return
+        st = str(rep.get("status") or "")
+        kind = "qc_failed" if st == "qc_failed" else "pin_fail" if st in ("published_pin_failed", "published_pin_unverified") else ""
+        if not kind:
+            return
+        from studio import alerts
+        reason = rep.get("error") or (rep.get("qc") or {}).get("reason") or st
+        try:
+            rp = str(report_path(episode).relative_to(ROOT))
+        except ValueError:
+            rp = str(report_path(episode))
+        alerts.record(kind, episode, str(reason)[:160], rp, source="uploader")
+    except Exception:
+        pass
+
+
 def find_drive_rendered() -> Path | None:
     """구글 드라이브 데스크톱의 shorts-queue/rendered 폴더 (worker.py 와 같은 규칙)."""
     try:
@@ -1504,6 +1524,7 @@ def run(args) -> int:
         rep.update(kw)
         if args.dry_run:
             rep["dry_run"] = True
+        note_alert(rep, episode, args)
         write_report(episode, rep, to_drive=not args.no_drive)
         print(json.dumps(rep, ensure_ascii=False))
         return code

@@ -232,3 +232,26 @@ def test_worker_runner_runs_existing_paths_and_records_result(env, tmp_path, mon
     run.step(once=True)
     it = [i for i in env.state()["items"].values() if i["name"] == "claude_task_2_login.txt"][0]
     assert it["state"] == "failed" and it["attempts"] == 1 and not run.keys
+
+
+def test_dead_letter_commit_has_alert_tag_once_295(tmp_path):
+    msgs = []
+
+    def git(args):
+        if args[0] == "rev-parse":
+            return 0, "main\n"
+        if args[0] == "commit":
+            msgs.append(args[args.index("-m") + 1])
+        return (1 if args[:3] == ["diff", "--cached", "--quiet"] else 0), ""
+
+    env = Env(tmp_path, git=git)
+    key = env.one()
+    for _ in range(3):
+        env.store.claim(key, "w1", 11)
+        env.store.fail(key, "boom")
+        env.clock.add(seconds=300)
+        env.store.poll()
+    dead = [m for m in msgs if "dead_letter" in m and "[queue] dead_letter" in m]
+    assert len(dead) == 1 and dead[0].startswith("[ALERT:dead_letter] [queue] dead_letter")
+    assert sum(m.count("[ALERT:") for m in msgs) == 1
+    assert json.loads((env.root / "queue/alerts/latest.json").read_text(encoding="utf-8"))["kind"] == "dead_letter"

@@ -13,6 +13,7 @@ import traceback
 from datetime import datetime
 from pathlib import Path
 
+from studio import alerts
 from . import (alert, checks, circuit, config, draft as draft_mod, facts as facts_mod, feedback, guard, images, inventory,
                index_check, keywords, ledger, local_review, publish_blogger, publish_naver, slots)
 
@@ -43,7 +44,8 @@ def default_gen(prompt, config=None):
 
 def commit_state(msg: str, runner=subprocess.run) -> bool:
     paths = ["blog_auto/state/status.json", "blog_auto/state/published.md", "blog_auto/state/ledger.jsonl", "blog_auto/state/magazine.json",
-             "blog_auto/state/index_health.json"]
+             "blog_auto/state/index_health.json",
+             "queue/alerts/latest.json", "queue/alerts/history.jsonl"]
     try:
         paths = [p for p in paths if (config.ROOT / p).exists()]
         runner(["git", "add", "--"] + paths, cwd=str(config.ROOT), check=True, capture_output=True)
@@ -91,7 +93,7 @@ def write_report(rep: dict, day: str, slot: str) -> Path:
     return p
 
 
-def finish(slot, day, now, entry, rows_dry, *, dry, status_path=None, commit=commit_state, record=True) -> None:
+def finish(slot, day, now, entry, rows_dry, *, dry, status_path=None, commit=commit_state, record=True, alert_root=None) -> None:
     """status.json·ledger·published.md 갱신. 드라이런은 status 만 건드리지 않는다(실제 상태 보호)."""
     if dry:
         return
@@ -107,9 +109,13 @@ def finish(slot, day, now, entry, rows_dry, *, dry, status_path=None, commit=com
         if entry["state"] == "published":
             ledger.update_published_md(rec)
             alert.clear_hard_blocks()
+    aroot = alert_root or (Path(status_path).parent if status_path else None)
+    if entry["state"] in ("failed", "review_failed"):
+        alerts.record(entry.get("error_code") or entry["state"], slot, str(entry.get("error"))[:160], entry.get("report", ""),
+                      source="blog_auto", day=day, root=aroot)
     if entry["state"] in ("published", "failed", "review_failed"):
         at = config.load_schedule().get("slots", {}).get(slot, {}).get("at", "")
-        commit(f"[blog_auto] {day} {at} {entry['state']} {entry.get('chars', 0):,}자 {entry.get('url', '')}".strip())
+        commit(alerts.take_tag(aroot) + f"[blog_auto] {day} {at} {entry['state']} {entry.get('chars', 0):,}자 {entry.get('url', '')}".strip())
 
 
 def run_slot(slot: str, now: datetime, *, publish=False, force=False, again=False, preflight=False, date_str=None,

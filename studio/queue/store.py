@@ -16,6 +16,7 @@ import threading
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from studio import alerts
 from . import heartbeat as hbm
 from .model import (ARCHIVED, DEAD, DONE, FAILED, LOCAL_DIR, MAX_ATTEMPTS, MAX_LEASE_RECOVERIES, PENDING, PROCESSING,
                     RETRY_DELAYS, ROOT, SCHEMA, fmt, idempotency_key, kind_of, lease, lease_expired, normalize, parse,
@@ -237,7 +238,7 @@ class GitQueueStore:
         it = st["items"][key]
         it["updated_at"] = fmt(self.clock())
         self.save(st)
-        self.sync(f"[queue] {it['state']} {key} {it['name']}")
+        self.sync(alerts.take_tag(self.root) + f"[queue] {it['state']} {key} {it['name']}")
 
     def claim(self, key: str, owner: str, pid: int) -> dict | None:
         with self.lock:
@@ -291,6 +292,7 @@ class GitQueueStore:
                     "log_tail": mask("\n".join(log_tail.splitlines()[-120:])), "at": fmt(self.clock())})
         it.update(state=DEAD, name=dst.name, lease=None, next_retry_at=None, last_error=mask(error)[:500])
         st["counters"]["consecutive_failures"] = st["counters"].get("consecutive_failures", 0) + 1
+        alerts.record("dead_letter", dst.name, mask(error)[:160], f"queue/dead_letter/{dst.name}.error.json", source="worker", root=self.root, now=self.clock().astimezone())
 
     def fail(self, key: str, error: str, log_tail: str = "") -> str | None:
         """-> 'failed'(재시도 대기) | 'dead_letter' | None."""

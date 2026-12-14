@@ -74,3 +74,28 @@ def test_needs_login_still_success(env):
     st = json.loads((q / "rendered" / "x_auto_upload.json").read_text(encoding="utf-8"))
     assert st["status"] == "needs_login" and st["rc"] == 2
     assert (q / "rendered" / "x_final.mp4").exists()
+
+
+def _alert_root(tmp_path, monkeypatch):
+    from studio.queue import model
+    monkeypatch.setattr(model, "ROOT", tmp_path / "alertroot")
+    return tmp_path / "alertroot" / "queue" / "alerts" / "latest.json"
+
+
+def test_pin_fail_recorded_295(env, tmp_path, monkeypatch):
+    q, calls, state = env
+    latest = _alert_root(tmp_path, monkeypatch)
+    (worker.ROOT / "rendered").mkdir(exist_ok=True)
+    rf = q / "rendered" / "x_upload_report.json"
+    rf.write_text(json.dumps({"status": "published_pin_failed", "pin_fail": {"reason": "입력창 없음"}}), encoding="utf-8")
+    monkeypatch.setattr(worker, "_queue_pin_retry", lambda *a, **k: None)
+    go(q, littly_no="7", auto_upload=True)
+    assert json.loads(latest.read_text(encoding="utf-8"))["kind"] == "pin_fail"
+
+
+def test_upload_failed_recorded_295(env, tmp_path, monkeypatch):
+    q, calls, state = env
+    latest = _alert_root(tmp_path, monkeypatch)
+    state["rc"] = 1
+    go(q, littly_no="7", auto_upload=True)
+    assert json.loads(latest.read_text(encoding="utf-8"))["kind"] == "upload_failed"
