@@ -176,7 +176,7 @@ def _spoken(s: str, natural: bool = False) -> str:
         from stats_longform.episodes_auto_jp_rates import TTS_REPLACE, spoken_fix
         for a_, b_ in TTS_REPLACE:
             s = s.replace(a_, b_)
-        return spoken_fix(tts_text(s, natural=natural))
+        return spoken_fix(tts_text(s, natural=True))    # #299: 소수·단위 띄어 읽기
     if EPISODE == "06":
         from stats_longform.episodes_auto_fomc import TTS_REPLACE
         from stats_longform.episodes_auto_ev import spoken_fix
@@ -360,14 +360,14 @@ def write_srt(chapters: list[dict], timing: dict, out: Path) -> Path:
 
 
 # ---------------------------------------------------------------- 화면 배치 검사·컷 목록 (작업 지시서 #111)
-def ui_boxes(chapters: list[dict], vtuber: bool) -> list[dict]:
-    """앵커 PIP · 하단 뉴스 바 · 자막(16자 한 줄) · 차트 핵심 수치의 화면 좌표."""
-    if not vtuber:
-        return []
-    from vtuber_overlay import PIP_LONGFORM as P
+def ui_boxes(chapters: list[dict], pip: bool = True) -> list[dict]:
+    """앵커 PIP · 하단 뉴스 바 · 자막(16자 한 줄) · 차트 핵심 수치의 화면 좌표. pip=False 면 PIP 상자만 뺀다."""
     from stats_longform.chart_animator import number_boxes, split_number_boxes
-    boxes = [{"kind": "pip", "name": "앵커 PIP", "shape": "circle",
-              "box": [W - P["margin_r"] - P["d"], H - P["margin_b"] - P["d"], W - P["margin_r"], H - P["margin_b"]]}]
+    boxes = []
+    if pip:
+        from vtuber_overlay import PIP_LONGFORM as P
+        boxes.append({"kind": "pip", "name": "앵커 PIP", "shape": "circle",
+                      "box": [W - P["margin_r"] - P["d"], H - P["margin_b"] - P["d"], W - P["margin_r"], H - P["margin_b"]]})
     sub_w = min(16 * SUB_FS, W - 120)
     boxes.append({"kind": "subtitle", "name": "자막", "box": [(W - sub_w) // 2, H - SUB_MV - round(SUB_FS * 1.2),
                                                            (W + sub_w) // 2, H - SUB_MV]})
@@ -681,9 +681,11 @@ def main(argv=None) -> int:
     ap.add_argument("--approve-preview", action="store_true", help="30초 미리보기 검수 통과 표시 → 전체 렌더 허용")
     ap.add_argument("--skip-preview", action="store_true", help="미리보기 절차 건너뜀(비권장)")
     ap.add_argument("--no-preflight", action="store_true", help="렌더 전 TTS 길이 사전검증(#296) 건너뜀 (SHORTS_PREFLIGHT=0 도 같음)")
-    ap.add_argument("--vtuber", action="store_true", help="(기본 ON, 호환용) 둥근 앵커 PIP 버튜버")
-    ap.add_argument("--no-vtuber", action="store_true", help="버튜버 PIP 끄기")
+    ap.add_argument("--vtuber", action="store_true", help="(deprecated) --pip-vtuber 별칭")
+    ap.add_argument("--pip-vtuber", action="store_true", help="(기본 OFF) 둥근 버튜버 PIP")
+    ap.add_argument("--no-vtuber", action="store_true", help="호환용(이미 기본)")
     a = ap.parse_args(argv)
+    use_pip = (a.pip_vtuber or a.vtuber) and not a.no_vtuber
     EPISODE = a.episode
     if EPISODE == "02":
         WORK = ROOT / "work" / "stats_02"
@@ -745,7 +747,7 @@ def main(argv=None) -> int:
         log("근거에 없는 숫자 → 렌더 중단 (research_facts.json 에 출처·기준일과 함께 추가하거나 대본을 고치세요)")
         return 4
     from ai_gateway.quality_gate import check_ui_overlap
-    boxes = ui_boxes(chs, not a.no_vtuber)
+    boxes = ui_boxes(chs, use_pip)
     overlaps = check_ui_overlap(boxes)
     if overlaps:
         for o in overlaps:
@@ -789,9 +791,11 @@ def main(argv=None) -> int:
     final = WORK / f"{a.name}.mp4"
     ff(["-i", str(vid), "-i", str(aud), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "copy", "-movflags", "+faststart",
         "-shortest", str(final)])
-    if not a.no_vtuber:      # 작업 지시서 #91: 둥근 앵커 PIP 기본 ON
+    if use_pip:              # #299: 앵커 PIP 기본 OFF (--pip-vtuber 로만)
         from vtuber_overlay import overlay_in_place
         log("버튜버 PIP: " + str(overlay_in_place(final, Path(v["narration"]), "longform", pip=True)))
+    else:
+        log("PIP: 꺼짐(차트·데이터·자막 중심)")
     from studio.pipeline import script_sidecar as _sc        # #123: 이 mp4 가 실제로 읽은 대본을 옆에 남긴다
     _sc.write(final, " ".join(_speak(x) for c in chs for x in split_sentences(c["narration"])),
               kind="longform", name=a.name, narration="\n".join(c["narration"] for c in chs))
@@ -835,7 +839,7 @@ def main(argv=None) -> int:
            "unverified_numbers": {c["id"]: c["unverified_numbers"] for c in chs if c["unverified_numbers"]}}
     rep["quality_gate"] = GATE_LOG
     rep["fact_check"] = {"facts_file": fact["facts_file"], "numbers_checked": fact["checked"], "ok": fact["ok"]}
-    rep["vtuber_pip"] = not a.no_vtuber
+    rep["vtuber_pip"] = bool(use_pip)
     rep["tts_speed"] = v["tts_speed"]
     rep["tts_engine"], rep["tts_voice"], rep["master"] = v["tts_engine"], v["tts_voice"], "anchor266"
     rep["used_numbers"] = None
