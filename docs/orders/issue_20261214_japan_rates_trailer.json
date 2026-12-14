@@ -4,6 +4,7 @@
   "job": "issue_short",
   "payload": {
     "pauses": {"sentence": 0.45, "topic": 0.55},
+    "emphasis": [null, null, "엔화는", null, null, null, null],
     "title": "일본 금리 31년 만에 최고, 왜 엔화는 19년 만에 816원 최저일까 (2026.12.14)",
     "hook": [
       "금리 31년 만에 최고",
