@@ -1,0 +1,258 @@
+# 작업 #295 — 실패 감지 신호([ALERT]) + #293 5컷 수정·공개 + blog_auto 보완
+
+작성: 금떵이 2026-12-14 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 기준 커밋 `f9de450`
+성격: ① 워커·blog_auto가 멈춘 순간을 피클이 값싸게 알아채는 신호(코드+테스트) ② #293 일본 롱폼 **5컷만** 고쳐 본편·트레일러 공개 ③ blog_auto `review_failed`(370자·제목 불일치)와 `keyword_api_off` 보완.
+주열님 요청: "워커나 blog_auto가 `qc_failed`·`review_failed`·`upload_failed`·`dead_letter`로 멈췄을 때 그 시점만 바로 알 수 있어야 한다. 평소엔 토큰을 쓰지 않게. 그리고 #293은 다섯 컷만 고쳐서 올리고, 10시 30분 블로그 실패 원인도 잡아라."
+
+## 0. 목표와 "끝났다"는 증거
+
+| # | 항목 | "끝났다"는 증거 |
+|---|---|---|
+| A | `studio/alerts.py` 신규 | `queue/alerts/latest.json` 1개(2KB 이내) + `queue/alerts/README.md`. `pytest tests/test_alert_295.py -q` 통과 |
+| B | 워커 4종 배선 | `qc_failed`·`upload_failed`·`pin_fail`·`dead_letter` 각각 단위 테스트 통과, dead_letter 커밋 메시지에 `[ALERT:dead_letter]` **1회만** |
+| C | blog_auto 배선 | `review_failed` 종료 시 커밋 메시지 `[ALERT:review_failed] [blog_auto] ...` + `latest.json` 기록(테스트로 확인) |
+| D | #293 5컷 | 재렌더 게이트 `qc.ok=true`, `qc.stt.error_cuts=[]`, `ratio≥0.90`, `number_miss_rate≤0.03`, `frames.problems=[]` |
+| E | 롱폼 공개 | `rendered/stats_longform_06_jp_rates_upload_report.json`: `status=published`, `aspect=landscape`, `url` 있음, `pinned_comment` 기록 |
+| F | 쇼츠 공개·상호 | `rendered/shorts/issue_20261214_japan_rates_trailer_final.mp4` 렌더·`published`, 쇼츠 고정댓글에 본편 URL, 롱폼 고정댓글에 쇼츠 URL, 양쪽 `--pin-check` 통과 |
+| G | blog_auto 보완 | 길이·제목 1회 보완 테스트, keyword 경고 3분류 테스트, `--dry-run` 1회 결과 기록 |
+| H | 기록 | `docs/reports/295_alert_293fix_blogfix_report.md` |
+
+**이번 작업에서 하지 않는 것**: 오늘 10:30·15:00·19:30 슬롯 **강제 재발행**(§3-4), 다른 채널·계정 전환, 네이버 클립, 블로그 글 신규 작성, 스케줄러 등록/삭제, 워커 재시작 명령 실행(§1-5의 `restart.flag`만), 유료 결제, `queue/` 파일 손작성.
+
+## 0-1. 읽기·수정 범위 (토큰 한정)
+
+**읽는다(같은 파일 두 번 금지)**
+- `studio/alerts.py`(신규), `studio/queue/model.py`(ROOT·read_json·write_json), `studio/queue/store.py`의 `sync`·`_commit`·`complete`·`fail`·`_dead_letter`만, `studio/queue/runner.py`의 `failed()`만
+- `studio/worker.py`의 `quality_gate_ok`·`auto_upload_after_render`·`_queue_pin_retry`·`process`(약 640~860행)만
+- `blog_auto/run.py`의 `commit_state`·`finish`·`end`, `blog_auto/draft.py` 전체, `blog_auto/keywords.py` 전체, `blog_auto/config.py` 전체
+- `docs/reports/293_japan_econ_report.md`, `queue/done/claude_task_293_japan_econ_longform_trailer.txt`(§5~§7만)
+- `stats_longform/episodes_auto_jp_rates.py`의 `NARRATION`·`CHAPTERS`·`build()`만, `docs/orders/issue_20261214_japan_rates_trailer.json`
+- `tests/test_queue_store.py`·`tests/test_worker_auto_upload.py`·`tests/test_blog_auto_run.py`의 **패턴**만
+
+**열지 않는다**: `docs/CLAUDE_HISTORY.md`, `.env`·`studio/.env`(값 금지·존재만), `kits/`, `models_*`, `chrome_youtube_profile/`, `studio/pipeline/**`(ffmpeg·focus_short), `econ_cartoon/**`, `cozy_lofi/**`, `queue/state.json`(읽기만 가능, 쓰기 금지).
+**호출 예산**: 수정형 130회. 넘을 것 같으면 남은 항목·이유를 적고 멈춘다.
+
+## 0-2. 금지 (어기면 이 작업은 실패다)
+
+1. **게이트 우회 금지**: `--force`·`--skip-preview`·`_TOKEN_SRC`에 숫자 추가·테스트 약화로 통과시키지 않는다. 실패 컷은 **문장을 고친다**.
+2. **숫자·사실 창작 금지**: #293은 `research_facts.json`과 §1 표 밖의 숫자를 대본·자막·차트·제목·설명에 넣지 않는다.
+3. **`queue/` 손작성 금지**: `queue/alerts/*.json`은 **코드가 실행할 때** 쓰는 파일이다. 이 작업에서 손으로 만들거나 stage 하지 않는다(테스트는 `tmp_path`). `queue/state.json`·`queue/orders`·`queue/done`은 읽기만 한다.
+4. **비밀값 금지**: `.env` 값을 출력·커밋하지 않는다. 확인은 `True/False`만.
+5. **발행 금지(§3)**: 블로그는 `--dry-run`만. 오늘 슬롯 재발행·`--force` 실발행 금지.
+6. **워커·스케줄러 조작 금지**: `24_restart_worker.bat`·`27_stop_worker.bat`·`schtasks /Create|/Delete|/Run|/End` 금지. 지금 이 지시서를 실행하는 것이 그 워커다. 재시작은 §1-5의 `restart.flag` 한 줄로만.
+7. **force push 금지**, 브랜치 `main` 그대로.
+
+## 0-3. 기록 규칙
+- 실측값만. 실패는 `원인 1줄 + 다음에 필요한 것 1줄`.
+- 업로드 결과는 `*_upload_report.json`의 `url`·`status`·`pinned_comment`·`qc` 값을 그대로 옮긴다.
+- 시각은 절대 날짜(`12월 17~18일`). "오늘·어제" 금지.
+
+---
+
+## 1. 실패·중단 즉시 감지 신호
+
+### 1-1. 신호 파일 (정본)
+`queue/alerts/latest.json` — **마지막 실패 1건만** 담는다. 피클은 이 파일 하나만 읽어 "언제·무엇이·왜 멈췄는지"를 안다.
+
+```json
+{"schema":"queue_alert_v1",
+ "id":"20261214T103424-review_failed-naver_1030-9f1c2a",
+ "at":"2026-12-14T10:34:24+09:00",
+ "kind":"review_failed",
+ "source":"blog_auto",
+ "subject":"naver_1030",
+ "day":"2026-12-14",
+ "reason":"글자수 370자 (허용 400~600)",
+ "report_path":"rendered/blog_auto/20261214_naver_1030_report.json"}
+```
+
+- `kind` 화이트리스트: 워커 `dead_letter|qc_failed|upload_failed|pin_fail`, blog_auto `review_failed|fact_check_failed|publish_failed|llm_unavailable|needs_login|blogger_needs_setup`. 그 밖은 `other`.
+- `subject`: 워커는 작업 이름(`output_name` 또는 `queue` 항목 이름), blog_auto는 슬롯 이름.
+- 같이 `queue/alerts/history.jsonl`에 1줄씩 남긴다(최근 200줄만 유지, 넘으면 앞에서 자른다).
+- `queue/alerts/README.md`(신규, 20줄 이내): 필드 뜻, "latest.json 하나만 읽으면 마지막 실패를 안다", "이 파일은 코드만 쓴다".
+- **규칙 예외 1곳**: `CLAUDE.md`의 "`queue/` 불가침"에서 이 작업이 여는 곳은 `queue/alerts/` 하나뿐이다. 코드가 실행할 때 쓰고, 워커·blog_auto가 이미 하는 커밋에 함께 실린다. 피클은 이 커밋을 GitHub에서 읽으므로 **커밋이 곧 신호**다.
+
+### 1-2. `studio/alerts.py` (신규, 100줄 이내)
+```python
+record(kind, subject, reason, report_path="", *, source, day="", root=None, now=None) -> dict | None
+take_tag(root=None) -> str        # "[ALERT:<kind>] " 또는 ""
+```
+- `root` 기본은 `studio.queue.model.ROOT`. `root/"queue"/"alerts"`에 쓴다.
+- `id = f"{now:%Y%m%dT%H%M%S}-{kind}-{slug(subject)}-{sha1(f'{kind}|{subject}|{reason}')[:6]}"`.
+- **중복 1회 규칙**: 같은 `id` 또는 같은 날짜의 `(kind, subject, 정규화 reason)`이 `latest.json`·`history.jsonl`에 이미 있으면 **아무것도 쓰지 않고 `None`**을 돌려준다. 같은 건은 파일도 커밋 태그도 다시 만들지 않는다.
+- 쓰기는 `<파일>.tmp` → `os.replace` 원자적. 어떤 예외도 밖으로 던지지 않는다(워커·blog_auto를 절대 죽이지 않는다). 실패는 로그 1줄만.
+- `take_tag()`: `latest.json`의 `tagged`가 `true`면 `""`, `false`면 `tagged=true`로 저장한 뒤 `"[ALERT:%s] " % kind` 반환. 읽기·쓰기 실패 시 `""`.
+
+### 1-3. 워커 배선 (4종)
+
+| 지점 | 함수 | kind | subject | reason | report_path |
+|---|---|---|---|---|---|
+| 1차 게이트 차단 | `worker.quality_gate_ok()` 실패 직후 | `qc_failed` | `oid` | `reasons[0][:160]` | `rendered/gate_rejected_<oid>.json` |
+| 자동 업로드 실패 | `worker.auto_upload_after_render()` status=`upload_failed` | `upload_failed` | `name` | `report_status` 또는 `log_tail[:160]` | `rendered/<name>_auto_upload.json` |
+| 고정댓글 실패 | 같은 함수, status=`published_pin_failed` | `pin_fail` | `name` | `pin_fail.reason[:160]` | `<name>_upload_report.json` |
+| 3회 실패 격리 | `store.fail()`→`_dead_letter()` 전이 | `dead_letter` | `it["name"]` | `mask(error)[:160]` | `queue/dead_letter/<name>.error.json` |
+
+- `source`는 `"worker"`.
+- **중복 방지 한 줄**: `auto_upload_after_render`에서 `report_status == "qc_failed"`이면 업로더가 이미 `qc_failed`를 남겼으므로 워커는 `upload_failed`를 **기록하지 않는다**(리포트가 없거나 시간초과·예외로 끝났을 때만 기록).
+- **커밋 태그**: `store._commit()`와 `store.complete()`의 메시지를 `alerts.take_tag() + f"[queue] {state} {key} {name}"`로 바꾼다. `sync()`는 `git add -A -- queue`이므로 `queue/alerts/latest.json`이 자동으로 같은 커밋에 들어간다 — 경로 추가·별도 커밋 금지.
+  - 기대: `[ALERT:dead_letter] [queue] dead_letter qk_… claude_task_…`, 업로드 실패 뒤 완료 커밋은 `[ALERT:upload_failed] [queue] done qk_… …`.
+  - 태그는 **그 실패를 처음 기록한 커밋 1개**에만 붙는다(다음 정상 커밋에는 안 붙는다).
+
+### 1-3-1. 업로더 직행 경로도 한 줄 (`youtube_uploader.py`)
+- 롱폼·트레일러처럼 워커 `auto_upload`를 안 타는 업로드는 `youtube_uploader.main()` 안 `finish(code, **kw)`에서 끝난다(약 1503행). `rep.update(kw)` 직후에 작은 함수 `note_alert(rep, episode)`를 호출한다.
+- `note_alert`: `args.dry_run`이면 아무것도 안 함. `rep["status"]`가 `qc_failed`면 `qc_failed`, `published_pin_failed`/`published_pin_unverified`면 `pin_fail`로 `alerts.record(..., source="uploader", subject=episode, reason=rep.get("error") 또는 qc 이유, report_path=str(report_path(episode).relative_to(ROOT)))`.
+- 다른 동작·리포트 키·종료코드는 바꾸지 않는다(추가만). 테스트는 `tests/test_upload_report_285.py` 옆에 `test_note_alert` 2개(초안: dry_run 무시 / qc_failed 기록).
+- 이유: #293 롱폼이 멈춘 곳이 바로 이 지점이라, 여기가 빠지면 같은 정지가 또 조용히 지나간다.
+
+### 1-4. blog_auto 배선
+- `run.finish()`에서 `not dry`이고 `entry["state"] in ("failed","review_failed")`이면:
+  `alerts.record(kind=entry["error_code"] or entry["state"], subject=slot, reason=str(entry.get("error"))[:160], report_path=entry.get("report",""), source="blog_auto", day=day)`.
+- `commit_state()`의 stage 경로에 `queue/alerts/latest.json`·`queue/alerts/history.jsonl`을 **존재할 때만** 추가.
+- `finish()`의 커밋 메시지 = `alerts.take_tag() + f"[blog_auto] {day} {at} {state} …"`.
+- 기존 `blog_auto/alert.py`(텔레그램·errors/open.json)는 **그대로 둔다**. 새 신호는 그것과 별개다.
+
+### 1-5. 테스트 (네트워크·GPU·실제 git 0회)
+1. `tests/test_alert_295.py` (신규 6개)
+   - 필드·`id` 모양, `latest.json`·`history.jsonl` 생성
+   - 같은 건 2번 → 두 번째 `None`, `latest.json`의 `at` 안 바뀜
+   - `take_tag()` 1번만 `[ALERT:qc_failed] `, 다음은 `""`
+   - 쓰기 불가 경로(권한 없는 root) → 예외 없이 `None`
+   - `kind` 화이트리스트 밖 → `other`
+   - 다른 날 같은 실패 → 새 건으로 기록
+2. `tests/test_queue_store.py` 확장: fake git으로 3회 실패 → `dead_letter` 전이 커밋 메시지에 태그 1회, 이후 `complete` 커밋에 태그 없음.
+3. `tests/test_worker_auto_upload.py` 확장: `_upload_report.json` status를 `published_pin_failed`/`failed`로 주입 → `pin_fail`/`upload_failed` 기록.
+4. `tests/test_worker_gate_alert_295.py` (신규): `ai_gateway.quality_gate.check_shorts_order`를 실패로 monkeypatch → `quality_gate_ok()` False + `qc_failed` 기록.
+5. `tests/test_blog_auto_run.py` 확장: `review_failed` 종료 시 `commit` 콜백이 받은 메시지가 `[ALERT:review_failed]`로 시작.
+6. `tests/test_upload_report_285.py` 옆 신규 2개: `note_alert`가 dry_run을 무시하고, `qc_failed`를 기록.
+- 실행: `studio\.venv\Scripts\python.exe -m pytest tests\test_alert_295.py tests\test_queue_store.py tests\test_worker_auto_upload.py tests\test_worker_gate_alert_295.py tests\test_blog_auto_run.py tests\test_upload_report_285.py -q`
+- **새 코드 적용**: 모든 테스트 통과 후 `output\worker\restart.flag`에 `295 alert` 한 줄을 쓴다(워커가 이 작업을 마치고 스스로 새 코드로 다시 뜬다). bat·schtasks 실행 금지.
+
+---
+
+## 2. `#293` 5컷 수정 → 본편 + 트레일러 공개
+
+### 2-1. 지금 상태 (실측, `docs/reports/293_japan_econ_report.md`)
+- 본편 `work/stats_06_jp_rates/stats_longform_06_jp_rates.mp4`: 1920x1080, **599.5초(9분 59초)**, 4,750자, 차트 4종, 썸네일 A/B/C. 롱폼 URL **없음**.
+- 마지막 게이트: STT 유사도 **0.967**, 숫자 누락률 **0.023**, 프레임 문제 0 → 그런데 **불합격 컷 5개** 때문에 `qc_failed`, 업로드 0.
+- 불합격 컷: **11**(자막에 없는 '3'=한글 수사) · **24·164**(`12월`/`11` STT 미청취) · **39**(`31`) · **72**(`빚으로`→`비대로`).
+- 트레일러는 dry-run만 통과(30.0초·7컷·숫자 23개 잠금), 본편 URL이 없어 업로드 안 함.
+
+### 2-2. 5컷 고치는 방법
+1. `rendered/stats_longform_06_jp_rates_upload_report.json`의 `qc.stt.error_cuts`에서 `cut`과 `reasons[].detail`(기대/들린 값)을 읽어 **정확한 문장**을 특정한다. 컷 번호는 `ai_gateway.quality_gate.split_cuts(전체 대본)`의 1부터 세는 순번과 같다.
+2. **숫자 미청취(11·24·164·39)**: ① 그 숫자를 문장 첫머리·쉼표 직후에서 떼어 문장 안쪽으로 옮긴다 ② 한 컷에 숫자를 두 개 두지 않는다 ③ 그래도 같은 컷이 실패하면 그 컷에서 그 숫자를 빼고 "지난달 같은 때" 같은 표현으로 바꾼다. **차트 값은 그대로 두고 `_TOKEN_SRC`에서 숫자를 빼지 않는다.**
+3. **오발음(72, `빚으로`→`비대로`)**: 문장을 "나라 빚이 커지면"처럼 받침이 살아나는 형태로 바꾼다. `stt_equiv` 추가는 이 1건에 한해서만 허용하고 사유를 커밋 메시지에 적는다.
+4. 대본 밖 숫자·사실 추가 금지. **길이는 599.5초 ±30초 유지**. #293 지시서의 `720~900초` 조건은 이 작업에서 **폐기** — 9분 이상이면 통과로 본다. 12분으로 억지 연장 금지.
+
+### 2-3. 재렌더 (캐시 함정 주의 — 이 순서를 지킨다)
+```bat
+:: 1) 대본 재생성 + 숫자·사실 잠금 + 기존 7개 테스트
+studio\.venv\Scripts\python.exe -m stats_longform.episodes_auto_jp_rates
+studio\.venv\Scripts\python.exe -m ai_gateway.fact_check work\stats_06_jp_rates\script.json stats_longform\facts\stats_longform_06_jp_rates\research_facts.json
+studio\.venv\Scripts\python.exe -m pytest tests\test_episodes_auto_jp_rates.py -q
+```
+- **바뀐 챕터의 캐시를 지운다**(안 지우면 옛 소리·옛 영상이 그대로 쓰인다):
+  `work\stats_06_jp_rates\voice\sunhi\<ch>_*_48k_x*.wav`, `work\stats_06_jp_rates\chapters\<ch>.mp4`
+- 그다음 `--only-chapters <chX,chY> --reuse --skip-images` → 이어서 `--reuse --skip-images` 전체 실행(이때 `.srt`·`_cuts.json`·`.script.txt`가 갱신된다).
+- 4프레임 눈 검수: 5초·60초·300초·590초 프레임에서 검은 화면·자막 잘림·차트 숫자 겹침·PIP 겹침 확인. 길이·해상도는 `work/stats_06_jp_rates/stats_longform_06_jp_rates_report.json`의 `duration_sec`·`probe`로 확인.
+- 본편은 `rendered\`로 복사(`_thumb.png`·`.srt`·`.script.txt` 포함).
+
+### 2-4. 게이트·업로드
+```bat
+studio\.venv\Scripts\python.exe youtube_uploader.py --video rendered\stats_longform_06_jp_rates.mp4 ^
+  --meta rendered\stats_longform_06_jp_rates_meta.txt --script rendered\stats_longform_06_jp_rates.script.txt ^
+  --channel "숫자로 읽는 세상" --qc-landscape --visibility public
+```
+- 메타 파일은 #293 지시서 §6-1 문구에서 **숫자를 바꾸지 않고** 그대로 만든다(없으면 만든다).
+- 통과 기준: `status=published`, `aspect=landscape`, `qc.stt.error_cuts=[]`, `ratio≥0.90`, `number_miss_rate≤0.03`, `frames.problems=[]`, `pinned_comment` 값 있음.
+- `published_pin_failed`/`unverified`면 영상은 살리고 `--video-url <URL> --pin-only` **1회만** 재시도.
+- **대본 수정·재렌더는 이번 1회만.** 같은 컷이 또 실패하면 4번째 시도를 돌리지 말고 그 컷 번호·`detail`과 함께 멈춘다.
+
+### 2-5. 트레일러 쇼츠 + 상호 연결
+```bat
+studio\.venv\Scripts\python.exe -m stats_longform.shorts_issue_json --order docs\orders\issue_20261214_japan_rates_trailer.json --out-root rendered --dry-run
+studio\.venv\Scripts\python.exe -m stats_longform.shorts_issue_json --order docs\orders\issue_20261214_japan_rates_trailer.json --out-root rendered
+studio\.venv\Scripts\python.exe youtube_uploader.py --video rendered\shorts\issue_20261214_japan_rates_trailer_final.mp4 ^
+  --meta rendered\shorts\issue_20261214_japan_rates_trailer_meta.txt --script rendered\shorts\issue_20261214_japan_rates_trailer_final.script.txt ^
+  --channel "숫자로 읽는 세상" --visibility public
+```
+- 업로드 전 `_meta.txt`·주문서의 `{LONGFORM_URL}`을 **실제 본편 URL**로 치환하고, 치환됐는지 grep으로 확인.
+- 쇼츠 고정댓글에 본편 URL, 롱폼 고정댓글에 `1분 요약: <쇼츠 URL>`을 넣고(`--pin-only`), 양쪽 `--pin-check` 통과. 재시도 각 1회만.
+- 42초 초과 시 비트 3·6 문장만 줄여 다시 dry-run(비트 7 유지). `--force` 금지.
+
+---
+
+## 3. blog_auto `review_failed`·`keyword_api_off` 보완
+
+### 3-1. 10:30 실패 실측 (`blog_auto/state/status.json`, 커밋 `f9de450`)
+| 항목 | 값 |
+|---|---|
+| state / error_code | `review_failed` / `review_failed` |
+| error | `글자수 370자 (허용 400~600)` |
+| chars / image_count | 370 / 0 |
+| warnings | `keyword_api_off`, `local_muse:title_topic_mismatch`, `local_muse:number_link_issue` |
+| review_model | `qwen3:14b` (`fallback:qwen3`) |
+| circuit / durations | `safe` / 263.1초 |
+| 원고 | 제목 `생활용품 추천 사용법·주의점과 실패 없는 고르는 법`, 키워드 `생활용품 추천` |
+
+- 차단한 것은 **CHK-LEN 하나**다(`local_muse:*`는 경고 전용). 기존 `draft.make_draft()`는 위반이 있으면 1회 revise를 하지만, 그 revise가 **글자수를 안 늘린 채 370자로 돌아와** 2라운드에서 실패했다.
+
+### 3-2. 길이·제목 1회 자동 보완 (`blog_auto/draft.py`)
+- 2라운드 뒤에 **repair 1회**를 붙인다.
+- 조건: (a) `ck["block"]`이 `CHK-LEN` 하나뿐이거나, (b) block 0이고 `muse.title_topic == "mismatch"`.
+- 새 프롬프트 `blog_auto/prompts/repair.md`:
+  "같은 사실·숫자만 써서 본문을 {min}~{max}자(공백 포함, 표 제외)로 보강하고, 제목의 핵심어를 첫 문단에 넣어라. 새 숫자·새 제품·링크·CTA·대가성 문구 금지. 코드펜스·설명 없이 JSON 하나."
+- repair 결과로 `checks.run_checks` + `review` **재검수**. 통과하면 `ok`(`revisions+1`), 실패하면 지금과 같이 `review_failed`.
+- **상한**: repair는 1회만 → 생성 호출 최대 3회(최초 1 + 기존 revise 1 + repair 1). 무한 재시도 금지.
+- 숫자 검증 우회 금지: repair 뒤 `unverified_numbers`가 남으면 `fact_check_failed`.
+- 테스트 `tests/test_blog_auto_repair_295.py`(신규 4개): 370→370→480자면 `ok`·호출 3회 / 370자만 3번이면 `review_failed`·호출 3회 / repair가 새 숫자를 넣으면 block / block 0 + muse mismatch면 repair 1회 호출.
+
+### 3-3. `keyword_api_off` 원인 확정·수정 (`blog_auto/keywords.py`)
+- #290(`d251305`)이 루트 `.env`+`studio/.env` 병합(`config.ENV_FILES`)을 넣었는데도 10:30에 떴다 → **키 부재가 아닐 가능성**을 먼저 배제한다. 값은 출력하지 않는다.
+```bat
+:: 1) 3키 존재 여부만 (값 없음)
+studio\.venv\Scripts\python.exe -c "from blog_auto import config as c; print({k: bool(c.get_env(k)) for k in ('NAVER_AD_CUSTOMER_ID','NAVER_AD_ACCESS_LICENSE','NAVER_AD_SECRET_KEY')})"
+```
+2) 아래 내용으로 `tools\check295_keyword.py`를 **임시로** 만들어 실행하고, 끝나면 지운다(커밋 금지). 행 수·예외 종류만 본다.
+```python
+from blog_auto import config
+from scripts import sa_keywords
+e = config.env_file()
+print("keys", [bool(e.get(k)) for k in ("NAVER_AD_CUSTOMER_ID", "NAVER_AD_ACCESS_LICENSE", "NAVER_AD_SECRET_KEY")])
+try:
+    rows = sa_keywords.fetch("생활용품 추천", e)
+    print("rows", len(rows or []), "first", (rows or [{}])[0].get("relKeyword"))
+except Exception as x:          # 키 값은 절대 출력하지 않는다
+    print("err", type(x).__name__, str(x)[:80])
+```
+- 코드: `select()`의 `warnings`를 셋으로 나눈다.
+  - `keyword_api_off` — 3키가 **정말 없음**
+  - `keyword_api_error:<HTTP코드|예외명>` — 호출 실패(1줄 사유, 키 값 금지). 지금의 `except Exception: pass`를 없애고 종류만 남긴다.
+  - `keyword_pool_empty:<응답행수>` — 응답은 왔는데 `rank()` 필터 후 0개
+- 폴백 키워드 선택은 지금처럼 계속(발행이 멈추지 않게). 응답이 작을 때(행수<20)는 `rank()`의 월 검색량 하한 `150`을 `50`으로 낮춰 후보를 살린다(0개면 경고).
+- **원인과 조치를 보고에 1줄**로 적는다. 키가 정말 없으면 키를 만들지 말고 "사람: `.env` 확인"으로 보고.
+
+### 3-4. 오늘 슬롯은 건드리지 않는다
+- 오늘 10:30 재발행 금지. 15:00·19:30은 서킷 `safe` 모드가 `hold`(허용 슬롯 `naver_1030`만)라 어차피 발행 없음 → 다음 실제 가동은 **12/15 08:00 blogger(면제)·10:30 naver**.
+- 실검증은 드라이런 1회만:
+```bat
+studio\.venv\Scripts\python.exe -m blog_auto.run --slot naver_1030 --dry-run --force
+```
+- 기대: `state=dry_run`(발행 0). `review_failed`면 repair까지 실패한 것이므로 원고 경로(`draft_failed.json`)와 위반 문구를 보고한다. 상태 파일·ledger는 드라이런에서 안 바뀐다.
+
+---
+
+## 4. 보고·기록
+`docs/reports/295_alert_293fix_blogfix_report.md` (신규):
+①커밋 SHA ②새 파일·수정 파일 목록 ③테스트 파일별 통과 수 ④`latest.json` 예시 1건(어떤 테스트가 만든 것인지) ⑤`restart.flag`를 썼는지 ⑥#293 게이트 수치 전/후 표·본편 길이·URL·고정댓글 ⑦트레일러 URL·상호 `pin-check` 결과 ⑧blog_auto 10:30 원고가 370자로 끝난 이유와 repair 후 결과(드라이런 state·chars) ⑨keyword 원인·조치·새 경고 문구 ⑩하지 못한 것.
+답변은 쉬운 한국어 3줄 + 표.
+
+## 5. 커밋·푸시
+`main`에 2~4커밋, force 금지, stage는 이 작업에서 만진 파일만(`git add -A` 금지):
+- `feat(alerts): #295 실패 감지 latest.json + [ALERT:<kind>] 커밋 태그`
+- `fix(blog): #295 370자·제목 불일치 1회 보완 + keyword 경고 3분류`
+- `feat(stats): #295 6호기 5컷 수정·롱폼·트레일러 공개`
+- `docs(reports): #295 결과 보고`
+`rendered/`·`work/`·`output/` 산출물과 `queue/`는 stage 하지 않는다. 테스트가 실패하면 커밋하지 말고 실패한 테스트 이름·메시지 200자를 보고한다.
+
+## 6. 다음 단계 (이번엔 하지 않는다)
+12/18 일본은행 결정 속보 쇼츠 → 1월 미 연준 → 15:00/19:30 슬롯 재개는 서킷이 `normal`로 돌아온 뒤 별도 확인.
