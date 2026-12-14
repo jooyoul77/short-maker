@@ -26,6 +26,7 @@
 - 업로드 전 `run_upload_gate` PASS 일 때만 업로드(아니면 `qc_failed`; 주문서 경로가 있으면 `number_ko.respace_tts_text` → `tts_text_override` 로 1회 자동 재렌더). 단독 `python -m ai_gateway.quality_gate --video x.mp4 --order 주문서.json`. `frame_audit`(해상도·검은 화면·여백·자막 잘림) + `audio_stt_audit`(유사도 ≥0.80·숫자 누락률 ≤20%, 문장별 숫자·단위, 음절 뭉개짐, 자막 타이밍 ±1초). 문제 컷 1개라도 있으면 불합격, 부분 재합성 최대 2회(미지원 렌더러는 중단), 실패 시 `{영상}_error_cuts.json`.
 - 발음 사전 `studio/pipeline/pronunciation_dict.json`: 귀로 확인한 것만 옮긴다(후보 `output/qc/pronunciation_candidates.json`).
 - 롱폼: `failed_cuts`·`scan_longform_frames`·`check_ui_overlap`, `STANDARDS.md` §12.
+- 대본 말맛·음성 감수(#298): `studio/script_naturalness.py`(생성 단계 차단·렌더 단계 경고), `studio/audio_judge_gemini.py`(제미나이 무료 1콜, 실패는 skip), 규칙 `STANDARDS.md` §16. 끄기 `--no-natural`·`SHORTS_NATURAL=0`·`SHORTS_AUDIO_JUDGE=0`.
 
 ## 모델·라우팅 (`ai_gateway/`)
 - 새 모델은 파이프라인이 아니라 `ai_gateway/registry.py` 에 1줄(라이선스·`commercial_ok`) → `python -m ai_gateway.bench --list`, 비교 `--publish`. 교체는 `routing_config.json` 만, 배정표 `python -m ai_gateway.router`(`ai_gateway/router.py`)·`POST /v1/route`.
