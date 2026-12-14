@@ -23,8 +23,8 @@ def words(kw: str) -> int:
     return len(str(kw).split())
 
 
-def rank(rows: list[dict], n: int = 8, exclude: set[str] | None = None, day=None) -> list[dict]:
-    """3~4어절 초세부 우선 + 월 검색수 150~8000 + 경쟁 낮음 + 시즌 토큰 가산. 동점은 월 검색수 오름차순."""
+def rank(rows: list[dict], n: int = 8, exclude: set[str] | None = None, day=None, min_vol: int = 150) -> list[dict]:
+    """3~4어절 초세부 우선 + 월 검색수 150~8000(응답 20행 미만이면 50~) + 경쟁 낮음 + 시즌 토큰 가산. 동점은 월 검색수 오름차순."""
     exclude = exclude or set()
     fresh_terms = slots.fresh_terms(day or config.now_kst())
     recent = [set(x.split()) for x in exclude]
@@ -35,7 +35,7 @@ def rank(rows: list[dict], n: int = 8, exclude: set[str] | None = None, day=None
         if not kw or kw in exclude:
             continue
         vol = _count(r.get("monthlyPcQcCnt")) + _count(r.get("monthlyMobileQcCnt"))
-        if vol < 150:
+        if vol < min_vol:
             continue
         w = words(kw)
         sc = WORD_SCORE.get(w, 1 if w >= 5 else -8)
@@ -82,17 +82,21 @@ def select(slot: str, day: str, *, fetch=None, env=None, rows=None) -> dict:
         if fetch is None:
             from scripts import sa_keywords
             e = {**config.env_file()}
-            fetch = lambda seed: sa_keywords.fetch(seed, {k: e.get(k, "") for k in
+            fetch = lambda seed: sa_keywords.fetch(seed.replace(" ", ""), {k: e.get(k, "") for k in
                                   ("NAVER_AD_CUSTOMER_ID", "NAVER_AD_ACCESS_LICENSE", "NAVER_AD_SECRET_KEY")})
-        pool = []
+        pool, err = [], ""
         for seed in slots.SEEDS.get(slot, [])[:3]:
             try:
                 pool += fetch(seed) or []
-            except Exception:
-                pass
-        cands = rank(pool, 8, used, day)
+            except Exception as x:   # #295: 사유 종류만 남긴다(키 값 금지)
+                code = getattr(getattr(x, "response", None), "status_code", None) or getattr(x, "code", None)
+                err = err or (f"HTTP{code}" if isinstance(code, int) else type(x).__name__)
+        cands = rank(pool, 8, used, day, min_vol=50 if len(pool) < 20 else 150)
+        if not cands:
+            warnings.append(f"keyword_api_error:{err}" if err and not pool else f"keyword_pool_empty:{len(pool)}")
     if not cands:
-        warnings.append("keyword_api_off")
+        if not warnings:
+            warnings.append("keyword_api_off")
         cands = fallback(slot, rows)
     kw = next((c["keyword"] for c in cands if c["keyword"] not in used), cands[0]["keyword"] if cands else slots.SEEDS[slot][0])
     out = {"slot": slot, "day": day, "keyword": kw, "candidates": cands, "warnings": warnings}

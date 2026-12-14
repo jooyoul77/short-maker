@@ -79,6 +79,31 @@ def muse_warnings(rv: dict | None) -> list[str]:
 SAFE_LINE = "[안전모드] 링크·URL·구매 유도·가격 비교·대가성 문구를 넣지 않는다. 정보·사용법·주의점만 쓴다."
 
 
+def _len_range(ck: dict) -> tuple[int, int]:
+    for v in ck.get("block", []):
+        m = re.search(r"허용 (\d+)~(\d+)", str(v.get("msg", "")))
+        if v.get("rule_id") == "CHK-LEN" and m:
+            return int(m.group(1)), int(m.group(2))
+    return 400, 600
+
+
+def _repair_once(gen, system: str, draft: dict, ck: dict, facts: dict, safe: bool) -> dict | None:
+    lo, hi = _len_range(ck)
+    rp = (config.PROMPT_DIR / "repair.md").read_text(encoding="utf-8").replace("{min}", str(lo)).replace("{max}", str(hi))
+    rp += "\n\n[facts]\n" + facts_text(facts) + "\n\n[원고]\n" + json.dumps(draft, ensure_ascii=False)
+    return _gen(gen, system + "\n\n" + rp + (("\n" + SAFE_LINE) if safe else ""))
+
+
+def _repairable(ck: dict, lblock: list, rv: dict | None) -> bool:
+    """CHK-LEN 하나뿐이거나, 차단 0 + 뮤즈 제목 불일치일 때만."""
+    blk = ck.get("block", [])
+    if lblock:
+        return False
+    if len(blk) == 1 and blk[0].get("rule_id") == "CHK-LEN":
+        return True
+    return not blk and isinstance((rv or {}).get("muse"), dict) and rv["muse"].get("title_topic") == "mismatch"
+
+
 def make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=local_review.review, safe: bool = False,
                keyword: str = "") -> dict:
     """-> {"draft","status": ok|review_failed|fact_check_failed|llm_unavailable,"checks","review","warnings","revisions"}"""
@@ -96,6 +121,7 @@ def make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=local
     rules_text = feedback.prompt_text(fb, slot)
     revisions = 0
     subids = 0
+    repaired = False
     for rnd in (1, 2):
         subids += inventory.stamp_subids_in_draft(draft, slot)   # 글자수 검사가 붙인 뒤 길이를 본다(#283)
         ck = checks.run_checks(draft, slot, fb, facts, asg=asg, safe=safe, keyword=keyword)
@@ -107,9 +133,31 @@ def make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=local
             if w not in warnings:
                 warnings.append(w)
         needs = bool(ck["block"] or lblock)
+        if not needs and not repaired and _repairable(ck, lblock, rv):   # 제목 불일치(경고)도 1회 보강 시도
+            repaired = True
+            nd = _repair_once(gen, system, draft, ck, facts, safe)
+            revisions += 1
+            if nd:
+                ck2 = checks.run_checks(nd, slot, fb, facts, asg=asg, safe=safe, keyword=keyword)
+                if not ck2["block"]:
+                    draft, ck = nd, ck2
+                    rv = review(draft, rules_text, slot)
+                    subids += inventory.stamp_subids_in_draft(draft, slot)
         if not needs:
             return {"draft": draft, "status": "ok", "checks": ck, "review": rv, "warnings": warnings, "revisions": revisions, "subid_added": subids}
         if rnd == 2:
+            if _repairable(ck, lblock, rv):   # #295: 길이·제목 위반만 남았으면 1회만 더 보강
+                nd = _repair_once(gen, system, draft, ck, facts, safe)
+                revisions += 1
+                if nd:
+                    draft = nd
+                    subids += inventory.stamp_subids_in_draft(draft, slot)
+                    ck = checks.run_checks(draft, slot, fb, facts, asg=asg, safe=safe, keyword=keyword)
+                    rv = review(draft, rules_text, slot)
+                    lblock, lwarn = local_violations(rv, fb, slot)
+                    if not (ck["block"] or lblock):
+                        return {"draft": draft, "status": "ok", "checks": ck, "review": rv, "warnings": warnings,
+                                "revisions": revisions, "subid_added": subids}
             only_num = ck["block"] and all(v["check"] == "number_grounding" for v in ck["block"]) and not lblock
             return {"draft": draft, "status": "fact_check_failed" if only_num else "review_failed", "checks": ck,
                     "review": rv, "warnings": warnings, "revisions": revisions, "subid_added": subids}
