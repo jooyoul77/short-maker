@@ -3589,12 +3589,18 @@
     "qk_2e8fc6951ec1ac4d": {
       "name": "claude_task_299_takedown_jp_and_remake_real_anchor.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:37184:2026-12-14T11:24:27",
+        "pid": 37184,
+        "acquired_at": "2026-12-14 13:17:08",
+        "expires_at": "2026-12-14 13:27:08",
+        "renewed_at": "2026-12-14 13:17:08"
+      },
       "created_at": "2026-12-14 13:17:05",
-      "updated_at": "2026-12-14 13:17:05",
+      "updated_at": "2026-12-14 13:17:08",
       "pending_since": "2026-12-14 13:17:05",
       "next_retry_at": null,
       "last_error": null,
