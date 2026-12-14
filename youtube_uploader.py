@@ -1657,6 +1657,117 @@ def run(args) -> int:
                 pass
 
 
+# --------------------------------------------------------------------- #299 내리기(비공개)
+TD_TRIGGER = ["ytcp-video-metadata-visibility #select-button", "ytcp-video-metadata-visibility ytcp-icon-button",
+              "ytcp-video-metadata-visibility", "#visibility-text"]
+TD_PRIVATE = ["ytcp-video-visibility-select-dialog tp-yt-paper-radio-button[name='PRIVATE']",
+              "#visibility-radios tp-yt-paper-radio-button[name='PRIVATE']",
+              "tp-yt-paper-radio-button[name='PRIVATE']",
+              "tp-yt-paper-radio-button:has-text('비공개')"]
+TD_DIALOG_SAVE = ["ytcp-video-visibility-select-dialog ytcp-button#save-button", "ytcp-video-visibility-select-dialog #save-button",
+                  "ytcp-video-visibility-select-dialog ytcp-button:has-text('저장')",
+                  "ytcp-video-visibility-select-dialog ytcp-button:has-text('완료')",
+                  "tp-yt-paper-dialog ytcp-button:has-text('완료')", "ytcp-button:has-text('완료')",
+                  "button:has-text('완료')", "ytcp-button#save-button"]
+TD_PAGE_SAVE = ["ytcp-button#save", "#save", "ytcp-button:has-text('저장')"]
+
+
+def _td_state(page) -> str:
+    """편집 화면의 공개 상태 문구 → 공개/일부 공개/비공개/(확인 불가)."""
+    loc = first_visible(page, ["ytcp-video-metadata-visibility", "#visibility-text"], 15)
+    t = norm(loc.inner_text()) if loc is not None else ""
+    if "비공개" in t or "Private" in t:
+        return "비공개"
+    if "일부" in t or "Unlisted" in t:
+        return "일부 공개"
+    if "공개" in t or "Public" in t:
+        return "공개"
+    return "(확인 불가)"
+
+
+def run_take_down(args) -> int:
+    """영상 1개를 비공개로 바꾼다(삭제 아님). 결과는 rendered/takedown_<id>_report.json."""
+    raw = args.take_down.strip()
+    vid = raw if re.fullmatch(r"[A-Za-z0-9_-]{11}", raw) else video_id_of(raw)
+    if not vid:
+        print("영상 ID 를 읽지 못함:", raw)
+        return EXIT_FAIL
+    want = args.channel or "숫자로 읽는 세상"
+    REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    shot_p = REPORT_DIR / f"takedown_{vid}.png"
+    rep = {"schema": "takedown_v1", "video_id": vid, "url": f"https://youtu.be/{vid}", "channel": want,
+           "before": None, "after": None, "ok": False, "at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+           "shot": str(shot_p), "note": None}
+
+    def save(code: int) -> int:
+        (REPORT_DIR / f"takedown_{vid}_report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(json.dumps(rep, ensure_ascii=False))
+        return code
+
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        try:
+            ctx = launch(pw, Path(args.profile), headless=args.headless)
+        except UploadError as e:
+            rep["note"] = str(e)[:200]
+            return save(EXIT_FAIL)
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        page.set_default_timeout(30_000)
+        try:
+            ensure_channel(page, want)
+            close_popups(page)
+            for attempt in (1, 2):
+                try:
+                    page.goto(f"https://studio.youtube.com/video/{vid}/edit", wait_until="domcontentloaded", timeout=60_000)
+                    page.wait_for_timeout(3000)
+                    check_login(page)
+                    close_popups(page)
+                    before = _td_state(page)
+                    rep["before"] = rep["before"] or before
+                    if before != "비공개":
+                        trig = must(page, TD_TRIGGER, "공개 상태 버튼", 20)
+                        log(f"[take-down] trigger 클릭 (시도 {attempt})")
+                        robust_click(page, trig)
+                        page.wait_for_timeout(1200)
+                        radio = must(page, TD_PRIVATE, "비공개 선택", 15)
+                        for sel in TD_PRIVATE:
+                            if first_visible(page, [sel], 0.5) is not None:
+                                log(f"[take-down] selector={sel}")
+                                break
+                        robust_click(page, radio)
+                        page.wait_for_timeout(600)
+                        d = first_visible(page, TD_DIALOG_SAVE, 6)
+                        if d is not None:
+                            robust_click(page, d)
+                            page.wait_for_timeout(1200)
+                        sv = first_visible(page, TD_PAGE_SAVE, 10)
+                        if sv is not None and is_enabled(sv):
+                            robust_click(page, sv)
+                            page.wait_for_timeout(4000)
+                    page.reload(wait_until="domcontentloaded")
+                    page.wait_for_timeout(3500)
+                    close_popups(page)
+                    after = _td_state(page)
+                    rep["after"] = after
+                    page.screenshot(path=str(shot_p))
+                    if after == "비공개":
+                        rep["ok"] = True
+                        break
+                except UploadError as e:
+                    rep["note"] = str(e)[:200]
+            if not rep["ok"] and not rep["note"]:
+                rep["note"] = f"저장 뒤에도 공개 상태가 {rep['after']}"
+            return save(EXIT_OK if rep["ok"] else EXIT_FAIL)
+        except NeedsLogin as e:
+            rep["note"] = "needs_login: " + str(e)[:150]
+            return save(EXIT_LOGIN)
+        except Exception as e:  # noqa: BLE001
+            rep["note"] = str(e).splitlines()[0][:200]
+            return save(EXIT_FAIL)
+        finally:
+            ctx.close()
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="집 PC 유튜브 쇼츠 자동 업로더")
     ap.add_argument("--video", help="*_final.mp4 경로")
@@ -1678,6 +1789,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--instrumental", action="store_true", help="대사 없는 음악 영상: STT 게이트 생략, 프레임 검수만")
     ap.add_argument("--qc-landscape", action="store_true", help="가로(16:9) 영상 품질 게이트")
     ap.add_argument("--checks-timeout", type=int, default=CHECKS_TIMEOUT_DEFAULT, help="저작권 검사 대기 최대 초")
+    ap.add_argument("--take-down", help="(#299) 영상 ID/URL 1개를 비공개로 바꾸고 종료 (삭제 아님, 업로드와 함께 쓰지 않음)")
     ap.add_argument("--visibility", choices=("public", "unlisted", "private"), default="public",
                     help="공개 상태 (기본 public, 작업 지시서 #172)")
     return ap
@@ -1687,6 +1799,8 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.login_check:
         return run_login_check(Path(args.profile), args.login_wait)
+    if args.take_down:
+        return run_take_down(args)
     if args.video_url and not args.video:
         if not (args.pin_only and args.channel):
             build_parser().error("--video-url 만 줄 때는 --pin-only 와 --channel 이 필요합니다")
