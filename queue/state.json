@@ -4011,12 +4011,18 @@
     "qk_a46c79d437e66846": {
       "name": "claude_task_314_fix_cut4_script_and_publish.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:7776:2026-12-15T07:35:06",
+        "pid": 7776,
+        "acquired_at": "2026-12-15 07:59:00",
+        "expires_at": "2026-12-15 08:09:00",
+        "renewed_at": "2026-12-15 07:59:00"
+      },
       "created_at": "2026-12-15 07:49:20",
-      "updated_at": "2026-12-15 07:49:20",
+      "updated_at": "2026-12-15 07:59:00",
       "pending_since": "2026-12-15 07:49:20",
       "next_retry_at": null,
       "last_error": null,
