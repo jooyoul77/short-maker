@@ -3717,29 +3717,36 @@
     "qk_e86b4a414052c0cb": {
       "name": "claude_task_303_jp_longform_first_and_4cut_reading.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:37184:2026-12-14T11:24:27",
-        "pid": 37184,
-        "acquired_at": "2026-12-14 18:04:05",
-        "expires_at": "2026-12-14 18:14:05",
-        "renewed_at": "2026-12-14 18:04:05"
-      },
+      "lease": null,
       "created_at": "2026-12-14 18:04:02",
-      "updated_at": "2026-12-14 18:04:05",
+      "updated_at": "2026-12-14 18:09:04",
       "pending_since": "2026-12-14 18:04:02",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 297,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261214-180407_claude_task_303_jp_longform_first_and_4cut_reading_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "point_bot_latest.json",
+          "progress.json",
+          "stats_longform_06_jp_rates_upload_report.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-14 18:09:04"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-14 17:57:05"
+    "last_success_at": "2026-12-14 18:09:04"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",

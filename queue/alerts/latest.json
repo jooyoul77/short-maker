@@ -1,12 +1,12 @@
 {
  "schema": "queue_alert_v1",
- "id": "20261214T151311-qc_failed-issue_20261214_japan_rates_trailer-d50b6a",
- "at": "2026-12-14T15:13:11+09:00",
+ "id": "20261214T180536-qc_failed-stats_longform_06_jp_rates-625e01",
+ "at": "2026-12-14T18:05:36+09:00",
  "kind": "qc_failed",
  "source": "uploader",
- "subject": "issue_20261214_japan_rates_trailer",
+ "subject": "stats_longform_06_jp_rates",
  "day": "2026-12-14",
- "reason": "품질 게이트 불합격: STT 유사도 0.971 · 숫자 누락률 0.0 ; 컷 6: 자막 숫자 ['100', '816', '2007'] ≠ 대본 숫자 ['100', '816']; 컷 7: 자막 숫자 ['19'] ≠ 대본 숫자 ['2007', '19']",
- "report_path": "rendered/issue_20261214_japan_rates_trailer_upload_report.json",
+ "reason": "품질 게이트 불합격: STT 유사도 0.975 · 숫자 누락률 0.0 ; 컷 123: 말이 486.66s 에 끝났는데 자막은 488.69s 까지",
+ "report_path": "rendered/stats_longform_06_jp_rates_upload_report.json",
  "tagged": true
 }
