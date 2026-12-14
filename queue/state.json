@@ -3422,22 +3422,31 @@
     "qk_5d63ef94f827f877": {
       "name": "short_16_order.json",
       "kind": "order",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:24704:2026-12-13T22:49:34",
-        "pid": 24704,
-        "acquired_at": "2026-12-14 09:53:36",
-        "expires_at": "2026-12-14 10:03:36",
-        "renewed_at": "2026-12-14 09:53:36"
-      },
+      "lease": null,
       "created_at": "2026-12-14 08:46:44",
-      "updated_at": "2026-12-14 09:53:36",
+      "updated_at": "2026-12-14 09:57:01",
       "pending_since": "2026-12-14 08:46:44",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 202,
+        "log": "D:\\shorts-maker\\output\\worker\\worker.log",
+        "outputs": [
+          "drain_trap_cover_v1_cover.png",
+          "drain_trap_cover_v1_final.mp4",
+          "drain_trap_cover_v1_meta.txt",
+          "drain_trap_cover_v1_order.json",
+          "drain_trap_cover_v1_report.json",
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-14 09:57:01"
+      },
       "source": "drive-import",
       "archived_at": null
     },
@@ -3460,7 +3469,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-14 09:53:07"
+    "last_success_at": "2026-12-14 09:57:01"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
