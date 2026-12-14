@@ -4011,22 +4011,27 @@
     "qk_a46c79d437e66846": {
       "name": "claude_task_314_fix_cut4_script_and_publish.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:7776:2026-12-15T07:35:06",
-        "pid": 7776,
-        "acquired_at": "2026-12-15 07:59:00",
-        "expires_at": "2026-12-15 08:09:00",
-        "renewed_at": "2026-12-15 07:59:00"
-      },
+      "lease": null,
       "created_at": "2026-12-15 07:49:20",
-      "updated_at": "2026-12-15 07:59:00",
+      "updated_at": "2026-12-15 08:00:53",
       "pending_since": "2026-12-15 07:49:20",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 110,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261215-075902_claude_task_314_fix_cut4_script_and_publish_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-15 08:00:53"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -4049,7 +4054,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-15 07:58:18"
+    "last_success_at": "2026-12-15 08:00:53"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
