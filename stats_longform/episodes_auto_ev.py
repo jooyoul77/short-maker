@@ -326,9 +326,8 @@ _UNIT_AFTER = "달러|유로|엔|원|퍼센트|개월|대|명|배|인치|위|년
 
 
 def spoken_fix(s: str) -> str:
-    s = re.sub(r"([십백천만억조영일이삼사오육칠팔구])(달러|유로|엔당|엔|원|퍼센트|개월|대|명|배|인치|위)(?![가-힣]*다\b)", r"\1 \2", s)
-    s = re.sub(r"(점[영일이삼사오육칠팔구]+)(인치|배|퍼센트)", r"\1 \2", s)
-    return s
+    from studio.pipeline.number_ko import space_units      # #301: 규칙은 number_ko 한 곳에만 둔다
+    return space_units(s)
 
 
 def build() -> dict:

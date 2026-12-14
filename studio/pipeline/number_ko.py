@@ -37,6 +37,17 @@ _KO_NUM = "영일이삼사오육칠팔구십백천만억조"
 _KO_RUN = re.compile(rf"[{_KO_NUM}]{{2,}}(?:\s*(?:{_UNIT}))?")
 
 
+_UNIT_WORD = "달러|유로|엔당|엔|원|퍼센트|개월|대|명|배|인치|위"
+_UNIT_NUM = "십백천만억조영일이삼사오육칠팔구"
+_UNIT_SPACE_RE = re.compile(rf"([{_UNIT_NUM}])({_UNIT_WORD})(?![가-힣]*다\b)")
+
+
+def space_units(text: str) -> str:
+    """읽기(한글 수사)와 단위를 띄운다 — '백엔이'→'백 엔이', '팔백십육원'→'팔백십육 원'. (#301)
+    자막·숫자는 건드리지 않고 TTS 입력만 바꾼다(Qwen 복제가 붙여 읽어 숫자 100 이 사라졌다)."""
+    return _UNIT_SPACE_RE.sub(r"\1 \2", text)
+
+
 def respace_tts_text(text: str) -> str:
     """이미 한글로 읽은 숫자를 더 잘게 띄운다 (Whisper 가 숫자를 뭉개 들었을 때 1회 재렌더용, 작업 지시서 #103).
       "이만 삼천팔백 원" -> "이만 삼천 팔백 원"   ·  "삼만육천구백원" -> "삼만 육천 구백 원"

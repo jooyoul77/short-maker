@@ -283,6 +283,7 @@ def _finish(display: str, text: str, mode: str, d: dict) -> tuple[str, list[dict
     for key in sorted(d["spoken_fix"], key=len, reverse=True):
         text = text.replace(key, d["spoken_fix"][key])
     text = re.sub(r"[ 	]{2,}", " ", text)
+    text = number_ko.space_units(text)                      # #301: 숫자 읽기·단위 띄우기(백엔이→백 엔이)
     # G2P 는 '화면 표기 그대로' 남은 한글 낱말에만: 숫자·약어·사전이 만든 읽기(백육십일·비즈로)는 바뀐 토큰이라 건너뛴다.
     # 한글 낱말은 글자 수가 변하지 않으므로 오프셋 대응이 정확하다(토큰 = 낱말 단위 1:1).
     out, toks, pos = [], [], 0
