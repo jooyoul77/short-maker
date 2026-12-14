@@ -25,6 +25,35 @@
       "subid": "",
       "mode": "publish",
       "circuit": "safe"
+    },
+    "naver_1030": {
+      "state": "review_failed",
+      "title": "생활용품 추천 사용법·주의점과 실패 없는 고르는 법",
+      "url": "",
+      "keyword": "생활용품 추천",
+      "started_at": "10:30:01",
+      "finished_at": "10:34:24",
+      "duration_sec": 263.1,
+      "attempts": 0,
+      "chars": 370,
+      "image_count": 0,
+      "links": 0,
+      "rules_hash": "400779430310",
+      "warnings": [
+        "keyword_api_off",
+        "local_muse:title_topic_mismatch",
+        "local_muse:number_link_issue"
+      ],
+      "unverified_numbers": [],
+      "review_model": "qwen3:14b",
+      "review_model_source": "fallback:qwen3",
+      "error_code": "review_failed",
+      "error": "글자수 370자 (허용 400~600)",
+      "report": "rendered\\blog_auto\\20261214_naver_1030_report.json",
+      "subid_added": 0,
+      "subid": "",
+      "mode": "publish",
+      "circuit": "safe"
     }
   },
   "open_errors": [],
@@ -33,5 +62,5 @@
     "at": ""
   },
   "day": "2026-12-14",
-  "updated_at": "2026-12-14 08:00:01"
+  "updated_at": "2026-12-14 10:30:01"
 }
