@@ -3422,12 +3422,18 @@
     "qk_5d63ef94f827f877": {
       "name": "short_16_order.json",
       "kind": "order",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:24704:2026-12-13T22:49:34",
+        "pid": 24704,
+        "acquired_at": "2026-12-14 09:53:36",
+        "expires_at": "2026-12-14 10:03:36",
+        "renewed_at": "2026-12-14 09:53:36"
+      },
       "created_at": "2026-12-14 08:46:44",
-      "updated_at": "2026-12-14 08:46:44",
+      "updated_at": "2026-12-14 09:53:36",
       "pending_since": "2026-12-14 08:46:44",
       "next_retry_at": null,
       "last_error": null,
