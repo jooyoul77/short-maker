@@ -1,0 +1,275 @@
+# 작업 #301 — 쇼츠 4컷 발음(`100엔이`→`백 엔이`) 교정 + 이미 만든 롱폼·새 쇼츠 **최종 공개**
+
+작성: 금떵이 2026-12-14 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 기준 커밋 `e3410d4` · 기준일 **2026-12-14**
+성격: ① 숫자 읽기+단위 띄우기를 `number_ko.space_units` 한 곳으로 공통화 ② 영향 컷 wav 만 지우고 재합성 ③ 쇼츠 재렌더·게이트 ④ 롱폼은 **재렌더 없이** 챕터 시각만 다시 계산해 공개 ⑤ 쇼츠 공개 ⑥ 상호 고정댓글 ⑦ 보고.
+※ `#300` 은 롱폼 렌더까지 끝내고(690.3초·`anchor_v2_seed202_pause`) **쇼츠 4컷 발음에서 멈췄다.** 이번 작업은 그 지점부터 이어 간다. 대본·수치·자막·차트·썸네일은 **그대로** 둔다.
+
+## 0. 목표와 "끝났다"는 증거
+
+| # | 항목 | "끝났다"는 증거 |
+|---|---|---|
+| A | 발음 규칙 | `tts_text("100엔이 816원, 2007년 이후 19년 만에 최저죠.", natural=True)` == `백 엔이 팔백십육 원, 이천칠년 이후 십구년 만에 최저죠.` · `phonetic_normalizer.verify(원문, 읽기)["ok"] == True` · `"백엔이"` 0건 |
+| B | 롱폼 읽기 불변 | 변경 **전**에 뜬 173문장 `_speak` 출력과 변경 **후** 출력이 **완전히 같다**(`work\301_voice\speak_before.json` 대조, 다른 줄 0) |
+| C | 쇼츠 발음 선검증 | `rendered\shorts\voice_precheck_report.json` → 컷 7개 전부 `status=pass` · 컷 4 `cer ≤ 0.18` · `missing_numbers=[]` · `heard` 에 `백` 포함 |
+| D | 쇼츠 길이 | 실측 28~42초(하드 59초). `preflight` 통과 |
+| E | 쇼츠 성우 | `rendered\shorts\voice_info.json` → `"engine": "qwen3_tts_clone"` · `"speed": 1.0` (edge_sunhi 아님) |
+| F | 롱폼 무재렌더 | `rendered\stats_longform_06_jp_rates.mp4` **수정시각이 바뀌지 않는다**(재렌더 0회) · `duration_sec` 690±3 · 1920x1080 |
+| G | 롱폼 공개 | `rendered\stats_longform_06_jp_rates_upload_report.json` → `status` published 계열 · `aspect.landscape=true` · `qc.stt.ratio ≥ 0.90` · `number_miss_rate ≤ 0.03` · `qc.frames.problems=[]` · `url` 있음 |
+| H | 쇼츠 공개 | `rendered\shorts\issue_20261214_japan_rates_trailer_upload_report.json` → published · `aspect.portrait` · 28~42초 · 고정댓글에 **새 롱폼 URL** |
+| I | 상호 연결 | 롱폼 고정댓글 `1분 요약: <새 쇼츠 URL>` · 양쪽 `--pin-check` = `status=pinned_ok` |
+| J | 기록 | `docs/reports/301_jp_qwen_publish_report.md` + 커밋 3개 + `main` push |
+
+**이번 작업에서 하지 않는 것**: 롱폼 재렌더(시간·GPU), 대본 문장·수치·자막 변경, 차트·이미지·썸네일 재생성, 앵커/버튜버 추가, 게이트 임계값 변경, `--force`/`--no-preflight`/`--skip-preview`, 새 성우·VoiceDesign, `queue/` 손작성, 다른 화기·블로그·스케줄러.
+
+## 0-1. 읽기·실행 범위 (토큰·턴)
+
+- 워커 턴 상한 50, 실행 타임아웃 4시간. **한 턴에 3~5개씩 묶는다.**
+- 읽는다(같은 파일 두 번 금지): `studio/pipeline/number_ko.py`(`respace_tts_text` 40~51 · `normalize_tts_text` 90~102), `studio/phonetic_normalizer.py`(`_finish` 275~320), `stats_longform/episodes_auto_ev.py`(`spoken_fix` 328~331), `stats_longform/shorts_02.py`(`_tts` 230~262 · `_precheck_beats` 265~292 · `make_voice` 344~412), `stats_longform/shorts_issue_json.py`(`render_all` 330~412), `stats_longform/longform_render.py`(`_speak`/`_spoken` 176~213), `STANDARDS.md` §8.
+- 열지 않는다: `.env`·`studio/.env`(값 금지), `econ_cartoon/**`·`blog_auto/**`·`cozy_lofi/**`, `docs/CLAUDE_HISTORY.md`, `rendered/**`·`work/**`(읽기·산출물만).
+- `pytest tests` 전체는 **1회만**(§4-4).
+
+## 0-2. 금지 (어기면 실패)
+
+1. **롱폼 재렌더 금지.** `longform_render` 를 돌리지 않는다(§7 은 확인·메타·업로드만). mp4 수정시각이 바뀌면 이 작업은 실패다.
+2. **대본·숫자 불변.** 쇼츠 `beats`·`title`·`hook`·`cta`·`facts` 문장을 고치지 않는다. 롱폼 `NARRATION`·`script.json` 도 건드리지 않는다. 바뀌는 것은 **읽기(발음 문자열)뿐**이다. 주문서에는 §6-3 길이 사다리의 `pauses` 만 추가할 수 있다.
+3. **게이트 우회 금지**: `--force`·`--skip-preview`·`--no-preflight`·`stt_equiv` 추가·`CUT_CER_MAX`/`STT_MIN_RATIO`/`NUM_MISS_MAX`/preflight 목표 인하 금지. 업로더에 `--order` 를 넘기지 않는다.
+4. **성우 폴백 금지.** `TTS_NO_FALLBACK=1` 로 돌린다. 로그에 `음성 완료: 엔진 edge_sunhi` 또는 `voice_info.json` 의 `"engine": "edge_sunhi"` 가 보이면 **중단**(§11-3).
+5. **삭제 금지(영상)**: `videos.delete` 금지. 기존 공개분은 이미 `#300` 에서 비공개다 — 이번에 다시 건드리지 않는다.
+6. **비밀값 금지**: `.env`·쿠키·토큰 값 출력·커밋 금지. `GEMINI_API_KEY` 는 존재 여부만. `TTS_NO_FALLBACK` 은 그 명령창에서만 set.
+7. `git add -A` 금지(만진 파일만 stage), `rendered/**`·`work/**`·`output/**`·`*.mp4`·`*.wav` stage 금지, force push 금지, 브랜치 `main` 그대로.
+8. 같은 실패를 반복하지 않는다. 실패는 **원인 1줄 + 다음에 필요한 것 1줄**로 남기고 §11에서 멈춘다.
+
+## 1. 지금 상태 (실측 — 지어내지 말고 그대로 인용)
+
+| 대상 | 값 |
+|---|---|
+| 롱폼 산출물 | `rendered\stats_longform_06_jp_rates.mp4` · **690.3초** · 1920x1080 · 성우 `anchor_v2_seed202_pause`(seed 202, 잠금) · `tts_speed=1.0` · `vtuber_pip=false` · 제미나이 음성 감수 **7/10** · 숫자 158개 통과 (`#300` 실행 결과, 2026-12-14 17:06 종료) |
+| 롱폼 공개 상태 | **비공개/미업로드.** 이전 공개분 `cKfvzAAhlgo`(롱폼)·`fjEilUhhkDA`(쇼츠)는 `#300` §7 에서 비공개 처리됨 |
+| 쇼츠 상태 | **렌더 실패로 산출물 없음.** `#300` 이 4컷 `100엔이 816원, 2007년 이후 19년 만에 최저죠` 에서 `RuntimeError: 발음 선검증 실패: 컷 [4]` — Qwen 복제가 `100엔이` 를 `백애니` 로 붙여 읽어 숫자 `100` 누락(CER 0.146). 상세는 `rendered\shorts\voice_precheck_report.json` `cuts[3]`(`cer`·`heard`·`missing_numbers`) |
+| 쇼츠 주문서 | `docs\orders\issue_20261214_japan_rates_trailer.json` · 7비트 · `anchor=none`·`vtuber=false`·`tts_engine=anchor_v2`·`script_mode=trailer` (커밋 `2afd84e`) |
+| 왜 롱폼만 통과했나 | 롱폼은 `episodes_auto_jp_rates.spoken_fix`(= `episodes_auto_ev.spoken_fix`)가 `백엔이`→`백 엔이` 로 띄운다. **쇼츠 렌더러는 `EP_MODE="02"`** 라 이 `spoken_fix` 를 타지 않고 `tts_text()` 만 쓴다 → `백엔이`(붙임) → STT `백애니` |
+| 남은 잔재(확인 대상) | `queue\alerts\latest.json` = `qc_failed`(2026-12-14T15:13, `tagged: true`, `#299` 건) · `rendered\shorts\voice_info.json` 은 `#299` 의 `edge_sunhi` 값일 수 있음 · `rendered\stats_longform_06_jp_rates_upload_report.json`(=`#299` 공개분, `url` 있음) |
+
+## 2. 원인 1줄과 고치는 방법
+
+- 원인: **`phonetic_normalizer._finish` 에 "읽기(한글 수사) ↔ 단위" 띄우기 단계가 없다.** 롱폼만 에피소드별 `spoken_fix` 로 처리해서, 같은 문장이 렌더러에 따라 다르게 읽힌다.
+- 방법: 그 규칙을 `studio/pipeline/number_ko.space_units()` 한 곳으로 옮기고, ① `phonetic_normalizer._finish`(→ 롱폼·쇼츠·모든 엔진 공통)와 ② `episodes_auto_ev.spoken_fix`(하위 호환)가 같은 함수를 부르게 한다. **자막·숫자는 그대로**, TTS 입력만 띄어 읽는다.
+- 검증됨(작업 작성 시 로컬 확인): 이 diff 로 롱폼 `_speak` **173문장이 한 글자도 바뀌지 않는다**(그래서 롱폼 재렌더가 필요 없다). 쇼츠는 3·4·5컷 읽기만 바뀐다(§5-2).
+
+## 3. 코드 변경 (파일 3개 + 기준서 1개, 작게)
+
+### 3-1. `studio/pipeline/number_ko.py` — `respace_tts_text` **위**에 함수 추가
+```python
+_UNIT_WORD = "달러|유로|엔당|엔|원|퍼센트|개월|대|명|배|인치|위"
+_UNIT_NUM = "십백천만억조영일이삼사오육칠팔구"
+_UNIT_SPACE_RE = re.compile(rf"([{_UNIT_NUM}])({_UNIT_WORD})(?![가-힣]*다\b)")
+
+
+def space_units(text: str) -> str:
+    """읽기(한글 수사)와 단위를 띄운다 — '백엔이'→'백 엔이', '팔백십육원'→'팔백십육 원'. (#301)
+    자막·숫자는 건드리지 않고 TTS 입력만 바꾼다(Qwen 복제가 붙여 읽어 숫자 100 이 사라졌다)."""
+    return _UNIT_SPACE_RE.sub(r"\1 \2", text)
+```
+- 단위 목록·문자 클래스는 **기존 `spoken_fix` 정규식과 똑같이** 맞춘다(그래야 롱폼 읽기가 안 바뀐다). 단어 경계 부정 lookahead(`(?![가-힣]*다\b)`)도 그대로 둔다.
+
+### 3-2. `studio/phonetic_normalizer.py` — `_finish()` 안, `re.sub(r"[ \t]{2,}", " ", text)` **바로 다음 줄**
+```python
+    text = number_ko.space_units(text)                      # #301: 숫자 읽기·단위 띄우기(백엔이→백 엔이)
+```
+- G2P(`apply_standard_pronunciation`)보다 **앞**이어야 한다(띄운 뒤 낱말 단위로 발음 규칙이 돈다). `number_ko` 는 이미 import 되어 있다(모듈 규칙 유지).
+
+### 3-3. `stats_longform/episodes_auto_ev.py` — `spoken_fix` 를 위임으로 교체
+```python
+def spoken_fix(s: str) -> str:
+    from studio.pipeline.number_ko import space_units      # #301: 규칙은 number_ko 한 곳에만 둔다
+    return space_units(s)
+```
+- `TTS_REPLACE` 는 건드리지 않는다. `stats_longform/episodes_auto_jp_rates.py` 는 이 `spoken_fix` 를 import 해 쓰고 있으므로 수정 불필요.
+
+### 3-4. `STANDARDS.md` §8 끝에 2줄 추가
+```
+- 숫자 읽기와 단위는 **띄어 쓴다**: `백 엔`, `팔백십육 원`, `사 점 이 오 퍼센트`. 규칙은 `studio/pipeline/number_ko.space_units()` **한 곳**에만 두고 `phonetic_normalizer` 가 TTS 입력에 적용한다(자막·숫자 불변). 실측 근거(#301): `100엔이`→`백엔이`(붙여 읽기)가 Qwen 복제에서 `백애니` 로 들려 숫자 100 이 사라졌다.
+- **발음만 고치는 튜닝(대본·숫자·자막 불변)은 작업을 멈추지 않는다**: 발음 모듈·사전에 반영하고, 영향받은 컷 wav 만 지워 재합성한 뒤 게이트를 그대로 다시 통과시킨다. **숫자가 사라지는 불합격은 계속 멈추고 보고한다.**
+```
+
+## 4. 테스트 (합성 0회)
+
+### 4-1. **변경 전** 기준선 (코드를 고치기 전에 1회 — 순서를 바꾸지 않는다)
+```bat
+mkdir work\301_voice 2>nul
+studio\.venv\Scripts\python.exe -c "import sys,json;sys.path.insert(0,'.');from stats_longform import longform_render as L;L.EPISODE='07';s=json.load(open(r'work/stats_06_jp_rates/script.json',encoding='utf-8'));o=[L._speak(x) for c in s['chapters'] for x in L.split_sentences(c['narration'])];json.dump(o,open(r'work/301_voice/speak_before.json','w',encoding='utf-8'),ensure_ascii=False);print('문장',len(o))"
+```
+- 기대: `문장 173`. 이 파일은 §4-2 비교용이다(지우지 않는다).
+
+### 4-2. 변경 후 — 롱폼 읽기 불변 확인 (필수)
+```bat
+studio\.venv\Scripts\python.exe -c "import sys,json;sys.path.insert(0,'.');from stats_longform import longform_render as L;L.EPISODE='07';s=json.load(open(r'work/stats_06_jp_rates/script.json',encoding='utf-8'));new=[L._speak(x) for c in s['chapters'] for x in L.split_sentences(c['narration'])];old=json.load(open(r'work/301_voice/speak_before.json',encoding='utf-8'));d=[(a,b) for a,b in zip(old,new) if a!=b];print('다른 줄',len(d));[print('OLD',a,'| NEW',b) for a,b in d[:5]]"
+```
+- 기대: **`다른 줄 0`.** 0 이 아니면 §11-2(롱폼 mp4 와 대본이 어긋나므로 업로드 금지).
+- 쇼츠 7비트의 읽기가 3·4·5컷만 바뀌는지도 같은 방식으로 확인해 보고서에 적는다:
+```bat
+studio\.venv\Scripts\python.exe -c "import sys,json;sys.path.insert(0,'.');from stats_longform.common import tts_text;o=json.load(open(r'docs/orders/issue_20261214_japan_rates_trailer.json',encoding='utf-8'))['payload'];[print(i+1,tts_text(b[0],natural=True)) for i,b in enumerate(o['beats'])]"
+```
+- 기대 예: 4컷 `백 엔이 팔백십육 원, 이천칠년 이후 십구년 만에 최저죠.` · 3컷 `… 백육십일 점 칠 이 엔, 사 개월 …` · 5컷 `… 사 점 이 오 퍼센트 …`
+
+### 4-3. 신규 테스트 `tests/test_phonetic_units_301.py` (네트워크·GPU 0회)
+1. `tts_text("100엔이 816원, 2007년 이후 19년 만에 최저죠.", natural=True)` == `백 엔이 팔백십육 원, 이천칠년 이후 십구년 만에 최저죠.`
+2. 같은 원문에 `phonetic_normalizer.verify(원문, 읽기)["ok"] is True`
+3. `"백엔이" not in 읽기` · `space_units("백엔이") == "백 엔이"` · `space_units(space_units(x)) == space_units(x)`(멱등)
+4. `space_units("엔화는 반대예요")` 는 **그대로**(단어 앞 단위는 건드리지 않는다)
+
+### 4-4. 실행 (1회씩)
+```bat
+studio\.venv\Scripts\python.exe -m pytest tests\test_phonetic_units_301.py tests\test_phonetic_normalizer.py tests\test_edge_words.py tests\test_stt_suspects.py tests\test_voice_plan.py tests\test_number_gate_285.py tests\test_tts_no_fallback.py tests\test_longform_engine_anchor.py -q
+studio\.venv\Scripts\python.exe -m pytest tests -q
+```
+- 1번째 명령은 **전부 통과**해야 한다. 실패하면 §11-2.
+- 2번째(`tests` 전체)는 이번 변경과 무관한 기존 실패가 있을 수 있다(예: `scipy` 없으면 `test_anchor_tuner_*` 수집 오류). **이번 변경으로 새로 깨진 테스트가 있으면** 이름·마지막 5줄을 보고서에 적고 §11-2. 개수만 맞으면 진행.
+
+## 5. 잔재 점검 + 캐시 정리 (렌더 **전에**, 1턴)
+
+### 5-1. 잔재 읽기 (고치지 말고 값만 기록)
+1. `queue\alerts\latest.json` → `id`·`at`·`kind`·`tagged`. **이전(#299) 신호다.** 이 값으로 이번 작업의 성패를 판단하지 않는다. `tagged` 가 `false` 면 워커가 커밋에 `[ALERT:…]` 를 붙일 수 있다는 것만 기록.
+2. `rendered\shorts\voice_info.json` → 지금 값(아마 `edge_sunhi`). **§6 렌더 뒤 `qwen3_tts_clone`/`1.0` 으로 바뀌었는지**를 같은 파일로 확인한다(§0-E).
+3. `rendered\shorts\voice_precheck_report.json` 이 있으면 `rendered\shorts\voice_precheck_report_before301.json` 으로 **복사**(증거 보존, 원본은 §6 이 덮어쓴다). `cuts[3]` 의 `cer`·`heard`·`missing_numbers` 를 보고서에 인용.
+
+### 5-2. 바뀐 읽기의 wav 만 지운다 (옛 음성 사고 방지)
+`#301` 읽기 규칙으로 **3·4·5컷**이 바뀐다(4-2 로 확인). 복제 워커는 **있는 wav 를 건너뛰므로** 반드시 지운다:
+```bat
+del /Q rendered\shorts\voice\clone\b02.wav rendered\shorts\voice\clone\b02_48k.wav
+del /Q rendered\shorts\voice\clone\b03.wav rendered\shorts\voice\clone\b03_48k.wav
+del /Q rendered\shorts\voice\clone\b04.wav rendered\shorts\voice\clone\b04_48k.wav
+```
+- 파일 이름은 0부터 센다: **b00=1컷, b01=2컷, b02=3컷, b03=4컷, b04=5컷, b05=6컷, b06=7컷.** 4-2 출력에서 바뀐 컷이 3·4·5가 아니면 그 번호의 파일을 지운다.
+- `b00`·`b01`·`b05`·`b06`(1·2·6·7컷)은 읽기가 안 바뀌었으니 남긴다. 확신이 안 서면 `clone` 폴더의 `b*` 만 전부 지워도 된다(7문장, 몇 분).
+- `rendered\shorts\voice\sunhi\`·`work\stats_06_jp_rates\voice\clone\` 은 **건드리지 않는다**(롱폼은 재렌더하지 않는다).
+
+## 6. 쇼츠 재렌더 (음성만, 대본 불변)
+
+### 6-1. 실행
+```bat
+set TTS_NO_FALLBACK=1
+studio\.venv\Scripts\python.exe -m stats_longform.shorts_issue_json --order docs\orders\issue_20261214_japan_rates_trailer.json --out-root rendered
+```
+- 기대 로그: `TTS 엔진: qwen3_tts_clone` · `강조 없음` · `음성 xx.x초` · `영상 선검증: …` · 종료 0.
+- `음성 완료: 엔진 edge_sunhi` / `anchor_v2 미사용 … → edge_sunhi 로 폴백` 이 보이면 **즉시 중단**(§11-3).
+- 발음 선검증이 실패하면 코드가 실패 컷만 1회 자동 재합성한다(쉼표·띄어 읽기 변형). 그래도 실패하면 §11-4.
+
+### 6-2. 확인
+```bat
+type rendered\shorts\voice_info.json
+studio\.venv\Scripts\python.exe -c "import json;d=json.load(open(r'rendered/shorts/voice_precheck_report.json',encoding='utf-8'));print(d['status'],d['worst_cer']);[print(c['cut'],c['status'],c['cer'],c['heard'],c['missing_numbers']) for c in d['cuts']]"
+ffprobe -v error -show_entries format=duration:stream=width,height -of json rendered\shorts\issue_20261214_japan_rates_trailer_final.mp4
+```
+- 기대: `engine=qwen3_tts_clone` · `speed=1.0` · 선검증 `pass` · 컷 4 `cer ≤ 0.18`·`missing_numbers=[]` · 1080x1920 · **28~42초**.
+
+### 6-3. 길이 사다리 (28~42초를 벗어날 때만, 이 순서대로)
+`anchor_v2` 는 `edge_sunhi`(+15%)보다 느려 **42초를 넘길 수 있다**. 아래 두 단계만 허용하고, **대본·숫자·자막은 건드리지 않는다.**
+1. **쉼 줄이기 1단계** — 주문서 `payload` 에 `"pauses": {"base": 0.30, "sentence": 0.45, "topic": 0.55}` 추가 → 6-1 재실행(문장 wav 는 남아 있으니 합성은 건너뛴다 — 싸다).
+2. **쉼 줄이기 2단계** — `"pauses": {"base": 0.25, "sentence": 0.30, "topic": 0.35}` 로 바꿔 1회 재실행.
+3. 두 단계로도 28~42초에 안 들어오면 **더 손대지 말고** §11-4(`--no-preflight` 금지, 문장 줄이기 금지 — 판단은 주열님 몫).
+- 각 단계의 실측 초를 보고서에 적고, 마지막에 쓴 `pauses` 값을 커밋 메시지·보고서에 남긴다.
+
+### 6-4. 산출물 (지우지 않는다)
+`rendered\shorts\issue_20261214_japan_rates_trailer_final.mp4` · `.srt` · `_meta.txt` · `_final.script.txt` · `_final.script.json`
+
+## 7. 롱폼 — **재렌더 없이** 확인·메타·공개
+
+### 7-1. 파일·값 확인 (읽기만)
+1. `rendered\stats_longform_06_jp_rates.mp4` 의 **수정시각·용량**을 적는다. 기대: **2026-12-14 16:00 이후**(`#300` 렌더). 11:22 무렵(601초, edge 시절)이면 **옛 파일**이다 → 올리지 말고 §11-5.
+2. `ffprobe` 로 `duration`(**690±3**)·1920x1080·오디오 스트림 유무 확인. `_thumb.png`·`.srt`·`.script.txt` 존재 확인(없으면 `work\stats_06_jp_rates\` 에서 **복사만**).
+3. `work\stats_06_jp_rates\stats_longform_06_jp_rates_report.json` 에서 `tts_engine`=`qwen3_tts_clone` · `tts_voice`=`anchor_v2_seed202_pause` · `tts_speed`=1.0 · `duration_sec` · `vtuber_pip`=false · `chapters`(ch1~ch5) · `audio_judge`(`score`·`one_line`) · `fact_check.numbers_checked` 를 보고서에 그대로 적는다(`#300` 보고서가 없으니 이 값이 `#300` 의 기록을 겸한다).
+4. 옛 공개분이 확실히 내려갔는지 **읽기만** 확인: `rendered\takedown_cKfvzAAhlgo_report.json`·`rendered\takedown_fjEilUhhkDA_report.json` 이 있고 `ok=true` 면 통과. 리포트가 없으면 **"미확인"으로 보고서에 적고 진행**한다(같은 편이 공개로 남아 있으면 새 영상은 올리지 말고 §11-5).
+
+### 7-2. 설명란 챕터 시각만 재계산
+- `rendered\stats_longform_06_jp_rates_meta.txt` 를 **복사**해 `rendered\stats_longform_06_jp_rates_meta_new301.txt` 로 쓴다(원본 보존).
+- `[설명]` 안에서 `^\d{1,2}:\d{2}\s` 로 시작하는 **챕터 5줄**만 시각을 바꾼다: 1막 `00:00`, 2막 `ch1`, 3막 `ch1+ch2`, 4막 `+ch3`, 5막 `+ch4`(초→`MM:SS`, 반올림). 문구·수치·순서는 그대로.
+- 줄이 **5개가 아니면**(예: `00:00 오프닝` 이 남아 6개) `00:00 오프닝` 줄을 지우고 1막 줄을 `00:00` 으로 쓴다(`#297` §3-2 와 같은 처리) — 한 뒤 다시 5줄인지 확인.
+- 금지: 제목·설명에 `<` `>` 문자, `{LONGFORM_URL}` 자리표시자(있으면 지우지 말고 §11-5). `[고정댓글]`·`[해시태그]` 는 이 파일에서 그대로 둔다(§9-2 에서 따로 만든다).
+
+### 7-3. 중복 업로드 방지 (필수)
+`rendered\stats_longform_06_jp_rates_upload_report.json` 에 `url` 이 있으면(=`#299` 공개분) **이름만 바꿔** 옆으로 옮긴다(지우지 않는다):
+```bat
+move /Y rendered\stats_longform_06_jp_rates_upload_report.json rendered\stats_longform_06_jp_rates_upload_report_edge299.json
+```
+- 이걸 안 하면 업로더가 `EXIT_DUP`(종료 3)으로 막는다. `--force` 금지.
+
+### 7-4. 공개 업로드 (게이트 1회)
+```bat
+studio\.venv\Scripts\python.exe youtube_uploader.py --video rendered\stats_longform_06_jp_rates.mp4 ^
+  --meta rendered\stats_longform_06_jp_rates_meta_new301.txt --script rendered\stats_longform_06_jp_rates.script.txt ^
+  --channel "숫자로 읽는 세상" --qc-landscape --visibility public
+```
+- `--force`·`--order`·`--dry-run` 금지. **10분 이상 걸려도 끊지 않는다.**
+- 판정 §0-G. `qc_failed` 면 §11-6(재렌더·문장 수정·재업로드 금지), `needs_login`/`needs_verification` 이면 §11-7.
+- 새 `url` 을 기록한다 — 이후 모든 단계(§8·§9)가 이 URL 을 쓴다.
+
+## 8. 쇼츠 공개
+
+### 8-1. 메타
+- `rendered\shorts\issue_20261214_japan_rates_trailer_meta.txt` 의 `{LONGFORM_URL}` 을 **새 롱폼 URL** 로 전부 바꾼다. 바꾼 뒤 `findstr /C:"{LONGFORM_URL}"` 결과 **0건** 확인.
+- `rendered\shorts\issue_20261214_japan_rates_trailer_upload_report.json` 에 `url` 이 있으면 `move /Y … _upload_report_299.json` 으로 옮긴다(중복 방지, 보존).
+
+### 8-2. 업로드 (게이트 1회)
+```bat
+studio\.venv\Scripts\python.exe youtube_uploader.py --video rendered\shorts\issue_20261214_japan_rates_trailer_final.mp4 ^
+  --meta rendered\shorts\issue_20261214_japan_rates_trailer_meta.txt ^
+  --script rendered\shorts\issue_20261214_japan_rates_trailer_final.script.txt ^
+  --channel "숫자로 읽는 세상" --visibility public
+```
+- 판정 §0-H. `status=published_pin_failed`/`published_pin_unverified` 면 영상은 살리고 §9-1 에서 `--pin-only` **1회**.
+- `qc_failed` 면 `qc.stt.error_cuts`(`cut`·`reasons[].type`·`detail`)·`ratio`·`number_miss_rate` 를 그대로 적고 §11-6. **문장·숫자 수정·재업로드 금지.**
+
+## 9. 상호 고정댓글
+
+### 9-1. 쇼츠 → 본편
+쇼츠 업로드 리포트의 `pinned_comment` 에 새 롱폼 URL 이 있으면 완료. 없으면 **1회만**:
+```bat
+studio\.venv\Scripts\python.exe youtube_uploader.py --video rendered\shorts\issue_20261214_japan_rates_trailer_final.mp4 --pin-only ^
+  --channel "숫자로 읽는 세상" --meta rendered\shorts\issue_20261214_japan_rates_trailer_meta.txt
+```
+
+### 9-2. 롱폼 → 쇼츠 (`rendered\stats_longform_06_jp_rates_meta_pin2.txt`)
+`_meta_new301.txt` 를 **복사**해 `[고정댓글]` 절만 아래 3줄로 바꾼다(나머지 절 그대로):
+1. `출처: 일본 재무성(2026-11-10)·일본은행·미 연준, 교도통신·연합뉴스·닛케이·파이낸셜뉴스·이데일리 · 기준 2026-12-14`
+2. `· 일본 기준금리 1.25% → 1.50% 인상 방침 (12월 17~18일) — 1995년 이후 31년 만` / `· 엔·달러 161.72엔 / 100엔당 816.28원 (2007년 이후 최저)` / `· 미·일 금리차 2.50~2.75%p / 일본 국채비 36조 6,386억 엔 (예산의 25.6%)`
+3. `1분 요약: <새 쇼츠 URL>`
+
+```bat
+studio\.venv\Scripts\python.exe youtube_uploader.py --video-url <새 롱폼 URL> --pin-only --channel "숫자로 읽는 세상" --meta rendered\stats_longform_06_jp_rates_meta_pin2.txt
+```
+
+### 9-3. 확인 (읽기 전용, 각 1회)
+```bat
+studio\.venv\Scripts\python.exe youtube_uploader.py --video rendered\stats_longform_06_jp_rates.mp4 --pin-check --meta rendered\stats_longform_06_jp_rates_meta_pin2.txt
+studio\.venv\Scripts\python.exe youtube_uploader.py --video rendered\shorts\issue_20261214_japan_rates_trailer_final.mp4 --pin-check --meta rendered\shorts\issue_20261214_japan_rates_trailer_meta.txt
+```
+- 둘 다 `status=pinned_ok` 기대. `comment_missing`/`not_pinned` 면 9-1·9-2 를 각 **1회만** 다시 하고, 그래도 실패면 상태값을 그대로 적고 끝낸다(3회 이상 반복 금지).
+
+## 10. 보고·커밋
+
+### 10-1. `docs/reports/301_jp_qwen_publish_report.md` (신규, 표 중심 20줄 이내)
+① 발음 수정 내역: 바뀐 함수 3곳(`number_ko.space_units`·`phonetic_normalizer._finish`·`episodes_auto_ev.spoken_fix`) + 4컷 읽기 before/after(`백엔이`→`백 엔이`) + `voice_precheck` before/after(`cer`·`heard`·`missing_numbers`) ② 롱폼: 길이·용량·`tts_engine`/`tts_voice`/`tts_speed`·`vtuber_pip`·제미나이 점수(7/10)·`fact_check` 숫자 수·STT `ratio`/`number_miss_rate`·frames·새 URL ③ 쇼츠: 길이·쓴 `pauses`·`voice_info.engine`·컷별 `cer`·새 URL ④ 고정댓글 3값(쇼츠 `pinned_comment`·양쪽 `pin-check`) ⑤ 잔재 점검 결과(`alerts/latest.json` id·`voice_info` before/after) ⑥ 테스트 결과(4-4 두 명령의 요약 줄) ⑦ 남은 것·다음에 필요한 것.
+
+### 10-2. 커밋 (만진 파일만 stage, `main`, force 금지)
+1. `feat(tts): #301 숫자·단위 띄어 읽기(space_units) 공통화 + 테스트`
+2. `docs(standards): #301 발음 전용 튜닝 규칙(멈추지 않고 자동 반영)`
+3. `docs(reports): #301 일본 2편 발음 교정·롱폼/쇼츠 공개 결과`
+- 주문서 `pauses` 를 바꿨으면 그 변경은 1번 커밋에 함께 넣고 메시지 끝에 `(+ 트레일러 pauses)` 를 붙인다.
+- 마지막에 `git log --oneline -5` · `git status --short` 를 결과에 붙인다.
+
+## 11. 실패 시 (멈추고 보고)
+
+- **11-1 게이트/도구 없음**: `av.available()` False·`rollback_off` True·`tts_venv` 없음 → 값을 그대로 적고 멈춘다(다른 성우로 대체 금지).
+- **11-2 코드/테스트/읽기 불변 실패**: 실패한 테스트 이름·마지막 5줄, 또는 4-2 의 `다른 줄` 개수와 첫 5쌍. **업로드 금지.**
+- **11-3 성우 폴백**: 로그의 `edge_sunhi` 줄·`voice_info.json` 내용. **업로드 금지.**
+- **11-4 쇼츠 실패**: 발음 선검증 2회 실패(`cuts[n]` 의 `cer`·`heard`·`missing_numbers`) 또는 길이 사다리 소진(단계별 실측 초). **업로드 금지.**
+- **11-5 롱폼 파일/메타 이상**: mp4 수정시각·duration, 챕터 줄 수, `{LONGFORM_URL}`·`<` `>` 문자 발견. **업로드 금지**, 원인 1줄.
+- **11-6 `qc_failed`**: `error_cuts`(`cut`·`detail`)·`ratio`·`number_miss_rate`·`frames.problems` 를 그대로 옮긴다. **재렌더·문장 수정·재업로드 금지**(다음 지시서에서 그 문장만 고친다).
+- **11-7 로그인·인증**: `needs_login`/`needs_verification` + 화면 문구 1줄. 비밀번호 입력 금지. 사람이 집 PC 크롬 프로필에서 `숫자로 읽는 세상` 로그인해야 한다고 적는다.
+- 부분 완료는 단계별로 나눠 적는다(예: `발음 교정 완료 · 쇼츠 렌더 완료 · 롱폼 업로드 미완`).
+
+## 12. 다음 단계 (이번엔 하지 않는다)
+- 12월 18일 일본은행 결정 속보 쇼츠(별도 지시서).
+- 이 성우·이 발음 규칙을 다른 화기(미국·한국 편)에 소급 적용할지는 주열님 결정.
+- 길이 때문에 쉼을 줄였다면, 대본을 조금 줄여 다시 만드는 판단도 주열님 몫.
