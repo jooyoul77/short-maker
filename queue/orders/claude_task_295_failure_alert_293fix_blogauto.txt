@@ -30,7 +30,7 @@
 - `tests/test_queue_store.py`·`tests/test_worker_auto_upload.py`·`tests/test_blog_auto_run.py`의 **패턴**만
 
 **열지 않는다**: `docs/CLAUDE_HISTORY.md`, `.env`·`studio/.env`(값 금지·존재만), `kits/`, `models_*`, `chrome_youtube_profile/`, `studio/pipeline/**`(ffmpeg·focus_short), `econ_cartoon/**`, `cozy_lofi/**`, `queue/state.json`(읽기만 가능, 쓰기 금지).
-**호출 예산**: 수정형 130회. 넘을 것 같으면 남은 항목·이유를 적고 멈춘다.
+**호출 예산**: 수정형 130회, **턴 상한 50회**(`--max-turns`). 도구 호출은 한 턴에 3~5개씩 묶는다. 턴이 모자라면 §1(코드+테스트·커밋) → §2(재렌더·업로드) → §3 순으로 남기고, 남은 항목·이유를 보고에 적는다. `work/stats_06_jp_rates/`는 지우지 않는다(다음 실행이 `--reuse`로 이어간다). §3을 못 끝냈으면 "내일 10:30 전에 §3만 따로 필요"라고 한 줄로 알린다.
 
 ## 0-2. 금지 (어기면 이 작업은 실패다)
 
