@@ -1,0 +1,172 @@
+# 작업 #316 — 음성 4곳 코드 수정(소수·단위·사전·EQ) + 문제 문장 6개 샘플 1개
+
+작성: 금떵이 2026-12-15 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 기준 커밋 `f68be73`(main)
+성격: `docs/reports/312_voice_engineering_review.md` 의 「오늘 바로 할 3개」 + 「전환음 약화」 중 **코드로 닫히는 4건만** 적용하고, 주열님이 귀에 걸린 문장 6개로 **20~25초 샘플 mp3 1개**를 뽑아 Drive 에 올린다. 수정 전 값을 먼저 찍어 두고(§1) 수정 후 같은 문장으로 비교한다.
+**전체 롱폼 재렌더·mp4 렌더·유튜브/클립 업로드·쇼츠 발행 없음.** 결과물은 코드 + 테스트 + 샘플 mp3 + 보고서 1건이다.
+
+## 0. 규칙 (어기면 실패)
+1. 고치는 기존 파일은 **5개만**: `ai_gateway/tts_numbers.py`, `studio/pipeline/number_ko.py`, `studio/pipeline/pronunciation_dict.json`, `ai_gateway/audio_mastering.py`, `tests/test_audio_mastering.py`.
+   새로 만드는 것은 **3개만**: `tests/test_voice_fixes_316.py`, `tools/voice_sample_316.py`, `docs/reports/316_voice_fixes_report.md`.
+   그 밖의 운영 코드·대본(`docs/orders/**`)·주문서·`queue/**`·`studio/pipeline/phonetic_normalizer.py` 수정 금지.
+2. **롱폼 재렌더·mp4 렌더·업로드 금지.** `git add -A` 금지 · `rendered\**`·`work\**`·`*.mp4`·`*.wav`·`*.mp3` stage 금지 · force push 금지.
+3. **TTS 합성은 이 작업의 6문장만**(예비 문장 포함 최대 8문장). `set TTS_NO_FALLBACK=1` 로 실행하고, 결과에 `edge_sunhi`·`engine: fallback`·`ok: false` 가 보이면 **샘플을 올리지 말고** §9.
+4. **발음 사전은 §4 의 5개 키만 추가**한다. 기존 `replace`·`stt_equiv`·`spoken_fix` 항목 수정·삭제 금지(특히 `"100엔이": "100엔, 이"` 는 #307 결정이라 건드리지 않는다).
+5. **게이트·임계값 우회 금지** — `stt_equiv` 로 STT 를 속이는 항목 추가, `WORD_SIM_MIN`·`CUT_CER_MAX` 수정, `--no-preflight` 류 사용 금지.
+6. **전체 `pytest tests` 금지.** §6 의 파일만.
+7. `#314`(컷4 재렌더·공개)·`#315`(코지 시안)의 파일·커밋을 되돌리지 않는다. `queue/state.json` 수정 금지. 영상 삭제·비공개 전환 금지.
+8. 실패하면 **부분만 커밋해 남기지 말고** §9 에 적은 대로 멈추고 그때까지의 측정값을 보고한다.
+
+## 1. 상태 확인 + 수정 전 값 (읽기만, 5분)
+```bat
+cd /d D:\shorts-maker
+git pull --ff-only || git pull --rebase
+git status --short
+git log --oneline -3
+studio\.venv\Scripts\python.exe -c "import sys;sys.path.insert(0,'.');from stats_longform.common import tts_text;S=['지난달 소비는 전년보다 19.4퍼센트 늘었습니다.','한국은행이 기준금리를 4.25퍼센트로 올렸어요.','환전하는 날의 환율을 꼭 확인하세요.','이번이 석 달 만입니다.','거세질까 봐 손을 썼어요.','영원하지 않아요.','원·달러 환율은 1,327.7원이에요.','3.5리터짜리예요.'];[print(repr(t),'->',repr(tts_text(t,natural=True))) for t in S]"
+```
+- 기대(수정 전, 이 값을 보고서 「수정 전」 열에 그대로 붙인다):
+  - `19.4퍼센트` → `십구 점 사 퍼센트`
+  - `4.25퍼센트` → `사 점 이 오 퍼센트`
+  - `환율을` → `환율을` (그대로 — 사전에 없음)
+  - `석 달` → `석 달` / `거세질까 봐` → `거세질까 봐` / `영원하지` → **`영 원하지`**
+  - `1,327.7원` → `천삼백이십칠 점 칠 원` · `3.5리터` → `삼 점 오 리터`
+- `git status --short` 가 깨끗해야 한다. 이미 수정된 파일이 보이면 **커밋하지 말고** 무엇인지 보고서에 적는다.
+
+## 2. 수정 1 — 소수 붙여 읽기 (`ai_gateway/tts_numbers.py`)
+지금은 `19.4` 를 `십구 점 사`(3토큰)로 띄워 읽어 뭉개진다(증상 5·6·9). **붙여 쓰되(1토큰) 단위 앞 공백은 유지**한다. 세 줄을 **함께** 고쳐야 한다 — 66행만 고치면 `3.5리터`→`삼점오리터`, `1,327.7원`→`천삼백이십칠점칠원` 처럼 단위까지 붙는다.
+1. 49행
+   - 전: `_UNIT_AFTER_DEC = re.compile(r"(점 [영일이삼사오육칠팔구]+)(?=[원억조])")`
+   - 후: `_UNIT_AFTER_DEC = re.compile(r"(점[영일이삼사오육칠팔구]+)(?=[원억조])")`
+2. 66행 (`rep` 안)
+   - 전: `s += (" 점 " if natural else "점") + _digits(frac)`
+   - 후: `s += "점" + _digits(frac)`
+3. 75행 (natural 블록 마지막)
+   - 전: `t = re.sub(r"(점 [영일이삼사오육칠팔구](?: [영일이삼사오육칠팔구])*)(?=[가-힣])", r"\1 ", t)   # #299`
+   - 후: `t = re.sub(r"(점[영일이삼사오육칠팔구]+)(?=[가-힣])", r"\1 ", t)   # #316`
+- 주석 1줄 추가: `# #316: 소수는 붙여 읽고(십구점사) 단위만 띄운다(#299 의 '점' 분리는 Qwen 이 뭉갰다).`
+- **`4.00 → 사`(`:64` 끝 0 제거)는 손대지 않는다** — 312 보고서가 STT 확인 후 결정으로 보류했다. 테스트에도 넣지 않는다.
+
+기대(수정 후 — 이 값을 테스트와 보고서에 쓴다):
+
+| 입력 | 수정 전 | 수정 후 |
+|---|---|---|
+| 지난달 소비는 전년보다 19.4퍼센트 늘었습니다. | 십구 점 사 퍼센트 | **십구점사 퍼센트** |
+| 한국은행이 기준금리를 4.25퍼센트로 올렸어요. | 사 점 이 오 퍼센트로 | **사점이오 퍼센트로** |
+| 0.25퍼센트포인트 올려 4.25퍼센트가 됐어요. | 영 점 이 오 / 사 점 이 오 | **영점이오 퍼센트포인트 올려 사점이오 퍼센트가** |
+| 원·달러 환율은 1,327.7원이에요. | 천삼백이십칠 점 칠 원 | **천삼백이십칠점칠 원이에요** (원은 띄움 유지) |
+| 3.5리터짜리예요. | 삼 점 오 리터짜리 | **삼점오 리터짜리** (리터는 띄움 유지) |
+| 금리는 3.11퍼센트였어요. | 삼 점 일 일 퍼센트 | **삼점일일 퍼센트** |
+
+## 3. 수정 2 — 단위 오분리 (`studio/pipeline/number_ko.py` `space_units`, 45행)
+`_UNIT_SPACE_RE` 가 한글 수사 + 단위를 무조건 띄워서 **`영원하지` → `영 원하지`**, **`1,320원대입니다` → `천삼백이십원대입니다`**(뒤 `(?![가-힣]*다\b)` 가 막음) 로 깨진다(312 보고서 §2 추가 오독).
+1. `_UNIT_SPACE_RE` 의 `(?![가-힣]*다\b)` 를 제거한다.
+2. 낱말을 잘못 쪼갠 경우를 되돌리는 규칙을 넣는다(예: `_WORD_KEEP = re.compile(r"영 원(?=하|한|할|해|했|히|$)")` → 치환 뒤 `"영원"` 으로 복원). **방법은 자유지만 아래 §6 테스트를 모두 만족해야 한다.**
+3. `space_units` docstring 에 `#316: '영원하지' 오분리·'원대입니다' 미분리 수정` 을 한 줄 남긴다.
+- 이 함수는 `phonetic_normalizer._finish` 가 마지막에 부르므로 `tts_text` 전 채널에 걸린다. **`년` 은 건드리지 않는다** (`19년 만에`·`십구년 만에` 는 #301/#302 테스트가 고정한 기대값이다. 312 보고서 §2 의 `31년 → 삼십일 년` 은 이번 범위 밖).
+
+기대(수정 후):
+
+| 입력(`space_units` 직접) | 기대 |
+|---|---|
+| `영원하지 않아요.` | `영원하지 않아요.` |
+| `영원히` / `영원한 사랑` | 그대로 |
+| `팔백십육원이에요` | `팔백십육 원이에요` |
+| `천삼백이십원대입니다` | `천삼백이십 원대입니다` |
+| `백엔이` | `백 엔이` (기존 유지) |
+| `엔화는 반대예요` | 그대로 |
+| `space_units(space_units(x))` | `space_units(x)` (멱등) |
+
+## 4. 수정 3 — 발음 사전 5건 (`studio/pipeline/pronunciation_dict.json`)
+`spoken_fix` 에 **아래 5개만** 추가한다(합성 입력에만 적용, 화면 자막 불변 — #296 원칙). JSON 키 순서·들여쓰기 2칸·`ensure_ascii=False` 유지, 기존 키는 그대로 둔다.
+```json
+    "석 달": "석딸",
+    "환율을": "환유를",
+    "약할까요": "야칼까요",
+    "이익은": "이이근",
+    "거세질까 봐": "거세질까봐"
+```
+- `_comment` 에 `#316: 주열님 귀 확인 5건(석 달·환율을·약할까요·이익은·거세질까 봐)` 를 덧붙인다.
+- `stt_equiv` 에는 **아무것도 추가하지 않는다**(검수 게이트를 속이면 안 된다).
+- 기대(수정 후 `tts_text(natural=True)`):
+
+| 입력 | 수정 전 | 수정 후 |
+|---|---|---|
+| 환전하는 날의 환율을 꼭 확인하세요. | 환율을 | **환유를** |
+| 이번이 석 달 만입니다. | 석 달 | **석딸** |
+| 거세질까 봐 손을 썼어요. | 거세질까 봐 | **거세질까봐** |
+| 왜 약할까요? | 약할까요 | **야칼까요** |
+| 이 이익은 순식간에 사라지거든요. | 이익은 | **이이근** |
+
+## 5. 수정 4 — 고역 EQ 축소 (`ai_gateway/audio_mastering.py:78~86` `ECON_ANCHOR_FILTER`)
+"바람 새는" 소리의 주 원인은 마스터 체인이다(312 보고서 §3-3: 2.5kHz↑ 점유율이 raw −18.2dB → 마스터 −12.9dB). 이 필터는 `longform_render.py:298`·`shorts_02.py:412` 가 쓰는 **실제 롱폼 마스터 체인**이다.
+- 81행: `"equalizer=f=3200:t=q:w=1.4:g=3.0,"` → `"equalizer=f=3200:t=q:w=1.4:g=1.5,"`
+- 82행: `"equalizer=f=5200:t=q:w=1.6:g=2.0,"` → `"equalizer=f=5200:t=q:w=1.6:g=0.5,"`
+- 나머지 줄(highpass·180·900·acompressor·loudnorm)은 그대로. `ANNOUNCER_FILTER`(소희 경로)도 그대로.
+- `tests/test_audio_mastering.py:21~22` 의 기대 문자열을 `g=1.5` / `g=0.5` 로 고친다(이 파일만).
+- `tools/voice_anchor_266.py`·`tools/voice_tone_samples.py` 안의 같은 문자열은 **과거 샘플 도구라 건드리지 않는다**(§7 의 새 샘플은 `am.get_econ_anchor_filter()` 를 써서 자동으로 새 값을 탄다).
+
+## 6. 테스트
+1. 새 파일 `tests/test_voice_fixes_316.py` 에 아래를 넣는다(네트워크·GPU·TTS 0회, `tts_text`/`space_units`/필터 문자열만):
+   - §2 기대표 6행을 `tts_text(..., natural=True)` 로 검사.
+   - `"4.00"` 은 넣지 않는다(보류 항목).
+   - §3 기대표 7행(`space_units` 직접 + 멱등).
+   - §4 기대표 5행.
+   - `ECON_ANCHOR_FILTER` 에 `g=1.5`·`g=0.5` 가 있고 `g=3.0`(3200)·`g=2.0`(5200) 이 **없음**.
+   - `phonetic_normalizer.verify(원문, tts_text(...))["ok"] is True` — §2·§4 문장 2~3개.
+2. 실행(이 목록만):
+```bat
+studio\.venv\Scripts\python.exe -m pytest -q tests\test_voice_fixes_316.py tests\test_phonetic_units_301.py tests\test_phonetic_units_302.py tests\test_number_ko.py tests\test_audio_mastering.py tests\test_pronunciation_latin.py tests\test_econ_voice.py
+```
+- 기대: `test_voice_fixes_316` 전부 통과.
+- **미리 알려 둔다 — 이번 작업 전부터 실패하던 2건**: `test_phonetic_units_301.py::test_tts_text_spaces_units`·`test_phonetic_units_302.py::test_tts_text_spaces_units` 는 `pronunciation_dict.replace` 의 `"100엔이": "100엔, 이"`(#307) 때문에 기대값 `백 엔이` 가 실제 `백 엔, 이` 로 어긋나 실패한다(수정 전 `f68be73` 에서도 동일). **고치지 말고 그대로 두고** 보고서에 적는다. 판정은 "**새 실패가 늘지 않았는가**"(이 2건 말고 실패 0)로 한다.
+- 새 실패가 생기면 그 원인이 §2~§5 중 어디인지 최소 수정으로 닫는다(테스트 기대값을 느슨하게 고쳐 통과시키는 것 금지).
+
+## 7. 샘플 mp3 1개 (`anchor_v2_seed202_pause` + 수정된 EQ)
+### 7-1. 문장 6개 (순서 고정 — 화면 표기 그대로, 소리는 `tts_text(natural=True)` 가 만든다)
+| # | 표시 문장 | 확인하는 수정 |
+|---|---|---|
+| 1 | 지난달 소비는 전년보다 19.4퍼센트 늘었습니다. | 수정 1 (십구점사) |
+| 2 | 한국은행이 기준금리를 4.25퍼센트로 올렸어요. | 수정 1 (사점이오) |
+| 3 | 환전하는 날의 환율을 꼭 확인하세요. | 수정 3 (환유를) |
+| 4 | 이번이 석 달 만입니다. | 수정 3 (석딸) |
+| 5 | 거세질까 봐 손을 썼어요. | 수정 3 (거세질까봐) |
+| 6 | 영원하지 않아요. | 수정 2 (영원하지) |
+
+### 7-2. 스크립트 `tools/voice_sample_316.py` (신규, 커밋한다)
+- `stats_longform.common.tts_text(문장, natural=True)` 로 소리 문장을 만든다(수정된 코드 경로를 그대로 탄다). 만든 소리 문장 6개를 화면에 출력하고 `work\316_sample\manifest.json` 에 남긴다.
+- 합성: `studio.tools.anchor_voice.batch(items, fallback=None, log=print)` — `items=[{"text": 소리문장, "out": r"work\316_sample\clone\s00.wav"}, ...]`. 결과가 `engine != "qwen3_tts_clone"` 이거나 `ok` 가 없으면 **중단**(폴백 금지).
+- 이어 붙이기: 48kHz·모노·`pcm_s16le` wav 들을 **0.40초 무음**으로 사이를 띄워 concat(롱폼 `GAP_S` 와 같은 값).
+- 마스터: `from ai_gateway.audio_mastering import master_econ_anchor_voice` 로 **전체를 한 번에**(수정된 EQ).
+- mp3: 48kHz 모노 `-b:a 192k`.
+- Drive: `from studio.tools.voice_design_lab import publish` → `publish([mp3], sub=("voice_sample_316",))`. 결과 `ok` 와 `dir` 를 출력. **Drive 에 올리는 파일은 `sample_316_after.mp3` 1개만**(manifest·wav 는 올리지 않는다).
+- 출력 요약(보고서에 붙인다): 문장별 소리 문장·길이, 전체 길이(초), LUFS·트루피크(`measure_loudness`), 파일 크기, `engine`, Drive 경로.
+```bat
+set TTS_NO_FALLBACK=1
+studio\.venv\Scripts\python.exe tools\voice_sample_316.py --out work\316_sample --drive
+```
+- **10분 이상 걸려도 끊지 않는다**(모델 1회 로드 + 6문장).
+- 길이 목표 **20~30초**. 18초 미만이면 예비 문장 2개(`왜 약할까요?` · `이 이익은 순식간에 사라지거든요.` — 수정 3 나머지 2건 확인)를 **뒤에 붙여** 20~28초로 맞춘다. 30초를 넘으면 예비 문장을 넣지 않는다.
+
+### 7-3. 확인
+- `sample_316_after.mp3` 가 20~30초이고 LUFS 가 −15.0~−13.0 인지 `measure_loudness` 로 확인한다(값이 벗어나면 억지 보정하지 말고 그대로 보고).
+- 샘플의 소리 문장 6개가 §4·§2 기대와 **글자 단위로 같은지** 출력으로 확인한다(다르면 그 문장을 보고서에 적는다 — 모델이 사전 치환 표기를 다시 오독할 수 있다는 312 보고서의 위험).
+
+## 8. 보고서 · 커밋
+`docs/reports/316_voice_fixes_report.md` — 표 4개는 숫자를 지어내지 말고 **실행 출력 그대로**:
+1. 수정 전/후 `tts_text` 표(§2·§4, 11행).
+2. `space_units` 표(§3, 7행) + 멱등.
+3. 테스트 결과(파일별 passed/failed, 위 2건은 「이전부터 실패」로 표시).
+4. 샘플 정보(문장별 소리 문장·길이, 전체 초, LUFS·TP, `engine`, Drive 경로, mp3 크기).
+5. 하지 않은 것: `4.00` 끝 0 처리(보류), `년` 공백, 문장 분할, 샘플링·참조 교체, 전체 재렌더(명시).
+```bat
+git add ai_gateway/tts_numbers.py studio/pipeline/number_ko.py studio/pipeline/pronunciation_dict.json ai_gateway/audio_mastering.py tests/test_audio_mastering.py tests/test_voice_fixes_316.py tools/voice_sample_316.py docs/reports/316_voice_fixes_report.md
+git commit -m "fix(voice): #316 소수 붙여 읽기·단위 오분리·발음 사전 5건·고역 EQ 축소 + 6문장 샘플"
+git pull --rebase; git push
+```
+- 커밋 메시지에 수치를 넣지 않는다. push 실패 시 `--force` 금지 — `git pull --rebase` 후 1회만 재시도.
+
+## 9. 실패했을 때
+- TTS 실패(`engine` 이 clone 아님·`ok` 없음·시간 초과): **샘플 업로드 금지**, 코드·테스트·보고서만 커밋하고 보고서에 `샘플 미생성: <오류 마지막 200자>` 를 적는다. Drive 에 빈 파일·부분 파일을 남기지 않는다.
+- 테스트가 새로 깨짐: 그 수정을 되돌리고(§2~§5 중 해당 항목) 나머지만 커밋, 보고서에 어느 항목이 왜 안 되는지 적는다.
+- `pronunciation_dict.json` 이 시작부터 수정 상태: 커밋에 섞지 말고 파일 상태를 보고서에 적는다.
+- 판단이 서지 않으면 멈추고 `docs/reports/316_voice_fixes_report.md` 에 「중단 지점·측정값·다음에 필요한 것」을 남긴 뒤 끝낸다(임의로 범위를 넓히지 않는다).
