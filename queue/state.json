@@ -3821,6 +3821,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_da1a00d1623b3b55": {
+      "name": "claude_task_307_trim_tail_rerender_and_publish.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-14 23:45:26",
+      "updated_at": "2026-12-14 23:45:26",
+      "pending_since": "2026-12-14 23:45:26",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
