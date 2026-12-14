@@ -1,0 +1,318 @@
+# 작업 #300 — 일본 경제 롱폼·트레일러 쇼츠 **성우만** 로컬 Qwen(잠근 `seed202_pause`)으로 교체
+
+작성: 금떵이 2026-12-14 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 기준 커밋 `9e20cd5` · 기준일 **2026-12-14**
+성격: ① 기존 공개 2편 비공개 ② 코드에 롱폼 `--engine anchor_v2` + 폴백 금지 가드 ③ **음성만** 재합성·재렌더 ④ 설명란 챕터 시각만 새 오디오에 맞춰 재계산 ⑤ 재공개 ⑥ 상호 고정댓글 ⑦ 보고.
+**차트·이미지·대본·자막 숫자·썸네일·구성은 그대로 둔다.** 바뀌는 것은 ① 음성 ② 그 길이에 맞춘 자막 타이밍 ③ 설명란 챕터 시각뿐이다.
+
+주열님 지시(직접 확인 후):
+- `#299` 로 올라간 `edge_sunhi` 결과물을 직접 듣고 **"기계음이 많이 느껴진다"** · **"교체해볼까? 음만 다시해서?"**
+- 2026-12-14 재확인: `anchor_v2_seed202_pause_-20lufs.mp3`(1번 `seed202_pause`)를 직접 듣고 **"성우체가 (좋다)"** → 이 성우로 **확정**.
+
+## 0. 목표와 "끝났다"는 증거
+
+| # | 항목 | "끝났다"는 증거 |
+|---|---|---|
+| A | 기존 롱폼 내림 | `rendered\takedown_cKfvzAAhlgo_report.json` 에 `before=공개 → after=비공개`, `ok=true` |
+| B | 기존 쇼츠 내림 | `rendered\takedown_fjEilUhhkDA_report.json` 에 `ok=true` (A·B 둘 다 확인되기 전에는 **어떤 업로드도 하지 않는다**) |
+| C | 롱폼 성우 교체 | `work\stats_06_jp_rates\stats_longform_06_jp_rates_report.json` → `tts_engine="qwen3_tts_clone"` · `tts_voice="anchor_v2_seed202_pause"` · `tts_speed=1.0` · `duration_sec` 600~900 · `vtuber_pip=false` |
+| D | 롱폼 재공개 | `rendered\stats_longform_06_jp_rates_upload_report.json` → `status` published 계열 · `aspect.landscape=true` · `qc.stt.ratio ≥ 0.90` · `number_miss_rate ≤ 0.03` · `qc.frames.problems=[]` · 새 `url` |
+| E | 쇼츠 성우 교체 | `rendered\shorts\voice_info.json` → `engine="qwen3_tts_clone"` · `speed=1.0` (edge_sunhi 아님) |
+| F | 쇼츠 재공개 | `rendered\shorts\issue_20261214_japan_rates_trailer_upload_report.json` → published · `aspect.portrait` · 28~42초 · 고정댓글에 **새 롱폼 URL** |
+| G | 상호 연결 | 롱폼 고정댓글 `1분 요약: <새 쇼츠 URL>` · 양쪽 `--pin-check` = `status=pinned_ok` |
+| H | 음성 증거 | 교체 전/후 톤 수치(아래 §11) · 제미나이 음성 감수 점수(이전 `4/10`) · `work\300_voice\` 샘플 |
+| I | 기록 | `docs/reports/300_swap_jp_voice_qwen_report.md` + 커밋 4개 + `main` push |
+
+**이번 작업에서 하지 않는 것**: 대본 문장·수치·장면 변경, 차트·이미지·썸네일 재생성, 앵커(만화·실사) 추가, 게이트 임계값 변경, 유료 모델·결제, 새 주제·다른 채널·블로그, 스케줄러 등록/삭제, **새 음색 만들기(VoiceDesign 재생성 금지 — 잠근 참조 음성 복제만)**, `queue/` 손작성.
+
+## 0-1. 읽기·실행 범위 (토큰·턴)
+
+- 워커 턴 상한 50, 실행 타임아웃 4시간. **한 턴에 3~5개씩 묶는다.**
+- 읽는다(같은 파일 두 번 금지): `stats_longform/longform_render.py`(139~161 · 206~270 · 660~690 · 735~790 · 840~850), `stats_longform/shorts_02.py`(241~262 · 344~412), `studio/tools/anchor_voice.py`(79~160), `docs/reviews/voice_design_config.json`(`anchor_v2` 절), `docs/reports/299_remake_jp_report.md`, `docs/orders/issue_20261214_japan_rates_trailer.json`, `STANDARDS.md` §16.
+- 열지 않는다: `.env`·`studio/.env`(값 금지), `econ_cartoon/**`·`blog_auto/**`·`cozy_lofi/**`, `docs/CLAUDE_HISTORY.md`, `rendered/**`·`work/**`(읽기·산출물만).
+- `pytest tests` 전체는 **1회만** (§5 끝).
+
+## 0-2. 금지 (어기면 실패)
+
+1. **A·B(비공개 확인) 전에 업로드 금지.** 하나라도 `비공개` 확인이 안 되면 새 영상을 올리지 않고 §12-1로 멈춘다.
+2. **삭제 금지.** `videos.delete`·"영구 삭제" 금지. **비공개(private)까지만.**
+3. **폴백 금지(이번 작업의 핵심).** `anchor_v2` 합성이 실패하면 **`edge_sunhi` 로 조용히 내려가지 말고 멈춘다.** 주열님이 버린 목소리로 다시 올리면 이 작업은 실패다.
+4. **대본 불변.** 롱폼 `script.json`·`episodes_auto_jp_rates.py` `NARRATION` 을 고치지 않는다. 쇼츠는 §9-3의 사다리(쉼 → 군더더기) 밖에서 문장을 바꾸지 않는다. **숫자는 어떤 경우에도 줄이거나 바꾸지 않는다.**
+5. **게이트 우회 금지**: `--force`·`--skip-preview`·`--no-preflight`·`stt_equiv` 추가·임계값 인하 금지. 업로더에 `--order` 를 넘기지 않는다.
+6. **새 음색 금지**: `qwen3_tts_voice_design_worker.py`·`voice_design_lab` 을 이번에 돌리지 않는다. `seoyeon`(실존 아나운서 참조) 복제 금지(#205 규칙).
+7. **비밀값 금지**: `.env`·쿠키·토큰 값 출력·커밋 금지. `GEMINI_API_KEY` 는 존재 여부만. `TTS_NO_FALLBACK` 은 **그 명령창에서만** set 하고 `.env` 에 쓰지 않는다.
+8. `git add -A` 금지(만진 파일만 stage), `rendered/**`·`work/**`·`output/**`·`*.mp4`·`*.wav` stage 금지, force push 금지, 브랜치 `main` 그대로.
+9. 같은 실패를 반복하지 않는다. 실패는 **원인 1줄 + 다음에 필요한 것 1줄**로 남기고 §12에서 멈춘다.
+
+## 1. 지금 상태 (실측 — 지어내지 말고 그대로 인용)
+
+| 대상 | 값 |
+|---|---|
+| 롱폼(공개중) | `https://www.youtube.com/watch?v=cKfvzAAhlgo` · 10:09 · 175MB · 1920x1080 · STT 0.971 · 숫자 누락 0 · 성우 `edge_sunhi` |
+| 쇼츠(공개중) | `https://youtube.com/shorts/fjEilUhhkDA` · 39.4초 · 1080x1920 · 성우 `edge_sunhi` |
+| 롱폼 대본 | `work\stats_06_jp_rates\script.json` · 다섯 챕터 · 4,816자 · `~니다` 16%(#298 사람 말투) · **그대로 쓴다** |
+| 트레일러 주문서 | `docs\orders\issue_20261214_japan_rates_trailer.json` · 7비트 199자 · `anchor=none`·`vtuber=false`·`script_mode=trailer`·**`tts_engine=edge_sunhi`**(→ `anchor_v2` 로 바꾼다) |
+| 롱폼 산출물 | `rendered\stats_longform_06_jp_rates.mp4` · `rendered\stats_longform_06_jp_rates_meta.txt` · `.srt` · `.script.txt` · `_thumb.png` |
+| 쇼츠 산출물 | `rendered\shorts\issue_20261214_japan_rates_trailer_final.mp4` · `..._meta.txt` · `..._final.script.txt` · `rendered\shorts\voice_info.json` |
+| 이전 음성 심사 | 롱폼 제미나이 음성 감수 **4/10**(`#299` 보고서 ⑧) — 새 점수를 이것과 비교한다 |
+| 폴백 위험 지점 | `longform_render.make_voice` 222행 `eng_eff = "qwen3_tts" if str(eng).startswith("qwen") else "edge_sunhi"` — `qwen3_tts_clone` 이 **`qwen3_tts` 로 뭉개져 1.17배속**이 걸린다(반드시 고친다) |
+| 쇼츠 폴백 지점 | `shorts_02.py` 351행 `if eng == "anchor_v2" and not av.available(): eng = "edge_sunhi"` · 247~253행 `fallback=lambda it: ev.speak_many(...)` — 조용히 SunHi 로 내려간다(가드 추가) |
+
+## 2. 성우 확정 — `anchor_v2_seed202_pause` (로컬 Qwen3-TTS 참조 복제)
+
+| 항목 | 값 |
+|---|---|
+| 성우 라벨(리포트에 쓸 이름) | **`anchor_v2_seed202_pause`** |
+| 참조 음성 | `studio\assets\voices\anchor_v2_seed202_pause.wav` · sha256 앞16 `ebe21090fd5b6980` · 7.12초 · 24kHz mono · F0 중앙 197.5Hz · 294.9음절/분 |
+| 참조 대본(ref_text) | `경제 소식입니다. 오전 국내 주요지수는 안정적인 흐름으로 거래를 시작했습니다.` |
+| 모델 | `Qwen/Qwen3-TTS-12Hz-1.7B-Base` (Apache-2.0, `models_audio\Qwen__Qwen3-TTS-12Hz-1.7B-Base`) · RTX 4070 · tts_venv |
+| 방식 | `generate_voice_clone` ICL(x_vector_only=False) · 프롬프트 1회 캐시 · 시드 **202** 고정 · 원본 대비 음색 일관(11/11컷, #209) |
+| 잠금 기록 | `docs\reviews\voice_design_config.json` → `locked=true` · `anchor_v2.selected_candidate="candidate_4_seed202_pause"` · `selected_by="주열님(2026-12-12, #207 A/B/C 중 B)"` |
+| 이번에 쓰는 엔진 이름 | 롱폼: `--engine anchor_v2` (이번에 추가) · 쇼츠: 주문서 `"tts_engine": "anchor_v2"`(이미 지원) |
+| 속도 | `tts_speed("qwen3_tts_clone")` = **1.0** (`common.NO_SPEEDUP_ENGINES` 에 이미 포함). 1.17배속 걸면 안 된다 |
+
+### 2-1. 쓰지 않는 것(이유까지 확인)
+- `edge_sunhi`: 주열님이 "기계음"이라고 버린 목소리. **폴백 금지.**
+- `qwen`(=`speaker "Sohee"`, 소희): 리빙픽 제품 쇼츠 음색. 이 채널 성우가 아니다.
+- `seoyeon`: `docs\reviews\seoyeon_ref_tone.json` 은 실존 아나운서 참조 클립의 **톤 수치만** 저장한 것(CC BY-NC). 복제 금지.
+- `anchor_30s`(seed 401/402 VoiceDesign 후보), 새 VoiceDesign 샘플: #207 에서 채택되지 않은 후보 / 새 음색 만들기. 이번엔 쓰지 않는다.
+- `econ_voice` 의 `tts_engine` 키만 바꾸는 방법: `speak_many` 는 `ENGINE="edge_sunhi"` 고정이라 **아무 일도 일어나지 않는다.** 그래서 아래 코드 변경이 필요하다.
+
+### 2-2. 시작 전 확인 (1회, 실패면 §12-7로 멈춘다)
+```bat
+cd /d D:\shorts-maker
+studio\.venv\Scripts\python.exe -c "from studio.tools import anchor_voice as av; print('available', av.available(), 'rollback_off', av.rollback_off(), 'locked', bool(av.locked()))"
+```
+- 기대: `available True rollback_off False locked True`.
+- `rollback_off True` 면 `ANCHOR_V2_TTS=0` 이 `studio/.env` 에 있는 것이다. **값을 지우거나 바꾸지 말고** 멈춰서 보고한다(주열님 결정 사항).
+
+## 3. 코드 변경 A — 롱폼 `--engine anchor_v2` (파일 1개, 작게)
+
+### 3-1. `stats_longform\longform_render.py`
+**(1) CLI 677행**
+```python
+ap.add_argument("--engine", default="edge", choices=["qwen", "edge", "anchor_v2"],
+                help="edge(기본) | qwen(소희) | anchor_v2(잠근 성우 복제 seed202_pause·폴백 없음)")
+```
+**(2) `_tts_batch` 139행 함수 맨 앞에 분기 추가** (기존 `jobs = WORK / "tts_jobs.json"` 앞)
+```python
+def _tts_batch(items: list[dict], engine: str):
+    if engine == "anchor_v2":                       # #300: 잠근 성우 복제. 폴백 없음(실패=중단)
+        from studio.tools import anchor_voice as av
+        if not av.available():
+            raise RuntimeError("anchor_v2 사용 불가(잠금 sha·tts_venv·모델 중 하나 없음) — 폴백하지 않는다")
+        log(f"Qwen3-TTS 참조 복제 {len(items)}문장 (anchor_v2_seed202_pause)")
+        r = av.batch(items, engine="qwen", fallback=None, log=log)
+        if r.get("engine") != "qwen3_tts_clone":
+            raise RuntimeError(f"anchor_v2 합성 실패: {str(r.get('error'))[:200]} — edge 폴백 금지")
+        return "qwen3_tts_clone"
+    jobs = WORK / "tts_jobs.json"
+```
+**(3) `make_voice` 210~222행**
+```python
+    want_qwen = engine == "qwen"
+    want_clone = engine == "anchor_v2"
+    vd = WORK / "voice" / ("clone" if want_clone else ("qwen" if want_qwen else "sunhi"))
+    ...
+    eng = _tts_batch(items, engine)
+    if eng == "edge_sunhi" and (want_qwen or want_clone):     # 이번 작업에서는 실패로 본다
+        log("Qwen3-TTS 미사용 → edge_sunhi 폴백")
+    eng_eff = {"qwen3_tts": "qwen3_tts", "qwen3_tts_clone": "qwen3_tts_clone"}.get(str(eng), "edge_sunhi")
+```
+> 222행의 `startswith("qwen")` 를 **반드시** 위 dict 로 바꾼다. 그대로 두면 `qwen3_tts_clone` 이 `qwen3_tts` 로 판정돼 **1.17배속**이 걸리고, 잠근 성우의 쉼·속도가 망가진다.
+
+**(4) `tts_voice` 270행**
+```python
+            "tts_voice": ("anchor_v2_seed202_pause" if eng_eff == "qwen3_tts_clone"
+                          else (econ_voice.VOICE if eng_eff == "edge_sunhi" else "Sohee")),
+```
+- 773행 `v = make_voice(script, chs, a.engine, a.reuse)` 는 그대로.
+- 사전검증 755행 `mode="auto" if a.engine == "edge" else "cached"` 는 그대로 둔다(클론은 캐시 wav 가 없으면 `unknown` → 경고 후 진행. 실제 길이는 §8-3 에서 확인).
+
+## 4. 코드 변경 B — 쇼츠 폴백 금지 가드 (`stats_longform\shorts_02.py`)
+
+```python
+import os                                   # 파일 맨 위 import 목록에 추가
+
+def _tts(items: list[dict], state: dict | None = None) -> dict:
+    eng = ECON_ENGINE or ev.ENGINE
+    no_fb = os.environ.get("TTS_NO_FALLBACK", "").strip() == "1"
+    ...
+    elif eng == "anchor_v2":
+        r = av.batch(items, engine="qwen",
+                     fallback=(None if no_fb else (lambda it: ev.speak_many(it, log=log))), log=log)
+        if r.get("engine") == "none":
+            raise RuntimeError(f"TTS 합성 실패: {r.get('error')}")
+        ...
+def make_voice(reuse: bool, *, pauses: dict | None = None) -> dict:
+    ...
+    if eng == "anchor_v2" and not av.available():
+        if os.environ.get("TTS_NO_FALLBACK", "").strip() == "1":
+            raise RuntimeError("anchor_v2 사용 불가 — TTS_NO_FALLBACK=1 이라 폴백하지 않는다")
+        eng = "edge_sunhi"
+```
+- 353행 `tag = {..., "qwen": "qwen"}.get(eng, "clone")` 는 이미 `anchor_v2 → "clone"` 이라 그대로 둔다.
+
+## 5. 테스트 (합성 0회)
+
+- `tests\test_tts_no_fallback.py` 신규 1개: `TTS_NO_FALLBACK=1` + `av.available()` False → `s2.make_voice(False)` 가 `RuntimeError`(문구에 `anchor_v2`)로 멈춘다. 합성은 0회(`s2.WORK`=`tmp_path`, 실패가 합성 전에 나야 한다).
+- `tests\test_longform_engine_anchor.py` 신규 1개: `longform_render.build_parser()`(없으면 `argparse` 부분만 떼어 확인) 로 `--engine anchor_v2` 가 파싱되고, `_tts_batch([], "anchor_v2")` 가 `av.available()` False 를 monkeypatch 했을 때 `RuntimeError`(문구에 `anchor_v2`)를 던진다.
+
+```bat
+studio\.venv\Scripts\python.exe -m pytest tests\test_tts_no_fallback.py tests\test_longform_engine_anchor.py tests\test_anchor_emphasis.py tests\test_preflight_audio_timing.py -q
+studio\.venv\Scripts\python.exe -m stats_longform.longform_render --help | findstr /C:"anchor_v2"
+```
+- `longform_render` 에 `build_parser()` 가 없으면 테스트에서 `monkeypatch` 로 `sys.argv` 없이 부르지 말고, `--help` 출력 확인으로 대체하고 그 사실을 보고서에 1줄 적는다(테스트를 억지로 만들지 않는다).
+
+## 6. 보존 · 캐시 정리 (덮어쓰기·옛 음성 사고 방지) — 렌더 **전에**
+
+```bat
+cd /d D:\shorts-maker
+rem ① 이전(edge) 증거 보존 — 지우지 않는다
+copy /Y work\stats_06_jp_rates\stats_longform_06_jp_rates_report.json work\stats_06_jp_rates\stats_longform_06_jp_rates_report_edge299.json
+copy /Y work\stats_06_jp_rates\narration.wav work\stats_06_jp_rates\narration_edge299.wav
+move /Y rendered\stats_longform_06_jp_rates.mp4 rendered\stats_longform_06_jp_rates_edge299.mp4
+copy /Y rendered\stats_longform_06_jp_rates_upload_report.json rendered\stats_longform_06_jp_rates_upload_report_edge299.json
+copy /Y rendered\shorts\voice_info.json rendered\shorts\voice_info_edge299.json
+move /Y rendered\shorts\issue_20261214_japan_rates_trailer_final.mp4 rendered\shorts\issue_20261214_japan_rates_trailer_edge299.mp4
+rem ② 음성 캐시 비우기 — 이게 남으면 옛 음성이 그대로 쓰인다(#299 실패 원인)
+rmdir /S /Q work\stats_06_jp_rates\voice\clone 2>nul
+del /Q work\stats_06_jp_rates\voice\clone\*_48k_x*.wav 2>nul
+rmdir /S /Q rendered\shorts\voice\clone 2>nul
+del /Q rendered\shorts\voice\b*_48k.wav 2>nul
+```
+- `work\stats_06_jp_rates\voice\sunhi\`·`qwen\` 은 **건드리지 않는다**(비교용·다른 화기 재사용).
+- 쇼츠 `make_voice` 는 `--reuse` 없이 돌리므로 `_tts` 를 항상 부르지만, **복제 워커는 이미 있는 wav 를 건너뛴다**(`out.exists()`). 그래서 위처럼 `clone` 폴더를 비워야 새 성우로 다시 뽑힌다.
+
+## 7. 기존 2편 비공개 — `youtube_uploader.py --take-down`
+
+```bat
+studio\.venv\Scripts\python.exe youtube_uploader.py --take-down cKfvzAAhlgo --channel "숫자로 읽는 세상"
+studio\.venv\Scripts\python.exe youtube_uploader.py --take-down fjEilUhhkDA --channel "숫자로 읽는 세상"
+```
+- 둘 다 `ok=true`(`after=비공개`) 여야 §8 이후로 간다. 하나라도 실패면 **§12-1에서 멈춘다**(업로드 금지).
+- 로그인·2단계 인증 화면이면 비밀번호를 넣지 말고 §12-6으로 멈춘다.
+
+## 8. 롱폼 재렌더 (음성만, 앵커 없이)
+
+### 8-1. 실행
+```bat
+set TTS_NO_FALLBACK=1
+studio\.venv\Scripts\python.exe -m stats_longform.longform_render --episode 07 --name stats_longform_06_jp_rates --engine anchor_v2 --skip-images --no-vtuber
+```
+- `--reuse` 금지(음성 새로), `--force`·`--no-preflight`·`--skip-preview` 금지. `--skip-images` 로 배경만 재사용.
+- 로그에 **`Qwen3-TTS 참조 복제 약 172문장 (anchor_v2_seed202_pause)`** 와 `음성 완료: 엔진 qwen3_tts_clone · 총 …초` 가 보여야 한다. **`음성 완료: 엔진 edge_sunhi` 가 보이면 즉시 중단**(§12-3).
+- 종료 코드 3(=`예상 …분 롱폼 → 먼저 1장 30초 미리보기부터`)이면 `work\stats_06_jp_rates\preview_ok` 가 없는 것이다. `--approve-preview` 1회로 표시를 남기고 같은 명령을 다시 1회.
+- 문장 1~2개가 `RESULT {"ok": false ...}` 로 실패하면 **같은 명령을 다시 1회**(워커가 성공한 wav 는 건너뛰고 실패분만 다시 뽑는다). 두 번 다시 해도 실패면 §12-3.
+
+### 8-2. 예상 시간
+- 문장 약 172개(#299 실측 172) · 클론 합성 10~25분 + 챕터 렌더 40~80분. **끊지 않는다.**
+
+### 8-3. 확인 (보고서에 값 그대로)
+```bat
+studio\.venv\Scripts\python.exe -c "import json;d=json.load(open(r'work\stats_06_jp_rates\stats_longform_06_jp_rates_report.json',encoding='utf-8'));print({k:d.get(k) for k in ('tts_engine','tts_voice','tts_speed','duration_sec','vtuber_pip','voice_engine')});print('fact',d['fact_check'],'ch',d['chapters'],'judge',d.get('audio_judge'))"
+```
+- 기대: `tts_engine='qwen3_tts_clone'` · `tts_voice='anchor_v2_seed202_pause'` · `tts_speed=1.0` · `duration_sec` 600~900 · `vtuber_pip=False` · `fact_check.ok=True` · `chapters` 5개.
+- `duration_sec > 900` 이면 **업로드 금지**(대본을 늘리지 않는다 — §12-4로 멈추고 보고). `duration_sec < 600` 도 업로드 금지(§12-4).
+
+## 9. 트레일러 쇼츠 재렌더 (음성만)
+
+### 9-1. 주문서 한 줄
+`docs\orders\issue_20261214_japan_rates_trailer.json` → `payload.tts_engine` 을 `"edge_sunhi"` → **`"anchor_v2"`**. 나머지(`anchor:none`·`vtuber:false`·`beats`·`facts`·`meta`·`badge`·`news_head`·`script_mode`)는 그대로.
+
+### 9-2. 실행
+```bat
+set TTS_NO_FALLBACK=1
+studio\.venv\Scripts\python.exe -m stats_longform.shorts_issue_json --order docs\orders\issue_20261214_japan_rates_trailer.json --out-root rendered
+```
+- 기대: 종료 0 · 7비트 · **28~42초** · 허용 밖 숫자 0 · CTA 통과 · `TTS 엔진: qwen3_tts_clone` 로그.
+- 발음 선검증(`voice_precheck`)이 컷에서 실패하면 그 컷만 재합성(기본 2회)된다. 그래도 실패하면 `rendered\shorts\voice_precheck_report.json` 의 `cuts[n]`(`cer`·`missing`·`critical`·`heard`)을 그대로 적고 §12-5로 멈춘다(대본·숫자는 고치지 않는다).
+
+### 9-3. 길이 사다리 — 클론은 `edge_sunhi`(+15%)보다 느려 **42초를 넘길 수 있다**
+사전검증이 `…초 (28~42초 밖)` 으로 막으면 아래 순서로만 손본다. 한 단계마다 **다시 1회** 실행하고 결과 초를 보고서에 적는다.
+1. **쉼만 줄이기(대본 불변)**: 주문서에 `"pauses": {"base": 0.30, "sentence": 0.45, "topic": 0.55}` 추가 → 재실행. (문장 wav 는 그대로 재사용되므로 싸다.)
+2. **군더더기만 덜기(숫자·사실 불변)**: `pauses` 를 유지한 채 **최대 3개 비트**에서 `그런데`·`진짜`·`이제`·`정말` 같은 군더더기만 지운다(비트당 ≤6자, 합계 ≤12자). **숫자·고유명사·"31년"·"19년"·"816원"·"1,323조"는 절대 건드리지 않는다.**
+   - ⚠ 문장을 바꾼 비트의 wav 는 반드시 지운다(안 지우면 옛 문장 음성이 그대로 붙는다):
+     ```bat
+     del /Q rendered\shorts\voice\clone\b01.wav rendered\shorts\voice\clone\b01_48k.wav
+     ```
+3. 위 둘로도 28~42초에 안 들어오면 **더 손대지 말고** §12-5로 멈춘다(`--no-preflight` 금지).
+
+### 9-4. 확인
+```bat
+type rendered\shorts\voice_info.json
+```
+- 기대: `"engine": "qwen3_tts_clone"` · `"speed": 1.0` · `"master": "anchor266"` · `lufs` 값 있음.
+- `"engine": "edge_sunhi"` 면 **중단**(§12-3). 산출물: `rendered\shorts\issue_20261214_japan_rates_trailer_final.mp4` · `.srt` · `_meta.txt` · `_final.script.txt`.
+
+## 10. 메타 재계산 + 공개 업로드 + 상호 고정댓글
+
+### 10-1. 롱폼 설명란 챕터 시각만 재계산
+- `rendered\stats_longform_06_jp_rates_meta.txt` 를 **복사**해 `_meta_new300.txt` 로 쓴다.
+- `[설명]` 의 챕터 5줄 시각을 `work\stats_06_jp_rates\stats_longform_06_jp_rates_report.json` 의 `chapters`(챕터별 길이, 초) 누적으로 다시 계산한다: 첫 챕터 `00:00`, 다음은 앞 길이들의 합(+챕터 간 여백 포함 실제 값) → `MM:SS`. 간격 10초 이상·`00:00` 중복 금지·챕터 이름·문구·수치는 그대로. `<` `>` 문자 금지.
+- 썸네일·제목·해시태그·`[고정댓글]` 은 그대로.
+
+### 10-2. 롱폼 공개 (게이트 1회)
+```bat
+studio\.venv\Scripts\python.exe youtube_uploader.py --video rendered\stats_longform_06_jp_rates.mp4 ^
+  --meta rendered\stats_longform_06_jp_rates_meta_new300.txt --script rendered\stats_longform_06_jp_rates.script.txt ^
+  --channel "숫자로 읽는 세상" --qc-landscape --visibility public
+```
+- 10분 이상 걸려도 끊지 않는다. 판정은 §0-D. `qc_failed` 면 **불합격 컷 문장의 읽기만** 고쳐(자막 숫자 불변) 1회 재시도, `needs_login`/`needs_verification` 이면 §12-6.
+- 새 `url` 을 기록한다(이후 모든 단계가 이 URL 을 쓴다).
+
+### 10-3. 트레일러 업로드
+- `rendered\shorts\issue_20261214_japan_rates_trailer_meta.txt` 의 `{LONGFORM_URL}` 을 **새 롱폼 URL** 로 전부 바꾼다(바꾼 뒤 `{LONGFORM_URL}` 0건 grep 확인).
+```bat
+studio\.venv\Scripts\python.exe youtube_uploader.py --video rendered\shorts\issue_20261214_japan_rates_trailer_final.mp4 ^
+  --meta rendered\shorts\issue_20261214_japan_rates_trailer_meta.txt ^
+  --script rendered\shorts\issue_20261214_japan_rates_trailer_final.script.txt ^
+  --channel "숫자로 읽는 세상" --visibility public
+```
+
+### 10-4. 상호 고정댓글
+1. 쇼츠 → 본편: 업로드 리포트의 `pinned_comment` 에 새 롱폼 URL 이 없으면 `--pin-only` 1회(같은 meta).
+2. 롱폼 → 쇼츠: `_meta_new300.txt` 를 복사해 `_meta_pin2.txt` 로 만들고 `[고정댓글]` 절만 `#297` §5-2 3줄 + `1분 요약: <새 쇼츠 URL>` 로 바꾼 뒤
+```bat
+studio\.venv\Scripts\python.exe youtube_uploader.py --video-url <새 롱폼 URL> --pin-only --channel "숫자로 읽는 세상" --meta rendered\stats_longform_06_jp_rates_meta_pin2.txt
+```
+3. 확인(읽기 전용, 각 1회): 롱폼·쇼츠 `--pin-check` → 둘 다 `status=pinned_ok`.
+
+## 11. 음성 증거 (교체 전 vs 후)
+
+1. **제미나이 음성 감수**: 롱폼·쇼츠 리포트의 `audio_judge`(`status`·`score`·`one_line`)를 그대로 적고, 이전 값 **4/10**(`..._report_edge299.json` 의 `audio_judge.score`)과 나란히 비교한다. `skipped`(키 없음·429)면 "이번엔 못 쟀다"로 적고 점수를 지어내지 않는다.
+2. **톤 수치 1회**(네트워크 0, 60초 구간):
+```bat
+studio\.venv\Scripts\python.exe -m studio.tools.anchor_voice_lab --analyze-file work\stats_06_jp_rates\narration.wav --out-json work\300_voice\narration_tone_qwen.json
+studio\.venv\Scripts\python.exe -m studio.tools.anchor_voice_lab --analyze-file work\stats_06_jp_rates\narration_edge299.wav --out-json work\300_voice\narration_tone_edge.json
+```
+- 보고서에 `f0_hz.median` · `rate.syllables_per_min_est` · `pause.all_pause_mean_ms` · `noise.snr_db_est` 두 줄씩.
+3. **짧은 샘플 2개**(주열님이 귀로 비교할 파일): 롱폼 `narration.wav` 앞 25초를 `work\300_voice\after_qwen_25s.mp3`, `narration_edge299.wav` 앞 25초를 `work\300_voice\before_edge_25s.mp3` 로 ffmpeg 복사(-c:a libmp3lame -b:a 192k). 경로를 보고서에 적는다.
+
+## 12. 실패 시 (멈추고 보고)
+
+- **12-1 비공개 실패**: `video_id`·`before`·`after`·`note`·스크린샷 경로. **새 영상 업로드 금지.** 다음에 필요한 것: 주열님이 Studio 에서 직접 `콘텐츠 → 영상 → 공개 상태 → 비공개`(10초).
+- **12-2 코드/테스트 실패**: 실패한 테스트 이름·마지막 5줄. 렌더로 넘어가지 않는다.
+- **12-3 성우 폴백 발생**: 로그의 `edge_sunhi` 줄·`av.available()` 값·`RESULT` 마지막 줄. **업로드 금지.** (edge 로 다시 올리는 것이 이 작업의 실패다.)
+- **12-4 롱폼 길이 이탈(600~900초 밖)**: `duration_sec`·챕터별 초. 업로드 금지. 대본을 늘리거나 줄이는 판단은 주열님 몫.
+- **12-5 쇼츠 실패**: 길이 사다리 소진(단계별 초·`longest_cues`·`cues` 합계) 또는 발음 선검증 2회 실패(`cuts[n]` 의 `cer`·`heard`). **업로드 금지.**
+- **12-6 로그인·인증**: `needs_login`/`needs_verification` + 화면 문구 1줄. 비밀번호 입력 금지.
+- **12-7 anchor_v2 환경 없음**: `available`·`rollback_off`·`locked` 값과 `studio\assets\voices\anchor_v2_seed202_pause.wav` 존재/`tts_venv\Scripts\python.exe` 존재. 멈춘다(다른 성우로 대체 금지).
+- **부분 완료**는 단계별로 나눠 적는다(예: `비공개 2건 완료 · 롱폼 재렌더 완료 · 업로드 미완`).
+
+## 13. 보고·커밋
+
+`docs/reports/300_swap_jp_voice_qwen_report.md` (신규, 15줄 이내 표 중심):
+① 성우 프리셋(`anchor_v2_seed202_pause`·seed 202·참조 sha·엔진 이름) ② 비공개 2건 결과 ③ 롱폼: 길이·용량·`tts_engine`/`tts_voice`/`tts_speed`·STT·숫자 누락·frames·새 URL ④ 쇼츠: 길이·`voice_info.engine`·`cuts` 결과·새 URL ⑤ 제미나이 점수(전 4/10 → 후 ?/10, `one_line`) ⑥ 톤 수치 전/후 ⑦ 고정댓글 3값 ⑧ 남은 것·다음에 필요한 것.
+
+커밋(만진 파일만 stage, `main`, force 금지):
+1. `feat(tts): #300 롱폼 --engine anchor_v2(잠근 성우 복제) + 폴백 금지`
+2. `feat(tts): #300 쇼츠 TTS_NO_FALLBACK 가드 + 테스트`
+3. `chore(order): #300 트레일러 tts_engine anchor_v2`
+4. `docs(reports): #300 일본 2편 성우 교체·재발행 결과`
+
+- 마지막에 `git log --oneline -6` · `git status --short` 를 보고서에 붙이고, 답변은 쉬운 한국어 3줄 + 표.
+
+## 14. 다음 단계 (이번엔 하지 않는다)
+- 12월 18일 일본은행 결정 속보 쇼츠(별도 지시서).
+- 이 성우를 다른 화기(미국·한국 편)에 소급 적용할지는 주열님 결정. 이번엔 **일본 2편만**.
+- 앵커 이미지 재도입(`--pip-vtuber`) 판단도 주열님 몫 — 이번엔 끄고 간다.
