@@ -4090,12 +4090,18 @@
     "qk_c6d1193e81cb874e": {
       "name": "claude_task_317_cozy_forest_i2v_preview.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:7776:2026-12-15T07:35:06",
+        "pid": 7776,
+        "acquired_at": "2026-12-15 08:17:17",
+        "expires_at": "2026-12-15 08:27:17",
+        "renewed_at": "2026-12-15 08:17:17"
+      },
       "created_at": "2026-12-15 08:17:15",
-      "updated_at": "2026-12-15 08:17:15",
+      "updated_at": "2026-12-15 08:17:17",
       "pending_since": "2026-12-15 08:17:15",
       "next_retry_at": null,
       "last_error": null,
