@@ -8,9 +8,12 @@ from cozy_lofi import make_cozy317_thumb as T
 
 
 def test_prompt():
-    assert sanitize_prompt(F.PROMPT) == F.PROMPT
-    for w in ("fireflies", "breathing", "static locked camera"):
-        assert w in F.PROMPT
+    for P in (F.PROMPT_V2, F.PROMPT_V3):
+        assert sanitize_prompt(P) == P
+        assert "perfectly still" not in P and "locked-off camera" in P
+        for w in ("fireflies", "breathing", "fog"):
+            assert w in P
+    assert F.PROMPT is F.PROMPT_V2
     assert "camera movement" in F.NEGATIVE and "hands" in F.NEGATIVE
 
 

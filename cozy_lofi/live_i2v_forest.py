@@ -2,6 +2,7 @@
 
   studio\\.venv\\Scripts\\python.exe -m cozy_lofi.live_i2v_forest start|generate|loop|all [--seed 317] [--force]
 실패(ComfyUI 꺼짐·미설치·OOM)는 예외가 아니라 output/cozy317/cozy317_report.json 의 fallback_reason 으로 남긴다.
+#317b: motion 명령(V2 seed320 → 0.60 미만이면 V3 seed321, 큰 쪽 채택).
 종료 코드: 0 완료 / 2 인자·import 오류 / 3 ComfyUI 꺼짐·모델 미설치·입력 없음 / 4 3크기 전부 실패 / 5 인코딩·먹스 실패.
 I2V 가 실패해도 켄번즈·정지 줌으로 대체하지 않는다(모션 판단용 프리뷰).
 """
@@ -43,13 +44,22 @@ SR = 44100
 AUD_START, AUD_SRC_SEC, AUD_XF, AUD_SEC = 12.0, 8.5, 0.5, 8.0
 CAT_BOX = (0.555, 0.694, 0.682, 0.819)   # 고양이 영역(비율 x0,y0,x1,y1) — 1920x1080 원본 bbox 1065,750,1310,885
 
-PROMPT = ("cozy pixel-block voxel forest path at early morning, completely static locked camera on a tripod, tall voxel "
-          "trees with mossy trunks on both sides, a winding stone path disappearing into soft white mist, long golden "
-          "sunbeams falling through the canopy and sliding slowly across the path stones, thin veils of fog drifting low "
-          "between the tree rows, tiny fireflies hovering in the shade with a faint soft glow, dew on ferns and small "
-          "wildflowers swaying gently in a very light breeze, faint glowing mushrooms along the roots, a small grey voxel "
-          "cat curled asleep on a flat mossy stone beside the path, its flank rising and falling with slow calm breathing, "
-          "one sunbeam moving across its fur, everything else perfectly still, cinematic, peaceful")
+PROMPT_V2 = ("cozy pixel-block voxel forest path at early morning, locked-off camera on a tripod, tall voxel trees with "
+             "mossy trunks on both sides, a winding stone path leading into soft white mist, slow thick fog rolling steadily "
+             "across the path and drifting between the tree rows, long golden sunbeams sweeping slowly over the path stones as "
+             "the leaves move in the breeze, small dry leaves and petals drifting down through the light and floating past the "
+             "camera, tiny fireflies drifting upward and slowly circling in the shade with a soft glow, ferns and wildflowers "
+             "nodding in a light breeze, faint glowing mushrooms along the roots, a small grey voxel cat curled asleep on a flat "
+             "mossy stone beside the path, its flank rising and falling with slow visible breathing, one sunbeam sliding across "
+             "its fur, cinematic, peaceful")
+PROMPT_V3 = ("cozy pixel-block voxel forest path at early morning, locked-off camera on a tripod, a steady wind moves through "
+             "the tall voxel trees and their mossy branches sway, thick white fog flows across the winding stone path from left "
+             "to right and spills between the tree rows, long golden sunbeams sweep across the mossy stones and the grass, dry "
+             "leaves and small petals stream steadily through the sunbeams and past the camera, tiny fireflies rise and circle "
+             "in the shade with a soft glow, ferns and wildflowers sway, a small grey voxel cat curled asleep on a flat mossy "
+             "stone, its flank rising and falling with clear slow breathing and one ear twitching, cinematic, peaceful")
+PROMPT = PROMPT_V2
+MOTION_MIN, MOTION_RETRY_BELOW = 0.45, 0.60
 NEGATIVE = ("camera movement, zoom, pan, shake, people, hands, walking, cat standing up, cat walking away, fast motion, "
             "morphing, face change, extra limbs, text, watermark, subtitles, blurry, distortion, scene change, "
             "horizontal letterbox")
@@ -135,11 +145,13 @@ def read_frames(path: Path) -> list[np.ndarray]:
     return frames
 
 
-def generate(seed: int = SEED, force: bool = False) -> dict:
+def generate(seed: int = SEED, force: bool = False, prompt: str = PROMPT, out: Path | None = None,
+             sizes: list | None = None) -> dict:
     """ok=True 면 RAW 생성. 아니면 fallback_reason (rc 는 info['rc'])."""
     info: dict = {"seed": seed, "steps": STEPS, "tries": [], "ok": False, "fallback_used": True,
                   "fallback_reason": None, "rc": 0}
-    if RAW.exists() and not force:
+    out = Path(out) if out else RAW
+    if out.exists() and not force:
         info.update(ok=True, fallback_used=False, reused_raw=True)
         return info
     if not ASSET.exists():
@@ -149,8 +161,8 @@ def generate(seed: int = SEED, force: bool = False) -> dict:
     from ai_gateway.adapters import comfyui_video as cv
     from ai_gateway.adapters.base import VideoRequest
 
-    info["prompt_sanitized_same"] = cv.sanitize_prompt(PROMPT) == PROMPT
-    print("sanitize_prompt(PROMPT) == PROMPT:", info["prompt_sanitized_same"], flush=True)
+    info["prompt_sanitized_same"] = cv.sanitize_prompt(prompt) == prompt
+    print("sanitize_prompt(prompt) == prompt:", info["prompt_sanitized_same"], flush=True)
     try:
         urllib.request.urlopen(registry.COMFY_URL + "/object_info", timeout=20).read()
     except Exception as e:  # noqa: BLE001
@@ -161,17 +173,17 @@ def generate(seed: int = SEED, force: bool = False) -> dict:
         info.update(fallback_reason="wan2_2_5b 미설치: " + ", ".join(wan.get("missing") or []), rc=3)
         return info
     adapter = cv.ComfyVideoAdapter(base_url=registry.COMFY_URL)
-    RAW.parent.mkdir(parents=True, exist_ok=True)
+    out.parent.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    for w, h in mount_sizes():
+    for w, h in (sizes or mount_sizes()):
         src = start_frame(w, h)
-        req = VideoRequest(model="wan2_2_5b", start_image=str(src), prompt=PROMPT, camera_preset="locked_off",
+        req = VideoRequest(model="wan2_2_5b", start_image=str(src), prompt=prompt, camera_preset="locked_off",
                            duration_sec=CLIP_SEC, seed=seed, width=w, height=h, fps=FPS, steps=STEPS,
-                           negative=NEGATIVE, out_path=str(RAW), timeout_sec=3600)
+                           negative=NEGATIVE, out_path=str(out), timeout_sec=3600)
         for attempt in (1, 2):
             try:
                 name = adapter._upload_image(src)
-                res = adapter._run_once(wan, req, name, RAW, cv.VideoResult(
+                res = adapter._run_once(wan, req, name, out, cv.VideoResult(
                     ok=False, model=wan["id"], installed=True, commercial_ok=bool(wan.get("commercial_ok")),
                     license=wan.get("license", "unknown")))
                 ok, err, sec = res.ok, res.error, res.elapsed_sec
@@ -270,13 +282,53 @@ def finish_loop(info: dict) -> dict:
         make_audio(info)
         mux(info)
     if not info.get("rc"):
-        info["drive"] = drive_copy([CLIP] + ([THUMB] if THUMB.exists() else []))
+        info["drive"] = drive_copy([CLIP])
+    return info
+
+
+def motion(force: bool = True) -> dict:
+    """#317b: V2(seed 320) → 프레임 차 0.60 미만이면 V3(seed 321) → 큰 쪽을 RAW 로 채택. 0.45 미만이어도 멈추지 않는다."""
+    info: dict = {"attempts": [], "ok": False, "rc": 0, "notes": []}
+    plan = [("V2", PROMPT_V2, 320), ("V3", PROMPT_V3, 321)]
+    cands = []
+    for name, pr, seed in plan:
+        out = OUT / f"cozy317_forest_i2v_raw_s{seed}.mp4"
+        g = generate(seed, force, pr, out, [SIZES[0]])
+        if not g["ok"] and g["rc"] == 4:
+            g = generate(seed, True, pr, out, [SIZES[1]])
+        row = {"prompt": name, "seed": seed, "size": g.get("size"), "ok": g["ok"], "tries": g["tries"],
+               "elapsed_s": g.get("elapsed_sec"), "sanitized_same": g.get("prompt_sanitized_same"),
+               "reason": g.get("fallback_reason"), "raw": str(out)}
+        if g["ok"]:
+            row.update(qc_frames(read_frames(out)))
+            cands.append(row)
+        info["attempts"].append(row)
+        if g["rc"] == 3:
+            info.update(rc=3, fallback_reason=g["fallback_reason"])
+            return info
+        if g["ok"] and row["adjacent_diff_mean"] >= MOTION_RETRY_BELOW:
+            break
+    if cands:
+        best = max(cands, key=lambda r: r["adjacent_diff_mean"])
+        shutil.copy2(best["raw"], RAW)
+        info.update(ok=True, adopted={"prompt": best["prompt"], "seed": best["seed"],
+                                      "adjacent_diff_mean": best["adjacent_diff_mean"]})
+        info.update(qc_frames(read_frames(RAW)))
+        if best["adjacent_diff_mean"] < MOTION_MIN:
+            info["notes"].append(f"모션 약함({best['adjacent_diff_mean']})")
+    else:
+        fb = OUT / "cozy317_forest_i2v_raw_s318.mp4"
+        if fb.exists():
+            shutil.copy2(fb, RAW)
+            info.update(ok=True, notes=["폴백: #317 raw(모션 약함)"])
+        else:
+            info.update(rc=4, fallback_reason="두 시도 모두 실패")
     return info
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("cmd", choices=["start", "generate", "loop", "all"])
+    ap.add_argument("cmd", choices=["start", "generate", "loop", "all", "motion"])
     ap.add_argument("--seed", type=int, default=SEED)
     ap.add_argument("--force", action="store_true")
     a = ap.parse_args()
@@ -284,6 +336,11 @@ def main() -> int:
         if a.cmd == "start":
             print(start_frame(*SIZES[0]))
             return 0
+        if a.cmd == "motion":
+            info = motion()
+            save_info(info)
+            print(json.dumps(info, ensure_ascii=False, indent=2))
+            return int(info.get("rc") or 0)
         if a.cmd == "all" and CLIP.exists() and not a.force:
             print(f"이미 있음(--force 로만 덮어씀): {CLIP}")
             return 0
