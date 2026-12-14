@@ -1,0 +1,161 @@
+# 작업 #314 — 컷4 대본 한 단어 교체("엔화는" → "엔화 흐름은") → 공개·상호 고정댓글
+
+작성: 금떵이 2026-12-15 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 기준일 **2026-12-15**
+성격: `#308`~`#310` 으로 정지 화면·메타는 해결됐고(41.93초, `still` 0.0, `{LONGFORM_URL}` 0건), 마지막 남은 것은 **업로드 게이트 STT 가 컷4 `엔화는` 을 `애는` 으로 듣는 것**(단어 유사도 0.615 < 0.65)과 **컷6 숫자 `816` 을 `2816` 으로 붙여 듣는 것**이다.
+- BGM 없는 내레이션 wav 로는 컷4 CER **0.045**(`앤화는`)·7컷 전부 pass → 성우 발음 자체는 정상.
+- 컷6 은 사전 규칙 `"100엔이": "100엔, 이"` 때문에 실제 발화가 `백 엔, 이 팔백십육 원` 이고, STT 가 `이`+`팔백십육` 을 **`2816`** 으로 붙여 듣는다(#308 에서는 cohere 구조가 이 컷을 살렸다).
+- **주열님 결정: 컷4 대본에서 한 단어만 교체** — `엔화는` → `엔화 흐름은`. (나머지 문장·숫자·다른 컷은 그대로)
+
+## 0. 규칙 (어기면 실패)
+1. **고치는 것은 딱 두 곳**: `payload.beats[2][0]` 의 `엔화는`→`엔화 흐름은`, `payload.emphasis[2]` → `null`. 다른 문장·숫자·제목·해시태그·메타 문구 금지.
+2. **재렌더는 최대 2회**(§2 1차, 길이 초과 시 pauses 한 단계만). TTS 는 `b02` 한 컷만.
+3. **`{LONGFORM_URL}` 0건 검증 없이는 업로드 금지**(§3).
+4. **게이트 우회 금지**: `--instrumental`·`--no-preflight`·`--order`·`--dry-run`, 임계값(`WORD_SIM_MIN`·`CUT_CER_MAX`) 수정, `stt_equiv` 추가 금지. `..._pre299.json` 되돌리기 금지.
+5. **업로드 게이트 STT 측정은 최대 2회**(§4). 두 번 다 실패하면 업로드하지 말고 §8-3.
+6. **전체 `pytest tests` 금지.** §1 의 두 파일만.
+7. **성우 폴백 금지** — 렌더 전 `set TTS_NO_FALLBACK=1`. `edge_sunhi` 가 보이면 중단.
+8. 영상 삭제·비공개 전환 금지(`cKfvzAAhlgo`·`fjEilUhhkDA` 그대로). `git add -A` 금지 · `rendered\**`·`work\**`·`*.mp4`·`*.wav` stage 금지 · force push 금지.
+
+## 1. 상태 확인 (읽기만, 5분)
+```bat
+cd /d D:\shorts-maker
+git pull --ff-only || git pull --rebase
+git status --short
+git log --oneline -3
+ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 rendered\shorts\issue_20261214_japan_rates_trailer_final.mp4
+studio\.venv\Scripts\python.exe -c "import sys;sys.path.insert(0,'.');from studio.tools import video_precheck as v;r=v.check_frames(r'rendered\shorts\issue_20261214_japan_rates_trailer_final.mp4');print('still',r['still_sec'],'ok',r['ok'])"
+dir /b rendered\shorts\voice\clone\b*.wav
+studio\.venv\Scripts\python.exe -m pytest -q tests\test_shorts_motion_308.py tests\test_video_precheck.py
+```
+- 기대: 길이 41.9 전후 · `still 0.0 ok True` · `b00~b06` 7개 · **22 passed**.
+- `git status --short` 에 `pronunciation_dict.json` 이 수정 상태면 **이번 작업 전부터의 것**이다 — 건드리지 말고 그대로 두되, `"엔화는"` 줄이 들어 있으면 지우지 말고 보고서에 적는다(§8-2 에서 커밋하지 않는다).
+
+## 2. 대본 한 단어 교체 + 컷4 음성만 재합성
+`docs\orders\issue_20261214_japan_rates_trailer.json` 에서 **정확히 두 값만** 바꾼다(2칸 들여쓰기, 다른 줄·순서 그대로).
+1. `payload.beats` 의 3번째 문장:
+   - 전: `"그런데 엔화는 반대예요. 달러당 161.72엔, 4개월 만에 가장 약합니다."`
+   - 후: `"그런데 엔화 흐름은 반대예요. 달러당 161.72엔, 4개월 만에 가장 약합니다."`
+2. `payload.emphasis` 의 3번째 값: `"엔화는"` → `null` (강조가 효과 없었고, 문장에 없는 단어가 되므로 비운다).
+```bat
+studio\.venv\Scripts\python.exe -c "import json;d=json.load(open(r'docs\orders\issue_20261214_japan_rates_trailer.json',encoding='utf-8'));p=d['payload'];print(repr(p['beats'][2][0]));print(p.get('emphasis'))"
+```
+- 기대: `'그런데 엔화 흐름은 반대예요. 달러당 161.72엔, 4개월 만에 가장 약합니다.'` · `[None, None, None, None, None, None, None]`.
+- 읽기 확인(화면 자막은 그대로, 음성만 바뀐다):
+```bat
+studio\.venv\Scripts\python.exe -c "import sys;sys.path.insert(0,'.');from stats_longform.common import tts_text;print(repr(tts_text('그런데 엔화 흐름은 반대예요.',natural=True)))"
+```
+- 기대: `'그런데 엔화 흐름은 반대예요.'` (숫자 없음 → 사전 치환 없음).
+
+```bat
+xcopy /E /I /Y rendered\shorts\voice rendered\shorts\voice_pre314
+del /Q rendered\shorts\voice\clone\b02.wav rendered\shorts\voice\clone\b02_48k.wav
+set TTS_NO_FALLBACK=1
+studio\.venv\Scripts\python.exe -m stats_longform.shorts_issue_json --order docs\orders\issue_20261214_japan_rates_trailer.json --out-root rendered --reuse
+```
+- **10분 이상 걸려도 끊지 않는다.** 로그 확인: `음성 41.9초` · `영상 선검증: pass` · `edge_sunhi` 없음 · `강조 없음`.
+- **길이 사전검증이 42초 초과로 막으면**(종료 6) `"pauses"` 를 `{"sentence": 0.40, "topic": 0.50}` 로 한 단계 낮춰 **한 번만** 다시 실행. 그래도 막히면 §8-3.
+- 렌더 뒤 `b02` 만 바뀌었는지 확인:
+```bat
+studio\.venv\Scripts\python.exe -c "import hashlib,glob,os;print(chr(10).join(os.path.basename(p)+' '+hashlib.md5(open(p,'rb').read()).hexdigest() for p in sorted(glob.glob(r'rendered\shorts\voice\clone\b*.wav'))))" > rendered\shorts\voice_post314.txt
+studio\.venv\Scripts\python.exe -c "import hashlib,glob,os;print(chr(10).join(os.path.basename(p)+' '+hashlib.md5(open(p,'rb').read()).hexdigest() for p in sorted(glob.glob(r'rendered\shorts\voice_pre314\clone\b*.wav'))))" > rendered\shorts\voice_pre314.txt
+fc rendered\shorts\voice_pre314.txt rendered\shorts\voice_post314.txt
+```
+- `b02` 관련 줄만 다르고 나머지 6컷은 같아야 한다. 6컷이 같이 바뀌었으면 §8-3.
+
+## 3. ★ 메타 자리표시자 치환 (업로드 전 필수)
+재렌더가 메타를 주문서에서 다시 만들므로 반드시 다시 넣는다.
+```bat
+studio\.venv\Scripts\python.exe -c "import pathlib;p=pathlib.Path(r'rendered\shorts\issue_20261214_japan_rates_trailer_meta.txt');s=p.read_text(encoding='utf-8');print('before',s.count('{LONGFORM_URL}'));s=s.replace('{LONGFORM_URL}','https://www.youtube.com/watch?v=2532AKxMbp4');p.write_text(s,encoding='utf-8');print('url',s.count('2532AKxMbp4'))"
+findstr /C:"{LONGFORM_URL}" rendered\shorts\issue_20261214_japan_rates_trailer_meta.txt
+findstr /C:"2532AKxMbp4" rendered\shorts\issue_20261214_japan_rates_trailer_meta.txt
+ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 rendered\shorts\issue_20261214_japan_rates_trailer_final.mp4
+studio\.venv\Scripts\python.exe -c "import sys;sys.path.insert(0,'.');from studio.tools import video_precheck as v;r=v.check_frames(r'rendered\shorts\issue_20261214_japan_rates_trailer_final.mp4');print('still',r['still_sec'],'ok',r['ok'])"
+```
+- 통과: `{LONGFORM_URL}` **0건** · `2532AKxMbp4` **2건 이상** · 길이 **28~42.0** · `still 0.0 ok True`. 하나라도 어긋나면 **업로드 금지** §8-3.
+
+## 4. 업로드 게이트 선검 (업로드 없이, 최대 2회)
+`work\gate314.py` 를 새로 만들어 실행한다.
+```python
+import sys, json
+from pathlib import Path
+sys.path.insert(0, r"D:\shorts-maker")
+from ai_gateway.quality_gate import run_upload_gate
+v = Path(r"D:\shorts-maker\rendered\shorts\issue_20261214_japan_rates_trailer_final.mp4")
+script = Path(str(v).replace("_final.mp4", "_final.script.txt")).read_text(encoding="utf-8-sig")
+r = run_upload_gate(str(v), script, expect="portrait")
+st = r["stt"]
+print("GATE", r["status"], "ratio", st.get("ratio"), "nummiss", st.get("number_miss_rate"),
+      "mincut", st.get("min_cut_similarity"), "cut", st.get("min_cut"), "suspects", st.get("suspects"))
+for c in st.get("error_cuts") or []:
+    print("CUT", c["cut"], "|", c.get("stt"), "|", json.dumps(c.get("reasons"), ensure_ascii=False))
+for p in (r.get("frames") or {}).get("problems") or []:
+    print("FRAME", p)
+```
+```bat
+studio\.venv\Scripts\python.exe work\gate314.py
+```
+- **`GATE PASS` 면 §5 로.** 실패하면 `CUT`·`reasons` 를 적고 **같은 명령을 한 번만** 다시 실행한다(STT 측정 흔들림 확인, 게이트 기준은 그대로).
+- **두 번 중 한 번이라도 `GATE PASS` 면 §5 로 가고, 두 측정값을 모두 보고서에 적는다.**
+- 두 번 다 실패하면 §8-3(업로드 금지). 특히 컷4 가 여전히 `애는` 이면 그 사실을 그대로 적는다.
+- 참고로 이번 컷6(`816`)은 사전 규칙 때문에 실제 발화가 `백 엔, 이 팔백십육 원` 이라 STT 가 `2816` 으로 붙여 듣는 것으로 보인다(#308 전사에 `100엔 2816원`). 이 컷이 유일한 실패면 `CUT`·`stt` 값을 그대로 적고 §5 판단을 따른다.
+
+## 5. 쇼츠 공개 업로드 (15~25분)
+```bat
+studio\.venv\Scripts\python.exe youtube_uploader.py --video rendered\shorts\issue_20261214_japan_rates_trailer_final.mp4 --meta rendered\shorts\issue_20261214_japan_rates_trailer_meta.txt --script rendered\shorts\issue_20261214_japan_rates_trailer_final.script.txt --channel "숫자로 읽는 세상" --visibility public --force
+```
+- **10분 이상 걸려도 끊지 않는다.**
+- 판정: `status` published 계열 · `visibility=public` · `aspect.portrait` · 길이 28~42.0 · `pinned_comment` 에 `2532AKxMbp4` · **새 쇼츠 `url`**.
+- 업로드 뒤 `findstr /C:"{LONGFORM_URL}"` 를 리포트·메타에서 한 번 더 확인(0건).
+- `qc_failed` 면 `qc.stt.error_cuts` 를 그대로 적고 §8-3(**재업로드 금지**).
+- `published_pin_failed`/`published_pin_unverified` 면 영상은 살리고 §6-1 로. `needs_login`/`needs_verification` 이면 §8-5(비밀번호 입력 금지).
+
+## 6. 상호 고정댓글
+
+### 6-1. 쇼츠 → 본편
+§5 리포트의 `pinned_comment` 에 `2532AKxMbp4` 가 있으면 완료. 없으면 1회:
+```bat
+studio\.venv\Scripts\python.exe youtube_uploader.py --video rendered\shorts\issue_20261214_japan_rates_trailer_final.mp4 --pin-only --channel "숫자로 읽는 세상" --meta rendered\shorts\issue_20261214_japan_rates_trailer_meta.txt
+```
+
+### 6-2. 롱폼 → 쇼츠
+`rendered\stats_longform_06_jp_rates_meta_new307.txt`(없으면 `..._meta_new303.txt`)를 **복사**해 `rendered\stats_longform_06_jp_rates_meta_pin314.txt` 로 쓰고, `[고정댓글]` 절만 아래 3줄로 바꾼다(나머지 절·챕터 줄 그대로).
+1. `출처: 일본 재무성(2026-11-10)·일본은행·미 연준, 교도통신·연합뉴스·닛케이·파이낸셜뉴스·이데일리 · 기준 2026-12-14`
+2. `· 일본 기준금리 1.25% → 1.50% 인상 방침 (12월 17~18일) — 1995년 이후 31년 만` / `· 엔·달러 161.72엔 / 100엔당 816.28원 (2007년 이후 최저)` / `· 미·일 금리차 2.50~2.75%p / 일본 국채비 36조 6,386억 엔 (예산의 25.6%)`
+3. `1분 요약: <§5 의 새 쇼츠 URL>`
+```bat
+studio\.venv\Scripts\python.exe youtube_uploader.py --video-url https://www.youtube.com/watch?v=2532AKxMbp4 --pin-only --channel "숫자로 읽는 세상" --meta rendered\stats_longform_06_jp_rates_meta_pin314.txt
+```
+
+### 6-3. 확인 (읽기만, 각 1회)
+```bat
+studio\.venv\Scripts\python.exe youtube_uploader.py --video rendered\stats_longform_06_jp_rates.mp4 --pin-check --meta rendered\stats_longform_06_jp_rates_meta_pin314.txt
+studio\.venv\Scripts\python.exe youtube_uploader.py --video rendered\shorts\issue_20261214_japan_rates_trailer_final.mp4 --pin-check --meta rendered\shorts\issue_20261214_japan_rates_trailer_meta.txt
+```
+- 둘 다 `status=pinned_ok` 기대. 실패하면 6-1·6-2 를 각 1회만 다시, 그래도 실패면 상태값 그대로 적고 끝낸다(영상은 유지).
+
+## 7. 보고서 갱신 · 커밋
+
+### 7-1. `docs/reports/305_jp_final_publish_report.md`
+- 첫 줄 `[ALERT:blocked] …` → `해결: #308 정지 화면(still 0.0초)·#310 메타 치환(0건)·#314 컷4 '엔화 흐름은' 교체 후 업로드 게이트 통과 — 쇼츠 공개·상호 고정댓글 완료`
+- §④: 길이 · `still` · 음성 게이트 · **게이트 선검 1·2차 값**(GATE·ratio·nummiss·mincut·`CUT`) · **새 쇼츠 URL** · `aspect`·`visibility` · 메타 0건 확인.
+- §⑤: 고정댓글 3값 + `--pin-check` 두 결과.
+- §⑥: 실제로 남은 것만.
+- `## ⑩ 컷4 대본 교체(#314)` 단락: 바꾼 두 값(beats[2][0]·emphasis[2]) · 새 읽기 · 재합성 범위(b02만) · 1·2차 게이트 측정값 · 컷6(`2816`) 설명 · 커밋 해시.
+
+### 7-2. 커밋 (만진 파일만 stage, `main`, force 금지)
+1. `fix(shorts): #314 컷4 대본 '엔화는'→'엔화 흐름은' (업로드 게이트 발음 인식)` — `docs/orders/issue_20261214_japan_rates_trailer.json`
+2. `docs(reports): #314 일본 쇼츠 공개·상호 고정댓글 결과` — `docs/reports/305_jp_final_publish_report.md`
+- `pronunciation_dict.json` 이 수정 상태여도 **stage 하지 않는다**(이번 작업과 무관).
+- 마지막에 `git log --oneline -3` · `git status --short` 를 결과에 붙인다.
+
+### 7-3. 중간 정지
+사유 1줄 + 다음에 필요한 것 1줄을 보고서 첫 줄 `[ALERT:blocked] <사유>` 로 쓰고 커밋.
+```bat
+studio\.venv\Scripts\python.exe -c "import sys;sys.path.insert(0,'.');from studio import alerts;alerts.record('publish_failed','claude_task_314','사유를 여기에','docs/reports/305_jp_final_publish_report.md',source='order')"
+```
+### 7-5. 로그인·인증: `needs_login`/`needs_verification` + 화면 문구 1줄. **비밀번호 입력 금지.** 집 PC 크롬 프로필에서 `숫자로 읽는 세상` 로그인이 필요하다고 적는다.
+
+## 8. 다음 단계 (이번엔 하지 않는다)
+- 재렌더가 주문서 메타의 `{LONGFORM_URL}` 을 되살리는 구조(주문서 `meta` 문구를 실제 URL 로 바꾸는 정리) — 별도 지시서.
+- `stt_suspects` 재분류 상한(전체 컷 2% → `int` 0)·`WORD_SIM_MIN` 충돌 정리 — 주열님 결정 사항.
+- 옛 비공개 `fjEilUhhkDA` 정리, 12월 18일 일본은행 결정 속보 쇼츠.
