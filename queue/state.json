@@ -3585,6 +3585,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_2e8fc6951ec1ac4d": {
+      "name": "claude_task_299_takedown_jp_and_remake_real_anchor.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-14 13:17:05",
+      "updated_at": "2026-12-14 13:17:05",
+      "pending_since": "2026-12-14 13:17:05",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
