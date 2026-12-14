@@ -59,6 +59,9 @@ cozy_session.bat --game-audio 0.25                          :: (OBS처럼 소리
 
 ## 개별 도구
 
+- live_i2v_forest.py  #317 숲길 시안 → Wan 2.2 5B I2V 8초 심리스 루프(1920x1080·자작 앰비언스 8초) — 본편 렌더·업로드 없음
+- make_cozy317_thumb.py  #317 숲길 시안 → 썸네일 1장(1280x720, 3단어 타이틀)
+
 ### 서버
 - `python server\setup_server.py [마크닉네임]` — 다시 구성. 닉네임을 주면 ops.json 에 미리 OP 등록 (서버 재시작 후 적용).
 - 설정: `online-mode=false`(봇 접속용, `127.0.0.1` 에만 열림), `gamemode=creative`, `difficulty=peaceful`, 평지(meadow 바이옴), `spawn-protection=0`.
