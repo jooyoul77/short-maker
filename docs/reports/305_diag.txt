@@ -1,0 +1,145 @@
+# #305 diag — 실행 2026-12-14 23:38 (KST) · HEAD=07b6cd0b8df782db7c6b1e3da8e68caa0852ff33
+
+## 1. 저장소 상태
+07b6cd0 snapshot: before claude task claude_task_306_diag_cut123_and_patch
+7c124c8 [queue] processing qk_a0040579c4c734e7 claude_task_306_diag_cut123_and_patch.txt
+949c0fc [queue] poll 등록·보정
+a0c4616 queue: #306 컷123 소리 실측 + #305 패치 적용 실패 원인 진단(읽기 전용) 지시서
+65cf6d0 [ALERT:publish_failed] [queue] done qk_0b3cc88afe9f10fd claude_task_305_sync_rms_termhead_and_publish.txt
+HEAD 07b6cd0b8df782db7c6b1e3da8e68caa0852ff33
+git status --short: ?? kits/
+core.autocrlf=true
+core.eol=(미설정)
+git ls-files --eol: ai_gateway/quality_gate.py            i/lf w/crlf
+git ls-files --eol: patch_305_sync_end_and_term_head.diff i/lf w/crlf
+file: patch_305_sync_end_and_term_head.diff = UTF-8, CRLF line terminators
+
+## 2. git apply --check -v docs\orders\patch_305_sync_end_and_term_head.diff  (exit=1)
+Checking patch ai_gateway/quality_gate.py...
+Hunk #1 succeeded at 972 (offset 28 lines).
+error: while searching for:
+                    off.append(f"말 시작 {v0:.2f}s ↔ 자막 등장 {s0:.2f}s")?
+                if v1 - s1 > SYNC_END_LATE_MAX:?
+                    off.append(f"자막이 {s1:.2f}s 에 사라졌는데 말은 {v1:.2f}s 까지")?
+                if s1 - v1 > SYNC_END_EARLY_MAX:?
+                    off.append(f"말이 {v1:.2f}s 에 끝났는데 자막은 {s1:.2f}s 까지")?
+                if off:?
+                    reasons.append({"type": "timing", "detail": " · ".join(off)})?
+
+error: patch failed: ai_gateway/quality_gate.py:1126
+error: ai_gateway/quality_gate.py: patch does not apply
+Checking patch studio/tools/video_precheck.py...
+error: while searching for:
+?
+?
+# ------------------------------------------------------------------ ④ 자막-음성 싱크?
+def check_sync(words, subtitles, max_off: float = 0.2) -> dict:?
+    if not words or not subtitles:?
+        return {"ok": True, "skipped": True, "bad": []}?
+    counts = [len(str(s.get("text") or "").split()) for s in subtitles]?
+
+error: patch failed: studio/tools/video_precheck.py:201
+error: studio/tools/video_precheck.py: patch does not apply
+Checking patch studio/tools/voice_metrics.py...
+error: while searching for:
+        return []?
+?
+?
+def _collect(display: str, spoken: str, extra=None) -> list[tuple[str, str]]:?
+    """[(핵심어, 출처 number|dict|list|order)] — canon 이 같으면 먼저 것만."""?
+    from ai_gateway.quality_gate import _fmt_num, native_items, number_items?
+
+error: patch failed: studio/tools/voice_metrics.py:136
+error: studio/tools/voice_metrics.py: patch does not apply
+Checking patch tests/test_gate_end_truncation.py...
+error: tests/test_gate_end_truncation.py: already exists in working directory
+Checking patch tests/test_video_precheck.py...
+error: while searching for:
+    assert v.check_sync([], [sub])["skipped"]?
+?
+?
+def test_black_frames_fail_but_still_photo_ok():?
+    black = "[blackdetect @ 0] black_start:0 black_end:1.966667 black_duration:1.966667\n"?
+    assert not v.check_frames("x", run=fake(stderr=black))["ok"]?
+
+error: patch failed: tests/test_video_precheck.py:115
+error: tests/test_video_precheck.py: patch does not apply
+Checking patch tests/test_voice_metrics.py...
+error: while searching for:
+    assert vm.critical_violations("나스닥", "나스닥", "낯선 딱", context=vm.canon("나스닥 지수")) == []?
+    v = vm.critical_violations("97%", "97%", "아무 말")?
+    assert v and vm.without_reported(v, [97.0]) == []?
+
+error: patch failed: tests/test_voice_metrics.py:51
+error: tests/test_voice_metrics.py: patch does not apply
+
+### 해시 비교 (워킹트리 hash-object / 커밋 HEAD:)
+워킹트리: d27b58a10c4a19a215c09213d23d13729b2f0168  6189fc9cd4a28ceabed38bc3900345ecc54de908  cd0148420da3b2f600f35178647c3a7f809f3b7e
+HEAD:     d27b58a10c4a19a215c09213d23d13729b2f0168  6189fc9cd4a28ceabed38bc3900345ecc54de908  cd0148420da3b2f600f35178647c3a7f809f3b7e
+=> 세 파일 모두 같음 (워킹트리 깨끗). git diff --stat 출력 없음.
+참고: 패치 헤더 index de917bd..d27b58a 의 d27b58a 는 quality_gate.py 의 현재 HEAD 해시와 일치.
+
+## 3. 컷 123 소리 실측 (rendered\stats_longform_06_jp_rates.mp4)
+484.0 p90=-18.5 max=-17.4
+484.2 p90=-35.3 max=-34.4
+484.4 p90=-37.7 max=-36.0
+484.6 p90=-13.2 max=-12.9
+484.8 p90=-13.2 max=-12.1
+485.0 p90=-13.1 max=-12.7
+485.2 p90=-13.8 max=-13.0
+485.4 p90=-13.5 max=-12.3
+485.6 p90=-12.9 max=-12.7
+485.8 p90=-13.7 max=-13.5
+486.0 p90=-13.4 max=-12.8
+486.2 p90=-14.0 max=-13.8
+486.4 p90=-15.1 max=-14.3
+486.6 p90=-16.9 max=-16.0
+486.8 p90=-23.3 max=-23.1
+487.0 p90=-36.7 max=-36.4
+487.2 p90=-38.8 max=-38.5
+487.4 p90=-36.7 max=-36.3
+487.6 p90=-34.8 max=-33.1
+487.8 p90=-33.0 max=-32.2
+488.0 p90=-31.6 max=-31.0
+488.2 p90=-31.7 max=-29.8
+488.4 p90=-29.7 max=-28.4
+488.6 p90=-35.2 max=-34.6
+488.8 p90=-36.0 max=-35.2
+489.0 p90=-12.6 max=-12.4
+489.2 p90=-11.9 max=-11.4
+489.4 p90=-13.1 max=-12.7
+489.6 p90=-12.9 max=-12.0
+489.8 p90=-12.5 max=-12.0
+490.0 p90=-13.9 max=-13.1
+
+### silencedetect (ss 483, t 8, d=0.15) — findstr 대신 grep 으로 필터
+-35dB: silence_start/silence_end 줄 없음 (출력 0줄)
+-45dB: silence_start/silence_end 줄 없음 (출력 0줄)
+-50dB: silence_start/silence_end 줄 없음 (출력 0줄)
+(ffmpeg 자체는 정상 종료: time=00:00:08.00)
+
+## 4. 그 문장 wav
+dir /b work\stats_06_jp_rates\*.wav -> narration.wav, narration_edge299.wav, narration_raw.wav  (문장 wav 는 voice\clone, voice\sunhi 하위에 있음)
+리포트 JSON(`stats_longform_06_jp_rates_report.json`, `_edge299.json`)에는 timing/cues 키가 없어 큐 조회 결과 없음(키: episode,title,voice_engine,duration_sec,chars,chapters,probe,subs,render_sec,facts_source,unverified_numbers,quality_gate,fact_check,vtuber_pip,tts_speed,tts_engine,tts_voice,master,used_numbers,publish).
+SRT (rendered\stats_longform_06_jp_rates.srt):
+271
+00:08:04,430 --> 00:08:07,888
+가격 차이가 줄면 장사도
+
+272
+00:08:07,888 --> 00:08:08,685
+멈춰요
+
+(= 484.430~487.888, 487.888~488.685초)
+tts_jobs.json 에서 "가격 차이가 줄면 장사도 멈춰요." -> item 122, out=voice\sunhi\ch4_017.wav
+파일: work\stats_06_jp_rates\voice\sunhi\ch4_017_48k_x1.00.wav
+ffprobe duration: 2.057792
+꼬리 프로파일 (dur 2.058; 3.0 행은 파일 길이 초과라 창이 0초부터로 잘림):
+-3.0s p90=-13.4
+-2.6s p90=-13.4
+-2.2s p90=-25.1
+-1.8s p90=-13.1
+-1.4s p90=-14.3
+-1.0s p90=-14.7
+-0.6s p90=-15.5
+-0.2s p90=-19.9
