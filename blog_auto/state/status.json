@@ -79,6 +79,31 @@
       "subid": "",
       "mode": "publish",
       "circuit": "safe"
+    },
+    "naver_1930": {
+      "state": "mode_hold",
+      "title": "",
+      "url": "",
+      "keyword": "",
+      "started_at": "19:30:01",
+      "finished_at": "19:30:01",
+      "duration_sec": 0.0,
+      "attempts": 0,
+      "chars": 0,
+      "image_count": 0,
+      "links": 0,
+      "rules_hash": "400779430310",
+      "warnings": [],
+      "unverified_numbers": [],
+      "review_model": "",
+      "review_model_source": "",
+      "error_code": "",
+      "error": "",
+      "report": "rendered\\blog_auto\\20261214_naver_1930_report.json",
+      "subid_added": 0,
+      "subid": "",
+      "mode": "publish",
+      "circuit": "safe"
     }
   },
   "open_errors": [],
@@ -87,5 +112,5 @@
     "at": ""
   },
   "day": "2026-12-14",
-  "updated_at": "2026-12-14 15:00:02"
+  "updated_at": "2026-12-14 19:30:01"
 }
