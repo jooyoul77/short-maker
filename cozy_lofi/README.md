@@ -138,6 +138,7 @@ python pack_video.py pack --main obs.mp4 --audio audio\out\cozy_lofi_30min_seed7
 ```
 NVENC(RTX)가 있으면 자동으로 쓰고, 없으면 libx264 로 인코딩합니다. 출력은 1920×1080 60fps H.264 + AAC 192k, 앞뒤 페이드가 들어갑니다.
 - generate_library_concepts.py  도서관+동물 시안 3장 — Gemini(--probe) / 로컬 ComfyUI(--backend comfyui --comfy-check), 렌더·업로드 없음
+- generate_kyoto_cat_concepts.py  교토 복셀 고양이 시안 3장 — 로컬 ComfyUI(z_image_turbo), 렌더·업로드 없음
 
 ---
 
