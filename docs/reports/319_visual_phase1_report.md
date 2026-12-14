@@ -1,7 +1,7 @@
 # #319 「진짜 뉴스형」 1단계 보고
 
 ## 1. 기준
-- 작업 시작 head `f8a1185`(지시서의 `6e6445e` 이후 worker 커밋이 쌓인 상태). 중간 커밋 `5b64b59`(코드 일부), 최종 코드·문서 커밋은 push SHA 로 아래 갱신.
+- 작업 시작 head `f8a1185`(지시서의 `6e6445e` 이후 worker 커밋이 쌓인 상태). 중간 커밋 `5b64b59`(코드 일부), push SHA: 코드 `2a75fba`, 문서 `143c224`.
 - 시작 시 `git status --short`: `?? kits/` 만(깨끗). PIL 13.0.0. 배경 PNG: `work/stats_06_jp_rates/bg/airport.png` 사용.
 - 드라이브 실패 없음.
 
