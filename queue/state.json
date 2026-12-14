@@ -3393,22 +3393,29 @@
     "qk_459271a7cdc6c186": {
       "name": "claude_task_293_japan_econ_longform_trailer.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:24704:2026-12-13T22:49:34",
-        "pid": 24704,
-        "acquired_at": "2026-12-14 08:45:41",
-        "expires_at": "2026-12-14 08:56:41",
-        "renewed_at": "2026-12-14 08:46:41"
-      },
+      "lease": null,
       "created_at": "2026-12-14 08:45:38",
-      "updated_at": "2026-12-14 08:45:41",
+      "updated_at": "2026-12-14 09:53:07",
       "pending_since": "2026-12-14 08:45:38",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 4044,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261214-084543_claude_task_293_japan_econ_longform_trailer_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "point_bot_latest.json",
+          "progress.json",
+          "stats_longform_06_jp_rates_upload_report.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-14 09:53:07"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -3431,7 +3438,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-14 08:35:34"
+    "last_success_at": "2026-12-14 09:53:07"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
