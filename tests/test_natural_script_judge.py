@@ -132,3 +132,148 @@ def test_nat_llm_garbage_and_missing_model():
     assert sn.check([NI, YO], llm=True, transport=_fake("그냥 텍스트"))["llm"]["status"] == "error"
     r = sn.check([NI, YO], llm=True, transport=_fake("{}", models=("other:1b",)))
     assert r["llm"]["status"] == "skipped" and r["llm"]["reason"] == "model_not_installed"
+
+
+# ---------------------------------------------------------------- test_aud_*
+import io
+from datetime import datetime
+
+from studio import audio_judge_gemini as ajg
+
+FAKE_KEY = "AIzaSyFAKEFAKEFAKEFAKEFAKE0123456789"
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    monkeypatch.setattr(ajg, "STATE_PATH", tmp_path / "state" / "judge.json")
+    monkeypatch.setattr(ajg, "QC_LOG", tmp_path / "qc" / "judge.jsonl")
+    monkeypatch.setattr(ajg.gt, "api_key", lambda: FAKE_KEY)
+    monkeypatch.delenv("SHORTS_AUDIO_JUDGE", raising=False)
+    monkeypatch.delenv("GEMINI_AUDIO_DAILY_MAX", raising=False)
+    monkeypatch.delenv("GEMINI_AUDIO_MODEL", raising=False)
+    wav = tmp_path / "narration.wav"
+    wav.write_bytes(b"RIFF" + b"\0" * 2000)
+    return {"wav": wav, "work": tmp_path / "work", "tmp": tmp_path}
+
+
+def _ok_resp(text):
+    return {"candidates": [{"content": {"parts": [{"text": text}]}}]}
+
+
+class Tr:
+    def __init__(self, *items):
+        self.items, self.reqs = list(items), []
+
+    def __call__(self, req):
+        self.reqs.append(req)
+        it = self.items.pop(0) if len(self.items) > 1 else self.items[0]
+        if isinstance(it, BaseException):
+            raise it
+        return it
+
+
+def _http(code, body=""):
+    return urllib.error.HTTPError("http://x", code, "err", {}, io.BytesIO(body.encode("utf-8")))
+
+
+def _judge(env, tr, **kw):
+    kw.setdefault("prober", lambda p: 30.0)
+    kw.setdefault("work", env["work"])
+    return ajg.judge(env["wav"], transport=tr, name="t", **kw)
+
+
+def test_aud_no_key(env, monkeypatch):
+    monkeypatch.setattr(ajg.gt, "api_key", lambda: None)
+    tr = Tr(_ok_resp("{}"))
+    r = _judge(env, tr)
+    assert (r["status"], r["reason"], r["calls"]) == ("skipped", "no_key", 0) and not tr.reqs
+
+
+def test_aud_no_audio_and_disabled(env, monkeypatch):
+    r = ajg.judge(env["tmp"] / "nope.wav", transport=Tr(_ok_resp("{}")))
+    assert (r["status"], r["reason"]) == ("skipped", "no_audio")
+    monkeypatch.setenv("SHORTS_AUDIO_JUDGE", "0")
+    assert _judge(env, Tr(_ok_resp("{}")))["reason"] == "disabled"
+    monkeypatch.delenv("SHORTS_AUDIO_JUDGE")
+    assert ajg.judge(env["wav"], transport=Tr(_ok_resp("{}")), order={"audio_judge": False})["reason"] == "disabled"
+    assert ajg.enforce(env["tmp"] / "nope.wav")[0] == 4
+
+
+def test_aud_prepare_ffmpeg_command(env):
+    cmds = []
+    big = env["tmp"] / "long.wav"
+    big.write_bytes(b"\0" * 100)
+    out = ajg.prepare(big, env["tmp"] / "o", max_sec=60, runner=cmds.append, prober=lambda p: 600.0)
+    c = cmds[0]
+    assert c[c.index("-ac") + 1] == "1" and c[c.index("-ar") + 1] == "16000" and c[c.index("-t") + 1] == "60"
+    assert out["sampled"] is True and out["whole"] is False and out["sec"] == 60.0 and out["mime"] == "audio/mpeg"
+    cmds.clear()
+    short = ajg.prepare(big, env["tmp"] / "o", prober=lambda p: 30.0, runner=cmds.append)
+    assert cmds == [] and short["whole"] is True and short["sampled"] is False and short["mime"] == "audio/wav"
+
+
+def test_aud_success_and_request_shape(env):
+    tr = Tr(_ok_resp('{"score":7,"stiff_news_read":"없음","mumbled":[],"breath_break":"반전 구간이 처짐","one_line":"반전을 살리세요"}'))
+    r = _judge(env, tr)
+    assert r["status"] == "ok" and r["score"] == 7 and r["calls"] == 1 and r["verdict"] == "breath"
+    assert Path(r["report_path"]).is_file()
+    req = tr.reqs[0]
+    body = req.data.decode("utf-8")
+    d = json.loads(body)
+    part = d["contents"][0]["parts"][1]["inline_data"]
+    assert part["mime_type"] == "audio/wav" and part["data"]
+    assert FAKE_KEY not in body and FAKE_KEY not in json.dumps(r)
+    assert req.get_header("X-goog-api-key") == FAKE_KEY
+    assert (env["tmp"] / "qc" / "judge.jsonl").is_file()
+
+
+def test_aud_429_perday_marks_quota_no_retry(env):
+    body = json.dumps({"error": {"details": [{"retryDelay": "40s"}], "message": "GenerateRequestsPerDay"}})
+    tr = Tr(_http(429, body))
+    r = _judge(env, tr)
+    assert (r["status"], r["reason"]) == ("skipped", "quota") and len(tr.reqs) == 1
+    st = json.loads(ajg.STATE_PATH.read_text(encoding="utf-8"))
+    assert st["date"] == datetime.now().strftime("%Y-%m-%d") and st["quota_hit"] is True and st["per_day"] is True
+    tr2 = Tr(_ok_resp("{}"))
+    assert _judge(env, tr2)["reason"] == "quota" and not tr2.reqs          # 오늘은 다시 두드리지 않는다
+
+
+def test_aud_404_tries_next_model_then_unavailable(env):
+    tr = Tr(_http(404, "no model"))
+    r = _judge(env, tr)
+    assert r["status"] == "warn" and r["reason"] == "model_unavailable" and len(tr.reqs) == 3
+    tr = Tr(_http(404, "no model"), _ok_resp('{"score":8,"one_line":"좋아요"}'))
+    r = _judge(env, tr, work=env["tmp"] / "w2")
+    assert r["status"] == "ok" and len(tr.reqs) == 2 and "gemini-3.5-flash" in tr.reqs[1].full_url
+
+
+def test_aud_broken_json_is_warn(env):
+    r = _judge(env, Tr(_ok_resp("그냥 텍스트")))
+    assert (r["status"], r["reason"]) == ("warn", "parse")
+
+
+def test_aud_cache_second_call_skipped(env):
+    tr = Tr(_ok_resp('{"score":9,"one_line":"자연스럽다"}'))
+    assert _judge(env, tr)["status"] == "ok"
+    r2 = _judge(env, tr)
+    assert (r2["status"], r2["reason"]) == ("skipped", "cached") and len(tr.reqs) == 1
+
+
+def test_aud_daily_cap(env, monkeypatch):
+    monkeypatch.setenv("GEMINI_AUDIO_DAILY_MAX", "1")
+    ajg.STATE_PATH.parent.mkdir(parents=True)
+    ajg.STATE_PATH.write_text(json.dumps({"date": datetime.now().strftime("%Y-%m-%d"), "calls": 1}), encoding="utf-8")
+    tr = Tr(_ok_resp("{}"))
+    r = _judge(env, tr)
+    assert (r["status"], r["reason"]) == ("skipped", "daily_cap") and not tr.reqs
+
+
+def test_aud_never_raises(env, monkeypatch):
+    assert _judge(env, Tr(RuntimeError("boom")))["status"] == "warn"
+    assert _judge(env, Tr(Exception("x")), work=env["tmp"] / "w3")["status"] in ("warn", "skipped")
+    assert _judge(env, Tr(urllib.error.URLError("down")), work=env["tmp"] / "w4")["reason"] == "network"
+    r = _judge(env, Tr(_ok_resp("{}")), prober=lambda p: (_ for _ in ()).throw(FileNotFoundError()), work=env["tmp"] / "w5")
+    assert r["reason"] == "no_ffmpeg"
+    assert _judge(env, Tr(_http(500, "oops")), work=env["tmp"] / "w6")["reason"] == "HTTP 500"
+    monkeypatch.setattr(ajg, "_judge", lambda *a, **k: (_ for _ in ()).throw(ValueError("x")))
+    assert ajg.judge(env["wav"])["status"] == "warn"
