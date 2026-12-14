@@ -4,14 +4,14 @@ from ai_gateway.tts_numbers import split_tts_subtitle, to_spoken
 
 def test_to_spoken():
     assert to_spoken("15만") == "십오만"
-    assert to_spoken("3.5%") == "삼점오 퍼센트"
+    assert to_spoken("3.5%") == "삼쩜오 퍼센트"
     assert to_spoken("2026년") == "이천이십육년"
     assert to_spoken("4억 9,700만 원") == "사억 구천칠백만 원"
 
 
 def test_split():
     r = split_tts_subtitle("금리 3.5%")
-    assert r["subtitle_text"] == "금리 3.5%" and r["tts_text"] == "금리 삼점오 퍼센트"
+    assert r["subtitle_text"] == "금리 3.5%" and r["tts_text"] == "금리 삼쩜오 퍼센트"
 
 
 def test_still_limit():
@@ -41,7 +41,7 @@ def test_split_long_scenes():
 
 def test_299_decimal_trailing_zero_dropped():
     from ai_gateway.tts_numbers import to_spoken
-    assert to_spoken("1.50%") == "일점오 퍼센트"
+    assert to_spoken("1.50%") == "일쩜오 퍼센트"
     assert to_spoken("4.00%") == "사 퍼센트"
-    assert to_spoken("4.00~4.25%") == "사~사점이오 퍼센트"
-    assert to_spoken("1.50%", natural=True) == "일점오 퍼센트"          # #316: natural 소수도 붙여 읽기
+    assert to_spoken("4.00~4.25%") == "사~사쩜이오 퍼센트"
+    assert to_spoken("1.50%", natural=True) == "일쩜오 퍼센트"          # #316: natural 소수도 붙여 읽기

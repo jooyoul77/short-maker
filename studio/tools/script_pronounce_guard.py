@@ -234,7 +234,7 @@ def normalize_for_tts(text: str) -> str:
     return _NUM_RE.sub(repl, text)
 
 
-_NUMERAL_TAIL = "0-9A-Za-z.일이삼사오육칠팔구십백천만억조영점열물른흔쉰순"
+_NUMERAL_TAIL = "0-9A-Za-z.일이삼사오육칠팔구십백천만억조영점쩜열물른흔쉰순"
 
 
 def _spaced(word: str) -> str:
@@ -250,6 +250,7 @@ def _get_number_candidates(cleaned: str) -> list[str]:
         sino_i = _int_to_sino(ip).replace(" ", "")
         frac_sino = "".join(SINO_DIGITS[int(d)] if d != "0" else "영" for d in frac)
         cands.append(f"{sino_i}점{frac_sino}")
+        cands.append(f"{sino_i}쩜{frac_sino}")   # #318: 구어 발음
     else:
         v = int(cleaned)
         sino = _int_to_sino(v).replace(" ", "")

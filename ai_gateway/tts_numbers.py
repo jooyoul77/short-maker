@@ -1,7 +1,7 @@
 """TTS 숫자 오독 방지 (작업 지시서 #80): 음성(tts_text)은 한글 읽기, 자막(subtitle_text)은 아라비아 숫자.
 
-    to_spoken("15만 원, 3.5%, 2026년")  -> "십오만 원, 삼점오 퍼센트, 이천이십육년"
-    split_tts_subtitle("금리 3.5%")      -> {"subtitle_text": "금리 3.5%", "tts_text": "금리 삼점오 퍼센트"}
+    to_spoken("15만 원, 3.5%, 2026년")  -> "십오만 원, 삼쩜오 퍼센트, 이천이십육년"
+    split_tts_subtitle("금리 3.5%")      -> {"subtitle_text": "금리 3.5%", "tts_text": "금리 삼쩜오 퍼센트"}
 
 한자어(사이노) 수로만 읽는다. 단위(개·명·시·살 등 고유어 수사)는 오독 가능성이 있어 주문서에서 직접 한글로 쓴다.
 """
@@ -47,7 +47,8 @@ _RE = re.compile(rf"(?<![\d.])({_NUM})(?:\.(\d+))?(\s*%)?")
 
 
 # #316: 소수는 붙여 읽고(십구점사) 단위만 띄운다(#299 의 '점' 분리는 Qwen 이 뭉갰다).
-_UNIT_AFTER_DEC = re.compile(r"(점[영일이삼사오육칠팔구]+)(?=[원억조])")
+# #318: 소수점은 구어 발음 '쩜'(십구쩜사). '점' 은 TTS 가 '점' 으로 또박게 읽어 어색했다
+_UNIT_AFTER_DEC = re.compile(r"(쩜[영일이삼사오육칠팔구]+)(?=[원억조])")
 
 
 def to_spoken(text: str, *, natural: bool = False) -> str:
@@ -64,7 +65,7 @@ def to_spoken(text: str, *, natural: bool = False) -> str:
         s = int_to_ko(ip)
         frac = (m.group(2) or "").rstrip("0")     # #299: 소수 끝 0 은 읽지 않는다 (1.50 → 일점오, 4.00 → 사)
         if frac:
-            s += "점" + _digits(frac)
+            s += "쩜" + _digits(frac)
         if m.group(3):
             s += " 퍼센트"
         return s
@@ -73,7 +74,7 @@ def to_spoken(text: str, *, natural: bool = False) -> str:
     if natural:
         t = t.replace("억원", "억 원").replace("조원", "조 원")
         t = _UNIT_AFTER_DEC.sub(r"\1 ", t)
-        t = re.sub(r"(점[영일이삼사오육칠팔구]+)(?![영일이삼사오육칠팔구])(?=[가-힣])", r"\1 ", t)   # #316
+        t = re.sub(r"(쩜[영일이삼사오육칠팔구]+)(?![영일이삼사오육칠팔구])(?=[가-힣])", r"\1 ", t)   # #316·#318
     t = t.replace("·", ", ").replace("…", ", ")
     return re.sub(r"\s{2,}", " ", t).strip()
 

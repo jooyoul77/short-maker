@@ -646,7 +646,7 @@ _KO_PARTICLE = ("으로부터|으로서|으로써|에서는|에서도|까지는|
 _ARAB = r"\d[\d,]*(?:\.\d+)?(?![\d,])"       # 자릿수 접두사 백트래킹 금지('82표'→'8')
 _WEAK_UNITS = "표|건|회|차|주|곳"                  # 수사 2자 이상·아라비아 수 + 단위일 때만 인정
 _KTOK = rf"(?<![가-힣])[{_KO_NUM_CH}]+"
-_KDEC = r"(?:\s*점\s*(?:[영일이삼사오육칠팔구]\s*)+)?"
+_KDEC = r"(?:\s*[점쩜]\s*(?:[영일이삼사오육칠팔구]\s*)+)?"
 _VAL_RUN = re.compile(rf"(?:{_ARAB}|{_KTOK})(?:\s*(?:{_ARAB}|[{_KO_NUM_CH}]+))*{_KDEC}\s*([만억조])?(?:(?![가-힣])|(?=\s*(?:{_VAL_UNITS}))|(?=\s+(?:{_WEAK_UNITS}))|(?<!일)(?<![\d일]이)(?=(?:{_KO_PARTICLE}))(?P<particle>))")
 
 
@@ -655,11 +655,11 @@ def _eval_run(run: str) -> float | None:
     run = run.strip()
     frac = 0.0
     big = 1.0                                  # #126: '148.5만'·'백사십팔 점 오 만' → 소수 전체에 만·억·조를 곱한다
-    mbig = re.search(r"(?:\s*점\s*(?:[영일이삼사오육칠팔구]\s*)+|[.]\d+)\s*([만억조])\s*$", run)
+    mbig = re.search(r"(?:\s*[점쩜]\s*(?:[영일이삼사오육칠팔구]\s*)+|[.]\d+)\s*([만억조])\s*$", run)
     if mbig:
         big = float(_KB[mbig.group(1)])
         run = run[:mbig.start(1)].strip()          # 소수부는 남기고 만·억·조만 떼어 낸다
-    m = re.search(r"\s*점\s*((?:[영일이삼사오육칠팔구]\s*)+)$", run)
+    m = re.search(r"\s*[점쩜]\s*((?:[영일이삼사오육칠팔구]\s*)+)$", run)
     if m:
         digits = "".join(str(_KD[c]) for c in m.group(1) if c in _KD)
         frac = float("0." + digits) if digits else 0.0
@@ -712,7 +712,7 @@ def _iter_numbers(text: str):
     for m in _VAL_RUN.finditer(_num_space(text or "")):
         run = m.group(0)
         # #145: 조사로 끊긴 한글 토큰은 '사이에'·'구조가'·'조사를' 같은 낱말일 수 있어 자릿수가 분명할 때만 수로 본다.
-        if m.group("particle") is not None and not re.search(r"\d|[십백천]|[일이삼사오육칠팔구][만억]|점\s*[영일이삼사오육칠팔구]", run):
+        if m.group("particle") is not None and not re.search(r"\d|[십백천]|[일이삼사오육칠팔구][만억]|[점쩜]\s*[영일이삼사오육칠팔구]", run):
             continue
         try:
             v = _eval_run(run)

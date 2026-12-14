@@ -91,3 +91,12 @@ def test_stats_carry_number_rounding():
     stats = []
     assert qg.audit_cuts(SCRIPT, said("105.7"), stats=stats) == []
     assert stats[0]["number_rounding"] == [{"want": 105.76, "heard": 105.7}]
+
+
+def test_gate_reads_jjeom_as_decimal():
+    assert qg.number_values("십구쩜사 퍼센트") == [19.4]
+    assert qg.number_values("사쩜이오 퍼센트") == [4.25]
+    assert qg.number_values("이쩜칠") == [2.7]
+    assert qg.number_values("십구점사 퍼센트") == [19.4]      # STT 는 '점' 으로 적어도 같은 값
+    assert "number_misread" not in types(qg.audit_cuts("한국은행이 기준금리를 4.25퍼센트로 올렸어요.",
+                                                       words("한국은행이 기준금리를 사쩜이오 퍼센트로 올렸어요")))

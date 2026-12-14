@@ -25,14 +25,14 @@ def _s2():
 
 
 def test_default_unchanged():
-    assert to_spoken("3.5%") == "삼점오 퍼센트"
-    assert to_spoken("1,327.7원") == "천삼백이십칠점칠원"
+    assert to_spoken("3.5%") == "삼쩜오 퍼센트"
+    assert to_spoken("1,327.7원") == "천삼백이십칠쩜칠원"
 
 
 @pytest.mark.parametrize("src,exp", [
-    ("1,327.7원", "천삼백이십칠점칠 원"), ("2조 6,918억원", "이조 육천구백십팔억 원"),           # #316: 소수는 붙여 읽고 단위만 띄운다
-    ("83.4%", "팔십삼점사 퍼센트"), ("5.36%", "오점삼육 퍼센트"), ("3.7%", "삼점칠 퍼센트"),
-    ("21개월", "이십일개월"), ("12월 9일", "십이월 구일"), ("-5.36%", "마이너스 오점삼육 퍼센트")])
+    ("1,327.7원", "천삼백이십칠쩜칠 원"), ("2조 6,918억원", "이조 육천구백십팔억 원"),           # #316: 소수는 붙여 읽고 단위만 띄운다
+    ("83.4%", "팔십삼쩜사 퍼센트"), ("5.36%", "오쩜삼육 퍼센트"), ("3.7%", "삼쩜칠 퍼센트"),
+    ("21개월", "이십일개월"), ("12월 9일", "십이월 구일"), ("-5.36%", "마이너스 오쩜삼육 퍼센트")])
 def test_natural(src, exp):
     assert to_spoken(src, natural=True) == exp
 
@@ -40,9 +40,9 @@ def test_natural(src, exp):
 def test_tts_text_natural():
     from stats_longform.common import tts_text
     s = "코스피가 5.36% 빠졌습니다"
-    assert "오점삼육 퍼센트" in tts_text(s, natural=True)      # #316: natural 도 소수는 붙여 읽는다
-    assert "오점삼육 퍼센트" in tts_text(s)
-    assert "오 점 삼육" not in tts_text(s, natural=True)
+    assert "오쩜삼육 퍼센트" in tts_text(s, natural=True)      # #316: natural 도 소수는 붙여 읽는다
+    assert "오쩜삼육 퍼센트" in tts_text(s)
+    assert "오 점 삼육" not in tts_text(s, natural=True) and "오쩜 삼육" not in tts_text(s, natural=True)
 
 
 def test_sub_lines():
