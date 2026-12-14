@@ -4038,12 +4038,18 @@
     "qk_286b8d85d804435c": {
       "name": "claude_task_315_lofi_hit_analysis_and_concepts.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:7776:2026-12-15T07:35:06",
+        "pid": 7776,
+        "acquired_at": "2026-12-15 08:01:13",
+        "expires_at": "2026-12-15 08:11:13",
+        "renewed_at": "2026-12-15 08:01:13"
+      },
       "created_at": "2026-12-15 07:57:54",
-      "updated_at": "2026-12-15 07:57:54",
+      "updated_at": "2026-12-15 08:01:13",
       "pending_since": "2026-12-15 07:57:54",
       "next_retry_at": null,
       "last_error": null,
