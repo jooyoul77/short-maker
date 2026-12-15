@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 241,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261215-123640_claude_task_330_gemini_groq_openrouter_fallback_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-15 12:40:42"
+}
