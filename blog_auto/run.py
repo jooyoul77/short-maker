@@ -14,6 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 from studio import alerts
+from studio.tools import blog_seo_gate, blogger_indexing
 from . import (alert, checks, circuit, config, draft as draft_mod, facts as facts_mod, feedback, guard, images, inventory,
                index_check, keywords, ledger, local_review, publish_blogger, publish_naver, slots)
 
@@ -127,7 +128,7 @@ def run_slot(slot: str, now: datetime, *, publish=False, force=False, again=Fals
     t0 = time.time()
     entry = {"state": "skipped", "title": "", "url": "", "keyword": "", "started_at": now.strftime("%H:%M:%S"), "finished_at": "",
              "duration_sec": 0, "attempts": 0, "chars": 0, "image_count": 0, "links": 0, "rules_hash": "", "warnings": [],
-             "unverified_numbers": [], "review_model": "", "review_model_source": "", "error_code": "", "error": "", "report": "", "subid_added": 0, "subid": "", "mode": "dry" if dry else "publish"}
+             "unverified_numbers": [], "review_model": "", "review_model_source": "", "error_code": "", "error": "", "report": "", "subid_added": 0, "subid": "", "seo_score": None, "seo_gate": "", "seo_violations": [], "blogger_index": {}, "mode": "dry" if dry else "publish"}
     fb = deps.get("fb") or feedback.load()
     entry["rules_hash"] = fb["rules_hash"]
     entry["warnings"] += fb["warnings"]
@@ -267,7 +268,19 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
     if ck2["block"]:
         return end("review_failed", "review_failed", "; ".join(v["msg"] for v in ck2["block"])[:200])
     # ⑦ publish
+    def seo_record(sg):
+        entry.update(seo_score=sg["score"], seo_gate="pass" if sg["pass"] else "block",
+                     seo_violations=[v["msg"] for v in sg["block"] + sg["warn"]][:6])
+
+    def seo_fail(sg):
+        return end("review_failed", "seo_gate_failed", "; ".join(v["msg"] for v in sg["block"][:3])[:300])
+
     if asg["platform"] == "naver":
+        sg = (deps.get("seo_gate") or blog_seo_gate.gate)(d, slot, fb=fb)
+        seo_record(sg)
+        log(f"[seo] score={sg['score']} pass={sg['pass']}")
+        if not sg["pass"]:
+            return seo_fail(sg)
         ms = publish_naver.write_manuscript(out_dir, d, asg, img["files"], entry["rules_hash"])
         entry["manuscript"] = str(ms)
         log(f"원고 {ms}")
@@ -288,7 +301,19 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
         urls = (deps.get("push_assets") or publish_blogger.push_assets)(graphs, day)
         if urls is None:
             entry["warnings"].append("blogger_images_local_only")
-    html_body = publish_blogger.build_html(d, list(zip(urls or [], ["지표 그래프"] * len(urls or []))) if urls else [])
+    imgs = list(zip(urls or [], ["지표 그래프"] * len(urls or []))) if urls else []
+    try:
+        prev = (deps.get("recent_posts") or blog_seo_gate.fetch_recent_posts)()
+    except Exception:
+        prev = []
+        entry["warnings"].append("prev_missing")
+    d["_prev_links"] = [{"url": x["url"], "title": x["title"]} for x in prev if x.get("published") != day][:2]
+    html_body = publish_blogger.build_html(d, imgs, prev_links=d["_prev_links"])
+    sg = (deps.get("seo_gate") or blog_seo_gate.gate)(d, slot, html_text=html_body, prev_posts=prev, fb=fb)
+    seo_record(sg)
+    log(f"[seo] score={sg['score']} pass={sg['pass']}")
+    if not sg["pass"]:
+        return seo_fail(sg)
     hp = out_dir / "blogger.html"
     hp.write_text(html_body, encoding="utf-8")
     entry["manuscript"] = str(hp)
@@ -301,6 +326,11 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
         entry["preflight"] = "ok"
         return end("dry_run")
     if r["state"] == "published":
+        try:
+            entry["blogger_index"] = (deps.get("index_submit") or blogger_indexing.submit_one)(r.get("url") or "") or {}
+        except Exception as e:
+            entry["blogger_index"] = {}
+            entry["warnings"].append(f"blogger_index_failed:{type(e).__name__}")
         return end("published")
     if preflight:
         entry["preflight"] = "fail"

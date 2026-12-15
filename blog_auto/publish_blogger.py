@@ -21,7 +21,7 @@ def esc(s) -> str:
 
 
 def build_html(draft: dict, images: list[tuple[str, str]], *, youtube: str = config.YOUTUBE_URL,
-               disclaimer: str = config.ECON_DISCLAIMER) -> str:
+               disclaimer: str = config.ECON_DISCLAIMER, prev_links: list[dict] | None = None) -> str:
     """images = [(https url, alt)] — 그래프·표 이미지는 지표표 앞에 둔다. 표는 HTML 로도 항상 넣는다(이미지 실패 대비)."""
     parts = []
     for url, alt in images[:3]:
@@ -37,11 +37,26 @@ def build_html(draft: dict, images: list[tuple[str, str]], *, youtube: str = con
     for para in [p for p in re.split(r"\n{2,}", draft.get("body_markdown", "")) if p.strip()]:
         para = para.strip()
         if para.startswith("#"):
-            parts.append(f"<h3>{esc(para.lstrip('# ').strip())}</h3>")
+            tag = "h2" if para.startswith("## ") else "h3"      # ## -> h2, ### / # -> h3 (하위 호환)
+            head, _, rest = para.partition("\n")             # 소제목 줄 + 같은 블록의 본문은 분리(전부 h3 로 묶이던 결함)
+            parts.append(f"<{tag}>{esc(head.lstrip('# ').strip())}</{tag}>")
+            if rest.strip():
+                parts.append("<p>" + esc(rest.strip()).replace("\n", "<br>") + "</p>")
         else:
             parts.append("<p>" + esc(para).replace("\n", "<br>") + "</p>")
+    from studio.tools import blog_seo_gate                      # 지연 import(순환 방지)
+    faq = blog_seo_gate.build_faq(draft)
+    parts.append("<h2>자주 묻는 질문</h2>")
+    for f in faq:
+        parts.append(f"<h3>Q. {esc(f['q'])}</h3><p>{esc(f['a'])}</p>")
+    links = [l for l in (prev_links if prev_links is not None else draft.get("_prev_links") or []) if l.get("url")][:2]
+    if links:
+        parts.append("<p>지난 브리핑: " + " · ".join(f'<a href="{esc(l["url"])}">{esc(l.get("title") or l["url"])}</a>' for l in links) + "</p>")
     parts.append(f'<p>유튜브 <a href="{esc(youtube)}" target="_blank" rel="noopener">숫자로 읽는 세상</a> 채널에서 숫자로 풀어 드려요.</p>')
     parts.append(f"<p><small>{esc(disclaimer)}</small></p>")
+    ld = blog_seo_gate.build_jsonld(draft, home=blog_seo_gate.HOME, date=config.now_kst().strftime("%Y-%m-%d"), faq=faq)
+    ld_json = json.dumps(ld, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    parts.append(f'<script type="application/ld+json">{ld_json}</script>')
     return "\n".join(parts)
 
 

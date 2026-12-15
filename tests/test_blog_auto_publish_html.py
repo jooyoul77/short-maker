@@ -50,7 +50,28 @@ def test_html_guard_290():
     d = {"title": "t", "body_markdown": "# 소제목\n\n본문", "table_rows": [["<script>", "v"]]}
     imgs = [(f"https://x/{i}.png", "a") for i in range(5)]
     h = pb.build_html(d, imgs)
-    assert "<table" in h and "&lt;script&gt;" in h and "<script>" not in h
+    assert "<table" in h and "&lt;script&gt;" in h
+    assert h.count('type="application/ld+json"') == 1
+    assert "<script>" not in h.replace('<script type="application/ld+json">', '')
     assert h.count(config.YOUTUBE_URL) == 1 and h.count(config.ECON_DISCLAIMER) == 1
     assert "<h3>소제목</h3>" in h
     assert h.count("<img") == 3
+
+
+def test_h2_h3_levels():
+    d = {"title": "t", "body_markdown": "## 큰 소제목\n\n본문\n\n### 작은\n\n본문", "table_rows": []}
+    h = pb.build_html(d, [])
+    assert "<h2>큰 소제목</h2>" in h and "<h3>작은</h3>" in h and "<h2>자주 묻는 질문</h2>" in h
+
+
+def test_prev_links_inserted():
+    d = {"title": "t", "body_markdown": "본문", "table_rows": []}
+    h = pb.build_html(d, [], prev_links=[{"url": "https://infra-tech-kr.blogspot.com/a.html", "title": "지난 글"}])
+    assert "지난 브리핑" in h and h.index("지난 브리핑") < h.index(config.YOUTUBE_URL)
+    assert "지난 브리핑" not in pb.build_html(d, [])
+
+
+def test_heading_line_split_from_body():
+    d = {"title": "t", "body_markdown": "## 소제목\n이어지는 본문", "table_rows": []}
+    h = pb.build_html(d, [])
+    assert "<h2>소제목</h2>" in h and "<p>이어지는 본문</p>" in h

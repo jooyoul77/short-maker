@@ -38,7 +38,7 @@
     "naver_foreign": {"cta_max": 0, "affiliate_links": 0},
     "naver_revenue": {"chars": [180, 260], "cta_max": 1, "affiliate_links": [1, 1]},
     "magazine": {"chars": [700, 900], "cta_max": 0, "affiliate_links": 0},
-    "blogger_econ": {"chars": [700, 1000], "cta_max": 1, "affiliate_links": 0},
+    "blogger_econ": {"chars": [1300, 2000], "cta_max": 1, "affiliate_links": 0},
     "shorts": {"cta_max": 1}
   },
   "muse_params": {"title_topic_match": {"first_paragraph_chars": 300, "min_overlap": 1}, "number_grounding": {"min_digits": 3, "allow_recomputed_totals": true}, "link_original": {"affiliate_hosts": ["link.coupang.com", "coupa.ng"], "allow_query_params": ["subId"]}, "cta_phrases": ["지금 확인", "여기서 확인", "여기서 보기", "아래 링크", "링크 남", "구매하세요", "주문하세요", "클릭하세요", "담아가세요", "바로 가기", "프로필에서", "놓치지 마세요", "서두르세요", "한정 수량"], "cta_exempt": ["이 포스팅은 쿠팡 파트너스", "면책", "출처:"]}

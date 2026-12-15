@@ -15,7 +15,7 @@ SLOTS = {
     "magazine_sat": {"platform": "naver", "kind": "magazine", "category": "★ 시즌 매거진·룩북", "category_no": "14",
                      "revenue": False, "chars": (700, 900), "label": "시즌 매거진"},
     "blogger_0800": {"platform": "blogger", "kind": "econ", "category": "글로벌 경제·시장", "category_no": "",
-                     "revenue": False, "chars": (700, 1000), "label": "글로벌 경제·시장 이야기"},
+                     "revenue": False, "chars": (1300, 2000), "label": "글로벌 경제·시장 이야기"},
 }
 ORDER = ["blogger_0800", "naver_1030", "magazine_sat", "naver_1500", "naver_1930"]
 REVENUE_SLOT = "naver_1930"

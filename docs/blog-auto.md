@@ -65,6 +65,7 @@ studio\.venv\Scripts\python.exe -m blog_auto.run --slot blogger_0800 --preflight
 
 - `naver_1500` 은 두 모드 모두 `mode_hold`(하루 2편 상한, `mode_policy.hold`). `magazine_sat`·`blogger_0800` 은 모드와 무관(`exempt_slots`).
 - 상태 `mode_hold`: 현재 모드에서 그 슬롯은 발행하지 않음(오류 아님). 오류코드 `index_drop`: 모드가 바뀌었다는 정보 알림.
+- 오류코드 `seo_gate_failed`(#357): 발행 직전 `studio/tools/blog_seo_gate.py` 가 block 을 내면 발행 중단(`review_failed` 상태). 블로거 글자수는 1,300~2,000자. 색인 큐 `python -m studio.tools.blogger_indexing diff|report|submit`(색인 보장 아님).
 - 점검 결과가 48시간 넘게 낡으면 현재 모드를 유지하고 경고(`index_health_stale`)만 남긴다.
 - **수동 복귀**(검색이 계속 막혀 `UNKNOWN` 만 쌓일 때): `python -m blog_auto.circuit --set normal --reason "수동 점검 통과" --hours 72` · 현황 `python -m blog_auto.circuit --show`. `manual_until` 전까지는 자동 판정보다 수동 값이 우선.
 - 실사 사진: `blog_auto/real_photos/` 에 1~2장 넣으면 커버 바로 뒤에 우선 삽입(없으면 `real_photos_missing` 경고만, 발행 계속). 키워드는 3~4어절 초세부·시즌어 가산(`keywords.rank`).

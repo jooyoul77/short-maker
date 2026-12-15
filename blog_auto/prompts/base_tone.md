@@ -10,5 +10,7 @@
 - 본문에서 몇 가지·몇 종이라고 말하면 실제 리스트 수와 같아야 한다.
 - 태그는 정확히 5개(# 없이).
 - 출력은 JSON 하나만. 코드펜스·설명 금지.
-  {"title","keyword","hook","body_markdown","table_rows":[["항목","A","B"]],"tags":[5개],"fact_used":["사용한 수치"],"image_plan":["cover","table","products","scene","gif"]}
+  {"title","keyword","hook","body_markdown","table_rows":[["항목","A","B"]],"tags":[5개],"faq":[{"q","a"},{"q","a"}],"fact_used":["사용한 수치"],"image_plan":["cover","table","products","scene","gif"]}
 - body_markdown 에는 표를 넣지 않는다(표는 table_rows 로 따로 준다). 이미지 표기도 넣지 않는다.
+- `faq` 는 정확히 2개(질문 1줄·답 1~2문장). 답변에 새 숫자를 만들지 않는다(facts 밖 수치 금지).
+- 네이버 정보글(400~600자) 5단 골격: 첫 줄 불편 훅 → 왜 그런지·숫자 → 비교 → 다음에 할 행동 1줄 → 아쉬운 점 1줄.

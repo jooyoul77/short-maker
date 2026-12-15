@@ -14,7 +14,7 @@ def deps(tmp_path, gen_text, **kw):
              gen=lambda p, config=None: {"text": gen_text, "error": None}, review=lambda *a, **k: None,
              kw_fetch=lambda s: [], grounder=lambda q: {"ok": True, "text": "로봇청소기 10,000원", "urls": ["https://x"]},
              comfy=None, commit=lambda m: True, sender=lambda k, t: None, log=lambda m: None,
-             inv_path=tmp_path / "inv.json")
+             inv_path=tmp_path / "inv.json", seo_gate=lambda *a, **k: {"score": 100, "pass": True, "block": [], "warn": []})
     d.update(kw)
     return d
 

@@ -23,6 +23,7 @@ NAVER_BLOG_ID = "ohjooyoul"
 NAVER_RSS = f"https://rss.blog.naver.com/{NAVER_BLOG_ID}.xml"
 BLOGGER_ID = "6289148162936921205"
 BLOGGER_EDIT = f"https://www.blogger.com/blog/post/edit/{BLOGGER_ID}/new"
+BLOGGER_INDEX_STATE = STATE_DIR / "blogger_indexed.json"
 BLOGGER_FEED = "https://infra-tech-kr.blogspot.com/feeds/posts/default?alt=json"
 RAW_ASSET_BASE = "https://raw.githubusercontent.com/jooyoul77/short-maker/main/blog_assets"
 YOUTUBE_URL = "https://www.youtube.com/@%EC%88%AB%EC%9E%90%EB%A1%9C_%EC%9D%BD%EB%8A%94_%EC%84%B8%EC%83%81"
@@ -31,7 +32,7 @@ ECON_DISCLAIMER = "본 글은 공개된 거시경제 지표와 시장 일정 정
 
 ERROR_CODES = ("needs_login captcha_detected blogger_needs_login blogger_needs_setup coupang_blocked "
                "fact_check_failed review_failed publish_failed llm_unavailable image_failed inventory_stale "
-               "keyword_api_off feedback_json_invalid python_env index_drop").split()
+               "keyword_api_off feedback_json_invalid python_env index_drop seo_gate_failed").split()
 HARD_BLOCKS = ("needs_login", "captcha_detected", "blogger_needs_login")
 
 

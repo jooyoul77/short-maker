@@ -183,7 +183,7 @@ def test_status_and_report_record_review_model(tmp_path, monkeypatch):
     d = dict(fb=FB, cfg=config.load_schedule(), rows=[], lock_path=tmp_path / "lock", status_path=tmp_path / "status.json",
              gen=lambda p, config=None: {"text": json.dumps(dr), "error": None}, review=fake_review,
              kw_fetch=lambda s: [], grounder=lambda q: {"ok": True, "text": "로봇청소기 10,000원", "urls": ["https://x"]},
-             comfy=None, commit=lambda m: True, sender=lambda k, t: None, log=lambda m: None, inv_path=tmp_path / "inv.json",
+             comfy=None, commit=lambda m: True, sender=lambda k, t: None, log=lambda m: None, inv_path=tmp_path / "inv.json", seo_gate=lambda *a, **k: {"score": 100, "pass": True, "block": [], "warn": []},
              poster=lambda ms: {"code": 0, "report": {"ok": True, "url": "https://blog.naver.com/ohjooyoul/9"}}, rss_titles=lambda: [])
     e = run.run_slot("naver_1030", datetime(2026, 12, 14, 10, 31), publish=True, deps=d)
     assert e["state"] == "published", e
