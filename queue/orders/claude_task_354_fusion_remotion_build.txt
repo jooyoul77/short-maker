@@ -76,6 +76,9 @@ npx remotion browser ensure 2>&1 | tail -3
 
 ## 4. C단계 — props + 4컷 컴포넌트 + stills 8장 (12턴)
 
+**실행 순서(고정)**: §4-1(모듈 코드) → §4-2(컴포넌트) → **§6(플레이트+manifest)** → `props.py` → §4-3(stills) → §5(갤러리+ack) → §7(렌더) → §8(QA) → §9.
+`props.py`가 플레이트 경로를 채우므로 **§6 뒤에 돌려야** stills의 C2·C4 배경이 빈 화면이 되지 않는다.
+
 **4-1. `studio/fusion/{facts,storyboard,props}.py`**
 - `storyboard.py`: `$PY -m studio.fusion.storyboard --lock docs/specs/storyboard_351_fusion.json --out out/fusion_351/storyboard.json` → 복사본의 `status:"locked"`·`id:"fusion_351"`만 바꾸고 **sha256 출력**(스펙 원본 불변).
 - `facts.py`: `scan(copy)` → 화이트리스트 밖 숫자/표기 list[Violation], `--sb out/fusion_351/storyboard.json`으로 위반 0 확인(F1: `url`은 스토리보드에 없다 → `url:""`·`source:"#351 설계 확정값"`으로 기록하고 `F1:"partial"`, 업로드 전 실제 출처 URL 필요하다고 보고서에 명시).
@@ -87,7 +90,7 @@ npx remotion browser ensure 2>&1 | tail -3
  "anchor":{"explain":"anchor/explain.png","warn":"anchor/warn.png","question":"anchor/question.png","relief":"anchor/relief.png","pose_fallback":{"emphasis":"explain"}},
  "audio":{"file":"voice.mp3","sec":18.9435},"meta":{"sb_sha256":"…","built_at":"…"}}
 ```
-  CLIs: `--sb out/fusion_351/storyboard.json --manifest out/fusion_351/assets/manifest.json --out out/fusion_351/props.json`. 부수 효과로 `remotion/public/{plates,anchor}/`·`public/voice.mp3` 복사 후 sha256 재확인(Remotion은 `public/`만 본다).
+  CLIs: `--sb out/fusion_351/storyboard.json --manifest out/fusion_351/assets/manifest.json --out out/fusion_351/props.json`. `facts`·`style`·`cuts`는 스토리보드의 같은 키를 **그대로** 옮긴다. 부수 효과로 `remotion/public/{plates,anchor}/`·`public/voice.mp3` 복사 후 sha256 재확인(Remotion은 `public/`만 본다).
 
 **4-2. 컴포넌트 8개**(`src/components/`, 각 120~220줄). 좌표는 props `rect` 그대로 절대배치, 색·글자크기는 `style.palette`·`type_scale_px`만. (표·pill·카드의 **내부 정렬만 Flex**, 컷 요소의 위치는 rect 절대값 — 표준서 §2-4 "시안 = 계약의 기하")
 | 파일 | 하는 일 |
@@ -198,5 +201,5 @@ git pull --rebase --autostash && git push origin main
 
 ## 11. 우선순위 (턴이 모자랄 때)
 
-①§2 토큰 절약 → ②§3+§4 컴포넌트+stills → ③§5 ack → ④§6 플레이트 → ⑤§7 렌더 → ⑥§8 QA → ⑦문서.
+①§2 토큰 절약 → ②§3+§4 컴포넌트 → ③§6 플레이트+manifest+props → ④§4-3 stills → ⑤§5 ack → ⑥§7 렌더 → ⑦§8 QA → ⑧문서.
 **렌더까지 못 가면 §5 산출물(갤러리+ack)과 `props.json`·`manifest.json`을 드라이브에 올리고 `render:"not_reached"`로 보고한다.** 침묵 마감 금지.
