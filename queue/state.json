@@ -4411,6 +4411,38 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_5896f4a93c19acea": {
+      "name": "claude_task_325_short17_fix_cut3_root_cause_and_publish.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-15 10:47:41",
+      "updated_at": "2026-12-15 10:47:41",
+      "pending_since": "2026-12-15 10:47:41",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_fe1dd8ed325d4262": {
+      "name": "claude_task_325_visual319_fix_and_preview.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-15 10:47:41",
+      "updated_at": "2026-12-15 10:47:41",
+      "pending_since": "2026-12-15 10:47:41",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
