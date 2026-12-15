@@ -1,0 +1,265 @@
+# 작업 #362 — 통합 배포 파이프라인(`studio/publish_all.py`) + 통합 스케줄·랜덤 지터 — **클로드=설계·테스트 계약만 / 구현=무료 5단 체인**
+
+작성: 금떵이 2026-12-16 04:35 KST·리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main)·집 PC(Windows)·Git Bash
+성격: **클로드 구현 코드 0줄.** 클로드=설계서1+테스트계약1+코더지시서 8장+`config/publish_schedule.json`+`82_mini_assistant.bat` 수정+보고서. 구현(파이썬)은 `python -m studio.fallback_coder`(무료 5단 체인).
+한 줄: 유튜브·네이버 블로그(blog_auto 슬롯 + `naver_blog_poster` 드라이브 큐)·구글 블로거·리틀리 배포를 **한 화면(`--status`)·한 실행(`--channel`)·부분 재시도(`--retry-failed`)** 로 모으고, **정각/정시 봇 패턴을 피하는 슬롯별 랜덤 지터**를 `config/publish_schedule.json` 한 곳에서 계산해 `--dry-run` 이 오늘의 실제 예정 시각을 그대로 보여 준다.
+
+> **주열님 확정(절대 원칙, `STANDARDS.md` §0)**: 클로드는 **설계 문서(`docs/specs/*.md`)와 테스트 계약(`tests/test_*.py`)만** 최소 턴(≤8턴, 하드 10턴)으로 쓰고, **실제 구현 코드는 `python -m studio.fallback_coder`(무료 5단 체인)** 가 생성한다. 클로드가 파이썬 구현 파일을 직접 타이핑하면 실패다. 예외는 §2-C-5(코더 2회 실패 시 **≤15줄** 최소 패치, 줄 번호·이유 보고) 하나뿐.
+> **발행 금지**: 이 작업은 **실제 발행·업로드·리틀리 저장을 한 번도 하지 않는다**(`--dry-run`·`--status`·pytest 만). 실발행은 사용자가 `--publish` 로 직접 한다.
+
+## 0. 목적·상한·금지·롤백·보고
+
+1. **5단 산출** — (a) 설계서 `docs/specs/362_unified_publish.md` (b) `tests/test_362_unified_publish.py`(**32개**, 네트워크·브라우저·키 0) (c) 코더 지시서 8장 `docs/specs/362_coder_tasks/T1_..`~`T8_..` (d) 구현 `studio/publish_all.py`(+`studio/mini_assistant.py`·`studio/mini_assistant_app.py` 부분 추가)=**무료 5단 체인** (e) 스케줄 정책 `config/publish_schedule.json`+`82_mini_assistant.bat` 수정(클로드) (f) G0~G12+`docs/reports/362_unified_publish_report.md`. **a·b·c·e·f=클로드, d=코더.**
+2. **고칠 파일 — 목록 밖 수정 금지**
+   - 신규(클로드): `docs/specs/362_unified_publish.md`·`tests/test_362_unified_publish.py`·`docs/specs/362_coder_tasks/*`·`config/publish_schedule.json`·`docs/reports/362_unified_publish_report.md`
+   - 수정(클로드): `82_mini_assistant.bat`(**아래 2줄 유지 + 인자 분기 1블록**, §6-1)
+   - 신규(코더): `studio/publish_all.py`
+   - 수정(코더, **추가만**): `studio/mini_assistant.py`(§2-C-1 말미 2함수)·`studio/mini_assistant_app.py`(§6-2 위젯 1개)
+   - **읽기만(수정 금지)**: `blog_auto/*`(전부)·`naver_blog_poster.py`·`youtube_uploader.py`·`scripts/littly_sync.py`·`install_blog_auto_task.ps1`·`studio/worker.py`·`studio/alerts.py`·`tests/conftest.py`·`STANDARDS.md`·`CLAUDE.md`·`tests/test_361_speed_opt.py`
+   - 생성물(커밋 금지): `state/publish_status.json`(런타임)·`output/`·`rendered/`·`work/`·`data/`
+3. **호출 상한**: 클로드 **8턴 목표·하드 10턴**·셸 70회·150분·코더 호출 ≤40회(8청크×≤5턴).
+4. **금지** — 클로드가 파이썬 구현 직접 쓰기(§2-C-5 예외만)·**실발행·실업로드·리틀리 저장**·`schtasks`/`Register-ScheduledTask`/작업 스케줄러 변경·`blog_auto/`·`naver_blog_poster.py`·`youtube_uploader.py`·`littly_sync.py` 수정·`config/blog_auto_schedule.json` 수정·`queue/` 스테이징·`git push --force`·워커 재시작·유료 API·새 키·`.env` 열람·출력·커밋·`pip/npm install`·`tests/test_361_speed_opt.py` 수정·콘솔 화살표·이모지(cp949).
+5. **롤백**: `git revert <sha>` → `rm -f studio/publish_all.py config/publish_schedule.json tests/test_362_unified_publish.py docs/reports/362_unified_publish_report.md state/publish_status.json && rm -rf docs/specs/362_coder_tasks`. `82_mini_assistant.bat`·`mini_assistant*.py` 는 추가·부분수정이라 revert 로 안전.
+6. **보고 6+3필드**: ①시작·끝 HEAD ②파일 표(1줄, **누가 썼는지=클로드/코더**) ③G0~G12 ④`--dry-run`·`--status` 실제 출력 인용 ⑤코더 제공자·턴·실패 ⑥`RESULT {…}` +⑦턴 표 +⑧코더 표 +⑨사용자가 집 PC에서 할 일.
+
+- 시작: `cd /d/shorts-maker && git pull --ff-only && git log --oneline -1` → **시작 HEAD**(기준 `05a1ff6` 이상). **`PY=/d/shorts-maker/studio/.venv/Scripts/python.exe`**.
+- **`# lane: code` 헤더 쓰지 않는다**(크롬 프로필·`rendered`·`state` 를 main 워크트리에서 쓴다). push 는 **`python tools/git_push_locked.py -m "메시지"`**. 같은 파일 2번 읽지 않고 §1 을 재조사하지 않는다.
+
+## 0-B. 클로드 턴 예산 (10턴에서도 미완이면 §8 보고로 마감)
+
+1 확인(HEAD·`blog_auto/run.py` main 인자·`rendered/blog_auto/` 오늘 리포트 1개·`state/` 유무) → 2 설계서 → 3 테스트 32개(red 확인) → 4 코더 지시서 8장+`config/publish_schedule.json`+`82_mini_assistant.bat` → 5 코더 실행 T1~T8(청크당 Bash 1회·`AST OK`) → 6 수리(코더 재호출 우선) → 7 실측(`--dry-run`·`--status`·`blog_auto.selftest`·pytest) → 8 보고서·commit·`git_push_locked`.
+
+## 1. 이미 확인된 사실 — 재조사 금지 (HEAD `05a1ff6` 실측)
+
+1. **`blog_auto/config/blog_auto_schedule.json`** — `enabled:true`·`kill_switch:false`·`slots`: `naver_1030`(10:30)·`naver_1500`(15:00)·`naver_1930`(19:30)·`magazine_sat`(11:00, `weekday:5`)·`blogger_0800`(08:00), 전부 `window_min:10`·`active_from` 있음. `index_check.run_at 22:00`. `mode_policy.safe.jitter_min 25`·`normal.jitter_min 0`.
+2. **`blog_auto/run.py`** — `run_slot(slot, now, *, publish=False, force=False, again=False, preflight=False, date_str=None, deps=None) -> dict`(entry `state/title/url/report/error_code/...`). `main(argv)`: `--slot`·`--due`·`--date`·`--publish`·`--dry-run`·`--force`·`--again`·`--preflight`·`--review-model`. **기본 드라이런**(`--publish` 없으면 발행 안 함). 리포트=`rendered/blog_auto/{YYYYMMDD}_{slot}_report.json`, 상태=`blog_auto/state/status.json`(`schema":"blog_auto_status_v1"`, `slots{slot:entry}`, `day`, `open_errors`), 원장=`blog_auto/state/ledger.jsonl`(`date/slot/state=="published"/url/title`).
+3. **지터는 지금 safe 모드에만 있다** — `run.py:163` 부근: `publish and mode=="safe" and jitter_min>0 and platform=="naver" and slot not in exempt_slots` 일 때만 `random.Random(f"{day}{slot}").randint(0, min(jitter_min,25))`분 **프로세스 안에서 sleep**. 일반(normal) 모드는 **0분 → 10:30:00 정각 발행**. 이 작업은 이 sleep 을 건드리지 않고 **바깥 스케줄 단계**에서 지터를 만든다.
+4. **`blog_auto/guard.py`** — `check(slot, now, cfg, rows, *, force=False, again=False, dry=False, date_str=None, allowed_slots=None, hold=None) -> None|"disabled"|"mode_hold"|"not_active"|"outside_window"|"already_published"`. **`force=True` 는 `mode_hold`·`active_from`·`in_window` 만 건너뛰고 `disabled`·`already_published` 는 그대로 막는다**(멱등 보존). `acquire_lock(slot, now, path=None)`/`release_lock(path=None)`, `LOCK=blog_auto/state/run.lock`, `STALE_MIN=90`, pid 살아 있으면 중복 실행 거부. → **지터로 10분 창을 벗어나는 문제는 `publish_all` 이 먼저 `guard.check` 로 사유를 확인해 `"outside_window"` 일 때만 `force=True`** 로 푼다(다른 사유는 손대지 않는다).
+5. **`install_blog_auto_task.ps1`** — 작업 스케줄러 `blog-auto` 트리거 = **매일 08:00·10:30·15:00·19:30·22:00 + 토 11:00**(정각 패턴), `ExecutionTimeLimit 45분`, `StartWhenAvailable=false`, `MultipleInstances=IgnoreNew`. **이 작업에서 등록·해제하지 않는다**(§6-3 안내만).
+6. **`naver_blog_poster.py`**(루트, 42,990B) — `--post/--draft/--publish/--dry-run/--schedule HH:MM/--watch/--once/--interval/--queue`. 종료 코드 **0 성공·1 실패·2 로그인 필요(needs_login, 재시도 금지)**. 리포트 `rendered/naver_blog_poster_report.json`(`tool,finished_at,ok,mode,status,url,error`). 드라이브 큐 `find_blog_drafts(create=False)` = **`<드라이브 shorts-queue>/blog_drafts`** (+`done/`·`failed/`). 드라이브 경로는 **`youtube_uploader.find_drive_rendered()`** 로만 찾는다(없으면 `None`).
+7. **`youtube_uploader.py`** — `--video/--meta/--channel/--dry-run/--force/--pin-only/--pin-check/--visibility/--headless/--no-drive`; 리포트 `rendered/{episode}_upload_report.json`(`episode,finished_at,ok,status,channel,url,pinned_comment,error`); 종료 코드 0·1·**2 needs_login**·**3 이미 업로드됨**.
+8. **`scripts/littly_sync.py`** — `--number/--edit/--title/--url/--price/--original-price/--image/--form/--dry-run/--list/--login-check/--self-test/--offline`; 리포트 `rendered/littly_sync_report.json`; 종료 코드 0·1·**2 로그인 필요**·**3 계획 오류**.
+9. **`82_mini_assistant.bat`(2줄)** = `@echo off` / `cd /d "%~dp0"` / `start "" "studio\.venv\Scripts\pythonw.exe" -m studio.mini_assistant_app`. `studio/mini_assistant.py`(11,212B) 에 **`read_queue_state(path=None, recent=5) -> {"ok","counts","active","recent","error"}`**(읽기 전용, 예외 없음)가 이미 있다 — 그 모양을 그대로 따라라. `studio/mini_assistant_app.py`(6,519B) 는 `_refresh_queue()`→`self.qbox.config(text=…)`·`_tick_queue()` 10초 재호출.
+10. **`tests/conftest.py`** 가 `SHORTS_NO_LLM_FALLBACK=1`·`SHORTS_SKIP_VRAM_FREE=1` 자동 설정. 테스트는 **네트워크·브라우저·LLM·GPU·키 0**(`runner=`·`subprocess` 스파이 주입).
+11. **`studio/alerts.record(kind, subject, reason, report_path="", *, source, day="", root=None, now=None)`** — `KINDS` 에 `publish_failed`·`needs_login`·`upload_failed` 있음. 예외를 밖으로 던지지 않는다.
+12. **#361 부분 산출물이 이미 트리에 있다**(`tests/test_361_speed_opt.py` 30개·`studio/fusion/gpu.py`·`docs/specs/361_coder_tasks/` 29장). **건드리지 않는다.** #361 은 별도 작업으로 재투입되므로 이 지시서에서 중복 구현 금지.
+13. **워커·규칙**: 지시서 권장 25,000자·하드 64KB, `CLAUDE_MAX_TURNS=50`, `CLAUDE_TIMEOUT=4h`, `queue/` 스테이징 금지. `.gitignore` 에 `output/`·`rendered/`·`studio/state/`·`.env` 가 있고 **루트 `state/` 는 추적 가능** → `state/publish_status.json` 은 신규 추적 파일(런타임 갱신, `publish_all` 이 git 커밋하지 않는다).
+
+## 2. 산출물 구조 — 3층
+
+### 2-A. 설계서(턴 2) — 아래 순서 고정
+목적·범위 밖 → **함수 계약 표**(§2-C-1 그대로) → 채널 어댑터 표(무엇을 읽어 상태를 만들고 무엇을 실행하는가, §4) → 지터 설계(계산식·제약·충돌·결정론, §3) → `config/publish_schedule.json` 전문 → 상태 파일 스키마(§5) → 실패·재시도 정책(§4-5) → 위험 3개(이중 발행/지터로 창 이탈/드라이브 경로 없음) → G0~G12.
+
+### 2-B. 테스트 계약 `tests/test_362_unified_publish.py`(턴 3, **32개**, 네트워크·브라우저·키 0)
+
+전부 `from studio import publish_all as pa` 로 부르고 **`runner=`/`now=`/`root=` 주입**으로만 검증한다(실제 git·브라우저·서브프로세스 금지).
+
+**A. 스케줄·지터 1~8**
+①`jitter_for("naver_1030","2026-12-16",cfg)` 를 두 번 불러 **같은 값**(결정론)
+②`jitter_for` 결과가 `cfg` 범위 안(`min<=v<=max`, 음수 범위 포함)
+③같은 날 서로 다른 슬롯의 지터가 **전부 같지 않다**(naver 3슬롯+blogger 중 최소 2종)
+④`planned_times(day)` 가 `enabled` 슬롯만·`target_at` 오름차순·각 항목에 `slot/channel/base_at/jitter_min/target_at`
+⑤**어떤 target 도 분이 5의 배수가 아니다**(`:00`·`:30`·`:10` 금지) — `target_at` 분 `% 5 != 0` 전 슬롯
+⑥슬롯끼리 target 간격 **≥5분**(충돌 시 뒤 슬롯이 밀린다·결정론)
+⑦`day` 가 바뀌면 target 이 바뀐다(같은 슬롯, `seed` 고정 시 재현 가능)
+⑧`load_schedule()` 이 파일 없음/JSON 깨짐이면 **기본값 dict**(예외 없음)·`enabled` 기본 True
+
+**B. 실행 대상 선택 9~13**
+⑨`due_slots(now=target-1분)` → 빈 목록, `now=target` → 그 슬롯 1건
+⑩`due_slots` 는 **오늘 이미 `published` 인 슬롯을 빼준다**(ledger 주입)
+⑪`retry_failed=True` 면 어제·오늘 `failed` 슬롯이 후보에 들어온다(정상 실행에는 안 들어감)
+⑫`kill_switch:true`/`enabled:false` 면 `due_slots`·`run` 이 아무것도 실행하지 않는다(`skipped:"disabled"`)
+⑬`now` 가 target+90분을 넘긴 슬롯은 후보에서 빠진다(늦은 실행 금지·`late_skip`)
+
+**C. 상태 집계 14~19**
+⑭`channel_status("youtube")`: `rendered/*_upload_report.json` 여러 개 → 에피소드별 **최신 1건**만, `ok/status/url/error` 보존, 실패 1건은 `failed` 목록에
+⑮`channel_status("naver")`: `blog_auto/state/status.json` 의 오늘 naver 슬롯 + `blog_drafts/` 대기 파일 수(`root=` 가짜 폴더 주입). **`blog_drafts` 없으면 `pending:0`·예외 없음**
+⑯`channel_status("blogger")`: `status.json` 의 `blogger_0800` + `blogger_indexing.load_state()` 요약(실패해도 예외 없음)
+⑰`channel_status("littly")`: `rendered/littly_sync_report.json` → `state/문항수/마지막 ok·error`; 파일 없으면 `ok:false`+`error:"리포트 없음"`
+⑱파일이 하나도 없는 빈 `root=` 에서 4채널 전부 **예외 없이** dict 반환(`ok:false`)
+⑲`status()` 결과에 `schema=="publish_status_v1"`·`channels` 4키·`generated_at`, 그리고 `state/publish_status.json` 이 실제로 쓰인다
+
+**D. 실행 래퍼 20~26**
+⑳`run(dry_run=True, runner=스파이)` → **runner 호출 0회**·`ran` 비고 `planned` 에 오늘 target 목록
+㉑`run(channel="naver", publish 실행, runner=스파이)` → `runner` 에 `blog_auto.run.run_slot` 이 `publish=True` 로 1회
+㉒`guard.check` 가 `"outside_window"` 인 슬롯만 `force=True`, `"mode_hold"`·`"disabled"` 는 **실행하지 않고** `skipped` 에 사유
+㉓이미 `published` 인 슬롯은 `skipped:"already_published"`·runner 호출 0회(멱등)
+㉔`--retry-failed`: `failed` 1건만 재시도(성공분은 안 건드림) — runner 호출 정확히 1회
+㉕채널 실패(rc≠0) → `failed` 에 사유·`state` 기록·`run()` 반환 `ok is False`
+㉖`needs_login`(rc 2) → 반환에 `needs_login` 목록·`alerts.record` 1회(스파이)·다음 틱 재시도 대상 아님
+
+**E. 상태 파일 27~29**
+㉗`record_status` 두 번 → `runs` 2건 누적·**최대 200건**(201번째는 가장 오래된 것 제거)
+㉘원자적 쓰기(`*.tmp` 남지 않음)·깨진 JSON 이어도 **새 파일로 복구**(예외 없음)
+㉙`--status`(main) 출력이 `json.loads` 가능한 JSON 1개(또는 `--json` 없이 사람용 표 4줄)
+
+**F. 미니비서·bat 30~32**
+㉚`ma.read_publish_status(path=없는경로)` → `{"ok":False,...,"error":...}` 예외 없음 / 정상 파일 → `{"ok":True,"lines":[…4줄…]}`
+㉛`ma.publish_summary(...)` 가 채널명 4개를 모두 포함한 문자열 1개(최대 5줄)
+㉜`82_mini_assistant.bat` 원문에 `studio.publish_all %*` 와 `studio.mini_assistant_app` **둘 다** 들어 있다
+
+- 회귀(수정 금지·통과만): `pytest tests/test_cross_funnel_359.py tests/test_issue_short_json.py tests/test_worker_auto_upload.py -q`
+
+### 2-C. 구현 (무료 코더가 생성 — 클로드 0줄)
+
+#### 2-C-1. 함수 계약(시그니처 고정 — 코더 지시서·테스트 공유)
+
+```python
+# studio/publish_all.py (신규)
+ROOT = Path(__file__).resolve().parents[1]
+SCHEMA = "publish_status_v1"
+CHANNELS = ("youtube", "naver", "blogger", "littly")
+SCHEDULE_FILE = ROOT / "config" / "publish_schedule.json"
+STATUS_FILE = ROOT / "state" / "publish_status.json"
+LATE_SKIP_MIN = 90
+RUNS_MAX = 200
+
+def load_schedule(path=None) -> dict                  # 파일 없음/깨짐 → DEFAULT_SCHEDULE 복사본
+def jitter_for(slot: str, day: str, cfg: dict) -> int  # 결정론: random.Random(f"{seed}:{day}:{slot}")
+def planned_times(day: str, cfg: dict | None = None) -> list[dict]
+#   [{"slot","channel","base_at":"HH:MM","jitter_min":int,"target_at":"YYYY-MM-DD HH:MM"}]
+def due_slots(now, *, cfg=None, rows=None, retry_failed=False, root=ROOT) -> list[dict]
+#   [{"slot","channel","target_at","reason":"due|retry"}]
+def channel_status(channel: str, *, root=ROOT, now=None) -> dict
+#   {"channel","ok","state","last":{"at","url","error"},"items":[…],"pending":int,"error":""}
+def status(*, root=ROOT, now=None, write=True) -> dict
+#   {"schema","generated_at","channels":{4키},"runs":[…]}   write=True 면 STATUS_FILE 갱신
+def record_status(entry: dict, *, path=None) -> None   # 원자적(tmp+os.replace)·RUNS_MAX
+def run(channel: str = "all", *, dry_run=True, retry_failed=False, force=False, now=None,
+        root=ROOT, runner=None, status_path=None) -> dict
+#   {"ok","dry_run","ran":[…],"skipped":[{"slot","reason"}],"failed":[…],"planned":[…]}
+def main(argv=None) -> int
+#   --status --json | --dry-run(기본) --publish --channel {all,youtube,naver,blogger,littly}
+#   --retry-failed --tick --date YYYY-MM-DD --json
+#   return 0 정상 · 1 실패 있음 · 2 needs_login 있음
+
+# studio/mini_assistant.py (추가만 — 기존 함수 본문 수정 금지)
+PUBLISH_STATUS = ROOT / "state" / "publish_status.json"
+def read_publish_status(path=None) -> dict            # {"ok","at","lines":[…],"error"}
+def publish_summary(path=None, max_lines: int = 5) -> str
+```
+
+- **`runner` 계약**(주입용): `runner(cmd: list[str], *, cwd=None, timeout=None) -> object` (`returncode`, `stdout`, `stderr` 속성). 기본값은 `subprocess.run(capture_output=True, text=True, encoding="utf-8", errors="replace")`. 테스트는 스파이를 넣는다.
+- **`blog_auto` 호출은 import 로** — `from blog_auto import guard, ledger, run as ba_run, slots as ba_slots`; 실행은 `ba_run.run_slot(slot, now, publish=True, force=force_ok)`(서브프로세스 아님). `plan`/`dry_run` 에서는 **절대 호출하지 않는다**.
+- **`root=` 는 모든 경로 계산의 기준**(테스트용 가짜 폴더). 경로를 전역 상수로 박지 말고 `root / ...` 로 만든다(모듈 상수는 기본값으로만).
+
+#### 2-C-2. 코더 지시서 템플릿(턴 4, 8장 — 4요소만)
+①첫 줄 `[청크 {n}/8] 파일 {경로} 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다.` ②방식 신고: `신규=write(60줄 이하)` / `기존=read 로 마커 확인 후 edit old="# ==== 362 APPEND ===="` / `부분 수정=아래 old 를 new 로(old 는 파일에 정확히 1곳)` ③넣을 것: **§2-C-1 시그니처 그대로**, 함수마다 2~5줄(입력·출력·실패·주의) ④규칙: import 는 청크1·신규파일만 · 타입힌트 유지 · print 화살표·이모지 금지(cp949) · 따옴표·역슬래시 최소화 · 설명·인사·머리말 금지 · 응답은 `{"tool":"write"|"edit","args":{…}}` JSON 하나만 · 끝나면 done.
+
+#### 2-C-3. 청크 분할표 · 마커 프로토콜(2048토큰 절단 방지)
+
+| 청크 | 파일 | 만드는 것 | 줄 | 호출 |
+|---|---|---|---|---|
+| T1 | publish_all | 신규: 상수 10 + `DEFAULT_SCHEDULE` + `load_schedule` + `jitter_for` | ≤60 | `--max-turns 6` |
+| T2 | publish_all | `planned_times`(분 % 5 회피·간격 ≥5분) + `_target` 헬퍼 | ≤55 | `--max-turns 6` |
+| T3 | publish_all | `_read_json`·`_rows`·`due_slots`(늦은 실행 90분·retry) | ≤60 | `--max-turns 8` |
+| T4 | publish_all | `channel_status` youtube+naver | ≤60 | `--max-turns 8` |
+| T5 | publish_all | `channel_status` blogger+littly (+`_summarize`) | ≤60 | `--max-turns 8` |
+| T6 | publish_all | `status`+`record_status`+`_write_json_atomic` | ≤55 | `--max-turns 6` |
+| T7 | publish_all | `run`(채널 분기·dry_run·retry·force 판정·결과 집계) | ≤70 | `--max-turns 10` |
+| T8 | publish_all+mini_assistant | `main(argv)` CLI + `read_publish_status`·`publish_summary`(마커 append) | ≤60 | `--max-turns 10` |
+
+- **부분 edit 은 클로드가 §1-9 의 실제 줄을 `old` 로 그대로 넣는다**("찾아 고쳐라" 금지). old/new 블록 1개 **≤25줄**. `mini_assistant.py` 마커는 `ENGINE_MYCODER = "my-coder"` 줄 **다음**에 심고 T8 끝에 지운다. `mini_assistant_app.py` 는 클로드가 §6-2 의 3줄을 직접 old/new 로 준다(코더 T8 뒤 별도 1청크로 실행하지 않고, 클로드가 **≤6줄** 부분 수정 — 이 파일은 UI 배선이라 §2-C-5 예외로 본다).
+- **청크마다 확인**: `tail -3 <파일>`·`grep -n "^def \|^[A-Z_]* = " <파일>` · `$PY -c "import ast,pathlib;ast.parse(pathlib.Path('<파일>').read_text(encoding='utf-8'));print('AST OK')"`. 실패면 그 청크만 1회 재호출(지시서 첫 줄 `이전 호출은 파일을 쓰지 않았다. 지금 바로 write/edit 로 쓴다.`).
+- **코더 실행(청크당 1회)**: `mkdir -p data/362` → `$PY -m studio.fallback_coder --task docs/specs/362_coder_tasks/T{n}_….txt --max-turns <표> 2>&1 | tee -a data/362/coder_log.txt`. 끝의 `{"ok":…,"label":"[fallback-coder: …]"}` → ⑧표. 청크 사이 `sleep 2`. **`--check` 제공자 0개면 §8 보고로 마감.**
+
+#### 2-C-4. 청크 안에서 지킬 구현 요점(코더 지시서에 그대로 넣는다)
+- `jitter_for`: `cfg["seed"]`(기본 `"v1"`) + `day` + `slot` 로 `random.Random(...)`, `randint(lo, hi)`; 슬롯 설정에 `jitter` 가 없으면 `0`.
+- `planned_times`: base(`HH:MM`) + 지터 분 → target; **분이 5의 배수면 +1분**(그래도 배수면 +1 반복, 최대 3회); 정렬 후 **앞 슬롯과 5분 미만이면 +7분**; `day` 는 `YYYY-MM-DD` 문자열.
+- `due_slots`: target ≤ now ≤ target+90분, `rows` 에 오늘 `published` 있으면 제외, `retry_failed` 면 어제·오늘 `failed` 를 `reason:"retry"` 로 추가.
+- `channel_status`: 4채널 각각 **파일 읽기만**(실행 없음). 모든 경로 `root/...`. 없는 파일은 `ok:false`+`error`(예외 금지). youtube 는 `{episode}_upload_report.json` 최신 1건/에피소드.
+- `run`: `dry_run=True` 면 `planned` 만 채우고 **runner·run_slot 호출 0회**. 실행 시 채널별로 §4 표대로. 결과를 `record_status` 에 남기고 `ok = not failed`.
+- `main`: `--tick` 은 `due_slots` 가 비면 **출력 최소(1줄)·exit 0**(5분마다 도는 용도).
+
+#### 2-C-5. 수리 규칙(STANDARDS.md §0 — 클로드 직접 작성은 마지막 수단, ≤15줄)
+①`pytest` 실패 → **트레이스백 요지를 담은 새 지시서** `docs/specs/362_coder_tasks/F{n}_{함수}.txt` 로 코더 재호출(부분 edit 만). ②2회 더 불러도 안 고쳐지면 **그때만** 클로드가 **≤15줄** 패치(`claude_code_lines` 보고). ③15줄 초과 예상이면 **멈추고** §8 보고(`RESULT.ok=false`, 테스트 red 유지).
+
+## 3. 통합 스케줄 + 랜덤 지터(이 작업의 핵심)
+
+1. **왜** — 지금은 작업 스케줄러가 **10:30:00·19:30:00 정각**에 정확히 돈다(§1-5). 네이버·구글 블로거는 정시 봇 패턴을 싫어하므로 **슬롯마다 매일 다른 분**에 내보낸다.
+2. **어디서** — `config/publish_schedule.json` **한 곳**. `blog_auto/config/blog_auto_schedule.json` 은 손대지 않는다(발행 시각의 진실은 그쪽, 지터 정책은 이쪽).
+3. **형식(그대로 쓴다)** — 클로드가 턴 4에 작성:
+```json
+{"schema":"publish_schedule_v1","enabled":true,"kill_switch":false,"seed":"v1","timezone":"Asia/Seoul",
+ "slots":{
+  "blogger_0800":{"channel":"blogger","base":"08:00","jitter":{"min":0,"max":30}},
+  "naver_1030":{"channel":"naver","base":"10:30","jitter":{"min":-15,"max":25}},
+  "magazine_sat":{"channel":"naver","base":"11:00","jitter":{"min":-15,"max":25}},
+  "naver_1500":{"channel":"naver","base":"15:00","jitter":{"min":-15,"max":25}},
+  "naver_1930":{"channel":"naver","base":"19:30","jitter":{"min":-15,"max":25}}}}
+```
+4. **제약** — ①같은 날·같은 슬롯은 **항상 같은 지터**(재실행·드라이런·실행이 일치) ②target 분은 **5의 배수 금지**(`:00`·`:30`·`:10` 회피) ③슬롯 간 간격 ≥5분 ④`-15` 같은 음수 지터 허용(조기 발행) ⑤`seed` 를 바꾸면 전체 재추첨.
+5. **`--dry-run` 출력(오늘 기준 표, 그대로 인용할 것)** — `slot | 채널 | 기준 | 지터 | 오늘 예정 | 상태(대기/발행됨/지남)`.
+6. **실행 방식** — `python -m studio.publish_all --tick` 을 **5분 간격**으로 돌리면 target 도달 시 1회 실행(멱등은 ledger). 기존 `blog-auto` 작업은 **사용자가 끄고** 이걸 등록한다(§6-3 안내문만, 이 작업에서 `schtasks` 금지).
+7. **창 이탈 처리** — 지터로 `window_min:10` 을 벗어나면 `guard.check` 가 `"outside_window"` 를 준다. 그때만 `force=True` 로 `run_slot` 을 부른다. `"mode_hold"`·`"disabled"`·`"already_published"` 는 **그대로 존중**(발행하지 않고 `skipped` 기록).
+
+## 4. 채널 어댑터 4종
+
+| 채널 | 상태(읽기 전용) | 실행(`--publish`) | 재시도(`--retry-failed`) |
+|---|---|---|---|
+| **youtube** | `rendered/*_upload_report.json` 에피소드별 최신 1건 → `state`, `url`, `error`; `*_final.mp4`+`*_meta.txt` 있고 리포트 없는 건 **`pending` 수만** 센다 | **자동 업로드 안 함**(새 영상 업로드는 기존 파이프라인 담당). `--video <경로>` 를 명시했을 때만 `youtube_uploader.py --video … --meta … --channel …` 1회 | 리포트 `ok:false`·`status∈{error,upload_failed,pin_fail}` 인 에피소드만 `--pin-only`(핀 실패) 또는 재업로드 1회. **rc 2(needs_login)는 재시도 금지** |
+| **naver** | (a) `blog_auto/state/status.json` 의 **오늘** naver 슬롯 상태 (b) `blog_drafts/` 대기 파일 수·가장 오래된 파일 나이 (c) `rendered/naver_blog_poster_report.json` 마지막 결과 | (a) 지터 도달 슬롯 → `ba_run.run_slot(slot, now, publish=True, force=…)` (b) `blog_drafts/` 대기 1건 → `naver_blog_poster.py --post <파일> --publish` (끝나면 `done/`·`failed/` 로 옮긴다 — `--watch` 의 규칙을 따른다) | `failed/` 의 가장 오래된 1건 + 오늘 `failed` 슬롯 1회. **rc 2 는 재시도 금지** |
+| **blogger** | `status.json` 의 `blogger_0800` + `blogger_indexing.load_state()` 요약(색인 대기/제출 수) | 지터 도달 → `ba_run.run_slot("blogger_0800", now, publish=True, force=…)` | 오늘 `failed` 1회. `blogger_needs_login` 은 재시도 금지 |
+| **littly** | `rendered/littly_sync_report.json` 마지막 결과(번호·제목·ok·error) | **`--list` 만**(읽기 전용 확인). 실제 블록 등록은 `--channel littly --number N --title … --url …` 를 준 경우에만 `littly_sync.py` 로 위임 | 마지막이 `ok:false` 면 `--list` 1회 재확인만(쓰기 재시도 금지) |
+
+5. **공통 실패 정책** — ①각 실행 결과를 `record_status` 에 남긴다 ②`failed`/`needs_login` 은 `alerts.record(...)` 1회(예외 삼킴) ③**한 채널 실패가 다른 채널을 막지 않는다** ④`needs_login` 은 다음 틱에 자동 재시도하지 않는다(사람이 로그인해야 함) ⑤모든 실행에 `ba_run` 의 락(`blog_auto/state/run.lock`)이 이미 걸리므로 **publish_all 자체는 별도 전역 락 1개**(`state/publish_all.lock`, pid·시작시각, 90분 stale)만 추가한다.
+
+## 5. 상태 파일 스키마 (`state/publish_status.json`)
+
+```json
+{"schema":"publish_status_v1","generated_at":"2026-12-16T04:35:00+09:00",
+ "channels":{"youtube":{"ok":true,"state":"published","last":{…},"pending":0,"error":""}, "naver":{…}, "blogger":{…}, "littly":{…}},
+ "runs":[{"at":"…","channel":"naver","action":"run","ok":true,"state":"published","subject":"naver_1030","detail":"…","report":"rendered/…"}]}
+```
+- `runs` 최대 200건(오래된 것부터 버린다), **원자적 쓰기**(`*.tmp`→`os.replace`), 깨진 파일은 새로 시작(예외 없음).
+- **`publish_all` 은 git 커밋을 하지 않는다**(워커·`blog_auto` 가 push 경합). 파일만 갱신한다.
+
+## 6. 미니비서 연동
+
+1. **`82_mini_assistant.bat`**(클로드 수정, 기존 2줄 동작 유지):
+```bat
+@echo off
+cd /d "%~dp0"
+if not "%~1"=="" (
+  "studio\.venv\Scripts\python.exe" -m studio.publish_all %*
+  goto :eof
+)
+start "" "studio\.venv\Scripts\pythonw.exe" -m studio.mini_assistant_app
+```
+   → 더블클릭은 지금과 똑같이 앱, `82_mini_assistant.bat --status`·`--dry-run`·`--channel naver --publish` 는 콘솔에서 바로 배포 도구가 된다.
+2. **`studio/mini_assistant.py`**(코더 추가): `read_publish_status(path=None)`·`publish_summary(path=None, max_lines=5)` — `read_queue_state` 와 같은 모양(예외 없음, `{"ok","at","lines","error"}`). **기존 함수 본문 수정 금지.**
+3. **`studio/mini_assistant_app.py`**(클로드 ≤6줄 부분 수정): `qbox` 아래에 `self.pbox = tk.Label(right, …)` 한 줄(또는 `ttk.Label`) 추가, `_refresh_queue()` 끝에 `self.pbox.config(text=ma.publish_summary())` 1줄. **`_tick_queue` 10초 갱신을 그대로 재사용**(새 타이머 만들지 않는다).
+4. **사용자가 집 PC에서 할 일(보고서에 1줄로)** — ①`82_mini_assistant.bat --status` 확인 ② 통합 스케줄로 갈아타려면: 기존 `blog-auto` 작업 사용 안 함 → `schtasks /create /tn publish-all /tr "wscript.exe //B \"D:\shorts-maker\publish_all_hidden.vbs\"" /sc minute /mo 5` 는 **사용자가 직접**(이 작업은 만들지 않는다).
+
+## 7. 게이트 G0~G12(실측)
+
+```bash
+$PY -m pytest tests/test_362_unified_publish.py -q
+$PY -m studio.publish_all --dry-run
+$PY -m studio.publish_all --status
+$PY -m blog_auto.selftest --no-claude
+```
+
+| 게이트 | 통과 기준 |
+|---|---|
+| **G0** | 클로드 직접 쓴 파이썬 구현 줄 **0**(`mini_assistant_app.py` ≤6줄·§2-C-5 ≤15줄 예외만, 줄 번호·이유). 클로드 턴 ≤8(하드 10) |
+| **G1** | 무료 코더 실측: 8청크 제공자/모델·턴·ok(8/8 아니면 어느 청크가 왜) |
+| **G2** | 신규 32개 + 회귀 3파일 통과(네트워크·브라우저·키 0) |
+| **G3** | `--dry-run` **실제 출력 인용** — 오늘 5슬롯의 기준/지터/예정 시각, **분이 5의 배수인 슬롯 0개** |
+| **G4** | 결정론: 같은 명령 2회 → 같은 예정 시각 · `seed` 바꾸면 달라짐(1줄) |
+| **G5** | `--status` 출력 + `state/publish_status.json` 스키마(`schema`·4채널·`runs`) |
+| **G6** | 4채널 상태가 실제 파일과 일치 — `rendered/blog_auto/` 의 **오늘 리포트 파일명**과 `status.json` 을 인용해 대조 |
+| **G7** | 멱등: 오늘 이미 발행된 슬롯(예: `blogger_0800`)에 `--channel blogger --publish` → `skipped:"already_published"`·**실발행 0회**(로그 1줄) |
+| **G8** | `--retry-failed` 후보 계산을 **runner 스파이 테스트**로 증명(실발행 금지) |
+| **G9** | `82_mini_assistant.bat --status` 콘솔 출력 인용 + 앱 현황판에 배포 줄(스크린샷 또는 `publish_summary()` 출력) |
+| **G10** | 기존 스케줄러 무손상: `blog_auto.selftest --no-claude` 통과 + `python -m blog_auto.run --slot naver_1030 --dry-run` 1회(발행 0) |
+| **G11** | 작업 스케줄러 **미변경** 확인(`schtasks /query /tn blog-auto` 는 읽기만·등록 0회)·사용자가 할 일 1줄 |
+| **G12** | `git status` 에 `output/`·`rendered/`·`data/`·`work/` 없음·`.env` 출력 0회·바뀐 파일이 §0-2 안(`git diff --stat`)·`git_push_locked` 결과 |
+
+- 감지 불가 항목은 rc 0 마감 가능 — 「미실측+원인 원문」을 적는다. **수치·시각을 지어내지 않는다.**
+
+## 8. 보고서 + 커밋
+
+- 보고서 `docs/reports/362_unified_publish_report.md` 맨 위 3줄: ①지터가 실제로 정각을 피했는가(오늘 예정 5개) ②한 화면에서 4채널이 보이는가 ③안 된 것.
+- 본문: §0-6 필드 → ⑦턴 표 → ⑧코더 표 → G0~G12 → `claude_code_lines` → 남은 위험(이중 발행/드라이브 경로 없음/`needs_login`) → **사용자가 집 PC에서 할 일 1줄** → 다음 후보 → `RESULT {"ok":true,"tests":32,"chunks_ok":8,"jitter_ok":true,"channels":4,"claude_turns":N,"claude_code_lines":0,"coder_provider":"…","publish_calls":0}`
+- 커밋: `git add` 는 §0-2 파일만(`queue/`·`data/`·`work/`·`output/`·`rendered/`·`state/publish_status.json` 금지) → `git commit -m "feat(362): 통합 배포 CLI publish_all + 통합 스케줄·랜덤 지터 — 클로드 설계/구현 무료 5단 체인"` → `python tools/git_push_locked.py -m "<같은 메시지>"`. SHA·push 결과를 보고서와 최종 답에.
