@@ -1,0 +1,164 @@
+# 작업 #332 — LLM 5단 백업: NVIDIA NIM + 로컬 Ollama (`studio/gemini_text.py` 확장)
+
+작성: 금떵이 2026-12-15 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 기준 `#330`(`c11f2fd`)
+성격: **코드 수정 + 단위 테스트 + 보고서.** 새 패키지 설치 없음 · 유튜브·큐 접근 없음.
+최종 체인: **Gemini → Groq → OpenRouter(:free) → NVIDIA NIM → 로컬 Ollama**
+
+## 0. 확정된 사실 — 다시 조사하지 않는다
+
+1. **4단계 NVIDIA NIM**: 주열님이 `build.nvidia.com` 에서 `NVIDIA_API_KEY` 를 발급했고, 정상 인증(HTTP 200)과 활성 모델 목록을 직접 확인했다.
+   - 엔드포인트 `https://integrate.api.nvidia.com/v1/chat/completions` (OpenAI 호환, Bearer 인증)
+   - **쓰는 모델 2개(순서 고정)**: `qwen/qwen4-35b-a3b` → `nvidia/nemotron-3.5-lightning-30b-a3b`
+   - **`meta/llama-3.3-70b-instruct` 는 쓰지 않는다** — 2026-08-26 EOL, 지금은 `410 Gone` 이다(모델 목록에도 없다).
+2. **5단계 로컬 Ollama**: 집 PC 에 이미 설치돼 있고 이미 쓰이고 있다 — `studio/script_naturalness.py`(`OLLAMA="http://127.0.0.1:11434"`, 기본 `gemma4:12b`), `ai_gateway/adapters/ollama_text.py`, `blog_auto/draft.py` 체인(`gemini→ollama→ollama`). 키·쿼터·요금 없음.
+3. **GitHub Models 는 쓰지 않는다**: 2026-07-30 폐지(공식 문서 "has been fully retired"). 엔드포인트는 어떤 경로든 `200 text/plain`·본문 `OK` 만 돌려준다. `GITHUB_MODELS_TOKEN` 은 만들지도, 요구하지도 않는다.
+4. **`#330` 이 남긴 구멍**: "Gemini·Groq·OpenRouter 가 모두 실패하면 여전히 `llm_unavailable`"(`docs/reports/330_gemini_groq_openrouter_fallback_report.md` ④). 이 작업이 그 구멍을 4·5단계로 닫는다.
+5. **보안(최우선)**: `nvapi-...` 키 원문을 **지시서·코드·커밋 메시지·보고서·터미널 출력 어디에도 남기지 않는다.** 코드는 환경변수명 `NVIDIA_API_KEY` 만 참조하고, 마스킹은 기존 `mask()` 와 `SECRET_PATTERNS` 에 맡긴다. `.env` 를 열어 출력하지 않는다.
+
+## 1. 지금 코드 상태 (읽고 그 패턴 그대로 확장한다 — 새 구조를 만들지 않는다)
+
+`studio/gemini_text.py` (318줄) 의 지금 구조:
+
+| 요소 | 지금 값 | 이번에 할 일 |
+|---|---|---|
+| `FALLBACKS` | `(("groq","GROQ_API_KEY",GROQ_API,GROQ_MODELS), ("openrouter","OPENROUTER_API_KEY",OPENROUTER_API,OPENROUTER_MODELS))` | 뒤에 `("nvidia","NVIDIA_API_KEY",NVIDIA_API,NVIDIA_MODELS)`, `("ollama", None, OLLAMA_API, OLLAMA_MODELS)` 두 항목 추가 (로컬은 키 없음을 `None` 으로) |
+| `generate()` 폴백 루프 | `key = fallback_key(kname)` → `if not key: continue` → `fallback_models(defaults, prov.upper()+"_MODELS")` → `_openai_chat()` → `fails.append({...})` → `_no_such_model(err)` 이면 다음 모델, 아니면 `break` | 키 없는 제공자(로컬)는 건너뛰지 않고 부른다. 모델 env 이름은 유도식 대신 `MODELS_ENV` 맵으로. 로컬 미기동은 조용히 건너뛰기(2-2) |
+| `_openai_chat(url, key, prompt, model, config, transport)` | 헤더 `Content-Type`·`Authorization: Bearer {key}`·`User-Agent` 고정. `LLM_FALLBACK_JSON=1` 이면 `response_format={"type":"json_object"}`. 응답은 `choices[0].message.content` | `key` 없으면 `Authorization` 헤더 생략. `content` 가 비고 `reasoning_content` 만 오면 그것으로 대체(2-3). JSON 은 NIM= `response_format` 재시도 규칙, Ollama= `format:"json"` |
+| `default_transport(req)` | `GEMINI_TIMEOUT(90)` if `"generativelanguage"`, else `FALLBACK_TIMEOUT(45)` | `integrate.api.nvidia.com` → `NVIDIA_TIMEOUT(90)`, `11434` → `OLLAMA_TIMEOUT(180)` |
+| `fallback_key(name, paths)` | 환경변수 → `studio/.env` → 루트 `.env` | **고치지 않는다.** NIM 키는 이 함수로 읽고, 로컬은 이 함수를 쓰지 않는다 |
+| `SECRET_PATTERNS` | key/groq_key/openrouter_key/token/email/path/phone | `("nvidia_key", re.compile(r"nvapi-[A-Za-z0-9_-]+"), "<key>")` **한 줄 추가**. 기존 패턴·`scrub`·`secret_hit`·`_redact` 는 손대지 않는다 |
+| `--check` (`__main__`) | `gemini`/`groq`/`openrouter` 키 존재 여부(마스킹) | `nvidia`(마스킹) + `ollama`(기동 상태) 두 줄 추가 |
+| `remember_model()` | Gemini 성공 시 `studio/state/gemini_text_model.json` 기록. 폴백 성공 시엔 안 부름 | 그대로. NIM·Ollama 성공에도 부르지 않는다 |
+
+`tests/test_gemini_fallback_330.py`(131줄) 의 검증 방식: `Fake` transport 가 `req.full_url` 로 호스트를 갈라 응답 큐를 소비하고, `gt.fallback_key` 를 monkeypatch 해 가짜 키를 주고, `urllib.error.HTTPError`·`URLError` 로 실패를 흉내낸다. **새 테스트도 이 방식을 그대로 쓴다**(네트워크·실키 0). `tests/conftest.py` 가 `SHORTS_NO_LLM_FALLBACK=1` 을 autouse 로 걸므로 새 테스트 픽스처에 `monkeypatch.delenv("SHORTS_NO_LLM_FALLBACK")` 를 넣는다.
+
+## 2. 구현 사양 (이 값 그대로)
+
+### 2-1. 상수 (`# 작업 #332` 주석 아래)
+```python
+NVIDIA_API = "https://integrate.api.nvidia.com/v1/chat/completions"
+NVIDIA_TIMEOUT = 90
+NVIDIA_MODELS = ("qwen/qwen4-35b-a3b", "nvidia/nemotron-3.5-lightning-30b-a3b")   # llama-3.3-70b-instruct 는 410 EOL — 넣지 않는다
+OLLAMA_API = "http://127.0.0.1:11434/v1/chat/completions"
+OLLAMA_TAGS = "http://127.0.0.1:11434/api/tags"
+OLLAMA_TIMEOUT = 180
+OLLAMA_MODELS = ("qwen3:14b", "gemma4:12b")
+MODELS_ENV = {"groq": "GROQ_MODELS", "openrouter": "OPENROUTER_MODELS",
+              "nvidia": "NVIDIA_MODELS", "ollama": "OLLAMA_TEXT_MODELS"}
+FALLBACKS = (("groq", "GROQ_API_KEY", GROQ_API, GROQ_MODELS),
+             ("openrouter", "OPENROUTER_API_KEY", OPENROUTER_API, OPENROUTER_MODELS),
+             ("nvidia", "NVIDIA_API_KEY", NVIDIA_API, NVIDIA_MODELS),
+             ("ollama", None, OLLAMA_API, OLLAMA_MODELS))
+```
+- `OLLAMA_MODELS` 를 **환경변수로 읽지 않는다.** Ollama 자체가 `OLLAMA_MODELS`(모델 저장 경로)를 쓰므로 덮어쓰기 이름은 `OLLAMA_TEXT_MODELS` 다.
+- `default_transport`: `"11434"` → `OLLAMA_TIMEOUT`, `"integrate.api.nvidia.com"` → `NVIDIA_TIMEOUT`, `"generativelanguage"` → `GEMINI_TIMEOUT`, 나머지 `FALLBACK_TIMEOUT`.
+
+### 2-2. `generate()` 루프 (최소 수정)
+```python
+for prov, kname, url, defaults in FALLBACKS:
+    key = None if kname is None else fallback_key(kname)   # 로컬은 키 없음
+    if kname and not key:
+        continue
+    for model in fallback_models(defaults, MODELS_ENV.get(prov, prov.upper() + "_MODELS")):
+        ...
+        text, err = _openai_chat(url, key, prompt, model, config, transport)
+        fails.append({"provider": prov, "model": model, "error": None if text else (err or "응답이 비어 있음")})
+        if text:
+            r.update(text=text, error=err, model=model, provider=prov, calls=calls, fallbacks=fails)
+            return r
+        last[prov] = err
+        if not _no_such_model(err):
+            break
+```
+- **로컬 미기동은 조용히 건너뛴다**: `prov == "ollama"` 이고 `err` 가 `연결 실패` 로 시작하면 `last[prov]` 에 넣지 않고 `fails[-1]["error"] = "미기동(건너뜀)"`, `fails[-1]["skipped"] = True` 로 바꾼 뒤 `break`. → 4단계까지의 오류 문구가 최종 `error` 에 남아 원인 파악이 된다.
+- 성공 시 `r["provider"]` 는 `"nvidia"`/`"ollama"`(기존 규칙 그대로), `r["fallbacks"]` 에 앞선 단계 실패가 그대로 남는다.
+- `max_calls`·`SHORTS_NO_LLM_FALLBACK` 로직은 지금 그대로(단계 추가로 깨지지 않는지만 테스트로 확인).
+
+### 2-3. `_openai_chat` (헤더·본문·응답)
+- 헤더: `key` 가 truthy 일 때만 `Authorization: Bearer {key}`. `Content-Type`·`User-Agent` 는 항상.
+- 본문 `max_tokens`: NIM(`nvidia`)은 `max(cfg.get("maxOutputTokens", ...), 2048)` 으로 올려 보낸다(추론형 모델이 `content` 전에 토큰을 다 쓰는 것을 막는다). Groq·OpenRouter·Ollama 는 지금 값 그대로.
+- `LLM_FALLBACK_JSON == "1"` 일 때: `"11434" in url` → `body["format"] = "json"`, 그 외 → `body["response_format"] = {"type":"json_object"}`. NIM 에서 `response_format` 때문에 `HTTP 400` 이 오면 **1회만** `response_format` 을 빼고 재시도.
+- 응답 파싱: `content` 가 문자열이고 비어 있지 않으면 그대로. 비었고 `choices[0].message.reasoning_content` 가 있으면 **그것을 text 로 쓰고** `err="content 비었음(reasoning_content 사용)"` 을 함께 반환(`text` 와 `err` 동시 반환은 지금 `MAX_TOKENS` 잘림 처리와 같은 규칙이다). 둘 다 없으면 `"응답이 비어 있음"`.
+- `HTTPError`/`URLError`/파싱 예외 처리와 `_redact(text, key)` 는 **손대지 않는다**(`key=None` 이면 원문 유지 — 로컬에서 그대로 동작).
+
+### 2-4. `--check`
+```
+gemini: 있음 AIza****abcd
+groq: 있음 gsk_****wxyz
+openrouter: 있음 sk-o****1234
+nvidia: 있음 nvap****5678
+ollama: 기동 중 · qwen3:14b, gemma4:12b
+```
+- `nvidia` 는 기존 3개와 같은 방식(키 존재 여부만 `mask`).
+- `ollama` 는 `OLLAMA_TAGS` 를 3초 타임아웃 GET → `models[].name` 으로 한 줄. 실패하면 `ollama: 미기동 (건너뜀)` — **예외를 올리지 않는다.**
+- 키 원문·`.env` 내용은 절대 출력하지 않는다.
+
+### 2-5. `--live` (수동 확인용, 실행당 최대 2회 호출)
+`if "--live" in sys.argv:` → ① `NVIDIA_API_KEY` 가 있으면 `_openai_chat(NVIDIA_API, key, "핑이라고만 답해", NVIDIA_MODELS[0], {"maxOutputTokens": 64}, None)` ② `_openai_chat(OLLAMA_API, None, ...)`.
+각각 `ok/실패 · 모델명 · 응답 앞 40자 · 걸린 초` 를 출력하고 **키는 절대 찍지 않는다**(`mask` 만). 테스트에서는 부르지 않는다.
+
+## 3. 규칙 (어기면 이 작업은 실패다)
+
+1. **설치·다운로드 금지** — `pip`/`uv`/`ollama pull`/HuggingFace 없음. `qwen3:14b`·`gemma4:12b` 가 없으면 **받지 말고** `--check` 출력만 보고서에 남긴다.
+2. **`queue/` 금지** — 읽지도 쓰지도 않고 `git add` 에도 넣지 않는다(지금 이 지시서를 돌리는 워커의 폴더다).
+3. **워커·스케줄러 금지** — `24_restart_worker.bat`·`27_stop_worker.bat`·`schtasks` 금지.
+4. **유튜브·네이버·드라이브 업로드 금지.**
+5. **비밀값 금지** — `.env` 를 출력하지 않고, 새 키를 만들거나 요구하지 않는다. `nvapi-`/`gsk_`/`sk-or-v1-`/`AIza` 원문을 로그·보고서·커밋에 남기지 않는다.
+6. **`blog_auto/draft.py`·`ai_gateway/` 를 고치지 않는다** — 그쪽 체인은 이미 있고, 이번 변경으로 깨지면 안 된다.
+7. **`tests/test_gemini_fallback_330.py` 를 고치지 않는다** — 그 10건이 그대로 통과해야 한다(회귀 증거).
+8. 클라우드 3곳의 URL·기본 모델·타임아웃 기본값을 바꾸지 않는다. 새 외부 호출은 NIM 1곳, 새 로컬 호출은 11434 1곳뿐이다.
+
+## 4. 실행 순서
+
+```bat
+cd /d D:\shorts-maker
+git pull --ff-only
+git log --oneline -1
+python -m pytest tests\test_gemini_fallback_330.py -q
+```
+- 기대: HEAD 가 `c11f2fd` 이후 · `10 passed`. 여기서 깨지면 **고치지 말고 중단·보고**(그 자체가 새 정보).
+
+수정 후:
+```bat
+python -m pytest tests\test_gemini_fallback_332.py tests\test_gemini_fallback_330.py -q
+python -m pytest tests\test_draft_module_llm.py tests\test_coupang_fetch.py tests\test_brief_gemini.py tests\test_blog_auto_run.py -q
+python -m studio.gemini_text --check
+python -m studio.gemini_text --live
+```
+- 1번: 신규 + 330 전부 통과. 2번: 회귀 4파일 통과(합계 초를 보고서에 적는다).
+- `--check`: `nvidia: 있음 nvap****…` 와 `ollama:` 줄이 `기동 중`/`미기동 (건너뜀)` 어느 쪽이든 정상. 원문 그대로 보고서에 붙인다.
+- `--live`: NIM·Ollama 각각 `ok`/실패와 모델·초를 적는다. **한쪽이 실패해도 작업 실패가 아니다** — PC·키 상태 보고로 남긴다.
+
+### 실패했을 때 (같은 실패를 두 번 반복하지 않는다)
+| 증상 | 대응 |
+|---|---|
+| 330 테스트가 깨짐 | 내 변경이 원인이다. `FALLBACKS`·루프 수정을 되돌려 330을 먼저 통과시킨 뒤 다시 확장하고, 무엇이 깨졌는지 보고서에 적는다 |
+| NIM `410`/`404` | 그 모델은 죽은 것이다. **목록에서 빼지 말고** 두 번째 모델로 넘어가는지 확인하고, 두 모델 다 410 이면 목록을 비워 Ollama 로 직행하게 두고 보고서 ④에 적는다 |
+| NIM `401`/`403` | `--check` 의 `nvidia:` 마스킹 값만 확인하고 **키를 다시 요구하지 않는다.** 4단계는 건너뛰고 5단계로 가는지 테스트로만 확인 |
+| NIM `429` | 재시도 없이 다음 단계(Ollama)로 넘어가는지 확인하고 보고서에 적는다(한도는 비공개·모델별) |
+| `content` 비고 `reasoning_content` 만 | 2-3 규칙대로 대체 사용. `err` 문구가 기록되는지 테스트로 고정 |
+| `--live` Ollama `model not found` | `--check` 목록에 실제로 있는 이름을 `OLLAMA_TEXT_MODELS` 로 1회만 바꿔 재시도. 두 번째도 실패면 기본값 그대로 두고 보고 |
+| 로컬이 45초 초과 타임아웃 | `OLLAMA_TIMEOUT` 240 으로 1회 재시도, 실패면 180 복구 후 보고 |
+| `format`/`response_format` 으로 400 | 해당 제공자에서 그 키를 빼고 재시도(1회), 결과를 보고서에 적는다 |
+
+## 5. 커밋 (코드·시험·보고서만)
+```bat
+git add studio/gemini_text.py tests/test_gemini_fallback_332.py docs/reports/332_nvidia_ollama_fallback_report.md
+git commit -m "feat(llm): #332 NVIDIA NIM 4단 + 로컬 Ollama 5단 폴백"
+git push origin main
+```
+- **`queue/` 경로는 `git add` 하지 않는다**(워커가 `processing/` 으로 옮겨 두어 add 가 실패하면 커밋 전체가 막힌다).
+- `git push` 가 거부되면 `git pull --rebase` 후 1회만 재시도.
+
+## 6. 보고서 `docs/reports/332_nvidia_ollama_fallback_report.md` (330 보고서와 같은 6절 형식)
+① 결과(신규/회귀 통과 수·`--check` 원문·`--live` 실측) ② 바꾼 파일 표(줄 수 변화) ③ 폴백 체인 표(gemini→groq→openrouter→nvidia→ollama, URL·기본 모델·타임아웃·이번 실측) ④ 가용성·한도 사실 ⑤ 로그(pytest 요약 줄 그대로) ⑥ 실패 시 다음 한 수.
+- ④에 반드시: **NIM 무료 한도는 비공개·모델별, 40 RPM 안팎(커뮤니티 관측), 비상업(프로토타이핑) 조건** · **`meta/llama-3.3-70b-instruct` 410 EOL(2026-08-26)** · **로컬 5단계는 쿼터 0 이지만 PC 전원·GPU 점유 시 느리거나 건너뜀** · **GitHub Models 는 2026-07-30 폐지로 제외**.
+
+## 7. 마지막 보고 (이 7줄)
+1. 커밋 SHA · 신규/회귀 통과 수
+2. `--check` 5줄 원문(마스킹 상태 그대로)
+3. `--live` NIM 결과(모델·초·응답 앞 40자)
+4. `--live` Ollama 결과(모델·초)
+5. `FALLBACKS` 최종 순서 · NIM 키 없음 건너뛰기 · Ollama 미기동 건너뛰기 확인(테스트 통과 여부)
+6. 330 테스트 10건이 무수정 통과했는지
+7. 실패·미확인 항목이 있으면 그대로
