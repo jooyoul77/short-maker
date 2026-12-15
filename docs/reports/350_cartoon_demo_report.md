@@ -63,3 +63,9 @@
 3. **혼합안**: 3번 구조(인과 도해·레일·사실 대장)를 뼈대로 두고, 도입(C1)과 반등(C3) 2컷에만 카툰 히어로+종이 카드를 끼우는 방식을 제안. 이번 편의 레일·체인·치론은 3번 구조와 같아 그대로 이식 가능.
 
 RESULT {"animate_head":"7e5eb56","toonflow_head":"916ce58","license":"MIT","copied_files":0,"npm":0,"refs_seen":2,"route":"pillow","files":4,"video":{"w":1920,"h":1080,"fps":30,"frames":569,"dur":18.967,"audio_offset":0.0,"bytes":9270289},"qa":{"probe":"pass","black":0,"freeze":0,"silence":0},"motion":{"moving_pairs_pct":46.8,"longest_static_s":1.17},"density":{"min_zone_pct":8.9},"facts":{"violations":0},"banned_fx":{"hits":0},"qmark":true,"cmp_rows":2,"sheet":"6cut","drive":"ok","commit":"see git log"}
+
+## 7. 재수정(#350b) — 금떵이 검수 지적 3건
+- C4 붉은 원 위 노란 별 3개 삭제(중국 국기로 읽히는 오독 제거). 달·구름 유지.
+- C3 떠 있던 빨강 테이프 삭제 → 행2 `822.26원` 아래 빨강 잉크 밑줄(f327~345).
+- C2/C3 그래프 카드 상단 `100엔 기준` 태그 추가(4×3 최소 칸 0.24% → 재측정 8.9%).
+- 재렌더 결과: 569f·18.9667s·오프셋 0·블랙/프리즈/무음 0/0/0·움직인 쌍 46.0%·최소 칸 8.9%·렌더 60초.
