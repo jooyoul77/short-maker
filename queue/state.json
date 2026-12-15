@@ -4984,12 +4984,18 @@
     "qk_a0fa0714d00f59ad": {
       "name": "claude_task_345_gortex_deep_research_animate_skills.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:7776:2026-12-15T07:35:06",
+        "pid": 7776,
+        "acquired_at": "2026-12-15 17:11:35",
+        "expires_at": "2026-12-15 17:21:35",
+        "renewed_at": "2026-12-15 17:11:35"
+      },
       "created_at": "2026-12-15 17:09:18",
-      "updated_at": "2026-12-15 17:09:18",
+      "updated_at": "2026-12-15 17:11:35",
       "pending_since": "2026-12-15 17:09:18",
       "next_retry_at": null,
       "last_error": null,
