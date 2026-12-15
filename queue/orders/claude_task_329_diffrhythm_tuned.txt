@@ -1,0 +1,141 @@
+# 작업 #329 — DiffRhythm v1.2-full '맑은 믹스' 튜닝 2곡 (cfg 4.0→6.5 · steps 32→40 · 프롬프트 교체)
+
+작성: 금떵이 2026-12-15 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 기준 커밋 `a062f4fd0858bf7184c68f48543509fa8694f457`
+성격: **코드 신규 작성 없음 · 추가 설치/다운로드 없음.** 이미 커밋된 생성 스크립트를 **인자만 바꿔 실행**해 mp3 2곡 + 보고서 1건을 만든다.
+
+## 왜 이 작업을 하나
+`#326` DiffRhythm 샘플 2곡(`seed 7801`/`7802`, 프롬프트 `…cozy rainy night…`, steps 32, cfg 4.0)이 주열님 귀에 **먹먹하게** 들렸다. 실측도 그쪽을 가리킨다 — 같은 도구로 다시 잰 값: 스펙트럼 중심 **1.01 / 0.56 kHz**, 리듬 펄스 **0.153 / 0.173**(ACE-Step 1.5는 1.48 kHz·0.670). 그래서 **프롬프트에서 배경 잡음 단어를 빼고**, **cfg를 올려 프롬프트를 더 세게 따르게** 하고, **스텝을 늘려** 같은 조건(285초·인스트루멘탈)으로 2곡을 다시 뽑아 비교한다.
+**어느 쪽이 좋은지는 주열님이 듣고 정한다. 좋다/나쁘다를 스스로 판정해 쓰지 말고 수치와 사실만 적는다.**
+
+| 고정 조건 | 값 |
+|---|---|
+| 기준 커밋 | `a062f4f` (main) — 이 커밋에 생성 스크립트·측정 도구가 들어 있다 |
+| GPU | **필요** (RTX 4070 12GB) — `D:\tools\DiffRhythm` 재사용 |
+| 다운로드 | **0바이트** (모델 `DiffRhythm-1_2-full` 은 `#326`에서 이미 받음) |
+| 롤백 | 이 작업 커밋 1개 `git revert <sha>` (mp3 2개·리포트). `D:\tools\DiffRhythm` 은 손대지 않는다 |
+| 불가침 | `queue/` · `.env`/`studio/.env` · `studio\.venv` · `D:\tools\ACE-Step-1.5` · `rendered/**` · `output/**` · `schtasks` · 워커 재시작 |
+
+## 0. 이미 확인된 사실 — **다시 조사하지 않는다**
+
+1. **설치 완료**: `D:\tools\DiffRhythm` 격리 클론 + `.venv`(python 3.10, torch 2.6.0+cu124, espeakng-loader). 실행 파이썬은 `D:\tools\DiffRhythm\.venv\Scripts\python.exe` 다. **설치 금지.**
+2. **모델 완료**: `D:\tools\DiffRhythm\pretrained` 에 `DiffRhythm-1_2-full`(2.2GB cfm + 0.6GB vae + 2.7GB MuQ)가 있다. `--audio-length 285` 면 max_frames 6144 로 그 모델을 쓴다. `#326`에서 VRAM 피크 6.2GB, `--chunked` 로 OOM 없이 285초가 나왔다.
+3. **코드 사실(중요)**: 원본 `infer/infer.py` 의 `inference()` 는 `steps=32`, `cfg_strength=4.0` 을 **함수 안에 박아 두어** 인자로 못 바꾼다. 그래서 main 에 올린 `cozy_lofi/audio/diffrhythm_sample.py`(`a062f4f`)가 `cfm_model.sample()` 을 **직접** 호출하며 `--cfg`·`--steps`·`--prompts` 를 받는다(디코드·피크 정규화 순서는 원본과 동일). **스크립트를 새로 만들거나 고치지 말고 실행만 한다.** 기본값은 원본과 같다(cfg 4.0 · steps 32).
+4. **가사·구조 태그**: `infer_utils.parse_lyrics()` 는 `[00:00.00] [inst]` 를 lyric `"[inst]"` 로 읽어 g2p 음소화한 뒤 **보컬 토큰으로** 모델에 넣는다(엉뚱한 허밍·발성이 섞일 수 있음). 빈 가사는 lrc 토큰이 전부 0 이 되는 **검증된 인스트루멘탈 경로**(`#326`이 이 방식으로 보컬 없이 나왔다). 그래서 **가사는 `#326`과 같이 빈 문자열로 둔다** — 스크립트가 이미 그렇게 되어 있으니 태그를 넣지 않는다.
+5. **측정 도구**: `cozy_lofi/audio/measure_mix.py`(numpy·ffmpeg 만 사용) 가 main 에 있다. 스펙트럼 중심(kHz) · 2kHz 이상 에너지 비율 · 온셋 자기상관 최대 피크(리듬 펄스) · 추정 BPM 을 앞 120초에서 잰다. `#326` 파일 3개를 이 도구로 다시 잰 기준값:
+
+| 파일 | 스펙트럼 중심 | 2kHz↑ 비율 | BPM | 리듬 펄스 |
+|---|---|---|---|---|
+| `cozy_sample_diffrhythm_1.mp3` (seed 7801) | 1.01 kHz | 0.70% | 83.4 | 0.153 |
+| `cozy_sample_diffrhythm_2.mp3` (seed 7802) | 0.56 kHz | 0.52% | 191.4 | 0.173 |
+| `cozy_sample_acestep_1.mp3` (참고) | 1.48 kHz | 1.24% | 78.3 | 0.670 |
+
+### 0-1. 규칙 (어기면 이 작업은 실패다)
+1. **설치·다운로드 금지** — `pip`/`uv` 설치, `git clone`, HuggingFace 접속 없음. 스크립트·테스트 수정 금지.
+2. **`queue/` 금지** — 읽지도 쓰지도 않는다(워커 몫).
+3. **워커·스케줄러 금지** — `24_restart_worker.bat`·`27_stop_worker.bat`·`schtasks /Run|/End|/Create|/Delete` 금지(지금 이 지시서를 돌리는 것이 그 워커다).
+4. **비밀값 금지** — `.env`·키 값을 출력·로그·커밋에 남기지 않는다.
+5. **삭제·이름변경 금지**, `git add -A`·`git push --force`·`git reset --hard` 금지, `main` 유지, **만진 파일만 add**.
+6. **호출 예산**: 셸·편집 호출 합계 **20회** 이내. 같은 실패를 두 번 반복하지 않는다. 실패하면 원인 1줄 + 다음에 필요한 것 1줄로 넘어간다.
+7. **시간**: 생성 2곡 + 마스터링 + 업로드까지 **25분** 목표. 생성 중 창이 멈춘 것처럼 보여도 **15분은 끊지 않는다**(모델 로드 1~3분 + 곡당 40~90초 예상).
+8. **판정 금지**: 두 곡 다 남기고, 수치·사실만 적는다. 파일을 잘라내거나 한 곡만 남기지 않는다.
+
+## 1. 환경 확인 (읽기 전용 · GPU 사용 안 함, 1회)
+```bat
+cd /d D:\shorts-maker
+git pull --ff-only || git pull --rebase
+git rev-parse --short HEAD
+powershell -NoProfile -c "'D: free GB = {0:N1}' -f ((Get-PSDrive D).Free/1GB)"
+nvidia-smi --query-gpu=name,memory.total,memory.used --format=csv,noheader
+dir /b D:\tools\DiffRhythm\pretrained
+```
+- 기대: HEAD `a062f4f` · D: 여유 10GB 이상 · `NVIDIA GeForce RTX 4070 …` · `pretrained` 에 `DiffRhythm-1_2-full` 관련 폴더.
+- HEAD 가 `a062f4f` 보다 뒤면 pull 이 안 된 것이다 — `git log --oneline -2` 를 보고서에 적고, 스크립트에 `--cfg` 가 있는지만 확인(`findstr /c:"--cfg" cozy_lofi\audio\diffrhythm_sample.py`). 없으면 3단계로 넘어가 `[ALERT:blocked] 스크립트 구버전` 1줄을 남기고 멈춘다.
+
+## 2. 생성 실행 (285초 · cfg 6.5 · steps 40 · 시드별 프롬프트)
+```bat
+cd /d D:\shorts-maker
+D:\tools\DiffRhythm\.venv\Scripts\python.exe cozy_lofi\audio\diffrhythm_sample.py --seeds 7901 7902 --audio-length 285 --tag tuned --cfg 6.5 --steps 40 --prompts "Lo-fi chillhop, clean Rhodes electric piano, crisp boom-bap snare and kick, warm bassline, 80 bpm, clear studio mix, instrumental" "Jazzhop lo-fi beats, bright acoustic piano chords, tight dusty drums, soft vinyl crackle, 82 bpm, balanced clear mix, instrumental"
+```
+- 성공하면 곡마다 `{"seed": 7901, …, "length": 285.0, "steps": 40, "cfg": 6.5, "vram_peak_gb": …}` 한 줄이 찍히고 `[diffrhythm] done` 으로 끝난다. **그 JSON 줄을 보고서 ③에 그대로 붙인다.**
+- 출력 wav: `cozy_lofi\audio\samples\diffrhythm_raw\seed7901_tuned.wav`, `seed7902_tuned.wav` (약 48MB ×2, **커밋 금지** — `.gitignore` 에 이미 들어 있다).
+- `CUDA out of memory` 면 **아래를 1회씩만**, 같은 조건 재시도 금지:
+```bat
+D:\tools\DiffRhythm\.venv\Scripts\python.exe cozy_lofi\audio\diffrhythm_sample.py --seeds 7901 7902 --audio-length 190 --tag tuned190 --cfg 6.5 --steps 40 --prompts "<곡1 프롬프트>" "<곡2 프롬프트>"
+D:\tools\DiffRhythm\.venv\Scripts\python.exe cozy_lofi\audio\diffrhythm_sample.py --seeds 7901 7902 --audio-length 95 --tag tuned95 --cfg 6.5 --steps 40 --prompts "<곡1 프롬프트>" "<곡2 프롬프트>"
+```
+- 190/95 로 내려서 나왔으면 **그 파일을 쓰고** 어느 길이였는지 보고서에 적는다(285 재시도 금지).
+- 셋 다 OOM 이거나 스크립트가 죽으면 traceback 마지막 20줄을 보고서 ③에 넣고 `[ALERT:blocked] DiffRhythm 생성 실패 (<단계>)` 1줄 + 5단계(업로드)를 건너뛰고 6단계 보고서만 커밋한다.
+
+## 3. -16 LUFS 정규화 + mp3 2곡
+곡마다 2패스 loudnorm(측정 → 선형 적용). 44.1kHz 유지, 192k CBR. **출력 이름 고정**:
+`cozy_lofi\audio\samples\cozy_sample_diffrhythm_tuned_1.mp3` (seed 7901), `…_tuned_2.mp3` (seed 7902).
+```bat
+ffmpeg -hide_banner -i "cozy_lofi\audio\samples\diffrhythm_raw\seed7901_tuned.wav" -af loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json -f null - 2>&1 | findstr /c:"input_i" /c:"input_tp" /c:"input_lra" /c:"input_thresh" /c:"target_offset"
+```
+- 위에서 나온 `input_i`·`input_tp`·`input_lra`·`input_thresh`·`target_offset` 값을 **그대로 복사**해 아래를 채운다(눈대중 금지):
+```bat
+ffmpeg -hide_banner -y -i "cozy_lofi\audio\samples\diffrhythm_raw\seed7901_tuned.wav" -af loudnorm=I=-16:TP=-1.5:LRA=11:measured_I=<input_i>:measured_TP=<input_tp>:measured_LRA=<input_lra>:measured_thresh=<input_thresh>:offset=<target_offset>:linear=true -c:a libmp3lame -b:a 192k -metadata title="Cozy Block Lofi" -metadata comment="DiffRhythm (ASLP-lab, Apache-2.0 code/DiT) tuned cfg6.5 steps40" "cozy_lofi\audio\samples\cozy_sample_diffrhythm_tuned_1.mp3"
+```
+- 둘째 곡은 같은 방식으로 `seed7902_tuned.wav` → `…_tuned_2.mp3`.
+- 검증(두 곡):
+```bat
+ffprobe -v error -show_entries format=duration:stream=sample_rate,channels,bit_rate -of default=nw=1 "cozy_lofi\audio\samples\cozy_sample_diffrhythm_tuned_1.mp3"
+ffmpeg -hide_banner -i "cozy_lofi\audio\samples\cozy_sample_diffrhythm_tuned_1.mp3" -af loudnorm=print_format=json -f null - 2>&1 | findstr /c:"input_i"
+```
+   기대: 길이 285초(±2, 190/95 로 내렸으면 그 길이) · 44100Hz 스테레오 · 192k · `input_i` **-16.0 ± 1.0**.
+
+## 4. 측정 (같은 도구로 5개 파일 한 번에)
+```bat
+cd /d D:\shorts-maker
+D:\tools\DiffRhythm\.venv\Scripts\python.exe cozy_lofi\audio\measure_mix.py cozy_lofi\audio\samples\cozy_sample_diffrhythm_tuned_1.mp3 cozy_lofi\audio\samples\cozy_sample_diffrhythm_tuned_2.mp3 cozy_lofi\audio\samples\cozy_sample_diffrhythm_1.mp3 cozy_lofi\audio\samples\cozy_sample_diffrhythm_2.mp3 cozy_lofi\audio\samples\cozy_sample_acestep_1.mp3
+```
+- 마지막 줄에 JSON 배열이 찍힌다. **그 줄을 그대로** 보고서 ③ 표에 옮긴다.
+- `No module named numpy`/`ffmpeg` 없음 등으로 실패하면 **한 번만** 원인 1줄을 적고 4단계를 건너뛴다(생성·마스터링은 그대로 진행).
+
+## 5. 구글 드라이브 업로드
+```bat
+copy /Y "cozy_lofi\audio\samples\cozy_sample_diffrhythm_tuned_1.mp3" "G:\내 드라이브\shorts-queue\cozy_audio_compare\"
+copy /Y "cozy_lofi\audio\samples\cozy_sample_diffrhythm_tuned_2.mp3" "G:\내 드라이브\shorts-queue\cozy_audio_compare\"
+```
++ 같은 폴더에 **`들어보기_329.txt`**(UTF-8, 기존 `들어보기.txt`·`들어보기_326.txt` 는 건드리지 않는다):
+```
+코지 BGM 튜닝 비교 — DiffRhythm cfg 6.5 · steps 40 (2026-12-15, #329)
+
+1) cozy_sample_diffrhythm_tuned_1.mp3 — seed 7901 · <길이>초 · -16 LUFS
+   프롬프트: Lo-fi chillhop, clean Rhodes electric piano, crisp boom-bap snare and kick, warm bassline, 80 bpm, clear studio mix, instrumental
+2) cozy_sample_diffrhythm_tuned_2.mp3 — seed 7902 · <길이>초 · -16 LUFS
+   프롬프트: Jazzhop lo-fi beats, bright acoustic piano chords, tight dusty drums, soft vinyl crackle, 82 bpm, balanced clear mix, instrumental
+
+설정 차이(#326 → #329): cfg 4.0 → 6.5, steps 32 → 40, 프롬프트에서 cozy rainy night·relaxing 빼고 clean/crisp/clear 계열로 교체.
+측정: 스펙트럼 중심 <n> / <n> kHz, 2kHz↑ <n>%, 리듬 펄스 <n> / <n>, BPM <n> / <n>  (#326은 1.01/0.56 kHz · 0.70/0.52% · 0.153/0.173)
+
+들어보기 포인트: ① #326보다 먹먹함이 풀렸는지 ② 스네어·킥이 또렷한지(리듬 펄스) ③ 고역이 쨍하지 않고 자연스러운지
+④ 사람 목소리(허밍·숨소리)가 섞이지 않는지 ⑤ 10시간 본편 배경으로 견디는지 ⑥ ACE-Step 1.5(#323)와 견줘 어느 쪽이 나은지
+```
+- 숫자는 실제 측정값으로 채운다. `G:` 미연결이면 `[ALERT:blocked] G: 드라이브 미연결` 1줄 + 로컬 경로를 보고서에 적고 계속 진행.
+
+## 6. 보고서 `docs/reports/329_diffrhythm_tuned_report.md` (새 파일, 짧게)
+아래 6개 항목 그대로:
+- ① **결과**: 생성 성공/실패(어느 길이·모델), mp3 2개 경로, 드라이브 업로드 여부, 길이
+- ② **파일 표**: 곡 | seed | 프롬프트 원문 | 길이(초) | LUFS(검증 `input_i`) | 비트레이트 | 파일 크기 / 실행한 명령 원문 / DiffRhythm 커밋(`git -C D:\tools\DiffRhythm log -1 --oneline`)
+- ③ **사실 비교표(판정 아님)**: `#326`(cfg 4.0·steps 32) vs `#329`(cfg 6.5·steps 40) — 곡당 제작 시간(초), VRAM 피크, 스펙트럼 중심, 2kHz↑ 비율, 리듬 펄스, BPM. 4단계 JSON 원문을 그대로 붙인다. 생성 JSON 줄(`seconds`·`vram_peak_gb`)도 붙인다.
+- ④ **남은 것**: 주열님 청취 후 채택 결정 / 10시간 본편 반영 여부 / 라이선스 사실(코드·DiT Apache-2.0, **VAE 가중치 `ASLP-lab/DiffRhythm-vae` 는 Stability AI Community License** — 연 매출 1M USD 미만 무료·등록과 "Powered by Stability AI" 표기 의무. 이번에 등록·표기 아무것도 하지 않는다)
+- ⑤ **로그**: `git log --oneline -3`, `git status --short`
+- ⑥ **실패 시 다음 한 수** 1줄
+- **좋다/나쁘다 판정 문장 금지.** 수치와 사실만.
+
+## 7. 커밋 · 푸시
+만진 파일만 add(스크립트는 이미 main에 있으니 add 하지 않는다):
+```
+cozy_lofi/audio/samples/cozy_sample_diffrhythm_tuned_1.mp3
+cozy_lofi/audio/samples/cozy_sample_diffrhythm_tuned_2.mp3
+docs/reports/329_diffrhythm_tuned_report.md
+```
+- 커밋: `feat(cozy): #329 DiffRhythm cfg 6.5·steps 40 튜닝 샘플 2곡`
+- `git push origin main`. 실패해도 보고서·mp3 는 커밋해 두고 원인 1줄을 남긴다.
+
+## 8. 이번에 하지 않는 것
+- 유튜브·네이버·클립 업로드, 10시간 본편 재생성, 썸네일·재생목록·채널 변경.
+- `cozy_lofi/audio/diffrhythm_sample.py`·`measure_mix.py`·`make_lofi_bgm.py`·`acestep_sample.py` 수정, `STANDARDS.md`·`docs/cozy-lofi.md` 변경.
+- `D:\tools\ACE-Step-1.5`·`studio\.venv` 오염, DiffRhythm 재설치·학습/LoRA/Gradio 상시 실행, 새 모델(DiffRhythm+·DiffRhythm 2) 다운로드.
+- Stability AI 라이선스 등록·표기, 상업 이용 판단.
