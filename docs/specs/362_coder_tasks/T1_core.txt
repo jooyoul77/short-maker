@@ -1,0 +1,9 @@
+[청크 1/8] 파일 studio/publish_all.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다.
+방식: 신규 write(60줄 안팎). 파일 맨 끝 마지막 줄은 정확히 "# ==== 362 APPEND ====" 로 끝낸다.
+넣을 것(위에서 아래 순서):
+1. 모듈 docstring 1줄, from __future__ import annotations, import argparse, copy, json, os, random, subprocess, sys, time, from datetime import datetime, timedelta, from pathlib import Path, from studio import alerts
+2. 상수: ROOT = Path(__file__).resolve().parents[1]; SCHEMA = "publish_status_v1"; CHANNELS = ("youtube","naver","blogger","littly"); SCHEDULE_FILE = ROOT / "config" / "publish_schedule.json"; STATUS_FILE = ROOT / "state" / "publish_status.json"; LATE_SKIP_MIN = 90; RUNS_MAX = 200; MIN_GAP_MIN = 5; LOCK_STALE_MIN = 90
+3. DEFAULT_SCHEDULE: dict. 내용은 config/publish_schedule.json 과 동일: schema publish_schedule_v1, enabled True, kill_switch False, seed "v1", timezone "Asia/Seoul", slots: blogger_0800(channel blogger, base 08:00, jitter min 0 max 30), naver_1030(naver, 10:30, -15..25), magazine_sat(naver, 11:00, weekday 5, -15..25), naver_1500(naver, 15:00, -15..25), naver_1930(naver, 19:30, -15..25).
+4. def load_schedule(path: Path | None = None) -> dict: path 기본 SCHEDULE_FILE(호출 시점에 전역 조회). json 읽어 dict 이고 slots 가 dict 이면 반환(enabled 없으면 True 로 채움). 파일 없음·깨짐·형식 오류면 copy.deepcopy(DEFAULT_SCHEDULE).
+5. def jitter_for(slot: str, day: str, cfg: dict) -> int: sc = cfg["slots"].get(slot) 의 jitter 가 dict 이면 lo,hi=int(min),int(max); 없으면 0 반환. seed = str(cfg.get("seed","v1")). return random.Random(f"{seed}:{day}:{slot}").randint(lo, hi) (lo>hi 면 둘 교환).
+규칙: 타입힌트 유지. print 화살표·이모지 금지(cp949). 따옴표·역슬래시 최소화. 설명·인사·머리말 금지. 응답은 {"tool":"write"|"edit","args":{...}} JSON 하나만. 끝나면 done. 모든 경로는 root / ... 로 만든다. 예외는 밖으로 던지지 말고 결과 dict 에 담는다. import 는 이 청크에만.

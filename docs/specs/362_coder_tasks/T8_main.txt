@@ -1,0 +1,15 @@
+[청크 8/8] 파일 studio/publish_all.py(main) 과 studio/mini_assistant.py(추가) 두 곳. 다른 파일은 건드리지 않는다. 호출은 파일마다 따로(이 지시서는 두 번 나눠 실행된다: A=publish_all, B=mini_assistant).
+[A] 방식: edit studio/publish_all.py 의 old="# ==== 362 APPEND ====" 를 new="<아래 코드>" 로(마커는 지운다: new 에 마커 없음).
+def _table(planned: list[dict], rows: list[dict], now: datetime) -> str: 헤더 "slot | 채널 | 기준 | 지터 | 오늘 예정 | 상태" 와 각 행. 상태: rows 에 오늘 date, 같은 slot, state==published 이면 "발행됨"; 아니면 target 이 now 이전이면 "지남", 이후면 "대기". 지터는 "+N"/"-N".
+def main(argv: list[str] | None = None) -> int: argparse: --status, --dry-run(기본 동작), --publish, --channel (choices all,youtube,naver,blogger,littly, 기본 all), --retry-failed, --tick, --date(YYYY-MM-DD), --json, --force.
+ - --status: s=status(root=ROOT)  (ROOT 는 함수 안에서 전역 조회). --json 이면 print(json.dumps(s,ensure_ascii=False)); 아니면 channels 4개의 summary 를 한 줄씩 print. return 0.
+ - --tick: now=datetime.now(); 비어 있으면(due_slots(now,retry_failed=False,root=ROOT)==[]) print("tick: no due slots") return 0; 아니면 r=run("all",dry_run=False,now=now,root=ROOT,force=args.force).
+ - 그 외: dry_run = not args.publish; now = --date 가 있으면 그 날 23:59(표시용 dry-run 만), 아니면 datetime.now(). r=run(args.channel, dry_run=dry_run, retry_failed=args.retry_failed, force=args.force, now=now, root=ROOT).
+ - 출력: --json 이면 json 한 덩이; 아니면 dry_run 일 때 _table(r["planned"], _rows(ROOT), now) 후 요약 1줄; 실행이면 ran/skipped/failed 수 1줄.
+ - 반환: r["needs_login"] 있으면 2, elif not r["ok"] 이면 1, else 0.
+ - if __name__ == "__main__": raise SystemExit(main()) 를 파일 끝에 추가.
+[B] 방식: edit studio/mini_assistant.py 의 old="# ---------------------------------------------------------------- 어시스턴트(스레드 실행)" (파일에 정확히 1곳, 먼저 read 로 확인) 를 new="<아래 코드>\n\n\n# ---------------------------------------------------------------- 어시스턴트(스레드 실행)" 로. 기존 함수 본문 수정 금지.
+PUBLISH_STATUS = ROOT / "state" / "publish_status.json"
+def read_publish_status(path: Path | None = None) -> dict: out={"ok":False,"at":"","lines":[],"error":""}. path 기본 PUBLISH_STATUS(호출 시점). json 읽기(FileNotFoundError→error "publish_status.json 없음", 그 외 예외→"읽기 실패: ..."). channels 가 dict 이면 youtube,naver,blogger,littly 순으로 각 summary(없으면 키 이름: 상태 없음) 를 lines 에 넣어 4줄. at=generated_at. ok True. 예외 밖으로 던지지 않는다.
+def publish_summary(path: Path | None = None, max_lines: int = 5) -> str: r=read_publish_status(path); 실패면 "배포 현황: "+error; 성공이면 lines 를 줄바꿈으로 합쳐 앞의 max_lines 줄.
+규칙: 타입힌트 유지. print 화살표·이모지 금지(cp949). 따옴표·역슬래시 최소화. 설명·인사·머리말 금지. 응답은 {"tool":"write"|"edit","args":{...}} JSON 하나만. 끝나면 done. 모든 경로는 root / ... 로 만든다. 예외는 밖으로 던지지 말고 결과 dict 에 담는다.

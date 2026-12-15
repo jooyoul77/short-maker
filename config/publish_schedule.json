@@ -1,0 +1,7 @@
+{"schema":"publish_schedule_v1","enabled":true,"kill_switch":false,"seed":"v1","timezone":"Asia/Seoul",
+ "slots":{
+  "blogger_0800":{"channel":"blogger","base":"08:00","jitter":{"min":0,"max":30}},
+  "naver_1030":{"channel":"naver","base":"10:30","jitter":{"min":-15,"max":25}},
+  "magazine_sat":{"channel":"naver","base":"11:00","weekday":5,"jitter":{"min":-15,"max":25}},
+  "naver_1500":{"channel":"naver","base":"15:00","jitter":{"min":-15,"max":25}},
+  "naver_1930":{"channel":"naver","base":"19:30","jitter":{"min":-15,"max":25}}}}
