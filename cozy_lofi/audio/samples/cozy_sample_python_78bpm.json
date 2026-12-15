@@ -1,0 +1,37 @@
+{
+  "file": "cozy_lofi\\audio\\samples\\cozy_sample_python_78bpm.mp3",
+  "seed": 781,
+  "bpm": 78.0,
+  "seconds": 61.54,
+  "bars": 20,
+  "loudness_in": "-19.32",
+  "target_lufs": -16.0,
+  "mix": {
+    "rain": 0.3,
+    "fire": 0.15,
+    "vinyl": 0.25,
+    "night": 0.6,
+    "music": 1.0,
+    "drums": 0.7
+  },
+  "segments": [
+    {
+      "start": 0.0,
+      "bars": 8,
+      "key": "F",
+      "prog": "dreamy I-IV",
+      "comp": "pad",
+      "drums": null,
+      "title": "Intro · Midnight Kettle"
+    },
+    {
+      "start": 24.62,
+      "bars": 12,
+      "key": "C",
+      "prog": "turnaround",
+      "comp": "push",
+      "drums": "lazy",
+      "title": "Rainy Loft"
+    }
+  ]
+}

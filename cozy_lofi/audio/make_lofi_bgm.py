@@ -37,6 +37,8 @@ DEFAULTS = dict(rain=1.0, fire=1.0, vinyl=1.0, night=0.0, music=1.0, drums=1.0, 
 PRESETS = {
     # 마인크래프트 C418 느낌: 빗소리 없음, 드럼 없음, 여백 많은 피아노·오르골 + 아주 낮은 장작 + 은은한 귀뚜라미·바람
     "stargaze_piano": dict(rain=0.0, fire=0.45, vinyl=0.0, night=1.0, music=0.9, bpm=58.0, no_drums=True, style="music_box", lufs=-20.0),
+    # 숲길 산책용: 따뜻한 로즈 피아노 + 부드러운 붐뱁 드럼, 약한 빗소리·밤공기·장작 조금 (2026-12-15 #323 비교 샘플)
+    "forest_lofi": dict(rain=0.3, fire=0.15, vinyl=0.25, night=0.6, music=1.0, drums=0.7, bpm=78.0, no_drums=False, style="lofi", lufs=-16.0),
 }
 
 
