@@ -99,7 +99,7 @@ def do_cosy() -> dict:
     p16 = WORK / "anchor_ref_16k.wav"
     run(["ffmpeg", "-y", "-v", "error", "-i", str(REF_WAV), "-ar", "16000", "-ac", "1", "-sample_fmt", "s16", str(p16)])
     cv = CosyVoice2(str(COSY_MODEL), load_jit=False, load_trt=False, fp16=False)
-    prompt = load_wav(str(p16), 16000)
+    prompt = str(p16)   # 이 repo 버전은 경로를 받는다(텐서면 Invalid file)
     smoke = list(cv.inference_zero_shot("안녕하세요, 목소리 시험입니다.", REF_TEXT, prompt, stream=False, text_frontend=False))
     sm = smoke[0]["tts_speech"]
     torchaudio.save(str(WORK / "cosy_smoke.wav"), sm, cv.sample_rate)
@@ -114,6 +114,19 @@ def do_cosy() -> dict:
         sp = torch.cat(outs, dim=1)
         torchaudio.save(str(WORK / f"{bid}.cosy.wav"), sp, cv.sample_rate)
         log(bid, "sec", round(sp.shape[1] / cv.sample_rate, 2))
+    INSTR = "핵심 숫자는 조금 강하게, 문장 끝은 내려서 차분한 뉴스 앵커처럼 읽어줘<|endofprompt|>"
+    inst_err = None
+    for bid, text in BLOCKS:
+        try:
+            outs = [o["tts_speech"] for o in cv.inference_instruct2(text, INSTR, prompt, stream=False, text_frontend=False)]
+            sp = torch.cat(outs, dim=1)
+            torchaudio.save(str(WORK / f"{bid}.cosyinst.wav"), sp, cv.sample_rate)
+            log(bid, "instruct sec", round(sp.shape[1] / cv.sample_rate, 2))
+        except Exception as ex:  # noqa: BLE001
+            inst_err = f"{type(ex).__name__}: {str(ex)[:200]}"
+            log("instruct FAIL", inst_err)
+            break
+    (WORK / "cosy_instruct_error.txt").write_text(inst_err or "", encoding="utf-8")
     (WORK / "cosy_run.json").write_text(json.dumps({"seconds": round(time.time() - t0, 1), "sr": cv.sample_rate}), encoding="utf-8")
     return {"rc": 0}
 
