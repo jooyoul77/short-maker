@@ -5079,29 +5079,34 @@
     "qk_a61ee410e09ec231": {
       "name": "claude_task_346_cinematic_threejs_skills.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:7776:2026-12-15T07:35:06",
-        "pid": 7776,
-        "acquired_at": "2026-12-15 17:48:57",
-        "expires_at": "2026-12-15 17:58:57",
-        "renewed_at": "2026-12-15 17:48:57"
-      },
+      "lease": null,
       "created_at": "2026-12-15 17:44:30",
-      "updated_at": "2026-12-15 17:48:57",
+      "updated_at": "2026-12-15 17:50:11",
       "pending_since": "2026-12-15 17:44:30",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 71,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261215-174900_claude_task_346_cinematic_threejs_skills_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-15 17:50:11"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-15 17:48:09"
+    "last_success_at": "2026-12-15 17:50:11"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
