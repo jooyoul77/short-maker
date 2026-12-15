@@ -1,0 +1,123 @@
+# 작업 #337 — #331 방송국 시범편 v3: 하이브리드 문단 TTS · 0.25초 디졸브 · 뉴스룸 앰비언스
+
+작성: 금떵이 2026-12-15 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 기준 커밋 `9b85f3a`
+성격: **이미 main 에 들어간 도구를 돌려 v3 영상 1편을 다시 만드는 것.** 새 패키지 설치 없음 · 유튜브 업로드 없음.
+
+## 왜 다시 도나 (주열님 피드백 → 확정 원칙)
+v2(`broadcast_331_demo.mp4`, 46.8초)를 본 주열님: **"나쁘지는 않은데 툭툭 끊기는 느낌이 든다, 스크립트와 다르게 말하는 것도 보였다."**
+Groq(`gpt-oss-120b`)·NVIDIA(`qwen4-35b`) 교차 검토 뒤 주열님이 확정한 원칙:
+
+> **"발음·숫자는 코드로 잠그고, 호흡·억양은 문단 단위 합성을 통해 모델 자율성으로 살린다"**
+
+이 원칙이 아래 v3 코드로 이미 구현돼 있다. **실행만 하고, 결과를 보고한다.**
+
+## 0. 이미 확인된 사실 — 다시 조사하지 않는다
+
+1. **코드는 main 에 있다** (커밋 `9b85f3a`, 내가 미리 커밋·푸시했다). **새로 설계하지 말고 실행만 한다.**
+   - `tools/broadcast_331_demo.py` — v3 로 갱신됨(스키마 `broadcast331_v3`)
+   - `tests/test_broadcast_331.py` — 19개(블록·잠금·문장구간·디졸브 offset·컷 길이·앰비언스 포함)
+   - `studio/tools/anchor_voice.py` — `build_jobs` 가 항목별 `seed` 를 받는다(기본값은 예전과 동일, 기존 시험 통과)
+2. **v2 → v3 에서 달라진 것**
+   | 항목 | v2 | v3 |
+   |---|---|---|
+   | 합성 단위 | 8문장을 1문장씩(문장마다 피치 리셋) | **화면 3블록(문단)** `b1`=s1·s2, `b2`=s3·s4·s5, `b3`=s6·s7·s8 |
+   | 숫자·단위 | 문장별 치환 | 블록 문자열로 넘기기 직전 **`lock_check`** — 숫자/영문이 남으면 합성 전에 중단 |
+   | 문장 사이 쉼 | 0.30초 고정 | 블록 안은 **모델이 스스로**(호흡·억양), 블록 사이만 0.55초 |
+   | 자막·티커 | 글자 수 비례 | **whisper 대본 강제 정렬**(`timing_source` 가 `whisper_align` 이면 정상, `proportional` 이면 폴백) |
+   | 화면 전환 | 하드컷 | s2→s3·s5→s6 **0.25초 크로스 디졸브**(`xfade`, 머리 freeze 로 타임라인 불변) |
+   | 바닥 | 무음 | **뉴스룸 앰비언스 -28dB**(numpy 코드 합성, 외부 음원 0개) |
+   | 게이트 | 문자 일치 | **숫자 100% + 자모 CER ≤ 0.18**, 불합격 시 시드만 바꿔 **최대 2회 재합성** |
+3. **팩트는 v2 그대로**: 12월 7일 장중 **816.28원**(19년 만 최저) → 12월 11일 **822.26원** 반등(+5.98원). **12/14 는 기사 기준일이지 환율 값이 아니다.**
+   대본 8문장(`SCRIPT`)·숫자·카드 문구는 **고치지 않는다.**
+4. **성우**: `anchor_v2_seed202_pause`(Qwen3-TTS 1.7B Base 참조 복제, 잠금 sha16 `ebe21090fd5b6980`). **폴백 금지.**
+5. **LED 스튜디오 배경**은 `rendered\broadcast_331\assets\studio_led_331.png` 가 이미 있으면 그대로 쓴다(`LED 배경: exists`). `--force-bg` 쓰지 않는다.
+6. **앰비언스는 음원 파일이 아니라 코드가 만든다**(`make_ambience_array`): 룸톤 + 낮은 험 + 아주 옅은 키보드 틱. 세기는 `BGM_DB=-28`, 디졸브 길이는 `XFADE_S=0.25` **상수 하나로 잠겨 있다 — 건드리지 않는다.**
+
+### 규칙 (어기면 이 작업은 실패다)
+1. **설치·다운로드 금지** — `pip`/`uv`/`git clone`/HuggingFace 없음.
+2. **`queue/` 금지** — 읽지도 쓰지도 않고, `git add` 에도 넣지 않는다(워커 몫).
+3. **워커·스케줄러 금지** — `24_restart_worker.bat`·`27_stop_worker.bat`·`schtasks` 금지(그 워커가 지금 이 지시서를 돌린다).
+4. **유튜브·네이버 업로드 금지** — 시범편이다. 드라이브까지만.
+5. **비밀값 금지** — `.env` 를 열어 출력하지 않는다.
+6. **대본·팩트·상수 수정 금지** — 위 3·6번 값은 잠겨 있다. 실패하면 고치지 말고 보고한다.
+
+## 1. 준비 확인 (1분)
+
+```bat
+cd /d D:\shorts-maker
+git pull --ff-only
+git log --oneline -1
+python tools\broadcast_331_demo.py --selftest
+python -m pytest tests\test_broadcast_331.py tests\test_anchor_voice.py -q
+```
+- 기대: HEAD `9b85f3a` 이상 · `SELFTEST 통과` · **27 passed**.
+- `[ALERT:blocked] A안 배경을 찾지 못했습니다` 가 나오면:
+  `copy "G:\내 드라이브\shorts-queue\studio_328\studio328_a_z_image_turbo_3281_1920x1080.png" rendered\studio_328\` 후 다시 실행.
+
+## 2. 본 실행 (5~12분 · 이 한 줄이 전부다)
+
+```bat
+set TTS_NO_FALLBACK=1
+python tools\broadcast_331_demo.py --all --upload --report
+```
+도구가 순서대로 한다:
+① LED 배경(있으면 `exists` 재사용) → ② 그래프 PNG → ③ 화면 plate/ui 8쌍 →
+④ **블록 3개 문단 합성**(anchor_v2, 시드 202) → ⑤ 블록별 **whisper 대본 정렬** → ⑥ **게이트**(숫자 100%·CER 0.18) →
+⑦ 타임라인 조립 + 마스터(LUFS) + **앰비언스 -28dB 믹스** → ⑧ 문장별 컷(켄번즈) → ⑨ **s5→s6·s2→s3 디졸브 결합** →
+⑩ 자막 burn-in → ⑪ `broadcast_331_demo.mp4` → ⑫ `blackdetect` 검사 → ⑬ 대표 프레임 3장 →
+⑭ `G:\내 드라이브\shorts-queue\broadcast_331\` 복사 → ⑮ `docs/reports/331_broadcast_system_demo_report.md` → `rendered\broadcast_331\manifest_331.json`.
+
+**정상 종료 신호**: 마지막 줄이 `검사: 통과` 이고 `끝 · N초`, 종료 코드 0.
+로그에 아래가 찍혀 있어야 한다(없으면 보고서에 그대로 적는다):
+- `b1 seed 202: …초 · 정렬 whisper_align · 게이트 통과 CER …`
+- `음성: qwen3_tts_clone · 블록 3 · …초 · LUFS -1x.x · 게이트 통과`
+- `드라이브: copied`
+
+**게이트가 불합격이면** 도구가 시드 203·204 로 **자동 재합성**한다(로그 `b2 불합격 → seed 203 로 재합성`). 그래도 불합격이면 가장 좋은 테이크로 영상을 만들고 `검사: [...발음 게이트 불합격...]` + 종료 코드 3 이 된다 — **영상은 드라이브에 올라가 있으니 지우지 말고** 사유를 그대로 보고한다.
+
+### 실패했을 때 (같은 실패를 두 번 반복하지 않는다)
+| 증상 | 대응 |
+|---|---|
+| `anchor_v2 사용 불가` / `합성 실패` | **폴백 금지.** `python -m studio.tools.anchor_voice --selftest` 와 `dir studio\assets\voices\anchor_v2_seed202_pause.wav` 만 확인하고 중단·보고. |
+| `TTS 잠금 실패 — 숫자/영문이 남았다` | 대본이 바뀐 것이다. **고치지 말고** 그 문구 그대로 보고(내가 코드에서 잡는다). |
+| 정렬 `proportional` 로 찍힘 | whisper 로드 실패다. 렌더는 계속되므로 **그대로 진행**하고 로그 마지막 줄을 보고서에 남긴다. |
+| `xfade` / `tpad` 필터 오류 | `ffmpeg -version` 한 줄과 stderr 마지막 300자를 보고서에 남기고 중단. |
+| 렌더 ffmpeg 오류 | 실패 컷 이름(`clips\c_*.mp4`)과 stderr 마지막 300자를 남기고 중단. |
+| 길이 30~60초 밖 | `manifest_331.json` 의 `voice.duration`·`blocks[].dur` 를 보고서에 남긴다(문장 임의 수정 금지). |
+
+## 3. 결과 검증 (직접 확인하고 숫자를 적는다)
+
+```bat
+python -c "import json;m=json.load(open(r'rendered\broadcast_331\manifest_331.json',encoding='utf-8'));print(m['voice']['gate']);print([(b['id'],b['dur'],b['timing_source'],b['gate'].get('cer'),b['gate'].get('numbers_missing'),b['seed'],b['attempts']) for b in m['voice']['blocks']]);print(m['voice']['bgm']);print(m['clips']);print(m['render']['black']);print(m['checks'])"
+ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate,sample_rate -of json rendered\broadcast_331\broadcast_331_demo.mp4
+dir rendered\broadcast_331\broadcast_331_demo*.png
+dir "G:\내 드라이브\shorts-queue\broadcast_331"
+```
+통과 기준:
+- **1920×1080 · 30fps · aac 48000Hz · 38~58초**
+- `voice.blocks` **3개**, 각 `dur` 12~25초, `timing_source` 가 `whisper_align`
+- `voice.gate.pass` **true**, 각 블록 `numbers_missing` **[]**, `cer` ≤ 0.18
+- `voice.bgm.ratio_db` 가 **-28 근처**(-27.5~-28.5), `clipped_samples` **0**
+- `clips.dissolves` **2**, `clips.total` == `voice.duration` (±0.08)
+- `render.black.count` **0**
+- 드라이브에 mp4 + PNG 3장(이름 동일, 바이트가 v2 와 달라졌는지 확인)
+
+## 4. 커밋 (보고서만. 코드는 이미 들어가 있다)
+
+```bat
+git add docs/reports/331_broadcast_system_demo_report.md
+git commit -m "docs(331): v3 재렌더 반영(문단 TTS·0.25초 디졸브·앰비언스 -28dB)"
+git push origin main
+```
+- **`queue/` 경로는 절대 `git add` 하지 않는다.**
+- `rendered/` 는 `.gitignore` — 영상 원본은 **드라이브가 배포본**이다.
+- 도구가 정말 고장나서 **최소 수정**을 했다면 코드도 함께 커밋하고, **무엇을 왜 고쳤는지** 보고에 적는다(대본·팩트·`BGM_DB`·`XFADE_S` 는 수정 금지).
+
+## 5. 보고 (6줄이면 된다)
+
+1. 실행: 종료 코드 · 소요 초 · `검사: 통과/실패(사유)`
+2. 영상: 길이 · 바이트 · 1920×1080/30fps · 오디오 aac · LUFS · true peak
+3. 블록 3개 표: `dur` · `timing_source` · `cer` · `numbers_missing` · `seed` · `attempts`
+4. 앰비언스: `ratio_db` · `clipped_samples` / 디졸브 `clips.dissolves`·`total` / `black.count`
+5. 드라이브 `shorts-queue/broadcast_331/` 파일 목록(이름·바이트) + 커밋 SHA
+6. **눈·귀로 본 소감 1줄** — 문장 사이가 덜 끊기는지, 디졸브가 어색하지 않은지, 앰비언스가 거슬리지 않는지
