@@ -584,10 +584,11 @@ def gate_block(wav: Path, spoken_text: str, display_text: str, fake: bool = Fals
         return {"pass": True, "skipped": "fake_tts"}
     try:
         from ai_gateway import kinetic_subs as ks
-        from ai_gateway.quality_gate import _heard_numbers
+        from ai_gateway.quality_gate import _heard_numbers, _merge_split_numbers
         from studio.tools import voice_metrics as vm
         from studio.tools.voice_precheck import compare_form
         words = ks.transcribe_words(wav, model_size=WHISPER_MODEL)
+        words = _merge_split_numbers(words)      # '6' + ',280' 처럼 가른 숫자 조각을 붙인다(#337 검증에서 확인)
         heard = " ".join(w.get("word", "") for w in words)
     except Exception as e:  # noqa: BLE001
         return {"pass": None, "skipped": f"{type(e).__name__}: {str(e)[:120]}"}

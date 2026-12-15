@@ -175,3 +175,13 @@ def test_numbers_present_tolerates_notation_not_value():
     assert miss2 == [31.0]                                     # 값이 다르면 못 들은 것(818≠816)
     miss3, _ = b.numbers_present(want, "백 엔이 816 원까지 19년 만에 31년 만에")
     assert miss3 == []                                         # 아라비아 숫자도 통과
+
+
+def test_gate_merges_split_number_tokens():
+    """#337 실측: whisper 가 '81만' '6' ',280원' 으로 가르면 816,280 이 사라진 것처럼 보였다."""
+    from ai_gateway.quality_gate import _merge_split_numbers
+    words = [{"word": "81만", "start": 0.0, "end": 1.0}, {"word": "6", "start": 1.0, "end": 1.1},
+             {"word": ",280원", "start": 1.2, "end": 1.5}]
+    heard = " ".join(w["word"] for w in _merge_split_numbers(words))
+    miss, loose = b.numbers_present([816280.0], heard)
+    assert miss == [] and loose == [816280.0]
