@@ -5628,28 +5628,22 @@
     "qk_7f191c1dd1c5d4a1": {
       "name": "claude_task_361_speed_and_ollama_opt.txt",
       "kind": "task",
-      "state": "processing",
-      "attempts": 2,
+      "state": "dead_letter",
+      "attempts": 3,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:8648:2026-12-16T00:51:14",
-        "pid": 8648,
-        "acquired_at": "2026-12-16 03:31:01",
-        "expires_at": "2026-12-16 03:41:01",
-        "renewed_at": "2026-12-16 03:31:01"
-      },
+      "lease": null,
       "created_at": "2026-12-16 01:58:43",
-      "updated_at": "2026-12-16 03:31:01",
+      "updated_at": "2026-12-16 03:34:57",
       "pending_since": "2026-12-16 03:27:56",
       "next_retry_at": null,
-      "last_error": "백업 코더 실패: 턴 상한 25 도달",
+      "last_error": "백업 코더 실패: JSON 형식 3턴 연속 실패",
       "result": null,
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
-    "consecutive_failures": 0,
+    "consecutive_failures": 1,
     "last_success_at": "2026-12-16 02:40:35"
   },
   "archive": [

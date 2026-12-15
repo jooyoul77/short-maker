@@ -1,12 +1,12 @@
 {
  "schema": "queue_alert_v1",
- "id": "20261216T004233-dead_letter-claude_task_359_blog_youtube_cross_funne-ca8edf",
- "at": "2026-12-16T00:42:33+09:00",
+ "id": "20261216T033457-dead_letter-claude_task_361_speed_and_ollama_opttxt-4fbb27",
+ "at": "2026-12-16T03:34:57+09:00",
  "kind": "dead_letter",
  "source": "worker",
- "subject": "claude_task_359_blog_youtube_cross_funnel.txt",
+ "subject": "claude_task_361_speed_and_ollama_opt.txt",
  "day": "2026-12-16",
- "reason": "claude 종료 코드 1",
- "report_path": "queue/dead_letter/claude_task_359_blog_youtube_cross_funnel.txt.error.json",
+ "reason": "백업 코더 실패: JSON 형식 3턴 연속 실패",
+ "report_path": "queue/dead_letter/claude_task_361_speed_and_ollama_opt.txt.error.json",
  "tagged": true
 }
