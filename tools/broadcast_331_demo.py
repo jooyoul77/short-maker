@@ -240,7 +240,7 @@ def render_graph(path: Path, size: tuple[int, int] = (1200, 600)) -> dict:
     path.parent.mkdir(parents=True, exist_ok=True)
     im.save(path)
     return {"file": path.name, "size": list(im.size), "points": [{"date": d_, "value": v_} for d_, v_ in RATES],
-            "derived": {"10man_yen_krw": 816_280, "delta_krw": 5.98, "delta_pct": -0.727}}
+            "derived": {"10man_yen_krw": 816_280, "delta_krw": 5.98, "delta_pct": 0.733}}
 
 
 # ---------------------------------------------------------------- ④ 하단 뉴스 티커
@@ -669,10 +669,10 @@ def write_report(man: dict) -> Path:
     for pt in g.get("points", []):
         L.append(f"- {pt['date']}: **{pt['value']}원** (100엔당)")
     d = g.get("derived", {})
-    L += [f"- 파생: 10만 엔 = {d.get('10man_yen_krw', 0):,}원 · 12/11→12/14 {d.get('delta_krw')}원 "
+    L += [f"- 파생: 10만 엔 = {d.get('10man_yen_krw', 0):,}원 · 12/7→12/11 +{d.get('delta_krw')}원 "
           f"({d.get('delta_pct')}%)",
-          "- 출처: `stats_longform/episodes_auto_jp_rates.py` FACTS(한국은행·이데일리 2026-12-14). "
-          "**그래프에 찍히는 점은 실제 값 3개뿐**이고 없는 날짜 값을 만들지 않았다.", "",
+          "- 출처: `stats_longform/facts/stats_longform_06_jp_rates/research_facts.json`(이데일리 2026-12-14). "
+          "**그래프에 찍히는 점은 실제 값 2개(12/7 장중·12/11)뿐**이고 없는 날짜 값을 만들지 않았다.", "",
           "## 3. 대본(8문장 · 방송국 브리핑 4단)", "",
           "| # | 문장 | 읽기(발음 게이트) |", "|---|---|---|"]
     for s, c in zip(SCRIPT, man.get("voice", {}).get("cues", [])):
