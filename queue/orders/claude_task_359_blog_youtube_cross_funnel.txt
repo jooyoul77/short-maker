@@ -1,17 +1,17 @@
-# 작업 #358 — 무자본 크로스 유입: 블로그↔유튜브 양방향 링크 + 질문형 롱테일 제목·소제목
+# 작업 #359 — 무자본 크로스 유입(번호 정정: `#358` 은 Remotion 수정 작업이 사용): 블로그↔유튜브 양방향 링크 + 질문형 롱테일 제목·소제목
 
 작성: 금떵이 2026-12-16 00:35 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash
 성격: **#357 후속.** 코드 수정 4파일 + 신규 1파일(`blog_auto/config/cross_links.json`) + 프롬프트 3파일 + 테스트 1파일 + 실측 2회(공개 글 1건 재채점 · 채널 RSS 1회) + 보고서. 유료 0원 · API 키 0개 · 브라우저 0회 · 유튜브 업로드 0회 · 실제 발행 0회.
 한 줄: **"블로그 글에 그날 주제의 유튜브 영상 1개, 유튜브 설명란에 그 주제의 블로그 글 1개, 제목·소제목은 사람이 실제로 묻는 질문형"** 을 코드로 박는다.
 
 > **주열님 지시(2026-12-16 새벽)**: *"무자본 유입 전략(블로그↔유튜브 양방향 크로스 유입 + 질문형 롱테일 제목)도 모두 반영하라."*
-> **선행 조건: `#357` 반드시 완료.** `studio/tools/blog_seo_gate.py`·`studio/tools/blogger_indexing.py`·`blog_auto/state/blogger_indexed.json` 이 없으면 **아무것도 만들지 말고 rc 2 로 즉시 마감**하고 보고서에 `blocked_on_357` 만 적는다(358 이 357 을 다시 구현하지 않는다).
+> **선행 조건: `#357` 반드시 완료.** `studio/tools/blog_seo_gate.py`·`studio/tools/blogger_indexing.py`·`blog_auto/state/blogger_indexed.json` 이 없으면 **아무것도 만들지 말고 rc 2 로 즉시 마감**하고 보고서에 `blocked_on_357` 만 적는다(359 가 357 을 다시 구현하지 않는다).
 
 ## 0. 목적·상한·금지·롤백·보고 (여섯 줄 고정)
 
 1. **목적**: (a) 블로거 글 본문에 그날 주제와 맞는 `숫자로 읽는 세상` 영상 1개를 **iframe 임베드**(링크 카운트 무영향)로 넣고, (b) 그 채널 쇼츠 설명란에 **관련 블로그 정리글 1개** 슬롯을 만들고, (c) `blog_seo_gate.py` 에 **질문형 롱테일 제목·소제목 규칙 + `trendspyg`/`viral_radar` 키워드 매칭 규칙**을 더한다.
 2. **고칠 파일 — 이 목록 밖 수정 금지**
-   - 신규: `blog_auto/config/cross_links.json` · `tests/test_cross_funnel_358.py` · `docs/reports/358_cross_funnel_report.md`
+   - 신규: `blog_auto/config/cross_links.json` · `tests/test_cross_funnel_359.py` · `docs/reports/359_cross_funnel_report.md`
    - 수정: `studio/tools/blog_seo_gate.py`(규칙 추가만 — 기존 `SEO-B*`/`SEO-N*` 판정 변경 금지) · `studio/tools/blogger_indexing.py`(`recent_posts()`·`best_match()` 추가) · `blog_auto/publish_blogger.py`(`build_html` 에 임베드 1곳) · `blog_auto/run.py`(영상 주입·`commit_state` 경로 1줄) · `blog_auto/prompts/{base_tone,slot_econ,slot_info}.md` · `stats_longform/shorts_issue_json.py`(`build_meta` 1줄) · `tests/test_issue_short_json.py`(1케이스 추가) · `docs/blog-auto.md`(1줄)
    - **읽기만**: `blog_auto/checks.py`(`cta_count` 를 그대로 import) · `studio/tools/trend_keywords.py` · `studio/radar_db.py` · `youtube_uploader.py` · `studio/pipeline/product_meta.py`.
 3. **호출 상한**: 클로드 **35턴** · 셸 **60회** · **70분**.
@@ -102,7 +102,7 @@
 - `slot_info.md`: 첫 소제목을 질문형으로 쓰라는 1줄.
 - `slot_econ.md`: `## 소제목 3~4개` 중 **1개는 질문형**(예: `왜 지금 나왔나?`), 수치는 facts 만 — 기존 문장 유지.
 
-## 4. C단계 — 테스트 `tests/test_cross_funnel_358.py` (네트워크 0)
+## 4. C단계 — 테스트 `tests/test_cross_funnel_359.py` (네트워크 0)
 
 1. `load_cfg` 파일 없음 → 기본값 `blogger.enabled=True`, `naver.enabled=False`, `require="warn"`.
 2. `pick_video`: 토큰 2개 겹치는 영상 선택 / 겹침 0 + keyword 겹침 0 → `None` / 겹침 0 + keyword 겹침 1 → 최신 영상.
@@ -117,7 +117,7 @@
 ## 5. 게이트 G1~G7 (실측)
 
 ```bash
-$PY -m pytest tests/test_cross_funnel_358.py tests/test_issue_short_json.py tests/test_blog_seo_gate.py -q
+$PY -m pytest tests/test_cross_funnel_359.py tests/test_issue_short_json.py tests/test_blog_seo_gate.py -q
 $PY -m studio.tools.blog_seo_gate --url https://infra-tech-kr.blogspot.com/2026/12/irp-900-12.html --slot blogger_0800
 $PY -c "from studio.tools.blog_seo_gate import load_videos,pick_video; v=load_videos(); print(len(v), v[0] if v else None)"
 $PY -c "from studio.tools.blogger_indexing import recent_posts,best_match; p=recent_posts(); print(len(p), best_match('일본 금리 31년 만에 최고, 엔화 816원', p))"
@@ -136,6 +136,6 @@ $PY -c "from stats_longform.shorts_issue_json import build_meta; print(build_met
 
 - **실제 발행·업로드 금지.** G4 가 실패하면(매칭 없음) `min_overlap` 을 낮추지 말고 **매칭 0건으로 보고**한다(없는 관련성을 만들어 내지 않는다).
 
-## 6. 보고서 `docs/reports/358_cross_funnel_report.md`
+## 6. 보고서 `docs/reports/359_cross_funnel_report.md`
 
 맨 위 3줄(블로그→영상 임베드가 켜졌나 · 유튜브 설명란 슬롯이 붙었나 · 질문형 제목 규칙 심각도) → §0의 6필드 → 게이트 표 → **12-15 글 재채점 표**(`SEO-Q*` 항목) → 영상·블로그 매칭 실측 1건(영상 제목 → video_id → 매칭된 블로그 URL·겹친 토큰) → **네이버 링크를 켜지 않은 이유 3줄**(안전모드·M-004·색인) + 켜는 방법 2줄(`cross_links.json` `naver.enabled=true` + `check_params.naver_info.cta_max=1` 을 **같이**) → 다음 후보(질문형 제목을 `block` 으로 조이기 / 네이버도 normal 모드에서 링크 허용 / 설명란 슬롯을 롱폼·리빙픽까지) → `RESULT {"ok":true,"tests":N,"video_id":"…","blog_match":"…","naver_enabled":false,"q_rules":"warn"}`.
