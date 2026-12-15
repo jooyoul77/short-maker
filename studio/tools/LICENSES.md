@@ -11,6 +11,8 @@
 | Pillow | (이 도구는 쓰지 않음 — cv2 로 그림) | https://python-pillow.org | HPND | 13.0.0 | 미사용 | O |
 | yt-dlp | 분석용 영상 다운로드 | https://github.com/yt-dlp/yt-dlp | Unlicense | 2026.11.23 | `download` | O |
 | ffmpeg / ffprobe | 오디오 쉼 검출·메타 | https://ffmpeg.org | GPL 빌드 — 실행 파일로만 호출(링크 안 함) | 9.1 | `audio_analysis`·`probe` | O(실행 파일 호출) |
+| article-to-art(스킬) | 주제→핵심 갈등→생활 비유 3종 규칙 | https://github.com/stlin256/article-to-art | MIT | main(depth 1) | `~/.claude/skills/article-to-art`·`contrast_visual` | O |
+| Z-Image-Turbo | 16:9 실사 플레이트 생성(ComfyUI) | https://github.com/Tongyi-MAI/Z-Image | apache-2.0 | 로컬 설치본 | `contrast_visual.generate_plate` | O |
 | 우리 코드 | video_motion_analyzer | — | 사내 | — | studio/tools | O |
 
 ## 확인
