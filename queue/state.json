@@ -4361,12 +4361,18 @@
     "qk_4596a23851dddfcf": {
       "name": "claude_task_323_cozy_music_compare.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:7776:2026-12-15T07:35:06",
+        "pid": 7776,
+        "acquired_at": "2026-12-15 10:24:57",
+        "expires_at": "2026-12-15 10:34:57",
+        "renewed_at": "2026-12-15 10:24:57"
+      },
       "created_at": "2026-12-15 10:24:55",
-      "updated_at": "2026-12-15 10:24:55",
+      "updated_at": "2026-12-15 10:24:57",
       "pending_since": "2026-12-15 10:24:55",
       "next_retry_at": null,
       "last_error": null,
