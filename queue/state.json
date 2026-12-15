@@ -4732,12 +4732,18 @@
     "qk_b0ed61990fb08a69": {
       "name": "claude_task_334_claude_cli_fallback_worker.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:7776:2026-12-15T07:35:06",
+        "pid": 7776,
+        "acquired_at": "2026-12-15 13:27:39",
+        "expires_at": "2026-12-15 13:37:39",
+        "renewed_at": "2026-12-15 13:27:39"
+      },
       "created_at": "2026-12-15 13:26:27",
-      "updated_at": "2026-12-15 13:26:27",
+      "updated_at": "2026-12-15 13:27:39",
       "pending_since": "2026-12-15 13:26:27",
       "next_retry_at": null,
       "last_error": null,
