@@ -1,0 +1,17 @@
+{
+  "rc": 0,
+  "seconds": 236,
+  "log": "D:\\shorts-maker\\output\\worker\\worker.log",
+  "outputs": [
+    "antibac_cutting_board_v1_cover.png",
+    "antibac_cutting_board_v1_final.mp4",
+    "antibac_cutting_board_v1_meta.txt",
+    "antibac_cutting_board_v1_order.json",
+    "antibac_cutting_board_v1_report.json",
+    "heartbeat.json",
+    "point_bot_latest.json",
+    "progress.json",
+    "status.json"
+  ],
+  "finished_at": "2026-12-15 09:05:30"
+}
