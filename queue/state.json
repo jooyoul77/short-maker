@@ -5435,12 +5435,18 @@
     "qk_e7a5b6eee0b01f00": {
       "name": "claude_task_356_trendspyg_radar_db.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:7776:2026-12-15T07:35:06",
+        "pid": 7776,
+        "acquired_at": "2026-12-16 00:25:23",
+        "expires_at": "2026-12-16 00:35:23",
+        "renewed_at": "2026-12-16 00:25:23"
+      },
       "created_at": "2026-12-16 00:14:13",
-      "updated_at": "2026-12-16 00:14:13",
+      "updated_at": "2026-12-16 00:25:23",
       "pending_since": "2026-12-16 00:14:13",
       "next_retry_at": null,
       "last_error": null,
