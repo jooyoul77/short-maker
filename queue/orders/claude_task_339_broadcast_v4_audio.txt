@@ -1,0 +1,218 @@
+# 작업 #339 — #331 방송국 v4 **음성만**: 바람소리(앰비언스) 제거 · 3블록 `seed 202` 고정
+
+작성: 금떵이 2026-12-15 15:05 KST · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 집 PC(Windows)에서 실행
+성격: `tools/broadcast_331_demo.py` **소량 수정 + 음성 파일 1개(mp3) 생성·드라이브 업로드 + 보고서.** **영상(mp4) 렌더 없음.**
+한 줄: v3 음성을 직접 들은 주열님 지시 — ① 바닥에 깐 뉴스룸 앰비언스(-28dB)가 **바람소리처럼 들린다**, ② 앞부분(`b1`)과 뒷부분(`b2·b3`)의 **성우 음색이 다르다**(v3에서 `b1`이 게이트 불합격으로 **seed 203** 으로 재합성됐다). 이번에는 **영상은 만들지 말고 음성만** 뽑아 확인한다: 앰비언스 0, 세 블록 모두 `seed 202`, 약 45~48초 mp3 한 개.
+
+## 0. 고정 조건 (어기면 이 작업은 실패다)
+
+- **기준 커밋**: `e89488a` (2026-12-15 14:33 KST, `main`). `git pull --ff-only` 후 **실제 코드가 기준**이다. 바로 앞 `#337`·`#338` 변경을 되돌리지 않는다.
+- **영상 렌더 금지**: `--render`·`--all` 을 부르지 않는다. `render_clips`·`assemble`·`join_clips`·`build_ass`·`build_frames`·`black_frames`·`xfade_offsets` 함수는 **한 줄도 고치지 않는다**. 배경만 디졸브(글자 겹침 제거)는 **이번에 하지 않는다**(음성 통과 후 별도 지시).
+- **GPU**: Qwen3-TTS 합성에만 쓴다(로컬). 설치·다운로드(`pip`/`uv`/`git clone`/HuggingFace) **금지**.
+- **`queue/` `git add` 금지**(읽기도 하지 않는다 — 워커 몫), `.env` 출력 금지, 유튜브·네이버 업로드 금지, `blog_auto/`·`stats_longform/`·`ai_gateway/`·`studio/tools/anchor_voice.py` 수정 금지.
+- **대본·팩트 잠금**: `SCRIPT` 8문장, `FACTS`/`RATES`(12월 7일 816.28원 → 12월 11일 822.26원), `BGM_DB`, `XFADE_S` 값은 그대로.
+- **롤백**: 이 작업 커밋 하나 `git revert <sha>`.
+- **호출 예산**: 셸/모델 호출 **20회 이내**. 이미 읽은 파일은 다시 읽지 않는다.
+
+## 1. 이미 확인된 사실 — 다시 조사하지 않는다
+
+1. **v3 보고서**(`docs/reports/331_broadcast_system_demo_report.md`)의 블록 표: `b1` = **seed 203, 시도 2** · `b2` = 202 · `b3` = 202(시도 3). `b1` 이 202 에서 게이트 불합격 → 도구가 **시드만 203 으로 바꿔** 재합성했다. = 음색이 달라진 원인. 총 47.966초, LUFS -13.71.
+2. `b3` 불합격 사유 `누락 [816280.0]` 은 STT 가 `6` + `,280` 을 갈라 본 오탐이었고 **`e89488a` 에서 이미 고쳤다**(`_merge_split_numbers`). 그래서 이제 202 로도 통과할 것이라 본다.
+3. 앰비언스는 음원 파일이 아니라 코드가 만든다(`make_ambience_array`: 룸톤+험+키보드 틱). `synth_blocks` 마지막에 `mix_ambience(...)` 가 `narration_bgm.wav` 를 만들고, v3 영상은 그 파일을 오디오로 썼다 → **바람소리**.
+4. v3 `broadcast_331_demo.mp4`(11,656,572B)는 드라이브에 그대로 있다. **지우지 않는다.**
+5. `anchor_voice.batch()` 는 항목별 `seed` 를 이미 받는다(`#337`). 이번에 그 파일은 건드리지 않는다.
+
+## 2. 코드 수정 (`tools/broadcast_331_demo.py` 만 — 이 값 그대로, 새 구조를 만들지 않는다)
+
+### 2-1. 시드 고정 (203/204 금지)
+L57 근처:
+```python
+REPAIR_SEEDS = (202, 203, 204)   # 게이트 불합격 시 재합성 시드(첫 값 = 기준 시드)
+```
+→
+```python
+REPAIR_SEEDS = (202,)            # v4: 3블록 모두 202 한 번. 재합성해도 203·204 로 넘어가지 않는다(#339)
+```
+- `synth_blocks` 의 `seeds = list(REPAIR_SEEDS[:1 + max(0, repair)])` 가 `[202]` 이 되어 블록마다 **202 한 번**만 뽑는다(시도 1). 루프·`--no-repair`·`repair` 인자는 그대로 둔다.
+- 게이트가 202 에서 불합격이어도 **시드를 바꾸지 않고** 그대로 결과를 남기고 §7에서 보고한다.
+
+### 2-2. 앰비언스 제거
+L56 근처 `BGM_DB` 위에 한 줄:
+```python
+BGM_ON = False              # v4: 뉴스룸 앰비언스(바람소리) 없음 — 주열님 2026-12-15 확정
+```
+`synth_blocks` 안의 이 줄
+```python
+    bgm = mix_ambience(WORK / "narration.wav", WORK / "narration_bgm.wav", total)
+```
+을
+```python
+    bgm = (mix_ambience(WORK / "narration.wav", WORK / "narration_bgm.wav", total) if BGM_ON
+           else {"status": "off", "offset_db": None, "ratio_db": None, "clipped_samples": 0})
+```
+- **`mix_ambience()`·`make_ambience_array()`·`BGM_DB` 는 지우지 않는다**(기존 테스트 3개가 그대로 통과해야 한다). 영상 경로(`--all`)에서 `BGM_ON=True` 로 되돌리면 v3 와 똑같이 동작해야 한다.
+
+### 2-3. 음성 전용 모드 `--audio`
+`STEM` 옆에 상수: `STEM_AUDIO = "broadcast_331_v4_audio"`
+`upload()` 정의 위에 함수 하나:
+```python
+def export_audio(narration: Path, out: Path) -> dict:
+    """마스터된 나레이션 wav → mp3(192k·48k·mono). 영상 없음."""
+    r = subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(narration),
+                        "-codec:a", "libmp3lame", "-b:a", "192k", "-ar", "48000", "-ac", "1", str(out)],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0 or not out.is_file():
+        raise RuntimeError(f"mp3 내보내기 실패: {r.stderr.strip()[:300]}")
+    pr = probe(out)
+    return {"file": out.name, "bytes": out.stat().st_size, "duration": pr.get("duration"),
+            "codec": pr.get("acodec"), "sample_rate": pr.get("sample_rate"), "channels": pr.get("channels")}
+```
+argparse 에 한 줄: `ap.add_argument("--audio", action="store_true", help="음성만(mp3) — 영상 렌더 없음")`
+그리고
+```python
+    if not (a.all or a.graph or a.frames or a.tts or a.render):
+```
+→ `if not (a.all or a.graph or a.frames or a.tts or a.render or a.audio):`
+
+`main()` 안, `cues = None` 블록 **바로 다음**에 음성 전용 분기를 넣는다(v2/v3 영상 경로는 손대지 않는다 → `--audio` 없이 부르면 지금과 똑같이 동작):
+```python
+    if a.audio:
+        man["mode"] = "audio_v4"
+        man["voice"] = synth_blocks(fake=a.fake_tts, force=a.force_tts)
+        (WORK / "voice_timing.json").write_text(json.dumps(man["voice"], ensure_ascii=False, indent=2), encoding="utf-8")
+        log(f"음성: {man['voice']['engine']} · 블록 {len(man['voice']['blocks'])} · {man['voice']['duration']}초 · "
+            f"LUFS {man['voice']['lufs']} · 게이트 {'통과' if man['voice']['gate']['pass'] else '불합격'}")
+        man["audio"] = export_audio(WORK / "narration.wav", WORK / f"{STEM_AUDIO}.mp3")
+        log(f"음성 파일: {man['audio']['file']} · {man['audio']['duration']}초 · {man['audio']['bytes']:,}B")
+        man["seeds"] = sorted({b["seed"] for b in man["voice"]["blocks"]})
+        man["attempts"] = [b["attempts"] for b in man["voice"]["blocks"]]
+        bad = []
+        if man["seeds"] != [202]:
+            bad.append(f"시드가 202 하나가 아니다: {man['seeds']}")
+        if any(x != 1 for x in man["attempts"]):
+            bad.append(f"블록별 시도 횟수가 1이 아니다: {man['attempts']}")
+        if (man["voice"].get("bgm") or {}).get("offset_db") is not None:
+            bad.append("앰비언스가 섞였다(bgm.offset_db 가 None 이 아니다)")
+        if not (40 <= (man["audio"].get("duration") or 0) <= 55):
+            bad.append(f"길이 {man['audio'].get('duration')}초 (40~55초 목표)")
+        if man["voice"]["gate"].get("pass") is False:
+            bad.append("발음 게이트 불합격 — 사유는 voice.gate.reasons")
+        man["checks"] = {"pass": not bad, "reasons": bad}
+        log(f"검사: {'통과' if not bad else bad}")
+        if a.upload:
+            man["upload"] = upload([WORK / f"{STEM_AUDIO}.mp3"])
+            log(f"드라이브: {man['upload'].get('status')}")
+        if a.report:
+            man["report"] = str(write_audio_report(man))
+            log(f"보고서: {man['report']}")
+        (WORK / "manifest_331_audio.json").write_text(json.dumps(man, ensure_ascii=False, indent=2), encoding="utf-8")
+        log(f"끝 · {time.time() - t0:.1f}초")
+        return 3 if (man["voice"]["gate"]["pass"] is False or not man["checks"]["pass"]) else 0
+```
+`write_audio_report(man)` — `docs/reports/331_broadcast_v4_audio_report.md` 에 7절(아래 값을 실제로 채운다):
+1. 결과 한 줄: mp3 길이·바이트·코덱·LUFS·`seeds`·게이트 통과 여부·검사 결과
+2. 바꾼 파일 표(`tools/broadcast_331_demo.py` / `tests/test_broadcast_331.py` / 보고서 — 줄 수)
+3. 블록 표: `id | 장면 | 문장 | 합성초 | seed | 시도 | 정렬 | CER | 숫자 누락 | 게이트`
+4. **앰비언스 없음**: `bgm.status` 값, `BGM_ON=False`, `mix_ambience` 호출 0회 — 그리고 "영상 경로는 `BGM_ON=True` 로 되돌리면 v3 와 동일"이라는 한 줄
+5. **합본 STT 전문**(§5의 `v4_transcript.txt` 를 그대로)
+6. v2/v3 영상 경로 무변경 확인(고치지 않은 함수 목록 한 줄)
+7. 실패·미확인 항목(없으면 "없음") + **영상은 렌더하지 않았다**는 한 줄
+
+### 2-4. 손대지 말 것
+`SCRIPT` · `RATES` · `FACTS` · `L1_CARD` · `L5_CARD` · `NEWS` · `SCREEN_BOX` · `BGM_DB` · `XFADE_S` · `lock_check` · `align_block` · `gate_block` · `numbers_present` · `render_clips` · `assemble` · `join_clips` · `build_ass` · `build_frames` · `black_frames` · `pick_frames` · `write_report`(v3 보고서 함수) · `selftest`(항목 추가 금지, 통과만 확인).
+
+## 3. 테스트 (기존 19개 유지 + 신규 3개)
+
+`tests/test_broadcast_331.py` **끝에만** 3개를 추가한다. 기존 시험은 **한 줄도 고치지 않는다**.
+1. `test_v4_seeds_fixed_to_202` — `b.REPAIR_SEEDS == (202,)` 이고 `203 not in b.REPAIR_SEEDS and 204 not in b.REPAIR_SEEDS`.
+2. `test_v4_ambience_off_but_kept` — `b.BGM_ON is False` · `b.BGM_DB == -28.0` · `callable(b.mix_ambience)` · `callable(b.make_ambience_array)`.
+3. `test_v4_audio_export_exists` — `b.STEM_AUDIO == "broadcast_331_v4_audio"` · `callable(b.export_audio)` 이고 `inspect.getsource(b.export_audio)` 에 `libmp3lame` 가 있다.
+
+```bat
+studio\.venv\Scripts\python.exe -m pytest tests/test_broadcast_331.py tests/test_anchor_voice.py -q
+```
+- 기대: **31 passed, 0 failed**(기존 28 + 신규 3). 실패하면 원인을 보고서에 적고, 기존 시험을 고쳐 초록으로 만들지 않는다.
+
+## 4. 본 실행 (음성만)
+
+```bat
+cd /d D:\shorts-maker
+git pull --ff-only
+git log --oneline -1
+python tools\broadcast_331_demo.py --selftest
+```
+- 기대: HEAD `e89488a` 이상 · `SELFTEST 통과`(앰비언스 항목은 함수가 살아 있으므로 그대로 통과해야 한다).
+
+v3 산출물 보존(지우지 말고 옆으로 치운다):
+```bat
+if exist rendered\broadcast_331\voice_v3 rmdir /s /q rendered\broadcast_331\voice_v3
+if exist rendered\broadcast_331\voice ren rendered\broadcast_331\voice voice_v3
+```
+
+```bat
+set TTS_NO_FALLBACK=1
+python tools\broadcast_331_demo.py --audio --upload --report
+```
+- **정상 종료 신호**: 마지막이 `검사: 통과` · `끝 · N초`, 종료 코드 0.
+- 로그에 이 세 줄이 **모두 `seed 202`** 로 찍혀야 한다: `b1 seed 202: …` · `b2 seed 202: …` · `b3 seed 202: …`. `불합격 → seed 20x 로 재합성` 줄이 **한 번도 나오면 안 된다**.
+- `음성: qwen3_tts_clone · 블록 3 · 4x.x초 · LUFS -1x.x · 게이트 …` · `드라이브: copied` 가 있어야 한다.
+- 게이트가 202 에서 불합격이면 **시드를 바꾸지 말고** 파일을 그대로 두고 `게이트 불합격 + 사유(블록·CER·누락 숫자)`를 보고한다(종료 코드 3). mp3 는 드라이브에 올라가 있으니 **지우지 않는다**.
+
+### 실패했을 때 (같은 실패를 두 번 반복하지 않는다)
+| 증상 | 대응 |
+|---|---|
+| `anchor_v2 사용 불가` / `합성 실패` | **폴백 금지.** `python -m studio.tools.anchor_voice --selftest` 와 `dir studio\assets\voices\anchor_v2_seed202_pause.wav` 만 확인하고 중단·보고 |
+| `TTS 잠금 실패 — 숫자/영문이 남았다` | 대본이 바뀐 것이다. **고치지 말고** 그 문구 그대로 보고 |
+| `mp3 내보내기 실패` | `ffmpeg -version` 한 줄과 stderr 마지막 300자를 보고서에 남기고 중단 |
+| 정렬이 `proportional` 로 찍힘 | whisper 로드 실패다. 음성은 나오므로 **그대로 진행**하고 로그를 보고서에 남긴다 |
+| 길이 40~55초 밖 | `manifest_331_audio.json` 의 `voice.duration`·`blocks[].dur` 를 보고서에 남긴다(문장 임의 수정 금지) |
+| `--audio` 분기에서 예외 | 스택 마지막 300자 + `--audio` 없이 `--selftest` 는 통과하는지 한 줄 보고 후 중단 |
+
+## 5. 합본 STT (mp3 전체를 글로 확인)
+
+```bat
+ffmpeg -y -hide_banner -loglevel error -i rendered\broadcast_331\broadcast_331_v4_audio.mp3 -ar 16000 -ac 1 rendered\broadcast_331\v4_stt.wav
+python -c "from pathlib import Path;from ai_gateway import kinetic_subs as ks;w=ks.transcribe_words(Path(r'rendered\broadcast_331\v4_stt.wav'),model_size='small');t=' '.join(x.get('word','') for x in w);Path(r'rendered\broadcast_331\v4_transcript.txt').write_text(t,encoding='utf-8');print(t)"
+```
+- 출력 전문을 보고서 ⑤절에 **그대로** 붙인다. 대본 8문장 순서와 맞는지, `816`·`822`·`816,280`(또는 `팔십일만 육천이백팔십`)·`19년`·`31년` 이 들리는지 눈으로 확인해 한 줄 평을 적는다.
+
+## 6. 결과 검증 (직접 확인하고 숫자를 적는다)
+
+```bat
+python -c "import json;m=json.load(open(r'rendered\broadcast_331\manifest_331_audio.json',encoding='utf-8'));print('seeds',m['seeds'],'attempts',m['attempts']);print('audio',m['audio']);print('bgm',m['voice']['bgm']);print('gate',m['voice']['gate']);print([(b['id'],b['seed'],b['attempts'],b['dur'],b['gate'].get('cer'),b['gate'].get('numbers_missing')) for b in m['voice']['blocks']]);print('checks',m['checks']);print('upload',m['upload'])"
+ffprobe -v error -show_entries format=duration,size,bit_rate -show_entries stream=codec_name,channels,sample_rate -of json rendered\broadcast_331\broadcast_331_v4_audio.mp3
+ffmpeg -hide_banner -nostats -i rendered\broadcast_331\broadcast_331_v4_audio.mp3 -af ebur128=framelog=quiet -f null - 2>&1 | findstr /C:"I:" /C:"Peak:"
+ffmpeg -hide_banner -nostats -i rendered\broadcast_331\broadcast_331_v4_audio.mp3 -af silencedetect=n=-45dB:d=0.30 -f null - 2>&1 | findstr silence
+dir "G:\내 드라이브\shorts-queue\broadcast_331\broadcast_331_v4_audio.mp3"
+```
+통과 기준:
+- **길이 44~49초 · 48000Hz · mono · libmp3lame**(192k 근처)
+- `seeds` = **[202]**, `attempts` = **[1, 1, 1]` (3블록 모두 202 한 번)
+- `bgm` = `{"status": "off", "offset_db": null, …}`
+- 게이트: 각 블록 `numbers_missing` **[]**, `cer` ≤ 0.18 (불합격이면 그대로 보고)
+- 통합 라우드니스 **-15 ~ -12 LUFS**, true peak **-2 dBFS 이하**
+- `silencedetect`: 블록 사이 쉼 2곳(+앞 0.55초·끝 0.90초)만 잡히고, **말소리 사이 바닥 소음이 -45dB 아래**(= 앰비언스 없음)
+- 드라이브 `copied` · `bytes` 일치
+
+## 7. 커밋
+
+```bat
+git add tools/broadcast_331_demo.py tests/test_broadcast_331.py docs/reports/331_broadcast_v4_audio_report.md
+git commit -m "feat(331): v4 음성 — 앰비언스 제거·3블록 seed 202 고정·mp3 전용 모드(#339)"
+git push origin main
+```
+- `rendered/`·`queue/`·`output/`·mp3·manifest 는 **`git add` 금지**(mp3 는 드라이브까지만).
+- push 거부 시 `git pull --rebase` 후 **1회만** 재시도.
+
+## 8. 마지막 보고 (이 8줄)
+
+1. HEAD SHA · push 결과
+2. pytest 요약 줄(기대 `31 passed`)
+3. mp3 길이·바이트·코덱·`ebur128` I / Peak 원문
+4. `seeds` · 블록별 `seed/attempts/dur/cer/numbers_missing` · `bgm`
+5. `silencedetect` 결과(잡힌 구간 수·최대 무음·말소리 구간 바닥 레벨)
+6. 합본 STT 전문(그대로)
+7. 드라이브 경로·바이트 · `dir` 원문
+8. 실패·미확인(없으면 "없음") + "영상 렌더는 하지 않았다" 한 줄
+
+금지 요약: **영상 렌더 없음 · `--all` 없음 · 시드 203/204 없음 · 앰비언스 없음 · 대본/팩트 수정 없음 · 설치 없음 · `queue/` add 없음 · 유튜브/네이버 업로드 없음.**
