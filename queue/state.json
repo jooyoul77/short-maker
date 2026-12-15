@@ -5026,22 +5026,27 @@
     "qk_2be56d6fa35d9ff2": {
       "name": "claude_task_341b_cosyvoice_finish_emphasis_monitor.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:7776:2026-12-15T07:35:06",
-        "pid": 7776,
-        "acquired_at": "2026-12-15 17:34:34",
-        "expires_at": "2026-12-15 17:46:19",
-        "renewed_at": "2026-12-15 17:36:19"
-      },
+      "lease": null,
       "created_at": "2026-12-15 17:34:31",
-      "updated_at": "2026-12-15 17:34:34",
+      "updated_at": "2026-12-15 17:43:32",
       "pending_since": "2026-12-15 17:34:31",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 535,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261215-173436_claude_task_341b_cosyvoice_finish_emphasis_monitor_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-15 17:43:32"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -5063,8 +5068,8 @@
     }
   },
   "counters": {
-    "consecutive_failures": 1,
-    "last_success_at": "2026-12-15 17:14:47"
+    "consecutive_failures": 0,
+    "last_success_at": "2026-12-15 17:43:32"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
