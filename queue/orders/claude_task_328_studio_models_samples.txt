@@ -1,0 +1,161 @@
+# 작업 #328 — 오픈소스 이미지 모델 2종 확인 + '경제 뉴스룸 스튜디오' 배경 시안 6장(모델별 3장)
+
+작성: 금떵이 2026-12-15 11:25 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 기준 커밋 `ccdcabc58eac3fda548e4843481f6498e9ae4cfa`
+성격: **새 파일 2개(생성기·테스트) + PNG 6장 생성 + 보고서 1건.** 기존 파이프라인 코드·모델 레지스트리·라우팅·큐·스케줄러를 바꾸지 않는다.
+주열님 요청(2026-12-15): "오픈소스 2종 세팅하고, 일본/글로벌 경제 방송국 스타일 가상 뉴스룸 스튜디오 배경을 모델별로 3장씩 뽑아 비교하자"
+
+| 고정 조건 | 값 |
+|---|---|
+| 기준 커밋 | `ccdcabc` (main) |
+| GPU | **필요** — ComfyUI `127.0.0.1:8188` (RTX 4070 12GB) |
+| 다운로드 | **0바이트** (아래 3종은 이미 설치됨) |
+| 롤백 | `git revert <이 작업의 코드 커밋>` — 생성 PNG와 드라이브 사본은 파이프라인 동작에 영향 없음 |
+| 불가침 | `queue/` · `.env`/`studio/.env` · `chrome_*_profile/` · `models_*` · `tts_venv/` · `schtasks` · 워커 재시작 |
+
+## 0. 이미 확인된 사실 — **다시 조사하지 않는다**
+
+2026-12-14 `#294` 실측(`docs/reports/294_comfy_models.md`)에서 확인된 값이다.
+
+| 항목 | 값 |
+|---|---|
+| ComfyUI | `http://127.0.0.1:8188`, 모델 폴더 `D:\ComfyUI\ComfyUI_windows_portable\ComfyUI\models`, 켜는 파일 `D:\shorts-maker\5_start_comfyui.bat` |
+| 설치됨 · Apache 2.0 · 상업 OK | `flux1_schnell`(fp8 checkpoints, 4스텝) · `z_image_turbo`(unet+`qwen_3_4b`+`ae`, 8스텝) · `flux2_klein_4b`(4스텝) |
+| 설치됨 · 비상업 | `anima` — **쓰지 않는다** |
+| 미설치 | `illustrious_xl`(SDXL 계열) — **이번에 받지 않는다** |
+| `#294` 생성 조건 | 1344×768 생성 → PIL LANCZOS로 1920×1080. z_image_turbo 12.2~15.3초/장, 피크 VRAM 11,295~11,398MB |
+| 기존 롱폼 배경 | `stats_longform/longform_render.py` `make_images()` = `flux2_klein_4b`·1344×768 → `cover_fit` 1920×1080 |
+
+**그래서 이번 "세팅"은 설치가 아니라 확인이다.** 세 모델이 모두 이미 깔려 있으므로 `#294`와 같은 조건으로 바로 생성한다. `scripts/download_models.*`를 실행하지 않는다.
+
+### 0-2. 이번 비교의 두 모델 (바꾸지 않는다)
+
+| 구분 | 모델 id | 계열 | 라이선스 | 스텝 | 고른 이유 |
+|---|---|---|---|---|---|
+| 모델 1 · 최고 퀄리티 | `flux1_schnell` | **FLUX 계열**(12B fp8) | Apache 2.0 | 4 (CFG 1) | 이 스튜디오의 기존 FLUX 기본값. 건축·조명 묘사가 안정적 |
+| 모델 2 · 초고속 | `z_image_turbo` | **Turbo 계열**(6B) | Apache 2.0 | 8 (CFG 1) | 이미 설치·`#294` 실사 1등. "Turbo" 계열 대표 |
+
+- `flux2_klein_4b`는 **이번에 쓰지 않는다**(이미 롱폼 배경에서 쓰는 모델이라 비교 축에서 뺀다). 보고서 '다음' 절에 후보로 한 줄만 남긴다.
+- `anima`(비상업)·`illustrious_xl`(미설치)·`SDXL-Turbo`(미설치) 금지. 새 다운로드 없음.
+
+### 0-1. 규칙 (어기면 이 작업은 실패다)
+
+1. **다운로드 금지** — `scripts/download_models.*` 실행 금지, HuggingFace 접속 금지.
+2. **모델 확정** — 위 두 모델만. `ai_gateway/**`(registry·router·routing_config·adapters) 수정 금지.
+3. **`queue/` 금지** — 읽지도 쓰지도 않는다(워커 몫). `queue/orders`·`queue/state.json`을 건드리면 큐가 깨진다.
+4. **워커·스케줄러 금지** — `24_restart_worker.bat`·`27_stop_worker.bat`·`schtasks /Run|/End|/Create|/Delete` 금지(지금 이 지시서를 돌리는 것이 그 워커다). ComfyUI 기동만 §3-2 예외.
+5. **비밀값 금지** — `.env`·키 값을 출력·로그·커밋에 남기지 않는다.
+6. **삭제·이름변경 금지**, `git add -A`·`git push --force`·`git reset --hard` 금지, `main` 유지, **만진 파일만 add**.
+7. **호출 예산** — 셸·읽기 합계 **20회** 이내. 기존 파일은 `tools/visual_sample_319.py`(144줄) **최대 1회**만 참고용으로 읽는다. `registry.py`·`router.py`·`comfyui_image.py`·`longform_render.py`·`generate_library_concepts.py`·`docs/CLAUDE_HISTORY.md`는 **읽지 않는다** — 아래 §2 API 표가 정본이다.
+8. **시간** — 총 40분. 넘으면 GPU 프로세스를 죽이지 말고 어디까지 됐는지 보고한다.
+9. **사람 0명·읽히는 글자 0자** — 이건 취향이 아니라 사용 조건이다(위에 L1/L5 카드·자막이 얹힌다). 조건을 못 지킨 장은 seed만 바꿔 1회 재생성 허용.
+
+## 1. 환경 확인 (읽기 전용 · GPU 0)
+
+```bat
+cd /d D:\shorts-maker
+git pull --ff-only || git pull --rebase
+git rev-parse HEAD
+studio\.venv\Scripts\python.exe -c "from ai_gateway import registry;ms={m['id']:m for m in registry.detect_installed()};print({k:(v.get('installed'),v.get('commercial_ok'),v.get('license'),v.get('default_steps')) for k,v in ms.items() if v.get('kind')=='image'})"
+```
+- 기대: `flux1_schnell (True, True, 'apache-2.0', 4)`, `z_image_turbo (True, True, 'apache-2.0', 8)`, `flux2_klein_4b (True, True, 'apache-2.0', 4)`, `anima (True, False, ...)`
+- **`flux1_schnell` 이 False** → 대체 규칙: 모델 1을 `flux2_klein_4b`로 바꿔 6장을 그대로 만들고, 보고서·보고 첫 줄에 "FLUX.1 schnell 미설치 → klein 4B 대체"를 명시한다. **다운로드 금지.**
+- **`z_image_turbo` 가 False** → 중단. `[ALERT:blocked] z_image_turbo 미설치 — Turbo 계열 비교 불가(다운로드 승인 필요)` 한 줄만 보고하고 끝낸다. 20GB 다운로드는 이 지시서 권한 밖이다.
+
+## 2. 생성기 작성 — `tools/studio_bg_328.py` (새 파일)
+
+CLI: `python tools/studio_bg_328.py --all` / `--model flux1_schnell|z_image_turbo` / `--concept a|b|c` / `--dry-run` / `--selftest`
+
+### 2-1. API 표 (읽지 말고 이대로 쓴다)
+
+| 무엇 | 호출 |
+|---|---|
+| 설치 모델 | `from ai_gateway import registry; models = registry.detect_installed()` → dict에 `id`·`kind`(`image`)·`installed`·`commercial_ok`·`license`·`default_steps` |
+| 이미지 1장 | `from ai_gateway.router import route_and_run`<br>`res = route_and_run("image_product", {"model": mid, "prompt": p, "negative": neg, "seed": seed, "width": 1344, "height": 768, "out_path": str(raw)}, models=models)`<br>성공: `res["ok"] is True`, `res["result"]` = `{Overall path, elapsed_sec, peak_vram_mb, license, commercial_ok, extra}`. 실패: `res["ok"] False`, `res["attempts"][-1]["error"]` |
+| ComfyUI 상태 | `from ai_gateway.adapters.comfyui_image import ComfyImageAdapter; ComfyImageAdapter(base_url="http://127.0.0.1:8188").is_up()` → bool |
+| VRAM 해제 | `POST http://127.0.0.1:8188/free` body `{"unload_models": true, "free_memory": true}` (urllib, 10초 타임아웃, 실패는 무시) |
+| 픽셀·OCR 측정 | `from studio.pipeline.image_gate import pixel_check, ocr_texts` → `pixel_check(p)` = `{mean, lap_var, std, ...}`, `ocr_texts(p)` = 읽힌 문자열 리스트(엔진 없으면 빈 리스트/예외) |
+
+`steps`는 넘기지 않는다(레지스트리 `default_steps` = schnell 4, z_image 8). `router.route_and_run`의 `image_product` 라우트에는 `prompt_suffix`/`negative_suffix`가 없으므로 프롬프트가 그대로 들어간다.
+
+### 2-2. 프롬프트 (이 문자열을 **그대로** 쓴다 · 임의 개작 금지)
+
+```python
+STYLE = ("photorealistic architectural interior photograph of an empty television news studio, 35mm lens, f/5.6, "
+         "deep navy and bronze-gold palette, soft cinematic lighting, gentle film grain, wide 16:9 composition, "
+         "the middle band of the frame stays calm and evenly toned so graphics can sit on top, "
+         "no people, no person, no hands, no faces, no text, no letters, no numbers, no logos, no watermark")
+NEG = ("people, person, man, woman, anchor, presenter, reporter, hands, fingers, faces, human silhouette, "
+       "text, letters, numbers, korean text, japanese text, chinese text, english text, signage, on-screen graphics, "
+       "watermark, logo, caption, subtitle, blurry, low quality, distorted, warped, cluttered, messy cables, "
+       "bright white wall, busy pattern, oversaturated, cartoon, illustration, 3d render")
+CONCEPTS = {
+ "a": "skyscraper window studio: a floor-to-ceiling glass wall across the left and back of the set shows a distant Asian "
+      "financial district skyline at night with warm scattered window lights, a sleek dark navy anchor desk with a thin "
+      "brushed-gold edge sits low in the frame, empty immaculately tidy desk, cool blue ambient light with soft gold "
+      "accents, polished dark floor with a faint reflection",
+ "b": "led wall briefing studio: a large gently curved LED video wall behind the desk glows with soft abstract financial "
+      "chart bands and thin rising lines that blur into smooth gradients, no readable characters on the wall, a slim dark "
+      "lectern at the right edge, matte charcoal floor with a faint reflection, even softbox lighting from above, "
+      "restrained trustworthy public-broadcaster mood, cool white and deep navy with a faint gold rim light",
+ "c": "economy studio interior: deep navy acoustic wall panels with vertical bronze slats, soft indirect cove lighting "
+      "along the ceiling, a low dark wood console along the bottom edge, an out-of-focus window with city lights at the "
+      "far right, warm bronze rim light, very low contrast and eye-friendly, most of the middle of the frame is a plain "
+      "dark gradient with nothing distracting",
+}
+SEEDS = {"a": 3281, "b": 3282, "c": 3283}   # 두 모델에 같은 seed = 동일 조건 비교
+```
+
+프롬프트 조립은 `f"{CONCEPTS[k]}, {STYLE}"` 한 줄. 해상도 `width=1344, height=768`(16:9·16배수).
+
+### 2-3. 동작
+
+1. `--dry-run`: 모델 감지 결과, 콘셉트별 최종 프롬프트, seed, 해상도, 예상 생성 횟수(6)만 출력하고 끝(생성 0회).
+2. 생성: `raw = rendered/studio_328/{concept}_{model}_{seed}_raw.png` → 성공하면 LANCZOS로 1920×1080 중앙 크롭 → `rendered/studio_328/studio328_{concept}_{model}_{seed}_1920x1080.png`.
+   - 로컬 함수로 구현한다(8줄): 비율 `max(1920/w, 1080/h)`로 확대 → 중앙 크롭 → `Image.LANCZOS` → RGB 저장. `longform_render`를 import하지 않는다(불필요한 의존 금지).
+   - 밝기·색 보정 금지. 크기 변환만 한다(모델 비교가 목적이므로 후처리로 차이를 만들지 않는다).
+3. 모델을 바꾸기 전에 `/free`를 1회 호출한다(12GB VRAM에서 안전).
+4. 이미 최종 PNG가 있으면 건너뛴다(재실행 시 GPU 낭비 방지). `--force`로만 덮어쓴다.
+5. 각 장마다 `elapsed_sec`·`peak_vram_mb`·바이트·`pixel_check`(mean·lap_var·std)·`ocr_texts` 결과·`seed`·`steps`를 모아 `rendered/studio_328/manifest.json`(`{"schema":"studio328_v1","created_at","comfy":{...},"models":{...},"items":[...]}`)에 남긴다.
+6. 마지막에 `G:\내 드라이브\shorts-queue\studio_328\`로 PNG 6장 + manifest.json 복사(폴더 없으면 만든다). `G:` 가 없거나 쓰기 실패면 `drive: "copied"|"skipped:<사유>"`를 manifest에 남기고 **실패로 처리하지 않는다**.
+7. 종료 코드: `0` 6장 확보 / `3` 일부만 / `4` 생성 실패·OOM / `2` 인자·모델 없음.
+
+### 2-4. 테스트 — `tests/test_studio_bg_328.py` (GPU·네트워크 0)
+
+5개 이상: ① 콘셉트 3종 프롬프트에 `no people`이 들어가고 `no text`가 들어간다 ② `SEEDS`가 a·b·c에 서로 다르고 두 모델에 같다 ③ 파일명 규칙(`studio328_b_flux1_schnell_3282_1920x1080.png`) ④ 1920×1080 중앙 크롭 함수가 정사각/초광각 입력에서도 1920×1080을 낸다(PIL만) ⑤ `--dry-run`이 생성 0회로 0을 반환하고 3콘셉트를 출력한다. `route_and_run`·`ComfyImageAdapter`는 monkeypatch로 대체.
+
+## 3. 실행 (총 6장)
+
+### 3-1. 순서
+```bat
+cd /d D:\shorts-maker
+studio\.venv\Scripts\python.exe tools\studio_bg_328.py --dry-run
+studio\.venv\Scripts\python.exe tools\studio_bg_328.py --model flux1_schnell --all
+studio\.venv\Scripts\python.exe tools\studio_bg_328.py --model z_image_turbo --all
+```
+(`--all` = 한 모델로 a·b·c 3장, `--all`만 주면 두 모델 6장. 위 두 줄이 그대로 동작하게 만든다.)
+- 예상 시간: 모델 로드 30~60초 + 15초×3 → 모델당 2~4분, 합계 **10분 안쪽**. 첫 장에서 2분 넘게 안 끝나면 ComfyUI 큐가 아니라 GPU 대기 상태를 의심하고 `status`만 확인한다.
+
+### 3-2. OOM·ComfyUI 꺼짐 대응 (이 순서만)
+1. `is_up()` False → `5_start_comfyui.bat`을 `subprocess.Popen(["cmd","/c","start","","/min", r"D:\shorts-maker\5_start_comfyui.bat"])`로 1회 띄우고 5초 간격으로 최대 120초 `is_up()` 대기. 안 뜨면 `[ALERT:blocked] ComfyUI 무응답`으로 중단.
+2. OOM(에러 문자열에 `out of memory`/`OOM`/`allocation`) → `/free` 호출 후 **1216×704**로 1회 재시도(그 장만). 그래도 OOM이면 그 장을 `failed`로 남기고 나머지를 계속한다.
+3. 위 2단계에서도 OOM이 2장 이상 반복될 때만 `--lowvram` 1회 재기동을 허용한다: ComfyUI 콘솔을 닫고 `D:\ComfyUI\ComfyUI_windows_portable\python_embeded\python.exe -s ComfyUI\main.py --windows-standalone-build --lowvram`으로 켠 뒤 재개하고, **끝나면 원래대로 `5_start_comfyui.bat`으로 되돌린다**(보고서에 적는다). `fp8` 가중치는 이미 fp8 체크포인트(`flux1-schnell-fp8`)·`z_image_turbo_bf16`이라 추가 양자화는 하지 않는다.
+
+## 4. 검수 (측정만, 재생성은 조건부)
+
+6장 모두 1920×1080·RGB인지 확인하고, `pixel_check`+`ocr_texts`를 돌려 **manifest에 수치로** 남긴다.
+- **재생성(seed 교체 1회)** 은 두 경우만: ① `ocr_texts`가 2자 이상 읽힘 ② `lap_var` < 10(심한 블럽/뭉개짐).
+- **재생성하지 않는다**: 평균 밝기가 낮음(`mean` < 35). 뉴스룸 배경은 원래 어둡게 나오는 것이 정상이고, 위에 카드·자막이 얹힌다. `mean`·`std`는 수치만 기록한다.
+- 사람이 보이면(손·얼굴·실루엣) — 이건 seed 교체 1회 사유에 해당한다고 본다. 판단이 애매하면 재생성하지 말고 보고서 '확인 필요'에 적는다(내가 눈으로 본다).
+- 중앙 밴드(y 200~900) 평균 밝기도 한 번 재서 manifest에 `center_mean`으로 남긴다(카드 가독성 판단용, 재생성 사유 아님).
+
+## 5. 산출물·보고
+
+1. `rendered/studio_328/`: PNG 6장(1920×1080) + `manifest.json` (→ `rendered/`는 gitignore 대상이므로 커밋하지 않는다)
+2. `G:\내 드라이브\shorts-queue\studio_328\`: PNG 6장 + `manifest.json`
+3. `docs/reports/328_studio_models_samples_report.md` — 아래 6필드로 짧게. 표 하나에 6장(콘셉트·모델·seed·스텝·초·피크VRAM·바이트·mean/center_mean·OCR 결과·파일명), 위에 모델 2종의 라이선스·설치 여부·`#294` 대비 차이, 아래에 "눈으로 본 소감" 3줄(구도·깨진 글자·카드 얹힐 자리).
+4. 커밋: `tools/studio_bg_328.py`·`tests/test_studio_bg_328.py`·`docs/reports/328_studio_models_samples_report.md` **3개만** add. 커밋 메시지 `Phase 328: 뉴스룸 스튜디오 배경 6장(FLUX schnell vs Z-Image Turbo)`. push는 `12_push_code.bat` 또는 `git push origin main`.
+5. 최종 보고는 **3줄 이내 쉬운 한국어** + 6필드:
+   - 무엇을 / 왜 / 결과(6장 확보 여부·모델별 평균 초·피크VRAM) / 증거(파일명·드라이브 경로·manifest) / 하지 않은 것(다운로드·파이프라인 수정·렌더·업로드) / 다음(내가 눈으로 보고 고를 것)
+
+## 6. 하지 않는 것
+롱폼·쇼츠 렌더, TTS, L1/L5 카드 합성, 업로드, `BRAND_DESIGN_SYSTEM.md`·`STANDARDS.md` 개정, 새 모델 다운로드, `queue/` 조작, 스케줄러·워커 조작. 모델 비교 결과로 기본 모델을 바꾸는 결정은 주열님이 고른 뒤에 한다.
