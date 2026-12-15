@@ -5053,22 +5053,26 @@
     "qk_18213a48688483a8": {
       "name": "claude_task_341c_gemini_tail_click_fix.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:7776:2026-12-15T07:35:06",
-        "pid": 7776,
-        "acquired_at": "2026-12-15 17:44:33",
-        "expires_at": "2026-12-15 17:54:33",
-        "renewed_at": "2026-12-15 17:44:33"
-      },
+      "lease": null,
       "created_at": "2026-12-15 17:36:47",
-      "updated_at": "2026-12-15 17:44:33",
+      "updated_at": "2026-12-15 17:48:09",
       "pending_since": "2026-12-15 17:36:47",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 212,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261215-174436_claude_task_341c_gemini_tail_click_fix_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-15 17:48:09"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -5091,7 +5095,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-15 17:43:32"
+    "last_success_at": "2026-12-15 17:48:09"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
