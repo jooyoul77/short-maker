@@ -36,7 +36,7 @@
 3. **네이티브 API 참조 = `ai_gateway/adapters/ollama_text.py`(그대로 따라라)** — `POST {base}/api/chat` body `{"model","messages","stream":False,"think":False,"options":{"temperature","num_ctx":8192,"num_predict"}}`, `unload()`=`POST /api/generate {"model","keep_alive":0}`, `is_up()`=`GET /api/tags`, 응답 `j["message"]["content"]`. **`think`·`options`·`keep_alive` 를 실제 전달하는 곳은 네이티브뿐**(`/v1/…` 아님).
 4. **`studio/fusion/render.py`(3,138B)** — 인자 `--sb --props --audio --ack --out --bitrate(2.2M) --concurrency(4)`, `gate(sb,ack)` H1 실패 exit 3. remotion·ffmpeg 호출 블록은 **턴 4에 이 파일 1회 읽어 `old` 로 그대로 복사**(현재 `--gl` 없음·`-c:v libx264 -preset slow`(CPU)·`apad=whole_dur=18.9667`). `remotion.config.ts` 수정 금지.
 5. **Gemini TTS(모델당 하루 10회)** — `studio/pipeline/gemini_tts.py`: `synth(...)`=1텍스트 1요청, `quota_mark/load`, `GeminiQuotaError(per_day,retry)`, 앵커 `SAMPLE_RATE = 24000`. `studio/pipeline/tts.py` 는 1편 **1요청** 후 split→**병렬화 금지**. 문단 루프는 **`tools/ab_tts.py:62`** 하나.
-6. **미니비서(#335)** — `studio/mini_assistant.py`: `ENGINE_AUTO, ENGINE_LOCAL = "auto","local"`·`ENGINE_LABELS`(라벨 2개)·`local_generate()` 가 `g.OLLAMA_MODELS` 를 순회·`get_generate`·`coder_generate`. `studio/mini_assistant_app.py`(tkinter): `self.engine = tk.StringVar(value=ma.ENGINE_LABELS[ma.ENGINE_AUTO])`, `cb = ttk.Combobox(..., values=list(ma.ENGINE_LABELS.values()))`. 진입 `82_mini_assistant.bat` **수정 금지**. 회귀 `tests/test_mini_assistant_mvp_335.py`.
+6. **미니비서(#335)** — `studio/mini_assistant.py`: `ENGINE_AUTO, ENGINE_LOCAL = "auto","local"`·`ENGINE_LABELS`(라벨 2개)·`local_generate()` 가 `g.OLLAMA_MODELS` 순회·`get_generate`. `studio/mini_assistant_app.py`(tkinter): `self.engine = tk.StringVar(value=ma.ENGINE_LABELS[ma.ENGINE_AUTO])`, `cb = ttk.Combobox(..., values=list(ma.ENGINE_LABELS.values()))`. 진입 `82_mini_assistant.bat` **수정 금지**.
 7. **`tests/conftest.py` 가 `SHORTS_NO_LLM_FALLBACK=1` 자동 설정** → 테스트는 실체인을 안 탄다. HTTP·LLM 은 반드시 주입(`transport`·`generate`·`synth_fn`·`runner`).
 8. **워커·규칙**: `CLAUDE_MAX_TURNS=50`·push=`tools/git_push_locked.py`·`queue/` 불가침·지시서 **25,000자 한도**. `#360` 이 `queue/processing/` 에서 실행 중이라 이 파일은 `queue/orders/` 에서 순차 대기.
 9. **집 PC**: RTX 4070 12GB·Windows·Ollama 기동(`qwen3:14b`·`gemma4:12b`). **`qwen2.5-coder:14b`·`my-coder` 유무는 턴 1 `ollama list`** 로 확인 — 없어도 실패 아님(폴백 있음).
@@ -152,7 +152,7 @@ def local_generate(prompt, config=None, transport=None)         # 기존 함수 
 
 ## 3. 로컬 Ollama 우선 라우팅(T1~T3)
 
-1. **언제** — `task_type ∈ {"code","json"}` 또는 `prefer_local=True` 일 때만. `task_type=None` 은 **오늘과 완전히 동일한 순서**(글쓰기 품질 보호). `SHORTS_LOCAL_FIRST=0` 이면 강제 기존 경로.
+1. **언제** — `task_type ∈ {"code","json"}` 또는 `prefer_local=True` 일 때만. `task_type=None` 은 **오늘과 완전히 동일한 순서**(글쓰기 품질 보호). `SHORTS_LOCAL_FIRST=0` 이면 강제 기존 경로. `SHORTS_NO_LLM_FALLBACK=1` 은 기존 체인만 끄고 로컬 우선은 유지(테스트 ④).
 2. **모델 선택(하드코딩 금지)** — `ollama_models()` 로 `/api/tags` 1회: `OLLAMA_CODER_MODELS`(`my-coder`→`qwen2.5-coder:14b`) 중 **설치된 첫 것**→`OLLAMA_TEXT_MODELS`→`OLLAMA_MODELS`(`qwen3:14b`→`gemma4:12b`)→이름에 `coder` 포함→아무 모델. 태그 못 읽으면 `None`→로컬 건너뛰고 기존 체인(크래시 금지).
 3. **호출 형태** — 네이티브 `POST /api/chat`, `stream:false`, `options:{"temperature":0.1,"num_ctx":8192}`, `think` 는 §4-2, `format:"json"` 은 `json_mode` 일 때만. **1회 시도(재시도·대기 없음)** — 429 대기 제거가 핵심.
 4. **실패 시** — 어떤 예외든 `{"text":None,"error":…}` 로 흡수하고 **기존 체인을 이어서** 돈다. `local_first_attempted`·`fallbacks` 에 로컬 실패 1건. 회귀 2파일이 깨지면 실패.
