@@ -5409,12 +5409,18 @@
     "qk_c7a281d160cc010a": {
       "name": "claude_task_355_contrast_visual_spec.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:7776:2026-12-15T07:35:06",
+        "pid": 7776,
+        "acquired_at": "2026-12-16 00:23:08",
+        "expires_at": "2026-12-16 00:33:08",
+        "renewed_at": "2026-12-16 00:23:08"
+      },
       "created_at": "2026-12-16 00:14:13",
-      "updated_at": "2026-12-16 00:14:13",
+      "updated_at": "2026-12-16 00:23:08",
       "pending_since": "2026-12-16 00:14:13",
       "next_retry_at": null,
       "last_error": null,
