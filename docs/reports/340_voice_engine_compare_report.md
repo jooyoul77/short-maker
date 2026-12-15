@@ -105,3 +105,21 @@ RESULT {"gemini": "ok gemini-3.8-flash-tts", "cosyvoice2": "failed: missing modu
 - 결과: zero-shot b1 6.24초 · b2 10.44초(rtf≈0.65), CER 0.0054, 숫자 누락 0.
 
 RESULT {"gemini_oneshot": true, "dF0_2calls": 13.0, "dF0_oneshot": 5.4, "artifact_events_2calls": 2, "artifact_events_oneshot": 6, "cosy": "ok", "cosy_instruct": "fail(지시문 낭독)", "emphasis_dsp": "4/4 ok", "selftest": "ok"}
+
+## #341c 절단 클릭 전/후 (재합성 0회, ffmpeg·numpy 후처리)
+
+원인 정정: 블록 끝은 "파형 중간 절단"이 아니라, **Gemini 출력 끝 약 0.16초에 붙은 합성 버스트**(rms 0.44~0.65, 사이사이 완전 무음, 블록마다 같은 모양; 340 b1·b2, 341 oneshot_b2에서 확인, oneshot_b1은 없음)였다. 음성은 그 앞에서 이미 끝나 있다. 그래서 15ms 페이드만으로는 끝 100ms max|Δ| 가 1.16~1.2에서 안 내려가, 버스트 꼬리를 먼저 잘라내고(`trim_tail_burst`) 그 뒤에 15ms 페이드아웃 + 머리 5ms 페이드인 + 40ms 무음을 적용했다.
+
+| 파일 | 끝·머리 100ms max\|Δ\| | 마지막 샘플 | 이음매 max\|Δ\| | CER(합본 STT) | LUFS | 길이 변화(s) |
+|---|---|---|---|---|---|---|
+| sample_340_gemini_tts (전) | 1.31 | 0.511 | 0.0206 | 0.0 (블록 0.0) | -16.19 | - |
+| sample_340_gemini_tts_fixed (후) | 0.1567 | 0.0 | 0.1448 | 0.0324 (블록 0.0) | -16.27 | -0.24 |
+| sample_341_gemini_oneshot (전) | 1.2108 | 0.5282 | 0.026 | 0.0 (블록 0.0) | -16.22 | - |
+| sample_341_gemini_oneshot_fixed (후) | 0.2637 | 0.0 | 0.0248 | 0.0 (블록 0.0) | -16.27 | -0.08 |
+
+- 모니터 판정(`edge_max_step`): 340 fixed ok(0.157), 341 oneshot fixed warn(0.264). 후자의 0.264 는 꼬리가 아니라 **머리 100ms 안의 첫 음절 어택**(t=0.092s)이고 꼬리 최대는 0.047이다. 원본 머리 t=0 의 0.73 도약(머리 클릭)은 5ms 페이드인으로 사라졌다.
+- 길이 변화 목표 ≤0.1초는 **340 판 −0.24초**(잘라낸 버스트 0.16×2 − 무음 0.08), 341 판 −0.08초. 340 판이 넘는 건 버스트가 두 블록 모두에 있었기 때문이다.
+- 합본 mp3 STT CER 340 fixed 0.0324 는 whisper 가 "원"을 "건"으로 잘못 들은 것(블록 wav 로 다시 전사하면 raw·fixed 모두 CER 0.0, 숫자 누락 0). 가운데 샘플은 그대로다.
+- F0: b1 중앙 340 197.5→195.1(−2.4), 341 192.3→190.5(−1.8), b2는 0.0. 340 b1 은 꼬리 버스트 제거만으로 같은 값이 나와, 이전 중앙값에 버스트 프레임이 섞여 있었다는 뜻이다. 341 b1 은 버스트가 없고 머리 페이드만 바뀌었는데도 −1.8 이라 ±1Hz 기준은 **미충족**(원인 미규명).
+- 한 요청판 vs 블록별 2회판 ΔF0 — gemini_341_oneshot: ΔF0(b2−b1) 전 -6.3 → 후 -4.5Hz / gemini_340: ΔF0(b2−b1) 전 13.0 → 후 15.4Hz
+- 모니터 ⑤ 교정: `edge_max_step`(ok≤0.2·warn≤0.4·fail), `seam_max_step`, `hf_spike_count`(참고값, 판정 제외). `python -m studio.tools.voice_monitor --selftest` OK.

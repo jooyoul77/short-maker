@@ -23,6 +23,9 @@ CLICK_MAX = 3
 ART_MED = 20          # 지역 중앙값 ±프레임
 TAIL_SEC = 0.400
 SEAM_WIN = 0.020
+EDGE_SEC = 0.100
+EDGE_OK = 0.2
+EDGE_WARN = 0.4
 RANK = {"ok": 0, "warn": 1, "fail": 2}
 
 
@@ -83,24 +86,35 @@ def artifacts(wav, seam: tuple[float, float] | None = None, x: np.ndarray | None
     # 꼬리 지지직: 마지막 400ms 에서 5~8kHz 비율이 높은 채 소리가 이어지는 프레임(길이 무관)
     tf = [round(k * ART_FRAME, 2) for k in range(nf)
           if k * ART_FRAME >= tail_from and share[k] >= 0.5 and tot[k] > -50]
-    cnt = len(clicks) + (1 if tf else 0)
-    level = "ok" if cnt == 0 else "warn" if cnt <= 2 else "fail"
-    res = {"frames": times, "count": cnt, "clicks": len(clicks), "over_frames": int(over.sum()),
-           "tail_exceed": bool(tf), "tail_frames": tf}
+    hf_count = len(clicks) + (1 if tf else 0)      # 참고값(마찰음 과검출) — 판정에 쓰지 않는다
+    edge = edge_max_step(x)
+    level = "ok" if edge <= EDGE_OK else "warn" if edge <= EDGE_WARN else "fail"
+    res = {"frames": times, "count": hf_count, "clicks": len(clicks), "over_frames": int(over.sum()),
+           "tail_exceed": bool(tf), "tail_frames": tf,
+           "edge_max_step": edge, "hf_spike_count": hf_count, "seam_max_step": None}
     if seam:
         a, b = seam
         w = int(SEAM_WIN * SR)
         ia, ib = int(a * SR), int(b * SR)
         pre, post = x[max(0, ia - w):ia], x[ib:ib + w]
-        seg = np.concatenate([pre, post]) if pre.size and post.size else x[:0]
-        res["seam"] = {"at": [round(a, 2), round(b, 2)],
-                       "max_jump": round(float(np.max(np.abs(np.diff(seg)))), 4) if seg.size > 1 else None,
+        steps = [float(np.max(np.abs(np.diff(v)))) for v in (pre, post) if v.size > 1]
+        res["seam_max_step"] = round(max(steps), 4) if steps else None
+        res["seam"] = {"at": [round(a, 2), round(b, 2)], "max_jump": res["seam_max_step"],
                        "rms_pre": round(float(np.sqrt(np.mean(pre ** 2))), 5) if pre.size else None,
                        "rms_post": round(float(np.sqrt(np.mean(post ** 2))), 5) if post.size else None}
     else:
         res["seam"] = None
-    res.update(_m(cnt, "frames", level, f"클릭 {len(clicks)}건" + (f" + 꼬리 지지직 {len(tf)}프레임" if tf else "") + f" (초과 프레임 {int(over.sum())})"))
+    res.update(_m(edge, "max|Δ|", level,
+                  f"끝점 도약 {edge} (참고: 5~8kHz 스파이크 {hf_count}건, 마찰음 포함)"))
     return res
+
+
+def edge_max_step(x: np.ndarray) -> float:
+    """처음·마지막 100ms 에서 인접 샘플 차이 최대값(절단 클릭 판정의 주 지표)."""
+    w = int(EDGE_SEC * SR)
+    if len(x) < 4:
+        return 0.0
+    return round(float(max(np.max(np.abs(np.diff(x[:w]))), np.max(np.abs(np.diff(x[-w:]))))), 4)
 
 
 def find_seam(x: np.ndarray, min_gap: float = 0.4) -> tuple[float, float] | None:
@@ -248,10 +262,16 @@ def selftest() -> bool:
         t = np.arange(160) / SR
         dirty[i:i + 160] += (0.4 * np.sin(2 * np.pi * 6500 * t)).astype(np.float32)
     a0, a1 = artifacts(None, x=clean), artifacts(None, x=dirty)
-    if a0["count"] != 0:
-        bad.append(f"clean count {a0['count']}")
-    if a1["count"] < 3 or a1["level"] != "fail":
-        bad.append(f"dirty count {a1['count']}")
+    if a0["hf_spike_count"] != 0:
+        bad.append(f"clean count {a0['hf_spike_count']}")
+    if a1["hf_spike_count"] < 3:
+        bad.append(f"dirty hf {a1['hf_spike_count']}")
+    if a0["level"] != "ok" or a0["edge_max_step"] > 0.2:
+        bad.append(f"clean edge {a0['edge_max_step']}")
+    cut = clean.copy()
+    cut[-1600:] = cut[-1600:] * 0 + 0.55 * np.sign(np.sin(np.arange(1600) * 0.5)).astype(np.float32)
+    if artifacts(None, x=cut)["level"] != "fail":
+        bad.append("cut tail not fail")
     tail = clean.copy()
     tail[-1200:-1040] += (0.4 * np.sin(2 * np.pi * 6500 * np.arange(160) / SR)).astype(np.float32)
     if not artifacts(None, x=tail)["tail_exceed"]:
