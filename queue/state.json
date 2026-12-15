@@ -4301,31 +4301,40 @@
       "archived_at": null
     },
     "qk_77575f4260b1029f": {
-      "name": "short_17_order.json",
+      "name": "short_17_order__77575f42.json",
       "kind": "order",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:7776:2026-12-15T07:35:06",
-        "pid": 7776,
-        "acquired_at": "2026-12-15 09:34:48",
-        "expires_at": "2026-12-15 09:44:48",
-        "renewed_at": "2026-12-15 09:34:48"
-      },
+      "lease": null,
       "created_at": "2026-12-15 09:34:42",
-      "updated_at": "2026-12-15 09:34:48",
+      "updated_at": "2026-12-15 09:37:38",
       "pending_since": "2026-12-15 09:34:42",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 167,
+        "log": "D:\\shorts-maker\\output\\worker\\worker.log",
+        "outputs": [
+          "antibac_cutting_board_v1_cover.png",
+          "antibac_cutting_board_v1_final.mp4",
+          "antibac_cutting_board_v1_meta.txt",
+          "antibac_cutting_board_v1_order.json",
+          "antibac_cutting_board_v1_report.json",
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-15 09:37:38"
+      },
       "source": "drive-import",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-15 09:21:19"
+    "last_success_at": "2026-12-15 09:37:38"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
