@@ -144,11 +144,11 @@ studio\.venv\Scripts\python.exe check\smoke_330_fallback.py
 
 ## 7. 커밋 · 푸시
 ```bat
-git add studio/gemini_text.py blog_auto/draft.py blog_auto/run.py tests/conftest.py tests/test_gemini_fallback_330.py docs/blog-auto.md docs/reports/330_gemini_groq_openrouter_fallback_report.md queue/orders/claude_task_330_gemini_groq_openrouter_fallback.txt
+git add studio/gemini_text.py blog_auto/draft.py blog_auto/run.py tests/conftest.py tests/test_gemini_fallback_330.py docs/blog-auto.md docs/reports/330_gemini_groq_openrouter_fallback_report.md
 git commit -m "feat(llm): #330 Gemini 타임아웃·429 대비 Groq·OpenRouter 자동 폴백 + 테스트"
 git push origin main
 ```
-- 지시서 파일은 이미 `queue/orders/` 에 있으니 add 목록에 없어도 된다(워커가 옮기기 전에 `git status` 로 확인).
+- **`queue/` 경로는 add 목록에 넣지 않는다.** 이 지시서 파일은 워커가 `queue/orders/` → `queue/processing/` 으로 이미 옮겨 놓았으므로 `git add queue/...` 는 `pathspec did not match` 로 실패하고 **커밋 전체를 막는다**. `git status --short` 로 확인만 하고 넘어간다.
 - push 실패해도 커밋은 남기고 원인 1줄을 보고서 ⑥에 적는다.
 
 ## 8. 이번에 하지 않는 것
