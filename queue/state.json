@@ -5477,21 +5477,15 @@
     "qk_9dd450cd69209a26": {
       "name": "claude_task_358_remotion_fix_and_render.txt",
       "kind": "task",
-      "state": "processing",
-      "attempts": 0,
+      "state": "failed",
+      "attempts": 1,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:7776:2026-12-15T07:35:06",
-        "pid": 7776,
-        "acquired_at": "2026-12-16 00:33:22",
-        "expires_at": "2026-12-16 00:43:22",
-        "renewed_at": "2026-12-16 00:33:22"
-      },
+      "lease": null,
       "created_at": "2026-12-16 00:32:08",
-      "updated_at": "2026-12-16 00:33:22",
-      "pending_since": "2026-12-16 00:32:08",
-      "next_retry_at": null,
-      "last_error": null,
+      "updated_at": "2026-12-16 00:33:27",
+      "pending_since": "2026-12-16 00:33:27",
+      "next_retry_at": "2026-12-16 00:34:27",
+      "last_error": "claude 종료 코드 1",
       "result": null,
       "source": "github",
       "archived_at": null
