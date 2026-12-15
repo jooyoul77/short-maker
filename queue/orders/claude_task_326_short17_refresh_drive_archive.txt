@@ -1,0 +1,42 @@
+# 작업 #326 — 리빙픽 short_17 최종본을 드라이브 아카이브에 갱신 (복사만, 렌더·업로드 금지)
+
+작성: 금떵이 2026-12-15 · 리포 `jooyoul77/short-maker`
+배경: `#325` 가 컷3·컷9 음성을 다시 뽑아 재합성하고 **유튜브 공개 업로드까지 완료**했다(`https://youtube.com/shorts/bx6uPKU7V5s`, 44.0초).
+그런데 드라이브 아카이브 `G:\내 드라이브\shorts-queue\rendered\` 의 `antibac_cutting_board_v1_final.mp4` 는 **아직 예전 43.13초 파일**이다(그 파일의 컷3 음성이 대본과 달랐던 문제본). 아카이브가 공개본과 어긋나 있으면 나중에 헷갈리므로 **최신 산출물로 덮어쓴다.**
+
+## 규칙
+- **복사만 한다.** 렌더·TTS·재합성·업로드·삭제 금지. 게이트 실행 금지.
+- `output\focus_short\antibac_cutting_board_v1\out\` 안의 파일은 **읽기만** 한다(수정·이름변경 금지).
+- `git add -A` 금지, `main` 유지. 이번 작업은 **커밋할 파일이 없다**(드라이브 복사만).
+
+## 1. 최신 산출물 확인 (읽기만)
+```bat
+cd /d D:\shorts-maker
+set W=output\focus_short\antibac_cutting_board_v1\out
+ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 %W%\antibac_cutting_board_v1_final.mp4
+dir /b %W%
+```
+- 길이가 **44.0**(43.9~44.2) 이어야 한다. 43.1 이면 **멈추고** 그대로 보고(복사 금지 — 엉뚱한 파일을 아카이브에 올리면 안 된다).
+
+## 2. 드라이브 아카이브로 복사
+```bat
+copy /Y %W%\antibac_cutting_board_v1_final.mp4 "G:\내 드라이브\shorts-queue\rendered\antibac_cutting_board_v1_final.mp4"
+copy /Y %W%\antibac_cutting_board_v1_cover.png "G:\내 드라이브\shorts-queue\rendered\antibac_cutting_board_v1_cover.png"
+copy /Y %W%\antibac_cutting_board_v1_report.json "G:\내 드라이브\shorts-queue\rendered\antibac_cutting_board_v1_report.json"
+copy /Y %W%\antibac_cutting_board_v1_meta.txt "G:\내 드라이브\shorts-queue\rendered\antibac_cutting_board_v1_meta.txt"
+```
+- `antibac_cutting_board_v1_order.json` 이 있으면 그것도 같이 복사한다.
+- `antibac_cutting_board_v1_upload_report.json` 은 **메인이 최신본을 확인해 두었으니 손대지 않는다**(있으면 그대로 둔다).
+
+## 3. 확인 (읽기만)
+```bat
+ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "G:\내 드라이브\shorts-queue\rendered\antibac_cutting_board_v1_final.mp4"
+dir "G:\내 드라이브\shorts-queue\rendered\antibac_cutting_board_v1*"
+```
+- 드라이브 쪽 길이도 **44.0** 이어야 한다.
+
+## 4. 보고 (커밋 없음)
+- ① 결과: 복사한 파일 4~5개와 각 크기·길이(전 43.13 → 후 44.0)
+- ② 확인 경로: `G:\내 드라이브\shorts-queue\rendered\`
+- ③ 실패 시: 원인 1줄(잠금·권한·용량) + 다음에 필요한 것 1줄
+- 커밋할 변경이 없으면 커밋하지 않고, `git status --short` 만 붙인다.
