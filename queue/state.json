@@ -5702,6 +5702,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_efd7dfe5de0556dc": {
+      "name": "claude_task_362c_unified_publish_fix.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-16 08:27:35",
+      "updated_at": "2026-12-16 08:27:35",
+      "pending_since": "2026-12-16 08:27:35",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
