@@ -1,0 +1,58 @@
+{
+  "schema": "anchor_character_v1",
+  "version": "anchor_cartoon_v1",
+  "channel": "숫자로 읽는 세상",
+  "approved": "2026-12-15",
+  "approved_by": "주열",
+  "approval_note": "#350 캐릭터 시트 3안(KBS 웹툰풍) 중 3안 확정 → 4포즈 투명 PNG로 잘라냄",
+  "source": "char_draft_3_kbs_webtoon.png (#350 시트 3안, 4분할)",
+  "generator": "manual cutout from #350 sheet (Z-Image-Turbo 계열 생성 시트) — 재생성 금지, 해시 사용",
+  "poses": {
+    "explain": {
+      "file": "assets/anchor_cartoon_v1/explain.png",
+      "sha256": "bfbba95c6173f9ccc77e5fde51d10e014d77ff3ca96e135c5cd59b61adbc50ed",
+      "bytes": 215510,
+      "px": [
+        387,
+        528
+      ],
+      "mode": "RGBA"
+    },
+    "warn": {
+      "file": "assets/anchor_cartoon_v1/warn.png",
+      "sha256": "5dd0f9852c8c1dd73d3b6bb7c8e35b55a59fb320a2544f995effac46ef8bb268",
+      "bytes": 214016,
+      "px": [
+        346,
+        527
+      ],
+      "mode": "RGBA"
+    },
+    "question": {
+      "file": "assets/anchor_cartoon_v1/question.png",
+      "sha256": "b9e542668a054cdfa0eec1b84aa5c68489d3e30a832a922f7251127133996d27",
+      "bytes": 196295,
+      "px": [
+        297,
+        576
+      ],
+      "mode": "RGBA"
+    },
+    "relief": {
+      "file": "assets/anchor_cartoon_v1/relief.png",
+      "sha256": "6b4c16a5df54e33d779f7c37a527f23fb1f86c60b302cd6ce04466b766aae87d",
+      "bytes": 202352,
+      "px": [
+        316,
+        576
+      ],
+      "mode": "RGBA"
+    }
+  },
+  "missing_poses": {
+    "emphasis": "v1.1 예정 · 이번 편은 explain 포즈로 대체(렌더 전 대체 사실을 manifest에 기록)",
+    "idle_blink": "v1.1 예정 · 이번 편은 2프레임 세로 squish(0.98)로 대체"
+  },
+  "rule": "해시가 다르면 렌더 중단(G11). 편마다 재생성 금지.",
+  "style_note": "평면 웹툰 톤 + 굵은 잉크 외곽선, 네이비 정장·아이보리 셔츠·둥근 사각 안경. 투명 PNG."
+}
