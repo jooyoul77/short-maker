@@ -1,0 +1,214 @@
+# 작업 #361 — 속도 최적화(로컬 Ollama 우선 · 지능 보강 3종 · my-coder · Remotion/NVENC · TTS 병렬) — **클로드=설계·테스트 계약만 / 구현=무료 5단 체인**
+
+작성: 금떵이 2026-12-16 01:50 KST·리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main)·집 PC(Windows)·Git Bash
+성격: **클로드 구현 코드 0줄.** 클로드=설계서1+테스트계약1+코더지시서12+`Modelfile`1+`.bat`+보고서, 구현=`python -m studio.fallback_coder`(무료 5단 체인)가 8파일 생성·수정. 유료 0원·새 키 0·발행·업로드 0회·영상 렌더 0회(3초 시험 2회만).
+한 줄: 코딩·JSON 호출은 429 대기를 건너뛰고 **로컬 Ollama(`my-coder`→`qwen2.5-coder:14b`→`qwen3:14b`)** 로 먼저 가고(글쓰기 순서 불변), **2패스 자기검토·`think` 스위치·few-shot+pytest 재투입**으로 품질을 올리며 **`my-coder`** 를 만들어 미니비서 기본 엔진으로 올린다. 렌더는 **Remotion `--gl=angle`+동시성 자동+`h264_nvenc`**, 음성은 **TTS 동시성 3**. 모든 가속에 **기존 경로 자동 폴백**.
+
+> **주열님 확정(절대 원칙)**: *"무조건 클로드는 설계(스펙/테스트 계약)만 최소 턴(최대 8턴)으로 하고, 실제 코드 작성은 반드시 `studio/fallback_coder.py`(무료 5단 LLM 체인)에게 시켜서 생성한다."* → `STANDARDS.md` §0·`CLAUDE.md` 첫 문단. **클로드가 구현 파일을 직접 타이핑하면 실패다.** 예외는 §2-C-4 최소 패치(**≤15줄**) 하나, 줄 번호·이유를 보고서에.
+> **추가 지시**: ①초안→**자기 검토 2패스** ②추론 `think:true`/코딩·JSON `think:false` **스위치** ③**few-shot 1개+pytest 트레이스백 재투입 루프**(§4) ④**`my-coder` 전용 코딩 비서**(§6).
+> **"3배"는 주장이 아니라 측정 대상**이다. 못 나오면 실측값 그대로(G4·G10·G11). 숫자를 지어내면 실패.
+
+## 0. 목적·상한·금지·롤백·보고
+
+1. **5단 산출** — (a) 설계서 `docs/specs/361_speed_and_ollama_opt.md` (b) `tests/test_361_speed_opt.py`(**29개**, 네트워크·GPU·키 0) (c) 코더 지시서 12장 `docs/specs/361_coder_tasks/T1_..`~`T12_..` (d) 구현 8파일=**무료 5단 체인** (e) G0~G13+`docs/reports/361_speed_opt_report.md`. **a·b·c=클로드, d=코더, e=클로드가 실행만.**
+2. **고칠 파일 — 목록 밖 수정 금지**
+   - 신규(클로드): 위 a·b·c·e + `docs/specs/Modelfile.my-coder` + `run_speed361_probe.bat`
+   - 신규(코더): `studio/fusion/gpu.py` · `scripts/setup_ollama_rtx4070.ps1`
+   - 수정(코더): `studio/gemini_text.py` · `studio/fallback_coder.py` · `studio/fusion/render.py` · `studio/pipeline/gemini_tts.py` · `tools/ab_tts.py` · `studio/mini_assistant.py` · `studio/mini_assistant_app.py`
+   - 읽기만: `ai_gateway/adapters/ollama_text.py`(네이티브 참조)·`tests/conftest.py`·회귀 6파일(§2-B-29)·`CLAUDE.md`·`STANDARDS.md` §0·`82_mini_assistant.bat`(수정 없음)·`studio/fusion/remotion/remotion.config.ts`(**수정 금지**)
+   - 생성물(커밋 금지): `work/361_*`·`data/361_*`·`output/361_*`·`output/_ab/*`·`%TEMP%\Modelfile.my-coder`
+3. **호출 상한**: 클로드 **8턴 목표·하드 10턴**(§0-B)·셸 85회·150분·무료 코더 호출 ≤150회(12청크×≤10턴)·Gemini 텍스트 ≤6회·**Gemini TTS 실호출 ≤6회**(모델당 하루 10회 쿼터).
+4. **금지** — 클로드가 구현 파일 직접 쓰기(§2-C-4 예외만)·테스트 통과용 구현 대필(고칠 것은 코더 지시서)·`generate()` **기본 순서 변경**·`remotion.config.ts`/`studio/pipeline/tts.py`/`82_mini_assistant.bat` 수정·유료 API·새 키·`.env` 열람·출력·커밋·`data/`·`work/`·`output/` 커밋·`pip/npm install`·**`ollama pull`**·`ollama create my-coder` 실제 실행(`-DryRun` 만)·`git push --force`·`queue/` 스테이징·워커 재시작·`schtasks`·스케줄 등록·3초 초과 렌더·발행·콘솔 화살표·이모지(cp949).
+5. **롤백**: `git revert <sha>`→`rm -f studio/fusion/gpu.py scripts/setup_ollama_rtx4070.ps1 tests/test_361_speed_opt.py run_speed361_probe.bat docs/specs/Modelfile.my-coder`→`rm -rf docs/specs/361_coder_tasks`. 나머지 7파일은 추가·부분수정이라 revert 로 안전. my-coder 를 만들었다면 `ollama rm my-coder`.
+6. **보고 6+3필드**: ①시작·끝 HEAD ②파일 표(1줄, **누가 썼는지=클로드/코더**) ③G0~G13 ④**속도 실측표**(로컬 vs 기존·렌더 3초·TTS) ⑤LLM 제공자·호출·실패 ⑥`RESULT {…}` +⑦턴 표 +⑧코더 표 +⑨**think 표**.
+
+- 시작: `cd /d/shorts-maker && git pull --ff-only && git log --oneline -1`→**시작 HEAD**(기준 `507cd61` 이상). **`PY=/d/shorts-maker/studio/.venv/Scripts/python.exe`**=`$PY`.
+- **`# lane: code` 헤더 쓰지 않는다**(Ollama·ffmpeg·npm·`studio/.env` 를 main 워크트리에서 쓴다). push 는 **`python tools/git_push_locked.py -m "메시지"`**. 같은 파일 2번 읽지 않고 §1 을 재조사하지 않는다.
+
+## 0-B. 클로드 턴 예산 (10턴에서도 미완이면 §8 보고로 마감)
+
+1 확인(HEAD·`--check`·`--self-test`·`ollama list`·`ffmpeg -encoders|grep nvenc`·`npx --no-install remotion --version`·`nproc`) → 2 설계서 → 3 테스트 29개(red 확인) → 4 코더 지시서 12장+`Modelfile.my-coder` → 5 코더 실행 T1~T12(청크당 Bash 1회·`AST OK`) → 6 수리(코더 재호출 우선, 남으면 §2-C-4) → 7 실측1(`--probe`·로컬/기존 속도·think·자기검토·`keep_alive`·my-coder DryRun) → 8 실측2(**3초 렌더 2회**+PSNR·TTS 병렬·`.bat`) → 9 보고서 → 10 commit·`git_push_locked`·SHA.
+
+## 1. 이미 확인된 사실 — 재조사 금지 (`507cd61` 코드 실측)
+
+1. **`studio/gemini_text.py`(18,410B)** — 무료 체인 단일 출처. `OLLAMA_MODELS=("qwen3:14b","gemma4:12b")`·`OLLAMA_TIMEOUT=180`. `FALLBACKS` 는 **gemini→groq→openrouter→nvidia→ollama** = 로컬이 **마지막**(429 대기를 다 하고 온다). `generate(prompt, api_key=None, models=None, config=None, transport=None, max_calls=None)` 첫 줄 `injected = transport is not None`, 다음 `r = _generate_gemini(...)`; 주입 transport 면 로컬을 건너뛰는 분기(`prov=="ollama" and injected and not fails: continue`)가 있다. 앵커 `STATE = ROOT / "studio" / "state" / "gemini_text_model.json"`.
+2. **`studio/fallback_coder.py`(13,586B, #334)** — 구현 담당. `PROMPT_HEAD` 에 도구 한 줄만 있고 **few-shot 없음**. `_default_generate(prompt)`=`gemini_text.generate(prompt, config={"temperature":0.1,"maxOutputTokens":2048})`. `run(task_text, root=ROOT, max_turns=None, timeout=None, generate=None, clock=time.monotonic, log=None)`: 턴마다 generate 1회→`parse_action`→`run_tool`, 관측 `f"{turn}. {tool}({args}) → {obs}"`(`_clip` 4,000자). `TOOLS` 7종·**1턴 1도구**·`edit` 은 `old` **정확히 1곳**. CLI 5개(**`--local-only`·`--think`·`--self-critique` 없음**). `run` 도구는 `git push`·`pip install`·`npm i`·`rm -rf`·`schtasks`·`taskkill`·`queue/` 거부.
+3. **네이티브 API 참조 = `ai_gateway/adapters/ollama_text.py`(그대로 따라라)** — `POST {base}/api/chat` body `{"model","messages","stream":False,"think":False,"options":{"temperature","num_ctx":8192,"num_predict"}}`, `unload()`=`POST /api/generate {"model","keep_alive":0}`, `is_up()`=`GET /api/tags`, 응답 `j["message"]["content"]`. **`think`·`options`·`keep_alive` 를 실제 전달하는 곳은 네이티브뿐**(`/v1/…` 아님).
+4. **`studio/fusion/render.py`(3,138B)** — 인자 `--sb --props --audio --ack --out --bitrate(2.2M) --concurrency(4)`, `gate(sb,ack)` H1 실패 exit 3. remotion·ffmpeg 호출 블록은 **턴 4에 이 파일 1회 읽어 `old` 로 그대로 복사**(현재 `--gl` 없음·`-c:v libx264 -preset slow`(CPU)·`apad=whole_dur=18.9667`). `remotion.config.ts` 수정 금지.
+5. **Gemini TTS(모델당 하루 10회)** — `studio/pipeline/gemini_tts.py`: `synth(...)`=1텍스트 1요청, `quota_mark/load`, `GeminiQuotaError(per_day,retry)`, 앵커 `SAMPLE_RATE = 24000`. `studio/pipeline/tts.py` 는 1편 **1요청** 후 split→**병렬화 금지**. 문단 루프는 **`tools/ab_tts.py:62`** 하나.
+6. **미니비서(#335)** — `studio/mini_assistant.py`: `ENGINE_AUTO, ENGINE_LOCAL = "auto","local"`·`ENGINE_LABELS`(라벨 2개)·`local_generate()` 가 `g.OLLAMA_MODELS` 를 순회·`get_generate`·`coder_generate`. `studio/mini_assistant_app.py`(tkinter): `self.engine = tk.StringVar(value=ma.ENGINE_LABELS[ma.ENGINE_AUTO])`, `cb = ttk.Combobox(..., values=list(ma.ENGINE_LABELS.values()))`. 진입 `82_mini_assistant.bat` **수정 금지**. 회귀 `tests/test_mini_assistant_mvp_335.py`.
+7. **`tests/conftest.py` 가 `SHORTS_NO_LLM_FALLBACK=1` 자동 설정** → 테스트는 실체인을 안 탄다. HTTP·LLM 은 반드시 주입(`transport`·`generate`·`synth_fn`·`runner`).
+8. **워커·규칙**: `CLAUDE_MAX_TURNS=50`·push=`tools/git_push_locked.py`·`queue/` 불가침·지시서 **25,000자 한도**. `#360` 이 `queue/processing/` 에서 실행 중이라 이 파일은 `queue/orders/` 에서 순차 대기.
+9. **집 PC**: RTX 4070 12GB·Windows·Ollama 기동(`qwen3:14b`·`gemma4:12b`). **`qwen2.5-coder:14b`·`my-coder` 유무는 턴 1 `ollama list`** 로 확인 — 없어도 실패 아님(폴백 있음).
+
+## 2. 산출물 구조 — 3층
+
+### 2-A. 설계서(턴 2) — 아래 순서 고정
+목적·범위 밖 → **함수 계약 표**(§2-C-1+입력→출력→실패) → **폴백 표**(로컬 실패→기존 체인/GL→swangle→없음/NVENC→libx264/TTS 429→부분 결과/my-coder 없음→qwen3:14b) → 환경변수 표(§3-5) → 속도 측정 설계 → 청크 표 → 마커 프로토콜 → G0~G13 → 위험 3개(2048토큰 절단/`edit` 불일치/TTS 일일 쿼터).
+
+### 2-B. 테스트 계약 `tests/test_361_speed_opt.py`(턴 3, 네트워크·GPU·키 0, **29개**)
+
+**gemini_text 1~11**: ①`pick_ollama_model(["qwen3:14b","my-coder"], prefer_coding=True)`→`"my-coder"` ②`["qwen3:14b","qwen2.5-coder:14b"]`→`"qwen2.5-coder:14b"`, `["qwen3:14b"]`→`"qwen3:14b"`, `None`/`[]`→`None` ③`ollama_models(transport=fake)` 이름 목록, 실패 시 `[]` ④`generate(task_type="code")`→첫 요청 `11434` `/api/chat`, body `think is False`·`num_ctx==8192`·`temperature==0.1`, `provider=="ollama"`·`local_first is True` ⑤`generate("글 써줘")`→첫 요청 **gemini**(순서 불변 회귀) ⑥로컬 `URLError`→기존 체인 계속(gemini 성공)·`local_first_attempted is True`·`fallbacks` 로컬 실패 1건 ⑦`think=True`→body `think is True`, `think=None`+`json`→`False` ⑧로컬 `HTTP 400 …think`→**think 뺀 body 로 1회 재시도** 성공(요청 2회)·`think_applied is False` ⑨`free_vram()`: `/api/ps` 2모델→`/api/generate` 2회 `keep_alive==0`·`unloaded` 2개, `/api/ps` 실패→`{"ok":False}` ⑩`two_pass`: 2번째 프롬프트에 초안 포함·`text`=2패스 응답·`passes==2`, 실패 시 초안 유지+`review_error` ⑪`generate` 반환에 `think_applied` 항상 존재(로컬 미사용 시 `None`).
+
+**fallback_coder 12~18**: ⑫`build_prompt` 에 few-shot 1줄(`"tool":"write"`)+도구 7종 목록·지시서 본문 유지 ⑬`_default_generate` 가 `task_type="code"`·`prefer_local=True`·`think=False` 로 호출(스파이) ⑭`run(self_critique=True, critique_generate=fake)`→write 뒤 **비평 1회**, `{"tool":"edit",old,new}` 반영·`steps` 에 `critique` ⑮비평이 JSON 아니거나 `old` 0/2곳→**무시**(파일 불변·`ok` 유지) ⑯`run` 관측에 `FAILED tests/x.py::t - assert 1 == 2`→다음 프롬프트에 **그 줄만 ≤1,200자**(4,000자 원문 아님) ⑰`--local-only` 로컬 전용 동작 ⑱`run(think=True)`→스파이에 `think=True`.
+
+**fusion 19~22**(`runner=` 주입, 실제 npx·ffmpeg 금지): ⑲`nvenc_available`: `-encoders` 에 `h264_nvenc` 있으면 `True`, 없으면 `False`, `FileNotFoundError`→`False` ⑳`video_args(nvenc=True)` 에 `h264_nvenc`·`-preset p4`·`-cq 20`, `libx264` 없음; `nvenc=False` 는 **기존 인자와 동일**(`libx264`·`-preset slow`·`-maxrate 2.5M`·`-bufsize 5M`·`apad=whole_dur=18.9667`) ㉑`pick_gl()` 기본 `["--gl=angle"]`·`REMOTION_GL=swangle` 반영·`off`→`[]`; `auto_concurrency(cpu=16)`∈1..4, `cpu=2`→1, `REMOTION_CONCURRENCY=2` 고정 ㉒폴백: remotion 1차 실패(로그에 `GL`)→**1회 재시도**(2번째 gl 없음/`swangle`), NVENC 먹스 실패→**libx264 1회 재시도**, H1 실패는 rc 3.
+
+**TTS 23~25**: ㉓`synth_many` 3건 **입력 순서 보존**·동시 **≤3**(스레드 카운터)·`max_workers=1` 순차 ㉔`GeminiQuotaError(per_day=True)`→**남은 작업 취소·부분 결과·`aborted is True`**(예외 없음) ㉕`parallel_limit()` 기본 3·`GEMINI_TTS_PARALLEL=1`→1·`99`→4.
+
+**my-coder·미니비서 26~29**: ㉖`mini_assistant.engine_labels(["my-coder","qwen3:14b"])` 첫 키가 my-coder 전용, `["qwen3:14b"]`·`[]` 면 없음(**예외 없음**) ㉗`local_generate` 이 `my-coder` 설치 시 첫 요청 모델 `my-coder`, 없으면 `OLLAMA_MODELS` 첫 값(가짜 transport) ㉘`docs/specs/Modelfile.my-coder` 에 `FROM {{BASE}}`·`PARAMETER temperature 0.1`·`PARAMETER num_ctx 8192`·SYSTEM 3요소(한국어 간결·Python/PowerShell 즉시·장황 금지) ㉙회귀 `pytest tests/test_fallback_coder_334.py tests/test_gemini_fallback_330.py tests/test_gemini_fallback_332.py tests/test_gemini_tts_split.py tests/test_vram_guard.py tests/test_mini_assistant_mvp_335.py -q` 통과(고치지 않는다).
+
+- 테스트는 **함수 계약**만 본다(내부 구조 고정 금지). 주입 지점은 §2-C-1 과 **정확히** 일치. 턴 3 `pytest` 는 **ImportError/전부 실패가 정상**.
+
+### 2-C. 구현 (무료 코더가 생성 — 클로드 0줄)
+
+#### 2-C-1. 함수 계약(시그니처 고정 — 코더 지시서·테스트 공유)
+
+```python
+# studio/gemini_text.py (추가)
+OLLAMA_CHAT_API = "http://127.0.0.1:11434/api/chat"
+OLLAMA_PS       = "http://127.0.0.1:11434/api/ps"
+OLLAMA_CODER_MODELS = ("my-coder", "qwen2.5-coder:14b")
+DEFAULT_NUM_CTX = 8192
+CODE_TYPES = ("code", "json")
+
+def ollama_models(*, transport=None) -> list[str]                 # /api/tags 이름들, 실패 시 []
+def pick_ollama_model(prefer_coding=False, installed=None, *, transport=None) -> str | None
+def ollama_chat(prompt, model=None, *, think=None, temperature=0.1, num_ctx=DEFAULT_NUM_CTX,
+                json_mode=False, keep_alive=None, timeout=OLLAMA_TIMEOUT,
+                transport=None) -> dict   # {"text","error","model","think_applied","tokens_per_sec","seconds"}
+def free_vram(model=None, *, transport=None) -> dict              # {"ok","unloaded":[...],"error"}
+def two_pass(prompt, *, review_prompt=None, model=None, generate=None,
+             think_draft=False, think_review=True, task_type="code") -> dict  # {"text","draft","passes","review_error"}
+def _local_first(prompt, task_type, prefer_local, think, local_model, config, transport) -> dict | None
+def generate(prompt, api_key=None, models=None, config=None, transport=None, max_calls=None,
+             task_type=None, prefer_local=False, think=None, local_model=None) -> dict
+
+# studio/fallback_coder.py (추가·수정)
+_CRITIQUE_HINT: str
+def _default_generate(prompt: str, *, think=False, prefer_local=True) -> dict
+def critique(text, *, generate=None, model=None) -> dict | None   # {"tool":"edit"|"write","args":{…}} | None
+def _trim_pytest(obs: str, limit: int = 1200) -> str
+def run(task_text, root=ROOT, max_turns=None, timeout=None, generate=None, clock=time.monotonic,
+        log=None, self_critique=False, critique_generate=None, think=False) -> dict   # + "critiques"
+
+# studio/fusion/gpu.py (신규)
+def nvenc_available(ffmpeg="ffmpeg", *, runner=None) -> bool
+def pick_gl(env=None) -> list[str]                  # ["--gl=angle"] | ["--gl=swangle"] | []
+def gl_retry_order(env=None) -> list[list[str]]     # [[angle],[swangle],[]] (env 지정 시 그것만)
+def auto_concurrency(cpu=None, env=None) -> int     # 1..4
+def video_args(nvenc: bool, bitrate: str = "2.2M") -> list[str]
+
+# studio/fusion/render.py (수정 — 기존 동작 보존)
+def run_remotion(raw, props, concurrency, gl_args, *, runner=subprocess.run, cwd=REMOTION, log=None) -> tuple[int, str]
+def mux_audio(raw, voice, out, bitrate, codec_args, *, runner=subprocess.run, log=None) -> tuple[int, str]
+# main(): --probe·--free-vram 추가, run_remotion 실패 시 gl_retry_order 다음 단계 1회, mux 실패 시 libx264 1회
+
+# studio/pipeline/gemini_tts.py (추가)
+def parallel_limit() -> int                         # GEMINI_TTS_PARALLEL 기본 3, 1..4 클램프
+def synth_many(texts, out_paths, *, voice=None, style=None, max_workers=None,
+               synth_fn=None, model_list=None) -> dict
+#   {"results":[{"i","path","ok","model","error"}],"ok":n,"failed":n,"aborted":bool,"seconds":float}
+
+# tools/ab_tts.py (수정 — 문장 루프만): gemini 엔진이면 synth_many 로 raw.wav 선합성 후 기존 변환 루프 유지
+
+# studio/mini_assistant.py (추가 — gemini_text·fallback_coder 본문은 건드리지 않는다)
+ENGINE_MYCODER = "my-coder"
+def installed_models(*, transport=None) -> list[str]           # gemini_text.ollama_models 위임
+def engine_labels(installed=None, *, transport=None) -> dict    # {"my-coder": "주열님 코딩(my-coder)"} 를 있으면 맨 앞
+def engine_values(installed=None, *, transport=None) -> list[str]   # Combobox 라벨 순서
+def local_generate(prompt, config=None, transport=None)         # 기존 함수 수정: my-coder 우선 후 OLLAMA_MODELS
+# studio/mini_assistant_app.py (부분 수정 2줄): 기본 선택·콤보 값을 engine_values() 로
+```
+
+#### 2-C-2. 코더 지시서 템플릿(턴 4에서 12장 — 아래 4요소만 지킨다)
+①첫 줄 `[청크 {n}/12] 파일 {경로} 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다.` ②방식 신고: `신규=write(nn줄 이하)` / `기존=read 로 마커 확인 후 edit old="# ==== 361 APPEND ===="` / `부분 수정=아래 old 를 new 로(old 는 파일에 정확히 1곳)` ③넣을 것: **§2-C-1 시그니처 그대로**, 함수마다 2~5줄(입력·출력·실패·주의) ④규칙: import 는 청크1·신규파일만 · 타입힌트 유지 · print 에 화살표·이모지 금지(cp949) · 따옴표·역슬래시 최소화 · 설명·인사·머리말 금지 · 응답은 `{"tool":"write"|"edit","args":{…}}` JSON 하나만.
+
+#### 2-C-3. 청크 분할표 · 마커 프로토콜(2048토큰 절단 방지)
+
+**마커 심기(파일마다 1회, 청크1)**: `edit{old:"<앵커 줄>", new:"<앵커 줄>\n\n# ==== 361 APPEND ===="}` — 앵커: gemini_text=`STATE = ROOT / "studio" / "state" / "gemini_text_model.json"`·fallback_coder=`TOOLS = ("read", "write", "edit", "list", "grep", "run", "done")`·gemini_tts=`SAMPLE_RATE = 24000`·mini_assistant=`ENGINE_AUTO, ENGINE_LOCAL = "auto", "local"`(실제 줄 확인 후).
+
+| 청크 | 파일 | 만드는 것 | 줄 | 호출 |
+|---|---|---|---|---|
+| T1 | gemini_text | 마커+상수 6+`ollama_models`+`pick_ollama_model` | ≤55 | `--max-turns 8` |
+| T2 | gemini_text | `ollama_chat`(think 400 재시도)+`free_vram` | ≤60 | `--max-turns 8` |
+| T3 | gemini_text | `two_pass`+`_local_first`+`generate()` **부분 edit 2곳**(시그니처 3인자, `injected = transport is not None` 다음 4줄) | ≤60 | `--max-turns 10` |
+| T4 | fallback_coder | `PROMPT_HEAD` few-shot 1줄+`_default_generate` **교체**+`_CRITIQUE_HINT` | ≤45 | `--max-turns 8` |
+| T5 | fallback_coder | `critique`+`_trim_pytest`+`run()` 시그니처·비평 훅·pytest 관측 치환+CLI 플래그 3개 | ≤60 | `--max-turns 10` |
+| T6 | fusion/gpu.py | 신규 5함수+`_which` | ≤60 | `--max-turns 8` |
+| T7 | fusion/render.py | `run_remotion`·`mux_audio`+`main()` 부분 edit(호출 교체·`--probe`·`--free-vram`) | ≤60 | `--max-turns 10` |
+| T8 | gemini_tts+ab_tts | `parallel_limit`·`synth_many`+`ab_tts` 문장 루프 교체 | ≤60 | `--max-turns 10` |
+| T9 | setup ps1 | 신규 1부: `param`·env 3종·`-DryRun`·안내 + 끝에 `# ==== 361 APPEND ====` | ≤55 | `--max-turns 8` |
+| T10 | setup ps1 | 2부(마커 교체): `$Base` 선택·`{{BASE}}` 치환·`ollama create my-coder -f`(DryRun 은 출력만) | ≤50 | `--max-turns 8` |
+| T11 | mini_assistant | 마커+`ENGINE_MYCODER`·`installed_models`·`engine_labels`·`engine_values`+`local_generate` my-coder 우선 | ≤60 | `--max-turns 10` |
+| T12 | mini_assistant_app | **부분 edit 2줄**: 기본 선택=`ma.engine_values()[0]`, `values=ma.engine_values()` | ≤15 | `--max-turns 5` |
+
+- **부분 edit 은 클로드가 §1-4·§1-6 을 `old` 로 그대로 넣는다**("찾아 고쳐라" 금지). old/new 블록 1개 **≤25줄**. `.ps1` 마커는 T10 에서 지운다.
+- **청크마다 확인**: `tail -3 <파일>`·`grep -n "^def \|^OLLAMA_" <파일>`·`$PY -c "import ast,pathlib;ast.parse(pathlib.Path('<파일>').read_text(encoding='utf-8'));print('AST OK')"`. `.ps1` 은 `AST OK` 대신 `powershell -NoProfile -Command "[void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'scripts\setup_ollama_rtx4070.ps1'),[ref]$null,[ref]$e);$e.Count"`→`0`. 실패면 그 청크만 1회 재호출(지시서 첫 줄 `이전 호출은 파일을 쓰지 않았다. 지금 바로 write/edit 로 쓴다.`).
+- **코더 실행(청크당 1회)**: `mkdir -p data/361`→`$PY -m studio.fallback_coder --task docs/specs/361_coder_tasks/T1_…txt --max-turns 8 2>&1 | tee -a data/361/coder_log.txt`. 끝의 `{"ok":…,"label":"[fallback-coder: <제공자>/<모델>]"}`→⑧표로. `--check` 제공자 **0개**면 §8 보고로 마감. 청크 사이 `sleep 2`.
+
+#### 2-C-4. 수리 규칙(STANDARDS.md §0 — 클로드 직접 작성은 마지막 수단, ≤15줄)
+①`pytest` 실패→**트레이스백 요지를 담은 새 지시서** `docs/specs/361_coder_tasks/F{n}_{함수}.txt` 로 코더 재호출(부분 edit 만). ②2회 더 불러도 안 고쳐지면 **그때만** 클로드가 **≤15줄** 패치(`claude_code_lines` 보고). ③15줄 초과 예상이면 **멈추고** §8 보고(`RESULT.ok=false`, 테스트 red 유지).
+
+## 3. 로컬 Ollama 우선 라우팅(T1~T3)
+
+1. **언제** — `task_type ∈ {"code","json"}` 또는 `prefer_local=True` 일 때만. `task_type=None` 은 **오늘과 완전히 동일한 순서**(글쓰기 품질 보호). `SHORTS_LOCAL_FIRST=0` 이면 강제 기존 경로.
+2. **모델 선택(하드코딩 금지)** — `ollama_models()` 로 `/api/tags` 1회: `OLLAMA_CODER_MODELS`(`my-coder`→`qwen2.5-coder:14b`) 중 **설치된 첫 것**→`OLLAMA_TEXT_MODELS`→`OLLAMA_MODELS`(`qwen3:14b`→`gemma4:12b`)→이름에 `coder` 포함→아무 모델. 태그 못 읽으면 `None`→로컬 건너뛰고 기존 체인(크래시 금지).
+3. **호출 형태** — 네이티브 `POST /api/chat`, `stream:false`, `options:{"temperature":0.1,"num_ctx":8192}`, `think` 는 §4-2, `format:"json"` 은 `json_mode` 일 때만. **1회 시도(재시도·대기 없음)** — 429 대기 제거가 핵심.
+4. **실패 시** — 어떤 예외든 `{"text":None,"error":…}` 로 흡수하고 **기존 체인을 이어서** 돈다. `local_first_attempted`·`fallbacks` 에 로컬 실패 1건. 회귀 2파일이 깨지면 실패.
+5. **배치 유지** — 한 실행 안에서 모델을 안 바꾼다(`run()` 시작 시 1회 결정). **환경변수**(설계서에 표로): `SHORTS_LOCAL_FIRST`(1,`0`=끔)·`OLLAMA_TEXT_MODELS`·`OLLAMA_THINK`·`OLLAMA_NUM_CTX`·`GEMINI_TTS_PARALLEL`(3)·`REMOTION_GL`·`REMOTION_CONCURRENCY`·`SHORTS_NVENC`.
+6. **VRAM 해제** — `free_vram()` 은 `/api/ps` 적재 모델을 각각 `keep_alive:0` 으로 내리고 목록 반환. **자동 호출 없음**(`render.py --free-vram` 확인용만).
+
+## 4. Ollama 지능 보강 3종
+
+1. **초안→자기 검토 2패스** — `gemini_text.two_pass`: 1패스(`think_draft=False`) 초안→2패스(`think_review=True`) "아래 코드/JSON 의 문법 오류·누락·에지케이스를 1개만 지적하고, 고칠 것이 있으면 **수정본 전체를 같은 JSON 형식으로** 다시 출력하라"→최종 텍스트. 2패스 실패 시 **초안 유지**+`review_error`. `fallback_coder.critique(text)`: action JSON 검토해 `{"tool":"edit","args":{path,old,new}}` 만 허용 — **`write`(전체 덮어쓰기) 제안은 기록만 하고 적용하지 않는다**(다른 청크를 날린다). 적용 조건: 같은 path·`old` 정확히 1곳. `run(..., self_critique=True)`: write/edit 성공 직후 **그 턴 1회만**, `steps` 에 `critique`, 개수 `res["critiques"]`.
+2. **`think` 스위치**(`think: bool | None = None`) — 코딩·JSON(에이전트 턴)=`False`, 기획·원인 분석·자기 검토=`True`. `ollama_chat` 은 `None` 이면 **body 에 `think` 키를 넣지 않는다**(모델 기본). 모델이 모르면 `HTTP 400` 에 `think` 문자열→**think 뺀 body 로 1회 재시도**, `think_applied=False`(`my-coder`·`qwen2.5-coder` 가 이 경로로 조용히 통과해야 한다). CLI `--think`/`--no-think` 가 `OLLAMA_THINK` 보다 우선.
+3. **Few-shot 1개+pytest 트레이스백 재투입** — `PROMPT_HEAD` 에 정답 1줄 `예: {"tool":"edit","args":{"path":"a.py","old":"x = 1","new":"x = 2"}}`. `run` 관측이 테스트 실패(`FAILED`·`Error`·`assert`·`Traceback`, rc≠0)면 `_trim_pytest(obs)` 로 **그 줄만 ≤1,200자** 로 추려 history 에 넣고 `_CRITIQUE_HINT`("이 트레이스백의 실패만 고친다. 파일 전체를 다시 쓰지 않는다.")를 덧붙인다. 실제 동작은 G7 로 잰다.
+
+## 5. 렌더 가속(T6·T7) · TTS 병렬(T8)
+
+1. **Remotion** — `--gl=angle` 기본. 실패(rc≠0·로그에 `GL`/`EGL`/`ANGLE`/`gpu`)면 `--gl=swangle`→`--gl` 없음 각 **1회** 재시도, 그래도 실패면 rc 그대로(기존 문구 유지).
+2. **동시성 자동** — `auto_concurrency()`=`min(4, max(1, cpu//2))`, `REMOTION_CONCURRENCY` 로 고정. `--concurrency auto` 가 새 기본값(명시값은 그대로).
+3. **NVENC** — `nvenc_available()` 은 `ffmpeg -hide_banner -encoders` **1회** 실행해 `h264_nvenc` 검색·모듈 캐시. 인자 `-c:v h264_nvenc -preset p4 -tune hq -rc vbr -cq 20 -b:v {bitrate} -maxrate 2.5M -bufsize 5M -pix_fmt yuv420p -g 60`+기존 색상 인자. `SHORTS_NVENC=0` 강제 libx264, `1` 감지 무시.
+4. **폴백** — NVENC 먹스 rc≠0 이면 같은 입력으로 **libx264 1회 재시도**, 성공 시 `codec_used:"libx264(fallback)"`.
+5. **품질(G10)** — 같은 3초 구간 두 코덱→`ffmpeg -lavfi psnr`(≥40dB)+크기 ±25%+프레임 1장 눈검사. 미달이면 기본값을 libx264 로 두고 이유를 보고서에(속도보다 화질).
+6. **TTS 병렬** — `synth_many(...)`=`ThreadPoolExecutor(max_workers=parallel_limit())`·**입력 순서 보존**·기본 `synth_fn=gemini_tts.synth`. **모델 1개 고정**(배치 시작에 `GEMINI_TTS_MODEL` 1회 — 모델별 쿼터가 따로 찬다). `per_day=True` 429 면 **제출 중단**·남은 future 취소·끝난 결과 유지·`aborted=True`(예외 없음). `studio/pipeline/tts.py` 는 그대로, **`tools/ab_tts.py` 문장 루프만** 병렬화. 실호출 **≤6회**, 쿼터 없으면 pytest 실측(0.3초×3)으로만.
+
+## 6. 주열님 전용 코딩 비서 `my-coder`(T9~T12)
+
+1. **`docs/specs/Modelfile.my-coder`**(클로드가 턴 4에) — `FROM {{BASE}}`/`PARAMETER temperature 0.1`/`PARAMETER num_ctx 8192`/`SYSTEM` 블록. SYSTEM 에 한국어로 ① 한국어로 **친절하되 간결**하게 설명 ② 실전에 바로 쓰는 **Python·PowerShell 코드를 즉시**(실행 가능한 완전한 형태) ③ **불필요한 장황함·서론·면책·반복 금지** + `모르면 모른다고 말하고, 확인 없이 추측한 API·경로를 만들지 않는다`.
+2. **`scripts/setup_ollama_rtx4070.ps1`**(코더, T9+T10) — ①`param([switch]$DryRun)` ②`OLLAMA_FLASH_ATTENTION=1`·`OLLAMA_KV_CACHE_TYPE=q8_0`·`OLLAMA_NUM_PARALLEL=1`→`[Environment]::SetEnvironmentVariable(<name>,<value>,"User")`(**문자열 `"User"`**, 관리자 불필요) ③`ollama list` 에서 `$Base`=`qwen2.5-coder:14b`→없으면 `qwen3:14b`→둘 다 없으면 **안내 후 exit 1**(`ollama pull` 금지) ④`Modelfile.my-coder` 를 `Get-Content -Raw -Encoding UTF8` 로 읽어 `{{BASE}}` 치환 → `$env:TEMP` 아래 새 Modelfile(UTF-8, BOM 없이), **`{{` 가 남으면 exit 1** ⑤`ollama create my-coder -f <temp>`(`-DryRun` 이면 명령만 출력) ⑥안내 3줄: Ollama 재시작 / 새 `cmd` 에서 `echo %OLLAMA_FLASH_ATTENTION%` / `ollama run my-coder` ⑦주석 `q8_0 KV cache requires flash attention`. **출력 ASCII 만**.
+3. **`studio/mini_assistant.py`**(코더, T11) — `ENGINE_MYCODER="my-coder"`, `installed_models()`(gemini_text.ollama_models 위임), `engine_labels(installed=None)`=**`my-coder` 설치 시 맨 앞에 `주열님 코딩(my-coder)`**, 없으면 기존 2개(예외 없음), `engine_values()`=라벨 순서, `local_generate` 수정: `my-coder` 있으면 **첫 시도 모델**, 없으면 기존 `OLLAMA_MODELS` 순회. `gemini_text`·`fallback_coder` 본문은 건드리지 않는다.
+4. **`studio/mini_assistant_app.py`**(코더, T12) — **2줄만**: `self.engine = tk.StringVar(value=ma.engine_values()[0])`, `values=ma.engine_values()`. `82_mini_assistant.bat` **수정 없음**.
+
+## 7. 게이트 G0~G13(실측)
+
+```bash
+$PY -m studio.fallback_coder --check ; $PY -m studio.fallback_coder --self-test
+$PY -m pytest tests/test_361_speed_opt.py -q
+```
+
+| 게이트 | 통과 기준 |
+|---|---|
+| **G0** | 클로드 직접 쓴 구현 줄 **0**(예외 ≤15줄, 줄 번호·이유). 클로드 턴 ≤8(하드 10) |
+| **G1** | 무료 코더 실측: 제공자+청크 12개 제공자/모델·턴·ok·실패 사유(12/12 아니면 어느 청크가 왜) |
+| G2 | 신규 29개+회귀 6파일 통과(네트워크·GPU·키 0) |
+| G3 | `ollama list` 실제 목록·`pick_ollama_model(prefer_coding=True)` 결과·**`my-coder`/coder 유무에 따른 폴백** 1줄 |
+| G4 | **로컬 우선 속도**: `work/361_local_probe.py`(`add(a,b)`)를 ①`SHORTS_LOCAL_FIRST=0` ②로컬 우선 각 1회→초·제공자·모델·턴. **배수는 실측값 그대로** |
+| G5 | **think**: `--no-think`·`--think` 각 1회→body 값·`think_applied`·첫 응답 초. `qwen3:14b` 수용 여부·coder 모델 400 재시도 통과를 ⑨표에 |
+| G6 | **2패스**: 함수 1개를 일부러 빼먹은 초안으로 `two_pass` 1회→누락을 잡았는지(잡음/못잡음 그대로)+추가 초·호출 수 |
+| G7 | **few-shot+pytest 루프**: 임시 `tests/test_361_speed_opt.py::test_zz_red`→코더 `run` 이 pytest 실패→다음 프롬프트에 트레이스백 요약 포함·**≤3턴 안에 통과**(못하면 몇 턴에서 멈췄는지). 끝나면 임시 테스트 삭제 |
+| G8 | **VRAM 해제**: `free_vram()` 전후 `nvidia-smi --query-gpu=memory.used`·`ollama ps` 비교(MB)+`unloaded` 목록 |
+| G9 | `--probe` 출력(gl·concurrency·nvenc·encoder 이름)+`ffmpeg -encoders` 의 `h264_nvenc` 줄 인용 |
+| G10 | **3초 렌더 2회**(0~89 프레임): NVENC vs libx264→초·크기·PSNR·코덱·프레임 1장 눈검사. `REMOTION_GL=bogus` 로 **폴백 1회** 증명 |
+| G11 | **TTS 병렬**: pytest 실측(0.3초×3 순차 ≈0.9s vs 병렬 ≈0.3s) 또는 실호출 ≤6회+`aborted` 동작 |
+| G12 | `.ps1 -DryRun` 출력 인용(`$Base`·`ollama create my-coder -f`)+파싱 오류 0+**실제 설정·생성 안 했음** 명시, 사용자가 집 PC에서 1회 실행 |
+| G13 | `git status` 에 `data/`·`work/`·`output/` 없음·`.env` 출력 0회·바뀐 파일이 §0-2 안(`git diff --stat`)·`git_push_locked` 결과 |
+
+- 감지 실패는 rc 0 마감 가능 — 「미실측+원인 원문」을 적는다. **수치·PSNR 을 지어내지 않는다.**
+
+## 8. 보고서 + `.bat`
+
+- `run_speed361_probe.bat`: `cd /d %~dp0` + `--probe` 실행 + `python.exe -c "from studio import gemini_text as g,mini_assistant as ma;print(g.ollama_models(), g.pick_ollama_model(prefer_coding=True), ma.engine_values())"` + `pause`.
+- 보고서 맨 위 3줄: ①로컬 우선이 실제로 먼저 가는가 ②렌더 3초 NVENC 초·PSNR ③안 된 것. 본문: §0의 6필드→⑦턴 표→⑧코더 표→**속도 실측표**(G4·G10·G11)→**think 표**(G5)→G0~G13→`claude_code_lines`→남은 위험→**사용자가 집 PC에서 할 일 1줄**(`scripts\setup_ollama_rtx4070.ps1` → 앱 재시작)→다음 후보→`RESULT {"ok":true,"tests":29,"local_first_speedup":X,"render_speedup":Y,"psnr_db":Z,"claude_turns":N,"claude_code_lines":0,"coder_ok":12,"coder_calls":N,"coder_provider":"…","mycoder_dryrun":true}`
+- 커밋: `git add` 는 §0-2 파일만(`queue/`·`data/`·`work/` 금지)→`git commit -m "feat(361): 로컬 Ollama 우선·지능 보강 3종·my-coder·NVENC·TTS 병렬 — 클로드 설계/구현 무료 5단 체인"`→`python tools/git_push_locked.py -m "<같은 메시지>"`. SHA·push 결과를 보고서와 최종 답에.
