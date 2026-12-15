@@ -1,0 +1,118 @@
+# 작업 #324 — 리빙픽 short_17([24] 도블레 항균도마) 컷3·컷9 음성만 다시 뽑아 재합성 → 게이트 재검증 → 공개 업로드
+
+작성: 금떵이 2026-12-15 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main)
+성경: `#322` 업로드가 **STT 게이트에서 멈췄다**(`rendered/antibac_cutting_board_v1_upload_report.json`, status `qc_failed`).
+- 컷 3: 대본 `그런데 이 도마는 TPU 소재라 칼집이 거의 안 남아요.` → STT `…안 남습니다`(similarity 0.905 · 단어 `남아요.→남습니다` 0.471)
+- 컷 9: 대본 `단, 칼질 습관에 따라 흠집이 남고, 양념 색이 배기도 해요.` → STT `…양념색이 100이도에요`(0.916 · `배기도→색이2도` 0.571)
+전체 유사도 0.948 · 숫자 누락 0.0 · 프레임 문제 0. **주열님이 "이 두 컷 TTS만 다시 뽑아 음성 교체 후 재합성해 업로드"를 확정했다.**
+
+**핵심 원칙: 대본(문장·단어)은 바꾸지 않는다.** 두 문장에 **쉼표만 하나씩** 더해 또박또박 읽게 하고, 그 두 문장의 음성만 다시 합성해 기존 음성에 이어 붙인다(`focus_short` 의 `tts_resynth` 경로 — `splice_sentences`). 사진·구도·자막 규칙·효과음·메타는 그대로.
+
+## 0. 규칙 (어기면 실패)
+1. **문장·단어 변경 금지**: `narration`·`script`·`docs/orders/antibac_cutting_board_v1_meta_lp24.txt` 를 고치지 않는다. `tts_resynth` 의 `tts` 문자열은 아래 §2 두 줄 **그대로**만 쓴다(쉼표 외 글자 변화 없음).
+2. **전체 재합성 금지**: 로그에 `Qwen3-TTS(소희) 내레이션 합성`(전체 합성)이 먼저 찍히면 = splice 실패다. 그때는 **업로드하지 말고** §6-3 으로. 성우 폴백도 금지(`set TTS_NO_FALLBACK=1`).
+3. **게이트 우회 금지**: 임계값·`--qc-exempt`·`--force`(중복 무시)·`--dry-run` 금지. 판정은 그대로 본다.
+4. **사진 새로 만들지 않는다**: FLUX 정지컷 생성 금지(§2 의 refs324 복사본만 쓴다).
+5. **파일 삭제 금지**(백업은 이름만 바꿔 옮긴다) · `git add -A` 금지 · `rendered\**`·`work\**`·`*.mp4`·`*.wav` stage 금지 · force push 금지 · `main` 유지.
+6. **재생목록·AI 사용 라벨·리틀리는 이 작업 범위 밖** — 메인이 브라우저에서 처리한다. 유튜브 스튜디오에서 그 항목을 건드리지 않는다.
+7. 같은 실패 반복 금지. 각 명령 1회, 실패하면 원인 1줄 + 다음에 필요한 것 1줄로 멈춘다.
+
+## 1. 백업 (지우지 말고 이름만)
+```bat
+cd /d D:\shorts-maker
+git pull --ff-only || git pull --rebase
+set W=output\focus_short\antibac_cutting_board_v1
+copy /Y %W%\out\antibac_cutting_board_v1_final.mp4 %W%\out\antibac_cutting_board_v1_final_pre324.mp4
+copy /Y %W%\out\antibac_cutting_board_v1_report.json %W%\out\antibac_cutting_board_v1_report_pre324.json
+copy /Y %W%\voice_info.json %W%\voice_info_pre324.json
+copy /Y %W%\voice_raw.wav %W%\voice_raw_pre324.wav
+ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 %W%\out\antibac_cutting_board_v1_final.mp4
+```
+- 기대 길이 **43.1**초. 백업 파일 4개가 생겨야 한다.
+
+## 2. refs324 — 사진 복사본 + 주문서 작성
+`img\real_real01..05.png` 를 **다른 폴더로 복사**해서 쓴다(같은 경로를 읽고 쓰면 파일이 깨진다).
+```bat
+mkdir %W%\refs324 2>nul
+copy /Y %W%\img\real_real01.png %W%\refs324\real01.png
+copy /Y %W%\img\real_real02.png %W%\refs324\real02.png
+copy /Y %W%\img\real_real03.png %W%\refs324\real03.png
+copy /Y %W%\img\real_real04.png %W%\refs324\real04.png
+copy /Y %W%\img\real_real05.png %W%\refs324\real05.png
+dir /b %W%\refs324
+```
+그리고 repo의 `docs\orders\antibac_cutting_board_v1_order_324.json`(이미 커밋돼 있다)을 그대로 쓴다. 이 파일은 원 주문서에서 아래만 바꾼 것이다.
+- `reference_images`: `D:\shorts-maker\output\focus_short\antibac_cutting_board_v1\refs324\real01.png` … `real05.png` (5장, 순서 그대로 = real01 비포·real02 비포디테일·real03 애프터보드·real04 애프터디테일·real05 쿠팡메인)
+- `tts_resynth`:
+  - `{"index": 2, "tts": "그런데 이 도마는 TPU 소재라, 칼집이 거의 안 남아요."}`
+  - `{"index": 8, "tts": "단, 칼질 습관에 따라 흠집이 남고, 양념 색이, 배기도 해요."}`
+```bat
+studio\.venv\Scripts\python.exe -c "import json;d=json.load(open(r'docs\orders\antibac_cutting_board_v1_order_324.json',encoding='utf-8'));print(d['output_name'],len(d['reference_images']),d['tts_resynth'])"
+```
+- `antibac_cutting_board_v1 5 [{...index 2...},{...index 8...}]` 가 찍혀야 한다. 다르면 §6-3.
+
+## 3. splice 전제 확인 (읽기만 · 문장 수/어절 수 정렬)
+`splice_sentences` 는 **기존 `voice_raw.wav` 의 어절 타임스탬프 수 == 대본 어절 수** 일 때만 동작한다. 아니면 전체 재합성으로 떨어지므로 먼저 확인한다.
+```bat
+studio\.venv\Scripts\python.exe -c "import json;from pathlib import Path;from studio.pipeline.focus_short import sentences;from ai_gateway import kinetic_subs as ks;w=Path(r'output\focus_short\antibac_cutting_board_v1');o=json.load(open(w/'voice_info.json',encoding='utf-8'));t=o.get('tts_text') or '';s=sentences(t);wd=ks.transcribe_words(w/'voice_raw.wav',script=t);print('SENTS',len(s),'WORDS',len(wd),'NEED',sum(len(x.split()) for x in s))"
+```
+- `SENTS 12` 이고 `WORDS == NEED` 여야 한다. 다르면 **§6-3**(splice 불가 — 전체 재합성 금지).
+
+## 4. 음성 2컷만 다시 뽑아 재합성 (렌더 1회 · 5~10분)
+```bat
+set TTS_NO_FALLBACK=1
+studio\.venv\Scripts\python.exe -c "import json;from pathlib import Path;from studio.pipeline import focus_short as f;o=json.load(open(r'docs\orders\antibac_cutting_board_v1_order_324.json',encoding='utf-8'));rep=f.build(o, Path(r'output\focus_short\antibac_cutting_board_v1\out'), upload=False, video_name='antibac_cutting_board_v1_final.mp4', bases=[Path('output/focus_short/antibac_cutting_board_v1/refs324'), Path('.')]);print('BUILD_OK', rep['video'])"
+```
+- **10분 이상 걸려도 끊지 않는다.**
+- 로그에서 확인(모두 있어야 성공): `문장 3 만 다시 합성` · `문장 9 만 다시 합성` · `quality_gate 통과` · `영상 선검증: …` · `BUILD_OK`.
+- `Qwen3-TTS(소희) 내레이션 합성`(전체) 이 보이거나 `문장 3/9` 로그가 없으면 **§6-3**(복원 후 중단).
+- `발음 선검증 실패` 로 멈추면 그 문구 그대로 적고 §6-3.
+
+## 5. 결과 검증 (읽기만)
+```bat
+studio\.venv\Scripts\python.exe -c "import json;d=json.load(open(r'output\focus_short\antibac_cutting_board_v1/voice_info.json',encoding='utf-8'));print('RESYNTH',d.get('resynth_sentences'),'SEC',d.get('seconds'),'FALLBACK',d.get('fallback'))"
+studio\.venv\Scripts\python.exe -c "import json;d=json.load(open(r'output\focus_short\antibac_cutting_board_v1/out/antibac_cutting_board_v1_report.json',encoding='utf-8'));print(d['video']['duration_sec'],d['video_precheck']['status'],(d.get('kpi') or {}).get('line'))"
+ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 output\focus_short\antibac_cutting_board_v1\out\antibac_cutting_board_v1_final.mp4
+```
+- `RESYNTH [3, 9]` (**필수**) · `FALLBACK None` · 길이 43~47초대 · `video_precheck.status` `pass`(또는 무해한 경고만).
+- `RESYNTH` 가 `[3, 9]` 가 아니면 §6-3.
+
+## 6. 업로드 (게이트 1회 · 10~25분)
+### 6-1. 공개 업로드
+```bat
+studio\.venv\Scripts\python.exe youtube_uploader.py --video output\focus_short\antibac_cutting_board_v1\out\antibac_cutting_board_v1_final.mp4 --meta docs\orders\antibac_cutting_board_v1_meta_lp24.txt --channel "오늘의 리빙픽" --visibility public
+```
+- `--order`·`--force`·`--dry-run` 금지. **10분 이상 걸려도 끊지 않는다.**
+- 판정: `status` `published` 계열 · `visibility=public` · `url` = `youtube.com/shorts/<id>` · `aspect.portrait` · `pinned_comment` 에 `[24번]`·`lp24` 포함.
+- `qc_failed` 면 **재업로드 금지** — `qc.stt.ratio`·`error_cuts[].cut/reasons[].detail` 을 그대로 적고 §7(보고서).
+- `needs_login`/`needs_verification` 이면 화면 문구 1줄만 적고 멈춘다(비밀번호 입력 금지).
+- `already_uploaded`(종료코드 3)면 기존 `url` 을 적고 6-2 로.
+
+### 6-2. 고정댓글 (필요할 때만 1회)
+```bat
+studio\.venv\Scripts\python.exe youtube_uploader.py --video output\focus_short\antibac_cutting_board_v1\out\antibac_cutting_board_v1_final.mp4 --pin-only --channel "오늘의 리빙픽" --meta docs\orders\antibac_cutting_board_v1_meta_lp24.txt
+studio\.venv\Scripts\python.exe youtube_uploader.py --video output\focus_short\antibac_cutting_board_v1\out\antibac_cutting_board_v1_final.mp4 --pin-check --meta docs\orders\antibac_cutting_board_v1_meta_lp24.txt
+```
+
+### 6-3. 중단(복원)
+```bat
+copy /Y output\focus_short\antibac_cutting_board_v1\out\antibac_cutting_board_v1_final_pre324.mp4 output\focus_short\antibac_cutting_board_v1\out\antibac_cutting_board_v1_final.mp4
+copy /Y output\focus_short\antibac_cutting_board_v1\out\antibac_cutting_board_v1_report_pre324.json output\focus_short\antibac_cutting_board_v1\out\antibac_cutting_board_v1_report.json
+copy /Y output\focus_short\antibac_cutting_board_v1\voice_info_pre324.json output\focus_short\antibac_cutting_board_v1\voice_info.json
+copy /Y output\focus_short\antibac_cutting_board_v1\voice_raw_pre324.wav output\focus_short\antibac_cutting_board_v1\voice_raw.wav
+```
+그리고 §7 보고서에 `[ALERT:blocked] <사유 1줄>` + 다음에 필요한 것 1줄.
+
+## 7. 보고서 · 커밋
+`docs/reports/antibac_cutting_board_v1_publish_report.md` 를 갱신한다(기존 `[ALERT:blocked] qc_failed` 줄은 지우지 말고 `해결:` 문장으로 바꾼다).
+- ① 결과: 새 업로드 `status`·`visibility`·`url` · 고정댓글 상태
+- ② 바꾼 것: `tts_resynth` 두 문장 원문 · `RESYNTH [3,9]` · `fallback` · 길이(전 43.1 → 후 ?) · 전체 재합성 아님
+- ③ 게이트: 업로드 `qc.status` · `stt.ratio` · `number_miss_rate` · `error_cuts` · `frames.problems` · `kpi_line`
+- ④ 남은 것: 재생목록·AI 라벨·리틀리 `[24]` 는 메인 담당(이 범위 밖)
+- ⑤ 로그: `git log --oneline -3` · `git status --short`
+- ⑥ 실패 시 다음 한 수
+커밋(만진 파일만): `docs(reports): #324 리빙픽 short_17 컷3·9 음성 재합성 → 공개 업로드`
+
+## 8. 이번에 하지 않는 것
+- 재생목록 `오늘의 리빙픽 제품 쇼츠` 추가, AI 사용 라벨 `예`, 리틀리 `[24]` (메인 담당, 이미 등록).
+- 네이버 클립, 대본 수정, 사진 재생성, 옛 영상 정리.
