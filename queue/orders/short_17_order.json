@@ -1,0 +1,70 @@
+{
+  "kit": "antibac_cutting_board_v1",
+  "output_name": "antibac_cutting_board_v1",
+  "title": "도마 칼집에 뭐가 살까요? 도블레 칼집 안 나는 항균도마 18,900원 #도마 #항균도마 #주방꿀템",
+  "cover_title": "도마 칼집 끝",
+  "hook_text": "아직도 도마 칼집?",
+  "hook_style": "auto",
+  "hook_fields": {
+    "pain": "도마 칼집",
+    "benefit": "위생",
+    "price": 18900,
+    "loss": "비린내",
+    "thing": "항균 도마"
+  },
+  "littly_no": "24",
+  "product_number": "24",
+  "cta_sec": 4.0,
+  "product_name": "도블레 칼집나지 않는 항균도마, 차콜, 1개(중 345×237×2.5mm)",
+  "price": 18900,
+  "benefits": [
+    "국산 특허 TPU 소재라 칼집이 거의 안 남고, 대장균·황색포도상구균 99.9% 항균 시험 통과",
+    "중 사이즈 345×237mm, 손잡이 구멍과 물 흐름 홈, 유연해서 냄비에 바로 쏟기",
+    "식기세척기·끓는 물·전자레인지 10초 소독 가능, 국내산(도블레 진한공업)"
+  ],
+  "caution": "아주 안 나는 건 아니에요. 칼질 습관에 따라 흠집이 생기고, 양념·김치 색이 배일 수 있어요.",
+  "template": "product_short",
+  "real_photo_mode": true,
+  "reference_images": [
+    "short_17_before.png",
+    "short_17_before_detail.png",
+    "short_17_after_board.png",
+    "short_17_after_detail.png",
+    "short_17_coupang_main.png"
+  ],
+  "shot_plan": [
+    {"match": "도마 칼집", "visuals": ["real01", "real02"]},
+    {"match": "나무 도마는", "visuals": ["real02", "real01"]},
+    {"match": "그런데 이 도마는", "visuals": ["real03", "real04"]},
+    {"match": "국내산 특허", "visuals": ["real04", "real03"]},
+    {"match": "손잡이 구멍", "visuals": ["real03", "real04"]},
+    {"match": "휘어서 냄비에", "visuals": ["real04", "real03"]},
+    {"match": "커피 네 잔 값", "visuals": ["real05", "real03"]},
+    {"match": "단, 칼질 습관", "visuals": ["real02", "real04"]},
+    {"match": "도마 바꾸는 날", "visuals": ["real03", "real05"]}
+  ],
+  "cover_visual": "real03",
+  "sfx_profile": "kitchen_snap",
+  "product_en": "real photo of a charcoal dark grey flexible TPU cutting board with a rounded juice groove and a small hanging hole, lying flat on a light wooden kitchen countertop, no floating objects, no weird crank handle",
+  "image": "all",
+  "gpu": true,
+  "rife": true,
+  "upscale": false,
+  "preset_export": "viral_30fps",
+  "preset_subtitle": "viral",
+  "v4": true,
+  "fps": 30,
+  "force_init": true,
+  "script": [
+    "도마 칼집, 그 홈에 양념이랑 세균이 껴요.",
+    "나무 도마는 쓸수록 칼집이 깊어지죠.",
+    "그런데 이 도마는 TPU 소재라 칼집이 거의 안 남아요.",
+    "국내산 특허 소재에 항균 시험까지 통과했어요.",
+    "손잡이 구멍에 걸어 두고, 물은 둘레 홈으로 흘러내려요.",
+    "휘어서 냄비에 바로 쏟으면 돼요. 설거지도 금방이고요.",
+    "커피 네 잔 값, 만 팔천구백 원이에요.",
+    "단, 칼질 습관에 따라 흠집이 남고, 양념 색이 배기도 해요.",
+    "도마 바꾸는 날, 조리대부터 깨끗해져요. 설명란과 고정댓글에 있어요. 프로필에서 24번 보세요."
+  ],
+  "narration": "도마 칼집, 그 홈에 양념이랑 세균이 껴요. 나무 도마는 쓸수록 칼집이 깊어지죠. 그런데 이 도마는 TPU 소재라 칼집이 거의 안 남아요. 국내산 특허 소재에 항균 시험까지 통과했어요. 손잡이 구멍에 걸어 두고, 물은 둘레 홈으로 흘러내려요. 휘어서 냄비에 바로 쏟으면 돼요. 설거지도 금방이고요. 커피 네 잔 값, 만 팔천구백 원이에요. 단, 칼질 습관에 따라 흠집이 남고, 양념 색이 배기도 해요. 도마 바꾸는 날, 조리대부터 깨끗해져요. 설명란과 고정댓글에 있어요. 프로필에서 24번 보세요."
+}
