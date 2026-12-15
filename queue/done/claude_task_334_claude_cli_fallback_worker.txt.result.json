@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 319,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261215-132742_claude_task_334_claude_cli_fallback_worker_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-15 13:33:04"
+}
