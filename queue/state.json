@@ -5409,22 +5409,26 @@
     "qk_c7a281d160cc010a": {
       "name": "claude_task_355_contrast_visual_spec.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:7776:2026-12-15T07:35:06",
-        "pid": 7776,
-        "acquired_at": "2026-12-16 00:23:08",
-        "expires_at": "2026-12-16 00:33:08",
-        "renewed_at": "2026-12-16 00:23:08"
-      },
+      "lease": null,
       "created_at": "2026-12-16 00:14:13",
-      "updated_at": "2026-12-16 00:23:08",
+      "updated_at": "2026-12-16 00:25:09",
       "pending_since": "2026-12-16 00:14:13",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 117,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261216-002311_claude_task_355_contrast_visual_spec_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-16 00:25:09"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -5447,7 +5451,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-16 00:22:58"
+    "last_success_at": "2026-12-16 00:25:09"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
