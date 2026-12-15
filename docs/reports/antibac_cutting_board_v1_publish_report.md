@@ -27,3 +27,10 @@
 - 조치: final·report·voice_info·voice_raw 를 pre324 로 복원. 치환본은 `..._final_post324_rejected.mp4` 로 보관. 업로드 없음(qc 미실행).
 - 해결 아님: 위 qc_failed 줄 유효.
 - 다음 한 수: focus_short 의 발음 선검증 자동 치환(TPU→티피유·남아요→남습니다)을 이번 주문에서만 끄는 방법(또는 컷3 쉼표 변형만 허용)을 주열님이 정해 주면 재시도.
+
+## #325 결과
+- ① 결과: `status` published · `visibility` public · url https://youtube.com/shorts/bx6uPKU7V5s · 고정댓글 pinned_comment true(badge 확인 1회)
+- ② 바꾼 것: `tts_text_override`(llm=False)로 LLM 문장 바꿔쓰기 차단 · `tts_resynth` 두 문장(컷3 `…안 남아요.`, 컷9 `…배기도 해요.`) 대본 그대로 · `RESYNTH [3,9]` · fallback None · precheck pass(worst_cer 0.115) · 길이 43.1 → 44.0초
+- ③ 게이트: `qc.status` PASS · `stt.ratio` 0.963 · `number_miss_rate` 0.0 · `error_cuts` [] · `frames.problems` [] · kpi: 품질 KPI 4/5(⑤ 무음 0.5s(11.5~12.0s) 외 6곳·편차 9.5dB)
+- ④ 남은 것: 재생목록·AI 사용 라벨·리틀리(메인 담당, 리틀리 [24]는 등록 완료)
+- ⑥ 실패 없음. 전체 재합성·발음 선검증 치환 로그 없음.
