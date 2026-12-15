@@ -5544,12 +5544,18 @@
     "qk_146523dc3f5a054b": {
       "name": "claude_task_358_remotion_fix_and_render.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:8648:2026-12-16T00:51:14",
+        "pid": 8648,
+        "acquired_at": "2026-12-16 01:26:47",
+        "expires_at": "2026-12-16 01:36:47",
+        "renewed_at": "2026-12-16 01:26:47"
+      },
       "created_at": "2026-12-16 01:04:40",
-      "updated_at": "2026-12-16 01:04:40",
+      "updated_at": "2026-12-16 01:26:47",
       "pending_since": "2026-12-16 01:04:40",
       "next_retry_at": null,
       "last_error": null,
