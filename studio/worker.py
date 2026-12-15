@@ -92,6 +92,15 @@ COMFY_URL = "http://127.0.0.1:8188"
 COMFY_BAT = ROOT / "5_start_comfyui.bat"
 DEFAULT_POLL = 30
 LOG_DIR = ROOT / "output" / "worker"
+# ---- 작업 #334: 클로드 한도 소진 시 백업 코딩 워커 (경로는 호출 시점에 LOG_DIR 기준으로 만든다)
+CLAUDE_LIMIT_STATE_NAME = "claude_limit.json"
+CLAUDE_FALLBACK_USAGE_NAME = "fallback_usage.jsonl"
+CLAUDE_LIMIT_COOLDOWN_MIN = int(os.environ.get("CLAUDE_LIMIT_COOLDOWN_MIN") or 30)   # 리셋 시각을 못 읽었을 때
+CLAUDE_LIMIT_MAX_MIN = int(os.environ.get("CLAUDE_LIMIT_MAX_MIN") or 180)            # 리셋이 멀어도 클로드를 이만큼만 건너뛴다
+LIMIT_PATTERNS = tuple(re.compile(p, re.I) for p in (
+    r"you'?ve hit your .{0,30}limit", r"\b(5-hour|session|weekly|opus|sonnet) limit reached",
+    r"usage limit reached", r"claude ai usage limit", r"rate_limit_error",
+    r"quota exceeded", r"out of extra usage", r"\b429\b"))
 # GPU 렌더·코드 수정은 모든 실행 경로에서 한 번에 하나만. 재진입 불가이므로 process*() 안에서는 잡지 않는다.
 HEAVY_LOCK = threading.Lock()
 CAND_NAMES = ("shorts-queue",)
@@ -1334,7 +1343,8 @@ def parse_claude_output(s: str) -> tuple[str, dict]:
     text = d.get("result")
     if not isinstance(text, str):
         text = d.get("error") if isinstance(d.get("error"), str) else ""
-    keys = ("usage", "total_cost_usd", "num_turns", "session_id", "is_error", "subtype", "duration_ms")
+    keys = ("usage", "total_cost_usd", "num_turns", "session_id", "is_error", "subtype", "duration_ms",
+            "api_error_status")
     return text, {k: d[k] for k in keys if k in d}
 
 
@@ -1642,6 +1652,106 @@ class _NoProgress:
     def fail(self, *a, **k): pass
 
 
+def is_claude_limit(rc, text, stderr, meta) -> bool:
+    """claude 가 '실패'했고 그 이유가 한도일 때만 True. 성공(rc 0, is_error 거짓)은 본문에 어떤 단어가 있어도 False."""
+    meta = meta or {}
+    if rc == 0 and not meta.get("is_error"):
+        return False
+    if meta.get("api_error_status") == 429:
+        return True
+    blob = f"{text}\n{stderr}\n{meta.get('subtype')}\n{meta.get('result')}"
+    return any(p.search(blob) for p in LIMIT_PATTERNS)
+
+
+_WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+_RESET_RE = re.compile(r"resets?\s+(?:(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?", re.I)
+
+
+def parse_reset_minutes(text, now=None) -> int | None:
+    """'resets 3:45pm' / 'resets Mon 12:00am' → 지금부터 남은 분(1..CLAUDE_LIMIT_MAX_MIN). 못 읽으면 None."""
+    from datetime import timedelta
+    for m in _RESET_RE.finditer(text or ""):
+        wd, hh, mm, ap = m.group(1), int(m.group(2)), m.group(3), (m.group(4) or "").lower()
+        if not mm and not ap:
+            continue                                  # 'resets 5' 같은 모호한 숫자는 시각으로 보지 않는다
+        if ap:
+            if not 1 <= hh <= 12:
+                continue
+            hh = hh % 12 + (12 if ap == "pm" else 0)
+        if hh > 23 or int(mm or 0) > 59:
+            continue
+        now = now or datetime.now()
+        t = now.replace(hour=hh, minute=int(mm or 0), second=0, microsecond=0)
+        if wd:
+            t += timedelta(days=(_WEEKDAYS.index(wd.lower()) - now.weekday()) % 7)
+            if t <= now:
+                t += timedelta(days=7)
+        elif t <= now:
+            t += timedelta(days=1)
+        return max(1, min(CLAUDE_LIMIT_MAX_MIN, int((t - now).total_seconds() // 60) + 1))
+    return None
+
+
+def note_limit(text, meta=None) -> dict:
+    """한도 상태 파일을 원자적으로 기록한다. 예외는 삼킨다."""
+    from datetime import timedelta
+    hint = _RESET_RE.search(text or "")
+    minutes = parse_reset_minutes(text) or CLAUDE_LIMIT_COOLDOWN_MIN
+    t = datetime.now()
+    st = {"schema": "claude_limit_v1", "active": True, "detected_at": t.strftime("%Y-%m-%d %H:%M:%S"),
+          "reset_hint": hint.group(0).strip() if hint else "", "kind": "usage_limit",
+          "until": (t + timedelta(minutes=minutes)).strftime("%Y-%m-%d %H:%M:%S")}
+    try:
+        p = LOG_DIR / CLAUDE_LIMIT_STATE_NAME
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, p)
+    except Exception:
+        pass
+    return st
+
+
+def limit_active() -> dict | None:
+    p = LOG_DIR / CLAUDE_LIMIT_STATE_NAME
+    try:
+        st = json.loads(p.read_text(encoding="utf-8"))
+        if st.get("active") and datetime.strptime(st["until"], "%Y-%m-%d %H:%M:%S") > datetime.now():
+            return st
+    except Exception:
+        pass
+    clear_limit()
+    return None
+
+
+def clear_limit() -> None:
+    try:
+        (LOG_DIR / CLAUDE_LIMIT_STATE_NAME).unlink(missing_ok=True)
+    except Exception:
+        pass
+
+
+def _run_fallback(text: str, fh, pg, root: Path | None = None, name: str = "") -> dict:
+    from studio import fallback_coder           # 지연 import — 워커 시작 비용 0
+    ok, detail = fallback_coder.available()
+    if not ok:
+        return {"ok": False, "available": False, "error": f"백업 제공자 없음({detail})", "label": "", "turns": 0}
+    pg.update(20, "백업 코더 실행 중")
+    r = fallback_coder.run(text, root=root or ROOT, log=lambda m: log(m, fh))
+    try:
+        with (LOG_DIR / CLAUDE_FALLBACK_USAGE_NAME).open("a", encoding="utf-8") as uf:
+            uf.write(json.dumps({"at": now(), "task": name, "provider": r.get("provider"), "model": r.get("model"),
+                                 "turns": r.get("turns"), "seconds": round(r.get("seconds") or 0, 1),
+                                 "ok": r.get("ok")}, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+    return {**r, "available": True}
+
+
+def _fallback_enabled() -> bool:
+    return (os.environ.get("CLAUDE_FALLBACK") or "1").strip() != "0"
+
+
 def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None = None, lane: str = "heavy") -> bool:
     """result 를 주면 {"executed", "rc", "reason"} 를 채운다. executed = 파일을 done/ 으로 옮기고 실행 단계에 들어갔는가."""
     light = light or lane == "light"
@@ -1695,17 +1805,51 @@ def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None 
             raise RuntimeError("git 스냅샷 실패 - 안전을 위해 실행하지 않습니다.")
         log("(2) claude -p 실행", fh)
         pg.update(10, "클로드 작업 중 (끝나면 100%)")
-        cmd = claude_cmd(light=light)
-        env = claude_env()
-        if wt is not None:
-            env.update(SHORTS_LANE="code", SHORTS_MAIN_ROOT=str(ROOT), SHORTS_WORKTREE=str(wt),
-                       GIT_PUSH_LOCK_FILE=str(gitlock.lock_path(ROOT)))
-            if LANE_VENV_PY.exists():
-                env["PATH"] = str(LANE_VENV_PY.parent) + os.pathsep + env.get("PATH", "")
-        r = subprocess.run(cmd, input=text, cwd=str(work), capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=CLAUDE_TIMEOUT, env=env, creationflags=NOWIN)
-        result["rc"] = r.returncode
-        out_text, meta = parse_claude_output(r.stdout)
+        fb_on = _fallback_enabled()
+        lim = limit_active() if fb_on else None
+        limited, r = bool(lim), None
+        if lim:
+            log(f"[claude] 한도 대기 중({lim.get('reset_hint') or '리셋 미상'}, ~{lim.get('until')}) — 백업으로 시작: {name}", fh)
+        else:
+            cmd = claude_cmd(light=light)
+            env = claude_env()
+            if wt is not None:
+                env.update(SHORTS_LANE="code", SHORTS_MAIN_ROOT=str(ROOT), SHORTS_WORKTREE=str(wt),
+                           GIT_PUSH_LOCK_FILE=str(gitlock.lock_path(ROOT)))
+                if LANE_VENV_PY.exists():
+                    env["PATH"] = str(LANE_VENV_PY.parent) + os.pathsep + env.get("PATH", "")
+            r = subprocess.run(cmd, input=text, cwd=str(work), capture_output=True, text=True, encoding="utf-8",
+                               errors="replace", timeout=CLAUDE_TIMEOUT, env=env, creationflags=NOWIN)
+            result["rc"] = r.returncode
+            out_text, meta = parse_claude_output(r.stdout)
+            if fb_on and is_claude_limit(r.returncode, out_text, r.stderr, meta):
+                limited, lim = True, note_limit(out_text or r.stderr or "", meta)
+                log(f"[claude] 한도 감지({lim.get('reset_hint') or '리셋 미상'}) — 백업 전환: {name}", fh)
+            elif fb_on and r.returncode == 0:
+                clear_limit()
+        if limited:
+            fb = _run_fallback(text, fh, pg, root=work, name=name)
+            if not fb.get("available"):
+                result.update(executed=False, reason=f"클로드 한도 대기 + {fb['error']}")
+                try:
+                    shutil.move(str(dst), str(f))          # 큐에 남겨 다음 주기에 재시도
+                except Exception:
+                    pass
+                log(f"[claude] {result['reason']} — 시도 횟수 없이 다음 주기에 재시도", fh)
+                return False
+            result["fallback"] = fb["label"]
+            steps = " / ".join(f"{s['turn']} {s['tool']}" + (f"({s['args'].get('path') or s['args'].get('cmd') or ''})"
+                               if s["tool"] in ("read", "write", "edit", "run", "list", "grep") else "")
+                               for s in fb.get("steps", []))
+            res_log.write_text(
+                f"[{now()}] task {name} (백업 {fb['label'].strip('[]')}, {fb['turns']}턴 {fb['seconds']:.0f}s)\n"
+                f"---- fallback ----\n{fb['label']}\nok: {fb['ok']} · 오류: {fb.get('error') or '-'}\n단계: {steps}\n"
+                f"diff:\n{fb.get('diff') or '(없음)'}\n---- 지시서 ----\n{text}\n", encoding="utf-8")
+            if fb["ok"]:
+                pg.done(f"백업 완료 ({fb['seconds']:.0f}초)")
+                log(f"=== 백업 task 완료: {name} {fb['label']} ({fb['seconds']:.0f}s) ===", fh)
+                return True
+            raise RuntimeError(f"백업 코더 실패: {fb['error']}")
         model, mt = _model_of(cmd), _max_turns_of(cmd)
         uline = usage_line(meta, model, mt) if meta else "usage: (json 출력 아님 - 기록 없음)"
         res_log.write_text(f"[{now()}] task {name} (코드 {r.returncode}, {time.time() - t0:.0f}s)\n\n"

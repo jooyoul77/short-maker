@@ -110,9 +110,12 @@ class StoreRunner:
                 executed = not f.exists()           # 파일을 가져가기 전에 실패하면 실행 안 한 것
             if ok:
                 logs = sorted((qq / "done").glob(f"*_{f.stem}_result.log"))
-                self.store.complete(key, {"rc": 0, "seconds": int(time.time() - t0),
-                                          "log": str(logs[-1] if logs else self.local / "worker.log"),
-                                          "outputs": new_files(qq / "rendered", t0)})
+                payload = {"rc": 0, "seconds": int(time.time() - t0),
+                           "log": str(logs[-1] if logs else self.local / "worker.log"),
+                           "outputs": new_files(qq / "rendered", t0)}
+                if info.get("fallback"):
+                    payload["fallback"] = info["fallback"]
+                self.store.complete(key, payload)
                 self.hb.success()
             elif not executed:
                 f.unlink(missing_ok=True)
