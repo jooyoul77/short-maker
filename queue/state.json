@@ -4680,22 +4680,26 @@
     "qk_f75d6349949a9e3c": {
       "name": "claude_task_332_nvidia_ollama_fallback.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:7776:2026-12-15T07:35:06",
-        "pid": 7776,
-        "acquired_at": "2026-12-15 13:19:52",
-        "expires_at": "2026-12-15 13:32:21",
-        "renewed_at": "2026-12-15 13:22:21"
-      },
+      "lease": null,
       "created_at": "2026-12-15 13:14:25",
-      "updated_at": "2026-12-15 13:19:52",
+      "updated_at": "2026-12-15 13:23:39",
       "pending_since": "2026-12-15 13:14:25",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 224,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261215-131954_claude_task_332_nvidia_ollama_fallback_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-15 13:23:39"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -4718,7 +4722,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-15 13:19:21"
+    "last_success_at": "2026-12-15 13:23:39"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
