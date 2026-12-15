@@ -1,0 +1,18 @@
+{
+  "rc": 0,
+  "seconds": 789,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261216-000510_claude_task_353_cozy_forest_90min_upload_result.log",
+  "outputs": [
+    "cozy_forest_path_90min_upload_report.json",
+    "cozy_forest_path_preview_30s.mp4",
+    "cozy_forest_path_short1_vertical_upload_report.json",
+    "cozy_forest_path_short2_vertical_upload_report.json",
+    "cozy_forest_path_short3_vertical_upload_report.json",
+    "cozy_forest_path_upload_report.json",
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-16 00:18:20"
+}
