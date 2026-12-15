@@ -1,0 +1,42 @@
+# 작업 #335 — 윈도우 데스크톱 미니비서 MVP 1호기 (대화 + 작업현황 리스트)
+
+작성: 금떵이 2026-12-15 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 집 PC(Windows)에서 실행
+성격: **새 도구 1개 추가 + 단위 테스트 + 보고서.** 기존 파이프라인·워커·큐 동작은 그대로 둔다.
+한 줄: 브라우저가 아니라 **윈도우 창 프로그램**으로, 왼쪽에서 대화·코드 작업을 시키고 오른쪽에서 그 작업의 대기/진행/완료/실패·완료 체크와 `short-maker` 큐 현황을 보는 '미니비서 1호기'. 실행은 **완전 무료**(로컬 Ollama + 무료 5단 API)로만.
+
+## 0. 고정 조건
+
+- 기준: 이 지시서를 집은 시점의 `git rev-parse HEAD`(pull 후). **세부 설계·UI 배치·모듈 분리·파일 이름은 클로드가 정한다** — 이 지시서는 요구사항과 제약만 준다.
+- GPU: 필요 없음. 로컬 Ollama(`127.0.0.1:11434`)가 이미 있고 `qwen3:14b`·`gemma4:12b`를 쓴다.
+- 롤백: 새 파일만 지우면 원상복구(기존 파일 수정은 최소). 기존 모듈을 고쳐야 했다면 한 줄 근거를 보고서에 남긴다.
+- 불가침: `studio/.env`, `queue/`(읽기만), 기존 워커·스케줄러·렌더·업로드 경로. 커밋·푸시는 평소 워커 규칙대로.
+- 무료 원칙: 유료 API·유료 구독·새 패키지 설치 금지. UI는 Python 표준 `tkinter`(설치 0). `.exe`는 PyInstaller가 **이미 있을 때만** 빌드되는 스크립트로 두고, 설치를 시도하지 않는다.
+
+## 1. 요구사항
+
+1. **윈도우 데스크톱 창**(tkinter). 더블클릭 실행용 `.bat` 1개 — 저장소 루트의 `NN_*.bat` 관례에서 빈 번호, `studio\.venv\Scripts\pythonw.exe`로 콘솔 없이 실행. 선택적 `.exe` 빌드용 `.bat` 1개. 앱은 저장소 루트 기준 상대경로로 동작.
+2. **2단 레이아웃** — 왼쪽: 대화 히스토리 + 입력창(한국어), 위쪽에 엔진 선택 `자동 5단 무료 체인` / `로컬 Ollama 전용(0원)`. 오른쪽: 작업 현황 리스트.
+3. **작업 현황 리스트** — 대기 🕒 / 진행 ⏳ / 완료 ✅ / 실패 ❌, 항목마다 **수동 완료 체크박스**, 하단에 `queue/state.json`(읽기 전용)의 진행·최근 항목 표시.
+4. **작업 실행** — 일반 질문은 대화로 바로 응답. 파일·코드 작업 지시는 **백그라운드 스레드**로 돌려 창이 멈추지 않게 하고, 끝나면 리스트 상태를 자동 갱신. tkinter 위젯은 메인 스레드에서만 만진다(작업 스레드 → `after()`·큐로 전달).
+5. **대화 히스토리 유지** — 앱 실행 중 유지, 재시작 후 복원 여부는 클로드 판단. 어두운 테마 권장(오래 봐도 눈이 편하게).
+6. **앱 상태 파일은 저장소 밖 또는 `.gitignore` 대상**에 둔다 — 워커가 커밋·푸시할 때 잡음이 생기지 않게.
+
+## 2. 재사용 (새 구조를 만들지 말 것 — 아래는 실측 시그니처)
+
+- `studio/gemini_text.generate(prompt, api_key=None, models=None, config=None, transport=None, max_calls=None) -> {"text","error","model","calls","provider","fallbacks"}` — Gemini 실패 시 Groq → OpenRouter(:free) → NVIDIA NIM → 로컬 Ollama. **수정하지 말고 호출만.**
+- `studio/fallback_coder.run(task_text, root=ROOT, max_turns=None, timeout=None, generate=None, clock=..., log=None) -> {"ok","provider","model","turns","seconds","label","steps","error","diff"}` — 파일·코드 작업 도구 루프(샌드박스, `git push`·설치 차단). **수정하지 말고 호출만**; 진행 로그는 `log=` 콜백으로 받아 오른쪽 리스트·대화창에 흘린다.
+- 엔진 '로컬 전용'은 위 두 모듈을 건드리지 않고 감싸서 만든다(예: `generate` 자리에 Ollama만 부르는 함수를 주입).
+- 테스트는 `tests/conftest.py`의 autouse `SHORTS_NO_LLM_FALLBACK=1` 아래에서 **네트워크 0**으로 돈다 → `generate`·실행기를 주입 가능하게 설계한다.
+
+## 3. 테스트·보고서
+
+- `tests/test_mini_assistant_mvp_335.py` — headless(GUI 없이) 통과: ① 작업 리스트 상태 전이(대기→진행→완료/실패)와 수동 체크 ② 엔진 라우팅(자동/로컬) ③ `queue/state.json` 파싱(빈 파일·깨진 JSON도) ④ 대화 히스토리 추가·길이 제한 ⑤ 작업 스레드 결과 반영(가짜 실행기 주입).
+- `docs/reports/335_mini_assistant_mvp_report.md` — 만든 파일 목록, 실행 방법(더블클릭 경로), 화면 구성, 되는 것/안 되는 것, `pytest` 결과, 롤백 방법, 수동 확인 필요 항목.
+
+## 4. 하지 말 것
+
+- 설치·결제·유료 API·`pip install`. `queue/` 쓰기, 워커·스케줄러 재시작, 기존 렌더·업로드 경로 변경.
+
+## 5. 보고 6필드
+
+①커밋 해시 ②변경·추가 파일 ③테스트 결과(통과 수) ④실행 방법 ⑤알려진 한계 ⑥주열님이 직접 해야 할 것
