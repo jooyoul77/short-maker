@@ -4837,12 +4837,18 @@
     "qk_099e23f89934b228": {
       "name": "claude_task_338_openrouter_muse_ember.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:7776:2026-12-15T07:35:06",
+        "pid": 7776,
+        "acquired_at": "2026-12-15 14:12:08",
+        "expires_at": "2026-12-15 14:22:08",
+        "renewed_at": "2026-12-15 14:12:08"
+      },
       "created_at": "2026-12-15 14:12:02",
-      "updated_at": "2026-12-15 14:12:02",
+      "updated_at": "2026-12-15 14:12:08",
       "pending_since": "2026-12-15 14:12:02",
       "next_retry_at": null,
       "last_error": null,
