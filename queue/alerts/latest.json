@@ -1,12 +1,12 @@
 {
  "schema": "queue_alert_v1",
- "id": "20261216T003804-dead_letter-claude_task_358_remotion_fix_and_rendert-e5118b",
- "at": "2026-12-16T00:38:04+09:00",
+ "id": "20261216T004233-dead_letter-claude_task_359_blog_youtube_cross_funne-ca8edf",
+ "at": "2026-12-16T00:42:33+09:00",
  "kind": "dead_letter",
  "source": "worker",
- "subject": "claude_task_358_remotion_fix_and_render.txt",
+ "subject": "claude_task_359_blog_youtube_cross_funnel.txt",
  "day": "2026-12-16",
  "reason": "claude 종료 코드 1",
- "report_path": "queue/dead_letter/claude_task_358_remotion_fix_and_render.txt.error.json",
+ "report_path": "queue/dead_letter/claude_task_359_blog_youtube_cross_funnel.txt.error.json",
  "tagged": true
 }
