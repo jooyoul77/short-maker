@@ -1,0 +1,264 @@
+# 작업 #345 — Gortex 코드그래프 연동 + `deep-research` 스킬 + 애니메이션 스킬 3종
+
+작성: 금떵이 2026-12-15 16:40 KST · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 집 PC(Windows)에서 실행
+성격: **리포 코드 0줄 · 영상 렌더 0회 · 업로드 0회 · 설치 3건은 모두 리포 밖.** 리포에는 보고서 1개 + `.gitignore` 2~3줄만.
+한 줄: **Gortex(코드 지도·토큰 절감) 를 집 PC에 깔아 `D:\shorts-maker` 를 추적시키고, 구글 `deep-research` 스킬과 애니메이션 스킬 3종(`graph`·`map-route`·`minimal-graphics`)을 `~/.claude/skills` 에 넣는다.**
+
+> 주열님 지시(2026-12-15): ① 유튜브에서 본 **Gortex 설치 + `D:\shorts-maker` 연동** ② `google-gemini/demolab` 의 **`deep-research`** 활용 ③ `maverickmaltin/claude-animate-skills` 중 **graph·map-route·minimal-graphics 3종만 선별 설치**(zachdfilms·stick-figure·breakdown 제외).
+
+## 0. 고정 조건 (어기면 이 작업은 실패다)
+
+- **기준**: 시작할 때 `git pull --ff-only`. **시작 HEAD·끝 HEAD 를 보고서에 적는다.** `#337`~`#344` 결과를 되돌리지 않는다.
+- **리포에 새로 만드는 것**: `docs/reports/345_gortex_and_skills_report.md` 1개. **수정은 `.gitignore` 2~3줄뿐.**
+- **수정 금지**: `queue/`(읽기만 — `git add` 금지, 워커 몫), `studio/`, `tests/`, `presets/`, `blog_auto/`, `stats_longform/`, `ai_gateway/`, `.env`(열람·출력 금지), 그 밖의 `docs/`.
+- **설치는 리포 밖**: 프로그램 `%LOCALAPPDATA%\Programs\gortex\`, 스킬 `%USERPROFILE%\.claude\skills\`, 백업 `%USERPROFILE%\.claude\backup-345\`. **`D:\shorts-maker\.claude\` 에 스킬을 만들지 않는다.**
+- **`gortex install`/`init` 은 반드시 `--no-hooks`.** 이유는 §1-4 — 기본 훅 자세(posture)가 **`deny`** 라서 Claude Code 의 `Read`/`Grep`/`Bash`(`sed -i`·`>`·`tee`)를 **인덱스된 파일에 대해 하드 차단**한다. 무인 워커(`claude -p`)가 파일을 읽어 일하는 방식과 정면 충돌한다.
+- **`gortex install` 은 `--agents=claude-code`** 로 한정한다(다른 AI 도구의 설정 파일을 건드리지 않는다).
+- **금지**: `pip install`·`npm install`·`npx`, `playwright install`, 영상 렌더, 유튜브·네이버·드라이브 업로드, 워커·스케줄러 조작(`schtasks`·`24_*`·`27_*`), `git push --force`, **`~/.claude/` 안의 기존 항목 삭제**, `~/.claude.json`·`.env` **내용 출력**(키 목록만 본다), `gortex eval`/`bench`(수 분~수십 분).
+- **롤백**: 리포는 이 작업 커밋 `git revert <sha>`. gortex 는 `gortex daemon stop` → `%LOCALAPPDATA%\Programs\gortex` 폴더와 `%USERPROFILE%\.claude\backup-345\` 백업을 되돌리면 원상복구. 스킬은 폴더만 옮기면 빠진다(지울지는 사람이 정한다).
+- **호출 예산: 셸 호출 45회 · 35분.** 넘으면 그때까지 것을 커밋하고 멈춘다. **이미 읽은 파일은 다시 읽지 않는다.**
+- **셸은 Git Bash**: `$HOME` = `C:\Users\<사용자>`(= `C:\Users\ohjoo`). 리포 밖 경로도 Bash 로 접근 가능하다.
+- **인덱싱 시간 상한 8분**(track·init 각각). 넘으면 중단하고 그때까지 상태를 보고한다(실패로 적는다).
+
+## 1. 이미 확인된 사실 — 다시 조사하지 않는다 (금떵이 원격 실측, 2026-12-15 16:40 KST)
+
+1. **`zzet/gortex` 실재**: Apache-2.0 · ★2,935 · main HEAD `9c9e5c224a63a3d6104ede376fc38ddbf76a17e2` · **최신 릴리스 `v0.64.13`(2026-12-09)** · Windows 자산 `gortex_windows_amd64.zip`(+ sigstore `.sig`/`.pem`, `checksums.txt`).
+   설치 스크립트 `https://get.gortex.dev/install.ps1` **HTTP 200 · 7,522 bytes**. 동작: 서명된 Windows 릴리스 zip 을 받아 **SHA-256 검증** 후 `%LOCALAPPDATA%\Programs\gortex\gortex.exe` 설치 + **사용자 PATH 추가**(`GORTEX_INSTALL_DIR`·`GORTEX_NO_PATH`·`GORTEX_VERSION` 로 조정 가능).
+2. **공식 순서(README Quick Start)**: `gortex install` → `gortex daemon start --detach` → `gortex track <repo>` → `cd <repo> && gortex init`. 지시서 원안과 같다.
+3. **`gortex install` 이 쓰는 것(docs/agents.md)**: `~/.claude.json` 의 MCP 항목, `~/.claude/skills/gortex-*`(21개 스킬 본문), `~/.claude/commands/gortex-*.md`, `~/.claude/agents/`, **user-level 훅**, 그리고 instruction profile 이 `~/.claude/CLAUDE.md` 에 @include. → **모든 클로드 세션(무인 워커 포함)에 영향**이 간다. `--no-hooks` 로 훅만 생략할 수 있고, `--agents=claude-code` 로 어댑터를 한정한다. `--dry-run --json` 으로 쓰기 전 계획을 볼 수 있다.
+4. **훅 자세**: Claude Code 기본은 `deny` — 인덱스된 파일의 통짜 `Read`, `Grep`, `Bash` 의 `sed -i`/`>`/`tee` 를 **하드 차단**하고 그래프 도구로 돌린다. `enrich`·`consult-unlock`·`nudge` 도 있다. **그래서 이번엔 훅 없이(--no-hooks) 간다.** 훅을 켜는 판단은 주열님이 보고서를 보고 한다.
+5. **`gortex init` 이 쓰는 것**: `.mcp.json`, `.claude/*`(settings·`skills/generated/`), `AGENTS.md` communities 블록, `CLAUDE.md` import/overview. 플래그: `--yes`(프롬프트 생략) · `--no-hooks` · `--no-skills`(커뮤니티 스킬 생성 생략) · `--lsp-build-trust off`(빌드 실행 LSP 동의 화면 회피) · `--dry-run --json`.
+6. **이 리포의 현재 상태(금떵이 확인)**: `CLAUDE.md` **4,893 bytes** · `AGENTS.md` **1,531 bytes** — 둘 다 **손으로 다듬은 작업 규칙**이다(그 안에 이미 `Graphify` 지도 사용 규칙이 있다). `.mcp.json`·`.claude/`·`.gortex.yaml` 은 **없다**. `.git/hooks` 에 sample 외 훅 **없다**. 추적 파일 1,342개 → 인덱싱은 수십 초 규모.
+7. **커밋 도구 주의**: `tools/git_push_locked.py` 는 `git add -A -- . :(exclude)queue` 로 **모든 변경을 쓸어 담는다.** 그래서 gortex 가 리포에 만든 산출물은 **커밋되지 않도록 `.gitignore` 처리**한다(안 하면 다음 작업 커밋에 섞인다).
+8. **`google-gemini/demolab`**: Apache-2.0 · ★7,803 · main HEAD `482f4ef68d6faf4daca4443aca7a63d073f8f21d`. `deep-research` 스킬은 **`skills/deep-research/SKILL.md` 단 1개 파일**이다(scripts·references 없음) → 복사 1회면 끝. 실측 **2,200 bytes** · **sha256 `8a6281487e06c65348a51eb0862b1f1782c8355cf1ceece096350f66acd86b8e`** · frontmatter `name: deep-research` · `version: "1.0.0"` · `license: Apache-2.0`.
+9. **`maverickmaltin/claude-animate-skills`**: **MIT(코드)** · ★49 · main HEAD `69c71171ca152d95c4d45d2dba6fb2f0ac34e3c9`. 각 스킬 폴더 자기완결: `SKILL.md` + `assets/template.html` + `examples/*.json` + `scripts/render.py`(네 스킬 공통 10,597 bytes 동일 파일) — `map-route` 만 `scripts/route.py` 추가.
+   실측 SKILL.md: `graph` **5,249 bytes / sha256 `2c08305b840f57b56d22d47e1f438e8377237dee50ed4c05823545c5414b129a`** · `map-route` **4,618 / `f0fa4a7f70a7800f0f2c1d8f686c8e91da666187c0c9322f59e66174ab458860`** · `minimal-graphics` **6,065 / `47e585da5cbf7cc3cedc5285f7f515694a15bdd6d3cae9072722791f1b6d110e`**.
+   파일 수: graph **5** · map-route **5** · minimal-graphics **8**.
+10. **애니메이션 의존성**: Python 3.8+ · `playwright`(파이썬 패키지) · **Google Chrome 또는 Edge**(없으면 chromium 필요) · **ffmpeg**(PATH 또는 `imageio-ffmpeg`). `scripts/render.py --check` 가 `{python, playwright, browser, ffmpeg, ready, fix[]}` JSON 으로 알려준다. → **설치하지 말고 `--check` 결과만 기록**한다(있는지 없는지가 이 작업의 확인 사항).
+11. **`map-route` 주의**: 렌더할 때 OpenStreetMap/Nominatim/OSRM 네트워크를 쓰고, **영상에 attribution 줄이 남는다**(ODbL). 상업 채널에 쓸 때 이 줄은 지우면 안 된다 — 보고서에 적는다.
+12. **세션 토큰(실측 description)**: `graph` 185 + `map-route` 192 + `minimal-graphics` 202 + `deep-research` 278 = **857 bytes(≈250토큰)/세션**. gortex 는 스킬 21개 + 명령 + `~/.claude/CLAUDE.md` @include 가 붙으므로 **실제 개수·바이트를 재서** 적는다(주열님은 토큰에 민감하다).
+13. 클로드 홈은 `C:\Users\ohjoo`(워커 계정 `joo\ohjoo`).
+
+## 2. 사전 기록·백업 (셸 2회)
+
+```bash
+SK="$HOME/.claude/skills"; BK="$HOME/.claude/backup-345"; mkdir -p "$BK" "$SK"
+ls -1 "$SK" > "$BK/skills_before.txt" 2>/dev/null; echo "skills_before=$(ls -1 "$SK" | wc -l)"
+for f in "$HOME/.claude.json" "$HOME/.claude/CLAUDE.md" "$HOME/.claude/settings.json"; do [ -f "$f" ] && cp -f "$f" "$BK/" ; done
+ls -l "$BK"; wc -c "$HOME/.claude.json" "$HOME/.claude/CLAUDE.md" 2>/dev/null
+claude --version; python --version 2>&1; cd /d/shorts-maker && git rev-parse HEAD && git status --porcelain
+```
+- 백업은 **리포 밖**(`~/.claude/backup-345`). **`~/.claude.json` 내용은 출력하지 않는다**(길고 로컬 설정이 들어 있다). 시작 HEAD 와 `git status` 가 깨끗한지 기록.
+- `.bak345`·`.bak343`·`.bak344` 는 이번 작업에서 **만들지 않는 한 목록에 없다.** 있으면 그대로 적는다.
+
+## 3. A단계 — Gortex 설치
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://get.gortex.dev/install.ps1 | iex" 2>&1 | tail -15
+GX="$LOCALAPPDATA/Programs/gortex/gortex.exe"; [ -x "$GX" ] || GX="$USERPROFILE/AppData/Local/Programs/gortex/gortex.exe"
+[ -x "$GX" ] || GX="$(command -v gortex)"
+"$GX" --version
+```
+- PATH 는 **다음 셸부터** 적용된다 → 이번 작업 내내 `"$GX"` 절대경로를 쓴다.
+- 기대: `v0.64.13` (다르면 **실제 값**을 적는다).
+
+## 4. B단계 — `install` → daemon → track → init
+
+### 4-1. 계획 먼저(쓰기 없음) + 설치
+```bash
+"$GX" install --dry-run --json > "$BK/install_plan.json" 2>&1; head -30 "$BK/install_plan.json"
+"$GX" install --agents=claude-code --no-hooks 2>&1 | tail -25
+"$GX" doctor --json > "$BK/doctor1.json" 2>&1; head -40 "$BK/doctor1.json"
+"$GX" telemetry status
+```
+- 기대: MCP·스킬·슬래시 명령 설치, **훅 없음**. `--agents=claude-code` 로 다른 AI 도구 설정은 건드리지 않는다.
+- 설치 후 상태를 **숫자로** 기록:
+```bash
+ls -1d "$SK"/gortex-* 2>/dev/null | wc -l
+ls -1 "$HOME/.claude/commands" 2>/dev/null | grep -c gortex
+wc -c "$HOME/.claude/CLAUDE.md" 2>/dev/null
+python -c "import json,os;d=json.load(open(os.path.expanduser('~/.claude.json')));print('mcp_keys',sorted(d.get('mcpServers',{}).keys()))" 2>&1
+claude mcp list 2>&1 | grep -i gortex | head -5
+```
+- **`~/.claude/CLAUDE.md` 는 설치 전후 바이트를 비교**하고, 늘었으면 **추가된 줄만** 보고서에 인용한다(`diff "$BK/CLAUDE.md" "$HOME/.claude/CLAUDE.md"`). 백업이 없었다면(= 설치 전에는 파일이 없었다) `user_claude_md_delta` 를 **"신규 N bytes"** 로 적는다. 여기에 @include·지시문이 붙으면 **모든 세션이 그 문장을 읽는다**는 뜻이므로 토큰 영향으로 적는다.
+
+### 4-2. daemon + track
+```bash
+"$GX" daemon start --detach; sleep 4; "$GX" daemon status 2>&1 | head -25
+"$GX" track 'D:\shorts-maker' 2>&1 | tail -10
+"$GX" repos --json 2>&1 | head -20
+```
+- 기대: 데몬 PID·가동, `shorts-maker` 추적, 인덱싱 시작. **8분 상한** — `"$GX" repos --json` 에 head-commit·last-indexed 가 채워지는지로 판정한다.
+
+### 4-3. 리포 안 `init` (쓰기 전 계획 → 실행)
+```bash
+cd /d/shorts-maker
+"$GX" init --dry-run --json > "$BK/init_plan.json" 2>&1; head -40 "$BK/init_plan.json"
+"$GX" init --yes --agents=claude-code --no-hooks --no-skills --lsp-build-trust off 2>&1 | tail -30
+git status --porcelain; git diff --stat
+```
+- `--no-skills`: 커뮤니티 라우팅 스킬 생성 생략(토큰·미검토 산출물 방지). `--lsp-build-trust off`: 프로젝트 빌드 코드를 실행하는 LSP 를 켜지 않는다(대화형 화면 회피 + 보안).
+- **8분 상한.** 넘으면 중단하고 `git status` 를 그대로 보고.
+
+## 5. C단계 — 간섭 점검 (이 작업의 핵심 · 반드시 한다)
+
+```bash
+cd /d/shorts-maker
+git status --porcelain -- studio/ | wc -l                       # 0 이어야 한다
+git diff --stat -- studio/                                      # 비어 있어야 한다
+ls .git/hooks | grep -v '\.sample$' ; echo "hooks_rc=$?"       # 비어 있어야 한다
+"$GX" githook status 2>&1 | head -10                            # 설치 안 됨이 정상
+git diff --stat
+git diff -- CLAUDE.md AGENTS.md > "$BK/gortex_init_guidance.diff"; wc -l "$BK/gortex_init_guidance.diff"
+git fetch origin -q && git pull --ff-only 2>&1 | tail -3
+```
+- `studio/` 변경 **0**(위 `wc -l` 이 `0`)이어야 한다. `.git/hooks` 에 새 훅이 있으면 **`gortex` 가 git 훅을 심은 것** → 보고서에 적고 **그 훅을 지우지 말고** 이름만 `.off` 로 바꾼 뒤 재확인한다(삭제 금지).
+- `git pull --ff-only` 는 **깨끗한 트리에서 성공**해야 한다(워커 queue 읽기와 커밋 흐름의 전제).
+
+### 5-1. 워커 스모크 테스트 (리포 안 클로드 세션이 살아 있는지)
+```bash
+cd /d/shorts-maker
+/usr/bin/time -f "smoke_sec=%e" timeout 180 claude -p "ok" --max-turns 1 < /dev/null 2>&1 | tail -8; echo "smoke_rc=${PIPESTATUS[0]}"
+```
+- `time` 이 없으면 `S=$(date +%s)` … `$(( $(date +%s) - S ))` 로 초를 잰다.
+- 판정: **exit 0 이고 180초 안** → `worker_smoke: ok`. 실패·정지면 **§6-2 비상 정리**를 실행하고 `worker_smoke: no` 로 정직하게 적는다.
+
+## 6. D단계 — `init` 산출물 정리 (리포는 깨끗하게)
+
+### 6-1. 기본 정리
+```bash
+cd /d/shorts-maker
+git checkout -- CLAUDE.md AGENTS.md
+[ -f .mcp.json ] && mv -f .mcp.json .mcp.json.gortex-off
+ls -a | grep -E '^\.mcp|^\.claude$|^\.gortex' ; git status --porcelain
+```
+- **`CLAUDE.md`·`AGENTS.md` 는 HEAD 로 되돌린다.** 둘은 주열님이 손으로 다듬은 규칙이고, gortex 블록은 **아직 검토 전**이다(추가분은 §5 에서 `$BK/gortex_init_guidance.diff` 로 보관). 리포 안 `Graphify` 규칙과도 겹친다.
+- `.mcp.json` 은 **`.mcp.json.gortex-off` 로 이름만 바꾼다**(삭제 아님). 이유: `gortex install` 이 **user-level MCP(`~/.claude.json`)** 를 이미 잡았으므로 같은 서버를 두 번 등록할 필요가 없고, 리포가 지저분해지면 안 된다.
+- 리포에 `.claude/` 가 생겼으면 **내용 목록만** 적는다(지우지 않는다).
+
+### 6-2. 비상 정리(스모크 실패 시에만)
+```bash
+cd /d/shorts-maker && git checkout -- CLAUDE.md AGENTS.md 2>/dev/null
+[ -f .mcp.json ] && mv -f .mcp.json .mcp.json.gortex-off
+"$GX" daemon stop 2>&1 | tail -3
+```
+- 그래도 실패하면 사용자 레벨 되돌림 절차를 보고서에 적는다: `~/.claude/backup-345/` 의 파일 복원 + `~/.claude/skills/gortex-*`·`~/.claude/commands/gortex-*` 를 `.off` 로 이름 변경 + `gortex daemon stop`. **삭제는 사람이 한다.**
+
+## 7. E단계 — `deep-research` 스킬 (파일 1개)
+
+```bash
+SK="$HOME/.claude/skills"; mkdir -p "$SK/deep-research"
+curl -fsSL -o "$SK/deep-research/SKILL.md" \
+  https://raw.githubusercontent.com/google-gemini/demolab/482f4ef68d6faf4daca4443aca7a63d073f8f21d/skills/deep-research/SKILL.md
+wc -c "$SK/deep-research/SKILL.md"; sha256sum "$SK/deep-research/SKILL.md"; head -8 "$SK/deep-research/SKILL.md"
+```
+- 기대: **2,200 bytes** · **`8a6281487e06c65348a51eb0862b1f1782c8355cf1ceece096350f66acd86b8e`** · `name: deep-research` · `version: "1.0.0"`.
+- `curl` 실패 시 1회만 대체: `STG="$TEMP/dr345"; rm -rf "$STG"; git clone --depth 1 --filter=blob:none --sparse https://github.com/google-gemini/demolab.git "$STG" && git -C "$STG" sparse-checkout set skills/deep-research && cp -f "$STG/skills/deep-research/SKILL.md" "$SK/deep-research/SKILL.md"`.
+- 해시가 다르면 **실제 값과 차이**를 적는다(커밋을 고정했으므로 다르면 복사 오류다).
+
+## 8. F단계 — 애니메이션 스킬 3종
+
+```bash
+SK="$HOME/.claude/skills"; STG="$TEMP/anim345"; rm -rf "$STG"
+git clone --depth 1 --filter=blob:none --sparse https://github.com/maverickmaltin/claude-animate-skills.git "$STG"
+git -C "$STG" sparse-checkout set skills/graph skills/map-route skills/minimal-graphics
+git -C "$STG" rev-parse HEAD
+for s in graph map-route minimal-graphics; do
+  [ -e "$SK/$s" ] && mv "$SK/$s" "$SK/$s.bak345"
+  mkdir -p "$SK/$s"; cp -a "$STG/skills/$s/." "$SK/$s/"
+done
+```
+- 기대 클론 HEAD `69c71171ca152d95c4d45d2dba6fb2f0ac34e3c9` (다르면 실제 값).
+- `--filter=blob:none --sparse` 실패 시 **1회만** 필터 없이 `git clone --depth 1`(전체 수 MB). `cp -a` 실패 시 PowerShell `Copy-Item -Recurse -Force`.
+
+### 8-1. 검증 (값을 보고서에 적는다)
+```bash
+for s in graph map-route minimal-graphics; do
+  echo "== $s"; wc -c "$SK/$s/SKILL.md"; sha256sum "$SK/$s/SKILL.md" | cut -c1-64
+  find "$SK/$s" -type f | wc -l; du -sh "$SK/$s" | cut -f1; head -3 "$SK/$s/SKILL.md"
+done
+sha256sum "$SK"/*/scripts/render.py | awk '{print $1}' | sort -u | wc -l   # 세 스킬 render.py 가 동일하면 1
+```
+- 기대: bytes/sha256 = §1-9 값 · 파일 수 graph 5 / map-route 5 / minimal-graphics 8 · `render.py` 해시 **1가지**.
+
+### 8-2. 의존성 확인(`--check` 만 · 설치 금지)
+```bash
+cd /tmp 2>/dev/null || cd "$TEMP"
+PY=python; python -c "import playwright" 2>/dev/null || PY="/d/shorts-maker/studio/.venv/Scripts/python.exe"
+"$PY" "$SK/graph/scripts/render.py" --check 2>&1 | head -20
+command -v ffmpeg; ffmpeg -version 2>&1 | head -2
+```
+- `ready: true` 면 그대로. `false` 면 `fix` 목록을 **그대로 적고 설치하지 않는다**(`pip install playwright`·`playwright install chromium`·`imageio-ffmpeg` 는 주열님이 결정).
+- 기존 파이프라인과의 충돌 판단: 파이썬 패키지 `playwright` 는 **기존 업로더(`youtube_uploader.py`·`naver_clip_uploader.py`)가 쓰는 것과 같은 패키지**다. 그래서 **재설치·업그레이드 금지**(기존 업로드 경로를 깰 수 있다). `ffmpeg` 는 PATH 의 것을 그대로 쓴다(스킬 전용 설치 없음).
+
+## 9. G단계 — gortex 조회 테스트 + 사용 기록
+
+```bash
+"$GX" status 2>&1 | head -20
+"$GX" query symbol find_queue --repo 'D:\shorts-maker' --format json 2>&1 | head -20
+"$GX" query deps 'studio/worker.py::find_queue' --repo 'D:\shorts-maker' 2>&1 | head -20
+"$GX" savings 2>&1 | head -12
+```
+- 심볼 ID 형식이 다르면 1회만 형태를 바꿔 재시도(`find_queue` → `worker.py::find_queue` → `studio/worker.py::find_queue`). 3회 실패면 `query: no` 로 적고 **더 파고들지 않는다**.
+- `gortex savings` 는 처음엔 0 이 정상.
+
+## 10. H단계 — `.gitignore` + 보고서 + 커밋
+
+`/d/shorts-maker/.gitignore` 끝에 **아래 4줄**을 추가한다(이미 있으면 건너뛴다):
+```
+# gortex(345): 리포 안 생성물은 커밋하지 않는다 (user-level MCP 로 충분)
+.mcp.json
+.mcp.json.gortex-off
+.claude/
+```
+- 추가 후 `git status --porcelain` 이 **`.gitignore` 만** 보여야 한다(보고서 작성 전).
+
+보고서 `docs/reports/345_gortex_and_skills_report.md` (8절):
+1. **HEAD**: 시작·끝 SHA · 커밋 해시+제목 · push 결과
+2. **Gortex 설치**: `gortex --version` · exe 절대경로 · installer 출력 요지 · `install --dry-run` 계획 요지 · 최종 `install` 플래그(`--agents=claude-code --no-hooks`) · `doctor` 요지 · `telemetry status`
+3. **Claude Code 연동**: `~/.claude.json` mcpServers 키 · `claude mcp list` 에 gortex 보임 · `~/.claude/skills/gortex-*` **개수** · `~/.claude/commands/gortex-*` 개수 · **`~/.claude/CLAUDE.md` 전/후 bytes + 추가된 줄 인용** · 훅 **없음** 확인
+4. **daemon·track·init**: daemon PID/status 요지 · `repos --json` 의 head-commit·last-indexed · `init` 플래그 · **리포에 만든 파일 목록과 처리**(`CLAUDE.md`/`AGENTS.md` HEAD 복원 · `.mcp.json`→`.mcp.json.gortex-off` · `.claude/` 있으면 목록) · `gortex_init_guidance.diff` 줄 수
+5. **간섭 점검 결과**: `studio/` diff 0 · `.git/hooks` 비어 있음(`githook status` 원문) · `git pull --ff-only` 결과 원문 · **스모크 테스트 exit code·소요 초** · `.gitignore` 추가 4줄
+6. **스킬 3+1**: 표(이름 / 경로 / SKILL.md bytes / sha256 / 파일 수 / 라이선스 / `--check` ready·missing) · `render.py` 해시 1가지 확인 · `deep-research` 값 · 실패·부분이면 그 이유
+7. **토큰·주의**: gortex 스킬 개수·description 합계(가능하면 `python` 으로 frontmatter description 바이트 합) · `~/.claude/CLAUDE.md` 증가분 · 스킬 4종 857 bytes(≈250토큰) · **map-route attribution(ODbL) 줄은 영상에 남긴다** · 훅을 켜려면 `gortex install --hook-mode enrich`(기본 deny 는 워커 읽기를 막는다) · 커뮤니티 라우팅을 쓰려면 검토 후 `gortex init --yes --agents=claude-code`(인자 없이)
+8. **안 건드린 것**(렌더·업로드·`blog_auto`·`queue`·`studio/`·`#343`/`#344` 스킬) · **미확인** · **다음 턴에 시킬 한 줄**
+- 마지막 줄:
+`RESULT {"gortex":{"version":"...","path":"...","install":"ok|no","daemon":"ok|no","track":"ok|no","init":"ok|no","query":"ok|no","skills":N,"commands":N,"user_claude_md_delta":N,"hooks":"none|installed"},"repo":{"claude_md":"restored|changed","agents_md":"restored|changed","mcp_json":"disabled|kept|absent","githooks":"none|installed","pull_ff_only":"ok|no","worker_smoke":"ok|no","smoke_sec":N,"gitignore":"ok|no"},"deep_research":{"skill_md":"ok|no","bytes":2200,"sha256":"..."},"animate":{"clone_head":"...","graph":"ok|no","map_route":"ok|no","minimal_graphics":"ok|no","render_ready":"true|false","missing":"none|..."},"report":"ok|no","commit":"<끝 sha>"}`
+
+커밋·푸시(공통 push 락):
+```bash
+cd /d/shorts-maker
+python tools/git_push_locked.py -m "docs(345): Gortex 연동 + deep-research·애니메이션 3종 스킬 설치 보고서"
+```
+- `python` 이 없으면 `studio\.venv\Scripts\python.exe tools/git_push_locked.py -m "..."`.
+- **`queue/` 는 절대 `git add` 하지 않는다**(도구가 `:(exclude)queue` 로 이미 제외한다).
+
+## 11. 실패했을 때 (같은 실패를 두 번 반복하지 않는다)
+
+| 증상 | 대응 |
+|---|---|
+| 클로드 한도 소진·로그인 풀림 | **아무것도 하지 않고 종료**(워커가 pending 유지). 파일을 만들지 않는다 |
+| installer 다운로드 실패·Defender 차단 | 1회 재시도 → 실패면 `install: no` + stderr 20줄. `GORTEX_VERSION=v0.64.13` 로 재시도 1회까지. 리포 설정을 만들지 않는다 |
+| `gortex` 가 PATH 에 없음 | `$LOCALAPPDATA/Programs/gortex/gortex.exe` 절대경로. 그것도 없으면 설치 실패로 기록 |
+| `install` 이 대화형으로 멈춤 | 5분 뒤 중단(Ctrl-C), `--no-hooks --agents=claude-code` 로 다시 1회. 또 멈추면 `install: no` |
+| `~/.claude` 쓰기 권한 없음 | 에러 그대로 보고, **리포에 대신 설치하지 않는다.** 주열님이 직접 할 명령 2줄을 보고서에 |
+| 인덱싱이 8분 초과 | 중단하고 `daemon status`·`repos --json` 원문 기록. `track: 부분` 으로 적는다(실패로 단정하지 않는다) |
+| `git pull --ff-only` 실패 | **거부된 이유 원문** 기록. `git status` 가 더러우면 원인 파일 목록을 적고, 워커 흐름에 영향이 있으면 `pull_ff_only: no` 로 보고 |
+| 스모크 테스트 실패·180초 초과 | §6-2 비상 정리 실행 → `worker_smoke: no` + 출력 20줄. **이때도 보고서는 쓴다** |
+| `gortex init` 이 `CLAUDE.md` 를 크게 바꿈 | 정상 범위. §6-1 에서 HEAD 로 복원하고 diff 는 백업에 남긴다 |
+| `curl` 403/404 | §7 의 1순위 대체(sparse clone) 1회. 둘 다 실패면 `deep_research: no` |
+| 애니메이션 clone 실패 | 1회 재시도 → 실패면 필터 없이 clone. 그것도 실패면 `animate: no` + stderr 20줄 |
+| `--check` 에서 playwright 없음 | **설치하지 않는다.** `missing` 에 적고 `render_ready: false` |
+| 이미 설치돼 있음(재실행) | 스킬 폴더는 `.bak345` 로 이름만 바꾸고 새로 설치(삭제 금지) |
+
+## 12. 완료 조건
+
+- `gortex --version` 출력 + `daemon status` 가 살아 있음 + `gortex repos` 에 `shorts-maker` 와 인덱스 시각.
+- `~/.claude.json` 에 gortex MCP 키가 있고 `claude mcp list` 에서 보임. **훅은 설치되지 않음.**
+- 리포: `git status --porcelain` = `.gitignore` + `docs/reports/345_gortex_and_skills_report.md` **뿐**. `studio/` diff **0**. `.git/hooks` 새 훅 **0**.
+- `git pull --ff-only` 성공 · 스모크 테스트 exit 0(실패면 §6-2 정리 + `worker_smoke: no` 로 정직 기록).
+- `~/.claude/skills/deep-research/SKILL.md` = 2,200 bytes / sha256 일치.
+- `~/.claude/skills/{graph,map-route,minimal-graphics}/SKILL.md` 존재 + §1-9 bytes·sha256 일치 + `--check` 결과 기록.
+- 보고서 8절 + `RESULT` 줄 + 커밋·푸시 완료. **렌더 0회 · 업로드 0회 · `pip install` 0회 · `queue/` add 0회.**
+
+금지 요약: **코드 수정 0줄 · 렌더 0회 · 업로드 0회 · `queue/` add 없음 · 훅 설치 없음 · 다른 AI 도구 설정 미접촉 · `pip`/`npx` 설치 없음 · `.env`·`~/.claude.json` 내용 출력 없음 · `~/.claude` 기존 항목 삭제 없음 · `#343`/`#344` 스킬 미접촉.**
