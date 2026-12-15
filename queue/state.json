@@ -4863,24 +4863,18 @@
     "qk_38f162c4a5978984": {
       "name": "claude_task_337_broadcast_hybrid_tts.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "archived",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:7776:2026-12-15T07:35:06",
-        "pid": 7776,
-        "acquired_at": "2026-12-15 14:14:23",
-        "expires_at": "2026-12-15 14:24:23",
-        "renewed_at": "2026-12-15 14:14:23"
-      },
+      "lease": null,
       "created_at": "2026-12-15 14:13:16",
       "updated_at": "2026-12-15 14:14:23",
       "pending_since": "2026-12-15 14:13:16",
       "next_retry_at": null,
-      "last_error": null,
+      "last_error": "payload 파일 없음",
       "result": null,
       "source": "github",
-      "archived_at": null
+      "archived_at": "2026-12-15 14:15:32"
     }
   },
   "counters": {
