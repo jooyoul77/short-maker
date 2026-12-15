@@ -1,0 +1,269 @@
+# 작업 #325 — #319 L1·L5 보완(칩 정리·막대 수치 라벨) + `LAYOUTS_ON=1` 30초 프리뷰 영상
+
+작성: 금떵이 2026-12-15 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 작성 시점 head `4704ccd`(#324 실행 중. 실행 전 `git pull` 하고 **실제 head 를 보고서에 적는다**)
+성격: #319가 만든 1단계 레이아웃에서 **주열님이 눈으로 지적한 2곳만** 고친다 — ① L1 카드 칩이 로어서드 칩과 같은 문구로 두 번 나오는 것 ② L5 막대에 수치가 안 보이는 것. 고친 뒤 **시안 PNG 2장 재생성** + **`LAYOUTS_ON=1` 30초 프리뷰 mp4**(컷 전환·검정 페이드 제거 확인용)를 만든다.
+가드: **기본값 `LAYOUTS_ON=False` 유지**(프리뷰만 임시로 켠다) · 유튜브·네이버 업로드 금지 · 전체 롱폼 렌더 금지 · TTS 금지 · 새 이미지 생성 금지(ComfyUI/FLUX 호출 0).
+
+## 0. "끝났다"는 증거
+
+| # | 항목 | "끝났다"는 증거 |
+|---|---|---|
+| A | L1 칩 정리 | `COORDS["L1"]["chips"] == (96,600,1124,652)` · `headline_card` 가 칩이 있어도 **1100×660**(캔버스 안 늘어남) · 칩은 카드 안 로컬 y=480 |
+| B | 칩 중복 가드 | `cards.split_chips()` 신규 + `compose_frame` 이 **로어서드와 같은 문구의 카드 칩을 뺀다**(`im.info["dropped_chips"]`) |
+| C | L5 수치 라벨 | `COORDS["L5"]["spark"] == (760,700,1360,880)` · `spark_bars(..., value_labels=)` 가 막대 **위에 816.28·822.26** 을 그린다 |
+| D | 시안 2장 | `rendered/visual_325/l1_headline_sample.png`·`l5_bignumber_sample.png`(둘 다 1920×1080 RGB, `check_boxes` 위반 0) + `visual_325_meta.json` |
+| E | 프리뷰 mp4 | `rendered/visual_325/preview_319_layouts_30s.mp4` — **30.0초·1920×1080·25fps·오디오 없음**, L1 4컷+L5 6컷이 3초마다 하드컷 전환 |
+| F | 페이드 증거 | `blackdetect` 결과 **앞 0~0.25초·끝 29.75~30.0초 2구간만**(컷 경계 9곳에 검정 0) — `preview_meta.json` 에 구간 목록 그대로 |
+| G | A/B(선택) | `--fade-off` 로 만든 `preview_319_layouts_30s_fadeoff.mp4`(컷 경계마다 0.7초 검정) — 시간 남으면 P2 |
+| H | 프레임 | `rendered/visual_325/frames/` 12장(컷 중간 10 + 경계 2). 경계 2장 평균 밝기 60 이상 |
+| I | 테스트 | `python -m pytest -q tests\test_layouts_325.py tests\test_layouts_319.py` 전부 통과 |
+| J | 드라이브 | `G:\내 드라이브\shorts-queue\visual_319_preview\` 에 **mp4 + PNG 2장**(이름·바이트 검증). 실패는 `skipped`+사유 |
+| K | 보고서·커밋 | `docs/reports/325_visual319_preview_report.md`(§7 6필드) · push SHA 2개(코드/문서) |
+
+## 0-1. 읽기·예산 (같은 파일 두 번 읽지 않는다)
+
+**읽어도 되는 것 (각 1회, 필요한 구간만)**
+- `stats_longform/layouts.py` 전체(130줄, 좌표 원본)
+- `studio/pipeline/cards.py` 전체(175줄)
+- `studio/pipeline/news_frame.py` 전체(104줄)
+- `tools/visual_sample_319.py` 전체(144줄)
+- `tests/test_layouts_319.py` 전체(90줄 — import 스타일 그대로 따른다)
+- `stats_longform/facts/stats_longform_06_jp_rates/research_facts.json` — **§5 카드 문구의 유일한 근거**
+- `stats_longform/longform_render.py` — **`fade_filter` 함수(396~406행)만**
+
+**열지 않는다**: `studio/worker.py`, `.env`, `rendered/`·`work/` 의 기존 mp4, `cozy_lofi/**`, `econ_cartoon/**`, `docs/CLAUDE_HISTORY.md`, `queue/**`(지시서 이동 제외).
+**호출 예산 60회**(읽기 7 · 쓰기 14 · 실행 25 · 확인 14). 프리뷰 렌더가 20분을 넘으면 지금까지 저장한 것만 남기고 멈춘다.
+
+## 0-2. 금지 (어기면 실패)
+
+1. **고치는 기존 파일 5개만**: `stats_longform/layouts.py`, `studio/pipeline/cards.py`, `studio/pipeline/news_frame.py`, `tools/visual_sample_319.py`, `tests/test_layouts_319.py`(수정 금지 — 손대지 말고 새 테스트 파일만). → 실제 수정은 **앞 4개**.
+   **새로 만드는 것 4개만**: `tools/preview_319_layouts_30s.py`, `tests/test_layouts_325.py`, `docs/reports/325_visual319_preview_report.md`, (선택)`queue/` 밖 산출물.
+2. **`LAYOUTS_ON=False` 기본값 유지** — `layouts.LAYOUTS_ON = False` 상수를 바꾸지 않는다. 프리뷰 도구는 **환경변수 `LAYOUTS_ON=1` 이 없으면 실행을 거부**(종료코드 2)한다. `longform_render.py` 는 **한 줄도 고치지 않는다**.
+3. **전체 롱폼 렌더·업로드 금지**: `longform_render.py` 실행 금지, `youtube_uploader`·`auto_upload`·브라우저·`schtasks` 금지. 프리뷰 mp4는 **검수용**이라 어디에도 올리지 않는다.
+4. **TTS·이미지 생성 금지**: 프리뷰는 **무음**이다(오디오 트랙 만들지 않는다). ComfyUI·FLUX·`make_images` 호출 0.
+5. **새 사실 창작 금지**: §5의 카드 문구·컷 대사는 `research_facts.json` 에 있는 값만. 없는 숫자·전망·인물 대사 금지. 언론사 로고·기사 캡처 0(출처는 글자로만).
+6. `git add -A` 금지 · `rendered/**`·`work/**`·`*.mp4`·`*.png` stage 금지 · force push 금지 · `queue/state.json` 수정 금지 · `STANDARDS.md` 수정 금지.
+7. **전체 `pytest tests` 금지.** §6의 두 파일만. 실패 항목이 있으면 그 항목만 빼고 커밋하고 보고서에 이유 1줄.
+8. 판단이 서지 않으면 **멈추고** 보고서에 「중단 지점·측정값·다음에 필요한 것」을 남긴다. 범위를 넓히지 않는다.
+
+## 0-3. 우선순위 (턴이 모자랄 때 이 순서로)
+
+① `cards.py`·`layouts.py`·`news_frame.py` 수정(§2·§3) → ② 시안 PNG 2장 재생성·드라이브(§4) → **여기서 중간 커밋** →
+③ 프리뷰 mp4(§5) → ④ 테스트(§6) → ⑤ 보고서(§7).
+**②까지는 반드시 끝내고 커밋한다**(주열님이 가장 먼저 보실 것). ③이 실패하면 실패 원인·로그 3줄만 남기고 ①~② 결과로 보고한다.
+
+---
+
+## 1. 먼저 확인 (출력 5줄을 보고서에 그대로)
+
+```bat
+cd /d D:\shorts-maker
+git pull --ff-only || git pull --rebase
+git log --oneline -1
+studio\.venv\Scripts\python.exe -c "import PIL;print('PIL',PIL.__version__)"
+dir /b work\stats_06_jp_rates\bg\*.png
+ffmpeg -version | findstr /b ffmpeg
+```
+- `work\stats_06_jp_rates\bg\` 에 PNG 가 있어야 프리뷰 배경으로 쓴다. 없으면 `work\stats_01\bg\*` → 그것도 없으면 `visual_sample_319._gradient()`. **새로 만들지 않는다.**
+- `git status --short` 가 깨끗해야 한다. 이미 수정된 파일이 보이면 커밋하지 말고 무엇인지 보고서에 적는다.
+
+---
+
+## 2. Part 1 — L1 칩을 카드 안으로 옮기고 중복을 막는다
+
+### 2-1. `stats_longform/layouts.py` — 좌표 2줄만
+```python
+# COORDS["L1"] 의 "chips": (60, 800, 1160, 860)  →  (96, 600, 1124, 652)
+# COORDS["L5"] 의 "spark": (760, 712, 1360, 852)  →  (760, 700, 1360, 880)
+```
+다른 좌표·`ZONES`·`TEXT_PT`·`LIMITS` 는 **건드리지 않는다**. `LAYOUTS_ON = False` 유지.
+
+### 2-2. `studio/pipeline/cards.py` — `headline_card` 의 칩 줄
+지금은 칩이 있으면 캔버스를 `h + 80` 으로 늘리고 **카드 아래**(로컬 y=680)에 그린다 → 로어서드 칩과 두 번 보인다. 이렇게 바꾼다:
+- 캔버스는 **항상 `(w, h)` = 1100×660** (80px 확장 삭제).
+- 칩은 **카드 안 빈 가운데**, 로컬 `(36, 480)` 부터, 높이 52, 간격 16, 최대 3개. (부제는 300~396, 출처는 580 — 칩이 그 사이를 채운다. `src` 앞 48px 여백.)
+- docstring 의 "캔버스가 80px 길어진다" 문장을 새 동작으로 고친다.
+
+### 2-3. `studio/pipeline/cards.py` — `split_chips()` 신규 (+`__all__`)
+```python
+def split_chips(card_chips, chapter_chips):
+    """카드 칩 중 로어서드 칩과 같은 문구는 뺀다(같은 말이 화면에 두 번 나오지 않게).
+    비교는 공백 제거 + 소문자. 반환: (남길 칩 리스트, 뺀 칩 리스트)"""
+```
+- 정규화: `"".join(s.split()).lower()`. 빈 문자열 칩은 버린다. 순서는 원래 순서 유지.
+
+### 2-4. `studio/pipeline/news_frame.py` — `compose_frame`
+L1 분기에서 카드 칩을 갈라 그린다:
+```python
+kept, dropped = C.split_chips(card.get("chips") or [], chapter.get("chips") or [])
+hc = C.headline_card({**card, "chips": kept})
+...
+im.info["dropped_chips"] = dropped          # 도구·보고서가 읽는다
+im.info["layout"] = layout
+```
+`compose_frame` 의 다른 동작(로어서드·자막·뱃지·L5)은 그대로. 반환 타입도 그대로 RGBA.
+
+### 2-5. `tools/visual_sample_319.py` — 시안 데이터
+- `CH1["chips"]` 를 **`["17~18일", "금리 인상"]`** 로 바꾼다(카드 칩 `엔저/1,323조 엔/31년 만` 과 **다른 정보**). `L1` dict 의 chips 는 그대로 둔다.
+- `make()` 에서 `frame.info.get("dropped_chips")` 를 `notes` 에 1줄 남긴다(`뺀 카드 칩: …` 또는 `없음`).
+
+## 3. Part 2 — L5 막대 위에 실제 수치
+
+### 3-1. `studio/pipeline/cards.py` — `spark_bars` 시그니처
+```python
+def spark_bars(values, labels, size=(600, 180), value_labels=None) -> Image.Image:
+```
+- 세로 예약: 위 `val_h = 34`(수치 라벨) → 막대 영역 `area = size[1] - 36(x축 라벨) - 34` → 아래 x축 라벨 28px. 막대는 `y0 = 34` 기준.
+- **수치 라벨**: 막대 위 4px, 30px bold. 문자열은 `value_labels[i]` 가 있으면 그대로, 없으면 `f"{v:,.2f}"`(소수 2자리 고정 — `1.50` 을 `1.5` 로 줄이지 않는다).
+- 색: 마지막 막대 라벨 = `GOLD`, 나머지 = `TEXT`. 막대 색 규칙(마지막 GOLD/나머지 DIM)은 그대로.
+- 2~6개·라벨 수 일치 검사는 유지. 기본 size 만 `(600, 180)`.
+
+### 3-2. `studio/pipeline/news_frame.py` — L5 분기
+```python
+bars = card.get("bars")
+vl = [b.get("text") for b in bars] if bars else None
+im.alpha_composite(C.spark_bars([b["value"] for b in bars], [b["label"] for b in bars], (x1-x0, y1-y0), vl), (x0, y0))
+```
+`bbox` 는 새 `COORDS["L5"]["spark"]`(760,700,1360,880) 을 그대로 쓴다.
+
+### 3-3. `tools/visual_sample_319.py` — `L5["bars"]`
+```python
+"bars": [{"label": "12/7", "value": 816.28, "text": "816.28"},
+         {"label": "12/11", "value": 822.26, "text": "822.26"}]
+```
+
+---
+
+## 4. Part 3 — 시안 PNG 2장 재생성 + 드라이브
+
+```bat
+mkdir rendered\visual_325\_pre325 2>nul
+copy /Y rendered\visual_319\l1_headline_sample.png rendered\visual_325\_pre325\
+copy /Y rendered\visual_319\l5_bignumber_sample.png rendered\visual_325\_pre325\
+copy /Y rendered\visual_319\visual_319_meta.json rendered\visual_325\_pre325\
+studio\.venv\Scripts\python.exe tools\visual_sample_319.py --out rendered\visual_325 --drive
+```
+- 파일명은 그대로 `l1_headline_sample.png`·`l5_bignumber_sample.png` (드라이브에서 **덮어쓰기** — 주열님이 폰에서 같은 이름으로 새 것을 보게).
+- 두 파일 모두 `(1920,1080)` RGB · `check_boxes` 빈 리스트 · 잘림 0 이어야 한다. 점유율은 L1 52~67% · L5 32~46% 목표(벗어나면 notes 1줄, 위치가 목표 밖이면 **좌표를 임의로 고치지 말고** 그대로 저장하고 보고).
+- `visual_325_meta.json` 에 `dropped_chips`·`spark_box`·`value_labels` 를 남긴다.
+
+---
+
+## 5. Part 4 — `LAYOUTS_ON=1` 30초 프리뷰 `tools/preview_319_layouts_30s.py`
+
+CLI: `--out rendered/visual_325` · `--drive` · `--fade-off`(A/B) · `--plan`(렌더 없이 표만) · `--keep-frames`
+
+### 5-1. 플래그 격리 (증거로 남긴다)
+- `os.environ.get("LAYOUTS_ON") != "1"` 이면 **종료코드 2** + `LAYOUTS_ON=1 로 실행하세요` 1줄. 스크립트가 스스로 켜지 않는다. **이 검사는 `main()` 안에서만 한다** — 모듈 import 만으로 종료하면 `tests/test_layouts_325.py` 의 `import` 가 죽는다.
+- 시작 시 두 값을 meta 에 적는다: `layouts.LAYOUTS_ON`(**False 여야 한다**) · `layouts.layouts_on()`(**True 여야 한다**).
+
+### 5-2. 컷 10개 (3.0초 × 10 = 30.0초, 25fps). 문구는 그대로 쓴다
+
+카드 4종(전부 `research_facts.json` 근거):
+```python
+L1A = {"kind":"headline","kicker":"분석","text":"엔화 19년 만에 최저\n일본은행은 금리 인상","highlight":"19년 만에 최저",
+       "sub":"17~18일 1.50%로 올리면 31년 만 최고",
+       "kpis":[{"label":"현재","value":"1.25%"},{"label":"방침","value":"1.50%"},{"label":"원·엔","value":"816원"}],
+       "src":"이데일리 · 교도통신","date":"2026-12-14","chips":["엔저","1,323조 엔","31년 만"]}
+L1B = {"kind":"headline","kicker":"분석","text":"일본 나랏빚 1,323조 엔\n1인당 빚 1,079만 엔","highlight":"1,323조 엔",
+       "sub":"2026년 9월 말 · 6월보다 23조 감소",
+       "kpis":[{"label":"국채·차입금","value":"1,323조"},{"label":"1인당","value":"1,079만 엔"},{"label":"6월보다","value":"23조 감소"}],
+       "src":"재무성 · 시사통신","date":"2026-11-10","chips":["나랏빚","1,079만 엔","23조 감소"]}
+L5A = {"kind":"kpi","label":"원·엔 재정환율 100엔당","value":"816원","caption":"2007년 12월 이후 19년 만에 최저",
+       "src":"이데일리 · 2026-12-14",
+       "bars":[{"label":"12/7","value":816.28,"text":"816.28"},{"label":"12/11","value":822.26,"text":"822.26"}]}
+L5B = {"kind":"kpi","label":"일본 기준금리","value":"1.50%","caption":"1995년 이후 31년 만에 가장 높은 수준",
+       "src":"파이낸셜뉴스 · 2026-12-10",
+       "bars":[{"label":"현재","value":1.25,"text":"1.25%"},{"label":"17~18일","value":1.50,"text":"1.50%"}]}
+```
+
+컷 표(이 순서·이 문구 그대로):
+
+| # | 시작 | 레이아웃 | 카드 | 로어서드 A단 칩 | 로어서드 B단 | 자막 | 뱃지(종류/문구) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.0 | L1 | L1A | 17~18일 · 금리 인상 | 엔화 19년 만에 최저 · 일본은행 금리 인상 | 100엔에 816원 | 분석 / 엔화 19년 만에 |
+| 2 | 3.0 | L5 | L5A | 원·엔 · 19년 만 | 12월 7일 장중 816원 | 19년 만에 가장 낮아요 | 분석 / 원·엔 19년 만 |
+| 3 | 6.0 | L1 | L1A | 17~18일 · 금리 인상 | 17~18일 1.50%로 인상 | 31년 만에 가장 높아요 | 속보 / 일본은행 금리 인상 |
+| 4 | 9.0 | L5 | L5B | 기준금리 · 31년 만 | 지난 6월 0.75%에서 세 번 인상 | 1년에 세 번은 37년 만 | 분석 / 일본 기준금리 |
+| 5 | 12.0 | L1 | L1B | 2026년 9월 · 재무성 발표 | 일본 나랏빚 1,323조 엔 | 1인당 1,079만 엔이에요 | 분석 / 나랏빚 1,323조 |
+| 6 | 15.0 | L5 | L5B | 기준금리 · 31년 만 | 인상하면 3개월 만의 추가 인상 | 1.50%까지 올라가요 | 분석 / 3개월 만의 인상 |
+| 7 | 18.0 | L1 | L1A | 17~18일 · 금리 인상 | 엔·달러 161엔대, 4개월 만에 최약 | 엔화는 계속 약해져요 | 분석 / 엔·달러 161엔대 |
+| 8 | 21.0 | L5 | L5A | 원·엔 · 19년 만 | 12월 11일 822원으로 반등 | 나흘 만에 822원이에요 | 분석 / 822원으로 반등 |
+| 9 | 24.0 | L1 | L1B | 2026년 9월 · 재무성 발표 | 6월보다 23조 엔 줄었어요 | 엔화 매수 개입 영향 | 분석 / 23조 엔 감소 |
+| 10 | 27.0 | L5 | L5B | 기준금리 · 31년 만 | 1995년 이후 31년 만 최고 | 31년 만이에요 | 분석 / 31년 만 최고 |
+
+### 5-3. 프레임 합성
+- 배경: `work/stats_06_jp_rates/bg/*.png` 를 **글롭으로 직접 읽어** 정렬 → 컷 순서대로 순환(부족하면 반복). 없으면 `work/stats_01/bg/*` → 그래도 없으면 `visual_sample_319._gradient()`. 어둡게는 **`visual_sample_319._darken` 을 import 해 재사용**한다(새 배경 함수를 만들지 않는다). 컷마다 1.08배로 미리 키워 두고 프레임별 크롭(줌 1.00→1.05, 중앙 고정, 컷마다 좌우 16px 교대).
+- 오버레이: `NF.compose_frame(layout, card, chapter)` 1회 → RGBA. **0.12초(3프레임) 슬라이드**: x 오프셋 -48→0, 알파 0→1(`Image.blend`). 나머지 프레임은 합성 결과 캐시.
+- 75프레임/컷 · 총 750프레임. PIL 만 쓴다(ffmpeg 필터로 글자를 그리지 않는다).
+
+### 5-4. 인코딩 — 페이드는 `fade_filter` 를 **그대로 호출**해서 쓴다
+```python
+from stats_longform.longform_render import fade_filter
+flt = fade_filter(False, False, 3.0, si, 10, on=True)   # si = 0..9, on=True 는 프리뷰 한정
+```
+- 컷별: `ffmpeg -y -framerate 25 -i cut_%02d_%03d.png -vf "<flt>" -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -an cut_%02d.mp4`
+- 합치기: `ffmpeg -y -f concat -safe 0 -i list.txt -c copy -movflags +faststart preview_319_layouts_30s.mp4`
+- 기대: si=0 → `fade=t=in:st=0:d=0.25`, si=9 → `fade=t=out:st=2.75:d=0.25`, **si=1~8 → `null`**. meta 에 10개 필터 문자열을 그대로 적는다.
+- `--fade-off` 면 같은 프레임으로 `on=False` 를 써서 `preview_319_layouts_30s_fadeoff.mp4` 를 만든다(컷마다 in/out 0.35초 → 경계마다 검정).
+
+### 5-5. 스크립트가 직접 검증 (결과를 `preview_meta.json` 에)
+1. `ffprobe` — 길이 **30.0±0.1초** · 1920×1080 · 25fps · **오디오 스트림 0개**
+2. `ffmpeg -i preview_319_layouts_30s.mp4 -vf "blackdetect=d=0.04:pix_th=0.10" -an -f null -` → 구간 목록. **기대: 시작 0.00~0.25초 · 끝 29.75~30.00초 2개만.** 3·6·…·27초 경계에 구간이 있으면 **실패로 적는다**.
+3. `ffmpeg -i … -vf "select='gt(scene,0.08)',metadata=print" -an -f null -` → 장면 전환 시각. **3·6·…·27초 근처 9개**(±0.2초).
+4. 프레임 12장 저장: 컷 중간 10장(각 컷 1.5초 지점) + 경계 2장(2.95초·3.05초). `frames/` 아래.
+5. 경계 2장 평균 밝기(`signalstats` YAVG) **60 이상**. 60 미만이면 meta 에 적고 보고서 §4에 1줄.
+
+### 5-6. 드라이브 (`--drive`)
+`G:\내 드라이브\shorts-queue\visual_319_preview\` 에 **`preview_319_layouts_30s.mp4`** (+`_fadeoff.mp4` 있으면 함께) 복사 + 바이트 검증. `frames\` 4장(2.95초·3.05초·L1 중간·L5 중간)도 같은 폴더 `frames\` 에 넣는다. `G:` 없거나 실패하면 `{"status":"skipped","reason":…}` 로 남기고 **예외를 내지 않는다**(클라우드 API 대체 금지).
+
+### 5-7. 렌더 예산
+`--plan` 으로 표만 먼저 확인(10컷·30.0초). 실제 렌더가 **20분**을 넘으면 프로세스를 멈추고 저장된 cut mp4 수·원인을 보고서에 적는다.
+
+---
+
+## 6. Part 5 — 테스트 `tests/test_layouts_325.py` (GPU 0·네트워크 0)
+
+`tests/test_layouts_319.py` 의 import 방식을 그대로 따른다(`ROOT`·`sys.path` 2줄·`from visual_sample_319 import L1, L5`).
+
+1. `lo.COORDS["L1"]["chips"] == (96, 600, 1124, 652)` 이고 카드 박스 `COORDS["L1"]["card"]` 안에 완전히 들어간다.
+2. `cards.headline_card(L1).size == (1100, 660)` (칩이 있어도 캔버스가 늘지 않는다).
+3. `cards.split_chips(["엔저","31년 만"], ["31년 만","17~18일"]) == (["엔저"], ["31년 만"])` · 공백/대소문자 무시(`[" 1,323조  엔 "]` vs `["1,323조엔"]` → 뺀다) · 칩 없으면 `([], [])`.
+4. `lo.COORDS["L5"]["spark"] == (760, 700, 1360, 880)` · `lo.check_boxes(lo.boxes_for("L5", L5)) == []` · `lo.check_boxes(lo.boxes_for("L1", L1)) == []`.
+5. `cards.spark_bars([816.28, 822.26], ["12/7","12/11"]).size == (600, 180)` 이고 **위 34px 띠에 글자가 있다**(`im.crop((0,0,600,34)).getbbox() is not None`).
+6. `spark_bars(..., value_labels=["1.25%","1.50%"])` 가 기본값과 다른 이미지를 낸다(바이트/해시 비교) · 기본값은 `1.50` 을 `1.5` 로 줄이지 않는다(`f"{1.5:,.2f}" == "1.50"`).
+7. `news_frame.compose_frame("L1", L1, {"chips": ["엔저","17~18일"]}).info["dropped_chips"] == ["엔저"]` · `compose_frame("L5", L5, {"chips": ["원·엔"]}).info["layout"] == "L5"`.
+8. `from preview_319_layouts_30s import CUTS` — `len(CUTS) == 10`, `sum(c["dur"] for c in CUTS) == 30.0`, 컷마다 `layout in ("L1","L5")`.
+
+```bat
+studio\.venv\Scripts\python.exe -m pytest -q tests\test_layouts_325.py tests\test_layouts_319.py
+```
+
+---
+
+## 7. Part 6 — 보고서 `docs/reports/325_visual319_preview_report.md` (숫자를 지어내지 않는다)
+
+1. **기준** head + push SHA(코드·문서) + `git status --short`.
+2. **수정** 파일 4개 표(줄 수, 바뀐 곳 1줄) + `headline_card` 칩 위치 전/후, `spark_bars` 시그니처 전/후 3줄 인용.
+3. **시안 2장** 표: 파일·바이트·`(1920,1080)`·density·`check_boxes`·잘림·`dropped_chips`.
+4. **프리뷰**: 길이·해상도·fps·오디오 유무 · 컷별 필터 문자열 10개 · `blackdetect` 구간 목록 · 장면 전환 9개 시각 · 경계 프레임 YAVG. **`LAYOUTS_ON` 상수 False / `layouts_on()` True** 두 줄.
+5. **드라이브** copied/skipped + 파일 이름·바이트.
+6. **하지 않은 것**: 전체 롱폼 렌더·유튜브/네이버 업로드·TTS·이미지 생성·L1/L5 실제 클립 합성(2단계)·`longform_render` 수정.
+7. **눈으로 본 소감 4줄** — ① L1 카드 안 칩이 부제·출처 사이를 채우는가 ② 로어서드 칩과 카드 칩이 다른 말인가 ③ L5 수치(816.28·822.26)가 읽히는가 ④ 컷 경계에 검정이 보이는가.
+
+## 8. 커밋
+```bat
+git add stats_longform/layouts.py studio/pipeline/cards.py studio/pipeline/news_frame.py tools/visual_sample_319.py tools/preview_319_layouts_30s.py tests/test_layouts_325.py
+git commit -m "feat(visual): #325 L1 칩 카드 안 정리·L5 막대 수치 라벨 + LAYOUTS_ON 30초 프리뷰 도구"
+git add docs/reports/325_visual319_preview_report.md
+git commit -m "docs: #325 시안 재생성·30초 프리뷰 결과"
+git pull --rebase; git push
+```
+push 실패 시 `--force` 금지, `git pull --rebase` 후 1회만 재시도. `rendered/visual_325/**`(PNG·mp4·meta·frames)는 **커밋하지 않는다**.
+
+## 9. 실패했을 때
+- **배경 PNG 없음** → 그라데이션으로 진행(정상 경로), 사유 1줄.
+- **한글 폰트 없음** → 멈추고 "malgunbd.ttf 없음" 1줄(깨진 글자는 해롭다).
+- **`check_boxes` 위반** → 좌표 임의 수정 금지. 위반 목록을 보고서에 쓰고 저장은 한다.
+- **프리뷰 인코딩·concat 실패** → cut mp4 까지 남기고, 원인 1줄 + 마지막 ffmpeg stderr 3줄. 시안 PNG·테스트·보고서는 그대로 커밋.
+- **`blackdetect` 가 컷 경계에서 검정을 잡음** → 페이드가 남아 있다는 뜻이니 **원인을 찾아 고친다**(대개 concat 전에 컷 mp4 에 in/out 페이드가 붙은 경우). 고치지 못하면 수치 그대로 보고하고 멈춘다.
