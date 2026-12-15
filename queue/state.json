@@ -5654,12 +5654,18 @@
     "qk_41f1b67ba2e7206d": {
       "name": "claude_task_362_unified_publish.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:8648:2026-12-16T00:51:14",
+        "pid": 8648,
+        "acquired_at": "2026-12-16 04:40:01",
+        "expires_at": "2026-12-16 04:50:01",
+        "renewed_at": "2026-12-16 04:40:01"
+      },
       "created_at": "2026-12-16 04:34:26",
-      "updated_at": "2026-12-16 04:34:26",
+      "updated_at": "2026-12-16 04:40:01",
       "pending_since": "2026-12-16 04:34:26",
       "next_retry_at": null,
       "last_error": null,
