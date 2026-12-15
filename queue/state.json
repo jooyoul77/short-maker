@@ -4706,12 +4706,18 @@
     "qk_ce1714c17aef8ff1": {
       "name": "claude_task_333_dual_lane_worktree_worker.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:7776:2026-12-15T07:35:06",
+        "pid": 7776,
+        "acquired_at": "2026-12-15 13:24:15",
+        "expires_at": "2026-12-15 13:34:15",
+        "renewed_at": "2026-12-15 13:24:15"
+      },
       "created_at": "2026-12-15 13:23:08",
-      "updated_at": "2026-12-15 13:23:08",
+      "updated_at": "2026-12-15 13:24:15",
       "pending_since": "2026-12-15 13:23:08",
       "next_retry_at": null,
       "last_error": null,
