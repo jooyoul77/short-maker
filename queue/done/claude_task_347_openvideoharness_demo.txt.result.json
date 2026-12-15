@@ -1,0 +1,13 @@
+{
+  "rc": 0,
+  "seconds": 297,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261215-180524_claude_task_347_openvideoharness_demo_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "point_bot_latest.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-15 18:10:22"
+}
