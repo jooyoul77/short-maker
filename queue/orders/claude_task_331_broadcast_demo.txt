@@ -1,0 +1,100 @@
+# 작업 #331 — 방송국 연출 시스템 1단계: 대형 LED 그래프 스튜디오 + 45초 시범편
+
+작성: 금떵이 2026-12-15 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 기준 커밋 `c9c4322`
+성격: **도구 실행 + 시범 영상 1편 제작 + 드라이브 업로드 + 보고서.** 새 패키지 설치 없음 · 유튜브 업로드 없음.
+
+주열님이 "방송국 연출시스템을 도입해보자, 화면 구성·대본까지 따라가 보자"고 확정했고, 먼저 **1단계 시범편 1개**만 만든다.
+화면 3종(A안 뉴스룸 데스크 + L1 헤드라인 → 대형 LED 스크린 + 실제 원·엔 하락 그래프 → L5 빅넘버 816원 + 하단 티커),
+성우는 확정된 `anchor_v2_seed202_pause`, 대본 8문장, 길이 40~50초, 검정 페이드 없음(하드컷).
+
+## 0. 이미 확인된 사실 — 다시 조사하지 않는다
+
+1. **코드는 이미 main 에 있다** (내가 미리 커밋·푸시했다. 고치지 말고 실행만 한다):
+   - `tools/broadcast_331_demo.py` — 실행 도구 하나 (배경 생성 → 그래프 → 화면 8장 → 성우 → 컷 렌더 → 자막 burn-in → mp4 → 드라이브 → 보고서)
+   - `tests/test_broadcast_331.py` — 순수 함수 8개 (GPU·네트워크·TTS 0)
+2. **격리**: `stats_longform/longform_render.py`·`stats_longform/layouts.py`·`studio/pipeline/*`·`blog_auto`·`LAYOUTS_ON` 기본값을 **고치지 않는다**. 도구는 그 부품을 읽기 전용으로 가져다 쓴다.
+   산출물은 `rendered/broadcast_331/` 에만 쓴다(`rendered/` 는 `.gitignore` 라 커밋되지 않는다).
+3. **A안 배경**(주열님 확정, #328): `rendered\studio_328\studio328_a_z_image_turbo_3281_1920x1080.png`.
+   도구는 `--bg-a` → 위 경로 → `G:\내 드라이브\shorts-queue\studio_328\...` 순으로 자동으로 찾는다.
+4. **대형 LED 스크린 배경**은 도구가 ComfyUI(`z_image_turbo`, seed 3311, 1344×768 → 1920×1080)로 **1장 새로 뽑는다**.
+   이미 `rendered\broadcast_331\assets\studio_led_331.png` 가 있으면 재사용한다(`--force-bg` 로만 다시 뽑는다).
+5. **성우**: `studio/tools/anchor_voice.py` 의 `anchor_v2`(Qwen3-TTS 1.7B Base 참조 복제, `studio/assets/voices/anchor_v2_seed202_pause.wav`, sha16 `ebe21090fd5b6980`).
+   **폴백 금지** — 잠금·`tts_venv`·모델 중 하나라도 없으면 도구가 예외로 멈춘다. 그때는 **edge-tts 로 대체하지 말고** 그대로 보고한다.
+6. **숫자**: `stats_longform/episodes_auto_jp_rates.py` FACTS 값만 쓴다 — 100엔 816.28원(12-14) · 822.26원(12-11) · 일본은행 1.50%(12/17~18) · 31년 만 최고 · 2007년 12월 이후 19년 만 최저.
+   그래프에 찍히는 점은 **실제 값 3개(12/7·12/11·12/14)** 뿐이다. 없는 날짜 값을 만들지 않는다.
+7. **자막**: 문장을 16자 이내로 끊어 ASS 로 태운다(`MarginV=124` → y≈900~960). 하단 티커(984~1080)와 겹치지 않는다.
+8. **화면 합성 방식(고정)**: 배경(plate)만 켄번즈로 4% 천천히 밀고, 카드·뱃지·티커(ui)는 **고정 레이어**로 위에 얹는다.
+   그래서 확대해도 티커가 잘리지 않는다. `SCREEN_BOX = (310,110,1610,841)`(16:9) 안에 LED 패널을 직접 그려 넣으므로
+   생성 배경이 화면을 조금 비뚤게 잡아도 합성 결과가 흔들리지 않는다.
+
+### 규칙 (어기면 이 작업은 실패다)
+1. **설치·다운로드 금지** — `pip`/`uv`/`git clone`/HuggingFace 없음. (모델·TTS·ffmpeg 은 이미 있다)
+2. **`queue/` 금지** — 읽지도 쓰지도 않는다(워커 몫). 6단계의 `git add` 에도 넣지 않는다.
+3. **워커·스케줄러 금지** — `24_restart_worker.bat`·`27_stop_worker.bat`·`schtasks` 금지(지금 이 지시서를 돌리는 것이 그 워커다).
+4. **유튜브·네이버 업로드 금지** — 이건 시범편이다. 드라이브까지만.
+5. **비밀값 금지** — `.env` 를 열어 출력하지 않는다.
+
+## 1. 준비 확인 (1분)
+
+```bat
+cd /d D:\shorts-maker
+git pull --ff-only
+git log --oneline -1
+python tools\broadcast_331_demo.py --selftest
+python -m pytest tests\test_broadcast_331.py -q
+```
+- 기대: HEAD 가 `c9c4322` 이상 · `SELFTEST 통과` · `8 passed`.
+- `[ALERT:blocked] A안 배경을 찾지 못했습니다` 가 나오면:
+  `copy "G:\내 드라이브\shorts-queue\studio_328\studio328_a_z_image_turbo_3281_1920x1080.png" rendered\studio_328\` 후 다시 실행.
+
+## 2. 본 실행 (5~10분 · 이 한 줄이 전부다)
+
+```bat
+python tools\broadcast_331_demo.py --all --upload --report
+```
+도구가 순서대로 한다: ① LED 배경 생성(ComfyUI 자동 기동, 없으면 A안으로 자동 대체) → ② 그래프 PNG →
+③ 화면 plate/ui 8쌍 + 미리보기 8장 → ④ 성우 8문장(anchor_v2, 폴백 없음) + 마스터링 → ⑤ 문장별 컷(켄번즈) →
+⑥ 자막 burn-in → ⑦ `broadcast_331_demo.mp4` → ⑧ 대표 프레임 3장 → ⑨ `G:\내 드라이브\shorts-queue\broadcast_331\` 복사 →
+⑩ `docs/reports/331_broadcast_system_demo_report.md` 작성 → `rendered/broadcast_331/manifest_331.json`.
+
+**정상 종료 신호**: 마지막 줄이 `검사: 통과` 이고 `끝 · N초`, 종료 코드 0.
+`검사: ['...']` 처럼 실패 목록이 찍히면 종료 코드 3 이다 — 그 목록을 보고서에 그대로 남긴다.
+
+### 실패했을 때 (같은 실패를 두 번 반복하지 않는다)
+| 증상 | 대응 |
+|---|---|
+| `ComfyUI 무응답` / OOM | 도구가 이미 A안으로 자동 대체한다. 로그의 `LED 배경: skipped` 만 보고서에 적는다. |
+| `anchor_v2 사용 불가` / `합성 실패` | **폴백 금지.** `python -m studio.tools.anchor_voice --selftest` 와 `dir studio\assets\voices\anchor_v2_seed202_pause.wav` 만 확인하고 중단·보고. |
+| 렌더 ffmpeg 오류 | `clips\` 안 실패 컷 이름과 stderr 마지막 300자를 보고서에 남기고 중단. |
+| LED 배경이 화면 밖/깨짐 | **1회만** `--force-bg` 로 재생성. 두 번째도 같으면 그대로 진행하고 보고서에 적는다. |
+
+## 3. 결과 검증 (직접 확인하고 숫자를 적는다)
+
+```bat
+python -c "import json;m=json.load(open(r'rendered\broadcast_331\manifest_331.json',encoding='utf-8'));print(json.dumps({k:m.get(k) for k in ('bg_led','voice','checks','upload')},ensure_ascii=False,indent=1))"
+ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate,sample_rate,channels -of json rendered\broadcast_331\broadcast_331_demo.mp4
+dir rendered\broadcast_331\broadcast_331_demo*.png
+dir "G:\내 드라이브\shorts-queue\broadcast_331"
+```
+통과 기준: **1920×1080 · 30fps · 오디오 aac 48000Hz · 길이 38~55초 · 대표 프레임 3장 · 드라이브에 mp4+PNG 4개 이상**.
+길이가 38초 미만이면 `manifest_331.json` 의 `voice.cues` 길이를 보고서에 남긴다(문장을 임의로 고치지 않는다).
+
+## 4. 커밋 (코드·시험·보고서만)
+
+```bat
+git add tools/broadcast_331_demo.py tests/test_broadcast_331.py docs/reports/331_broadcast_system_demo_report.md
+git commit -m "Phase 331: 방송국 연출 1단계 시범편(대형 LED 그래프 + 45초 유음)"
+git push origin main
+```
+- **`queue/` 경로는 절대 `git add` 하지 않는다**(워커가 `processing/` 으로 옮겨 두어 add 가 실패하면 커밋 전체가 막힌다).
+- `rendered/` 는 `.gitignore` 라 커밋되지 않는다 — 영상 원본은 **드라이브가 배포본**이다.
+
+## 5. 보고 (이 5줄이면 된다)
+
+1. 실행 결과: 종료 코드 · 소요 초 · `검사: 통과/실패`
+2. 영상: 길이(초) · 바이트 · 1920×1080/30fps · 오디오 aac · LUFS
+3. LED 배경: `ok`/`skipped`/`failed` 와 장당 초·피크 VRAM
+4. 성우: `qwen3_tts_clone` 여부 · 문장 수 8 · 합성 실패 0
+5. 드라이브 `shorts-queue/broadcast_331/` 파일 목록(이름·바이트) + 커밋 SHA
+
+그리고 **눈으로 본 소감 1줄**(대형 스크린 그래프가 방송처럼 보이는지, 티커·자막이 겹치지 않는지)을 남긴다.
