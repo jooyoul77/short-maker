@@ -7,6 +7,7 @@ import re
 from . import checks, config, feedback, inventory, local_review
 
 GEN_CONFIG = {"temperature": 0.4, "maxOutputTokens": 4096}
+LAST_GEN_PROVIDER = ""  # 마지막으로 응답한 LLM 제공자(#330)
 LAST_GEN_ERROR = ""  # 마지막 생성 실패 사유(리포트 error 필드용, #321). 제미나이 모듈이 키를 이미 가려서 준다.
 FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.M)
 
@@ -40,8 +41,10 @@ def facts_text(facts: dict) -> str:
 
 
 def _gen(gen, prompt: str) -> dict | None:
-    global LAST_GEN_ERROR
+    global LAST_GEN_ERROR, LAST_GEN_PROVIDER
     r = gen(prompt, config=GEN_CONFIG)
+    if isinstance(r, dict) and r.get("provider"):
+        LAST_GEN_PROVIDER = str(r["provider"])
     d = parse_json(r.get("text")) if isinstance(r, dict) else None
     if d is None:
         err = str(r.get("error") or "") if isinstance(r, dict) else ""
@@ -104,7 +107,16 @@ def _repairable(ck: dict, lblock: list, rv: dict | None) -> bool:
     return not blk and isinstance((rv or {}).get("muse"), dict) and rv["muse"].get("title_topic") == "mismatch"
 
 
-def make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=local_review.review, safe: bool = False,
+def make_draft(*args, **kwargs) -> dict:
+    """_make_draft 결과에 gen_provider(어느 제공자가 생성했는지, #330)를 더한다."""
+    global LAST_GEN_PROVIDER
+    LAST_GEN_PROVIDER = ""
+    res = _make_draft(*args, **kwargs)
+    res["gen_provider"] = LAST_GEN_PROVIDER
+    return res
+
+
+def _make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=local_review.review, safe: bool = False,
                keyword: str = "") -> dict:
     """-> {"draft","status": ok|review_failed|fact_check_failed|llm_unavailable,"checks","review","warnings","revisions"}"""
     global LAST_GEN_ERROR

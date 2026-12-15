@@ -6,3 +6,9 @@ import pytest
 @pytest.fixture(autouse=True)
 def _skip_vram_free(monkeypatch):
     monkeypatch.setenv("SHORTS_SKIP_VRAM_FREE", "1")
+
+
+@pytest.fixture(autouse=True)
+def _no_llm_fallback(monkeypatch):
+    """#330: 실제 키가 있는 PC 에서도 단위 테스트가 Groq·OpenRouter 를 치지 않게 한다."""
+    monkeypatch.setenv("SHORTS_NO_LLM_FALLBACK", "1")

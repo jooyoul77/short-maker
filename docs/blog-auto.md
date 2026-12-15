@@ -98,3 +98,8 @@ M-003 은 명백한 불일치(제목 핵심어 0회 + 다른 제품명 등장)�
 - Ollama 가 죽어 있으면 결정론 검사만 하고 `local_review_unavailable` 경고로 진행한다.
 - 인벤토리 `--refresh`(파트너스 브라우저 세션)는 미구현(P2). 비어 있으면 수익형도 링크 없는 글로 나간다.
 - 블로거 그래프는 지표표의 숫자 열로 만든다(시계열 아님).
+
+## LLM 폴백
+- 우선순위 `Gemini → Groq → OpenRouter(:free)`. 키 이름 `GROQ_API_KEY`·`OPENROUTER_API_KEY`(루트 `.env`·`studio/.env` 모두 읽음, 없으면 건너뜀).
+- 환경변수: `GROQ_MODELS`·`OPENROUTER_MODELS`(콤마, 최대 2개), `LLM_FALLBACK_JSON=1`(json_object 요청), `SHORTS_NO_LLM_FALLBACK=1`(끄기).
+- 리포트 필드 `gen_provider`(gemini|groq|openrouter). 키 상태 확인 `python -m studio.gemini_text --check`.
