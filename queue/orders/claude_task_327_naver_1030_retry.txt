@@ -1,0 +1,155 @@
+# 작업 #327 — 오늘(2026-12-15) 실패한 blog_auto `naver_1030` 정보글 **1편만** 재실행·발행
+
+작성: 금떵이 2026-12-15 11:05 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 기준 커밋 `5ac83f1dd20165c84e5f46413e1fbb2e65cb3d1d`
+성격: 오늘 10:30 슬롯이 `llm_unavailable`로 끝나 그 1편이 안 나갔다. **`naver_1030` 슬롯 한 번만** 다시 돌려 정보글 1편을 발행하고 결과를 기록한다.
+주열님 요청: "aver_1030 1편만 다시 돌려줘 너가 하지 말고 지시서" (2026-12-15 11:01)
+
+## 0. 지금 상태 (확인된 사실 — 그대로 받아들이고 다시 조사하지 않았다)
+
+| 항목 | 값 |
+|---|---|
+| 실패한 실행 | `2026-12-15 10:30:02 → 10:47:34` (`duration_sec 1051.8`, `attempts 0`) |
+| 실패 코드·문구 | `error_code=llm_unavailable`, `error="연결 실패: The read operation timed out"` |
+| 실패 지점 | **초안 생성(제미나이 API)** — `studio/gemini_text.py` `generate()` 의 `urllib` 연결 타임아웃. 사유가 연결 실패면 다른 모델로 넘어가지 않고 바로 `llm_unavailable` 로 끝난다 |
+| 키워드 | `투명위생마스크` (발행 안 됨, `blog_auto/state/ledger.jsonl` 마지막 줄에 `state=failed` 로 기록됨) |
+| 오늘 다른 슬롯 | `blogger_0800` **정상 발행** — `IRP연말정산` 735자·이미지 5장·`https://www.blogger.com/blog/posts/6289148162936921205`. **이건 절대 건드리지 않는다** |
+| 서킷 모드 | `safe` (하루 1편 = `naver_1030` 만 허용, `naver_1930`·`naver_1500` 은 hold) |
+| 오늘 지터 | `safe` 모드라 실행 시작 전 **16분 대기**가 코드에 박혀 있다(`random.Random("2026-12-15naver_1030").randint(0,25) = 16`). **멈춘 게 아니다** |
+
+## 0-1. 규칙 (어기면 이 작업은 실패다)
+
+1. **한 슬롯만**: `--slot naver_1030` 으로 한 번만 실행한다. `--due` 금지(다른 슬롯까지 훑는다), `naver_1500`·`naver_1930`·`magazine_sat`·`blogger_0800` 실행 금지.
+2. **코드·스케줄 변경 금지**: `blog_auto/**`(state 파일 제외)·`blog_auto/config/blog_auto_schedule.json`·`INSTALL_*`·작업 스케줄러(`schtasks`) 를 고치거나 등록/삭제하지 않는다. 이 실패를 코드로 고치는 작업이 **아니다**.
+3. **워커·스케줄러 조작 금지**: `24_restart_worker.bat`·`27_stop_worker.bat`·`schtasks /Run|/End|/Create|/Delete` 금지(지금 이 지시서를 실행하는 것이 그 워커다).
+4. **비밀값 금지**: `.env`·`studio/.env`·`GEMINI_API_KEY` 값을 출력·로그·커밋에 남기지 않는다. 확인은 `True/False`·모델 이름만.
+5. **중복 발행 금지**: 실행 전에 `naver_1030` 이 오늘 이미 `published` 인지 확인한다(§1-1). 이미 나갔으면 **아무것도 실행하지 않고** 그 사실만 보고한다.
+6. **파일 삭제·이름변경 금지**, `git add -A`·`git push --force`·`git reset --hard` 금지, `main` 유지, **만진 파일만 add**.
+7. **호출 예산**: 셸·읽기 호출 합계 **35회** 이내, 턴 상한은 워커 기본값(50). 같은 실패를 두 번 반복하지 않는다. 실패는 `원인 1줄 + 다음에 필요한 것 1줄`.
+8. **시간**: 지터 16분 + 초안·검수·이미지·발행 10~25분 → **최대 75분** 허용. 그 안에 안 끝나면 프로세스를 죽이지 말고 상태만 보고한다(§3-3).
+
+## 1. 상태 확인 (읽기 전용 · 수정 금지)
+
+```bat
+cd /d D:\shorts-maker
+git pull --ff-only || git pull --rebase
+git log --oneline -3
+```
+```bat
+studio\.venv\Scripts\python.exe -c "import json;d=json.load(open('blog_auto/state/status.json',encoding='utf-8'));s=d['slots']['naver_1030'];print(s['state'],s['error_code'],s['keyword'],s['started_at'],s['finished_at']);print('blogger',d['slots']['blogger_0800']['state'],d['slots']['blogger_0800']['url'])"
+```
+- 기대: `failed llm_unavailable 투명위생마스크 10:30:02 10:47:34` / `blogger published https://www.blogger.com/blog/posts/6289148162936921205`
+
+### 1-1. 중복 방지 확인 (이게 `published` 면 §2 이후를 전부 건너뛴다)
+```bat
+studio\.venv\Scripts\python.exe -c "import json;rows=[json.loads(l) for l in open('blog_auto/state/ledger.jsonl',encoding='utf-8') if l.strip()];print([r for r in rows if r.get('date')=='2026-12-15' and r.get('slot')=='naver_1030'])"
+```
+- 기대: `state='failed'` 1건. `published` 가 있으면 **중복 발행 금지** — 실행하지 않고 보고서에 그 줄만 적고 끝낸다.
+- 참고: 이 실패 기록 때문에 키워드 선정이 `투명위생마스크`를 '이미 쓴 것'으로 건너뛴다 → **재실행 글은 같은 키워드가 아니라 다음 후보(겨울/연말 생활템 계열)로 나갈 수 있다.** 이건 정상 동작이다(코드 변경 금지 대상 아님). 실제 키워드는 결과 보고에 적는다.
+
+## 2. 환경 점검 (실행 전 · 두 가지 다 통과해야 진행)
+
+### 2-1. 로컬 Ollama (검수용 — 죽어 있으면 아래 순서로 살린다)
+```powershell
+try { (Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 http://127.0.0.1:11434/api/tags).StatusCode } catch { "DOWN: $($_.Exception.Message)" }
+Get-Process -Name ollama* -ErrorAction SilentlyContinue | Select-Object Name,Id,WorkingSet64
+```
+- `200` 이면 통과. `DOWN` 이면 **한 번만** 재기동한다.
+```powershell
+ollama list
+if ($LASTEXITCODE -ne 0) { Start-Process "$env:LOCALAPPDATA\Programs\Ollama\ollama app.exe" -ErrorAction SilentlyContinue }
+Start-Sleep -Seconds 20
+try { (Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 http://127.0.0.1:11434/api/tags).StatusCode } catch { "DOWN2" }
+```
+- 20초 뒤에도 `DOWN2` 면: `Start-Process ollama -ArgumentList 'serve' -WindowStyle Hidden` 로 한 번 더 → 20초 뒤 재확인.
+- **그래도 응답이 없으면 `[ALERT:blocked] Ollama 무응답(재기동 2회 실패)` 을 보고서 첫 줄·최종 메시지에 남기고 중단한다**(발행하지 않는다).
+- 살아 있으면 `ollama ps` 한 번 찍어 어떤 모델이 올라와 있는지 기록만 한다(내리지 않는다 — 다른 작업이 쓸 수 있다).
+
+### 2-2. 제미나이 API — **오늘 실패의 진짜 원인**
+초안 생성은 로컬 LLM 이 아니라 제미나이 API 다. 생성 호출 없이 **모델 목록 GET(무료·저렴)** 으로 연결만 확인한다.
+```bat
+cd /d D:\shorts-maker
+studio\.venv\Scripts\python.exe -c "from studio import gemini_text as g;k=g.api_key();print('key',bool(k));print(g.probe(k)) if k else None"
+```
+- 기대: `key True` + 모델 이름 리스트, 두 번째 값 `None`(오류 없음).
+- `key False` → `[ALERT:blocked] GEMINI_API_KEY 미설정` 으로 중단(값은 출력하지 않는다).
+- 두 번째 값이 `HTTP 4xx/5xx` 또는 `연결 실패: ...` → **1회만** 재시도(30초 대기 후 같은 명령). 또 실패하면 `[ALERT:blocked] 제미나이 연결 실패: <사유 1줄>` 로 중단. (10:30 실패와 같은 계열이므로 이때는 발행을 시도하지 않는다.)
+
+## 3. 실행 — `naver_1030` 1편
+
+### 3-1. 왜 `--force` 인가
+`guard.check()` 는 슬롯 시간창(10:30 ±10분)을 본다. 지금은 창 밖이라 그대로는 `outside_window` 로 끝난다. 그래서 `--force` 로 창·`active_from`·`mode_hold` 검사를 건너뛴다. **`--slot naver_1030` 하나만 명시 호출하므로 다른 슬롯은 여전히 아무것도 실행되지 않는다.** `--again` 은 `already_published` 방어용으로 함께 준다(오늘 발행 기록이 없어 실제로는 영향 없음).
+
+### 3-2. 백그라운드로 띄운다 (지터 16분 때문에 한 번의 명령으로 기다리면 안 된다)
+`blog_auto` 안에 16분 대기가 있어 셸 한 번으로 잡으면 도구 타임아웃에 걸린다. **띄워 놓고 폴링**한다.
+```powershell
+cd D:\shorts-maker
+New-Item -ItemType Directory -Force -Path output\blog_auto\logs | Out-Null
+$p = Start-Process -FilePath "studio\.venv\Scripts\python.exe" `
+     -ArgumentList "-m","blog_auto.run","--slot","naver_1030","--publish","--again","--force" `
+     -WorkingDirectory "D:\shorts-maker" `
+     -RedirectStandardOutput "output\blog_auto\logs\20261215_retry_naver_1030.out.log" `
+     -RedirectStandardError  "output\blog_auto\logs\20261215_retry_naver_1030.err.log" `
+     -PassThru -WindowStyle Hidden
+"pid=$($p.Id)"
+```
+- 띄운 직후 로그에 `지터 16분 대기 (safe)` 가 보이면 정상이다. **죽이지 않는다.**
+- 드라이런은 하지 않는다(발행이 목적이고 호출을 아낀다).
+
+### 3-3. 폴링 (한 번의 호출로 최대 9분)
+```powershell
+$pid_ = <§3-2 에서 나온 pid 숫자>
+$deadline = (Get-Date).AddMinutes(9)
+while ((Get-Date) -lt $deadline) {
+  if (-not (Get-Process -Id $pid_ -ErrorAction SilentlyContinue)) { "ENDED"; break }
+  Start-Sleep -Seconds 15
+}
+Get-Content output\blog_auto\logs\20261215_retry_naver_1030.out.log -Tail 12
+```
+- Bash 도구를 쓴다면 `timeout: 600000` 을 넘긴다. 이 폴링을 **반복**해서 끝날 때까지(최대 75분) 기다린다. `ENDED` 가 뜨면 §4 로 간다.
+- 로그에 `끝 state=...` 줄이 찍히면 실제 종료다. 그 줄을 그대로 보존한다.
+
+## 4. 결과 확인 (읽기 전용 — 값을 그대로 옮긴다)
+
+```bat
+cd /d D:\shorts-maker
+studio\.venv\Scripts\python.exe -c "import json;d=json.load(open('blog_auto/state/status.json',encoding='utf-8'));s=d['slots']['naver_1030'];print(json.dumps(s,ensure_ascii=False,indent=1));print('blogger',d['slots']['blogger_0800']['state'],d['slots']['blogger_0800']['url'])"
+```
+```bat
+type rendered\blog_auto\20261215_naver_1030_report.json
+```
+- 이 파일은 이번 실행 결과로 덮어써지고, 10:30 실패 리포트는 `20261215_naver_1030_report__HHMMSS.json` 으로 자동 보존된다(지우지 않는다).
+```bat
+studio\.venv\Scripts\python.exe -c "import json;rows=[json.loads(l) for l in open('blog_auto/state/ledger.jsonl',encoding='utf-8') if l.strip()];print(rows[-1])"
+git log --oneline -3
+```
+확인 항목:
+- `state` 가 `published` 이면 성공. `url`(`https://blog.naver.com/ohjooyoul/<logNo>`)·`chars`·`image_count`·`links`·`keyword`·`duration_sec`·`review_model`·`warnings`·`verify` 를 그대로 적는다.
+- **`blogger_0800` 이 여전히 `published`·같은 URL 인지** 반드시 확인한다(다른 슬롯 미변경 증거).
+- `state` 가 `failed`/`review_failed` 면 `error_code`·`error`·`unverified_numbers` 를 그대로 적는다. 같은 실행을 **두 번째로 돌리지 않는다**(원인만 기록).
+- `already_published` 로 끝났다면 발행된 것이 아니다 — 그 경로가 왜 나왔는지(`ledger`·RSS 확인) 1줄로 적고 멈춘다.
+
+## 5. 보고서 · 커밋
+
+`docs/reports/327_naver_1030_retry_report.md` 새로 작성(짧게, 아래 6개 항목):
+- ① **결과**: 발행 성공/실패, URL, 글자 수, 이미지 수, 키워드, 소요 시간(지터 포함), `state`
+- ② **환경 점검 실측**: Ollama 응답 코드(`200`/`DOWN`)·재기동 여부·`ollama ps` 한 줄, 제미나이 probe 결과(`key True/False`, 오류 문자열 그대로 — 키 값 금지)
+- ③ **실행 명령 원문**: 위 `python -m blog_auto.run --slot naver_1030 --publish --again --force` 와 실제 pid·시작/종료 시각, 로그 경로
+- ④ **다른 슬롯 무변경 증거**: `blogger_0800` state·URL(전후 동일), `status.json` `day`/`updated_at`
+- ⑤ **로그**: `git log --oneline -3`, `git status --short`, `ledger.jsonl` 마지막 줄
+- ⑥ **실패 시**: `원인 1줄 + 다음에 필요한 것 1줄`, 첫 줄에 `[ALERT:blocked] <사유>`
+
+커밋(만진 파일만):
+```bat
+git add docs/reports/327_naver_1030_retry_report.md
+git commit -m "docs(blog): #327 naver_1030 재실행 결과 — published 512자"
+git push origin main
+```
+- 커밋 메시지의 `published 512자` 는 **실제 상태·글자 수로 바꾼다**(성공이면 `published`, 실패면 `failed`).
+- `blog_auto` 가 실행 중 스스로 `blog_auto/state/*` 를 `[blog_auto] ...` 메시지로 커밋·푸시한다(정상). 그 커밋이 실패해 state 가 미커밋으로 남아 있으면 **그때만** 그 파일들을 함께 add 해서 위 커밋에 넣는다(내용은 손대지 않는다).
+- `output/`·`rendered/` 는 커밋하지 않는다(`.gitignore`).
+
+## 6. 이번에 하지 않는 것
+- 다른 슬롯 발행(`naver_1500`·`naver_1930`·`magazine_sat`·`blogger_0800`), `--due` 실행, 밀린 어제·그제 슬롯 소급 발행.
+- `blog_auto` 코드·스케줄·서킷 모드(`safe`→`normal`) 변경, 타임아웃 값 조정, 프롬프트·규칙 수정.
+- 원인 분석용 대규모 조사(§0 의 사실로 충분), 두 번째 재시도, 발행 글 수정·삭제·비공개 전환.
+- 네이버 클립·유튜브·드라이브 업로드, 유료 결제, 워커·스케줄러 재시작.
