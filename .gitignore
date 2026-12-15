@@ -68,3 +68,7 @@ check/
 !check/README.md
 cozy_lofi/audio/samples/acestep_raw/
 cozy_lofi/audio/samples/diffrhythm_raw/
+
+# gortex(345): 리포 안 생성물은 커밋하지 않는다 (user-level MCP 로 충분)
+.claude/
+.gortex/
