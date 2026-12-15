@@ -1,0 +1,11 @@
+{
+  "rc": 0,
+  "seconds": 4023,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261216-013331_claude_task_360_paper_topic_miner_result.log",
+  "outputs": [
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-16 02:40:35"
+}

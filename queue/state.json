@@ -5586,22 +5586,26 @@
     "qk_8c633c099afe3fe5": {
       "name": "claude_task_360_paper_topic_miner.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:8648:2026-12-16T00:51:14",
-        "pid": 8648,
-        "acquired_at": "2026-12-16 01:33:28",
-        "expires_at": "2026-12-16 02:07:55",
-        "renewed_at": "2026-12-16 01:57:55"
-      },
+      "lease": null,
       "created_at": "2026-12-16 01:25:39",
-      "updated_at": "2026-12-16 01:33:28",
+      "updated_at": "2026-12-16 02:40:35",
       "pending_since": "2026-12-16 01:25:39",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 4023,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261216-013331_claude_task_360_paper_topic_miner_result.log",
+        "outputs": [
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-16 02:40:35"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -5640,7 +5644,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-16 01:32:31"
+    "last_success_at": "2026-12-16 02:40:35"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
