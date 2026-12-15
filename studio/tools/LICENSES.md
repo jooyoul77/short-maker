@@ -14,6 +14,7 @@
 | article-to-art(스킬) | 주제→핵심 갈등→생활 비유 3종 규칙 | https://github.com/stlin256/article-to-art | MIT | main(depth 1) | `~/.claude/skills/article-to-art`·`contrast_visual` | O |
 | Z-Image-Turbo | 16:9 실사 플레이트 생성(ComfyUI) | https://github.com/Tongyi-MAI/Z-Image | apache-2.0 | 로컬 설치본 | `contrast_visual.generate_plate` | O |
 | 우리 코드 | video_motion_analyzer | — | 사내 | — | studio/tools | O |
+| trendspyg | 한국 구글 트렌드 RSS·Explore 수집(키 불필요) | https://github.com/flack0x/trendspyg | MIT | 1.9.0 | `trend_keywords.fetch_rss`/`fetch_explore` | O |
 
 ## 확인
 1. InsightFace 미설치 확인: `pip list | findstr /i insight` → anchor_gaze venv 0건 · studio venv 0건. `git grep -il insightface -- '*.py'` → studio/anchor_tuner/mouth_musetalk.py tests/test_anchor_tuner_mouth.py 
