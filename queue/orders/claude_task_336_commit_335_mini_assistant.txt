@@ -1,0 +1,32 @@
+# 작업 #336 — #335 산출물 커밋·푸시 (코드 수정 없음)
+
+작성: 금떵이 2026-12-15 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 집 PC(Windows)에서 실행
+성격: **찾기 + 커밋·푸시 + 테스트 재확인만.** 새 기능·리팩터·설계 변경·파일 이름 변경 금지.
+한 줄: `#335`는 집 PC에 미니비서 파일을 만들고 테스트 7개를 통과시켰지만 **커밋·푸시를 하지 않아** main에 하나도 없다. 그 파일들만 골라 올리고 테스트를 다시 확인한다.
+
+## 1. 찾기 (추측해서 새로 만들지 않는다)
+
+`git status --porcelain` · `git worktree list` 로 아래 산출물이 있는 트리를 찾는다(다른 worktree에 있을 수 있다).
+
+- `studio/mini_assistant.py`, `studio/mini_assistant_app.py`
+- `82_mini_assistant.bat`, `83_*.bat` (이름은 #335가 정한 것)
+- `tests/test_mini_assistant_mvp_335.py`
+- `docs/reports/335_mini_assistant_mvp_report.md`
+
+찾지 못하면 새로 만들지 말고 **없다는 사실만 보고**한다.
+
+## 2. 올리기
+
+- 위 파일만 `git add` → 커밋(예: `feat(mini-assistant): #335 윈도우 데스크톱 미니비서 MVP 1호기`) → `git push origin main`.
+- `queue/`·`output/`·`.env`·**모르는 미커밋 변경은 add 하지 않는다**. 있으면 손대지 말고 보고에 적는다.
+- pull이 필요하면 `git pull --rebase`. 충돌은 임의로 해결하지 말고 보고.
+
+## 3. 확인
+
+- `studio\.venv\Scripts\python.exe -m pytest tests/test_mini_assistant_mvp_335.py -q` — 통과 수를 적는다(네트워크 0 유지).
+- `python -c "import tkinter"` 가능 여부, `.bat`이 `pythonw`로 콘솔 없이 뜨는 구성인지 한 줄 확인. 창을 띄운 채로 두지 않는다.
+- 기능·UI를 고치지 않는다. 정말 고쳐야만 했다면 이유를 한 줄로 보고에 남긴다.
+
+## 4. 보고 6필드
+
+①커밋 해시·push 결과 ②올린 파일 목록 ③pytest 통과 수 ④`82_mini_assistant.bat` 실행 방식 ⑤알려진 한계 ⑥주열님이 직접 할 것
