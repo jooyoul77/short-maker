@@ -1,0 +1,38 @@
+[세부 청크] 이 청크에서는 아래 지시서 중 '(2) generate 머리 부분 edit 만' 만 수행한다. 나머지는 다른 청크가 한다. 한 번의 write/edit 는 25줄 이하·코드는 간결하게(docstring 한 줄·주석 최소·긴 변수명 금지). 응답 JSON 은 짧게.
+[청크 3/12] 파일 studio/gemini_text.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다.
+방식: (1) edit old="# ==== 361 APPEND ====" 를 아래 함수 2개로 바꾼다(마커는 이제 지운다). (2) 기존 generate 함수 머리를 부분 edit 한다.
+(1) 넣을 것:
+  def two_pass(prompt, *, review_prompt=None, model=None, generate=None, think_draft=False, think_review=True, task_type="code") -> dict
+    generate 는 generate(prompt, **kw)->{"text","error"} 형태(없으면 ollama_chat 를 감싼 함수: kw 의 think 를 전달). 1패스: generate(prompt, think=think_draft, task_type=task_type) 초안. 초안 text 가 없으면 {"text":None,"draft":None,"passes":0,"review_error":"초안 없음"}.
+    2패스 프롬프트: (review_prompt 또는 기본 "아래 코드/JSON 의 문법 오류·누락·에지케이스를 1개만 지적하고, 고칠 것이 있으면 수정본 전체를 같은 JSON 형식으로 다시 출력하라.") + "\n[원래 요청]\n"+prompt+"\n[초안]\n"+초안. think=think_review. 2패스에서 예외가 나거나 text 가 없으면 초안 유지: {"text":초안,"draft":초안,"passes":1,"review_error":"사유 문자열"}. 성공 시 {"text":2패스 text,"draft":초안,"passes":2,"review_error":""}.
+  def _local_first(prompt, task_type, prefer_local, think, local_model, config, transport) -> dict | None
+    로컬을 쓸 조건이 아니면 None: task_type 이 CODE_TYPES 밖이고 prefer_local 도 False 이거나, 환경변수 SHORTS_LOCAL_FIRST=="0".
+    모델: local_model 또는 pick_ollama_model(None, prefer_coding=True, transport=transport). 모델이 None 이면 None(건너뜀).
+    think 결정: think 가 None 이면 환경변수 OLLAMA_THINK("1"/"true"→True,"0"/"false"→False) → 없으면 task_type 이 CODE_TYPES 면 False, 아니면 None.
+    호출: ollama_chat(prompt, model, think=결정값, temperature=(config or {}).get("temperature",0.1), json_mode=(task_type=="json"), transport=transport). 1회만(재시도 없음).
+    text 있으면 {"text","error":None,"model","provider":"ollama","calls":1,"fallbacks":[],"think_applied","tokens_per_sec","seconds"}. 없으면 {"text":None,"error":사유,"model":모델,"provider":"ollama","calls":1,"fallbacks":[]}. 예외는 모두 흡수.
+(2) 아래 old 를 new 로 바꾼다(old 는 파일에 정확히 1곳, 그대로 복사):
+old=
+def generate(prompt: str, api_key: str | None = None, models: tuple | list | None = None,
+             config: dict | None = None, transport=None, max_calls: int | None = None) -> dict:
+new=
+def generate(prompt: str, api_key: str | None = None, models: tuple | list | None = None,
+             config: dict | None = None, transport=None, max_calls: int | None = None,
+             task_type: str | None = None, prefer_local: bool = False, think: bool | None = None,
+             local_model: str | None = None) -> dict:
+    """코딩·JSON(task_type)이면 로컬 Ollama 를 1회 먼저, 아니면 기존 체인. think_applied·local_first·local_first_attempted 항상 포함."""
+    lf = _local_first(prompt, task_type, prefer_local, think, local_model, config, transport)
+    if lf and lf.get("text"):
+        lf.update(local_first=True, local_first_attempted=True)
+        return lf
+    r = _generate_chain(prompt, api_key, models, config, transport, max_calls)
+    r.setdefault("think_applied", None)
+    r["local_first"], r["local_first_attempted"] = False, lf is not None
+    if lf is not None:
+        r.setdefault("fallbacks", []).append({"provider": "ollama", "model": lf.get("model"), "error": lf.get("error")})
+    return r
+
+
+def _generate_chain(prompt: str, api_key: str | None = None, models: tuple | list | None = None,
+                    config: dict | None = None, transport=None, max_calls: int | None = None) -> dict:
+[규칙] import 는 청크1·신규파일에서만 · 타입힌트 유지 · print 에 화살표·이모지 금지(cp949) · 따옴표·역슬래시 최소화 · 설명·인사·머리말 금지 · 도구 호출은 한 턴에 JSON 하나 · edit 의 old 는 파일에 정확히 1곳(복사해서 쓴다) · 끝나면 done. 이 청크 ≤60줄. 기존 generate 본문(docstring 이하)은 그대로 둔다.

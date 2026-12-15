@@ -12,6 +12,30 @@ ROOT = Path(__file__).resolve().parents[1]
 QUEUE_STATE = ROOT / "queue" / "state.json"
 ENGINE_AUTO, ENGINE_LOCAL = "auto", "local"
 ENGINE_LABELS = {ENGINE_AUTO: "자동 5단 무료 체인", ENGINE_LOCAL: "로컬 Ollama 전용(0원)"}
+ENGINE_MYCODER = "my-coder"
+MYCODER_LABEL = "주열님 코딩(my-coder)"
+
+
+def installed_models(*, transport=None) -> list:
+    from studio import gemini_text as g
+    return g.ollama_models(transport=transport)
+
+
+def engine_labels(installed=None, *, transport=None) -> dict:
+    """my-coder 가 설치돼 있으면 맨 앞에. 조회 실패·없음이면 기존 2개(예외 없음)."""
+    try:
+        names = installed if installed is not None else installed_models(transport=transport)
+    except Exception:
+        names = []
+    out = {}
+    if any(str(n).split(":")[0] == ENGINE_MYCODER for n in names or []):
+        out[ENGINE_MYCODER] = MYCODER_LABEL
+    out.update(ENGINE_LABELS)
+    return out
+
+
+def engine_values(installed=None, *, transport=None) -> list:
+    return list(engine_labels(installed, transport=transport).values())
 ICONS = {"pending": "🕒", "running": "⏳", "done": "✅", "failed": "❌"}
 HISTORY_MAX = 200
 TASK_PREFIXES = ("/작업", "/task", "/코드")
@@ -30,7 +54,14 @@ def local_generate(prompt: str, config: dict | None = None, transport=None) -> d
     from studio import gemini_text as g
     transport = transport or g.default_transport
     err = ""
-    for model in g.OLLAMA_MODELS:
+    models = list(g.OLLAMA_MODELS)
+    try:
+        mc = next((n for n in installed_models(transport=transport) if str(n).split(":")[0] == ENGINE_MYCODER), None)
+    except Exception:
+        mc = None
+    if mc:
+        models = [mc] + models
+    for model in models:
         text, e = g._openai_chat(g.OLLAMA_API, None, prompt, model, config, transport)
         if text:
             return {"text": text, "error": "", "model": model, "provider": "ollama", "calls": 1, "fallbacks": []}

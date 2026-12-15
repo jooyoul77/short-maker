@@ -1,0 +1,9 @@
+[청크 12/12] 파일 studio/mini_assistant_app.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다(82_mini_assistant.bat 금지).
+방식: edit 3회(각각 old 1곳, 그대로 복사).
+(1) old=        self.engine = tk.StringVar(value=ma.ENGINE_LABELS[ma.ENGINE_AUTO])
+    new=        self.engine = tk.StringVar(value=ma.engine_values()[0])
+(2) old=values=list(ma.ENGINE_LABELS.values()))
+    new=values=ma.engine_values())
+(3) old=        rev = {v: k for k, v in ma.ENGINE_LABELS.items()}
+    new=        rev = {v: k for k, v in ma.engine_labels().items()}
+[규칙] import 는 청크1·신규파일에서만 · 타입힌트 유지 · print 에 화살표·이모지 금지(cp949) · 따옴표·역슬래시 최소화 · 설명·인사·머리말 금지 · 도구 호출은 한 턴에 JSON 하나 · edit 의 old 는 파일에 정확히 1곳(복사해서 쓴다) · 끝나면 done. 이 청크 ≤15줄.

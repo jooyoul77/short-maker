@@ -1,0 +1,8 @@
+[청크 10/12] 파일 scripts/setup_ollama_rtx4070.ps1 의 2부만 쓴다. 다른 파일은 절대 건드리지 않는다.
+방식: edit old="# ==== 361 APPEND ====" 를 아래 내용으로 바꾼다(마커는 지운다). 출력 문자열은 ASCII 만.
+  - $Base 선택: $list 에 qwen2.5-coder:14b 가 있으면 그것, 없으면 qwen3:14b, 둘 다 없으면 "No base model. Run ollama pull qwen2.5-coder:14b yourself, then retry." 출력 후 exit 1 (스크립트가 pull 하지 않는다).
+  - $src = Join-Path $PSScriptRoot "..\docs\specs\Modelfile.my-coder"; $text = Get-Content -Raw -Encoding UTF8 $src; $text = $text.Replace("{{BASE}}", $Base). $text 에 "{{" 가 남아 있으면 오류 출력 후 exit 1.
+  - $tmp = Join-Path $env:TEMP "Modelfile.my-coder"; BOM 없는 UTF-8 로 쓴다([System.IO.File]::WriteAllText($tmp, $text, (New-Object System.Text.UTF8Encoding $false))). DryRun 이어도 temp 파일 쓰기는 한다.
+  - DryRun 이면 "DRYRUN base=$Base" 와 "DRYRUN ollama create my-coder -f $tmp" 출력만, 아니면 & ollama create my-coder -f $tmp.
+  - 안내 3줄(ASCII): "1) Restart Ollama" / "2) In a new cmd: echo %OLLAMA_FLASH_ATTENTION%" / "3) ollama run my-coder".
+[규칙] import 는 청크1·신규파일에서만 · 타입힌트 유지 · print 에 화살표·이모지 금지(cp949) · 따옴표·역슬래시 최소화 · 설명·인사·머리말 금지 · 도구 호출은 한 턴에 JSON 하나 · edit 의 old 는 파일에 정확히 1곳(복사해서 쓴다) · 끝나면 done. (.ps1 은 AST 대신 PowerShell Parser 로 검사한다.) 이 청크 ≤50줄.

@@ -5,6 +5,7 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -39,7 +40,63 @@ def gate(sb: Path, ack: Path) -> str | None:
     return None
 
 
+def run_remotion(raw, props, concurrency, gl_args, *, runner=subprocess.run, cwd=REMOTION, log=None) -> tuple[int, str]:
+    cmd = ["npx", "remotion", "render", "src/index.ts", "FusionVideo", str(raw), f"--props={props}", f"--concurrency={concurrency}", "--muted", *gl_args]
+    r = runner(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", shell=True)
+    text = (r.stdout or "") + (r.stderr or "")
+    if log:
+        Path(log).open("a", encoding="utf-8").write(text)
+    return r.returncode, text
+
+
+def mux_audio(raw, voice, out, bitrate, codec_args, *, runner=subprocess.run, log=None) -> tuple[int, str]:
+    cmd = ["ffmpeg", "-y", "-i", str(raw), "-i", str(voice), "-map", "0:v:0", "-map", "1:a:0", *codec_args, str(out)]
+    r = runner(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    text = (r.stdout or "") + (r.stderr or "")
+    if log:
+        Path(log).open("a", encoding="utf-8").write(text)
+    return r.returncode, text
+
+
+def _is_gl_failure(text) -> bool:
+    return bool(re.search(r"\bgl\b|egl|angle|gpu|swiftshader", text or "", re.I))
+
+
+def render_with_fallback(raw, props, voice, out, bitrate, concurrency, nvenc, *, runner=subprocess.run, env=None, log=None) -> dict:
+    from studio.fusion import gpu
+    attempts, gl_used, rc = 0, [], 1
+    for gl in gpu.gl_retry_order(env):
+        attempts += 1
+        rc, text = run_remotion(raw, props, concurrency, gl, runner=runner, log=log)
+        gl_used = gl
+        if rc == 0 or not _is_gl_failure(text):
+            break
+    if rc:
+        return {"rc": rc, "stage": "remotion", "codec_used": "", "gl_used": gl_used, "attempts": attempts}
+    rc, _ = mux_audio(raw, voice, out, bitrate, gpu.video_args(nvenc, bitrate), runner=runner, log=log)
+    codec = "h264_nvenc" if nvenc else "libx264"
+    if rc and nvenc:
+        rc, _ = mux_audio(raw, voice, out, bitrate, gpu.video_args(False, bitrate), runner=runner, log=log)
+        codec = "libx264(fallback)" if rc == 0 else codec
+    stage = "ok" if rc == 0 else "ffmpeg"
+    return {"rc": rc, "stage": stage, "codec_used": codec, "gl_used": gl_used, "attempts": attempts}
+
+
+def _probe_cli(argv) -> int:
+    from studio.fusion import gpu
+    if "--probe" in argv:
+        d = {"gl": gpu.pick_gl(), "gl_order": gpu.gl_retry_order(), "concurrency": gpu.auto_concurrency(), "nvenc": gpu.nvenc_available(), "encoder": ("h264_nvenc" if gpu.nvenc_available() else "libx264")}
+        print(json.dumps(d, ensure_ascii=True))
+    if "--free-vram" in argv:
+        from studio import gemini_text
+        print(json.dumps(gemini_text.free_vram(), ensure_ascii=True))
+    return 0
+
+
 def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if "--probe" in argv or "--free-vram" in argv:
+        return _probe_cli(argv)
     ap = argparse.ArgumentParser()
     ap.add_argument("--sb", required=True)
     ap.add_argument("--props", required=True)
@@ -47,7 +104,7 @@ def main(argv=None) -> int:
     ap.add_argument("--ack", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--bitrate", default="2.2M")
-    ap.add_argument("--concurrency", type=int, default=4)
+    ap.add_argument("--concurrency", default="auto")
     a = ap.parse_args(argv)
     sb, props, audio, ack, out = (Path(x).resolve() for x in (a.sb, a.props, a.audio, a.ack, a.out))
     why = gate(sb, ack)

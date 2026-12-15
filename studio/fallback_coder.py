@@ -43,6 +43,7 @@ PROMPT_HEAD = """너는 집 PC 의 백업 코딩 에이전트다. 클로드 구�
 - 한 턴에 도구 하나. 출력은 아래 JSON 하나만. 설명·인사·코드펜스 금지.
 {{"tool":"read|write|edit|list|grep|run|done","args":{{...}}}}
 read{{path,start?,end?}} write{{path,content}} edit{{path,old,new}} list{{path?}} grep{{pattern,glob?}} run{{cmd}} done{{summary}}
+예: {{"tool":"edit","args":{{"path":"a.py","old":"x = 1","new":"x = 2"}}}}
 [지시서]
 {task}
 [지금까지]
@@ -62,9 +63,17 @@ def available() -> tuple[bool, str]:
     return False, "키·로컬 모두 없음"
 
 
-def _default_generate(prompt: str) -> dict:
+_CRITIQUE_HINT = "이 트레이스백의 실패만 고친다. 파일 전체를 다시 쓰지 않는다."
+
+
+def _default_generate(prompt: str, *, think: bool = False, prefer_local: bool = True) -> dict:
+    """로컬 우선(코딩). FALLBACK_CODER_LOCAL_ONLY=1 이면 원격 체인 없이 로컬만."""
     from studio import gemini_text
-    return gemini_text.generate(prompt, config={"temperature": 0.1, "maxOutputTokens": 2048})
+    cfg = {"temperature": 0.1, "maxOutputTokens": 2048}
+    if os.environ.get("FALLBACK_CODER_LOCAL_ONLY") == "1":
+        r = gemini_text._local_first(prompt, "code", True, think, None, cfg, None)
+        return r or {"text": None, "error": "로컬 Ollama 사용 불가", "provider": "ollama"}
+    return gemini_text.generate(prompt, config=cfg, task_type="code", prefer_local=True, think=think)
 
 
 # ---------------------------------------------------------------- 파싱

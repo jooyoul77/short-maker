@@ -1,0 +1,23 @@
+[세부 청크] 이 청크에서는 아래 지시서 중 '(F) 비평 훅 edit 만' 만 수행한다. 나머지는 다른 청크가 한다. 한 번의 write/edit 는 25줄 이하·코드는 간결하게(docstring 한 줄·주석 최소·긴 변수명 금지). 응답 JSON 은 짧게.
+[청크 5/12] 파일 studio/fallback_coder.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다.
+먼저 read 로 run() 전체(def run 부터 return finish(False, f"턴 상한...") 까지)와 main() 을 한 번 읽는다.
+방식: 부분 edit 7회. (A) edit old="# ==== 361 APPEND ====" 를 아래 함수들로 바꾼다(마커 삭제):
+  def critique(text, *, generate=None, model=None) -> dict | None
+    generate(prompt)->{"text"} 가 없으면 lambda p: _default_generate(p, think=True). 프롬프트: "아래 도구 호출을 검토해 고칠 것이 있으면 {\"tool\":\"edit\",\"args\":{\"path\":...,\"old\":...,\"new\":...}} 하나만 출력, 없으면 {} 출력.\n" + text. 응답을 기존 parse_action 으로 해석해 tool 이 "edit" 또는 "write" 면 {"tool":..,"args":..} 반환, 아니면(예외 포함) None.
+  def _trim_pytest(obs: str, limit: int = 1200) -> str
+    obs 의 줄 중 "FAILED","Error","assert","Traceback","E  " 포함 줄과 마지막 3줄만 모아 줄바꿈으로 잇고, limit 초과면 뒤쪽 limit 자만 남긴다.
+(B) run 시그니처. old=def run(task_text, root=ROOT, max_turns=None, timeout=None, generate=None, clock=time.monotonic, log=None) -> dict:
+ new=def run(task_text, root=ROOT, max_turns=None, timeout=None, generate=None, clock=time.monotonic, log=None,
+        self_critique=False, critique_generate=None, think=False) -> dict:
+(C) old=    generate = generate or _default_generate
+ new=    if generate is None:
+        generate = lambda p: _default_generate(p, think=bool(think))   # 전역을 호출 시점에 조회
+(D) old="steps": [], "error": "", "diff": ""}  new="steps": [], "error": "", "diff": "", "critiques": 0}
+(E) old=        obs = _clip(run_tool(root, tool, args))
+ new=그 줄 + 다음 3줄:
+        if tool == "run" and any(k in obs for k in ("FAILED", "Traceback", "AssertionError", "Error")):
+            obs = _trim_pytest(obs) + "\n" + _CRITIQUE_HINT
+(F) old=        history.append(f"{turn}. {tool}({json.dumps(args, ensure_ascii=False)[:300]}) → {obs}")
+ new=그 줄 + 비평 훅: self_critique 이고 tool 이 write/edit 이고 obs 가 "오류" 로 시작하지 않으면 c = critique(json.dumps(args, ensure_ascii=False)[:3000], generate=critique_generate). c 가 있으면 res["critiques"] += 1; c["tool"]=="edit" 이고 c["args"]["path"]==args.get("path") 일 때만 note=_clip(run_tool(root,"edit",c["args"]))[:100] 로 적용(run_tool 이 old 1곳 아니면 오류 문자열만 돌려줄 뿐 파일을 바꾸지 않는다), 아니면 note="기록만". res["steps"].append({"turn":turn,"tool":"critique","args":c["args"],"obs":note}).
+(G) main(): argparse 에 --local-only(store_true), --think(argparse.BooleanOptionalAction, default=None, 즉 --no-think 도 가능), --self-critique(store_true) 추가. --local-only 면 os.environ["FALLBACK_CODER_LOCAL_ONLY"]="1". think 값이 None 이면 환경변수 OLLAMA_THINK 가 "1"/"true" 일 때 True 아니면 False. 기존 run( ... ) 호출에 think=..., self_critique=args.self_critique 를 추가(main 의 run 호출은 fc 모듈 전역 run 을 그대로 쓴다: 테스트가 run 을 바꿔치기한다).
+[규칙] import 는 청크1·신규파일에서만 · 타입힌트 유지 · print 에 화살표·이모지 금지(cp949) · 따옴표·역슬래시 최소화 · 설명·인사·머리말 금지 · 도구 호출은 한 턴에 JSON 하나 · edit 의 old 는 파일에 정확히 1곳(복사해서 쓴다) · 끝나면 done. 이 청크 ≤60줄.

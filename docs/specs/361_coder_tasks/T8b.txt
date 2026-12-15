@@ -1,0 +1,15 @@
+[세부 청크] 이 청크에서는 아래 지시서 중 '방식 B(tools/ab_tts.py) 만' 만 수행한다. 나머지는 다른 청크가 한다. 한 번의 write/edit 는 25줄 이하·코드는 간결하게(docstring 한 줄·주석 최소·긴 변수명 금지). 응답 JSON 은 짧게.
+[청크 8/12] 파일 studio/pipeline/gemini_tts.py 와 tools/ab_tts.py 의 일부만 쓴다. studio/pipeline/tts.py 는 절대 건드리지 않는다.
+방식 A(gemini_tts): edit old="SAMPLE_RATE = 24000" new=그 줄 + 빈 줄 + 아래 두 함수. 이 위치는 synth 정의보다 앞이므로 함수 안에서 호출 시점에 synth 를 조회한다.
+  def parallel_limit() -> int : 환경변수 GEMINI_TTS_PARALLEL 정수(기본 3, 파싱 실패 3)를 1..4 로 클램프.
+  def synth_many(texts, out_paths, *, voice=None, style=None, max_workers=None, synth_fn=None, model_list=None) -> dict
+    synth_fn=synth_fn or synth. workers=max_workers or parallel_limit(). from concurrent.futures import ThreadPoolExecutor. abort=threading.Event() (맨 위 import threading, time 추가).
+    job(i): abort 가 이미 set 이면 {"i":i,"path":str(out_paths[i]),"ok":False,"model":"","error":"cancelled"}. 아니면 kw={"voice":voice,"style":style}(model_list 있으면 model_list 도). model=synth_fn(texts[i], out_paths[i], **kw) → {"i","path":str(경로),"ok":True,"model":model,"error":""}. 예외 e: GeminiQuotaError 이고 e.per_day 면 abort.set(). {"ok":False,"error":str(e)[:200]} 반환(예외 전파 금지).
+    ThreadPoolExecutor(max_workers=workers) 로 전 항목 제출, 결과를 입력 순서(i 오름차순)로 results 에. 반환 {"results":[...],"ok":n,"failed":n,"aborted":abort.is_set(),"seconds":경과초}. failed 에는 cancelled 도 포함.
+방식 B(tools/ab_tts.py, edit 2회):
+  (1) old=        wavs = []\n        for i, t in enumerate(lines, 1):
+      new=        pre = None\n        if model is not None:\n            os.environ["GEMINI_TTS_MODEL"] = model\n            raws = [out / f"{name}_{k:02d}.raw.wav" for k in range(1, len(lines) + 1)]\n            pre = gemini_tts.synth_many(lines, raws, voice=a.voice)["results"]\n        wavs = []\n        for i, t in enumerate(lines, 1):
+      (os 는 파일 위쪽에 import os 가 없으면 추가한다.)
+  (2) old=                    used = gemini_tts.synth(t, raw, voice=a.voice)
+      new=                    if not pre[i - 1]["ok"]:\n                        raise RuntimeError(pre[i - 1]["error"])\n                    used = pre[i - 1]["model"]
+[규칙] import 는 청크1·신규파일에서만 · 타입힌트 유지 · print 에 화살표·이모지 금지(cp949) · 따옴표·역슬래시 최소화 · 설명·인사·머리말 금지 · 도구 호출은 한 턴에 JSON 하나 · edit 의 old 는 파일에 정확히 1곳(복사해서 쓴다) · 끝나면 done. 이 청크 ≤60줄.

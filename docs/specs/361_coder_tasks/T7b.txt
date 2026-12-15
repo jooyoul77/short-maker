@@ -1,0 +1,29 @@
+[세부 청크] 이 청크에서는 아래 지시서 중 '(3) 만: _is_gl_failure·render_with_fallback 삽입(마커 유지, import re 추가)' 만 수행한다. 나머지는 다른 청크가 한다. 한 번의 write/edit 는 25줄 이하·코드는 간결하게(docstring 한 줄·주석 최소·긴 변수명 금지). 응답 JSON 은 짧게.
+[청크 7/12] 파일 studio/fusion/render.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다(remotion.config.ts 금지). 먼저 read 로 파일 전체를 한 번 읽는다.
+방식: 부분 edit 여러 번(각 old/new ≤25줄).
+(1) 마커 심기: old=def main(argv=None) -> int:  new=# ==== 361 APPEND ====\n\n\ndef main(argv=None) -> int:
+(2) 마커 교체(마커 유지): 아래 두 함수를 넣고 마커를 다시 뒤에 둔다.
+  def run_remotion(raw, props, concurrency, gl_args, *, runner=subprocess.run, cwd=REMOTION, log=None) -> tuple[int, str]
+    cmd=["npx","remotion","render","src/index.ts","FusionVideo",str(raw),f"--props={props}",f"--concurrency={concurrency}","--muted",*gl_args]. r=runner(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", shell=True). text=(r.stdout or "")+(r.stderr or ""). log 가 있으면 Path(log) 에 append 모드로 text 기록. (r.returncode, text) 반환.
+  def mux_audio(raw, voice, out, bitrate, codec_args, *, runner=subprocess.run, log=None) -> tuple[int, str]
+    cmd=["ffmpeg","-y","-i",str(raw),"-i",str(voice),"-map","0:v:0","-map","1:a:0",*codec_args,str(out)] (bitrate 인자는 시그니처 호환용). 나머지는 run_remotion 과 같게(shell 없이).
+(3) 마커 교체(마커 유지):
+  def _is_gl_failure(text) -> bool : re.search(r"\bgl\b|egl|angle|gpu|swiftshader", text, re.I) 있으면 True.  (맨 위 import 에 re 추가)
+  def render_with_fallback(raw, props, voice, out, bitrate, concurrency, nvenc, *, runner=subprocess.run, env=None, log=None) -> dict
+    from studio.fusion import gpu. for gl in gpu.gl_retry_order(env): attempts+=1; rc,text=run_remotion(raw,props,concurrency,gl,runner=runner,log=log); gl_used=gl; rc==0 이면 break; _is_gl_failure(text) 가 아니면 break.
+    remotion rc≠0 이면 {"rc":rc,"stage":"remotion","codec_used":"","gl_used":gl_used,"attempts":attempts}.
+    mux: rc,_=mux_audio(raw,voice,out,bitrate,gpu.video_args(nvenc,bitrate),runner=runner,log=log); nvenc 이고 rc≠0 이면 libx264 로 1회: rc,_=mux_audio(..., gpu.video_args(False,bitrate),...) 성공 시 codec_used="libx264(fallback)". 처음부터 성공이면 "h264_nvenc" 또는 "libx264". 실패면 stage="ffmpeg". 반환 {"rc","stage","codec_used","gl_used","attempts"} (성공 stage="ok").
+(4) 마커 교체(마커 삭제): 
+  def _probe_cli(argv) -> int : "--probe" 있으면 print(json.dumps({"gl":gpu.pick_gl(),"gl_order":gpu.gl_retry_order(),"concurrency":gpu.auto_concurrency(),"nvenc":gpu.nvenc_available(),"encoder":("h264_nvenc" if gpu.nvenc_available() else "libx264")},ensure_ascii=True)); "--free-vram" 있으면 from studio import gemini_text; print(json.dumps(gemini_text.free_vram(),ensure_ascii=True)). return 0.
+(5) main 머리: old=def main(argv=None) -> int:\n    ap = argparse.ArgumentParser()  new=def main(argv=None) -> int:\n    argv = sys.argv[1:] if argv is None else list(argv)\n    if "--probe" in argv or "--free-vram" in argv:\n        return _probe_cli(argv)\n    ap = argparse.ArgumentParser()
+(6) old=    ap.add_argument("--concurrency", type=int, default=4)  new=    ap.add_argument("--concurrency", default="auto")
+(7) main 본문의 `with log.open("w", encoding="utf-8") as lf:` 부터 함수 끝 `return r.returncode` 까지(subprocess 두 호출 블록)를 old 로 정확히 복사해 아래로 교체:
+    from studio.fusion import gpu
+    conc = gpu.auto_concurrency() if str(a.concurrency) == "auto" else int(a.concurrency)
+    log.write_text("", encoding="utf-8")
+    res = render_with_fallback(raw, props, voice, out, a.bitrate, conc, gpu.nvenc_available(), log=log)
+    print(json.dumps(res, ensure_ascii=True))
+    if res["rc"]:
+        print(res["stage"] + " fail", log, file=sys.stderr)
+    return res["rc"]
+[규칙] import 는 청크1·신규파일에서만 · 타입힌트 유지 · print 에 화살표·이모지 금지(cp949) · 따옴표·역슬래시 최소화 · 설명·인사·머리말 금지 · 도구 호출은 한 턴에 JSON 하나 · edit 의 old 는 파일에 정확히 1곳(복사해서 쓴다) · 끝나면 done. gate()·H1 로직은 건드리지 않는다. 이 청크 ≤60줄(편집 합계).

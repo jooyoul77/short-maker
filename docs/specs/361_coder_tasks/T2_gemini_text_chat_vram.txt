@@ -1,0 +1,12 @@
+[청크 2/12] 파일 studio/gemini_text.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다.
+방식: 기존 파일 edit old="# ==== 361 APPEND ====" 를 아래 내용 + "# ==== 361 APPEND ====" 로 바꾼다.
+넣을 것:
+  def ollama_chat(prompt, model=None, *, think=None, temperature=0.1, num_ctx=DEFAULT_NUM_CTX, json_mode=False, keep_alive=None, timeout=None, transport=None) -> dict
+    네이티브 POST OLLAMA_CHAT_API(application/json). body={"model":model or OLLAMA_MODELS[0],"messages":[{"role":"user","content":prompt}],"stream":False,"options":{"temperature":temperature,"num_ctx":int(환경변수 OLLAMA_NUM_CTX 있으면 그것, 없으면 num_ctx)}}.
+    think 가 None 이면 body 에 "think" 키를 넣지 않는다. True/False 면 body["think"]=think. json_mode 면 body["format"]="json". keep_alive 가 None 이 아니면 body["keep_alive"]=keep_alive.
+    timeout None 이면 OLLAMA_TIMEOUT. transport None 이면 default_transport. req=urllib.request.Request(url,data=json.dumps(body).encode("utf-8"),headers={"Content-Type":"application/json"}).
+    출력 {"text","error","model","think_applied","tokens_per_sec","seconds"}: text=j["message"]["content"] 에서 <think>...</think> 블록 제거·strip. tokens_per_sec=eval_count/(eval_duration/1e9) (없으면 None). think_applied=body 에 think 를 넣었으면 그 값, 안 넣었으면 None.
+    실패: urllib.error.HTTPError 코드 400 이고 본문(e.read().decode)에 "think" 가 있으며 body 에 think 가 있었다면 think 키를 뺀 body 로 1회만 재시도하고 think_applied=False. 그 외 모든 예외는 {"text":None,"error":"문자열",...} 로 흡수(재시도·대기 없음).
+  def free_vram(model=None, *, transport=None) -> dict
+    GET OLLAMA_PS → j["models"][*]["name"] 각각(model 지정 시 그 모델만)에 POST OLLAMA_GENERATE_API {"model":이름,"keep_alive":0}. 출력 {"ok":True,"unloaded":[이름들],"error":""}. /api/ps 실패나 형식 이상은 {"ok":False,"unloaded":[],"error":"..."}; 개별 unload 실패는 건너뛰되 unloaded 에서 제외.
+[규칙] import 는 청크1·신규파일에서만 · 타입힌트 유지 · print 에 화살표·이모지 금지(cp949) · 따옴표·역슬래시 최소화 · 설명·인사·머리말 금지 · 도구 호출은 한 턴에 JSON 하나 · edit 의 old 는 파일에 정확히 1곳(복사해서 쓴다) · 끝나면 done. 이 청크 ≤60줄.

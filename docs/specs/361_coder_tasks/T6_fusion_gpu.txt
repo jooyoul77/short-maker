@@ -1,0 +1,14 @@
+[청크 6/12] 신규 파일 studio/fusion/gpu.py 를 write 로 만든다(60줄 이하). 다른 파일은 절대 건드리지 않는다.
+시그니처 고정:
+  _CACHE: dict = {}
+  def _which(name) -> bool : shutil.which(name) is not None
+  def nvenc_available(ffmpeg="ffmpeg", *, runner=None) -> bool
+    환경변수 SHORTS_NVENC=="0" 이면 False, "1" 이면 True. 아니면 _CACHE[ffmpeg] 가 있으면 그것. 없으면 (runner or subprocess.run)([ffmpeg,"-hide_banner","-encoders"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20) 한 번 실행해 (stdout+stderr) 에 "h264_nvenc" 포함이면 True. 모든 예외(FileNotFoundError 포함)는 False. 결과를 _CACHE 에 저장.
+  def pick_gl(env=None) -> list[str] : env(없으면 os.environ) 의 REMOTION_GL: 없음/빈값→["--gl=angle"], "off"→[], 그 외 값 v →["--gl=v"].
+  def gl_retry_order(env=None) -> list[list[str]] : 기본 [["--gl=angle"],["--gl=swangle"],[]]. REMOTION_GL 이 있으면 "off" 는 [[]] 만, 그 외 값은 그 값을 맨 앞에 두고 기본 단계 중 중복 아닌 것을 뒤에 붙인다.
+  def auto_concurrency(cpu=None, env=None) -> int : env 의 REMOTION_CONCURRENCY 가 정수면 그 값(1 이상). 아니면 cpu(없으면 os.cpu_count() or 2) 로 min(4, max(1, cpu//2)).
+  def video_args(nvenc: bool, bitrate: str = "2.2M") -> list[str]
+    공통 꼬리 TAIL=["-pix_fmt","yuv420p","-g","60","-colorspace","bt709","-color_primaries","bt709","-color_trc","bt709","-c:a","aac","-b:a","192k","-ar","48000","-ac","1","-af","apad=whole_dur=18.9667","-movflags","+faststart"].
+    nvenc=False: ["-c:v","libx264","-preset","slow","-b:v",bitrate,"-maxrate","2.5M","-bufsize","5M"] + TAIL (기존 인자와 정확히 동일).
+    nvenc=True: ["-c:v","h264_nvenc","-preset","p4","-tune","hq","-rc","vbr","-cq","20","-b:v",bitrate,"-maxrate","2.5M","-bufsize","5M"] + TAIL. 주의: TAIL 에는 -pix_fmt 가 이미 있다.
+[규칙] import 는 청크1·신규파일에서만 · 타입힌트 유지 · print 에 화살표·이모지 금지(cp949) · 따옴표·역슬래시 최소화 · 설명·인사·머리말 금지 · 도구 호출은 한 턴에 JSON 하나 · edit 의 old 는 파일에 정확히 1곳(복사해서 쓴다) · 끝나면 done. import(os, shutil, subprocess)는 맨 위 한 번.

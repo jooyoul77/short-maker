@@ -1,0 +1,10 @@
+[청크 9/12] 신규 파일 scripts/setup_ollama_rtx4070.ps1 의 1부를 write 로 만든다(55줄 이하). 다른 파일은 절대 건드리지 않는다.
+내용(출력 문자열은 ASCII 만, 한글·화살표·이모지 금지):
+  - 맨 위 주석: RTX 4070 12GB Ollama setup. # q8_0 KV cache requires flash attention
+  - param([switch]$DryRun)
+  - $ErrorActionPreference = "Stop"
+  - 환경변수 3종 배열 OLLAMA_FLASH_ATTENTION=1, OLLAMA_KV_CACHE_TYPE=q8_0, OLLAMA_NUM_PARALLEL=1 을 foreach 로: DryRun 이면 "DRYRUN set <name>=<value>" 출력만, 아니면 [Environment]::SetEnvironmentVariable(<name>,<value>,"User") (두 번째·세 번째 인자 문자열 "User", 관리자 불필요) 후 "set <name>=<value>" 출력.
+  - ollama 존재 확인: Get-Command ollama 없으면 "ollama not found" 출력 후 exit 1.
+  - $list = (ollama list | Out-String)
+  - 마지막 줄에 정확히 # ==== 361 APPEND ==== 한 줄(2부가 이어 쓴다).
+$ErrorActionPreference 와 인코딩 외에 외부 설치·pull 은 절대 하지 않는다(ollama pull 금지).

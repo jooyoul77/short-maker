@@ -1,0 +1,26 @@
+[청크 4/12] 파일 studio/fallback_coder.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다.
+방식: 부분 edit 2회.
+(1) PROMPT_HEAD 에 few-shot 1줄. old 를 new 로(old 는 1곳, 그대로 복사):
+old=read{{path,start?,end?}} write{{path,content}} edit{{path,old,new}} list{{path?}} grep{{pattern,glob?}} run{{cmd}} done{{summary}}
+new=위 줄 그대로 + 줄바꿈 + 예: {{"tool":"edit","args":{{"path":"a.py","old":"x = 1","new":"x = 2"}}}}
+(PROMPT_HEAD 는 str.format 을 쓰므로 중괄호를 두 번 쓴다. 새 줄은 반드시 "예:" 로 시작한다.)
+(2) 기존 _default_generate 함수 전체를 교체. old=
+def _default_generate(prompt: str) -> dict:
+    from studio import gemini_text
+    return gemini_text.generate(prompt, config={"temperature": 0.1, "maxOutputTokens": 2048})
+new=
+_CRITIQUE_HINT = "이 트레이스백의 실패만 고친다. 파일 전체를 다시 쓰지 않는다."
+
+
+def _default_generate(prompt: str, *, think: bool = False, prefer_local: bool = True) -> dict:
+    """로컬 우선(코딩). FALLBACK_CODER_LOCAL_ONLY=1 이면 원격 체인 없이 로컬만."""
+    from studio import gemini_text
+    cfg = {"temperature": 0.1, "maxOutputTokens": 2048}
+    if os.environ.get("FALLBACK_CODER_LOCAL_ONLY") == "1":
+        r = gemini_text._local_first(prompt, "code", True, think, None, cfg, None)
+        return r or {"text": None, "error": "로컬 Ollama 사용 불가", "provider": "ollama"}
+    return gemini_text.generate(prompt, config=cfg, task_type="code", prefer_local=prefer_local, think=think)
+
+
+# ==== 361 APPEND ====
+[규칙] import 는 청크1·신규파일에서만 · 타입힌트 유지 · print 에 화살표·이모지 금지(cp949) · 따옴표·역슬래시 최소화 · 설명·인사·머리말 금지 · 도구 호출은 한 턴에 JSON 하나 · edit 의 old 는 파일에 정확히 1곳(복사해서 쓴다) · 끝나면 done. 이 청크 ≤45줄.

@@ -19,6 +19,7 @@ import base64
 import json
 import os
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -33,6 +34,26 @@ DEFAULT_VOICE = "Kore"
 # 스타일은 "태그 고르기" 에만 쓴다(#148). 이 문장도 프롬프트에 들어가지 않는다 — 3.x 와 2.5 모두 지시문을 소리 내 읽은 사고가 있었다.
 DEFAULT_STYLE = "밝고 경쾌하게"
 SAMPLE_RATE = 24000
+
+def parallel_limit() -> int:
+    try: n = int(os.environ.get("GEMINI_TTS_PARALLEL", "3"))
+    except ValueError: n = 3
+    return max(1, min(4, n))
+
+def synth_many(texts, out_paths, *, voice=None, style=None, max_workers=None, synth_fn=None, model_list=None) -> dict:
+    from concurrent.futures import ThreadPoolExecutor
+    fn, abort, t0 = synth_fn or synth, threading.Event(), time.time()
+    def job(i):
+        p = str(out_paths[i])
+        if abort.is_set(): return {"i": i, "path": p, "ok": False, "model": "", "error": "cancelled"}
+        kw = {"voice": voice, "style": style, **({"model_list": model_list} if model_list else {})}
+        try: return {"i": i, "path": p, "ok": True, "model": fn(texts[i], out_paths[i], **kw), "error": ""}
+        except Exception as e:
+            if isinstance(e, GeminiQuotaError) and e.per_day: abort.set()
+            return {"i": i, "path": p, "ok": False, "model": "", "error": str(e)[:200]}
+    with ThreadPoolExecutor(max_workers=max_workers or parallel_limit()) as ex: results = list(ex.map(job, range(len(texts))))
+    ok = sum(r["ok"] for r in results)
+    return {"results": results, "ok": ok, "failed": len(results) - ok, "aborted": abort.is_set(), "seconds": round(time.time() - t0, 2)}
 
 
 class GeminiTTSError(RuntimeError):

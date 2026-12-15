@@ -1,0 +1,21 @@
+[청크 1/12] 파일 studio/gemini_text.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다.
+방식: 기존 파일 edit 2회(마커 심기 → 마커 교체). 먼저 아래를 edit 한다.
+  old="STATE = ROOT / \"studio\" / \"state\" / \"gemini_text_model.json\""
+  new=그 줄 그대로 + "\n\n# ==== 361 APPEND ===="
+그다음 edit old="# ==== 361 APPEND ====" 를 아래 내용 + 다시 "# ==== 361 APPEND ====" 로 바꾼다(최종 청크 T3 에서 지운다).
+넣을 것(import 는 이미 있다. 이 위치는 OLLAMA_TIMEOUT·OLLAMA_MODELS 정의보다 앞이므로 상수를 기본인자로 쓰지 말고 함수 안에서 참조한다):
+  OLLAMA_CHAT_API = "http://127.0.0.1:11434/api/chat"
+  OLLAMA_PS = "http://127.0.0.1:11434/api/ps"
+  OLLAMA_GENERATE_API = "http://127.0.0.1:11434/api/generate"
+  OLLAMA_CODER_MODELS = ("my-coder", "qwen2.5-coder:14b")
+  DEFAULT_NUM_CTX = 8192
+  CODE_TYPES = ("code", "json")
+  def ollama_models(*, transport=None) -> list[str]
+    입력: transport(req)->dict 주입 가능(없으면 default_transport). 출력: GET OLLAMA_TAGS(기존 상수)의 j["models"][*]["name"] 목록.
+    실패: 모든 예외·형식 이상(dict 아님, models 없음)은 [] 로 흡수.
+  def pick_ollama_model(installed=None, prefer_coding=False, *, transport=None) -> str | None
+    installed 가 None 이면 ollama_models(transport=transport) 로 조회, 빈 리스트면 None.
+    우선순위: prefer_coding 이면 OLLAMA_CODER_MODELS → (공통) 환경변수 OLLAMA_TEXT_MODELS(쉼표) → OLLAMA_MODELS → 이름에 "coder" 포함 → 아무 첫 모델.
+    prefer_coding 이 False 면 CODER 단계를 text/OLLAMA_MODELS 뒤로 미룬다.
+    이름 비교는 정확히 일치하거나 ":" 앞 이름이 같으면 일치(예 "my-coder:latest"). 반환은 설치 목록의 원래 이름.
+[규칙] import 는 청크1·신규파일에서만 · 타입힌트 유지 · print 에 화살표·이모지 금지(cp949) · 따옴표·역슬래시 최소화 · 설명·인사·머리말 금지 · 도구 호출은 한 턴에 JSON 하나 · edit 의 old 는 파일에 정확히 1곳(복사해서 쓴다) · 끝나면 done. 이 청크 ≤55줄.

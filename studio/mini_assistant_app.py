@@ -49,9 +49,9 @@ class App:
         top = ttk.Frame(left)
         top.pack(fill="x")
         ttk.Label(top, text="엔진").pack(side="left")
-        self.engine = tk.StringVar(value=ma.ENGINE_LABELS[ma.ENGINE_AUTO])
+        self.engine = tk.StringVar(value=ma.engine_values()[0])
         cb = ttk.Combobox(top, textvariable=self.engine, state="readonly", width=24,
-                          values=list(ma.ENGINE_LABELS.values()))
+                          values=ma.engine_values())
         cb.pack(side="left", padx=6)
         cb.bind("<<ComboboxSelected>>", self._on_engine)
         ttk.Label(top, text="파일·코드 작업은 '/작업 ' 로 시작").pack(side="right")
@@ -82,7 +82,7 @@ class App:
         self.qbox.pack(fill="x")
 
     def _on_engine(self, _e=None):
-        rev = {v: k for k, v in ma.ENGINE_LABELS.items()}
+        rev = {v: k for k, v in ma.engine_labels().items()}
         self.assistant.engine = rev.get(self.engine.get(), ma.ENGINE_AUTO)
 
     def _on_enter(self, e):

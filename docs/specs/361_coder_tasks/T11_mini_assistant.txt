@@ -1,0 +1,31 @@
+[청크 11/12] 파일 studio/mini_assistant.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다(gemini_text·fallback_coder 금지).
+방식: 부분 edit.
+(1) old=ENGINE_LABELS = {ENGINE_AUTO: "자동 5단 무료 체인", ENGINE_LOCAL: "로컬 Ollama 전용(0원)"}
+    new=그 줄 + 아래 블록(마커 없이 바로 넣는다):
+ENGINE_MYCODER = "my-coder"
+MYCODER_LABEL = "주열님 코딩(my-coder)"
+
+
+def installed_models(*, transport=None) -> list:
+    from studio import gemini_text as g
+    return g.ollama_models(transport=transport)
+
+
+def engine_labels(installed=None, *, transport=None) -> dict:
+    """my-coder 가 설치돼 있으면 맨 앞에. 조회 실패·없음이면 기존 2개(예외 없음)."""
+    try:
+        names = installed if installed is not None else installed_models(transport=transport)
+    except Exception:
+        names = []
+    out = {}
+    if any(str(n).split(":")[0] == ENGINE_MYCODER for n in names or []):
+        out[ENGINE_MYCODER] = MYCODER_LABEL
+    out.update(ENGINE_LABELS)
+    return out
+
+
+def engine_values(installed=None, *, transport=None) -> list:
+    return list(engine_labels(installed, transport=transport).values())
+(2) local_generate 를 교체. old 는 함수 머리에서 `for model in g.OLLAMA_MODELS:` 줄까지(read 로 확인해 정확히 복사). new: transport 결정 후 models=list(g.OLLAMA_MODELS); installed_models(transport=transport) 에서 이름의 ":" 앞이 "my-coder" 인 첫 이름 mc 가 있으면 models=[mc]+models. 이후 루프는 `for model in models:` 로 바꾼다(기존 g._openai_chat 호출 그대로).
+(3) get_generate: old=    if engine == ENGINE_LOCAL:  new=    if engine in (ENGINE_LOCAL, ENGINE_MYCODER):
+[규칙] import 는 청크1·신규파일에서만 · 타입힌트 유지 · print 에 화살표·이모지 금지(cp949) · 따옴표·역슬래시 최소화 · 설명·인사·머리말 금지 · 도구 호출은 한 턴에 JSON 하나 · edit 의 old 는 파일에 정확히 1곳(복사해서 쓴다) · 끝나면 done. 이 청크 ≤60줄.

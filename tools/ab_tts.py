@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -46,6 +47,11 @@ def main() -> int:
     engines = [("edge", None)] + [(m, m) for m in a.models.split(",") if m]
     for name, model in engines:
         r = {"ok": 0, "fail": 0, "seconds": 0.0, "audio_seconds": 0.0, "errors": []}
+        pre = None
+        if model is not None:
+            os.environ["GEMINI_TTS_MODEL"] = model
+            raws = [out / f"{name}_{k:02d}.raw.wav" for k in range(1, len(lines) + 1)]
+            pre = gemini_tts.synth_many(lines, raws, voice=a.voice)["results"]
         wavs = []
         for i, t in enumerate(lines, 1):
             wav48 = out / f"{name}_{i:02d}.wav"

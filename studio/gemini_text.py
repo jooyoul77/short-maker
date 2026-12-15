@@ -18,6 +18,186 @@ from studio.core.paths import ROOT
 from studio.env import ALIASES, load_env
 
 STATE = ROOT / "studio" / "state" / "gemini_text_model.json"
+
+OLLAMA_CHAT_API = "http://127.0.0.1:11434/api/chat"
+OLLAMA_PS = "http://127.0.0.1:11434/api/ps"
+OLLAMA_GENERATE_API = "http://127.0.0.1:11434/api/generate"
+OLLAMA_CODER_MODELS = ("my-coder", "qwen2.5-coder:14b")
+DEFAULT_NUM_CTX = 8192
+CODE_TYPES = ("code", "json")
+def _model_matches(want: str, name: str) -> bool:
+    if want == name:
+        return True
+    return name.split(":", 1)[0] == want.split(":", 1)[0]
+
+
+def _pick_from(installed: list[str], wants) -> str | None:
+    for w in wants:
+        for name in installed:
+            if _model_matches(w, name):
+                return name
+    return None
+
+
+def _env_models(key: str) -> list[str]:
+    raw = os.environ.get(key, "")
+    return [s.strip() for s in raw.split(",") if s.strip()]
+
+
+def ollama_models(*, transport=None) -> list[str]:
+    try:
+        req = urllib.request.Request(OLLAMA_TAGS)
+        j = (transport or default_transport)(req)
+        if not isinstance(j, dict):
+            return []
+        models = j.get("models")
+        if not isinstance(models, list):
+            return []
+        return [m["name"] for m in models if isinstance(m, dict) and m.get("name")]
+    except Exception:
+        return []
+
+
+def pick_ollama_model(installed=None, prefer_coding=False, *, transport=None) -> str | None:
+    names = list(installed) if installed is not None else ollama_models(transport=transport)
+    if not names:
+        return None
+    coder = list(OLLAMA_CODER_MODELS)
+    text = _env_models("OLLAMA_TEXT_MODELS") + list(OLLAMA_MODELS)
+    order = (coder + text) if prefer_coding else (text + coder)
+    got = _pick_from(names, order)
+    if got:
+        return got
+    for name in names:
+        if "coder" in name.lower():
+            return name
+    return names[0]
+
+
+def ollama_chat(prompt, model=None, *, think=None, temperature=0.1, num_ctx=DEFAULT_NUM_CTX,
+                json_mode=False, keep_alive=None, timeout=None, transport=None) -> dict:
+    """네이티브 Ollama /api/chat. {"text","error","model","think_applied","tokens_per_sec","seconds"}."""
+    name = model or OLLAMA_MODELS[0]
+    body = {"model": name, "messages": [{"role": "user", "content": prompt}], "stream": False,
+            "options": {"temperature": temperature, "num_ctx": int(os.environ.get("OLLAMA_NUM_CTX") or num_ctx)}}
+    if think is not None:
+        body["think"] = think
+    if json_mode:
+        body["format"] = "json"
+    if keep_alive is not None:
+        body["keep_alive"] = keep_alive
+    if transport is not None:
+        send = transport
+    elif timeout is None:
+        send = default_transport
+    else:
+        def send(req, to=timeout):
+            with urllib.request.urlopen(req, timeout=to) as res:
+                return json.load(res)
+    out = {"text": None, "error": "", "model": name, "think_applied": think,
+           "tokens_per_sec": None, "seconds": 0.0}
+    t0 = time.time()
+    for attempt in (0, 1):
+        req = urllib.request.Request(OLLAMA_CHAT_API, data=json.dumps(body).encode("utf-8"),
+                                     headers={"Content-Type": "application/json"})
+        try:
+            j = send(req)
+            break
+        except urllib.error.HTTPError as e:
+            raw = e.read().decode("utf-8", "replace")
+            if e.code == 400 and "think" in raw and "think" in body and attempt == 0:
+                del body["think"]
+                out["think_applied"] = False
+                continue
+            out["error"] = f"HTTP {e.code}: {' '.join(raw[:200].split())}"
+            return out
+        except Exception as e:
+            out["error"] = " ".join(str(e).split())[:200]
+            return out
+    msg = (j.get("message") or {})
+    text = re.sub(r"<think>.*?</think>", "", msg.get("content") or "", flags=re.S).strip()
+    ev, dur = j.get("eval_count"), j.get("eval_duration")
+    if ev and dur:
+        out["tokens_per_sec"] = round(ev / (dur / 1e9), 2)
+    out["seconds"] = round(time.time() - t0, 2)
+    out["text"] = text or None
+    if not text:
+        out["error"] = "응답이 비어 있음"
+    return out
+
+
+def free_vram(model=None, *, transport=None) -> dict:
+    """Unload loaded Ollama models to free VRAM."""
+    tr = transport or default_transport
+    try:
+        j = tr(urllib.request.Request(OLLAMA_PS))
+        if not isinstance(j, dict) or not isinstance(j.get("models"), list):
+            raise ValueError("bad ps response")
+        names = [m["name"] for m in j["models"] if isinstance(m, dict) and m.get("name")]
+    except Exception as e:
+        return {"ok": False, "unloaded": [], "error": str(e)}
+    if model:
+        names = [n for n in names if n == model]
+    out = []
+    for n in names:
+        try:
+            b = {"model": n, "keep_alive": 0}
+            req = urllib.request.Request(OLLAMA_GENERATE_API, data=json.dumps(b).encode("utf-8"), headers={"Content-Type": "application/json"})
+            tr(req)
+            out.append(n)
+        except Exception:
+            pass
+    return {"ok": True, "unloaded": out, "error": ""}
+
+
+def two_pass(prompt, *, review_prompt=None, model=None, generate=None, think_draft=False, think_review=True, task_type="code") -> dict:
+    """초안 후 리뷰 1회, 실패 시 초안 유지."""
+    if generate is None:
+        def generate(p, **kw):
+            return ollama_chat(p, model, think=kw.get("think"))
+    try:
+        d = generate(prompt, think=think_draft, task_type=task_type) or {}
+    except Exception as e:
+        return {"text": None, "draft": None, "passes": 0, "review_error": str(e) or "초안 없음"}
+    draft = d.get("text")
+    if not draft:
+        return {"text": None, "draft": None, "passes": 0, "review_error": "초안 없음"}
+    rp = review_prompt or "아래 코드/JSON 의 문법 오류·누락·에지케이스를 1개만 지적하고, 고칠 것이 있으면 수정본 전체를 같은 JSON 형식으로 다시 출력하라."
+    p2 = rp + "\n[원래 요청]\n" + prompt + "\n[초안]\n" + draft
+    try:
+        r = generate(p2, think=think_review, task_type=task_type) or {}
+    except Exception as e:
+        return {"text": draft, "draft": draft, "passes": 1, "review_error": str(e) or "리뷰 실패"}
+    if not r.get("text"):
+        return {"text": draft, "draft": draft, "passes": 1, "review_error": str(r.get("error") or "리뷰 없음")}
+    return {"text": r["text"], "draft": draft, "passes": 2, "review_error": ""}
+
+
+def _local_first(prompt, task_type, prefer_local, think, local_model, config, transport) -> dict | None:
+    """로컬 1회 시도, 조건 아니면 None."""
+    if os.environ.get("SHORTS_LOCAL_FIRST") == "0":
+        return None
+    if task_type not in CODE_TYPES and not prefer_local:
+        return None
+    m = local_model or pick_ollama_model(None, prefer_coding=True, transport=transport)
+    if not m:
+        return None
+    th = think
+    if th is None:
+        e = (os.environ.get("OLLAMA_THINK") or "").lower()
+        if e in ("1", "true"):
+            th = True
+        elif e in ("0", "false"):
+            th = False
+        elif task_type in CODE_TYPES:
+            th = False
+    try:
+        r = ollama_chat(prompt, m, think=th, temperature=(config or {}).get("temperature", 0.1), json_mode=(task_type == "json"), transport=transport)
+    except Exception as ex:
+        return {"text": None, "error": str(ex) or "로컬 실패", "model": m, "provider": "ollama", "calls": 1, "fallbacks": []}
+    if r.get("text"):
+        return {"text": r["text"], "error": None, "model": r.get("model", m), "provider": "ollama", "calls": 1, "fallbacks": [], "think_applied": r.get("think_applied"), "tokens_per_sec": r.get("tokens_per_sec"), "seconds": r.get("seconds")}
+    return {"text": None, "error": r.get("error") or "로컬 응답 없음", "model": m, "provider": "ollama", "calls": 1, "fallbacks": []}
 GEMINI_API = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 GEMINI_LIST_API = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200"
 GEMINI_TIMEOUT = 90
@@ -320,7 +500,24 @@ def _no_such_model(err: str | None) -> bool:
 
 
 def generate(prompt: str, api_key: str | None = None, models: tuple | list | None = None,
-             config: dict | None = None, transport=None, max_calls: int | None = None) -> dict:
+             config: dict | None = None, transport=None, max_calls: int | None = None,
+             task_type: str | None = None, prefer_local: bool = False, think: bool | None = None,
+             local_model: str | None = None) -> dict:
+    """코딩·JSON(task_type)이면 로컬 Ollama 를 1회 먼저, 아니면 기존 체인. think_applied·local_first·local_first_attempted 항상 포함."""
+    lf = _local_first(prompt, task_type, prefer_local, think, local_model, config, transport)
+    if lf and lf.get("text"):
+        lf.update(local_first=True, local_first_attempted=True)
+        return lf
+    r = _generate_chain(prompt, api_key, models, config, transport, max_calls)
+    r.setdefault("think_applied", None)
+    r["local_first"], r["local_first_attempted"] = False, lf is not None
+    if lf is not None:
+        r.setdefault("fallbacks", []).append({"provider": "ollama", "model": lf.get("model"), "error": lf.get("error")})
+    return r
+
+
+def _generate_chain(prompt: str, api_key: str | None = None, models: tuple | list | None = None,
+                    config: dict | None = None, transport=None, max_calls: int | None = None) -> dict:
     """{"text","error","model","calls","provider","fallbacks"}. Gemini 실패 시 Groq → OpenRouter(:free) → NVIDIA NIM → 로컬 Ollama 로 우회."""
     injected = transport is not None
     transport = transport or default_transport
