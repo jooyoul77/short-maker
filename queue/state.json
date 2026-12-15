@@ -5266,29 +5266,33 @@
     "qk_80024e11187bcb37": {
       "name": "claude_task_351_fusion_spec.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:7776:2026-12-15T07:35:06",
-        "pid": 7776,
-        "acquired_at": "2026-12-15 23:14:47",
-        "expires_at": "2026-12-15 23:24:47",
-        "renewed_at": "2026-12-15 23:14:47"
-      },
+      "lease": null,
       "created_at": "2026-12-15 23:14:44",
-      "updated_at": "2026-12-15 23:14:47",
+      "updated_at": "2026-12-15 23:15:24",
       "pending_since": "2026-12-15 23:14:44",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 34,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261215-231450_claude_task_351_fusion_spec_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-15 23:15:24"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-15 21:29:57"
+    "last_success_at": "2026-12-15 23:15:24"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
