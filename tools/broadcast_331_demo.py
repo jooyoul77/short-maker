@@ -48,15 +48,17 @@ sys.path.insert(0, str(ROOT))
 
 W, H, FPS = 1920, 1080, 30
 STEM = "broadcast_331_demo"
+STEM_AUDIO = "broadcast_331_v4_audio"
 WORK = ROOT / "rendered" / "broadcast_331"
 DRIVE_DIR = Path(r"G:\내 드라이브") / "shorts-queue" / "broadcast_331"
 SCHEMA = "broadcast331_v3"
 
 GAP_S, SCENE_GAP_S, LEAD_S, TAIL_S = 0.30, 0.55, 0.55, 0.90   # v3: 블록 내부 쉼은 모델 몫, GAP_S 는 자막/폴백용
 XFADE_S = 0.25              # 화면이 바뀌는 곳 크로스 디졸브(초)
+BGM_ON = False              # v4: 뉴스룸 앰비언스(바람소리) 없음 — 주열님 2026-12-15 확정
 BGM_DB = -28.0             # 말소리 RMS 대비 뉴스룸 앰비언스 레벨(dB)
 WHISPER_MODEL = "small"    # 정렬·게이트용 STT(faster-whisper)
-REPAIR_SEEDS = (202, 203, 204)   # 게이트 불합격 시 재합성 시드(첫 값 = 기준 시드)
+REPAIR_SEEDS = (202,)            # v4: 3블록 모두 202 한 번. 재합성해도 203·204 로 넘어가지 않는다(#339)
 
 # ---------------------------------------------------------------- ① 대본
 # 방송국 브리핑 4단: [오프닝 훅 → 사건·배경 → 핵심 숫자 3개 → 내 지갑 영향]
@@ -716,7 +718,8 @@ def synth_blocks(fake: bool = False, repair: int = 2, force: bool = False) -> di
         w.writeframes(b"".join(frames))
     from ai_gateway.audio_mastering import master_econ_anchor_voice
     m = master_econ_anchor_voice(raw, WORK / "narration.wav")
-    bgm = mix_ambience(WORK / "narration.wav", WORK / "narration_bgm.wav", total)
+    bgm = (mix_ambience(WORK / "narration.wav", WORK / "narration_bgm.wav", total) if BGM_ON
+           else {"status": "off", "offset_db": None, "ratio_db": None, "clipped_samples": 0})
     gate = {"blocks": [{"id": b["id"], "pass": b["gate"].get("pass"), "cer": b["gate"].get("cer"),
                         "numbers_missing": b["gate"].get("numbers_missing"),
                         "timing_source": b["timing_source"], "seed": b["seed"],
@@ -979,6 +982,55 @@ def pick_frames(cues: list[dict]) -> list[str]:
 
 
 # ---------------------------------------------------------------- ⑨ 드라이브·보고서
+def export_audio(narration: Path, out: Path) -> dict:
+    """마스터된 나레이션 wav → mp3(192k·48k·mono). 영상 없음."""
+    r = subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(narration),
+                        "-codec:a", "libmp3lame", "-b:a", "192k", "-ar", "48000", "-ac", "1", str(out)],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0 or not out.is_file():
+        raise RuntimeError(f"mp3 내보내기 실패: {r.stderr.strip()[:300]}")
+    pr = probe(out)
+    return {"file": out.name, "bytes": out.stat().st_size, "duration": pr.get("duration"),
+            "codec": pr.get("acodec"), "sample_rate": pr.get("sample_rate"), "channels": pr.get("channels")}
+
+
+def write_audio_report(man: dict) -> Path:
+    p = ROOT / "docs" / "reports" / "331_broadcast_v4_audio_report.md"
+    v, au, ck = man["voice"], man["audio"], man["checks"]
+    tr = WORK / "v4_transcript.txt"
+    stt = tr.read_text(encoding="utf-8") if tr.is_file() else "(합본 STT 미실행 — v4_transcript.txt 없음)"
+    rows = "\n".join(
+        f"| {b['id']} | {b.get('scene')} | {b.get('ids')} | {b['dur']} | {b['seed']} | {b['attempts']} | "
+        f"{b.get('timing_source')} | {(b.get('gate') or {}).get('cer')} | {(b.get('gate') or {}).get('numbers_missing')} | "
+        f"{(b.get('gate') or {}).get('pass')} |" for b in v["blocks"])
+    reasons = (v.get("gate") or {}).get("reasons")
+    L = [
+        "# #331 방송국 v4 음성 보고서 (#339)", "",
+        "## 1. 결과",
+        f"- mp3 {au['file']} · {au['duration']}초 · {au['bytes']:,}B · {au['codec']} · LUFS {v.get('lufs')} · "
+        f"seeds {man['seeds']} · 게이트 {'통과' if v['gate'].get('pass') else '불합격'} · 검사 {'통과' if ck['pass'] else ck['reasons']}", "",
+        "## 2. 바꾼 파일",
+        "| 파일 | 내용 |", "|---|---|",
+        "| tools/broadcast_331_demo.py | REPAIR_SEEDS=(202,) · BGM_ON=False · export_audio · --audio 분기 |",
+        "| tests/test_broadcast_331.py | 신규 3개(끝에만 추가) |",
+        "| docs/reports/331_broadcast_v4_audio_report.md | 이 보고서 |", "",
+        "## 3. 블록",
+        "| id | 장면 | 문장 | 합성초 | seed | 시도 | 정렬 | CER | 숫자 누락 | 게이트 |",
+        "|---|---|---|---|---|---|---|---|---|---|", rows, "",
+        f"게이트 사유: {reasons}", "",
+        "## 4. 앰비언스 없음",
+        f"- bgm = {v.get('bgm')} · BGM_ON=False · mix_ambience 호출 0회",
+        "- 영상 경로는 `BGM_ON=True` 로 되돌리면 v3 와 동일.", "",
+        "## 5. 합본 STT 전문", "", stt, "",
+        "## 6. 무변경 함수",
+        "render_clips · assemble · join_clips · build_ass · build_frames · black_frames · xfade_offsets · write_report · selftest 는 고치지 않았다.", "",
+        "## 7. 실패·미확인",
+        f"- {ck['reasons'] or '없음'}",
+        "- 영상은 렌더하지 않았다.", ""]
+    p.write_text("\n".join(L), encoding="utf-8")
+    return p
+
+
 def upload(files: list[Path]) -> dict:
     try:
         if not DRIVE_DIR.parent.parent.exists():
@@ -1153,6 +1205,7 @@ def main(argv=None) -> int:
     ap.add_argument("--frames", action="store_true")
     ap.add_argument("--tts", action="store_true")
     ap.add_argument("--render", action="store_true")
+    ap.add_argument("--audio", action="store_true", help="음성만(mp3) — 영상 렌더 없음")
     ap.add_argument("--upload", action="store_true")
     ap.add_argument("--report", action="store_true")
     ap.add_argument("--selftest", action="store_true")
@@ -1166,7 +1219,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     if a.selftest:
         return 0 if selftest() else 1
-    if not (a.all or a.graph or a.frames or a.tts or a.render):
+    if not (a.all or a.graph or a.frames or a.tts or a.render or a.audio):
         ap.print_usage()
         return 2
     t0 = time.time()
@@ -1208,6 +1261,39 @@ def main(argv=None) -> int:
             log(f"  frame {f['id']} → {f['file']}")
 
     cues = None
+    if a.audio:
+        man["mode"] = "audio_v4"
+        man["voice"] = synth_blocks(fake=a.fake_tts, force=a.force_tts)
+        (WORK / "voice_timing.json").write_text(json.dumps(man["voice"], ensure_ascii=False, indent=2), encoding="utf-8")
+        log(f"음성: {man['voice']['engine']} · 블록 {len(man['voice']['blocks'])} · {man['voice']['duration']}초 · "
+            f"LUFS {man['voice']['lufs']} · 게이트 {'통과' if man['voice']['gate']['pass'] else '불합격'}")
+        man["audio"] = export_audio(WORK / "narration.wav", WORK / f"{STEM_AUDIO}.mp3")
+        log(f"음성 파일: {man['audio']['file']} · {man['audio']['duration']}초 · {man['audio']['bytes']:,}B")
+        man["seeds"] = sorted({b["seed"] for b in man["voice"]["blocks"]})
+        man["attempts"] = [b["attempts"] for b in man["voice"]["blocks"]]
+        bad = []
+        if man["seeds"] != [202]:
+            bad.append(f"시드가 202 하나가 아니다: {man['seeds']}")
+        if any(x != 1 for x in man["attempts"]):
+            bad.append(f"블록별 시도 횟수가 1이 아니다: {man['attempts']}")
+        if (man["voice"].get("bgm") or {}).get("offset_db") is not None:
+            bad.append("앰비언스가 섞였다(bgm.offset_db 가 None 이 아니다)")
+        if not (40 <= (man["audio"].get("duration") or 0) <= 55):
+            bad.append(f"길이 {man['audio'].get('duration')}초 (40~55초 목표)")
+        if man["voice"]["gate"].get("pass") is False:
+            bad.append("발음 게이트 불합격 — 사유는 voice.gate.reasons")
+        man["checks"] = {"pass": not bad, "reasons": bad}
+        log(f"검사: {'통과' if not bad else bad}")
+        if a.upload:
+            man["upload"] = upload([WORK / f"{STEM_AUDIO}.mp3"])
+            log(f"드라이브: {man['upload'].get('status')}")
+        if a.report:
+            man["report"] = str(write_audio_report(man))
+            log(f"보고서: {man['report']}")
+        (WORK / "manifest_331_audio.json").write_text(json.dumps(man, ensure_ascii=False, indent=2), encoding="utf-8")
+        log(f"끝 · {time.time() - t0:.1f}초")
+        return 3 if (man["voice"]["gate"]["pass"] is False or not man["checks"]["pass"]) else 0
+
     if a.all or a.tts or a.render:
         vpath = WORK / "voice_timing.json"
         if a.tts or a.all:

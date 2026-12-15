@@ -185,3 +185,21 @@ def test_gate_merges_split_number_tokens():
     heard = " ".join(w["word"] for w in _merge_split_numbers(words))
     miss, loose = b.numbers_present([816280.0], heard)
     assert miss == [] and loose == [816280.0]
+
+
+def test_v4_seeds_fixed_to_202():
+    assert b.REPAIR_SEEDS == (202,)
+    assert 203 not in b.REPAIR_SEEDS and 204 not in b.REPAIR_SEEDS
+
+
+def test_v4_ambience_off_but_kept():
+    assert b.BGM_ON is False
+    assert b.BGM_DB == -28.0
+    assert callable(b.mix_ambience) and callable(b.make_ambience_array)
+
+
+def test_v4_audio_export_exists():
+    import inspect
+    assert b.STEM_AUDIO == "broadcast_331_v4_audio"
+    assert callable(b.export_audio)
+    assert "libmp3lame" in inspect.getsource(b.export_audio)
