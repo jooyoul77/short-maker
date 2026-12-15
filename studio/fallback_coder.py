@@ -76,6 +76,40 @@ def _default_generate(prompt: str, *, think: bool = False, prefer_local: bool = 
     return gemini_text.generate(prompt, config=cfg, task_type="code", prefer_local=True, think=think)
 
 
+def critique(text, *, generate=None, model=None) -> dict | None:
+    gen = generate or _default_generate
+    prompt = "다음 코드/JSON을 검토하라. 문법 오류·누락·에지케이스를 1개만 지적하고 고칠 것이 있으면 수정본을 같은 JSON 형식으로 출력하라. 응답은 {\"tool\":\"edit\",\"args\":{\"path\":\"...\",\"old\":\"...\",\"new\":\"...\"}} 하나만 출력하라.\n" + str(text)
+    try:
+        r = gen(prompt) or {}
+    except TypeError:
+        try:
+            r = gen(prompt, think=True) or {}
+        except Exception:
+            return None
+    except Exception:
+        return None
+    txt = r.get("text") if isinstance(r, dict) else None
+    if not txt:
+        return None
+    act = parse_action(txt)
+    if act is None:
+        return None
+    if act.get("tool") not in ("edit", "write"):
+        return None
+    return act
+
+
+def _trim_pytest(obs: str, limit: int = 1200) -> str:
+    if not obs:
+        return ""
+    keys = ("FAILED", "Traceback", "assert", "Error", "error", "E   ", "rc=", 'File "', "AssertionError")
+    kept = [ln for ln in str(obs).splitlines() if any(k in ln for k in keys)]
+    if not kept:
+        return str(obs)[:limit]
+    out = "\n".join(kept)
+    return out[:limit]
+
+
 # ---------------------------------------------------------------- 파싱
 def parse_action(text: str):
     """모델 응답 → {"tool","args"} 또는 None."""
