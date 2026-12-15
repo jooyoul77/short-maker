@@ -1,0 +1,16 @@
+{
+  "rc": 0,
+  "seconds": 13,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261215-120931_claude_task_326_short17_refresh_drive_archive_result.log",
+  "outputs": [
+    "antibac_cutting_board_v1_cover.png",
+    "antibac_cutting_board_v1_final.mp4",
+    "antibac_cutting_board_v1_meta.txt",
+    "antibac_cutting_board_v1_report.json",
+    "heartbeat.json",
+    "point_bot_latest.json",
+    "progress.json",
+    "status.json"
+  ],
+  "finished_at": "2026-12-15 12:09:45"
+}
