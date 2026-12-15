@@ -1,0 +1,51 @@
+# 작업 #350b — 카툰 시범편 **3군데만 고쳐 재렌더** (설계·조사 없음, 재사용)
+
+작성: 금떵이 2026-12-15 21:40 KST · 리포 `jooyoul77/short-maker` · 집 PC Git Bash
+성격: **`D:\tools\cartoon350` 의 기존 코드 4개를 그대로 쓴다.** 새 파일·새 조사·새 설계 **없음**. 3줄 고치고 다시 렌더·먹싱·업로드. 리포에는 보고서에 **절 추가 1개**만.
+예산: **10턴 · 10분.** (앞 작업 `#350` 은 15턴·렌더 59초였다.)
+
+## 0. 금떵이가 원본을 직접 검수한 결과 (2026-12-15 21:25~21:35 KST, mp4 프레임 10장 육안 + 재계측)
+- 통과: 1920×1080·30fps·**569f**·18.9667s·오디오 start 0·**싱크 lag 0샘플(상관 0.99999)**·블랙0/프리즈0/무음0·컷 경계 **122→123(4.11%)·243→244(1.86%)·397→398(6.18%)** 정확·최소 프레임차 0.244%(정지 0)·`?` 있음·비교 두 행 다 참·표 밖 숫자 0·흰 스윕 0.
+- **고칠 것 3개만**:
+  1. **C4 붉은 원 위 노란 별 3개 → 중국 국기로 읽힌다**(일본 주제에서 치명). `scenes.py` `c4()` 의 `# 붉은 원 위 종이 별` 블록(별 3개 `star_pts`, 색 `(246,207,85)`) **삭제**. 달·구름은 그대로 둔다.
+  2. **C3 빨강 하이라이트 테이프가 떠 있는 빨간 사각형으로 보인다**(t=10.9·12.6 둘 다). `c3()` 의 `tape(base, (1760, lerp(198, 380, tp), 70, 28), RED, -4, 1.0, 165)` **삭제**하고, 대신 **행2 `822.26원` 아래 잉크 밑줄**을 `inkline(base, [(1400,505),(1400+300*eo(ramp(f,327,18)),505)], RED, 8, key=165)` 로 그린다(f327부터 18f).
+  3. **C2/C3 그래프 카드 위쪽이 너무 빈다**(내 계측 4×3 격자 최소 칸 0.24% = 그래프 카드 상단). 그래프 카드 안 (140,196)에 **작은 종이 태그 `100엔 기준`**(26px, 크림 위 잉크)을 컷 시작부터 붙인다 — C2·C3 같은 카드이므로 한 곳만 고치면 둘 다 적용.
+
+## 1. 절차 (그대로)
+```bash
+cd /d/shorts-maker && git pull --ff-only          # 시작 HEAD = 지시서 커밋(기준 3d1b938)
+cd /d/tools/cartoon350 && ls p350 out             # 파일 4개·out/draft.mp4 재사용 확인. 없으면 멈추고 보고
+# 1) scenes.py 3곳만 수정(위 0-1·0-2·0-3). 다른 줄 건드리지 않는다.
+P=$( [ -x .venv/Scripts/python.exe ] && echo .venv/Scripts/python.exe || echo python )
+$P -m p350.render --stills                        # still 8장
+```
+- **still 3장만 Read 로 확인**: `t=5.6`(태그 붙었나·카드 상단 안 비나) · `t=12.6`(빨간 사각형 없어지고 밑줄 생겼나) · `t=16.8`(**노란 별 0개**, 달·구름·`?`는 그대로). 겹침이 생기면 8~16px만 이동.
+- 통과하면:
+```bash
+$P -m p350.render --render
+ffmpeg -y -i out/draft.mp4 -i audio_341.mp3 -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k \
+  -ar 48000 -ac 1 -t 18.9667 -movflags +faststart out/director_350_cartoon_demo.mp4
+$P -m p350.render --sheet --qa
+```
+- 검사 4개만: ① `ffprobe` **569f·18.9667s·오디오 start 0** ② black/freeze/silence **0/0/0** ③ `grep -niE "sweep|scanline|flare|flash" p350/*.py` (검사 함수 자체 제외) **0** ④ `stills` 에서 확인한 3가지.
+
+## 2. 업로드 (같은 이름으로 덮어쓴다)
+`G:\내 드라이브\shorts-queue\director_compare_350\` 에 `director_350_cartoon_demo.mp4` · `director_350_contact_sheet.png` · `qa_350.json` **덮어쓰기**, `code\p350\*.py` 4개도 최신으로 덮어쓰기. `REFS.md`·`design\`·`refs\` 는 건드리지 않는다.
+
+## 3. 보고서 (덧붙이기만)
+`docs/reports/350_cartoon_demo_report.md` 끝에 절 하나 추가:
+```
+## 7. 재수정(#350b) — 금떵이 검수 지적 3건
+- C4 붉은 원 위 노란 별 3개 삭제(중국 국기로 읽히는 오독 제거). 달·구름 유지.
+- C3 떠 있던 빨강 테이프 삭제 → 행2 `822.26원` 아래 빨강 잉크 밑줄(f327~345).
+- C2/C3 그래프 카드 상단 `100엔 기준` 태그 추가(4×3 최소 칸 0.24% → 재측정값).
+- 재렌더 결과: 569f·18.9667s·오프셋 0·블랙/프리즈/무음 0/0/0·움직인 쌍 __%·최소 칸 __%·렌더 __초.
+```
+```bash
+cd /d/shorts-maker && git add docs/reports/350_cartoon_demo_report.md && \
+  git commit -m "docs(350b): 카툰 시범편 별 삭제·테이프 정리·차트 태그 보강 재렌더" && git push origin main
+```
+- 마지막 줄: `RESULT {"b":1,"stars_removed":3,"tape":"underline","chart_tag":"100엔 기준","video":{"frames":569,"dur":18.967,"audio_offset":0.0,"bytes":0},"qa":{"black":0,"freeze":0,"silence":0},"motion":{"moving_pairs_pct":0},"density":{"min_zone_pct":0},"drive":"ok|fail","commit":"<sha>"}`
+
+## 4. 하지 말 것
+- 새 조사·clone·문법 재검토·파일 추가·이미지 생성·TTS·업로드(유튜브) 금지. `p350` 외 파일 수정 금지. 3곳 외 코드 변경 금지(렌더 실패 시에만 최소 수정하고 무엇을 고쳤는지 보고). 10턴 넘으면 지금 상태로 업로드하고 마감.
