@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 205,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261215-103804_claude_task_324_short17_fix_cuts_and_publish_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-15 10:41:29"
+}
