@@ -1,6 +1,6 @@
 # 작업 #345 — Gortex 코드그래프 연동 + `deep-research` 스킬 + 애니메이션 스킬 3종
 
-작성: 금떵이 2026-12-15 17:05 KST · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 집 PC(Windows)에서 실행
+작성: 금떵이 2026-12-15 16:45 KST · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 집 PC(Windows)에서 실행
 성격: **리포 코드 0줄 · 영상 렌더 0회 · 업로드 0회 · 설치 3건은 모두 리포 밖.** 리포에는 보고서 1개 + `.gitignore` 2줄만.
 한 줄: **Gortex(코드 지도·토큰 절감)를 집 PC에 깔아 `D:\shorts-maker` 를 추적시키고, 구글 `deep-research` 스킬과 애니메이션 스킬 3종(`graph`·`map-route`·`minimal-graphics`)을 `~/.claude/skills` 에 넣는다.**
 
@@ -22,7 +22,7 @@
 - **셸은 Git Bash**: `$HOME` = `C:\Users\<사용자>`(= `C:\Users\ohjoo`). 리포 밖 경로도 Bash 로 접근 가능하다.
 - **인덱싱 상한 8분**(track·init 각각). 넘으면 중단하고 그때까지 상태를 보고한다.
 
-## 1. 이미 확인된 사실 — 다시 조사하지 않는다 (금떵이 실측, 2026-12-15 16:40~17:00 KST)
+## 1. 이미 확인된 사실 — 다시 조사하지 않는다 (금떵이 실측, 2026-12-15 16:30~16:45 KST)
 
 1. **`zzet/gortex` 실재**: Apache-2.0 · ★2,935 · main HEAD `9c9e5c2` · **최신 릴리스 `v0.64.13`(2026-12-09)** · Windows 자산 `gortex_windows_amd64.zip`(+ sigstore `.sig`/`.pem`, `checksums.txt`).
    설치 스크립트 `https://get.gortex.dev/install.ps1` **HTTP 200 · 7,522 bytes** → 서명 zip 을 받아 **SHA-256 검증** 후 `%LOCALAPPDATA%\Programs\gortex\gortex.exe` + **사용자 PATH 추가**(`GORTEX_INSTALL_DIR`·`GORTEX_NO_PATH`·`GORTEX_VERSION` 로 조정).
