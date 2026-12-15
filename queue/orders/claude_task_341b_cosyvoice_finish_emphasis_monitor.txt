@@ -1,0 +1,99 @@
+# 작업 #341b — CosyVoice2 이어서 + **Gemini 한 번에 읽기(이음매·지지직 제거)** + 핵심어 강조 + 4지표+아티팩트 모니터
+
+작성: 금떵이 2026-12-15 17:4x KST · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 집 PC(Windows)
+성격: `#341`(dead_letter, `git 스냅샷 실패`)의 **같은 내용 + 주열님 청취 피드백 반영** 판본. 새 파일 1개(`studio/tools/voice_monitor.py`) + `tools/voice_compare_340.py` 확장 + CosyVoice2 의존성 1개 보충 + 보고서 갱신 + 드라이브 업로드. **영상 없음. Qwen3-TTS 재합성 없음.**
+한 줄: `#340` Gemini 샘플을 주열님이 직접 들으니 — **① 두 블록이 서로 다른 사람처럼 들린다(b1 라디오 진행자 톤 = 좋다 / b2 리포터 톤 = AI티), ② b1 6~7초에 '지직' 소리, ③ b2 끝부분에 '지지직' 소리**가 났다. 이번 작업은 ① **한 요청으로 두 블록을 이어 읽혀 문장 경계에서 자르는 방식**(리포 표준 `synth_script`)으로 **A 톤 유지 + 이음매·꼬리 잡음 제거**를 실제로 확인하고, ② CosyVoice2 의 빠진 import 하나를 채워 샘플을 끝내고, ③ 핵심어 강조 판정과 **4지표 + 아티팩트(클릭·꼬리 지지직) 모니터**를 붙인다.
+
+## 0. 고정 조건
+
+- **기준**: `main` 최신(`git pull --ff-only` 먼저). `#340` 변경·산출물은 되돌리지 않는다.
+- **재료 재사용**: `rendered/voice_compare_340/` 의 블록별 wav(`*_b1.wav`·`*_b2.wav`, 실제 있는 이름)와 `summary_340.json`. **Gemini 블록별 재합성 금지**(아래 §3 의 한 요청 예외만).
+- **허용**: ① `D:\tools\CosyVoice\.venv` 의존성 보충 설치(§4) ② CosyVoice2 합성(로컬 GPU) ③ Gemini **한 요청**(§3-1, 오늘 사용 2회 → 총 3회, 모델당 한도 10회).
+- **금지**: `studio/pipeline/gemini_tts.py`·`anchor_voice.py`·`anchor_emphasis.py`·`tools/broadcast_331_demo.py` 수정, `queue/` 자체 수정, `.env` 출력, 영상 렌더, 기존 드라이브 파일 삭제·덮어쓰기.
+- **호출 예산**: 셸 35회, **45분**. 롤백: 커밋 하나 revert.
+
+## 1. 이미 확인된 사실 (다시 조사하지 않는다)
+
+1. `#340` 산출·실측(`docs/reports/340_voice_engine_compare_report.md`): Gemini b1 7.822초 F0 197.5 / b2 11.562초 F0 210.5 / 합본 19.983초 LUFS -16.19 · CER 0 · 숫자 5/5. 모델 `gemini-3.8-flash-tts`, 태그 `[calm and clear]`, **블록별 1회씩 총 2회 호출**.
+2. **주열님 청취(2026-12-15)**: b1(A, 라디오 진행자 톤)이 자연스럽고 좋다 · b2(B, 리포터 톤)는 AI티 · b1 **6~7초 '지직'** · b2 **끝부분 '지지직'**. 두 목소리가 다른 사람처럼 들린다.
+3. CosyVoice2: 1~5단계 성공(repo·py3.10 venv·torch 2.3.1+cu121·최소 패키지·모델 `D:\tools\CosyVoice\pretrained_models\CosyVoice2-0.5B`), **로드에서 `ModuleNotFoundError: No module named 'whisper'`**. `requirements.txt` 의 `openai-whisper==20231117` 한 줄이 빠져 있었다.
+4. 강조 DSP 잠금값: `studio/tools/anchor_emphasis.py` — 시간 1.1배 · 게인 +1.5dB · 피치 불변(±0.3반음) · faster-whisper 어절 정렬. `apply_cut(src, dst, word, spoken=None, model_size="small")`.
+5. F0 자: `anchor_voice_lab._f0_rms`(16k·40ms/10ms·FFT 자기상관·70~350Hz·VOICING 0.30). 참조 성우 F0 중앙 197.5Hz.
+6. STT: `studio/pipeline/align.py:transcribe(wav, "small")`, 자모 CER `voice_metrics.jamo_cer`, 숫자 `missing_values`(기대 `[816, 19, 822, 6, 11]`).
+7. LUFS: `ffmpeg ... -af loudnorm=I=-16:TP=-1.5:print_format=json -f null -`.
+8. Gemini 한 요청 경로: `gemini_tts.synth_script(texts, voice, style)` — 전 대본을 1회로 읽히고 어절 시각으로 잘라 씬별 wav 를 만든다(#148·Phase 24).
+
+## 2. 대본·핵심어 (잠금 — `#340` 과 동일)
+
+```python
+BLOCKS = [
+    ("b1", "원엔 환율이 백엔당 팔백십육 원까지 내려왔습니다. 십구 년 만에 가장 낮은 값이에요."),
+    ("b2", "다만 십일일에는 팔백이십이 원으로 육 원 가까이 되돌렸습니다. 다음 주 일본은행 결정, 팔백십육 원 선이 지켜지는지 함께 보시죠."),
+]
+KEYWORD = {"b1": "팔백십육 원", "b2": "팔백이십이 원"}
+```
+
+## 3. (최우선) Gemini **한 번에 읽기** — A 톤 유지 + 이음매·꼬리 잡음 제거 확인
+
+1. **한 요청**으로 두 블록 대본을 이어 읽힌다: `gemini_tts.synth_script([b1_text, b2_text], voice="Kore", style="차분한 뉴스 앵커")` (또는 동등한 `split_by_words` 경로). **1회 호출, 블록별 재호출 금지.**
+   - 결과 조각을 `WORK/oneshot_b1.wav`·`WORK/oneshot_b2.wav` 로 남기고, 원본 한 덩어리도 `WORK/oneshot_full.wav` 로 보관한다.
+2. **합본 mp3 를 새로 만든다**: `sample_341_gemini_oneshot.mp3` (0.6초 간격, 2패스 loudnorm `I=-16:TP=-1.5`, 48kHz mono 192k). **이 파일이 주열님이 들을 A/B 후보**다(`sample_340_gemini_tts.mp3` = 블록별 2회 호출판).
+3. **이음매·꼬리 아티팩트 검사(수치로 남긴다)** — `#340` 에서 귀가 잡은 것을 자로 옮긴다:
+   - `voice_monitor.artifacts(wav)` 구현(§5-1 ⑤): ① **클릭/지직**: 10ms 프레임마다 5~8kHz 대역 에너지를 재고, 지역 중앙값(±20프레임) 대비 **+12dB 초과** 프레임을 시각과 함께 나열. ② **꼬리 지지직**: 마지막 400ms 에서 같은 기준 초과 프레임. ③ **이음매**: 합본의 무음 구간 경계 앞뒤 20ms 의 최대 샘플 도약(`max|Δx|`)과 RMS.
+   - **`#340` 파일에도 같은 검사를 돌려** b1 6~7초·b2 끝의 초과 프레임이 실제로 잡히는지 먼저 확인한다(자가 맞는지 검증). 잡히면 `#340`(2회 호출)과 `#341b`(한 요청)의 초과 프레임 수를 나란히 적는다.
+4. **A 톤 유지 확인(수치)**: `oneshot_b1`·`oneshot_b2` 의 F0 중앙·IQR·발화 비율과 **ΔF0** 를 `#340`(+13.0Hz)과 나란히 적는다. `apply_cut` 없이 **원본 그대로** 잰다.
+5. 쿼터가 막히면(`GeminiQuotaError`) `quota` 로 적고 이 항목만 건너뛴다(작업을 멈추지 않는다).
+
+## 4. CosyVoice 2 이어하기
+
+1. `D:\tools\CosyVoice\.venv\Scripts\python.exe -m pip install openai-whisper==20231117` (torch 이미 있음 → tiktoken·numba 정도만 추가).
+2. 로드 → 스모크(3초 이상) → 블록별 `inference_zero_shot(..., text_frontend=False)`.
+3. 또 다른 모듈이 없으면 같은 방식으로 그 모듈만. **보충 설치는 최대 3개 모듈**까지. 4개째에서 멈추고 원인을 적는다(시간 상한 45분).
+4. 실패하면 오류 20줄·설치 시도 목록·python/torch 버전을 남기고 나머지를 계속한다. **GPT-SoVITS 는 내려받지 않는다**(이미 PC 에 통합팩이 있을 때만 10분 안에).
+5. CosyVoice 로 만든 합본: `sample_340_cosyvoice2.mp3` (+강조판 `sample_340_cosyvoice2_emph.mp3`, instruct 시도판 `sample_340_cosyvoice2_instruct.mp3`).
+
+## 5. (A) 핵심어 강조 판정
+
+1. **Gemini 강조 = 후처리 DSP**(지시문은 모델이 읽어 버린다 — #148): `apply_cut` 으로 `oneshot_b1`→`b1.gemini.emph`, `oneshot_b2`→`b2.gemini.emph` → 합본 `sample_341_gemini_oneshot_emph.mp3`.
+2. **CosyVoice2 강조 = ① instruct 시도 ② DSP**: `inference_instruct2(tts_text, "핵심 숫자는 조금 강하게, 문장 끝은 내려서 차분한 뉴스 앵커처럼 읽어줘<|endofprompt|>", prompt_wav_16k, text_frontend=False)` 블록당 1회 → 이어서 같은 블록에 `apply_cut`.
+3. **판정 수치**(원본 대비): 핵심어 구간 RMS − 블록 전체 RMS(dB), 핵심어 구간 F0 변화(반음), 길이 비율. 목표 `+1.5±0.5dB` · `±0.3반음` · `1.1±0.1배`. 밖이면 "강조가 안 걸렸다"로 적는다.
+
+## 5-1. 음성 모니터 — `studio/tools/voice_monitor.py` (새 파일, 범용)
+
+```python
+measure(blocks: list[Path], full: Path, script: list[str], ref_f0_hz: float = 197.5) -> dict
+artifacts(wav: Path, seam: tuple[float, float] | None = None) -> dict
+```
+지표별 `{value, unit, warn, ok, why}` + 종합 `verdict`(`ok`/`warn`/`fail`) + `warnings`.
+
+| 지표 | 재는 법 | 경고 기준 |
+|---|---|---|
+| ① 블록 간 피치 일관성 | 블록별 프레임 F0 중앙·표준편차·IQR, `ΔF0`, 참조 197.5Hz | `≤3Hz` ok / `3~5` warn / `>5` **fail — 성우 바뀜 의심**(v4 Qwen 9Hz, #340 Gemini 13Hz) |
+| ② 바닥 노이즈 | 16k·8ms RMS 하위 10% → dBFS, 발화 p90 대비 SNR | `≤-55` ok / `-55~-40` warn / `>-40` fail |
+| ③ 대본 일치율 | `transcribe(..., "small")` → `jamo_cer`, `missing_values` | CER `≤0.02` ok / `≤0.05` warn / 그 이상 fail · **숫자 누락 1건 = fail** |
+| ④ 속도·라우드니스 | 음절/초, `loudnorm` I·TP | 속도 `4~6` ok, LUFS `-16±1` ok, TP `≤-1.0` |
+| ⑤ **아티팩트(클릭·꼬리 지지직)** | 10ms 프레임 5~8kHz 에너지 vs 지역 중앙값 +12dB 초과 프레임 수·시각, 마지막 400ms 초과 여부, 이음매 20ms 최대 도약 | 초과 프레임 `0` ok / `1~2` warn / `3+` **fail** |
+
+- `--selftest`(GPU·네트워크 0회) 필수 통과. CLI `python -m studio.tools.voice_monitor <mp3들> --json`.
+- `#340` 파일에도 돌려 `summary_340.json` 의 `monitor` 키를 채운다(2회 호출판 기준값).
+
+## 6. 산출물·업로드 (기존 파일은 덮어쓰지 않는다)
+
+- 새 mp3: `sample_341_gemini_oneshot.mp3`, `sample_341_gemini_oneshot_emph.mp3`, `sample_340_cosyvoice2.mp3`, (성공 시)`sample_340_cosyvoice2_emph.mp3`·`sample_340_cosyvoice2_instruct.mp3`.
+- 블록별 wav(`oneshot_b1/b2`, cosy b1/b2), 갱신 `summary_340.json`, 갱신 `docs/reports/340_voice_engine_compare_report.md`.
+- 드라이브 `G:\내 드라이브\shorts-queue\voice_compare_340\` 업로드. 기존 파일 유지.
+
+## 7. 보고서에 추가할 네 표
+
+**① 4+1 지표(엔진×변형)** | 엔진 | 변형 | F0 중앙 | F0 표준편차 | ΔF0 | 바닥 dBFS | SNR | LUFS | CER | 숫자 누락 | 음절/초 | 아티팩트 | 종합 |
+**② 아티팩트 대조** | 파일 | 초과 프레임 수 | 시각(초) | 꼬리 초과 | 이음매 도약 | 비고 |  ← `#340 b1·b2`(귀에서 지직 확인) vs `#341b oneshot`
+**③ 강조 판정** | 엔진 | 방식 | 핵심어 | RMS 증가(dB) | 피치 변화(반음) | 길이 비율 | 판정 |
+**④ Gemini 호출 방식 비교** | 방식 | 블록 | 초 | F0 중앙 | ΔF0 | 아티팩트 |  ← `#340 블록별 2회` vs `#341b 한 요청`
+
+- 각 행 `ok/warn/fail` + 이유 한 줄. **귀로의 좋고 나쁨은 적지 않는다**(수치·사실만). 마지막 줄 `RESULT {...}`.
+
+## 8. 완료 조건
+
+- `sample_341_gemini_oneshot.mp3` 가 있고, `#340` 대비 **ΔF0·아티팩트 초과 프레임 수**가 표로 비교돼 있다.
+- CosyVoice2 샘플이 있거나, 없으면 보충 설치·오류·버전이 구체적으로 적혀 있다.
+- 강조판과 강조 판정 수치, 모니터 5지표 전부 숫자로, `voice_monitor.py --selftest` 통과.
