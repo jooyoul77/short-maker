@@ -1,0 +1,203 @@
+# 작업 #358 — Remotion 설치 교정(npm ETARGET) + 18.97초 퓨전 시범편 렌더 (**#354 이어서**)
+
+작성: 금떵이 2026-12-16 01:05 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash
+성격: **install 재시도(교정) + 컴파일 수정 + stills 8장 + 시안 갤러리 + 렌더 1회 + QA 1회 + 드라이브 1회.** 유료 0원 · TTS 0회 · 캐릭터·배경 재생성 0회 · 유튜브 0회.
+한 줄: `#354`(`08be93e`)가 만든 Remotion 스캐폴드·`studio/fusion/*`·`Z-Image-Turbo` 배경 4장을 **그대로** 쓰고, `npm ETARGET` 원인만 `overrides`로 고쳐 설치한 뒤 569프레임 18.97초 `final.mp4`(`-b:v 2.2M`) + `qa_351.json`(G1~G11) + 시안 갤러리(`storyboard_preview.html`)를 만든다.
+
+> **진단은 끝났다(2026-12-16 00:50, npm registry 실측) — 다시 조사하지 않는다**
+> 1. `remotion`·`@remotion/cli`·`@remotion/fonts` **4.0.550은 실제로 있다.** `dist-tags.latest`도 4.0.550이다. **버전 지정이 틀려서 난 오류가 아니다 → 4.0.550을 그대로 둔다.**
+> 2. 진짜 원인: `@babel/core@7.29.20`(현재 `latest-7`)의 하위 의존 `@babel/helpers@^7.29.20`이 npm에 아직 없다. `@babel/helpers` 최신 = **7.29.19**. 같은 배치의 `types`·`parser`·`traverse`·`generator`·`code-frame`·`helper-module-transforms`는 7.29.20이 있으므로 **helpers 한 개만 빠진 깨진 배치**다.
+> 3. 주열님이 승인한 조치: **`overrides`로 `@babel/core`·`@babel/helpers`를 7.29.19에 고정하고 install을 다시 한다.** Remotion·React·TypeScript 버전은 손대지 않는다.
+
+## 0. 목적·상한·금지·롤백·보고 (여섯 줄 고정)
+
+1. **목적**: `#354` 산출물을 재사용해 18.97초 시범편 1편을 렌더·검증하고 시안 갤러리까지 남긴다. 새로 만드는 코드는 **`preview_html.py`·`render.py`·`qa.py`·`tests/test_fusion_preview.py` 4개뿐**이다.
+2. **고칠 파일**: `studio/fusion/remotion/package.json`(overrides 1키) · `studio/fusion/remotion/tsconfig.json`(JSON import 오류일 때 1줄) · `studio/fusion/remotion/src/**`(컴파일·런타임 오류만 최소 수정) · `studio/fusion/{preview_html,render,qa}.py`(신규) · `tests/test_fusion_preview.py`(신규) · `docs/reports/358_remotion_fix_render_report.md`(신규). **그 외 수정 금지.**
+3. **호출 상한**: 클로드 **48턴**(워커 상한 50) · 셸 **80회** · **90분**. 넘길 것 같으면 §10 보고서로 마감하고 어디까지 했는지 적는다.
+4. **금지**: `queue/` 스테이징·커밋 · `git push --force` · **`.claude/settings.json` 수정 금지**(JSON 파손 시 큐 정지) · `studio/.env` 열람·값 출력 · 유료 API · `pip install` · `npm i -g` · **Remotion·React·TS 버전 변경** · 배경 프롬프트·시드 변경(재설계 금지) · TTS 재합성 · 캐릭터 재생성 · 유튜브 업로드 · `docs/specs/storyboard_351_fusion.json` 수정 · **Pillow·HTML 엔진으로 회귀**(엔진은 주열님 확정).
+5. **롤백**: `git revert <sha>` + `rm -rf studio/fusion/remotion/node_modules out/fusion_351`.
+6. **보고 6필드**: ①시작·끝 HEAD ②만든·고친 파일 표 ③게이트 G1~G11 실측 ④교차검증 ⑤못 한 것·다음 ⑥`RESULT {…}`. 맨 위 3줄 요약.
+
+- 시작: `cd /d/shorts-maker && git pull --ff-only && git log --oneline -1` → **시작 HEAD**(기준 `08be93e` 이상).
+- **파이썬 경로**: `PY=/d/shorts-maker/studio/.venv/Scripts/python.exe` — 이 문서의 모든 `$PY`는 이것이다.
+- **`# lane: code` 헤더를 쓰지 않는다** — 렌더·브라우저·`.env`를 함께 쓰므로 main 워크트리(heavy 락)에서 돈다.
+- 같은 파일 2번 읽지 않는다. §1 실측값을 다시 조사하지 않는다.
+
+## 1. 이미 있는 것 — 다시 만들지 않는다
+
+1. **코드**: `studio/fusion/{storyboard,facts,assets,props}.py` · `studio/fusion/remotion/{package.json,remotion.config.ts,tsconfig.json}` · `src/{index,Root,FusionVideo,data,util,fonts}.ts(x)` · `src/components/{Frame,Rail,Headline,MarkerSwipe,Anchor,GraphLine,CompareTable,Diagram}.tsx`. **작성만 됐고 한 번도 컴파일·렌더되지 않았다.** 오류를 고치는 것이 이번 일이다.
+2. **계약 원본**: `docs/specs/storyboard_351_fusion.json` — 569f·30fps·1920×1080, 컷 `0–122 / 123–243 / 244–397 / 398–568`, `cross_dissolve 8f @ [123,244,398]`, `white_flash:false`. sha256 `ff1838279805538a8630f0859146e2669214329af23fcabb7f895ea2a64a34ac`. **읽기 전용.**
+3. **음성(재사용, TTS 0회)**: `rendered/voice_compare_340/sample_341_gemini_oneshot_emph_fixed.mp3`(없으면 `G:\내 드라이브\shorts-queue\voice_compare_340\`에서 복사). 456,237B · sha256 `30e2dfa81cf6d0bb26df460c48068bd938cddd57e52e2fe5c885f53038553854` · **18.9435초**. 다르면 멈추고 보고.
+4. **`out/fusion_351/`**(gitignore라 PC에만 있음) — `storyboard.json`·`assets/plate_c{1..4}_*.png`(z_image_turbo 시드 3510~3513, 1920×1080)·`assets/manifest.json`·`props.json`이 **있으면 그대로 쓴다.** 없는 파일만 같은 시드·프롬프트로 **1회** 재생성하고 보고서에 적는다(프롬프트·구도 변경 금지).
+5. **캐릭터**: `assets/anchor_cartoon_v1/`(4포즈 + lock JSON). `emphasis`·`idle_blink` 포즈는 없다 → `explain`·squish0.98 대체로 **이미 정해져 있다**. gitignore라 커밋하지 않는다.
+6. **드라이브**: `G:\내 드라이브\shorts-queue\director_compare_351\`. 마운트 안 됐으면 `drive:"missing"`으로 기록하고 계속.
+7. **큐**: `#354`·`#355` 완료, `#356` 처리 중, `#357` 비어 있음 → `#358` 충돌 없음.
+
+## 2. A단계 — 설치 교정 (install은 이 폴더에서만)
+
+```bash
+cd /d/shorts-maker/studio/fusion/remotion
+node -v && npm -v          # npm < 8.3 이면 overrides 를 못 읽는다 → 멈추고 보고
+cat > package.json <<'EOF'
+{"name":"fusion-351","private":true,
+ "scripts":{"studio":"remotion studio src/index.ts","still":"remotion still src/index.ts FusionVideo",
+            "render":"remotion render src/index.ts FusionVideo"},
+ "dependencies":{"@remotion/cli":"4.0.550","@remotion/fonts":"4.0.550","remotion":"4.0.550",
+                 "react":"18.3.1","react-dom":"18.3.1"},
+ "devDependencies":{"typescript":"5.6.3","@types/react":"18.3.12"},
+ "overrides":{"@babel/core":"7.29.19","@babel/helpers":"7.29.19"}}
+EOF
+rm -rf node_modules package-lock.json
+npm install --no-audit --no-fund 2>&1 | tee ../../../out/fusion_351/logs/npm_install_358.log | tail -8
+npm ls @babel/core @babel/helpers 2>&1 | tail -4
+npx remotion browser ensure 2>&1 | tail -3
+npx remotion --version                        # 4.0.550 이어야 한다
+```
+
+- 위 파일에서 **`08be93e` 대비 바뀐 것은 `overrides` 한 키뿐**이다. `scripts`·`dependencies`·`devDependencies`는 그대로 둔다.
+- **성공 판정**: `npx remotion --version` = `4.0.550` 이고 `node_modules/.bin/remotion` 존재.
+- **실패 시(최대 3회 시도, 사이에 `rm -rf node_modules package-lock.json`)**:
+  ① 같은 에러면 그대로 1회 더.
+  ② 에러가 다른 패키지로 바뀌면 npm이 찍은 `specified as a dependency of 'X@Y'` 줄을 그대로 읽고, `npm view X versions --json`에서 **직전 patch**를 찾아 `overrides`에 `"X":"<직전 patch>"` 1줄 추가(최대 2개).
+  ③ 3회 실패면 **멈추고** 에러 원문 5줄 + `render:"blocked"` + `blocked:"…"` 로 보고한다. **다른 엔진으로 대체하지 않는다.**
+- `remotion browser ensure`가 실패하면 `src/`·`remotion.config.ts`는 건드리지 말고 렌더·still 명령에 `--browser-executable="C:\Program Files\Google\Chrome\Application\chrome.exe"`를 붙인다(보고서에 1줄).
+- `npm install`은 이 폴더에서 **이번 작업의 유일한 설치**다(재시도 포함). `pip`·전역 설치는 금지.
+
+## 3. B단계 — 컴파일 확인·최소 수정
+
+```bash
+cd /d/shorts-maker/studio/fusion/remotion
+npx tsc --noEmit 2>&1 | head -20
+```
+
+- 흔한 두 가지: ①`tsconfig.json`에 `"resolveJsonModule":true`가 없어 `import defaults from "./defaultProps.json"`이 오류 → **tsconfig에 그 1줄만** 추가. ②`El` 타입에 `pose`·`font`·`color`가 없어 생기는 오류 → `src/data.ts`의 `El`(이미 `[k:string]:any`)에 맞춰 **캐스팅으로만** 해결, 타입 확장 최소화.
+- 컴파일 통과 후 런타임을 먼저 본다(1회):
+```bash
+npx remotion still src/index.ts FusionVideo ../../out/fusion_351/preview/_smoke.png --frame=60 --props=../../out/fusion_351/props.json --image-format=png 2>&1 | tail -5
+```
+- 런타임 예외(`motion … missing in C1` 같은 것)는 **그 컷의 `motion[]`·`elements[]` id와 코드를 맞추는 최소 수정**으로 고친다. 스토리보드 원본은 고치지 않고, props는 `props.py`/`preview_html.py` 쪽에서 보정한다.
+- 고친 곳은 전부 `docs/reports/358_…`의 표에 `파일:이유`로 남긴다.
+
+## 4. C단계 — props·public 스테이징 (필요할 때만)
+
+`out/fusion_351/props.json`과 `studio/fusion/remotion/public/{plates,anchor,voice.mp3}`가 이미 있으면 **건너뛴다.** 없으면:
+
+```bash
+cd /d/shorts-maker
+$PY -m studio.fusion.props --sb out/fusion_351/storyboard.json --manifest out/fusion_351/assets/manifest.json --out out/fusion_351/props.json --audio rendered/voice_compare_340/sample_341_gemini_oneshot_emph_fixed.mp3
+ls studio/fusion/remotion/public/plates studio/fusion/remotion/public/anchor studio/fusion/remotion/public/voice.mp3
+```
+
+- `props.json`은 569f·컷 4개·`plates/plate_c{1..4}_*.png` 경로·`voice.mp3`를 담아야 한다.
+- 앵커 4포즈 해시가 lock JSON과 다르면 **멈추고 보고**(G11).
+
+## 5. D단계 — stills 8장 (프레임 60/117/168/237/327/378/435/504 = t 2.0/3.9/5.6/7.9/10.9/12.6/14.5/16.8)
+
+```bash
+cd /d/shorts-maker/studio/fusion/remotion
+for f in 60 117 168 237 327 378 435 504; do npx remotion still src/index.ts FusionVideo ../../out/fusion_351/preview/f$f.png --frame=$f --props=../../out/fusion_351/props.json --image-format=png 2>&1 | tail -1; done
+```
+
+- **8장 전부 Read로 연다.** 볼 것 6가지: ①글자 겹침·읽힘 ②얼굴 이상 ③큰 빈 구역 ④흰 선·스캔라인·플래시 ⑤C3 두 행(12·07/816.28원, 12·11/822.26원) ⑥C4 `?`. 고치기는 **1~2곳·2회까지**, 겹침은 **8~16px 이동만**.
+- G9용 결정성: `f60`·`f327`·`f504`를 `_b.png`로 한 번 더 뽑아 `sha256sum`이 같은지 확인한다(같은 프레임 2회 동일).
+
+## 6. E단계 — 시안 갤러리 + ack
+
+**6-1. `studio/fusion/preview_html.py`(신규)** — stills 8장을 base64 인라인한 **단일 HTML**(외부 CDN 0, ≤3MB): 상단 컷 4개 요약 카드(프레임/초·타입·배경 자산·표정·카피) / 중단 stills 2열 그리드 / 하단 팩트 화이트리스트 표 + 게이트 자리 / 버튼 **「이 시안으로 렌더」** → `ack_fusion_351.json` 다운로드(내용은 HTML에 심은 JSON, `sb_sha256`은 현재 값).
+
+```bash
+$PY -m studio.fusion.preview_html --sb out/fusion_351/storyboard.json --ack out/fusion_351/ack_fusion_351.json --stills out/fusion_351/preview --out out/fusion_351/storyboard_preview.html
+```
+
+- 이 파일 1개만 무료 5단 체인에 위임해도 된다 — `$PY -m studio.fallback_coder --check` rc 0이면 `--task "studio/fusion/preview_html.py 신규: --sb/--ack/--stills/--out, stills png base64 인라인 단일 HTML, 외부 CDN 0, tests/test_fusion_preview.py 3개 테스트" --max-turns 20` 후 **결과를 직접 읽고 고친다**(그대로 커밋 금지). `--check` 실패면 직접 쓴다(보고서 1줄).
+- `tests/test_fusion_preview.py`: ①정상 생성 ②`sb_sha256` 불일치 → 실패 ③stills 파일 없음 → 실패. 3개.
+
+**6-2. 이번 편의 ack**(게이트 우회 아님 — 같은 코드 경로를 탄다): 이 지시서가 렌더 승인이다. `out/fusion_351/ack_fusion_351.json`:
+
+```json
+{"schema":"ack_v1","id":"fusion_351","sb_sha256":"<storyboard.json sha256>","approved_at":"<ISO>","approver":"주열","notes":"지시서 #358 = #354 이어 렌더 승인. 갤러리는 드라이브에 함께 올림."}
+```
+
+`qa_351.json`·보고서에 `ack_source:"order_358"`로 남긴다. 다음 편부터는 버튼(수동)으로만.
+
+## 7. F단계 — 렌더
+
+**`studio/fusion/render.py`(신규)** — `--sb --props --audio --ack --out --bitrate 2.2M`:
+
+1. **H1 게이트**: ack 없음 / `schema != "ack_v1"` / `sb_sha256 != sha256(storyboard.json)` / `approved_at < storyboard mtime` → **`exit 3`**.
+2. `npx remotion render src/index.ts FusionVideo <out>/raw.mp4 --props=<props.json> --concurrency=4 --muted`
+3. ffmpeg(SSOT):
+
+```bash
+ffmpeg -y -i raw.mp4 -i public/voice.mp3 -map 0:v:0 -map 1:a:0 \
+ -c:v libx264 -preset slow -b:v 2.2M -maxrate 2.5M -bufsize 5M -pix_fmt yuv420p -g 60 \
+ -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
+ -c:a aac -b:a 192k -ar 48000 -ac 1 -af "apad=whole_dur=18.9667" \
+ -movflags +faststart out/fusion_351/final.mp4
+```
+
+- **`-shortest` 금지**(569프레임 유지). 로그 `out/fusion_351/logs/render.log`. 30분 초과 시 `--concurrency=6`으로 **1회만** 재시도.
+- 진입 명령(보고서에 그대로):
+  `$PY -m studio.fusion.render --sb out/fusion_351/storyboard.json --props out/fusion_351/props.json --audio rendered/voice_compare_340/sample_341_gemini_oneshot_emph_fixed.mp3 --ack out/fusion_351/ack_fusion_351.json --out out/fusion_351/final.mp4 --bitrate 2.2M`
+
+## 8. G단계 — `qa_351.json` + 교차검증
+
+**`studio/fusion/qa.py`(신규)** — 아래 표를 1:1로(`value`/`pass`/`note`):
+
+| G | 임계 | 측정 |
+|---|---|---|
+| G1 | 1920×1080·30fps·**569f** | `ffprobe -count_frames` |
+| G2 | 두 스트림 `start_time 0.000` | `ffprobe -show_entries stream=start_time` |
+| G3 | black 0·freeze 0·silence 0 | `blackdetect`·`freezedetect`·`silencedetect` |
+| G4 | 움직인 쌍 ≥40%·최장 정지 ≤1.5초 | cv2 차분(0.5% 임계) |
+| G5 | 4×3 최소칸 ≥18%(t 2.0/5.6/10.9/16.8) | 12칸 채널차 >12px % |
+| G6 | 팩트 위반 0 | `copy_all` 전수 ⊆ 화이트리스트 + 숫자 정규식 |
+| G7 | 금지효과 0 | `src/` grep `sweep\|scanline\|flash\|flare\|grain\|shake` |
+| G8 | 첫 컷 C1·마지막 C4·C4 `?`·비교표 2행 | 스토리보드 assert |
+| G9 | 같은 프레임 2회 sha256 동일 | §5의 `_b` 3장 |
+| G10 | 2.0~2.5Mbps·≤6.0MB | `ffprobe -show_format` |
+| G11 | 앵커 해시 일치·포즈 세트 밖 0 | lock JSON 대조 + `emphasis→explain` 기록 |
+
++ **4-zero**: 흰 스윕 0 · 숫자 롤링 0 · 2초 이상 정지 0 · 싱크 오프셋 0.000.
+
+**교차검증 3종**(실패해도 렌더는 유효 — 사유 기록):
+① **Whisper**: `ffmpeg -i final.mp4 -ac 1 -ar 16000 -vn /tmp/q.wav` → `from studio.pipeline.align import transcribe; transcribe('/tmp/q.wav','small')` → 숫자 `816`·`822`·`19` 전사 존재 + CER. 모델 없으면 `skipped:"model_unavailable"`.
+② **OpenCV**: 12프레임 균등 샘플 차분·최대 균일 면적(G4·G5 교차 확인).
+③ **로컬 VLM**: `ollama list | grep -i "qwen3-vl"` 있으면 still 327·504로 "어색한 부분 1줄" → `qa.cross.vlm`. 없으면 `skipped:"model_absent"`(**모델 다운로드 금지**).
+
+**실패 처리**: 자동 수정 금지. 프레임 번호·사유를 `qa_351.json`·보고서에 남기고 **컷 단위**로만 고친다(전체 재렌더 금지). 시간이 없으면 그대로 보고.
+
+## 9. H단계 — 테스트·문서·커밋·드라이브
+
+```bash
+cd /d/shorts-maker
+$PY -m pytest tests/test_fusion_facts.py tests/test_fusion_storyboard.py tests/test_fusion_preview.py tests/test_fusion_props.py -q
+```
+
+- `docs/reports/358_remotion_fix_render_report.md`(≤80줄): 3줄 요약 → 시작/끝 HEAD → **ETARGET 원인·처방 표**(`@babel/helpers@^7.29.20` 미배포 → `overrides` 7.29.19 · install 시도 n회 · 최종 `npm ls` 결과) → 만든·고친 파일 표 → G1~G11 실측 표 → 교차검증 표 → 4-zero → 남은 일(캐릭터 이름·C2 비중·롱폼·시안 보관·F1 출처 URL) → 롤백 → `RESULT {…}`.
+- 드라이브:
+
+```bash
+D="/g/내 드라이브/shorts-queue/director_compare_351"; mkdir -p "$D/preview" "$D/assets"
+cp out/fusion_351/final.mp4 out/fusion_351/qa_351.json out/fusion_351/props.json out/fusion_351/storyboard_preview.html "$D"/
+cp out/fusion_351/preview/f*.png "$D/preview/"; cp out/fusion_351/assets/plate_c*.png "$D/assets/"
+```
+
+- 커밋·푸시(queue 스테이징 금지·force 금지):
+
+```bash
+git add studio/fusion studio/fusion/remotion/package-lock.json tests/test_fusion_preview.py docs/reports/358_remotion_fix_render_report.md
+git commit -m "fix(fusion): npm ETARGET 교정(overrides) + 18.97초 시범편 렌더·QA (#358)"
+git pull --rebase --autostash && git push origin main
+```
+
+## 10. 보고
+
+맨 위 3줄 쉬운 한국어: ①무엇이 나왔나(`final.mp4` 유무·게이트 통과 수) ②막힌 것 ③주열님이 볼 것(드라이브 경로·시안 갤러리). 마지막 줄:
+
+`RESULT {"head_start":"…","head_end":"…","fix":"overrides @babel/core+helpers 7.29.19","install_attempts":0,"remotion":"4.0.550","frames":569,"bitrate_mbps":0.0,"bytes":0,"gates_pass":"x/11","zero4":true,"ack_source":"order_358","cross":{"whisper":"","opencv":"","vlm":""},"drive":"ok|missing","render":"ok|blocked|not_reached","commit":"<sha>"}`
+
+## 11. 우선순위 (턴이 모자랄 때)
+
+①§2 install → ②§3 컴파일·smoke still → ③§7 렌더(`final.mp4`) → ④§8 QA → ⑤§5 stills 8장 → ⑥§6 갤러리·ack → ⑦문서·커밋.
+**렌더까지 못 가면** `props.json`·stills·갤러리를 드라이브에 올리고 `render:"not_reached"`로 보고한다. 침묵 마감 금지.
