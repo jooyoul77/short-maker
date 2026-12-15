@@ -32,13 +32,27 @@ OPENROUTER_API = "https://openrouter.ai/api/v1/chat/completions"
 FALLBACK_TIMEOUT = 45
 GROQ_MODELS = ("openai/gpt-oss-120b", "openai/gpt-oss-20b")
 OPENROUTER_MODELS = ("z-ai/glm-5.3:free", "google/gemma-4-31b-it:free", "meta/muse-ember-1.1:free")
+
+# 작업 #332: 4단 NVIDIA NIM · 5단 로컬 Ollama (llama-3.3-70b-instruct 는 410 EOL — 넣지 않는다)
+NVIDIA_API = "https://integrate.api.nvidia.com/v1/chat/completions"
+NVIDIA_TIMEOUT = 90
+NVIDIA_MODELS = ("qwen/qwen4-35b-a3b", "nvidia/nemotron-3.5-lightning-30b-a3b")
+OLLAMA_API = "http://127.0.0.1:11434/v1/chat/completions"
+OLLAMA_TAGS = "http://127.0.0.1:11434/api/tags"
+OLLAMA_TIMEOUT = 180
+OLLAMA_MODELS = ("qwen3:14b", "gemma4:12b")
+MODELS_ENV = {"groq": "GROQ_MODELS", "openrouter": "OPENROUTER_MODELS",
+              "nvidia": "NVIDIA_MODELS", "ollama": "OLLAMA_TEXT_MODELS"}
 FALLBACKS = (("groq", "GROQ_API_KEY", GROQ_API, GROQ_MODELS),
-             ("openrouter", "OPENROUTER_API_KEY", OPENROUTER_API, OPENROUTER_MODELS))
+             ("openrouter", "OPENROUTER_API_KEY", OPENROUTER_API, OPENROUTER_MODELS),
+             ("nvidia", "NVIDIA_API_KEY", NVIDIA_API, NVIDIA_MODELS),
+             ("ollama", None, OLLAMA_API, OLLAMA_MODELS))
 
 SECRET_PATTERNS = (
     ("key", re.compile(r"AIza[0-9A-Za-z_\-]{20,}|AQ\.[0-9A-Za-z_\-]{20,}"), "<key>"),
     ("groq_key", re.compile(r"gsk_[A-Za-z0-9]{20,}"), "<key>"),
     ("openrouter_key", re.compile(r"sk-or-v1-[A-Za-z0-9]{20,}"), "<key>"),
+    ("nvidia_key", re.compile(r"nvapi-[A-Za-z0-9_-]+"), "<key>"),
     ("token", re.compile(r"sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|Bearer\s+\S+"), "<token>"),
     ("email", re.compile(r"[\w.+-]+@[\w-]+\.[\w.]{2,}"), "<email>"),
     ("path", re.compile(r"""(?:(?<![A-Za-z])[A-Za-z]:[\\/]|/(?:home|Users)/)[^\s"']*"""
@@ -140,7 +154,9 @@ def _parse(j: dict) -> tuple[str | None, str | None]:
 
 
 def default_transport(req: urllib.request.Request) -> dict:
-    timeout = GEMINI_TIMEOUT if "generativelanguage" in req.full_url else FALLBACK_TIMEOUT
+    u = req.full_url
+    timeout = (OLLAMA_TIMEOUT if "11434" in u else NVIDIA_TIMEOUT if "integrate.api.nvidia.com" in u
+               else GEMINI_TIMEOUT if "generativelanguage" in u else FALLBACK_TIMEOUT)
     with urllib.request.urlopen(req, timeout=timeout) as res:
         return json.load(res)
 
@@ -245,27 +261,48 @@ def fallback_models(names: tuple, env: str = "") -> tuple:
 
 def _openai_chat(url, key, prompt, model, config, transport) -> tuple[str | None, str | None]:
     cfg = config or {}
+    transport = transport or default_transport
+    nim = "integrate.api.nvidia.com" in url
+    max_tokens = cfg.get("maxOutputTokens", DEFAULT_CONFIG["maxOutputTokens"])
     body = {"model": model, "messages": [{"role": "user", "content": prompt}],
             "temperature": cfg.get("temperature", DEFAULT_CONFIG["temperature"]),
-            "max_tokens": cfg.get("maxOutputTokens", DEFAULT_CONFIG["maxOutputTokens"])}
+            "max_tokens": max(max_tokens, 2048) if nim else max_tokens}
     if os.environ.get("LLM_FALLBACK_JSON") == "1":
-        body["response_format"] = {"type": "json_object"}
-    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers={
-        "Content-Type": "application/json", "Authorization": f"Bearer {key}", "User-Agent": "shorts-maker/1.0"})
-    try:
-        ch = (transport(req).get("choices") or [{}])[0]
-        content = (ch.get("message") or {}).get("content")
-        text = content.strip() if isinstance(content, str) else ""
-    except urllib.error.HTTPError as e:
-        b = _redact(e.read().decode("utf-8", "replace"), key)
-        return None, f"HTTP {e.code}: {' '.join(b[:300].split())}"
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
-        return None, _redact(f"연결 실패: {e}", key)
-    except (ValueError, AttributeError, TypeError, IndexError, KeyError) as e:
-        return None, _redact(f"응답 해석 실패: {e}", key)
+        if "11434" in url:
+            body["format"] = "json"
+        else:
+            body["response_format"] = {"type": "json_object"}
+    headers = {"Content-Type": "application/json", "User-Agent": "shorts-maker/1.0"}
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+    for attempt in (0, 1):
+        req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers)
+        try:
+            ch = (transport(req).get("choices") or [{}])[0]
+            msg = ch.get("message") or {}
+            content = msg.get("content")
+            text = content.strip() if isinstance(content, str) else ""
+            note = None
+            if not text:
+                rc = msg.get("reasoning_content") or msg.get("reasoning")
+                if isinstance(rc, str) and rc.strip():
+                    text, note = rc.strip(), "content 비었음(reasoning_content 사용)"
+            break
+        except urllib.error.HTTPError as e:
+            b = _redact(e.read().decode("utf-8", "replace"), key)
+            if nim and e.code == 400 and attempt == 0 and "response_format" in body:
+                del body["response_format"]          # NIM 이 JSON 모드를 거부 → 1회만 빼고 재시도
+                continue
+            return None, f"HTTP {e.code}: {' '.join(b[:300].split())}"
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            return None, _redact(f"연결 실패: {e}", key)
+        except (ValueError, AttributeError, TypeError, IndexError, KeyError) as e:
+            return None, _redact(f"응답 해석 실패: {e}", key)
     if not text:
         return None, "응답이 비어 있음"
-    return text, ("응답이 잘림(MAX_TOKENS)" if ch.get("finish_reason") == "length" else None)
+    if ch.get("finish_reason") == "length":
+        return text, "응답이 잘림(MAX_TOKENS)"
+    return text, note
 
 
 def _no_such_model(err: str | None) -> bool:
@@ -275,7 +312,8 @@ def _no_such_model(err: str | None) -> bool:
 
 def generate(prompt: str, api_key: str | None = None, models: tuple | list | None = None,
              config: dict | None = None, transport=None, max_calls: int | None = None) -> dict:
-    """{"text","error","model","calls","provider","fallbacks"}. Gemini 실패 시 Groq → OpenRouter(:free) 로 우회."""
+    """{"text","error","model","calls","provider","fallbacks"}. Gemini 실패 시 Groq → OpenRouter(:free) → NVIDIA NIM → 로컬 Ollama 로 우회."""
+    injected = transport is not None
     transport = transport or default_transport
     r = _generate_gemini(prompt, api_key, models, config, transport, max_calls)
     if r.get("text"):
@@ -288,10 +326,12 @@ def generate(prompt: str, api_key: str | None = None, models: tuple | list | Non
         return r
     base, fails, last = r.get("error") or "", [], {}
     for prov, kname, url, defaults in FALLBACKS:
-        key = fallback_key(kname)
-        if not key:
+        key = None if kname is None else fallback_key(kname)   # 로컬은 키 없음
+        if kname and not key:
             continue
-        for model in fallback_models(defaults, prov.upper() + "_MODELS"):
+        if prov == "ollama" and injected and not fails:
+            continue          # 주입된 가짜 transport 에는 로컬 호스트가 없다(330 회귀 호환). 실서비스는 항상 시도
+        for model in fallback_models(defaults, MODELS_ENV.get(prov, prov.upper() + "_MODELS")):
             if max_calls is not None and calls >= max_calls:
                 break
             calls += 1
@@ -300,6 +340,9 @@ def generate(prompt: str, api_key: str | None = None, models: tuple | list | Non
             if text:
                 r.update(text=text, error=err, model=model, provider=prov, calls=calls, fallbacks=fails)
                 return r
+            if prov == "ollama" and str(err).startswith(("연결 실패", "응답 해석 실패")):
+                fails.pop()                          # 로컬 미기동·무응답은 기록 없이 조용히 건너뜀(330 회귀 호환)
+                break
             last[prov] = err
             if not _no_such_model(err):
                 break
@@ -309,9 +352,28 @@ def generate(prompt: str, api_key: str | None = None, models: tuple | list | Non
     return r
 
 
+def _ollama_status() -> str:
+    try:
+        with urllib.request.urlopen(urllib.request.Request(OLLAMA_TAGS), timeout=3) as res:
+            names = [m.get("name") for m in json.load(res).get("models") or [] if m.get("name")]
+        return "기동 중 · " + (", ".join(names) if names else "(모델 없음)")
+    except Exception:
+        return "미기동 (건너뜀)"
+
+
 if __name__ == "__main__":
     import sys
     if "--check" in sys.argv:
         for n, k in (("gemini", api_key()), ("groq", fallback_key("GROQ_API_KEY")),
-                     ("openrouter", fallback_key("OPENROUTER_API_KEY"))):
+                     ("openrouter", fallback_key("OPENROUTER_API_KEY")),
+                     ("nvidia", fallback_key("NVIDIA_API_KEY"))):
             print(f"{n}: {'있음 ' + mask(k) if k else '없음'}")
+        print(f"ollama: {_ollama_status()}")
+    if "--live" in sys.argv:
+        nk = fallback_key("NVIDIA_API_KEY")
+        jobs = ([("nvidia", NVIDIA_API, nk, NVIDIA_MODELS[0])] if nk else []) + [("ollama", OLLAMA_API, None, OLLAMA_MODELS[0])]
+        for n, url, k, m in jobs:
+            t0 = time.time()
+            text, err = _openai_chat(url, k, "핑이라고만 답해", m, {"maxOutputTokens": 64}, None)
+            head = (text or err or "").replace(chr(10), " ")[:40]
+            print(f"{n}: {'ok' if text else '실패'} · {m} · {head} · {time.time() - t0:.1f}s")
