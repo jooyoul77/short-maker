@@ -5461,12 +5461,18 @@
     "qk_6abaa047c2cc9979": {
       "name": "claude_task_357_blog_seo_and_indexing.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:8648:2026-12-16T00:51:14",
+        "pid": 8648,
+        "acquired_at": "2026-12-16 01:05:11",
+        "expires_at": "2026-12-16 01:15:11",
+        "renewed_at": "2026-12-16 01:05:11"
+      },
       "created_at": "2026-12-16 00:29:50",
-      "updated_at": "2026-12-16 01:04:40",
+      "updated_at": "2026-12-16 01:05:11",
       "pending_since": "2026-12-16 01:04:40",
       "next_retry_at": null,
       "last_error": "claude 종료 코드 1",
