@@ -1,0 +1,201 @@
+# 작업 #354 — 다큐+카툰 퓨전 6단계 1차 구현 + 18.97초 시범편 렌더 (**엔진: Remotion**)
+
+작성: 금떵이 2026-12-16 00:20 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash
+성격: **리포 코드 + Remotion 프로젝트 + 배경 4장 + 569프레임 렌더 1회 + QA 1회.** 유료 0원 · TTS 0회(기존 음성 재사용) · 캐릭터 재생성 0회 · 유튜브 0회 · 드라이브 1회.
+한 줄: 청사진(`6cae449`)·표준서(`5f72288`)의 6단계를 **Remotion 단일 엔진**으로 구현하고, `docs/specs/storyboard_351_fusion.json`(4컷 569f) **그대로** 18.97초 `final.mp4`(`-b:v 2.2M`) + `qa_351.json`(G1~G11)까지 뽑는다.
+
+> **주열님 확정(2026-12-15 밤)**: 시안·렌더 엔진 `Reveal.js HTML` → **`Remotion`** (Groq·NVIDIA 만장일치 추천).
+> **폐지**: Reveal.js·ECharts·Mermaid vendor 3종 · 단일 HTML 인라인 배포 · Chrome headless 프레임 캡처 · Pillow 프레임 페인터(`studio/fusion/cuts/*`).
+> **유지**: `studio/fusion/` 검증·자산·시안 게이트·QA 계약(청사진 §2-4~2-6) · `ack_v1` 게이트 · G1~G11 · 4-zero · `-b:v 2.2M`.
+> 시안 확인 = **stills PNG 8장 갤러리 HTML**(+원하면 `npx remotion studio`). 스틸과 MP4는 **같은 컴포넌트**에서 나온다.
+
+## 0. 목적·상한·금지·롤백·보고 (여섯 줄 고정)
+
+1. **목적**: 퓨전 6단계 기계 계약을 Remotion으로 구현하고 18.97초 시범편 1편을 렌더·검증한다.
+2. **고칠 파일**: `studio/fusion/*`(신규 8개) · `studio/fusion/remotion/*`(신규) · `tests/test_fusion_*.py`(4개) · `.gitignore`(3줄) · `docs/reports/354_fusion_remotion_report.md` · `docs/specs/fusion_pipeline_v2_blueprint.md`(§9-3의 1곳만). 그 외 수정 금지.
+3. **호출 상한**: 클로드 **48턴**(워커 상한 50) · 셸 **70회** · **80분**. 넘길 것 같으면 §10 보고서로 마감하고 어디까지 했는지 적는다.
+4. **금지**: `queue/` 스테이징·커밋(워커 몫) · `git push --force` · **`.claude/settings.json` 수정 금지**(JSON 파손 시 큐 정지) · `studio/.env` 열람·값 출력 · 유료 API · `pip install` · `npm install`은 `studio/fusion/remotion/`에서 **1회만** · `npm i -g` · TTS 재합성 · 캐릭터 재생성 · 유튜브 업로드 · `docs/specs/storyboard_351_fusion.json` 수정.
+5. **롤백**: `git revert <sha>` + `rm -rf studio/fusion/remotion/node_modules out/fusion_351` + `~/.claude/skills_disabled/threejs-*`를 `~/.claude/skills/`로 되돌린다.
+6. **보고 6필드**: ①시작·끝 HEAD ②만든 파일 표 ③게이트 G1~G11 실측 ④교차검증 ⑤못 한 것·다음 ⑥`RESULT {…}`. 맨 위 3줄 요약.
+
+- 시작: `cd /d/shorts-maker && git pull --ff-only && git log --oneline -1` → **시작 HEAD**(기준 `257fa25` 이상). 끝 HEAD도 보고서에 적는다.
+- **`# lane: code` 헤더를 쓰지 않는다** — 렌더·GPU·`.env`를 함께 쓰므로 main 워크트리(heavy 락)에서 돈다.
+- 같은 파일 2번 읽지 않는다. §1의 실측값을 다시 조사하지 않는다.
+
+## 1. 이미 확인된 사실 — 재조사 금지
+
+1. **HEAD `257fa25`** = `assets/anchor_cartoon_v1/`(4포즈 PNG + `anchor_cartoon_v1.json`). 해시·크기는 그 JSON이 원본이다(`explain bfbba95c…` 387×528 등). `assets/`는 gitignore라 `git add --sparse -f`로 들어가 있다 → **새 배경·stills·mp4는 커밋하지 않는다**.
+   `emphasis`·`idle_blink` 포즈 **없음** → `emphasis`=`explain` 대체, `idle_blink`=2프레임 세로 squish(0.98) 대체. **매니페스트·qa에 기록**(G11).
+2. **음성(재사용, TTS 0회)**: `rendered/voice_compare_340/sample_341_gemini_oneshot_emph_fixed.mp3`(없으면 `G:\내 드라이브\shorts-queue\voice_compare_340\`). 456,237B · sha256 `30e2dfa81cf6d0bb26df460c48068bd938cddd57e52e2fe5c885f53038553854` · **18.9435초** · 48k mono 192k. **다르면 멈추고 보고**.
+3. **계약 원본**: `docs/specs/storyboard_351_fusion.json` — 569f·30fps·1920×1080 · 컷 `0–122/123–243/244–397/398–568` · `cross_dissolve 8f @ [123,244,398]` · `white_flash:false`. 컷 타입 C1 cartoon_hook → C2 documentary → C3 compare → C4 diagram. 각 컷의 `elements[].rect`(절대좌표)·`motion[]`·`copy_all[]`이 구현 사양이다.
+4. **팩트 화이트리스트**: `816.28원` `100엔 = 816.28원` `12·07 816.28` `822.26원` `12·11 822.26` `▲ 6원 가까이` `6원 가까이 반등` `816원 선` `19년 만에 가장 낮은 값` `19년 최저` + `facts.allow_labels`(이슈·100엔 기준·원·엔·기준·도입·최저·반등·변수·다음 주·지켜질까?·?·→·도식 · 실제 시계열 아님). **표 밖 숫자 0건**(G6).
+5. **배경 4장**: 스토리보드 `assets[]`에 프롬프트·시드가 이미 있다(그대로 쓴다): `plate_c1_cartoon` 3510 · `plate_c2_market` 3511 · `plate_c3_cartoon` 3512 · `plate_c4_boj` 3513 · `1920×1080`·`z_image_turbo`·apache-2.0.
+6. **이미지 생성 경로**: `ai_gateway.registry.COMFY_URL`(기본 `http://127.0.0.1:8188`) + `ai_gateway.adapters.comfyui_image.ComfyImageAdapter(base_url=…)`(`.is_up()`, `.generate(model:dict, req:ImageRequest)`) + `ai_gateway.registry.detect_installed()`. 모델 체인 `("z_image_turbo","flux2_klein_4b","flux1_schnell")` 중 `installed && commercial_ok` 첫 개(규칙만 10줄로 옮긴다 — cozy 모듈 import 금지). 꺼져 있으면 `5_start_comfyui.bat`을 `cmd /c start "" /min`으로 1회 + 최대 120초 대기. 실패면 **멈추고 보고**(플레이트 없이 렌더 금지). 생성 `1344×768` → LANCZOS `1920×1080`, 장당 12~15초.
+7. **Remotion 4.0.550**(2026-12-16 확인). Node 18+ 필요. `npx remotion still|render <entry> <compId> <out> --props=…`. 브라우저: `npx remotion browser ensure` 1회(≈150MB), 실패 시 `Config.setBrowserExecutable("C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe")`. 폰트 `C:\Windows\Fonts\malgunbd.ttf`·`malgun.ttf` → `public/fonts/` + `@remotion/fonts` `loadFont()`(로딩 대기해야 G9가 맞는다).
+8. **그래프**: `studio/tools/graph_cut.py`는 **1080×1920 세로 쇼츠 전용**(하단 자막띠·2.9초) → C2 곡선은 Remotion SVG 폴리라인으로 그린다. `graph_cut.py`는 **숫자 검증기로만**: `$PY studio/tools/graph_cut.py --data out/fusion_351/graph_cut_spec.json --check` rc 0(manim 불필요). 차이는 보고서 §5에 1줄.
+9. **STT**: `studio/pipeline/align.py` `transcribe(wav, model_size)`(faster_whisper, 캐시 `small`→`base`). 실패면 건너뛰고 사유 기록.
+10. **OpenCV**: `$PY -c "import cv2,numpy;print(cv2.__version__)"` 확인.
+11. **무료 5단 위임기**: `studio/fallback_coder.py` — `$PY -m studio.fallback_coder --check` · `--task "<짧은 지시>"` · `--max-turns 20` · `--dry-run`.
+12. **`~/.claude/skills` 45개**(그중 `threejs-*` 13개).
+13. **드라이브**: `G:\내 드라이브\shorts-queue\director_compare_351\`(없으면 만든다). 마운트 안 됐으면 `drive:"missing"`으로 기록하고 계속.
+14. **큐**: `queue/orders/`에 push하면 60초 안에 집힌다. `#354` 충돌 없음(최대 `352`).
+
+## 2. A단계 — `threejs-*` 13종 비활성화 (2턴)
+
+```bash
+B=$(ls -1 "$HOME/.claude/skills" | wc -l); ls -1 "$HOME/.claude/skills" | grep -i threejs
+mkdir -p "$HOME/.claude/skills_disabled"; mv "$HOME/.claude/skills"/threejs-* "$HOME/.claude/skills_disabled"/ 2>/dev/null
+A=$(ls -1 "$HOME/.claude/skills" | wc -l); echo "skills $B -> $A / disabled $(ls -1 "$HOME/.claude/skills_disabled" | wc -l)"
+```
+- 기대 `45 -> 32`. **삭제 금지(이동만)**, 다른 스킬 유지, **어떤 `settings.json`도 수정 금지**.
+
+## 3. B단계 — Remotion 스캐폴드 (6턴. 여기서 막히면 §10 보고 후 마감)
+
+```bash
+cd /d/shorts-maker
+node -v && npm -v          # 없으면 멈추고 보고(이 지시서의 엔진 전제)
+mkdir -p studio/fusion/remotion/src/components studio/fusion/remotion/public/fonts out/fusion_351/{preview,assets,stills,logs}
+printf 'studio/fusion/remotion/node_modules/\nstudio/fusion/remotion/public/\nout/\n' >> .gitignore
+cp /c/Windows/Fonts/malgunbd.ttf /c/Windows/Fonts/malgun.ttf studio/fusion/remotion/public/fonts/
+cd studio/fusion/remotion
+cat > package.json <<'EOF'
+{"name":"fusion-351","private":true,
+ "scripts":{"studio":"remotion studio src/index.ts","still":"remotion still src/index.ts FusionVideo",
+            "render":"remotion render src/index.ts FusionVideo"},
+ "dependencies":{"@remotion/cli":"4.0.550","@remotion/fonts":"4.0.550","remotion":"4.0.550",
+                 "react":"18.3.1","react-dom":"18.3.1"},
+ "devDependencies":{"typescript":"5.6.3","@types/react":"18.3.12"}}
+EOF
+npm install --no-audit --no-fund 2>&1 | tail -5
+npx remotion browser ensure 2>&1 | tail -3
+```
+- `npm install`은 **이 폴더에서 1회만**. 실패면 에러 원문 3줄을 보고서에 넣고 **멈춘다**(Pillow로 되돌아가지 않는다 — 엔진은 주열님 확정).
+- `remotion.config.ts`: `Config.setVideoImageFormat("jpeg"); setPixelFormat("yuv420p"); setCodec("h264"); setCrf(16); setConcurrency(4); setOverwriteOutput(true)`.
+- `src/index.ts` = `registerRoot(RemotionRoot)`. `src/Root.tsx` = `<Composition id="FusionVideo" component={FusionVideo} width={1920} height={1080} fps={30} durationInFrames={569} defaultProps={props} />` + `calculateMetadata`로 `props.format.frames` 반영. `src/data.ts` = props 타입(§4-1 스키마).
+
+## 4. C단계 — props + 4컷 컴포넌트 + stills 8장 (12턴)
+
+**4-1. `studio/fusion/{facts,storyboard,props}.py`**
+- `storyboard.py`: `$PY -m studio.fusion.storyboard --lock docs/specs/storyboard_351_fusion.json --out out/fusion_351/storyboard.json` → 복사본의 `status:"locked"`·`id:"fusion_351"`만 바꾸고 **sha256 출력**(스펙 원본 불변).
+- `facts.py`: `scan(copy)` → 화이트리스트 밖 숫자/표기 list[Violation], `--sb out/fusion_351/storyboard.json`으로 위반 0 확인(F1: `url`은 스토리보드에 없다 → `url:""`·`source:"#351 설계 확정값"`으로 기록하고 `F1:"partial"`, 업로드 전 실제 출처 URL 필요하다고 보고서에 명시).
+- `props.py` → `out/fusion_351/props.json`:
+```json
+{"id":"fusion_351","format":{"w":1920,"h":1080,"fps":30,"frames":569},
+ "facts":{"items":[],"allow_labels":[]},"style":{"palette":{},"type_scale_px":{},"grid":{}},
+ "cuts":[],"assets":{"plate_c1_cartoon":"plates/plate_c1_cartoon.png","plate_c2_market":"plates/plate_c2_market.png","plate_c3_cartoon":"plates/plate_c3_cartoon.png","plate_c4_boj":"plates/plate_c4_boj.png"},
+ "anchor":{"explain":"anchor/explain.png","warn":"anchor/warn.png","question":"anchor/question.png","relief":"anchor/relief.png","pose_fallback":{"emphasis":"explain"}},
+ "audio":{"file":"voice.mp3","sec":18.9435},"meta":{"sb_sha256":"…","built_at":"…"}}
+```
+  CLIs: `--sb out/fusion_351/storyboard.json --manifest out/fusion_351/assets/manifest.json --out out/fusion_351/props.json`. 부수 효과로 `remotion/public/{plates,anchor}/`·`public/voice.mp3` 복사 후 sha256 재확인(Remotion은 `public/`만 본다).
+
+**4-2. 컴포넌트 8개**(`src/components/`, 각 120~220줄). 좌표는 props `rect` 그대로 절대배치, 색·글자크기는 `style.palette`·`type_scale_px`만.
+| 파일 | 하는 일 |
+|---|---|
+| `Frame.tsx` | 캔버스 + 레일 + 치론 띠(y980,h84) + KenBurns(1.00→1.07, 컷 선형) + 전환 8f 크로스디졸브(흰 플래시 0) |
+| `Rail.tsx` | 4탭(도입/최저/반등/변수), active 크림+잉크·지난 탭 회색, 컷 구간 선형 채움 |
+| `Headline.tsx` | `이슈` 태그 pop 0→8f(`ease_out_back`) + 2단 헤드라인(외곽선 9px), 상승 6→20f |
+| `MarkerSwipe.tsx` | 앰버 마커 붓칠 14→24f(폭 성장·불투명·빛 번짐 0) |
+| `Anchor.tsx` | `staticFile(anchor[pose])`, `rect` 배치, 대체 포즈, 깜빡임 2프레임 squish(60·110f), 컷당 3초 이내 |
+| `GraphLine.tsx` | C2 SVG 폴리라인(우하향)·stroke-dashoffset 131→149f·머리점·축 눈금 숫자 없음 |
+| `CompareTable.tsx` | C3 2행(12·07/816.28원, 12·11/822.26원) + 잉크 밑줄 + `▲ 6원 가까이` pill 327→335f |
+| `Diagram.tsx` | C4 노드4(엔화 약세→19년 최저→6원 반등→일본은행 결정 **?**), 410/422/434/446f 점등, `?` 2f 맥동 0.97~1.03, 빨간 점선 3px/f 흐름 |
+- 모션 값은 `cuts[i].motion[]`의 `from/to/at/frames`를 읽어 `interpolate`/`spring`에 넣는다. **랜덤·`Date.now()` 금지**(G9). 금지어(`sweep|scanline|flash|flare|grain|shake`)는 **코드에조차 쓰지 않는다**(G7).
+- 앰버는 컷당 1개(현재 주어)만. 빨강은 선·태그에만.
+
+**4-3. stills 8장**(프레임 60/117/168/237/327/378/435/504 = t 2.0/3.9/5.6/7.9/10.9/12.6/14.5/16.8)
+```bash
+cd /d/shorts-maker/studio/fusion/remotion
+for f in 60 117 168 237 327 378 435 504; do npx remotion still src/index.ts FusionVideo ../../out/fusion_351/preview/f$f.png --frame=$f --props=../../out/fusion_351/props.json --image-format=png 2>&1 | tail -2; done
+```
+- **8장 전부 Read로 연다.** 볼 것 6개: ①글자 겹침·읽힘 ②얼굴 이상 ③큰 빈 구역 ④흰 선·스캔라인·플래시 ⑤C3 두 행 ⑥C4 `?`. 고치기는 **1~2곳·2회까지**, 겹침은 8~16px 이동만.
+
+## 5. D단계 — 시안 게이트 `ack_v1` (3턴)
+
+**5-1. `studio/fusion/preview_html.py`** — stills 8장을 base64 인라인한 **단일 HTML**(외부 CDN 0, ≤3MB): 상단 컷 4개 요약 카드(프레임/초·타입·배경 자산·표정·카피) / 중단 stills 2열 그리드 / 하단 팩트 화이트리스트 표 + 게이트 체크리스트 자리 / 버튼 **「이 시안으로 렌더」** → `ack_fusion_351.json` 다운로드(내용은 HTML에 심은 JSON, `sb_sha256`은 현재 값).
+CLI: `$PY -m studio.fusion.preview_html --sb out/fusion_351/storyboard.json --ack out/fusion_351/ack_fusion_351.json --stills out/fusion_351/preview --out out/fusion_351/storyboard_preview.html`
+- **이 파일 1개만 무료 5단 체인에 위임**(주열님 지시: 클로드는 조립·검증, 보일러플레이트는 무료 체인):
+  `$PY -m studio.fallback_coder --check` rc 0이면 → `$PY -m studio.fallback_coder --task "studio/fusion/preview_html.py 를 새로 만든다. 인자 --sb/--ack/--stills/--out. stills png 8장 base64 인라인 단일 HTML: 상단 컷 요약, 중단 2열 이미지, 하단 팩트표, '이 시안으로 렌더' 버튼(ack JSON 다운로드). 외부 CDN 0. tests/test_fusion_preview.py 에 3개 테스트(정상/해시 불일치/파일 없음)." --max-turns 20`
+  → 결과물을 **직접 읽고 고친다**(그대로 커밋 금지). `--check` 실패면 직접 쓰고 보고서에 "체인 미가동" 1줄.
+
+**5-2. 이번 편의 ack**(게이트 우회 아님 — 같은 코드 경로를 탄다): 지시서 #354 자체가 1차 시범편 렌더 승인이다. 워커가 값을 채워 `out/fusion_351/ack_fusion_351.json`을 만든다:
+`{"schema":"ack_v1","id":"fusion_351","sb_sha256":"<storyboard.json sha256>","approved_at":"<ISO>","approver":"주열","notes":"지시서 #354 = 1차 시범편 렌더 승인(수동 버튼 대신). 갤러리는 드라이브에 함께 올림."}`
+- 이후 편은 **버튼(수동)으로만**. 이 예외는 `qa_351.json`·보고서에 `ack_source:"order_354"`로 남긴다.
+
+## 6. E단계 — 자산 4장 + 캐릭터 잠금 (5턴)
+
+**6-1. `studio/fusion/assets.py`** — `plates(sb, out_dir)`: 스토리보드 `assets[]`의 `prompt_en`·`seed` 그대로, `ImageRequest(model, prompt, seed, width=1344, height=768, steps=8)` → LANCZOS `1920×1080` → `out/fusion_351/assets/plate_c{1..4}_*.png`. 실패 장은 **1회**만 재시도, 또 실패면 **멈추고 보고**(프롬프트 즉석 변경 금지).
+`out/fusion_351/assets/manifest.json`: `{"schema":"assets_v1","model":"…","items":[{"key","file","sha256","seed","prompt","w"}],"character":{"version":"anchor_cartoon_v1","lock":"assets/anchor_cartoon_v1/anchor_cartoon_v1.json","poses_seen":[],"pose_fallback":{"emphasis":"explain","idle_blink":"squish0.98"}}}`
+
+**6-2.** `anchor_cartoon_v1.json`의 4개 sha256 ↔ 실제 파일 해시 대조(불일치 0) 후 `remotion/public/anchor/`로 복사.
+
+## 7. F단계 — 렌더 (5턴)
+
+**7-1. `studio/fusion/render.py`** — `--sb --props --audio --ack --out --bitrate 2.2M`:
+1. **H1 게이트**: ack 없음/`schema!="ack_v1"`/`sb_sha256 != sha256(storyboard.json)`/`approved_at < storyboard mtime` → **`exit 3`**.
+2. `npx remotion render src/index.ts FusionVideo <out>/raw.mp4 --props=<props.json> --concurrency=4 --muted`.
+3. ffmpeg:
+```bash
+ffmpeg -y -i raw.mp4 -i public/voice.mp3 -map 0:v:0 -map 1:a:0 \
+ -c:v libx264 -preset slow -b:v 2.2M -maxrate 2.5M -bufsize 5M -pix_fmt yuv420p -g 60 \
+ -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
+ -c:a aac -b:a 192k -ar 48000 -ac 1 -af "apad=whole_dur=18.9667" \
+ -movflags +faststart out/fusion_351/final.mp4
+```
+- **`-shortest` 금지**(프레임 569 유지). 로그 `out/fusion_351/logs/render.log`. 30분 초과 시 `--concurrency=6`으로 **1회만** 재시도.
+- 진입 명령(보고서에 그대로): `$PY -m studio.fusion.render --sb out/fusion_351/storyboard.json --props out/fusion_351/props.json --audio rendered/voice_compare_340/sample_341_gemini_oneshot_emph_fixed.mp3 --ack out/fusion_351/ack_fusion_351.json --out out/fusion_351/final.mp4 --bitrate 2.2M`
+
+## 8. G단계 — `qa_351.json` + 교차검증 (6턴)
+
+**8-1. `studio/fusion/qa.py`** — 표를 1:1로(항목별 `value`/`pass`/`note`):
+| G | 임계 | 측정 |
+|---|---|---|
+| G1 | 1920×1080·30fps·**569f** | `ffprobe -count_frames` |
+| G2 | 두 스트림 `start_time 0.000` | `ffprobe -show_entries stream=start_time` |
+| G3 | black 0·freeze 0·silence 0 | `blackdetect`·`freezedetect`·`silencedetect` |
+| G4 | 움직인 쌍 ≥40%·최장 정지 ≤1.5초 | cv2 차분(0.5% 임계) |
+| G5 | 4×3 최소칸 ≥18%(t 2.0/5.6/10.9/16.8) | 12칸 채널차 >12px % |
+| G6 | 팩트 위반 0 | `copy_all` 전수 ⊆ 화이트리스트 + 숫자 정규식 |
+| G7 | 금지효과 0 | `src/` grep `sweep\|scanline\|flash\|flare\|grain\|shake` |
+| G8 | 첫 컷 C1·마지막 C4·C4 `?`·비교표 2행 | 스토리보드 assert |
+| G9 | 같은 프레임 2회 sha256 동일 | still 60/327/504 각 2회 |
+| G10 | 2.0~2.5Mbps·≤6.0MB | `ffprobe -show_format` |
+| G11 | 앵커 해시 일치·포즈 세트 밖 0 | lock JSON 대조 + `emphasis→explain` 기록 |
++ **4-zero**: 흰 스윕 0 · 숫자 롤링 0 · 2초 이상 정지 0 · 싱크 오프셋 0.000.
+
+**8-2. 교차검증 3종**(실패해도 렌더는 유효 — 사유 기록): ① **Whisper**: `ffmpeg -i final.mp4 -ac 1 -ar 16000 -vn /tmp/q.wav` → `from studio.pipeline.align import transcribe; transcribe('/tmp/q.wav','small')` → 숫자 `816`·`822`·`19` 전사 존재 + CER. 모델 없으면 `skipped:"model_unavailable"`. ② **OpenCV**: 12프레임 균등 샘플 차분·최대 균일 면적(G4·G5 교차 확인). ③ **로컬 VLM**: `ollama list | grep -i "qwen3-vl"` 있으면 still 327·504로 "어색한 부분 1줄" → `qa.cross.vlm`. 없으면 `skipped:"model_absent"`(**모델 다운로드 금지**).
+
+**8-3. 실패 처리**: 자동 수정 금지. 프레임 번호·사유를 `qa.json`·보고서에 남기고 **컷 단위**로만 고친다(전체 재렌더 금지). 시간이 없으면 그대로 보고.
+
+## 9. H단계 — 문서·커밋·드라이브 (4턴)
+
+**9-1. 테스트**: `tests/test_fusion_facts.py`(화이트리스트·factscan) · `test_fusion_storyboard.py`(프레임 합 569·C1/C4·`?`) · `test_fusion_preview.py`(ack 해시 불일치 실패) · `test_fusion_props.py`(copy ⊆ 화이트리스트·pose_fallback).
+`cd /d/shorts-maker && studio/.venv/Scripts/python.exe -m pytest tests/test_fusion_facts.py tests/test_fusion_storyboard.py tests/test_fusion_preview.py tests/test_fusion_props.py -q`
+
+**9-2. `docs/reports/354_fusion_remotion_report.md`**(≤90줄): 3줄 요약 → 시작/끝 HEAD → 엔진 전환 표(폐지/유지) → 만든 파일 표 → G1~G11 실측 표 → 교차검증 표 → 4-zero → 남은 일(캐릭터 이름·C2 비중·롱폼·시안 보관) → 롤백 → `RESULT {…}`.
+
+**9-3. 청사진 1곳만**: `docs/specs/fusion_pipeline_v2_blueprint.md` §2-4 표의 `도구` 칸을 `**Remotion 4.0.550**(React 컴포넌트·1920×1080 고정 캔버스, props=JSON) — 2026-12-15 주열님 확정으로 Reveal.js·ECharts·Mermaid 폐지`로 바꾸고, §2-4 끝에 1줄: `> 2026-12-15 엔진 전환: 시안=stills PNG 갤러리(+remotion studio), 렌더=같은 컴포넌트의 npx remotion render. Chrome headless 이원화·Pillow 프레임 페인터 폐지.`(다른 문단 금지)
+
+**9-4. 드라이브**(마운트 없으면 `drive:"missing"`):
+```bash
+D="/g/내 드라이브/shorts-queue/director_compare_351"; mkdir -p "$D/preview" "$D/assets"
+cp out/fusion_351/final.mp4 out/fusion_351/qa_351.json out/fusion_351/props.json out/fusion_351/storyboard_preview.html "$D"/
+cp out/fusion_351/preview/*.png "$D/preview/"; cp out/fusion_351/assets/*.png "$D/assets/"
+```
+
+**9-5. 커밋·푸시**(queue 스테이징 금지·force 금지):
+```bash
+cd /d/shorts-maker
+git add studio/fusion studio/fusion/remotion/package-lock.json .gitignore tests/test_fusion_*.py docs/reports/354_fusion_remotion_report.md docs/specs/fusion_pipeline_v2_blueprint.md
+git commit -m "feat(fusion): Remotion 엔진으로 6단계 구현 + 18.97초 시범편 렌더·QA (#354)"
+git pull --rebase --autostash && git push origin main
+```
+
+## 10. 보고
+
+맨 위 3줄 쉬운 한국어: ①무엇이 나왔나(final.mp4 유무·게이트 통과 수) ②막힌 것 ③주열님이 볼 것(드라이브 경로·시안 갤러리). 마지막 줄:
+`RESULT {"engine":"remotion","head_start":"…","head_end":"…","modules":8,"components":8,"plates":4,"anchor":"match","frames":569,"bitrate_mbps":0.0,"bytes":0,"gates_pass":"x/11","zero4":true,"ack_source":"order_354","cross":{"whisper":"","opencv":"","vlm":""},"drive":"ok|missing","skills":"45->32","commit":"<sha>"}`
+
+## 11. 우선순위 (턴이 모자랄 때)
+
+①§2 토큰 절약 → ②§3+§4 컴포넌트+stills → ③§5 ack → ④§6 플레이트 → ⑤§7 렌더 → ⑥§8 QA → ⑦문서.
+**렌더까지 못 가면 §5 산출물(갤러리+ack)과 `props.json`·`manifest.json`을 드라이브에 올리고 `render:"not_reached"`로 보고한다.** 침묵 마감 금지.
