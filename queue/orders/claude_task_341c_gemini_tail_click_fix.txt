@@ -1,0 +1,60 @@
+# 작업 #341c — Gemini 샘플 **꼬리 절단 클릭(지직) 제거**: 블록 경계 페이드 + 재익스포트 (+ 모니터 ⑤를 꼬리 도약 기준으로 교정)
+
+작성: 금떵이 2026-12-15 KST · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 집 PC(Windows)
+성격: **재합성 0회.** `#340`·`#341b` 가 만든 wav 를 후처리해 **이음매·꼬리 클릭만 없앤 mp3** 를 새로 낸다. **영상 없음. Gemini 재호출 없음. CosyVoice 재합성 없음.**
+한 줄: 주열님이 `sample_340_gemini_tts.mp3` 에서 들은 "b1 6~7초 지직 / b2 끝 지지직"은 **블록 끝이 파형 중간에서 잘려 생긴 절단 클릭**이다(측정: b1 마지막 샘플 0.5541·끝 100ms 도약 1.19 / b2 0.5537·1.21 / 합본 t≈7.78초 도약 1.04·t≈19.9초 도약 1.31). 이번 작업은 그 절단면을 없애고, 모니터의 아티팩트 지표를 "마찰음까지 잡는 5~8kHz 스파이크" 대신 **꼬리·이음매 도약(max|Δ|)** 으로 바로잡는다.
+
+## 0. 고정 조건
+
+- **기준**: `main` 최신(`git pull --ff-only`). `#341b` 산출물이 있으면 그것을 우선 재료로 쓴다(있으면 `sample_341_gemini_oneshot.mp3` 계열, 없으면 `#340` 블록별 wav).
+- **재합성 금지**: Gemini API 호출 0회, CosyVoice 재합성 0회, Qwen 0회. **ffmpeg 후처리와 `voice_monitor` 만** 쓴다.
+- **금지**: `studio/pipeline/gemini_tts.py`·`anchor_voice.py`·`anchor_emphasis.py`·`broadcast_331_demo.py` 수정, `queue/` 수정, `.env` 출력, 기존 드라이브 파일 삭제·덮어쓰기.
+- **호출 예산**: 셸 20회, **15분**. 롤백: 커밋 하나 revert.
+
+## 1. 이미 확인된 사실 (다시 조사하지 않는다)
+
+1. 측정된 절단 클릭(금떵이, 16k 모노):
+   - `sample_340_gemini_b1.wav` 7.822초 · 마지막 샘플 **0.5541** · 마지막 10ms RMS -5.7dB · 끝 100ms `max|Δ|` **1.19**
+   - `sample_340_gemini_b2.wav` 11.562초 · 마지막 샘플 **0.5537** · 끝 10ms RMS -5.7dB · `max|Δ|` **1.21**
+   - 합본 `sample_340_gemini_tts.mp3`: t≈7.78초 도약 1.04 → 직후 완전 무음, t≈19.9초 도약 1.31
+2. 즉 **발화는 문장 끝까지 나왔고(STT CER 0.000), 꼬리 페이드 없이 잘려** 클릭이 생겼다. 톤 문제가 아니다.
+3. 내가 만든 5~8kHz 스파이크 검출은 한국어 마찰음(ㅅ·ㅆ)을 함께 잡아 과검출(b1 50·b2 86개)이다 → **아티팩트 지표는 꼬리/이음매 도약으로 잰다.**
+4. F0 자: `anchor_voice_lab._f0_rms`, 참조 197.5Hz. STT `align.transcribe(wav,"small")`, CER `voice_metrics.jamo_cer`.
+
+## 2. 후처리 규격 (그 값 그대로)
+
+`tools/voice_compare_340.py` 에 `--defuse` 를 추가한다(기존 함수는 고치지 않는다).
+
+1. **블록 꼬리**: 각 블록 wav 의 **마지막 15ms 에 선형 페이드아웃**, 그 앞 5ms 는 그대로. 이미 0 에 가깝게 끝나는 파일에는 아무 것도 하지 않는다(`max|Δ|` 가 이미 작으면 skip).
+2. **블록 머리**: 첫 **5ms 페이드인**(어택 유지).
+3. **자투리 무음 정리**: 꼬리 페이드 뒤에 **40ms 무음**을 덧붙여(합본에서 숨 쉴 틈) 이음매가 딱 붙지 않게 한다.
+4. **합본**: 블록 사이 무음 **0.6초**(기존과 동일) → **2패스 loudnorm** `I=-16:TP=-1.5:LRA=11` → mp3 192kbps 48kHz mono.
+5. **결과물**: 지금 가장 좋은 판 기준으로 새 mp3 두 개.
+   - `sample_341_gemini_oneshot_fixed.mp3` (한 요청판이 있으면 그것으로)
+   - `sample_340_gemini_tts_fixed.mp3` (블록별 2회 호출판으로)
+   - 원본 mp3·wav 는 **덮어쓰지 않는다**(새 이름).
+
+## 3. 검증 (수치로 남긴다)
+
+1. **페이드 전/후** 각 파일의 꼬리 지표: 마지막 샘플 값, 마지막 10ms RMS, 끝 100ms `max|Δ|`, 이음매 20ms `max|Δ|`. 목표: 끝 100ms `max|Δ|` **≤ 0.2**(이전 1.19~1.31), 마지막 샘플 **|x| ≤ 0.05**.
+2. **대본·톤 무손상 확인**: 페이드 후에도 STT 자모 CER `≤ 0.02`, 숫자 누락 0, LUFS `-16 ± 1`, 총 길이 변화 `≤ 0.1초`. F0 중앙이 페이드 전후 `±1Hz` 이내(톤을 건드리지 않았는지).
+3. **모니터 ⑤ 교정**: `studio/tools/voice_monitor.py` 의 `artifacts()` 를 아래로 바꾼다.
+   - `edge_max_step`: 처음·마지막 100ms `max|Δ|` (클릭 판정의 주 지표)
+   - `seam_max_step`: 합본 무음 경계 앞뒤 20ms `max|Δ|`
+   - `hf_spike_count`: 5~8kHz 초과 프레임 수 — **참고값으로만** 표기하고 판정에는 쓰지 않는다(마찰음 과검출, 위 §1-3).
+   - 판정: `edge_max_step ≤ 0.2` ok / `≤ 0.4` warn / 그 이상 **fail**.
+4. `#340`·`#341b` 산출물 전부에 교정된 모니터를 다시 돌려 `summary_340.json` 의 `monitor` 를 갱신한다.
+
+## 4. 업로드·보고서
+
+- 드라이브 `G:\내 드라이브\shorts-queue\voice_compare_340\` 에 `sample_341_gemini_oneshot_fixed.mp3`·`sample_340_gemini_tts_fixed.mp3` 와 갱신 `summary_340.json` 업로드(기존 파일 유지).
+- `docs/reports/340_voice_engine_compare_report.md` 에 표 하나 추가:
+  **절단 클릭 전/후** | 파일 | 끝 100ms max\|Δ\| | 마지막 샘플 | 이음매 max\|Δ\| | CER | LUFS | 길이 변화 |
+  그리고 `#341b` 의 한 요청판 vs 블록별 2회판 ΔF0 를 나란히 한 줄.
+- 마지막 줄 `RESULT {...}`. 귀로의 좋고 나쁨은 적지 않는다.
+
+## 5. 완료 조건
+
+- `sample_341_gemini_oneshot_fixed.mp3`(또는 `sample_340_gemini_tts_fixed.mp3`) 가 있고, 끝 100ms `max|Δ|` 가 **0.2 이하**로 떨어졌다.
+- CER·숫자·LUFS·길이·F0 가 페이드 전후로 유지됐다는 수치가 표에 있다.
+- 모니터 ⑤가 `edge_max_step` 기준으로 교정되고 `--selftest` 통과.
