@@ -1,0 +1,18 @@
+[청크 3/7] 파일 studio/tools/paper_topic_miner.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다.
+이 파일은 이미 있고 마지막 줄이 정확히 `# ==== NEXT ====` 이다. read 로 마지막 5줄을 확인한 뒤 edit 로 old=`# ==== NEXT ====` 를 new=<아래 코드> + 빈 줄 + `# ==== NEXT ====` 로 바꾼다.
+넣을 것(이 순서대로):
+1. `def _default_cache() -> Path:` ROOT / 'data' / 'paper_topics' / f"raw_{date.today():%Y%m%d}.json" 반환.
+2. `def collect(per_cat: int = 10, *, opener=None, sleep=None, cache=None) -> dict:`
+   - cache(Path 또는 str)가 주어지고 그 파일이 존재하면 json 으로 읽어 그대로 반환(네트워크 0).
+   - 아니면 CATEGORIES 순서(분야 우선순위)로 분야마다: esearch(term, per_cat) → efetch(ids) → 각 논문의 abstract 항목을 ' '.join 한 길이가 200 미만이면 버리고 skipped += 1 → 이미 앞 분야에서 나온 pmid(seen 집합)이면 버린다(앞 분야가 가진다. skipped 에는 세지 않는다).
+   - 분야에서 예외(RuntimeError('rate_limit') 포함)가 나면 그대로 올리지 말고... 단 RuntimeError 에 'rate_limit' 문구가 있으면 그대로 다시 올린다(rc 3 용). 그 밖의 예외만 그 분야 papers=[] 로 두고 notes 에 f"{slug}: {예외}" 를 남긴다.
+   - 반환 dict: {'categories':[{'slug','label','papers':편수}], 'papers':{slug:[paper,...]}, 'skipped':n, 'notes':[...]}
+   - cache 경로가 주어졌으면 부모 폴더를 만들고 결과를 json(ensure_ascii=False, indent=1)으로 저장. cache=None 이면 읽기·쓰기 모두 안 한다.
+   - 요청 횟수를 세지 않아도 된다(main 이 opener 를 감싸서 센다).
+규칙:
+- import 는 청크1에만. 타입힌트 유지. 네트워크 호출은 함수 안에서만.
+- print 출력에 화살표·이모지 금지(cp949). 따옴표·역슬래시는 최소화.
+- 이 청크의 함수만 쓴다. 다른 함수를 미리 만들지 않는다.
+- 코드 설명·인사·머리말·코드펜스 금지. 응답은 JSON 하나만:
+  {"tool":"write","args":{"path":"studio/tools/paper_topic_miner.py","content":"..."}} 또는 {"tool":"edit","args":{"path":"studio/tools/paper_topic_miner.py","old":"# ==== NEXT ====","new":"..."}}
+- 한 번의 write/edit 는 60줄 이하. 끝나면 done 을 부른다.

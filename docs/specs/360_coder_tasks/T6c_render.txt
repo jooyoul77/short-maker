@@ -1,0 +1,21 @@
+[청크 6c/7] 파일 studio/tools/paper_topic_miner.py 의 일부만 쓴다.
+이 파일은 이미 있고 마지막 줄이 정확히 `# ==== NEXT ====` 이다. 바로 edit 한다(read 금지): old=`# ==== NEXT ====` , new=<아래 코드> + 빈 줄 + `# ==== NEXT ====`.
+넣을 코드(그대로 옮긴다, 20줄):
+MD_FOOTER = (
+    '> 출처는 PubMed 원문(초록) 기준입니다.',
+    "> 수치는 논문 초록에 적힌 값만 옮겼고, 초록에 없으면 '메타분석 경향'으로 적었습니다.",
+    '> 개인 차 있음 — 논문 조건·대상과 다르면 결과도 달라집니다.',
+)
+
+def render_md(db: dict) -> str:
+    lines = ['# 논문 기준(±) 주제 은행', '']
+    for c in db['categories']:
+        lines.append('## ' + c['label'])
+        lines.append('')
+        for t in db['topics']:
+            if t['slug'] != c['slug']:
+                continue
+            lines += ['### ' + str(t['no']) + '. ' + t['hook_title'], '- 조건: ' + t['protocol'], '- 기준선(±): ' + t['baseline'], '- 출처: ' + t['source'], '']
+    lines += list(MD_FOOTER)
+    return chr(10).join(lines) + chr(10)
+응답은 설명 없이 JSON 하나만: {"tool":"edit","args":{"path":"studio/tools/paper_topic_miner.py","old":"# ==== NEXT ====","new":"..."}}. 끝나면 done.

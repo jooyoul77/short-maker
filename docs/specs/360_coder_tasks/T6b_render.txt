@@ -1,0 +1,10 @@
+[청크 6b/7] 파일 studio/tools/paper_topic_miner.py 의 일부만 쓴다.
+이 파일은 이미 있고 마지막 줄이 정확히 `# ==== NEXT ====` 이다. 먼저 read 하지 말고 바로 edit 로 old=`# ==== NEXT ====` 를 new=<아래 코드> + 빈 줄 + `# ==== NEXT ====` 로 바꾼다.
+넣을 것(25줄 이하):
+def render_md(db: dict) -> str:
+  - lines = ['# 논문 기준(±) 주제 은행', '']
+  - db['categories'] 의 각 c 마다: lines.append('## ' + c['label']); lines.append(''); db['topics'] 중 t['slug'] == c['slug'] 인 t 마다: lines += ['### ' + str(t['no']) + '. ' + t['hook_title'], '- 조건: ' + t['protocol'], '- 기준선(±): ' + t['baseline'], '- 출처: ' + t['source'], '']
+  - 마지막에 lines += ["> 출처는 PubMed 원문(초록) 기준입니다.", "> 수치는 논문 초록에 적힌 값만 옮겼고, 초록에 없으면 '메타분석 경향'으로 적었습니다.", "> 개인 차 있음 — 논문 조건·대상과 다르면 결과도 달라집니다."]
+    (위 3줄 문자열은 정확히 이 글자 그대로. 첫째·셋째는 큰따옴표 문자열, 둘째도 큰따옴표 문자열 안에 작은따옴표 포함)
+  - return '\n'.join(lines) + '\n' 이 아니라, 줄바꿈 문자는 chr(10) 을 써서 chr(10).join(lines) + chr(10) 를 반환한다.
+규칙: 설명·인사·코드펜스 금지. 응답은 JSON 하나만: {"tool":"edit","args":{"path":"studio/tools/paper_topic_miner.py","old":"# ==== NEXT ====","new":"..."}}. 코드에 역슬래시를 쓰지 않는다. 문자열은 작은따옴표. 끝나면 done.

@@ -1,0 +1,12 @@
+[청크 5c/7] 파일 studio/tools/paper_topic_miner.py 의 일부만 쓴다.
+이 파일은 이미 있고 마지막 줄이 정확히 `# ==== NEXT ====` 이다. edit 로 old=`# ==== NEXT ====` 를 new=<아래 코드> + 빈 줄 + `# ==== NEXT ====` 로 바꾼다. 먼저 read 하지 말고 바로 edit 한다.
+넣을 것(40줄 이하):
+def summarize(label: str, papers: list[dict], *, generate=None, stats=None) -> list[dict]:
+  - generate 가 None 이면 함수 안에서 from studio import gemini_text 후 generate = gemini_text.generate.
+  - st = stats if stats is not None else {}. st 에 setdefault 로 'calls':0, 'llm_failed':0, 'failures':[], 'dropped':0 를 채운다.
+  - 안쪽 함수 attempt(prompt): r = generate(prompt, config={'temperature':0.15,'maxOutputTokens':3000}); st['calls'] += 1; text = r.get('text'); 만약 text 가 None 이면 st['llm_failed'] += 1 과 st['failures'].append(str(r.get('error'))); st['provider'] = r.get('provider'); st['model'] = r.get('model'); return parse_topics(text) 를 한다(text None 이면 [] 반환).
+  - prompt = build_prompt(label, papers). topics = attempt(prompt). 비어 있으면 딱 1회: topics = attempt(prompt + ' JSON 배열만 출력하라. 규칙 위반.').
+  - 그래도 비면 [] 반환.
+  - ok = {p['pmid'] for p in papers}. 결과 리스트 out: topics 의 각 t 에 대해 str(t.get('pmid')) 가 ok 에 없으면 st['dropped'] += 1 후 건너뛰고, 있으면 t['pmid'] = str(t['pmid']); t['grounded'] = numbers_grounded(t, papers); out.append(t).
+  - out 반환.
+규칙: 설명·인사·코드펜스 금지. 응답은 JSON 하나만: {"tool":"edit","args":{"path":"studio/tools/paper_topic_miner.py","old":"# ==== NEXT ====","new":"..."}}. 코드에 역슬래시를 쓰지 않는다. 끝나면 done.

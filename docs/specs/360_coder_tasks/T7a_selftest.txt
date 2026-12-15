@@ -1,0 +1,12 @@
+[청크 7a/7] 파일 studio/tools/paper_topic_miner.py 의 일부만 쓴다.
+이 파일은 이미 있고 마지막 줄이 정확히 `# ==== NEXT ====` 이다. 먼저 read 하지 말고 바로 edit 로 old=`# ==== NEXT ====` 를 new=<아래 코드> + 빈 줄 + `# ==== NEXT ====` 로 바꾼다.
+넣을 것(25줄 이하):
+1. def _selftest() -> int: 네트워크·키 없이 assert 3개.
+   - papers = [{'pmid':'1','title':'t','journal':'J','year':2020,'doi':'','pubtypes':[],'abstract':['strength rose 12% in adults']}]
+   - assert 'PMID: 1' in build_prompt('테스트', papers)
+   - assert len(parse_topics('[{' + chr(34) + 'a' + chr(34) + ':1}]')) == 1
+   - topic = {'protocol':'주 3회','baseline':'40% 증가'}; assert numbers_grounded(topic, papers) is False and topic['baseline'].startswith('메타분석 경향:')
+   - print('selftest OK'); return 0
+2. def _count_opener(opener, cnt: list):
+   - 안쪽 함수 wrapped(url): cnt[0] += 1; return (opener or _default_opener)(url). wrapped 를 반환.
+규칙: 설명·인사·코드펜스 금지. 응답은 JSON 하나만: {"tool":"edit","args":{"path":"studio/tools/paper_topic_miner.py","old":"# ==== NEXT ====","new":"..."}}. 역슬래시 금지. 문자열은 작은따옴표. 줄바꿈은 chr(10). 끝나면 done.

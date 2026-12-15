@@ -1,0 +1,12 @@
+[청크 6a/7] 파일 studio/tools/paper_topic_miner.py 의 일부만 쓴다.
+이 파일은 이미 있고 마지막 줄이 정확히 `# ==== NEXT ====` 이다. 먼저 read 하지 말고 바로 edit 로 old=`# ==== NEXT ====` 를 new=<아래 코드> + 빈 줄 + `# ==== NEXT ====` 로 바꾼다.
+넣을 것(45줄 이하):
+1. class DBError(Exception): 클래스 속성 exit_code = 5.  class LLMError(RuntimeError): pass
+2. def build_db(*, generate=None, opener=None, sleep=None, per_cat: int = 10, cache=None, collected=None) -> dict:
+   - col = collected if collected is not None else collect(per_cat, opener=opener, sleep=sleep, cache=cache)
+   - stats = {'dropped':0, 'failures':[], 'calls':0, 'llm_failed':0}; topics = []; n = 0
+   - CATEGORIES 순서로 (slug, label, _) 마다: papers = col['papers'].get(slug, []); items = summarize(label, papers, generate=generate, stats=stats) if papers else []; items = items[:6]
+   - 이 분야 items 가 6개가 아니면 먼저 stats['calls'] > 0 and stats['llm_failed'] == stats['calls'] 인지 보고 맞으면 raise LLMError('llm failed: ' + str(stats['failures'])). 아니면 raise DBError(slug + ': ' + str(len(items)) + ' topics').
+   - 6개면 각 item 마다 n += 1; 해당 pmid 의 논문 pp = next(p for p in papers if p['pmid'] == item['pmid']). topics.append({'no': n, 'cat': label, 'slug': slug, 'hook_title': item.get('hook_title',''), 'protocol': item.get('protocol',''), 'baseline': item.get('baseline',''), 'source': str(pp.get('journal','')) + ' ' + str(pp.get('year','')) + ' · PMID ' + pp['pmid'], 'pmid': pp['pmid'], 'year': pp.get('year'), 'doi': pp.get('doi',''), 'grounded': bool(item.get('grounded', False)), 'caveat': CAVEAT})
+   - 반환 dict: {'schema':'paper_topics_v1', 'built_at': date.today().isoformat(), 'source':'PubMed E-utilities (esearch+efetch, Meta-Analysis[Publication Type])', 'total_papers': sum(len(v) for v in col['papers'].values()), 'per_category': per_cat, 'skipped': col.get('skipped',0), 'categories': col['categories'], 'llm': {'provider': stats.get('provider'), 'model': stats.get('model'), 'calls': stats['calls'], 'failures': stats['failures']}, 'dropped': stats['dropped'], 'topics': topics}
+규칙: 설명·인사·코드펜스 금지. 응답은 JSON 하나만: {"tool":"edit","args":{"path":"studio/tools/paper_topic_miner.py","old":"# ==== NEXT ====","new":"..."}}. 코드에 역슬래시를 쓰지 않는다. 문자열은 작은따옴표. 끝나면 done.

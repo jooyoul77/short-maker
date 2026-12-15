@@ -18,6 +18,7 @@
 | Agentic-SEO-Skill | 블로거 SEO 검사 항목(JSON-LD·구조·메타) 규칙만 stdlib 로 새로 구현 | https://github.com/Bhanunamikaze/Agentic-SEO-Skill | MIT | — | `blog_seo_gate` (코드 복사 없음, 규칙 참고) | O |
 | GoogleIndexingAutomation | RSS diff + 상태 파일 + 일일 200건 제출 구조 | https://github.com/cruizviquez/GoogleIndexingAutomation | MIT | — | `blogger_indexing` (구조만 따름, 새로 구현) | O |
 | agentic-engineer-blog | seo_check·Vale 발상만 참고 | https://github.com/Mandalorian007/agentic-engineer-blog | 라이선스 없음(모든 권리 유보) | — | 코드 미사용 — 규칙은 우리 것으로 새로 씀 | 참고만 |
+| NCBI E-utilities | PubMed 검색·초록 수집(키 불필요, 2 req/s 이하) | https://www.ncbi.nlm.nih.gov/books/NBK25497/ | NCBI 이용 약관(공공 데이터, 재배포 시 출처 표기) | v1(공개 API) | paper_topic_miner | O |
 
 ## 확인
 1. InsightFace 미설치 확인: `pip list | findstr /i insight` → anchor_gaze venv 0건 · studio venv 0건. `git grep -il insightface -- '*.py'` → studio/anchor_tuner/mouth_musetalk.py tests/test_anchor_tuner_mouth.py 

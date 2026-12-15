@@ -1,0 +1,23 @@
+[청크 7/7] 파일 studio/tools/paper_topic_miner.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다.
+이 파일은 이미 있고 마지막 줄이 정확히 `# ==== NEXT ====` 이다. read 로 마지막 5줄을 확인한 뒤 edit 로 old=`# ==== NEXT ====` 를 new=<아래 코드> 로 바꾼다. 마커를 남기지 않는다(이번이 마지막 청크).
+넣을 것(이 순서대로, 60줄 이하로 압축해서):
+1. `def _selftest() -> int:` 네트워크·키 없이: 가짜 papers 로 build_prompt 에 'PMID: ' 가 들어가는지, parse_topics('```json\n[{"a":1}]\n```') 길이 1, numbers_grounded 가 초록에 없는 '40%' 에 False 를 주는지 assert. 모두 통과하면 'selftest OK' 출력 후 0 반환.
+2. `def main(argv=None, *, generate=None, opener=None, sleep=None) -> int:`
+   - argparse 플래그: --collect-only, --build, --md (모두 store_true), --cache PATH, --offline FIXTURE, --selftest (store_true), --out-dir DIR(기본 ROOT/'docs'/'specs'). 인자 오류는 argparse 가 2 로 끝낸다.
+   - --selftest 면 _selftest() 반환.
+   - 요청 카운터: opener 가 None 이면 _default_opener 로 대체하고, 호출마다 cnt[0]+=1 하는 래퍼를 만들어 넘긴다(주입 opener 도 같은 래퍼로 감싼다). 종료 직전 항상 print(f"requests: {cnt[0]}") 한 줄.
+   - cache 경로 = --cache 값, 없고 --offline 도 없으면 _default_cache().
+   - --offline FIXTURE: json 으로 읽은 것을 collected 로 쓰고 네트워크를 쓰지 않는다.
+   - --collect-only: collect(cache=…) 실행(offline 이면 fixture). 분야별 'slug: 편수' 와 'total: N, skipped: M' 와 분야별 PMID 목록을 출력하고 0.
+   - --build: build_db(generate=generate, opener=…, sleep=sleep, cache=cache, collected=offline 값) → out-dir 에 paper_topics_db.json(ensure_ascii=False, indent=1, utf-8) 과 paper_topics_db.md(render_md) 저장(폴더 생성). grounded False 개수와 그 항목 번호·baseline 을 출력. 0 반환.
+   - --md: out-dir 의 paper_topics_db.json 을 읽어 render_md 로 .md 만 다시 쓴다.
+   - 예외 처리: DBError → 메시지 출력 후 5. LLMError → 4. RuntimeError 이고 문자열에 'rate_limit' → 3. urllib.error.URLError/OSError → 3.
+   - 플래그가 하나도 없으면 argparse 의 print_help 후 2.
+3. 마지막에 빈 줄 + `if __name__ == "__main__":` + `    sys.exit(main())`.
+규칙:
+- import 는 청크1에만. 타입힌트 유지. 네트워크 호출은 함수 안에서만.
+- print 출력에 화살표·이모지 금지(cp949). 따옴표·역슬래시는 최소화.
+- 이 청크의 함수만 쓴다. 다른 함수를 미리 만들지 않는다.
+- 코드 설명·인사·머리말·코드펜스 금지. 응답은 JSON 하나만:
+  {"tool":"write","args":{"path":"studio/tools/paper_topic_miner.py","content":"..."}} 또는 {"tool":"edit","args":{"path":"studio/tools/paper_topic_miner.py","old":"# ==== NEXT ====","new":"..."}}
+- 한 번의 write/edit 는 60줄 이하. 끝나면 done 을 부른다.

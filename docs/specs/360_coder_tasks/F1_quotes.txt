@@ -1,0 +1,17 @@
+파일 studio/tools/paper_topic_miner.py 의 CATEGORIES 5행은 바깥 따옴표가 큰따옴표(")라서 SyntaxError 다. 바깥 따옴표만 작은따옴표(')로 바꾼다. 안쪽 큰따옴표는 절대 건드리지 않는다. 다른 줄·다른 파일은 건드리지 않는다.
+edit 도구를 아래 10번 순서대로 한 번에 하나씩 호출한다(각 old 는 파일에서 정확히 1곳만 일치한다). 줄바꿈은 JSON 의 \n, 공백 4칸 포함.
+시작 5개 (old -> new, 따옴표 1개만 바뀐다):
+1. old: '근력/저항운동', "(   new: '근력/저항운동', '(
+2. old: '달리기/지구력', "(   new: '달리기/지구력', '(
+3. old: '수면/회복', "(   new: '수면/회복', '(
+4. old: '공부법/기억', "(   new: '공부법/기억', '(
+5. old: '기술습득/운동학습', "(   new: '기술습득/운동학습', '(
+끝 5개 (줄 끝의 큰따옴표 1개만 작은따옴표로):
+6. old: [PDAT])"),\n    ('endurance'   new: [PDAT])'),\n    ('endurance'
+7. old: [PDAT])"),\n    ('sleep'   new: [PDAT])'),\n    ('sleep'
+8. old: [PDAT])"),\n    ('study'   new: [PDAT])'),\n    ('study'
+9. old: Type]"),\n    ('skill'   new: Type]'),\n    ('skill'
+10. old: Type]"),\n]   new: Type]'),\n]
+만약 어떤 edit 이 일치하지 않으면 read 로 해당 줄을 보고 같은 원칙(바깥 큰따옴표만 작은따옴표)으로 고친다.
+끝나면 run 으로 python -c "import ast,pathlib;ast.parse(pathlib.Path('studio/tools/paper_topic_miner.py').read_text(encoding='utf-8'));print('AST OK')" 를 실행하고 done 을 부른다.
+응답은 설명 없이 JSON 하나만: {"tool":"edit","args":{"path":"studio/tools/paper_topic_miner.py","old":"...","new":"..."}}

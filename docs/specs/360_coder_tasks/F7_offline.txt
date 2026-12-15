@@ -1,0 +1,7 @@
+파일 studio/tools/paper_topic_miner.py 의 main 에서, --offline FIXTURE 만 주어져도(다른 동작 플래그 없이) 빌드로 동작하게 한다. edit 한 번만(read 금지):
+old: `    if not (args.collect_only or args.build or args.md):`
+new: 아래 3줄(줄바꿈은 JSON 이스케이프, 들여쓰기 4칸)
+    if args.offline and not (args.collect_only or args.md):
+        args.build = True
+    if not (args.collect_only or args.build or args.md):
+응답은 설명 없이 JSON 하나만: {"tool":"edit","args":{"path":"studio/tools/paper_topic_miner.py","old":"...","new":"..."}}. 끝나면 done.

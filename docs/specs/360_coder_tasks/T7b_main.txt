@@ -1,0 +1,18 @@
+[청크 7b/7 마지막] 파일 studio/tools/paper_topic_miner.py 끝부분을 쓴다.
+이 파일은 이미 있고 마지막 줄이 정확히 `# ==== NEXT ====` 이다. 먼저 read 하지 말고 바로 edit 로 old=`# ==== NEXT ====` 를 new=<아래 코드> 로 바꾼다. 마커를 남기지 않는다.
+넣을 것(55줄 이하):
+def main(argv=None, *, generate=None, opener=None, sleep=None) -> int:
+  - ap = argparse.ArgumentParser(description='PubMed paper topic miner'). 플래그: --collect-only, --build, --md, --selftest (store_true), --cache, --offline, --out-dir (기본 ROOT / 'docs' / 'specs'). args = ap.parse_args(argv).
+  - args.selftest 면 return _selftest().
+  - 아무 동작 플래그(collect_only, build, md)도 없으면 ap.print_help(); return 2.
+  - cnt = [0]; op = _count_opener(opener, cnt); out = Path(args.out_dir).
+  - collected = json 으로 읽은 args.offline 파일(utf-8) 또는 None. 오프라인이면 op 를 쓰지 않는다.
+  - cache = args.cache 또는 (None if args.offline else _default_cache()).
+  - try 블록 안에서:
+      * args.md 만 있고 build 도 collect_only 도 없으면: db = json 으로 읽은 out / 'paper_topics_db.json'; (out / 'paper_topics_db.md').write_text(render_md(db), encoding='utf-8'); 0 으로 끝.
+      * args.collect_only: col = collected 또는 collect(opener=op, sleep=sleep, cache=cache); 분야마다 'slug: 편수' 출력, 'total: N skipped: M' 출력, 분야별 pmid 목록 출력; rc = 0.
+      * args.build: db = build_db(generate=generate, opener=op, sleep=sleep, cache=cache, collected=collected); out.mkdir(parents=True, exist_ok=True); json.dumps(db, ensure_ascii=False, indent=1) 을 out / 'paper_topics_db.json' 에 utf-8 로 쓰고, render_md(db) 를 out / 'paper_topics_db.md' 에 쓴다. db['topics'] 중 grounded 가 False 인 항목의 no 와 baseline 을 출력, 'topics: N' 출력. rc = 0.
+  - except DBError as e: print('DBError', e); rc = 5. except LLMError as e: print('LLMError', e); rc = 4. except RuntimeError as e: print('network', e); rc = 3. except OSError as e: print('network', e); rc = 3.
+  - 마지막에 print('requests: ' + str(cnt[0])) 후 return rc. (rc 는 try 이전에 0 으로 초기화)
+그 다음에 빈 줄 + if __name__ == '__main__': 줄 + 다음 줄 sys.exit(main()) (들여쓰기 4칸).
+규칙: 설명·인사·코드펜스 금지. 응답은 JSON 하나만: {"tool":"edit","args":{"path":"studio/tools/paper_topic_miner.py","old":"# ==== NEXT ====","new":"..."}}. 역슬래시 금지. 줄바꿈은 JSON 의 줄바꿈 이스케이프만 쓴다. 끝나면 done.

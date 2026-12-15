@@ -1,0 +1,23 @@
+[청크 7d/7 마지막] 파일 studio/tools/paper_topic_miner.py 끝부분을 쓴다. 이미 있는 함수(_selftest, _count_opener, _print_collect, _write_db)는 다시 쓰지 않는다.
+이 파일은 이미 있고 마지막 줄이 정확히 `# ==== NEXT ====` 이다. 먼저 read 하지 말고 바로 edit 로 old=`# ==== NEXT ====` 를 new=<아래 코드> 로 바꾼다. 마커를 남기지 않는다.
+넣을 것(40줄 이하):
+def main(argv=None, *, generate=None, opener=None, sleep=None) -> int:
+  - ap = argparse.ArgumentParser(); add_argument 로 --collect-only --build --md --selftest (action='store_true'), --cache, --offline, --out-dir (기본 str(ROOT / 'docs' / 'specs')). args = ap.parse_args(argv).
+  - if args.selftest: return _selftest()
+  - if not (args.collect_only or args.build or args.md): ap.print_help(); return 2
+  - cnt = [0]; op = _count_opener(opener, cnt); out = Path(args.out_dir); rc = 0
+  - collected = json.loads(Path(args.offline).read_text(encoding='utf-8')) if args.offline else None
+  - cache = args.cache or (None if args.offline else _default_cache())
+  - try:
+      if args.build:
+          _write_db(build_db(generate=generate, opener=op, sleep=sleep, cache=cache, collected=collected), out)
+      elif args.collect_only:
+          _print_collect(collected or collect(opener=op, sleep=sleep, cache=cache))
+      else:
+          db = json.loads((out / 'paper_topics_db.json').read_text(encoding='utf-8')); (out / 'paper_topics_db.md').write_text(render_md(db), encoding='utf-8')
+  - except DBError as e: print('DBError', e); rc = 5
+  - except LLMError as e: print('LLMError', e); rc = 4
+  - except (RuntimeError, OSError) as e: print('network', e); rc = 3
+  - print('requests: ' + str(cnt[0])); return rc
+(위 each-bullet 은 파이썬 들여쓰기 4칸 규칙으로 정상 코드로 쓴다.) 그 다음에 빈 줄 + `if __name__ == '__main__':` + 다음 줄 4칸 들여쓴 `sys.exit(main())`.
+응답은 JSON 하나만: {"tool":"edit","args":{"path":"studio/tools/paper_topic_miner.py","old":"# ==== NEXT ====","new":"..."}}. 설명 금지. 끝나면 done.

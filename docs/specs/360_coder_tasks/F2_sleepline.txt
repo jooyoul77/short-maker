@@ -1,0 +1,4 @@
+파일 studio/tools/paper_topic_miner.py 에서 딱 한 곳만 고친다. 다른 곳은 건드리지 않는다.
+edit 한 번: old 는 `'수면/회복', '('(sleep` 이고 new 는 `'수면/회복', '(sleep` 이다 (따옴표와 여는 괄호가 `'('(` 로 중복돼 있다. 중복된 `'(` 하나를 지운다).
+그 다음 run 으로 python -c "import ast,pathlib;ast.parse(pathlib.Path('studio/tools/paper_topic_miner.py').read_text(encoding='utf-8'));print('AST OK')" 를 실행하고 done 을 부른다.
+응답은 설명 없이 JSON 하나만: {"tool":"edit","args":{"path":"studio/tools/paper_topic_miner.py","old":"...","new":"..."}}

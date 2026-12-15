@@ -1,0 +1,34 @@
+[청크 1/7] 파일 studio/tools/paper_topic_miner.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다.
+이 파일은 없다. write 로 새로 만든다 (아래 코드만, 60줄 이하). 마지막 줄은 정확히 `# ==== NEXT ====` (그 앞에 빈 줄 1개).
+넣을 것(이 순서대로):
+1. 모듈 docstring 3줄: PubMed 논문 주제 은행 수집기(#360). 종료 코드: 0 성공, 2 인자 오류, 3 네트워크 또는 레이트리밋, 4 LLM 없음 또는 실패, 5 산출물 검증 실패.
+2. `from __future__ import annotations` 와 import: argparse, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request, xml.etree.ElementTree as ET, datetime.date, pathlib.Path
+3. ROOT = Path(__file__).resolve().parents[2]
+   EUTILS = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils'
+   SLEEP_SEC = 0.5
+   CAVEAT = '개인 차 있음 — 논문 조건·대상과 다르면 결과도 달라진다'
+4. CATEGORIES 리스트. 아래 5행을 글자 그대로 복사한다(한 글자도 바꾸지 않는다, 작은따옴표 파이썬 문자열):
+CATEGORIES = [
+    ('strength', '근력/저항운동', '("resistance training"[tiab] OR "strength training"[tiab] OR "muscle hypertrophy"[tiab]) AND "Meta-Analysis"[Publication Type] AND ("2015"[PDAT] : "2026"[PDAT])'),
+    ('endurance', '달리기/지구력', '("endurance training"[tiab] OR "aerobic exercise"[tiab] OR running[tiab] OR "VO2max"[tiab] OR "running economy"[tiab]) AND "Meta-Analysis"[Publication Type] AND ("2015"[PDAT] : "2026"[PDAT])'),
+    ('sleep', '수면/회복', '(sleep[tiab] OR "sleep deprivation"[tiab] OR "sleep quality"[tiab] OR "sleep duration"[tiab]) AND "Meta-Analysis"[Publication Type] AND ("2015"[PDAT] : "2026"[PDAT])'),
+    ('study', '공부법/기억', '("spaced repetition"[tiab] OR "retrieval practice"[tiab] OR "testing effect"[tiab] OR "distributed practice"[tiab] OR "spacing effect"[tiab] OR "self-testing"[tiab] OR "learning strategies"[tiab]) AND "Meta-Analysis"[Publication Type]'),
+    ('skill', '기술습득/운동학습', '("motor learning"[tiab] OR "motor skill"[tiab] OR "skill acquisition"[tiab] OR "deliberate practice"[tiab] OR "practice variability"[tiab]) AND "Meta-Analysis"[Publication Type]'),
+]
+5. `def _default_opener(url: str) -> str:` urllib.request.urlopen(url, timeout=30) 로 읽어 utf-8 디코드해 반환.
+6. `def eutils(endpoint: str, params: dict, *, opener=None, sleep=None) -> str:`
+   - opener 기본 _default_opener, sleep 기본 time.sleep.
+   - params 복사본에 tool='shortmaker' 추가, 환경변수 NCBI_EMAIL 이 있으면 email 도 추가(하드코딩 금지).
+   - url = f"{EUTILS}/{endpoint}?" + urllib.parse.urlencode(params)
+   - 요청 시도마다 먼저 sleep(SLEEP_SEC) 1회 호출 후 opener(url).
+   - urllib.error.HTTPError 이고 code==429 이면 sleep(3) 후 딱 1회만 재시도(총 2번 시도). 두 번째도 429 이면 RuntimeError('rate_limit') 를 올린다. 429 가 아닌 오류는 그대로 올린다.
+   - 반환은 응답 본문 문자열.
+7. `def esearch(term: str, retmax: int = 10, *, opener=None, sleep=None) -> list[str]:`
+   - eutils('esearch.fcgi', {'db':'pubmed','term':term,'retmax':retmax,'retmode':'json','sort':'relevance'}, ...) → json.loads → ['esearchresult']['idlist'] 를 문자열 리스트로 반환.
+규칙:
+- import 는 청크1에만. 타입힌트 유지. 네트워크 호출은 함수 안에서만.
+- print 출력에 화살표·이모지 금지(cp949). 따옴표·역슬래시는 최소화.
+- 이 청크의 함수만 쓴다. 다른 함수를 미리 만들지 않는다.
+- 코드 설명·인사·머리말·코드펜스 금지. 응답은 JSON 하나만:
+  {"tool":"write","args":{"path":"studio/tools/paper_topic_miner.py","content":"..."}} 또는 {"tool":"edit","args":{"path":"studio/tools/paper_topic_miner.py","old":"# ==== NEXT ====","new":"..."}}
+- 한 번의 write/edit 는 60줄 이하. 끝나면 done 을 부른다.

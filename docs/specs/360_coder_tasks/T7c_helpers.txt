@@ -1,0 +1,6 @@
+[청크 7c/7] 파일 studio/tools/paper_topic_miner.py 의 일부만 쓴다. 이미 있는 함수는 다시 쓰지 않는다.
+이 파일은 이미 있고 마지막 줄이 정확히 `# ==== NEXT ====` 이다. 먼저 read 하지 말고 바로 edit 로 old=`# ==== NEXT ====` 를 new=<아래 코드> + 빈 줄 + `# ==== NEXT ====` 로 바꾼다.
+넣을 것(30줄 이하):
+1. def _print_collect(col: dict) -> None: col['categories'] 의 c 마다 print(c['slug'] + ': ' + str(c['papers'])); print('total: ' + str(sum(len(v) for v in col['papers'].values())) + ' skipped: ' + str(col.get('skipped', 0))); 분야마다 print(slug + ' PMID ' + ','.join(p['pmid'] for p in papers)).
+2. def _write_db(db: dict, out: Path) -> None: out.mkdir(parents=True, exist_ok=True); (out / 'paper_topics_db.json').write_text(json.dumps(db, ensure_ascii=False, indent=1), encoding='utf-8'); (out / 'paper_topics_db.md').write_text(render_md(db), encoding='utf-8'); bad = [t for t in db['topics'] if not t.get('grounded')]; print('topics: ' + str(len(db['topics'])) + ' grounded_false: ' + str(len(bad))); bad 의 t 마다 print(str(t['no']) + ' ' + t['baseline']).
+규칙: 설명·인사·코드펜스 금지. 응답은 JSON 하나만: {"tool":"edit","args":{"path":"studio/tools/paper_topic_miner.py","old":"# ==== NEXT ====","new":"..."}}. 역슬래시 금지. 문자열은 작은따옴표. 끝나면 done.
