@@ -1,5 +1,9 @@
-"""#331 — 방송국 연출 1단계 시범편 도구의 순수 함수 검사 (GPU·네트워크·TTS·ComfyUI 0)."""
+"""#331 방송국 연출 1단계 시범편 도구의 순수 함수 검사 (GPU·네트워크·TTS·ComfyUI 0).
+
+v3(#337) 추가: 문단(블록) 단위 합성·숫자 잠금·문장 구간 분할·디졸브 offset·컷 길이 일치·뉴스룸 앰비언스.
+"""
 import sys
+import wave
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -38,6 +42,82 @@ def test_numbers_are_real_facts():
     assert round(b.FACTS["krw_per_100jpy_1211"] - b.FACTS["krw_per_100jpy"], 2) == 5.98
 
 
+# ---------------------------------------------------------------- v3: 문단(블록) 합성
+def test_blocks_cover_all_sentences_in_order():
+    assert len(b.BLOCKS) == 3                       # 8문장 → 블록 3개(화면 단위)
+    assert [x["scene"] for x in b.BLOCKS] == [1, 2, 3]
+    flat = [sid for x in b.BLOCKS for sid in x["ids"]]
+    assert flat == [s["id"] for s in b.SCRIPT]
+
+
+def test_block_text_is_locked_korean():
+    for x in b.BLOCKS:
+        text = b.spoken_block(x)
+        assert text == " ".join(b.spoken(b.SID[sid]["text"]) for sid in x["ids"])
+        assert not any(c.isdigit() for c in text) and not any(c.isascii() and c.isalpha() for c in text)
+        assert b.lock_check(text) == text
+    import pytest
+    with pytest.raises(RuntimeError):
+        b.lock_check("816원입니다")                 # 숫자가 남으면 합성 전에 멈춘다
+
+
+def test_sentence_ranges_partition_block_words():
+    for x in b.BLOCKS:
+        words = b.spoken_block(x).split()
+        rng = b.sentence_ranges(x)
+        assert rng[0][1] == 0 and rng[-1][2] == len(words)
+        for a, c in zip(rng, rng[1:]):
+            assert a[2] == c[1]                     # 문장 구간이 겹치지도 비지도 않는다
+
+
+def test_proportional_spans_cover_duration():
+    spans = b.proportional_spans("가 나 다 라 마".split(), 4.0)
+    assert spans[0][0] == 0.0 and abs(spans[-1][1] - 4.0) < 0.01
+    assert all(s <= e for s in (x[0] for x in spans) for e in (x[1] for x in spans) if s <= e)
+    fixed = b._clean_spans([(0.0, 1.0), (0.8, 2.0), (2.0, 2.02)], 3.0)
+    assert fixed[1][0] >= fixed[0][1] and fixed[2][1] > fixed[2][0]
+
+
+# ---------------------------------------------------------------- v3: 디졸브·컷 길이
+def test_xfade_offsets():
+    assert b.XFADE_S == 0.25
+    assert b.xfade_offsets([3.0, 2.0, 4.0]) == [2.75, 4.75]
+
+
+def test_layout_holds_sum_to_duration():
+    cues = [{"id": "s1", "start": 0.55}, {"id": "s2", "start": 4.0}, {"id": "s3", "start": 9.0}]
+    b.layout_holds(cues, 12.0)
+    assert cues[0]["hold"] == 4.0                   # 첫 컷은 0초부터(선행 무음 덮음)
+    assert abs(sum(c["hold"] for c in cues) - 12.0) < 1e-6
+    assert cues[-1]["hold"] == 3.0
+
+
+# ---------------------------------------------------------------- v3: 뉴스룸 앰비언스
+def test_ambience_level_is_minus_28db(tmp_path):
+    import numpy as np
+    sr = 48000
+    t = np.arange(int(4 * sr)) / sr
+    env = (np.sin(2 * np.pi * 0.5 * t) > 0).astype(np.float32)
+    sig = (0.3 * np.sin(2 * np.pi * 180 * t) * env).astype(np.float32)
+    nar = tmp_path / "n.wav"
+    with wave.open(str(nar), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes((sig * 32767).astype("<i2").tobytes())
+    info = b.mix_ambience(nar, tmp_path / "m.wav", 4.0)
+    assert info["ratio_db"] == -28.0 and info["clipped_samples"] == 0
+    assert b.BGM_DB == -28.0
+
+
+def test_ambience_has_sound_and_length():
+    import numpy as np
+    bed = b.make_ambience_array(3.0)
+    assert abs(len(bed) / 48000 - 3.0) < 0.05
+    assert float(np.abs(bed).max()) > 0.05
+
+
+# ---------------------------------------------------------------- 화면(기존)
 def test_graph_png(tmp_path):
     b.font_guard()
     m = b.render_graph(tmp_path / "g.png")

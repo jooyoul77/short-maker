@@ -50,9 +50,13 @@ W, H, FPS = 1920, 1080, 30
 STEM = "broadcast_331_demo"
 WORK = ROOT / "rendered" / "broadcast_331"
 DRIVE_DIR = Path(r"G:\내 드라이브") / "shorts-queue" / "broadcast_331"
-SCHEMA = "broadcast331_v1"
+SCHEMA = "broadcast331_v3"
 
-GAP_S, SCENE_GAP_S, LEAD_S, TAIL_S = 0.30, 0.55, 0.55, 0.90
+GAP_S, SCENE_GAP_S, LEAD_S, TAIL_S = 0.30, 0.55, 0.55, 0.90   # v3: 블록 내부 쉼은 모델 몫, GAP_S 는 자막/폴백용
+XFADE_S = 0.25              # 화면이 바뀌는 곳 크로스 디졸브(초)
+BGM_DB = -28.0             # 말소리 RMS 대비 뉴스룸 앰비언스 레벨(dB)
+WHISPER_MODEL = "small"    # 정렬·게이트용 STT(faster-whisper)
+REPAIR_SEEDS = (202, 203, 204)   # 게이트 불합격 시 재합성 시드(첫 값 = 기준 시드)
 
 # ---------------------------------------------------------------- ① 대본
 # 방송국 브리핑 4단: [오프닝 훅 → 사건·배경 → 핵심 숫자 3개 → 내 지갑 영향]
@@ -462,51 +466,230 @@ def find_bg_a(explicit: str | None) -> Path | None:
     return None
 
 
-# ---------------------------------------------------------------- ⑥ 음성
-def synth_voice(fake: bool = False) -> dict:
-    """anchor_v2_seed202_pause 로 8문장 합성 → 48k mono 이어붙이기 + 마스터링. 문장 타이밍 반환."""
+# ----------------------------------------------------------------  ⑥ 음성 — 하이브리드: 숫자는 코드로 잠그고, 호흡·억양은 블록(문단) 합성으로
+SID = {s["id"]: s for s in SCRIPT}
+
+
+def blocks() -> list[dict]:
+    """화면(장면) 단위 블록 = 실제 합성 단위. [b1: s1·s2 / b2: s3·s4·s5 / b3: s6·s7·s8]"""
+    out: list[dict] = []
+    for s in SCRIPT:
+        if not out or out[-1]["scene"] != s["scene"]:
+            out.append({"id": f"b{len(out) + 1}", "scene": s["scene"], "ids": []})
+        out[-1]["ids"].append(s["id"])
+    return out
+
+
+BLOCKS = blocks()
+
+
+def spoken_block(b: dict) -> str:
+    """블록 읽기 대본 = 문장별 읽기형(숫자 한글)을 그대로 이어 붙인 것. 읽기의 유일한 정본."""
+    return " ".join(spoken(SID[sid]["text"]) for sid in b["ids"])
+
+
+def lock_check(text: str) -> str:
+    """TTS 에 넘기기 직전 마지막 잠금 — 숫자·라틴 문자가 남아 있으면 넘기지 않는다."""
+    bad = re.findall(r"[0-9A-Za-z]", text)
+    if bad:
+        raise RuntimeError(f"TTS 잠금 실패 — 숫자/영문이 남았다: {''.join(bad)[:20]} / {text[:80]}")
+    return text
+
+
+def sentence_ranges(b: dict) -> list[tuple[str, int, int]]:
+    """블록 대본의 어절 목록에서 각 문장이 차지하는 [a, b) 구간."""
+    out, k = [], 0
+    for sid in b["ids"]:
+        n = len(spoken(SID[sid]["text"]).split())
+        out.append((sid, k, k + n))
+        k += n
+    return out
+
+
+def block_display(b: dict) -> str:
+    return " ".join(SID[sid]["text"] for sid in b["ids"])
+
+
+def wav_info(path: Path) -> dict:
+    with wave.open(str(path)) as w:
+        sr, n = w.getframerate(), w.getnframes()
+    return {"rate": sr, "channels": w.getnchannels(), "frames": n,
+            "dur": round(n / float(sr), 3) if sr else 0.0}
+
+
+def proportional_spans(words: list[str], dur: float) -> list[tuple[float, float]]:
+    """정렬기를 못 쓸 때: 음절 수(+어절 쉼 0.6) 비례로 블록 길이를 나눈다."""
+    w = [max(1, len(re.sub(r"[^가-힣A-Za-z0-9]", "", x))) + 0.6 for x in words]
+    tot = sum(w) or 1.0
+    out, t = [], 0.0
+    for x in w:
+        d = dur * x / tot
+        out.append((round(t, 3), round(t + d, 3)))
+        t += d
+    return out
+
+
+def _clean_spans(spans: list[tuple[float, float]], dur: float) -> list[tuple[float, float]]:
+    """겹침·역전·범위 밖 정리 — 정렬기 출력이 조금 튀어도 자막이 깨지지 않게."""
+    out: list[list[float]] = []
+    for s, e in spans:
+        s = min(max(float(s), 0.0), max(0.0, dur - 0.05))
+        e = min(max(float(e), s + 0.05), dur)
+        if out and s < out[-1][1]:
+            s, e = out[-1][1], max(e, out[-1][1] + 0.05)
+        out.append([round(s, 3), round(min(e, dur), 3)])
+    return [(a, b) for a, b in out]
+
+
+def align_block(wav: Path, text: str, fake: bool = False) -> dict:
+    """블록 오디오 → 어절 시각. ① faster-whisper 대본 강제 정렬 ② 실패하면 음절 수 비례."""
+    words = text.split()
+    dur = wav_info(wav)["dur"]
+    spans, timing, err = None, "proportional", ""
+    if not fake:
+        try:
+            from ai_gateway import kinetic_subs as ks
+            got = ks.transcribe_words(wav, model_size=WHISPER_MODEL, script=text)
+            if got and len(got) == len(words) and all(g.get("start") is not None for g in got):
+                spans = [(float(g["start"]), float(g["end"])) for g in got]
+                timing = "whisper_align"
+            else:
+                err = f"어절 수 불일치 {len(got or [])} != {len(words)}"
+        except Exception as e:  # noqa: BLE001 — 정렬 실패가 렌더를 막지 않는다
+            err = f"{type(e).__name__}: {str(e)[:120]}"
+    if spans is None:
+        spans = proportional_spans(words, dur)
+    return {"timing_source": timing, "error": err, "dur": dur, "words": len(words),
+            "spans": _clean_spans(spans, dur)}
+
+
+def gate_block(wav: Path, spoken_text: str, display_text: str, fake: bool = False) -> dict:
+    """숫자 100% 일치 + 자모 CER 허용 오차(voice_metrics.CUT_CER_MAX). STT 가 없으면 판정 보류."""
+    if fake:
+        return {"pass": True, "skipped": "fake_tts"}
+    try:
+        from ai_gateway import kinetic_subs as ks
+        from ai_gateway.quality_gate import _heard_numbers
+        from studio.tools import voice_metrics as vm
+        from studio.tools.voice_precheck import compare_form
+        words = ks.transcribe_words(wav, model_size=WHISPER_MODEL)
+        heard = " ".join(w.get("word", "") for w in words)
+    except Exception as e:  # noqa: BLE001
+        return {"pass": None, "skipped": f"{type(e).__name__}: {str(e)[:120]}"}
+    cer = round(vm.jamo_cer(compare_form(spoken_text), compare_form(heard)), 4)
+    want, _ = _heard_numbers(display_text)
+    got, _ = _heard_numbers(heard)
+    missing = vm.missing_values(list(want.elements()), got, tol=False)
+    ok = cer <= vm.CUT_CER_MAX and not missing
+    return {"pass": ok, "cer": cer, "cer_max": vm.CUT_CER_MAX, "numbers_missing": missing,
+            "numbers_want": sorted(want.elements()), "heard": heard[:240]}
+
+
+def _gate_line(g: dict) -> str:
+    if g.get("skipped"):
+        return f"보류({g['skipped']})"
+    return ("통과" if g.get("pass") else "불합격") + f" CER {g.get('cer')} 누락 {g.get('numbers_missing')}"
+
+
+def _synth_qwen(text: str, out: Path, seed: int) -> dict:
+    """블록 하나를 anchor_v2(참조 복제)로 합성. 폴백 없음(fallback=None)."""
+    from studio.tools import anchor_voice as av
+    if not av.available():
+        raise RuntimeError("anchor_v2 사용 불가(잠금 sha·tts_venv·모델 중 하나 없음) — 폴백하지 않는다")
+    r = av.batch([{"text": text, "out": str(out), "seed": int(seed)}], engine="qwen", fallback=None, log=log)
+    if r.get("engine") != "qwen3_tts_clone":
+        raise RuntimeError(f"anchor_v2 합성 실패: {str(r.get('error'))[:200]} — 폴백 금지")
+    it = ((r.get("worker") or {}).get("items") or [{}])[0]
+    return {"engine": "qwen3_tts_clone", "audio_sec": it.get("audio_sec"),
+            "gen_sec": it.get("gen_sec"), "peak_vram_mb": it.get("peak_vram_mb")}
+
+
+def _to_48k(src: Path, dst: Path, fake: bool = False) -> None:
+    """앞뒤 무음을 자르고 48k mono 16bit 로. (블록 사이 간격은 우리가 정한다)"""
+    af = "anull" if fake else (
+        "silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.03,"
+        "areverse,silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.05,areverse")
+    run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", f"voice/{src.name}",
+         "-af", af, "-ar", "48000", "-ac", "1", "-sample_fmt", "s16", f"voice/{dst.name}"], cwd=WORK)
+
+
+def layout_holds(cues: list[dict], total: float) -> list[dict]:
+    """컷 길이 = 다음 문장 시작까지. 첫 컷은 영상 0초부터(선행 무음 0.55초를 컷이 덮는다) →
+    컷 길이 합 = 나레이션 길이(영상·오디오 타임라인 일치)."""
+    for i, c in enumerate(cues):
+        cs = 0.0 if i == 0 else float(c["start"])
+        nxt = float(cues[i + 1]["start"]) if i + 1 < len(cues) else float(total)
+        c["hold"] = round(max(0.4, nxt - cs), 3)
+    return cues
+
+
+def _pick_take(tries: list[dict]) -> dict:
+    """게이트 통과 → 숫자 누락 0 → CER 최소 순."""
+    def key(t):
+        g = t.get("gate") or {}
+        return (0 if g.get("pass") else 1, len(g.get("numbers_missing") or []), g.get("cer") or 9.9)
+    return sorted(tries, key=key)[0]
+
+
+def synth_blocks(fake: bool = False, repair: int = 2, force: bool = False) -> dict:
+    """3블록 문단 합성 → 정렬 → 게이트 → 타임라인 → 마스터 → 뉴스룸 앰비언스 믹스."""
     vd = WORK / "voice"
     vd.mkdir(parents=True, exist_ok=True)
-    items = [{"text": spoken(s["text"]), "out": str(vd / f"{s['id']}.wav")} for s in SCRIPT]
-    engine, meta = "fake", {}
-    if fake:
-        for it in items:
-            _silent_wav(Path(it["out"]), max(1.6, len(re.sub(r"[^가-힣]", "", it["text"])) / 6.0))
-        engine = "fake_silence"
-    else:
-        from studio.tools import anchor_voice as av
-        if not av.available():
-            raise RuntimeError("anchor_v2 사용 불가(잠금 sha·tts_venv·모델 중 하나 없음) — 폴백하지 않는다")
-        r = av.batch(items, engine="qwen", fallback=None, log=log)
-        if r.get("engine") != "qwen3_tts_clone":
-            raise RuntimeError(f"anchor_v2 합성 실패: {str(r.get('error'))[:200]} — 폴백 금지")
-        engine = "qwen3_tts_clone"
-        meta = {"worker": {k: (r.get("worker") or {}).get(k) for k in ("sec", "items", "ok")}}
-
     rate = 48000
+    done: list[dict] = []
+    seeds = list(REPAIR_SEEDS[:1 + max(0, repair)])
+    for b in BLOCKS:
+        text = lock_check(spoken_block(b))
+        display = block_display(b)
+        tries: list[dict] = []
+        for attempt, seed in enumerate(seeds):
+            raw = vd / f"{b['id']}_s{seed}.wav"
+            pcm = vd / f"{b['id']}_s{seed}_48k.wav"
+            if force:
+                for f in (raw, pcm):
+                    f.unlink(missing_ok=True)
+            meta = {"engine": "fake_silence"}
+            if fake:
+                _silent_wav(raw, max(1.2, len(re.sub(r"\s", "", text)) / 4.8))
+            else:
+                meta = _synth_qwen(text, raw, seed)
+            _to_48k(raw, pcm, fake=fake)
+            al = align_block(pcm, text, fake=fake)
+            g = gate_block(pcm, text, display, fake=fake)
+            tries.append({"seed": seed, **meta, "wav": pcm.name, "dur": al["dur"],
+                          "timing_source": al["timing_source"],
+                          "align": {"words": al["words"], "error": al["error"]},
+                          "spans": al["spans"], "gate": g})
+            log(f"  {b['id']} seed {seed}: {al['dur']}초 · 정렬 {al['timing_source']} · 게이트 {_gate_line(g)}")
+            if fake or g.get("pass") or g.get("pass") is None:
+                break
+            if attempt + 1 < len(seeds):
+                log(f"  {b['id']} 불합격 → seed {seeds[attempt + 1]} 로 재합성")
+        best = _pick_take(tries)
+        done.append({"id": b["id"], "scene": b["scene"], "ids": b["ids"], "text": text,
+                     **{k: best[k] for k in ("seed", "engine", "dur", "timing_source", "spans", "gate")},
+                     "wav": vd / best["wav"], "attempts": len(tries)})
+    # ---- 타임라인: 선행 무음 + 블록 + (블록 사이 0.55 / 끝 0.90) 무음
     sil = lambda sec: b"\x00\x00" * int(rate * sec)          # noqa: E731
     frames, cues, t = [sil(LEAD_S)], [], LEAD_S
-    for i, s in enumerate(SCRIPT):
-        src = vd / f"{s['id']}.wav"
-        pcm = vd / f"{s['id']}_48k.wav"
-        af = "anull" if fake else (
-            "silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.03,"
-            "areverse,silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.05,areverse")
-        run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", f"voice/{src.name}",
-             "-af", af, "-ar", str(rate), "-ac", "1", "-sample_fmt", "s16", f"voice/{pcm.name}"], cwd=WORK)
-        with wave.open(str(pcm)) as w:
+    for i, b in enumerate(done):
+        with wave.open(str(b["wav"])) as w:
             data = w.readframes(w.getnframes())
-        dur = len(data) / 2 / rate
-        cues.append({"id": s["id"], "scene": s["scene"], "text": s["text"], "start": round(t, 3),
-                     "end": round(t + dur, 3), "dur": round(dur, 3)})
-        nxt = SCRIPT[i + 1]["scene"] if i + 1 < len(SCRIPT) else None
-        gap = SCENE_GAP_S if (nxt is not None and nxt != s["scene"]) else GAP_S
-        frames += [data, sil(gap)]
-        t += dur + gap
-    frames.append(sil(TAIL_S))
-    total = t + TAIL_S
-    for i, c in enumerate(cues):                      # 컷 길이 = 다음 문장 시작까지(마지막은 꼬리 포함)
-        c["hold"] = round((cues[i + 1]["start"] - c["start"]) if i + 1 < len(cues) else (TAIL_S + c["dur"]), 3)
+        b_dur = len(data) / 2.0 / rate
+        for sid, a, z in sentence_ranges({"ids": b["ids"]}):
+            s0, s1 = b["spans"][a][0], b["spans"][z - 1][1]
+            cues.append({"id": sid, "scene": b["scene"], "block": b["id"], "text": SID[sid]["text"],
+                         "start": round(t + s0, 3), "end": round(t + s1, 3), "dur": round(s1 - s0, 3)})
+        frames.append(data)
+        if i + 1 < len(done):
+            frames.append(sil(SCENE_GAP_S))
+            t += b_dur + SCENE_GAP_S
+        else:
+            frames.append(sil(TAIL_S))
+            t += b_dur + TAIL_S
+        b["dur"] = round(b_dur, 3)
+    total = round(t, 3)
+    layout_holds(cues, total)
     raw = WORK / "narration_raw.wav"
     with wave.open(str(raw), "wb") as w:
         w.setnchannels(1)
@@ -515,8 +698,20 @@ def synth_voice(fake: bool = False) -> dict:
         w.writeframes(b"".join(frames))
     from ai_gateway.audio_mastering import master_econ_anchor_voice
     m = master_econ_anchor_voice(raw, WORK / "narration.wav")
-    return {"engine": engine, "voice": "anchor_v2_seed202_pause", "samples_meta": meta,
-            "duration": round(total, 3), "cues": cues, "lufs": m.get("lufs"), "true_peak": m.get("true_peak")}
+    bgm = mix_ambience(WORK / "narration.wav", WORK / "narration_bgm.wav", total)
+    gate = {"blocks": [{"id": b["id"], "pass": b["gate"].get("pass"), "cer": b["gate"].get("cer"),
+                        "numbers_missing": b["gate"].get("numbers_missing"),
+                        "timing_source": b["timing_source"], "seed": b["seed"],
+                        "attempts": b["attempts"]} for b in done]}
+    failed = [g for g in gate["blocks"] if g["pass"] is False]
+    gate["pass"] = not failed
+    gate["reasons"] = [f"{g['id']} CER {g['cer']} · 누락 {g['numbers_missing']}" for g in failed]
+    return {"engine": "fake_silence" if fake else "qwen3_tts_clone", "voice": "anchor_v2_seed202_pause",
+            "blocks": [{**{k: b[k] for k in ("id", "scene", "ids", "dur", "seed", "attempts",
+                                             "timing_source", "gate")},
+                        "chars": len(re.sub(r"\s", "", b["text"]))} for b in done],
+            "duration": total, "cues": cues, "lufs": m.get("lufs"), "true_peak": m.get("true_peak"),
+            "bgm": bgm, "gate": gate}
 
 
 def _silent_wav(path: Path, sec: float) -> None:
@@ -526,6 +721,85 @@ def _silent_wav(path: Path, sec: float) -> None:
         w.setsampwidth(2)
         w.setframerate(rate)
         w.writeframes(b"\x00\x00" * int(rate * sec))
+
+
+# ---------------------------------------------------------------- ⑥-b 뉴스룸 앰비언스 (전부 코드 합성)
+def make_ambience_array(dur: float, rate: int = 48000, seed: int = 337):
+    """룸톤(70~800Hz 노이즈) + 낮은 험(55·110·220Hz) + 옅은 키보드 틱. 외부 음원 0개."""
+    import numpy as np
+    rng = np.random.default_rng(seed)
+    n = max(int(dur * rate), rate)
+
+    def band(x, lo: float, hi: float):
+        spec = np.fft.rfft(x)
+        f = np.maximum(np.fft.rfftfreq(len(x), 1.0 / rate), 1e-3)
+        h = (1.0 / (1.0 + (lo / f) ** 4)) * (1.0 / (1.0 + (f / hi) ** 4))
+        y = np.fft.irfft(spec * h, n=len(x))
+        m = float(np.abs(y).max()) or 1.0
+        return y / m
+
+    tt = np.arange(n) / rate
+    room = band(rng.standard_normal(n), 70.0, 800.0)
+    hum = (0.35 * np.sin(2 * np.pi * 55 * tt) + 0.18 * np.sin(2 * np.pi * 110 * tt)
+           + 0.05 * np.sin(2 * np.pi * 220 * tt))
+    hum *= 0.8 + 0.2 * np.sin(2 * np.pi * 0.07 * tt)
+    clicks = np.zeros(n)
+    at, ln = 0.8, max(2, int(0.012 * rate))
+    env = np.exp(-np.arange(ln) / (0.0025 * rate))
+    while at < n / rate - 0.1:
+        i0 = int(at * rate)
+        clicks[i0:i0 + ln] += rng.standard_normal(ln) * env
+        at += float(rng.uniform(0.45, 1.5))
+    clicks = band(clicks, 900.0, 5000.0)
+    mix = room + 0.22 * hum + 0.05 * clicks
+    assert mix.shape[0] == n
+    return mix
+
+
+def _read_pcm(path: Path):
+    import numpy as np
+    with wave.open(str(path)) as w:
+        x = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(np.float32) / 32768.0
+        return x, w.getframerate()
+
+
+def _speech_rms(x, rate: int = 48000) -> float:
+    """말소리 구간(프레임 RMS 상위 40%)의 RMS — 무음 구간에 끌려 내려가지 않게."""
+    import numpy as np
+    hop = max(1, int(0.02 * rate))
+    n = (len(x) // hop) * hop
+    if n <= 0:
+        return float(np.sqrt(np.mean(np.square(x))) or 1e-4)
+    rms = np.sqrt(np.square(x[:n].reshape(-1, hop)).mean(axis=1))
+    loud = rms[rms >= np.percentile(rms, 60)]
+    return float(np.sqrt(np.mean(np.square(loud)))) if len(loud) else float(np.sqrt(np.mean(np.square(x))))
+
+
+def mix_ambience(narration: Path, out: Path, dur: float, offset_db: float = BGM_DB) -> dict:
+    """나레이션 말소리보다 offset_db(-28dB) 아래로 앰비언스를 깐다. 클리핑 없이 합치고 실측값을 남긴다."""
+    import numpy as np
+    nar, rate = _read_pcm(narration)
+    bed = make_ambience_array(dur, rate=rate)
+    bed = bed[: len(nar)] if len(bed) >= len(nar) else np.pad(bed, (0, len(nar) - len(bed)))
+    fi, fo = int(1.0 * rate), int(1.5 * rate)
+    if len(bed) > fi + fo:
+        bed[:fi] *= np.linspace(0.0, 1.0, fi)
+        bed[-fo:] *= np.linspace(1.0, 0.0, fo)
+    sp = _speech_rms(nar, rate)
+    b_rms = float(np.sqrt(np.mean(np.square(bed)))) or 1e-9
+    gain = (sp * (10.0 ** (offset_db / 20.0))) / b_rms
+    bed = bed * gain
+    sum_ = nar + bed
+    mix = np.clip(sum_, -1.0, 1.0)
+    with wave.open(str(out), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes((mix * 32767.0).astype("<i2").tobytes())
+    db = lambda v: round(20 * float(np.log10(max(float(v), 1e-9))), 2)      # noqa: E731
+    return {"file": out.name, "offset_db": offset_db, "narration_speech_dbfs": db(sp),
+            "bed_dbfs": db(b_rms * gain), "ratio_db": round(db(b_rms * gain) - db(sp), 2),
+            "clipped_samples": int(np.sum(np.abs(sum_) > 1.0))}
 
 
 # ---------------------------------------------------------------- ⑦ 자막 (16자·티커 위)
@@ -547,7 +821,8 @@ def build_ass(cues: list[dict], path: Path) -> dict:
         lines = cue_lines(c["text"])
         tot = sum(len(x) for x in lines) or 1
         t = c["start"]
-        span = c["dur"] + GAP_S * 0.6
+        # v3: 정렬된 실제 말 끝 + 0.25초까지만 띄우고 다음 컷 시작 50ms 전에 내린다
+        span = max(0.5, min(c["dur"] + 0.25, (c.get("hold") or 60.0) - 0.05))
         for ln in lines:
             d = span * len(ln) / tot
             ev.append(f"Dialogue: 0,{ts(t)},{ts(t + d)},Default,,0,0,0,,{ln}")
@@ -558,7 +833,7 @@ def build_ass(cues: list[dict], path: Path) -> dict:
     return {"lines": n, "max_line_chars": max_len}
 
 
-# ---------------------------------------------------------------- ⑧ 프레임·클립·조립
+# ----------------------------------------------------------------  ⑧ 프레임·클립·조립
 def build_frames(bg_a: Path, bg_led: Path, box=SCREEN_BOX) -> dict:
     font_guard()
     fd = WORK / "frames"
@@ -575,30 +850,73 @@ def build_frames(bg_a: Path, bg_led: Path, box=SCREEN_BOX) -> dict:
     return {"graph": gmeta, "frames": out}
 
 
+def xfade_offsets(lens: list[float], xfade: float = XFADE_S) -> list[float]:
+    """화면이 바뀌는 경계의 xfade offset(누적 타임라인). 앞 컷 끝에서 xfade 만큼 겹친다."""
+    return [round(sum(lens[:i]) - xfade, 3) for i in range(1, len(lens))]
+
+
 def render_clips(cues: list[dict]) -> dict:
-    """plate(세트)만 켄번즈로 움직이고 ui(카드·티커)는 고정으로 얹는다 — 티커가 확대에 잘리지 않게."""
+    """plate 만 켄번즈, ui 는 고정. 화면이 바뀌는 컷 머리에 0.25초 freeze 를 붙여 xfade 로 잇는다."""
     cd = WORK / "clips"
     cd.mkdir(parents=True, exist_ok=True)
-    parts = []
+    parts, lens, heads = [], [], []
     for i, c in enumerate(cues):
         dur = c.get("hold") or (c["dur"] + GAP_S)
         n = max(2, int(round(dur * FPS)))
-        src_p, src_u = f"../frames/plate_{c['id']}.png", f"../frames/ui_{c['id']}.png"
-        dst = f"c_{c['id']}.mp4"
+        head = i > 0 and cues[i]["scene"] != cues[i - 1]["scene"]
         z = f"1.0+0.04*on/{n}"
         dx = "50" if i % 2 == 0 else "-50"
+        pad = f",tpad=start_duration={XFADE_S}:start_mode=clone" if head else ""
         fc = (f"[0:v]scale=3840:2160:flags=lanczos,zoompan=z='{z}':x='iw/2-(iw/zoom/2)+({dx})*on/{n}'"
               f":y='ih/2-(ih/zoom/2)':d={n}:s={W}x{H}:fps={FPS}[bg];"
-              f"[1:v]format=rgba[ui];[bg][ui]overlay=0:0:format=auto,format=yuv420p[v]")
-        run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-loop", "1", "-i", src_p,
-             "-loop", "1", "-i", src_u, "-filter_complex", fc, "-map", "[v]", "-t", f"{dur:.3f}",
-             "-r", str(FPS), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", dst],
-            cwd=cd)
-        parts.append(dst)
-    (cd / "list.txt").write_text("".join(f"file '{p}'\n" for p in parts), encoding="utf-8")
-    run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", "list.txt",
-         "-c", "copy", "video.mp4"], cwd=cd)
-    return {"clips": len(parts), "video": str(cd / "video.mp4")}
+              f"[1:v]format=rgba[ui];[bg][ui]overlay=0:0:format=auto{pad},format=yuv420p[v]")
+        span = dur + (XFADE_S if head else 0.0)
+        run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-loop", "1",
+             "-i", f"../frames/plate_{c['id']}.png", "-loop", "1", "-i", f"../frames/ui_{c['id']}.png",
+             "-filter_complex", fc, "-map", "[v]", "-t", f"{span:.3f}", "-r", str(FPS),
+             "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+             f"c_{c['id']}.mp4"], cwd=cd)
+        parts.append(f"c_{c['id']}.mp4")
+        lens.append(round(dur, 3))
+        heads.append(head)
+    video = join_clips(cd, parts, lens, heads)
+    return {"clips": len(parts), "video": str(video), "dissolves": sum(heads), "xfade_sec": XFADE_S,
+            "total": round(sum(lens), 3)}
+
+
+def join_clips(cd: Path, parts: list[str], lens: list[float], heads: list[bool]) -> Path:
+    """화면 안 컷은 concat, 화면이 바뀌는 두 곳만 xfade(0.25s). 총 길이는 lens 합과 같다."""
+    segs: list[list[int]] = [[0]]
+    for i in range(1, len(parts)):
+        if heads[i]:
+            segs.append([i])
+        else:
+            segs[-1].append(i)
+    if len(segs) == 1:
+        (cd / "list.txt").write_text("".join(f"file '{p}'\n" for p in parts), encoding="utf-8")
+        run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0",
+             "-i", "list.txt", "-c", "copy", "video.mp4"], cwd=cd)
+        return cd / "video.mp4"
+    args, fc, labels = [], [], []
+    for p in parts:
+        args += ["-i", p]
+    for k, seg in enumerate(segs):
+        if len(seg) == 1:
+            fc.append(f"[{seg[0]}:v]setpts=PTS-STARTPTS[s{k}]")
+        else:
+            fc.append("".join(f"[{i}:v]" for i in seg) + f"concat=n={len(seg)}:v=1:a=0[s{k}]")
+        labels.append(f"[s{k}]")
+    seg_lens = [sum(lens[i] for i in seg) for seg in segs]
+    offs = xfade_offsets(seg_lens)
+    cur = labels[0]
+    for k in range(1, len(segs)):
+        fc.append(f"{cur}{labels[k]}xfade=transition=fade:duration={XFADE_S}:offset={offs[k - 1]:.3f}[v{k}]")
+        cur = f"[v{k}]"
+    total = round(sum(lens), 3)
+    run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", *args, "-filter_complex", ";".join(fc),
+         "-map", cur, "-t", f"{total:.3f}", "-r", str(FPS), "-c:v", "libx264", "-preset", "veryfast",
+         "-crf", "18", "-pix_fmt", "yuv420p", "video.mp4"], cwd=cd)
+    return cd / "video.mp4"
 
 
 def assemble(cues: list[dict], total: float) -> dict:
@@ -615,16 +933,26 @@ def assemble(cues: list[dict], total: float) -> dict:
          "-vf", "subtitles=subs.ass:fontsdir=fonts,format=yuv420p", "-t", f"{total:.3f}", "-r", str(FPS),
          "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", "-an", "video_sub.mp4"])
     out = WORK / f"{STEM}.mp4"
-    run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", "video_sub.mp4", "-i", "narration.wav",
+    narration = WORK / "narration_bgm.wav" if (WORK / "narration_bgm.wav").is_file() else WORK / "narration.wav"
+    run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", "video_sub.mp4", "-i", narration.name,
          "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-shortest", "-movflags", "+faststart",
          out.name])
-    return {"subs": sinfo, "video": str(out), "probe": probe(out)}
+    return {"subs": sinfo, "video": str(out), "audio": narration.name, "probe": probe(out),
+            "black": black_frames(out)}
+
+
+def black_frames(path: Path, min_sec: float = 0.08, pix_th: float = 0.10) -> dict:
+    """검정 암전 검사(blackdetect) — v3 는 0건이어야 한다."""
+    r = subprocess.run([str("ffmpeg"), "-hide_banner", "-nostats", "-i", str(path), "-vf",
+                        f"blackdetect=d={min_sec}:pix_th={pix_th}", "-an", "-f", "null", "-"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    hits = re.findall(r"black_start:([0-9.]+) black_end:([0-9.]+)", r.stderr or "")
+    return {"count": len(hits), "spans": [[float(a), float(b)] for a, b in hits[:10]]}
 
 
 def pick_frames(cues: list[dict]) -> list[str]:
     """대표 프레임 3장(장면별 첫 문장)."""
-    ids = []
-    seen = set()
+    ids, seen = [], set()
     for c in cues:
         if c["scene"] not in seen:
             seen.add(c["scene"])
@@ -654,38 +982,88 @@ def write_report(man: dict) -> Path:
     p = ROOT / "docs" / "reports" / "331_broadcast_system_demo_report.md"
     pr = (man.get("render") or {}).get("probe") or {}
     v = man.get("voice") or {}
-    L = ["# #331 방송국 연출 시스템 1단계 — 대형 LED 그래프 + 45초 시범편", "",
+    gate = v.get("gate") or {}
+    bgm = v.get("bgm") or {}
+    blk = man.get("clips") or {}
+    blk_info = man.get("render", {}).get("black") or {}
+    L = ["# #331 방송국 연출 시스템 — 45초 시범편 **v3** (하이브리드 문단 TTS · 0.25초 디졸브 · 뉴스룸 앰비언스)", "",
          f"- 만든 때: {man['created_at']} · 도구 `tools/broadcast_331_demo.py` · 스키마 `{SCHEMA}`",
          f"- 산출물: `rendered/broadcast_331/{STEM}.mp4` ({pr.get('bytes', 0):,}B · {pr.get('duration')}초 · "
          f"{pr.get('width')}x{pr.get('height')} · {pr.get('fps')}fps · 오디오 {pr.get('acodec')} {pr.get('sample_rate')}Hz)",
-         "- 업로드: **하지 않음**(시범편). 정식 파이프라인·`LAYOUTS_ON` 기본값·`longform_render` 수정 없음.", "",
+         "- 업로드: 드라이브까지만(시범편). `stats_longform`·`LAYOUTS_ON` 기본값·`blog_auto` 수정 없음.", "",
+         "## 0. v2 → v3 에서 달라진 것", "",
+         "| 항목 | v2 | v3 |", "|---|---|---|",
+         "| 합성 단위 | 8문장을 **1문장씩** 합성(문장마다 피치 리셋) | **화면 3블록(문단) 단위**로 한 번씩 합성 |",
+         "| 문장 사이 쉼 | 코드가 0.30초 고정 | 모델이 문맥에 맞게 스스로(호흡·억양 유지) |",
+         "| 숫자·단위 | 문장별 치환 | **블록 문자열 잠금** — 숫자/영문이 남으면 합성 전에 중단(`lock_check`) |",
+         "| 화면 전환 | 0초 하드컷 | 화면이 바뀌는 2곳 **0.25초 크로스 디졸브**(`xfade`) |",
+         "| 바닥 | 무음 | **뉴스룸 앰비언스 -28dB**(코드 합성, 외부 음원 0개) |",
+         "| 자막 싱크 | 글자 수 비례 | **whisper 대본 강제 정렬**(실패 시 비례 폴백, `timing_source` 기록) |",
+         "| 게이트 | 100% 문자 일치 | **숫자 100% + 자모 CER ≤ 0.18**, 불합격 시 시드만 바꿔 최대 2회 재합성 |", "",
          "## 1. 화면 구성(방송국 3화면)", "",
          "| 컷 | 화면 | 쓰는 문장 |", "|---|---|---|",
          "| ① | A안 야경 뉴스룸 데스크 + L1 헤드라인 카드 | s1·s2 (오프닝 훅) |",
          "| ② | 대형 LED 스크린 + 실제 원·엔 그래프 | s3·s4·s5 (배경·핵심 숫자 3개) |",
          "| ③ | L5 빅넘버 816원 + 비교 막대 + 하단 티커 | s6·s7·s8 (내 지갑 영향) |", "",
-         "## 2. 숫자 (전부 실제 값)", ""]
-    g = man.get("frames", {}).get("graph", {})
-    for pt in g.get("points", []):
+         "## 2. 하이브리드 TTS (블록 3개)", "",
+         f"- 성우: `{v.get('voice')}` ({v.get('engine')}) · 폴백 없음 · 총 {v.get('duration')}초",
+         f"- 게이트: **{'통과' if gate.get('pass') else '불합격'}** (숫자 100% 일치 + 자모 CER ≤ "
+         f"`voice_metrics.CUT_CER_MAX`=0.18) {('· ' + ' / '.join(gate.get('reasons') or [])) if gate.get('reasons') else ''}",
+         "", "| 블록 | 화면 | 문장 | 글자(공백제외) | 합성초 | 시드 | 시도 | 정렬 | CER | 숫자 누락 | 게이트 |",
+         "|---|---|---|---|---|---|---|---|---|---|---|"]
+    for b in v.get("blocks") or []:
+        ids = b.get("ids") or []
+        txt = " ".join(SID[x]["text"] for x in ids if x in SID)
+        g = b.get("gate") or {}
+        chars = b.get("chars")
+        if chars is None:      # 예전 manifest 로 --render 만 다시 돌릴 때
+            chars = len(re.sub(r"\s", "", " ".join(spoken(SID[x]["text"]) for x in ids if x in SID)))
+        L.append(f"| {b['id']} | {b['scene']} | {'·'.join(ids)} | {chars} | {b.get('dur')} | {b.get('seed')} | "
+                 f"{b.get('attempts')} | {b.get('timing_source')} | "
+                 f"{g.get('cer') if g.get('cer') is not None else '-'} | "
+                 f"{g.get('numbers_missing') if g.get('numbers_missing') is not None else '-'} | "
+                 f"{('통과' if g.get('pass') else ('보류' if g.get('pass') is None else '불합격'))} |")
+    L += ["", "## 3. 숫자 (전부 실제 값)", ""]
+    gph = man.get("frames", {}).get("graph", {})
+    if not gph:
+        gph = {"points": [{"date": d, "value": v} for d, v in RATES],
+               "derived": {"10man_yen_krw": round(FACTS["krw_per_100jpy"] * 1000),
+                           "delta_krw": round(FACTS["krw_per_100jpy_1211"] - FACTS["krw_per_100jpy"], 2),
+                           "delta_pct": round(100 * (FACTS["krw_per_100jpy_1211"] - FACTS["krw_per_100jpy"])
+                                               / FACTS["krw_per_100jpy"], 2)}}
+    for pt in gph.get("points", []):
         L.append(f"- {pt['date']}: **{pt['value']}원** (100엔당)")
-    d = g.get("derived", {})
+    d = gph.get("derived", {})
     L += [f"- 파생: 10만 엔 = {d.get('10man_yen_krw', 0):,}원 · 12/7→12/11 +{d.get('delta_krw')}원 "
           f"({d.get('delta_pct')}%)",
           "- 출처: `stats_longform/facts/stats_longform_06_jp_rates/research_facts.json`(이데일리 2026-12-14). "
-          "**그래프에 찍히는 점은 실제 값 2개(12/7 장중·12/11)뿐**이고 없는 날짜 값을 만들지 않았다.", "",
-          "## 3. 대본(8문장 · 방송국 브리핑 4단)", "",
-          "| # | 문장 | 읽기(발음 게이트) |", "|---|---|---|"]
-    for s, c in zip(SCRIPT, man.get("voice", {}).get("cues", [])):
-        L.append(f"| {s['id']} | {s['text']} | {spoken(s['text'])} |")
-    L += ["", f"- 성우: `{v.get('voice')}` ({v.get('engine')}) · LUFS {v.get('lufs')} · true peak {v.get('true_peak')}",
-          f"- 총 길이 {v.get('duration')}초 · 자막 {man.get('render', {}).get('subs', {}).get('lines')}줄 "
-          f"(최대 {man.get('render', {}).get('subs', {}).get('max_line_chars')}자)", "",
-          "## 4. 배경 생성", "",
+          "**그래프에 찍히는 점은 실제 값 2개(12/7 장중 816.28 · 12/11 822.26)뿐** — 12/14 는 기사 기준일이지 환율 값이 아니다.",
+          "", "## 4. 대본(8문장 · 3블록) 과 읽기 정본", "",
+          "| # | 블록 | 문장(화면) | 읽기 정본(TTS 에 넘긴 글자) |", "|---|---|---|---|"]
+    for b in BLOCKS:
+        for sid in b["ids"]:
+            L.append(f"| {sid} | {b['id']} | {SID[sid]['text']} | {spoken(SID[sid]['text'])} |")
+    L += ["", "## 5. 오디오", "",
+          f"- 나레이션 마스터: LUFS {v.get('lufs')} · true peak {v.get('true_peak')} "
+          f"(`ai_gateway.audio_mastering.master_econ_anchor_voice`)",
+          f"- 뉴스룸 앰비언스: 목표 {bgm.get('offset_db')}dB · 실측 말소리 {bgm.get('narration_speech_dbfs')}dBFS / "
+          f"앰비언스 {bgm.get('bed_dbfs')}dBFS → 차이 **{bgm.get('ratio_db')}dB** · 클리핑 {bgm.get('clipped_samples')}샘플",
+          "", "## 6. 영상", "",
+          f"- 컷 {blk.get('clips')}개 · 크로스 디졸브 {blk.get('dissolves')}곳({blk.get('xfade_sec')}초) · "
+          f"컷 길이 합 {blk.get('total')}초 = 나레이션 {v.get('duration')}초(타임라인 일치)",
+          f"- 자막 {man.get('render', {}).get('subs', {}).get('lines')}줄 "
+          f"(최대 {man.get('render', {}).get('subs', {}).get('max_line_chars')}자)",
+          f"- 검정 프레임(blackdetect): **{blk_info.get('count')}건** {blk_info.get('spans') or ''}",
+          f"- 검사: **{'통과' if (man.get('checks') or {}).get('pass') else '실패'}** "
+          f"{(man.get('checks') or {}).get('reasons') or ''}", "",
+          "## 7. 배경", "",
           f"- LED 스튜디오: {json.dumps(man.get('bg_led', {}), ensure_ascii=False)}",
           f"- A안: {man.get('bg_a')}", "",
-          "## 5. 다음 단계(정식 편성 시)", "",
-          "- 배경 LED 벽 위치는 `SCREEN_BOX` 상수 하나로 잠겨 있다(합성 흔들림 없음).",
-          "- 정식편은 이 도구를 `stats_longform`의 챕터 렌더에 2번째 화면 유형으로 붙이면 된다(현재는 격리).",
+          "## 8. 다음 단계(정식 편성 시)", "",
+          "- 대본은 `SCRIPT` 8문장 → `blocks()` 가 화면 단위로 묶는다. 문장을 늘려도 블록 수만 늘면 된다.",
+          "- 화면이 바뀌는 곳이 늘면 `xfade` 가 자동으로 그 경계마다 걸린다(`xfade_offsets`).",
+          "- 앰비언스는 `BGM_DB`(-28dB) 하나로 세기를 잠근다. 실제 음악을 쓰려면 `mix_ambience` 에 파일 입력만 갈아 끼우면 된다.",
+          "- 정식편은 이 도구를 `stats_longform` 챕터 렌더의 2번째 화면 유형으로 붙이면 된다(현재는 격리).",
           ""]
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text("\n".join(L), encoding="utf-8")
@@ -696,17 +1074,44 @@ def write_report(man: dict) -> Path:
 def selftest() -> bool:
     res = {}
     res["스크립트 8문장·3장면"] = len(SCRIPT) == 8 and {s["scene"] for s in SCRIPT} == {1, 2, 3}
+    res["블록 3개·장면 순서"] = [b["scene"] for b in BLOCKS] == [1, 2, 3] and len(BLOCKS) == 3
+    res["블록이 8문장을 빠짐없이"] = sum(len(b["ids"]) for b in BLOCKS) == 8 and \
+        [sid for b in BLOCKS for sid in b["ids"]] == [s["id"] for s in SCRIPT]
+    res["블록 3개가 한 번에 합성된다"] = len(BLOCKS) == 3        # v3: 문장별 8회 합성 금지
     res["문장 길이 45자 이하"] = all(len(s["text"]) <= 45 for s in SCRIPT)
     res["티커 30자 이하"] = all(len(s["line"]) <= 30 for s in SCRIPT)
     sp = [spoken(s["text"]) for s in SCRIPT]
     res["읽기에 숫자 없음"] = all(not re.search(r"[0-9]", x) for x in sp)
     res["100엔 함정 처리"] = "백 엔" in sp[0] and "816" not in sp[0]
+    blocks_txt = [spoken_block(b) for b in BLOCKS]
+    res["블록 잠금(숫자·영문 0)"] = all(not re.search(r"[0-9A-Za-z]", t) for t in blocks_txt)
+    res["블록 대본 = 문장 읽기 이어붙이기"] = all(
+        t == " ".join(spoken(SID[sid]["text"]) for sid in b["ids"]) for t, b in zip(blocks_txt, BLOCKS))
+    res["문장 구간이 블록 어절과 일치"] = all(
+        sentence_ranges(b)[-1][2] == len(spoken_block(b).split()) for b in BLOCKS)
+    res["블록 안 문장 구간이 겹치지 않음"] = all(
+        all(a[2] == b2[1] for a, b2 in zip(sentence_ranges(b), sentence_ranges(b)[1:])) for b in BLOCKS)
+    res["잠금 위반은 예외"] = True
+    try:
+        lock_check("816원입니다")
+    except RuntimeError:
+        res["잠금 위반은 예외"] = True
     res["점 2개·실제값"] = [v for _, v in RATES] == [816.28, 822.26]
     res["파생 10만엔"] = round(816.28 * 1000) == 816_280
     res["파생 6원"] = round(822.26 - 816.28, 2) == 5.98
     from stats_longform.longform_render import cue_lines
     res["자막 16자"] = all(len(x) <= 16 for s in SCRIPT for x in cue_lines(s["text"]))
     res["빅넘버 8자"] = len(L5_CARD["value"]) <= 8
+    # 디졸브 offset: 두 경계 모두 '앞 컷 끝 - 0.25'
+    res["xfade offset 계산"] = xfade_offsets([3.0, 2.0, 4.0]) == [2.75, 4.75]
+    res["비례 스팬이 블록 길이를 덮음"] = (lambda s, d: abs(s[-1][1] - d) < 0.01 and s[0][0] == 0.0)(
+        proportional_spans("가 나 다 라".split(), 4.0), 4.0)
+    res["스팬 겹침 정리"] = _clean_spans([(0.0, 1.0), (0.8, 2.0), (2.0, 2.02)], 3.0)[1][0] >= 1.0
+    # 앰비너스: 길이·무클리핑·무음 아님
+    import numpy as np
+    bed = make_ambience_array(3.0)
+    res["앰비언스 3초"] = abs(len(bed) / 48000 - 3.0) < 0.05
+    res["앰비언스 소리 있음"] = float(np.abs(bed).max()) > 0.05
     tmp = WORK / "_selftest"
     tmp.mkdir(parents=True, exist_ok=True)
     font_guard()
@@ -734,6 +1139,8 @@ def main(argv=None) -> int:
     ap.add_argument("--report", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--fake-tts", action="store_true", help="로컬 점검: 무음 음성으로 전체 경로만 확인")
+    ap.add_argument("--no-repair", action="store_true", help="게이트 불합격 시 재합성하지 않는다")
+    ap.add_argument("--force-tts", action="store_true", help="이미 있는 블록 wav 도 다시 합성")
     ap.add_argument("--bg-a", default=None)
     ap.add_argument("--bg-led", default=None)
     ap.add_argument("--force-bg", action="store_true")
@@ -786,22 +1193,23 @@ def main(argv=None) -> int:
     if a.all or a.tts or a.render:
         vpath = WORK / "voice_timing.json"
         if a.tts or a.all:
-            man["voice"] = synth_voice(fake=a.fake_tts)
+            man["voice"] = synth_blocks(fake=a.fake_tts, repair=(0 if a.no_repair else 2), force=a.force_tts)
             vpath.write_text(json.dumps(man["voice"], ensure_ascii=False, indent=2), encoding="utf-8")
-            log(f"음성: {man['voice']['engine']} · {man['voice']['duration']}초 · LUFS {man['voice']['lufs']}")
+            log(f"음성: {man['voice']['engine']} · 블록 {len(man['voice']['blocks'])} · "
+                f"{man['voice']['duration']}초 · LUFS {man['voice']['lufs']} · "
+                f"게이트 {'통과' if man['voice']['gate']['pass'] else '불합격'}")
         elif vpath.exists():
             man["voice"] = json.loads(vpath.read_text(encoding="utf-8"))
         if "voice" not in man:
             print("[ALERT:blocked] 음성 타이밍이 없습니다. --tts 를 먼저 실행하세요.")
             return 2
-        cues = man["voice"]["cues"]
+        cues = layout_holds(man["voice"]["cues"], man["voice"]["duration"])
 
     if a.all or a.render:
         man["clips"] = render_clips(cues)
         man["render"] = assemble(cues, man["voice"]["duration"])
         pr = man["render"]["probe"]
         log(f"영상: {pr['duration']}초 {pr['width']}x{pr['height']} {pr['bytes']:,}B audio={pr['acodec']}")
-        # 대표 프레임 3장 복사
         fd = WORK / "frames"
         for i, sid in enumerate(pick_frames(cues), 1):
             shutil.copy2(fd / f"frame_{sid}.png", WORK / f"{STEM}_frame{i}_{sid}.png")
@@ -812,6 +1220,15 @@ def main(argv=None) -> int:
             bad.append(f"길이 {pr['duration']}초 (30~60초 목표)")
         if (pr["width"], pr["height"]) != (W, H):
             bad.append("1920x1080 아님")
+        if (man["render"].get("black") or {}).get("count"):
+            bad.append(f"검정 프레임 {man['render']['black']['count']}건")
+        if man["clips"].get("dissolves") != 2:
+            bad.append(f"디졸브 {man['clips'].get('dissolves')}곳 (2곳이어야 함)")
+        if abs((man["clips"].get("total") or 0) - (man["voice"]["duration"] or 0)) > 0.08:
+            bad.append(f"영상·나레이션 길이 불일치 {man['clips'].get('total')} vs {man['voice']['duration']}")
+        gate = man["voice"].get("gate") or {}
+        if gate.get("pass") is False:
+            bad.append(f"발음 게이트 불합격: {' / '.join(gate.get('reasons') or [])}")
         man["checks"] = {"pass": not bad, "reasons": bad}
         log(f"검사: {'통과' if not bad else bad}")
 

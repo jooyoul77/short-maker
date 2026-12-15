@@ -106,9 +106,11 @@ def _emphasize(items: list[dict], log) -> list:
 
 
 def build_jobs(items: list[dict], lk: dict) -> dict:
+    """items 의 seed 가 있으면 그 값을 쓴다(#337: 블록 재합성은 시드만 바꿔 다시 뽑는다). 없으면 잠근 시드."""
     return {"language": "Korean", "ref_audio": lk["ref_audio"], "ref_text": lk["ref_text"],
             "x_vector_only_mode": False, "sampling": lk["sampling"],
-            "items": [{"text": it["text"], "out": str(it["out"]), "seed": lk["seed"]} for it in items]}
+            "items": [{"text": it["text"], "out": str(it["out"]),
+                       "seed": int(it["seed"]) if it.get("seed") is not None else lk["seed"]} for it in items]}
 
 
 def batch(items: list[dict], *, engine: str = "qwen", fallback=None, log=print, root: Path | None = None) -> dict:
