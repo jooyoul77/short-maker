@@ -5728,6 +5728,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_d74ed396d9464821": {
+      "name": "claude_task_363_context_mode_install.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-16 08:35:23",
+      "updated_at": "2026-12-16 08:35:23",
+      "pending_since": "2026-12-16 08:35:23",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
