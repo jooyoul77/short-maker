@@ -1,0 +1,72 @@
+{
+  "kit": "condensation_tape_v1",
+  "output_name": "condensation_tape_v1",
+  "title": "겨울 아침 창틀 물바다? 코멧 10cm 물흡수 테이프 10,740원 #결로방지 #창문결로 #겨울살림템",
+  "cover_title": "창문 물기 싹",
+  "hook_text": "아직도 창틀 물바다?",
+  "hook_style": "auto",
+  "hook_fields": {
+    "pain": "창틀 물고임",
+    "benefit": "물기 흡수",
+    "price": 10740,
+    "loss": "실리콘 곰팡이",
+    "thing": "물흡수 테이프"
+  },
+  "littly_no": "25",
+  "product_number": "25",
+  "cta_sec": 4.0,
+  "product_name": "코멧 결로방지 물흡수 테이프 10cm x 5m, 1개",
+  "price": 10740,
+  "benefits": [
+    "폭 10cm 넓은 형이라 물이 많이 고이는 거실·베란다 큰 창도 한 줄로 넉넉하게 커버",
+    "길이 5m를 원하는 만큼 가위로 잘라 이형지 떼고 유리 아래에 바로 부착",
+    "국내산 부직포 소재가 흐르는 물기를 빨아들이고 자연 증발시켜 실리콘 곰팡이 예방"
+  ],
+  "caution": "결로 자체를 막는 건 아니에요. 붙이기 전 창틀 먼지·물기를 꼭 말려야 잘 붙고, 젖어 오염되면 갈아 주세요.",
+  "template": "product_short",
+  "real_photo_mode": true,
+  "reference_images": [
+    "short_18_before.png",
+    "short_18_before_detail.png",
+    "short_18_after_window.png",
+    "short_18_after_detail.png",
+    "short_18_coupang_main.png"
+  ],
+  "shot_plan": [
+    {"match": "겨울 아침마다", "visuals": ["real01", "real02"]},
+    {"match": "결로 물을", "visuals": ["real02", "real01"]},
+    {"match": "그런데 유리 아래", "visuals": ["real03", "real04"]},
+    {"match": "폭이 10센티", "visuals": ["real04", "real03"]},
+    {"match": "길이 5미터라", "visuals": ["real03", "real04"]},
+    {"match": "흡수한 물기는", "visuals": ["real04", "real03"]},
+    {"match": "아침마다 걸레질", "visuals": ["real05", "real03"]},
+    {"match": "단, 결로 자체를", "visuals": ["real02", "real04"]},
+    {"match": "창틀 실리콘", "visuals": ["real03", "real05"]},
+    {"match": "설명란과 고정댓글", "visuals": ["real05", "real03"]},
+    {"match": "프로필에서", "visuals": ["real05", "real03"]}
+  ],
+  "cover_visual": "real03",
+  "sfx_profile": "tape_peel",
+  "product_en": "real photo of a white 10cm wide non-woven window condensation-absorbing tape strip neatly adhered along the bottom glass edge of a Korean apartment white PVC window, dry clean sill, no floating objects",
+  "image": "all",
+  "gpu": true,
+  "rife": true,
+  "upscale": false,
+  "preset_export": "viral_30fps",
+  "preset_subtitle": "viral",
+  "v4": true,
+  "fps": 30,
+  "force_init": true,
+  "script": [
+    "겨울 아침마다 창틀에 물이 흥건하죠.",
+    "결로 물을 닦아내도 다음 날이면 실리콘부터 까맣게 변해요.",
+    "그런데 유리 아래 이 테이프를 한 줄 붙여 두면 달라져요.",
+    "폭이 10센티로 넓어서 베란다 큰 창 흘러내리는 물도 넉넉히 받아요.",
+    "길이 5미터라 가위로 잘라 이형지만 떼고 붙이면 끝이에요.",
+    "흡수한 물기는 자연스럽게 증발해서 매일 닦을 일이 줄어들어요.",
+    "아침마다 걸레질하던 수고를 만 칠백사십 원으로 끝내는 거예요.",
+    "단, 결로 자체를 막는 건 아니니 붙이기 전에 물기부터 꼭 말려 주세요.",
+    "창틀 실리콘 곰팡이 피기 전에 미리 막아 두세요. 설명란과 고정댓글에 있어요. 프로필에서 25번 보세요."
+  ],
+  "narration": "겨울 아침마다 창틀에 물이 흥건하죠. 결로 물을 닦아내도 다음 날이면 실리콘부터 까맣게 변해요. 그런데 유리 아래 이 테이프를 한 줄 붙여 두면 달라져요. 폭이 10센티로 넓어서 베란다 큰 창 흘러내리는 물도 넉넉히 받아요. 길이 5미터라 가위로 잘라 이형지만 떼고 붙이면 끝이에요. 흡수한 물기는 자연스럽게 증발해서 매일 닦을 일이 줄어들어요. 아침마다 걸레질하던 수고를 만 칠백사십 원으로 끝내는 거예요. 단, 결로 자체를 막는 건 아니니 붙이기 전에 물기부터 꼭 말려 주세요. 창틀 실리콘 곰팡이 피기 전에 미리 막아 두세요. 설명란과 고정댓글에 있어요. 프로필에서 25번 보세요."
+}
