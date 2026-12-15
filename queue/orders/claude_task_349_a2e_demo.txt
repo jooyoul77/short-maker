@@ -1,0 +1,267 @@
+# 작업 #349 — Anything2Explainer 구조 자체 컨버전(3번 감독 시스템) · 같은 음성·같은 데이터 시범편 · **클로드=설계만 / 구현=무료 5단 체인**
+
+작성: 금떵이 2026-12-15 18:40 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash에서 실행
+성격: **리포 코드 0줄(보고서 1개만) · 프로젝트는 리포 밖 `D:\tools\a2e349` · 클로드가 직접 쓴 구현 코드 0줄 · 구현 코드 전부 `studio/fallback_coder.py` 무료 체인 · 0원 배경 4장 재사용 · 영상 1편(19초) · 드라이브 업로드.** TTS 0회 · 유료 API 0회 · 인터넷 이미지 0장 · 업로드 0회.
+한 줄: `Vincentwei1021/Anything2Explainer`(**PolyForm Noncommercial 1.0.0**)의 **구조만**(자료→사실 대장 → 씬/다이어그램 스토리보드 플랜 → 프레임 계약 → 결정론적 코드 렌더 → 자동 QC 미터) 읽어 **100% 자체 코드로 재설계**하고, **설계서(`SPEC.md`·`storyboard.json`·`facts.json`·태스크 지시)는 클로드가, 구현 코드는 `#334` 무료 5단 체인(`fallback_coder`)이** 쓰게 해서, 1번 `#347`·2번 `#348`과 **같은 조건**(같은 음성·같은 컷 경계·같은 팩트)의 1920×1080 · 569프레임 시범편을 뽑는다.
+
+> **주열님 확정 ①**(2026-12-15 18:33): *"3번째 샘플링하고 **클로는 설계만** 나머지애들이 다하게"* → 클로드 토큰 97% 소진 상태에서 3번 비교를 끝내는 방법이 이 작업의 형태다. **클로드가 코드를 쓰면 이 작업은 실패다.**
+> **주열님 확정 ②**(2026-12-15 18:40 — `#348` 시청 후): *"화면에 **하얀색 엷은 라인들이 왼쪽에서 오른쪽으로 이동**하는 게 보인다"* → `#348`의 **3.2초 흰 빛 스윕 + 1px 스캔라인**이다. **`#349`는 이 둘을 완전히 금지**하고, 움직임은 **배경 켄번즈 + 그래프/다이어그램 자체 애니메이션**으로만 낸다(§5-0).
+> 이 작업의 목적은 잘 만든 영상 1편이 아니라 **"3번 구조가 실제로 무엇을 해 주고, 무료 체인이 코드를 어디까지 감당하는가"** 를 1·2번과 같은 조건에서 재는 것이다. §7-2-6 비교표가 본체다.
+
+## 0. 고정 조건 (어기면 이 작업은 실패다)
+
+- **기준**: 시작할 때 `git pull --ff-only`. **시작 HEAD `ed0bbf4`**(=`[queue] done … 348`). 시작·끝 HEAD 를 보고서에 적는다. `#346`·`#347`·`#348` 결과를 되돌리지 않는다.
+- **클로드가 직접 쓰는 것**: `.md`·`.json`(설계·스토리보드·사실 대장)·`tasks/*.txt`(구현 지시)·셸 명령 **만**. **`.py`/`.mjs`/`.html` 등 구현 코드 0줄.** 코드가 고장 나면 **고치는 것도 `.txt` 지시문**이고, 실행은 `fallback_coder`가 한다.
+- **프로젝트 위치는 리포 밖**: `D:\tools\a2e349\`(`design/`·`tasks/`·`proj/`·`logs/`·`out/`). `D:\shorts-maker` 안에는 아무것도 만들지 않는다 — `studio/`·`blog_auto/`·업로더·`queue/`(읽기만) 불가침.
+- **참고 저장소는 읽기 전용**: `D:\tools\Anything2Explainer` clone. **라이선스 PolyForm Noncommercial 1.0.0** → **코드·에셋·문서 문장을 우리 프로젝트·리포·드라이브 설계문서로 복사 금지**(개념만 한국어로 재서술). `npm install`·`npx`·Remotion 설치·그쪽 `scripts/*.py|sh` 실행 **전부 금지**. 읽는 것은 `.md` 만.
+- **TTS·음성 합성 0회**(기존 mp3). 이미지 생성은 **재사용 우선**, 새 생성은 §3-3 조건에서만.
+- **금지**: Remotion/npm 전체 설치, 시스템 Node/Python 교체, `pip install`(§2-1의 `uv venv` 1회만 예외), **인터넷 이미지 다운로드**, 1번 `D:\tools\OpenVideoHarness`·2번 `D:\tools\agents-video-editing-skills` 열람·복사·호출, `git push --force`, `.env` 열람·출력, 워커·스케줄러 조작(`schtasks`·`24_*`·`27_*`).
+- **리포에서 만드는 것**: `docs/reports/349_a2e_demo_report.md` **1개만**. `queue/` 는 `git add` 금지(워커 몫).
+- **롤백**: `D:\tools\a2e349`·`D:\tools\Anything2Explainer` 폴더 삭제 하나로 끝. 리포는 이 작업 커밋 `git revert <sha>`.
+- **호출 예산: 클로드 셸 150회 · 180분.** T+150분에 렌더가 아직 돌면 렌더는 두고 §9 로. **이미 읽은 파일은 다시 읽지 않는다.**
+
+## 1. 이미 확인된 사실 — 다시 조사하지 않는다 (금떵이 실측 2026-12-15 18:45~19:05 KST)
+
+### 1-1. 저장소 `Vincentwei1021/Anything2Explainer`
+1. **PolyForm Noncommercial 1.0.0**(`LICENSE` 5048B, 저작자 Vincent Wei) · ★4,100 · `main` · **HEAD `3bb0679f550e5ae1f3802112223c83268ef04e5e`**(2026-12-14) · 18.8MB(대부분 폰트·예시 프레임). **상업적 사용은 저자 허락 필요** → 우리는 구조 참고만, 산출물은 우리 코드.
+2. 구성: `SKILL.md` 21,413B(전체 지침·8단계·품질 기준) · `template/`(**Remotion 4 프로젝트** — `src/common`·`src/overlay`·`src/fx.tsx`·`public/fonts` 4종) · `template/scripts/`(미터: `frame_metrics.py` 9,585 · `motion_check.py` 8,320 · `selfcheck.py` 6,310 · `sheet.py` 2,030 · `tts_build.py` 29,185 · `render.sh`·`preview.sh`·`new_project.sh`) · `reference/` 11개 문서(`agent-build-rules` 13,343 · `agent-qc-rules` 6,344 · `composition-and-light` 11,806 · `lessons` 32,865 · `motion-vocabulary` 10,373 · `narration-guidance` 7,121 · `narration-storyboard` 22,187 · `research-brief` 3,477 · `style-guide` 10,762 · `prompts` 8,421) · `examples/rag/`(4′35″ 샘플 전체 소스·QC·프레임) · `examples/contrast/`(정/오답 대조 12장).
+3. **이 시스템은 '주제 → 검은 캔버스 MG 해설 영상'을 만드는 파이프라인 + 템플릿 + 미터**다. 우리가 가져올 것은 Remotion 이 아니라 아래 **구조**다.
+4. **8단계 파이프라인(원문 구조)**: ① 프로젝트 생성(템플릿 복사+`npm install`) ② **조사**(`research-brief` → `research/조사.md`: 사실마다 URL, **숫자·비유 목록**, 미확인 목록) ③ **해설문+타임라인**(`tts_build.py` → 음성 + `timeline.ts`/`subs.ts`, 빈 줄 문단=샷 경계) ④ **스토리보드**(토큰 `{S12.from-8}` → `분경표.md`: **프레임 구간·박자(자막블록 시작 프레임)·화면·동작·주인공·크기·빛**) ⑤ 오버레이·도형 ⑥ **30초 미리보기 → 확인 → 그룹 병렬 구축** ⑦ 렌더 ⑧ **QC 미터 → 수리**.
+5. **전이 가능한 핵심 6가지(이번 작업의 뼈대)**
+   1. **사실 대장 → 화면 리터럴 화이트리스트**: 화면에 나오는 모든 숫자·용어는 조사문서에 출처가 있어야 하고, `selfcheck.py` 가 **화면 문자열 vs 사실 목록**을 대조한다. → 우리 `facts.json` + `fact check` 미터.
+   2. **프레임 계약 스토리보드**: 샷마다 `프레임 구간 / 박자(=자막 블록 시작 프레임) / 화면 / 동작 / 주인공·크기 / 빛`. 요소 등장 프레임은 **자막 블록 시작 −6…+3프레임** 안. → 우리 `storyboard.json`.
+   3. **결정론적 렌더**: 모든 프레임을 코드로 그리고, **프레임 번호만의 함수**로 만든다(난수·시각 의존 금지). 같은 입력 → 같은 바이트.
+   4. **주인공 하나 + 빛**: 매 프레임 초점 1개, **주인공 ≥170px 또는 큰 숫자 ≥96px + 글로우/후광**, 조연은 발광 금지, 배경엔 부스러기 금지.
+   5. **움직임·정지 예산**: 요소 등장 0.35~0.6s(10~18f) · 퇴장은 등장의 70% · **최장 정지 ≤3s** · 샷 끝 **30~45f 안정기** 후 퇴장 · "정지가 걱정되면 떠다니게 하지 말고 동작을 준다".
+   6. **자동 QC 미터 3종**: `frame_metrics`(최대 물체 높이·주인공 광·금지 요소·정지 구간), `motion_check`(샷별 최장 정지·안정기 프레임), `selfcheck`(프레임 구멍·깜빡임 화이트리스트·화면 문자열 vs 사실 목록). → 우리 `meters.py` 가 같은 4가지(모션·정지·밀도·리터럴)를 잰다.
+6. **가져오지 않는 것(그대로 베끼면 안 되는 것)**: Remotion/TS 코드, `public/fonts`(OFL 이지만 우리 폰트는 `malgun`), 예시 프레임·문장, 8단계 중 "npm·에이전트 병렬" 부분. **검은 캔버스 + 보라 강조**라는 시각 정체성도 그대로 쓰지 않는다 — 우리는 `#348`의 **현장 사진 + 다크 스크림** 위에 얹는다(§5-0).
+
+### 1-2. 우리 환경 (1·2번 실측 — 재확인만, 설치하지 않는다)
+7. `node v24.14.0` · `Python 3.14.3` · `uv 0.13.15` · `ffmpeg/ffprobe 9.1` · Git Bash(`$HOME`=`C:\Users\ohjoo`) · 폰트 `C:\Windows\Fonts\malgun.ttf`·`malgunbd.ttf`.
+8. **Pillow 경로**: 시스템 `python -c "import PIL"` 먼저 확인. 없으면 `D:\tools\a2e349\proj` 에 `uv venv .venv --python 3.12 && uv pip install --python .venv/Scripts/python.exe pillow` **1회**(시스템 파이썬 불변). 이후 모든 실행은 `.venv/Scripts/python.exe`.
+
+### 1-3. 음성 (그대로 쓴다)
+9. `D:\shorts-maker\rendered\voice_compare_340\sample_341_gemini_oneshot_emph_fixed.mp3` (없으면 `G:\내 드라이브\shorts-queue\voice_compare_340\`). **456,237B · sha256 `30e2dfa81cf6d0bb26df460c48068bd938cddd57e52e2fe5c885f53038553854` · 18.9435초 · MP3 48kHz mono 192kbps.** 다르면 **멈추고 보고**.
+10. 낭독문(화면 카피는 이 문장 밖 금지): ①"원엔 환율이 백엔당 팔백십육 원까지 내려왔습니다. 십구 년 만에 가장 낮은 값이에요." ②"다만 십일일에는 팔백이십이 원으로 육 원 가까이 되돌렸습니다. 다음 주 일본은행 결정, 팔백십육 원 선이 지켜지는지 함께 보시죠."
+
+### 1-4. 무음 지도·컷 경계 (1·2번과 **동일하게** 쓴다)
+11. 쉼 `4.127–4.374` · `4.423–4.747` · `7.024–8.117` · `13.246–13.890` · `15.649–15.986`. 에너지 최고점 **10.9~11.0초**(강조 '팔백이십이').
+12. **컷 경계 프레임 확정(1·2번과 같다): `0–122` / `123–243` / `244–397` / `398–568`** (=4.10 / 8.12 / 13.25초). 전환은 **8프레임(0.27초) 크로스디졸브 또는 액션 컷**, **흰 플래시 금지**.
+
+### 1-5. 팩트 (표 밖 숫자 창작 금지 — 이 목록이 `facts.json` 의 원본이다)
+| 값 | 사실 | 허용 표기 |
+|---|---|---|
+| 816.28원 | 12/7 100엔당 원·엔, **19년 만에 최저** | `816.28원` · `19년 만에 가장 낮은 값` |
+| 822.26원 | 12/11, **6원 가까이 반등** | `822.26원` · `6원 가까이 반등` |
+| 다음 주 | **일본은행(BoJ) 금리 결정**, **816원 선 방어** 여부 | `다음 주 일본은행 금리 결정` · `816원 선, 지켜질까?` |
+- **금지**: 연도(2006·2007 등) 추정, 실측 시계열처럼 보이는 케이블, 금리 수치·전망, 인물·기관 로고, "폭락/대박" 단정, 축 눈금 숫자. 차트는 **추상 도식**, 구석에 20px `도식 · 실제 시계열 아님`.
+
+### 1-6. 배경 4장 — **새로 만들지 않고 그대로 재사용한다**
+13. 1순위 `D:\tools\agents-video-editing-skills\projects\348_fx816_822\assets\` · 2순위 `G:\내 드라이브\shorts-queue\director_compare_348\assets\`. 4장 모두 `z_image_turbo`(**apache-2.0 · 상업 가능**) 1344×768 → 1920×1080 확대, sha256:
+| 파일 | sha256 |
+|---|---|
+| `bg_01_exchange_floor.png` | `f4c517a96c589a46533f4e1403d9d878698a4a6cd7f1598e9a1c2b4d9537c238` |
+| `bg_02_currency_board.png` | `86d9ae300acabc877be390fc9ace2e030ce25c4a60e3d0a22066599707851dda` |
+| `bg_03_exchange_close.png` | `19db09b2ba049f94cf62bb73a0d175bf41add5cf29ad32a7e731428f092df28b` |
+| `bg_04_boj.png` | `b13da90105678da64f2921a274f568a53d578634a4036fb2309efed9ac821c2d` |
+- 4장을 `proj\assets\` 로 복사하고 `sha256` 이 위와 같은지 대조해 보고서에 적는다. **다르면 새로 생성하지 말고 그 사실을 적고 2순위로.** 둘 다 없으면 **0~2장만** `ai_gateway`(`z_image_turbo`)로 생성(§1-7), 그 외에는 348 사진을 크롭·색보정 변주.
+
+### 1-7. 이미지 생성 경로 (필요할 때만)
+14. ComfyUI `http://127.0.0.1:8188`. 띄우기 `from studio import worker as W; W.ensure_comfy(open(log,'a'))`, 해제 `W.comfy_free()`. 모델 `ai_gateway/registry.py` 의 `z_image_turbo`(apache-2.0·8스텝) → 실패 시 `flux1_schnell`. 진입점 `ai_gateway/router.py` 의 `route_and_run('image', payload)` — 쓰기 전에 `grep -n "def route_and_run" -A10 ai_gateway/router.py` 로 시그니처만 확인. 프롬프트·네거티브에 `text, letters, words, numbers, logos, faces` 금지어 포함, `assets\bg_manifest.json`(모델·라이선스·seed·sha256) 기록.
+
+### 1-8. 무료 5단 코딩 체인 `studio/fallback_coder.py` (#334) — **이 작업의 구현 담당**
+15. 실체: `gemini_text.generate()` 의 무료 체인(**gemini → groq → openrouter(muse-ember) → nvidia → ollama**)을 턴마다 호출하는 **경량 코딩 에이전트**다. 커밋·푸시는 하지 않는다.
+16. 도구 7종, **한 턴에 도구 1개**, 응답은 **JSON 하나만**: `read{path,start?,end?}` · `write{path,content}` · `edit{path,old,new}` · `list{path?}` · `grep{pattern,glob?}` · `run{cmd}` · `done{summary}`.
+17. 한도(기본값, env 로 조정 가능): `MAX_TURNS=25` · 전체 `TIMEOUT=1800s` · 명령 1건 `CMD_TIMEOUT=300s` · 관측 4,000자 · 프롬프트 60,000자. **모델 1회 출력 상한 `maxOutputTokens=2048`** → **한 파일은 80줄 이하로 쪼개야 한다**(이게 태스크 설계의 제약이다).
+18. 샌드박스: `root` 하위만 읽고 쓴다(`root` 벗어나면 `거부: 저장소 밖 경로`). `queue`·`.git`·`kits`·`node_modules`·`.venv` 쓰기 금지. `.env` 거부. **`git push`·`npm i`·`pip install`·`rm -rf`·`schtasks`·`taskkill` 등은 `run` 에서 거부**된다. `run` 은 `cwd=root`.
+19. **CLI 에 `--root` 가 없다** → 리포 밖에서 돌리려면 아래 한 줄 래퍼를 쓴다(이건 '실행 명령'이지 구현 코드가 아니다):
+```bash
+cd /d/shorts-maker
+python -c "import json;from pathlib import Path;from studio import fallback_coder as F;t=Path(r'D:/tools/a2e349/tasks/T1_frame_io.txt').read_text(encoding='utf-8');r=F.run(t,root=Path(r'D:/tools/a2e349/proj'),max_turns=12,timeout=600,log=print);print(json.dumps({k:r[k] for k in ('ok','label','turns','seconds','error')},ensure_ascii=False))" 2>&1 | tee -a /d/tools/a2e349/logs/fallback_log.txt
+```
+20. 먼저 `python -m studio.fallback_coder --check` 로 **어느 제공자가 살아 있는지** 확인해 `logs/fallback_providers.txt` 에 남긴다(키 값은 절대 출력하지 않는다 — 스크립트가 마스킹한다). 전부 죽어 있으면 **멈추고 보고**.
+
+### 1-9. 큐·드라이브
+21. 큐 정본 `queue/orders/`, 워커가 60초 안에 집는다. **`#349` 충돌 없음**(저장소 전체 `349` 없음 · `orders/` 는 `README.md` 만). 드라이브 `G:\내 드라이브\shorts-queue\`, 산출물 폴더 **`director_compare_349`** 는 아직 없다.
+
+### 1-10. 1·2번 기준 수치 (3번과 같은 자로 비교하기 위해)
+| 항목 | 1번 OVH `#347` | 2번 AVES `#348` |
+|---|---|---|
+| 규격 | 1920×1080·30·569f·18.9667s | 동일 |
+| 움직인 프레임 쌍(금떵이 자, 0.5% 임계) | **6.51%** | **27.64%** |
+| 4×3 격자 최소 채움 | **0.0%**(빈칸 다수) | **12.74%** |
+| 정지 2초+ / 블랙 / 프리즈 | 11% / 0 / 0 | 0 / 0 / 0 |
+| 싱크 | 지연 0 | lag 0ms·상관 0.99998 |
+| 워커 비용·시간 | 297초 · $0.72 | 465초 · $1.10 |
+| 알려진 흠 | 여백 헐거움 | **0부터 숫자 롤링(중간 허위 숫자 `444.74`)**, **흰 빛 스윕·스캔라인**, 생성 사진의 AI 글자 |
+
+## 2. A단계 — 참고 저장소 clone(읽기 전용) + 설계 착수
+
+```bash
+mkdir -p /d/tools
+git -c core.autocrlf=false -c core.eol=lf clone --depth 1 --single-branch \
+  https://github.com/Vincentwei1021/Anything2Explainer.git /d/tools/Anything2Explainer
+cd /d/tools/Anything2Explainer && git log --oneline -1 && ls
+```
+- 기대 HEAD `3bb0679`. 끊기면 **한 번만** zip(`https://codeload.github.com/Vincentwei1021/Anything2Explainer/zip/refs/heads/main`). 둘 다 실패면 **멈추고 보고**.
+- **여기서 `npm install`·`npx`·`render.sh`·`new_project.sh` 를 절대 실행하지 않는다.** 이 clone 은 `SKILL.md` 를 읽는 용도다.
+- **2-1. 읽는 범위(토큰 절약 — 이 이상 읽지 않는다)**: `SKILL.md` **1회**(§1-1 4·5항을 눈으로 확인), 필요하면 `reference/research-brief.md`(3,477B) 1개만. `reference/lessons.md`(32KB)·`examples/**` 는 **읽지 않는다**.
+- **2-2. 격리 확인**: `cd /d/shorts-maker && git status --short` 비었거나 기존 변경만 · `ls -1 "$HOME/.claude/skills" | wc -l` **45 → 45**.
+- **2-3. 폴더 만들기**: `mkdir -p /d/tools/a2e349/{design,tasks,logs,proj,proj/assets,proj/out,proj/frames}`
+
+## 3. B단계 — **클로드의 설계 산출물 4종** (코드 아님, `D:\tools\a2e349\design\`)
+
+> 이 4종이 "클로드가 한 일"의 전부다. 코드는 §4에서 무료 체인이 쓴다. **설계에 시간을 쓰고, 코드에 시간을 쓰지 않는다.**
+
+**3-1. `facts.json`** — 사실 대장(화면 리터럴 화이트리스트). §1-5 표를 그대로 구조화하고, 추가로 `forbidden`(연도·금리 수치·축 눈금·"폭락" 등) 목록과 `narration`(낭독문 2문장)을 넣는다. 이 파일이 `meter` 의 기준이다.
+
+**3-2. `storyboard.json`** — **프레임 계약**. 아래 키를 반드시 포함(값은 네가 정한다):
+```json
+{"meta":{"w":1920,"h":1080,"fps":30,"frames":569,"dur":18.9667,"safe":{"l":80,"r":1840,"t":56,"b":948}},
+ "palette":{"bg":"#080c12","panel":"#0f1723","line":"#1f2d3f","text":"#f2f6fb","sub":"#9fb0c3","down":"#3b82f6","up":"#ef4444","accent":"#fbbf24"},
+ "cuts":[{"id":"C1","f0":0,"f1":122,"bg":"bg_01_exchange_floor.png","hero":"...","beats":[{"f":12,"elem":"..."}],"literals":["19년 만에","가장 낮은 엔화","816.28원"],"motion":"kenburns 1.00→1.06 + ..."}, ...],
+ "diagram":{"nodes":[{"id":"n1","label":"엔화 약세","cut":"C1","in_f":108,"lit":true}, ...],
+            "edges":[{"from":"n1","to":"n2","in_f":150,"prog":[150,175]}, ...]},
+ "rail":{"labels":["도입","최저","반등","변수"],"x":1180,"y":88,"active_by_cut":{"C1":0,"C2":1,"C3":2,"C4":3}},
+ "transitions":[{"f":123,"type":"dissolve","len":8}, ...],
+ "reads":[{"text":"816.28원","f_in":66,"f_out":122}]}
+```
+- **`literals` 는 `facts.json` 의 허용 표기 안에서만** 고른다. 좌표·폰트 크기·색을 노드별로 넣어도 좋다(설계니까). **`storyboard.json` 이 곧 연출 정본**이고, 코드는 이걸 읽기만 한다.
+
+**3-3. `SPEC.md`** — 렌더 계약(한국어, 4~6쪽 분량):
+1. **캔버스·타입·안전영역·팔레트**: 제목 ≥72px, 본문 ≥36px, 라벨 ≥28px, 최소 22px, 대비 ≥4.5:1, 좌우 80/위 56/아래 948(치론 위).
+2. **모듈 인터페이스(고정)** — 무료 체인이 이 시그니처만 보고 쓰게 한다:
+   - `kit.py`: `font(size, bold)` · `text(img, xy, s, size, fill, max_w, anchor)` · `panel(img, box, fill, alpha, radius, stroke)` · `chip(img, xy, s, size, fg, bg, pad)` · `bignum(img, xy, s, size, color, t, f_in)` · `underline(img, x, y, w, color, h, t, t0, t1)` · `arrow(img, p0, p1, color, w, head, prog)` · `dash(img, p0, p1, color, dash, gap, offset)`
+   - `layers.py`: `plate(img, path, t, f0, f1, zoom=(1.0,1.06), pan=(0,0))` · `grade(img, contrast, sat)` · `scrim(img, top, mid, bottom)` · `vignette(img, k)` · `ticker(img, t, items)` · `rail(img, step, t)`
+   - `diagram.py`: `chain(img, nodes, edges, cut_id, t, accent)` — 노드=둥근 패널(`#0f1723`, 2~3px 흰 테두리) + 라벨, **현재 노드만 앰버 테두리+후광**, 엣지는 `prog` 구간에서 진행하며 화살촉, 변수 노드는 `?`
+   - `scenes.py`: `draw(img, cut, t, sb)` · `render.py`: `main()` — 0..568 루프, `frame_io` 로 먹싱까지
+   - `frame_io.py`: `Writer(path, w, h, fps)` = ffmpeg `-f rawvideo -pix_fmt rgb24` 파이프, `close()` · `still(img, path)`
+   - `meters.py`: `motion(video)` · `static(video)` · `density(video)` · `factscan(sb, facts)` · CLI
+   - `sheet.py`: `sheet(stills, out)` → 1920×792
+3. **결정론**: 모든 프레임은 `f(n)` 만의 함수. `random`·`datetime.now`·프레임 순서 의존 상태 금지(카운터는 `n` 식으로). 같은 명령 2회 → 같은 sha256(프레임 PNG 기준 3장 표본 확인).
+4. **금지 목록(코드 리뷰 기준)**: 흰 빛 스윕·스캔라인·노이즈 그레인·플래시·렌즈플레어, 숫자 카운트업/롤링, `facts` 밖 문자열, 축 눈금, 1초 이상 완전 동일 프레임.
+5. **QC 기준(합격선)**: 569f · 18.94~18.99s · 오디오 오프셋 0 · 블랙 0 · 프리즈 0 · 무음 0 · **움직인 프레임 쌍 ≥20%** · **4×3 최소 칸 ≥8%** · **최장 정지 ≤3s** · **샷 끝 안정기 ≥30f** · `factscan` 위반 0.
+
+**3-4. `taskflow.md`** — 태스크 의존 순서와 각 태스크의 완료 판정(§4 표를 그대로 옮겨 적고, 실패 시 축소 규칙을 명시).
+
+## 4. C단계 — **구현은 전부 무료 5단 체인에 위임한다**
+
+### 4-1. 규칙
+- **태스크 7개, 파일 7개, 각 80줄 이하 목표**(§1-8 17항: 모델 1회 2,048토큰). 태스크 파일 `D:\tools\a2e349\tasks\T?.txt` 는 **클로드가 쓴 구현 지시문**이며 아래를 반드시 담는다:
+  1. 대상 파일 경로(`D:/tools/a2e349/proj/...`)와 **한 파일만** 만든다는 문장
+  2. 함수 시그니처(§3-3 2항 그대로) + 입력·반환·예외
+  3. 이 태스크에서 **하지 말 것**(다른 파일 수정·설치·`git`·`queue`)
+  4. **검증 명령**(예: `.venv/Scripts/python.exe -c "import kit; print('ok')"`)와 **성공 출력 예시**
+  5. 금지 목록(스윕·스캔라인·숫자 롤링·`facts` 밖 문자열) 1줄
+  6. "끝나면 `done` 도구로 한 줄 요약" 지시
+- **`run` 으로 설치·git 을 시키지 않는다**(거부당해 턴만 날린다). `write`/`edit`/`read`/`run`(python·ffmpeg·dir) 위주로.
+- 시그니처·좌표는 **`storyboard.json`/`SPEC.md` 에 있는 값만** 인용한다(태스크 안에 숫자를 새로 만들지 않는다).
+
+### 4-2. 태스크 순서·합격 판정
+| # | 파일 | 내용 | 판정 명령(성공 기준) |
+|---|---|---|---|
+| T1 | `frame_io.py` | ffmpeg rawvideo 파이프 Writer + still 저장 | 3프레임 더미 → `ffprobe` 1920×1080·30fps |
+| T2 | `kit.py` | 폰트·텍스트·패널·칩·**bignum(최종값 scale-in만)**·밑줄·화살표·점선 | 한 장 `still` 생성 후 눈으로 확인(클로드) |
+| T3 | `layers.py` | plate(켄번즈)·grade·scrim·vignette·ticker·rail | `still` 2장, **스윕/스캔라인 코드 없음**(grep 로 확인) |
+| T4 | `diagram.py` | 인과 체인 노드·엣지·진행 화살표·현재 노드 앰버·`?` 노드 | 노드 4개 한 장 `still` |
+| T5 | `scenes.py` | C1~C4 draw(레이어·도해·카피 배치) | `t=2.0/5.6/10.9/16.8` still 4장 |
+| T6 | `render.py` | 0..568 루프 → `out/draft.mp4` → 오디오 먹싱 | **569f·18.9667s** |
+| T7 | `sheet.py`+`meters.py` | 6컷 시트 + 모션/정지/밀도/리터럴 미터 | 시트 1920×792 · 미터 JSON 출력 |
+
+- 태스크당 **최대 2회 실행**(`max_turns=12`, `timeout=600`). 실패하면 **지시문을 더 작게 고친 뒤** 재실행하고, 3번째는 하지 않는다 → 그 모듈의 **비필수 기능만 빼고**(예: 후광·비네트) 다음 태스크로 넘어가고 **그 사실을 보고서에 적는다**.
+- 태스크 사이에 **클로드가 결과를 눈으로 확인**(still 읽기)하고, 고칠 점은 **다음 태스크 지시문에 문장으로** 넣는다. **코드를 직접 고치지 않는다.**
+- 실행 로그: 모든 호출을 `logs/fallback_log.txt` 에 남기고(`tee`), 태스크별 결과 JSON 을 `logs/T?.json` 으로 저장.
+
+### 4-3. 실패 시 정직한 처리
+- 5단 체인이 **렌더 코드를 끝내 못 만들면**, 그 사실이 3번 비교의 결과다. **클로드가 대신 코드를 쓰지 말고** §9 로 가서 "무료 체인 한계" 보고서를 쓴다(단, T1~T4 중 1개 실패는 §4-2 축소 규칙으로 흡수).
+
+## 5. D단계 — 연출 (3번만의 차별점 = **구조적 인과 도해**)
+
+### 5-0. 레이어 규칙 (`#348` 유지 + `#349` 금지)
+1. **배경 사진** cover 크롭 → 컷 안 켄번즈 **1.00→1.06**(컷마다 방향 다르게: C1 확대 / C2 좌→우 12px 팬 / C3 우→좌 / C4 확대). 켄번즈가 **모든 컷의 기본 운동**이다.
+2. **색보정**: `#0b1220` 곱하기 30% · 채도 0.85 · 대비 +8%. **스크림** 세로 위 0.45 → 중앙 0.62 → 아래 0.88. **비네트**.
+3. **`#348`의 흰 빛 스윕(3.2초)·1px 스캔라인은 넣지 않는다.** 흰 플래시·플레어·그레인도 없다. **움직임은 (a) 켄번즈 (b) 그래프 선 그리기 (c) 도해 노드·화살표 진행 (d) 치론 스크롤 (e) 진행 레일 채움 (f) 노드 후광 0.5~1.1Hz 맥동** 여섯 가지로만 낸다.
+4. **정보 패널**: 글자·도표는 **불투명도 0.82~0.95 패널** 위에만. 사진은 위·좌·우 가장자리에 항상 보이게.
+5. 그 위에 **도해·그래프·큰 숫자**(획 8~10px, 글로우).
+- 공통 상시: 좌상단 26px `원·엔 환율 · 100엔 기준` · **우상단 4단 진행 레일**(`1 도입 / 2 최저 / 3 반등 / 4 변수`, 22px 라벨, 현재 칸 앰버 테두리+앰버 채움, 지난 칸 회색, **현재 칸 채움은 시간에 따라 linear** — 유일하게 허용되는 linear) · **하단 치론** y=948~1044(`#348` 그대로: `12·07 816.28 → 12·11 822.26 · 19년 만에 최저 · 다음 주 일본은행 금리 결정`, 36px 90px/초).
+- **1초 이상 완전히 같은 프레임 금지**(켄번즈가 항상 돌아 자동 충족).
+- **숫자는 최종값만**: 등장 시 1.06→1.00 스케일 인 + 0.25초 페이드. **0부터 올라가는 롤링 금지**(`#348`의 `444.74` 사고 재발 금지). 값이 바뀌는 장면은 **두 값을 나란히**(`816.28` → `822.26`) 두고 화살표·마커만 움직인다.
+
+### C1 `0–122` — 객장 전광판 위 헤드라인 (도해 씨앗)
+- 배경 `bg_01`. 좌상단 속보 띠 `속보` + `19년 만에 가장 낮은 엔화`. 좌측 헤드라인 `19년 만에`(64px) → **`가장 낮은 엔화`(108px, 히어로·글로우)**. 우측 카드: **`816.28원`(112px, 최종값)** + `12월 7일 기준` + `19년 만에 최저` 원형 도장.
+- **f≈108(3.6초)**: 화면 하단 좌측에 **도해 1번 노드 `엔화 약세`** 가 아래에서 24px 상승(ease-out 0.4초)하며 등장 → C2로 이어진다(장면 넘김에 요소를 '건네는' A2E 규칙).
+- 진행 레일 1칸.
+
+### C2 `123–243` — 환율판 위 하락 + **인과 체인 1→2**
+- 배경 `bg_02`. 좌측 하강 도식 곡선(`p=easeInOut`, ±8px 요동) → **6.6초 착지 링**. 콜아웃 `816.28원`(72px) + `19년 만에 가장 낮은 값`(32px).
+- **도해**: 좌하단 체인 띠(y≈760~920, x80~1180). 노드① `엔화 약세`(이월) → **엣지 진행(150~175f) → 노드② `19년 만에 최저`** 등장(현재 노드 앰버). 노드 = 2~3px 흰 테두리 패널 + 40px 라벨.
+- 우측 카드 `816.28`(128px) + `19년 만에` / `가장 낮은 값`(56px) + `무엇이 일어났나` 3줄. 차트 좌하단 20px `도식 · 실제 시계열 아님`.
+
+### C3 `244–397` — 같은 객장 위 반등 + 비교 도표 + **체인 2→3**
+- 배경 `bg_03`. 반등 곡선 `#ef4444` 8.25→**10.90초 착지**(점·링·숫자 1.06→1.00). 콜아웃 `822.26원`(72px) + `12월 11일 · 6원 가까이 반등`.
+- 오른쪽 비교 도표(패널 0.92): 행1 `12·07 / 816.28원 / 최저`, 행2 `12·11 / 822.26원 / ▲ 6원 가까이`(빨강 칩). 행 하이라이트 좌→우 0.35초.
+- **도해**: 체인 띠에 **노드③ `6원 가까이 반등`** 추가 — 엣지가 **위로 꺾이는 화살표**(최저 → 반등), 10.90초에 정점과 동시 착지. 노드②는 회색(지난 노드), ③이 앰버.
+
+### C4 `398–568` — 일본은행 앞 방어선 + **체인 4단 회수(이 영상의 결론 그림)**
+- 배경 `bg_04`. `다음 주` 칩 → **`일본은행 금리 결정`(96px, 히어로)**. **816원 선 점선 방어선**(y=700, 좌→우 13.9→15.6초 진행, 40px/초 흐름). `816원 선` 칩. **`지켜질까?`(132px)**.
+- **도해 회수(필수)**: y≈770~930 에 **4노드 가로 흐름** — `엔화 약세` → `19년 만에 최저` → `6원 가까이 반등` → **`일본은행 결정 ?`**(앰버, `?` 132px, 0.5~1.1Hz 맥동). 노드 4개가 15.6 / 15.9 / 16.2 / 16.5초에 순차 점등.
+- 좌하단 사실 칩 3개 `12·07 816.28` · `12·11 822.26` · `19년 만의 최저` 순차 점등. **프레임 568도 움직이는 중**(노드 후광·`?` 맥동).
+- 진행 레일 4칸(모두 지남 표시, 4번 앰버).
+
+### 5-9. 읽기·박자 규칙 (A2E 구조에서 온 것)
+- 화면 글자는 **읽기 시간 `max(1.5s, 어절×0.35+0.5)` 이상** 머문다. 음성이 읽는 문안은 **말하기 0.2~0.3초 전** 등장.
+- 요소 등장 0.35~0.6s / 퇴장은 등장의 70% / 큰 이동 0.7~1.0s, 이징 ease-out·ease-in·easeInOut.
+- **샷 끝 안정기 ≥30f**(마지막 요소 착지 후 전환까지), **최장 정지 ≤3s**, 컷은 액션 중에.
+
+## 6. E단계 — 렌더 → 먹싱 → 검사
+
+**6-1. 먼저 8장**(`t=0.5, 2.0, 3.9, 5.6, 7.9, 10.9, 12.6, 16.8`)을 뽑아 클로드가 직접 본다 — **"사진이 보이나 / 글자가 사진 위에서 읽히나 / 빈 칸이 없나 / 흰 스윕·스캔라인이 없나"** 4가지. 고치기는 **태스크 지시문 수정 → 재실행**으로만, 3회 초과 금지.
+**6-2. 렌더**: 569프레임 고정 → `ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0` = **569**(±1이면 `-frames:v 569` 재인코딩).
+**6-3. 먹싱**
+```bash
+ffmpeg -y -i out/draft.mp4 -i audio_341.mp3 -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k \
+  -ar 48000 -ac 1 -t 18.9667 -movflags +faststart out/director_349_a2e_demo.mp4
+```
+**6-4. 검사(전부 실행, 결과를 §7 4항 표로)** ① `ffprobe`: 1920×1080·30fps·569f·18.9667±0.02s·오디오 `start_time 0`·`h264/yuv420p/aac` ② `blackdetect=d=0.2:pix_th=0.10` **0** · `freezedetect=n=-60dB:d=1.0` **0** · `silencedetect=noise=-40dB:d=2.0` **0** ③ **모션**: 연속 프레임 평균절대차 → 0.5% 이상 움직인 프레임 쌍 비율(**1·2번과 같은 자**) ④ **정지**: 최장 정지 초·2초+ 정지 구간 수·마지막 프레임 쌍 차이 ⑤ **밀도**: `t=2.0·5.6·10.9·16.8` 4×3 격자(480×270)에서 배경 대비 채널차>12 픽셀 비율 — **12칸 모두 8% 이상** ⑥ **싱크**: 123·244·398 프레임 전환 시작, 10.90초 착지 ⑦ **리터럴**: `storyboard.json` 의 문자열이 `facts.json` 밖이면 **0건**(아니면 고쳐 재렌더) ⑧ **금지 효과**: 코드에서 `sweep|scanline|grain|flare|flash` grep **0건** ⑨ **Contact Sheet**: 6컷(2.0·5.6·7.9·10.9·12.6·16.8) 3×2 타일 640×360 + 36px 라벨 띠 → **1920×792 PNG**.
+
+## 7. F단계 — 산출물·보고
+
+**7-1. 드라이브** `G:\내 드라이브\shorts-queue\director_compare_349\`
+`director_349_a2e_demo.mp4` · `director_349_contact_sheet.png` · `design/`(**`SPEC.md`·`storyboard.json`·`facts.json`·`taskflow.md`·`tasks/T1..T7.txt`·`logs/fallback_log.txt`·`logs/T?.json`**) · `frames/`(6-1 8장) · `assets/`(재사용 4장 + `bg_manifest.json` 사본) · `qa_349.json`. 복사 후 **크기·재생시간을 원본과 대조**해 적는다.
+
+**7-2. 리포 보고서** `docs/reports/349_a2e_demo_report.md` — 7절:
+1. **참고 저장소**: 경로·HEAD `3bb0679`·라이선스 PolyForm Noncommercial(상업 불가 명시)·**읽은 문서 목록(이름·bytes)**·**복사한 파일 0개**·`npm`/`npx`/그쪽 스크립트 미실행.
+2. **구조 채택표**: A2E 의 (사실 대장·프레임 계약·결정론·주인공+빛·움직임 예산·QC 미터·에이전트 분업·Remotion) 8항목 각각 **채택/변형/버림 + 이유 1줄**, 그리고 우리 `storyboard.json`/`SPEC.md` 로 어떻게 옮겼는지.
+3. **클로드 몫 vs 무료 체인 몫**: 클로드가 쓴 파일(설계 4종 + 태스크 7개)의 줄수·글자수, **구현 코드 0줄**이라는 진술과 근거(`find proj -name *.py -newer` 등은 신뢰 불가 → 태스크 로그와 `proj` 파일별 `logs` 대조로 서술). **그리고 §4 표의 fallback 실행 기록**: 태스크별 `ok`·`label`(provider/model)·`turns`·`seconds`·재시도 횟수·실패 사유. **총 모델 호출 수·총 소요·비용 0원**.
+4. **제작 수치**: 해상도·fps·프레임·길이·오디오 오프셋·용량·비트레이트·블랙/프리즈/무음·**모션 %**·**4×3 여백 표**·**최장 정지·끝 안정기**·싱크 프레임·`factscan` 0건·금지효과 grep 0건·배경 4장 라이선스·**결정론 확인(같은 명령 2회 → 프레임 3장 sha256 동일)**.
+5. **4컷 표**: 시간·레이어·**도해 진척(노드 몇 개)**·카피·그 컷에서 새로 움직인 것.
+6. **1·2·3 정직 비교(본체)**: 항목 표(설치·구조 참고 비용 / 클로드 토큰·시간 / 구현 코드 작성자 / 렌더 시간 / 여백 밀도 / 모션 / 정지 / 화면 도약의 원인 / 결함 / 15분 확장성) + **"3번이 실제로 해 준 것"**. **솔직하게**: ① 구조(프레임 계약·사실 대장·미터)는 **우리 문서 자산으로 남길 가치가 있는가** ② 무료 체인이 코드를 감당했는가(태스크 성공률·사람이 고쳐야 했는가) ③ 클로드가 직접 썼을 때(2번: 465초·$1.10)와 비교해 **시간·품질 트레이드오프**. 숫자가 불리하면 불리하게 적는다.
+7. **15분 롱폼 판단**: 좋았던 점 2~3 · 막힌 점 2~3 · 예상 병목(도해 노드 수·컷 80~150개·무료 체인 속도·배경 에셋) · "3번 구조를 우리 파이프라인에 남길지" 의견 1줄(무료 체인은 **보조**로 남기고 설계·검수는 클로드/사람이냐, 등).
+
+**7-3. 커밋**
+```bash
+cd /d/shorts-maker && git add docs/reports/349_a2e_demo_report.md && \
+  git commit -m "docs(349): Anything2Explainer 구조 자체 컨버전·무료 체인 구현 시범편 보고서" && git push origin main
+```
+(`tools/git_push_locked.py` 가 rebase 로 실패하면 `git push origin main` 한 번, 그 뒤 실패면 `git pull --rebase` 1회. `queue/` 스테이징 금지.)
+- 마지막 줄 요약:
+  `RESULT {"a2e_head":"3bb0679","ref":"D:\\\\tools\\\\Anything2Explainer","license":"PolyForm-NC-1.0.0","copied_files":0,"design":{"spec":0,"storyboard_cuts":4,"nodes":4,"tasks":7},"claude_code_lines":0,"fallback":{"tasks_ok":0,"tasks_fail":0,"retries":0,"calls":0,"seconds":0,"providers":[]},"route":"pillow","bg":{"reused":4,"new":0},"video":{"w":1920,"h":1080,"fps":30,"frames":569,"dur":18.967,"audio_offset":0.0,"bytes":0},"qa":{"probe":"pass","black":0,"freeze":0,"silence":0},"motion":{"moving_pairs_pct":0,"longest_static_s":0,"end_hold_f":0},"density":{"min_zone_pct":0},"facts":{"violations":0},"banned_fx":{"grep_hits":0},"sheet":"6cut","drive":"ok|fail","commit":"<sha>"}`
+
+## 8. 중간 보고 (T+60분)
+- T+60분에 렌더 코드가 **아직 안 돌면** `tell` 대신 `logs/fallback_log.txt` 마지막 20줄과 함께 **`out/partial`** 에 지금까지의 still·`design/` 을 드라이브 `director_compare_349\partial\` 에 올리고 계속 진행한다.
+- **태스크 7개 중 3개 이상 실패**하면 그 시점에서 "무료 체인 한계" 결론으로 전환: 실패 태스크·사유·모델명을 적고, **T5·T6 이 살아 있으면 그걸로 최소 영상**을 만들고(도해 일부만), 아니면 보고서만 낸다. **클로드가 코드를 메우지 않는다.**
+
+## 9. 멈춰야 할 때 (T+150분)
+- 렌더가 돌면 **죽이지 않는다.** `out/`·`frames/` 일부·로그 마지막 20줄·`design/`·`logs/` 를 드라이브 `director_compare_349\partial\` 에 올리고 보고서에 "미완 — 렌더 진행 중, 이어서 실행할 명령: …" 을 적는다. `RESULT` 의 `video` 는 `null`.
+- clone·무료 체인·렌더가 모두 막히면 **거기서 멈추고** 무엇이 막혔는지·무엇이 있으면 되는지 한 줄로. 추측으로 다른 시스템을 설치하지 않는다.
+
+## 10. 완료 조건
+- [ ] `D:\tools\Anything2Explainer` clone(HEAD `3bb0679`) — **읽기만**, 복사 0, `npm`/`npx`/스크립트 실행 0, `~/.claude/skills` 45→45.
+- [ ] `D:\shorts-maker` 변경 0(보고서 커밋 제외).
+- [ ] 설계 4종(`SPEC.md`·`storyboard.json`·`facts.json`·`taskflow.md`) + 태스크 7개가 `D:\tools\a2e349` 에 있고 **클로드가 쓴 구현 코드 0줄**.
+- [ ] 구현 코드 전부 `fallback_coder`(무료 5단 체인)가 작성 — 태스크별 `ok/label/turns/seconds` 기록 + 총 호출·총 시간 기재.
+- [ ] `director_349_a2e_demo.mp4` = 1920×1080 · 30fps · **569프레임** · 18.94~18.99초 · 오디오 오프셋 0 · 블랙 0 · 프리즈 0 · 무음 0.
+- [ ] **흰 빛 스윕·스캔라인 0**(코드 grep 0 · 프레임 육안 확인) · **숫자 롤링 0**(최종값만) · **`facts` 밖 숫자 0**.
+- [ ] 4컷 모두 사진 플레이트 + **인과 도해**(C1 1노드 → C2 2 → C3 3 → C4 4) · 4×3 12칸 ≥8% · 움직인 프레임 쌍 ≥20% · 최장 정지 ≤3s · 끝 안정기 ≥30f.
+- [ ] Contact Sheet 1920×792 6컷 · 드라이브 `director_compare_349\` 에 본체·설계·로그 전부.
+- [ ] `docs/reports/349_a2e_demo_report.md` 푸시(7절 + RESULT). TTS 0회 · 유료 0회 · 업로드 0회.
