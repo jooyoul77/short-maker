@@ -1,0 +1,15 @@
+{
+  "rc": 0,
+  "seconds": 221,
+  "log": "D:\\shorts-maker\\output\\worker\\worker.log",
+  "outputs": [
+    "condensation_tape_v1_cover.png",
+    "condensation_tape_v1_final.mp4",
+    "condensation_tape_v1_meta.txt",
+    "condensation_tape_v1_order.json",
+    "condensation_tape_v1_report.json",
+    "progress.json",
+    "status.json"
+  ],
+  "finished_at": "2026-12-16 08:46:56"
+}
