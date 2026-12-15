@@ -1,0 +1,67 @@
+# 작업 #353 — 🌙 Cozy Block Lofi 공백 깨기: 숲길 90분 본편 + 15초 쇼츠 3편 **공개 업로드**
+
+작성: 금떵이 2026-12-16 00:15 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main)
+기준 커밋: `bb4c392`(스크립트 커밋) — 코드 `cozy_lofi/forest_ep.py` 와 `84_cozy_forest_ep.bat` 는 **이미 커밋돼 있다**(`git pull --ff-only` 로 받는다).
+성격: **실행 전용.** 코드는 다 써 있고 금떵이가 로컬에서 검증했다. 이 작업은 스크립트를 실행하고 보고서 1개를 남긴다.
+- 하는 일: ① `selftest` ② `all --minutes 90` = 유닛 → 곡 사이클 → 30초 미리보기 → 90분 본편 → 쇼츠 3편 → 공개 업로드
+- 이번에 **없는 것**: 이미지·영상 생성 0, I2V 0, TTS 0, ComfyUI 0, 모델 다운로드 0, `pip`/`npm` 0, 코드 수정 0, 새 자산 0.
+- GPU 필요: **없음**(ffmpeg 인코딩만, CPU). 롤백: `git revert <이 지시서 커밋>` + `cozy_lofi/output/cozy_forest_path_*` 파일 삭제. 유튜브에 이미 올라간 영상은 되돌리지 않는다.
+
+## 0. 고정 조건 (어기면 실패)
+
+- **턴 예산 6턴 · 셸 6회.** 렌더·업로드 대기 시간은 예외(합계 60분까지 정상). 그보다 오래 걸려도 중간에 끊지 말고 끝까지 기다린다.
+- 시작: `cd /d D:\shorts-maker && git pull --ff-only && git log --oneline -1` → **시작 HEAD**를 보고서에 적는다.
+- 자산은 **이미 다 있다. 새로 만들지 않는다.**
+  1. 루프(영상): `cozy_lofi/output/cozy317/cozy317_forest_loop_8s.mp4` (1920x1080 24fps, 8.083초, 3,550,950 B). 없으면 스크립트가 `G:\내 드라이브\shorts-queue\cozy_317_preview\` 에서 복사한다.
+  2. 곡: `cozy_lofi/audio/samples/cozy_sample_diffrhythm_tuned_1.mp3` · `_2.mp3` (각 285.0초, 리포에 커밋됨)
+  3. 썸네일: `cozy_lofi/output/cozy317/cozy317_thumb.png` (1280x720)
+- 불가침: `queue/`(워커 몫, 건드리지 않는다) · `.env` · `youtube_uploader.py` · `cozy_lofi/ai_motion_attic.py` · `cozy_lofi/christmas_cabin.py` · `cozy_lofi/short_ep.py` · `studio/`
+- 금지: `git push --force`, `pip install`, ComfyUI·`z_image`·Wan 호출, 새 I2V/TTS, `.env`·토큰 값 출력, `--force` 업로드 옵션.
+- **같은 파일 2번 읽지 않는다.** 아래 §2 명령을 그대로 실행한다. `forest_ep.py` 를 읽어 분석할 필요 없다(모드와 검증 수치는 §1에 있다).
+
+## 1. 이미 확인된 사실 — 다시 조사하지 않는다
+
+- 스크립트: `cozy_lofi/forest_ep.py`. 모드 = `assets|unit|cycle|preview|full|short|upload|all|selftest`(옵션 `--minutes 90 --sec 15 --shorts 3`).
+- 유닛: 8.083초 클립 6번 + 0.5초 크로스페이드 → **45.5초**. 끝↔처음을 접어 붙여 반복 이음새를 없앴다. 로컬 실측 이음새 1.77 / 일반 프레임간 1.08, 인코딩 27초.
+- 곡 사이클: 두 곡 + 3초 크로스페이드, 끝↔처음 접음 → **563.9초**. 로컬 실측 끝↔처음 샘플 차 0.028(정상 샘플간 p99.9 = 0.107 보다 작음).
+- 90분 = 5400초. 영상은 유닛 **복사 반복**(`-c copy`)이라 재인코딩 없음. 로컬 검증: 5400초 복사 반복 성공, 오디오 5400초 131MB 생성 확인.
+- 예상 본편: 약 **2.5~2.6GB**(3.75Mbps · 1920x1080 24fps · AAC 192k), 렌더 1~3분, 업로드 20~60분.
+- 제목(고정): `The Quiet Forest Path at Daybreak | Cozy Voxel Ambience for Focus and Sleep`
+- **공개(public) 업로드가 맞다** — 주열님이 3채널 전략 실행을 결정했고, 이 편은 5일 업로드 공백을 깨는 편이다. 공개 여부를 다시 묻지 말고 그대로 올린다.
+- 업로더는 **썸네일 지정을 지원하지 않는다.** 썸네일은 `rendered\cozy_forest_path_thumb.png` 로 복사만 되고, 유튜브 스튜디오에서 **수동 지정**이다(보고서 4번에 적는다). 썸네일 자동화를 새로 만들지 않는다.
+
+## 2. 실행 — 그대로 3줄 (탐색 금지)
+
+```bat
+cd /d D:\shorts-maker
+git pull --ff-only
+studio\.venv\Scripts\python.exe -m cozy_lofi.forest_ep selftest
+studio\.venv\Scripts\python.exe -m cozy_lofi.forest_ep all --minutes 90
+```
+
+`D:\shorts-maker\84_cozy_forest_ep.bat` 를 실행해도 같은 일을 한다(selftest → all).
+
+기대 로그:
+- `유닛 이음새 차이 1~2.5 · 일반 프레임간 0.5~1.5` → `selftest OK`
+- `본편 완료: cozy_forest_path_90min.mp4 90.00분, 2.5~2.6GB`
+- `본편 공개: https://www.youtube.com/watch?v=...` → `쇼츠 1/2/3: https://youtube.com/shorts/...`
+- `업로드 리포트: rendered\cozy_forest_path_upload_report.json`
+
+## 3. 실패했을 때 (다시 만들지 말고 여기까지만)
+
+1. **자산 없음(exit 3)**: `cozy_lofi/output/cozy317/` 과 `G:\내 드라이브\shorts-queue\cozy_317_preview\` 를 보고 **어느 쪽이 비었는지**만 보고한다. I2V 재생성 금지.
+2. **ffmpeg 실패(exit 4)**: stderr 마지막 20줄만 보고서에 붙인다. 코드 수정 금지.
+3. **유튜브/클로드 로그인 풀림(exit 2 · needs_login)**: 재시도 금지, 그대로 보고.
+4. **업로드 실패(exit 5)**: `rendered\cozy_forest_path_upload_report.json` 을 먼저 읽는다. **이미 올라간 본편·쇼츠는 다시 올리지 않는다**(스크립트가 리포트를 보고 건너뛴다. `--force` 금지). 실패한 것만 보고한다.
+5. 렌더는 됐는데 업로드만 실패하면 **본편 mp4는 지우지 않는다**(다음 실행이 그대로 재사용한다).
+
+## 4. 보고 (6필드, 이 순서로)
+
+1. 시작 HEAD · 끝 HEAD
+2. 본편: URL · 길이(초) · 크기(GB) · 공개 상태
+3. 쇼츠 3편: 각 URL · 길이(초)
+4. 썸네일 사본 경로 + "스튜디오에서 수동 지정 필요" 여부
+5. 실패·건너뛴 것과 이유(있으면 stderr 마지막 20줄)
+6. 리포트 경로 2개: `cozy_lofi/output/cozy_forest_path_report.json`, `rendered/cozy_forest_path_upload_report.json`
+
+그리고 위 6필드를 그대로 `docs/reports/353_cozy_forest_90min_report.md` 로 커밋한다(이 파일 하나만. `output/`·`rendered/` 는 gitignore 라 커밋되지 않는다). 커밋·push 는 이 문서 1개만.
