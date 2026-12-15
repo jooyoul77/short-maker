@@ -1,8 +1,0 @@
-[청크 3/8] 파일 studio/publish_all.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다.
-방식: edit. 파일 studio/publish_all.py 에서 old="# ==== 362 APPEND ====" 를 new="<아래 코드>\n\n# ==== 362 APPEND ====" 로 바꾼다(마커는 유지).
-넣을 것:
-1. def _read_json(path: Path): json 읽기. 없음·깨짐이면 None.
-2. def _rows(root: Path = ROOT) -> list[dict]: root/"blog_auto"/"state"/"ledger.jsonl" 를 줄 단위 json 파싱, 깨진 줄·파일 없음은 건너뛰고 dict 만 리스트로.
-3. def _candidates(now: datetime, cfg: dict, rows: list[dict], retry_failed: bool, root: Path, late_ok: bool) -> list[dict]: cfg.get("enabled",True) 가 False 거나 cfg.get("kill_switch") 가 True 면 []. today=now.strftime("%Y-%m-%d"). for p in planned_times(today,cfg): t=datetime.strptime(p["target_at"],"%Y-%m-%d %H:%M"); t>now 면 건너뜀; late_ok False 이고 now > t+timedelta(minutes=LATE_SKIP_MIN) 이면 건너뜀. published = rows 에 date==today and slot==p["slot"] and state=="published" 가 있는지. 항목 {"slot","channel","target_at","reason":"due","published":published}. 그 다음 retry_failed 이면: 어제·오늘 날짜의 rows 중 state=="failed" 인 slot 이 cfg["slots"] 에 있고, 같은 날짜에 published 행이 없고, 이미 목록에 없으면 {"slot","channel":cfg["slots"][slot]["channel"],"target_at":"","reason":"retry","published":False} 추가(slot 당 1건).
-4. def due_slots(now, *, cfg=None, rows=None, retry_failed=False, root=ROOT) -> list[dict]: cfg 없으면 load_schedule(root/"config"/"publish_schedule.json"), rows 없으면 _rows(root). _candidates(...,late_ok=False) 에서 published 가 True 인 항목을 뺀 목록을 반환. 반환 dict 에서 "published" 키는 제거(slot,channel,target_at,reason 만).
-규칙: 타입힌트 유지. print 화살표·이모지 금지(cp949). 따옴표·역슬래시 최소화. 설명·인사·머리말 금지. 응답은 {"tool":"write"|"edit","args":{...}} JSON 하나만. 끝나면 done. 모든 경로는 root / ... 로 만든다. 예외는 밖으로 던지지 말고 결과 dict 에 담는다.

@@ -11,6 +11,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from studio import mini_assistant as ma
+from studio import publish_mini as pm
 
 BG, PANEL, FG, ACC = "#1e1f24", "#2a2c33", "#e6e6e6", "#6aa9ff"
 
@@ -80,6 +81,8 @@ class App:
         self.qbox = tk.Label(right, bg=PANEL, fg=FG, justify="left", anchor="nw", width=48, height=10,
                              font=("Malgun Gothic", 9), wraplength=340)
         self.qbox.pack(fill="x")
+        self.pbox = tk.Label(right, bg=PANEL, fg=FG, justify="left", anchor="nw", width=48, height=4, font=("Malgun Gothic", 9))
+        self.pbox.pack(fill="x", pady=(6, 0))
 
     def _on_engine(self, _e=None):
         rev = {v: k for k, v in ma.engine_labels().items()}
@@ -128,6 +131,7 @@ class App:
         self.note.config(text=t["note"] if t else "")
 
     def _refresh_queue(self):
+        self.pbox.config(text=pm.publish_summary())
         q = ma.read_queue_state()
         if not q["ok"]:
             self.qbox.config(text=q["error"])

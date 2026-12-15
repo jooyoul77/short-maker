@@ -1,0 +1,2 @@
+[수리 F5] 기존 파일 studio/publish_channels.py 만 고친다(read 로 먼저 읽고 edit 로 해당 부분만; old 는 파일에 정확히 1곳). 다른 파일은 건드리지 않는다. 고친 뒤 run 으로 `studio/.venv/Scripts/python.exe -m pytest tests/test_362b_unified_publish.py -q --tb=short -k "14"` 를 돌려 확인하고 done.
+tests/test_362b_unified_publish.py 의 test_14 를 읽고 맞춘다. 문제: youtube_status 가 items 를 못 만든다(0건). root/"rendered" 안의 `*_upload_report.json` 을 glob 해서 각 JSON 의 "episode" 별로 "finished_at" 이 가장 큰 1건만 남긴다. items 항목 키: episode, ok, status, url, error, at. ok 는 모든 최신 항목이 ok 일 때만 True.

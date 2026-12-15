@@ -1,7 +1,0 @@
-[청크 2/8] 파일 studio/publish_all.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다.
-방식: edit. 파일 studio/publish_all.py 에서 old="# ==== 362 APPEND ====" 를 new="<아래 코드>\n\n# ==== 362 APPEND ====" 로 바꾼다(마커는 유지).
-넣을 것:
-1. def _target(day: str, base: str, jitter: int) -> datetime: day 는 YYYY-MM-DD, base 는 HH:MM. datetime.strptime(f"{day} {base}", "%Y-%m-%d %H:%M") + timedelta(minutes=jitter).
-2. def _avoid_round(t: datetime) -> datetime: t.minute % 5 == 0 이면 t += 1분 (한 번이면 충분, while 로 최대 3회).
-3. def planned_times(day: str, cfg: dict | None = None) -> list[dict]: cfg 없으면 load_schedule(). cfg 의 enabled 가 False 여도 계획표 자체는 계산한다. 각 슬롯(sc)에 대해: sc.get("enabled", True) 가 False 면 건너뜀; "weekday" 키가 있고 datetime.strptime(day,"%Y-%m-%d").weekday() != sc["weekday"] 이면 건너뜀. 항목: jit=jitter_for(slot,day,cfg), raw=_target(day, sc["base"], jit). raw 기준으로 정렬한 순서대로 처리: t=_avoid_round(raw); 직전 확정 시각 prev 가 있고 t - prev < timedelta(minutes=MIN_GAP_MIN) 이면 t=_avoid_round(prev + timedelta(minutes=7)). 결과 dict: {"slot","channel":sc["channel"],"base_at":sc["base"],"jitter_min":jit,"target_at":t.strftime("%Y-%m-%d %H:%M")}. 확정 순서 그대로(=target 오름차순) list 반환.
-규칙: 타입힌트 유지. print 화살표·이모지 금지(cp949). 따옴표·역슬래시 최소화. 설명·인사·머리말 금지. 응답은 {"tool":"write"|"edit","args":{...}} JSON 하나만. 끝나면 done. 모든 경로는 root / ... 로 만든다. 예외는 밖으로 던지지 말고 결과 dict 에 담는다.

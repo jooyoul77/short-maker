@@ -1,0 +1,2 @@
+[수리 F2] 기존 파일 studio/publish_times.py 만 고친다(read 로 먼저 읽고 edit 로 해당 부분만; old 는 파일에 정확히 1곳). 다른 파일은 건드리지 않는다. 고친 뒤 run 으로 `studio/.venv/Scripts/python.exe -m pytest tests/test_362b_unified_publish.py -q --tb=short -k "04 or 05 or 06 or 07 or 09"` 를 돌려 확인하고 done.
+문제: planned_times 가 slot["base_at"] 을 읽어 KeyError. config 슬롯 키는 "base"("HH:MM") 이다. slot["base"] 로 읽고, 반환 항목의 "base_at" 에는 그 "HH:MM" 문자열을 넣는다. 또 day 인자가 datetime.date 로 넘어오는 경우가 있으니 str 이 아니면 day.strftime("%Y-%m-%d") 로 문자열화한다(함수 맨 앞).

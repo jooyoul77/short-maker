@@ -1,0 +1,16 @@
+[청크 4/9] 새 파일 studio/publish_status.py 하나만 만든다. 기존 파일은 절대 건드리지 않는다.
+방식: 신규=write(파일 전문, 50줄 이하)
+
+import: json, os, datetime(datetime), pathlib.Path, `from studio.publish_schedule import SCHEMA, RUNS_MAX, STATUS_FILE`
+def write_status_atomic(data: dict, path) -> None
+  path=Path(path); 부모 폴더 mkdir(parents=True, exist_ok=True); tmp=path.with_suffix(".tmp") 에 json.dumps(ensure_ascii=False, indent=1) UTF-8 로 쓰고 os.replace(tmp, path). .tmp 는 남기지 않는다.
+def _read(path) -> dict: 파일 없음/깨짐/dict 아님이면 {} (예외 금지).
+def record_status(entry: dict, *, path=None) -> None
+  path None 이면 STATUS_FILE. d=_read(path); runs=list(d.get("runs",[])) + [entry]; runs=runs[-RUNS_MAX:]; d["schema"]=SCHEMA; d["runs"]=runs; d.setdefault("channels",{}); d.setdefault("generated_at", datetime.now().astimezone().isoformat(timespec="seconds")); write_status_atomic(d, path). 깨진 파일이면 새로 시작.
+def status(*, root=None, now=None, write=True) -> dict
+  root None 이면 `from studio.core.paths import ROOT` 를 함수 안에서 import. now None 이면 datetime.now(). `from studio.publish_channels import channel_status` 와 `from studio.publish_schedule import CHANNELS` 는 함수 안에서 import(순환 방지).
+  path=Path(root)/"state"/"publish_status.json". 기존 runs=_read(path).get("runs",[]). 결과 {"schema":SCHEMA,"generated_at":now.isoformat(timespec="seconds"),"channels":{c:channel_status(c, root=root, now=now) for c in CHANNELS},"runs":runs}. write 참이면 write_status_atomic(결과, path). 결과 반환.
+
+규칙: write 는 파일 전문. 50줄 초과 금지(넘으면 헬퍼를 합치거나 주석을 뺀다). 문자열 따옴표 반드시 닫기. print 에 화살표·이모지 금지(cp949). 설명·인사·코드펜스 금지. 파일 맨 위 첫 줄은 `from __future__ import annotations`.
+응답은 {"tool":"write","args":{"path":"studio/publish_status.py","content":"..."}} JSON 하나. 다 쓴 뒤 {"tool":"run","args":{"cmd":"studio/.venv/Scripts/python.exe -m py_compile studio/publish_status.py"}} 로 확인, 마지막에 {"tool":"done","args":{"summary":"..."}}.
+테스트 계약: tests/test_362b_unified_publish.py (읽어도 되지만 수정 금지).

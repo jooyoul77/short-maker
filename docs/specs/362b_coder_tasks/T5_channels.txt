@@ -1,0 +1,16 @@
+[청크 5/9] 새 파일 studio/publish_channels.py 하나만 만든다. 기존 파일은 절대 건드리지 않는다.
+방식: 신규=write(파일 전문, 50줄 이하)
+
+import: json, pathlib.Path, datetime(datetime), `from studio.publish_schedule import CHANNELS, STATUS_FILE`
+공통 반환 모양: {"channel","ok":bool,"state":str,"last":{"at","url","error"},"items":[...],"pending":int,"error":str}. 모든 함수 예외 금지(try/except → ok False, error 에 사유). 읽기 전용.
+def _j(p) -> dict: json 읽기, 실패하면 {}.
+def youtube_status(*, root, now) -> dict
+  root/"rendered" 의 *_upload_report.json 을 읽어 episode(없으면 파일명) 별로 finished_at 문자열이 가장 큰 1건만 남긴다. items=[{"episode","ok","status","url","error","at"}] (episode 오름차순). ok = items 가 있고 전부 ok. last = at 가장 큰 항목의 {"at","url","error"}. state = "published" if ok else ("failed" if items else "none"). pending=0.
+def naver_status(*, root, now) -> dict
+  root/"blog_auto"/"state"/"status.json" 의 day 가 now 날짜("YYYY-MM-DD")와 같을 때만 slots 중 이름이 "naver_" 또는 "magazine_" 로 시작하는 것을 items=[{"slot","state","url","error","title"}] 로. 파일 없으면 items=[]. pending = root/"blog_drafts" 안의 파일(디렉터리 제외, done/failed 폴더 안은 세지 않음) 수; 폴더 없으면 0 (그 외 드라이브 조회 금지). ok = items 있고 전부 state=="published". last = 마지막 item 의 url/error(at 는 "").
+def channel_status(channel: str, *, root=None, now=None) -> dict
+  root None 이면 `from studio.core.paths import ROOT` 를 함수 안에서 import. now None 이면 datetime.now(). channel "youtube"/"naver" 는 위 함수. "blogger"/"littly" 는 함수 안에서 `from studio.publish_channels_blog import blogger_status, littly_status` (지연 import). 알 수 없는 채널·예외는 {"channel":channel,"ok":False,"state":"error","last":{"at":"","url":"","error":""},"items":[],"pending":0,"error":사유}.
+
+규칙: write 는 파일 전문. 50줄 초과 금지(넘으면 헬퍼를 합치거나 주석을 뺀다). 문자열 따옴표 반드시 닫기. print 에 화살표·이모지 금지(cp949). 설명·인사·코드펜스 금지. 파일 맨 위 첫 줄은 `from __future__ import annotations`.
+응답은 {"tool":"write","args":{"path":"studio/publish_channels.py","content":"..."}} JSON 하나. 다 쓴 뒤 {"tool":"run","args":{"cmd":"studio/.venv/Scripts/python.exe -m py_compile studio/publish_channels.py"}} 로 확인, 마지막에 {"tool":"done","args":{"summary":"..."}}.
+테스트 계약: tests/test_362b_unified_publish.py (읽어도 되지만 수정 금지).

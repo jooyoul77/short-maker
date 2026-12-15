@@ -1,0 +1,20 @@
+[청크 1/9] 새 파일 studio/publish_schedule.py 하나만 만든다. 기존 파일은 절대 건드리지 않는다.
+방식: 신규=write(파일 전문, 50줄 이하)
+
+import: json, copy, datetime, pathlib.Path, 그리고 `from studio.core.paths import ROOT`
+상수(정확히 이 이름·값):
+SCHEMA = "publish_status_v1"; CHANNELS = ("youtube","naver","blogger","littly"); LATE_SKIP_MIN = 90; RUNS_MAX = 200
+SCHEDULE_FILE = ROOT / "config" / "publish_schedule.json"; STATUS_FILE = ROOT / "state" / "publish_status.json"
+DEFAULT_SCHEDULE = 아래 dict 와 값이 완전히 같아야 한다(테스트가 config/publish_schedule.json 과 == 비교):
+{"schema":"publish_schedule_v1","enabled":True,"kill_switch":False,"seed":"v1","timezone":"Asia/Seoul","slots":{
+ "blogger_0800":{"channel":"blogger","base":"08:00","jitter":{"min":0,"max":30}},
+ "naver_1030":{"channel":"naver","base":"10:30","jitter":{"min":-15,"max":25}},
+ "magazine_sat":{"channel":"naver","base":"11:00","weekday":5,"jitter":{"min":-15,"max":25}},
+ "naver_1500":{"channel":"naver","base":"15:00","jitter":{"min":-15,"max":25}},
+ "naver_1930":{"channel":"naver","base":"19:30","jitter":{"min":-15,"max":25}}}}
+def load_schedule(path=None) -> dict
+  path 없으면 SCHEDULE_FILE. 파일 없음/JSON 깨짐/dict 아님이면 copy.deepcopy(DEFAULT_SCHEDULE) (예외 금지). 정상이면 읽은 dict 를 그대로 반환(UTF-8).
+
+규칙: write 는 파일 전문. 50줄 초과 금지(넘으면 헬퍼를 합치거나 주석을 뺀다). 문자열 따옴표 반드시 닫기. print 에 화살표·이모지 금지(cp949). 설명·인사·코드펜스 금지. 파일 맨 위 첫 줄은 `from __future__ import annotations`.
+응답은 {"tool":"write","args":{"path":"studio/publish_schedule.py","content":"..."}} JSON 하나. 다 쓴 뒤 {"tool":"run","args":{"cmd":"studio/.venv/Scripts/python.exe -m py_compile studio/publish_schedule.py"}} 로 확인, 마지막에 {"tool":"done","args":{"summary":"..."}}.
+테스트 계약: tests/test_362b_unified_publish.py (읽어도 되지만 수정 금지).

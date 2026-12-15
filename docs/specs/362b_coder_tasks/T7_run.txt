@@ -1,0 +1,24 @@
+[청크 7/9] 새 파일 studio/publish_run.py 하나만 만든다. 기존 파일은 절대 건드리지 않는다.
+방식: 신규=write(파일 전문, 55줄 이하)
+
+import: json, os, subprocess, sys, datetime(datetime,timedelta), pathlib.Path; `from studio.publish_due import due_slots, skip_reasons, _rows`; `from studio.publish_status import record_status`; `from studio.publish_schedule import load_schedule`; 그리고 try/except ImportError 로 `from blog_auto.run import run_slot as _run_slot` / `from blog_auto.guard import check as _check` (실패하면 둘 다 None).
+def default_runner(cmd, *, cwd=None, timeout=None): subprocess.run(cmd, cwd=cwd, timeout=timeout, capture_output=True, text=True, encoding="utf-8", errors="replace") 반환.
+def run(channel="all", *, dry_run=True, retry_failed=False, force=False, now=None, root=None, runner=None, slot_runner=None, guard_check=None, alert=None, status_path=None) -> dict
+  반환 {"ok","dry_run","ran":[...],"skipped":[{"slot","reason"}],"failed":[...],"needs_login":[...],"planned":[...]}.
+  root None 이면 `from studio.core.paths import ROOT`(함수 안). root=Path(root). now None 이면 datetime.now(). runner/slot_runner/guard_check/alert 기본값: default_runner/_run_slot/_check/`studio.alerts.record`(함수 안 지연 import, 실패 시 no-op).
+  cfg=load_schedule(root/"config"/"publish_schedule.json") (없으면 기본값). day=now 날짜. planned = `from studio.publish_times import planned_times` 로 planned_times(day,cfg) 중 channel 필터(channel=="all" 이면 전체).
+  dry_run 이면 planned 만 채워 즉시 반환(ok True, 호출 0).
+  cfg.get("kill_switch") 이거나 enabled 거짓이면 skipped=[{"slot":"*","reason":"disabled"}] 로 즉시 반환.
+  state 폴더(root/"state") mkdir. 락 root/"state"/"publish_all.lock"(pid+시각): 90분 안 파일이 있으면 skipped "locked" 반환. 끝나면 락 삭제(try/finally).
+  rows=_rows(root). skipped += skip_reasons(now,cfg=cfg,rows=rows) 중 channel 필터 통과분(slot,reason 만).
+  대상 = due_slots(now,cfg=cfg,rows=rows,retry_failed=retry_failed,root=root) 를 채널 필터링. 각 대상(slot,channel): 채널이 naver/blogger 만 실행한다.
+    slot_runner 또는 guard_check 가 None 이면 skipped "blog_auto 없음". 아니면 g=guard_check(slot, now, 블로그 설정 dict(root/"blog_auto"/"config"/"blog_auto_schedule.json 을 json 으로, 없으면 {}), rows); g=="outside_window" 이면 force_=True, g 가 None 이면 force_=force, 그 외 사유면 skipped.append({"slot","reason":g}) 하고 다음으로.
+    res=slot_runner(slot, now, publish=True, force=force_) (예외는 잡아 failed 로). state=str(res.get("state","")): "needs_login" 포함이면 needs_login, state in ("failed","error") 또는 res.get("ok") is False 이면 failed, 아니면 ran.
+  channel=="littly" 이면(명시했을 때만): retry_failed 이고 이전 runs 의 마지막 littly 항목 state 가 needs_login 이면 건너뜀(skipped). 아니면 r=runner([sys.executable,"scripts/littly_sync.py","--list"], cwd=str(root), timeout=300): returncode 2 -> needs_login, 0 -> ran, 그 외 -> failed(reason=stderr 앞 200자). youtube 는 skipped "no_auto_upload".
+  retry_failed 이고 littly 인 경우 이전 기록은 status_path(기본 root/"state"/"publish_status.json")의 json runs 에서 읽는다.
+  항목마다 record_status({"at":now.isoformat(timespec="seconds"),"channel","action":"run","ok","state","subject":slot 또는 "littly","detail","report":""}, path=status_path 기본값) 호출. failed 이면 alert("publish_failed", subject, reason, source="publish_all"), needs_login 이면 alert("needs_login", subject, reason, source="publish_all") — 각각 try/except 로 감싼다.
+  ok = not failed and not needs_login.
+
+규칙: write 는 파일 전문. 55줄 초과 금지(넘으면 헬퍼를 합치거나 주석을 뺀다). 문자열 따옴표 반드시 닫기. print 에 화살표·이모지 금지(cp949). 설명·인사·코드펜스 금지. 파일 맨 위 첫 줄은 `from __future__ import annotations`.
+응답은 {"tool":"write","args":{"path":"studio/publish_run.py","content":"..."}} JSON 하나. 다 쓴 뒤 {"tool":"run","args":{"cmd":"studio/.venv/Scripts/python.exe -m py_compile studio/publish_run.py"}} 로 확인, 마지막에 {"tool":"done","args":{"summary":"..."}}.
+테스트 계약: tests/test_362b_unified_publish.py (읽어도 되지만 수정 금지).

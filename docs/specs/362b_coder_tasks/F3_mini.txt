@@ -1,0 +1,2 @@
+[수리 F3] 기존 파일 studio/publish_mini.py 만 고친다(read 로 먼저 읽고 edit 로 해당 부분만; old 는 파일에 정확히 1곳). 다른 파일은 건드리지 않는다. 고친 뒤 run 으로 `studio/.venv/Scripts/python.exe -m pytest tests/test_362b_unified_publish.py -q --tb=short -k "30 or 31"` 를 돌려 확인하고 done.
+문제: (1) 채널 항목에는 "status" 키가 없고 "ok"(bool) 가 있다 -> data["channels"][ch].get("ok"), .get("state",""), .get("pending",0) 로 쓴다. (2) f-string 안에 같은 따옴표를 중첩하지 말고 먼저 c=data["channels"].get(ch,{}) 로 꺼낸다. (3) path 가 str 이어도 되게 Path(path) 로 감싼다. 줄은 "youtube OK published 대기0" 모양, 정확히 4줄.

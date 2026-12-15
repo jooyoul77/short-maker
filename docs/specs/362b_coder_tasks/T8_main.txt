@@ -1,0 +1,20 @@
+[청크 8/9] 새 파일 studio/publish_all.py 하나만 만든다. 기존 파일은 절대 건드리지 않는다.
+방식: 신규=write(파일 전문, 50줄 이하)
+
+import: sys, argparse, json, datetime(datetime), pathlib.Path, 재노출:
+from studio.publish_schedule import SCHEMA, CHANNELS, LATE_SKIP_MIN, RUNS_MAX, SCHEDULE_FILE, STATUS_FILE, DEFAULT_SCHEDULE, load_schedule
+from studio.publish_times import jitter_for, planned_times
+from studio.publish_due import due_slots
+from studio.publish_status import record_status, status
+from studio.publish_channels import channel_status
+from studio.publish_run import run
+def main(argv=None) -> int
+  인자: --status, --json, --dry-run(기본 동작), --publish, --channel {all,youtube,naver,blogger,littly}(기본 all), --retry-failed, --tick, --date YYYY-MM-DD, --root PATH(기본 코드의 ROOT = `from studio.core.paths import ROOT`).
+  --status: s=status(root=root). --json 이면 json.dumps(s, ensure_ascii=False) 한 개만 print. 아니면 채널마다 한 줄 "채널 OK|NG 상태 대기N 오류" 표를 print.
+  --tick 또는 --publish: r=run(args.channel, dry_run=False, retry_failed=args.retry_failed, root=root). 결과를 --json 이면 json 한 개, 아니면 ran/skipped/failed 개수 한 줄 print. 반환 코드: needs_login 이 있으면 2, failed 가 있으면 1, 아니면 0.
+  그 외(기본 --dry-run): day=args.date 또는 오늘. now=datetime.now(). cfg=load_schedule(root/"config"/"publish_schedule.json"). planned_times(day,cfg) 를 `slot | 채널 | 기준 | 지터 | 오늘 예정 | 상태` 표로 print(상태: 이미 published(root 의 blog_auto ledger 에서 `studio.publish_due._rows(root)`)면 발행됨, 예정 시각이 지났으면 지남, 아니면 대기). 반환 0. 화살표·이모지 금지.
+  if __name__=="__main__": sys.exit(main())
+
+규칙: write 는 파일 전문. 50줄 초과 금지(넘으면 헬퍼를 합치거나 주석을 뺀다). 문자열 따옴표 반드시 닫기. print 에 화살표·이모지 금지(cp949). 설명·인사·코드펜스 금지. 파일 맨 위 첫 줄은 `from __future__ import annotations`.
+응답은 {"tool":"write","args":{"path":"studio/publish_all.py","content":"..."}} JSON 하나. 다 쓴 뒤 {"tool":"run","args":{"cmd":"studio/.venv/Scripts/python.exe -m py_compile studio/publish_all.py"}} 로 확인, 마지막에 {"tool":"done","args":{"summary":"..."}}.
+테스트 계약: tests/test_362b_unified_publish.py (읽어도 되지만 수정 금지).

@@ -1,87 +1,56 @@
-"""Publish all helper utilities."""
 from __future__ import annotations
-import argparse
-import copy
-import json
-import os
-import random
-import subprocess
+
 import sys
-import time
-from datetime import datetime, timedelta
+import argparse
+import json
+import datetime
 from pathlib import Path
-from studio import alerts
 
-ROOT = Path(__file__).resolve().parents[1]
-SCHEMA = "publish_status_v1"
-CHANNELS = ("youtube", "naver", "blogger", "littly")
-SCHEDULE_FILE = ROOT / "config" / "publish_schedule.json"
-STATUS_FILE = ROOT / "state" / "publish_status.json"
-LATE_SKIP_MIN = 90
-RUNS_MAX = 200
-MIN_GAP_MIN = 5
-LOCK_STALE_MIN = 90
+from studio.publish_schedule import SCHEMA, CHANNELS, LATE_SKIP_MIN, RUNS_MAX, SCHEDULE_FILE, STATUS_FILE, DEFAULT_SCHEDULE, load_schedule
+from studio.publish_times import jitter_for, planned_times
+from studio.publish_due import due_slots
+from studio.publish_status import record_status, status
+from studio.publish_channels import channel_status
+from studio.publish_run import run
 
-DEFAULT_SCHEDULE = {
-    "schema": "publish_schedule_v1",
-    "enabled": True,
-    "kill_switch": False,
-    "seed": "v1",
-    "timezone": "Asia/Seoul",
-    "slots": {
-        "blogger_0800": {
-            "channel": "blogger",
-            "base": "08:00",
-            "jitter": {"min": 0, "max": 30},
-        },
-        "naver_1030": {
-            "channel": "naver",
-            "base": "10:30",
-            "jitter": {"min": -15, "max": 25},
-        },
-        "magazine_sat": {
-            "channel": "naver",
-            "base": "11:00",
-            "weekday": 5,
-            "jitter": {"min": -15, "max": 25},
-        },
-        "naver_1500": {
-            "channel": "naver",
-            "base": "15:00",
-            "jitter": {"min": -15, "max": 25},
-        },
-        "naver_1930": {
-            "channel": "naver",
-            "base": "19:30",
-            "jitter": {"min": -15, "max": 25},
-        },
-    },
-}
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--status', action='store_true')
+    parser.add_argument('--json', action='store_true')
+    parser.add_argument('--dry-run', action='store_true')
+    parser.add_argument('--publish', action='store_true')
+    parser.add_argument('--channel', choices=['all', 'youtube', 'naver', 'blogger', 'littly'], default='all')
+    parser.add_argument('--retry-failed', action='store_true')
+    parser.add_argument('--tick', action='store_true')
+    parser.add_argument('--date')
+    parser.add_argument('--root', default=Path('from studio.core.paths import ROOT'))
+    args = parser.parse_args(argv)
 
-def load_schedule(path: Path | None = None) -> dict:
-    p = path or SCHEDULE_FILE
-    try:
-        with p.open() as f:
-            data = json.load(f)
-        if isinstance(data.get("slots"), dict):
-            if "enabled" not in data:
-                data["enabled"] = True
-            return data
-    except Exception:
-        pass
-    return copy.deepcopy(DEFAULT_SCHEDULE)
-
-def jitter_for(slot: str, day: str, cfg: dict) -> int:
-    sc = cfg["slots"].get(slot, {})
-    jitter_cfg = sc.get("jitter")
-    if isinstance(jitter_cfg, dict):
-        lo = int(jitter_cfg.get("min", 0))
-        hi = int(jitter_cfg.get("max", 0))
-        if lo > hi:
-            lo, hi = hi, lo
-    else:
+    if args.status:
+        root = Path(args.root)
+        s = status(root=root)
+        if args.json:
+            print(json.dumps(s, ensure_ascii=False))
+        else:
+            for channel, info in s.items():
+                print(f"{channel} {info.get('state','')} {info.get('pending',0)} {info.get('error','')}")
         return 0
-    seed = str(cfg.get("seed", "v1"))
-    rnd = random.Random(f"{seed}:{day}:{slot}")
-    return rnd.randint(lo, hi)
-def _target(day: str, base: str, jitter: int) -> datetime:\n    dt = datetime.strptime(f\"{day} {base}\", \"%Y-%m-%d %H:%M\")\n    return dt + timedelta(minutes=jitter)\n\ndef _avoid_round(t: datetime) -> datetime:\n    for _ in range(3):\n        if t.minute % 5 == 0:\n            t += timedelta(minutes=1)\n        else:\n            break\n    return t\n\ndef planned_times(day: str, cfg: dict | None = None) -> list[dict]:\n    if cfg is None:\n        cfg = load_schedule()\n    slots = cfg.get(\"slots\", [])\n    results = []\n    prev = None\n    for sc in sorted(slots, key=lambda s: _target(day, s[\"base\"], jitter_for(s, day, cfg))):\n        if not sc.get(\"enabled\", True):\n            continue\n        if \"weekday\" in sc and datetime.strptime(day, \"%Y-%m-%d\").weekday() != sc[\"weekday\"]:\n            continue\n        jit = jitter_for(sc, day, cfg)\n        raw = _target(day, sc[\"base\"], jit)\n        t = _avoid_round(raw)\n        if prev is not None and (t - prev) < timedelta(minutes=MIN_GAP_MIN):\n            t = _avoid_round(prev + timedelta(minutes=7))\n        results.append({\n            \"slot\": sc.get(\"slot\"),\n            \"channel\": sc.get(\"channel\"),\n            \"base_at\": sc.get(\"base\"),\n            \"jitter_min\": jit,\n            \"target_at\": t.strftime(\"%Y-%m-%d %H:%M\")\n        })\n        prev = t\n    return results\n\n# ==== 362 APPEND ====
+
+    if args.tick or args.publish:
+        root = Path(args.root)
+        r = run(args.channel, dry_run=not args.publish, retry_failed=args.retry_failed, root=root)
+        if args.json:
+            print(json.dumps(r, ensure_ascii=False))
+        else:
+            print(f"{r['ran']} ran, {r['skipped']} skipped, {r['failed']} failed")
+        return 2 if 'needs_login' in r else 1 if 'failed' in r else 0
+
+    day = datetime.datetime.strptime(args.date, '%Y-%m-%d') if args.date else datetime.datetime.now()
+    root = Path(args.root)
+    cfg = load_schedule(root / 'config' / 'publish_schedule.json')
+    for p in planned_times(day, cfg):
+        print(f"{p['slot']} | {p['channel']} | {p['base_at']} | {p['jitter_min']} | {p['target_at']} | 대기")
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())

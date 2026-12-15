@@ -1,0 +1,14 @@
+[청크 6/9] 새 파일 studio/publish_channels_blog.py 하나만 만든다. 기존 파일은 절대 건드리지 않는다.
+방식: 신규=write(파일 전문, 40줄 이하)
+
+import: json, pathlib.Path, datetime(datetime). (publish_schedule 를 import 하지 않는다.)
+공통 반환 모양: {"channel","ok","state","last":{"at","url","error"},"items":[...],"pending":int,"error":str}. 예외 금지.
+def blogger_status(*, root, now) -> dict
+  root/"blog_auto"/"state"/"status.json" 의 slots["blogger_0800"] (day 가 now 날짜와 같을 때만) 에서 state/url/error 를 읽는다. items=[{"slot":"blogger_0800","state","url","error"}] (없으면 []). ok = state=="published". last={"at":"","url","error"}. pending=0.
+  추가로 try: `from studio.tools import blogger_indexing as bi; st = bi.load_state()` (인자 없음) 로 색인 요약을 뽑아 반환 dict 에 "index" 키로 {"tracked":len(st) 또는 0} 정도만 넣는다. 어떤 예외(ImportError 포함)든 삼키고 "index":{} 로 둔다.
+def littly_status(*, root, now) -> dict
+  root/"rendered"/"littly_sync_report.json" 읽기. 없음/깨짐이면 ok False, error "리포트 없음", state "none". 있으면 ok=bool(report.get("ok")), error=str(report.get("error","")), last={"at":finished_at,"url":"","error":error}, items=[{"number","title","ok","error"}], state "published" if ok else "failed". pending=0.
+
+규칙: write 는 파일 전문. 40줄 초과 금지(넘으면 헬퍼를 합치거나 주석을 뺀다). 문자열 따옴표 반드시 닫기. print 에 화살표·이모지 금지(cp949). 설명·인사·코드펜스 금지. 파일 맨 위 첫 줄은 `from __future__ import annotations`.
+응답은 {"tool":"write","args":{"path":"studio/publish_channels_blog.py","content":"..."}} JSON 하나. 다 쓴 뒤 {"tool":"run","args":{"cmd":"studio/.venv/Scripts/python.exe -m py_compile studio/publish_channels_blog.py"}} 로 확인, 마지막에 {"tool":"done","args":{"summary":"..."}}.
+테스트 계약: tests/test_362b_unified_publish.py (읽어도 되지만 수정 금지).

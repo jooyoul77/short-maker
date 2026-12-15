@@ -1,0 +1,2 @@
+[수리 F6] 기존 파일 studio/publish_run.py 만 고친다(read 로 먼저 읽고 edit 로 해당 부분만; old 는 파일에 정확히 1곳). 다른 파일은 건드리지 않는다. 고친 뒤 run 으로 `studio/.venv/Scripts/python.exe -m pytest tests/test_362b_unified_publish.py -q --tb=short -k "20 or 21 or 22 or 23 or 24 or 25 or 26 or 12 or 13 or 29"` 를 돌려 확인하고 done.
+문제: run() 안에서 planned_times 를 부를 때 day 로 datetime.date 를 넘겨 TypeError 가 난다. day 는 반드시 now.strftime("%Y-%m-%d") 문자열로 넘긴다(planned_times, due_slots, skip_reasons 호출 전부 확인). tests/test_362b_unified_publish.py 의 D 구간(test_20~26)과 test_12·13 을 읽고 계약에 맞는지 확인하며, 실패하면 그 원인만 edit 로 고친다.

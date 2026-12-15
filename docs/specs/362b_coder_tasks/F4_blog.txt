@@ -1,0 +1,2 @@
+[수리 F4] 기존 파일 studio/publish_channels_blog.py 만 고친다(read 로 먼저 읽고 edit 로 해당 부분만; old 는 파일에 정확히 1곳). 다른 파일은 건드리지 않는다. 고친 뒤 run 으로 `studio/.venv/Scripts/python.exe -m pytest tests/test_362b_unified_publish.py -q --tb=short -k "16 or 17"` 를 돌려 확인하고 done.
+문제: (1) blogger_status 의 반환 "channel" 은 "blogger" 여야 한다(지금 "blogger_0800"). (2) littly_status 는 리포트 파일이 없을 때 error 가 정확히 "리포트 없음" 이어야 한다(지금 긴 문장). 파일이 있으나 깨졌을 때만 다른 문장.

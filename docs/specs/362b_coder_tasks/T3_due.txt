@@ -1,0 +1,17 @@
+[청크 3/9] 새 파일 studio/publish_due.py 하나만 만든다. 기존 파일은 절대 건드리지 않는다.
+방식: 신규=write(파일 전문, 50줄 이하)
+
+import: json, datetime(datetime,timedelta), pathlib.Path, `from studio.publish_times import planned_times`, `from studio.publish_schedule import LATE_SKIP_MIN`
+def _rows(root) -> list[dict]: root/"blog_auto"/"state"/"ledger.jsonl" 를 줄 단위 json 으로 읽는다. 없음/깨진 줄은 무시(예외 금지).
+def due_slots(now, *, cfg=None, rows=None, retry_failed=False, root=None) -> list[dict]
+  now 는 naive datetime. cfg None 이면 planned_times 기본값을 쓰고 kill_switch/enabled 는 cfg(없으면 DEFAULT 와 같은 True/False) 로 본다 — cfg 가 없으면 `from studio.publish_schedule import load_schedule` 로 읽는다.
+  cfg.get("kill_switch") 가 참이거나 cfg.get("enabled", True) 가 거짓이면 [] 반환.
+  rows None 이면 _rows(root)(root None 이면 Path(".")).
+  day=now 의 "YYYY-MM-DD". planned_times(day, cfg) 각 항목 p: target=datetime.strptime(p["target_at"], "%Y-%m-%d %H:%M"). target <= now <= target + LATE_SKIP_MIN분 이고, rows 에 {"date":day,"slot":slot,"state":"published"} 가 없으면 {"slot","channel","target_at","reason":"due"} 추가(경계 포함).
+  retry_failed 이면 어제(now-1일)·오늘 날짜의 state=="failed" 행을 모아, 같은 (date,slot) 에 published 행이 있으면 제외하고 {"slot","channel"(cfg 슬롯 설정에서 없으면 ""),"target_at":"","reason":"retry"} 로 추가(슬롯 중복 1건). 이미 due 로 들어간 슬롯은 중복 추가 금지.
+def skip_reasons(now, *, cfg, rows) -> list[dict]
+  오늘 planned 슬롯 중: target<=now 이고 오늘 published 행 있음 -> {"slot","channel","reason":"already_published"}; published 아닌데 now > target+LATE_SKIP_MIN분 -> {"slot","channel","reason":"late_skip"}. 그 외(아직 시각 전·due)는 넣지 않는다.
+
+규칙: write 는 파일 전문. 50줄 초과 금지(넘으면 헬퍼를 합치거나 주석을 뺀다). 문자열 따옴표 반드시 닫기. print 에 화살표·이모지 금지(cp949). 설명·인사·코드펜스 금지. 파일 맨 위 첫 줄은 `from __future__ import annotations`.
+응답은 {"tool":"write","args":{"path":"studio/publish_due.py","content":"..."}} JSON 하나. 다 쓴 뒤 {"tool":"run","args":{"cmd":"studio/.venv/Scripts/python.exe -m py_compile studio/publish_due.py"}} 로 확인, 마지막에 {"tool":"done","args":{"summary":"..."}}.
+테스트 계약: tests/test_362b_unified_publish.py (읽어도 되지만 수정 금지).
