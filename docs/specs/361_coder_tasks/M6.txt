@@ -1,0 +1,12 @@
+[청크 5/12] 파일 studio/fallback_coder.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다. 지금 바로 edit 도구 1번으로 아래 old 를 new 로 바꾸고 done. 읽기 불필요. 응답은 {"tool":"edit","args":{"path":"studio/fallback_coder.py","old":...,"new":...}} JSON 하나만. 이 청크는 edit 2번(턴 2개)이다.
+edit1 old=    ap.add_argument("--check", action="store_true")
+ new=그 줄 그대로 + 다음 3줄(들여쓰기 4칸):
+    ap.add_argument("--local-only", action="store_true")
+    ap.add_argument("--think", action=argparse.BooleanOptionalAction, default=None)
+    ap.add_argument("--self-critique", action="store_true")
+edit2 old=    r = run(text, max_turns=a.max_turns, log=print)
+ new=
+    if a.local_only:
+        os.environ["FALLBACK_CODER_LOCAL_ONLY"] = "1"
+    think = a.think if a.think is not None else os.environ.get("OLLAMA_THINK", "").lower() in ("1", "true")
+    r = run(text, max_turns=a.max_turns, log=print, think=think, self_critique=a.self_critique)

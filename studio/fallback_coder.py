@@ -253,14 +253,16 @@ def _diff_stat(root) -> str:
         return ""
 
 
-def run(task_text, root=ROOT, max_turns=None, timeout=None, generate=None, clock=time.monotonic, log=None) -> dict:
+def run(task_text, root=ROOT, max_turns=None, timeout=None, generate=None, clock=time.monotonic, log=None,
+        self_critique=False, critique_generate=None, think=False) -> dict:
     max_turns = max_turns or MAX_TURNS
     timeout = timeout or TIMEOUT
-    generate = generate or _default_generate
+    if generate is None:
+        generate = lambda p: _default_generate(p, think=bool(think))
     log = log or (lambda m: None)
     t0 = clock()
     res = {"ok": False, "provider": "", "model": "", "turns": 0, "seconds": 0.0, "label": "",
-           "steps": [], "error": "", "diff": ""}
+           "steps": [], "error": "", "diff": "", "critiques": 0}
     history: list[str] = []
     bad = 0
 
@@ -291,9 +293,18 @@ def run(task_text, root=ROOT, max_turns=None, timeout=None, generate=None, clock
             res["steps"].append({"turn": turn, "tool": "done", "args": args, "obs": ""})
             return finish(True)
         obs = _clip(run_tool(root, tool, args))
+        if tool == "run" and any(k in obs for k in ("FAILED", "Traceback", "AssertionError", "Error")):
+            obs = _trim_pytest(obs) + "\n" + _CRITIQUE_HINT
         log(f"[fallback-coder] {turn} {tool} {json.dumps(args, ensure_ascii=False)[:120]}")
         res["steps"].append({"turn": turn, "tool": tool, "args": args, "obs": obs[:200]})
         history.append(f"{turn}. {tool}({json.dumps(args, ensure_ascii=False)[:300]}) → {obs}")
+        if self_critique and tool in ("write", "edit") and not obs.startswith("오류"):
+            c = critique(json.dumps(args, ensure_ascii=False)[:3000], generate=critique_generate)
+            if c:
+                res["critiques"] += 1
+                ok_edit = c["tool"] == "edit" and c["args"].get("path") == args.get("path")
+                note = _clip(run_tool(root, "edit", c["args"]))[:100] if ok_edit else "기록만"
+                res["steps"].append({"turn": turn, "tool": "critique", "args": c["args"], "obs": note})
     return finish(False, f"턴 상한 {max_turns} 도달")
 
 
@@ -327,6 +338,9 @@ def main(argv=None) -> int:
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--local-only", action="store_true")
+    ap.add_argument("--think", action=argparse.BooleanOptionalAction, default=None)
+    ap.add_argument("--self-critique", action="store_true")
     a = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -349,7 +363,10 @@ def main(argv=None) -> int:
     if a.dry_run:
         print(build_prompt(text, ROOT, []))
         return 0
-    r = run(text, max_turns=a.max_turns, log=print)
+    if a.local_only:
+        os.environ["FALLBACK_CODER_LOCAL_ONLY"] = "1"
+    think = a.think if a.think is not None else os.environ.get("OLLAMA_THINK", "").lower() in ("1", "true")
+    r = run(text, max_turns=a.max_turns, log=print, think=think, self_critique=a.self_critique)
     print(json.dumps({k: r[k] for k in ("ok", "label", "turns", "seconds", "error", "diff")}, ensure_ascii=False, indent=1))
     return 0 if r["ok"] else 1
 

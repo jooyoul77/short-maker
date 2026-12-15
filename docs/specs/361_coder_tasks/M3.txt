@@ -1,0 +1,3 @@
+[청크 5/12] 파일 studio/fallback_coder.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다. 지금 바로 edit 도구 1번으로 아래 old 를 new 로 바꾸고 done. 읽기 불필요. 응답은 {"tool":"edit","args":{"path":"studio/fallback_coder.py","old":...,"new":...}} JSON 하나만.
+old=           "steps": [], "error": "", "diff": ""}
+new=           "steps": [], "error": "", "diff": "", "critiques": 0}
