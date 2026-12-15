@@ -89,7 +89,7 @@ npx remotion browser ensure 2>&1 | tail -3
 ```
   CLIs: `--sb out/fusion_351/storyboard.json --manifest out/fusion_351/assets/manifest.json --out out/fusion_351/props.json`. 부수 효과로 `remotion/public/{plates,anchor}/`·`public/voice.mp3` 복사 후 sha256 재확인(Remotion은 `public/`만 본다).
 
-**4-2. 컴포넌트 8개**(`src/components/`, 각 120~220줄). 좌표는 props `rect` 그대로 절대배치, 색·글자크기는 `style.palette`·`type_scale_px`만.
+**4-2. 컴포넌트 8개**(`src/components/`, 각 120~220줄). 좌표는 props `rect` 그대로 절대배치, 색·글자크기는 `style.palette`·`type_scale_px`만. (표·pill·카드의 **내부 정렬만 Flex**, 컷 요소의 위치는 rect 절대값 — 표준서 §2-4 "시안 = 계약의 기하")
 | 파일 | 하는 일 |
 |---|---|
 | `Frame.tsx` | 캔버스 + 레일 + 치론 띠(y980,h84) + KenBurns(1.00→1.07, 컷 선형) + 전환 8f 크로스디졸브(흰 플래시 0) |
