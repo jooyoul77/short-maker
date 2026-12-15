@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 7413,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261215-150535_claude_task_340_voice_engine_compare_samples_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-15 17:09:09"
+}
