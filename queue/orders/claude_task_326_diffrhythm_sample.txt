@@ -1,0 +1,204 @@
+# 작업 #326 — DiffRhythm(ASLP-lab) 격리 설치 + 코지 로파이 인스트루멘탈 샘플 2곡
+
+작성: 금떵이 2026-12-15 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 기준 커밋 `f2660e42c5be77e6cb5150242f88becbd07c9dc9`
+성격: `#323`에서 파이썬 합성기(1안)·ACE-Step 1.5(2안) 3곡을 뽑았다. 주열님이 이어서 2순위 오픈소스 모델 **DiffRhythm**(`ASLP-lab/DiffRhythm`, Apache-2.0)도 설치해 코지 로파이 샘플을 뽑아 비교해 보자고 하셨다("디프도해줘"). 이 작업은 `D:\tools\DiffRhythm` 격리 설치 → 가사 없는 인스트루멘탈 로파이 2곡(seed 7801·7802) → `-16 LUFS` → 드라이브 `shorts-queue/cozy_audio_compare/` 업로드까지다.
+**어느 쪽이 좋은지는 주열님이 듣고 정한다. 품질을 스스로 판정해 파일을 버리지 말고 사실만 적는다.**
+GPU 필요: 있음(RTX 4070 SUPER 12GB). 인터넷 필요: GitHub·PyPI·HuggingFace. 유튜브·네이버 업로드 없음.
+
+## 0. 규칙 (어기면 실패)
+1. **격리 설치**: `D:\shorts-maker` 밖 `D:\tools\DiffRhythm` + 그 폴더의 `.venv` 에만 설치한다. `studio\.venv`·`requirements*.txt`·`pyproject.toml`·`D:\tools\ACE-Step-1.5` 는 건드리지 않는다.
+2. `queue/**`, `studio/.env`, `.env`, `rendered/**`, `output/**` 는 읽지도 쓰지도 않는다. 비밀값·토큰을 로그·커밋에 남기지 않는다.
+3. 파일 삭제·이름 변경 금지. `git add -A`·`git push --force`·`git reset --hard`·`git checkout -- .` 금지, `main` 유지, 만진 파일만 add.
+4. **호출 예산**: 셸·편집 호출 합계 **30회** 이내. 같은 실패를 두 번 반복하지 않는다. 실패하면 원인 1줄 + 다음에 필요한 것 1줄로 넘어간다.
+5. **오래 걸린다**: torch 설치 10~25분, 모델 다운로드 5.5GB 10~30분, 생성 곡당 2~10분. 창이 멈춘 것처럼 보여도 **끊지 않는다**. 전체 40~90분 허용.
+6. **D: 여유**: 약 10GB 필요(venv ~3.5GB + 모델 ~5.5GB). 15GB 미만이면 먼저 수치를 보고서에 적고 그래도 진행한다. 설치가 `No space left` 로 죽을 때만 중단한다.
+7. **판정 금지**: 파일을 하나만 남기거나 잘라내지 않는다. 2곡 모두 올리고 사실만 적는다.
+8. **롤백**: 리포 변경은 이 작업 커밋 1개 `git revert <sha>`(샘플 스크립트·mp3·리포트). DiffRhythm 은 `rmdir /s /q D:\tools\DiffRhythm` 로 지우면 리포와 무관. 모델 캐시도 그 안(`pretrained/`).
+
+## 1. 상태 확인 (읽기만)
+```bat
+cd /d D:\shorts-maker
+git pull --ff-only || git pull --rebase
+git log --oneline -3
+powershell -NoProfile -c "'D: free GB = {0:N1}' -f ((Get-PSDrive D).Free/1GB)"
+nvidia-smi --query-gpu=name,memory.total,memory.used --format=csv,noheader
+where uv & uv --version
+dir /b D:\tools
+```
+- 기대: 방금 올린 `claude_task_326_diffrhythm_sample.txt` 가 pull 됨 · D: 여유 15GB 이상(부족하면 수치만 기록) · GPU `NVIDIA GeForce RTX 4070 ... 12282MiB` · `uv` 있음(`#323`에서 설치) · `D:\tools` 에 `ACE-Step-1.5` 가 보임(이쪽은 건드리지 않는다).
+- `uv` 가 없으면: `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"` → 새 셸에서 `%USERPROFILE%\.local\bin\uv.exe` 경로로 쓴다.
+
+## 2. 격리 설치 (`D:\tools\DiffRhythm`)
+### 2-1. 클론 + 파이썬 3.10 venv
+```bat
+mkdir D:\tools 2>nul
+cd /d D:\tools
+git clone --depth 1 https://github.com/ASLP-lab/DiffRhythm.git
+cd /d D:\tools\DiffRhythm
+git log -1 --oneline
+uv venv --python 3.10 .venv
+uv pip install --python .venv\Scripts\python.exe torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cu124
+.venv\Scripts\python.exe -c "import torch;print(torch.__version__, torch.cuda.is_available(), torch.cuda.get_device_name(0))"
+```
+- 기대: `2.6.0+cu124 True NVIDIA GeForce RTX 4070 ...`. torch 다운로드만 2.5GB 라 10~25분 걸릴 수 있다.
+- `uv venv --python 3.10` 이 3.10을 못 찾으면 uv가 자동으로 받는다. 실패하면 `uv python install 3.10` 1회.
+
+### 2-2. 나머지 의존성
+```bat
+cd /d D:\tools\DiffRhythm
+uv pip install --python .venv\Scripts\python.exe -r requirements.txt
+```
+- `requirements.txt` 에는 torch 가 없어서 위에서 따로 넣었다(torchaudio==2.6.0 핀 때문에 torch 2.6.0 이 맞다).
+- 소스 빌드(`nnaudio`·`x_clip`·`muq`·`easydict` 는 sdist 만 있다)에서 멈추면 **1회만**:
+```bat
+uv pip install --python .venv\Scripts\python.exe setuptools wheel
+uv pip install --python .venv\Scripts\python.exe --no-build-isolation nnaudio x_clip easydict muq
+```
+- `bitsandbytes` 에서 멈춰도 추론에는 쓰지 않는다 — 그 패키지만 빼고 나머지를 다시 건다(`uv pip install ... -r requirements.txt` 는 실패 지점부터 다시 간다). `pylance` 도 학습용이니 실패하면 건너뛴다(설치된 것이 있으면 그대로 둔다).
+
+### 2-3. espeak-ng (Windows 필수 · 관리자 설치 불필요)
+DiffRhythm 의 `g2p/utils/g2p.py` 는 **import 시점에** `EspeakBackend("cmn"/"en-us")` 를 만든다 → 가사 없는 인스트루멘탈이라도 espeak-ng DLL 이 없으면 모델 준비 단계에서 죽는다. `.msi` 설치는 UAC(관리자)가 필요하므로 **휠로 넣는다**:
+```bat
+uv pip install --python .venv\Scripts\python.exe espeakng-loader
+.venv\Scripts\python.exe -c "import espeakng_loader;print(espeakng_loader.get_library_path())"
+```
+- 기대: `...\site-packages\espeakng_loader\libespeak-ng.dll` 같은 경로가 찍힌다. 이 DLL 을 다음 단계 스크립트가 `PHONEMIZER_ESPEAK_LIBRARY` 로 넘긴다. (`PHONEMIZER_ESPEAK_PATH` 사용자 환경변수·재부팅은 필요 없다.)
+
+### 2-4. import 확인
+```bat
+cd /d D:\tools\DiffRhythm
+.venv\Scripts\python.exe -c "import os,espeakng_loader;os.environ['PHONEMIZER_ESPEAK_LIBRARY']=str(espeakng_loader.get_library_path());import torch,torchaudio,librosa,phonemizer,x_transformers;from muq import MuQMuLan;print('imports OK', torch.__version__)"
+```
+- 실패하면 마지막 20줄을 보고서 ③ 에 그대로 넣고 6단계로 간다(2안 실패). MuQ 로딩에서 `Weights only load failed`/`UnpicklingError` 가 나면 **1회만** `set TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1` 을 걸고 다시 실행한다.
+
+## 3. 생성 스크립트 (리포에 두고 재사용)
+새 파일 `cozy_lofi/audio/diffrhythm_sample.py`. 아래 뼈대를 쓰되, **클론한 `infer/infer.py`·`infer/infer_utils.py` 를 한 번 열어** 실제 시그니처와 다르면 코드 쪽에 맞춘다(문서·README 보다 코드가 우선).
+```python
+"""DiffRhythm(ASLP-lab, Apache-2.0) 로 코지 로파이 인스트루멘탈 샘플을 뽑는다 (#326 비교용).
+실행: D:\\tools\\DiffRhythm\\.venv\\Scripts\\python.exe cozy_lofi\\audio\\diffrhythm_sample.py --seeds 7801 7802 --audio-length 285 --tag full
+"""
+import argparse, json, os, sys, time
+from pathlib import Path
+
+ROOT = r"D:\tools\DiffRhythm"
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--root", default=ROOT)
+    ap.add_argument("--seeds", type=int, nargs="+", default=[7801, 7802])
+    ap.add_argument("--audio-length", type=int, default=285,
+                    help="95 = DiffRhythm-v1.2-base(95초), 96~285 = v1.2-full")
+    ap.add_argument("--tag", default="full")
+    ap.add_argument("--out", default=str(Path(__file__).resolve().parent / "samples" / "diffrhythm_raw"))
+    ap.add_argument("--prompt", default=("Lo-fi chillhop, warm Rhodes electric piano, "
+                                         "soft boom-bap drums, cozy rainy night, relaxing"))
+    a = ap.parse_args()
+    root = Path(a.root)
+    os.chdir(root)                      # config/, g2p/, infer/example/vocal.npy 가 cwd 기준 상대경로다
+    sys.path.insert(0, str(root))
+    sys.path.insert(0, str(root / "infer"))
+
+    import espeakng_loader
+    os.environ["PHONEMIZER_ESPEAK_LIBRARY"] = str(espeakng_loader.get_library_path())
+    from phonemizer.backend.espeak.wrapper import EspeakWrapper
+    EspeakWrapper.set_library(os.environ["PHONEMIZER_ESPEAK_LIBRARY"])
+
+    import torch, torchaudio
+    from infer.infer import inference          # import 안전( __main__ 가드 )
+    from infer_utils import (get_lrc_token, get_negative_style_prompt,
+                             get_reference_latent, get_style_prompt, prepare_model)
+
+    max_frames = 2048 if a.audio_length == 95 else 6144
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    cfm, tok, muq, vae = prepare_model(max_frames, dev)
+    # 가사 없음 = 인스트루멘탈(빈 lrc → all-zero 토큰) + 네거티브 프롬프트가 보컬을 누른다
+    text, start_time, end_frame, song_duration = get_lrc_token(max_frames, "", tok, a.audio_length, dev)
+    style = get_style_prompt(muq, prompt=a.prompt)
+    neg = get_negative_style_prompt(dev)
+    cond, pred_frames = get_reference_latent(dev, max_frames, False, None, None, vae)
+    out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
+    for seed in a.seeds:
+        torch.manual_seed(seed); torch.cuda.manual_seed_all(seed)   # infer.py 에 시드 인자가 없어 여기서 고정
+        t0 = time.time()
+        songs = inference(cfm_model=cfm, vae_model=vae, cond=cond, text=text, duration=end_frame,
+                          style_prompt=style, negative_style_prompt=neg, start_time=start_time,
+                          pred_frames=pred_frames, batch_infer_num=1,
+                          song_duration=song_duration, chunked=True)
+        p = out / f"seed{seed}_{a.tag}.wav"
+        torchaudio.save(str(p), songs[0], sample_rate=44100)
+        print(json.dumps({"seed": seed, "path": str(p), "seconds": round(time.time() - t0, 1),
+                          "length": round(songs[0].shape[-1] / 44100, 2)}, ensure_ascii=False))
+    print("[diffrhythm] done")
+
+if __name__ == "__main__":
+    main()
+```
+- 핵심 사실(확인함): `prepare_model` 은 `--repo-id` 를 무시하고 **max_frames 로 모델을 고정**한다 — 2048 = `ASLP-lab/DiffRhythm-1_2`(v1.2 base), 6144 = `ASLP-lab/DiffRhythm-1_2-full`. 그래서 `--audio-length 95` = base, 96~285 = full. `--chunked` 는 VAE 디코드만 잘게 나눈다(8GB 대응).
+- 모델은 `D:\tools\DiffRhythm\pretrained` 에 받는다(첫 실행에서 자동, 5.5GB: cfm 2.2GB + vae 0.6GB + MuQ 2.7GB).
+
+## 4. 생성 실행 (285 → 안 되면 190 → 95)
+생성 중 VRAM 피크를 한 번 잰다(첫 곡 도중 다른 창에서 `nvidia-smi --query-gpu=memory.used --format=csv,noheader`).
+```bat
+cd /d D:\shorts-maker
+D:\tools\DiffRhythm\.venv\Scripts\python.exe cozy_lofi\audio\diffrhythm_sample.py --seeds 7801 7802 --audio-length 285 --tag full
+```
+- 성공하면 그 파일 2개를 쓴다. 곡마다 `{"seed":..., "length": 285.0 ...}` 가 찍혀야 한다.
+- `CUDA out of memory` 면 **1회씩** 아래 순서로 내린다(같은 길이 재시도 금지):
+```bat
+D:\tools\DiffRhythm\.venv\Scripts\python.exe cozy_lofi\audio\diffrhythm_sample.py --seeds 7801 7802 --audio-length 190 --tag full190
+D:\tools\DiffRhythm\.venv\Scripts\python.exe cozy_lofi\audio\diffrhythm_sample.py --seeds 7801 7802 --audio-length 95  --tag base
+```
+- 셋 다 OOM 이면 4단계를 실패로 기록하고(보고서 ③ 에 traceback 마지막 20줄) 5단계 mp3 는 만들지 않는다. 그때는 6단계 드라이브 업로드도 건너뛰고 7단계 보고서에 `[ALERT:blocked] DiffRhythm 생성 OOM (<길이>에서)` 1줄을 넣는다. 설치 단계 실패도 같은 방식이다.
+- 생성 중 창이 멈춘 것처럼 보여도 20분은 끊지 않는다.
+
+## 5. -16 LUFS 정규화 + mp3 (2곡)
+곡마다 2패스 loudnorm(측정 → 선형 적용). 샘플레이트는 DiffRhythm 원본 44.1kHz 유지.
+```bat
+ffmpeg -hide_banner -i "<raw.wav>" -af loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json -f null - 2>&1 | findstr /c:"input_i" /c:"input_tp" /c:"input_lra" /c:"input_thresh" /c:"target_offset"
+ffmpeg -hide_banner -y -i "<raw.wav>" -af loudnorm=I=-16:TP=-1.5:LRA=11:measured_I=<input_i>:measured_TP=<input_tp>:measured_LRA=<input_lra>:measured_thresh=<input_thresh>:offset=<target_offset>:linear=true -c:a libmp3lame -b:a 192k -metadata title="Cozy Block Lofi" -metadata comment="DiffRhythm (ASLP-lab, Apache-2.0 code/DiT) generated" "cozy_lofi\audio\samples\cozy_sample_diffrhythm_1.mp3"
+```
+- 둘째 곡은 `_2.mp3`. 측정값은 눈대중 금지, 출력에서 그대로 복사한다.
+- 검증:
+```bat
+ffprobe -v error -show_entries format=duration:stream=sample_rate,channels -of default=nw=1 cozy_lofi\audio\samples\cozy_sample_diffrhythm_1.mp3
+ffmpeg -hide_banner -i cozy_lofi\audio\samples\cozy_sample_diffrhythm_1.mp3 -af loudnorm=print_format=json -f null - 2>&1 | findstr /c:"input_i"
+```
+  기대: 길이 95/190/285초(±2) · 44100Hz 스테레오 · `input_i` **-16.0 ± 1.0**.
+- 원본 wav 는 `cozy_lofi/audio/samples/diffrhythm_raw/` 에 두되 **커밋하지 않는다**(`.gitignore` 한 줄 추가).
+
+## 6. 구글 드라이브 업로드
+```bat
+mkdir "G:\내 드라이브\shorts-queue\cozy_audio_compare" 2>nul
+copy /Y cozy_lofi\audio\samples\cozy_sample_diffrhythm_1.mp3 "G:\내 드라이브\shorts-queue\cozy_audio_compare\"
+copy /Y cozy_lofi\audio\samples\cozy_sample_diffrhythm_2.mp3 "G:\내 드라이브\shorts-queue\cozy_audio_compare\"
+```
++ 같은 폴더에 `들어보기_326.txt` 새로 만든다(UTF-8, 기존 `들어보기.txt` 는 건드리지 않는다):
+```
+코지 BGM 비교 샘플 — DiffRhythm (2026-12-15, #326)
+
+1) cozy_sample_diffrhythm_1.mp3 — DiffRhythm <base/full> · <길이>초 · -16 LUFS · seed 7801
+2) cozy_sample_diffrhythm_2.mp3 — DiffRhythm <base/full> · <길이>초 · -16 LUFS · seed 7802
+   같은 프롬프트로 시드만 다르게. 제작 <곡당 초>초, VRAM 피크 <n>GB.
+
+들어보기 포인트(위 #323 3곡과 견줘서): ① 드럼·베이스가 로파이답게 눌러앉는지 ② 로즈 피아노 화성이 어색하지 않은지
+③ 사람 목소리(허밍·숨소리)가 섞이지 않는지 ④ 285초가 늘어지지 않는지 ⑤ 10시간 본편 배경으로 견디는지
+```
+- 숫자는 실제 측정값으로 채운다. `G:` 미연결이면 `[ALERT:blocked] G: 드라이브 미연결` 1줄 + 원본 경로를 보고서에 적는다.
+
+## 7. 보고서 · 커밋
+`docs/reports/326_diffrhythm_sample_report.md` 새로 작성(짧게, 아래 6개 항목 그대로):
+- ① **결과**: 설치 성공/실패(단계), 생성 성공/실패(어느 길이·모델), mp3 2개 경로, 드라이브 업로드 여부
+- ② **파일**: 2곡의 리포 경로·길이(초)·LUFS·비트레이트, 실행한 명령 원문, DiffRhythm 커밋(`git -C D:\tools\DiffRhythm log -1 --oneline`)·파이썬·torch·모델 repo id(`DiffRhythm-1_2` / `DiffRhythm-1_2-full`)
+- ③ **사실 비교표**(판정 아님, 수치만): 곡당 제작 시간, VRAM 피크, 파일 크기, 설정(seed·audio-length·steps 32·cfg 4.0·chunked, 프롬프트 원문), 실패 시 마지막 오류 20줄
+- ④ **남은 것**: 주열님 청취 후 채택 결정 / 10시간 본편 반영 여부 / **라이선스 사실**: 코드·DiT 가중치는 Apache-2.0 이지만 **VAE 가중치(`ASLP-lab/DiffRhythm-vae`)는 Stability AI Community License** 다(HF `LICENSE.md` 원문: 연 매출 1M USD 미만이면 상업적 사용 무료·`stability.ai/community-license` 등록과 "Powered by Stability AI" 표기 의무, 1M USD 초과 시 라이선스 종료). 수익화 전에 이 조건을 확인해야 한다 — 이 작업에서는 등록·표기 아무것도 하지 않는다.
+- ⑤ **로그**: `git log --oneline -3`, `git status --short`
+- ⑥ **실패 시 다음 한 수** 1줄
+- 커밋(만진 파일만): `feat(cozy): #326 DiffRhythm(ASLP-lab) 격리 설치 + 코지 로파이 인스트루멘탈 2곡`
+  - 함께 커밋: `cozy_lofi/audio/diffrhythm_sample.py`, `cozy_lofi/audio/samples/cozy_sample_diffrhythm_*.mp3`, `docs/reports/326_diffrhythm_sample_report.md`, `.gitignore`(`cozy_lofi/audio/samples/diffrhythm_raw/` 한 줄 추가)
+- 커밋 후 `git push origin main`. 실패해도 보고서 파일은 남기고 원인 1줄.
+
+## 8. 이번에 하지 않는 것
+- 유튜브·네이버 업로드, 영상 렌더·썸네일·재생목록·채널 변경, 10시간 본편 재생성.
+- `make_lofi_bgm.py`·`acestep_sample.py`·`DEFAULT`/프리셋/기존 호출부, `STANDARDS.md`·`docs/cozy-lofi.md` 변경.
+- `D:\tools\ACE-Step-1.5`·`studio\.venv` 오염, DiffRhythm 학습/LoRA/Gradio UI 상시 실행, 추가 모델(DiffRhythm+·DiffRhythm 2) 다운로드.
+- Stability AI 라이선스 등록·표기, 상업 이용 판단.
