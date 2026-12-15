@@ -4470,22 +4470,28 @@
     "qk_698bb74a02c69e25": {
       "name": "claude_task_326_diffrhythm_sample.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:7776:2026-12-15T07:35:06",
-        "pid": 7776,
-        "acquired_at": "2026-12-15 10:59:41",
-        "expires_at": "2026-12-15 11:21:00",
-        "renewed_at": "2026-12-15 11:11:00"
-      },
+      "lease": null,
       "created_at": "2026-12-15 10:54:13",
-      "updated_at": "2026-12-15 10:59:41",
+      "updated_at": "2026-12-15 12:08:47",
       "pending_since": "2026-12-15 10:54:13",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 4143,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261215-105944_claude_task_326_diffrhythm_sample_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "point_bot_latest.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-15 12:08:47"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -4540,7 +4546,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-15 10:59:35"
+    "last_success_at": "2026-12-15 12:08:47"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
