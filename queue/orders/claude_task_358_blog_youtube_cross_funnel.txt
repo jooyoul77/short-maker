@@ -1,0 +1,141 @@
+# 작업 #358 — 무자본 크로스 유입: 블로그↔유튜브 양방향 링크 + 질문형 롱테일 제목·소제목
+
+작성: 금떵이 2026-12-16 00:35 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash
+성격: **#357 후속.** 코드 수정 4파일 + 신규 1파일(`blog_auto/config/cross_links.json`) + 프롬프트 3파일 + 테스트 1파일 + 실측 2회(공개 글 1건 재채점 · 채널 RSS 1회) + 보고서. 유료 0원 · API 키 0개 · 브라우저 0회 · 유튜브 업로드 0회 · 실제 발행 0회.
+한 줄: **"블로그 글에 그날 주제의 유튜브 영상 1개, 유튜브 설명란에 그 주제의 블로그 글 1개, 제목·소제목은 사람이 실제로 묻는 질문형"** 을 코드로 박는다.
+
+> **주열님 지시(2026-12-16 새벽)**: *"무자본 유입 전략(블로그↔유튜브 양방향 크로스 유입 + 질문형 롱테일 제목)도 모두 반영하라."*
+> **선행 조건: `#357` 반드시 완료.** `studio/tools/blog_seo_gate.py`·`studio/tools/blogger_indexing.py`·`blog_auto/state/blogger_indexed.json` 이 없으면 **아무것도 만들지 말고 rc 2 로 즉시 마감**하고 보고서에 `blocked_on_357` 만 적는다(358 이 357 을 다시 구현하지 않는다).
+
+## 0. 목적·상한·금지·롤백·보고 (여섯 줄 고정)
+
+1. **목적**: (a) 블로거 글 본문에 그날 주제와 맞는 `숫자로 읽는 세상` 영상 1개를 **iframe 임베드**(링크 카운트 무영향)로 넣고, (b) 그 채널 쇼츠 설명란에 **관련 블로그 정리글 1개** 슬롯을 만들고, (c) `blog_seo_gate.py` 에 **질문형 롱테일 제목·소제목 규칙 + `trendspyg`/`viral_radar` 키워드 매칭 규칙**을 더한다.
+2. **고칠 파일 — 이 목록 밖 수정 금지**
+   - 신규: `blog_auto/config/cross_links.json` · `tests/test_cross_funnel_358.py` · `docs/reports/358_cross_funnel_report.md`
+   - 수정: `studio/tools/blog_seo_gate.py`(규칙 추가만 — 기존 `SEO-B*`/`SEO-N*` 판정 변경 금지) · `studio/tools/blogger_indexing.py`(`recent_posts()`·`best_match()` 추가) · `blog_auto/publish_blogger.py`(`build_html` 에 임베드 1곳) · `blog_auto/run.py`(영상 주입·`commit_state` 경로 1줄) · `blog_auto/prompts/{base_tone,slot_econ,slot_info}.md` · `stats_longform/shorts_issue_json.py`(`build_meta` 1줄) · `tests/test_issue_short_json.py`(1케이스 추가) · `docs/blog-auto.md`(1줄)
+   - **읽기만**: `blog_auto/checks.py`(`cta_count` 를 그대로 import) · `studio/tools/trend_keywords.py` · `studio/radar_db.py` · `youtube_uploader.py` · `studio/pipeline/product_meta.py`.
+3. **호출 상한**: 클로드 **35턴** · 셸 **60회** · **70분**.
+4. **금지**: 실제 발행(`--publish`·`--preflight`) · 유튜브 업로드·수정 · `queue/` 스테이징 · `.env` 열람 · `pip install` · `data/` 커밋 · **네이버 글에 링크·CTA 추가**(§3-2 — 안전모드·M-004 와 충돌, 스위치 기본 꺼짐) · 기존 `SEO-B*`/`SEO-N*` 심각도 변경 · `checks.py` 수정.
+5. **롤백**: `git revert <sha>` → `rm -f blog_auto/config/cross_links.json blog_auto/state/youtube_recent.json`.
+6. **보고 6필드**: ①시작·끝 HEAD(357 커밋 해시 포함) ②만든/고친 파일 표 ③게이트 G1~G7 결과 ④공개 글 재채점 표(신규 규칙 `SEO-Q*`·`SEO-X*` 판정) ⑤영상 매칭 실측 1건(제목 → 고른 영상 → 고른 블로그 글) ⑥`RESULT {…}`. 맨 위 3줄 요약.
+
+- 시작: `cd /d/shorts-maker && git pull --ff-only && git log --oneline -1`. 기준 `797c627` 이상 + `#357` 결과 커밋.
+- **파이썬 경로**: `PY=/d/shorts-maker/studio/.venv/Scripts/python.exe`.
+- **`# lane: code` 헤더를 쓰지 않는다**(main 워크트리에서 `blog_auto/state` 실측).
+- 같은 파일 2번 읽지 않는다.
+
+## 1. 이미 확인된 사실 — 재조사 금지
+
+1. **`숫자로 읽는 세상` 채널 RSS(키 0·공개)**: `https://www.youtube.com/feeds/videos.xml?channel_id=UCcOqtzY0wzztS-EkhWFoeUw` → `<yt:videoId>`, `<title>`, `<published>`. 2026-12-16 실측 최신 3편: `2532AKxMbp4`(일본 금리 31년 만에 최고… 816원 최저) · `h34HCRjnm3E`(청년미래적금 3차는 2027년 1분기…) · `u5CJMimPyAQ`(셧다운은 막았지만 시한은 3월 19일…). 채널 홈 `https://www.youtube.com/@숫자로_읽는_세상`.
+2. **CTA 카운트(`blog_auto/checks.py:cta_count`)**: `body_markdown` 안의 URL 만 센다. `blogger_econ` 은 `youtube.com|youtu.be` URL 을 `youtube_anchors` 로 +1, 제휴 링크 +1, CTA 문구 문단 +1, 상한 `DEFAULT_CTA_MAX["blogger_econ"] = 1`, `["naver_info"] = 0`. **→ iframe 은 `body_markdown` 이 아니라 HTML 에만 넣으면 카운트 0**(M-004 안전). 반대로 `body_markdown` 에 `[영상](https://youtu.be/…)` 를 넣으면 +1 되어 block 위험.
+3. **`build_html`(`#357` 이후 형태)**: 이미지 3장 → 표 → 본문(h2/h3) → **FAQ 2문항** → 내부링크(`_prev_links`) → 유튜브 CTA 1줄 → disclaimer → JSON-LD 1개. 임베드는 **첫 `<h2>` 바로 뒤**에 1개만 넣는다.
+4. **`stats_longform/shorts_issue_json.py:build_meta(o)`**(178행): `[제목]/[설명]/DISCLAIMER/출처/기준/[고정댓글]/[해시태그]` 를 `NL` 로 잇는다. 기존 테스트 `tests/test_issue_short_json.py:52` 는 `"출처: CME" in m` 같은 **부분 문자열만** 본다 → 블로그 줄을 **조건부로만** 넣으면 깨지지 않는다.
+5. **`blog_auto/run.py:commit_state()`**(45~57행): 커밋 경로가 **명시 목록**(`status.json`·`published.md`·`ledger.jsonl`·`magazine.json`·`index_health.json`·`queue/alerts/*`) → `blog_auto/state/youtube_recent.json` 을 쓰려면 **목록에 1줄 추가**해야 커밋된다.
+6. **`#356` 산출물 `studio/tools/trend_keywords.py`**: `db_path()`(`TRENDS_DB` 또는 `data/trends_archive.db`)·`connect()`·`score()`·`top`. 테이블 `trends(keyword, geo, source, rank, volume_min, fetched_at)`·`keyword_stats(keyword, geo, demand, supply, gap, …)`. **DB 가 없는 PC 에서도 import·호출이 rc 0 이어야 한다**(함수 안 import·DB 없으면 빈 목록).
+7. **`studio/radar_db.py`**: `db_path()`(`RADAR_DB` 또는 `data/viral_radar.db`)·`connect()`·`searches(keyword, result_count, searched_at)`. 읽기 전용.
+8. **`#357` 이 만든 상태 파일**: `blog_auto/state/blogger_indexed.json` — `items[{url,title,published,first_seen,status,submit_count,…}]`, 45편 내외. **블로그 글 → 영상 매칭의 오프라인 소스로 이 파일만 쓴다**(네트워크 0).
+9. **네이버 링크 금지 근거(2026-12-14 안전모드)**: `CHK-SAFE-LINK`(safe 모드에서 링크·CTA 0) + `M-004`(`naver_info` cta_max=0). 두 규칙을 건드리지 않고 네이버 글에 유튜브 링크를 넣을 수 없다 → §3-2.
+
+## 2. A단계 — `blog_auto/config/cross_links.json` (스위치 1장)
+
+```json
+{"schema":"cross_links_v1","updated_at":"2026-12-16",
+ "blogger":{"enabled":true,"mode":"iframe","max":1,"after":"first_h2"},
+ "naver":{"enabled":false,"mode":"link","max":1,"reason":"안전모드·M-004(naver_info cta_max=0) 충돌 — 색인 회복 후 주열님 판단"},
+ "youtube_desc":{"enabled":true,"label":"블로그 정리글","max":1},
+ "question_title":{"require":"warn","scope":["naver_1030","naver_1500","blogger_0800"]}}
+```
+- 읽는 쪽은 `load_cfg(path=None) -> dict` 하나. 파일이 없으면 위 기본값(위 JSON 과 동일)으로 동작한다(테스트가 파일 없이 돈다).
+- `require` 값 `warn|block` 만 허용. 잘못된 값이면 `warn` 으로 떨어지고 경고 1줄.
+
+## 3. B단계 — 구현
+
+### 3-1. 블로거 → 유튜브 (임베드 1개)
+
+- `studio/tools/blog_seo_gate.py` 에 추가:
+  ```python
+  def fetch_channel_videos(fetcher=None, limit: int = 20) -> list[dict]   # [{"video_id","title","published"}] (RSS 1회)
+  def pick_video(draft: dict, videos: list[dict], cfg: dict | None = None) -> dict | None
+  def embed_html(video: dict, *, max_width: int = 560) -> str
+  def load_videos(cache_path=None, fetcher=None) -> list[dict]            # 캐시 우선, 없으면 RSS, 실패 시 []
+  ```
+- `pick_video` 규칙(결정론): 제목·`keyword`·첫 문단에서 **토큰 2개 이상 겹치는 영상** 중 최신 1개. 겹치는 게 없으면 **최신 영상 1개**(단 `draft["keyword"]` 가 영상 제목과 0개 겹치면 `None` → 임베드 없음). 반환은 `{"video_id","title","url","match":n}`.
+- `embed_html`: `<p style="text-align:center"><iframe width="560" height="315" src="https://www.youtube.com/embed/{id}" title="{esc(title)}" frameborder="0" allowfullscreen loading="lazy"></iframe></p>` — `<h2>` 첫 번째 뒤에 1개. `video_id` 는 `^[A-Za-z0-9_-]{11}$` 검증 후에만.
+- `blog_auto/publish_blogger.py:build_html(..., video=None)` 인자 추가(키워드, 기본 `None`): `video` 가 있으면 위 임베드를 첫 h2 뒤에 넣는다. h2 가 없으면 표 뒤.
+- `blog_auto/run.py`: 블로거 경로에서 `vids = blog_seo_gate.load_videos()` → `vid = blog_seo_gate.pick_video(d, vids)` → `build_html(..., prev_links=..., video=vid)`. `vid` 는 `entry["cross_video"] = {"video_id","match"}` 로 리포트에 남긴다. RSS 실패해도 발행은 계속(경고 `video_rss_failed` 1줄).
+- 캐시: `blog_auto/state/youtube_recent.json`(`{"fetched_at":…,"items":[…]}`) — `load_videos` 가 성공 시 쓰고, `run.py:commit_state` 경로 목록에 **1줄 추가**해 커밋한다(실패하면 로컬만, 발행 무관).
+
+### 3-2. 네이버 → 유튜브 (스위치 기본 꺼짐)
+
+- `cross_links.json` 의 `naver.enabled` 가 `true` 일 때만 동작하는 코드 경로를 **만들되 기본값은 `false`**.
+- 켜지는 순간 `cta_count`(naver_info 상한 0)·`CHK-SAFE-LINK` 와 충돌하므로, **`enabled` 를 켜려면 `blog_auto/config/blog_feedback_rules.json` 의 `check_params.naver_info.cta_max` 를 1 로 함께 올려야 하고 이 파일은 이 작업에서 건드리지 않는다** → 즉 이번엔 "꺼진 상태로 코드·테스트만" 완성한다. 켜는 판단은 주열님 몫(보고서 및 최종 보고에 사유 명시).
+- 안전모드(`safe`)에서는 `enabled` 와 무관하게 항상 차단(코드 1줄).
+
+### 3-3. 유튜브 설명란 → 블로그 (반대 방향)
+
+- `studio/tools/blogger_indexing.py` 에 추가:
+  ```python
+  def recent_posts(limit: int = 20, path=None) -> list[dict]      # 상태 파일만 읽는다(네트워크 0)
+  def best_match(text: str, posts: list[dict] | None = None, min_overlap: int = 2) -> dict | None
+  ```
+  `best_match`: 제목 토큰(2자 이상, 조사·`기준`·`차트` 제외) 겹침 `min_overlap` 이상, 없으면 `None`.
+- `stats_longform/shorts_issue_json.py:build_meta(o)`: `DISCLAIMER` **다음 줄**에 조건부 1줄
+  `블로그 정리글: {url}` — `cross_links.load_cfg()["youtube_desc"]["enabled"]` 이고 `best_match(o["title"])` 가 있을 때만. 없으면 **아무 줄도 추가하지 않는다**(기존 테스트 보존).
+- 실패·예외는 전부 삼킨다(설명란 생성이 영상 렌더를 막지 않는다).
+
+### 3-4. 질문형 롱테일 제목·소제목 (`blog_seo_gate.py` 규칙 추가)
+
+| 코드 | 검사 | 심각도 | 판정 |
+|---|---|---|---|
+| `SEO-Q01` | 제목 질문형 | `cross_links.question_title.require`(`warn` 기본) | 제목이 ①`?` 로 끝 ②`까요/나요/인가요/을까/될까/일까` 포함 ③`왜/어떻게/얼마/뭐가/무엇이/어디서/언제` 로 시작 또는 포함 — 하나라도 만족하면 통과. 아니면 "질문형 롱테일 제목 권장" 위반 1건 |
+| `SEO-Q02` | 소제목 질문형 | warn | `h2+h3` 중 **1개 이상**이 위 질문형 패턴. 0개면 1건 |
+| `SEO-Q03` | 키워드 매칭 | warn | 제목+소제목 토큰이 **키워드 풀**(아래) 상위 200개 중 1개 이상과 일치. 풀이 비면 `keyword_db_missing` warn |
+| `SEO-Q04` | 제목 길이·롱테일 | warn | 제목 25자 미만이면 "롱테일 어절 부족", 60자 초과면 "너무 김" |
+
+- **키워드 풀** `keyword_pool(limit: int = 200) -> list[str]`: ① `studio.tools.trend_keywords.connect()` 의 `keyword_stats ORDER BY gap DESC` + `trends` 최근 7일 `keyword` ② `studio.radar_db.connect()` 의 `searches.keyword`. **둘 다 없으면 `[]`** (DB 미생성 PC 포함, 예외 0). 네트워크 0, 읽기 전용.
+- 기존 점수식 유지: `warn` 1건당 -5. `SEO-Q*` 는 **네이버 3슬롯 + `blogger_0800`** 모두 적용(`magazine_sat` 은 이번 제외).
+- `require` 가 `block` 이면 `SEO-Q01` 만 block(주열님이 나중에 조이도록 남긴 스위치).
+
+### 3-5. 프롬프트
+
+- `base_tone.md`: ①제목 규칙을 **"검색자가 실제로 묻는 질문형 롱테일 우선**(예: `가습기 필터 언제 갈까요? 3개월인지 6개월인지`) — 단 `○○ 단점 비교`, `○○ vs △△ 차이` 같은 검색형도 허용" 으로 바꾼다. ②`## 소제목은 되도록 질문 1개를 포함` 1줄.
+- `slot_info.md`: 첫 소제목을 질문형으로 쓰라는 1줄.
+- `slot_econ.md`: `## 소제목 3~4개` 중 **1개는 질문형**(예: `왜 지금 나왔나?`), 수치는 facts 만 — 기존 문장 유지.
+
+## 4. C단계 — 테스트 `tests/test_cross_funnel_358.py` (네트워크 0)
+
+1. `load_cfg` 파일 없음 → 기본값 `blogger.enabled=True`, `naver.enabled=False`, `require="warn"`.
+2. `pick_video`: 토큰 2개 겹치는 영상 선택 / 겹침 0 + keyword 겹침 0 → `None` / 겹침 0 + keyword 겹침 1 → 최신 영상.
+3. `embed_html`: 11자 아닌 video_id → `ValueError`(또는 빈 문자열), 정상 id → `youtube.com/embed/` 포함, `title` 이스케이프.
+4. `build_html(video=...)`: 첫 `<h2>` 뒤에 iframe 1개, iframe 은 `body_markdown` 을 건드리지 않는다 → `checks.cta_count(d["body_markdown"], "blogger_econ")["total"]` 이 video 유무와 **같다**.
+5. `best_match`: 겹침 2 이상 1건 반환 / 1 이하 `None` / `recent_posts` 가 파일 없으면 `[]`.
+6. `build_meta`: `enabled=false` → `"블로그 정리글"` 미포함 / `enabled=true` + 매칭 → `"블로그 정리글: https://…blogspot.com/…"` 1줄·`DISCLAIMER` 뒤 / 상태 파일 없음 → 미포함(예외 0).
+7. `SEO-Q01~Q04`: 질문형 제목 통과 / 평서형 제목 warn / 소제목 질문 0개 warn / 키워드 풀 비면 `keyword_db_missing` warn / `require="block"` 이면 `SEO-Q01` block.
+8. `keyword_pool`: `tmp_path` 에 `trends_archive.db`·`viral_radar.db` 를 최소 스키마로 만들어 키워드 반환, 환경변수 `TRENDS_DB`·`RADAR_DB` 로 갈아 끼운다. **없으면 `[]`**.
+9. 회귀: `pytest tests/test_blog_seo_gate.py tests/test_blogger_indexing.py tests/test_blog_auto_publish_html.py tests/test_issue_short_json.py -q` 전부 통과.
+
+## 5. 게이트 G1~G7 (실측)
+
+```bash
+$PY -m pytest tests/test_cross_funnel_358.py tests/test_issue_short_json.py tests/test_blog_seo_gate.py -q
+$PY -m studio.tools.blog_seo_gate --url https://infra-tech-kr.blogspot.com/2026/12/irp-900-12.html --slot blogger_0800
+$PY -c "from studio.tools.blog_seo_gate import load_videos,pick_video; v=load_videos(); print(len(v), v[0] if v else None)"
+$PY -c "from studio.tools.blogger_indexing import recent_posts,best_match; p=recent_posts(); print(len(p), best_match('일본 금리 31년 만에 최고, 엔화 816원', p))"
+$PY -c "from stats_longform.shorts_issue_json import build_meta; print(build_meta({'title':'일본 금리 31년 만에 최고, 엔화는 816원','hook':['a','b'],'facts':[{'text':'x 95%','source':'CME','as_of':'2026-12-09'}]}))"
+```
+
+| 게이트 | 통과 기준 |
+|---|---|
+| G1 | 신규·회귀 pytest 전부 통과(네트워크 0) |
+| G2 | `--url` 재채점에서 `SEO-Q01`~`SEO-Q04` 판정이 표로 출력(12-15 글 = 평서형 제목 → `SEO-Q01` warn 확인) |
+| G3 | `load_videos()` 가 채널 영상 20편 이하 반환, 첫 항목 `video_id` 11자 |
+| G4 | `best_match` 가 위 영상 제목으로 **실제 블로그 글 1건**을 고른다(URL 출력) |
+| G5 | `build_meta` 출력에 `블로그 정리글:` 1줄, `DISCLAIMER` 뒤, 총 길이 5,000자 미만 |
+| G6 | `cross_links.json` 기본값에서 **네이버 경로 비활성** 확인(`naver.enabled is False`) + `checks.py`·`cta_max` 무변경(`git diff --stat` 로 증명) |
+| G7 | `git status` 에 `data/` 없음, `blog_auto/state/youtube_recent.json` 만 스테이징 가능 |
+
+- **실제 발행·업로드 금지.** G4 가 실패하면(매칭 없음) `min_overlap` 을 낮추지 말고 **매칭 0건으로 보고**한다(없는 관련성을 만들어 내지 않는다).
+
+## 6. 보고서 `docs/reports/358_cross_funnel_report.md`
+
+맨 위 3줄(블로그→영상 임베드가 켜졌나 · 유튜브 설명란 슬롯이 붙었나 · 질문형 제목 규칙 심각도) → §0의 6필드 → 게이트 표 → **12-15 글 재채점 표**(`SEO-Q*` 항목) → 영상·블로그 매칭 실측 1건(영상 제목 → video_id → 매칭된 블로그 URL·겹친 토큰) → **네이버 링크를 켜지 않은 이유 3줄**(안전모드·M-004·색인) + 켜는 방법 2줄(`cross_links.json` `naver.enabled=true` + `check_params.naver_info.cta_max=1` 을 **같이**) → 다음 후보(질문형 제목을 `block` 으로 조이기 / 네이버도 normal 모드에서 링크 허용 / 설명란 슬롯을 롱폼·리빙픽까지) → `RESULT {"ok":true,"tests":N,"video_id":"…","blog_match":"…","naver_enabled":false,"q_rules":"warn"}`.
