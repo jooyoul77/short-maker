@@ -1,0 +1,131 @@
+# 작업 #343 — 집 PC 클로드 코드에 디자인 스킬 2종 설치 (apple-design · diagram-design)
+
+작성: 금떵이 2026-12-15 15:58 KST · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 집 PC(Windows)에서 실행
+성격: **리포 코드 무변경.** 리포에는 보고서 1개만 추가하고, 실제 설치물은 **리포 밖 사용자 홈(`~/.claude/skills/`)** 에 둔다.
+네트워크: GitHub 클론 2회뿐 · GPU 0 · ffmpeg 0 · 업로드 0 · 영상 렌더 0.
+한 줄: 집 PC 클로드 코드가 **모든 프로젝트에서** `/apple-design`·`/diagram-design` 두 스킬을 쓸 수 있게 사용자 레벨로 설치하고, 설치 경로·커밋 해시·사용법을 보고서로 남긴다.
+
+> 주열님 지시(2026-12-15): "클로드 코드에 apple-design·diagram-design 스킬 설치" / "설치하고 확인해줘"
+
+## 0. 고정 조건 (어기면 이 작업은 실패다)
+
+- **기준**: 시작할 때 `git pull --ff-only`. 시작 HEAD와 끝 HEAD를 보고서에 적는다. `#337`~`#342` 결과를 되돌리지 않는다.
+- **리포에 새로 만드는 것**: `docs/reports/343_design_skills_install_report.md` **딱 1개**. 그 외 리포 파일 생성·수정 금지.
+- **수정 금지(읽지도 쓰지도 `git add` 하지도 않는다)**: `queue/`(워커 몫), `blog_auto/`, `studio/`, `tests/`, `presets/`, `docs/`(새 보고서 1개 제외), `.env`(열어서 출력·커밋 금지).
+- **설치 위치는 리포 밖**: `$HOME/.claude/skills/` (= `C:\Users\<사용자>\.claude\skills\`). **`D:\shorts-maker\.claude\`에 만들지 않는다**(공개 리포에 42MB 예제가 들어가고, 다른 프로젝트에서 못 쓴다).
+- **`~/.claude/` 안에서 지우는 것은 금지**: 기존 스킬·설정을 건드리지 않는다. 이름이 겹쳐 이미 있으면 **지우지 말고 `.bak343`으로 이름만 바꾼 뒤** 새로 설치한다.
+- **금지**: `npx`/`node` 사용(집 PC에 있는지 확인 불필요 — git으로만 한다), `git push --force`, 워커·스케줄러(`schtasks`·`24_*`·`27_*`), 유튜브·네이버·드라이브 업로드, 영상 렌더, `pip install`.
+- **시간 상한 25분 · 셸 호출 40회.** 넘으면 그때까지 만든 것을 커밋하고 멈춘다.
+- 커밋은 **1개**(보고서) + `git push`.
+
+## 1. 이미 확인된 사실 — 다시 조사하지 않는다 (2026-12-15 금떵이가 원격에서 직접 확인)
+
+1. **저장소 2개 모두 실재·MIT·`main` 브랜치**
+   - `dickwu/apple-design-skill` — 설명: "Cross-platform UI/UX design reviewer based on Apple HIG…". 963KB. 마지막 push 2026-12-10.
+   - `cathrynlavery/diagram-design` — 설명: "Editorial diagram design… 54 diagram types. Self-contained HTML + SVG". 42MB(예제 갤러리 포함). 마지막 push 2026-12-14.
+2. **SKILL.md 위치(이게 핵심 — 저장소마다 구조가 다르다)**
+   - apple-design: **루트** `SKILL.md`(33,257자, frontmatter `name: apple-design`) + `references/hig/*.md` 124개 + `assets/` + `scripts/`. → **저장소를 통째로** `~/.claude/skills/apple-design` 에 클론하면 그대로 스킬이 된다(제작자 README가 안내하는 방식과 동일).
+   - diagram-design: `skills/diagram-design/SKILL.md`(39,260자, frontmatter `name: diagram-design`) + 같은 폴더의 `references/`(md 73개+`presets/` 3개) · `assets/`(예제 HTML 253개) · `scripts/`(12개) 로 **자기완결**. 저장소를 통째로 클론하면 스킬로 인식되지 않으므로 **`skills/diagram-design/` 폴더만 복사**해야 한다.
+   - 두 번째 사본 `apple-design-skill/plugin/skills/apple-design/` 은 플러그인용(Apple HIG 원문 빠짐)이다 → **쓰지 않는다.**
+3. **클론 검증 완료(2026-12-15, 리눅스에서 동일 명령 실행)**: apple 전체 클론 2.7MB / diagram `--filter=blob:none --sparse` 클론 8.6MB → `skills/diagram-design` 복사 후 6.8MB. 두 방식 모두 `SKILL.md` frontmatter `name:` 확인됨.
+4. **그날의 원격 HEAD**: apple `244c4464ceac61de5aedbf5e406fe4734bade999` · diagram `649625125295c9befca4151a6c06838d2f735fd4`. (그 사이 원격이 더 나갔으면 **실제 클론한 sha를 적는다** — 틀린 값을 베끼지 말 것.)
+5. **클로드 코드는 사용자 홈의 `~/.claude/skills/<이름>/SKILL.md` 를 읽는다** = 모든 프로젝트 공통. 이 워커의 `claude -p` 도 같은 사용자(`joo\ohjoo`)로 도니 **다음 세션부터** 두 스킬이 잡힌다. (스킬은 세션 시작 시 로드되므로 **이번 세션 안에서 `/apple-design` 호출은 기대하지 않는다.**)
+6. 셸은 **Git Bash**다. `$HOME` = `C:\Users\<사용자>`. 리포 밖 경로라도 Bash 호출은 허용돼 있다(`--allowedTools Bash`).
+7. **세션 토큰 영향**: 두 스킬 설명문이 매 세션 시스템 프롬프트에 붙는다 — `apple-design` description 641자, `diagram-design` description 1,042자(합 약 1,700자 ≈ 500~700토큰/세션). 보고서에 이 사실을 적는다(주열님은 토큰에 민감하다).
+
+## 2. 설치 절차
+
+### 2-0. 사전 기록 (셸 2회)
+
+```
+SK="$HOME/.claude/skills"
+mkdir -p "$SK"
+ls -la "$SK" 2>/dev/null
+claude --version
+```
+- `ls` 결과(기존 스킬 목록·개수)를 **그대로** 보고서에 남긴다(전/후 비교용). 기존 항목은 절대 지우지 않는다.
+
+### 2-1. apple-design (전체 클론 — 루트가 곧 스킬)
+
+```
+if [ -e "$SK/apple-design" ]; then mv "$SK/apple-design" "$SK/apple-design.bak343"; fi
+git clone --depth 1 https://github.com/dickwu/apple-design-skill.git "$SK/apple-design"
+git -C "$SK/apple-design" rev-parse HEAD
+```
+
+### 2-2. diagram-design (`skills/diagram-design` 만 복사)
+
+```
+STG="${TEMP:-/tmp}/dd343"
+rm -rf "$STG"
+git clone --depth 1 --filter=blob:none --sparse https://github.com/cathrynlavery/diagram-design.git "$STG"
+git -C "$STG" sparse-checkout set skills/diagram-design
+if [ -e "$SK/diagram-design" ]; then mv "$SK/diagram-design" "$SK/diagram-design.bak343"; fi
+mkdir -p "$SK/diagram-design"
+cp -a "$STG/skills/diagram-design/." "$SK/diagram-design/"
+git -C "$STG" rev-parse HEAD
+rm -rf "$STG"
+```
+- `cp -a` 가 실패하면 PowerShell로 대체(경로는 실제 값으로):
+  `powershell -NoProfile -Command "Copy-Item -Recurse -Force (Join-Path $env:TEMP 'dd343\skills\diagram-design\*') (Join-Path $env:USERPROFILE '.claude\skills\diagram-design')"`
+- 사본에 `.git` 은 생기지 않는다(정상). 임시 폴더 `$STG` 는 **지운다**(클론 총 8MB, 남겨둘 이유 없음).
+- 클론이 네트워크로 실패하면 1회만 재시도하고, 그래도 실패면 **diagram만 실패로 정직하게 기록**하고 apple은 살린다(전부 실패로 묶지 않는다).
+
+### 2-3. 검증 (셸 6~8회)
+
+```
+ls "$SK"
+head -5 "$SK/apple-design/SKILL.md"
+head -5 "$SK/diagram-design/SKILL.md"
+ls "$SK/apple-design/references/hig" | wc -l          # 기대 124 (123 HIG + index)
+ls "$SK/diagram-design/references" | wc -l            # 기대 76 (md 73 + presets/)
+ls "$SK/diagram-design/assets" | wc -l                # 기대 253
+du -sh "$SK/apple-design" "$SK/diagram-design"
+```
+- 기대값과 다르면 **실제 값**을 적고 이유를 한 줄로(원격이 갱신됨/복사 누락) 판정한다. `SKILL.md` 가 없으면 실패다.
+- **로더 확인 1회(선택, 비용 작음)**: `claude --debug -p "ok" --max-turns 1 2>&1 | grep -iE "skill" | head -20`
+  - 두 스킬 이름이 로그에 보이면 `loader: "확인"`. 아무것도 안 나오면 `loader: "로그 미확인(파일 검증만)"` 으로 적고 **더 파고들지 않는다**(스킬 본문을 일부러 호출해 토큰을 쓰지 않는다).
+
+### 2-4. 리포 확인
+
+```
+git status --porcelain        # docs/reports/343_... 만 보여야 한다
+```
+- `~/.claude` 는 리포 밖이므로 `git status` 에 나오면 안 된다. 나오면 설치 위치가 틀린 것이니 그대로 보고한다.
+
+## 3. 보고서 `docs/reports/343_design_skills_install_report.md`
+
+다음 7절을 채운다.
+
+1. **① 결과**: 두 스킬 설치 성공/부분/실패 · 설치 위치 한 줄 요약.
+2. **② 설치 표**: 스킬 / 경로(Windows 절대경로) / `SKILL.md` 크기 / 원격 커밋 sha / 파일 수(hig 124·refs 76·assets 253) / 라이선스.
+3. **③ `~/.claude/skills` 전·후**: 기존 항목 목록(없으면 "새 폴더"), 새로 생긴 항목, `.bak343` 발생 여부.
+4. **④ 사용법**:
+   - 인터랙티브: `/apple-design` · `/diagram-design` (다음 세션부터 슬래시 목록에 뜬다).
+   - 자동 트리거 예: "이 화면 HIG 기준으로 리뷰해줘" / "우리 앱 아키텍처 다이어그램 그려줘" / "이 리포트를 편집 디자인 다이어그램으로".
+   - 주의: diagram-design은 첫 사용 때 **스타일 가이드 확인 질문**을 한다(기본 스킨 `#f5f5f5`·`#2d3142`·`#bf4520`). 무인 실행에서는 기본 스킨으로 진행하고 그 사실을 밝히도록 스킬이 설계돼 있다.
+   - 갱신: apple은 `git -C ~/.claude/skills/apple-design pull --ff-only`, diagram은 2-2를 다시 실행.
+5. **⑤ 세션 토큰 영향**: 위 §1-7 수치와 "필요 없으면 폴더를 옮기거나 이름을 바꾸면 세션에서 빠진다"는 한 줄.
+6. **⑥ 검증 로그**: 실행한 명령과 실제 출력 요약, `claude --version`, `loader` 판정, 클론 소요 초.
+7. **⑦ 남은 것**: 다음 세션에서 `/apple-design` 실제 호출 확인(1회), diagram-design 첫 실행에서 스타일 가이드(브랜드 색) 정할지 결정.
+
+## 4. 완료 조건 (acceptance)
+
+- `~/.claude/skills/apple-design/SKILL.md` 존재 + frontmatter `name: apple-design` (경로·sha 보고).
+- `~/.claude/skills/diagram-design/SKILL.md` 존재 + frontmatter `name: diagram-design` + `references/`·`assets/`·`scripts/` 복사됨.
+- 리포 변경은 `docs/reports/343_design_skills_install_report.md` **1개뿐**(`git status --porcelain` 로 증명).
+- `queue/` 무변경 · 업로드 0회 · `pip install` 0회 · `npx` 0회.
+- 보고서 푸시 완료.
+- 마지막 줄: `RESULT {"apple":{"path":"...","skill_md":"ok|no","sha":"...","hig":124},"diagram":{"path":"...","skill_md":"ok|no","sha":"...","refs":76,"assets":253},"other_skills":0,"loader":"확인|미확인","report":"ok|no","claude_version":"...","start_head":"...","end_head":"..."}`
+
+## 5. 실패했을 때 (같은 실패를 두 번 반복하지 않는다)
+
+| 증상 | 대응 |
+|---|---|
+| 클로드 한도 소진·로그인 풀림 | 아무것도 하지 않고 종료(워커가 pending 으로 둔다). 파일을 만들지 않는다. |
+| `~/.claude` 쓰기 권한 없음 | `mkdir -p` 결과·에러를 그대로 보고하고 **리포에 대신 설치하지 않는다**. 주열님이 직접 할 명령 2줄을 보고서 ⑦에 적는다. |
+| GitHub 클론 실패(네트워크·프록시) | 1회 재시도 → 실패면 apple/diagram 각각 판정, 보고서에 `stderr` 20줄. |
+| `--filter=blob:none --sparse` 미지원/실패 | 필터 없이 `git clone --depth 1`(42MB, 상한 5분)로 대체. |
+| `cp -a` 실패 | PowerShell `Copy-Item -Recurse -Force` 로 대체. |
+| 이미 설치돼 있음(재실행) | `.bak343` 으로 이름만 바꾸고 새로 설치. 기존 것을 **삭제하지 않는다**. |
+| `claude --debug` 출력이 너무 큼 | `grep -i skill` 로 20줄만. 로더 확인은 없어도 실패가 아니다. |
