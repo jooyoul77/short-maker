@@ -5544,22 +5544,26 @@
     "qk_146523dc3f5a054b": {
       "name": "claude_task_358_remotion_fix_and_render.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:8648:2026-12-16T00:51:14",
-        "pid": 8648,
-        "acquired_at": "2026-12-16 01:26:47",
-        "expires_at": "2026-12-16 01:36:47",
-        "renewed_at": "2026-12-16 01:26:47"
-      },
+      "lease": null,
       "created_at": "2026-12-16 01:04:40",
-      "updated_at": "2026-12-16 01:26:47",
+      "updated_at": "2026-12-16 01:32:31",
       "pending_since": "2026-12-16 01:04:40",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 341,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261216-012649_claude_task_358_remotion_fix_and_render_result.log",
+        "outputs": [
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-16 01:32:31"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -5598,7 +5602,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-16 01:26:22"
+    "last_success_at": "2026-12-16 01:32:31"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
