@@ -12,10 +12,14 @@ def jitter_for(slot: str, day: str, cfg: dict) -> int:
     hi = jitter["max"]
     return random.Random(f"{cfg.get('seed','v1')}:{day}:{slot}").randint(lo, hi)
 
-def planned_times(day: str, cfg: dict | None = None) -> list[dict]:
+def planned_times(day, cfg: dict | None = None) -> list[dict]:
     if cfg is None:
         cfg = DEFAULT_SCHEDULE
-    dt = datetime.datetime.strptime(day, "%Y-%m-%d")
+    if isinstance(day, datetime.datetime):
+        dt = day
+    else:
+        dt = datetime.datetime.strptime(str(day)[:10], "%Y-%m-%d")
+    day = dt.strftime("%Y-%m-%d")
     weekday = dt.weekday()
     
     def _fix(dt: datetime.datetime) -> datetime.datetime:
@@ -43,7 +47,7 @@ def planned_times(day: str, cfg: dict | None = None) -> list[dict]:
             "slot": slot_name,
             "channel": slot.get("channel", "default"),
             "base_at": base.strftime("%H:%M"),
-            "jitter_min": slot["jitter"]["min"],
+            "jitter_min": jitter,
             "target_at": target_dt.strftime("%Y-%m-%d %H:%M")
         })
     

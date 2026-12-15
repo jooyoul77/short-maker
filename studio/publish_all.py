@@ -23,31 +23,38 @@ def main(argv=None) -> int:
     parser.add_argument('--retry-failed', action='store_true')
     parser.add_argument('--tick', action='store_true')
     parser.add_argument('--date')
-    parser.add_argument('--root', default=Path('from studio.core.paths import ROOT'))
+    parser.add_argument('--root')
     args = parser.parse_args(argv)
 
-    if args.status:
+    if args.root:
         root = Path(args.root)
+    else:
+        from studio.core.paths import ROOT
+        root = ROOT
+
+    if args.status:
         s = status(root=root)
         if args.json:
             print(json.dumps(s, ensure_ascii=False))
         else:
-            for channel, info in s.items():
+            for channel, info in s.get('channels', {}).items():
                 print(f"{channel} {info.get('state','')} {info.get('pending',0)} {info.get('error','')}")
         return 0
 
     if args.tick or args.publish:
-        root = Path(args.root)
         r = run(args.channel, dry_run=not args.publish, retry_failed=args.retry_failed, root=root)
         if args.json:
             print(json.dumps(r, ensure_ascii=False))
         else:
-            print(f"{r['ran']} ran, {r['skipped']} skipped, {r['failed']} failed")
-        return 2 if 'needs_login' in r else 1 if 'failed' in r else 0
+            print(f"{len(r['ran'])} ran, {len(r['skipped'])} skipped, {len(r['failed'])} failed")
+        if r.get('needs_login'):
+            return 2
+        if r.get('failed'):
+            return 1
+        return 0
 
     day = datetime.datetime.strptime(args.date, '%Y-%m-%d') if args.date else datetime.datetime.now()
-    root = Path(args.root)
-    cfg = load_schedule(root / 'config' / 'publish_schedule.json')
+    cfg = load_schedule(Path(root) / 'config' / 'publish_schedule.json')
     for p in planned_times(day, cfg):
         print(f"{p['slot']} | {p['channel']} | {p['base_at']} | {p['jitter_min']} | {p['target_at']} | 대기")
     return 0

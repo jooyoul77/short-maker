@@ -26,7 +26,7 @@ def run(channel="all", *, dry_run=True, retry_failed=False, force=False, now=Non
     
     if root is None:
         from studio.core.paths import ROOT
-        root = ROOT()
+        root = ROOT
     
     root = Path(root)
     now = now or datetime.now()
@@ -35,6 +35,11 @@ def run(channel="all", *, dry_run=True, retry_failed=False, force=False, now=Non
     slot_runner = slot_runner or _run_slot
     guard_check = guard_check or _check
     alert = alert or (lambda *args, **kwargs: None)
+    
+    if status_path is None:
+        status_path = root / "state" / "publish_status.json"
+    
+    ran, failed, needs_login = [], [], []
     
     try:
         cfg = load_schedule(root / "config" / "publish_schedule.json")
@@ -77,7 +82,7 @@ def run(channel="all", *, dry_run=True, retry_failed=False, force=False, now=Non
         }
     
     state_dir = root / "state"
-    state_dir.mkdir(exist_ok=True)
+    state_dir.mkdir(parents=True, exist_ok=True)
     
     lock_file = state_dir / "publish_all.lock"
     
@@ -106,16 +111,20 @@ def run(channel="all", *, dry_run=True, retry_failed=False, force=False, now=Non
         rows = _rows(root)
         skipped = skip_reasons(now, cfg=cfg, rows=rows)
         
+        planned_slots = {p["slot"] for p in planned}
+        
         if channel != "all":
-            skipped = [s for s in skipped if s["slot"] in planned]
+            skipped = [s for s in skipped if s["slot"] in planned_slots]
         
         targets = due_slots(now, cfg=cfg, rows=rows, retry_failed=retry_failed, root=root)
         
         if channel != "all":
-            targets = [t for t in targets if t["slot"] in planned]
+            targets = [t for t in targets if t.get("slot") in planned_slots]
         
-        for slot, channel in targets:
-            if channel not in ["naver", "blogger"]:
+        for t in targets:
+            slot = t.get("slot", "")
+            ch = t.get("channel", "") or next((p["channel"] for p in planned if p["slot"] == slot), "")
+            if ch not in ["naver", "blogger"]:
                 skipped.append({"slot": slot, "reason": "blog_auto 없음"})
                 continue
             
@@ -155,7 +164,7 @@ def run(channel="all", *, dry_run=True, retry_failed=False, force=False, now=Non
             
             record_status({
                 "at": now.isoformat(timespec="seconds"),
-                "channel": channel,
+                "channel": ch,
                 "action": "run",
                 "ok": res.get("ok", False),
                 "state": state,
@@ -181,11 +190,11 @@ def run(channel="all", *, dry_run=True, retry_failed=False, force=False, now=Non
                 try:
                     status_path = status_path or (root / "state" / "publish_status.json")
                     with status_path.open() as f:
-                        runs = json.load(f)
+                        runs = json.load(f).get("runs", [])
                     
-                    last_littly = next((r for r in runs if r["subject"] == "littly"), None)
+                    last_littly = next((x for x in reversed(runs) if x.get("subject") == "littly"), None)
                     
-                    if last_littly and last_littly["state"] == "needs_login":
+                    if last_littly and last_littly.get("state") == "needs_login":
                         skipped.append({"slot": "littly", "reason": "needs_login"})
                         return {"ok": True, "dry_run": False, "planned": planned, "ran": ran, "skipped": skipped, "failed": failed, "needs_login": needs_login}
                 except Exception:
@@ -209,13 +218,13 @@ def run(channel="all", *, dry_run=True, retry_failed=False, force=False, now=Non
                     "channel": "littly",
                     "action": "run",
                     "ok": r.returncode == 0,
-                    "state": "ran" if r.returncode == 0 else "failed",
+                    "state": "ran" if r.returncode == 0 else ("needs_login" if r.returncode == 2 else "failed"),
                     "subject": "littly",
                     "detail": r.stdout,
                     "report": r.stderr
                 }, path=status_path)
             
-            if r.returncode != 0:
+            if r.returncode not in (0, 2):
                 try:
                     alert("publish_failed", "littly", r.stderr[:200], source="publish_all")
                 except Exception:

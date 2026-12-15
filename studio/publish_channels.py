@@ -17,28 +17,28 @@ def _j(p: pathlib.Path) -> dict:
 def youtube_status(*, root, now) -> dict:
     root = pathlib.Path(root)
     rendered = root / 'rendered'
-    files = list(rendered.glob('*_upload_report.json'))
-    items = []
+    files = sorted(rendered.glob('*_upload_report.json')) if rendered.exists() else []
+    by_ep = {}
     
     for file in files:
-        try:
-            with file.open() as f:
-                data = json.load(f)
-            
-            for ep, info in data.items():
-                if 'finished_at' in info:
-                    items.append({
-                        'episode': ep,
-                        'ok': info.get('ok', False),
-                        'status': info.get('status', ''),
-                        'url': info.get('url', ''),
-                        'error': info.get('error', ''),
-                        'at': info.get('finished_at', '')
-                    })
-        except Exception:
+        data = _j(file)
+        ep = str(data.get('episode', '') or file.name.replace('_upload_report.json', ''))
+        at = str(data.get('finished_at', ''))
+        if not ep or not at:
             continue
+        item = {
+            'episode': ep,
+            'ok': bool(data.get('ok', False)),
+            'status': data.get('status', ''),
+            'url': data.get('url', ''),
+            'error': data.get('error', ''),
+            'at': at
+        }
+        prev = by_ep.get(ep)
+        if prev is None or item['at'] >= prev['at']:
+            by_ep[ep] = item
     
-    items.sort(key=lambda x: x['episode'])
+    items = sorted(by_ep.values(), key=lambda x: x['episode'])
     ok = all(item['ok'] for item in items) if items else False
     last = {}
     

@@ -34,7 +34,7 @@ def load_schedule(path=None) -> dict:
     try:
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
-            if isinstance(data, dict) and data.get("schema") == SCHEMA:
+            if isinstance(data, dict) and data.get("schema") == "publish_schedule_v1":
                 return data
     except (FileNotFoundError, json.JSONDecodeError, TypeError):
         pass

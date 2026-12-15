@@ -21,14 +21,15 @@ def blogger_status(*, root: pathlib.Path, now: datetime.datetime) -> dict:
             "error": "파일을 찾을 수 없거나 형식이 잘못되었습니다."
         }
     
-    slot = slots.get("blogger_0800")
-    if slot and slot.get("day") == now.strftime("%Y-%m-%d"):
+    day = str(slots.get("day", ""))
+    slot = (slots.get("slots") or {}).get("blogger_0800")
+    if slot and day == now.strftime("%Y-%m-%d"):
         state = slot.get("state")
-        url = slot.get("url")
-        error = slot.get("error")
+        url = slot.get("url", "")
+        error = slot.get("error", "")
         items = [{"slot": "blogger_0800", "state": state, "url": url, "error": error}]
         ok = state == "published"
-        last = {"at": now.strftime("%Y-%m-%d"), "url": url, "error": error}
+        last = {"at": day, "url": url, "error": error}
     else:
         items = []
         ok = False
