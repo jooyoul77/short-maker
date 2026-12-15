@@ -5477,18 +5477,12 @@
     "qk_9dd450cd69209a26": {
       "name": "claude_task_358_remotion_fix_and_render.txt",
       "kind": "task",
-      "state": "processing",
-      "attempts": 2,
+      "state": "dead_letter",
+      "attempts": 3,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:7776:2026-12-15T07:35:06",
-        "pid": 7776,
-        "acquired_at": "2026-12-16 00:37:58",
-        "expires_at": "2026-12-16 00:47:58",
-        "renewed_at": "2026-12-16 00:37:58"
-      },
+      "lease": null,
       "created_at": "2026-12-16 00:32:08",
-      "updated_at": "2026-12-16 00:37:58",
+      "updated_at": "2026-12-16 00:38:04",
       "pending_since": "2026-12-16 00:34:36",
       "next_retry_at": null,
       "last_error": "claude 종료 코드 1",
@@ -5530,7 +5524,7 @@
     }
   },
   "counters": {
-    "consecutive_failures": 1,
+    "consecutive_failures": 2,
     "last_success_at": "2026-12-16 00:26:57"
   },
   "archive": [
