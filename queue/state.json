@@ -4781,6 +4781,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_57227cb5d311f8cc": {
+      "name": "claude_task_335_local_assistant_desktop_mvp.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-15 13:37:26",
+      "updated_at": "2026-12-15 13:37:26",
+      "pending_since": "2026-12-15 13:37:26",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
