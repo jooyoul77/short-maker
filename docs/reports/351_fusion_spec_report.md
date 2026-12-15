@@ -41,4 +41,4 @@
 ## 7. 안 한 것
 코드 0줄 · 이미지 0장 · 렌더 0회 · 드라이브 0회 · TTS 0회 · 유료 0원
 
-RESULT {"skills_copied":3,"skills_count":[46,49],"head":"e225238","spec_check":"pass","kit_dependency":"missing(by design)","code_lines":0,"images":0,"render":0,"drive":0,"commit":"SHA"}
+RESULT {"skills_copied":3,"skills_count":[46,49],"head":"e225238","spec_check":"pass","kit_dependency":"missing(by design)","code_lines":0,"images":0,"render":0,"drive":0,"commit":"70529fd"}
