@@ -1,0 +1,28 @@
+# 작업 #341d — 강조판 mp3 에도 꼬리 클릭 수리 적용 (재합성 0회, 10분)
+
+작성: 금떵이 2026-12-15 KST · 리포 `jooyoul77/short-maker` · 집 PC(Windows)
+성격: **후처리만.** `#341c` 의 `trim_tail_burst`·`defuse_block` 을 강조판에 그대로 적용해 mp3 2개를 새로 낸다. **합성 0회(Gemini·CosyVoice·Qwen 전부), 영상 없음.**
+한 줄: `#341b` 가 만든 강조판 `sample_341_gemini_oneshot_emph.mp3` 은 **`#341c` 수리 전 파일**이라 끝 100ms `max|Δ|` **1.151**(마지막 샘플 0.523)로 '지지직'이 그대로 남아 있다. `#341c` 코드로 강조판에도 같은 수리를 적용한다.
+
+## 0. 고정 조건
+- 기준 `main` 최신. **재합성 금지**(Gemini 호출 0·CosyVoice 0·Qwen 0). ffmpeg/numpy 후처리만.
+- `tools/voice_compare_340.py` 의 `trim_tail_burst(x, sr)`·`defuse_block(x, sr)` 를 **그대로 호출**한다(새 알고리즘을 만들지 않는다).
+- 기존 파일 덮어쓰지 않는다(새 이름). `queue/` 수정·`.env` 출력·영상 렌더 금지.
+- 셸 15회, 10분. 롤백: 커밋 하나 revert.
+
+## 1. 이미 확인된 사실
+1. `#341c` 수리 결과(금떵이 재측정): `sample_341_gemini_oneshot_fixed.mp3` 끝 100ms `max|Δ|` **0.047**·CER 0.000·LUFS -16.27 / `sample_340_gemini_tts_fixed.mp3` **0.021**·CER 0.000·LUFS -16.27.
+2. 원인은 "파형 중간 절단"이 아니라 **Gemini 출력 끝 약 0.16초의 합성 버스트**(rms 0.44~0.65, 사이 무음). `trim_tail_burst` 가 그것을 잘라내고 15ms 페이드아웃·5ms 페이드인·40ms 무음을 붙인다(`#341c` 보고서).
+3. 강조판 현황(금떵이 재측정): `sample_340_cosyvoice2_emph.mp3` 끝 0.000·이음매 0.000 **깨끗** / `sample_341_gemini_oneshot_emph.mp3` 끝 **1.151**·마지막 샘플 0.523 **수리 필요**.
+4. 강조 수치 자체는 이미 합격(`#341b` 보고서: RMS +1.6~1.75dB·피치 ±0.2반음·길이 1.10배) — 이 작업은 **듣기용 파일의 잡음만** 고친다.
+
+## 2. 할 일
+1. `rendered/voice_compare_340/` 의 강조판 블록 wav(`*gemini*emph*b1/b2`, 실제 이름 확인)를 찾아 `trim_tail_burst` → `defuse_block` 적용.
+2. 합본(0.6초 간격) → 2패스 loudnorm `I=-16:TP=-1.5:LRA=11` → mp3 192k 48kHz mono → **`sample_341_gemini_oneshot_emph_fixed.mp3`**.
+3. 같은 방식으로 `sample_340_cosyvoice2_emph.mp3` 도 **`sample_340_cosyvoice2_emph_fixed.mp3`** 로 한 번 더 내되, 이미 끝·이음매가 0.000 이면 **그대로 복사하고 `skipped: already clean`** 으로 적는다(불필요한 재인코딩 금지).
+4. 검증(수치): 끝·머리 100ms `max|Δ|`(목표 ≤0.2), 이음매 `max|Δ|`, 길이 변화(≤0.2초), LUFS(-16±1), STT 자모 CER(≤0.02)·숫자 누락 0, 핵심어 RMS 증가·피치·길이 비율이 `#341b` 값과 **±0.2dB·±0.1반음 이내로 유지**되는지.
+5. 드라이브 `shorts-queue/voice_compare_340/` 업로드(기존 파일 유지), `docs/reports/340_voice_engine_compare_report.md` 에 "강조판 수리" 3줄 추가, `summary_340.json` 갱신.
+
+## 3. 완료 조건
+- `sample_341_gemini_oneshot_emph_fixed.mp3` 끝 100ms `max|Δ|` **≤ 0.2**, CER 0.000, 강조 수치 유지.
+- 표 한 개(전/후: 끝 도약·이음매·길이·LUFS·CER·강조 RMS/피치/길이). 마지막 줄 `RESULT {...}`.
