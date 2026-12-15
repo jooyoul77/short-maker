@@ -5706,12 +5706,18 @@
     "qk_efd7dfe5de0556dc": {
       "name": "claude_task_362c_unified_publish_fix.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:8648:2026-12-16T00:51:14",
+        "pid": 8648,
+        "acquired_at": "2026-12-16 08:27:38",
+        "expires_at": "2026-12-16 08:37:38",
+        "renewed_at": "2026-12-16 08:27:38"
+      },
       "created_at": "2026-12-16 08:27:35",
-      "updated_at": "2026-12-16 08:27:35",
+      "updated_at": "2026-12-16 08:27:38",
       "pending_since": "2026-12-16 08:27:35",
       "next_retry_at": null,
       "last_error": null,
