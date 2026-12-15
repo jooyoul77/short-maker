@@ -59,12 +59,18 @@ class StoreRunner:
         self.local = Path(local_dir or LOCAL_DIR)
         self.keys: set = set()          # 지금 lease 를 쥔 항목
         self.heavy: set = set()
+        self.code: set = set()
         self.stable: dict = {}
         self.pool = ThreadPoolExecutor(max_workers=8)
         self.beater = Beater(hb, lambda: bool(self.keys), store, self.keys) if hb else None
 
     def light(self, it: dict) -> bool:
         return it["kind"] == "task" and bool(self.w.LIGHT_TASK_RE.search(it["name"]))
+
+    def lane(self, it: dict, data: bytes | None = None) -> str:
+        if it["kind"] != "task":
+            return "heavy"          # 주문·직행은 지금처럼 HEAVY_LOCK
+        return self.w.lane_of(it["name"], data)
 
     def work_dir(self) -> Path:
         """드라이브가 있으면 거기(사진 상대경로·rendered·done 이 예전과 같게), 없으면 로컬 미러."""
@@ -93,8 +99,10 @@ class StoreRunner:
             self.hb.start(kind, name)
             info: dict = {}
             if kind == "task":
-                with w.task_lock(name):
-                    ok = w.process_task(qq, f, self.fh, light=self.light(item), result=info)
+                lane = w.lane_of(name, item.get("data"))
+                extra = {"lane": lane} if lane == "code" else {}
+                with w.lane_lock(lane):
+                    ok = w.process_task(qq, f, self.fh, light=(lane == "light"), result=info, **extra)
                 executed = bool(info.get("executed"))
             else:
                 with w.HEAVY_LOCK:
@@ -120,6 +128,7 @@ class StoreRunner:
         finally:
             self.keys.discard(key)
             self.heavy.discard(key)
+            self.code.discard(key)
             self.hb.finish()
 
     def failed(self, key: str, name: str, reason: str) -> None:
@@ -140,8 +149,16 @@ class StoreRunner:
                 self.w.log(f"[queue] 드라이브 접근 오류(GitHub 큐는 계속): {e}", self.fh)
         logged_in = None
         for it in self.store.poll(busy=bool(self.keys)):
-            light = self.light(it)
-            if it["key"] in self.keys or (not light and self.heavy):
+            data = None
+            if it["kind"] == "task":
+                p = self.store.path_of(it["key"], it)
+                try:
+                    with open(p, "rb") as pf:
+                        data = pf.read(4096) if p else None
+                except (OSError, TypeError):
+                    data = None
+            lane = self.lane(it, data)
+            if it["key"] in self.keys or (lane == "heavy" and self.heavy) or (lane == "code" and self.code):
                 continue
             if it["kind"] == "task":
                 if not self.bridge:
@@ -156,8 +173,10 @@ class StoreRunner:
             if not got:
                 continue
             self.keys.add(got["key"])
-            if not light:
+            if lane == "heavy":
                 self.heavy.add(got["key"])
+            elif lane == "code":
+                self.code.add(got["key"])
             if once:
                 self.execute(got)
             else:

@@ -28,6 +28,10 @@
 - 무인 워커 `studio/worker.py`: 일반 task `sonnet`(`CLAUDE_BRIDGE_MODEL`), `light` task `haiku`(`CLAUDE_BRIDGE_LIGHT_MODEL`). 턴 상한 `CLAUDE_MAX_TURNS`=50·`CLAUDE_LIGHT_MAX_TURNS`=15. `CLAUDE_BRIDGE_ARGS` 를 주면 인자를 통째로 대체. 진척 `shorts-queue/rendered/progress.json`(`check_progress.bat`).
 - 테스트(네트워크·GPU 불필요): `studio\.venv\Scripts\python.exe -m pytest tests`. 전체 스위트는 공통 뼈대를 고칠 때만, 평소엔 관련 1~2개 파일만. 셀프테스트 목록은 `docs/CLAUDE_DETAIL.md`.
 - 불가침·커밋 금지: `studio/.env`·`queue/`(워커만 읽고 쓴다)·`chrome_youtube_profile/`·`models_*`·`tts_venv/`·`external_studios/`·`kits/`·토큰 파일. 값을 출력하지 않는다.
+- 2차선(#333): 코드 task 는 파일명에 `_code_`/`code_only`, 또는 지시서 **첫 줄** `# lane: code` → 별도 worktree(`D:\shorts-maker-code-lane`)에서 `CODE_LOCK` 으로 돈다(영상 렌더와 동시 실행 허용).
+- 코드 레인 지시서는 **커밋·push 하지 않는다** — 워커가 `git_push.lock` 안에서 대신 커밋·push 한다.
+- 코드 레인의 테스트: `D:\shorts-maker\studio\.venv\Scripts\python.exe -m pytest tests\<파일> -q` (worktree 에 `.venv`·`.env` 는 없다).
+- `git push` 가 필요한 일반 지시서는 `python tools/git_push_locked.py -m "메시지"` 를 쓴다(공통 push 락).
 
 과거 경위·실험 수치: `docs/CLAUDE_HISTORY.md`
 **작업 완료 보고는 3줄 이내 쉬운 한국어로 요약한다.**

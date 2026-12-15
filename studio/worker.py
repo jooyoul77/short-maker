@@ -83,6 +83,7 @@ from contextlib import nullcontext
 from datetime import datetime
 from pathlib import Path
 
+from studio import gitlock
 from studio.core.paths import ROOT, KitPaths, check_kit_name
 from studio.progress import NULL as NULL_PROGRESS, Progress
 
@@ -1192,8 +1193,10 @@ def run_git_queue(files: list[tuple[str, bytes]], drive_q: Path | None, fh, brid
             tf.write_bytes(data)
             st: dict = {}
             try:
-                with task_lock(tf.name):
-                    ok = process_task(mirror, tf, fh, light=bool(LIGHT_TASK_RE.search(tf.name)), result=st)
+                lane = lane_of(tf.name, data)
+                extra = {"lane": lane} if lane == "code" else {}
+                with lane_lock(lane):
+                    ok = process_task(mirror, tf, fh, light=bool(LIGHT_TASK_RE.search(tf.name)), result=st, **extra)
             except Exception as e:
                 if not st.get("executed"):
                     raise
@@ -1237,23 +1240,23 @@ CLAUDE_PROBE_TIMEOUT = 60
 _CLAUDE_PROBE: dict = {"max_turns": None, "light_model": None, "output_format": None}   # 워커 프로세스당 1회만 확인
 
 
-def _git(*args: str, fh=None) -> int:
-    r = subprocess.run(["git", *args], cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=NOWIN)
+def _git(*args: str, fh=None, root: Path | None = None) -> int:
+    r = subprocess.run(["git", *args], cwd=str(root or ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=NOWIN)
     out = (r.stdout + r.stderr).strip()
     if out and fh:
         fh.write("  " + out.replace("\n", "\n  ") + "\n"); fh.flush()
     return r.returncode
 
 
-def snapshot(task_name: str, fh) -> bool:
+def snapshot(task_name: str, fh, root: Path | None = None) -> bool:
     """작업 전 안전 백업: 변경분을 로컬 커밋으로 남긴다 (push 안 함, kits/ 제외)."""
     log("(1) git 스냅샷 커밋", fh)
-    if _git("add", "-A", "--", ".", ":(exclude)kits", fh=fh) != 0:
+    if _git("add", "-A", "--", ".", ":(exclude)kits", fh=fh, root=root) != 0:
         return False
-    if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=str(ROOT), creationflags=NOWIN).returncode == 0:
+    if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=str(root or ROOT), creationflags=NOWIN).returncode == 0:
         log("    변경 없음 - 스냅샷 생략", fh)
         return True
-    rc = _git("commit", "-m", f"snapshot: before claude task {task_name}", "-m", "자동 스냅샷(워커 브리지)", fh=fh)
+    rc = _git("commit", "-m", f"snapshot: before claude task {task_name}", "-m", "자동 스냅샷(워커 브리지)", fh=fh, root=root)
     return rc == 0
 
 
@@ -1503,9 +1506,133 @@ _AUTH_WARN_AT = 0.0
 LIGHT_TASK_RE = __import__("re").compile(r"extract_sub|light|parallel|병렬", __import__("re").I)
 
 
+CODE_TASK_RE = re.compile(r"_code_|code_only", re.I)          # 파일명
+LANE_HEADER_RE = re.compile(r"\A﻿?(?:[ \t]*\r?\n)*[ \t]*#[ \t]*lane:[ \t]*code[ \t]*(?:\r?\n|\Z)", re.I)
+
+CODE_LOCK = threading.Lock()                 # 코드 레인 전용. HEAVY_LOCK 과 별개다
+_LANE_ENV = str(os.environ.get("SHORTS_CODE_LANE", "")).strip()
+CODE_LANE_ENABLED = _LANE_ENV.lower() not in ("0", "off", "false")
+CODE_LANE_DIR = Path(_LANE_ENV if (_LANE_ENV and CODE_LANE_ENABLED) else (ROOT.parent / "shorts-maker-code-lane"))
+CODE_LANE_STATE = LOG_DIR / "code_lane.json"     # 마지막 준비·푸시 결과 (실제 쓰기는 그때의 LOG_DIR 기준)
+LANE_VENV_PY = ROOT / "studio" / ".venv" / "Scripts" / "python.exe"
+
+
+def lane_of(name: str, data: bytes | None = None) -> str:
+    """light > code > heavy. light 는 지금 동작 100% 유지가 우선이다."""
+    if LIGHT_TASK_RE.search(name):
+        return "light"
+    if CODE_TASK_RE.search(name):
+        return "code"
+    if data and LANE_HEADER_RE.search(data[:4096].decode("utf-8-sig", "replace")):
+        return "code"
+    return "heavy"
+
+
+def lane_lock(lane: str):
+    """light=락 없음, code=CODE_LOCK, heavy=HEAVY_LOCK (모듈 속성을 그때그때 읽는다)."""
+    if lane == "light":
+        return nullcontext()
+    return CODE_LOCK if lane == "code" else HEAVY_LOCK
+
+
 def task_lock(name: str):
-    """가벼운(병렬) task 는 락 없이, 나머지는 HEAVY_LOCK."""
-    return nullcontext() if LIGHT_TASK_RE.search(name) else HEAVY_LOCK
+    """기존 호출부·테스트 호환용. 이름만으로 lane 을 정한다."""
+    return lane_lock(lane_of(name))
+
+
+def _lane_state_update(**kw) -> None:
+    p = LOG_DIR / "code_lane.json"
+    try:
+        cur = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        cur = {}
+    cur.update(kw, at=now())
+    try:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(cur, ensure_ascii=False, indent=1), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _lane_git(args: list[str], repo: Path, timeout: int = 300) -> tuple[int, str]:
+    return _git_cap(args, repo, timeout)
+
+
+def code_lane_prepare(fh=None) -> Path:
+    """코드 레인 worktree 를 만들거나 origin/main 으로 되돌려 재사용한다. 실패는 RuntimeError."""
+    if not CODE_LANE_ENABLED:
+        raise RuntimeError("SHORTS_CODE_LANE=off")
+    wt = Path(CODE_LANE_DIR)
+    _lane_git(["worktree", "prune"], ROOT)
+    rc, out = _lane_git(["worktree", "list", "--porcelain"], ROOT)
+    norm = lambda s: os.path.normcase(os.path.normpath(s))  # noqa: E731
+    registered = rc == 0 and any(norm(ln[9:].strip()) == norm(str(wt))
+                                 for ln in out.splitlines() if ln.startswith("worktree "))
+    created = False
+    if registered and wt.is_dir() and _lane_git(["rev-parse", "--git-dir"], wt)[0] == 0:
+        _lane_git(["fetch", "origin", "main"], wt)          # 실패해도 치명적이지 않다
+        rc, unpushed = _lane_git(["log", "--oneline", "origin/main..HEAD"], wt)
+        n = len([x for x in unpushed.splitlines() if x.strip()]) if rc == 0 else 0
+        if n:
+            log(f"[lane] 미푸시 커밋 {n}개가 worktree 에 남아 있음(되돌리기 전 기록): {wt}", fh)
+            _lane_state_update(unpushed=n)
+        has_origin = _lane_git(["rev-parse", "--verify", "-q", "origin/main"], wt)[0] == 0
+        if has_origin:
+            _lane_git(["reset", "--hard", "origin/main"], wt)
+        _lane_git(["clean", "-fd"], wt)                      # -x 금지: 무시된 캐시 보존
+    else:
+        _lane_git(["worktree", "remove", "--force", str(wt)], ROOT)
+        if wt.is_dir() and not any(wt.iterdir()):
+            wt.rmdir()
+        base = "origin/main" if _lane_git(["rev-parse", "--verify", "-q", "origin/main"], ROOT)[0] == 0 else "HEAD"
+        rc, out = _lane_git(["worktree", "add", "--detach", str(wt), base], ROOT)
+        if rc != 0:
+            raise RuntimeError(f"worktree add 실패: {out.strip()[-200:]}")
+        created = True
+    rc, head = _lane_git(["rev-parse", "HEAD"], wt)
+    _lane_state_update(path=str(wt), head=head.strip(), created=created)
+    return wt
+
+
+def code_lane_finalize(wt: Path, task_name: str, fh=None) -> dict:
+    """코드 레인 변경을 커밋하고 git_push.lock 안에서 rebase·push 한다. push 실패는 task 실패가 아니다."""
+    res: dict = {"push_ok": False, "commits": 0, "head": "", "error": ""}
+
+    def g(*a):
+        return _git_cap(list(a), wt, 300)
+
+    try:
+        g("add", "-A", "--", ".", ":(exclude)queue")
+        if g("diff", "--cached", "--quiet")[0] != 0:
+            rc, out = g("commit", "-m", f"lane(code): {task_name}")
+            if rc != 0:
+                raise RuntimeError(f"commit 실패: {out.strip()[-200:]}")
+        rc, cnt = g("rev-list", "--count", "origin/main..HEAD")
+        res["commits"] = int(cnt.strip() or 0) if rc == 0 and cnt.strip().isdigit() else 0
+        with gitlock.push_lock(ROOT):
+            for attempt in range(2):
+                g("fetch", "origin", "main")
+                rc, out = g("rebase", "origin/main")
+                if rc != 0:
+                    g("rebase", "--abort")
+                    raise RuntimeError(f"rebase 실패: {out.strip()[-200:]}")
+                rc, out = g("push", "origin", "HEAD:main")
+                if rc == 0:
+                    res["push_ok"] = True
+                    break
+                res["error"] = f"push 거부: {out.strip()[-200:]}"
+        if not res["push_ok"]:
+            raise RuntimeError(res["error"] or "push 실패")
+        res["error"] = ""
+    except Exception as e:
+        res["error"] = res["error"] or str(e)
+    res["head"] = g("rev-parse", "HEAD")[1].strip()
+    _lane_state_update(**res)
+    if res["push_ok"]:
+        log(f"[lane] 코드 push 완료 {res['head'][:10]}", fh)
+    else:
+        log(f"[lane] 코드 push 실패 — worktree 에 커밋 남음: {res['error']} ({wt})", fh)
+    return res
 
 
 class _NoProgress:
@@ -1515,8 +1642,9 @@ class _NoProgress:
     def fail(self, *a, **k): pass
 
 
-def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None = None) -> bool:
+def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None = None, lane: str = "heavy") -> bool:
     """result 를 주면 {"executed", "rc", "reason"} 를 채운다. executed = 파일을 done/ 으로 옮기고 실행 단계에 들어갔는가."""
+    light = light or lane == "light"
     result = {} if result is None else result
     result.update(executed=False, rc=None, reason="")
     global _AUTH_WARN_AT, QUEUE_TOKEN_FILE
@@ -1529,6 +1657,15 @@ def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None 
                 f"(또는 `claude setup-token` 토큰을 shorts-queue\\claude-oauth-token.txt 에 저장). 로그인되면 자동 실행됩니다.", fh)
         result["reason"] = "클로드 로그인 필요"
         return False
+    wt = None
+    if lane == "code":
+        try:
+            wt = code_lane_prepare(fh)
+        except Exception as e:
+            log(f"[lane] 2차선 준비 실패 - 실행 보류(재시도): {e}", fh)
+            result["reason"] = f"2차선 준비 실패: {e}"
+            return False                      # executed 는 False 그대로
+    work = wt or ROOT
     done = q / "done"
     done.mkdir(exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -1554,13 +1691,19 @@ def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None 
         if not text:
             raise RuntimeError("task 파일이 비어 있습니다.")
         pg.update(5, "git 스냅샷")
-        if not light and not snapshot(name, fh):   # 가벼운 병렬 task 는 코드를 안 고치므로 스냅샷 생략(git 락 충돌 방지)
+        if not light and not snapshot(name, fh, root=work):   # 가벼운 병렬 task 는 코드를 안 고치므로 스냅샷 생략(git 락 충돌 방지)
             raise RuntimeError("git 스냅샷 실패 - 안전을 위해 실행하지 않습니다.")
         log("(2) claude -p 실행", fh)
         pg.update(10, "클로드 작업 중 (끝나면 100%)")
         cmd = claude_cmd(light=light)
-        r = subprocess.run(cmd, input=text, cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=CLAUDE_TIMEOUT, env=claude_env(), creationflags=NOWIN)
+        env = claude_env()
+        if wt is not None:
+            env.update(SHORTS_LANE="code", SHORTS_MAIN_ROOT=str(ROOT), SHORTS_WORKTREE=str(wt),
+                       GIT_PUSH_LOCK_FILE=str(gitlock.lock_path(ROOT)))
+            if LANE_VENV_PY.exists():
+                env["PATH"] = str(LANE_VENV_PY.parent) + os.pathsep + env.get("PATH", "")
+        r = subprocess.run(cmd, input=text, cwd=str(work), capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=CLAUDE_TIMEOUT, env=env, creationflags=NOWIN)
         result["rc"] = r.returncode
         out_text, meta = parse_claude_output(r.stdout)
         model, mt = _model_of(cmd), _max_turns_of(cmd)
@@ -1571,6 +1714,10 @@ def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None 
         record_claude_usage(name, r.returncode, time.time() - t0, model, mt, meta)
         if r.returncode != 0:
             raise RuntimeError(f"claude 종료 코드 {r.returncode}\n{(r.stderr or out_text)[-1500:]}")
+        if wt is not None:
+            fin = code_lane_finalize(wt, name, fh)      # push 실패는 task 실패가 아니다(결과 로그에만 남긴다)
+            with res_log.open("a", encoding="utf-8") as lf:
+                lf.write(f"---- lane(code) ----\n{json.dumps(fin, ensure_ascii=False)}\n")
         log(f"=== 클로드 task 완료: {name} ({time.time() - t0:.0f}s) -> done\\{res_log.name} ===", fh)
         pg.done(f"완료 ({time.time() - t0:.0f}초)")
         return True
@@ -1739,10 +1886,20 @@ def main(argv=None) -> int:
     pool = ThreadPoolExecutor(max_workers=8)
     inflight: set = set()
 
-    def run_one(qq, tf, light):
+    def _lane_of_file(tf) -> str:
         try:
-            if light:
+            with open(tf, "rb") as _f:
+                return lane_of(tf.name, _f.read(4096))
+        except OSError:
+            return lane_of(tf.name)
+
+    def run_one(qq, tf, lane):
+        try:
+            if lane == "light":
                 process_task(qq, tf, fh, light=True)
+            elif lane == "code":
+                with CODE_LOCK:
+                    process_task(qq, tf, fh, lane="code")
             else:
                 with HEAVY_LOCK:
                     process_task(qq, tf, fh)
@@ -1784,7 +1941,7 @@ def main(argv=None) -> int:
     if not a.once:        # 예전 방식에서도 워치독이 볼 heartbeat 는 찍는다
         from studio.queue.heartbeat import Heartbeat
         from studio.queue.runner import Beater
-        hb_beater = Beater(Heartbeat(LOG_DIR / "heartbeat.json"), lambda: HEAVY_LOCK.locked() or bool(inflight or inflight_d))
+        hb_beater = Beater(Heartbeat(LOG_DIR / "heartbeat.json"), lambda: HEAVY_LOCK.locked() or CODE_LOCK.locked() or bool(inflight or inflight_d))
         hb_beater.tick()
         hb_beater.start()
     try:
@@ -1810,12 +1967,16 @@ def main(argv=None) -> int:
                         for tf in (sorted(q.glob("claude_task_*.txt")) if a.once else stable_tasks(q, tseen, skip)):
                             if tf.name in skip or tf.name in inflight:
                                 continue
+                            lane = _lane_of_file(tf)
                             if a.once:
-                                with task_lock(tf.name):
-                                    process_task(q, tf, fh)
+                                with lane_lock(lane):
+                                    if lane == "code":
+                                        process_task(q, tf, fh, lane="code")
+                                    else:
+                                        process_task(q, tf, fh)
                             else:
                                 inflight.add(tf.name)
-                                pool.submit(run_one, q, tf, bool(LIGHT_TASK_RE.search(tf.name)))
+                                pool.submit(run_one, q, tf, lane)
                 except OSError as e:
                     log(f"큐 폴더 접근 오류(드라이브 동기화 끊김?) -> GitHub 큐로 계속: {e}", fh)
                     gnext = 0.0       # 드라이브가 막히면 바로 git 쪽을 확인

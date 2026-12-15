@@ -16,7 +16,7 @@ import threading
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from studio import alerts
+from studio import alerts, gitlock
 from . import heartbeat as hbm
 from .model import (ARCHIVED, DEAD, DONE, FAILED, LOCAL_DIR, MAX_ATTEMPTS, MAX_LEASE_RECOVERIES, PENDING, PROCESSING,
                     RETRY_DELAYS, ROOT, SCHEMA, fmt, idempotency_key, kind_of, lease, lease_expired, normalize, parse,
@@ -77,7 +77,7 @@ class GitQueueStore:
         """busy(작업 중)면 작업트리를 건드리지 않는 --ff-only 만 한다."""
         if not self.git:
             return
-        with GIT_LOCK:
+        with GIT_LOCK, gitlock.push_lock(self.root):
             if not self._on_branch():
                 return
             rc, out = self.git(["pull", "--ff-only", "origin", self.branch])
@@ -90,7 +90,7 @@ class GitQueueStore:
         """queue/ 만 커밋하고 push. 실패해도 로컬 상태·커밋은 남기고 계속."""
         if not self.git:
             return True
-        with GIT_LOCK:
+        with GIT_LOCK, gitlock.push_lock(self.root):
             if not self._on_branch():
                 return False
             self.git(["add", "-A", "--", "queue"])
