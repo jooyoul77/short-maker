@@ -60,15 +60,15 @@ GAP_S, SCENE_GAP_S, LEAD_S, TAIL_S = 0.30, 0.55, 0.55, 0.90
 SCRIPT: list[dict] = [
     {"id": "s1", "scene": 1, "text": "100엔이 816원까지 내려왔습니다. 19년 만에 가장 낮은 값이에요.",
      "line": "100엔 816원 · 19년 만 최저"},
-    {"id": "s2", "scene": 1, "text": "사흘 만에 822원에서 816원으로, 6원 가까이 빠졌습니다.",
-     "line": "12월 11일 822원 → 14일 816원"},
+    {"id": "s2", "scene": 1, "text": "다만 11일에는 822원으로, 6원 가까이 되돌렸습니다.",
+     "line": "12월 7일 816원 → 11일 822원"},
     {"id": "s3", "scene": 2, "text": "17일과 18일, 일본은행이 금리를 또 올릴 것으로 보입니다.",
      "line": "일본은행 17~18일 회의 · 1.50% 인상 관측"},
     {"id": "s4", "scene": 2, "text": "31년 만에 가장 높은 금리가 되는데도, 엔화는 오히려 약해졌습니다.",
      "line": "금리 31년 만 최고 · 엔화는 오히려 약세"},
     {"id": "s5", "scene": 2, "text": "816원, 19년 만 최저, 31년 만 금리 인상. 세 숫자만 기억하세요.",
      "line": "816원 · 19년 만 최저 · 31년 만 인상"},
-    {"id": "s6", "scene": 3, "text": "10만 엔을 바꾸면 81만 6,280원, 지난주보다 6천 원쯤 덜 듭니다.",
+    {"id": "s6", "scene": 3, "text": "10만 엔이면 81만 6,280원, 822원이던 11일보다 6천 원 적습니다.",
      "line": "10만 엔 = 81만 6,280원"},
     {"id": "s7", "scene": 3, "text": "여행 가시는 분은 유리하고, 일본에서 버시는 분은 불리합니다.",
      "line": "여행은 유리 · 일본에서 근무하는 분은 불리"},
@@ -77,28 +77,28 @@ SCRIPT: list[dict] = [
 ]
 
 # ---------------------------------------------------------------- ② 화면 데이터 (실제 수치만)
-RATES = [("2026-12-07", 816.28), ("2026-12-11", 822.26), ("2026-12-14", 816.28)]
+RATES = [("2026-12-07", 816.28), ("2026-12-11", 822.26)]      # research_facts.json 이데일리 2026-12-14
 FACTS = {"krw_per_100jpy": 816.28, "krw_per_100jpy_1211": 822.26, "boj_to_pct": 1.50,
          "boj_meeting": "12월 17~18일", "years_high": 31, "years_low": 19,
-         "src": "한국은행 ECOS · 이데일리", "date": "2026-12-14"}
+         "low_note": "12월 7일 장중", "src": "이데일리", "date": "2026-12-14"}
 
 L1_CARD = {
     "kind": "headline", "kicker": "분석",
     "text": "100엔 816원,\n19년 만에 최저", "highlight": "19년 만에 최저",
-    "sub": "사흘 만에 822원대에서 816원으로",
+    "sub": "12월 7일 장중 최저, 11일엔 822원으로",
     "kpis": [{"label": "일본 기준금리", "value": "1.25 → 1.50%"},
              {"label": "인상 시점", "value": "12월 17~18일"},
              {"label": "금리 수준", "value": "31년 만 최고"}],
-    "src": FACTS["src"], "date": FACTS["date"],
+    "src": f'{FACTS["src"]} · 원·엔 재정환율', "date": FACTS["date"],
     "chips": ["엔저", "19년 만", "816원"],
 }
 L5_CARD = {
     "kind": "kpi", "label": "원·엔 재정환율 100엔당", "value": "816원",
-    "caption": "2007년 12월 이후 19년 만에 최저", "src": FACTS["src"], "date": FACTS["date"],
-    "bars": [{"label": "12/11", "value": 822.26, "text": "822.26"},
-             {"label": "12/14", "value": 816.28, "text": "816.28"}],
+    "caption": "12월 7일 장중 · 2007년 12월 이후 19년 만에 최저", "src": FACTS["src"], "date": FACTS["date"],
+    "bars": [{"label": "12/7", "value": 816.28, "text": "816.28"},
+             {"label": "12/11", "value": 822.26, "text": "822.26"}],
 }
-NEWS = {"tag": "분석", "headline": "엔화 19년 만에 최저 · 100엔 816원", "src": FACTS["src"]}
+NEWS = {"tag": "분석", "headline": "엔화 19년 만에 최저 · 100엔 816원", "src": f'{FACTS["src"]} · {FACTS["date"]}'}
 
 # LED 패널이 놓이는 자리(1920x1080). 배경이 화면을 정확히 가운데 두지 못해도 이 사각형에 우리가
 # 직접 '스크린'을 그려 넣으므로 합성 결과가 흔들리지 않는다. `--screen-box` 로 바꿀 수 있다.
@@ -181,12 +181,12 @@ def render_graph(path: Path, size: tuple[int, int] = (1200, 600)) -> dict:
         d.line((0, y, Wg, y), fill=(255, 255, 255, 8))
     d.rectangle((0, 0, Wg, 6), fill=(*GOLD, 200))
     d.text((34, 26), "원·엔 재정환율 · 100엔당", font=fb(Hg * 0.050), fill=GOLD)
-    d.text((Wg - 34, 32), "2026년 12월 7일 ~ 14일", font=fr(Hg * 0.036), fill=DIM, anchor="ra")
+    d.text((Wg - 34, 32), "2026년 12월 7일 ~ 11일", font=fr(Hg * 0.036), fill=DIM, anchor="ra")
 
     # 플롯 영역
     px0, py0, px1, py1 = 74, int(Hg * 0.24), int(Wg * 0.70), int(Hg * 0.80)
     lo, hi = 813.4, 824.6
-    d0, d1 = _parse("2026-12-05"), _parse("2026-12-16")          # 좌우 여백을 준 실제 날짜 축
+    d0, d1 = _parse("2026-12-06"), _parse("2026-12-12")          # 좌우 여백을 준 실제 날짜 축
     span = max(1, (d1 - d0).days)
 
     def X(day: date) -> float:
@@ -223,22 +223,18 @@ def render_graph(path: Path, size: tuple[int, int] = (1200, 600)) -> dict:
     for x, y, day, v in pts:
         d.text((x, py1 + 18), f"{day.month}/{day.day}", font=fr(Hg * 0.034), fill=DIM, anchor="ma")
 
-    # 12/11 → 12/14 하락 강조
-    xa, ya = pts[1][0], pts[1][1]
-    xb, yb = pts[2][0], pts[2][1]
-    d.line((xa, ya, xb, yb), fill=(*GOLD, 255), width=2)
-    d.text(((xa + xb) / 2, max(ya, yb) + 46), "▼ 5.98원 (-0.73%)", font=fb(Hg * 0.034), fill=CORAL, anchor="ma")
+    # 12/7 최저 → 12/11 반등은 오른쪽 블록에서만 말한다(그래프 안에 겹쳐 쓰지 않는다)
     d.line((px0, py1, px1, py1), fill=(255, 255, 255, 70), width=2)
 
     # 오른쪽 빅 넘버 블록
     bx = int(Wg * 0.755)
-    d.text((bx, int(Hg * 0.26)), "지금 100엔", font=fr(Hg * 0.036), fill=DIM)
+    d.text((bx, int(Hg * 0.26)), "12월 7일 장중 최저", font=fr(Hg * 0.036), fill=DIM)
     v, pt = C.fit_text(d, "816.28", int(Wg * 0.20), int(Hg * 0.145), int(Hg * 0.07), C.FONT_BOLD)
     bigf = fb(pt)
     d.text((bx, int(Hg * 0.33)), v, font=bigf, fill=GOLD)
     d.text((bx + d.textlength(v, font=bigf) + 8, int(Hg * 0.33) + int(pt * 0.74)), "원", font=fb(Hg * 0.046), fill=TEXT)
-    d.text((bx, int(Hg * 0.60)), "12월 11일 822.26원 대비", font=fr(Hg * 0.030), fill=DIM)
-    d.text((bx, int(Hg * 0.65)), "▼ 5.98원", font=fb(Hg * 0.055), fill=CORAL)
+    d.text((bx, int(Hg * 0.60)), "12월 11일 822.26원으로 반등", font=fr(Hg * 0.030), fill=DIM)
+    d.text((bx, int(Hg * 0.65)), "▲ 5.98원", font=fb(Hg * 0.055), fill=GOLD)
     d.text((bx, int(Hg * 0.74)), "19년 만 최저", font=fb(Hg * 0.040), fill=TEXT)
     d.text((34, Hg - 34), f"출처 {FACTS['src']} · {FACTS['date']} 기준", font=fr(Hg * 0.028), fill=DIM)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -705,7 +701,7 @@ def selftest() -> bool:
     sp = [spoken(s["text"]) for s in SCRIPT]
     res["읽기에 숫자 없음"] = all(not re.search(r"[0-9]", x) for x in sp)
     res["100엔 함정 처리"] = "백 엔" in sp[0] and "816" not in sp[0]
-    res["점 3개·실제값"] = [v for _, v in RATES] == [816.28, 822.26, 816.28]
+    res["점 2개·실제값"] = [v for _, v in RATES] == [816.28, 822.26]
     res["파생 10만엔"] = round(816.28 * 1000) == 816_280
     res["파생 6원"] = round(822.26 - 816.28, 2) == 5.98
     from stats_longform.longform_render import cue_lines

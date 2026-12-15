@@ -32,7 +32,7 @@ def test_subtitles_16_chars():
 def test_numbers_are_real_facts():
     from stats_longform import episodes_auto_jp_rates as jp
     fx = jp.FACTS["fx"]
-    assert [v for _, v in b.RATES] == [fx["krw_per_100jpy"], fx["krw_per_100jpy_1211"], fx["krw_per_100jpy"]]
+    assert [v for _, v in b.RATES] == [fx["krw_per_100jpy"], fx["krw_per_100jpy_1211"]]   # 실제 값 2개뿐
     assert f'{jp.FACTS["boj"]["to_pct"]:.2f}%' in b.L1_CARD["kpis"][0]["value"]   # 1.50%
     assert round(b.FACTS["krw_per_100jpy"] * 1000) == 816_280
     assert round(b.FACTS["krw_per_100jpy_1211"] - b.FACTS["krw_per_100jpy"], 2) == 5.98
@@ -43,7 +43,7 @@ def test_graph_png(tmp_path):
     m = b.render_graph(tmp_path / "g.png")
     im = Image.open(tmp_path / "g.png")
     assert im.size == (1200, 600) and im.mode == "RGB"
-    assert len(m["points"]) == 3
+    assert len(m["points"]) == 2
     assert Image.open(tmp_path / "g.png").getpixel((400, 450)) != (5, 9, 19)   # 아래 면 채움
 
 
