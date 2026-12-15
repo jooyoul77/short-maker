@@ -1,0 +1,172 @@
+# 작업 #360 — 4호점 '논문 기준(±) 실용 카툰' 주제 은행 수집기(`paper_topic_miner`) + 30개 주제 DB
+
+작성: 금떵이 2026-12-16 01:15 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash
+성격: **코드 신규 2파일 + 스펙 산출물 2개 + `.bat` 1개 + 보고서 1개 + 실측 3회(PubMed 수집 · 무료 LLM 요약 · 픽스처 재현).** 유료 0원 · 새 API 키 0개 · 브라우저 0회 · 영상·TTS·업로드 0회 · 실제 발행 0회.
+한 줄: PubMed 무료 E-utilities(`esearch`+`efetch`)로 5개 분야 메타분석 50편 초록을 모아, 무료 LLM 체인(`studio.gemini_text`)으로 **생활 훅 제목 · 논문 조건 · 변화 기준선(±) · 출처(PMID/연도)** 4필드만 뽑아 **30개 주제 은행**(`docs/specs/paper_topics_db.json`·`.md`)을 0원으로 만든다.
+
+> **주열님 지시(2026-12-16 새벽)**: *"4호점 '논문 기준(±) 실용 카툰' 채널용 30개 주제 은행을 자동 구축해라 — 수집은 PubMed, 요약은 무료 LLM 체인, 클로드 한도는 설계·테스트까지만."*
+> 이 작업은 **주제 은행을 만드는 것**이 목적이다. 카툰 렌더·대본·TTS 는 이 작업 범위 밖(다음 작업).
+
+## 0. 목적·상한·금지·롤백·보고 (여섯 줄 고정)
+
+1. **목적**: (a) `studio/tools/paper_topic_miner.py` — PubMed 수집 + 무료 LLM 요약 + 30개 주제 DB 생성 CLI. (b) `tests/test_paper_topic_miner.py` — 네트워크·LLM·키 없이 도는 테스트 12개 이상. (c) 실측 실행으로 `docs/specs/paper_topics_db.json`·`.md` 30개 주제 생성.
+2. **고칠 파일 — 이 목록 밖 수정 금지**
+   - 신규: `studio/tools/paper_topic_miner.py` · `tests/test_paper_topic_miner.py` · `docs/specs/paper_topics_db.json` · `docs/specs/paper_topics_db.md` · `docs/reports/360_paper_topic_miner_report.md` · `run_paper_topic_miner.bat`
+   - 수정: `studio/tools/LICENSES.md`(**1줄 추가만** — NCBI E-utilities 이용 조건) · `docs/blog-auto.md` 는 건드리지 않는다
+   - **읽기만**: `studio/tools/trend_keywords.py`(CLI 관례 참고) · `studio/gemini_text.py`(체인 호출) · `studio/fallback_coder.py` · `docs/specs/storyboard_351_fusion.json` · `docs/specs/contrast_355_seed.json`
+3. **호출 상한**: 클로드 **40턴** · 셸 **60회** · **75분**. LLM(`gemini_text.generate`) 총 **12회**(분야 5 + 재요청·수리 최대 7). 넘길 것 같으면 §8 보고서로 마감하고 어디까지 했는지 적는다.
+4. **금지**: 유료 API · 새 API 키 발급 · **`.env`·`studio/.env` 열람·출력·커밋** · `data/` 커밋 · `pip install` · `npm` · **요청 사이 `sleep` 없이 연속 호출 / 초당 3회 초과** · 초록에 없는 수치 만들기 · 실제 영상·TTS·업로드·발행 · `queue/` 스테이징·커밋 · `git push --force` · 워커 재시작(`24_restart_worker.bat`)·`schtasks` · 기존 `docs/specs/*.json` 2개 수정 · cp949 위험 문자(`→`, 이모지)를 콘솔 출력에 쓰기.
+5. **롤백**: `git revert <sha>` → `rm -f studio/tools/paper_topic_miner.py tests/test_paper_topic_miner.py docs/specs/paper_topics_db.json docs/specs/paper_topics_db.md run_paper_topic_miner.bat` → `rm -rf data/paper_topics`.
+6. **보고 6필드**: ①시작·끝 HEAD ②만든·고친 파일 표(1줄 설명) ③게이트 G1~G8 실측 결과 ④분야별 수집 편수·PMID 10개 표 ⑤LLM 제공자·호출 수·실패 내역 ⑥`RESULT {…}`. 맨 위 3줄 요약.
+
+- 시작: `cd /d/shorts-maker && git pull --ff-only && git log --oneline -1` → **시작 HEAD**(기준 `8827cbd` 이상).
+- **파이썬 경로**: `PY=/d/shorts-maker/studio/.venv/Scripts/python.exe` — 이 문서의 모든 `$PY` 는 이것이다.
+- **`# lane: code` 헤더를 쓰지 않는다** — 네트워크·`data/`·`studio/.env` 무료 키를 main 워크트리에서 그대로 쓴다(heavy 락).
+- 같은 파일 2번 읽지 않는다. §1 실측값을 다시 조사하지 않는다.
+
+## 1. 이미 확인된 사실 — 재조사 금지 (2026-12-16 01:0x, 이 저장소 밖에서 직접 실측)
+
+1. **PubMed E-utilities 는 키 없이 동작한다.** `…/eutils/esearch.fcgi`(JSON) → `esearchresult.idlist`, `…/eutils/efetch.fcgi?rettype=abstract&retmode=xml` → 초록 XML. `tool=shortmaker` 파라미터를 붙인다. 이메일은 **환경변수 `NCBI_EMAIL` 이 있을 때만** 붙이고 하드코딩하지 않는다.
+2. **레이트리밋**: 초당 3회 초과 시 `HTTP 429`(2026-12-15 밤 실측 발생). → **모든 요청 사이 `time.sleep(0.5)` 필수**(최대 2 req/s). 429 면 `time.sleep(3)` 후 최대 2회 재시도, 그래도 429 면 **rc 3**.
+3. **초록 XML 경로**(실측 확인 — 이 경로만 쓴다)
+   - `PubmedArticle/MedlineCitation/PMID`
+   - `…/Article/ArticleTitle` — **하위 태그가 섞여 있으므로 `"".join(el.itertext())`** 로 이어 붙인다
+   - `…/Article/Journal/ISOAbbreviation` · `…/Journal/JournalIssue/PubDate/Year`(없으면 `MedlineDate`, 예 `2023 Nov-Dec`)
+   - `…/Article/Abstract/AbstractText` — 본문은 `itertext()`, 절 이름은 `Label` **속성**(예 `Label="RESULTS"`)
+   - `…/Article/PublicationTypeList/PublicationType`(예 `Meta-Analysis`, `Systematic Review`, `Randomized Controlled Trial`)
+   - **DOI 는 `PubmedData/ArticleIdList/ArticleId[@IdType='doi']` 에서만** — `.//ArticleId` 로 찾으면 `ReferenceList`(참고문헌)의 다른 논문 DOI 를 집는다(PMID 36334240 에서 실측).
+4. **분야별 검색식과 실측 건수**(`sort=relevance`, `retmax=10`, 2026-12-16 실측). 아래 5개 식을 **글자 그대로** 쓴다.
+
+| # | slug | 분야 | PubMed 검색식 | 전체 건수 | retmax=10 초록 확보 |
+|---|---|---|---|---|---|
+| 1 | `strength` | 근력/저항운동 | `("resistance training"[tiab] OR "strength training"[tiab] OR "muscle hypertrophy"[tiab]) AND "Meta-Analysis"[Publication Type] AND ("2015"[PDAT] : "2026"[PDAT])` | 1333 | 10/10 |
+| 2 | `endurance` | 달리기/지구력 | `("endurance training"[tiab] OR "aerobic exercise"[tiab] OR running[tiab] OR "VO2max"[tiab] OR "running economy"[tiab]) AND "Meta-Analysis"[Publication Type] AND ("2015"[PDAT] : "2026"[PDAT])` | 1507 | 10/10 |
+| 3 | `sleep` | 수면/회복 | `(sleep[tiab] OR "sleep deprivation"[tiab] OR "sleep quality"[tiab] OR "sleep duration"[tiab]) AND "Meta-Analysis"[Publication Type] AND ("2015"[PDAT] : "2026"[PDAT])` | 4063 | 10/10 |
+| 4 | `study` | 공부법/기억 | `("spaced repetition"[tiab] OR "retrieval practice"[tiab] OR "testing effect"[tiab] OR "distributed practice"[tiab] OR "spacing effect"[tiab] OR "self-testing"[tiab] OR "learning strategies"[tiab]) AND "Meta-Analysis"[Publication Type]` | 88 | 10/10 |
+| 5 | `skill` | 기술습득/운동학습 | `("motor learning"[tiab] OR "motor skill"[tiab] OR "skill acquisition"[tiab] OR "deliberate practice"[tiab] OR "practice variability"[tiab]) AND "Meta-Analysis"[Publication Type]` | 162 | 9~10/10 |
+
+   - **보조(초록 결측·중복으로 10편이 안 될 때만)**: 같은 식의 `"Meta-Analysis"[Publication Type]` 을 `"Randomized Controlled Trial"[Publication Type]` 로 바꿔 추가 수집(수면 RCT 5,814건 실측). 그래도 부족하면 **부족한 편수를 그대로 보고**한다(억지로 채우지 않는다).
+5. **무료 LLM 체인**: `from studio import gemini_text` → `gemini_text.generate(prompt, config={"temperature": 0.15, "maxOutputTokens": 3000})` → `{"text","error","model","provider","fallbacks"}`. 체인은 gemini → groq → openrouter(`:free`) → nvidia NIM → 로컬 Ollama(#334 보고서 실측). **`fallback_coder._default_generate` 는 `maxOutputTokens=2048` 고정이라 쓰지 않는다**(6항목 JSON 이 잘린다). `text is None` 이면 실패 → `error` 를 보고서에 남기고 rc 4. 키는 `studio/.env` 에 이미 있다 — **열어 보지도 출력하지도 않는다.**
+6. **`data/` 는 `.gitignore` 에 있다** → 원본 초록 캐시는 `data/paper_topics/raw_YYYYMMDD.json`(**커밋 금지**), 주제 DB 만 `docs/specs/` 에 커밋한다.
+7. **CLI 관례는 `studio/tools/trend_keywords.py`(#356)**: docstring 첫머리에 종료 코드, `argparse`, `ROOT = Path(__file__).resolve().parents[2]`, 네트워크는 함수 안에서만, DB·네트워크가 없어도 import 가 rc 0. 이 관례를 따른다.
+
+## 2. 구조 (파일 1개 · 함수 10개)
+
+`studio/tools/paper_topic_miner.py`
+
+```python
+EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
+SLEEP_SEC = 0.5
+CATEGORIES = [("strength", "근력/저항운동", '<§1-4 표 그대로>'), ("endurance", "달리기/지구력", '...'),
+              ("sleep", "수면/회복", '...'), ("study", "공부법/기억", '...'), ("skill", "기술습득/운동학습", '...')]
+
+def eutils(endpoint, params, *, opener=None, sleep=None) -> str        # opener·sleep 주입(테스트)
+def esearch(term, retmax=10, *, opener=None, sleep=None) -> list[str]
+def efetch(ids, *, opener=None, sleep=None) -> list[dict]              # §1-3 필드만
+def collect(per_cat=10, *, opener=None, sleep=None, cache=None) -> dict   # {"categories":[…], "papers":{slug:[…]}, "skipped":n}
+def build_prompt(cat_label, papers) -> str
+def parse_topics(text, expect=6) -> list[dict]                        # 펜스·앞뒤 잡음 제거, 실패 시 []
+def numbers_grounded(topic, papers) -> bool                           # 초록에 없는 수치 차단
+def summarize(label, papers, *, generate=None) -> list[dict]          # generate 주입(테스트)
+def build_db(*, generate=None, opener=None, sleep=None, per_cat=10) -> dict
+def render_md(db) -> str
+def main(argv=None) -> int   # --collect-only | --build | --md | --cache PATH | --offline FIXTURE | --selftest | --out-dir DIR
+```
+
+- **exit code**: `0` 성공 · `2` 인자 오류 · `3` 네트워크·레이트리밋 · `4` LLM 제공자 없음·호출 실패 · `5` 산출물 검증 실패(30개·분야당 6개 아님).
+- `paper` dict: `{"pmid","title","journal","year","doi","pubtypes":[…],"abstract":["BACKGROUND: …","RESULTS: …"]}`.
+
+## 3. 수집 규칙
+
+- 분야당 `retmax=10` → **esearch 1 + efetch 1 = 분야당 2요청, 총 10요청**. 요청 사이 `sleep(0.5)` → 약 6초.
+- `abstract` 를 모두 이어 붙인 길이가 **200자 미만이면 그 편은 버리고** `skipped` 에 센다.
+- **PMID 중복 제거**: 분야 우선순위 1→5, 먼저 나온 분야가 가진다. 중복 제거 후 총 편수를 `total_papers` 에 기록하고 **50 미만이면 실제 값 그대로** 쓴다.
+- 캐시: `--cache` 경로가 있고 파일이 있으면 그대로 읽고(네트워크 0), 수집 성공 시 덮어쓴다. 기본 `data/paper_topics/raw_<YYYYMMDD>.json`.
+- `--offline FIXTURE`: `collect()` 반환 형태의 JSON 픽스처로 네트워크 0 실행(테스트·재현용).
+
+## 4. 요약 규칙 (LLM 분야당 1회)
+
+프롬프트는 아래 문장을 **그대로** 쓴다(분야마다 `{cat_label}`·`{n}`·데이터만 바꾼다).
+
+```
+아래는 PubMed에서 실제 수집한 '{cat_label}' 분야 메타분석 논문 {n}편의 제목·저널·연도·PMID·초록이다.
+유튜브 채널 '논문 기준(±) 실용 카툰'에 쓸 주제 6개를 JSON 배열로만 출력하라.
+각 항목 형식:
+{"no":1,"hook_title":"생활 장면이 보이는 한국어 제목(자극적 어그로·과장 금지, 25~45자)","protocol":"논문이 실제로 건 조건 1줄(대상·기간·빈도·강도)","baseline":"그 조건에서의 변화 기준선(±) 1줄","pmid":"제공된 PMID 중 하나"}
+규칙:
+(1) 초록에 없는 수치를 만들지 않는다. 초록에 구체 수치가 없으면 baseline은 '메타분석 경향: …' 으로 쓴다.
+(2) 6개는 서로 다른 논문에서 뽑는다.
+(3) pmid는 제공된 PMID 중에서만 고른다.
+(4) JSON 배열만 출력한다. 설명·머리말·코드펜스를 붙이지 않는다.
+데이터: [...]
+```
+
+- `parse_topics`: ```` ```json ```` 펜스 제거 → 첫 `[` ~ 마지막 `]` 잘라 `json.loads`. 실패 시 **1회만** 재요청(같은 프롬프트 + `"JSON 배열만 출력하라. 규칙 위반."`) → 또 실패하면 그 분야 `topics=[]`, `llm_failures` 에 기록.
+- **수치 접지 게이트 `numbers_grounded`**: `protocol`·`baseline` 에서 `\d+(\.\d+)?\s*(%|kg|cm|회|분|시간|주|일|세트|km)` 토큰을 뽑아, 그 분야 초록 텍스트에 **없는 수치가 하나라도 있으면** `grounded=false` 로 표시하고 `baseline` 을 `메타분석 경향: {수치를 뺀 문장}` 으로 바꾼다. `grounded` 는 항목 필드로 남긴다.
+- `caveat` 는 LLM 문구를 쓰지 않고 **고정 문자열** `"개인 차 있음 — 논문 조건·대상과 다르면 결과도 달라진다"`.
+- `pmid` 는 **제공된 papers 안에 있는 값만** 허용(없으면 그 항목 버리고 `dropped` 에 센다).
+- 6개 × 5분야 = **30개**, 번호 1~30 연속(1~6 strength … 25~30 skill). 분야 항목이 6개가 아니면 rc 5 + 보고서에 어느 분야가 몇 개였는지.
+
+## 5. 산출물 스키마
+
+`docs/specs/paper_topics_db.json`
+
+```json
+{"schema":"paper_topics_v1","built_at":"2026-12-16",
+ "source":"PubMed E-utilities (esearch+efetch, Meta-Analysis[Publication Type])",
+ "total_papers":50,"per_category":10,"skipped":0,
+ "categories":[{"slug":"strength","label":"근력/저항운동","papers":10}],
+ "llm":{"provider":"…","model":"…","calls":5,"failures":[]},
+ "topics":[{"no":1,"cat":"근력/저항운동","slug":"strength","hook_title":"…","protocol":"…","baseline":"…",
+            "source":"Sports Med 2023 · PMID 36334240","pmid":"36334240","year":2023,"doi":"10.1007/…",
+            "grounded":true,"caveat":"개인 차 있음 — 논문 조건·대상과 다르면 결과도 달라진다"}]}
+```
+
+`docs/specs/paper_topics_db.md` — 제목 1줄 + `## {label}` 5개 + 분야마다 `### {no}. {hook_title}` / `- 조건: …` / `- 기준선(±): …` / `- 출처: {source}` 6개씩 + 맨 아래 고정 3줄:
+`> 출처는 PubMed 원문(초록) 기준입니다.` / `> 수치는 논문 초록에 적힌 값만 옮겼고, 초록에 없으면 '메타분석 경향'으로 적었습니다.` / `> 개인 차 있음 — 논문 조건·대상과 다르면 결과도 달라집니다.`
+
+## 6. 테스트 `tests/test_paper_topic_miner.py` (네트워크 0 · LLM 0 · 키 0 · 12개 이상)
+
+1. `esearch` 가 만든 URL 에 `db=pubmed`·`term=<검색식>`·`retmax=10`·`retmode=json`·`tool=shortmaker` 가 있고 `idlist` 를 반환(fake opener).
+2. `efetch` XML 파싱: 절 2개짜리 논문 → `abstract` 2항목 · `year` · `journal` · `pubtypes` 포함 · **DOI 는 `PubmedData` 값을 쓰고 `ReferenceList` 의 다른 DOI 를 무시**.
+3. 초록 200자 미만 논문은 `collect` 에서 빠지고 `skipped` 가 1 증가.
+4. 같은 PMID 가 두 분야에 있으면 한 번만 남고 **앞 분야**가 가진다.
+5. `sleep` 주입: 요청 n회면 `sleep` 도 n회 호출(fake sleep 호출 횟수로 검증).
+6. fake opener 가 `HTTPError 429` → 3초 대기 후 재시도 1회, 두 번 다 429 면 **rc 3**.
+7. `parse_topics`: 코드펜스·앞뒤 설명문이 섞여도 6개 파싱. 깨진 JSON → `[]` → 재요청 1회 후 성공(generate 호출 2회).
+8. `numbers_grounded`: 초록에 `12%` 있고 baseline `12% 증가` → `True` / 초록에 없는 `40%` → `False` 이고 baseline 이 `메타분석 경향:` 으로 바뀐다.
+9. `build_db`(가짜 generate 가 분야별 6개 반환): 30개 · 번호 1~30 연속 · `caveat` 고정 문자열 · `total_papers` 값.
+10. 가짜 generate 가 5개만 반환 → **rc 5**.
+11. `render_md`: `## ` 분야 5개 · `PMID` 30회 이상 · 맨 아래 고정 3줄 포함.
+12. 없는 PMID 를 준 항목은 버려지고 `dropped` 가 증가.
+13. `--selftest` 는 네트워크·키·DB 없이 **rc 0**.
+14. 회귀: `$PY -m pytest tests/test_trend_keywords_356.py tests/test_contrast_visual_355.py -q` 통과(고치지 않는다).
+
+## 7. 게이트 G1~G8 (실측)
+
+```bash
+$PY -m pytest tests/test_paper_topic_miner.py tests/test_trend_keywords_356.py -q
+$PY -m studio.tools.paper_topic_miner --selftest
+$PY -m studio.tools.paper_topic_miner --collect-only --cache data/paper_topics/raw_$(date +%Y%m%d).json
+$PY -m studio.tools.paper_topic_miner --build
+$PY -m studio.tools.paper_topic_miner --build --cache data/paper_topics/raw_$(date +%Y%m%d).json   # 2회차: 네트워크 0 확인
+$PY -m studio.tools.paper_topic_miner --offline data/paper_topics/raw_$(date +%Y%m%d).json --out-dir data/paper_topics/offline_check
+```
+
+| 게이트 | 통과 기준 |
+|---|---|
+| G1 | 신규 테스트 12개 이상 + 회귀 2파일 전부 통과(네트워크·키 0) |
+| G2 | `--collect-only` 가 10요청으로 5분야 수집, **분야별 편수·총 편수·skipped** 를 출력. 총 편수가 50 미만이면 그 실제 값(억지 금지) |
+| G3 | `--build` 가 `docs/specs/paper_topics_db.json` 생성, `topics` **30개**·번호 1~30 연속·분야당 6개 |
+| G4 | `grounded=false` 항목 수와 그 이유(초록에 없는 수치)를 표로 출력. **초록에 없는 수치가 baseline 에 남아 있으면 실패**(rc 5 아님 — 보고서에 목록) |
+| G5 | `--build` 2회차(캐시)가 **네트워크 요청 0회**(로그의 요청 카운터로 증명) |
+| G6 | `--offline` 픽스처 실행 rc 0 — 네트워크·키 없이도 30개 DB 가 만들어짐 |
+| G7 | `git status` 에 `data/` 가 없다 · `.env` 출력 0회 · 바뀐 파일이 §0-2 목록 안에만 있다(`git diff --stat` 로 증명) |
+| G8 | `docs/specs/paper_topics_db.md` 상위 3줄(1~3번 주제)을 보고서에 그대로 인용 |
+
+- **LLM 실패가 나도 rc 3/4 로 마감해도 좋다** — 그때는 `--offline` 픽스처로 G3·G6 만 통과시키고, 실패 원인(`provider`·`error` 원문)을 보고서에 남긴다. **수치·주제를 지어내지 않는다.**
+
+## 8. 보고서 `docs/reports/360_paper_topic_miner_report.md` + `.bat`
+
+- `run_paper_topic_miner.bat`: `cd /d %~dp0` + `studio\.venv\Scripts\python.exe -m studio.tools.paper_topic_miner --build` 2줄(+실패 시 멈춤 1줄). `#360` 이후 매주 재수집용.
+- 보고서 구성: 맨 위 3줄(30개 만들었나 · 초록에 없는 수치 0건인가 · LLM 제공자) → §0의 6필드 → **분야별 수집 표**(slug·편수·PMID 10개) → 게이트 표 G1~G8 → 상위 3개 주제 인용 → LLM 호출·실패 표 → **`grounded=false` 목록**(없으면 "0건") → 다음 후보(주제 1개 골라 1편 대본·스토리보드 / 운동 종목별 시리즈 / `#356` 키워드와 교차) → `RESULT {"ok":true,"tests":N,"papers":50,"topics":30,"grounded_false":0,"llm_provider":"…","llm_calls":5}`.
