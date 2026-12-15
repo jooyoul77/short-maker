@@ -1,0 +1,415 @@
+{
+ "schema": "publish_status_v1",
+ "generated_at": "2026-12-15T23:34:48+00:00",
+ "channels": {
+  "youtube": {
+   "channel": "youtube",
+   "ok": false,
+   "state": "failed",
+   "last": {
+    "at": "None",
+    "url": "https://clipcreators.naver.com/web/dashboard",
+    "error": ""
+   },
+   "items": [
+    {
+     "episode": "antibac_cutting_board_v1",
+     "ok": true,
+     "status": "published",
+     "url": "https://youtube.com/shorts/bx6uPKU7V5s",
+     "error": null,
+     "at": "2026-12-15T10:53:36"
+    },
+    {
+     "episode": "bag_sealer_v1_before_after",
+     "ok": false,
+     "status": "published_pin_failed",
+     "url": "https://youtube.com/shorts/x0DZn3_s_yM",
+     "error": "영상은 공개됐지만 고정댓글 실패 — 직접 달아 주세요",
+     "at": "2026-12-06T13:47:03"
+    },
+    {
+     "episode": "bollinger_macd_02",
+     "ok": false,
+     "status": "published_pin_failed",
+     "url": "https://www.youtube.com/shorts/Ci6Ww3gdid8",
+     "error": "영상은 공개됐지만 고정댓글 실패 — 직접 달아 주세요",
+     "at": "2026-12-06T13:29:33"
+    },
+    {
+     "episode": "bubble_blanket_v1",
+     "ok": true,
+     "status": "published",
+     "url": "https://youtube.com/shorts/9d3R49M65Ng",
+     "error": null,
+     "at": "2026-12-05T16:15:43"
+    },
+    {
+     "episode": "cKfvzAAhlgo",
+     "ok": true,
+     "status": "published",
+     "url": "https://www.youtube.com/watch?v=cKfvzAAhlgo",
+     "error": null,
+     "at": "2026-12-14T15:17:10"
+    },
+    {
+     "episode": "cozy_ep06",
+     "ok": true,
+     "status": "",
+     "url": "",
+     "error": "",
+     "at": "2026-12-07T14:20:09"
+    },
+    {
+     "episode": "cozy_ep06_short_vertical",
+     "ok": true,
+     "status": "published",
+     "url": "https://youtube.com/shorts/6XGqCXJj8CI",
+     "error": null,
+     "at": "2026-12-07T14:19:37"
+    },
+    {
+     "episode": "cozy_ep07",
+     "ok": false,
+     "status": "",
+     "url": "",
+     "error": "",
+     "at": "2026-12-09T07:16:44"
+    },
+    {
+     "episode": "cozy_ep07_short_vertical",
+     "ok": true,
+     "status": "published",
+     "url": "https://youtube.com/shorts/pCthN9NSIv0",
+     "error": null,
+     "at": "2026-12-09T07:16:43"
+    },
+    {
+     "episode": "cozy_forest_path",
+     "ok": true,
+     "status": "",
+     "url": "",
+     "error": "",
+     "at": "2026-12-16 00:18:05"
+    },
+    {
+     "episode": "cozy_forest_path_90min",
+     "ok": true,
+     "status": "published",
+     "url": "https://www.youtube.com/watch?v=XTvCeAiMIm0",
+     "error": null,
+     "at": "2026-12-16T00:13:58"
+    },
+    {
+     "episode": "cozy_forest_path_short1_vertical",
+     "ok": true,
+     "status": "published",
+     "url": "https://youtube.com/shorts/oP__51AnB_U",
+     "error": null,
+     "at": "2026-12-16T00:15:21"
+    },
+    {
+     "episode": "cozy_forest_path_short2_vertical",
+     "ok": true,
+     "status": "published",
+     "url": "https://youtube.com/shorts/VIcFLnTuJTo",
+     "error": null,
+     "at": "2026-12-16T00:16:44"
+    },
+    {
+     "episode": "cozy_forest_path_short3_vertical",
+     "ok": true,
+     "status": "published",
+     "url": "https://youtube.com/shorts/KuzOUQh0kvE",
+     "error": null,
+     "at": "2026-12-16T00:18:05"
+    },
+    {
+     "episode": "cozy_xmas_cabin",
+     "ok": true,
+     "status": "",
+     "url": "",
+     "error": "",
+     "at": "2026-12-10 22:19:10"
+    },
+    {
+     "episode": "cozy_xmas_cabin_piano_10h",
+     "ok": true,
+     "status": "published",
+     "url": "https://www.youtube.com/watch?v=LUjA0AjppEY",
+     "error": null,
+     "at": "2026-12-10T22:10:58"
+    },
+    {
+     "episode": "cozy_xmas_cabin_short_vertical",
+     "ok": true,
+     "status": "published",
+     "url": "https://youtube.com/shorts/JghXoSVkkw4",
+     "error": null,
+     "at": "2026-12-10T22:19:10"
+    },
+    {
+     "episode": "ep06_stargaze_attic_10h",
+     "ok": true,
+     "status": "published",
+     "url": "https://www.youtube.com/watch?v=0jG2pBAnqZI",
+     "error": null,
+     "at": "2026-12-07T14:18:33"
+    },
+    {
+     "episode": "ep07_aurora_tent_10h",
+     "ok": true,
+     "status": "published",
+     "url": "https://www.youtube.com/watch?v=5td2yZXiSQI",
+     "error": null,
+     "at": "2026-12-09T07:14:04"
+    },
+    {
+     "episode": "issue_20261210_fx",
+     "ok": true,
+     "status": "published",
+     "url": "https://youtube.com/shorts/GGTedaCTeMQ",
+     "error": null,
+     "at": "2026-12-10T09:17:38"
+    },
+    {
+     "episode": "issue_20261210_youth_savings",
+     "ok": true,
+     "status": "published",
+     "url": "https://youtube.com/shorts/rBd9SfqGJ6Y",
+     "error": null,
+     "at": "2026-12-10T18:13:12"
+    },
+    {
+     "episode": "issue_20261211_cpi_crash",
+     "ok": false,
+     "status": "qc_failed",
+     "url": null,
+     "error": "품질 게이트 불합격: STT 유사도 0.965 · 숫자 누락률 0.0 ; 컷 6: 음절 유사도 0.93 · 나스닥→낯선딱; 컷 7: 음절 유사도 0.88 · 에스앤피→은288프",
+     "at": "2026-12-11T06:39:11"
+    },
+    {
+     "episode": "issue_20261211_cpi_crash_v3",
+     "ok": true,
+     "status": "published",
+     "url": "https://youtube.com/shorts/38KAP6d6NWA",
+     "error": null,
+     "at": "2026-12-11T06:50:22"
+    },
+    {
+     "episode": "issue_20261211_cpi_crash_v4",
+     "ok": true,
+     "status": "published",
+     "url": "https://youtube.com/shorts/SxERUe5xChc",
+     "error": null,
+     "at": "2026-12-11T07:44:29"
+    },
+    {
+     "episode": "issue_20261211_fx_1330_preview",
+     "ok": true,
+     "status": "published",
+     "url": "https://youtube.com/shorts/9I-0MBDdV-8",
+     "error": null,
+     "at": "2026-12-11T12:03:14"
+    },
+    {
+     "episode": "issue_20261211_fx_1330_preview_v2",
+     "ok": true,
+     "status": "published",
+     "url": "https://youtube.com/shorts/9up0SVSiANM",
+     "error": null,
+     "at": "2026-12-11T12:24:03"
+    },
+    {
+     "episode": "issue_20261213_shutdown_part2_v2",
+     "ok": false,
+     "status": "qc_failed",
+     "url": null,
+     "error": "품질 게이트 불합격: STT 유사도 0.93 · 숫자 누락률 0.333 ['11', '80']; 컷 1: 음성에서 못 들은 숫자: 11, 80 / 자막 숫자 ['2027', '19', '34', '30', '14'] ≠ 대본 숫자 ['11', '2027', '19', '80', '30', '14'] / 음절 유사도 0.95 · CER 0.06 · 십사표로→4표로, 삼백사십사표,→다보훈과군사시, 칠십사표로→일입니다상",
+     "at": "2026-12-13T21:10:14"
+    },
+    {
+     "episode": "issue_20261213_shutdown_part2_v3",
+     "ok": true,
+     "status": "published",
+     "url": "https://youtube.com/shorts/u5CJMimPyAQ",
+     "error": null,
+     "at": "2026-12-13T21:31:13"
+    },
+    {
+     "episode": "issue_20261213_yen_boj_part2_v2_fix1",
+     "ok": false,
+     "status": "qc_failed",
+     "url": null,
+     "error": "품질 게이트 불합격: STT 유사도 0.962 · 숫자 누락률 0.0 ; 컷 1: 음성에서 못 들은 숫자: 6",
+     "at": "2026-12-13T21:09:56"
+    },
+    {
+     "episode": "issue_20261213_yen_boj_part2_v4",
+     "ok": true,
+     "status": "published",
+     "url": "https://youtube.com/shorts/YkypqyrvMf4",
+     "error": null,
+     "at": "2026-12-13T21:44:10"
+    },
+    {
+     "episode": "issue_20261213_youth_savings_part2_v3",
+     "ok": true,
+     "status": "published",
+     "url": "https://youtube.com/shorts/h34HCRjnm3E",
+     "error": null,
+     "at": "2026-12-13T21:32:34"
+    },
+    {
+     "episode": "issue_20261214_japan_rates_trailer",
+     "ok": false,
+     "status": "qc_failed",
+     "url": null,
+     "error": "품질 게이트 불합격: STT 유사도 0.968 · 숫자 누락률 0.0 ; 컷 4: 음절 유사도 0.89 · CER 0.17 · 엔화는→애는",
+     "at": "2026-12-15T07:16:02"
+    },
+    {
+     "episode": "naver_clip",
+     "ok": false,
+     "status": "fail",
+     "url": "https://clipcreators.naver.com/web/dashboard",
+     "error": "",
+     "at": "None"
+    },
+    {
+     "episode": "stats_longform_02_crash_1206",
+     "ok": false,
+     "status": "published_pin_failed",
+     "url": "https://www.youtube.com/watch?v=1QjoFvI5Ce8",
+     "error": "영상은 공개됐지만 고정댓글 실패 — 화면에 댓글이 없는지 먼저 확인 · 원인: 댓글 목록을 읽지 못함 — 중복 방지를 위해 새로 달지 않음; 댓글 목록을 읽지 못함 — 중복 방지를 위해 새로 달지 않음; 댓글 목록을 읽지 못함 — 중복 방지를 위해 새로 달지 않음",
+     "at": "2026-12-07T19:31:03"
+    },
+    {
+     "episode": "stats_longform_03_auto_ev",
+     "ok": false,
+     "status": "published_pin_failed",
+     "url": "https://www.youtube.com/watch?v=bnGFePPrLbs",
+     "error": "영상은 공개됐지만 고정댓글 실패 — 화면에 댓글이 없는지 먼저 확인 · 원인: 댓글 목록을 읽지 못함 — 중복 방지를 위해 새로 달지 않음; 댓글 목록을 읽지 못함 — 중복 방지를 위해 새로 달지 않음; 댓글 목록을 읽지 못함 — 중복 방지를 위해 새로 달지 않음",
+     "at": "2026-12-07T19:28:48"
+    },
+    {
+     "episode": "stats_longform_04_solo_yearend_tax",
+     "ok": true,
+     "status": "published",
+     "url": "https://www.youtube.com/watch?v=3Udx97uIKB0",
+     "error": null,
+     "at": "2026-12-09T15:09:28"
+    },
+    {
+     "episode": "stats_longform_05_fomc",
+     "ok": true,
+     "status": "published",
+     "url": "https://www.youtube.com/watch?v=lBTehCOmUdg",
+     "error": null,
+     "at": "2026-12-10T10:17:27"
+    },
+    {
+     "episode": "stats_longform_06_jp_rates",
+     "ok": true,
+     "status": "published",
+     "url": "https://www.youtube.com/watch?v=2532AKxMbp4",
+     "error": null,
+     "at": "2026-12-15T00:05:50"
+    },
+    {
+     "episode": "stats_short_02_crash_1206",
+     "ok": true,
+     "status": "published",
+     "url": "https://youtube.com/shorts/8on2piexmsI",
+     "error": null,
+     "at": "2026-12-07T00:02:34"
+    },
+    {
+     "episode": "stats_short_03_auto_ev",
+     "ok": false,
+     "status": "published_pin_failed",
+     "url": "https://youtube.com/shorts/vq_vJV4dQ0E",
+     "error": "영상은 공개됐지만 고정댓글 실패 — 직접 달아 주세요",
+     "at": "2026-12-07T10:11:10"
+    },
+    {
+     "episode": "stats_short_05_fomc",
+     "ok": false,
+     "status": "published_pin_failed",
+     "url": "https://youtube.com/shorts/acC9bo333So",
+     "error": "영상은 공개됐지만 고정댓글 실패 — 화면에 댓글이 없는지 먼저 확인",
+     "at": "2026-12-10T10:24:41"
+    },
+    {
+     "episode": "stats_short_issue_fomc_pre",
+     "ok": true,
+     "status": "published",
+     "url": "https://youtube.com/shorts/3mtFvdGQKbo",
+     "error": null,
+     "at": "2026-12-09T12:24:53"
+    },
+    {
+     "episode": "winter_gift_vol1_v1",
+     "ok": true,
+     "status": "published",
+     "url": "https://youtube.com/shorts/nlUd-jV4Evk",
+     "error": null,
+     "at": "2026-12-05T19:21:24"
+    },
+    {
+     "episode": "wrap_cutter_v1_real",
+     "ok": true,
+     "status": "published",
+     "url": "https://youtube.com/shorts/huiDwKkvWOg",
+     "error": null,
+     "at": "2026-12-05T19:22:23"
+    }
+   ],
+   "pending": 0,
+   "error": ""
+  },
+  "naver": {
+   "channel": "naver",
+   "ok": false,
+   "state": "none",
+   "last": {
+    "at": "",
+    "url": "",
+    "error": ""
+   },
+   "items": [],
+   "pending": 0,
+   "error": ""
+  },
+  "blogger": {
+   "channel": "blogger",
+   "ok": false,
+   "state": "failed",
+   "last": {
+    "at": "",
+    "url": "",
+    "error": "날짜가 일치하지 않습니다."
+   },
+   "items": [],
+   "pending": 0,
+   "error": "",
+   "index": {
+    "tracked": 5
+   }
+  },
+  "littly": {
+   "channel": "littly",
+   "ok": false,
+   "state": "none",
+   "last": {
+    "at": "",
+    "url": "",
+    "error": "리포트 없음"
+   },
+   "items": [],
+   "pending": 0,
+   "error": "리포트 없음"
+  }
+ },
+ "runs": []
+}
