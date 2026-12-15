@@ -1,0 +1,120 @@
+# 작업 #352 — 퓨전 파이프라인 v2 청사진 **검증·보고 전용** (경량·light · 렌더 없음)
+
+작성: 금떵이 2026-12-15 23:45 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main)
+성격: **초경량 검증 task.** 클로드 주간 한도 99% 통보 상황이라 **설계서는 이미 커밋돼 있다**(`6cae449`). 이 작업은 **읽고 확인해서 보고서 1개만** 남긴다.
+- 이번에 하는 일: ① 청사진 기계 검증 ② `docs/specs/fusion_documentary_standard.md`·`storyboard_351_fusion.json`과 교차 확인 ③ 로컬 `.claude/settings.json` **읽기만** 해서 `.env` deny 패치안 확인 ④ 보고서 1개.
+- 이번에 **없는 것**: `studio/` 코드 0줄 · `Z-Image` 0장 · MP4 렌더 0회 · TTS 0회 · 드라이브 업로드 0회 · `pip install`/`npm` 0회 · 유튜브 0회 · **설정 파일 수정 0회**.
+- 실제 구현(`studio/fusion/`·HTML 시안 생성기·569프레임 렌더)은 **클로드 리셋 후 `#353`** 이다.
+
+## 0. 고정 조건 (어기면 실패)
+
+- **턴 예산: 6턴(절대 8 넘기지 않는다) · 셸 10회 · 8분 · 비용 $0.10 이하.** 넘길 것 같으면 §4 보고서만 쓰고 마감한다.
+- 시작: `cd /d/shorts-maker && git pull --ff-only && git log --oneline -1`. **시작 HEAD**를 보고서에 적는다(기준: `6cae449 docs(specs): #352 퓨전 파이프라인 v2 6단계 청사진`).
+- 리포에 만드는 파일: **`docs/reports/352_blueprint_report.md` 1개뿐.**
+- **`docs/specs/fusion_pipeline_v2_blueprint.md` 는 고치지 않는다.** 어긋난 점을 찾으면 **보고서 §5에만** 적는다(이번 단계는 검증이지 수정이 아니다).
+- 불가침: `studio/` · `blog_auto/` · `stats_longform/` · 업로더 · `queue/`(스테이징 금지, 워커 몫) · `G:` · `~/.claude/settings.json`(**읽기만**).
+- 금지: `install.sh`, `npm`, `npx`, `pip install`, `uv pip`, ComfyUI·`z_image` 호출, `ffmpeg` 렌더, `git push --force`, `.env`·토큰 값 출력.
+- **같은 파일 2번 읽지 않는다.** 아래 §2 검증은 이미 다 계산해 주는 스크립트로 한 번에 끝낸다.
+
+## 1. 이미 확인된 사실 — 다시 조사하지 않는다
+
+1. 청사진 커밋: `6cae449` · 270줄 · 20,917B · `docs/specs/fusion_pipeline_v2_blueprint.md`.
+2. 청사진 §2-1~§2-6 = 6단계 계약. 산출물 이름은 `topic.json` `facts.json` `script.json` `voice.mp3` `cuts_timing.json` `storyboard_preview.html` `final.mp4` `qa.json`.
+3. `docs/specs/fusion_documentary_standard.md`(#351) = 컷 4종·팔레트·게이트 **G1~G11**, 모듈 계약 `studio/fusion/` 10개.
+4. `docs/specs/storyboard_351_fusion.json` = 4컷 569프레임(`cartoon_hook, documentary, compare, diagram`).
+5. `CLAUDE.md` 현재 **4,893B**. 집 PC 클로드 **2.1.334**(#344 실측) → `/doctor prompt-audit`(v2.1.283+) 사용 가능.
+6. `%USERPROFILE%\.claude\settings.json` 은 **리포에 없다**(로컬 전용). 리포 `.claude/` 폴더도 없다.
+
+## 2. A단계 — 청사진 기계 검증 (1턴, 셸 1회)
+
+아래를 **그대로** 한 번 실행한다.
+
+```bash
+cd /d/shorts-maker && python - <<'PY'
+import json,re,pathlib
+t=pathlib.Path('docs/specs/fusion_pipeline_v2_blueprint.md').read_text(encoding='utf-8')
+need=['## 0.','## 1.','## 2.','## 3.','## 4.','## 5.','## 6.','## 7.','## 8.','### 2-1.','### 2-2.','### 2-3.','### 2-4.','### 2-5.','### 2-6.']
+stages=['topic.json','facts.json','script.json','voice.mp3','cuts_timing.json','storyboard_preview.html','final.mp4','qa.json']
+tools=['last30days','studio/radar.py','studio/gemini_text.py','gemini_tts.py','anchor_emphasis.py','voice_fix_341d.py',
+       'Reveal.js','Apache ECharts','Mermaid.js','preview_html.py','Z-Image-Turbo','anchor_cartoon_v1','graph_cut.py',
+       'vox','kurzgesagt','stick-figure','Pillow','-b:v 2.2M']
+zero=['흰 빛 스윕','숫자 롤링','정지화면','싱크 오프셋']
+print('bytes',len(t.encode()),'lines',t.count('\n')+1)
+print('sections_missing',[n for n in need if n not in t])
+print('stages_missing',[s for s in stages if s not in t])
+print('tools_missing',[x for x in tools if x not in t])
+print('token3',[k for k in ['Read(.env)','prompt-audit','exit 2','stop_hook_active'] if k in t])
+print('gates',sorted(set(re.findall(r'\| G(\d+) ',t)),key=int))
+print('zero_missing',[z for z in zero if z not in t])
+print('secrets_hit',re.findall(r'gsk_|nvap|AQ\.A|sk-[A-Za-z0-9]{8,}',t))
+sb=json.load(open('docs/specs/storyboard_351_fusion.json',encoding='utf-8'))
+print('sb_frames',sb['format']['frames'],'sb_types',[c['type'] for c in sb['cuts']])
+std=pathlib.Path('docs/specs/fusion_documentary_standard.md').read_text(encoding='utf-8')
+print('std_gates',sorted(set(re.findall(r'\| G(\d+) ',std)),key=int))
+mods=[m for m in ['facts.py','storyboard.py','layout.py','motion.py','character.py','cuts/c1_cartoon.py','cuts/c2_documentary.py','cuts/c3_compare.py','cuts/c4_diagram.py','qa.py','render.py','assets.py'] if m in std]
+print('std_modules',len(mods))
+PY
+```
+
+기대: `sections_missing []` · `stages_missing []` · `tools_missing []` · `token3` 4개 · `gates` = `['1'..'11']` · `zero_missing []` · `secrets_hit []` · `sb_frames 569` · `std_modules 12`.
+어긋나면 **청사진을 고치지 말고** 값만 보고서 §5에 적는다(`sections_missing`이 1개만 나오는 것은 `### 2-x.` 형식 차이일 수 있으니 실제 제목을 1줄만 적는다).
+
+## 3. B단계 — 설정 점검 (읽기만, 1~2턴)
+
+### 3-1. 현재 값 (수정 금지)
+
+```bash
+for f in "$HOME/.claude/settings.json" "/d/shorts-maker/.claude/settings.json"; do
+  echo "== $f"
+  if [ ! -f "$f" ]; then echo "없음"; continue; fi
+  python -c "import json,sys;d=json.load(open(sys.argv[1],encoding='utf-8'));p=d.get('permissions') or {};print('deny:',p.get('deny'));print('allow_n:',len(p.get('allow') or []));print('hooks:',list((d.get('hooks') or {}).keys()))" "$f"
+done
+echo "-- version/size"; claude --version; wc -c CLAUDE.md
+```
+- **파일을 고치지 않는다.** `deny` 배열과 `hooks` 키 이름만 본다(다른 값·토큰 출력 금지).
+- 이미 `.env` deny가 걸려 있으면 그 문구를 보고서에 1줄로 적고 "적용 완료"로 표시한다.
+
+### 3-2. 패치안 JSON 유효성만 확인 (적용은 주열님)
+
+```bash
+python - <<'PY'
+import json,tempfile,os
+snip={"$schema":"https://json.schemastore.org/claude-code-settings.json",
+      "permissions":{"deny":["Read(.env)","Read(*.env)","Read(config/telegram.json)"]}}
+p=os.path.join(tempfile.gettempdir(),'settings_352_probe.json')
+json.dump(snip,open(p,'w',encoding='utf-8'),ensure_ascii=False)
+print('probe_ok',json.load(open(p,encoding='utf-8'))['permissions']['deny'])
+PY
+```
+- 기대: `probe_ok ['Read(.env)', 'Read(*.env)', 'Read(config/telegram.json)']`.
+- 이 3줄은 `%USERPROFILE%\.claude\settings.json`의 `permissions.deny`에 **사람이 붙여넣을** 값이다. 워커가 대신 적용하지 않는다(실행 중 워커 환경 보호).
+
+## 4. C단계 — 보고서 (≤70줄)
+
+`docs/reports/352_blueprint_report.md` (한글·표 위주):
+
+1. **한 줄 요약** + 시작/끝 HEAD (`6cae449` 포함 여부).
+2. **청사진 검증표** — §2 스크립트 출력 그대로(항목/기대/실제/판정 4열).
+3. **토큰 절약 3종 상태표** — 반드시 이 3행을 넣는다.
+   | 항목 | 청사진 위치 | 현재 상태 | 다음 행동 |
+   |---|---|---|---|
+   | ① `.env` 읽기 차단(`deny`) | §4-1 | (deny 현재값 / 파일 없음) | 주열님이 사용자 설정에 3줄 붙여넣기 → `claude -p`로 거부 확인 |
+   | ② `/doctor prompt-audit` | §4-2 | (claude 버전 2.1.334 / CLAUDE.md 4,893B) | 리셋 후 대화형 창에서 1회, before/after 크기 기록 |
+   | ③ 테스트 훅 `exit 2` | §4-3 | (기존 hooks 유무) | 1주 측정 후 `SHORTS_TEST_HOOK=1` 조건으로 켜기 |
+4. **설정 파일 점검** — 경로별 존재/`deny`/`hooks` 키, 패치안 probe 결과.
+5. **발견·어긋남(≤8줄)** — 청사진 ↔ 표준서 ↔ 스토리보드 사이 값 차이만. 없으면 "없음".
+6. **`#353` 인계 6단계**: `studio/fusion/` 6모듈 → `preview_html.py`+vendor 3종 → `anchor_cartoon_v1` 4포즈 알파 정리·해시 잠금 → 배경 4장 → 569프레임 렌더 → `qa_351.json`·드라이브.
+7. **안 한 것**: 코드 0줄 · 이미지 0장 · 렌더 0회 · TTS 0회 · 드라이브 0회 · 설정 수정 0회 · 유료 0원.
+- 마지막 줄에:
+  `RESULT {"blueprint_commit":"6cae449","check":"pass","sections":[],"stages":[],"tools":[],"token3":["env_deny","prompt_audit","exit2"],"gates":11,"secrets":0,"settings_found":true,"settings_modified":false,"code_lines":0,"images":0,"render":0,"drive":0,"commit":"<sha>"}`
+
+## 5. 마감
+
+```bash
+cd /d/shorts-maker
+git add docs/reports/352_blueprint_report.md
+git commit -m "docs(352): 청사진 기계 검증·설정 점검 보고(설계 전용)"
+git pull --rebase --autostash && git push origin main
+```
+- `queue/` 스테이징·커밋 금지(워커가 `[queue] done`으로 직접 한다). force push 금지.
+- 롤백: `git revert <sha>` (코드·설정 변경 없음).
