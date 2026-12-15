@@ -1,7 +1,7 @@
 {
   "schema": "blog_index_health_v1",
-  "updated_at": "2026-12-15T08:00:02+09:00",
-  "checked_at": "2026-12-15T08:00:02+09:00",
+  "updated_at": "2026-12-15T15:00:02+09:00",
+  "checked_at": "2026-12-15T15:00:02+09:00",
   "blog_id": "ohjooyoul",
   "mode": "safe",
   "mode_changed_at": "2026-12-14T02:30:00+09:00",
@@ -18,6 +18,19 @@
   },
   "posts": [
     {
+      "date": "2026-12-15",
+      "slot": "",
+      "title": "위생마스크 vs 보건용 마스크 차이와 올바른 착용법",
+      "log_no": "224516883419",
+      "url": "https://blog.naver.com/ohjooyoul/224516883419?fromRss=true&trackingCode=rss",
+      "query": "위생마스크 vs 보건용 마스크 차이와 올바른 착용법",
+      "verdict": "MISSING",
+      "reason": "not_in_page1",
+      "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
+      "html_len": 765874,
+      "checked_at": "2026-12-15T15:00:02+09:00"
+    },
+    {
       "date": "2026-12-13",
       "slot": "",
       "title": "AI 비서 피클 사용 후기 | 매일 새벽 4시 초기화, 블로그·쇼츠 자동화 4가지",
@@ -27,8 +40,8 @@
       "verdict": "MISSING",
       "reason": "no_result",
       "evidence": "검색결과 없음 문구 확인",
-      "html_len": 113674,
-      "checked_at": "2026-12-15T08:00:02+09:00"
+      "html_len": 113684,
+      "checked_at": "2026-12-15T15:00:02+09:00"
     },
     {
       "date": "2026-12-13",
@@ -40,8 +53,8 @@
       "verdict": "MISSING",
       "reason": "not_in_page1",
       "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
-      "html_len": 399688,
-      "checked_at": "2026-12-15T08:00:02+09:00"
+      "html_len": 398579,
+      "checked_at": "2026-12-15T15:00:02+09:00"
     },
     {
       "date": "2026-12-13",
@@ -53,8 +66,8 @@
       "verdict": "MISSING",
       "reason": "not_in_page1",
       "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
-      "html_len": 405099,
-      "checked_at": "2026-12-15T08:00:02+09:00"
+      "html_len": 406062,
+      "checked_at": "2026-12-15T15:00:02+09:00"
     },
     {
       "date": "2026-12-13",
@@ -66,21 +79,8 @@
       "verdict": "MISSING",
       "reason": "not_in_page1",
       "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
-      "html_len": 541807,
-      "checked_at": "2026-12-15T08:00:02+09:00"
-    },
-    {
-      "date": "2026-12-13",
-      "slot": "",
-      "title": "전기주전자 스텐 vs 유리 차이 | 물때·연마제·전기세까지 3방식 비교",
-      "log_no": "224514225746",
-      "url": "https://blog.naver.com/ohjooyoul/224514225746?fromRss=true&trackingCode=rss",
-      "query": "전기주전자 스텐 vs 유리 차이 | 물때·연마제·전기세까지 3방식 비교",
-      "verdict": "MISSING",
-      "reason": "not_in_page1",
-      "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
-      "html_len": 760370,
-      "checked_at": "2026-12-15T08:00:02+09:00"
+      "html_len": 578959,
+      "checked_at": "2026-12-15T15:00:02+09:00"
     }
   ],
   "summary": [
