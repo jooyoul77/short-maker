@@ -67,3 +67,4 @@ blog_auto/real_photos/*.webp
 check/
 !check/README.md
 cozy_lofi/audio/samples/acestep_raw/
+cozy_lofi/audio/samples/diffrhythm_raw/
