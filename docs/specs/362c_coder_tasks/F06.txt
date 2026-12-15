@@ -1,0 +1,45 @@
+[청크 F06/17] #362c 통합배포 버그 수리 — --tick/--publish 출력·종료코드·--dry-run 설정 경로를 바로잡는다
+
+대상 파일: studio/publish_all.py
+목적·근거: ①`root = Path(args.root)` 가 None 을 Path(None) 로 만들어 죽으므로 F04 에서 정한 root 를 그대로 쓴다. ②`f"{r['ran']} ..."` 는 리스트 전체를 찍어 못 읽으니 개수(len)를 찍는다. ③`2 if 'needs_login' in r` 은 키 존재만 보고 항상 참이라 종료코드가 늘 2가 된다 — 리스트가 비었는지로 판정한다.
+
+규칙
+- 파일 studio/publish_all.py 의 아래 OLD 블록 **한 곳만** NEW 블록으로 바꾼다. 다른 줄·다른 파일은 건드리지 않는다.
+- OLD/NEW 의 공백·들여쓰기(빈 줄의 칸 포함)·따옴표를 그대로 옮긴다.
+- 설명·인사·코드펜스 없이 아래 JSON 하나만 출력한다.
+
+순서
+1. {"tool":"read","args":{"path":"studio/publish_all.py"}}
+2. 아래 OLD 블록이 파일에 **정확히 1곳** 있는지 확인한다. 0곳이거나 2곳 이상이면 고치지 말고 {"tool":"done","args":{"summary":"OLD 불일치 F06"}} 로 끝낸다.
+3. {"tool":"edit","args":{"path":"studio/publish_all.py","old":"<OLD 전체>","new":"<NEW 전체>"}} — JSON 문자열 안에서 줄바꿈은 \n, 큰따옴표는 \" 로 쓴다.
+4. {"tool":"done","args":{"summary":"F06 적용"}}
+
+---OLD---
+    if args.tick or args.publish:
+        root = Path(args.root)
+        r = run(args.channel, dry_run=not args.publish, retry_failed=args.retry_failed, root=root)
+        if args.json:
+            print(json.dumps(r, ensure_ascii=False))
+        else:
+            print(f"{r['ran']} ran, {r['skipped']} skipped, {r['failed']} failed")
+        return 2 if 'needs_login' in r else 1 if 'failed' in r else 0
+
+    day = datetime.datetime.strptime(args.date, '%Y-%m-%d') if args.date else datetime.datetime.now()
+    root = Path(args.root)
+    cfg = load_schedule(root / 'config' / 'publish_schedule.json')
+---NEW---
+    if args.tick or args.publish:
+        r = run(args.channel, dry_run=not args.publish, retry_failed=args.retry_failed, root=root)
+        if args.json:
+            print(json.dumps(r, ensure_ascii=False))
+        else:
+            print(f"{len(r['ran'])} ran, {len(r['skipped'])} skipped, {len(r['failed'])} failed")
+        if r.get('needs_login'):
+            return 2
+        if r.get('failed'):
+            return 1
+        return 0
+
+    day = datetime.datetime.strptime(args.date, '%Y-%m-%d') if args.date else datetime.datetime.now()
+    cfg = load_schedule(Path(root) / 'config' / 'publish_schedule.json')
+---END---

@@ -1,0 +1,32 @@
+[청크 F08/17] #362c 통합배포 버그 수리 — run() 지역 리스트 3개와 status_path 기본값을 선언한다
+
+대상 파일: studio/publish_run.py
+목적·근거: `ran`/`failed`/`needs_login` 이 선언 없이 append 되어 `NameError` 로 죽는다(테스트 13·21~26). 또 record_status 가 저장소 ROOT 상태 파일에만 쓰여 root= 가짜 폴더인 테스트·다중 루트에서 결과가 사라진다. root 기준 기본 경로를 넣는다.
+
+규칙
+- 파일 studio/publish_run.py 의 아래 OLD 블록 **한 곳만** NEW 블록으로 바꾼다. 다른 줄·다른 파일은 건드리지 않는다.
+- OLD/NEW 의 공백·들여쓰기(빈 줄의 칸 포함)·따옴표를 그대로 옮긴다.
+- 설명·인사·코드펜스 없이 아래 JSON 하나만 출력한다.
+
+순서
+1. {"tool":"read","args":{"path":"studio/publish_run.py"}}
+2. 아래 OLD 블록이 파일에 **정확히 1곳** 있는지 확인한다. 0곳이거나 2곳 이상이면 고치지 말고 {"tool":"done","args":{"summary":"OLD 불일치 F08"}} 로 끝낸다.
+3. {"tool":"edit","args":{"path":"studio/publish_run.py","old":"<OLD 전체>","new":"<NEW 전체>"}} — JSON 문자열 안에서 줄바꿈은 \n, 큰따옴표는 \" 로 쓴다.
+4. {"tool":"done","args":{"summary":"F08 적용"}}
+
+---OLD---
+    alert = alert or (lambda *args, **kwargs: None)
+    
+    try:
+        cfg = load_schedule(root / "config" / "publish_schedule.json")
+---NEW---
+    alert = alert or (lambda *args, **kwargs: None)
+    
+    if status_path is None:
+        status_path = root / "state" / "publish_status.json"
+    
+    ran, failed, needs_login = [], [], []
+    
+    try:
+        cfg = load_schedule(root / "config" / "publish_schedule.json")
+---END---

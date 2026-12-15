@@ -1,0 +1,36 @@
+[청크 F04/17] #362c 통합배포 버그 수리 — --root 기본값을 진짜 ROOT 경로로 만든다
+
+대상 파일: studio/publish_all.py
+목적·근거: `default=Path('from studio.core.paths import ROOT')` 는 코더가 만든 깨진 문자열이라 --root 없이 --status 를 부르면 없는 경로를 본다. 기본값을 없애고, 없을 때 `from studio.core.paths import ROOT` 상수를 쓴다. (ROOT 는 Path 상수다 — 함수가 아니다.)
+
+규칙
+- 파일 studio/publish_all.py 의 아래 OLD 블록 **한 곳만** NEW 블록으로 바꾼다. 다른 줄·다른 파일은 건드리지 않는다.
+- OLD/NEW 의 공백·들여쓰기(빈 줄의 칸 포함)·따옴표를 그대로 옮긴다.
+- 설명·인사·코드펜스 없이 아래 JSON 하나만 출력한다.
+
+순서
+1. {"tool":"read","args":{"path":"studio/publish_all.py"}}
+2. 아래 OLD 블록이 파일에 **정확히 1곳** 있는지 확인한다. 0곳이거나 2곳 이상이면 고치지 말고 {"tool":"done","args":{"summary":"OLD 불일치 F04"}} 로 끝낸다.
+3. {"tool":"edit","args":{"path":"studio/publish_all.py","old":"<OLD 전체>","new":"<NEW 전체>"}} — JSON 문자열 안에서 줄바꿈은 \n, 큰따옴표는 \" 로 쓴다.
+4. {"tool":"done","args":{"summary":"F04 적용"}}
+
+---OLD---
+    parser.add_argument('--root', default=Path('from studio.core.paths import ROOT'))
+    args = parser.parse_args(argv)
+
+    if args.status:
+        root = Path(args.root)
+        s = status(root=root)
+---NEW---
+    parser.add_argument('--root')
+    args = parser.parse_args(argv)
+
+    if args.root:
+        root = Path(args.root)
+    else:
+        from studio.core.paths import ROOT
+        root = ROOT
+
+    if args.status:
+        s = status(root=root)
+---END---

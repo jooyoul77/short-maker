@@ -1,0 +1,31 @@
+[청크 F13/17] #362c 통합배포 버그 수리 — littly 재시도 판정이 상태 파일의 runs 목록을 읽게 한다
+
+대상 파일: studio/publish_run.py
+목적·근거: `json.load(f)` 는 status 파일 전체 dict 를 주므로 `for r in runs` 가 키 문자열을 돌고, `r["subject"]` 에서 TypeError 가 나 try/except 에 삼켜진다 → needs_login 뒤에도 재시도를 막지 못한다(테스트 26 뒷부분). runs 목록을 꺼내고 **가장 최근** littly 기록을 본다.
+
+규칙
+- 파일 studio/publish_run.py 의 아래 OLD 블록 **한 곳만** NEW 블록으로 바꾼다. 다른 줄·다른 파일은 건드리지 않는다.
+- OLD/NEW 의 공백·들여쓰기(빈 줄의 칸 포함)·따옴표를 그대로 옮긴다.
+- 설명·인사·코드펜스 없이 아래 JSON 하나만 출력한다.
+
+순서
+1. {"tool":"read","args":{"path":"studio/publish_run.py"}}
+2. 아래 OLD 블록이 파일에 **정확히 1곳** 있는지 확인한다. 0곳이거나 2곳 이상이면 고치지 말고 {"tool":"done","args":{"summary":"OLD 불일치 F13"}} 로 끝낸다.
+3. {"tool":"edit","args":{"path":"studio/publish_run.py","old":"<OLD 전체>","new":"<NEW 전체>"}} — JSON 문자열 안에서 줄바꿈은 \n, 큰따옴표는 \" 로 쓴다.
+4. {"tool":"done","args":{"summary":"F13 적용"}}
+
+---OLD---
+                    with status_path.open() as f:
+                        runs = json.load(f)
+                    
+                    last_littly = next((r for r in runs if r["subject"] == "littly"), None)
+                    
+                    if last_littly and last_littly["state"] == "needs_login":
+---NEW---
+                    with status_path.open() as f:
+                        runs = json.load(f).get("runs", [])
+                    
+                    last_littly = next((x for x in reversed(runs) if x.get("subject") == "littly"), None)
+                    
+                    if last_littly and last_littly.get("state") == "needs_login":
+---END---

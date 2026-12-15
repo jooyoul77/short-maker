@@ -1,0 +1,69 @@
+[청크 F16/17] #362c 통합배포 버그 수리 — youtube_status 가 업로드 리포트 1건 = 1에피소드로 읽고 에피소드별 최신만 남긴다
+
+대상 파일: studio/publish_channels.py
+목적·근거: 지금은 리포트 JSON 전체를 `data.items()` 로 돌며 `info` 를 dict 로 가정한다. 실제 리포트는 `{"episode","finished_at","ok","status","url","error"}` 한 건짜리 dict 라 info 가 문자열이 되고, `'finished_at' in info` 가 거짓이 되어 items 가 늘 0건이다(테스트 14 는 2건 기대). 파일 1개를 1건으로 읽고, 같은 episode 는 finished_at 이 더 늦은 쪽을 남긴다.
+
+규칙
+- 파일 studio/publish_channels.py 의 아래 OLD 블록 **한 곳만** NEW 블록으로 바꾼다. 다른 줄·다른 파일은 건드리지 않는다.
+- OLD/NEW 의 공백·들여쓰기(빈 줄의 칸 포함)·따옴표를 그대로 옮긴다.
+- 설명·인사·코드펜스 없이 아래 JSON 하나만 출력한다.
+
+순서
+1. {"tool":"read","args":{"path":"studio/publish_channels.py"}}
+2. 아래 OLD 블록이 파일에 **정확히 1곳** 있는지 확인한다. 0곳이거나 2곳 이상이면 고치지 말고 {"tool":"done","args":{"summary":"OLD 불일치 F16"}} 로 끝낸다.
+3. {"tool":"edit","args":{"path":"studio/publish_channels.py","old":"<OLD 전체>","new":"<NEW 전체>"}} — JSON 문자열 안에서 줄바꿈은 \n, 큰따옴표는 \" 로 쓴다.
+4. {"tool":"done","args":{"summary":"F16 적용"}}
+
+---OLD---
+def youtube_status(*, root, now) -> dict:
+    root = pathlib.Path(root)
+    rendered = root / 'rendered'
+    files = list(rendered.glob('*_upload_report.json'))
+    items = []
+    
+    for file in files:
+        try:
+            with file.open() as f:
+                data = json.load(f)
+            
+            for ep, info in data.items():
+                if 'finished_at' in info:
+                    items.append({
+                        'episode': ep,
+                        'ok': info.get('ok', False),
+                        'status': info.get('status', ''),
+                        'url': info.get('url', ''),
+                        'error': info.get('error', ''),
+                        'at': info.get('finished_at', '')
+                    })
+        except Exception:
+            continue
+    
+    items.sort(key=lambda x: x['episode'])
+---NEW---
+def youtube_status(*, root, now) -> dict:
+    root = pathlib.Path(root)
+    rendered = root / 'rendered'
+    files = sorted(rendered.glob('*_upload_report.json')) if rendered.exists() else []
+    by_ep = {}
+    
+    for file in files:
+        data = _j(file)
+        ep = str(data.get('episode', '') or file.name.replace('_upload_report.json', ''))
+        at = str(data.get('finished_at', ''))
+        if not ep or not at:
+            continue
+        item = {
+            'episode': ep,
+            'ok': bool(data.get('ok', False)),
+            'status': data.get('status', ''),
+            'url': data.get('url', ''),
+            'error': data.get('error', ''),
+            'at': at
+        }
+        prev = by_ep.get(ep)
+        if prev is None or item['at'] >= prev['at']:
+            by_ep[ep] = item
+    
+    items = sorted(by_ep.values(), key=lambda x: x['episode'])
+---END---

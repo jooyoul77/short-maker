@@ -1,0 +1,167 @@
+# 작업 #362c — `publish_all` 통합 배포 잔여 버그 수리(청크 17장 치환) — 클로드=검증·지휘 / 구현=무료 5단 체인
+
+작성: 금떵이 2026-12-16 08:35 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main · Git Bash) · 기준 HEAD `199ca8f`
+성격: **새 파이썬 파일 0 · 새 기능 0 · 테스트 계약 불변.** 고칠 파일 6개, 수정은 1~7줄 치환 17개. 청크 지시서 `docs/specs/362c_coder_tasks/F01.txt`~`F17.txt` 는 **이미 저장소에 있다(작성하지 말고 그대로 쓴다)**.
+한 줄: `#362b` 가 21/32 로 남긴 11개 실패의 **실제 원인 12가지**를 청크 17장으로 고쳐 **pytest 32/32**, `--dry-run`·`--status` 정상 출력, 회귀 통과까지.
+
+> **주열님 확정(절대 원칙, `STANDARDS.md` §0)**: 구현 코드는 클로드가 타이핑하지 않는다. 구현은 **`python -m studio.fallback_coder`(무료 5단 체인)** 가 한다. 클로드는 실행·검증·지휘·보고만 한다. 예외는 §6(코더 2회 실패 시 기계 치환) 하나뿐이다.
+> **실발행 금지**: `--publish` 금지. `--dry-run`·`--status`·`--status --json` 만 쓴다(`--tick` 은 드라이런이라 안전하지만 이 작업에서는 쓰지 않는다). 업로드·리틀리 저장·작업 스케줄러 변경 **0회**.
+> **테스트는 계약이다**: `tests/test_362b_unified_publish.py`(32개)를 **한 줄도 고치지 않는다**. 고치면 이 작업은 실패다. 새 테스트도 만들지 않는다.
+
+## 1. 기준선 — 실측 확정(재조사 금지)
+
+1. 시작 HEAD `199ca8f`(`[queue] done … claude_task_362b_unified_publish.txt`). `$PY -m pytest tests/test_362b_unified_publish.py -q` → **21 passed / 11 failed**(FAILED: 12, 13, 14, 16, 21, 22, 23, 24, 25, 26, 29).
+2. 이 지시서의 청크 17개를 스크래치 사본에서 그대로 적용해 **32/32 통과 + `--dry-run`/`--status` 정상 + `git diff --stat` = 6파일 +68/−47** 을 이미 확인했다. **다시 설계하지 말고 치환만 시킨다.**
+3. 실패 11건의 실제 원인 12가지 → 청크 대응(모두 현재 코드에서 실측한 원인이다)
+
+| # | 증상(테스트) | 실제 원인 | 청크 |
+|---|---|---|---|
+| 1 | 29 `--status` `AttributeError: 'str' object has no attribute 'get'` | `for channel, info in s.items()` 가 최상위 dict(`schema/generated_at/channels/runs`)를 돈다 | F05 |
+| 2 | 29 `--dry-run` `TypeError: strptime() argument 1 must be str, not datetime` | `main` 이 `day` 를 datetime 으로 넘기는데 `planned_times` 가 str 만 받는다 | F01 |
+| 3 | 29·`82_mini_assistant.bat` | `--root` 기본값이 `Path('from studio.core.paths import ROOT')`(코더가 만든 깨진 문자열), `--tick` 분기에서 `Path(None)` | F04, F06 |
+| 4 | 12 `ValueError: too many values to unpack` | 앞단: `load_schedule` 이 `SCHEMA`(=`publish_status_v1`)와 비교해 스케줄 파일(`publish_schedule_v1`)을 **버리고 늘 기본값** → 파일의 `kill_switch` 무시 | F03 |
+| 5 | 12·13·21~26 | `for slot, channel in targets:` — `targets` 는 dict 리스트다 | F11 |
+| 6 | 13·21~26 `NameError: name 'failed' is not defined` | `ran`/`failed`/`needs_login` 선언 누락 | F08 |
+| 7 | 13·23 사유 누락 | `s["slot"] in planned` — `planned` 는 dict 리스트, 멤버 검사가 항상 거짓 | F10 |
+| 8 | 21~26 진입 즉시 `TypeError: 'PosixPath' object is not callable` | `root = ROOT()` — `ROOT` 는 Path 상수다 | F07 |
+| 9 | 22 `FileNotFoundError` | `state_dir.mkdir(exist_ok=True)` — root 하위 폴더가 없으면 부모 생성 실패 | F09 |
+| 10 | 25·26 상태 기록 위치 | `record_status(path=None)` → 저장소 `ROOT/state` 에만 써서 `root=` 기준 테스트가 못 본다 | F08 |
+| 11 | 26 뒷부분(재시도 차단 실패) | `runs = json.load(f)`(status 전체 dict)를 목록처럼 돌아 TypeError → try/except 에 삼켜짐. rc 2 를 `failed` 로 기록, rc 2 에 알림 2회 | F13, F14, F15 |
+| 12 | 14 youtube 0건 / 16 blogger `ok:false` | 리포트 1건을 `data.items()` 로 돌아 `info` 가 문자열 / `status.json` 의 `slots` 안이 아니라 최상위에서 `blogger_0800` 을 찾는다 | F16, F17 |
+| – | (정합) record_status 채널 | F11 로 루프가 매개변수 `channel` 을 안 덮으므로 슬롯 채널을 따로 넘긴다 | F12 |
+| – | (정합) `jitter_min` | 설정 min(−15 등)이 아니라 실제 계산 지터를 표시 | F02 |
+
+4. 저장소에 이미 있는 것(고치지 말고 쓴다): `docs/specs/362c_coder_tasks/F01.txt`~`F17.txt` · `docs/specs/362c_coder_tasks/chunk_tool.py`
+   - `chunk_tool.py --check` : 청크 17장 각각의 OLD 일치 수(정상 1)와 대상 파일 CRLF 수를 출력
+   - `chunk_tool.py --normalize` : 대상 6파일 CRLF→LF(코더 `edit` 이 문자열 그대로 비교하므로 필요)
+   - `chunk_tool.py --pending` : 아직 적용 안 된(OLD 1곳) 청크 이름
+   - `chunk_tool.py --apply F05` : 그 청크의 OLD→NEW **1곳 기계 치환** + `ast.parse` 검사(§6 폴백 전용)
+5. 함정: `data/`·`rendered/`·`output/`·`work/` 는 `.gitignore` 대상이지만 루트 `state/` 는 추적 가능하다 → **`state/publish_status.json` 은 절대 `git add` 하지 않는다**(`--status` 가 만든다).
+
+## 2. 실행 절차 — 목표 8턴 · 하드 12턴
+
+- 시작: `cd /d/shorts-maker && git pull --ff-only && git log --oneline -1` → **시작 HEAD 를 보고서에 적는다.** **`PY=studio/.venv/Scripts/python.exe`**
+- **`# lane: code` 헤더를 쓰지 않는다**(#362b 와 같은 판단: 이 작업은 main 작업 트리에서 커밋·푸시한다). push 는 **`$PY tools/git_push_locked.py -m "메시지"`**.
+- 같은 파일을 두 번 읽지 않는다. §1 재조사 금지. `git checkout -- .`·`git clean -fd`·`git reset --hard` 금지.
+
+**턴 1 — preflight(셸 1회)**
+```bash
+cd /d/shorts-maker && PY=studio/.venv/Scripts/python.exe && mkdir -p data/362c
+git status --porcelain | tee data/362c/preflight.log
+$PY -m pytest tests/test_362b_unified_publish.py -q 2>&1 | tail -13 | tee -a data/362c/preflight.log
+$PY docs/specs/362c_coder_tasks/chunk_tool.py --check | tee -a data/362c/preflight.log
+```
+- `--check` 마지막 줄이 `손볼 것: 17` 이면 정상(아직 하나도 적용 안 됨).
+- `crlf=` 값이 1 이상인 파일이 있으면: `$PY docs/specs/362c_coder_tasks/chunk_tool.py --normalize` → `--check` 재실행.
+- 시작 HEAD·pytest 21/32·`git status` 요약을 보고서에 인용한다.
+
+**턴 2~6 — 코더 루프(셸 2~3회, 청크당 `--max-turns 6`)**
+```bash
+cd /d/shorts-maker && PY=studio/.venv/Scripts/python.exe
+for f in docs/specs/362c_coder_tasks/F*.txt; do
+  n=$(basename "$f" .txt)
+  echo "== $n $(date +%H:%M:%S)" >> data/362c/coder_log.txt
+  $PY -m studio.fallback_coder --task "$f" --max-turns 6 >> data/362c/coder_log.txt 2>&1
+  $PY docs/specs/362c_coder_tasks/chunk_tool.py --check | grep "^$n " >> data/362c/coder_log.txt
+  $PY -m py_compile studio/publish_times.py studio/publish_schedule.py studio/publish_all.py studio/publish_run.py studio/publish_channels.py studio/publish_channels_blog.py && echo "AST OK $n" >> data/362c/coder_log.txt
+  sleep 2
+done
+grep -E "^(F[0-9][0-9] |AST|==)" data/362c/coder_log.txt | tail -60
+```
+- `F## … old=0 적용됨` 이면 그 청크 성공. `old=1`(안 됨)이나 `불일치`(old=0 인데 NEW 도 없음 = 코더가 다른 문자열로 바꿈)가 남으면 실패다.
+- `py_compile` 이 깨지거나(문법 오류) `불일치` 가 나오면 **그 파일만** `git checkout -- <그 파일>` 로 되돌리고, 그 파일의 청크들을 F번호 순서대로 다시 넣는다(코더 → 안 되면 §6 `--apply`). 파일별 청크: `publish_times`=F01·F02 / `publish_all`=F04·F05·F06 / `publish_run`=F07~F15 / `publish_channels`=F16 / `publish_channels_blog`=F17 / `publish_schedule`=F03.
+
+**턴 7 — 남은 청크 처리**
+```bash
+$PY docs/specs/362c_coder_tasks/chunk_tool.py --pending      # 남은 청크 이름들
+```
+- 남은 것이 있으면 그 청크만 `--max-turns 8` 로 **1회 더** 코더에 넣는다.
+- 그래도 남으면 **그 청크만** `--apply`(§6 폴백). 폴백한 청크 이름을 보고서 `script_patch` 에 적는다.
+
+**턴 8 — 게이트 + 보고서 + 커밋** (§4·§5)
+
+## 3. 청크 표(그대로 실행)
+
+| 청크 | 파일 | 바꾸는 곳 | 근거 |
+|---|---|---|---|
+| F01 | `studio/publish_times.py` | `planned_times` 머리 — day 정규화 | 실패 2 |
+| F02 | `studio/publish_times.py` | `jitter_min` = 실제 계산 지터 | 정합 |
+| F03 | `studio/publish_schedule.py` | `load_schedule` 스키마 비교 | 실패 4 |
+| F04 | `studio/publish_all.py` | `--root` 기본값·root 결정 | 실패 3 |
+| F05 | `studio/publish_all.py` | `--status` 채널 순회 | 실패 1 |
+| F06 | `studio/publish_all.py` | `--tick` 출력·종료코드·dry-run root | 실패 3 |
+| F07 | `studio/publish_run.py` | `ROOT()` → `ROOT` | 실패 8 |
+| F08 | `studio/publish_run.py` | `status_path` 기본값 + 리스트 선언 | 실패 6·10 |
+| F09 | `studio/publish_run.py` | `mkdir(parents=True)` | 실패 9 |
+| F10 | `studio/publish_run.py` | `planned_slots` 집합 필터 | 실패 7 |
+| F11 | `studio/publish_run.py` | targets dict 순회(`ch`) | 실패 5 |
+| F12 | `studio/publish_run.py` | `record_status` 채널 = `ch` | 정합 |
+| F13 | `studio/publish_run.py` | littly 재시도 판정(runs 목록·최신 1건) | 실패 11 |
+| F14 | `studio/publish_run.py` | rc 2 → `needs_login` 기록 | 실패 11 |
+| F15 | `studio/publish_run.py` | rc 2 는 publish_failed 알림 제외 | 실패 11 |
+| F16 | `studio/publish_channels.py` | `youtube_status` 에피소드별 최신 1건 | 실패 12 |
+| F17 | `studio/publish_channels_blog.py` | `blogger_status` `slots` 안에서 오늘 슬롯 | 실패 12 |
+
+- 청크는 **순서대로** 넣는다(F01→F17). 같은 파일 안에서 앞 청크가 뒤 청크의 OLD 를 바꾸지 않도록 설계돼 있다.
+- 코더가 `old 가 0곳 일치` 라고 답해도 **그 청크 파일을 고치지 말 것** — 이미 적용됐거나(=`--check` 로 확인) 손댈 게 없는 상태다.
+
+## 4. 게이트 G0~G9 (전부 실측, 출력 인용)
+
+```bash
+$PY -m pytest tests/test_362b_unified_publish.py -q
+$PY -m studio.publish_all --dry-run
+$PY -m studio.publish_all --status
+$PY -m studio.publish_all --status --json
+$PY -m pytest tests/test_blogger_indexing.py -q
+$PY docs/specs/362c_coder_tasks/chunk_tool.py --check
+git diff --stat
+```
+| 게이트 | 통과 기준 |
+|---|---|
+| **G0** | 클로드가 타이핑한 구현 줄 **0**(폴백 `--apply` 만 허용, 폴백한 청크 이름·줄 수 보고). 코더 호출·제공자·턴 표 있음 |
+| **G1** | `pytest tests/test_362b_unified_publish.py -q` → **32 passed**. 실패가 남으면 그 테스트·트레이스백 요지를 원문으로 |
+| **G2** | `git diff --stat` 이 **6파일 +68/−47**(치환 17개). 그 밖의 파일이 바뀌면 원인 확인 |
+| **G3** | `--dry-run` 출력 4~5줄 인용(오늘 슬롯의 `jitter_min` 이 설정 min 이 아닌 **실제 지터**이고, `target_at` 분이 **5의 배수가 아님**) |
+| **G4** | `--dry-run` 두 번 → 같은 출력(결정론). `--date 2026-12-19`(토) → `magazine_sat` 포함 5줄 |
+| **G5** | `--status` 사람용 4줄 + `--status --json` 의 `schema=publish_status_v1`·`channels` 4키 |
+| **G6** | `chunk_tool.py --check` → `손볼 것: 0`(17/17 적용완료) |
+| **G7** | `pytest tests/test_blogger_indexing.py -q` 통과(회귀). `pytest tests/test_361_speed_opt.py -q` 는 `test_29_regression` 이 `ai_gateway` 서브트리를 서브프로세스로 부르는 테스트라, 실패하면 **원문만 인용**하고 나머지 통과로 보고(이 작업이 건드린 파일과 무관) |
+| **G8** | `git status --porcelain` 에 `state/publish_status.json`·`data/`·`rendered/` 가 **add 되지 않음** |
+| **G9** | `$PY tools/git_push_locked.py` 결과(rc 0)와 **푸시된 SHA** |
+
+- 감지 불가 항목은 rc 0 로 마감하되 「미실측 + 원인 원문」을 적는다. **수치·출력을 지어내지 않는다.**
+
+## 5. 보고서 · 커밋
+
+- `docs/reports/362c_unified_publish_report.md` (클로드가 쓴다, 새 파일):
+  1) 맨 위 3줄: ①32/32 인가 ②`--dry-run` 이 실제 지터로 나오는가 ③못 고친 것(있으면 청크·파일·원문)
+  2) 시작·끝 HEAD, 3) 바뀐 파일 표(파일·청크·누가=코더/기계치환), 4) G0~G9 실제 출력 인용,
+  5) 코더 표(청크·provider·turns·ok), 6) 폴백 `--apply` 한 청크 목록, 7) 실발행 0회 확인(`--publish` 미실행), 8) 다음 후보.
+  9) 마지막 줄에 그대로:
+  `RESULT {"ok":true,"tests":32,"chunks":17,"chunks_coder_ok":N,"script_patch":[],"publish_calls":0,"claude_code_lines":0,"refactor":0}`
+- 커밋(§1-5 만 add):
+```bash
+git add studio/publish_times.py studio/publish_schedule.py studio/publish_all.py studio/publish_run.py \
+        studio/publish_channels.py studio/publish_channels_blog.py \
+        docs/specs/362c_coder_tasks docs/reports/362c_unified_publish_report.md
+git commit -m "fix(362c): 통합배포 publish_all 잔여 버그 17개 치환 수리 — pytest 32/32"
+$PY tools/git_push_locked.py -m "fix(362c): 통합배포 publish_all 잔여 버그 17개 치환 수리 — pytest 32/32"
+```
+- **미완으로 끝나도 커밋한다**: 32/32 가 아니면 그 사실과 실패 테스트 원문을 보고서에 적고 `RESULT {"ok":false,…}` 로 커밋·푸시한다(1차·#362b 처럼 조용히 사라지지 않게).
+
+## 6. 폴백(코더 2회 실패 시에만)
+
+1. 그 청크를 `--max-turns 8` 로 1회 더 → 그래도 `old=1` 이면
+2. `$PY docs/specs/362c_coder_tasks/chunk_tool.py --apply F##` — 지시서에 적힌 OLD→NEW 를 **기계적으로 1곳 치환**하고 `ast.parse` 로 검사한다(클로드가 코드를 타이핑하지 않는다).
+3. `--check` 로 `적용됨` 확인 → 다음 청크. 폴백한 청크는 보고서 `script_patch` 에 남긴다.
+4. `--apply` 가 `old 일치 0곳`/`2곳` 이라고 하면 **파일이 이미 다른 이유로 변형된 것**이다 → `git diff <파일>` 을 보고서에 인용하고 **거기서 멈춘다**(임의로 고치지 않는다).
+5. 어떤 경우에도 새 파일·새 테스트·리팩터링을 만들지 않는다.
+
+## 7. 롤백 / 금지
+
+- 롤백: `$PY tools/git_push_locked.py` 로 올린 커밋을 `git revert <sha>` 하면 6파일이 #362b 상태로 돌아간다(청크·보고서만 남아도 무해).
+- 금지: `--publish`·실업로드·리틀리 저장 · `schtasks`/작업 스케줄러 변경 · `tests/` 수정 · `config/publish_schedule.json` 수정 · `blog_auto/`·`ai_gateway/`·`naver_blog_poster.py`·`youtube_uploader.py`·`scripts/littly_sync.py` 수정 · `queue/` 스테이징 · `git push --force` · `git checkout -- .`·`git clean -fd`·`git reset --hard` · `pip install` · `.env` 열람·출력 · 유료 API · 콘솔 화살표·이모지(cp949).
+
+## 8. 사용자가 집 PC에서 할 일(보고서 마지막 1줄)
+
+- 수리 뒤 `82_mini_assistant.bat --status`(한 화면 4채널)와 `82_mini_assistant.bat --dry-run`(오늘 예정 시각)을 한 번씩 직접 확인. 실발행은 여전히 `--channel naver --publish` 처럼 **`--publish` 를 붙일 때만** 일어난다.

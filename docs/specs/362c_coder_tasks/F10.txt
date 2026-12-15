@@ -1,0 +1,35 @@
+[청크 F10/17] #362c 통합배포 버그 수리 — 채널 필터를 슬롯 이름 집합으로 비교한다
+
+대상 파일: studio/publish_run.py
+목적·근거: planned 는 dict 리스트인데 `s["slot"] in planned` / `t["slot"] in planned` 로 멤버 검사를 해 항상 거짓이 된다. 그래서 already_published·late_skip 사유가 통째로 사라진다(테스트 13·23). 슬롯 이름 집합을 한 번 만들어 쓴다.
+
+규칙
+- 파일 studio/publish_run.py 의 아래 OLD 블록 **한 곳만** NEW 블록으로 바꾼다. 다른 줄·다른 파일은 건드리지 않는다.
+- OLD/NEW 의 공백·들여쓰기(빈 줄의 칸 포함)·따옴표를 그대로 옮긴다.
+- 설명·인사·코드펜스 없이 아래 JSON 하나만 출력한다.
+
+순서
+1. {"tool":"read","args":{"path":"studio/publish_run.py"}}
+2. 아래 OLD 블록이 파일에 **정확히 1곳** 있는지 확인한다. 0곳이거나 2곳 이상이면 고치지 말고 {"tool":"done","args":{"summary":"OLD 불일치 F10"}} 로 끝낸다.
+3. {"tool":"edit","args":{"path":"studio/publish_run.py","old":"<OLD 전체>","new":"<NEW 전체>"}} — JSON 문자열 안에서 줄바꿈은 \n, 큰따옴표는 \" 로 쓴다.
+4. {"tool":"done","args":{"summary":"F10 적용"}}
+
+---OLD---
+        if channel != "all":
+            skipped = [s for s in skipped if s["slot"] in planned]
+        
+        targets = due_slots(now, cfg=cfg, rows=rows, retry_failed=retry_failed, root=root)
+        
+        if channel != "all":
+            targets = [t for t in targets if t["slot"] in planned]
+---NEW---
+        planned_slots = {p["slot"] for p in planned}
+        
+        if channel != "all":
+            skipped = [s for s in skipped if s["slot"] in planned_slots]
+        
+        targets = due_slots(now, cfg=cfg, rows=rows, retry_failed=retry_failed, root=root)
+        
+        if channel != "all":
+            targets = [t for t in targets if t.get("slot") in planned_slots]
+---END---

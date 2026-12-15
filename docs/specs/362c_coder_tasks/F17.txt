@@ -1,0 +1,36 @@
+[청크 F17/17] #362c 통합배포 버그 수리 — blogger_status 가 blog_auto 상태 파일의 slots 안에서 오늘 슬롯을 찾는다
+
+대상 파일: studio/publish_channels_blog.py
+목적·근거: blog_auto/state/status.json 은 `{"schema","day","slots":{"blogger_0800":{...}}}` 구조인데 `slots.get("blogger_0800")` 로 최상위에서 찾아 늘 None → state="failed", last.url="" 이다(테스트 16). slots 안에서 찾고, 날짜는 파일의 day 와 비교한다.
+
+규칙
+- 파일 studio/publish_channels_blog.py 의 아래 OLD 블록 **한 곳만** NEW 블록으로 바꾼다. 다른 줄·다른 파일은 건드리지 않는다.
+- OLD/NEW 의 공백·들여쓰기(빈 줄의 칸 포함)·따옴표를 그대로 옮긴다.
+- 설명·인사·코드펜스 없이 아래 JSON 하나만 출력한다.
+
+순서
+1. {"tool":"read","args":{"path":"studio/publish_channels_blog.py"}}
+2. 아래 OLD 블록이 파일에 **정확히 1곳** 있는지 확인한다. 0곳이거나 2곳 이상이면 고치지 말고 {"tool":"done","args":{"summary":"OLD 불일치 F17"}} 로 끝낸다.
+3. {"tool":"edit","args":{"path":"studio/publish_channels_blog.py","old":"<OLD 전체>","new":"<NEW 전체>"}} — JSON 문자열 안에서 줄바꿈은 \n, 큰따옴표는 \" 로 쓴다.
+4. {"tool":"done","args":{"summary":"F17 적용"}}
+
+---OLD---
+    slot = slots.get("blogger_0800")
+    if slot and slot.get("day") == now.strftime("%Y-%m-%d"):
+        state = slot.get("state")
+        url = slot.get("url")
+        error = slot.get("error")
+        items = [{"slot": "blogger_0800", "state": state, "url": url, "error": error}]
+        ok = state == "published"
+        last = {"at": now.strftime("%Y-%m-%d"), "url": url, "error": error}
+---NEW---
+    day = str(slots.get("day", ""))
+    slot = (slots.get("slots") or {}).get("blogger_0800")
+    if slot and day == now.strftime("%Y-%m-%d"):
+        state = slot.get("state")
+        url = slot.get("url", "")
+        error = slot.get("error", "")
+        items = [{"slot": "blogger_0800", "state": state, "url": url, "error": error}]
+        ok = state == "published"
+        last = {"at": day, "url": url, "error": error}
+---END---
