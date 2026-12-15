@@ -31,7 +31,8 @@ GROQ_API = "https://api.groq.com/openai/v1/chat/completions"
 OPENROUTER_API = "https://openrouter.ai/api/v1/chat/completions"
 FALLBACK_TIMEOUT = 45
 GROQ_MODELS = ("openai/gpt-oss-120b", "openai/gpt-oss-20b")
-OPENROUTER_MODELS = ("z-ai/glm-5.3:free", "google/gemma-4-31b-it:free", "meta/muse-ember-1.1:free")
+OPENROUTER_MODELS = ("meta/muse-ember-1.1:free", "google/gemma-4-31b-it:free", "z-ai/glm-5.3:free")
+MIN_TOKENS = {"openrouter": 1024, "nvidia": 2048}   # reasoning 모델은 짧은 예산이면 content 가 null
 
 # 작업 #332: 4단 NVIDIA NIM · 5단 로컬 Ollama (llama-3.3-70b-instruct 는 410 EOL — 넣지 않는다)
 NVIDIA_API = "https://integrate.api.nvidia.com/v1/chat/completions"
@@ -264,9 +265,12 @@ def _openai_chat(url, key, prompt, model, config, transport) -> tuple[str | None
     transport = transport or default_transport
     nim = "integrate.api.nvidia.com" in url
     max_tokens = cfg.get("maxOutputTokens", DEFAULT_CONFIG["maxOutputTokens"])
+    prov = "nvidia" if nim else "openrouter" if "openrouter.ai" in url else ""
+    floor = MIN_TOKENS.get(prov, 0)
+    max_tokens = max(max_tokens, floor) if floor else max_tokens
     body = {"model": model, "messages": [{"role": "user", "content": prompt}],
             "temperature": cfg.get("temperature", DEFAULT_CONFIG["temperature"]),
-            "max_tokens": max(max_tokens, 2048) if nim else max_tokens}
+            "max_tokens": max_tokens}
     if os.environ.get("LLM_FALLBACK_JSON") == "1":
         if "11434" in url:
             body["format"] = "json"
@@ -278,11 +282,16 @@ def _openai_chat(url, key, prompt, model, config, transport) -> tuple[str | None
     for attempt in (0, 1):
         req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers)
         try:
-            ch = (transport(req).get("choices") or [{}])[0]
+            resp = transport(req)
+            ch = (resp.get("choices") or [{}])[0]
             msg = ch.get("message") or {}
             content = msg.get("content")
             text = content.strip() if isinstance(content, str) else ""
             note = None
+            used = ((resp.get("usage") or {}).get("completion_tokens_details") or {}).get("reasoning_tokens") or 0
+            if not text and attempt == 0 and ch.get("finish_reason") == "length" and used > 0 and prov in MIN_TOKENS:
+                body["max_tokens"] = min(body["max_tokens"] * 2, 8192)   # 생각만 하다 예산 소진 → 1회 재시도
+                continue
             if not text:
                 rc = msg.get("reasoning_content") or msg.get("reasoning")
                 if isinstance(rc, str) and rc.strip():
@@ -371,9 +380,12 @@ if __name__ == "__main__":
         print(f"ollama: {_ollama_status()}")
     if "--live" in sys.argv:
         nk = fallback_key("NVIDIA_API_KEY")
-        jobs = ([("nvidia", NVIDIA_API, nk, NVIDIA_MODELS[0])] if nk else []) + [("ollama", OLLAMA_API, None, OLLAMA_MODELS[0])]
+        ok = fallback_key("OPENROUTER_API_KEY")
+        jobs = (([("openrouter", OPENROUTER_API, ok, OPENROUTER_MODELS[0])] if ok else [])
+                + ([("nvidia", NVIDIA_API, nk, NVIDIA_MODELS[0])] if nk else [])
+                + [("ollama", OLLAMA_API, None, OLLAMA_MODELS[0])])
         for n, url, k, m in jobs:
             t0 = time.time()
-            text, err = _openai_chat(url, k, "핑이라고만 답해", m, {"maxOutputTokens": 64}, None)
+            text, err = _openai_chat(url, k, "핑이라고만 답해", m, {} if n == "openrouter" else {"maxOutputTokens": 64}, None)
             head = (text or err or "").replace(chr(10), " ")[:40]
             print(f"{n}: {'ok' if text else '실패'} · {m} · {head} · {time.time() - t0:.1f}s")
