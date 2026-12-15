@@ -1,0 +1,58 @@
+import React from "react";
+import {AbsoluteFill, useCurrentFrame} from "remotion";
+import {Cut, Props} from "./data";
+import {Frame} from "./components/Frame";
+import {Headline} from "./components/Headline";
+import {Anchor} from "./components/Anchor";
+import {GraphLine} from "./components/GraphLine";
+import {CompareTable} from "./components/CompareTable";
+import {Diagram} from "./components/Diagram";
+import {FONT, abs, el, lin, mo, prog} from "./util";
+
+export const FusionVideo: React.FC<Props> = (props) => {
+  const frame = useCurrentFrame();
+  const pal = props.style.palette, fs = props.style.type_scale_px;
+  const body = (cut: Cut) => {
+    const win = cut.char_window as [number, number];
+    switch (cut.type) {
+      case "cartoon_hook": {
+        const c = el(cut, "char");
+        return <><Headline cut={cut} frame={frame} pal={pal} />
+          <Anchor frame={frame} props={props} pose={c.pose} rect={c.rect!} win={win} blinkAt={mo(cut, "char_blink").at as number[]} /></>;
+      }
+      case "documentary": {
+        const dt = el(cut, "date_label"), cl = el(cut, "callout_label"), cv = el(cut, "callout_value");
+        const fade = prog(frame, mo(cut, "date_label_fade")), rise = prog(frame, mo(cut, "callout_rise"));
+        const txt = (e: any, st: React.CSSProperties = {}) => (
+          <div style={{...abs(e.rect), color: e.color, fontFamily: FONT, fontWeight: 700, fontSize: e.font, lineHeight: `${e.rect[3]}px`, whiteSpace: "nowrap", ...st}}>{e.text}</div>);
+        return <>
+          {txt(dt, {opacity: fade})}
+          <GraphLine cut={cut} frame={frame} pal={pal} />
+          {txt(cl, {opacity: rise})}
+          {txt(cv, {opacity: rise, transform: `translateY(${(1 - rise) * 34}px)`})}
+        </>;
+      }
+      case "compare": {
+        const sl = el(cut, "section_label"), c = el(cut, "char");
+        return <>
+          <div style={{...abs(sl.rect!), color: sl.color, fontFamily: FONT, fontWeight: 700, fontSize: sl.font, lineHeight: `${sl.rect![3]}px`}}>{sl.text}</div>
+          <CompareTable cut={cut} frame={frame} pal={pal} fs={fs} />
+          <Anchor frame={frame} props={props} pose={c.pose} rect={c.rect!} win={win} />
+        </>;
+      }
+      default: {
+        const c = el(cut, "char"), ch = mo(cut, "char_pose_change");
+        const pose = frame >= (ch.at as number) ? (ch as any).to : (ch as any).from;
+        return <><Diagram cut={cut} frame={frame} pal={pal} fs={fs} />
+          <Anchor frame={frame} props={props} pose={pose} rect={c.rect!} win={win} /></>;
+      }
+    }
+  };
+  return (
+    <AbsoluteFill style={{background: pal.navy_top}}>
+      {props.cuts.map((cut, i) => (
+        <Frame key={cut.id} cut={cut} idx={i} frame={frame} props={props}>{body(cut)}</Frame>
+      ))}
+    </AbsoluteFill>
+  );
+};

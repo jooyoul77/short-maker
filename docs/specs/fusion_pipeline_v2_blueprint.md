@@ -101,7 +101,7 @@
 
 | 항목 | 규격 |
 |---|---|
-| 도구 | `Reveal.js`(슬라이드 넘김·발표 모드) + `Apache ECharts`(차트를 실제 값으로) + `Mermaid.js`(인과 도해) — 모두 MIT, 합계 ≤ 2.8MB |
+| 도구 | **Remotion 4.0.550**(React 컴포넌트·1920×1080 고정 캔버스, props=JSON) — 2026-12-15 주열님 확정으로 Reveal.js·ECharts·Mermaid 폐지 |
 | 배포 형태 | **단일 HTML**(3종을 인라인). 3MB 초과 시 `assets/web/vendor/` 상대경로판 허용 |
 | 오프라인 | 외부 CDN 호출 0. `assets/web/vendor/`에 1회 내려받아 커밋(MIT/Apache LICENSE 동봉) |
 | 생성기 | `studio/fusion/preview_html.py` — **고정 툴 1개**. 매 편 같은 규격(주열님 지시: "표준 툴을 컴퓨터에서 돌리고 싶다") |
@@ -115,6 +115,8 @@
 - **H1 통과 조건**: `ack_<id>.json`이 존재하고 ① `sb_sha256`이 현재 스토리보드 해시와 일치 ② `approved_at`이 스토리보드 생성 이후.
 - ack이 없으면 5단계·6단계 코드는 **즉시 종료(exit 3)**. 시안 없이 렌더 금지.
 - 시안에서 고칠 것은 **JSON을 고치고 시안을 다시 뽑는다**(HTML을 손으로 고치지 않는다 — 다음 편에 안 남는다).
+
+> 2026-12-15 엔진 전환: 시안=stills PNG 갤러리(+remotion studio), 렌더=같은 컴포넌트의 npx remotion render. Chrome headless 이원화·Pillow 프레임 페인터 폐지.
 
 ### 2-5. 5단계 — 다큐+카툰+도해 자산 생성 → `assets/manifest.json`
 
