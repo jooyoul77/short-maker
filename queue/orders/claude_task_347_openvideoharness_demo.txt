@@ -1,0 +1,213 @@
+# 작업 #347 — OpenVideoHarness 격리 설치 + 같은 음성·같은 데이터 시범편 (1번 감독 시스템)
+
+작성: 금떵이 2026-12-15 18:10 KST · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 집 PC(Windows)에서 실행
+성격: **리포 코드 0줄 · 리포 밖 격리 설치 1개 · 영상 1편(19초) · 드라이브 업로드 · 보고서 1개.** TTS 0회 · 유료 API 0회 · 유튜브/네이버 업로드 0회.
+한 줄: `ZLHad/OpenVideoHarness`(MIT)를 **`D:\tools\OpenVideoHarness`** 에 격리 설치하고, **이미 승인된 음성 mp3 하나**(`sample_341_gemini_oneshot_emph_fixed.mp3`, 18.94초)를 그대로 오디오 트랙으로 써서 **1920×1080 16:9 · 19초 · 4컷** 시범편을 OVH `page` 엔진으로 만들어 드라이브에 올린다.
+
+> 주열님 지시(2026-12-15): 1·2·3번 감독 시스템을 **같은 주제·같은 음성·같은 데이터**로 하나씩 비교해 보고, 15분 롱폼(1920×1080)에 쓸 연출 시스템을 고른다. **첫 타자 = OpenVideoHarness.**
+> 주열님 연출 요구(원문): *"자료를 많이 찾아서 화면을 가득 채우고, 도표·움직이는 그래프·환율 떨어지는 것·물가 비싸지는 것 등 다양한 연출을 기승전결로 넣어 다음 화면을 기다리게 영화처럼 스토리를 이어가야 한다."*
+
+## 0. 고정 조건 (어기면 이 작업은 실패다)
+
+- **기준**: 시작할 때 `git pull --ff-only`. **시작 HEAD·끝 HEAD 를 보고서에 적는다.** `#341d`·`#346` 결과를 되돌리지 않는다.
+- **GPU 불필요** — 모델 로드 0, **TTS·음성 합성 0회**(음성은 이미 있는 mp3 를 쓴다), 이미지 생성 0, 유료 호출 0.
+- **설치 위치는 리포 밖**: `D:\tools\OpenVideoHarness` 하나. **`D:\shorts-maker` 안에는 무엇도 만들지 않는다** — `studio/`, `blog_auto/`, 유튜브 업로더, `.claude/skills/`, `queue/`(읽기만) 전부 불가침.
+- **리포에서 만드는 것**: `docs/reports/347_openvideoharness_demo_report.md` **1개만**. 그 밖의 리포 변경 0.
+- **`install.ps1` / `install.sh` 를 쓰지 않는다**(이유는 §1-4: 이번 구성에 필요 없는 npm 설치가 붙는다). 아래 A단계 수동 절차만 쓴다.
+- **금지**: 유튜브·네이버·틱톡 업로드, 워커·스케줄러 조작(`schtasks`·`24_*`·`27_*`), `git push --force`, `.env` 열람·출력, OVH Studio 설치, `pip install`·`npm install`(단 §2-3 의 uv·Node 포터블 예외만), 시스템 Node/Python 교체, `D:\tools\OpenVideoHarness` 밖에 OVH 산출물 만들기.
+- **롤백**: `D:\tools\OpenVideoHarness` 폴더 삭제 하나로 끝(리포 밖이라 흔적 없음). 리포는 이 작업 커밋 `git revert <sha>`.
+- **호출 예산: 셸 90회 · 90분.** T+60분에 렌더가 아직 돌고 있으면 **렌더는 그대로 두고** §7 보고로 전환한다(중간 산출물·로그를 근거로). **이미 읽은 파일은 다시 읽지 않는다.**
+- **셸은 Git Bash**: `$HOME` = `C:\Users\ohjoo`. Windows 실행 파일은 `./bin/vh.cmd <명령>` 처럼 `.cmd` 로 부른다(`bin/vh` bash 판은 `python3` 를 찾으므로 쓰지 않는다). **CRLF 주의**: clone 에 `-c core.autocrlf=false -c core.eol=lf` 를 붙인다.
+
+## 1. 이미 확인된 사실 — 다시 조사하지 않는다 (금떵이 실측, 2026-12-15 17:40~18:05 KST)
+
+### 1-1. 저장소 `ZLHad/OpenVideoHarness`
+1. **MIT** · ★57 · 기본 브랜치 `main` · **HEAD `d606fec469c57acf3c058e2757bef1b91ff95102`**(2026-12-13 push) · 파일 **2,162개** · 리포 크기 약 **110MB** · 주 언어 Python.
+2. 라이선스는 루트 `LICENSE`(MIT) + `LICENSES/GPL-3.0-or-later.txt`(구성요소별 고지). 상업 사용 가능, 저작자 표시만.
+3. 구조: `bin/`(`vh`·`vh.cmd`·`ovh`·`ovh.cmd`) · `video-types/` 12종 · `playbook/` · `engines/`(HyperFrames·canvas-film·page·Manim·Blender) · `tools/`(CLI 구현) · `skills/` · `styles/` · `showcase/`.
+4. **Windows 실행 경로는 `bin\vh.cmd` → `bin\ovh.cmd` → `tools\cli.py`(표준 라이브러리만) → node/ffmpeg.** 명령 목록의 정본은 `tools/commands.json`(`bin\vh.cmd commands --brief`).
+5. 요구사항(README "Requirements"): Git, **Node.js 22+**, Google Chrome, FFmpeg/ffprobe, Python 3.9+, uv(선택). 30초 표준편은 "1~2시간"이라고 적혀 있다 — 이번엔 `quick` + 19초라 훨씬 짧다.
+
+### 1-2. 이번에 쓰는 구성: `--engine page` (설치가 가장 가볍다)
+6. `--engine page` 는 **엔진 없이 `film.html` 한 장**으로 만드는 길이다(`engines/page/README.md`). 어떤 타입·어떤 화면비에도 쓸 수 있고 **npm 설치가 0**이다.
+7. 근거(코드 확인): 렌더는 `tools/film/render.mjs` 가 `tools/textcheck/browser.mjs` 로 **Chrome 을 DevTools 프로토콜(루프백 WebSocket)로 직접** 몰고, 프레임은 ffmpeg 로 인코딩한다. **puppeteer-core·HyperFrames·npm 패키지가 필요 없다.**
+8. 그래서 `install.ps1` 이 하는 `engines/ClaudeAnimationBase` 의 `npm install` 과 `styles/_swatch` 의 `npm ci`(HyperFrames, 수백 MB)는 **이번에 쓰지 않는다.** clone + `LOCAL.md` 복사로 끝난다.
+9. 페이지 계약(`engines/CONTRACT.md`): `window.film = { frame(t), duration, width, height, fps, ready, texts, shots }`.
+   - **`frame(t)` 는 t 만의 함수**여야 한다(하드 규칙 1): `Math.random()`·`Date.now()`·`requestAnimationFrame`·CSS 애니메이션·프레임 간 상태 금지. 난수는 `hash(i)`(템플릿에 있음).
+   - `ready()` 에서 폰트를 이름별로 `document.fonts.load('800 96px "Malgun Gothic"')` 로 미리 적재.
+   - **`OVH:PLACEHOLDER` 주석을 지워야** `check` 가 통과한다(템플릿 그대로면 실패).
+   - `texts: [{text, start, end}]` 를 적으면 `readcheck`·`textcheck` 가 읽는다. `shots: [{id,start,end,reads}]` 는 컷 목록.
+10. 렌더 기본값: `--crf 16` · `--gop 60`(2초 키프레임) · `--workers 4` · JPEG q95 · BT.709. 1920×1080 30fps 19초 ≈ **569프레임**. 렌더는 청크 단위라 중간에 끊겨도 같은 명령으로 이어서 된다.
+11. `render` 는 **영상만** 만든다. 소리는 `bin\vh.cmd mux <video> <audio> <out>` 로 얹는다(길이 차 0.1초 넘으면 `--allow-short/--allow-long` 요구).
+12. `check` 는 **BRIEF.md 의 `Output:`(크기·fps·길이)와 `Resolution:`** 두 줄을成片과 대조한다. 템플릿의 `{…}` 가 남아 있으면 실패다.
+13. `sheet`·`check`·`readcheck` 등 Python 도구는 **uv 로 패키지를 처음 받을 때 약 0.7GB** 를 내려받는다. 시간이 모자라면 §5-3 폴백을 쓴다.
+
+### 1-3. 음성 (그대로 쓴다 — 다시 만들지 않는다)
+14. 파일: `D:\shorts-maker\rendered\voice_compare_340\sample_341_gemini_oneshot_emph_fixed.mp3`
+    없으면 `G:\내 드라이브\shorts-queue\voice_compare_340\sample_341_gemini_oneshot_emph_fixed.mp3`(드라이브에도 같은 파일이 있다).
+    **기대값: 456,237 bytes · sha256 `30e2dfa81cf6d0bb26df460c48068bd938cddd57e52e2fe5c885f53038553854` · 18.9435초 · 192kbps mono · LUFS -16.**
+    값이 다르면 **멈추고 보고**(다른 파일로 대체 금지).
+15. 낭독문 원문(화면 카피는 이 문장 밖으로 나가지 않는다):
+    - 1문장: "원엔 환율이 백엔당 팔백십육 원까지 내려왔습니다. 십구 년 만에 가장 낮은 값이에요."
+    - 2문장: "다만 십일일에는 팔백이십이 원으로 육 원 가까이 되돌렸습니다. 다음 주 일본은행 결정, 팔백십육 원 선이 지켜지는지 함께 보시죠."
+16. **무음 지도(ffmpeg silencedetect 실측, -35dB/0.2s)** — 컷 시간을 여기에 맞춘다:
+    `0.00–4.13` 1문장 앞부분 / `4.13–4.75` 쉼 / `4.75–7.02` "십구 년 만에 가장 낮은 값이에요" / **`7.02–8.12` 1.09초 침묵(두 문장 경계)** / `8.12–13.25` 2문장 앞부분("…육 원 가까이 되돌렸습니다") / `13.25–13.89` 쉼 / `13.89–15.65` "다음 주 일본은행 결정," / `15.65–15.99` 쉼 / `15.99–18.94` "팔백십육 원 선이 지켜지는지 함께 보시죠".
+    에너지 최고점은 **10.9~11.0초**(강조된 '팔백이십이') — 822.26 숫자는 그때 화면에 착지시킨다.
+
+### 1-4. 데이터 (팩트 고정 — 이 표 밖의 숫자는 화면에 쓰지 않는다)
+| 값 | 사실 | 화면 표기 |
+|---|---|---|
+| 816.28원 | 12/7 100엔당 원·엔 환율, **19년 만에 최저** | `816.28원` · `19년 만에 가장 낮은 값` |
+| 822.26원 | 12/11 환율, **6원 가까이 반등** | `822.26원` · `12월 11일 · 6원 가까이 반등` |
+| 다음 주 | **일본은행(BoJ) 금리 결정** 예정, **816원 선 방어** 여부가 관심 | `다음 주 일본은행 금리 결정` · `816원 선, 지켜질까?` |
+
+- **금지**: 연도(2006·2007 등) 추정, 과거 시계열 실측처럼 보이는 케이블, 금리 수치·전망치, 인물·기관 로고, "폭락/대박" 같은 단정. 차트는 **추상 도식**으로 그리고 구석에 작게 `도식 · 실제 시계열 아님`(20px)을 적는다.
+
+### 1-5. 큐·드라이브
+17. 큐 정본은 GitHub `queue/orders/` 이고 워커가 60초 안에 집는다. 이 파일이 그 지시서다. **`queue/` 는 읽기만** — `git add` 금지(워커 몫).
+18. 드라이브는 데스크톱 동기화 `G:\내 드라이브\shorts-queue\`. 이번 산출물 폴더 **`director_compare_347`** 은 아직 없다(새로 만든다).
+
+## 2. A단계 — 격리 설치 (`D:\tools\OpenVideoHarness`)
+
+```bash
+mkdir -p /d/tools
+git -c core.autocrlf=false -c core.eol=lf clone --depth 1 --single-branch \
+  https://github.com/ZLHad/OpenVideoHarness.git /d/tools/OpenVideoHarness
+cd /d/tools/OpenVideoHarness && git log --oneline -1 && cp -n LOCAL.example.md LOCAL.md && ls bin
+```
+- 기대 HEAD `d606fec`. clone 이 HTTP 413/끊김으로 실패하면 **한 번만** `git clone --depth 1 --filter=blob:none --no-checkout` 로 받고 `git -C ... checkout HEAD -- bin tools engines templates video-types playbook skills LOCAL.example.md` 로 필요한 폴더만 펼친다. 그래도 실패면 zip(`https://codeload.github.com/ZLHad/OpenVideoHarness/zip/refs/heads/main`) → 압축 해제 후 같은 위치. 세 방법 모두 실패하면 **멈추고 보고**(추측 설치 금지).
+
+**2-1. 사전 점검(출력 원문을 보고서에 붙인다)**
+```bash
+node -v; ffmpeg -version | head -1; ffprobe -version | head -1; python --version; uv --version || echo "uv=none"
+ls "/c/Program Files/Google/Chrome/Application/chrome.exe" || ls "/c/Program Files (x86)/Google/Chrome/Application/chrome.exe"
+cd /d/tools/OpenVideoHarness && ./bin/vh.cmd doctor --first
+```
+- **`doctor --first` 가 "ready" 를 말하면 그대로 B단계로 간다.** 부족한 항목만 아래로 보완한다.
+
+**2-2. Node 가 22 미만일 때 (시스템 교체 금지)**
+- `node-v22.*-win-x64.zip` 을 `D:\tools\node22` 에 풀고, **이 작업 셸에서만** `export PATH="/d/tools/node22/node-v22.*-win-x64:$PATH"` 로 앞세운다. 설치 후 `node -v` 가 v22 인지 확인하고 보고서에 적는다.
+
+**2-3. uv 가 없을 때 (사용자 홈 설치, 1회)**
+- `powershell -NoProfile -ExecutionPolicy Bypass -c "irm https://astral.sh/uv/install.ps1 | iex"` → `$HOME\.local\bin\uv.exe`. 실패하면 **uv 없이 진행**하고 §5-3 폴백을 쓴다(설치 실패로 작업을 멈추지 않는다).
+
+**2-4. 격리 확인(보고 필수)**
+- `cd /d/shorts-maker && git status --short` 가 비어 있거나 이 작업과 무관한 기존 변경만 있을 것.
+- `ls -1 "$HOME/.claude/skills" | wc -l` 이 작업 전후 **같을 것**(OVH 스킬을 등록하지 않는다 — `install-skill` 금지).
+
+## 3. B단계 — 프로젝트 만들기
+
+```bash
+cd /d/tools/OpenVideoHarness
+./bin/vh.cmd new 05-data-story fx816-822 --engine page --aspect 16:9 --res 1080p \
+        --effort quick --lang en --no-install
+```
+- 만들어진 폴더: `projects\<YYYY-MM-DD>-fx816-822\` (이하 `<P>`). `--no-install` 은 네트워크 설치를 하지 않는다(page 엔진은 설치할 것이 없다).
+- **BRIEF.md `## Spec` 을 아래 값으로 채운다**(`{…}` 를 남기면 `check` 가 실패한다):
+  - `Effort: quick`
+  - `Output: 1920x1080, 30 fps, exactly 18.97s (569 frames)`
+  - `Watch on: desktop`
+  - `Pace: normal`
+  - `Resolution: 1080p`
+  - `Budget: 0`
+  - `Assets: record`
+  - `Engine: page (no engine, film.html)`
+  - `Language: ko, narration: 기존 mp3 (sample_341_gemini_oneshot_emph_fixed.mp3)`
+  - `Deliverables: final.mp4 (1920×1080, 19s)`
+  - `Content`·`Outline`(4컷 표)·`Style`·`Text rules`·`Acceptance` 는 §4 의 컷 표와 값을 그대로 옮겨 적는다. `Purpose`·`Takeaway`·`Core question` 은 §4 머리말을 쓴다.
+- 오디오는 프로젝트 `audio/` 에 **복사만** 한다: `cp "/d/shorts-maker/rendered/voice_compare_340/sample_341_gemini_oneshot_emph_fixed.mp3" <P>/audio/narration_341.mp3` (sha256 재확인).
+
+## 4. C단계 — `film.html` (연출 지시 — 이대로 만든다)
+
+**머리말(기획 의도)**: 19년 만의 엔 최저 → 하루 만의 반등 → 다음 주 일본은행, 이 세 마디를 **"숫자가 떨어지고 다시 올라오는" 한 줄기 움직임**으로 보여 주고, 마지막에 "816원 선, 지켜질까?"로 시청자를 다음 화면(다음 주 결정)으로 끌고 간다. **정지 화면 1장 금지** — 4개 컷 모두 첫 프레임부터 움직인다.
+
+### 4-1. 화면 규격
+- `const W=1920, H=1080, FPS=30, DURATION=18.9667;`(569프레임)
+- 바탕 `#0d1117` · 기본 글자 `#f5f7fa` · 보조 `#94a3b8` · **하락 `#3b82f6`(파랑)** · **상승 `#ef4444`(빨강)** · 강조선 `#fbbf24`. (한국 관례: 오르면 빨강, 내리면 파랑 — 뒤집지 말 것)
+- 폰트 `"Malgun Gothic"`(Windows 기본). `ready()` 에서 `700/800/900` 굵기를 이름으로 적재.
+- 안전 여백 좌우 120px·상하 90px, 하단 40px 는 항상 비운다. 모든 컷 상단 좌측에 28px 회색 라벨 `원·엔 환율 · 100엔 기준`.
+- 캔버스 2D 하나로 그린다(외부 이미지·라이브러리·CDN 0). 코드는 600줄을 넘기지 않는다.
+
+### 4-2. 컷 표 (컷 시간은 §1-3 무음 지도에 고정)
+| 컷 | 시간 | 화면(움직임 포함) | 화면 카피 |
+|---|---|---|---|
+| **C1** | `0.00–4.10` | 2분할. 왼쪽 42%는 짙은 남색 패널(`#111a2b`)에 큰 `円`(220px, `#3b82f6` 20% 투명)와 그 위를 지나가는 얇은 스캔선. 오른쪽 58%는 헤드라인 2줄이 아래에서 8px 올라오며 나타나고, 그 아래 규칙선이 왼쪽에서 오른쪽으로 그어진 뒤 날짜·수치가 타이핑되듯 나온다. 배경엔 미세한 격자(2px, 3% 투명)가 천천히 오른쪽으로 흐른다. | `19년 만에` / `가장 낮은 엔화` / `2026.12.07 · 100엔 = 816.28원` |
+| **C2** | `4.10–8.12` | 12px 세로 와이프로 전환(흰 플래시 금지). 우하향 추상 그래프: 곡선의 머리(작은 원)가 좌상단에서 우하단으로 내려오며 선이 그려지고, **816.28 지점에 닿는 순간(≈6.6초) 점이 착지**해 짧은 링이 퍼진다. 큰 숫자 `816.28` 은 4.3→5.6초에 890에서 굴러 내려와 멈춘다. 그래프 축 눈금 숫자는 쓰지 않는다(단위 라벨 `100엔당 원` 만). 구석에 `도식 · 실제 시계열 아님`. | `816.28` (140px) / `원` / `19년 만에 가장 낮은 값` |
+| **C3** | `8.12–13.25` | 같은 그래프 위에서 반등: 아래 점(816.28)에서 선이 위로 꺾여 822.26 으로 올라가고, **10.9초에 822.26 이 착지**하며 숫자가 1.06배에서 1.0으로 줄어들고 짧은 링이 퍼진다. 아래 띠에 `12.07 816.28 → 12.11 822.26` 이 좌→우로 채워진다. 상승 색은 `#ef4444`. | `822.26` (140px) / `12월 11일 · 6원 가까이 반등` |
+| **C4** | `13.25–18.97` | 13.25–15.65: 화면 중앙 `다음 주` / `일본은행 금리 결정` 이 위에서 내려오고, 뒤로 816.28 수평 점선(방어선)이 왼쪽에서 오른쪽으로 그어진다. 15.99 이후: 점선 위에 라벨 `816원 선` 이 붙고 큰 질문 `지켜질까?` 가 오른쪽에서 슬라이드 인. 마지막 1.5초는 점선 위의 작은 점 하나가 위에서 눌리는 애니메이션(방어) — **마지막 프레임도 움직이는 중**이어야 한다(정지 프레임 금지). | `다음 주 일본은행 금리 결정` / `816원 선, 지켜질까?` |
+
+- `texts` 는 위 카피를 §4-3 시간으로 등록한다(읽는 시간이 모자라 `readcheck` 가 FAIL 하면 카피를 줄이지 말고 **표시 구간을 늘린다**).
+- `shots` = C1~C4 4개.
+- 컷 경계는 하드컷 또는 12px 와이프만. **플래시(1~2프레임 번쩍임)·블랙 프레임 금지**(`check` 가 잡는다).
+
+### 4-3. `texts` 등록표
+```
+{text:"19년 만에 가장 낮은 엔화",            start:0.60, end:4.00}
+{text:"2026.12.07 · 100엔 = 816.28원",      start:1.40, end:4.00}
+{text:"816.28원 · 19년 만에 최저",           start:4.40, end:8.00}
+{text:"12월 11일 822.26원 · 6원 가까이 반등", start:8.40, end:13.10}
+{text:"다음 주 일본은행 금리 결정",           start:13.40, end:15.90}
+{text:"816원 선, 지켜질까?",                start:16.00, end:18.90}
+```
+
+## 5. D단계 — 프레임 확인 → 렌더 → 소리 → 검사
+
+**5-1. 몇 장 먼저 본다(수정은 2회까지)**
+```bash
+./bin/vh.cmd frames <P> --at 0.5,3.8,5.5,7.9,9.5,11.0,12.9,14.5,16.5,18.8
+```
+- PNG 는 `<P>/out/frames/` 에 남는다. **한 장이라도 비었거나 글자가 잘렸으면** 고치고 다시. 여기서 3회를 넘기지 않는다(시간).
+
+**5-2. 렌더 → 소리 얹기**
+```bash
+./bin/vh.cmd render <P> --out <P>/out/draft.mp4 --workers 4 --crf 16
+./bin/vh.cmd mux <P>/out/draft.mp4 <P>/audio/narration_341.mp3 <P>/out/director_347_ovh_demo.mp4
+```
+- `mux` 가 입력 검증으로 거부하면 폴백: `ffmpeg -y -i draft.mp4 -i narration_341.mp3 -c:v copy -c:a aac -b:a 192k -shortest director_347_ovh_demo.mp4` (어느 쪽을 썼는지 보고).
+- 영상 18.9667초 vs 음성 18.9435초 → 차 0.023초라 `--allow-*` 는 필요 없다.
+
+**5-3. 검사 (OVH 검사 → 안 되면 폴백)**
+```bash
+./bin/vh.cmd check <P>
+./bin/vh.cmd sheet <P>/out/director_347_ovh_demo.mp4        # → <P>/out/check/*-sheet-*.png
+```
+- `check` 가 실패하면 **실패 항목만** 고치고 다시(최대 2회). 길이 불일치로 실패하면 BRIEF 의 초·프레임을 `ffprobe` 실측값으로 맞춘다.
+- uv 때문에 10분을 넘기면: `check` 는 건너뛰고 **ffprobe 수동 검사**로 대체한다 — ①`1920x1080` ②`30 fps` ③길이 `18.94~18.99` ④오디오 스트림 있고 `18.94±0.05` ⑤무음/블랙 구간 없음(`ffmpeg -af silencedetect=noise=-45dB:d=1`, `-vf blackdetect=d=0.1`) ⑥첫 0.3초와 마지막 0.3초 프레임이 서로 다름(정지 아님).
+- Contact Sheet 를 못 만들면 ffmpeg 폴백(6컷 3×2):
+  `ffmpeg -y -i out/director_347_ovh_demo.mp4 -vf "select='eq(n\,45)+eq(n\,150)+eq(n\,210)+eq(n\,327)+eq(n\,435)+eq(n\,525)',scale=640:360,tile=3x2" -frames:v 1 out/director_347_contact_sheet.png`
+
+## 6. E단계 — 산출물·보고
+
+**6-1. 드라이브** `G:\내 드라이브\shorts-queue\director_compare_347\` (없으면 `mkdir -p`)
+- `director_347_ovh_demo.mp4` (완성 영상)
+- `director_347_contact_sheet.png` (4~6컷)
+- `director_347_film.html` (연출 정본 — 나중에 다른 시스템과 비교할 때 코드도 봐야 한다)
+- `director_347_frames/` (5-1 의 PNG 10장, 선택)
+- 복사 후 **크기·재생시간을 원본과 대조**해 보고서에 적는다.
+
+**6-2. 리포 보고서** `docs/reports/347_openvideoharness_demo_report.md` — 6절로 쓴다:
+1. 설치: 경로·clone HEAD·`doctor --first` 출력 요약·격리 확인(스킬 수 불변)·실제로 설치한 것(0개면 0개라고).
+2. 제작: 쓴 명령 전부(그대로 복붙 가능하게)·프로젝트 경로·렌더 소요 시간·프레임 수.
+3. 4컷 표: 시간·연출·카피·그 컷에서 새로 움직인 것.
+4. 수치: 해상도·fps·길이·음성 길이·오디오 시작 오프셋(0인지)·용량·평균 비트레이트·`check` 결과(항목별 PASS/FAIL/생략).
+5. **OVH 가 실제로 해 준 것 vs 내가 손으로 한 것**(정직하게 — 예: "타임라인·컷 시간은 음성 무음 지도에 손으로 맞췄다", "BRIEF 작성은 손", "렌더·먹싱·검사는 OVH"). 이 항목이 1·2·3번 시스템 비교의 핵심이다.
+6. 15분 롱폼 판단: 좋았던 점 2~3개, 막힌 점·불편 2~3개, 이 시스템으로 15분을 만들 때 예상 병목(렌더 시간·토큰·컷 관리).
+
+**6-3. 커밋**: `queue/` 는 건드리지 않고 보고서만.
+```bash
+cd /d/shorts-maker && git add docs/reports/347_openvideoharness_demo_report.md
+git commit -m "docs(347): OpenVideoHarness 격리 설치·시범편 보고서" && git push
+```
+- 보고서 마지막 줄에 한 줄 요약:
+  `RESULT {"ovh_head":"d606fec","installed":"D:\\tools\\OpenVideoHarness","node":"vXX","uv":"yes|no","project":"projects/<...>","video":{"w":1920,"h":1080,"fps":30,"dur":18.97,"bytes":0,"audio_dur":18.9435,"offset":0.0},"check":"pass|fallback","sheet":"ovh|ffmpeg","drive":"ok|fail","commit":"<sha>"}`
+
+## 7. 중간에 멈춰야 할 때 (T+60분)
+- 렌더가 돌고 있으면 **죽이지 않는다.** 그때까지의 `out/` 산출물·렌더 로그 마지막 20줄·`frames/` PNG 를 드라이브 `director_compare_347\partial\` 에 올리고, 보고서에는 "미완 — 렌더 진행 중, 이어서 실행할 명령: `./bin/vh.cmd render <P> --out <P>/out/draft.mp4`" 를 적는다. `RESULT` 의 `video` 는 `null` 로 둔다.
+- 설치·사전점검이 실패로 막히면(Chrome 없음·Node 22 확보 실패) **거기서 멈추고** 무엇이 막혔는지·무엇을 설치하면 되는지 한 줄로 적는다. 추측으로 다른 엔진(HyperFrames 등)으로 갈아타지 않는다.
+
+## 8. 완료 조건
+- [ ] `D:\tools\OpenVideoHarness` 에 clone(HEAD `d606fec`), `D:\shorts-maker` 변경 0(보고서 커밋 제외), `~/.claude/skills` 개수 불변.
+- [ ] `director_347_ovh_demo.mp4` = 1920×1080 · 30fps · 18.94~18.99초 · 오디오 트랙 있음 · 오프셋 0.
+- [ ] Contact Sheet PNG 4~6컷.
+- [ ] 두 파일이 `G:\내 드라이브\shorts-queue\director_compare_347\` 에 있다.
+- [ ] `docs/reports/347_openvideoharness_demo_report.md` 푸시됨. TTS 0회·유료 0회·업로드 0회.
