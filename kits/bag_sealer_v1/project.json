@@ -1,0 +1,710 @@
+{
+  "version": 1,
+  "revision": 47,
+  "updated_at": "2026-12-06T08:53:33+09:00",
+  "meta": {
+    "title": "먹다 남은 과자봉지, 3초 만에 새것처럼 밀봉 🍪 #주방꿀템 #살림템",
+    "kit": "bag_sealer_v1",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "sample_rate": 48000,
+    "duration": 32.0666,
+    "affiliate_disclosure": "이 영상은 쿠팡파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
+  },
+  "scenes": [
+    {
+      "id": "s01",
+      "narration": "먹다 남은 과자봉지,",
+      "est_seconds": 1.98,
+      "prompt_image": "Eye-catching close-up of a first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle, bold dramatic lighting, vertical 9:16, photorealistic, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Fast punchy camera push-in on a first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle, dramatic light, stable product shape, no text changes, dolly in, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 3626944071,
+      "image": "assets/bag_sealer_v1/img/s01.png",
+      "beat": "hook",
+      "rec_seconds": 3.0
+    },
+    {
+      "id": "s02",
+      "narration": "아직도 집게 찾으세요?",
+      "est_seconds": 2.17,
+      "prompt_image": "A person frustrated with an old inconvenient alternative to a first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle, messy home, soft daylight, vertical 9:16, photorealistic, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow handheld shot of a person struggling with an old alternative, natural motion, no text changes, tracking shot, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 1063187182,
+      "image": "assets/bag_sealer_v1/img/s02.png",
+      "beat": "problem",
+      "rec_seconds": 4.5
+    },
+    {
+      "id": "s03",
+      "narration": "이 미니 실링기는 쓱 밀기만",
+      "est_seconds": 2.37,
+      "prompt_image": "Action shot: a person's hand actively using the first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle (lifting its lid or holding its handle) with visible steam or motion, clean bright home, shallow depth of field, stable product shape, vertical 9:16, photorealistic, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle in use, natural motion, stable product shape, no text changes, slow orbit, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 2692992902,
+      "image": "assets/bag_sealer_v1/img/s03.png",
+      "beat": "solution",
+      "rec_seconds": 4.5
+    },
+    {
+      "id": "s04",
+      "narration": "하면 3초 만에 밀봉돼요.",
+      "est_seconds": 2.37,
+      "prompt_image": "Flat lay of a first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle with all included accessories neatly arranged, light wooden floor, top-down, vertical 9:16, photorealistic, clean studio lighting, top-down view, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow top-down camera drift over a first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle and its accessories, stable product shape, no text changes, top-down view, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 908015439,
+      "image": "assets/bag_sealer_v1/img/s04.png",
+      "beat": "kit",
+      "rec_seconds": 4.5
+    },
+    {
+      "id": "s05",
+      "narration": "C타입 충전이라 건전지 갈 필요도 없고",
+      "est_seconds": 3.33,
+      "prompt_image": "A first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle in bright warm colors, cheerful mood, vertical 9:16, photorealistic, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Gentle zoom-in on a first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle, bright warm colors, stable product shape, no text changes, dolly in, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 4107419209,
+      "image": "assets/bag_sealer_v1/img/s05.png",
+      "beat": "price",
+      "rec_seconds": 4.0
+    },
+    {
+      "id": "s06",
+      "narration": "자석으로 냉장고에 딱 붙어요.",
+      "est_seconds": 2.75,
+      "prompt_image": "Happy person's hand using a first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle (lifting its lid or holding its handle) at home with visible steam or motion, warm natural light, stable product shape, vertical 9:16, photorealistic, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow smooth pan of a happy person using a first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle, natural motion, no text changes, tracking shot, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 1645606884,
+      "image": "assets/bag_sealer_v1/img/s06.png",
+      "beat": "trust",
+      "rec_seconds": 4.0
+    },
+    {
+      "id": "s07",
+      "narration": "뒷면 칼날로 봉지 뜯기까지",
+      "est_seconds": 2.37,
+      "prompt_image": "A first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle centered, clean background, inviting warm mood, vertical 9:16, photorealistic, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow camera push-in on a first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle, clean background, stable product shape, no text changes, slow orbit, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 64785874,
+      "image": "assets/bag_sealer_v1/img/s07.png",
+      "beat": "cta",
+      "rec_seconds": 3.5
+    },
+    {
+      "id": "s08",
+      "narration": "한 번에 해결되죠.",
+      "est_seconds": 1.79,
+      "prompt_image": "A studio product shot of a first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle, clean home interior, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, stable product shape, no text changes, no logo warping, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle, clean home interior, natural motion, soft daylight, stable product shape, no text changes, top-down view, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 31288096,
+      "image": "assets/bag_sealer_v1/img/s08.png"
+    },
+    {
+      "id": "s09",
+      "narration": "단, 얇은 일반 비닐은 녹을 수 있어",
+      "est_seconds": 2.94,
+      "prompt_image": "A studio product shot of a first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle, clean home interior, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, stable product shape, no text changes, no logo warping, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle, clean home interior, natural motion, soft daylight, stable product shape, no text changes, dolly in, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 2023242061,
+      "image": "assets/bag_sealer_v1/img/s09.png"
+    },
+    {
+      "id": "s10",
+      "narration": "과자봉지 두께에 쓰는 게 좋아요.",
+      "est_seconds": 2.94,
+      "prompt_image": "A studio product shot of a first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle, clean home interior, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, stable product shape, no text changes, no logo warping, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle, clean home interior, natural motion, soft daylight, stable product shape, no text changes, slow orbit, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 2138393813,
+      "image": "assets/bag_sealer_v1/img/s10.png"
+    },
+    {
+      "id": "s11",
+      "narration": "주방에 하나 붙여두면",
+      "est_seconds": 1.98,
+      "prompt_image": "A studio product shot of a first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle, clean home interior, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, stable product shape, no text changes, no logo warping, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle, clean home interior, natural motion, soft daylight, stable product shape, no text changes, tracking shot, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 1934883596,
+      "image": "assets/bag_sealer_v1/img/s11.png"
+    },
+    {
+      "id": "s12",
+      "narration": "은근히 매일 씁니다.",
+      "est_seconds": 1.98,
+      "prompt_image": "A studio product shot of a first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle, clean home interior, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, stable product shape, no text changes, no logo warping, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle, clean home interior, natural motion, soft daylight, stable product shape, no text changes, top-down view, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 326217390,
+      "image": "assets/bag_sealer_v1/img/s12.png"
+    },
+    {
+      "id": "s13",
+      "narration": "설명란과 고정댓글에 있어요.",
+      "est_seconds": 2.75,
+      "prompt_image": "A studio product shot of a first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle, clean home interior, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, stable product shape, no text changes, no logo warping, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a first-person close-up of hands sliding a sleek white rechargeable mini heat bag sealer across an open snack chip bag on a warm wooden kitchen countertop, real cozy home kitchen background, no floating objects, no weird crank handle, clean home interior, natural motion, soft daylight, stable product shape, no text changes, dolly in, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 3197609514,
+      "image": "assets/bag_sealer_v1/img/s13.png"
+    }
+  ],
+  "clips": [
+    {
+      "id": "c001",
+      "scene_id": "s01",
+      "kind": "video",
+      "src": "output/bag_sealer_v1/i2v/s01.mp4",
+      "in": 0.0,
+      "out": 1.6,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c002",
+      "scene_id": "s02",
+      "kind": "video",
+      "src": "output/bag_sealer_v1/i2v/s02.mp4",
+      "in": 0.0,
+      "out": 2.0,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c003",
+      "scene_id": "s03",
+      "kind": "video",
+      "src": "output/bag_sealer_v1/i2v/s03.mp4",
+      "in": 0.0,
+      "out": 2.6833,
+      "speed": 1.0,
+      "freeze_tail": 1.0167,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c004",
+      "scene_id": "s04",
+      "kind": "video",
+      "src": "output/bag_sealer_v1/i2v/s04.mp4",
+      "in": 0.0,
+      "out": 1.8,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c005",
+      "scene_id": "s05",
+      "kind": "video",
+      "src": "output/bag_sealer_v1/i2v/s05.mp4",
+      "in": 0.0,
+      "out": 3.2,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c006",
+      "scene_id": "s06",
+      "kind": "video",
+      "src": "output/bag_sealer_v1/i2v/s06.mp4",
+      "in": 0.0,
+      "out": 3.0167,
+      "speed": 1.0,
+      "freeze_tail": 0.5166,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c007",
+      "scene_id": "s07",
+      "kind": "video",
+      "src": "output/bag_sealer_v1/i2v/s07.mp4",
+      "in": 0.0,
+      "out": 2.1333,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c008",
+      "scene_id": "s08",
+      "kind": "video",
+      "src": "output/bag_sealer_v1/i2v/s08.mp4",
+      "in": 0.0,
+      "out": 1.2333,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c009",
+      "scene_id": "s09",
+      "kind": "video",
+      "src": "output/bag_sealer_v1/i2v/s09.mp4",
+      "in": 0.0,
+      "out": 2.4,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c010",
+      "scene_id": "s10",
+      "kind": "video",
+      "src": "output/bag_sealer_v1/i2v/s10.mp4",
+      "in": 0.0,
+      "out": 3.0167,
+      "speed": 1.0,
+      "freeze_tail": 1.55,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c011",
+      "scene_id": "s11",
+      "kind": "video",
+      "src": "output/bag_sealer_v1/i2v/s11.mp4",
+      "in": 0.0,
+      "out": 1.8333,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c012",
+      "scene_id": "s12",
+      "kind": "video",
+      "src": "output/bag_sealer_v1/i2v/s12.mp4",
+      "in": 0.0,
+      "out": 1.3,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c013",
+      "scene_id": "s13",
+      "kind": "video",
+      "src": "output/bag_sealer_v1/i2v/s13.mp4",
+      "in": 0.0,
+      "out": 2.7667,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    }
+  ],
+  "narration": [
+    {
+      "id": "n01",
+      "scene_id": "s01",
+      "text": "먹다 남은 과자봉지,",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/bag_sealer_v1/tts/n01.wav",
+      "start": 0.0,
+      "duration": 1.46,
+      "engine": "gemini"
+    },
+    {
+      "id": "n02",
+      "scene_id": "s02",
+      "text": "아직도 집게 찾으세요?",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/bag_sealer_v1/tts/n02.wav",
+      "start": 1.61,
+      "duration": 1.831,
+      "engine": "gemini"
+    },
+    {
+      "id": "n03",
+      "scene_id": "s03",
+      "text": "이 미니 실링기는 쓱 밀기만",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/bag_sealer_v1/tts/n03.wav",
+      "start": 3.591,
+      "duration": 3.549,
+      "engine": "gemini"
+    },
+    {
+      "id": "n04",
+      "scene_id": "s04",
+      "text": "하면 3초 만에 밀봉돼요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/bag_sealer_v1/tts/n04.wav",
+      "start": 7.29,
+      "duration": 1.67,
+      "engine": "gemini"
+    },
+    {
+      "id": "n05",
+      "scene_id": "s05",
+      "text": "C타입 충전이라 건전지 갈 필요도 없고",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/bag_sealer_v1/tts/n05.wav",
+      "start": 9.11,
+      "duration": 3.054,
+      "engine": "gemini"
+    },
+    {
+      "id": "n06",
+      "scene_id": "s06",
+      "text": "자석으로 냉장고에 딱 붙어요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/bag_sealer_v1/tts/n06.wav",
+      "start": 12.314,
+      "duration": 3.361,
+      "engine": "gemini"
+    },
+    {
+      "id": "n07",
+      "scene_id": "s07",
+      "text": "뒷면 칼날로 봉지 뜯기까지",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/bag_sealer_v1/tts/n07.wav",
+      "start": 15.825,
+      "duration": 1.976,
+      "engine": "gemini"
+    },
+    {
+      "id": "n08",
+      "scene_id": "s08",
+      "text": "한 번에 해결되죠.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/bag_sealer_v1/tts/n08.wav",
+      "start": 17.951,
+      "duration": 1.107,
+      "engine": "gemini"
+    },
+    {
+      "id": "n09",
+      "scene_id": "s09",
+      "text": "단, 얇은 일반 비닐은 녹을 수 있어",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/bag_sealer_v1/tts/n09.wav",
+      "start": 19.208,
+      "duration": 2.238,
+      "engine": "gemini"
+    },
+    {
+      "id": "n10",
+      "scene_id": "s10",
+      "text": "과자봉지 두께에 쓰는 게 좋아요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/bag_sealer_v1/tts/n10.wav",
+      "start": 21.596,
+      "duration": 4.436,
+      "engine": "gemini"
+    },
+    {
+      "id": "n11",
+      "scene_id": "s11",
+      "text": "주방에 하나 붙여두면",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/bag_sealer_v1/tts/n11.wav",
+      "start": 26.182,
+      "duration": 1.664,
+      "engine": "gemini"
+    },
+    {
+      "id": "n12",
+      "scene_id": "s12",
+      "text": "은근히 매일 씁니다.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/bag_sealer_v1/tts/n12.wav",
+      "start": 27.996,
+      "duration": 1.165,
+      "engine": "gemini"
+    },
+    {
+      "id": "n13",
+      "scene_id": "s13",
+      "text": "설명란과 고정댓글에 있어요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/bag_sealer_v1/tts/n13.wav",
+      "start": 29.311,
+      "duration": 2.361,
+      "engine": "gemini"
+    }
+  ],
+  "subtitle_styles": {
+    "shorts": {
+      "font": "Malgun Gothic",
+      "size": 80,
+      "primary": "&H00FFFFFF",
+      "outline_color": "&H00000000",
+      "back_color": "&H78000000",
+      "border_style": 1,
+      "outline": 6,
+      "shadow": 3,
+      "bold": true,
+      "alignment": 2,
+      "margin_l": 60,
+      "margin_r": 60,
+      "margin_v": 470,
+      "max_chars_per_line": 10,
+      "max_lines": 2,
+      "highlight": {
+        "enabled": true,
+        "color": "&H0000FFFF",
+        "number_color": "&H0000FFFF",
+        "keywords": [
+          "종결템",
+          "무조건",
+          "딱 하나",
+          "완판",
+          "역대급",
+          "오늘만",
+          "가성비"
+        ],
+        "scale": 104,
+        "bold": false
+      },
+      "netflix": true
+    }
+  },
+  "subtitles": [
+    {
+      "id": "t001",
+      "start": 0.0,
+      "end": 1.04,
+      "text": "먹다 남은 과자봉지",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t002",
+      "start": 1.74,
+      "end": 3.34,
+      "text": "아직도 집게 찾으세요?",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t003",
+      "start": 3.591,
+      "end": 7.14,
+      "text": "이 미니 실링기는\n쓱 밀기만",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t004",
+      "start": 7.62,
+      "end": 8.78,
+      "text": "하면 3초 만에 밀봉돼요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t005",
+      "start": 9.11,
+      "end": 11.96,
+      "text": "C타입 충전이라\n건전지 갈 필요도 없고",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t006",
+      "start": 12.314,
+      "end": 15.675,
+      "text": "자석으로 냉장고에\n딱 붙어요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t007",
+      "start": 15.86,
+      "end": 17.78,
+      "text": "뒷면 칼날로\n봉지 뜯기까지",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t008",
+      "start": 18.08,
+      "end": 19.058,
+      "text": "한 번에 해결되죠",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t009",
+      "start": 19.3,
+      "end": 21.12,
+      "text": "단, 얇은 일반\n비닐은 녹을 수 있어",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t010",
+      "start": 21.596,
+      "end": 25.88,
+      "text": "과자봉지 두께에\n쓰는 게 좋아요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t011",
+      "start": 26.182,
+      "end": 27.66,
+      "text": "주방에 하나 붙여두면",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t012",
+      "start": 27.996,
+      "end": 29.1,
+      "text": "은근히 매일 씁니다",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t013",
+      "start": 29.311,
+      "end": 31.08,
+      "text": "설명란과\n고정댓글에 있어요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    }
+  ],
+  "audio": [
+    {
+      "id": "a_narr_01",
+      "role": "narration",
+      "src": "assets/bag_sealer_v1/tts/narration.wav",
+      "start": 0.0,
+      "in": 0.0,
+      "out": 32.0666,
+      "gain_db": 0.0,
+      "fade_in": 0.0,
+      "fade_out": 0.0
+    }
+  ],
+  "export": {
+    "preset": "export_1080x1920",
+    "crf": 18,
+    "encoder_preset": "medium",
+    "audio_bitrate": "192k",
+    "loudnorm": "I=-14:TP=-1.5:LRA=11",
+    "tempo": {
+      "enabled": true,
+      "clip_max_sec": 2.4,
+      "hook_clip_max_sec": 2.0,
+      "max_cut": 3.5,
+      "zoom": 1.12,
+      "repeat": "zoom"
+    },
+    "overlay": {
+      "enabled": true,
+      "engine": "hyperframes",
+      "template": "product_short",
+      "hook": true,
+      "hook_seconds": 2.0,
+      "badges": "auto",
+      "max_badges": 2,
+      "cta": true,
+      "cta_seconds": 2.6,
+      "cta_text": "설명란 · 고정댓글 확인 👇"
+    },
+    "sfx": {
+      "enabled": true,
+      "gain_db": -13.0,
+      "max_transitions": 2,
+      "max_events": 6,
+      "kind": "whoosh",
+      "hook": true,
+      "transitions": true,
+      "numbers": true,
+      "cta": true,
+      "min_gap": 1.2,
+      "vad": true,
+      "gains": {
+        "whoosh": -13.0,
+        "pop": -14.0,
+        "ding": -13.0
+      }
+    },
+    "interp": {
+      "enabled": true,
+      "engine": "rife",
+      "model": "rife426.pth",
+      "clip_fps": 60
+    },
+    "hook": {
+      "enabled": true,
+      "text": "먹다 남은 과자봉지, 아직도 집게 찾으세요?",
+      "seconds": 2.0,
+      "position": "top"
+    },
+    "narration": {
+      "rate": "+15%",
+      "silence_trim": true,
+      "max_gap_ms": 250,
+      "threshold_db": -45,
+      "engine": "gemini",
+      "gemini_voice": "Kore"
+    }
+  }
+}

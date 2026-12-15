@@ -1,0 +1,624 @@
+{
+  "version": 1,
+  "revision": 31,
+  "updated_at": "2026-12-04T08:48:55+09:00",
+  "meta": {
+    "title": "기름 콸콸 붓다 후회했죠? 미세분사 유리 오일 스프레이 🍳 #주방꿀템 #살림템",
+    "kit": "oil_sprayer_v1",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "sample_rate": 48000,
+    "duration": 23.0,
+    "affiliate_disclosure": "이 영상은 쿠팡파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
+  },
+  "scenes": [
+    {
+      "id": "s01",
+      "narration": "프라이팬에 기름 붓다 콸콸 쏟았죠?",
+      "est_seconds": 3.13,
+      "prompt_image": "Eye-catching close-up of a minimalist clear glass olive oil spray bottle with a matte black ergonomic trigger nozzle sitting firmly on a wooden kitchen countertop, no floating objects, no weird crank handle, bold dramatic lighting, vertical 9:16, photorealistic, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Fast punchy camera push-in on a minimalist clear glass olive oil spray bottle with a matte black ergonomic trigger nozzle sitting firmly on a wooden kitchen countertop, no floating objects, no weird crank handle, dramatic light, stable product shape, no text changes, dolly in, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 2797128978,
+      "image": "assets/oil_sprayer_v1/img/s01.png",
+      "beat": "hook",
+      "rec_seconds": 3.0
+    },
+    {
+      "id": "s02",
+      "narration": "이건 칙 한 번만 누르면",
+      "est_seconds": 1.98,
+      "prompt_image": "A person frustrated with an old inconvenient alternative to a minimalist clear glass olive oil spray bottle with a matte black ergonomic trigger nozzle sitting firmly on a wooden kitchen countertop, no floating objects, no weird crank handle, messy home, soft daylight, vertical 9:16, photorealistic, a burst of water spray on the floor, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow handheld shot of a person struggling with an old alternative, natural motion, no text changes, a burst of water spray on the floor, tracking shot, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 1871575683,
+      "image": "assets/oil_sprayer_v1/img/s02.png",
+      "beat": "problem",
+      "rec_seconds": 4.5
+    },
+    {
+      "id": "s03",
+      "narration": "안개처럼 얇게 깔립니다.",
+      "est_seconds": 2.37,
+      "prompt_image": "Action shot: a person's hand actively using the minimalist clear glass olive oil spray bottle with a matte black ergonomic trigger nozzle sitting firmly on a wooden kitchen countertop, no floating objects, no weird crank handle (lifting its lid or holding its handle) with visible steam or motion, clean bright home, shallow depth of field, stable product shape, vertical 9:16, photorealistic, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a minimalist clear glass olive oil spray bottle with a matte black ergonomic trigger nozzle sitting firmly on a wooden kitchen countertop, no floating objects, no weird crank handle in use, natural motion, stable product shape, no text changes, slow orbit, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 1414126826,
+      "image": "assets/oil_sprayer_v1/img/s03.png",
+      "beat": "solution",
+      "rec_seconds": 4.5
+    },
+    {
+      "id": "s04",
+      "narration": "유리 본체라 위생적이고",
+      "est_seconds": 2.17,
+      "prompt_image": "Flat lay of a minimalist clear glass olive oil spray bottle with a matte black ergonomic trigger nozzle sitting firmly on a wooden kitchen countertop, no floating objects, no weird crank handle with all included accessories neatly arranged, light wooden floor, top-down, vertical 9:16, photorealistic, clean studio lighting, top-down view, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow top-down camera drift over a minimalist clear glass olive oil spray bottle with a matte black ergonomic trigger nozzle sitting firmly on a wooden kitchen countertop, no floating objects, no weird crank handle and its accessories, stable product shape, no text changes, top-down view, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 1474131988,
+      "image": "assets/oil_sprayer_v1/img/s04.png",
+      "beat": "kit",
+      "rec_seconds": 4.5
+    },
+    {
+      "id": "s05",
+      "narration": "잔여량도 한눈에 보여요.",
+      "est_seconds": 2.37,
+      "prompt_image": "A minimalist clear glass olive oil spray bottle with a matte black ergonomic trigger nozzle sitting firmly on a wooden kitchen countertop, no floating objects, no weird crank handle in bright warm colors, cheerful mood, vertical 9:16, photorealistic, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Gentle zoom-in on a minimalist clear glass olive oil spray bottle with a matte black ergonomic trigger nozzle sitting firmly on a wooden kitchen countertop, no floating objects, no weird crank handle, bright warm colors, stable product shape, no text changes, dolly in, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 1870429748,
+      "image": "assets/oil_sprayer_v1/img/s05.png",
+      "beat": "price",
+      "rec_seconds": 4.0
+    },
+    {
+      "id": "s06",
+      "narration": "에어프라이어나 계란후라이할 때",
+      "est_seconds": 2.94,
+      "prompt_image": "Happy person's hand using a minimalist clear glass olive oil spray bottle with a matte black ergonomic trigger nozzle sitting firmly on a wooden kitchen countertop, no floating objects, no weird crank handle (lifting its lid or holding its handle) at home with visible steam or motion, warm natural light, stable product shape, vertical 9:16, photorealistic, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow smooth pan of a happy person using a minimalist clear glass olive oil spray bottle with a matte black ergonomic trigger nozzle sitting firmly on a wooden kitchen countertop, no floating objects, no weird crank handle, natural motion, no text changes, tracking shot, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 1897476602,
+      "image": "assets/oil_sprayer_v1/img/s06.png",
+      "beat": "trust",
+      "rec_seconds": 4.0
+    },
+    {
+      "id": "s07",
+      "narration": "기름값도 절반으로 줄어요.",
+      "est_seconds": 2.56,
+      "prompt_image": "A minimalist clear glass olive oil spray bottle with a matte black ergonomic trigger nozzle sitting firmly on a wooden kitchen countertop, no floating objects, no weird crank handle centered, clean background, inviting warm mood, vertical 9:16, photorealistic, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow camera push-in on a minimalist clear glass olive oil spray bottle with a matte black ergonomic trigger nozzle sitting firmly on a wooden kitchen countertop, no floating objects, no weird crank handle, clean background, stable product shape, no text changes, slow orbit, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 1863548870,
+      "image": "assets/oil_sprayer_v1/img/s07.png",
+      "beat": "cta",
+      "rec_seconds": 3.5
+    },
+    {
+      "id": "s08",
+      "narration": "주방에 하나 두면 매일 손이",
+      "est_seconds": 2.37,
+      "prompt_image": "A studio product shot of a minimalist clear glass olive oil spray bottle with a matte black ergonomic trigger nozzle sitting firmly on a wooden kitchen countertop, no floating objects, no weird crank handle, clean home interior, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, stable product shape, no text changes, no logo warping, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a minimalist clear glass olive oil spray bottle with a matte black ergonomic trigger nozzle sitting firmly on a wooden kitchen countertop, no floating objects, no weird crank handle, clean home interior, natural motion, soft daylight, stable product shape, no text changes, top-down view, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 2693702446,
+      "image": "assets/oil_sprayer_v1/img/s08.png"
+    },
+    {
+      "id": "s09",
+      "narration": "가는 살림 꿀템입니다.",
+      "est_seconds": 2.17,
+      "prompt_image": "A studio product shot of a minimalist clear glass olive oil spray bottle with a matte black ergonomic trigger nozzle sitting firmly on a wooden kitchen countertop, no floating objects, no weird crank handle, clean home interior, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, stable product shape, no text changes, no logo warping, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a minimalist clear glass olive oil spray bottle with a matte black ergonomic trigger nozzle sitting firmly on a wooden kitchen countertop, no floating objects, no weird crank handle, clean home interior, natural motion, soft daylight, stable product shape, no text changes, dolly in, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 664549143,
+      "image": "assets/oil_sprayer_v1/img/s09.png"
+    },
+    {
+      "id": "s10",
+      "narration": "제품 정보는 설명란과",
+      "est_seconds": 1.98,
+      "prompt_image": "A studio product shot of a minimalist clear glass olive oil spray bottle with a matte black ergonomic trigger nozzle sitting firmly on a wooden kitchen countertop, no floating objects, no weird crank handle, clean home interior, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, stable product shape, no text changes, no logo warping, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a minimalist clear glass olive oil spray bottle with a matte black ergonomic trigger nozzle sitting firmly on a wooden kitchen countertop, no floating objects, no weird crank handle, clean home interior, natural motion, soft daylight, stable product shape, no text changes, slow orbit, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 1789557036,
+      "image": "assets/oil_sprayer_v1/img/s10.png"
+    },
+    {
+      "id": "s11",
+      "narration": "고정댓글에 있어요.",
+      "est_seconds": 1.98,
+      "prompt_image": "A studio product shot of a minimalist clear glass olive oil spray bottle with a matte black ergonomic trigger nozzle sitting firmly on a wooden kitchen countertop, no floating objects, no weird crank handle, clean home interior, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, stable product shape, no text changes, no logo warping, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a minimalist clear glass olive oil spray bottle with a matte black ergonomic trigger nozzle sitting firmly on a wooden kitchen countertop, no floating objects, no weird crank handle, clean home interior, natural motion, soft daylight, stable product shape, no text changes, tracking shot, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 2413389222,
+      "image": "assets/oil_sprayer_v1/img/s11.png"
+    }
+  ],
+  "clips": [
+    {
+      "id": "c001",
+      "scene_id": "s01",
+      "kind": "video",
+      "src": "output/oil_sprayer_v1/i2v/s01.mp4",
+      "in": 0.0,
+      "out": 2.8,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c002",
+      "scene_id": "s02",
+      "kind": "video",
+      "src": "output/oil_sprayer_v1/i2v/s02.mp4",
+      "in": 0.0,
+      "out": 2.0167,
+      "speed": 1.0,
+      "freeze_tail": 0.4166,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c003",
+      "scene_id": "s03",
+      "kind": "video",
+      "src": "output/oil_sprayer_v1/i2v/s03.mp4",
+      "in": 0.0,
+      "out": 1.9333,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c004",
+      "scene_id": "s04",
+      "kind": "video",
+      "src": "output/oil_sprayer_v1/i2v/s04.mp4",
+      "in": 0.0,
+      "out": 1.9667,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c005",
+      "scene_id": "s05",
+      "kind": "video",
+      "src": "output/oil_sprayer_v1/i2v/s05.mp4",
+      "in": 0.0,
+      "out": 1.6,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c006",
+      "scene_id": "s06",
+      "kind": "video",
+      "src": "output/oil_sprayer_v1/i2v/s06.mp4",
+      "in": 0.0,
+      "out": 2.4667,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c007",
+      "scene_id": "s07",
+      "kind": "video",
+      "src": "output/oil_sprayer_v1/i2v/s07.mp4",
+      "in": 0.0,
+      "out": 2.1333,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c008",
+      "scene_id": "s08",
+      "kind": "video",
+      "src": "output/oil_sprayer_v1/i2v/s08.mp4",
+      "in": 0.0,
+      "out": 2.1,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c009",
+      "scene_id": "s09",
+      "kind": "video",
+      "src": "output/oil_sprayer_v1/i2v/s09.mp4",
+      "in": 0.0,
+      "out": 1.6667,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c010",
+      "scene_id": "s10",
+      "kind": "video",
+      "src": "output/oil_sprayer_v1/i2v/s10.mp4",
+      "in": 0.0,
+      "out": 1.3,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c011",
+      "scene_id": "s11",
+      "kind": "video",
+      "src": "output/oil_sprayer_v1/i2v/s11.mp4",
+      "in": 0.0,
+      "out": 2.0167,
+      "speed": 1.0,
+      "freeze_tail": 0.5833,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    }
+  ],
+  "narration": [
+    {
+      "id": "n01",
+      "scene_id": "s01",
+      "text": "프라이팬에 기름 붓다 콸콸 쏟았죠?",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/oil_sprayer_v1/tts/n01.wav",
+      "start": 0.0,
+      "duration": 2.65,
+      "engine": "gemini"
+    },
+    {
+      "id": "n02",
+      "scene_id": "s02",
+      "text": "이건 칙 한 번만 누르면",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/oil_sprayer_v1/tts/n02.wav",
+      "start": 2.8,
+      "duration": 2.27,
+      "engine": "gemini"
+    },
+    {
+      "id": "n03",
+      "scene_id": "s03",
+      "text": "안개처럼 얇게 깔립니다.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/oil_sprayer_v1/tts/n03.wav",
+      "start": 5.22,
+      "duration": 1.784,
+      "engine": "gemini"
+    },
+    {
+      "id": "n04",
+      "scene_id": "s04",
+      "text": "유리 본체라 위생적이고",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/oil_sprayer_v1/tts/n04.wav",
+      "start": 7.154,
+      "duration": 1.821,
+      "engine": "gemini"
+    },
+    {
+      "id": "n05",
+      "scene_id": "s05",
+      "text": "잔여량도 한눈에 보여요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/oil_sprayer_v1/tts/n05.wav",
+      "start": 9.125,
+      "duration": 1.448,
+      "engine": "gemini"
+    },
+    {
+      "id": "n06",
+      "scene_id": "s06",
+      "text": "에어프라이어나 계란후라이할 때",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/oil_sprayer_v1/tts/n06.wav",
+      "start": 10.723,
+      "duration": 2.337,
+      "engine": "gemini"
+    },
+    {
+      "id": "n07",
+      "scene_id": "s07",
+      "text": "기름값도 절반으로 줄어요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/oil_sprayer_v1/tts/n07.wav",
+      "start": 13.21,
+      "duration": 1.959,
+      "engine": "gemini"
+    },
+    {
+      "id": "n08",
+      "scene_id": "s08",
+      "text": "주방에 하나 두면 매일 손이",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/oil_sprayer_v1/tts/n08.wav",
+      "start": 15.319,
+      "duration": 1.957,
+      "engine": "gemini"
+    },
+    {
+      "id": "n09",
+      "scene_id": "s09",
+      "text": "가는 살림 꿀템입니다.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/oil_sprayer_v1/tts/n09.wav",
+      "start": 17.426,
+      "duration": 1.519,
+      "engine": "gemini"
+    },
+    {
+      "id": "n10",
+      "scene_id": "s10",
+      "text": "제품 정보는 설명란과",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/oil_sprayer_v1/tts/n10.wav",
+      "start": 19.095,
+      "duration": 1.147,
+      "engine": "gemini"
+    },
+    {
+      "id": "n11",
+      "scene_id": "s11",
+      "text": "고정댓글에 있어요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/oil_sprayer_v1/tts/n11.wav",
+      "start": 20.392,
+      "duration": 2.222,
+      "engine": "gemini"
+    }
+  ],
+  "subtitle_styles": {
+    "shorts": {
+      "font": "Malgun Gothic",
+      "size": 80,
+      "primary": "&H00FFFFFF",
+      "outline_color": "&H00000000",
+      "back_color": "&H78000000",
+      "border_style": 1,
+      "outline": 6,
+      "shadow": 3,
+      "bold": true,
+      "alignment": 2,
+      "margin_l": 60,
+      "margin_r": 60,
+      "margin_v": 470,
+      "max_chars_per_line": 10,
+      "max_lines": 2,
+      "highlight": {
+        "enabled": true,
+        "color": "&H0000FFFF",
+        "number_color": "&H0000FFFF",
+        "keywords": [
+          "종결템",
+          "무조건",
+          "딱 하나",
+          "완판",
+          "역대급",
+          "오늘만",
+          "가성비"
+        ],
+        "scale": 104,
+        "bold": false
+      },
+      "netflix": true
+    }
+  },
+  "subtitles": [
+    {
+      "id": "t001",
+      "start": 0.0,
+      "end": 2.26,
+      "text": "프라이팬에 기름 붓다\n콸콸 쏟았죠?",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t002",
+      "start": 2.88,
+      "end": 4.8,
+      "text": "이건 칙 한 번만 누르면",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t003",
+      "start": 5.22,
+      "end": 6.82,
+      "text": "안개처럼 얇게 깔립니다",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t004",
+      "start": 7.154,
+      "end": 8.72,
+      "text": "유리 본체라 위생적이고",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t005",
+      "start": 9.125,
+      "end": 10.54,
+      "text": "잔여량도 한눈에 보여요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t006",
+      "start": 10.98,
+      "end": 12.86,
+      "text": "에어프라이어나\n계란후라이할 때",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t007",
+      "start": 13.21,
+      "end": 15.12,
+      "text": "기름값도 절반으로 줄어요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t008",
+      "start": 15.319,
+      "end": 17.276,
+      "text": "주방에 하나 두면\n매일 손이",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t009",
+      "start": 17.426,
+      "end": 18.72,
+      "text": "가는 살림 꿀템입니다",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t010",
+      "start": 19.095,
+      "end": 20.04,
+      "text": "제품 정보는 설명란과",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t011",
+      "start": 20.392,
+      "end": 22.06,
+      "text": "고정댓글에 있어요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    }
+  ],
+  "audio": [
+    {
+      "id": "a_narr_01",
+      "role": "narration",
+      "src": "assets/oil_sprayer_v1/tts/narration.wav",
+      "start": 0.0,
+      "in": 0.0,
+      "out": 23.0,
+      "gain_db": 0.0,
+      "fade_in": 0.0,
+      "fade_out": 0.0
+    }
+  ],
+  "export": {
+    "preset": "export_1080x1920",
+    "crf": 18,
+    "encoder_preset": "medium",
+    "audio_bitrate": "192k",
+    "loudnorm": "I=-14:TP=-1.5:LRA=11",
+    "tempo": {
+      "enabled": true,
+      "clip_max_sec": 2.4,
+      "hook_clip_max_sec": 2.0,
+      "max_cut": 3.5,
+      "zoom": 1.12,
+      "repeat": "zoom"
+    },
+    "overlay": {
+      "enabled": true,
+      "engine": "hyperframes",
+      "template": "product_short",
+      "hook": true,
+      "hook_seconds": 2.0,
+      "badges": "auto",
+      "max_badges": 2,
+      "cta": true,
+      "cta_seconds": 2.6,
+      "cta_text": "설명란 · 고정댓글 확인 👇"
+    },
+    "sfx": {
+      "enabled": true,
+      "gain_db": -13.0,
+      "max_transitions": 2,
+      "max_events": 6,
+      "kind": "whoosh",
+      "hook": true,
+      "transitions": true,
+      "numbers": true,
+      "cta": true,
+      "min_gap": 1.2,
+      "vad": true,
+      "gains": {
+        "whoosh": -13.0,
+        "pop": -14.0,
+        "ding": -13.0
+      }
+    },
+    "interp": {
+      "enabled": true,
+      "engine": "rife",
+      "model": "rife426.pth",
+      "clip_fps": 60
+    },
+    "hook": {
+      "enabled": true,
+      "text": "프라이팬에 기름 붓다 콸콸 쏟았죠?",
+      "seconds": 2.0,
+      "position": "top"
+    },
+    "narration": {
+      "rate": "+15%",
+      "silence_trim": true,
+      "max_gap_ms": 250,
+      "threshold_db": -45,
+      "engine": "gemini",
+      "gemini_voice": "Kore"
+    }
+  }
+}

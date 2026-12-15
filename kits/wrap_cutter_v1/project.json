@@ -1,0 +1,624 @@
+{
+  "version": 1,
+  "revision": 31,
+  "updated_at": "2026-12-05T08:47:56+09:00",
+  "meta": {
+    "title": "랩 뜯다 3초 만에 엉켰죠? 자석 슬라이딩 랩 커터기 ✂️ #주방꿀템 #살림템",
+    "kit": "wrap_cutter_v1",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "sample_rate": 48000,
+    "duration": 29.1667,
+    "affiliate_disclosure": "이 영상은 쿠팡파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
+  },
+  "scenes": [
+    {
+      "id": "s01",
+      "narration": "랩 뜯다 3초 만에 둘둘 말린 적 있죠?",
+      "est_seconds": 3.13,
+      "prompt_image": "Eye-catching close-up of a first-person close-up of hands using a sleek white magnetic sliding cling wrap dispenser cutter sitting firmly on a warm wooden kitchen countertop beside a refrigerator, real cozy home kitchen background, no floating objects, no weird crank handle, bold dramatic lighting, vertical 9:16, photorealistic, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Fast punchy camera push-in on a first-person close-up of hands using a sleek white magnetic sliding cling wrap dispenser cutter sitting firmly on a warm wooden kitchen countertop beside a refrigerator, real cozy home kitchen background, no floating objects, no weird crank handle, dramatic light, stable product shape, no text changes, dolly in, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 3374619085,
+      "image": "assets/wrap_cutter_v1/img/s01.png",
+      "beat": "hook",
+      "rec_seconds": 3.0
+    },
+    {
+      "id": "s02",
+      "narration": "이건 한 번 당기고",
+      "est_seconds": 1.6,
+      "prompt_image": "A person frustrated with an old inconvenient alternative to a first-person close-up of hands using a sleek white magnetic sliding cling wrap dispenser cutter sitting firmly on a warm wooden kitchen countertop beside a refrigerator, real cozy home kitchen background, no floating objects, no weird crank handle, messy home, soft daylight, vertical 9:16, photorealistic, pulling the trigger handle, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow handheld shot of a person struggling with an old alternative, natural motion, no text changes, pulling the trigger handle, tracking shot, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 233927813,
+      "image": "assets/wrap_cutter_v1/img/s02.png",
+      "beat": "problem",
+      "rec_seconds": 4.5
+    },
+    {
+      "id": "s03",
+      "narration": "쓱 밀면 칼같이 잘려요.",
+      "est_seconds": 2.17,
+      "prompt_image": "Action shot: a person's hand actively using the first-person close-up of hands using a sleek white magnetic sliding cling wrap dispenser cutter sitting firmly on a warm wooden kitchen countertop beside a refrigerator, real cozy home kitchen background, no floating objects, no weird crank handle (lifting its lid or holding its handle) with visible steam or motion, clean bright home, shallow depth of field, stable product shape, vertical 9:16, photorealistic, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a first-person close-up of hands using a sleek white magnetic sliding cling wrap dispenser cutter sitting firmly on a warm wooden kitchen countertop beside a refrigerator, real cozy home kitchen background, no floating objects, no weird crank handle in use, natural motion, stable product shape, no text changes, slow orbit, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 2682299180,
+      "image": "assets/wrap_cutter_v1/img/s03.png",
+      "beat": "solution",
+      "rec_seconds": 4.5
+    },
+    {
+      "id": "s04",
+      "narration": "자석이라 냉장고 옆에 착 붙여",
+      "est_seconds": 2.56,
+      "prompt_image": "Flat lay of a first-person close-up of hands using a sleek white magnetic sliding cling wrap dispenser cutter sitting firmly on a warm wooden kitchen countertop beside a refrigerator, real cozy home kitchen background, no floating objects, no weird crank handle with all included accessories neatly arranged, light wooden floor, top-down, vertical 9:16, photorealistic, clean studio lighting, top-down view, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow top-down camera drift over a first-person close-up of hands using a sleek white magnetic sliding cling wrap dispenser cutter sitting firmly on a warm wooden kitchen countertop beside a refrigerator, real cozy home kitchen background, no floating objects, no weird crank handle and its accessories, stable product shape, no text changes, top-down view, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 4094860270,
+      "image": "assets/wrap_cutter_v1/img/s04.png",
+      "beat": "kit",
+      "rec_seconds": 4.5
+    },
+    {
+      "id": "s05",
+      "narration": "쓰면 주방 서랍이 깔끔해요.",
+      "est_seconds": 2.56,
+      "prompt_image": "A first-person close-up of hands using a sleek white magnetic sliding cling wrap dispenser cutter sitting firmly on a warm wooden kitchen countertop beside a refrigerator, real cozy home kitchen background, no floating objects, no weird crank handle in bright warm colors, cheerful mood, vertical 9:16, photorealistic, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Gentle zoom-in on a first-person close-up of hands using a sleek white magnetic sliding cling wrap dispenser cutter sitting firmly on a warm wooden kitchen countertop beside a refrigerator, real cozy home kitchen background, no floating objects, no weird crank handle, bright warm colors, stable product shape, no text changes, dolly in, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 3861424268,
+      "image": "assets/wrap_cutter_v1/img/s05.png",
+      "beat": "price",
+      "rec_seconds": 4.0
+    },
+    {
+      "id": "s06",
+      "narration": "종이호일이랑 쿠킹호일도",
+      "est_seconds": 2.37,
+      "prompt_image": "Happy person's hand using a first-person close-up of hands using a sleek white magnetic sliding cling wrap dispenser cutter sitting firmly on a warm wooden kitchen countertop beside a refrigerator, real cozy home kitchen background, no floating objects, no weird crank handle (lifting its lid or holding its handle) at home with visible steam or motion, warm natural light, stable product shape, vertical 9:16, photorealistic, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow smooth pan of a happy person using a first-person close-up of hands using a sleek white magnetic sliding cling wrap dispenser cutter sitting firmly on a warm wooden kitchen countertop beside a refrigerator, real cozy home kitchen background, no floating objects, no weird crank handle, natural motion, no text changes, tracking shot, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 3858416219,
+      "image": "assets/wrap_cutter_v1/img/s06.png",
+      "beat": "trust",
+      "rec_seconds": 4.0
+    },
+    {
+      "id": "s07",
+      "narration": "규격만 맞으면 다 들어갑니다.",
+      "est_seconds": 2.75,
+      "prompt_image": "A first-person close-up of hands using a sleek white magnetic sliding cling wrap dispenser cutter sitting firmly on a warm wooden kitchen countertop beside a refrigerator, real cozy home kitchen background, no floating objects, no weird crank handle centered, clean background, inviting warm mood, vertical 9:16, photorealistic, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow camera push-in on a first-person close-up of hands using a sleek white magnetic sliding cling wrap dispenser cutter sitting firmly on a warm wooden kitchen countertop beside a refrigerator, real cozy home kitchen background, no floating objects, no weird crank handle, clean background, stable product shape, no text changes, slow orbit, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 2525530758,
+      "image": "assets/wrap_cutter_v1/img/s07.png",
+      "beat": "cta",
+      "rec_seconds": 3.5
+    },
+    {
+      "id": "s08",
+      "narration": "단, 폭 30cm 넘는",
+      "est_seconds": 1.98,
+      "prompt_image": "A studio product shot of a first-person close-up of hands using a sleek white magnetic sliding cling wrap dispenser cutter sitting firmly on a warm wooden kitchen countertop beside a refrigerator, real cozy home kitchen background, no floating objects, no weird crank handle, clean home interior, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, stable product shape, no text changes, no logo warping, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a first-person close-up of hands using a sleek white magnetic sliding cling wrap dispenser cutter sitting firmly on a warm wooden kitchen countertop beside a refrigerator, real cozy home kitchen background, no floating objects, no weird crank handle, clean home interior, natural motion, soft daylight, stable product shape, no text changes, top-down view, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 1003618204,
+      "image": "assets/wrap_cutter_v1/img/s08.png"
+    },
+    {
+      "id": "s09",
+      "narration": "업소용 큰 랩은 안 들어가요.",
+      "est_seconds": 2.56,
+      "prompt_image": "A studio product shot of a first-person close-up of hands using a sleek white magnetic sliding cling wrap dispenser cutter sitting firmly on a warm wooden kitchen countertop beside a refrigerator, real cozy home kitchen background, no floating objects, no weird crank handle, clean home interior, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, stable product shape, no text changes, no logo warping, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a first-person close-up of hands using a sleek white magnetic sliding cling wrap dispenser cutter sitting firmly on a warm wooden kitchen countertop beside a refrigerator, real cozy home kitchen background, no floating objects, no weird crank handle, clean home interior, natural motion, soft daylight, stable product shape, no text changes, dolly in, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 3502088751,
+      "image": "assets/wrap_cutter_v1/img/s09.png"
+    },
+    {
+      "id": "s10",
+      "narration": "살림은 손 덜 가는 게 최고죠.",
+      "est_seconds": 2.56,
+      "prompt_image": "A studio product shot of a first-person close-up of hands using a sleek white magnetic sliding cling wrap dispenser cutter sitting firmly on a warm wooden kitchen countertop beside a refrigerator, real cozy home kitchen background, no floating objects, no weird crank handle, clean home interior, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, stable product shape, no text changes, no logo warping, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a first-person close-up of hands using a sleek white magnetic sliding cling wrap dispenser cutter sitting firmly on a warm wooden kitchen countertop beside a refrigerator, real cozy home kitchen background, no floating objects, no weird crank handle, clean home interior, natural motion, soft daylight, stable product shape, no text changes, slow orbit, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 2884273716,
+      "image": "assets/wrap_cutter_v1/img/s10.png"
+    },
+    {
+      "id": "s11",
+      "narration": "설명란과 고정댓글에 있어요.",
+      "est_seconds": 2.75,
+      "prompt_image": "A studio product shot of a first-person close-up of hands using a sleek white magnetic sliding cling wrap dispenser cutter sitting firmly on a warm wooden kitchen countertop beside a refrigerator, real cozy home kitchen background, no floating objects, no weird crank handle, clean home interior, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, stable product shape, no text changes, no logo warping, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a first-person close-up of hands using a sleek white magnetic sliding cling wrap dispenser cutter sitting firmly on a warm wooden kitchen countertop beside a refrigerator, real cozy home kitchen background, no floating objects, no weird crank handle, clean home interior, natural motion, soft daylight, stable product shape, no text changes, tracking shot, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 4237354033,
+      "image": "assets/wrap_cutter_v1/img/s11.png"
+    }
+  ],
+  "clips": [
+    {
+      "id": "c001",
+      "scene_id": "s01",
+      "kind": "video",
+      "src": "output/wrap_cutter_v1/i2v/s01.mp4",
+      "in": 0.0,
+      "out": 3.35,
+      "speed": 1.0,
+      "freeze_tail": 0.2167,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c002",
+      "scene_id": "s02",
+      "kind": "video",
+      "src": "output/wrap_cutter_v1/i2v/s02.mp4",
+      "in": 0.0,
+      "out": 1.4,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c003",
+      "scene_id": "s03",
+      "kind": "video",
+      "src": "output/wrap_cutter_v1/i2v/s03.mp4",
+      "in": 0.0,
+      "out": 2.2333,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c004",
+      "scene_id": "s04",
+      "kind": "video",
+      "src": "output/wrap_cutter_v1/i2v/s04.mp4",
+      "in": 0.0,
+      "out": 2.5,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c005",
+      "scene_id": "s05",
+      "kind": "video",
+      "src": "output/wrap_cutter_v1/i2v/s05.mp4",
+      "in": 0.0,
+      "out": 2.6833,
+      "speed": 1.0,
+      "freeze_tail": 0.6167,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c006",
+      "scene_id": "s06",
+      "kind": "video",
+      "src": "output/wrap_cutter_v1/i2v/s06.mp4",
+      "in": 0.0,
+      "out": 2.0667,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c007",
+      "scene_id": "s07",
+      "kind": "video",
+      "src": "output/wrap_cutter_v1/i2v/s07.mp4",
+      "in": 0.0,
+      "out": 3.0167,
+      "speed": 1.0,
+      "freeze_tail": 1.35,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c008",
+      "scene_id": "s08",
+      "kind": "video",
+      "src": "output/wrap_cutter_v1/i2v/s08.mp4",
+      "in": 0.0,
+      "out": 0.9667,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c009",
+      "scene_id": "s09",
+      "kind": "video",
+      "src": "output/wrap_cutter_v1/i2v/s09.mp4",
+      "in": 0.0,
+      "out": 2.6833,
+      "speed": 1.0,
+      "freeze_tail": 0.95,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c010",
+      "scene_id": "s10",
+      "kind": "video",
+      "src": "output/wrap_cutter_v1/i2v/s10.mp4",
+      "in": 0.0,
+      "out": 2.2333,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c011",
+      "scene_id": "s11",
+      "kind": "video",
+      "src": "output/wrap_cutter_v1/i2v/s11.mp4",
+      "in": 0.0,
+      "out": 2.9,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    }
+  ],
+  "narration": [
+    {
+      "id": "n01",
+      "scene_id": "s01",
+      "text": "랩 뜯다 3초 만에 둘둘 말린 적 있죠?",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/wrap_cutter_v1/tts/n01.wav",
+      "start": 0.0,
+      "duration": 3.432,
+      "engine": "gemini"
+    },
+    {
+      "id": "n02",
+      "scene_id": "s02",
+      "text": "이건 한 번 당기고",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/wrap_cutter_v1/tts/n02.wav",
+      "start": 3.582,
+      "duration": 1.234,
+      "engine": "gemini"
+    },
+    {
+      "id": "n03",
+      "scene_id": "s03",
+      "text": "쓱 밀면 칼같이 잘려요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/wrap_cutter_v1/tts/n03.wav",
+      "start": 4.966,
+      "duration": 2.072,
+      "engine": "gemini"
+    },
+    {
+      "id": "n04",
+      "scene_id": "s04",
+      "text": "자석이라 냉장고 옆에 착 붙여",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/wrap_cutter_v1/tts/n04.wav",
+      "start": 7.188,
+      "duration": 2.371,
+      "engine": "gemini"
+    },
+    {
+      "id": "n05",
+      "scene_id": "s05",
+      "text": "쓰면 주방 서랍이 깔끔해요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/wrap_cutter_v1/tts/n05.wav",
+      "start": 9.709,
+      "duration": 3.138,
+      "engine": "gemini"
+    },
+    {
+      "id": "n06",
+      "scene_id": "s06",
+      "text": "종이호일이랑 쿠킹호일도",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/wrap_cutter_v1/tts/n06.wav",
+      "start": 12.997,
+      "duration": 1.912,
+      "engine": "gemini"
+    },
+    {
+      "id": "n07",
+      "scene_id": "s07",
+      "text": "규격만 맞으면 다 들어갑니다.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/wrap_cutter_v1/tts/n07.wav",
+      "start": 15.059,
+      "duration": 4.24,
+      "engine": "gemini"
+    },
+    {
+      "id": "n08",
+      "scene_id": "s08",
+      "text": "단, 폭 30cm 넘는",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/wrap_cutter_v1/tts/n08.wav",
+      "start": 19.449,
+      "duration": 0.802,
+      "engine": "gemini"
+    },
+    {
+      "id": "n09",
+      "scene_id": "s09",
+      "text": "업소용 큰 랩은 안 들어가요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/wrap_cutter_v1/tts/n09.wav",
+      "start": 20.401,
+      "duration": 3.488,
+      "engine": "gemini"
+    },
+    {
+      "id": "n10",
+      "scene_id": "s10",
+      "text": "살림은 손 덜 가는 게 최고죠.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/wrap_cutter_v1/tts/n10.wav",
+      "start": 24.039,
+      "duration": 2.075,
+      "engine": "gemini"
+    },
+    {
+      "id": "n11",
+      "scene_id": "s11",
+      "text": "설명란과 고정댓글에 있어요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/wrap_cutter_v1/tts/n11.wav",
+      "start": 26.264,
+      "duration": 2.502,
+      "engine": "gemini"
+    }
+  ],
+  "subtitle_styles": {
+    "shorts": {
+      "font": "Malgun Gothic",
+      "size": 80,
+      "primary": "&H00FFFFFF",
+      "outline_color": "&H00000000",
+      "back_color": "&H78000000",
+      "border_style": 1,
+      "outline": 6,
+      "shadow": 3,
+      "bold": true,
+      "alignment": 2,
+      "margin_l": 60,
+      "margin_r": 60,
+      "margin_v": 470,
+      "max_chars_per_line": 10,
+      "max_lines": 2,
+      "highlight": {
+        "enabled": true,
+        "color": "&H0000FFFF",
+        "number_color": "&H0000FFFF",
+        "keywords": [
+          "종결템",
+          "무조건",
+          "딱 하나",
+          "완판",
+          "역대급",
+          "오늘만",
+          "가성비"
+        ],
+        "scale": 104,
+        "bold": false
+      },
+      "netflix": true
+    }
+  },
+  "subtitles": [
+    {
+      "id": "t001",
+      "start": 0.0,
+      "end": 3.432,
+      "text": "랩 뜯다 3초 만에\n둘둘 말린 적 있죠?",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t002",
+      "start": 3.582,
+      "end": 4.68,
+      "text": "이건 한 번 당기고",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t003",
+      "start": 4.966,
+      "end": 7.0,
+      "text": "쓱 밀면 칼같이 잘려요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t004",
+      "start": 7.188,
+      "end": 9.0,
+      "text": "자석이라 냉장고\n옆에 착 붙여",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t005",
+      "start": 9.709,
+      "end": 12.847,
+      "text": "쓰면 주방\n서랍이 깔끔해요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t006",
+      "start": 13.24,
+      "end": 14.42,
+      "text": "종이호일이랑 쿠킹호일도",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t007",
+      "start": 15.059,
+      "end": 18.98,
+      "text": "규격만 맞으면\n다 들어갑니다",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t008",
+      "start": 19.449,
+      "end": 20.251,
+      "text": "단, 폭 30cm 넘는",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t009",
+      "start": 20.401,
+      "end": 23.889,
+      "text": "업소용 큰 랩은\n안 들어가요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t010",
+      "start": 24.039,
+      "end": 25.82,
+      "text": "살림은 손 덜 가는\n게 최고죠",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t011",
+      "start": 26.3,
+      "end": 28.16,
+      "text": "설명란과\n고정댓글에 있어요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    }
+  ],
+  "audio": [
+    {
+      "id": "a_narr_01",
+      "role": "narration",
+      "src": "assets/wrap_cutter_v1/tts/narration.wav",
+      "start": 0.0,
+      "in": 0.0,
+      "out": 29.1667,
+      "gain_db": 0.0,
+      "fade_in": 0.0,
+      "fade_out": 0.0
+    }
+  ],
+  "export": {
+    "preset": "export_1080x1920",
+    "crf": 18,
+    "encoder_preset": "medium",
+    "audio_bitrate": "192k",
+    "loudnorm": "I=-14:TP=-1.5:LRA=11",
+    "tempo": {
+      "enabled": true,
+      "clip_max_sec": 2.4,
+      "hook_clip_max_sec": 2.0,
+      "max_cut": 3.5,
+      "zoom": 1.12,
+      "repeat": "zoom"
+    },
+    "overlay": {
+      "enabled": true,
+      "engine": "hyperframes",
+      "template": "product_short",
+      "hook": true,
+      "hook_seconds": 2.0,
+      "badges": "auto",
+      "max_badges": 2,
+      "cta": true,
+      "cta_seconds": 2.6,
+      "cta_text": "설명란 · 고정댓글 확인 👇"
+    },
+    "sfx": {
+      "enabled": true,
+      "gain_db": -13.0,
+      "max_transitions": 2,
+      "max_events": 6,
+      "kind": "whoosh",
+      "hook": true,
+      "transitions": true,
+      "numbers": true,
+      "cta": true,
+      "min_gap": 1.2,
+      "vad": true,
+      "gains": {
+        "whoosh": -13.0,
+        "pop": -14.0,
+        "ding": -13.0
+      }
+    },
+    "interp": {
+      "enabled": true,
+      "engine": "rife",
+      "model": "rife426.pth",
+      "clip_fps": 60
+    },
+    "hook": {
+      "enabled": true,
+      "text": "랩 뜯다 3초 만에 둘둘 말린 적 있죠?",
+      "seconds": 2.0,
+      "position": "top"
+    },
+    "narration": {
+      "rate": "+15%",
+      "silence_trim": true,
+      "max_gap_ms": 250,
+      "threshold_db": -45,
+      "engine": "gemini",
+      "gemini_voice": "Kore"
+    }
+  }
+}

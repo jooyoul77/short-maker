@@ -1,0 +1,370 @@
+{
+  "version": 1,
+  "revision": 16,
+  "updated_at": "2026-12-02T21:14:57+09:00",
+  "meta": {
+    "title": "9,300원! 코멧 스프레이 밀대걸레",
+    "kit": "mop",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "sample_rate": 48000,
+    "duration": 30.0416,
+    "affiliate_disclosure": "이 영상은 쿠팡파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
+  },
+  "scenes": [
+    {
+      "id": "s01",
+      "narration": "허리 숙여서 물걸레질 아직도 하세요?",
+      "est_seconds": 3.33,
+      "prompt_image": "A studio product shot of a spray mop, a person bending over the mop handle, back strain, wet floor mopping, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, no text, stable product shape, no text changes, no logo warping",
+      "prompt_i2v": "Smooth slow camera push-in on a spray mop, a person bending over the mop handle, back strain, wet floor mopping, natural motion, soft daylight, stable product shape, no text changes",
+      "prompt_source": "draft",
+      "seed": 3284663925,
+      "image": null
+    },
+    {
+      "id": "s02",
+      "narration": "물통에 물만 채우고 손잡이 당기면 칙 하고 물이 바로 나와요.",
+      "est_seconds": 5.06,
+      "prompt_image": "A studio product shot of a spray mop, refillable water tank, pulling the trigger handle, a burst of water spray on the floor, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, no text, stable product shape, no text changes, no logo warping",
+      "prompt_i2v": "Smooth slow camera push-in on a spray mop, refillable water tank, pulling the trigger handle, a burst of water spray on the floor, natural motion, soft daylight, stable product shape, no text changes",
+      "prompt_source": "draft",
+      "seed": 3728812121,
+      "image": "assets/mop/img/s02.png"
+    },
+    {
+      "id": "s03",
+      "narration": "무거운 양동이 들고 다닐 필요가 전혀 없습니다.",
+      "est_seconds": 4.1,
+      "prompt_image": "A studio product shot of a spray mop, a heavy bucket, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, no text, stable product shape, no text changes, no logo warping",
+      "prompt_i2v": "Smooth slow camera push-in on a spray mop, a heavy bucket, natural motion, soft daylight, stable product shape, no text changes",
+      "prompt_source": "draft",
+      "seed": 2328319096,
+      "image": "assets/mop/img/s03.png"
+    },
+    {
+      "id": "s04",
+      "narration": "지금 밀대 본체에 극세사 패드 무려 5장, 클리너까지 다 주는데 가격이 9,300원.",
+      "est_seconds": 7.17,
+      "prompt_image": "A studio product shot of a spray mop, microfiber pads, replacement microfiber pads, cleaning spray bottle, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, no text, stable product shape, no text changes, no logo warping",
+      "prompt_i2v": "Smooth slow camera push-in on a spray mop, microfiber pads, replacement microfiber pads, cleaning spray bottle, natural motion, soft daylight, stable product shape, no text changes",
+      "prompt_source": "draft",
+      "seed": 2717027624,
+      "image": "assets/mop/img/s04.png"
+    },
+    {
+      "id": "s05",
+      "narration": "70% 세일 중이라 만 원도 안 돼요.",
+      "est_seconds": 3.13,
+      "prompt_image": "A studio product shot of a spray mop, bright sale mood, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, no text, stable product shape, no text changes, no logo warping",
+      "prompt_i2v": "Smooth slow camera push-in on a spray mop, bright sale mood, natural motion, soft daylight, stable product shape, no text changes",
+      "prompt_source": "draft",
+      "seed": 3431322155,
+      "image": "assets/mop/img/s05.png"
+    },
+    {
+      "id": "s06",
+      "narration": "리뷰 4만 개 넘은 검증템이니까 특가 끝나기 전에 고정댓글 링크에서 바로 확인해 보세요!",
+      "est_seconds": 7.37,
+      "prompt_image": "A studio product shot of a spray mop, happy customer review mood, call to action, tap the link below, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, no text, stable product shape, no text changes, no logo warping",
+      "prompt_i2v": "Smooth slow camera push-in on a spray mop, happy customer review mood, call to action, tap the link below, natural motion, soft daylight, stable product shape, no text changes",
+      "prompt_source": "draft",
+      "seed": 695187206,
+      "image": "assets/mop/img/s06.png"
+    }
+  ],
+  "clips": [
+    {
+      "id": "c001",
+      "scene_id": "s01",
+      "kind": "video",
+      "src": "input/01_mop_video.mp4",
+      "in": 0.0,
+      "out": 3.2333,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c002",
+      "scene_id": "s02",
+      "kind": "video",
+      "src": "output/mop/i2v/s02.mp4",
+      "in": 0.0,
+      "out": 5.0417,
+      "speed": 1.0,
+      "freeze_tail": 0.3916,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c003",
+      "scene_id": "s03",
+      "kind": "video",
+      "src": "output/mop/i2v/s03.mp4",
+      "in": 0.0,
+      "out": 3.9333,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c004",
+      "scene_id": "s04",
+      "kind": "video",
+      "src": "output/mop/i2v/s04.mp4",
+      "in": 0.0,
+      "out": 5.0417,
+      "speed": 1.0,
+      "freeze_tail": 2.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c005",
+      "scene_id": "s05",
+      "kind": "video",
+      "src": "output/mop/i2v/s05.mp4",
+      "in": 0.0,
+      "out": 3.6333,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c006",
+      "scene_id": "s06",
+      "kind": "video",
+      "src": "output/mop/i2v/s06.mp4",
+      "in": 0.0,
+      "out": 5.0417,
+      "speed": 1.0,
+      "freeze_tail": 1.725,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    }
+  ],
+  "narration": [
+    {
+      "id": "n01",
+      "scene_id": "s01",
+      "text": "허리 숙여서 물걸레질 아직도 하세요?",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+8%",
+      "audio": "assets/mop/tts/n01.wav",
+      "start": 0.0,
+      "duration": 3.096
+    },
+    {
+      "id": "n02",
+      "scene_id": "s02",
+      "text": "물통에 물만 채우고 손잡이 당기면 칙 하고 물이 바로 나와요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+8%",
+      "audio": "assets/mop/tts/n02.wav",
+      "start": 3.246,
+      "duration": 5.28
+    },
+    {
+      "id": "n03",
+      "scene_id": "s03",
+      "text": "무거운 양동이 들고 다닐 필요가 전혀 없습니다.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+8%",
+      "audio": "assets/mop/tts/n03.wav",
+      "start": 8.676,
+      "duration": 3.768
+    },
+    {
+      "id": "n04",
+      "scene_id": "s04",
+      "text": "지금 밀대 본체에 극세사 패드 무려 5장, 클리너까지 다 주는데 가격이 9,300원.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+8%",
+      "audio": "assets/mop/tts/n04.wav",
+      "start": 12.594,
+      "duration": 7.736
+    },
+    {
+      "id": "n05",
+      "scene_id": "s05",
+      "text": "70% 세일 중이라 만 원도 안 돼요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+8%",
+      "audio": "assets/mop/tts/n05.wav",
+      "start": 20.48,
+      "duration": 3.48
+    },
+    {
+      "id": "n06",
+      "scene_id": "s06",
+      "text": "리뷰 4만 개 넘은 검증템이니까 특가 끝나기 전에 고정댓글 링크에서 바로 확인해 보세요!",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+8%",
+      "audio": "assets/mop/tts/n06.wav",
+      "start": 24.11,
+      "duration": 6.36
+    }
+  ],
+  "subtitle_styles": {
+    "shorts": {
+      "font": "Malgun Gothic",
+      "size": 72,
+      "primary": "&H00FFFFFF",
+      "outline_color": "&H00000000",
+      "back_color": "&H80000000",
+      "border_style": 1,
+      "outline": 4,
+      "shadow": 0,
+      "bold": true,
+      "alignment": 2,
+      "margin_l": 60,
+      "margin_r": 60,
+      "margin_v": 540,
+      "max_chars_per_line": 10,
+      "max_lines": 2
+    }
+  },
+  "subtitles": [
+    {
+      "id": "t001",
+      "start": 0.0,
+      "end": 2.18,
+      "text": "허리 숙여서 물걸레질\n아직도 하세요?",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t002",
+      "start": 3.246,
+      "end": 5.67,
+      "text": "물통에 물만 채우고\n손잡이 당기면",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t003",
+      "start": 5.72,
+      "end": 7.66,
+      "text": "칙 하고 물이\n바로 나와요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t004",
+      "start": 8.78,
+      "end": 9.99,
+      "text": "무거운 양동이\n들고 다닐",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t005",
+      "start": 10.04,
+      "end": 11.3,
+      "text": "필요가 전혀\n없습니다",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t006",
+      "start": 12.594,
+      "end": 14.29,
+      "text": "지금 밀대\n본체에 극세사",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t007",
+      "start": 14.34,
+      "end": 15.768,
+      "text": "패드 무려 5장",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t008",
+      "start": 15.818,
+      "end": 18.068,
+      "text": "클리너까지 다\n주는데 가격이",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t009",
+      "start": 18.118,
+      "end": 19.46,
+      "text": "9,300원",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t010",
+      "start": 20.48,
+      "end": 23.0,
+      "text": "70% 세일 중이라\n만 원도 안 돼요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t011",
+      "start": 24.11,
+      "end": 25.91,
+      "text": "리뷰 4만 개\n넘은 검증템이니까",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t012",
+      "start": 25.96,
+      "end": 28.63,
+      "text": "특가 끝나기 전에\n고정댓글 링크에서",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t013",
+      "start": 28.68,
+      "end": 30.12,
+      "text": "바로 확인해\n보세요!",
+      "style": "shorts",
+      "timing_source": "whisper"
+    }
+  ],
+  "audio": [
+    {
+      "id": "a_narr_01",
+      "role": "narration",
+      "src": "assets/mop/tts/narration.wav",
+      "start": 0.0,
+      "in": 0.0,
+      "out": 30.0416,
+      "gain_db": 0.0,
+      "fade_in": 0.0,
+      "fade_out": 0.0
+    }
+  ],
+  "export": {
+    "preset": "export_1080x1920",
+    "crf": 18,
+    "encoder_preset": "medium",
+    "audio_bitrate": "192k",
+    "loudnorm": "I=-14:TP=-1.5:LRA=11"
+  }
+}

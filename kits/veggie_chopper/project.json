@@ -1,0 +1,582 @@
+{
+  "version": 1,
+  "revision": 27,
+  "updated_at": "2026-12-03T12:26:07+09:00",
+  "meta": {
+    "title": "마늘·양파 3초 컷! 원터치 채소 다지기 🧄 #주방꿀템 #살림템",
+    "kit": "veggie_chopper",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "sample_rate": 48000,
+    "duration": 16.9668,
+    "affiliate_disclosure": "이 영상은 쿠팡파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
+  },
+  "scenes": [
+    {
+      "id": "s01",
+      "narration": "양파 다지다 눈물 쏙 빠지죠?",
+      "est_seconds": 2.56,
+      "prompt_image": "Eye-catching close-up of a transparent plastic manual pull-cord vegetable chopper with a white lid and stainless steel blades, bold dramatic lighting, vertical 9:16, photorealistic, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Fast punchy camera push-in on a transparent plastic manual pull-cord vegetable chopper with a white lid and stainless steel blades, dramatic light, stable product shape, no text changes, dolly in, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 100259573,
+      "image": "assets/veggie_chopper/img/s01.png",
+      "beat": "hook",
+      "rec_seconds": 3.0
+    },
+    {
+      "id": "s02",
+      "narration": "이거 넣고 줄만 서너",
+      "est_seconds": 1.79,
+      "prompt_image": "A person frustrated with an old inconvenient alternative to a transparent plastic manual pull-cord vegetable chopper with a white lid and stainless steel blades, messy home, soft daylight, vertical 9:16, photorealistic, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow handheld shot of a person struggling with an old alternative, natural motion, no text changes, tracking shot, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 3442389521,
+      "image": "assets/veggie_chopper/img/s02.png",
+      "beat": "problem",
+      "rec_seconds": 4.5
+    },
+    {
+      "id": "s03",
+      "narration": "번 당기면 끝입니다.",
+      "est_seconds": 1.98,
+      "prompt_image": "Action shot: a person's hand actively using the transparent plastic manual pull-cord vegetable chopper with a white lid and stainless steel blades (lifting its lid or holding its handle) with visible steam or motion, clean bright home, shallow depth of field, stable product shape, vertical 9:16, photorealistic, pulling the trigger handle, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a transparent plastic manual pull-cord vegetable chopper with a white lid and stainless steel blades in use, natural motion, stable product shape, no text changes, pulling the trigger handle, slow orbit, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 2813685661,
+      "image": "assets/veggie_chopper/img/s03.png",
+      "beat": "solution",
+      "rec_seconds": 4.5
+    },
+    {
+      "id": "s04",
+      "narration": "손잡이 잡고 당기기만",
+      "est_seconds": 1.98,
+      "prompt_image": "Flat lay of a transparent plastic manual pull-cord vegetable chopper with a white lid and stainless steel blades with all included accessories neatly arranged, light wooden floor, top-down, vertical 9:16, photorealistic, pulling the trigger handle, clean studio lighting, top-down view, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow top-down camera drift over a transparent plastic manual pull-cord vegetable chopper with a white lid and stainless steel blades and its accessories, stable product shape, no text changes, pulling the trigger handle, top-down view, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 948147071,
+      "image": "assets/veggie_chopper/img/s04.png",
+      "beat": "kit",
+      "rec_seconds": 4.5
+    },
+    {
+      "id": "s05",
+      "narration": "하면 3초 만에 다져져요.",
+      "est_seconds": 2.37,
+      "prompt_image": "A transparent plastic manual pull-cord vegetable chopper with a white lid and stainless steel blades in bright warm colors, cheerful mood, vertical 9:16, photorealistic, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Gentle zoom-in on a transparent plastic manual pull-cord vegetable chopper with a white lid and stainless steel blades, bright warm colors, stable product shape, no text changes, dolly in, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 2835812020,
+      "image": "assets/veggie_chopper/img/s05.png",
+      "beat": "price",
+      "rec_seconds": 4.0
+    },
+    {
+      "id": "s06",
+      "narration": "뚜껑만 헹구면 돼서",
+      "est_seconds": 1.79,
+      "prompt_image": "Happy person's hand using a transparent plastic manual pull-cord vegetable chopper with a white lid and stainless steel blades (lifting its lid or holding its handle) at home with visible steam or motion, warm natural light, stable product shape, vertical 9:16, photorealistic, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow smooth pan of a happy person using a transparent plastic manual pull-cord vegetable chopper with a white lid and stainless steel blades, natural motion, no text changes, tracking shot, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 3268097477,
+      "image": "assets/veggie_chopper/img/s06.png",
+      "beat": "trust",
+      "rec_seconds": 4.0
+    },
+    {
+      "id": "s07",
+      "narration": "설거지도 진짜 편합니다.",
+      "est_seconds": 2.37,
+      "prompt_image": "A transparent plastic manual pull-cord vegetable chopper with a white lid and stainless steel blades centered, clean background, inviting warm mood, vertical 9:16, photorealistic, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow camera push-in on a transparent plastic manual pull-cord vegetable chopper with a white lid and stainless steel blades, clean background, stable product shape, no text changes, slow orbit, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 2532600865,
+      "image": "assets/veggie_chopper/img/s07.png",
+      "beat": "cta",
+      "rec_seconds": 3.5
+    },
+    {
+      "id": "s08",
+      "narration": "요리 시간 확 줄여주는",
+      "est_seconds": 1.98,
+      "prompt_image": "A studio product shot of a transparent plastic manual pull-cord vegetable chopper with a white lid and stainless steel blades, clean home interior, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, stable product shape, no text changes, no logo warping, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a transparent plastic manual pull-cord vegetable chopper with a white lid and stainless steel blades, clean home interior, natural motion, soft daylight, stable product shape, no text changes, top-down view, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 568192041,
+      "image": "assets/veggie_chopper/img/s08.png"
+    },
+    {
+      "id": "s09",
+      "narration": "주방 필수템이에요.",
+      "est_seconds": 1.98,
+      "prompt_image": "A studio product shot of a transparent plastic manual pull-cord vegetable chopper with a white lid and stainless steel blades, clean home interior, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, stable product shape, no text changes, no logo warping, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a transparent plastic manual pull-cord vegetable chopper with a white lid and stainless steel blades, clean home interior, natural motion, soft daylight, stable product shape, no text changes, dolly in, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 1316637405,
+      "image": "assets/veggie_chopper/img/s09.png"
+    },
+    {
+      "id": "s10",
+      "narration": "제품 정보는 설명란과",
+      "est_seconds": 1.98,
+      "prompt_image": "A studio product shot of a transparent plastic manual pull-cord vegetable chopper with a white lid and stainless steel blades, clean home interior, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, stable product shape, no text changes, no logo warping, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a transparent plastic manual pull-cord vegetable chopper with a white lid and stainless steel blades, clean home interior, natural motion, soft daylight, stable product shape, no text changes, slow orbit, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 674849230,
+      "image": "assets/veggie_chopper/img/s10.png"
+    },
+    {
+      "id": "s11",
+      "narration": "고정댓글에 있어요.",
+      "est_seconds": 1.98,
+      "prompt_image": "A studio product shot of a transparent plastic manual pull-cord vegetable chopper with a white lid and stainless steel blades, clean home interior, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, stable product shape, no text changes, no logo warping, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a transparent plastic manual pull-cord vegetable chopper with a white lid and stainless steel blades, clean home interior, natural motion, soft daylight, stable product shape, no text changes, tracking shot, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 1227758131,
+      "image": "assets/veggie_chopper/img/s11.png"
+    }
+  ],
+  "clips": [
+    {
+      "id": "c001",
+      "scene_id": "s01",
+      "kind": "video",
+      "src": "output/veggie_chopper/i2v/s01.mp4",
+      "in": 0.0,
+      "out": 1.8667,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c002",
+      "scene_id": "s02",
+      "kind": "video",
+      "src": "output/veggie_chopper/i2v/s02.mp4",
+      "in": 0.0,
+      "out": 1.4333,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c003",
+      "scene_id": "s03",
+      "kind": "video",
+      "src": "output/veggie_chopper/i2v/s03.mp4",
+      "in": 0.0,
+      "out": 1.4,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c004",
+      "scene_id": "s04",
+      "kind": "video",
+      "src": "output/veggie_chopper/i2v/s04.mp4",
+      "in": 0.0,
+      "out": 1.6,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c005",
+      "scene_id": "s05",
+      "kind": "video",
+      "src": "output/veggie_chopper/i2v/s05.mp4",
+      "in": 0.0,
+      "out": 1.7,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c006",
+      "scene_id": "s06",
+      "kind": "video",
+      "src": "output/veggie_chopper/i2v/s06.mp4",
+      "in": 0.0,
+      "out": 1.3667,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c007",
+      "scene_id": "s07",
+      "kind": "video",
+      "src": "output/veggie_chopper/i2v/s07.mp4",
+      "in": 0.0,
+      "out": 1.6333,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c008",
+      "scene_id": "s08",
+      "kind": "video",
+      "src": "output/veggie_chopper/i2v/s08.mp4",
+      "in": 0.0,
+      "out": 1.4667,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c009",
+      "scene_id": "s09",
+      "kind": "video",
+      "src": "output/veggie_chopper/i2v/s09.mp4",
+      "in": 0.0,
+      "out": 1.3667,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c010",
+      "scene_id": "s10",
+      "kind": "video",
+      "src": "output/veggie_chopper/i2v/s10.mp4",
+      "in": 0.0,
+      "out": 1.6667,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c011",
+      "scene_id": "s11",
+      "kind": "video",
+      "src": "output/veggie_chopper/i2v/s11.mp4",
+      "in": 0.0,
+      "out": 1.4667,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    }
+  ],
+  "narration": [
+    {
+      "id": "n01",
+      "scene_id": "s01",
+      "text": "양파 다지다 눈물 쏙 빠지죠?",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/veggie_chopper/tts/n01.wav",
+      "start": 0.0,
+      "duration": 1.721
+    },
+    {
+      "id": "n02",
+      "scene_id": "s02",
+      "text": "이거 넣고 줄만 서너",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/veggie_chopper/tts/n02.wav",
+      "start": 1.871,
+      "duration": 1.281
+    },
+    {
+      "id": "n03",
+      "scene_id": "s03",
+      "text": "번 당기면 끝입니다.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/veggie_chopper/tts/n03.wav",
+      "start": 3.302,
+      "duration": 1.245
+    },
+    {
+      "id": "n04",
+      "scene_id": "s04",
+      "text": "손잡이 잡고 당기기만",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/veggie_chopper/tts/n04.wav",
+      "start": 4.697,
+      "duration": 1.456
+    },
+    {
+      "id": "n05",
+      "scene_id": "s05",
+      "text": "하면 3초 만에 다져져요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/veggie_chopper/tts/n05.wav",
+      "start": 6.303,
+      "duration": 1.556
+    },
+    {
+      "id": "n06",
+      "scene_id": "s06",
+      "text": "뚜껑만 헹구면 돼서",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/veggie_chopper/tts/n06.wav",
+      "start": 8.009,
+      "duration": 1.2
+    },
+    {
+      "id": "n07",
+      "scene_id": "s07",
+      "text": "설거지도 진짜 편합니다.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/veggie_chopper/tts/n07.wav",
+      "start": 9.359,
+      "duration": 1.498
+    },
+    {
+      "id": "n08",
+      "scene_id": "s08",
+      "text": "요리 시간 확 줄여주는",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/veggie_chopper/tts/n08.wav",
+      "start": 11.007,
+      "duration": 1.311
+    },
+    {
+      "id": "n09",
+      "scene_id": "s09",
+      "text": "주방 필수템이에요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/veggie_chopper/tts/n09.wav",
+      "start": 12.468,
+      "duration": 1.23
+    },
+    {
+      "id": "n10",
+      "scene_id": "s10",
+      "text": "제품 정보는 설명란과",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/veggie_chopper/tts/n10.wav",
+      "start": 13.848,
+      "duration": 1.486
+    },
+    {
+      "id": "n11",
+      "scene_id": "s11",
+      "text": "고정댓글에 있어요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/veggie_chopper/tts/n11.wav",
+      "start": 15.484,
+      "duration": 1.081
+    }
+  ],
+  "subtitle_styles": {
+    "shorts": {
+      "font": "Malgun Gothic",
+      "size": 80,
+      "primary": "&H00FFFFFF",
+      "outline_color": "&H00000000",
+      "back_color": "&H78000000",
+      "border_style": 1,
+      "outline": 6,
+      "shadow": 3,
+      "bold": true,
+      "alignment": 2,
+      "margin_l": 60,
+      "margin_r": 60,
+      "margin_v": 470,
+      "max_chars_per_line": 10,
+      "max_lines": 2,
+      "highlight": {
+        "enabled": true,
+        "color": "&H0000FFFF",
+        "number_color": "&H0000FFFF",
+        "keywords": [
+          "종결템",
+          "무조건",
+          "딱 하나",
+          "완판",
+          "역대급",
+          "오늘만",
+          "가성비"
+        ],
+        "scale": 104,
+        "bold": false
+      }
+    }
+  },
+  "subtitles": [
+    {
+      "id": "t001",
+      "start": 0.0,
+      "end": 1.66,
+      "text": "양파 다지다\n눈물 쏙 빠지죠?",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t002",
+      "start": 1.96,
+      "end": 3.152,
+      "text": "이거 넣고\n줄만 서너",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t003",
+      "start": 3.302,
+      "end": 4.38,
+      "text": "번 당기면 끝입니다",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t004",
+      "start": 4.697,
+      "end": 6.153,
+      "text": "손잡이 잡고\n당기기만",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t005",
+      "start": 6.38,
+      "end": 7.84,
+      "text": "하면 3초\n만에 다져져요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t006",
+      "start": 8.009,
+      "end": 9.14,
+      "text": "뚜껑만 헹구면 돼서",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t007",
+      "start": 9.359,
+      "end": 10.66,
+      "text": "설거지도\n진짜 편합니다",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t008",
+      "start": 11.007,
+      "end": 12.18,
+      "text": "요리 시간\n확 줄여주는",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t009",
+      "start": 12.68,
+      "end": 13.5,
+      "text": "주방 필수템이에요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t010",
+      "start": 13.848,
+      "end": 15.32,
+      "text": "제품 정보는\n설명란과",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t011",
+      "start": 15.484,
+      "end": 16.34,
+      "text": "고정댓글에 있어요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    }
+  ],
+  "audio": [
+    {
+      "id": "a_narr_01",
+      "role": "narration",
+      "src": "assets/veggie_chopper/tts/narration.wav",
+      "start": 0.0,
+      "in": 0.0,
+      "out": 16.9668,
+      "gain_db": 0.0,
+      "fade_in": 0.0,
+      "fade_out": 0.0
+    }
+  ],
+  "export": {
+    "preset": "export_1080x1920",
+    "crf": 18,
+    "encoder_preset": "medium",
+    "audio_bitrate": "192k",
+    "loudnorm": "I=-14:TP=-1.5:LRA=11",
+    "interp": {
+      "enabled": true,
+      "engine": "rife",
+      "model": "rife426.pth",
+      "clip_fps": 60
+    },
+    "tempo": {
+      "enabled": true,
+      "max_cut": 3.5,
+      "zoom": 1.12
+    },
+    "hook": {
+      "enabled": true,
+      "text": "양파 다지다 눈물 쏙 빠지죠?",
+      "seconds": 1.5,
+      "position": "top"
+    },
+    "sfx": {
+      "enabled": true,
+      "kind": "whoosh",
+      "gain_db": -14.0
+    },
+    "narration": {
+      "rate": "+15%",
+      "silence_trim": true,
+      "max_gap_ms": 250,
+      "threshold_db": -45
+    }
+  }
+}

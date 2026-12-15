@@ -1,0 +1,548 @@
+{
+  "version": 1,
+  "revision": 25,
+  "updated_at": "2026-12-03T09:37:09+09:00",
+  "meta": {
+    "title": "라면 먹고 냄비 안 씻는 법 🍜 #자취템 #쿠팡추천템",
+    "kit": "ramen_bowl",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "sample_rate": 48000,
+    "duration": 16.1999,
+    "affiliate_disclosure": "이 영상은 쿠팡파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
+  },
+  "scenes": [
+    {
+      "id": "s01",
+      "narration": "라면 먹고 냄비 씻는 거, 귀찮으시죠?",
+      "est_seconds": 3.33,
+      "prompt_image": "Eye-catching close-up of a white plastic microwave ramen cooker bowl with a vented lid, bold dramatic lighting, vertical 9:16, photorealistic, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Fast punchy camera push-in on a white plastic microwave ramen cooker bowl with a vented lid, dramatic light, stable product shape, no text changes, dolly in, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 4165808086,
+      "image": "assets/ramen_bowl/img/s01.png",
+      "beat": "hook",
+      "rec_seconds": 3.0
+    },
+    {
+      "id": "s02",
+      "narration": "물 붓고 3분만 돌리면 끝입니다.",
+      "est_seconds": 2.94,
+      "prompt_image": "A person frustrated with an old inconvenient alternative to a white plastic microwave ramen cooker bowl with a vented lid, messy home, soft daylight, vertical 9:16, photorealistic, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow handheld shot of a person struggling with an old alternative, natural motion, no text changes, tracking shot, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 3529997036,
+      "image": "assets/ramen_bowl/img/s02.png",
+      "beat": "problem",
+      "rec_seconds": 4.5
+    },
+    {
+      "id": "s03",
+      "narration": "뚜껑이 덮개가 돼서",
+      "est_seconds": 1.79,
+      "prompt_image": "A white plastic microwave ramen cooker bowl with a vented lid in use solving the problem, clean bright home, hero shot, vertical 9:16, photorealistic, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a white plastic microwave ramen cooker bowl with a vented lid in use, natural motion, stable product shape, no text changes, slow orbit, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 1155591607,
+      "image": "assets/ramen_bowl/img/s03.png",
+      "beat": "solution",
+      "rec_seconds": 4.5
+    },
+    {
+      "id": "s04",
+      "narration": "냄비가 필요 없어요.",
+      "est_seconds": 1.98,
+      "prompt_image": "Flat lay of a white plastic microwave ramen cooker bowl with a vented lid with all included accessories neatly arranged, light wooden floor, top-down, vertical 9:16, photorealistic, clean studio lighting, top-down view, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow top-down camera drift over a white plastic microwave ramen cooker bowl with a vented lid and its accessories, stable product shape, no text changes, top-down view, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 1715319853,
+      "image": "assets/ramen_bowl/img/s04.png",
+      "beat": "kit",
+      "rec_seconds": 4.5
+    },
+    {
+      "id": "s05",
+      "narration": "국물도 안 새서 책상에서",
+      "est_seconds": 2.17,
+      "prompt_image": "A white plastic microwave ramen cooker bowl with a vented lid in bright warm colors, cheerful mood, vertical 9:16, photorealistic, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Gentle zoom-in on a white plastic microwave ramen cooker bowl with a vented lid, bright warm colors, stable product shape, no text changes, dolly in, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 2182420633,
+      "image": "assets/ramen_bowl/img/s05.png",
+      "beat": "price",
+      "rec_seconds": 4.0
+    },
+    {
+      "id": "s06",
+      "narration": "바로 먹습니다.",
+      "est_seconds": 1.6,
+      "prompt_image": "Happy person using a white plastic microwave ramen cooker bowl with a vented lid at home, warm natural light, vertical 9:16, photorealistic, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow smooth pan of a happy person using a white plastic microwave ramen cooker bowl with a vented lid, natural motion, no text changes, tracking shot, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 4227239916,
+      "image": "assets/ramen_bowl/img/s06.png",
+      "beat": "trust",
+      "rec_seconds": 4.0
+    },
+    {
+      "id": "s07",
+      "narration": "5,500원,",
+      "est_seconds": 1.6,
+      "prompt_image": "A white plastic microwave ramen cooker bowl with a vented lid centered, clean background, inviting warm mood, vertical 9:16, photorealistic, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow camera push-in on a white plastic microwave ramen cooker bowl with a vented lid, clean background, stable product shape, no text changes, slow orbit, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 407526514,
+      "image": "assets/ramen_bowl/img/s07.png",
+      "beat": "cta",
+      "rec_seconds": 3.5
+    },
+    {
+      "id": "s08",
+      "narration": "리뷰 2,400개",
+      "est_seconds": 1.79,
+      "prompt_image": "A studio product shot of a white plastic microwave ramen cooker bowl with a vented lid, happy smiling customer, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, stable product shape, no text changes, no logo warping, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a white plastic microwave ramen cooker bowl with a vented lid, happy smiling customer, natural motion, soft daylight, stable product shape, no text changes, top-down view, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 526561042,
+      "image": "assets/ramen_bowl/img/s08.png"
+    },
+    {
+      "id": "s09",
+      "narration": "넘는 검증템이에요.",
+      "est_seconds": 1.98,
+      "prompt_image": "A studio product shot of a white plastic microwave ramen cooker bowl with a vented lid, clean home interior, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, stable product shape, no text changes, no logo warping, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a white plastic microwave ramen cooker bowl with a vented lid, clean home interior, natural motion, soft daylight, stable product shape, no text changes, dolly in, clean studio lighting, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 1161778813,
+      "image": "assets/ramen_bowl/img/s09.png"
+    },
+    {
+      "id": "s10",
+      "narration": "구매처는 고정댓글에서 확인하세요.",
+      "est_seconds": 3.33,
+      "prompt_image": "A studio product shot of a white plastic microwave ramen cooker bowl with a vented lid, clean home interior, light wooden floor, soft daylight, photorealistic, vertical 9:16 composition, stable product shape, no text changes, no logo warping, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a white plastic microwave ramen cooker bowl with a vented lid, clean home interior, natural motion, soft daylight, stable product shape, no text changes, slow orbit, warm 35mm film aesthetic, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 3250347935,
+      "image": "assets/ramen_bowl/img/s10.png"
+    }
+  ],
+  "clips": [
+    {
+      "id": "c001",
+      "scene_id": "s01",
+      "kind": "video",
+      "src": "output/ramen_bowl/i2v/s01.mp4",
+      "in": 0.0,
+      "out": 2.5667,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c002",
+      "scene_id": "s02",
+      "kind": "video",
+      "src": "output/ramen_bowl/i2v/s02.mp4",
+      "in": 0.0,
+      "out": 2.2333,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c003",
+      "scene_id": "s03",
+      "kind": "video",
+      "src": "output/ramen_bowl/i2v/s03.mp4",
+      "in": 0.0,
+      "out": 1.3333,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c004",
+      "scene_id": "s04",
+      "kind": "video",
+      "src": "output/ramen_bowl/i2v/s04.mp4",
+      "in": 0.0,
+      "out": 1.3,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c005",
+      "scene_id": "s05",
+      "kind": "video",
+      "src": "output/ramen_bowl/i2v/s05.mp4",
+      "in": 0.0,
+      "out": 1.6667,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c006",
+      "scene_id": "s06",
+      "kind": "video",
+      "src": "output/ramen_bowl/i2v/s06.mp4",
+      "in": 0.0,
+      "out": 1.0,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c007",
+      "scene_id": "s07",
+      "kind": "video",
+      "src": "output/ramen_bowl/i2v/s07.mp4",
+      "in": 0.0,
+      "out": 1.0333,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c008",
+      "scene_id": "s08",
+      "kind": "video",
+      "src": "output/ramen_bowl/i2v/s08.mp4",
+      "in": 0.0,
+      "out": 1.3333,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c009",
+      "scene_id": "s09",
+      "kind": "video",
+      "src": "output/ramen_bowl/i2v/s09.mp4",
+      "in": 0.0,
+      "out": 1.3333,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c010",
+      "scene_id": "s10",
+      "kind": "video",
+      "src": "output/ramen_bowl/i2v/s10.mp4",
+      "in": 0.0,
+      "out": 2.4,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    }
+  ],
+  "narration": [
+    {
+      "id": "n01",
+      "scene_id": "s01",
+      "text": "라면 먹고 냄비 씻는 거, 귀찮으시죠?",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/ramen_bowl/tts/n01.wav",
+      "start": 0.0,
+      "duration": 2.421
+    },
+    {
+      "id": "n02",
+      "scene_id": "s02",
+      "text": "물 붓고 3분만 돌리면 끝입니다.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/ramen_bowl/tts/n02.wav",
+      "start": 2.571,
+      "duration": 2.084
+    },
+    {
+      "id": "n03",
+      "scene_id": "s03",
+      "text": "뚜껑이 덮개가 돼서",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/ramen_bowl/tts/n03.wav",
+      "start": 4.805,
+      "duration": 1.178
+    },
+    {
+      "id": "n04",
+      "scene_id": "s04",
+      "text": "냄비가 필요 없어요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/ramen_bowl/tts/n04.wav",
+      "start": 6.133,
+      "duration": 1.156
+    },
+    {
+      "id": "n05",
+      "scene_id": "s05",
+      "text": "국물도 안 새서 책상에서",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/ramen_bowl/tts/n05.wav",
+      "start": 7.439,
+      "duration": 1.498
+    },
+    {
+      "id": "n06",
+      "scene_id": "s06",
+      "text": "바로 먹습니다.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/ramen_bowl/tts/n06.wav",
+      "start": 9.087,
+      "duration": 0.868
+    },
+    {
+      "id": "n07",
+      "scene_id": "s07",
+      "text": "5,500원,",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/ramen_bowl/tts/n07.wav",
+      "start": 10.105,
+      "duration": 0.865
+    },
+    {
+      "id": "n08",
+      "scene_id": "s08",
+      "text": "리뷰 2,400개",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/ramen_bowl/tts/n08.wav",
+      "start": 11.12,
+      "duration": 1.189
+    },
+    {
+      "id": "n09",
+      "scene_id": "s09",
+      "text": "넘는 검증템이에요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/ramen_bowl/tts/n09.wav",
+      "start": 12.459,
+      "duration": 1.193
+    },
+    {
+      "id": "n10",
+      "scene_id": "s10",
+      "text": "구매처는 고정댓글에서 확인하세요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/ramen_bowl/tts/n10.wav",
+      "start": 13.802,
+      "duration": 2.01
+    }
+  ],
+  "subtitle_styles": {
+    "shorts": {
+      "font": "Malgun Gothic",
+      "size": 80,
+      "primary": "&H00FFFFFF",
+      "outline_color": "&H00000000",
+      "back_color": "&H78000000",
+      "border_style": 1,
+      "outline": 6,
+      "shadow": 3,
+      "bold": true,
+      "alignment": 2,
+      "margin_l": 60,
+      "margin_r": 60,
+      "margin_v": 470,
+      "max_chars_per_line": 10,
+      "max_lines": 2,
+      "highlight": {
+        "enabled": true,
+        "color": "&H0000FFFF",
+        "number_color": "&H0000FFFF",
+        "keywords": [
+          "종결템",
+          "무조건",
+          "딱 하나",
+          "완판",
+          "역대급",
+          "오늘만",
+          "가성비"
+        ],
+        "scale": 104,
+        "bold": false
+      }
+    }
+  },
+  "subtitles": [
+    {
+      "id": "t001",
+      "start": 0.0,
+      "end": 1.29,
+      "text": "라면 먹고\n냄비 씻는 거",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t002",
+      "start": 1.34,
+      "end": 2.28,
+      "text": "귀찮으시죠?",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t003",
+      "start": 2.6,
+      "end": 4.46,
+      "text": "물 붓고 3분만\n돌리면 끝입니다",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t004",
+      "start": 4.805,
+      "end": 5.94,
+      "text": "뚜껑이 덮개가 돼서",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t005",
+      "start": 6.133,
+      "end": 7.02,
+      "text": "냄비가 필요 없어요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t006",
+      "start": 7.439,
+      "end": 8.937,
+      "text": "국물도 안\n새서 책상에서",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t007",
+      "start": 9.14,
+      "end": 9.74,
+      "text": "바로 먹습니다",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t008",
+      "start": 10.12,
+      "end": 10.88,
+      "text": "5,500원",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t009",
+      "start": 11.12,
+      "end": 12.26,
+      "text": "리뷰 2,400개",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t010",
+      "start": 12.459,
+      "end": 13.48,
+      "text": "넘는 검증템이에요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t011",
+      "start": 13.802,
+      "end": 15.6,
+      "text": "구매처는 고정댓글에서\n확인하세요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    }
+  ],
+  "audio": [
+    {
+      "id": "a_narr_01",
+      "role": "narration",
+      "src": "assets/ramen_bowl/tts/narration.wav",
+      "start": 0.0,
+      "in": 0.0,
+      "out": 16.1999,
+      "gain_db": 0.0,
+      "fade_in": 0.0,
+      "fade_out": 0.0
+    }
+  ],
+  "export": {
+    "preset": "export_1080x1920",
+    "crf": 18,
+    "encoder_preset": "medium",
+    "audio_bitrate": "192k",
+    "loudnorm": "I=-14:TP=-1.5:LRA=11",
+    "interp": {
+      "enabled": true,
+      "engine": "rife",
+      "model": "rife426.pth",
+      "clip_fps": 60
+    },
+    "tempo": {
+      "enabled": true,
+      "max_cut": 3.5,
+      "zoom": 1.12
+    },
+    "hook": {
+      "enabled": true,
+      "text": "라면 먹고 냄비 씻기 귀찮죠?",
+      "seconds": 1.5,
+      "position": "top"
+    },
+    "sfx": {
+      "enabled": true,
+      "kind": "whoosh",
+      "gain_db": -14.0
+    },
+    "narration": {
+      "rate": "+15%",
+      "silence_trim": true,
+      "max_gap_ms": 250,
+      "threshold_db": -45
+    }
+  }
+}

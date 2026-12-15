@@ -1,0 +1,408 @@
+{
+  "version": 1,
+  "revision": 26,
+  "updated_at": "2026-12-03T00:58:21+09:00",
+  "meta": {
+    "title": "9,900원 자석 거품 디스펜서",
+    "kit": "foam_dispenser",
+    "width": 1080,
+    "height": 1920,
+    "fps": 60,
+    "sample_rate": 48000,
+    "duration": 24.0833,
+    "affiliate_disclosure": "이 영상은 쿠팡파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
+  },
+  "scenes": [
+    {
+      "id": "s01",
+      "narration": "9,900원 이거, 아직도 안 샀어?",
+      "est_seconds": 3.33,
+      "prompt_image": "Eye-catching close-up of a white magnetic wall-mounted foam soap dispenser, bold dramatic lighting, vertical 9:16, photorealistic, no text",
+      "prompt_i2v": "Fast punchy camera push-in on a white magnetic wall-mounted foam soap dispenser, dramatic light, stable product shape, no text changes",
+      "prompt_source": "draft",
+      "seed": 1442411525,
+      "image": "assets/foam_dispenser/img/s01.png",
+      "beat": "hook",
+      "rec_seconds": 3.0
+    },
+    {
+      "id": "s02",
+      "narration": "비누통은 늘 미끄럽고 지저분했죠.",
+      "est_seconds": 3.13,
+      "prompt_image": "A person frustrated with an old inconvenient alternative to a white magnetic wall-mounted foam soap dispenser, messy home, soft daylight, vertical 9:16, photorealistic, no text",
+      "prompt_i2v": "Slow handheld shot of a person struggling with an old alternative, natural motion, no text changes",
+      "prompt_source": "draft",
+      "seed": 2065926842,
+      "image": "assets/foam_dispenser/img/s02.png",
+      "beat": "problem",
+      "rec_seconds": 4.5
+    },
+    {
+      "id": "s03",
+      "narration": "벽에 붙이고 한 번만 누르면 끝이에요.",
+      "est_seconds": 3.33,
+      "prompt_image": "A white magnetic wall-mounted foam soap dispenser in use solving the problem, clean bright home, hero shot, vertical 9:16, photorealistic, no text",
+      "prompt_i2v": "Smooth slow camera push-in on a white magnetic wall-mounted foam soap dispenser in use, natural motion, stable product shape, no text changes",
+      "prompt_source": "draft",
+      "seed": 1478680910,
+      "image": "assets/foam_dispenser/img/s03.png",
+      "beat": "solution",
+      "rec_seconds": 4.5
+    },
+    {
+      "id": "s04",
+      "narration": "거품이 팡 터져 설거지가 빨라요.",
+      "est_seconds": 2.94,
+      "prompt_image": "Flat lay of a white magnetic wall-mounted foam soap dispenser with all included accessories neatly arranged, light wooden floor, top-down, vertical 9:16, photorealistic, no text",
+      "prompt_i2v": "Slow top-down camera drift over a white magnetic wall-mounted foam soap dispenser and its accessories, stable product shape, no text changes",
+      "prompt_source": "draft",
+      "seed": 297635112,
+      "image": "assets/foam_dispenser/img/s04.png",
+      "beat": "kit",
+      "rec_seconds": 4.5
+    },
+    {
+      "id": "s05",
+      "narration": "세일가 9,900원, 커피 한 잔 값.",
+      "est_seconds": 3.33,
+      "prompt_image": "A white magnetic wall-mounted foam soap dispenser with bright sale mood, warm colors, vertical 9:16, photorealistic, no text, bright sale mood",
+      "prompt_i2v": "Gentle zoom-in on a white magnetic wall-mounted foam soap dispenser, bright sale mood, stable product shape, no text changes, bright sale mood",
+      "prompt_source": "draft",
+      "seed": 55304303,
+      "image": "assets/foam_dispenser/img/s05.png",
+      "beat": "price",
+      "rec_seconds": 4.0
+    },
+    {
+      "id": "s06",
+      "narration": "주방에도 욕실에도 그냥 붙이면 돼요.",
+      "est_seconds": 3.33,
+      "prompt_image": "Happy person using a white magnetic wall-mounted foam soap dispenser at home, warm natural light, vertical 9:16, photorealistic, no text",
+      "prompt_i2v": "Slow smooth pan of a happy person using a white magnetic wall-mounted foam soap dispenser, natural motion, no text changes",
+      "prompt_source": "draft",
+      "seed": 3978192356,
+      "image": "assets/foam_dispenser/img/s06.png",
+      "beat": "trust",
+      "rec_seconds": 4.0
+    },
+    {
+      "id": "s07",
+      "narration": "특가 끝나기 전에 링크 확인하세요.",
+      "est_seconds": 3.13,
+      "prompt_image": "A white magnetic wall-mounted foam soap dispenser centered, clean background, call to action mood, vertical 9:16, photorealistic, no text, call to action, tap the link below",
+      "prompt_i2v": "Slow camera push-in on a white magnetic wall-mounted foam soap dispenser, clean background, stable product shape, no text changes, call to action, tap the link below",
+      "prompt_source": "draft",
+      "seed": 1641204406,
+      "image": "assets/foam_dispenser/img/s07.png",
+      "beat": "cta",
+      "rec_seconds": 3.5
+    }
+  ],
+  "clips": [
+    {
+      "id": "c001",
+      "scene_id": "s01",
+      "kind": "video",
+      "src": "input/01_mop_video.mp4",
+      "in": 0.0,
+      "out": 3.55,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c002",
+      "scene_id": "s02",
+      "kind": "video",
+      "src": "output/foam_dispenser/i2v/s02.mp4",
+      "in": 0.0,
+      "out": 3.35,
+      "speed": 1.0,
+      "freeze_tail": 0.2333,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c003",
+      "scene_id": "s03",
+      "kind": "video",
+      "src": "output/foam_dispenser/i2v/s03.mp4",
+      "in": 0.0,
+      "out": 3.35,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c004",
+      "scene_id": "s04",
+      "kind": "video",
+      "src": "output/foam_dispenser/i2v/s04.mp4",
+      "in": 0.0,
+      "out": 3.0167,
+      "speed": 1.0,
+      "freeze_tail": 0.1333,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c005",
+      "scene_id": "s05",
+      "kind": "video",
+      "src": "output/foam_dispenser/i2v/s05.mp4",
+      "in": 0.0,
+      "out": 3.35,
+      "speed": 1.0,
+      "freeze_tail": 0.3333,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c006",
+      "scene_id": "s06",
+      "kind": "video",
+      "src": "output/foam_dispenser/i2v/s06.mp4",
+      "in": 0.0,
+      "out": 3.2167,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c007",
+      "scene_id": "s07",
+      "kind": "video",
+      "src": "output/foam_dispenser/i2v/s07.mp4",
+      "in": 0.0,
+      "out": 3.35,
+      "speed": 1.0,
+      "freeze_tail": 0.2,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    }
+  ],
+  "narration": [
+    {
+      "id": "n01",
+      "scene_id": "s01",
+      "text": "9,900원 이거, 아직도 안 샀어?",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+8%",
+      "audio": "assets/foam_dispenser/tts/n01.wav",
+      "start": 0.0,
+      "duration": 3.408
+    },
+    {
+      "id": "n02",
+      "scene_id": "s02",
+      "text": "비누통은 늘 미끄럽고 지저분했죠.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+8%",
+      "audio": "assets/foam_dispenser/tts/n02.wav",
+      "start": 3.558,
+      "duration": 3.432
+    },
+    {
+      "id": "n03",
+      "scene_id": "s03",
+      "text": "벽에 붙이고 한 번만 누르면 끝이에요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+8%",
+      "audio": "assets/foam_dispenser/tts/n03.wav",
+      "start": 7.14,
+      "duration": 3.192
+    },
+    {
+      "id": "n04",
+      "scene_id": "s04",
+      "text": "거품이 팡 터져 설거지가 빨라요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+8%",
+      "audio": "assets/foam_dispenser/tts/n04.wav",
+      "start": 10.482,
+      "duration": 3.0
+    },
+    {
+      "id": "n05",
+      "scene_id": "s05",
+      "text": "세일가 9,900원, 커피 한 잔 값.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+8%",
+      "audio": "assets/foam_dispenser/tts/n05.wav",
+      "start": 13.632,
+      "duration": 3.528
+    },
+    {
+      "id": "n06",
+      "scene_id": "s06",
+      "text": "주방에도 욕실에도 그냥 붙이면 돼요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+8%",
+      "audio": "assets/foam_dispenser/tts/n06.wav",
+      "start": 17.31,
+      "duration": 3.072
+    },
+    {
+      "id": "n07",
+      "scene_id": "s07",
+      "text": "특가 끝나기 전에 링크 확인하세요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+8%",
+      "audio": "assets/foam_dispenser/tts/n07.wav",
+      "start": 20.532,
+      "duration": 3.144
+    }
+  ],
+  "subtitle_styles": {
+    "shorts": {
+      "font": "Malgun Gothic",
+      "size": 80,
+      "primary": "&H00FFFFFF",
+      "outline_color": "&H00000000",
+      "back_color": "&H78000000",
+      "border_style": 1,
+      "outline": 6,
+      "shadow": 3,
+      "bold": true,
+      "alignment": 2,
+      "margin_l": 60,
+      "margin_r": 60,
+      "margin_v": 470,
+      "max_chars_per_line": 10,
+      "max_lines": 2
+    }
+  },
+  "subtitles": [
+    {
+      "id": "t001",
+      "start": 0.0,
+      "end": 1.83,
+      "text": "9,900원 이거",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t002",
+      "start": 1.88,
+      "end": 3.408,
+      "text": "아직도 안 샀어?",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t003",
+      "start": 4.22,
+      "end": 6.99,
+      "text": "비누통은 늘\n미끄럽고 지저분했죠",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t004",
+      "start": 7.54,
+      "end": 10.332,
+      "text": "벽에 붙이고 한\n번만 누르면 끝이에요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t005",
+      "start": 11.0,
+      "end": 12.66,
+      "text": "거품이 팡 터져\n설거지가 빨라요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t006",
+      "start": 13.632,
+      "end": 15.67,
+      "text": "세일가 9,900원",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t007",
+      "start": 15.72,
+      "end": 17.16,
+      "text": "커피 한 잔 값",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t008",
+      "start": 17.82,
+      "end": 20.382,
+      "text": "주방에도 욕실에도\n그냥 붙이면 돼요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t009",
+      "start": 20.9,
+      "end": 22.62,
+      "text": "특가 끝나기 전에\n링크 확인하세요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    }
+  ],
+  "audio": [
+    {
+      "id": "a_narr_01",
+      "role": "narration",
+      "src": "assets/foam_dispenser/tts/narration.wav",
+      "start": 0.0,
+      "in": 0.0,
+      "out": 24.0833,
+      "gain_db": 0.0,
+      "fade_in": 0.0,
+      "fade_out": 0.0
+    }
+  ],
+  "export": {
+    "preset": "export_1080x1920",
+    "crf": 18,
+    "encoder_preset": "medium",
+    "audio_bitrate": "192k",
+    "loudnorm": "I=-14:TP=-1.5:LRA=11",
+    "interp": {
+      "enabled": true,
+      "engine": "rife",
+      "model": "rife426.pth",
+      "clip_fps": 60
+    },
+    "tempo": {
+      "enabled": true,
+      "max_cut": 3.5,
+      "zoom": 1.12
+    },
+    "hook": {
+      "enabled": true,
+      "text": "9,900원! 거품 디스펜서",
+      "seconds": 2.0,
+      "position": "top"
+    },
+    "sfx": {
+      "enabled": true,
+      "kind": "whoosh",
+      "gain_db": -14.0
+    }
+  }
+}

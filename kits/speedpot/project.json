@@ -1,0 +1,430 @@
+{
+  "version": 1,
+  "revision": 38,
+  "updated_at": "2026-12-03T08:38:19+09:00",
+  "meta": {
+    "title": "쿠쿠 스피드팟 마녀스프 20분",
+    "kit": "speedpot",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "sample_rate": 48000,
+    "duration": 16.0,
+    "affiliate_disclosure": "이 영상은 쿠팡파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
+  },
+  "scenes": [
+    {
+      "id": "s01",
+      "narration": "마녀스프, 이제 20분이면 됩니다.",
+      "est_seconds": 3.33,
+      "prompt_image": "Eye-catching close-up of a white electric pressure multi-cooker, bold dramatic lighting, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Fast punchy camera push-in on a white electric pressure multi-cooker, dramatic light, stable product shape, no text changes, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 2339519748,
+      "image": "assets/speedpot/img/s01.png",
+      "beat": "hook",
+      "rec_seconds": 3.0
+    },
+    {
+      "id": "s02",
+      "narration": "사골은 세 시간, 갈비탕 두 시간.",
+      "est_seconds": 2.94,
+      "prompt_image": "A person frustrated with an old inconvenient alternative to a white electric pressure multi-cooker, messy home, soft daylight, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow handheld shot of a person struggling with an old alternative, natural motion, no text changes, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 3009714203,
+      "image": "assets/speedpot/img/s02.png",
+      "beat": "problem",
+      "rec_seconds": 4.5
+    },
+    {
+      "id": "s03",
+      "narration": "넣고 버튼만 누르면 고압으로 익어요.",
+      "est_seconds": 3.33,
+      "prompt_image": "A white electric pressure multi-cooker in use solving the problem, clean bright home, hero shot, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Smooth slow camera push-in on a white electric pressure multi-cooker in use, natural motion, stable product shape, no text changes, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 3227817622,
+      "image": "assets/speedpot/img/s03.png",
+      "beat": "solution",
+      "rec_seconds": 4.5
+    },
+    {
+      "id": "s04",
+      "narration": "5.7리터 내솥 하나로 끝.",
+      "est_seconds": 2.56,
+      "prompt_image": "Flat lay of a white electric pressure multi-cooker with all included accessories neatly arranged, light wooden floor, top-down, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow top-down camera drift over a white electric pressure multi-cooker and its accessories, stable product shape, no text changes, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 495282389,
+      "image": "assets/speedpot/img/s04.png",
+      "beat": "kit",
+      "rec_seconds": 4.5
+    },
+    {
+      "id": "s05",
+      "narration": "한 번 끓여 소분하면 세 끼는 나옵니다.",
+      "est_seconds": 3.33,
+      "prompt_image": "A white electric pressure multi-cooker in bright warm colors, cheerful mood, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Gentle zoom-in on a white electric pressure multi-cooker, bright warm colors, stable product shape, no text changes, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 4116551449,
+      "image": "assets/speedpot/img/s05.png",
+      "beat": "price",
+      "rec_seconds": 4.0
+    },
+    {
+      "id": "s06",
+      "narration": "핏물만 삼 분 데치면 잡내가 없어요.",
+      "est_seconds": 3.13,
+      "prompt_image": "Happy person using a white electric pressure multi-cooker at home, warm natural light, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow smooth pan of a happy person using a white electric pressure multi-cooker, natural motion, no text changes, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 4072361017,
+      "image": "assets/speedpot/img/s06.png",
+      "beat": "trust",
+      "rec_seconds": 4.0
+    },
+    {
+      "id": "s07",
+      "narration": "레시피는 고정댓글에서 확인하세요.",
+      "est_seconds": 3.33,
+      "prompt_image": "A white electric pressure multi-cooker centered, clean background, inviting warm mood, vertical 9:16, photorealistic, no text, no letters, no words, no signage",
+      "prompt_i2v": "Slow camera push-in on a white electric pressure multi-cooker, clean background, stable product shape, no text changes, no text, no letters, no words, no signage",
+      "prompt_source": "draft",
+      "seed": 4287109103,
+      "image": "assets/speedpot/img/s07.png",
+      "beat": "cta",
+      "rec_seconds": 3.5
+    }
+  ],
+  "clips": [
+    {
+      "id": "c001",
+      "scene_id": "s01",
+      "kind": "video",
+      "src": "output/speedpot/i2v/s01.mp4",
+      "in": 0.0,
+      "out": 2.3667,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c002",
+      "scene_id": "s02",
+      "kind": "video",
+      "src": "output/speedpot/i2v/s02.mp4",
+      "in": 0.0,
+      "out": 2.5667,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c003",
+      "scene_id": "s03",
+      "kind": "video",
+      "src": "output/speedpot/i2v/s03.mp4",
+      "in": 0.0,
+      "out": 2.2,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c004",
+      "scene_id": "s04",
+      "kind": "video",
+      "src": "output/speedpot/i2v/s04.mp4",
+      "in": 0.0,
+      "out": 1.7333,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c005",
+      "scene_id": "s05",
+      "kind": "video",
+      "src": "output/speedpot/i2v/s05.mp4",
+      "in": 0.0,
+      "out": 2.5333,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c006",
+      "scene_id": "s06",
+      "kind": "video",
+      "src": "output/speedpot/i2v/s06.mp4",
+      "in": 0.0,
+      "out": 2.2,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    },
+    {
+      "id": "c007",
+      "scene_id": "s07",
+      "kind": "video",
+      "src": "output/speedpot/i2v/s07.mp4",
+      "in": 0.0,
+      "out": 2.4,
+      "speed": 1.0,
+      "freeze_tail": 0.0,
+      "transition": {
+        "type": "cut",
+        "duration": 0.0
+      }
+    }
+  ],
+  "narration": [
+    {
+      "id": "n01",
+      "scene_id": "s01",
+      "text": "마녀스프, 이제 20분이면 됩니다.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/speedpot/tts/n01.wav",
+      "start": 0.0,
+      "duration": 2.221
+    },
+    {
+      "id": "n02",
+      "scene_id": "s02",
+      "text": "사골은 세 시간, 갈비탕 두 시간.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/speedpot/tts/n02.wav",
+      "start": 2.371,
+      "duration": 2.423
+    },
+    {
+      "id": "n03",
+      "scene_id": "s03",
+      "text": "넣고 버튼만 누르면 고압으로 익어요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/speedpot/tts/n03.wav",
+      "start": 4.944,
+      "duration": 2.025
+    },
+    {
+      "id": "n04",
+      "scene_id": "s04",
+      "text": "5.7리터 내솥 하나로 끝.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/speedpot/tts/n04.wav",
+      "start": 7.119,
+      "duration": 1.588
+    },
+    {
+      "id": "n05",
+      "scene_id": "s05",
+      "text": "한 번 끓여 소분하면 세 끼는 나옵니다.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/speedpot/tts/n05.wav",
+      "start": 8.857,
+      "duration": 2.386
+    },
+    {
+      "id": "n06",
+      "scene_id": "s06",
+      "text": "핏물만 삼 분 데치면 잡내가 없어요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/speedpot/tts/n06.wav",
+      "start": 11.393,
+      "duration": 2.061
+    },
+    {
+      "id": "n07",
+      "scene_id": "s07",
+      "text": "레시피는 고정댓글에서 확인하세요.",
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+15%",
+      "audio": "assets/speedpot/tts/n07.wav",
+      "start": 13.604,
+      "duration": 2.008
+    }
+  ],
+  "subtitle_styles": {
+    "shorts": {
+      "font": "Malgun Gothic",
+      "size": 80,
+      "primary": "&H00FFFFFF",
+      "outline_color": "&H00000000",
+      "back_color": "&H78000000",
+      "border_style": 1,
+      "outline": 6,
+      "shadow": 3,
+      "bold": true,
+      "alignment": 2,
+      "margin_l": 60,
+      "margin_r": 60,
+      "margin_v": 470,
+      "max_chars_per_line": 10,
+      "max_lines": 2,
+      "highlight": {
+        "enabled": true,
+        "color": "&H0000FFFF",
+        "number_color": "&H0000FFFF",
+        "keywords": [
+          "종결템",
+          "무조건",
+          "딱 하나",
+          "완판",
+          "역대급",
+          "오늘만",
+          "가성비"
+        ],
+        "scale": 104,
+        "bold": false
+      }
+    }
+  },
+  "subtitles": [
+    {
+      "id": "t001",
+      "start": 0.0,
+      "end": 0.51,
+      "text": "마녀스프",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t002",
+      "start": 0.56,
+      "end": 1.96,
+      "text": "이제 20분이면\n됩니다",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t003",
+      "start": 2.371,
+      "end": 3.33,
+      "text": "사골은 세 시간",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t004",
+      "start": 3.38,
+      "end": 4.68,
+      "text": "갈비탕 두 시간",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t005",
+      "start": 4.944,
+      "end": 6.88,
+      "text": "넣고 버튼만 누르면\n고압으로 익어요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t006",
+      "start": 7.14,
+      "end": 8.7,
+      "text": "5.7리터\n내솥 하나로 끝",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t007",
+      "start": 8.857,
+      "end": 11.18,
+      "text": "한 번 끓여 소분하면\n세 끼는 나옵니다",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t008",
+      "start": 11.393,
+      "end": 13.2,
+      "text": "핏물만 삼 분\n데치면 잡내가 없어요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    },
+    {
+      "id": "t009",
+      "start": 13.604,
+      "end": 15.4,
+      "text": "레시피는 고정댓글에서\n확인하세요",
+      "style": "shorts",
+      "timing_source": "whisper"
+    }
+  ],
+  "audio": [
+    {
+      "id": "a_narr_01",
+      "role": "narration",
+      "src": "assets/speedpot/tts/narration.wav",
+      "start": 0.0,
+      "in": 0.0,
+      "out": 16.0,
+      "gain_db": 0.0,
+      "fade_in": 0.0,
+      "fade_out": 0.0
+    }
+  ],
+  "export": {
+    "preset": "export_1080x1920",
+    "crf": 18,
+    "encoder_preset": "medium",
+    "audio_bitrate": "192k",
+    "loudnorm": "I=-14:TP=-1.5:LRA=11",
+    "interp": {
+      "enabled": true,
+      "engine": "rife",
+      "model": "rife426.pth",
+      "clip_fps": 60
+    },
+    "tempo": {
+      "enabled": true,
+      "max_cut": 3.5,
+      "zoom": 1.12
+    },
+    "hook": {
+      "enabled": true,
+      "text": "불 앞에 서지 마세요",
+      "seconds": 1.5,
+      "position": "top"
+    },
+    "sfx": {
+      "enabled": true,
+      "kind": "whoosh",
+      "gain_db": -14.0
+    },
+    "narration": {
+      "rate": "+15%",
+      "silence_trim": true,
+      "max_gap_ms": 250,
+      "threshold_db": -45
+    }
+  }
+}
