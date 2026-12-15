@@ -1,0 +1,115 @@
+# 작업 #338 — OpenRouter 무료 백업 모델 `meta/muse-ember-1.1:free` 1순위 추가 + `max_tokens` 하한
+
+작성: 금떵이 2026-12-15 14:10 KST · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 집 PC(Windows)에서 실행
+성격: `studio/gemini_text.py` **한 파일 소량 수정** + 신규 단위 테스트 1개 + 보고서 1개. 설치·다운로드·GPU **0**.
+금지: `queue/` 접근(읽기·쓰기·`git add`) · `.env` 값 출력 · `blog_auto/`·영상 렌더 파이프라인 수정 · 키 원문 기록
+한 줄: `meta/muse-ember-1.1:free` 는 **이미 목록 3번째에 있지만 실제로는 한 번도 호출되지 않는다**(`fallback_models()` 가 앞 2개만 쓴다). 1순위로 올리고, 이 모델이 **reasoning 토큰을 먼저 써서 `max_tokens` 가 작으면 `content: null`** 을 돌려주는 문제를 **최소 1024 토큰 하한 + 예산 소진 시 1회 재시도**로 막는다.
+
+## 0. 기준·롤백
+- 기준 커밋: `030eaad` (2026-12-15 13:43 KST, `main`). pull 후에는 **실제 코드가 기준**이다.
+- 바로 앞에서 `#337`(하이브리드 문단 TTS 방송 시범편 v3)이 돌 수 있다 → 그 변경·테스트를 되돌리지 않는다.
+- GPU·설치·다운로드: **없음**(HTTP 핑 1~2회 포함).
+- 롤백: 이 작업 커밋을 `git revert <sha>` 한 번. 손으로 되돌릴 때는 `OPENROUTER_MODELS` 한 줄과 `max_tokens` 하한 한 줄이면 끝난다.
+- 호출 예산: 모델/셸 호출 **18회 이내**. 이미 읽은 파일은 다시 읽지 않는다.
+
+## 1. 확정된 실측 (2026-12-15 14:05~14:12 KST, 무료 키로 직접 호출 — **다시 조사하지 않는다**)
+1. `GET https://openrouter.ai/api/v1/models` → `meta/muse-ember-1.1:free` **있음**(`:free` 는 오늘 13개). `context_length` 1,048,576 · `max_completion_tokens` 524,288 · `pricing` 0/0 · 지원 파라미터에 `reasoning`·`reasoning_effort`·`response_format`·`tools`·`seed` 등.
+2. `POST /api/v1/chat/completions`, `max_tokens: 1024` → **1.7초, `content` = "네, 연결 확인됐습니다."** / `usage.completion_tokens` 171 중 `reasoning_tokens` **155**.
+3. `max_tokens: 60` → `finish_reason: "length"`, `content: null`, `reasoning_tokens` 58 (예산을 전부 reasoning 이 먹었다). `message.reasoning` 은 빈 문자열(노출 안 됨).
+4. `max_tokens: 50` → `content: null` / `512` → 정상 (금떵이 세션에서 확인).
+→ 결론: 이 모델은 **먼저 생각하고 나서 말한다**. 짧은 `max_tokens` 는 "말할 토큰이 0" 이 되어 `content` 가 비고, 지금 코드는 그것을 실패로 보고 다음 제공자(NVIDIA NIM)로 넘어간다.
+
+## 2. 지금 코드 (2026-12-15 기준, pull 후 같은지 확인)
+`studio/gemini_text.py`
+- L34: `OPENROUTER_MODELS = ("z-ai/glm-5.3:free", "google/gemma-4-31b-it:free", "meta/muse-ember-1.1:free")` ← **이미 있음**
+- `fallback_models()`: `return tuple(dict.fromkeys(forced or names))[:2]` ← **앞 2개만** 쓴다 → 3번째 muse-ember 는 실제로 호출되지 않는다.
+- `_openai_chat()`: `max_tokens = cfg.get("maxOutputTokens", DEFAULT_CONFIG["maxOutputTokens"])`, body 에서 `max(max_tokens, 2048) if nim else max_tokens` ← **NIM 에만** 하한이 있고 OpenRouter 에는 없다. 호출부에 `maxOutputTokens: 400`(`studio/audio_judge_gemini.py`)·`64`(`--live` 핑)가 있어 하한이 없으면 `content: null` 이 난다.
+- 빈 content 처리: `reasoning_content`/`reasoning` 대체만 있고 **예산 소진(`finish_reason == "length"`) 대응은 없다.**
+- `--live` 는 nvidia·ollama 만 핑한다(openrouter 없음).
+- 테스트: `tests/test_gemini_fallback_330.py`(10) · `tests/test_gemini_fallback_332.py`(15) — 둘 다 네트워크 0, `Fake` transport. `OPENROUTER_MODELS` 내용을 단언하는 테스트는 **없다**(순서 바꿔도 안 깨진다).
+
+## 3. 수정 (이 값 그대로 — 새 구조를 만들지 않는다)
+### 3-1. `OPENROUTER_MODELS` 순서
+```python
+OPENROUTER_MODELS = ("meta/muse-ember-1.1:free", "google/gemma-4-31b-it:free", "z-ai/glm-5.3:free")
+```
+- 이유: 주열님이 이 모델을 쓰겠다고 지정(2026-12-15 14:04). 1순위만 실사용되고 2순위는 404/410일 때만, 3순위는 지금 구조에서 미사용.
+- `:free` 목록은 자주 바뀐다 → 404/410 이 나면 `/api/v1/models` 를 보고 상수만 교체한다(절차 주석 유지).
+
+### 3-2. `max_tokens` 하한 (제공자별)
+```python
+MIN_TOKENS = {"openrouter": 1024, "nvidia": 2048}   # 새 상수 1줄
+
+# _openai_chat() 안, body 만들기 직전
+prov = "nvidia" if nim else "openrouter" if "openrouter.ai" in url else ""
+floor = MIN_TOKENS.get(prov, 0)
+max_tokens = max(max_tokens, floor) if floor else max_tokens
+```
+- 기존 동작 보존: `temperature`·헤더·`response_format`·Gemini 경로는 손대지 않는다. NIM 하한 2048 결과는 지금과 동일해야 한다.
+
+### 3-3. reasoning 예산 소진 → **1회만** 재시도
+`_openai_chat()` 의 기존 `for attempt in (0, 1)` 루프 안에서, 응답을 파싱한 뒤
+```python
+# text 가 비고, 모델이 생각만 하다 예산을 다 쓴 경우
+used = ((resp.get("usage") or {}).get("completion_tokens_details") or {}).get("reasoning_tokens") or 0
+if not text and attempt == 0 and ch.get("finish_reason") == "length" and used > 0 and prov in MIN_TOKENS:
+    body["max_tokens"] = min(body["max_tokens"] * 2, 8192)
+    continue            # 1회 재시도
+```
+- `attempt == 0` 조건 때문에 NIM 의 `response_format` 400 재시도와 **배타**다(둘 다 attempt 0 에서만 일어나고, 하나만 발생한다).
+- 재시도도 비면 지금처럼 진행: `reasoning_content`/`reasoning` 대체 → 그래도 없으면 `text=None` 으로 다음 제공자(기존 계약 유지, 예외를 밖으로 던지지 않는다).
+- `resp` 는 파싱한 JSON dict, `ch` 는 `choices[0]` — 현재 코드 변수명에 맞춰 붙인다.
+
+### 3-4. `--live` 에 openrouter 1줄 추가
+```python
+jobs = (([("openrouter", OPENROUTER_API, fallback_key("OPENROUTER_API_KEY"), OPENROUTER_MODELS[0])] if ok else [])
+        + ([("nvidia", NVIDIA_API, nk, NVIDIA_MODELS[0])] if nk else [])
+        + [("ollama", OLLAMA_API, None, OLLAMA_MODELS[0])])
+```
+- ping config 는 **`{}`(기본 4096)** 를 쓴다. `{"maxOutputTokens": 64}` 를 쓰면 이 모델은 반드시 실패한다(실측 3번). nvidia·ollama 핑의 64 는 그대로 둬도 되지만, 같은 dict 를 돌려쓰지 말고 openrouter 만 `{}` 로.
+
+### 3-5. 손대지 말 것
+`FALLBACKS` 순서(groq→openrouter→nvidia→ollama) · `fallback_models()` 의 `[:2]`(3순위를 살리려고 늘리지 말 것) · `SECRET_PATTERNS` · Gemini 요청 형식 · `blog_auto/` · 렌더 파이프라인.
+
+## 4. 신규 테스트 `tests/test_muse_ember_338.py` (가짜 transport, 네트워크 0)
+`tests/test_gemini_fallback_332.py` 의 `Fake`/`KEYS` 패턴을 그대로 쓰고, 요청 body 를 캡처해 단언한다.
+1. `gt.OPENROUTER_MODELS[0] == "meta/muse-ember-1.1:free"` 이고 `fallback_models(gt.OPENROUTER_MODELS)` 에 muse 가 **포함**된다.
+2. `config={"maxOutputTokens": 100}` 으로 openrouter 까지 내려가도 **요청 body 의 `max_tokens` ≥ 1024**.
+3. `config={"maxOutputTokens": 100}` 으로 nvidia 는 **여전히 ≥ 2048**.
+4. Gemini 요청 형식 회귀: gemini body 에 `max_tokens` 키가 **없다**(기존 `generationConfig` 그대로).
+5. `finish_reason: "length"` + `content: null` + `reasoning_tokens: 58` → **재시도 1회** 후 정상 content(openrouter 요청 2회, 2번째 `max_tokens` 가 더 큼).
+6. 재시도도 `length` + null → 예외 없이 `text is None`, `fallbacks` 에 기록되고 다음 제공자로 넘어감.
+7. `max_tokens` 두 배가 **8192 를 넘지 않는다**(상한).
+8. 회귀: `pytest tests/test_gemini_fallback_330.py tests/test_gemini_fallback_332.py -q` **무수정 통과**.
+(합계 15개 안팎. 기존 330·332 테스트 파일 내용은 고치지 않는다.)
+
+## 5. 실행·확인
+```bat
+studio\.venv\Scripts\python.exe -m pytest tests/test_muse_ember_338.py tests/test_gemini_fallback_330.py tests/test_gemini_fallback_332.py -q
+studio\.venv\Scripts\python.exe -m studio.gemini_text --check
+studio\.venv\Scripts\python.exe -m studio.gemini_text --live
+```
+- `--check` 는 마스킹된 키 유무 5줄, `--live` 는 openrouter·nvidia·ollama 3줄(모델·초·앞 40자). **출력에 키 문자열이 없어야** 한다.
+- `--live` 가 429·키 문제로 실패하면 **실패로 단정하지 말고 그 사실만** 보고한다(단위 테스트 통과만으로 커밋은 진행).
+- 실패 시 대응: `400/422` 이면 요청 body 차이(파라미터) 의심 → `--live` 원문 그대로 보고 · `404/410` 이면 `/api/v1/models` 로 모델 ID 교체 후 재시도 · 우리 변경 때문에 330·332 테스트가 깨지면 먼저 되돌려 초록으로 만든 뒤 최소 수정으로 다시 붙이고 **무엇이 깨졌는지** 보고.
+
+## 6. 커밋 (코드·테스트·보고서만)
+```bat
+git add studio/gemini_text.py tests/test_muse_ember_338.py docs/reports/338_muse_ember_report.md
+git commit -m "feat(llm): #338 OpenRouter muse-ember-1.1:free 1순위 + max_tokens 1024 하한"
+git push origin main
+```
+- `queue/` 는 `git add` 금지(워커가 옮겨 둬 add 가 실패하면 커밋 전체가 막힌다). push 거부 시 `git pull --rebase` 후 **1회만** 재시도.
+
+## 7. 보고서 `docs/reports/338_muse_ember_report.md` (330·332 와 같은 6절)
+① 결과(신규/회귀 통과 수, `--live` 원문) ② 바꾼 파일 표(줄 수) ③ 흐름 표 — **muse 정상 / 예산 소진 재시도 성공 / 재시도도 실패 → NIM / 키 없음** ④ 사실 — 모델 ID·ctx·`pricing 0/0`·실측 토큰(reasoning 155/171, 60토큰에서 null)·`max_tokens` 하한 1024·재시도 상한 8192·`:free` 20 RPM/50 RPD ⑤ 로그(pytest 요약 줄 그대로) ⑥ 실패 시 다음 한 수 + **검증하지 않은 것**.
+
+## 8. 마지막 보고 (이 8줄)
+1. 커밋 SHA · push 결과
+2. 신규/회귀 통과 수(pytest 요약 줄)
+3. `OPENROUTER_MODELS` 최종 순서 · `MIN_TOKENS` 값
+4. `--check` 원문(마스킹 그대로) · `--live` 원문 3줄
+5. 재시도 로직이 붙은 함수·줄 위치
+6. 330·332 테스트 무수정 통과 여부
+7. 실패·미확인 항목(없으면 "없음")
+8. 주열님이 직접 할 것(있으면)
