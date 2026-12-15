@@ -110,6 +110,8 @@
   예: `continuation_chaining`(블록 이어물리기) · `temperature_lock` 해제 — 엔진 워커가 아직 지원하지 않으므로 **미지원으로 표시**.
 - **DSP 체인 순서·파라미터는 §2-2 값 그대로.** `pedalboard` 가 있으면 `HighpassFilter`/`NoiseGate`/`PeakFilter`/`Compressor` 로,
   없으면 numpy(바이쿼드·포락선·STFT)로 **같은 순서**를 만든다. 마지막 정규화는 **항상 ffmpeg 2패스 loudnorm**(`I=-16:TP=-1.5:LRA=11`).
+- **하이패스는 2단(4차) 이상**: 금떵이 실측에서 pedalboard `HighpassFilter(80)` 1단은 60Hz 를 **-4.4dB** 밖에 못 깎았다(2단 -8.9dB).
+  numpy 폴백은 4차 바이쿼드(2단 직렬). 목표는 "60Hz **상대**(3.5kHz 대비) 감쇠 ≥ 6dB".
 
 ### 2-4. 성적표 `monitor.report()` 반환 키 (고정)
 
@@ -157,7 +159,7 @@
 
 - `test_voice_studio_preset.py`: 기본 프리셋 `validate()` 결과 `[]` · `save(tmp)`→`load()` 왕복 동일 · `schema` 틀리면 문제 1개 이상 ·
   `stage_flags()` 키 5개(`engine`,`consistency`,`emphasis`,`dsp`,`monitor`) · `dsp.on=false` 면 `for_pipeline("broadcast")["target_lufs"]` 가 `None`, `true` 면 `-16.0`.
-- `test_voice_studio_dsp.py`: 60Hz+3.5kHz 혼합 사인(48kHz mono 16bit 2초)을 `process()` → ① `measure_lufs()["lufs"]` 가 **-16±1.0** ② 60Hz 성분이 **6dB 이상** 감쇠(FFT 비교) ③ `dsp.on=false` 면 출력 LUFS 가 원본과 ±0.5 이내이고 60Hz 감쇠 없음 ④ `floor_dbfs()` 가 -120~0 범위의 float ⑤ `gate.on=false` 와 `true` 의 `floor_dbfs` 가 다르다(게이트가 실제로 일한다). ffmpeg 없으면 `pytest.fail`(skip 금지 — 원인을 드러낸다).
+- `test_voice_studio_dsp.py`: 60Hz+3.5kHz 혼합 사인(48kHz mono 16bit 2초)을 `process()` → ① `measure_lufs()["lufs"]` 가 **-16±1.0** ② **60Hz/3.5kHz 상대 비율**이 처리 후 **6dB 이상** 내려간다(전체 이득은 loudnorm 이 바꾸므로 절대값이 아니라 비율로 FFT 두 대역을 비교) ③ `dsp.on=false` 면 출력 LUFS 가 원본과 ±0.5 이내이고 60Hz 감쇠 없음 ④ `floor_dbfs()` 가 -120~0 범위의 float ⑤ `gate.on=false` 와 `true` 의 `floor_dbfs` 가 다르다(게이트가 실제로 일한다). ffmpeg 없으면 `pytest.fail`(skip 금지 — 원인을 드러낸다).
 - `test_voice_studio_monitor.py`: 220Hz 사인과 240Hz 사인을 만들어 `report(ref=220)` → `delta_f0` 가 **+15~+25Hz**.
   `transcriber=lambda wav: "경제 소식입니다"` 주입 시 `cer` 가 float 0~1. `transcriber` 없으면 `cer is None` + `"stt" in skipped`. `speaker_sim is None`.
 - `test_voice_studio_app.py`: `create_app(synth_fn=<가짜>)` + `fastapi.testclient.TestClient` — `GET /` 200 & 본문에 `믹싱` · `GET /api/preset` 의 `schema`=`voice_studio_preset_v1` ·
@@ -180,6 +182,7 @@
 - `pytest tests/test_voice_studio_*.py` **전부 통과**(통과 수를 보고서에 적는다).
 - UI: `/` 200(본문 `믹싱`) · `/api/engines` 3엔진 · 가짜 `synth_fn` 으로 `POST /api/synth` 200 + report 12키.
 - `queue/` 무변경 · 업로드 0회 · 기존 음성 테스트 통과.
+- DSP: `dsp.on=false` 는 LUFS 를 강제하지 않음, `true` 는 -16±1.0 LUFS · 60Hz 상대 감쇠 6dB 이상.
 - 마지막 줄: `RESULT {"spec":"ok|no","modules":{"preset":"ok|no","dsp":"...","monitor":"...","engines":"...","app":"...","tests":"..."},"pytest":"N passed","pedalboard":"on|off","fallback_providers":["..."],"commit":"<끝 sha>"}`
 
 ## 7. 실패했을 때 (같은 실패를 두 번 반복하지 않는다)
