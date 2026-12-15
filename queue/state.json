@@ -4833,6 +4833,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_099e23f89934b228": {
+      "name": "claude_task_338_openrouter_muse_ember.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-15 14:12:02",
+      "updated_at": "2026-12-15 14:12:02",
+      "pending_since": "2026-12-15 14:12:02",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
