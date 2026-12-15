@@ -4875,6 +4875,22 @@
       "result": null,
       "source": "github",
       "archived_at": "2026-12-15 14:15:32"
+    },
+    "qk_207c3124d3b3f61e": {
+      "name": "claude_task_339_broadcast_v4_audio.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-15 14:51:21",
+      "updated_at": "2026-12-15 14:51:21",
+      "pending_since": "2026-12-15 14:51:21",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
