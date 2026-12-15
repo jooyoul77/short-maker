@@ -76,9 +76,10 @@
 - `studio/tools/blogger_indexing.py` 에 추가:
   ```python
   def recent_posts(limit: int = 20, path=None) -> list[dict]      # 상태 파일만 읽는다(네트워크 0)
-  def best_match(text: str, posts: list[dict] | None = None, min_overlap: int = 2) -> dict | None
+  def best_match(text: str, posts: list[dict] | None = None, min_overlap: int = 1) -> dict | None
   ```
-  `best_match`: 제목 토큰(2자 이상, 조사·`기준`·`차트` 제외) 겹침 `min_overlap` 이상, 없으면 `None`.
+  `best_match`: 제목 토큰(2자 이상) 중 **불용어(`기준`·`차트`·`세상`·`오늘`·`이유`·`정리`·`최고`·`만에`·`그런데`·`다시`·`이번`)** 를 뺀 토큰의 겹침이 `min_overlap`(기본 1) 이상이면 그 글, 없으면 `None`.
+  `recent_posts` 는 `blog_auto/state/blogger_indexed.json` 만 읽는다(네트워크 0). 파일이 없으면 `[]`.
 - `stats_longform/shorts_issue_json.py:build_meta(o)`: `DISCLAIMER` **다음 줄**에 조건부 1줄
   `블로그 정리글: {url}` — `cross_links.load_cfg()["youtube_desc"]["enabled"]` 이고 `best_match(o["title"])` 가 있을 때만. 없으면 **아무 줄도 추가하지 않는다**(기존 테스트 보존).
 - 실패·예외는 전부 삼킨다(설명란 생성이 영상 렌더를 막지 않는다).
@@ -108,7 +109,7 @@
 2. `pick_video`: 토큰 2개 겹치는 영상 선택 / 겹침 0 + keyword 겹침 0 → `None` / 겹침 0 + keyword 겹침 1 → 최신 영상.
 3. `embed_html`: 11자 아닌 video_id → `ValueError`(또는 빈 문자열), 정상 id → `youtube.com/embed/` 포함, `title` 이스케이프.
 4. `build_html(video=...)`: 첫 `<h2>` 뒤에 iframe 1개, iframe 은 `body_markdown` 을 건드리지 않는다 → `checks.cta_count(d["body_markdown"], "blogger_econ")["total"]` 이 video 유무와 **같다**.
-5. `best_match`: 겹침 2 이상 1건 반환 / 1 이하 `None` / `recent_posts` 가 파일 없으면 `[]`.
+5. `best_match`: 주제어 1개 겹침 → 그 글 / 불용어(`기준`·`차트`…)만 겹침 → `None` / `min_overlap=2` 면 1개 겹침은 `None` / `recent_posts` 가 파일 없으면 `[]`.
 6. `build_meta`: `enabled=false` → `"블로그 정리글"` 미포함 / `enabled=true` + 매칭 → `"블로그 정리글: https://…blogspot.com/…"` 1줄·`DISCLAIMER` 뒤 / 상태 파일 없음 → 미포함(예외 0).
 7. `SEO-Q01~Q04`: 질문형 제목 통과 / 평서형 제목 warn / 소제목 질문 0개 warn / 키워드 풀 비면 `keyword_db_missing` warn / `require="block"` 이면 `SEO-Q01` block.
 8. `keyword_pool`: `tmp_path` 에 `trends_archive.db`·`viral_radar.db` 를 최소 스키마로 만들어 키워드 반환, 환경변수 `TRENDS_DB`·`RADAR_DB` 로 갈아 끼운다. **없으면 `[]`**.
@@ -129,7 +130,7 @@ $PY -c "from stats_longform.shorts_issue_json import build_meta; print(build_met
 | G1 | 신규·회귀 pytest 전부 통과(네트워크 0) |
 | G2 | `--url` 재채점에서 `SEO-Q01`~`SEO-Q04` 판정이 표로 출력(12-15 글 = 평서형 제목 → `SEO-Q01` warn 확인) |
 | G3 | `load_videos()` 가 채널 영상 20편 이하 반환, 첫 항목 `video_id` 11자 |
-| G4 | `best_match` 가 위 영상 제목으로 **실제 블로그 글 1건**을 고른다(URL 출력) |
+| G4 | `best_match('일본 금리 31년 만에 최고, 엔화는 19년 만에 816원 최저', recent_posts())` 결과와 **겹친 토큰**을 표로 출력 — 1건이면 그 URL, 0건이면 0건으로 보고(없는 관련성을 만들지 않는다) |
 | G5 | `build_meta` 출력에 `블로그 정리글:` 1줄, `DISCLAIMER` 뒤, 총 길이 5,000자 미만 |
 | G6 | `cross_links.json` 기본값에서 **네이버 경로 비활성** 확인(`naver.enabled is False`) + `checks.py`·`cta_max` 무변경(`git diff --stat` 로 증명) |
 | G7 | `git status` 에 `data/` 없음, `blog_auto/state/youtube_recent.json` 만 스테이징 가능 |
