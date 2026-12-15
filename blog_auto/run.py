@@ -45,7 +45,7 @@ def default_gen(prompt, config=None):
 
 def commit_state(msg: str, runner=subprocess.run) -> bool:
     paths = ["blog_auto/state/status.json", "blog_auto/state/published.md", "blog_auto/state/ledger.jsonl", "blog_auto/state/magazine.json",
-             "blog_auto/state/index_health.json",
+             "blog_auto/state/index_health.json", "blog_auto/state/youtube_recent.json",
              "queue/alerts/latest.json", "queue/alerts/history.jsonl"]
     try:
         paths = [p for p in paths if (config.ROOT / p).exists()]
@@ -308,7 +308,17 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
         prev = []
         entry["warnings"].append("prev_missing")
     d["_prev_links"] = [{"url": x["url"], "title": x["title"]} for x in prev if x.get("published") != day][:2]
-    html_body = publish_blogger.build_html(d, imgs, prev_links=d["_prev_links"])
+    vid = None
+    try:
+        vids = (deps.get("load_videos") or blog_seo_gate.load_videos)()
+        vid = blog_seo_gate.pick_video(d, vids)
+        if not vids:
+            entry["warnings"].append("video_rss_failed")
+    except Exception:
+        entry["warnings"].append("video_rss_failed")
+    if vid:
+        entry["cross_video"] = {"video_id": vid["video_id"], "match": vid["match"]}
+    html_body = publish_blogger.build_html(d, imgs, prev_links=d["_prev_links"], video=vid)
     sg = (deps.get("seo_gate") or blog_seo_gate.gate)(d, slot, html_text=html_body, prev_posts=prev, fb=fb)
     seo_record(sg)
     log(f"[seo] score={sg['score']} pass={sg['pass']}")

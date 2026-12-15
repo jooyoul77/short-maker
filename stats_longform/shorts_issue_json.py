@@ -175,6 +175,19 @@ def install_top_layer(s2, badge: str | None, news_head: str | None) -> None:
     s2.top_layer = top_layer
 
 
+def _blog_line(o: dict) -> list[str]:
+    """설명란 '블로그 정리글' 1줄(#359). 스위치 꺼짐·매칭 없음·어떤 예외든 [] — 설명란 생성은 막지 않는다."""
+    try:
+        from studio.tools import blog_seo_gate, blogger_indexing
+        cfg = blog_seo_gate.load_cfg()["youtube_desc"]
+        if not cfg.get("enabled"):
+            return []
+        m = blogger_indexing.best_match(str(o.get("title", "")))
+        return [f"{cfg.get('label', '블로그 정리글')}: {m['url']}"] if m else []
+    except Exception:
+        return []
+
+
 def build_meta(o: dict) -> str:
     facts = o["facts"]
     m = o.get("meta") or {}
@@ -184,7 +197,8 @@ def build_meta(o: dict) -> str:
     pinned = m.get("pinned") or (f"출처·기준일: {', '.join(srcs)} ({', '.join(dates)}). "
                                  "투자 권유가 아니며 판단과 책임은 본인에게 있습니다.")
     tags = m.get("hashtags") or "#숫자로읽는세상 #shorts"
-    return NL.join(["[제목]", o["title"], "", "[설명]", *desc, "", DISCLAIMER,
+    blog = _blog_line(o)
+    return NL.join(["[제목]", o["title"], "", "[설명]", *desc, "", DISCLAIMER, *blog,
                     "출처: " + " / ".join(srcs), "기준: " + ", ".join(dates), "",
                     "[고정댓글]", pinned, "", "[해시태그]", tags, ""])
 

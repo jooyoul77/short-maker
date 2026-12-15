@@ -70,6 +70,33 @@ def load_state() -> dict:
     return d
 
 
+def recent_posts(limit: int = 20, path=None) -> list[dict]:
+    """상태 파일(blogger_indexed.json)만 읽는다(네트워크 0). 최신 발행일순. 없거나 깨지면 []."""
+    try:
+        p = Path(path) if path else state_paths()[0]
+        items = json.loads(p.read_text(encoding="utf-8")).get("items") or []
+    except Exception:
+        return []
+    items = [i for i in items if isinstance(i, dict) and i.get("url")]
+    return sorted(items, key=lambda i: str(i.get("published", "")), reverse=True)[:limit]
+
+
+def best_match(text: str, posts: list[dict] | None = None, min_overlap: int = 1) -> dict | None:
+    """제목 토큰(2자 이상, 불용어 제외) 겹침이 min_overlap 이상인 글 중 가장 많이 겹치는(동률이면 최신) 1개.
+    반환: 글 항목 + "overlap"(겹친 토큰 목록). 없으면 None."""
+    from studio.tools import blog_seo_gate as g
+    posts = recent_posts() if posts is None else posts
+    want = g.tokens(text)
+    best, best_hit = None, []
+    for p in posts:                                    # recent_posts 순서(최신 먼저)라 동률은 최신이 남는다
+        hit = g.overlap(want, g.tokens(p.get("title", "")))
+        if len(hit) >= min_overlap and len(hit) > len(best_hit):
+            best, best_hit = p, hit
+    if best is None:
+        return None
+    return {**best, "overlap": best_hit}
+
+
 def _counts(items: list[dict]) -> dict:
     c = {"total": len(items), "submitted": 0, "pending": 0, "error": 0, "skipped": 0}
     for it in items:

@@ -21,7 +21,7 @@ def esc(s) -> str:
 
 
 def build_html(draft: dict, images: list[tuple[str, str]], *, youtube: str = config.YOUTUBE_URL,
-               disclaimer: str = config.ECON_DISCLAIMER, prev_links: list[dict] | None = None) -> str:
+               disclaimer: str = config.ECON_DISCLAIMER, prev_links: list[dict] | None = None, video: dict | None = None) -> str:
     """images = [(https url, alt)] — 그래프·표 이미지는 지표표 앞에 둔다. 표는 HTML 로도 항상 넣는다(이미지 실패 대비)."""
     parts = []
     for url, alt in images[:3]:
@@ -45,6 +45,17 @@ def build_html(draft: dict, images: list[tuple[str, str]], *, youtube: str = con
         else:
             parts.append("<p>" + esc(para).replace("\n", "<br>") + "</p>")
     from studio.tools import blog_seo_gate                      # 지연 import(순환 방지)
+    if video:                                                    # 크로스 유입(#359): iframe 은 HTML 에만(body_markdown 무변경 -> cta_count 0)
+        try:
+            emb = blog_seo_gate.embed_html(video)
+            idx = next((i for i, x in enumerate(parts) if x.startswith("<h2>")), None)
+            if idx is not None:
+                parts.insert(idx + 1, emb)
+            else:
+                t = next((i for i, x in enumerate(parts) if x.startswith("<table")), None)
+                parts.insert(t + 1 if t is not None else len(parts), emb)
+        except ValueError:
+            pass
     faq = blog_seo_gate.build_faq(draft)
     parts.append("<h2>자주 묻는 질문</h2>")
     for f in faq:

@@ -1,0 +1,5 @@
+{"schema":"cross_links_v1","updated_at":"2026-12-16",
+ "blogger":{"enabled":true,"mode":"iframe","max":1,"after":"first_h2"},
+ "naver":{"enabled":false,"mode":"link","max":1,"reason":"안전모드·M-004(naver_info cta_max=0) 충돌 — 색인 회복 후 주열님 판단"},
+ "youtube_desc":{"enabled":true,"label":"블로그 정리글","max":1},
+ "question_title":{"require":"warn","scope":["naver_1030","naver_1500","blogger_0800"]}}

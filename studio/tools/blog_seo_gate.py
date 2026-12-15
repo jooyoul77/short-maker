@@ -15,11 +15,17 @@ check_article·gate·score_of 는 소켓을 열지 않는다. fetch_recent_posts
 from __future__ import annotations
 
 import argparse
+import copy
 import json
+import os
 import re
+import sqlite3
 import sys
 import urllib.request
+import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta
 from html.parser import HTMLParser
+from pathlib import Path
 
 HOME = "https://infra-tech-kr.blogspot.com/"
 FEED = HOME + "feeds/posts/default?alt=json&max-results={n}"
@@ -44,6 +50,27 @@ RULE_CODES: dict[str, dict] = {
     "SEO-N04": {"severity": "warn", "slot_scope": "naver", "msg": "문단 길이"},
     "SEO-N05": {"severity": "warn", "slot_scope": "naver", "msg": "소제목 2개 이상"},
     "SEO-N06": {"severity": "block", "slot_scope": "naver", "msg": "CTA 상한"},
+    "SEO-Q01": {"severity": "warn", "slot_scope": "cross_links", "msg": "질문형 롱테일 제목(require=block 이면 block)"},
+    "SEO-Q02": {"severity": "warn", "slot_scope": "cross_links", "msg": "질문형 소제목 1개 이상"},
+    "SEO-Q03": {"severity": "warn", "slot_scope": "cross_links", "msg": "키워드 풀 매칭"},
+    "SEO-Q04": {"severity": "warn", "slot_scope": "cross_links", "msg": "제목 길이 25~60자"},
+}
+
+ROOT = Path(__file__).resolve().parents[2]
+CHANNEL_ID = "UCcOqtzY0wzztS-EkhWFoeUw"
+CHANNEL_RSS = "https://www.youtube.com/feeds/videos.xml?channel_id=" + CHANNEL_ID
+CROSS_CFG_PATH = ROOT / "blog_auto" / "config" / "cross_links.json"
+VIDEO_CACHE_PATH = ROOT / "blog_auto" / "state" / "youtube_recent.json"
+VIDEO_CACHE_HOURS = 12
+VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+STOPWORDS = {"기준", "차트", "세상", "오늘", "이유", "정리", "최고", "만에", "그런데", "다시", "이번"}
+DEFAULT_CROSS_CFG: dict = {
+    "schema": "cross_links_v1", "updated_at": "2026-12-16",
+    "blogger": {"enabled": True, "mode": "iframe", "max": 1, "after": "first_h2"},
+    "naver": {"enabled": False, "mode": "link", "max": 1,
+              "reason": "안전모드·M-004(naver_info cta_max=0) 충돌 — 색인 회복 후 주열님 판단"},
+    "youtube_desc": {"enabled": True, "label": "블로그 정리글", "max": 1},
+    "question_title": {"require": "warn", "scope": ["naver_1030", "naver_1500", "blogger_0800"]},
 }
 
 
@@ -429,9 +456,232 @@ def _check_naver(draft, slot, fb, out, metrics):
         out.append(_v("SEO-N06", "block", f"CTA {c}개 (상한 {limit}개)", "CTA 문구를 줄인다"))
 
 
+# ---------------------------------------------------------------- 크로스 유입 (#359)
+def load_cfg(path=None) -> dict:
+    """cross_links.json 을 읽는다. 파일이 없거나 깨지면 기본값. 섹션 단위로 기본값에 덮어쓴다."""
+    cfg = copy.deepcopy(DEFAULT_CROSS_CFG)
+    p = Path(path) if path else CROSS_CFG_PATH
+    try:
+        raw = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        raw = None
+    if isinstance(raw, dict):
+        for k, v in raw.items():
+            if isinstance(v, dict) and isinstance(cfg.get(k), dict):
+                cfg[k].update(v)
+            else:
+                cfg[k] = v
+    qt = cfg["question_title"]
+    if qt.get("require") not in ("warn", "block"):
+        print(f"[cross_links] question_title.require={qt.get('require')!r} 잘못된 값 -> warn", file=sys.stderr)
+        qt["require"] = "warn"
+    return cfg
+
+
+def tokens(text: str, stop: set | None = None) -> list[str]:
+    """2자 이상 한글·영숫자 토큰(중복 제거, 순서 유지). 불용어는 뺀다."""
+    stop = STOPWORDS if stop is None else stop
+    out: list[str] = []
+    for t in re.findall(r"[가-힣A-Za-z0-9]+", text or ""):
+        if len(t) >= 2 and t not in stop and t not in out:
+            out.append(t)
+    return out
+
+
+def _tok_eq(a: str, b: str) -> bool:
+    """같은 토큰이거나, 한쪽이 다른 쪽의 접두(조사 차이: 금리 / 금리가). 둘 다 2자 이상일 때만."""
+    return a == b or a.startswith(b) or b.startswith(a)
+
+
+def overlap(a_tokens: list[str], b_tokens: list[str]) -> list[str]:
+    """a 의 토큰 중 b 와 겹치는 것."""
+    return [a for a in a_tokens if any(_tok_eq(a, b) for b in b_tokens)]
+
+
+def _first_para(draft: dict) -> str:
+    paras = parse_markdown_structure(draft.get("body_markdown", ""))["paragraphs"]
+    return paras[0] if paras else ""
+
+
+def _http_text(url: str) -> str:
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 blog-seo-gate"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return r.read().decode("utf-8")
+
+
+def parse_channel_rss(xml_text: str) -> list[dict]:
+    ns = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015"}
+    out = []
+    for e in ET.fromstring(xml_text).findall("a:entry", ns):
+        vid = (e.findtext("yt:videoId", "", ns) or "").strip()
+        if VIDEO_ID_RE.match(vid):
+            out.append({"video_id": vid, "title": (e.findtext("a:title", "", ns) or "").strip(),
+                        "published": (e.findtext("a:published", "", ns) or "")[:19]})
+    return sorted(out, key=lambda v: v["published"], reverse=True)
+
+
+def fetch_channel_videos(fetcher=None, limit: int = 20) -> list[dict]:
+    """채널 RSS 1회 -> [{"video_id","title","published"}] 최신순. fetcher(url)->str."""
+    return parse_channel_rss((fetcher or _http_text)(CHANNEL_RSS))[:limit]
+
+
+def load_videos(cache_path=None, fetcher=None) -> list[dict]:
+    """캐시(12시간 이내) 우선 -> RSS -> 오래된 캐시 -> []. 성공 시 캐시를 쓴다. 예외 0."""
+    p = Path(cache_path) if cache_path else VIDEO_CACHE_PATH
+    cached, fresh = [], False
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+        cached = [v for v in d.get("items", []) if VIDEO_ID_RE.match(str(v.get("video_id", "")))]
+        age = datetime.now() - datetime.strptime(d["fetched_at"], "%Y-%m-%d %H:%M:%S")
+        fresh = bool(cached) and age < timedelta(hours=VIDEO_CACHE_HOURS)
+    except Exception:
+        pass
+    if fresh:
+        return cached
+    try:
+        vids = fetch_channel_videos(fetcher)
+    except Exception:
+        return cached
+    if vids:
+        try:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps({"fetched_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "items": vids},
+                                    ensure_ascii=False, indent=1), encoding="utf-8")
+        except Exception:
+            pass
+    return vids or cached
+
+
+def pick_video(draft: dict, videos: list[dict], cfg: dict | None = None) -> dict | None:
+    """결정론. 제목·keyword·첫 문단 토큰이 2개 이상 겹치는 영상 중 최신 1개.
+    없으면 keyword 가 겹치는 영상 중 최신 1개. 그것도 없으면 None(없는 관련성을 만들지 않는다)."""
+    cfg = cfg or load_cfg()
+    if not cfg.get("blogger", {}).get("enabled") or not videos:
+        return None
+    vids = sorted(videos, key=lambda v: v.get("published", ""), reverse=True)
+    dt = tokens(" ".join([str(draft.get("title", "")), str(draft.get("keyword", "")), _first_para(draft)]))
+    kt = tokens(str(draft.get("keyword", "")))
+
+    def res(v, n):
+        return {"video_id": v["video_id"], "title": v.get("title", ""),
+                "url": "https://www.youtube.com/watch?v=" + v["video_id"], "match": n}
+    for v in vids:
+        n = len(overlap(dt, tokens(v.get("title", ""))))
+        if n >= 2 and VIDEO_ID_RE.match(str(v.get("video_id", ""))):
+            return res(v, n)
+    for v in vids:
+        n = len(overlap(kt, tokens(v.get("title", ""))))
+        if n >= 1 and VIDEO_ID_RE.match(str(v.get("video_id", ""))):
+            return res(v, n)
+    return None
+
+
+def embed_html(video: dict, *, max_width: int = 560) -> str:
+    vid = str((video or {}).get("video_id", ""))
+    if not VIDEO_ID_RE.match(vid):
+        raise ValueError("video_id 는 11자(영문·숫자·_-)여야 한다")
+    from html import escape
+    h = round(max_width * 315 / 560)
+    return (f'<p style="text-align:center"><iframe width="{int(max_width)}" height="{h}" '
+            f'src="https://www.youtube.com/embed/{vid}" title="{escape(str(video.get("title", "")), quote=True)}" '
+            f'frameborder="0" allowfullscreen loading="lazy"></iframe></p>')
+
+
+def naver_link_line(video: dict | None, cfg: dict | None = None, mode: str = "normal") -> str:
+    """네이버 글용 유튜브 링크 1줄. 기본 꺼짐. 안전모드(safe)에서는 스위치와 무관하게 항상 빈 문자열."""
+    cfg = cfg or load_cfg()
+    if mode == "safe" or not cfg.get("naver", {}).get("enabled") or not video:
+        return ""
+    return "영상으로 보기: " + (video.get("url") or "https://www.youtube.com/watch?v=" + str(video.get("video_id", "")))
+
+
+# ---------------------------------------------------------------- 질문형 롱테일 (SEO-Q*)
+_Q_END = ("까요", "나요", "인가요", "을까", "될까", "일까")
+_Q_WORD = ("왜", "어떻게", "얼마", "뭐가", "무엇이", "어디서", "언제")
+
+
+def is_question(text: str) -> bool:
+    t = (text or "").strip()
+    return t.endswith("?") or t.endswith("？") or any(w in t for w in _Q_END) or any(w in t for w in _Q_WORD)
+
+
+def _ro_connect(path: Path):
+    if not path.is_file():
+        return None
+    con = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True, timeout=10)
+    return con
+
+
+def keyword_pool(limit: int = 200) -> list[str]:
+    """trends_archive(keyword_stats gap 순 + 최근 7일 trends) + viral_radar searches. 읽기 전용, DB 없으면 []."""
+    out: list[str] = []
+
+    def add(k):
+        k = str(k or "").strip()
+        if k and k not in out:
+            out.append(k)
+    try:
+        from studio.tools import trend_keywords as tk
+        con = _ro_connect(tk.db_path())
+        if con:
+            try:
+                for (k,) in con.execute("SELECT keyword FROM keyword_stats ORDER BY gap DESC LIMIT ?", (limit,)):
+                    add(k)
+                cut = (datetime.now() - timedelta(days=7)).strftime("%Y-%m-%d")
+                for (k,) in con.execute("SELECT keyword FROM trends WHERE fetched_at >= ? ORDER BY fetched_at DESC LIMIT ?", (cut, limit)):
+                    add(k)
+            finally:
+                con.close()
+    except Exception:
+        pass
+    try:
+        from studio import radar_db
+        con = _ro_connect(radar_db.db_path())
+        if con:
+            try:
+                for (k,) in con.execute("SELECT keyword FROM searches ORDER BY id DESC LIMIT ?", (limit,)):
+                    add(k)
+            finally:
+                con.close()
+    except Exception:
+        pass
+    return out[:limit]
+
+
+def _check_question(draft: dict, slot: str, out: list, metrics: dict, cfg: dict) -> None:
+    qt = cfg["question_title"]
+    if slot not in (qt.get("scope") or []):
+        return
+    title = str(draft.get("title", "")).strip()
+    st = parse_markdown_structure(draft.get("body_markdown", ""))
+    heads = [h for h in st["h1"] + st["h2"] + st["h3"]
+             if not h.startswith("Q.") and not h.startswith("자주 묻는 질문")]      # FAQ 블록 소제목은 제외
+    metrics["question_title"] = is_question(title)
+    if not is_question(title):
+        sev = "block" if qt.get("require") == "block" else "warn"
+        out.append(_v("SEO-Q01", sev, "질문형 롱테일 제목 권장(평서형 제목)",
+                      "'~언제 갈까요?' '왜 ~일까' 처럼 검색자가 묻는 문장으로 쓴다"))
+    if not any(is_question(h) for h in heads):
+        out.append(_v("SEO-Q02", "warn", "질문형 소제목 없음", "소제목 중 1개를 질문으로 쓴다(예: 왜 지금 나왔나?)"))
+    pool = keyword_pool(200)
+    if not pool:
+        out.append(_v("SEO-Q03", "warn", "keyword_db_missing: 키워드 풀 비어 있음(판정 보류)", "trend_keywords·viral_radar 수집 후 재채점"))
+    else:
+        text_t = tokens(" ".join([title] + heads))
+        hit = next((k for k in pool if k in " ".join([title] + heads) or overlap(text_t, tokens(k))), None)
+        metrics["keyword_hit"] = hit or ""
+        if not hit:
+            out.append(_v("SEO-Q03", "warn", "제목·소제목이 키워드 풀 상위 200개와 안 겹친다", "요즘 검색되는 키워드를 제목에 1개 넣는다"))
+    n = len(title)
+    if 0 < n < 25:
+        out.append(_v("SEO-Q04", "warn", f"제목 {n}자: 롱테일 어절 부족(25자 이상 권장)", "수식어·상황을 붙여 25자 이상으로"))
+    elif n > 60:
+        out.append(_v("SEO-Q04", "warn", f"제목 {n}자: 너무 김(60자 이하)", "60자 이내로 줄인다"))
+
+
 # ---------------------------------------------------------------- 진입
 def check_article(draft: dict, slot: str, *, html_text: str | None = None, prev_posts: list[dict] | None = None,
-                  fb: dict | None = None) -> dict:
+                  fb: dict | None = None, cross_cfg: dict | None = None) -> dict:
     if fb is None:
         try:
             from blog_auto import feedback
@@ -444,6 +694,10 @@ def check_article(draft: dict, slot: str, *, html_text: str | None = None, prev_
         _check_blogger(draft, html_text, prev_posts, out, metrics)
     elif slot in NAVER_SLOTS:
         _check_naver(draft, slot, fb, out, metrics)
+    try:
+        _check_question(draft, slot, out, metrics, cross_cfg or load_cfg())
+    except Exception as e:                       # 보조 규칙이 발행을 막지 않는다
+        metrics["question_check_error"] = type(e).__name__
     block = [v for v in out if v["severity"] == "block"]
     warn = [v for v in out if v["severity"] == "warn"]
     return {"slot": slot, "score": score_of(out), "pass": not block, "block": block, "warn": warn, "metrics": metrics}

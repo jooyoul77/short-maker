@@ -74,3 +74,19 @@ def test_graph_cut_bad_numbers_exit_2(tmp_path):
     f = order(tmp_path, graph_cut={"beat": 1, "title": "금리", "prev": 3.75, "close": 4.0, "pct": 1.0})
     r = run(f, tmp_path)
     assert r.returncode == 2 and "graph_cut" in r.stdout
+
+
+# ── #359 설명란 블로그 정리글 슬롯 ─────────────────────────────────────
+def test_meta_blog_line_only_when_matched(tmp_path, monkeypatch):
+    import json
+    from stats_longform.shorts_issue_json import build_meta
+    st = tmp_path / "blog_auto" / "state"
+    st.mkdir(parents=True)
+    (st / "blogger_indexed.json").write_text(json.dumps({"schema": "blogger_indexed_v1", "items": [
+        {"url": "https://x.blogspot.com/2026/12/yen.html", "title": "엔화 816원 일본 금리 분석", "published": "2026-12-15"}]}), encoding="utf-8")
+    monkeypatch.setenv("BLOGGER_INDEX_ROOT", str(tmp_path))
+    o = {"title": "일본 금리 31년 만에 최고", "hook": ["a", "b"], "facts": [{"text": "x", "source": "CME", "as_of": "2026-12-09"}]}
+    lines = build_meta(o).split("\n")
+    i = next(k for k, ln in enumerate(lines) if ln.startswith("투자 권유가 아닌") or "투자 권유가 아닌" in ln)
+    assert lines[i + 1] == "블로그 정리글: https://x.blogspot.com/2026/12/yen.html"
+    assert "블로그 정리글" not in build_meta({**o, "title": "가습기 필터 교체 시기"})
