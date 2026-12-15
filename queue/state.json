@@ -5382,12 +5382,18 @@
     "qk_1e894dc78aac2ccb": {
       "name": "claude_task_354_fusion_remotion_build.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:7776:2026-12-15T07:35:06",
+        "pid": 7776,
+        "acquired_at": "2026-12-16 00:18:38",
+        "expires_at": "2026-12-16 00:28:38",
+        "renewed_at": "2026-12-16 00:18:38"
+      },
       "created_at": "2026-12-16 00:07:32",
-      "updated_at": "2026-12-16 00:07:32",
+      "updated_at": "2026-12-16 00:18:38",
       "pending_since": "2026-12-16 00:07:32",
       "next_retry_at": null,
       "last_error": null,
