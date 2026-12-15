@@ -50,7 +50,7 @@ git log --oneline -1
 python tools\broadcast_331_demo.py --selftest
 python -m pytest tests\test_broadcast_331.py tests\test_anchor_voice.py -q
 ```
-- 기대: HEAD `9b85f3a` 이상 · `SELFTEST 통과` · **27 passed**.
+- 기대: HEAD `9b85f3a` 이상 · `SELFTEST 통과` · **28 passed**.
 - `[ALERT:blocked] A안 배경을 찾지 못했습니다` 가 나오면:
   `copy "G:\내 드라이브\shorts-queue\studio_328\studio328_a_z_image_turbo_3281_1920x1080.png" rendered\studio_328\` 후 다시 실행.
 
@@ -96,7 +96,7 @@ dir "G:\내 드라이브\shorts-queue\broadcast_331"
 통과 기준:
 - **1920×1080 · 30fps · aac 48000Hz · 38~58초**
 - `voice.blocks` **3개**, 각 `dur` 12~25초, `timing_source` 가 `whisper_align`
-- `voice.gate.pass` **true**, 각 블록 `numbers_missing` **[]**, `cer` ≤ 0.18
+- `voice.gate.pass` **true**, 각 블록 `numbers_missing` **[]**, `cer` ≤ 0.18 (숫자는 한글 수사·아라비아 표기 모두 같은 값으로 본다)
 - `voice.bgm.ratio_db` 가 **-28 근처**(-27.5~-28.5), `clipped_samples` **0**
 - `clips.dissolves` **2**, `clips.total` == `voice.duration` (±0.08)
 - `render.black.count` **0**

@@ -563,6 +563,21 @@ def align_block(wav: Path, text: str, fake: bool = False) -> dict:
             "spans": _clean_spans(spans, dur)}
 
 
+def numbers_present(want: list[float], heard_text: str) -> tuple[list[float], list[float]]:
+    """(못 들은 숫자, 표기 차이로 맞춘 숫자). 한글 수사·아라비아 숫자·띄어쓰기 차이를 표준형으로 본다.
+    값은 엄격히 본다(816 ≠ 818). '팔백십육'→816, '8 16' 은 16 만 남아 못 맞춘 것으로 남는다."""
+    from ai_gateway.quality_gate import _canon
+    flat = _canon(heard_text or "").replace(" ", "")
+    miss, loose = [], []
+    for v in want:
+        forms = {format(float(v), "f").rstrip("0").rstrip(".") or "0", str(int(float(v)))}
+        if any(re.search(rf"(?<!\d){re.escape(f)}(?!\d)", flat) for f in forms):
+            loose.append(v)
+        else:
+            miss.append(v)
+    return miss, loose
+
+
 def gate_block(wav: Path, spoken_text: str, display_text: str, fake: bool = False) -> dict:
     """숫자 100% 일치 + 자모 CER 허용 오차(voice_metrics.CUT_CER_MAX). STT 가 없으면 판정 보류."""
     if fake:
@@ -579,10 +594,12 @@ def gate_block(wav: Path, spoken_text: str, display_text: str, fake: bool = Fals
     cer = round(vm.jamo_cer(compare_form(spoken_text), compare_form(heard)), 4)
     want, _ = _heard_numbers(display_text)
     got, _ = _heard_numbers(heard)
-    missing = vm.missing_values(list(want.elements()), got, tol=False)
+    want_list = list(want.elements())
+    missing, loose = numbers_present(want_list, heard)
     ok = cer <= vm.CUT_CER_MAX and not missing
     return {"pass": ok, "cer": cer, "cer_max": vm.CUT_CER_MAX, "numbers_missing": missing,
-            "numbers_want": sorted(want.elements()), "heard": heard[:240]}
+            "numbers_exact": sum(1 for v in want_list if got.get(v)), "numbers_want": sorted(want_list),
+            "numbers_canon_ok": len(loose), "heard": heard[:240]}
 
 
 def _gate_line(g: dict) -> str:

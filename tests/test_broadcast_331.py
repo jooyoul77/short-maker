@@ -164,3 +164,14 @@ def test_hold_covers_audio():
     cues = [{"id": "a", "start": 0.55, "dur": 2.0, "hold": 2.3},
             {"id": "b", "start": 2.85, "dur": 1.5, "hold": 2.4}]
     assert abs(cues[0]["start"] + cues[0]["hold"] - cues[1]["start"]) < 1e-6
+
+
+# ---------------------------------------------------------------- v3: 숫자 게이트 표기 관용
+def test_numbers_present_tolerates_notation_not_value():
+    want = [100.0, 816.0, 19.0, 31.0]
+    miss, loose = b.numbers_present(want, "백 엔이 팔백십육 원까지, 십구년 만에, 삼십일년 만에")
+    assert miss == [] and len(loose) == 4                     # 한글 수사도 값으로 읽는다
+    miss2, _ = b.numbers_present(want, "백 엔이 팔백십육 원까지, 십구년 만에, 삼십이년 만에")
+    assert miss2 == [31.0]                                     # 값이 다르면 못 들은 것(818≠816)
+    miss3, _ = b.numbers_present(want, "백 엔이 816 원까지 19년 만에 31년 만에")
+    assert miss3 == []                                         # 아라비아 숫자도 통과
