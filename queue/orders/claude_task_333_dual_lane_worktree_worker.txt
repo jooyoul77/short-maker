@@ -1,0 +1,248 @@
+# 작업 #333 — 2차선 멀티 워커: 영상(GPU) 레인 + git worktree 코드 레인
+
+- 기준 커밋: `main` = `c86cc2a` (코드 기준 `3f423da`) · GPS/GPU: **불필요**(렌더·ComfyUI·업로드 없음, git 은 로컬만)
+- 롤백: `git revert <이 커밋>` 한 번. 파일 단위로는 `git checkout c86cc2a -- studio/worker.py studio/queue/runner.py studio/queue/store.py CLAUDE.md && del studio\gitlock.py tools\git_push_locked.py`
+- 불가침: **`queue/` 는 읽지도 쓰지도 `git add` 하지 않는다**(이 지시서를 돌리는 워커의 폴더다) · `studio/.env`·`.env` 는 열지도 출력하지도 않는다 · 워커 재시작(`24_restart_worker.bat`)·`schtasks` 금지
+- 작성: 금떵이 2026-12-15 · 성격: **코드 수정 + 단위 테스트 + 보고서.** 새 패키지 설치 없음 · 네트워크 호출 없음(테스트는 `tmp_path` 로컬 git 만)
+
+## 0. 확정된 사실 — 다시 조사하지 않는다 (2026-12-15 이 코드에서 직접 확인)
+
+1. **기본 실행 경로는 `--git-store`** (`studio/worker.py` 1736행 `ap.add_argument("--git-store", ..., default=True)` → `run_store()` → `studio/queue/runner.py` `StoreRunner`). `HEAVY_LOCK`·`LIGHT_TASK_RE`·`task_lock`·`ThreadPoolExecutor` 가 모여 있는 1737~1826행 루프는 **`--no-git-store`(예전 경로)** 다. → **두 경로를 모두 고쳐야** 실제로 2차선이 돈다. 이번 작업의 핵심 발견이다.
+2. 지금의 동시성 규칙:
+   | 위치 | 지금 | 이번에 |
+   |---|---|---|
+   | `worker.py:95` | `HEAVY_LOCK = threading.Lock()` — GPU·렌더·일반 코드 task 공용 | 그대로 두고 `CODE_LOCK` 을 **추가** |
+   | `worker.py:1503` | `LIGHT_TASK_RE = re.compile(r"extract_sub\|light\|parallel\|병렬", re.I)` | **글자 하나도 바꾸지 않는다** |
+   | `worker.py:1506` | `task_lock(name)` → light 면 `nullcontext()`, 아니면 `HEAVY_LOCK` | `lane_lock(lane)` 로 확장하고 `task_lock` 은 호환 래퍼로 |
+   | `worker.py:1517` | `process_task(q, f, fh, light=False, result=None)` — `cwd=str(ROOT)` 로 `claude -p` 실행, 실행 전 `snapshot()` | `lane: str = "heavy"` 인자 추가, 코드 레인은 cwd=worktree |
+   | `worker.py:1248` `snapshot()` / `1240` `_git()` | `cwd=str(ROOT)` 고정 | `root=` 인자(기본 ROOT) 추가 |
+   | `runner.py:59` | `light(it)` = light task 인가 | `lane(it, data)` = light / code / heavy |
+   | `runner.py:147` | `if it["key"] in self.keys or (not light and self.heavy): continue` | heavy 는 `self.heavy`, code 는 `self.code` 로 **따로** 센다(1 GPU + 1 코드 동시 허용) |
+   | `runner.py:73` | `execute()` — `with w.task_lock(name)` | `with w.lane_lock(lane)` + 코드면 worktree 준비·마무리 |
+   | `store.py:29` `GIT_LOCK`(프로세스 안 threading.Lock) · `76` `pull()` · `89` `sync()` | queue/ 전이마다 `pull --ff-only`/`commit`/`push` | 이 git 구간을 **공통 파일 락**(`git_push.lock`) 안으로 넣는다 |
+   | `store.py:214` `poll()` | `ready()` 항목에는 **`data` 가 없다**(`claim()` 만 data 를 준다) | `path_of()` 로 앞 4KB 만 읽어 헤더를 본다 |
+3. `queue/` 상태머신(claim/done/lease)은 **건드리지 않는다**. 중복 실행 0건은 지금 구조 그대로 유지된다.
+4. `git worktree` 를 쓰는 코드는 지금 저장소에 **하나도 없다**(`grep -rn worktree` 결과 0).
+
+## 1. 라우팅 규칙 (이 정규식 그대로 — 다르게 만들지 않는다)
+
+```python
+CODE_TASK_RE = re.compile(r"_code_|code_only", re.I)          # 파일명
+LANE_HEADER_RE = re.compile(r"\A\ufeff?(?:[ \t]*\r?\n)*[ \t]*#[ \t]*lane:[ \t]*code[ \t]*(?:\r?\n|\Z)", re.I)
+                                                              # 지시서 첫 줄(첫 비어있지 않은 줄)이 정확히 `# lane: code`
+def lane_of(name: str, data: bytes | None = None) -> str:
+    """light > code > heavy. light 는 지금 동작 100% 유지가 우선이다."""
+    if LIGHT_TASK_RE.search(name):
+        return "light"
+    if CODE_TASK_RE.search(name):
+        return "code"
+    if data and LANE_HEADER_RE.search(data[:4096].decode("utf-8-sig", "replace")):
+        return "code"
+    return "heavy"
+```
+- 헤더는 **첫 줄일 때만** 인정한다. 문서·설명 중간에 나오는 `# lane: code` 예시 글자에 낚이지 않게 하려는 것이고, 이 규칙을 테스트로 고정한다.
+- `lane=light` 는 락 없음·`haiku`·progress 미기록, 그대로. **light 가 code 보다 우선**(이름에 둘 다 있으면 light) — 기존 `LIGHT_TASK_RE` 동작을 절대 깨지 않기 위해서다.
+- 명시가 없으면 전부 `heavy` → **기존 동작과 100% 같다.**
+
+## 2. 구현 사양
+
+### 2-1. 새 파일 `studio/gitlock.py` (약 70줄)
+```python
+"""git push 직렬화 락 (#333). 프로세스 안 스레드 + 프로세스 밖 파일 락을 함께 잡는다."""
+LOCK_NAME = "git_push.lock"
+def lock_path(root=None) -> Path:
+    # ① os.environ["GIT_PUSH_LOCK_FILE"] ② (SHORTS_MAIN_ROOT or root or ROOT)/output/worker/git_push.lock
+def push_lock(root=None, timeout: float = 180.0):   # @contextmanager
+def held_count() -> int        # 테스트용: 지금 이 프로세스에서 잡힌 횟수
+```
+- 같은 경로 문자열 → 같은 `threading.Lock`(모듈 dict, `resolve()` 키) + 그 파일에 OS 락(`msvcrt.locking(fh, LK_NBLCK, 1)` / `fcntl.flock(LOCK_EX|LOCK_NB)`)을 0.2초 간격 재시도. `timeout` 초과면 `TimeoutError("git push 락 대기 초과")`.
+- 파일은 `output/`(gitignore) 아래라 커밋되지 않는다. `mkdir(parents=True)`.
+- `held_count()` 는 진입 시 +1, 종료 시 -1 (테스트가 "push 는 락 안에서만" 을 확인한다).
+
+### 2-2. `studio/worker.py` — 상수·헬퍼 (1503행 근처)
+```python
+CODE_LOCK = threading.Lock()                 # 코드 레인 전용. HEAVY_LOCK 과 별개다
+CODE_LANE_DIR = Path(os.environ.get("SHORTS_CODE_LANE") or (ROOT.parent / "shorts-maker-code-lane"))
+CODE_LANE_ENABLED = str(os.environ.get("SHORTS_CODE_LANE", "")).strip().lower() not in ("0", "off", "false")
+CODE_LANE_STATE = LOG_DIR / "code_lane.json"     # 마지막 준비·푸시 결과
+LANE_VENV_PY = ROOT / "studio" / ".venv" / "Scripts" / "python.exe"
+```
+`lane_lock(lane)`:
+```python
+def lane_lock(lane: str):
+    """light=락 없음, code=CODE_LOCK, heavy=HEAVY_LOCK."""
+    if lane == "light":
+        return nullcontext()
+    return CODE_LOCK if lane == "code" else HEAVY_LOCK
+
+def task_lock(name: str):        # 기존 호출부·테스트 호환용. 이름만으로 lane 을 정한다.
+    return lane_lock(lane_of(name))
+```
+
+### 2-3. worktree 준비·마무리 (`worker.py`, `git_queue_fetch` 아래쯤)
+```python
+def _lane_git(args, repo, timeout=300) -> tuple[int, str]     # _git_cap 그대로 재사용
+def code_lane_prepare(fh=None) -> Path        # 실패는 RuntimeError(reason) — 호출부가 처리
+def code_lane_finalize(wt: Path, task_name: str, fh=None) -> dict
+```
+`code_lane_prepare` 순서(멱등):
+1. `CODE_LANE_ENABLED` 가 False → `RuntimeError("SHORTS_CODE_LANE=off")`.
+2. `git -C ROOT worktree prune` (실패 무시).
+3. 등록 확인: `git -C ROOT worktree list --porcelain` 에 `wt` 경로가 있고 `git -C wt rev-parse --git-dir` 가 성공하면 **재사용**
+   - `git -C wt fetch origin main` (실패해도 **치명적이지 않다** — origin 없는 테스트 저장소를 위해 계속)
+   - `git -C wt log --oneline origin/main..HEAD` 결과가 있으면 **미푸시 커밋 n개** 를 `code_lane.json` 에 남기고 로그(잃지 않기 위한 기록)
+   - `git -C wt reset --hard origin/main` (origin/main 이 없으면 `HEAD` 유지), `git -C wt clean -fd`(**`-x` 금지** — 무시된 캐시 보존)
+4. 없거나 깨졌으면: `git -C ROOT worktree remove --force <wt>` (실패 무시) → 빈 폴더면 `rmdir` → `git -C ROOT worktree add --detach <wt> origin/main` (origin/main 없으면 `--detach <wt> HEAD`).
+5. 성공하면 `{"at":..., "path": str(wt), "head": <sha>, "created": bool}` 를 `code_lane.json` 에 쓰고 `wt` 반환. **네트워크 clone/pull 로 다른 폴더를 만들지 않는다** — worktree 만 쓴다.
+6. 한 번이라도 `RuntimeError` 면 호출부는 **task 를 실행하지 않고 `executed=False` 로 돌려보낸다**(= 큐가 600초 뒤 재시도, 시도 횟수 안 깎임, claude 호출 0회). 이게 안전한 쪽이다: 같은 tree 에서 GPU 렌더와 코드 수정이 겹치는 것보다 낫다.
+
+`code_lane_finalize(wt, task_name, fh)`:
+1. `git -C wt add -A -- .` (worktree 안에서만. `queue/` 는 worktree 에도 있으니 **`:(exclude)queue`** 를 붙인다)
+2. `git -C wt diff --cached --quiet` → 0 이 아니면 `git -C wt commit -m "lane(code): <task_name>"`.
+3. `with gitlock.push_lock(ROOT):` 안에서 `fetch origin main` → `rebase origin/main`(실패하면 `rebase --abort` 후 `push_ok=False`) → `push origin HEAD:main`. 거부되면 fetch+rebase+push **딱 1회** 재시도.
+4. 결과 dict `{"push_ok": bool, "commits": n, "head": sha, "error": "..." }` 를 `code_lane.json` 에 병합 기록하고 로그 `[lane] 코드 push 완료 <sha>` / `[lane] 코드 push 실패 — worktree 에 커밋 남음: <이유>`.
+5. **push 실패는 task 실패가 아니다**(클로드 실행은 성공했고, 재실행하면 4시간짜리 작업을 또 시킨다). `process_task` 는 `ok=True` 를 유지하고 결과 로그에 남긴다.
+- 미푸시 커밋은 worktree 에 그대로 남는다 → 지시서·보고서에 그 경로를 적어 사람이 이어받게 한다.
+
+### 2-4. `process_task(..., lane: str = "heavy")`
+- 맨 앞: `light = light or lane == "light"` (기존 호출부 호환).
+- 로그인 확인 **뒤**, `shutil.move` **전에** 코드 레인 준비:
+  ```python
+  wt = None
+  if lane == "code":
+      try: wt = code_lane_prepare(fh)
+      except Exception as e:
+          log(f"[lane] 2차선 준비 실패 - 실행 보류(재시도): {e}", fh)
+          result["reason"] = f"2차선 준비 실패: {e}"; return False      # executed 는 False 그대로
+  ```
+- `work = wt or ROOT`; `snapshot(name, fh, root=work)`; `subprocess.run(cmd, ..., cwd=str(work))`.
+- `env = claude_env()` 에 코드 레인일 때만 추가:
+  `SHORTS_LANE="code"`, `SHORTS_MAIN_ROOT=str(ROOT)`, `SHORTS_WORKTREE=str(wt)`, `GIT_PUSH_LOCK_FILE=str(gitlock.lock_path(ROOT))`, `PATH` 앞에 `LANE_VENV_PY.parent`(존재할 때만).
+- 클로드가 `rc==0` 이고 `lane=="code"` 면 `code_lane_finalize(wt, name, fh)` 를 부른 뒤 `ok=True` 유지.
+- 나머지(진행률·usage·결과 로그·실패 처리)는 **한 줄도 바꾸지 않는다.**
+
+### 2-5. `studio/queue/runner.py`
+```python
+self.code: set = set()          # __init__ 에 추가
+
+def lane(self, it, data: bytes | None = None) -> str:
+    if it["kind"] != "task": return "heavy"          # 주문·직행은 지금처럼 HEAVY_LOCK
+    return self.w.lane_of(it["name"], data)
+```
+`step()` 의 poll 루프:
+```python
+for it in self.store.poll(busy=bool(self.keys)):
+    data = None
+    if it["kind"] == "task":
+        p = self.store.path_of(it["key"], it)
+        try: data = p.read_bytes()[:4096] if p else None
+        except OSError: data = None
+    lane = self.lane(it, data)
+    if it["key"] in self.keys or (lane == "heavy" and self.heavy) or (lane == "code" and self.code):
+        continue
+    ... (bridge/로그인 확인은 지금 그대로, `light = lane == "light"`)
+    claim 뒤: `if lane == "heavy": self.heavy.add(key)` / `elif lane == "code": self.code.add(key)`
+```
+`execute()`: `lane = w.lane_of(name, item["data"])` → `with w.lane_lock(lane): ok = w.process_task(qq, f, self.fh, light=(lane=="light"), lane=lane, result=info)`; `finally` 에서 `self.code.discard(key)` 도.
+
+### 2-6. `studio/queue/store.py` (2줄)
+`pull()` 의 `with GIT_LOCK:` 본문과 `sync()` 의 `with GIT_LOCK:` 본문을 `with gitlock.push_lock(self.root):` 로 **한 겹 더** 감싼다(안쪽 `GIT_LOCK` 은 그대로 둔다). import 는 `from studio import gitlock`. 그 외 로직 변경 없음.
+- 잠금 순서 고정: **`GIT_LOCK` → `push_lock`** 그리고 **`CODE_LOCK` → `push_lock`**. `push_lock` 을 잡은 채 다른 락을 잡지 않는다(교착 방지).
+
+### 2-7. 새 파일 `tools/git_push_locked.py` (약 40줄)
+`python tools/git_push_locked.py -m "커밋 메시지" [--repo 경로]` — `git add -A -- . :(exclude)queue` → 변경 있으면 commit → `push_lock` 안에서 `fetch origin main`/`rebase origin/main`/`push origin HEAD:main` → rc 반환. **영상·일반(heavy) task 지시서가 직접 `git push` 하는 대신 이걸 쓰게** 하려는 도구다(2차선이 켜지면 heavy 클로드의 push 도 같은 락을 지난다). `--help` 만 확인하고 테스트에서는 실행하지 않는다.
+
+### 2-8. `CLAUDE.md` — "워커·테스트·비밀" 절 끝에 4줄 추가(그 이상 손대지 않는다)
+```
+- 2차선(#333): 코드 task 는 파일명에 `_code_`/`code_only`, 또는 지시서 **첫 줄** `# lane: code` → 별도 worktree(`D:\shorts-maker-code-lane`)에서 `CODE_LOCK` 으로 돈다(영상 렌더와 동시 실행 허용).
+- 코드 레인 지시서는 **커밋·push 하지 않는다** — 워커가 `git_push.lock` 안에서 대신 커밋·push 한다.
+- 코드 레인의 테스트: `D:\shorts-maker\studio\.venv\Scripts\python.exe -m pytest tests\<파일> -q` (worktree 에 `.venv`·`.env` 는 없다).
+- `git push` 가 필요한 일반 지시서는 `python tools/git_push_locked.py -m "메시지"` 를 쓴다(공통 push 락).
+```
+
+## 3. 테스트 `tests/test_worker_dual_lane_333.py` (신규 · 네트워크·GPU·실제 claude 0)
+
+`tests/test_worker_gitq_lock.py` 의 방식을 그대로 쓴다: `monkeypatch.setattr(worker, "LOG_DIR", tmp_path/"logs")` 등, `DepthLock` 같은 락 깊이 확인, `process_task` 를 가짜로 교체. **최소 이 12건**:
+
+| # | 테스트 | 단언 |
+|---|---|---|
+| 1 | `test_lane_of_by_name` | 기본·`claude_task_9_heavy.txt` → heavy / `claude_task_10_code_fix.txt`·`x_code_only.txt` → code / `..._light_bulk.txt`·`..._parallel.txt`·`...extract_sub...` → light |
+| 2 | `test_lane_of_light_beats_code` | `claude_task_11_code_light.txt` → **light** |
+| 3 | `test_lane_of_header_first_line_only` | `b"# lane: code\n..."` → code · BOM 붙은 것 → code · `b"# 작업\n# lane: code\n"` → **heavy** · `b"# lane: code_only"` → heavy |
+| 4 | `test_code_lock_is_not_heavy_lock` | `worker.CODE_LOCK is not worker.HEAVY_LOCK`; `worker.CODE_LOCK.acquire()` 한 상태에서 `worker.HEAVY_LOCK.acquire(timeout=0.1)` 가 **True**(서로 안 막는다) |
+| 5 | `test_task_lock_routes_code` | `task_lock("claude_task_1_code_x.txt")` 진입 시 `CODE_LOCK.locked()` True·`HEAVY_LOCK.locked()` False; light 는 둘 다 False |
+| 6 | `test_push_lock_serializes` | 두 스레드가 `push_lock(path)` 안에서 카운터를 +1/-1, 최대 동시 진입이 **정확히 1**; `held_count()` 가 0 으로 복귀 |
+| 7 | `test_push_lock_timeout` | 락을 쥔 스레드가 있는 동안 다른 경로에서 `timeout=0.3` → `TimeoutError` |
+| 8 | `test_runner_heavy_and_code_parallel` | 가짜 store 로 heavy task 1 + code task 1 을 poll → 둘 다 claim/실행되고 `self.heavy`·`self.code` 가 **동시에** 비어 있지 않음(실행 중 표시) |
+| 9 | `test_runner_second_code_waits` | code task 2건 + 실행 중 code 1건 → 두 번째는 claim 되지 않는다(`self.code` 가 비지 않았을 때 skip) |
+| 10 | `test_runner_code_uses_code_lock` | `process_task` 가짜로 `lane`·`light`·락 깊이 기록 → lane="code", light=False, `CODE_LOCK` 안·`HEAVY_LOCK` 밖 |
+| 11 | `test_legacy_gitq_route` | `run_git_queue` 에 code/heavy/light 3건 → 각각 code·heavy·light 로 `process_task` 에 전달(예전 경로 회귀) |
+| 12 | `test_code_lane_prepare_and_finalize` (`shutil.which("git")` 없으면 skip) | `tmp_path` 에 `git init`+commit 저장소를 만들고 `SHORTS_CODE_LANE=<tmp>/wt` 로 `code_lane_prepare()` **2회** → 같은 경로 재사용·`HEAD==origin/main` 또는 초기 커밋, `code_lane.json` 생성. `code_lane_finalize` 는 `worker._git_cap` 을 monkeypatch 해 호출 순서(`add`→`commit`→`fetch`→`rebase`→`push HEAD:main`)와 **`push` 가 `gitlock.held_count()>=1` 안에서 불렸는지** 확인 |
+| 13 | `test_finalize_push_fail_keeps_task_ok` | push rc=1 → `finalize["push_ok"] is False`, `code_lane.json` 에 기록, `process_task` 는 True 유지(가짜 claude rc 0) |
+
+- 기존 `tests/test_worker_gitq_lock.py` **10함수·11케이스는 무수정 통과**해야 한다(그 파일을 고치지 않는다). 특히 `test_gitq_paths_under_lock_and_light_bypass` 가 `worker.HEAVY_LOCK` 을 `DepthLock` 으로 바꿔 끼우므로 `lane_lock("heavy")` 가 **모듈 속성 `HEAVY_LOCK` 을 그때그때 읽는지**(함수 안에서 `return HEAVY_LOCK ...`) 확인한다 — 전역을 상수로 캐시하면 그 테스트가 깨진다.
+
+## 4. 규칙 (어기면 이 작업은 실패다)
+
+1. **설치·다운로드 금지** (`pip`/`uv`/모델 받기 없음).
+2. **`queue/` 금지** — 읽기·쓰기·`git add` 전부. `queue/state.json` 을 손으로 고치지 않는다.
+3. **워커 재시작·`schtasks`·`24_restart_worker.bat`·`27_stop_worker.bat` 금지** — 새 코드는 **다음 워커 재시작 때** 적용된다(보고서에 그렇게 적는다).
+4. **유튜브·네이버·드라이브·업로드·발행 금지.** GPU 렌더·ComfyUI 실행 금지.
+5. **`.env` 금지** — 열지도, 출력하지도, 복사하지도 않는다. 새 키를 만들지 않는다.
+6. **`LIGHT_TASK_RE` 정규식·`process()`·`process_direct()`·`validate_order()`·`store.py` 상태머신(claim/complete/fail/release/lease/reconcile)을 바꾸지 않는다.**
+7. **`tests/test_worker_gitq_lock.py`·`tests/test_queue_*` 를 고치지 않는다.**
+8. 지시서당 호출 상한 **18회**. 이미 읽은 파일은 다시 읽지 않는다(위 0·2절에 필요한 행·심볼을 다 적어 두었다).
+
+## 5. 실행 순서
+
+```bat
+cd /d D:\shorts-maker
+git pull --ff-only
+git log --oneline -1                      REM c86cc2a 이상이어야 한다
+D:\shorts-maker\studio\.venv\Scripts\python.exe -m pytest tests\test_worker_gitq_lock.py -q
+```
+기대: `11 passed`. 여기서 깨지면 **고치지 말고 중단·보고**(그 자체가 새 정보).
+
+수정 후:
+```bat
+D:\shorts-maker\studio\.venv\Scripts\python.exe -m pytest tests\test_worker_dual_lane_333.py tests\test_worker_gitq_lock.py -q
+D:\shorts-maker\studio\.venv\Scripts\python.exe -m pytest tests\test_queue_store_190.py tests\test_queue_runner_190.py tests\test_queue_watchdog_190.py tests\test_worker_queue_235.py -q
+D:\shorts-maker\studio\.venv\Scripts\python.exe -c "from studio import worker, gitlock; print(worker.lane_of('claude_task_1_code_x.txt'), worker.lane_of('claude_task_2_x.txt'), worker.CODE_LANE_DIR)"
+D:\shorts-maker\studio\.venv\Scripts\python.exe tools\git_push_locked.py --help
+```
+- 1번: 신규 13건 + 기존 11건 전부 통과. 2번: 있으면 통과, **없는 파일은 건너뛰고 그 사실을 보고**(파일명이 다를 수 있으니 `dir tests\test_queue*.py` 로 실제 이름 확인 후 실행).
+- 3번: `code heavy D:\shorts-maker-code-lane` 이 나와야 한다.
+- 4번: `--help` 가 0 으로 끝나야 한다(실행·push 는 하지 않는다).
+
+### 실패했을 때 (같은 실패를 두 번 반복하지 않는다)
+| 증상 | 대응 |
+|---|---|
+| 기존 `test_worker_gitq_lock.py` 가 깨짐 | 내 변경이 원인이다. 락을 모듈 상수로 캐시했는지부터 본다(monkeypatch 대상). 그것을 먼저 되돌려 11건을 통과시킨 뒤 다시 확장 |
+| `StoreRunner` 테스트가 무한 대기 | `pool.submit` 경로에서 락을 두 번 잡고 있는지 확인. `lane_lock` 은 항목당 **한 번만** |
+| `git worktree add` 실패(이미 등록됨/잠김) | `git -C D:\shorts-maker worktree list` 로 등록 상태 보고 → `worktree prune` 후 1회 재시도. 두 번째도 실패면 **`worktree remove --force` 금지**, 폴더를 `D:\shorts-maker-code-lane-2` 로 바꿔 1회만 시도하고 보고서에 적는다 |
+| `rebase` 충돌 | `rebase --abort`, `push_ok=False` 로 남기고 **강제 push 금지**. worktree 경로·커밋 sha 를 보고서에 |
+| `push_lock` 타임아웃(180초) | 240초로 1회만 올려 재시도, 또 나면 기본값 복구 후 보고 |
+| D 드라이브 여유 부족 | worktree 를 만들지 말고 `code_lane_prepare` 가 RuntimeError 를 내게 두고, 보고서 ④에 여유 공간·실패 사유를 적는다 |
+| pytest 자체가 import 오류 | 새 모듈 import 경로(`from studio import gitlock`)·`studio/gitlock.py` 위치를 확인. `tests/conftest.py` 는 고치지 않는다 |
+
+## 6. 커밋 (코드·시험·보고서만)
+```bat
+git add studio/worker.py studio/queue/runner.py studio/queue/store.py studio/gitlock.py tools/git_push_locked.py CLAUDE.md tests/test_worker_dual_lane_333.py docs/reports/333_dual_lane_worker_report.md
+git commit -m "feat(worker): #333 영상·코드 2차선(git worktree) 멀티 워커 + git push 직렬화"
+git push origin main
+```
+- **`queue/` 경로는 `git add` 하지 않는다**(워커가 `processing/` 으로 옮겨 두어 add 가 실패하면 커밋 전체가 막힌다). `git add -A` 금지, 파일 경로를 하나씩.
+- push 가 거부되면 `git pull --rebase` 후 **1회만** 재시도. 그래도 안 되면 로컬 커밋 그대로 두고 보고(sha 를 적는다).
+
+## 7. 보고서 `docs/reports/333_dual_lane_worker_report.md` (6절)
+① 결과(신규/회귀 통과 수·실행 명령 원문·`lane_of` 3줄 출력) ② 바꾼 파일 표(줄 수 변화, 새 파일 포함) ③ **라우팅·락 표** — light/code/heavy 각각의 락·실행 위치(cwd)·동시 허용 조합(heavy+code O, heavy+heavy X, code+code X, light 무제한), `git_push.lock` 을 지나는 4곳(store pull/sync·code lane finalize·`tools/git_push_locked.py`) ④ 사실·위험: worktree 경로·크기·생성 시간, 코드 레인에 `.venv`·`studio/.env` 가 **없어서** 환경변수·venv python 절대경로로 처리했다는 점, heavy 지시서가 `tools/git_push_locked.py` 를 안 쓰면 여전히 락 밖에서 push 한다는 잔여 위험, **적용 시점=다음 워커 재시작** ⑤ pytest 요약 줄 그대로 ⑥ 실패 시 다음 한 수(그 표 그대로).
+⑤의 로그는 잘라 쓰지 말고 `-q` 마지막 3줄을 그대로 붙인다.
+
+## 8. 마지막 보고 (이 7줄)
+1. 커밋 SHA · 신규/회귀 통과 수
+2. `lane_of` 3줄 출력 원문(`code heavy D:\shorts-maker-code-lane`)
+3. worktree 생성 결과(경로·생성/재사용·걸린 초·크기)
+4. `CODE_LOCK` 를 쓴 파일·함수 목록(한 줄)
+5. `git_push.lock` 을 지나는 지점 4곳이 모두 들어갔는지(예/아니오)
+6. 기존 `test_worker_gitq_lock.py` 11케이스 무수정 통과 여부
+7. 실패·미확인 항목이 있으면 그대로(없으면 "없음"). **커밋·push 는 했는지, 워커 재시작은 하지 않았다는 것**을 명시
