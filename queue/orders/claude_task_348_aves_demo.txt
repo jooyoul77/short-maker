@@ -1,0 +1,216 @@
+# 작업 #348 — agents-video-editing-skills 격리 활용 + 같은 음성·같은 데이터 시범편 (2번 감독 시스템)
+
+작성: 금떵이 2026-12-15 18:45 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash에서 실행
+성격: **리포 코드 0줄 · 리포 밖 격리 clone 1개 · 0원 로컬 생성 배경 4장 · 영상 1편(19초) · 드라이브 업로드 · 보고서 1개.** TTS 0회 · 유료 API 0회 · 인터넷 이미지 0장 · 업로드 0회.
+한 줄: `iamaanahmad/agents-video-editing-skills`(MIT, **SKILL.md 재생북 14개**)를 **`D:\tools\agents-video-editing-skills`** 에 clone 해 그 규칙을 **직접 읽어 적용**하고, 집 PC `Z-Image-Turbo`로 **저작권 문제 없는 실사 배경(객장 전광판·환율판·일본은행)** 을 0원 생성해 **사진 위에 다크 오버레이 + 굵은 환율 그래프 + 임팩트 숫자/뉴스 배지를 합성**한 1920×1080 · 569프레임 시범편을 1번 `#347`과 **같은 조건**(같은 음성·같은 팩트·같은 컷 경계)으로 뽑아 드라이브에 올린다.
+
+> **주열님 확정 ①**(2026-12-15 18:15 카드): "1번 특징 파악 완료 → **바로 2번(agents-video-editing-skills) 동일 조건 테스트**". 1번 약점 = **여백이 허전함**(좌 62% 차트 + 우 숫자만, 하단이 크게 빔, 사진·기사 없이 코드 도형만).
+> **주열님 확정 ②**(2026-12-15 18:40): *"성우는 좋다. 그래프 이런 것도 좋다. 근데 짧은 기간에 임팩트 있는 **일본 주식시장 객장(전광판) 화면 위에 환율 폭락 그래프를 합성하는 식의 임팩트 있는 사진+그래프 합성**, 내가 원하는 게 이런 거야."* → **어두운 단색 배경에 선만 긋는 방식 금지.** 컷마다 실사 배경 위에 합성한다(§5-0).
+> 이 작업의 목적은 잘 만든 영상 1편이 아니라 **"2번 시스템이 실제로 무엇을 해 주는가"** 를 1번과 같은 조건에서 재는 것이다. §7-2-6 비교표가 본체다.
+
+## 0. 고정 조건 (어기면 이 작업은 실패다)
+
+- **기준**: 시작할 때 `git pull --ff-only`. **시작 HEAD·끝 HEAD 를 보고서에 적는다.** `#346`·`#347` 결과를 되돌리지 않는다.
+- **TTS·음성 합성 0회**(이미 있는 mp3), 이미지 생성은 **로컬 ComfyUI 0원만**(4장), 유료 호출 0, 유튜브·네이버·틱톡 업로드 0.
+- **설치 위치는 리포 밖**: `D:\tools\agents-video-editing-skills` **하나만**. `D:\shorts-maker` 안에는 아무것도 만들지 않는다 — `studio/`, `blog_auto/`, 업로더, `queue/`(읽기만) 불가침. (이미지 생성·렌더 코드 실행은 기존 리포 코드를 *읽어 쓰는* 것이므로 허용, 새 파일은 리포 밖에만.)
+- **`~/.claude/skills/` 절대 불가침**: `scripts/install.py`·`npx agents-video-editing-skills` **실행 금지**(둘 다 `~/.claude/skills`·프로젝트에 파일을 쓴다). clone 안 `skills/*/SKILL.md` 를 **직접 읽어** 규칙만 적용. 작업 전후 스킬 개수가 같아야 한다(기준 45).
+- **리포에서 만드는 것**: `docs/reports/348_aves_demo_report.md` **1개만**. `queue/` 는 `git add` 금지(워커 몫).
+- **금지**: Remotion·HyperFrames·puppeteer·npm 전체 설치, 시스템 Node/Python 교체, `pip install`(§4-2 uv 격리 venv만 예외), **인터넷 이미지 다운로드**, 1번 `D:\tools\OpenVideoHarness` 열람·복사·호출, `git push --force`, `.env` 열람·출력, 워커·스케줄러 조작(`schtasks`·`24_*`·`27_*`).
+- **롤백**: `D:\tools\agents-video-editing-skills` 삭제 하나로 끝. 리포는 이 작업 커밋 `git revert <sha>`.
+- **호출 예산: 셸 120회 · 110분.** T+90분에 렌더가 아직 돌면 **렌더는 두고** §8 로. **이미 읽은 파일은 다시 읽지 않는다.**
+
+## 1. 이미 확인된 사실 — 다시 조사하지 않는다 (금떵이 실측 2026-12-15 18:20~18:45 KST)
+
+### 1-1. 저장소 `iamaanahmad/agents-video-editing-skills`
+1. **MIT** · ★23 · `main` · **HEAD `46b6dc3e4f8a5e2104d18ac13190d0d8a2fea932`**(2026-12-07) · blob 33개 · 72KB. Python 은 `install.py`·`probe.py` 용, **표준 라이브러리만**.
+2. **이 시스템은 렌더 엔진이 아니다.** README FAQ 원문: *"Does it edit video itself? **No.** It instructs your agent, which then runs FFmpeg, Remotion, moviepy or Playwright on your machine."* → 제공물 = **규칙 문서 14개 + helper 2개**. §7-2-6의 핵심 근거.
+3. 스킬 14개(bytes): `video-editing-router` 2990 · `video-planning` 2222 · `motion-design-craft` 3492 · `ffmpeg-essentials` 5016 · `video-qa` 2920(+`scripts/probe.py` 5171) · `audio-mixing` 2991 · `captions-subtitles` 4140 · `voiceover-tts` 3682 · `vertical-shorts` 3291 · `platform-export` 3475(+`export_platforms.py` 3918) · `remotion-programmatic-video` 5345 · `moviepy-python-video` 4388 · `screen-recording-demos` 3693 · `thumbnails` 2342. 기타: `LICENSE` 1097 · `AGENTS.md` 1735 · `README.md` 10844 · `package.json` 1241 · `bin/cli.mjs` 9996 · `scripts/install.py` 9522 · `skills_lib.py` 1455 · `validate.py` 2581.
+4. **반드시 읽을 5개**(순서): `video-editing-router` → `video-planning` → `motion-design-craft` → `ffmpeg-essentials` → `video-qa`. `moviepy-python-video`·`audio-mixing` 은 고른 경로에 필요할 때만.
+5. `video-qa/scripts/probe.py` 는 **ffprobe만 있으면 되는 실행 도구**다: `python skills/video-qa/scripts/probe.py <mp4> --expect-width 1920 --expect-height 1080 --expect-fps 30 --max-mb 50`(실패 시 종료코드 1).
+
+### 1-2. 환경 (1번 `#347` 실측값 — 재확인만, 설치하지 않는다)
+6. `node v24.14.0` · `Python 3.14.3` · `uv 0.13.15` · `ffmpeg/ffprobe 9.1` · Chrome 있음 · Git Bash(`$HOME`=`C:\Users\ohjoo`). **추가 설치 0개가 목표.** 이 리포엔 `.cmd` 가 없어 CRLF 함정 없음(clone 은 `-c core.autocrlf=false -c core.eol=lf`).
+
+### 1-3. 음성 (그대로 쓴다)
+7. `D:\shorts-maker\rendered\voice_compare_340\sample_341_gemini_oneshot_emph_fixed.mp3` (없으면 `G:\내 드라이브\shorts-queue\voice_compare_340\` 동일 파일). **456,237 bytes · sha256 `30e2dfa81cf6d0bb26df460c48068bd938cddd57e52e2fe5c885f53038553854` · 18.9435초 · MP3 48kHz mono 192kbps · -16.3 LUFS · TP -2.1 dBFS.** 다르면 **멈추고 보고**(대체 금지).
+8. 낭독문(화면 카피는 이 문장 밖 금지): ①"원엔 환율이 백엔당 팔백십육 원까지 내려왔습니다. 십구 년 만에 가장 낮은 값이에요." ②"다만 십일일에는 팔백이십이 원으로 육 원 가까이 되돌렸습니다. 다음 주 일본은행 결정, 팔백십육 원 선이 지켜지는지 함께 보시죠."
+
+### 1-4. 무음 지도 (silencedetect -35dB/0.2s 실측)
+9. `4.127–4.374` · `4.423–4.747` · **`7.024–8.117`(1.09초, 문장 경계)** · `13.246–13.890` · `15.649–15.986` 쉼. 에너지 최고점(강조 '팔백이십이') **10.9~11.0초**. → **컷 경계 확정 `0–4.10` / `4.10–8.12` / `8.12–13.25` / `13.25–18.97`**(1번과 동일, 공정 비교).
+
+### 1-5. 팩트 (표 밖 숫자 창작 금지)
+| 값 | 사실 | 허용 표기 |
+|---|---|---|
+| 816.28원 | 12/7 100엔당 원·엔, **19년 만에 최저** | `816.28원` · `19년 만에 가장 낮은 값` |
+| 822.26원 | 12/11, **6원 가까이 반등** | `822.26원` · `6원 가까이 반등` |
+| 다음 주 | **일본은행(BoJ) 금리 결정**, **816원 선 방어** 여부가 관심 | `다음 주 일본은행 금리 결정` · `816원 선, 지켜질까?` |
+- **금지**: 연도(2006·2007 등) 추정, 실측 시계열처럼 보이는 케이블, 금리 수치·전망, 인물·기관 로고, "폭락/대박" 단정, 축 눈금 숫자. 차트는 **추상 도식**, 구석에 20px `도식 · 실제 시계열 아님`.
+
+### 1-6. 2번 스킬에서 그대로 지킬 규칙 (문서에 적힌 값)
+10. 읽기 시간 `초 = max(1.5, 어절수×0.35+0.5)` 이상 화면에 머문다.
+11. 모션 길이(30fps): 요소 등장 0.35~0.6초(10~18f) · 장면 전환 0.4~0.7초(12~20f) · 큰 이동 0.7~1.0초. **나가는 동작은 들어오는 동작의 약 70% 길이.**
+12. 이징: 등장=ease-out, 퇴장=ease-in, 이동=ease-in-out, 반복=linear. **UI 같은 움직임에 linear 금지.**
+13. **3~6초마다 눈에 보이는 변화**, 8초 넘는 정지는 "멈춘 화면". 마지막 1~2초는 CTA를 읽을 여유.
+14. 위계: 초점 하나. 본문 ≥36px, 제목 ≥72px(1080p), 대비 ≥4.5:1, 안전 여백 중앙 90%.
+15. "AI 티" 기본값 금지 7종: ①전부 같은 길이 0→불투명 페이드 ②어두운 그라데이션+가운데 글자 ③보라-파랑 그라데이션 ④전부 스프링 바운스 ⑤같은 장면 길이·같은 전환 반복 ⑥스톡 이모지 ⑦말하기 훨씬 전 글자 다 등장.
+16. 전환은 뜻 있을 때만(시간 이동=와이프, 다음 단계=푸시, 주제 전환=크로스페이드), **한 영상 2종 초과 금지**. 컷은 액션 중에 넘긴다.
+
+### 1-7. 큐·드라이브
+17. 큐 정본 GitHub `queue/orders/`, 워커가 60초 안에 집는다. **`#348` 충돌 없음**(저장소 전체에 `348` 없음 · `orders/` 는 `README.md` 만 · `#347` done). 드라이브 `G:\내 드라이브\shorts-queue\`, 산출물 폴더 **`director_compare_348`** 은 아직 없다.
+
+### 1-8. 배경 이미지 생성 경로 (이미 리포에 있고 실사용 확인됨 — 새로 만들지 않는다)
+18. ComfyUI `http://127.0.0.1:8188`. 띄우기는 `from studio import worker as W; W.ensure_comfy(open(log,'a'))` (우리 파이프라인이 쓰는 경로), 해제는 `W.comfy_free()`.
+19. 모델 레지스트리 `ai_gateway/registry.py`: **`z_image_turbo`** = Tongyi Z-Image Turbo 6B · **apache-2.0 · commercial_ok true** · 8스텝 · CFG1 · `res_multistep`/`simple` · **실사·한글 이해 강점**. 폴백 `flux1_schnell`(apache-2.0·4스텝·CFG1). 진입점은 `ai_gateway/router.py` 의 `route_and_run('image', payload)` 또는 `ai_gateway/adapters/comfyui_image.py`. **쓰기 전에 `grep -n "def route_and_run" -A10 ai_gateway/router.py` 로 시그니처만 확인**하고 호출한다.
+20. 막히면 `tools/gen_action_images.py` 의 `patch_workflow → /prompt → /history → /view` 패턴을 20줄로 재현해 `projects/348_fx816_822/gen_bg.py` 로 저장(리포 밖). `#328`에서 FLUX·Z-Image 둘 다 실제 생성에 성공한 이력이 있다.
+
+## 2. A단계 — 격리 clone + 대조
+
+```bash
+mkdir -p /d/tools
+git -c core.autocrlf=false -c core.eol=lf clone --depth 1 --single-branch \
+  https://github.com/iamaanahmad/agents-video-editing-skills.git /d/tools/agents-video-editing-skills
+cd /d/tools/agents-video-editing-skills && git log --oneline -1 && ls skills
+```
+- 기대 HEAD `46b6dc3`. 끊기면 **한 번만** zip(`https://codeload.github.com/iamaanahmad/agents-video-editing-skills/zip/refs/heads/main`)으로. 둘 다 실패면 **멈추고 보고**.
+- **2-1. 대조(원문을 보고서에)**: `skills/` **14개** · §1-1 3항 bytes 일치(5개 이상 다르면 멈추고 보고).
+- **2-2. 격리 확인**: `cd /d/shorts-maker && git status --short` 는 비었거나 기존 변경만 · `ls -1 "$HOME/.claude/skills" | wc -l` **45 → 45** · `install.py`/`npx` 미실행.
+- **2-3. 사전 점검**: `node -v; python --version; uv --version; ffmpeg -version|head -1; ffprobe -version|head -1` — §1-2 와 같은지만 확인, **설치 금지**.
+
+## 3. B단계 — 기획(`PLAN.md`) → 배경 4장 생성
+
+**3-1. `PLAN.md`** (`D:\tools\agents-video-editing-skills\projects\348_fx816_822\`, 리포에 넣지 않는다): Brief 5줄(Goal/Audience=경제 관심 일반/Platform=YouTube 16:9/Length=18.97초/Tone=차분·또렷한 뉴스) · Scene list 4행(`#|나레이션(어절)|화면|화면 글자|초`, §5 표 그대로) · 프레임 수식 `round(18.9667×30)=569`(0~568) · **Asset checklist**(음성·폰트 `C:\Windows\Fonts\malgun.ttf`·`malgunbd.ttf`·배경 4장+라이선스·음악 0).
+
+**3-2. 배경 4장 0원 생성** — `assets/` 에 저장, **1344×768 생성 → `ffmpeg -vf scale=1920:1080:flags=lanczos` 로 키움**(1920 직접 생성 금지: VRAM·시간).
+| 파일 | 컷 | 프롬프트 요지(영어 권장) |
+|---|---|---|
+| `bg_01_exchange_floor.png` | C1 | `photorealistic wide shot of a busy stock exchange trading floor, huge wall of glowing blue and red electronic boards, silhouettes of traders from behind, dark atmospheric interior, motion blur on screens, no readable text, no logos, no faces, cinematic 16:9` |
+| `bg_02_currency_board.png` | C2 | `photorealistic night street in Tokyo, building wall covered with glowing currency and market boards, neon reflections on wet asphalt, blurred crowd, shallow depth of field, no readable text, no logos, cinematic 16:9` |
+| `bg_03_exchange_close.png` | C3 | `photorealistic close view inside a stock exchange, rows of monitors with blurred glowing charts, hands and chairs in silhouette, moody teal and red light, no readable text, no logos, no faces, cinematic 16:9` |
+| `bg_04_boj.png` | C4 | `photorealistic exterior of a classical stone central-bank building in Tokyo, overcast sky, low angle, tense atmosphere, no signage, no logos, no people, cinematic 16:9` |
+- 공통 금지어(프롬프트·네거티브): `text, letters, words, numbers, logos, brand marks, watermark, faces, cartoon, illustration`.
+- `assets/bg_manifest.json` 에 파일·모델 id·라이선스·seed·프롬프트·생성시각·sha256 기록. **seed 고정**. 4장 합계 12분을 넘기면 남은 컷은 이미 만든 배경을 크롭·색보정 변주해 쓰고 그 사실을 적는다.
+- 생성이 아예 안 되면(모델 미설치·OOM) **보고 후** 리포의 기존 무료 자산(`assets/`, `output/`) 중 16:9로 쓸 수 있는 것만 쓰고 파일·라이선스를 적는다. **인터넷 이미지 금지.**
+
+## 4. C단계 — 렌더 경로 (하나 고르고 끝까지)
+
+**4-1. 1순위: Node + `@napi-rs/canvas`** (사전빌드 1패키지 약 15MB, 브라우저 불필요, 569프레임 수십 초)
+```bash
+cd /d/tools/agents-video-editing-skills/projects/348_fx816_822
+npm init -y >/dev/null && npm i @napi-rs/canvas 2>&1 | tail -3
+```
+- 한글 폰트 등록 필수: `GlobalFonts.registerFromPath('C:/Windows/Fonts/malgun.ttf','Malgun Gothic')` · `malgunbd.ttf`→`'Malgun Gothic Bold'`. 배경 PNG 는 `loadImage()` 로 읽어 `drawImage` 로 깔고 그 위에 합성.
+- `for (f=0; f<569; f++) draw(f/30)` — **시간만의 함수**. `Math.random`·`Date.now` 금지(난수는 `hash(i)`).
+- `frames/f_0000.png`~`f_0568.png` → `ffmpeg -framerate 30 -i frames/f_%04d.png -c:v libx264 -preset slow -crf 16 -pix_fmt yuv420p -g 60 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart out/draft.mp4`.
+- `npm i` 실패 시 **폴백 A**.
+
+**4-2. 폴백 A: Python + Pillow (uv 격리 venv, 시스템 파이썬 불변)**
+`cd /d/tools/agents-video-editing-skills && uv venv .venv --python 3.12 && uv pip install --python .venv/Scripts/python.exe pillow` → `.venv/Scripts/python.exe` 로 프레임 생성 → 같은 ffmpeg 명령.
+
+**4-3. 폴백 B: HTML 1장 + Chrome headless 캡처** — `film.html?f=<n>` 로드 즉시 그 프레임을 그리고 `--headless=new --force-device-scale-factor=1 --hide-scrollbars --window-size=1920,1080 --screenshot` 4병렬 ×569회. **3프레임으로 재서 1프레임 1.5초 초과면 접고** 4-1·4-2 재시도.
+- **중간에 갈아타지 않는다.** 고른 경로·이유·실패 사유를 §7-2-3에 적는다.
+- **Remotion 미채택 사유**(보고 필수): 2번 라우터는 "데이터 차트·브랜드 모션"에 `remotion-programmatic-video` 를 권하지만 이번 조건이 **무거운 npm 전체 설치 회피**라 쓰지 않았다. 그 영향(스프링·컴포지션 재사용 불가)을 §7-2-6에 한 줄.
+
+## 5. D단계 — 연출 (주열님 지시: **사진 + 그래프 합성**, 어두운 단색 배경 금지)
+
+### 5-0. 레이어 규칙 (모든 컷 공통 — 이 순서로 쌓는다)
+1. **배경 사진** cover 크롭(필요하면 좌우/상하 크롭) → 컷 안에서 **켄번즈 1.00→1.06배**(결정적), C2 는 좌→우 12px 팬 추가.
+2. **색보정**: `#0b1220` 곱하기 30% · 채도 0.85 · 대비 +8%.
+3. **스크림**: 세로 그라데이션 위 0.45 → 중앙 0.62 → 아래 0.88.
+4. **비네트** + 1px 스캔라인(투명도 4%) + **3.2초 주기 빛 스윕**(좌→우, 폭 280px, 투명도 6%).
+5. **정보 패널**: 글자·도표는 **불투명도 0.82~0.95 패널** 위에만. 사진은 화면 상단·좌·우 가장자리에 항상 보이게 남긴다.
+6. 그 위에 **그래프·큰 숫자·뉴스 배지**(굵은 획 8~10px, 글로우).
+- 공통 상시 요소: 좌상단 26px `원·엔 환율 · 100엔 기준` · 우상단 26px 칩 `경제 브리핑` · **하단 치론** y=948~1044(배경 `#0b1220`+상단 3px 앰버, 왼쪽 220px 빨강 블록 `원·엔`, 36px 글자 90px/초 가로 스크롤: `12·07 816.28 → 12·11 822.26 · 19년 만에 최저 · 다음 주 일본은행 금리 결정`).
+- 색: 바탕 `#080c12` · 패널 `#0f1723` · 선 `#1f2d3f` · 글자 `#f2f6fb` · 보조 `#9fb0c3` · **하락 `#3b82f6`** · **상승 `#ef4444`** · 강조 `#fbbf24`(한국 관례: 오르면 빨강, 내리면 파랑). 안전 여백 좌우 80 · 위 56 · 아래 948.
+- **1초 이상 완전히 같은 프레임 금지.** 모든 컷 첫 프레임부터 움직이는 중.
+
+### C1 `0.00–4.10` — 객장 전광판 위 2분할 뉴스 이슈 카드
+- 배경 `bg_01`. 사진은 전면에 깔고 왼쪽은 스크림만(사진이 보임), 오른쪽은 카드 3장.
+- **좌측 상단 속보 띠**(y=150): 빨강 블록 200×56 `속보`(32px 흰 700) + 이어지는 32px `19년 만에 가장 낮은 엔화`.
+- **좌측 헤드라인**(x80, y=250~560): `19년 만에` 64px 700 `#c7d5e6`(0.15초, 아래 36px 상승·ease-out 0.45초) → `가장 낮은 엔화` **108px 700 흰색**(0.30초, 0.12초 스태거) → 앰버 6px 밑줄 0.55→1.05초 폭 0→600px → 26px 보조 `2026.12.07 · 100엔 기준`(1.2초).
+- **좌측 하단 사진 위 배지**(y=760): 파랑 테두리 칩 `円` 120×120(64px) + 옆 28px 3줄 `엔화 가치 하락` / `19년 만의 최저` / `12·07 기준`.
+- **우측 카드 3장**(x1050..1840, 패널 불투명도 0.9):
+  - 카드1 y150..390: 26px `100엔 기준` → **`816.28` 112px 700**(1.0~2.2초 `890.00→816.28` 자리수 롤링) + `원` 44px + 파랑 `▼` 칩(0.5초 주기 1→1.04 맥동) → 32px `12월 7일 기준`.
+  - 카드2 y414..640: **원형 도장** r=86(중심 1240,527): 앰버 2px 원 + `19년` 44px 700 + `만에 최저` 28px, -8° 기울어 0.2→0.7초 1.3→1.0 스케일 인. 오른쪽 30px 3줄 `19년 만에` / `가장 낮은 값` / `100엔 = 816.28원`.
+  - 카드3 y664..930: 26px `흐름` + **타임라인 스트립**(y=840, x1090..1800): 3px 선 · 왼쪽 눈금 `12·07`+`816.28`(파랑) · 오른쪽 눈금 `12·11`+**`· · ·`**(보조, C3에서 채움) · 선 위 1.2초 주기 흐르는 빛 입자 1개.
+- 3.60~4.10초: 카드 3장이 12px 오른쪽으로 밀리며 퇴장(ease-in 0.3초).
+
+### C2 `4.10–8.12` — 환율판 위 하락 그래프 + 수치 카드
+- 전환: 16px 세로 와이프 8프레임(0.27초). 흰 플래시·블랙 금지.
+- 배경 `bg_02`(투명도 1.0, 스크림 강화: 중앙 패널 뒤만 0.8).
+- **차트 박스** x80..1180 · y170..900(패널 0.55 반투명): 격자 가로 6·세로 8(투명도 0.06) · 바닥 기준선 y=760 점선.
+- **우하향 도식 곡선** (140,300)→(1010,760), `p=easeInOut((t-4.25)/2.35)`, ±8px 사인 요동, 아래로 파랑 그라데이션 채움(0.22→0). 6.60초 머리 점 r=14 + 링(r14→90, 0.5초).
+- **콜아웃** x690..1140 · y604..716(라운드 16, `#0f1a2b` 0.92, 2px 파랑, 지시선): `816.28원` 72px 700 + `19년 만에 가장 낮은 값` 32px → 6.6초 아래에서 24px 상승(ease-out 0.4초).
+- **우측 카드**(x1220..1840, 패널 0.9): A y170..470(`100엔 =` 34px / **`816.28` 128px**(4.4~5.6초 롤링) / `원` 44px / `12·07 기준` 32px) · B y494..700(`19년 만에` 56px + `가장 낮은 값` 56px, 앰버 4px 밑줄 5.9→6.3초) · C y724..900(`무엇이 일어났나` 26px + 40px 2줄 `엔화 가치가 19년 만의 최저로` + 파랑 하향 화살 3개 순차 점등).
+- 카드 등장 4.20/4.35/4.50초, 0.45초·24px 상승·0.1초 스태거. 차트 좌하단 20px `도식 · 실제 시계열 아님`.
+
+### C3 `8.12–13.25` — 같은 객장 위 반등 + `12/7 → 12/11` 비교 도표
+- 전환: 16px 와이프 8프레임. 배경 `bg_03`.
+- **왼쪽 차트** x80..1080: C2 곡선(투명도 0.35) + **반등 구간** `#ef4444`, 8.25→10.90초, 저점(1010,760)→**정점(940,520)**. 10.90초 착지: 점 r=14·링·숫자 1.06→1.0. 콜아웃 x560..900 · y400..500: `822.26원` 72px + `12월 11일 · 6원 가까이 반등` 30px.
+- **오른쪽 도표**(x1120..1840, y180..520, 패널 0.92): 머리글 y180..250(`기준일`/`100엔`/`변동` 28px) · 행1 y254..380(`12·07` 40px / `816.28원` 48px 700 / `최저` 파랑 칩) · 행2 y384..510(`12·11` 40px / `822.26원` 48px 700, 10.6~10.9초 `816.28→822.26` 롤링 / `▲ 6원 가까이` 빨강 칩). 행 하이라이트 8.30·8.60초에 좌→우 0.35초(0.12초 스태거).
+- **아래 스트립** y560..700: C1 타임라인 확장 — 왼쪽 `12·07`+`816.28`, 오른쪽 `12·11`+**`822.26`(10.90초에 `· · ·` 자리를 채움)**, 사이를 빨강 곡선으로.
+- **막대 비교(도식)** y740..880: `816.28`(길이 78%)·`822.26`(100%) 실제 비율 가로 막대 + 끝 라벨, 좌측 26px `도식 · 실제 시계열 아님`.
+- **우측 y180~880 전 구간이 채워져야 한다.**
+
+### C4 `13.25–18.97` — 일본은행 외관 위 방어선 + 질문
+- 전환: 16px 와이프 8프레임. 배경 `bg_04`(스크림 중앙 0.7, 하늘은 보이게).
+- 13.40: 앰버 칩 `다음 주`(40px, x80,y150,120×44) → 13.50: `일본은행 금리 결정` **96px 700**(아래에서 48px 상승, ease-out 0.5초).
+- **방어선** y=700, x80→1840 점선(40px/초 흐름, 결정적)을 13.90→15.60초에 좌→우로. 14.60: (980,700)에 816.28 마커 r=10 + 28px 라벨.
+- 15.70: `816원 선` 칩(x1500,y634, 앰버 2px, 40px) ease-out 0.35초.
+- 16.00: `지켜질까?` **132px 700 흰색** 우측 120px→0 슬라이드(ease-out 0.4초) + 앰버 8px 밑줄 16.30→16.80초 폭 0→520px.
+- 16.00~18.97: 마커 위 앰버 점(r=9)이 선을 누름 — `y = 660 + 34·(0.5+0.5·sin(2π·1.1·t))`, 압력 링 1.1초 주기. **프레임 568도 움직이는 중**.
+- 좌하단 사실 칩 3개(y=880, 30px): `12·07 816.28` · `12·11 822.26` · `19년 만의 최저` — 16.2/16.5/16.8초 순차 점등.
+- 화면 글자는 §1-6-10 읽기 시간 이상 표시, 음성이 읽는 문안은 **말하기 0.2~0.3초 전** 등장.
+
+## 6. E단계 — 렌더 → 먹싱 → 검사
+
+**6-1. 먼저 8장**(`t=0.5, 3.8, 5.6, 7.6, 9.5, 10.9, 12.6, 16.8`)을 뽑아 직접 확인 — **"사진이 보이는가 / 글자가 사진 위에서 읽히는가 / 빈 칸이 없는가"** 3가지를 본다. 고치기 3회 초과 금지.
+**6-2. 렌더**: 569프레임 고정 → `ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0` = **569**(568·570이면 `-frames:v 569` 재인코딩).
+**6-3. 먹싱**
+```bash
+ffmpeg -y -i out/draft.mp4 -i audio_341.mp3 -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k \
+  -ar 48000 -ac 1 -t 18.9667 -movflags +faststart out/director_348_aves_demo.mp4
+```
+**6-4. 검사(전부 실행, 결과를 §7-2-5 표로)**
+1. `python /d/tools/agents-video-editing-skills/skills/video-qa/scripts/probe.py out/director_348_aves_demo.mp4 --expect-width 1920 --expect-height 1080 --expect-fps 30 --max-mb 50` → 종료 0.
+2. `ffprobe`: 영상 `18.9667±0.02` · 오디오 `start_time 0` · 오디오 길이 `18.94~18.99` · `h264/yuv420p/aac`.
+3. `blackdetect=d=0.2:pix_th=0.10` **0건**, `freezedetect=n=-60dB:d=1.0` **0건**, `silencedetect=noise=-40dB:d=2.0` **0건**(1.09초 침묵은 통과해야 정상).
+4. **움직임**: 연속 프레임 평균절대차 → `0.5% 이상 움직인 프레임 쌍 비율`·`2초 이상 정지 구간 수`·최장 정지. (1번 OVH 는 **28% / 11%** — 나란히 적는다.)
+5. **여백**: `t=2.0·5.6·10.9·16.8` 프레임을 **4×3 격자(480×270)** 로 나눠 각 칸의 배경색 대비 채널차 >12 픽셀 비율. **12칸 모두 8% 이상** 목표. 미달 칸엔 요소를 더해 다시 재고 최종 표를 보고서에.
+6. **사진 합성 확인**: 4장이 실제로 쓰였는지(각 컷 프레임에서 사진 영역 존재), 사진 안에 **읽히는 글자·로고·얼굴이 없는지** 육안 확인 — 있으면 그 배경은 재생성하거나 크롭·블러로 가린다.
+7. **싱크**: 4.10/8.12/13.25 경계와 10.90 착지 프레임을 뽑아 컷 전환이 그 프레임에서 시작하는지 확인(±1프레임).
+8. **Contact Sheet**: `t=2.0,5.6,7.6,10.9,12.6,16.8` 6컷 3×2 = 타일 640×360 + 36px 라벨 띠(`t=2.0s · C1 도입`) → **1920×792 PNG**. (ffmpeg `select`+`tile` 후 라벨은 drawtext 또는 Pillow, 쓴 것 보고.)
+
+## 7. F단계 — 산출물·보고
+
+**7-1. 드라이브** `G:\내 드라이브\shorts-queue\director_compare_348\` : `director_348_aves_demo.mp4` · `director_348_contact_sheet.png` · `director_348_film.mjs`(또는 `.py`) · `director_348_PLAN.md` · `director_348_frames/`(6-1 8장) · `assets/`(배경 4장 + `bg_manifest.json`) · `qa_348.json`. 복사 후 **크기·재생시간을 원본과 대조**해 적는다.
+
+**7-2. 리포 보고서** `docs/reports/348_aves_demo_report.md` — 7절:
+1. **설치**: 경로·HEAD·`skills/` 14개 bytes 대조·격리(`~/.claude/skills` 45→45, `install.py` 미실행)·설치한 패키지(0이면 0).
+2. **2번 규칙 적용 내역**: 읽은 SKILL.md 5개(이름·bytes) + 그 규칙 때문에 **바꾼 결정 3개 이상**(예: "3~6초 규칙으로 C1을 4.1초 고정", "읽기 시간 공식으로 콜아웃을 6.6~8.0초로", "linear 금지로 진행 바를 ease-out").
+3. **제작**: 명령 전부(복붙 가능)·프로젝트 경로·배경 생성 소요·렌더 소요·프레임 수·고른 경로와 이유·Remotion 미채택 사유.
+4. **4컷 표**: 시간·연출(배경 사진·합성 요소)·카피·새로 움직인 것.
+5. **수치**: 해상도·fps·프레임·길이·오디오 오프셋·용량·비트레이트·probe/블랙/프리즈/무음·움직임 지표·**4×3 여백 표**·싱크·배경 4장 라이선스.
+6. **2번 스킬이 해 준 것 vs 에이전트 몫 vs 1번 OVH 비교** — 본체. 3줄 형식 + 항목별 표(설치 비용 / 렌더 시간 / 배경·현장감 / 여백 밀도 / 정지 화면 / 검사 자동화 / 15분 확장성). **1번 수치는 1번 보고서 기재값만 인용**하고, 내가 잰 값(움직임·여백)은 같은 방법으로 잰 것임을 밝힌다.
+7. **15분 롱폼 판단**: 좋았던 점 2~3 · 막힌 점 2~3 · 예상 병목(연출 코드 토큰·컷 80~150개·배경 에셋 15분분 40~80장) · "2번을 우리 파이프라인에 남길지" 근거 있는 의견 1줄.
+
+**7-3. 커밋**
+```bash
+cd /d/shorts-maker && git add docs/reports/348_aves_demo_report.md && \
+  git commit -m "docs(348): agents-video-editing-skills 격리·시범편 보고서" && git push origin main
+```
+(`tools/git_push_locked.py` 가 rebase 로 실패하면 `git push origin main` 한 번. `queue/` 스테이징 금지.)
+- 마지막 줄 한 줄 요약:
+  `RESULT {"aves_head":"46b6dc3","installed":"D:\\tools\\agents-video-editing-skills","skills_read":5,"route":"napi-canvas|pillow|chrome","bg":{"count":4,"model":"z_image_turbo","license":"apache-2.0"},"video":{"w":1920,"h":1080,"fps":30,"frames":569,"dur":18.967,"audio_offset":0.0,"bytes":0},"qa":{"probe":"pass","black":0,"freeze":0,"silence":0},"density":{"min_zone_pct":0},"motion":{"moving_pairs_pct":0,"static_runs_2s":0},"sheet":"6cut","drive":"ok|fail","commit":"<sha>"}`
+
+## 8. 중간에 멈춰야 할 때 (T+90분)
+- 렌더가 돌면 **죽이지 않는다.** `out/`·`frames/` 일부·로그 마지막 20줄을 드라이브 `director_compare_348\partial\` 에 올리고 보고서에 "미완 — 렌더 진행 중, 이어서 실행할 명령: …" 을 적는다. `RESULT` 의 `video` 는 `null`.
+- clone·검증·배경 생성·렌더가 모두 막히면 **거기서 멈추고** 무엇이 막혔는지·무엇이 있으면 되는지 한 줄로. 추측으로 다른 시스템을 설치하지 않는다.
+
+## 9. 완료 조건
+- [ ] `D:\tools\agents-video-editing-skills` clone(HEAD `46b6dc3`) · `skills/` 14개 bytes 일치 · `~/.claude/skills` 45→45 · `install.py`/`npx` 미실행.
+- [ ] `D:\shorts-maker` 변경 0(보고서 커밋 제외).
+- [ ] 배경 4장 로컬 0원 생성 + `bg_manifest.json`(모델·라이선스·seed·프롬프트) — 읽히는 글자·로고·얼굴 없음.
+- [ ] `director_348_aves_demo.mp4` = 1920×1080 · 30fps · **569프레임** · 18.94~18.99초 · 오디오 오프셋 0 · 블랙 0 · 프리즈 0.
+- [ ] 4컷 모두 **사진 + 다크 오버레이 + 그래프/숫자 합성**(단색 배경 컷 0개). 4×3 12칸 모두 8% 이상(수치표 첨부).
+- [ ] Contact Sheet PNG 6컷(1920×792) · 드라이브 `director_compare_348\` 에 본체 파일 전부.
+- [ ] `docs/reports/348_aves_demo_report.md` 푸시(7절 + RESULT). TTS 0회 · 유료 0회 · 업로드 0회.
