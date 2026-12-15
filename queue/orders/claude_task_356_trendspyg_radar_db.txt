@@ -1,0 +1,147 @@
+# 작업 #356 — `trendspyg`(MIT) 연동: 한국 구글·유튜브 트렌드 아카이빙 + '빈집 점수' 레이더 CLI
+
+작성: 금떵이 2026-12-16 00:50 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash
+성격: **코드 신규 1파일 + 테스트 1파일 + 패키지 설치 1회 + 실측 1회(RSS) + 보고서.** 유료 0원 · API 키 0개 · 브라우저 0회(기본) · 유튜브 API 0회(선택 시 최대 3회).
+한 줄: `trendspyg` 로 **한국(geo=KR) 구글 급상승·관심도**를 로컬 SQLite 에 쌓고, 기존 떡상 레이더의 유튜브 경쟁 데이터와 합쳐 **'수요(검색) vs 공급(경쟁)' 빈집 점수** 상위 후보를 뽑는 `studio/tools/trend_keywords.py` 를 만든다.
+
+> **주열님 지시(2026-12-16 새벽)**: `flack0x/trendspyg`(MIT, 무료·키 불필요) 기반으로 **한국 구글·유튜브 키워드 트렌드 DB** 를 붙여라.
+> 이 모듈이 답하는 질문은 하나다 — **"검색은 터지는데 유튜브에 아직 아무도 안 만든 키워드가 무엇인가"**(= 빈집).
+
+## 0. 목적·상한·금지·롤백·보고 (여섯 줄 고정)
+
+1. **목적**: 한국 트렌드 아카이빙 + 빈집 점수 CLI 를 만들고, 오늘 KR 스냅샷 1회로 top 후보를 실측 보고한다.
+2. **고칠 파일**: `studio/tools/trend_keywords.py`(신규) · `tests/test_trend_keywords_356.py`(신규) · `studio/tools/LICENSES.md`(1줄) · `docs/reports/356_trends_report.md`(신규) · `data/trends_archive.db`(런타임 생성, 커밋 금지). **그 외 수정 금지** — 특히 `studio/radar.py`·`studio/radar_db.py` 는 **읽기만** 한다(스키마·함수 변경 0).
+3. **호출 상한**: 클로드 **28턴** · 셸 **50회** · **45분**. 넘길 것 같으면 §7 보고서로 마감하고 어디까지 했는지 적는다.
+4. **금지**: `queue/` 스테이징·커밋(워커 몫) · `git push --force` · `.claude/settings.json` 수정 · `studio/.env` 열람·출력 · 유료 API · `pip install`(단 **§1-1의 `trendspyg` 1회는 예외**) · `playwright`/Chrome 자동 설치 · `data/viral_radar.db` 쓰기 · Explore 연속 호출 · 유튜브 업로드 · `radar*.py` 수정.
+5. **롤백**: `git revert <sha>` + `rm -f data/trends_archive.db` + `$PY -m pip uninstall -y trendspyg`.
+6. **보고 6필드**: ①시작·끝 HEAD ②만든 파일 표 ③게이트 G1~G6 실측 ④오늘 KR 상위 10 후보 표 ⑤레이트리밋·미확인 경쟁 수 ⑥`RESULT {…}`. 맨 위 3줄 요약.
+
+- 시작: `cd /d/shorts-maker && git pull --ff-only && git log --oneline -1` → **시작 HEAD**(기준 `577347f` 이상).
+- **파이썬 경로**: `PY=/d/shorts-maker/studio/.venv/Scripts/python.exe`.
+- **`# lane: code` 헤더를 쓰지 않는다** — 실제 `pip install` 과 실측 1회가 있어 main 워크트리에서 돈다.
+- 같은 파일 2번 읽지 않는다. §1의 실측값을 다시 조사하지 않는다.
+
+## 1. 이미 확인된 사실 — 재조사 금지
+
+1. **`trendspyg` = MIT · v1.9.0 · API 키 0개**(`https://github.com/flack0x/trendspyg`, PyPI `trendspyg`). 설치: **`$PY -m pip install trendspyg` 딱 1회**(extras 없이 — `[analysis]` 는 pandas 를 끌고 와 무겁고, 이 작업은 dict 출력으로 충분하다). 설치 실패(네트워크)면 rc 4로 마감하고 보고서에 사유만 적는다 — **테스트는 trendspyg 없이도 통과해야 한다**.
+2. **경로별 성질(중요)**:
+   - `download_google_trends_rss(geo="KR", normalize=True)` → `{"fetched_at","count","trends":[{"keyword","volume_min","news":[...]}]}` · **브라우저 없음 · 빠름 · 연속 폴링 안전** → 실시간은 **이 경로만** 쓴다.
+   - `watch_google_trends_rss(geo, interval, events=[...])` → RSS 스냅샷 간 변화(new·volume_up). 봇·스케줄러용. 이번엔 **CLI 1회 수집만**, 상시 감시는 다음 작업.
+   - Explore 계열(`download_google_trends_interest_over_time` / `..._explore` / `..._comparison`) → **Chrome 필요 · 1회 10~90초 · 레이트리밋 치명적**. 실측 예산: 15분 안 8~10세션이면 그 IP에 **429 차단**, 회복 35분+. `RateLimitError` 는 **재시도 금지 신호**. 반드시 `cells`를 `cache="disk"`, `cookies="disk"` 로 재사용.
+   - `gprop="youtube"` 로 유튜브 검색 관심도를 같은 Explore 경로에서 받는다(그래서 §1-3 쿨다운이 필수).
+   - 단일 키워드 시계열은 각각 따로 0~100 스케일 → **여러 키워드 비교는 `download_google_trends_comparison`(2~5개)** 만 의미가 있다.
+3. **Explore 쿨다운 규칙(코드로 강제)**: 상태 파일 `studio/state/trends_explore.json` 에 마지막 성공·실패 시각을 적고, **실패 후 6시간은 Explore 를 부르지 않는다**(`rc 3` + 사유). 1회 실행 **최대 2키워드**, 동시 호출 금지(순차 1개씩).
+4. **기존 경쟁 데이터(읽기 전용)**: `studio/radar_db.py` — `db_path()`(`RADAR_DB` 환경변수 또는 `data/viral_radar.db`) · `connect()` · `searches(keyword, result_count, searched_at)` · `videos(video_id, title, viral_score, raw_json, collected_at)`(raw_json 안에 `"keyword": "<검색어>"` 태그). `log_search` 는 `search_viral` 이 이미 부른다. **경쟁 수는 이 두 테이블에서만 읽는다.**
+5. **브랜드·게이트 기준 문서는 이번 작업과 무관**(영상 아님). `STANDARDS.md`·`BRAND_DESIGN_SYSTEM.md` 수정 금지.
+6. **큐**: `#356` 충돌 없음(orders `354`·`#355`, processing `337`·`353`, done 최대 `352`).
+
+## 2. A단계 — 설치·프로브 (3턴)
+
+```bash
+$PY -m pip install trendspyg
+$PY -c "import trendspyg, trendspyg as t; print(getattr(t,'__version__','?'))"
+$PY -c "from trendspyg import download_google_trends_rss; e=download_google_trends_rss(geo='KR', normalize=True); print(e['fetched_at'], e['count'], e['trends'][0])"
+```
+- 3번째 줄이 **오늘의 실측**(네트워크 1회, 브라우저 없음). 실패하면 사유를 적고 rc 4 마감(코드·테스트는 그래도 남긴다).
+- `--selftest` 와 pytest 는 **trendspyg 미설치 상태에서도 rc 0** 이어야 한다(모듈 안에서 import 를 함수 안에서만 한다).
+
+## 3. B단계 — `studio/tools/trend_keywords.py` 계약
+
+### 3-1. CLI
+
+```
+$PY -m studio.tools.trend_keywords fetch --geo KR [--hours 24]
+$PY -m studio.tools.trend_keywords explore --keywords "주방정리,김치통" [--gprop youtube]
+$PY -m studio.tools.trend_keywords score [--limit 20] [--days 30] [--json]
+$PY -m studio.tools.trend_keywords top [--limit 10]
+$PY -m studio.tools.trend_keywords history --keyword "주방정리" [--days 30]
+$PY -m studio.tools.trend_keywords --selftest
+```
+- 종료 코드: **0 성공 · 2 인자·DB 오류 · 3 레이트리밋·네트워크 · 4 trendspyg 미설치/설치 실패**.
+- `top` = `score` 상위 N 을 **사람이 읽는 3줄**(키워드 · 수요/공급/빈집 · 근거)로만 출력.
+
+### 3-2. DB — `data/trends_archive.db` (`TRENDS_DB` 환경변수로 덮어쓰기, 기본값만 `data/`)
+
+```sql
+CREATE TABLE IF NOT EXISTS trends(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  keyword TEXT NOT NULL, geo TEXT NOT NULL DEFAULT 'KR', source TEXT NOT NULL,   -- rss | explore | watch
+  rank INTEGER, volume_min INTEGER, interest INTEGER, is_partial INTEGER,
+  news_json TEXT, fetched_at TEXT NOT NULL, raw_json TEXT);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_trends ON trends(keyword, geo, source, fetched_at);
+CREATE TABLE IF NOT EXISTS keyword_stats(
+  keyword TEXT, geo TEXT, demand REAL, supply REAL, gap REAL,
+  competition INTEGER, competition_source TEXT, volume_min INTEGER, rank INTEGER,
+  computed_at TEXT, PRIMARY KEY(keyword, geo));
+CREATE TABLE IF NOT EXISTS runs(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, geo TEXT, count INTEGER, note TEXT, ran_at TEXT);
+```
+- `PRAGMA journal_mode=WAL`. `fetched_at` 은 **스냅샷 시각**(같은 스냅샷을 두 번 넣어도 1행).
+- `viral_radar.db` 는 **읽기 전용** — `radar_db.connect()` 로 SELECT 만.
+
+### 3-3. 함수 계약 (이 이름 그대로, 테스트가 직접 부른다)
+
+- `db_path() -> Path` · `connect()` · `init_db(con)`.
+- `fetch_rss(geo="KR", fn=None) -> dict` — `fn` 주입(테스트). `{inserted, skipped, count, fetched_at}`.
+- `fetch_explore(keywords, geo="KR", gprop=None, fn=None) -> dict` — 쿨다운·2키워드 상한 강제. `RateLimitError` → `{"blocked": "rate_limit", ...}`.
+- `demand_score(volume_min=None, rank=None) -> float` (0~100, 아래 식).
+- `supply_score(competition) -> float` (0~100).
+- `competition_for(keyword, db=None, days=30) -> tuple[int|None, str]` → `(값, "search"|"videos"|"none")`.
+- `score(...) -> list[dict]` — 각 `{keyword, demand, supply, gap, competition, competition_source, volume_min, rank}`.
+- `render_table(rows) -> str` · `selftest() -> int`.
+
+### 3-4. 점수식 — 이 식 그대로(감으로 바꾸지 말 것)
+
+```
+demand  = clamp(0,100, 25 * (log10(max(volume_min, 1000)) - 3))     # 1천=0 · 1만=25 · 10만=50 · 100만=75 · 1000만=100
+          (volume_min 없으면 rank 기준: max(0, 100 - 6*(rank-1)))
+supply  = clamp(0,100, 20 * log10(1 + competition))                 # 0개=0 · 9개≈20 · 99개≈40 · 999개≈60 · 9999개≈80
+gap     = round(max(0.0, demand - supply), 1)                       # '빈집' = 수요 − 공급
+정렬     = gap desc → demand desc → keyword asc
+```
+- `competition` 은 ①`searches` 의 `MAX(result_count)` (`searched_at >= now-days`) → `"search"`, ②없으면 `videos` 의 `raw_json LIKE '%"keyword": "<kw>"%'` 행 수(`collected_at >= now-days`) → `"videos"`, ③둘 다 없으면 `None` + `"none"`.
+- `competition is None` 이면 `supply=0` 으로 계산하되 **행에 `competition_source:"none"` 을 남기고** 보고서에 "경쟁 미확인 N개" 를 적는다(0과 미확인을 섞지 않는다).
+- 유튜브 실검색으로 경쟁을 채우려면 `score --ensure-competition`(선택, **1회 최대 3키워드**, `radar.search_viral(kw)` 1회씩). 유튜브 API 쿼터를 쓰므로 기본은 꺼 둔다.
+
+### 3-5. 안전 규칙
+
+- `RateLimitError` → **재시도 0회**, 쿨다운 6시간 기록, rc 3. `explore` 는 `cache="disk"`·`cookies="disk"` 를 항상 넘긴다(지원 안 하면 `TypeError` 를 잡아 인자 없이 1회만 재시도).
+- 키·토큰·쿠키 경로를 로그·리포트에 남기지 않는다.
+- 네트워크 없이 도는 경로(`--selftest`, `score`, `history`, `report`)는 **절대 밖으로 나가지 않는다**.
+
+## 4. C단계 — 테스트 (`tests/test_trend_keywords_356.py`, 네트워크 0 · trendspyg 선택)
+
+`tmp_path` + `monkeypatch.setenv("TRENDS_DB", ...)`·`RADAR_DB` 로 DB 를 갈아 끼운다.
+
+1. `init_db` 2회 호출 멱등, `fetch_rss(fn=fake)` 같은 스냅샷 2번 → 1행(unique), 다른 `fetched_at` → 2행.
+2. `demand_score`: 1000→0 · 10000→25 · 100000→50 · 1000000→75 · 10000000→100 · `volume_min=None, rank=1`→100 · `rank=20`→0(음수 금지).
+3. `supply_score`: 0→0 · 9→19~21 · 99→39~41 · 999→59~61.
+4. `score`: demand 75·supply 40 → gap 35 / 경쟁 없음 → `competition_source=="none"`·gap=demand / 정렬 검증(gap desc).
+5. `competition_for`: tmp `viral_radar.db` 에 `searches` 3행·`videos` 2행을 넣고 `"search"` 우선·`"videos"` 폴백·`"none"` 3분기.
+6. `fetch_explore`: `fn` 이 `RateLimitError` 를 던지면 `blocked=="rate_limit"`, **2번째 호출은 쿨다운으로 0회 호출**(fake 호출 수로 확인), 키워드 3개면 rc 2.
+7. `--selftest` rc 0 — trendspyg 미설치여도 통과(`import` 가 함수 안에만 있음).
+
+## 5. D단계 — 실측 1회 (게이트 G1~G6)
+
+```bash
+$PY -m studio.tools.trend_keywords fetch --geo KR
+$PY -m studio.tools.trend_keywords score --limit 20
+$PY -m studio.tools.trend_keywords top --limit 10
+$PY -m pytest tests/test_trend_keywords_356.py -q
+```
+
+| 게이트 | 통과 기준 |
+|---|---|
+| G1 | `fetch --geo KR` rc 0, `trends` 행 수 > 0, `fetched_at` 기록 |
+| G2 | `score --limit 20` rc 0, 20행 이하 표 출력(수요·공급·빈집·경쟁출처) |
+| G3 | `pytest tests/test_trend_keywords_356.py -q` 전부 통과 |
+| G4 | `--selftest` rc 0 (네트워크 0) |
+| G5 | `studio/tools/LICENSES.md` 에 `trendspyg`(MIT) 1줄 추가 |
+| G6 | 보고서에 상위 10 후보 표 + 경쟁 미확인 수 + Explore 호출 0회 확인 |
+
+- **Explore 는 이번 작업에서 부르지 않는다**(호출 0회가 정상). `gprop="youtube"` 경로는 코드·테스트로만 준비하고, 실제 호출은 다음 작업에서 쿨다운 규칙 아래 1회.
+- `data/trends_archive.db` 는 **커밋 금지**(`.gitignore` 는 손대지 말고 `git status` 로만 확인).
+
+## 6. 보고서 `docs/reports/356_trends_report.md`
+
+맨 위 3줄 → §0의 6필드 → 게이트 표 → **오늘 KR 상위 10**(표: 키워드 · 수요 · 공급 · 빈집 · 경쟁수 · 출처 · volume_min · rank) → 관찰 2~3줄(예: "급상승 상위는 대부분 연예·사건이라 빈집 점수가 낮다 → 검색량 큰 생활·금융 키워드를 따로 넣어야 한다") → 다음에 할 일(`#357` 후보: `숫자로 읽는 세상` 주제 선정에 `top` 연결 / `watch_google_trends_rss` 상시 감시를 스케줄러에 붙이기) → `RESULT {"ok":true,"rows":N,"top1":"<키워드>","explore_calls":0}`.
