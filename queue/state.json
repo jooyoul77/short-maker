@@ -4905,12 +4905,18 @@
     "qk_bba04c0b0c944668": {
       "name": "claude_task_340_voice_engine_compare_samples.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:7776:2026-12-15T07:35:06",
+        "pid": 7776,
+        "acquired_at": "2026-12-15 15:05:33",
+        "expires_at": "2026-12-15 15:15:33",
+        "renewed_at": "2026-12-15 15:05:33"
+      },
       "created_at": "2026-12-15 15:05:30",
-      "updated_at": "2026-12-15 15:05:30",
+      "updated_at": "2026-12-15 15:05:33",
       "pending_since": "2026-12-15 15:05:30",
       "next_retry_at": null,
       "last_error": null,
