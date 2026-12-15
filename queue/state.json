@@ -4334,29 +4334,34 @@
     "qk_b06eeae5ff7f9248": {
       "name": "claude_task_322_short17_publish.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:7776:2026-12-15T07:35:06",
-        "pid": 7776,
-        "acquired_at": "2026-12-15 10:23:49",
-        "expires_at": "2026-12-15 10:33:49",
-        "renewed_at": "2026-12-15 10:23:49"
-      },
+      "lease": null,
       "created_at": "2026-12-15 10:23:46",
-      "updated_at": "2026-12-15 10:23:49",
+      "updated_at": "2026-12-15 10:24:21",
       "pending_since": "2026-12-15 10:23:46",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 30,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261215-102351_claude_task_322_short17_publish_result.log",
+        "outputs": [
+          "antibac_cutting_board_v1_upload_report.json",
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-15 10:24:21"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-15 09:37:38"
+    "last_success_at": "2026-12-15 10:24:21"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",

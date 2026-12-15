@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 30,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261215-102351_claude_task_322_short17_publish_result.log",
+  "outputs": [
+    "antibac_cutting_board_v1_upload_report.json",
+    "heartbeat.json",
+    "progress.json",
+    "status.json"
+  ],
+  "finished_at": "2026-12-15 10:24:21"
+}

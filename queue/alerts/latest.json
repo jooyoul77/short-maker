@@ -1,12 +1,12 @@
 {
  "schema": "queue_alert_v1",
- "id": "20261215T083822-qc_failed-bad_demo-a32804",
- "at": "2026-12-15T08:38:22+09:00",
- "kind": "qc_failed",
- "source": "worker",
- "subject": "bad_demo",
+ "id": "20261215T102417-publish_failed-claude_task_322-70e6dc",
+ "at": "2026-12-15T10:24:17+09:00",
+ "kind": "publish_failed",
+ "source": "order",
+ "subject": "claude_task_322",
  "day": "2026-12-15",
- "reason": "[손] AI 손 생성 프롬프트 금지 — product_en: 'hands' (손 장면은 실제 사진 모드 또는 before→after 컷으로)",
- "report_path": "rendered/gate_rejected_bad_demo.json",
+ "reason": "qc_failed: STT 오인식 컷3(남아요)·컷9(배기도)",
+ "report_path": "docs/reports/antibac_cutting_board_v1_publish_report.md",
  "tagged": true
 }
