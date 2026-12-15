@@ -1,0 +1,210 @@
+# 작업 #364 — Remotion 뉴스 방송 구성 이식 + 화면 떨림 0 (18.97초 시범편 재렌더)
+
+작성: 금떵이 2026-12-16 09:00 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main · Git Bash) · 기준 HEAD `241a64f`
+성격: **클로드 = 설계서·테스트 계약·선언형 스토리보드 v2 JSON·코더 지시서·보고서 (구현 코드 0줄)** / **TSX·Python 구현 = `studio.fallback_coder` 무료 5단 체인**. 유료 0원 · TTS 0회 · 배경·캐릭터 재생성 0회 · 유튜브 0회 · `npm install` 0회(이미 설치됨).
+한 줄: `#358` 시범편에서 주열님이 직접 보고 짚은 ①도입부 화면 떨림(`paper_boil`) ②마지막 `?` 떨림(`qmark_pulse`)을 **0으로 없애고**, ③`#349` 3번 툴이 "구성이 뉴스 같다"고 한 그래픽 골격(상단 4단 레일 · 하단 뉴스 티커+치론 · 좌우 뉴스 패널)을 이식하며, ④`#358`에 남은 G4(2.8초 정지)·G5(빈칸)를 해소해 **569프레임 final.mp4 + qa_364.json + 시안 갤러리**를 다시 만들고 드라이브 `director_compare_364/`에 올린다.
+
+> **`STANDARDS.md` §0 (2026-12-16 고정)**: 클로드는 **설계 문서·테스트 계약·스토리보드 JSON·코더 지시문**만 최소 턴(목표 6턴·하드 10턴)으로 쓰고, **`src/**/*.tsx`·`studio/fusion/*.py` 구현은 무료 5단 체인**이 쓴다. 클로드가 TSX/Python 구현을 직접 타이핑하면 실패다. 예외는 §4-7(청크 2회 실패 시 **≤30줄** 최소 패치 + 줄·이유 보고) 하나뿐이다.
+> **사실 확정 — 다시 조사하지 않는다**: `975c01a` 는 이 저장소에 없는 커밋이다(확인 완료). `#349` 참고자료는 **`D:\tools\a2e349\design\storyboard.json`** 과 `docs/reports/349_a2e_demo_report.md` 이며, 그 파일들이 없어도 §1-6 표만으로 이식이 가능하다.
+
+## 0. 목적·상한·금지·롤백·보고
+
+1. **목적**: 위 한 줄. **18.97초 편 1편**만. 롱폼·다른 편·업로드 없음.
+2. **고칠 파일 — 목록 밖 수정 금지**
+   - 신규(클로드): `docs/specs/364_news_layout.md` · `docs/specs/storyboard_364_fusion_news.json` · `tests/test_fusion_news_layout.py` · `docs/specs/364_coder_tasks/T{1..5}.txt` · `docs/reports/364_remotion_news_report.md`
+   - 신규(체인): `studio/fusion/remotion/src/components/{NewsPanel,NewsTicker,NewsChiron}.tsx`
+   - 수정(체인): `src/components/{Frame,Rail,Diagram,CompareTable}.tsx` · `src/FusionVideo.tsx`(import 1줄 필요 시) · `studio/fusion/props.py` · `studio/fusion/qa.py`
+   - 읽기만: `docs/specs/storyboard_351_fusion.json`(**수정 금지**) · `docs/reports/349_a2e_demo_report.md` · `docs/reports/358_remotion_fix_render_report.md` · `STANDARDS.md` · `studio/fusion/{storyboard,render,preview_html,facts,assets,gpu}.py` · `D:\tools\a2e349\design\storyboard.json`(있으면 참고, 없으면 §1-6)
+   - 생성물(커밋 금지): `out/fusion_364/**` · `studio/fusion/remotion/{node_modules,public}/**` · `assets/anchor_cartoon_v1/**` · `data/**`
+3. **호출 상한**: 클로드 **6턴 목표·10턴 하드**(절대 18턴) · 셸 45회 · 120분 · 체인 호출 **≤10회**(청크 5×2) · Remotion 렌더 1회(실패 시 1회만 재시도).
+4. **금지**: `npm install` 재실행 · Remotion/React/TS 버전 변경 · 배경 4장 재생성 · 캐릭터 재생성 · TTS 재합성 · 팩트 밖 숫자·문자 · 흰 빛 스윕·스캔라인·플래시·플레어·그레인 · **주기 떨림(`% 2`, `period_frames`)** · 숫자 카운트업/롤링 · `queue/` 스테이징 · `git push --force` · `.claude/settings.json` 수정 · `.env` 열람 · `docs/specs/storyboard_351_fusion.json` 수정 · `out/fusion_351/` 삭제.
+5. **롤백**: `git revert <sha>` + `rm -rf out/fusion_364`. `#358` 산출물(`out/fusion_351/`)은 그대로 둔다.
+6. **보고 6+3필드**: ①시작·끝 HEAD ②파일 표(**누가=클로드/체인**) ③G1~G13 실측(G5 **12칸 표** 포함) ④교차검증 ⑤못 한 것·다음 ⑥`RESULT {…}` + ⑦턴 표 ⑧체인 표(제공자·턴·성공/실패) ⑨주열님이 볼 것(드라이브 경로·떨림 확인법).
+
+- 시작: `cd /d/shorts-maker && git pull --ff-only && git log --oneline -1` → 시작 HEAD(기준 `241a64f` 이상). `PY=/d/shorts-maker/studio/.venv/Scripts/python.exe`
+- `# lane: code` 헤더 쓰지 않는다. push 는 `$PY tools/git_push_locked.py -m "메시지"`. 같은 파일 2번 읽지 않는다.
+
+## 1. 이미 있는 것 — 다시 만들지 않는다 (실측 확정)
+
+1. **설치 완료**: `studio/fusion/remotion/node_modules`(#358, remotion 4.0.550, `@babel/core`·`@babel/helpers` 7.29.19). **설치 금지.** 없을 때만 `npm install --no-audit --no-fund` 1회.
+2. **`#358` 산출물**(PC 로컬, gitignore): `out/fusion_351/{storyboard.json, props.json, ack_fusion_351.json, final.mp4, qa_351.json, preview/f*.png, assets/manifest.json, assets/plate_c{1..4}_*.png}`. **plates·manifest 는 이번에도 그대로 쓴다**(재생성 금지).
+3. **음성 재사용**: `rendered/voice_compare_340/sample_341_gemini_oneshot_emph_fixed.mp3` = 456,237B · sha256 `30e2dfa81cf6d0bb26df460c48068bd938cddd57e52e2fe5c885f53038553854` · 18.9435초. **TTS 0회**, 해시 다르면 멈추고 보고.
+4. **스토리보드 v1 = `docs/specs/storyboard_351_fusion.json`(읽기 전용)**: 1920×1080 · 30fps · 569f(0~568) · 컷 `0–123 / 123–244 / 244–398 / 398–569` · 전환 8f 크로스디졸브(흰 플래시 없음) · 팩트 5건(816.28원 · 822.26원 · 6원 · 816원 선 · 19년) · `style.palette`{ink·paper·cream `#f3ead6`·navy_top `#0c0830`·amber `#f6cf55`·red `#e0261c`·teal} · `type_scale_px` · `grid{rail:[48,24,1824,40], chi_ron_band:[0,980,1920,84]}`.
+5. **`#358` 실측 = 이번에 고칠 것**: G1·G2·G6~G11 PASS / **G3 FAIL**(7.35~8.03s 음성 쉼 0.68s — 재사용 TTS 문장 사이, 영상 결함 아님) / **G4 FAIL** 최장 정지 2.8s(f161–245 · f253–311 · f336–398) / **G5 FAIL** 최소칸 t2.0 25.2 · t5.6 16.7 · t10.9 14.1 · t16.8 42.2. 움직인 쌍 52.5%.
+   - G5 = 프레임을 3행×4열로 나눠 **칸 중앙색과 12 이상 다른 픽셀 %**의 12칸 최소값. 칸 경계 x `0/480/960/1440/1920`, y `0/360/720/1080`.
+   - G4 = 480×270 축소 프레임 차분(`d>8` 픽셀 ≥0.5%)으로 "움직인 쌍 %"·최장 정지 프레임 수.
+6. **`#349` 뉴스 그래픽 골격(이식 원본)** — `D:\tools\a2e349\design\storyboard.json`(있으면 열어 보고, 없으면 이 표가 정본):
+   | 요소 | `#349` 값 | 이번 `#364` 값 |
+   |---|---|---|
+   | 팔레트 | bg `#080c12` · panel `#0f1723` · line `#1f2d3f` · text `#f2f6fb` · sub `#9fb0c3` · accent `#fbbf24` · alert `#7f1d1d` | **퓨전 팔레트 유지**: panel `#0f1723` · text `#f3ead6` · accent `#f6cf55` · red `#e0261c` · sub `#bfc7d2` |
+   | 상단 레일 | x1180·y88·4칸 150×42·gap10·22px·활성=앰버 테두리+진행 채움 | **전폭** [48,24,1824,40]·gap12·4칸(각 447×40)·26px·활성 앰버 3px 테두리+진행 채움 |
+   | 하단 티커 | box [0,948,1920,1044]·36px·3px/f·sep 5칸 | [0,916,1920,54]·30px·3px/f·sep 6칸 |
+   | 뉴스 치론 | (없음) | [0,970,1920,94]·현재 단계 빨강 배지·문구 36px |
+   | 좌우 패널 | [80,200,1000,740]·[1080,200,1840,740] alpha .86~.92·radius18 | 좌1·우1 원칙 유지(§3-2 표) |
+   | 히어로 | 컷당 큰 숫자/문구 1개 + 앰버 글로우 | 그대로(현재 히어로 유지) |
+7. **`#349` 대비 우리가 이미 가진 것**: 4단 레일(`Rail.tsx`) · 인라인 치론 밴드(`Frame.tsx`) · 켄번즈 · 다이어그램 4노드 · 비교표 2행. **없는 것 = 뉴스 티커 · 뉴스 치론(배지) · 좌우 뉴스 패널.**
+8. **체인**: `$PY -m studio.fallback_coder --check` rc 0 이면 사용, 턴 상한 10~12, 파일 1~2개·≤80줄. 체인이 쓴 파일은 **LF 정규화** 후 커밋한다(아래 한 줄, 보고에 1줄).
+   `$PY -c "from pathlib import Path;p=Path('파일');p.write_bytes(p.read_bytes().replace(b'\r\n',b'\n'))"`
+
+## 2. 요건 (R1~R7) — 이 7개가 계약이다
+
+**R1 떨림 0 (뉴스 스튜디오 고정감)**
+- `Frame.tsx`: `paper_boil`·`jit` **완전 제거**. 배경 transform 은 `scale(kenburns)` 만(translate 없음). 흔들기·주기 변화 금지.
+- `Diagram.tsx`: `qmark_pulse`(`Math.floor(frame)%2`) **완전 제거** → **1회 ease-out 팝**만: `interpolate(frame,[446,452,458],[0.88,1.06,1.0],{extrapolateLeft:"clamp",extrapolateRight:"clamp",easing:Easing.out(Easing.cubic)})` 후 **정지**. 노드 테두리·광채는 고정값.
+- `src/**` 에 `paper_boil`·`qmark_pulse`·`period_frames`·`% 2` 문자열이 남지 않는다(G12 정적 검사).
+- 픽셀 검사(**G12**): 정지 구간 연속 프레임 3장 `f30/f31/f32`(C1) 와 `f500/f501/502`(C4) 의 평균절대차가 `d(f,f+1) ≤ 2.0` 이고 `d(f,f+2)/d(f,f+1) ≥ 0.5`. 떨림(±1.5px 왕복)이 있으면 이 비율이 0.2 아래로 떨어진다.
+- **G13**: `?` 노드 영역 crop `[1464,384,112,112]` 의 `f500/501/502` 가 서로 동일(평균절대차 ≤0.5).
+
+**R2 뉴스 방송 골격 (모든 컷 공통)**
+- **상단 4단 레일**: 지난 칸 `#1f2d3f` 채움 + 라벨 `#9fb0c3` / 현재 칸 **앰버 `#f6cf55` 3px 테두리 + 컷 진행률만큼 앰버 55% 채움** + 라벨 흰색 / 다음 칸 1.5px `rgba(243,234,214,0.30)` 테두리만. 라벨 26px bold.
+- **하단 뉴스 티커**: [0,916,1920,54] · `#0f1723` 0.92 + 상단 2px `rgba(243,234,214,0.30)` 선 · 30px `#f2f6fb` · **왼쪽으로 3px/프레임 연속 스크롤**(이음새 0) · 문구는 §3-2의 티커 문구만(끝 6칸 공백 구분). 숫자·문자 창작 0.
+- **뉴스 치론**: [0,970,1920,94] · 좌→우 네이비 그라데이션 `rgba(9,13,28,0.94)→rgba(9,13,28,0.84)` · **현재 단계 라벨(도입/최저/반등/변수) 빨강 `#e0261c` 배지**(h44·radius6·30px 흰색) + 치론 문구 36px 좌측정렬(x=168, y=1000, w=1680). 밴드는 고정, 문구만 `chiron_settle` 8px 상승.
+- **좌우 뉴스 패널**: 컷마다 좌1·우1(C2는 좌·우 모두). 배경 `rgba(15,23,35,alpha)` · radius 18 · 테두리 2px `rgba(243,234,214,0.22)` · 좌측 6px 앰버 액센트. 패널은 글자·차트 **뒤**에 깔린다.
+
+**R3 컷별 배치 — 겹침 0**
+- 콘텐츠 요소는 안전영역 `x 48~1872`, `y 72~900`(치론·티커·레일·패널·char 예외).
+- **앵커 사각형과 글자·차트·도해 겹침 0.** 글자끼리 겹침 0(허용 오차는 §3-3-13).
+- 앵커 rect: C1 `[1400,520,400,380]` · C3 `[1640,600,232,300]` · C4 `[1560,600,300,300]`(모두 티커 y916 위에서 끝난다). C2 앵커 없음.
+- C4 `chart_note` = `[96,600,420,44]`(방어선 라벨 y698·노드 라벨 y514~562 와 안 겹침). `?` 는 마지막 노드 안에 정상 표시(G8).
+
+**R4 G4 — 2초 이상 정지 0**
+- `#358` 정지 구간(f161–245·f253–311·f336–398)에 **의미 있는 뉴스 모션**을 넣는다. **허용 목록만**: ①티커 연속 스크롤 ②그래프 선/머리점 진행 ③강조 바 스윕(폭 성장, 밝기 아님) ④단계별 수치 카드 점등 ⑤노드 순차 점등 ⑥켄번즈(≤1.04). **금지**: 흔들기·주기 깜빡임·흰 빛 스윕·스캔라인·플래시.
+- 목표: 최장 정지 **≤1.5초**, 움직인 쌍 **≥40%**. **필수: 2초 이상 정지 0.**
+
+**R5 G5 — 빈칸 0**
+- 12칸(3행×4열) 최소칸 **≥18%(목표 22%)** at t=2.0/5.6/10.9/16.8. **12칸 값을 전부 출력해 표로 남긴다.**
+- 최소칸이 나오면 그 칸 rect 안에 뉴스 패널·수치 배지·차트 캡션을 **추가/이동**해 채운다(최대 2회, 컷 단위 재렌더).
+
+**R6 규격·오디오·팩트**: 1920×1080 · 30fps · **569f** · 18.9667초 · 2.0~2.5Mbps · ≤6.0MB · 오디오 start 0 · `apad=whole_dur=18.9667` · 팩트 위반 0(G6) · 금지효과 0(G7).
+
+**R7 산출**: `out/fusion_364/{final.mp4, qa_364.json, props.json, storyboard_preview.html, preview/f*.png}` → 드라이브 `director_compare_364/`(final.mp4 · qa_364.json · props.json · storyboard_preview.html · storyboard.json · preview/) + 보고서 `docs/reports/364_remotion_news_report.md`.
+
+## 3. 클로드 몫 — 설계 3파일 + 코더 지시서 5장
+
+### 3-1. `docs/specs/364_news_layout.md` (설계서 ≤120줄)
+목적·범위 밖 → R1~R7 표 → 뉴스 골격 기하(§1-6·R2 값 그대로) → 컷별 배치 표(§3-2) → 모션 표 → 금지 목록 → G1~G13.
+
+### 3-2. `docs/specs/storyboard_364_fusion_news.json` — **v1을 복사해 아래만 바꾼 새 파일**
+`schema:"fusion_storyboard_v1"` · `id:"364_fusion_yen_news"` · `status:"design_only"` · `note:"#364 · #351 계약의 뉴스 레이아웃 개정(팩트·음성·컷 경계 불변)"`. **`facts`·`audio`·`format`·`character`·`assets` 블록은 v1과 한 글자도 다르지 않게 복사**한다(테스트 2).
+
+1) `style.grid` 에 `lower_third:[0,916,1920,148]` · `ticker:[0,916,1920,54]` · `chiron:[0,970,1920,94]` 추가(기존 `rail`·`chi_ron_band` 유지).
+2) `style.news` 블록 추가:
+   `{"panel":"#0f1723","panel_alpha":0.86,"stroke":"rgba(243,234,214,0.22)","radius":18,"accent":"#f6cf55","badge":"#e0261c","rail_band":"#1f2d3f","rail_sub":"#9fb0c3","sub":"#bfc7d2","ticker_bg":"#0f1723","ticker_size":30,"ticker_speed_px_per_frame":3,"ticker_sep":"      ","ticker_items":"12·07 816.28원 → 12·11 822.26원 · 19년 만에 가장 낮은 값 · 다음 주 일본은행 금리 결정"}`
+3) 컷 `motion` 정리:
+   - **C1**: `paper_boil` **삭제**. `tag_pop`(0–8)·`headline_rise`(6–20)·`marker_swipe`(14–24)·`char_blink`[60,110]·`rail_fill`(0–123)·`kenburns`(0–122) 유지 + `panel_in`(4–14).
+   - **C2**: `dissolve_in`·`kenburns`·`graph_draw`(131–149)·`callout_rise`(150–163)·`landing_ring`@163·`date_label_fade`(133–141) 유지 + `panel_in`(123–133) + `note_rise`(168–182) + `step_light`{frames:[190,215,240], ramp:10}.
+   - **C3**: `dissolve_in`·`row_highlight`(252–264)·`kenburns`·`rise_line_draw`(300–324)·`pill_drop_in`(327–335)·`underline_draw`(327–337)·`char_pose_hold` 유지 + `panel_in`(244–254) + `bar_sweep`(340–397, target:"row2").
+   - **C4**: `dissolve_in`·`node_light`[410,422,434,446] ramp12·`dashed_flow`(406–568)·`char_pose_change`@500·`chiron_settle`(470–486)·`kenburns` 유지 + `qmark_pulse` **삭제 → `qmark_pop`{from:446,to:458,easing:"ease_out"}`** + `panel_in`(398–410).
+4) 컷 `elements` — **글자 요소는 `rect`만 옮기고 `text`·`color`·`font` 는 그대로**. 패널은 `{"id":"panel_l","kind":"news_panel","rect":[…],"alpha":…,"accent":true}` 형태:
+   | 컷 | 요소 | v1 rect | **v2 rect** |
+   |---|---|---|---|
+   | 공통 | `chiron` | [72,980,1776,84] | **[168,1000,1680,44]** |
+   | C1 | (신규) `panel_l` | – | [48,140,1260,540] alpha .62 accent |
+   | C1 | (신규) `panel_r` | – | [1340,100,532,800] alpha .50 accent |
+   | C1 | `tag` | [72,96,132,64] | [72,176,132,64] |
+   | C1 | `headline_l1` | [72,180,1168,110] | [72,258,1168,110] |
+   | C1 | `headline_l2` | [72,292,1168,96] | [72,370,1168,96] |
+   | C1 | `char` | [1400,600,400,380] | [1400,520,400,380] |
+   | C2 | (신규) `panel_l` | – | [48,150,940,700] alpha .88 accent |
+   | C2 | (신규) `panel_r` | – | [1020,150,852,620] alpha .80 |
+   | C2 | `date_label` | [120,210,300,70] | [96,196,300,70] |
+   | C2 | `callout_label` | [1180,560,300,48] | [96,300,600,48] |
+   | C2 | `callout_value` | [1180,604,660,160] | [96,352,700,160] |
+   | C2 | (신규) `ctx_note` "19년 만에 가장 낮은 값" 40px `#f3ead6` | – | [96,600,820,60] |
+   | C2 | `graph_card` | [1080,200,760,360] | [1040,180,820,470] |
+   | C2 | (신규) `chart_note` "도식 · 실제 시계열 아님" 34px (v1 C2에 없음) | – | [1040,676,520,44] |
+   | C2 | (신규) `graph_note` "12월 7일 기준" 30px `#bfc7d2` | – | [1040,740,520,44] |
+   | C3 | (신규) `panel_l` | – | [48,150,1380,600] alpha .84 accent |
+   | C3 | (신규) `panel_r` | – | [1450,150,420,420] alpha .90 accent |
+   | C3 | `table` | [200,300,1360,400] | [120,250,1300,460] |
+   | C3 | `row1` y | 380 | **340** |
+   | C3 | `row2` y | 560 | **550** |
+   | C3 | `section_label` | [72,112,220,64] | [1478,180,340,64] |
+   | C3 | `delta_pill` | [1180,700,420,96] | [1478,420,364,96] (font 38) |
+   | C3 | `char` | [1640,640,232,300] | [1640,600,232,300] |
+   | C3 | (신규) `rise_line` `{x0:1310,y0:640,x1:1430,y1:430}` | – | 그대로 |
+   | C4 | (신규) `panel_l` | – | [96,300,1728,360] alpha .55 |
+   | C4 | `chart_note` | [1420,840,380,44] | [96,600,420,44] |
+   | C4 | `char` | [1400,700,300,260] | [1560,600,300,300] |
+   | C4 | `chiron` | – | 공통값 |
+
+   - 패널 요소에는 **`"in":<등장 프레임>`** 을 함께 적는다 — C1 `4`/`10`, C2 `123`/`135`, C3 `244`/`250`, C4 `398`/`402`(좌/우 순).
+   - `copy_all` **추가**(숫자는 §1-4 팩트 밖으로 늘리지 않는다): C2 `"19년 만에 가장 낮은 값"` · `"도식 · 실제 시계열 아님"` · `"12월 7일 기준"`, 각 컷 `"12·07 816.28원 → 12·11 822.26원 · 19년 만에 가장 낮은 값 · 다음 주 일본은행 금리 결정"`, C1·C2·C3·C4 각 `"도입","최저","반등","변수"` 는 이미 있으니 그대로.
+   - 각 컷 `forbidden` 에 `"화면 떨림(주기 흔들기)"` 1줄 추가.
+5) 잠금·구조 검증:
+```bash
+$PY -m studio.fusion.storyboard --lock docs/specs/storyboard_364_fusion_news.json --out out/fusion_364/storyboard.json --id fusion_364
+```
+`FAIL` 0 이어야 한다(FAIL 이면 JSON을 고친다).
+
+### 3-3. `tests/test_fusion_news_layout.py` (테스트 계약 **14개**, 네트워크·렌더·브라우저 0)
+`from studio.fusion import storyboard, facts`; 루트 `Path(__file__).parents[1]`.
+1. v2 로드 → `storyboard.check(v2) == []`.
+2. `format`·`audio`·`facts` 블록이 v1과 **완전 동일**(`json.dumps(sort_keys=True)` 문자열 비교).
+3. 컷 경계 `[0,123],[123,244],[244,398],[398,569]` · `transition.frames==8` · `white_flash is False`.
+4. C1 motion 에 `paper_boil` 없음 / v2 전체에 `qmark_pulse` 없음 / C4 에 `qmark_pop`(from 446, to 458).
+5. `facts.scan(v2["cuts"], v2["facts"]) == []`.
+6. 모든 컷에 `rail`(labels 4개 · active 0..3) · `chiron`.
+7. `kind=="news_panel"` 패널이 컷마다 **2개 이상**, rect 가 `x 48~1872 · y 72~900` 안.
+8. **`rect` 가 있는** 콘텐츠 요소 안전영역(치론·티커·레일·`kind=="news_panel"`·`char`·`defense_line`·`rise_line`·`rect` 없는 요소는 제외): `48≤x`, `x+w≤1872`, `72≤y`, `y+h≤900`.
+9. 모든 요소 `text` 는 `copy_all` 또는 `facts.allow_labels`/`display` 안에 있다(새 문구 누락 0).
+10. `src/components/Frame.tsx` 에 `paper_boil`·`jit`·`period_frames` 없음.
+11. `src/components/Diagram.tsx` 에 `qmark_pulse`·`% 2` 없음, `qmark_pop`·`Easing.out` 있음.
+12. `src/components/{NewsPanel,NewsTicker,NewsChiron}.tsx` 존재 + `Frame.tsx` 가 셋을 import.
+13. `char` rect 와 `rect` 가 있는 글자·차트 요소(`tag/headline_l1/headline_l2/callout_label/callout_value/ctx_note/graph_card/graph_note/chart_note/table/delta_pill/defense_line/section_label`)의 **겹침 0**(면적 교집합 0). `chain` 등 rect 없는 요소는 노드 x·y±r 로 계산해 `char` 와 겹침 0.
+14. `studio/fusion/props.py` 에 C4 `chart_note` y=650 강제 오버라이드가 없다(파일 본문에 `650` 미포함).
+
+### 3-4. 코더 지시서 5장 `docs/specs/364_coder_tasks/T{1..5}.txt` (장당 15~25줄: 파일·함수·금지·검증·`done`)
+| 청크 | 파일 | 핵심 | 판정 |
+|---|---|---|---|
+| T1 | `src/components/NewsPanel.tsx` + `NewsTicker.tsx` (신규) | Panel: `rect` 절대배치 · `rgba(15,23,35,alpha)` · radius18 · 2px 테두리 · 좌측 6px 앰버 · `el.header`(30px 앰버) · `el.lines`(40px 크림) · `el.in`부터 10f 페이드+12px 상승. Ticker: [0,916,1920,54] · 배경+2px 상단선 · 30px · `translateX(-(speed*frame % 폭))` 로 같은 문자열 2벌 반복(이음새 0) | `npx tsc --noEmit` |
+| T2 | `src/components/NewsChiron.tsx` (신규) + `Rail.tsx` 수정 | Chiron: 밴드 [0,970,1920,94] 그라데이션 + 빨강 배지(활성 라벨) + 36px 문구(x168). Rail: R2 뉴스 스타일(지난 칸 채움·현재 앰버 3px+진행 채움·다음 테두리) | `npx tsc --noEmit` |
+| T3 | `src/components/Frame.tsx` 수정 | `jit`/`paper_boil` 제거(translate 없음) · 인라인 치론 → `<NewsChiron>`+`<NewsTicker>` · `kind==="news_panel"` 을 배경(스크림) 위·`children` 아래에 `<NewsPanel>` 로 렌더 | `npx tsc --noEmit` |
+| T4 | `src/components/Diagram.tsx` + `CompareTable.tsx` 수정 | Diagram: `qmark_pulse` 제거 → `qmark_pop` 3점 interpolate(446/452/458 → 0.88/1.06/1.0, `Easing.out(Easing.cubic)`) 후 정지, `?`·테두리 고정. CompareTable: `bar_sweep`(row2 아래 앰버 6px 바 폭 0→100%) 지원 + `rise_line` 요소가 있으면 그 좌표 사용(없으면 기존 상수) | `npx tsc --noEmit` |
+| T5 | `studio/fusion/props.py` + `qa.py` 수정 | props: C4 `chart_note` y=650 오버라이드 3줄 삭제. qa: `--id`·`--ack-source` 인자(기본 `fusion_364`/`order_364`) · G5 **12칸 표 출력** · **G12**(f30/31/32·f500/501/502 평균절대차·비율) · **G13**(`?` crop [1464,384,112,112] f500/501/502 동일성) 추가 | `$PY -m studio.fusion.qa --help` |
+
+- 체인 호출은 `--task` 1줄 + 파일 1~2개. 실패 2회면 §4-7 최소 패치.
+
+## 4. 실행 순서 (턴 예산 10)
+
+**턴 1 — 확인(셸 1회)**: HEAD · `out/fusion_351` 유무 · `node_modules` · `out/fusion_364` 유무 · `$PY -m studio.fallback_coder --check` rc · `D:\tools\a2e349\design\storyboard.json` 유무를 한 번에 찍는다.
+**턴 2 — 설계서** `364_news_layout.md`.
+**턴 3 — 스토리보드 v2 + `storyboard --lock` + 테스트 14개(red 확인)**.
+**턴 4 — 코더 지시서 5장**.
+**턴 5~6 — 체인 실행 T1~T5**(청크마다 셸 1회, 실패는 지시문 1회 수정 후 재호출).
+**턴 7 — 조립·스틸 14장**: props → `tsc --noEmit` → stills `30/31/32/60/117/168/237/327/378/435/500/501/502/504`(+G9용 `_b` 3장). 8장을 직접 열어 ①겹침 ②얼굴 ③빈 구역 ④흰 선·떨림 흔적 ⑤C3 두 행 ⑥C4 `?` 를 본다. 고치기는 **1~2곳·2회까지**(겹침은 8~16px 이동).
+**턴 8 — 렌더 1회 + QA**: `render.py` → `qa.py`(G1~G13). G4/G5 미달이면 §R4·R5 대로 **컷 단위** 수정·재렌더(최대 2라운드).
+**턴 9 — 보고서·드라이브·커밋·푸시**.
+**턴 10 — 여유(복구·재보고)**. 10턴을 넘길 것 같으면 §6 보고로 마감하고 어디까지 했는지 적는다.
+
+명령(그대로 쓴다):
+```bash
+cd /d/shorts-maker && mkdir -p out/fusion_364/preview && $PY -m studio.fusion.props --sb out/fusion_364/storyboard.json --manifest out/fusion_351/assets/manifest.json --out out/fusion_364/props.json --audio rendered/voice_compare_340/sample_341_gemini_oneshot_emph_fixed.mp3
+cd studio/fusion/remotion && npx tsc --noEmit 2>&1 | head -20
+for f in 30 31 32 60 117 168 237 327 378 435 500 501 502 504; do npx remotion still src/index.ts FusionVideo ../../../out/fusion_364/preview/f$f.png --frame=$f --props=../../../out/fusion_364/props.json --image-format=png 2>&1 | tail -1; done
+cd /d/shorts-maker && $PY -m studio.fusion.render --sb out/fusion_364/storyboard.json --props out/fusion_364/props.json --audio rendered/voice_compare_340/sample_341_gemini_oneshot_emph_fixed.mp3 --ack out/fusion_364/ack_fusion_364.json --out out/fusion_364/final.mp4 --bitrate 2.2M
+$PY -m studio.fusion.qa --video out/fusion_364/final.mp4 --sb out/fusion_364/storyboard.json --props out/fusion_364/props.json --preview out/fusion_364/preview --out out/fusion_364/qa_364.json
+```
+- **ack**(이 지시서가 렌더 승인 — 게이트 우회 아님): `{"schema":"ack_v1","id":"fusion_364","sb_sha256":"<out/fusion_364/storyboard.json sha256>","approved_at":"<ISO>","approver":"주열","notes":"지시서 #364 = 뉴스 구성 이식·떨림 0 재렌더 승인"}`. `qa_364.json` 에 `ack_source:"order_364"`.
+- 시안 갤러리: `$PY -m studio.fusion.preview_html --sb out/fusion_364/storyboard.json --ack out/fusion_364/ack_fusion_364.json --stills out/fusion_364/preview --out out/fusion_364/storyboard_preview.html`
+- 드라이브: `D="/g/내 드라이브/shorts-queue/director_compare_364"; mkdir -p "$D/preview"; cp out/fusion_364/{final.mp4,qa_364.json,props.json,storyboard_preview.html,storyboard.json} "$D"/; cp out/fusion_364/preview/f*.png "$D/preview/"`. 마운트 안 됐으면 `drive:"missing"` 으로 기록하고 계속.
+
+### 4-7. 체인 실패 시(예외 규칙)
+- 같은 청크 2회 실패면 클로드가 **≤30줄 최소 패치**만 직접 하고, 보고서에 `파일:줄 · 왜` 를 적는다. 그 외에는 직접 쓰지 않는다.
+
+## 5. 게이트 (qa_364.json 1:1)
+G1~G11 = `#358` 과 같은 정의/임계(G4 는 최장 ≤1.5s·움직임 ≥40%, G5 최소칸 ≥18%) + **G12 떨림 0** + **G13 `?` 고정**.
+- 4-zero: 흰 스윕 0 · 숫자 롤링 0 · **2초 이상 정지 0** · 싱크 오프셋 0.000.
+- 교차검증 3종(실패해도 렌더 유효, 사유 기록): Whisper small 전사(816·822·19 존재) / OpenCV 12프레임 균등 차분 / 로컬 `qwen3-vl` 있으면 still 327·504 육안 1줄(없으면 `skipped:"model_absent"`, 모델 다운로드 금지).
+- **G3 무음 0.68초(7.35~8.03s)는 재사용 TTS 문장 사이 쉼**이다. **오디오를 고치지 않는다.** 보고서에 "영상 결함 아님" 1줄.
+
+## 6. 보고서 `docs/reports/364_remotion_news_report.md` (≤90줄)
+3줄 요약(①떨림 0·뉴스 골격 반영 여부 ②게이트 통과 수·남은 실패 ③드라이브 경로) → 시작/끝 HEAD → **바꾼 것 표(파일·누가=클로드/체인·왜)** → G1~G13 표(**G5 12칸 표 포함**) → 4-zero → 교차검증 → 남은 일 → 롤백 → `RESULT`.
+```
+RESULT {"ok":true,"frames":569,"gates":"12/13","fail":["G3"],"jitter":{"paper_boil":"removed","qmark":"pop_once","g12":true,"g13":true},"news":{"rail":true,"ticker":true,"chiron_badge":true,"panels":8},"motion":{"moved_pairs_pct":0.0,"longest_still_s":0.0},"density":{"min_cell_pct":0.0,"by_t":{}},"codec":"libx264","bytes":0,"drive":"director_compare_364","claude_turns":0,"coder":{"calls":0,"ok":0,"fail":0},"head":"<끝 sha>"}
+```
+미완이면 `"ok":false` + `"blocked":"…"` + 어디까지 했는지.
+
+## 7. 롤백·확인
+- 롤백: `git revert <sha>`, `rm -rf out/fusion_364`. `out/fusion_351`·`docs/specs/storyboard_351_fusion.json` 은 그대로 둔다.
+- 주열님이 집 PC에서 볼 것: 드라이브 `director_compare_364\final.mp4` 를 열어 ①도입 0~2초에 배경이 흔들리지 않는지 ②마지막 `?` 가 떨리지 않는지 ③상단 4단 레일·하단 티커/치론·좌우 패널이 `#349` 처럼 뉴스로 보이는지.
