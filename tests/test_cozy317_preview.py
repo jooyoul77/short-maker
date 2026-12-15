@@ -55,6 +55,6 @@ def test_drive_copy(tmp_path):
 
 
 def test_fold_audio():
-    u = F.fold_audio(np.zeros((int(8.5 * 44100), 2), np.float32))
-    assert len(u) == 8 * 44100
+    u = F.fold_audio(np.zeros((int(8.6 * 44100), 2), np.float32))
+    assert abs(len(u) - F.AUD_SEC * 44100) <= 1
     assert np.abs(u).max() <= 0.95

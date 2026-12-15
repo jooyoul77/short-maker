@@ -41,7 +41,9 @@ SEED, FPS, CLIP_SEC, STEPS = 317, 24, 5.0, 30
 XF_SEC = 1.0
 W, H = 1920, 1080
 SR = 44100
-AUD_START, AUD_SRC_SEC, AUD_XF, AUD_SEC = 12.0, 8.5, 0.5, 8.0
+# #317c: 오디오 8.0초에 맞춰 -shortest 가 영상 5프레임을 잘랐다 → 오디오를 194/24 로 맞춘다.
+AUD_START, AUD_SRC_SEC, AUD_XF = 12.0, 8.6, 0.5   # SRC 8.6: 접기에 8.0833+0.5 필요
+AUD_SEC = round(194 / FPS, 6)   # 8.083333 — 영상 194프레임과 정확히 같게(-shortest 로 꼬리가 잘리지 않게)
 CAT_BOX = (0.555, 0.694, 0.682, 0.819)   # 고양이 영역(비율 x0,y0,x1,y1) — 1920x1080 원본 bbox 1065,750,1310,885
 
 PROMPT_V2 = ("cozy pixel-block voxel forest path at early morning, locked-off camera on a tripod, tall voxel trees with "
