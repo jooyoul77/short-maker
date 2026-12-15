@@ -1,0 +1,199 @@
+# 작업 #346 — `shot-director`(연출 문법) + Three.js 스킬 13종 설치
+
+작성: 금떵이 2026-12-15 17:55 KST · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 집 PC(Windows)에서 실행
+성격: **리포 코드 0줄 · 영상 렌더 0회 · 업로드 0회 · 설치는 전부 리포 밖(`~/.claude/skills/`).** 리포에는 보고서 1개만.
+한 줄: **`AustinZ21/cinematic-skills` 의 `shot-director` 1종 + `CloudAI-X/threejs-skills` 의 `threejs-*` 13종 = 14개 스킬을 `%USERPROFILE%\.claude\skills\` 에 설치하고 bytes·sha256·파일 수로 검증한다.**
+
+> 주열님 지시(2026-12-15 17:40 "적용하고 설치하자"): ① **`Shot Director`** = 카메라 무빙·컷 전환·구도 같은 **연출 문법** ② **`Three.js Skills`** = 3D 장면 코드. `#343`/`#344`(apple-design·diagram-design·last30days)·`#345`(gortex·deep-research·graph·map-route·minimal-graphics)에서 깐 스킬은 **그대로 둔다**.
+
+## 0. 고정 조건 (어기면 이 작업은 실패다)
+
+- **기준**: 시작할 때 `git pull --ff-only`. **시작 HEAD·끝 HEAD 를 보고서에 적는다.** `#337`~`#345` 결과를 되돌리지 않는다.
+- **리포에서 만드는 것**: `docs/reports/346_cinematic_threejs_skills_report.md` **1개만**. 그 밖의 리포 변경 **0** — `.gitignore`·`CLAUDE.md`·`AGENTS.md`·`package.json` 등도 손대지 않는다.
+- **수정 금지**: `queue/`(읽기만 — `git add` 금지, 워커 몫), `studio/`, `tests/`, `presets/`, `blog_auto/`, `stats_longform/`, `ai_gateway/`, `.env`(열람·출력 금지), `CLAUDE.md`·`AGENTS.md`, 그 밖의 `docs/`.
+- **설치는 리포 밖**: 스킬 `%USERPROFILE%\.claude\skills\`, 스테이징·백업 `%USERPROFILE%\.claude\backup-346\`. **`D:\shorts-maker\.claude\skills\` 에는 만들지 않는다.**
+- **기존 스킬 불가침**: `apple-design`·`diagram-design`·`last30days`·`deep-research`·`graph`·`map-route`·`minimal-graphics`·`gortex-*`(21개) 등 **이미 있는 폴더는 읽기만**. 삭제·이름변경·내용수정 금지.
+- **금지**: `npx`(= `npx skills add` 포함)·`npm install`·`pip install`, 마켓플레이스 명령, 영상 렌더, 유튜브·네이버·드라이브 업로드, 워커·스케줄러 조작(`schtasks`·`24_*`·`27_*`), `git push --force`, `~/.claude` 기존 항목 삭제, `.env`·`~/.claude.json` **내용 출력**.
+- **롤백**: 이번에 새로 만든 14개 폴더(`shot-director`, `threejs-*` 13)만 `.off` 로 이름 바꾸면 세션에서 즉시 빠진다. 삭제는 사람이 한다. 리포는 `git revert <sha>`.
+- **호출 예산: 셸 40회 · 25분.** 넘으면 그때까지 것을 커밋하고 멈춘다. **이미 읽은 파일은 다시 읽지 않는다.**
+- **셸은 Git Bash**: `$HOME` = `C:\Users\ohjoo`.
+- **CRLF 금지(중요)**: Windows git 기본 `core.autocrlf=true` 가 clone 때 LF→CRLF 로 바꿔 bytes·sha256 이 어긋난다(#345 에서 실제로 5,347/4,705/6,167 로 커졌다). **모든 clone 에 `-c core.autocrlf=false -c core.eol=lf`** 를 붙인다.
+
+## 1. 이미 확인된 사실 — 다시 조사하지 않는다 (금떵이 실측, 2026-12-15 17:45~17:55 KST)
+
+### 1-1. `AustinZ21/cinematic-skills`
+1. MIT · ★349 · 기본 브랜치 `main` · **HEAD `0e5b3fe575740cd022d9ffdec7b7568684c885a5`**(2026-11-13) · 리포 2,042 KB.
+2. **루트에 `SKILL.md` 가 아니다.** 구조는 `skills/<스킬명>/SKILL.md` + `skills/<스킬명>/references/*.md`. 그 밖에 `README.md`·`README_zh.md`·`AGENTS.md`·`LICENSE`·`NOTICE.md`·`assets/*.jpg`(커버·그림 8장, 스킬과 무관).
+3. 스킬은 **2종**: `shot-director`(Stable) · `still-to-film`(v0.1). **이번엔 `shot-director` 만 깐다**(`still-to-film` 은 §8 — 설치하지 않는다).
+4. `.gitattributes` = `* text=auto eol=lf` → 원본은 LF.
+5. `skills/shot-director` = **9개 파일 / 65,242 bytes** — 목록·bytes·sha256 은 §1-4 표.
+6. `shot-director` 는 **마크다운만** 쓴다 — 스크립트·의존성·네트워크 **0**. 프론트매터 `name: shot-director`·`license: MIT`·`description` **628 bytes(≈157토큰)**.
+7. `references/depth-renderer.md` 가 `still-to-film` 을 "see the … skill" 로 **참조만** 한다 — 파일이 없어도 동작에 지장 없다(하드 의존 아님).
+8. 내용 성격: 22개 카메라 무빙 + 닮은꼴 9쌍, 6층 샷 구조(피사체·사이즈/앵글/렌즈/무브/페이스), 감정별·장면과제별 치트시트, 프롬프트 템플릿, 실패 체크리스트, 시간·공간 연출(스케일·화면방향·교차 타임라인·리듬). **도구 무관** — Sora·Veo·Kling·Runway·HyperFrames·Remotion·Blender·실사 촬영 모두.
+
+### 1-2. `CloudAI-X/threejs-skills`
+9. MIT · ★5,263 · `main` · **HEAD `0e181866f095b5f06d005133876e926515390d95`**(2026-10-19) · 리포 169 KB.
+10. **`threejs-skills` 라는 단일 스킬은 없다.** `skills/threejs-<주제>/SKILL.md` **13개**가 각각 독립 스킬이고, 그 밖 파일은 `README.md`·`LICENSE` 뿐(리포 총 15 파일). **references·scripts·examples 없음** = 스킬마다 `SKILL.md` 한 장.
+11. 저장소 공식 설치법(README) = `mkdir -p ~/.claude/skills && cp -r threejs-skills/skills/* ~/.claude/skills/` — **13폴더를 그대로 펼치는 것이 정본**이다. (`npx skills add cloudai-x/threejs-skills` 는 금지.)
+12. 대상 버전: **three.js r186(`three@0.186`) · React Three Fiber 9.8 · drei 10.7 · gltf-transform 4.5**. 예제는 `WebGLRenderer` 기준이고 WebGPU/TSL 절이 따로 있다. `Clock`→`Timer`, `RGBELoader`→`HDRLoader`, WebGL1 지원 제거 같은 r160→r186 변화와 "Common Mistakes"(모델이 아직 쓰는 옛 패턴) 목록이 본문에 있다.
+13. 13개 bytes·sha256·description bytes = §1-4 표. 합계 **314,523 bytes** · description 합 **3,715 bytes(≈929토큰)/세션**.
+14. 프론트매터 `name` 은 폴더명과 **동일**(`threejs-fundamentals` …). `license:` 필드는 없다(리포 루트 MIT).
+15. 의존성·스크립트 **0** — 문서만. `node_modules`·CDN 추가 없음(스킬을 쓰는 세션이 코드를 쓸 때 별도 결정).
+
+### 1-3. 현재 `~/.claude/skills`
+16. `#343`·`#344`·`#345` 로 `apple-design`·`diagram-design`·`last30days`·`deep-research`·`graph`·`map-route`·`minimal-graphics` + gortex **21개**가 있다. **이번 작업 뒤 `ls` 개수 = 시작 개수 + 14** 여야 한다(다르면 보고).
+17. `~/.claude/CLAUDE.md` = 8 bytes(`@RTK.md`) — 건드리지 않는다.
+18. `~/.claude/skills/` 안에 `shot-director`·`threejs-*` **없음**(이번에 처음). 그래도 §3-2 규칙은 지킨다.
+
+### 1-4. 기대값 표 (검증 기준 · 그대로 대조)
+`~/.claude/skills/` 기준 경로 · bytes · sha256
+```
+shot-director/SKILL.md                             7016 c47525f6c0a4088c7cefd9b8724b7f64af9711f2e3a945389396e442b8c5ad60
+shot-director/references/cheat-sheets.md            8004 cb68dcb36e4a25e96e1d10dcf3ec8baefe96374df5c8c36fd21480d603760ce2
+shot-director/references/depth-renderer.md          2167 76a2deaff1fe4a4a281c182ce58210fe477bb9edf682c6a9770521225722eba1
+shot-director/references/foundations.md             3456 560fd0c3a9ad4e6599fdfe608acc2feb8c70855e12615750a23ac3cae9ff57d7
+shot-director/references/instructions.md            2955 c85cafa51a161d614bf363ce78396d71dbb5a833557a2cd2673eaf7cb805cfd0
+shot-director/references/moves.md                  24869 136e7f1f95913cb01207424bc412487c192c2476f526fec2282c900056afafb7
+shot-director/references/review.md                  3727 56021c4505bd2f058705b4ed1aa1c95cb817eb770a4ee69f857ea2154556bbe8
+shot-director/references/templates.md               3219 8975dd49029953d02a6ee67bbec2e6f8298cc66641bbdda71040889bbd749d11
+shot-director/references/time-and-space.md          9829 c31dff472b5d88827bf8125c737fccf4d7a24d6579469f78e4bbfa6f8f29e7bf
+threejs-animation/SKILL.md                         21367 0ab1b79cb977a1b5b03b247f9ef677acc76c3ee80d42904afb1b66838a19c481
+threejs-asset-pipeline/SKILL.md                    18013 25ca0a26ce01a1151c6757757569ef7bea56bc1af77b216c386c136060e5952d
+threejs-fundamentals/SKILL.md                      23598 cb6a0db8f05bb7d8196cad0ca6ae245e2baec53da4675e1b94be4fa735ed8a09
+threejs-geometry/SKILL.md                          25372 c29c1568cb56e902999b6a50316cd5079c53ee620138148897d269e9716e8da7
+threejs-interaction/SKILL.md                       22313 46f60f3235aa11f2b89320cc2fb5b0adc167f3e8f0c717ba60ad1b006b41621f
+threejs-lighting/SKILL.md                          23467 f12faf79625a7f42952124a5456d338e8399a65e16326c1a6a3239aa8e5ce489
+threejs-loaders/SKILL.md                           22165 ddf6ed2d7dfc809ce722482541fe88af7d349cd8066a4617fabaea865a2a831d
+threejs-materials/SKILL.md                         26722 7d17cefac80196f3dd5068e2042e66244073925d24a55b7ca77534d594c5bc81
+threejs-performance/SKILL.md                       25315 dacbf6a43ed280bdfcda2ce9fcf7a3f0ae54c25ed264e62f6e9a0117d6534285
+threejs-postprocessing/SKILL.md                    27097 0063f5f544215748ed666d878f1d69112094e662792228445a3ab9a56d209fb1
+threejs-react-three-fiber/SKILL.md                 30002 07c0f09516dce50c91c3d23c5baca83c35d161e1abe3d8460782aba56e9476fa
+threejs-shaders/SKILL.md                           26503 8dc55ed6cc348abaad60851ae9f3f5ebcc6e3027dd7f7a55acc1832c73f11bca
+threejs-textures/SKILL.md                          22589 43b4fde95cf9fe42b05f38fe6a6c6d5f36eb062cb15b3fd21a0eed376a5d1d9b
+```
+description bytes(세션 토큰 계산용): animation 241 · asset-pipeline 298 · fundamentals 300 · geometry 293 · interaction 282 · lighting 263 · loaders 292 · materials 281 · performance 300 · postprocessing 295 · react-three-fiber 278 · shaders 298 · textures 294 · **shot-director 628**.
+
+## 2. 사전 기록 (셸 1회)
+```bash
+SK="$HOME/.claude/skills"; BK="$HOME/.claude/backup-346"; mkdir -p "$BK"
+ls -1 "$SK" | sort > "$BK/skills_before.txt"; echo "skills_before=$(wc -l < "$BK/skills_before.txt")"
+ls -1d "$SK"/shot-director "$SK"/threejs-* 2>/dev/null; echo "collide_rc=$?"
+cd /d/shorts-maker && git rev-parse HEAD && git status --porcelain | head -5 && git pull --ff-only 2>&1 | tail -2
+```
+- `skills_before` 숫자와 목록을 보고서에 적는다. 시작 HEAD·트리가 깨끗한지도 적는다(`?? kits/` 는 정상).
+
+## 3. A단계 — `shot-director`
+```bash
+STG="$TEMP/cin346"; rm -rf "$STG"
+git clone -c core.autocrlf=false -c core.eol=lf --depth 1 --filter=blob:none --sparse \
+  https://github.com/AustinZ21/cinematic-skills.git "$STG"
+git -C "$STG" sparse-checkout set skills/shot-director
+git -C "$STG" rev-parse HEAD
+```
+- 기대 HEAD `0e5b3fe5…`. `--filter=blob:none --sparse` 가 실패하면 **1회만** 필터 없이 `git clone -c core.autocrlf=false --depth 1`.
+- HEAD 가 다르면(리포가 움직였으면) **중단하지 말고** 계속하되 실제 HEAD 를 적고, §1-4 sha256 과 다르면 §5 규칙대로 기록한다.
+```bash
+SK="$HOME/.claude/skills"
+[ -e "$SK/shot-director" ] && mv "$SK/shot-director" "$SK/shot-director.bak346"   # 삭제 금지
+mkdir -p "$SK/shot-director"; cp -a "$STG/skills/shot-director/." "$SK/shot-director/"
+cp -f "$STG/LICENSE" "$BK/LICENSE_cinematic-skills.txt"      # MIT 고지 보관(스킬 폴더 밖)
+find "$SK/shot-director" -type f | wc -l                      # 9
+```
+- `cp -a` 실패 시 PowerShell `Copy-Item -Recurse -Force`.
+- **`assets/`·`README`·`still-to-film` 은 복사하지 않는다**(스킬 폴더만).
+
+## 4. B단계 — `threejs-*` 13종
+```bash
+STG3="$TEMP/three346"; rm -rf "$STG3"
+git clone -c core.autocrlf=false -c core.eol=lf --depth 1 --filter=blob:none --sparse \
+  https://github.com/CloudAI-X/threejs-skills.git "$STG3"
+git -C "$STG3" sparse-checkout set skills
+git -C "$STG3" rev-parse HEAD                                 # 0e181866…
+ls -1 "$STG3"/skills | wc -l                                  # 13
+for s in "$STG3"/skills/*/; do
+  n=$(basename "$s")
+  [ -e "$SK/$n" ] && mv "$SK/$n" "$SK/$n.bak346"
+  mkdir -p "$SK/$n"; cp -a "$s." "$SK/$n/"
+done
+cp -f "$STG3/LICENSE" "$BK/LICENSE_threejs-skills.txt"
+ls -1d "$SK"/threejs-* | wc -l                                 # 13
+```
+- 같은 이름이 이미 있으면 `.bak346` 로 **이름만** 바꾸고 새로 복사.
+
+## 5. C단계 — 검증 (§1-4 표와 1:1 대조)
+```bash
+cd "$SK"
+for p in SKILL.md references/cheat-sheets.md references/depth-renderer.md references/foundations.md \
+         references/instructions.md references/moves.md references/review.md references/templates.md \
+         references/time-and-space.md; do
+  printf "%s " "$p"; wc -c < "$SK/shot-director/$p" | tr -d '\n'; printf " "; sha256sum "$SK/shot-director/$p" | cut -c1-64
+done
+echo "files_shot_director=$(find "$SK/shot-director" -type f | wc -l)"      # 9
+for s in "$SK"/threejs-*; do
+  printf "%s " "$(basename "$s")"; wc -c < "$s/SKILL.md" | tr -d '\n'; printf " "
+  sha256sum "$s/SKILL.md" | cut -c1-64; find "$s" -type f | wc -l
+done
+echo "skills_after=$(ls -1 "$SK" | wc -l)"; head -3 "$SK"/*/SKILL.md | grep -c '^name:'   # 14 이상
+```
+- 판정: **모든 bytes·sha256 이 §1-4 와 일치** · `shot-director` 파일 **9** · `threejs-*` **13폴더 각 파일 1** · `skills_after = skills_before + 14`.
+- CRLF 로 어긋나면 `tr -d '\r' < "$f" | sha256sum` 으로 한 번 더 재고 **두 값을 모두** 보고서에 적는다(내용 동일 판정). 그래도 다르면 **추측하지 말고** 실제 값과 차이를 그대로 적는다.
+- 프론트매터 `name:` 이 폴더명과 같은지 14개 모두 확인(다르면 그 스킬 이름으로 로드되므로 보고).
+
+## 6. D단계 — 로드·워커 스모크 (참고용 · 토큰 절약)
+```bash
+cd /d/shorts-maker; S=$(date +%s)
+timeout 90 claude -p "네가 쓸 수 있는 스킬 이름 중 shot-director 와 threejs 로 시작하는 것만 한 줄로 나열해." --max-turns 1 < /dev/null 2>&1 | tail -6
+echo "skill_smoke_rc=$? sec=$(( $(date +%s) - S ))"
+timeout 180 claude -p "ok" --max-turns 1 < /dev/null 2>&1 | tail -3; echo "worker_smoke_rc=$?"
+```
+- `skill_smoke` 목록에 안 나와도 **실패가 아니다**(스킬은 요청이 맞을 때 지연 로드). 출력 원문·초·rc 만 보고서에 적는다. `rc≠0`·타임아웃이면 `skill_smoke: timeout` 으로 적고 **재시도하지 않는다**.
+- `worker_smoke` exit 0·180초 안 → `worker_smoke: ok`. 아니면 `no` 로 정직하게 적는다.
+
+## 7. E단계 — 보고서 + 커밋
+`docs/reports/346_cinematic_threejs_skills_report.md` (7절):
+1. **HEAD**: 시작·끝 SHA · 커밋 해시+제목 · push 결과
+2. **설치 표** 14행: 이름 / 경로 / `SKILL.md` bytes / sha256(앞 12자) / 파일 수 / 라이선스 / description bytes · 클론 HEAD 2개
+3. **검증**: `skills_before` → `skills_after` (+14) · 14개 전부 일치 여부 · CRLF 발생 여부와 보정값 · 프론트매터 `name` 일치 · `.bak346` 생겼는지
+4. **스모크**: `skill_smoke` 원문·초·rc · `worker_smoke` rc·초
+5. **토큰**: 새 스킬 description 합 **4,343 bytes(≈1,086토큰)/세션**(shot-director 628 + threejs 3,715) · 영상 3D 배경에 안 쓰일 수 있는 3종(`threejs-react-three-fiber` 278 · `threejs-interaction` 282 · `threejs-asset-pipeline` 298) → **끄는 법 한 줄** `mv ~/.claude/skills/threejs-react-three-fiber ~/.claude/skills/threejs-react-three-fiber.off`
+6. **쓰는 법**: 다음 영상 기획 지시서 맨 위에 `shot-director 로 6층 샷리스트 먼저 쓰고 그다음 코드` 한 줄 · three.js 예제는 **r186 기준**(`three@0.186`, `Clock`→`Timer`, `RGBELoader`→`HDRLoader`)이라 기존 코드/CDN 핀과 버전이 다르면 맞춰야 함 · 스킬은 **집 PC 클로드(`claude` CLI·워커) 쪽에만** 있고 피클(금떵이) 쪽에는 없다
+7. **안 건드린 것**(`apple-design`·`diagram-design`·`last30days`·`graph`·`map-route`·`minimal-graphics`·`gortex-*`·`studio/`·`queue/`·`CLAUDE.md`·`AGENTS.md`) · **미확인** · **다음 턴 한 줄**
+- 마지막 줄:
+`RESULT {"cinematic":{"head":"0e5b3fe5…","skill":"shot-director","skill_md":"ok|no","bytes":7016,"sha256":"c47525f6…","files":9},"threejs":{"head":"0e181866…","skills":13,"all_match":"yes|no","mismatch":["..."],"desc_bytes":3715},"skills":{"before":N,"after":N,"delta":14,"bak346":"none|..."},"smoke":{"skill":"ok|timeout|no","skill_sec":N,"worker":"ok|no","worker_sec":N},"report":"ok|no","commit":"<끝 sha>"}`
+
+커밋·푸시(공통 push 락):
+```bash
+cd /d/shorts-maker
+python tools/git_push_locked.py -m "docs(346): shot-director·Three.js 스킬 14종 설치 보고서"
+```
+- `python` 이 없으면 `studio\.venv\Scripts\python.exe tools/git_push_locked.py -m "..."`.
+- **`queue/` 는 절대 `git add` 하지 않는다**(도구가 `:(exclude)queue` 로 제외).
+
+## 8. 참고 — 같은 리포의 `still-to-film` (**이번엔 설치하지 않는다**)
+- `skills/still-to-film` = **29 파일 / 968 KB**, `SKILL.md` v0.1, MIT. 정지 이미지 1장 → 4x 업스케일 + 단안 깊이맵 → **WebGL 깊이·시차 가상 카메라**(모션블러) → 프레임 안 움직임(물·에너지·스프라이트) → Blender CG 인서트 → 그레이딩·QA. 우리 `real_photo_mode`(사진 줌/패닝)의 상위 버전.
+- 요구: Python 3.10+(numpy·scipy·Pillow·opencv) · **torch + transformers**(Swin2SR·Depth Anything V2, GPU 권장) · ffmpeg · **Node 18+ + `npx hyperframes`** · Blender(선택). → **설치비용이 커서 주열님 결정 사항.** 보고서 6절에 한 줄로만 남긴다(설치 금지).
+
+## 9. 실패했을 때 (같은 실패를 두 번 반복하지 않는다)
+
+| 증상 | 대응 |
+|---|---|
+| 클로드 한도 소진·로그인 풀림 | **아무것도 하지 않고 종료**(워커가 pending 유지). 파일을 만들지 않는다 |
+| clone 실패·네트워크 오류 | 같은 명령 1회 재시도 → 실패면 필터 없이 `--depth 1` 1회 → 실패면 해당 스킬 `no` + stderr 20줄 |
+| `--filter=blob:none --sparse` 미지원 경고 | 무시(클론은 성공). 체크아웃이 비면 필터 없이 1회 |
+| `$HOME` 이 `C:\Users\ohjoo` 가 아님 | `echo $HOME`·`echo $USERPROFILE` 결과를 적고 `$USERPROFILE/.claude/skills` 로 진행 |
+| `~/.claude` 쓰기 권한 없음 | 에러 그대로 보고, **리포에 대신 설치하지 않는다.** 주열님이 직접 할 명령 2줄을 보고서에 |
+| 이미 설치돼 있음 | `.bak346` 로 **이름만** 바꾸고 새로 복사(삭제 금지) |
+| bytes·sha256 불일치 | CRLF 보정 후 재측정 → 그래도 다르면 실제 값·차이를 표에 적고 `all_match: no` + `mismatch` 목록 |
+| HEAD 가 §1 과 다름 | 중단하지 않는다. 실제 HEAD·sha256 차이를 적고 `mismatch` 에 넣는다 |
+| 스모크 90/180초 초과 | `timeout` 으로 적고 **재시도 금지**, 설치는 그대로 둔다 |
+| `git pull --ff-only` 실패 | 거부 사유 원문 + 더러운 파일 목록을 적고 `pull_ff_only: no` |
+
+## 10. 완료 조건
+
+- `~/.claude/skills/shot-director` **9 파일** + `SKILL.md` **7,016 bytes / `c47525f6…`**.
+- `~/.claude/skills/threejs-*` **13폴더**, 각 `SKILL.md` 1장, §1-4 bytes·sha256 **전부 일치**.
+- `skills_after = skills_before + 14` · 기존 스킬 폴더 **무변경** · `.bak346` 은 생긴 경우만 보고.
+- 리포: `git status --porcelain` = `docs/reports/346_…md` **뿐**. `studio/`·`blog_auto/`·`queue/` 변경 **0**.
+- 보고서 7절 + `RESULT` 줄 + 커밋·푸시. **렌더 0회 · 업로드 0회 · `pip`/`npm`/`npx` 0회 · `queue/` add 0회 · `still-to-film` 미설치.**
+
+금지 요약: **리포 코드 0줄 · 렌더 0회 · 업로드 0회 · `queue/` add 없음 · 기존 스킬(`apple-design`·`gortex-*` 등) 미접촉 · `still-to-film` 미설치 · `npx`/`pip`/`npm` 설치 없음 · `.env`·`~/.claude.json` 내용 출력 없음 · `~/.claude` 기존 항목 삭제 없음.**
