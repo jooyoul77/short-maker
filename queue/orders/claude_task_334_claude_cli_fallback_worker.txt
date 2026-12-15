@@ -1,0 +1,306 @@
+# 작업 #334 — 클로드 CLI 한도 소진 시 백업 코딩 워커 (경량 에이전트 + 무료 5단 체인)
+
+작성: 금떵이 2026-12-15 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 집 PC(Windows)에서 실행
+성격: **코드 수정 + 단위 테스트 + 보고서.** 새 패키지·바이너리 설치 없음 · `queue/` 접근 없음 · 워커/스케줄러 재시작 없음.
+한 줄: `claude` CLI 가 **한도 오류**를 낼 때만 같은 지시서를 `studio/fallback_coder.py`(자체 경량 에이전트, `gemini_text` 무료 체인)로 이어서 수행하고, 로그·결과 파일에 `[fallback-coder: <provider>/<model>]` 를 남긴다. **평소 1순위(클로드) 동작은 바꾸지 않는다.**
+
+## 0. 확정된 사실 — 다시 조사하지 않는다
+
+1. **클로드 한도 신호 (`claude -p`)**: 한도에서 **종료 코드 1**. `--output-format json` 이면 결과 객체에 `is_error: true`, `api_error_status: 429`, `result` 에 `You've hit your 5-hour limit · resets 3:45pm` 같은 문장이 온다(Anthropic 오류 문서 + 2.1.311/312/322 실측 기사).
+   실제로 나오는 문구: `You've hit your session limit · resets …`(2.1.311 이하) · `You've hit your 5-hour limit · resets …`(2.1.312+) · `You've hit your weekly limit` · `You've hit your Opus limit` · `You've hit your Sonnet limit` · `5-hour limit reached ∙ resets 6pm` · `Weekly limit reached` · `Session limit reached` · `Claude AI usage limit reached|1723…`(옛 형식) · `API error: rate_limit_error` · `quota exceeded`.
+2. **오탐 금지(가장 중요)**: 종료 코드 0 + `is_error` 거짓이면 **성공**이다. 본문에 `rate limit` 단어가 있어도(그 문서를 고치는 작업일 수 있다) 한도가 아니다 → 한도 판정은 **실패일 때만** 한다.
+3. **OpenRouter Anthropic 호환**: `ANTHROPIC_BASE_URL=https://openrouter.ai/api`(끝에 `/v1` 붙이면 `/api/v1/v1/messages` 404) · `ANTHROPIC_AUTH_TOKEN=<OPENROUTER_API_KEY>` · `ANTHROPIC_API_KEY=""`. 단 OpenRouter 문서도 Claude Code 호환은 **Anthropic 1st-party provider 에서만 보장**이라 적는다 → 무료 모델 보장 없음.
+4. **로컬 Ollama Anthropic 호환**: Ollama **v0.14.0+**(2026-01-16) 가 Anthropic Messages API 부분 호환. `ANTHROPIC_BASE_URL=http://localhost:11434` · `ANTHROPIC_AUTH_TOKEN=ollama` · 32K+ 컨텍스트 모델 권장(`qwen3-coder`, `gpt-oss:20b`). 집 PC 에는 Ollama 가 이미 있고 `qwen3:14b`·`gemma4:12b` 를 쓴다(`studio/script_naturalness.py`).
+5. **그래서 이번엔 하나만 만든다 — `studio/fallback_coder.py` 자체 경량 에이전트.**
+   - 이유①: 3·4번을 클로드 CLI 에 물리는 방식은 무료 모델에서 동작 보장이 없고, 집 PC `~/.claude/settings.json` 이 env 를 덮을 수 있어 검증 없이 기댈 수 없다.
+   - 이유②: `aider-chat`·`OpenCode` 설치는 pip/npm 설치가 필요하다 → 이 작업은 **설치 금지**. 수동 대안은 보고서 ⑥에 명령으로만 남긴다.
+   - 이유③: `#332` 가 같은 날 `studio/gemini_text.py` 에 **NVIDIA NIM(4단)·로컬 Ollama(5단)** 을 붙인다 → 그 체인을 그대로 쓰면 우리는 **도구 루프만** 만들면 된다.
+6. **`#332` 는 이미 main 에 있다**(2026-12-15 13:23 완료·rc 0). `studio/gemini_text.py` 의 `FALLBACKS` 는 `groq → openrouter → nvidia → ollama`, `fallback_key()`·`_ollama_status()`·`mask()` 가 그대로 있다 → **이 작업은 그 체인을 호출만 한다**(`gemini_text.py` 수정 금지).
+7. **`#333`(2차선 worktree)이 바로 앞에서 돈다** → `studio/worker.py`·`studio/queue/runner.py` 가 이 지시서와 다를 수 있다. **pull 후 실제 코드를 읽고 현재 코드에 맞춰** 붙인다. `#333` 의 레인 라우팅·락을 되돌리거나 없애지 않는다.
+
+## 1. 지금 코드 (읽고 그 자리에 붙인다 — 새 구조를 만들지 않는다)
+
+| 위치 | 지금 상태 | 이번에 |
+|---|---|---|
+| `studio/worker.py` `process_task()` | 로그인 확인 → 지시서를 `done/` 으로 이동 → `snapshot()` → `subprocess.run(claude_cmd…, timeout=CLAUDE_TIMEOUT)` → `parse_claude_output` → `record_claude_usage` → `rc != 0` 이면 `RuntimeError`(→ `failed/<이름>_error.log`) | 한도면 **클로드 대신 백업 실행**. 성공/실패 판정·결과 로그 형식은 지금 것 유지 |
+| `claude_cmd`·`claude_env`·`CLAUDE_ALLOWED_ARGS`·`CLAUDE_TIMEOUT`(4h)·`_CLAUDE_PROBE` | 무인 실행 인자·OAuth 토큰 주입 | 손대지 않는다 |
+| `parse_claude_output` | meta 키 `(usage,total_cost_usd,num_turns,session_id,is_error,subtype,duration_ms)` | 키 **하나 추가**: `api_error_status` |
+| 한도 감지 | **없다**(grep 0건) | 2-2 로 신설 |
+| `LOG_DIR` = `output/worker` | 워커 상태 파일 위치 | 새 상태 파일도 여기(`.gitignore` 대상) |
+| `studio/queue/runner.py` `execute()` | `ok` → `store.complete({"rc":0,…})` / `executed=False` → `store.release(reason, delay=600)`(시도 횟수 없음) / 그 외 → `store.fail`(3회 → `dead_letter`) | `complete` 결과에 `fallback` 한 칸 추가 |
+| `studio/gemini_text.py` `generate()` | `{"text","error","model","calls","provider","fallbacks"}`, 실패 시 `FALLBACKS` 순회 | **호출만** 한다(수정 금지) |
+| `tests/test_worker_gitq_lock.py` | `worker.subprocess.run`·`claude_logged_in`·`claude_env` 를 monkeypatch 하는 패턴 | 새 테스트도 이 방식 |
+| `tests/conftest.py` | autouse `SHORTS_NO_LLM_FALLBACK=1` | 새 테스트는 `generate` 를 주입해 네트워크 0 |
+
+## 2. 구현 사양 (이 값 그대로)
+
+### 2-1. `studio/fallback_coder.py` (신규, 200~260줄)
+
+```python
+"""클로드 한도 소진 시 지시서를 이어서 수행하는 경량 코딩 에이전트 (#334)."""
+MAX_TURNS = _env_int("CLAUDE_FALLBACK_MAX_TURNS", 25)      # 모델 호출 횟수 상한
+TIMEOUT = _env_int("CLAUDE_FALLBACK_TIMEOUT", 1800)        # 전체 초
+CMD_TIMEOUT = _env_int("CLAUDE_FALLBACK_CMD_TIMEOUT", 300) # run 명령 1건 초
+OBS_MAX = 4000        # 도구 결과 1건 최대 글자
+PROMPT_MAX = 60000    # 프롬프트 총 글자 상한
+FILE_MAX = 200_000    # read 허용 파일 크기
+```
+
+**API** — 테스트가 전부 주입 가능해야 한다.
+```python
+def run(task_text, root=ROOT, max_turns=None, timeout=None, generate=None, clock=time.monotonic, log=None) -> dict
+```
+반환: `{"ok","provider","model","turns","seconds","label","steps","error","diff"}`
+- `label` = `f"[fallback-coder: {provider}/{model}]"` (provider·model 은 `generate()` 가 돌려준 `r["provider"]`·`r["model"]`)
+- `steps` = `[{"turn","tool","args","obs"}]` (`obs` 는 앞 200자)
+- `diff` = 마지막에 `git diff --stat` 1~5줄(실패하면 `""`)
+- `generate` 기본값: `lambda p: gemini_text.generate(p, config={"temperature": 0.1, "maxOutputTokens": 2048})`
+
+**`available() -> (bool, str)`** — 순서대로 확인: ① `gemini_text.api_key()` → `gemini` ② `gemini_text.fallback_key("GROQ_API_KEY")` → `groq` ③ `OPENROUTER_API_KEY` ④ `NVIDIA_API_KEY` ⑤ `gemini_text._ollama_status()` 가 `기동 중…` 이면 `ollama`. 하나도 없으면 `(False, "키·로컬 모두 없음")`. (단위 테스트는 `available` 을 monkeypatch 해 네트워크 0)
+
+**도구 7개** (경로는 전부 `root` 기준 상대경로)
+
+| 도구 | 인자 | 동작·한계 |
+|---|---|---|
+| `read` | `path, start?, end?` | 줄 번호 붙여 반환. `FILE_MAX` 초과·바이너리면 거부 |
+| `write` | `path, content` | 상위 폴더 생성 후 덮어쓰기 |
+| `edit` | `path, old, new` | 정확히 1곳 치환. 0곳/2곳 이상이면 오류 관찰 |
+| `list` | `path?` | 이름만 최대 200개 |
+| `grep` | `pattern, glob?` | `파일:줄: 내용` 최대 40건 |
+| `run` | `cmd` | `cwd=root`, `timeout=CMD_TIMEOUT`, 결과 꼬리 4,000자 + rc |
+| `done` | `summary` | 루프 종료(`ok=True`) |
+
+**샌드박스(필수)**: 경로는 `(root / p).resolve()` 후 `root` 하위가 아니면 거부(`..` 차단). 아래는 읽기도 쓰기도 거부: `queue/` · `.git/` · `kits/` · `node_modules/` · `.venv/` · `venv/` · 파일명이 `.env` 로 끝나는 것. `output/` 아래는 허용(스모크 산출물).
+
+**명령 거부(필수)** — 실행하지 않고 관찰로 `"거부: …"` 만 돌려준다(루프는 계속).
+```python
+CMD_DENY = re.compile(r"(?i)(\bgit\s+push\b|\bgit\s+reset\s+--hard\b|\bgit\s+clean\s+-[a-z]*f|\bschtasks\b|"
+                      r"\btaskkill\b|\bshutdown\b|\bformat\b|\brm\s+-rf\b|\brmdir\s+/s\b|\bdel\s+/[sq]\b|"
+                      r"\bpip\s+install\b|\bnpm\s+(i|install)\b|\bwinget\b|\bcurl\b.*\|\s*(ba)?sh\b|"
+                      r"24_restart_worker|27_stop_worker|queue[\\/])")
+```
+> `git push` 를 막는 이유: 약한 모델의 결과가 `main` 에 그대로 올라가면 되돌리기 어렵다. 백업은 **작업 트리 수정까지만** 하고, 커밋·푸시는 사용자·다음 클로드 몫으로 남긴다. 대신 `git diff --stat` 을 결과 로그에 남겨 무엇이 바뀌었는지 바로 보이게 한다.
+
+**프롬프트**(매 턴 동일 + 누적 관찰)
+```
+너는 집 PC 의 백업 코딩 에이전트다. 클로드 구독 한도가 차서 네가 대신 지시서를 수행한다.
+- 저장소 루트: {root} · 지시서에 적힌 일만 한다(설치·삭제·배포·git push 금지).
+- 한 턴에 도구 하나. 출력은 아래 JSON 하나만. 설명·인사·코드펜스 금지.
+{"tool":"read|write|edit|list|grep|run|done","args":{...}}
+read{path,start?,end?} write{path,content} edit{path,old,new} list{path?} grep{pattern,glob?} run{cmd} done{summary}
+[지시서]
+{task_text}
+[지금까지]
+1. run({"cmd":"python -m pytest -q"}) → …
+```
+- 관찰 1건 4,000자, 프롬프트 60,000자 상한을 넘으면 **오래된 관찰부터** `"(생략)"` 으로 줄인다(지시서 원문은 자르지 않는다).
+
+**루프**: `for turn in 1..max_turns` → 시간 상한 확인 → `generate(prompt)` → `parse_action` → `done` 이면 종료 / 도구 실행 → 관찰 추가. 응답이 비면 `fail(LLM 응답 없음: <error>)`, JSON 해석 실패면 관찰 `"(JSON 아님 — 하나만 출력)"` 넣고 다음 턴(3턴 연속 실패면 `fail`).
+
+**`parse_action(text)`**: 코드펜스 제거 → 첫 `{` 부터 `json.JSONDecoder().raw_decode` (실패하면 다음 `{` 부터) → 키는 `tool|action|name`, `args|arguments|input` 허용 → 도구 이름 집합 밖이면 `None`.
+
+**CLI**: `python -m studio.fallback_coder --task <파일>` · `--max-turns N` · `--dry-run`(첫 프롬프트만 출력) · `--self-test`(네트워크 0: `parse_action` 3건·샌드박스 3건·명령 거부 3건을 스스로 돌려 `OK/실패`) · `--check`(제공자 줄: `gemini: 있음 AIza****`, `ollama: 기동 중` — 마스킹은 `gemini_text.mask`, 원문 금지).
+
+### 2-2. `worker.py` 수정 (6군데만)
+
+**(a) 상수** — `LOG_DIR` 정의 근처
+```python
+# ---- 작업 #334: 클로드 한도 소진 시 백업 코딩 워커
+CLAUDE_LIMIT_STATE = LOG_DIR / "claude_limit.json"
+CLAUDE_FALLBACK_USAGE = LOG_DIR / "fallback_usage.jsonl"
+CLAUDE_LIMIT_COOLDOWN_MIN = 30      # 리셋 시각을 못 읽었을 때
+CLAUDE_LIMIT_MAX_MIN = 180          # 리셋이 멀어도 클로드를 이만큼만 건너뛴다
+LIMIT_PATTERNS = tuple(re.compile(p, re.I) for p in (
+    r"you'?ve hit your .{0,30}limit", r"\b(5-hour|session|weekly|opus|sonnet) limit reached",
+    r"usage limit reached", r"claude ai usage limit", r"rate_limit_error",
+    r"quota exceeded", r"out of extra usage", r"\b429\b"))
+```
+
+**(b)** `parse_claude_output` 의 meta 키 튜플에 `"api_error_status"` 추가.
+
+**(c) 판정·상태 함수 4개**
+```python
+def is_claude_limit(rc, text, stderr, meta) -> bool
+def parse_reset_minutes(text, now=None) -> int | None
+def note_limit(text, meta=None) -> dict      # 상태 파일 기록(예외는 삼킨다)
+def limit_active() -> dict | None            # 만료면 파일을 지우고 None
+def clear_limit() -> None                    # 클로드 성공 시
+```
+- `is_claude_limit`: **먼저** `if rc == 0 and not (meta or {}).get("is_error"): return False`. 그 다음 `api_error_status == 429` → True. 마지막으로 `f"{text}\n{stderr}\n{meta.get('subtype')}\n{meta.get('result')}"` 에 `LIMIT_PATTERNS` 검색.
+- `parse_reset_minutes`: `resets? HH:MM(am|pm)?` 와 `resets? (Mon|Tue|Wed|Thu|Fri|Sat|Sun) HH:MM(am|pm)` 만 읽는다. 오늘 시각이 지났으면 다음 날. 실패하면 `None`. 결과는 `1..CLAUDE_LIMIT_MAX_MIN` 으로 자른다.
+- `note_limit` 은 `{"schema":"claude_limit_v1","active":true,"detected_at":…,"reset_hint":"resets 3:45pm","until":…,"kind":"usage_limit"}` 를 `.tmp` + `os.replace` 로 원자적 기록. `until = 지금 + (parse_reset_minutes or CLAUDE_LIMIT_COOLDOWN_MIN)분`.
+- `limit_active()` 는 `until` 이 지났으면 파일 삭제 후 `None`.
+
+**(d) `process_task` 안 분기** — 지금 흐름 그대로 두고 아래만 끼운다
+```python
+        lim = limit_active()
+        limited = bool(lim)
+        r = None
+        if lim:
+            log(f"[claude] 한도 대기 중({lim.get('reset_hint') or '리셋 미상'}, ~{lim.get('until')}) — 백업으로 시작: {name}", fh)
+        else:
+            cmd = claude_cmd(light=light)
+            r = subprocess.run(cmd, input=text, cwd=str(ROOT), capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=CLAUDE_TIMEOUT,
+                               env=claude_env(), creationflags=NOWIN)
+            result["rc"] = r.returncode
+            out_text, meta = parse_claude_output(r.stdout)
+            if is_claude_limit(r.returncode, out_text, r.stderr, meta):
+                limited, lim = True, note_limit(out_text or r.stderr or "", meta)
+                log(f"[claude] 한도 감지({lim.get('reset_hint') or '리셋 미상'}) — 백업 전환: {name}", fh)
+            elif r.returncode == 0:
+                clear_limit()
+        if limited:
+            fb = _run_fallback(text, fh, pg)
+            if not fb.get("available"):
+                result.update(executed=False, reason=f"클로드 한도 대기 + {fb['error']}")
+                log(f"[claude] {result['reason']} — 시도 횟수 없이 다음 주기에 재시도", fh)
+                return False
+            result["fallback"] = fb["label"]
+            …백업 결과 로그 기록(아래 형식)…
+            if fb["ok"]:
+                pg.done(f"백업 완료 ({fb['seconds']:.0f}초)")
+                log(f"=== 백업 task 완료: {name} {fb['label']} ({fb['seconds']:.0f}s) ===", fh)
+                return True
+            raise RuntimeError(f"백업 코더 실패: {fb['error']}")
+        …기존 클로드 결과 처리(usage 기록·rc 검사)는 그대로…
+```
+- **`CLAUDE_FALLBACK=0`** 이면 지금 동작 그대로(한도 감지·백업 없이 `RuntimeError`). 이 스위치가 안전한 되돌림이다.
+- 백업일 때 `record_claude_usage` 는 **부르지 않는다**(클로드 토큰이 아니다). 대신 `CLAUDE_FALLBACK_USAGE` 에 한 줄: `{"at","task","provider","model","turns","seconds","ok"}`.
+
+**(e) 백업 결과 로그 형식**(`done/<stamp>_<이름>_result.log`)
+```
+[2026-12-15 15:02:11] task claude_task_335_x (백업 fallback-coder: groq/openai-gpt-oss-120b, 3턴 41s)
+---- fallback ----
+ok: True · 오류: -
+단계: 1 read(studio/worker.py) / 2 edit(studio/worker.py) / 3 run(python -m pytest -q) / 4 done
+diff:
+ studio/fallback_coder.py | 240 +++++++++
+---- 지시서 ----
+(원문)
+```
+
+**(f) `_run_fallback(text, fh, pg)`** — `process_task` 근처에 두고 `from studio import fallback_coder` 는 **함수 안에서 지연 import**(워커 시작 비용 0).
+```python
+def _run_fallback(text: str, fh, pg) -> dict:
+    from studio import fallback_coder
+    ok, detail = fallback_coder.available()
+    if not ok:
+        return {"ok": False, "available": False, "error": f"백업 제공자 없음({detail})", "label": "", "turns": 0}
+    pg.update(20, "백업 코더 실행 중")
+    r = fallback_coder.run(text, log=lambda m: log(m, fh))
+    …fallback_usage 한 줄 기록(예외 삼킴)…
+    return {**r, "available": True}
+```
+
+**(g) `runner.execute()`**: `store.complete(...)` 에 넘기는 dict 에 `fallback` 을 조건부로 넣는다.
+```python
+payload = {"rc": 0, "seconds": int(time.time() - t0), "log": str(logs[-1] …), "outputs": new_files(...)}
+if info.get("fallback"):
+    payload["fallback"] = info["fallback"]
+```
+
+### 2-3. 환경변수
+| 변수 | 기본 | 뜻 |
+|---|---|---|
+| `CLAUDE_FALLBACK` | `1` | `0` 이면 백업 끔(=이 작업 이전 동작) |
+| `CLAUDE_FALLBACK_MAX_TURNS` | `25` | 모델 호출 상한 |
+| `CLAUDE_FALLBACK_TIMEOUT` | `1800` | 전체 시간 상한(초) |
+| `CLAUDE_FALLBACK_CMD_TIMEOUT` | `300` | `run` 명령 1건(초) |
+| `CLAUDE_LIMIT_COOLDOWN_MIN` | `30` | 리셋 시각 미상일 때 클로드 건너뛰는 시간 |
+| `CLAUDE_LIMIT_MAX_MIN` | `180` | 리셋 시각이 멀어도 이 이상은 건너뛰지 않음 |
+
+### 2-4. 안전장치 (전부 필수)
+- 턴 25 · 전체 1,800초 · 명령 300초 상한. 관찰 4,000자·프롬프트 60,000자 상한.
+- `root` 밖·`queue/`·`.git/`·`kits/`·`.env` 거부. `git push`·`schtasks`·`pip install` 등 거부.
+- **백업은 커밋·푸시하지 않는다.** 작업 트리 수정 + `git diff --stat` 보고까지.
+- 키 원문 0건: 코드는 환경변수 이름만(`GROQ_API_KEY`·`OPENROUTER_API_KEY`·`NVIDIA_API_KEY`). 로그·보고서·커밋에 `gsk_`·`sk-or-v1-`·`nvapi-`·`AIza` 원문 금지.
+- 백업 제공자가 아예 없으면 **`executed=False` + release**(시도 횟수 없음) → 작업이 사라지지 않고 10분 뒤 다시 온다.
+
+## 3. 규칙 (어기면 이 작업은 실패다)
+1. **설치·다운로드 금지** — pip·npm·`ollama pull`·모델 다운로드 없음. 새 패키지 0.
+2. **`queue/` 금지** — 읽지도 쓰지도 `git add` 도 하지 않는다(지금 이 지시서를 돌리는 워커의 폴더).
+3. **워커·스케줄러 재시작 금지** — `24_restart_worker.bat`·`27_stop_worker.bat`·`schtasks` 금지.
+4. 유튜브·네이버·드라이브 업로드 금지. 외부 발송(메일·메시지) 금지.
+5. `.env` 출력 금지, 새 키 생성·요구 금지.
+6. 클로드 1순위 동작을 바꾸지 않는다 — `CLAUDE_FALLBACK=0` 이면 이전과 100% 같아야 한다.
+7. `tests/test_worker_gitq_lock.py`·`tests/test_queue_store.py`·`tests/test_worker_claude_usage_290.py` 를 **고치지 않고** 통과시킨다(회귀 증거).
+8. `#333` 이 만든 레인·락 구조를 되돌리지 않는다. 그 테스트도 통과시킨다.
+
+## 4. 실행 순서
+
+```bat
+cd /d D:\shorts-maker
+git pull --ff-only
+git log --oneline -1
+python -m pytest tests\test_worker_gitq_lock.py tests\test_queue_store.py tests\test_worker_claude_usage_290.py -q
+```
+- 기대: 3파일 전부 통과. **여기서 깨지면 고치지 말고 중단·보고**(그 자체가 새 정보).
+
+수정 후:
+```bat
+python -m pytest tests\test_fallback_coder_334.py tests\test_worker_claude_limit_334.py -q
+python -m pytest tests\test_worker_gitq_lock.py tests\test_queue_store.py tests\test_worker_claude_usage_290.py tests\test_worker_watchdog_290.py tests\test_worker_gate_alert_295.py -q
+python -m pytest tests\test_gemini_fallback_330.py tests\test_gemini_fallback_332.py -q
+python -m studio.fallback_coder --check
+python -m studio.fallback_coder --self-test
+python -m studio.fallback_coder --task output\worker\334_smoke_task.txt --max-turns 6
+```
+- 회귀 두 줄은 합계 초를 보고서에 적는다. `tests\test_gemini_fallback_332.py` 는 #332 가 만든 파일이니 **고치지 말고** 통과만 확인한다.
+- **스모크**: `output\worker\334_smoke_task.txt` 에 `output/worker/334_smoke.txt 파일에 ok 한 줄만 써라. 그 밖의 파일은 건드리지 마라.` 를 넣고 돌린다. 성공/실패·제공자/모델·턴·초를 그대로 보고서에 적는다. **실패해도 이 작업 실패가 아니다**(그 PC·키 상태의 사실). `output/` 은 `.gitignore` 라 커밋에 안 들어간다.
+
+### 테스트가 반드시 고정할 것
+`tests/test_fallback_coder_334.py`
+1. `parse_action`: 펜스/설명 섞인 응답에서 JSON 추출, `action`/`arguments` 별칭, 도구 밖 이름 → `None`.
+2. 샌드박스: `../x`·`queue/a.txt`·`.env` 거부, `output/worker/x.txt` 허용.
+3. 명령 거부: `git push origin main` 거부(`run` 미호출), `git status` 허용.
+4. 상한: `max_turns=2` 에서 무한 `list` 응답 → `turns == 2`, `ok is False`. `clock` 을 밀어 시간 상한 초과도 1건.
+5. `done` → `ok True`, `label` 이 `[fallback-coder: fake/fake-model]` 형식.
+6. `edit` 0곳 일치 → 오류 관찰이 남고 루프가 계속되는지.
+
+`tests/test_worker_claude_limit_334.py`
+1. `is_claude_limit` 양성: `rc=1` + `Claude AI usage limit reached|1723…` / json `{"is_error":true,"api_error_status":429,"result":"You've hit your 5-hour limit · resets 3:45pm"}` / `5-hour limit reached ∙ resets 6pm` / `Weekly limit reached` / `API error: rate_limit_error` / `quota exceeded`.
+2. **오탐 가드**: `rc=0` + `is_error` 없음 + 본문 `"added backoff for rate limit"` → `False`. `rc=1` + `"SyntaxError"` → `False`.
+3. `parse_reset_minutes`: `resets 3:45pm`(지난 시각이면 다음 날) · `resets Mon 12:00am` · 못 읽는 문장 → `None`.
+4. `note_limit`→`limit_active` 왕복, `until` 만료 후 `None`(`tmp_path` + `LOG_DIR` monkeypatch).
+5. `process_task` 통합: `subprocess.run` 이 한도 JSON 을 돌려주면 `fallback_coder.run` 이 **지시서 원문 그대로 1회** 호출되고 `True` 반환, 결과 로그에 `[fallback-coder:` 가 있다.
+6. `process_task`: 상태 파일이 활성일 때 `subprocess.run` **미호출**·백업만 실행.
+7. `process_task`: 상태 활성 + `available() == (False, …)` → `False` 반환, `result["executed"] is False`(release 경로), `subprocess.run` 미호출.
+8. `CLAUDE_FALLBACK=0` 이면 한도 JSON 이어도 백업 미호출·기존처럼 `RuntimeError` 경로.
+
+### 실패했을 때 (같은 실패를 두 번 반복하지 않는다)
+| 증상 | 대응 |
+|---|---|
+| 클로드 한도 문구가 안 잡힘 | 실제 문장을 결과 로그에서 찾아 `LIMIT_PATTERNS` 에 **한 줄** 추가하고 그 문장을 보고서에 남긴다(추측으로 여러 개 늘리지 않는다) |
+| 성공한 작업을 한도로 오판 | `rc==0 && !is_error` 가드가 먼저 도는지 확인, 테스트로 고정 |
+| 리셋 시각 계산이 이상 | 파싱 실패로 보고 `CLAUDE_LIMIT_COOLDOWN_MIN`(30분)만 쓴다 |
+| 백업이 JSON 을 안 지킴 | `parse_action` → `None` → 관찰 `"(JSON 아님)"` 후 다음 턴. 3턴 연속이면 그 사실을 보고 |
+| 로컬 Ollama 만 남아 느림 | 턴 상한에서 끊긴다. `CLAUDE_FALLBACK_MAX_TURNS` 는 **기본값 그대로** 두고 보고만 |
+| 기존 3파일 테스트 깨짐 | 내 변경 탓이다. 되돌려 먼저 통과시킨 뒤 최소 수정으로 다시 붙이고 무엇이 깨졌는지 적는다 |
+| `#333` 코드와 충돌 | 지시서가 아니라 **현재 코드**가 기준. `#333` 테스트도 통과시킨다 |
+
+## 5. 커밋 (코드·시험·보고서만)
+```bat
+git add studio/fallback_coder.py studio/worker.py studio/queue/runner.py tests/test_fallback_coder_334.py tests/test_worker_claude_limit_334.py docs/reports/334_claude_cli_fallback_report.md
+git commit -m "feat(worker): #334 클로드 한도 소진 시 백업 코딩 워커(경량 에이전트 + 무료 5단 체인)"
+git push origin main
+```
+- `queue/` 경로는 `git add` 금지(워커가 옮겨 둬 add 가 실패하면 커밋 전체가 막힌다). push 거부되면 `git pull --rebase` 후 **1회만** 재시도.
+
+## 6. 보고서 `docs/reports/334_claude_cli_fallback_report.md` (330·332와 같은 6절)
+① 결과(신규/회귀 통과 수, `--check`·`--self-test`·스모크 원문/실측) ② 바꾼 파일 표(줄 수) ③ 흐름 표 — **평소 / 한도 감지 / 한도 대기 중 / 백업 없음** 4가지 ④ 사실 — 클로드 한도 문구·`api_error_status` 429, 백업 체인 순서와 이번 성공 제공자, 백업 한도·비용(Gemini·Groq 무료, OpenRouter `:free`, NIM 비공개 RPM, 로컬 쿼터 0), **백업은 커밋·푸시하지 않음** ⑤ 로그(pytest 요약 줄 그대로) ⑥ 실패 시 다음 한 수 — 아래 **수동 대안 2줄**을 "검증 안 함"으로 명시하고 남긴다.
+```
+set ANTHROPIC_BASE_URL=https://openrouter.ai/api & set ANTHROPIC_AUTH_TOKEN=%OPENROUTER_API_KEY% & set ANTHROPIC_API_KEY= & claude --model @preset/claude-code
+set ANTHROPIC_BASE_URL=http://127.0.0.1:11434 & set ANTHROPIC_AUTH_TOKEN=ollama & set ANTHROPIC_API_KEY= & claude --model qwen3-coder
+```
+(`aider-chat`·`OpenCode` 설치형은 **사용자 승인 뒤** 별도 작업.)
+
+## 7. 마지막 보고 (이 8줄)
+1. 커밋 SHA · 신규/회귀 통과 수
+2. `--check` 원문(마스킹 상태 그대로)
+3. `--self-test` 결과
+4. 스모크 결과(성공/실패 · 제공자/모델 · 턴 · 초)
+5. `CLAUDE_FALLBACK=0` 이전 동작 유지 확인(테스트 이름)
+6. 한도 오탐 가드 테스트 이름
+7. 백업 제공자 없음 → release 로 큐에 남는지 확인(테스트 이름)
+8. 실패·미확인 항목
