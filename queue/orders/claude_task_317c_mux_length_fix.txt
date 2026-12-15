@@ -1,0 +1,42 @@
+# 작업 #317c — 먹스 길이 버그 수정(`-shortest` 로 5프레임 잘림) + 드라이브 재복사 (#317b 후속)
+
+작성: 금떵이 2026-12-15 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 기준 `ad11d56`
+성격: `#317b` 결과물 `cozy317_forest_loop_8s.mp4` 를 ffprobe 로 재보니 **영상 189프레임(7.875초)** 이다. 의도는 194프레임(8.083초)인데 `mux()` 의 `-shortest` 가 **8.0초 오디오**에 맞춰 영상 꼬리 5프레임을 잘랐다. 그래서 파일 끝→처음 루프 이음매가 1프레임 차이가 아니라 **5프레임 점프**가 된다(프리뷰가 루프인데 끊겨 보임).
+**GPU: 불필요·I2V 재생성 금지.** 이미 있는 RAW·VID 로 먹스만 다시 한다. **롤백: `git revert <SHA>`.** `.env`·`queue/`(이 지시서 이동 제외)·`rendered/` 불가침. 썸네일 건드리지 않는다.
+
+## 1. 고칠 곳 (2줄)
+`cozy_lofi/live_i2v_forest.py` 상단 상수 —
+- 전: `AUD_START, AUD_SRC_SEC, AUD_XF, AUD_SEC = 12.0, 8.5, 0.5, 8.0`
+- 후: `AUD_START, AUD_SRC_SEC, AUD_XF = 12.0, 8.5, 0.5` · `AUD_SEC = round(194 / FPS, 6)   # 8.083333 — 영상 194프레임과 정확히 같게(-shortest 로 꼬리가 잘리지 않게)`
+  (`AUD_SRC_SEC` 는 8.5 그대로 두면 접는 여유가 남는다. `fold_audio` 는 `AUD_SEC` 길이로 자른다.)
+- `mux()` 의 `-shortest` 는 **그대로 둔다**(이제 두 길이가 같다). `-af loudnorm=I=-18:TP=-1.5` 도 그대로.
+- 주석 1줄: `# #317c: 오디오 8.0초에 맞춰 -shortest 가 영상 5프레임을 잘랐다 → 오디오를 194/24 로 맞춘다.`
+
+## 2. 다시 실행 (I2V 없음, 약 2~3분)
+```bat
+cd /d D:\shorts-maker
+git pull --ff-only || git pull --rebase
+studio\.venv\Scripts\python.exe -m cozy_lofi.live_i2v_forest loop
+```
+- `VID`(무음 194프레임)·`RAW` 는 이미 있으므로 재사용된다. **`generate`·`--force` 금지**(7분짜리 재생성 금지).
+- 확인(그대로 보고서에):
+```bat
+ffprobe -v error -show_entries stream=codec_name,nb_frames,duration,width,height,r_frame_rate -show_entries format=duration,size -of json cozy_lofi\output\cozy317\cozy317_forest_loop_8s.mp4
+```
+- **합격 기준**: 영상 `nb_frames 194` · `duration 8.083` · 1920x1080 · 24fps · 오디오 aac `duration 8.08 이상`. 아니면 `mux` 인자에서 `-shortest` 를 빼고 `-t 8.083333` 로 바꿔 1회 재시도.
+- LUFS 를 `ebur128` 로 재서 값만 적는다(목표 -18, 소수 1자리).
+
+## 3. 드라이브 · 보고서 · 커밋
+- `DRIVE_DIR` 의 `cozy317_forest_loop_8s.mp4` 를 **덮어써** 바이트 크기 검증(`copied`). 썸네일은 손대지 않는다.
+- `docs/reports/317_cozy_forest_preview_report.md` 의 「317b」 절 끝에 「**317c 먹스 수정**」 3줄: 원인(`-shortest` + 8.0초 오디오) · 고친 값(`AUD_SEC=8.083333`) · 재측정(프레임 수·길이·용량·LUFS).
+```bat
+git add cozy_lofi/live_i2v_forest.py
+git commit -m "fix(cozy): #317c 오디오 길이를 194프레임에 맞춰 -shortest 프레임 잘림 제거"
+git add docs/reports/317_cozy_forest_preview_report.md
+git commit -m "docs(reports): #317c 먹스 길이 수정 재측정"
+git pull --rebase; git push
+```
+push 실패 시 `--force` 금지, `git pull --rebase` 후 1회만. `tests\test_cozy317_preview.py` 는 `AUD_SEC` 상수 기대값이 있으면 새 값으로 고치고 통과시킨다(게이트 완화 금지).
+
+## 4. 실패했을 때
+`VID`/`RAW` 가 없으면 I2V 재생성 없이 rc=3 + "RAW 없음 — #317b 산출물 필요" 1줄. 먹스 실패면 ffmpeg 오류 마지막 300자만 보고서에 적고 멈춘다.
