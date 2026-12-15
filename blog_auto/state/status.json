@@ -31,36 +31,54 @@
       "manuscript": "D:\\shorts-maker\\output\\blog_auto\\drafts\\20261215_blogger_0800\\blogger.html"
     },
     "naver_1030": {
-      "state": "failed",
-      "title": "",
-      "url": "",
-      "keyword": "투명위생마스크",
-      "started_at": "10:30:02",
-      "finished_at": "10:47:34",
-      "duration_sec": 1051.8,
-      "attempts": 0,
-      "chars": 0,
-      "image_count": 0,
+      "state": "published",
+      "title": "위생마스크 vs 보건용 마스크 차이와 올바른 착용법",
+      "url": "https://blog.naver.com/ohjooyoul/224516883419",
+      "keyword": "위생마스크",
+      "started_at": "12:10:55",
+      "finished_at": "12:28:02",
+      "duration_sec": 1026.5,
+      "attempts": 1,
+      "chars": 419,
+      "image_count": 4,
       "links": 0,
       "rules_hash": "400779430310",
-      "warnings": [],
+      "warnings": [
+        "real_photos_missing"
+      ],
       "unverified_numbers": [],
-      "review_model": "",
-      "review_model_source": "none",
-      "error_code": "llm_unavailable",
-      "error": "연결 실패: The read operation timed out",
+      "review_model": "qwen3:14b",
+      "review_model_source": "fallback:qwen3",
+      "error_code": "",
+      "error": "",
       "report": "rendered\\blog_auto\\20261215_naver_1030_report.json",
       "subid_added": 0,
       "subid": "",
       "mode": "publish",
-      "circuit": "safe"
+      "circuit": "safe",
+      "layout": "table-products-scene-cover",
+      "manuscript": "D:\\shorts-maker\\output\\blog_auto\\drafts\\20261215_naver_1030\\manuscript.md",
+      "verify": {
+        "url": "https://blog.naver.com/ohjooyoul/224516883419",
+        "title": "위생마스크 vs 보건용 마스크 차이와 올바른 착용법",
+        "image_count": 4,
+        "tags": 5,
+        "category": "◆ 살림·주방·해외꿀템",
+        "coupang_links": 0,
+        "affiliate_notice": false,
+        "revenue": false,
+        "links_in_report": {
+          "cards": 0,
+          "text_only": 0
+        }
+      }
     }
   },
   "open_errors": [],
   "last_ok": {
-    "slot": "blogger_0800",
-    "at": "2026-12-15 08:00:02"
+    "slot": "naver_1030",
+    "at": "2026-12-15 12:10:55"
   },
   "day": "2026-12-15",
-  "updated_at": "2026-12-15 10:30:02"
+  "updated_at": "2026-12-15 12:10:55"
 }
