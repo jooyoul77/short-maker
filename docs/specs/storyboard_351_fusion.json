@@ -1,0 +1,376 @@
+{
+  "schema": "fusion_storyboard_v1",
+  "id": "351_fusion_yen",
+  "title": "엔저 반등 · 다큐+카툰 퓨전 시범편",
+  "channel": "숫자로 읽는 세상",
+  "status": "design_only",
+  "created": "2026-12-15",
+  "note": "설계 전용(#351). 렌더·이미지 생성 0회. 규격은 docs/specs/fusion_documentary_standard.md v1.",
+  "format": {
+    "w": 1920,
+    "h": 1080,
+    "fps": 30,
+    "frames": 569,
+    "dur_sec": 18.9667,
+    "codec": "h264",
+    "pix_fmt": "yuv420p",
+    "bitrate": "2.2M",
+    "maxrate": "2.5M",
+    "bufsize": "5M",
+    "faststart": true,
+    "transition": { "type": "cross_dissolve", "frames": 8, "from_frames": [123, 244, 398], "white_flash": false }
+  },
+  "audio": {
+    "path_local": "rendered/voice_compare_340/sample_341_gemini_oneshot_emph_fixed.mp3",
+    "path_drive_fallback": "shorts-queue/voice_compare_340/sample_341_gemini_oneshot_emph_fixed.mp3",
+    "sha256": "30e2dfa81cf6d0bb26df460c48068bd938cddd57e52e2fe5c885f53038553854",
+    "bytes": 456237,
+    "dur_sec": 18.9435,
+    "sample_rate": 48000,
+    "channels": 1,
+    "bitrate_kbps": 192,
+    "tts_calls": 0,
+    "silences_sec": [
+      [4.127, 4.374],
+      [4.423, 4.747],
+      [7.024, 8.117],
+      [13.246, 13.89],
+      [15.649, 15.986]
+    ],
+    "energy_peak_sec": [10.9, 11.0],
+    "narration": [
+      "원엔 환율이 백엔당 팔백십육 원까지 내려왔습니다. 십구 년 만에 가장 낮은 값이에요.",
+      "다만 십일일에는 팔백이십이 원으로 육 원 가까이 되돌렸습니다. 다음 주 일본은행 결정, 팔백십육 원 선이 지켜지는지 함께 보시죠."
+    ]
+  },
+  "facts": {
+    "source_note": "12/7·12/11 100엔당 원·엔 환율, 다음 주 일본은행(BoJ) 금리 결정 · 표 밖 숫자 창작 금지",
+    "items": [
+      {
+        "id": "yen_1207",
+        "value": 816.28,
+        "fact": "12월 7일 100엔당 816.28원 · 19년 만에 가장 낮은 값",
+        "display": ["816.28원", "100엔 = 816.28원", "12·07 816.28"]
+      },
+      {
+        "id": "yen_1211",
+        "value": 822.26,
+        "fact": "12월 11일 822.26원 · 6원 가까이 반등",
+        "display": ["822.26원", "12·11 822.26"]
+      },
+      {
+        "id": "rebound",
+        "value": 6,
+        "fact": "816.28 → 822.26 은 6원 가까운 반등",
+        "display": ["▲ 6원 가까이", "6원 가까이 반등", "6원 반등"]
+      },
+      {
+        "id": "defense_line",
+        "value": 816,
+        "fact": "다음 주 일본은행 금리 결정 앞두고 816원 선 방어 여부",
+        "display": ["816원 선"]
+      },
+      {
+        "id": "lowest_19y",
+        "value": 19,
+        "fact": "19년 만에 가장 낮은 값",
+        "display": ["19년 만에 가장 낮은 값", "19년 최저"]
+      }
+    ],
+    "allow_labels": [
+      "이슈",
+      "100엔 기준",
+      "100엔 =",
+      "원·엔",
+      "기준",
+      "12월 7일 기준",
+      "12·07",
+      "12·11",
+      "도입",
+      "최저",
+      "반등",
+      "변수",
+      "엔화 약세",
+      "일본은행 결정",
+      "다음 주",
+      "지켜질까?",
+      "?",
+      "▲",
+      "→",
+      "도식 · 실제 시계열 아님"
+    ],
+    "forbidden": [
+      "연도 표기(2006·2007 등)",
+      "금리 수치",
+      "축 눈금 숫자",
+      "다른 통화 수치",
+      "실명 인물·기관 로고",
+      "폭락·대박 등 단정 표현",
+      "읽히지 않는 의사문자"
+    ]
+  },
+  "style": {
+    "palette": {
+      "ink": "#1a1a1a",
+      "ink_soft": "#221c22",
+      "paper": "#fbf6ea",
+      "cream": "#f3ead6",
+      "navy_top": "#0c0830",
+      "navy_bottom": "#140c3f",
+      "amber": "#f6cf55",
+      "red": "#e0261c",
+      "teal": "#3f9f9a",
+      "skin": "#e9b98f"
+    },
+    "type_scale_px": {
+      "headline_l1": 96,
+      "headline_l2": 84,
+      "number_callout": 128,
+      "table_value": 56,
+      "table_label": 36,
+      "node_label": 40,
+      "pill": 44,
+      "chiron": 36,
+      "rail_label": 26,
+      "min_any_text": 34
+    },
+    "grid": {
+      "safe_margin": 48,
+      "rail": [48, 24, 1824, 40],
+      "chi_ron_band": [0, 980, 1920, 84]
+    },
+    "guards": [
+      "no white light sweep / scanline / flash / flare",
+      "no number rolling from 0 (final value only)",
+      "no still frame 2s+ (max static 1.5s)",
+      "one loud amber per cut (current subject only)",
+      "red for lines and tag fills only",
+      "no brand logos, no real-person likeness"
+    ]
+  },
+  "character": {
+    "version": "anchor_cartoon_v1",
+    "asset_dir": "assets/anchor/anchor_cartoon_v1",
+    "status": "not_created",
+    "poses": ["explain", "emphasis", "warn", "question", "relief", "idle_blink"],
+    "usage": {
+      "C1": ["explain"],
+      "C2": [],
+      "C3": ["emphasis"],
+      "C4": ["warn", "question"]
+    },
+    "max_exposure_sec_per_cut": 3.0,
+    "regen": "forbidden after approval (hash check, G11)"
+  },
+  "cuts": [
+    {
+      "id": "C1",
+      "type": "cartoon_hook",
+      "frames": [0, 123],
+      "sec": [0.0, 4.1],
+      "role": "3초 안에 질문·숫자·장면을 동시에 던진다",
+      "background": { "kind": "cartoon_plate", "asset": "plate_c1_cartoon", "kenburns": [1.0, 1.04] },
+      "elements": [
+        { "id": "rail", "rect": [48, 24, 1824, 40], "active": 0, "labels": ["도입", "최저", "반등", "변수"] },
+        { "id": "tag", "text": "이슈", "rect": [72, 96, 132, 64], "bg": "#e0261c", "fg": "#ffffff", "font": 40 },
+        { "id": "headline_l1", "text": "19년 만에 가장 낮은 값", "rect": [72, 180, 1168, 110], "color": "#f3ead6", "font": 96, "outline": 9 },
+        { "id": "headline_l2", "text": "100엔 = 816.28원", "rect": [72, 292, 1168, 96], "color": "#ffffff", "font": 84, "outline": 9 },
+        { "id": "highlight", "text": "816.28원", "scope": "headline_l2", "color": "#f6cf55", "kind": "marker_swipe" },
+        { "id": "char", "pose": "explain", "rect": [1400, 600, 400, 380] },
+        { "id": "chiron", "text": "12·07 기준 · 원·엔", "rect": [72, 980, 1776, 84], "color": "#f3ead6", "font": 36 }
+      ],
+      "motion": [
+        { "id": "paper_boil", "from": 0, "to": 122, "period_frames": 2 },
+        { "id": "tag_pop", "from": 0, "to": 8, "easing": "ease_out_back" },
+        { "id": "headline_rise", "from": 6, "to": 20, "easing": "ease_out" },
+        { "id": "marker_swipe", "from": 14, "to": 24, "easing": "ease_in_out" },
+        { "id": "char_blink", "at": [60, 110] },
+        { "id": "rail_fill", "from": 0, "to": 10 },
+        { "id": "kenburns", "from": 0, "to": 122 }
+      ],
+      "forbidden": ["두 개 이상 숫자", "사진 배경", "실사 인물", "방송사 로고"],
+      "copy_all": ["이슈", "19년 만에 가장 낮은 값", "100엔 = 816.28원", "816.28원", "12·07 기준 · 원·엔", "도입", "최저", "반등", "변수"]
+    },
+    {
+      "id": "C2",
+      "type": "documentary",
+      "frames": [123, 244],
+      "sec": [4.1, 8.1333],
+      "role": "이 숫자가 실제 시장에서 찍힌 값임을 증명한다",
+      "background": { "kind": "photo_plate", "asset": "plate_c2_market", "kenburns": [1.02, 1.07], "scrim": { "color": "#0b0b12", "opacity": 0.55, "bottom_gradient": true } },
+      "elements": [
+        { "id": "rail", "rect": [48, 24, 1824, 40], "active": 1, "labels": ["도입", "최저", "반등", "변수"] },
+        { "id": "date_label", "text": "12·07", "rect": [120, 210, 300, 70], "color": "#f6cf55", "font": 56 },
+        { "id": "graph_card", "rect": [1080, 200, 760, 360], "line": { "color": "#f3ead6", "width": 6, "shape": "down_curve" }, "axes": false },
+        { "id": "callout_label", "text": "100엔 기준", "rect": [1180, 560, 300, 48], "color": "#f3ead6", "font": 36 },
+        { "id": "callout_value", "text": "816.28원", "rect": [1180, 604, 660, 160], "color": "#ffffff", "font": 128 },
+        { "id": "chiron", "text": "12·07 · 19년 만에 가장 낮은 값", "rect": [72, 980, 1776, 84], "color": "#f3ead6", "font": 36 }
+      ],
+      "motion": [
+        { "id": "dissolve_in", "from": 123, "to": 131 },
+        { "id": "kenburns", "from": 123, "to": 243 },
+        { "id": "graph_draw", "from": 131, "to": 149, "easing": "ease_in_out" },
+        { "id": "callout_rise", "from": 150, "to": 163, "easing": "ease_out" },
+        { "id": "landing_ring", "at": 163, "count": 1 },
+        { "id": "date_label_fade", "from": 133, "to": 141 }
+      ],
+      "forbidden": ["카툰 캐릭터", "숫자 롤링", "흰 스윕", "축 눈금", "인물 얼굴 클로즈업"],
+      "copy_all": ["12·07", "100엔 기준", "816.28원", "12·07 · 19년 만에 가장 낮은 값", "도입", "최저", "반등", "변수"]
+    },
+    {
+      "id": "C3",
+      "type": "compare",
+      "frames": [244, 398],
+      "sec": [8.1333, 13.2667],
+      "role": "두 값을 비교표로 끝낸다(반등의 크기)",
+      "background": { "kind": "cartoon_plate", "asset": "plate_c3_cartoon", "kenburns": [1.0, 1.03] },
+      "elements": [
+        { "id": "rail", "rect": [48, 24, 1824, 40], "active": 2, "labels": ["도입", "최저", "반등", "변수"] },
+        { "id": "section_label", "text": "반등", "rect": [72, 112, 220, 64], "color": "#f6cf55", "font": 44 },
+        { "id": "table", "rect": [200, 300, 1360, 400], "rows": 2, "filled_from": 244 },
+        { "id": "row1", "cells": ["12·07", "816.28원"], "y": 380, "color": "#f3ead6" },
+        { "id": "row2", "cells": ["12·11", "822.26원"], "y": 560, "color": "#ffffff" },
+        { "id": "delta_pill", "text": "▲ 6원 가까이", "rect": [1180, 700, 420, 96], "bg": "#e0261c", "fg": "#ffffff", "font": 44 },
+        { "id": "underline", "scope": "822.26원", "color": "#e0261c", "width": 6, "kind": "ink_underline" },
+        { "id": "char", "pose": "emphasis", "rect": [1640, 640, 232, 300] },
+        { "id": "chiron", "text": "12·07 → 12·11 · 6원 가까이 반등", "rect": [72, 980, 1776, 84], "color": "#f3ead6", "font": 36 }
+      ],
+      "motion": [
+        { "id": "dissolve_in", "from": 244, "to": 252 },
+        { "id": "row_highlight", "from": 252, "to": 264, "target": "row1" },
+        { "id": "kenburns", "from": 244, "to": 397 },
+        { "id": "rise_line_draw", "from": 300, "to": 324, "easing": "ease_in_out" },
+        { "id": "pill_drop_in", "from": 327, "to": 335, "easing": "ease_out_back" },
+        { "id": "underline_draw", "from": 327, "to": 337 },
+        { "id": "char_pose_hold", "from": 300, "to": 397 }
+      ],
+      "forbidden": ["둘째 행 늦게 채우기", "빈칸 노출", "표 밖 배율·퍼센트", "흰 스윕"],
+      "copy_all": ["반등", "12·07", "816.28원", "12·11", "822.26원", "▲ 6원 가까이", "12·07 → 12·11 · 6원 가까이 반등", "도입", "최저", "변수"]
+    },
+    {
+      "id": "C4",
+      "type": "diagram",
+      "frames": [398, 569],
+      "sec": [13.2667, 18.9667],
+      "role": "인과 사슬 4노드로 다음 변수를 남긴다",
+      "background": { "kind": "photo_plate", "asset": "plate_c4_boj", "kenburns": [1.03, 1.06], "scrim": { "color": "#0b0b12", "opacity": 0.6, "bottom_gradient": true } },
+      "elements": [
+        { "id": "rail", "rect": [48, 24, 1824, 40], "active": 3, "labels": ["도입", "최저", "반등", "변수"] },
+        { "id": "chain", "nodes": [
+          { "i": 1, "x": 240, "y": 440, "r": 56, "label": "엔화 약세" },
+          { "i": 2, "x": 660, "y": 440, "r": 56, "label": "19년 최저" },
+          { "i": 3, "x": 1080, "y": 440, "r": 56, "label": "6원 반등" },
+          { "i": 4, "x": 1520, "y": 440, "r": 56, "label": "일본은행 결정 ?" }
+        ], "edges": [[1, 2], [2, 3], [3, 4]], "edge_width": 6 },
+        { "id": "defense_line", "text": "816원 선", "rect": [240, 760, 900, 6], "kind": "dashed", "color": "#e0261c", "dash": [18, 12] },
+        { "id": "chart_note", "text": "도식 · 실제 시계열 아님", "rect": [1420, 840, 380, 44], "color": "#f3ead6", "font": 34 },
+        { "id": "char", "pose": "warn", "rect": [1400, 700, 300, 260] },
+        { "id": "chiron", "text": "다음 주 일본은행 결정 · 816원 선, 지켜질까?", "rect": [72, 980, 1776, 84], "color": "#ffffff", "font": 36 }
+      ],
+      "motion": [
+        { "id": "dissolve_in", "from": 398, "to": 406 },
+        { "id": "node_light", "frames": [410, 422, 434, 446], "ramp": 12 },
+        { "id": "qmark_pulse", "from": 446, "to": 568, "period_frames": 2, "scale": [0.97, 1.03] },
+        { "id": "dashed_flow", "from": 406, "to": 568, "speed_px_per_frame": 3 },
+        { "id": "char_pose_change", "at": 500, "from": "warn", "to": "question" },
+        { "id": "chiron_settle", "from": 470, "to": 486 },
+        { "id": "kenburns", "from": 398, "to": 568 }
+      ],
+      "forbidden": ["`?` 누락", "노드 5개 이상", "마지막 프레임 정지", "흰 스윕", "축 눈금"],
+      "copy_all": ["변수", "엔화 약세", "19년 최저", "6원 반등", "일본은행 결정 ?", "816원 선", "도식 · 실제 시계열 아님", "다음 주 일본은행 결정 · 816원 선, 지켜질까?", "도입", "최저", "반등"]
+    }
+  ],
+  "assets": [
+    {
+      "id": "plate_c1_cartoon",
+      "kind": "image",
+      "model": "z_image_turbo",
+      "license": "apache-2.0",
+      "size": [1920, 1080],
+      "seed": 3510,
+      "status": "not_generated",
+      "prompt_ko": "굵은 검정 외곽선의 플랫 벡터 카툰. 일본 도쿄의 저녁 환전소 거리, 파란 발광 전광판, 사람은 뒷모습 실루엣만, 얼굴 없음. 크림·남색·앰버 3색 위주, 부드러운 접촉 그림자, 종이 질감. 텍스트·로고·간판 글자 없음.",
+      "prompt_en": "flat vector cartoon with thick black outlines, tokyo evening currency exchange street, blue glowing rate board, only back-view silhouettes of people, no faces, cream navy amber palette, soft contact shadows, subtle paper texture, no text no logos no signage letters, 16:9"
+    },
+    {
+      "id": "plate_c2_market",
+      "kind": "image",
+      "model": "z_image_turbo",
+      "license": "apache-2.0",
+      "size": [1920, 1080],
+      "seed": 3511,
+      "status": "not_generated",
+      "prompt_ko": "실사 사진. 일본 시내 환전소·은행 전광판의 환율 표시, 흐린 저녁, 얕은 심도, 인물 얼굴 없음(뒷모습·보케), 파란 형광 톤, 왼쪽에 헤드라인 자리 여백. 글자 판독 불가 수준의 흐림.",
+      "prompt_en": "photorealistic, japanese city currency exchange and bank rate board at dusk, shallow depth of field, no visible faces, bokeh people from behind, cool fluorescent blue tone, empty space on the left for headline, blurred illegible signage, 16:9"
+    },
+    {
+      "id": "plate_c3_cartoon",
+      "kind": "image",
+      "model": "z_image_turbo",
+      "license": "apache-2.0",
+      "size": [1920, 1080],
+      "seed": 3512,
+      "status": "not_generated",
+      "prompt_ko": "굵은 검정 외곽선의 플랫 벡터 카툰. 크림색 종이 책상 위에 놓인 두 장의 환율 카드와 위로 꺾이는 화살표, 남색 배경, 앰버 강조 1개, 부드러운 그림자, 텍스트 없음.",
+      "prompt_en": "flat vector cartoon thick black outlines, two exchange rate cards on a cream paper desk with a rising arrow, navy background, single amber accent, soft shadows, no text, 16:9"
+    },
+    {
+      "id": "plate_c4_boj",
+      "kind": "image",
+      "model": "z_image_turbo",
+      "license": "apache-2.0",
+      "size": [1920, 1080],
+      "seed": 3513,
+      "status": "not_generated",
+      "prompt_ko": "실사 사진. 일본 중앙은행 건물 외관 또는 금리 게시판 앞, 이른 아침, 차분한 회청색, 인물 얼굴 없음, 상단 절반은 어둡게 비워 도해 노드 자리 확보, 로고·간판 글자 없음.",
+      "prompt_en": "photorealistic, bank of japan building facade or rate board exterior, early morning, calm blue-grey tone, no faces, upper half darker and clean for diagram nodes, no logos no lettering, 16:9"
+    },
+    {
+      "id": "anchor_cartoon_v1",
+      "kind": "character_sheet",
+      "model": "z_image_turbo",
+      "license": "apache-2.0",
+      "status": "not_created",
+      "seeds": [3520, 3521, 3522, 3523, 3524],
+      "poses": ["explain", "emphasis", "warn", "question", "relief"],
+      "prompt_core_ko": "평면 카툰 캐릭터, 30대 초반 한국인 해설자, 둥근 사각 검정 안경, 짧고 깔끔한 머리, 네이비 정장 재킷과 아이보리 셔츠, 넥타이 없음, 왼쪽 가슴에 작은 숫자 모양 앰버 배지, 굵은 검정 잉크 외곽선, 크림·남색·앰버 3색, 상반신 3/4 뷰, 투명 배경, 부드러운 접촉 그림자 1겹",
+      "prompt_core_en": "flat cartoon character, early 30s korean explainer, round-rectangle black glasses, short neat hair, navy suit jacket and ivory shirt without tie, small amber number badge on left chest, thick black ink outline, cream navy amber palette, upper body three-quarter view, transparent background, single soft contact shadow"
+    }
+  ],
+  "qa_targets": {
+    "spec": { "w": 1920, "h": 1080, "fps": 30, "frames": 569, "dur_sec": 18.9667 },
+    "audio_offset_sec": 0.0,
+    "black": 0,
+    "freeze": 0,
+    "silence": 0,
+    "moving_pairs_pct_min": 40.0,
+    "moving_pairs_pct_goal": 45.0,
+    "longest_static_sec_max": 1.5,
+    "static_2s_count": 0,
+    "density_grid_min_pct": 18.0,
+    "density_sample_sec": [2.0, 5.6, 10.9, 16.8],
+    "fact_violations": 0,
+    "banned_fx_hits": 0,
+    "qmark_rendered": true,
+    "compare_rows_filled": 2,
+    "first_cut_type": "C1",
+    "last_cut_type": "C4",
+    "determinism": "sha256 same on frames 60, 327, 504 (2 runs)",
+    "bitrate_mbps_range": [2.0, 2.5],
+    "max_bytes": 6000000,
+    "anchor_hash_match": true
+  },
+  "comparison_invariants": {
+    "with": ["349", "350"],
+    "same_audio_sha256": true,
+    "same_frames": 569,
+    "same_cut_boundaries": [122, 243, 397],
+    "same_facts": true,
+    "same_duration": 18.9667
+  },
+  "open_decisions": [
+    "캐릭터 이름·성별·연령은 anchor_cartoon_v1 시트 승인 때 확정",
+    "C2 현장 컷 비중 30~40% 범위에서 확정",
+    "롱폼 30초 프리뷰 게이트 유지 여부"
+  ]
+}
