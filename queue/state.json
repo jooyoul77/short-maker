@@ -4303,12 +4303,18 @@
     "qk_77575f4260b1029f": {
       "name": "short_17_order.json",
       "kind": "order",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:7776:2026-12-15T07:35:06",
+        "pid": 7776,
+        "acquired_at": "2026-12-15 09:34:48",
+        "expires_at": "2026-12-15 09:44:48",
+        "renewed_at": "2026-12-15 09:34:48"
+      },
       "created_at": "2026-12-15 09:34:42",
-      "updated_at": "2026-12-15 09:34:42",
+      "updated_at": "2026-12-15 09:34:48",
       "pending_since": "2026-12-15 09:34:42",
       "next_retry_at": null,
       "last_error": null,
