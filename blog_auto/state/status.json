@@ -29,6 +29,31 @@
       "circuit": "safe",
       "layout": "products-scene-cover-table",
       "manuscript": "D:\\shorts-maker\\output\\blog_auto\\drafts\\20261215_blogger_0800\\blogger.html"
+    },
+    "naver_1030": {
+      "state": "failed",
+      "title": "",
+      "url": "",
+      "keyword": "투명위생마스크",
+      "started_at": "10:30:02",
+      "finished_at": "10:47:34",
+      "duration_sec": 1051.8,
+      "attempts": 0,
+      "chars": 0,
+      "image_count": 0,
+      "links": 0,
+      "rules_hash": "400779430310",
+      "warnings": [],
+      "unverified_numbers": [],
+      "review_model": "",
+      "review_model_source": "none",
+      "error_code": "llm_unavailable",
+      "error": "연결 실패: The read operation timed out",
+      "report": "rendered\\blog_auto\\20261215_naver_1030_report.json",
+      "subid_added": 0,
+      "subid": "",
+      "mode": "publish",
+      "circuit": "safe"
     }
   },
   "open_errors": [],
@@ -37,5 +62,5 @@
     "at": "2026-12-15 08:00:02"
   },
   "day": "2026-12-15",
-  "updated_at": "2026-12-15 08:00:02"
+  "updated_at": "2026-12-15 10:30:02"
 }
