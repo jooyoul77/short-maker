@@ -620,7 +620,7 @@ def assemble(cues: list[dict], total: float) -> dict:
          "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", "-an", "video_sub.mp4"])
     out = WORK / f"{STEM}.mp4"
     run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", "video_sub.mp4", "-i", "narration.wav",
-         "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest", "-movflags", "+faststart",
+         "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-shortest", "-movflags", "+faststart",
          out.name])
     return {"subs": sinfo, "video": str(out), "probe": probe(out)}
 
