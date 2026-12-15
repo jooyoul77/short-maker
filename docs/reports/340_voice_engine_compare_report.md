@@ -123,3 +123,8 @@ RESULT {"gemini_oneshot": true, "dF0_2calls": 13.0, "dF0_oneshot": 5.4, "artifac
 - F0: b1 중앙 340 197.5→195.1(−2.4), 341 192.3→190.5(−1.8), b2는 0.0. 340 b1 은 꼬리 버스트 제거만으로 같은 값이 나와, 이전 중앙값에 버스트 프레임이 섞여 있었다는 뜻이다. 341 b1 은 버스트가 없고 머리 페이드만 바뀌었는데도 −1.8 이라 ±1Hz 기준은 **미충족**(원인 미규명).
 - 한 요청판 vs 블록별 2회판 ΔF0 — gemini_341_oneshot: ΔF0(b2−b1) 전 -6.3 → 후 -4.5Hz / gemini_340: ΔF0(b2−b1) 전 13.0 → 후 15.4Hz
 - 모니터 ⑤ 교정: `edge_max_step`(ok≤0.2·warn≤0.4·fail), `seam_max_step`, `hf_spike_count`(참고값, 판정 제외). `python -m studio.tools.voice_monitor --selftest` OK.
+
+## 강조판 수리 (#341d)
+- `sample_341_gemini_oneshot_emph_fixed.mp3`: `trim_tail_burst`·`defuse_block` 적용(재합성 0회). 끝 100ms `max|Δ|` 1.151→0.044, 마지막 샘플 0.523→0.0, 길이 -0.08초, LUFS -16.26. 머리 0.672→0.258(발화 시작 자체의 값, #341c 수리본 0.264 와 동일 수준).
+- `sample_340_cosyvoice2_emph_fixed.mp3`: 끝·이음매 이미 깨끗(0.000) → 원본 복사, `skipped: already clean`.
+- 강조 구간(핵심어 위치·길이 1.00배·피치 0반음) 유지. 값은 `summary_340.json` 의 `emph_fix_341d`. 도구 `tools/voice_fix_341d.py`. STT CER 0.0324 는 수리 전과 동일(수리와 무관, 강조로 늘린 숫자 어절 인식 차이).
