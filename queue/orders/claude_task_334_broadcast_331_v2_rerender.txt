@@ -1,0 +1,53 @@
+# 작업 #334 — #331 방송국 시범편 v2 재렌더 (그래프 수치 교정: 팩트 2점만)
+
+작성: 금떵이 2026-12-15 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 기준 커밋 `30bacbf`
+성격: **이미 있는 도구를 다시 돌리는 것뿐.** 새 코드·설치·모델 다운로드 없음 · 유튜브 업로드 없음.
+
+## 왜 다시 도나 (한 줄)
+#331 시범편(v1)의 그래프에 **12/14 816.28원** 점이 있었는데, 팩트 파일(`stats_longform/facts/stats_longform_06_jp_rates/research_facts.json`)에는
+**12월 7일 장중 816.28원(19년 만 최저)** 과 **12월 11일 822.26원** 두 값만 있다. 12/14 는 기사의 기준일일 뿐 환율 값이 아니다.
+그래서 그래프·카드·대본을 **팩트 2점**으로 고쳤고(커밋 `30bacbf`), 같은 파일 이름으로 v2 를 다시 만든다.
+
+## 0. 달라진 것 (확인만, 되돌리지 않는다)
+| 항목 | v1 (지금 드라이브에 있음) | v2 (이번에 만들 것) |
+|---|---|---|
+| 그래프 점 | 12/7·12/11·12/14 (3점, 12/14 는 무근거) | **12/7 816.28 · 12/11 822.26 (2점)** |
+| 오른쪽 강조 | "지금 100엔 816.28 / ▼5.98원" | "12월 7일 장중 최저 816.28 / 11일 822.26으로 반등 ▲5.98원" |
+| s2 대본 | "사흘 만에 822원에서 816원으로 빠졌습니다" | "다만 11일에는 822원으로, 6원 가까이 되돌렸습니다" |
+| s6 대본 | "10만 엔을 바꾸면 … 지난주보다 6천 원쯤 덜 듭니다" | "10만 엔이면 81만 6,280원, 822원이던 11일보다 6천 원 적습니다" |
+| L5 캡션 | "2007년 12월 이후 19년 만에 최저" | "12월 7일 장중 · 2007년 12월 이후 19년 만에 최저" |
+
+## 1. 실행 (한 줄)
+```bat
+cd /d D:\shorts-maker
+git pull --ff-only
+python tools\broadcast_331_demo.py --selftest
+python -m pytest tests\test_broadcast_331.py -q
+python tools\broadcast_331_demo.py --all --upload --report
+```
+- 기대: `SELFTEST 통과` · `8 passed` · 마지막 줄 `검사: 통과` + `끝 · N초` · 종료 코드 0.
+- **성우는 새로 합성된다**(s2·s6 문장이 바뀌었으므로 정상). `anchor_v2_seed202_pause`, 폴백 없음.
+- **LED 배경은 이미 있는 `rendered\broadcast_331\assets\studio_led_331.png` 를 재사용**한다(ComfyUI 다시 안 켠다). 로그에 `LED 배경: exists` 면 정상.
+- 예상 5~8분. 실패 시 #331 지시서의 실패 표를 그대로 따른다(폴백 금지·`--force-bg` 는 이번엔 쓰지 않는다).
+
+## 2. 검증
+```bat
+ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate,sample_rate -of json rendered\broadcast_331\broadcast_331_demo.mp4
+python -c "import json;m=json.load(open(r'rendered\broadcast_331\manifest_331.json',encoding='utf-8'));print(m['frames']['graph']['points']);print(m['voice']['duration'],m['voice']['lufs']);print(m['checks'])"
+dir "G:\내 드라이브\shorts-queue\broadcast_331"
+```
+통과 기준: **1920×1080 · 30fps · aac 48000Hz · 38~55초** · `points` 가 **정확히 2개**(816.28, 822.26) · 드라이브에 mp4+PNG 3장(같은 이름, 바이트가 v1 과 달라졌는지 확인).
+
+## 3. 커밋
+```bat
+git add docs/reports/331_broadcast_system_demo_report.md
+git commit -m "docs(331): v2 재렌더 반영(팩트 2점 그래프)"
+git push origin main
+```
+- `queue/` 는 add 하지 않는다. `rendered/` 는 `.gitignore`.
+
+## 4. 보고 (4줄)
+1. 실행: 종료 코드 · 소요 초 · `검사: 통과/실패`
+2. 영상: 길이 · 바이트 · 해상도/fps · 오디오 · LUFS
+3. 그래프: `points` 2개 확인(816.28 / 822.26) · LED 배경 `exists` 재사용 여부
+4. 드라이브 파일 이름·바이트 + 커밋 SHA
