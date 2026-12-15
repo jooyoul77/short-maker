@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-__all__ = ["fit_text", "pill", "kpi_tile", "headline_card", "big_number", "spark_bars", "FONT_BOLD", "FONT_REG"]
+__all__ = ["fit_text", "pill", "kpi_tile", "headline_card", "split_chips", "big_number", "spark_bars", "FONT_BOLD", "FONT_REG"]
 
 FONT_BOLD = r"C:\Windows\Fonts\malgunbd.ttf"
 FONT_REG = r"C:\Windows\Fonts\malgun.ttf"
@@ -94,13 +94,13 @@ def _wrap(draw, text: str, max_px: int, pt: int, max_lines: int) -> list[str]:
 
 
 def headline_card(card: dict, size: tuple[int, int] = (1100, 660)) -> Image.Image:
-    """313 L1 카드. chips 가 있으면 카드 아래 칩 줄만큼 캔버스가 80px 길어진다(칩 y = 카드 y0+680)."""
+    """313 L1 카드. 캔버스는 항상 size. chips(최대 3)는 카드 안 부제(300~396)와 출처(580) 사이, 로컬 y=480 에 그린다."""
     bad = [k for k in FORBIDDEN_KEYS if k in card]
     if bad:
         raise ValueError(f"카드에 쓸 수 없는 키(언론사 로고·캡처 금지): {bad}")
     chips = (card.get("chips") or [])[:3]
     w, h = size
-    im, d = _new((w, h + (80 if chips else 0)))
+    im, d = _new((w, h))
     d.rounded_rectangle((0, 0, w - 1, h - 1), radius=8, fill=_rgba(PANEL, 0.88))
     d.rectangle((0, 0, 11, h - 1), fill=_rgba(GOLD))
     tw = w - 72   # 본문 폭 1028
@@ -126,12 +126,26 @@ def headline_card(card: dict, size: tuple[int, int] = (1100, 660)) -> Image.Imag
     if src:
         s, pt = fit_text(d, src, tw, 28, 22, FONT_REG)
         d.text((36, 580), s, font=_font(FONT_REG, pt), fill=_rgba(DIM))
-    cx = 0
+    cx = 36
     for c in chips:
         pw = max(120, 40 + 30 * len(c))
-        im.alpha_composite(pill(c, "navy", (pw, 52), 32), (cx, h + 20))
+        im.alpha_composite(pill(c, "navy", (pw, 52), 32), (cx, 480))
         cx += pw + 16
     return im
+
+
+def split_chips(card_chips, chapter_chips):
+    """카드 칩 중 로어서드 칩과 같은 문구는 뺀다(같은 말이 화면에 두 번 나오지 않게).
+    비교는 공백 제거 + 소문자. 반환: (남길 칩 리스트, 뺀 칩 리스트)"""
+    def norm(s):
+        return "".join(str(s).split()).lower()
+    seen = {norm(c) for c in (chapter_chips or [])}
+    kept, dropped = [], []
+    for c in card_chips or []:
+        if not norm(c):
+            continue
+        (dropped if norm(c) in seen else kept).append(c)
+    return kept, dropped
 
 
 def big_number(card: dict, size: tuple[int, int] = (1500, 300)) -> Image.Image:
@@ -154,22 +168,26 @@ def big_number(card: dict, size: tuple[int, int] = (1500, 300)) -> Image.Image:
     return im
 
 
-def spark_bars(values: list[float], labels: list[str], size: tuple[int, int] = (600, 140)) -> Image.Image:
-    """세로 막대 2~6개. 높이는 최소~최대를 45~100% 로 사상(전부 같으면 100%) — 추세 표시용이라 0 기준 아님."""
+def spark_bars(values: list[float], labels: list[str], size: tuple[int, int] = (600, 180),
+               value_labels: list[str] | None = None) -> Image.Image:
+    """세로 막대 2~6개 + 막대 위 수치 라벨. 높이는 최소~최대를 45~100% 로 사상(전부 같으면 100%) — 추세 표시용."""
     n = len(values)
     if not 2 <= n <= 6 or len(labels) != n:
         raise ValueError("막대는 2~6개, 라벨 수 일치")
     im, d = _new(size)
-    lab_h, gap = 36, 24
-    area = size[1] - lab_h
+    val_h, lab_h, gap = 34, 36, 24
+    area = size[1] - lab_h - val_h
     bw = min(120, (size[0] - gap * (n - 1)) // n)
     x0 = (size[0] - (bw * n + gap * (n - 1))) // 2
     lo, hi = min(values), max(values)
+    base = val_h + area
     for i, (v, lb) in enumerate(zip(values, labels)):
         frac = 1.0 if hi == lo else 0.45 + 0.55 * (v - lo) / (hi - lo)
         bh = round(area * frac)
         x = x0 + i * (bw + gap)
-        d.polygon([(x, area), (x, area - bh), (x + bw, area - bh), (x + bw, area)],
-                  fill=_rgba(GOLD if i == n - 1 else DIM))
+        last = i == n - 1
+        d.polygon([(x, base), (x, base - bh), (x + bw, base - bh), (x + bw, base)], fill=_rgba(GOLD if last else DIM))
+        vt = value_labels[i] if value_labels and i < len(value_labels) and value_labels[i] else f"{v:,.2f}"
+        d.text((x + bw / 2, base - bh - 4), vt, font=_font(FONT_BOLD, 30), fill=_rgba(GOLD if last else TEXT), anchor="ms")
         d.text((x + bw / 2, size[1] - 2), lb, font=_font(FONT_REG, 28), fill=_rgba(TEXT), anchor="ms")
     return im

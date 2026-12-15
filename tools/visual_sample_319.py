@@ -26,12 +26,13 @@ L1 = {"kind": "headline", "kicker": "분석",
       "src": "이데일리 · 교도통신", "date": "2026-12-14",
       "chips": ["엔저", "1,323조 엔", "31년 만"]}
 CH1 = {"news": {"tag": "분석", "headline": "엔화 19년 만에 최저", "src": "이데일리 · 2026-12-14"},
-       "chips": ["엔저", "1,323조 엔", "31년 만"],
+       "chips": ["17~18일", "금리 인상"],
        "line": "엔화 19년 만에 최저 · 금리 인상은 31년 만 최고",
        "subtitle": "100엔에 816원, 19년 만에 가장 낮아요"}
 L5 = {"kind": "kpi", "label": "원·엔 재정환율 100엔당", "value": "816원",
       "caption": "2007년 12월 이후 19년 만에 최저", "src": "이데일리 · 2026-12-14",
-      "bars": [{"label": "12/7", "value": 816.28}, {"label": "12/11", "value": 822.26}]}
+      "bars": [{"label": "12/7", "value": 816.28, "text": "816.28"},
+               {"label": "12/11", "value": 822.26, "text": "822.26"}]}
 CH5 = {"news": CH1["news"], "chips": ["원·엔", "19년 만"], "line": "12월 7일 장중 816원 · 12월 11일 822원",
        "subtitle": "100엔에 816원, 19년 만이에요"}
 TARGET = {"l1": (0.52, 0.67), "l5": (0.32, 0.46)}
@@ -94,10 +95,14 @@ def make(which: str, out: Path) -> dict:
         notes += viol
     if len(ch.get("subtitle", "")) > 16:
         notes.append(f"자막 {len(ch['subtitle'])}자 — 16자 규칙 초과(지시서 문구 그대로, 54→40px 로 폭만 줄여 한 줄 유지)")
+    dc = frame.info.get("dropped_chips")
+    notes.append("뺀 카드 칩: " + (", ".join(dc) if dc else "없음"))
     notes.append(f"배경: {bg_src}")
     im = Image.open(path)
     meta = {"size": list(im.size), "mode": im.mode, "bytes": path.stat().st_size, "density": dens,
-            "density_note": "근사(겹침 단순 합)", "boxes": boxes, "check_boxes": viol, "notes": notes}
+            "density_note": "근사(겹침 단순 합)", "boxes": boxes, "check_boxes": viol, "notes": notes,
+            "dropped_chips": dc or [], "spark_box": L.COORDS["L5"]["spark"] if which == "l5" else None,
+            "value_labels": [b.get("text") for b in card.get("bars", [])] if which == "l5" else None}
     return meta
 
 
@@ -134,7 +139,7 @@ def main(argv=None) -> int:
     files = [out / ("l1_headline_sample.png" if k == "l1" else "l5_bignumber_sample.png") for k in which]
     if a.drive:
         meta["drive"] = copy_drive(files)
-    (out / "visual_319_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    (out / f"visual_{out.name.split('_')[-1]}_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     for k, m in meta.items():
         print(k, {x: m[x] for x in m if x in ("size", "bytes", "density", "check_boxes", "notes", "status", "reason")})
     return 0

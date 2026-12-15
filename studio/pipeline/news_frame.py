@@ -66,7 +66,9 @@ def compose_frame(layout: str, card: dict, chapter: dict) -> Image.Image:
     if news:
         im.alpha_composite(issue_badge(news.get("tag", "분석"), news.get("headline", "")))
     if layout == "L1":
-        hc = C.headline_card(card)
+        kept, dropped = C.split_chips(card.get("chips") or [], chapter.get("chips") or [])
+        hc = C.headline_card({**card, "chips": kept})
+        im.info["dropped_chips"] = dropped
         im.alpha_composite(hc, (co["card"][0], co["card"][1]))
         for i, k in enumerate((card.get("kpis") or [])[:3]):
             x0, y0, x1, y1 = co["kpis"][i]
@@ -84,8 +86,9 @@ def compose_frame(layout: str, card: dict, chapter: dict) -> Image.Image:
         bars = card.get("bars")
         if bars:
             x0, y0, x1, y1 = co["spark"]
+            vl = [b.get("text") for b in bars]
             im.alpha_composite(C.spark_bars([b["value"] for b in bars], [b["label"] for b in bars],
-                                            (x1 - x0, y1 - y0)), (x0, y0))
+                                            (x1 - x0, y1 - y0), vl), (x0, y0))
         if card.get("src") or card.get("date"):
             x0, y0, x1, y1 = co["src"]
             s = " · ".join(x for x in (card.get("src"), card.get("date")) if x)
@@ -96,6 +99,7 @@ def compose_frame(layout: str, card: dict, chapter: dict) -> Image.Image:
         im.alpha_composite(lower_third(chapter.get("chips") or [], chapter.get("line", "")))
     if chapter.get("subtitle"):
         _subtitle(im, d, chapter["subtitle"])
+    im.info["layout"] = layout
     return im
 
 
