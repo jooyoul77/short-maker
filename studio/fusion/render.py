@@ -104,7 +104,8 @@ def main(argv=None) -> int:
     ap.add_argument("--ack", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--bitrate", default="2.2M")
-    ap.add_argument("--concurrency", default="auto")
+    # Remotion 은 "auto" 를 거부한다(#365 실측) → 기본 50%
+    ap.add_argument("--concurrency", default="50%")
     a = ap.parse_args(argv)
     sb, props, audio, ack, out = (Path(x).resolve() for x in (a.sb, a.props, a.audio, a.ack, a.out))
     why = gate(sb, ack)

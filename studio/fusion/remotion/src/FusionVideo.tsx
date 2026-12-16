@@ -7,7 +7,8 @@ import {Anchor} from "./components/Anchor";
 import {GraphLine} from "./components/GraphLine";
 import {CompareTable} from "./components/CompareTable";
 import {Diagram} from "./components/Diagram";
-import {FONT, abs, el, lin, mo, prog} from "./util";
+import {NewsStatRow} from "./components/NewsStatRow";
+import {FONT, abs, el, hasEl, lin, mo, prog} from "./util";
 
 export const FusionVideo: React.FC<Props> = (props) => {
   const frame = useCurrentFrame();
@@ -32,8 +33,11 @@ export const FusionVideo: React.FC<Props> = (props) => {
           {txt(cv, {opacity: rise, transform: `translateY(${(1 - rise) * 34}px)`})}
           {["ctx_note", "graph_note", "chart_note"].map((id) => {
             const n = prog(frame, mo(cut, "note_rise"));
-            return <React.Fragment key={id}>{txt(el(cut, id), {opacity: n, transform: `translateY(${(1 - n) * 14}px)`})}</React.Fragment>;
+            const e = el(cut, id);
+            const band = e.bg ? {background: e.bg as string, borderRadius: 10, boxSizing: "border-box" as const, paddingLeft: 22} : {};
+            return <React.Fragment key={id}>{txt(e, {opacity: n, transform: `translateY(${(1 - n) * 14}px)`, ...band})}</React.Fragment>;
           })}
+          {hasEl(cut, "stat_row") && <NewsStatRow el={el(cut, "stat_row")} frame={frame} />}
         </>;
       }
       case "compare": {

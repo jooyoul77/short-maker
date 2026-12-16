@@ -25,6 +25,10 @@ export const GraphLine: React.FC<{cut: Cut; frame: number; pal: Palette}> = ({cu
   return (
     <div style={{...abs(card.rect!), background: "rgba(11,11,18,0.5)", border: `3px solid rgba(243,234,214,0.5)`, borderRadius: 18}}>
       <svg width={card.rect![2]} height={card.rect![3]} style={{position: "absolute", left: -3, top: -3}}>
+        {drawn.length > 1 && (
+          <polygon fill="rgba(243,234,214,0.13)"
+                   points={[...drawn, [head[0], card.rect![3]], [drawn[0][0], card.rect![3]]].map((p) => p.join(",")).join(" ")} />
+        )}
         <polyline points={drawn.map((d) => d.join(",")).join(" ")} fill="none" stroke={card.line.color}
                   strokeWidth={card.line.width} strokeLinecap="round" strokeLinejoin="round" />
         {p > 0 && <circle cx={head[0]} cy={head[1]} r={13} fill={pal.cream} stroke={pal.ink} strokeWidth={4} />}

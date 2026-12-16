@@ -139,3 +139,33 @@ def test_13_no_overlap_with_char(v2):
 def test_14_props_no_override():
     s = (ROOT / "studio/fusion/props.py").read_text(encoding="utf-8")
     assert "650" not in s
+
+
+def _c2(v2):
+    return next(c for c in v2["cuts"] if c["id"] == "C2")
+
+
+def test_15_stat_row(v2):
+    rows = [e for e in _c2(v2)["elements"] if e["id"] == "stat_row"]
+    assert len(rows) == 1 and rows[0]["kind"] == "news_stat_row"
+    assert rows[0]["rect"] == [96, 672, 860, 140]
+    assert len(rows[0]["items"]) == 3
+    for it in rows[0]["items"]:
+        assert it["label"] and it["value"]
+        assert it["value"] in {"816.28원", "822.26원", "6원"}
+
+
+def test_16_note_band(v2):
+    n = next(e for e in _c2(v2)["elements"] if e["id"] == "ctx_note")
+    assert n["bg"] == "#f3ead6" and n["color"] == "#0f1723"
+
+
+def test_17_graph_area_fill():
+    s = (COMP / "GraphLine.tsx").read_text(encoding="utf-8")
+    assert "polygon" in s and "rgba(243,234,214,0.13)" in s
+    assert "축 눈금" not in s and "tick" not in s.lower()
+
+
+def test_18_render_concurrency():
+    s = (ROOT / "studio/fusion/render.py").read_text(encoding="utf-8")
+    assert 'default="50%"' in s and 'default="auto"' not in s
