@@ -1,0 +1,20 @@
+[청크 1/11] 파일 studio/ref_batch.py 의 한 부분만 고친다. 다른 파일은 절대 건드리지 않는다.
+edit 도구 형식: {"tool":"edit","args":{"path":"studio/ref_batch.py","old":"<파일에서 정확히 1곳 일치하는 기존 문자열>","new":"<새 코드>"}}
+old 는 아래 따옴표 안 문자열을 한 글자도 바꾸지 말고 그대로 쓴다(들여쓰기 포함). 확실하지 않으면 먼저 read 로 확인한다.
+edit 를 아래 4번, 순서대로 한다.
+(1) old: "DEFAULT_MIN_VIEWS = 10000\n"  → new: 같은 줄 뒤에 상수 4줄 추가
+    DEFAULT_MIN_DURATION = 15.0 / DEFAULT_MAX_DURATION = 120.0 / EXPAND_FETCH_LIMIT = 200 / TIMELINE_MAX_ROWS = 8
+(2) old: "def candidates(*, limit: int = DEFAULT_LIMIT, min_views: int = DEFAULT_MIN_VIEWS, days=None, top=None) -> list[dict]:"
+    new: 같은 줄에서 "top=None" 뒤에 ", fetch_limit=None" 을 추가한 줄.
+(3) old: "        rows = top(limit=max(limit * 4, 20), days=days)"
+    new: "        rows = top(limit=fetch_limit or max(limit * 10, 50), days=days)"
+(4) old: "        result.append({'video_id': video_id, 'views': views, 'title': str(row.get('title') or ''), 'viral_score': viral_score})"
+    new: 이 줄 앞에 duration 정규화를 넣는다:
+      raw_dur = row.get('duration', row.get('duration_sec'))
+      try: duration = float(raw_dur) 를 try/except (TypeError, ValueError) 로 감싸 실패하면 duration = None (raw_dur 가 None 이면 None).
+      그리고 append 하는 dict 에 'duration': duration 키를 추가(키 5개: video_id, views, title, viral_score, duration).
+(모두 끝나면 done.)
+규칙:
+- 시그니처·상수 이름을 그대로 쓴다. 타입힌트 유지. print 에 화살표·이모지 금지(cp949). 코드 문자열은 작은따옴표 위주.
+- 마커 줄 `# ==== NEXT ====` 은 파일에 정확히 1개만 있어야 한다(지시가 있을 때만 남기거나 지운다).
+- 응답은 도구 JSON 하나만(설명·인사·코드펜스 금지). 성공 즉시 done 도구를 부른다.

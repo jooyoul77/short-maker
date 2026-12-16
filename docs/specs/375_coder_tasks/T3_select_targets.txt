@@ -1,0 +1,16 @@
+[청크 3/11] 파일 studio/ref_batch.py 의 한 부분만 고친다. 다른 파일은 절대 건드리지 않는다.
+edit 도구 형식: {"tool":"edit","args":{"path":"studio/ref_batch.py","old":"<파일에서 정확히 1곳 일치하는 기존 문자열>","new":"<새 코드>"}}
+old 는 아래 따옴표 안 문자열을 한 글자도 바꾸지 말고 그대로 쓴다(들여쓰기 포함). 확실하지 않으면 먼저 read 로 확인한다.
+함수 select_targets 를 def run_batch( 줄 바로 앞에 삽입한다.
+old: "def run_batch(targets, *, limit: int = DEFAULT_LIMIT, analyze=None, dry_run: bool = False, db_path=None, db_dir=None) -> dict:"
+new: 아래 함수 + 빈 줄 + "# ==== NEXT ====" + 빈 줄 + 위 old 줄 그대로.
+함수: def select_targets(*, limit: int = DEFAULT_LIMIT, min_views: int = DEFAULT_MIN_VIEWS, days=None, min_duration: float = DEFAULT_MIN_DURATION, max_duration: float = DEFAULT_MAX_DURATION, exists=None, top=None) -> list[dict]:
+  - exists 가 None 이면 ref_db.record_exists.
+  - 내부 함수/반복 없이 다음 순서: kw = dict(min_views=min_views, limit=limit, exists=exists, min_duration=min_duration, max_duration=max_duration)
+  - got = pick(candidates(limit=limit, min_views=min_views, days=days, top=top), **kw)
+  - if len(got) < limit: got = pick(candidates(limit=limit, min_views=min_views, days=days, top=top, fetch_limit=EXPAND_FETCH_LIMIT), **kw)   (재조회는 딱 1번)
+  - return got
+규칙:
+- 시그니처·상수 이름을 그대로 쓴다. 타입힌트 유지. print 에 화살표·이모지 금지(cp949). 코드 문자열은 작은따옴표 위주.
+- 마커 줄 `# ==== NEXT ====` 은 파일에 정확히 1개만 있어야 한다(지시가 있을 때만 남기거나 지운다).
+- 응답은 도구 JSON 하나만(설명·인사·코드펜스 금지). 성공 즉시 done 도구를 부른다.

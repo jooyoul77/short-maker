@@ -1,0 +1,9 @@
+반드시 path 는 정확히 "studio/ref_batch.py" (상대경로, 다른 파일명 금지). old 는 정확히 "# ==== NEXT ====".
+이전 호출은 JSON 이 길어서 실패했다. 이번에는 함수 1개만 쓴다. read/grep 하지 말고 첫 응답에서 바로 edit. old 는 마커 줄 "# ==== NEXT ====" (파일에 이미 있음), new 는 함수만(마커는 지운다). JSON 문자열에서 줄바꿈은 \n 으로, 코드의 문자열은 작은따옴표만 쓴다. 코드는 짧고 단순하게(헬퍼 호출 위주, 15줄 안팎).
+def _remotion_points(rec) -> str:
+  rec 가 dict 아니면 {}. hook, rm = rec.get('hook'), rec.get('remotion_mapping') (dict 아니면 {}), vd = rec.get('voice_delivery') (dict 아니면 {}).
+  hook_s = str(hook.get('type') or '-') + '("' + str(hook.get('on_screen_text') or '-') + '", ' + str(hook.get('sec') if hook.get('sec') is not None else '-') + 's)'
+  blocks: rm.get('slots') (list 가 아니면 []), 비면 rm.get('media_slots'); 앞 2개를 _brief(x, 40) 로 ', '.join, 없으면 '-'.
+  pattern: rm.get('motion') 첫 항목 _brief(…, 40) → 없으면 vd.get('rules_extracted') 첫 dict 의 rule → 없으면 hook.get('why') → 없으면 '-'.
+  line = '- 👉 Remotion 적용 포인트: 훅=' + hook_s + ' · 권장 블록=' + blocks + ' · 핵심 패턴=' + pattern
+  return _clip(line, 220)   (줄바꿈 없음)

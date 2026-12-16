@@ -1,0 +1,7 @@
+반드시 path 는 정확히 "studio/ref_batch.py" (상대경로, 다른 파일명 금지). old 는 정확히 "# ==== NEXT ====".
+이전 호출은 JSON 이 길어서 실패했다. 이번에는 함수 1개만 쓴다. read/grep 하지 말고 첫 응답에서 바로 edit. old 는 마커 줄 "# ==== NEXT ====" (파일에 이미 있음), new 는 함수 + 빈 줄 + "# ==== NEXT ===="(마커 유지). JSON 문자열에서 줄바꿈은 \n 으로, 코드의 문자열은 작은따옴표만 쓴다. 코드는 짧고 단순하게(헬퍼 호출 위주, 15줄 안팎).
+공통: ve = rec.get('video_and_effects') (dict 아니면 {}), vd = rec.get('voice_delivery') (dict 아니면 {}). 리스트 값은 list 가 아니면 [] 로, 원소는 dict 만 쓴다.
+def _row_caption(rec, w0, w1) -> str:
+  utterances 중 _hit(start, end, w0, w1) 인 것: texts = [_clip(text, 28)], strong = stress 중 level=='strong' 의 word.
+  s = ' / '.join(texts). strong 이 있으면 ' · 강조: ' + ', '.join(strong[:2]) 를 붙인다. 걸린 cut 의 caption.emphasis_color 가 있으면 ' · 색: ' + 값.
+  texts 가 비면 걸린 cut 의 caption.text 를 _clip 해 대신 쓴다. 최종 _clip(s, 100), 비면 '-'.

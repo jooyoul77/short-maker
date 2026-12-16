@@ -1,0 +1,6 @@
+반드시 path 는 정확히 "studio/ref_batch.py" (상대경로, 다른 파일명 금지). old 는 정확히 "# ==== NEXT ====".
+이전 호출은 JSON 이 길어서 실패했다. 이번에는 함수 1개만 쓴다. read/grep 하지 말고 첫 응답에서 바로 edit. old 는 마커 줄 "# ==== NEXT ====" (파일에 이미 있음), new 는 함수 + 빈 줄 + "# ==== NEXT ===="(마커 유지). JSON 문자열에서 줄바꿈은 \n 으로, 코드의 문자열은 작은따옴표만 쓴다. 코드는 짧고 단순하게(헬퍼 호출 위주, 15줄 안팎).
+공통: rec 의 하위값이 dict/list 가 아니면 {} / [] 로 안전 처리, 원소는 dict 만.
+def _row_media(rec, w0, w1) -> str:
+  rec.get('borrowed_sources') 항목 중 _hit(at, at+dur(없으면 0), w0, w1) 인 것 최대 2개.
+  각각 kind + ' — ' + (note 또는 provenance, 둘 다 없으면 kind 만). ' / '.join → _clip(s, 100), 비면 '-'.

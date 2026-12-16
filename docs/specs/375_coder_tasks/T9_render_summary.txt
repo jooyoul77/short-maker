@@ -1,0 +1,19 @@
+이전 호출은 파일을 고치지 않았다. path 는 정확히 "studio/ref_batch.py". edit 한 번으로 끝내고 곧바로 done. old 는 정확히 "            lines.extend(_facts(rec))\n            lines.append('')" (2줄, 파일에 1곳).
+[청크 9/11] 파일 studio/ref_batch.py 의 한 부분만 고친다. 다른 파일은 절대 건드리지 않는다.
+edit 도구 형식: {"tool":"edit","args":{"path":"studio/ref_batch.py","old":"<파일에서 정확히 1곳 일치하는 기존 문자열>","new":"<새 코드>"}}
+old 는 아래 따옴표 안 문자열을 한 글자도 바꾸지 말고 그대로 쓴다(들여쓰기 포함). 확실하지 않으면 먼저 read 로 확인한다.
+render_summary 안, 레코드 블록 끝에 표를 넣는다.
+old: "            lines.extend(_facts(rec))\n            lines.append('')"
+new: 같은 들여쓰기(12칸)로 다음을 만든다.
+            lines.extend(_facts(rec))
+            lines.append('')
+            lines.append('| 시간(초) | 화면·대비 구성 | 실제 자막·강조 | 차용 이미지/자료 + 왜 썼는지(이유) | 사운드·호흡 |')
+            lines.append('|---|---|---|---|---|')
+            for row in _timeline_rows(rec):  각 행을 '| ' + ' | '.join(row[k] 를 순서 time,screen,caption,media,sound) + ' |' 로 lines 에 추가
+            lines.append(_remotion_points(rec))
+            lines.append('')
+헤더 문자열은 한 글자도 바꾸지 않는다(중간점 · 와 괄호 포함).
+규칙:
+- 시그니처·상수 이름을 그대로 쓴다. 타입힌트 유지. print 에 화살표·이모지 금지(cp949). 코드 문자열은 작은따옴표 위주.
+- 마커 줄 `# ==== NEXT ====` 은 파일에 정확히 1개만 있어야 한다(지시가 있을 때만 남기거나 지운다).
+- 응답은 도구 JSON 하나만(설명·인사·코드펜스 금지). 성공 즉시 done 도구를 부른다.

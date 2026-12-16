@@ -1,0 +1,11 @@
+[청크 9 재시도] 파일 "studio/ref_batch.py" 한 곳만 고친다. 다른 파일 금지. edit 1번 하고 곧바로 done.
+edit 형식: {"tool":"edit","args":{"path":"studio/ref_batch.py","old":"            lines.extend(_facts(rec))","new":"<아래>"}}
+old 는 정확히 위 한 줄(앞 공백 12칸, 파일에 1곳). new 는 그 줄 뒤에 아래 줄들을 같은 12칸 들여쓰기로 이어 붙인 것(\n 으로 연결):
+lines.extend(_facts(rec))
+lines.append('')
+lines.append('| 시간(초) | 화면·대비 구성 | 실제 자막·강조 | 차용 이미지/자료 + 왜 썼는지(이유) | 사운드·호흡 |')
+lines.append('|---|---|---|---|---|')
+for row in _timeline_rows(rec):            (이 for 의 본문은 16칸)
+    lines.append('| ' + ' | '.join(row[k] for k in ('time', 'screen', 'caption', 'media', 'sound')) + ' |')
+lines.append(_remotion_points(rec))
+헤더 문자열은 한 글자도 바꾸지 않는다. 기존 다음 줄 lines.append('') 는 건드리지 않는다.

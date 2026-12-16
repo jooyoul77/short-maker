@@ -1,0 +1,17 @@
+[청크 2/11] 파일 studio/ref_batch.py 의 한 부분만 고친다. 다른 파일은 절대 건드리지 않는다.
+edit 도구 형식: {"tool":"edit","args":{"path":"studio/ref_batch.py","old":"<파일에서 정확히 1곳 일치하는 기존 문자열>","new":"<새 코드>"}}
+old 는 아래 따옴표 안 문자열을 한 글자도 바꾸지 말고 그대로 쓴다(들여쓰기 포함). 확실하지 않으면 먼저 read 로 확인한다.
+edit 를 2번 한다.
+(1) old: "def pick(items, *, min_views: int = DEFAULT_MIN_VIEWS, limit: int = DEFAULT_LIMIT, exists=None) -> list[dict]:"
+    new: 같은 줄에서 "exists=None" 뒤에 ", min_duration: float = DEFAULT_MIN_DURATION, max_duration: float = DEFAULT_MAX_DURATION" 를 추가.
+(2) old: "        if views < min_views:\n            continue\n        if exists(vid):"
+    new: 위 3줄 사이, views 검사 뒤 exists 앞에 길이 검사를 끼운다:
+      raw_dur = item.get('duration')
+      try: dur = float(raw_dur) / except (TypeError, ValueError): dur = None  (raw_dur 가 None 이어도 dur=None)
+      if dur is not None and min_duration > 0 and dur < min_duration: continue
+      if dur is not None and max_duration > 0 and dur > max_duration: continue
+    (경계값은 포함 = 통과. None 은 통과.)
+규칙:
+- 시그니처·상수 이름을 그대로 쓴다. 타입힌트 유지. print 에 화살표·이모지 금지(cp949). 코드 문자열은 작은따옴표 위주.
+- 마커 줄 `# ==== NEXT ====` 은 파일에 정확히 1개만 있어야 한다(지시가 있을 때만 남기거나 지운다).
+- 응답은 도구 JSON 하나만(설명·인사·코드펜스 금지). 성공 즉시 done 도구를 부른다.

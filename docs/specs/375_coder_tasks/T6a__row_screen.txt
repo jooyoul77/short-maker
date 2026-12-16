@@ -1,0 +1,8 @@
+반드시 path 는 정확히 "studio/ref_batch.py" (상대경로, 다른 파일명 금지). old 는 정확히 "# ==== NEXT ====".
+이전 호출은 JSON 이 길어서 실패했다. 이번에는 함수 1개만 쓴다. read/grep 하지 말고 첫 응답에서 바로 edit. old 는 마커 줄 "# ==== NEXT ====" (파일에 이미 있음), new 는 함수 + 빈 줄 + "# ==== NEXT ===="(마커 유지). JSON 문자열에서 줄바꿈은 \n 으로, 코드의 문자열은 작은따옴표만 쓴다. 코드는 짧고 단순하게(헬퍼 호출 위주, 15줄 안팎).
+공통: ve = rec.get('video_and_effects') (dict 아니면 {}), vd = rec.get('voice_delivery') (dict 아니면 {}). 리스트 값은 list 가 아니면 [] 로, 원소는 dict 만 쓴다.
+def _row_screen(rec, w0, w1) -> str:
+  cuts 중 start/dur 로 _hit(start, start+dur(없으면 0), w0, w1) 인 것의 role,type,shot,intent,why,psy,transition 값(있으면 str)을 모은다.
+  transitions 중 _hit(at, at, w0, w1) 이면 '전환:' + type + (intent 있으면 '(' + intent + ')').
+  zooms 중 start 키 'at', 길이 'dur' 로 _hit 이면 '줌:' + (target 또는 str(from)+'→'+str(to)).
+  중복 제거 순서 유지 후 ' · '.join → _clip(s, 90), 비면 '-'.

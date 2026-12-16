@@ -1,0 +1,8 @@
+[수리 F3] 파일 "studio/ref_batch.py" 의 _row_sound 안 3곳만 고친다. path 는 정확히 "studio/ref_batch.py". edit 3번 후 done.
+원인: stress 는 dict 의 list 인데 dict 로 취급했고, _num 은 인자 1개만 받는데 2개를 넘겼다.
+(1) old: "        st = u.get('stress')\n        st = st if isinstance(st, dict) else {}"
+    new: "        sts = [x for x in (u.get('stress') if isinstance(u.get('stress'), list) else []) if isinstance(x, dict)]"
+(2) old: "        gap = max(_num(st.get('pause_ms_before'), 0) or 0, _num(st.get('pause_ms_after'), 0) or 0)"
+    new: "        gap = max([_num(x.get('pause_ms_before')) or 0 for x in sts] + [_num(x.get('pause_ms_after')) or 0 for x in sts] + [0])"
+(3) old: "        if st.get('level') == 'strong':"
+    new: "        if any(x.get('level') == 'strong' for x in sts):"

@@ -1,0 +1,13 @@
+[청크 11/11] 파일 studio/ref_batch.py 의 한 부분만 고친다. 다른 파일은 절대 건드리지 않는다.
+edit 도구 형식: {"tool":"edit","args":{"path":"studio/ref_batch.py","old":"<파일에서 정확히 1곳 일치하는 기존 문자열>","new":"<새 코드>"}}
+old 는 아래 따옴표 안 문자열을 한 글자도 바꾸지 말고 그대로 쓴다(들여쓰기 포함). 확실하지 않으면 먼저 read 로 확인한다.
+main 의 대상 선택 줄 교체.
+old: "        targets = [x['video_id'] for x in pick(candidates(limit=a.limit, min_views=a.min_views, days=a.days), min_views=a.min_views, limit=a.limit, exists=lambda v: ref_db.record_exists(v, db_path=a.db, db_dir=a.db_dir))]"
+new (8칸 들여쓰기, 한 줄 또는 여러 줄 모두 OK):
+        sel = select_targets(limit=a.limit, min_views=a.min_views, days=a.days, min_duration=a.min_duration, max_duration=a.max_duration, exists=lambda v: ref_db.record_exists(v, db_path=a.db, db_dir=a.db_dir))
+        targets = [x['video_id'] for x in sel]
+(select_targets 는 반드시 키워드 인자로만 부른다. 테스트가 kwargs 를 본다.)
+규칙:
+- 시그니처·상수 이름을 그대로 쓴다. 타입힌트 유지. print 에 화살표·이모지 금지(cp949). 코드 문자열은 작은따옴표 위주.
+- 마커 줄 `# ==== NEXT ====` 은 파일에 정확히 1개만 있어야 한다(지시가 있을 때만 남기거나 지운다).
+- 응답은 도구 JSON 하나만(설명·인사·코드펜스 금지). 성공 즉시 done 도구를 부른다.

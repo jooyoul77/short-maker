@@ -1,0 +1,8 @@
+반드시 path 는 정확히 "studio/ref_batch.py" (상대경로, 다른 파일명 금지). old 는 정확히 "def _remotion_points(rec) -> str:" 한 줄(파일에 1곳). new 는 _row_sound 함수 + 빈 줄 + 같은 "def _remotion_points(rec) -> str:" 줄.
+이전 호출은 JSON 이 길어서 실패했다. 이번에는 함수 1개만 쓴다. read/grep 하지 말고 첫 응답에서 바로 edit. old 는 마커 줄 "# ==== NEXT ====" (파일에 이미 있음), new 는 함수 + 빈 줄 + "# ==== NEXT ===="(마커 유지). JSON 문자열에서 줄바꿈은 \n 으로, 코드의 문자열은 작은따옴표만 쓴다. 코드는 짧고 단순하게(헬퍼 호출 위주, 15줄 안팎).
+공통: rec 의 하위값이 dict/list 가 아니면 {} / [] 로 안전 처리, 원소는 dict 만.
+def _row_sound(rec, w0, w1) -> str:
+  parts 리스트. video_and_effects.sfx 중 _hit(at, at, w0, w1) → 'sfx:' + kind. bgm 중 _hit(from, to, w0, w1) → 'bgm:' + mood.
+  voice_delivery.utterances 중 _hit(start, end, w0, w1) 인 발화: stress 의 pause_ms_before/after 최댓값(_num, None 은 0)이 0 보다 크면 '쉼 %dms'; stress 에 level=='strong' 이 있으면 '강세';
+  breath 가 있고 'none' 이 아니면 '호흡:' + breath; emotion 이 있으면 '감정:' + emotion.
+  ' · '.join(parts, 중복 제거) → _clip(s, 90), 비면 '-'.

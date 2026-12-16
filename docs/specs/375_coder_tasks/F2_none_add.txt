@@ -1,0 +1,6 @@
+[수리 F2] 파일 "studio/ref_batch.py" 의 _row_screen 안 2곳만 고친다. path 는 정확히 "studio/ref_batch.py". edit 2번 후 done.
+원인: _num() 이 None 을 돌려줄 때 None + None 으로 TypeError. 더하기 전에 dur 를 `(_num(...) or 0.0)` 로 감싼다. 시작값 s 가 None 이면 _hit 이 False 를 내므로 s 자체는 그대로 둔다(더할 때만 안전하게).
+(1) old: "            if _hit(s, s + _num(c.get('dur')), w0, w1):"
+    new: "            if s is not None and _hit(s, s + (_num(c.get('dur')) or 0.0), w0, w1):"
+(2) old: "        if isinstance(z, dict) and _hit(_num(z.get('at')), _num(z.get('at')) + _num(z.get('dur')), w0, w1):"
+    new: "        if isinstance(z, dict) and _num(z.get('at')) is not None and _hit(_num(z.get('at')), _num(z.get('at')) + (_num(z.get('dur')) or 0.0), w0, w1):"

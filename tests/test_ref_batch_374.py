@@ -42,7 +42,7 @@ def test_candidates_normalizes():
     out = rb.candidates(limit=3, top=top)
     assert "limit" in seen and "days" in seen
     assert len(out) == 1
-    assert set(out[0]) == {"video_id", "views", "title", "viral_score"}
+    assert set(out[0]) == {"video_id", "views", "title", "viral_score", "duration"}
     assert out[0]["views"] == 1500 and isinstance(out[0]["views"], int)
 
 
