@@ -1,0 +1,72 @@
+{
+  "kit": "entrance_curtain_v1",
+  "output_name": "entrance_curtain_v1",
+  "title": "현관문 열면 방이 다 보인다? 까르데코 가림막 커튼 11,520원 #현관가림막 #방한커튼 #자취방꿀템",
+  "cover_title": "현관문 가림막",
+  "hook_text": "아직도 현관문 활짝?",
+  "hook_style": "auto",
+  "hook_fields": {
+    "pain": "현관문 활짝",
+    "benefit": "시선 차단",
+    "price": 11520,
+    "loss": "찬바람",
+    "thing": "가림막 커튼"
+  },
+  "littly_no": "27",
+  "product_number": "27",
+  "cta_sec": 4.0,
+  "product_name": "까르데코 디어 공간분리 방문 현관 도어 방한 가림막 가리개 암막커튼",
+  "price": 11520,
+  "benefits": [
+    "가로 132센티 넉넉한 폭이라 문틀 한 짝을 그대로 덮어, 문을 열어도 방 안이 가려져요",
+    "방한방풍 바람막이 암막 원단이라 현관으로 들어오는 찬바람과 시선을 한 번에 막아 줘요",
+    "아일렛 고리에 커튼봉만 끼워 걸면 설치 끝, 100% 폴리에스터라 물세탁도 간단해요"
+  ],
+  "caution": "커튼봉은 별도예요. 문틀 폭과 높이를 먼저 재고, 완전 밀폐가 아니라 아래 틈으로 바람이 조금 들어올 수 있어요.",
+  "template": "product_short",
+  "real_photo_mode": true,
+  "reference_images": [
+    "short_20_before.png",
+    "short_20_before_detail.png",
+    "short_20_after.png",
+    "short_20_after_detail.png",
+    "short_20_coupang_main.png"
+  ],
+  "shot_plan": [
+    {"match": "방 안이 그대로", "visuals": ["real01", "real02"]},
+    {"match": "찬바람까지 들어와서", "visuals": ["real02", "real01"]},
+    {"match": "커튼 한 장만", "visuals": ["real03", "real04"]},
+    {"match": "가로 132센티", "visuals": ["real04", "real03"]},
+    {"match": "방한방풍 암막 원단", "visuals": ["real03", "real04"]},
+    {"match": "찜찜하던 사생활", "visuals": ["real04", "real03"]},
+    {"match": "커튼봉은 따로라서", "visuals": ["real02", "real01"]},
+    {"match": "커튼 아래 틈은", "visuals": ["real01", "real02"]},
+    {"match": "현관문 가림막 하나로", "visuals": ["real03", "real05"]},
+    {"match": "설명란과 고정댓글", "visuals": ["real05", "real03"]},
+    {"match": "프로필에서", "visuals": ["real05", "real03"]}
+  ],
+  "cover_visual": "real03",
+  "sfx_profile": "wipe",
+  "product_en": "real photo of a beige eyelet blackout doorway curtain hanging on a dark metal rod inside a Korean apartment doorframe, no floating objects, no weird crank handle",
+  "image": "all",
+  "gpu": true,
+  "rife": true,
+  "upscale": false,
+  "preset_export": "viral_30fps",
+  "preset_subtitle": "viral",
+  "v4": true,
+  "fps": 30,
+  "force_init": true,
+  "script": [
+    "현관문 열 때마다 방 안이 그대로 보여서 신경 쓰이죠.",
+    "겨울엔 문 틈으로 찬바람까지 들어와서 발목이 시리고요.",
+    "그런데 문틀에 이 커튼 한 장만 달아 두면 달라져요.",
+    "가로 132센티로 문 한 짝을 넉넉히 덮고, 고리에 커튼봉만 끼워 걸면 끝이에요.",
+    "방한방풍 암막 원단이라, 방 안이 보이는 시선과 들어오는 찬바람을 한 번에 막아 줘요.",
+    "현관문 열 때마다 찜찜하던 사생활, 만 천오백이십 원으로 끝내는 거예요.",
+    "단, 커튼봉은 따로라서 문틀 폭과 높이를 먼저 재 보세요.",
+    "커튼 아래 틈은 남으니까 바람을 완전히 막지는 못해요.",
+    "현관문 가림막 하나로 겨울 외풍까지 잡아 보세요. 설명란과 고정댓글에 있어요. 프로필에서 27번 보세요."
+  ],
+  "narration": "현관문 열 때마다 방 안이 그대로 보여서 신경 쓰이죠. 겨울엔 문 틈으로 찬바람까지 들어와서 발목이 시리고요. 그런데 문틀에 이 커튼 한 장만 달아 두면 달라져요. 가로 132센티로 문 한 짝을 넉넉히 덮고, 고리에 커튼봉만 끼워 걸면 끝이에요. 방한방풍 암막 원단이라, 방 안이 보이는 시선과 들어오는 찬바람을 한 번에 막아 줘요. 현관문 열 때마다 찜찜하던 사생활, 만 천오백이십 원으로 끝내는 거예요. 단, 커튼봉은 따로라서 문틀 폭과 높이를 먼저 재 보세요. 커튼 아래 틈은 남으니까 바람을 완전히 막지는 못해요. 현관문 가림막 하나로 겨울 외풍까지 잡아 보세요. 설명란과 고정댓글에 있어요. 프로필에서 27번 보세요."
+}
