@@ -405,11 +405,14 @@ import urllib.request
 
 # ---- #387 컷별 연출 의도 (로컬 Ollama qwen3-vl) ----
 INTENT_SCHEMA = "rv_intent_v1"
-INTENT_PROMPT_VERSION = "p1"
+INTENT_PROMPT_VERSION = "p2"
 INTENT_MODEL = "qwen3-vl:8b"
 INTENT_HOST = "http://127.0.0.1:11434"
 INTENT_NUM_PREDICT = 320
 INTENT_RETRY_PREDICT = 400
+INTENT_RETRY_LONG_PREDICT = 600
+INTENT_NO_THINK_PREFIX = "/no_think\n"
+INTENT_MIN_CHARS = 15
 INTENT_NUM_CTX = 8192
 INTENT_KEEP_ALIVE = "10m"
 INTENT_TIMEOUT = 120
@@ -454,6 +457,7 @@ def clean_intent(s) -> str:
     t = t.strip(_INTENT_QUOTE_CHARS).strip()
     if not re.search(r"[가-힣]", t):
         return ""
+    t = re.sub(r"\bCAT\b", "CTA", t)
     if len(t) > INTENT_MAX_CHARS:
         t = t[:INTENT_MAX_CHARS - 1].rstrip() + "…"
     return t
@@ -650,28 +654,47 @@ def intent_context(m: dict, shots: list[dict], segs: list, i: int, speeches: lis
 
 
 def _ask_one(prompt: str, image_b64: str | None, model: str, host: str, chat) -> dict:
-    """의도 분석 1회 요청을 보내고 필요 시 1회 재시도한 결과를 반환한다."""
+    """의도 분석 요청을 재시도 사다리(320, 600, /no_think, thinking 추출)로 보낸다."""
     t0 = time.time()
-    np_ = INTENT_NUM_PREDICT
-    resp = chat(host, intent_payload(model, prompt, image_b64, num_predict=np_))
-    content, err = parse_intent_response(resp)
-    if not content:
-        np_ = INTENT_RETRY_PREDICT
-        resp = chat(host, intent_payload(model, prompt, image_b64, num_predict=np_))
-        content, err = parse_intent_response(resp)
-    intent = clean_intent(content)
-    ok = bool(intent)
-    if content and not intent:
-        err = "non_korean"
-    return {
-        "intent": intent,
-        "ok": ok,
-        "error": "" if ok else (err or "empty_content"),
-        "raw_len": len(content),
-        "num_predict": np_,
-        "elapsed_sec": round(time.time() - t0, 2),
-        "image": bool(image_b64),
-    }
+    steps = [(INTENT_NUM_PREDICT, prompt), (INTENT_RETRY_LONG_PREDICT, prompt),
+             (INTENT_NUM_PREDICT, INTENT_NO_THINK_PREFIX + prompt)]
+    thinkings: list[str] = []
+    saw_short = False
+    np_, raw, attempts = INTENT_NUM_PREDICT, 0, 0
+
+    def result(intent: str, ok: bool, error: str, source: str) -> dict:
+        return {"intent": intent, "ok": ok, "error": error, "raw_len": raw, "num_predict": np_,
+                "elapsed_sec": round(time.time() - t0, 2), "image": bool(image_b64),
+                "source": source, "attempts": attempts}
+
+    for np_, p in steps:
+        attempts += 1
+        resp = chat(host, intent_payload(model, p, image_b64, num_predict=np_))
+        content, _err = parse_intent_response(resp)
+        th = str(((resp or {}).get("message") or {}).get("thinking") or "")
+        if th:
+            thinkings.append(th)
+        if content:
+            raw = len(content)
+            intent = clean_intent(content)
+            if len(intent) >= INTENT_MIN_CHARS:
+                return result(intent, True, "", "content")
+            if intent:
+                saw_short = True
+    if thinkings:
+        th = max(thinkings, key=len)
+        sents = []
+        for x in re.split(r"(?<=[.!?])\s+|\n+", th):
+            q = re.findall(r"[\"“]([^\"”]*[가-힣][^\"”]*)[\"”]", x)
+            x = max(q, key=len) if q else x
+            if len(re.findall(r"[가-힣]", x)) >= 0.5 * max(1, len(re.findall(r"[A-Za-z가-힣]", x))):
+                sents.append(x.strip())
+        intent = clean_intent(" ".join(sents[-2:]))
+        if len(intent) >= INTENT_MIN_CHARS:
+            return result(intent, True, "", "thinking")
+    err = "too_short" if saw_short else ("think_only" if thinkings else "empty_content")
+    return result("", False, err, "")
+
 
 def analyze_intents(m: dict, workdir: Path, model: str = INTENT_MODEL, host: str | None = None,
                     force: bool = False, limit: int = 0, chat_fn=None, frame_fn=None) -> dict:
@@ -728,8 +751,12 @@ def analyze_intents(m: dict, workdir: Path, model: str = INTENT_MODEL, host: str
         if isinstance(got, dict) and got.get("ok") is True:
             filled += 1
     failed = len(target) - filled
+    src = {"content": 0, "thinking": 0}
+    for got in out.values():
+        if isinstance(got, dict) and got.get("ok") is True and got.get("source") in src:
+            src[got["source"]] += 1
     meta = {"shots": len(shots), "asked": asked, "filled": filled, "failed": failed,
-            "cached": cached, "model": model, "prompt_version": INTENT_PROMPT_VERSION}
+            "cached": cached, "model": model, "prompt_version": INTENT_PROMPT_VERSION, "sources": src}
     doc = {"schema": INTENT_SCHEMA, "model": model, "prompt_version": INTENT_PROMPT_VERSION,
            "video_id": video_id,
            "generated_at": dt.datetime.now().isoformat(timespec="seconds"),

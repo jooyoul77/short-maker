@@ -1,0 +1,2 @@
+[청크 R1] 파일 scripts/rv_sian_html.py 한 개만 edit 로 고친다(write 금지). 응답은 도구 JSON 하나만, 성공하면 바로 done.
+edit 한 번: old = `    if not re.search(r"[가-힣]", t):\n        return ""\n    if len(t) > INTENT_MAX_CHARS:` (clean_intent 안, 정확히 1곳, 실제 줄바꿈 사용) new = 같은 내용에서 `    if len(t) > INTENT_MAX_CHARS:` 바로 앞에 줄 `    t = re.sub(r"\bCAT\b", "CTA", t)` 한 줄을 끼워 넣은 것.

@@ -1,0 +1,2 @@
+[청크 R0] 파일 scripts/rv_sian_html.py 한 개만 edit 로 고친다(write 금지). 응답은 도구 JSON 하나만, 성공하면 바로 {"tool":"done","args":{"summary":"완료"}}. 이모지·화살표 금지.
+edit 두 번. (1) old = `INTENT_PROMPT_VERSION = "p1"` (정확히 1곳) new = `INTENT_PROMPT_VERSION = "p2"`. (2) old = `INTENT_RETRY_PREDICT = 400` (정확히 1곳) new = 그 줄 + 줄바꿈 + `INTENT_RETRY_LONG_PREDICT = 600` + 줄바꿈 + `INTENT_NO_THINK_PREFIX = "/no_think\n"` + 줄바꿈 + `INTENT_MIN_CHARS = 15` (파이썬 소스에서 \n 은 이스케이프 그대로 두 글자).

@@ -156,7 +156,7 @@ def test_analyze_retries_once_with_longer_budget(tmp_path):
     def chat(host, payload, timeout=0):
         calls.append(payload); return {"message": {"content": "", "thinking": "음…"}}
     d = rv.analyze_intents(M, wd, chat_fn=chat, frame_fn=NOFRAME, limit=1)
-    assert len(calls) == 2 and calls[1]["options"]["num_predict"] == 400 and calls[1]["think"] is False
+    assert len(calls) == 3 and calls[1]["options"]["num_predict"] == 600 and calls[1]["think"] is False
     assert d["shots"]["1"]["ok"] is False and d["shots"]["1"]["error"] == "think_only"
 
 
@@ -219,3 +219,74 @@ def test_speech_not_duplicated_with_intent(tmp_path):
     segs = rv.parse_transcript(wd / "transcript.txt")
     sp = rv.shot_speech_list(segs, rv.shots_of(M))
     assert sp[0] == "긴 문장 하나가 다음 컷까지 이어진다" and sp[1] == "두번째 컷 대사"
+
+
+# ---------------------------------------------------------------- #387b 재시도 사다리
+GOOD = "구멍을 들여다보는 불편함을 보여 줘 기존 제품의 한계를 드러낸다"
+
+
+def _resp(content="", thinking=""):
+    return {"message": {"content": content, "thinking": thinking}}
+
+
+def test_ask_ladder_uses_longer_budget_then_no_think():
+    calls = []
+    seq = [_resp(thinking="생각 중"), _resp(thinking="생각 중"), _resp(GOOD)]
+
+    def chat(host, payload):
+        calls.append(payload)
+        return seq[len(calls) - 1]
+
+    r = rv._ask_one("질문", None, "m", "h", chat)
+    assert calls[0]["options"]["num_predict"] == 320
+    assert calls[1]["options"]["num_predict"] == 600
+    assert calls[2]["messages"][0]["content"].startswith("/no_think")
+    assert r["intent"] == GOOD and r["source"] == "content" and r["attempts"] == 3 and r["ok"] is True
+
+
+def test_ask_last_resort_reads_thinking():
+    think = "음 이건 생각입니다. 구멍을 들여다보는 불편함을 보여 주며 기존 제품의 한계를 드러냅니다. 정말 그렇습니다."
+
+    def chat(host, payload):
+        return _resp(thinking=think)
+
+    r = rv._ask_one("질문", None, "m", "h", chat)
+    assert r["ok"] is True and r["source"] == "thinking"
+    assert "정말 그렇습니다" in r["intent"] and len(r["intent"]) >= rv.INTENT_MIN_CHARS
+
+
+def test_ask_flags_too_short():
+    def chat(host, payload):
+        return _resp("이 화면")
+
+    r = rv._ask_one("질문", None, "m", "h", chat)
+    assert r["ok"] is False and r["error"] == "too_short" and r["intent"] == ""
+
+
+def test_ask_think_only_error_when_nothing_usable():
+    def chat(host, payload):
+        return _resp(thinking="english only thinking without hangul")
+
+    r = rv._ask_one("질문", None, "m", "h", chat)
+    assert r["ok"] is False and r["error"] == "think_only"
+
+
+def test_clean_intent_normalises_cta():
+    assert rv.clean_intent("구매 유도(CAT)를 이끕니다") == "구매 유도(CTA)를 이끕니다"
+    assert rv.clean_intent("CATALOG 를 보여 줍니다") == "CATALOG 를 보여 줍니다"
+
+
+def test_prompt_version_is_p2():
+    assert rv.INTENT_PROMPT_VERSION == "p2" and rv.INTENT_MIN_CHARS == 15
+    assert rv.INTENT_RETRY_LONG_PREDICT == 600 and rv.INTENT_NO_THINK_PREFIX == "/no_think\n"
+
+
+def test_thinking_fallback_skips_english_meta():
+    think = 'The example says: "문 열기 전 확인 방법을 시각화해 불편함을 해결하는 실용성을 강조합니다." Let me check the length again.'
+
+    def chat(host, payload):
+        return _resp(thinking=think)
+
+    r = rv._ask_one("질문", None, "m", "h", chat)
+    assert r["ok"] is True and r["source"] == "thinking" and r["intent"].startswith("문 열기 전")
+    assert "example" not in r["intent"]

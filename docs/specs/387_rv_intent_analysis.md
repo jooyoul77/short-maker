@@ -34,3 +34,11 @@ INTENT_MAX_CHARS=140 · INTENT_FRAME_MAXW=512 · INTENT_LABEL="연출 의도"
 T0 상수·경로·캐시키 / T1 clean·parse·model_available / T2 prompt·payload / T3 chat·frame / T4 speech_list·context / T5 _ask_one / T6 analyze_intents / T7 build_html 6지점 / T8 main.
 
 ## 9. 검토 (턴 9 에 채움)
+
+## 9. #387b 재시도 사다리 (prompt_version p2)
+- `think:false` 만으로는 qwen3-vl 이 thinking 을 먼저 써서 num_predict 안에 답을 못 내는 경우가 있다(#380·#387 의 #4).
+- `_ask_one` 사다리: 320 -> 600(`INTENT_RETRY_LONG_PREDICT`) -> `/no_think\n` 접두 320(`INTENT_NO_THINK_PREFIX`) -> thinking 에서 한글 문장(따옴표 안 한글 우선, 한글 비율 50% 이상) 마지막 2개 추출.
+- 각 단계 content 는 `clean_intent` 후 15자 이상(`INTENT_MIN_CHARS`)이어야 통과. 실패 error: `too_short` > `think_only` > `empty_content`.
+- 반환·저장 키에 `source`("content"|"thinking")·`attempts` 추가, meta 에 `sources`.
+- `clean_intent` 는 `CAT` 를 `CTA` 로 정규화한다. 캐시 키는 p2 로 전부 갱신된다.
+- 알려진 한계: content 가 문장 중간에서 잘려도(num_predict 소진) 15자 이상이면 통과한다.

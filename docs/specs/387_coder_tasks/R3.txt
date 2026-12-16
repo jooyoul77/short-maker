@@ -1,0 +1,2 @@
+[청크 R3] 파일 scripts/rv_sian_html.py 한 개만 edit 로 고친다(write 금지). 응답은 도구 JSON 하나만, 성공하면 바로 done.
+edit 한 번: old = `    meta = {"shots": len(shots), "asked": asked, "filled": filled, "failed": failed,\n            "cached": cached, "model": model, "prompt_version": INTENT_PROMPT_VERSION}` (정확히 1곳, 실제 줄바꿈) new = 같은 meta 에 `"sources": src` 키를 추가한 것이며, 그 바로 앞에 `    src = {"content": 0, "thinking": 0}` 와 `    for got in out.values():` / `        if isinstance(got, dict) and got.get("ok") is True and got.get("source") in src:` / `            src[got["source"]] += 1` 세 줄을 넣는다. 
