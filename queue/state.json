@@ -5942,12 +5942,18 @@
     "qk_2d10e652ffd2312a": {
       "name": "claude_task_369_hypit_skill_install.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:8648:2026-12-16T00:51:14",
+        "pid": 8648,
+        "acquired_at": "2026-12-16 13:28:34",
+        "expires_at": "2026-12-16 13:38:34",
+        "renewed_at": "2026-12-16 13:28:34"
+      },
       "created_at": "2026-12-16 13:11:52",
-      "updated_at": "2026-12-16 13:11:52",
+      "updated_at": "2026-12-16 13:28:34",
       "pending_since": "2026-12-16 13:11:52",
       "next_retry_at": null,
       "last_error": null,
