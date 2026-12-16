@@ -212,21 +212,27 @@ OPENROUTER_API = "https://openrouter.ai/api/v1/chat/completions"
 FALLBACK_TIMEOUT = 45
 GROQ_MODELS = ("openai/gpt-oss-120b", "openai/gpt-oss-20b")
 OPENROUTER_MODELS = ("meta/muse-ember-1.1:free", "google/gemma-4-31b-it:free", "z-ai/glm-5.3:free")
-MIN_TOKENS = {"openrouter": 1024, "nvidia": 2048}   # reasoning 모델은 짧은 예산이면 content 가 null
+MIN_TOKENS = {"openrouter": 1024, "nvidia": 2048, "exaone": 4096}   # reasoning 모델은 짧은 예산이면 content 가 null
 
 # 작업 #332: 4단 NVIDIA NIM · 5단 로컬 Ollama (llama-3.3-70b-instruct 는 410 EOL — 넣지 않는다)
 NVIDIA_API = "https://integrate.api.nvidia.com/v1/chat/completions"
 NVIDIA_TIMEOUT = 90
 NVIDIA_MODELS = ("qwen/qwen4-35b-a3b", "nvidia/nemotron-3.5-lightning-30b-a3b")
+# 작업 #372: 6단 LG K-EXAONE (무료 티어, OpenAI 호환). enable_thinking 은 강제 true 라 끌 수 없고
+# 대신 reasoning_effort(low|high|max, 기본 max)로 조절한다. 추론이 본문보다 길어 max_tokens 하한이 필요하다.
+EXAONE_API = "https://api.exaone.ai/v1/chat/completions"
+EXAONE_TIMEOUT = 120
+EXAONE_MODELS = ("k-exaone",)
 OLLAMA_API = "http://127.0.0.1:11434/v1/chat/completions"
 OLLAMA_TAGS = "http://127.0.0.1:11434/api/tags"
 OLLAMA_TIMEOUT = 180
 OLLAMA_MODELS = ("qwen3:14b", "gemma4:12b")
-MODELS_ENV = {"groq": "GROQ_MODELS", "openrouter": "OPENROUTER_MODELS",
-              "nvidia": "NVIDIA_MODELS", "ollama": "OLLAMA_TEXT_MODELS"}
+MODELS_ENV = {"groq": "GROQ_MODELS", "openrouter": "OPENROUTER_MODELS", "nvidia": "NVIDIA_MODELS",
+              "exaone": "EXAONE_MODELS", "ollama": "OLLAMA_TEXT_MODELS"}
 FALLBACKS = (("groq", "GROQ_API_KEY", GROQ_API, GROQ_MODELS),
              ("openrouter", "OPENROUTER_API_KEY", OPENROUTER_API, OPENROUTER_MODELS),
              ("nvidia", "NVIDIA_API_KEY", NVIDIA_API, NVIDIA_MODELS),
+             ("exaone", "EXAONE_API_KEY", EXAONE_API, EXAONE_MODELS),
              ("ollama", None, OLLAMA_API, OLLAMA_MODELS))
 
 SECRET_PATTERNS = (
@@ -234,6 +240,7 @@ SECRET_PATTERNS = (
     ("groq_key", re.compile(r"gsk_[A-Za-z0-9]{20,}"), "<key>"),
     ("openrouter_key", re.compile(r"sk-or-v1-[A-Za-z0-9]{20,}"), "<key>"),
     ("nvidia_key", re.compile(r"nvapi-[A-Za-z0-9_-]+"), "<key>"),
+    ("exaone_key", re.compile(r"sk-[A-Za-z0-9_-]{20,}"), "<key>"),
     ("token", re.compile(r"sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|Bearer\s+\S+"), "<token>"),
     ("email", re.compile(r"[\w.+-]+@[\w-]+\.[\w.]{2,}"), "<email>"),
     ("path", re.compile(r"""(?:(?<![A-Za-z])[A-Za-z]:[\\/]|/(?:home|Users)/)[^\s"']*"""
@@ -337,6 +344,7 @@ def _parse(j: dict) -> tuple[str | None, str | None]:
 def default_transport(req: urllib.request.Request) -> dict:
     u = req.full_url
     timeout = (OLLAMA_TIMEOUT if "11434" in u else NVIDIA_TIMEOUT if "integrate.api.nvidia.com" in u
+               else EXAONE_TIMEOUT if "api.exaone.ai" in u
                else GEMINI_TIMEOUT if "generativelanguage" in u else FALLBACK_TIMEOUT)
     with urllib.request.urlopen(req, timeout=timeout) as res:
         return json.load(res)
@@ -445,7 +453,8 @@ def _openai_chat(url, key, prompt, model, config, transport) -> tuple[str | None
     transport = transport or default_transport
     nim = "integrate.api.nvidia.com" in url
     max_tokens = cfg.get("maxOutputTokens", DEFAULT_CONFIG["maxOutputTokens"])
-    prov = "nvidia" if nim else "openrouter" if "openrouter.ai" in url else ""
+    prov = ("nvidia" if nim else "openrouter" if "openrouter.ai" in url
+            else "exaone" if "exaone.ai" in url else "")
     floor = MIN_TOKENS.get(prov, 0)
     max_tokens = max(max_tokens, floor) if floor else max_tokens
     body = {"model": model, "messages": [{"role": "user", "content": prompt}],
@@ -456,6 +465,8 @@ def _openai_chat(url, key, prompt, model, config, transport) -> tuple[str | None
             body["format"] = "json"
         else:
             body["response_format"] = {"type": "json_object"}
+    if prov == "exaone":                       # K-EXAONE 은 thinking 강제 → 강도만 낮춘다(다른 제공자엔 넣지 않는다)
+        body["reasoning_effort"] = (os.environ.get("EXAONE_REASONING_EFFORT") or "low").strip() or "low"
     headers = {"Content-Type": "application/json", "User-Agent": "shorts-maker/1.0"}
     if key:
         headers["Authorization"] = f"Bearer {key}"
@@ -468,7 +479,9 @@ def _openai_chat(url, key, prompt, model, config, transport) -> tuple[str | None
             content = msg.get("content")
             text = content.strip() if isinstance(content, str) else ""
             note = None
-            used = ((resp.get("usage") or {}).get("completion_tokens_details") or {}).get("reasoning_tokens") or 0
+            usage = resp.get("usage") or {}
+            used = (((usage.get("completion_tokens_details") or {}).get("reasoning_tokens")
+                     or usage.get("reasoning_tokens")) or 0)   # exaone 은 usage.reasoning_tokens 최상위
             if not text and attempt == 0 and ch.get("finish_reason") == "length" and used > 0 and prov in MIN_TOKENS:
                 body["max_tokens"] = min(body["max_tokens"] * 2, 8192)   # 생각만 하다 예산 소진 → 1회 재시도
                 continue
@@ -479,8 +492,8 @@ def _openai_chat(url, key, prompt, model, config, transport) -> tuple[str | None
             break
         except urllib.error.HTTPError as e:
             b = _redact(e.read().decode("utf-8", "replace"), key)
-            if nim and e.code == 400 and attempt == 0 and "response_format" in body:
-                del body["response_format"]          # NIM 이 JSON 모드를 거부 → 1회만 빼고 재시도
+            if (nim or prov == "exaone") and e.code == 400 and attempt == 0 and "response_format" in body:
+                del body["response_format"]          # NIM·K-EXAONE 이 JSON 모드를 거부 → 1회만 빼고 재시도
                 continue
             return None, f"HTTP {e.code}: {' '.join(b[:300].split())}"
         except (urllib.error.URLError, TimeoutError, OSError) as e:
@@ -499,12 +512,18 @@ def _no_such_model(err: str | None) -> bool:
     return e.startswith(("http 404", "http 410")) or (e.startswith("http 400") and "model" in e)
 
 
+def cloud_first() -> bool:
+    """작업 #372: 클라우드 무료 체인을 로컬보다 먼저 타는 스위치(SHORTS_CLOUD_FIRST=1/true/yes/on).
+    끄는 것이 기본값이고, `_local_first` 자체는 건드리지 않는다(`FALLBACK_CODER_LOCAL_ONLY`·#330 회귀 보존)."""
+    return (os.environ.get("SHORTS_CLOUD_FIRST") or "").strip().lower() in ("1", "true", "yes", "on")
+
+
 def generate(prompt: str, api_key: str | None = None, models: tuple | list | None = None,
              config: dict | None = None, transport=None, max_calls: int | None = None,
              task_type: str | None = None, prefer_local: bool = False, think: bool | None = None,
              local_model: str | None = None) -> dict:
     """코딩·JSON(task_type)이면 로컬 Ollama 를 1회 먼저, 아니면 기존 체인. think_applied·local_first·local_first_attempted 항상 포함."""
-    lf = _local_first(prompt, task_type, prefer_local, think, local_model, config, transport)
+    lf = None if cloud_first() else _local_first(prompt, task_type, prefer_local, think, local_model, config, transport)
     if lf and lf.get("text"):
         lf.update(local_first=True, local_first_attempted=True)
         return lf
@@ -572,17 +591,21 @@ if __name__ == "__main__":
     if "--check" in sys.argv:
         for n, k in (("gemini", api_key()), ("groq", fallback_key("GROQ_API_KEY")),
                      ("openrouter", fallback_key("OPENROUTER_API_KEY")),
-                     ("nvidia", fallback_key("NVIDIA_API_KEY"))):
+                     ("nvidia", fallback_key("NVIDIA_API_KEY")),
+                     ("exaone", fallback_key("EXAONE_API_KEY"))):
             print(f"{n}: {'있음 ' + mask(k) if k else '없음'}")
         print(f"ollama: {_ollama_status()}")
     if "--live" in sys.argv:
         nk = fallback_key("NVIDIA_API_KEY")
         ok = fallback_key("OPENROUTER_API_KEY")
+        ek = fallback_key("EXAONE_API_KEY")
         jobs = (([("openrouter", OPENROUTER_API, ok, OPENROUTER_MODELS[0])] if ok else [])
                 + ([("nvidia", NVIDIA_API, nk, NVIDIA_MODELS[0])] if nk else [])
+                + ([("exaone", EXAONE_API, ek, EXAONE_MODELS[0])] if ek else [])
                 + [("ollama", OLLAMA_API, None, OLLAMA_MODELS[0])])
         for n, url, k, m in jobs:
             t0 = time.time()
-            text, err = _openai_chat(url, k, "핑이라고만 답해", m, {} if n == "openrouter" else {"maxOutputTokens": 64}, None)
+            text, err = _openai_chat(url, k, "핑이라고만 답해", m,
+                                     {} if n == "openrouter" else {"maxOutputTokens": 64 if n != "exaone" else 4096}, None)
             head = (text or err or "").replace(chr(10), " ")[:40]
             print(f"{n}: {'ok' if text else '실패'} · {m} · {head} · {time.time() - t0:.1f}s")

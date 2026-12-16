@@ -55,7 +55,8 @@ def available() -> tuple[bool, str]:
     from studio import gemini_text as g
     if g.api_key():
         return True, "gemini"
-    for env, label in (("GROQ_API_KEY", "groq"), ("OPENROUTER_API_KEY", "openrouter"), ("NVIDIA_API_KEY", "nvidia")):
+    for env, label in (("GROQ_API_KEY", "groq"), ("OPENROUTER_API_KEY", "openrouter"),
+                       ("NVIDIA_API_KEY", "nvidia"), ("EXAONE_API_KEY", "exaone")):
         if g.fallback_key(env):
             return True, label
     if g._ollama_status().startswith("기동 중"):
@@ -339,6 +340,7 @@ def main(argv=None) -> int:
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--local-only", action="store_true")
+    ap.add_argument("--cloud-first", action="store_true", help="로컬 Ollama 보다 클라우드 무료 체인을 먼저 탄다(#372)")
     ap.add_argument("--think", action=argparse.BooleanOptionalAction, default=None)
     ap.add_argument("--self-critique", action="store_true")
     a = ap.parse_args(argv)
@@ -351,9 +353,11 @@ def main(argv=None) -> int:
     if a.check:
         from studio import gemini_text as g
         for n, k in (("gemini", g.api_key()), ("groq", g.fallback_key("GROQ_API_KEY")),
-                     ("openrouter", g.fallback_key("OPENROUTER_API_KEY")), ("nvidia", g.fallback_key("NVIDIA_API_KEY"))):
+                     ("openrouter", g.fallback_key("OPENROUTER_API_KEY")), ("nvidia", g.fallback_key("NVIDIA_API_KEY")),
+                     ("exaone", g.fallback_key("EXAONE_API_KEY"))):
             print(f"{n}: " + (f"있음 {g.mask(k)}" if k else "없음"))
         print("ollama: " + g._ollama_status())
+        print("cloud_first: " + ("on" if g.cloud_first() else "off"))
         ok, d = available()
         print(f"available: {ok} ({d})")
         return 0
@@ -365,6 +369,8 @@ def main(argv=None) -> int:
         return 0
     if a.local_only:
         os.environ["FALLBACK_CODER_LOCAL_ONLY"] = "1"
+    if a.cloud_first:
+        os.environ["SHORTS_CLOUD_FIRST"] = "1"        # 로컬 우선을 건너뛰고 Gemini→…→K-EXAONE→Ollama 순서로
     think = a.think if a.think is not None else os.environ.get("OLLAMA_THINK", "").lower() in ("1", "true")
     r = run(text, max_turns=a.max_turns, log=print, think=think, self_critique=a.self_critique)
     print(json.dumps({k: r[k] for k in ("ok", "label", "turns", "seconds", "error", "diff")}, ensure_ascii=False, indent=1))

@@ -49,7 +49,7 @@ def gen(fake, **kw):
 
 
 def test_order_and_constants():
-    assert [f[0] for f in gt.FALLBACKS] == ["groq", "openrouter", "nvidia", "ollama"]
+    assert [f[0] for f in gt.FALLBACKS] == ["groq", "openrouter", "nvidia", "exaone", "ollama"]
     assert gt.NVIDIA_MODELS == ("qwen/qwen4-35b-a3b", "nvidia/nemotron-3.5-lightning-30b-a3b")
     assert not any("llama-3.3" in m for m in gt.NVIDIA_MODELS)
 

@@ -32,7 +32,7 @@ def body(fake, host, i=-1):
 def test_order_and_included():
     assert gt.OPENROUTER_MODELS[0] == "meta/muse-ember-1.1:free"
     assert "meta/muse-ember-1.1:free" in gt.fallback_models(gt.OPENROUTER_MODELS)
-    assert gt.MIN_TOKENS == {"openrouter": 1024, "nvidia": 2048}
+    assert gt.MIN_TOKENS == {"openrouter": 1024, "nvidia": 2048, "exaone": 4096}
 
 
 def test_openrouter_floor_1024():
