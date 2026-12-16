@@ -123,7 +123,24 @@ def test_vendor_validation_passes_on_converted_run(tmp_path):
     assert run_doc["inputs"]["brand_lock_source"] == "brand_packs/livingpick.md"
 
 
-def test_validation_catches_off_brand_color_and_broken_timing(tmp_path):
+def test_recorded_hashes_match_the_bytes_on_disk(tmp_path):
+    """Windows 텍스트 모드가 \\n 을 \\r\\n 으로 바꾸면 run.json 해시가 어긋나
+    preview 가 'brand-lock 이 실행 후 바뀌었다'고 잘못 경고한다(#392 집 PC 1차 실행)."""
+    import hashlib
+
+    brand = brands.load("living")
+    shots_doc, overlays_doc, _ = converter.normalize_generation(_copy(MODEL), SPEC, brand)
+    run_dir = tmp_path / "run"
+    pipeline.write_run_dir(run_dir, shots_doc, overlays_doc, brand)
+    run_doc = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+    inputs = run_doc["inputs"]
+    for name, key in (("shots.json", "shots_sha256"),
+                      ("text-overlays.json", "text_overlays_sha256"),
+                      ("brand-lock.snapshot.md", "brand_lock_sha256")):
+        raw = (run_dir / name).read_bytes()
+        assert b"\r\n" not in raw, name
+        assert hashlib.sha256(raw).hexdigest() == inputs[key], name
+
     brand = brands.load("living")
     shots_doc, overlays_doc, _ = converter.normalize_generation(_copy(MODEL), SPEC, brand)
     overlays_doc["overlays"][0]["color"] = "#123456"
@@ -244,7 +261,12 @@ def test_extract_json_strips_fence_and_chatter():
 def test_queue_order_is_a_valid_direct_lane_order():
     from studio import direct_lane
 
-    order_path = ROOT / "queue" / "orders" / "claude_task_392_shotkit_sian_smoke.txt"
+    order_path = next((p for p in (
+        ROOT / "queue" / "orders" / "claude_task_392_shotkit_sian_smoke.txt",
+        ROOT / "queue" / "processing" / "claude_task_392_shotkit_sian_smoke.txt",
+        ROOT / "queue" / "done" / "claude_task_392_shotkit_sian_smoke.txt",
+    ) if p.exists()), None)
+    assert order_path is not None, "392 직행 주문서를 찾지 못함(큐 폴더 확인)"
     text = order_path.read_text(encoding="utf-8")
     assert direct_lane.is_direct_order(text)
     order = direct_lane.parse_order(text)

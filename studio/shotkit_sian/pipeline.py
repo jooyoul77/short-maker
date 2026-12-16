@@ -83,9 +83,16 @@ def _now() -> tuple[str, str]:
     return now.strftime("%Y-%m-%dT%H:%M:%SZ"), now.strftime("%Y%m%dT%H%M%SZ")
 
 
+def _write_text(path: Path, text: str) -> None:
+    """UTF-8 + LF 고정. Windows 텍스트 모드가 \\n 을 \\r\\n 으로 바꾸면 run.json 의 해시와
+    실제 파일 바이트가 어긋나 preview 가 'brand-lock 이 바뀌었다'고 경고한다."""
+    with path.open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
+
+
 def _write_json(path: Path, data) -> str:
     text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
-    path.write_text(text, encoding="utf-8")
+    _write_text(path, text)
     return text
 
 
@@ -134,8 +141,8 @@ def write_run_dir(run_dir: Path, shots_doc: dict, overlays_doc: dict, brand: dic
     shots_text = _write_json(run_dir / "shots.json", shots_doc)
     overlays_text = _write_json(run_dir / "text-overlays.json", overlays_doc)
     lock_path = run_dir / "brand-lock.snapshot.md"
-    lock_path.write_text(brand["text"], encoding="utf-8")
-    (run_dir / "storyboard.md").write_text(storyboard_md(shots_doc, overlays_doc), encoding="utf-8")
+    _write_text(lock_path, brand["text"])
+    _write_text(run_dir / "storyboard.md", storyboard_md(shots_doc, overlays_doc))
 
     created_at = created_at or _now()[0]
     run_id = f"{_now()[1]}-{random.randrange(16 ** 8):08x}"
@@ -312,8 +319,8 @@ def render_preview(run_dir: Path, out_path: Path | None = None, web_fonts: bool 
     target = out_path or (run_dir / "preview.html")
     if target.resolve() != (run_dir / "preview.html").resolve():
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(html_text, encoding="utf-8")
-    (run_dir / "preview.html").write_text(html_text, encoding="utf-8")
+        _write_text(target, html_text)
+    _write_text(run_dir / "preview.html", html_text)
     return html_text, warnings
 
 
@@ -374,7 +381,7 @@ def run(spec: dict, channel: str | None, out_path: Path, run_dir: Path, *, json_
                               "text_chars": len(text), "error": result.get("error")})
             if keep_raw:
                 keep_raw.mkdir(parents=True, exist_ok=True)
-                (keep_raw / f"attempt-{attempt}.txt").write_text(text or "", encoding="utf-8")
+                _write_text(keep_raw / f"attempt-{attempt}.txt", text or "")
             if not text:
                 last_err = result.get("error") or "응답이 비어 있음"
                 continue
