@@ -1,0 +1,372 @@
+# 작업 #372 — LG K-EXAONE(`k-exaone`) 무료 API를 폴백 체인에 추가 + `fallback_coder` 클라우드 우선 옵션
+
+작성: 금떵이 2026-12-16 · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 선행: `#330`(Groq/OpenRouter) · `#332`(NVIDIA·Ollama) · `#334`(`fallback_coder`) · `#338`(reasoning 하한)
+레인: **heavy(순차)** — 파일명에 `_code_` 없음 · 첫 줄 `# lane:` 없음. `#368b` 가 heavy 로 도는 중이면 **뒤에서 순차 대기**한다(같은 `studio/` 파일을 만지므로 동시 실행 금지).
+성격: 기존 파일 2개 수정 + 신규 테스트 1개 + 기존 테스트 2곳의 **상수 스냅샷 2줄 갱신** + 설계서 1건 + 보고서 1건. **렌더·업로드·발행·TTS 없음.** 상한 클로드 ≤8턴 / 25분, 셸 40회.
+
+---
+
+## 🔒 0. 보안 — 이 작업의 제1 조건 (어기면 실패로 본다)
+
+1. **API 키 원문을 어디에도 쓰지 않는다**: 주문서·코드·주석·테스트·커밋 메시지·보고서·로그·`RESULT` 전부. 키는 집 PC `D:\shorts-maker\.env` 의 `EXAONE_API_KEY` **한 줄에만** 있고, 코드는 **환경변수 이름만** 읽는다(`fallback_key("EXAONE_API_KEY")`).
+2. `.env`·`studio/.env` 를 **읽어서 출력하지도, 쓰지도, 커밋하지도 않는다**. 존재 확인은 기존 `mask()` 를 거친 문자열만 화면·보고서에 쓴다(`sk-S****9He8` 형태).
+3. 테스트용 가짜 키는 **조립 문자열**로만 만든다: `EXKEY = "sk-" + "x" * 40`. 실제 키를 흉내낸 예시도 `sk-****` 로만 적는다.
+4. **`SECRET_PATTERNS` 에 EXAONE 키 마스킹을 추가한다(§3-D(1) 의 `SECRET_PATTERNS` hunk).** 현재 `sk-[A-Za-z0-9]{16,}` 는 `sk-` 뒤에 **하이픈이 섞인 키를 잡지 못한다**(실측: `sk-` + 5자에서 끊겨 불일치) → 지금 상태로는 이 키가 로그·리포트에 새는 것을 막지 못한다.
+5. 완료 전 `git diff` 전문에서 `sk-` 로 시작하는 20자 이상 연속 문자열이 **0건**임을 확인한다(§6-G5).
+
+## 0-1. 실측 팩트 (재조사 금지 — 2026-12-16 13:30 KST 확인, 출처 `docs.exaone.ai`)
+
+| 항목 | 값 | 근거 |
+|---|---|---|
+| 엔드포인트 | `POST https://api.exaone.ai/v1/chat/completions` (OpenAI 호환) | `docs.exaone.ai/en/docs/k-exaone` |
+| 모델 ID | `k-exaone` (텍스트 전용, 컨텍스트 1,048,576) | 같은 문서 |
+| 인증 | `Authorization: Bearer $EXAONE_API_KEY` | `…/quick-start` |
+| thinking | **`enable_thinking` 은 자동 `true` 로 고정, 끌 수 없다.** 대신 `reasoning_effort: low\|high\|max`(기본 `max`) | `…/k-exaone` |
+| 응답 필드 | 최종 답 `message.content` / 추론 `message.reasoning_content` / 추론 토큰 `usage.reasoning_tokens` **(최상위, `usage.completion_tokens_details` 는 `null`)** | 응답 예시 |
+| 출력 앞 개행 | `content` 가 `"\n\n"` 로 시작할 수 있다 → `.strip()` 필수(기존 코드가 이미 함) | 같은 문서 |
+| 실호출 | 13:30 KST · `max_tokens=256`·`reasoning_effort=low` → **HTTP 200, `content` 비고 `reasoning_content` 만** 채워짐 | 주열님 키로 1회 확인 |
+| 429 | 레이트리밋. 헤더 `retry-after`, `x-{second\|minute\|day}-rate-limit*`(예시값 분 60·일 86400) | `…/rate-limits` |
+
+- **따라서 `max_tokens >= 2048` 하한이 필수다**(256 으로는 답이 사라진다). 하한은 `MIN_TOKENS` 에 넣어 기존 1회 재시도(예산 2배) 로직을 그대로 태운다.
+- 약관 세부(무료 범위·비상업 여부)는 **확인하지 못했다** → §7 보고서에 "약관 미확인"으로 적는다. 상업 산출물 경로에 **강제로 넣지 않는다**(§8-3).
+
+## 0-2. 역할·턴 예산 (`STANDARDS.md` §0)
+
+- **클로드**: ①설계서 ②테스트 계약 ③코더 지시서(청크 3장) ④실행·검증 ⑤코더 2회 실패 파일에 한해 **최소 패치(파일당 ≤20줄, 합계 ≤40줄)** ⑥보고서·커밋·push.
+- **구현 코드는 `python -m studio.fallback_coder`(무료 체인)가 쓴다.** 클로드가 `studio/gemini_text.py`·`studio/fallback_coder.py` 를 통째로 타이핑하지 않는다.
+- **부트스트랩 주의**: 이 작업은 "클라우드 우선"을 **만드는** 작업이라, 구현 실행 시 새 옵션을 쓸 수 없다. 대신 **이미 있는** `SHORTS_LOCAL_FIRST=0` 을 앞에 붙여 클라우드 체인으로 코더를 돌린다(로컬 `qwen3:14b` 는 이 정도 패치도 자주 틀린다 — #368 실측).
+- 턴 예산: 1 확인 → 2 설계서 → 3 테스트 → 4 지시서 3장 → 5 코더 A → 6 코더 B → 7 코더 C → 8 검증·보고·커밋. **8턴에서 미달이면 클로드가 대신 타이핑하지 말고 부분 완료로 정직하게 마감**한다.
+
+---
+
+## 1. 설계서 — 클로드 작성 `docs/specs/372_exaone_fallback_design.md` (≤70줄)
+
+`#360` 설계서 형식(목적·범위 / 상수 / 함수 계약 표 / 실패 시 동작 / 테스트 계약 / 게이트) 그대로. 반드시 담을 것:
+
+1. **상수**: `EXAONE_API`·`EXAONE_TIMEOUT`·`EXAONE_MODELS=("k-exaone",)`·`MIN_TOKENS["exaone"]=2048`·`MODELS_ENV["exaone"]="EXAONE_MODELS"`.
+2. **`FALLBACKS` 순서**: `groq → openrouter → nvidia → **exaone** → ollama`. exaone 은 **키가 없으면 조용히 건너뛴다**(기존 `if kname and not key: continue` 그대로).
+3. **`_openai_chat` 계약**: `prov` 판정에 `exaone`, `reasoning_effort` 는 **exaone 에만** 넣는다(NIM 이 `response_format` 을 400 으로 거절한 전례 — 모르는 필드는 다른 제공자에 보내지 않는다), 추론 토큰은 `usage.completion_tokens_details.reasoning_tokens or usage.reasoning_tokens`.
+4. **`cloud_first()` 계약**: `SHORTS_CLOUD_FIRST=1/true/yes/on` → `generate()` 가 `_local_first()` 를 **부르지 않는다**. **`_local_first()` 자체는 손대지 않는다**(`FALLBACK_CODER_LOCAL_ONLY`·`#330` 회귀 보존). `FALLBACK_CODER_LOCAL_ONLY=1` 이 켜져 있으면 그쪽이 이긴다(로컬만).
+5. **폴백 순서 불변**: `SHORTS_CLOUD_FIRST` 를 켜도 **Ollama 는 체인 마지막에 그대로 남는다**(끄지 않는다).
+6. **마스킹**: `SECRET_PATTERNS` 에 `("exaone_key", r"sk-[A-Za-z0-9_-]{20,}", "<key>")` — `openrouter_key` **뒤**, `token` **앞**(`sk-or-v1-…` 라벨이 먼저 잡히게).
+
+## 2. 테스트 계약 — 클로드 작성 `tests/test_exaone_fallback_372.py`
+
+`tests/test_gemini_fallback_330.py` 의 `Fake` transport 패턴(네트워크·실키 0)을 따른다. **아래 16개 이름·단언은 참조 구현으로 이미 통과를 확인한 것**이므로 이름을 바꾸지 말고 그대로 만든다(§3-D 곁들임). `Fake` 는 `exaone` 호스트를 추가로 인식하고, Ollama 는 `/api/tags`(모델 목록)와 `/v1/chat/completions`(OpenAI 형)와 `/api/chat`(네이티브 형)을 구분해야 한다.
+
+| # | 테스트 | 단언(요지) |
+|---|---|---|
+| 1 | `test_order_and_constants` | `FALLBACKS` == `["groq","openrouter","nvidia","exaone","ollama"]` · `EXAONE_MODELS==("k-exaone",)` · `EXAONE_API` 값 · `MIN_TOKENS["exaone"]==2048` |
+| 2 | `test_no_key_skips_exaone_silently` | 키 없음 → `exaone` 요청 0회, `fallbacks==[]` (조용히 건너뜀) |
+| 3 | `test_exaone_success_after_gemini_fail` | gemini 500 → `provider=="exaone"`, `model=="k-exaone"`, `Authorization == f"Bearer {EXKEY}"`, `max_tokens >= 2048`, `reasoning_effort=="low"` |
+| 4 | `test_exaone_reasoning_effort_env` | `EXAONE_REASONING_EFFORT=high` → body 값 `high` |
+| 5 | `test_reasoning_effort_not_sent_to_other_providers` | groq body 에 `reasoning_effort` 없음 |
+| 6 | `test_json_mode_400_retries_without_response_format` | `LLM_FALLBACK_JSON=1` + 400(`response_format`) → 2번째 요청엔 `response_format` 없음, 성공 |
+| 7 | `test_content_empty_uses_reasoning_content` | `content=None` + `reasoning_content="생각"` → `text=="생각"` |
+| 8 | `test_length_with_reasoning_tokens_retries_once` | `finish_reason="length"` + `usage.reasoning_tokens=120` → **2회 요청**, 2번째 `max_tokens` == 1번째×2, 성공 |
+| 9 | `test_truncated_twice_returns_reasoning_with_warning` | 2회 다 잘림 → `text`=reasoning_content, `error` 에 `"잘림"` |
+| 10 | `test_exaone_error_does_not_leak_key` | 401 body 에 키 → 결과 JSON·`fallbacks[].error` 어디에도 키 0회, `error` ≤300자, exaone 실패 후 Ollama 로 내려감 |
+| 11 | `test_cloud_first_skips_local` | `SHORTS_CLOUD_FIRST=1` + `task_type="code"` → 첫 요청 gemini, `local_first_attempted is False`, ollama 요청 0회 |
+| 12 | `test_default_local_first_unchanged` | env 없음 + `task_type="code"` → `provider=="ollama"`, `local_first is True` (**기본값 불변**) |
+| 13 | `test_cloud_first_env_parsing` | `"1"/"true"/"YES"/"on"`→True, `"0"/""`→False |
+| 14 | `test_local_only_wins_over_cloud_first` | `FALLBACK_CODER_LOCAL_ONLY` 경로가 클라우드 우선보다 우선(원격 0회) |
+| 15 | `test_secret_pattern_masks_exaone_key` | `secret_hit(EXKEY)=="exaone_key"`, `scrub()` 이 키 제거, `mask()` 가 중간 가림 |
+| 16 | `test_cli_check_and_flag` | `fallback_coder.main(["--check"])==0` + `--cloud-first`·`SHORTS_CLOUD_FIRST` 가 `main` 소스에 존재 |
+
+## 3. 구현 위임 — 무료 체인에 맡긴다 (청크 3장)
+
+### 3-1. 실행 준비
+```bash
+cd /d/shorts-maker && PY=studio/.venv/Scripts/python.exe     # git-bash 기준
+$PY -m studio.fallback_coder --check        # 제공자 키 유무·cloud_first:off 를 먼저 기록(보고서에 1줄)
+```
+### 3-2. 지시서 3장 (`work/llm_modules/task_372_{a,b,c}.txt`, `work/` 는 gitignore)
+- **A** = `studio/gemini_text.py` 의 ①상수·`MIN_TOKENS`·`MODELS_ENV`·`FALLBACKS` ②`SECRET_PATTERNS` ③`default_transport` ⑨`--check`/`--live` (§3-D(1) 의 4 hunk)
+- **B** = `studio/gemini_text.py` 의 ④`prov` ⑤`reasoning_effort` ⑥`used` ⑦400 `response_format` ⑧`cloud_first()`·`generate()` (§3-D(1) 의 5 hunk)
+- **C** = `studio/fallback_coder.py` 전체 (§3-D(2) 4 hunk)
+
+각 task 파일 형식(코더 규칙 그대로):
+```
+대상 파일: studio/gemini_text.py  (이 파일만 수정. 다른 파일 금지)
+목표: 아래 [수정] 의 old 를 new 로 바꾼다. old 는 파일에서 정확히 1곳 일치해야 한다.
+규칙:
+- 한 턴에 edit 하나. 설명·인사·코드펜스 없이 JSON 도구 호출만({"tool":"edit","args":{"path":"studio/gemini_text.py","old":"...","new":"..."}}).
+- 출력 상한 2048토큰이므로 한 번에 60줄을 넘기지 않는다. 여러 곳은 턴을 나눈다.
+- global/구조를 새로 만들지 말고 [수정] 에 적힌 범위만 바꾼다.
+- 지정된 곳을 다 바꾼 뒤 `studio\.venv\Scripts\python.exe -m pytest tests/test_exaone_fallback_372.py -q` 를 run 으로 실행하고, 실패하면 그 트레이스백의 원인만 고친 뒤 done.
+[수정]
+<§3-D 의 해당 hunk 를 old/new 한 쌍으로 옮겨 적는다: old = "-" 줄(들)의 본문, new = "+" 줄(들)의 본문>
+```
+실행:
+```bash
+SHORTS_LOCAL_FIRST=0 $PY -m studio.fallback_coder --task work/llm_modules/task_372_a.txt --max-turns 10 2>&1 | tee -a out/372/chain_a.log
+$PY -m pytest tests/test_exaone_fallback_372.py -q 2>&1 | tail -5      # 각 청크 뒤
+```
+- 청크당 **≤2회** 재실행. 2회 실패한 청크만 클로드가 그 범위를 **최소 패치(≤20줄)** 로 고치고, 그 줄 수를 보고서·`RESULT.claude_patch_lines` 에 적는다.
+- **Ollama 를 끄지 않는다** — `SHORTS_LOCAL_FIRST=0` 만 쓴다(다른 레인 방해 금지).
+
+### 3-D. 검증된 참조 구현 (금떵이 샌드박스에서 **102 passed** 확인)
+
+아래는 **실제 적용해 통과를 확인한 diff** 다(경로 `a/`·`b/` 는 무시하고 파일 본문만 본다).
+같은 저장소 사본에 `git apply --check` 로 **적용 가능함을 확인**했다 — 들여쓰기·주석까지 그대로 코더에게 넘긴다.
+> 이 diff 는 **코더 지시서(task 파일)의 [수정] 재료**다. 클로드가 이 diff 를 파일에 직접 붙여넣는 것은 §0-2 금지(단, 코더 2회 실패 후 최소 패치 예외).
+
+**(1) `studio/gemini_text.py`** — 9 hunk. **A 청크** = ①상수·`MODELS_ENV`·`FALLBACKS` ②`SECRET_PATTERNS` ③`default_transport` ⑨`--check`/`--live` / **B 청크** = ④`prov` ⑤`reasoning_effort` ⑥`used` ⑦400 `response_format` ⑧`cloud_first()`·`generate()` 판단 게이트
+```diff
+--- a/studio/gemini_text.py
++++ b/studio/gemini_text.py
+@@ -212,21 +212,27 @@
+ FALLBACK_TIMEOUT = 45
+ GROQ_MODELS = ("openai/gpt-oss-120b", "openai/gpt-oss-20b")
+ OPENROUTER_MODELS = ("meta/muse-ember-1.1:free", "google/gemma-4-31b-it:free", "z-ai/glm-5.3:free")
+-MIN_TOKENS = {"openrouter": 1024, "nvidia": 2048}   # reasoning 모델은 짧은 예산이면 content 가 null
++MIN_TOKENS = {"openrouter": 1024, "nvidia": 2048, "exaone": 2048}   # reasoning 모델은 짧은 예산이면 content 가 null
+ 
+ # 작업 #332: 4단 NVIDIA NIM · 5단 로컬 Ollama (llama-3.3-70b-instruct 는 410 EOL — 넣지 않는다)
+ NVIDIA_API = "https://integrate.api.nvidia.com/v1/chat/completions"
+ NVIDIA_TIMEOUT = 90
+ NVIDIA_MODELS = ("qwen/qwen4-35b-a3b", "nvidia/nemotron-3.5-lightning-30b-a3b")
++# 작업 #372: 6단 LG K-EXAONE (무료 티어, OpenAI 호환). enable_thinking 은 강제 true 라 끌 수 없고
++# 대신 reasoning_effort(low|high|max, 기본 max)로 조절한다. 추론이 본문보다 길어 max_tokens 하한이 필요하다.
++EXAONE_API = "https://api.exaone.ai/v1/chat/completions"
++EXAONE_TIMEOUT = 120
++EXAONE_MODELS = ("k-exaone",)
+ OLLAMA_API = "http://127.0.0.1:11434/v1/chat/completions"
+ OLLAMA_TAGS = "http://127.0.0.1:11434/api/tags"
+ OLLAMA_TIMEOUT = 180
+ OLLAMA_MODELS = ("qwen3:14b", "gemma4:12b")
+-MODELS_ENV = {"groq": "GROQ_MODELS", "openrouter": "OPENROUTER_MODELS",
+-              "nvidia": "NVIDIA_MODELS", "ollama": "OLLAMA_TEXT_MODELS"}
++MODELS_ENV = {"groq": "GROQ_MODELS", "openrouter": "OPENROUTER_MODELS", "nvidia": "NVIDIA_MODELS",
++              "exaone": "EXAONE_MODELS", "ollama": "OLLAMA_TEXT_MODELS"}
+ FALLBACKS = (("groq", "GROQ_API_KEY", GROQ_API, GROQ_MODELS),
+              ("openrouter", "OPENROUTER_API_KEY", OPENROUTER_API, OPENROUTER_MODELS),
+              ("nvidia", "NVIDIA_API_KEY", NVIDIA_API, NVIDIA_MODELS),
++             ("exaone", "EXAONE_API_KEY", EXAONE_API, EXAONE_MODELS),
+              ("ollama", None, OLLAMA_API, OLLAMA_MODELS))
+ 
+ SECRET_PATTERNS = (
+@@ -234,6 +240,7 @@
+     ("groq_key", re.compile(r"gsk_[A-Za-z0-9]{20,}"), "<key>"),
+     ("openrouter_key", re.compile(r"sk-or-v1-[A-Za-z0-9]{20,}"), "<key>"),
+     ("nvidia_key", re.compile(r"nvapi-[A-Za-z0-9_-]+"), "<key>"),
++    ("exaone_key", re.compile(r"sk-[A-Za-z0-9_-]{20,}"), "<key>"),
+     ("token", re.compile(r"sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|Bearer\s+\S+"), "<token>"),
+     ("email", re.compile(r"[\w.+-]+@[\w-]+\.[\w.]{2,}"), "<email>"),
+     ("path", re.compile(r"""(?:(?<![A-Za-z])[A-Za-z]:[\\/]|/(?:home|Users)/)[^\s"']*"""
+@@ -337,6 +344,7 @@
+ def default_transport(req: urllib.request.Request) -> dict:
+     u = req.full_url
+     timeout = (OLLAMA_TIMEOUT if "11434" in u else NVIDIA_TIMEOUT if "integrate.api.nvidia.com" in u
++               else EXAONE_TIMEOUT if "api.exaone.ai" in u
+                else GEMINI_TIMEOUT if "generativelanguage" in u else FALLBACK_TIMEOUT)
+     with urllib.request.urlopen(req, timeout=timeout) as res:
+         return json.load(res)
+@@ -445,7 +453,8 @@
+     transport = transport or default_transport
+     nim = "integrate.api.nvidia.com" in url
+     max_tokens = cfg.get("maxOutputTokens", DEFAULT_CONFIG["maxOutputTokens"])
+-    prov = "nvidia" if nim else "openrouter" if "openrouter.ai" in url else ""
++    prov = ("nvidia" if nim else "openrouter" if "openrouter.ai" in url
++            else "exaone" if "exaone.ai" in url else "")
+     floor = MIN_TOKENS.get(prov, 0)
+     max_tokens = max(max_tokens, floor) if floor else max_tokens
+     body = {"model": model, "messages": [{"role": "user", "content": prompt}],
+@@ -456,6 +465,8 @@
+             body["format"] = "json"
+         else:
+             body["response_format"] = {"type": "json_object"}
++    if prov == "exaone":                       # K-EXAONE 은 thinking 강제 → 강도만 낮춘다(다른 제공자엔 넣지 않는다)
++        body["reasoning_effort"] = (os.environ.get("EXAONE_REASONING_EFFORT") or "low").strip() or "low"
+     headers = {"Content-Type": "application/json", "User-Agent": "shorts-maker/1.0"}
+     if key:
+         headers["Authorization"] = f"Bearer {key}"
+@@ -468,7 +479,9 @@
+             content = msg.get("content")
+             text = content.strip() if isinstance(content, str) else ""
+             note = None
+-            used = ((resp.get("usage") or {}).get("completion_tokens_details") or {}).get("reasoning_tokens") or 0
++            usage = resp.get("usage") or {}
++            used = (((usage.get("completion_tokens_details") or {}).get("reasoning_tokens")
++                     or usage.get("reasoning_tokens")) or 0)   # exaone 은 usage.reasoning_tokens 최상위
+             if not text and attempt == 0 and ch.get("finish_reason") == "length" and used > 0 and prov in MIN_TOKENS:
+                 body["max_tokens"] = min(body["max_tokens"] * 2, 8192)   # 생각만 하다 예산 소진 → 1회 재시도
+                 continue
+@@ -479,8 +492,8 @@
+             break
+         except urllib.error.HTTPError as e:
+             b = _redact(e.read().decode("utf-8", "replace"), key)
+-            if nim and e.code == 400 and attempt == 0 and "response_format" in body:
+-                del body["response_format"]          # NIM 이 JSON 모드를 거부 → 1회만 빼고 재시도
++            if (nim or prov == "exaone") and e.code == 400 and attempt == 0 and "response_format" in body:
++                del body["response_format"]          # NIM·K-EXAONE 이 JSON 모드를 거부 → 1회만 빼고 재시도
+                 continue
+             return None, f"HTTP {e.code}: {' '.join(b[:300].split())}"
+         except (urllib.error.URLError, TimeoutError, OSError) as e:
+@@ -499,12 +512,18 @@
+     return e.startswith(("http 404", "http 410")) or (e.startswith("http 400") and "model" in e)
+ 
+ 
++def cloud_first() -> bool:
++    """작업 #372: 클라우드 무료 체인을 로컬보다 먼저 타는 스위치(SHORTS_CLOUD_FIRST=1/true/yes/on).
++    끄는 것이 기본값이고, `_local_first` 자체는 건드리지 않는다(`FALLBACK_CODER_LOCAL_ONLY`·#330 회귀 보존)."""
++    return (os.environ.get("SHORTS_CLOUD_FIRST") or "").strip().lower() in ("1", "true", "yes", "on")
++
++
+ def generate(prompt: str, api_key: str | None = None, models: tuple | list | None = None,
+              config: dict | None = None, transport=None, max_calls: int | None = None,
+              task_type: str | None = None, prefer_local: bool = False, think: bool | None = None,
+              local_model: str | None = None) -> dict:
+     """코딩·JSON(task_type)이면 로컬 Ollama 를 1회 먼저, 아니면 기존 체인. think_applied·local_first·local_first_attempted 항상 포함."""
+-    lf = _local_first(prompt, task_type, prefer_local, think, local_model, config, transport)
++    lf = None if cloud_first() else _local_first(prompt, task_type, prefer_local, think, local_model, config, transport)
+     if lf and lf.get("text"):
+         lf.update(local_first=True, local_first_attempted=True)
+         return lf
+@@ -572,17 +591,21 @@
+     if "--check" in sys.argv:
+         for n, k in (("gemini", api_key()), ("groq", fallback_key("GROQ_API_KEY")),
+                      ("openrouter", fallback_key("OPENROUTER_API_KEY")),
+-                     ("nvidia", fallback_key("NVIDIA_API_KEY"))):
++                     ("nvidia", fallback_key("NVIDIA_API_KEY")),
++                     ("exaone", fallback_key("EXAONE_API_KEY"))):
+             print(f"{n}: {'있음 ' + mask(k) if k else '없음'}")
+         print(f"ollama: {_ollama_status()}")
+     if "--live" in sys.argv:
+         nk = fallback_key("NVIDIA_API_KEY")
+         ok = fallback_key("OPENROUTER_API_KEY")
++        ek = fallback_key("EXAONE_API_KEY")
+         jobs = (([("openrouter", OPENROUTER_API, ok, OPENROUTER_MODELS[0])] if ok else [])
+                 + ([("nvidia", NVIDIA_API, nk, NVIDIA_MODELS[0])] if nk else [])
++                + ([("exaone", EXAONE_API, ek, EXAONE_MODELS[0])] if ek else [])
+                 + [("ollama", OLLAMA_API, None, OLLAMA_MODELS[0])])
+         for n, url, k, m in jobs:
+             t0 = time.time()
+-            text, err = _openai_chat(url, k, "핑이라고만 답해", m, {} if n == "openrouter" else {"maxOutputTokens": 64}, None)
++            text, err = _openai_chat(url, k, "핑이라고만 답해", m,
++                                     {} if n == "openrouter" else {"maxOutputTokens": 64 if n != "exaone" else 2048}, None)
+             head = (text or err or "").replace(chr(10), " ")[:40]
+             print(f"{n}: {'ok' if text else '실패'} · {m} · {head} · {time.time() - t0:.1f}s")
+```
+
+**(2) `studio/fallback_coder.py`** — C 청크 전체
+```diff
+--- a/studio/fallback_coder.py
++++ b/studio/fallback_coder.py
+@@ -55,7 +55,8 @@
+     from studio import gemini_text as g
+     if g.api_key():
+         return True, "gemini"
+-    for env, label in (("GROQ_API_KEY", "groq"), ("OPENROUTER_API_KEY", "openrouter"), ("NVIDIA_API_KEY", "nvidia")):
++    for env, label in (("GROQ_API_KEY", "groq"), ("OPENROUTER_API_KEY", "openrouter"),
++                       ("NVIDIA_API_KEY", "nvidia"), ("EXAONE_API_KEY", "exaone")):
+         if g.fallback_key(env):
+             return True, label
+     if g._ollama_status().startswith("기동 중"):
+@@ -339,6 +340,7 @@
+     ap.add_argument("--self-test", action="store_true")
+     ap.add_argument("--check", action="store_true")
+     ap.add_argument("--local-only", action="store_true")
++    ap.add_argument("--cloud-first", action="store_true", help="로컬 Ollama 보다 클라우드 무료 체인을 먼저 탄다(#372)")
+     ap.add_argument("--think", action=argparse.BooleanOptionalAction, default=None)
+     ap.add_argument("--self-critique", action="store_true")
+     a = ap.parse_args(argv)
+@@ -351,9 +353,11 @@
+     if a.check:
+         from studio import gemini_text as g
+         for n, k in (("gemini", g.api_key()), ("groq", g.fallback_key("GROQ_API_KEY")),
+-                     ("openrouter", g.fallback_key("OPENROUTER_API_KEY")), ("nvidia", g.fallback_key("NVIDIA_API_KEY"))):
++                     ("openrouter", g.fallback_key("OPENROUTER_API_KEY")), ("nvidia", g.fallback_key("NVIDIA_API_KEY")),
++                     ("exaone", g.fallback_key("EXAONE_API_KEY"))):
+             print(f"{n}: " + (f"있음 {g.mask(k)}" if k else "없음"))
+         print("ollama: " + g._ollama_status())
++        print("cloud_first: " + ("on" if g.cloud_first() else "off"))
+         ok, d = available()
+         print(f"available: {ok} ({d})")
+         return 0
+@@ -365,6 +369,8 @@
+         return 0
+     if a.local_only:
+         os.environ["FALLBACK_CODER_LOCAL_ONLY"] = "1"
++    if a.cloud_first:
++        os.environ["SHORTS_CLOUD_FIRST"] = "1"        # 로컬 우선을 건너뛰고 Gemini→…→K-EXAONE→Ollama 순서로
+     think = a.think if a.think is not None else os.environ.get("OLLAMA_THINK", "").lower() in ("1", "true")
+     r = run(text, max_turns=a.max_turns, log=print, think=think, self_critique=a.self_critique)
+     print(json.dumps({k: r[k] for k in ("ok", "label", "turns", "seconds", "error", "diff")}, ensure_ascii=False, indent=1))
+```
+
+hunk 별 요약(코더 task 파일에 함께 적어 준다):
+
+| hunk | 무엇 | 왜 |
+|---|---|---|
+| `MIN_TOKENS` | `"exaone": 2048` | 256토큰 실호출에서 `content` 가 비었다 → 하한 + 기존 1회 재시도(2배) 활용 |
+| 상수 블록 | `EXAONE_API`·`EXAONE_TIMEOUT=120`·`EXAONE_MODELS` | 문서 근거. 120초는 **추정**(추론이 항상 돌아 45초 기본값은 짧다 — 실측 아님) |
+| `MODELS_ENV`·`FALLBACKS` | exaone 을 nvidia 뒤·ollama 앞 | 요청된 체인 순서, **Ollama 는 그대로 마지막** |
+| `SECRET_PATTERNS` | `sk-[A-Za-z0-9_-]{20,}` → `<key>` | 현재 패턴은 **하이픈 섞인 키를 못 잡는다**(키 누출 방지) |
+| `default_transport` | exaone 타임아웃 | 위와 같음(추정) |
+| `prov` 판정 | `"exaone"` | 하한·재시도·JSON 거절 대응이 exaone 에 걸리게 |
+| `reasoning_effort` | exaone 에만 `low`(env 로 변경) | thinking 강제 해제 불가 → 강도 조절. 다른 제공자엔 **넣지 않는다** |
+| `used` | `usage.reasoning_tokens` 최상위 폴백 | exaone 은 `completion_tokens_details` 가 `null` → 재시도가 안 걸리던 문제 |
+| 400 `response_format` | exaone 포함 재시도 | NIM 과 같은 방어(미지원 시 1회만 빼고 재시도) |
+| `cloud_first()`·`generate()` | `SHORTS_CLOUD_FIRST` 면 `_local_first` 생략 | **`_local_first` 자체는 불변** → 기본값·#330·`LOCAL_ONLY` 보존 |
+| `--check`/`--live` | exaone 상태 줄·실호출 1건 | `--check` 에 마스킹 상태가 보여야 한다(요건) |
+| `fallback_coder` | `available()`·`--cloud-first`·`--check` 줄 | 옵션 이름 그대로 제공 |
+
+## 4. 기존 테스트 — **상수 스냅샷 2줄만** 갱신한다
+
+이건 **테스트 완화가 아니라 상수 표 갱신**이다(이유를 보고서에 적는다).
+```
+tests/test_gemini_fallback_332.py
+old:     assert [f[0] for f in gt.FALLBACKS] == ["groq", "openrouter", "nvidia", "ollama"]
+new:     assert [f[0] for f in gt.FALLBACKS] == ["groq", "openrouter", "nvidia", "exaone", "ollama"]
+
+tests/test_muse_ember_338.py
+old:     assert gt.MIN_TOKENS == {"openrouter": 1024, "nvidia": 2048}
+new:     assert gt.MIN_TOKENS == {"openrouter": 1024, "nvidia": 2048, "exaone": 2048}
+```
+- **`tests/test_gemini_fallback_330.py` 는 한 글자도 고치지 않는다.** 이 파일이 깨지면 구현이 틀린 것이다(되돌려 원인부터 본다).
+- 위 두 줄은 클로드가 직접 고쳐도 된다(테스트 계약의 일부).
+
+## 5. 검증 (git-bash)
+```bash
+cd /d/shorts-maker && PY=studio/.venv/Scripts/python.exe
+$PY -m pytest tests/test_exaone_fallback_372.py tests/test_gemini_fallback_330.py tests/test_gemini_fallback_332.py \
+   tests/test_muse_ember_338.py tests/test_361_speed_opt.py tests/test_fallback_coder_334.py tests/test_worker_claude_limit_334.py -q 2>&1 | tail -6
+$PY -m studio.gemini_text --check            # exaone: 있음 sk-**** / 없음
+$PY -m studio.fallback_coder --check         # exaone 줄 + cloud_first: off(또는 on)
+$PY -m studio.fallback_coder --self-test     # OK 9/9 (기존 그대로)
+SHORTS_CLOUD_FIRST=1 $PY -m studio.fallback_coder --check | tail -2   # cloud_first: on
+$PY -m studio.fallback_coder --task work/llm_modules/task_372_a.txt --dry-run | head -3   # 프롬프트만(모델 호출 없음)
+```
+- 실호출(`--live`)은 **1회만** 한다(레이트리밋·토큰 절약): `$PY -m studio.gemini_text --live`. `exaone: ok · k-exaone …` 이 나오면 성공. 429 면 그 사실만 기록하고 넘어간다(재시도 금지).
+
+## 6. 게이트
+| 게이트 | 조건 |
+|---|---|
+| G0 | 클로드가 `studio/*.py` 를 직접 타이핑한 줄 수 ≤40 (`RESULT.claude_patch_lines`), 클로드 턴 ≤8(하드 10) |
+| G1 | 신규 테스트 **16개 전부 통과**, 330 무수정 통과, 332·338은 §4 두 줄만 변경, 361·334 통과 |
+| G2 | `--check` 출력에 `exaone` 줄 존재(마스킹만), `--self-test` OK 9/9 |
+| G3 | `FALLBACKS` 순서 = groq→openrouter→nvidia→**exaone**→ollama, Ollama 를 체인에서 빼지 않음 |
+| G4 | `SHORTS_CLOUD_FIRST` 미설정 시 330·361 동작 불변(`local_first` 경로 그대로) |
+| G5 | **키 누출 0**: `git diff | grep -cE "sk-[A-Za-z0-9_-]{20,}"` → 0, 보고서·`RESULT`·테스트에도 원문 0 |
+| G6 | `git status` 에 변경 파일이 §7 목록과 정확히 일치(`.env`·`queue/`·`work/`·`out/` 없음) |
+| G7 | 실패 시 정직 보고(`RESULT.ok=false`, `blocked:"…"`), 억지 통과·테스트 완화 금지 |
+
+## 7. 보고서 · 커밋
+- `docs/reports/372_exaone_fallback_report.md` (≤60줄): 3줄 요약 → 시작/끝 HEAD → **바꾼 것 표**(파일·함수·줄 수·작성자(코더/클로드)) → 실측 팩트 표(§0-1, 키 원문 없이) → **체인 순서 before/after** → `--check` 출력 원문(마스킹된 것만) → 테스트 결과(파일별 통과 수, 330 무수정) → 증상별 동작(키 없음=조용히 skip / 429 / 잘림 시 reasoning_content 사용 / 400 response_format) → **약관 미확인** 고지 → 롤백(`git revert <sha>` · 키 줄을 지우면 즉시 비활성) → `RESULT`.
+- `RESULT`: `{"ok":true,"head":"<sha>","chain":["gemini","groq","openrouter","nvidia","exaone","ollama"],"cloud_first":"SHORTS_CLOUD_FIRST|--cloud-first","tests":{"372":"16 passed","330":"10 passed","332":"…","338":"…","361":"…","334":"…"},"coder":{"a":"ok/<provider>/<turns>","b":"…","c":"…"},"claude_patch_lines":0,"key_leak":0,"live":"ok|429|미실행"}`
+- 커밋:
+```bash
+git add studio/gemini_text.py studio/fallback_coder.py tests/test_exaone_fallback_372.py tests/test_gemini_fallback_332.py \
+        tests/test_muse_ember_338.py docs/specs/372_exaone_fallback_design.md docs/reports/372_exaone_fallback_report.md
+git commit -m "feat(372): K-EXAONE(k-exaone) 무료 API 폴백 6단 추가 + SHORTS_CLOUD_FIRST/--cloud-first + sk- 하이픈 키 마스킹"
+$PY tools/git_push_locked.py
+```
+
+## 8. 주의
+1. **heavy 레인 순차** — `#368b` 가 끝난 뒤 실행된다. 동시 실행·`git reset --hard` 금지.
+2. **레이트리밋**: 실호출은 `--live` 1회. 단위 테스트는 전부 가짜 transport(네트워크 0).
+3. **약관 미확인**: 무료 범위가 비상업 전용인지 확인되지 않았다 → 이 체인은 **코딩·검수 보조**용으로 두고, 수익 산출물 파이프라인에서 강제 사용하지 않는다. 주열님이 약관을 확인해 주면 그때 env 로 조정한다.
+4. **기본값 불변**이 안전선이다: `SHORTS_CLOUD_FIRST` 를 켜지 않은 모든 기존 실행은 지금과 완전히 같아야 한다(330·361 이 그 증거).
+5. 시간·토큰: 코더 호출 청크당 ≤2회, 클로드 ≤8턴. 넘길 것 같으면 **어디까지 했는지** 먼저 보고한다.
+6. 이 지시서의 `old`/`new` 블록에 **실제 키를 절대 넣지 않는다**(전부 `sk-****`·`EXAONE_API_KEY` 이름만).
