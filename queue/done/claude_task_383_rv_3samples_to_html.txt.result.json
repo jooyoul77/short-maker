@@ -1,0 +1,11 @@
+{
+  "rc": 0,
+  "seconds": 435,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261217-055635_claude_task_383_rv_3samples_to_html_result.log",
+  "outputs": [
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-17 06:03:51"
+}
