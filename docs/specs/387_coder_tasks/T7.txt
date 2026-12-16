@@ -1,0 +1,15 @@
+[청크 T7] 파일 scripts/rv_sian_html.py 한 개만 edit 로 6곳 고친다(write 금지). 응답은 도구 JSON 하나씩, 마지막에 {"tool":"done","args":{"summary":"완료"}}. 각 edit 의 old 는 파일에 있는 그대로(정확히 1곳).
+1) old: `def build_html(m: dict, workdir: Path, url: str = "") -> str:` new: `def build_html(m: dict, workdir: Path, url: str = "", intents: dict | None = None) -> str:`
+2) old: `    gen_at = dt.datetime.now().strftime("%Y-%m-%d %H:%M")` (build_html 안, 1곳) new: `    intents = intents if intents is not None else (m.get("_intents") or load_intents(intent_path(workdir)))` 한 줄 + 원래 gen_at 줄(앞 4칸 들여쓰기 유지).
+3) CSS: old `.card .bd .sfx{color:var(--acc);font-size:11px;margin-top:4px}` new: 같은 줄 + 줄바꿈 + `.card .bd .intent{margin-top:6px;color:#ffe6a8;background:#241f10;border:1px solid #4a3d18;border-radius:6px;padding:5px 6px;font-size:11.5px;line-height:1.45}` + 줄바꿈 + `.card .bd .intent .lbl{display:block;font-size:10px;letter-spacing:.04em;color:#c9a94a;margin-bottom:2px}` (CSS 는 문자열 안이라 줄바꿈만 넣는다).
+4) 카드: old (2줄)
+`            sf_line = f'<div class="sfx">SFX ' + " · ".join(parts) + "</div>"\n        cards.append(`
+new: 첫 줄 그대로 + 줄바꿈 + 아래 4줄(들여쓰기 8칸) + `        cards.append(`:
+`        it = clean_intent((((intents or {}).get("shots") or {}).get(str(n)) or {}).get("intent"))`
+`        intent_html = (f'<div class="intent"><span class="lbl">{INTENT_LABEL}</span>{esc(it)}</div>' if it else "")`
+5) old: `            + sf_line + "</div></div>")` new: `            + sf_line + intent_html + "</div></div>")`
+6) chips: old `             ("음악", pct(((m.get("listen") or {}).get("music") or {}).get("present_pct")))]` new: 같은 줄 + 줄바꿈 + 아래 3줄(4칸 들여쓰기):
+`    if intents and (intents.get("shots") or {}):`
+`        n_ok = sum(1 for v in intents["shots"].values() if isinstance(v, dict) and clean_intent(v.get("intent")))`
+`        chips.append((INTENT_LABEL, f"{n_ok}/{len(shots)}"))`
+7) old: `<div class="meta" style="margin-top:8px">썸네일은 video.mp4 의 각 컷 35% 지점 프레임. 화면 텍스트는 OCR 원문(오인식 포함).</div>` 를 찾아, 그 문자열의 `</div>` 앞에 `{intent_note}` 를 끼워 넣는다(f-string 안이어야 한다 — 그 줄이 f-string 이 아니면 앞 따옴표에 f 를 붙인다). 그리고 build_html 안에서 이 문자열이 쓰이기 전(2번에서 넣은 intents 줄 바로 뒤)에 `    intent_note = (f" · 연출 의도 = 로컬 {(intents or {}).get('model') or INTENT_MODEL} 자동 해석(오차 있음)" if intents else "")` 한 줄을 추가한다. 이 문장에 http:// 를 쓰지 않는다. 새로운 class="card" 를 만들지 않는다.

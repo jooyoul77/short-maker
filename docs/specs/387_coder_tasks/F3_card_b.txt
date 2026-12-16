@@ -1,0 +1,1 @@
+[F3] 파일 scripts/rv_sian_html.py 한 개만 edit 로 고친다(write 금지). edit 한 번이 성공하면 바로 {"tool":"done","args":{"summary":"완료"}} 를 낸다. old 는 정확히 1곳이어야 한다. old = `            + sf_line + "</div></div>")` ; new = `            + sf_line + intent_html + "</div></div>")`.

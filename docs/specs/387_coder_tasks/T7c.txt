@@ -1,0 +1,7 @@
+[청크 T7c] 파일 scripts/rv_sian_html.py 한 개만 edit 로 고친다(write 금지). 응답은 도구 JSON 하나씩, 마지막에 {"tool":"done","args":{"summary":"완료"}}. old 는 파일에 있는 그대로(정확히 1곳). 서명(1번)은 이미 적용됐다.
+4) 카드: old (2줄)
+`            sf_line = f'<div class="sfx">SFX ' + " · ".join(parts) + "</div>"\n        cards.append(`
+new: 첫 줄 그대로 + 줄바꿈 + 아래 4줄(들여쓰기 8칸) + `        cards.append(`:
+`        it = clean_intent((((intents or {}).get("shots") or {}).get(str(n)) or {}).get("intent"))`
+`        intent_html = (f'<div class="intent"><span class="lbl">{INTENT_LABEL}</span>{esc(it)}</div>' if it else "")`
+5) old: `            + sf_line + "</div></div>")` new: `            + sf_line + intent_html + "</div></div>")`

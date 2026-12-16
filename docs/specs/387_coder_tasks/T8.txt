@@ -1,0 +1,20 @@
+[청크 T8] 파일 scripts/rv_sian_html.py 한 개만 edit 로 2곳 고친다(write 금지). 응답은 도구 JSON 하나씩, 마지막에 {"tool":"done","args":{"summary":"완료"}}.
+1) old: `    ap.add_argument("--scan", help="묶음 페이지로 묶을 폴더")` new: 같은 줄 + 아래 6줄(들여쓰기 4칸):
+    ap.add_argument("--analyze-intent", action="store_true", help="Ollama 로 컷별 연출 의도 분석")
+    ap.add_argument("--intent", default="", help="렌더에 쓸 intent JSON 경로(기본 <workdir>/intent_analysis.json)")
+    ap.add_argument("--no-intent", action="store_true", help="연출 의도를 렌더하지 않는다")
+    ap.add_argument("--intent-model", default=INTENT_MODEL)
+    ap.add_argument("--intent-host", default="")
+    ap.add_argument("--intent-force", action="store_true")
+    ap.add_argument("--intent-limit", type=int, default=0)
+(7개 인자다. 파일에 이미 있는 줄과 이름이 겹치지 않는다.)
+2) old: `        doc = build_html(m, wd, a.url)` (정확히 1곳) new: 아래 블록(들여쓰기 8칸 기준, 앞에 어떤 if/try 블록 안에 있는지 old 줄의 들여쓰기를 그대로 따른다):
+        if a.analyze_intent:
+            idoc = analyze_intents(m, wd, model=a.intent_model or INTENT_MODEL,
+                                   host=(a.intent_host or None), force=a.intent_force, limit=a.intent_limit)
+            print(f"intent {idoc['meta']['filled']}/{idoc['meta']['shots']} filled cached={idoc['meta']['cached']} "
+                  f"failed={idoc['meta']['failed']} host={idoc['host_state']}")
+            m["_intents"] = idoc
+        intents = {} if a.no_intent else (m.get("_intents") or load_intents(Path(a.intent) if a.intent else intent_path(wd)))
+        doc = build_html(m, wd, a.url, intents=intents)
+main 의 변수 이름(a, wd, m)은 파일에 이미 있는 것을 쓴다. 먼저 read 로 main 함수를 확인해도 된다. rc 규칙(0/1/2)은 바꾸지 않는다.

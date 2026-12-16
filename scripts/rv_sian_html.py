@@ -398,6 +398,351 @@ def advise(m: dict, shots: list[dict]) -> list[dict]:
     return rows
 
 
+import hashlib
+import time
+import urllib.error
+import urllib.request
+
+# ---- #387 컷별 연출 의도 (로컬 Ollama qwen3-vl) ----
+INTENT_SCHEMA = "rv_intent_v1"
+INTENT_PROMPT_VERSION = "p1"
+INTENT_MODEL = "qwen3-vl:8b"
+INTENT_HOST = "http://127.0.0.1:11434"
+INTENT_NUM_PREDICT = 320
+INTENT_RETRY_PREDICT = 400
+INTENT_NUM_CTX = 8192
+INTENT_KEEP_ALIVE = "10m"
+INTENT_TIMEOUT = 120
+INTENT_MAX_CHARS = 140
+INTENT_FRAME_MAXW = 512
+INTENT_LABEL = "연출 의도"
+
+
+def intent_path(workdir: Path) -> Path:
+    """컷별 연출 의도 캐시 파일 경로."""
+    return workdir / "intent_analysis.json"
+
+
+def load_intents(path) -> dict:
+    """저장된 연출 의도 dict 를 읽는다(없거나 깨졌으면 빈 dict)."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def cache_key(video_id: str, shot: dict, speech: str) -> str:
+    """영상·컷·전사문·프롬프트 버전 기준 캐시 키."""
+    s = (f"{video_id}|{shot.get('n')}|{float(shot.get('start') or 0):.2f}"
+         f"|{float(shot.get('end') or 0):.2f}|{INTENT_PROMPT_VERSION}|{speech}")
+    return hashlib.sha1(s.encode("utf-8")).hexdigest()[:16]
+
+
+# ---------------------------------------------------------------- 의도 텍스트 정리 (T1)
+INTENT_MAX_CHARS = 140
+_INTENT_PREFIX_RE = re.compile(r"^(?:\*\*|[-*•]\s+|\d+[.)]\s+|(?:연출\s*의도|의도|해석)\s*[:：\-—]?\s*)+")
+_INTENT_QUOTE_CHARS = "\"'“”‘’「」『』"
+
+
+def clean_intent(s) -> str:
+    """의도 문장의 표지·따옴표를 벗기고 한글 유무와 길이 제한을 적용한다."""
+    if s is None:
+        return ""
+    t = re.sub(r"\s+", " ", str(s)).strip()
+    t = _INTENT_PREFIX_RE.sub("", t).strip()
+    t = t.strip(_INTENT_QUOTE_CHARS).strip()
+    if not re.search(r"[가-힣]", t):
+        return ""
+    if len(t) > INTENT_MAX_CHARS:
+        t = t[:INTENT_MAX_CHARS - 1].rstrip() + "…"
+    return t
+
+
+def parse_intent_response(resp: dict) -> tuple[str, str]:
+    """클로드 응답 dict 에서 본문과 사고 블록을 분리한다."""
+    try:
+        msg = (resp or {}).get("message") or {}
+        content = str(msg.get("content") or "").strip()
+        thinking = str(msg.get("thinking") or "").strip()
+    except Exception:
+        return "", "empty_content"
+    if content:
+        return content, ""
+    if thinking:
+        return "", "think_only"
+    return "", "empty_content"
+
+
+def model_available(host: str, model: str, timeout: int = 10) -> bool | None:
+    """올라미 서버에 모델이 있으면 True, 없으면 False, 조회 실패면 None."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(host.rstrip("/") + "/api/tags", timeout=timeout) as fp:
+            data = json.loads(fp.read().decode("utf-8", "replace"))
+        names = [str(m.get("name", "")) for m in (data.get("models") or []) if isinstance(m, dict)]
+    except Exception:
+        return None
+    return model in names
+
+def intent_payload(model: str, prompt: str, image_b64: str | None, num_predict: int = INTENT_NUM_PREDICT) -> dict:
+    """ollama /api/chat 요청 본문을 만든다."""
+    return {"model": model, "stream": False, "think": False, "keep_alive": INTENT_KEEP_ALIVE,
+            "options": {"temperature": 0.2, "num_predict": num_predict, "num_ctx": INTENT_NUM_CTX},
+            "messages": [{"role": "user", "content": prompt, "images": ([image_b64] if image_b64 else [])}]}
+
+
+def build_intent_prompt(ctx: dict) -> str:
+    """한 컷의 측정 맥락으로 연출 의도 질문 프롬프트를 만든다."""
+
+    def pick(o: object, k: str, d: object = None) -> object:
+        if isinstance(o, dict):
+            return o.get(k, d)
+        return getattr(o, k, d)
+
+    def fnum(v: object) -> float:
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return 0.0
+
+    lines: list[str] = []
+    overview = ctx.get("overview")
+    if overview:
+        lines.append(f"영상 전체 대사 흐름: {overview}")
+    total = ctx.get("total")
+    if total is None:
+        total = ctx.get("total_dur")
+    lines.append(f"영상: {ctx.get('title') or ''} ({ctx.get('video_id') or ''}) 총 {total}컷")
+    face = ctx.get("face")
+    camera = ctx.get("camera")
+    face_s = "-" if face is None else f"{face}"
+    camera_s = "-" if camera is None else f"{camera}"
+    lines.append(f"이 컷: #{ctx.get('n')} {fnum(ctx.get('start')):.2f}~{fnum(ctx.get('end')):.2f}초 "
+                 f"(길이 {fnum(ctx.get('dur')):.2f}초), 인물 {face_s}%, 카메라 {camera_s}")
+    speech = ctx.get("speech") or ""
+    overlap = ctx.get("overlap") or ""
+    lines.append(f'대사(이 컷 구간): "{overlap or speech or "대사 없음(무음 컷)"}"')
+    if speech:
+        lines.append(f'이 컷에서 시작한 대사: "{speech}"')
+    texts = ctx.get("texts") or []
+    lines.append(f'화면 글자: {" / ".join(str(t) for t in texts) if texts else "없음"}')
+    sfx = ctx.get("sfx") or []
+    lines.append(f'효과음: {", ".join(str(s) for s in sfx) if sfx else "없음"}')
+    prev = ctx.get("prev")
+    if prev is None:
+        lines.append("앞 컷: 첫 컷")
+    else:
+        lines.append(f'앞 컷: #{pick(prev, "n")} ({fnum(pick(prev, "dur")):.1f}초) 대사 "{pick(prev, "speech") or "없음"}"')
+    nxt = ctx.get("next")
+    if nxt is None:
+        lines.append("다음 컷: 마지막 컷")
+    else:
+        lines.append(f'다음 컷: #{pick(nxt, "n")} ({fnum(pick(nxt, "dur")):.1f}초) 대사 "{pick(nxt, "speech") or "없음"}"')
+    lines.append("질문: 왜 이 대사에서 이 화면·행동을 썼는가? 시청자 심리와 전개 역할(훅/공감/증거/반전/CTA)로 1~2문장.")
+    lines.append("규칙: 한국어만. 머리말·따옴표 없이 결론만. 100자 이내. 화면에 보이는 것과 대사가 어떻게 맞물리는지.")
+    return "\n".join(lines)
+
+
+def ollama_chat(host: str, payload: dict, timeout: int = INTENT_TIMEOUT) -> dict:
+    """로컬 ollama /api/chat 을 호출해 JSON 응답 dict 를 돌려준다."""
+    import urllib.error
+    import urllib.request
+
+    url = host.rstrip("/") + "/api/chat"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8", "replace"))
+    except urllib.error.HTTPError as e:
+        body = e.read()[:200].decode("utf-8", "replace")
+        raise RuntimeError(f"http {e.code}: {body}") from e
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise RuntimeError(f"unreachable: {str(e)[:120]}") from e
+    except Exception as e:
+        raise RuntimeError(f"error: {str(e)[:120]}") from e
+
+
+def shot_frame_b64(video: Path, t: float, maxw: int = INTENT_FRAME_MAXW, quality: int = 70) -> str | None:
+    """영상에서 t 초 지점 프레임을 JPEG base64(data: 접두사 없음)로 돌려준다."""
+    try:
+        if not video.is_file():
+            return None
+        import cv2
+
+        cap = cv2.VideoCapture(str(video))
+        cap.set(cv2.CAP_PROP_POS_MSEC, max(0.0, float(t)) * 1000)
+        ok, fr = cap.read()
+        cap.release()
+        if not ok or fr is None:
+            return None
+        h, w = fr.shape[:2]
+        if w > maxw:
+            fr = cv2.resize(fr, (maxw, int(h * maxw / w)), interpolation=cv2.INTER_AREA)
+        ok2, buf = cv2.imencode(".jpg", fr, [cv2.IMWRITE_JPEG_QUALITY, quality])
+        if not ok2:
+            return None
+        return base64.b64encode(buf.tobytes()).decode("ascii")
+    except Exception:
+        return None
+
+
+def shot_speech_list(segs: list, shots: list[dict]) -> list[str]:
+    """샷별 대표 대사를 build_html 카드와 같은 규칙으로 모은다."""
+    seen: set = set()
+    out: list[str] = []
+    for s in shots:
+        st = float(s.get("start") or 0)
+        en = float(s.get("end") or 0)
+        out.append(speech_in_shot(segs, st, en, seen=seen))
+    return out
+
+
+def intent_context(m: dict, shots: list[dict], segs: list, i: int, speeches: list[str]) -> dict:
+    """의도 분석에 줄 컷 정보 사방을 모은다."""
+    s = shots[i]
+    st = float(s.get("start") or 0)
+    en = float(s.get("end") or 0)
+    dur = float(s.get("dur") or en - st)
+    n = s.get("n") or i + 1
+    src = m.get("source") or {}
+    video_id = src.get("id") or ""
+    sure_by_t = {round(float(e.get("t", 0)), 2): e.get("call") for e in sure_sfx(m)}
+    sfx: list[str] = []
+    for e in sfx_in_shot((m.get("sfx") or {}).get("events") or [], st, en, limit=3):
+        t = float(e.get("t", 0))
+        line = f"{t:.1f}s {e.get('kind') or ''}"
+        call = sure_by_t.get(round(t, 2))
+        if call:
+            line += f" ({call})"
+        sfx.append(line)
+
+    def nb(j: int) -> dict:
+        return {
+            "n": shots[j].get("n") or j + 1,
+            "dur": float(shots[j].get("dur") or 0),
+            "speech": speeches[j] if j < len(speeches) else "",
+        }
+
+    return {
+        "n": n,
+        "start": st,
+        "end": en,
+        "dur": dur,
+        "total": len(shots),
+        "video_id": video_id,
+        "title": src.get("title") or video_id,
+        "speech": speeches[i] if i < len(speeches) else "",
+        "overlap": speech_in_shot(segs, st, en, starts_only=False)[:120],
+        "overview": (" ".join(x for x in speeches if x))[:300],
+        "prev": nb(i - 1) if i > 0 else None,
+        "next": nb(i + 1) if i + 1 < len(shots) else None,
+        "texts": texts_in_shot(m.get("text_events") or [], st, en, limit=3),
+        "sfx": sfx,
+        "face": s.get("face_pct"),
+        "camera": s.get("camera"),
+    }
+
+
+def _ask_one(prompt: str, image_b64: str | None, model: str, host: str, chat) -> dict:
+    """의도 분석 1회 요청을 보내고 필요 시 1회 재시도한 결과를 반환한다."""
+    t0 = time.time()
+    np_ = INTENT_NUM_PREDICT
+    resp = chat(host, intent_payload(model, prompt, image_b64, num_predict=np_))
+    content, err = parse_intent_response(resp)
+    if not content:
+        np_ = INTENT_RETRY_PREDICT
+        resp = chat(host, intent_payload(model, prompt, image_b64, num_predict=np_))
+        content, err = parse_intent_response(resp)
+    intent = clean_intent(content)
+    ok = bool(intent)
+    if content and not intent:
+        err = "non_korean"
+    return {
+        "intent": intent,
+        "ok": ok,
+        "error": "" if ok else (err or "empty_content"),
+        "raw_len": len(content),
+        "num_predict": np_,
+        "elapsed_sec": round(time.time() - t0, 2),
+        "image": bool(image_b64),
+    }
+
+def analyze_intents(m: dict, workdir: Path, model: str = INTENT_MODEL, host: str | None = None,
+                    force: bool = False, limit: int = 0, chat_fn=None, frame_fn=None) -> dict:
+    """샷별 의도 분석 결과를 workdir/intents.json 에 캐시와 함께 저장해 반환한다."""
+    host = host or os.environ.get("RV_OLLAMA") or INTENT_HOST
+    chat = chat_fn or ollama_chat
+    frame = frame_fn or shot_frame_b64
+    shots = shots_of(m)
+    segs = parse_transcript(workdir / "transcript.txt")
+    speeches = shot_speech_list(segs, shots)
+    old = load_intents(intent_path(workdir))
+    existing = dict(old.get("shots") or {})
+    video_id = (m.get("source") or {}).get("id") or workdir.name.replace("rv_", "")
+    state = "ok"
+    asked = cached = 0
+    out = dict(existing)
+    target = shots[:limit] if limit > 0 else shots
+    for i, s in enumerate(target):
+        n = s.get("n") or i + 1
+        st = float(s.get("start") or 0.0)
+        en = float(s.get("end") or st)
+        sp = speeches[i] if i < len(speeches) else ""
+        key = cache_key(video_id, {"n": n, "start": st, "end": en}, sp)
+        prev = existing.get(str(n))
+        if state != "ok":
+            out[str(n)] = {"n": n, "start": st, "end": en, "dur": round(en - st, 2),
+                           "speech": sp, "overlap": 0.0, "intent": "", "ok": False,
+                           "error": "skipped_unreachable", "raw_len": 0,
+                           "num_predict": INTENT_NUM_PREDICT, "elapsed_sec": 0.0,
+                           "image": False, "key": key}
+            continue
+        if (not force and isinstance(prev, dict) and prev.get("key") == key
+                and (prev.get("intent") or "").strip()):
+            cached += 1
+            out[str(n)] = prev
+            continue
+        ctx = intent_context(m, shots, segs, i, speeches)
+        img = frame(workdir / "video.mp4", st + (en - st) * 0.35)
+        prompt = build_intent_prompt(ctx)
+        asked += 1
+        try:
+            r = _ask_one(prompt, img, model, host, chat)
+        except Exception as e:
+            msg = str(e)
+            state = "model_missing" if msg.startswith("http 404") else "unreachable"
+            r = {"intent": "", "ok": False, "error": "ollama_error: " + msg[:160], "raw_len": 0,
+                 "num_predict": INTENT_NUM_PREDICT, "elapsed_sec": 0.0, "image": bool(img)}
+        entry = {"n": n, "start": st, "end": en, "dur": round(en - st, 2), "speech": sp,
+                 "overlap": ctx["overlap"], **r, "key": key}
+        out[str(n)] = entry
+    filled = 0
+    for i, s in enumerate(target):
+        got = out.get(str(s.get("n") or i + 1))
+        if isinstance(got, dict) and got.get("ok") is True:
+            filled += 1
+    failed = len(target) - filled
+    meta = {"shots": len(shots), "asked": asked, "filled": filled, "failed": failed,
+            "cached": cached, "model": model, "prompt_version": INTENT_PROMPT_VERSION}
+    doc = {"schema": INTENT_SCHEMA, "model": model, "prompt_version": INTENT_PROMPT_VERSION,
+           "video_id": video_id,
+           "generated_at": dt.datetime.now().isoformat(timespec="seconds"),
+           "host": host, "host_state": state, "shots": out, "meta": meta}
+    p = intent_path(workdir)
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+    except Exception as e:
+        print(f"warn intent save failed: {e}")
+    return doc
+
+
 # ---------------------------------------------------------------- HTML
 CSS = """
 :root{--bg:#0d0f12;--card:#171b21;--line:#2a313b;--fg:#e8edf3;--dim:#9aa6b4;--acc:#ffd166;--ok:#7bd88f;--bad:#ff8f8f}
@@ -427,6 +772,8 @@ h3{font-size:14px;margin:14px 0 6px;color:var(--dim)}
 .card .bd .say{margin-top:5px;color:#cfd8e3;font-size:11.5px;border-left:2px solid #3a4756;padding-left:6px}
 .card .bd .txt em{font-style:normal;background:#23303f;border-radius:4px;padding:0 4px;display:inline-block;margin:1px 2px 1px 0;font-size:11px}
 .card .bd .sfx{color:var(--acc);font-size:11px;margin-top:4px}
+.card .bd .intent{margin-top:6px;color:#ffe6a8;background:#241f10;border:1px solid #4a3d18;border-radius:6px;padding:5px 6px;font-size:11.5px;line-height:1.45}
+.card .bd .intent .lbl{display:block;font-size:10px;letter-spacing:.04em;color:#c9a94a;margin-bottom:2px}
 .bars{display:flex;height:46px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#11151a}
 .bars div{position:relative;border-right:1px solid #0d0f12;font-size:10px;color:#0d0f12;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap}
 .bars div:last-child{border-right:0}
@@ -451,7 +798,7 @@ button{font-size:15px;font-weight:700;padding:12px 20px;border-radius:10px;borde
 """
 
 
-def build_html(m: dict, workdir: Path, url: str = "") -> str:
+def build_html(m: dict, workdir: Path, url: str = "", intents: dict | None = None) -> str:
     src = m.get("source") or {}
     f = m.get("format") or {}
     sh = m.get("shots") or {}
@@ -466,6 +813,8 @@ def build_html(m: dict, workdir: Path, url: str = "") -> str:
     text_events = m.get("text_events") or []
     segs = parse_transcript(workdir / "transcript.txt")
     sure = sure_sfx(m)
+    intents = intents if intents is not None else (m.get("_intents") or load_intents(intent_path(workdir)))
+    intent_note = (f" · 연출 의도 = 로컬 {(intents or {}).get('model') or INTENT_MODEL} 자동 해석(오차 있음)" if intents else "")
     gen_at = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
 
     # 컷 썸네일: 각 샷의 35% 지점
@@ -485,6 +834,9 @@ def build_html(m: dict, workdir: Path, url: str = "") -> str:
              ("대사", f"{len(segs)}줄"),
              ("확신 SFX", f"{len(sure)}개"),
              ("음악", pct(((m.get("listen") or {}).get("music") or {}).get("present_pct")))]
+    if intents and (intents.get("shots") or {}):
+        n_ok = sum(1 for v in intents["shots"].values() if isinstance(v, dict) and clean_intent(v.get("intent")))
+        chips.append((INTENT_LABEL, f"{n_ok}/{len(shots)}"))
     chips_html = "".join(f'<div class="chip"><b>{esc(v)}</b><span>{esc(k)}</span></div>' for k, v in chips)
 
     # 훅(첫 5초)
@@ -526,6 +878,8 @@ def build_html(m: dict, workdir: Path, url: str = "") -> str:
                 parts.append(f'{num(e.get("t"), "{:.1f}", "?")}s {esc(e.get("kind") or "")}'
                              + (f' ({esc(call)})' if call else ""))
             sf_line = f'<div class="sfx">SFX ' + " · ".join(parts) + "</div>"
+        it = clean_intent((((intents or {}).get("shots") or {}).get(str(n)) or {}).get("intent"))
+        intent_html = (f'<div class="intent"><span class="lbl">{INTENT_LABEL}</span>{esc(it)}</div>' if it else "")
         cards.append(
             f'<div class="card"><div class="ph">{ph}<div class="n">#{n}</div>'
             f'<div class="dur">{d:.2f}s</div></div>'
@@ -533,7 +887,7 @@ def build_html(m: dict, workdir: Path, url: str = "") -> str:
             f'<div class="row">{esc(full)} · {esc(cam)}{esc(face_s)}</div>'
             + say_html
             + (f'<div class="txt">{txt_html}</div>' if txt_html else "")
-            + sf_line + "</div></div>")
+            + sf_line + intent_html + "</div></div>")
 
     # 페이싱 바
     bars = []
@@ -642,7 +996,7 @@ def build_html(m: dict, workdir: Path, url: str = "") -> str:
 
 <h2>2. 샷 스토리보드 (샷 {len(shots)}개 · 컷 {sh.get('cuts', max(0, len(shots) - 1))}개)</h2>
 <div class="grid">{''.join(cards)}</div>
-<div class="meta" style="margin-top:8px">썸네일은 video.mp4 의 각 컷 35% 지점 프레임. 화면 텍스트는 OCR 원문(오인식 포함).</div>
+<div class="meta" style="margin-top:8px">썸네일은 video.mp4 의 각 컷 35% 지점 프레임. 화면 텍스트는 OCR 원문(오인식 포함).{intent_note}</div>
 
 <h2>3. 페이싱</h2>
 <div class="bars">{''.join(bars)}</div>
@@ -724,6 +1078,13 @@ def main(argv=None) -> int:
     ap.add_argument("--url", default="", help="원본 URL(없으면 measures.json source)")
     ap.add_argument("--index", action="store_true", help="--scan 폴더의 sian_*.html 로 묶음 페이지 생성")
     ap.add_argument("--scan", help="묶음 페이지로 묶을 폴더")
+    ap.add_argument("--analyze-intent", action="store_true", help="Ollama 로 컷별 연출 의도 분석")
+    ap.add_argument("--intent", default="", help="렌더에 쓸 intent JSON 경로(기본 <workdir>/intent_analysis.json)")
+    ap.add_argument("--no-intent", action="store_true", help="연출 의도를 렌더하지 않는다")
+    ap.add_argument("--intent-model", default=INTENT_MODEL)
+    ap.add_argument("--intent-host", default="")
+    ap.add_argument("--intent-force", action="store_true")
+    ap.add_argument("--intent-limit", type=int, default=0)
     a = ap.parse_args(argv)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -746,7 +1107,14 @@ def main(argv=None) -> int:
         print(f"실패: measures.json 읽기 오류 {e}", file=sys.stderr)
         return 1
     try:
-        doc = build_html(m, wd, a.url)
+        if a.analyze_intent:
+            idoc = analyze_intents(m, wd, model=a.intent_model or INTENT_MODEL,
+                                   host=(a.intent_host or None), force=a.intent_force, limit=a.intent_limit)
+            print(f"intent {idoc['meta']['filled']}/{idoc['meta']['shots']} filled cached={idoc['meta']['cached']} "
+                  f"failed={idoc['meta']['failed']} host={idoc['host_state']}")
+            m["_intents"] = idoc
+        intents = {} if a.no_intent else (m.get("_intents") or load_intents(Path(a.intent) if a.intent else intent_path(wd)))
+        doc = build_html(m, wd, a.url, intents=intents)
     except Exception as e:
         import traceback
         traceback.print_exc()
