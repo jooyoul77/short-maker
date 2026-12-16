@@ -6212,12 +6212,18 @@
     "qk_5cf4580580429d49": {
       "name": "claude_task_375_ref_batch_timeline.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:8648:2026-12-16T00:51:14",
+        "pid": 8648,
+        "acquired_at": "2026-12-16 15:42:44",
+        "expires_at": "2026-12-16 15:52:44",
+        "renewed_at": "2026-12-16 15:42:44"
+      },
       "created_at": "2026-12-16 15:42:41",
-      "updated_at": "2026-12-16 15:42:41",
+      "updated_at": "2026-12-16 15:42:44",
       "pending_since": "2026-12-16 15:42:41",
       "next_retry_at": null,
       "last_error": null,
