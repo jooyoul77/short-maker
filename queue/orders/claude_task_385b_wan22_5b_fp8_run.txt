@@ -1,0 +1,112 @@
+# 작업 #385b — Wan2.2 5B fp8 스모크 **재실행** (실행기·테스트는 `#385` 에서 완성됨 · 이번엔 ComfyUI 기동을 워커의 `ensure_comfy` 로, 꺼짐 진단 포함)
+
+작성: 금떵이 2026-12-17 06:5x KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 기준 커밋 `8a2eb63`(`#385` 산출) · 실행 전 `git pull --ff-only` 후 실제 시작 head 를 보고서에 적는다.
+성격: **실행·검증 1건. 리포 코드 수정 0줄(원칙).** `#385` 가 만든 `tools/wan22_385_smoke.py`(396줄, 테스트 8개 통과)를 그대로 실행만 한다. 새 파일은 보고서 `docs/reports/385b_wan22_5b_fp8_run_report.md` 하나(+ 필요하면 `docs/reports/385b_*` 증빙).
+**왜 다시 도나**: `#385`(06:22~06:47, rc 0·중단 보고)는 실행기가 `subprocess.Popen(["cmd","/c","start","","5_start_comfyui.bat"])` 로 ComfyUI 를 띄우고 180초를 기다렸는데 `/object_info` 가 끝내 응답하지 않아 rc=3 으로 멈췄다(영상 없음·드라이브 `wan22_385` 없음). 모델 3파일은 `installed=true`. 워커 본체에는 검증된 기동 함수 `studio.worker.ensure_comfy(fh, wait=420)` 가 이미 있다(창 없이 `cmd /c 5_start_comfyui.bat` 를 띄워 `output/worker/comfyui.log` 로 출력을 남기고 최대 420초 대기, 실패 시 예외).
+**핵심**: ComfyUI 기동과 스모크 실행을 **한 번의 Bash 호출 안에서** 이어서 한다(기동한 ComfyUI 가 그 호출이 끝나면 죽더라도 실행은 그 안에서 끝나게).
+
+> **주열님 흐름**: 2026-12-17 06:17 "해봅시다" → `#385` 세팅·스모크 → ComfyUI 꺼짐으로 영상만 미생성 → 이어서 이 재실행. 목적·게이트·프롬프트·설정은 `#385` 와 **완전히 동일**(480x832·49프레임·24fps·20스텝·cfg 5.0·uni_pc·simple·shift 8.0·seed 385·camera `push_in`·`weight_dtype="fp8_e4m3fn"`).
+> `#386`/`#387` 등 다른 주문이 앞에 있을 수 있다 — 건드리지 않는다.
+
+## 0. 목적·상한·금지·롤백·보고 (고정)
+
+1. **목적 — 산출 4개**
+   - (a) 로컬 `D:\cache\wan22_385\wan22_385_chibi_kitchen_2s.mp4` + `wan22_385_report.json` + `wan22_385_report.md` + `qc\qc_f00.png`·`qc_f24.png`·`qc_f48.png`
+   - (b) 드라이브 `G:\내 드라이브\shorts-queue\ref_reports\wan22_385\` **6파일**(`wan22_385_chibi_kitchen_2s.mp4`, `wan22_385_report.json`, `wan22_385_report.md`, `qc_f00.png`, `qc_f24.png`, `qc_f48.png`)
+   - (c) 보고서 `docs/reports/385b_wan22_5b_fp8_run_report.md` (신규) + 커밋·푸시
+   - (d) `RESULT {…}` 1줄
+2. **고칠 파일**
+   - 리포 신규: `docs/reports/385b_wan22_5b_fp8_run_report.md` 1개. **그 외 리포 수정 0줄** — `tools/wan22_385_smoke.py`·`tests/test_wan22_385.py`·`docs/specs/**`·`studio/**`·`ai_gateway/**`·`queue/**` 모두 그대로 둔다.
+   - 리포 밖: `D:\cache\wan22_385\**`(작업폴더), `G:\내 드라이브\shorts-queue\ref_reports\wan22_385\`(드라이브), `output\worker\comfyui.log`(워커가 씀 — 읽기만).
+   - **금지**: 대용량 모델 다운로드, **`C:\` 에 새 파일·캐시 생성**, ComfyUI 종료·재시작(이미 떠 있으면 그대로 쓴다), 다른 모델·해상도·dtype 대체, 켄번즈 폴백, 유료 API·업로드·발행, `git add -A`, `*.mp4`·`*.png` stage, `git push --force`, `schtasks`, 콘솔 이모지·화살표(cp949).
+3. **호출 상한**: 셸 **25회** · 전체 **30분**.
+4. **롤백**: `git revert <보고서 sha>` · `rm -rf /d/cache/wan22_385` · 드라이브 `ref_reports/wan22_385` 삭제(휴지통). 드라이브 `refs/chibi_kitchen_splash_v3.png` 는 지우지 않는다(그대로 둔다).
+5. **보고 6필드**: ①시작·끝 HEAD 와 push SHA ②파일 표(리포/작업폴더/드라이브 6파일 바이트) ③게이트 G0~G10(§385 §4 와 동일 기준) ④실행 기록: 기동 로그 요약(`ensure_comfy` 출력·`comfyui.log` 마지막 20줄), 스모크 rc, `wan22_385_report.json` 의 `job{elapsed_sec,peak_vram_mb,baseline_vram_mb,prompt_id}`·`weight_dtype`·`video`(codec·480·832·49f·24/1·duration·bytes)·`vram_dtype_choices` ⑤QC 3프레임을 **눈으로 본** 4줄(물 튐 / 부르르 떨림·울상 / 카메라 밀고 들어옴 / 형태·색 유지 — 각 예·아니오+한 줄) ⑥`RESULT {…}` 1줄. 맨 위 3줄 요약.
+
+- Git Bash. `$PY=studio/.venv/Scripts/python.exe`. Bash 도구 timeout 은 **900000(15분)**.
+- 같은 파일을 두 번 읽지 않는다. `tools/wan22_385_smoke.py` 는 읽지 않아도 된다(이미 완성·검증됨).
+
+## 1. 실행 — 이 순서 그대로 (핵심은 §1-1 한 번의 Bash 호출)
+
+### 1-1. ComfyUI 기동 + 스모크 실행 (Bash **1회**, timeout 900000)
+
+Git Bash 에서 아래를 그대로 실행한다(heredoc):
+
+```bash
+cd /d/shorts-maker && git pull --ff-only && git log --oneline -1 && \
+studio/.venv/Scripts/python.exe - <<'PY'
+import sys, traceback
+from pathlib import Path
+try:
+    from studio.worker import ensure_comfy, comfy_up
+except Exception as e:
+    print("ensure_comfy import failed:", e); comfy_up = None
+if comfy_up is None:
+    import subprocess, time, urllib.request
+    subprocess.Popen(["cmd", "/c", "5_start_comfyui.bat"], cwd="D:/shorts-maker",
+                     stdout=open("D:/shorts-maker/output/worker/comfyui.log", "ab"),
+                     stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+    t0 = time.time(); up = False
+    while time.time() - t0 < 420:
+        time.sleep(5)
+        try:
+            urllib.request.urlopen("http://127.0.0.1:8188/object_info", timeout=5).read(); up = True; break
+        except Exception:
+            pass
+else:
+    try:
+        ensure_comfy(None, wait=420); up = bool(comfy_up())
+    except Exception as e:
+        print("ensure_comfy failed:", repr(e)); up = False
+print("COMFY_UP", up)
+if not up:
+    log = Path("D:/shorts-maker/output/worker/comfyui.log")
+    print("---- comfyui.log tail ----")
+    if log.is_file():
+        lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
+        print("\n".join(lines[-25:]))
+    print("---- end ----")
+    sys.exit(0)
+import subprocess
+rc = subprocess.run([sys.executable, "tools/wan22_385_smoke.py", "--run"], cwd="D:/shorts-maker").returncode
+print("SMOKE_RC", rc)
+PY
+```
+
+- 결과에 `COMFY_UP True` 와 `SMOKE_RC 0` 이 보여야 성공. `SMOKE_RC` 는 0 성공 / 3 환경·입력 / 4 ComfyUI 실행 오류·타임아웃 / 5 저장·ffprobe 오류.
+- **`COMFY_UP False`** 이면: `output/worker/comfyui.log` 마지막 25줄을 보고서에 그대로 옮기고(비밀값 없음), `netstat -ano | grep ":8188" | head -3` 결과를 1줄 적고, **재시도·코드 수정 없이** rc 0 으로 보고서만 커밋·푸시한다(`RESULT.ok=false`, `reason:"ComfyUI off — ensure_comfy failed"`). 사용자가 ComfyUI 를 수동으로 켜야 하는 상태다.
+- **`SMOKE_RC` 가 0 이 아니면**: `D:\cache\wan22_385\wan22_385_report.json` 의 `job.error`(≤300자)·`job.elapsed_sec`·`peak_vram_mb` 를 보고서에 적는다. 실행기 버그가 **명백한 1~5줄 수정**이면 STANDARDS §0 수리 규칙(코더 1회 → 그래도 안 되면 클로드 ≤15줄, `claude_code_lines` 기록)으로 고쳐 **같은 Bash 호출을 1회만** 다시 돌린다. 그 밖의 원인이면 멈추고 보고.
+
+### 1-2. 산출물 확인 (Bash 1회)
+
+```bash
+ls -l /d/cache/wan22_385 /d/cache/wan22_385/qc "/g/내 드라이브/shorts-queue/ref_reports/wan22_385"
+```
+
+- 로컬: `wan22_385_chibi_kitchen_2s.mp4`, `wan22_385_report.json`, `wan22_385_report.md`, `qc/qc_f00.png`·`qc_f24.png`·`qc_f48.png`
+- 드라이브: 같은 이름 6개(`qc_f00.png` 등은 qc 폴더가 아니라 `wan22_385` 바로 아래에 복사된다 — `drive_copy` 동작). 로컬과 바이트 크기가 같은지 `ls` 출력으로 대조한다. `drive.status` 가 `skipped` 면 사유를 보고서 첫 줄에.
+
+### 1-3. 영상 수치·QC 눈 확인
+
+- `wan22_385_report.json` 의 `video` 값(ffprobe): `width 480`·`height 832`·`nb_read_frames 49`·`r_frame_rate 24/1`·`duration` 약 2.04·`codec_name h264`·`bytes`.
+- `qc/qc_f00.png`·`qc_f24.png`·`qc_f48.png` 를 **Read 로 직접 열어** 4줄: ① 물이 캐릭터 머리·귀에 실제로 튀는가 ② 부르르 떨림·울상이 보이는가 ③ 카메라가 천천히 밀고 들어오는가 ④ 캐릭터 형태·색이 유지되는가.
+- `report.json` 에 `weight_dtype == "fp8_e4m3fn"`·`vram_dtype_choices` 에 `fp8_e4m3fn` 포함·`job.peak_vram_mb`·`job.elapsed_sec`·`settings`(480/832/49/24/20/5.0/uni_pc/simple/8.0/385/push_in/2.0) 가 있는지 1줄씩 확인.
+
+## 2. 보고서 `docs/reports/385b_wan22_5b_fp8_run_report.md` + 커밋
+
+§0-5 의 6필드 + G0~G10 표(§385 보고서의 G1~G7 기준: ComfyUI up·노드 11종·`fp8_e4m3fn` 선택지·installed·입력 md5·그래프 값·ffprobe·QC·드라이브 6파일·테스트는 `#385` 에서 8 passed 로 통과했음을 1줄 인용). 프롬프트 전문은 `report.json` 의 `prompt_sent` 를 인용.
+성공이면 맨 위 3줄 요약에 **소요 초·피크 VRAM·영상 규격(480x832·49프레임·2.04초·용량)·드라이브 6파일**을 숫자로 적는다.
+
+```bash
+git add docs/reports/385b_wan22_5b_fp8_run_report.md
+git commit -m "docs(reports): #385b Wan2.2 5B fp8 2초 스모크 재실행(ensure_comfy) 결과"
+git pull --rebase; git push
+```
+push 실패 시 `--force` 금지, `git pull --rebase` 후 1회만 재시도.
+
+## 3. 실패했을 때
+
+- **ComfyUI 가 ensure_comfy 로도 안 뜸**: rc 0, 보고서에 `comfyui.log` tail·포트 상태를 남기고 `RESULT.ok=false`. 코드·설정 더 만지지 않는다.
+- **SMOKE_RC 4**(OOM·history 오류·타임아웃): `job.error`·elapsed·peak VRAM 그대로 보고. 해상도·스텝 낮춰 재시도 금지.
+- **드라이브 skipped**: rc 0, 보고서 첫 줄 "드라이브 실패 — 폰 전달 불가" + 사유.
+- 판단이 서지 않으면 멈추고 보고서에 「중단 지점·측정값·다음에 필요한 것」을 남긴다.
