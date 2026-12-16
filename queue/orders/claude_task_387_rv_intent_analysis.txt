@@ -47,6 +47,8 @@
    - `main` 은 `--workdir`(필수) `--out`(필수) `--url` `--index` `--scan` 5개만 받는다(726줄 `--scan`).
    - 반환: 0 정상 / 1 measures 없음·읽기 실패 / 2 인자 오류.
 2. **`e5f21d7` 대사 중복 제거(지켜야 한다)**: `build_html` 샷 루프가 `seen_speech = set()` 를 공유하며 `speech_in_shot(segs, st, en, seen=seen_speech)` 로 **그 샷에서 시작하는 전사 구간만** 잡는다. 1~2초 샷에서 같은 문장이 연속 4장 반복되던 문제를 고친 것이고, 연출 의도 분석도 **같은 순서·같은 규칙**으로 대사를 배정해야 카드의 대사와 의도가 어긋나지 않는다(§2-C `shot_speech_list`).
+   - **실측 대조(금떵이, 2026-12-17 06:45, 드라이브 `ref_reports/rv_batch_383/sian_kIpu42HysIo.html` 453,501B)**: 이 파일은 `e5f21d7` **이전**에 만들어져 `say` 가 #1~#4 에 같은 문장("문 열기 전에 누가 왔는지 화면부터 보세요. 기존 도워비워를 빼고 …")으로 4번, #5~#7 에 다음 문장으로 반복된다. 즉 **이번에 만드는 시안은 그 반복이 없어진다**(G8 이 그것을 확인한다). 그래서 9샷 중 #2·#3·#4·#6 처럼 `say` 가 비는 컷이 생긴다 — **그 컷들의 의도가 사라지지 않도록** 프롬프트에는 `이 컷에서 시작하는 대사`와 **별도로 `이 컷 구간에 걸친 말(overlap)`** 을 넣는다(§2-C `intent_context.overlap`). 카드 표시(`say`)는 종전 그대로 중복 제거다.
+   - 같은 파일 실측: 화면 OCR 텍스트는 9샷 모두 `texts_in_shot` 필터를 통과한 줄이 없어 `화면 글자: 없음` 이 된다. 카메라는 대부분 `handheld push/pull`, 인물은 #3 14%·#9 100% 만 있다. SFX 는 #1(0.2s whoosh/riser)·#4(5.0s click/tick)·#7(8.6s whoosh, 11.7s·11.9s hit/pop)·#9(16.3s·16.6s hit/pop). 샷 길이는 1.53/1.03/1.70/0.83/0.90/1.80/5.30/1.57/3.31초.
 3. **`tests/test_rv_sian_html.py` = 10 테스트(전부 통과 중 · 깨면 안 된다)**. 고정하고 있는 것:
    - `doc.count('class="card"') == 3` (`test_build_html_without_media`) → **시안 안에 `class="card"` 를 새로 만들지 않는다**(CSS 선택자 `.card .bd .intent` 는 무관).
    - `"http://" not in doc`(원본 URL 제외) → **HTML 에 Ollama 호스트·URL 을 쓰지 않는다**.
@@ -121,6 +123,7 @@ def test_build_intent_prompt_parts(tmp_path):
     sp = rv.shot_speech_list(segs, shots)
     p0 = rv.build_intent_prompt(rv.intent_context(M, shots, segs, 0, sp))
     assert "현관문 가림막 후기" in p0 and "#1" in p0 and "효과음" in p0 and "1~2문장" in p0 and "첫 컷" in p0
+    assert "영상 전체 대사 흐름" in p0
     p1 = rv.build_intent_prompt(rv.intent_context(M, shots, segs, 1, sp))
     assert "앞 컷" in p1 and "다음 컷" in p1 and "현관문 가림막 후기" in p1   # 앞 컷 요약이 들어간다
 
@@ -148,6 +151,10 @@ def test_intent_context_fields(tmp_path):
     assert c["n"] == 1 and c["dur"] == 6.0 and c["total"] == 3 and c["prev"] is None
     assert c["next"]["n"] == 2 and c["speech"] == "현관문 가림막 후기"
     assert any("hit/pop" in s for s in c["sfx"])
+    c2 = rv.intent_context(M, shots, segs, 2, sp)          # #3: 시작 대사는 없고 구간에 걸친 말만 있다
+    assert c2["speech"] == "" and "두번째 컷 대사" in c2["overlap"] and c2["next"] is None
+    p2 = rv.build_intent_prompt(c2)                        # 무음처럼 보이는 컷도 걸친 말이 프롬프트에 들어간다
+    assert "두번째 컷 대사" in p2 and "마지막 컷" in p2
 
 def test_analyze_fills_and_caches(tmp_path):
     wd = _wd(tmp_path); calls = []
@@ -264,6 +271,8 @@ def build_intent_prompt(ctx: dict) -> str:
     / 화면 글자 / 효과음 / 앞 컷·다음 컷 요약(첫 컷이면 "첫 컷", 마지막이면 "마지막 컷")
     + 질문: "왜 이 대사에서 이 화면·행동을 썼는가? 시청자 심리와 전개 역할(훅/공감/증거/반전/CTA)로 1~2문장."
     + 규칙: "한국어만. 머리말·따옴표 없이 결론만. 100자 이내. 화면에 보이는 것과 대사가 어떻게 맞물리는지."
+    대사 줄은 두 줄로 나눈다: `대사(이 컷 구간): "{overlap or speech or '대사 없음(무음 컷)'}"` 와
+    `이 컷에서 시작한 대사: "{speech}"`(speech 가 비면 이 줄은 생략). overview 가 있으면 `영상 전체 대사 흐름: …` 한 줄을 맨 앞에 둔다.
     (문자열 '1~2문장'·'효과음'·'앞 컷'·'다음 컷'·'첫 컷' 을 그대로 포함한다 — 테스트가 본다.)"""
 
 def intent_payload(model: str, prompt: str, image_b64: str | None,
@@ -288,9 +297,12 @@ def shot_speech_list(segs: list, shots: list[dict]) -> list[str]:
     """build_html 과 **같은 순서·같은 규칙**(seen 집합 공유, starts_only)으로 샷별 대사 목록을 만든다(e5f21d7 유지)."""
 
 def intent_context(m: dict, shots: list[dict], segs: list, i: int, speeches: list[str]) -> dict:
-    """{"n","start","end","dur","total","video_id","title","speech",
+    """{"n","start","end","dur","total","video_id","title","speech","overlap","overview",
         "prev": {"n","dur","speech"} | None, "next": {"n","dur","speech"} | None,
-        "texts": texts_in_shot(...) 결과, "sfx": ["0.5s hit/pop (a punch impact)", …], "face": shot.get("face_pct"), "camera": shot.get("camera")}"""
+        "texts": texts_in_shot(...) 결과, "sfx": ["0.5s hit/pop (a punch impact)", …], "face": shot.get("face_pct"), "camera": shot.get("camera")}
+    - speech   = speeches[i]  (그 샷에서 **시작하는** 대사 — 카드 say 와 동일)
+    - overlap  = speech_in_shot(segs, start, end, starts_only=False)[:120]  (그 구간에 **걸친** 말 — #2·#3·#4·#6 처럼 say 가 빈 컷도 말이 있으면 잡힌다)
+    - overview = " ".join(s for s in speeches if s)[:300]  (영상 전체 대사 흐름 — 훅/본문/CTA 역할 판단용)"""
 
 def _ask_one(prompt: str, image_b64: str | None, model: str, host: str, chat) -> dict:
     """payload(num_predict=INTENT_NUM_PREDICT) → chat(host, payload) → parse_intent_response.
@@ -313,7 +325,7 @@ def analyze_intents(m: dict, workdir: Path, model: str = INTENT_MODEL, host: str
     - 반환/저장 문서:
       {"schema": INTENT_SCHEMA, "model": model, "prompt_version": INTENT_PROMPT_VERSION,
        "video_id": ..., "generated_at": ISO, "host": host, "host_state": "ok"|"unreachable"|"model_missing",
-       "shots": {"1": {"n","start","end","dur","speech","intent","ok","error","elapsed_sec","num_predict","image","key","raw_len"}},
+       "shots": {"1": {"n","start","end","dur","speech","overlap","intent","ok","error","elapsed_sec","num_predict","image","key","raw_len"}},
        "meta": {"shots": n, "asked": …, "filled": …, "failed": …, "cached": …, "model": model, "prompt_version": INTENT_PROMPT_VERSION}}
     - 저장은 `json.dumps(..., ensure_ascii=False, indent=1)` + `intent_path(workdir).parent.mkdir(parents=True, exist_ok=True)`.
       저장 실패는 print 경고만 하고 문서는 반환한다(예외 없음)."""
@@ -414,7 +426,7 @@ def ensure_host_state(doc: dict) -> dict:   # 선택: model_available 로 model_
 - **G2** 회귀 `$PY -m pytest -q tests/test_rv_sian_html.py` → **10 passed**.
 - **G3** `$PY -c "from scripts import rv_sian_html as rv; print(rv.INTENT_MODEL, rv.INTENT_NUM_PREDICT, rv.INTENT_MAX_CHARS)"` rc 0 · import 시 네트워크 0.
 - **G4** `$PY -c` 로 `intent_payload` 확인: `think False`·`num_predict 320`·`num_ctx 8192`·`keep_alive 10m` 출력 그대로.
-- **G5** 실제 분석: `Ollama /api/tags` 에 `qwen3-vl:8b` 있음(목록 그대로) → §7 실행 → `intent_analysis.json` `meta.shots 9·filled 9·failed 0·asked 9·host_state ok`, 각 샷 `error ""`·`intent` 한글·`num_predict 320`.
+- **G5** 실제 분석: `Ollama /api/tags` 에 `qwen3-vl:8b` 있음(목록 그대로) → §7 실행 → `intent_analysis.json` `meta.shots 9·filled 9·failed 0·asked 9·host_state ok`, 각 샷 `error ""`·`intent` 한글·`num_predict 320`·`overlap` 기록(대사가 비는 #2·#3·#4·#6 도 `overlap` 이 비지 않거나, 정말 무음이면 `intent` 가 화면 기준으로 나옴).
 - **G6** 캐시 재사용: 같은 명령 재실행 → 출력 `cached=9 asked=0`(또는 `filled 9/9 cached=9`), 추가 호출 0.
 - **G7** HTML: `sian_kIpu42HysIo_intent.html` `연출 의도` 9회 · `class="intent"` 9개 · `class="card"` 9개 · `class="say"` ≤ 9 · `http://` 0(원본 URL 제외) · `intent` 문자열 길이 ≤ 140 · 크기 기록.
 - **G8** 대사 중복 0: HTML 에서 같은 `class="say"` 문장이 연속 2번 나오지 않음(스크립트로 확인·출력).
