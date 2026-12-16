@@ -6160,12 +6160,18 @@
     "qk_ca392b6a4382bfd5": {
       "name": "claude_task_373_ref_analyzer_pipeline.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:8648:2026-12-16T00:51:14",
+        "pid": 8648,
+        "acquired_at": "2026-12-16 14:41:29",
+        "expires_at": "2026-12-16 14:51:29",
+        "renewed_at": "2026-12-16 14:41:29"
+      },
       "created_at": "2026-12-16 14:41:27",
-      "updated_at": "2026-12-16 14:41:27",
+      "updated_at": "2026-12-16 14:41:29",
       "pending_since": "2026-12-16 14:41:27",
       "next_retry_at": null,
       "last_error": null,
