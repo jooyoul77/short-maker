@@ -5912,6 +5912,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_499c7ce3b920f203": {
+      "name": "claude_task_368_remotion_news_blocks.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-16 13:08:29",
+      "updated_at": "2026-12-16 13:08:29",
+      "pending_since": "2026-12-16 13:08:29",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
