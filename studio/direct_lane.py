@@ -38,6 +38,13 @@ ALLOWED_SCRIPTS["scripts/wan22_5b_i2v.py"] = {
               "--dry-run": "bool"},
 }
 
+ALLOWED_SCRIPTS["scripts/free_llm_sian_html.py"] = {
+    "mode": "file", "positional": 0,
+    "flags": {"--spec": "path", "--out": "path", "--json-out": "path",
+              "--drive-dir": "path", "--no-upload": "bool", "--json-in": "path",
+              "--attempts": "int", "--temperature": "float", "--max-tokens": "int"},
+}
+
 ALLOWED_SCRIPTS["scripts/collect_raw_and_brief.py"] = {
     "mode": "file", "positional": 0,
     "flags": {"--date": "date", "--queue": "path", "--dry-run": "bool",

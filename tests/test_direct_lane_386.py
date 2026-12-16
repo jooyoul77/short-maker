@@ -104,8 +104,9 @@ def test_args_must_be_json_string_list():
 # ---------------------------------------------------------------- 9~11 허용 목록
 def test_allowed_scripts_table_covers_required():
     need = {RV, "scripts/wan22_5b_i2v.py", REF, "studio/pipeline/focus_short.py",
-            "studio/radar_batch.py", "scripts/collect_raw_and_brief.py"}
-    assert need <= set(dl.ALLOWED_SCRIPTS) and len(dl.ALLOWED_SCRIPTS) == 6
+            "studio/radar_batch.py", "scripts/collect_raw_and_brief.py",
+            "scripts/free_llm_sian_html.py"}   # #390
+    assert need <= set(dl.ALLOWED_SCRIPTS) and len(dl.ALLOWED_SCRIPTS) == 7
     for k, spec in dl.ALLOWED_SCRIPTS.items():
         assert spec["mode"] in ("file", "module") and isinstance(spec["flags"], dict)
         if spec["mode"] == "module":
