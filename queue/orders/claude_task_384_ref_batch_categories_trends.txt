@@ -54,7 +54,7 @@
 
 12턴에서도 미완이면 거기서 멈추고 §6 보고 형식(테스트 red 로 남기고 `RESULT.ok=false`).
 
-## 1. 이미 확인된 사실 — 재조사 금지 (2026-12-17 06:0x, HEAD `5f635dc` 실측)
+## 1. 이미 확인된 사실 — 재조사 금지 (2026-12-17 05:5x, HEAD `5f635dc` 실측)
 
 1. **`studio/ref_batch.py` = 595줄**(`#375` 무료 코더 산출). 현재 공개 함수: `_now`, `parse_urls`, `candidates(*, limit, min_views, days, top, fetch_limit)`, `pick(items, *, min_views, limit, exists, min_duration, max_duration)`, `select_targets(*, limit, min_views, days, min_duration, max_duration, exists, top)`, `_clip`, `_num`, `_hit`, `_brief`, `_timeline_rows`, `_row_screen`, `_row_caption`, `_row_media`, `_row_sound`, `_remotion_points`, `run_batch`, `_facts`, `render_summary(records, *, generated_at=None, top_n=10)`, `resolve_drive_dir`, `_atomic`, `write_summary`, `main(argv=None)`.
    - 상수: `DEFAULT_LIMIT=3` · `DEFAULT_MIN_VIEWS=10000` · `DEFAULT_MIN_DURATION=15.0` · `DEFAULT_MAX_DURATION=120.0` · `EXPAND_FETCH_LIMIT=200` · `TIMELINE_MAX_ROWS=8` · `SUMMARY_NAME='ref_summary_latest.md'` · `OUT_DIR=ROOT/'out'` · `DRIVE_SUBDIR='ref_reports'`.
