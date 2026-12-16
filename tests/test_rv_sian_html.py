@@ -142,6 +142,10 @@ def test_parse_transcript_real_format(tmp_path):
     assert segs[0][0] == 0.0 and segs[0][1] == 2.9
     assert segs[2][2] == "컷 편집 알아서"          # [#N] 컷 표시 제거
     assert rv.speech_in_shot(segs, 0.0, 3.5) == "편집하느라 또 밤새고 있어? 상위 1 %는 벌써"
+    assert rv.speech_in_shot(segs, 0.0, 3.5, starts_only=False) == "편집하느라 또 밤새고 있어? 상위 1 %는 벌써"
+    seen = set()                                              # 카드 연속 중복 방지(같은 구간 재사용 금지)
+    assert rv.speech_in_shot(segs, 0.0, 3.5, seen=seen) == "편집하느라 또 밤새고 있어? 상위 1 %는 벌써"
+    assert rv.speech_in_shot(segs, 3.0, 6.5, seen=seen) == ""
     assert rv.parse_transcript(tmp_path / "none.txt") == []
 
 

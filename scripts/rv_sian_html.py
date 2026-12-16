@@ -234,11 +234,22 @@ def parse_transcript(path: Path) -> list[tuple[float, float, str]]:
     return [(float(a), float(b), t) for a, b, t in segs if b > a]
 
 
-def speech_in_shot(segs: list, start: float, end: float, limit_chars: int = 120) -> str:
+def speech_in_shot(segs: list, start: float, end: float, limit_chars: int = 120,
+                   starts_only: bool = True, seen: set | None = None) -> str:
+    """샷 구간의 대사. starts_only 면 이 샷에서 **시작하는** 전사 구간만 잡고, seen 에 이미 쓴 구간은
+    빼서 1~2초 샷에 같은 문장이 연속 중복되지 않게 한다(대사가 다음 샷까지 걸치면 다음 샷은 빈 줄).
+    """
     parts: list[str] = []
-    for a, b, t in segs or []:
-        if min(end, b) - max(start, a) < 0.2:
+    for i, (a, b, t) in enumerate(segs or []):
+        if seen is not None and i in seen:
             continue
+        if starts_only:
+            if not (start - 0.15 <= a < end):
+                continue
+        elif min(end, b) - max(start, a) < 0.2:
+            continue
+        if seen is not None:
+            seen.add(i)
         parts.append(clean_text(t))
         if sum(len(p) for p in parts) >= limit_chars:
             break
@@ -489,6 +500,7 @@ def build_html(m: dict, workdir: Path, url: str = "") -> str:
 
     # 컷 카드
     cards = []
+    seen_speech: set = set()
     for i, s in enumerate(shots):
         st, en = float(s.get("start") or 0), float(s.get("end") or 0)
         d = float(s.get("dur") or (en - st))
@@ -503,7 +515,7 @@ def build_html(m: dict, workdir: Path, url: str = "") -> str:
               else f'<div class="noimg" style="background:{esc(ground)};color:#889">{esc(ground)}</div>')
         txts = texts_in_shot(text_events, st, en, limit=3)
         txt_html = "".join(f"<em>{esc(t)}</em>" for t in txts)
-        say = speech_in_shot(segs, st, en)
+        say = speech_in_shot(segs, st, en, seen=seen_speech)
         say_html = f'<div class="say">{esc(say)}</div>' if say else ""
         sf = sfx_in_shot(sfx_events, st, en, limit=3)
         sf_line = ""
