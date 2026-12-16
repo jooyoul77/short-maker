@@ -1,0 +1,44 @@
+[청크 5b] tools/wan22_385_smoke.py 에 run_job 하나를 추가한다. 다른 파일 금지.
+edit 도구로 파일 맨 끝의 한 줄 마커를 교체한다: old="# ==== NEXT ====", new=아래 코드 + 줄바꿈 + "# ==== NEXT ====".
+코드:
+def run_job(graph: dict, report: dict) -> dict:
+    import urllib.parse
+    adp = cv.ComfyVideoAdapter(registry.COMFY_URL)
+    res = {"ok": False, "prompt_id": None, "elapsed_sec": 0.0, "peak_vram_mb": None, "baseline_vram_mb": None, "error": None}
+    with VramMonitor() as vm, Stopwatch() as sw:
+        try:
+            graph["7"]["inputs"]["image"] = adp._upload_image(START_480)
+            r = adp._http_json("/prompt", {"prompt": graph, "client_id": uuid.uuid4().hex})
+            if r.get("node_errors"):
+                raise RuntimeError("node_errors: " + json.dumps(r["node_errors"])[:300])
+            pid = r["prompt_id"]
+            res["prompt_id"] = pid
+            deadline = time.time() + TIMEOUT_SEC
+            entry = None
+            while time.time() < deadline:
+                h = adp._http_json("/history/" + pid)
+                if pid in h:
+                    entry = h[pid]
+                    st = entry.get("status", {})
+                    if st.get("status_str") == "error":
+                        raise RuntimeError(str(cv._exec_error(st.get("messages", [])))[:300])
+                    if entry.get("outputs"):
+                        break
+                time.sleep(2)
+            if not entry or not entry.get("outputs"):
+                raise RuntimeError("timeout")
+            found = find_mp4(entry["outputs"])
+            if not found:
+                raise RuntimeError("no mp4 in outputs")
+            fn, sub, typ = found
+            q = "/view?filename=%s&subfolder=%s&type=%s" % (urllib.parse.quote(fn), urllib.parse.quote(sub), typ)
+            OUT_MP4.parent.mkdir(parents=True, exist_ok=True)
+            OUT_MP4.write_bytes(adp._http_bytes(q))
+        except Exception as e:
+            res["error"] = str(e)[:300]
+    res["elapsed_sec"] = sw.sec
+    res["peak_vram_mb"] = vm.peak_mb
+    res["baseline_vram_mb"] = vm.baseline_mb
+    res["ok"] = res["error"] is None and OUT_MP4.is_file() and OUT_MP4.stat().st_size > 0
+    return res
+규칙: 응답은 도구 JSON 하나만. 성공 즉시 done.

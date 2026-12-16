@@ -1,0 +1,142 @@
+[fallback-coder] 2 write {"path": "tools/wan22_385_smoke.py", "content": "\"\"\"#385 Wan2.2 TI2V 5B fp8_e4m3fn 2초 I2V 스모크 실행기.\"\"\"\nfrom __futu
+[fallback-coder] 3 write {"path": "tools/wan22_385_smoke.py", "content": "\"\"\"#385 Wan2.2 TI2V 5B fp8_e4m3fn 2초 I2V 스모크 실행기.\"\"\"\nfrom __futu
+[fallback-coder] 4 write {"path": "tools/wan22_385_smoke.py", "content": "\"\"\"#385 Wan2.2 TI2V 5B fp8_e4m3fn 2초 I2V 스모크 실행기.\"\"\"\nfrom __futu
+[fallback-coder] 5 read {"path": "tools/wan22_385_smoke.py"}
+{
+ "ok": false,
+ "label": "[fallback-coder: nvidia/qwen/qwen4-35b-a3b]",
+ "turns": 5,
+ "seconds": 21.73399999999674,
+ "error": "턴 상한 5 도달",
+ "diff": "queue/state.json | 4 ++--\n 1 file changed, 2 insertions(+), 2 deletions(-)"
+}
+[fallback-coder] 1 read {"path": "tools/wan22_385_smoke.py"}
+[fallback-coder] 2 edit {"path": "tools/wan22_385_smoke.py", "old": "# ==== NEXT ====", "new": "def sanitize_ok() -> bool:\n    return cv.saniti
+[fallback-coder] 3 read {"path": "tools/wan22_385_smoke.py", "start": 38, "end": 75}
+{
+ "ok": true,
+ "label": "[fallback-coder: groq/openai/gpt-oss-120b]",
+ "turns": 4,
+ "seconds": 14.797000000005937,
+ "error": "",
+ "diff": "queue/state.json | 4 ++--\n 1 file changed, 2 insertions(+), 2 deletions(-)"
+}
+[fallback-coder] 1 read {"path": "tools/wan22_385_smoke.py"}
+[fallback-coder] 3 edit {"path": "tools/wan22_385_smoke.py", "old": "# ==== NEXT ====", "new": "def build_graph(model: dict, image_name: str, se
+[fallback-coder] 4 read {"path": "tools/wan22_385_smoke.py"}
+{
+ "ok": true,
+ "label": "[fallback-coder: nvidia/qwen/qwen4-35b-a3b]",
+ "turns": 5,
+ "seconds": 43.796999999991385,
+ "error": "",
+ "diff": "queue/state.json | 4 ++--\n 1 file changed, 2 insertions(+), 2 deletions(-)"
+}
+[fallback-coder] 1 read {"path": "tools/wan22_385_smoke.py"}
+[fallback-coder] 2 edit {"path": "tools/wan22_385_smoke.py", "old": "# ==== NEXT ====", "new": "def ffprobe_info(path: Path) -> dict:\n    if no
+{
+ "ok": true,
+ "label": "[fallback-coder: nvidia/qwen/qwen4-35b-a3b]",
+ "turns": 3,
+ "seconds": 8.781000000002678,
+ "error": "",
+ "diff": "queue/state.json | 4 ++--\n 1 file changed, 2 insertions(+), 2 deletions(-)"
+}
+[fallback-coder] 1 read {"path": "tools/wan22_385_smoke.py"}
+[fallback-coder] 2 edit {"path": "tools/wan22_385_smoke.py", "old": "# ==== NEXT ====", "new": "def qc_frames(mp4: Path, out_dir: Path) -> dict:
+[fallback-coder] 3 edit {"path": "tools/wan22_385_smoke.py", "old": "# ==== NEXT ====", "new": "def qc_frames(mp4: Path, out_dir: Path) -> dict:
+[fallback-coder] 4 read {"path": "tools/wan22_385_smoke.py", "start": 160, "end": 215}
+[fallback-coder] 5 read {"path": "tools/wan22_385_smoke.py", "start": 195, "end": 265}
+{
+ "ok": false,
+ "label": "[fallback-coder: nvidia/qwen/qwen4-35b-a3b]",
+ "turns": 5,
+ "seconds": 21.85899999999674,
+ "error": "턴 상한 5 도달",
+ "diff": "queue/state.json | 4 ++--\n 1 file changed, 2 insertions(+), 2 deletions(-)"
+}
+[fallback-coder] 1 read {"path": "tools/wan22_385_smoke.py"}
+{
+ "ok": false,
+ "label": "[fallback-coder: groq/openai/gpt-oss-120b]",
+ "turns": 4,
+ "seconds": 58.78100000000268,
+ "error": "JSON 형식 3턴 연속 실패",
+ "diff": "queue/state.json | 4 ++--\n 1 file changed, 2 insertions(+), 2 deletions(-)"
+}
+[fallback-coder] 1 read {"path": "tools/wan22_385_smoke.py"}
+[fallback-coder] 2 edit {"path": "tools/wan22_385_smoke.py", "old": "# ==== NEXT ====", "new": "def drive_copy(report: dict, drive_dir: Path = D
+{
+ "ok": true,
+ "label": "[fallback-coder: nvidia/qwen/qwen4-35b-a3b]",
+ "turns": 3,
+ "seconds": 22.296999999991385,
+ "error": "",
+ "diff": "queue/state.json | 4 ++--\n 1 file changed, 2 insertions(+), 2 deletions(-)"
+}
+[fallback-coder] 1 read {"path": "tools/wan22_385_smoke.py"}
+[fallback-coder] 2 read {"path": "tools/wan22_385_smoke.py", "start": 36, "end": 240}
+[fallback-coder] 3 read {"path": "tools/wan22_385_smoke.py", "start": 100, "end": 192}
+[fallback-coder] 4 grep {"pattern": "run_job", "glob": "*.py"}
+[fallback-coder] 5 grep {"pattern": "^def ", "glob": "tools/wan22_385_smoke.py"}
+{
+ "ok": false,
+ "label": "[fallback-coder: nvidia/qwen/qwen4-35b-a3b]",
+ "turns": 5,
+ "seconds": 126.51600000000326,
+ "error": "턴 상한 5 도달",
+ "diff": "queue/state.json | 4 ++--\n 1 file changed, 2 insertions(+), 2 deletions(-)"
+}
+[fallback-coder] 1 read {"path": "tools/wan22_385_smoke.py"}
+{
+ "ok": false,
+ "label": "[fallback-coder: nvidia/qwen/qwen4-35b-a3b]",
+ "turns": 4,
+ "seconds": 106.89100000000326,
+ "error": "JSON 형식 3턴 연속 실패",
+ "diff": "queue/state.json | 4 ++--\n 1 file changed, 2 insertions(+), 2 deletions(-)"
+}
+[fallback-coder] 1 edit {"path": "tools/wan22_385_smoke.py", "old": "# ==== NEXT ====", "new": "def find_mp4(outputs: dict) -> tuple | None:\n  
+[fallback-coder] 2 edit {"path": "tools/wan22_385_smoke.py", "old": "# ==== NEXT ====", "new": "def find_mp4(outputs: dict) -> tuple | None:\n  
+[fallback-coder] 3 read {"path": "tools/wan22_385_smoke.py"}
+[fallback-coder] 4 edit {"path": "tools/wan22_385_smoke.py", "old": "def find_mp4(outputs: dict) -> tuple | None:\n    for node in outputs.value
+[fallback-coder] 5 read {"path": "tools/wan22_385_smoke.py", "start": 245, "end": 280}
+{
+ "ok": false,
+ "label": "[fallback-coder: nvidia/qwen/qwen4-35b-a3b]",
+ "turns": 5,
+ "seconds": 28.343999999997322,
+ "error": "턴 상한 5 도달",
+ "diff": "queue/state.json | 4 ++--\n 1 file changed, 2 insertions(+), 2 deletions(-)"
+}
+[fallback-coder] 1 edit {"path": "tools/wan22_385_smoke.py", "old": "# ==== NEXT ======", "new": "def run_job(graph: dict, report: dict) -> dict
+[fallback-coder] 2 read {"path": "tools/wan22_385_smoke.py"}
+[fallback-coder] 3 run {"cmd": "python -c \"import pathlib;p=pathlib.Path('tools/wan22_385_smoke.py');print(repr(p.read_text(encoding='utf-8')[
+[fallback-coder] 4 edit {"path": "tools/wan22_385_smoke.py", "old": "    return None\n# ==== NEXT ======", "new": "    return None\n\ndef run_jo
+[fallback-coder] 5 edit {"path": "tools/wan22_385_smoke.py", "old": "# ==== NEXT ====", "new": "def run_job(graph: dict, report: dict) -> dict:\
+{
+ "ok": false,
+ "label": "[fallback-coder: nvidia/qwen/qwen4-35b-a3b]",
+ "turns": 5,
+ "seconds": 64.73500000000058,
+ "error": "턴 상한 5 도달",
+ "diff": "queue/state.json | 4 ++--\n 1 file changed, 2 insertions(+), 2 deletions(-)"
+}
+[fallback-coder] 1 edit {"path": "tools/wan22_385_smoke.py", "old": "# ==== NEXT ====", "new": "NODES = [\"UNETLoader\", \"ModelSamplingSD3\", \
+{
+ "ok": true,
+ "label": "[fallback-coder: nvidia/qwen/qwen4-35b-a3b]",
+ "turns": 2,
+ "seconds": 9.172000000005937,
+ "error": "",
+ "diff": "queue/state.json | 4 ++--\n 1 file changed, 2 insertions(+), 2 deletions(-)"
+}
+[fallback-coder] 1 edit {"path": "tools/wan22_385_smoke.py", "old": "# ==== NEXT ====", "new": "def _wj(report: dict) -> None:\n    REPORT_JSON.
+{
+ "ok": true,
+ "label": "[fallback-coder: nvidia/qwen/qwen4-35b-a3b]",
+ "turns": 2,
+ "seconds": 10.640999999988708,
+ "error": "",
+ "diff": "queue/state.json | 4 ++--\n 1 file changed, 2 insertions(+), 2 deletions(-)"
+}

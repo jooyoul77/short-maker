@@ -1,0 +1,58 @@
+[청크 7b] tools/wan22_385_smoke.py 의 마지막 청크. edit 도구로 파일 맨 끝의 한 줄 마커를 교체한다: old="# ==== NEXT ====", new=아래 코드 (마커를 다시 넣지 않는다).
+코드:
+def _wj(report: dict) -> None:
+    REPORT_JSON.parent.mkdir(parents=True, exist_ok=True)
+    REPORT_JSON.write_text(json.dumps(report, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--check-only", action="store_true")
+    ap.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args(argv)
+    t0 = datetime.now().isoformat(timespec="seconds")
+    info = check_env()
+    if a.check_only:
+        return 0
+    if info["rc"] == 3:
+        return 3
+    for _ in range(5):
+        if DRIVE_IN.is_file():
+            break
+        time.sleep(15)
+    if not DRIVE_IN.is_file() or DRIVE_IN.stat().st_size != SRC_BYTES or hashlib.md5(DRIVE_IN.read_bytes()).hexdigest() != SRC_MD5:
+        print("input image missing or mismatch")
+        return 3
+    WORK.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(DRIVE_IN, START_SRC)
+    prepare_start(START_SRC, START_480)
+    image_name = cv.ComfyVideoAdapter(registry.COMFY_URL)._upload_image(START_480)
+    try:
+        graph = build_graph(info["model"], image_name)
+    except RuntimeError as e:
+        print(e)
+        return 2
+    if a.dry_run:
+        (WORK / "graph_preview.json").write_text(json.dumps(graph, indent=1), encoding="utf-8")
+        return 0
+    vram_guard.free_gpu(comfy=False)
+    head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(ROOT), capture_output=True, text=True).stdout.strip()
+    report = {"task": "385", "started_at": t0, "head": head, "model_id": MODEL_ID, "installed": info["installed"], "resolved_files": info["resolved_files"],
+              "unet_name": graph["1"]["inputs"]["unet_name"], "weight_dtype": graph["1"]["inputs"]["weight_dtype"], "clip_name": graph["3"]["inputs"]["clip_name"], "vae_name": graph["4"]["inputs"]["vae_name"],
+              "settings": {"width": W, "height": H, "length": LENGTH, "fps": FPS, "steps": STEPS, "cfg": CFG, "sampler": SAMPLER, "scheduler": SCHEDULER, "shift": SHIFT, "seed": SEED, "camera_preset": CAMERA_PRESET, "duration_sec": DURATION_SEC},
+              "prompt_sent": graph["5"]["inputs"]["text"], "negative_sent": graph["6"]["inputs"]["text"], "vram_dtype_choices": info["vram_dtype_choices"], "gpu_name": info["gpu_name"], "disk_free_gb": info["disk_free_gb"]}
+    report["job"] = run_job(graph, report)
+    report["finished_at"] = datetime.now().isoformat(timespec="seconds")
+    if not report["job"]["ok"]:
+        report["rc"] = 4
+        _wj(report)
+        return 4
+    report["video"] = ffprobe_info(OUT_MP4)
+    report["qc"] = qc_frames(OUT_MP4, QC_DIR)
+    report["rc"] = 5 if "error" in report["video"] else 0
+    _wj(report)
+    write_md(report)
+    report["drive"] = drive_copy(report)
+    _wj(report)
+    return report["rc"]
+if __name__ == "__main__":
+    raise SystemExit(main())
+규칙: 응답은 도구 JSON 하나만. 성공 즉시 done.

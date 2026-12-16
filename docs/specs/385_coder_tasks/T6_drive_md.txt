@@ -1,0 +1,15 @@
+[청크 6/8] tools/wan22_385_smoke.py 에 함수 2개를 추가한다.
+먼저 read 로 tools/wan22_385_smoke.py 를 읽는다. 그다음 edit 도구: {"tool":"edit","args":{"path":"tools/wan22_385_smoke.py","old":"# ==== NEXT ====","new":"<아래 코드 + 줄바꿈 + # ==== NEXT ====>"}}
+def drive_copy(report: dict, drive_dir: Path = DRIVE_OUT, files: list | None = None) -> dict:
+    # files 기본 = [OUT_MP4, REPORT_JSON, REPORT_MD, QC_DIR/"qc_f00.png", QC_DIR/"qc_f24.png", QC_DIR/"qc_f48.png"].
+    # try: 부모(drive_dir.parent)가 없으면 {"status":"skipped","reason":"drive parent missing","files":[]} 반환(mkdir 로 부모를 만들지 않는다). drive_dir.mkdir(exist_ok=True).
+    #   각 파일을 shutil.copy2; 존재하지 않는 파일은 건너뛰고 missing 목록에 넣는다. 복사 후 (drive_dir/이름).stat().st_size == 원본 크기 확인, 다르면 RuntimeError.
+    #   성공 {"status":"copied","files":[{"name":..,"bytes":..}],"missing":[이름...]}
+    # except Exception as e: {"status":"skipped","reason":str(e)[:200],"files":[]}
+def write_md(report: dict) -> Path:
+    # report 값으로 REPORT_MD 에 25줄 이하 요약을 UTF-8 로 쓴다(없는 키는 report.get 으로 안전하게). 내용: 제목, 설정 한 줄(해상도/프레임/fps/스텝/cfg/sampler/shift), weight_dtype, 소요 초, peak/baseline VRAM, ffprobe(video) 값, QC 수치, 드라이브 status(skipped 면 첫 줄에 "드라이브 실패 - 폰 전달 불가"), PROMPT 한 줄. REPORT_MD 반환.
+(주석은 구현 지침. 코드로 완성. 25줄 안쪽.)
+규칙:
+- 함수 이름·인자 이름·반환 키를 계약 그대로 쓴다. 타입힌트 유지.
+- print 에 이모지·화살표 금지(cp949). 파일은 UTF-8(BOM 없이).
+- 응답은 도구 JSON 하나만(설명·인사·코드펜스 금지). 성공 즉시 done 도구를 부른다.

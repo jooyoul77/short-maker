@@ -1,0 +1,43 @@
+[청크 7a] tools/wan22_385_smoke.py 에 check_env 하나를 추가한다. 다른 파일 금지.
+edit 도구로 파일 맨 끝의 한 줄 마커를 교체한다: old="# ==== NEXT ====", new=아래 코드 + 줄바꿈 + "# ==== NEXT ====".
+코드:
+NODES = ["UNETLoader", "ModelSamplingSD3", "CLIPLoader", "VAELoader", "CLIPTextEncode", "LoadImage", "Wan22ImageToVideoLatent", "KSampler", "VAEDecodeTiled", "CreateVideo", "SaveVideo"]
+def check_env() -> dict:
+    info = {"rc": 0, "notes": []}
+    m = registry.get(MODEL_ID, registry.detect_installed())
+    info.update(model=m, installed=m.get("installed"), resolved_files=m.get("resolved_files"), missing=m.get("missing"))
+    if not m.get("installed"):
+        info["rc"] = 3
+    def get(path):
+        with urllib.request.urlopen(registry.COMFY_URL + path, timeout=20) as r:
+            return json.loads(r.read().decode("utf-8"))
+    oi, launched = None, False
+    for _ in range(37):
+        try:
+            oi = get("/object_info")
+            break
+        except Exception:
+            if not launched:
+                subprocess.Popen(["cmd", "/c", "start", "", "5_start_comfyui.bat"], cwd=str(ROOT))
+                launched = True
+            time.sleep(5)
+    if oi is None:
+        info["rc"] = 3
+        info["notes"].append("ComfyUI off")
+        return info
+    info["missing_nodes"] = [n for n in NODES if n not in oi]
+    ch = oi.get("UNETLoader", {}).get("input", {}).get("required", {}).get("weight_dtype", [[]])[0]
+    info["vram_dtype_choices"] = ch
+    if info["missing_nodes"] or WEIGHT_DTYPE not in ch:
+        info["rc"] = 3
+    try:
+        info["gpu_name"] = get("/system_stats")["devices"][0]["name"]
+    except Exception:
+        info["gpu_name"] = None
+    info["disk_free_gb"] = {"C": round(shutil.disk_usage("C:/").free / 1e9, 1), "D": round(shutil.disk_usage("D:/").free / 1e9, 1)}
+    if info["disk_free_gb"]["D"] < 5.0:
+        info["rc"] = 3
+    for k in ("installed", "resolved_files", "missing", "missing_nodes", "vram_dtype_choices", "gpu_name", "disk_free_gb", "rc"):
+        print(k, "=", info.get(k))
+    return info
+규칙: 응답은 도구 JSON 하나만. 성공 즉시 done.

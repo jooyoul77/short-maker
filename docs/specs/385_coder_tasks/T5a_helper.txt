@@ -1,0 +1,11 @@
+[청크 5a] tools/wan22_385_smoke.py 에 함수 하나를 추가한다. 다른 파일 금지.
+edit 도구로 파일 맨 끝의 한 줄 마커를 교체한다: old="# ==== NEXT ====", new=아래 코드 + 줄바꿈 + "# ==== NEXT ====".
+코드:
+def find_mp4(outputs: dict) -> tuple | None:
+    for node in outputs.values():
+        for key in ("videos", "gifs", "images"):
+            for it in node.get(key, []):
+                if str(it.get("filename", "")).endswith(".mp4"):
+                    return it["filename"], it.get("subfolder", ""), it.get("type", "output")
+    return None
+규칙: 응답은 도구 JSON 하나만. 성공 즉시 done.

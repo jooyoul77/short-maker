@@ -1,0 +1,14 @@
+[청크 2/8] tools/wan22_385_smoke.py 에 build_graph 를 추가한다.
+먼저 read 로 tools/wan22_385_smoke.py 를 읽는다. 그다음 edit 도구: {"tool":"edit","args":{"path":"tools/wan22_385_smoke.py","old":"# ==== NEXT ====","new":"<아래 코드 + 줄바꿈 + # ==== NEXT ====>"}}
+def build_graph(model: dict, image_name: str, seed: int = SEED) -> dict:
+    # 1) (ROOT/"ai_gateway"/"workflows"/"wan2_2_5b.json").is_file() 이면 raise RuntimeError("override workflow exists")
+    # 2) req = VideoRequest(model=MODEL_ID, start_image=str(START_480), prompt=PROMPT, camera_preset=CAMERA_PRESET, duration_sec=DURATION_SEC, seed=seed, width=W, height=H, fps=FPS, steps=STEPS, negative=NEGATIVE, out_path=str(OUT_MP4), timeout_sec=TIMEOUT_SEC)
+    # 3) graph = patch_weight_dtype(cv.build_workflow(model, req, image_name))
+    # 4) class_type 로 노드를 찾는 헬퍼로 assert (실패 시 AssertionError("graph mismatch: ...")):
+    #    UNETLoader weight_dtype==WEIGHT_DTYPE / Wan22ImageToVideoLatent width==480,height==832,length==49 / KSampler steps==20,cfg==5.0,sampler_name=="uni_pc",scheduler=="simple" / ModelSamplingSD3 shift==8.0 / CreateVideo float(fps)==24.0
+    # 5) return graph
+(주석은 구현 지침. 코드로 완성. 모델 dict 의 workflow 키 구조는 cv.build_workflow 가 처리하므로 건드리지 않는다.)
+규칙:
+- 함수 이름·인자 이름·반환 키를 계약 그대로 쓴다. 타입힌트 유지.
+- print 에 이모지·화살표 금지(cp949). 파일은 UTF-8(BOM 없이).
+- 응답은 도구 JSON 하나만(설명·인사·코드펜스 금지). 성공 즉시 done 도구를 부른다.

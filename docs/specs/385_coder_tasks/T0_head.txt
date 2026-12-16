@@ -1,0 +1,45 @@
+[청크 0/8] tools/wan22_385_smoke.py 신규 파일을 만든다. 다른 파일은 건드리지 않는다.
+write 도구: {"tool":"write","args":{"path":"tools/wan22_385_smoke.py","content":"<아래 내용 전체, 끝에 빈 줄 + # ==== NEXT ====>"}}
+내용(그대로, 줄 사이 변경 금지):
+"""#385 Wan2.2 TI2V 5B fp8_e4m3fn 2초 I2V 스모크 실행기."""
+from __future__ import annotations
+import argparse, hashlib, json, shutil, subprocess, sys, time, urllib.request, uuid
+from datetime import datetime
+from pathlib import Path
+import cv2
+import numpy as np
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from ai_gateway import registry, vram_guard
+from ai_gateway.adapters import comfyui_video as cv
+from ai_gateway.adapters.base import VramMonitor, Stopwatch, VideoRequest
+WORK = Path(r"D:\cache\wan22_385")
+START_SRC = WORK / "chibi_kitchen_splash_v3.png"
+START_480 = WORK / "chibi_385_start_480x832.png"
+OUT_MP4 = WORK / "wan22_385_chibi_kitchen_2s.mp4"
+REPORT_JSON = WORK / "wan22_385_report.json"
+REPORT_MD = WORK / "wan22_385_report.md"
+QC_DIR = WORK / "qc"
+DRIVE_REFS = Path(r"G:\내 드라이브\shorts-queue\refs")
+DRIVE_IN = DRIVE_REFS / "chibi_kitchen_splash_v3.png"
+DRIVE_OUT = Path(r"G:\내 드라이브\shorts-queue\ref_reports\wan22_385")
+SRC_BYTES, SRC_MD5 = 1393008, "835ffcb4b671e7afb65c625b6b755f32"
+W, H, LENGTH, FPS, STEPS, CFG, SHIFT, SEED = 480, 832, 49, 24, 20, 5.0, 8.0, 385
+WEIGHT_DTYPE = "fp8_e4m3fn"
+SAMPLER, SCHEDULER = "uni_pc", "simple"
+DURATION_SEC = 2.0
+CAMERA_PRESET = "push_in"
+MODEL_ID = "wan2_2_5b"
+TIMEOUT_SEC = 900
+PROMPT = ("the tiny white bunny mascot on the wet stainless steel kitchen sink edge shivers and trembles, "
+          "its long droopy ears quivering, teary eyes and pouting face, water splashing over the rim of the "
+          "washing bowl and droplets bouncing off its head and ears, ripples spreading through the puddle "
+          "around its feet, the character keeps its exact shape and colors, the camera slowly dollies in "
+          "toward the bunny, photorealistic candid smartphone footage, natural window daylight")
+NEGATIVE = ("deformed, text, watermark, static frozen frame, morphing, character changing shape, "
+            "face distortion, extra limbs, zoom out, camera rotation, orbit")
+# ==== NEXT ====
+규칙:
+- 함수 이름·인자 이름·반환 키를 계약 그대로 쓴다. 타입힌트 유지.
+- print 에 이모지·화살표 금지(cp949). 파일은 UTF-8(BOM 없이).
+- 응답은 도구 JSON 하나만(설명·인사·코드펜스 금지). 성공 즉시 done 도구를 부른다.
