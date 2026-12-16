@@ -6709,12 +6709,18 @@
     "qk_2c9f17ceefabd691": {
       "name": "claude_task_392_shotkit_sian_smoke.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:8648:2026-12-16T00:51:14",
+        "pid": 8648,
+        "acquired_at": "2026-12-17 08:48:52",
+        "expires_at": "2026-12-17 08:58:52",
+        "renewed_at": "2026-12-17 08:48:52"
+      },
       "created_at": "2026-12-17 08:48:49",
-      "updated_at": "2026-12-17 08:48:49",
+      "updated_at": "2026-12-17 08:48:52",
       "pending_since": "2026-12-17 08:48:49",
       "next_retry_at": null,
       "last_error": null,
