@@ -1,0 +1,251 @@
+# 작업 #376 — 로컬 Ollama `qwen3-vl:8b` 키프레임 Vision 분석 연동 + 2분 샘플 1편 실측 — 클로드=설계·테스트 계약만 / 구현=무료 5단 체인
+
+작성: 금떵이 2026-12-16 16:05 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash
+성격: **클로드가 직접 쓰는 구현 코드 0줄.** 클로드 = 설계서 1 + 테스트 계약 1 + 코더 지시서 N + 보고서 1. 구현 `studio/ref_vision.py`(신규) · `studio/ref_analyze.py`(수정) = **`studio/fallback_coder.py`(무료 5단 LLM 체인)가 20~25줄 청크로 생성**. 유료 0원 · 새 API 키 0 · 영상 렌더·업로드 0회 · `git push --force` 0회.
+한 줄: `ref_analyze`가 임시 `media.mp4`를 지우기 전에 **컷별 대표 키프레임 최대 8장(448px 이하)**을 `ffmpeg`로 뽑아 **로컬 Ollama `qwen3-vl:8b`**에게 `[프레임 이미지 + 그 구간 자막]`을 읽혀 화면 구성·대비, 자막 스타일·색, 편집 기법, 차용 자료와 이유를 JSON으로 받아 `cuts[].intent`·`borrowed_sources[].note`·`captions`에 병합하고, **Ollama/모델이 없거나 실패해도 조용히 기존 텍스트·음성 파이프라인으로 폴백**한다. 구현 뒤 30~130초 샘플 1편을 실제로 돌려 `out/ref_summary_latest.md`와 드라이브 `shorts-queue/ref_reports/ref_summary_latest.md`를 Vision 포함으로 갱신한다.
+
+> **주열님 확정(2026-12-16, 절대 원칙)**: *"무조건 클로드는 설계(스펙/테스트 계약)만 최소 턴(최대 10턴)으로 하고, 실제 코드 작성은 반드시 `studio/fallback_coder.py`(무료 5단 LLM 체인)에게 시켜서 생성한다."*
+> **클로드가 `studio/ref_vision.py`·`studio/ref_analyze.py`를 직접 타이핑하면 이 작업은 실패다.** 예외는 §2-F(최소 패치 ≤15줄, 줄 번호·이유 보고). `CLAUDE.md` 첫 문단 · `STANDARDS.md` §0이 이 지시서보다 우선한다.
+> 선행 `#375`가 `studio/ref_batch.py`(길이 필터·타임라인표)를 고친다 — **읽기만** 하고 건드리지 않는다. `ref_batch`의 타임라인표는 `cuts[].intent`·`borrowed_sources[].note`·`cuts[].caption.emphasis_color`를 읽으므로 이번 병합 결과가 그대로 표에 보인다.
+
+## 0. 목적·상한·금지·롤백·보고 (고정)
+
+1. **목적 — 5단 산출**
+   - (a) 설계서 `docs/specs/376_ref_vision_design.md` → 클로드
+   - (b) 테스트 계약 `tests/test_ref_vision_376.py` (네트워크·실제 Ollama·yt-dlp·실제 DB 0, **15개**) → 클로드
+   - (c) 코더 지시서 `docs/specs/376_coder_tasks/T1_*.txt` ~ `T20_*.txt` → 클로드
+   - (d) 구현 `studio/ref_vision.py`(신규 ~130줄) · `studio/ref_analyze.py`(수정) → (c)를 입력으로 받은 **무료 5단 체인이 생성**(클로드 직접 0줄)
+   - (e) 실측 + 보고서: dry-run 2종 · **샘플 실측 1회** `$PY -m studio.ref_batch --limit 1 --min-duration 30 --max-duration 130` → 요약 md·드라이브 사본 갱신 확인 → `docs/reports/376_ref_vision_report.md`
+2. **고칠 파일 — 이 목록 밖 수정 금지**
+   - 신규(클로드): `docs/specs/376_ref_vision_design.md` · `docs/specs/376_coder_tasks/T1_..T20_*.txt` · `tests/test_ref_vision_376.py` · `docs/reports/376_ref_vision_report.md`
+   - 신규(코더): `studio/ref_vision.py`
+   - 수정(코더): `studio/ref_analyze.py` **1파일 + 위 1파일**
+   - 생성물(실행 결과, **커밋 금지**): `out/ref_summary_latest.md` · `data/ref_pipeline.db` · `data/reference_db/**` · `data/ref_vision_coder/*.txt`
+   - **읽기만**: `studio/ref_batch.py` · `studio/ref_db.py` · `studio/gemini_text.py` · `studio/radar_db.py` · `studio/fallback_coder.py` · `CLAUDE.md` · `STANDARDS.md` · `docs/reports/375_ref_batch_timeline_report.md` · `tests/test_ref_analyzer_373.py` · `tests/test_ref_batch_374.py` · `tests/conftest.py`
+   - **수정 금지**: `studio/ref_batch.py` · `ref_db.py` · `gemini_text.py` · `radar_db.py` · 기존 테스트 파일 · 기존 `.bat`/`.ps1`/`.vbs` · `queue/` 스테이징·커밋 · `CLAUDE.md` · `STANDARDS.md` · `.env`
+3. **호출 상한**: **클로드 8턴 목표 · 하드 10턴** · 셸 **90회** · 전체 **90분** · 무료 코더 **호출 ≤ 40회**(청크 20장 × `--max-turns 5` + 실패 재호출). 넘길 것 같으면 §5 보고로 마감하고 어디까지 했는지 적는다.
+4. **금지**
+   - **클로드가 `studio/ref_vision.py`·`studio/ref_analyze.py`를 직접 쓰기/고치기**(§2-F 최소 패치 예외만). 테스트를 통과시키려고 구현을 대신 고치는 것 금지 — 고칠 것은 **코더 지시서(.txt)** 다.
+   - 유료 API · 새 API 키 · `.env`/`studio/.env` 열람·출력·커밋 · `data/`·`out/`·`output/` 커밋 · `pip install` · `npm` · 실제 영상 렌더·TTS·업로드·발행 · 워커 재시작 · `queue/` 스테이징·커밋 · `git push --force` · `schtasks` 실행
+   - 콘솔 print 에 `→`·이모지 금지(cp949 콘솔이 죽는다). `ref_vision.py` 는 print 를 쓰지 않는다.
+5. **롤백**: `git revert <sha>` (실패 시 `git checkout <이전sha> -- studio/ref_analyze.py && rm -f studio/ref_vision.py tests/test_ref_vision_376.py docs/reports/376_ref_vision_report.md && rm -rf docs/specs/376_coder_tasks`)
+6. **보고 6필드 + 2필드**: ①시작·끝 HEAD ②만든·고친 파일 표(누가 썼는지 = 클로드/코더) ③게이트 G0~G9 실측 결과 ④**샘플 실측 1회 결과**(선택된 영상·길이·경과·rc·Vision 프레임 수·요약 첫 블록) ⑤코더 제공자·청크별 성공/실패 ⑥`RESULT {…}` + ⑦클로드 턴 사용표 + ⑧코더 실행표(청크·제공자/모델·턴·ok·실패 사유). 맨 위 3줄 요약.
+
+- 시작: `cd /d/shorts-maker && git pull --ff-only && git log --oneline -1` → **시작 HEAD**(`#375` 완료 커밋, `87952d7` 이상).
+- **파이썬 경로**: `PY=/d/shorts-maker/studio/.venv/Scripts/python.exe` — 이 문서의 모든 `$PY` 는 이것이다.
+- `# lane: code` 헤더를 쓰지 않는다(heavy 락). 같은 파일을 두 번 읽지 않는다.
+
+## 0-B. 클로드 턴 예산표
+
+| 턴 | 하는 일 | 만드는 것 |
+|---|---|---|
+| 1 | 확인: pull·HEAD · `CLAUDE.md`/`STANDARDS.md §0` · `$PY -m studio.fallback_coder --check` · **Ollama 확인**(§1-7) · 회귀 테스트 `$PY -m pytest tests/test_ref_analyzer_373.py tests/test_ref_batch_374.py -q`(375 테스트 있으면 함께) | (없음) |
+| 2 | 설계서(§2-A) | `docs/specs/376_ref_vision_design.md` |
+| 3 | 테스트 계약 15개(§2-B) → red 확인 | `tests/test_ref_vision_376.py` |
+| 4 | 코더 지시서 20장(§2-D·§2-E) | `docs/specs/376_coder_tasks/T1..T20_*.txt` |
+| 5 | **코더 실행**(T1~T20, 청크당 1회·`--max-turns 5`, 끝나면 `tail`/AST) | `studio/ref_vision.py`·`studio/ref_analyze.py`(코더가 씀) |
+| 6 | `pytest` 통과까지 수리 — 코더 재호출 우선, 남으면 §2-F | (수리) |
+| 7 | 게이트: dry-run 2종 · **샘플 실측 1회**(§4-G5) · 요약 md·드라이브 사본 확인 | `out/ref_summary_latest.md` · 드라이브 사본 |
+| 8 | 보고서 + `git commit` + `git pull --rebase --autostash && git push origin main` | 보고서, 커밋 SHA |
+
+10턴에서도 미완이면 거기서 멈추고 §5 보고 형식(테스트 red 로 남기고 `RESULT.ok=false`).
+
+## 1. 이미 확인된 사실 — 재조사 금지 (2026-12-16 16:0x, `87952d7` + #375)
+
+1. **`studio/ref_analyze.py` = 727줄, 이번에 수정할 곳(현재 줄 번호)**:
+   - 36 `from studio import gemini_text, ref_db` → 여기에 `ref_vision` 추가.
+   - 297 `def build_prompt(signals: dict) -> str:` — `sig = json.dumps(signals, ensure_ascii=False)[:12000]` → … → `f"{ITEMS_LIMIT_HINT}\n"` → `f"형식 예시(값은 자리 표시): …"` → `f"[신호] {sig}\n"` → 마지막 문장. `return (` 안의 인접 문자열이다.
+   - 412 `def normalize_axes(axes: dict) -> dict:` — `quality` 를 4키(`confidence, analyzed_by, model_runs, manual_check`)로 새로 만든다 → **`vision` dict 가 있으면 보존하도록 한 곳 수정**.
+   - 447 `AXIS_SPLIT_SPECS` — `"video_and_effects"` 와 `"borrowed_sources"` 의 신호 키 튜플 끝에 `"vision_cuts"` 추가.
+   - 664 `def analyze(target: str, *, dry_run: bool = False, force: bool = False, db_path=None, db_dir=None, generate_fn=None) -> dict:` — dry-run plan dict(`"steps": [...]`), `if not force and ref_db.record_exists(...)`, `tmp = Path(tempfile.mkdtemp(prefix="ref_analyze_"))`, `try:` 안: `meta = fetch_metadata(...)` → `transcript = fetch_subtitles(video_id, tmp)` → `media = download_media(video_id, tmp)` → `cut_times = detect_scene_changes(media)` → `wav = extract_wav(media, tmp / "audio.wav")` → `silences` → `prosody` → `signals = {...}` → `prompt = build_prompt(signals)` → `axes, model_info = analyze_three_axes(signals, prompt=prompt, generate_fn=generate_fn or gemini_text.generate)` → `record = build_record(...)` → `saved = ref_db.save_record(...)`. `finally: shutil.rmtree(tmp, ignore_errors=True)` + `SHORTS_CLOUD_FIRST` 복원.
+   - 708 `def main(argv=None) -> int:` — argparse `target`, `--dry-run`, `--force`, `--db`, `--db-dir`; `analyze(a.target, dry_run=a.dry_run, force=a.force, db_path=a.db, db_dir=a.db_dir)`.
+2. **기존 373 테스트가 깨지면 안 된다 — 특히 `test_analyze_end_to_end_mocked_and_temp_deleted` 는 호출 순서 `["meta","subs","media","scene","wav","silence","prosody","generate"]` 를 정확 비교한다.** 그래서 `extract_keyframes` 는 **`media_path` 가 실제 파일이 아니면 subprocess 를 부르지 않고 `[]`** 를 돌려준다(373 mock 의 media 는 존재하지 않는 경로다 → Vision 이 조용히 빈 결과). 또 `analyze(dry_run=True)` 는 plan dict 출력만 바꾸고 **반환 dict `{"ok": True, "dry_run": True, "video_id": ...}` 는 그대로**(373 `test_dry_run_no_calls` 가 정확 비교). 373 테스트 파일은 수정 금지.
+3. **`studio/gemini_text.py` 에 Ollama 호출 관례**가 있다: `OLLAMA_CHAT_API = "http://127.0.0.1:11434/api/chat"` · `ollama_models(transport=None)` 가 `/api/tags` → `{"models": [{"name": ...}]}`. `ref_vision.py` 는 **stdlib `urllib.request` 로 직접 `/api/chat`** 을 부르고(모델 `qwen3-vl:8b`), 테스트용 `transport` 콜러블을 주입받는다. `gemini_text` 의 체인은 건드리지 않는다.
+4. **Ollama Vision `/api/chat` 요청 형식**: `{"model": "qwen3-vl:8b", "messages": [{"role": "user", "content": "<프롬프트>", "images": ["<base64 jpeg>"]}], "stream": false, "format": "json", "options": {"temperature": 0.1, "num_ctx": 4096}}` → 응답 `{"message": {"content": "{\"layout\": ...}"}}`. 연결 거부·HTTP 404(model not found)·타임아웃·깨진 JSON 은 **예외를 밖으로 던지지 않고 그 프레임을 건너뛴다**(전부 실패면 `[]`).
+5. **레코드 스키마(`ref_db.validate_record`)**: `source`, `hook`, `video_and_effects`(dict), `voice_delivery`(dict), `borrowed_sources`(list), `remotion_mapping`, `quality` 필수. `cuts[]` 는 dict 아무 키나 허용(`intent`·`caption{}` 포함). `borrowed_sources[]` 원소: `kind, at, dur, provenance, credit_shown, credit_text, license_pattern, note`. `quality` 에 임의 키(`vision`) 추가 가능 — 단 `normalize_axes` 가 `vision` 을 보존하도록 고쳐야 최종 레코드에 남는다(§2-C).
+6. **`#375` 뒤 `ref_batch`**: `python -m studio.ref_batch --limit 1 --min-duration 30 --max-duration 130` 은 `viral_radar.db`(`RADAR_DB` 미지정 시 `data/viral_radar.db`)에서 `views>=10000`·미분석·길이 30~130초 후보를 골라 `ref_analyze.analyze(t, force=False, db_path=..., db_dir=...)` 를 부른다 → **`analyze()` 기본값이 Vision 켜짐이면 배치가 자동으로 Vision 을 탄다**. 끝나면 `ref_db.list_records` 로 레코드를 다시 읽어 `render_summary` → `out/ref_summary_latest.md` + `resolve_drive_dir()` 의 `ref_reports/ref_summary_latest.md`(집 PC `G:\내 드라이브\shorts-queue\ref_reports\ref_summary_latest.md`)에 원자적 쓰기. 타임라인표(`_row_screen`/`_row_media`/`_row_caption`)는 `cuts[].intent`·`borrowed_sources[].note`·`cuts[].caption.emphasis_color` 를 읽는다.
+7. **Ollama 모델 확인(턴 1, 실측 기록)**: `$PY -c "from studio import gemini_text as g; print([m for m in g.ollama_models() if 'vl' in m.lower()])"` 가 빈 리스트면 `ollama pull qwen3-vl:8b` 1회 시도(무료 로컬 모델, 최대 15분). 그래도 없으면 코드·테스트는 그대로 진행하고 실측에서는 Vision 이 조용히 빈 결과로 폴백된 사실을 보고서에 적는다(지어내지 않는다).
+8. **테스트 환경**: `tests/conftest.py` 가 `SHORTS_SKIP_VRAM_FREE=1`·`SHORTS_NO_LLM_FALLBACK=1` 을 건다. 새 테스트는 `monkeypatch` 로 `ref_vision.subprocess.run`·`transport`·`ref_analyze` 의 단계 함수를 가짜로 바꾼다(실제 ffmpeg·Ollama·yt-dlp·네트워크 0). `tmp_path`만 사용한다.
+9. **무료 코더 한도(#374 실측)**: `edit` 은 `old` 가 파일에서 **정확히 1곳** 일치해야 성공. 모델 1회 출력 ≤2048토큰 → **20~25줄** 청크. 응답은 도구 JSON 하나만(`write`/`edit`/`read`/`run`/`done`). **`--cloud-first`** 로 돌리고, 지시서 마지막 줄에 `성공 즉시 done 도구를 불러라` 를 넣는다. 새 파일(`ref_vision.py`)은 T1 이 `write`(마지막 줄 `# ==== NEXT ====`), 이후 청크는 `edit{old:"# ==== NEXT ====", new:"<코드>\n\n# ==== NEXT ===="}`, 마지막 청크는 마커를 남기지 않는다. `ref_analyze.py` 수정도 이어지는 구간은 같은 마커 방식을 쓴다.
+10. **`.gitignore`**: `data/`·`out/`·`output/` → 생성물 커밋 금지. 테스트 실행: `$PY -m pytest tests/test_ref_vision_376.py tests/test_ref_analyzer_373.py tests/test_ref_batch_374.py tests/test_ref_batch_375.py tests/test_queue_store.py -q` (`test_ref_batch_375.py` 는 있으면 포함).
+
+## 2. 산출물 구조
+
+### 2-A. 설계서 `docs/specs/376_ref_vision_design.md` (클로드, 턴 2)
+
+목차 고정: 1 목적·범위(기존 373 동작 유지 + 아래 변경) · 2 변경 전/후 함수 계약 표(§2-C 그대로) · 3 `ref_vision.py` 상수 5개 + ffmpeg 명령 전문 · 4 Ollama `/api/chat` 요청/응답·타임아웃·실패 처리 · 5 병합 규칙(§2-C `merge_vision`) · 6 `analyze()` 단계 순서와 임시 디렉토리(`tmp/"kf"`) · 7 청크 분할표(§2-E) · 8 위험 4개와 대응(①373 테스트 정확 순서·정확 반환 → media 미존재 시 subprocess 0 + dry-run 반환 유지 ②`edit` old 불일치 → read 로 정확 문자열 복사 ③모델 미설치·Ollama 꺼짐 → 전부 빈 리스트 폴백 ④`qwen3-vl:8b` 응답이 코드펜스/비JSON → 펜스 벗기고 `{...}` 추출, 실패 프레임만 건너뜀).
+
+### 2-B. 테스트 계약 `tests/test_ref_vision_376.py` (클로드, 턴 3, **15개** · 네트워크 0 · 실제 Ollama 0 · 실제 DB 0)
+
+공개 이름·시그니처만 고정(§2-C). 내부 헬퍼 이름은 고정하지 않는다. 실제 ffmpeg 를 부르지 않는다(monkeypatch).
+
+1. **키프레임 추출 명령**: `subprocess.run` 가짜(마지막 인자 path 에 파일을 만들고 rc 0 반환, 호출 기록). `extract_keyframes("media.mp4", [0.0, 2.5], tmp_path, max_frames=8, size=448)` → 결과 2개(`t` float, `path` 존재), 기록된 명령에 `-ss` `0.000`/`2.500` · `-i` · `-frames:v 1` · `-vf`(문자열에 `448`) · 마지막 인자 `.jpg`.
+2. **정렬·중복 제거·최대 8장**: 타임스탬프 20개(섞임·중복) → 결과·ffmpeg 호출 ≤8, `t` 오름차순 유일; `max_frames=3` → 3회; 빈 리스트 → `[]`(호출 0).
+3. **media 없음·ffmpeg 실패 안전**: 존재하지 않는 media → `[]` 이고 `subprocess.run` 호출 **0**; rc=1 → 건너뜀; `subprocess.run` 이 `TimeoutExpired`/`FileNotFoundError` → 예외 없이 `[]`.
+4. **Ollama 응답 파싱**: jpg 바이트 파일 준비, fake `transport(req, timeout=None)` 가 요청 기록 후 `{"message": {"content": "```json\n{\"t\": 999, \"layout\": \"좌우 분할\", \"caption_style\": \"노랑 하단 강조\", \"technique\": \"줌인\", \"borrowed_visual\": \"환율 차트\", \"why_used\": \"급락을 한눈에 보여주려고\"}\n```"}}` 반환 → `analyze_keyframes(frames, {1.0: "자막"}, transport=fake)` 결과 1개, `t == 1.0`(모델이 준 999 무시), 5개 필드 문자열 일치. 기록된 요청 URL 이 `/api/chat` 으로 끝남, 본문 `model == "qwen3-vl:8b"`, `stream is False`, `format == "json"`, `messages[0]["images"][0]` == jpg 의 base64, `messages[0]["content"]` 에 자막 `"자막"` 포함.
+5. **구간 자막 매핑**: `subtitles_by_ts` 가 `{2.5: "자막A", "5.0": "자막B"}` 일 때 `t=2.5` 프레임 프롬프트에 `자막A`, `t=5.0` 에 `자막B`; 키가 없는 t 도 예외 없이 빈 자막으로 호출.
+6. **오프라인 폴백**: `transport` 가 `ConnectionRefusedError`(또는 `urllib.error.URLError`)를 던짐 → `[]`; `frames=[]` → `[]`(transport 호출 0).
+7. **모델 없음·깨진 JSON**: transport 응답이 `{"error": "model 'qwen3-vl:8b' not found"}` → `[]`; content 가 `"not json"` → `[]`; 프레임 2개 중 1개만 깨졌으면 정상 1개만 반환.
+8. **`keyframe_times`·`subtitles_by_ts`**: `keyframe_times([2, 5, 9], 12, 8) == [2.0, 5.0, 9.0]`; `keyframe_times([], 40)` 은 길이 8·오름차순·`0 < t < 40`; `keyframe_times(list(range(1, 30)), 60)` 은 길이 8; 범위 밖(`>=duration`)은 제외; `subtitles_by_ts("가나다라마바사아자차", 10.0, [5.0])` → `{5.0: <비어있지 않은 문자열>}` 이고 `subtitles_by_ts("", 10.0, [1.0])[1.0] == ""`.
+9. **프롬프트에 Vision 블록**: `build_prompt(signals_with_vision)` 에 `[Vision 키프레임 분석]` 과 layout·why_used 문자열이 들어가고, `vision_cuts` 가 없으면 그 표시가 없다(기존 373 `test_build_prompt_contains_signals_and_axes` 유지).
+10. **`merge_vision` 병합**: cut `{"idx":1,"start":0.0,"dur":3.0,"caption":{}}`, borrowed `[{"kind":"article_capture","at":1.0,"dur":2.0}]`, vision `[{"t":1.2,"layout":"분할","caption_style":"노랑 하단","technique":"줌인","borrowed_visual":"환율 차트","why_used":"급락 강조"}]` → cut `intent` 에 `분할`·`줌인`, cut `caption.emphasis_color` 에 `노랑 하단`, borrowed[0] `note` 에 `급락 강조`(그리고 `환율 차트`), `video_and_effects.captions.vision_emphasis` 에 `노랑 하단`, `quality.vision["frames"] == 1`, `quality.vision["model"] == "qwen3-vl:8b"`. 또 `normalize_axes(axes)` 를 거친 뒤에도 `quality["vision"]` 이 남는다.
+11. **빈 결과는 무변경**: `merge_vision(axes, [])` 또는 `None` → axes 의 기존 값 그대로, `quality.vision` 추가 안 함.
+12. **컷·차용자료가 없을 때 생성**: `cuts=[]`, `borrowed_sources=[]`, vision `t=4.0` → cuts 1개 새로 만들어 `start≈4.0`, `intent` 채움; borrowed 1개 새로 만들어 `kind == "screen_capture"`, `at≈4.0`, `note` 에 why_used.
+13. **`analyze()` 통합 + 임시 키프레임 삭제**: 기존 373 `_mock_pipeline` 처럼 단계 함수를 monkeypatch(`media.mp4` 를 실제 파일로 만들 것) + `ref_vision.extract_keyframes` 가 `out_dir/kf_00.jpg` 를 실제 생성하고 `[{"t":1.0,"path":...}]` 반환 + `ref_vision.analyze_keyframes` 가 vision 리스트 반환(받은 `subtitles_by_ts` 기록) + `analyze_three_axes` 가 받은 `signals` 기록 후 `(axes, info)` 반환 → `analyze(VID, db_path=…, db_dir=…)` 성공, 기록된 `signals["vision_cuts"]` 비어있지 않음, 저장 레코드의 `cuts[0]["intent"]`·`borrowed_sources[0]["note"]` 에 vision 값이 들어감, `quality.vision.frames == 1`, **호출이 끝나면 생성했던 `kf_00.jpg` 와 그 디렉토리가 존재하지 않는다**(임시 디렉토리 `rmtree`).
+14. **`--no-vision` 비활성**: `ref_vision.extract_keyframes`/`analyze_keyframes` 를 `_boom` 으로 monkeypatch 하고 `analyze(VID, use_vision=False, …)` → 성공, `signals` 에 `vision_cuts` 없음(또는 빈 값), boom 미발생. `main([VID, "--dry-run", "--no-vision"])` rc 0, 출력 JSON 의 `"vision"` 이 false(기본 `--dry-run` 출력에는 `"vision": true` 와 qwen3-vl 언급 스텝 존재).
+15. **Vision 실패 폴백**: `ref_vision.extract_keyframes` 가 `RuntimeError` 를 던져도 `analyze()` 는 성공해 레코드를 저장하고 `quality` 에 `vision` 키가 없다; `analyze_keyframes` 가 예외를 던져도 동일.
+
+- 회귀(별도 실행): `tests/test_ref_analyzer_373.py`(수정 0) + `tests/test_ref_batch_374.py` + `tests/test_ref_batch_375.py`(있으면) + `tests/test_queue_store.py` 전부 통과.
+
+### 2-C. 함수 계약 (시그니처 고정)
+
+```python
+# studio/ref_vision.py (신규 ~130줄)
+VISION_MODEL = "qwen3-vl:8b"
+OLLAMA_URL = "http://localhost:11434"
+MAX_FRAMES = 8
+FRAME_SIZE = 448
+FIELDS = ("layout", "caption_style", "technique", "borrowed_visual", "why_used")
+
+def extract_keyframes(media_path, timestamps, out_dir, max_frames=8, size=448) -> list[dict]
+def analyze_keyframes(frames, subtitles_by_ts, model="qwen3-vl:8b",
+                      ollama_url="http://localhost:11434", timeout=120, transport=None) -> list[dict]
+```
+
+- `extract_keyframes`: `Path(media_path).is_file()` 가 거짓이면 **subprocess 호출 없이 `[]`**. 타임스탬프 float 변환·음수 제외·중복 제거·정렬 뒤 `max_frames` 보다 많으면 **균등 간격 선택**(첫·마지막 포함, 최대 8). `out_dir` 생성 후 각 t 마다 `ffmpeg -y -hide_banner -loglevel error -ss {t:.3f} -i {media} -frames:v 1 -vf scale={size}:{size}:force_original_aspect_ratio=decrease -q:v 3 {out_dir}/kf_{i:02d}_{t:07.2f}.jpg` (`subprocess.run(..., capture_output=True, text=True, timeout=30)`). rc==0 이고 파일이 있고 크기>0 인 것만 `{"t": round(float(t),3), "path": str(dest)}` 로 반환. 모든 예외는 그 프레임만 건너뛴다(절대 밖으로 던지지 않는다).
+- `analyze_keyframes`: `frames` 는 `[{"t": float, "path": str}]`. 각 프레임: 파일 읽어 base64(ascii) → 프롬프트(한국어, 프레임은 유튜브 숏폼/뉴스 레퍼런스의 한 장면, **아래 5개 키의 JSON 객체 하나만 출력·코드펜스 금지**: `layout`(분할/앵커/전체자막/자료화면 등 화면 구성·대비), `caption_style`(자막 색·위치·강조), `technique`(줌인/패닝/전환), `borrowed_visual`(차용 이미지·기사·그래프), `why_used`(왜 이 자료·연출을 썼는지); 각 40자 이내; `시간(초): {t:.2f}` · `구간 자막: {subtitle[:400]}` 포함). 자막은 `subtitles_by_ts` 에서 `t`(float 키) → `str(t)` → 절댓값 차 1.5초 이내 가장 가까운 키 순으로 조회, 없으면 `""`. 요청: `POST {ollama_url.rstrip('/')}/api/chat`, body 위 §1-4, `transport` 가 있으면 `transport(req, timeout=timeout)` 호출(테스트), 없으면 `urllib.request.urlopen(req, timeout=timeout)` → `json.loads(res.read().decode('utf-8'))`. 응답 `message.content` 에서 코드펜스 벗기고 첫 `{` ~ 마지막 `}` 로 `json.loads` → dict 아니면 그 프레임 건너뜀. 결과 item = `{"t": t}` + `FIELDS` 각 값을 `" ".join(str(v).split())[:200]`(없으면 `""`). 어떤 예외도 밖으로 던지지 않고 그 프레임을 건너뛴다. 전부 실패면 `[]`.
+
+```python
+# studio/ref_analyze.py (수정)
+from studio import gemini_text, ref_db, ref_vision
+
+def keyframe_times(cut_times, duration, max_frames: int = 8) -> list[float]
+def subtitles_by_ts(transcript: str, duration, times, window: float = 1.5) -> dict
+def _s(v) -> str
+def _vision_cut(cuts: list, t: float) -> dict
+def _vision_borrow(borrowed: list, t: float, visual: str, why: str) -> None
+def merge_vision(axes: dict, vision_cuts: list) -> dict
+def normalize_axes(axes: dict) -> dict   # quality.vision 보존 추가
+def analyze(target: str, *, dry_run: bool = False, force: bool = False, db_path=None, db_dir=None,
+            generate_fn=None, use_vision: bool = True) -> dict
+def main(argv=None) -> int   # --no-vision 추가
+```
+
+- `keyframe_times`: `cut_times` 중 `0 <= t` 이고 `duration>0` 이면 `t < duration` 인 것만 float(3자리)로 중복 제거·정렬. 비어 있으면 `duration>0` 일 때만 `[round(dur*(i+0.5)/max_frames, 3) for i in range(max_frames)]` 의 `< dur` 값들. `max_frames` 보다 많으면 균등 간격(첫·마지막 포함)으로 `max_frames` 개.
+- `subtitles_by_ts`: `transcript` 를 앞에서부터 시간 비례(문자 인덱스 `int(len*max(0,t-window)/dur)` : `int(len*min(dur,t+window)/dur)`)로 잘라 `{round(float(t),3): 조각.strip()}`; transcript 없거나 dur<=0 이면 모든 t 에 `""`.
+- `_s`: None → `""`, 공백 정리 후 `[:200]`.
+- `_vision_cut(cuts, t)`: `start-0.25 <= t <= start+max(dur,0)+0.25` 인 첫 cut 반환 → 없으면 start 가 가장 가까운 cut(차 ≤1.0초) → 없으면 `{"idx": len(cuts)+1, "start": round(t,3), "dur": 0.0, "role": "evidence", "shot": "wide", "caption": {}}` 를 cuts 에 append 후 반환.
+- `_vision_borrow(borrowed, t, visual, why)`: `note = (visual + " — " + why) if (visual and why) else (why or visual)`; `at-1.5 <= t <= at+max(dur,0)+1.5` 인 borrowed 가 있으면 `note` 를 `note[:300]` 으로 설정; 없으면 `{"kind": "screen_capture", "at": round(t,3), "dur": 0.0, "provenance": "", "credit_shown": None, "credit_text": "", "license_pattern": "기타", "note": note[:300]}` append.
+- `merge_vision(axes, vision_cuts)`: `vision_cuts` 에서 dict 만 최대 8개 추출. 비었거나 axes 가 dict 아니면 axes 그대로 반환(무변경). `ved = video_and_effects`(dict 아니면 새로), `cuts`/`borrowed_sources` 정리, `caps = captions`(dict 아니면 새로). 각 item(유효한 float `t` 만): `cut = _vision_cut(cuts, t)`; `layout`·`technique` 중 비어있지 않은 값을 `" · ".join(...)[:200]` 로 `cut["intent"]` 덮어쓰기(둘 다 없으면 그대로); `caption_style` 이 있으면 (a) styles 에 추가, (b) `cut["caption"]`(dict 아니면 생성)의 `emphasis_color` 가 비었으면 `style[:80]` 설정, (c) `caps["style"]` 이 비었으면 `style[:120]` 설정; `borrowed_visual`·`why_used` 중 하나라도 있으면 `_vision_borrow(borrowed, t, visual, why)`. 끝나고 styles 가 있으면 `caps["vision_emphasis"] = " · ".join(dict.fromkeys(styles))[:240]`. `quality`(dict 아니면 생성)에 `"vision": {"model": "qwen3-vl:8b", "frames": len(items)}` 설정. 반환 axes.
+- `normalize_axes`: `quality` 결과 dict 에 `**({"vision": q["vision"]} if isinstance(q.get("vision"), dict) else {})` 를 추가해 `vision` 을 보존(없으면 기존과 완전히 동일).
+- `analyze(...)`: `use_vision: bool = True` 추가. dry-run plan dict 에 `"vision": bool(use_vision)` 추가, `steps` 에 vision 이 켜졌을 때만 `"로컬 qwen3-vl:8b 키프레임 Vision(최대 8장, 448px)"`(3축 스텝 앞) — **반환 dict 는 기존 그대로**. 본 실행 `try:` 안, `cut_times = detect_scene_changes(media)` 다음 줄에:
+  ```python
+  vision_cuts = []
+  if use_vision:
+      try:
+          vt = keyframe_times(cut_times, meta.get("duration"))
+          frames = ref_vision.extract_keyframes(media, vt, tmp / "kf", max_frames=8, size=448)
+          subs = subtitles_by_ts(transcript, meta.get("duration"), [f.get("t") for f in frames])
+          vision_cuts = ref_vision.analyze_keyframes(frames, subs, model=ref_vision.VISION_MODEL,
+                                                     ollama_url=ref_vision.OLLAMA_URL)
+      except Exception:
+          vision_cuts = []
+  ```
+  `signals` dict 에 `use_vision` 일 때만 `"vision_cuts": vision_cuts` 추가(꺼져 있으면 키 없음). `axes, model_info = analyze_three_axes(...)` **다음 줄**에 `if vision_cuts and isinstance(axes, dict): merge_vision(axes, vision_cuts)`. 임시 키프레임은 `tmp/"kf"` 안에 있으므로 기존 `finally: shutil.rmtree(tmp, ignore_errors=True)` 가 그대로 지운다(추가 삭제 코드 불필요, `finally` 는 수정하지 않는다).
+- `build_prompt(signals)`: 기존 반환식 안 `f"{ITEMS_LIMIT_HINT}\n"` **바로 뒤·다음 줄(`f"형식 예시…"`) 앞**에 vision 블록을 넣는다. 파이썬 인접 문자열 사이에 식을 끼우면 SyntaxError 이므로 `old` 는 두 줄(`f"{ITEMS_LIMIT_HINT}\n"` + `f"형식 예시(값은 자리 표시): …"`)을 포함하고 `new` 는 `f"{ITEMS_LIMIT_HINT}\n"` + `+ (("[Vision 키프레임 분석] 로컬 qwen3-vl:8b 가 실제 화면을 본 결과다. layout·technique 는 해당 시간대 cuts[].intent 에, borrowed_visual·why_used 는 borrowed_sources[].note 에, caption_style 은 captions 에 반영하라: " + json.dumps(signals.get("vision_cuts"), ensure_ascii=False)[:3500] + "\n") if signals.get("vision_cuts") else "")` + `+ f"형식 예시(값은 자리 표시): …"` 로 두 줄을 `+` 로 잇는다(없으면 빈 문자열). `[신호]` 앞에 오게 해 12,000자 절단에 잘리지 않게 한다.
+- `AXIS_SPLIT_SPECS`: `video_and_effects` 와 `borrowed_sources` 의 신호 키 튜플 끝에 `"vision_cuts"` 추가.
+- `main`: `ap.add_argument("--no-vision", action="store_true", help="로컬 qwen3-vl:8b 키프레임 Vision 분석 끄기")` 추가, 호출을 `analyze(a.target, dry_run=a.dry_run, force=a.force, db_path=a.db, db_dir=a.db_dir, use_vision=not a.no_vision)` 로.
+
+### 2-D. 코더 지시서 템플릿 (클로드가 턴 4에서 20장)
+
+```
+[청크 {n}/20] {파일} 의 한 부분만 만든다/고친다. 다른 파일은 절대 건드리지 않는다.
+새 파일이면 write, 기존 파일이면 먼저 read 로 파일을 읽어 old 문자열을 파일에서 그대로 복사했는지 확인한다.
+도구: {"tool":"write","args":{"path":"studio/ref_vision.py","content":"<아래 코드 + \n\n# ==== NEXT ====\n"}}
+또는 {"tool":"edit","args":{"path":"...","old":"<파일과 정확히 1곳 일치하는 기존 문자열>","new":"<아래 코드>"}}
+{교체/삽입할 코드와 규칙 — 20~25줄 이하}
+규칙:
+- 시그니처·상수 이름을 그대로 쓴다. 타입힌트 유지. print·이모지·→ 금지(cp949).
+- 따옴표는 바깥 ", 안쪽 ' 위주로. 새 함수만 이번 청크에 쓴다.
+- 응답은 도구 JSON 하나만(설명·인사·코드펜스 금지). 성공 즉시 done 도구를 불러라.
+```
+
+### 2-E. 청크 분할표 (20~25줄 · 20장)
+
+| 청크 | 파일·고치는 곳 | 내용 | 줄 수 |
+|---|---|---|---|
+| T1 `T1_vision_head` | `studio/ref_vision.py` 신규(write) | docstring + imports(base64,json,re,subprocess,urllib.request,Path) + 상수 5개 + `_pick_times` + `# ==== NEXT ====` | ≤25 |
+| T2 `T2_extract` | 마커 교체 | `extract_keyframes` + 마커 | ≤24 |
+| T3 `T3_json_helpers` | 마커 교체 | `_parse_json` + `_clean` + 마커 | ≤20 |
+| T4 `T4_prompt_sub` | 마커 교체 | `build_prompt`(프레임용) + `_lookup_sub` + 마커 | ≤25 |
+| T5 `T5_request` | 마커 교체 | `_request_ollama` + 마커 | ≤16 |
+| T6 `T6_analyze_kf` | 마커 교체(마커 제거) | `analyze_keyframes` | ≤26 |
+| T7 `T7_import` | `studio/ref_analyze.py` import 줄 | `from studio import gemini_text, ref_db` → `..., ref_vision` | 1 |
+| T8 `T8_prompt_vision` | `build_prompt` 반환식 | `f"{ITEMS_LIMIT_HINT}\n"` 뒤에 vision 블록 결합 추가 | ≤8 |
+| T9 `T9_times_analyze` | `def analyze(` 2줄 앞 삽입 | `keyframe_times` + `subtitles_by_ts` + `# ==== NEXT ====` + `def analyze(target: str, *, dry_run: bool = False, force: bool = False, db_path=None, db_dir=None,\n            generate_fn=None, use_vision: bool = True) -> dict:` (기존 2줄 시그니처 교체) | ≤25 |
+| T10 `T10_vision_cut` | 마커 교체 | `_s` + `_vision_cut` + 마커 | ≤22 |
+| T11 `T11_borrow` | 마커 교체 | `_vision_borrow` + 마커 | ≤16 |
+| T12 `T12_merge_a` | 마커 교체 | `merge_vision` 앞부분(items/ved/cuts/caps/borrowed/styles + loop 시작) + 마커 | ≤25 |
+| T13 `T13_merge_b` | 마커 교체(마커 제거) | `merge_vision` 뒷부분(loop 몸통 + styles/quality/return) | ≤25 |
+| T14 `T14_normalize_vision` | `normalize_axes` quality dict | vision 보존 1줄 추가 | ≤4 |
+| T15 `T15_dryrun_plan` | `analyze()` dry-run plan | `"vision": bool(use_vision)` + steps vision 스텝 | ≤8 |
+| T16 `T16_vision_block` | `cut_times = detect_scene_changes(media)` 다음 | §2-C `vision_cuts = []` 블록 | ≤14 |
+| T17 `T17_signals` | `signals = {…}` | `use_vision` 일 때 `vision_cuts` 키 추가 | ≤6 |
+| T18 `T18_merge_call` | `analyze_three_axes(...)` 다음 | `if vision_cuts ... merge_vision(axes, vision_cuts)` | ≤3 |
+| T19 `T19_cli_novision` | `main()` argparse + `analyze(...)` 호출 | `--no-vision` 추가 + `use_vision=not a.no_vision` (edit 2회) | ≤6 |
+| T20 `T20_split_keys` | `AXIS_SPLIT_SPECS` 두 튜플 | 신호 키 튜플 끝에 `"vision_cuts"` 추가 (edit 2회) | ≤4 |
+
+- 청크마다 코더 호출 후 확인: `$PY -c "import ast,pathlib;ast.parse(pathlib.Path('studio/ref_vision.py').read_text(encoding='utf-8'));print('AST OK')"` · `grep -n "^def \|^# ==== NEXT" studio/ref_vision.py | tail -6` (ref_analyze 도 동일).
+- 코더 실행(청크당 1회):
+  `mkdir -p data/ref_vision_coder && $PY -m studio.fallback_coder --task docs/specs/376_coder_tasks/T1_vision_head.txt --max-turns 5 --cloud-first 2>&1 | tee -a data/ref_vision_coder/coder_log_376.txt`
+  실패 청크만 같은 지시서로 1회 재호출, 첫 줄에 `이전 호출은 파일을 고치지 않았다. 지금 바로 도구로 쓴다.` 추가. 청크 사이 `sleep 2`. `old` 불일치가 실패 1순위 — 지시서 `old` 는 파일의 탭·공백·빈 줄까지 그대로.
+
+### 2-F. 수리 규칙 (STANDARDS.md §0)
+
+1. `pytest` 실패 → 실패 트레이스백 요지를 담은 새 지시서 `docs/specs/376_coder_tasks/F{n}_{대상}.txt` 로 **코더 재호출**(`old`/`new` 부분 수정만, 전체 재작성 금지).
+2. 코더를 2회 더 불러도 같은 지점이 안 고쳐지면 **그때만** 클로드가 최소 패치 **≤15줄** — 줄 번호·이유·줄 수를 보고서에 적는다(`claude_code_lines: N`).
+3. 15줄을 넘길 것 같으면 멈추고 §5 보고(테스트 red, `RESULT.ok=false`).
+
+## 3. 동작 규칙 요약 (테스트·게이트가 보는 것)
+
+1. `analyze()` 기본 `use_vision=True` → 임시 `media` 가 실제 파일일 때만 컷 타임스탬프(최대 8, 448px JPEG) 추출 → `qwen3-vl:8b` `/api/chat` 에 `[이미지 base64 + 구간 자막]` → 각 항목 `{t, layout, caption_style, technique, borrowed_visual, why_used}` → `signals["vision_cuts"]`.
+2. Vision 결과는 프롬프트(`[Vision 키프레임 분석]`)와 최종 레코드(`cuts[].intent` ← layout·technique, `borrowed_sources[].note` ← borrowed_visual·why_used, `cuts[].caption.emphasis_color`·`captions.vision_emphasis` ← caption_style)에 반영된다.
+3. Ollama 꺼짐·모델 미설치·타임아웃·깨진 JSON → 예외 없이 `[]` → 기존 텍스트·음성 3축 파이프라인이 그대로 성공한다(폴백).
+4. `--no-vision`(CLI) / `use_vision=False`(함수) 이면 `ref_vision` 을 전혀 부르지 않는다.
+5. 임시 키프레임 이미지는 `tmp/"kf"` 안에만 만들고 기존 `finally` 의 `shutil.rmtree(tmp)` 로 지운다.
+6. `--dry-run` 은 네트워크·ffmpeg·Ollama 호출 0, rc 0, plan 에 `"vision": true`(또는 false)·vision 스텝 표시, **반환 dict 는 기존 그대로**.
+
+## 4. 게이트 G0~G9 (실측)
+
+```bash
+$PY -m studio.fallback_coder --check
+$PY -c "from studio import gemini_text as g; print([m for m in g.ollama_models() if 'vl' in m.lower()])"
+$PY -m pytest tests/test_ref_vision_376.py tests/test_ref_analyzer_373.py tests/test_ref_batch_374.py tests/test_queue_store.py -q
+$PY -c "import ast,pathlib;[ast.parse(pathlib.Path(p).read_text(encoding='utf-8')) for p in ('studio/ref_vision.py','studio/ref_analyze.py')];print('AST OK')"
+$PY -m studio.ref_analyze abcDEF12345 --dry-run
+$PY -m studio.ref_analyze abcDEF12345 --dry-run --no-vision
+$PY -m studio.ref_batch --dry-run --min-duration 30 --max-duration 130
+$PY -m studio.ref_batch --limit 1 --min-duration 30 --max-duration 130
+cat out/ref_summary_latest.md
+```
+
+| 게이트 | 통과 기준 |
+|---|---|
+| **G0** | 클로드가 직접 쓴 구현 줄 = **0**(`studio/ref_vision.py`·`studio/ref_analyze.py`). 최소 패치 예외는 ≤15줄 + 줄 번호·이유 보고. 클로드 턴 ≤8(하드 10) |
+| **G1** | 무료 코더 실측: 제공자 목록, 청크 20개 각각의 제공자/모델·턴·ok·실패 사유(전부 성공이 아니면 어느 청크가 왜) |
+| G2 | 신규 테스트 **15개** + 회귀(373·374·375(있으면)·queue_store) 전부 통과(네트워크·실제 Ollama·실제 DB 0). 373 테스트 파일 diff 0 |
+| G3 | `ref_analyze --dry-run` rc 0, 출력 JSON 에 `"vision": true` + qwen3-vl 스텝, `--dry-run --no-vision` 에선 `"vision": false`·스텝 없음. 네트워크·ffmpeg 호출 0 |
+| G4 | Ollama 확인 결과 원문(`ollama_models()` 중 vl 목록). 없으면 pull 1회 시도 결과까지. 실측 시 `qwen3-vl:8b` 가 실제로 응답했는지(요약/레코드의 `quality.vision`·`frames`) |
+| G5 | **샘플 실측 1회**: `$PY -m studio.ref_batch --limit 1 --min-duration 30 --max-duration 130` rc·후보 수·분석 건(영상 ID·제목·길이·경과) — 성공이면 `out/ref_summary_latest.md` 와 드라이브 `G:\내 드라이브\shorts-queue\ref_reports\ref_summary_latest.md` 가 **Vision 병합이 보이는 타임라인표**로 갱신되고 `data/reference_db/youtube/<vid>.json` 의 `quality.vision.frames > 0` 이며 vision 에서 온 `cuts[].intent`/`borrowed_sources[].note`/자막 색이 보인다. 후보 0건·실패면 원문 사유와 rc(1)를 적는다(지어내지 않는다). 후보 0건이면 **폴백 실측**: 이미 분석된 30~130초 영상 1편에 `$PY -m studio.ref_analyze <vid> --force` 실행 후 `$PY -m studio.ref_batch --urls <vid> --limit 1` 로 요약 md·드라이브 사본을 다시 쓰게 한다 |
+| G6 | 실제 실행 뒤 임시 키프레임 잔존물 0: `ls /tmp/ref_analyze_* 2>/dev/null`(또는 `$TEMP`)가 빈 결과(그리고 G2 통합 테스트가 `kf_*.jpg` 삭제를 검증) |
+| G7 | 보고서에 **새 `out/ref_summary_latest.md` 첫 레코드 블록 전문**과 드라이브 파일 갱신 시각·크기 (Vision 반영 근거 포함) |
+| G8 | `git status` 에 `data/`·`out/`·`output/`·`.env` 없음 · 바뀐 파일이 §0-2 목록 안에만 · `studio/ref_batch.py`·`ref_db.py`·`gemini_text.py`·`radar_db.py`·`tests/test_ref_analyzer_373.py` diff 0 |
+| G9 | `docs/reports/376_ref_vision_report.md` 존재 + `RESULT {…}` 1줄 + 코더/클로드 역할 표 |
+
+- G5 실측이 yt-dlp 봇체크·무료 LLM 쿼터·Ollama 실패로 안 되면 **rc 1 + 원문 사유**로 마감 가능 — 그때는 G2·G3 로 통과를 증명하고 수치를 지어내지 않는다.
+- 결과 로그에 `fallback` 라벨이 보이면(클로드 한도로 백업 전환) 이 지시서 전체가 코더 프롬프트로 들어간 것 — 신뢰하지 말고 보고서에 그 사실을 적는다.
+
+## 5. 보고서 `docs/reports/376_ref_vision_report.md` + 커밋
+
+- 구성: 맨 위 3줄(Vision 연동이 도는가 · 테스트 15개 통과인가 · 샘플 실측 1건 결과) → §0 6필드 → ⑦클로드 턴 표 → ⑧코더 실행 표 → 게이트 표 G0~G9 → **새 요약 md 첫 레코드 블록 인용**(G7) → `claude_code_lines` → 다음 후보 1~2줄.
+- 커밋: `git add docs/specs/376_ref_vision_design.md docs/specs/376_coder_tasks tests/test_ref_vision_376.py studio/ref_vision.py studio/ref_analyze.py docs/reports/376_ref_vision_report.md` → `git commit -m "feat(376): 로컬 qwen3-vl:8b 키프레임 Vision 분석 연동(448px 최대 8장→cuts/borrowed/captions 병합·실패 폴백·--no-vision) — 클로드 설계/구현 무료 5단 체인" && git pull --rebase --autostash && git push origin main`. **`queue/`·`data/`·`out/`·`output/`·`.env` 스테이징 금지.**
