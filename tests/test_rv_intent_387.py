@@ -156,7 +156,7 @@ def test_analyze_retries_once_with_longer_budget(tmp_path):
     def chat(host, payload, timeout=0):
         calls.append(payload); return {"message": {"content": "", "thinking": "음…"}}
     d = rv.analyze_intents(M, wd, chat_fn=chat, frame_fn=NOFRAME, limit=1)
-    assert len(calls) == 3 and calls[1]["options"]["num_predict"] == 600 and calls[1]["think"] is False
+    assert len(calls) == 3 and calls[1]["options"]["num_predict"] == 700 and calls[1]["think"] is False
     assert d["shots"]["1"]["ok"] is False and d["shots"]["1"]["error"] == "think_only"
 
 
@@ -238,10 +238,60 @@ def test_ask_ladder_uses_longer_budget_then_no_think():
         return seq[len(calls) - 1]
 
     r = rv._ask_one("질문", None, "m", "h", chat)
-    assert calls[0]["options"]["num_predict"] == 320
-    assert calls[1]["options"]["num_predict"] == 600
-    assert calls[2]["messages"][0]["content"].startswith("/no_think")
+    assert calls[0]["options"]["num_predict"] == 480
+    assert calls[0]["messages"][0]["content"].startswith("/no_think")
+    assert calls[1]["options"]["num_predict"] == 700
+    assert calls[1]["messages"][0]["content"].startswith("/no_think")
+    assert calls[2]["options"]["num_predict"] == rv.INTENT_RETRY_PREDICT
+    assert not calls[2]["messages"][0]["content"].startswith("/no_think")
     assert r["intent"] == GOOD and r["source"] == "content" and r["attempts"] == 3 and r["ok"] is True
+
+
+def test_looks_complete_and_trim():
+    assert rv.looks_complete("이 화면은 제품을 보여줍니다.")
+    assert rv.looks_complete("구매를 이끕니다")
+    assert not rv.looks_complete("이 화면은 제품을 보여주며, 새로운")
+    assert rv.trim_to_last_sentence("이 화면은 A를 보여줍니다. 그리고 B") == "이 화면은 A를 보여줍니다."
+    assert rv.trim_to_last_sentence("짧은") == ""
+
+
+def test_ask_starts_with_no_think_and_480():
+    calls = []
+
+    def chat(host, payload):
+        calls.append(payload)
+        return _resp(GOOD)
+
+    r = rv._ask_one("질문", None, "m", "h", chat)
+    assert calls[0]["messages"][0]["content"].startswith("/no_think")
+    assert calls[0]["options"]["num_predict"] == rv.INTENT_NO_THINK_PREDICT == 480
+    assert r["attempts"] == 1 and r["trimmed"] is False
+
+
+def test_ask_second_step_uses_700():
+    calls = []
+    seq = [_resp(""), _resp(GOOD)]
+
+    def chat(host, payload):
+        calls.append(payload)
+        return seq[len(calls) - 1]
+
+    r = rv._ask_one("질문", None, "m", "h", chat)
+    assert calls[1]["options"]["num_predict"] == rv.INTENT_NO_THINK_LONG_PREDICT == 700
+    assert calls[1]["messages"][0]["content"].startswith("/no_think")
+    assert r["attempts"] == 2 and r["ok"] is True
+
+
+def test_ask_trims_tail_and_marks():
+    def chat(host, payload):
+        return _resp("이 화면은 A를 보여줍니다. 그리고 B")
+
+    r = rv._ask_one("질문", None, "m", "h", chat)
+    assert r["intent"] == "이 화면은 A를 보여줍니다." and r["trimmed"] is True and r["ok"] is True
+
+
+def test_prompt_version_p3():
+    assert rv.INTENT_PROMPT_VERSION == "p3"
 
 
 def test_ask_last_resort_reads_thinking():
@@ -276,8 +326,8 @@ def test_clean_intent_normalises_cta():
     assert rv.clean_intent("CATALOG 를 보여 줍니다") == "CATALOG 를 보여 줍니다"
 
 
-def test_prompt_version_is_p2():
-    assert rv.INTENT_PROMPT_VERSION == "p2" and rv.INTENT_MIN_CHARS == 15
+def test_prompt_version_is_p3():
+    assert rv.INTENT_PROMPT_VERSION == "p3" and rv.INTENT_MIN_CHARS == 15
     assert rv.INTENT_RETRY_LONG_PREDICT == 600 and rv.INTENT_NO_THINK_PREFIX == "/no_think\n"
 
 

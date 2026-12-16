@@ -42,3 +42,7 @@ T0 상수·경로·캐시키 / T1 clean·parse·model_available / T2 prompt·pay
 - 반환·저장 키에 `source`("content"|"thinking")·`attempts` 추가, meta 에 `sources`.
 - `clean_intent` 는 `CAT` 를 `CTA` 로 정규화한다. 캐시 키는 p2 로 전부 갱신된다.
 - 알려진 한계: content 가 문장 중간에서 잘려도(num_predict 소진) 15자 이상이면 통과한다.
+
+## 10. #387c 완결 게이트
+
+사다리: `/no_think`+480, `/no_think`+700, 원문+400, thinking 추출. 각 단계에서 `looks_complete` 실패 시 `trim_to_last_sentence`, 15자 미만이면 다음 단계. 프롬프트 p3, 결과 `trimmed` 키.

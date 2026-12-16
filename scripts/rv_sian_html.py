@@ -405,13 +405,16 @@ import urllib.request
 
 # ---- #387 컷별 연출 의도 (로컬 Ollama qwen3-vl) ----
 INTENT_SCHEMA = "rv_intent_v1"
-INTENT_PROMPT_VERSION = "p2"
+INTENT_PROMPT_VERSION = "p3"
 INTENT_MODEL = "qwen3-vl:8b"
 INTENT_HOST = "http://127.0.0.1:11434"
 INTENT_NUM_PREDICT = 320
 INTENT_RETRY_PREDICT = 400
 INTENT_RETRY_LONG_PREDICT = 600
 INTENT_NO_THINK_PREFIX = "/no_think\n"
+INTENT_NO_THINK_PREDICT = 480
+INTENT_NO_THINK_LONG_PREDICT = 700
+
 INTENT_MIN_CHARS = 15
 INTENT_NUM_CTX = 8192
 INTENT_KEEP_ALIVE = "10m"
@@ -653,19 +656,39 @@ def intent_context(m: dict, shots: list[dict], segs: list, i: int, speeches: lis
     }
 
 
+SENT_END = (".", "!", "?", "…", "”", "’", ")", "다", "요", "죠", "음", "임", "함", "까", "네", "지")
+
+
+def looks_complete(s: str) -> bool:
+    """문장이 끝맺음으로 끝나는가."""
+    t = (s or "").rstrip()
+    return bool(t) and t.endswith(SENT_END)
+
+
+def trim_to_last_sentence(s: str) -> str:
+    """마지막 문장 끝(. ! ? …)까지만 남긴다. 15자 미만이면 빈 문자열."""
+    t = (s or "").rstrip()
+    idx = max(t.rfind(c) for c in ".!?…")
+    if idx < 0:
+        return ""
+    t = t[:idx + 1].strip()
+    return t if len(t) >= INTENT_MIN_CHARS else ""
+
+
 def _ask_one(prompt: str, image_b64: str | None, model: str, host: str, chat) -> dict:
     """의도 분석 요청을 재시도 사다리(320, 600, /no_think, thinking 추출)로 보낸다."""
     t0 = time.time()
-    steps = [(INTENT_NUM_PREDICT, prompt), (INTENT_RETRY_LONG_PREDICT, prompt),
-             (INTENT_NUM_PREDICT, INTENT_NO_THINK_PREFIX + prompt)]
+    steps = [(INTENT_NO_THINK_PREDICT, INTENT_NO_THINK_PREFIX + prompt),
+             (INTENT_NO_THINK_LONG_PREDICT, INTENT_NO_THINK_PREFIX + prompt),
+             (INTENT_RETRY_PREDICT, prompt)]
     thinkings: list[str] = []
     saw_short = False
     np_, raw, attempts = INTENT_NUM_PREDICT, 0, 0
 
-    def result(intent: str, ok: bool, error: str, source: str) -> dict:
+    def result(intent: str, ok: bool, error: str, source: str, trimmed: bool = False) -> dict:
         return {"intent": intent, "ok": ok, "error": error, "raw_len": raw, "num_predict": np_,
                 "elapsed_sec": round(time.time() - t0, 2), "image": bool(image_b64),
-                "source": source, "attempts": attempts}
+                "source": source, "attempts": attempts, "trimmed": trimmed}
 
     for np_, p in steps:
         attempts += 1
@@ -677,10 +700,13 @@ def _ask_one(prompt: str, image_b64: str | None, model: str, host: str, chat) ->
         if content:
             raw = len(content)
             intent = clean_intent(content)
+            was_trimmed = False
+            if intent and not looks_complete(intent):
+                intent = trim_to_last_sentence(intent)
+                was_trimmed = bool(intent)
             if len(intent) >= INTENT_MIN_CHARS:
-                return result(intent, True, "", "content")
-            if intent:
-                saw_short = True
+                return result(intent, True, "", "content", was_trimmed)
+            saw_short = True
     if thinkings:
         th = max(thinkings, key=len)
         sents = []
