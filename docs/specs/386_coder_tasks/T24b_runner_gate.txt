@@ -1,0 +1,8 @@
+[청크 24b] 파일 studio/queue/runner.py 의 한 곳만 고친다. 다른 파일 금지. edit 1번만 하고 성공(ok)하면 바로 {"tool":"done","args":{"summary":"완료"}} 를 낸다.
+step() 안에서 old(정확히 1곳, 2줄) =
+            if it["kind"] == "task":
+                if not self.bridge:
+new =
+            if it["kind"] == "task" and lane != "direct_script":
+                if not self.bridge:
+(첫 줄만 바뀐다: direct_script 는 bridge·claude 로그인 검사를 건너뛴다.)

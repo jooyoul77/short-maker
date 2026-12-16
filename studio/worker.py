@@ -83,7 +83,7 @@ from contextlib import nullcontext
 from datetime import datetime
 from pathlib import Path
 
-from studio import gitlock
+from studio import direct_lane, gitlock
 from studio.core.paths import ROOT, KitPaths, check_kit_name
 from studio.progress import NULL as NULL_PROGRESS, Progress
 
@@ -1029,6 +1029,63 @@ def process_direct(q: Path, f: Path, fh) -> bool:
     return ok
 
 
+def process_direct_lane(q: Path, f: Path, fh, result: dict | None = None) -> bool:
+    """직행 스크립트 레인(#386): 허용 목록 스크립트를 venv 파이썬으로 직접 실행.
+
+    이 레인은 외부 LLM 을 부르지 않는다 / 비용 0
+    """
+    result = {} if result is None else result
+    result.update(executed=False, rc=None, reason="", claude_cost=0.0)
+    done = q / "done"
+    failed = q / "failed"
+    done.mkdir(parents=True, exist_ok=True)
+    failed.mkdir(parents=True, exist_ok=True)
+    name = f.stem
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    try:
+        text = f.read_text(encoding="utf-8-sig")
+    except OSError as e:
+        result["reason"] = f"주문서 읽기 실패: {e}"
+        return False
+    try:
+        shutil.move(str(f), str(done / f"{stamp}_{f.name}"))
+    except OSError as e:
+        result["reason"] = f"done 이동 실패: {e}"
+        return False
+    result["executed"] = True
+    log(f"=== 직행 스크립트 시작: {name} ===", fh)
+    log_path = done / f"{stamp}_{name}_result.log"
+    try:
+        order = direct_lane.parse_order(text)
+    except ValueError as e:
+        res = {"ok": False, "rc": None, "seconds": 0.0, "claude_cost": 0.0, "script": "", "args": [], "error": f"검증 실패: {e}", "result": {"ok": False, "rc": None, "seconds": 0.0, "claude_cost": 0.0, "error": str(e)}, "stdout_tail": [], "stderr_tail": []}
+        log_path.write_text(direct_lane.format_report(name, None, res, []), encoding="utf-8")
+        result.update(ok=False, result=res["result"])
+        return _direct_fail(name, e, result, log_path, failed, fh)
+    order["name"] = order["name"] or name
+    res = direct_lane.run_order(order)
+    result.update(rc=res["rc"], claude_cost=0.0, result=res["result"], ok=bool(res["ok"]), script=order["script"])
+    log_path.write_text(direct_lane.format_report(name, order, res, []), encoding="utf-8")
+    if not res["ok"]:
+        err = RuntimeError(res.get("error") or f"스크립트 실패 rc={res['rc']}")
+        return _direct_fail(name, err, result, log_path, failed, fh)
+    log(f"=== 직행 스크립트 완료: {name} ({res['seconds']:.1f}s, claude_cost=$0.00) ===", fh)
+    return True
+
+
+def _direct_fail(name: str, e: Exception, result: dict, log_path: Path, failed: Path, fh) -> bool:
+    """직행 레인 실패 공통 처리: reason·로그·failed/_error.log 를 남기고 False."""
+    result["reason"] = (str(e).splitlines() or [type(e).__name__])[0]
+    result.setdefault("ok", False)
+    log(f"=== 직행 스크립트 실패: {name}: {e} ===", fh)
+    if not log_path.exists():
+        res = {"ok": False, "rc": result.get("rc"), "seconds": 0.0, "claude_cost": 0.0, "script": result.get("script", ""), "args": [], "error": str(e), "result": {"ok": False, "rc": result.get("rc"), "claude_cost": 0.0, "error": str(e)}, "stdout_tail": [], "stderr_tail": []}
+        log_path.write_text(direct_lane.format_report(name, None, res, []), encoding="utf-8")
+    tb = "".join(traceback.format_exception(type(e), e, e.__traceback__))
+    (failed / f"{name}_error.log").write_text(f"{now()}\n{tb}\n---- worker.log tail ----\n{read_tail(LOG_DIR / 'worker.log', 120)}\n", encoding="utf-8")
+    return False
+
+
 # --------------------------------------------------------------------- GitHub 큐 (이중화)
 GITQ_REL = "queue/orders"
 GITQ_DIR = LOG_DIR / "gitq"                 # 로컬 미러 큐 (orders/processing/rendered/failed) - 커밋 안 됨
@@ -1528,7 +1585,9 @@ LANE_VENV_PY = ROOT / "studio" / ".venv" / "Scripts" / "python.exe"
 
 
 def lane_of(name: str, data: bytes | None = None) -> str:
-    """light > code > heavy. light 는 지금 동작 100% 유지가 우선이다."""
+    """direct_script > light > code > heavy. light 는 지금 동작 100% 유지가 우선이다."""
+    if data and direct_lane.is_direct_order(data):
+        return "direct_script"
     if LIGHT_TASK_RE.search(name):
         return "light"
     if CODE_TASK_RE.search(name):
@@ -1757,6 +1816,12 @@ def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None 
     light = light or lane == "light"
     result = {} if result is None else result
     result.update(executed=False, rc=None, reason="")
+    try:
+        _head = f.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        _head = ""
+    if direct_lane.is_direct_order(_head):
+        return process_direct_lane(q, f, fh, result=result)      # #386: claude 대신 직행 스크립트 레인
     global _AUTH_WARN_AT, QUEUE_TOKEN_FILE
     QUEUE_TOKEN_FILE = q / "claude-oauth-token.txt"
     name = f.stem

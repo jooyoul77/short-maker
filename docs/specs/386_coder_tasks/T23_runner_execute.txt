@@ -1,0 +1,15 @@
+[청크 23/24] 파일 studio/queue/runner.py 의 한 곳만 고친다. 다른 파일은 절대 건드리지 않는다. 설계서 §7 이 계약이다. edit 의 old 는 정확히 1곳 일치해야 하므로 먼저 read 로 정확한 문자열을 복사한다.
+내용: execute() 의 task 분기 — 현재
+                with w.lane_lock(lane):
+                    ok = w.process_task(qq, f, self.fh, light=(lane == "light"), result=info, **extra)
+를 (들여쓰기 유지)
+                with w.lane_lock(lane):
+                    if lane == "direct_script":       # #386: claude 없이 허용 스크립트 직행 실행
+                        ok = w.process_direct_lane(qq, f, self.fh, result=info)
+                    else:
+                        ok = w.process_task(qq, f, self.fh, light=(lane == "light"), result=info, **extra)
+로 바꾼다. 그리고 같은 파일의 `                if info.get("fallback"):` / `                    payload["fallback"] = info["fallback"]` 두 줄 바로 뒤에 (들여쓰기 16칸)
+                for k in ("claude_cost", "result", "ok", "script"):
+                    if info.get(k) is not None:
+                        payload[k] = info[k]
+를 넣는다. edit 2번. write/edit 가 성공(ok)하면 같은 파일을 다시 쓰지 말고 바로 다음 응답으로 {"tool":"done","args":{"summary":"완료"}} 를 낸다. 성공 즉시 done 도구를 부른다.

@@ -1,0 +1,7 @@
+[청크 24c] 파일 studio/queue/runner.py 의 한 곳만 고친다. 다른 파일 금지. edit 1번만 하고 성공(ok)하면 바로 {"tool":"done","args":{"summary":"완료"}} 를 낸다.
+step() 안에서 old(정확히 1곳, 2줄) =
+            if lane == "heavy":
+                self.heavy.add(got["key"])
+new =
+            if heavy_lane:
+                self.heavy.add(got["key"])

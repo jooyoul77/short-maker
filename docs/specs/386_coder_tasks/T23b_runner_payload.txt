@@ -1,0 +1,8 @@
+[청크 23b] 파일 studio/queue/runner.py 의 한 곳만 고친다. 다른 파일 금지. edit 1번만 하고 성공(ok)하면 바로 {"tool":"done","args":{"summary":"완료"}} 를 낸다.
+old(정확히 1곳, 2줄) =
+                if info.get("fallback"):
+                    payload["fallback"] = info["fallback"]
+new = 위 2줄 + 다음 3줄(들여쓰기 16칸 기준 그대로):
+                for k in ("claude_cost", "result", "ok", "script"):
+                    if info.get(k) is not None:
+                        payload[k] = info[k]

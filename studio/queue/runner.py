@@ -102,7 +102,10 @@ class StoreRunner:
                 lane = w.lane_of(name, item.get("data"))
                 extra = {"lane": lane} if lane == "code" else {}
                 with w.lane_lock(lane):
-                    ok = w.process_task(qq, f, self.fh, light=(lane == "light"), result=info, **extra)
+                    if lane == "direct_script":       # #386: claude 없이 허용 스크립트 직행 실행
+                        ok = w.process_direct_lane(qq, f, self.fh, result=info)
+                    else:
+                        ok = w.process_task(qq, f, self.fh, light=(lane == "light"), result=info, **extra)
                 executed = bool(info.get("executed"))
             else:
                 with w.HEAVY_LOCK:
@@ -115,6 +118,9 @@ class StoreRunner:
                            "outputs": new_files(qq / "rendered", t0)}
                 if info.get("fallback"):
                     payload["fallback"] = info["fallback"]
+                for k in ("claude_cost", "result", "ok", "script"):
+                    if info.get(k) is not None:
+                        payload[k] = info[k]
                 self.store.complete(key, payload)
                 self.hb.success()
             elif not executed:
@@ -161,9 +167,10 @@ class StoreRunner:
                 except (OSError, TypeError):
                     data = None
             lane = self.lane(it, data)
-            if it["key"] in self.keys or (lane == "heavy" and self.heavy) or (lane == "code" and self.code):
+            heavy_lane = lane in ("heavy", "direct_script")
+            if it["key"] in self.keys or (heavy_lane and self.heavy) or (lane == "code" and self.code):
                 continue
-            if it["kind"] == "task":
+            if it["kind"] == "task" and lane != "direct_script":
                 if not self.bridge:
                     continue
                 if logged_in is None:       # 로그인이 풀렸으면 claim 하지 않는다(커밋 반복 방지)
@@ -176,7 +183,7 @@ class StoreRunner:
             if not got:
                 continue
             self.keys.add(got["key"])
-            if lane == "heavy":
+            if heavy_lane:
                 self.heavy.add(got["key"])
             elif lane == "code":
                 self.code.add(got["key"])

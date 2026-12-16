@@ -1,0 +1,4 @@
+[청크 21b] 파일 studio/worker.py 의 process_direct_lane 안에서만 2곳 고친다. 다른 파일 금지. claude 호출 코드 금지. edit 2번:
+(1) old = `        result.update(ok=False, result=res["result"])\n        raise\n` (정확히 1곳) → new = `        result.update(ok=False, result=res["result"])\n        return _direct_fail(name, e, result, log_path, failed, fh)\n`
+(2) old = `    if not res["ok"]:\n        raise RuntimeError(res.get("error") or f"스크립트 실패 rc={res['rc']}")\n` (정확히 1곳) → new = `    if not res["ok"]:\n        err = RuntimeError(res.get("error") or f"스크립트 실패 rc={res['rc']}")\n        return _direct_fail(name, err, result, log_path, failed, fh)\n`
+끝나면 run 도구로 `studio/.venv/Scripts/python.exe -m py_compile studio/worker.py` 를 실행한다. 성공(ok)하면 바로 {"tool":"done","args":{"summary":"완료"}} 를 낸다.

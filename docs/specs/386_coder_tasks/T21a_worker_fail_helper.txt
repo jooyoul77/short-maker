@@ -1,0 +1,10 @@
+[청크 21a] 파일 studio/worker.py 의 한 곳만 고친다. 다른 파일은 절대 건드리지 않는다. 설계서 docs/specs/386_worker_direct_script_lane.md §6. claude_cmd·claude_logged_in·claude -p 를 쓰지 않는다. edit 한 번: old = 함수 process_direct_lane 끝의 아래 4줄(정확히 1곳, 먼저 read 로 들여쓰기 확인):
+    return True
+    except Exception:
+        raise
+    # (T21 계속)
+new = 아래로 교체: `    return True` 한 줄 + 빈 줄 2개 + 새 모듈 수준 함수
+def _direct_fail(name: str, e: Exception, result: dict, log_path: Path, failed: Path, fh) -> bool:
+    """직행 레인 실패 공통 처리: reason·로그·failed/_error.log 를 남기고 False."""
+    본문: result["reason"] = (str(e).splitlines() or [type(e).__name__])[0]; result.setdefault("ok", False); log(f"=== 직행 스크립트 실패: {name}: {e} ===", fh); log_path 가 없으면 res = {"ok": False, "rc": result.get("rc"), "seconds": 0.0, "claude_cost": 0.0, "script": result.get("script", ""), "args": [], "error": str(e), "result": {"ok": False, "rc": result.get("rc"), "claude_cost": 0.0, "error": str(e)}, "stdout_tail": [], "stderr_tail": []} 를 만들어 log_path.write_text(direct_lane.format_report(name, None, res, []), encoding="utf-8"); tb = "".join(traceback.format_exception(type(e), e, e.__traceback__)) (traceback 이 이 파일 위쪽에서 import 돼 있는지 grep 으로 확인, 없으면 함수 안에서 import traceback); (failed / f"{name}_error.log").write_text(f"{now()}\n{tb}\n---- worker.log tail ----\n{read_tail(LOG_DIR / 'worker.log', 120)}\n", encoding="utf-8"); return False.
+성공(ok)하면 바로 {"tool":"done","args":{"summary":"완료"}} 를 낸다.
