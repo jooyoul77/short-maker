@@ -6460,6 +6460,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_38088454e28ec0c9": {
+      "name": "claude_task_385_wan22_5b_fp8_comfy.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-17 06:22:39",
+      "updated_at": "2026-12-17 06:22:39",
+      "pending_since": "2026-12-17 06:22:39",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
