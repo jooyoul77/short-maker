@@ -1,0 +1,11 @@
+{
+  "rc": 0,
+  "seconds": 1189,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261216-130834_claude_task_368_remotion_news_blocks_result.log",
+  "outputs": [
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-16 13:28:23"
+}
