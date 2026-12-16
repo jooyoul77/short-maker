@@ -11,7 +11,7 @@ SLOTS = {
     "naver_1500": {"platform": "naver", "kind": "foreign", "category": "◆ 살림·주방·해외꿀템", "category_no": "11",
                    "revenue": False, "chars": (400, 600), "label": "해외 떡상템 한국판 비교"},
     "naver_1930": {"platform": "naver", "kind": "revenue", "category": "⚡ 오늘의 특가·득템", "category_no": "12",
-                   "revenue": True, "chars": (180, 260), "label": "5만~20만 원대 특가 비교"},
+                   "revenue": True, "chars": (500, 800), "label": "5만~20만 원대 특가 비교"},
     "magazine_sat": {"platform": "naver", "kind": "magazine", "category": "★ 시즌 매거진·룩북", "category_no": "14",
                      "revenue": False, "chars": (700, 900), "label": "시즌 매거진"},
     "blogger_0800": {"platform": "blogger", "kind": "econ", "category": "글로벌 경제·시장", "category_no": "",

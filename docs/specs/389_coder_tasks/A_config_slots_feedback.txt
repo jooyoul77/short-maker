@@ -1,0 +1,7 @@
+수정 대상: blog_auto/config.py, blog_auto/slots.py, blog_auto/config/blog_feedback_rules.json, blog_auto/prompts/slot_revenue.md, blog_auto/prompts/base_tone.md, blog_auto/draft.py
+1) config.py 끝에 상수 추가: PLACE_CAPTION = "실제 규격을 반영한 배치 예시 이미지(AI 생성)" , PLACE_CAPTION_UNCONFIRMED = "배치 예시 이미지(규격 미확인)"
+2) slots.py naver_1930 의 "chars": (180, 260) → (500, 800). 다른 슬롯 불변.
+3) blog_feedback_rules.json: check_params.naver_revenue.chars [180,260]→[500,800], F-021 rule → "수익형 상세 리뷰 본문 500~800자(표·이미지 제외)". (md 는 편집 금지)
+4) draft.py facts_text 의 keep 튜플 끝에 "spec_text" 추가.
+5) base_tone.md 맨 끝에 한 줄: 수익형 상세 리뷰에서 규격·용량은 [facts] 에 있는 값만 쓰고, 없으면 '규격 미확인'이라고 쓴다(추정 금지).
+6) slot_revenue.md 를 docs/specs/389_blog_detail_spec.md 와 지시서의 골격(① 불편 1줄 ② ## 실측 규격·배치 공간 가이드 ③ ## 활용도와 솔직한 단점 ④ 이미지·캡션 문단 쓰지 않음 ⑤ 링크·대가성 문구, table_rows 규격(cm)·용량·가격·아쉬운 점 열+합계 행)로 교체.

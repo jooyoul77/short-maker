@@ -94,3 +94,7 @@ def has_env(*names: str) -> bool:
 
 def load_schedule(path: Path | None = None) -> dict:
     return read_json(path or SCHEDULE_FILE, {}) or {}
+
+
+PLACE_CAPTION = "실제 규격을 반영한 배치 예시 이미지(AI 생성)"
+PLACE_CAPTION_UNCONFIRMED = "배치 예시 이미지(규격 미확인)"

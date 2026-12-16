@@ -260,8 +260,12 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
     layout = ledger.pick_layout(day, slot, rows)
     img = images.build(out_dir, d, facts, n, layout, seed=now.toordinal(), comfy=deps.get("comfy", images.comfy_cover),
                        product_urls=[p.get("image") for p in facts["products"] if p.get("image")] or None,
-                       real_photos=deps["real_photos"] if "real_photos" in deps else images.real_photo_paths(day))
+                       real_photos=deps["real_photos"] if "real_photos" in deps else images.real_photo_paths(day),
+                       revenue=bool(asg.get("revenue")), spec_confirmed=bool(facts.get("spec_ok")),
+                       spec_line=str(facts.get("spec_text") or "").replace("\n", " ")[:80])
     entry["warnings"] += img["warnings"]
+    entry.update(place_caption=(img.get("captions") or {}).get("place", ""), spec_confirmed=bool(facts.get("spec_ok")),
+                 spec_ok=facts.get("spec_ok"))
     entry["image_count"], entry["layout"] = img["count"], ledger.layout_signature(layout)
     log(f"이미지 {img['count']}장: " + ", ".join(p.name for _, p in img["files"]))
     ck2 = checks.run_checks(d, slot, fb, facts, image_count=img["count"], asg=asg, safe=asg["safe_mode"], keyword=keyword)
@@ -281,7 +285,7 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
         log(f"[seo] score={sg['score']} pass={sg['pass']}")
         if not sg["pass"]:
             return seo_fail(sg)
-        ms = publish_naver.write_manuscript(out_dir, d, asg, img["files"], entry["rules_hash"])
+        ms = publish_naver.write_manuscript(out_dir, d, asg, img["files"], entry["rules_hash"], captions=img.get("captions"))
         entry["manuscript"] = str(ms)
         log(f"원고 {ms}")
         if dry:

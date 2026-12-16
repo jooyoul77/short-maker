@@ -6,6 +6,7 @@ import re
 import urllib.request
 from pathlib import Path
 
+from . import config
 from PIL import Image, ImageDraw, ImageFont
 
 FONT = "C:/Windows/Fonts/malgun.ttf"
@@ -154,6 +155,20 @@ def comfy_cover(path: Path, prompt: str, runner=None) -> Path | None:
         return None
 
 
+def place_scene(path: Path, product: str, spec_line: str, *, comfy=None) -> tuple[Path, bool]:
+    """배치 예시 이미지. ComfyUI 성공이면 (path, True), 카드로 대체되면 (path, False)."""
+    prompt = (f"{product}, {spec_line}, placed on a kitchen countertop, realistic lighting, no text, no people, no hands"
+              if spec_line else f"{product} placed on a kitchen countertop, realistic lighting, no text, no people, no hands")
+    c = None
+    try:
+        c = (comfy or comfy_cover)(path, prompt)
+    except Exception:
+        c = None
+    if c:
+        return Path(c), True
+    return typo_card(path, product, spec_line or "규격 미확인"), False
+
+
 def scene_points(body: str, n: int) -> list[str]:
     sents = [s.strip() for s in re.split(r"(?<=[.요다])\s+|\n+", re.sub(r"[#*>`\-]", "", body)) if 8 <= len(s.strip()) <= 60]
     return sents[:n] or ["오늘의 핵심 한 줄"]
@@ -194,7 +209,7 @@ def real_photo_paths(day, n: int = 2, root: Path | None = None) -> list[Path]:
 
 def build(out_dir: Path, draft: dict, facts: dict, n_target: int, layout: list[str], seed: int = 0, *,
           comfy=comfy_cover, collage_fn=collage, gif_fn=ken_burns_gif, product_urls: list[str] | None = None,
-          real_photos: list[Path] | None = None) -> dict:
+          real_photos: list[Path] | None = None, revenue: bool = False, spec_confirmed: bool = False, spec_line: str = "") -> dict:
     """-> {"files":[(key,path)], "warnings":[...], "cover":path, "count":n}"""
     out_dir.mkdir(parents=True, exist_ok=True)
     warnings: list[str] = []
@@ -239,15 +254,26 @@ def build(out_dir: Path, draft: dict, facts: dict, n_target: int, layout: list[s
                 made["gif"] = Path(g)
         except Exception:
             warnings.append("gif_failed")
+    if revenue:
+        prods = facts.get("products") or []
+        pname = (prods[0].get("name") if prods else "") or kw or "제품"
+        pp, real = place_scene(out_dir / "place.jpg", str(pname), spec_line, comfy=comfy)
+        made["place"] = pp
+        if not real:
+            warnings.append("place_image_missing")
     scenes = scene_points(draft.get("body_markdown", ""), 4)
     i = 0
-    while len(made) < n_target and i < len(scenes):
+    while len(made) < min(8, n_target) and i < len(scenes):
         made[f"scene{i}"] = typo_card(out_dir / f"scene_{i + 1}.jpg", scenes[i], kw, seed + i + 1)
         i += 1
     order = [k for k in layout if k in made] + [k for k in made if k not in layout]
-    order = ["cover"] + photos + [k for k in order if k != "cover" and k not in photos]
-    files = [(k, made[k]) for k in order][:max(n_target, 4)]
-    return {"files": files, "warnings": warnings, "cover": made["cover"], "count": len(files)}
+    first = ["cover"] + photos + (["place"] if "place" in made else [])
+    order = first + [k for k in order if k not in first]
+    files = [(k, made[k]) for k in order][:min(8, max(n_target, 4))]
+    res = {"files": files, "warnings": warnings, "cover": made["cover"], "count": len(files)}
+    if revenue:
+        res["captions"] = {"place": config.PLACE_CAPTION if spec_confirmed else config.PLACE_CAPTION_UNCONFIRMED}
+    return res
 
 
 def econ_charts(out_dir: Path, rows: list[list]) -> list[Path]:

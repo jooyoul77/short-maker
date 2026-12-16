@@ -25,7 +25,7 @@
 ## naver_revenue
 
 - **F-020** (block/affiliate_required) 수익형은 쿠팡 링크 1건 이상과 대가성 문구 필수
-- **F-021** (block/length) 수익형 본문 200자 내외
+- **F-021** (block/length) 수익형 상세 리뷰 본문 500~800자(표·이미지 제외)
 - **F-022** (warn/free_text) 5만~20만 원대 3~4종, 테마 통일, 4종 합계·정가 대비 절약액을 표로
 
 ## magazine

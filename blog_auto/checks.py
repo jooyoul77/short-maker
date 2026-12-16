@@ -12,6 +12,7 @@ ZERO_WIDTH = "​‌‍⁠﻿"
 COUPANG_RE = re.compile(r"link\.coupang\.com|coupang\.com/vp|coupa\.ng", re.I)
 NUM_RE = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(만\s*)?(?:(\d[\d,]*)\s*)?"
                     r"(%|원|달러|엔|℃|도씨|와트|kWh|kg|ml|W(?![A-Za-z])|g(?![A-Za-z])|L(?![A-Za-z])|평|개월|개|시간|분|초|회|년|배)")
+SPEC_UNIT_RE = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(?:cm|센티|mm|dB|데시벨|kg|L(?![A-Za-z]))")
 _NOISE_RES = [re.compile(p) for p in (
     r"https?://\S+", r"\{\{[^}]*\}\}", r"(?<![\w])#\w+",
     r"(?:19|20)\d{2}\s*년(?:\s*\d{1,2}\s*월(?:\s*\d{1,2}\s*일)?)?", r"(?:19|20)\d{2}[./-]\d{1,2}(?:[./-]\d{1,2})?",
@@ -43,7 +44,7 @@ def _num(s: str) -> float | None:
         return None
 
 
-def extract_numbers(text: str) -> list[tuple[str, float]]:
+def extract_numbers(text: str, spec_units: bool = False) -> list[tuple[str, float]]:
     """(원문, 값). 3자리 이상 숫자(단위 동반)만. '2만 3,800원' 은 23800."""
     out = []
     for pat in _NOISE_RES:                              # 날짜·시각·URL·태그·이미지 번호 안의 숫자는 대조하지 않는다
@@ -61,6 +62,12 @@ def extract_numbers(text: str) -> list[tuple[str, float]]:
         if len(digits) < 3 and not man and unit != "%":      # 퍼센트는 한 자리도 지어내기 쉬워 대조한다
             continue
         out.append((m.group(0).strip(), v))
+    if spec_units:      # #389 수익형 규격 단위는 자릿수와 상관없이 대조한다
+        seen = {r for r, _ in out}
+        for m in SPEC_UNIT_RE.finditer(text):
+            v = _num(m.group(1))
+            if v is not None and m.group(0).strip() not in seen:
+                out.append((m.group(0).strip(), v))
     return out
 
 
@@ -125,7 +132,7 @@ def unverified_numbers(text: str, facts, params: dict | None = None) -> list[str
     vals = fact_values(facts)
     extra = recomputed_values(facts) if p.get("allow_recomputed_totals") else []
     bad = []
-    for raw, v in extract_numbers(text):
+    for raw, v in extract_numbers(text, bool(p.get("spec_units"))):
         if _match(v, vals) or any(abs(Decimal(str(v)) - d) <= 1 for d in extra):
             continue
         if raw not in bad:
@@ -302,6 +309,13 @@ def count_items(body: str) -> tuple[int | None, int]:
     return said, listed
 
 
+def spec_section(body: str) -> dict:
+    paras = re.split(r"\n{2,}", body or "")
+    paras = [p + "\n" + paras[i + 1] if p.lstrip().startswith("#") and i + 1 < len(paras) else p for i, p in enumerate(paras)]
+    has_section = any(re.search(r"규격|크기|사이즈|치수", p) and re.search(r"cm|센티|미확인", p) for p in paras)
+    return {"has_section": has_section, "has_space": bool(re.search(r"주방|욕실|상판|선반|수납|벽면", body or ""))}
+
+
 def run_checks(draft: dict, slot: str, fb: dict, facts=None, image_count: int | None = None, asg: dict | None = None, inventory=None,
                safe: bool = False, keyword: str = "") -> dict:
     body = str(draft.get("body_markdown") or "")
@@ -353,7 +367,7 @@ def run_checks(draft: dict, slot: str, fb: dict, facts=None, image_count: int | 
     if said and listed and said != listed:
         add("CHK-ITEMS", "free_text", "warn", f"본문은 {said}개라 했는데 리스트 {listed}개")
     unv = unverified_numbers(body + " " + " ".join(" ".join(map(str, r)) for r in draft.get("table_rows") or []), facts,
-                             mp["number_grounding"]) if facts else []
+                             {**mp["number_grounding"], "spec_units": bool(info["revenue"] and not safe)}) if facts else []
     if unv:
         add("M-001", "number_grounding", "block", "근거 없는 숫자: " + ", ".join(unv[:6]), quote=", ".join(unv[:6]),
             fix="facts 의 원본 값으로 바꾸거나 빼기. 합계·차액은 원본 값으로 다시 계산")
@@ -374,6 +388,14 @@ def run_checks(draft: dict, slot: str, fb: dict, facts=None, image_count: int | 
             fix="행동 유도는 한 개만 남기고 나머지는 지우기")
     elif cc["total"] == 0 and info["revenue"] and not any(v["rule_id"] in ("CHK-AFF",) for v in viol):
         add("M-004", "cta_count", "block", "수익형인데 링크·CTA 가 하나도 없음", fix="인벤토리 링크 1개를 넣기")
+    if info["revenue"] and not safe:      # #389 수익형 상세 규격
+        ss = spec_section(body)
+        if not (ss["has_section"] and ss["has_space"]):
+            add("CHK-SPEC", "spec_section", "block", "실측 규격·배치 공간 문단 없음",
+                fix="## 실측 규격·배치 공간 가이드 문단을 넣고, 값이 없으면 '규격 미확인'으로 쓴다")
+        head = " ".join(map(str, (draft.get("table_rows") or [[]])[0]))
+        if not re.search(r"cm|크기|규격|용량", head):
+            add("CHK-SPEC2", "spec_section", "warn", "표에 규격·용량 열 없음")
     if safe:      # #289 안전모드: 링크·CTA·대가성 문구 0
         n_url = len(re.findall(r"https?://\S+", body + " " + title))
         n_cta = cc["phrase_paragraphs"] + (1 if config.AFFILIATE_NOTICE in body else 0)

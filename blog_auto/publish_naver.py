@@ -15,12 +15,18 @@ CAPTCHA = checks.CAPTCHA_WORDS
 
 
 def write_manuscript(out_dir: Path, draft: dict, asg: dict, images: list[tuple[str, Path]], rules_hash: str,
-                     link_urls: list[str] | None = None) -> Path:
+                     link_urls: list[str] | None = None, captions: dict | None = None) -> Path:
     """머리말 md. 이미지는 같은 폴더 상대경로, 본문 문단 사이에 끼운다."""
     out_dir.mkdir(parents=True, exist_ok=True)
     body = draft["body_markdown"].strip()
     paras = [p for p in re.split(r"\n{2,}", body) if p.strip()]
     imgs = [(k, p.name) for k, p in images]
+    captions = captions or {}
+
+    def put(k, nm):
+        out.append(f"![{k}]({nm})")
+        if captions.get(k):
+            out.append(captions[k])
     out, i = [], 0
     gap = max(1, len(paras) // max(1, len(imgs) - 1)) if len(imgs) > 1 else 99
     if imgs:
@@ -29,9 +35,10 @@ def write_manuscript(out_dir: Path, draft: dict, asg: dict, images: list[tuple[s
     for n, p in enumerate(paras):
         out.append(p)
         if i < len(imgs) and (n + 1) % gap == 0:
-            out.append(f"![{imgs[i][0]}]({imgs[i][1]})")
+            put(*imgs[i])
             i += 1
-    out += [f"![{k}]({nm})" for k, nm in imgs[i:]]
+    for k, nm in imgs[i:]:
+        put(k, nm)
     head = ["---", f"title: {draft['title']}", f"category: {asg['category']}", f"category_no: {asg.get('category_no','')}",
             f"tags: [{', '.join(draft.get('tags', []))}]", "mode: publish", "images:"]
     head += [f"  - {nm}" for _, nm in imgs] + ["---", f"<!-- rules_hash:{rules_hash} -->"]

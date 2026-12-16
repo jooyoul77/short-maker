@@ -94,6 +94,23 @@ def stock_check(items: list[dict], *, checker=None, delay: bool = True, sleep=ti
     return ok, blocked
 
 
+SPEC_QUERY = ("{names} 각 제품의 실제 크기(가로×세로×높이 cm), 용량(L), 무게(kg), 소음(dB)을 제품별 한 줄로. "
+              "출처에 없으면 '미확인'이라고만 써라. 수치를 지어내지 마라.")
+
+
+def spec_grounded(products: list[dict], *, grounder=None) -> dict:
+    """수익형 2차 규격 그라운딩. 실패·예외는 삼키고 {"text":"","ok":False}."""
+    try:
+        names = ", ".join(str(p.get("name", "")) for p in products if p.get("name"))
+        if not names:
+            return {"text": "", "ok": False}
+        g = (grounder or gemini_grounded)(SPEC_QUERY.format(names=names))
+        text = str(g.get("text", "") or "") if isinstance(g, dict) else ""
+        return {"text": text, "ok": bool(g.get("ok")) and bool(text)}
+    except Exception:
+        return {"text": "", "ok": False}
+
+
 def collect(slot: str, kind: str, keyword: str, day: str, *, grounder=gemini_grounded, rss=news_rss,
             products: list[dict] | None = None, stock=stock_check, extra: dict | None = None) -> dict:
     warnings = []
@@ -116,5 +133,10 @@ def collect(slot: str, kind: str, keyword: str, day: str, *, grounder=gemini_gro
         if blocked >= 2:
             warnings.append("coupang_blocked")
             facts["products"] = []
+    if kind == "revenue" and facts["products"]:
+        sp = spec_grounded(facts["products"], grounder=grounder)
+        facts["spec_text"], facts["spec_ok"] = sp["text"], sp["ok"]
+        if not sp["ok"]:
+            warnings.append("spec_missing")
     config.write_json(config.FACTS / f"{day}_{slot}_facts.json", facts)
     return facts

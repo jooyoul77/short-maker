@@ -15,7 +15,7 @@
     {"id": "F-011", "scope": "naver_info", "rule": "정보글 본문 400~600자", "severity": "block", "check": "length"},
     {"id": "F-012", "scope": "naver_foreign", "rule": "해외 기사 가격·전력은 원화·국내 단위로 환산해 적는다 (외화만 남기지 않는다)", "severity": "warn", "check": "free_text"},
     {"id": "F-020", "scope": "naver_revenue", "rule": "수익형은 쿠팡 링크 1건 이상과 대가성 문구 필수", "severity": "block", "check": "affiliate_required"},
-    {"id": "F-021", "scope": "naver_revenue", "rule": "수익형 본문 200자 내외", "severity": "block", "check": "length"},
+    {"id": "F-021", "scope": "naver_revenue", "rule": "수익형 상세 리뷰 본문 500~800자(표·이미지 제외)", "severity": "block", "check": "length"},
     {"id": "F-022", "scope": "naver_revenue", "rule": "5만~20만 원대 3~4종, 테마 통일, 4종 합계·정가 대비 절약액을 표로", "severity": "warn", "check": "free_text"},
     {"id": "F-030", "scope": "magazine", "rule": "매거진은 쿠팡 링크·링크 카드·대가성 문구 0건, 에디터 레터 + INDEX 비교표 + ITEM 01~04", "severity": "block", "check": "no_affiliate"},
     {"id": "F-031", "scope": "magazine", "rule": "매거진 본문 700~900자", "severity": "block", "check": "length"},
@@ -36,7 +36,7 @@
   "check_params": {
     "naver_info": {"chars": [400, 600], "cta_max": 0, "affiliate_links": 0},
     "naver_foreign": {"cta_max": 0, "affiliate_links": 0},
-    "naver_revenue": {"chars": [180, 260], "cta_max": 1, "affiliate_links": [1, 1]},
+    "naver_revenue": {"chars": [500, 800], "cta_max": 1, "affiliate_links": [1, 1]},
     "magazine": {"chars": [700, 900], "cta_max": 0, "affiliate_links": 0},
     "blogger_econ": {"chars": [1300, 2000], "cta_max": 1, "affiliate_links": 0},
     "shorts": {"cta_max": 1}
