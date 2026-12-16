@@ -6464,29 +6464,33 @@
     "qk_38088454e28ec0c9": {
       "name": "claude_task_385_wan22_5b_fp8_comfy.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:8648:2026-12-16T00:51:14",
-        "pid": 8648,
-        "acquired_at": "2026-12-17 06:22:42",
-        "expires_at": "2026-12-17 06:32:42",
-        "renewed_at": "2026-12-17 06:22:42"
-      },
+      "lease": null,
       "created_at": "2026-12-17 06:22:39",
-      "updated_at": "2026-12-17 06:22:42",
+      "updated_at": "2026-12-17 06:47:53",
       "pending_since": "2026-12-17 06:22:39",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 1508,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261217-062244_claude_task_385_wan22_5b_fp8_comfy_result.log",
+        "outputs": [
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-17 06:47:53"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-17 06:18:10"
+    "last_success_at": "2026-12-17 06:47:53"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
