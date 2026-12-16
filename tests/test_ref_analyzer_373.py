@@ -6,6 +6,7 @@ import math
 import os
 import sqlite3
 import struct
+import subprocess
 import wave
 from pathlib import Path
 
@@ -349,3 +350,96 @@ def test_no_claude_call_cloud_free_chain_only():
     assert "gemini_text.generate" in src
     from studio import gemini_text
     assert hasattr(gemini_text, "generate") and hasattr(gemini_text, "cloud_first")
+
+
+def _cookie_clean_env(monkeypatch, tmp_path):
+    monkeypatch.delenv("YTDLP_COOKIES_FILE", raising=False)
+    monkeypatch.delenv("YTDLP_COOKIES_FROM_BROWSER", raising=False)
+    monkeypatch.chdir(tmp_path)
+
+
+def test_ytdlp_cookie_args_precedence(tmp_path, monkeypatch):
+    _cookie_clean_env(monkeypatch, tmp_path)
+    assert ra._ytdlp_cookie_args() == []
+    (tmp_path / "cookies.txt").write_text("# Netscape HTTP Cookie File\n", encoding="utf-8")
+    assert ra._ytdlp_cookie_args() == ["--cookies", "cookies.txt"]
+    monkeypatch.setenv("YTDLP_COOKIES_FROM_BROWSER", "chrome")
+    assert ra._ytdlp_cookie_args() == ["--cookies-from-browser", "chrome"]
+    ck = tmp_path / "my_cookies.txt"
+    ck.write_text("# Netscape HTTP Cookie File\n", encoding="utf-8")
+    monkeypatch.setenv("YTDLP_COOKIES_FILE", str(ck))
+    assert ra._ytdlp_cookie_args() == ["--cookies", str(ck)]
+    # 파일이 없는 경로면 무시하고 다음 우선순위로
+    monkeypatch.setenv("YTDLP_COOKIES_FILE", str(tmp_path / "missing.txt"))
+    assert ra._ytdlp_cookie_args() == ["--cookies-from-browser", "chrome"]
+
+
+def _fake_cp(cmd, rc, out="", err=""):
+    return subprocess.CompletedProcess(list(cmd), rc, out, err)
+
+
+def test_run_ytdlp_cookie_fallbacks_mocked(tmp_path, monkeypatch):
+    bot_err = "ERROR: [youtube] abc: Sign in to confirm you're not a bot. Use --cookies-from-browser or --cookies for the authentication."
+    _cookie_clean_env(monkeypatch, tmp_path)
+    monkeypatch.setattr(ra, "_ytdlp_cmd", lambda: ["yt-dlp"])
+
+    # 1) Linux: 1차 실패(봇체크) → 2차 --extractor-args 재시도로 성공 (3차는 없음)
+    monkeypatch.setattr(ra.sys, "platform", "linux")
+    calls = []
+
+    def fake_run_linux(cmd, timeout=120):
+        calls.append(list(cmd))
+        if len(calls) == 1:
+            return _fake_cp(cmd, 1, "", bot_err)
+        return _fake_cp(cmd, 0, '{"title":"t"}', "")
+
+    monkeypatch.setattr(ra, "_run", fake_run_linux)
+    meta = ra.fetch_metadata(VID)
+    assert meta == {"title": "t"}
+    assert len(calls) == 2
+    assert calls[0] == ["yt-dlp", "--no-playlist", "--skip-download", "--dump-single-json",
+                        f"https://www.youtube.com/watch?v={VID}"]
+    assert calls[1][1:3] == ["--extractor-args", "youtube:player_client=tv,android"]
+    assert "--cookies" not in calls[0] and "--cookies-from-browser" not in calls[0]
+
+    # 2) Windows: 1·2차 실패 → 3차 --cookies-from-browser edge 재시도
+    monkeypatch.setattr(ra.sys, "platform", "win32")
+    calls.clear()
+
+    def fake_run_win(cmd, timeout=120):
+        calls.append(list(cmd))
+        if len(calls) < 3:
+            return _fake_cp(cmd, 1, "", bot_err)
+        return _fake_cp(cmd, 0, "ok", "")
+
+    monkeypatch.setattr(ra, "_run", fake_run_win)
+    p = ra._run_ytdlp(["--version"], timeout=5)
+    assert p.returncode == 0 and len(calls) == 3
+    assert calls[1][1:3] == ["--extractor-args", "youtube:player_client=tv,android"]
+    assert calls[2][1:5] == ["--extractor-args", "youtube:player_client=tv,android",
+                              "--cookies-from-browser", "edge"]
+
+    # 3) 쿠키 옵션이 이미 있으면 자동 폴백 없음
+    (tmp_path / "cookies.txt").write_text("# Netscape\n", encoding="utf-8")
+    calls.clear()
+
+    def fake_run_cookie(cmd, timeout=120):
+        calls.append(list(cmd))
+        return _fake_cp(cmd, 1, "", bot_err)
+
+    monkeypatch.setattr(ra, "_run", fake_run_cookie)
+    p = ra._run_ytdlp(["--version"], timeout=5)
+    assert p.returncode == 1 and len(calls) == 1
+    assert calls[0] == ["yt-dlp", "--cookies", "cookies.txt", "--version"]
+
+    # 4) 봇체크가 아닌 오류는 폴백 없음
+    (tmp_path / "cookies.txt").unlink()
+    calls.clear()
+
+    def fake_run_other(cmd, timeout=120):
+        calls.append(list(cmd))
+        return _fake_cp(cmd, 1, "", "ERROR: Video unavailable")
+
+    monkeypatch.setattr(ra, "_run", fake_run_other)
+    p = ra._run_ytdlp(["--version"], timeout=5)
+    assert p.returncode == 1 and len(calls) == 1

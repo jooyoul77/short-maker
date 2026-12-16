@@ -67,9 +67,48 @@ def _run(cmd: list[str], timeout: int = 120) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
 
 
+def _ytdlp_cookie_args() -> list[str]:
+    """yt-dlp 쿠키 옵션 우선순위: YTDLP_COOKIES_FILE(실제 파일) > YTDLP_COOKIES_FROM_BROWSER > ./cookies.txt > 없음."""
+    cookie_file = (os.environ.get("YTDLP_COOKIES_FILE") or "").strip()
+    if cookie_file and os.path.isfile(cookie_file):
+        return ["--cookies", cookie_file]
+    from_browser = (os.environ.get("YTDLP_COOKIES_FROM_BROWSER") or "").strip()
+    if from_browser:
+        return ["--cookies-from-browser", from_browser]
+    if os.path.isfile("cookies.txt"):
+        return ["--cookies", "cookies.txt"]
+    return []
+
+
+def _run_ytdlp(extra_args: list[str], timeout: int = 120) -> subprocess.CompletedProcess:
+    """yt-dlp 실행 + 유튜브 봇 체크(cookies/Sign in) 시 자동 우회 폴백.
+
+    1차: _ytdlp_cmd() + _ytdlp_cookie_args() + extra_args
+    2차: 별도 쿠키 옵션이 없고 stderr 에 cookies/Sign in 이 보이면
+         --extractor-args youtube:player_client=tv,android 로 재시도
+    3차: 그래도 실패하고 Windows 면 --cookies-from-browser edge 로 한 번 더 시도
+    """
+    base = _ytdlp_cmd()
+    cookie = _ytdlp_cookie_args()
+    args = list(extra_args)
+    p = _run(base + cookie + args, timeout=timeout)
+    if p.returncode == 0:
+        return p
+    err = (p.stderr or "").lower()
+    if cookie or ("cookies" not in err and "sign in" not in err):
+        return p
+    extractor = ["--extractor-args", "youtube:player_client=tv,android"]
+    p2 = _run(base + extractor + args, timeout=timeout)
+    if p2.returncode == 0:
+        return p2
+    if sys.platform == "win32":
+        return _run(base + extractor + ["--cookies-from-browser", "edge"] + args, timeout=timeout)
+    return p2
+
+
 def fetch_metadata(video_id: str) -> dict:
     url = f"https://www.youtube.com/watch?v={video_id}"
-    p = _run(_ytdlp_cmd() + ["--no-playlist", "--skip-download", "--dump-single-json", url], timeout=90)
+    p = _run_ytdlp(["--no-playlist", "--skip-download", "--dump-single-json", url], timeout=90)
     if p.returncode != 0 or not p.stdout.strip():
         raise RuntimeError(f"yt-dlp 메타 실패: {(p.stderr or '')[-300:]}")
     return json.loads(p.stdout)
@@ -91,10 +130,10 @@ def parse_subtitles(text: str) -> str:
 
 def fetch_subtitles(video_id: str, workdir: Path) -> str:
     url = f"https://www.youtube.com/watch?v={video_id}"
-    cmd = _ytdlp_cmd() + ["--no-playlist", "--skip-download", "--write-auto-subs", "--write-subs",
-                          "--sub-langs", "ko.*,en.*", "--sub-format", "vtt", "-o", str(Path(workdir) / "%(id)s.%(ext)s"), url]
+    args = ["--no-playlist", "--skip-download", "--write-auto-subs", "--write-subs",
+            "--sub-langs", "ko.*,en.*", "--sub-format", "vtt", "-o", str(Path(workdir) / "%(id)s.%(ext)s"), url]
     try:
-        _run(cmd, timeout=90)
+        _run_ytdlp(args, timeout=90)
     except Exception:
         return ""
     files = sorted(list(Path(workdir).glob(f"{video_id}*.vtt")) + list(Path(workdir).glob(f"{video_id}*.srt")),
@@ -106,9 +145,9 @@ def download_media(video_id: str, workdir: Path) -> Path:
     """분석용 임시 미디어(저해상도). workdir 은 호출자가 finally 에서 지운다."""
     url = f"https://www.youtube.com/watch?v={video_id}"
     out = Path(workdir) / "media.%(ext)s"
-    cmd = _ytdlp_cmd() + ["--no-playlist", "-f", "bv*[height<=360]+ba/b[height<=360]/b",
-                          "--merge-output-format", "mp4", "-o", str(out), url]
-    p = _run(cmd, timeout=180)
+    args = ["--no-playlist", "-f", "bv*[height<=360]+ba/b[height<=360]/b",
+            "--merge-output-format", "mp4", "-o", str(out), url]
+    p = _run_ytdlp(args, timeout=180)
     files = sorted(Path(workdir).glob("media.*"))
     if p.returncode != 0 or not files:
         raise RuntimeError(f"yt-dlp 미디어 실패: {(p.stderr or '')[-300:]}")
