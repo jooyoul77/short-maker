@@ -1,0 +1,314 @@
+# 작업 #380 — `https://youtube.com/shorts/4oO7XWfmYn0` 쇼츠 1편을 `reverse-video`(#377) + `byjlw/video-analyzer`(#378) **둘 다** 해부 실측(클로드 토큰 0 CLI) + 구글 드라이브 업로드
+
+작성: 금떵이 2026-12-16 17:45 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash
+성격: **실측·보고 작업 1건.** 리포 애플리케이션 코드(`studio/`·`tests/`·`ai_gateway/`)는 0줄이고 리포에는 보고서 1개(`docs/reports/380_reverse_video_sample_report.md`)만 추가한다.
+한 줄: `#377` 설치본 `D:\shorts-maker\.claude\skills\reverse-video\.venv\Scripts\python.exe` 로 `fetch.py` → `measure.py` → `listen.py` → `strips.py` 를 순서대로 실행하고, **같은 내려받은 `D:\cache\rv_4oO7XWfmYn0\video.mp4`** 로 `D:\tools\video-analyzer`(#378)도 `qwen3-vl:8b`·`--whisper-model medium --language ko --max-frames 8` 로 1회 실행해, 분석 산출물(reverse-video: `summary.md`·`measures.json`·`transcript.txt`·`onscreen_text.txt`·`listen.json`·`img/*`; video-analyzer: `byjlw_analysis.json`)만 구글 드라이브 `shorts-queue/ref_reports/rv_4oO7XWfmYn0/` 에 올리고(원본 `video.mp4` 는 절대 올리지 않는다) 보고서를 커밋·푸시한다.
+
+> **주열님 요청(2026-12-16, 금떵이 전달)**: "2개 다 돌려보는 거지?" → `reverse-video`(#377)와 `byjlw/video-analyzer`(#378) **둘 다** 같은 `D:\cache\rv_4oO7XWfmYn0\video.mp4` 로 실행해 비교할 수 있게 둘 다 올린다.
+> **선행 `#379` 결과(중요)**: `#379`(measure.py `KeyError: 'frame'` 1줄 패치)는 클로드 Edit 도구가 `D:\shorts-maker\.claude\skills\reverse-video\scripts\measure.py` 쓰기를 권한 거부해 **패치되지 않았다**(스킬 저장소 최신 커밋 `ff3b3a2`, 644행 그대로). 그래서 이 주문서가 그 1줄 수정을 **명시적으로 허용**한다(§2-3). Edit 도구가 또 거부하면 Bash 안의 Python 치환으로 적용해도 된다. 그것도 안 되거나 패치 후에도 실패하면 `--ocr off` 폴백으로 진행하고, 어느 경로였는지 보고서에 사실대로 적는다.
+> **주의**: `fetch.py` 는 `--out` 플래그가 없고 위치 인자 `<src> <workdir>` 2개다(§1-1). `strips.py` 는 `<workdir> <start>` 로 시작 시각이 필수다(§1-1).
+
+## 0. 목적·상한·금지·롤백·보고 (고정)
+
+1. **목적 — 산출 5개**
+   - (a) reverse-video: 작업폴더 `D:\cache\rv_4oO7XWfmYn0\` 에서 `fetch.py` → `measure.py` → `listen.py` → `strips.py` 실행 산출(`video.mp4`·`meta.json`·`summary.md`·`measures.json`·`transcript.txt`·`onscreen_text.txt`·`listen.json`·`img/*`)
+   - (b) byjlw/video-analyzer: 같은 `D:\cache\rv_4oO7XWfmYn0\video.mp4` 로 1회 실행 → `D:\cache\rv_4oO7XWfmYn0\byjlw_analysis.json` (원본 산출 `D:\tools\video-analyzer\output\analysis.json` 를 복사한 것)
+   - (c) 드라이브 업로드: `shorts-queue/ref_reports/rv_4oO7XWfmYn0/` 에 **분석 산출물만** — `summary.md`·`measures.json`·`transcript.txt`·`onscreen_text.txt`·`listen.json`·`byjlw_analysis.json`·`img/*.jpg`·`img/*.png`. **원본 동영상(`video.mp4`)·오디오(`*.wav`/`*.mp3`)·`frames/` 는 절대 올리지 않는다.**
+   - (d) 보고서: `docs/reports/380_reverse_video_sample_report.md` (신규)
+   - (e) 리포 커밋·푸시: 보고서 1개만 `git commit` → `git pull --rebase --autostash` → `git push origin main` (force 금지)
+2. **고칠 파일 — 이 목록 밖 수정 금지**
+   - 리포 신규: `docs/reports/380_reverse_video_sample_report.md` 1개
+   - 작업폴더(리포 밖, 커밋 금지·삭제하지 않는다): `D:\cache\rv_4oO7XWfmYn0\**`
+   - 드라이브(리포 밖): `G:\내 드라이브\shorts-queue\ref_reports\rv_4oO7XWfmYn0\` (없으면 만든다)
+   - (조건부) 스킬 저장소 `D:\shorts-maker\.claude\skills\reverse-video\scripts\measure.py` 644행 **1줄만** — measure 가 `KeyError: 'frame'` 로 실패할 때만. 적용하면 스킬 저장소에 로컬 커밋 1개(원격 push 금지).
+   - **읽기만**: `docs/reports/377_reverse_video_install_report.md`·`docs/reports/378_byjlw_video_analyzer_install_report.md`·`queue/README.md`·`STANDARDS.md`·`D:\tools\video-analyzer\config\config.json`
+   - **수정 금지(손대지 않는다)**: `studio/`·`tests/`·`ai_gateway/`·`stats_longform/`·`docs/specs/**`·`docs/reports/376_*`·`377_*`·`378_*`·`379_*`·`scripts/setup_reverse_video_d.ps1`·`scripts/setup_video_analyzer_d.ps1`·`.gitignore`·`queue/`(스테이징·커밋 금지)·기존 `.bat`/`.ps1`/`.vbs`·`CLAUDE.md`·`STANDARDS.md`·`.env`·`studio/.env`(열람·출력·커밋 금지)·`D:\cache\huggingface`·`D:\cache\torch`·`D:\cache\reverse-video`·`D:\cache\uv` 의 기존 내용·`D:\tools\video-analyzer\**`(CLI 실행과 그 `output/` 산출 외 수정 금지)·다른 파일
+3. **호출 상한**: 셸 **60회** · 전체 **40분**(첫 fetch 다운로드 포함). 같은 명령을 반복하지 않는다(단, Bash 도구 타임아웃으로 잘린 실행의 이어달리기 1회는 허용 — 그 사실을 보고서에 적는다). 40분을 넘길 것 같으면 그때까지 결과를 보고서에 적고 마감한다(`RESULT.ok=false`, 어디까지 했는지 사실대로).
+4. **금지**
+   - 원본 동영상(`video.mp4` 등)·오디오/스템(`*.wav`·`*.mp3`)·`frames/` 이미지를 GitHub·드라이브에 올리기(저작권). 드라이브에는 §2-7 목록의 분석 산출물만.
+   - 유료 API·새 API 키, 상류 저장소(`kelano86/reverse-video`·`byjlw/video-analyzer`) push·PR·이슈, `git push --force`, 영상 렌더·TTS·업로드·발행, 워커·스케줄러(`schtasks`), `queue/` 스테이징·커밋, `C:\` 에 새 파일·캐시 생성.
+   - 클로드가 영상·이미지·전사·자막을 직접 해석하지 않는다 — `img/*.jpg` 를 Read 로 열거나 `transcript.txt`·`summary.md` 를 통째로 읽지 말고, CLI 가 만든 JSON 의 수치와 파일 존재만 확인한다(클로드 토큰 0).
+   - 콘솔 출력·에코에 이모지·`→` 금지(Windows cp949 콘솔이 죽는다). 파이썬 호출마다 같은 셸에서 `HF_HOME`·`TORCH_HOME`·`XDG_CACHE_HOME`·`PYTHONUTF8` 을 `export` 한다.
+   - `--ocr off` 를 먼저 시도하기(기본 OCR 로 먼저 실행; 실패 시에만 §2-3/폴백). 다른 원인의 실패를 `--ocr off` 로 덮지 않는다.
+5. **롤백**: 드라이브 하위폴더 `rv_4oO7XWfmYn0` 삭제(휴지통) · 리포 `git revert <보고서 sha>` · `rm -rf /d/cache/rv_4oO7XWfmYn0` · (패치했으면) `git -C "$SK" revert <로컬 sha>`.
+6. **보고 6필드**: ①시작·끝 HEAD ②만든·바꾼 파일 표(리포/작업폴더/드라이브/스킬) ③게이트 G0~G8 실측 결과 ④reverse-video 실행 기록(명령·rc·경과 초·OCR 경로: `default`/`patched`/`off_fallback`)과 `measures.json` 핵심 수치 ⑤byjlw 실행 기록(명령·rc·경과 초·`frames_extracted`·`transcription_successful`·비어 있지 않은 `frame_analyses[].response` 개수) ⑥`RESULT {…}` 1줄. 맨 위 3줄 요약.
+
+- 시작: `cd /d/shorts-maker && git pull --ff-only && git log --oneline -1` → **시작 HEAD** 를 보고서에 적는다(기준 `329f627` 이상).
+- 셸은 **Git Bash**. 리포 밖 경로(`/d/...`)도 Bash 호출은 허용돼 있다. Windows 경로가 필요한 명령(Python 인자)에는 `D:/...` 또는 `D:\\...` 를 쓴다.
+- **Bash 도구 타임아웃**: `measure.py`·`listen.py`·`video-analyzer.exe` 는 2분을 넘길 수 있으니 Bash 도구 호출의 `timeout` 을 **600000(10분)** 으로 지정한다(기본 2분이면 중간에 잘린다).
+- `# lane: code` 헤더를 쓰지 않는다. 같은 파일을 두 번 읽지 않는다.
+
+## 1. 이미 확인된 사실 — 다시 조사하지 않는다 (2026-12-16 17:4x 금떵이가 상류 소스로 확인)
+
+1. **reverse-video 설치(#377)** — `D:\shorts-maker\.claude\skills\reverse-video`
+   - `SK=/d/shorts-maker/.claude/skills/reverse-video` · `PY="$SK/.venv/Scripts/python.exe"` (Python 3.12.10, torch 2.15.0+cpu) · `S="$SK/scripts"` · 항상 `"$PY" -I "$S/<스크립트>.py"`.
+   - 모델 캐시(이미 받아 둠, 새로 받지 않는다): `D:\cache\huggingface` · `D:\cache\torch` · `D:\cache\reverse-video\models\yunet.onnx` · `D:\cache\uv`. 모든 파이썬 호출 같은 셸에서 `export HF_HOME='D:\cache\huggingface' TORCH_HOME='D:\cache\torch' XDG_CACHE_HOME='D:\cache' PYTHONUTF8=1`.
+   - **실제 CLI 인자 (상류 소스 확인 — 주문서 예시와 다름에 주의)**:
+     - `fetch.py <url|로컬파일> <workdir>` — **위치 인자 2개, `--out` 없음**. 산출: `video.mp4`·`meta.json`·`first_frame.jpg` 등. URL 다운로드는 yt-dlp(path 의 node/deno 사용).
+     - `measure.py <workdir> [--stems auto|on|off] [--ocr auto|off] [--model medium] [--force]` — 산출: `measures.json`·`summary.md`·`transcript.txt`·`onscreen_text.txt`·`img/`(`pacing_map.png`·`hook_5s.jpg`·`sheet_*.jpg`·`shots_*.jpg`·`palette.jpg`·`text_crops.jpg` 등). 첫 실행은 캐시가 없다. `--force` 는 **모든 단계 캐시를 다시 계산**한다.
+     - `listen.py <workdir>` — 산출 `listen.json`, `summary.md` Listening 절 갱신. `measure.py` 가 먼저 있어야 한다("run measure.py first").
+     - `strips.py <workdir> <start>[,<start>…] [--dur 1.0] [--width 200]` — **`starts` 필수**(초 `0`·`12.4` 또는 `0:12.4`), 산출 `img/strip_<start>.jpg`.
+   - `#379` 미적용: `measure.py` 644행이 아직 `for e in [e for e in events if e["kind"] == "caption"][:80]:` 그대로다(스킬 저장소 최신 커밋 `ff3b3a2`). 기본 OCR 측정에서 자막 밴드에 6초 초과 정지 텍스트만 있으면 645행 `e["frame"]` 에서 `KeyError: 'frame'` 이 날 수 있다.
+   - 패치 1줄(§2-3, 조건부): 644행을 `        for e in [e for e in events if e["kind"] == "caption" and e.get("frame") is not None][:80]:` 로.
+2. **byjlw/video-analyzer 설치(#378)** — `D:\tools\video-analyzer`
+   - 진입점: `D:\tools\video-analyzer\.venv\Scripts\video-analyzer.exe` (대체 `python.exe -m video_analyzer.cli`). `--config D:/tools/video-analyzer/config`.
+   - **출력은 `--output` 인자 무시(업스트림 버그)** — config `output_dir` = `D:/tools/video-analyzer/output` 에 `analysis.json` 이 생긴다.
+   - 로컬 Ollama `qwen3-vl:8b`(vision·thinking) 사용, GPU 있음. whisper `medium` 은 `D:\cache\huggingface` 캐시 재사용. 외부 API-key 호출 없음(클로드 토큰 0).
+   - `--duration` 없이 영상 전체를, `--max-frames 8` 로 프레임을 최대 8장 처리한다.
+   - 이전 산출(`#378` 스모크)이 `output/analysis.json` 에 남아 있을 수 있으니 실행 전 다른 이름으로 치워 새 결과와 혼동하지 않는다.
+   - 한계(알려진 것): `frame_analyses[].response` 가 빈 문자열일 수 있다(`#378` 스모크 2건 빈 값, thinking 모델 원인 추정). 빈 값이어도 그대로 사실대로 보고한다.
+3. **구글 드라이브**
+   - 집 PC 에 구글 드라이브 동기화 폴더가 있다: `G:\내 드라이브\shorts-queue` (Git Bash `/g/내 드라이브/shorts-queue`; 없으면 `G:/My Drive/shorts-queue` 등 `studio.worker.find_queue` 와 같은 후보 — python `Path` 로 찾는다). **그 폴더에 파일을 복사하면 곧 드라이브에 올라간다(별도 API 0).**
+   - `shorts-queue\ref_reports\` 폴더는 이미 있다(`ref_summary_latest.md` 있음). 이번에 하위 폴더 `rv_4oO7XWfmYn0` 를 만든다.
+   - 한글 경로는 Bash `cp` 대신 python `shutil.copy2`/`Path` 로 다뤄 인코딩 문제를 피한다(아래 §2-7 스니펫).
+4. **이전 실행 기록(참고)**: `#377` 스모크(18초 로컬 mp4)에서 fetch 0s, measure `--ocr off` 21s(rc 0), listen 28s(rc 0). 이번 영상은 유튜브 쇼츠(길이 미확인)라 쇼츠 1편 기준 1~3분, 상한 10분을 예상한다.
+
+## 2. 절차 (순서대로, 각 단계 출력을 보고서 근거로 남긴다)
+
+### 2-1. 시작 상태 확인 (셸 1~2회)
+
+```bash
+cd /d/shorts-maker && git pull --ff-only && git log --oneline -1 && git status --porcelain
+SK=/d/shorts-maker/.claude/skills/reverse-video
+git -C "$SK" log --oneline -2; git -C "$SK" status --porcelain
+grep -n 'for e in \[e for e in events if e\["kind"\] == "caption"\]' "$SK/scripts/measure.py"
+ls -la /d/shorts-maker/.claude/skills/reverse-video/.venv/Scripts/python.exe /d/tools/video-analyzer/.venv/Scripts/video-analyzer.exe 2>&1
+```
+- 기대: 리포 `main` clean, `$SK` clean(맨 위 `ff3b3a2`), `old` 줄 644행 1개, 두 실행 파일 존재. 리포에 다른 변경이 보이면 건드리지 말고 그대로 두고 진행한다.
+
+### 2-2. reverse-video — fetch (유튜브 쇼츠 1편 내려받기)
+
+```bash
+export HF_HOME='D:\cache\huggingface' TORCH_HOME='D:\cache\torch' XDG_CACHE_HOME='D:\cache' PYTHONUTF8=1
+SK=/d/shorts-maker/.claude/skills/reverse-video
+PY="$SK/.venv/Scripts/python.exe"
+S="$SK/scripts"
+W='D:/cache/rv_4oO7XWfmYn0'
+rm -rf /d/cache/rv_4oO7XWfmYn0 && mkdir -p /d/cache/rv_4oO7XWfmYn0
+t0=$(date +%s)
+"$PY" -I "$S/fetch.py" "https://youtube.com/shorts/4oO7XWfmYn0" "$W" > /d/cache/rv_4oO7XWfmYn0/fetch.log 2>&1
+echo "fetch rc=$? secs=$(( $(date +%s) - t0 ))"
+ls -la /d/cache/rv_4oO7XWfmYn0
+tail -20 /d/cache/rv_4oO7XWfmYn0/fetch.log
+ffprobe -v error -show_entries format=duration,size -of default=nw=1 "$W/video.mp4"
+```
+- 기대: fetch rc 0, `video.mp4`·`meta.json` 생성. 영상 길이·크기를 보고서에 적는다.
+- fetch 실패(rc!=0 또는 `video.mp4` 없음)면 로그 마지막 20줄을 보고서에 적고 여기서 마감한다(RESULT.ok=false). 우회 다운로드 금지.
+
+### 2-3. reverse-video — measure (기본 OCR 켜고 먼저)
+
+```bash
+export HF_HOME='D:\cache\huggingface' TORCH_HOME='D:\cache\torch' XDG_CACHE_HOME='D:\cache' PYTHONUTF8=1
+PY="/d/shorts-maker/.claude/skills/reverse-video/.venv/Scripts/python.exe"
+S="/d/shorts-maker/.claude/skills/reverse-video/scripts"
+W='D:/cache/rv_4oO7XWfmYn0'
+t0=$(date +%s)
+"$PY" -I "$S/measure.py" "$W" --model small > /d/cache/rv_4oO7XWfmYn0/measure.log 2>&1
+echo "measure rc=$? secs=$(( $(date +%s) - t0 ))"
+tail -30 /d/cache/rv_4oO7XWfmYn0/measure.log
+```
+- Bash 도구 timeout 600000(10분). `--ocr off` 를 넣지 않는다(기본 `auto`=켜짐). 새 작업폴더라 `--force` 는 넣지 않는다.
+- **rc 0 이면** OCR 경로는 `default` — 다음 단계로.
+- **rc != 0 이고 `measure.log` 에 `KeyError: 'frame'` 이 있으면** → §2-3a 1줄 패치 → 같은 명령을 **`--force` 없이** 다시 실행(단계 캐시 재사용). 그 재실행이 rc 0 이면 OCR 경로 `patched`.
+- 패치가 안 되거나(권한 등) 패치 후 재실행도 실패하면 → **폴백**: `"$PY" -I "$S/measure.py" "$W" --model small --ocr off --force` 로 1회 실행(기존 OCR 캐시를 무시하도록 `--force`). rc 0 이면 OCR 경로 `off_fallback`.
+- 위 어느 것도 rc 0 이 아니게 다른 오류가 났으면: 로그 마지막 20줄을 보고서에 적고 `--ocr off` 로 덮지 않고 마감한다(RESULT.ok=false).
+
+#### 2-3a (조건부) measure.py 644행 1줄 패치 — `KeyError: 'frame'` 일 때만
+
+- 이 주문서는 `D:\shorts-maker\.claude\skills\reverse-video\scripts\measure.py` 의 아래 1줄 수정을 **명시적으로 허용**한다(`#379` 가 권한 때문에 못 했다).
+- old(644행, 들여쓰기 8칸):
+  `        for e in [e for e in events if e["kind"] == "caption"][:80]:`
+- new:
+  `        for e in [e for e in events if e["kind"] == "caption" and e.get("frame") is not None][:80]:`
+- Edit 도구가 거부하면 Bash 안 Python 치환으로 적용한다(명시 허용):
+
+```bash
+export PYTHONUTF8=1
+PY="/d/shorts-maker/.claude/skills/reverse-video/.venv/Scripts/python.exe"
+SK=/d/shorts-maker/.claude/skills/reverse-video
+"$PY" -I - <<'PY'
+from pathlib import Path
+p = Path(r"D:/shorts-maker/.claude/skills/reverse-video/scripts/measure.py")
+s = p.read_text(encoding="utf-8")
+old = '        for e in [e for e in events if e["kind"] == "caption"][:80]:'
+new = '        for e in [e for e in events if e["kind"] == "caption" and e.get("frame") is not None][:80]:'
+n = s.count(old)
+print("old matches:", n)
+if n == 1 and new not in s:
+    p.write_text(s.replace(old, new), encoding="utf-8")
+    print("patched")
+elif new in s:
+    print("already patched")
+else:
+    print("NOT patched")
+PY
+git -C "$SK" diff --stat -- scripts/measure.py
+"$PY" -I -c "import ast; ast.parse(open(r'D:/shorts-maker/.claude/skills/reverse-video/scripts/measure.py', encoding='utf-8').read()); print('syntax ok')"
+```
+- `git -C "$SK" diff` 로 바뀐 줄이 그 1줄뿐인지 확인하고 스킬 저장소 **로컬 커밋만**(원격 push 금지):
+```bash
+git -C "$SK" add scripts/measure.py
+git -C "$SK" commit -m "local(#380): skip caption events without frame in text_colours (fix KeyError: 'frame')"
+git -C "$SK" log --oneline -2
+```
+- 커밋 sha 와 패치 적용 여부를 보고서에 적는다. 패치를 못 하면 그 사유(도구 거부 메시지)를 그대로 적는다.
+
+#### 2-3b. measure 산출 확인
+
+```bash
+W='D:/cache/rv_4oO7XWfmYn0'
+ls -la "$W" "$W/img"
+wc -c "$W/measures.json" "$W/summary.md" "$W/transcript.txt" "$W/onscreen_text.txt" 2>&1
+python - <<'PY'
+import json
+m=json.load(open('D:/cache/rv_4oO7XWfmYn0/measures.json',encoding='utf-8'))
+print('errors:', m.get('errors'))
+print('source:', {k:(str(v)[:80] if isinstance(v,str) else v) for k,v in (m.get('source') or {}).items() if k in ('title','channel','uploader','view_count','duration','id')})
+print('duration:', (m.get('format') or {}).get('duration'), 'fps:', (m.get('format') or {}).get('fps'), 'size:', (m.get('format') or {}).get('width'), 'x', (m.get('format') or {}).get('height'))
+print('shots:', {k:(m.get('shots') or {}).get(k) for k in ('count','cuts','cuts_per_min','mean','median','first_cut_at','cut_types')})
+print('text:', m.get('text') and {k:(m.get('text') or {}).get(k) for k in ('frames_with_text_pct','events','kinds')})
+print('speech keys:', list((m.get('speech') or {}).keys())[:15])
+print('sfx count:', len(m.get('sfx') or []) if isinstance(m.get('sfx'), list) else (m.get('sfx') and list((m.get('sfx') or {}).keys())[:10]))
+print('files:', list((m.get('files') or {}).keys()))
+PY
+```
+- `errors` 배열 내용(개수와 원문)을 보고서에 그대로 적는다. `images/` 없으면 `files`·`text_events` 개수로 이유를 적는다(지어내지 않는다).
+
+### 2-4. reverse-video — listen
+
+```bash
+export HF_HOME='D:\cache\huggingface' TORCH_HOME='D:\cache\torch' XDG_CACHE_HOME='D:\cache' PYTHONUTF8=1
+PY="/d/shorts-maker/.claude/skills/reverse-video/.venv/Scripts/python.exe"
+S="/d/shorts-maker/.claude/skills/reverse-video/scripts"
+W='D:/cache/rv_4oO7XWfmYn0'
+t0=$(date +%s)
+"$PY" -I "$S/listen.py" "$W" > /d/cache/rv_4oO7XWfmYn0/listen.log 2>&1
+echo "listen rc=$? secs=$(( $(date +%s) - t0 ))"
+tail -20 /d/cache/rv_4oO7XWfmYn0/listen.log
+ls -la "$W/listen.json"
+```
+- Bash timeout 600000. 기대: rc 0, `listen.json` 생성(수십 초~2분).
+- rc!=0 이면 로그 마지막 20줄을 보고서에 적고 다음 단계(byjlw)는 계속 진행한다.
+
+### 2-5. reverse-video — strips (모션 스트립 1~2개)
+
+- `starts` 는 필수다. `measures.json` 의 `cuts`(또는 `shots.first_cut_at`)에서 첫 컷 시각을, 없으면 `0` 을 고른다. 최대 2개(예: `0` 과 첫 컷 시각)만 만든다.
+
+```bash
+PY="/d/shorts-maker/.claude/skills/reverse-video/.venv/Scripts/python.exe"
+S="/d/shorts-maker/.claude/skills/reverse-video/scripts"
+W='D:/cache/rv_4oO7XWfmYn0'
+"$PY" -I "$S/strips.py" "$W" "0" --dur 1.0 > /d/cache/rv_4oO7XWfmYn0/strips.log 2>&1
+echo "strips rc=$?"
+tail -5 /d/cache/rv_4oO7XWfmYn0/strips.log
+ls -la /d/cache/rv_4oO7XWfmYn0/img/strip_*.jpg
+```
+- 첫 컷 시각이 0 이 아니면 그 시각으로 한 번 더(총 2개까지). rc 0 이면 `img/strip_*.jpg` 가 생긴다.
+
+### 2-6. byjlw/video-analyzer — 같은 `video.mp4` 로 1회 (클로드 토큰 0)
+
+```bash
+export HF_HOME='D:\cache\huggingface' TORCH_HOME='D:\cache\torch' XDG_CACHE_HOME='D:\cache' PYTHONUTF8=1
+VA=/d/tools/video-analyzer
+if [ -f "$VA/output/analysis.json" ]; then mv "$VA/output/analysis.json" "$VA/output/analysis_prev_378.json"; fi
+cd "$VA"
+t0=$(date +%s)
+.venv/Scripts/video-analyzer.exe "D:/cache/rv_4oO7XWfmYn0/video.mp4" --config D:/tools/video-analyzer/config --model qwen3-vl:8b --whisper-model medium --language ko --max-frames 8 > /d/cache/rv_4oO7XWfmYn0/byjlw.log 2>&1
+echo "byjlw rc=$? secs=$(( $(date +%s) - t0 ))"
+tail -30 /d/cache/rv_4oO7XWfmYn0/byjlw.log
+ls -la "$VA/output/analysis.json"
+cp "$VA/output/analysis.json" /d/cache/rv_4oO7XWfmYn0/byjlw_analysis.json
+```
+- Bash timeout 600000. `--max-frames 8`·`--duration` 없음(스티어링 지시 그대로).
+- 기대: rc 0, `output/analysis.json` 새로 생김 → `byjlw_analysis.json` 복사. 실패(rc!=0 또는 파일 없음)면 로그 마지막 20줄을 보고서에 적고, byjlw 결과 없음으로 보고서에 적은 뒤 계속 진행(같은 명령 반복 금지).
+- 요약 확인(python, 통째로 읽지 않는다):
+```bash
+python - <<'PY'
+import json
+j=json.load(open('D:/cache/rv_4oO7XWfmYn0/byjlw_analysis.json',encoding='utf-8'))
+md=j.get('metadata') or {}
+print('metadata:', {k:md.get(k) for k in ('client','model','whisper_model','frames_extracted','frames_processed','duration_processed','audio_language','transcription_successful')})
+tr=(j.get('transcript') or {}).get('text') or ''
+print('transcript chars:', len(tr), 'head:', tr[:120].replace('\n',' '))
+fa=j.get('frame_analyses') or []
+print('frame_analyses:', len(fa), 'nonempty_response:', sum(1 for x in fa if str(x.get('response','')).strip()), 'keys:', list((fa[0] or {}).keys()) if fa else [])
+vd=j.get('video_description') or {}
+print('video_description type:', type(vd).__name__, 'keys:', list(vd.keys()) if isinstance(vd,dict) else None, 'len:', len(str(vd)))
+PY
+```
+
+### 2-7. 구글 드라이브 업로드 — `shorts-queue/ref_reports/rv_4oO7XWfmYn0/`
+
+- 아래 python 스니펫으로 동기화 폴더를 찾아 하위 폴더 `rv_4oO7XWfmYn0` 를 만들고, **분석 산출물만** 복사한다. 원본 `video.mp4`·오디오·`frames/` 는 복사하지 않는다.
+
+```bash
+export PYTHONUTF8=1
+PY="/d/shorts-maker/.claude/skills/reverse-video/.venv/Scripts/python.exe"
+"$PY" -I - <<'PY'
+from pathlib import Path
+import shutil
+cands = []
+for c in "GHIJKL":
+    for par in ("내 드라이브", "My Drive"):
+        cands.append(Path(f"{c}:/") / par / "shorts-queue")
+cands += [Path.home() / "Google Drive" / "shorts-queue", Path.home() / "Google Drive" / "My Drive" / "shorts-queue"]
+q = next((p for p in cands if (p / "orders").is_dir()), None) or next((p for p in cands if p.is_dir()), None)
+print("queue dir:", q)
+assert q is not None, "shorts-queue sync folder not found"
+dst = q / "ref_reports" / "rv_4oO7XWfmYn0"
+dst.mkdir(parents=True, exist_ok=True)
+src = Path(r"D:/cache/rv_4oO7XWfmYn0")
+names = ["summary.md", "measures.json", "transcript.txt", "onscreen_text.txt", "listen.json", "byjlw_analysis.json"]
+copied = []
+for n in names:
+    f = src / n
+    if f.is_file():
+        shutil.copy2(f, dst / n); copied.append(n)
+    else:
+        print("missing skip:", n)
+imgdir = src / "img"
+if imgdir.is_dir():
+    for f in sorted(imgdir.iterdir()):
+        if f.is_file() and f.suffix.lower() in (".jpg", ".jpeg", ".png"):
+            shutil.copy2(f, dst / f.name); copied.append("img/" + f.name)
+print("uploaded", len(copied), "files:", copied)
+print("BAD (must be False):", any(x in ("video.mp4",) for x in copied))
+PY
+```
+- 확인: 드라이브 폴더(`queue dir/ref_reports/rv_4oO7XWfmYn0`)의 파일 목록·크기를 `ls -la` 로 남긴다. `video.mp4` 가 없어야 한다.
+
+### 2-8. 보고서 작성 + 커밋·푸시
+
+## 3. 게이트 G0~G8 (실측)
+
+| 게이트 | 통과 기준 |
+|---|---|
+| **G0** | 리포 애플리케이션 코드 수정 0 · 리포 변경 = `docs/reports/380_reverse_video_sample_report.md` 1개뿐(`git show --stat` 로 증명, queue 커밋 제외) |
+| G1 | fetch rc 0 · `D:\cache\rv_4oO7XWfmYn0\video.mp4`·`meta.json` 존재 · 영상 길이/크기 기록 |
+| G2 | measure rc 0 (`--ocr off` 없이 기본 OCR 로 먼저; 실패 시에만 §2-3a 패치 또는 `--ocr off --force` 폴백) · OCR 경로 `default`/`patched`/`off_fallback` 중 무엇인지 명시 · `KeyError` 로 끝나지 않음 · `measures.json` `errors` 개수·내용 기록 |
+| G3 | 산출 존재: `measures.json`·`summary.md`·`transcript.txt`·`onscreen_text.txt`·`img/pacing_map.png`·`img/hook_5s.jpg`·`img/palette.jpg`(있으면 `img/text_crops.jpg`·`sheet_*.jpg`·`shots_*.jpg`) · 크기 기록 |
+| G4 | listen rc 0 · `listen.json` 존재 · `summary.md` 에 Listening 내용 |
+| G5 | strips rc 0 · `img/strip_*.jpg` 1개 이상 |
+| G6 | byjlw `video-analyzer.exe` rc 0 · `byjlw_analysis.json` 존재 · `frames_extracted`·`transcription_successful`·비어 있지 않은 `frame_analyses[].response` 개수 기록(없으면 사유) |
+| G7 | 드라이브 `shorts-queue/ref_reports/rv_4oO7XWfmYn0/` 에 `summary.md`·`measures.json`·`transcript.txt`·`onscreen_text.txt`·`listen.json`·`byjlw_analysis.json`·`img/*.jpg`·`img/*.png` 업로드 확인 · `video.mp4`·오디오·`frames/` **없음** |
+| G8 | 보고서 커밋·푸시 완료 · `docs/reports/380_reverse_video_sample_report.md` 존재 · 마지막 줄 `RESULT {…}` · `git status` clean(리포 application code 0) · 금지 파일(`studio/`·`tests/`·`.env`·`queue/` 스테이징) 0 |
+
+## 4. 보고서 `docs/reports/380_reverse_video_sample_report.md` + 커밋
+
+- 구성(맨 위 3줄 요약 → 아래 순서):
+  1. **3줄 요약** (reverse-video 결과: 컷 수·길이·OCR 경로 · byjlw 결과: 전사·프레임 수 · 드라이브 업로드/남은 것)
+  2. ① 시작·끝 HEAD
+  3. ② 만든/바꾼 파일 표 (리포 신규 1개 / 작업폴더 / 드라이브 / 스킬 로컬 커밋(있으면))
+  4. ③ 게이트 표 G0~G8 실측
+  5. ④ reverse-video 상세: 영상 제목·채널·길이·해상도(`measures.json` `source`·`format`), 단계별 명령·rc·경과 초, OCR 경로(`default`/`patched`/`off_fallback`)와 사유, 패치 diff(있으면)·스킬 커밋 sha, `measures.json` 핵심(샷 수·컷 수·컷 타입·평균 길이·첫 컷·자막 종류/개수·말 속도 등 `speech`·`sfx` 개수·`errors`), `listen.json` 핵심(음악 유무·장르·효과음 목록 요약), `img/` 파일 목록과 크기
+  6. ⑤ byjlw/video-analyzer 상세: 명령 그대로, rc·경과 초, `metadata`(`frames_extracted`·`transcription_successful`·`audio_language`), 전사 글자 수(전문은 보고서에 길게 싣지 않는다 — 짧은 앞부분만), `frame_analyses` 개수와 비어 있지 않은 `response` 개수, `video_description` 유무·길이
+  7. ⑥ 남은 것·다음에 할 일 (예: 상류 `measure.py` KeyError 이슈 보고는 주열님 확인 후, 두 도구 결과 비교는 금떵이 몫)
+  8. 마지막 줄: `RESULT {"ok":true,"video_id":"4oO7XWfmYn0","workdir":"D:\\cache\\rv_4oO7XWfmYn0","fetch_rc":0,"measure_rc":0,"ocr_mode":"default|patched|off_fallback","patch_commit":"","listen_rc":0,"strips_rc":0,"byjlw_rc":0,"byjlw_frames":0,"drive_dir":"shorts-queue/ref_reports/rv_4oO7XWfmYn0/","drive_files":["summary.md","measures.json","transcript.txt","onscreen_text.txt","listen.json","byjlw_analysis.json"],"report":"ok","start_head":"<sha>","end_head":"<sha>"}`
+- 커밋 (`queue/`·`.claude/`·`data/`·`out/`·`output/`·`.env` 스테이징 금지. force push 금지):
+```bash
+cd /d/shorts-maker
+git add docs/reports/380_reverse_video_sample_report.md
+git commit -m "report(380): reverse-video + byjlw/video-analyzer 로 쇼츠 4oO7XWfmYn0 1편 해부 실측"
+git pull --rebase --autostash && git push origin main
+```
+- push 실패 시 그대로 보고(`RESULT.ok=false`, `pushed:false`).
