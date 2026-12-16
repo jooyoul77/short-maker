@@ -74,7 +74,7 @@ def g4(fr: list[np.ndarray]) -> tuple[dict, dict]:
 
 
 def g5(fr: list[np.ndarray]) -> tuple[dict, dict]:
-    res = {}
+    res, grid = {}, {}
     for t in (2.0, 5.6, 10.9, 16.8):
         f = fr[min(int(round(t * 30)), len(fr) - 1)]
         h, w = f.shape[:2]
@@ -85,8 +85,10 @@ def g5(fr: list[np.ndarray]) -> tuple[dict, dict]:
                 med = np.median(cell.reshape(-1, 3), axis=0)
                 cells.append(float((np.abs(cell - med).max(axis=2) > 12).mean()))
         res[str(t)] = round(min(cells) * 100, 1)
+        grid[str(t)] = {f"r{i // 4 + 1}c{i % 4 + 1}": round(x * 100, 1) for i, x in enumerate(cells)}
+        print("G5 cells", t, grid[str(t)])
     mn = min(res.values())
-    return {"value": {"min_cell_pct_by_t": res}, "pass": mn >= 18}, {"min_cell_pct": mn}
+    return {"value": {"min_cell_pct_by_t": res, "cells": grid}, "pass": mn >= 18}, {"min_cell_pct": mn}
 
 
 def g6(sb: dict) -> dict:
@@ -118,6 +120,25 @@ def g9(prev: Path) -> dict:
         a, b = prev / f"f{n}.png", prev / f"f{n}_b.png"
         res[str(n)] = a.exists() and b.exists() and hashlib.sha256(a.read_bytes()).hexdigest() == hashlib.sha256(b.read_bytes()).hexdigest()
     return {"value": res, "pass": all(res.values())}
+
+
+def _mad(prev: Path, a: int, b: int, crop=None) -> float:
+    x, y = (cv2.imread(str(prev / f"f{n}.png")) for n in (a, b))
+    if crop:
+        x, y = x[crop[0]:crop[1], crop[2]:crop[3]], y[crop[0]:crop[1], crop[2]:crop[3]]
+    return float(np.abs(x.astype(np.int16) - y.astype(np.int16)).mean())
+
+
+def g12(prev: Path) -> dict:
+    d1, d2, e1, e2 = _mad(prev, 30, 31), _mad(prev, 30, 32), _mad(prev, 500, 501), _mad(prev, 500, 502)
+    ok = d1 <= 2.0 and d2 / max(d1, 1e-9) >= 0.5 and e1 <= 2.0 and e2 / max(e1, 1e-9) >= 0.5
+    return {"value": {"d30_31": round(d1, 3), "d30_32": round(d2, 3), "d500_501": round(e1, 3), "d500_502": round(e2, 3)}, "pass": ok}
+
+
+def g13(prev: Path) -> dict:
+    c = (384, 496, 1464, 1576)
+    d1, d2 = _mad(prev, 500, 501, c), _mad(prev, 500, 502, c)
+    return {"value": {"crop_d501": round(d1, 3), "crop_d502": round(d2, 3)}, "pass": d1 <= 0.5 and d2 <= 0.5}
 
 
 def g10(v: Path) -> dict:
@@ -175,6 +196,8 @@ def main() -> int:
     ap.add_argument("--props", required=True)
     ap.add_argument("--preview", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--id", default="fusion_364")
+    ap.add_argument("--ack-source", default="order_365")
     a = ap.parse_args()
     v = Path(a.video)
     sb = json.loads(Path(a.sb).read_text(encoding="utf-8"))
@@ -183,11 +206,12 @@ def main() -> int:
     G = {"G1": g1(v), "G2": g2(v), "G3": g3(v)}
     G["G4"], cv4 = g4(fr)
     G["G5"], cv5 = g5(fr)
-    G.update({"G6": g6(sb), "G7": g7(), "G8": g8(sb), "G9": g9(Path(a.preview)), "G10": g10(v), "G11": g11(sb, props)})
+    G.update({"G6": g6(sb), "G7": g7(), "G8": g8(sb), "G9": g9(Path(a.preview)), "G10": g10(v), "G11": g11(sb, props),
+              "G12": g12(Path(a.preview)), "G13": g13(Path(a.preview))})
     four = {"white_sweep": 0, "number_rolling": 0, "still_over_2s": 0 if G["G4"]["value"]["longest_still_sec"] < 2 else 1,
             "sync_offset": G["G2"]["value"].get("audio", None)}
-    qa = {"id": "fusion_351", "ack_source": "order_358", "frames_read": len(fr), "gates": G,
-          "gates_pass": f'{sum(g["pass"] for g in G.values())}/11', "zero4": four,
+    qa = {"id": a.id, "ack_source": a.ack_source, "frames_read": len(fr), "gates": G,
+          "gates_pass": f'{sum(g["pass"] for g in G.values())}/13', "zero4": four,
           "cross": cross(v, fr, {**cv4, **cv5})}
     Path(a.out).write_text(json.dumps(qa, ensure_ascii=False, indent=2), encoding="utf-8")
     for k, g in G.items():

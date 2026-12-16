@@ -8,6 +8,8 @@ export const CompareTable: React.FC<{cut: Cut; frame: number; pal: Palette; fs: 
   const hi = prog(frame, mo(cut, "row_highlight"));
   const rise = prog(frame, mo(cut, "rise_line_draw"));
   const pd = prog(frame, mo(cut, "pill_drop_in"));
+  const bs = cut.motion.find((m) => m.id === "bar_grow");
+  const bp = bs ? lin(frame, bs.from as number, bs.to as number) : 0;
   const ud = prog(frame, mo(cut, "underline_draw"));
   const [tx, ty, tw, th] = table.rect!;
   return (
@@ -23,13 +25,15 @@ export const CompareTable: React.FC<{cut: Cut; frame: number; pal: Palette; fs: 
             <div style={{position: "relative", fontSize: fs.table_value}}>
               {r.cells[1]}
               {i === 1 && <div style={{position: "absolute", left: 0, bottom: -8, height: ul.width, width: `${ud * 100}%`, background: ul.color, borderRadius: 3}} />}
+              {i === 1 && bp > 0 && <div style={{position: "absolute", left: 0, bottom: -18, height: 6, width: `${bp * 100}%`, background: "#f6cf55", borderRadius: 3}} />}
             </div>
           </div>
         );
       })}
       <svg width={1920} height={1080} style={{position: "absolute", left: 0, top: 0}}>
         {(() => {
-          const x0 = 1230, y0 = 600, x1 = 1500, y1 = 410, p = rise;
+          const rl = cut.elements.find((e) => e.id === "rise_line");
+          const x0 = rl?.x0 ?? 1230, y0 = rl?.y0 ?? 600, x1 = rl?.x1 ?? 1500, y1 = rl?.y1 ?? 410, p = rise;
           const x = x0 + (x1 - x0) * p, y = y0 + (y1 - y0) * p;
           return <>
             <line x1={x0} y1={y0} x2={x} y2={y} stroke={pal.red} strokeWidth={8} strokeLinecap="round" />

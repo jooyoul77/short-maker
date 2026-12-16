@@ -1,59 +1,20 @@
-import React from 'react';
-import {Cut} from '../data';
-import {FONT, abs, el, prog, mo} from '../util';
+import React from "react";
+import {Cut} from "../data";
+import {FONT} from "../util";
 
-export const NewsChiron: React.FC<{cut: Cut; frame: number}> = ({cut, frame}) => {
-  const bandStyle = {
-    position: 'absolute',
-    left: 0,
-    top: 970,
-    width: 1920,
-    height: 94,
-    background: 'linear-gradient(to right, rgba(9,13,28,0.94), rgba(9,13,28,0.84))',
-  };
-
-  const badgeStyle = {
-    position: 'absolute',
-    left: 48,
-    top: 995,
-    width: 30,
-    height: 44,
-    borderRadius: 6,
-    backgroundColor: '#e0261c',
-    color: 'white',
-    fontWeight: 'bold',
-    fontSize: '30px',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-  };
-
-  const chironText = el(cut, 'chiron').text;
-  const chironStyle = {
-    position: 'absolute',
-    left: 168,
-    top: 1000,
-    width: 1680,
-    height: 44,
-    lineHeight: '44px',
-    fontSize: '36px',
-    color: el(cut, 'chiron').color,
-    whiteSpace: 'nowrap',
-  };
-
-  const motion = mo(cut, 'chiron_settle');
-  const p = motion ? prog(frame, motion.start, motion.end) : 1;
-  const opacity = 0.6 + 0.4 * p;
-  const translateY = 8 * (1 - p);
-
+export const NewsChiron: React.FC<{cut: Cut; frame: number; pal: Record<string, string>; text?: string; size: number; color: string; settle: number}> =
+  ({cut, pal, text, size, color, settle}) => {
+  const r = cut.elements.find((e) => e.id === "rail");
+  const label: string = r?.labels?.[r.active] ?? "";
+  const ab = {position: "absolute"} as React.CSSProperties;
   return (
-    <div style={abs({left: 0, top: 0, width: 1920, height: 1000})}>
-      <div style={bandStyle}>
-        <div style={badgeStyle}>{el(cut, 'rail').labels[active]}</div>
-        <div style={{...chironStyle, opacity, transform: `translateY(${translateY}px)`}}>
-          {chironText}
-        </div>
-      </div>
-    </div>
+    <>
+      <div style={{...ab, left: 0, top: 970, width: 1920, height: 94,
+                   background: "linear-gradient(to right, rgba(9,13,28,0.94), rgba(9,13,28,0.84))"}} />
+      <div style={{...ab, left: 48, top: 1000, height: 44, padding: "0 16px", borderRadius: 6, background: "#e0261c", color: "#fff",
+                   fontFamily: FONT, fontWeight: 700, fontSize: 30, lineHeight: "44px", whiteSpace: "nowrap"}}>{label}</div>
+      <div style={{...ab, left: 168, top: 1000, width: 1680, height: 44, color, fontFamily: FONT, fontWeight: 700, fontSize: size,
+                   lineHeight: "44px", whiteSpace: "nowrap", opacity: 0.6 + 0.4 * settle, transform: `translateY(${8 * (1 - settle)}px)`}}>{text}</div>
+    </>
   );
 };

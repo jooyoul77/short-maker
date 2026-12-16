@@ -30,6 +30,10 @@ export const FusionVideo: React.FC<Props> = (props) => {
           <GraphLine cut={cut} frame={frame} pal={pal} />
           {txt(cl, {opacity: rise})}
           {txt(cv, {opacity: rise, transform: `translateY(${(1 - rise) * 34}px)`})}
+          {["ctx_note", "graph_note", "chart_note"].map((id) => {
+            const n = prog(frame, mo(cut, "note_rise"));
+            return <React.Fragment key={id}>{txt(el(cut, id), {opacity: n, transform: `translateY(${(1 - n) * 14}px)`})}</React.Fragment>;
+          })}
         </>;
       }
       case "compare": {

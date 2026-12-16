@@ -29,7 +29,7 @@ def build(sb_path: Path, manifest_path: Path, audio: Path) -> dict:
             c["char_window"] = CHAR_WINDOW[c["id"]]
         for e in c.get("elements", []):  # 358: C4 chart_note 가 앵커와 겹쳐 위로 이동(스토리보드 원본은 그대로)
             if c["id"] == "C4" and e.get("id") == "chart_note":
-                
+                pass  # 364: v2 스토리보드 rect 를 그대로 쓴다
     fmt = {k: sb["format"][k] for k in ("w", "h", "fps", "frames")}
     fmt["transition"] = {"frames": sb["format"]["transition"]["frames"],
                          "from_frames": sb["format"]["transition"]["from_frames"]}

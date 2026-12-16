@@ -37,8 +37,8 @@
 C4 우측 패널은 "컷마다 패널 2개 이상"(테스트 7)을 위해 추가한 글자 없는 장식 패널이다.
 
 ## 4. 모션 (허용 목록만)
-티커 연속 스크롤 · 그래프 선/머리점 · `bar_sweep`(row2 아래 앰버 바 폭 0→100%, 밝기 아님) · `step_light`(C2 190/215/240 수치 점등) · `node_light` · 켄번즈(≤1.04) · `qmark_pop` 1회 · `panel_in`.
-정지 구간 보강: C2 f161–245(`note_rise`·`step_light`), C3 f336–398(`bar_sweep`), C4 f446–568(티커·`dashed_flow`).
+티커 연속 스크롤 · 그래프 선/머리점 · `bar_grow`(row2 아래 앰버 바 폭 0→100%, 밝기 아님) · `step_light`(C2 190/215/240 수치 점등) · `node_light` · 켄번즈(≤1.04) · `qmark_pop` 1회 · `panel_in`.
+정지 구간 보강: C2 f150–245(`note_rise`·`step_light`), C3 f336–398(`bar_grow`), C4 f446–568(티커·`dashed_flow`).
 
 ## 5. 금지
 흔들기·주기 깜빡임·흰 빛 스윕·스캔라인·플래시·플레어·그레인 · 숫자 롤링 · 팩트 밖 숫자·문자 · `npm install` · 버전 변경.

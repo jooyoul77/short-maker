@@ -1,13 +1,15 @@
 import React from "react";
+import {interpolate, Easing} from "remotion";
 import {Cut, Palette} from "../data";
 import {FONT, abs, el, lin, mo} from "../util";
 
 export const Diagram: React.FC<{cut: Cut; frame: number; pal: Palette; fs: Record<string, number>}> = ({cut, frame, pal, fs}) => {
   const chain = el(cut, "chain"), dl = el(cut, "defense_line"), note = el(cut, "chart_note");
-  const nl = mo(cut, "node_light"), q = mo(cut, "qmark_pulse"), df = mo(cut, "dashed_flow");
+  const nl = mo(cut, "node_light"), q = mo(cut, "qmark_pop"), df = mo(cut, "dashed_flow");
   const lit = (k: number) => lin(frame, nl.frames![k], nl.frames![k] + (nl.ramp || 12));
   const nodes: any[] = chain.nodes;
-  const qs = frame >= (q.from as number) ? 1 + 0.03 * (Math.floor(frame) % 2 === 0 ? 1 : -1) : 1;
+  const qs = interpolate(frame, [q.from as number, ((q.from as number) + (q.to as number)) / 2, q.to as number],
+    [0.88, 1.06, 1.0], {extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic)});
   const flow = Math.max(0, frame - (df.from as number)) * (df.speed_px_per_frame || 3);
   const [dx, dy, dw] = dl.rect!;
   return (

@@ -16,13 +16,13 @@ export const Rail: React.FC<{cut: Cut; frame: number; pal: Record<string, string
         return (
           <div key={t} style={{
             position: "absolute", left: i * (w + gap), top: 0, width: w, height: r.rect![3], borderRadius: 8,
-            background: on ? "#1f2d3f" : past ? "rgba(140,140,140,0.55)" : "rgba(243,234,214,0.12)",
-            border: on || past ? "none" : `2px solid rgba(243,234,214,0.45)`,
-            color: on ? pal.ink : past ? "#e6e6e6" : "rgba(243,234,214,0.7)",
+            background: on ? "transparent" : past ? "#1f2d3f" : "rgba(243,234,214,0.12)",
+            border: on ? "3px solid #f6cf55" : past ? "none" : "1.5px solid rgba(243,234,214,0.30)", boxSizing: "border-box",
+            color: on ? "#fff" : past ? "#9fb0c3" : "rgba(243,234,214,0.7)",
             fontFamily: FONT, fontWeight: 700, fontSize: size, textAlign: "center", lineHeight: `${r.rect![3]}px`, overflow: "hidden",
           }}>
             {t}
-            {on && <div style={{position: "absolute", left: 0, bottom: 0, height: 6, width: `${fill * 100}%`, background: pal.red}} />}
+            {on && <div style={{position: "absolute", left: 0, bottom: 0, height: 6, width: `${fill * 100}%`, background: "rgba(246,207,85,0.55)"}} />}
           </div>
         );
       })}
