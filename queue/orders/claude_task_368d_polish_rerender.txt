@@ -1,0 +1,76 @@
+# 작업 #368d — #368 렌더본 마감 3건(사진 흰틈·줌 좌측 잘림·C4 빈 패널) + 재렌더
+
+작성: 금떵이 2026-12-16 14:45 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 선행 `claude_task_368c`(렌더 완료 `final_368_news.mp4`, QA 12/13)
+성격: **미세 수정 3건 + 재렌더 1회.** 팩트·컷 경계(569f)·TTS·C1 무변경.
+
+## 0. 지금 상태(내가 mp4 를 직접 열어 확인한 사실 — 다시 분석하지 않는다)
+- 렌더본 `final_368_news.mp4`(5,493,638B · 569f · 18.97s · 2.317Mbps · aac 48k 모노) 는 **정상 동작**한다. 내 재측정: G5 `{2.0s:50.6, 5.6s:23.4, 10.9s:34.3, 16.8s:26.2}` · G4 정지 0.0s · G12 1.583/1.936·1.786/2.118 · G13 0.311/0.461 · 오디오 1.6~2.0s mean **-11.6dB**(max -0.7dB).
+- 고칠 것 3가지(내 육안 확인):
+  1. **C2 기사 사진 왼쪽에 흰 영역(~30%)** — 사진이 블록을 채우지 못하고 흰 부분이 남는다(`plate_c2_market` 의 좌측 여백으로 보임).
+  2. **C2 줌 최대(f232)에서 카드 왼쪽 글자가 잘린다** — `00엔당`, `9년 만에`, `월 7일 장중` 처럼 **글자 시작이 사라진다**.
+  3. **C4 우상단 빨간 테두리 빈 패널**(`panel_r` 1344,120,528,140)이 비어 있다. `test_07` 때문에 패널을 지울 수는 없다.
+  4. (덤) **f150 이 0.0%** — 기사가 `in:128` 인데 모션 `article_in` 이 아직 `150→162` 라 실제로는 150부터 나타난다(내가 스토리보드에서 어긋나게 준 값).
+
+## 1. 스토리보드(JSON 만 — 코드 아님)
+```bash
+cd /d/shorts-maker && $PY - <<'PY'
+import json
+from pathlib import Path
+P=Path("docs/specs/storyboard_364_fusion_news.json"); sb=json.loads(P.read_text(encoding="utf-8"))
+c2=next(c for c in sb["cuts"] if c["id"]=="C2"); a=next(e for e in c2["elements"] if e["id"]=="article")
+a["zoom"]=[1.0,1.12]
+m={x["id"]:x for x in c2["motion"]}
+m["article_in"].update({"from":128,"to":140})
+c4=next(c for c in sb["cuts"] if c["id"]=="C4")
+if not any(e["id"]=="section_label" for e in c4["elements"]):
+    c4["elements"].insert(2,{"id":"section_label","text":"변수","rect":[1380,150,400,64],
+                             "color":"#f6cf55","font":44})
+P.write_text(json.dumps(sb,ensure_ascii=False,indent=2)+"\n",encoding="utf-8"); print("patched")
+PY
+$PY -m studio.fusion.facts --sb docs/specs/storyboard_364_fusion_news.json   # violations=0
+```
+- `facts`·`format`·`audio` 불변, `C1` 무변경. "변수" 는 `allow_labels`·copy_all 에 이미 있다.
+- 테스트: `test_26` 에 한 줄 추가 → `assert any(e["id"]=="section_label" for e in c4["elements"])`
+
+## 2. 코드 수정 2건 — 체인 먼저, 안 되면 최소 패치(파일당 ≤15줄)
+```bash
+SHORTS_LOCAL_FIRST=0 $PY -m studio.fallback_coder --task work/llm_modules/task_368d_<파일>.txt --max-turns 6 2>&1 | tee -a out/fusion_368/chain_<파일>.log
+cd studio/fusion/remotion && npx tsc --noEmit 2>&1 | head -10
+```
+task 파일은 "이 파일 하나만 `edit`/`write`, 다른 파일 금지, 다 쓴 뒤 tsc 0줄" 을 명시한다. 2턴 안에 못 고치면 클로드가 아래만 직접 고친다(그 줄 수를 보고서에 적는다).
+
+### 2-1. `components/ArticleHighlight.tsx`
+1. **사진이 블록을 꽉 채우게**: `<Img>` 의 style 에 `width:"100%", height:"100%", objectFit:"cover", objectPosition:"right center"` 를 준다(지금은 흰 여백이 남는다). 그래도 스틸에서 흰 영역이 남으면 `a.photo.asset` 대신 **`cut.background.asset`**(C2 카툰 플레이트)을 쓰고, 그것도 흰 영역이 있으면 `objectPosition:"70% center"` 로 민다.
+2. **줌 좌측 잘림 제거**: `const ox = 60, oy = 430;` (지금 446/430) → 왼쪽 글자 시작이 화면에 남는다. translate 식은 그대로.
+- 확인: 스틸 `f150`(기사가 보여야 한다) · `f168` · `f232`(헤드라인 **첫 글자** `100엔당`·본문 `원·엔` 이 잘리지 않아야 한다. 잘리면 `zoom` 상한을 1.12→1.08 까지 낮춘다) · `f200`.
+
+### 2-2. `components/TimelinePanel.tsx`
+- `hasEl(cut,"section_label")` 이면 그 요소를 44px bold, `color`, `rect` 그대로 그린다(4~5줄). C4 우상단 빈 패널이 `변수` 로 채워진다.
+
+## 3. 스틸 → G5 → 재렌더 → QA
+```bash
+cd /d/shorts-maker && $PY -m pytest tests/test_fusion_news_layout.py -q 2>&1 | tail -6
+cd studio/fusion/remotion && npx tsc --noEmit 2>&1 | head -10
+cd /d/shorts-maker && mkdir -p out/fusion_368/preview_info out/fusion_368/preview_news
+$PY -m studio.fusion.storyboard --lock docs/specs/storyboard_364_fusion_news.json --out out/fusion_368/storyboard.json --id fusion_368
+$PY -m studio.fusion.props --sb out/fusion_368/storyboard.json --manifest out/fusion_351/assets/manifest.json --out out/fusion_368/props_news.json --theme news_studio --audio out/fusion_368/audio_368.mp3
+$PY -m studio.fusion.props --sb out/fusion_368/storyboard.json --manifest out/fusion_351/assets/manifest.json --out out/fusion_368/props_info.json --audio out/fusion_368/audio_368.mp3
+cd studio/fusion/remotion
+for f in 60 150 168 200 232 327 340 470 500 504; do npx remotion still src/index.ts FusionVideo ../../../out/fusion_368/preview_news/f$f.png --frame=$f --props=../../../out/fusion_368/props_news.json --image-format=png 2>&1 | tail -1; done
+for f in 60 168 327 500; do npx remotion still src/index.ts FusionVideo ../../../out/fusion_368/preview_info/f$f.png --frame=$f --props=../../../out/fusion_368/props_info.json --image-format=png 2>&1 | tail -1; done
+for f in 60 327 504; do npx remotion still src/index.ts FusionVideo ../../../out/fusion_368/preview_news/f${f}_b.png --frame=$f --props=../../../out/fusion_368/props_news.json --image-format=png 2>&1 | tail -1; done
+```
+- **G5 게이트(4시점 f60/f168/f327/f504 ≥18%)** 는 #368c 스크립트 그대로. **f150·f200·f232 도 12칸 최저를 표에 적는다**(f150 은 이제 0 이 아니어야 한다 — 0 이면 `article_in`/컴포넌트 페이드가 `el.in` 을 안 쓰는 것이니 그대로 보고).
+- 렌더: `$PY -m studio.fusion.render --sb out/fusion_368/storyboard.json --props out/fusion_368/props_news.json --audio out/fusion_368/audio_368.mp3 --ack out/fusion_368/ack_fusion_368.json --out out/fusion_368/final_368_news.mp4 --bitrate 2.2M` (ack 는 새 storyboard sha256 으로 다시 만든다, `notes:"#368d 재렌더 승인"`).
+- QA: `$PY -m studio.fusion.qa ... --out out/fusion_368/qa_368_news.json --id fusion_368 --ack-source order_368d`.
+- 성공 기준: G5 4시점 ≥18 · G1 569f · G4 정지 0 · G12/G13 PASS · G6 0 · G9 PASS · pytest FAIL 0 · tsc 0줄. G3 FAIL 은 알려진 TTS 쉼.
+
+## 4. 커밋·드라이브·보고
+1. 코드·스토리보드가 tsc 0줄이 되는 즉시 커밋·푸시(멈출 때도 커밋).
+2. 렌더·QA 후 그리드 2장(`grid_368_cuts.png` 6칸 / `compare_367_vs_368.png` 8칸, 367 스틸 없으면 생략) 만들어 드라이브 `director_compare_368/` 에 **덮어쓰기**(mp4·qa·storyboard·props·audio·ack·grid·preview·보고서).
+3. `docs/reports/368_news_blocks_report.md` 에 "#368d 마감" 절 추가: 바꾼 3건 표 · G5 표(4시점+f150/f200/f232) · 육안 확인 결과(사진 흰틈 없음/좌측 잘림 없음/C4 `변수` 표시) · 오디오 실측 그대로 · RESULT.
+4. `RESULT`: `{"ok":true,"frames":569,"gates":"x/13","fail":["G3"],"density":{"news_gate_min":0,"f150":0,"f232":0},"fixes":["photo_fill","zoom_left_clip","c4_section_label"],"chain":[],"claude_patch_lines":0,"render_count":1,"drive":"director_compare_368","head":"<sha>"}`
+
+## 5. 주의
+- 새 숫자·팩트 금지. `C1` 무변경. 새 움직임 금지(기존 모션만). Ollama 끄지 말고 `SHORTS_LOCAL_FIRST=0` 만.
+- 사진을 못 고우면(흰 영역이 계속 남으면) **그 사실을 스틸과 함께 보고**하고 렌더는 그대로 진행(다른 2건이 더 중요하다).
