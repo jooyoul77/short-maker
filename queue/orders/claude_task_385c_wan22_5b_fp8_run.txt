@@ -1,0 +1,100 @@
+# 작업 #385c — Wan2.2 5B fp8 스모크 재실행 2차 (**ComfyUI 직접 기동**: `run_nvidia_gpu.bat`·`ensure_comfy` 가 즉시 종료됨 → `python_embeded` 로 main.py 직접 실행 + 진단)
+
+작성: 금떵이 2026-12-17 07:3x KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 실행 전 `git pull --ff-only` 후 시작 head 를 보고서에 적는다.
+성격: **실행·검증 1건, 리포 코드 수정 0줄.** `#385` 의 `tools/wan22_385_smoke.py`(테스트 8개 통과)를 그대로 실행만 한다. 새 파일은 보고서 `docs/reports/385c_wan22_5b_fp8_run_report.md` 하나.
+
+## 0. 이미 확인된 것 (다시 조사하지 않는다)
+- `#385`(06:22~06:47): 실행기·테스트 완성, ComfyUI 꺼짐으로 rc 3 중단(`8a2eb63`). 모델 3파일 `installed=true`.
+- `#385b`(07:28:11~07:28:54, **43초**): `ensure_comfy(wait=420)` 가 **420초를 기다리지도 않고 즉시 실패**(`_wait_comfy` 가 첫 5초 확인에서 `proc.poll() is not None` → 자식이 바로 종료). 출력은 `ComfyUI 가 꺼져 있어 자동으로 켭니다 (5_start_comfyui.bat)` 뿐, 포트 8188 리스너 없음. `comfyui.log` 끝에는 `run_nvidia_gpu.bat` 을 찾을 수 없다는 줄과 `Press any key to continue` 가 있으나 새 기동분인지 과거분인지 불명. 폴더 `D:\ComfyUI\ComfyUI_windows_portable` 에 `run_nvidia_gpu.bat`·`python_embeded`·`ComfyUI` 는 존재.
+- 즉 **`5_start_comfyui.bat`(→ `call run_nvidia_gpu.bat`) 경로가 깨졌을 가능성**이 크다(현재 디렉터리 탐색 금지 변수 `NoDefaultCurrentDirectoryInExePath`, 또는 `python_embeded\python.exe` 자체 실패). 이번엔 **bat 을 거치지 않고 `python_embeded\python.exe` 로 `ComfyUI\main.py` 를 직접 실행**하고, 실패하면 새 로그 파일로 원인을 확정한다.
+- `tools/wan22_385_smoke.py` 계약(변경 금지): 480x832·49프레임·24fps·20스텝·cfg 5.0·uni_pc·simple·shift 8.0·seed 385·camera `push_in`·`weight_dtype="fp8_e4m3fn"`·입력 `G:\내 드라이브\shorts-queue\refs\chibi_kitchen_splash_v3.png`(1,393,008 B, md5 835ffcb4b671e7afb65c625b6b755f32)·출력 `D:\cache\wan22_385\`·드라이브 `G:\내 드라이브\shorts-queue\ref_reports\wan22_385\` 6파일.
+
+## 0-1. 상한·금지·보고
+- 셸 **20회** · 전체 **30분**. Bash 도구 timeout **900000(15분)**.
+- 금지: 대용량 모델 다운로드, **`C:\` 에 새 파일·캐시**, ComfyUI 종료·재시작(이미 떠 있으면 그대로 쓴다), 다른 모델·해상도·dtype 대체, 켄번즈 폴백, 유료 API·업로드·발행, `git add -A`, `*.mp4`·`*.png` stage, `git push --force`, `schtasks`, 콘솔 이모지·화살표(cp949), 리포 코드 수정(테스트가 이미 통과한 실행기는 손대지 않는다 — 명백한 1~5줄 버그가 실행 중 드러나면 STANDARDS §0 수리 규칙으로만, `claude_code_lines` 기록).
+- 보고 6필드: ①시작·끝 HEAD·push SHA ②파일 표(리포/작업폴더/드라이브 6파일 바이트) ③게이트 G0~G10 ④**진단 출력 그대로**(`NoDefaultCurrentDirectoryInExePath`, `run_nvidia_gpu.bat` main.py 줄, `python_embeded` torch 테스트 rc/출력, 직접 기동 로그 `output/worker/comfyui_385c.log` 마지막 25줄, 스모크 rc, report.json 의 `job{elapsed_sec,peak_vram_mb,baseline_vram_mb,prompt_id}`·`weight_dtype`·`video`·`vram_dtype_choices`) ⑤QC 3프레임 눈으로 본 4줄(물 튐 / 부르르 떨림·울상 / 카메라 밀고 들어옴 / 형태·색 유지 — 각 예·아니오+한 줄) ⑥`RESULT {…}` 1줄. 맨 위 3줄 요약. 성공이면 소요 초·피크 VRAM·480x832·49프레임·2.04초·용량을 숫자로.
+
+## 1. 실행 — Bash **1회**(timeout 900000), 아래 heredoc 그대로
+
+```bash
+cd /d/shorts-maker && git pull --ff-only && git log --oneline -1 && studio/.venv/Scripts/python.exe - <<'PY'
+import os, shlex, subprocess, sys, time, urllib.request
+from pathlib import Path
+root = Path(r"D:\shorts-maker"); portable = Path(r"D:\ComfyUI\ComfyUI_windows_portable")
+py = portable / "python_embeded" / "python.exe"
+print("portable_dir", portable.is_dir(), "| python", py.is_file(), "| main", (portable / "ComfyUI" / "main.py").is_file())
+print("NoDefaultCurrentDirectoryInExePath =", os.environ.get("NoDefaultCurrentDirectoryInExePath"))
+for f in (root / "5_start_comfyui.bat", portable / "run_nvidia_gpu.bat"):
+    try:
+        print("----", f, "----"); print(f.read_text(encoding="utf-8", errors="replace")[:800])
+    except Exception as e:
+        print("read fail", e)
+# 1) python_embeded 자체가 되는지 (torch + cuda)
+try:
+    r = subprocess.run([str(py), "-c", "import torch; print('torch', torch.__version__, 'cuda', torch.cuda.is_available(), torch.cuda.get_device_name(0) if torch.cuda.is_available() else '')"],
+                       cwd=str(portable), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+    print("TORCH_TEST rc", r.returncode, (r.stdout + r.stderr)[-500:].replace("\n", " | "))
+    torch_ok = r.returncode == 0
+except Exception as e:
+    print("TORCH_TEST err", repr(e)); torch_ok = False
+if not torch_ok:
+    print("COMFY_UP False (python_embeded broken)"); sys.exit(0)
+# 2) run_nvidia_gpu.bat 의 main.py 줄에서 인자만 떼어 절대경로 python 으로 직접 기동
+line = ""
+try:
+    for l in (portable / "run_nvidia_gpu.bat").read_text(encoding="utf-8", errors="replace").splitlines():
+        if "main.py" in l and not l.strip().lower().startswith(("rem", "::", "echo")):
+            line = l.strip(); break
+except Exception:
+    pass
+toks = [t.strip('"') for t in shlex.split(line, posix=False)] if line else []
+cmd = [str(py)] + (toks[1:] if toks and toks[0].lower().endswith("python.exe") else ["-s", str(portable / "ComfyUI" / "main.py"), "--windows-standalone-build"])
+print("LAUNCH_CMD", cmd)
+log = root / "output" / "worker" / "comfyui_385c.log"; log.parent.mkdir(parents=True, exist_ok=True)
+fh = open(log, "wb")
+proc = subprocess.Popen(cmd, cwd=str(portable), stdout=fh, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+up, t0 = False, time.time()
+while time.time() - t0 < 420:
+    time.sleep(5)
+    if proc.poll() is not None:
+        print("COMFY_EXITED rc", proc.returncode, "after", round(time.time() - t0, 1), "s"); break
+    try:
+        urllib.request.urlopen("http://127.0.0.1:8188/object_info", timeout=5).read(); up = True; break
+    except Exception:
+        pass
+print("COMFY_UP", up)
+if not up:
+    fh.flush()
+    try:
+        print("---- comfyui_385c.log tail ----"); print(log.read_text(encoding="utf-8", errors="replace")[-3500:])
+    except Exception as e:
+        print("log read fail", e)
+    sys.exit(0)
+rc = subprocess.run([sys.executable, "tools/wan22_385_smoke.py", "--run"], cwd=str(root)).returncode
+print("SMOKE_RC", rc)
+PY
+```
+
+- `COMFY_UP False` 이면: 위 출력(진단 + `comfyui_385c.log` tail)을 보고서 ④에 그대로 옮기고, **코드·설정 더 만지지 말고** rc 0 으로 보고서만 커밋·푸시(`RESULT.ok=false`, `reason:"ComfyUI direct launch failed"`). 원인이 드러나면 그 1줄(예: `c10.dll`, `NoDefaultCurrentDirectoryInExePath=1`, out of memory 등)을 요약에 적는다.
+- `SMOKE_RC 0` 이면 아래 §2 확인으로. 0 이 아니면 `D:\cache\wan22_385\wan22_385_report.json` 의 `job.error`·`elapsed_sec`·`peak_vram_mb` 를 보고서에 적는다(실행기 자체 버그가 명백하면 §0 수리 규칙으로 1회만 고쳐 같은 호출 재실행).
+
+## 2. 산출물 확인 (Bash 1회)
+
+```bash
+ls -l /d/cache/wan22_385 /d/cache/wan22_385/qc "/g/내 드라이브/shorts-queue/ref_reports/wan22_385"
+```
+
+- 로컬: `wan22_385_chibi_kitchen_2s.mp4`, `wan22_385_report.json`, `wan22_385_report.md`, `qc/qc_f00.png`·`qc_f24.png`·`qc_f48.png`
+- 드라이브: 같은 이름 6개(qc png 3장은 `wan22_385` 바로 아래). 로컬과 바이트가 같은지 `ls` 출력으로 대조. `drive.status` 가 `skipped` 면 보고서 첫 줄에 사유.
+- `wan22_385_report.json` 의 `video`(ffprobe: `width 480`·`height 832`·`nb_read_frames 49`·`r_frame_rate 24/1`·`duration` 약 2.04·`codec_name h264`·`bytes`), `weight_dtype == "fp8_e4m3fn"`, `vram_dtype_choices`, `job.peak_vram_mb`·`job.elapsed_sec`, `settings` 값을 보고서에 그대로.
+- `qc/qc_f00.png`·`qc_f24.png`·`qc_f48.png` 를 **Read 로 직접 열어** 4줄: ① 물이 캐릭터 머리·귀에 튀는가 ② 부르르 떨림·울상이 보이는가 ③ 카메라가 천천히 밀고 들어오는가 ④ 캐릭터 형태·색이 유지되는가.
+
+## 3. 보고서 + 커밋
+
+`docs/reports/385c_wan22_5b_fp8_run_report.md` (신규) — §0-1 6필드 + G0~G10 표(`#385` 와 같은 기준, 테스트는 `#385` 8 passed 인용). 프롬프트 전문은 `report.json` 의 `prompt_sent` 인용.
+```bash
+git add docs/reports/385c_wan22_5b_fp8_run_report.md
+git commit -m "docs(reports): #385c Wan2.2 5B fp8 2초 스모크 재실행 2차(직접 기동) 결과"
+git pull --rebase; git push
+```
+push 실패 시 `--force` 금지, `git pull --rebase` 후 1회만 재시도.
