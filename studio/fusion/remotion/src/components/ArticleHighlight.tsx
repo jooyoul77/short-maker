@@ -61,7 +61,7 @@ export const ArticleHighlight: React.FC<{cut: Cut; frame: number; sk: Record<str
           <div style={{fontSize: 24, color: "#c9d6e6", padding: "26px 32px 0 0", marginRight: 32}}>{a.meta}</div>
         </div>
 
-        <div style={{position: "absolute", top: 104, left: 0, right: 0, fontSize: a.headline_font ?? 46, fontWeight: 700, lineHeight: "52px", color: a.ink, padding: "0 40px"}}>
+        <div style={{position: "absolute", top: 104, left: 0, right: 0, fontSize: a.headline_font ?? 46, fontWeight: 700, lineHeight: "52px", color: a.ink, padding: "0 64px"}}>
           <div>{head[0]}</div>
           <div>{head[1] ?? ""}</div>
         </div>
@@ -70,10 +70,10 @@ export const ArticleHighlight: React.FC<{cut: Cut; frame: number; sk: Record<str
           <>
             <Img src={staticFile(props.assets[a.photo.asset] ?? props.assets[cut.background.asset])}
                  style={{position: "absolute", ...abs(a.photo.rect), objectFit: "cover", border: "2px solid #141a24", boxSizing: "border-box"}} />
-            <div style={{position: "absolute", top: 442, left: 0, right: 0, padding: "0 40px", fontSize: 20, color: a.muted}}>{a.photo.caption}</div>
+            <div style={{position: "absolute", top: 442, left: 0, right: 0, padding: "0 64px", fontSize: 20, color: a.muted}}>{a.photo.caption}</div>
           </>
         )}
-        <div style={{position: "absolute", top: a.photo ? 470 : 224, left: 0, right: 0, padding: "0 40px"}}>
+        <div style={{position: "absolute", top: a.photo ? 470 : 224, left: 0, right: 0, padding: "0 64px"}}>
           {paras.map((p: any, i: number) => {
             if (i === 0) {
               return (
@@ -117,8 +117,8 @@ export const ArticleHighlight: React.FC<{cut: Cut; frame: number; sk: Record<str
         <div
           style={{
             position: "absolute",
-            left: 40,
-            right: 40,
+            left: 64,
+            right: 64,
             bottom: 22,
             borderTop: "2px solid #d9cdb4",
             paddingTop: 10,
