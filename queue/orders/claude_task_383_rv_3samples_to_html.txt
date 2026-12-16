@@ -1,0 +1,255 @@
+# 작업 #383 — 수집본 3편(`kIpu42HysIo`·`hkODqyNppG0`·`sG5qgb42a1I`)을 `reverse-video`(#377)로 해부하고 **각 편을 우리 쇼츠 제작용 HTML 시안**으로 변환해 드라이브 업로드
+
+작성: 금떵이 2026-12-17 05:5x KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash
+성격: **실측·변환 1건.** 리포 애플리케이션 코드(`studio/`·`tests/`·`ai_gateway/`)는 0줄. 변환기는 **이미 `main` 에 있는** `scripts/rv_sian_html.py`(+`tests/test_rv_sian_html.py`, #383 선행 커밋)를 그대로 쓰고, 리포에는 보고서 1개(`docs/reports/383_rv_batch_to_html_sian_report.md`)만 추가한다.
+한 줄: 3편을 차례로 `fetch.py` → `measure.py`(기본 OCR) → `listen.py` 로 재고, 편마다 `python scripts/rv_sian_html.py --workdir D:/cache/rv_<id> --out D:/cache/rv_<id>/sian_<id>.html` 로 **샷 스토리보드·자막·사운드·색감·적용 권장**이 담긴 HTML 시안 1장씩(총 3장 + 묶음 `sian_index.html`)을 만들고, 분석 산출물과 시안을 구글 드라이브 `shorts-queue/ref_reports/rv_batch_383/` 에 올린 뒤 보고서를 커밋·푸시한다.
+
+> **주열님 요청(2026-12-17 05:47, 금떵이 전달)**: "수집해온 영상을 html로 컨버전시키는 툴로 해보고 분석 후 해보지" → "3개다해보자". 오늘 새벽(04:38) 수집기(떡상 레이더)가 잡은 3편 전부.
+> **선행 `#380` 실측(그대로 재사용, 다시 조사하지 않는다)**: 같은 조합이 1편(39.6초)에서 fetch 5s / measure 115s(OCR `default` rc 0) / listen 60s 로 **전부 rc 0** 이었다. `measure.py` 의 `KeyError: 'frame'` 은 그 영상에서 재현되지 않았다.
+> **주의**: `fetch.py` 는 `--out` 이 없고 위치 인자 `<src> <workdir>` 2개다. `strips.py` 는 이번에 쓰지 않는다(샷 보드는 `measure.py` 가 `img/shots_01.jpg` 로 이미 만든다).
+
+## 0. 목적·상한·금지·롤백·보고 (고정)
+
+1. **목적 — 산출 5개**
+   - (a) 편별 reverse-video 작업폴더 `D:\cache\rv_<id>\` : `video.mp4`·`meta.json`·`measures.json`·`summary.md`·`transcript.txt`·`onscreen_text.txt`·`listen.json`·`img/*`(샷 보드·훅 시트·페이싱 맵·팔레트·텍스트 크롭·컨택트 시트)
+   - (b) 편별 **HTML 시안** `D:\cache\rv_<id>\sian_<id>.html` (3장). 생성은 `scripts/rv_sian_html.py` 하나로만 한다(직접 HTML 을 손으로 쓰지 않는다 — 재현성).
+   - (c) 묶음 페이지 `D:\cache\rv_batch_383\sian_index.html` (3장 링크)
+   - (d) 드라이브 업로드 `shorts-queue\ref_reports\rv_batch_383\` — §2-6 목록
+   - (e) 보고서 `docs/reports/383_rv_batch_to_html_sian_report.md` (신규) + 커밋·푸시
+2. **고칠 파일 — 이 목록 밖 수정 금지**
+   - 리포 신규: `docs/reports/383_rv_batch_to_html_sian_report.md` 1개
+   - 작업폴더(리포 밖, 커밋 금지·지우지 않는다): `D:\cache\rv_<id>\**`, `D:\cache\rv_batch_383\**`
+   - 드라이브(리포 밖): `G:\내 드라이브\shorts-queue\ref_reports\rv_batch_383\`
+   - **읽기만**: `scripts/rv_sian_html.py`·`tests/test_rv_sian_html.py`·`STANDARDS.md`·`docs/reports/377_reverse_video_install_report.md`·`docs/reports/380_reverse_video_sample_report.md`·`queue/README.md`
+   - **수정 금지(손대지 않는다)**: `studio/`·`tests/`·`ai_gateway/`·`scripts/`(읽기만)·`docs/specs/**`·기존 `docs/reports/**`·`queue/`(스테이징·커밋 금지)·`CLAUDE.md`·`STANDARDS.md`·`.gitignore`·기존 `.bat`/`.ps1`/`.vbs`·`.env`·`studio/.env`(열람·출력 금지)·`.claude/skills/**`(스킬 저장소 수정·커밋 금지 — 이번 작업은 스킬을 고치지 않는다)·`D:\tools\video-analyzer\**`·`D:\cache\huggingface`·`D:\cache\torch`·`D:\cache\reverse-video`·`D:\cache\uv` 의 기존 내용
+3. **호출 상한**: 셸 **45회** · 전체 **50분**. 50분이 넘을 것 같으면 그때까지 결과를 보고서에 적고 마감한다(`RESULT.ok=false`, 어디까지 했는지 사실대로). 같은 명령을 반복하지 않는다(같은 영상의 실패 재시도는 각 1회까지).
+4. **금지**
+   - 원본 동영상(`video.mp4`)·오디오/스템(`*.wav`·`*.mp3`)·`frames/` 폴더를 GitHub·드라이브에 올리기. **드라이브에는 §2-6 목록만.** (HTML 시안 안에 인라인되는 320px 샷 썸네일과 `shots_01.jpg` 는 분석용 스틸로, `#380` 에서 이미 허용된 산출물과 같은 성격이다.)
+   - 유료 API·새 API 키, 상류 저장소(`kelano86/reverse-video`·`byjlw/video-analyzer`) push·PR·이슈, `git push --force`, 영상 렌더·TTS·업로드·발행, 워커·스케줄러(`schtasks`), `C:\` 에 새 파일·캐시 생성.
+   - **클로드가 영상·이미지·전사·자막을 직접 해석하지 않는다** — `img/*.jpg` 를 Read 로 열지 말고, `transcript.txt`·`summary.md`·`measures.json` 을 통째로 읽지 않는다. HTML 은 `scripts/rv_sian_html.py` 가 수치만 읽어 만든다(클로드 토큰 0). 확인은 §2-5 의 짧은 python 점검으로만.
+   - 콘솔 출력·에코에 이모지·`→` 금지(Windows cp949 콘솔이 죽는다). 파이썬 호출마다 같은 셸에서 `HF_HOME`·`TORCH_HOME`·`XDG_CACHE_HOME`·`PYTHONUTF8` 을 `export` 한다.
+   - `--ocr off` 를 먼저 시도하기. 기본 OCR 로 먼저 돌리고, `KeyError: 'frame'` 으로 실패했을 때만 폴백한다.
+   - `byjlw/video-analyzer` 는 이번에 돌리지 않는다(#380 에서 `frame_analyses[].response` 가 8개 모두 빈 값 — thinking 300토큰 한도. 이번 요청은 reverse-video → HTML 변환이라 불필요). 사유를 보고서에 한 줄 적는다.
+5. **롤백**: 드라이브 `rv_batch_383` 하위폴더 삭제(휴지통) · 리포 `git revert <보고서 sha>` · `rm -rf /d/cache/rv_kIpu42HysIo /d/cache/rv_hkODqyNppG0 /d/cache/rv_sG5qgb42a1I /d/cache/rv_batch_383`
+6. **보고 6필드**: ①시작·끝 HEAD ②만든·바꾼 파일 표(리포/작업폴더/드라이브) ③게이트 G0~G9 실측 ④편별 reverse-video 실행 기록(명령·rc·경과 초·OCR 경로)과 핵심 수치(길이·샷·컷·평균 컷·첫 컷·자막 수·확신 SFX·음악 %) ⑤HTML 시안 3장의 파일 크기·샷 카드 수·인라인 이미지 수 + 묶음 페이지 ⑥`RESULT {…}` 1줄. 맨 위 3줄 요약.
+
+- 시작: `cd /d/shorts-maker && git pull --ff-only && git log --oneline -1` → **시작 HEAD** 를 보고서에 적는다.
+- 셸은 **Git Bash**. 리포 밖 경로(`/d/...`)도 Bash 호출은 허용돼 있다. Python 인자에는 `D:/...` 를 쓴다.
+- **Bash 도구 타임아웃**: `measure.py`·`listen.py` 는 2분을 넘길 수 있으니 호출 `timeout` 을 **600000(10분)** 으로 지정한다(기본 2분이면 중간에 잘린다).
+- `# lane: code` 헤더를 쓰지 않는다. 같은 파일을 두 번 읽지 않는다.
+
+## 1. 이미 확인된 사실 — 다시 조사하지 않는다
+
+1. **대상 3편** (수집기 라벨 · 실측 제목·길이는 `measures.json` `source`·`format` 에서 그대로 옮긴다)
+   - `kIpu42HysIo` — 스마트 도어뷰어 / 현관 카메라 (`살림꿀단지`, 수집 시점 조회 22.9만)
+   - `hkODqyNppG0` — 현관문 가림막 / 자취방 파티션 커튼 (`쓸만한 발견`, 조회 46.4만)
+   - `sG5qgb42a1I` — 다이소 바세린 (`#376` 샘플 실측에서 54초 확인)
+   - URL 은 `https://youtube.com/shorts/<id>`.
+2. **reverse-video 설치(#377)**
+   - `SK=/d/shorts-maker/.claude/skills/reverse-video` · `PY="$SK/.venv/Scripts/python.exe"`(Python 3.12.10, torch 2.15.0+cpu, **cv2·numpy 포함**) · `S="$SK/scripts"` · `"$PY" -I "$S/<스크립트>.py"`
+   - 모델 캐시(이미 있음, 새로 받지 않는다): `D:\cache\huggingface`(whisper) · `D:\cache\torch` · `D:\cache\reverse-video\models\yunet.onnx` · `D:\cache\uv`
+   - 인자: `fetch.py <url|로컬파일> <workdir>` · `measure.py <workdir> [--model small|medium] [--ocr auto|off] [--force]` · `listen.py <workdir>`(measure 먼저)
+3. **HTML 변환기 `scripts/rv_sian_html.py` (이미 main — 고치지 않는다)**
+   - 입력 `--workdir`(= `measures.json` 이 있는 폴더) · `--out` · 선택 `--url`
+   - 결과: 훅(첫 5초)·샷 스토리보드(샷별 320px 썸네일 + 구간·컷타입·카메라·인물%·**전사 대사**·화면 텍스트·SFX)·페이싱 바·자막/텍스트 표·사운드 표(확신 SFX 목록)·색감(레퍼런스 + 우리 브랜드 색)·**STANDARDS §1·§4·§7 대비 적용 권장**·원본 측정 이미지·ack 버튼. 외부 CDN 0, 이미지 base64 인라인.
+   - 썸네일은 `<workdir>/video.mp4` 에서 뽑는다(없으면 배경색 블록으로 대체되고 나머지는 정상).
+   - 점검용 자체 테스트: `python -m pytest tests/test_rv_sian_html.py -q` → 기대 `10 passed`. (pytest 가 없는 python 이면 실패가 아니라 "미실행"으로 보고서에 적고 계속.)
+   - 묶음: `"$PY" scripts/rv_sian_html.py --index --scan <폴더> --out <폴더>/sian_index.html`
+4. **구글 드라이브**: 집 PC 동기화 폴더 `G:\내 드라이브\shorts-queue`(Bash `/g/내 드라이브/shorts-queue`; 없으면 `G:/My Drive/shorts-queue` 등). **폴더에 복사하면 곧 드라이브에 올라간다(별도 API 0).** `ref_reports\` 는 이미 있고 이번에 하위 `rv_batch_383` 을 만든다. 한글 경로는 Bash `cp` 대신 python `shutil.copy2` 로 다룬다.
+5. **예상 시간**: 편당 fetch 5~10s · measure 60~150s · listen 40~90s · HTML 10~30s → 3편 합계 **8~15분**.
+
+## 2. 절차 (순서대로, 각 단계 출력을 보고서 근거로 남긴다)
+
+### 2-1. 시작 상태 (셸 1회)
+
+```bash
+cd /d/shorts-maker && git pull --ff-only && git log --oneline -1 && git status --porcelain
+ls -la scripts/rv_sian_html.py tests/test_rv_sian_html.py
+ls -la /d/shorts-maker/.claude/skills/reverse-video/.venv/Scripts/python.exe
+```
+- 기대: `scripts/rv_sian_html.py` 존재(없으면 `main` 이 낡은 것 — `git pull` 후 다시 확인, 그래도 없으면 마감하고 보고). 리포에 다른 변경이 보이면 건드리지 않고 진행.
+
+### 2-2 ~ 2-4. 3편 반복 (편마다 셸 3~4회, 총 9~12회)
+
+아래 세 블록의 **`ID=kIpu42HysIo` 한 줄만** `hkODqyNppG0`, `sG5qgb42a1I` 로 바꿔가며 3번 돈다(점검 스니펫의 `rv_kIpu42HysIo` 도 같이 바꾼다).
+
+**(1) fetch**
+```bash
+export HF_HOME='D:\cache\huggingface' TORCH_HOME='D:\cache\torch' XDG_CACHE_HOME='D:\cache' PYTHONUTF8=1
+SK=/d/shorts-maker/.claude/skills/reverse-video; PY="$SK/.venv/Scripts/python.exe"; S="$SK/scripts"
+ID=kIpu42HysIo; W="D:/cache/rv_$ID"
+rm -rf "/d/cache/rv_$ID" && mkdir -p "/d/cache/rv_$ID"
+t0=$(date +%s)
+"$PY" -I "$S/fetch.py" "https://youtube.com/shorts/$ID" "$W" > "/d/cache/rv_$ID/fetch.log" 2>&1
+echo "fetch rc=$? secs=$(( $(date +%s) - t0 )) id=$ID"
+ls -la "/d/cache/rv_$ID"; tail -15 "/d/cache/rv_$ID/fetch.log"
+ffprobe -v error -show_entries format=duration,size -of default=nw=1 "$W/video.mp4"
+```
+- rc 0 + `video.mp4` 확인. 실패하면 로그 마지막 15줄을 보고서에 적고 **그 편만 건너뛰고 다음 편으로** 간다(우회 다운로드 금지).
+
+**(2) measure (기본 OCR 로 먼저, timeout 600000)**
+```bash
+export HF_HOME='D:\cache\huggingface' TORCH_HOME='D:\cache\torch' XDG_CACHE_HOME='D:\cache' PYTHONUTF8=1
+PY="/d/shorts-maker/.claude/skills/reverse-video/.venv/Scripts/python.exe"
+S="/d/shorts-maker/.claude/skills/reverse-video/scripts"
+ID=kIpu42HysIo; W="D:/cache/rv_$ID"
+t0=$(date +%s)
+"$PY" -I "$S/measure.py" "$W" --model small > "/d/cache/rv_$ID/measure.log" 2>&1
+echo "measure rc=$? secs=$(( $(date +%s) - t0 )) id=$ID"
+tail -25 "/d/cache/rv_$ID/measure.log"
+```
+- rc 0 → OCR 경로 `default`.
+- rc != 0 이고 `measure.log` 에 `KeyError: 'frame'` 이 있으면 → 같은 폴더에서 `--ocr off --force` 로 **1회만** 다시 실행(기존 OCR 캐시 무시). rc 0 이면 OCR 경로 `off_fallback`. 스킬 저장소(`.claude/skills/**`)는 고치지 않는다.
+- 그 밖의 오류로 rc != 0 이면 로그 마지막 25줄을 보고서에 적고 그 편은 시안 없이 넘어간다(`--ocr off` 로 덮지 않는다).
+
+**(3) listen**
+```bash
+export HF_HOME='D:\cache\huggingface' TORCH_HOME='D:\cache\torch' XDG_CACHE_HOME='D:\cache' PYTHONUTF8=1
+PY="/d/shorts-maker/.claude/skills/reverse-video/.venv/Scripts/python.exe"
+S="/d/shorts-maker/.claude/skills/reverse-video/scripts"
+ID=kIpu42HysIo; W="D:/cache/rv_$ID"
+t0=$(date +%s)
+"$PY" -I "$S/listen.py" "$W" > "/d/cache/rv_$ID/listen.log" 2>&1
+echo "listen rc=$? secs=$(( $(date +%s) - t0 )) id=$ID"
+tail -10 "/d/cache/rv_$ID/listen.log"
+```
+- rc != 0 이면 로그 마지막 10줄만 보고서에 적고 **시안 생성은 계속**한다(사운드 절이 비게 된다).
+
+### 2-5. 편별 HTML 시안 생성 + 점검 (편마다 셸 2회)
+
+```bash
+export PYTHONUTF8=1
+PY="/d/shorts-maker/.claude/skills/reverse-video/.venv/Scripts/python.exe"
+ID=kIpu42HysIo; W="D:/cache/rv_$ID"
+t0=$(date +%s)
+"$PY" "D:/shorts-maker/scripts/rv_sian_html.py" --workdir "$W" --out "$W/sian_$ID.html" --url "https://youtube.com/shorts/$ID"
+echo "sian rc=$? secs=$(( $(date +%s) - t0 )) id=$ID"
+ls -la "/d/cache/rv_$ID/sian_$ID.html"
+```
+- 기대: `ok html … shots=<N>`, 파일 150,000B 이상.
+
+점검(편마다 1회, 통째로 읽지 않고 수치만):
+```bash
+export PYTHONUTF8=1
+PY="/d/shorts-maker/.claude/skills/reverse-video/.venv/Scripts/python.exe"
+ID=kIpu42HysIo
+"$PY" -I - <<'PY'
+import json, re
+from pathlib import Path
+wd = Path(r"D:/cache/rv_kIpu42HysIo"); html = wd / "sian_kIpu42HysIo.html"
+m = json.loads((wd / "measures.json").read_text(encoding="utf-8"))
+s = html.read_text(encoding="utf-8")
+src, f = m.get("source") or {}, m.get("format") or {}
+sh = m.get("shots") or {}
+print("title:", src.get("title"))
+print("channel:", src.get("channel"), "views:", src.get("view_count"))
+print("duration:", f.get("duration"), "size:", f.get("width"), "x", f.get("height"))
+print("shots:", sh.get("count"), "cuts:", sh.get("cuts"), "mean:", sh.get("mean"), "first_cut:", sh.get("first_cut_at"))
+print("bytes:", html.stat().st_size, "cards:", s.count('class=\"card\"'), "inline_imgs:", s.count('<img src=\"data:image'))
+print("sections:", [x for x in ("1. 훅","2. 샷 스토리보드","3. 페이싱","4. 화면 텍스트","5. 사운드","6. 색감","7. 우리 기준","8. 원본 측정","9. 승인") if x in s])
+print("errors:", (m.get("errors") or [])[:1])
+PY
+```
+- `cards` == 샷 수, `inline_imgs` >= 샷 수(영상이 있으면), 9개 절이 다 있어야 한다. 하나라도 빠지면 그 사실을 보고서에 적는다(지어내지 않는다).
+
+### 2-6. 묶음 페이지 + 드라이브 업로드
+
+```bash
+export PYTHONUTF8=1
+PY="/d/shorts-maker/.claude/skills/reverse-video/.venv/Scripts/python.exe"
+mkdir -p /d/cache/rv_batch_383
+for ID in kIpu42HysIo hkODqyNppG0 sG5qgb42a1I; do cp "/d/cache/rv_$ID/sian_$ID.html" /d/cache/rv_batch_383/ 2>/dev/null; done
+"$PY" "D:/shorts-maker/scripts/rv_sian_html.py" --index --scan "D:/cache/rv_batch_383" --out "D:/cache/rv_batch_383/sian_index.html"
+ls -la /d/cache/rv_batch_383
+```
+
+```bash
+export PYTHONUTF8=1
+PY="/d/shorts-maker/.claude/skills/reverse-video/.venv/Scripts/python.exe"
+"$PY" -I - <<'PY'
+from pathlib import Path
+import shutil
+cands = []
+for c in "GHIJKL":
+    for par in ("내 드라이브", "My Drive"):
+        cands.append(Path(f"{c}:/") / par / "shorts-queue")
+cands += [Path.home() / "Google Drive" / "shorts-queue", Path.home() / "Google Drive" / "My Drive" / "shorts-queue"]
+q = next((p for p in cands if (p / "orders").is_dir()), None) or next((p for p in cands if p.is_dir()), None)
+print("queue dir:", q)
+assert q is not None, "shorts-queue sync folder not found"
+dst = q / "ref_reports" / "rv_batch_383"
+dst.mkdir(parents=True, exist_ok=True)
+ids = ["kIpu42HysIo", "hkODqyNppG0", "sG5qgb42a1I"]
+copied = []
+for vid in ids:
+    src = Path(f"D:/cache/rv_{vid}")
+    if not src.is_dir():
+        print("missing workdir:", vid); continue
+    # 대표 이미지 + 시안은 최상위에(편 이름 붙임)
+    for name, out in (("img/shots_01.jpg", f"shots_01_{vid}.jpg"), (f"sian_{vid}.html", f"sian_{vid}.html")):
+        f = src / name
+        if f.is_file():
+            shutil.copy2(f, dst / out); copied.append(out)
+    # 편별 상세 폴더
+    sub = dst / vid
+    sub.mkdir(parents=True, exist_ok=True)
+    for n in ("summary.md", "measures.json", "transcript.txt", "onscreen_text.txt", "listen.json", f"sian_{vid}.html"):
+        f = src / n
+        if f.is_file():
+            shutil.copy2(f, sub / n); copied.append(f"{vid}/{n}")
+    img = src / "img"
+    if img.is_dir():
+        for f in sorted(img.iterdir()):
+            if f.is_file() and f.suffix.lower() in (".jpg", ".jpeg", ".png"):
+                shutil.copy2(f, sub / f.name); copied.append(f"{vid}/img/{f.name}")
+idx = Path("D:/cache/rv_batch_383/sian_index.html")
+if idx.is_file():
+    shutil.copy2(idx, dst / "sian_index.html"); copied.append("sian_index.html")
+print("uploaded", len(copied), "files")
+print("BAD(must be empty):", [x for x in copied if "video.mp4" in x or x.endswith((".wav", ".mp3"))])
+print("top:", sorted(p.name for p in dst.iterdir()))
+PY
+```
+- 확인: 드라이브 폴더 목록에 `sian_<id>.html` 3개·`shots_01_<id>.jpg` 3개·`sian_index.html`·편별 폴더 3개가 있어야 하고 **`video.mp4` 는 없어야 한다.** 파일 수를 보고서에 적는다.
+
+### 2-7. 리포 자체 테스트(선택) 와 보고서 작성·커밋
+
+```bash
+cd /d/shorts-maker && python -m pytest tests/test_rv_sian_html.py -q
+```
+- `10 passed` 면 그대로 적는다. pytest·cv2 가 없어 못 돌리면 "미실행(사유)" 으로 적고 계속(막지 않는다).
+
+## 3. 게이트 G0~G9 (실측)
+
+| 게이트 | 통과 기준 |
+|---|---|
+| **G0** | 리포 애플리케이션 코드 수정 0 · 리포 변경 = `docs/reports/383_rv_batch_to_html_sian_report.md` 1개뿐(`git show --stat` 로 증명, queue 커밋 제외) · `scripts/`·`tests/`·`.claude/` 변경 0 |
+| G1 | 3편 모두 fetch rc 0 · `D:\cache\rv_<id>\video.mp4`·`meta.json` 존재 · 편별 길이/크기 기록(실패 편이 있으면 사유·로그) |
+| G2 | 3편 measure rc 0(기본 OCR 먼저, `KeyError: 'frame'` 일 때만 `--ocr off --force` 폴백) · 편별 OCR 경로 `default`/`off_fallback` 명시 · `measures.json` `errors` 개수·내용 기록 |
+| G3 | 3편 `measures.json`·`summary.md`·`transcript.txt`·`onscreen_text.txt`·`img/shots_01.jpg`·`img/pacing_map.png`·`img/hook_5s.jpg` 존재 · 크기 기록 |
+| G4 | 3편 listen rc 0 · `listen.json` 존재(실패 편은 사유) |
+| G5 | `sian_<id>.html` 3장 존재 · 각 150KB 이상 · 샷 카드 수 == `shot_list` 수 · 9개 절(훅·스토리보드·페이싱·텍스트/자막·사운드·색감·적용권장·원본이미지·승인) 모두 존재 |
+| G6 | `sian_index.html` 생성 · 3장 링크 |
+| G7 | 드라이브 `shorts-queue/ref_reports/rv_batch_383/` 에 시안 3장·`shots_01_<id>.jpg` 3개·`sian_index.html`·편별 폴더 3개 업로드 확인 · `video.mp4`·오디오·`frames/` **없음** |
+| G8 | 보고서 커밋·푸시 완료 · `docs/reports/383_rv_batch_to_html_sian_report.md` 존재 · 마지막 줄 `RESULT {…}` · `git status` clean · 금지 파일(`studio/`·`tests/`·`.env`·`queue/` 스테이징) 0 |
+| G9 | `pytest tests/test_rv_sian_html.py -q` 결과 기록(`10 passed` 또는 미실행 사유) |
+
+## 4. 보고서 `docs/reports/383_rv_batch_to_html_sian_report.md` + 커밋
+
+- 구성(맨 위 3줄 요약 → 아래 순서):
+  1. **3줄 요약**: ①3편 해부 결과(길이·샷·컷·평균 컷·첫 컷) ②HTML 시안 3장 + 묶음 페이지 생성·크기 ③드라이브 업로드 수·남은 것
+  2. ① 시작·끝 HEAD
+  3. ② 파일 표 (리포 신규 1개 / 작업폴더 / 드라이브 / 스킬·스크립트 변경 0)
+  4. ③ 게이트 표 G0~G9 실측
+  5. ④ 편별 reverse-video 상세 — **편마다 표 1개**: 제목·채널·조회·길이·해상도·샷·컷·분당 컷·평균/중앙 컷·첫 컷·최장 컷·자막 수·확신 SFX 수·음악 %·LUFS·`errors` — 그리고 단계별 명령·rc·경과 초·OCR 경로
+  6. ⑤ HTML 시안 상세 — 편별 파일 크기·샷 카드 수·인라인 이미지 수·9개 절 확인 결과, `sian_index.html` 크기. **시안 내용을 요약해 옮기지 않는다**(문서는 사용자가 직접 연다). `scripts/rv_sian_html.py` 를 그대로 썼다는 사실과 옵션을 적는다.
+  7. ⑥ 남은 것·다음에 할 일 (예: 3편의 적용 권장 차이 비교는 금떵이 몫, byjlw 미실행 사유, 실패 편 있으면 그 원인)
+  8. 마지막 줄: `RESULT {"ok":true,"batch":"383","ids":["kIpu42HysIo","hkODqyNppG0","sG5qgb42a1I"],"fetch_rc":{"kIpu42HysIo":0,"hkODqyNppG0":0,"sG5qgb42a1I":0},"measure_rc":{…},"ocr_mode":{…},"listen_rc":{…},"sian":{"kIpu42HysIo":{"bytes":0,"cards":0},"…":{}},"index_bytes":0,"drive_dir":"shorts-queue/ref_reports/rv_batch_383/","drive_files":0,"pytest":"10 passed|미실행","report":"ok","start_head":"<sha>","end_head":"<sha>"}`
+- 커밋 (`queue/`·`.claude/`·`data/`·`out/`·`output/`·`.env` 스테이징 금지. force push 금지):
+```bash
+cd /d/shorts-maker
+git add docs/reports/383_rv_batch_to_html_sian_report.md
+git commit -m "report(383): 수집본 3편 reverse-video 해부 + HTML 시안 3장(scripts/rv_sian_html.py) 드라이브 업로드"
+git pull --rebase --autostash && git push origin main
+```
+- push 실패 시 그대로 보고(`RESULT.ok=false`, `pushed:false`).
