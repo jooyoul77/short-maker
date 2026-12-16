@@ -68,8 +68,8 @@
 3. **수집 쪽(레이더) 사실**
    - `config/radar_targets.json` 현재 **8개 키워드**(살림 꿀템·자취템·다이소 꿀템·쿠팡 추천템 + lofi hip hop·minecraft lofi·lofi study·study music[US/en]) · `options.max_keywords=8` · `max_units_per_run=1500`. `python -m studio.radar_batch --list` 실측: **"키워드 8개 · 채널 1개 · 예상 800 units"**.
    - `radar_batch` 는 키워드 항목의 `region`/`lang` 을 `radar.search_viral(region=…, lang=…)` 로 넘기고, 그 값이 YouTube `regionCode`/`relevanceLanguage` 가 된다(기본 KR/ko). **JP(`region:"JP"`, `lang:"ja"`) 지원됨 — 코드 수정 불필요.**
-   - `radar_batch` 의 `DEFAULTS.max_keywords=8` 은 코드 기본값일 뿐, **`config` 의 `options` 가 우선**한다(`build_plan` 의 `opts` 병합). `radar_batch` selftest 기대값(`build_plan(ten, {}).keywords == 8`)은 자체 픽스처를 쓰므로 **config 를 13개로 늘려도 selftest 는 안 깨진다.**
-   - 쿼터: 키워드 1개 = `search.list` 100 units. 13개 = **1,300 units**(무료 10,000/일, 안전선 9,000, `max_units_per_run` 1,800 으로 올린다).
+   - `radar_batch` 의 `DEFAULTS.max_keywords=8` 은 코드 기본값일 뿐, **`config` 의 `options` 가 우선**한다(`build_plan` 의 `opts` 병합). `radar_batch` selftest 기대값(`build_plan(ten, {}).keywords == 8`)은 자체 픽스처를 쓰므로 **config 를 15개로 늘려도 selftest 는 안 깨진다.**
+   - 쿼터: 키워드 1개 = `search.list` 100 units. 15개 = **1,500 units**(무료 10,000/일, 안전선 9,000, `max_units_per_run` 1,800 으로 올린다).
    - `radar_db.top_videos(keyword=…)` 필터는 `raw_json LIKE '%"keyword": "<키워드>"%'` — 레이더가 저장한 원문 키워드와 **글자 그대로 같아야** 걸린다(공백 1칸 유지). 채널 수집분(`raw_json={"channel": true…}`)은 키워드가 없어 **카테고리 선별에서 제외**된다(정상).
 4. **저장소 사실**: `fs` 의 `ref_db.list_records()` 는 `video_id·platform·channel·title·views·duration_sec·uploaded·collected_at·record_path·sha256·analyzed_by` 만 준다 — **카테고리 없음** → 요약에서 카테고리로 묶으려면 `ref_batch` 가 **sidecar 매핑 파일**을 남겨야 한다(§2-C). `ref_analyze.fetch_subtitles()` 는 `--sub-langs ko.*,en.*` 라서 **일본어 자막이 없다** → `ja.*` 1줄 추가(청크 T16).
 5. **급상승 키워드 무료 경로 — 2026-12-17 05:5x 실제 호출로 확인**
@@ -86,7 +86,7 @@
 
 ### 2-A. 설계서 `docs/specs/384_ref_batch_categories_trends.md` (클로드, 턴 2 — **검토 결과는 턴 9 에 §9 로 채운다**)
 
-목차 고정: 1 목적·범위(기존 동작 유지 + 5개 변경 = 카테고리 정본 · 레이더 13키워드 · 카테고리 선별 · 급상승 키워드 · 요약 카테고리 포맷) · 2 **변경 전/후 함수 계약 표**(§2-C 그대로) · 3 상수·경로 표 · 4 **카테고리 정본 `config/ref_categories.json`**(부록 A 원문, 13키워드·3채널·lexicon) · 5 **레이더 연동**(`config/radar_targets.json` 13키워드 승격, 쿼터 1,300 units, `max_keywords=13`·`max_units_per_run=1800`, `radar_batch` 무수정 근거) · 6 **카테고리 선별 규칙**(`top(keyword=…)` 키워드별 조회 → 병합·중복 제거 → `viral_score` 내림차순 → 길이/조회/중복 필터 재사용, `--category all` = 3채널 각 1건, `--limit` 총 상한) · 7 **급상승 키워드 수집**(엔드포인트 2종·타임아웃 5초·6시간 캐시·lexicon 매칭·실패 시 빈 목록) · 8 **요약 md 포맷**(§4 그대로) · 9 **검토 결과**(턴 9: 계약↔구현 diff, 회귀 3파일, 안전 처리 3종 — 실패 시 어떻게 0건/'-'로 끝나는지 실측) · 10 위험 5개와 대응(①`candidates()` 키 불변 ②main 은 `select_targets` 유지 ③`edit` old 불일치 → read 로 정확 문자열 복사 ④트렌드 실패가 배치를 죽이지 않게 ⑤`raw_json` 키워드 표기 불일치 시 0건 → dry-run 으로 먼저 확인).
+목차 고정: 1 목적·범위(기존 동작 유지 + 5개 변경 = 카테고리 정본 · 레이더 15키워드 · 카테고리 선별 · 급상승 키워드 · 요약 카테고리 포맷) · 2 **변경 전/후 함수 계약 표**(§2-C 그대로) · 3 상수·경로 표 · 4 **카테고리 정본 `config/ref_categories.json`**(부록 A 원문, 15키워드·3채널·lexicon) · 5 **레이더 연동**(`config/radar_targets.json` 15키워드 승격, 쿼터 1,500 units, `max_keywords=15`·`max_units_per_run=1800`, `radar_batch` 무수정 근거) · 6 **카테고리 선별 규칙**(`top(keyword=…)` 키워드별 조회 → 병합·중복 제거 → `viral_score` 내림차순 → 길이/조회/중복 필터 재사용, `--category all` = 3채널 각 1건, `--limit` 총 상한) · 7 **급상승 키워드 수집**(엔드포인트 2종·타임아웃 5초·6시간 캐시·lexicon 매칭·실패 시 빈 목록) · 8 **요약 md 포맷**(§4 그대로) · 9 **검토 결과**(턴 9: 계약↔구현 diff, 회귀 3파일, 안전 처리 3종 — 실패 시 어떻게 0건/'-'로 끝나는지 실측) · 10 위험 5개와 대응(①`candidates()` 키 불변 ②main 은 `select_targets` 유지 ③`edit` old 불일치 → read 로 정확 문자열 복사 ④트렌드 실패가 배치를 죽이지 않게 ⑤`raw_json` 키워드 표기 불일치 시 0건 → dry-run 으로 먼저 확인).
 
 ### 2-B. 테스트 계약 `tests/test_ref_batch_384.py` (클로드, 턴 3, **22개** · 네트워크 0 · LLM 0 · 키 0 · 실제 DB 0)
 
@@ -94,7 +94,7 @@
 
 1. **정본 로드**: `rb.load_categories()` → `order == ['econ','living','lofi']`; 세 카테고리 모두 `title` 에 `숫자로 읽는 세상`·`오늘의 리빙픽`·`Cozy Block Lofi` 가 들어 있고 `keywords` 가 3개 이상; `econ` 키워드의 `region` 집합에 `KR`·`US`·`JP` 가 모두 있다.
 2. **정본 안전**: `rb.load_categories(path=tmp_path/'none.json')` 와 깨진 JSON 파일 → **예외 없이** `{'order': [], 'categories': {}}`.
-3. **정본↔레이더 일치**: `config/ref_categories.json` 의 모든 `(keyword, region, lang)` 가 `config/radar_targets.json` 에 **글자 그대로** 존재하고, 레이더 키워드 수 ≤ 13 · `options.max_keywords` ≥ 그 수 · `options.max_units_per_run` ≥ 수×100.
+3. **정본↔레이더 일치**: `config/ref_categories.json` 의 모든 `(keyword, region, lang)` 가 `config/radar_targets.json` 에 **글자 그대로** 존재하고, 레이더 키워드 수 ≤ 15 · `options.max_keywords` ≥ 그 수 · `options.max_units_per_run` ≥ 수×100.
 4. **카테고리 후보**: `top(keyword=…)` 가짜가 키워드별로 다른 행을 주도록 하고 `rb.category_candidates(cats, 'econ', limit=3, top=fake)` → 그 카테고리 키워드 행만, `video_id` 중복 제거, `viral_score` 내림차순, 각 항목이 5키(`video_id/views/title/viral_score/duration`)를 **포함**(부분집합 검사 — 추가 키 허용), 항목에 `keyword`·`region` 이 실린다.
 5. **없는 카테고리**: `rb.category_candidates(cats, 'nope')` → `[]` (top 호출 0회).
 6. **카테고리 선별**: `rb.select_targets(category='econ', limit=1, top=fake, exists=lambda v: False, cats=cats)` → **1건**(이 카테고리 키워드가 4개여도 `limit` 만큼만), `item['category'] == 'econ'`, `item['keyword']`·`item['region']` 이 그 카테고리 키워드 중 하나.
@@ -197,7 +197,7 @@ edit 도구: {"tool":"edit","args":{"path":"{경로}","old":"<파일과 정확�
 | 청크 | 파일 | 위치/앵커 | 내용 | 줄수 |
 |---|---|---|---|---|
 | **T0** `T0_categories_json` | `config/ref_categories.json` (신규) | write | **부록 A 원문 그대로** | 40 |
-| **T1** `T1_radar_targets_json` | `config/radar_targets.json` (수정) | write(전체 교체) | **부록 B 원문 그대로**(13키워드·`max_keywords:13`·`max_units_per_run:1800`) | 30 |
+| **T1** `T1_radar_targets_json` | `config/radar_targets.json` (수정) | write(전체 교체) | **부록 B 원문 그대로**(15키워드·`max_keywords:15`·`max_units_per_run:1800`) | 30 |
 | **T2** `T2_trends_head` | `studio/ref_trends.py` (신규) | write | docstring·import·상수 9개·`http_get` | ≤25 |
 | **T3** `T3_trends_parsers` | 〃 | 파일 끝에 추가 | `parse_suggest` + `parse_trends` | ≤24 |
 | **T4** `T4_trends_fetch` | 〃 | 〃 | `suggest` + `trends`(실패 → `[]`) | ≤22 |
@@ -233,7 +233,7 @@ edit 도구: {"tool":"edit","args":{"path":"{경로}","old":"<파일과 정확�
 ## 3. 동작 규칙 요약 (테스트·게이트가 보는 것)
 
 1. 기본 배치 = **3채널 각 1건**(`--limit` 3 · `--per-category` 1), 각 카테고리의 `views >= 10000` · 미분석 · **길이 15.0~120.0초**(경계 포함, 모르면 통과).
-2. 카테고리 후보는 **키워드별 `top(keyword=…)` 조회 → 병합 → `viral_score` 내림차순**. 카테고리 키워드 13개 = 레이더가 저장한 키워드와 **글자 그대로** 일치해야 잡힌다.
+2. 카테고리 후보는 **키워드별 `top(keyword=…)` 조회 → 병합 → `viral_score` 내림차순**. 카테고리 키워드 15개 = 레이더가 저장한 키워드와 **글자 그대로** 일치해야 잡힌다.
 3. `--urls` 수동 지정 시 **카테고리·min_views·길이 필터 모두 미적용**, 순서 유지.
 4. `--dry-run` 은 네트워크·yt-dlp·ffmpeg·LLM·DB 쓰기·**트렌드 수집** 0회, rc 0.
 5. 급상승 키워드 수집 실패(전면·부분)는 **rc 에 영향 없음**. 요약 md 는 분석이 끝나면 항상 다시 쓴다(0건·실패여도).
@@ -308,7 +308,7 @@ cat out/ref_summary_latest.md
 | G3 | `--dry-run` rc 0, 계획 출력에 **카테고리 3개** 각각의 선택 시도가 보이고(또는 `[ref_batch]` 로그로 확인), **네트워크·LLM·DB 쓰기·트렌드 수집 0회**, `[ref_batch] 급상승 키워드: dry-run 이라 생략` 1줄 |
 | G4 | `RADAR_DB=data/none_ref384.db`(없는 DB) 에서 rc 0, `후보 0` 안내 — 죽지 않는다 |
 | G5 | `--category econ`/`--no-trends` 각각 rc 0. 모르는 카테고리 `--category nope` → rc **2**, `--per-category 0` → rc **2** |
-| G6 | `$PY -m studio.radar_batch --list` → **키워드 13개 · 예상 1,300 units** 이고 KR/US/JP 표기가 보인다. `--dry-run` rc 0(API 호출 0) |
+| G6 | `$PY -m studio.radar_batch --list` → **키워드 15개 · 예상 1,500 units** 이고 KR/US/JP 표기가 보인다. `--dry-run` rc 0(API 호출 0) |
 | G7 | `$PY -m studio.ref_trends --check` rc 0 **또는** rc 1 — 출력 JSON 에 카테고리 3개 키가 있고, 실제로 받은 키워드 수(카테고리별 ‘트렌드 n + 자동완성 m’)를 보고서에 적는다. 트렌드 0건은 실패가 아니다(§1-5). **전면 실패면 예외 메시지 원문 + rc**, 지어내지 않는다 |
 | G8 | **샘플 실측 1회**: `$PY -m studio.ref_batch --limit 3 --min-duration 30 --max-duration 130` → rc 0(또는 1) + 고른 영상·카테고리·국가·키워드·길이·경과 + `out/ref_summary_latest.md` 와 드라이브 `shorts-queue/ref_reports/ref_summary_latest.md` 가 **새 양식**으로 갱신. 후보가 0건이면 그 사실과 dry-run 계획을 적는다(수치 지어내기 금지) |
 | G9 | 보고서에 **새 `ref_summary_latest.md` 첫 블록 전문**(헤더 + `오늘 뜨는 키워드` 표 + 첫 카테고리 섹션 첫 레코드) 인용 |
@@ -320,7 +320,7 @@ cat out/ref_summary_latest.md
 
 ## 6. 보고서 `docs/reports/384_ref_batch_categories_trends_report.md` + 커밋
 
-- 구성: 맨 위 3줄(3채널 선별이 도는가 · 테스트 22개+회귀 통과인가 · 트렌드/샘플 실측 결과) → §0 6필드 → ⑦클로드 턴 표 → ⑧코더 실행 표 → 게이트 표 G0~G11 → **새 요약 md 첫 블록 인용**(G9) → `claude_code_lines` → 다음 후보 1~2줄(예: "다음 03:30 레이더가 13키워드를 채운 뒤 첫 3채널 배치 실측", "JP 자막 품질 확인").
+- 구성: 맨 위 3줄(3채널 선별이 도는가 · 테스트 22개+회귀 통과인가 · 트렌드/샘플 실측 결과) → §0 6필드 → ⑦클로드 턴 표 → ⑧코더 실행 표 → 게이트 표 G0~G11 → **새 요약 md 첫 블록 인용**(G9) → `claude_code_lines` → 다음 후보 1~2줄(예: "다음 03:30 레이더가 15키워드를 채운 뒤 첫 3채널 배치 실측", "JP 자막 품질 확인").
 - 커밋(파일별 `git add` — `-A` 금지):
   ```bash
   git add docs/specs/384_ref_batch_categories_trends.md docs/specs/384_coder_tasks tests/test_ref_batch_384.py \
@@ -360,6 +360,7 @@ cat out/ref_summary_latest.md
         {"keyword": "살림 꿀템", "region": "KR", "lang": "ko"},
         {"keyword": "다이소 꿀템", "region": "KR", "lang": "ko"},
         {"keyword": "쿠팡 추천템", "region": "KR", "lang": "ko"},
+        {"keyword": "자취템", "region": "KR", "lang": "ko"},
         {"keyword": "kitchen gadgets", "region": "US", "lang": "en"},
         {"keyword": "生活 便利グッズ", "region": "JP", "lang": "ja"}
       ],
@@ -374,6 +375,7 @@ cat out/ref_summary_latest.md
       "keywords": [
         {"keyword": "lofi hip hop", "region": "US", "lang": "en"},
         {"keyword": "lofi study", "region": "US", "lang": "en"},
+        {"keyword": "minecraft lofi", "region": "US", "lang": "en"},
         {"keyword": "rain sounds sleep", "region": "US", "lang": "en"},
         {"keyword": "作業用BGM", "region": "JP", "lang": "ja"}
       ],
@@ -387,11 +389,11 @@ cat out/ref_summary_latest.md
 }
 ```
 
-## 부록 B — `config/radar_targets.json` (T1, 이 내용 그대로 — 13키워드 · 1,300 units)
+## 부록 B — `config/radar_targets.json` (T1, 이 내용 그대로 — 15키워드 · 1,500 units)
 
 ```json
 {
-  "_comment": "매일 03:30 떡상 DB 수집 대상. #384: 3채널(경제/살림/로파이) × 국내·해외(KR/US/JP) 13키워드. keyword 1개 = search.list 1회(100 units) → 예상 1,300 units. 키워드는 config/ref_categories.json 과 글자 그대로 같아야 ref_batch 카테고리 선별에 잡힌다(테스트가 검사).",
+  "_comment": "매일 03:30 떡상 DB 수집 대상. #384: 3채널(경제/살림/로파이) × 국내·해외(KR/US/JP) 15키워드. keyword 1개 = search.list 1회(100 units) → 예상 1,500 units. 키워드는 config/ref_categories.json 과 글자 그대로 같아야 ref_batch 카테고리 선별에 잡힌다(테스트가 검사).",
   "keywords": [
     { "keyword": "경제 쇼츠", "region": "KR", "lang": "ko" },
     { "keyword": "금리 환율", "region": "KR", "lang": "ko" },
@@ -400,10 +402,12 @@ cat out/ref_summary_latest.md
     { "keyword": "살림 꿀템", "region": "KR", "lang": "ko" },
     { "keyword": "다이소 꿀템", "region": "KR", "lang": "ko" },
     { "keyword": "쿠팡 추천템", "region": "KR", "lang": "ko" },
+    { "keyword": "자취템", "region": "KR", "lang": "ko" },
     { "keyword": "kitchen gadgets", "region": "US", "lang": "en" },
     { "keyword": "生活 便利グッズ", "region": "JP", "lang": "ja" },
     { "keyword": "lofi hip hop", "region": "US", "lang": "en" },
     { "keyword": "lofi study", "region": "US", "lang": "en" },
+    { "keyword": "minecraft lofi", "region": "US", "lang": "en" },
     { "keyword": "rain sounds sleep", "region": "US", "lang": "en" },
     { "keyword": "作業用BGM", "region": "JP", "lang": "ja" }
   ],
@@ -411,7 +415,7 @@ cat out/ref_summary_latest.md
     { "url": "UC3FirbtQjab49o2IB7sF5DQ", "label": "뜨하하(내 채널·비교 기준)" }
   ],
   "options": {
-    "max_keywords": 13,
+    "max_keywords": 15,
     "published_days": 30,
     "transcripts_per_keyword": 2,
     "max_units_per_run": 1800,
