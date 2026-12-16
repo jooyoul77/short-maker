@@ -1,0 +1,50 @@
+# 작업 #371 light — `hypit` 가 이 PC에서 **실제로 쓸 수 있는지** 최소 프로젝트로 점검 (설치·렌더·유료 0회)
+
+작성: 금떵이 2026-12-16 13:35 KST (`#369` 후속 · `queue/orders/claude_task_371_light_hypit_doctor_probe.txt`) · 리포 `jooyoul77/short-maker`
+성격: **light 레인**(파일명 `light` → `LIGHT_TASK_RE`). 새 문서 1개만 만든다. 다른 파일 생성·수정 0.
+이유: `#369` 에서 스킬 설치와 `hypit --version`(0.3.8)은 확인됐지만, `doctor` 는 **hypit 프로젝트가 없어** 돌지 못했다. `#369` 는 프로젝트 생성을 금지했으므로 그 확인이 비어 있다. 이 작업이 그 한 칸을 채운다.
+
+## 0. 절대 규칙
+1. **금지**: `studio/**`·`assets/**`·`docs/guides/**`·`docs/specs/**`·`STANDARDS.md`·`CLAUDE.md`·`queue/**` 수정(읽기만). 코드·테스트 파일 작성 금지.
+2. **0회**: `hypit runtime up`·`hypit programs up`·`hypit run`·`hypit install`, 모델 서비스 로그인·키 입력, 유료 API, 영상 생성·렌더·다운로드·업로드, `pip`/`npm install`(저장소·`D:\hypit-lab` 어디에도 **의존성 설치 금지** — `npx` 캐시만 쓴다).
+3. **억지 우회 금지**: Node/Python 버전이 모자라면 nvm·구버전 강제·`--ignore-engines`·`--force` 없이 **원문 오류 그대로** 보고.
+4. **git 안전**: `git add -A`·`git add .`·`git commit -a`·`git stash`·`git checkout --`·`git reset` 금지. `tools/git_push_locked.py` 도 쓰지 않는다(`add -A` 라 남의 변경분을 커밋한다). 커밋은 경로 한정만.
+5. 턴 12, 셸 20회, 10분. 사용자에게 직접 메시지 금지.
+
+## 1. 실행 순서 (그대로)
+```bash
+node -v; python --version
+mkdir -p /d/hypit-lab/probe && cd /d/hypit-lab/probe
+# 저장소 밖 최소 프로젝트. 의존성 설치 없음.
+printf '{"name":"hypit-probe","private":true,"version":"0.0.0","hypit":{"project":true}}\n' > package.json
+npx -y @hypit/hypit@latest doctor 2>&1 | head -60
+```
+- `doctor` 가 또 프로젝트를 못 찾으면 **딱 한 번** `npx -y @hypit/hypit@latest doctor --project . 2>&1 | head -60` 로 재시도한다.
+- 그래도 실패하면: `npx -y @hypit/hypit@latest doctor --help 2>&1 | head -20` 출력만 남기고 멈춘다(추측 금지).
+- 이어서 **읽기만** 하는 두 줄:
+```bash
+npx -y @hypit/hypit@latest version --check 2>&1 | head -20     # 업데이트 여부
+npx -y @hypit/hypit@latest runtime --help 2>&1 | head -20      # 준비 명령이 무엇인지 확인만(실행 금지)
+```
+- `D:\hypit-lab` 에 새로 생긴 파일·용량을 적는다(`du -sh /d/hypit-lab`). **저장소엔 커밋하지 않는다.**
+
+## 2. 산출물 — `docs/reports/371_hypit_doctor_probe.md` (≤45줄)
+1. 3줄 요약.
+2. 환경: node·python(`#369` 보고서 값과 다르면 다르다고 적는다).
+3. **판정 표** (항목 | 결과 | 근거(명령·출력 원문 1줄))
+   | 스킬 설치 | 설치됨/아님 | `~\.claude\skills\hypit` 존재 여부 |
+   | 실행 파일 `hypit` | 실행됨/안됨 | `--version` 출력 |
+   | `doctor` (최소 프로젝트) | 통과/부족 항목 N개/실패 | 출력 원문 |
+   | 업데이트 | 최신/구버전 | `version --check` 출력 |
+   | 로컬 런타임 준비 명령 | 확인만(실행 안 함) | `runtime --help` 1줄 |
+   | Python 요구(3.10–3.13) vs 실측 | 맞음/안 맞음 | `python --version` |
+4. **다음 단계 1~3줄**: 이 PC에서 실제 레퍼런스 분석을 하려면 무엇이 더 필요한지(예: Python 3.13 이하 환경, Chromium/프로그램 준비, hypit 프로젝트 위치) — 근거가 있는 것만. **"될 것 같다"로 쓰지 않는다.**
+5. `RESULT: {"ok":true,"doctor":"pass|missing|fail","missing":[...],"hypit_version":"x.y.z","update":"latest|behind","python_ok":true|false,"touched":["docs/reports/371_hypit_doctor_probe.md"],"head":"<sha>","pushed":true|false}`
+
+## 3. 커밋·푸시 (경로 한정)
+```bash
+git add docs/reports/371_hypit_doctor_probe.md
+git commit -m "docs(371): hypit doctor 최소 프로젝트 점검 결과(이 PC 사용 가능 여부)" -- docs/reports/371_hypit_doctor_probe.md
+git fetch origin main && git push origin HEAD:main
+```
+- push **rejected**: `git fetch origin main` → `git rebase origin/main`(충돌·dirty면 **중단**, `git rebase --abort`) → 한 번만 재시도. 그래도 안 되면 **로컬 커밋만 남기고** 그 사실을 보고. `--force` 금지.
