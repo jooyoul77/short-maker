@@ -1,0 +1,17 @@
+[청크 7/11] 파일 studio/ref_batch.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다.
+이 파일은 이미 있고 마지막 줄이 정확히 `# ==== NEXT ====` 이다. read 로 마지막 5줄을 확인한 뒤 edit 로 old=`# ==== NEXT ====`, new=아래 코드 + 빈 줄 + `# ==== NEXT ====` 로 바꾼다.
+넣을 것: def render_summary(records, *, generated_at=None, top_n: int = 10) -> str
+- generated_at 이 None 이면 _now(). records = list(records or []).
+- lines 시작: '# 떡상 레퍼런스 3축 요약', '', '- 생성: ' + generated_at, '- 영상 N건 (요약 상위 M건)' (N=len(records), M=min(N, top_n)), '- 출처: `data/ref_pipeline.db` (3축 분석은 무료 모델 체인, 클로드 0회)', ''.
+- records 가 비면 '> 아직 분석된 레퍼런스가 없습니다. 첫 배치가 끝나면 이 파일이 채워집니다.' 1줄만 본문으로 넣는다.
+- 아니면 records[:top_n] 을 i=1.. 로 돌며: src = (rec.get('source') or {}); '## ' + str(i) + '. ' + title ; '- `' + video_id + '` · 조회 ' + format(int(views or 0), ',') + '회 · ' + str(duration_sec) + '초 · ' + channel_title ; 이어서 _facts(rec) 5줄 ; 빈 줄.
+- 끝에 '> 이 파일은 `python -m studio.ref_batch` 가 매번 새로 씁니다.' 1줄. '\n'.join(lines) + '\n' 반환.
+- 조회수가 숫자가 아니면 0 으로 본다(try/except).
+규칙:
+- import 는 청크1에만. 타입힌트 유지. 네트워크·DB 호출은 함수 안에서만.
+- print 출력에 화살표 기호·이모지 금지(cp949). 코드 안 문자열은 작은따옴표 위주, 중첩 따옴표 피한다.
+- 이 청크의 함수만 쓴다. 다른 함수를 미리 만들지 않는다.
+- 코드 설명·인사·머리말·코드펜스 금지. 응답은 JSON 하나만.
+응답 형식: {"tool":"edit","args":{"path":"studio/ref_batch.py","old":"# ==== NEXT ====","new":"<코드>\n\n# ==== NEXT ===="}}
+
+중요: write/edit 가 성공하면 그 다음 턴에 바로 {"tool":"done","args":{"summary":"ok"}} 만 응답한다. 같은 코드를 다시 쓰지 않는다.

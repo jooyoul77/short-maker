@@ -1,0 +1,14 @@
+[청크 8/11] 파일 studio/ref_batch.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다.
+이 파일은 이미 있고 마지막 줄이 정확히 `# ==== NEXT ====` 이다. read 로 마지막 5줄을 확인한 뒤 edit 로 old=`# ==== NEXT ====`, new=아래 코드 + 빈 줄 + `# ==== NEXT ====` 로 바꾼다.
+넣을 것: def resolve_drive_dir(explicit=None, cands=None) -> Path | None   (예외를 절대 던지지 않는다)
+- explicit 이 있으면: Path(explicit) 이 폴더(is_dir)일 때만 그 Path 반환, 아니면 None.
+- 아니면 후보 목록 만들기: os.environ.get('SHORTS_QUEUE') 가 있으면 첫 후보. cands 가 None 이면 기본 목록: 드라이브 문자 G 를 먼저, 그다음 C~Z 에 대해 Path(L + ':/내 드라이브/shorts-queue'), Path(L + ':/My Drive/shorts-queue'), Path(L + ':/MyDrive/shorts-queue') 그리고 Path.home() 아래 'Google Drive/shorts-queue', 'Google Drive/My Drive/shorts-queue', '내 드라이브/shorts-queue'. (최대 12줄)
+- 후보를 순서대로 p.is_dir() 확인(각각 try/except OSError 로 감싼다), 처음 존재하는 폴더를 반환. 없으면 None.
+규칙:
+- import 는 청크1에만. 타입힌트 유지. 네트워크·DB 호출은 함수 안에서만.
+- print 출력에 화살표 기호·이모지 금지(cp949). 코드 안 문자열은 작은따옴표 위주, 중첩 따옴표 피한다.
+- 이 청크의 함수만 쓴다. 다른 함수를 미리 만들지 않는다.
+- 코드 설명·인사·머리말·코드펜스 금지. 응답은 JSON 하나만.
+응답 형식: {"tool":"edit","args":{"path":"studio/ref_batch.py","old":"# ==== NEXT ====","new":"<코드>\n\n# ==== NEXT ===="}}
+
+중요: write/edit 가 성공하면 그 다음 턴에 바로 {"tool":"done","args":{"summary":"ok"}} 만 응답한다. 같은 코드를 다시 쓰지 않는다.

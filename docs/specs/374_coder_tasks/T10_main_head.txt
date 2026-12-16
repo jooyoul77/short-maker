@@ -1,0 +1,20 @@
+[청크 10/11] 파일 studio/ref_batch.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다.
+이 파일은 이미 있고 마지막 줄이 정확히 `# ==== NEXT ====` 이다. read 로 마지막 5줄을 확인한 뒤 edit 로 old=`# ==== NEXT ====`, new=아래 코드 + 빈 줄 + `# ==== NEXT ====` 로 바꾼다.
+넣을 것: def main(argv=None) -> int  의 앞부분만 (뒷부분은 다음 청크가 이어 붙인다. 함수 본문이 미완이어도 이 청크 단독으로 AST 가 통과해야 하므로 마지막에 'targets_done = None' 같은 임시 줄 없이, 본문을 return 문으로 끝내지 말고 마지막 줄을 pass 가 아닌 실제 문장으로 끝낸다. 단 dry-run 분기는 return 0 으로 끝난다.)
+- argparse.ArgumentParser(prog='ref_batch') 에 인자 12개: --limit(int, 기본 DEFAULT_LIMIT) --dry-run(store_true) --min-views(int, 기본 DEFAULT_MIN_VIEWS) --urls(str, 기본 None) --days(int, 기본 None) --db --db-dir --radar-db --out --drive-dir (모두 str 기본 None) --no-drive(store_true) --summary-top(int, 기본 10). a = p.parse_args(argv).
+- if a.radar_db: os.environ['RADAR_DB'] = a.radar_db
+- if a.limit < 1: print('[ref_batch] --limit 은 1 이상'); return 2
+- if a.urls is not None: targets = parse_urls(a.urls); 비었으면 print('[ref_batch] --urls 가 비었음'); return 2.
+- 아니면 targets = [x['video_id'] for x in pick(candidates(limit=a.limit, min_views=a.min_views, days=a.days), min_views=a.min_views, limit=a.limit, exists=lambda v: ref_db.record_exists(v, db_path=a.db, db_dir=a.db_dir))]
+- targets = targets[:a.limit]
+- if a.dry_run: print('[ref_batch] dry_run 계획 %d건: %s' % (len(targets), ', '.join(targets) or '-')); print('[ref_batch] 요약 경로: ' + str(Path(a.out) if a.out else OUT_DIR / SUMMARY_NAME)); return 0
+- 마지막 줄: res = run_batch(targets, limit=a.limit, db_path=a.db, db_dir=a.db_dir)
+(--urls 인 경우도 targets 는 limit 으로 자른다.)
+규칙:
+- import 는 청크1에만. 타입힌트 유지. 네트워크·DB 호출은 함수 안에서만.
+- print 출력에 화살표 기호·이모지 금지(cp949). 코드 안 문자열은 작은따옴표 위주, 중첩 따옴표 피한다.
+- 이 청크의 함수만 쓴다. 다른 함수를 미리 만들지 않는다.
+- 코드 설명·인사·머리말·코드펜스 금지. 응답은 JSON 하나만.
+응답 형식: {"tool":"edit","args":{"path":"studio/ref_batch.py","old":"# ==== NEXT ====","new":"<코드>\n\n# ==== NEXT ===="}}
+
+중요: write/edit 가 성공하면 그 다음 턴에 바로 {"tool":"done","args":{"summary":"ok"}} 만 응답한다. 같은 코드를 다시 쓰지 않는다.

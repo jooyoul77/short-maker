@@ -1,0 +1,18 @@
+[청크 11/11] 파일 studio/ref_batch.py 의 마지막 일부만 쓴다. 다른 파일은 절대 건드리지 않는다.
+이 파일은 이미 있고 마지막 줄이 정확히 `# ==== NEXT ====` 이다. read 로 마지막 12줄을 확인한 뒤 edit 로 old=`# ==== NEXT ====`, new=아래 코드(마커를 남기지 않는다)로 바꾼다. 들여쓰기는 main() 본문(4칸)에 이어 붙는다. 앞 줄이 res = run_batch(...) 이다.
+넣을 것(main 의 뒷부분 + 파일 끝):
+- recs = []; try: rows = ref_db.list_records(db_path=a.db) 의 앞 a.summary_top 건에 대해 rec = ref_db.load_record(r['video_id'], db_dir=a.db_dir), None 이 아니면 recs.append(rec). (list_records 가 예외면 recs 는 빈 채로 둔다.)
+- md = render_summary(recs, top_n=a.summary_top)
+- try: w = write_summary(md, out=a.out, drive_dir=None if a.no_drive else resolve_drive_dir(a.drive_dir)) / except Exception as e: print('[ref_batch] 요약 쓰기 실패: ' + type(e).__name__ + ': ' + str(e)); return 1
+- print('[ref_batch] 후보 %d · 분석 %d · 건너뜀 %d · 실패 %d' % (len(targets), len(res['done']), len(res['skipped']), len(res['failed']))); 실패 항목마다 print('[ref_batch] 실패: ' + f['target'] + ' ' + f['error'])
+- print('[ref_batch] 요약: ' + w['local']); print('[ref_batch] 드라이브: ' + str(w['drive'] or ('없음 ' + str(w['error'] or '')))) 
+- return 0 if res['ok'] else 1
+- 파일 끝에 빈 줄 2개 후: if __name__ == '__main__':  /  sys.exit(main())
+규칙:
+- import 는 청크1에만. 타입힌트 유지. 네트워크·DB 호출은 함수 안에서만.
+- print 출력에 화살표 기호·이모지 금지(cp949). 코드 안 문자열은 작은따옴표 위주, 중첩 따옴표 피한다.
+- 이 청크의 함수만 쓴다. 다른 함수를 미리 만들지 않는다.
+- 코드 설명·인사·머리말·코드펜스 금지. 응답은 JSON 하나만.
+응답 형식: {"tool":"edit","args":{"path":"studio/ref_batch.py","old":"# ==== NEXT ====","new":"<코드>"}}
+
+중요: write/edit 가 성공하면 그 다음 턴에 바로 {"tool":"done","args":{"summary":"ok"}} 만 응답한다. 같은 코드를 다시 쓰지 않는다.

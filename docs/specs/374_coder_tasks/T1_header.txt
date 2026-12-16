@@ -1,0 +1,18 @@
+[청크 1/11] 파일 studio/ref_batch.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다.
+이 파일은 없다. write 로 새로 만든다 (아래 내용만, 25줄 이하). content 마지막 줄은 정확히 `# ==== NEXT ====` (그 앞 빈 줄 1개).
+넣을 것(이 순서대로):
+1. 모듈 docstring 3~4줄: 떡상 레퍼런스 배치. 종료코드 0 성공, 1 일부 실패, 2 인자 오류.
+2. from __future__ import annotations
+3. import argparse, json, os, sys 그리고 from datetime import datetime 그리고 from pathlib import Path
+4. from studio import radar_db, ref_analyze, ref_db
+5. from studio.core.paths import ROOT
+6. 상수: DEFAULT_LIMIT = 3 / DEFAULT_MIN_VIEWS = 10000 / SUMMARY_NAME = 'ref_summary_latest.md' / OUT_DIR = ROOT / 'out' / DRIVE_SUBDIR = 'ref_reports'
+7. def _now() -> str: 현재 시각을 '%Y-%m-%d %H:%M' 형식 문자열로 반환.
+규칙:
+- import 는 청크1에만. 타입힌트 유지. 네트워크·DB 호출은 함수 안에서만.
+- print 출력에 화살표 기호·이모지 금지(cp949). 코드 안 문자열은 작은따옴표 위주, 중첩 따옴표 피한다.
+- 이 청크의 함수만 쓴다. 다른 함수를 미리 만들지 않는다.
+- 코드 설명·인사·머리말·코드펜스 금지. 응답은 JSON 하나만.
+응답 형식: {"tool":"write","args":{"path":"studio/ref_batch.py","content":"..."}}
+
+중요: write/edit 가 성공하면 그 다음 턴에 바로 {"tool":"done","args":{"summary":"ok"}} 만 응답한다. 같은 코드를 다시 쓰지 않는다.

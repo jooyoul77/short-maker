@@ -1,0 +1,17 @@
+[청크 9/11] 파일 studio/ref_batch.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다.
+이 파일은 이미 있고 마지막 줄이 정확히 `# ==== NEXT ====` 이다. read 로 마지막 5줄을 확인한 뒤 edit 로 old=`# ==== NEXT ====`, new=아래 코드 + 빈 줄 + `# ==== NEXT ====` 로 바꾼다.
+넣을 것: def _atomic(path: Path, text: str) -> None  그리고  def write_summary(md: str, *, out=None, drive_dir=None) -> dict
+- _atomic: path.parent.mkdir(parents=True, exist_ok=True); tmp = path.with_name(path.name + '.tmp'); tmp.write_text(text, encoding='utf-8'); os.replace(tmp, path).
+- write_summary: local = Path(out) if out else OUT_DIR / SUMMARY_NAME. _atomic(local, md) (로컬 실패는 예외를 그대로 올린다).
+- drive_dir 가 없으면 {'local': str(local), 'drive': None, 'error': None} 반환.
+- 있으면 target = Path(drive_dir) / DRIVE_SUBDIR / SUMMARY_NAME 에 try: _atomic(target, md) / except OSError as e: {'local': str(local), 'drive': None, 'error': str(e)} 반환.
+- 성공 시 {'local': str(local), 'drive': str(target), 'error': None}.
+- 드라이브 쓰기 실패 시 만들어진 tmp 파일이 남아도 상관없다(무시).
+규칙:
+- import 는 청크1에만. 타입힌트 유지. 네트워크·DB 호출은 함수 안에서만.
+- print 출력에 화살표 기호·이모지 금지(cp949). 코드 안 문자열은 작은따옴표 위주, 중첩 따옴표 피한다.
+- 이 청크의 함수만 쓴다. 다른 함수를 미리 만들지 않는다.
+- 코드 설명·인사·머리말·코드펜스 금지. 응답은 JSON 하나만.
+응답 형식: {"tool":"edit","args":{"path":"studio/ref_batch.py","old":"# ==== NEXT ====","new":"<코드>\n\n# ==== NEXT ===="}}
+
+중요: write/edit 가 성공하면 그 다음 턴에 바로 {"tool":"done","args":{"summary":"ok"}} 만 응답한다. 같은 코드를 다시 쓰지 않는다.

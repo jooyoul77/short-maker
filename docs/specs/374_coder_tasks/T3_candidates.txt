@@ -1,0 +1,16 @@
+[청크 3/11] 파일 studio/ref_batch.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다.
+이 파일은 이미 있고 마지막 줄이 정확히 `# ==== NEXT ====` 이다. read 로 마지막 5줄을 확인한 뒤 edit 로 old=`# ==== NEXT ====`, new=아래 코드 + 빈 줄 + `# ==== NEXT ====` 로 바꾼다.
+넣을 것: def candidates(*, limit: int = DEFAULT_LIMIT, min_views: int = DEFAULT_MIN_VIEWS, days=None, top=None) -> list[dict]
+- top 이 None 이면 radar_db.top_videos 를 쓴다. min_views 는 여기서 쓰지 않는다(pick 이 거른다).
+- rows = top(limit=max(limit * 4, 20), days=days) 를 반드시 키워드 인자로 부른다.
+- try/except Exception: print('[ref_batch] radar 후보 조회 실패: ' + str(e), file=sys.stderr) 후 [] 반환.
+- 각 행(dict)을 {'video_id': str(행.get('video_id') or ''), 'views': int(행.get('views') or 0), 'title': str(행.get('title') or ''), 'viral_score': float 또는 None} 로 정규화. viral_score 가 None 이거나 변환 실패면 None.
+- video_id 가 빈 문자열인 행은 버린다.
+규칙:
+- import 는 청크1에만. 타입힌트 유지. 네트워크·DB 호출은 함수 안에서만.
+- print 출력에 화살표 기호·이모지 금지(cp949). 코드 안 문자열은 작은따옴표 위주, 중첩 따옴표 피한다.
+- 이 청크의 함수만 쓴다. 다른 함수를 미리 만들지 않는다.
+- 코드 설명·인사·머리말·코드펜스 금지. 응답은 JSON 하나만.
+응답 형식: {"tool":"edit","args":{"path":"studio/ref_batch.py","old":"# ==== NEXT ====","new":"<코드>\n\n# ==== NEXT ===="}}
+
+중요: write/edit 가 성공하면 그 다음 턴에 바로 {"tool":"done","args":{"summary":"ok"}} 만 응답한다. 같은 코드를 다시 쓰지 않는다.

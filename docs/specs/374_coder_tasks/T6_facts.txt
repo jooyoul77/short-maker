@@ -1,0 +1,18 @@
+[청크 6/11] 파일 studio/ref_batch.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다.
+이 파일은 이미 있고 마지막 줄이 정확히 `# ==== NEXT ====` 이다. read 로 마지막 5줄을 확인한 뒤 edit 로 old=`# ==== NEXT ====`, new=아래 코드 + 빈 줄 + `# ==== NEXT ====` 로 바꾼다.
+넣을 것: def _facts(rec) -> list[str]  (레코드 dict 에서 정확히 5줄의 문자열 list 반환)
+- 헬퍼는 만들지 않고 함수 안에서 처리. 값이 없으면 '-'. 리스트 안 dict 가 아닌 원소는 무시. rec 의 키가 없거나 None 이어도 죽지 않는다((x or {}) 패턴).
+- h = rec['hook'], ve = rec['video_and_effects'], vd = rec['voice_delivery'], bs = rec['borrowed_sources'] (list).
+- 1줄: '- 훅: ' + type + ' - "' + on_screen_text + '" (' + sec + 's)'   (큰따옴표 대신 파이썬 문자열 연결로 만든다)
+- 2줄: '- 컷/전환: 컷 N · 전환 N · 줌 N · SFX N'  (ve 의 cuts, transitions, zooms, sfx 길이, dict 원소만 센다)
+- 3줄: '- 성우: ' + gender + '/' + register + ' · ' + wpm + ' wpm · ' + tone   (vd['voice'] 에서)
+- 4줄: '- 규칙: ' + vd['rules_extracted'] 의 rule 문자열들을 ' / ' 로 연결 (없으면 '-')
+- 5줄: '- 차용 자료: ' + bs 의 kind 들을 ', ' 로 연결 + ' (N건)'  (없으면 '- 차용 자료: -')
+규칙:
+- import 는 청크1에만. 타입힌트 유지. 네트워크·DB 호출은 함수 안에서만.
+- print 출력에 화살표 기호·이모지 금지(cp949). 코드 안 문자열은 작은따옴표 위주, 중첩 따옴표 피한다.
+- 이 청크의 함수만 쓴다. 다른 함수를 미리 만들지 않는다.
+- 코드 설명·인사·머리말·코드펜스 금지. 응답은 JSON 하나만.
+응답 형식: {"tool":"edit","args":{"path":"studio/ref_batch.py","old":"# ==== NEXT ====","new":"<코드>\n\n# ==== NEXT ===="}}
+
+중요: write/edit 가 성공하면 그 다음 턴에 바로 {"tool":"done","args":{"summary":"ok"}} 만 응답한다. 같은 코드를 다시 쓰지 않는다.

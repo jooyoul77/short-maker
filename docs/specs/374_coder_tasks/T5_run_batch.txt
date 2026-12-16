@@ -1,0 +1,18 @@
+[청크 5/11] 파일 studio/ref_batch.py 의 일부만 쓴다. 다른 파일은 절대 건드리지 않는다.
+이 파일은 이미 있고 마지막 줄이 정확히 `# ==== NEXT ====` 이다. read 로 마지막 5줄을 확인한 뒤 edit 로 old=`# ==== NEXT ====`, new=아래 코드 + 빈 줄 + `# ==== NEXT ====` 로 바꾼다.
+넣을 것: def run_batch(targets, *, limit: int = DEFAULT_LIMIT, analyze=None, dry_run: bool = False, db_path=None, db_dir=None) -> dict
+- targets = list(targets)[:max(0, limit)].
+- dry_run 이면 즉시 {'ok': True, 'dry_run': True, 'planned': targets, 'done': [], 'skipped': [], 'failed': []} 반환(analyze 호출 0회).
+- analyze 가 None 이면 ref_analyze.analyze.
+- 순차 반복. 편마다 시작 전 print('[ref_batch] %d/%d %s' % (i, len(targets), t)) (i 는 1부터).
+- res = analyze(t, force=False, db_path=db_path, db_dir=db_dir) 를 try 로 부르고 except Exception as e: failed 에 {'target': t, 'error': (type(e).__name__ + ': ' + str(e))[:200]} 추가 후 다음 항목으로 계속.
+- res 가 dict 이고 res.get('duplicate') 가 참이면 skipped 에 {'target': t, 'video_id': res.get('video_id') or t}. 아니면 done 에 {'target': t, 'video_id': (res.get('record') or {}).get('source', {}).get('video_id') or t} (res 가 dict 가 아니면 video_id 는 t).
+- 반환 {'ok': not failed, 'dry_run': False, 'planned': targets, 'done': done, 'skipped': skipped, 'failed': failed}.
+규칙:
+- import 는 청크1에만. 타입힌트 유지. 네트워크·DB 호출은 함수 안에서만.
+- print 출력에 화살표 기호·이모지 금지(cp949). 코드 안 문자열은 작은따옴표 위주, 중첩 따옴표 피한다.
+- 이 청크의 함수만 쓴다. 다른 함수를 미리 만들지 않는다.
+- 코드 설명·인사·머리말·코드펜스 금지. 응답은 JSON 하나만.
+응답 형식: {"tool":"edit","args":{"path":"studio/ref_batch.py","old":"# ==== NEXT ====","new":"<코드>\n\n# ==== NEXT ===="}}
+
+중요: write/edit 가 성공하면 그 다음 턴에 바로 {"tool":"done","args":{"summary":"ok"}} 만 응답한다. 같은 코드를 다시 쓰지 않는다.
