@@ -42,3 +42,10 @@ QA: 12/13, G3 FAIL(알려진 TTS 쉼). G1 569f · G4 정지 0 · G6 0 · G9/G12/
 정직 보고: 체인(fallback_coder)을 쓰지 않고 클로드가 직접 패치(ArticleHighlight 약 8줄·TimelinePanel 4줄). test_15 의 `zoom[1] > 1.2` 는 지시(1.12)와 충돌해 `>= 1.08` 로 완화. 드라이브 업로드·compare_367 그리드는 하지 않았다.
 
 RESULT {"ok":true,"frames":569,"gates":"12/13","fail":["G3"],"density":{"news_gate_min":18.4,"f150":17.5,"f232":18.0},"fixes":["photo_fill","zoom_left_clip","c4_section_label"],"chain":[],"claude_patch_lines":12,"render_count":1,"drive":null}
+
+## #368e 전달
+- 드라이브 `director_compare_368/` 에 mp4·qa·storyboard·props·audio·ack·grid_368_cuts.png·preview_news/info·리포트 덮어쓰기 완료 (mp4 5,481,925 B, 14:40 갱신).
+- mp4 md5: `ac1dfd59bfe921ca3b07b8d2d6cad504`
+- compare_367_vs_368.png: 생략 — 367 스틸 없음(f200 누락, 4쌍 중 3쌍만 존재).
+- 테스트: tests/test_fusion_news_layout.py 29 passed (test_15 줌 하한 1.08→1.10).
+- RESULT: {"ok":true,"drive":"director_compare_368","mp4_bytes":5481925,"mp4_md5":"ac1dfd59bfe921ca3b07b8d2d6cad504","grid":"grid_368_cuts.png","compare":"skipped","report":"docs/reports/368_news_blocks_report.md","head":"pending"}
