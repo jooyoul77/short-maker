@@ -5992,12 +5992,18 @@
     "qk_2877d43a1d0a3e07": {
       "name": "claude_task_371_light_hypit_doctor_probe.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:8648:2026-12-16T00:51:14",
+        "pid": 8648,
+        "acquired_at": "2026-12-16 13:34:12",
+        "expires_at": "2026-12-16 13:44:12",
+        "renewed_at": "2026-12-16 13:34:12"
+      },
       "created_at": "2026-12-16 13:34:10",
-      "updated_at": "2026-12-16 13:34:10",
+      "updated_at": "2026-12-16 13:34:12",
       "pending_since": "2026-12-16 13:34:10",
       "next_retry_at": null,
       "last_error": null,
