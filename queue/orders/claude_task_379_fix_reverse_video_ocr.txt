@@ -1,0 +1,187 @@
+# 작업 #379 — reverse-video `measure.py` OCR 버그(`KeyError: 'frame'` at 645행) 1줄 최소 패치 + 기본 OCR 켜짐 실측
+
+작성: 금떵이 2026-12-16 17:35 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash
+성격: **기존 장애 최소 패치 1건.** STANDARDS.md §0 의 예외(기존 장애 최소 패치)라 무료 5단 체인 없이 클로드가 직접 1~3줄만 고친다. 리포 애플리케이션 코드(`studio/`·`tests/`·`ai_gateway/`)는 0줄이고 리포에는 보고서 1개만 추가한다.
+한 줄: `D:\shorts-maker\.claude\skills\reverse-video\scripts\measure.py` 의 `text_colours()` 에서 `"frame"` 키가 없는 자막 이벤트를 건너뛰도록 **1줄** 고치고 스킬 저장소에 로컬 커밋한 뒤, `#377` 과 같은 18초 샘플로 `--ocr off` 없이 `measure.py --model small --force` 가 **rc 0** 으로 끝나는지 실측해 `docs/reports/379_reverse_video_ocr_fix_report.md` 로 커밋·푸시한다.
+
+> **선행**: `#377`(reverse-video 설치) 완료·보고서 `e024a61`, `#378`(byjlw/video-analyzer 설치)이 이 주문서보다 먼저 `queue/orders` 에 있어 단일 워커가 378 완료 뒤 이 주문을 집는다. `D:\tools\video-analyzer`·`scripts/setup_video_analyzer_d.ps1`·`docs/reports/378_*`·`docs/reports/377_*`·`scripts/setup_reverse_video_d.ps1` 는 건드리지 않는다.
+> **결정**: 스킬은 `D:\shorts-maker\.claude\skills\reverse-video` 에 설치돼 있고(리포 밖, `.gitignore` 대상) 상류 저장소(`kelano86/reverse-video`)에는 PR·push 하지 않는다. 스킬 저장소는 **로컬 커밋만** 남긴다.
+
+## 0. 목적·상한·금지·롤백·보고 (고정)
+
+1. **목적 — 산출 4개**
+   - (a) 스킬 저장소 패치: `D:\shorts-maker\.claude\skills\reverse-video\scripts\measure.py` 의 `text_colours()` 에서 `"frame"` 없는 caption 이벤트를 건너뛰기(1~3줄) + 스킬 저장소 로컬 커밋 1개
+   - (b) 실측: `D:\shorts-maker\cozy_lofi\output\cozy_short_live_attic_18s.mp4` 로 `fetch.py` → `measure.py <work> --model small --force` (**`--ocr off` 없이 기본 OCR**, `--stems` 기본값 그대로) **rc 0** + 산출 파일 확인(`measures.json`·`summary.md`·`transcript.txt`·`onscreen_text.txt`·`img/text_crops.jpg` 등) + 임시 스모크 폴더 삭제
+   - (c) 보고서: `docs/reports/379_reverse_video_ocr_fix_report.md` (신규)
+   - (d) 리포 커밋·푸시: 보고서 1개만 `git commit` → `git pull --rebase --autostash` → `git push origin main` (force 금지)
+2. **고칠 파일 — 이 목록 밖 수정 금지**
+   - 스킬 저장소(리포 밖, **로컬 커밋만**, 원격 push 금지): `D:\shorts-maker\.claude\skills\reverse-video\scripts\measure.py` — 수정 범위는 §1-3 의 `text_colours()` 1~3줄뿐. `#377` 의 YuNet 패치(56행)와 `scripts/doctor.py` 는 되돌리지 않는다.
+   - 리포 신규: `docs/reports/379_reverse_video_ocr_fix_report.md`
+   - 스모크 작업폴더(리포 밖, 끝나고 삭제): `D:\cache\rv_smoke379\**`
+   - **읽기만**: `STANDARDS.md` · `docs/reports/377_reverse_video_install_report.md` · `queue/README.md` · `D:\shorts-maker\.claude\skills\reverse-video\scripts\measure.py`
+   - **수정 금지(손대지 않는다)**: `studio/` · `tests/` · `ai_gateway/` · `stats_longform/` · `docs/specs/**` · `docs/reports/376_*`·`377_*`·`378_*` · `scripts/setup_reverse_video_d.ps1` · `scripts/setup_video_analyzer_d.ps1` · `.gitignore` · `queue/`(스테이징·커밋 금지) · 기존 `.bat`/`.ps1`/`.vbs` · `CLAUDE.md` · `STANDARDS.md` · `.env`·`studio/.env`(열람·출력·커밋 금지) · `D:\shorts-maker\.claude\skills\reverse-video` 안의 `measure.py` 외 전부(`SKILL.md`·`.venv`·`scripts/*.py`·`references/*`) · `D:\cache\huggingface`·`D:\cache\torch`·`D:\cache\reverse-video`·`D:\cache\uv` 의 기존 내용(지우거나 옮기지 않는다)
+3. **호출 상한**: 셸 **30회** · 전체 **25분**(measure 실측 포함). 모델은 `#377` 이 이미 받아 뒀으니 새 다운로드·`doctor.py --fetch-models` 는 하지 않는다. 같은 명령을 반복하지 않는다.
+4. **금지**
+   - `--ocr off` 로 돌리거나 OCR 경로를 꺼서 통과시키기(이 작업의 핵심은 **기본 OCR 켜짐** rc 0 증명), OCR 예외를 `try/except` 로 삼키는 식의 우회, 패치 없이 다른 파일로 우회
+   - 상류 저장소(`kelano86/reverse-video`) push·PR·이슈, `git push --force`, `C:\` 에 새 파일·캐시 생성, 유료 API·새 API 키, 영상 렌더·TTS·업로드·발행, 워커·스케줄러(`schtasks`), `queue/` 스테이징·커밋, YouTube/Instagram 등에서 다운로드(스모크는 로컬 mp4)
+   - 콘솔 출력·에코에 이모지·`→` 금지(Windows cp949 콘솔이 죽는다). 파이썬 호출마다 같은 셸에서 `HF_HOME`·`TORCH_HOME`·`XDG_CACHE_HOME`·`PYTHONUTF8` 을 `export` 한다(빠지면 `Path.home()/.cache` = C: 로 쓰려 할 수 있다).
+5. **롤백**: 스킬 저장소 `git -C "$SK" revert <379 로컬 커밋 sha>` · 리포 `git revert <보고서 커밋 sha>` · `rm -rf /d/cache/rv_smoke379`
+6. **보고 6필드**: ①시작·끝 HEAD ②만든·바꾼 파일 표(리포/스킬 저장소/스모크 구분) ③게이트 G0~G6 실측 결과 ④패치 diff(전/후 줄)와 스킬 저장소 커밋 sha ⑤기본 OCR 실측(명령·rc·경과 초·산출 파일 크기·`onscreen_text.txt` 첫 10줄·`errors` 개수) ⑥`RESULT {…}` 1줄. 맨 위 3줄 요약.
+
+- 시작: `cd /d/shorts-maker && git pull --ff-only && git log --oneline -1` → **시작 HEAD** 를 보고서에 적는다(기준 `b1b24c9` 이상).
+- 셸은 **Git Bash**. 리포 밖 경로(`/d/...`)도 Bash 호출은 허용돼 있다. Windows 경로가 필요한 명령(Python 인자)에는 `D:/...` 또는 `D:\\...` 를 쓴다.
+- `# lane: code` 헤더를 쓰지 않는다. 같은 파일을 두 번 읽지 않는다.
+
+## 1. 이미 확인된 사실 — 다시 조사하지 않는다 (2026-12-16 17:3x 금떵이가 상류 저장소 파일로 직접 확인)
+
+1. **버그·원인**
+   - `#377` 스모크: `D:\shorts-maker\cozy_lofi\output\cozy_short_live_attic_18s.mp4`(18.0초, 8.5MB, 1080x1920)에 `measure.py <work> --model small`(OCR 기본) → **rc 1, 69초, `KeyError: 'frame'` at `scripts/measure.py:645`**. 같은 파일 `--ocr off --force` 는 rc 0(21초).
+   - `measure.py:1501`: `tcols = text_colours(events, frames) if events and capm is None else None`
+   - `captions_precise()` 가 만든 자막 이벤트(`cev`)에는 `frame` 키가 **없다**(키: `start,end,text,kind,words,spoken_at,builds_on_previous,box`). 반면 OCR `text_events()` 이벤트에는 `frame` 이 있다.
+   - `captions_precise()` 는 자막 밴드(`band is not None`)에서 불리고, `caps`(길이 ≤6초 자막)가 하나도 없으면 `met`(= `capm`)을 `None` 으로 돌려준다(예: 밴드 안에 6초 넘게 정지된 텍스트만 있는 경우). 이때 `cev` 가 비어 있지 않으면 `events` 가 `cev` 로 교체된 뒤 1501행이 `text_colours(events, frames)` 를 호출 → 644행 목록의 caption 이벤트에 `frame` 이 없어 **645행 `e["frame"]` 에서 `KeyError: 'frame'`**.
+2. **현재 코드 — 상류 sha `0b4e1b329c38e7420aeb6d11488ab4c49ef90e7d` 기준 636~648행** (`#377` 의 YuNet 패치는 줄 수가 그대로인 1:1 치환이라 줄번호 동일. 실제 파일에서 아래 `old` 문자열을 `grep -n` 으로 찾아 그 줄을 고친다):
+
+```python
+def text_colours(events, frames, crops=None):
+...
+    pix = []
+    if crops:
+        for im, b in crops[:120]:
+            glyph_pixels(im, b, pix)
+    else:
+        for e in [e for e in events if e["kind"] == "caption"][:80]:
+            im = cv2.imread(str(frames[min(len(frames) - 1, e["frame"])]))
+            if im is not None:
+                glyph_pixels(im, e["box"], pix)
+```
+
+3. **패치 — 1줄 권장 (다른 방식도 1~3줄이면 허용)**
+   - 파일: `D:\shorts-maker\.claude\skills\reverse-video\scripts\measure.py`
+   - old(644행, 들여쓰기 8칸):
+     `        for e in [e for e in events if e["kind"] == "caption"][:80]:`
+   - new:
+     `        for e in [e for e in events if e["kind"] == "caption" and e.get("frame") is not None][:80]:`
+   - 대안(2줄): old 줄은 두고 바로 아래에 `            if e.get("frame") is None:` / `                continue` (들여쓰기 12칸·16칸). 어느 쪽이든 바뀐 줄은 1~3줄, 다른 로직·메시지 변경 금지.
+   - `measure.py` 전체에서 `["frame"]` 를 쓰는 곳은 645행(이벤트)과 247·301·302행(cuts 전용)뿐이다(상류 소스 grep 확인). 다른 이벤트 키로 2차 KeyError 가 없는지는 §2-3 실측 rc 0 으로 확인한다.
+4. **실측 재료**: `D:\shorts-maker\cozy_lofi\output\cozy_short_live_attic_18s.mp4` (`#377` 이 쓴 그 파일). `ls -la` 로 먼저 확인하고 있으면 그대로 쓴다. 없으면 지어내지 말고 `find /d/shorts-maker/rendered /d/shorts-maker/out /d/shorts-maker/cozy_lofi /d/shorts-maker/work -maxdepth 3 -name "*.mp4" -size -20M` 으로 화면 자막·텍스트가 있는 ≤30초 로컬 mp4 1편을 대체로 골라 어느 파일인지 보고서에 적는다.
+5. **실행 환경 (`#377` 에서 확인됨)**
+   - `SK="/d/shorts-maker/.claude/skills/reverse-video"` · `PY="$SK/.venv/Scripts/python.exe"`(Python 3.12.10, torch 2.15.0+cpu) · `S="$SK/scripts"` · 항상 `"$PY" -I "$S/…"`.
+   - 모델 캐시: `D:\cache\huggingface`(3.3G) · `D:\cache\torch` · `D:\cache\reverse-video\models\yunet.onnx`(228K). 모든 파이썬 호출 같은 셸에서:
+     `export HF_HOME='D:\cache\huggingface' TORCH_HOME='D:\cache\torch' XDG_CACHE_HOME='D:\cache' PYTHONUTF8=1`
+   - `--ocr` 기본값은 `auto` = 켜짐(코드: `if args.ocr == "off": return None` 뒤 RapidOCR 로드). `--stems` 기본 `auto`. `--model small`(Whisper small, 이미 캐시에 있음).
+6. **스킬 저장소 상태**: `$SK` 는 `https://github.com/kelano86/reverse-video` 클론(upstream sha `0b4e1b3…`) 위에 `#377` 이 로컬 커밋 1개(`local(#377): YuNet cache honors XDG_CACHE_HOME so it stays on D:`)를 얹은 상태. 이 위에 이번 로컬 커밋 1개를 더한다. **원격 push 금지.**
+7. **참고**: `docs/reports/377_reverse_video_install_report.md` 요약 — "기본(OCR on) measure.py 는 이 영상에서 KeyError 로 실패(스킬 상류 버그)", "`--ocr off` 로 measure/listen rc 0". 이번 작업은 그 KeyError 를 고쳐 기본 OCR 경로가 rc 0 이 되는지 증명하는 것이다.
+
+## 2. 절차 (순서대로, 각 단계 출력을 보고서 근거로 남긴다)
+
+### 2-1. 시작 상태 확인 (셸 1~2회)
+
+```bash
+cd /d/shorts-maker && git pull --ff-only && git log --oneline -1 && git status --porcelain
+SK=/d/shorts-maker/.claude/skills/reverse-video
+git -C "$SK" branch --show-current; git -C "$SK" status --porcelain; git -C "$SK" log --oneline -3
+grep -n 'def text_colours' "$SK/scripts/measure.py"
+grep -n 'for e in \[e for e in events if e\["kind"\] == "caption"\]' "$SK/scripts/measure.py"
+ls -la /d/shorts-maker/cozy_lofi/output/cozy_short_live_attic_18s.mp4
+```
+- 기대: 리포 `main` clean, `$SK` clean, `git log` 맨 위에 `#377` 로컬 YuNet 커밋, `def text_colours` 636행 부근, `old` 줄 644행 **1개**, 샘플 존재. 줄번호가 1~2줄 달라도 `old` 문자열이 정확히 1개면 그 줄을 고친다.
+
+### 2-2. 1줄 패치 + 로컬 커밋
+
+- `measure.py` 의 §1-3 `old` → `new` 로 바꾼다(Edit 도구 또는 `python - <<'PY'` 로 정확 치환 — 바뀐 줄 수를 확인한다).
+- 구문 확인과 diff 확인:
+```bash
+export PYTHONUTF8=1
+SK=/d/shorts-maker/.claude/skills/reverse-video
+git -C "$SK" diff -- scripts/measure.py
+git -C "$SK" diff --stat
+"$SK/.venv/Scripts/python.exe" -I -c "import ast; ast.parse(open(r'D:/shorts-maker/.claude/skills/reverse-video/scripts/measure.py', encoding='utf-8').read()); print('syntax ok')"
+```
+- `git diff` 에 바뀐 줄이 §1-3 의 그 줄뿐인지 확인. `#377` YuNet 패치(56행)·다른 파일은 이번 diff 에 없어야 한다.
+- 스킬 저장소 **로컬 커밋만**(push 금지):
+```bash
+git -C "$SK" add scripts/measure.py
+git -C "$SK" commit -m "local(#379): skip caption events without frame in text_colours (fix KeyError: 'frame')"
+git -C "$SK" log --oneline -3
+git -C "$SK" status --porcelain
+```
+- 커밋 sha 를 보고서에 적는다.
+
+### 2-3. 실측 — 기본 OCR 켜짐, `--ocr off` 없이 (최대 10분)
+
+```bash
+export HF_HOME='D:\cache\huggingface' TORCH_HOME='D:\cache\torch' XDG_CACHE_HOME='D:\cache' PYTHONUTF8=1
+SK=/d/shorts-maker/.claude/skills/reverse-video
+PY="$SK/.venv/Scripts/python.exe"
+S="$SK/scripts"
+W='D:/cache/rv_smoke379/work'
+rm -rf /d/cache/rv_smoke379 && mkdir -p /d/cache/rv_smoke379
+time "$PY" -I "$S/fetch.py" "D:/shorts-maker/cozy_lofi/output/cozy_short_live_attic_18s.mp4" "$W"; echo "fetch rc=$?"
+time "$PY" -I "$S/measure.py" "$W" --model small --force > /d/cache/rv_smoke379/measure.log 2>&1; echo "measure rc=$?"
+tail -40 /d/cache/rv_smoke379/measure.log
+```
+- `measure` 명령줄에 **`--ocr off` 를 넣지 않는다** — `--ocr` 인자 자체를 생략해 기본 `auto`(켜짐)로 둔다. `--force` 는 `#377` 실패 실행의 캐시(`ocr.json`·`captions.json` 등)를 재사용하지 않도록 반드시 붙인다.
+- 기대: fetch rc 0, measure **rc 0**. `measure.log` 에 `KeyError` 없음, 마지막 줄 `done`(경고가 있으면 개수와 내용을 그대로 보고서에). 경과 초 기록.
+- rc 가 0이 아니면: `measure.log` 마지막 20줄 원문과 rc·경과를 보고서에 적고, 같은 원인을 반복 시도하지 않는다. 추가 패치가 1~3줄 범위 안에서 명백하면 1회만 시도하고 무엇을 바꿨는지 diff 로 남긴다. 그래도 실패면 `RESULT.ok=false` 로 정직하게 마감한다.
+
+### 2-4. 산출 확인
+
+```bash
+W='D:/cache/rv_smoke379/work'
+ls -la "$W" "$W/img" 2>/dev/null
+wc -c "$W/measures.json" "$W/summary.md" "$W/transcript.txt" "$W/onscreen_text.txt" "$W/img/text_crops.jpg" 2>&1
+head -10 "$W/onscreen_text.txt"
+grep -n "Captions\|On-screen text\|text_crops\|Warnings" "$W/summary.md" | head -20
+python - <<'PY'
+import json
+m=json.load(open('D:/cache/rv_smoke379/work/measures.json',encoding='utf-8'))
+print('errors:', m.get('errors'))
+print('kinds:', (m.get('text') or {}).get('kinds'))
+print('files:', list((m.get('files') or {}).keys()))
+print('text_crops:', (m.get('files') or {}).get('text_crops'))
+PY
+```
+- 기대: `measures.json`·`summary.md`·`transcript.txt`·`onscreen_text.txt` 생성, `img/pacing_map.png` · `img/hook_5s.jpg` · `img/palette.jpg` · `img/text_crops.jpg` 존재(이 샘플에 자막/텍스트 이벤트가 있으면). `errors` 배열에 `KeyError`·`colour`·`captions` 관련 오류 없음(비어 있으면 0개; 다른 경고가 있으면 내용 그대로 보고서에 적는다).
+- `onscreen_text.txt` 첫 몇 줄과 `text_crops.jpg` 유무·크기를 보고서에 적는다. `text_crops.jpg` 가 없으면 이유를 `measures.json` 의 `text_events` 개수로 설명하되 지어내지 않는다.
+
+### 2-5. 스모크 폴더 정리 + 리포 확인
+
+```bash
+rm -rf /d/cache/rv_smoke379
+ls -d /d/cache/rv_smoke379 2>/dev/null || echo "smoke cleaned"
+du -sh /d/cache/huggingface /d/cache/torch /d/cache/reverse-video 2>/dev/null
+cd /d/shorts-maker && git status --porcelain
+```
+- 보여야 하는 것: `docs/reports/379_reverse_video_ocr_fix_report.md` 1개(새 파일)뿐. `.claude/`·`data/`·`out/`·`output/`·`.env` 가 보이면 안 된다. 모델 캐시는 지우지 않는다.
+
+## 3. 게이트 G0~G6 (실측)
+
+| 게이트 | 통과 기준 |
+|---|---|
+| **G0** | 리포 애플리케이션 코드(`studio/` 등) 수정 0 · 리포 파일 = 보고서 1개뿐 · 스킬 저장소 변경 = `scripts/measure.py` 1파일 1~3줄뿐 (`git diff --stat` 로 증명) |
+| G1 | 패치 후 `measure.py` `text_colours()` 가 `frame` 없는 caption 이벤트를 건너뜀(`e.get("frame") is not None` 또는 동등 가드) · `ast.parse` syntax ok rc 0 · 스킬 저장소 로컬 커밋 1개 + `git status --porcelain` clean · 원격 push 안 함 |
+| G2 | 기본 OCR `measure.py <work> --model small --force` (**`--ocr off` 없음**) **rc 0** · 경과 초 · 로그에 `KeyError` 없음 · `measures.json` `errors` 에 frame/colour/captions 오류 없음 |
+| G3 | 산출 파일 존재(`measures.json`·`summary.md`·`transcript.txt`·`onscreen_text.txt`·`img/pacing_map.png`·`img/hook_5s.jpg`·`img/palette.jpg`·`img/text_crops.jpg` 있으면) · 크기 · `onscreen_text.txt` 첫 10줄 |
+| G4 | 임시 폴더 `D:\cache\rv_smoke379` 삭제 완료 · 모델 캐시(`D:\cache\huggingface`·`torch`·`reverse-video`) 유지(before/after 크기 변화 없음) · C: 에 새 파일 없음 |
+| G5 | 하지 말아야 할 변경 0: `queue/`·`.env`·`CLAUDE.md`·`STANDARDS.md`·기존 `.bat`/`.ps1` 스테이징 없음 · `D:\tools\video-analyzer` 등 378 산출물 무변경 |
+| G6 | `docs/reports/379_reverse_video_ocr_fix_report.md` 존재(§4 구성) + 마지막 줄 `RESULT {…}` + 커밋·push 완료 · `git status` clean |
+
+## 4. 보고서 `docs/reports/379_reverse_video_ocr_fix_report.md` + 커밋
+
+- 구성(맨 위 3줄 요약 → 아래 순서):
+  1. **3줄 요약** (패치 여부·줄 수 · 기본 OCR rc 0 여부·경과 · 생성 파일/남은 것)
+  2. ① 시작·끝 HEAD
+  3. ② 만든/바꾼 파일 표 (리포 신규 1개 / 스킬 저장소 로컬 커밋 1개 / 스모크 폴더 삭제)
+  4. ③ 게이트 표 G0~G6
+  5. ④ 패치 상세: 전/후 줄(diff 원문), 스킬 저장소 커밋 sha, 원인 한 줄(1501행 → 644·645행)
+  6. ⑤ 실측: 사용한 mp4 경로·길이, `fetch`/`measure` 명령 그대로·rc·경과 초, `measures.json` `errors`, `img/` 파일 목록, `text_crops.jpg` 유무·크기, `onscreen_text.txt` 첫 10줄, `summary.md` 관련 줄
+  7. ⑥ 남은 것·다음에 할 일 (예: 상류 `kelano86/reverse-video` 이슈 보고는 주열님 확인 후, 실제 영상 1편 teardown 테스트에서 OCR 기본 경로 확인)
+  8. 마지막 줄: `RESULT {"ok":true,"skill_path":"D:\\shorts-maker\\.claude\\skills\\reverse-video","file":"scripts/measure.py","changed_lines":1,"skill_commit":"<로컬 sha>","ocr_default":true,"measure_rc":0,"elapsed_s":0,"outputs":["measures.json","summary.md","transcript.txt","onscreen_text.txt","img/text_crops.jpg","img/pacing_map.png"],"errors":0,"smoke_cleaned":true,"report":"ok","start_head":"<sha>","end_head":"<sha>"}`
+- 커밋:
+```bash
+cd /d/shorts-maker
+git add docs/reports/379_reverse_video_ocr_fix_report.md
+git commit -m "fix(379): reverse-video measure.py OCR KeyError('frame') 1줄 패치 + 기본 OCR 실측 보고서"
+git pull --rebase --autostash && git push origin main
+```
+**`queue/`·`.claude/`·`data/`·`out/`·`output/`·`.env` 스테이징 금지.** force push 금지. push 실패 시 그대로 보고(`RESULT.ok=false`, `pushed:false`).
