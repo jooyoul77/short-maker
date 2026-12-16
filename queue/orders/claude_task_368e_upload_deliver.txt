@@ -1,0 +1,67 @@
+# 작업 #368e — #368d 렌더본 드라이브 업로드 + 비교 그리드 + 테스트 상한 정리 (렌더 없음)
+
+작성: 금떵이 2026-12-16 14:52 KST · 선행 `claude_task_368d`(재렌더 완료, **드라이브 업로드 누락**)
+성격: **전달만.** 렌더·코딩·스토리보드 변경 없음. 10분·셸 20회.
+
+## 0. 왜 이 작업이 필요한가
+`#368d` 는 재렌더까지 했지만 `RESULT.drive=null` 이고 드라이브 `director_compare_368/` 에는 **14:24 의 #368c 파일이 그대로**다(내가 확인). 새 mp4 가 드라이브에 없으면 검수·전달이 안 된다.
+
+## 1. 업로드 (파일 존재·크기 확인 후 덮어쓰기)
+```bash
+cd /d/shorts-maker
+ls -la out/fusion_368/final_368_news.mp4 out/fusion_368/qa_368_news.json out/fusion_368/storyboard.json out/fusion_368/audio_368.mp3
+md5sum out/fusion_368/final_368_news.mp4        # 새 렌더임을 증명할 값 — 보고서에 적는다
+D="/g/내 드라이브/shorts-queue/director_compare_368"
+mkdir -p "$D/preview_news" "$D/preview_info"
+cp -f out/fusion_368/final_368_news.mp4 out/fusion_368/qa_368_news.json out/fusion_368/storyboard.json \
+      out/fusion_368/props_news.json out/fusion_368/props_info.json out/fusion_368/audio_368.mp3 \
+      out/fusion_368/ack_fusion_368.json out/fusion_368/grid_368_cuts.png "$D"/
+cp -f out/fusion_368/preview_news/*.png "$D/preview_news"/ 2>/dev/null
+cp -f out/fusion_368/preview_info/*.png "$D/preview_info"/ 2>/dev/null
+cp -f docs/reports/368_news_blocks_report.md "$D"/
+ls -la "$D" | head -20
+```
+- 드라이브 마운트가 없으면 `RESULT.drive="missing"` 으로 정직하게 적고 **멈춘다**(다른 방법으로 우회하지 않는다).
+
+## 2. 비교 그리드 `compare_367_vs_368.png` (같은 프레임 4쌍)
+```bash
+cd /d/shorts-maker
+for f in 168 200 340 500; do cp -n out/fusion_367/preview_news/f$f.png /tmp/f367_$f.png 2>/dev/null; done
+ls /tmp/f367_*.png 2>/dev/null | wc -l     # 4가 아니면 이 그리드는 생략하고 "367 스틸 없음" 1줄
+$PY - <<'PY'
+from PIL import Image, ImageDraw, ImageFont
+import os
+F="C:/Windows/Fonts/malgun.ttf"; W,H,PAD,TOP=880,495,24,72
+f30=ImageFont.truetype(F,30); f22=ImageFont.truetype(F,22)
+pairs=[("C2 f168","f367_168","out/fusion_368/preview_news/f168.png"),
+       ("C2 f200","f367_200","out/fusion_368/preview_news/f200.png"),
+       ("C3 f340","f367_340","out/fusion_368/preview_news/f340.png"),
+       ("C4 f500","f367_500","out/fusion_368/preview_news/f500.png")]
+cells=[c for c in pairs if os.path.exists(f"/tmp/{c[1]}.png")]
+if len(cells)<4:
+    print("SKIP: 367 스틸 없음"); raise SystemExit(0)
+cv=Image.new("RGB",(2*W+3*PAD, TOP+len(cells)*(H+34+PAD)+PAD),(18,22,30)); d=ImageDraw.Draw(cv)
+d.text((PAD,18),"#367 → #368 같은 프레임 비교", font=f30, fill=(246,207,85))
+for i,(lab,a,b) in enumerate(cells):
+    y=TOP+i*(H+34+PAD)
+    for c,(p,t) in enumerate(((f"/tmp/{a}.png",lab+" · #367"),(b,lab+" · #368"))):
+        x=PAD+c*(W+PAD); d.text((x,y),t,font=f22,fill=(170,182,200))
+        cv.paste(Image.open(p).convert("RGB").resize((W,H),Image.LANCZOS),(x,y+34))
+cv.save("out/fusion_368/compare_367_vs_368.png"); print("ok",cv.size)
+PY
+cp -f out/fusion_368/compare_367_vs_368.png "/g/내 드라이브/shorts-queue/director_compare_368/" 2>/dev/null
+```
+
+## 3. 테스트 상한만 정리(렌더 없음)
+`tests/test_fusion_news_layout.py` 의 `test_15` 에서 `a["zoom"][1] >= 1.08` 을 **`>= 1.10`** 로 바꾼다(스토리보드 실제값 1.12, 완화가 아니라 실제 계약에 맞춤). 그 외 테스트는 손대지 않는다.
+```bash
+$PY -m pytest tests/test_fusion_news_layout.py -q 2>&1 | tail -4   # FAIL 0
+git add tests/test_fusion_news_layout.py && git commit -m "test(368): 기사 줌 상한 1.12 계약 반영" && $PY tools/git_push_locked.py
+```
+
+## 4. 보고(짧게)
+`docs/reports/368_news_blocks_report.md` 끝에 `## #368e 전달` 절: 업로드한 파일 목록(`ls -la` 결과) · **mp4 md5** · `compare_367_vs_368.png` 생성 여부 · 테스트 결과 · `RESULT`.
+`RESULT`: `{"ok":true,"drive":"director_compare_368","mp4_bytes":0,"mp4_md5":"","grid":"grid_368_cuts.png","compare":"compare_367_vs_368.png|skipped","report":"docs/reports/368_news_blocks_report.md","head":"<sha>"}`
+
+## 5. 주의
+- **렌더 금지**(이미 만든 mp4 를 올리기만 한다). 새 숫자·코드 변경 금지. `queue/` 스테이징 금지. 멈출 때도 커밋·푸시.
