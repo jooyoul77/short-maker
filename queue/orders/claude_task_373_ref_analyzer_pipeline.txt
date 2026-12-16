@@ -1,0 +1,927 @@
+# 작업 #373 — 무료 모델용 떡상 영상 3축 자동 분석기 + DB 파이프라인
+
+작성: 금떵이 2026-12-16 15:05 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 선행 `#368d`(완료 `a65c80f`) · 설계 `docs/specs/370_ref_analysis_voice_pool_design.md` · 스키마 `docs/guides/hypit_reference_workflow.md`
+레인: **heavy(순차)** — 파일명에 `_code_` 없음 · `# lane:` 없음. 지금 pending 은 이 작업 하나뿐이다.
+성격: 신규 모듈 2개(`studio/ref_db.py`, `studio/ref_analyze.py`) + 신규 테스트 1개 + 보고서 1건. **렌더·업로드·TTS·유료 호출 없음.**
+상한: 클로드 **≤10턴 / 45분**, 셸 60회. 구현 코드는 **`studio.fallback_coder --cloud-first`가 50줄 이하 청크로** 쓴다(`STANDARDS.md §0`).
+
+---
+
+## 0. 실측 팩트(재조사 금지 — 2026-12-16 15:05 KST, origin/main `a65c80f` 확인)
+
+| 항목 | 사실 |
+|---|---|
+| `#368d` | 완료·`queue/done`. `queue/orders/` 는 비어 있다(README 만). |
+| `#372` | 완료. `studio/gemini_text.py` 에 `cloud_first()`·`SHORTS_CLOUD_FIRST`·K-EXAONE 6단 체인, `studio/fallback_coder.py` 에 `--cloud-first` 가 **이미 들어 있다**. |
+| 무료 텍스트 체인 | `studio.gemini_text.generate(prompt, task_type="json")` → Gemini→Groq→OpenRouter→NVIDIA→K-EXAONE→Ollama. `SHORTS_CLOUD_FIRST=1` 이면 로컬 `_local_first` 를 건너뛴다(체인 끝의 Ollama 는 남는다). 반환 dict 키: `text`, `provider`, `model`, `error`, `fallbacks`. |
+| 스키마 정본 | `docs/guides/hypit_reference_workflow.md` §3-3 `reference_db_v1`. 최상위 키: `schema`, `id`(`yt_<video_id>`), `source`, `hook`, `video_and_effects`, `voice_delivery`, `borrowed_sources`, `remotion_mapping`, `quality`. |
+| 메타 키 | `source` 안: `platform`, `channel`, `channel_title`, `video_id`, `title`, `url`, `views`, `likes`, `comments`, `uploaded`(YYYY-MM-DD), `duration_sec`(초), `language`, `collected_at`(ISO +09:00), `thumbnail`. **요구의 `duration_s` 는 가이드 스키마의 `duration_sec` 에 해당** — JSON 은 `duration_sec` 로 저장하고, DB `ref_videos` 에도 `duration_sec REAL` 컬럼을 둔다(설계 DDL 에는 없던 컬럼 1개 추가). |
+| 3축 | ① `video_and_effects`(cuts/transitions/zooms/sfx/bgm/captions, 각 효과에 `intent`·`psy`) ② `voice_delivery`(voice/utterances[].stress/rules_extracted) ③ `borrowed_sources`(kind/at/dur/provenance/credit_shown/credit_text/license_pattern/note). |
+| DB | 설계 §4 `data/ref_pipeline.db` 분리 신설 + JSON 정본 `data/reference_db/youtube/<video_id>.json`. `data/` 는 `.gitignore` 에 있다(**커밋 금지**). |
+| 도구 | `yt-dlp` 는 `studio/requirements.txt` 에 있고 `studio/radar.py:362-386` 처럼 `[sys.executable, "-m", "yt_dlp"]` 꼴로 부른다. `ffmpeg`/`ffprobe` 는 PATH. prosody 는 **stdlib `wave` 만** 쓴다(numpy 불필요). |
+| `studio` 패키지 | `studio/__init__.py` 없음(namespace package). 기존 모듈은 `from studio import gemini_text` 로 부른다. |
+
+---
+
+## 1. 역할·턴 예산 (`STANDARDS.md §0`)
+
+- **클로드(너)**: ① 확인 ② **테스트 계약 `tests/test_ref_analyzer_373.py` 작성**(§4) ③ 코더 청크 task 파일 생성 ④ `fallback_coder --cloud-first` 실행·검증 ⑤ 2회 실패한 청크에 한해 **최소 패치(파일당 ≤25줄, 합계 ≤50줄)** ⑥ `--dry-run` 확인 ⑦ 보고서·커밋·푸시.
+- **구현 코드(`studio/ref_db.py`, `studio/ref_analyze.py`)는 무료 체인이 쓴다.** 클로드가 두 파일을 통째로 타이핑하지 않는다(§5 참조 구현은 코더 task 파일의 재료).
+- 클로드가 `studio/*.py` 에 직접 타이핑한 줄 수를 `RESULT.claude_patch_lines` 에 적는다(0이 목표).
+- **분석 기능 자체는 클로드 0회** — 런타임에 `anthropic`/`claude` 호출·import 금지. `studio.gemini_text.generate` 만 쓴다.
+- 턴 예산: 1 확인 → 2 테스트 작성 → 3 청크 파일 생성 → 4~6 코더 실행(셸 1턴에 for 루프로 묶음) → 7 pytest·수리 → 8 dry-run → 9 보고서 → 10 커밋·push. 넘길 것 같으면 **어디까지 했는지 적고 부분 완료로 커밋**한다.
+
+---
+
+## 2. 산출물 (정확히 이 목록만 커밋)
+
+1. `studio/ref_db.py` — SQLite + JSON 정본 저장소
+2. `studio/ref_analyze.py` — 클로드 0회 무료 모델 전용 3축 분석 CLI
+3. `tests/test_ref_analyzer_373.py` — mock 전수 검증(네트워크·실제 yt-dlp/ffmpeg/LLM 0)
+4. `docs/reports/373_ref_analyzer_report.md`
+5. 커밋·push (메시지 예: `feat(373): 무료 모델 3축 레퍼런스 분석기(ref_db·ref_analyze)+mock 테스트 22`)
+
+금지: `data/`·`work/`·`out/`·`queue/`·`.env` 커밋, 기존 파일 수정(필요하면 보고서에 이유를 적고 그 파일만).
+
+---
+
+## 3. 공개 계약 (이름 고정 — 테스트·보고서가 이 이름을 쓴다)
+
+### 3-1. `studio/ref_db.py`
+- 상수: `SCHEMA="reference_db_v1"`, `DEFAULT_DB=ROOT/"data"/"ref_pipeline.db"`, `DEFAULT_DB_DIR=ROOT/"data"/"reference_db"`, `REQUIRED_KEYS=("source","hook","video_and_effects","voice_delivery","borrowed_sources","remotion_mapping","quality")`, `CONFIDENCE={"high":0.9,"mid":0.6,"low":0.3}`.
+- `connect(db_path=None) -> sqlite3.Connection`: 폴더 생성, `PRAGMA journal_mode=WAL`, `PRAGMA foreign_keys=ON`, DDL 실행, `schema_version(id=1, version='reference_db_v1')` 없으면 insert.
+- 테이블: `schema_version`, `ref_videos`(+`duration_sec REAL`), `ref_records`, `ref_cuts`, `voice_utterances`, `borrowed_sources`(+`ix_borrowed_asset`, `ix_borrowed_video`). `ref_records.record_path` 는 `youtube/<video_id>.json` 상대경로.
+- `record_path(video_id, db_dir=None, platform="youtube") -> Path`
+- `record_sha256(path) -> str` (파일 바이트 sha256)
+- `validate_record(record) -> None`: schema 불일치·필수 키 누락·`source.video_id` 없음·축 타입 불일치 → `ValueError`.
+- `record_exists(video_id, *, db_path=None, db_dir=None) -> bool`: JSON 파일 또는 DB `ref_records` 행 존재.
+- `save_record(record, *, db_path=None, db_dir=None, overwrite=False) -> dict`:
+  - 검증 → 이미 있으면(`overwrite=False`) `{"saved": False, "duplicate": True, "video_id", "path"}` 반환(파일·DB 무변경).
+  - JSON 원자적 쓰기(tmp→`os.replace`, `ensure_ascii=False, indent=2`, 끝 개행) → `sha256` → DB upsert(한 트랜잭션): `ref_videos` upsert, `ref_records` INSERT OR REPLACE, 자식 3표는 `DELETE WHERE video_id` 후 재삽입.
+  - 반환 `{"saved": True, "duplicate": False, "video_id", "path", "sha256"}`.
+  - `confidence` 문자열은 `high/mid/low → 0.9/0.6/0.3` 으로 숫자화, 없으면 NULL. `borrowed_sources.asset_sha256` 은 없으면 `sha256("kind|provenance|at")`.
+- `load_record(video_id, *, db_dir=None) -> dict | None`
+- `verify_record(video_id, *, db_path=None, db_dir=None) -> bool` (파일 sha256 == DB `ref_records.sha256`)
+- `list_records(*, db_path=None) -> list[dict]`
+- CLI `python -m studio.ref_db --list` / `python -m studio.ref_db <video_id>` / `--db` `--db-dir`.
+
+### 3-2. `studio/ref_analyze.py`
+- `parse_video_id(target) -> str`: `watch?v=`, `youtu.be/`, `shorts/`, `embed/`, `live/`, 맨 `video_id`(11자 `[A-Za-z0-9_-]`) → id, 아니면 `ValueError`.
+- `fetch_metadata(video_id) -> dict`: `yt-dlp --no-playlist --skip-download --dump-single-json <url>` → json.
+- `parse_subtitles(text) -> str`: VTT/SRT 타임스탬프·큐 번호·태그 제거, 연속 중복 제거, 공백 join.
+- `fetch_subtitles(video_id, workdir) -> str`: yt-dlp 자동·수동 자막 vtt 다운로드 → `parse_subtitles`(`.ko` 우선, 없으면 `""`).
+- `download_media(video_id, workdir) -> Path`: **분석용 임시 저해상도 미디어**(`-f "bv*[height<=360]+ba/b[height<=360]/b"`, `--merge-output-format mp4`, `-o <workdir>/media.%(ext)s`).
+- `parse_showinfo(stderr) -> list[float]`: `pts_time:1.2` → 오름차순 고유(>0).
+- `detect_scene_changes(media, threshold=0.3) -> list[float]`: `ffmpeg -hide_banner -i media -filter:v "select='gt(scene,0.3)',showinfo" -an -f null -` stderr 파싱.
+- `extract_wav(media, wav_path) -> Path`: `ffmpeg -y -hide_banner -loglevel error -i media -vn -ac 1 -ar 16000 -c:a pcm_s16le wav_path`, 실패 시 `RuntimeError`.
+- `parse_silencedetect(stderr) -> list[dict]`: `silence_start`↔`silence_end|silence_duration` 짝 → `{"start","end","dur"}`(짝 없는 시작은 버림).
+- `detect_silences(wav_path, noise_db=-35.0, min_dur=0.25) -> list[dict]`: `-af silencedetect=noise=-35dB:d=0.25 -f null -`.
+- `analyze_prosody(wav_path, frame_ms=20, min_gap_s=0.15, max_peaks=8) -> dict`: **stdlib `wave`+`array`+`math`만**. 16-bit PCM 모노, 20ms 프레임 RMS(dB, 바닥 -96). 반환 `{"duration_s","frame_ms","rms_db":{"mean","max"},"peaks":[{"at","rms_db"}],"gaps":[{"start","end","dur"}]}`.
+  - peaks: `d >= max(mean+3, max-6)` 후보를 rms 내림차순으로 고르되 기존 피크와 **0.3s 이상 간격**, 최대 8개, 최종 `at` 오름차순. `max_db <= -60` 이면 `[]`.
+  - gaps: `d <= mean-12` 연속 구간 중 `dur >= min_gap_s`. 전부 무음(`max_db <= -90`)이면 `[{"start":0,"end":dur,"dur":dur}]`. 빈 wav → `peaks=[]`, `gaps=[]`(예외 없음).
+- `build_prompt(signals) -> str`: 신호 JSON(자막 4000자 제한)+3축 스키마 예시, "JSON 객체 하나만, 없는 값은 null, 지어내지 말 것".
+- `parse_llm_json(text) -> dict`: ```` ```json ```` 펜스 제거 → 첫 `{`~마지막 `}` → `json.loads` → dict 아니면 `ValueError`.
+- `normalize_axes(axes) -> dict`: 누락 블록 기본값(hook/video_and_effects 6키/voice_delivery 3키/borrowed_sources `[]`/remotion_mapping 6키/quality 4키).
+- `analyze_three_axes(signals, *, prompt=None, generate_fn=None) -> tuple[dict, dict]`: `gen = generate_fn or gemini_text.generate`, `gen(prompt, task_type="json")`. 파싱 실패·빈 응답이면 **정확히 1회 복구 재시도**(프롬프트에 `"[복구 재시도]"` + 오류 요약), 두 번 다 실패하면 `RuntimeError`. 반환 info `{"analyzed_by": provider or model, "provider", "model", "runs":[{"model","at"}], "raw_text"}`.
+- `build_record(*, video_id, meta, axes, model_info, collected_at=None) -> dict`: guide §3-3 구조. `id=f"yt_{video_id}"`, `source.channel = uploader_id|channel_id|channel`, `source.channel_title = channel|uploader`, `uploaded` `YYYYMMDD→YYYY-MM-DD`, `views=view_count`, `likes=like_count`, `comments=comment_count`, `duration_sec=duration`; `quality.analyzed_by` 비면 model_info 값, `model_runs` 에 runs 추가; `ref_db.validate_record` 통과.
+- `format_summary(record, saved) -> str`: `[ref_analyze] yt_<id> — <제목>`, views/duration, cuts·transitions·zooms·sfx 수, utterances·rules 수, borrowed_sources 수·kind 목록, analyzed_by·confidence, saved 경로·duplicate·sha256 앞 16자.
+- `analyze(target, *, dry_run=False, force=False, db_path=None, db_dir=None, generate_fn=None) -> dict`:
+  - `dry_run=True`: **yt-dlp·ffmpeg·LLM·DB·mkdtemp 호출 0**. 계획 JSON(`dry_run`, `video_id`, `url`, `network:false`, `llm:false`, `steps`) 출력 → `{"ok":True,"dry_run":True,"video_id"}`.
+  - 중복(`record_exists`, `force=False`)이면 신호 추출 없이 `{"ok":True,"duplicate":True,"video_id"}` 출력.
+  - `SHORTS_CLOUD_FIRST` 를 `"1"` 로 잠시 세팅하고(끝나면 원래 값으로 복원) `tmp=Path(tempfile.mkdtemp(prefix="ref_analyze_"))`, `try:` 메타→자막→미디어→scene→wav→silences→prosody→signals→prompt→3축→record→`ref_db.save_record`→요약 출력, **`finally:` `shutil.rmtree(tmp, ignore_errors=True)` + env 복원**. 실패해도 임시 오디오·미디어 폴더가 반드시 지워진다.
+- `main(argv=None) -> int`: `target`, `--dry-run`, `--force`, `--db`, `--db-dir`. 예외는 stderr `[ref_analyze] 실패: …`, rc 1. `if __name__ == "__main__": sys.exit(main())`.
+
+---
+
+## 4. 테스트 계약 — 클로드가 `tests/test_ref_analyzer_373.py` 작성
+
+네트워크·실제 `yt-dlp`/`ffmpeg`/LLM 호출 **0**. DB 경로는 전부 `tmp_path`. `analyze` 는 `monkeypatch.setattr(ra.tempfile, "mkdtemp", ...)` 로 tmp_path 하위 폴더를 돌려주게 하고, 모듈 함수(`ra.fetch_metadata` 등)와 `gemini_text.generate` 를 monkeypatch. **아래 22개 이름 그대로**:
+
+| # | 테스트 | 단언 요지 |
+|---|---|---|
+| 1 | `test_parse_video_id_forms` | watch/youtu.be/shorts/맨 id → id, 잘못된 입력 `ValueError` |
+| 2 | `test_connect_wal_and_schema` | `journal_mode=wal`, `foreign_keys=1`, 6표 존재, `schema_version.version=='reference_db_v1'` |
+| 3 | `test_save_record_writes_json_and_db` | JSON==record, 파일 sha==반환 sha==`ref_records.sha256`, `record_path=='youtube/<id>.json'`, ref_videos `title/views/duration_sec`, ref_cuts 1, voice_utterances `start_ms/end_ms==400/3200`, borrowed_sources `kind`·sha256 64자, `load/verify/record_exists` True |
+| 4 | `test_duplicate_video_id_not_overwritten` | 두 번째 저장 `saved False, duplicate True`, JSON 제목·sha 불변 |
+| 5 | `test_overwrite_updates_sha_and_children` | `overwrite=True` → sha 변경·verify True·자식 2건·제목 갱신 |
+| 6 | `test_verify_detects_tampered_json` | JSON 1바이트 변조 → `verify_record` False |
+| 7 | `test_validate_record_rejects_missing_parts` | schema 불일치·축 누락·`source` 빈 것 → `ValueError` |
+| 8 | `test_parse_subtitles_vtt_and_srt` | VTT/SRT → `"안녕하세요 세상"`, `"첫 줄 둘째 줄"` |
+| 9 | `test_parse_showinfo_scene_times` | 중복·0 제거 → `[1.2, 3.45]`, 없으면 `[]` |
+| 10 | `test_parse_silencedetect_pairs` | 2쌍 파싱, 짝 없는 시작 버림 |
+| 11 | `test_prosody_peaks_and_gaps` | 0.4s 무음·0.4s 440Hz 톤·0.4s 무음 wav → duration≈1.2, 피크가 0.35~0.85, 앞뒤 gap, max>mean |
+| 12 | `test_prosody_silent_and_empty_wav` | 전부 무음 → gap 전체·peaks [], 빈 wav → peaks []·gaps [] |
+| 13 | `test_parse_llm_json_code_fence` | ` ```json ` 펜스·앞뒤 설명 제거 파싱, 비JSON `ValueError` |
+| 14 | `test_three_axes_retry_once_on_bad_json` | 1차 비JSON→2차 정상: 호출 2회, 2차 프롬프트에 `복구 재시도`, `task_type=="json"`, info.runs 2 |
+| 15 | `test_three_axes_twice_failure_raises` | 2회 다 실패 → `RuntimeError`, 호출 2회 |
+| 16 | `test_build_prompt_contains_signals_and_axes` | 프롬프트에 3축 키·자막·scene·silence·prosody 포함 |
+| 17 | `test_build_record_keys_and_defaults` | 최상위 키 9개, `id=yt_<id>`, `source.duration_sec/title/views/channel/channel_title/uploaded(2026-12-10)` |
+| 18 | `test_dry_run_no_calls` | 모든 신호 함수·generate·mkdtemp 가 호출되면 실패, DB 파일 미생성, 출력에 video_id·dry_run |
+| 19 | `test_analyze_end_to_end_mocked_and_temp_deleted` | 호출 순서 `meta,subs,media,scene,wav,silence,prosody,generate`, generate 중 `SHORTS_CLOUD_FIRST=="1"`, **임시 폴더 삭제**, 종료 후 env 복원, 레코드 title/views 99/duration_sec 12.5/provenance `한국은행`, verify True, 출력 요약, 2회째는 `duplicate True` 로 신호 재호출 0 |
+| 20 | `test_analyze_temp_deleted_on_error` | generate 가 `RuntimeError` → 예외 전파, **임시 폴더 삭제**, JSON 미저장, env 복원 |
+| 21 | `test_cli_main_dry_run` | `ra.main(["https://www.youtube.com/shorts/<id>","--dry-run"])==0`, 출력에 id, `record_exists` 미호출 |
+| 22 | `test_no_claude_call_cloud_free_chain_only` | `ref_analyze` 소스에 `SHORTS_CLOUD_FIRST` 있고 `anthropic`/`claude -p` 없음, `gemini_text.generate`·`cloud_first` 존재 |
+
+샘플 레코드 헬퍼는 `sample_record(vid, title, views)` — `ra.build_record(...)` 로 만든 유효 레코드(cuts 1·utterances 1·borrowed_sources 1, confidence high, analyzed_by groq). wav 합성은 `wave`+`struct` 로 사인파.
+
+---
+
+## 5. 검증된 참조 구현 (금떵이 샌드박스에서 **22 passed** 확인)
+
+아래는 실제로 `pytest tests/test_ref_analyzer_373.py -q` **22 passed** 를 낸 코드다. **클로드가 파일에 직접 붙여넣지 말고**(§0), 청크 task 파일의 재료로 쓴다.
+
+### 5-1. `studio/ref_db.py`
+```python
+"""#373 레퍼런스 3축 저장소 — JSON 정본 + SQLite 색인.
+
+- JSON 정본: data/reference_db/youtube/<video_id>.json  (스키마 reference_db_v1)
+- SQLite 색인: data/ref_pipeline.db (WAL, foreign_keys=ON)
+- 쓰기 순서: JSON 원자적 쓰기 → sha256 계산 → DB upsert(한 트랜잭션)
+- video_id 중복은 기본 건너뛴다(overwrite=True 일 때만 갱신).
+- 스키마 키는 docs/guides/hypit_reference_workflow.md §3-3 을 따른다(duration_sec 등).
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import sqlite3
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_DB = ROOT / "data" / "ref_pipeline.db"
+DEFAULT_DB_DIR = ROOT / "data" / "reference_db"
+SCHEMA = "reference_db_v1"
+KST = timezone(timedelta(hours=9))
+REQUIRED_KEYS = ("source", "hook", "video_and_effects", "voice_delivery", "borrowed_sources",
+                 "remotion_mapping", "quality")
+
+DDL = """
+CREATE TABLE IF NOT EXISTS schema_version(id INTEGER PRIMARY KEY CHECK(id=1), version TEXT NOT NULL, applied_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS ref_videos(video_id TEXT PRIMARY KEY, platform TEXT NOT NULL, channel TEXT, title TEXT,
+  views INTEGER, duration_sec REAL, uploaded TEXT, collected_at TEXT NOT NULL, viral_score REAL);
+CREATE TABLE IF NOT EXISTS ref_records(video_id TEXT NOT NULL REFERENCES ref_videos(video_id), record_path TEXT NOT NULL,
+  sha256 TEXT NOT NULL, analyzed_by TEXT, confidence REAL, created_at TEXT NOT NULL, PRIMARY KEY(video_id, record_path));
+CREATE TABLE IF NOT EXISTS ref_cuts(video_id TEXT NOT NULL REFERENCES ref_videos(video_id), idx INTEGER NOT NULL,
+  role TEXT, sec REAL, chars INTEGER, shot TEXT, PRIMARY KEY(video_id, idx));
+CREATE TABLE IF NOT EXISTS voice_utterances(video_id TEXT NOT NULL REFERENCES ref_videos(video_id), idx INTEGER NOT NULL,
+  start_ms INTEGER, end_ms INTEGER, stress_json TEXT, PRIMARY KEY(video_id, idx));
+CREATE TABLE IF NOT EXISTS borrowed_sources(id INTEGER PRIMARY KEY AUTOINCREMENT, video_id TEXT REFERENCES ref_videos(video_id),
+  kind TEXT, provenance TEXT, license_pattern TEXT, asset_path TEXT, asset_sha256 TEXT NOT NULL, credit_text TEXT);
+CREATE INDEX IF NOT EXISTS ix_borrowed_asset ON borrowed_sources(asset_sha256);
+CREATE INDEX IF NOT EXISTS ix_borrowed_video ON borrowed_sources(video_id);
+"""
+CONFIDENCE = {"high": 0.9, "mid": 0.6, "low": 0.3}
+
+
+def now_iso() -> str:
+    return datetime.now(KST).isoformat(timespec="seconds")
+
+
+def connect(db_path=None) -> sqlite3.Connection:
+    p = Path(db_path) if db_path else DEFAULT_DB
+    p.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(str(p))
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA journal_mode=WAL")
+    con.execute("PRAGMA foreign_keys=ON")
+    con.executescript(DDL)
+    if not con.execute("SELECT 1 FROM schema_version WHERE id=1").fetchone():
+        con.execute("INSERT INTO schema_version(id, version, applied_at) VALUES(1, ?, ?)", (SCHEMA, now_iso()))
+    con.commit()
+    return con
+
+
+def record_path(video_id: str, db_dir=None, platform: str = "youtube") -> Path:
+    base = Path(db_dir) if db_dir else DEFAULT_DB_DIR
+    return base / platform / f"{video_id}.json"
+
+
+def record_sha256(path: Path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def validate_record(record: dict) -> None:
+    if not isinstance(record, dict):
+        raise ValueError("레코드는 dict 여야 한다")
+    if record.get("schema") != SCHEMA:
+        raise ValueError(f"schema 가 {SCHEMA} 가 아니다: {record.get('schema')!r}")
+    missing = [k for k in REQUIRED_KEYS if k not in record]
+    if missing:
+        raise ValueError("필수 키 누락: " + ", ".join(missing))
+    src = record.get("source")
+    if not isinstance(src, dict) or not src.get("video_id"):
+        raise ValueError("source.video_id 가 없다")
+    if not isinstance(record["video_and_effects"], dict):
+        raise ValueError("video_and_effects 는 dict 여야 한다")
+    if not isinstance(record["voice_delivery"], dict):
+        raise ValueError("voice_delivery 는 dict 여야 한다")
+    if not isinstance(record["borrowed_sources"], list):
+        raise ValueError("borrowed_sources 는 list 여야 한다")
+
+
+def _int(v):
+    try:
+        return int(v) if v is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _float(v):
+    try:
+        return float(v) if v is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _confidence(v):
+    if isinstance(v, (int, float)):
+        return float(v)
+    return CONFIDENCE.get(str(v or "").lower())
+
+
+def _asset_hash(b: dict) -> str:
+    given = b.get("asset_sha256")
+    if given:
+        return str(given)
+    key = "|".join(str(b.get(k) or "") for k in ("kind", "provenance", "at"))
+    return hashlib.sha256(key.encode("utf-8")).hexdigest()
+
+
+def record_exists(video_id: str, *, db_path=None, db_dir=None) -> bool:
+    if record_path(video_id, db_dir).exists():
+        return True
+    p = Path(db_path) if db_path else DEFAULT_DB
+    if not p.exists():
+        return False
+    con = connect(p)
+    try:
+        return con.execute("SELECT 1 FROM ref_records WHERE video_id=?", (video_id,)).fetchone() is not None
+    finally:
+        con.close()
+
+
+def save_record(record: dict, *, db_path=None, db_dir=None, overwrite: bool = False) -> dict:
+    """JSON 정본 저장 → sha256 → DB 색인 upsert. 이미 있으면 기본 건너뛴다."""
+    validate_record(record)
+    src = record["source"]
+    vid = str(src["video_id"])
+    path = record_path(vid, db_dir)
+    if not overwrite and record_exists(vid, db_path=db_path, db_dir=db_dir):
+        return {"saved": False, "duplicate": True, "video_id": vid, "path": str(path)}
+    text = json.dumps(record, ensure_ascii=False, indent=2) + "\n"
+    data = text.encode("utf-8")
+    sha = hashlib.sha256(data).hexdigest()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
+
+    base = Path(db_dir) if db_dir else DEFAULT_DB_DIR
+    rel = path.relative_to(base).as_posix()
+    ved = record.get("video_and_effects") or {}
+    vd = record.get("voice_delivery") or {}
+    qual = record.get("quality") or {}
+    con = connect(db_path)
+    try:
+        with con:
+            con.execute(
+                "INSERT INTO ref_videos(video_id, platform, channel, title, views, duration_sec, uploaded, collected_at, viral_score)"
+                " VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(video_id) DO UPDATE SET platform=excluded.platform,"
+                " channel=excluded.channel, title=excluded.title, views=excluded.views, duration_sec=excluded.duration_sec,"
+                " uploaded=excluded.uploaded, collected_at=excluded.collected_at, viral_score=excluded.viral_score",
+                (vid, src.get("platform") or "youtube", src.get("channel") or src.get("channel_title"),
+                 src.get("title"), _int(src.get("views")), _float(src.get("duration_sec")), src.get("uploaded"),
+                 src.get("collected_at") or now_iso(), _float(src.get("viral_score"))))
+            con.execute(
+                "INSERT OR REPLACE INTO ref_records(video_id, record_path, sha256, analyzed_by, confidence, created_at)"
+                " VALUES(?,?,?,?,?,?)",
+                (vid, rel, sha, qual.get("analyzed_by"), _confidence(qual.get("confidence")),
+                 record.get("created_at") or now_iso()))
+            con.execute("DELETE FROM ref_cuts WHERE video_id=?", (vid,))
+            con.execute("DELETE FROM voice_utterances WHERE video_id=?", (vid,))
+            con.execute("DELETE FROM borrowed_sources WHERE video_id=?", (vid,))
+            for i, c in enumerate(ved.get("cuts") or []):
+                if not isinstance(c, dict):
+                    continue
+                con.execute("INSERT OR REPLACE INTO ref_cuts(video_id, idx, role, sec, chars, shot) VALUES(?,?,?,?,?,?)",
+                            (vid, _int(c.get("idx")) or i + 1, c.get("role"), _float(c.get("dur")),
+                             _int(c.get("chars")), c.get("shot")))
+            for i, u in enumerate(vd.get("utterances") or []):
+                if not isinstance(u, dict):
+                    continue
+                st, en = _float(u.get("start")), _float(u.get("end"))
+                con.execute("INSERT OR REPLACE INTO voice_utterances(video_id, idx, start_ms, end_ms, stress_json)"
+                            " VALUES(?,?,?,?,?)",
+                            (vid, _int(u.get("idx")) or i + 1, round(st * 1000) if st is not None else None,
+                             round(en * 1000) if en is not None else None,
+                             json.dumps(u.get("stress") or [], ensure_ascii=False)))
+            for b in record.get("borrowed_sources") or []:
+                if not isinstance(b, dict):
+                    continue
+                con.execute("INSERT INTO borrowed_sources(video_id, kind, provenance, license_pattern, asset_path,"
+                            " asset_sha256, credit_text) VALUES(?,?,?,?,?,?,?)",
+                            (vid, b.get("kind"), b.get("provenance"), b.get("license_pattern"), b.get("asset_path"),
+                             _asset_hash(b), b.get("credit_text")))
+    finally:
+        con.close()
+    return {"saved": True, "duplicate": False, "video_id": vid, "path": str(path), "sha256": sha}
+
+
+def load_record(video_id: str, *, db_dir=None) -> dict | None:
+    p = record_path(video_id, db_dir)
+    if not p.exists():
+        return None
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def verify_record(video_id: str, *, db_path=None, db_dir=None) -> bool:
+    p = record_path(video_id, db_dir)
+    if not p.exists():
+        return False
+    dbp = Path(db_path) if db_path else DEFAULT_DB
+    if not dbp.exists():
+        return False
+    con = connect(dbp)
+    try:
+        row = con.execute("SELECT sha256 FROM ref_records WHERE video_id=? ORDER BY created_at DESC LIMIT 1",
+                          (video_id,)).fetchone()
+    finally:
+        con.close()
+    return bool(row) and row["sha256"] == record_sha256(p)
+
+
+def list_records(*, db_path=None) -> list[dict]:
+    dbp = Path(db_path) if db_path else DEFAULT_DB
+    if not dbp.exists():
+        return []
+    con = connect(dbp)
+    try:
+        rows = con.execute(
+            "SELECT v.video_id, v.platform, v.channel, v.title, v.views, v.duration_sec, v.uploaded,"
+            " v.collected_at, r.record_path, r.sha256, r.analyzed_by FROM ref_videos v"
+            " LEFT JOIN ref_records r ON r.video_id=v.video_id ORDER BY v.collected_at DESC").fetchall()
+    finally:
+        con.close()
+    return [dict(r) for r in rows]
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m studio.ref_db", description="#373 레퍼런스 3축 저장소 조회")
+    ap.add_argument("video_id", nargs="?")
+    ap.add_argument("--list", action="store_true")
+    ap.add_argument("--db", default=None)
+    ap.add_argument("--db-dir", default=None)
+    a = ap.parse_args(argv)
+    if a.list:
+        print(json.dumps(list_records(db_path=a.db), ensure_ascii=False, indent=2))
+        return 0
+    if not a.video_id:
+        ap.print_help()
+        return 2
+    rec = load_record(a.video_id, db_dir=a.db_dir)
+    if rec is None:
+        print(f"없음: {a.video_id}", file=sys.stderr)
+        return 1
+    print(json.dumps(rec, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+```
+
+### 5-2. `studio/ref_analyze.py`
+```python
+"""#373 무료 모델 전용 레퍼런스 영상 3축 분석 CLI (클로드 0회).
+
+사용: python -m studio.ref_analyze <youtube url | video_id> [--dry-run] [--force]
+
+단계 1 (0원 로컬 신호):
+  - yt-dlp: 메타(제목·조회수·채널·길이) + 자막(.vtt/.srt) + 임시 미디어(저해상도)
+  - ffmpeg: 장면 전환(scene select/showinfo) 타임스탬프 + 침묵(silencedetect) 구간
+  - stdlib wave: 프레임 RMS 음량 피크·쉼 구간(prosody)
+  - 임시 파일(오디오 포함)은 finally 에서 반드시 지운다.
+단계 2 (3축 의도 분석, 클로드 0회):
+  - studio.gemini_text.generate(SHORTS_CLOUD_FIRST=1) → 무료 체인(Gemini→Groq→OpenRouter→NVIDIA→K-EXAONE→Ollama)
+  - 3축 JSON(video_and_effects / voice_delivery / borrowed_sources) → studio.ref_db 저장
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import wave
+from array import array
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from studio import gemini_text, ref_db
+
+ROOT = Path(__file__).resolve().parents[1]
+KST = timezone(timedelta(hours=9))
+VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+URL_RE = re.compile(
+    r"(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|embed/|live/)|youtu\.be/)([A-Za-z0-9_-]{11})")
+PTS_RE = re.compile(r"pts_time:([0-9]+(?:\.[0-9]+)?)")
+SIL_START_RE = re.compile(r"silence_start:\s*(-?[0-9]+(?:\.[0-9]+)?)")
+SIL_END_RE = re.compile(r"silence_end:\s*([0-9]+(?:\.[0-9]+)?)\s*\|\s*silence_duration:\s*([0-9]+(?:\.[0-9]+)?)")
+
+
+def _now() -> str:
+    return datetime.now(KST).isoformat(timespec="seconds")
+
+
+def parse_video_id(target: str) -> str:
+    t = (target or "").strip()
+    if VIDEO_ID_RE.match(t):
+        return t
+    m = URL_RE.search(t)
+    if m:
+        return m.group(1)
+    raise ValueError(f"유튜브 URL 또는 video_id 가 아니다: {target!r}")
+
+
+def _ytdlp_cmd() -> list[str]:
+    if importlib.util.find_spec("yt_dlp"):
+        return [sys.executable, "-m", "yt_dlp"]
+    exe = shutil.which("yt-dlp")
+    if exe:
+        return [exe]
+    raise RuntimeError("yt-dlp 가 없다(pip install yt-dlp 또는 python -m yt_dlp)")
+
+
+def _run(cmd: list[str], timeout: int = 120) -> subprocess.CompletedProcess:
+    return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+
+
+def fetch_metadata(video_id: str) -> dict:
+    url = f"https://www.youtube.com/watch?v={video_id}"
+    p = _run(_ytdlp_cmd() + ["--no-playlist", "--skip-download", "--dump-single-json", url], timeout=90)
+    if p.returncode != 0 or not p.stdout.strip():
+        raise RuntimeError(f"yt-dlp 메타 실패: {(p.stderr or '')[-300:]}")
+    return json.loads(p.stdout)
+
+
+def parse_subtitles(text: str) -> str:
+    out, last = [], ""
+    for ln in (text or "").splitlines():
+        s = ln.strip()
+        if not s or s.startswith(("WEBVTT", "Kind:", "Language:", "NOTE")) or "-->" in s or re.fullmatch(r"\d+", s):
+            continue
+        s = re.sub(r"<[^>]+>", "", s)
+        s = re.sub(r"\s+", " ", s).strip()
+        if s and s != last:
+            out.append(s)
+            last = s
+    return " ".join(out)
+
+
+def fetch_subtitles(video_id: str, workdir: Path) -> str:
+    url = f"https://www.youtube.com/watch?v={video_id}"
+    cmd = _ytdlp_cmd() + ["--no-playlist", "--skip-download", "--write-auto-subs", "--write-subs",
+                          "--sub-langs", "ko.*,en.*", "--sub-format", "vtt", "-o", str(Path(workdir) / "%(id)s.%(ext)s"), url]
+    try:
+        _run(cmd, timeout=90)
+    except Exception:
+        return ""
+    files = sorted(list(Path(workdir).glob(f"{video_id}*.vtt")) + list(Path(workdir).glob(f"{video_id}*.srt")),
+                   key=lambda f: (".ko" not in f.name, f.suffix != ".vtt", f.name))
+    return parse_subtitles(files[0].read_text(encoding="utf-8", errors="replace")) if files else ""
+
+
+def download_media(video_id: str, workdir: Path) -> Path:
+    """분석용 임시 미디어(저해상도). workdir 은 호출자가 finally 에서 지운다."""
+    url = f"https://www.youtube.com/watch?v={video_id}"
+    out = Path(workdir) / "media.%(ext)s"
+    cmd = _ytdlp_cmd() + ["--no-playlist", "-f", "bv*[height<=360]+ba/b[height<=360]/b",
+                          "--merge-output-format", "mp4", "-o", str(out), url]
+    p = _run(cmd, timeout=180)
+    files = sorted(Path(workdir).glob("media.*"))
+    if p.returncode != 0 or not files:
+        raise RuntimeError(f"yt-dlp 미디어 실패: {(p.stderr or '')[-300:]}")
+    return files[0]
+
+
+def parse_showinfo(stderr: str) -> list[float]:
+    seen, out = set(), []
+    for m in PTS_RE.finditer(stderr or ""):
+        t = round(float(m.group(1)), 3)
+        if t > 0 and t not in seen:
+            seen.add(t)
+            out.append(t)
+    return sorted(out)
+
+
+def detect_scene_changes(media: Path, threshold: float = 0.3) -> list[float]:
+    cmd = ["ffmpeg", "-hide_banner", "-i", str(media), "-filter:v", f"select='gt(scene,{threshold})',showinfo",
+           "-an", "-f", "null", "-"]
+    p = _run(cmd, timeout=180)
+    return parse_showinfo(p.stderr)
+
+
+def extract_wav(media: Path, wav_path: Path) -> Path:
+    cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(media), "-vn",
+           "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(wav_path)]
+    p = _run(cmd, timeout=120)
+    if p.returncode != 0 or not Path(wav_path).exists():
+        raise RuntimeError(f"ffmpeg wav 실패: {(p.stderr or '')[-300:]}")
+    return Path(wav_path)
+
+
+def parse_silencedetect(stderr: str) -> list[dict]:
+    out, pending = [], None
+    for ln in (stderr or "").splitlines():
+        ms = SIL_START_RE.search(ln)
+        if ms:
+            pending = max(0.0, float(ms.group(1)))
+            continue
+        me = SIL_END_RE.search(ln)
+        if me and pending is not None:
+            end, dur = float(me.group(1)), float(me.group(2))
+            out.append({"start": round(pending, 3), "end": round(end, 3), "dur": round(dur, 3)})
+            pending = None
+    return out
+
+
+def detect_silences(wav_path: Path, noise_db: float = -35.0, min_dur: float = 0.25) -> list[dict]:
+    cmd = ["ffmpeg", "-hide_banner", "-i", str(wav_path), "-af", f"silencedetect=noise={noise_db}dB:d={min_dur}",
+           "-f", "null", "-"]
+    p = _run(cmd, timeout=120)
+    return parse_silencedetect(p.stderr)
+
+
+def analyze_prosody(wav_path: Path, frame_ms: int = 20, min_gap_s: float = 0.15, max_peaks: int = 8) -> dict:
+    """stdlib wave RMS — 프레임별 음량(dB)에서 피크(최소 간격 0.3s)와 쉼 구간을 뽑는다."""
+    with wave.open(str(wav_path), "rb") as w:
+        sr, nch, sw, n = w.getframerate(), w.getnchannels(), w.getsampwidth(), w.getnframes()
+        raw = w.readframes(n) if sw == 2 else b""
+    dur = round(n / sr, 3) if sr else 0.0
+    empty = {"duration_s": dur, "frame_ms": frame_ms, "rms_db": {"mean": None, "max": None}, "peaks": [], "gaps": []}
+    if sw != 2 or not raw or not sr:
+        return empty
+    samples = array("h")
+    samples.frombytes(raw[: len(raw) // 2 * 2])
+    if sys.byteorder == "big":
+        samples.byteswap()
+    step = max(1, int(sr * frame_ms / 1000) * nch)
+    dbs = []
+    for i in range(0, len(samples), step):
+        ch = samples[i:i + step]
+        if not ch:
+            break
+        rms = math.sqrt(sum(x * x for x in ch) / len(ch))
+        dbs.append(max(-96.0, 20 * math.log10(rms / 32768.0)) if rms > 0 else -96.0)
+    if not dbs:
+        return empty
+    mean_db, max_db = sum(dbs) / len(dbs), max(dbs)
+    frame_s = frame_ms / 1000.0
+    peaks = []
+    if max_db > -60:
+        thr = max(mean_db + 3.0, max_db - 6.0)
+        cand = [{"at": round(i * frame_s, 3), "rms_db": round(d, 1)} for i, d in enumerate(dbs) if d >= thr]
+        for c in sorted(cand, key=lambda x: -x["rms_db"]):
+            if all(abs(c["at"] - p["at"]) >= 0.3 for p in peaks):
+                peaks.append(c)
+            if len(peaks) >= max_peaks:
+                break
+        peaks.sort(key=lambda x: x["at"])
+    gaps = []
+    if max_db <= -90 and dur > 0:
+        gaps = [{"start": 0.0, "end": dur, "dur": dur}]
+    else:
+        gap_thr = mean_db - 12.0
+        run = None
+        for i, d in enumerate(dbs + [0.0]):
+            quiet = i < len(dbs) and d <= gap_thr
+            if quiet and run is None:
+                run = i
+            elif not quiet and run is not None:
+                gs, ge = round(run * frame_s, 3), round(i * frame_s, 3)
+                if ge - gs >= min_gap_s:
+                    gaps.append({"start": gs, "end": ge, "dur": round(ge - gs, 3)})
+                run = None
+    return {"duration_s": dur, "frame_ms": frame_ms, "rms_db": {"mean": round(mean_db, 1), "max": round(max_db, 1)},
+            "peaks": peaks, "gaps": gaps}
+
+
+AXES_SCHEMA = {
+    "schema": "reference_db_v1",
+    "hook": {"sec": None, "type": "question|number|scene", "on_screen_text": None, "why": ""},
+    "video_and_effects": {
+        "cuts": [{"idx": 1, "start": 0.0, "dur": 0.0, "role": "hook|evidence|turn|outlook", "chars": None,
+                  "chars_per_sec": None, "shot": "wide|close|screen_capture",
+                  "caption": {"text": "", "pos": "bottom_center", "font_px": None, "safe_bottom_px": None,
+                              "words_sync": None, "emphasis_color": None}}],
+        "transitions": [{"at": 0.0, "type": "hard_cut|dissolve|whip_pan", "frames": None, "intent": "", "psy": ""}],
+        "zooms": [{"at": 0.0, "dur": 0.0, "from": 1.0, "to": 1.0, "target": "", "intent": "", "psy": ""}],
+        "sfx": [{"at": 0.0, "kind": "ding|whoosh|pop|snap", "gain_db": None, "intent": ""}],
+        "bgm": [{"from": 0.0, "to": 0.0, "mood": "tension|calm|uplift", "duck_db": None, "change_at": [], "intent": ""}],
+        "captions": {"pos": None, "style": None, "karaoke": None, "emphasis_color": None}},
+    "voice_delivery": {
+        "voice": {"gender": "M|F", "register": "news_anchor|podcast|casual", "wpm": None, "tone": ""},
+        "utterances": [{"idx": 1, "start": 0.0, "end": 0.0, "text": "",
+                        "stress": [{"word": "", "at": 0.0, "level": "strong|weak", "rate": "slow|normal|fast",
+                                    "pitch": "up|down|flat", "pause_ms_before": 0, "pause_ms_after": 0, "reason": ""}],
+                        "breath": "in|out|none", "emotion": "단호|경계|안도|궁금|중립"}],
+        "rules_extracted": [{"rule": "", "when": "", "apply": ""}]},
+    "borrowed_sources": [{"kind": "article_capture|stats_chart|press_photo|quote_clip|screen_recording",
+                          "at": 0.0, "dur": 0.0, "provenance": "", "credit_shown": None, "credit_text": "",
+                          "license_pattern": "보도 인용|공공데이터|CC0|기타", "note": ""}],
+    "remotion_mapping": {"slots": [], "media_slots": [], "motion": [], "sfx_plan": [], "not_carried": [], "gates": {}},
+    "quality": {"confidence": "high|mid|low", "analyzed_by": "", "model_runs": [], "manual_check": []},
+}
+
+
+def build_prompt(signals: dict) -> str:
+    sig = json.dumps(signals, ensure_ascii=False)[:12000]
+    return (
+        "너는 유튜브 쇼츠/뉴스 레퍼런스 영상을 3축으로 뜯는 분석기다. 아래 [신호]는 yt-dlp·ffmpeg·로컬 prosody 로 "
+        "자동 추출한 사실이다. 신호에 없는 내용은 지어내지 말고 null 로 둔다.\n"
+        "아래 형식의 JSON 객체 하나만 출력하라(설명·코드펜스 금지).\n"
+        "축 ① video_and_effects: 왜 여기서 컷/전환/효과를 줬는지(intent, psy). "
+        "축 ② voice_delivery: utterances[].stress 로 왜 여기서 쉬고 강세를 줬는지(pause_ms_before/after, level, rate, pitch, reason), rules_extracted. "
+        "축 ③ borrowed_sources: 어떤 자료(기사 캡처·차트·보도 사진·인용)를 어디서 어떻게 차용했는지(kind, at, dur, provenance, credit_shown, credit_text, license_pattern, note).\n"
+        f"형식 예시(값은 자리 표시): {json.dumps(AXES_SCHEMA, ensure_ascii=False)}\n"
+        f"[신호] {sig}\n"
+        "출력은 최상위 키가 hook, video_and_effects, voice_delivery, borrowed_sources, remotion_mapping, quality 인 JSON 하나."
+    )
+
+
+def parse_llm_json(text: str) -> dict:
+    t = (text or "").strip()
+    if t.startswith("```"):
+        t = re.sub(r"^```[A-Za-z0-9_-]*\s*", "", t)
+        t = re.sub(r"\s*```$", "", t).strip()
+    i, j = t.find("{"), t.rfind("}")
+    if i < 0 or j <= i:
+        raise ValueError("JSON 객체를 찾지 못했다")
+    obj = json.loads(t[i:j + 1])
+    if not isinstance(obj, dict):
+        raise ValueError("JSON 최상위가 객체가 아니다")
+    return obj
+
+
+def normalize_axes(axes: dict) -> dict:
+    a = axes if isinstance(axes, dict) else {}
+    ved = a.get("video_and_effects") if isinstance(a.get("video_and_effects"), dict) else {}
+    vd = a.get("voice_delivery") if isinstance(a.get("voice_delivery"), dict) else {}
+    rm = a.get("remotion_mapping") if isinstance(a.get("remotion_mapping"), dict) else {}
+    q = a.get("quality") if isinstance(a.get("quality"), dict) else {}
+    return {
+        "hook": a.get("hook") if isinstance(a.get("hook"), dict) else
+        {"sec": None, "type": None, "on_screen_text": None, "why": None},
+        "video_and_effects": {
+            "cuts": ved.get("cuts") if isinstance(ved.get("cuts"), list) else [],
+            "transitions": ved.get("transitions") if isinstance(ved.get("transitions"), list) else [],
+            "zooms": ved.get("zooms") if isinstance(ved.get("zooms"), list) else [],
+            "sfx": ved.get("sfx") if isinstance(ved.get("sfx"), list) else [],
+            "bgm": ved.get("bgm") if isinstance(ved.get("bgm"), list) else [],
+            "captions": ved.get("captions") if isinstance(ved.get("captions"), dict) else
+            {"pos": None, "style": None, "karaoke": None, "emphasis_color": None}},
+        "voice_delivery": {
+            "voice": vd.get("voice") if isinstance(vd.get("voice"), dict) else
+            {"gender": None, "register": None, "wpm": None, "tone": None},
+            "utterances": vd.get("utterances") if isinstance(vd.get("utterances"), list) else [],
+            "rules_extracted": vd.get("rules_extracted") if isinstance(vd.get("rules_extracted"), list) else []},
+        "borrowed_sources": a.get("borrowed_sources") if isinstance(a.get("borrowed_sources"), list) else [],
+        "remotion_mapping": {**{"slots": [], "media_slots": [], "motion": [], "sfx_plan": [], "not_carried": [],
+                                "gates": {}}, **rm},
+        "quality": {"confidence": q.get("confidence"), "analyzed_by": q.get("analyzed_by"),
+                    "model_runs": q.get("model_runs") if isinstance(q.get("model_runs"), list) else [],
+                    "manual_check": q.get("manual_check") if isinstance(q.get("manual_check"), list) else []},
+    }
+
+
+def analyze_three_axes(signals: dict, *, prompt: str | None = None, generate_fn=None) -> tuple[dict, dict]:
+    """무료 체인으로 3축 JSON 생성. 파싱 실패 시 1회 복구 재시도. 클로드 호출 없음."""
+    gen = generate_fn or gemini_text.generate
+    prompt = prompt or build_prompt(signals)
+    runs, last_err, text = [], "", ""
+    for attempt in range(2):
+        p = prompt if attempt == 0 else (
+            prompt + "\n\n[복구 재시도] 이전 응답이 JSON 으로 파싱되지 않았다. 오류: " + last_err[:200] +
+            "\n코드펜스·설명 없이 JSON 객체 하나만 다시 출력하라.")
+        r = gen(p, task_type="json") or {}
+        runs.append({"model": r.get("model") or r.get("provider") or "unknown", "at": _now()})
+        if not r.get("text"):
+            last_err = "빈 응답: " + str(r.get("error") or "")[:200]
+            continue
+        text = r["text"]
+        try:
+            axes = parse_llm_json(text)
+            info = {"analyzed_by": r.get("provider") or r.get("model") or "unknown",
+                    "provider": r.get("provider"), "model": r.get("model"), "runs": runs, "raw_text": text}
+            return axes, info
+        except ValueError as e:
+            last_err = f"{type(e).__name__}: {e}"
+    raise RuntimeError(f"3축 JSON 파싱 실패(2회): {last_err[:300]}")
+
+
+def _int(v):
+    try:
+        return int(v) if v is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _float(v):
+    try:
+        return float(v) if v is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _uploaded(v):
+    s = str(v or "")
+    return f"{s[:4]}-{s[4:6]}-{s[6:8]}" if re.fullmatch(r"\d{8}", s) else (s or None)
+
+
+def build_record(*, video_id: str, meta: dict, axes: dict, model_info: dict, collected_at: str | None = None) -> dict:
+    meta = meta or {}
+    a = normalize_axes(axes)
+    channel = meta.get("uploader_id") or meta.get("channel_id") or meta.get("channel")
+    channel_title = meta.get("channel") or meta.get("uploader") or meta.get("channel_title")
+    source = {
+        "platform": "youtube", "channel": channel, "channel_title": channel_title, "video_id": video_id,
+        "title": meta.get("title") or "", "url": meta.get("webpage_url") or f"https://www.youtube.com/watch?v={video_id}",
+        "views": _int(meta.get("view_count")), "likes": _int(meta.get("like_count")),
+        "comments": _int(meta.get("comment_count")), "uploaded": _uploaded(meta.get("upload_date")),
+        "duration_sec": _float(meta.get("duration")), "language": meta.get("language") or None,
+        "collected_at": collected_at or _now(), "thumbnail": meta.get("thumbnail") or None,
+    }
+    q = a["quality"]
+    q["analyzed_by"] = q.get("analyzed_by") or model_info.get("analyzed_by")
+    q.setdefault("model_runs", [])
+    q["model_runs"].extend(x for x in model_info.get("runs") or [] if x not in q["model_runs"])
+    record = {
+        "schema": ref_db.SCHEMA, "id": f"yt_{video_id}", "source": source,
+        "hook": a["hook"], "video_and_effects": a["video_and_effects"], "voice_delivery": a["voice_delivery"],
+        "borrowed_sources": a["borrowed_sources"], "remotion_mapping": a["remotion_mapping"], "quality": q,
+    }
+    ref_db.validate_record(record)
+    return record
+
+
+def format_summary(record: dict, saved: dict) -> str:
+    s, v, q = record.get("source") or {}, record.get("video_and_effects") or {}, record.get("quality") or {}
+    vd = record.get("voice_delivery") or {}
+    kinds = sorted({str(b.get("kind")) for b in record.get("borrowed_sources") or [] if isinstance(b, dict)})
+    sha = saved.get("sha256") or ""
+    lines = [
+        f"[ref_analyze] {record.get('id')} — {s.get('title')}",
+        f"  views={s.get('views')} duration_sec={s.get('duration_sec')} channel={s.get('channel_title')}",
+        f"  cuts={len(v.get('cuts') or [])} transitions={len(v.get('transitions') or [])} "
+        f"zooms={len(v.get('zooms') or [])} sfx={len(v.get('sfx') or [])}",
+        f"  utterances={len(vd.get('utterances') or [])} rules={len(vd.get('rules_extracted') or [])}",
+        f"  borrowed_sources={len(record.get('borrowed_sources') or [])} kinds={kinds}",
+        f"  analyzed_by={q.get('analyzed_by')} confidence={q.get('confidence')}",
+        f"  saved={saved.get('path')} duplicate={bool(saved.get('duplicate'))} sha256={(sha[:16] + '…') if sha else '-'}",
+    ]
+    return "\n".join(lines)
+
+
+def analyze(target: str, *, dry_run: bool = False, force: bool = False, db_path=None, db_dir=None,
+            generate_fn=None) -> dict:
+    video_id = parse_video_id(target)
+    url = f"https://www.youtube.com/watch?v={video_id}"
+    if dry_run:
+        plan = {"dry_run": True, "video_id": video_id, "url": url, "network": False, "llm": False,
+                "steps": ["yt-dlp 메타·자막·임시 미디어", "ffmpeg scene/silence", "stdlib prosody(피크·쉼)",
+                          "무료 체인 3축 JSON(SHORTS_CLOUD_FIRST=1)", "ref_db JSON+SQLite 저장", "임시 파일 삭제"]}
+        print(json.dumps(plan, ensure_ascii=False, indent=2))
+        return {"ok": True, "dry_run": True, "video_id": video_id}
+    if not force and ref_db.record_exists(video_id, db_path=db_path, db_dir=db_dir):
+        print(f"[ref_analyze] 이미 분석된 video_id={video_id} — 건너뜀(--force 로 덮어쓰기)")
+        return {"ok": True, "duplicate": True, "video_id": video_id}
+    prev_cf = os.environ.get("SHORTS_CLOUD_FIRST")
+    os.environ["SHORTS_CLOUD_FIRST"] = "1"
+    tmp = Path(tempfile.mkdtemp(prefix="ref_analyze_"))
+    try:
+        meta = fetch_metadata(video_id)
+        transcript = fetch_subtitles(video_id, tmp)
+        media = download_media(video_id, tmp)
+        cut_times = detect_scene_changes(media)
+        wav = extract_wav(media, tmp / "audio.wav")
+        silences = detect_silences(wav)
+        prosody = analyze_prosody(wav)
+        signals = {"video_id": video_id, "title": meta.get("title"), "channel": meta.get("channel"),
+                   "views": meta.get("view_count"), "duration_sec": meta.get("duration"),
+                   "scene_change_sec": cut_times, "silences": silences, "prosody": prosody,
+                   "transcript": (transcript or "")[:4000]}
+        prompt = build_prompt(signals)
+        axes, model_info = analyze_three_axes(signals, prompt=prompt, generate_fn=generate_fn or gemini_text.generate)
+        record = build_record(video_id=video_id, meta=meta, axes=axes, model_info=model_info)
+        saved = ref_db.save_record(record, db_path=db_path, db_dir=db_dir, overwrite=force)
+        summary = format_summary(record, saved)
+        print(summary)
+        return {"ok": True, "duplicate": bool(saved.get("duplicate")), "record": record, "saved": saved,
+                "summary": summary}
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+        if prev_cf is None:
+            os.environ.pop("SHORTS_CLOUD_FIRST", None)
+        else:
+            os.environ["SHORTS_CLOUD_FIRST"] = prev_cf
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m studio.ref_analyze",
+                                 description="#373 무료 모델 전용 레퍼런스 영상 3축 분석 (클로드 0회)")
+    ap.add_argument("target", help="유튜브 URL 또는 video_id")
+    ap.add_argument("--dry-run", action="store_true", help="네트워크·yt-dlp·ffmpeg·LLM 호출 없이 계획만 출력")
+    ap.add_argument("--force", action="store_true", help="이미 분석된 video_id 도 덮어쓴다")
+    ap.add_argument("--db", default=None, help="SQLite 경로(기본 data/ref_pipeline.db)")
+    ap.add_argument("--db-dir", default=None, help="JSON 저장 폴더(기본 data/reference_db)")
+    a = ap.parse_args(argv)
+    try:
+        analyze(a.target, dry_run=a.dry_run, force=a.force, db_path=a.db, db_dir=a.db_dir)
+        return 0
+    except Exception as e:
+        print(f"[ref_analyze] 실패: {type(e).__name__}: {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+```
+
+---
+
+## 6. 코더 실행 절차 (무료 체인, 50줄 이하 청크)
+
+1. `work/llm_modules/task_373_<청크>.txt` 들을 만든다(`work/` 는 gitignore). **파일당 40~50줄** 청크:
+   - `ref_db`: 5~6청크, `ref_analyze`: 9~10청크. 첫 청크는 `write`(파일 상단), 다음 청크는 직전 청크의 마지막 줄(고유 앵커)을 `old` 로 잡아 `new = old + 다음 40~50줄` 로 잇는 `edit` — 파일 끝에 append 되는 방식.
+   - task 파일 공통 틀:
+```
+대상 파일: studio/ref_db.py  (이 파일만 수정. 다른 파일 금지)
+목표: 아래 [수정] 의 old 를 new 로 바꾼다. old 는 파일에서 정확히 1곳 일치해야 한다.
+규칙:
+- 한 턴에 edit 하나. 설명·인사·코드펜스 없이 JSON 도구 호출만({"tool":"edit","args":{"path":"studio/ref_db.py","old":"...","new":"..."}}).
+- 출력 상한 2048토큰이므로 한 번에 50줄을 넘기지 않는다.
+- [수정] 에 적힌 범위만 바꾼다. global/구조를 새로 만들지 않는다.
+- 다 바꾼 뒤 `studio\.venv\Scripts\python.exe -m py_compile studio/ref_db.py` 를 run 으로 확인하고 실패하면 원인만 고친 뒤 done.
+[수정]
+old: <직전 앵커>
+new: <직전 앵커 + 다음 40~50줄>
+```
+   (첫 청크는 `old: <없음>, new: 파일 상단 40~50줄` 대신 `write` 전체 파일 instruct.)
+2. 한 Bash 턴에서 for 루프로 순서대로 실행:
+```bash
+cd /d/shorts-maker && PY=studio/.venv/Scripts/python.exe
+SHORTS_CLOUD_FIRST=1 $PY -m studio.fallback_coder --cloud-first --task work/llm_modules/task_373_a1.txt --max-turns 4 2>&1 | tee -a out/373/chain.log
+# ... 청크 순서대로. 청크마다 $PY -m py_compile studio/ref_db.py (또는 ref_analyze.py) 확인
+```
+   - `--cloud-first` 플래그가 없으면(구버전) `SHORTS_LOCAL_FIRST=0` 으로 대체한다. **Ollama 서비스는 끄지 않는다.**
+   - 청크당 재실행 ≤2회. 두 번 실패한 청크만 클로드가 그 범위를 **최소 패치(파일당 ≤25줄, 합계 ≤50줄)** 로 고치고 `claude_patch_lines` 에 적는다.
+3. 전체 완료 후:
+```bash
+$PY -m pytest tests/test_ref_analyzer_373.py -q 2>&1 | tail -6        # 22 passed
+$PY -m studio.ref_analyze "https://youtu.be/dQw4w9WgXcQ" --dry-run   # 네트워크 0, JSON 계획
+$PY -m studio.ref_db --list                                         # DB 없으면 [] (파일 생성돼도 data/ 는 gitignore)
+$PY -m py_compile studio/ref_db.py studio/ref_analyze.py
+```
+- 실제 샘플 1건은 **선택**: 시간이 남고 `yt-dlp`·`ffmpeg` 이 동작하면 `$PY -m studio.ref_analyze "https://www.youtube.com/watch?v=<인기 영상 id>" --db out/373/ref.db --db-dir out/373/reference_db` 1회. 실패해도 mock 테스트가 통과하면 커밋한다(실패 사유를 보고서에 1줄). **`data/` 대신 `out/373/` 경로로 실행**해 작업 후 삭제(`rm -rf out/373/reference_db` — 임시 미디어는 코드가 finally 에서 지운다).
+
+---
+
+## 7. 게이트
+
+| 게이트 | 조건 |
+|---|---|
+| G0 | `tests/test_ref_analyzer_373.py` **22 passed**, `py_compile` 0오류. 클로드 직접 타이핑 ≤50줄·턴 ≤10 |
+| G1 | `--dry-run` 이 네트워크·yt-dlp·ffmpeg·LLM·DB·mkdtemp 를 부르지 않고 rc 0 |
+| G2 | JSON 정본 `reference_db_v1`: `source`(title/views/duration_sec/channel…), 3축 `video_and_effects`/`voice_delivery`/`borrowed_sources` 저장, SQLite `ref_pipeline.db` WAL·sha256 기록, `video_id` 중복 시 덮어쓰지 않음 |
+| G3 | 임시 오디오·미디어가 **성공·실패 모두** `finally` 에서 삭제됨(테스트 19·20) |
+| G4 | 분석 경로에 클로드 0회(`anthropic` import/호출 없음), `SHORTS_CLOUD_FIRST=1` 로 무료 체인만 사용 |
+| G5 | `git status` 변경 파일이 §2 목록과 정확히 일치(`data/`·`work/`·`out/`·`queue/`·`.env` 없음), 비밀값 0 |
+| G6 | 실패·미완은 정직 보고(`ok:false`, `blocked`), 테스트 완화·억지 통과 금지 |
+
+---
+
+## 8. 보고서 · RESULT · 커밋
+
+- `docs/reports/373_ref_analyzer_report.md` (≤70줄): 3줄 요약 → 시작/끝 HEAD → 만든 파일·함수 표(작성자: 코더/클로드) → 스키마 매핑(`duration_s`→`duration_sec`, `confidence` 문자열→숫자) → 무료 체인 호출 지점(`gemini_text.generate`, `SHORTS_CLOUD_FIRST=1`) → 테스트 결과(`22 passed`) → dry-run 출력 요약 → 실제 샘플 결과(미실행/ok/실패 사유) → **한계**(단어 단위 강세 귀속 없음=시간만, yt-dlp 자막 없으면 transcript 빈 문자열, 장면 전환은 ffmpeg scene 임계 0.3) → 롤백(`git revert <sha>`) → `RESULT`.
+- `RESULT`: `{"ok":true,"head":"<sha>","files":["studio/ref_db.py","studio/ref_analyze.py","tests/test_ref_analyzer_373.py","docs/reports/373_ref_analyzer_report.md"],"tests":{"373":"22 passed"},"coder":{"chunks":0,"ok":0},"claude_patch_lines":0,"dry_run":"ok","sample":"미실행","claude_calls_analysis":0}`
+- 커밋:
+```bash
+cd /d/shorts-maker && PY=studio/.venv/Scripts/python.exe
+git add studio/ref_db.py studio/ref_analyze.py tests/test_ref_analyzer_373.py docs/reports/373_ref_analyzer_report.md
+$PY tools/git_push_locked.py -m "feat(373): 무료 모델 3축 레퍼런스 분석기(ref_db·ref_analyze) + mock 테스트 22"   # add(-A, queue 제외)·commit·rebase·push
+```
+
+## 9. 주의
+- **레퍼런스 영상은 분석 목적만** — 다운로드 파일 보관·커밋 금지, 임시 파일은 finally 삭제. `data/` 는 gitignore 이지만 테스트는 반드시 `tmp_path` 를 쓴다.
+- 클로드가 `ref_db.py`·`ref_analyze.py` 를 직접 타이핑하지 않는다(§5 참조 구현은 코더 task 재료). 코더가 2회 실패한 부분만 최소 패치.
+- API 키·토큰을 주문서·코드·테스트·보고서에 쓰지 않는다. 유료 호출 없음.
+- 멈춰야 할 때도 지금까지 만든 것을 **커밋·푸시하고** 멈춘다. 커밋 없이 종료 금지.
