@@ -1,0 +1,126 @@
+{
+  "title": "미니토끼의 욕실 곰팡이 젤 · 20초 리빙 카툰",
+  "series_lock": {
+    "character": "하얀 2.5D 치비 토끼(길고 축 처진 귀, 동그란 볼, 큰 눈, 장난감 질감)가 이번 편 내내 분홍 헤어밴드를 쓰고 있다.",
+    "environment": "한국 가정집 타일 욕실(아이보리 사각 타일, 회색 줄눈, 흰 욕조)과 무드등 켜진 아늑한 침실(크림 린넨 침구).",
+    "lighting": "욕실은 따뜻한 전구색 간접광과 창밖 푸른 저녁, 침실은 무드등 하나만.",
+    "color_grade": "따뜻한 크림 하이라이트에 갈색 그림자, 실사 컷은 노란 기운을 남긴다."
+  },
+  "shots": [
+    {
+      "beat": "hook",
+      "start": 0.0,
+      "end": 3.0,
+      "framing": "MCU",
+      "angle": "eye-level",
+      "motion": "push",
+      "depth_of_field": "shallow",
+      "subject": "미니토끼가 분홍 헤어밴드를 두르고 흰 욕조에 어깨까지 잠긴다. 김이 살짝 오르고 어깨가 내려앉으며 눈을 감는다.",
+      "vo": "휴, 오늘도 힘들었어…",
+      "sfx": "잔잔한 물소리, 멀리 저녁 새소리",
+      "rationale": "끝난 하루를 먼저 보여 줘야 다음 컷의 곰팡이가 '쉬려는데 방해'로 읽힌다. 움직임은 천천히 밀어 넣기 하나만.",
+      "text": {
+        "content": "휴, 오늘도 힘들었어",
+        "size": "headline",
+        "weight": "bold",
+        "color": "#2E2A26",
+        "position": "lower-third",
+        "kicker": "",
+        "emphasis": "힘들었어"
+      }
+    },
+    {
+      "beat": "pain",
+      "start": 3.0,
+      "end": 6.0,
+      "framing": "CU",
+      "angle": "eye-level",
+      "motion": "static",
+      "depth_of_field": "shallow",
+      "subject": "토끼 눈이 번쩍 떠서 옆 타일 줄눈을 본다. 줄눈 한 줄에 까만 점들이 이어져 있고 귀가 쫑긋 서며 입이 동그랗게 벌어진다. 곰팡이는 작게, 놀람은 얼굴로.",
+      "vo": "어? 저기… 곰팡이잖아?",
+      "sfx": "두둥탁",
+      "rationale": "혐오 클로즈업을 피하는 브랜드 규칙을 지키면서 발견은 토끼 얼굴로 분명히 전한다.",
+      "text": {
+        "content": "타일 틈 검은 점… 곰팡이?",
+        "size": "headline",
+        "weight": "bold",
+        "color": "#E1683C",
+        "position": "lower-third",
+        "kicker": "발견",
+        "emphasis": "곰팡이"
+      }
+    },
+    {
+      "beat": "reframe",
+      "start": 6.0,
+      "end": 9.0,
+      "framing": "CU",
+      "angle": "high",
+      "motion": "static",
+      "depth_of_field": "shallow",
+      "subject": "토끼 손이 락스병과 휴지뭉치를 지나쳐 튜브형 곰팡이 젤을 집어 든다. 락스병은 흐리게 물러나고 젤 튜브에만 초점이 남는다.",
+      "vo": "락스랑 휴지 말고, 젤로 하자",
+      "sfx": "반짝",
+      "rationale": "번거로운 방법과 젤을 한 화면에서 비교해 '선택'을 몸짓으로 보여 준다.",
+      "text": {
+        "content": "락스+휴지 말고\n젤 타입으로",
+        "size": "headline",
+        "weight": "bold",
+        "color": "#2E2A26",
+        "position": "center",
+        "kicker": "",
+        "emphasis": "젤 타입"
+      }
+    },
+    {
+      "beat": "proof",
+      "start": 9.0,
+      "end": 15.5,
+      "framing": "MS",
+      "angle": "high",
+      "motion": "push",
+      "depth_of_field": "deep",
+      "subject": "실사 욕실 컷. 한 화면 안에서 비포(줄눈의 검은 곰팡이) → 젤을 줄눈에 바르는 손 → 물로 헹군 뒤 말끔해진 타일 순서로 이어지고, 카메라가 천천히 밀어 들어간다. 제품 라벨은 실제 제품 그대로만.",
+      "vo": "바르고, 기다리고, 닦으면 끝",
+      "sfx": "젤 짜는 소리, 물 헹구는 소리",
+      "rationale": "실사 컷으로 신뢰를 확보하는 구간. 세 비트를 한 화면 흐름으로 붙여 4초 이상 머무는 느낌을 줄인다.",
+      "text": {
+        "content": "바르고 나서 말끔하게",
+        "size": "body",
+        "weight": "semibold",
+        "color": "#2E2A26",
+        "position": "upper-third",
+        "kicker": "실사",
+        "emphasis": "말끔하게"
+      }
+    },
+    {
+      "beat": "cta",
+      "start": 15.5,
+      "end": 20.0,
+      "framing": "MCU",
+      "angle": "eye-level",
+      "motion": "pull",
+      "depth_of_field": "shallow",
+      "subject": "무드등 아래 크림 린넨 침대에서 미니토끼가 이불을 끌어당겨 쿨쿨 잔다. 화면 한쪽에 제품 튜브가 조용히 놓여 있다.",
+      "vo": "프로필에서 스물여섯 번 보세요",
+      "sfx": "자장가",
+      "rationale": "마무리는 다시 편안함으로 돌아와 제품을 '해결한 뒤의 하루'로 남기고, 마지막에만 CTA를 붙인다.",
+      "text": {
+        "content": "프로필에서 26번 보세요",
+        "size": "headline",
+        "weight": "bold",
+        "color": "#E1683C",
+        "position": "lower-third",
+        "kicker": "프로필 → litt.ly [26번]",
+        "emphasis": "26번"
+      }
+    }
+  ],
+  "checklist": [
+    "실사 욕실 컷은 실물 촬영본만 사용하고 AI로 욕실을 만들지 않는다",
+    "제품 라벨·가격·리틀리 번호가 실제와 같은지 마지막 컷에서 확인",
+    "효능 수치·소요 시간 표현이 들어가지 않았는지 확인"
+  ]
+}

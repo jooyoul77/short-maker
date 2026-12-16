@@ -45,6 +45,15 @@ ALLOWED_SCRIPTS["scripts/free_llm_sian_html.py"] = {
               "--attempts": "int", "--temperature": "float", "--max-tokens": "int"},
 }
 
+# #392: shotkit 방식 시안(무료 LLM JSON → validate_shots → preview.html) 1커맨드
+ALLOWED_SCRIPTS["scripts/shotkit_sian_html.py"] = {
+    "mode": "file", "positional": 0,
+    "flags": {"--spec": "path", "--channel": "text", "--out": "path", "--run-dir": "path",
+              "--json-in": "path", "--check": "path", "--attempts": "int",
+              "--temperature": "float", "--max-tokens": "int", "--rendered-at": "text",
+              "--web-fonts": "bool", "--drive-dir": "path", "--keep-raw": "path"},
+}
+
 ALLOWED_SCRIPTS["scripts/collect_raw_and_brief.py"] = {
     "mode": "file", "positional": 0,
     "flags": {"--date": "date", "--queue": "path", "--dry-run": "bool",

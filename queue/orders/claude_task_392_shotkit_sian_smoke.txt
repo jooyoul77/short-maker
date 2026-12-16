@@ -1,0 +1,23 @@
+DIRECT_SCRIPT: scripts/shotkit_sian_html.py
+DIRECT_ARGS: ["--spec", "docs/specs/392_smoke_rabbit.json", "--channel", "living", "--out", "out/shotkit_sian/392_living/preview.html", "--run-dir", "out/shotkit_sian/392_living", "--drive-dir", "G:/내 드라이브/shorts-queue/ref_reports", "--attempts", "3"]
+DIRECT_NAME: sian_392_living
+DIRECT_TIMEOUT: 1200
+
+# 작업 #392 — shotkit 방식 HTML 시안, 무료 LLM 실주행 1회 (DIRECT_SCRIPT 직행 · 클로드 $0)
+
+한 줄: 집 PC의 무료 LLM 체인(gemini → groq → openrouter → nvidia → k-exaone → ollama)이 `docs/specs/392_smoke_rabbit.json` 콘셉트로 shotkit 규격 JSON을 만들고, `validate_shots` 검증을 통과한 뒤 vendor 원본 렌더러로 `preview.html` 1장을 만들어 드라이브에 올린다.
+
+- 설계·이식: `studio/shotkit_sian/` (vendor = whystrohm/shotkit 3.10.1 그대로, 브랜드 락 living/economy 2종, 변환기·검증·렌더 파이프라인)
+- 이 주문은 **코드 수정 없이 스크립트 1회 실행**만 한다. 로컬 `--json-in` 스모크·계약 테스트는 클로드 쪽에서 이미 통과했다(`tests/test_shotkit_sian_392.py`).
+- 산출물(로컬): `out/shotkit_sian/392_living/preview.html` · `shots.json` · `text-overlays.json` · `brand-lock.snapshot.md` · `run.json` · `storyboard.md`
+- 산출물(드라이브): `G:\내 드라이브\shorts-queue\ref_reports\392_smoke_rabbit_living.html` + `392_smoke_rabbit_living_{shots.json,text-overlays.json,brand-lock.snapshot.md,run.json}`
+- 기대 마지막 줄: `RESULT {"ok": true, "task": "392", "channel": "living", "validator": "shotkit", "shots": 4~5, "validator": "shotkit", ...}` → rc 0
+  - `validator` 가 `builtin(...)` 이면 `jsonschema` 가 없는 것이다: `studio\.venv\Scripts\python.exe -m pip install jsonschema` 후 한 번 더 실행하고, 결과에 그 사실을 적는다.
+  - LLM 이 3회 모두 규격 밖이면 `ok:false` 로 끝난다. **스크립트·vendor 코드를 고치지 말고** `RESULT` 줄과 `calls` 를 그대로 보고한다(교정은 클로드 설계 쪽에서 한다).
+- 보고: `docs/reports/392_shotkit_sian_smoke_report.md` 1개에 시작 HEAD, 실행 명령, RESULT 줄, 드라이브 파일 5개 이름·크기를 적고 커밋·푸시. 그 외 파일 수정 금지.
+
+## 이 주문을 클로드(경량 light 레인)가 받았다면 — 폴백 (코드 수정 금지)
+아래 명령 1회만 실행하고 stdout 마지막 20줄과 RESULT 를 그대로 보고하라(최소 턴).
+```
+studio\.venv\Scripts\python.exe scripts/shotkit_sian_html.py --spec docs/specs/392_smoke_rabbit.json --channel living --out out/shotkit_sian/392_living/preview.html --run-dir out/shotkit_sian/392_living --drive-dir "G:/내 드라이브/shorts-queue/ref_reports" --attempts 3
+```

@@ -1,0 +1,872 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://whystrohm.com/schemas/shotkit/shots.schema.json",
+  "title": "Shots",
+  "description": "Structured shot list for a storyboard. Versioned, audit-friendly, generator-agnostic. Write-once: the QA loop never mutates this file, so its hash in run.json stays valid for the life of the project. Cross-field rules this schema cannot express (end greater than start, shots tiling project.duration_s, on_screen_text resolving into text-overlays.json, overlay colors coming from the brand-lock palette) are enforced by tools/validate_shots.py. Version 1.3 adds the long-form fields: project.form, scenes, locks, and per-shot scene, setup, lens_mm, locks, derives_from and speech. All are optional, so a 1.2 file is a valid 1.3 file.",
+  "type": "object",
+  "required": [
+    "version",
+    "project",
+    "brand_lock_ref",
+    "series_lock",
+    "shots"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "string",
+      "enum": [
+        "1.0",
+        "1.1",
+        "1.2",
+        "1.3"
+      ],
+      "description": "1.1 added optional shot.assets and top-level meta. 1.2 added content hashes and critique back-references to shot.assets.generated, and allows on_screen_text to be an array so a shot can carry more than one overlay. Backward compatible: every valid 1.0 file is a valid 1.2 file."
+    },
+    "meta": {
+      "type": "object",
+      "description": "Forward-compat passthrough for tooling that needs to annotate a storyboard without a schema bump. Ignored by core skills.",
+      "additionalProperties": true
+    },
+    "project": {
+      "type": "object",
+      "required": [
+        "title",
+        "duration_s",
+        "aspect"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "duration_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "aspect": {
+          "type": "string",
+          "enum": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:5",
+            "21:9"
+          ]
+        },
+        "seed": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0
+            }
+          ],
+          "description": "Optional. One seed for every shot, for generators that take one (Flux, Seedream, Ideogram). Null or absent when the project sets none. See visual-prompt-forge/references/consistency-locks.md."
+        },
+        "framework": {
+          "type": "string",
+          "description": "Beat framework name. e.g. 'pain-reframe-promise', 'hero-trilogy', 'founder-explainer', 'content-spiral', 'educational-demo', 'custom'"
+        },
+        "audio": {
+          "type": "object",
+          "description": "Optional. What the film should sound like, as intent for whoever cuts it. Shotkit writes no audio files. Absent means no sound is planned and clips are made silent. Spoken lines stay in each shot's vo, and on-screen text stays in text-overlays.json. Read by tools/generate.py.",
+          "additionalProperties": false,
+          "properties": {
+            "music": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "minLength": 1
+                }
+              ],
+              "description": "The music, as a mood and a pace in a few words. Null for no music."
+            },
+            "sfx": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "minLength": 1
+                }
+              ],
+              "description": "Sound that runs under the whole film, such as room tone or ambience. Null for none. A sound that belongs to one shot goes in that shot's sfx."
+            },
+            "clips_have_sound": {
+              "type": "boolean",
+              "default": false,
+              "description": "True when generated clips should carry sound from the video model. False or absent keeps clips silent, so sound is added in the edit. A model that can add sound bills more for it."
+            }
+          }
+        },
+        "form": {
+          "type": "string",
+          "enum": [
+            "short",
+            "long"
+          ],
+          "description": "Version 1.3. 'long' marks a piece planned in scenes by long-form-architect: a trailer, a film, a scene, an episode. Absent means short."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "trailer",
+            "teaser",
+            "short-film",
+            "scene",
+            "episode",
+            "documentary",
+            "brand-film",
+            "music-video",
+            "other"
+          ],
+          "description": "Version 1.3. The form of a long piece. It sets the sections."
+        },
+        "lenses_mm": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "description": "Version 1.3. The focal lengths chosen for the whole piece, in millimetres. Every shot's lens_mm is one of them."
+        }
+      }
+    },
+    "brand_lock_ref": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Path to brand-lock.snapshot.md, relative to the output directory root. The content hash of that file lives in run.json:inputs.brand_lock_sha256, which is what actually pins the brand state. This field alone is a name, not a proof."
+    },
+    "series_lock": {
+      "type": "object",
+      "required": [
+        "character",
+        "environment",
+        "lighting",
+        "color_grade"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "character": {
+          "type": "string",
+          "minLength": 1
+        },
+        "environment": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lighting": {
+          "type": "string",
+          "minLength": 1
+        },
+        "color_grade": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "scenes": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Version 1.3. The scenes of a long piece. A scene is one place at one hour, with one light. Every shot of a long piece names its scene.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "hour",
+          "light"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^scene_[0-9]{2,3}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "section": {
+            "type": "string",
+            "description": "The section of the piece this scene sits in, for example Hook or World."
+          },
+          "place": {
+            "type": "string",
+            "pattern": "^lock_[a-z0-9_]{1,40}$",
+            "description": "The lock of the place the scene happens in."
+          },
+          "hour": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The time of day, in words: dawn, late afternoon, night."
+          },
+          "light": {
+            "type": "string",
+            "minLength": 1,
+            "description": "One main source of light and its direction. Every shot in the scene inherits it."
+          },
+          "weather": {
+            "type": "string"
+          },
+          "story_order": {
+            "type": "number",
+            "description": "Where the scene sits in story time, when the cut shows scenes out of order. States of locks follow story time."
+          },
+          "who": {
+            "type": "array",
+            "description": "Who is in the scene and on which side of the frame they stay.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "lock"
+              ],
+              "properties": {
+                "lock": {
+                  "type": "string",
+                  "pattern": "^lock_[a-z0-9_]{1,40}$"
+                },
+                "side": {
+                  "type": "string",
+                  "enum": [
+                    "left",
+                    "right",
+                    "centre"
+                  ]
+                },
+                "wears": {
+                  "type": "string",
+                  "description": "What they wear here, when it differs from their lock."
+                },
+                "where": {
+                  "type": "string",
+                  "description": "Where they are in the place for the whole scene, in a few words: seated at the table, standing by the door."
+                }
+              }
+            }
+          },
+          "purpose": {
+            "type": "string",
+            "description": "What the scene is for, in one line."
+          }
+        }
+      }
+    },
+    "locks": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Version 1.3. One approved picture and one fixed sentence for each person, place, prop or vehicle that appears in more than one shot, and for the look. Every shot that shows the thing names its lock.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "sentence"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^lock_[a-z0-9_]{1,40}$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "character",
+              "place",
+              "prop",
+              "vehicle",
+              "look"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sentence": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The fixed description. It goes into every prompt word for word."
+          },
+          "image": {
+            "type": "string",
+            "description": "Path to the approved picture, relative to the run folder. Absent until the picture is made and approved."
+          },
+          "says": {
+            "type": "string",
+            "description": "For a character with a hard name: how the name sounds, for a speech generator."
+          },
+          "states": {
+            "type": "array",
+            "description": "How the thing changes during the story.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "from_scene",
+                "state"
+              ],
+              "properties": {
+                "from_scene": {
+                  "type": "string",
+                  "pattern": "^scene_[0-9]{2,3}$"
+                },
+                "state": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "shots": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "beat",
+          "start",
+          "end",
+          "framing",
+          "angle",
+          "motion",
+          "subject",
+          "rationale"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^shot_[0-9]{2,3}$"
+          },
+          "beat": {
+            "type": "string",
+            "minLength": 1
+          },
+          "start": {
+            "type": "number",
+            "minimum": 0
+          },
+          "end": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Must be greater than start, except on an optional shot, which may sit at one point (end equal to start) until it is filled. JSON Schema cannot compare two sibling properties, so tools/validate_shots.py enforces it."
+          },
+          "framing": {
+            "type": "string",
+            "enum": [
+              "ECU",
+              "CU",
+              "MCU",
+              "MS",
+              "MLS",
+              "WS",
+              "EWS"
+            ]
+          },
+          "angle": {
+            "type": "string",
+            "enum": [
+              "eye-level",
+              "high",
+              "low",
+              "overhead",
+              "dutch"
+            ]
+          },
+          "motion": {
+            "type": "string",
+            "enum": [
+              "static",
+              "push",
+              "pull",
+              "pan-left",
+              "pan-right",
+              "tilt-up",
+              "tilt-down",
+              "handheld",
+              "orbit",
+              "whip",
+              "rack"
+            ],
+            "description": "Camera movement. 'rack' here means a rack focus used as the shot's motion. The identically named depth_of_field value describes the focus state instead."
+          },
+          "depth_of_field": {
+            "type": "string",
+            "enum": [
+              "shallow",
+              "deep",
+              "rack"
+            ],
+            "description": "Focus behaviour. 'rack' means focus shifts mid-shot."
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1
+          },
+          "environment_ref": {
+            "type": "string",
+            "description": "Default 'series_lock.environment'. Override only with reason."
+          },
+          "lighting_ref": {
+            "type": "string",
+            "description": "Default 'series_lock.lighting'. Override only with reason."
+          },
+          "on_screen_text": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "pattern": "^text_[0-9]{2,3}$"
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^text_[0-9]{2,3}$"
+                }
+              }
+            ],
+            "description": "Overlay id, array of overlay ids for a shot carrying several, or null. Added the array form in 1.2: text-overlays.json has always allowed many overlays per shot, and a single string could not represent that."
+          },
+          "vo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "minLength": 1
+              }
+            ]
+          },
+          "sfx": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "minLength": 1
+              }
+            ],
+            "description": "Optional. A sound that belongs to this shot, in a few words, or null. Intent only. It is never written into a prompt as on-screen text."
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "description": "Optional. Where this shot's picture comes from when it is not the usual route of a prompt, then a frame. 'own' is the user's photo or clip, 'generate' is a gap for a generator, 'design' is a frame drawn in code from the brand lock, 'missing' is a picture the user's media does not have, to shoot. Read by tools/media.py, tools/board.py, tools/generate.py and tools/design.py.",
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "media"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "const": "own"
+                  },
+                  "media": {
+                    "type": "string",
+                    "pattern": "^m[0-9]{2,4}$",
+                    "description": "The id of a photo or clip in media/media.json."
+                  },
+                  "in": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "For a clip: the second the shot starts on."
+                  },
+                  "out": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "For a clip: the second the shot ends on."
+                  },
+                  "why": {
+                    "type": "string",
+                    "description": "Why this file was picked for the shot, in one sentence a person can check by looking at it."
+                  },
+                  "considered": {
+                    "type": "array",
+                    "maxItems": 6,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^m[0-9]{2,4}$"
+                    },
+                    "description": "Other files weighed for this shot."
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "why"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "const": "generate"
+                  },
+                  "why": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "What the user's media does not show, in one sentence."
+                  },
+                  "model": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9-]*$",
+                    "description": "The generator recommended for this gap. Must match an id in visual-prompt-forge/adapters/_capabilities.json."
+                  },
+                  "start": {
+                    "type": "string",
+                    "pattern": "^shot_[0-9]{2,3}$",
+                    "description": "For a bridge: the shot whose last frame this clip starts on."
+                  },
+                  "end": {
+                    "type": "string",
+                    "pattern": "^shot_[0-9]{2,3}$",
+                    "description": "For a bridge: the shot whose first frame this clip ends on."
+                  },
+                  "quote": {
+                    "type": "object",
+                    "description": "A price asked for without sending anything. status is 'not run' until someone approves it.",
+                    "additionalProperties": false,
+                    "properties": {
+                      "status": {
+                        "type": "string"
+                      },
+                      "usd": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "units": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "endpoint": {
+                        "type": "string"
+                      },
+                      "note": {
+                        "type": "string"
+                      },
+                      "at": {
+                        "type": "string"
+                      },
+                      "why": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "dependentRequired": {
+                  "start": [
+                    "end"
+                  ],
+                  "end": [
+                    "start"
+                  ]
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "card"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "const": "design"
+                  },
+                  "card": {
+                    "type": "string",
+                    "enum": [
+                      "lines",
+                      "list",
+                      "detail",
+                      "action",
+                      "notices",
+                      "mark",
+                      "stat",
+                      "quote"
+                    ],
+                    "description": "The kind of card. Its content is in design/cards.json, by shot id."
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "why"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "const": "missing"
+                  },
+                  "why": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "What the user's media does not have and why the story needs it."
+                  },
+                  "fill": {
+                    "enum": [
+                      "shoot"
+                    ],
+                    "description": "How it is filled. A missing picture is shot, never generated."
+                  }
+                }
+              }
+            ]
+          },
+          "assets": {
+            "type": "object",
+            "description": "Optional. Frames associated with this shot. Read by tools/shots-to-html.py and tools/validate_provenance.py; both fall back to the frames/round-N/{shot_id}.{ext} path convention when this block is absent. Added in 1.1, given content hashes and critique back-references in 1.2.",
+            "additionalProperties": false,
+            "properties": {
+              "source": {
+                "type": "array",
+                "description": "User-supplied images for this shot (skip generation). Paths relative to the output directory root.",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "path"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "sha256": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$"
+                        },
+                        "note": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "generated": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "path"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Relative to the output directory root."
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$",
+                      "description": "SHA-256 of the frame. Without this, 'accepted' is an assertion about a filename."
+                    },
+                    "round": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "generator": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9-]*$",
+                      "description": "Must match an id in visual-prompt-forge/adapters/_capabilities.json."
+                    },
+                    "model_version": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "seed": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      ]
+                    },
+                    "prompt_ref": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "prompt_sha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "critique_ref": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Path to the critique.json that produced 'accepted'. An accepted frame with no critique_ref is an unsourced approval."
+                    },
+                    "accepted": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "description": "Optional. A short name for the shot."
+          },
+          "source_label": {
+            "type": "string",
+            "description": "Optional. Where the picture comes from, in a few words, for people reading the board."
+          },
+          "optional": {
+            "type": "boolean",
+            "description": "Optional. True for a shot the plan suggests but the cut does not need: a picture missing from the user's media, or a generated bridge. It is listed on the board and skipped by a cut until it is filled."
+          },
+          "flags": {
+            "type": "array",
+            "maxItems": 6,
+            "description": "Optional. What is weak or missing about this shot, measured from the file or said by the plan.",
+            "items": {
+              "type": "object",
+              "required": [
+                "level",
+                "note"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "level": {
+                  "enum": [
+                    "weak",
+                    "missing",
+                    "optional",
+                    "note"
+                  ]
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "short": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "note": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "measured": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "scene": {
+            "type": "string",
+            "pattern": "^scene_[0-9]{2,3}$",
+            "description": "Version 1.3. The scene this shot belongs to."
+          },
+          "setup": {
+            "type": "string",
+            "enum": [
+              "establishing",
+              "master",
+              "two-shot",
+              "over-shoulder",
+              "single",
+              "insert",
+              "reaction",
+              "cutaway",
+              "pov"
+            ],
+            "description": "Version 1.3. The camera position's job in the scene's coverage."
+          },
+          "lens_mm": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Version 1.3. Focal length in millimetres."
+          },
+          "locks": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^lock_[a-z0-9_]{1,40}$"
+            },
+            "description": "Version 1.3. Every lock this shot shows."
+          },
+          "derives_from": {
+            "type": "string",
+            "pattern": "^shot_[0-9]{2,3}$",
+            "description": "Version 1.3. For coverage made as an edit of a master still: the master shot's id."
+          },
+          "speech": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "speaker",
+              "line",
+              "on_camera"
+            ],
+            "description": "Version 1.3. One spoken line. on_camera true means the mouth is seen and has to match.",
+            "properties": {
+              "speaker": {
+                "type": "string",
+                "minLength": 1
+              },
+              "line": {
+                "type": "string",
+                "minLength": 1
+              },
+              "on_camera": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
