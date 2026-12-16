@@ -35,9 +35,9 @@
 | 후보 | 판정 | 이유 (1줄) |
 |---|---|---|
 | `radar.py` 검색 + `viral_radar.db` (**발견**) | **채택** | 쿼터·캐시·DB가 이미 있다. 조회수 정렬로 후보를 찾는다. |
-| `yt-dlp` (**확보**: 선정된 3~5편의 자막·오디오만) | **채택(제한)** | 발견 단계에 쓰면 호출·차단 위험이 커진다. 선정 후에만 쓴다. |
+| `yt-dlp` (**확보**: 선정된 3~5편의 자막·오디오만) | **채택(제한)** | 발견 단계에 쓰면 호출·차단 위험이 커진다. 선정 후에만 쓴다. 오디오는 **분석용 임시 파일**로만 쓰고 분석 직후 삭제한다(보관 금지). |
 | `trafilatura` (기사 본문·발행일·언론사 메타) | **채택** | 본문·메타를 한 번에 뽑는다. 국내 언론사 추출률은 `미검증`. |
-| Playwright (기사 캡처 1장, 증빙용) | **채택(제한)** | 캡처는 출처 증빙에만 쓴다. 기존 사용처(`scripts/littly_sync.py`)는 `지시서`, 미검증. |
+| Playwright (기사 캡처 1장, 증빙용) | **채택(제한)** | 캡처는 출처 증빙에만 쓴다. **설치돼 있다**: `studio/requirements.txt:11` `playwright>=1.40`(집 PC 크롬 사용, 브라우저 다운로드 불필요) · 사용처 `scripts/littly_sync.py:236`. |
 | `newspaper3k` | **기각** | 유지보수가 멈췄고 파이썬 3.10+ 에서 불안정하다 (`지시서`). |
 
 - 필수 원칙: **영상은 분석 목적만. 재업로드·재배포·다운로드 보관 금지.** 저장물은 레코드 JSON과 원문 메모까지만. 썸네일·영상 프레임 저장 금지.
@@ -118,7 +118,7 @@ CREATE TABLE IF NOT EXISTS select_runs(run_id TEXT PRIMARY KEY, day TEXT, input_
 | 주제 | `(keyword 정규화, day)` | 공백·대소문자·특수문자 제거 |
 
 - 규칙 1줄: 같은 키가 있으면 **갱신만** 한다. 조회수는 `views` 를 덮지 않고 **스냅샷 컬럼**(`collected_at` 기준)으로 쌓는다.
-- 시각 근거 1줄: 07:10 과 19:10 은 12시간 간격이라 `radar.CACHE_HOURS`·`trend_keywords.COOLDOWN_HOURS`(6시간, `지시서`, 이번에 미확인)를 넘어 항상 신규 조회가 된다.
+- 시각 근거 1줄: 07:10 과 19:10 은 12시간 간격이라 `radar.CACHE_HOURS`(`studio/radar.py:30` = 6h)·`trend_keywords.COOLDOWN_HOURS`(`studio/tools/trend_keywords.py:19` = 6h)를 넘어 항상 신규 조회가 된다.
 - 스케줄러는 **기존 Windows 작업 스케줄러 `.bat` 방식**(`지시서`: `26_install_worker_task.bat` 계열)을 재사용한다. 새 스케줄러는 도입하지 않는다.
 
 ## 6. 발행 키워드 선정 규칙 (요구 7)
@@ -139,11 +139,13 @@ CREATE TABLE IF NOT EXISTS select_runs(run_id TEXT PRIMARY KEY, day TEXT, input_
 
 | # | 게이트 | 판정 근거 |
 |---|---|---|
-| G1 | 검증 가능한 실데이터 수치 1개 이상 | 기사 본문 또는 영상 자막에 수치 |
-| G2 | 차용 자료 출처·라이선스 확보 | `borrowed_sources.provenance`·`license_pattern` 존재 |
-| G3 | 우리가 이미 다룬 주제 (30일) 중복 아님 | `our_videos` + `topics` 조회 |
-| G4 | 저작권 위험 없음 (음원·영상 재사용) | `license_pattern` 이 재사용 금지면 탈락 |
-| G5 | 1편 = 1개념 | 사람이 `topics.state` 에서 확인 (자동 판정 아님) |
+| P1 | 검증 가능한 실데이터 수치 1개 이상 | 기사 본문 또는 영상 자막에 수치 |
+| P2 | 차용 자료 출처·라이선스 확보 | `borrowed_sources.provenance`·`license_pattern` 존재 |
+| P3 | 우리가 이미 다룬 주제 (30일) 중복 아님 | `our_videos` + `topics` 조회 |
+| P4 | 저작권 위험 없음 (음원·영상 재사용) | `license_pattern` 이 재사용 금지면 탈락 |
+| P5 | 1편 = 1개념 | 사람이 `topics.state` 에서 확인 (자동 판정 아님) |
+
+> 게이트 이름은 **P1~P5(선정 게이트)** 로 쓴다. `quality_gate` 의 G5(12칸 ≥18%)·G12/G13, 시안 ack 게이트 H1 과 이름이 겹치지 않게 하기 위해서다.
 
 **출력 규격**
 - `data/reference_db/picks/<YYYY-MM-DD>.json` = 상위 3개 + 항목별 점수 분해 + `why`(1줄) + `picked`(1개 또는 `null`).
@@ -262,7 +264,7 @@ def tone(text: str, preset: str) -> list[tuple[str, str, str, int]]:
 - 최종 판정은 **귀 게이트**(주열님)로 한다.
 
 그 외 짧게
-- 무료 한도(모델당 10회/일): 초과 시 edge 폴백. 429 기록은 `studio/state/gemini_quota.json`(`gemini_tts.py:13`). 기사 캡처는 증빙용만, 라이선스 불명이면 G2 탈락.
+- 무료 한도(모델당 10회/일): 초과 시 edge 폴백. 429 기록은 `studio/state/gemini_quota.json`(`gemini_tts.py:13`). 기사 캡처는 증빙용만, 라이선스 불명이면 P2 탈락.
 - API 쿼터 일 6%(§5). 소진 시 발견 단계만 건너뛰고 기존 레코드로 선정한다.
 
 ## 10. `#371` 이후 구현 순서 (요구 4 후반)
@@ -292,7 +294,6 @@ def tone(text: str, preset: str) -> list[tuple[str, str, str, int]]:
 3. prosody-lens(또는 `prosody_probe`)의 한국어 피치 정확도.
 4. trafilatura 의 국내 언론사 본문 추출률.
 5. edge-tts 의 text XML escape 여부(SSML `<break>` 가능 여부).
-6. `radar.CACHE_HOURS`·`trend_keywords.COOLDOWN_HOURS` 값(`지시서` 인용, 이번에 파일 미확인).
-7. `hypit_reference_workflow.md` 의 §3-3 스키마 (파일 자체가 아직 없음).
+6. `hypit_reference_workflow.md` 의 §3-3 스키마 (파일 자체가 아직 없음).
 
 **문서 자신의 한계**: 이 문서는 **설계**이고 코드는 `#371` 부터 무료 체인으로 만든다. 수치(프리셋 값, 점수 가중치, 3배 상한)는 초안이며 실데이터로 조정해야 한다.
