@@ -5840,12 +5840,18 @@
     "qk_e531fa5e4845dad5": {
       "name": "claude_task_366_g5_fill.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:8648:2026-12-16T00:51:14",
+        "pid": 8648,
+        "acquired_at": "2026-12-16 11:32:38",
+        "expires_at": "2026-12-16 11:42:38",
+        "renewed_at": "2026-12-16 11:32:38"
+      },
       "created_at": "2026-12-16 11:32:35",
-      "updated_at": "2026-12-16 11:32:35",
+      "updated_at": "2026-12-16 11:32:38",
       "pending_since": "2026-12-16 11:32:35",
       "next_retry_at": null,
       "last_error": null,
