@@ -6532,12 +6532,18 @@
     "qk_64d57ec8f4e5ad90": {
       "name": "claude_task_387_rv_intent_analysis.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:8648:2026-12-16T00:51:14",
+        "pid": 8648,
+        "acquired_at": "2026-12-17 07:11:14",
+        "expires_at": "2026-12-17 07:21:14",
+        "renewed_at": "2026-12-17 07:11:14"
+      },
       "created_at": "2026-12-17 06:49:47",
-      "updated_at": "2026-12-17 06:49:47",
+      "updated_at": "2026-12-17 07:11:14",
       "pending_since": "2026-12-17 06:49:47",
       "next_retry_at": null,
       "last_error": null,
