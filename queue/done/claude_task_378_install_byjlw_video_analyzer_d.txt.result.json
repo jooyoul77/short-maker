@@ -1,0 +1,11 @@
+{
+  "rc": 0,
+  "seconds": 314,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261216-172524_claude_task_378_install_byjlw_video_analyzer_d_result.log",
+  "outputs": [
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-16 17:30:39"
+}
