@@ -1,33 +1,39 @@
-# #367 도입 수치 박스 확대 + theme 스킨 분리 — 보고 (렌더 보류)
+# #367/#367b 도입 수치 박스 확대 + theme 스킨 분리 + news_studio 렌더 — 보고
 
-1. C1 도입 컷 `816.28원` 금색 카드 + 빨간 `최저` 배지, 태그·레일·헤드라인 확대 완료(두 톤 스틸 육안 확인: 잘림·이탈 없음).
-2. `theme: info | news_studio` 스킨 분리 완료(storyboard `theme`·`style.skins`, props `--theme`, 컴포넌트 `sk` 토큰). 기본값 `info`.
-3. **`news_studio` G5 12칸이 18% 미만 → 지시서대로 렌더 중단**(`RESULT.ok=false`, `blocked: "G5 news_studio <18"`).
+1. C1 `816.28원` 금색 카드·`최저` 배지 확대 + `theme: info|news_studio` 스킨 분리 완료(기본 `info`).
+2. `news_studio` G5 18% 통과: 1차(0.30/160px, scrim 0.06)는 17.1% FAIL → 사다리(그라데이션 제거, scrim 0.04)로 **18.0%** PASS → 렌더 1회, QA **12/13**(G3만 FAIL=재사용 TTS 쉼, 영상 결함 아님).
+3. mp4 5.3MB·18.97초·569f·2.34Mbps, 드라이브 `G:\내 드라이브\shorts-queue\director_compare_367` 업로드, 푸시 완료.
 
-시작 HEAD `ea9d87b` · 끝 HEAD: 커밋 참고(푸시 안 함) · 테스트 24 PASS · `tsc --noEmit` 0줄 · 렌더 0회
+시작 HEAD `17cf2ce`(`5b98123` 포함) · 끝 HEAD: 푸시 커밋 참고 · pytest 24 PASS · `tsc` 0줄 · 렌더 1회(재시도 0)
 
-## 바꾼 것
-| 대상 | 내용 |
-|---|---|
-| storyboard C1 | rail `[48,20,1824,56]`(font 30), tag `[64,176,156,76]` 48, l1 `[64,258,1176,110]`, l2 `[64,372,1184,126]` 100, highlight→`number_card`, motion `keybox_in` 12→24 |
-| storyboard 상단 | `theme:"info"`, `style.skins.{info,news_studio}` 26키 동일 |
-| props.py | `theme` 출력 + `--theme` |
-| remotion | `skin()`·`sk` 토큰(NewsPanel/Rail/NewsChiron/NewsTicker/Frame/FusionVideo), 속보 플래그, `number_card` 가지 |
-| tests | test_19~24 추가(기존 18개 그대로) |
+## 바꾼 토큰(`style.skins.news_studio`, 이 두 값만)
+| 토큰 | 이전 | 1차(지시값) | 최종(사다리) |
+|---|---|---|---|
+| top_gradient | 0.80/300px | 0.30/160px | `""`(없음) |
+| scrim_extra | 0.10 | 0.06 | 0.04 |
+`info` 스킨·좌표·facts/format/audio·테스트 변경 0. G5 기준(18)은 그대로.
 
-## 스킨 토큰(info vs news_studio)
-`docs/specs/storyboard_364_fusion_news.json` `style.skins` 에 지시서 값 그대로 수록. 단 `news_studio.scrim_extra` 는 0.12→**0.10**(G5 재시도 1회, 효과 없음).
+## G5 12칸(스틸 사전검사, 최소칸 %)
+| 시각 | info | news_studio(1차) | news_studio(최종) |
+|---|---|---|---|
+| f30 | 36.4 | 45.7 | 44.3 |
+| f60 | 41.4 | 50.4 | 50.4 |
+| f168 | 19.2(r3c3) | **17.1**(r3c3) | 18.0(r3c3) |
+| f327 | 20.2 | 20.2 | 20.2 |
+| f340 | 20.8 | 20.8 | 20.8 |
+| f500 | 21.6 | 22.1 | 23.6 |
+| f504 | 21.6 | 22.2 | 23.7 |
+최악: info 19.2 PASS · news(최종) 18.0 PASS(여유 작음, 병목 칸은 하단 r3c3 — 상단 그라데이션과 무관).
+렌더본 QA(2.0/5.6/10.9/16.8s): 칸 최소 50.6 / 23.2 / 20.9 / 26.8 → `min_cell_pct` **20.9**.
 
-## G5 12칸 사전검사(%, 행=상·중·하)
-info: 최소 **19.2**(f168 r3c3) → PASS. 
-news_studio(scrim 0.10 재측정): f168 최소 16.3(r3c3), f327·f340 최소 **14.6**(r1c4) → **FAIL**. 0.12 때와 거의 같아 scrim 만으로는 못 올림.
-추정 원인: `top_gradient`(상단 300px 어두운 그라데이션)+각진 어두운 패널이 우상단(r1c4)·하단 칸의 변화량을 줄임. 후보: top_gradient 높이/강도 축소, 패널 alpha 하향 — 이는 지시서 범위 밖이라 적용 안 함.
+## G1~G13 (`qa_367_news.json`, 12/13)
+G1·2·4·5·6·7·8·10·11·12·13 PASS, G9 PASS(스틸 3쌍 일치). **G3 FAIL**: silence 1(재사용 TTS 문장 사이 쉼, 영상 결함 아님). G12 d30_31 1.51·d500_501 1.53, G13 crop 0.023/0.047.
+참고: 사다리 적용 뒤 f31·f32·f501·f502·`_b` 스틸을 재생성하기 전 QA 는 G9·G12 FAIL(낡은 스틸 때문)이었고 재생성 후 PASS.
 
-## 게이트·4-zero
-G1~G13: 렌더 안 해서 미측정(QA 미실행). 4-zero: 새 숫자·팩트·facts/format/audio 변경 0, C2~C4 좌표 변경 0, 렌더 0.
+## 4-zero
+white_sweep 0 · number_rolling 0 · still_over_2s 0 · sync_offset 0.0. 새 숫자·팩트 0. Whisper: 816·822·19 확인.
 
-## 남은 일
-- 주열님 결정: news_studio 의 `top_gradient` 약화/제거 또는 패널 alpha 조정을 허용할지.
-- 허용 시: 스틸 재측정 → G5≥18 확인 → 렌더(1회) → QA → 드라이브 `director_compare_367/`.
+## 드라이브
+`G:\내 드라이브\shorts-queue\director_compare_367\`(mp4·비교이미지·QA·스토리보드·props·ack·스틸). 비교이미지 2.27MB.
 
-RESULT: {"ok":false,"blocked":"G5 news_studio <18","theme_default":"info","themes":["info","news_studio"],"frames":569,"density":{"info_min_cell_pct":19.2,"news_min_cell_pct":14.6},"intro_box":{"tag_font":48,"headline_l2_font":100,"badge":"최저"},"render_count":0,"drive":"not_uploaded"}
+RESULT: {"ok":true,"theme_default":"info","themes":["info","news_studio"],"frames":569,"gates":"12/13","fail":["G3"],"density":{"info_min_cell_pct":19.2,"news_min_cell_pct":20.9},"skin_tweak":{"top_gradient":"\"\" (ladder; 0.30/160px gave 17.1%)","scrim_extra":0.04},"render_count":1,"drive":"director_compare_367","head":"<push sha>"}

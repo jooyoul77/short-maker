@@ -266,8 +266,8 @@
       },
       "news_studio": {
         "bg": "#050b17",
-        "scrim_extra": 0.1,
-        "top_gradient": "linear-gradient(to bottom, rgba(4,10,22,0.80), rgba(4,10,22,0) 300px)",
+        "scrim_extra": 0.04,
+        "top_gradient": "",
         "panel_rgb": "6,14,28",
         "panel_stroke": "2px solid rgba(226,38,28,0.55)",
         "panel_radius": 4,
