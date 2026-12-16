@@ -32,3 +32,6 @@ export const abs = (r: Rect): CSSProperties => ({position: "absolute", left: r[0
 export const outlined = (px: number, ink: string): CSSProperties => ({
   WebkitTextStroke: `${px}px ${ink}`, paintOrder: "stroke fill" as any, strokeLinejoin: "round" as any,
 });
+
+export const skin = (props: any): Record<string, any> =>
+  ((props?.style?.skins ?? {})[props?.theme ?? "info"] ?? {});

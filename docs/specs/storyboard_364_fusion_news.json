@@ -29,6 +29,7 @@
       "white_flash": false
     }
   },
+  "theme": "info",
   "audio": {
     "path_local": "rendered/voice_compare_340/sample_341_gemini_oneshot_emph_fixed.mp3",
     "path_drive_fallback": "shorts-queue/voice_compare_340/sample_341_gemini_oneshot_emph_fixed.mp3",
@@ -167,14 +168,14 @@
     },
     "type_scale_px": {
       "headline_l1": 96,
-      "headline_l2": 84,
+      "headline_l2": 100,
       "number_callout": 128,
       "table_value": 56,
       "table_label": 36,
       "node_label": 40,
       "pill": 44,
       "chiron": 36,
-      "rail_label": 26,
+      "rail_label": 30,
       "min_any_text": 34
     },
     "grid": {
@@ -233,6 +234,64 @@
       "ticker_speed_px_per_frame": 3,
       "ticker_sep": "      ",
       "ticker_items": "12·07 816.28원 → 12·11 822.26원 · 19년 만에 가장 낮은 값 · 다음 주 일본은행 금리 결정"
+    },
+    "skins": {
+      "info": {
+        "bg": "#0c0830",
+        "scrim_extra": 0,
+        "top_gradient": "",
+        "panel_rgb": "15,23,35",
+        "panel_stroke": "2px solid rgba(243,234,214,0.22)",
+        "panel_radius": 18,
+        "panel_accent": "#f6cf55",
+        "panel_accent_w": 8,
+        "panel_sub": "#bfc7d2",
+        "panel_text": "#f3ead6",
+        "rail_on_bg": "transparent",
+        "rail_on_border": "3px solid #f6cf55",
+        "rail_on_text": "#ffffff",
+        "rail_past_bg": "#1f2d3f",
+        "rail_past_text": "#9fb0c3",
+        "rail_future_bg": "rgba(243,234,214,0.12)",
+        "rail_future_border": "1.5px solid rgba(243,234,214,0.30)",
+        "rail_future_text": "rgba(243,234,214,0.7)",
+        "rail_fill": "rgba(246,207,85,0.55)",
+        "chiron_band": "linear-gradient(to right, rgba(9,13,28,0.94), rgba(9,13,28,0.84))",
+        "chiron_badge_bg": "#e0261c",
+        "ticker_bg": "rgba(15,23,35,0.92)",
+        "ticker_border": "2px solid rgba(243,234,214,0.30)",
+        "ticker_text": "#f2f6fb",
+        "ticker_flag": "",
+        "ticker_flag_bg": "#e0261c"
+      },
+      "news_studio": {
+        "bg": "#050b17",
+        "scrim_extra": 0.1,
+        "top_gradient": "linear-gradient(to bottom, rgba(4,10,22,0.80), rgba(4,10,22,0) 300px)",
+        "panel_rgb": "6,14,28",
+        "panel_stroke": "2px solid rgba(226,38,28,0.55)",
+        "panel_radius": 4,
+        "panel_accent": "#e0261c",
+        "panel_accent_w": 10,
+        "panel_sub": "#c9d6e6",
+        "panel_text": "#ffffff",
+        "rail_on_bg": "#f6cf55",
+        "rail_on_border": "0px solid transparent",
+        "rail_on_text": "#0b1526",
+        "rail_past_bg": "#16243a",
+        "rail_past_text": "#c9d6e6",
+        "rail_future_bg": "rgba(9,18,32,0.78)",
+        "rail_future_border": "1px solid rgba(255,255,255,0.16)",
+        "rail_future_text": "rgba(255,255,255,0.55)",
+        "rail_fill": "rgba(226,38,28,0.85)",
+        "chiron_band": "linear-gradient(to right, rgba(4,10,22,0.97), rgba(4,10,22,0.90))",
+        "chiron_badge_bg": "#e0261c",
+        "ticker_bg": "rgba(11,21,38,0.96)",
+        "ticker_border": "3px solid #e0261c",
+        "ticker_text": "#ffffff",
+        "ticker_flag": "속보",
+        "ticker_flag_bg": "#e0261c"
+      }
     }
   },
   "character": {
@@ -289,9 +348,9 @@
           "id": "rail",
           "rect": [
             48,
-            24,
+            20,
             1824,
-            40
+            56
           ],
           "active": 0,
           "labels": [
@@ -331,22 +390,22 @@
           "id": "tag",
           "text": "이슈",
           "rect": [
-            72,
+            64,
             176,
-            132,
-            64
+            156,
+            76
           ],
           "bg": "#e0261c",
           "fg": "#ffffff",
-          "font": 40
+          "font": 48
         },
         {
           "id": "headline_l1",
           "text": "19년 만에 가장 낮은 값",
           "rect": [
-            72,
+            64,
             258,
-            1168,
+            1176,
             110
           ],
           "color": "#f3ead6",
@@ -357,21 +416,25 @@
           "id": "headline_l2",
           "text": "100엔 = 816.28원",
           "rect": [
-            72,
-            370,
-            1168,
-            96
+            64,
+            372,
+            1184,
+            126
           ],
           "color": "#ffffff",
-          "font": 84,
+          "font": 100,
           "outline": 9
         },
         {
           "id": "highlight",
           "text": "816.28원",
           "scope": "headline_l2",
-          "color": "#f6cf55",
-          "kind": "marker_swipe"
+          "kind": "number_card",
+          "bg": "#f6cf55",
+          "fg": "#0f1723",
+          "badge": "최저",
+          "badge_bg": "#e0261c",
+          "badge_fg": "#ffffff"
         },
         {
           "id": "char",
@@ -410,10 +473,10 @@
           "easing": "ease_out"
         },
         {
-          "id": "marker_swipe",
-          "from": 14,
+          "id": "keybox_in",
+          "from": 12,
           "to": 24,
-          "easing": "ease_in_out"
+          "easing": "ease_out"
         },
         {
           "id": "char_blink",

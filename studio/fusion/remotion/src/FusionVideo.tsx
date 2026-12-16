@@ -8,7 +8,7 @@ import {GraphLine} from "./components/GraphLine";
 import {CompareTable} from "./components/CompareTable";
 import {Diagram} from "./components/Diagram";
 import {NewsStatRow} from "./components/NewsStatRow";
-import {FONT, abs, el, hasEl, lin, mo, prog} from "./util";
+import {FONT, abs, el, hasEl, lin, mo, prog, skin} from "./util";
 
 export const FusionVideo: React.FC<Props> = (props) => {
   const frame = useCurrentFrame();
@@ -57,7 +57,7 @@ export const FusionVideo: React.FC<Props> = (props) => {
     }
   };
   return (
-    <AbsoluteFill style={{background: pal.navy_top}}>
+    <AbsoluteFill style={{background: skin(props).bg}}>
       {props.cuts.map((cut, i) => (
         <Frame key={cut.id} cut={cut} idx={i} frame={frame} props={props}>{body(cut)}</Frame>
       ))}

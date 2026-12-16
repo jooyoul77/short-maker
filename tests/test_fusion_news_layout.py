@@ -169,3 +169,57 @@ def test_17_graph_area_fill():
 def test_18_render_concurrency():
     s = (ROOT / "studio/fusion/render.py").read_text(encoding="utf-8")
     assert 'default="50%"' in s and 'default="auto"' not in s
+
+
+# ---- #367: 도입 수치 박스 확대 + theme 스킨 ----
+SKIN_KEYS = ("bg,scrim_extra,top_gradient,panel_rgb,panel_stroke,panel_radius,panel_accent,panel_accent_w,"
+             "panel_sub,panel_text,rail_on_bg,rail_on_border,rail_on_text,rail_past_bg,rail_past_text,"
+             "rail_future_bg,rail_future_border,rail_future_text,rail_fill,chiron_band,chiron_badge_bg,"
+             "ticker_bg,ticker_border,ticker_text,ticker_flag,ticker_flag_bg").split(",")
+
+
+def _src(p):
+    return p.read_text(encoding="utf-8")
+
+
+def test_19_theme_field(v2):
+    assert v2["theme"] == "info"
+    assert {"info", "news_studio"} <= set(v2["style"]["skins"])
+
+
+def test_20_skin_tokens(v2):
+    sk = v2["style"]["skins"]
+    assert set(sk["info"]) == set(sk["news_studio"])
+    for k in SKIN_KEYS:
+        assert k in sk["info"] and k in sk["news_studio"], k
+    assert sk["news_studio"]["panel_radius"] == 4
+    assert "#e0261c" in sk["news_studio"]["ticker_border"]
+    assert sk["news_studio"]["rail_on_bg"] == "#f6cf55"
+    assert sk["info"]["panel_radius"] == 18
+
+
+def test_21_intro_keybox(v2):
+    c1 = v2["cuts"][0]
+    ids = {e["id"]: e for e in c1["elements"]}
+    hl = ids["highlight"]
+    assert hl["kind"] == "number_card" and hl["bg"] and hl["fg"] and hl["badge"] == "최저"
+    assert ids["headline_l2"]["font"] >= 100 and ids["tag"]["font"] >= 48
+    assert ids["rail"]["rect"][3] >= 56
+    mids = {m["id"] for m in c1["motion"]}
+    assert "keybox_in" in mids and "marker_swipe" not in mids
+
+
+def test_22_skin_wired():
+    for n in ("NewsPanel", "Rail", "NewsTicker", "Frame"):
+        assert "sk" in _src(COMP / f"{n}.tsx"), n
+    assert "rgba(15,23,35," not in _src(COMP / "NewsPanel.tsx")
+
+
+def test_23_props_theme():
+    s = _src(ROOT / "studio/fusion/props.py")
+    assert '"theme"' in s and "--theme" in s and 'choices=["info", "news_studio"]' in s
+
+
+def test_24_theme_fallback():
+    assert 'props?.theme ?? "info"' in _src(ROOT / "studio/fusion/remotion/src/util.ts")
+    assert "skin(props)" in _src(ROOT / "studio/fusion/remotion/src/FusionVideo.tsx")

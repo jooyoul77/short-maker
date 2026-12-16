@@ -10,7 +10,8 @@ export type Props = {
   id: string;
   format: {w: number; h: number; fps: number; frames: number; transition: {frames: number; from_frames: number[]}};
   facts: {items: any[]; allow_labels: string[]};
-  style: {palette: Palette; type_scale_px: Record<string, number>; grid: any};
+  theme?: string;
+  style: {palette: Palette; type_scale_px: Record<string, number>; grid: any; skins?: Record<string, Record<string, any>>};
   cuts: Cut[];
   assets: Record<string, string>;
   anchor: Record<string, any>;

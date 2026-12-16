@@ -36,7 +36,7 @@ def build(sb_path: Path, manifest_path: Path, audio: Path) -> dict:
     anchor = {p: f"anchor/{p}.png" for p in man["character"]["poses_seen"]}
     anchor["pose_fallback"] = {"emphasis": "explain"}
     return {
-        "id": "fusion_351", "format": fmt, "facts": sb["facts"], "style": sb["style"], "cuts": cuts,
+        "id": "fusion_351", "theme": sb.get("theme", "info"), "format": fmt, "facts": sb["facts"], "style": sb["style"], "cuts": cuts,
         "assets": {i["key"]: f"plates/{i['file']}" for i in man["items"]},
         "anchor": anchor,
         "audio": {"file": "voice.mp3", "sec": sb["audio"]["dur_sec"]},
@@ -61,9 +61,12 @@ def main() -> int:
     ap.add_argument("--sb", required=True)
     ap.add_argument("--manifest", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--theme", choices=["info", "news_studio"], default=None)
     ap.add_argument("--audio", default="rendered/voice_compare_340/sample_341_gemini_oneshot_emph_fixed.mp3")
     a = ap.parse_args()
     props = build(Path(a.sb), Path(a.manifest), Path(a.audio))
+    if a.theme:
+        props["theme"] = a.theme
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(props, ensure_ascii=False, indent=2), encoding="utf-8")
