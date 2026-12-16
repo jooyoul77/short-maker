@@ -1,0 +1,13 @@
+파일: studio/fusion/remotion/src/components/Diagram.tsx, CompareTable.tsx (수정).
+1) Diagram.tsx:
+   - mo(cut,"qmark_pulse") 와 `% 2` 로직을 완전히 삭제. 대신 q = mo(cut,"qmark_pop").
+   - qs = interpolate(frame, [446,452,458], [0.88,1.06,1.0], {extrapolateLeft:"clamp", extrapolateRight:"clamp", easing: Easing.out(Easing.cubic)}); import {Easing, interpolate} from "remotion".
+     (q.from/q.to 가 있으면 [q.from, (q.from+q.to)/2, q.to] 사용). 이후 정지(458 이후 1.0 고정).
+   - 마지막 노드 scale 에 qs 적용, 테두리색·광채는 p 기반 고정값(주기 변화 없음). 문자열 qmark_pulse, "% 2" 파일에 없어야 한다.
+   - chart_note 는 el(cut,"chart_note").rect 를 그대로 쓴다(이미 그렇다면 유지).
+2) CompareTable.tsx:
+   - cut.motion 에 id "bar_sweep" 가 있으면(find, 없으면 생략) p=prog(frame, m) 로 row2 아래 앰버(pal.amber) 6px 바를 row2 컨테이너 하단(top+140-6)에 폭 0→(tw-48)*p 로 그린다(밝기 변화 없음).
+   - cut.elements 에서 id "rise_line" 가 있으면 {x0,y0,x1,y1} 를 사용하고 없으면 기존 상수(1230,600,1500,410) 사용.
+금지: Math.random, % 2, 흰 스윕·플래시, 주기 흔들기.
+검증: cd studio/fusion/remotion && npx tsc --noEmit  (오류 0)
+done: 두 파일 수정 + tsc 통과.

@@ -1,0 +1,10 @@
+파일: studio/fusion/remotion/src/components/NewsTicker.tsx (신규) 하나만. NewsPanel.tsx 는 이미 있으니 건드리지 않는다.
+import React from "react"; import {FONT} from "../util";
+export const NewsTicker: React.FC<{text: string; frame: number; speed: number; size: number}> = ({text, frame, speed, size}) => { ... }
+- 바깥 div: position "absolute" as const, left 0, top 916, width 1920, height 54, overflow hidden, background "rgba(15,23,35,0.92)", borderTop "2px solid rgba(243,234,214,0.30)", boxSizing "border-box".
+- unit = text + " ".repeat(6). W = unit.length * size * 0.62 (근사 폭, 상수).
+- 안쪽 div: position absolute, left 0, top 0, whiteSpace "nowrap", fontFamily FONT, fontSize size, color "#f2f6fb", lineHeight "52px",
+  transform `translateX(${-((speed * frame) % W)}px)`, 내용 {unit}{unit}{unit} (3벌 이어 붙임).
+금지: Math.random, % 2, 흰 스윕·플래시.
+검증: cd studio/fusion/remotion && npx tsc --noEmit (NewsTicker 오류 0)
+done: 파일 생성 + tsc 통과.

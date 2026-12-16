@@ -16,7 +16,7 @@ export const Rail: React.FC<{cut: Cut; frame: number; pal: Record<string, string
         return (
           <div key={t} style={{
             position: "absolute", left: i * (w + gap), top: 0, width: w, height: r.rect![3], borderRadius: 8,
-            background: on ? pal.cream : past ? "rgba(140,140,140,0.55)" : "rgba(243,234,214,0.12)",
+            background: on ? "#1f2d3f" : past ? "rgba(140,140,140,0.55)" : "rgba(243,234,214,0.12)",
             border: on || past ? "none" : `2px solid rgba(243,234,214,0.45)`,
             color: on ? pal.ink : past ? "#e6e6e6" : "rgba(243,234,214,0.7)",
             fontFamily: FONT, fontWeight: 700, fontSize: size, textAlign: "center", lineHeight: `${r.rect![3]}px`, overflow: "hidden",

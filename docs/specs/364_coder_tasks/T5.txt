@@ -1,0 +1,11 @@
+파일: studio/fusion/props.py, studio/fusion/qa.py (수정). 먼저 두 파일을 읽고 기존 스타일을 따른다.
+1) props.py: build() 안의 C4 chart_note y=650 오버라이드(for e in c.get("elements") ... 3줄) 삭제. 파일에 숫자 650 이 남지 않게(주석 포함). props["id"] 는 sb["id"] 사용.
+2) qa.py:
+   - argparse: --id (기본 "fusion_364"), --ack-source (기본 "order_364"). qa json 에 id·ack_source 기록.
+   - G5: 12칸(3행×4열, x 0/480/960/1440/1920, y 0/360/720/1080) 값 전부를 sample 시각별로 json(density.cells)에 저장하고 stdout 에 4x3 표로 출력. 판정은 최소칸 ≥18.
+   - G12(떨림 0): preview 또는 영상에서 프레임 30,31,32 와 500,501,502 를 읽어 d(a,b)=평균절대차(그레이). d(f,f+1)≤2.0 이고 d(f,f+2)/d(f,f+1)≥0.5 (분모 0이면 통과). 결과 pass·값 저장.
+   - G13: 프레임 500,501,502 의 crop [1464,384,112,112] 서로 평균절대차 ≤0.5.
+   - 프레임 추출은 기존 함수 재사용(없으면 cv2.VideoCapture 로 프레임 인덱스 읽기).
+금지: 네트워크, 새 의존성, 기존 G1~G11 임계 변경.
+검증: studio\.venv\Scripts\python.exe -m studio.fusion.qa --help  (rc 0, --id --ack-source 표시) 그리고 python -m pytest tests/test_fusion_news_layout.py -q -k "14"
+done: 위 반영 + 검증 통과.

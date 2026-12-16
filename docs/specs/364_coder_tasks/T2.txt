@@ -1,0 +1,16 @@
+파일: studio/fusion/remotion/src/components/NewsChiron.tsx (신규), Rail.tsx (수정).
+1) NewsChiron: export const NewsChiron: React.FC<{cut: Cut; frame: number}>.
+   - import {Cut} from "../data"; {FONT, abs, el, prog, mo?} from "../util".
+   - 밴드 left0 top970 w1920 h94, background linear-gradient(to right, rgba(9,13,28,0.94), rgba(9,13,28,0.84)). 밴드는 고정.
+   - 빨강 배지(#e0261c, h44, radius6, 30px 흰색 bold): 텍스트 = el(cut,"rail").labels[active]. 위치 left 48, top 995.
+   - 치론 문구: el(cut,"chiron") 의 text, 36px, 색 el.color, 좌측정렬 left168 top1000 w1680 h44 lineHeight 44px, nowrap.
+   - cut.motion 에서 id "chiron_settle" 가 있으면 prog 로 p 계산(없으면 1): opacity 0.6+0.4p, translateY 8*(1-p)px. 문구에만 적용.
+2) Rail.tsx: 뉴스 스타일로 교체.
+   - 지난 칸: background #1f2d3f, 라벨색 #9fb0c3. 현재 칸: 3px solid #f6cf55 테두리 + 컷 진행률(lin(frame,cut.frames[0],cut.frames[1]))만큼 왼쪽부터 rgba(246,207,85,0.55) 채움, 라벨 #ffffff.
+   - 다음 칸: 1.5px solid rgba(243,234,214,0.30) 테두리만, 라벨 rgba(243,234,214,0.7). 라벨 bold, size prop 사용. 기존 시그니처 유지, radius 8, gap 12.
+금지: 흔들기, % 2, 흰 스윕·플래시, 새 패키지.
+검증: cd studio/fusion/remotion && npx tsc --noEmit  (오류 0)
+done: NewsChiron.tsx 생성 + Rail.tsx 교체 + tsc 통과.
+타입 힌트(필수): abs(rect) 는 Rect 배열 [x,y,w,h] 를 받는다(객체 아님). 직접 스타일을 쓸 땐 position: "absolute" as const.
+prog(frame, motion) 는 motion.from/to 를 쓴다(start/end 없음, 인자 2개). lin(frame,a,b,o0?,o1?). Motion 타입에 없는 필드는 쓰지 않는다.
+NewsChiron.tsx 는 이미 부분 생성됨 — 파일 전체를 새로 write 하여 덮어쓴다(오류 수정).

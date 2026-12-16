@@ -1,0 +1,12 @@
+파일: studio/fusion/remotion/src/components/Frame.tsx (수정). 이 파일만.
+기존 구조 유지(opacity 전환·scrim·children·Rail).
+1) 떨림 제거: boil/jit 변수와 translate 를 완전히 삭제. 배경 <Img> transform 은 `scale(${scale})` 만. 문자열 paper_boil, jit, period_frames 를 파일에 남기지 않는다.
+2) import {NewsPanel} from "./NewsPanel"; import {NewsTicker} from "./NewsTicker"; import {NewsChiron} from "./NewsChiron";
+3) 인라인 치론(밴드 div + 문구 div) 삭제 → <NewsChiron cut={cut} frame={frame} /> + <NewsTicker text={props.style.news.ticker_items} frame={frame} speed={props.style.news.ticker_speed_px_per_frame} size={30} /> (props.style 은 any 접근 허용: (props.style as any).news).
+4) scrim 렌더 다음, {children} 앞에 cut.elements.filter(e=>e.kind==="news_panel").map(e=><NewsPanel key={e.id} el={e} frame={frame}/>).
+5) C2 보조 글자: cut.id==="C2" 일 때 ctx_note·graph_note·chart_note 요소를 일반 텍스트 div 로 렌더(abs(rect), color, font, bold, lineHeight=rect[3], nowrap, FONT).
+   각 요소 opacity = lin(frame, 168, 182) (note_rise: 0→1, translateY 10→0). 단 chart_note 는 항상 1(opacity 고정), graph_note 는 lin(frame,190,200).
+   ctx_note 는 step_light 190/215/240 에서 단계 점등: opacity 0.55 + 0.15*(지난 단계 수) (최대 1). 모두 1회성 값, 깜빡임 금지.
+금지: Math.random, % 2, 흰 스윕·플래시, 주기 흔들기.
+검증: cd studio/fusion/remotion && npx tsc --noEmit  (오류 0)
+done: 위 5개 반영 + tsc 통과.

@@ -1,0 +1,14 @@
+파일: studio/fusion/remotion/src/components/NewsPanel.tsx, NewsTicker.tsx (신규). 다른 파일 수정 금지.
+언어: TypeScript React (Remotion 4). import {abs, FONT, lin} from "../util"; import {El, Palette} from "../data".
+1) NewsPanel: export const NewsPanel: React.FC<{el: El; frame: number}>.
+   - abs(el.rect) 절대배치, background rgba(15,23,35,el.alpha), borderRadius 18, border "2px solid rgba(243,234,214,0.22)", boxSizing border-box.
+   - el.accent 가 true 면 좌측 6px 앰버(#f6cf55) 세로 바.
+   - el.header(있으면 30px 앰버)·el.lines(배열, 40px #f3ead6) 있으면 안쪽에 렌더(없으면 생략).
+   - el.in 프레임부터 10프레임 동안 opacity 0→1, translateY 12px→0 (lin 사용, 1회만, 이후 정지).
+2) NewsTicker: export const NewsTicker: React.FC<{text: string; frame: number; speed: number; size: number}>.
+   - 박스 left0 top916 w1920 h54, background rgba(15,23,35,0.92), 상단 2px rgba(243,234,214,0.30) 선.
+   - 30px #f2f6fb, whiteSpace nowrap, lineHeight 54px. 문구 뒤에 공백 6칸(&nbsp;) 붙인 한 덩어리를 2번 이어 붙이고
+     translateX(-((speed*frame) % 한덩어리폭)). 폭은 글자수*size*0.62 로 근사하거나 고정 상수 사용.
+금지: Math.random, 주기 흔들기(% 2), 흰 스윕·플래시, 숫자 롤링, 새 npm 패키지.
+검증: cd studio/fusion/remotion && npx tsc --noEmit  (오류 0)
+done: 두 파일 생성 + tsc 통과.
