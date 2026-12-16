@@ -1,0 +1,10 @@
+이전 호출은 파일을 고치지 않았다. 지금 바로 도구로 쓴다. read 는 start/end 로 필요한 줄만 읽어라. 도구 호출은 JSON 하나만, print·이모지·→ 금지.
+[수리 F1] studio/ref_vision.py 의 `_parse_json` 버그: 코드펜스(백틱 3개) 제거 코드가 백틱을 잃어 `removeprefix("")`, `s.endswith("")` 가 되어 항상 끝 3글자를 잘라낸다. read 로 44~58줄을 읽고, 아래 3줄을 가진 부분을 edit 한다:
+    s = text.strip().removeprefix("").removeprefix("").strip()
+    if s.endswith(""): s = s[:-3].strip()
+→ 코드펜스 문자열은 소스에 백틱을 직접 쓰지 말고 `FENCE = chr(96) * 3` 로 만들어라(함수 안 첫 줄에 `fence = chr(96) * 3`). 그리고:
+    s = text.strip()
+    if s.startswith(fence): s = s[3:]   # 뒤에 오는 `json` 같은 언어 표시는 첫 "{" 탐색이 건너뛰므로 상관없다
+    s = s.strip()
+    if s.endswith(fence): s = s[:-3].strip()
+나머지(첫 "{" ~ 마지막 "}" json.loads, dict 아니면 None)는 그대로 둔다. 이 edit 하나만 한다. 성공 즉시 done 도구를 불러라.

@@ -1,0 +1,7 @@
+이전 호출은 파일을 고치지 않았다. 지금 바로 도구로 쓴다. read 는 start/end 로 필요한 줄만 읽어라. 도구 호출은 JSON 하나만, print·이모지·→ 금지.
+[수리 F4] studio/ref_analyze.py 에 함수 `subtitles_by_ts` 를 추가한다. old = `def merge_vision(axes: dict, vision_cuts: list) -> dict:` (정확히 1곳). new = 아래 함수 + 빈 줄 2칸 + 원래 그 줄. 함수:
+def subtitles_by_ts(transcript, duration, times, window: float = 1.5) -> dict:
+- text = str(transcript or ""), dur = float(duration or 0) (변환 실패 0.0). out = {}.
+- times 의 각 t(float 변환 실패는 건너뜀)에 대해 key = round(float(t),3). text 가 비었거나 dur<=0 이면 out[key] = "". 아니면 a = int(len(text)*max(0.0,t-window)/dur), b = int(len(text)*min(dur,t+window)/dur), out[key] = text[a:b].strip().
+- out 반환.
+이 edit 하나만 한다. 성공 즉시 done 도구를 불러라.

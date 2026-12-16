@@ -1,0 +1,8 @@
+이전 호출은 파일을 고치지 않았다. 지금 바로 도구로 쓴다. read 는 start/end 로 필요한 줄만 읽어라. 도구 호출은 JSON 하나만, print·이모지·→ 금지.
+[수리 F2] studio/ref_analyze.py 의 `analyze` 시그니처 2줄만 edit 한다. read 는 start=765,end=775 만. old(2줄 정확히 복사):
+def analyze(target: str, *, dry_run: bool = False, force: bool = False, db_path=None, db_dir=None,
+            generate_fn=None) -> dict:
+new:
+def analyze(target: str, *, dry_run: bool = False, force: bool = False, db_path=None, db_dir=None,
+            generate_fn=None, use_vision: bool = True) -> dict:
+이 edit 하나만 한다. 성공 즉시 done 도구를 불러라.

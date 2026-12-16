@@ -29,7 +29,7 @@ from array import array
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from studio import gemini_text, ref_db
+from studio import gemini_text, ref_db, ref_vision
 
 ROOT = Path(__file__).resolve().parents[1]
 KST = timezone(timedelta(hours=9))
@@ -294,6 +294,15 @@ ITEMS_LIMIT_HINT = (
 )
 
 
+def _vision_block(signals: dict) -> str:
+    vc = signals.get("vision_cuts")
+    if not vc:
+        return ""
+    return ("[Vision 키프레임 분석] 로컬 qwen3-vl:8b 가 실제 화면을 본 결과다. layout·technique 는 해당 시간대 cuts[].intent 에, "
+            "borrowed_visual·why_used 는 borrowed_sources[].note 에, caption_style 은 captions 에 반영하라: "
+            + json.dumps(vc, ensure_ascii=False)[:3500] + "\n")
+
+
 def build_prompt(signals: dict) -> str:
     sig = json.dumps(signals, ensure_ascii=False)[:12000]
     return (
@@ -304,6 +313,7 @@ def build_prompt(signals: dict) -> str:
         "축 ② voice_delivery: utterances[].stress 로 왜 여기서 쉬고 강세를 줬는지(pause_ms_before/after, level, rate, pitch, reason), rules_extracted. "
         "축 ③ borrowed_sources: 어떤 자료(기사 캡처·차트·보도 사진·인용)를 어디서 어떻게 차용했는지(kind, at, dur, provenance, credit_shown, credit_text, license_pattern, note).\n"
         f"{ITEMS_LIMIT_HINT}\n"
+        f"{_vision_block(signals)}"
         f"형식 예시(값은 자리 표시): {json.dumps(AXES_SCHEMA, ensure_ascii=False)}\n"
         f"[신호] {sig}\n"
         "출력은 최상위 키가 hook, video_and_effects, voice_delivery, borrowed_sources, remotion_mapping, quality 인 JSON 하나."
@@ -436,7 +446,8 @@ def normalize_axes(axes: dict) -> dict:
                                 "gates": {}}, **rm},
         "quality": {"confidence": q.get("confidence"), "analyzed_by": q.get("analyzed_by"),
                     "model_runs": q.get("model_runs") if isinstance(q.get("model_runs"), list) else [],
-                    "manual_check": q.get("manual_check") if isinstance(q.get("manual_check"), list) else []},
+                    "manual_check": q.get("manual_check") if isinstance(q.get("manual_check"), list) else [],
+                    **({"vision": q["vision"]} if isinstance(q.get("vision"), dict) else {})},
     }
 
 
@@ -449,7 +460,7 @@ AXIS_SPLIT_SPECS: dict[str, tuple[str, dict, tuple[str, ...]]] = {
         "cuts(최대 10)·transitions(최대 8)·zooms(최대 6)·sfx(최대 8)·bgm(최대 4)·captions 만 채운다. "
         "컷마다 왜 그렇게 잘랐는지(intent·psy)를 20자 이내로 적는다.",
         {"video_and_effects": AXES_SCHEMA["video_and_effects"]},
-        ("video_id", "title", "duration_sec", "scene_change_sec", "silences", "prosody"),
+        ("video_id", "title", "duration_sec", "scene_change_sec", "silences", "prosody", "vision_cuts"),
     ),
     "voice_delivery": (
         "voice·utterances(최대 8)·rules_extracted(최대 5) 만 채운다. utterance 마다 stress 최대 4개, "
@@ -462,7 +473,7 @@ AXIS_SPLIT_SPECS: dict[str, tuple[str, dict, tuple[str, ...]]] = {
         "provenance·credit_shown·license_pattern 을 짧게 적는다.",
         {"hook": AXES_SCHEMA["hook"], "borrowed_sources": AXES_SCHEMA["borrowed_sources"],
          "remotion_mapping": AXES_SCHEMA["remotion_mapping"], "quality": AXES_SCHEMA["quality"]},
-        ("video_id", "title", "duration_sec", "scene_change_sec", "transcript"),
+        ("video_id", "title", "duration_sec", "scene_change_sec", "transcript", "vision_cuts"),
     ),
 }
 
@@ -661,14 +672,160 @@ def format_summary(record: dict, saved: dict) -> str:
     return "\n".join(lines)
 
 
+def _s(v) -> str:
+    return "" if v is None else " ".join(str(v).split())[:200]
+
+def _vision_cut(cuts: list, t: float) -> dict:
+    best, best_diff = None, None
+    for c in cuts:
+        if not isinstance(c, dict):
+            continue
+        try:
+            start, dur = float(c.get("start") or 0), float(c.get("dur") or 0)
+        except (TypeError, ValueError):
+            continue
+        if start - 0.25 <= t <= start + max(dur, 0) + 0.25:
+            return c
+        diff = abs(start - t)
+        if best_diff is None or diff < best_diff:
+            best, best_diff = c, diff
+    if best is not None and best_diff is not None and best_diff <= 1.0:
+        return best
+    new = {"idx": len(cuts) + 1, "start": round(t, 3), "dur": 0.0, "role": "evidence", "shot": "wide", "caption": {}}
+    cuts.append(new)
+    return new
+
+
+def _vision_borrow(borrowed: list, t: float, visual: str, why: str) -> None:
+    note = (visual + " — " + why) if (visual and why) else (why or visual)
+    for b in borrowed:
+        if not isinstance(b, dict):
+            continue
+        try:
+            at = float(b.get("at") or 0)
+            dur = float(b.get("dur") or 0)
+        except (TypeError, ValueError):
+            continue
+        if at - 1.5 <= t <= at + max(dur, 0) + 1.5:
+            b["note"] = note[:300]
+            return
+    borrowed.append({"kind": "screen_capture", "at": round(t, 3), "dur": 0.0, "provenance": "", "credit_shown": None, "credit_text": "", "license_pattern": "기타", "note": note[:300]})
+
+
+def keyframe_times(cut_times, duration, max_frames: int = 8) -> list[float]:
+    try:
+        dur = float(duration or 0)
+    except (TypeError, ValueError):
+        dur = 0.0
+    vals = []
+    if cut_times is not None:
+        for _t in cut_times:
+            try:
+                _v = float(_t)
+            except (TypeError, ValueError):
+                continue
+            if _v >= 0 and (dur <= 0 or _v < dur):
+                vals.append(round(_v, 3))
+    vals = sorted(set(vals))
+    if not vals:
+        if dur > 0 and max_frames > 0:
+            return [_v for _v in [round(dur * (i + 0.5) / max_frames, 3) for i in range(max_frames)] if _v < dur]
+        return []
+    if max_frames <= 0:
+        return []
+    if len(vals) > max_frames:
+        if max_frames == 1:
+            return [vals[0]]
+        n = len(vals)
+        idx = sorted(set(round(i * (n - 1) / (max_frames - 1)) for i in range(max_frames)))
+        return [vals[i] for i in idx]
+    return vals
+
+
+def subtitles_by_ts(transcript, duration, times, window: float = 1.5) -> dict:
+    text = str(transcript or "")
+    try:
+        dur = float(duration or 0)
+    except (TypeError, ValueError):
+        dur = 0.0
+    out = {}
+    for t in times or []:
+        try:
+            tf = float(t)
+        except (TypeError, ValueError):
+            continue
+        key = round(tf, 3)
+        if not text or dur <= 0:
+            out[key] = ""
+        else:
+            a = int(len(text) * max(0.0, tf - window) / dur)
+            b = int(len(text) * min(dur, tf + window) / dur)
+            out[key] = text[a:b].strip()
+    return out
+
+
+def merge_vision(axes: dict, vision_cuts: list) -> dict:
+    items = [v for v in (vision_cuts or []) if isinstance(v, dict)][:8]
+    if not items or not isinstance(axes, dict):
+        return axes
+    ved = axes.get("video_and_effects")
+    if not isinstance(ved, dict):
+        ved = axes["video_and_effects"] = {}
+    cuts = ved.get("cuts")
+    if not isinstance(cuts, list):
+        cuts = ved["cuts"] = []
+    borrowed = axes.get("borrowed_sources")
+    if not isinstance(borrowed, list):
+        borrowed = axes["borrowed_sources"] = []
+    caps = ved.get("captions")
+    if not isinstance(caps, dict):
+        caps = ved["captions"] = {}
+    styles: list = []
+    used = 0
+    for it in items:
+        try:
+            t = float(it.get("t"))
+        except (TypeError, ValueError):
+            continue
+        used += 1
+        cut = _vision_cut(cuts, t)
+        lay, tech = _s(it.get("layout")), _s(it.get("technique"))
+        intent = " · ".join(x for x in (lay, tech) if x)[:200]
+        if intent:
+            cut["intent"] = intent
+        style = _s(it.get("caption_style"))
+        if style:
+            styles.append(style)
+            cc = cut.get("caption")
+            if not isinstance(cc, dict):
+                cc = cut["caption"] = {}
+            if not cc.get("emphasis_color"):
+                cc["emphasis_color"] = style[:80]
+            if not caps.get("style"):
+                caps["style"] = style[:120]
+        visual, why = _s(it.get("borrowed_visual")), _s(it.get("why_used"))
+        if visual or why:
+            _vision_borrow(borrowed, t, visual, why)
+    if styles:
+        caps["vision_emphasis"] = " · ".join(dict.fromkeys(styles))[:240]
+    q = axes.get("quality")
+    if not isinstance(q, dict):
+        q = axes["quality"] = {}
+    q["vision"] = {"model": ref_vision.VISION_MODEL, "frames": used}
+    return axes
+
+
 def analyze(target: str, *, dry_run: bool = False, force: bool = False, db_path=None, db_dir=None,
-            generate_fn=None) -> dict:
+            generate_fn=None, use_vision: bool = True) -> dict:
     video_id = parse_video_id(target)
     url = f"https://www.youtube.com/watch?v={video_id}"
     if dry_run:
         plan = {"dry_run": True, "video_id": video_id, "url": url, "network": False, "llm": False,
+                "vision": bool(use_vision),
                 "steps": ["yt-dlp 메타·자막·임시 미디어", "ffmpeg scene/silence", "stdlib prosody(피크·쉼)",
                           "무료 체인 3축 JSON(SHORTS_CLOUD_FIRST=1)", "ref_db JSON+SQLite 저장", "임시 파일 삭제"]}
+        if use_vision:
+            plan["steps"].insert(3, "로컬 qwen3-vl:8b 키프레임 Vision(최대 8장, 448px)")
         print(json.dumps(plan, ensure_ascii=False, indent=2))
         return {"ok": True, "dry_run": True, "video_id": video_id}
     if not force and ref_db.record_exists(video_id, db_path=db_path, db_dir=db_dir):
@@ -682,6 +839,16 @@ def analyze(target: str, *, dry_run: bool = False, force: bool = False, db_path=
         transcript = fetch_subtitles(video_id, tmp)
         media = download_media(video_id, tmp)
         cut_times = detect_scene_changes(media)
+        vision_cuts = []
+        if use_vision:
+            try:
+                vt = keyframe_times(cut_times, meta.get("duration"))
+                frames = ref_vision.extract_keyframes(media, vt, tmp / "kf", max_frames=8, size=448)
+                subs = subtitles_by_ts(transcript, meta.get("duration"), [f.get("t") for f in frames])
+                vision_cuts = ref_vision.analyze_keyframes(frames, subs, model=ref_vision.VISION_MODEL,
+                                                           ollama_url=ref_vision.OLLAMA_URL)
+            except Exception:
+                vision_cuts = []
         wav = extract_wav(media, tmp / "audio.wav")
         silences = detect_silences(wav)
         prosody = analyze_prosody(wav)
@@ -689,8 +856,12 @@ def analyze(target: str, *, dry_run: bool = False, force: bool = False, db_path=
                    "views": meta.get("view_count"), "duration_sec": meta.get("duration"),
                    "scene_change_sec": cut_times, "silences": silences, "prosody": prosody,
                    "transcript": (transcript or "")[:4000]}
+        if use_vision:
+            signals["vision_cuts"] = vision_cuts
         prompt = build_prompt(signals)
         axes, model_info = analyze_three_axes(signals, prompt=prompt, generate_fn=generate_fn or gemini_text.generate)
+        if vision_cuts and isinstance(axes, dict):
+            merge_vision(axes, vision_cuts)
         record = build_record(video_id=video_id, meta=meta, axes=axes, model_info=model_info)
         saved = ref_db.save_record(record, db_path=db_path, db_dir=db_dir, overwrite=force)
         summary = format_summary(record, saved)
@@ -713,9 +884,11 @@ def main(argv=None) -> int:
     ap.add_argument("--force", action="store_true", help="이미 분석된 video_id 도 덮어쓴다")
     ap.add_argument("--db", default=None, help="SQLite 경로(기본 data/ref_pipeline.db)")
     ap.add_argument("--db-dir", default=None, help="JSON 저장 폴더(기본 data/reference_db)")
+    ap.add_argument("--no-vision", action="store_true", help="로컬 qwen3-vl:8b 키프레임 Vision 분석 끄기")
     a = ap.parse_args(argv)
     try:
-        analyze(a.target, dry_run=a.dry_run, force=a.force, db_path=a.db, db_dir=a.db_dir)
+        analyze(a.target, dry_run=a.dry_run, force=a.force, db_path=a.db, db_dir=a.db_dir,
+                use_vision=not a.no_vision)
         return 0
     except Exception as e:
         print(f"[ref_analyze] 실패: {type(e).__name__}: {e}", file=sys.stderr)

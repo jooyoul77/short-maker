@@ -1,0 +1,8 @@
+이전 호출은 파일을 고치지 않았다. 지금 바로 도구로 쓴다. 도구 호출은 JSON 하나만.
+[수리 F7] studio/ref_analyze.py 의 analyze() dry-run 에서 vision 스텝이 빠졌다. grep 으로 `print(json.dumps(plan` 줄 번호를 찾고 그 앞뒤 5줄만 read 한다. edit 1번:
+old = `        print(json.dumps(plan, ensure_ascii=False, indent=2))` (정확히 1곳)
+new = 
+        if use_vision:
+            plan["steps"].insert(3, "로컬 qwen3-vl:8b 키프레임 Vision(최대 8장, 448px)")
+        print(json.dumps(plan, ensure_ascii=False, indent=2))
+성공 즉시 done 도구를 불러라.

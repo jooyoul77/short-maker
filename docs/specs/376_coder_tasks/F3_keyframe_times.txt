@@ -1,0 +1,7 @@
+이전 호출은 파일을 고치지 않았다. 지금 바로 도구로 쓴다. read 는 start/end 로 필요한 줄만 읽어라. 도구 호출은 JSON 하나만, print·이모지·→ 금지.
+[수리 F3] studio/ref_analyze.py 에 함수 `keyframe_times` 를 추가한다. old = `def merge_vision(axes: dict, vision_cuts: list) -> dict:` (정확히 1곳). new = 아래 함수 + 빈 줄 2칸 + 원래 그 줄. 함수:
+def keyframe_times(cut_times, duration, max_frames: int = 8) -> list[float]:
+- dur = float(duration or 0) (변환 실패 시 0.0). cut_times 중 float 변환 가능하고 t>=0 이며(dur>0 이면 t<dur) 인 값만 round(t,3) 해 중복 제거·정렬(cut_times 가 None 이면 빈 것으로).
+- 비어 있으면 dur>0 일 때만 [round(dur*(i+0.5)/max_frames,3) for i in range(max_frames)] 중 < dur 인 값들, dur<=0 이면 [].
+- max_frames 보다 많으면 균등 간격(첫·마지막 포함): n=len(vals), 인덱스 sorted(set(round(i*(n-1)/(max_frames-1)) for i in range(max_frames))) 의 값들(max_frames==1 이면 첫 값 1개). 반환은 float 리스트.
+이 edit 하나만 한다. 성공 즉시 done 도구를 불러라.

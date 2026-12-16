@@ -1,0 +1,16 @@
+[청크 1/20] studio/ref_vision.py 의 한 부분만 만든다/고친다. 다른 파일은 절대 건드리지 않는다.
+새 파일이다. write 도구로 studio/ref_vision.py 를 만든다. content 맨 끝은 빈 줄 + `# ==== NEXT ====` 한 줄.
+도구 호출은 JSON 하나만(설명·코드펜스 금지). print·이모지·→ 금지(cp949). 타입힌트 유지.
+공통 상수(ref_vision.py): VISION_MODEL="qwen3-vl:8b", OLLAMA_URL="http://localhost:11434", MAX_FRAMES=8, FRAME_SIZE=448, FIELDS=("layout","caption_style","technique","borrowed_visual","why_used").
+
+내용(20~25줄):
+1) 모듈 docstring 1줄: "#376 로컬 Ollama qwen3-vl 키프레임 Vision — 실패는 전부 빈 결과로 폴백".
+2) `from __future__ import annotations` 후 import: base64, json, re, subprocess, urllib.request, pathlib.Path.
+3) 상수 5개(위 공통 상수와 동일).
+4) 함수 `_pick_times(timestamps, max_frames: int) -> list[float]`:
+   - 각 값을 float 변환(실패·음수는 제외), round(t,3) 후 중복 제거·오름차순 정렬.
+   - 개수가 max_frames 이하면 그대로 반환.
+   - 초과하면 균등 간격으로 max_frames 개 선택(첫·마지막 포함): 인덱스 round(i*(n-1)/(max_frames-1)) (max_frames==1 이면 첫 값 1개), 인덱스 중복 제거.
+   - max_frames<=0 이면 [].
+
+성공 즉시 done 도구를 불러라.

@@ -1,0 +1,16 @@
+[청크 6/20] studio/ref_vision.py 의 한 부분만 만든다/고친다. 다른 파일은 절대 건드리지 않는다.
+기존 파일이다. 먼저 read 로 studio/ref_vision.py 를 읽고, `# ==== NEXT ====` 한 줄을 old 로 하는 edit 를 한다: new = "<아래 코드>" (마커는 지운다).
+도구 호출은 JSON 하나만(설명·코드펜스 금지). print·이모지·→ 금지(cp949). 타입힌트 유지.
+공통 상수(ref_vision.py): VISION_MODEL="qwen3-vl:8b", OLLAMA_URL="http://localhost:11434", MAX_FRAMES=8, FRAME_SIZE=448, FIELDS=("layout","caption_style","technique","borrowed_visual","why_used").
+
+`analyze_keyframes(frames, subtitles_by_ts, model: str = "qwen3-vl:8b", ollama_url: str = "http://localhost:11434", timeout: int = 120, transport=None) -> list[dict]` 를 만든다(26줄 이내).
+- out = []. frames 의 각 f(dict 아니면 건너뜀)에 대해 try 블록:
+  - t = float(f["t"]); prompt = _frame_prompt(t, _lookup_sub(subtitles_by_ts, t)).
+  - resp = _request_ollama(f["path"], prompt, model, ollama_url, timeout, transport).
+  - resp 가 dict 이고 "error" 키가 있으면 건너뜀(continue).
+  - data = _parse_json(((resp.get("message") or {}).get("content")) ); None 이면 건너뜀.
+  - item = {"t": t} 에 FIELDS 각 키마다 _clean(data.get(k)) 를 넣어 out 에 추가. (모델이 준 t 는 무시.)
+- except Exception: 그 프레임만 건너뜀(continue). 어떤 예외도 밖으로 던지지 않는다.
+- frames 가 비었거나 None 이면 transport 호출 없이 [] 반환. 마지막에 return out.
+
+성공 즉시 done 도구를 불러라.
