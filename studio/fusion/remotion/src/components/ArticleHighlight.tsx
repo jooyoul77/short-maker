@@ -1,137 +1,122 @@
-import { CSSProperties, ReactElement } from 'react';
-import { Cut, El, Motion } from '../data';
-import { el, ease, mo, prog, skin } from '../util';
+import React from "react";
+import {Cut} from "../data";
+import {abs, el, mo, prog} from "../util";
 
-export const ArticleHighlight = ({ cut, frame, sk }: { cut: Cut; frame: number; sk: any }): ReactElement => {
-  const article = el(cut, 'article');
-  const article_in = mo(cut, 'article_in');
-  const zoom = mo(cut, 'zoom');
-  const hl_swipe = mo(cut, 'hl_swipe');
+/** 기사 페이지: 밴드 → 헤드라인 → 본문(형광펜) → 출처. 모든 등장은 prog 단조 보간. */
+export const ArticleHighlight: React.FC<{cut: Cut; frame: number; sk: Record<string, any>}> = ({cut, frame, sk}) => {
+  const a = el(cut, "article");
+  const W = a.rect![2];
+  const H = a.rect![3];
 
-  const opacity = prog(frame, article_in);
-  const translateX = prog(frame, article_in) * -26;
+  const inM = mo(cut, "article_in");
+  const zoomM = mo(cut, "article_zoom");
+  const hlM = mo(cut, "hl_swipe");
 
-  const z = zoom.from + (zoom.to - zoom.from) * prog(frame, zoom);
+  const zin = prog(frame, inM);
+  const z = a.zoom[0] + (a.zoom[1] - a.zoom[0]) * prog(frame, zoomM);
   const ox = 446;
   const oy = 322;
-  const scale = z;
-  const translate = (
-    (446 - ox) / z +
-    (334 - oy) / z
-  );
 
-  const style: CSSProperties = {
-    position: 'absolute',
-    left: article.rect[0],
-    top: article.rect[1],
-    width: article.rect[2],
-    height: article.rect[3],
-    overflow: 'hidden',
-    borderRadius: sk.panel_radius,
-    border: '3px solid ' + el(cut, 'rule').color,
-    backgroundColor: el(cut, 'paper').color,
-    opacity: opacity,
-    transform: `scale(${scale}) translate(${translate}px, 0px)`,
-    transformOrigin: `${ox} ${oy}`,
-    transform: `translateX(${translateX}px)`,
-  };
+  const head: string[] = Array.isArray(a.headline)
+    ? a.headline
+    : String(a.headline ?? "").split("\n");
+  const paras: any[] = Array.isArray(a.paras) ? a.paras : [];
+  const first: any[] = Array.isArray(paras[0]) ? paras[0] : [paras[0] ?? "", "", ""];
 
   return (
-    <div style={style}>
-      <div style={{
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        width: '100%',
-        height: '104px',
-        backgroundColor: el(cut, 'band').color,
-        borderBottom: '6px solid ' + el(cut, 'rule').color,
-      }}>
-        <div style={{
-          position: 'absolute',
-          left: 32,
-          top: 26,
-          fontSize: 44,
-          fontWeight: 'bold',
-          color: '#fff',
-        }}>
-          {el(cut, 'masthead').text}
+    <div
+      style={{
+        ...abs(a.rect!),
+        overflow: "hidden",
+        borderRadius: sk.panel_radius,
+        border: `3px solid ${a.rule}`,
+        background: a.paper,
+        opacity: zin,
+        transform: `translateX(${(1 - zin) * -26}px)`,
+      }}
+    >
+      <div
+        style={{
+          width: W,
+          height: H,
+          background: a.paper,
+          position: "relative",
+          transform: `scale(${z}) translate(${(446 - ox) / z}px, ${(334 - oy) / z}px)`,
+          transformOrigin: `${ox}px ${oy}px`,
+        }}
+      >
+        <div
+          style={{
+            height: 104,
+            background: a.band,
+            borderBottom: `6px solid ${a.rule}`,
+            display: "flex",
+            alignItems: "flex-start",
+            justifyContent: "space-between",
+          }}
+        >
+          <div style={{fontSize: 44, fontWeight: 700, color: "#fff", padding: "26px 0 0 32px"}}>{a.masthead}</div>
+          <div style={{fontSize: 26, color: "#c9d6e6", padding: "26px 32px 0 0", marginRight: 32}}>{a.meta}</div>
         </div>
-        <div style={{
-          position: 'absolute',
-          right: 32,
-          top: 26,
-          fontSize: 26,
-          color: '#c9d6e6',
-        }}>
-          {el(cut, 'meta').text}
+
+        <div style={{fontSize: 54, fontWeight: 700, lineHeight: "62px", color: a.ink, padding: "0 40px"}}>
+          <div style={{marginTop: 24}}>{head[0]}</div>
+          <div>{head[1] ?? ""}</div>
         </div>
-      </div>
-      <div style={{
-        position: 'absolute',
-        left: 40,
-        top: 128,
-        fontSize: 54,
-        fontWeight: 'bold',
-        lineHeight: 62,
-        width: 'calc(100% - 80px)',
-      }}>
-        {el(cut, 'headline').text}
-      </div>
-      <div style={{
-        position: 'absolute',
-        left: 40,
-        top: 192,
-        fontSize: 54,
-        fontWeight: 'bold',
-        lineHeight: 62,
-        width: 'calc(100% - 80px)',
-      }}>
-        {el(cut, 'headline2').text}
-      </div>
-      <div style={{
-        position: 'absolute',
-        left: 40,
-        top: 264,
-        fontSize: 30,
-        lineHeight: 46,
-        width: 'calc(100% - 80px)',
-        marginBottom: '12px',
-      }}>
-        {el(cut, 'paras').text.split(' ').map((word, index) => (
-          <span key={index} style={{
-            display: 'inline-block',
-            position: 'relative',
-            marginRight: '4px',
-          }}>
-            {word}
-            {index === 0 && (
-              <div style={{
-                position: 'absolute',
-                left: 0,
-                top: '0.3em',
-                height: '0.6em',
-                width: `${prog(frame, hl_swipe) * 100}%`,
-                backgroundColor: 'rgba(255, 255, 255, 0.62)',
-                zIndex: -1,
-              }}></div>
-            )}
-          </span>
-        ))}
-      </div>
-      <div style={{
-        position: 'absolute',
-        left: 40,
-        top: 612,
-        borderBottom: '6px solid #d9cdb4',
-      }}>
-        <div style={{
-          position: 'absolute',
-          left: 0,
-          top: 626,
-          fontSize: 22,
-          color: el(cut, 'muted').color,
-        }}>
+
+        <div style={{padding: "0 40px"}}>
+          {paras.map((p: any, i: number) => {
+            if (i === 0) {
+              return (
+                <div
+                  key={`p${i}`}
+                  style={{fontSize: 32, lineHeight: "40px", color: a.ink, marginTop: 24}}
+                >
+                  {first[0]}
+                  <span style={{position: "relative", whiteSpace: "pre-wrap"}}>
+                    <span
+                      style={{
+                        position: "absolute",
+                        left: -4,
+                        right: -4,
+                        top: "0.30em",
+                        height: "0.60em",
+                        background: a.hl,
+                        opacity: 0.62,
+                        transformOrigin: "left center",
+                        transform: `scaleX(${prog(frame, hlM)})`,
+                        zIndex: -1,
+                      }}
+                    />
+                    {first[1]}
+                  </span>
+                  {first[2]}
+                </div>
+              );
+            }
+            return (
+              <div
+                key={`p${i}`}
+                style={{fontSize: 32, lineHeight: "40px", color: a.ink, marginTop: 12}}
+              >
+                {p}
+              </div>
+            );
+          })}
+        </div>
+
+        <div
+          style={{
+            position: "absolute",
+            left: 40,
+            right: 40,
+            bottom: 44,
+            borderTop: "2px solid #d9cdb4",
+            paddingTop: 12,
+            fontSize: 22,
+            color: a.muted,
+          }}
+        >
           출처: 이데일리 · 원·엔 재정환율
         </div>
       </div>

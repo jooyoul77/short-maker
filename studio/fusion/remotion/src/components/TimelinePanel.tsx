@@ -3,7 +3,7 @@ import {interpolate, Easing} from 'remotion';
 import {Cut, Palette} from '../data';
 import {FONT, abs, el, lin, mo} from '../util';
 
-export const TimelinePanel: React.FC<{cut: Cut; frame: number; sk: Palette; pal: Palette; fs: Record<string, number>}> = ({cut, frame, sk, pal, fs}) => {
+export const TimelinePanel: React.FC<{cut: Cut; frame: number; sk: Record<string, any>; pal: Palette; fs: Record<string, number>}> = ({cut, frame, sk, pal, fs}) => {
   const chain = el(cut, 'chain');
   const dl = el(cut, 'defense_line');
   const note = el(cut, 'chart_note');
@@ -21,6 +21,7 @@ export const TimelinePanel: React.FC<{cut: Cut; frame: number; sk: Palette; pal:
   return (
     <>
       <svg width={1920} height={1080} style={{position: 'absolute', left: 0, top: 0}}>
+        <line x1={chain.axis.x0} y1={chain.axis.y} x2={chain.axis.x1} y2={chain.axis.y} stroke='rgba(243,234,214,0.35)' strokeWidth={6} strokeLinecap='round' />
         {(chain.edges as number[][]).map(([a, b]) => {
           const A = nodes[a - 1], B = nodes[b - 1], p = lit(b - 1);
           const x0 = A.x + A.r + 6, x1 = B.x - B.r - 6;
@@ -50,7 +51,8 @@ export const TimelinePanel: React.FC<{cut: Cut; frame: number; sk: Palette; pal:
       </svg>
       {nodes.map((n, k) => {
         const p = lit(k), last = k === nodes.length - 1;
-        const label = (n.label as string).replace(" ?", "");
+        const isQ = (n.label as string).endsWith('?');
+        const label = n.label as string;
         return (
           <React.Fragment key={n.i}>
             <div style={{
@@ -60,36 +62,36 @@ export const TimelinePanel: React.FC<{cut: Cut; frame: number; sk: Palette; pal:
               width: n.r * 2,
               height: n.r * 2,
               borderRadius: '50%',
-              background: `rgba(243,234,214,${0.12 + 0.88 * p})`,
-              border: `6px solid ${last && p > 0 ? pal.red : pal.cream}`,
+              background: p > 0 ? '#f3ead6' : 'rgba(243,234,214,0.16)',
+              border: `6px solid ${p > 0.5 ? sk.panel_accent : 'rgba(243,234,214,0.4)'}`,
               boxSizing: 'border-box',
-              transform: `scale(${(0.9 + 0.1 * p) * (last ? qs : 1)})`,
+              transform: `scale(${(0.94 + 0.06 * p) * (isQ ? qs : 1)})`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: pal.ink,
+              color: '#0f1723',
               fontFamily: FONT,
               fontWeight: 700,
-              fontSize: 76,
-              opacity: 0.4 + 0.6 * p,
+              fontSize: 60,
             }}>
-              {last ? '?' : ''}
+              <span style={{opacity: p}}>{n.i}</span>
             </div>
             <div style={{
               position: 'absolute',
-              left: n.x - 180,
+              left: n.x - 210,
               top: n.y + n.r + 18,
-              width: 360,
+              width: 420,
               textAlign: 'center',
               fontFamily: FONT,
               fontWeight: 700,
-              fontSize: fs.node_label,
-              color: last ? pal.amber : pal.cream,
+              fontSize: 40,
+              color: '#f3ead6',
               opacity: 0.35 + 0.65 * p,
               whiteSpace: 'nowrap',
             }}>
               {label}
             </div>
+            <div style={{position: 'absolute', left: n.x - 100, top: n.y - n.r - 56, width: 200, height: 44, lineHeight: '44px', textAlign: 'center', fontFamily: FONT, fontSize: 30, color: '#fff', background: sk.rail_past_bg, border: '1px solid rgba(255,255,255,0.18)', borderRadius: 6}}>{n.chip}</div>
           </React.Fragment>
         );
       })}
