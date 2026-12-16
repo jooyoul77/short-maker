@@ -4,7 +4,7 @@
 2. `news_studio` G5 18% 통과: 1차(0.30/160px, scrim 0.06)는 17.1% FAIL → 사다리(그라데이션 제거, scrim 0.04)로 **18.0%** PASS → 렌더 1회, QA **12/13**(G3만 FAIL=재사용 TTS 쉼, 영상 결함 아님).
 3. mp4 5.3MB·18.97초·569f·2.34Mbps, 드라이브 `G:\내 드라이브\shorts-queue\director_compare_367` 업로드, 푸시 완료.
 
-시작 HEAD `17cf2ce`(`5b98123` 포함) · 끝 HEAD: 푸시 커밋 참고 · pytest 24 PASS · `tsc` 0줄 · 렌더 1회(재시도 0)
+시작 HEAD `17cf2ce`(`5b98123` 포함) · 끝 HEAD `c706af2` · pytest 24 PASS · `tsc` 0줄 · 렌더 1회(재시도 0)
 
 ## 바꾼 토큰(`style.skins.news_studio`, 이 두 값만)
 | 토큰 | 이전 | 1차(지시값) | 최종(사다리) |
@@ -36,4 +36,4 @@ white_sweep 0 · number_rolling 0 · still_over_2s 0 · sync_offset 0.0. 새 숫
 ## 드라이브
 `G:\내 드라이브\shorts-queue\director_compare_367\`(mp4·비교이미지·QA·스토리보드·props·ack·스틸). 비교이미지 2.27MB.
 
-RESULT: {"ok":true,"theme_default":"info","themes":["info","news_studio"],"frames":569,"gates":"12/13","fail":["G3"],"density":{"info_min_cell_pct":19.2,"news_min_cell_pct":20.9},"skin_tweak":{"top_gradient":"\"\" (ladder; 0.30/160px gave 17.1%)","scrim_extra":0.04},"render_count":1,"drive":"director_compare_367","head":"<push sha>"}
+RESULT: {"ok":true,"theme_default":"info","themes":["info","news_studio"],"frames":569,"gates":"12/13","fail":["G3"],"density":{"info_min_cell_pct":19.2,"news_min_cell_pct":20.9},"skin_tweak":{"top_gradient":"\"\" (ladder; 0.30/160px gave 17.1%)","scrim_extra":0.04},"render_count":1,"drive":"director_compare_367","head":"c706af2"}
