@@ -668,7 +668,7 @@ def mux(video: Path, voice: Path, sfx: Path, times: list[float], gain_db: float,
         prev = f"[o{k}]"
     parts.append(f"{prev}ass={ass.name},format=yuv420p[vo]")
     _run([*inputs, "-filter_complex", ";".join(parts), "-map", "[vo]", "-map", "[a]",
-          "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-r", str(FPS), "-pix_fmt", "yuv420p",
+          "-c:v", "libx264", "-preset", "medium", "-crf", "23", "-r", str(FPS), "-pix_fmt", "yuv420p",
           "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", f"{total:.3f}", "-movflags", "+faststart",
           str(out.resolve())], ass.parent)
 
