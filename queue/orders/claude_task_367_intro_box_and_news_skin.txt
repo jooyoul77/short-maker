@@ -1,0 +1,251 @@
+# 작업 #367 — 도입 컷 '최저 수치 박스' 확대 + `theme`(info / news_studio) 2종 스킨 분리
+
+작성: 금떵이 2026-12-16 12:35 KST (주열님 승인 완료 · `queue/orders/claude_task_367_intro_box_and_news_skin.txt` 로 투입) · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main)
+성격: **시각 보완 1건 + 스킨 분리 1건.** 팩트·음성·컷 경계·TTS·배경·캐릭터 재생성 0. 렌더 **1회**(`news_studio`).
+한 줄: ①`C1` 도입 컷의 핵심 수치(`816.28원`) 박스를 **금색 카드 + 빨간 `최저` 배지**로 눈에 띄게 키우고 ②같은 `storyboard.json` 의 `theme` 값 하나로 `info`(#366 밝은 정보 톤) / `news_studio`(#349 묵직한 방송국 톤) 두 톤이 코드 수정 없이 렌더되게 ③스틸 단계에서 G5 12칸을 **미리 재서** 통과할 때만 `news_studio` 렌더 ④QA → 드라이브 `director_compare_367/`.
+
+## 0. 상한·금지·롤백
+1. 상한: 클로드 **설계·테스트 ≤10턴, 전체 20턴 하드** · 75분 · 렌더 **1회**(+1 재시도) · 셸 60회.
+   `STANDARDS.md §0` 준수: 설계 문서·테스트 계약만 클로드가 쓰고 **구현 코드는 `python -m studio.fallback_coder` 우선**. 체인이 2회 실패하면 `§0` 예외로 클로드가 직접 쓰되 **합계 ≤90줄**(이번 작업은 문자열 치환이 대부분이라 체인이 감당 가능하다).
+2. 금지: `npm install` · 패키지 버전 변경 · 팩트 밖 숫자(`816.28`·`822.26`·`6원`·`19년`·`12·07`·`12·11`·`816원` 외 금지) · **`facts`·`format`·`audio` 블록 수정**(테스트 2가 v1과 동일해야 한다) · 흔들기·주기 깜빡임·흰 스윕·스캔라인 · `paper_boil`·`qmark_pulse` 재도입 · 축 눈금·축 숫자 · `out/fusion_366`·`out/fusion_364` 삭제 · `queue/` 스테이징 · `git push --force` · TTS 재합성 · **테스트 완화** · C2·C3·C4 요소 좌표 수정.
+3. 롤백: `git revert <sha>`, `rm -rf out/fusion_367`.
+4. 보고: 3줄 요약 → 시작/끝 HEAD → 바꾼 것 표 → **스킨 토큰 표(info vs news_studio)** → G1~G13(**G5 12칸 표, 두 테마**) → 4-zero → 드라이브 → `RESULT`.
+
+## 1. 사실 확정 — 다시 조사하지 않는다
+
+### 1-1. `#349` 가 '진짜 뉴스'로 보인 이유 (근거: 드라이브 `director_compare_349/frames/t_2.0.png`·`t_10.9.png` 육안 확인)
+1. **배경**: 실제 트레이딩룸·게시판 사진을 거의 검정에 가깝게(스크림 0.55~0.6) 눌러 쓴다. 화면 전체가 **차가운 남색 블랙**.
+2. **패널**: 짙은 남색 반투명(`#0f1723` 계열) + **모서리가 거의 각진 사각**(radius 3~4) + 얇은 테두리. 크림색 면이 없다.
+3. **레일(단계 박스)**: 상단 우측 4칸. **활성 칸은 골드(`#f6cf55`) 채움 + 검정 글자**, 지난 칸은 남색 채움 + 회색 글자, 앞으로 올 칸은 테두리만 → "지금 어디인지"가 한눈에 보인다.
+4. **고대비 배지**: `속보` 는 **빨강(`#e0261c`) 바탕 + 흰 글씨**, 하단 치론 배지(`도입`·`최저`·`반등`)도 같은 빨강 배지.
+5. **티커**: 하단 얇은 띠가 짙은 남색 + **흰 글씨**로 계속 흐르고, 위 경계에 **빨간 3px 선**이 있다.
+6. **레드/골드 2색만 강조**: 선·화살표·표 강조는 빨강, 현재 주제만 골드. 나머지는 흰/회색.
+7. **얼굴·로고 없음**: 실사 인물 얼굴·방송사 로고가 없어 무게가 실린다(우리 쪽은 카툰 앵커를 유지하되 톤만 빌린다).
+→ 요약: **"짙은 남색 + 각진 패널 + 골드 활성 레일 + 빨강 배지/티커 경계 + 흰 고대비 글자"** 이 5가지가 뉴스 느낌의 정체다. `news_studio` 는 이 5가지만 바꾼다(구성·좌표·모션은 `#366` 그대로).
+
+### 1-2. `#366` 현재 상태(실측, `director_compare_366/qa_366.json`)
+- G1·G2·G4·G5·G6~G13 PASS / G3 FAIL(재사용 TTS 문장 사이 쉼 — 영상 결함 아님). G5 최소칸 **19.2%**(t=5.6s, r3c3). G12 d30_31 1.58·d30_32 1.92, G13 크롭 0.023/0.048.
+- 569f · 1920×1080 · 30fps · 12/13 게이트. `render.py` 기본 `--concurrency` 는 이미 `50%`.
+- 톤: 짙은 남색 반투명 패널 + **크림(`#f3ead6`) 수치 카드/밴드** + 골드 액센트 = 정보 전달 톤. 이 톤이 곧 `info` 스킨이다(값을 그대로 `skins.info` 로 옮긴다).
+
+### 1-3. `C1` 현재 좌표(`docs/specs/storyboard_364_fusion_news.json`)
+| 요소 | 현재 | 비고 |
+|---|---|---|
+| `rail` | `[48,24,1824,40]`, `rail_label` 26 | 상단 4칸 |
+| `tag` | `[72,176,132,64]`, font 40, `#e0261c`/`#fff` | `이슈` |
+| `headline_l1` | `[72,258,1168,110]`, font 96 | `19년 만에 가장 낮은 값` |
+| `headline_l2` | `[72,370,1168,96]`, font 84 | `100엔 = 816.28원` |
+| `highlight` | `{text:"816.28원", kind:"marker_swipe", color:"#f6cf55"}` | 골드 막대(글자 높이의 80%) — **이게 지금 '작은 박스'** |
+| `panel_l` | `[48,140,1260,540]` alpha .62 | 카드 하한 y=680 |
+| `char` | `[1400,520,400,380]` | 텍스트는 x≤1248 안 |
+| motion | `marker_swipe` from 14 to 24 | 교체 대상 |
+
+## 2. 변경 1 — `C1` 도입 '최저 수치 박스' 확대 (스토리보드만, 코드는 3-4 참고)
+
+> 주열님 요청 원문: "도입 최저 박스를 좀더 키워서 하면좋겠음." → 도입 컷의 **핵심 수치(816.28원) 박스 + `최저` 배지**를 키운다. 두 톤 모두에 적용된다(좌표는 공용).
+
+`docs/specs/storyboard_364_fusion_news.json` 의 `cuts[0]`(C1)에서 아래 **5개만** 바꾼다.
+1. `rail`: `[48,24,1824,40]` → **`[48,20,1824,56]`**, `style.type_scale_px.rail_label` 26 → **30**. (단계 박스 '도입·최저'가 같이 커진다 — 여유: 20+56=76 < panel_l y140)
+2. `tag`: `[72,176,132,64]` font 40 → **`[64,176,156,76]` font 48**. (하단 252 < l1 258)
+3. `headline_l1`: `[72,258,1168,110]` → **`[64,258,1176,110]`** (font 96 유지).
+4. `headline_l2`: `[72,370,1168,96]` font 84 → **`[64,372,1184,126]` font 100**, `style.type_scale_px.headline_l2` 84 → **100**.
+5. `highlight` 를 아래로 **교체**(기존 `marker_swipe`·`color` 삭제):
+```json
+"highlight": {"text": "816.28원", "scope": "headline_l2", "kind": "number_card",
+              "bg": "#f6cf55", "fg": "#0f1723", "badge": "최저",
+              "badge_bg": "#e0261c", "badge_fg": "#ffffff"}
+```
+6. `cuts[0].motion` 에서 `{"id":"marker_swipe","from":14,"to":24,"easing":"ease_in_out"}` 를 **`{"id":"keybox_in","from":12,"to":24,"easing":"ease_out"}`** 로 교체(다른 모션은 손대지 않는다). f24 에 애니메이션이 끝나므로 **G12(f30/31)·G13 에 영향 없음**.
+- `copy_all` 은 **그대로 둔다** — `816.28원`·`최저`·`100엔 = 816.28원` 이 이미 들어 있다(`최저` 는 `facts.allow_labels` 에도 있음). `facts` 블록은 **한 글자도 고치지 않는다**.
+- 폭 확인(계산): font 100 에서 `100엔 = 816.28원` ≈ 837px + 배지 ≈ 110 + 카드 여백 44 + 간격 16 ≈ **1,010px < 1,184** ✓. `headline_l1` font 96 ≈ 1,018px < 1,176 ✓.
+- 스틸(`f30`·`f60`)을 직접 열어 ①카드가 `headline_l2` 줄 안에 들어오는지 ②`최저` 배지·숫자 잘림 ③`panel_l` 밖으로 안 나가는지 확인하고 **rect·padding 만 최대 2회** 미세조정한다(글자 크기는 되돌리지 않는다).
+
+## 3. 변경 2 — `theme: "info" | "news_studio"` 스킨 분리
+
+### 3-1. 스토리보드: 최상위 `"theme"` + `style.skins`
+`docs/specs/storyboard_364_fusion_news.json` 최상위에 `"theme": "info"`, `style` 안에 `"skins"` 를 추가한다(`style` 블록은 테스트 2 비교 대상이 아니다 → 안전).
+**두 스킨의 키 집합은 완전히 같아야 한다**(테스트 20).
+```json
+"theme": "info",
+"style": { "palette": { ...기존 그대로... }, "type_scale_px": { ... }, "grid": { ... }, "guards": [ ... ], "news": { ...기존... },
+  "skins": {
+    "info": {
+      "bg": "#0c0830", "scrim_extra": 0, "top_gradient": "",
+      "panel_rgb": "15,23,35", "panel_stroke": "2px solid rgba(243,234,214,0.22)", "panel_radius": 18,
+      "panel_accent": "#f6cf55", "panel_accent_w": 8, "panel_sub": "#bfc7d2", "panel_text": "#f3ead6",
+      "rail_on_bg": "transparent", "rail_on_border": "3px solid #f6cf55", "rail_on_text": "#ffffff",
+      "rail_past_bg": "#1f2d3f", "rail_past_text": "#9fb0c3",
+      "rail_future_bg": "rgba(243,234,214,0.12)", "rail_future_border": "1.5px solid rgba(243,234,214,0.30)",
+      "rail_future_text": "rgba(243,234,214,0.7)", "rail_fill": "rgba(246,207,85,0.55)",
+      "chiron_band": "linear-gradient(to right, rgba(9,13,28,0.94), rgba(9,13,28,0.84))", "chiron_badge_bg": "#e0261c",
+      "ticker_bg": "rgba(15,23,35,0.92)", "ticker_border": "2px solid rgba(243,234,214,0.30)", "ticker_text": "#f2f6fb",
+      "ticker_flag": "", "ticker_flag_bg": "#e0261c"
+    },
+    "news_studio": {
+      "bg": "#050b17", "scrim_extra": 0.12,
+      "top_gradient": "linear-gradient(to bottom, rgba(4,10,22,0.80), rgba(4,10,22,0) 300px)",
+      "panel_rgb": "6,14,28", "panel_stroke": "2px solid rgba(226,38,28,0.55)", "panel_radius": 4,
+      "panel_accent": "#e0261c", "panel_accent_w": 10, "panel_sub": "#c9d6e6", "panel_text": "#ffffff",
+      "rail_on_bg": "#f6cf55", "rail_on_border": "0px solid transparent", "rail_on_text": "#0b1526",
+      "rail_past_bg": "#16243a", "rail_past_text": "#c9d6e6",
+      "rail_future_bg": "rgba(9,18,32,0.78)", "rail_future_border": "1px solid rgba(255,255,255,0.16)",
+      "rail_future_text": "rgba(255,255,255,0.55)", "rail_fill": "rgba(226,38,28,0.85)",
+      "chiron_band": "linear-gradient(to right, rgba(4,10,22,0.97), rgba(4,10,22,0.90))", "chiron_badge_bg": "#e0261c",
+      "ticker_bg": "rgba(11,21,38,0.96)", "ticker_border": "3px solid #e0261c", "ticker_text": "#ffffff",
+      "ticker_flag": "속보", "ticker_flag_bg": "#e0261c"
+    }
+  }
+}
+```
+- `ticker_flag`(`속보`)는 `style` 안의 문자열이라 팩트 검사·`copy_all` 대상이 아니다(테스트 9는 요소 `text` 만 본다).
+- `news_studio` 는 `#349` 의 5요소를 그대로 옮긴 값이다: 짙은 남색 패널(rgb 6,14,28)·각진 모서리(4)·빨간 테두리/액센트·골드 활성 레일(검정 글자)·빨간 티커 경계 + `속보` 플래그·흰 글자.
+
+### 3-2. `studio/fusion/props.py` (3줄)
+- `build()` 반환 dict 에 `"theme": sb.get("theme", "info"),` 추가.
+- `main()` 에 `ap.add_argument("--theme", choices=["info", "news_studio"], default=None)`, 그리고 `props = build(...)` 뒤에 `if a.theme: props["theme"] = a.theme`.
+- `stage_public`·manifest 경로는 손대지 않는다.
+
+### 3-3. `src/data.ts` · `src/util.ts`
+- `data.ts`: `Props` 에 `theme?: string;`, `style` 타입에 `skins?: Record<string, Record<string, any>>;` 추가.
+- `util.ts` 에 한 줄 추가:
+```ts
+export const skin = (props: any): Record<string, any> =>
+  ((props?.style?.skins ?? {})[props?.theme ?? "info"] ?? {});
+```
+
+### 3-4. 컴포넌트 배선 — 하드코딩 색을 `sk` 토큰으로 **문자열 치환**만 한다(새 로직 0)
+| 파일 | 지금 | 바꿀 것 |
+|---|---|---|
+| `components/NewsPanel.tsx` | props `{el,frame,pal}` | `{el,frame,sk}` 로 받고 `pal` 제거 |
+| | `background: rgba(15,23,35,${el.alpha ?? 0.86})` | `rgba(${sk.panel_rgb},${el.alpha ?? 0.86})` |
+| | `borderRadius: 18` / `border: "2px solid rgba(243,234,214,0.22)"` | `sk.panel_radius` / `sk.panel_stroke` |
+| | 액센트 바 `width: 8`, `background: "#f6cf55"` | `sk.panel_accent_w` / `sk.panel_accent` |
+| | header 색 `#bfc7d2` / lines 색 `#f3ead6` | `sk.panel_sub` / `sk.panel_text` |
+| `components/Rail.tsx` | props `{cut,frame,pal,size}` | `{cut,frame,sk,size}` |
+| | 활성 `background: "transparent"`/`3px solid #f6cf55`/`#fff` | `sk.rail_on_bg`/`sk.rail_on_border`/`sk.rail_on_text` |
+| | 지난 칸 `#1f2d3f`/`#9fb0c3` | `sk.rail_past_bg`/`sk.rail_past_text` |
+| | 올 칸 `rgba(243,234,214,0.12)`/`1.5px solid rgba(243,234,214,0.30)`/`rgba(243,234,214,0.7)` | `sk.rail_future_bg`/`sk.rail_future_border`/`sk.rail_future_text` |
+| | 진행 바 `rgba(246,207,85,0.55)` | `sk.rail_fill` |
+| `components/NewsChiron.tsx` | 밴드 그라데이션 문자열 / 배지 `#e0261c` | `sk.chiron_band` / `sk.chiron_badge_bg` (치론 글자색은 요소 `color` 그대로) |
+| `components/NewsTicker.tsx` | props `{text,frame,speed,size}` | `{text,frame,speed,size,sk}` |
+| | `background: rgba(15,23,35,0.92)` / `borderTop` / `color: "#f2f6fb"` | `sk.ticker_bg` / `sk.ticker_border` / `sk.ticker_text` |
+| `components/Frame.tsx` | `const news = (props.style as any).news;` | 그 아래 `const sk = skin(props);` 추가, `NewsPanel`·`Rail`·`NewsChiron`·`NewsTicker` 에 `sk` 전달 |
+| | (없음) | 배경 위에 `sk.scrim_extra > 0` 이면 `<div style={{position:"absolute",inset:0,background:"rgba(4,10,22,"+sk.scrim_extra+")"}} />`, `sk.top_gradient` 가 비어있지 않으면 `<div style={{position:"absolute",left:0,top:0,width:1920,height:300,background:sk.top_gradient}} />` (둘 다 scrim 다음, 패널 **앞**) |
+| `FusionVideo.tsx` | `<AbsoluteFill style={{background: pal.navy_top}}>` | `background: skin(props).bg` (`skin` import 추가) |
+
+- **`NewsTicker` 의 `속보` 플래그**(`news_studio` 전용): `sk.ticker_flag` 가 비어있지 않으면 티커 왼쪽에 고정 블록을 얹는다 — `position:"absolute", left:0, top:0, width:140, height:54, background: sk.ticker_flag_bg, color:"#fff", fontFamily: FONT, fontWeight:700, fontSize:30, lineHeight:"54px", textAlign:"center", zIndex:2` 에 `sk.ticker_flag`. 스크롤 텍스트는 그대로(블록 뒤로 지나간다).
+- **하지 말 것**: `GraphLine`·`Headline`·`Diagram`·`CompareTable`·`Anchor`·`NewsStatRow` 의 색은 손대지 않는다(`test_17` 이 `GraphLine` 의 `rgba(243,234,214,0.13)` 문자열을 본다). 요소별 `color`/`bg`(스토리보드 값)도 그대로 둔다.
+
+### 3-5. `Headline.tsx` — `number_card` 가지 1개 추가 (변경 1의 코드 쪽)
+`MarkerSwipe` 는 지우지 말고 그대로 두고, `hl.kind === "number_card"` 일 때만 아래를 쓴다(기본 시작점, 스틸 보고 미세조정 허용):
+```tsx
+{hl.kind === "number_card" ? (
+  <span style={{display: "inline-flex", alignItems: "center", gap: 14, marginLeft: 16, padding: "0 22px",
+                borderRadius: 12, background: hl.bg, lineHeight: `${l2.rect![3] - 18}px`, verticalAlign: "middle",
+                transformOrigin: "left center", transform: `scale(${0.92 + 0.08 * prog(frame, mo(cut, "keybox_in"))})`}}>
+    {hl.badge && <span style={{background: hl.badge_bg, color: hl.badge_fg, borderRadius: 6, padding: "0 14px",
+                  fontSize: 34, lineHeight: "52px", fontWeight: 700}}>{hl.badge}</span>}
+    <span style={{position: "relative", color: hl.fg, WebkitTextStroke: "0px transparent"}}>{hl.text}</span>
+  </span>
+) : (
+  <MarkerSwipe frame={frame} m={mo(cut, "marker_swipe")} color={hl.color}>{hl.text}</MarkerSwipe>
+)}
+```
+- 숫자 글자색은 `hl.fg`(`#0f1723`)로 두고 부모의 `WebkitTextStroke`(9px 잉크)를 **0으로 덮는다**. 카드 배경 `#f6cf55` 는 '한 컷에 하나뿐인 loud amber' 규칙 그대로다.
+- `f24` 에 scale 이 끝나므로 **정지 2초 없음(G4)·떨림(G12/G13) 영향 없음.** 새 모션 id 는 `keybox_in` 하나뿐이다.
+
+## 4. 테스트 계약 (클로드 담당 · `tests/test_fusion_news_layout.py` 에 6개 추가, 기존 18개 완화 금지)
+1. `test_19_theme_field`: `v2["theme"] == "info"`, `v2["style"]["skins"]` 에 `info`·`news_studio` 두 키가 있다.
+2. `test_20_skin_tokens`: 두 스킨의 **키 집합이 같고**, 필수 키 27개(`bg,scrim_extra,top_gradient,panel_rgb,panel_stroke,panel_radius,panel_accent,panel_accent_w,panel_sub,panel_text,rail_on_bg,rail_on_border,rail_on_text,rail_past_bg,rail_past_text,rail_future_bg,rail_future_border,rail_future_text,rail_fill,chiron_band,chiron_badge_bg,ticker_bg,ticker_border,ticker_text,ticker_flag,ticker_flag_bg`)를 모두 갖는다. `news_studio["panel_radius"] == 4`, `news_studio["ticker_border"]` 에 `#e0261c`, `news_studio["rail_on_bg"] == "#f6cf55"`, `info["panel_radius"] == 18`.
+3. `test_21_intro_keybox`: C1 `highlight["kind"] == "number_card"`, `bg`·`fg`·`badge` 가 있고 `badge == "최저"`. C1 `headline_l2["font"] >= 100`, `tag["font"] >= 48`, `rail["rect"][3] >= 56`. C1 motion 에 `keybox_in` 이 있고 `marker_swipe` 는 없다.
+4. `test_22_skin_wired`: `NewsPanel.tsx`·`Rail.tsx`·`NewsTicker.tsx`·`Frame.tsx` 에 `sk` 가 있고, `NewsPanel.tsx` 에 `"rgba(15,23,35,"` 문자열이 **없다**(토큰으로만 쓴다).
+5. `test_23_props_theme`: `studio/fusion/props.py` 에 `"theme"` 와 `--theme`, `choices=["info", "news_studio"]` 가 있다.
+6. `test_24_theme_fallback`: `util.ts` 에 `props?.theme ?? "info"` 가 있고, `FusionVideo.tsx` 에 `skin(props)` 가 있다.
+- 새 테스트도 파일·문자열 검사 수준(렌더 0). `test_17` 의 `"tick" not in GraphLine` 은 그대로 통과해야 한다.
+
+## 5. 실행 순서
+```bash
+cd /d/shorts-maker && git pull --ff-only && git log --oneline -1
+$PY -m pytest tests/test_fusion_news_layout.py -q 2>&1 | tail -5      # 기존 18개 PASS 먼저 확인
+# §2·§3·§4 반영 후
+$PY -m pytest tests/test_fusion_news_layout.py -q 2>&1 | tail -5      # FAIL 0
+cd studio/fusion/remotion && npx tsc --noEmit 2>&1 | head -10          # 0줄
+cd /d/shorts-maker && mkdir -p out/fusion_367/preview_info out/fusion_367/preview_news
+$PY -m studio.fusion.storyboard --lock docs/specs/storyboard_364_fusion_news.json --out out/fusion_367/storyboard.json --id fusion_367     # FAIL 0
+$PY -m studio.fusion.props --sb out/fusion_367/storyboard.json --manifest out/fusion_351/assets/manifest.json --out out/fusion_367/props_info.json --audio rendered/voice_compare_340/sample_341_gemini_oneshot_emph_fixed.mp3
+$PY -m studio.fusion.props --sb out/fusion_367/storyboard.json --manifest out/fusion_351/assets/manifest.json --out out/fusion_367/props_news.json --theme news_studio --audio rendered/voice_compare_340/sample_341_gemini_oneshot_emph_fixed.mp3
+cd studio/fusion/remotion
+for f in 30 60 168 327 340 500 504; do npx remotion still src/index.ts FusionVideo ../../../out/fusion_367/preview_info/f$f.png --frame=$f --props=../../../out/fusion_367/props_info.json --image-format=png 2>&1 | tail -1; done
+for f in 30 31 32 60 117 168 237 327 340 435 500 501 502 504; do npx remotion still src/index.ts FusionVideo ../../../out/fusion_367/preview_news/f$f.png --frame=$f --props=../../../out/fusion_367/props_news.json --image-format=png 2>&1 | tail -1; done
+for f in 60 327 504; do npx remotion still src/index.ts FusionVideo ../../../out/fusion_367/preview_news/f${f}_b.png --frame=$f --props=../../../out/fusion_367/props_news.json --image-format=png 2>&1 | tail -1; done
+```
+- 목록은 **줄이면 안 된다**: G9 는 `f60/327/504` 와 `_b` 쌍(두 번 뽑아 sha256 동일), G12 는 `f30/31/32`·`f500/501/502`, G13 은 `f500/501/502` 크롭을 본다.
+
+**렌더 전 G5 12칸 사전검사 — 반드시 통과해야 렌더한다(두 테마 모두):**
+```bash
+cd /d/shorts-maker && $PY - <<'PY'
+import cv2, numpy as np, glob, os
+for d in ("out/fusion_367/preview_info", "out/fusion_367/preview_news"):
+    worst = 100.0
+    print("==", d)
+    for fn in ("f30", "f60", "f168", "f327", "f340", "f500", "f504"):
+        f = cv2.imread(f"{d}/{fn}.png"); h, w = f.shape[:2]; rows = []
+        for r in range(3):
+            row = []
+            for c in range(4):
+                cell = f[r*h//3:(r+1)*h//3, c*w//4:(c+1)*w//4].astype(np.int16)
+                med = np.median(cell.reshape(-1, 3), axis=0)
+                row.append(round(float((np.abs(cell - med).max(axis=2) > 12).mean()) * 100, 1))
+            rows.append(row)
+        m = min(min(x) for x in rows); worst = min(worst, m)
+        print(fn, rows, "min", m)
+    print("WORST", d, worst, "PASS" if worst >= 18 else "FAIL")
+PY
+```
+- 기대: `info` 는 `#366`(최소 19.2) 이상. `news_studio` 도 **18 이상**. 18 미만 칸이 하나라도 있으면 **그 테마 렌더 금지** → `news_studio` 만 `scrim_extra` 0.12→0.10 **1회** 낮춰 스틸 2~3장만 다시 뽑아 재검사하고, 그래도 18 미만이면 **렌더하지 말고 멈춰서 보고**(`RESULT.ok=false`, `blocked:"G5 news_studio <18"`, 12칸 표 첨부).
+- 스틸 `f30`·`f60`(info/news 둘 다)과 `f168`·`f500`(news)을 **직접 열어** ①`최저` 배지·`816.28원` 잘림 ②`headline_l2` 줄 넘침 ③패널 밖 이탈 ④뉴스 톤 대비(골드 활성 레일·빨간 테두리·`속보` 플래그) 확인.
+
+```bash
+cd /d/shorts-maker && $PY -m studio.fusion.render --sb out/fusion_367/storyboard.json --props out/fusion_367/props_news.json --audio rendered/voice_compare_340/sample_341_gemini_oneshot_emph_fixed.mp3 --ack out/fusion_367/ack_fusion_367.json --out out/fusion_367/final_367_news.mp4 --bitrate 2.2M
+$PY -m studio.fusion.qa --video out/fusion_367/final_367_news.mp4 --sb out/fusion_367/storyboard.json --props out/fusion_367/props_news.json --preview out/fusion_367/preview_news --out out/fusion_367/qa_367_news.json --id fusion_367 --ack-source order_367
+```
+- `--concurrency` 는 주지 않는다(기본 `50%` 확인). 실패하면 `logs/render.log` 첫 20줄을 보고서에 붙인다.
+- `ack_fusion_367.json`: `{"schema":"ack_v1","id":"fusion_367","sb_sha256":"<storyboard.json sha256>","approved_at":"<ISO>","approver":"주열","notes":"#367 = C1 도입 수치 박스 확대 + theme 스킨 분리 — 이 지시서가 렌더 승인"}`.
+- G3 는 계속 FAIL 로 두고 "TTS 쉼 — 영상 결함 아님" 1줄. **G5 는 `qa_367_news.json` 의 `min_cell_pct ≥ 18`** 이 성공 기준이다.
+
+**비교 이미지 `compare_info_vs_news_367.png`**(2열 × 4행, 컷별 info ↔ news_studio):
+```bash
+cd /d/shorts-maker && $PY - <<'PY'
+from PIL import Image, ImageDraw, ImageFont
+rows = [("C1 도입", "60"), ("C2 최저", "168"), ("C3 반등", "327"), ("C4 변수", "500")]
+W, H, PAD, TOP = 880, 495, 24, 64
+f32 = ImageFont.truetype("C:/Windows/Fonts/malgun.ttf", 34)
+f26 = ImageFont.truetype("C:/Windows/Fonts/malgun.ttf", 26)
+canvas = Image.new("RGB", (2*W + 3*PAD, TOP + 4*(H + 34 + PAD) + PAD), (18, 22, 30))
+d = ImageDraw.Draw(canvas)
+for i, name in enumerate(("info (#366 정보 톤)", "news_studio (#349 뉴스 톤)")):
+    d.text((PAD + i*(W + PAD), 16), name, font=f32, fill=(246, 207, 85) if i else (243, 234, 214))
+for r, (label, fr) in enumerate(rows):
+    y = TOP + r*(H + 34 + PAD)
+    for c, sub in enumerate(("preview_info", "preview_news")):
+        im = Image.open(f"out/fusion_367/{sub}/f{fr}.png").convert("RGB").resize((W, H), Image.LANCZOS)
+        canvas.paste(im, (PAD + c*(W + PAD), y + 34))
+        d.text((PAD + c*(W + PAD), y), f"{label} · f{fr}", font=f26, fill=(170, 182, 200))
+canvas.save("out/fusion_367/compare_info_vs_news_367.png")
+print("compare ok", canvas.size)
+PY
+```
+
+## 6. 산출·보고
+- `docs/reports/367_intro_box_news_skin_report.md` ≤70줄: 3줄 요약 → 시작/끝 HEAD → 바꾼 것 표 → **스킨 토큰 표(info vs news_studio, 값 그대로)** → G1~G13(G5 12칸 표 **두 테마**) → 4-zero → 남은 일 → `RESULT`.
+- 드라이브 `D="/g/내 드라이브/shorts-queue/director_compare_367"` (마운트 없으면 `drive:"missing"`):
+  `mkdir -p "$D/preview_info" "$D/preview_news"` → `final_367_news.mp4` · `compare_info_vs_news_367.png` · `qa_367_news.json` · `storyboard.json` · `props_info.json` · `props_news.json` · `ack_fusion_367.json` · `preview_info/f*.png` · `preview_news/f*.png`.
+- 커밋: `git add studio/fusion docs/specs/storyboard_364_fusion_news.json tests/test_fusion_news_layout.py docs/reports/367_intro_box_news_skin_report.md` → `git commit -m "feat(367): C1 도입 수치 박스 확대(최저 배지·금색 카드) + theme(info/news_studio) 스킨 분리·news_studio 렌더"` → `$PY tools/git_push_locked.py`.
+- `RESULT`: `{"ok":true,"theme_default":"info","themes":["info","news_studio"],"frames":569,"gates":"x/13","fail":["G3"],"density":{"info_min_cell_pct":0,"news_min_cell_pct":0},"intro_box":{"tag_font":48,"headline_l2_font":100,"badge":"최저"},"render_count":1,"drive":"director_compare_367","turns":0,"head":"<sha>"}` (값은 실측으로 채운다).
+
+## 7. 남은 일·주의
+1. `#366` 은 3분, `#365` 는 38턴을 썼다. 이번엔 **20턴 하드** — 넘길 것 같으면 **스틸 확인 단계에서 멈춰 보고**한다(§0-1).
+2. `info` 영상은 만들지 않는다(스틸만). `#366` 이 이미 승인된 `info` 톤의 기준본이다.
+3. C2·C3·C4 는 좌표·요소를 **손대지 않는다**. 스킨 색만 바뀐다.
+4. `facts`·`format`·`audio` 블록, TTS, 배경·캐릭터 해시는 **불변**(G11 이 해시를 본다).
+5. 다음 작업(`#368`)에서 `좌우 비교 · 타임라인 · 요약 CTA · 오프닝 징글` 을 붙인다 — 이번 범위 밖.
