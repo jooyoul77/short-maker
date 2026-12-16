@@ -25,9 +25,11 @@
 | 응답 필드 | 최종 답 `message.content` / 추론 `message.reasoning_content` / 추론 토큰 `usage.reasoning_tokens` **(최상위, `usage.completion_tokens_details` 는 `null`)** | 응답 예시 |
 | 출력 앞 개행 | `content` 가 `"\n\n"` 로 시작할 수 있다 → `.strip()` 필수(기존 코드가 이미 함) | 같은 문서 |
 | 실호출 | 13:30 KST · `max_tokens=256`·`reasoning_effort=low` → **HTTP 200, `content` 비고 `reasoning_content` 만** 채워짐 | 주열님 키로 1회 확인 |
+| 2048 예산 | **26.79초에 `reasoning_tokens: 2054` 만 쓰고 `content` 가 빈 문자열**(2026-12-16 직접 테스트) | 주열님 실측 |
+| 4096 예산 | **60초 타임아웃**(같은 테스트) → 타임아웃을 120초로 두지 않으면 잘린다 | 주열님 실측 |
 | 429 | 레이트리밋. 헤더 `retry-after`, `x-{second\|minute\|day}-rate-limit*`(예시값 분 60·일 86400) | `…/rate-limits` |
 
-- **따라서 `max_tokens >= 2048` 하한이 필수다**(256 으로는 답이 사라진다). 하한은 `MIN_TOKENS` 에 넣어 기존 1회 재시도(예산 2배) 로직을 그대로 태운다.
+- **따라서 `max_tokens >= 4096` 하한이 필수다**: 256·2048 은 추론이 예산을 다 먹어 `content` 가 빈다(2048 실측: 26.79초 · `reasoning_tokens 2054` · 빈 content). 4096 은 60초가 걸렸으므로 **`EXAONE_TIMEOUT=120` 도 함께 필수**다. 하한은 `MIN_TOKENS` 에 넣어 기존 1회 재시도(예산 2배 → 8192) 로직을 그대로 태운다.
 - 약관 세부(무료 범위·비상업 여부)는 **확인하지 못했다** → §7 보고서에 "약관 미확인"으로 적는다. 상업 산출물 경로에 **강제로 넣지 않는다**(§8-3).
 
 ## 0-2. 역할·턴 예산 (`STANDARDS.md` §0)
@@ -43,7 +45,7 @@
 
 `#360` 설계서 형식(목적·범위 / 상수 / 함수 계약 표 / 실패 시 동작 / 테스트 계약 / 게이트) 그대로. 반드시 담을 것:
 
-1. **상수**: `EXAONE_API`·`EXAONE_TIMEOUT`·`EXAONE_MODELS=("k-exaone",)`·`MIN_TOKENS["exaone"]=2048`·`MODELS_ENV["exaone"]="EXAONE_MODELS"`.
+1. **상수**: `EXAONE_API`·`EXAONE_TIMEOUT=120`·`EXAONE_MODELS=("k-exaone",)`·`MIN_TOKENS["exaone"]=4096`·`MODELS_ENV["exaone"]="EXAONE_MODELS"`.
 2. **`FALLBACKS` 순서**: `groq → openrouter → nvidia → **exaone** → ollama`. exaone 은 **키가 없으면 조용히 건너뛴다**(기존 `if kname and not key: continue` 그대로).
 3. **`_openai_chat` 계약**: `prov` 판정에 `exaone`, `reasoning_effort` 는 **exaone 에만** 넣는다(NIM 이 `response_format` 을 400 으로 거절한 전례 — 모르는 필드는 다른 제공자에 보내지 않는다), 추론 토큰은 `usage.completion_tokens_details.reasoning_tokens or usage.reasoning_tokens`.
 4. **`cloud_first()` 계약**: `SHORTS_CLOUD_FIRST=1/true/yes/on` → `generate()` 가 `_local_first()` 를 **부르지 않는다**. **`_local_first()` 자체는 손대지 않는다**(`FALLBACK_CODER_LOCAL_ONLY`·`#330` 회귀 보존). `FALLBACK_CODER_LOCAL_ONLY=1` 이 켜져 있으면 그쪽이 이긴다(로컬만).
@@ -56,9 +58,9 @@
 
 | # | 테스트 | 단언(요지) |
 |---|---|---|
-| 1 | `test_order_and_constants` | `FALLBACKS` == `["groq","openrouter","nvidia","exaone","ollama"]` · `EXAONE_MODELS==("k-exaone",)` · `EXAONE_API` 값 · `MIN_TOKENS["exaone"]==2048` |
+| 1 | `test_order_and_constants` | `FALLBACKS` == `["groq","openrouter","nvidia","exaone","ollama"]` · `EXAONE_MODELS==("k-exaone",)` · `EXAONE_API` 값 · `MIN_TOKENS["exaone"]==4096` |
 | 2 | `test_no_key_skips_exaone_silently` | 키 없음 → `exaone` 요청 0회, `fallbacks==[]` (조용히 건너뜀) |
-| 3 | `test_exaone_success_after_gemini_fail` | gemini 500 → `provider=="exaone"`, `model=="k-exaone"`, `Authorization == f"Bearer {EXKEY}"`, `max_tokens >= 2048`, `reasoning_effort=="low"` |
+| 3 | `test_exaone_success_after_gemini_fail` | gemini 500 → `provider=="exaone"`, `model=="k-exaone"`, `Authorization == f"Bearer {EXKEY}"`, `max_tokens >= 4096`(2048 은 추론이 다 먹는다), `reasoning_effort=="low"` |
 | 4 | `test_exaone_reasoning_effort_env` | `EXAONE_REASONING_EFFORT=high` → body 값 `high` |
 | 5 | `test_reasoning_effort_not_sent_to_other_providers` | groq body 에 `reasoning_effort` 없음 |
 | 6 | `test_json_mode_400_retries_without_response_format` | `LLM_FALLBACK_JSON=1` + 400(`response_format`) → 2번째 요청엔 `response_format` 없음, 성공 |
@@ -120,7 +122,7 @@ $PY -m pytest tests/test_exaone_fallback_372.py -q 2>&1 | tail -5      # 각 청
  GROQ_MODELS = ("openai/gpt-oss-120b", "openai/gpt-oss-20b")
  OPENROUTER_MODELS = ("meta/muse-ember-1.1:free", "google/gemma-4-31b-it:free", "z-ai/glm-5.3:free")
 -MIN_TOKENS = {"openrouter": 1024, "nvidia": 2048}   # reasoning 모델은 짧은 예산이면 content 가 null
-+MIN_TOKENS = {"openrouter": 1024, "nvidia": 2048, "exaone": 2048}   # reasoning 모델은 짧은 예산이면 content 가 null
++MIN_TOKENS = {"openrouter": 1024, "nvidia": 2048, "exaone": 4096}   # reasoning 모델은 짧은 예산이면 content 가 null
  
  # 작업 #332: 4단 NVIDIA NIM · 5단 로컬 Ollama (llama-3.3-70b-instruct 는 410 EOL — 넣지 않는다)
  NVIDIA_API = "https://integrate.api.nvidia.com/v1/chat/completions"
@@ -244,7 +246,7 @@ $PY -m pytest tests/test_exaone_fallback_372.py -q 2>&1 | tail -5      # 각 청
              t0 = time.time()
 -            text, err = _openai_chat(url, k, "핑이라고만 답해", m, {} if n == "openrouter" else {"maxOutputTokens": 64}, None)
 +            text, err = _openai_chat(url, k, "핑이라고만 답해", m,
-+                                     {} if n == "openrouter" else {"maxOutputTokens": 64 if n != "exaone" else 2048}, None)
++                                     {} if n == "openrouter" else {"maxOutputTokens": 64 if n != "exaone" else 4096}, None)
              head = (text or err or "").replace(chr(10), " ")[:40]
              print(f"{n}: {'ok' if text else '실패'} · {m} · {head} · {time.time() - t0:.1f}s")
 ```
@@ -299,9 +301,9 @@ hunk 별 요약(코더 task 파일에 함께 적어 준다):
 
 | hunk | 무엇 | 왜 |
 |---|---|---|
-| `MIN_TOKENS` | `"exaone": 2048` | 256토큰 실호출에서 `content` 가 비었다 → 하한 + 기존 1회 재시도(2배) 활용 |
-| 상수 블록 | `EXAONE_API`·`EXAONE_TIMEOUT=120`·`EXAONE_MODELS` | 문서 근거. 120초는 **추정**(추론이 항상 돌아 45초 기본값은 짧다 — 실측 아님) |
-| `MODELS_ENV`·`FALLBACKS` | exaone 을 nvidia 뒤·ollama 앞 | 요청된 체인 순서, **Ollama 는 그대로 마지막** |
+| `MIN_TOKENS` | `"exaone": 4096` | **2048 로는 26.79초에 추론 토큰 2054 만 쓰고 content 가 빈 문자열**(실측) → 4096 하한 + 기존 1회 재시도(2배) |
+| 상수 블록 | `EXAONE_API`·`EXAONE_TIMEOUT=120`·`EXAONE_MODELS` | 문서 근거 + **4096 예산에서 60초 타임아웃 실측** → 120초 필수(45초 기본값 불가) |
+| `MODELS_ENV`·`FALLBACKS` | exaone 을 nvidia 뒤·ollama 앞 | 요청된 체인 순서 유지 — **빠른 Groq·OpenRouter·NVIDIA 가 먼저** 처리하게 두고, **Ollama 는 그대로 마지막** |
 | `SECRET_PATTERNS` | `sk-[A-Za-z0-9_-]{20,}` → `<key>` | 현재 패턴은 **하이픈 섞인 키를 못 잡는다**(키 누출 방지) |
 | `default_transport` | exaone 타임아웃 | 위와 같음(추정) |
 | `prov` 판정 | `"exaone"` | 하한·재시도·JSON 거절 대응이 exaone 에 걸리게 |
@@ -309,7 +311,7 @@ hunk 별 요약(코더 task 파일에 함께 적어 준다):
 | `used` | `usage.reasoning_tokens` 최상위 폴백 | exaone 은 `completion_tokens_details` 가 `null` → 재시도가 안 걸리던 문제 |
 | 400 `response_format` | exaone 포함 재시도 | NIM 과 같은 방어(미지원 시 1회만 빼고 재시도) |
 | `cloud_first()`·`generate()` | `SHORTS_CLOUD_FIRST` 면 `_local_first` 생략 | **`_local_first` 자체는 불변** → 기본값·#330·`LOCAL_ONLY` 보존 |
-| `--check`/`--live` | exaone 상태 줄·실호출 1건 | `--check` 에 마스킹 상태가 보여야 한다(요건) |
+| `--check`/`--live` | exaone 상태 줄·실호출 1건(`maxOutputTokens` 4096) | `--check` 에 마스킹 상태가 보여야 한다(요건) |
 | `fallback_coder` | `available()`·`--cloud-first`·`--check` 줄 | 옵션 이름 그대로 제공 |
 
 ## 4. 기존 테스트 — **상수 스냅샷 2줄만** 갱신한다
@@ -322,7 +324,7 @@ new:     assert [f[0] for f in gt.FALLBACKS] == ["groq", "openrouter", "nvidia",
 
 tests/test_muse_ember_338.py
 old:     assert gt.MIN_TOKENS == {"openrouter": 1024, "nvidia": 2048}
-new:     assert gt.MIN_TOKENS == {"openrouter": 1024, "nvidia": 2048, "exaone": 2048}
+new:     assert gt.MIN_TOKENS == {"openrouter": 1024, "nvidia": 2048, "exaone": 4096}
 ```
 - **`tests/test_gemini_fallback_330.py` 는 한 글자도 고치지 않는다.** 이 파일이 깨지면 구현이 틀린 것이다(되돌려 원인부터 본다).
 - 위 두 줄은 클로드가 직접 고쳐도 된다(테스트 계약의 일부).
