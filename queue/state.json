@@ -5992,29 +5992,31 @@
     "qk_2877d43a1d0a3e07": {
       "name": "claude_task_371_light_hypit_doctor_probe.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:8648:2026-12-16T00:51:14",
-        "pid": 8648,
-        "acquired_at": "2026-12-16 13:34:12",
-        "expires_at": "2026-12-16 13:44:12",
-        "renewed_at": "2026-12-16 13:34:12"
-      },
+      "lease": null,
       "created_at": "2026-12-16 13:34:10",
-      "updated_at": "2026-12-16 13:34:12",
+      "updated_at": "2026-12-16 13:34:53",
       "pending_since": "2026-12-16 13:34:10",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 38,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261216-133415_claude_task_371_light_hypit_doctor_probe_result.log",
+        "outputs": [
+          "status.json"
+        ],
+        "finished_at": "2026-12-16 13:34:53"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-16 13:30:56"
+    "last_success_at": "2026-12-16 13:34:53"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
