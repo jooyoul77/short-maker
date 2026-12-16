@@ -1,0 +1,112 @@
+# 작업 #387c — 연출 의도 문장 잘림(중간 끊김) 수정 — `/no_think` 기본화·num_predict 480 + 문장 완결 게이트 → 9/9 완결 재실측
+
+작성: 금떵이 2026-12-17 07:5x KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 시작 기준 HEAD `887f208`(#387b 완료, 실행 전 `git pull --ff-only` 후 실제 시작 HEAD 를 보고서에 적는다)
+성격: **#387b 의 마무리 수정 1건.** 클로드 = 진단·계약·테스트 추가·게이트·보고. 구현 수정(`scripts/rv_sian_html.py` 약 25줄) = **`studio.fallback_coder` 무료 체인**(2~3장). 유료 0원 · 새 API 키 0.
+한 줄: #387b 는 9/9 를 채웠지만 **#2 `"…시청자가 불"`·#4 `"…새로운"`·#5 `"…자연스럽"`·#6·#9** 처럼 **문장이 중간에서 끊겼다**. #387b 진단표가 원인을 확정했다 — thinking 이 예산을 먹지 않는 **`/no_think` 접두(변형 C)에서만 답이 나왔고**, 지금 사다리는 그 단계가 **3번째**라 앞 두 단계(320·600)에서 잘린 답이 그대로 통과했다. **`/no_think` 를 1단계 기본으로 올리고 `num_predict 480 → 700`** 으로 주며, **문장 완결 게이트**(끝맺음 확인·마지막 완결 문장으로 자르기)를 넣어 9컷을 다시 뽑는다.
+
+> 앞 순서: `queue/orders/claude_task_385c_wan22_5b_fp8_run.txt`(Wan2.2 3차, ComfyUI 기기동 실패로 곧 끝날 가능성)가 먼저다. **건드리지 않는다.**
+> 금떵이 검수(2026-12-17 07:42, 드라이브 `rv_batch_387` 원문): meta `{shots 9, filled 9, failed 0, prompt_version p2, sources {content 9}}` · HTML `class="intent"` 9/9 · 그러나 `#2` 40자 `"…시청자가 불"` · `#4` 33자 `"…새로운"` · `#5` 97자 `"…자연스럽"` · `#1` `"흉(훅)"` 오타. → **"채워짐"은 충족, "읽히는 문장"은 미충족.**
+
+## 0. 목적·상한·금지·보고
+1. **산출 4**
+   - (a) 구현 수정 `scripts/rv_sian_html.py` (코더) — `_ask_one` 사다리 순서·예산, `looks_complete`·`trim_to_last_sentence`, `prompt_version "p3"`
+   - (b) 테스트 추가 `tests/test_rv_intent_387.py` (**26 → 30개 이상**, 기존 삭제·약화 금지)
+   - (c) 재실측 `D:\cache\rv_kIpu42HysIo` → 9컷 **완결 문장** → 드라이브 `ref_reports/rv_batch_387/` 갱신
+   - (d) 보고서 `docs/reports/387c_rv_intent_complete_report.md` + 커밋·푸시 + `RESULT` 1줄
+2. **고칠 파일**: `scripts/rv_sian_html.py`(코더, §2-B 3지점) · `tests/test_rv_intent_387.py`(클로드, 추가만) · `docs/reports/387c_rv_intent_complete_report.md`(신규) · `docs/specs/387_coder_tasks/R*.txt`(재수리) · `docs/specs/387_rv_intent_analysis.md`(§10 추가). 그 밖 수정 금지(`queue/**`·`studio/**`·다른 `scripts/**`·기존 다른 테스트·`.env`).
+3. **상한**: 클로드 6턴 목표·8턴 하드 · 셸 40회 · 전체 45분 · 코더 ≤12회.
+4. **금지**: 모델 교체·`ollama pull`·테스트 약화·`git add -A`·`push --force`·mp4/png stage·`queue/` stage·콘솔 이모지·`→`(cp949).
+5. **롤백**: `git revert <보고서 sha>` (드라이브는 `_prev387c/` 에 현재 2파일을 먼저 복사).
+6. **보고 6필드** + ⑦9컷 표(컷·np·완결 여부·**끝 15자**·의도 전문) + ⑧코더 청크표.
+
+## 1. 이미 확인된 사실 — 재조사 금지
+1. **#387b 진단표**(같은 PC, ollama 0.40.22): `#4` 프롬프트에서 A(`think:false, 320`) = `done_reason length`·eval 320·thinking 1467자·content **0자** / B(600) = eval 600·thinking 2162자·content **0자** / C(`/no_think` + 320) = eval 320·thinking 1222자·content **92자(문장 잘림)** / D(thinking 마지막 문장 추출) = 후보 2문장.
+   - 결론: **`/no_think` 접두가 답을 낸다.** 다만 320 은 답까지 못 간다 → **480~700** 필요. thinking 자체는 `/no_think` 에서도 일부 남지만(content 92자 나옴) 답을 막지는 않는다.
+2. **현재 `_ask_one`(HEAD `887f208`)**: 1) 320 → 2) 600 → 3) `/no_think`+320 → 4) thinking 추출. `clean_intent` 후 **15자 이상이면 통과**(끝맺음 검사 없음) → 중간에 잘린 33~97자 답이 그대로 저장됐다.
+3. **`INTENT_MAX_CHARS = 140`**(넘으면 `…` 붙여 자름) — 이번 잘림과는 무관(잘린 답은 140자 미만).
+4. **테스트**: `tests/test_rv_intent_387.py` 26 passed(그중 `test_ask_ladder_uses_longer_budget_then_no_think` 가 320→600→`/no_think` 순서를 고정하고 있다 — **이 테스트는 새 순서에 맞춰 숫자·순서만 수정**한다. 삭제 금지). `tests/test_rv_sian_html.py` 10 passed.
+5. **실측 대상**: `D:\cache\rv_kIpu42HysIo`(9샷·17.97초·전사 3구간). `#4`(4.27~5.10)·`#2`(1.53~2.57)는 시작 대사가 없고 `overlap` 만 있다.
+
+## 2. 계약
+
+### 2-A. 상수
+- `INTENT_PROMPT_VERSION = "p3"`
+- `INTENT_NUM_PREDICT = 320` **유지**(기본 payload 계약·기존 테스트), 추가 `INTENT_NO_THINK_PREDICT = 480`, `INTENT_NO_THINK_LONG_PREDICT = 700`
+- `INTENT_NO_THINK_PREFIX = "/no_think\n"` (이미 있으면 그대로)
+
+### 2-B. 구현 3지점 (코더)
+1. **`_ask_one` 사다리 순서·예산 교체**:
+   ```
+   1) prompt = INTENT_NO_THINK_PREFIX + prompt, num_predict = INTENT_NO_THINK_PREDICT (480)
+   2) prompt = INTENT_NO_THINK_PREFIX + prompt, num_predict = INTENT_NO_THINK_LONG_PREDICT (700)
+   3) prompt = 원문, num_predict = INTENT_RETRY_PREDICT (400)
+   4) 위 3응답 중 thinking 이 가장 긴 것에서 마지막 한글 문장 추출(기존 필터 유지)
+   각 단계: content → clean_intent → **완결 게이트**. 통과 못 하면 다음 단계.
+   ```
+2. **완결 게이트(새 함수 2개)**:
+   ```python
+   SENT_END = (".", "!", "?", "…", "”", "’", ")", "다", "요", "죠", "음", "임", "함", "까", "네", "지")
+
+   def looks_complete(s: str) -> bool:
+       """문장이 끝맺음으로 끝나는가. 마지막 글자가 SENT_END 중 하나면 True, 아니면 False."""
+
+   def trim_to_last_sentence(s: str) -> str:
+       """마지막 문장 끝(. ! ? …) 까지만 남긴다(뒤에 붙은 미완성 꼬리 제거).
+       남는 길이가 INTENT_MIN_CHARS(15) 미만이면 \"\" 를 돌려준다."""
+   ```
+   `_ask_one` 은 단계별로 `intent = clean_intent(content)` → `if intent and not looks_complete(intent): intent = trim_to_last_sentence(intent)` → `15자 이상` 이면 채택(`"trimmed": True`), 아니면 다음 단계. 최종 반환 dict 에 `"trimmed"` 추가(기존 키 유지).
+3. **`analyze_intents`**: entry 에 `"trimmed"` 저장(있으면). `meta` 키는 그대로.
+
+### 2-C. 테스트 추가 (+4개 이상, 기존 26 유지·수정은 §1-4 의 1개만)
+```python
+def test_looks_complete_and_trim():
+    assert rv.looks_complete("이 화면은 제품을 보여줍니다.")
+    assert rv.looks_complete("구매를 이끕니다")
+    assert not rv.looks_complete("이 화면은 제품을 보여주며, 새로운")
+    assert rv.trim_to_last_sentence("이 화면은 A를 보여줍니다. 그리고 B") == "이 화면은 A를 보여줍니다."
+    assert rv.trim_to_last_sentence("짧은") == ""
+
+def test_ask_starts_with_no_think_and_480():
+    # chat 이 정상 완결 답을 준다 → calls[0]["messages"][0]["content"].startswith("/no_think")
+    # calls[0]["options"]["num_predict"] == rv.INTENT_NO_THINK_PREDICT == 480, attempts == 1
+
+def test_ask_second_step_uses_700():
+    # 1단계 빈 값 → 2단계 700 + /no_think 접두 유지, 2단계에서 완결 답
+
+def test_ask_trims_tail_and_marks():
+    # chat 이 "이 화면은 A를 보여줍니다. 그리고 B" 를 준다 → intent 가 "...보여줍니다." 이고 trimmed is True
+```
+
+### 2-D. 코더 지시서(2장, 20~25줄)
+| 청크 | 내용 | 앵커 |
+|---|---|---|
+| R0 | 상수(`p3`·480·700) | old `INTENT_PROMPT_VERSION = "p2"` / `INTENT_RETRY_LONG_PREDICT` 부근 |
+| R1 | `SENT_END`·`looks_complete`·`trim_to_last_sentence` + `_ask_one` 사다리 교체 | old `def _ask_one(...)` ~ `def analyze_intents(` 사이 전체 |
+
+## 3. 동작 규칙
+1. 9컷 모두 `ok true`·`intent` 15~140자·한글·**끝맺음으로 끝난다**(`looks_complete` True).
+2. `trimmed` 는 몇 개인지 보고. 최종 답이 모두 1~4단계 중 어디서 나왔는지(단계별 개수) 적는다.
+3. 실패가 남으면 사실대로(`RESULT.ok=false`). 사다리를 더 늘리지 않는다.
+
+## 4. 게이트 G0~G8
+- **G0** HEAD·바뀐 파일 = §0-2. **G1** `pytest -q tests/test_rv_intent_387.py` → **≥30 passed**. **G2** `tests/test_rv_sian_html.py` → 10 passed.
+- **G3** `rv.INTENT_PROMPT_VERSION == "p3"`·480·700 출력. **G4** 실측 9/9 + 단계 분포 + `trimmed` 수.
+- **G5** HTML: `class="intent"` 9 · `card` 9 · `http://` 0 · 9개 모두 `looks_complete` True · `#2`·`#4` 가 각각 30자 초과 완결 문장.
+- **G6** 캐시 재실행 `asked 0`. **G7** 드라이브 `rv_batch_387/`: `_prev387c/` 에 현재 2파일 보존 + 최상위 `intent_analysis.json`·`sian_kIpu42HysIo_intent.html`(덮어쓰기)·`rv_intent_387c_report.json`·`rv_intent_387c_report.md` 바이트 일치. **G8** 보고서 커밋·푸시 + `RESULT`.
+
+## 5. 실행
+```bash
+$PY scripts/rv_sian_html.py --workdir D:/cache/rv_kIpu42HysIo \
+  --out D:/cache/rv_kIpu42HysIo/sian_kIpu42HysIo_intent.html \
+  --url https://youtube.com/shorts/kIpu42HysIo --analyze-intent
+```
+(p3 라 캐시 키가 새로 생겨 9컷 전부 재분석된다. `--intent-force` 는 쓰지 않는다 — #387b 에서 캐시를 실패로 덮어쓴 부작용이 있었다.)
+
+## 6. 실패했을 때
+- 4단계까지 가도 미완결: 그 샷의 원시 응답(단계·eval·content 길이·끝 30자)을 표로 붙이고 `ok:false`. 더 손대지 않는다.
+- Ollama 꺼짐: rc 3, HTML 은 `--no-intent`. 테스트 새로 깨짐: 그 항목 빼고 나머지 커밋 + 사유 1줄.
+
+## 7. RESULT
+```json
+RESULT {"ok":true,"task":"387c","sample":"kIpu42HysIo","shots":9,"filled":9,"complete":9,"trimmed":0,"stages":{"1":9,"2":0,"3":0,"4":0},"prompt_version":"p3","new_tests":"n passed","regression":"10 passed","html_bytes":0,"intent_json_bytes":0,"drive_dir":"shorts-queue/ref_reports/rv_batch_387/","report":"ok","start_head":"<HEAD>","end_head":"see git log"}
+```
