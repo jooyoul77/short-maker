@@ -10,6 +10,7 @@
 단계 2 (3축 의도 분석, 클로드 0회):
   - studio.gemini_text.generate(SHORTS_CLOUD_FIRST=1) → 무료 체인(Gemini→Groq→OpenRouter→NVIDIA→K-EXAONE→Ollama)
   - 3축 JSON(video_and_effects / voice_delivery / borrowed_sources) → studio.ref_db 저장
+  - 통합 호출 2회가 모두 JSON 파싱에 실패하면 3축 분할 폴백(축별 소형 프롬프트 3회)으로 복구한다.
 """
 from __future__ import annotations
 
@@ -284,6 +285,15 @@ AXES_SCHEMA = {
 }
 
 
+# 롱폼(9분 이상) 신호를 그대로 다 나열하면 무료 모델 응답 JSON 이 7,000~8,000자로 폭주하다 끝이 깨진다.
+# 배열은 대표 샘플만, 문자열은 짧게 — 출력 3,000자 이내로 눌러 파싱 성공률을 올린다.
+ITEMS_LIMIT_HINT = (
+    "[분량 제한] 배열 항목은 축마다 대표 샘플 최대 8~10개만 쓴다(cuts·transitions·zooms·sfx·bgm·utterances·"
+    "stress·rules_extracted·borrowed_sources 각각). 9분 이상 긴 영상은 신호를 균등 간격으로 골라 대표 컷 8~10개만 "
+    "쓰고 전체를 나열하지 마라. 문자열 값은 20자 이내, 중첩은 1단계까지만. 출력 JSON 전체는 3,000자 이내로 유지하라."
+)
+
+
 def build_prompt(signals: dict) -> str:
     sig = json.dumps(signals, ensure_ascii=False)[:12000]
     return (
@@ -293,24 +303,110 @@ def build_prompt(signals: dict) -> str:
         "축 ① video_and_effects: 왜 여기서 컷/전환/효과를 줬는지(intent, psy). "
         "축 ② voice_delivery: utterances[].stress 로 왜 여기서 쉬고 강세를 줬는지(pause_ms_before/after, level, rate, pitch, reason), rules_extracted. "
         "축 ③ borrowed_sources: 어떤 자료(기사 캡처·차트·보도 사진·인용)를 어디서 어떻게 차용했는지(kind, at, dur, provenance, credit_shown, credit_text, license_pattern, note).\n"
+        f"{ITEMS_LIMIT_HINT}\n"
         f"형식 예시(값은 자리 표시): {json.dumps(AXES_SCHEMA, ensure_ascii=False)}\n"
         f"[신호] {sig}\n"
         "출력은 최상위 키가 hook, video_and_effects, voice_delivery, borrowed_sources, remotion_mapping, quality 인 JSON 하나."
     )
 
 
-def parse_llm_json(text: str) -> dict:
+# ── LLM JSON 추출·복구 ────────────────────────────────────────────────────────
+_FENCE_HEAD_RE = re.compile(r"^```[A-Za-z0-9_+-]*\s*")
+_FENCE_TAIL_RE = re.compile(r"\s*```\s*$")
+_TRAILING_COMMA_RE = re.compile(r",(\s*[\]}])")
+_DANGLING_KEY_RE = re.compile(r'[,{]\s*"[^"\n]{0,120}"\s*:\s*$')
+
+
+def _strip_code_fence(text: str) -> str:
+    """앞뒤 ```json ... ``` 코드펜스를 벗긴다."""
     t = (text or "").strip()
     if t.startswith("```"):
-        t = re.sub(r"^```[A-Za-z0-9_-]*\s*", "", t)
-        t = re.sub(r"\s*```$", "", t).strip()
-    i, j = t.find("{"), t.rfind("}")
-    if i < 0 or j <= i:
+        t = _FENCE_TAIL_RE.sub("", _FENCE_HEAD_RE.sub("", t, count=1))
+    return t.strip()
+
+
+def _repair_trailing_commas(text: str) -> str:
+    """`{"a": 1,}` · `[1, 2,]` 같은 trailing comma 를 정리한다."""
+    return _TRAILING_COMMA_RE.sub(r"\1", text)
+
+
+def _drop_dangling_key(text: str) -> str:
+    """출력이 잘려 값 없이 끝난 마지막 키(`, "cuts":`)를 버린다."""
+    return _DANGLING_KEY_RE.sub("", text)
+
+
+def _close_truncated(text: str) -> str:
+    """출력 한도로 잘린 JSON 을 닫아 본다(열린 문자열·괄호 보정)."""
+    stack: list[str] = []
+    in_str = esc = False
+    for ch in text:
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch in "{[":
+            stack.append("}" if ch == "{" else "]")
+        elif ch == "}":
+            if stack and stack[-1] == "}":
+                stack.pop()
+        elif ch == "]":
+            if stack and stack[-1] == "]":
+                stack.pop()
+    out = text + ('"' if in_str else "")
+    out = re.sub(r"[,\s]+$", "", out)
+    return out + "".join(reversed(stack))
+
+
+def _json_candidates(body: str) -> list[str]:
+    """그대로 → trailing comma 정리 → 잘린 JSON 닫기 → 값 없는 마지막 키 버리기 순으로 후보를 만든다."""
+    out: list[str] = []
+
+    def add(s: str) -> None:
+        s = (s or "").strip()
+        if s and s not in out:
+            out.append(s)
+
+    for base in (body, _repair_trailing_commas(body)):
+        add(base)
+        add(_close_truncated(base))
+        add(_close_truncated(_drop_dangling_key(_repair_trailing_commas(base))))
+    return out
+
+
+def _extract_json(raw: str) -> dict:
+    """LLM 응답 → dict. 코드펜스 제거 + `{...}` 추출 + 흔한 문법 실수 보정.
+
+    실패 원인은 대개 끝부분이다 — trailing comma, 문자열/괄호 미닫힘(출력 한도로 잘림),
+    값 없이 끝난 키. 후보를 순서대로 시도해 가장 먼저 파싱되는 dict 를 쓴다.
+    """
+    t = _strip_code_fence(raw)
+    i = t.find("{")
+    if i < 0:
         raise ValueError("JSON 객체를 찾지 못했다")
-    obj = json.loads(t[i:j + 1])
-    if not isinstance(obj, dict):
-        raise ValueError("JSON 최상위가 객체가 아니다")
-    return obj
+    j = t.rfind("}")
+    body = t[i:j + 1] if j > i else t[i:]
+    last = "빈 응답"
+    for cand in _json_candidates(body):
+        try:
+            obj = json.loads(cand)
+        except ValueError as e:  # json.JSONDecodeError
+            last = f"{type(e).__name__}: {e}"
+            continue
+        if isinstance(obj, dict):
+            return obj
+        last = "JSON 최상위가 객체가 아니다"
+    raise ValueError(f"JSON 파싱 실패: {last}")
+
+
+def parse_llm_json(text: str) -> dict:
+    """LLM 응답 문자열 → dict(내부는 _extract_json). 기존 호출부 호환용 이름."""
+    return _extract_json(text)
 
 
 def normalize_axes(axes: dict) -> dict:
@@ -344,11 +440,141 @@ def normalize_axes(axes: dict) -> dict:
     }
 
 
-def analyze_three_axes(signals: dict, *, prompt: str | None = None, generate_fn=None) -> tuple[dict, dict]:
-    """무료 체인으로 3축 JSON 생성. 파싱 실패 시 1회 복구 재시도. 클로드 호출 없음."""
+AXIS_SPLIT_ORDER = ("video_and_effects", "voice_delivery", "borrowed_sources")
+SPLIT_SIGNAL_CHARS = 2000
+
+# 3축 분할 폴백용 소형 프롬프트 — 축별 (요청문, 출력 형식, 신호로 넘길 키)
+AXIS_SPLIT_SPECS: dict[str, tuple[str, dict, tuple[str, ...]]] = {
+    "video_and_effects": (
+        "cuts(최대 10)·transitions(최대 8)·zooms(최대 6)·sfx(최대 8)·bgm(최대 4)·captions 만 채운다. "
+        "컷마다 왜 그렇게 잘랐는지(intent·psy)를 20자 이내로 적는다.",
+        {"video_and_effects": AXES_SCHEMA["video_and_effects"]},
+        ("video_id", "title", "duration_sec", "scene_change_sec", "silences", "prosody"),
+    ),
+    "voice_delivery": (
+        "voice·utterances(최대 8)·rules_extracted(최대 5) 만 채운다. utterance 마다 stress 최대 4개, "
+        "왜 쉬고 강세를 줬는지(reason)를 20자 이내로 적는다.",
+        {"voice_delivery": AXES_SCHEMA["voice_delivery"]},
+        ("video_id", "duration_sec", "silences", "prosody", "transcript"),
+    ),
+    "borrowed_sources": (
+        "borrowed_sources(최대 8) 와 hook·remotion_mapping·quality 를 채운다. 차용 자료마다 kind·at·dur·"
+        "provenance·credit_shown·license_pattern 을 짧게 적는다.",
+        {"hook": AXES_SCHEMA["hook"], "borrowed_sources": AXES_SCHEMA["borrowed_sources"],
+         "remotion_mapping": AXES_SCHEMA["remotion_mapping"], "quality": AXES_SCHEMA["quality"]},
+        ("video_id", "title", "duration_sec", "scene_change_sec", "transcript"),
+    ),
+}
+
+
+def _signals_for_axis(signals: dict, keys: tuple[str, ...], limit: int = SPLIT_SIGNAL_CHARS) -> str:
+    """축별 분할 호출에 필요한 신호만 추려 2KB 안쪽으로 줄인다."""
+    sig = signals or {}
+    sub = {k: sig.get(k) for k in keys if k in sig}
+    s = json.dumps(sub, ensure_ascii=False)
+    return s if len(s) <= limit else s[:limit] + "…(이하 생략)"
+
+
+def build_axis_prompt(axis: str, signals: dict) -> str:
+    """3축 분할 폴백의 축별 소형 프롬프트(입력·출력 모두 1~2KB대)."""
+    ask, shape, keys = AXIS_SPLIT_SPECS[axis]
+    return (
+        "너는 유튜브 쇼츠/뉴스 레퍼런스 영상을 3축으로 뜯는 분석기다. "
+        f"이번 호출은 3축 중 '{axis}' 한 축만 뽑는다.\n"
+        f"{ask}\n"
+        "신호에 없는 내용은 지어내지 말고 null 로 둔다. 설명·코드펜스 없이 JSON 객체 하나만 출력하라.\n"
+        f"형식 예시(값은 자리 표시): {json.dumps(shape, ensure_ascii=False)}\n"
+        f"[신호] {_signals_for_axis(signals, keys)}\n"
+        f"출력은 최상위 키 {', '.join(shape)} 만 가진 JSON 하나."
+    )
+
+
+def _merge_axis_parts(parts: dict) -> dict:
+    """축별 응답 3개를 하나의 3축 JSON 으로 합친다(빠진 축은 normalize_axes 가 기본값으로 매운다)."""
+    merged: dict = {}
+    for axis, obj in (parts or {}).items():
+        if not isinstance(obj, dict):
+            continue
+        val = obj.get(axis)
+        if axis == "video_and_effects":
+            merged[axis] = val if isinstance(val, dict) else {
+                k: obj[k] for k in ("cuts", "transitions", "zooms", "sfx", "bgm", "captions") if k in obj}
+        elif axis == "voice_delivery":
+            merged[axis] = val if isinstance(val, dict) else {
+                k: obj[k] for k in ("voice", "utterances", "rules_extracted") if k in obj}
+        else:
+            merged[axis] = val if isinstance(val, list) else []
+    for obj in (parts or {}).values():
+        if not isinstance(obj, dict):
+            continue
+        for k in ("hook", "remotion_mapping", "quality"):
+            if k not in merged and isinstance(obj.get(k), (dict, list)):
+                merged[k] = obj[k]
+    q = merged.get("quality") if isinstance(merged.get("quality"), dict) else {}
+    checks = q.get("manual_check") if isinstance(q.get("manual_check"), list) else []
+    if "3축 분할 폴백(축별 3회 호출)으로 생성" not in checks:
+        checks.append("3축 분할 폴백(축별 3회 호출)으로 생성")
+    q["manual_check"] = checks
+    merged["quality"] = q
+    return merged
+
+
+def analyze_axis_split(signals: dict | None = None, *, generate_fn=None, runs: list | None = None,
+                       first_error: str = "") -> tuple[dict, dict]:
+    """통합 호출이 JSON 파싱에 2회 실패했을 때의 폴백.
+
+    video_and_effects / voice_delivery / borrowed_sources(+hook·remotion_mapping·quality) 3개의
+    소형 프롬프트로 나누어 각각 호출하고(축별 1회 복구 재시도) 합친다.
+    7,700자짜리 응답 하나를 받는 대신 1~2KB 응답 셋을 받으므로 무료 모델 파싱 성공률이 훨씬 높다.
+    """
     gen = generate_fn or gemini_text.generate
+    signals = signals or {}
+    runs = runs if runs is not None else []
+    parts: dict[str, dict] = {}
+    raw_parts: dict[str, str] = {}
+    providers: list[str] = []
+    for axis in AXIS_SPLIT_ORDER:
+        prompt = build_axis_prompt(axis, signals)
+        obj, last_err = None, first_error
+        for attempt in range(2):
+            p = prompt if attempt == 0 else (
+                prompt + "\n\n[복구 재시도] 이전 응답이 JSON 으로 파싱되지 않았다. 오류: " + str(last_err)[:200] +
+                "\n코드펜스·설명 없이 JSON 객체 하나만 다시 출력하라.")
+            r = gen(p, task_type="json") or {}
+            runs.append({"model": r.get("model") or r.get("provider") or "unknown", "at": _now(), "axis": axis})
+            text = r.get("text")
+            if not text:
+                last_err = "빈 응답: " + str(r.get("error") or "")[:200]
+                continue
+            raw_parts[axis] = text
+            try:
+                obj = parse_llm_json(text)
+            except ValueError as e:
+                last_err = f"{type(e).__name__}: {e}"
+                continue
+            providers.append(r.get("provider") or r.get("model") or "unknown")
+            break
+        if not isinstance(obj, dict):
+            raise RuntimeError(f"3축 분할 폴백({axis}) 실패: {str(last_err)[:300]}")
+        parts[axis] = obj
+    axes = _merge_axis_parts(parts)
+    info = {"analyzed_by": "split(3축)", "provider": providers[-1] if providers else None, "model": None,
+            "runs": runs, "split": True, "providers": providers,
+            "raw_text": json.dumps(raw_parts, ensure_ascii=False)[:8000]}
+    return axes, info
+
+
+def analyze_three_axes(signals: dict | None = None, *, prompt: str | None = None,
+                       generate_fn=None) -> tuple[dict, dict]:
+    """무료 체인으로 3축 JSON 생성.
+
+    1차 통합 호출 → JSON 파싱 실패 시 1회 복구 재시도 → 그래도 실패하면 analyze_axis_split
+    (축별 소형 프롬프트 3회) 폴백으로 복구한다. 클로드 호출 없음.
+    """
+    gen = generate_fn or gemini_text.generate
+    signals = signals or {}
     prompt = prompt or build_prompt(signals)
-    runs, last_err, text = [], "", ""
+    runs, last_err, text, saw_text = [], "", "", False
     for attempt in range(2):
         p = prompt if attempt == 0 else (
             prompt + "\n\n[복구 재시도] 이전 응답이 JSON 으로 파싱되지 않았다. 오류: " + last_err[:200] +
@@ -359,6 +585,7 @@ def analyze_three_axes(signals: dict, *, prompt: str | None = None, generate_fn=
             last_err = "빈 응답: " + str(r.get("error") or "")[:200]
             continue
         text = r["text"]
+        saw_text = True
         try:
             axes = parse_llm_json(text)
             info = {"analyzed_by": r.get("provider") or r.get("model") or "unknown",
@@ -366,6 +593,8 @@ def analyze_three_axes(signals: dict, *, prompt: str | None = None, generate_fn=
             return axes, info
         except ValueError as e:
             last_err = f"{type(e).__name__}: {e}"
+    if saw_text:  # 모델이 뭔가 뱉었는데 JSON 이 깨졌다 → 3축 분할로 복구
+        return analyze_axis_split(signals, generate_fn=gen, runs=runs, first_error=last_err)
     raise RuntimeError(f"3축 JSON 파싱 실패(2회): {last_err[:300]}")
 
 

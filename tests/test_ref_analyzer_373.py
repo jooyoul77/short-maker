@@ -443,3 +443,127 @@ def test_run_ytdlp_cookie_fallbacks_mocked(tmp_path, monkeypatch):
     monkeypatch.setattr(ra, "_run", fake_run_other)
     p = ra._run_ytdlp(["--version"], timeout=5)
     assert p.returncode == 1 and len(calls) == 1
+
+
+# ── 긴 영상 JSON 복구(#373 후속): 파서 보강 + 3축 분할 폴백 ────────────────────
+# 실제 실패 문구 재현용 — 콤마가 빠져 어떤 보정으로도 복구되지 않는 응답
+BROKEN_UNIFIED = '{"hook": {"sec": 1.0 "type": "number"}, "video_and_effects": {"cuts": []}}'
+
+
+def _split_payloads():
+    """3축 분할 폴백이 기대하는 축별 응답."""
+    return {
+        "video_and_effects": {"video_and_effects": {
+            "cuts": [{"idx": 1, "start": 0.0, "dur": 2.0, "role": "hook", "shot": "wide"}],
+            "transitions": [{"at": 2.0, "type": "hard_cut", "intent": "리듬"}],
+            "zooms": [], "sfx": [], "bgm": [], "captions": {"pos": "bottom_center"}}},
+        "voice_delivery": {"voice_delivery": {
+            "voice": {"gender": "F", "register": "news_anchor"},
+            "utterances": [{"idx": 1, "start": 0.0, "end": 2.0, "text": "안녕",
+                            "stress": [{"word": "안녕", "at": 0.2, "level": "strong"}]}],
+            "rules_extracted": [{"rule": "r", "when": "w", "apply": "a"}]}},
+        "borrowed_sources": {"hook": {"sec": 0.0, "type": "number", "why": "숫자"},
+                             "borrowed_sources": [{"kind": "stats_chart", "at": 12.0, "dur": 3.0,
+                                                   "provenance": "통계청", "credit_shown": True,
+                                                   "license_pattern": "공공데이터"}],
+                             "remotion_mapping": {"slots": []},
+                             "quality": {"confidence": "mid"}},
+    }
+
+
+def _split_gen(calls, unified_text=BROKEN_UNIFIED, broken_axes=()):
+    """통합 호출은 깨진 JSON, 축별 분할 호출은 정상 JSON 을 돌려주는 가짜 generate."""
+    payloads = _split_payloads()
+
+    def gen(prompt, task_type=None):
+        calls.append(prompt)
+        for ax, obj in payloads.items():
+            if f"'{ax}' 한 축만" in prompt:
+                if ax in broken_axes:
+                    return {"text": BROKEN_UNIFIED, "provider": "groq", "model": ax}
+                return {"text": json.dumps(obj, ensure_ascii=False), "provider": "groq", "model": ax}
+        return {"text": unified_text, "provider": "gemini", "model": "free"}
+
+    return gen
+
+
+def test_parse_llm_json_repairs_trailing_comma_and_truncation():
+    assert ra.parse_llm_json('{"a": [1, 2,], "b": {"c": 3,},}') == {"a": [1, 2], "b": {"c": 3}}
+    assert ra.parse_llm_json('```json\n{"a": 1,}\n```') == {"a": 1}
+    # 출력 한도로 잘린 응답: 열린 문자열·괄호를 닫아 살린다
+    assert ra.parse_llm_json('{"a": {"b": "잘린 문') == {"a": {"b": "잘린 문"}}
+    assert ra.parse_llm_json('{"cuts": [{"idx": 1, "dur": 2.0}, ') == {"cuts": [{"idx": 1, "dur": 2.0}]}
+    # 값 없이 끊긴 마지막 키는 버린다
+    assert ra.parse_llm_json('{"a": 1, "b": ') == {"a": 1}
+    # 복구 불가(콤마 누락)는 그대로 실패 — 진짜 문법 오류를 삼키지 않는다
+    with pytest.raises(ValueError):
+        ra.parse_llm_json(BROKEN_UNIFIED)
+    assert ra._extract_json('{"a": 1}') == {"a": 1}
+
+
+def test_axis_split_fallback_after_two_broken_unified_calls():
+    calls = []
+    gen = _split_gen(calls)
+    axes, info = ra.analyze_three_axes({"video_id": VID, "scene_change_sec": [1.0], "transcript": "자막"},
+                                       generate_fn=gen)
+    assert len(calls) == 5                      # 통합 2회(깨짐) + 축별 3회
+    assert info.get("split") is True and len(info["runs"]) == 5
+    assert [r["axis"] for r in info["runs"][2:]] == list(ra.AXIS_SPLIT_ORDER)
+    # 분할 프롬프트는 작고(1~2KB대), 통합 프롬프트에는 분량 제한 안내가 있다
+    for p in calls[2:]:
+        assert len(p) < 4000
+    assert ra.ITEMS_LIMIT_HINT in calls[0] and ra.ITEMS_LIMIT_HINT in calls[1]
+    # 세 응답이 하나의 3축 JSON 으로 합쳐진다
+    assert axes["video_and_effects"]["cuts"][0]["role"] == "hook"
+    assert axes["voice_delivery"]["utterances"][0]["text"] == "안녕"
+    assert axes["borrowed_sources"][0]["provenance"] == "통계청"
+    assert axes["hook"]["type"] == "number" and axes["quality"]["confidence"] == "mid"
+    assert any("분할 폴백" in m for m in axes["quality"]["manual_check"])
+    # 실제 저장 경로와 같은 정규화·검증을 통과한다
+    rec = ra.build_record(video_id=VID, meta={"title": "긴 영상", "duration": 560},
+                          axes=axes, model_info=info)
+    ref_db.validate_record(rec)
+
+
+def test_axis_split_axis_retries_once_then_fails():
+    """축 하나가 계속 깨지면 그 축에서만 1회 복구 재시도 후 RuntimeError."""
+    payloads = _split_payloads()
+    calls = []
+    seen = {"voice_delivery": 0}
+
+    def gen(prompt, task_type=None):
+        calls.append(prompt)
+        for ax, obj in payloads.items():
+            if f"'{ax}' 한 축만" in prompt:
+                if ax == "voice_delivery":
+                    seen[ax] += 1
+                    if seen[ax] == 1:
+                        return {"text": BROKEN_UNIFIED, "provider": "groq", "model": ax}
+                    assert "복구 재시도" in prompt      # 2차 호출에만 복구 지시가 붙는다
+                return {"text": json.dumps(obj, ensure_ascii=False), "provider": "groq", "model": ax}
+        return {"text": BROKEN_UNIFIED, "provider": "gemini", "model": "free"}
+
+    axes, info = ra.analyze_three_axes({"video_id": VID}, generate_fn=gen)
+    assert len(calls) == 6                          # 통합 2 + 축 3 + 재시도 1
+    assert axes["voice_delivery"]["voice"]["gender"] == "F" and info["split"] is True
+
+    def gen_all_broken(prompt, task_type=None):
+        return {"text": BROKEN_UNIFIED, "provider": "gemini", "model": "free"}
+
+    with pytest.raises(RuntimeError):
+        ra.analyze_three_axes({"video_id": VID}, generate_fn=gen_all_broken)
+
+
+def test_analyze_saves_record_via_axis_split_fallback(tmp_path, monkeypatch, capsys):
+    calls = []
+    gen = _split_gen(calls)
+    work = _mock_pipeline(monkeypatch, tmp_path, [], gen)
+    p = _paths(tmp_path)
+    res = ra.analyze(f"https://youtu.be/{VID}", **p)
+    assert res["ok"] and not work.exists() and len(calls) == 5
+    rec = ref_db.load_record(VID, db_dir=p["db_dir"])
+    assert rec["video_and_effects"]["cuts"][0]["role"] == "hook"
+    assert rec["borrowed_sources"][0]["provenance"] == "통계청"
+    assert rec["quality"]["analyzed_by"].startswith("split")
+    assert ref_db.verify_record(VID, **p)
+    assert f"yt_{VID}" in capsys.readouterr().out
