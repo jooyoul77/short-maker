@@ -1,0 +1,245 @@
+# 작업 #378 — `byjlw/video-analyzer` 영상 분석기를 **D:\ 드라이브에만** 설치 (`D:\tools\video-analyzer` + `.venv` Python 3.12 + 로컬 Ollama `qwen3-vl:8b` 설정 + 모델 캐시 `D:\cache`) + 클로드 토큰 0원 단독 CLI 검증
+
+작성: 금떵이 2026-12-16 17:20 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash
+성격: **설치 작업 1건.** `studio/`·`tests/`·`ai_gateway/` 같은 애플리케이션 코드는 0줄. 리포에는 보고서 1개 + 설치 스크립트 1개(`scripts/setup_video_analyzer_d.ps1`)만 추가한다. 이 작업은 STANDARDS.md §0 의 "단순 셸 설치 작업"이라 클로드가 직접 설치 스크립트를 써도 된다.
+한 줄: `byjlw/video-analyzer`(Apache-2.0 · ★1,633 · 키프레임 + faster-whisper + 로컬 Ollama Vision 으로 `analysis.json` 을 뽑는 검증된 CLI)를 `C:\` 용량을 쓰지 않고 **`D:\tools\video-analyzer`** 에 클론하고, `.venv`(Python 3.12) + `uv pip install .` 로 설치하고, `config/config.json` 을 로컬 Ollama `qwen3-vl:8b`·한국어(`ko`)·출력 `D:` 경로로 준비한 뒤, `video-analyzer --help` 와 **로컬 mp4 1편 스모크(클로드 토큰 0)** 를 실측하고 `docs/reports/378_byjlw_video_analyzer_install_report.md` 로 커밋·푸시한다.
+
+> **주열님 요청(2026-12-16)**: "영상 분석기 2개 스킬 말이야" → 소개한 2종(`kelano86/reverse-video` = `#377`, `byjlw/video-analyzer` = 이 작업 `#378`)을 둘 다 `D:\` 에 설치해 **각각 1편씩 돌려 보고 비교**하려 한다.
+> **선행 `#376`·`#377`**: `#376` 은 `processing`, `#377`(reverse-video 설치)은 이 주문서보다 먼저 `queue/orders` 에 있다. 단일 워커가 순서대로 집으므로 이 작업은 `#377` 완료 뒤 실행된다. `#376`·`#377` 의 파일(`studio/ref_*`, `docs/specs/376_*`, `docs/reports/376_*`, `docs/reports/377_*`, `scripts/setup_reverse_video_d.ps1`, `D:\shorts-maker\.claude\skills\reverse-video`)은 **읽지도 건드리지도 않는다**. `D:\cache\huggingface`·`D:\cache\uv` 는 `#377` 과 **공유**하므로 지우지 않는다.
+
+## 0. 목적·상한·금지·롤백·보고 (고정)
+
+1. **목적 — 산출 5개**
+   - (a) 설치: `D:\tools\video-analyzer` 클론 + `.venv`(Python 3.12) + `uv pip install .` + `config/config.json`(로컬 Ollama `qwen3-vl:8b`, `ko`, `output_dir` D: 경로)
+   - (b) 재현 가능한 설치 스크립트: `scripts/setup_video_analyzer_d.ps1` (신규, 멱등 — 다시 돌려도 같은 결과)
+   - (c) 실측: `video-analyzer --help` rc 0 · config 로드 · Ollama `/api/tags` 비전 모델 확인 · 로컬 mp4 1편 스모크(가능하면, §2-7)
+   - (d) 보고서: `docs/reports/378_byjlw_video_analyzer_install_report.md`
+   - (e) 커밋·푸시: 위 2파일만 `git commit` → `git pull --rebase --autostash` → `git push origin main` (force 금지)
+2. **고칠 파일 — 이 목록 밖 수정 금지**
+   - 신규(리포): `docs/reports/378_byjlw_video_analyzer_install_report.md` · `scripts/setup_video_analyzer_d.ps1`
+   - 설치물(**리포 밖**, `git add` 금지): `D:\tools\video-analyzer\**` (그 안의 `.venv`, `.git`, `config\config.json`, `output\` 포함)
+   - 캐시(리포 밖, 커밋 금지): `D:\cache\huggingface\**` · `D:\cache\torch\**` · `D:\cache\uv\**` · 스모크 작업폴더 `D:\cache\va_smoke\**`
+   - **읽기만**: `STANDARDS.md` · `docs/reports/369_hypit_install_report.md` · `queue/README.md` · `queue/orders/claude_task_377_install_reverse_video_d.txt`
+   - **수정 금지(손대지 않는다)**: `studio/` · `tests/` · `ai_gateway/` · `stats_longform/` · `docs/specs/**` · `docs/reports/376_*` · `docs/reports/377_*` · `scripts/setup_reverse_video_d.ps1` · `.gitignore` · `queue/`(스테이징·커밋 금지) · 기존 `.bat`/`.ps1`/`.vbs` · `CLAUDE.md` · `STANDARDS.md` · `.env`·`studio/.env`(열람·출력·커밋 금지) · 리포 안의 기존 `video-analyzer/`(사내 스크립트 #215 — 이름만 비슷. 절대 건드리지 않는다) · `D:\shorts-maker\.claude\skills\**`
+   - 제3자 저장소(`D:\tools\video-analyzer`) 안의 소스 수정 금지. 유일한 예외: `config/config.json` 신규 생성(그 저장소의 `.git/info/exclude` 에 `config/` 1줄 추가 허용)과, 꼭 필요하면 보고서에 이유를 적은 최소 1곳 패치(기본은 패치 0). 제3자 저장소에서 `git commit`/`git push` 금지(로컬 상태만).
+3. **호출 상한**: 셸 **80회** · 전체 **60분**(패키지 다운로드·스모크 포함) · 클로드 턴 예산은 따로 두지 않는다(같은 명령을 반복하지 않는다). 60분을 넘길 것 같으면 그때까지의 결과를 커밋하고 §5 보고 형식으로 마감한다(`RESULT.ok=false`, 어디까지 했는지 사실대로).
+4. **금지**
+   - `C:\` 에 클론·가상환경·Python·모델 캐시를 새로 만들기(이 작업의 핵심 위반). 유일한 예외는 사용자 환경변수 등록(PowerShell `SetEnvironmentVariable(..., 'User')`, 레지스트리 — 파일 아님)과 `C:\` 기존 캐시는 **읽기만**.
+   - 유료 API · 새 API 키 · `openai_api` 클라이언트 사용 · `.env`/`studio/.env` 열람·출력 · 시스템 파이썬에 `pip install` · `npm` · `video-analyzer-tune`/`video-analyzer-ui` 설치(본 패키지 `video_analyzer` 만) · 영상 렌더·TTS·업로드·발행 · 워커·스케줄러(`schtasks`) · `queue/` 스테이징·커밋 · `git push --force` · YouTube/Instagram 등에서 영상 다운로드(스모크는 **로컬 mp4** 만 쓴다)
+   - `D:\cache\huggingface`·`D:\cache\torch`·`D:\cache\uv` 의 **기존 내용**(특히 `#377` 의 reverse-video 모델 `models--Systran--faster-whisper-*` 등)을 지우거나 옮기지 않는다. `C:\` 의 기존 `~/.cache` 내용도 지우거나 옮기지 않는다(비교만 한다).
+   - 콘솔 출력·에코에 이모지·`→` 금지(Windows cp949 콘솔이 죽는다). 한글 출력이 깨지면 `PYTHONUTF8=1` 을 붙인다.
+5. **롤백**: `git revert <sha>`(리포) + `rm -rf /d/tools/video-analyzer /d/cache/va_smoke` + 스모크에서 새로 받은 faster-whisper 모델 폴더만 삭제(예: `/d/cache/huggingface/hub/models--Systran--faster-whisper-small` — **huggingface 전체 삭제 금지**, `#377` 모델과 공유) + `D:\shorts-maker` 의 `scripts/setup_video_analyzer_d.ps1`·보고서 revert.
+6. **보고 6필드**: ①시작·끝 HEAD ②만든·바꾼 파일 표(리포/설치물/캐시 구분) ③게이트 G0~G9 실측 결과 ④설치 경로·`.venv`·패키지 버전·`D:\cache` 크기·config 내용·Ollama 모델 ⑤**단독 실행(클로드 토큰 0) 진입점·명령·스모크 실측 결과**(§3) ⑥`RESULT {…}` 1줄. 맨 위 3줄 요약.
+
+- 시작: `cd /d/shorts-maker && git pull --ff-only && git log --oneline -1` → **시작 HEAD** 를 보고서에 적는다(기준 `e8ac565` 이상).
+- 셸은 **Git Bash**. 리포 밖 경로(`/d/...`)도 Bash 호출은 허용돼 있다. Windows 경로가 필요한 명령(PowerShell·Python 인자)에는 `D:/...` 또는 `D:\\...` 를 쓴다.
+- `# lane: code` 헤더를 쓰지 않는다. 같은 파일을 두 번 읽지 않는다.
+
+## 1. 이미 확인된 사실 — 다시 조사하지 않는다 (2026-12-16 17:1x 금떵이가 원격에서 직접 확인)
+
+1. **저장소**: `https://github.com/byjlw/video-analyzer` — **Apache-2.0** · `main` · Python · **★1,633** · 생성 2024-11-10 · 최신 커밋(클론 기준) `2b095faf8a965eda5ba055ef29eb0cd71698ae6f`(2026-04-19 12:29 -0700, "feat: add backwards compatibility rule to PR reviewer prompt"), clone 약 1.1MB(.git 400K). 그 사이 원격이 더 갔으면 **실제 클론한 sha** 를 적는다.
+2. **구조**: 루트에 `readme.md`(소문자) · `setup.py`(name `video-analyzer`, version `0.1.2`, console_scripts `video-analyzer=video_analyzer.cli:main`, `python_requires>=3.8`) · `requirements.txt` · `LICENSE` · `video_analyzer/`(패키지: `cli.py`, `config.py`, `frame.py`, `audio_processor.py`, `analyzer.py`, `prompt.py`, `clients/{ollama,generic_openai_api,llm_client}.py`, `config/default_config.json`, `prompts/frame_analysis/*.txt`) · `docs/` · `.github/` · 그리고 **별도 패키지 폴더 `video-analyzer-tune/`·`video-analyzer-ui/`**(설치하지 않는다) · `.claude/worktrees/quizzical-jackson`(빈 폴더 — 클론에 섞여 오면 무시). `.gitignore` 에 `.venv`, `output/`, `__pycache__` 등이 이미 들어가고 **`config/` 는 없다**.
+3. **`requirements.txt` 9줄**: `opencv-python>=4.8.0`, `numpy>=1.24.0`, `torch>=2.0.0`, `openai-whisper>=20231117`, `requests>=2.31.0`, `Pillow>=10.0.0`, `pydub>=0.25.1`, `audioop-lts>=0.2.2; python_version >= "3.13"`, `faster-whisper>=0.6.0`.
+   - README 는 **Python 3.11+**, FFmpeg 필수, `python3 -m venv .venv`, `pip install .`, Ollama(`ollama pull llama3.2-vision` 기본) 절차. 집 PC 는 `#369/#371/#377` 실측으로 `git`·`uv 0.13.15`·`ffmpeg 9.1`·`node v24.14.0`·시스템 `python 3.14.3` 이 있다. **Python 은 uv 로 3.12 를 따로 쓴다**(시스템 3.14 는 openai-whisper 의 `numba`·torch 휠 호환 위험, 3.13+ 는 `audioop` 제거로 `audioop-lts` 까지 필요 — 3.12 는 둘 다 피한다). `#377` 이 이미 `D:\cache\uv\python` 에 3.12 를 받아 뒀을 수 있으니 있으면 재사용된다.
+4. **설치 위치 결정 = `D:\tools\video-analyzer` (리포 밖).** `D:\shorts-maker\tools\` 는 git 이 일부 추적하는 폴더(`tools/*.py` 커밋됨, `.gitignore` 는 `tools/*.json`·`tools/overlay/node_modules/` 만 무시)라 제3자 저장소+`.venv` 를 넣으면 GitHub 에 올라갈 위험이 있고, `D:\shorts-maker\video-analyzer\`(사내 스크립트 #215)와 이름도 겹친다. 밖에 두면 `.gitignore` 수정이 필요 없다(→ `.gitignore` 는 건드리지 않는다). `D:\tools` 에는 선례(`cartoon350`·`animate`·`toonflow`)가 있다.
+5. **런타임 동작(소스 확인)**
+   - config: `Config(args.config)` 기본 `config` → cwd 기준 `config/config.json` 이 있으면 그것을, 없으면 패키지 내장 `video_analyzer/config/default_config.json` 을 읽는다. **사용자 config 는 기본값과 병합이 아니라 통째로 교체** → `config/config.json` 은 `default_config.json` 의 **전체 복사본**에서 몇 키만 바꿔야 한다.
+   - 기본값: `clients.default="ollama"`, `clients.ollama.url="http://localhost:11434"`, `clients.ollama.model="llama3.2-vision"`, `clients.temperature=0.0`, `audio.language="en"`, `audio.whisper_model="medium"`, `audio.device="cpu"`, `frames.per_minute=60`, `frames.max_count=30`, `output_dir="output"`, `keep_frames=false`, `prompt=""`.
+   - CLI 인자: `video_path`(필수) · `--config`(기본 `config`, **디렉터리** 경로) · `--output` · `--client` · `--ollama-url` · `--api-key` · `--api-url` · `--model` · `--duration` · `--keep-frames` · `--whisper-model` · `--start-stage` · `--max-frames` · `--log-level` · `--prompt` · `--language` · `--device` · `--temperature`. **`--help` 는 `video_path` 없이도 rc 0 으로 이 목록을 출력**한다(단 `cli.py` 가 맨 위에서 `torch`·`cv2`·`pydub` 를 import 하므로 패키지 설치 후에만 된다).
+   - **알려진 업스트림 버그 2개(고치지 말고 보고서에 적는다)**: ① `--output` 인자는 `config["output"]` 에만 쓰이고 코드는 `config.get("output_dir")` 를 읽으므로 **`--output` 이 먹지 않는다** → 출력 위치는 반드시 `config/config.json` 의 `output_dir` 로 정한다. ② `audio.language` 기본이 `"en"` 이라 한국어 영상은 `--language ko` 또는 config `"language": "ko"` 가 필요하다.
+   - Ollama 클라이언트: `POST {url}/api/generate` 에 `{"model", "prompt", "stream": false, "options": {"temperature", "num_predict"}, "images": [base64 jpeg]}`. `requests.post` 에 **timeout 인자 없음** → 스모크는 셸에서 시간 제한을 건다.
+   - 전사: `faster_whisper.WhisperModel(model_size_or_path, device="cpu", compute_type="float32")` → 모델은 `huggingface_hub` 로 받아 **`HF_HOME` 을 따른다** → `D:\cache\huggingface`. `openai-whisper` 는 requirements 에만 있고 코드에서 import 되지 않는다(grep 확인). `torch.hub`/`transformers` 다운로드 없음 → `TORCH_HOME` 은 일관성용으로만 둔다.
+   - `config.py`·`prompt.py` 가 **`pkg_resources`** 를 import 한다 → `setuptools` 81+ 에서 제거됨. `uv venv` 는 기본적으로 setuptools 를 넣지 않으므로 `--help` 가 `ModuleNotFoundError: No module named 'pkg_resources'` 로 죽으면 `uv pip install --python .venv/Scripts/python.exe "setuptools<81"` 1회로 해결(그 사실을 보고서에 적는다).
+   - 실행 파일: `.venv\Scripts\video-analyzer.exe`(= console script). 대체: `.venv\Scripts\python.exe -m video_analyzer.cli` (`cli.py` 끝에 `if __name__ == "__main__": main()` 있음).
+   - `pip install .` 은 비편집 설치라 패키지·프롬프트가 `.venv\Lib\site-packages\video_analyzer` 로 들어가고, 어느 cwd 에서도 패키지 내장 프롬프트를 찾는다(`PromptLoader` 가 pkg_resources 먼저 시도). `uv venv` 에는 pip 가 없으므로 같은 뜻의 `uv pip install --python .venv/Scripts/python.exe .` 를 쓴다.
+6. **모델 캐시·C: 보호**: `D:\cache\huggingface`, `D:\cache\torch`, `D:\cache\uv` (…`\cache`, …`\python`). `#377` 이 User 환경변수 `HF_HOME=D:\cache\huggingface`, `TORCH_HOME=D:\cache\torch`, `XDG_CACHE_HOME=D:\cache` 를 (비어 있었을 때만) 등록했을 수 있다. 값이 이미 목표값이면 그대로 두고, **다른 값이 있으면 덮어쓰지 말고** 현재 값을 보고서에 적는다. 워커 프로세스는 이미 떠 있어 User 변수를 못 볼 수 있으므로 **이 작업의 모든 파이썬/uv 호출은 같은 셸 호출 안에서 `export`** 한다. `UV_CACHE_DIR`·`UV_PYTHON_INSTALL_DIR` 는 설치할 때만 쓰고 User 등록하지 않는다.
+7. **Ollama**: 로컬 `http://localhost:11434`. `#376` 이 로컬 비전 모델로 `qwen3-vl:8b` 를 쓴다(집 PC RTX 4070). 턴 1에서 `GET /api/tags` 로 실제 모델명을 확인해 config 에 적는다(`qwen3-vl:8b` 가 있으면 그것, 없으면 이름에 `vl` 이 든 첫 모델, 그것도 없으면 스모크는 skipped). 무료 로컬 모델 `ollama pull` 은 이 작업에서 하지 않는다.
+8. **단독 실행(클로드 토큰 0)**: 이 도구는 Claude 스킬이 아니라 독립 파이썬 CLI 다. `.venv\Scripts\video-analyzer.exe` 가 로컬 Ollama(`/api/generate`) + faster-whisper + OpenCV 만 부르고 **클로드·`SKILL.md`·유료 API 를 전혀 쓰지 않는다**(grep: `anthropic`/`openai` 호출은 `generic_openai_api.py` 의 선택 클라이언트뿐, 기본 `ollama` 경로 미사용). 리포 `.claude/skills` 밖(`D:\tools`)에 있으므로 클로드 세션 스킬 설명 토큰도 0이다.
+9. **스모크 재료**: `#377` 이 `D:\cache\huggingface\hub\models--Systran--faster-whisper-medium` 를 이미 받아 뒀을 수 있다(같은 faster-whisper HF 캐시). 있으면 스모크에 `--whisper-model medium` 을 써서 추가 다운로드 0, 없으면 `--whisper-model small`(약 460MB, `D:\cache\huggingface` 로 내려받음)을 쓴다. 로컬 mp4 는 `D:\shorts-maker\rendered`·`out`·`work` 등에 있는 ≤30초·≤15MB 파일을 고른다(없으면 skipped, 다운로드 금지).
+
+## 2. 설치 절차 (순서대로, 각 단계 출력을 보고서 근거로 남긴다)
+
+### 2-0. 사전 기록 (셸 2~3회) — 반드시 설치 **전에**
+
+```bash
+cd /d/shorts-maker && git pull --ff-only && git log --oneline -1
+ls -la /d/tools 2>/dev/null; ls -la /d/shorts-maker/tools 2>/dev/null | head -5
+ls /d/cache 2>/dev/null; du -sh /d/cache/huggingface /d/cache/torch /d/cache/uv 2>/dev/null
+ls /d/cache/huggingface/hub 2>/dev/null | head -20
+ls -la "$HOME/.cache" 2>/dev/null; du -sh "$HOME/.cache/huggingface" "$HOME/.cache/torch" "$HOME/.cache/whisper" 2>/dev/null
+which git uv ffmpeg ffprobe 2>/dev/null; git --version; uv --version; ffmpeg -version 2>/dev/null | head -1
+powershell -NoProfile -Command "[Environment]::GetEnvironmentVariable('HF_HOME','User'); [Environment]::GetEnvironmentVariable('TORCH_HOME','User'); [Environment]::GetEnvironmentVariable('XDG_CACHE_HOME','User')"
+curl -s --max-time 10 http://localhost:11434/api/tags | head -c 2000; echo
+```
+- `C:\Users\<사용자>\.cache` 의 **전(before)** 상태(항목·크기)를 적어 둔다. 나중에 **후(after)** 와 비교해 "C: 에 새로 생긴 huggingface/torch/whisper 항목이 없다"를 증명한다.
+- `/d/tools/video-analyzer` 가 이미 있으면 **지우지 말고** `mv` 로 `video-analyzer.bak378` 로 이름을 바꾼 뒤 새로 클론한다(단, 직전 시도가 남긴 같은 작업의 설치물이면 이어서 쓴다 — 판단 근거를 보고서에 적는다).
+- `uv` 가 없으면 `winget install astral-sh.uv` 1회(있으면 skip).
+
+### 2-1. 클론 (`D:\tools\video-analyzer`, 리포 밖)
+
+```bash
+mkdir -p /d/tools
+git -c core.autocrlf=false -c core.eol=lf clone https://github.com/byjlw/video-analyzer /d/tools/video-analyzer
+cd /d/tools/video-analyzer && git rev-parse HEAD && git log --oneline -1
+ls -la readme.md setup.py requirements.txt video_analyzer/cli.py video_analyzer/config/default_config.json
+```
+- 기대 sha `2b095faf8a965eda5ba055ef29eb0cd71698ae6f`(다르면 실제 sha 기록). 실패하면 1회 재시도, 또 실패면 `RESULT.ok=false`.
+- 이 저장소 안에서는 커밋·푸시 금지. `config/` 를 만든 뒤 `echo "config/" >> .git/info/exclude` 로 로컬 상태를 깨끗하게 둔다(`git status` 에 `?? config/` 가 안 보이게).
+
+### 2-2. `D:\cache` 디렉터리 + 환경 고정 (D: 전용)
+
+```bash
+mkdir -p /d/cache/huggingface /d/cache/torch /d/cache/uv/cache /d/cache/uv/python
+export HF_HOME='D:\cache\huggingface'
+export TORCH_HOME='D:\cache\torch'
+export XDG_CACHE_HOME='D:\cache'
+export UV_CACHE_DIR='D:\cache\uv\cache'
+export UV_PYTHON_INSTALL_DIR='D:\cache\uv\python'
+export PYTHONUTF8=1
+unset VIRTUAL_ENV
+```
+- **사용자 환경변수**(새 셸·새 클로드 세션에서도 적용) — 기존 값이 비어 있을 때만:
+```bash
+powershell -NoProfile -Command "if(-not [Environment]::GetEnvironmentVariable('HF_HOME','User')){[Environment]::SetEnvironmentVariable('HF_HOME','D:\cache\huggingface','User')}; if(-not [Environment]::GetEnvironmentVariable('TORCH_HOME','User')){[Environment]::SetEnvironmentVariable('TORCH_HOME','D:\cache\torch','User')}; if(-not [Environment]::GetEnvironmentVariable('XDG_CACHE_HOME','User')){[Environment]::SetEnvironmentVariable('XDG_CACHE_HOME','D:\cache','User')}"
+```
+
+### 2-3. `.venv` + 패키지 설치 (전부 D:)
+
+```bash
+cd /d/tools/video-analyzer
+export HF_HOME='D:\cache\huggingface' TORCH_HOME='D:\cache\torch' XDG_CACHE_HOME='D:\cache' UV_CACHE_DIR='D:\cache\uv\cache' UV_PYTHON_INSTALL_DIR='D:\cache\uv\python' PYTHONUTF8=1
+uv venv --python 3.12 .venv
+uv pip install --python .venv/Scripts/python.exe .
+.venv/Scripts/python.exe --version
+uv pip list --python .venv/Scripts/python.exe | head -80
+.venv/Scripts/python.exe -c "import torch, cv2, numpy, PIL, requests, pydub, faster_whisper, whisper, video_analyzer; print('torch', torch.__version__, 'cuda', torch.cuda.is_available()); print('cv2', cv2.__version__)"
+```
+- 기대: Python **3.12.x**, 9개 requirements(3.13 전용 `audioop-lts` 제외) + 전이 의존성 설치, `torch` CPU 빌드(`cuda.is_available()` False; Windows PyPI torch 는 CPU 휠 — 혹시 CUDA 휠이 수 GB로 받아지면 버전과 함께 보고서에 적는다), `whisper`(openai-whisper)·`faster_whisper`·`cv2`·`pydub` import ok.
+- `uv pip install .` 이 실패하면 출력 원문 300자와 함께 멈춘다. `pkg_resources` 오류가 나면:
+```bash
+uv pip install --python .venv/Scripts/python.exe "setuptools<81"
+```
+
+### 2-4. `config/config.json` (전체 복사 후 5키만 수정)
+
+```bash
+cd /d/tools/video-analyzer && mkdir -p config
+cp video_analyzer/config/default_config.json config/config.json
+```
+- `config/config.json` 에서 **다음만** 바꾼다(나머지 키 전부 기본값 그대로 — 병합이 아니라 교체임을 잊지 않는다):
+  - `clients.default` = `"ollama"`
+  - `clients.ollama.url` = `"http://localhost:11434"`
+  - `clients.ollama.model` = **턴 1 `/api/tags` 에서 확인한 비전 모델**(`qwen3-vl:8b` 기대)
+  - `audio.language` = `"ko"`
+  - `output_dir` = `"D:/tools/video-analyzer/output"`
+  - (`audio.whisper_model` 는 `"medium"` 기본 유지 — 스모크는 CLI `--whisper-model` 로 바꿔도 된다.)
+- 확인(같은 셸에서):
+```bash
+.venv/Scripts/python.exe -c "import json; a=json.load(open('video_analyzer/config/default_config.json')); b=json.load(open('config/config.json')); print({k:(a.get(k),b.get(k)) for k in b if a.get(k)!=b.get(k)}); print(sorted(b))"
+.venv/Scripts/python.exe -c "from video_analyzer.config import Config, get_model; c=Config('D:/tools/video-analyzer/config'); print(c.get('clients')); print(get_model(c), c.get('audio'))"
+```
+- 기대: 바뀐 키가 위 5개뿐이고 최상위 키 집합이 기본값과 같다(`prompts` 목록 포함).
+
+### 2-5. `--help` 확인
+
+```bash
+cd /d/tools/video-analyzer
+export HF_HOME='D:\cache\huggingface' TORCH_HOME='D:\cache\torch' XDG_CACHE_HOME='D:\cache' PYTHONUTF8=1
+ls -la .venv/Scripts/video-analyzer.exe
+.venv/Scripts/video-analyzer.exe --help 2>&1 | tee /d/cache/va_help.log | head -40; echo "rc=${PIPESTATUS[0]}"
+.venv/Scripts/python.exe -m video_analyzer.cli --help > /dev/null 2>&1; echo "module rc=$?"
+```
+- 기대: `usage: video-analyzer ...` 와 인자 목록, rc 0. `pkg_resources` 오류가 나면 §2-3 의 `setuptools<81` 설치 후 재시도.
+
+### 2-6. Ollama 연동 확인 (읽기만)
+
+```bash
+export PYTHONUTF8=1
+.venv/Scripts/python.exe -c "import json,urllib.request; d=json.load(urllib.request.urlopen('http://localhost:11434/api/tags',timeout=10)); print([m['name'] for m in d.get('models',[])])"
+```
+- 비전 모델명을 config(`clients.ollama.model`)에 넣었는지 확인. 모델이 없으면 스모크는 skipped 로 적고 넘어간다(`ollama pull` 금지).
+
+### 2-7. 단독 실행 스모크 (클로드 토큰 0) — 로컬 mp4 1편, 최대 15분
+
+```bash
+find /d/shorts-maker/rendered /d/shorts-maker/out /d/shorts-maker/work /d/shorts-maker/clips -maxdepth 3 -name "*.mp4" -size -15M 2>/dev/null | head -15
+# 고른 파일의 길이는 ffprobe -v error -show_entries format=duration -of csv=p=0 "<파일>" 로 확인(≤30초)
+```
+- 30초 이하·15MB 이하 로컬 mp4 1편을 고른다(없으면 `smoke: skipped — 로컬 mp4 없음` 으로 정직하게 적고 넘어간다. 다운로드 금지).
+- 스모크 전용 설정을 따로 둔다(메인 config 는 그대로):
+```bash
+mkdir -p /d/cache/va_smoke/cfg /d/cache/va_smoke/out
+cp /d/tools/video-analyzer/config/config.json /d/cache/va_smoke/cfg/config.json
+# /d/cache/va_smoke/cfg/config.json 의 output_dir 를 "D:/cache/va_smoke/out" 으로 바꾼다
+```
+- whisper 모델 선택: `ls /d/cache/huggingface/hub | grep -i faster-whisper` → `models--Systran--faster-whisper-medium` 가 있으면 `--whisper-model medium`(추가 다운로드 0), 없으면 `--whisper-model small`(약 460MB → `D:\cache\huggingface`).
+- 실행(셸에서 900초 상한):
+```bash
+cd /d/tools/video-analyzer
+export HF_HOME='D:\cache\huggingface' TORCH_HOME='D:\cache\torch' XDG_CACHE_HOME='D:\cache' PYTHONUTF8=1
+WF='D:/cache/va_smoke/out'
+time timeout 900 .venv/Scripts/video-analyzer.exe "<로컬 mp4 의 D:/... Windows 경로>" --config D:/cache/va_smoke/cfg --model <비전 모델명> --whisper-model <medium|small> --language ko --max-frames 2 --duration 15 2>&1 | tee /d/cache/va_smoke/smoke.log | tail -40; echo "rc=${PIPESTATUS[0]}"
+ls -la "$WF"; wc -c "$WF/analysis.json" 2>/dev/null
+.venv/Scripts/python.exe -c "import json; d=json.load(open(r'D:/cache/va_smoke/out/analysis.json')); print(d['metadata']); print('transcript:', (d.get('transcript') or {}).get('text','')[:200]); print('frames:', len(d.get('frame_analyses',[]))); print('desc:', ((d.get('video_description') or {}).get('response','') if isinstance(d.get('video_description'),dict) else str(d.get('video_description')))[:300])"
+```
+- 기대: rc 0, `analysis.json` 생성, `metadata.model`=<비전 모델>, `transcript.text` 일부, `frame_analyses` 1~2개(각 `response`), `video_description`.
+- `--max-frames 2 --duration 15` 로 짧게 돈다. Ollama 호출은 timeout 이 없으므로 `timeout 900` 으로 끊는다. 실패·시간 초과면 rc 와 `smoke.log` 마지막 20줄만 그대로 적고 넘어간다(설치 성공과 별개로 `smoke: failed` 기록; 스모크 때문에 `ok` 를 false 로 하지 않는다).
+- 스모크 결과물에서 위 metadata·transcript·frame response·description 앞부분을 보고서에 남긴 뒤, `rm -rf /d/cache/va_smoke` 로 정리한다(모델 캐시는 유지). `D:/tools/video-analyzer/output` 이 비었는지 확인.
+
+### 2-8. 리포 확인
+
+```bash
+cd /d/shorts-maker && git status --porcelain
+```
+- 보여야 하는 것: `docs/reports/378_byjlw_video_analyzer_install_report.md` 와 `scripts/setup_video_analyzer_d.ps1` 뿐(둘 다 새 파일). `.gitignore`·`queue/`·`studio/`·`tools/`·`.env`·`#377` 산출물이 보이면 스테이징이 틀린 것 — 그대로 보고.
+
+### 2-9. 설치 스크립트 `scripts/setup_video_analyzer_d.ps1` (신규, 멱등)
+
+- 위 §2-1~2-5 를 한 번에 재현하는 PowerShell 스크립트(60~120줄, BOM 있는 UTF-8, 콘솔 메시지는 ASCII 위주).
+- 들어갈 내용: `$ErrorActionPreference='Stop'`; `$Root='D:\tools\video-analyzer'`; `$env:HF_HOME/TORCH_HOME/XDG_CACHE_HOME/UV_CACHE_DIR/UV_PYTHON_INSTALL_DIR/PYTHONUTF8` 설정; `D:\cache\...` 생성; 없으면 `git clone https://github.com/byjlw/video-analyzer $Root`, 있으면 `git -C $Root pull --ff-only` (실패해도 계속); `config\config.json` 없으면 `video_analyzer\config\default_config.json` 복사 후 `clients.ollama.model`(파라미터 `-Model`, 기본 `qwen3-vl:8b`)·`audio.language='ko'`·`output_dir='D:/tools/video-analyzer/output'` 설정; `.venv` 없으면 `uv venv --python 3.12 .venv`; `uv pip install --python .venv\Scripts\python.exe .`(매번 아니고 `.venv\Scripts\video-analyzer.exe` 없을 때만); `import video_analyzer` 실패가 `pkg_resources` 면 `uv pip install "setuptools<81"`; User 환경변수 3개(비어 있을 때만); 마지막에 `& "$Root\.venv\Scripts\video-analyzer.exe" --help` 실행 후 `exit $LASTEXITCODE`.
+- **실제로 한 번 돌려 검증**한다(`powershell -NoProfile -ExecutionPolicy Bypass -File /d/shorts-maker/scripts/setup_video_analyzer_d.ps1` 멱등 확인 — rc 0, 도움말 출력). 두 번째 실행은 시간이 남으면 한 번 더(rc 0).
+
+## 3. 클로드 토큰 0원 단독 실행 — 보고서에 **반드시** 이 절을 넣는다
+
+보고서 `docs/reports/378_byjlw_video_analyzer_install_report.md` 에 다음을 **실측 명령 그대로** 적는다.
+
+1. **진입점 표**: `video-analyzer` CLI 의 인자·산출 파일·실행 명령 예시 — `.venv\Scripts\video-analyzer.exe <mp4> --config D:/tools/video-analyzer/config --model <비전 모델> --whisper-model <medium|small> --language ko --max-frames N --duration 초 [--prompt "..."]` (대체: `.venv\Scripts\python.exe -m video_analyzer.cli ...`). 산출: `config 의 output_dir/analysis.json`(metadata·transcript·frame_analyses·video_description; `--keep-frames` 없으면 frames·audio.wav 는 정리됨).
+2. **독립성 확인**: `claude`·`SKILL.md`·유료 API 키 없이 돈다는 근거(기본 클라이언트는 로컬 Ollama `http://localhost:11434/api/generate`, 전사는 로컬 faster-whisper, `anthropic` 호출 없음 — grep 결과 한 줄; 스모크가 claude 없이 rc 0). `D:\shorts-maker\.claude\skills` 밖이라 클로드 세션 토큰 비용 0.
+3. **스모크 실측 결과**: 사용한 로컬 mp4 경로·길이, whisper 모델, 단계별 경과 초·rc, `analysis.json` 크기, `metadata`·`transcript.text` 앞부분·`frame_analyses` 개수와 각 `response` 앞부분·`video_description` 앞부분. skipped/failed 면 사유와 로그 마지막 줄.
+4. **토큰 비용 한 줄**: 이 CLI 실행 = **클로드 토큰 0**(로컬 Ollama 무료 모델 + 로컬 whisper). 클로드가 분석 결과를 읽어 요약·비교할 때만 클로드 토큰이 쓰인다.
+5. **한계·주의**: ① `--output` 인자 무시(업스트림 버그) → 출력 위치는 `config/config.json` 의 `output_dir`. ② 실행 cwd 가 도구 폴더가 아니면 `--config D:/tools/video-analyzer/config` 를 반드시 준다. ③ Ollama 호출 timeout 없음 → 오래 걸리면 셸에서 `timeout`. ④ Whisper medium 은 CPU 라 길이에 비례해 느림(스모크는 small/짧은 클립). ⑤ frames 기본 60/min·max 30 이라 긴 영상은 `--max-frames`·`--duration` 로 제한. ⑥ 영상·자막은 타인 저작물이라 공개 금지.
+
+## 4. 게이트 G0~G9 (실측)
+
+| 게이트 | 통과 기준 |
+|---|---|
+| **G0** | 리포 애플리케이션 코드(`studio/` 등) 수정 0 · `.gitignore` 수정 0 · 클로드가 손댄 리포 파일 = 보고서 + `scripts/setup_video_analyzer_d.ps1` 2개뿐 (`git status --porcelain` 로 증명) · `D:\tools\video-analyzer` 는 리포 밖이라 `git ls-files` 에 없음 |
+| G1 | `D:\tools\video-analyzer\readme.md`·`setup.py`·`requirements.txt`·`video_analyzer\cli.py` 존재 + 클론 sha(기대 `2b095fa…`) + `.git/info/exclude` 에 `config/` + 제3자 저장소 `git status --short` 깨끗(로컬 커밋·푸시 0) |
+| G2 | `.venv\Scripts\python.exe --version` = Python 3.12.x · requirements 패키지 import ok (`torch`, `cv2`, `numpy`, `PIL`, `requests`, `pydub`, `faster_whisper`, `whisper`, `video_analyzer`) · `torch` CPU(`cuda.is_available()` False) · 주요 패키지 버전 기록 |
+| G3 | `.venv\Scripts\video-analyzer.exe --help` rc 0 + `usage: video-analyzer` 와 인자 목록 출력(로그 `/d/cache/va_help.log`) · `pkg_resources` 필요 시 `setuptools<81` 설치 사실 기록 |
+| G4 | User 환경변수 `HF_HOME=D:\cache\huggingface`, `TORCH_HOME=D:\cache\torch`, `XDG_CACHE_HOME=D:\cache` 확인(새 프로세스 PowerShell 조회) — 또는 기존 값이 달라 유지한 경우 그 값 |
+| G5 | `config/config.json` 존재·유효 JSON·기본값과 다른 키가 위 5개뿐 · `Config(...)` 로드 시 `clients.default=ollama`, `ollama.url=http://localhost:11434`, `ollama.model=<실제 비전 모델>`, `audio.language=ko`, `output_dir=D:/tools/video-analyzer/output` · Ollama `/api/tags` 에 그 모델 존재(응답 기록) |
+| G6 | **C: 무오염**: before/after 비교로 `C:\Users\<사용자>\.cache` 에 새 `huggingface`/`torch`/`whisper` 항목·증가 없음 · `C:\` 에 클론·`.venv`·uv 캐시 없음(uv python 은 `D:\cache\uv\python`) · `D:\cache` 증가 크기(허깅페이스 등) 기록 |
+| G7 | 스모크(§2-7) rc·경과·`analysis.json` 필드(metadata/transcript/frame_analyses/video_description) 실측, 또는 `skipped`/`failed` 사유. 로컬 mp4 외 다운로드 0 |
+| G8 | `scripts/setup_video_analyzer_d.ps1` 존재 + 실제 1회 실행 rc 0(멱등, `--help` 출력). 2회째는 시간 되면 |
+| G9 | `docs/reports/378_byjlw_video_analyzer_install_report.md` 존재(§5 구성) + 마지막 줄 `RESULT {…}` + 커밋·push 완료 · `git status` clean |
+
+## 5. 보고서 `docs/reports/378_byjlw_video_analyzer_install_report.md` + 커밋
+
+- 구성(맨 위 3줄 요약 → 아래 순서):
+  1. **3줄 요약** (설치 성공 여부 · 캐시 D: 고정·config/Ollama 연동 · 스모크 토큰 0 결과)
+  2. ① 시작·끝 HEAD
+  3. ② 만든/바꾼 파일 표 (리포 2개 / `D:\tools\video-analyzer` 설치물 / 캐시 `D:\cache` / 스모크) — `setup_video_analyzer_d.ps1`·`config/config.json` 포함
+  4. ③ 게이트 표 G0~G9
+  5. ④ 설치 상세: 설치 경로(왜 `D:\tools\video-analyzer` 인지 한 줄) · 클론 sha · `.venv` 파이썬 버전 · 패키지 주요 버전(torch·faster-whisper·ctranslate2·opencv 등) · `D:\cache` 크기 전/후 · 환경변수 등록 전/후 · `config/config.json` 변경 5키 표 · Ollama `/api/tags` 모델 목록
+  6. ⑤ **§3 단독 실행(클로드 토큰 0) 절** — 진입점·스모크 실측·토큰 비용·한계
+  7. ⑥ 알려진 업스트림 버그·남은 것·다음에 할 일 (예: `--output` 무시 버그, `--config` 필수, 실제 2분 레퍼런스 1편으로 `reverse-video`(#377)와 비교 실행 명령, 업데이트 방법 `git -C /d/tools/video-analyzer pull --ff-only`)
+  8. 마지막 줄: `RESULT {"ok":true,"install_path":"D:\\tools\\video-analyzer","sha":"<클론 sha>","python":"3.12.x","venv":"ok","packages":"ok","torch":"<버전>","help":"ok","config":"D:\\tools\\video-analyzer\\config\\config.json","ollama_model":"<모델>","env":{"HF_HOME":"D:\\cache\\huggingface","TORCH_HOME":"D:\\cache\\torch","XDG_CACHE_HOME":"D:\\cache"},"c_untouched":true,"smoke":"ok|skipped|failed","smoke_outputs":["analysis.json"],"setup_script":"ok","report":"ok","start_head":"<sha>","end_head":"<sha>"}`
+- 커밋:
+  ```
+  cd /d/shorts-maker
+  git add docs/reports/378_byjlw_video_analyzer_install_report.md scripts/setup_video_analyzer_d.ps1
+  git commit -m "feat(378): byjlw/video-analyzer D:\\\\tools 전용 설치(.venv Python 3.12 + config Ollama qwen3-vl:8b + 모델 캐시 D:\\\\cache) + 클로드 토큰 0 단독 CLI 검증 — 설치 보고서"
+  git pull --rebase --autostash && git push origin main
+  ```
+  **`queue/`·`.claude/`·`tools/`·`data/`·`out/`·`output/`·`.env`·`.gitignore` 스테이징 금지.** force push 금지. push 실패 시 그대로 보고(`RESULT.ok=false`, `pushed:false`).
