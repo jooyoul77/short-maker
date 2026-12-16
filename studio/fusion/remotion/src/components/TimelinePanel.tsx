@@ -1,0 +1,112 @@
+import React from 'react';
+import {interpolate, Easing} from 'remotion';
+import {Cut, Palette} from '../data';
+import {FONT, abs, el, lin, mo} from '../util';
+
+export const TimelinePanel: React.FC<{cut: Cut; frame: number; sk: Palette; pal: Palette; fs: Record<string, number>}> = ({cut, frame, sk, pal, fs}) => {
+  const chain = el(cut, 'chain');
+  const dl = el(cut, 'defense_line');
+  const note = el(cut, 'chart_note');
+  const nl = mo(cut, 'node_light');
+  const q = mo(cut, 'qmark_pop');
+  const df = mo(cut, 'dashed_flow');
+
+  const lit = (k: number) => lin(frame, nl.frames![k], nl.frames![k] + (nl.ramp || 12));
+  const nodes: any[] = chain.nodes;
+  const qs = interpolate(frame, [q.from as number, ((q.from as number) + (q.to as number)) / 2, q.to as number],
+    [0.88, 1.06, 1.0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic)});
+  const flow = Math.max(0, frame - (df.from as number)) * (df.speed_px_per_frame || 3);
+  const [dx, dy, dw] = dl.rect!;
+
+  return (
+    <>
+      <svg width={1920} height={1080} style={{position: 'absolute', left: 0, top: 0}}>
+        {(chain.edges as number[][]).map(([a, b]) => {
+          const A = nodes[a - 1], B = nodes[b - 1], p = lit(b - 1);
+          const x0 = A.x + A.r + 6, x1 = B.x - B.r - 6;
+          return (
+            <line
+              key={`${a}-${b}`}
+              x1={x0}
+              y1={A.y}
+              x2={x0 + (x1 - x0) * p}
+              y2={A.y}
+              stroke={pal.cream}
+              strokeWidth={chain.edge_width}
+              strokeLinecap="round"
+            />
+          );
+        })}
+        <line
+          x1={dx}
+          y1={dy + 3}
+          x2={dx + dw}
+          y2={dy + 3}
+          stroke={pal.red}
+          strokeWidth={6}
+          strokeDasharray={dl.dash.join(' ')}
+          strokeDashoffset={-flow}
+        />
+      </svg>
+      {nodes.map((n, k) => {
+        const p = lit(k), last = k === nodes.length - 1;
+        const label = (n.label as string).replace(" ?", "");
+        return (
+          <React.Fragment key={n.i}>
+            <div style={{
+              position: 'absolute',
+              left: n.x - n.r,
+              top: n.y - n.r,
+              width: n.r * 2,
+              height: n.r * 2,
+              borderRadius: '50%',
+              background: `rgba(243,234,214,${0.12 + 0.88 * p})`,
+              border: `6px solid ${last && p > 0 ? pal.red : pal.cream}`,
+              boxSizing: 'border-box',
+              transform: `scale(${(0.9 + 0.1 * p) * (last ? qs : 1)})`,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: pal.ink,
+              fontFamily: FONT,
+              fontWeight: 700,
+              fontSize: 76,
+              opacity: 0.4 + 0.6 * p,
+            }}>
+              {last ? '?' : ''}
+            </div>
+            <div style={{
+              position: 'absolute',
+              left: n.x - 180,
+              top: n.y + n.r + 18,
+              width: 360,
+              textAlign: 'center',
+              fontFamily: FONT,
+              fontWeight: 700,
+              fontSize: fs.node_label,
+              color: last ? pal.amber : pal.cream,
+              opacity: 0.35 + 0.65 * p,
+              whiteSpace: 'nowrap',
+            }}>
+              {label}
+            </div>
+          </React.Fragment>
+        );
+      })}
+      <div style={{
+        position: 'absolute',
+        left: dx,
+        top: dy - 62,
+        fontFamily: FONT,
+        fontWeight: 700,
+        fontSize: fs.node_label,
+        color: pal.cream,
+      }}>
+        {dl.text}
+      </div>
+      <div style={{...abs(note.rect!), fontFamily: FONT, fontSize: note.font, color: note.color, whiteSpace: 'nowrap'}}>
+        {note.text}
+      </div>
+    </>
+  );
+};
