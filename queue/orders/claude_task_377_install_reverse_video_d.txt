@@ -1,0 +1,260 @@
+# 작업 #377 — `kelano86/reverse-video` 오픈소스 스킬을 **D:\ 드라이브에만** 설치 (`D:\shorts-maker\.claude\skills\reverse-video` + `.venv` + 모델 캐시 `D:\cache`) + 클로드 토큰 0원 단독 실행 진입점 검증
+
+작성: 금떵이 2026-12-16 17:10 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash
+성격: **설치 작업 1건.** `studio/`·`tests/`·`ai_gateway/` 같은 애플리케이션 코드는 0줄. 리포에는 보고서 1개 + 설치 스크립트 1개(`scripts/setup_reverse_video_d.ps1`)만 추가한다. 이 작업은 STANDARDS.md §0 의 "단순 셸 설치 작업"이라 클로드가 직접 설치 스크립트를 써도 된다.
+한 줄: `kelano86/reverse-video`(무료 Claude Code 스킬, 로컬 전용·API 키 0)를 `C:\` 용량을 쓰지 않고 **`D:\shorts-maker\.claude\skills\reverse-video`** 에 클론하고, `.venv`(Python 3.12)를 만들고, 패키지 설치 + **모델 캐시(약 3GB)를 전부 `D:\cache` 로 고정**한 뒤, `doctor.py`(Ready) 와 **클로드 없이 `.venv` 파이썬만으로 `fetch.py`→`measure.py`→`listen.py`→`strips.py` 를 단독 실행**해 `measures.json`·`summary.md`·`listen.json`·`img/` 가 나오는지 실측하고 `docs/reports/377_reverse_video_install_report.md` 로 커밋·푸시한다.
+
+> **주열님 요청(2026-12-16)**: "kelano86/reverse-video 오픈소스 스킬을 C:\ 가 아니라 D:\ 드라이브에 설치해줘 (C:\ 용량 절약)."
+> **주열님 추가 지적(2026-12-16, 금떵이 전달)**: "클로드 스킬은 토큰 쓰는 거 아님?" → **클로드의 `SKILL.md` 해석 없이도 집 PC 파이썬(`.venv`)으로 측정 단계만 단독 실행해 클로드 토큰 0원으로 JSON/이미지 데이터를 뽑을 수 있는지(스크립트 진입점과 실행 명령)를 실제로 확인해 보고서에 포함**한다(§3).
+> 선행 `#376` 이 `processing` 중이다 — 같은 시각 `studio/ref_*.py`·`tests/`·`docs/specs/376_*` 를 고치고 있으므로 그 파일들은 **읽지도 건드리지도 않는다**. 큐가 순서대로 376 완료 뒤 이 주문서를 집는다.
+
+## 0. 목적·상한·금지·롤백·보고 (고정)
+
+1. **목적 — 산출 5개**
+   - (a) 설치: `D:\shorts-maker\.claude\skills\reverse-video` 클론 + `.venv` + 패키지 + 모델 캐시 `D:\cache`
+   - (b) 재현 가능한 설치 스크립트: `scripts/setup_reverse_video_d.ps1` (신규, 멱등 — 다시 돌려도 같은 결과)
+   - (c) 실측: `doctor.py` → `Ready.` · `doctor.py --fetch-models` 로 모델 5종을 **D:\cache** 에 실제 다운로드 · 단독 실행 스모크 1편(§3)
+   - (d) 보고서: `docs/reports/377_reverse_video_install_report.md`
+   - (e) 커밋·푸시: 위 2파일만 `git commit` → `git pull --rebase --autostash` → `git push origin main` (force 금지)
+2. **고칠 파일 — 이 목록 밖 수정 금지**
+   - 신규(리포): `docs/reports/377_reverse_video_install_report.md` · `scripts/setup_reverse_video_d.ps1`
+   - 설치물(리포 밖 아님, `.gitignore` 의 `.claude/` 로 무시됨 — **`git add` 금지**): `D:\shorts-maker\.claude\skills\reverse-video\**` (그 안의 `.venv`, `.git` 포함)
+   - 캐시(리포 밖, 커밋 금지): `D:\cache\huggingface\**` · `D:\cache\torch\**` · `D:\cache\reverse-video\**` · `D:\cache\uv\**` · 스모크 작업폴더 `D:\cache\rv_smoke\**`
+   - **읽기만**: `CLAUDE.md` · `STANDARDS.md` · `docs/reports/369_hypit_install_report.md` · `docs/reports/343_design_skills_install_report.md` · `.gitignore`
+   - **수정 금지(손대지 않는다)**: `studio/` · `tests/` · `ai_gateway/` · `stats_longform/` · `docs/specs/**` · `docs/reports/376_*` · `queue/`(스테이징·커밋 금지) · 기존 `.bat`/`.ps1`/`.vbs` · `CLAUDE.md` · `STANDARDS.md` · `.env`·`studio/.env`(열람·출력·커밋 금지) · `D:\shorts-maker\.claude\skills\` 의 **다른 기존 스킬**(있으면 지우지 말고 이름만 `.bak377` 로 바꾼다)
+3. **호출 상한**: 셸 **80회** · 전체 **55분**(모델 다운로드 포함) · 이 작업에 클로드 턴 예산은 따로 두지 않는다(단, 같은 명령을 반복하지 않는다). 55분을 넘길 것 같으면 그때까지의 결과를 커밋하고 §5 보고 형식으로 마감한다(`RESULT.ok=false`, 어디까지 했는지 사실대로).
+4. **금지**
+   - `C:\` 에 스킬·가상환경·모델 캐시를 새로 만들기(이 작업의 핵심 위반). 유일한 예외는 사용자 환경변수 등록(PowerShell `SetEnvironmentVariable(..., 'User')`, 레지스트리 — 파일 아님)과 `C:\` 기존 캐시는 **읽기만**.
+   - 유료 API · 새 API 키 · `.env`/`studio/.env` 열람·출력 · `pip install`(시스템 파이썬) · `npm` · 영상 렌더·TTS·업로드·발행 · 워커·스케줄러(`schtasks`) · `queue/` 스테이징·커밋 · `git push --force` · YouTube/Instagram 등에서 영상 다운로드(스모크는 **로컬 mp4** 만 쓴다)
+   - `C:\` 의 기존 `~/.cache/huggingface`·`~/.cache/torch` 내용을 **지우거나 옮기지 않는다**(다른 파이프라인이 쓰고 있을 수 있다. 비교만 한다).
+   - 클로드가 리포 애플리케이션 코드를 쓰거나 기존 스크립트를 고치기. `reverse-video` 저장소의 파일 수정은 §2-4 의 YuNet 경로 **딱 2줄**뿐이다.
+   - 콘솔 출력에 이모지·`→` 금지(Windows cp949 콘솔이 죽는다). `doctor.py` 는 자체적으로 UTF-8 재설정을 한다.
+5. **롤백**: `git revert <sha>`(리포) + `rm -rf /d/cache/huggingface /d/cache/torch /d/cache/reverse-video /d/cache/uv /d/cache/rv_smoke /d/shorts-maker/.claude/skills/reverse-video` + `[Environment]::SetEnvironmentVariable('HF_HOME',$null,'User')` 등 3개 변수 삭제(전에 기록해 둔 이전 값이 있으면 복원).
+6. **보고 6필드**: ①시작·끝 HEAD ②만든·바꾼 파일 표(리포/설치물/캐시 구분) ③게이트 G0~G9 실측 결과 ④설치 경로·`.venv`·패키지 버전·`D:\cache` 크기 ⑤**단독 실행(클로드 토큰 0) 진입점·명령·실측 결과**(§3) ⑥`RESULT {…}` 1줄. 맨 위 3줄 요약.
+
+- 시작: `cd /d/shorts-maker && git pull --ff-only && git log --oneline -1` → **시작 HEAD**를 보고서에 적는다(기준 `a90659a` 이상).
+- 셸은 **Git Bash**. 리포 밖 경로(`/d/...`)도 Bash 호출은 허용돼 있다. Windows 경로가 필요한 명령(PowerShell·Python 인자)에는 `D:/...` 또는 `D:\...` 를 쓴다.
+- `# lane: code` 헤더를 쓰지 않는다. 같은 파일을 두 번 읽지 않는다.
+
+## 1. 이미 확인된 사실 — 다시 조사하지 않는다 (2026-12-16 17:0x 금떵이가 원격에서 직접 확인)
+
+1. **저장소**: `https://github.com/kelano86/reverse-video` — MIT · `main` · Python · 77 stars · 생성 2026-11-09. 최신 커밋(17:0x 기준) `0b4e1b329c38e7420aeb6d11488ab4c49ef90e7d`(2026-12-01), 전체 2.3MB·파일 26개. 그 사이 원격이 더 나갔으면 **실제 클론한 sha**를 적는다.
+2. **구조**(클론 루트가 곧 스킬): `SKILL.md`(17,759 bytes · 288줄 · frontmatter `name: reverse-video`, description **1,215자**) · `scripts/{common,compare,doctor,fetch,listen,measure,strips}.py`(measure.py 1,819줄) · `scripts/requirements.txt` · `references/{checklist,style-spec,teardown-template}.md` · `examples/baptisteodonovan-5-repos/` · `LICENSE`. **스킬 폴더 = 저장소 루트 그대로.**
+3. **README 설치 4단계**
+   - 프로그램: `git`, `uv`, `ffmpeg`/`ffprobe`, `node`(또는 deno). **집 PC 실측(#369/#371, 2026-12-16 오전)**: `node v24.14.0` · `uv 0.13.15` · `ffmpeg 9.1-full_build` · `git` 있음 · 시스템 `python 3.14.3`(3.12 아님 — uv 가 3.12 를 따로 받아야 함). 먼저 턴 1에서 다시 확인하고, 없는 것만 `winget install`(Git.Git / astral-sh.uv / Gyan.FFmpeg / OpenJS.NodeJS.LTS)로 설치한다.
+   - 클론: `git clone https://github.com/kelano86/reverse-video <스킬폴더>`
+   - 패키지(스킬 폴더에서):
+     `uv venv --python 3.12 .venv`
+     `uv pip install -r scripts/requirements.txt --torch-backend cpu`
+     `uv pip install --no-deps rapidocr_onnxruntime`
+     (`--torch-backend` 는 최신 uv 기능 — 0.13.15 는 지원. 혹시 "unexpected argument" 가 나오면 `uv self update` 1회 뒤 재시도하고, 그래도 실패면 그 사실을 보고서에 적고 `--torch-backend cpu` 없이 설치한 torch 버전을 적는다 — CUDA 휠(수 GB)이 받아지면 C:/D: 용량 손해이므로 반드시 CPU 빌드인지 `torch.__version__` 에 `+cpu` 인지 확인한다.)
+   - 확인: `.venv\Scripts\python.exe -I scripts\doctor.py` (옵션 `--fetch-models` → 모델 지금 다운로드). Windows 에서는 심볼릭 링크 경고가 뜰 수 있고 무해, 끝에 `Ready.` 가 나오면 통과.
+4. **`scripts/requirements.txt` 14개 패키지**: `numpy, scipy, pillow, opencv-python-headless, onnxruntime, faster-whisper, yt-dlp, pyclipper, shapely, pyyaml, six, demucs, torch, transformers` + 별도 `--no-deps rapidocr_onnxruntime`(rapidocr 는 모델을 패키지에 내장 → 캐시 다운로드 없음).
+5. **모델 5종(첫 사용 다운로드, 약 3GB) 과 캐시 경로 결정 요인**
+   - Whisper medium ~1.5GB — faster-whisper → `huggingface_hub` (`HF_HOME` 존중)
+   - AST `MIT/ast-finetuned-audioset-10-10-0.4593` ~0.35GB — transformers (`HF_HOME`)
+   - CLAP `laion/larger_clap_general` ~0.8GB — transformers (`HF_HOME`)
+   - Demucs `htdemucs` ~80MB — `torch.hub` (`TORCH_HOME`)
+   - YuNet 얼굴검출 0.3MB — **`scripts/doctor.py` 26줄·`scripts/measure.py` 56줄에 `Path.home() / ".cache" / "reverse-video" / "models" / "yunet.onnx"` 로 하드코딩** → Windows 에서 `Path.home()` 은 `C:\Users\<사용자>` 라 `XDG_CACHE_HOME` 을 무시한다. → §2-4 에서 2줄만 고쳐 `XDG_CACHE_HOME` 을 따르게 한다.
+   - `XDG_CACHE_HOME` 은 yt-dlp 캐시 등에도 쓰인다 → `D:\cache`.
+   - **uv 자체 캐시·Python 3.12 설치 위치**(Windows 기본은 `%LOCALAPPDATA%\uv\cache`, `%APPDATA%\uv\data\python` = 둘 다 C:) → 설치 명령에만 `UV_CACHE_DIR=D:\cache\uv\cache`, `UV_PYTHON_INSTALL_DIR=D:\cache\uv\python` 를 준다.
+6. **`.claude/` 는 `.gitignore` 73번째 줄에 이미 무시됨** → `D:\shorts-maker\.claude\skills\reverse-video` 안의 파일(2.3MB + .venv 수백MB)은 `git status` 에 안 나온다. `scripts/setup_reverse_video_d.ps1` 은 무시 대상 아님(커밋 대상).
+7. **클로드 코드는 프로젝트 스킬을 `<cwd>\.claude\skills\<이름>\SKILL.md` 에서 읽는다.** `D:\shorts-maker` 에서 도는 클로드 세션(워커 포함)은 **다음 세션부터** `reverse-video` 를 자동 인식한다(이번 세션에서는 호출하지 않는다). `~/.claude/skills`(전역)에는 설치하지 않는다 — 주열님은 `D:\` 에만 원했다.
+8. **단독 실행(클로드 토큰 0) — 스크립트 5개는 전부 독립 CLI 다**(argparse, LLM 호출 없음, 로컬 CPU 모델만). `SKILL.md` 는 클로드가 읽는 안내문일 뿐 스크립트가 읽지 않는다.
+   | 진입점 | 실행 명령(모두 `.venv` 파이썬, `-I`) | 쓰는 파일 |
+   |---|---|---|
+   | `fetch.py` | `PY -I S/fetch.py "<url 또는 로컬파일>" <workdir> [--cookies-from-browser firefox]` | `video.mp4`·`meta.json`·`cover.jpg`·`first_frame.jpg` |
+   | `measure.py` | `PY -I S/measure.py <workdir> [--stems auto\|on\|off] [--ocr auto\|off] [--model medium\|small] [--lang ko] [--vad] [--force]` | `measures.json`·`summary.md`·`transcript.txt`·`onscreen_text.txt`·`img/`(pacing_map.png·hook_5s.jpg·shots_*.jpg·sheet_*.jpg·palette.jpg·text_crops.jpg…) |
+   | `listen.py` | `PY -I S/listen.py <workdir> [--no-clap] [--hop 2]` | `listen.json` + `summary.md` 에 "Listening" 절 추가 |
+   | `strips.py` | `PY -I S/strips.py <workdir> 12.4,0:31.2 --dur 0.8 [--crop 0.1,0.7,0.8,0.25] [--fps N] [--width 200]` | `img/strip_*.jpg` + 표준출력에 시작/피크/정지 시각과 easing 모양 |
+   | `compare.py` | `PY -I S/compare.py <workdir1> <workdir2> … --out <workdir>/compare.md` | `compare.md`(STEADY/VARIES 표) |
+   (`PY`=`D:\shorts-maker\.claude\skills\reverse-video\.venv\Scripts\python.exe`, `S`=`D:\shorts-maker\.claude\skills\reverse-video\scripts`)
+9. **토큰 비용 사실(보고서에 적을 것)**
+   - 스킬 폴더가 `D:\shorts-maker\.claude\skills\` 에 있으면 `D:\shorts-maker` 에서 여는 클로드 코드 세션마다 `SKILL.md` frontmatter **description 1,215자(약 400~500토큰)** 가 세션 스킬 목록에 붙는다. **본문 17,759 bytes 는 "reverse …" 로 스킬을 실제 호출할 때만** 읽힌다.
+   - 위 CLI 스크립트를 `.venv` 파이썬으로 직접 돌리는 것은 **LLM 을 부르지 않으므로 클로드 토큰 0원**이다(집 PC CPU·시간만 쓴다). 스킬 폴더를 잠시 이름 바꾸거나 `D:\shorts-maker` 밖으로 옮기면 세션 설명 토큰도 0이 되지만 클로드 자동 인식은 안 된다는 트레이드오프를 한 줄 적는다.
+10. **참고(선행 유사 설치)**: `docs/reports/369_hypit_install_report.md` — 그때는 전역(`~/.claude/skills`) 설치였다. 이번은 다르게 **프로젝트 `.claude/skills` + D: 전용**이다.
+
+## 2. 설치 절차 (순서대로, 각 단계 출력을 보고서 근거로 남긴다)
+
+### 2-0. 사전 기록 (셸 2~3회) — 반드시 설치 **전에**
+
+```bash
+cd /d/shorts-maker && git pull --ff-only && git log --oneline -1
+ls -la /d/shorts-maker/.claude 2>/dev/null; ls -la /d/shorts-maker/.claude/skills 2>/dev/null
+ls -la "$HOME/.cache" 2>/dev/null; du -sh "$HOME/.cache/huggingface" "$HOME/.cache/torch" "$HOME/.cache/reverse-video" 2>/dev/null
+ls /d/cache 2>/dev/null; ls /d/ | head -30
+which git uv ffmpeg ffprobe node deno 2>/dev/null; git --version; uv --version; ffmpeg -version 2>/dev/null | head -1; node --version 2>/dev/null
+powershell -NoProfile -Command "[Environment]::GetEnvironmentVariable('HF_HOME','User'); [Environment]::GetEnvironmentVariable('TORCH_HOME','User'); [Environment]::GetEnvironmentVariable('XDG_CACHE_HOME','User')"
+```
+- `C:\Users\<사용자>\.cache` 의 **전(before)** 상태(항목·크기)를 적어 둔다. 나중에 **후(after)** 와 비교해 "C: 에 새로 생긴 reverse-video·huggingface·torch 항목이 없다"를 증명한다.
+- 기존 `HF_HOME`·`TORCH_HOME`·`XDG_CACHE_HOME` 사용자 변수가 **이미 값이 있으면 덮어쓰지 말고** 현재 값을 보고서에 적고, 이 작업의 목표값(`D:\cache...`)과 다르면 **덮어쓰지 말고 기존 값 유지**하며 그 사실을 보고서 §남은 것에 적는다(다른 파이프라인 영향 방지). 비어 있으면 새로 등록한다.
+- `/d/shorts-maker/.claude/skills/reverse-video` 가 이미 있으면 **지우지 말고** `mv` 로 `.bak377` 이름을 바꾼 뒤 새로 클론한다.
+
+### 2-1. 스킬 클론 (D: 만)
+
+```bash
+SK="/d/shorts-maker/.claude/skills/reverse-video"
+mkdir -p /d/shorts-maker/.claude/skills
+git clone https://github.com/kelano86/reverse-video "$SK"
+git -C "$SK" rev-parse HEAD
+```
+- `SKILL.md`(17,759 bytes) · `scripts/` · `references/` 존재 확인. 실패하면 1회 재시도, 또 실패면 `RESULT.ok=false`.
+
+### 2-2. `D:\cache` 디렉터리 + 환경 고정 (D: 전용)
+
+```bash
+mkdir -p /d/cache/huggingface /d/cache/torch /d/cache/reverse-video /d/cache/uv/cache /d/cache/uv/python
+export HF_HOME='D:\cache\huggingface'
+export TORCH_HOME='D:\cache\torch'
+export XDG_CACHE_HOME='D:\cache'
+export UV_CACHE_DIR='D:\cache\uv\cache'
+export UV_PYTHON_INSTALL_DIR='D:\cache\uv\python'
+unset VIRTUAL_ENV
+```
+- **사용자 환경변수(새 셸·새 클로드 세션에서도 적용)** — 기존 값이 비어 있을 때만:
+```bash
+powershell -NoProfile -Command "[Environment]::SetEnvironmentVariable('HF_HOME','D:\cache\huggingface','User'); [Environment]::SetEnvironmentVariable('TORCH_HOME','D:\cache\torch','User'); [Environment]::SetEnvironmentVariable('XDG_CACHE_HOME','D:\cache','User')"
+```
+- 이 워커 프로세스는 이미 떠 있어서 User 변수를 못 본다 → **이 작업 안의 모든 파이썬 호출은 위 `export` 가 선언된 같은 셸 호출에서** 실행한다(셸 호출마다 export 를 붙이거나 스크립트에 넣는다). `UV_CACHE_DIR`·`UV_PYTHON_INSTALL_DIR` 는 설치할 때만 쓰므로 User 등록하지 않는다.
+
+### 2-3. `.venv` + 패키지 (전부 D:)
+
+```bash
+cd "$SK"
+uv venv --python 3.12 .venv
+uv pip install --python .venv/Scripts/python.exe -r scripts/requirements.txt --torch-backend cpu
+uv pip install --python .venv/Scripts/python.exe --no-deps rapidocr_onnxruntime
+.venv/Scripts/python.exe --version
+.venv/Scripts/python.exe -c "import torch;print(torch.__version__, torch.cuda.is_available())"
+uv pip list --python .venv/Scripts/python.exe | head -60
+```
+- 기대: Python 3.12.x, torch `2.x+cpu`(또는 버전에 `+cpu` 표기, `cuda.is_available()` False), 14개 requirements + rapidocr_onnxruntime 모두 import 가능.
+- `opencv-python` 과 `opencv-python-headless` 두 빌드가 같이 깔리면 doctor 가 지적한다 → 그때만 `uv pip uninstall --python .venv/Scripts/python.exe opencv-python opencv-python-headless` 후 `uv pip install --python .venv/Scripts/python.exe opencv-python-headless`.
+
+### 2-4. YuNet 캐시 경로만 D: 로 (스킬 저장소 2줄 최소 패치)
+
+`scripts/measure.py` 56줄 과 `scripts/doctor.py` 26줄 의 **똑같은 한 줄**을 바꾼다. `old`/`new` 는 정확히 이 문자열이다.
+
+- `scripts/measure.py`
+  - old: `YUNET = Path.home() / ".cache" / "reverse-video" / "models" / "yunet.onnx"`
+  - new: `YUNET = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "reverse-video" / "models" / "yunet.onnx"`
+- `scripts/doctor.py` (이 파일에는 `os` 이름이 없고 14줄에 `os_env = __import__("os").environ` 이 있다 — 그 dict 를 쓴다)
+  - old: `YUNET = Path.home() / ".cache" / "reverse-video" / "models" / "yunet.onnx"`
+  - new: `YUNET = Path(os_env.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "reverse-video" / "models" / "yunet.onnx"`
+
+```bash
+git -C "$SK" diff
+git -C "$SK" add scripts/measure.py scripts/doctor.py
+git -C "$SK" commit -m "local(#377): YuNet cache honors XDG_CACHE_HOME so it stays on D:"
+git -C "$SK" log --oneline -2
+```
+- 스킬 저장소 안에만 로컬 커밋한다(원격 push 금지). 리포 `D:\shorts-maker` 커밋에는 들어가지 않는다. `git -C "$SK" status` 가 clean 인지 확인.
+- 나중에 `git -C "$SK" pull --rebase` 로 업데이트하면 이 커밋이 위로 재배치된다(충돌나면 같은 2줄을 다시 적용).
+
+### 2-5. `doctor.py` (설치 확인)
+
+```bash
+cd "$SK" && export HF_HOME='D:\cache\huggingface' TORCH_HOME='D:\cache\torch' XDG_CACHE_HOME='D:\cache'
+.venv/Scripts/python.exe -I scripts/doctor.py 2>&1 | tee /d/cache/rv_doctor.log
+```
+- 기대: `Ready.` 포함, rc 0, Problems 없음. 실패하면 `doctor` 가 알려주는 누락 항목을 그대로 보고하고 가능한 것은 고친다.
+
+### 2-6. 모델 5종 지금 받기 (전부 `D:\cache` 로) — 최대 25분
+
+```bash
+cd "$SK" && export HF_HOME='D:\cache\huggingface' TORCH_HOME='D:\cache\torch' XDG_CACHE_HOME='D:\cache'
+time .venv/Scripts/python.exe -I scripts/doctor.py --fetch-models 2>&1 | tee /d/cache/rv_fetch_models.log
+```
+- 기대: `Whisper medium`·`AST`·`CLAP`·`Demucs htdemucs`·`YuNet` 전부 ok, 마지막 `Ready.`
+- 실측 확인:
+```bash
+du -sh /d/cache/huggingface /d/cache/torch /d/cache/reverse-video /d/cache/uv
+ls -la /d/cache/reverse-video/models/yunet.onnx
+ls /d/cache/huggingface/hub 2>/dev/null
+find /d/cache/torch -maxdepth 4 -type f | head
+ls -la "$HOME/.cache/reverse-video" 2>/dev/null || echo "C yunet none"
+du -sh "$HOME/.cache/huggingface" "$HOME/.cache/torch" 2>/dev/null
+```
+- **C: 무오염 증명**: §2-0 의 before 와 비교해 ① `C:\Users\<사용자>\.cache\reverse-video` 가 **없다** ② `~/.cache/huggingface`·`~/.cache/torch` 크기·항목 수가 **늘지 않았다**(기존에 있던 것은 그대로). 다운로드가 실패·시간 초과면 rc 와 실제 크기(`D:\cache` 얼마나 받았는지)를 지어내지 말고 적는다. `--fetch-models` 는 다운로드 전에 모델을 메모리에 올려 **로드까지** 하므로 설치 동작 증명이 된다.
+
+### 2-7. 단독 실행 스모크 (클로드 토큰 0) — 로컬 영상 1편
+
+`D:\shorts-maker` 어딘가에 있는 짧은 로컬 mp4(≤30초, ≤15MB) 1편을 찾는다(없으면 이 절은 `smoke: skipped` 로 정직하게 적고 넘어간다 — 새로 다운로드 금지).
+
+```bash
+find /d/shorts-maker/rendered /d/shorts-maker/out /d/shorts-maker/clips /d/shorts-maker/work -maxdepth 3 -name "*.mp4" -size -15M 2>/dev/null | head -10
+# 고른 파일의 길이(≤30초)는 ffprobe -v error -show_entries format=duration -of csv=p=0 "<파일>" 로 확인
+W='D:/cache/rv_smoke/work'
+PY="/d/shorts-maker/.claude/skills/reverse-video/.venv/Scripts/python.exe"
+S="/d/shorts-maker/.claude/skills/reverse-video/scripts"
+export HF_HOME='D:\cache\huggingface' TORCH_HOME='D:\cache\torch' XDG_CACHE_HOME='D:\cache'
+time "$PY" -I "$S/fetch.py" "<로컬 mp4 의 Windows 경로 D:/...>" "$W"
+time "$PY" -I "$S/measure.py" "$W" --model small
+time "$PY" -I "$S/listen.py" "$W"
+"$PY" -I "$S/strips.py" "$W" <컷 하나의 시각(초, 예 1.0)> --dur 0.5
+ls -la "$W" "$W/img" | head -40; wc -c "$W/measures.json" "$W/summary.md" "$W/listen.json" "$W/transcript.txt" 2>/dev/null
+head -40 "$W/summary.md"
+```
+- 기대 산출: `meta.json`·`measures.json`·`summary.md`·`transcript.txt`·`onscreen_text.txt`·`listen.json`·`img/pacing_map.png`·`img/hook_5s.jpg`·`img/shots_*.jpg`·`img/palette.jpg`·`img/text_crops.jpg`·`img/strip_*.jpg`. rc 0, 경과 초 기록.
+- `measure.py --model small` 로 시간을 줄인다(처음 1회는 모델 로드가 느리다). Demucs 가 오래 걸리면 `--stems off` 로 다시 1회만(그땐 listen 이 믹스 기준으로 판정한다는 한계를 보고서에 한 줄).
+- 이 명령들은 **`claude`·`SKILL.md` 를 전혀 호출하지 않는다** — 그 사실(실행한 명령에 claude 가 없다, `-I` 파이썬이 직접 스크립트를 돌렸다)을 보고서 §3 에 적는다.
+- 스모크 작업폴더 `D:\cache\rv_smoke` 는 결과 기록 후 `rm -rf /d/cache/rv_smoke` 로 지운다(모델 캐시는 유지).
+
+### 2-8. 리포 확인
+
+```bash
+cd /d/shorts-maker && git status --porcelain
+```
+- 보여야 하는 것: `docs/reports/377_reverse_video_install_report.md` 와 `scripts/setup_reverse_video_d.ps1` 뿐(둘 다 새 파일). `.claude/`·`data/`·`out/`·`output/`·`.env` 가 보이면 안 된다(보이면 설치 위치 또는 스테이징이 틀린 것 — 그대로 보고).
+
+### 2-9. 설치 스크립트 `scripts/setup_reverse_video_d.ps1` (신규, 멱등)
+
+- 위 §2-1~2-6 을 한 번에 재현하는 PowerShell 스크립트. 파라미터: `-FetchModels`(스위치, `--fetch-models` 실행) · `-SkipClone` 없이 기본 멱등(이미 있으면 pull/유지).
+- 들어갈 내용(짧게, 60~120줄): `$ErrorActionPreference='Stop'`; `$Skill = 'D:\shorts-maker\.claude\skills\reverse-video'`; `$env:HF_HOME/TORCH_HOME/XDG_CACHE_HOME/UV_CACHE_DIR/UV_PYTHON_INSTALL_DIR` 설정; `D:\cache\...` 생성; 기존 스킬 폴더 없으면 `git clone`, 있으면 `git -C $Skill pull --rebase --autostash`; YuNet 2줄 패치가 없으면 `scripts/doctor.py`·`scripts/measure.py` 의 old 줄을 new 줄로 치환(이미 바뀌어 있으면 건너뜀); `.venv` 없으면 `uv venv --python 3.12 .venv`; `uv pip install --python ... -r scripts/requirements.txt --torch-backend cpu`; `uv pip install --python ... --no-deps rapidocr_onnxruntime`; User 환경변수 3개(비어 있을 때만); `doctor.py` 실행(+`-FetchModels` 면 `--fetch-models`).
+- **이 스크립트도 실제로 한 번 돌려 검증**한다(이미 설치 후라 멱등 확인 — rc 0, `Ready.`). 단 `-FetchModels` 는 이미 받았으므로 생략 가능(재다운로드 없음).
+- UTF-8(BOM 있는 PowerShell 5.1 호환을 위해 BOM 권장 또는 ASCII 만 사용). 한글 메시지는 콘솔 깨짐 방지를 위해 최소화.
+
+## 3. 클로드 토큰 0원 단독 실행 — 보고서에 **반드시** 이 절을 넣는다 (주열님 지적)
+
+보고서 `docs/reports/377_reverse_video_install_report.md` 에 다음 표를 **실측 명령 그대로** 적는다(§1-8·§1-9 의 사실을 실제 확인 결과로 채운다).
+
+1. **진입점 표**: 스크립트 5개(`fetch.py`·`measure.py`·`listen.py`·`strips.py`·`compare.py`)의 인자, 산출 파일(JSON/이미지), 실행 명령 예시 — 전부 `.venv\Scripts\python.exe -I <스크립트> …`.
+2. **독립성 확인**: 5개 스크립트가 `claude`·`SKILL.md`·네트워크 API 키 없이 돈다는 근거(소스에 anthropic/OpenAI 호출 없음, 로컬 모델·ffmpeg·yt-dlp 만 사용 — grep 결과 한 줄; 스모크 실행이 claude 없이 rc 0).
+3. **스모크 실측 결과**: 사용한 로컬 mp4 경로·길이, 단계별 경과 초·rc, 생성 파일 목록(`measures.json` 크기, `summary.md` 첫 10줄, `img/` 파일 목록, `listen.json` 생성 여부, `strips.py` 출력).
+4. **토큰 비용 한 줄**: 이 CLI 실행 자체 = **클로드 토큰 0**(LLM 무호출). 스킬을 클로드 세션에 노출했을 때의 비용 = frontmatter description 1,215자(약 400~500토큰)/세션, 본문 17.7KB 는 `reverse` 호출 시에만. 클로드가 필요 없는 정형 측정은 위 CLI 로 `.bat`/Python 에서 직접 돌리면 0토큰이라는 권장 한 줄.
+5. **한계·주의**: `measure.py` ~ 영상 길이의 2배(단축폼 기준 CPU), 첫 실행은 모델 로드로 느림; YouTube 다운로드는 Node 필요·봇체크 가능; `work/` 영상·자막은 타인 저작물이라 공개 금지.
+
+## 4. 게이트 G0~G9 (실측)
+
+| 게이트 | 통과 기준 |
+|---|---|
+| **G0** | 리포 애플리케이션 코드(`studio/` 등) 수정 0 · 클로드가 손댄 리포 파일 = 보고서 + `scripts/setup_reverse_video_d.ps1` 2개뿐 (`git status --porcelain` 로 증명) |
+| G1 | `D:\shorts-maker\.claude\skills\reverse-video\SKILL.md` 존재(17,759 bytes·`name: reverse-video`) + `scripts/` 7 py + `references/` 3 md + 원격/클론 커밋 sha + 스킬 저장소 로컬 커밋(2줄 YuNet 패치) 후 `git status` clean |
+| G2 | `.venv\Scripts\python.exe --version` = Python 3.12.x · 14 패키지 + rapidocr_onnxruntime import ok · `torch` CPU 빌드(`cuda.is_available()` False) · 두 OpenCV 빌드 공존 없음 |
+| G3 | `doctor.py` rc 0 + `Ready.` (누락 0). 누락이 있으면 원문·개수 그대로 |
+| G4 | User 환경변수 `HF_HOME=D:\cache\huggingface`, `TORCH_HOME=D:\cache\torch`, `XDG_CACHE_HOME=D:\cache` 등록 확인(새 프로세스에서 조회) 또는 기존 값이 달라 유지한 경우 그 값 |
+| G5 | `doctor.py --fetch-models` rc · 경과 · 모델 5종 ok 문구 · `D:\cache\huggingface`·`D:\cache\torch`·`D:\cache\reverse-video\models\yunet.onnx` 실측 크기. 실패/시간초과면 rc 와 실제 크기 |
+| G6 | **C: 무오염**: before/after 비교로 `C:\Users\<사용자>\.cache\reverse-video` 없음, `~/.cache/huggingface`·`~/.cache/torch` 증가 없음. `C:\` 에 스킬/venv 없음 |
+| G7 | 단독 실행 스모크(§2-7) rc 0·경과·산출 파일 목록(measures.json·summary.md·transcript.txt·listen.json·img/pacing_map.png·strip). 로컬 mp4 없으면 `skipped` 사유 |
+| G8 | `scripts/setup_reverse_video_d.ps1` 존재 + 실제 1회 실행 rc 0(멱등: 2회째도 rc 0·`Ready.`) |
+| G9 | `docs/reports/377_reverse_video_install_report.md` 존재(§5 구성) + 마지막 줄 `RESULT {…}` + 커밋·push 완료 · `git status` clean |
+
+## 5. 보고서 `docs/reports/377_reverse_video_install_report.md` + 커밋
+
+- 구성(맨 위 3줄 요약 → 아래 순서):
+  1. **3줄 요약** (설치 성공 여부 · 캐시 D: 고정 증명 · 단독 실행 토큰 0 결과)
+  2. ① 시작·끝 HEAD
+  3. ② 만든/바꾼 파일 표 (리포 2개 / 스킬 폴더 / 캐시 3곳) — `setup_reverse_video_d.ps1` 포함
+  4. ③ 게이트 표 G0~G9
+  5. ④ 설치 상세: 스킬 경로 · 클론 sha · `.venv` 파이썬 버전 · 패키지 주요 버전 · `D:\cache` 크기 · 환경변수 등록 전/후 · YuNet 패치 diff(2줄)
+  6. ⑤ **§3 단독 실행(클로드 토큰 0) 절** — 진입점 표·스모크 실측·토큰 비용
+  7. ⑥ 남은 것·다음에 할 일 (예: 다음 클로드 세션에서 스킬 인식 확인, 실제 영상 1편 teardown 테스트, 업데이트 방법 `git -C <스킬> pull --rebase`)
+  8. 마지막 줄: `RESULT {"ok":true,"skill_path":"D:\\shorts-maker\\.claude\\skills\\reverse-video","sha":"<클론 sha>","venv":"ok","python":"3.12.x","packages":"14/14","torch":"<버전>","doctor":"Ready","models_downloaded":true,"cache_sizes":{"huggingface":"...","torch":"...","reverse_video":"..."},"env":{"HF_HOME":"D:\\cache\\huggingface","TORCH_HOME":"D:\\cache\\torch","XDG_CACHE_HOME":"D:\\cache"},"yunet_patched":true,"c_untouched":true,"standalone":{"smoke":"ok|skipped","outputs":["measures.json","summary.md","listen.json","img/pacing_map.png"]},"setup_script":"ok","report":"ok","start_head":"<sha>","end_head":"<sha>"}`
+- 커밋:
+  ```
+  cd /d/shorts-maker
+  git add docs/reports/377_reverse_video_install_report.md scripts/setup_reverse_video_d.ps1
+  git commit -m "feat(377): reverse-video 스킬 D:\\ 전용 설치(.claude/skills + .venv + 모델 캐시 D:\\cache) + 클로드 토큰 0 단독 실행 검증 — 설치 보고서"
+  git pull --rebase --autostash && git push origin main
+  ```
+  **`queue/`·`.claude/`·`data/`·`out/`·`output/`·`.env` 스테이징 금지.** force push 금지. push 실패 시 그대로 보고(`RESULT.ok=false`, `pushed:false`).
