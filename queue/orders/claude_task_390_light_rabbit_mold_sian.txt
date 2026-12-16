@@ -1,0 +1,23 @@
+DIRECT_SCRIPT: scripts/free_llm_sian_html.py
+DIRECT_ARGS: ["--spec", "docs/specs/390_rabbit_mold_sian_spec.json", "--out", "out/sian_rabbit_mold_living.html", "--json-out", "out/sian_rabbit_mold_living.json", "--drive-dir", "G:/내 드라이브/shorts-queue/ref_reports", "--attempts", "3"]
+DIRECT_NAME: sian_rabbit_mold_living
+DIRECT_TIMEOUT: 1200
+
+# 작업 #390 — 무료 모델 미니토끼 욕실·곰팡이 젤 HTML 시안 생성 (DIRECT_SCRIPT 직행 · light · 클로드 $0)
+
+한 줄: 집 PC의 **무료 LLM 체인**(gemini → groq → openrouter → nvidia → k-exaone → ollama)이 "미니토끼 욕실 곰팡이 젤 리빙 카툰 쇼츠" 4~5컷 스토리보드를 JSON으로 만들고, 스크립트가 깔끔한 반응형 HTML 시안 1장으로 렌더해 구글 드라이브 `shorts-queue/ref_reports/`에 올린다. 클로드 토큰 0.
+
+- 입력 스펙: `docs/specs/390_rabbit_mold_sian_spec.json` (주열님 콘셉트 원문·제품 사실·금지 규칙·목표 18~25초/4~5컷/컷당 4초 이하)
+- 생성 스크립트: `scripts/free_llm_sian_html.py` (직행 허용 목록 등록 완료)
+- 산출물(로컬): `out/sian_rabbit_mold_living.html` · `out/sian_rabbit_mold_living.json`
+- 산출물(드라이브): `G:\내 드라이브\shorts-queue\ref_reports\sian_rabbit_mold_living.html` · `.json`
+- 결과: `RESULT {"ok":true,"task":"390","provider":...,"model":...,"cuts":N,"total_sec":...,"wan22_cuts":...,"warnings":...,"drive_files":["sian_rabbit_mold_living.html","sian_rabbit_mold_living.json"],...}` 마지막 줄 1줄.
+
+## 이 주문을 클로드(경량 light 레인)가 받았다면 — 구버전 워커 폴백 (코드 수정 금지)
+이 주문은 원래 `DIRECT_SCRIPT:` 0원 직행 주문이다. light 레인으로 넘어왔다면 **코드 수정·재시도 없이** 아래 명령 1회만 실행하고 보고하라(최소 턴):
+```
+studio\.venv\Scripts\python.exe scripts/free_llm_sian_html.py --spec docs/specs/390_rabbit_mold_sian_spec.json --out out/sian_rabbit_mold_living.html --json-out out/sian_rabbit_mold_living.json --drive-dir "G:/내 드라이브/shorts-queue/ref_reports" --attempts 3
+```
+- 기대 마지막 줄 `RESULT {"ok":true,...}` → rc 0. 실패면 stdout/stderr 마지막 20줄과 실패 사실만 사실대로 적는다(스크립트 패치 금지).
+- 드라이브 확인: `ls -la "/g/내 드라이브/shorts-queue/ref_reports/" | grep sian_rabbit_mold_living` → html·json 2파일.
+- 보고: `docs/reports/390_free_llm_sian_report.md` 1개만 작성(시작 HEAD, 실행 명령, RESULT 줄, 드라이브 파일 2개 크기) 후 커밋·푸시. 그 외 파일 수정 금지.
