@@ -6486,6 +6486,38 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_0771003fbe6765d3": {
+      "name": "claude_task_386_worker_direct_lane.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-17 06:48:34",
+      "updated_at": "2026-12-17 06:48:34",
+      "pending_since": "2026-12-17 06:48:34",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_347b7ae9ea5f92e1": {
+      "name": "claude_task_387_rv_intent_analysis.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-17 06:48:34",
+      "updated_at": "2026-12-17 06:48:34",
+      "pending_since": "2026-12-17 06:48:34",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
