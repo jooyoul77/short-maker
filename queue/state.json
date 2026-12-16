@@ -6160,29 +6160,33 @@
     "qk_ca392b6a4382bfd5": {
       "name": "claude_task_373_ref_analyzer_pipeline.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:8648:2026-12-16T00:51:14",
-        "pid": 8648,
-        "acquired_at": "2026-12-16 14:41:29",
-        "expires_at": "2026-12-16 14:51:29",
-        "renewed_at": "2026-12-16 14:41:29"
-      },
+      "lease": null,
       "created_at": "2026-12-16 14:41:27",
-      "updated_at": "2026-12-16 14:41:29",
+      "updated_at": "2026-12-16 14:59:25",
       "pending_since": "2026-12-16 14:41:27",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 1072,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261216-144132_claude_task_373_ref_analyzer_pipeline_result.log",
+        "outputs": [
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-16 14:59:25"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-16 14:40:48"
+    "last_success_at": "2026-12-16 14:59:25"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
