@@ -15,7 +15,7 @@ export const ArticleHighlight: React.FC<{cut: Cut; frame: number; sk: Record<str
 
   const zin = prog(frame, inM);
   const z = a.zoom[0] + (a.zoom[1] - a.zoom[0]) * prog(frame, zoomM);
-  const ox = 446;
+  const ox = 60;
   const oy = 430;
 
   const head: string[] = Array.isArray(a.headline)
@@ -42,7 +42,7 @@ export const ArticleHighlight: React.FC<{cut: Cut; frame: number; sk: Record<str
           height: H,
           background: a.paper,
           position: "relative",
-          transform: `scale(${z}) translate(${(446 - ox) / z}px, ${(430 - oy) / z}px)`,
+          transform: `scale(${z}) translate(0px, ${(430 - oy) / z}px)`,
           transformOrigin: `${ox}px ${oy}px`,
         }}
       >
@@ -68,8 +68,10 @@ export const ArticleHighlight: React.FC<{cut: Cut; frame: number; sk: Record<str
 
         {a.photo && (
           <>
-            <Img src={staticFile(props.assets[a.photo.asset] ?? props.assets[cut.background.asset])}
-                 style={{position: "absolute", ...abs(a.photo.rect), objectFit: "cover", border: "2px solid #141a24", boxSizing: "border-box"}} />
+            <div style={{position: "absolute", ...abs(a.photo.rect), overflow: "hidden", border: "2px solid #141a24", boxSizing: "border-box"}}>
+              <Img src={staticFile(props.assets[a.photo.asset] ?? props.assets[cut.background.asset])}
+                   style={{width: "100%", height: "100%", objectFit: "cover", objectPosition: "right center", transform: "scale(1.6)", transformOrigin: "100% 50%"}} />
+            </div>
             <div style={{position: "absolute", top: 442, left: 0, right: 0, padding: "0 64px", fontSize: 20, color: a.muted}}>{a.photo.caption}</div>
           </>
         )}

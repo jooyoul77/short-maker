@@ -17,6 +17,7 @@ export const TimelinePanel: React.FC<{cut: Cut; frame: number; sk: Record<string
     [0.88, 1.06, 1.0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic)});
   const flow = Math.max(0, frame - (df.from as number)) * (df.speed_px_per_frame || 3);
   const [dx, dy, dw] = dl.rect!;
+  const sl = cut.elements.find((e: any) => e.id === 'section_label') as any;
 
   return (
     <>
@@ -106,6 +107,9 @@ export const TimelinePanel: React.FC<{cut: Cut; frame: number; sk: Record<string
       }}>
         {dl.text}
       </div>
+      {sl && (
+        <div style={{...abs(sl.rect), fontFamily: FONT, fontWeight: 700, fontSize: sl.font ?? 44, color: sl.color, whiteSpace: 'nowrap'}}>{sl.text}</div>
+      )}
       <div style={{...abs(note.rect!), fontFamily: FONT, fontSize: note.font, color: note.color, whiteSpace: 'nowrap'}}>
         {note.text}
       </div>

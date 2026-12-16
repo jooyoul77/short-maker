@@ -152,7 +152,7 @@ def test_15_c2_article_block(v2):
     assert a["kind"] == "article_card" and a["masthead"] == "이데일리"
     assert a["meta"] == "원·엔 재정환율 · 12·07" and len(a["headline"]) == 2
     assert a["paras"][0][1] == "100엔당 816.28원" and a["focus"] == {"para": 0, "part": 1}
-    assert a["zoom"][1] > 1.2 and a["hl"]
+    assert a["zoom"][1] >= 1.08 and a["hl"]
     assert a["in"] == 128 and a["photo"]["asset"] == "plate_c2_market"
     assert a["photo"]["caption"] in c2["copy_all"]
     assert "stat_row" not in ids and "callout_value" not in ids and "ctx_note" not in ids
@@ -249,6 +249,7 @@ def test_26_timeline(v2):
     assert any("?" in n["label"] for n in ch["nodes"])
     assert all(n["chip"] in facts.allowed_displays(v2["facts"]) for n in ch["nodes"])
     assert ch["axis"]["y"] == 466 and {m["id"] for m in c4["motion"]} >= {"node_light", "qmark_pop"}
+    assert any(e["id"] == "section_label" for e in c4["elements"])
 
 
 NEW_BLOCKS = ("RealChartPanel", "ArticleHighlight", "SplitCompare", "TimelinePanel")

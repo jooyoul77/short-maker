@@ -706,7 +706,7 @@
           },
           "zoom": [
             1.0,
-            1.25
+            1.12
           ],
           "hl": "#f6cf55",
           "photo": {
@@ -776,8 +776,8 @@
         },
         {
           "id": "article_in",
-          "from": 150,
-          "to": 162,
+          "from": 128,
+          "to": 140,
           "easing": "ease_out"
         },
         {
@@ -1147,6 +1147,18 @@
           "alpha": 0.55,
           "accent": false,
           "in": 398
+        },
+        {
+          "id": "section_label",
+          "text": "변수",
+          "rect": [
+            1380,
+            150,
+            400,
+            64
+          ],
+          "color": "#f6cf55",
+          "font": 44
         },
         {
           "id": "panel_r",
