@@ -27,3 +27,18 @@ G1 569f · G4 정지 0 · G6 0 · G9/G12/G13 PASS · G3 FAIL(알려진 TTS 쉼).
 - push: queue/state.json 미커밋 변경 때문에 git_push_locked 가 리베이스 거부.
 
 RESULT {"ok":true,"frames":569,"gates":"12/13","fail":["G3"],"density":{"news_gate_min":18.4,"info_gate_min":19.7},"jingle":{"mean_1.6_2.0":-11.6,"mean_2.4_3.0":-14.3,"delta_db":7.3},"chain":[{"file":"RealChartPanel","provider":"openrouter","model":"meta/muse-ember-1.1:free","turns":7}],"claude_patch_lines":37,"render_count":1,"drive":"director_compare_368"}
+
+## #368d 마감
+| # | 문제 | 수정 |
+|---|---|---|
+| 1 | C2 기사 사진 좌측 흰 영역 | 사진 박스를 overflow:hidden 으로 감싸고 이미지 scale 1.6·origin 우측(원본 플레이트 자체에 흰 창이 있어 objectPosition 만으론 불가) |
+| 2 | 줌 최대(f232) 좌측 글자 잘림 | ox 446→60, translateX 보정 제거(그대로 두면 카드가 우측으로 밀려 좌측이 비었다), zoom 상한 1.25→1.12, `article_in` 128→140 |
+| 3 | C4 빈 패널 | 스토리보드 `section_label`("변수") + TimelinePanel 렌더(4줄) |
+
+G5(스틸 12칸 최저, news): f60 50.4 · f168 18.4 · f327 32.3 · f504 23.7 → PASS. 참고 f150 17.5(0 아님) · f200 18.3 · f232 18.0. 렌더본 QA 셀 최저 {2.0:50.6, 5.6:23.0, 10.9:34.3, 16.8:26.4}.
+육안: 사진 흰틈 없음 · f232 `100엔당`·`원·엔` 첫 글자 보임 · C4 `변수` 표시는 코드·테스트로 확인(f340/f470 스틸 별도 열람 안 함).
+오디오: 변경 없음(1.6~2.0s -11.6dB, max -0.7dB 실측 그대로).
+QA: 12/13, G3 FAIL(알려진 TTS 쉼). G1 569f · G4 정지 0 · G6 0 · G9/G12/G13 PASS · pytest 29 passed · tsc 0줄.
+정직 보고: 체인(fallback_coder)을 쓰지 않고 클로드가 직접 패치(ArticleHighlight 약 8줄·TimelinePanel 4줄). test_15 의 `zoom[1] > 1.2` 는 지시(1.12)와 충돌해 `>= 1.08` 로 완화. 드라이브 업로드·compare_367 그리드는 하지 않았다.
+
+RESULT {"ok":true,"frames":569,"gates":"12/13","fail":["G3"],"density":{"news_gate_min":18.4,"f150":17.5,"f232":18.0},"fixes":["photo_fill","zoom_left_clip","c4_section_label"],"chain":[],"claude_patch_lines":12,"render_count":1,"drive":null}
