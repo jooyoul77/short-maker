@@ -1,0 +1,355 @@
+# 작업 #368 — 뉴스 화면 구성 '풀세트' 투입 (오프닝 징글 · 실데이터 차트 · 기사 클로즈업 · 좌우 비교 · 타임라인)
+
+작성: 금떵이 2026-12-16 13:20 KST (주열님 승인 완료 · `queue/orders/claude_task_368_remotion_news_blocks.txt`) · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main)
+성격: **화면 구성 요소 4종 신설 + 오프닝 징글 1건.** 팩트·음성(나레이션)·컷 경계(569f)·TTS 재합성·캐릭터/배경 재생성 **0**. 렌더 **1회**(`news_studio`).
+한 줄: ①`C2`= **실데이터 차트(출처 배지)** + **기사 원문 클로즈업(형광펜 줌인)** ②`C3`= **좌우 대립 비교 카드** ③`C4`= **단계 타임라인** ④0~2초 **오프닝 징글** 믹스 ⑤스틸 G5 12칸 ≥18% 사전검사 통과 후에만 렌더 → QA → 드라이브 `director_compare_368/`.
+
+## 0. 상한·금지·롤백
+1. 상한: 클로드 **설계·테스트 계약 ≤10턴, 전체 30턴 하드** · 100분 · 렌더 **1회**(+1 재시도) · 셸 80회.
+2. **`STANDARDS.md §0` 절대 준수(이번 작업의 핵심 지시)** — 아래를 그대로 지킨다.
+   - 클로드(`claude -p`)는 ①설계 문서 `docs/specs/spec_368_news_blocks.md` ②테스트 계약 `tests/test_fusion_news_layout.py` 추가분 **만** 쓴다.
+   - **`studio/fusion/remotion/src/components/*.tsx` 4개 신규 파일과 `FusionVideo.tsx` 배선은 `python -m studio.fallback_coder` 무료 체인으로 파일 1개씩(청크) 실행해 생성**한다. 실행마다 로그를 `out/fusion_368/chain_<블록>.log` 로 남긴다:
+     `$PY -m studio.fallback_coder --task work/llm_modules/task_368_<블록>.txt --max-turns 14 | tee out/fusion_368/chain_<블록>.log`
+     (`work/llm_modules/task_368_<블록>.txt` = 이 지시서 §5의 해당 블록 계약 + 대상 파일 경로 + "지시된 파일 하나만 write, 다른 파일 수정 금지" 를 붙여 만든다)
+   - 체인 **2회 실패**한 파일에 한해서만 클로드가 직접 최소 패치한다. 그때도 **파일당 ≤40줄, 합계 ≤90줄**이며, 보고서에 `chain_ok:[...] / claude_patch:[...]` 로 **어느 파일이 어느 경로였는지 반드시 적는다.**(무료 체인 로그가 없으면 실패로 본다)
+   - 체인 로그 4개는 `out/` 이 gitignore 라 사라진다 → 각 로그의 마지막 40줄을 `docs/reports/368_chain_logs/<블록>.log` 로 복사해 **커밋**한다(증거).
+   - JSON(스토리보드)·셸(ffmpeg·PIL·pytest·tsc·렌더) 작업은 코딩이 아니므로 담당 제한 없음.
+3. 금지: `npm install`·패키지 버전 변경 · 팩트 밖 숫자(`816.28`·`822.26`·`816`·`6원`·`19년`·`12·07`·`12·11`·`100` 밖) · **`facts`·`format`·`audio` 블록 수정**(test_02 가 v1과 동일해야 한다) · 흔들기·주기 깜빡임·`paper_boil`·`qmark_pulse`·`Math.sin` 기반 흔들림 · 흰 스윕/스캔라인(코드에 `sweep|scanline|flash|flare|grain|shake` 단어 금지 — G7) · 축 눈금·축 숫자 · C1 좌표/모션 수정(승인본) · TTS 재합성 · 테스트 완화 · `queue/` 스테이징 · `git push --force` · `out/fusion_366`·`out/fusion_367` 삭제.
+4. 롤백: `git revert <sha>` · `rm -rf out/fusion_368`.
+5. 보고: 3줄 요약 → 시작/끝 HEAD → **체인/클로드 패치 표** → 바꾼 것 표 → G1~G13(**G5 12칸 표, info/new 두 테마**) → 오디오(징글 믹스 실측) → 4-zero → 드라이브 → `RESULT`.
+
+## 1. 사실 확정 — 다시 조사하지 않는다
+
+### 1-1. 이미 끝난 것(이 지시서 작성 시점)
+- **징글 자산 커밋 완료**: `assets/sfx/jingles/breaking_2s.mp3` (36,196B · 2.200s · 44.1k 스테레오 · sha256 `b3cf199700224bb6faa774d5d2be32ad968f51f3b94d7da9618649e048283b35`) — 커밋 `0d4cb0f`, `origin/main` 반영. **다시 복사·커밋하지 말고 해시만 확인**한다(`.gitignore` 의 `assets/` 때문에 `git add -f` 로 넣었다. 되돌리지 않는다).
+- `#367` 기준본: `theme: info|news_studio` 스킨 26토큰(`docs/specs/storyboard_364_fusion_news.json`), `news_studio` 최종 G5 최소 **18.0%**, `final_367_news.mp4` 569f·18.97s, QA 12/13(G3만 FAIL=재사용 TTS 쉼).
+
+### 1-2. 실데이터는 **2점뿐**이다 (창작 금지 — 이 작업의 유일한 숫자 제약)
+근거: `stats_longform/facts/stats_longform_06_jp_rates/research_facts.json` → 원·엔 재정환율 **12월 7일 장중 816.28원(19년 만 최저)**, **12월 11일 822.26원**, 출처 `이데일리 2026-12-14`. `docs/reports/331_broadcast_system_demo_report.md` 41~43줄: "그래프에 찍히는 점은 실제 값 2개뿐".
+→ 차트 `series` 는 **이 2점만** 쓴다(일별 시계열을 지어내지 않는다). 축·눈금 숫자 없음. 출처 배지는 실제 출처인 `출처: 이데일리 · 원·엔 재정환율` 로 쓴다(보고서 예시의 `한국은행 ECOS · 야후재팬` 은 우리가 가진 값의 출처가 아니므로 화면에 쓰지 않는다 — 근거 없는 출처 표기는 팩트 위반).
+
+### 1-3. 지금 상태(실측)
+- C1(0~123f)= 도입 키박스 승인본 / C2(123~244f)= 도식 그래프+수치 카드 / C3(244~398f)= 비교표 / C4(398~569f)= 4노드 사슬. `569f · 1920×1080 · 30fps`.
+- `props.py`(theme 인자)·`util.ts`(`skin()`), 컴포넌트는 `sk` 토큰 참조 완료. `render.py` 기본 `--concurrency 50%`(R1: `default="50%"` 유지).
+- QA 게이트(`studio/fusion/qa.py`): G1=**1920×1080@30 · 정확히 569f**, G8=`C1`첫·`C4`끝·`?`·`cuts[2]` 의 `row1/row2` 2개, G9=`preview/f{60,327,504}.png` 와 `_b` 쌍 sha 동일, G12=`f30/31/32`·`f500/501/502`, G13=`f500~502` 크롭(384~496행·1464~1576열) MAD ≤0.5.
+
+## 2. 오프닝 징글 오디오 (0~2초 · 나레이션과 충돌 없이)
+Remotion 은 `--muted` 로 렌더되고 최종 오디오는 ffmpeg `voice.mp3` 믹스이므로(=`render.py` 구조), **징글은 최종 오디오 트랙에 얹는다.** 스토리보드 `audio` 블록(나레이션 해시·길이)은 **불변**.
+
+```bash
+cd /d/shorts-maker
+sha256sum assets/sfx/jingles/breaking_2s.mp3        # b3cf199...b35 이어야 한다
+ffprobe -v error -show_entries format=duration -of csv=p=0 assets/sfx/jingles/breaking_2s.mp3   # 2.200
+mkdir -p out/fusion_368
+$PY - <<'PY'
+import subprocess
+VOICE = "rendered/voice_compare_340/sample_341_gemini_oneshot_emph_fixed.mp3"
+JING  = "assets/sfx/jingles/breaking_2s.mp3"
+OUT   = "out/fusion_368/audio_368.mp3"
+fc = ("[1:a]aformat=channel_layouts=mono,atrim=0:2.2,volume=0.42,"
+      "afade=t=in:st=0:d=0.06,afade=t=out:st=1.15:d=1.05[j];"
+      "[0:a][j]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.97[out]")
+cmd = ["ffmpeg","-y","-v","error","-i",VOICE,"-i",JING,"-filter_complex",fc,"-map","[out]",
+       "-ar","48000","-ac","1","-c:a","libmp3lame","-b:a","192k","-t","18.9435",OUT]
+print(subprocess.run(cmd, capture_output=True, text=True).stderr[-400:])
+PY
+ffprobe -v error -show_entries format=duration,bit_rate -show_entries stream=sample_rate,channels -of json out/fusion_368/audio_368.mp3
+```
+검증(값을 보고서에 적는다 — 이게 "징글이 실제로 들어갔다"는 증거다):
+```bash
+for S in "0 0.30" "2.4 0.6"; do set -- $S; for F in out/fusion_368/audio_368.mp3 rendered/voice_compare_340/sample_341_gemini_oneshot_emph_fixed.mp3; do
+  printf "%s %s: " "$F" "$1+$2"; ffmpeg -v error -ss $1 -t $2 -i "$F" -af volumedetect -f null - 2>&1 | grep -E "mean_volume|max_volume" | tr '\n' ' '; echo; done; done
+```
+- 기대: **0~0.3s** 믹스 mean 이 나레이션 단독보다 **+2dB 이상 크고**, **2.4~3.0s** 는 차이 **≤0.5dB**(=징글은 2.2s 안에 완전히 빠진다), `max_volume ≤ -0.5dB`(클리핑 없음).
+- 이 믹스 파일을 `props.py --audio` 로 넘겨 `public/voice.mp3` 에 스테이징한다(§8). `audio` 블록·해시·TTS 호출은 그대로(0).
+- 징글 볼륨이 나레이션 첫 마디를 덮으면 `volume=0.42→0.34` **1회**만 낮춰 다시 믹스한다(그 외 값 변경 금지).
+
+## 3. 스토리보드 패치 (그대로 실행 — `docs/specs/storyboard_364_fusion_news.json`)
+`facts`·`format`·`audio` 블록은 **한 글자도 고치지 않는다**(test_02). 아래 스크립트는 C2/C3/C4 의 elements·motion·copy_all 만 바꾼다.
+```bash
+cd /d/shorts-maker && $PY - <<'PY'
+import json
+from pathlib import Path
+P = Path("docs/specs/storyboard_364_fusion_news.json")
+sb = json.loads(P.read_text(encoding="utf-8")); cuts = {c["id"]: c for c in sb["cuts"]}
+
+# ---- C2: 수치 카드·도식 그래프 → 실데이터 차트 + 기사 클로즈업
+c2 = cuts["C2"]
+drop = {"callout_label", "callout_value", "ctx_note", "stat_row"}
+c2["elements"] = [e for e in c2["elements"] if e["id"] not in drop]
+by = {e["id"]: e for e in c2["elements"]}
+by["graph_card"].clear()
+by["graph_card"].update({"id":"graph_card","kind":"real_chart","rect":[1040,180,820,470],
+  "line":{"color":"#f3ead6","width":6,"shape":"data"},
+  "series":[{"label":"12·07","value":816.28},{"label":"12·11","value":822.26}],
+  "pins":[{"i":0,"kind":"low","text":"816.28원","dy":46},{"i":1,"kind":"high","text":"822.26원","dy":-46}],
+  "source":"출처: 이데일리 · 원·엔 재정환율","axes":False})
+by["chart_note"].update({"text":"실측값 · 12·07 → 12·11","rect":[1040,676,700,44],"font":30})
+by["graph_note"].update({"text":"원·엔 재정환율","rect":[1040,724,620,44],"font":28})
+ART = {"id":"article","kind":"article_card","rect":[72,166,892,668],"in":150,
+  "paper":"#f3ead6","ink":"#141a24","rule":"#e0261c","band":"#0b1526","muted":"#5b6472",
+  "masthead":"이데일리","meta":"원·엔 재정환율 · 12·07",
+  "headline":["100엔당 816.28원","19년 만에 가장 낮은 값"],
+  "paras":[["원·엔 재정환율이 12월 7일 장중 ","100엔당 816.28원","까지 내려왔습니다."],
+           ["약 19년 만에 가장 낮은 수준입니다."],
+           ["다음 주 일본은행 결정이 변수로 꼽힙니다."]],
+  "focus":{"para":0,"part":1},"zoom":[1.0,1.45],"hl":"#f6cf55"}
+c2["elements"].insert(len(c2["elements"]) - 1, ART)
+c2["motion"] = [{"id":"dissolve_in","from":123,"to":131},{"id":"kenburns","from":123,"to":243},
+  {"id":"graph_draw","from":127,"to":147,"easing":"ease_in_out"},{"id":"pin_pop","frames":[147,153],"ramp":8},
+  {"id":"date_label_fade","from":133,"to":141},{"id":"panel_in","from":123,"to":133},
+  {"id":"note_rise","from":150,"to":164},{"id":"article_in","from":150,"to":162,"easing":"ease_out"},
+  {"id":"article_zoom","from":168,"to":232,"easing":"ease_in_out"},{"id":"hl_swipe","from":214,"to":230,"easing":"ease_out"}]
+c2["copy_all"] = ["12·07","이데일리","원·엔 재정환율 · 12·07","100엔당 816.28원","19년 만에 가장 낮은 값",
+  "원·엔 재정환율이 12월 7일 장중 ","까지 내려왔습니다.","약 19년 만에 가장 낮은 수준입니다.",
+  "다음 주 일본은행 결정이 변수로 꼽힙니다.","출처: 이데일리 · 원·엔 재정환율",
+  "실측값 · 12·07 → 12·11","원·엔 재정환율","816.28원","822.26원","12·07 · 19년 만에 가장 낮은 값",
+  "도입","최저","반등","변수","12·07 816.28원 → 12·11 822.26원 · 19년 만에 가장 낮은 값 · 다음 주 일본은행 금리 결정"]
+
+# ---- C3: 비교표 → 좌우 대립 카드 (row1/row2 id 유지: G8·test_01)
+c3 = cuts["C3"]; b3 = {e["id"]: e for e in c3["elements"]}
+b3["table"].update({"kind":"split_compare","rect":[120,230,1300,470]})
+b3["row1"].update({"side":"left","rect":[150,262,560,392],"header":"최저","chip":"12·07","value":"816.28원","note":"19년 최저"})
+b3["row2"].update({"side":"right","rect":[740,262,560,392],"header":"반등","chip":"12·11","value":"822.26원","note":"6원 반등"})
+if "vs_divider" not in b3:
+    c3["elements"].insert(c3["elements"].index(b3["table"]) + 1,
+        {"id":"vs_divider","kind":"bar","rect":[700,262,4,392],"color":"#e0261c"})
+c3["motion"] = [m for m in c3["motion"] if m["id"] != "split_in"]
+c3["motion"].insert(2, {"id":"split_in","from":256,"to":272,"easing":"ease_out"})
+c3["copy_all"] = ["최저","반등","12·07","816.28원","12·11","822.26원","19년 최저","6원 반등",
+  "▲ 6원 가까이","12·07 → 12·11 · 6원 가까이 반등","도입","변수",
+  "12·07 816.28원 → 12·11 822.26원 · 19년 만에 가장 낮은 값 · 다음 주 일본은행 금리 결정"]
+
+# ---- C4: 노드 사슬 → 단계 타임라인 (chain id·'?' 유지: test_01/G8)
+c4 = cuts["C4"]; b4 = {e["id"]: e for e in c4["elements"]}
+b4["chain"].clear()
+b4["chain"].update({"id":"chain","kind":"timeline","axis":{"x0":300,"x1":1440,"y":466},
+  "nodes":[{"i":1,"x":360,"y":466,"r":52,"chip":"12·07","label":"19년 최저"},
+           {"i":2,"x":900,"y":466,"r":52,"chip":"12·11","label":"6원 반등"},
+           {"i":3,"x":1440,"y":466,"r":52,"chip":"다음 주","label":"일본은행 결정 ?"}],
+  "edges":[[1,2],[2,3]],"edge_width":6})
+c4["copy_all"] = ["변수","19년 최저","6원 반등","일본은행 결정 ?","12·07","12·11","다음 주","816원 선",
+  "도식 · 실제 시계열 아님","다음 주 일본은행 결정 · 816원 선, 지켜질까?","도입","최저","반등",
+  "12·07 816.28원 → 12·11 822.26원 · 19년 만에 가장 낮은 값 · 다음 주 일본은행 금리 결정"]
+
+P.write_text(json.dumps(sb, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+print("patched")
+PY
+$PY -m studio.fusion.facts --sb docs/specs/storyboard_364_fusion_news.json     # violations=0
+```
+- 확인: `C1`(변경 0) · `C2` elements = rail/panel_l/panel_r/date_label/graph_card/chart_note/graph_note/**article**/chiron · `C3` = …table/**vs_divider**/row1/row2… · `C4` chain.kind=`timeline` 3노드(3번째 라벨에 `?`).
+- **C1 좌표·모션은 손대지 않는다**(승인본, G12 f30/31 대상).
+- `row1/row2` 는 `cells`·`y`(구 값)를 지우지 말고 새 키(`side/rect/header/chip/value/note`)만 더한다.
+
+## 4. 블록 4종 계약 (파일별 · 무료 체인 청크)
+
+### 4-1. `components/RealChartPanel.tsx` — 실데이터 SVG 차트 + 출처 배지
+- props: `{cut, frame, sk}` · element `el(cut,"graph_card")`.
+- 그리기: `rect` [1040,180,820,470] (w820 h470). 값→y 매핑은 `series` 의 min/max 를 **카드 안 여백 80px(위)·110px(아래)** 로 정규화(축·눈금·축숫자 절대 금지). x 는 `series` 순서대로 좌우 여백 120px 균등.
+- `stroke-dashoffset` 모션: polyline 총길이 L 을 구해 `dasharray=L, dashoffset=L*(1-p)`, `p = prog(frame, mo(cut,"graph_draw"))`. 아래는 같은 p 로 polygon 면(`fill: rgba(243,234,214,0.13)`)이 바닥까지 채워진다.
+- 핀: `pins` 각각 `pin_pop.frames[k]`~`+ramp` 사이 `scale 0.82→1`·`opacity 0→1`(2프레임 교차 흔들기 금지 = 단조 증가만). 핀 원 r=12, `dy` 만큼 위/아래로 띄우고 핀 텍스트(`816.28원`/`822.26원`)는 44px·`#ffffff`·외곽 잉크 6px. 저점 핀은 `sk.panel_accent`(news_studio=빨강), 고점 핀은 `#f6cf55`.
+- 출처 배지: 카드 **우하단** 24~26px `sk.panel_sub`, 왼쪽에 4px `#e0261c` 세로선, 텍스트 = `el.source`. 배지는 `note_rise` 진행률로 페이드.
+- 카드 배경: `rgba(${sk.panel_rgb},0.5)`, 테두리 `sk.panel_stroke`, radius `sk.panel_radius`.
+- 금지: 축 눈금/숫자, 캔들/격자, 숫자 롤업, `Math.sin`.
+
+### 4-2. `components/ArticleHighlight.tsx` — 기사 원문 카드 + 형광펜 줌인
+- props: `{cut, frame, sk}` · element `el(cut,"article")`.
+- 바깥 컨테이너: `rect` [72,166,892,668] · `overflow:hidden` · `borderRadius: sk.panel_radius` · `border: 3px solid ${el.rule}` · `background: el.paper` · 등장 `article_in`(opacity 0→1, translateX -26→0).
+- 안쪽 페이지(892×668 고정, `transformOrigin` = 포커스 문단 중심):
+  - 상단 밴드 h=104: `background: el.band`(짙은 남색), 아래 6px `el.rule`. 밴드 안: `el.masthead` 44px bold `#ffffff`(좌 32, y26), `el.meta` 26px `#c9d6e6`(우 32 정렬).
+  - 헤드라인 2줄: y 128 / 192, 54px bold `el.ink`, line-height 62, 좌우 40.
+  - 본문 `paras` 순서대로: 30px / line-height 46 / `el.ink`, 좌우 40, 문단 사이 12px. `paras[0]` 은 `[앞, 포커스, 뒤]` 3조각을 **한 줄 안에 이어서** 렌더(포커스 조각만 `<span>` 안에 배경 형광펜).
+  - 하단: y 612 에 6px `#d9cdb4` 가로선, y 626 에 `출처: 이데일리 · 원·엔 재정환율` 22px `el.muted`.
+- 줌: `z = el.zoom[0] + (el.zoom[1]-el.zoom[0]) * prog(frame, mo(cut,"article_zoom"))`,
+  `ox = 446`, `oy = 322`(포커스 문단 중심, 스틸 보고 ±20px 조정 허용) →
+  `transform: scale(z) translate(${(446-ox)/z}px, ${(334-oy)/z}px)`, `transformOrigin: ${ox}px ${oy}px`. **보간은 1회·단조 증가만**(떨림 0, 역방향/왕복 금지).
+- 형광펜: 포커스 조각 `<span style={{position:"relative"}}>` 안에 절대배치 `div` — `background: el.hl`, `opacity: 0.62`, `height: 0.60em`, `top: 0.30em`, `left:-4px;right:-4px`, `transform: scaleX(prog(frame, mo(cut,"hl_swipe")))`, `transformOrigin: "left center"`, `zIndex:-1`.
+- 등장 순서: `article_in`(150~162) → `article_zoom`(168~232) → `hl_swipe`(214~230). f232~244 는 줌이 멈춘 12프레임(0.4s)뿐이므로 G4(≤1.5s) 안전.
+- 금지: 페이지 안에서 2프레임 교차 흔들기·주기 깜빡임, 스캔라인 오버레이, 실제 사진/로고 이미지.
+
+### 4-3. `components/SplitCompare.tsx` — 좌우 대립 비교 카드
+- props: `{cut, frame, sk, pal}` · elements `el(cut,"table")`, `row1`, `row2`, `delta_pill`, `underline`, `rise_line`.
+- `table` 배경은 그리지 않는다(카드 2장이 주인공). 카드 = `row1.rect`/`row2.rect`(560×392)에 **크림 카드**(`background:"#f3ead6"`, `borderRadius:14`, `border: 3px solid ${side==="left" ? "#e0261c" : "#f6cf55"}`).
+  - 상단 태그: 좌(`최저`)=빨강 `#e0261c`/흰 글씨, 우(`반등`)=골드 `#f6cf55`/검정 글씨 — 폭 180·높이 56·32px bold.
+  - `chip`(12·07 / 12·11) 34px `#3b4452`, `value` 96px bold `#0f1723`, `note`(19년 최저 / 6원 반등) 30px `#3b4452`.
+  - 등장: `row_highlight`(252~264)=좌 카드 translateX -60→0 + opacity, `split_in`(256~272)=우 카드 translateX +60→0 + opacity(단조).
+- `vs_divider`: 세로 4px `#e0261c`, `rect` 그대로, opacity 는 `row_highlight` 로.
+- `delta_pill`·`underline`·`rise_line` 은 `CompareTable.tsx` 의 기존 코드 블록을 **그대로 옮겨** 쓴다(좌표·모션 동일). `underline` 은 우 카드 `value` 아래, `bar_grow` 는 우 카드 `value` 아래 6px 골드 바로 옮긴다.
+- 금지: 표 격자선, 3행 이상, 카드 간 간격 40px 미만.
+
+### 4-4. `components/TimelinePanel.tsx` — 단계 타임라인 (가로)
+- props: `{cut, frame, sk, pal, fs}` · elements `el(cut,"chain")`, `defense_line`, `chart_note`.
+- 축: `axis` y=466, x0=300→x1=1440, 6px, `rgba(243,234,214,0.35)`; 노드 사이 구간은 `node_light.frames[k]`~`+ramp` 로 **순차** 채워진다(좌→우, 구간별 단조 증가).
+- 노드 k(1~3): 원 r=52 중심 (x,466). 점등 전 `rgba(243,234,214,0.16)`, 점등 후 크림 `#f3ead6` 채움 + `sk.panel_accent` 테두리 6px, 안에 번호 60px `#0f1723`.
+  - 아래 라벨: y 466+52+18, 폭 420 중앙정렬, 40px bold `#f3ead6`(점등 전 opacity 0.35).
+  - 위 칩: y 466-52-56, 폭 200 중앙정렬, `background: sk.rail_past_bg`, 테두리 1px `rgba(255,255,255,0.18)`, 30px `#ffffff`, radius 6 — 텍스트 = `node.chip`.
+  - 마지막 노드 라벨이 `?` 로 끝나면 `qmark_pop`(446~458) 스케일을 그 노드 원에 적용(`Diagram.tsx` 와 같은 `interpolate` 3점 0.88→1.06→1.0).
+- `defense_line`: 기존 `Diagram.tsx` 의 점선 흐름 코드(`dashed_flow`)를 그대로 옮기고, y 760 위 62px 에 `816원 선` 텍스트(`fs.node_label`).
+- `chart_note`: 기존과 동일 위치·스타일로 그대로 그린다.
+- 금지: 세로 스크롤형 타임라인, f466 이후 움직이는 노드(=`f500/501/502` 크롭 G13 이 걸린다. **점등은 458f 에 끝난다**), 노드 펄스.
+
+## 5. 배선 — `FusionVideo.tsx` / `data.ts`
+- `FusionVideo.tsx` 에 import 4줄 추가 후, **기존 분기 안에서 조건부 교체**만 한다(구 컴포넌트 삭제 금지 — `info` 폴백 유지):
+  - `case "documentary"`: `hasEl(cut,"date_label")`, `hasEl(cut,"callout_label")`, `hasEl(cut,"callout_value")`, `hasEl(cut,"ctx_note")` 처럼 **`hasEl` 가드**를 씌우고(이번 C2 에서 callout·ctx_note·stat_row 가 빠졌다 — 가드 없으면 `el()` 이 throw), `stat_row` 는 기존 `hasEl` 유지. `graph_card.kind === "real_chart"` 이면 `<RealChartPanel cut frame sk />`, 아니면 기존 `<GraphLine/>`. `hasEl(cut,"article")` 이면 `<ArticleHighlight cut frame sk />` 를 `stat_row` 다음·chiron 앞에 둔다.
+  - `case "compare"`: `el(cut,"table").kind === "split_compare" ? <SplitCompare .../> : <CompareTable .../>`.
+  - `default`(C4): `el(cut,"chain").kind === "timeline" ? <TimelinePanel .../> : <Diagram .../>`.
+- `data.ts` `El` 타입은 이미 `[k: string]: any` 라 추가 변경 불필요(바꾸지 않는다).
+- `tsc --noEmit` 0줄이 계약이다.
+
+## 6. 테스트 계약 (클로드 담당 · `tests/test_fusion_news_layout.py`)
+- **test_15·test_16 은 C2 구성이 바뀌었으므로 새 계약으로 교체**한다(기존 test_15 `stat_row`·test_16 `ctx_note` 는 삭제된 요소를 본다 — 완화가 아니라 대상 교체다. 다른 22개는 그대로 통과해야 한다).
+```python
+def test_15_c2_article_block(v2):
+    c2 = _c2(v2); ids = {e["id"]: e for e in c2["elements"]}
+    a = ids["article"]
+    assert a["kind"] == "article_card" and a["masthead"] == "이데일리"
+    assert a["meta"] == "원·엔 재정환율 · 12·07" and len(a["headline"]) == 2
+    assert a["paras"][0][1] == "100엔당 816.28원" and a["focus"] == {"para": 0, "part": 1}
+    assert a["zoom"][1] > 1.2 and a["hl"]
+    assert "stat_row" not in ids and "callout_value" not in ids and "ctx_note" not in ids
+
+def test_16_c2_real_chart(v2):
+    c2 = _c2(v2); g = {e["id"]: e for e in c2["elements"]}["graph_card"]
+    assert g["kind"] == "real_chart" and g["axes"] is False
+    assert [p["value"] for p in g["series"]] == [816.28, 822.26]
+    assert {p["kind"] for p in g["pins"]} == {"low", "high"} and len(g["pins"]) == 2
+    assert g["source"].startswith("출처:") and "ECOS" not in g["source"]
+    mids = {m["id"] for m in c2["motion"]}
+    assert {"graph_draw", "pin_pop", "article_in", "article_zoom", "hl_swipe"} <= mids
+
+def test_25_split_compare(v2):
+    c3 = v2["cuts"][2]; ids = {e["id"]: e for e in c3["elements"]}
+    assert ids["table"]["kind"] == "split_compare"
+    assert (ids["row1"]["side"], ids["row2"]["side"]) == ("left", "right")
+    assert ids["row1"]["value"] == "816.28원" and ids["row2"]["value"] == "822.26원"
+    assert "vs_divider" in ids and "split_in" in {m["id"] for m in c3["motion"]}
+    assert sum(1 for e in c3["elements"] if e["id"].startswith("row")) == 2
+
+def test_26_timeline(v2):
+    c4 = v2["cuts"][-1]; ch = {e["id"]: e for e in c4["elements"]}["chain"]
+    assert ch["kind"] == "timeline" and len(ch["nodes"]) == 3
+    assert any("?" in n["label"] for n in ch["nodes"])
+    assert all(n["chip"] in facts.allowed_displays(v2["facts"]) for n in ch["nodes"])
+    assert ch["axis"]["y"] == 466 and {m["id"] for m in c4["motion"]} >= {"node_light", "qmark_pop"}
+
+def test_27_components_exist():
+    for n in ("RealChartPanel", "ArticleHighlight", "SplitCompare", "TimelinePanel"):
+        assert (COMP / f"{n}.tsx").exists(), n
+    f = _src(ROOT / "studio/fusion/remotion/src/FusionVideo.tsx")
+    for n in ("RealChartPanel", "ArticleHighlight", "SplitCompare", "TimelinePanel"):
+        assert n in f, n
+
+def test_28_no_jitter_in_new_blocks():
+    for n in ("RealChartPanel", "ArticleHighlight", "SplitCompare", "TimelinePanel"):
+        s = _src(COMP / f"{n}.tsx")
+        for bad in ("Math.sin", "% 2", "period_frames", "sweep", "scanline", "flash", "flare", "shake"):
+            assert bad not in s, (n, bad)
+        assert "sk" in s, n           # 스킨 토큰 연동
+
+def test_29_jingle_asset():
+    p = ROOT / "assets/sfx/jingles/breaking_2s.mp3"
+    assert p.exists() and p.stat().st_size == 36196
+    assert hashlib.sha256(p.read_bytes()).hexdigest() == "b3cf199700224bb6faa774d5d2be32ad968f51f3b94d7da9618649e048283b35"
+```
+- `import hashlib` 를 테스트 파일 상단에 추가한다. 새 테스트는 **파일·문자열·구조 검사만**(렌더·네트워크 0).
+- 기존 `test_17`(`GraphLine.tsx` 의 polygon 검사)·`test_04`(qmark_pop 446/458)·`test_05`(facts 0)는 **그대로 통과**해야 한다.
+- 위 코드 블록의 한글 문자열은 스토리보드 값과 **문자 단위로 일치**해야 한다(가운뎃점 `·` 포함). 복사 후 `python -c` 로 실제 값과 비교해 확인한다.
+
+## 7. 실행 순서
+```bash
+cd /d/shorts-maker && git pull --ff-only && git log --oneline -1
+$PY -m pytest tests/test_fusion_news_layout.py -q 2>&1 | tail -8      # 먼저 기존 24개 기준선 확인
+# §3 패치 → §4 체인 4파일(+필요시 최소 패치) → §5 배선 → §6 테스트
+$PY -m pytest tests/test_fusion_news_layout.py -q 2>&1 | tail -8      # FAIL 0
+cd studio/fusion/remotion && npx tsc --noEmit 2>&1 | head -10         # 0줄
+cd /d/shorts-maker && mkdir -p out/fusion_368/preview_info out/fusion_368/preview_news
+$PY -m studio.fusion.storyboard --lock docs/specs/storyboard_364_fusion_news.json --out out/fusion_368/storyboard.json --id fusion_368   # FAIL 0
+$PY -m studio.fusion.props --sb out/fusion_368/storyboard.json --manifest out/fusion_351/assets/manifest.json --out out/fusion_368/props_info.json --audio out/fusion_368/audio_368.mp3
+$PY -m studio.fusion.props --sb out/fusion_368/storyboard.json --manifest out/fusion_351/assets/manifest.json --out out/fusion_368/props_news.json --theme news_studio --audio out/fusion_368/audio_368.mp3
+cd studio/fusion/remotion
+for f in 30 60 150 168 200 232 327 340 420 470 500 504; do npx remotion still src/index.ts FusionVideo ../../../out/fusion_368/preview_news/f$f.png --frame=$f --props=../../../out/fusion_368/props_news.json --image-format=png 2>&1 | tail -1; done
+for f in 30 60 150 168 200 232 327 500; do npx remotion still src/index.ts FusionVideo ../../../out/fusion_368/preview_info/f$f.png --frame=$f --props=../../../out/fusion_368/props_info.json --image-format=png 2>&1 | tail -1; done
+for f in 60 327 504; do npx remotion still src/index.ts FusionVideo ../../../out/fusion_368/preview_news/f${f}_b.png --frame=$f --props=../../../out/fusion_368/props_news.json --image-format=png 2>&1 | tail -1; done
+```
+**렌더 전 G5 12칸 사전검사 — 두 테마 모두 통과해야 렌더한다**(기준 18%, #367 과 동일·낮추지 않는다):
+```bash
+cd /d/shorts-maker && $PY - <<'PY'
+import cv2, numpy as np
+for d, frames in (("out/fusion_368/preview_news", (30,60,150,168,200,232,327,340,420,470,500,504)),
+                  ("out/fusion_368/preview_info", (30,60,150,168,200,232,327,500))):
+    worst = 100.0; print("==", d)
+    for n in frames:
+        f = cv2.imread(f"{d}/f{n}.png"); h, w = f.shape[:2]; rows = []
+        for r in range(3):
+            row = []
+            for c in range(4):
+                cell = f[r*h//3:(r+1)*h//3, c*w//4:(c+1)*w//4].astype(np.int16)
+                med = np.median(cell.reshape(-1, 3), axis=0)
+                row.append(round(float((np.abs(cell - med).max(axis=2) > 12).mean()) * 100, 1))
+            rows.append(row)
+        m = min(min(x) for x in rows); worst = min(worst, m)
+        print(f"f{n}", rows, "min", m)
+    print("WORST", worst, "PASS" if worst >= 18 else "FAIL")
+PY
+```
+- 18 미만 칸이 나오면 **그 테마 렌더 금지**. 사다리(1회씩, 순서대로):
+  ① 기사 페이지 본문 글자 30→32px·행간 46→40(밀도↑) ② `article` rect 좌우 ±20px 확대(최대 [56,160,924,684]) ③ `C3` 카드 배경을 크림으로 유지한 채 `note`·`chip` 글자 +4px.
+  사다리 후에도 18 미만이면 **렌더하지 말고 멈춰 보고**(`RESULT.ok=false`, `blocked:"G5 <18 @f…"`, 12칸 표 첨부).
+- 스틸을 **직접 열어** 확인: `f60`(C1 무변경) · `f150/168/200/232`(기사 카드 잘림·형광펜 위치·줌 중심) · `f327/340`(좌우 카드·delta pill·화살표) · `f470/500`(타임라인 점등·`?`·`816원 선` 겹침). 좌표·여백만 **최대 2회** 미세조정(글자 크기 되돌리기 금지).
+
+```bash
+cd /d/shorts-maker && $PY -m studio.fusion.render --sb out/fusion_368/storyboard.json --props out/fusion_368/props_news.json --audio out/fusion_368/audio_368.mp3 --ack out/fusion_368/ack_fusion_368.json --out out/fusion_368/final_368_news.mp4 --bitrate 2.2M
+$PY -m studio.fusion.qa --video out/fusion_368/final_368_news.mp4 --sb out/fusion_368/storyboard.json --props out/fusion_368/props_news.json --preview out/fusion_368/preview_news --out out/fusion_368/qa_368_news.json --id fusion_368 --ack-source order_368
+```
+- `--concurrency` 는 주지 않는다(기본 50%). 실패하면 `out/fusion_368/logs/render.log` 첫 20줄을 보고서에 붙인다.
+- `ack_fusion_368.json`: `{"schema":"ack_v1","id":"fusion_368","sb_sha256":"<storyboard.json sha256>","approved_at":"<ISO>","approver":"주열","notes":"#368 = 뉴스 화면 구성 풀세트(징글·실데이터 차트·기사 클로즈업·좌우 비교·타임라인) — 이 지시서가 렌더 승인"}`.
+- G3 는 계속 FAIL 로 두고 "재사용 TTS 문장 사이 쉼 — 영상 결함 아님" 1줄. 성공 기준은 **G5 `min_cell_pct ≥ 18`** · G1 569f · G4 정지 0 · G12/G13 PASS.
+
+**그리드 2장**(둘 다 만든다):
+```bash
+cd /d/shorts-maker && for f in 168 200 340 500; do cp -n out/fusion_367/preview_news/f$f.png /tmp/f367_$f.png 2>/dev/null; done
+$PY - <<'PY'
+from PIL import Image, ImageDraw, ImageFont
+F = "C:/Windows/Fonts/malgun.ttf"
+def grid(path, cells, cols, rows, title, W=880, H=495, PAD=24, TOP=72):
+    f30 = ImageFont.truetype(F, 30); f22 = ImageFont.truetype(F, 22)
+    cv = Image.new("RGB", (cols*W + (cols+1)*PAD, TOP + rows*(H+34+PAD) + PAD), (18,22,30)); d = ImageDraw.Draw(cv)
+    d.text((PAD, 18), title, font=f30, fill=(246,207,85))
+    for i, (label, p) in enumerate(cells):
+        x = PAD + (i % cols)*(W+PAD); y = TOP + (i//cols)*(H+34+PAD)
+        d.text((x, y), label, font=f22, fill=(170,182,200))
+        cv.paste(Image.open(p).convert("RGB").resize((W, H), Image.LANCZOS), (x, y+34))
+    cv.save(path); print(path, cv.size)
+grid("out/fusion_368/grid_368_cuts.png",
+     [("C1 도입 · f60", "out/fusion_368/preview_news/f60.png"),
+      ("C2 기사 클로즈업 · f200(뉴스)", "out/fusion_368/preview_news/f200.png"),
+      ("C2 실데이터 차트 · f168(뉴스)", "out/fusion_368/preview_news/f168.png"),
+      ("C3 좌우 비교 · f340(뉴스)", "out/fusion_368/preview_news/f340.png"),
+      ("C4 타임라인 · f500(뉴스)", "out/fusion_368/preview_news/f500.png"),
+      ("C2 기사 클로즈업 · f200(info)", "out/fusion_368/preview_info/f200.png")], 2, 3,
+     "#368 새 화면 구성 6칸 (news_studio / info)")
+grid("out/fusion_368/compare_367_vs_368.png",
+     [("#367 C2 f168", "/tmp/f367_168.png"), ("#368 C2 f168", "out/fusion_368/preview_news/f168.png"),
+      ("#367 C2 f200", "/tmp/f367_200.png"), ("#368 C2 f200", "out/fusion_368/preview_news/f200.png"),
+      ("#367 C3 f340", "/tmp/f367_340.png"), ("#368 C3 f340", "out/fusion_368/preview_news/f340.png"),
+      ("#367 C4 f500", "/tmp/f367_500.png"), ("#368 C4 f500", "out/fusion_368/preview_news/f500.png")], 2, 4,
+     "#367 → #368 컷별 비교 (같은 프레임)")
+PY
+```
+- `compare_367_vs_368.png` 는 `/tmp/f367_*.png` 가 4장 모두 있을 때만 만든다(없으면 `grid_368_cuts.png` 만, 보고에 "367 스틸 없음" 1줄).
+
+## 8. 산출·보고·드라이브
+- `docs/reports/368_news_blocks_report.md` ≤90줄: 3줄 요약 → 시작/끝 HEAD → **체인/클로드 패치 표(파일별)** → 바꾼 것 표 → G5 12칸 표(두 테마) → 오디오 징글 실측(0~0.3s·2.4~3.0s mean/max) → G1~G13 → 4-zero → 드라이브 → 남은 일 → `RESULT`.
+- 드라이브 `D="/g/내 드라이브/shorts-queue/director_compare_368"` (마운트 없으면 `drive:"missing"`):
+  `mkdir -p "$D/preview_info" "$D/preview_news"` → `final_368_news.mp4` · `grid_368_cuts.png` · `compare_367_vs_368.png`(있으면) · `qa_368_news.json` · `storyboard.json` · `props_news.json` · `props_info.json` · `audio_368.mp3` · `ack_fusion_368.json` · `preview_*/f*.png` · `docs/reports/368_news_blocks_report.md`.
+- 커밋: `git add studio/fusion docs/specs/storyboard_364_fusion_news.json tests/test_fusion_news_layout.py docs/reports/368_news_blocks_report.md docs/reports/368_chain_logs assets/sfx/jingles/breaking_2s.mp3` → `git commit -m "feat(368): 뉴스 화면 구성 풀세트(실데이터 차트·기사 클로즈업·좌우 비교·타임라인) + 오프닝 징글 믹스·news_studio 렌더"` → `$PY tools/git_push_locked.py`.
+- `RESULT`(값은 실측으로 채운다):
+  `{"ok":true,"frames":569,"gates":"x/13","fail":["G3"],"density":{"news_min_cell_pct":0,"info_min_cell_pct":0},"blocks":["real_chart","article_highlight","split_compare","timeline"],"jingle":{"asset_sha":"b3cf199","mix":"+x.xdB @0-0.3s","out":"out/fusion_368/audio_368.mp3"},"chain_ok":[],"claude_patch":[],"render_count":1,"drive":"director_compare_368","head":"<sha>"}`
+
+## 9. 남은 일·주의
+1. **숫자 창작 금지**: 차트 점은 2개(816.28·822.26)뿐이다. 시계열을 늘리지 말고, 축 숫자도 넣지 않는다. 출처 배지는 실제 출처(이데일리)만.
+2. `C1` 은 승인본이므로 좌표·모션 변경 0. G12 는 `f30/31/32`, G13 은 `f500~502` 크롭(384~496행·1464~1576열)이다 — 새 요소의 움직임은 **458f 전에 끝낸다**.
+3. `info` 영상은 만들지 않는다(스틸만). `info` 는 `#366` 기준본.
+4. §0 위반(클로드가 TSX 직접 작성)은 이번 작업의 **불합격 사유**다. 체인 로그 4개(`out/fusion_368/chain_*.log`)가 증거이며, 실패 시 §0-2 의 줄 수 상한을 지킨다.
+5. 오디오는 `voice.mp3`(=믹스본)로 스테이징되지만 스토리보드 `audio` 블록·나레이션 해시는 불변이다(보고서에 "최종 오디오=나레이션+징글 믹스" 1줄 필수).
+6. 100분을 넘길 것 같으면 **G5/스틸 단계에서 멈춰 보고**한다(렌더 중단).
