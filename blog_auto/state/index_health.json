@@ -1,7 +1,7 @@
 {
   "schema": "blog_index_health_v1",
-  "updated_at": "2026-12-16T08:00:01+09:00",
-  "checked_at": "2026-12-16T08:00:01+09:00",
+  "updated_at": "2026-12-16T15:00:01+09:00",
+  "checked_at": "2026-12-16T15:00:01+09:00",
   "blog_id": "ohjooyoul",
   "mode": "safe",
   "mode_changed_at": "2026-12-14T02:30:00+09:00",
@@ -18,6 +18,19 @@
   },
   "posts": [
     {
+      "date": "2026-12-16",
+      "slot": "",
+      "title": "투명마스크 선택 기준·사용법은 어떻게 확인하나요?",
+      "log_no": "224518560383",
+      "url": "https://blog.naver.com/ohjooyoul/224518560383?fromRss=true&trackingCode=rss",
+      "query": "투명마스크 선택 기준·사용법은 어떻게 확인하나요?",
+      "verdict": "MISSING",
+      "reason": "not_in_page1",
+      "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
+      "html_len": 801545,
+      "checked_at": "2026-12-16T15:00:01+09:00"
+    },
+    {
       "date": "2026-12-15",
       "slot": "",
       "title": "위생마스크 vs 보건용 마스크 차이와 올바른 착용법",
@@ -27,8 +40,8 @@
       "verdict": "MISSING",
       "reason": "not_in_page1",
       "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
-      "html_len": 761968,
-      "checked_at": "2026-12-16T08:00:01+09:00"
+      "html_len": 783180,
+      "checked_at": "2026-12-16T15:00:01+09:00"
     },
     {
       "date": "2026-12-13",
@@ -40,8 +53,8 @@
       "verdict": "MISSING",
       "reason": "no_result",
       "evidence": "검색결과 없음 문구 확인",
-      "html_len": 113667,
-      "checked_at": "2026-12-16T08:00:01+09:00"
+      "html_len": 113664,
+      "checked_at": "2026-12-16T15:00:01+09:00"
     },
     {
       "date": "2026-12-13",
@@ -53,8 +66,8 @@
       "verdict": "MISSING",
       "reason": "not_in_page1",
       "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
-      "html_len": 399162,
-      "checked_at": "2026-12-16T08:00:01+09:00"
+      "html_len": 399285,
+      "checked_at": "2026-12-16T15:00:01+09:00"
     },
     {
       "date": "2026-12-13",
@@ -66,21 +79,8 @@
       "verdict": "MISSING",
       "reason": "not_in_page1",
       "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
-      "html_len": 404672,
-      "checked_at": "2026-12-16T08:00:01+09:00"
-    },
-    {
-      "date": "2026-12-13",
-      "slot": "",
-      "title": "사주·타로 무료 테스트 페이지 열어 뒀어요 | 가입·결제 없이",
-      "log_no": "224514441172",
-      "url": "https://blog.naver.com/ohjooyoul/224514441172?fromRss=true&trackingCode=rss",
-      "query": "사주·타로 무료 테스트 페이지 열어 뒀어요 | 가입·결제 없이",
-      "verdict": "MISSING",
-      "reason": "not_in_page1",
-      "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
-      "html_len": 503323,
-      "checked_at": "2026-12-16T08:00:01+09:00"
+      "html_len": 403156,
+      "checked_at": "2026-12-16T15:00:01+09:00"
     }
   ],
   "summary": [

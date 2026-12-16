@@ -90,6 +90,35 @@
           "text_only": 0
         }
       }
+    },
+    "naver_1500": {
+      "state": "mode_hold",
+      "title": "",
+      "url": "",
+      "keyword": "",
+      "started_at": "15:00:01",
+      "finished_at": "15:01:06",
+      "duration_sec": 0.0,
+      "attempts": 0,
+      "chars": 0,
+      "image_count": 0,
+      "links": 0,
+      "rules_hash": "cf38d493a83c",
+      "warnings": [],
+      "unverified_numbers": [],
+      "review_model": "",
+      "review_model_source": "",
+      "error_code": "",
+      "error": "",
+      "report": "rendered\\blog_auto\\20261216_naver_1500_report.json",
+      "subid_added": 0,
+      "subid": "",
+      "seo_score": null,
+      "seo_gate": "",
+      "seo_violations": [],
+      "blogger_index": {},
+      "mode": "publish",
+      "circuit": "safe"
     }
   },
   "open_errors": [],
@@ -98,5 +127,5 @@
     "at": "2026-12-16 10:30:01"
   },
   "day": "2026-12-16",
-  "updated_at": "2026-12-16 10:30:01"
+  "updated_at": "2026-12-16 15:00:01"
 }
