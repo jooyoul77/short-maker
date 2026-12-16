@@ -1,0 +1,13 @@
+[청크 8/17] studio/ref_trends.py 의 한 부분만 만든다/고친다. 다른 파일은 절대 건드리지 않는다.
+파일 끝에 추가. 마지막 청크라 마커를 남기지 않는다.
+ref_trends.py 끝의 줄 `# ==== NEXT ====` 를 edit 의 old 로 잡고, new 는 아래 코드(마커 없이)로 교체한다.
+
+추가할 것:
+- def _load(path=None) -> dict: ROOT/'config'/'ref_categories.json' 을 json 으로 읽어 반환. 실패 시 {'order': [], 'categories': {}}. (ref_batch 를 import 하지 않는다 — 순환 방지)
+- def main(argv=None) -> int: argparse(prog='ref_trends'), 인자 --check(store_true), --no-cache(store_true). cats=_load(); payload = collect(cats, max_age_h=(0 if a.no_cache else CACHE_HOURS)). print(json.dumps(payload, ensure_ascii=False)). 키워드가 하나라도 있으면 return 0, 전부 비면 return 1.
+- 파일 끝: if __name__ == '__main__': sys.exit(main())
+
+규칙:
+- 함수 이름·인자 이름·반환 키를 계약 그대로 쓴다. 타입힌트 유지.
+- print 에 화살표·이모지 금지(cp949). 파일은 UTF-8(BOM 없이).
+- 응답은 도구 JSON 하나만(설명·인사·코드펜스 금지). 성공 즉시 done 도구를 부른다.

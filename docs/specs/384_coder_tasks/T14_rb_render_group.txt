@@ -1,0 +1,38 @@
+[청크 15/17] studio/ref_batch.py 의 한 부분만 만든다/고친다. 다른 파일은 절대 건드리지 않는다.
+`render_summary()` 의 레코드 루프만 고친다. 현재 루프 `for i, rec in enumerate(records[:top_n], start=1):`, 제목 줄 `lines.append('## ' + str(i) + '. ' + str(title))`.
+먼저 read 로 파일을 읽고, edit 의 old 는 파일에서 정확히 1곳 일치하는 문자열을 그대로 복사한다.
+
+목표: cat_map 이 비어 있지 않고 cats['order'] 가 있으면 레코드를 카테고리별로 묶어 섹션 출력. 아니면 종전 그대로(`## i. 제목`).
+1) `render_summary` 앞에 헬퍼 추가(def render_summary 줄 앞 삽입):
+def _cat_of(rec, cats, cat_map) -> str:
+    s = (rec.get('source') or {}) if isinstance(rec, dict) else {}
+    m = (cat_map or {}).get(str(s.get('video_id') or ''))
+    c = m.get('category') if isinstance(m, dict) else m
+    return c if c in (cats or {}).get('categories', {}) else '__etc__'
+2) else 분기(레코드 있음) 안, 루프 직전에:
+        grouped = bool(cat_map) and bool((cats or {}).get('order'))
+        recs = list(records[:top_n])
+        counts, seq, shown = {}, {}, set()
+        if grouped:
+            order = list(cats['order']) + ['__etc__']
+            recs.sort(key=lambda r: order.index(_cat_of(r, cats, cat_map)))
+            for r in recs:
+                c = _cat_of(r, cats, cat_map)
+                counts[c] = counts.get(c, 0) + 1
+3) 루프를 `for i, rec in enumerate(recs, start=1):` 로 바꾸고 제목 줄을 교체:
+            if grouped:
+                cid = _cat_of(rec, cats, cat_map)
+                if cid not in shown:
+                    shown.add(cid)
+                    lines.append('## ' + (cats['categories'][cid]['title'] if cid != '__etc__' else '기타') + ' (' + str(counts[cid]) + '건)')
+                    lines.append('')
+                seq[cid] = seq.get(cid, 0) + 1
+                lines.append('### ' + str(seq[cid]) + '. ' + str(title))
+            else:
+                lines.append('## ' + str(i) + '. ' + str(title))
+나머지(둘째 줄·_facts·표·Remotion 포인트·끝 문구)는 그대로 둔다. edit 는 2~3회로 나눠도 된다.
+
+규칙:
+- 함수 이름·인자 이름·반환 키를 계약 그대로 쓴다. 타입힌트 유지.
+- print 에 화살표·이모지 금지(cp949). 파일은 UTF-8(BOM 없이).
+- 응답은 도구 JSON 하나만(설명·인사·코드펜스 금지). 성공 즉시 done 도구를 부른다.

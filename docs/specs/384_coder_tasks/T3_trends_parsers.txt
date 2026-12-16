@@ -1,0 +1,12 @@
+[청크 4/17] studio/ref_trends.py 의 한 부분만 만든다/고친다. 다른 파일은 절대 건드리지 않는다.
+파일 끝에 추가.
+ref_trends.py 끝의 줄 `# ==== NEXT ====` 를 edit 의 old 로 잡고, new 는 아래 코드 + 마지막 줄에 다시 `# ==== NEXT ====` 로 교체한다.
+
+추가할 함수 2개:
+- def parse_suggest(text) -> list[str]: json.loads 실패·형식 불일치(리스트가 아니거나 길이<2 이거나 [1]이 리스트가 아님)면 []. 아니면 [1] 의 str 원소만 공백 정리해 반환(빈 문자열 제외). 예외 금지.
+- def parse_trends(text) -> list[dict]: XML 파서 쓰지 말고 정규식. re.findall(r'<item>(.*?)</item>', text or '', re.S) 로 각 item 을 얻고 그 안의 첫 `<title>(.*?)</title>` 를 keyword, `<ht:approx_traffic>(.*?)</ht:approx_traffic>` 를 traffic(없으면 '')로. keyword 는 html.unescape 후 strip(`import html` 은 함수 안에서). 빈 keyword 는 제외. 반환 [{'keyword': str, 'traffic': str}]. 채널 전체 <title> 은 item 밖이므로 무시된다.
+
+규칙:
+- 함수 이름·인자 이름·반환 키를 계약 그대로 쓴다. 타입힌트 유지.
+- print 에 화살표·이모지 금지(cp949). 파일은 UTF-8(BOM 없이).
+- 응답은 도구 JSON 하나만(설명·인사·코드펜스 금지). 성공 즉시 done 도구를 부른다.

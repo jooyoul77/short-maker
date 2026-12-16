@@ -1,0 +1,16 @@
+[청크 13/17] studio/ref_batch.py 의 한 부분만 만든다/고친다. 다른 파일은 절대 건드리지 않는다.
+`def render_summary(` 앞에 삽입.
+먼저 read 로 파일을 읽고, edit 의 old 는 파일에서 정확히 1곳 일치하는 문자열을 그대로 복사한다.
+
+old = `def render_summary(` 줄 1개. new = 아래 함수 + 빈 줄 + 그 def 줄.
+def trends_section(payload, cats, *, top_n: int = TRENDS_TOP_N) -> list[str]: 줄 목록 반환.
+- 항상 ['## 오늘 뜨는 키워드', ''] 로 시작.
+- 다음 줄: payload 가 dict 이면 '- 수집: ' + str(payload.get('at')) + ' · 출처: 구글 트렌드(KR/US/JP) + 유튜브 자동완성', 아니면 '- 수집 실패 — 아래 참고 영상 수집은 정상 진행'. 이어서 ''.
+- cats 의 order 가 비었으면 '- 카테고리 정본 없음' 과 '' 만 더하고 반환.
+- '| 카테고리 | 급상승 키워드 TOP 5 | 출처 |', '|---|---|---|' 후 order 순서로 카테고리 행: title = cats['categories'][cid]['title']; kws = payload['categories'][cid]['keywords'][:top_n] (payload 없거나 키 없으면 []). 행: '| {title} | {" · ".join(keyword)} | {", ".join(sources 중복제거)} |'. kws 비었으면 '| {title} | - | - |'. 셀 안 '|' 는 '/', 줄바꿈은 공백으로 바꾸고 _clip(셀, 90) 적용(_clip 은 기존 함수).
+- payload.get('errors') 가 있으면 '> 키워드 수집 일부 실패 {n}건(영상 수집은 정상)' 추가. 끝에 ''.
+
+규칙:
+- 함수 이름·인자 이름·반환 키를 계약 그대로 쓴다. 타입힌트 유지.
+- print 에 화살표·이모지 금지(cp949). 파일은 UTF-8(BOM 없이).
+- 응답은 도구 JSON 하나만(설명·인사·코드펜스 금지). 성공 즉시 done 도구를 부른다.

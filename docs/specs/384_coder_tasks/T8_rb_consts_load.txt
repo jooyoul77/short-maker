@@ -1,0 +1,16 @@
+[청크 9/17] studio/ref_batch.py 의 한 부분만 만든다/고친다. 다른 파일은 절대 건드리지 않는다.
+`def run_batch(` 앞에 삽입.
+먼저 read 로 파일을 읽고, edit 의 old 는 파일에서 정확히 1곳 일치하는 문자열을 그대로 복사한다.
+
+edit 2회:
+(1) old=`from studio import radar_db, ref_analyze, ref_db` new=`from studio import radar_db, ref_analyze, ref_db, ref_trends` (테스트가 rb.ref_trends.collect 를 monkeypatch 하므로 모듈 최상단 import 필수).
+(2) old = `def run_batch(` 로 시작하는 줄 전체. new = 아래 새 코드 + 빈 줄 + 그 def 줄.
+새 코드:
+- 상수: CATEGORIES_PATH = ROOT / 'config' / 'ref_categories.json' ; CATEGORY_MAP_PATH = ROOT / 'data' / 'ref_batch' / 'ref_category_map.json' ; DEFAULT_PER_CATEGORY = 1 ; TRENDS_TOP_N = 5
+- def load_categories(path=None) -> dict: p = Path(path) if path else CATEGORIES_PATH. json 읽기. data['order'] 가 list 이고 data['categories'] 가 dict 이고 order 의 모든 id 가 categories 에 있으면 {'order': order, 'categories': categories} 반환. 그 외·예외는 print('[ref_batch] 카테고리 정본 없음 - 단일 목록으로 동작', file=sys.stderr) 후 {'order': [], 'categories': {}}. 예외 금지.
+- def _norm_kw(text) -> str: ' '.join(str(text or '').lower().split())
+
+규칙:
+- 함수 이름·인자 이름·반환 키를 계약 그대로 쓴다. 타입힌트 유지.
+- print 에 화살표·이모지 금지(cp949). 파일은 UTF-8(BOM 없이).
+- 응답은 도구 JSON 하나만(설명·인사·코드펜스 금지). 성공 즉시 done 도구를 부른다.

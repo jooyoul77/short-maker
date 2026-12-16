@@ -1,0 +1,16 @@
+[청크 3/17] studio/ref_trends.py 의 한 부분만 만든다/고친다. 다른 파일은 절대 건드리지 않는다.
+신규 파일. write 도구 사용.
+
+파일 내용(독스트링 1줄 + 아래):
+- `from __future__ import annotations` / import argparse, json, re, sys, urllib.parse, urllib.request / from datetime import datetime, timedelta, timezone / from pathlib import Path / from studio.core.paths import ROOT
+- 상수: TRENDS_RSS='https://trends.google.com/trending/rss?geo={geo}'
+  SUGGEST_URL='https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&q={q}&hl={hl}&gl={gl}'
+  UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) shorts-maker/ref-trends' ; TIMEOUT=5.0 ; GEOS=('KR','US','JP')
+  LOCALE={'KR':('ko','KR'),'US':('en','US'),'JP':('ja','JP')} ; CACHE_PATH=ROOT/'data'/'ref_batch'/'ref_trends_cache.json' ; CACHE_HOURS=6 ; TOP_N=5
+- def http_get(url: str, *, timeout: float = TIMEOUT) -> str : urllib.request.Request(url, headers={'User-Agent': UA}) 로 열어 응답을 utf-8(errors='replace') 로 디코드해 반환. 실패는 예외 그대로 전파(호출자가 삼킨다).
+- 파일 맨 끝 줄은 정확히 `# ==== NEXT ====`
+
+규칙:
+- 함수 이름·인자 이름·반환 키를 계약 그대로 쓴다. 타입힌트 유지.
+- print 에 화살표·이모지 금지(cp949). 파일은 UTF-8(BOM 없이).
+- 응답은 도구 JSON 하나만(설명·인사·코드펜스 금지). 성공 즉시 done 도구를 부른다.

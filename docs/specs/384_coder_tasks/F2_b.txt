@@ -1,0 +1,17 @@
+studio/ref_trends.py 만 고친다. edit 도구: old 는 파일 안 한 줄 `# ==== NEXT ====` (1곳), new 는 아래 함수 + 빈 줄 + `# ==== NEXT ====`.
+def _gather_suggest(categories, fetch, out, errors) -> None:
+    for cid in out:
+        seeds = (categories.get('categories', {}).get(cid, {}).get('seeds') or [])[:2]
+        for sd in seeds:
+            region = sd.get('region', 'KR')
+            hl, gl = LOCALE.get(region, LOCALE['KR'])
+            url = SUGGEST_URL.format(q=urllib.parse.quote(str(sd.get('keyword', ''))), hl=hl, gl=gl)
+            try:
+                words = parse_suggest(fetch(url))
+            except Exception as e:
+                errors.append('자동완성 ' + str(sd.get('keyword', '')) + ': ' + type(e).__name__)
+                continue
+            for w in words[:3]:
+                out[cid].append({'keyword': w, 'source': '자동완성'})
+
+규칙: 응답은 도구 JSON 하나만(설명·코드펜스 금지). print 에 화살표·이모지 금지. 성공 즉시 done 도구를 부른다. 코드는 JSON 문자열 안에서 줄바꿈을 \n 으로 이스케이프한다.

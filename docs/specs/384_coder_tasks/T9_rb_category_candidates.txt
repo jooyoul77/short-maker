@@ -1,0 +1,17 @@
+[청크 10/17] studio/ref_batch.py 의 한 부분만 만든다/고친다. 다른 파일은 절대 건드리지 않는다.
+`def run_batch(` 앞에 삽입(T8 이 만든 `_norm_kw` 뒤).
+먼저 read 로 파일을 읽고, edit 의 old 는 파일에서 정확히 1곳 일치하는 문자열을 그대로 복사한다.
+
+old = `def run_batch(` 줄 1개. new = 아래 함수 + 빈 줄 + 그 def 줄.
+def category_candidates(cats, category, *, limit: int = DEFAULT_LIMIT, min_views: int = DEFAULT_MIN_VIEWS, days=None, top=None) -> list[dict]:
+- entry = (cats or {}).get('categories', {}).get(category). 없으면 return [] (top 호출 0회).
+- top is None 이면 radar_db.top_videos.
+- 키워드 항목 k: dict 면 kw=k['keyword'], region=k.get('region',''), 문자열이면 kw=k, region=''.
+- 키워드마다 f = lambda limit, days=None, k=kw: top(keyword=k, limit=limit, days=days) 를 만들어 candidates(limit=limit, min_views=min_views, days=days, top=f) 호출(기존 함수 재사용, 수정 금지). 결과 각 항목을 dict(item, keyword=kw, region=region) 복사본으로 모은다.
+- 전체를 합친 뒤 (viral_score or 0.0, views) 내림차순 정렬 → video_id 중복은 먼저 나온 것만 남긴다.
+- 반환 항목은 5키(video_id/views/title/viral_score/duration) + keyword + region.
+
+규칙:
+- 함수 이름·인자 이름·반환 키를 계약 그대로 쓴다. 타입힌트 유지.
+- print 에 화살표·이모지 금지(cp949). 파일은 UTF-8(BOM 없이).
+- 응답은 도구 JSON 하나만(설명·인사·코드펜스 금지). 성공 즉시 done 도구를 부른다.

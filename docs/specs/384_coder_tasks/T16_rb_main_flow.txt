@@ -1,0 +1,34 @@
+[청크 17/17] studio/ref_batch.py 의 한 부분만 만든다/고친다. 다른 파일은 절대 건드리지 않는다.
+`main()` 의 대상 선택부·요약 호출부만 고친다.
+먼저 read 로 파일을 읽고, edit 의 old 는 파일에서 정확히 1곳 일치하는 문자열을 그대로 복사한다.
+
+(a) 대상 선택 else 블록(현재: `sel = select_targets(limit=a.limit, ... db_dir=a.db_dir))` 와 `targets = [x['video_id'] for x in sel]`) 를 아래로 교체(8칸 들여쓰기):
+        ex = lambda v: ref_db.record_exists(v, db_path=a.db, db_dir=a.db_dir)
+        common = dict(min_views=a.min_views, days=a.days, min_duration=a.min_duration, max_duration=a.max_duration, exists=ex)
+        sel = []
+        if a.category == 'all' and cats['order']:
+            for cid in cats['order']:
+                if len(sel) >= a.limit:
+                    break
+                sel.extend(select_targets(limit=min(a.per_category, a.limit - len(sel)), category=cid, cats=cats, **common))
+        elif a.category != 'all':
+            sel = select_targets(limit=a.limit, category=a.category, cats=cats, **common)
+        else:
+            sel = select_targets(limit=a.limit, **common)
+        targets = [x['video_id'] for x in sel]
+   그리고 `    if a.urls is not None:` 줄 바로 앞에 `    sel = []` 를 둔다(--urls 경로에서도 sel 정의).
+(b) `    if a.dry_run:` 블록 첫 줄에 `        print('[ref_batch] 급상승 키워드: dry-run 이라 생략')` 추가.
+(c) `    md = render_summary(recs, top_n=a.summary_top)` 를 아래로 교체(4칸):
+    payload = None
+    if not a.no_trends:
+        try:
+            payload = ref_trends.collect(cats)
+        except Exception as e:
+            print('[ref_batch] 급상승 키워드 수집 실패: ' + type(e).__name__)
+    save_category_map({x['video_id']: {k: x.get(k) for k in ('category', 'region', 'keyword') if x.get(k)} for x in sel if x.get('video_id')})
+    md = render_summary(recs, top_n=a.summary_top, trends=payload, cats=cats, cat_map=load_category_map())
+
+규칙:
+- 함수 이름·인자 이름·반환 키를 계약 그대로 쓴다. 타입힌트 유지.
+- print 에 화살표·이모지 금지(cp949). 파일은 UTF-8(BOM 없이).
+- 응답은 도구 JSON 하나만(설명·인사·코드펜스 금지). 성공 즉시 done 도구를 부른다.

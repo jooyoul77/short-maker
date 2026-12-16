@@ -1,0 +1,217 @@
+[청크 1/17] config/ref_categories.json 의 한 부분만 만든다/고친다. 다른 파일은 절대 건드리지 않는다.
+신규 파일. write 도구로 아래 JSON 을 한 글자도 바꾸지 말고 그대로 쓴다.
+
+{
+  "version": 1,
+  "order": [
+    "econ",
+    "living",
+    "lofi"
+  ],
+  "categories": {
+    "econ": {
+      "title": "경제 · 숫자로 읽는 세상",
+      "keywords": [
+        {
+          "keyword": "경제 쇼츠",
+          "region": "KR",
+          "lang": "ko"
+        },
+        {
+          "keyword": "금리 환율",
+          "region": "KR",
+          "lang": "ko"
+        },
+        {
+          "keyword": "stock market news",
+          "region": "US",
+          "lang": "en"
+        },
+        {
+          "keyword": "日本 経済",
+          "region": "JP",
+          "lang": "ja"
+        }
+      ],
+      "seeds": [
+        {
+          "keyword": "경제",
+          "region": "KR",
+          "lang": "ko"
+        }
+      ],
+      "lexicon": [
+        "금리",
+        "환율",
+        "물가",
+        "증시",
+        "주가",
+        "코스피",
+        "반도체",
+        "수출",
+        "관세",
+        "부동산",
+        "집값",
+        "대출",
+        "연금",
+        "세금",
+        "경제",
+        "기준금리",
+        "inflation",
+        "fed",
+        "rate cut",
+        "stock",
+        "tariff",
+        "gdp",
+        "recession",
+        "oil",
+        "earnings",
+        "bitcoin",
+        "dollar",
+        "円",
+        "株",
+        "日銀",
+        "景気",
+        "金利",
+        "決算",
+        "物価"
+      ]
+    },
+    "living": {
+      "title": "살림템 · 오늘의 리빙픽",
+      "keywords": [
+        {
+          "keyword": "살림 꿀템",
+          "region": "KR",
+          "lang": "ko"
+        },
+        {
+          "keyword": "다이소 꿀템",
+          "region": "KR",
+          "lang": "ko"
+        },
+        {
+          "keyword": "쿠팡 추천템",
+          "region": "KR",
+          "lang": "ko"
+        },
+        {
+          "keyword": "자취템",
+          "region": "KR",
+          "lang": "ko"
+        },
+        {
+          "keyword": "kitchen gadgets",
+          "region": "US",
+          "lang": "en"
+        },
+        {
+          "keyword": "生活 便利グッズ",
+          "region": "JP",
+          "lang": "ja"
+        }
+      ],
+      "seeds": [
+        {
+          "keyword": "살림",
+          "region": "KR",
+          "lang": "ko"
+        },
+        {
+          "keyword": "kitchen gadgets",
+          "region": "US",
+          "lang": "en"
+        }
+      ],
+      "lexicon": [
+        "살림",
+        "청소",
+        "정리",
+        "주방",
+        "요리",
+        "가전",
+        "수납",
+        "빨래",
+        "건조",
+        "제습",
+        "다이소",
+        "꿀템",
+        "주방용품",
+        "kitchen",
+        "gadget",
+        "cleaning",
+        "storage",
+        "organizer",
+        "amazon",
+        "dollar tree",
+        "便利",
+        "掃除",
+        "収納",
+        "キッチン",
+        "家事"
+      ]
+    },
+    "lofi": {
+      "title": "로파이 · Cozy Block Lofi",
+      "keywords": [
+        {
+          "keyword": "lofi hip hop",
+          "region": "US",
+          "lang": "en"
+        },
+        {
+          "keyword": "lofi study",
+          "region": "US",
+          "lang": "en"
+        },
+        {
+          "keyword": "minecraft lofi",
+          "region": "US",
+          "lang": "en"
+        },
+        {
+          "keyword": "rain sounds sleep",
+          "region": "US",
+          "lang": "en"
+        },
+        {
+          "keyword": "作業用BGM",
+          "region": "JP",
+          "lang": "ja"
+        }
+      ],
+      "seeds": [
+        {
+          "keyword": "lofi",
+          "region": "US",
+          "lang": "en"
+        },
+        {
+          "keyword": "作業用BGM",
+          "region": "JP",
+          "lang": "ja"
+        }
+      ],
+      "lexicon": [
+        "lofi",
+        "lo-fi",
+        "로파이",
+        "study",
+        "sleep",
+        "rain",
+        "ambient",
+        "chill",
+        "jazz",
+        "作業用",
+        "勉強",
+        "睡眠",
+        "雨"
+      ]
+    }
+  }
+}
+
+규칙:
+- 함수 이름·인자 이름·반환 키를 계약 그대로 쓴다. 타입힌트 유지.
+- print 에 화살표·이모지 금지(cp949). 파일은 UTF-8(BOM 없이).
+- 응답은 도구 JSON 하나만(설명·인사·코드펜스 금지). 성공 즉시 done 도구를 부른다.

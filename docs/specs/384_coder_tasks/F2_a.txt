@@ -1,0 +1,14 @@
+studio/ref_trends.py 만 고친다. edit 도구: old 는 파일 안 한 줄 `# ==== NEXT ====` (1곳), new 는 아래 함수 + 빈 줄 + `# ==== NEXT ====`.
+def _gather_trends(categories, fetch, out, errors) -> None:
+    for geo in GEOS:
+        try:
+            items = parse_trends(fetch(TRENDS_RSS.format(geo=geo)))
+        except Exception as e:
+            errors.append('트렌드 ' + geo + ': ' + type(e).__name__)
+            continue
+        for it in items:
+            cid = classify(it['keyword'], categories)
+            if cid in out:
+                out[cid].append({'keyword': it['keyword'], 'source': '트렌드 ' + geo})
+
+규칙: 응답은 도구 JSON 하나만(설명·코드펜스 금지). print 에 화살표·이모지 금지. 성공 즉시 done 도구를 부른다. 코드는 JSON 문자열 안에서 줄바꿈을 \n 으로 이스케이프한다.

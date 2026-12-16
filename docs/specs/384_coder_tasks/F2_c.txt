@@ -1,0 +1,32 @@
+studio/ref_trends.py 만 고친다. edit 도구: old 는 파일 안 한 줄 `# ==== NEXT ====` (1곳), new 는 아래 함수만(마커 삭제).
+def collect(categories, *, fetch=None, cache_path=None, now=None, max_age_h: float = CACHE_HOURS) -> dict:
+    errors: list[str] = []
+    order = list((categories or {}).get('order') or [])
+    result = {'at': '', 'categories': {c: {'keywords': [], 'sources': []} for c in order}, 'errors': errors}
+    try:
+        fetch = fetch or http_get
+        cache_path = cache_path or CACHE_PATH
+        now = now or datetime.now(timezone(timedelta(hours=9)))
+        result['at'] = now.strftime('%Y-%m-%dT%H:%M:%S') + '+09:00'
+        hit = _cache_read(cache_path, now.timestamp(), max_age_h)
+        if hit:
+            return hit
+        raw = {c: [] for c in order}
+        _gather_trends(categories, fetch, raw, errors)
+        _gather_suggest(categories, fetch, raw, errors)
+        for c in order:
+            seen, kws = set(), []
+            for k in raw[c]:
+                key = k['keyword'].lower()
+                if key not in seen:
+                    seen.add(key)
+                    kws.append(k)
+            kws = kws[:TOP_N]
+            result['categories'][c] = {'keywords': kws, 'sources': list(dict.fromkeys(k['source'] for k in kws))}
+        if any(v['keywords'] for v in result['categories'].values()):
+            _cache_write(cache_path, now.timestamp(), result)
+    except Exception as e:
+        errors.append(type(e).__name__)
+    return result
+
+규칙: 응답은 도구 JSON 하나만(설명·코드펜스 금지). print 에 화살표·이모지 금지. 성공 즉시 done 도구를 부른다. 코드는 JSON 문자열 안에서 줄바꿈을 \n 으로 이스케이프한다.

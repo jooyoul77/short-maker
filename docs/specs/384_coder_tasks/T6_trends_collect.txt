@@ -1,0 +1,19 @@
+[청크 7/17] studio/ref_trends.py 의 한 부분만 만든다/고친다. 다른 파일은 절대 건드리지 않는다.
+파일 끝에 추가.
+ref_trends.py 끝의 줄 `# ==== NEXT ====` 를 edit 의 old 로 잡고, new 는 아래 코드 + 마지막 줄에 다시 `# ==== NEXT ====` 로 교체한다.
+
+추가할 함수:
+def collect(categories, *, fetch=None, cache_path=None, now=None, max_age_h: float = CACHE_HOURS) -> dict
+- 전체를 try/except Exception 으로 감싸 어떤 경우에도 예외를 던지지 않는다. 바깥 예외 시 errors 에 type(e).__name__ 을 담은 결과를 반환.
+- fetch None 이면 http_get. cache_path None 이면 CACHE_PATH. now None 이면 datetime.now(timezone(timedelta(hours=9))). now_ts = now.timestamp().
+- 캐시 hit(_cache_read) 이면 fetch 호출 없이 그대로 반환.
+- 결과 구조: {'at': now.strftime('%Y-%m-%dT%H:%M:%S')+'+09:00', 'categories': {cid: {'keywords': [{'keyword','source'}], 'sources': [str]}}, 'errors': [str]} — categories['order'] 의 모든 cid 가 반드시 들어간다(빈 keywords 로라도).
+- 트렌드: GEOS 순서로 직접 try: parse_trends(fetch(TRENDS_RSS.format(geo=geo))) except Exception as e: errors.append('트렌드 '+geo+': '+type(e).__name__). 각 항목을 classify 해서 해당 카테고리에 {'keyword': k, 'source': '트렌드 '+geo} 로 넣는다(None 이면 버림).
+- 자동완성: 카테고리마다 seeds 앞 2개까지. seed 마다 try: parse_suggest(fetch(SUGGEST_URL.format(...))) except Exception as e: errors.append('자동완성 '+seed 키워드+': '+type(e).__name__). 결과 앞 3개를 {'keyword': k, 'source': '자동완성'} 로 넣는다. hl/gl 은 LOCALE[seed['region']].
+- 카테고리마다 중복 keyword(소문자 비교) 제거, 트렌드 먼저·자동완성 나중 순서 유지, 앞 TOP_N 개만. 'sources' 는 keywords 의 source 를 중복 없이 순서대로.
+- 결과를 _cache_write 로 저장(단, 모든 카테고리가 빈 keywords 이면 저장하지 않는다).
+
+규칙:
+- 함수 이름·인자 이름·반환 키를 계약 그대로 쓴다. 타입힌트 유지.
+- print 에 화살표·이모지 금지(cp949). 파일은 UTF-8(BOM 없이).
+- 응답은 도구 JSON 하나만(설명·인사·코드펜스 금지). 성공 즉시 done 도구를 부른다.

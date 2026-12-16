@@ -1,0 +1,101 @@
+[청크 2/17] config/radar_targets.json 의 한 부분만 만든다/고친다. 다른 파일은 절대 건드리지 않는다.
+기존 파일 전체 교체. read 로 읽은 뒤 write 도구로 아래 JSON 을 한 글자도 바꾸지 말고 그대로 쓴다.
+
+{
+  "_comment": "매일 03:30 떡상 DB 수집 대상. #384: 3채널(경제/살림/로파이) x 국내·해외(KR/US/JP) 15키워드. keyword 1개 = search.list 1회(100 units) = 예상 1,500 units. 키워드는 config/ref_categories.json 과 글자 그대로 같아야 ref_batch 카테고리 선별에 잡힌다(테스트가 검사).",
+  "keywords": [
+    {
+      "keyword": "경제 쇼츠",
+      "region": "KR",
+      "lang": "ko"
+    },
+    {
+      "keyword": "금리 환율",
+      "region": "KR",
+      "lang": "ko"
+    },
+    {
+      "keyword": "stock market news",
+      "region": "US",
+      "lang": "en"
+    },
+    {
+      "keyword": "日本 経済",
+      "region": "JP",
+      "lang": "ja"
+    },
+    {
+      "keyword": "살림 꿀템",
+      "region": "KR",
+      "lang": "ko"
+    },
+    {
+      "keyword": "다이소 꿀템",
+      "region": "KR",
+      "lang": "ko"
+    },
+    {
+      "keyword": "쿠팡 추천템",
+      "region": "KR",
+      "lang": "ko"
+    },
+    {
+      "keyword": "자취템",
+      "region": "KR",
+      "lang": "ko"
+    },
+    {
+      "keyword": "kitchen gadgets",
+      "region": "US",
+      "lang": "en"
+    },
+    {
+      "keyword": "生活 便利グッズ",
+      "region": "JP",
+      "lang": "ja"
+    },
+    {
+      "keyword": "lofi hip hop",
+      "region": "US",
+      "lang": "en"
+    },
+    {
+      "keyword": "lofi study",
+      "region": "US",
+      "lang": "en"
+    },
+    {
+      "keyword": "minecraft lofi",
+      "region": "US",
+      "lang": "en"
+    },
+    {
+      "keyword": "rain sounds sleep",
+      "region": "US",
+      "lang": "en"
+    },
+    {
+      "keyword": "作業用BGM",
+      "region": "JP",
+      "lang": "ja"
+    }
+  ],
+  "channels": [
+    {
+      "url": "UC3FirbtQjab49o2IB7sF5DQ",
+      "label": "뜨하하(내 채널·비교 기준)"
+    }
+  ],
+  "options": {
+    "max_keywords": 15,
+    "published_days": 30,
+    "transcripts_per_keyword": 2,
+    "max_units_per_run": 1800,
+    "min_interval_hours": 12
+  }
+}
+
+규칙:
+- 함수 이름·인자 이름·반환 키를 계약 그대로 쓴다. 타입힌트 유지.
+- print 에 화살표·이모지 금지(cp949). 파일은 UTF-8(BOM 없이).
+- 응답은 도구 JSON 하나만(설명·인사·코드펜스 금지). 성공 즉시 done 도구를 부른다.
