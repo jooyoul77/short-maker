@@ -6316,29 +6316,32 @@
     "qk_e9889949475bd7c5": {
       "name": "claude_task_379_fix_reverse_video_ocr.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:8648:2026-12-16T00:51:14",
-        "pid": 8648,
-        "acquired_at": "2026-12-16 17:31:10",
-        "expires_at": "2026-12-16 17:41:10",
-        "renewed_at": "2026-12-16 17:31:10"
-      },
+      "lease": null,
       "created_at": "2026-12-16 17:31:07",
-      "updated_at": "2026-12-16 17:31:10",
+      "updated_at": "2026-12-16 17:31:28",
       "pending_since": "2026-12-16 17:31:07",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 15,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261216-173112_claude_task_379_fix_reverse_video_ocr_result.log",
+        "outputs": [
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-16 17:31:28"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-16 17:30:39"
+    "last_success_at": "2026-12-16 17:31:28"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
