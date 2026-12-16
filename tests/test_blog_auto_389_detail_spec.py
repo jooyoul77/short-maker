@@ -138,3 +138,44 @@ def test_spec_missing_warning(monkeypatch):
     f = factsmod.collect("naver_1930", "revenue", "에어프라이어", "2026-12-17", grounder=grounder, products=prods,
                          stock=lambda p: (p, 0))
     assert "spec_missing" in f["warnings"] and f["spec_ok"] is False and f["spec_text"] == ""
+
+
+def test_link_placeholder_kept_and_grounded():
+    """{{link:URL}} 는 subId 를 붙여도 자리표시가 깨지지 않고 M-002·M-004 가 통과한다."""
+    from blog_auto import inventory
+    inv = {"themes": {"주방": [{"name": "에어프라이어", "shortlink": LINK, "price": 89000}]}}
+    b = SPEC_OK + "\n\n" + ("써보면 편해요. " * 60) + "\n\n{{link:" + LINK + "}}\n\n" + config.AFFILIATE_NOTICE
+    d = draft(b)
+    inventory.stamp_subids_in_draft(d, "naver_1930")
+    assert re.search(r"\{\{link:https://link\.coupang\.com/a/abc\?subId=nb1930\}\}", d["body_markdown"])
+    r = checks.run_checks(d, "naver_1930", FB, FACTS, asg={**slots.SLOTS["naver_1930"]}, inventory=inv)
+    assert "M-002" not in codes(r)
+    assert checks.cta_count(d["body_markdown"], "naver_revenue")["affiliate_links"] == 1
+
+
+def test_install_ref_in_facts(monkeypatch):
+    """주방·욕실 설치 여유 기준은 facts(install_ref)에 있어야 글에 숫자로 쓸 수 있다."""
+    monkeypatch.setattr(config, "write_json", lambda *a, **k: None)
+    f = factsmod.collect("naver_1930", "revenue", "에어프라이어", "2026-12-17",
+                         grounder=lambda q: {"ok": True, "text": "요약", "urls": []},
+                         products=[{"name": "에어프라이어", "link": LINK}], stock=lambda p: (p, 0))
+    assert f["install_ref"]["counter_depth_cm"] == 60 and f["install_ref"]["wall_gap_cm"] == 5
+    assert "counter_depth_cm" in draftmod.facts_text(f)
+    assert not checks.unverified_numbers("상판 깊이 60cm", f, {**checks.DEFAULT_MUSE["number_grounding"], "spec_units": True})
+
+
+def test_place_image_right_after_spec_paragraph(tmp_path):
+    """배치 예시 이미지는 문서 끝이 아니라 규격 문단 바로 뒤에 붙는다."""
+    imgs = []
+    for k in ("cover", "place", "table"):
+        p = tmp_path / f"{k}.jpg"
+        p.write_bytes(b"x")
+        imgs.append((k, p))
+    d = draft("불편해요.\n\n" + SPEC_OK + "\n\n마무리 문단이에요.\n\n끝 문단이에요.")
+    ms = publish_naver.write_manuscript(tmp_path, d, {"category": "c", "category_no": "12"}, imgs, "h",
+                                        captions={"place": config.PLACE_CAPTION})
+    lines = [x for x in ms.read_text(encoding="utf-8").split("\n") if x.strip()]
+    i = next(n for n, x in enumerate(lines) if x.startswith("![place]"))
+    j = next(n for n, x in enumerate(lines) if x.startswith("## 실측 규격"))
+    assert lines[i + 1] == config.PLACE_CAPTION
+    assert j < i <= j + 3

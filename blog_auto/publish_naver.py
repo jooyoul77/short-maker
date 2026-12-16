@@ -27,17 +27,32 @@ def write_manuscript(out_dir: Path, draft: dict, asg: dict, images: list[tuple[s
         out.append(f"![{k}]({nm})")
         if captions.get(k):
             out.append(captions[k])
+
+    # #389: 배치 예시 이미지는 '규격·배치' 문단 바로 뒤에 붙인다(맨 끝으로 밀리지 않게).
+    place = next((x for x in imgs[1:] if x[0] == "place" and captions.get("place")), None)
+    rest = [x for x in imgs if x is not place]
+    if place:
+        heads = [n for n, p in enumerate(paras) if p.lstrip().startswith("#")]
+        anchor = next((n for n, p in enumerate(paras) if n not in heads and re.search(r"규격|배치|cm|센티", p)),
+                      next((n for n in range(len(paras)) if n not in heads), 0))
+    else:
+        anchor = -1
     out, i = [], 0
-    gap = max(1, len(paras) // max(1, len(imgs) - 1)) if len(imgs) > 1 else 99
+    gap = max(1, len(rest) // max(1, len(rest) - 1)) if len(rest) > 1 else 99
     if imgs:
         out.append(f"![{draft.get('title','')}]({imgs[0][1]})")
         i = 1
     for n, p in enumerate(paras):
         out.append(p)
-        if i < len(imgs) and (n + 1) % gap == 0:
-            put(*imgs[i])
+        if place and n == anchor:
+            put(*place)
+            place = None
+        if i < len(rest) and (n + 1) % gap == 0:
+            put(*rest[i])
             i += 1
-    for k, nm in imgs[i:]:
+    if place:
+        put(*place)
+    for k, nm in rest[i:]:
         put(k, nm)
     head = ["---", f"title: {draft['title']}", f"category: {asg['category']}", f"category_no: {asg.get('category_no','')}",
             f"tags: [{', '.join(draft.get('tags', []))}]", "mode: publish", "images:"]

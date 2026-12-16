@@ -94,6 +94,10 @@ def stock_check(items: list[dict], *, checker=None, delay: bool = True, sleep=ti
     return ok, blocked
 
 
+# #389 주방·욕실 설치 여유 기준(제품 사실이 아니라 집 기준값). 글은 이 값과 제품 크기를 비교해 '놓을 자리'를 말한다.
+INSTALL_REF = {"counter_depth_cm": 60, "upper_cabinet_depth_cm": 35, "wall_gap_cm": 5, "shelf_depth_cm": 25,
+               "source": "가정용 싱크대 표준 모듈 600mm(상판 깊이 60cm·상부장 35cm), 벽면 여유 5cm, 욕실 선반 깊이 25cm"}
+
 SPEC_QUERY = ("{names} 각 제품의 실제 크기(가로×세로×높이 cm), 용량(L), 무게(kg), 소음(dB)을 제품별 한 줄로. "
               "출처에 없으면 '미확인'이라고만 써라. 수치를 지어내지 마라.")
 
@@ -133,6 +137,8 @@ def collect(slot: str, kind: str, keyword: str, day: str, *, grounder=gemini_gro
         if blocked >= 2:
             warnings.append("coupang_blocked")
             facts["products"] = []
+    if kind == "revenue":
+        facts["install_ref"] = dict(INSTALL_REF)
     if kind == "revenue" and facts["products"]:
         sp = spec_grounded(facts["products"], grounder=grounder)
         facts["spec_text"], facts["spec_ok"] = sp["text"], sp["ok"]

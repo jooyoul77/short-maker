@@ -36,7 +36,7 @@ def system_prompt(slot: str, asg: dict, fb: dict) -> str:
 
 
 def facts_text(facts: dict) -> str:
-    keep = {k: facts.get(k) for k in ("keyword", "day", "summary", "products", "extra_numbers", "fx", "spec_text") if facts.get(k)}
+    keep = {k: facts.get(k) for k in ("keyword", "day", "summary", "products", "extra_numbers", "fx", "spec_text", "install_ref") if facts.get(k)}
     return json.dumps(keep, ensure_ascii=False)[:6000]
 
 

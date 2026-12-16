@@ -53,7 +53,7 @@ def main(argv=None) -> int:
 AFFILIATE_HOSTS = ("link.coupang.com", "coupa.ng")     # checks.link_original 의 affiliate_hosts 와 같다
 SUBID_BY_SLOT = {"naver_1030": "nb1030", "naver_1500": "nb1500", "naver_1930": "nb1930",
                  "magazine_sat": "nbmg", "blogger_0800": "nbbl"}
-URL_IN_TEXT = re.compile(r"https?://[^\s)\]>\"'<]+")
+URL_IN_TEXT = re.compile(r"https?://[^\s)\]}>\"'<]+")   # #389: `{{link:URL}}` 의 닫는 중괄호를 URL 에 먹지 않는다
 
 
 def subid_for(slot: str) -> str:

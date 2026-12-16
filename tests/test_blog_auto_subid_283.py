@@ -66,7 +66,11 @@ def test_dry_run_adds_subid(tmp_path, monkeypatch):
     for it in items:
         inv["themes"][it["theme"]].append(it)
     (tmp_path / "inv.json").write_text(json.dumps(inv), encoding="utf-8")
-    body = "물건이 없으면 불편해요. " * 12 + "https://link.coupang.com/a/k0 " + config.AFFILIATE_NOTICE
+    # #389 수익형은 본문 500~800자·규격 문단이 필수다 — 여기서는 링크 삽입만 보므로 형식만 갖춘 본문을 쓴다.
+    body = ("물건이 없으면 불편해요. " * 14
+            + "\n\n## 실측 규격·배치 공간 가이드\n로봇청소기는 규격 미확인이라 주방 상판 60cm, 벽면 여유 5cm, 욕실 선반 25cm 기준으로 놓을 자리를 봐야 해요. 상부장 깊이 35cm 아래에는 세워 두기 어려워요. "
+            + "\n\n## 활용도와 솔직한 단점\n바닥에 두면 걸리적거리고 좁은 방에서는 충전 자리가 애매해요. 먼지통을 매번 비워야 해서 손이 가고, 물걸레 모드는 바닥 재질을 가려요. 그래도 좁은 집에서는 둘 자리부터 정하는 게 순서예요. "
+            + "https://link.coupang.com/a/k0\n" + config.AFFILIATE_NOTICE)
     gen = lambda p, config=None: {"text": json.dumps({"title": "로봇청소기 단점 비교", "body_markdown": body, "table_rows": [["항목", "A"], ["가격", "10,000원"]],
                                                        "tags": list("abcde")}, ensure_ascii=False), "error": None}
     deps = dict(circuit_state={"mode": "normal"}, fb=feedback.load(), cfg=config.load_schedule(), rows=[], lock_path=tmp_path / "lock", status_path=tmp_path / "status.json",
