@@ -44,7 +44,7 @@ export const FusionVideo: React.FC<Props> = (props) => {
             return <React.Fragment key={id}>{txt(e, {opacity: n, transform: `translateY(${(1 - n) * 14}px)`, ...band})}</React.Fragment>;
           })}
           {hasEl(cut, "stat_row") && <NewsStatRow el={el(cut, "stat_row")} frame={frame} />}
-          {hasEl(cut, "article") && <ArticleHighlight cut={cut} frame={frame} sk={sk} />}
+          {hasEl(cut, "article") && <ArticleHighlight cut={cut} frame={frame} sk={sk} props={props} />}
         </>;
       }
       case "compare": {

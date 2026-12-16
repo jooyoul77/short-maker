@@ -1,9 +1,10 @@
 import React from "react";
-import {Cut} from "../data";
+import {Img, staticFile} from "remotion";
+import {Cut, Props} from "../data";
 import {abs, el, mo, prog} from "../util";
 
 /** 기사 페이지: 밴드 → 헤드라인 → 본문(형광펜) → 출처. 모든 등장은 prog 단조 보간. */
-export const ArticleHighlight: React.FC<{cut: Cut; frame: number; sk: Record<string, any>}> = ({cut, frame, sk}) => {
+export const ArticleHighlight: React.FC<{cut: Cut; frame: number; sk: Record<string, any>; props: Props}> = ({cut, frame, sk, props}) => {
   const a = el(cut, "article");
   const W = a.rect![2];
   const H = a.rect![3];
@@ -15,7 +16,7 @@ export const ArticleHighlight: React.FC<{cut: Cut; frame: number; sk: Record<str
   const zin = prog(frame, inM);
   const z = a.zoom[0] + (a.zoom[1] - a.zoom[0]) * prog(frame, zoomM);
   const ox = 446;
-  const oy = 322;
+  const oy = 430;
 
   const head: string[] = Array.isArray(a.headline)
     ? a.headline
@@ -41,13 +42,14 @@ export const ArticleHighlight: React.FC<{cut: Cut; frame: number; sk: Record<str
           height: H,
           background: a.paper,
           position: "relative",
-          transform: `scale(${z}) translate(${(446 - ox) / z}px, ${(334 - oy) / z}px)`,
+          transform: `scale(${z}) translate(${(446 - ox) / z}px, ${(430 - oy) / z}px)`,
           transformOrigin: `${ox}px ${oy}px`,
         }}
       >
         <div
           style={{
-            height: 104,
+            height: 88,
+            boxSizing: "border-box",
             background: a.band,
             borderBottom: `6px solid ${a.rule}`,
             display: "flex",
@@ -55,22 +57,29 @@ export const ArticleHighlight: React.FC<{cut: Cut; frame: number; sk: Record<str
             justifyContent: "space-between",
           }}
         >
-          <div style={{fontSize: 44, fontWeight: 700, color: "#fff", padding: "26px 0 0 32px"}}>{a.masthead}</div>
-          <div style={{fontSize: 26, color: "#c9d6e6", padding: "26px 32px 0 0", marginRight: 32}}>{a.meta}</div>
+          <div style={{fontSize: 44, fontWeight: 700, color: "#fff", padding: "20px 0 0 32px"}}>{a.masthead}</div>
+          <div style={{fontSize: 24, color: "#c9d6e6", padding: "26px 32px 0 0", marginRight: 32}}>{a.meta}</div>
         </div>
 
-        <div style={{fontSize: 54, fontWeight: 700, lineHeight: "62px", color: a.ink, padding: "0 40px"}}>
-          <div style={{marginTop: 24}}>{head[0]}</div>
+        <div style={{position: "absolute", top: 104, left: 0, right: 0, fontSize: a.headline_font ?? 46, fontWeight: 700, lineHeight: "52px", color: a.ink, padding: "0 40px"}}>
+          <div>{head[0]}</div>
           <div>{head[1] ?? ""}</div>
         </div>
 
-        <div style={{padding: "0 40px"}}>
+        {a.photo && (
+          <>
+            <Img src={staticFile(props.assets[a.photo.asset] ?? props.assets[cut.background.asset])}
+                 style={{position: "absolute", ...abs(a.photo.rect), objectFit: "cover", border: "2px solid #141a24", boxSizing: "border-box"}} />
+            <div style={{position: "absolute", top: 442, left: 0, right: 0, padding: "0 40px", fontSize: 20, color: a.muted}}>{a.photo.caption}</div>
+          </>
+        )}
+        <div style={{position: "absolute", top: a.photo ? 470 : 224, left: 0, right: 0, padding: "0 40px"}}>
           {paras.map((p: any, i: number) => {
             if (i === 0) {
               return (
                 <div
                   key={`p${i}`}
-                  style={{fontSize: 32, lineHeight: "40px", color: a.ink, marginTop: 24}}
+                  style={{fontSize: 26, lineHeight: "30px", color: a.ink, marginTop: 8}}
                 >
                   {first[0]}
                   <span style={{position: "relative", whiteSpace: "pre-wrap"}}>
@@ -97,7 +106,7 @@ export const ArticleHighlight: React.FC<{cut: Cut; frame: number; sk: Record<str
             return (
               <div
                 key={`p${i}`}
-                style={{fontSize: 32, lineHeight: "40px", color: a.ink, marginTop: 12}}
+                style={{fontSize: 26, lineHeight: "30px", color: a.ink, marginTop: 8}}
               >
                 {p}
               </div>
@@ -110,10 +119,10 @@ export const ArticleHighlight: React.FC<{cut: Cut; frame: number; sk: Record<str
             position: "absolute",
             left: 40,
             right: 40,
-            bottom: 44,
+            bottom: 22,
             borderTop: "2px solid #d9cdb4",
-            paddingTop: 12,
-            fontSize: 22,
+            paddingTop: 10,
+            fontSize: 20,
             color: a.muted,
           }}
         >
