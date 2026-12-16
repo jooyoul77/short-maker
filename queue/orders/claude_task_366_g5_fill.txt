@@ -1,0 +1,156 @@
+# 작업 #366 — G5(빈칸 밀도) 마무리: C2 5.6초 3칸 채우기 + render.py 동시성 기본값 수리
+
+작성: 금떵이 2026-12-16 11:40 KST (주열님 승인 완료 · `queue/orders/claude_task_366_g5_fill.txt` 로 투입) · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main)
+성격: **미세 보완 작업.** `#365`(`86214a8`)가 떨림 0(G12·G13)·G4를 잡고 렌더·QA·드라이브를 끝냈으나 **G5 최소칸 9.3%(기준 18%)** 로 남았다. 새 구성·새 팩트 0. TTS 0. 배경·캐릭터 재생성 0. 렌더 1회.
+한 줄: ①C2 5.6초에 **18% 미만인 3칸(r2c2 9.3 · r2c3 16.0 · r2c4 16.2)** 을 밝은 면(크림)으로 채워 ②스틸 단계에서 밀도를 **미리 재서** 통과할 때만 렌더 ③`render.py` 기본 `--concurrency auto` → `50%` 수리 ④렌더 1회 → QA → 드라이브 `director_compare_366/`.
+
+## 0. 상한·금지·롤백
+1. 상한: 클로드 **설계·테스트 ≤6턴, 전체 12턴 하드** · 60분 · 렌더 **1회**(+1 재시도) · 셸 40회.
+   `STANDARDS.md §0` 준수: 설계 문서·테스트 계약만 클로드가 쓰고 **구현은 `python -m studio.fallback_coder` 우선**. 체인이 1회 실패하면 `§0` 예외(최소 패치)로 클로드가 직접 쓰되 **합계 ≤45줄**.
+2. 금지: `npm install` · 버전 변경 · 팩트 밖 숫자(`816.28`·`822.26`·`6원`·`19년`·`12·07`·`12·11`·`816원` 외 금지) · 흔들기·주기 깜빡임·흰 스윕·스캔라인 · `paper_boil`·`qmark_pulse` 재도입 · **축 눈금·축 숫자**(C2 `forbidden` 에 명시됨) · `out/fusion_364` 삭제 · `queue/` 스테이징 · `git push --force` · TTS 재합성 · **테스트 완화** · C1·C3·C4 손대기.
+3. 롤백: `git revert <sha>`, `rm -rf out/fusion_366`.
+4. 보고: 3줄 요약 → 시작/끝 HEAD → 바꾼 것 표 → G1~G13(**G5 12칸 표**) → 4-zero → 드라이브 → `RESULT`.
+
+## 1. 사실 확정 — 다시 조사하지 않는다
+- `#365` 실측(`director_compare_364/qa_364.json`): G1·G2·G4·G6~G13 PASS / G3 FAIL(TTS 문장 사이 쉼, 영상 결함 아님) / **G5 FAIL**.
+- G5 는 **3×4 격자**(칸 = 480×360)로 4개 시각(2.0/5.6/10.9/16.8s)을 재고, 칸마다 **그 칸의 중앙색(median)과 12 이상 다른 픽셀 비율**을 낸다. 18% 미만이 한 칸이라도 있으면 FAIL.
+- **5.6초(f168) 12칸 실측**: r1 89.5 / 36.9 / 88.4 / 65.0 · r2 **27.0 / 9.3 / 16.0 / 16.2** · r3 53.9 / 18.7 / 19.4 / 24.6.
+  → **18% 미만은 한 칸이 아니라 3칸**(r2c2 9.3 · r2c3 16.0 · r2c4 16.2). 나머지 3개 시각은 최소 20.9 이상이라 문제 없다.
+- **가장 중요(금떵이 실측·시뮬레이션)**: G5 는 "중앙색과의 차이"를 재므로 **패널과 같은 어두운 색으로 카드를 넣으면 아무 효과가 없다**. `preview/f168.png`(드라이브 `director_compare_364/preview/f168.png`)에 `rgba(15,23,35,0.92)` 어두운 카드를 그려 재보면 r2c2 가 8.2 → **7.8~8.2(변화 0)**. 즉 어두운 카드·테두리·작은 글씨만으로는 G5 가 **절대 안 오른다**. **밝은 면(크림 `#f3ead6`)이어야 한다** — 같은 자리에 크림 카드를 넣으면 8.2 → **21.0~31.1**.
+- 드라이브 f168 로 미리 계산한 **목표값**(아래 A·B·C 를 다 넣은 상태, 실측 시뮬레이션): r1 90.1/36.5/81.2/60.3 · r2 **45.1 / 37.2 / 54.8** · r3 74.4/40.8/**19.2**/23.9 → 12칸 최소 **19.2%**. (r3c3 19.2 는 원래 값 그대로 — **손대지 않는다**, 여유가 1.2뿐이라 만지면 내려간다.)
+- 5.6초에 보이는 C2 요소: `date_label`·`callout_label`·`callout_value`(816.28원)·`ctx_note`(`[96,560,860,100]` 64px)·`graph_card`(`[1040,180,820,470]`)·`chart_note`·`graph_note`·`panel_l`·`panel_r`.
+- `graph_draw` 는 131→149 로 **f168 에서 이미 완성** → 아래 C(면 채움)가 5.6초에 꽉 차 있다.
+- `step_light`(f190/215/240)는 설계에만 있고 TSX 미구현인데, 5.6초(168)보다 뒤라서 **G5 와 무관**하고 G4 도 이미 PASS(움직임 1.0·최장 정지 0s)다. **이번에 구현하지 않는다**(턴 낭비).
+- `render.py` `main()` 이 `--concurrency` 기본값 `"auto"` 를 그대로 Remotion 에 넘겨 거부당한다(`run_remotion` 경로가 아니라 main 안의 인라인 호출). `#365` 는 `50%` 로 우회했다.
+
+## 2. 바꿀 것 (최소)
+
+### A. `docs/specs/storyboard_364_fusion_news.json` — C2 두 곳만
+1. `ctx_note` 에 배경 추가(문구 하이라이트 밴드). `rect`·`text`·`font` 는 그대로 두고 두 필드만 바꾼다:
+```json
+"ctx_note": {"text": "19년 만에 가장 낮은 값", "rect": [96,560,860,100],
+             "color": "#0f1723", "bg": "#f3ead6", "font": 64}
+```
+2. 요소 1개 추가(카드 3장). `ctx_note`(y560~660)·`panel_l`(48,150,940,700 → y150~850) 안, 겹침 0:
+```json
+{"id":"stat_row","kind":"news_stat_row","rect":[96,672,860,140],"in":150,"gap":12,
+ "items":[{"label":"12·07","value":"816.28원"},{"label":"12·11","value":"822.26원"},{"label":"차이","value":"6원"}]}
+```
+3. C2 `copy_all` 에 `"차이"`, `"6원"`, `"822.26원"` 3개 추가(화면에 나가는 문구를 문서에 남긴다 — 셋 다 팩트 화이트리스트 통과).
+- `facts` 블록은 **한 글자도 고치지 않는다**(테스트 2: v1 과 동일해야 함). `allow_labels` 에 `차이` 를 넣으면 테스트 2 가 깨진다.
+- 테스트 8·9·13(안전영역·문구·겹침)과 `storyboard --lock` FAIL 0 을 다시 통과시킨다.
+
+### B. `src/components/NewsStatRow.tsx` (신규, ≤45줄) + `FusionVideo.tsx` 2줄
+```tsx
+import React from "react";
+import {El} from "../data";
+import {FONT, abs, lin} from "../util";
+
+export const NewsStatRow: React.FC<{el: El; frame: number}> = ({el, frame}) => {
+  const t = lin(frame, el.in ?? 0, (el.in ?? 0) + 10);
+  const items = (el.items ?? []) as {label: string; value: string}[];
+  return (
+    <div style={{...abs(el.rect!), display: "flex", gap: el.gap ?? 12, fontFamily: FONT,
+                 opacity: t, transform: `translateY(${8 * (1 - t)}px)`}}>
+      {items.map((it, i) => (
+        <div key={i} style={{flex: 1, background: "#f3ead6", borderRadius: 10,
+                             padding: "14px 18px", boxSizing: "border-box"}}>
+          <div style={{fontSize: 26, fontWeight: 700, lineHeight: "30px", color: "rgba(15,23,35,0.72)"}}>{it.label}</div>
+          <div style={{fontSize: 46, fontWeight: 700, lineHeight: "56px", color: "#0f1723"}}>{it.value}</div>
+        </div>
+      ))}
+    </div>
+  );
+};
+```
+- 색은 **크림 바탕 + 남색 글자**가 핵심이다(어두운 카드로 바꾸면 G5 가 안 오른다).
+- `in`~+10f 페이드 + 8px 상승만. 주기 변화·깜빡임 0.
+- `FusionVideo.tsx`: import 에 `NewsStatRow`, `hasEl` 추가 → `documentary` 분기의 노트 3종 map **뒤**에 한 줄:
+```tsx
+{hasEl(cut, "stat_row") && <NewsStatRow el={el(cut, "stat_row")} frame={frame} />}
+```
+- 같은 파일 노트 3종 map 을 아래로 교체(밴드 배경):
+```tsx
+{["ctx_note", "graph_note", "chart_note"].map((id) => {
+  const n = prog(frame, mo(cut, "note_rise"));
+  const e = el(cut, id);
+  const band = e.bg ? {background: e.bg as string, borderRadius: 10, boxSizing: "border-box" as const, paddingLeft: 22} : {};
+  return <React.Fragment key={id}>{txt(e, {opacity: n, transform: `translateY(${(1 - n) * 14}px)`, ...band})}</React.Fragment>;
+})}
+```
+
+### C. `src/components/GraphLine.tsx` — 선 아래 면 채움 1개 (r2c3·r2c4 해결)
+`<svg>` 안, `<polyline>` **바로 앞**에 추가(그리는 진행률을 그대로 따라간다 → 새 모션 0):
+```tsx
+{drawn.length > 1 && (
+  <polygon fill="rgba(243,234,214,0.13)"
+           points={[...drawn, [head[0], card.rect![3]], [drawn[0][0], card.rect![3]]].map((p) => p.join(",")).join(" ")} />
+)}
+```
+- 축·눈금·숫자를 넣지 않는다(C2 `forbidden`:"축 눈금"). 알파 0.13 크림이면 어두운 카드 위에서 12 이상 차이가 나 밀도가 오른다(실측 r2c3 16.0 → 37.2, r2c4 16.2 → 54.8).
+
+### D. `Diagram`/`Frame`/`CompareTable`/`NewsPanel`/`NewsChiron` 은 손대지 않는다.
+
+### E. `studio/fusion/render.py` 1줄 수리
+`ap.add_argument("--concurrency", default="auto")` → `default="50%"`, 위에 주석 1줄 `# Remotion 은 "auto" 를 거부한다(#365 실측) → 기본 50%`.
+
+### F. 테스트 계약 (클로드 담당 · §0 "설계·테스트는 클로드") — `tests/test_fusion_news_layout.py` 에 4개 추가
+1. `test_15_stat_row`: C2 에 `stat_row`(kind `news_stat_row`) 1개, `rect == [96,672,860,140]`, `items` 3개이고 각 `label`/`value` 가 비어 있지 않다. `value` 는 `{"816.28원","822.26원","6원"}` 밖으로 나가면 실패(팩트 밖 숫자 방지).
+2. `test_16_note_band`: C2 `ctx_note` 의 `bg == "#f3ead6"` 이고 `color == "#0f1723"`(어두운 카드로 되돌리면 G5 가 다시 깨지는 것을 계약으로 막는다).
+3. `test_17_graph_area_fill`: `GraphLine.tsx` 에 `polygon` 과 `rgba(243,234,214,0.13)` 이 있고 `축`·눈금 문자열은 없다.
+4. `test_18_render_concurrency`: `studio/fusion/render.py` 에 `default="50%"` 가 있고 `default="auto"` 가 없다.
+- 기존 14개는 **한 줄도 완화하지 않는다**. 새 테스트도 파일 존재·문자열 검사 수준으로 유지(렌더 없이 돈다).
+
+## 3. 실행 순서
+```bash
+cd /d/shorts-maker && git pull --ff-only && git log --oneline -1
+$PY -m pytest tests/test_fusion_news_layout.py -q 2>&1 | tail -5      # 기존 14개 먼저 PASS 확인
+# A·B·C·E 반영 + 테스트 추가 후
+$PY -m pytest tests/test_fusion_news_layout.py -q 2>&1 | tail -5      # FAIL 0 (완화 금지)
+cd studio/fusion/remotion && npx tsc --noEmit 2>&1 | head -10          # 0줄
+cd /d/shorts-maker && mkdir -p out/fusion_366/preview
+$PY -m studio.fusion.storyboard --lock docs/specs/storyboard_364_fusion_news.json --out out/fusion_366/storyboard.json --id fusion_366   # FAIL 0
+$PY -m studio.fusion.props --sb out/fusion_366/storyboard.json --manifest out/fusion_351/assets/manifest.json --out out/fusion_366/props.json --audio rendered/voice_compare_340/sample_341_gemini_oneshot_emph_fixed.mp3
+cd studio/fusion/remotion && npx tsc --noEmit 2>&1 | head -10
+for f in 30 31 32 60 117 168 237 327 435 500 501 502 504; do npx remotion still src/index.ts FusionVideo ../../../out/fusion_366/preview/f$f.png --frame=$f --props=../../../out/fusion_366/props.json --image-format=png 2>&1 | tail -1; done
+for f in 60 327 504; do npx remotion still src/index.ts FusionVideo ../../../out/fusion_366/preview/f${f}_b.png --frame=$f --props=../../../out/fusion_366/props.json --image-format=png 2>&1 | tail -1; done
+```
+- 위 목록은 **줄이면 안 된다**: G12·G13 은 f30/31/32·f500/501/502 를, G9 는 f60/327/504 와 `_b` 쌍(두 번 뽑아 sha256 동일)을 본다. `_b` 가 없으면 G9 가 FAIL 로 떨어진다(`#365` 도 같은 방식).
+**렌더 전 밀도 사전검사(f168) — 반드시 먼저:**
+```bash
+cd /d/shorts-maker && $PY - <<'PY'
+import cv2, numpy as np
+f = cv2.imread("out/fusion_366/preview/f168.png"); h, w = f.shape[:2]
+for r in range(3):
+    row = []
+    for c in range(4):
+        cell = f[r*h//3:(r+1)*h//3, c*w//4:(c+1)*w//4].astype(np.int16)
+        med = np.median(cell.reshape(-1, 3), axis=0)
+        row.append(round(float((np.abs(cell - med).max(axis=2) > 12).mean()) * 100, 1))
+    print("r%d" % (r+1), row)
+PY
+```
+- 기대: `r2` 가 `45 안팎 / 37 안팎 / 55 안팎` — **이번에 손대는 3칸은 25 이상**. 12칸 최소는 손대지 않는 r3c3 의 원래값(19 안팎)이 된다. **18 미만 칸이 하나라도 있으면 렌더 금지.**
+- 18 미만 칸이 남으면 **카드 높이·밴드 rect 안에서만** 1라운드 보정 후 스틸 1~2장만 다시 뽑아 재검사. **그래도 18 미만이면 렌더하지 말고 멈춰서 보고**(`RESULT.ok=false`, `blocked:"G5 still 예상 <18"`). 렌더는 $0.8 짜리라 헛으로 쓰지 않는다.
+- 스틸 f168·f117 을 **직접 열어** ①카드 겹침 ②밴드 안 글자 잘림 ③그래프 면 채움 경계 ④얼굴 확인(겹침만 8~16px 이동, 최대 2곳).
+
+```bash
+cd /d/shorts-maker && $PY -m studio.fusion.render --sb out/fusion_366/storyboard.json --props out/fusion_366/props.json --audio rendered/voice_compare_340/sample_341_gemini_oneshot_emph_fixed.mp3 --ack out/fusion_366/ack_fusion_366.json --out out/fusion_366/final.mp4 --bitrate 2.2M
+$PY -m studio.fusion.qa --video out/fusion_366/final.mp4 --sb out/fusion_366/storyboard.json --props out/fusion_366/props.json --preview out/fusion_366/preview --out out/fusion_366/qa_366.json --id fusion_366 --ack-source order_366
+$PY -m studio.fusion.preview_html --sb out/fusion_366/storyboard.json --ack out/fusion_366/ack_fusion_366.json --stills out/fusion_366/preview --out out/fusion_366/storyboard_preview.html
+```
+- `--concurrency` 는 **주지 않는다**(E 수리 확인 = `--probe`/기본값으로 돌아가는지 보는 것). 실패하면 E 수리가 안 된 것이니 `logs/render.log` 첫 20줄을 보고서에 붙인다.
+- `ack_fusion_366.json`: `{"schema":"ack_v1","id":"fusion_366","sb_sha256":"<storyboard.json sha256>","approved_at":"<ISO>","approver":"주열","notes":"#366 = #365 G5 보완 재렌더(수치 카드·하이라이트 밴드·차트 면) — 이 지시서가 렌더 승인"}`.
+- **G12/G13 회귀 금지**: d30-31 ≤2.0 & 비율 ≥0.5, `?` 크롭 ≤0.5 유지.
+- 성공 기준은 `gates` 문자열이 아니라 **`G5.min_cell_pct ≥ 18`** 이다. G3 는 계속 FAIL 로 두고 "TTS 쉼 — 영상 결함 아님" 1줄.
+
+## 4. 보고·산출
+- `docs/reports/366_g5_fill_report.md` ≤60줄: 3줄 요약 → HEAD → 바꾼 것 표 → G1~G13(G5 12칸 표, 4개 시각) → 4-zero → 남은 일 → `RESULT`.
+- 드라이브: `D="/g/내 드라이브/shorts-queue/director_compare_366"` 에 `final.mp4`·`qa_366.json`·`props.json`·`storyboard.json`·`storyboard_preview.html`·`ack_fusion_366.json`·`preview/f*.png`. (마운트 없으면 `drive:"missing"`.)
+- 커밋: `git add studio/fusion docs/specs/storyboard_364_fusion_news.json tests/test_fusion_news_layout.py docs/reports/366_g5_fill_report.md` → `git commit -m "fix(366): C2 5.6초 3칸 밀도 보강(수치 카드·하이라이트 밴드·차트 면)·render 동시성 기본값 수리·G5 재측정"` → `$PY tools/git_push_locked.py`.
+- `RESULT`: `{"ok":true,"frames":569,"gates":"13/13","fail":["G3"],"density":{"min_cell_pct":0},"jitter":{"g12":true,"g13":true},"motion":{"moved_pairs_pct":0,"longest_still_s":0},"drive":"director_compare_366","fill_impl":"chain|claude","cost_usd":0,"turns":0,"head":"<sha>"}` (값은 실측으로 채운다. `gates` 가 13/13 이 아니면 실패 사유 그대로.)
+
+## 5. 남은 일·주의
+1. `#365` 워커가 상한(14턴)을 넘겨 38턴을 썼다. 이번엔 **12턴**을 넘기지 말고, 넘길 것 같으면 **스틸 확인 단계에서 멈춰 보고**한다(§0-1).
+2. `step_light`(f190/215/240)는 이번 범위 밖 — G5·G4 와 무관해서 넣지 않는다. 설계엔 남겨 둔다.
+3. r3c3(19.x)는 여유가 1.2뿐이다. **그 칸에는 아무것도 더 넣지 않는다.**
