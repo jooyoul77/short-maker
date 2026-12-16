@@ -5787,29 +5787,34 @@
     "qk_d61d2d5667ec8977": {
       "name": "claude_task_364_remotion_news_layout.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:8648:2026-12-16T00:51:14",
-        "pid": 8648,
-        "acquired_at": "2026-12-16 08:56:35",
-        "expires_at": "2026-12-16 09:06:35",
-        "renewed_at": "2026-12-16 08:56:35"
-      },
+      "lease": null,
       "created_at": "2026-12-16 08:56:33",
-      "updated_at": "2026-12-16 08:56:35",
+      "updated_at": "2026-12-16 09:09:21",
       "pending_since": "2026-12-16 08:56:33",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 762,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261216-085638_claude_task_364_remotion_news_layout_result.log",
+        "outputs": [
+          "point_bot_latest.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-16 09:09:21"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-16 08:46:56"
+    "last_success_at": "2026-12-16 09:09:21"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
