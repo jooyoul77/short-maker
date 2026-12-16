@@ -1,0 +1,135 @@
+# 작업 #387b — 컷별 연출 의도 빈 응답(think_only) 근본 수정 + 9/9 재실측 (qwen3-vl:8b)
+
+작성: 금떵이 2026-12-17 07:4x KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 시작 기준 HEAD `0c8bc5b`(#387 완료 커밋, 실행 전 `git pull --ff-only` 후 실제 시작 HEAD 를 보고서에 적는다)
+성격: **#387 의 후속 수정 1건.** 클로드 = 진단·설계(설계서 갱신)·테스트 추가·게이트·보고. 구현 수정(`scripts/rv_sian_html.py` 약 30줄) = **`studio.fallback_coder` 무료 체인**(§2-D 지시서 2~3장). 유료 0원 · 새 API 키 0.
+한 줄: `#387` 실측에서 `#4`(0.83초 컷)가 **`think_only`(content 빈 값, thinking 만 채워짐)** 로 실패했고 `#8` 은 `"이 화면"`(2자)로 저장됐다. 원인은 #380 과 같다 — `"think": false` 를 줬는데도 qwen3-vl 이 thinking 토큰을 먼저 쓰고 `num_predict` 안에서 답을 못 낸다. **재시도 사다리(320 → 600 → `/no_think` 접두 320 → thinking 에서 마지막 문장 추출)** 와 **최소 길이 게이트(15자)** 를 넣고, `prompt_version` 을 `p2` 로 올려 9컷을 전부 다시 뽑아 **9/9** 로 만든 뒤 드라이브 `rv_batch_387/` 을 갱신한다.
+
+> 금떵이 검수(2026-12-17 07:35, 드라이브 `rv_batch_387` 내려받아 원문 대조): `intent_analysis.json` meta `{shots 9, asked 1, filled 8, failed 1, cached 8}` · HTML `class="intent"` 8/9 · `#4` error `think_only`·intent 빈 값 · `#8` intent `"이 화면"` · `#1`·`#7` 은 `np=400`(재시도에서 성공) · `#7` 에 `구매 유도(CAT)` 오타. → **"각 컷에 채워졌는가" 기준 미달.**
+> 앞 순서: `queue/orders/claude_task_385b_wan22_5b_fp8_run.txt`(Wan2.2 재시도)가 먼저 있다. **건드리지 않는다.**
+
+## 0. 목적·상한·금지·보고 (고정)
+1. **산출 5**
+   - (a) 진단표 — `#4` 페이로드 4변형(`320`·`600`·`/no_think`+`320`·thinking 추출)의 원시 응답 필드(`done_reason`·`eval_count`·`prompt_eval_count`·`thinking` 글자수·`content` 글자수) + `ollama --version`·`ollama list` 의 `qwen3-vl:8b`
+   - (b) 구현 수정 `scripts/rv_sian_html.py` (코더) + 테스트 추가 `tests/test_rv_intent_387.py` (클로드, 19 → **24개 이상**)
+   - (c) 설계서 갱신 `docs/specs/387_rv_intent_analysis.md` §9(사다리·최소 길이·`p2`)
+   - (d) 재실측 `D:\cache\rv_kIpu42HysIo\` → **9/9** → 드라이브 `ref_reports/rv_batch_387/` (아래 4파일)
+   - (e) 보고서 `docs/reports/387b_rv_intent_retry_report.md` + 커밋·푸시 + `RESULT {…}` 1줄
+2. **고칠 파일 — 이 목록 밖 수정 금지**
+   - 수정(코더): `scripts/rv_sian_html.py` — §2-D 3지점만
+   - 수정/추가(클로드): `tests/test_rv_intent_387.py`(테스트 **추가만**, 기존 19개 삭제·약화 금지) · `docs/specs/387_rv_intent_analysis.md`(§9 추가) · `docs/reports/387b_rv_intent_retry_report.md`(신규) · `docs/specs/387_coder_tasks/F*.txt`(재수리 지시서)
+   - **읽기만**: `docs/reports/387_rv_intent_analysis_report.md` · `queue/orders/claude_task_387_rv_intent_analysis.txt`
+   - **수정 금지**: 나머지 `scripts/**` · `studio/**` · 기존 다른 `tests/**` · `queue/**` · `STANDARDS.md` · `CLAUDE.md` · `.env`·`studio/.env`(열람·출력 금지) · `D:\shorts-maker\.claude\skills\reverse-video\**`
+3. **상한**: 클로드 **8턴 목표·10턴 하드** · 셸 **50회** · 전체 **60분** · 코더 **≤15회**. 넘길 것 같으면 §6 보고로 마감.
+4. **금지**: 모델 교체·`ollama pull`·프롬프트 대설계 변경(§2-C 범위만) · 테스트 약화·삭제 · `git add -A` · `git push --force` · `*.mp4`/`*.png` stage · `queue/` stage · 콘솔 이모지·`→`(cp949).
+5. **롤백**: `git revert <보고서 sha>` · 드라이브 `rv_batch_387` 은 이전 4파일이 git 밖이므로 **덮어쓰기 전에 `intent_analysis.json`·`sian_kIpu42HysIo_intent.html` 을 `rv_batch_387/_prev387/` 로 1회 복사**해 두고 시작한다(그 폴더는 이번 4파일에 포함하지 않는다).
+6. **보고 6필드**: ①시작·끝 HEAD·push SHA ②바꾼 파일 표(클로드/코더) ③게이트 G0~G9 ④`pytest`(신규 n + 회귀 19+10) ⑤코더 청크표 ⑥`RESULT {…}` + ⑦**진단표** + ⑧**9컷 의도 표(모델 출력 그대로)**.
+
+## 1. 이미 확인된 사실 — 재조사 금지
+1. **실측 결과(드라이브 원문)**: 9컷 중 7컷 정상, `#1`·`#7` 은 첫 응답이 비어 `num_predict 400` 재시도에서 성공(`np=400`), `#4` 는 400 에서도 `think_only`, `#8` 은 `"이 화면"`(2자). `meta.cached=8` 은 재실행 때 성공 8컷을 재사용한 값이다.
+2. **현재 구현**(`scripts/rv_sian_html.py`, HEAD `0c8bc5b` 실측):
+   - `INTENT_PROMPT_VERSION = "p1"`(408줄) · `INTENT_NUM_PREDICT = 320`(411줄) · `INTENT_RETRY_PREDICT = 400`(412줄) · `INTENT_MAX_CHARS = 140`
+   - `def _ask_one(prompt, image_b64, model, host, chat) -> dict`(652줄): payload 1회 → 비면 `INTENT_RETRY_PREDICT` 로 **딱 1회** 재시도 → `clean_intent` → `{"intent","ok","error","raw_len","num_predict","elapsed_sec","image"}`.
+   - `def analyze_intents(...)`(676줄): 샷별 캐시 재사용(`cache_key` 에 `INTENT_PROMPT_VERSION` 포함) → `_ask_one` → entry dict. host 예외 시 `host_state="unreachable"`·나머지 `skipped_unreachable`.
+   - `clean_intent`(448줄)·`parse_intent_response`(462줄)·`intent_payload`(488줄)·`build_intent_prompt`(495줄) 은 계약대로 동작 중(테스트 19 passed).
+3. **#380 근거**: `qwen3-vl:8b` 가 `num_predict 300` 에서 `done_reason: length`·thinking 1,000~1,250자로 답을 못 냈다. `think: false` 만으로는 부족하다는 것이 이번에도 확인됐다.
+4. **Qwen3 계열은 `/no_think` 접두로 thinking 을 끄는 소프트 스위치를 지원한다**(Qwen3 공식 문서). 이번에 **시험할 후보**이지 확인된 사실은 아니다 — 진단표가 판정한다.
+5. **테스트**: `tests/test_rv_intent_387.py` 19개(전부 통과), `tests/test_rv_sian_html.py` 10개. `test_intent_payload_think_off` 가 `256 <= num_predict <= 400` 을 고정하고 있으므로 **기본 payload 값은 320 그대로 둔다**(600 은 재시도 전용 인자).
+6. **Ollama**: `http://127.0.0.1:11434` · 모델 `qwen3-vl:8b` · RTX 4070. **`ollama pull` 금지.**
+
+## 2. 계약
+
+### 2-A. 진단 (턴 1~2, 코드 변경 전)
+`D:\cache\rv_kIpu42HysIo\` 의 `#4`(4.27~5.10초, 0.83초) 프레임으로 같은 프롬프트를 만들어 4변형을 **직접** 호출하고 원시 응답을 표로 남긴다(스크래치 스크립트는 `D:\cache\rv_kIpu42HysIo\_diag387b.py`, 리포에 넣지 않는다):
+| 변형 | payload | 기록 |
+|---|---|---|
+| A | `think:false, num_predict:320` | `done_reason`·`eval_count`·`prompt_eval_count`·`thinking` 글자수·`content` 글자수 |
+| B | `think:false, num_predict:600` | 같음 |
+| C | `content` 앞에 `"/no_think\n"` + `think:false, num_predict:320` | 같음 |
+| D | A~C 응답 중 `thinking` 이 가장 긴 것 | 마지막 한글 2문장 추출 결과 |
+
+변형마다 `content` 가 비었는지, 한글 답이 나왔는지를 적는다. 이 표가 §2-C 사다리의 근거다(순서는 계약대로 두고, **어느 단계가 실제로 답을 냈는지**를 보고한다). `ollama --version` 도 적는다.
+
+### 2-B. 테스트 추가 `tests/test_rv_intent_387.py` (+5개 이상)
+```python
+def test_ask_ladder_uses_longer_budget_then_no_think(tmp_path):
+    # chat 이 (a) 320→빈 값, (b) 600→빈 값, (c) "/no_think" 붙은 320→정상 답 을 차례로 돌려준다
+    # calls[0]["options"]["num_predict"]==320, calls[1]==600,
+    # calls[2]["messages"][0]["content"].startswith("/no_think")
+    # 결과 intent==정상 답, source=="content", attempts==3
+
+def test_ask_last_resort_reads_thinking():
+    # chat 이 3번 모두 content="" thinking="... 마지막 문장입니다. 정말 그렇습니다." 를 준다
+    # → intent 가 thinking 의 마지막 한글 문장에서 나오고 source=="thinking", ok is True
+
+def test_ask_flags_too_short():
+    # chat 이 계속 "이 화면" 을 준다 → ok is False, error=="too_short", intent==""
+
+def test_clean_intent_normalises_cta():
+    assert rv.clean_intent("구매 유도(CAT)를 이끕니다") == "구매 유도(CTA)를 이끕니다"
+
+def test_prompt_version_is_p2():
+    assert rv.INTENT_PROMPT_VERSION == "p2" and rv.INTENT_MIN_CHARS == 15
+```
+실행: `$PY -m pytest -q tests/test_rv_intent_387.py` (기존 19 + 신규 ≥5 = **≥24 passed**).
+
+### 2-C. 구현 수정 계약 (3지점)
+1. **상수**(408~412줄 부근):
+   - `INTENT_PROMPT_VERSION = "p2"` (캐시 키가 전부 새로 만들어져 9컷이 다시 분석된다)
+   - `INTENT_RETRY_PREDICT = 400` 유지, **추가** `INTENT_RETRY_LONG_PREDICT = 600`, `INTENT_NO_THINK_PREFIX = "/no_think\n"`, `INTENT_MIN_CHARS = 15`
+2. **`clean_intent`**: 반환 직전 CTA 정규화 1줄 — `s = re.sub(r"\bCAT\b", "CTA", s)` (한글 문장 안의 `(CAT)`·`CAT` 만; 다른 단어 불변).
+3. **`_ask_one`** — 사다리로 교체(반환 키에 `"source"`, `"attempts"` 추가):
+   ```
+   1) payload(num_predict=INTENT_NUM_PREDICT)                   → content 있으면 source="content"
+   2) payload(num_predict=INTENT_RETRY_LONG_PREDICT)            → content 있으면 source="content"
+   3) payload(num_predict=INTENT_NUM_PREDICT, prompt=INTENT_NO_THINK_PREFIX + prompt)  → content 있으면 source="content"
+   4) 위 3응답 중 thinking 이 가장 긴 것에서 마지막 한글 문장 2개를 이어 붙여 clean_intent → 15자 이상이면 source="thinking"
+   각 단계의 content 는 clean_intent 를 거치고, 15자 미만이면 그 단계는 실패로 보고 다음 단계로 간다.
+   최종 실패 error 우선순위: 마지막 단계까지 모두 비면 "think_only"(thinking 만 있었을 때) 또는 "empty_content",
+   15자 미만 답만 있었으면 "too_short". 예외는 그대로 올린다(호출부 analyze_intents 가 잡는다).
+   ```
+4. **`analyze_intents`**: entry 에 `"source"`·`"attempts"` 를 넣고 저장. `meta` 에 `"sources": {"content": n, "thinking": m}` 를 추가(없으면 생략 가능). 나머지(캐시·unreachable·문서 키)는 그대로.
+5. **건드리지 않는 것**: `intent_payload` 기본값(320)·`think False`·`keep_alive`·`num_ctx`·`INTENT_MAX_CHARS 140`·`build_intent_prompt` 본문·`build_html` 렌더·CLI 인자. **`tests/test_rv_sian_html.py` 10개를 깨지 않는다.**
+
+### 2-D. 코더 지시서(2~3장, 20~25줄)
+| 청크 | 내용 | 앵커 |
+|---|---|---|
+| T0 | 상수 3개 추가 + `INTENT_PROMPT_VERSION` p2 | old `INTENT_PROMPT_VERSION = "p1"` / `INTENT_RETRY_PREDICT = 400` |
+| T1 | `clean_intent` CTA 정규화 1줄 | `clean_intent` 의 return 직전 |
+| T2 | `_ask_one` 사다리 교체 | old `def _ask_one(...)` ~ `def analyze_intents(` 사이 **전체** |
+| T3 | `analyze_intents` entry 에 `source`·`attempts`, meta `sources` | entry dict 의 `"num_predict": np_` 부근 |
+코더 규칙은 #387 과 같다(도구 JSON 하나·이모지 금지·old 문자열은 파일에서 그대로 복사). 2회 실패하면 클로드 최소 패치 **≤10줄**(줄·이유 보고).
+
+## 3. 동작 규칙
+1. 9컷 전부 `intent` 15자 이상·한글·140자 이하, `ok true`, `error ""`.
+2. `source` 는 `content` 우선, 정말 필요할 때만 `thinking`(몇 개인지 보고).
+3. 실패가 남으면 **0 으로 만들지 않고 사실대로**(`RESULT.ok=false`) — 프롬프트를 더 흔들지 않는다.
+4. `#8` 같은 2자 답은 `too_short` 로 걸러 재질문한다.
+
+## 4. 게이트 G0~G9
+- **G0** 시작·끝 HEAD, 바뀐 파일 = §0-2 목록.
+- **G1** `pytest -q tests/test_rv_intent_387.py` → **≥24 passed**. **G2** `pytest -q tests/test_rv_sian_html.py` → 10 passed.
+- **G3** 진단표(§2-A) 4행 + `ollama --version` 값.
+- **G4** 재실행 `--analyze-intent`(prompt_version p2 라 강제 재분석): `meta.shots 9·filled 9·failed 0` + `sources` 값.
+- **G5** HTML: `class="intent"` 9 · `class="card"` 9 · `http://` 0 · 각 intent 15~140자 · `#8` 이 2자가 아님 · `#7` 에 `CAT` 없음.
+- **G6** 재실행 캐시: 같은 명령 한 번 더 → `asked 0`.
+- **G7** Ollama 죽은 상태 `--intent-host http://127.0.0.1:9 --analyze-intent --intent-force --intent-limit 1` → rc 0(회귀 없음).
+- **G8** 드라이브 `rv_batch_387/`: `_prev387/` 에 이전 2파일 보존 + 최상위 6파일(`intent_analysis.json`·`sian_kIpu42HysIo_intent.html`·`rv_intent_387_report.json`·`rv_intent_387_report.md`·`rv_intent_387b_report.json`·`rv_intent_387b_report.md`) 바이트 일치.
+- **G9** 보고서 커밋·푸시 + `RESULT` 1줄. `git status --short` 에 mp4·png·`queue/` 0.
+
+## 5. 재실측·업로드
+```bash
+$PY scripts/rv_sian_html.py --workdir D:/cache/rv_kIpu42HysIo \
+  --out D:/cache/rv_kIpu42HysIo/sian_kIpu42HysIo_intent.html \
+  --url https://youtube.com/shorts/kIpu42HysIo --analyze-intent
+```
+→ `intent 9/9 filled … host=ok` 확인 → 드라이브 복사(§4 G8). 작업폴더가 비어 있으면 `#387` 보고서의 순서(로컬 `D:\cache\rv_kIpu42HysIo` → fetch/measure)를 그대로 따르고, **다른 영상으로 바꾸지 않는다.**
+
+## 6. 실패했을 때
+- `#4`·`#8` 이 사다리로도 안 채워짐: 그 샷의 4변형 원시 응답을 보고서에 그대로 붙이고 `RESULT.ok=false`. 사다리를 임의로 늘리지 않는다.
+- Ollama 꺼짐: rc 3, HTML 은 `--no-intent` 로 남긴다.
+- 테스트가 새로 깨짐: 그 항목을 빼고 나머지 커밋 + 사유 1줄.
+
+## 7. RESULT
+```json
+RESULT {"ok":true,"task":"387b","sample":"kIpu42HysIo","shots":9,"filled":9,"failed":0,"sources":{"content":9,"thinking":0},"prompt_version":"p2","min_chars":15,"new_tests":"n passed","regression":"10 passed","html_bytes":0,"intent_json_bytes":0,"drive_dir":"shorts-queue/ref_reports/rv_batch_387/","claude_impl_lines":0,"report":"ok","start_head":"<HEAD>","end_head":"see git log"}
+```
