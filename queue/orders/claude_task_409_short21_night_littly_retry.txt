@@ -1,0 +1,6 @@
+DIRECT_SCRIPT: scripts/publish_bundle.py
+DIRECT_ARGS: ["--video", "output/focus_short/mini_humidifier_night_v1/out/mini_humidifier_night_v1_final.mp4", "--meta", "G:/내 드라이브/shorts-queue/short_21_night_meta.txt", "--episode", "mini_humidifier_night_v1", "--number", "28", "--card-title", "르젠 듀웰 미니 가습기", "--emoji", "💧", "--url", "https://link.coupang.com/a/jymWmajWPA", "--price", "17860", "--image-file", "G:/내 드라이브/shorts-queue/littly_short_21.jpg", "--only", "littly", "--approve", "--json-out", "output/publish_bundle_short21_night_littly.json"]
+DIRECT_TIMEOUT: 900
+DIRECT_NAME: publish_short21_night_littly
+
+유튜브는 19:14에 이미 공개됐고(BFzVS8h1VlI), 리틀리 카드만 로그인 실패로 남아 다시 시도하는 주문입니다. --only littly 라서 유튜브는 건드리지 않습니다(재업로드 없음). 리틀리 [28] 번호가 이미 있으면 littly_sync 가 계획 오류로 막습니다.
