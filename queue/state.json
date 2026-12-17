@@ -7608,6 +7608,22 @@
       "result": null,
       "source": "github",
       "archived_at": null
+    },
+    "qk_8b825017614c1352": {
+      "name": "claude_task_409_short21_night_littly_retry.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-17 19:18:11",
+      "updated_at": "2026-12-17 19:18:11",
+      "pending_since": "2026-12-17 19:18:11",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
