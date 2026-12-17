@@ -6807,12 +6807,18 @@
     "qk_ced74c59062f1087": {
       "name": "claude_task_394_three3d_econ_smoke_direct.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:8648:2026-12-16T00:51:14",
+        "pid": 8648,
+        "acquired_at": "2026-12-17 10:20:11",
+        "expires_at": "2026-12-17 10:30:11",
+        "renewed_at": "2026-12-17 10:20:11"
+      },
       "created_at": "2026-12-17 10:20:09",
-      "updated_at": "2026-12-17 10:20:09",
+      "updated_at": "2026-12-17 10:20:11",
       "pending_since": "2026-12-17 10:20:09",
       "next_retry_at": null,
       "last_error": null,
