@@ -1,0 +1,79 @@
+[청크 14/15] 두 파일을 고쳐 **화면 구도를 바로잡는다**(실주행 스틸에서 확인된 문제). 다른 파일 금지.
+
+관찰된 문제(집 PC 렌더 스틸 f120·f210):
+1. 오른쪽 끝 빨간 기둥과 그 위 `1,356원` 라벨이 **화면 밖으로 잘린다**(카메라가 오른쪽으로 치우치고 너무 가깝다).
+2. 종가 카드(`1,356원`/`▲ 6원`)가 **빨간 기둥 위에 겹쳐** 읽히지 않는다.
+3. `1,349`·`1,351` 같은 라벨이 **이웃 라벨/기둥과 겹친다**(스프라이트가 넓고 높이가 비슷하다).
+4. 마지막 기둥의 `1,356원` 스프라이트는 종가 카드와 **같은 숫자를 두 번** 보여 준다.
+
+## (A) studio/fusion/remotion/src/three3d/EconStage3D.tsx — edit 5회
+
+(1) `old`
+```
+  sprite.scale.set(2.6, 0.98, 1);
+```
+`new`
+```
+  sprite.scale.set(2.15, 0.8, 1);
+```
+
+(2) `old`
+```
+  camera.position.set(9.2, 6.8, 15.2);
+  camera.lookAt(0, 3.1, 0);
+```
+`new`
+```
+  camera.position.set(3.4, 6.8, 16.6);
+  camera.lookAt(0.4, 3.5, 0);
+```
+
+(3) `old`
+```
+    const label = makeLabel(last ? `${fmt(row.value)}원` : fmt(row.value), last);
+    label.position.set(mesh.position.x, 1.2, 0);
+```
+`new`
+```
+    const label = makeLabel(fmt(row.value), last);
+    label.position.set(mesh.position.x, 1.2, 0);
+    label.visible = !last;
+```
+(마지막 기둥 숫자는 2D 종가 카드가 보여 준다. 스프라이트는 만들어 두되 화면에 내보내지 않는다.)
+
+(4) `old`
+```
+    camera.position.set(9.2 - 2.8 * push + Math.sin(t * Math.PI) * 0.6, 6.8 - 2.2 * push, 15.2 - 2.6 * push);
+    camera.lookAt(0, 3.1, 0);
+```
+`new`
+```
+    camera.position.set(3.4 - 0.8 * push + Math.sin(t * Math.PI) * 0.5, 6.8 - 1.0 * push, 16.6 - 1.4 * push);
+    camera.lookAt(0.4, 3.5, 0);
+```
+
+(5) `old`
+```
+      bar.label.position.y = h + 0.75;
+```
+`new`
+```
+      bar.label.position.y = h + 0.72 + (i % 2) * 0.4;
+```
+(홀수 기둥 라벨을 0.4 위로 올려 이웃과 겹치지 않게 한다.)
+
+## (B) studio/fusion/remotion/src/three3d/Econ3DVideo.tsx — edit 1회
+
+(6) `old`
+```
+          position: "absolute", right: 110, bottom: 150, textAlign: "right",
+```
+`new`
+```
+          position: "absolute", right: 110, top: 150, textAlign: "right",
+```
+(종가 카드를 오른쪽 **아래**에서 **위**로 옮긴다. 기둥이 낮은 위쪽은 비어 있고, 아래쪽은 기둥이 차지한다.)
+
+- 위 6개 `old` 는 각각 파일 안에서 정확히 1곳이다. 카메라·라벨·카드 외의 값(색·조명·길이)은 건드리지 않는다.
+- `last` 변수는 다른 곳(재질 색·emissive)에서 계속 쓰이므로 지우지 않는다.
+- 전부 성공하면 바로 done. 실패하면 몇 번이 실패했는지와 오류 1줄만 보고한다.
