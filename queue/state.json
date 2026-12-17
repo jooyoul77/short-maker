@@ -7091,22 +7091,27 @@
     "qk_e719420bfd6250d2": {
       "name": "claude_task_399b_delete_hygiene_mask.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:8648:2026-12-16T00:51:14",
-        "pid": 8648,
-        "acquired_at": "2026-12-17 12:58:42",
-        "expires_at": "2026-12-17 13:08:44",
-        "renewed_at": "2026-12-17 12:58:44"
-      },
+      "lease": null,
       "created_at": "2026-12-17 12:58:39",
-      "updated_at": "2026-12-17 12:58:42",
+      "updated_at": "2026-12-17 12:59:27",
       "pending_since": "2026-12-17 12:58:39",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 43,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261217-125844_claude_task_399b_delete_hygiene_mask_result.log",
+        "outputs": [
+          "naver_blog_delete_report.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-17 12:59:27"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -7129,7 +7134,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-17 12:55:27"
+    "last_success_at": "2026-12-17 12:59:27"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
