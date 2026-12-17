@@ -1,0 +1,21 @@
+DIRECT_SCRIPT: scripts/shotkit_sian_html.py
+DIRECT_ARGS: ["--spec", "docs/specs/402b_rabbit_entrance_curtain.json", "--channel", "living", "--attempts", "3", "--drive-dir", "G:/내 드라이브/shorts-queue/ref_reports"]
+DIRECT_NAME: sian_rabbit_entrance_402b_v2
+DIRECT_TIMEOUT: 1800
+
+# 작업 #404 — 현관 가림막 토끼 5컷 시안 v2 (주의 문구·훅 구도 보정, 클로드 0원)
+
+## 왜
+#402 1차 시안은 5컷·17초로 검증을 통과했지만 세 가지가 빠졌다.
+① 컷4 자막에 주의(커튼봉 별도·아래 틈)가 없음 ② 자막이 '커튼을 설치하는 장면' 같은 해설식
+③ 훅 컷이 ECU(얼굴만)라 '문 열린 방이 다 보인다'는 상황이 안 보임.
+스펙 `docs/specs/402b_rabbit_entrance_curtain.json` 에 이 세 가지를 규칙으로 박아 다시 뽑는다.
+
+## 실행
+`scripts/shotkit_sian_html.py` 로 `402b` 스펙에서 5컷·18초 HTML 시안 1장 생성.
+산출물은 `out/shotkit_sian/sian_rabbit_entrance_curtain_v2_living/` 과 드라이브
+`ref_reports/sian_rabbit_entrance_curtain_v2_living.html` 등으로 남는다(1차 `..._living.html` 은 덮어쓰지 않는다).
+
+## 결과 확인
+`RESULT {...}` 의 `ok`·`duration_s`·`html_bytes`·`warnings` 를 보고, 내려받은 `text-overlays.json` 에서
+컷4 자막에 '커튼봉' 또는 '틈' 이 들어갔는지, `shots.json` 의 훅 컷 framing 이 MS/MLS/WS 인지 확인한다.

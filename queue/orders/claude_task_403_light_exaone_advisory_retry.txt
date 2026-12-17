@@ -1,0 +1,19 @@
+DIRECT_SCRIPT: scripts/free_llm_advisory.py
+DIRECT_ARGS: ["--prompt", "docs/specs/401_free_llm_advisory_prompt.md", "--out", "out/401b_exaone_advisory.md", "--json-out", "out/401b_exaone_advisory.json", "--providers", "exaone", "--max-tokens", "16000", "--drive-dir", "G:/내 드라이브/shorts-queue/ref_reports"]
+DIRECT_NAME: free_llm_advisory_401b_exaone
+DIRECT_TIMEOUT: 1200
+
+# 작업 #403 — K-EXAONE 자문 재질의 (토큰 한도 상향, 클로드 0원)
+
+## 왜
+#401 에서 K-EXAONE 답변이 `MAX_TOKENS` 로 잘렸다(430자, 결론·이유 첫 불릿만 나옴). reasoning 모델이라
+추론이 본문보다 길어 기본 예산(4096)으로는 부족했다. 같은 질문을 `--max-tokens 16000` 으로 다시 물어
+완전한 세 번째 의견(특히 추천 오픈소스 절)을 받는다.
+
+## 실행
+`scripts/free_llm_advisory.py` 를 `--providers exaone` 만으로 돌린다. 결과는 `out/401b_exaone_advisory.md`(+`.json`)
+와 `G:\내 드라이브\shorts-queue\ref_reports\` 에 같은 이름으로 남는다.
+
+## 결과 확인
+`RESULT {...}` 의 `providers_ok` 에 `exaone` 이 있고, 로그의 `chars` 가 430자보다 크면 성공이다.
+여전히 잘리면(`응답이 잘림`) 그 사실을 그대로 보고한다.
