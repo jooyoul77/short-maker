@@ -7452,7 +7452,7 @@
     "qk_a6c0d4ce8bc44fee": {
       "name": "claude_task_406d_sian_direct_lane_probe.txt",
       "kind": "task",
-      "state": "failed",
+      "state": "archived",
       "attempts": 2,
       "lease_recoveries": 0,
       "lease": null,
@@ -7460,10 +7460,10 @@
       "updated_at": "2026-12-17 14:43:35",
       "pending_since": "2026-12-17 14:43:35",
       "next_retry_at": "2026-12-17 14:46:35",
-      "last_error": "허용 목록에 없습니다: scripts/sian_to_video.py",
+      "last_error": "payload 파일 없음",
       "result": null,
       "source": "github",
-      "archived_at": null
+      "archived_at": "2026-12-17 14:44:45"
     }
   },
   "counters": {
