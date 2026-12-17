@@ -1,0 +1,17 @@
+{
+  "rc": 0,
+  "seconds": 229,
+  "log": "D:\\shorts-maker\\output\\worker\\worker.log",
+  "outputs": [
+    "heartbeat.json",
+    "mini_humidifier_night_v1_cover.png",
+    "mini_humidifier_night_v1_final.mp4",
+    "mini_humidifier_night_v1_meta.txt",
+    "mini_humidifier_night_v1_order.json",
+    "mini_humidifier_night_v1_report.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-17 19:00:44"
+}
