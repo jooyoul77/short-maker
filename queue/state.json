@@ -6735,18 +6735,12 @@
     "qk_a8f04da190f10b7a": {
       "name": "short_20_order.json",
       "kind": "order",
-      "state": "processing",
-      "attempts": 2,
+      "state": "dead_letter",
+      "attempts": 3,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:8648:2026-12-16T00:51:14",
-        "pid": 8648,
-        "acquired_at": "2026-12-17 09:07:22",
-        "expires_at": "2026-12-17 09:17:22",
-        "renewed_at": "2026-12-17 09:07:22"
-      },
+      "lease": null,
       "created_at": "2026-12-17 08:53:19",
-      "updated_at": "2026-12-17 09:07:22",
+      "updated_at": "2026-12-17 09:12:08",
       "pending_since": "2026-12-17 09:03:57",
       "next_retry_at": null,
       "last_error": "order 실패 (워커 로그 참고)",
@@ -6756,7 +6750,7 @@
     }
   },
   "counters": {
-    "consecutive_failures": 0,
+    "consecutive_failures": 1,
     "last_success_at": "2026-12-17 08:51:10"
   },
   "archive": [

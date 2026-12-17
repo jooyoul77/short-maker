@@ -1,12 +1,12 @@
 {
  "schema": "queue_alert_v1",
- "id": "20261217T080305-review_failed-blogger_0800-11fe48",
- "at": "2026-12-17T08:03:05+09:00",
- "kind": "review_failed",
- "source": "blog_auto",
- "subject": "blogger_0800",
+ "id": "20261217T091208-dead_letter-short_20_orderjson-ccdbf0",
+ "at": "2026-12-17T09:12:08+09:00",
+ "kind": "dead_letter",
+ "source": "worker",
+ "subject": "short_20_order.json",
  "day": "2026-12-17",
- "reason": "",
- "report_path": "rendered/blog_auto/20261217_blogger_0800_report.json",
+ "reason": "order 실패 (워커 로그 참고)",
+ "report_path": "queue/dead_letter/short_20_order.json.error.json",
  "tagged": true
 }
