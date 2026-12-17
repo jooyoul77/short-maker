@@ -7270,22 +7270,26 @@
     "qk_f176c2db08a3cc8e": {
       "name": "claude_task_403_light_exaone_advisory_retry.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:8648:2026-12-16T00:51:14",
-        "pid": 8648,
-        "acquired_at": "2026-12-17 13:42:45",
-        "expires_at": "2026-12-17 13:52:57",
-        "renewed_at": "2026-12-17 13:42:57"
-      },
+      "lease": null,
       "created_at": "2026-12-17 13:42:42",
-      "updated_at": "2026-12-17 13:42:45",
+      "updated_at": "2026-12-17 13:45:11",
       "pending_since": "2026-12-17 13:42:42",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 134,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261217-134247_claude_task_403_light_exaone_advisory_retry_result.log",
+        "outputs": [
+          "jECRXDOuzyo_upload_report.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-17 13:45:11"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -7299,8 +7303,8 @@
         "owner": "joo:8648:2026-12-16T00:51:14",
         "pid": 8648,
         "acquired_at": "2026-12-17 13:42:47",
-        "expires_at": "2026-12-17 13:52:57",
-        "renewed_at": "2026-12-17 13:42:57"
+        "expires_at": "2026-12-17 13:55:02",
+        "renewed_at": "2026-12-17 13:45:02"
       },
       "created_at": "2026-12-17 13:42:42",
       "updated_at": "2026-12-17 13:42:47",
@@ -7340,7 +7344,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-17 13:43:47"
+    "last_success_at": "2026-12-17 13:45:11"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
