@@ -1,0 +1,6 @@
+DIRECT_SCRIPT: scripts/publish_bundle.py
+DIRECT_ARGS: ["--video", "output/focus_short/mini_humidifier_night_v1/out/mini_humidifier_night_v1_final.mp4", "--meta", "G:/내 드라이브/shorts-queue/short_21_night_meta.txt", "--episode", "mini_humidifier_night_v1", "--number", "28", "--card-title", "르젠 듀웰 미니 가습기", "--emoji", "💧", "--url", "https://link.coupang.com/a/jymWmajWPA", "--price", "17860", "--image-file", "G:/내 드라이브/shorts-queue/littly_short_21.jpg", "--json-out", "output/publish_bundle_short21_night_plan.json"]
+DIRECT_TIMEOUT: 600
+DIRECT_NAME: publish_short21_night_plan
+
+short_21 밤 무드등 재렌더(mini_humidifier_night_v1) 발행 **계획만** 확인하는 주문입니다. --approve 가 없으므로 브라우저·네트워크를 전혀 쓰지 않고, 영상·메타 경로와 중복 가드만 확인합니다.
