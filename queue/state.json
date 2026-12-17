@@ -7596,18 +7596,12 @@
     "qk_17b2dc05dabd6d20": {
       "name": "claude_task_408_short21_night_publish_approve.txt",
       "kind": "task",
-      "state": "processing",
-      "attempts": 2,
+      "state": "dead_letter",
+      "attempts": 3,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:32064:2026-12-17T15:19:18",
-        "pid": 32064,
-        "acquired_at": "2026-12-17 19:20:34",
-        "expires_at": "2026-12-17 19:30:34",
-        "renewed_at": "2026-12-17 19:20:34"
-      },
+      "lease": null,
       "created_at": "2026-12-17 19:12:16",
-      "updated_at": "2026-12-17 19:20:34",
+      "updated_at": "2026-12-17 19:20:37",
       "pending_since": "2026-12-17 19:17:01",
       "next_retry_at": null,
       "last_error": "스크립트 실패 rc=3",
@@ -7633,7 +7627,7 @@
     }
   },
   "counters": {
-    "consecutive_failures": 0,
+    "consecutive_failures": 1,
     "last_success_at": "2026-12-17 19:08:50"
   },
   "archive": [
