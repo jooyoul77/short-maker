@@ -55,6 +55,11 @@ ALLOWED_SCRIPTS["scripts/shotkit_sian_html.py"] = {
               "--asset-kit": "path", "--strict-assets": "bool"},
 }
 
+ALLOWED_SCRIPTS["scripts/three3d_smoke.py"] = {
+    "mode": "file", "positional": 0,
+    "flags": {"--plan": "bool", "--out-dir": "path", "--drive-dir": "path",
+              "--no-drive": "bool", "--allow-non-d": "bool"},
+}
 ALLOWED_SCRIPTS["scripts/collect_raw_and_brief.py"] = {
     "mode": "file", "positional": 0,
     "flags": {"--date": "date", "--queue": "path", "--dry-run": "bool",
