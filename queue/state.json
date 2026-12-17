@@ -6853,6 +6853,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_3f9dc05ae9520175": {
+      "name": "claude_task_394_frame_fix_run.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-17 10:28:16",
+      "updated_at": "2026-12-17 10:28:16",
+      "pending_since": "2026-12-17 10:28:16",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
