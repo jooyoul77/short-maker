@@ -7596,12 +7596,18 @@
     "qk_17b2dc05dabd6d20": {
       "name": "claude_task_408_short21_night_publish_approve.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:32064:2026-12-17T15:19:18",
+        "pid": 32064,
+        "acquired_at": "2026-12-17 19:12:19",
+        "expires_at": "2026-12-17 19:22:19",
+        "renewed_at": "2026-12-17 19:12:19"
+      },
       "created_at": "2026-12-17 19:12:16",
-      "updated_at": "2026-12-17 19:12:16",
+      "updated_at": "2026-12-17 19:12:19",
       "pending_since": "2026-12-17 19:12:16",
       "next_retry_at": null,
       "last_error": null,
