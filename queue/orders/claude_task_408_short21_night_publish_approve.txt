@@ -1,0 +1,7 @@
+DIRECT_SCRIPT: scripts/publish_bundle.py
+DIRECT_ARGS: ["--video", "output/focus_short/mini_humidifier_night_v1/out/mini_humidifier_night_v1_final.mp4", "--meta", "G:/내 드라이브/shorts-queue/short_21_night_meta.txt", "--episode", "mini_humidifier_night_v1", "--number", "28", "--card-title", "르젠 듀웰 미니 가습기", "--emoji", "💧", "--url", "https://link.coupang.com/a/jymWmajWPA", "--price", "17860", "--image-file", "G:/내 드라이브/shorts-queue/littly_short_21.jpg", "--approve", "--json-out", "output/publish_bundle_short21_night.json"]
+DIRECT_TIMEOUT: 2400
+DIRECT_NAME: publish_short21_night_approve
+
+short_21 밤 무드등 재렌더(mini_humidifier_night_v1) 실제 발행 1회. 주열님 사전 승인("다시해서 진행해주세요 되면 바로 올려주세요")에 따른 실행입니다.
+계획 주문(407, 19:08:50)은 막힘 0·경고 0으로 통과했습니다. 중복 가드(업로드 리포트·발행 원장·리틀리 [28])는 그대로 살아 있습니다.
