@@ -1,0 +1,12 @@
+DIRECT_SCRIPT: scripts/publish_bundle.py
+DIRECT_ARGS: ["--only","studio","--video-url","https://youtube.com/shorts/jECRXDOuzyo","--check-only"]
+DIRECT_NAME: publish_bundle_check2
+DIRECT_TIMEOUT: 600
+
+# 405b — publish_bundle 유튜브 읽기 확인 2차 (읽기만 · 저장·업로드 0회)
+
+`scripts/publish_bundle.py` 를 DIRECT_ARGS 그대로 **한 번만** 실행하면 됩니다. 스크립트·인자를 고치거나 파일을 수정하지 마세요.
+이 주문은 `youtube_uploader.py --fix-extras --read-only` 로 세부정보 화면 값을 읽기만 합니다(클릭·저장 없음).
+
+보고에는 stdout 마지막 JSON 의 `status`, `results[0].state_read`(playlist/ai_label/paid_promo/visibility),
+`missing`, `shot`, rc 만 적어 주세요.
