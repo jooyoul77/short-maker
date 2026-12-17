@@ -27,7 +27,7 @@ function makeLabel(text: string, big: boolean): THREE.Sprite {
   texture.needsUpdate = true;
   const material = new THREE.SpriteMaterial({map: texture, transparent: true, depthWrite: false});
   const sprite = new THREE.Sprite(material);
-  sprite.scale.set(2.6, 0.98, 1);
+  sprite.scale.set(2.15, 0.8, 1);
   return sprite;
 }
 
@@ -81,8 +81,8 @@ function buildStage(canvas: HTMLCanvasElement, width: number, height: number): S
   scene.fog = new THREE.Fog(PALETTE.bg, 18, 46);
 
   const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 200);
-  camera.position.set(9.2, 6.8, 15.2);
-  camera.lookAt(0, 3.1, 0);
+  camera.position.set(3.4, 6.8, 16.6);
+  camera.lookAt(0.4, 3.5, 0);
 
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(60, 60),
@@ -131,8 +131,9 @@ function buildStage(canvas: HTMLCanvasElement, width: number, height: number): S
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     scene.add(mesh);
-    const label = makeLabel(last ? `${fmt(row.value)}원` : fmt(row.value), last);
+    const label = makeLabel(fmt(row.value), last);
     label.position.set(mesh.position.x, 1.2, 0);
+    label.visible = !last;
     scene.add(label);
     return {mesh, label, target: barHeight(row.value), delay: i * 6};
   });
@@ -140,8 +141,8 @@ function buildStage(canvas: HTMLCanvasElement, width: number, height: number): S
   const draw = (frame: number) => {
     const t = clamp(frame / DURATION);
     const push = easeOut(t);
-    camera.position.set(9.2 - 2.8 * push + Math.sin(t * Math.PI) * 0.6, 6.8 - 2.2 * push, 15.2 - 2.6 * push);
-    camera.lookAt(0, 3.1, 0);
+    camera.position.set(3.4 - 0.8 * push + Math.sin(t * Math.PI) * 0.5, 6.8 - 1.0 * push, 16.6 - 1.4 * push);
+    camera.lookAt(0.4, 3.5, 0);
 
     bars.forEach((bar, i) => {
       const grown = easeOut(clamp((frame - bar.delay) / 45));
