@@ -1,0 +1,112 @@
+{
+  "version": "1.2",
+  "meta": {
+    "generator": "shotkit_sian_html (#392)",
+    "channel": "오늘의 리빙픽 (@livingpick26)",
+    "concept_id": "402b",
+    "colors_used": [
+      "#2e2a26",
+      "#e1683c"
+    ]
+  },
+  "project": {
+    "title": "문 열면 방이 다 보여서 몸으로 막은 토끼",
+    "duration_s": 18.0,
+    "aspect": "9:16",
+    "framework": "hook-pain-reframe-proof-cta"
+  },
+  "brand_lock_ref": "brand-lock.snapshot.md",
+  "series_lock": {
+    "character": "하얀 2.5D 치비 토끼 마스코트(길고 축 처진 귀·동그란 볼·큰 눈·장난감 질감)로, 주인은 노란 니트 토끼, 손님은 귀 끝만 진회색인 연회색 토끼에 빨간 목도리를 두른다.",
+    "environment": "문이 열면 빨래 건조대와 이불이 바로 보이는 한국 원룸·오피스텔 현관(회색 복도)과 그 안의 방, 아이보리·베이지 톤 아일렛 커튼 한 장이 걸린 문틀.",
+    "lighting": "현관 복도는 차가운 형광, 방 안은 따뜻한 전구색이고 문이 열릴 때 문틈으로 옅은 푸른 빛이 스며든다.",
+    "color_grade": "방 안은 따뜻한 크림 하이라이트, 복도와 문틈은 푸른 회색으로 대비시키고 실사 컷은 노란 기운을 유지한다."
+  },
+  "shots": [
+    {
+      "id": "shot_01",
+      "beat": "hook",
+      "start": 0.0,
+      "end": 2.8,
+      "framing": "MS",
+      "angle": "eye-level",
+      "motion": "push",
+      "subject": "현관문 전체와 노란 니트 입은 주인 토끼 전신이 한 화면에 들어온다. 문이 활짝 열리며 문 너머 빨래 건조대와 이불이 보이는 방 안이 훤히 드러나고, 토끼가 눈이 커진 채 두 팔을 벌려 문 앞을 몸으로 가린다.",
+      "rationale": "얼굴이 아니라 열린 문과 방 안 상황을 통째로 보여줘서 문제 자체를 3초 안에 이해시킨다.",
+      "environment_ref": "series_lock.environment",
+      "lighting_ref": "series_lock.lighting",
+      "depth_of_field": "deep",
+      "vo": "어? 문 열어줄게— 어어어, 다 보여!",
+      "sfx": "초인종 띵동, 문 열리는 삐걱, 놀람 스팅어 원샷",
+      "on_screen_text": "text_01"
+    },
+    {
+      "id": "shot_02",
+      "beat": "pain",
+      "start": 2.8,
+      "end": 6.4,
+      "framing": "MCU",
+      "angle": "dutch",
+      "motion": "handheld",
+      "subject": "문틈으로 들어오는 푸른 찬기운 앞에 선 연회색 친구 토끼가 빨간 목도리를 두 겹으로 여민 채 온몸이 출렁이게 떨고, 축 처진 귀 끝이 바람에 뒤로 넘겨진다(코믹 과장).",
+      "rationale": "시선 문제 다음에 체감 문제를 붙여야 커튼이 필요한 이유가 곧바로 느껴진다.",
+      "environment_ref": "series_lock.environment",
+      "lighting_ref": "series_lock.lighting",
+      "depth_of_field": "shallow",
+      "vo": "크윽, 문틈으로 바람이 그대로 들어와",
+      "sfx": "이빨 딱딱딱, 찬 바람 후우~, 코믹한 떨림 효과음",
+      "on_screen_text": "text_02"
+    },
+    {
+      "id": "shot_03",
+      "beat": "reframe",
+      "start": 6.4,
+      "end": 10.0,
+      "framing": "MS",
+      "angle": "eye-level",
+      "motion": "static",
+      "subject": "실사 화면. 문틀 앞에서 사람이 아이보리색 아일렛 커튼 한 장의 구멍을 커튼봉 고리에 하나씩 끼워 걸어 다는 모습(손은 실사 사진에 찍힌 손만 사용, 손 클로즈업 생성 금지).",
+      "rationale": "해결 장치를 실제 설치 동작으로 보여줘서 복잡할 거라는 예상을 깨뜨린다.",
+      "environment_ref": "series_lock.environment",
+      "lighting_ref": "series_lock.lighting",
+      "depth_of_field": "deep",
+      "vo": "일단 커튼 한 장부터 걸어보자",
+      "sfx": "고리 딸깍, 천이 봉을 스치는 소리, 담담한 BGM 인",
+      "on_screen_text": "text_03"
+    },
+    {
+      "id": "shot_04",
+      "beat": "proof",
+      "start": 10.0,
+      "end": 14.0,
+      "framing": "WS",
+      "angle": "eye-level",
+      "motion": "static",
+      "subject": "실사 현관 좌우 분할 화면. 왼쪽은 문이 활짝 열린 채 방 안이 다 보이는 모습, 오른쪽은 같은 자리에서 커튼 한 장이 시선과 문틈을 가린 모습이며 문·커튼 색과 문양은 제품 사진과 동일하게 유지한다.",
+      "rationale": "같은 자리에서 나란히 보여줘야 변화가 과장이 아니라 확인된 사실처럼 읽힌다.",
+      "environment_ref": "series_lock.environment",
+      "lighting_ref": "series_lock.lighting",
+      "depth_of_field": "deep",
+      "vo": "문 열어봐도 시선이 여기서 끊겨서 편해",
+      "sfx": "문 여닫는 소리, BGM 리듬 전환, 잠깐의 정적",
+      "on_screen_text": "text_04"
+    },
+    {
+      "id": "shot_05",
+      "beat": "cta",
+      "start": 14.0,
+      "end": 18.0,
+      "framing": "MLS",
+      "angle": "eye-level",
+      "motion": "push",
+      "subject": "걸린 커튼 옆에서 노란 니트 주인 토끼와 빨간 목도리 친구 토끼가 어깨를 붙이고 눈을 반쯤 감은 채 안심하며 웃는다. 문은 닫힌 상태이고 두 토끼의 얼굴형과 귀 모양은 앞 컷과 동일하다.",
+      "rationale": "안도한 표정으로 감정을 닫고 배지와 대사로행동 하나만 남긴다.",
+      "environment_ref": "series_lock.environment",
+      "lighting_ref": "series_lock.lighting",
+      "depth_of_field": "shallow",
+      "vo": "까르데코 가림막 커튼, 프로필에서 스물일곱 번 보세요.",
+      "sfx": "짧은 웃음 소리, 알림 띵, 밝은 엔딩 BGM",
+      "on_screen_text": "text_05"
+    }
+  ]
+}

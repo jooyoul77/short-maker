@@ -1,0 +1,104 @@
+{
+  "version": "1.0",
+  "overlays": [
+    {
+      "id": "text_01",
+      "shot_id": "shot_01",
+      "content": "문 열면 방이 다 보여",
+      "font": "Jua Regular 400",
+      "size": "display",
+      "weight": "black",
+      "color": "#E1683C",
+      "position": "center",
+      "enter": {
+        "at": 0.2,
+        "animation": "hard-cut"
+      },
+      "exit": {
+        "at": 2.7,
+        "animation": "hard-cut"
+      },
+      "kicker": "초인종 띵동",
+      "emphasis": "다 보여"
+    },
+    {
+      "id": "text_02",
+      "shot_id": "shot_02",
+      "content": "바람이 너무 세게 들어와",
+      "font": "Jua Regular 400",
+      "size": "headline",
+      "weight": "extrabold",
+      "color": "#2E2A26",
+      "position": "lower-third",
+      "enter": {
+        "at": 3.0,
+        "animation": "hard-cut"
+      },
+      "exit": {
+        "at": 6.3,
+        "animation": "hard-cut"
+      },
+      "kicker": "복도 찬바람",
+      "emphasis": "너무 세게"
+    },
+    {
+      "id": "text_03",
+      "shot_id": "shot_03",
+      "content": "고리만 봉에 끼우면 되네",
+      "font": "Jua Regular 400",
+      "size": "headline",
+      "weight": "bold",
+      "color": "#2E2A26",
+      "position": "lower-third",
+      "enter": {
+        "at": 6.6,
+        "animation": "hard-cut"
+      },
+      "exit": {
+        "at": 9.9,
+        "animation": "hard-cut"
+      },
+      "kicker": "설치는 이만큼",
+      "emphasis": "끼우면"
+    },
+    {
+      "id": "text_04",
+      "shot_id": "shot_04",
+      "content": "커튼봉은 따로고 아래 틈은 남아요",
+      "font": "Jua Regular 400",
+      "size": "body",
+      "weight": "semibold",
+      "color": "#E1683C",
+      "position": "lower-third",
+      "enter": {
+        "at": 10.2,
+        "animation": "hard-cut"
+      },
+      "exit": {
+        "at": 13.9,
+        "animation": "hard-cut"
+      },
+      "kicker": "주의"
+    },
+    {
+      "id": "text_05",
+      "shot_id": "shot_05",
+      "content": "프로필에서 27번 보세요",
+      "font": "Jua Regular 400",
+      "size": "display",
+      "weight": "black",
+      "color": "#2E2A26",
+      "position": "center",
+      "enter": {
+        "at": 14.2,
+        "animation": "hard-cut"
+      },
+      "exit": {
+        "at": 17.9,
+        "animation": "hard-cut"
+      },
+      "kicker": "프로필 → litt.ly [27번]",
+      "emphasis": "27번"
+    }
+  ]
+}

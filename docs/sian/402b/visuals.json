@@ -1,0 +1,35 @@
+{
+  "version": "1.0",
+  "note": "402b 현관 가림막 토끼 시안(shots.json)의 컷별 그림 지정. sian_to_video.py --visuals 로 넣는다. 경로는 저장소 루트 기준.",
+  "shots": {
+    "shot_01": {
+      "image": "assets/studio_kit/characters/mini_rabbit/poses/pose_01_entrance_guard.png",
+      "camera": "push_in",
+      "i2v_prompt": "the white chibi bunny in the mustard knit sweater throws both arms wide in panic in front of the wide open apartment door, the messy warm room with a drying rack and duvet is visible beyond, the gray bunny with the red scarf stands beside it, the bunny characters keep their exact shape, faces and colors, gentle natural body motion, the camera slowly pushes in toward the doorway, warm room light against cold hallway light, no text"
+    },
+    "shot_02": {
+      "image": "assets/studio_kit/characters/mini_rabbit/poses/pose_02_scarf_shiver.png",
+      "camera": "handheld",
+      "i2v_prompt": "the light gray chibi bunny with the red scarf wrapped twice shivers violently in the cold blue draft from the door gap, teeth chattering, long droopy ears blown backward, both stubby arms hugging the scarf, the character keeps its exact shape, face and colors, slight handheld camera, cold hallway light, no text"
+    },
+    "shot_03": {
+      "image": "assets/studio_kit/sets/kr_entrance_curtain_27/detail_after.png",
+      "camera": "push_in"
+    },
+    "shot_04": {
+      "split": [
+        "assets/studio_kit/sets/kr_entrance_curtain_27/plate.png",
+        "assets/studio_kit/sets/kr_entrance_curtain_27/after.png"
+      ],
+      "labels": [
+        "전",
+        "후"
+      ],
+      "camera": "static"
+    },
+    "shot_05": {
+      "image": "assets/studio_kit/characters/mini_rabbit/poses/pose_05_relief_cta.png",
+      "camera": "push_in"
+    }
+  }
+}

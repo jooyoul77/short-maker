@@ -18,10 +18,14 @@ props/<prop_id>/bible.json     + product.png   실제 제품 사진 (라벨 판�
 
 | 종류 | id | 이름 | 이미지 상태 |
 |---|---|---|---|
-| character | `mini_rabbit` | 미니토끼 (하얀 2.5D 치비 토끼 + 분홍 헤어밴드) | placeholder |
+| character | `mini_rabbit` | 미니토끼 (하얀 2.5D 치비 토끼 + 분홍 헤어밴드) | placeholder (sheet.png) · **포즈 팩 3장 `poses/`** (402b 현관 편, #406) |
+| set | `kr_entrance_curtain_27` | 한국 원룸 현관 + 까르데코 가림막 커튼(리틀리 27번) 비포/애프터 실사 4장 | approved (before·after·detail_before·detail_after) |
 | set | `kr_bathroom_01` | 한국 가정식 욕실 (아이보리 사각 타일·회색 줄눈) | placeholder |
 | set | `kr_bedroom_01` | 아늑한 무드등 침실 | placeholder |
 | prop | `homsuta_mold_gel_26` | 홈스타 바르는 곰팡이 싹 세정제 (리틀리 26번) | placeholder |
+
+`assets/studio_kit/fonts/Jua-Regular.ttf` — 자막·카드용 한글 폰트(OFL, `OFL.txt`). `sian_to_video.py` 가 이 폰트를 먼저 찾는다.
+포즈 팩은 `characters/mini_rabbit/poses.json` 이 정본(누가·무슨 장면·카메라·i2v 프롬프트)이고, `sian_to_video.py --character mini_rabbit` 가 비트 순서로 골라 쓴다.
 
 `placeholder` 는 **승인 전 빈 슬롯**이다. 그림 위에 `PLACEHOLDER — 승인 자산 아님` 이 찍혀 있다.
 

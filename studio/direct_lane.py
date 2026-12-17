@@ -63,6 +63,17 @@ ALLOWED_SCRIPTS["scripts/shotkit_sian_html.py"] = {
               "--asset-kit": "path", "--strict-assets": "bool"},
 }
 
+# #406: 시안(shots.json+text-overlays.json) -> 실제 mp4 직행 조립 (Wan2.2 모션·Edge TTS·자막·효과음, 0원)
+ALLOWED_SCRIPTS["scripts/sian_to_video.py"] = {
+    "mode": "file", "positional": 0,
+    "flags": {"--shots": "path", "--overlays": "path", "--visuals": "path", "--out-dir": "path",
+              "--name": "text", "--asset-kit": "path", "--character": "text", "--real-dir": "path",
+              "--motion": "text", "--max-i2v": "int", "--i2v-seconds": "float",
+              "--tts": "text", "--voice": "text", "--rate": "text", "--sfx": "text", "--bgm": "path",
+              "--width": "int", "--height": "int", "--fps": "int", "--font": "path",
+              "--drive-dir": "path", "--no-copy-drive": "bool", "--dry-run": "bool", "--json-out": "path"},
+}
+
 ALLOWED_SCRIPTS["scripts/three3d_smoke.py"] = {
     "mode": "file", "positional": 0,
     "flags": {"--plan": "bool", "--out-dir": "path", "--drive-dir": "path",

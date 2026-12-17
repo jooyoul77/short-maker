@@ -107,8 +107,8 @@ def test_allowed_scripts_table_covers_required():
             "studio/radar_batch.py", "scripts/collect_raw_and_brief.py",
             "scripts/free_llm_sian_html.py", "scripts/shotkit_sian_html.py",
             "scripts/free_llm_advisory.py",
-            "scripts/three3d_smoke.py"}   # #390, #392, #394, #401
-    assert need <= set(dl.ALLOWED_SCRIPTS) and len(dl.ALLOWED_SCRIPTS) == 11
+            "scripts/three3d_smoke.py", "scripts/sian_to_video.py"}   # #390, #392, #394, #401, #406
+    assert need <= set(dl.ALLOWED_SCRIPTS) and len(dl.ALLOWED_SCRIPTS) == 13
     for k, spec in dl.ALLOWED_SCRIPTS.items():
         assert spec["mode"] in ("file", "module") and isinstance(spec["flags"], dict)
         if spec["mode"] == "module":

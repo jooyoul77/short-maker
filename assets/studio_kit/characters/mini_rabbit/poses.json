@@ -1,0 +1,46 @@
+{
+  "id": "mini_rabbit",
+  "version": "poses-1",
+  "note": "402b 현관 가림막 편에서 뽑은 고정 포즈 팩. 같은 계열(하얀 2.5D 치비 토끼 + 회색 친구 토끼)을 다시 그리지 않고 재사용한다. `sian_to_video.py --character mini_rabbit` 가 poses/ 의 파일을 비트 순서대로 고른다.",
+  "characters": {
+    "owner": "하얀 2.5D 치비 토끼 + 노란 니트 스웨터 (이번 편의 집주인)",
+    "friend": "연회색 2.5D 치비 토끼, 귀 끝만 진회색 + 빨간 목도리 두 겹 (현관 손님)"
+  },
+  "shared_design": [
+    "길고 축 처진 귀",
+    "동그란 볼",
+    "커다란 광택 눈",
+    "매끈한 비닐 장난감 질감",
+    "2등신 치비 체형",
+    "사람 얼굴·사람 피부 금지"
+  ],
+  "poses": [
+    {
+      "file": "poses/pose_01_entrance_guard.png",
+      "line": "pose_01_entrance_guard",
+      "beat": "hook",
+      "who": ["owner", "friend"],
+      "scene": "현관문 활짝 열림 · 방 안(빨래 건조대·이불)이 그대로 보임 · 노란 니트 주인 토끼가 두 팔 벌려 가리며 당황",
+      "camera": "push_in",
+      "i2v_prompt": "the white chibi bunny in the mustard knit sweater throws both arms wide in panic in front of the wide open apartment door, the messy warm room with a drying rack and duvet is visible beyond, the gray bunny with the red scarf stands beside it, the bunny characters keep their exact shape, faces and colors, gentle natural body motion, the camera slowly pushes in toward the doorway, cinematic warm-versus-cold lighting, no text"
+    },
+    {
+      "file": "poses/pose_02_scarf_shiver.png",
+      "line": "pose_02_scarf_shiver",
+      "beat": "pain",
+      "who": ["friend"],
+      "scene": "문틈 찬바람 앞에서 빨간 목도리 두 겹 여미고 덜덜 떠는 회색 친구 토끼 (이빨 딱딱, 귀 뒤로 넘어감)",
+      "camera": "handheld",
+      "i2v_prompt": "the light gray chibi bunny with the red scarf wrapped twice shivers violently in the cold blue draft from the door gap, teeth chattering, long droopy ears blown backward, both stubby arms hugging the scarf, the character keeps its exact shape, face and colors, slight handheld camera, cold hallway light, no text"
+    },
+    {
+      "file": "poses/pose_05_relief_cta.png",
+      "line": "pose_05_relief_cta",
+      "beat": "cta",
+      "who": ["owner", "friend"],
+      "scene": "아이보리 아일렛 커튼 옆에서 두 토끼가 어깨 붙이고 눈 반쯤 감은 채 안심 미소 · 문은 닫힘",
+      "camera": "push_in",
+      "i2v_prompt": "the two chibi bunnies stand shoulder to shoulder beside an ivory beige eyelet curtain hanging in the apartment doorframe, eyes half closed with relieved smiles, they breathe softly and lean together, the characters keep their exact shape, faces and colors, the camera slowly pushes in, warm cream tungsten light, no text"
+    }
+  ]
+}

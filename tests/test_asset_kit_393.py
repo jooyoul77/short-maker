@@ -62,7 +62,7 @@ def _mini_kit(tmp_path, status="approved"):
 def test_seed_kit_has_the_first_studio_assets():
     assert KIT_INDEX["errors"] == []
     assert kit.asset_ids(KIT_INDEX, "character") == ["mini_rabbit"]
-    assert kit.asset_ids(KIT_INDEX, "set") == ["kr_bathroom_01", "kr_bedroom_01"]
+    assert kit.asset_ids(KIT_INDEX, "set") == ["kr_bathroom_01", "kr_bedroom_01", "kr_entrance_curtain_27"]
     assert kit.asset_ids(KIT_INDEX, "prop") == ["homsuta_mold_gel_26"]
     rabbit = KIT_INDEX["assets"]["character"]["mini_rabbit"]
     assert rabbit["lock_id"] == "lock_character_mini_rabbit"
@@ -308,7 +308,7 @@ def test_asset_kit_cli_lists_and_validates(capsys):
     spec.loader.exec_module(cli)
     assert cli.main(["list", "--kit", str(KIT)]) == 0
     listed = json.loads(capsys.readouterr().out.strip().splitlines()[-1][7:])
-    assert listed["count"] == 4 and {row["id"] for row in listed["assets"]} >= {"mini_rabbit", "kr_bathroom_01"}
+    assert listed["count"] == 5 and {row["id"] for row in listed["assets"]} >= {"mini_rabbit", "kr_bathroom_01"}
     assert cli.main(["validate", "--kit", str(KIT)]) == 0
     assert cli.main(["validate", "--kit", str(KIT), "--strict"]) == 1
     assert cli.main(["new", "prop", "--id", "x", "--name", "x", "--sentence", "x"]) == 2
