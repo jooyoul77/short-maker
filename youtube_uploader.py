@@ -322,6 +322,25 @@ def write_report(episode: str, data: dict, to_drive: bool = True) -> Path:
     return p
 
 
+def drive_shot(local: str | None, name: str) -> str | None:
+    """증빙 캡처를 드라이브 rendered 폴더로 복사해 경로를 돌려준다(실패는 None, 예외 없음)."""
+    if not local:
+        return None
+    d = find_drive_rendered()
+    if d is None:
+        return None
+    try:
+        dst = d / name
+        tmp = dst.with_name(dst.name + ".part")
+        shutil.copy2(local, tmp)
+        os.replace(tmp, dst)
+        log(f"드라이브 업로드: {dst}")
+        return str(dst)
+    except OSError as e:
+        log(f"드라이브 캡처 복사 실패: {e}")
+        return None
+
+
 def base_report(channel: str | None) -> dict:
     return {"ok": False, "status": "error", "channel": channel, "url": None,
             "pinned_comment": False, "comment_text": None, "error": None}
@@ -1866,8 +1885,12 @@ def run(args) -> int:
             if not res["pinned"]:
                 shot = screenshot(page, episode, "pin_fail")
                 return finish(EXIT_FAIL, ok=False, status=status, pinned_comment=False, error=error,
-                              pin_fail=pin_fail_record(res, shot))
-            return finish(EXIT_OK, ok=True, status=status, pinned_comment=True)
+                              pin_fail=pin_fail_record(res, shot),
+                              pin_shot=drive_shot(shot, f"{episode}_pinned.png"))
+            # #413: 고정 배지가 보이는 화면을 캡처해 드라이브에 증빙으로 남긴다
+            shot = screenshot(page, episode, "pinned")
+            return finish(EXIT_OK, ok=True, status=status, pinned_comment=True,
+                          pin_shot=drive_shot(shot, f"{episode}_pinned.png"))
         except NeedsLogin as e:
             log(f"로그인 필요: {e} — 재시도하지 않고 종료")
             return finish(EXIT_LOGIN, ok=False, status="needs_login", error=str(e))

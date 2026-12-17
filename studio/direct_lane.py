@@ -106,6 +106,16 @@ ALLOWED_SCRIPTS["scripts/publish_bundle.py"] = {
               "--json-out": "path"},
 }
 
+# #413: 이미 만든 *_final.mp4 를 유튜브 채널에 공개 업로드(+고정댓글·재생목록·AI 라벨)까지만 한다.
+# 렌더·리틀리는 하지 않는다(publish_bundle 은 리빙픽 고정). 중복 업로드 가드는 업로더 자체 리포트가 맡는다.
+ALLOWED_SCRIPTS["youtube_uploader.py"] = {
+    "mode": "file", "positional": 0,
+    "flags": {"--video": "path", "--meta": "path", "--script": "path", "--order": "path",
+              "--episode": "text", "--channel": "text", "--visibility": "text",
+              "--playlist": "text", "--ai-label": "text", "--paid-promo": "text",
+              "--checks-timeout": "int", "--no-drive": "bool"},
+}
+
 ALLOWED_SCRIPTS["studio/ref_batch.py"] = {
     "mode": "module", "module": "studio.ref_batch", "positional": 0,
     "flags": {
