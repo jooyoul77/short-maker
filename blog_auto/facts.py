@@ -163,7 +163,10 @@ def blog_search(keyword: str, limit: int = 5, opener=urllib.request.urlopen, tim
         page = _fetch(BLOG_SEARCH.format(q=urllib.parse.quote(str(keyword))), opener, timeout)
     except Exception:
         return []
-    if len(page) < 2000 or any(w in page for w in BLOCK_WORDS):
+    if len(page) < 2000:
+        return []
+    # 차단 문구는 '짧은 응답'에서만 차단으로 본다 — 정상 결과 페이지에도 스크립트에 captcha 문자열이 있다(실측 12-17).
+    if len(page) < 30000 and any(w in page for w in BLOCK_WORDS):
         return []
     return parse_blog_search(page, limit)
 
@@ -199,9 +202,15 @@ def parse_post_lines(page: str, max_lines: int = 12) -> list[str]:
     return out
 
 
+def mobile_url(url: str) -> str:
+    """blog.naver.com/{id}/{logNo} 는 프레임 껍데기만 온다 → m.blog 로 바꿔 본문을 받는다."""
+    m = re.match(r"https?://blog\.naver\.com/([A-Za-z0-9_\-]+)/(\d{6,})", str(url or ""))
+    return f"https://m.blog.naver.com/{m.group(1)}/{m.group(2)}" if m else str(url or "")
+
+
 def post_lines(url: str, opener=urllib.request.urlopen, timeout: int = 20, max_lines: int = 12) -> list[str]:
     try:
-        return parse_post_lines(_fetch(url, opener, timeout), max_lines)
+        return parse_post_lines(_fetch(mobile_url(url), opener, timeout), max_lines)
     except Exception:
         return []
 
@@ -209,7 +218,7 @@ def post_lines(url: str, opener=urllib.request.urlopen, timeout: int = 20, max_l
 def post_chars(url: str, opener=urllib.request.urlopen, timeout: int = 20) -> int:
     """본문 대략 글자수(상위 글 수준을 참고하기 위한 값). 실패는 0."""
     try:
-        page = _fetch(url, opener, timeout)
+        page = _fetch(mobile_url(url), opener, timeout)
     except Exception:
         return 0
     t = re.sub(r"<(script|style)\b.*?</\1>", " ", _post_area(page), flags=re.S | re.I)
