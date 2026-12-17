@@ -1,0 +1,18 @@
+{
+  "rc": 0,
+  "seconds": 730,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261218-045909_claude_task_412_liveportrait_rabbit_motion_test_result.log",
+  "outputs": [
+    "chibi_rabbit_doro_lp.mp4",
+    "chibi_rabbit_doro_lp_grid.jpg",
+    "chibi_rabbit_doro_lp_info.json",
+    "chibi_rabbit_doro_motion_9e19d4ff.pkl",
+    "heartbeat.json",
+    "lp412_probe_detect.jpg",
+    "motion_stats.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-18 05:11:19"
+}
