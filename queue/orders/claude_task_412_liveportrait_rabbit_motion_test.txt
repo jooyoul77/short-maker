@@ -1,0 +1,131 @@
+# 작업 #412 — LivePortrait 모션 추출(.pkl) -> 치비 토끼 정지 이미지에 적용 6초 테스트
+
+작성: 금떵이 2026-12-18 05:10 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main)
+성격: 실험 1건. 2D 애니 치비 얼굴에 LivePortrait 얼굴 모델이 **먹히는지 판정**하고, 먹히면 6초 클립을, 안 먹히면 **실패 근거(검출 오버레이·점수)** 를 남긴다.
+한 줄: `9e19d4ff` 영상 18.0~24.0초의 모션을 LivePortrait **모션 템플릿(`.pkl`)** 으로 뽑고, 확정 캐릭터 `chibi_rabbit_dorostyle_a.png`(864x1152, 배경 `#1B2C40`)에 적용해 **`chibi_rabbit_doro_lp.mp4`(5~6초)** 와 **`chibi_rabbit_doro_lp_grid.jpg`(6컷 대조)** 를 만들어 `G:\내 드라이브\shorts-queue\rendered\` 에 올린다.
+
+> 주열님 확정: 오리지널 치비 토끼 **A안**(흰 후드 + 토끼귀, 단색 네이비 배경) 확정(2026-12-18 04:52 KST). 목적은 **발행이 아니라 기술 판정** — 2D 치비 얼굴에서 랜드마크가 잡히는가, 잡히면 얼마나 자연스러운가. **억지로 뭉갠 결과를 성공으로 보고하지 않는다.**
+
+## 0. 고정 규칙
+
+1. **금지**
+   - 유료 API·발행·업로드·TTS 없음. 완성작이 아니라 실험 산출물이다.
+   - `studio/**`·`tests/**`·`CLAUDE.md`·`STANDARDS.md`·`.env`·`studio/.env` 수정·열람 금지. `queue/**` 스테이징·커밋 금지. `git add -A` 금지. `git push --force` 금지.
+   - 리포 안에 가중치(`*.pth`·`*.onnx`)·mp4·pkl 커밋 금지. 드라이브 원본 mp4 와 소스 png 는 옮기기·지우기·수정 금지(읽기만).
+   - 콘솔 출력·에코에 이모지·`→` 금지(cp949). 화살표는 `->`.
+   - 산출물 이미지를 Read 로 열지 않는다(용량·크기만 확인. 눈으로 보는 검수는 금떵이가 한다).
+2. **허용(이번 주문 한정, 리포 밖)**
+   - LivePortrait 코드·가중치 다운로드, 전용 venv 생성: `D:\tools\liveportrait`, `C:\tools\lp-venv`. 총 다운로드 2GB 안팎.
+   - MediaPipe 설치(이미 있는 인터프리터가 있으면 그걸 쓴다. 리포 `video_motion_analyzer.py` 가 MediaPipe 를 쓴다).
+   - **InsightFace 는 이번 내부 검증용으로만** 쓴다. 사전학습 모델 라이선스가 비상업이므로 산출물 배포·발행 금지, 보고서에 그 사실을 적는다.
+3. **상한**: 클로드 12턴 · 셸 45회 · 전체 **75분**. 넘기면 그때까지를 사실대로 적고 마감한다(`RESULT.ok=false` + `err=timeout`).
+4. **셸**: Git Bash, Bash 도구 timeout **600000**. Python 인자 경로는 `D:/...`, `G:/...`(따옴표 유지).
+5. **보고**: 맨 위 3줄 요약 + §4 표 + `RESULT {...}` 1줄. 수치는 `ffprobe`·`*.json` 실측만 적는다.
+
+## 1. 이미 확인된 사실 — 다시 조사하지 않는다
+
+1. **원본/구간**: `G:\내 드라이브\shorts-queue\9e19d4ffa04785a8c44fec0a331c4d2a.mp4` (4,721,225B, **804x718, 30fps, 35.30초**, 오디오 무음). 18.0~24.0초 = 2D 애니 메이드 버튜버의 **고개 기울기·윙크·입 벌림**(#410·#411 실측, 프레임 540~720).
+2. **캐릭터**: `G:\내 드라이브\shorts-queue\orders\chibi_rabbit_dorostyle_a.png` (**864x1152 RGB**, 배경 `rgb(27,44,64)` = `#1B2C40`). 실측 좌표: 왼눈 중심 **(330,580)**, 오른눈 중심 **(545,580)**, 눈 반경 약 75, 입 중심 **(439,667)** 폭 약 110, 턱 y 약 700, 머리(후드+토끼귀) y 120~800. 리포 사본도 있다: `assets/studio_kit/characters/mini_rabbit/base_doro_a.png`.
+3. **미리 잘라 둔 소스 2장(금떵이가 만들어 드라이브에 올렸다)**
+   - `orders/chibi_rabbit_doro_head_512.png` — 원본 박스 `(152,232)-(712,792)`(560x560)를 512 로 리샘플. 눈이 세로 0.45 지점, 턱 아래 여백 있음. **1순위 소스**
+   - `orders/chibi_rabbit_doro_face_512.png` — 박스 `(202,315)-(662,775)`. 눈·코·입이 크게 잡힌 타이트 컷. **2순위 소스**
+4. **드라이브 폴더**: `rendered/` = `1SlKvv_3If1he7LB50XIrbbO1KB7_aBEX` (#411 산출물이 여기로 간다). 소스 자산은 `orders/` 에 있다.
+5. **핵심 위험**: InsightFace(retinaface/arcface)는 **실사 학습**이다. 2D 치비 얼굴에서 미검출되거나 랜드마크가 엉뚱하게 잡힐 가능성이 높다. 드라이빙 영상(2D 애니)도 같은 위험을 진다. 이 주문의 계약은 **"되면 되고, 안 되면 근거를 남긴다"** 이다.
+6. **LivePortrait 사용법(확인됨)**: `python inference.py -s <source> -d <driving.mp4> -o <dir>` 실행 시 드라이빙 옆에 **`<driving>.pkl` 모션 템플릿이 자동 생성**된다. 그 pkl 을 `-d` 로 주면 영상 없이 재사용된다. `--flag_pasteback` 은 결과를 원본 소스 캔버스로 되붙인다. `--flag_stitching`, `--driving_option pose-friendly|expression-friendly`, `--flag_normalize_lip` 옵션이 있다. 정방형이 아닌 드라이빙은 자동 크롭된다.
+
+## 2. 절차
+
+### 2-0. 시작 상태·환경 프로브 (10분)
+```bash
+cd /d/shorts-maker && git pull --ff-only && git log --oneline -1 && git status --porcelain
+nvidia-smi --query-gpu=name,memory.total,memory.used --format=csv
+df -h /d /c | tail -3
+which ffmpeg ffprobe git
+ls -la "/g/내 드라이브/shorts-queue/9e19d4ffa04785a8c44fec0a331c4d2a.mp4" "/g/내 드라이브/shorts-queue/orders/chibi_rabbit_doro"*.png
+curl -s -o /dev/null -w "hf=%{http_code}\n" -I https://huggingface.co
+```
+- 드라이브 소스 png 가 아직 안 보이면 60초 기다려 `ls` 한 번만 다시 본다. 그래도 없으면 리포 사본 `assets/studio_kit/characters/mini_rabbit/base_doro_a.png` 를 소스로 쓰고 그 사실을 적는다(head/face 512 컷은 `PIL` 로 같은 박스로 다시 자른다 — 박스 값은 §1-3 그대로).
+- HF 가 403/타임아웃이면 `hf-mirror.com` 1회만 시도하고, 안 되면 `RESULT.ok=false err=hf_blocked`.
+
+### 2-1. 드라이빙 6초 클립
+```bash
+mkdir -p /d/cache/lp412 /d/tools
+ffmpeg -y -ss 18.0 -t 6.0 -i "/g/내 드라이브/shorts-queue/9e19d4ffa04785a8c44fec0a331c4d2a.mp4" \
+  -an -c:v libx264 -crf 16 -pix_fmt yuv420p -r 30 "D:/cache/lp412/d_9e19_18_24.mp4" > /d/cache/lp412/ffmpeg.log 2>&1
+ffprobe -v error -show_entries stream=width,height,r_frame_rate,nb_frames:format=duration -of default=nw=1 "D:/cache/lp412/d_9e19_18_24.mp4"
+```
+- 기대: `804x718`, `30/1`, `nb_frames=180`, `duration=6.000000`. 다르면 수치를 적고 그대로 진행.
+
+### 2-2. LivePortrait 설치 (리포 밖)
+```bash
+cd /d/tools && git clone --depth 1 https://github.com/KwaiVGI/LivePortrait.git liveportrait 2>&1 | tail -3
+cd /d/tools/liveportrait && git log --oneline -1 && ls
+```
+- 가중치는 HF `KlingTeam/LivePortrait`(`KwaiVGI/LivePortrait` 로도 열린다) → 리포의 `pretrained_weights/` 규격(`liveportrait/base_models`·`landmark`·`retargeting`·`insightface`)에 맞춰 받는다. 리포가 제공하는 다운로드 스크립트나 `huggingface_hub.snapshot_download` 로 받고, **받은 총 바이트와 폴더 목록**을 적는다.
+- 파이썬: `C:\tools\lp-venv`(3.10 권장). torch 는 cu121 휠. **집 PC에 이미 CUDA torch 가 깔린 venv 가 있으면 그 인터프리터를 그대로 써도 된다**(설치 시간 절약). 단 `studio/.venv` 는 건드리지 않는다. 고른 인터프리터 경로와 `torch.__version__`·`torch.cuda.is_available()` 을 적는다.
+- 설치가 25분을 넘기면 중단하고 `RESULT.ok=false err=install_timeout` 으로 마감한다(중간에 받은 것·에러를 적는다).
+
+### 2-3. 1차 판정 — 얼굴 검출 프로브 (여기서 갈린다)
+`D:/cache/lp412/probe_detect.py` 를 새로 만들어(리포 밖) 아래 4장에 InsightFace 검출을 돌린다.
+- 드라이빙: 클립 1프레임(0.0·2.0·4.0초 = 프레임 0·60·120)
+- 소스: ① 원본 864x1152 ② `head_512` ③ `face_512`
+출력: 파일별 `detected`(bool)·`det_score`·`bbox`·5점 lmk 좌표. 검출된 프레임은 bbox·lmk 를 그린 오버레이 jpg 로 저장(나중에 `lp412_probe_detect.jpg` 로 올린다).
+- **드라이빙 3프레임 중 2프레임 이상 + 소스 1장 이상**이 검출되면 2-4 로 간다.
+- 아니면 2-5 로 간다. 이때 예외 메시지 원문을 그대로 보고서에 남긴다(예: `No face detected`).
+
+### 2-4. LivePortrait 실행 (검출 성공 경로)
+```bash
+cd /d/tools/liveportrait
+PY=<2-2 인터프리터>
+"$PY" inference.py -s "D:/cache/lp412/src_head_512.png" -d "D:/cache/lp412/d_9e19_18_24.mp4" \
+  -o "D:/cache/lp412/out" --flag_pasteback --flag_stitching > /d/cache/lp412/infer.log 2>&1
+echo "rc=$?"; tail -30 /d/cache/lp412/infer.log; ls -la /d/cache/lp412
+```
+- 소스가 `head_512`(정방형 크롭)면 `--flag_pasteback` 은 의미가 없다 -> 빼고, 512 결과를 2-6 에서 원본 캔버스에 되붙인다. 소스가 원본 864x1152 로 검출됐을 때만 pasteback 을 쓴다(가장 깔끔한 경로이므로 **원본 소스가 검출되면 원본을 1순위로** 한다).
+- 자동 생성된 `D:/cache/lp412/d_9e19_18_24.pkl` 이 **모션 템플릿**이다. 있으면 크기와 `n_frames`(180 기대)를 확인한다.
+- rc!=0 이면 로그 마지막 30줄을 보고서에 넣고, **같은 명령 재실행 금지**. 옵션만 1회 바꿔 재시도할 수 있다(`--flag_stitching False`, `--driving_option pose-friendly`, `--flag_normalize_lip`, `--flag_crop_driving_video`).
+- **품질 판정 규칙**: 결과 프레임을 Read 로 열지 않고, 2-6 그리드를 만든 뒤 `lp_quality` 를 수치로 적는다 — 프레임 간 평균 절대 차분(움직임 있음의 증거, 1.0 이상 기대)과 얼굴 영역 분산(뭉갬이면 급락). 눈·입이 사라져도 수치로는 통과할 수 있으므로, **검출 점수가 낮았거나(0.5 미만) 랜드마크가 얼굴 밖이면 "의심"으로 보고서에 명시**한다. 판정은 금떵이가 눈으로 내린다.
+
+### 2-5. 폴백 A — 검출기만 MediaPipe 로 교체 (LivePortrait 모션 추출·재현은 그대로)
+목표: LivePortrait 의 **motion_extractor·warp_decode 는 그대로** 쓰고, 얼굴 크롭만 MediaPipe FaceMesh 478점으로 잡는다.
+1. MediaPipe 로 드라이빙 프레임의 478점 -> 크롭 박스(눈·코·입·턱 랜드마크 hull 을 1.2~1.5배 확장, 정방형)와 5점(눈 좌우·코·입 좌우)을 계산.
+2. LivePortrait `src/utils/cropper.py` 의 `Cropper` 를 우회하는 **리포 밖 사본**을 만들어, 우리가 계산한 박스로 256x256 크롭 -> `motion_extractor.get_kp_info` -> `transform_keypoint`·`get_rotation_matrix` -> 템플릿 dict(`n_frames`,`output_fps`,`motion[{scale,R,exp,t,kp,x_s}]`,`c_eyes_lst`,`c_lip_lst`) 생성 -> `D:/cache/lp412/motion_mp.pkl` 로 저장. `c_eyes_lst`·`c_lip_lst` 는 LivePortrait `calc_ratio` 규격(눈·입 비율)을 5점 좌표로 근사해도 되고, 근사식은 보고서에 적는다.
+3. 소스는 `head_512` 를 쓰고 `flag_do_crop False` 경로로 워프·디코드. 안 되면 512 크롭 자체를 LivePortrait 규격에 맞춰 다시 만든다(§1-3 박스 값을 조정해 1~2회).
+- 여기까지 **20분 상한**. 성공하면 2-6, 실패하면 2-7.
+
+### 2-6. 산출물 (성공 경로 — 파일명 고정)
+1. 클립 `chibi_rabbit_doro_lp.mp4`: **5~6초(150~180프레임), 30fps, H.264 yuv420p**. 배경은 `#1B2C40` 유지. 512 결과면 원본 864x1152 캔버스에 되붙인다 — 중심 타원 마스크 feather 20px 로 블렌드하고 바깥은 원본 픽셀 그대로. 해상도는 `864x1152`(pasteback) 또는 `512x512`(크롭 결과만) 중 실제 것을 보고서에 적는다.
+2. 그리드 `chibi_rabbit_doro_lp_grid.jpg`: 6컷(0.0/1.0/2.0/3.0/4.0/5.0초), 가로 3 x 세로 2, 각 컷 아래 `t=..s` 라벨, 컷 사이 흰 여백 6px.
+3. 모션 템플릿 `chibi_rabbit_doro_motion_9e19d4ff.pkl` (2-4 또는 2-5 에서 만든 것).
+4. `chibi_rabbit_doro_lp_info.json`: 소스·드라이빙 경로, 검출 점수, 옵션, 출력 스펙(ffprobe 실측), `lp_quality`(프레임 차분 평균·얼굴 분산).
+5. `motion_stats.json`: pkl 에서 프레임별 **yaw/pitch/roll(도)**, eye ratio, lip ratio 의 min/max/mean + 깜빡임 횟수(eye ratio 가 0.5 미만으로 떨어졌다 올라온 전이 수) + 입 벌림 최대. 이게 "모션 데이터"의 실측 요약이고, 다음에 GPU 없이 재사용할 근거다.
+
+### 2-7. 실패 확정 시 (2-3·2-5 모두 실패)
+1. `lp412_probe_detect.jpg` — 검출 시도 오버레이(검출 실패면 원본에 `NOT DETECTED` 라벨), 점수 표.
+2. 실패 로그 요약(마지막 30줄) + 원인 한 줄(랜드마크 미검출 / 크롭 실패 / 워프 붕괴 중 무엇인지).
+3. **폴백 B(선택, 20분 상한)**: LivePortrait 없이 OpenCV 파라메트릭 워프. §1-2 좌표 사용 — 눈 `(330,580)`·`(545,580)` 반경 75 를 세로 스케일 0.15~1.0 으로 깜빡임, 입 `(439,667)` 폭 110 높이 40 을 세로 1.0~2.2 로 발화, 머리 박스 `(152,232)-(712,792)` 를 ±3도 회전·±6px 이동. 구동 값은 **드라이빙 6초 클립의 MediaPipe 랜드마크 비율**(눈 세로/가로, 입 세로/가로, 머리 중심 이동)에서 뽑는다. 산출 `chibi_rabbit_doro_warp_fallback.mp4` + `..._warp_grid.jpg` — **LivePortrait 결과와 절대 같은 이름을 쓰지 않는다.** 보고서 첫 줄에 "LivePortrait 판정 실패, 폴백 결과"라고 못박는다.
+4. 이 폴백도 시간이 없으면 생략하고 실패 근거만 남긴다. 실패도 정상 산출이다.
+
+## 3. 드라이브에 남길 것
+`G:\내 드라이브\shorts-queue\rendered\` 에 아래만:
+- `chibi_rabbit_doro_lp.mp4` · `chibi_rabbit_doro_lp_grid.jpg` · `chibi_rabbit_doro_lp_info.json` · `motion_stats.json` · `chibi_rabbit_doro_motion_9e19d4ff.pkl`
+- `lp412_probe_detect.jpg` (검출 증거 — 성공·실패 모두)
+- 폴백 시 `chibi_rabbit_doro_warp_fallback.mp4` · `..._warp_grid.jpg`
+올리지 않는 것: 원본 mp4, 소스 png, `D:/cache/lp412/**` 프레임 PNG, 로그, 가중치.
+
+## 4. 보고 형식
+
+맨 위 **3줄 요약**: ①판정(LivePortrait 성공 / 검출 실패 / 크롭 실패 / 워프 붕괴) ②출력 스펙(해상도·초·프레임) ③모션 수치(yaw 범위·깜빡임 횟수·입 최대).
+
+| 항 | 적을 것 |
+|---|---|
+| ① HEAD | 시작 HEAD · 끝 HEAD · 푸시 결과 |
+| ② 환경 | 인터프리터 경로 · torch·cuda · LivePortrait 커밋 · 가중치 총 바이트 · 설치 소요 |
+| ③ 판정 | 드라이빙/소스별 `detected`·`det_score`·`bbox` · 고른 경로(2-4/2-5/2-7) · 실패면 예외 원문 |
+| ④ 수치 | `motion_stats.json` 요약(yaw·pitch·roll 범위, 깜빡임 횟수, lip 최대) · `lp_quality`(프레임 차분 평균·얼굴 분산) |
+| ⑤ 파일 | 드라이브 `rendered/` 각 파일의 바이트 · mp4/그리드 스펙(ffprobe 실측) |
+| ⑥ 남은 것 | 경고·의심 지점(점수 낮음, 랜드마크 벗어남, 옵션 변경 이력) · 재사용 방법 한 줄 |
+
+마지막 줄:
+`RESULT {"ok":true,"path":"liveportrait","src":"","det_src":0.0,"det_driving":0.0,"out_w":0,"out_h":0,"dur":0.0,"frames":0,"fps":30,"pkl_bytes":0,"yaw_range":[0,0],"blinks":0,"lip_max":0.0,"mp4_bytes":0,"grid_bytes":0,"start_head":"","end_head":"","secs":0}`
+(실측으로 채운다. 실패면 `ok:false`, `path:"failed"`, `err` 추가.)
