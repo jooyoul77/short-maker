@@ -67,7 +67,7 @@
 - 쿠팡 단축링크는 설명란에 넣지 않고 업로드 리포트 JSON `coupang_link` 필드에만 기록(리틀리 등록용). 포커스 렌더 리포트에도 `product_number`·`cta_text`·`coupang_link` 기록.
 - 설명란·고정댓글은 `littly_no`·`product_name`·`price`·`benefits` 로 자동 생성하며(#193 `product_meta.py`) `[번호]·제품명·가격·핵심 장점·대가성 문구`를 반드시 포함한다(추상적 "프로필 링크 확인" 금지).
 - 새 주문서는 `hook_fields`·`littly_no`·`price`·`benefits`·`caution` 을 적는다.
-- 리틀리 블록은 `python scripts/littly_sync.py --number NN --title "[NN] …" --url <쿠팡링크> --price <판매가>` 로 넣고 `--list` 로 확인하며, 실제 쓰기 전에 `--dry-run` 으로 위치를 본다.
+- 리틀리 블록은 `python scripts/littly_sync.py --number NN --title "[NN] …" --url <쿠팡링크> --price <판매가>` 로 넣고 `--list` 로 확인하며, 실제 쓰기 전에 `--dry-run` 으로 위치를 본다. **카드 제목은 `[NN] {이모지} {이름}` 까지만** — 가격은 제목에 넣지 않고 `--price`(블록 price 필드 → 리틀리 실시간 가격 배지)로만 넘긴다(2026-12-18 확정). 제목 끝에 `(11,520원)` 이 붙어 오면 `strip_price_suffix` 가 떼고 저장한다.
 
 ## 11. 경제 채널(`숫자로 읽는 세상`) 앵커 PIP · 말속도 (작업 지시서 #91)
 

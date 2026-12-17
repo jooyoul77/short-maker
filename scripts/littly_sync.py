@@ -2,6 +2,9 @@
 
   추가:  python scripts/littly_sync.py --number 10 --title "[10] …" --url <쿠팡링크> [--price 9800]
   수정:  python scripts/littly_sync.py --edit 07 --price 9800
+
+제목(title)에는 가격을 넣지 않는다 — `--price` 는 블록의 price 필드(리틀리 실시간 가격 배지)로만 간다.
+제목 끝에 `(11,520원)` 처럼 가격이 붙어 오면 떼고 저장한다(strip_price_suffix, 2026-12-18 확정).
   확인:  python scripts/littly_sync.py --list
   최초:  python scripts/littly_sync.py --login-check   (전용 크롬 창에서 사람이 로그인)
 
@@ -38,6 +41,7 @@ EXIT_OK, EXIT_ERROR, EXIT_LOGIN, EXIT_PLAN = 0, 1, 2, 3
 
 FORMS = ("smallButton", "midiumCard", "largeCard", "twoColumn")   # midiumCard 는 리틀리 표기 그대로
 NUMBER_RE = re.compile(r"^\[(\d{1,3})\]")
+PRICE_TAIL_RE = re.compile(r"\s*[\[(]\s*\d[\d,\s]*\s*원\s*[\])]\s*$")     # 끝에 붙은 `(11,520원)`
 JWT_RE = re.compile(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
 LOGIN_WAIT = 15 * 60
 TOKEN_WAIT = 30
@@ -75,9 +79,18 @@ def normalize_form(form: str | None) -> str:
     return form if form in FORMS else "smallButton"
 
 
+def strip_price_suffix(title: str) -> str:
+    """제목 끝에 붙은 `(11,520원)` 같은 가격 괄호를 뗀다.
+
+    리틀리 카드 제목에는 가격을 넣지 않는다(2026-12-18 확정) — 가격은 블록의 `price` 필드로
+    리틀리 실시간 가격 배지가 보여 준다. 이름 자체에 든 `(2개입)` 같은 괄호는 건드리지 않는다.
+    """
+    return PRICE_TAIL_RE.sub("", " ".join(str(title or "").split())).strip()
+
+
 def numbered_title(title: str, n: int) -> str:
     """제목 앞 번호를 확인한다. 번호가 없으면 붙이고, 다른 번호면 PlanError."""
-    title = title.strip()
+    title = strip_price_suffix(title)
     m = NUMBER_RE.match(title)
     if not m:
         return f"{label(n)} {title}"
@@ -430,9 +443,18 @@ def self_test() -> int:
         assert plan_subid("https://link.coupang.com/a/x?subId=z", 7) == "https://link.coupang.com/a/x?subId=z"
         assert plan_subid("https://example.com/a", 7) == "https://example.com/a"
 
+    def t10():
+        assert strip_price_suffix("[10] 🚪 커튼 (11,520원)") == "[10] 🚪 커튼"
+        assert strip_price_suffix("커튼 (9,900 원)") == "커튼"
+        assert strip_price_suffix("커튼 [11520원]") == "커튼"
+        assert strip_price_suffix("물티슈 (2개입)") == "물티슈 (2개입)"
+        assert numbered_title("[10] 커튼 (11,520원)", 10) == "[10] 커튼"
+        out, idx = plan_edit(blocks, 7, {"title": "[07] 새 제목 (9,900원)"})
+        assert out[idx]["title"] == "[07] 새 제목"
+
     cases = [("번호 추출", t1), ("배너 판별", t2), ("삽입 위치", t3), ("중복 차단", t4),
              ("수정", t5), ("새 블록 스키마", t6), ("dry-run 무저장", t7), ("목록 경고", t8),
-             ("subId 부여", t9)]
+             ("subId 부여", t9), ("제목 가격 제거", t10)]
     passed = 0
     for i, (name, fn) in enumerate(cases, 1):
         try:
@@ -459,7 +481,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--edit", type=int, metavar="NN", help="수정할 상품 번호 (예: 07)")
     ap.add_argument("--title", help='블록 제목 (예: "[10] 상품명")')
     ap.add_argument("--url", help="쿠팡 링크")
-    ap.add_argument("--price", type=int, help="판매가")
+    ap.add_argument("--price", type=int, help="판매가 (실시간 가격 배지용, 제목에는 넣지 않음)")
     ap.add_argument("--original-price", type=int, help="정가")
     ap.add_argument("--image", help="썸네일 URL")
     ap.add_argument("--image-file", help="썸네일로 올릴 이미지 파일 (cdn.litt.ly 업로드, #405)")
@@ -471,7 +493,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--list", action="store_true", help="현재 번호 목록과 경고")
     ap.add_argument("--offline", action="store_true", help="네트워크 없이 --fixture 로만")
     ap.add_argument("--fixture", help="--offline 에서 읽을 page JSON")
-    ap.add_argument("--self-test", action="store_true", help="브라우저·네트워크 없는 자체 검사 8종")
+    ap.add_argument("--self-test", action="store_true", help="브라우저·네트워크 없는 자체 검사 10종")
     ap.add_argument("--login-check", action="store_true", help="크롬 창을 띄워 로그인 확인 (최대 15분)")
     return ap
 

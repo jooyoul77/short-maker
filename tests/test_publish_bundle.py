@@ -65,9 +65,12 @@ def test_ffmpeg_cmd_has_upload_settings():
 
 
 def test_card_title_variants():
-    assert pb.card_title(27, "까르데코 커튼", 11520, "🚪") == "[27] 🚪 까르데코 커튼 (11,520원)"
-    assert pb.card_title(7, "상품", "9900") == "[07] 상품 (9,900원)"
+    """카드 제목은 `[NN] 이모지 이름` — 가격은 넣지 않는다(2026-12-18 확정, 배지가 보여 준다)."""
+    assert pb.card_title(27, "까르데코 커튼", 11520, "🚪") == "[27] 🚪 까르데코 커튼"
+    assert pb.card_title(7, "상품", "9900") == "[07] 상품"
     assert pb.card_title(7, "상품") == "[07] 상품"
+    assert pb.card_title(7, "상품 (9,900원)", 9900) == "[07] 상품"          # 이름에 붙어 와도 뗀다
+    assert pb.card_title(7, "물티슈 (2개입)") == "[07] 물티슈 (2개입)"      # 이름 자체 괄호는 보존
     with pytest.raises(ValueError):
         pb.card_title(7, "   ")
 
@@ -109,7 +112,8 @@ def test_plan_happy_path_steps_order():
     yt = p["steps"][1]
     assert yt["playlist"] == "오늘의 리빙픽 제품 쇼츠" and yt["ai_label"] == "yes" and yt["visibility"] == "public"
     lt = p["steps"][2]
-    assert lt["title"] == "[28] 까르데코 현관문 가림막 커튼 (11,520원)"
+    assert lt["title"] == "[28] 까르데코 현관문 가림막 커튼"          # 가격 없음
+    assert lt["price"] == "11520"                                    # 가격은 배지용으로 남는다
     assert lt["url"] == "https://link.coupang.com/a/x?subId=lp28"
 
 
@@ -250,7 +254,8 @@ def test_approve_runs_all_steps(monkeypatch, tmp_path):
     lt = next(c for c in fake.calls if "littly_sync.py" in " ".join(c))
     assert lt[lt.index("--number") + 1] == "28"
     assert lt[lt.index("--url") + 1] == "https://link.coupang.com/a/x?subId=lp28"
-    assert lt[lt.index("--title") + 1].startswith("[28] ")
+    assert lt[lt.index("--title") + 1] == "[28] 까르데코 커튼"       # 제목에 가격 없음
+    assert lt[lt.index("--price") + 1] == "11520"                    # 가격은 블록 price 로만
     assert any("--fix-extras" in c for c in fake.calls)
     led = pb.load_ledger()
     assert led["items"]["demo_v1"]["status"] == "done"
@@ -378,3 +383,23 @@ def test_littly_media_type_matches_app_bundle():
     """app.litt.ly 번들의 uploadMedia("image", …) 와 같은 타입이어야 /media 가 받는다."""
     assert lts.MEDIA_TYPE == "image"
     assert lts.subid_label(7) == "lp07" and lts.subid_label(27) == "lp27"
+
+
+# ------------------------------------------------------------------ 제목-가격 분리 (2026-12-18 확정)
+def test_littly_title_never_carries_price():
+    """`--price` 를 줘도 리틀리 카드 제목은 `[NN] 이모지 이름` 뿐이다."""
+    assert lts.strip_price_suffix("커튼 (11,520원)") == "커튼"
+    assert lts.strip_price_suffix("커튼 (9,900 원)") == "커튼"
+    assert lts.strip_price_suffix("커튼 [11520원]") == "커튼"
+    assert lts.strip_price_suffix("커튼 (2개입)") == "커튼 (2개입)"
+    assert lts.numbered_title("[28] 커튼 (11,520원)", 28) == "[28] 커튼"
+    lt = plan(only="littly")["steps"][0]
+    assert lt["title"] == "[28] 까르데코 현관문 가림막 커튼"
+    assert "원)" not in lt["title"] and "(" not in lt["title"]
+
+
+def test_approve_littly_keeps_block_price_field():
+    """리틀리 블록의 price(실시간 가격 배지)는 그대로 보낸다 — 계획에도 남는다."""
+    lt = plan(only="littly", price="17860")["steps"][0]
+    assert lt["price"] == "17860" and lt["title"] == "[28] 까르데코 현관문 가림막 커튼"
+    assert plan(only="littly", price="")["steps"][0]["title"] == "[28] 까르데코 현관문 가림막 커튼"

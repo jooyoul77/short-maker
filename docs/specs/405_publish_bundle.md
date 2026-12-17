@@ -23,7 +23,7 @@
    - 근거: short_20 원본 28.4MB → 16.65MB(PSNR 46.65dB). 브라우저 업로드 한도 20MiB.
 2. **youtube** — `youtube_uploader.py --channel "오늘의 리빙픽" --visibility public --playlist "오늘의 리빙픽 제품 쇼츠" --ai-label yes --paid-promo no`. 업로드 창에서 아동용 아니요(기존 로직) → 재생목록 → 고급 설정 → 유료 프로모션 아니요 → AI 사용 예 → 태그 → 공개 → 게시 → 고정댓글 등록·고정(기존 로직).
    - 세 항목(재생목록·AI·유료)은 **실패해도 업로드는 계속**하고 `extras`·`extras_missing` 으로 리포트에 남긴다.
-3. **littly** — `littly_sync.py --number N --title "[NN] 🚪 이름 (가격원)" --url <쿠팡링크?subId=lpNN> --price P --image-file <썸네일>`. 블록은 배너 바로 아래·번호 내림차순 위치에 들어간다(기존 로직).
+3. **littly** — `littly_sync.py --number N --title "[NN] 🚪 이름" --url <쿠팡링크?subId=lpNN> --price P --image-file <썸네일>`. 카드 제목에는 **가격을 넣지 않는다**(2026-12-18 확정) — 가격은 블록의 `price` 필드(리틀리 실시간 가격 배지)로만 간다. 블록은 배너 바로 아래·번호 내림차순 위치에 들어간다(기존 로직).
 4. **studio_check** — 올라간 영상의 세부정보 화면을 열어 재생목록·AI 라벨·유료 프로모션 값을 **읽어** 기대와 비교(`--fix-extras`). 다르면 그 자리에서 고치고 저장한다(`--check-only` 면 읽기만). 증빙 스크린샷은 `output/youtube_uploader/`.
 
 ## 3. 안전 가드(오발행·중복 방지)

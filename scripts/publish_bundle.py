@@ -7,6 +7,7 @@
   계획만:
     python scripts/publish_bundle.py --video out/xxx_final.mp4 --meta out/xxx_meta.txt \
         --number 28 --card-title "까르데코 현관문 가림막 커튼" --url https://link.coupang.com/a/abcd --price 11520
+        → 리틀리 카드 제목은 `[28] 까르데코 현관문 가림막 커튼` (가격은 배지가 보여 준다, 2026-12-18)
 
   실제 발행(컨펌 후):
     ... --approve --image-file input/xxx/coupang_main.jpg
@@ -99,16 +100,19 @@ def ffmpeg_cmd(src: Path, dst: Path, crf: int) -> list[str]:
 
 
 def card_title(number: int, name: str, price=None, emoji: str = "") -> str:
-    """리틀리 카드 문구: `[27] 🚪 이름 (11,520원)` — 이름/가격이 없으면 있는 것만."""
-    name = " ".join(str(name or "").split())
+    """리틀리 카드 문구: `[27] 🚪 이름` — **가격은 넣지 않는다**(2026-12-18 확정).
+
+    가격은 블록의 `price` 필드로만 보내 리틀리 실시간 가격 배지가 보여 준다.
+    `price` 인자는 기존 호출 호환용으로 계속 받는다(제목에는 쓰지 않음).
+    이름 끝에 `(11,520원)` 이 붙어 와도 뗀다.
+    """
+    name = lts.strip_price_suffix(name)
     if not name:
         raise ValueError("리틀리 카드 이름(--card-title)이 비어 있습니다.")
     head = f"[{int(number):02d}]"
     if emoji.strip():
         head += f" {emoji.strip()}"
-    body = f"{head} {name}"
-    price = int(price) if str(price or "").strip().isdigit() else None
-    return f"{body} ({price:,}원)" if price else body
+    return f"{head} {name}"
 
 
 def subid_url(url: str, number: int) -> str:
@@ -364,7 +368,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--card-title", help='리틀리 카드 이름 (예: "까르데코 현관문 가림막 커튼")')
     ap.add_argument("--emoji", default="", help="카드 이름 앞 이모지 (선택)")
     ap.add_argument("--url", default="", help="쿠팡 파트너스 링크 (subId 자동)")
-    ap.add_argument("--price", default="", help="판매가 (예: 11520)")
+    ap.add_argument("--price", default="", help="판매가 (예: 11520) — 리틀리 실시간 가격 배지용, 카드 제목에는 넣지 않음")
     ap.add_argument("--image", help="리틀리 썸네일 URL")
     ap.add_argument("--image-file", help="리틀리 썸네일에 올릴 이미지 파일")
     ap.add_argument("--crf", type=int, default=CRF_DEFAULT, help=f"재인코딩 CRF ({CRF_MIN}~{CRF_MAX}, 기본 {CRF_DEFAULT})")
