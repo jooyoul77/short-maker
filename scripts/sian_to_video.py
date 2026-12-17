@@ -1014,6 +1014,10 @@ def _finish(report: dict, out_dir: Path, name: str, args, t_start: float, *,
 
     if (not getattr(args, "no_copy_drive", False)) and getattr(args, "drive_dir", None):
         dest = Path(args.drive_dir)
+        try:
+            dest.mkdir(parents=True, exist_ok=True)      # 드라이브 마운트가 살아 있으면 폴더를 만든다
+        except OSError as e:
+            log(f"드라이브 폴더 접근 실패({dest}): {e}")
         if dest.is_dir():
             for f in (final, grid, srt, path):
                 if f and Path(f).is_file():
