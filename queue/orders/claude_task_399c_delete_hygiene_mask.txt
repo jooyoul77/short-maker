@@ -1,0 +1,8 @@
+# #399c — 네이버 12/15 「위생마스크 vs 보건용 마스크 차이와 올바른 착용법」 삭제 (주열님 "마스크는 다 지우고")
+# 399b 는 제목('위생마스크…')과 expect-title 확인까지 통과했지만 삭제 버튼 클릭이 TimeoutError 로 막혔다.
+# 399c 는 목록 위 팝업(마이 블로그 리포트)을 먼저 닫고, 클릭을 3단(일반→force→dispatch)으로 시도한다.
+# 대상 logNo 224516883419 · 삭제 후 post_alive() 404 확인 · --expect-title '위생마스크'
+DIRECT_SCRIPT: naver_blog_poster.py
+DIRECT_ARGS: ["--delete", "224516883419", "--expect-title", "위생마스크"]
+DIRECT_TIMEOUT: 900
+DIRECT_NAME: 399c_delete_hygiene_mask

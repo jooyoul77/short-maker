@@ -1,0 +1,6 @@
+# #399c — 네이버 12/13 「AI 비서 피클 사용 후기」 내리기 (주열님 "피클 글도 내리자")
+# 399c 는 팝업 닫기 + 3단 클릭 + 삭제 후 404 확인. --expect-title '피클' 로 오삭제 방지.
+DIRECT_SCRIPT: naver_blog_poster.py
+DIRECT_ARGS: ["--delete", "224514742702", "--expect-title", "피클"]
+DIRECT_TIMEOUT: 900
+DIRECT_NAME: 399c_delete_pickle_post

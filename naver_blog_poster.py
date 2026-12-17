@@ -900,9 +900,14 @@ def find_post_row(fr, log_no: str):
     return best[0], best[1]
 
 
+DELETE_SELECTORS = ("button:has-text('삭제')", "a:has-text('삭제')", "[class*='delete']:has-text('삭제')",
+                    "button[title*='삭제']", "a[title*='삭제']", "[role='menuitem']:has-text('삭제')")
+CLOSE_SELECTORS = ("button:has-text('닫기')", "[class*='close']:visible", "button[aria-label*='닫기']",
+                   ".se-help-panel-close-button", "button[class*='today']:has-text('닫기')")
+
+
 def find_delete_button(scope):
-    for sel in ("button:has-text('삭제')", "a:has-text('삭제')", "[class*='delete']:has-text('삭제')",
-                "button[title*='삭제']", "a[title*='삭제']"):
+    for sel in DELETE_SELECTORS:
         try:
             loc = scope.locator(sel)
             if loc.count():
@@ -916,6 +921,46 @@ def find_delete_button(scope):
         except Exception:  # noqa: BLE001
             continue
     return None
+
+
+def click_any(page, el, *, tag: str = "", timeout: int = 4000) -> str:
+    """클릭이 막히는 화면(오버레이·애니메이션)에서도 눌리도록 3단으로 시도한다. -> 사용한 방법."""
+    try:
+        el.scroll_into_view_if_needed(timeout=2000)
+    except Exception:  # noqa: BLE001
+        pass
+    for how, fn in (("click", lambda: el.click(timeout=timeout)),
+                    ("force", lambda: el.click(force=True, timeout=timeout)),
+                    ("dispatch", lambda: el.dispatch_event("click"))):
+        try:
+            fn()
+            log(f"{tag} 삭제 클릭 방법={how}")
+            return how
+        except Exception as e:  # noqa: BLE001
+            log(f"{tag} 삭제 클릭 {how} 실패: {type(e).__name__}")
+    return ""
+
+
+def close_overlays(page, fr=None) -> int:
+    """목록 위에 뜬 팝업(마이 블로그 리포트 등)을 닫는다. 못 닫아도 계속한다."""
+    n = 0
+    scopes = [page] + ([fr] if fr is not None else [])
+    for scope in scopes:
+        for sel in CLOSE_SELECTORS:
+            try:
+                loc = scope.locator(sel)
+                for i in range(min(loc.count(), 3)):
+                    el = loc.nth(i)
+                    try:
+                        if el.is_visible():
+                            el.click(timeout=1500)
+                            n += 1
+                            page.wait_for_timeout(300)
+                    except Exception:  # noqa: BLE001
+                        continue
+            except Exception:  # noqa: BLE001
+                continue
+    return n
 
 
 def delete_posts(page, blog_id: str, log_nos: list[str], *, dry: bool = False, expect_title: str = "",
@@ -932,6 +977,7 @@ def delete_posts(page, blog_id: str, log_nos: list[str], *, dry: bool = False, e
             pass
     page.on("dialog", _on_dialog)
     fr = open_post_list(page, blog_id)
+    closed = close_overlays(page, fr)
     for log_no in log_nos:
         it = {"log_no": log_no, "status": "row_not_found", "title": "", "dialog": "", "alive_before": None, "alive_after": None}
         it["alive_before"] = post_alive(log_no, blog_id=blog_id)
@@ -967,15 +1013,19 @@ def delete_posts(page, blog_id: str, log_nos: list[str], *, dry: bool = False, e
             it["status"] = "delete_button_missing"
             items.append(it)
             continue
-        try:
-            btn.click()
-            page.wait_for_timeout(1500)
-            it["dialog"] = dialogs[-1] if dialogs else ""
-            page.wait_for_timeout(1500)
-        except Exception as e:  # noqa: BLE001
-            it["status"] = f"click_failed:{type(e).__name__}"
+        how = click_any(page, btn, tag=log_no)
+        it["click"] = how
+        if not how:
+            shot(page, f"delete_clickfail_{log_no}")
+            it["status"] = "click_failed"
             items.append(it)
             continue
+        for _ in range(10):                      # 확인 다이얼로그(자동 수락)까지 최대 5초
+            if dialogs:
+                break
+            page.wait_for_timeout(500)
+        it["dialog"] = dialogs[-1] if dialogs else ""
+        page.wait_for_timeout(1500)
         for _ in range(3):
             alive = post_alive(log_no, blog_id=blog_id)
             if alive is False:

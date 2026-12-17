@@ -320,8 +320,8 @@ def test_direct_lane_allows_delete_but_not_publish():
 def test_delete_orders_are_valid_direct_orders():
     from studio import direct_lane
 
-    orders = sorted((config.ROOT / "queue" / "orders").glob("claude_task_399*delete_*.txt"))
-    assert len(orders) == 2
+    orders = sorted((config.ROOT / "queue" / "orders").glob("claude_task_399c_delete_*.txt"))
+    assert len(orders) == 2, [p.name for p in orders]
     for p in orders:
         text = p.read_text(encoding="utf-8")
         assert direct_lane.is_direct_order(text), p.name
