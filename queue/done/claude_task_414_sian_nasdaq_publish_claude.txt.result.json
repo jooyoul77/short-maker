@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 37,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261218-060309_claude_task_414_sian_nasdaq_publish_claude_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "sian_20261218_nasdaq_upload_report.json",
+    "status.json"
+  ],
+  "finished_at": "2026-12-18 06:03:47"
+}

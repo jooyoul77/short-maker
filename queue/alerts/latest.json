@@ -1,12 +1,12 @@
 {
  "schema": "queue_alert_v1",
- "id": "20261217T192659-dead_letter-claude_task_409_short21_night_littly_ret-7b2b9b",
- "at": "2026-12-17T19:26:59+09:00",
- "kind": "dead_letter",
- "source": "worker",
- "subject": "claude_task_409_short21_night_littly_retry.txt",
- "day": "2026-12-17",
- "reason": "스크립트 실패 rc=2",
- "report_path": "queue/dead_letter/claude_task_409_short21_night_littly_retry.txt.error.json",
+ "id": "20261218T060337-qc_failed-sian_20261218_nasdaq-3cc004",
+ "at": "2026-12-18T06:03:37+09:00",
+ "kind": "qc_failed",
+ "source": "uploader",
+ "subject": "sian_20261218_nasdaq",
+ "day": "2026-12-18",
+ "reason": "품질 게이트 불합격: 게이트 실행 실패: No module named 'faster_whisper'",
+ "report_path": "rendered/sian_20261218_nasdaq_upload_report.json",
  "tagged": true
 }
