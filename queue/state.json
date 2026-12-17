@@ -7529,12 +7529,18 @@
     "qk_8b1601d7933304bb": {
       "name": "short_21_night_order.json",
       "kind": "order",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:32064:2026-12-17T15:19:18",
+        "pid": 32064,
+        "acquired_at": "2026-12-17 18:56:52",
+        "expires_at": "2026-12-17 19:06:52",
+        "renewed_at": "2026-12-17 18:56:52"
+      },
       "created_at": "2026-12-17 18:56:41",
-      "updated_at": "2026-12-17 18:56:41",
+      "updated_at": "2026-12-17 18:56:52",
       "pending_since": "2026-12-17 18:56:41",
       "next_retry_at": null,
       "last_error": null,
