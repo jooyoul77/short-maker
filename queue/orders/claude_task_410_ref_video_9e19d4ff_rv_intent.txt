@@ -1,0 +1,206 @@
+# 작업 #410 — 드라이브 업로드 영상(9e19d4ff) reverse-video 해부 + 컷별 연출 의도 + HTML 시안 → 드라이브 회수
+
+작성: 금떵이 2026-12-18 04:25 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main)
+성격: **실행·보고 1건. 코드 0줄. 코드 수정·리팩터 금지.** 리포 신규 파일은 보고서 1개(`docs/reports/410_ref_video_9e19d4ff_report.md`)뿐이다.
+한 줄: 주열님이 2026-12-18 04:17 KST 구글 드라이브 `shorts-queue/` 에 올린 참고 영상 `9e19d4ffa04785a8c44fec0a331c4d2a.mp4`(Drive ID `1uNMU8Z3jVPCJs62s9Apcshxz-RLJw5oM`, 4,721,225B) 를 `D:\cache\rv_9e19d4ff\` 로 가져와 `fetch.py → measure.py(기본 OCR) → listen.py`(#377 설치본, 0원 로컬)를 돌리고, `scripts/rv_sian_html.py --analyze-intent`(로컬 Ollama `qwen3-vl:8b`)로 **컷 분할·카메라·효과음·대사·컷별 연출 의도·HTML 시안**을 뽑아 드라이브 `shorts-queue/ref_reports/rv_9e19d4ff/` 에 올린다.
+
+> 주열님 요청(2026-12-18 04:17, 금떵이 전달): "모델들에게 분석해줘봐 내가 다운받은 영상이 있는데 너한테 주면 토큰이 많이 소비되니 으짜지?"
+> → **금떵이/클로드가 영상 프레임을 직접 보며 토큰을 태우지 않도록** 집 PC 워커가 0원 파이썬으로 뽑고, 결과물만 회수한다. 그래서 이 주문서는 **영상·이미지·전사문을 클로드가 읽지 않는다**를 반드시 지킨다.
+> 이 경로는 `#383`(measure·listen·rv_sian_html)·`#387c`(`--analyze-intent` 9/9)에서 이미 실측 성공한 그대로다. 새 설계를 만들지 말고 같은 명령을 그대로 쓴다.
+
+## 0. 목적·금지·상한·보고 (고정)
+
+1. **산출 4개**
+   - (a) 작업폴더 `D:\cache\rv_9e19d4ff\` 산출: `video.mp4`·`meta.json`·`summary.md`·`measures.json`·`transcript.txt`·`onscreen_text.txt`·`listen.json`·`intent_analysis.json`·`img/*`(`shots_01.jpg`·`pacing_map.png`·`hook_5s.jpg` 등)
+   - (b) HTML 시안 `D:\cache\rv_9e19d4ff\sian_9e19d4ff.html` (`--analyze-intent` 포함)
+   - (c) 드라이브 `G:\내 드라이브\shorts-queue\ref_reports\rv_9e19d4ff\` 에 (a)(b)의 **분석 산출물만** 복사
+   - (d) 보고서 `docs/reports/410_ref_video_9e19d4ff_report.md` (신규) + 커밋·푸시
+2. **금지**
+   - 애플리케이션 코드 수정 0줄. `studio/**`·`tests/**`·`scripts/**`·`ai_gateway/**`·`CLAUDE.md`·`STANDARDS.md`·`.env`·`studio/.env`(열람·출력 금지) 수정·스테이징 금지.
+   - `queue/**` 스테이징·커밋 금지. `git add -A` 금지. `git push --force` 금지.
+   - 원본 영상(`video.mp4`)·오디오/스템(`*.wav`·`*.mp3`)·`frames/` 이미지를 GitHub·드라이브에 **올리지 않는다**. 드라이브에는 §2-6 목록만.
+   - 드라이브 원본 `shorts-queue/9e19d4ffa04785a8c44fec0a331c4d2a.mp4` 를 **옮기거나 지우거나 수정하지 않는다**(읽기·복사만).
+   - 영상 렌더·TTS·업로드·발행·유튜브 작업 없음. 유료 API·새 API 키·`ollama pull` 금지. 다른 모델로 바꾸지 않는다(`qwen3-vl:8b` 고정).
+   - 클로드가 `img/*.jpg`·`img/*.png` 를 Read 로 열거나 `transcript.txt`·`summary.md`·`onscreen_text.txt` 를 통째로 읽지 않는다. **JSON 수치와 파일 존재·바이트만** 확인한다(클로드 토큰 0).
+   - 콘솔 출력·에코에 이모지·`→` 금지(Windows cp949). 표시는 `->` 로.
+3. **상한**: 클로드 6턴 목표·8턴 하드 · 셸 30회 · 전체 25분. 같은 명령 반복 금지(타임아웃으로 잘린 실행의 이어달리기 1회는 허용, 그 사실을 보고서에 적는다). 25분을 넘길 것 같으면 그때까지 결과를 적고 마감한다(`RESULT.ok=false` + 어디까지 했는지 사실대로).
+4. **롤백**: 드라이브 하위폴더 `rv_9e19d4ff` 휴지통 · 리포 `git revert <보고서 sha>` · `rm -rf /d/cache/rv_9e19d4ff`.
+5. **보고**: 맨 위 3줄 요약 + §3 표 + `RESULT {…}` 1줄. 수치는 `measures.json`/`listen.json`/`intent_analysis.json` 에서 읽은 값만 적고 지어내지 않는다. 실패·미달은 그대로 적는다.
+
+- 시작: `cd /d/shorts-maker && git pull --ff-only && git log --oneline -1` → **시작 HEAD** 를 보고서에 적는다.
+- 셸은 **Git Bash**. 리포 밖 경로(`/d/...`)·한글 경로(`/g/내 드라이브/...`)도 Bash 호출은 허용돼 있다. Python 인자에는 `D:/...` 를 쓴다. 한글 경로 복사는 Bash `cp` 대신 §2-6 Python `shutil` 을 쓴다.
+- `measure.py`·`listen.py`·`--analyze-intent` 는 2분을 넘길 수 있으니 Bash 도구 `timeout` 을 **600000(10분)** 으로 지정한다.
+- `# lane: code` 헤더를 쓰지 않는다. 같은 파일을 두 번 읽지 않는다.
+
+## 1. 이미 확인된 사실 — 다시 조사하지 않는다
+
+1. **대상 파일(금떵이가 Drive API 로 확인, 2026-12-18 04:19 KST)**
+   - 이름 `9e19d4ffa04785a8c44fec0a331c4d2a.mp4` · `video/mp4` · 4,721,225B · modified `2026-12-17T19:17:10Z`(= 2026-12-18 04:17 KST) · Drive ID `1uNMU8Z3jVPCJs62s9Apcshxz-RLJw5oM` · 부모 폴더 `shorts-queue`.
+   - 집 PC 동기화 경로: `G:\내 드라이브\shorts-queue\9e19d4ffa04785a8c44fec0a331c4d2a.mp4` (Git Bash `/g/내 드라이브/shorts-queue/…`).
+   - 이 영상은 **주열님이 내려받아 올린 참고 영상**이다. 길이·해상도는 아직 모른다(§2-2 에서 ffprobe 로 잰다).
+2. **reverse-video 설치(#377)** — `D:\shorts-maker\.claude\skills\reverse-video`
+   - `SK=/d/shorts-maker/.claude/skills/reverse-video` · `PY="$SK/.venv/Scripts/python.exe"`(Python 3.12.10, torch 2.15.0+cpu) · `S="$SK/scripts"` · 항상 `"$PY" -I "$S/<스크립트>.py"`.
+   - 모델 캐시는 이미 받아 뒀다(새로 받지 않는다): `D:\cache\huggingface` · `D:\cache\torch` · `D:\cache\reverse-video\models\yunet.onnx` · `D:\cache\uv`. 모든 파이썬 호출 같은 셸에서 `export HF_HOME='D:\cache\huggingface' TORCH_HOME='D:\cache\torch' XDG_CACHE_HOME='D:\cache' PYTHONUTF8=1`.
+   - CLI 사실: `fetch.py <url|로컬파일> <workdir>` 는 **위치 인자 2개**이고 **로컬 mp4 경로도 받는다**(`video.mp4`·`meta.json` 생성). `measure.py <workdir> [--model medium] [--ocr auto|off] [--force]`. `listen.py <workdir>`(measure 먼저 필요).
+   - `measure.py` 644행 `KeyError: 'frame'` 상류 버그는 `#379` 가 권한 때문에 못 고쳤다. 이 영상에서 날 때만 §2-3a 로 1줄 패치한다.
+3. **HTML 시안 + 연출 의도(#383·#387c)**
+   - `studio\.venv\Scripts\python.exe scripts\rv_sian_html.py --workdir <W> --out <html> --analyze-intent`
+   - `--analyze-intent` 는 같은 스크립트 안에서 Ollama `http://127.0.0.1:11434` 의 `qwen3-vl:8b` 로 샷마다 프레임 1장을 보고 한국어 1~2문장을 쓴다. 캐시는 `<workdir>/intent_analysis.json`. **Ollama 가 죽어 있어도 rc 0** 이고 HTML 은 나온다(그때 `host=unreachable`).
+   - `#387c` 에서 9/9 완결까지 갔다. 실패 컷(`think_only`)이 1~2개 나올 수 있다 — 그대로 보고한다(재실행 1회까지 허용).
+4. **드라이브** — `G:\내 드라이브\shorts-queue\ref_reports\` 는 이미 있다(`#380`·`#383`·`#387` 산출이 있다). 이번에 하위 폴더 `rv_9e19d4ff` 를 만든다. 복사만 하면 드라이브에 곧 올라간다(별도 API 0).
+
+## 2. 절차 (순서대로, 각 단계 출력을 보고서 근거로 남긴다)
+
+### 2-1. 시작 상태
+```bash
+cd /d/shorts-maker && git pull --ff-only && git log --oneline -1 && git status --porcelain
+ls -la "/g/내 드라이브/shorts-queue/9e19d4ffa04785a8c44fec0a331c4d2a.mp4"
+ls -la /d/shorts-maker/.claude/skills/reverse-video/.venv/Scripts/python.exe /d/shorts-maker/studio/.venv/Scripts/python.exe
+```
+- 기대: 리포 clean, 원본 mp4 4,721,225B, 두 python 존재. 리포에 다른 변경이 보이면 **건드리지 말고** 그대로 두고 진행한다.
+- 원본 파일이 없으면(동기화 지연) 60초 기다렸다가 `ls` 한 번만 다시 확인하고, 그래도 없으면 마감한다(`RESULT.ok=false`, `err=source_mp4_not_found`).
+
+### 2-2. fetch (로컬 mp4 를 작업폴더로)
+```bash
+export HF_HOME='D:\cache\huggingface' TORCH_HOME='D:\cache\torch' XDG_CACHE_HOME='D:\cache' PYTHONUTF8=1
+SK=/d/shorts-maker/.claude/skills/reverse-video
+PY="$SK/.venv/Scripts/python.exe"
+S="$SK/scripts"
+W='D:/cache/rv_9e19d4ff'
+rm -rf /d/cache/rv_9e19d4ff && mkdir -p /d/cache/rv_9e19d4ff
+t0=$(date +%s)
+"$PY" -I "$S/fetch.py" "G:/내 드라이브/shorts-queue/9e19d4ffa04785a8c44fec0a331c4d2a.mp4" "$W" > /d/cache/rv_9e19d4ff/fetch.log 2>&1
+echo "fetch rc=$? secs=$(( $(date +%s) - t0 ))"
+ls -la /d/cache/rv_9e19d4ff
+tail -20 /d/cache/rv_9e19d4ff/fetch.log
+ffprobe -v error -show_entries format=duration,size -of default=nw=1 "$W/video.mp4"
+```
+- `fetch.py` 가 로컬 경로를 받지 못해 rc!=0 이면(로그에 해당 오류), 폴백으로 `cp` 대신 python 으로 복사하고 `measure.py` 를 그대로 돌린다(`meta.json` 은 없어도 measure 는 돈다):
+```bash
+"$PY" -I -c "import shutil; shutil.copy2(r'G:/내 드라이브/shorts-queue/9e19d4ffa04785a8c44fec0a331c4d2a.mp4', r'D:/cache/rv_9e19d4ff/video.mp4'); print('copied')"
+```
+- 어느 경로였는지(`fetch_local` / `fetch_fallback_copy`)와 영상 길이·크기를 보고서에 적는다.
+
+### 2-3. measure (기본 OCR)
+```bash
+export HF_HOME='D:\cache\huggingface' TORCH_HOME='D:\cache\torch' XDG_CACHE_HOME='D:\cache' PYTHONUTF8=1
+PY="/d/shorts-maker/.claude/skills/reverse-video/.venv/Scripts/python.exe"
+S="/d/shorts-maker/.claude/skills/reverse-video/scripts"
+W='D:/cache/rv_9e19d4ff'
+t0=$(date +%s)
+"$PY" -I "$S/measure.py" "$W" --model small > /d/cache/rv_9e19d4ff/measure.log 2>&1
+echo "measure rc=$? secs=$(( $(date +%s) - t0 ))"
+tail -30 /d/cache/rv_9e19d4ff/measure.log
+```
+- Bash 도구 timeout 600000. `--ocr off` 를 처음부터 넣지 않는다. 새 작업폴더라 `--force` 는 넣지 않는다.
+- rc 0 이면 OCR 경로 `default`.
+- rc!=0 이고 로그에 `KeyError: 'frame'` 이 있으면 §2-3a 1줄 패치 후 **같은 명령을 `--force` 없이** 다시 실행(경로 `patched`). 패치가 권한으로 거부되면 `--model small --ocr off --force` 로 1회(경로 `off_fallback`).
+- 다른 원인의 실패면 로그 마지막 20줄을 적고 마감한다(`--ocr off` 로 덮지 않는다).
+
+#### 2-3a (조건부) measure.py 1줄 패치 — `KeyError: 'frame'` 일 때만
+- old: `        for e in [e for e in events if e["kind"] == "caption"][:80]:`
+- new: `        for e in [e for e in events if e["kind"] == "caption" and e.get("frame") is not None][:80]:`
+- Edit 도구가 거부하면 Bash 안 Python 치환으로 적용해도 된다(이 1줄만 명시 허용). 스킬 저장소에 **로컬 커밋만**(원격 push 금지). 적용 여부·sha 를 보고서에 적는다.
+
+### 2-3b. measure 수치 확인 (JSON 만, 이미지·전사문 읽기 금지)
+```bash
+python - <<'PY'
+import json
+m=json.load(open('D:/cache/rv_9e19d4ff/measures.json',encoding='utf-8'))
+f=(m.get('format') or {}); s=(m.get('shots') or {})
+print('errors:', m.get('errors'))
+print('duration:', f.get('duration'), 'fps:', f.get('real_fps') or f.get('fps'), 'size:', f.get('width'), 'x', f.get('height'))
+print('shots:', {k:s.get(k) for k in ('count','cuts','cuts_per_min','mean','median','first_cut_at','cut_types')})
+print('text_events:', len(m.get('text_events') or []), 'sfx_candidates:', len(m.get('sfx') or []) if isinstance(m.get('sfx'),list) else None)
+print('speech_keys:', list((m.get('speech') or {}).keys())[:12])
+print('files:', list((m.get('files') or {}).keys()))
+PY
+ls -la /d/cache/rv_9e19d4ff/img
+```
+- `errors` 개수·원문, `img` 파일 목록(`shots_01.jpg`·`pacing_map.png`·`hook_5s.jpg` 포함 여부)을 보고서에 적는다.
+
+### 2-4. listen (효과음·음악·LUFS)
+```bash
+export HF_HOME='D:\cache\huggingface' TORCH_HOME='D:\cache\torch' XDG_CACHE_HOME='D:\cache' PYTHONUTF8=1
+PY="/d/shorts-maker/.claude/skills/reverse-video/.venv/Scripts/python.exe"
+S="/d/shorts-maker/.claude/skills/reverse-video/scripts"
+W='D:/cache/rv_9e19d4ff'
+t0=$(date +%s)
+"$PY" -I "$S/listen.py" "$W" > /d/cache/rv_9e19d4ff/listen.log 2>&1
+echo "listen rc=$? secs=$(( $(date +%s) - t0 ))"
+tail -20 /d/cache/rv_9e19d4ff/listen.log
+python - <<'PY'
+import json
+l=json.load(open('D:/cache/rv_9e19d4ff/listen.json',encoding='utf-8'))
+print('keys:', list(l.keys())[:20])
+print('sfx:', len(l.get('sfx') or []), 'music_pct:', (l.get('music') or {}).get('pct') if isinstance(l.get('music'),dict) else None)
+print('loudness:', l.get('loudness'))
+PY
+```
+- Bash timeout 600000. rc!=0 이면 로그 마지막 20줄을 적고 2-5 는 계속 진행한다.
+
+### 2-5. HTML 시안 + 컷별 연출 의도 (`--analyze-intent`)
+```bash
+PY="/d/shorts-maker/studio/.venv/Scripts/python.exe"
+curl -s --max-time 5 http://127.0.0.1:11434/api/tags | head -c 200; echo
+t0=$(date +%s)
+"$PY" -I scripts/rv_sian_html.py --workdir D:/cache/rv_9e19d4ff --out D:/cache/rv_9e19d4ff/sian_9e19d4ff.html --analyze-intent > /d/cache/rv_9e19d4ff/sian.log 2>&1
+echo "sian rc=$? secs=$(( $(date +%s) - t0 ))"
+git -C /d/shorts-maker rev-parse --short HEAD
+tail -30 /d/cache/rv_9e19d4ff/sian.log
+ls -la /d/cache/rv_9e19d4ff/sian_9e19d4ff.html /d/cache/rv_9e19d4ff/intent_analysis.json
+```
+- `cd /d/shorts-maker` 에서 실행한다(스크립트 상대경로).
+- 기대 출력: `intent N/M filled cached=0 failed=K host=...`. 이 줄과 `intent_analysis.json` 의 `meta`(`shots`·`filled`·`failed`·`sources`·`prompt_version`)를 그대로 보고서에 적는다.
+- **Ollama 불통**(`host=unreachable`, `filled 0/M`)이면: `curl` 출력이 비었으면 `nohup ollama serve > /d/cache/rv_9e19d4ff/ollama.log 2>&1 &` 로 1회만 띄우고 10초 기다린 뒤 **위 명령을 한 번만** 다시 실행한다(재시도 1회). 그래도 0 이면 그대로 두고 HTML 만 회수한다 — 사실대로 보고한다.
+- `failed` 컷이 1~3개면 `--intent-force` 없이 한 번만 재실행해도 된다(재실행 사실을 보고서에 적는다). 그 이상은 재실행하지 않는다.
+- HTML 안에 `class="intent"` 개수가 `filled` 과 같은지 확인: `grep -c 'class="intent"' /d/cache/rv_9e19d4ff/sian_9e19d4ff.html`. `http://` 가 HTML 에 없어야 한다(`grep -c 'http://'` = 0).
+
+### 2-6. 드라이브 복사 (분석 산출물만)
+```bash
+PY="/d/shorts-maker/studio/.venv/Scripts/python.exe"
+"$PY" -I - <<'PY'
+import shutil
+from pathlib import Path
+src = Path(r'D:/cache/rv_9e19d4ff')
+dst = Path(r'G:/내 드라이브/shorts-queue/ref_reports/rv_9e19d4ff')
+dst.mkdir(parents=True, exist_ok=True)
+files = ['summary.md','measures.json','transcript.txt','onscreen_text.txt','listen.json',
+         'intent_analysis.json','sian_9e19d4ff.html']
+files += [p.name for p in sorted((src/'img').glob('*.jpg'))] + [p.name for p in sorted((src/'img').glob('*.png'))]
+bad = []
+for name in files:
+    s = src/name if '/' not in name else src/name
+    try:
+        shutil.copy2(s, dst/Path(name).name)
+    except Exception as e:
+        bad.append((name, str(e)[:80]))
+print('copied:', len(files)-len(bad), 'of', len(files))
+print('bad:', bad)
+print('dst files:', len(list(dst.iterdir())))
+PY
+ls -la "/g/내 드라이브/shorts-queue/ref_reports/rv_9e19d4ff" | head -40
+```
+- **올리지 않는 것**: `video.mp4`·`*.wav`·`*.mp3`·`frames/`·`*.log`.
+- 복사한 파일 수·총 바이트와 `sian_9e19d4ff.html` 크기를 보고서에 적는다.
+
+### 2-7. 보고서
+`docs/reports/410_ref_video_9e19d4ff_report.md` 신규 작성(§3 형식) → `git add docs/reports/410_ref_video_9e19d4ff_report.md` → `git commit -m "docs(410): 드라이브 영상 9e19d4ff reverse-video 해부 + 연출 의도 실측"` → `git pull --rebase --autostash` → `git push origin main`(force 금지). 끝 HEAD 를 적는다.
+
+## 3. 보고 형식
+
+맨 위 **3줄 요약**(성공 여부 / 영상 길이·샷 수·평균 컷 / 의도 채움·드라이브 파일 수).
+
+| 항 | 적을 것 |
+|---|---|
+| ① HEAD | 시작 HEAD · 끝 HEAD · 푸시 결과 |
+| ② 파일 | 리포 신규 1개 / 작업폴더 / 드라이브 폴더·파일 수·바이트 |
+| ③ 게이트 | G1 fetch rc·경로(fetch_local/fetch_fallback_copy) / G2 measure rc·초·OCR 경로(default·patched·off_fallback) / G3 listen rc·초 / G4 sian rc·초·`intent N/M`·`class="intent"` 수·`http://` 0 / G5 드라이브 복사 수·누락(bad) / G6 커밋·푸시 |
+| ④ 영상·컷 수치 | `format.duration`·`real_fps`·`width×height` · `shots.count`·`cuts`·`cuts_per_min`·`mean`·`median`·`first_cut_at` · `text_events` 수 · `sfx` 후보 수 · `measures.errors` 원문 |
+| ⑤ 소리 | `listen.json` 효과음 후보 수·확정 개수(있으면)·음악 비율·LUFS/LRA/true peak |
+| ⑥ 연출 의도 | `intent_analysis.json` meta(`shots`·`filled`·`failed`·`sources`·`prompt_version`)와 샷별 `source`·`attempts`·`trimmed` (의도 **문장 전문은 보고서에 옮기지 않는다** — HTML·JSON 에 있으니 금떵이가 직접 읽는다. 단 실패 샷 번호·사유는 적는다) |
+| ⑦ 남은 것 | 미달·실패·한계(저프레임 경고, think_only, Ollama 상태 등) |
+
+마지막 줄:
+`RESULT {"ok":true,"video":"9e19d4ff","duration":0.0,"shots":0,"cuts":0,"mean_cut":0.0,"sfx":0,"intent_filled":"0/0","intent_failed":0,"html_bytes":0,"drive_dir":"shorts-queue/ref_reports/rv_9e19d4ff/","drive_files":0,"ocr_path":"default","measure_rc":0,"listen_rc":0,"sian_rc":0,"pytest":"n/a","report":"ok","start_head":"","end_head":""}`
+(값은 실측으로 채운다. 실패 항목이 있으면 `ok:false` 와 `err` 를 넣는다.)
