@@ -1,0 +1,27 @@
+# 작업 #406b — 현관문 토끼 18초 시안을 실제 mp4로 조립 (이미 만든 스크립트를 그대로 실행만)
+
+## 먼저 읽을 것
+**코드를 쓰지 마라. 고치지 마라. 아래 명령 한 줄을 그대로 실행하고 결과만 보고한다.**
+(`scripts/sian_to_video.py` 는 406 커밋 `7db21a3` 에서 이미 완성·테스트(18 passed)돼 들어와 있다.
+ 직행 레인 등록도 `studio/direct_lane.py` 에 들어갔지만, 워커 프로세스가 13:5x 에 뜬 뒤라
+ `ALLOWED_SCRIPTS` 를 다시 읽지 않아 406 직행 주문이 "허용 목록에 없습니다" 로 2회 실패했다.
+ 그래서 이번 한 번은 클로드가 그냥 실행만 한다. 워커를 재시작하면 다음부터는 직행으로 돈다.)
+
+## 실행 (D:\shorts-maker 에서, venv 파이썬 고정)
+```
+studio\.venv\Scripts\python.exe scripts\sian_to_video.py --shots docs\sian\402b\shots.json --overlays docs\sian\402b\text-overlays.json --visuals docs\sian\402b\visuals.json --out-dir D:\cache\sian_video\rab402b --name rab402b --drive-dir "G:\내 드라이브\shorts-queue\rendered"
+```
+- Bash 도구에서 `cd /d D:\shorts-maker` 뒤 위 명령을 실행한다(경로에 백슬래시·공백 주의, 드라이브 경로는 따옴표).
+- 이 스크립트는 `--motion auto` 기본값이다. Wan2.2 가 가능하면 shot_01·shot_02 에 2초 클립을 만들고(ComfyUI 자동 기동 포함, 컷당 약 55초),
+  안 되면 켄번즈로 폴백한다. **렌더는 6~10분 걸릴 수 있다** — 명령 타임아웃을 넉넉히(예: 1800초) 잡아라.
+- 출력: `D:\cache\sian_video\rab402b\rab402b.mp4` · `_grid.png` · `.srt` · `_report.json`, 그리고 드라이브 `shorts-queue/rendered/` 로 복사.
+
+## 보고 형식
+1. 명령의 마지막 `RESULT {...}` 줄을 그대로 옮긴다(ok·duration·gates·i2v·bytes).
+2. `D:\cache\sian_video\rab402b\rab402b_report.json` 에서 `gates`·`motion[]`(각 컷 type: i2v|kenburns, 폴백이면 error)·`audio[]` 를 요약한다.
+3. 드라이브 `G:\내 드라이브\shorts-queue\rendered\` 에 `rab402b.mp4`·`rab402b_grid.png` 가 복사됐는지 확인한다(파일 크기 포함).
+4. 실패하면 실패한 줄 그대로와 stderr 마지막 20줄을 보고한다. **코드를 고치지 말고** 원인만 보고한다.
+
+## 금지
+- 유튜브·네이버 등 어떤 채널에도 업로드·발행하지 않는다(파일 생성·복사만).
+- `queue/`·`.git` 을 건드리지 않는다. 커밋·푸시하지 않는다.
