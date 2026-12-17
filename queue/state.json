@@ -7612,21 +7612,15 @@
     "qk_8b825017614c1352": {
       "name": "claude_task_409_short21_night_littly_retry.txt",
       "kind": "task",
-      "state": "processing",
-      "attempts": 0,
+      "state": "failed",
+      "attempts": 1,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:32064:2026-12-17T15:19:18",
-        "pid": 32064,
-        "acquired_at": "2026-12-17 19:18:14",
-        "expires_at": "2026-12-17 19:28:14",
-        "renewed_at": "2026-12-17 19:18:14"
-      },
+      "lease": null,
       "created_at": "2026-12-17 19:18:11",
-      "updated_at": "2026-12-17 19:18:14",
-      "pending_since": "2026-12-17 19:18:11",
-      "next_retry_at": null,
-      "last_error": null,
+      "updated_at": "2026-12-17 19:18:48",
+      "pending_since": "2026-12-17 19:18:48",
+      "next_retry_at": "2026-12-17 19:19:48",
+      "last_error": "스크립트 실패 rc=2",
       "result": null,
       "source": "github",
       "archived_at": null
