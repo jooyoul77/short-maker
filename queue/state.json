@@ -7716,21 +7716,15 @@
     "qk_ca1a134feee4be2e": {
       "name": "claude_task_413_sian_20261218_nasdaq_publish.txt",
       "kind": "task",
-      "state": "processing",
-      "attempts": 0,
+      "state": "failed",
+      "attempts": 1,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:26384:2026-12-18T04:09:45",
-        "pid": 26384,
-        "acquired_at": "2026-12-18 06:00:37",
-        "expires_at": "2026-12-18 06:10:37",
-        "renewed_at": "2026-12-18 06:00:37"
-      },
+      "lease": null,
       "created_at": "2026-12-18 06:00:35",
-      "updated_at": "2026-12-18 06:00:37",
-      "pending_since": "2026-12-18 06:00:35",
-      "next_retry_at": null,
-      "last_error": null,
+      "updated_at": "2026-12-18 06:00:39",
+      "pending_since": "2026-12-18 06:00:39",
+      "next_retry_at": "2026-12-18 06:01:39",
+      "last_error": "허용 목록에 없습니다: youtube_uploader.py",
       "result": null,
       "source": "github",
       "archived_at": null
