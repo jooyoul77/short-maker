@@ -1,0 +1,21 @@
+DIRECT_SCRIPT: scripts/free_llm_advisory.py
+DIRECT_ARGS: ["--prompt", "docs/specs/401_free_llm_advisory_prompt.md", "--out", "out/401_free_llm_advisory.md", "--json-out", "out/401_free_llm_advisory.json", "--providers", "groq,nvidia,exaone,openrouter", "--drive-dir", "G:/내 드라이브/shorts-queue/ref_reports"]
+DIRECT_NAME: free_llm_advisory_401
+DIRECT_TIMEOUT: 1200
+
+# 작업 #401 — 무료 모델 자문 수집 (DIRECT_SCRIPT 직행, 클로드 0원)
+
+## 왜
+주열님이 "도그들에게(모델들에게) 물어봐줘"라고 요청. 집 PC의 무료 LLM 체인에게
+① 표정·포즈 10~15장 고정 자산 팩 + LLM 번호 선택 방식 vs ② ComfyUI 기반 오픈소스 캐릭터 시트/2D 애니 제작기
+중 어느 쪽이 현실적인지, 그리고 RTX 4070 12GB에서 실전 추천 오픈소스 1~2개를 묻는다.
+
+## 실행
+`scripts/free_llm_advisory.py` 가 `studio.gemini_text` 의 무료 제공자(Groq · NVIDIA NIM · K-EXAONE · OpenRouter)에
+**같은 질문을 제공자별로 따로** 보내고 답·실패·소요초·글자수를 `out/401_free_llm_advisory.md`(+`.json`)로 모은 뒤
+`G:\내 드라이브\shorts-queue\ref_reports\` 에 같은 이름으로 복사한다. 클로드 API 호출은 없다.
+
+## 결과 확인
+마지막 줄 `RESULT {...}` 의 `providers_ok` / `providers_skipped`(키 없음) / `providers_failed` 를 보고,
+드라이브의 `401_free_llm_advisory.md` 를 내려받아 제공자별 답변을 비교한다.
+키가 없는 제공자는 건너뛰는 것이 정상이며, 최소 1곳이 성공하면 rc 0 이다.

@@ -1,0 +1,24 @@
+DIRECT_SCRIPT: scripts/shotkit_sian_html.py
+DIRECT_ARGS: ["--spec", "docs/specs/402_rabbit_entrance_curtain.json", "--channel", "living", "--attempts", "3", "--drive-dir", "G:/내 드라이브/shorts-queue/ref_reports"]
+DIRECT_NAME: sian_rabbit_entrance_402
+DIRECT_TIMEOUT: 1800
+
+# 작업 #402 — 현관문 손님 + 찬바람 × 까르데코 가림막 커튼 5컷 shotkit HTML 시안 (직행, 클로드 0원)
+
+## 왜
+주열님이 오늘 새벽 수집기 2순위였던 `현관문 가림막`(`hkODqyNppG0`, 46.5만 회)을 소재로,
+미니토끼 캐릭터의 일상 코믹 리빙 쇼츠 시안을 무료 모델에게 뽑히게 해 달라고 요청.
+
+콘셉트(주열님 1줄): "현관문을 열었더니 방 안이 그대로 보여 당황해 가리는 토끼 + 놀러 온 토끼 친구가
+문틈 찬바람에 덜덜 떠는 코믹 컷 → 까르데코 현관 가림막 커튼(11,520원)으로 시선·찬바람 차단하는 18초 리빙픽 쇼츠"
+
+## 실행
+`scripts/shotkit_sian_html.py` (무료 체인 1회 호출 → `validate_shots` 검증 → 원본 shotkit 렌더) 로
+`docs/specs/402_rabbit_entrance_curtain.json` 스펙에서 5컷 · 18초 HTML 시안 1장을 만든다.
+산출물(`preview.html` · `shots.json` · `text-overlays.json` · `brand-lock.snapshot.md` · `run.json`)은
+`out/shotkit_sian/sian_rabbit_entrance_curtain_living/` 에 생기고, `G:\내 드라이브\shorts-queue\ref_reports\` 에
+`sian_rabbit_entrance_curtain_living.html` 등으로 복사된다.
+
+## 결과 확인
+`RESULT {...}` 의 `ok` · `provider` · `model` · `calls` · `shots` · `duration_s` · `html_bytes` · `warnings` 를 본다.
+검증 실패(`ok:false`)면 `errors` 에 어떤 컷·필드가 걸렸는지 나오므로, 그 줄을 그대로 보고한다.
