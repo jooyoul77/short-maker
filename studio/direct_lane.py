@@ -68,7 +68,7 @@ ALLOWED_SCRIPTS["scripts/sian_to_video.py"] = {
     "mode": "file", "positional": 0,
     "flags": {"--shots": "path", "--overlays": "path", "--visuals": "path", "--out-dir": "path",
               "--name": "text", "--asset-kit": "path", "--character": "text", "--real-dir": "path",
-              "--motion": "text", "--max-i2v": "int", "--i2v-seconds": "float",
+              "--motion": "text", "--max-i2v": "int", "--i2v-seconds": "float", "--i2v-hold": "float",
               "--tts": "text", "--voice": "text", "--rate": "text", "--sfx": "text", "--bgm": "path",
               "--width": "int", "--height": "int", "--fps": "int", "--font": "path",
               "--drive-dir": "path", "--no-copy-drive": "bool", "--dry-run": "bool", "--json-out": "path"},

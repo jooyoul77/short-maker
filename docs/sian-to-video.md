@@ -39,7 +39,7 @@ python scripts/sian_to_video.py --shots docs/sian/402b/shots.json \
 | `--asset-kit` / `--character` | `assets/studio_kit` / `mini_rabbit` | 캐릭터 자산 |
 | `--real-dir` | 없음 | 실사 사진 폴더(`reframe`·`proof` 컷 자동 배정) |
 | `--motion` | `auto` | `auto`=Wan2.2 가능하면 i2v, `still`=켄번즈만 |
-| `--max-i2v` / `--i2v-seconds` | `2` / `2.0` | Wan2.2 클립 개수·길이(개당 약 55초 소요) |
+| `--max-i2v` / `--i2v-seconds` / `--i2v-hold` | `2` / `2.0` / `1.3` | Wan2.2 클립 개수·생성 길이(개당 약 55초)·화면에 쓰는 최대 길이 |
 | `--tts` / `--voice` / `--rate` | `auto` / `ko-KR-SunHiNeural` / `+8%` | Edge TTS |
 | `--sfx` / `--bgm` | `auto` / 없음 | 비트별 효과음(`hook`=ding, `pain`=whoosh, `reframe·proof`=snap, `cta`=ding) |
 | `--width/--height/--fps` | 1080/1920/30 | 출력 규격 |
@@ -85,7 +85,9 @@ DIRECT_TIMEOUT: 3600
 ## 실측
 - 2026-12-17 클라우드(ffmpeg·PIL, GPU 없음) `--motion still`: 18.00초 · 1080×1920 · 7.2MB · 게이트 6/6 · 약 75초.
 - 켄번즈는 `scale=3×` 로 키운 뒤 zoompan 해서 계단 현상을 줄인다(1080×1920 컷당 약 2~3초).
-- Wan2.2 구간은 #385c 실측(480×832 · 2.0초 · 20스텝 · fp8 · 약 54초 · 피크 11.8GB)을 그대로 쓰고, 컷 길이에 맞춰 최대 1.8배까지 늘려 붙인다.
+- Wan2.2 구간은 #385c 실측(480×832 · 2.0초 · 20스텝 · fp8 · 약 54초 · 피크 11.8GB)을 그대로 쓴다.
+- 2026-12-17 402b 첫 실전: 2초 클립을 2.8~3.6초로 늘리면 뒤쪽에서 얼굴이 녹는 드리프트가 보였다(2.4초 프레임에서 확인).
+  그래서 클립은 앞 `--i2v-hold`(기본 1.3초)까지만 쓰고, 남은 구간은 같은 정지화면 켄번즈로 채운 뒤 0.35초 xfade 로 잇는다(`blend_i2v_shot`).
 
 ## 열린 것
 - Wan2.2 클립을 480×832 로 뽑아 1080×1920 으로 키우므로 2초 구간만 화질이 부드럽다. 704×1216 이 12GB 에서 OOM 없이 도는지 재시험 여지.

@@ -183,3 +183,32 @@ def test_hex_and_emphasis_words():
     words = s2v._emph_words("문 열면 방이 다 보여", "다 보여")
     assert words[-2] == ("다", True) and words[-1] == ("보여", True)
     assert words[0] == ("문", False)
+
+
+# ---------------------------------------------------------------- I2V + 켄번즈 연결 (ffmpeg 필요)
+@pytest.mark.skipif(s2v.shutil.which("ffmpeg") is None, reason="ffmpeg 없음")
+def test_blend_i2v_shot_uses_head_and_tail(tmp_path):
+    import subprocess
+    still = _png(tmp_path / "still.png", size=(270, 480))
+    clip = tmp_path / "clip.mp4"
+    subprocess.run([s2v.ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+                    "-i", "color=c=red:s=270x480:d=2:r=24", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                    str(clip)], check=True)
+    out = tmp_path / "blend.mp4"
+    meta = s2v.blend_i2v_shot(clip, still, out, duration=3.0, hold=1.3, w=270, h=480, fps=24, camera="push_in")
+    assert meta["mode"] == "i2v+kenburns" and meta["hold"] == pytest.approx(1.3)
+    assert out.is_file() and abs(s2v.media_duration(out) - 3.0) < 0.35
+
+
+@pytest.mark.skipif(s2v.shutil.which("ffmpeg") is None, reason="ffmpeg 없음")
+def test_blend_i2v_shot_short_shot_uses_clip_only(tmp_path):
+    import subprocess
+    still = _png(tmp_path / "still.png", size=(270, 480))
+    clip = tmp_path / "clip.mp4"
+    subprocess.run([s2v.ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+                    "-i", "color=c=blue:s=270x480:d=2:r=24", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                    str(clip)], check=True)
+    out = tmp_path / "short.mp4"
+    meta = s2v.blend_i2v_shot(clip, still, out, duration=1.4, hold=1.3, w=270, h=480, fps=24, camera="static")
+    assert meta["mode"] == "i2v" and meta["tail"] == 0.0
+    assert out.is_file() and abs(s2v.media_duration(out) - 1.4) < 0.3

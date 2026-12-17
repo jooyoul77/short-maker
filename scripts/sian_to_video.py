@@ -646,6 +646,42 @@ def plan_shots(shots: list[Shot], *, visuals: dict, asset_kit: Path | None, char
     return plan
 
 
+def blend_i2v_shot(clip: Path, still: Path, out: Path, *, duration: float, hold: float,
+                   w: int, h: int, fps: int, camera: str, fade: float = 0.35) -> dict:
+    """Wan2.2 클립을 컷 앞부분에만 쓰고, 뒤는 같은 정지화면 켄번즈로 이어 붙인다.
+
+    2초 넘게 늘리면 얼굴이 녹는 드리프트가 보여서(402b 실측) 클립은 `hold` 초까지만 쓰고
+    나머지는 켄번즈로 채운 뒤 xfade 로 붙인다. 컷이 짧으면 클립만 쓴다.
+    """
+    clip_dur = media_duration(clip)
+    hold = max(0.4, min(float(hold), duration))
+    norm = (f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,fps={fps}")
+    if clip_dur <= 0:
+        return {"mode": "kenburns", "reason": "클립 길이 0"}
+    if duration <= hold + 0.25 or clip_dur <= hold:
+        run_ffmpeg(["-i", _posix(clip), "-an", "-vf", norm, "-t", f"{duration:.3f}",
+                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+                    _posix(out)], what="I2V 클립 정규화")
+        return {"mode": "i2v", "hold": round(min(hold, duration), 3), "tail": 0.0,
+                "clip_seconds": round(clip_dur, 3)}
+    head = out.with_name(out.stem + "_head.mp4")
+    tail = out.with_name(out.stem + "_tail.mp4")
+    run_ffmpeg(["-i", _posix(clip), "-an", "-vf", norm, "-t", f"{hold:.3f}",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+                _posix(head)], what="I2V 앞부분")
+    tail_dur = max(0.4, duration - hold + fade)
+    kenburns_clip(still, tail, tail_dur, w, h, fps, camera)
+    run_ffmpeg(["-i", _posix(head), "-i", _posix(tail), "-filter_complex",
+                f"[0:v]format=yuv420p,settb=AVTB,fps={fps}[a];"
+                f"[1:v]scale={w}:{h},setsar=1,format=yuv420p,settb=AVTB,fps={fps}[b];"
+                f"[a][b]xfade=transition=fade:duration={fade:.3f}:offset={max(0.0, hold - fade):.3f},"
+                f"format=yuv420p[v]",
+                "-map", "[v]", "-t", f"{duration:.3f}", "-an", "-c:v", "libx264", "-preset", "veryfast",
+                "-crf", "18", "-pix_fmt", "yuv420p", _posix(out)], what="I2V+켄번즈 연결")
+    return {"mode": "i2v+kenburns", "hold": round(hold, 3), "tail": round(duration - hold, 3),
+            "fade": fade, "clip_seconds": round(clip_dur, 3)}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="시안(shots.json) -> 영상(.mp4) 직행 조립기")
     ap.add_argument("--shots", required=True, help="shots.json 경로")
@@ -660,6 +696,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="auto: Wan2.2 가능하면 i2v / still: 켄번즈만")
     ap.add_argument("--max-i2v", type=int, default=2, help="Wan2.2 클립 최대 개수")
     ap.add_argument("--i2v-seconds", type=float, default=2.0, help="클립 1개 길이(초)")
+    ap.add_argument("--i2v-hold", type=float, default=1.3,
+                    help="만든 클립을 화면에 쓰는 최대 길이(초). 그 뒤는 켄번즈로 이어 붙인다(드리프트 방지)")
     ap.add_argument("--tts", choices=("auto", "off"), default="auto")
     ap.add_argument("--voice", default=DEFAULT_VOICE)
     ap.add_argument("--rate", default=DEFAULT_RATE)
@@ -719,7 +757,8 @@ def main(argv: list[str] | None = None) -> int:
                                                    "font": font},
                     "settings": {"motion": args.motion, "tts": args.tts, "voice": args.voice, "rate": args.rate,
                                  "width": args.width, "height": args.height, "fps": args.fps,
-                                 "max_i2v": args.max_i2v, "i2v_seconds": args.i2v_seconds},
+                                 "max_i2v": args.max_i2v, "i2v_seconds": args.i2v_seconds,
+                                 "i2v_hold": args.i2v_hold},
                     "shots": [], "motion": [], "audio": [], "gates": {}, "ok": False}
 
     # 1) 그림 + 모션 클립
@@ -754,18 +793,14 @@ def main(argv: list[str] | None = None) -> int:
             res = i2v_clip(still, work / f"{shot.id}_i2v.mp4", prompt=str(prompt),
                            duration=min(args.i2v_seconds, MAX_I2V_SEC), camera=vis["camera"])
             if res.get("ok"):
-                # 2초 클립을 컷 길이에 맞춰 늘린다(최대 1.8배), 남으면 켄번즈로 채운다
-                slow = min(1.8, max(1.0, shot.dur / max(0.5, media_duration(Path(res["path"])))))
-                run_ffmpeg(["-i", _posix(res["path"]), "-an", "-vf",
-                            f"setpts={slow:.3f}*PTS,fps={ctx.fps},"
-                            f"scale={ctx.width}:{ctx.height}:force_original_aspect_ratio=increase,"
-                            f"crop={ctx.width}:{ctx.height},setsar=1",
-                            "-t", f"{shot.dur:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
-                            "-pix_fmt", "yuv420p", _posix(clip)], what=f"{shot.id} I2V 정규화")
+                # 클립은 앞부분만(기본 1.3초) 쓰고 뒤는 같은 화면 켄번즈로 이어 붙인다(드리프트 방지)
+                blend = blend_i2v_shot(Path(res["path"]), still, clip, duration=shot.dur,
+                                       hold=args.i2v_hold, w=ctx.width, h=ctx.height,
+                                       fps=ctx.fps, camera=vis["camera"])
                 entry["motion"] = {"type": "i2v", **{k: res.get(k) for k in ("seconds", "vram_mb", "frames")},
-                                   "slow": round(slow, 3)}
+                                   **blend}
                 motion_budget -= 1
-                log(f"{shot.id} Wan2.2 클립 완료 ({res.get('seconds')}s)")
+                log(f"{shot.id} Wan2.2 클립 완료 ({res.get('seconds')}s, {blend.get('mode')})")
             else:
                 entry["motion"] = {"type": "kenburns", "fallback": "i2v 실패", "error": str(res.get("error"))[:300]}
                 kenburns_clip(still, clip, shot.dur, ctx.width, ctx.height, ctx.fps, vis["camera"])
