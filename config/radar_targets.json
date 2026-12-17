@@ -91,7 +91,7 @@
     "min_interval_hours": 12
   },
   "longform": {
-    "_comment": "#414 해외경제 롱폼(8~30분) 레이더. keyword 1개 = search.list 2회(medium+long, 200 units) = 15키워드 3,000 units/회. 8~30분 밖은 수집 단계에서 버린다. 키워드는 config/ref_categories.json -> categories.econ.longform_keywords 와 글자 그대로 같아야 한다(테스트가 검사).",
+    "_comment": "해외경제 롱폼(8~30분) 레이더. keyword 1개 = search.list 2회(medium+long, 200 units) = 15키워드 3,000 units/회. 8~30분 밖은 수집 단계에서 버린다. 키워드는 config/ref_categories.json -> categories.econ.longform_keywords 와 글자 그대로 같아야 한다(테스트가 검사).",
     "keywords": [
       {"keyword": "일본 경제 위기", "region": "KR", "lang": "ko"},
       {"keyword": "중국 경제 붕괴", "region": "KR", "lang": "ko"},

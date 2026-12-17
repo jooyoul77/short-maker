@@ -1,4 +1,4 @@
-# #414 해외경제 롱폼(8~30분) 전용 수집 레이더 — 설계·운영 가이드
+# 해외경제 롱폼(8~30분) 전용 수집 레이더 — 설계·운영 가이드
 
 작성 2026-12-18 · 리포 `jooyoul77/short-maker`(`main`) · 근거 `downloads/overseas_econ_longform_report.md` 6장
 
@@ -113,7 +113,7 @@ schtasks /Query /TN shorts-longform-radar /V /FO LIST
 
 | 게이트 | 결과 |
 |---|---|
-| `pytest tests/test_longform_radar_414.py` | **27 passed** (네트워크 0) |
+| `pytest tests/test_longform_radar.py` | **27 passed** (네트워크 0) |
 | `pytest tests/test_ref_batch_384.py` + 374/375/analyzer_373 | **80 passed** (기존 계약 유지) |
 | `python -m studio.longform_radar --selftest` | **ALL PASS** (16항목) |
 | `python -m studio.longform_radar --dry-run` | rc 0, `키워드 15개 · 채널 6개 · 예상 3048 units` |
