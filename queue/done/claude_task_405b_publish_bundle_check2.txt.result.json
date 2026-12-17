@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 20,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261217-134844_claude_task_405b_publish_bundle_check2_result.log",
+  "outputs": [
+    "jECRXDOuzyo_upload_report.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-17 13:49:06"
+}
