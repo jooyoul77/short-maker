@@ -1,12 +1,12 @@
 {
  "schema": "queue_alert_v1",
- "id": "20261217T112807-review_failed-blogger_0800-952b07",
- "at": "2026-12-17T11:28:07+09:00",
+ "id": "20261217T123234-review_failed-blogger_0800-ce39d8",
+ "at": "2026-12-17T12:32:34+09:00",
  "kind": "review_failed",
  "source": "blog_auto",
  "subject": "blogger_0800",
  "day": "2026-12-17",
- "reason": "글자수 842자 (허용 1300~2000); F-002 '센트비즈 주의점과 알리페이 출신 상무 영입,' → 제목을 '센트비즈 주의점 · 알리페이 출신 상무 영입 vs 센트비즈 사용; F-005 '표가 없습니다.' → 시각 비교표(단가표·전기세·원가) 1개를 추가하세요.; F-006 '태",
+ "reason": "AI 말투·금지어 '할 수 있습니다'; F-002 'CMAMMF vs 글로벌 시장 흐름 · 투자' → 제목은 검색 직전 키워드를 맨 앞에 (○○ 단점 비교 · ○○ vs △△; F-005 시각 비교표(단가표·전기세·원가) 1개 필수, 이미지 또는 표를 추가하세; F-006 '글로벌경제,",
  "report_path": "rendered/blog_auto/20261217_blogger_0800_report.json",
  "tagged": true
 }
