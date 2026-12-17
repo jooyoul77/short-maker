@@ -1,0 +1,46 @@
+# 작업 #394 (4/4) — Econ3D 구도 수정 재시도(T14a/T14b, 턴 상한 12) + 재렌더
+
+작성: 금떵이 2026-12-17 KST · 리포 `D:\shorts-maker`(main) · 시작 전 `git pull --ff-only`
+경위: 직전 주문에서 무료 체인이 `--max-turns 5` 로 T14(6개 edit)를 5번째 edit 에서 멈췄다. **작업 트리에 부분 수정이 남아 있다.** 이번 주문은 그 부분 수정을 **버리고** 2개 청크로 나눠 다시 적용한다.
+
+## 1. 부분 수정 되돌리기 + 확인 (Bash 1회)
+
+```
+cd /d/shorts-maker && git checkout -- studio/fusion/remotion/src/three3d/EconStage3D.tsx studio/fusion/remotion/src/three3d/Econ3DVideo.tsx && git status --short && git log --oneline -1
+```
+- `git status --short` 에 remotion 소스가 더 이상 보이지 않아야 한다(package.json·package-lock.json 이 보이는 것은 정상 — 이전 npm 설치 결과다).
+- 되돌리기가 실패하면 **여기서 멈추고** 보고한다(수정 덮어쓰기 금지).
+
+## 2. 청크 적용 (무료 체인, max-turns 12) — Bash 1회, 타임아웃 600000ms
+
+```
+cd /d/shorts-maker && studio/.venv/Scripts/python.exe -m studio.fallback_coder --task docs/specs/394_coder_tasks/T14a_fix_stage.txt --cloud-first --max-turns 12 > out/394_fix3a.log 2>&1; echo "T14a rc=$?"; studio/.venv/Scripts/python.exe -m studio.fallback_coder --task docs/specs/394_coder_tasks/T14b_fix_card.txt --cloud-first --max-turns 12 > out/394_fix3b.log 2>&1; echo "T14b rc=$?"; git diff --stat -- studio/fusion/remotion/src
+```
+- 기대: 두 줄 다 `rc=0`, `git diff --stat` 에 `EconStage3D.tsx`(5줄 안팎 변경)와 `Econ3DVideo.tsx`(1줄) 가 보인다.
+- 한쪽이라도 rc≠0 이면: `out/394_fix3a.log`/`394_fix3b.log` 의 마지막 4줄을 보고서에 적고, **되돌린 뒤**(`git checkout --` 같은 명령) 멈춘다. 렌더하지 않는다.
+
+## 3. 검증 (Bash 1회)
+
+```
+cd /d/shorts-maker && studio/.venv/Scripts/python.exe -m pytest tests/test_three3d_394.py -q
+```
+- **25 passed**. 실패하면 렌더하지 않고 보고서에 `FAILED` 3줄만 남긴다.
+
+## 4. 재렌더 (Bash 1회, 타임아웃 600000ms)
+
+```
+cd /d/shorts-maker && studio/.venv/Scripts/python.exe scripts/three3d_smoke.py --drive-dir "G:/내 드라이브/shorts-queue/3d_exp"
+```
+- 기대: `RESULT {"ok": true, ...}` rc 0, `gate.checks` 6개 true, `drive_files` 5개.
+- 실패해도 스크립트를 고치지 않고 `RESULT` 의 `error`·`*_tail` 만 보고서에 옮긴다.
+
+## 5. 보고·커밋
+
+1. `docs/reports/394_smoke_report.md` 를 **덮어쓰기 갱신**: 맨 위 3줄 요약에 "2차(구도 수정) 결과"를 쓰고, 아래에 T14a/T14b rc, pytest 수, `git diff --stat`, RESULT 원문 1줄, mp4/스틸 바이트, `gate.checks`, `gl`, `render_seconds`, `drive_files` 를 적는다.
+2. stage: `git add studio/fusion/remotion/src/three3d docs/specs/394_coder_tasks/T14a_fix_stage.txt docs/specs/394_coder_tasks/T14b_fix_card.txt docs/specs/394_coder_tasks/T14_fix_frame.txt docs/reports/394_smoke_report.md` (`git add -A`·`queue/` 스테이징 금지)
+3. `studio/.venv/Scripts/python.exe tools/git_push_locked.py -m "fix(394): Econ3D 카메라·라벨·종가 카드 구도 수정 + 2차 스모크 렌더"`
+4. 마지막 출력 1줄: `RESULT {"ok":true,"task":"394","stage":"smoke2","gl":"...","gate":"6/6","files":5}`
+
+## 6. 클로드(light) 레인이 받았다면
+
+정상이다. §1~§5 그대로. §2·§4 의 Bash 호출에 `timeout: 600000` 을 준다.
