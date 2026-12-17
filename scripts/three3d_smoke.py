@@ -86,12 +86,12 @@ def gl_flags(mode: str) -> list[str]:
 
 
 def still_args(frame: int, out) -> list[str]:
-    return ["still", "src/index.ts", COMPOSITION, str(out), "--frame=" + str(frame),
+    return ["remotion", "still", "src/index.ts", COMPOSITION, str(out), "--frame=" + str(frame),
             "--concurrency=1", "--overwrite", *gl_flags("angle")]
 
 
 def render_args(out, mode: str = "angle") -> list[str]:
-    return ["render", "src/index.ts", COMPOSITION, str(out), "--concurrency=1",
+    return ["remotion", "render", "src/index.ts", COMPOSITION, str(out), "--concurrency=1",
             "--muted", "--codec=h264", "--overwrite", *gl_flags(mode)]
 
 
