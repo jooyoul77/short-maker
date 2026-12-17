@@ -6751,29 +6751,38 @@
     "qk_abb06403cf6e4ec1": {
       "name": "short_20_order (1).json",
       "kind": "order",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:8648:2026-12-16T00:51:14",
-        "pid": 8648,
-        "acquired_at": "2026-12-17 09:17:50",
-        "expires_at": "2026-12-17 09:27:50",
-        "renewed_at": "2026-12-17 09:17:50"
-      },
+      "lease": null,
       "created_at": "2026-12-17 09:17:40",
-      "updated_at": "2026-12-17 09:17:50",
+      "updated_at": "2026-12-17 09:21:21",
       "pending_since": "2026-12-17 09:17:40",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 201,
+        "log": "D:\\shorts-maker\\output\\worker\\worker.log",
+        "outputs": [
+          "entrance_curtain_v1_cover.png",
+          "entrance_curtain_v1_final.mp4",
+          "entrance_curtain_v1_meta.txt",
+          "entrance_curtain_v1_order.json",
+          "entrance_curtain_v1_report.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-17 09:21:21"
+      },
       "source": "drive-import",
       "archived_at": null
     }
   },
   "counters": {
-    "consecutive_failures": 1,
-    "last_success_at": "2026-12-17 08:51:10"
+    "consecutive_failures": 0,
+    "last_success_at": "2026-12-17 09:21:21"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",

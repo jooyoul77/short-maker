@@ -1,0 +1,16 @@
+{
+  "rc": 0,
+  "seconds": 201,
+  "log": "D:\\shorts-maker\\output\\worker\\worker.log",
+  "outputs": [
+    "entrance_curtain_v1_cover.png",
+    "entrance_curtain_v1_final.mp4",
+    "entrance_curtain_v1_meta.txt",
+    "entrance_curtain_v1_order.json",
+    "entrance_curtain_v1_report.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-17 09:21:21"
+}
