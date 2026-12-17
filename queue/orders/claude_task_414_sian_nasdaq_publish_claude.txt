@@ -1,0 +1,75 @@
+# 작업 #413 — 12/18 나스닥 대반등 쇼츠 유튜브 1회 공개(+고정댓글·재생목록)
+
+작성: 금떵이 2026-12-18 06:05 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main)
+한 줄: 이미 만들어 둔 `sian_20261218_nasdaq_yt.mp4` 를 채널 **`숫자로 읽는 세상`** 에 **공개** 업로드하고 고정댓글·재생목록까지 끝낸 뒤 리포트를 보고한다. **업로드는 이 작업에서 딱 1회.**
+
+> 배경: 피클 원격 브라우저가 내려가 있어(05:25~06:00 다회 `unavailable`) 집 PC 로 넘긴 건이다.
+> 직행 레인 주문(`claude_task_413_sian_20261218_nasdaq_publish.txt`)은 **워커가 재시작 전이라 허용목록이 메모리에 옛 상태로 남아** `허용 목록에 없습니다: youtube_uploader.py` 로 실패했다(코드는 `1916cd2` 에 이미 올라가 있다 — 워커 재시작 뒤에는 직행으로도 돈다).
+
+## 0. 고정 규칙
+
+1. **금지**
+   - 두 번째 업로드·재시도 업로드 금지. `--force` 금지. `youtube_uploader.py` 리포트 파일(`output/youtube_uploader/sian_20261218_nasdaq_upload_report.json`) 삭제·수정 금지.
+   - `studio/**`·`tests/**`·`youtube_uploader.py` 수정 금지. `queue/**` 스테이징·커밋 금지. `git add -A` 금지.
+   - 드라이브 원본 mp4·meta·script 옮기기·지우기·수정 금지(읽기만). 다른 에피소드 업로드·비공개 전환 금지.
+   - 유료 API 호출 금지(이 작업에 필요 없음). 리틀리 등록 없음(이 영상은 제품 쇼츠가 아니다).
+   - 콘솔 에코에 이모지·`→` 금지(cp949). 화살표는 `->`.
+2. **상한**: 클로드 6턴 · 셸 10회 · 전체 25분. 넘기면 사실대로 적고 마감.
+3. **셸**: Git Bash, timeout 600000. 경로는 `G:/...` 로 주고 따옴표 유지.
+
+## 1. 이미 확인된 사실 (다시 조사하지 않는다)
+
+- 드라이브 `shorts-queue/rendered/`(`1SlKvv_3If1he7LB50XIrbbO1KB7_aBEX`)에 3개 파일이 있다.
+  - `sian_20261218_nasdaq_yt.mp4` — 17,239,439B · 65.08초 · 1080x1920@30 · h264+aac (원본 24.26MB 를 CRF21 로 재인코딩, PSNR Y 48.71dB)
+  - `sian_20261218_nasdaq_meta.txt` — `[제목]`·`[설명]`·`[고정댓글]` 섹션
+  - `sian_20261218_nasdaq_script.txt` — STT 게이트 비교용 발화 대본(479자, 컷1~7)
+- 업로더는 세로 영상을 자동 판별하고, 4프레임 + Whisper STT 게이트를 통과해야 업로드한다. 실패하면 아무것도 올리지 않고 `status=qc_failed` 로 끝난다(→ 그대로 보고).
+- 중복 가드: 같은 에피소드 리포트에 URL 이 있으면 `EXIT_DUP(3)` 으로 멈춘다. **정상 동작이므로 우회하지 않는다.**
+
+## 2. 절차
+
+### 2-1. 시작 확인 (1턴)
+```bash
+cd /d/shorts-maker && git pull --ff-only && git log --oneline -1
+ls -l "G:/내 드라이브/shorts-queue/rendered/sian_20261218_nasdaq_yt.mp4" \
+      "G:/내 드라이브/shorts-queue/rendered/sian_20261218_nasdaq_meta.txt" \
+      "G:/내 드라이브/shorts-queue/rendered/sian_20261218_nasdaq_script.txt"
+ls -l output/youtube_uploader/sian_20261218_nasdaq_upload_report.json 2>/dev/null || echo "NO_REPORT(정상)"
+```
+3개 파일이 다 있고 리포트가 없으면 다음으로 간다. 리포트가 **이미 있고 url 이 채워져 있으면 업로드하지 말고** 그 리포트를 그대로 보고한다(중복).
+
+### 2-2. 업로드 1회 (핵심)
+```bash
+cd /d/shorts-maker && python youtube_uploader.py \
+  --video "G:/내 드라이브/shorts-queue/rendered/sian_20261218_nasdaq_yt.mp4" \
+  --meta "G:/내 드라이브/shorts-queue/rendered/sian_20261218_nasdaq_meta.txt" \
+  --script "G:/내 드라이브/shorts-queue/rendered/sian_20261218_nasdaq_script.txt" \
+  --episode sian_20261218_nasdaq \
+  --channel "숫자로 읽는 세상" \
+  --visibility public \
+  --playlist "오늘의 경제 쇼츠" \
+  --ai-label yes --paid-promo no
+```
+- 창이 뜨는 headful 실행이다. 채널이 `숫자로 읽는 세상` 이 아니면 업로더가 스스로 중단한다(그대로 보고).
+- 종료코드: 0 완료 / 1 실패 / 2 로그인 필요 / 3 중복. **2나 1이면 재시도하지 말고** 화면 안내 문구·리포트 JSON 을 그대로 적어 보고한다. 로그인 시도 금지.
+- 실행이 끝나면 콘솔 마지막 JSON(리포트)을 그대로 옮겨 적는다(`url`·`status`·`pinned_comment`·`pin_check`·`pin_shot`·`qc.stt.ratio`).
+
+### 2-3. 결과 확인 (읽기만)
+```bash
+cd /d/shorts-maker && python - <<'PY'
+import json,pathlib
+p=pathlib.Path("output/youtube_uploader/sian_20261218_nasdaq_upload_report.json")
+d=json.loads(p.read_text(encoding="utf-8"))
+for k in ("ok","status","url","channel","visibility","pinned_comment","pin_check","pin_shot","extras","extras_missing","error"):
+    print(k,"=",d.get(k))
+print("stt=",(d.get("qc") or {}).get("stt",{}).get("ratio"),"frames_ok=",(d.get("qc") or {}).get("frames",{}).get("ok"))
+PY
+ls -l "G:/내 드라이브/shorts-queue/rendered/sian_20261218_nasdaq_pinned.png" 2>/dev/null || echo "NO_PIN_SHOT"
+```
+- `pin_shot` 이 채워졌고 드라이브에 `sian_20261218_nasdaq_pinned.png` 가 있으면 증빙 확보 완료(파일은 열어 보지 않는다).
+
+## 3. 보고 형식
+1. 맨 위 3줄: 공개 URL / 공개 상태 / 고정댓글 성공 여부(배지 확인 여부).
+2. 표: 제목·재생목록·AI 라벨·유료 프로모션·아동용·`extras_missing`·STT 유사도·프레임 검사.
+3. 오류가 있었으면 화면 안내 문구 원문 + 리포트 `error`.
+4. 마지막 줄에 `RESULT {"ok":true|false,"url":"...","pinned":true|false,"err":""}` 한 줄.
