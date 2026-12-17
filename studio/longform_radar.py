@@ -754,12 +754,12 @@ def selftest() -> int:
 
     cfg, note = load_targets()
     plan = build_plan(cfg)
-    check("1 config longform 로드", cfg is not None and not note and len(plan["keywords"]) == 15, note)
+    check("1 config longform 로드", cfg is not None and not note and len(plan["keywords"]) == 18, note)
     regs = {}
     for k in plan["keywords"]:
         regs[(k["region"], k["lang"])] = regs.get((k["region"], k["lang"]), 0) + 1
-    check("1 KR/US/GB/JP 4로케일", regs == {("KR", "ko"): 6, ("US", "en"): 3, ("GB", "en"): 3, ("JP", "ja"): 3}, str(regs))
-    check("1 예상 units(2회 검색 포함)", plan["est_units"] >= 3000, str(plan["est_units"]))
+    check("1 KR/US/GB/JP 4로케일", regs == {("KR", "ko"): 9, ("US", "en"): 3, ("GB", "en"): 3, ("JP", "ja"): 3}, str(regs))
+    check("1 예상 units(2회 검색 포함)", plan["est_units"] >= 3600, str(plan["est_units"]))
 
     try:
         raw = json.loads(TARGETS.read_text(encoding="utf-8"))

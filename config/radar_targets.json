@@ -91,7 +91,7 @@
     "min_interval_hours": 12
   },
   "longform": {
-    "_comment": "해외경제 롱폼(8~30분) 레이더. keyword 1개 = search.list 2회(medium+long, 200 units) = 15키워드 3,000 units/회. 8~30분 밖은 수집 단계에서 버린다. 키워드는 config/ref_categories.json -> categories.econ.longform_keywords 와 글자 그대로 같아야 한다(테스트가 검사).",
+    "_comment": "해외경제 롱폼(8~30분) 레이더. keyword 1개 = search.list 2회(medium+long, 200 units) = 18키워드 3,600 units/회. 8~30분 밖은 수집 단계에서 버린다. 키워드는 config/ref_categories.json -> categories.econ.longform_keywords 와 글자 그대로 같아야 한다(테스트가 검사).",
     "keywords": [
       {"keyword": "일본 경제 위기", "region": "KR", "lang": "ko"},
       {"keyword": "중국 경제 붕괴", "region": "KR", "lang": "ko"},
@@ -99,6 +99,9 @@
       {"keyword": "엔저 환율 전망", "region": "KR", "lang": "ko"},
       {"keyword": "유럽 독일 경제", "region": "KR", "lang": "ko"},
       {"keyword": "글로벌 경제 위기", "region": "KR", "lang": "ko"},
+      {"keyword": "엔화 폭락", "region": "KR", "lang": "ko"},
+      {"keyword": "일본 잃어버린 30년", "region": "KR", "lang": "ko"},
+      {"keyword": "해외 경제 다큐", "region": "KR", "lang": "ko"},
       {"keyword": "economy crisis documentary", "region": "US", "lang": "en"},
       {"keyword": "china economy collapse", "region": "US", "lang": "en"},
       {"keyword": "us debt crisis", "region": "US", "lang": "en"},
@@ -124,9 +127,9 @@
       "durations": ["medium", "long"],
       "per_keyword": 25,
       "per_channel": 20,
-      "max_keywords": 15,
+      "max_keywords": 18,
       "min_views": 10000,
-      "max_units_per_run": 3600,
+      "max_units_per_run": 4000,
       "min_interval_hours": 20,
       "top_n_report": 15,
       "channels_enabled": true

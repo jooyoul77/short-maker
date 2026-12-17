@@ -70,8 +70,8 @@ python -m studio.cli align --kit mop          # 자막 타이밍 다시
 
 ## 해외경제 롱폼 레이더(8~30분)
 
-쇼츠 레이더는 `videoDuration="short"` 라 8분 이상 영상이 검색 단계에서 잘린다. 그래서 롱폼만 보는 별도 CLI 를 둔다 — `config\radar_targets.json` 의 `longform` 블록(15키워드: KR/ko 6 · US/en 3 · GB/en 3 · JP/ja 3)을 읽어 `medium`+`long` 2회 검색(190일) 후 **480~1800초(8~30분)** 만 `data\longform_radar.db` 에 쌓고 `out\longform_latest.md`(상위 15편·키워드별 성적·언어권별·제목 문법·다음 단계)를 쓴다. 해외 다큐 채널 6곳(`@dwnews`·`@TheEconomist`·`@EconomicsExplained`·`@cnbc`·`@FinancialTimes`·`@NHKWORLDJAPAN`) 최신 업로드도 같이 본다.
-`python -m studio.longform_radar`(수집+리포트) · `--dry-run`(API 0회) · `--list` · `--only "엔저 환율 전망" --force`(1키워드) · `--report`(DB 만으로 재생성) · `--selftest` · `--no-channels`. 수동은 `92_longform_radar.bat`, 점검은 `93_longform_radar_smoke.bat`, 스케줄 등록은 `install_longform_radar_task.ps1`(매일 04:10 `shorts-longform-radar`). 쿼터는 쇼츠와 같은 파일을 공유하고(예상 3,050 units/회), 설계·운영은 `docs/specs/longform_radar.md`.
+쇼츠 레이더는 `videoDuration="short"` 라 8분 이상 영상이 검색 단계에서 잘린다. 그래서 롱폼만 보는 별도 CLI 를 둔다 — `config\radar_targets.json` 의 `longform` 블록(18키워드: KR/ko 9 · US/en 3 · GB/en 3 · JP/ja 3)을 읽어 `medium`+`long` 2회 검색(190일) 후 **480~1800초(8~30분)** 만 `data\longform_radar.db` 에 쌓고 `out\longform_latest.md`(상위 15편·키워드별 성적·언어권별·제목 문법·다음 단계)를 쓴다. 해외 다큐 채널 6곳(`@dwnews`·`@TheEconomist`·`@EconomicsExplained`·`@cnbc`·`@FinancialTimes`·`@NHKWORLDJAPAN`) 최신 업로드도 같이 본다.
+`python -m studio.longform_radar`(수집+리포트) · `--dry-run`(API 0회) · `--list` · `--only "엔저 환율 전망" --force`(1키워드) · `--report`(DB 만으로 재생성) · `--selftest` · `--no-channels`. 수동은 `92_longform_radar.bat`, 점검은 `93_longform_radar_smoke.bat`, 스케줄 등록은 `install_longform_radar_task.ps1`(매일 04:10 `shorts-longform-radar`). 쿼터는 쇼츠와 같은 파일을 공유하고(예상 3,654 units/회), 설계·운영은 `docs/specs/longform_radar.md`.
 
 ## 화질 업스케일·컷 연속성(Phase 14)
 

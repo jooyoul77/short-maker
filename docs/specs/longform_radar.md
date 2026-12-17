@@ -21,18 +21,19 @@
 | 쿼터 | `studio/state/radar_quota.json` | **같은 파일을 공유**(하루 10,000 units 안전선) |
 | 스케줄 | 매일 03:30 `shorts-radar-daily` | 매일 **04:10** `shorts-longform-radar` |
 
-## 2. 키워드 (15개 · 4로케일)
+## 2. 키워드 (18개 · 4로케일)
 
 `config/radar_targets.json` 의 `longform.keywords` 가 정본이고,
 `config/ref_categories.json` 의 `categories.econ.longform_keywords` 가 **글자 그대로 같아야** 한다(테스트가 검사).
 
 | 로케일 | 키워드 |
 |---|---|
-| KR/ko (6) | 일본 경제 위기 · 중국 경제 붕괴 · 미국 부채 이자 · 엔저 환율 전망 · 유럽 독일 경제 · 글로벌 경제 위기 |
+| KR/ko (9) | 일본 경제 위기 · 중국 경제 붕괴 · 미국 부채 이자 · 엔저 환율 전망 · 유럽 독일 경제 · 글로벌 경제 위기 · 엔화 폭락 · 일본 잃어버린 30년 · 해외 경제 다큐 |
 | US/en (3) | economy crisis documentary · china economy collapse · us debt crisis |
 | GB/en (3) | japan yen crisis · global debt crisis · europe economy crisis |
 | JP/ja (3) | 日本経済 危機 · 円安 解説 · 中国経済 崩壊 |
 
+- `엔화 폭락`·`일본 잃어버린 30년`·`해외 경제 다큐` 는 12-18 수집 표본(`downloads/overseas_econ_harvest.json`)에서 실제로 상위권을 만든 질의라 추가했다(상위 15편 중 5편).
 - 로케일을 나눈 이유: `regionCode`/`relevanceLanguage` 가 같으면 유튜브가 같은 결과를 주므로, **미국·영국·일본 현지 검색 결과**를 각각 받아야 현지 다큐 채널이 잡힌다.
 - `economy crisis documentary` 처럼 documentary 를 붙인 질의는 다큐 포맷(8~30분)을 노린 것이다.
 
@@ -46,14 +47,14 @@
 
 | 항목 | 계산 | units |
 |---|---|---|
-| 롱폼 검색 | 15키워드 × 2회(medium+long) × 100 | 3,000 |
+| 롱폼 검색 | 18키워드 × 2회(medium+long) × 100 | 3,600 |
 | videos.list | 키워드당 ≤2회 | ~30 |
 | channels.list | 구독자 조회 | ~15 |
 | 다큐 채널 | 6 × 3 | ~18 |
-| **롱폼 합계** | | **~3,050** |
+| **롱폼 합계** | | **~3,660** |
 | 쇼츠 레이더(03:30) | 15키워드 × 100 | 1,500 |
 | ref_batch(04:30) | 영상 조회 위주 | ~50 |
-| **하루 합계** | | **~4,600 / 9,000** |
+| **하루 합계** | | **~5,200 / 9,000** |
 
 - 같은 `studio/state/radar_quota.json` 을 쓰므로 롱폼이 먼저 돌아도 쇼츠가 남은 양을 보고 스스로 멈춘다.
 - `min_interval_hours = 20` 이라 실수로 두 번 돌아도 한 번만 수집한다(`--force` 로 무시).
@@ -116,7 +117,7 @@ schtasks /Query /TN shorts-longform-radar /V /FO LIST
 | `pytest tests/test_longform_radar.py` | **27 passed** (네트워크 0) |
 | `pytest tests/test_ref_batch_384.py` + 374/375/analyzer_373 | **80 passed** (기존 계약 유지) |
 | `python -m studio.longform_radar --selftest` | **ALL PASS** (16항목) |
-| `python -m studio.longform_radar --dry-run` | rc 0, `키워드 15개 · 채널 6개 · 예상 3048 units` |
+| `python -m studio.longform_radar --dry-run` | rc 0, `키워드 18개 · 채널 6개 · 예상 3654 units` |
 | 실 API 수집 | **이 환경에서는 미실행**(`studio/.env` 의 `YOUTUBE_API_KEY` 없음) → 집 PC에서 `--only "엔저 환율 전망" --force` 로 1키워드 스모크 후 전체 실행 권장 |
 
 ## 8. 남은 일 (다음 작업 후보)

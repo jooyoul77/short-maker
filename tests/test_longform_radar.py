@@ -26,11 +26,11 @@ def test_longform_config_present():
     cfg, note = lr.load_targets()
     assert cfg is not None and note == ""
     kws = cfg["keywords"]
-    assert len(kws) == 15
+    assert len(kws) == 18
     locales = {}
     for k in kws:
         locales[(k["region"], k["lang"])] = locales.get((k["region"], k["lang"]), 0) + 1
-    assert locales == {("KR", "ko"): 6, ("US", "en"): 3, ("GB", "en"): 3, ("JP", "ja"): 3}
+    assert locales == {("KR", "ko"): 9, ("US", "en"): 3, ("GB", "en"): 3, ("JP", "ja"): 3}
     opts = cfg["options"]
     assert opts["durations"] == ["medium", "long"]
     assert opts["min_seconds"] == 480 and opts["max_seconds"] == 1800
@@ -40,7 +40,7 @@ def test_longform_config_present():
 def test_longform_mandated_keywords():
     cfg, _ = lr.load_targets()
     words = {k["keyword"] for k in cfg["keywords"]}
-    for want in ("일본 경제 위기", "중국 경제 붕괴", "미국 부채 이자", "엔저 환율 전망", "유럽 독일 경제",
+    for want in ("일본 경제 위기", "중국 경제 붕괴", "미국 부채 이자", "엔저 환율 전망", "유럽 독일 경제", "엔화 폭락",
                  "economy crisis documentary", "china economy collapse", "us debt crisis", "japan yen crisis",
                  "日本経済 危機", "円安 解説"):
         assert want in words, want
@@ -51,7 +51,7 @@ def test_config_matches_ref_categories():
     cats = json.loads((ROOT / "config" / "ref_categories.json").read_text(encoding="utf-8"))
     want = {(k["keyword"], k["region"], k["lang"]) for k in radar["longform"]["keywords"]}
     have = {(k["keyword"], k["region"], k["lang"]) for k in cats["categories"]["econ"]["longform_keywords"]}
-    assert want == have and len(want) == 15
+    assert want == have and len(want) == 18
     # 쇼츠 레이더 쪽 15키워드 상한은 그대로(#384 계약 보호)
     assert len(radar["keywords"]) == 15
     assert radar["options"]["max_keywords"] >= len(radar["keywords"])
@@ -61,8 +61,8 @@ def test_config_matches_ref_categories():
 def test_build_plan_units_and_filters():
     cfg, _ = lr.load_targets()
     plan = lr.build_plan(cfg)
-    assert len(plan["keywords"]) == 15 and len(plan["channels"]) == 6
-    assert plan["est_units"] == 15 * 2 * 100 + 15 * 2 + 6 * 3
+    assert len(plan["keywords"]) == 18 and len(plan["channels"]) == 6
+    assert plan["est_units"] == 18 * 2 * 100 + 18 * 2 + 6 * 3
     assert lr.build_plan(cfg, max_keywords=3)["keywords"][0]["keyword"] == "일본 경제 위기"
     assert len(lr.build_plan(cfg, max_keywords=3)["keywords"]) == 3
     only = lr.build_plan(cfg, only="円安 解説")
@@ -263,7 +263,7 @@ def test_main_dry_run_no_network(monkeypatch, iso, capsys):
     monkeypatch.setattr(radar, "yt_get", boom)
     assert lr.main(["--dry-run"]) == 0
     out = capsys.readouterr().out
-    assert "키워드 15개" in out and "예상" in out
+    assert "키워드 18개" in out and "예상" in out
     assert lr.main(["--list"]) == 0
     assert not (iso / "lf.db").exists()
 
@@ -372,7 +372,7 @@ def test_describe_lines():
     cfg, _ = lr.load_targets()
     plan = lr.build_plan(cfg)
     lines = lr.describe(plan, "", {"units": 0}, {})
-    assert "롱폼 레이더" in lines[0] and len([ln for ln in lines if ln.strip().startswith("키워드:")]) == 15
+    assert "롱폼 레이더" in lines[0] and len([ln for ln in lines if ln.strip().startswith("키워드:")]) == 18
 
 
 def test_selftest_all_pass():
