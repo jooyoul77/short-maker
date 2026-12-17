@@ -12,6 +12,7 @@ from pathlib import Path
 from . import config, checks
 
 CAPTCHA = checks.CAPTCHA_WORDS
+POST_URL_RE = re.compile(r"(?:logNo=\d+|blog\.naver\.com/[A-Za-z0-9_-]+/\d+)")
 
 
 def write_manuscript(out_dir: Path, draft: dict, asg: dict, images: list[tuple[str, Path]], rules_hash: str,
@@ -90,11 +91,15 @@ def run_poster(manuscript: Path, runner=None) -> dict:
 
 
 def classify(res: dict) -> str:
-    """ok | needs_login | captcha_detected | retryable"""
+    """ok | publish_unverified | needs_login | captcha_detected | retryable"""
     rep = res.get("report") or {}
     blob = json.dumps(rep, ensure_ascii=False) + str(res.get("stderr", ""))
-    if res.get("code") == 0 and rep.get("ok", True):
-        return "ok"
+    if res.get("code") == 0 and rep.get("ok", True) and not rep.get("error"):
+        if POST_URL_RE.search(str(rep.get("url") or "")):
+            return "ok"
+        if rep.get("status") == "scheduled" and rep.get("reserved"):
+            return "ok"
+        return "publish_unverified"
     if res.get("code") == 2 or rep.get("status") == "needs_login" or "nid.naver.com" in blob:
         return "needs_login"
     if any(w in blob for w in CAPTCHA):
@@ -121,7 +126,13 @@ def publish(manuscript: Path, title: str, keyword: str, *, runner=None, rss=rss_
     if kind == "ok":
         return {"state": "published", "attempts": attempts, "error_code": "", "url": rep.get("url") or "", "report": rep}
     code = kind if kind in ("needs_login", "captcha_detected") else "publish_failed"
-    return {"state": "failed", "attempts": attempts, "error_code": code, "url": "", "report": rep,
+    if kind == "publish_unverified":
+        err = "발행 클릭만 되고 글 주소(logNo)가 없음 — 네이버 글 관리에서 확인 필요"
+    elif kind == "retryable":
+        err = str(rep.get("error") or "")[:200]
+    else:
+        err = ""
+    return {"state": "failed", "attempts": attempts, "error_code": code, "url": "", "error": err, "report": rep,
             "screenshot": rep.get("screenshot") or ""}
 
 

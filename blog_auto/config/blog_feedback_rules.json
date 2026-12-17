@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updated_at": "2026-12-13",
+  "updated_at": "2026-12-17",
   "source": "muse 2026-12-13 자동 감수 합의",
   "rules": [
     {"id": "F-001", "scope": "all", "rule": "첫 줄은 스펙·할인율이 아니라 그 물건이 없을 때 겪는 불편 1줄", "severity": "warn", "check": "free_text"},
@@ -20,7 +20,7 @@
     {"id": "F-030", "scope": "magazine", "rule": "매거진은 쿠팡 링크·링크 카드·대가성 문구 0건, 에디터 레터 + INDEX 비교표 + ITEM 01~04", "severity": "block", "check": "no_affiliate"},
     {"id": "F-031", "scope": "magazine", "rule": "매거진 본문 700~900자", "severity": "block", "check": "length"},
     {"id": "F-040", "scope": "blogger_econ", "rule": "시세 나열 금지. 그날 핵심 키워드 1개를 이야기로: 지표표 → 왜 지금 터졌나 → 배경 1문단 → 내 지갑·투자엔 무슨 뜻인가", "severity": "warn", "check": "free_text"},
-    {"id": "F-041", "scope": "blogger_econ", "rule": "블로거 본문 700~1,000자, 쿠팡 링크 0건", "severity": "block", "check": "length"},
+    {"id": "F-041", "scope": "blogger_econ", "rule": "블로거 본문 1,300~2,000자, 쿠팡 링크 0건", "severity": "block", "check": "length"},
     {"id": "F-042", "scope": "blogger_econ", "rule": "RSS·검색 결과에 없는 수치는 쓰지 않는다", "severity": "block", "check": "number_grounding"},
     {"id": "M-001", "scope": "all", "rule": "본문의 수치·가격은 실행일에 확인된 원본 값과 같아야 한다. 콤마·단위·반올림 같은 형식만 다를 수 있고, 원본에 없는 수치는 쓰지 않는다. 합계·차액은 원본 값으로 계산해 맞춘다.", "severity": "block", "check": "number_grounding"},
     {"id": "M-002", "scope": "all", "rule": "링크는 원본과 같아야 한다. 쿠팡 링크는 인벤토리에 저장된 그 상품 링크를 그대로 쓰고(subId만 허용), 정보글·매거진에는 쿠팡 링크를 넣지 않는다.", "severity": "block", "check": "link_original"},

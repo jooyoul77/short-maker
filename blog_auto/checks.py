@@ -355,14 +355,14 @@ def run_checks(draft: dict, slot: str, fb: dict, facts=None, image_count: int | 
         if notice:
             add("CHK-NOAFF2", "no_affiliate", "block", "정보글에 대가성 문구가 있음")
     if len(tags) != 5:
-        add("CHK-TAG", "tag_count", "block", f"태그 {len(tags)}개 (5개여야 함)")
+        add("CHK-TAG", "tag_count", "block", f"태그 {len(tags)}개 (5개여야 함)", fix="tags 를 정확히 5개로")
     if not title or len(title) > 100:
         add("CHK-TITLE", "title_longtail", "block", f"제목 길이 {len(title)}자")
     elif info["platform"] == "naver" and not any(k in title for k in TITLE_PATTERNS):
         add("CHK-TITLE2", "title_longtail", "warn", "제목에 검색형 패턴(단점·비교·vs·차이·사용법·주의점) 없음")
     has_table = bool(draft.get("table_rows")) and len(draft["table_rows"]) >= 2
     if not has_table:
-        add("CHK-TABLE", "table_required", "block", "비교표 없음")
+        add("CHK-TABLE", "table_required", "block", "비교표 없음", fix="facts 수치로 table_rows 2행 이상 추가")
     said, listed = count_items(body)
     if said and listed and said != listed:
         add("CHK-ITEMS", "free_text", "warn", f"본문은 {said}개라 했는데 리스트 {listed}개")

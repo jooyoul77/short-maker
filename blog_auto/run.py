@@ -299,7 +299,7 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
             return end("published")
         if r["state"] == "already_published":
             return end("already_published")
-        return end("failed", r["error_code"], "발행 실패")
+        return end("failed", r["error_code"], r.get("error") or "발행 실패")
     # blogger
     graphs = images.econ_charts(out_dir, d.get("table_rows") or []) if not any(k.startswith("graph") for k, _ in img["files"]) else []
     urls = None

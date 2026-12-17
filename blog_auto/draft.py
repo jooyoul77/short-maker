@@ -105,17 +105,36 @@ def muse_warnings(rv: dict | None) -> list[str]:
 SAFE_LINE = "[안전모드] 링크·URL·구매 유도·가격 비교·대가성 문구를 넣지 않는다. 정보·사용법·주의점만 쓴다."
 
 
-def _len_range(ck: dict) -> tuple[int, int]:
+REPAIR_HINTS = {
+    "CHK-TABLE": "표(table_rows)를 facts 수치로 2행 이상 채운다",
+    "CHK-TAG": "tags 를 정확히 5개로 맞춘다",
+}
+STRUCTURAL = {"CHK-LEN", "CHK-TABLE", "CHK-TAG"}
+
+
+def _len_range(ck: dict, slot: str = "", fb: dict | None = None) -> tuple[int, int]:
     for v in ck.get("block", []):
         m = re.search(r"허용 (\d+)~(\d+)", str(v.get("msg", "")))
         if v.get("rule_id") == "CHK-LEN" and m:
             return int(m.group(1)), int(m.group(2))
+    if slot and fb:
+        try:
+            r = feedback.chars_range(fb, slot)
+        except Exception:
+            r = None
+        if r:
+            return int(r[0]), int(r[1])
     return 400, 600
 
 
-def _repair_once(gen, system: str, draft: dict, ck: dict, facts: dict, safe: bool) -> dict | None:
-    lo, hi = _len_range(ck)
-    rp = (config.PROMPT_DIR / "repair.md").read_text(encoding="utf-8").replace("{min}", str(lo)).replace("{max}", str(hi))
+def _repair_once(gen, system: str, draft: dict, ck: dict, facts: dict, safe: bool, slot: str = "", fb: dict | None = None) -> dict | None:
+    lo, hi = _len_range(ck, slot, fb)
+    rp = (config.PROMPT_DIR / "repair.md").read_text(encoding="utf-8").replace("{min}", f"{lo:,}").replace("{max}", f"{hi:,}")
+    hints = [REPAIR_HINTS[v["rule_id"]] for v in ck.get("block", []) if v.get("rule_id") in REPAIR_HINTS]
+    if any(v.get("rule_id") == "CHK-LEN" for v in ck.get("block", [])):
+        hints.append(f"본문을 {lo:,}~{hi:,}자로 보강한다")
+    if hints:
+        rp += "\n- " + "\n- ".join(dict.fromkeys(hints))
     rp += "\n\n[facts]\n" + facts_text(facts) + "\n\n[원고]\n" + json.dumps(draft, ensure_ascii=False)
     return _gen(gen, system + "\n\n" + rp + (("\n" + SAFE_LINE) if safe else ""))
 
@@ -125,7 +144,7 @@ def _repairable(ck: dict, lblock: list, rv: dict | None) -> bool:
     blk = ck.get("block", [])
     if lblock:
         return False
-    if len(blk) == 1 and blk[0].get("rule_id") == "CHK-LEN":
+    if blk and {v.get("rule_id") for v in blk} <= STRUCTURAL:
         return True
     return not blk and isinstance((rv or {}).get("muse"), dict) and rv["muse"].get("title_topic") == "mismatch"
 
@@ -170,7 +189,7 @@ def _make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=loca
         needs = bool(ck["block"] or lblock)
         if not needs and not repaired and _repairable(ck, lblock, rv):   # 제목 불일치(경고)도 1회 보강 시도
             repaired = True
-            nd = _repair_once(gen, system, draft, ck, facts, safe)
+            nd = _repair_once(gen, system, draft, ck, facts, safe, slot=slot, fb=fb)
             revisions += 1
             if nd:
                 ck2 = checks.run_checks(nd, slot, fb, facts, asg=asg, safe=safe, keyword=keyword)
@@ -182,7 +201,7 @@ def _make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=loca
             return {"draft": draft, "status": "ok", "checks": ck, "review": rv, "warnings": warnings, "revisions": revisions, "subid_added": subids}
         if rnd == 2:
             if _repairable(ck, lblock, rv):   # #295: 길이·제목 위반만 남았으면 1회만 더 보강
-                nd = _repair_once(gen, system, draft, ck, facts, safe)
+                nd = _repair_once(gen, system, draft, ck, facts, safe, slot=slot, fb=fb)
                 revisions += 1
                 if nd:
                     draft = nd
@@ -197,7 +216,7 @@ def _make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=loca
             return {"draft": draft, "status": "fact_check_failed" if only_num else "review_failed", "checks": ck,
                     "review": rv, "warnings": warnings, "revisions": revisions, "subid_added": subids,
                     "local_block": lblock, "block_summary": block_summary(ck.get("block"), lblock)}
-        lines = [f"- {v['rule_id']} {v['msg']}" for v in ck["block"]] + \
+        lines = [f"- {v['rule_id']} {v['msg']}" + (f" → {v['fix']}" if v.get("fix") else "") for v in ck["block"]] + \
                 [f"- {v.get('rule_id')} '{v.get('quote','')}' → {v.get('fix','')}" for v in lblock]
         rp = ((config.PROMPT_DIR / "revise.md").read_text(encoding="utf-8") + "\n[위반]\n" + "\n".join(lines)
               + f"\n\n[facts]\n{facts_text(facts)}\n\n[원고]\n{json.dumps(draft, ensure_ascii=False)}")
