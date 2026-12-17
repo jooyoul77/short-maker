@@ -1,7 +1,8 @@
 수정 대상: blog_auto/draft.py (이 파일만)
 설계서: docs/specs/395_blog_auto_fail_reason.md §3-A·§3-B
 
-1) `local_violations` 함수와 `muse_warnings` 함수 사이에 새 함수를 추가한다.
+[이미 적용됨 - 1)은 다시 하지 말 것. block_summary 함수는 이미 draft.py 에 있다. 2)·3)만 수행. 이전 시도는 1)에서 턴을 다 써서 반환문 수정이 FAILED KeyError 'local_block' 으로 남았다.]
+1) (완료) `local_violations` 함수와 `muse_warnings` 함수 사이에 새 함수를 추가한다.
 ```
 def block_summary(block, local_block, limit: int = 200) -> str:
     """review_failed/fact_check_failed 차단 사유 1줄 요약(결정론 block + 로컬 LLM block)."""
