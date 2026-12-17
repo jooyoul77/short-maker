@@ -1,0 +1,59 @@
+[청크 14a/16] 파일 studio/fusion/remotion/src/three3d/EconStage3D.tsx 를 **edit** 도구로 5번 고친다(구도 수정). 다른 파일 금지.
+
+관찰된 문제(집 PC 렌더 스틸): 오른쪽 끝 빨간 기둥·`1,356원` 라벨이 화면 밖으로 잘리고, 이웃 숫자 라벨이 겹치고, 마지막 기둥 숫자가 종가 카드와 중복된다.
+
+(1) `old`
+```
+  sprite.scale.set(2.6, 0.98, 1);
+```
+`new`
+```
+  sprite.scale.set(2.15, 0.8, 1);
+```
+
+(2) `old`
+```
+  camera.position.set(9.2, 6.8, 15.2);
+  camera.lookAt(0, 3.1, 0);
+```
+`new`
+```
+  camera.position.set(3.4, 6.8, 16.6);
+  camera.lookAt(0.4, 3.5, 0);
+```
+
+(3) `old`
+```
+    const label = makeLabel(last ? `${fmt(row.value)}원` : fmt(row.value), last);
+    label.position.set(mesh.position.x, 1.2, 0);
+```
+`new`
+```
+    const label = makeLabel(fmt(row.value), last);
+    label.position.set(mesh.position.x, 1.2, 0);
+    label.visible = !last;
+```
+
+(4) `old`
+```
+    camera.position.set(9.2 - 2.8 * push + Math.sin(t * Math.PI) * 0.6, 6.8 - 2.2 * push, 15.2 - 2.6 * push);
+    camera.lookAt(0, 3.1, 0);
+```
+`new`
+```
+    camera.position.set(3.4 - 0.8 * push + Math.sin(t * Math.PI) * 0.5, 6.8 - 1.0 * push, 16.6 - 1.4 * push);
+    camera.lookAt(0.4, 3.5, 0);
+```
+
+(5) `old`
+```
+      bar.label.position.y = h + 0.75;
+```
+`new`
+```
+      bar.label.position.y = h + 0.72 + (i % 2) * 0.4;
+```
+
+- 각 `old` 는 파일 안에서 정확히 1곳이다. 색·조명·길이·재질 값은 건드리지 않는다.
+- `last` 변수는 다른 곳에서 계속 쓰이므로 지우지 않는다.
+- 5개를 모두 끝내고 done 을 낸다(중간에 멈추면 앞의 수정만 남아 구도가 어긋난다).

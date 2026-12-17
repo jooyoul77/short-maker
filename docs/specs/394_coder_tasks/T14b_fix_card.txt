@@ -1,0 +1,15 @@
+[청크 14b/16] 파일 studio/fusion/remotion/src/three3d/Econ3DVideo.tsx 를 **edit** 도구로 1번 고친다. 다른 파일 금지.
+
+종가 카드가 화면 오른쪽 **아래**에서 빨간 기둥과 겹친다. 위쪽은 비어 있으므로 카드를 위로 올린다.
+
+`old`
+```
+          position: "absolute", right: 110, bottom: 150, textAlign: "right",
+```
+`new`
+```
+          position: "absolute", right: 110, top: 150, textAlign: "right",
+```
+
+- 이 1줄만 바꾼다(폰트·색·문구·애니메이션 값은 그대로).
+- 성공하면 바로 done.
