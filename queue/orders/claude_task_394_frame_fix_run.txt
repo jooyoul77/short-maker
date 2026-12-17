@@ -1,0 +1,38 @@
+# 작업 #394 (3/3) — Econ3D 구도 수정(T14) + 재렌더 — 클로드 0줄 원칙
+
+작성: 금떵이 2026-12-17 KST · 리포 `D:\shorts-maker`(main) · 시작 전 `git pull --ff-only`
+성격: 수정도 **무료 체인**(`docs/specs/394_coder_tasks/T14_fix_frame.txt`)이 한다. 클로드는 실행·확인·보고만.
+한 줄: 1차 성공 렌더의 스틸에서 (a) 오른쪽 끝 기둥·라벨이 화면 밖으로 잘리고 (b) 종가 카드가 기둥 위에 겹치고 (c) 이웃 숫자 라벨이 겹치는 문제가 보였다. T14 로 카메라·라벨·카드 위치만 고쳐 **다시 렌더**하고 드라이브에 덮어쓴다.
+
+## 1. 수정 (무료 체인, 1회)
+
+```
+cd /d/shorts-maker && studio/.venv/Scripts/python.exe -m studio.fallback_coder --task docs/specs/394_coder_tasks/T14_fix_frame.txt --cloud-first --max-turns 5
+```
+- rc=0 이 아니면 `out/394_fix2.log` 마지막 5줄을 보고서에 적고 **멈춘다**(렌더 금지).
+
+## 2. 검증
+
+```
+cd /d/shorts-maker && studio/.venv/Scripts/python.exe -m pytest tests/test_three3d_394.py -q
+```
+- **25 passed** 여야 한다(구도 수치는 테스트 대상이 아니므로 통과해야 정상).
+
+## 3. 재렌더 (Bash 1회, 타임아웃 600000ms)
+
+```
+cd /d/shorts-maker && studio/.venv/Scripts/python.exe scripts/three3d_smoke.py --drive-dir "G:/내 드라이브/shorts-queue/3d_exp"
+```
+- 기대: `RESULT {"ok": true, ...}` rc 0, `gate.checks` 6개 모두 true, `drive_files` 5개.
+- 실패하면 스크립트를 고치지 말고 `RESULT` 의 `error`·`*_tail` 만 보고서에 옮긴다.
+
+## 4. 보고·커밋
+
+1. `docs/reports/394_smoke_report.md` 를 **갱신**(덮어쓰기): 2차 결과 RESULT 원문 1줄, mp4/스틸 바이트, `gate.checks`, `gl`, `render_seconds`, 드라이브 파일. 맨 위 3줄 요약에 "2차(구도 수정) 결과"를 적는다.
+2. stage: `git add studio/fusion/remotion/src/three3d docs/specs/394_coder_tasks/T14_fix_frame.txt docs/reports/394_smoke_report.md` (`git add -A`·`queue/` 스테이징 금지)
+3. `studio/.venv/Scripts/python.exe tools/git_push_locked.py -m "fix(394): Econ3D 카메라·라벨·종가 카드 구도 수정 + 2차 스모크 렌더"`
+4. 마지막 출력 1줄: `RESULT {"ok":true,"task":"394","stage":"smoke2","gl":"...","gate":"6/6","files":5}`
+
+## 5. 클로드(light) 레인이 받았다면
+
+정상이다. §1~§4 그대로. 3번 Bash 호출에 반드시 `timeout: 600000` 을 준다.
