@@ -108,12 +108,13 @@ def test_gl_flags_map_like_gpu_py(smoke):
 
 def test_still_and_render_args(smoke):
     still = smoke.still_args(45, "x.png")
-    assert still[0] == "still"
+    assert still[:2] == ["remotion", "still"], "npx remotion still 이어야 한다(그냥 npx still 은 다른 패키지가 돈다)"
     assert "src/index.ts" in still and "Econ3D" in still
     assert "--frame=45" in still
     assert "--concurrency=1" in still
     render = smoke.render_args("o.mp4", "swangle")
-    assert render[0] == "render"
+    assert render[:2] == ["remotion", "render"], "npx remotion render 이어야 한다"
+    assert not any(a.startswith("--") for a in render[:2])
     assert "Econ3D" in render
     assert "--gl=swangle" in render
     assert "--concurrency=1" in render
@@ -125,8 +126,10 @@ def test_plan_does_not_execute_anything(smoke):
     plan = smoke.plan()
     assert plan["task"] == "394"
     assert plan["install"][1] == "install"
-    assert [p[1] for p in plan["stills"]] == ["still"] * 4
-    assert [p[1] for p in plan["render"]] == ["render"] * 3
+    assert [p[1] for p in plan["stills"]] == ["remotion"] * 4
+    assert [p[2] for p in plan["stills"]] == ["still"] * 4
+    assert [p[1] for p in plan["render"]] == ["remotion"] * 3
+    assert [p[2] for p in plan["render"]] == ["render"] * 3
     assert len(plan["render"]) == 3
     assert plan["cache"].replace("\\", "/") == "D:/cache"
 

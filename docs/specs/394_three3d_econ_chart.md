@@ -132,7 +132,15 @@ studio\.venv\Scripts\python.exe scripts\three3d_smoke.py --drive-dir "G:/내 드
 `git revert <보고서 sha>` — 실험 코드는 `src/three3d/`·`scripts/three3d_smoke.py`·`tests/test_three3d_394.py`·
 `docs/specs/394_*` 에만 있고 기존 `FusionVideo` 경로는 건드리지 않는다(`Root.tsx` 3줄 추가뿐).
 
-## 10. 다음 확장 1줄 메모
+## 10. 실주행 기록 (2026-12-17 1차)
+
+- `npm install`(D:\cache\npm) 과 `tsc --noEmit` 은 **통과**했다.
+- 스틸 단계에서 실패: 명령이 `npx still ...` 으로 나가 npm 의 `still` 패키지가 돌았다(`Missing required arguments: o`).
+  Remotion CLI 는 **`npx remotion still|render`** 이다. 이 실수는 `still_args`/`render_args` 에 `remotion` 토큰이 빠진 설계 누락이었고,
+  1차 테스트가 `still[0] == "still"` 만 봐서 놓쳤다. → T13 청크로 고치고 테스트를 `[:2] == ["remotion","still"]` 로 조인다.
+- 교훈: 외부 CLI 인자 계약은 **바이너리 이름까지** 테스트로 고정한다.
+
+## 11. 다음 확장 1줄 메모
 
 `오늘의 리빙픽` 3D 세트장은 이 `EconStage3D` 골격(평면 바닥 + 박스 소품 + 스프라이트 라벨 + 단조 카메라)에
 Blockbench `.glb` 로더를 붙이면 그대로 확장된다 — 단 `.glb` 는 3~12MB 이므로 `public/`(gitignore)에 두고

@@ -1,0 +1,33 @@
+[청크 13/14] 파일 scripts/three3d_smoke.py 를 **edit** 도구로 2번 고친다. 다른 파일 금지.
+
+**원인(실주행에서 확인)**: `npx still ...`/`npx render ...` 로 실행돼 Remotion 이 아니라 npm 의 엉뚱한 `still` 패키지가 돌았다(`Missing required arguments: o`). Remotion CLI 는 `npx remotion still|render` 이다.
+
+(1) `old`
+```
+def still_args(frame: int, out) -> list[str]:
+    return ["still", "src/index.ts", COMPOSITION, str(out), "--frame=" + str(frame),
+            "--concurrency=1", "--overwrite", *gl_flags("angle")]
+```
+`new`
+```
+def still_args(frame: int, out) -> list[str]:
+    return ["remotion", "still", "src/index.ts", COMPOSITION, str(out), "--frame=" + str(frame),
+            "--concurrency=1", "--overwrite", *gl_flags("angle")]
+```
+
+(2) `old`
+```
+def render_args(out, mode: str = "angle") -> list[str]:
+    return ["render", "src/index.ts", COMPOSITION, str(out), "--concurrency=1",
+            "--muted", "--codec=h264", "--overwrite", *gl_flags(mode)]
+```
+`new`
+```
+def render_args(out, mode: str = "angle") -> list[str]:
+    return ["remotion", "render", "src/index.ts", COMPOSITION, str(out), "--concurrency=1",
+            "--muted", "--codec=h264", "--overwrite", *gl_flags(mode)]
+```
+
+- 두 함수 말고는 아무것도 바꾸지 않는다(`plan()` 은 `[npx] + still_args(...)` 라서 자동으로 `npx remotion still` 이 된다).
+- 테스트가 `still[:2] == ["remotion", "still"]`, `render[:2] == ["remotion", "render"]` 를 검사한다.
+- 2번 모두 성공하면 바로 done. 실패하면 몇 번이 실패했는지와 오류 1줄만 보고한다.
