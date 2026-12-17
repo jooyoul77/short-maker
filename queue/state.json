@@ -7732,12 +7732,18 @@
     "qk_230d5672295cc7c9": {
       "name": "claude_task_414_sian_nasdaq_publish_claude.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:26384:2026-12-18T04:09:45",
+        "pid": 26384,
+        "acquired_at": "2026-12-18 06:03:07",
+        "expires_at": "2026-12-18 06:13:07",
+        "renewed_at": "2026-12-18 06:03:07"
+      },
       "created_at": "2026-12-18 06:03:04",
-      "updated_at": "2026-12-18 06:03:04",
+      "updated_at": "2026-12-18 06:03:07",
       "pending_since": "2026-12-18 06:03:04",
       "next_retry_at": null,
       "last_error": null,
