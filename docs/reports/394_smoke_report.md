@@ -1,12 +1,13 @@
-# 394 스모크 보고 (2차: 구도 수정)
-- 2차(구도 수정) 결과: T14a rc=0, T14b rc=0, pytest 25 passed, 렌더 ok(gate 6/6, gl=angle).
-- 참고: 1~4번 수정은 스냅샷 커밋(HEAD)에 이미 포함돼 checkout 이 되돌리지 못했고, 이번에 5번(라벨 y)과 카드 위치(top:150)가 추가돼 5곳 모두 반영됨.
-- 메모: 구도 육안 확인은 스틸(Drive 3d_exp)로 별도 필요.
+# 394 스모크 리포트 (3차)
+- 3차: 종가 카드 패널 적용 (차트 좌측 정렬, 카드 배경 패널)
+- 렌더 성공, 게이트 6/6 통과, 드라이브 파일 5개 업로드
+- T15 rc=0, pytest 25 passed
 
 ## 상세
-- git diff --stat(HEAD 기준): Econ3DVideo.tsx 1줄, EconStage3D.tsx 1줄
-- RESULT: ok=true, task=394, gl=angle, gl_attempts=1, render_seconds=48.6, seconds=50.1
-- mp4: econ3d_394.mp4 3369981 bytes
-- 스틸: f000 217677 / f045 218060 / f120 250044 / f210 263850 bytes
+- grep 확인: lookAt(1.9, 3.5, 0)=2, "18.0"=2, rgba(11, 18, 32, 0.82)=1, fontSize: 100=1
+- RESULT: ok=true, task=394, gl=angle (gl_attempts 1), render_seconds=48.1, seconds=49.6
+- mp4: econ3d_394.mp4 3,085,287 bytes (sha256 4b85d5c5c144e413), 1920x1080, 240프레임, 30fps, motion 14.297, black 0
+- 스틸: f000 190,050 / f045 198,370 / f120 226,934 / f210 237,432 bytes
 - gate.checks: accent, black, dims, flat, luma, motion 모두 true
-- drive_files(5): econ3d_394.mp4, f000, f045, f120, f210 png
+- drive_files: econ3d_394.mp4, econ3d_394_f000.png, f045.png, f120.png, f210.png
+- tsc_ok=true, drive_error 없음

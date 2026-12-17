@@ -31,12 +31,13 @@ export const Econ3DVideo: React.FC = () => {
       </div>
       <div
         style={{
-          position: "absolute", right: 110, top: 150, textAlign: "right",
+          position: "absolute", right: 96, top: 116, textAlign: "right", padding: "18px 26px",
+          borderRadius: 14, background: "rgba(11, 18, 32, 0.82)",
           opacity: pop, transform: `translateY(${(1 - pop) * 26}px)`,
         }}
       >
         <div style={{color: PALETTE.dim, fontSize: 32, fontWeight: 700}}>오늘 종가</div>
-        <div style={{color: PALETTE.accent, fontSize: 116, fontWeight: 800, lineHeight: "120px"}}>
+        <div style={{color: PALETTE.accent, fontSize: 100, fontWeight: 800, lineHeight: "106px"}}>
           {fmt(LAST_VALUE)}원
         </div>
         <div style={{color: PALETTE.alert, fontSize: 40, fontWeight: 700}}>▲ {DELTA}원</div>

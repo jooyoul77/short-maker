@@ -81,8 +81,8 @@ function buildStage(canvas: HTMLCanvasElement, width: number, height: number): S
   scene.fog = new THREE.Fog(PALETTE.bg, 18, 46);
 
   const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 200);
-  camera.position.set(3.4, 6.8, 16.6);
-  camera.lookAt(0.4, 3.5, 0);
+  camera.position.set(3.4, 6.9, 18.0);
+  camera.lookAt(1.9, 3.5, 0);
 
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(60, 60),
@@ -141,8 +141,8 @@ function buildStage(canvas: HTMLCanvasElement, width: number, height: number): S
   const draw = (frame: number) => {
     const t = clamp(frame / DURATION);
     const push = easeOut(t);
-    camera.position.set(3.4 - 0.8 * push + Math.sin(t * Math.PI) * 0.5, 6.8 - 1.0 * push, 16.6 - 1.4 * push);
-    camera.lookAt(0.4, 3.5, 0);
+    camera.position.set(3.4 - 0.8 * push + Math.sin(t * Math.PI) * 0.5, 6.9 - 1.0 * push, 18.0 - 1.4 * push);
+    camera.lookAt(1.9, 3.5, 0);
 
     bars.forEach((bar, i) => {
       const grown = easeOut(clamp((frame - bar.delay) / 45));
