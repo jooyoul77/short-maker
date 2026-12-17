@@ -687,23 +687,35 @@ def set_video_tags(page, tags: list[str]) -> bool:
 LIVINGPICK_PLAYLIST = "오늘의 리빙픽 제품 쇼츠"
 
 ADVANCED_MARKERS = ["ytcp-uploads-dialog #tags-container input",
-                    "ytcp-uploads-dialog tp-yt-paper-radio-button[name='VIDEO_HAS_PAID_PRODUCT_PLACEMENT_NO']",
-                    "ytcp-video-metadata-edited-content", "ytcp-uploads-dialog ytcp-video-metadata-playlists"]
+                    "tp-yt-paper-radio-button[name='VIDEO_PAID_PRODUCT_PLACEMENT_NO']",
+                    "tp-yt-paper-radio-button[name='VIDEO_HAS_ALTERED_CONTENT_YES']",
+                    "ytcp-video-metadata-edited-content"]
 ADVANCED_TOGGLE = ["ytcp-uploads-dialog ytcp-button#toggle-button", "ytcp-button#toggle-button", "#toggle-button",
                    "ytcp-uploads-dialog ytcp-button:has-text('고급 설정 표시')", "ytcp-button:has-text('고급 설정 표시')",
+                   "ytcp-button:has-text('자세히 보기')", "ytcp-button:has-text('더보기')",
                    "ytcp-button:has-text('Show more')"]
-PLAYLIST_TRIGGER = ["ytcp-uploads-dialog ytcp-playlist-editor #select-button",
+# 2026-12-17 실제 스튜디오 DOM(jECRXDOuzyo 세부정보) 확인: 재생목록은 `ytcp-video-metadata-playlists` 안에
+# 현재 목록 이름이 텍스트로 있고, 드롭다운(role=button)을 누르면 `ytcp-playlist-dialog` 가 열린다.
+PLAYLIST_HOLDER = ["ytcp-video-metadata-playlists", "ytcp-playlist-editor"]
+PLAYLIST_TRIGGER = ["ytcp-video-metadata-playlists #select-button",
+                    "ytcp-video-metadata-playlists ytcp-dropdown-trigger",
+                    "ytcp-video-metadata-playlists [role=button]",
+                    "ytcp-video-metadata-playlists button",
                     "ytcp-playlist-editor #select-button", "ytcp-playlist-editor ytcp-dropdown-trigger",
-                    "ytcp-playlist-editor", "#playlist-editor",
-                    "ytcp-uploads-dialog ytcp-text-dropdown-trigger:has-text('재생목록')"]
-PLAYLIST_DONE = ["ytcp-playlist-editor #done-button", "ytcp-playlist-editor ytcp-button:has-text('완료')",
-                 "ytcp-playlist-editor ytcp-button:has-text('Done')",
+                    "ytcp-playlist-editor", "#playlist-editor"]
+PLAYLIST_DIALOG = ["ytcp-playlist-dialog", "tp-yt-paper-dialog[aria-label='재생목록 선택']"]
+PLAYLIST_DONE = ["ytcp-playlist-dialog ytcp-button:has-text('완료')",
+                 "ytcp-playlist-dialog button:has-text('완료')",
+                 "ytcp-playlist-dialog ytcp-button:has-text('Done')",
+                 "ytcp-playlist-editor #done-button",
                  "ytcp-uploads-dialog ytcp-button:has-text('완료')", "ytcp-uploads-dialog ytcp-button:has-text('Done')"]
-PAID_YES = ["tp-yt-paper-radio-button[name='VIDEO_HAS_PAID_PRODUCT_PLACEMENT_YES']",
-            "ytcp-video-metadata-paid-product-placement tp-yt-paper-radio-button[name*='YES']"]
-PAID_NO = ["tp-yt-paper-radio-button[name='VIDEO_HAS_PAID_PRODUCT_PLACEMENT_NO']",
-           "ytcp-video-metadata-paid-product-placement tp-yt-paper-radio-button[name*='NO']",
-           "tp-yt-paper-radio-button:has-text('아니요, 이 동영상에는 유료 프로모션이 없습니다')"]
+# 2026-12-17 DOM 확인: 유료 프로모션 라디오 이름은 VIDEO_PAID_PRODUCT_PLACEMENT_NOTIFY / _NO
+PAID_YES = ["tp-yt-paper-radio-button[name='VIDEO_PAID_PRODUCT_PLACEMENT_NOTIFY']",
+            "tp-yt-paper-radio-button[name='VIDEO_HAS_PAID_PRODUCT_PLACEMENT_YES']",
+            "tp-yt-paper-radio-button:has-text('예, 동영상에 유료 프로모션이 포함되어 있습니다')"]
+PAID_NO = ["tp-yt-paper-radio-button[name='VIDEO_PAID_PRODUCT_PLACEMENT_NO']",
+           "tp-yt-paper-radio-button[name='VIDEO_HAS_PAID_PRODUCT_PLACEMENT_NO']",
+           "tp-yt-paper-radio-button:has-text('아니요, 동영상에 유료 프로모션이 포함되어 있지 않습니다')"]
 AI_YES = ["tp-yt-paper-radio-button[name='VIDEO_HAS_ALTERED_CONTENT_YES']",
           "ytcp-video-metadata-edited-content tp-yt-paper-radio-button[name*='YES']",
           "tp-yt-paper-radio-button:has-text('예, AI가 사용되었습니다')",
@@ -741,38 +753,71 @@ def expand_advanced(page, timeout: float = 5.0) -> bool:
 
 
 def select_playlist(page, name: str, timeout: float = 8.0) -> bool:
-    """업로드 창의 재생목록 드롭다운에서 name 을 체크하고 '완료'. 이미 체크돼 있으면 그대로 True."""
+    """재생목록을 체크한다. 현재 목록에 이미 있으면 그대로 True.
+
+    edit 화면: `ytcp-video-metadata-playlists` 안에 현재 목록 이름이 텍스트로 있고,
+    드롭다운(role=button)을 누르면 `ytcp-playlist-dialog` 가 열린다([role=listitem] → [role=checkbox]).
+    업로드 창: 같은 위젯이 없으면 펼침 목록(checkbox/item)에서 직접 고른다.
+    """
     if not name:
         return False
+    holder = first_visible(page, PLAYLIST_HOLDER, 2.0)
+    if holder is not None:
+        try:
+            if name in norm(holder.inner_text()):
+                log(f"재생목록 이미 선택됨: {name}")
+                return True
+        except Exception:
+            pass
     trig = first_visible(page, PLAYLIST_TRIGGER, timeout)
     if trig is None:
         log(f"재생목록 드롭다운을 못 찾음 — '{name}' 수동 확인 필요")
         return False
-    try:
-        if name in norm(trig.inner_text()):
-            return True
-    except Exception:
-        pass
     robust_click(page, trig)
     page.wait_for_timeout(1200)
-    opts = [f"tp-yt-paper-checkbox:has-text('{name}')", f"ytcp-checkbox-lit:has-text('{name}')",
-            f"ytcp-playlist-editor tp-yt-paper-item:has-text('{name}')",
-            f"ytcp-uploads-dialog ytcp-ve:has-text('{name}')",
-            f"ytcp-uploads-dialog :text-is('{name}')"]
-    opt = first_visible(page, opts, 8.0)
-    if opt is None:
+    dlg = first_visible(page, PLAYLIST_DIALOG, 6.0)
+    if dlg is None:                       # 업로드 창: 펼침 목록에서 바로 고르는 형태
+        opt = first_visible(page, [f"tp-yt-paper-checkbox:has-text('{name}')",
+                                   f"ytcp-checkbox-lit:has-text('{name}')",
+                                   f"[role=listitem]:has-text('{name}')",
+                                   f"tp-yt-paper-item:has-text('{name}')"], 4.0)
+        if opt is None:
+            page.keyboard.press("Escape")
+            log(f"재생목록 항목 '{name}' 없음 — 수동 확인 필요")
+            return False
+        if aria_checked(opt) is False:
+            robust_click(page, opt)
+            page.wait_for_timeout(600)
+        done = first_visible(page, PLAYLIST_DONE, 1.5)
+        if done is not None:
+            robust_click(page, done)
+            page.wait_for_timeout(700)
+        log(f"재생목록 선택: {name}")
+        return True
+    row = box = None
+    try:
+        r = dlg.locator(f"[role=listitem]:has-text('{name}')").first
+        row = r if r.count() else None
+        if row is not None:
+            b = row.locator("[role=checkbox]").first
+            box = b if b.count() else None
+    except Exception:
+        row = None
+    if row is None:
         page.keyboard.press("Escape")
-        log(f"재생목록 항목 '{name}' 없음 — 수동 확인 필요")
+        log(f"재생목록 항목 '{name}' 없음(다이얼로그) — 수동 확인 필요")
         return False
-    if aria_checked(opt) is False:
-        robust_click(page, opt)
+    checked = aria_checked(box) if box is not None else None
+    if checked is False:
+        robust_click(page, box if box is not None else row)
         page.wait_for_timeout(600)
-    done = first_visible(page, PLAYLIST_DONE, 1.0)
+        checked = aria_checked(box) if box is not None else None
+    done = first_visible(page, PLAYLIST_DONE, 3.0)
     if done is not None:
         robust_click(page, done)
-        page.wait_for_timeout(700)
-    log(f"재생목록 선택: {name}")
-    return True
+        page.wait_for_timeout(800)
+    log(f"재생목록 선택: {name}" + (" (상태 확인 불가)" if checked is None else ""))
+    return checked is not False
 
 
 def set_radio(page, value: str, yes_sels: list[str], no_sels: list[str], what: str) -> bool:
@@ -805,26 +850,49 @@ def set_ai_label(page, value: str) -> bool:
 
 def read_details_state(page) -> dict:
     """세부정보 화면에서 지금 값을 읽는다(쓰기 없음). --check-studio 검증용."""
-    out: dict = {"playlist": None, "ai_label": None, "paid_promo": None, "for_kids": None, "visibility": None}
-    pl = first_visible(page, ["ytcp-playlist-editor", "#playlist-editor"], 3.0)
+    out: dict = {"playlist": None, "ai_label": None, "paid_promo": None, "for_kids": None,
+                 "visibility": None, "radios": []}
+    pl = first_visible(page, ["ytcp-video-metadata-playlists", "ytcp-playlist-editor", "#playlist-editor"], 4.0)
     if pl is not None:
         try:
-            out["playlist"] = norm(pl.inner_text())[:200]
+            out["playlist"] = norm(pl.inner_text())[:300]
         except Exception:
             pass
+    # 증빙: 화면에 있는 라디오 이름·선택 상태를 전부 모은다 (셀렉터가 틀렸을 때 바로 잡기 위함)
+    try:
+        for loc in page.locator("tp-yt-paper-radio-button[name]").all():
+            try:
+                out["radios"].append({"name": loc.get_attribute("name"),
+                                      "checked": loc.get_attribute("aria-checked"),
+                                      "text": norm(loc.inner_text())[:60]})
+            except Exception:
+                continue
+    except Exception:
+        pass
     for key, sels in (("ai_label", AI_YES), ("paid_promo", PAID_YES)):
         loc = first_visible(page, sels, 1.0)
         if loc is not None:
             out[key] = aria_checked(loc)
-    loc = first_visible(page, AI_NO, 0.5)
-    if loc is not None and out["ai_label"] is None:
-        out["ai_label"] = False if aria_checked(loc) else out["ai_label"]
+    for key, sels in (("ai_label", AI_NO), ("paid_promo", PAID_NO)):
+        loc = first_visible(page, sels, 0.5)
+        if loc is not None and out[key] is None:
+            checked = aria_checked(loc)
+            out[key] = None if checked is None else not checked     # '아니요'가 켜졌으면 False
     vis = first_visible(page, ["ytcp-video-metadata-visibility", "#visibility-text"], 1.5)
     if vis is not None:
         try:
             out["visibility"] = norm(vis.inner_text())[:40]
         except Exception:
             pass
+    # 화면 조각(셀렉터 재조정용): 제목 근처 문구만 짧게
+    try:
+        body = norm(page.locator("ytcp-video-metadata-editor, ytcp-uploads-dialog, body").first.inner_text())
+        for kw in ("재생목록", "유료 프로모션", "AI 사용", "변경된 내용"):
+            i = body.find(kw)
+            if i >= 0:
+                out.setdefault("snippets", {})[kw] = body[i:i + 120]
+    except Exception:
+        pass
     return out
 
 

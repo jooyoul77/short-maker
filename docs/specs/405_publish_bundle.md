@@ -60,17 +60,19 @@ python scripts/publish_bundle.py --only studio --video-url https://youtube.com/s
 집 PC 더블클릭: `90_publish_bundle_plan.bat <위 인자>` → `91_publish_bundle_approve.bat <위 인자>`(계획을 먼저 보여 주고 `YES` 를 입력해야 발행).
 클로드 0원 큐 주문: `DIRECT_SCRIPT: scripts/publish_bundle.py` + `DIRECT_ARGS: [...]`.
 
-## 5. 화면 셀렉터 (검증 상태)
+## 5. 화면 셀렉터 (2026-12-17 실제 DOM으로 확인함)
 
-업로드 창(2026-12-17 short_20 수동 발행 로그로 확인): 재생목록 드롭다운 → `오늘의 리빙픽 제품 쇼츠` → `완료`, `고급 설정 표시` → 유료 프로모션 `아니요` → `예, AI가 사용되었습니다`, 공개 라디오 → `게시`.
+업로드 창 순서(short_20 수동 발행 로그): 재생목록 → 아동용 아니요 → `고급 설정 표시` → 유료 프로모션 아니요 → AI 사용 예 → 태그 → 공개 → 게시.
 
-코드에 넣은 후보(다중 후보 중 먼저 보이는 것):
-- 재생목록: `ytcp-playlist-editor #select-button` · `ytcp-playlist-editor ytcp-dropdown-trigger` · `#playlist-editor`
-- AI 사용: `tp-yt-paper-radio-button[name='VIDEO_HAS_ALTERED_CONTENT_YES|NO']`
-- 유료 프로모션: `tp-yt-paper-radio-button[name='VIDEO_HAS_PAID_PRODUCT_PLACEMENT_YES|NO']`
-- 값 읽기: `read_details_state()` — 재생목록 텍스트·`aria-checked`·공개 상태
+`studio.youtube.com/video/<id>/edit` 실측(`jECRXDOuzyo`, 2026-12-17):
+- 재생목록: `ytcp-video-metadata-playlists` 안에 현재 목록 이름이 텍스트로 있다(`오늘의 리빙픽 제품 쇼츠`). 드롭다운(role=button) 클릭 → `ytcp-playlist-dialog` → `[role=listitem]:has-text('이름')` → 안의 `[role=checkbox][aria-checked]` → `완료`.
+- 고급 설정: `ytcp-button#toggle-button`(aria-label `고급 설정 표시`/`고급 설정 숨기기`, 안쪽 문구 `자세히 보기`). **문구가 아니라 aria-label 로 찾는다.**
+- 유료 프로모션: `tp-yt-paper-radio-button[name='VIDEO_PAID_PRODUCT_PLACEMENT_NOTIFY']`(예) / `[name='VIDEO_PAID_PRODUCT_PLACEMENT_NO']`(아니요) — 앞서 추정한 `VIDEO_HAS_PAID_PRODUCT_PLACEMENT_*` 는 **틀렸다**(집 PC 첫 확인에서 이 때문에 실패).
+- AI 사용: `tp-yt-paper-radio-button[name='VIDEO_HAS_ALTERED_CONTENT_YES|NO']` (맞았음).
+- 공개 상태: `ytcp-video-metadata-visibility` / `#visibility-text`.
+- 아동용: `VIDEO_MADE_FOR_KIDS_MFK` / `VIDEO_MADE_FOR_KIDS_NOT_MFK`.
 
-집 PC 실측(`--check-only`, `jECRXDOuzyo`)으로 후보가 실제 DOM 과 맞는지 확인하고, 어긋나면 이 표만 고친다. 자동 발행 전에 **반드시 한 번은 `--check-only` 로 읽기 확인**을 해 둔다.
+읽기는 `youtube_uploader.read_details_state()` 가 하고, 이 값 목록(`radios`)을 리포트에 함께 남기므로 화면이 바뀌면 바로 대조할 수 있다. 자동 발행 전에는 `--check-only` 로 한 번 읽기 확인을 해 두는 것을 권장한다.
 
 ## 6. 범위 밖
 

@@ -90,7 +90,7 @@ ALLOWED_SCRIPTS["scripts/publish_bundle.py"] = {
     "flags": {"--video": "path", "--meta": "path", "--episode": "text", "--video-url": "url",
               "--number": "int", "--card-title": "text", "--emoji": "text", "--url": "url",
               "--price": "int", "--image": "url", "--image-file": "path", "--crf": "int",
-              "--only": "text", "--approve": "bool", "--force": "bool",
+              "--only": "text", "--approve": "bool", "--force": "bool", "--check-only": "bool",
               "--no-studio-check": "bool", "--littly-fixture": "path", "--ledger": "path",
               "--json-out": "path"},
 }
