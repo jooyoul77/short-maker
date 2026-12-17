@@ -1,0 +1,104 @@
+# 작업 #394 (1/2) — Three.js + Remotion 3D 경제 차트 실험 `Econ3D` 구현 — 클로드=오케스트레이션만 / 구현=무료 5단 체인
+
+작성: 금떵이 2026-12-17 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 시작 전 `git pull --ff-only` 후 실제 시작 HEAD 를 보고서에 적는다
+성격: **클로드가 직접 쓰는 구현 코드 0줄.** 구현은 `python -m studio.fallback_coder`(무료 체인)가 `docs/specs/394_coder_tasks/T0~T12` 청크를 그대로 수행한다. 클로드는 청크를 넣고, 실패한 청크 지시서를 고치고, 테스트를 돌리고, 보고서를 쓴다.
+한 줄: `src/three3d/{data.ts,EconStage3D.tsx,Econ3DVideo.tsx}` · `Root.tsx`(Econ3D 등록) · `scripts/three3d_smoke.py` · `studio/direct_lane.py`(허용목록 1개) 를 만들어 `pytest tests/test_three3d_394.py` 를 통과시키고 커밋·푸시한다.
+
+> **이 주문에서 하지 않는 것**: `npm install`(또는 `npm i`) · `npx remotion render` · `npx tsc` · 실제 렌더 · 업로드 · 발행 · 워커 재시작 · `pip install`.
+> 설치와 렌더는 **다음 주문(직행 스크립트, 클로드 0원)** 이 `scripts/three3d_smoke.py` 로 한다. 이유: 설치·렌더는 900초 타임아웃·GL 재시도·D: 검사를 스크립트가 직접 관리해야 한다.
+> 이 PC 의 리포는 `D:\shorts-maker` 이고 `studio\.venv\Scripts\python.exe` 가 있다. 아래 `$PY` 는 그것이다(`/d/shorts-maker/studio/.venv/Scripts/python.exe`).
+
+## 0. 규칙 (짧게)
+
+1. **구현 코드 직접 타이핑 금지**(`STANDARDS.md` §0). 실패하면 → 청크 `.txt` 를 고쳐 다시 넣는다. 테스트를 고쳐 통과시키는 것도 금지.
+2. 고칠 수 있는 파일: `docs/specs/394_coder_tasks/T*.txt`(청크 지시서) · `docs/reports/394_coder_report.md`(보고서) · `out/394_*.log`(로그). 그 외는 무료 체인 산출물만 바뀐다.
+3. 건드리지 않는 것: `queue/**`(이 파일 포함 — 워커 소유) · 기존 `tests/**`(단 `tests/test_direct_lane_386.py` 의 허용목록 개수 8→9 는 이번 커밋에 이미 반영돼 있다) · `studio/fusion/remotion/src/FusionVideo.tsx` 및 기존 컴포넌트 · `package.json`(설치는 다음 주문이 `--save-exact` 로 한다) · `.bat`/`.ps1`/`.vbs` · `studio/.env`.
+4. 콘솔 출력에 `→`·이모지 금지(Windows cp949 콘솔이 죽는다). ASCII 로그만.
+5. 무료 코더 호출 상한: **13청크 × (1회 + 재시도 1회) = 26회**. 클로드 셸 호출 **12회** 이내. 넘길 것 같으면 §5 보고로 마감하고 어디까지 했는지 적는다.
+6. 실패 판단은 `pytest` 출력만 본다. `FAILED`·`AssertionError` 문장을 그대로 청크 지시서에 반영한다(테스트를 약화시키지 않는다).
+
+## 1. 무료 체인 점검 (1회)
+
+```
+$PY -m studio.fallback_coder --check
+```
+- 제공자 중 하나라도 있으면 진행. 전부 없으면 여기서 멈추고 §5 보고(이유 1줄 + `--check` 출력).
+- 청크 13개를 **한 번에** 돌린다(턴 절약). Git Bash 기준:
+
+```
+cd /d/shorts-maker
+mkdir -p out
+for t in T0_data T1_stage_head T2_stage_build T3_stage_bars T4_stage_draw T5_video T6_root \
+         T7_script_head T8_script_env T9_script_analyze T10_script_images T11_script_main T12_lane; do
+  studio/.venv/Scripts/python.exe -m studio.fallback_coder --task "docs/specs/394_coder_tasks/$t.txt" \
+    --cloud-first --max-turns 5 > "out/394_$t.log" 2>&1
+  echo "$t rc=$?"
+done
+```
+
+PowerShell 이면 같은 뜻으로:
+
+```
+cd D:\shorts-maker; New-Item -ItemType Directory -Force out | Out-Null
+"T0_data","T1_stage_head","T2_stage_build","T3_stage_bars","T4_stage_draw","T5_video","T6_root","T7_script_head","T8_script_env","T9_script_analyze","T10_script_images","T11_script_main","T12_lane" | ForEach-Object {
+  studio\.venv\Scripts\python.exe -m studio.fallback_coder --task "docs/specs/394_coder_tasks/$_.txt" --cloud-first --max-turns 5 *> "out\394_$_.log"
+  Write-Output "$_ rc=$LASTEXITCODE"
+}
+```
+
+- **`rc=0` 이 아닌 청크만** 해당 `.txt` 를 고쳐 같은 명령으로 다시 돌린다(성공한 청크는 다시 돌리지 않는다 — 이미 파일이 있으니 `write` 청크를 재실행하면 앞부분이 덮어써질 수 있다).
+- 청크 순서는 **반드시 T0 → T12**. `T1~T4` 는 같은 파일(`EconStage3D.tsx`)에 차례로 이어 붙이고, `T7~T11` 은 같은 파일(`scripts/three3d_smoke.py`)에 차례로 이어 붙인다.
+
+청크가 만드는 것:
+
+| 청크 | 파일 | 내용 |
+|---|---|---|
+| T0 | `src/three3d/data.ts` (신규) | 팔레트·8거래일 시리즈·`fmt()` |
+| T1~T4 | `src/three3d/EconStage3D.tsx` (신규) | `WebGLRenderer` + 씬 + 기둥·라벨 + `draw(frame)`·`dispose()` |
+| T5 | `src/three3d/Econ3DVideo.tsx` (신규) | 2D 오버레이(태그·제목·종가 카드·"샘플 데이터 · 실측 아님") |
+| T6 | `src/Root.tsx` (수정) | `Econ3D` 컴포지션 3줄 추가(기존 `FusionVideo` 보존, `<>` 로 감싼다) |
+| T7~T11 | `scripts/three3d_smoke.py` (신규) | D: 전용 설치 → tsc → 스틸 4장 → 렌더 → 게이트 N1~N6 → 드라이브 → `RESULT` 1줄 |
+| T12 | `studio/direct_lane.py` (수정) | `ALLOWED_SCRIPTS["scripts/three3d_smoke.py"]` 1개 추가 |
+
+## 2. 검증 (여기서만 실행)
+
+```
+$PY -m pytest tests/test_three3d_394.py -q
+$PY scripts/three3d_smoke.py --plan
+$PY -m pytest tests/test_direct_lane_386.py -q
+```
+
+- 목표: `test_three3d_394.py` **25개 전부 통과**, `test_direct_lane_386.py` 회귀 통과.
+- `--plan` 마지막 줄은 `RESULT {...}` 1줄이어야 하고, 안에 `"cache": "D:/cache"` 와 `three@0.187.0`·`@types/three@0.187.0` 이 보여야 한다.
+- 실패하면: `FAILED` 줄의 테스트 이름으로 **어느 청크가 틀렸는지** 판단해 그 `.txt` 를 고치고 그 청크만 다시 넣는다.
+  - `test_scene_*`·`test_no_forbidden_effect_words*` → T1~T4
+  - `test_video_*`·`test_data_series_contract` → T0·T5
+  - `test_root_registers_econ3d*` → T6
+  - `test_script_*`·`test_task_env*`·`test_npm_*`·`test_gl_flags*`·`test_still_and_render_args`·`test_plan_*` → T7·T8·T11
+  - `test_frame_stats*`·`test_gate_*` → T9
+  - `test_result_line*` → T10
+  - `test_direct_lane_registers_3d_smoke_script`·`test_parse_order_min_directive` → T12
+- 청크를 고칠 때는 **지시서 문장만** 고친다. 산출 코드를 클로드가 직접 고치지 않는다.
+
+## 3. 마무리
+
+1. `docs/reports/394_coder_report.md` 1개 작성: 시작 HEAD, `--check` 제공자, 청크별 rc(제공자·턴), 고친 청크와 이유, `pytest` 숫자, `--plan` 마지막 줄, 남은 위험 1줄. 맨 위 3줄 요약.
+2. 파일 하나씩 `git add`:
+   ```
+   git add scripts/three3d_smoke.py studio/direct_lane.py tests/test_three3d_394.py tests/test_direct_lane_386.py
+   git add studio/fusion/remotion/src/three3d studio/fusion/remotion/src/Root.tsx
+   git add docs/specs/394_three3d_econ_chart.md docs/specs/394_coder_tasks docs/specs/394_direct_smoke_order.txt
+   git add docs/reports/394_coder_report.md
+   ```
+   위 목록 그대로만 stage 한다(`git add -A` 금지). `queue/`·`queue/state.json` 은 워커 소유이므로 절대 stage 하지 않는다.
+3. `$PY tools/git_push_locked.py -m "feat(394): Econ3D 3D 경제 차트 스모크 (구현=무료 체인, 설치/렌더는 직행 주문)"`
+4. 마지막 출력 1줄:
+   `RESULT {"ok":true,"task":"394","stage":"coder","pytest":"25 passed","claude_impl_lines":0,"end_head":"<sha>","next":"direct_smoke"}` (실패면 `"ok":false` 와 이유 1줄)
+
+## 4. 실패 시 보고 형식
+
+`docs/reports/394_coder_report.md` 에 ① 어느 청크까지 적용됐는지 ② 마지막 `pytest` 실패 3줄 ③ 무료 체인 제공자·응답 상태(`out/394_*.log` 마지막 3줄) ④ 다음에 필요한 조치 1줄. 커밋·푸시는 그대로 한다(부분 성공도 남긴다).
+
+## 5. 이 주문을 클로드 경량(light) 레인이 받았다면
+
+그것이 정상이다(오케스트레이션은 클로드가 한다). 구현은 반드시 `fallback_coder` 로만 하고, 위 §1~§3 순서를 지킨다. 렌더·설치를 대신 실행하지 않는다.
