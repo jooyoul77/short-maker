@@ -7557,6 +7557,22 @@
       },
       "source": "drive-import",
       "archived_at": null
+    },
+    "qk_dec5b685674815bb": {
+      "name": "claude_task_407_short21_night_publish_plan.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-17 19:08:44",
+      "updated_at": "2026-12-17 19:08:44",
+      "pending_since": "2026-12-17 19:08:44",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
