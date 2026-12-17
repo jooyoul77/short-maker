@@ -4,7 +4,7 @@
 
 `short_NN` 한 편을 **유튜브 공개(+고정댓글·재생목록·AI 사용 라벨)** + **리틀리 카드([NN]·subId·썸네일)** 까지 집 PC에서 한 명령으로 끝내는 통합 퍼블리셔를 만들어 `main` 에 올렸습니다. **실제 발행은 하지 않았습니다**(승인 전).
 
-- 커밋: `2de20ae` (본체) · `9a15c16` (스튜디오 실측 셀렉터 반영) · `1681587`(검증 주문 405b)
+- 커밋: `2de20ae` (본체) · `9a15c16` (스튜디오 실측 셀렉터 반영) · `5656025`(이 보고서) · `cea8a86`(리틀리 단독 재시도 가드) · 검증 주문 `1681587`(405b)
 - 새 파일: `scripts/publish_bundle.py` · `tests/test_publish_bundle.py` · `docs/specs/405_publish_bundle.md` · `90_publish_bundle_plan.bat` · `91_publish_bundle_approve.bat`
 - 확장: `youtube_uploader.py`(`--playlist`·`--ai-label`·`--paid-promo`·`--fix-extras [--read-only]`) · `scripts/littly_sync.py`(`--image-file`·subId 자동) · `studio/direct_lane.py`(직행 허용 목록)
 
