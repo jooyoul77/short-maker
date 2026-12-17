@@ -1,0 +1,122 @@
+[청크 11/13] 파일 scripts/three3d_smoke.py 를 **edit** 도구로 고친다. 다른 파일 금지. `old` = 정확히 아래 1줄(파일 맨 끝의 표식 줄).
+
+```
+# (T11 계속)
+```
+
+`new` = 아래 내용. 이 청크로 파일이 닫힌다(표식 줄을 남기지 않는다).
+
+```python
+def plan() -> dict:
+    npx = node_bin("npx")
+    return {
+        "task": "394",
+        "composition": COMPOSITION,
+        "frames": FRAMES,
+        "fps": FPS,
+        "cache": str(CACHE_ROOT),
+        "install": [node_bin("npm")] + npm_install_args(),
+        "tsc": [npx, "tsc", "--noEmit"],
+        "stills": [[npx] + still_args(f, Path("out") / ("econ3d_394_f%03d.png" % f)) for f in STILL_FRAMES],
+        "render": [[npx] + render_args(Path("out") / "econ3d_394.mp4", mode) for mode in GL_MODES],
+        "drive_subdir": DRIVE_SUBDIR,
+    }
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="#394 3D 경제 차트 스모크")
+    ap.add_argument("--plan", action="store_true", help="계획만 출력하고 끝낸다")
+    ap.add_argument("--out-dir", default=str(OUT_DIR))
+    ap.add_argument("--drive-dir", default=DEFAULT_DRIVE.rstrip("/") + "/" + DRIVE_SUBDIR)
+    ap.add_argument("--no-drive", action="store_true")
+    ap.add_argument("--allow-non-d", action="store_true")
+    a = ap.parse_args(argv)
+
+    if a.plan:
+        print(result_line({"ok": True, "plan": plan()}))
+        return 0
+
+    out = Path(a.out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    env = task_env()
+    started = time.time()
+    res = {"ok": False, "task": "394", "root": str(ROOT), "cache": env["npm_config_cache"],
+           "gl": "", "gl_attempts": 0, "tsc_ok": False}
+
+    assert_d_drive(ROOT, allow_non_d=a.allow_non_d)
+    mods = REMOTION / "node_modules"
+    if mods.exists() and not a.allow_non_d:
+        assert_d_drive(mods.resolve())
+
+    t0 = time.time()
+    rc, text = run_cmd([node_bin("npm")] + npm_install_args(), env=env, timeout=NPM_TIMEOUT)
+    res["npm_seconds"] = round(time.time() - t0, 1)
+    res["npm_rc"] = rc
+    if rc != 0:
+        res["error"] = "npm install 실패"
+        res["npm_tail"] = text[-1500:]
+        print(result_line(res))
+        return 2
+
+    rc, text = run_cmd([node_bin("npx"), "tsc", "--noEmit"], env=env)
+    res["tsc_ok"] = rc == 0
+    if rc != 0:
+        res["error"] = "tsc --noEmit 실패"
+        res["tsc_tail"] = text[-2000:]
+        print(result_line(res))
+        return 2
+
+    npx = node_bin("npx")
+    stills = []
+    for f in STILL_FRAMES:
+        path = out / ("econ3d_394_f%03d.png" % f)
+        rc, text = run_cmd([npx] + still_args(f, path), env=env)
+        if rc != 0 or not path.exists():
+            res["error"] = "스틸 실패 frame=" + str(f)
+            res["still_tail"] = text[-1500:]
+            print(result_line(res))
+            return 2
+        stills.append(str(path))
+
+    mp4 = out / "econ3d_394.mp4"
+    for mode in GL_MODES:
+        res["gl_attempts"] += 1
+        res["gl"] = mode
+        rc, text = run_cmd([npx] + render_args(mp4, mode), env=env)
+        if rc == 0 and mp4.exists():
+            break
+    res["render_seconds"] = round(time.time() - started, 1)
+    if not mp4.exists():
+        res["error"] = "렌더 실패(모든 gl 모드)"
+        res["render_tail"] = text[-2000:]
+        print(result_line(res))
+        return 2
+
+    meta = ffprobe_info(mp4)
+    meta["black"] = black_segments(mp4)
+    meta["motion"] = frame_motion(stills[0], stills[1])
+    stats = {Path(p).name: image_stats(p) for p in stills}
+    res["meta"] = meta
+    res["stills"] = stats
+    res["gate"] = gate(stats, meta)
+    res["mp4"] = {"name": mp4.name, "bytes": mp4.stat().st_size,
+                  "sha256": hashlib.sha256(mp4.read_bytes()).hexdigest()[:16]}
+    res["still_files"] = [{"name": Path(p).name, "bytes": Path(p).stat().st_size} for p in stills]
+    if a.no_drive:
+        res["drive_files"], res["drive_error"] = [], "건너뜀(--no-drive)"
+    else:
+        res["drive_files"], res["drive_error"] = drive_copy([mp4] + stills, a.drive_dir)
+    res["ok"] = bool(res["gate"]["ok"])
+    res["seconds"] = round(time.time() - started, 1)
+    (out / "econ3d_394_result.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(result_line(res))
+    return 0 if res["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+```
+
+- 종료코드: 0 = 게이트 통과, 1 = 게이트 미달, 2 = 설치·tsc·스틸·렌더 실패.
+- `res["gate"]["ok"]` 가 False 면 실패로 끝나도 된다(스크립트는 사실대로 남기고 죽지 않는다).
+- 성공하면 바로 done. 오류가 나면 오류 문장 1줄만 보고한다.

@@ -1,0 +1,79 @@
+[청크 8/13] 파일 scripts/three3d_smoke.py 를 **edit** 도구로 고친다. 다른 파일 금지. `old` = 정확히 아래 1줄(파일 맨 끝의 표식 줄).
+
+```
+# (T8 계속)
+```
+
+`new` = 아래 내용. 마지막 줄은 반드시 `# (T9 계속)` 한 줄로 끝낸다.
+
+```python
+def _drive_letter(p) -> str:
+    m = _DRIVE_RE.match(str(p))
+    return m.group(1).upper() if m else ""
+
+
+def assert_d_drive(path, allow_non_d: bool = False) -> Path:
+    p = Path(path)
+    if allow_non_d:
+        return p
+    if _drive_letter(p) != "D":
+        raise SystemExit("D 드라이브가 아닙니다(설치 금지): " + str(p))
+    return p
+
+
+def task_env(base=None, cache_root=None) -> dict:
+    env = dict(os.environ if base is None else base)
+    cache = Path(cache_root) if cache_root is not None else CACHE_ROOT
+    env["npm_config_cache"] = str(cache / "npm")
+    env["npm_config_update_notifier"] = "false"
+    env["npm_config_fund"] = "false"
+    env["npm_config_audit"] = "false"
+    env["TMP"] = str(cache / "tmp")
+    env["TEMP"] = str(cache / "tmp")
+    env["TMPDIR"] = str(cache / "tmp")
+    env["PYTHONUTF8"] = "1"
+    return env
+
+
+def node_bin(name: str) -> str:
+    return shutil.which(name) or shutil.which(name + ".cmd") or name
+
+
+def npm_install_args() -> list[str]:
+    return ["install", "--no-audit", "--no-fund", "--save-exact",
+            "three@" + THREE_VER, "@types/three@" + TYPES_THREE_VER]
+
+
+def gl_flags(mode: str) -> list[str]:
+    if mode == "angle":
+        return ["--gl=angle"]
+    if mode == "swangle":
+        return ["--gl=swangle"]
+    if mode == "off":
+        return []
+    raise ValueError("모르는 gl 모드: " + str(mode))
+
+
+def still_args(frame: int, out) -> list[str]:
+    return ["still", "src/index.ts", COMPOSITION, str(out), "--frame=" + str(frame),
+            "--concurrency=1", "--overwrite", *gl_flags("angle")]
+
+
+def render_args(out, mode: str = "angle") -> list[str]:
+    return ["render", "src/index.ts", COMPOSITION, str(out), "--concurrency=1",
+            "--muted", "--codec=h264", "--overwrite", *gl_flags(mode)]
+
+
+def run_cmd(cmd: list[str], cwd=None, env=None, timeout: int = NPX_TIMEOUT) -> tuple[int, str]:
+    try:
+        p = subprocess.run(cmd, cwd=str(cwd or REMOTION), env=env, timeout=timeout,
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return 1, "실행 실패: " + str(exc)
+    return p.returncode, (p.stdout or "") + (p.stderr or "")
+
+# (T9 계속)
+```
+
+- `shell=True` 를 쓰지 않는다. 명령은 리스트 argv 로만 넘긴다(테스트가 검사한다).
+- 성공하면 바로 done.

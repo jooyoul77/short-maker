@@ -1,0 +1,52 @@
+[청크 10/13] 파일 scripts/three3d_smoke.py 를 **edit** 도구로 고친다. 다른 파일 금지. `old` = 정확히 아래 1줄(파일 맨 끝의 표식 줄).
+
+```
+# (T10 계속)
+```
+
+`new` = 아래 내용. 마지막 줄은 반드시 `# (T11 계속)` 한 줄로 끝낸다.
+
+```python
+def load_bgr(path):
+    import cv2
+    img = cv2.imread(str(path))
+    if img is None:
+        raise ValueError("이미지를 읽지 못했습니다: " + str(path))
+    return img
+
+
+def image_stats(path) -> dict:
+    return frame_stats(load_bgr(path))
+
+
+def frame_motion(a, b) -> float:
+    import numpy as np
+    x = load_bgr(a).astype(np.int16)
+    y = load_bgr(b).astype(np.int16)
+    return round(float(np.abs(x - y).mean()), 3)
+
+
+def drive_copy(paths: list, drive_dir: str) -> tuple[list, str]:
+    if not drive_dir:
+        return [], "드라이브 경로 없음"
+    try:
+        target = Path(drive_dir)
+        target.mkdir(parents=True, exist_ok=True)
+        copied = []
+        for src in paths:
+            src = Path(src)
+            shutil.copy2(src, target / src.name)
+            copied.append(src.name)
+        return copied, ""
+    except OSError as exc:
+        return [], "드라이브 복사 실패: " + str(exc)
+
+
+def result_line(res: dict) -> str:
+    return "RESULT " + json.dumps(res, ensure_ascii=True, sort_keys=True)
+
+# (T11 계속)
+```
+
+- `result_line` 은 **한 줄**이어야 한다(줄바꿈 금지). 콘솔이 cp949 라서 `ensure_ascii=True` 를 쓴다(한글은 \uXXXX 로 나간다).
+- 성공하면 바로 done.

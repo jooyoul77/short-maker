@@ -1,0 +1,49 @@
+[청크 7/13] 파일 scripts/three3d_smoke.py 를 write 도구로 새로 만든다(다른 파일 금지). 이 청크는 파일 앞부분만 쓴다. 아래를 그대로 옮기고 마지막 줄은 반드시 `# (T8 계속)` 한 줄로 끝낸다.
+
+```python
+"""#394 Three.js + Remotion 3D 경제 차트 스모크.
+
+D 드라이브에만 설치 -> tsc --noEmit -> 스틸 4장 -> 8초 렌더 -> 게이트 N1~N6 -> 드라이브 복사 -> RESULT 1줄.
+C 드라이브 사용 금지(주열님 지시 2026-12-17). --plan 은 아무것도 실행하지 않고 계획만 출력한다.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+REMOTION = ROOT / "studio" / "fusion" / "remotion"
+OUT_DIR = ROOT / "out" / "three3d" / "394"
+COMPOSITION = "Econ3D"
+FPS = 30
+FRAMES = 240
+WIDTH = 1920
+HEIGHT = 1080
+THREE_VER = "0.187.0"
+TYPES_THREE_VER = "0.187.0"
+CACHE_ROOT = Path("D:/cache")
+DRIVE_SUBDIR = "3d_exp"
+DEFAULT_DRIVE = "G:/내 드라이브/shorts-queue"
+STILL_FRAMES = (0, 45, 120, 210)
+GL_MODES = ("angle", "swangle", "off")
+NPM_TIMEOUT = 900
+NPX_TIMEOUT = 900
+GOLD_BGR = (81, 196, 245)
+RED_BGR = (79, 77, 255)
+COLOR_TOL = 26
+_DRIVE_RE = re.compile(r"^([A-Za-z]):[\\/]")
+
+# (T8 계속)
+```
+
+- 정규식 줄은 그대로 옮긴다: 백슬래시 2개(`[\\/]`)가 맞다.
+- 이 청크에서는 함수를 정의하지 않는다(다음 청크부터).
+- 성공하면 바로 done.

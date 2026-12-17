@@ -1,0 +1,22 @@
+[청크 12/13] 파일 studio/direct_lane.py 를 **edit** 도구로 고친다. 다른 파일 금지. 새 직행 스크립트 1개를 허용 목록에 추가한다(기존 항목은 그대로 둔다).
+
+1) `old` = 아래 3줄
+```
+ALLOWED_SCRIPTS["scripts/collect_raw_and_brief.py"] = {
+```
+또는 그 앞 줄이 다르면, `ALLOWED_SCRIPTS["studio/ref_batch.py"] = {` 앞에 새 항목을 넣어도 된다. 둘 중 하나만 한다(중복 추가 금지).
+
+`new` = 아래 5줄 + 원래 있던 줄
+```
+ALLOWED_SCRIPTS["scripts/three3d_smoke.py"] = {
+    "mode": "file", "positional": 0,
+    "flags": {"--plan": "bool", "--out-dir": "path", "--drive-dir": "path",
+              "--no-drive": "bool", "--allow-non-d": "bool"},
+}
+ALLOWED_SCRIPTS["scripts/collect_raw_and_brief.py"] = {
+```
+
+- 키는 정확히 `"scripts/three3d_smoke.py"` 이다(테스트가 이 키의 존재와 플래그 5개를 검사한다).
+- `mode` 는 `"file"`, `positional` 은 `0`, 플래그 타입은 `bool`/`path` 만 쓴다(새 타입 금지).
+- 다른 직행 항목(`rv_sian_html.py`·`wan22_5b_i2v.py`·`free_llm_sian_html.py`·`shotkit_sian_html.py`·`collect_raw_and_brief.py`·`studio/ref_batch.py`·`studio/pipeline/focus_short.py`·`studio/radar_batch.py`)을 지우거나 고치지 않는다.
+- 성공하면 바로 done.

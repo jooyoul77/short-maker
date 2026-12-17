@@ -1,0 +1,77 @@
+[청크 1/13] 파일 studio/fusion/remotion/src/three3d/EconStage3D.tsx 를 write 도구로 새로 만든다(다른 파일 금지). 이 청크는 파일의 **앞부분만** 쓴다. 아래 내용을 그대로 옮기고, 마지막 줄은 반드시 `// (T2 계속)` 한 줄로 끝낸다.
+
+```tsx
+import React, {useEffect, useRef, useState} from "react";
+import {continueRender, delayRender, useCurrentFrame, useVideoConfig} from "remotion";
+import * as THREE from "three";
+import {DURATION, PALETTE, SERIES, fmt} from "./data";
+
+type Stage = {draw: (frame: number) => void; dispose: () => void};
+
+const clamp = (v: number) => Math.max(0, Math.min(1, v));
+const easeOut = (p: number) => 1 - (1 - p) * (1 - p) * (1 - p);
+const barHeight = (v: number) => 1.5 + ((v - 1340) * 5) / 16;
+
+function makeLabel(text: string, big: boolean): THREE.Sprite {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 192;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.fillStyle = "rgba(11, 18, 32, 0.72)";
+    ctx.fillRect(0, 40, 512, 112);
+    ctx.font = `700 ${big ? 108 : 84}px "Malgun Gothic", "Noto Sans KR", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = big ? PALETTE.alert : PALETTE.accent;
+    ctx.fillText(text, 256, 98);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.needsUpdate = true;
+  const material = new THREE.SpriteMaterial({map: texture, transparent: true, depthWrite: false});
+  const sprite = new THREE.Sprite(material);
+  sprite.scale.set(2.6, 0.98, 1);
+  return sprite;
+}
+
+export const EconStage3D: React.FC = () => {
+  const frame = useCurrentFrame();
+  const {width, height} = useVideoConfig();
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stageRef = useRef<Stage | null>(null);
+  const [handle] = useState(() => delayRender("econ3d"));
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const stage = buildStage(canvas, width, height);
+    stageRef.current = stage;
+    return () => {
+      stage.dispose();
+      stageRef.current = null;
+    };
+  }, [width, height]);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    stage.draw(frame);
+    continueRender(handle);
+  }, [frame, handle]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      width={width}
+      height={height}
+      style={{position: "absolute", left: 0, top: 0, width, height, display: "block"}}
+    />
+  );
+};
+
+// (T2 계속)
+```
+
+- `buildStage` 는 다음 청크에서 같은 파일에 이어 쓴다. 지금 정의하지 않는다(호출만 있으면 된다 — 다음 청크가 채운다).
+- `Math.random`·`requestAnimationFrame`·`setInterval`·`Date.now` 를 쓰지 않는다(테스트가 검사한다).
+- 마지막 줄은 정확히 `// (T2 계속)` 이다. 다른 파일을 건드리지 말고 바로 done.

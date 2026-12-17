@@ -105,8 +105,9 @@ def test_args_must_be_json_string_list():
 def test_allowed_scripts_table_covers_required():
     need = {RV, "scripts/wan22_5b_i2v.py", REF, "studio/pipeline/focus_short.py",
             "studio/radar_batch.py", "scripts/collect_raw_and_brief.py",
-            "scripts/free_llm_sian_html.py", "scripts/shotkit_sian_html.py"}   # #390, #392
-    assert need <= set(dl.ALLOWED_SCRIPTS) and len(dl.ALLOWED_SCRIPTS) == 8
+            "scripts/free_llm_sian_html.py", "scripts/shotkit_sian_html.py",
+            "scripts/three3d_smoke.py"}   # #390, #392, #394
+    assert need <= set(dl.ALLOWED_SCRIPTS) and len(dl.ALLOWED_SCRIPTS) == 9
     for k, spec in dl.ALLOWED_SCRIPTS.items():
         assert spec["mode"] in ("file", "module") and isinstance(spec["flags"], dict)
         if spec["mode"] == "module":

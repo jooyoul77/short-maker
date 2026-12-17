@@ -1,0 +1,41 @@
+[청크 6/13] 파일 studio/fusion/remotion/src/Root.tsx 를 **edit** 도구로 3번 고친다. 다른 파일 금지. 기존 `FusionVideo` 컴포지션은 절대 지우거나 바꾸지 않는다(추가만). 아래 3개를 **위에서부터 차례로** edit 한다.
+
+(1) `old`
+```
+import {FusionVideo} from "./FusionVideo";
+```
+`new`
+```
+import {FusionVideo} from "./FusionVideo";
+import {Econ3DVideo} from "./three3d/Econ3DVideo";
+```
+
+(2) `old`
+```
+export const RemotionRoot: React.FC = () => (
+  <Composition
+```
+`new`
+```
+export const RemotionRoot: React.FC = () => (
+  <>
+  <Composition
+```
+
+(3) `old`
+```
+  />
+);
+```
+`new`
+```
+  />
+  <Composition id="Econ3D" component={Econ3DVideo} width={1920} height={1080} fps={30} durationInFrames={240} />
+  </>
+);
+```
+
+- 원래 파일은 컴포지션이 1개라 `(` 바로 뒤에 `<Composition` 이 온다. 컴포지션을 2개로 늘리므로 `<>` 로 감싸야 한다(감싸지 않으면 `TS2657: JSX expressions must have one parent element`).
+- 각 `old` 는 파일 안에서 정확히 1곳이어야 한다. (3)의 `  />\n);` 는 파일 맨 끝 1곳이다.
+- 테스트가 `id="Econ3D"` 와 `id="FusionVideo"` 가 **둘 다** 있는지, `three3d/Econ3DVideo` import 가 있는지 검사한다.
+- 3번 모두 성공하면 바로 done. edit 이 하나라도 실패하면 실패한 번호와 오류 1줄만 보고한다.

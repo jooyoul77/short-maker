@@ -1,0 +1,37 @@
+[청크 3/13] 파일 studio/fusion/remotion/src/three3d/EconStage3D.tsx 를 **edit** 도구로 고친다. 다른 파일 금지. `old` = 정확히 아래 1줄(파일 맨 끝의 표식 줄).
+
+```
+// (T3 계속)
+```
+
+`new` = 아래 내용. 마지막 줄은 반드시 `// (T4 계속)` 한 줄로 끝낸다.
+
+```ts
+  type Bar = {mesh: THREE.Mesh; label: THREE.Sprite; target: number; delay: number};
+  const bars: Bar[] = SERIES.map((row, i) => {
+    const last = i === SERIES.length - 1;
+    const tint = last ? PALETTE.alert : PALETTE.accent;
+    const material = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(tint),
+      emissive: new THREE.Color(tint),
+      emissiveIntensity: last ? 0.9 : 0.35,
+      roughness: 0.32,
+      metalness: 0.55,
+    });
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1, 0.85), material);
+    mesh.position.set(-6.3 + i * 1.8, 0.02, 0);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    const label = makeLabel(last ? `${fmt(row.value)}원` : fmt(row.value), last);
+    label.position.set(mesh.position.x, 1.2, 0);
+    scene.add(label);
+    return {mesh, label, target: barHeight(row.value), delay: i * 6};
+  });
+
+// (T4 계속)
+```
+
+- 기둥 8개(=`SERIES` 길이), 마지막 기둥만 레드(`PALETTE.alert`), 나머지는 골드(`PALETTE.accent`).
+- `fmt` 는 T0 에서 만든 data.ts 의 함수다. 새로 정의하지 않는다.
+- 성공하면 바로 done.

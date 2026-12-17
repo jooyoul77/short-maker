@@ -1,0 +1,21 @@
+DIRECT_SCRIPT: scripts/three3d_smoke.py
+DIRECT_ARGS: ["--drive-dir", "G:/내 드라이브/shorts-queue/3d_exp"]
+DIRECT_NAME: econ3d_394_smoke
+DIRECT_TIMEOUT: 3600
+
+# 작업 #394 (2/2) — Three.js + Remotion 3D 경제 차트 스모크 렌더 (DIRECT_SCRIPT 직행, 클로드 0원)
+#
+# 전제: #394 (1/2) coder 주문이 끝나 `scripts/three3d_smoke.py` 와 `src/three3d/*` 가 main 에 있고
+#       `pytest tests/test_three3d_394.py` 가 통과한 상태다.
+#
+# 한 줄: 집 PC(D:\shorts-maker)에서 three/@types/three 를 D:\cache\npm 캐시로만 설치하고,
+#        tsc --noEmit → 스틸 4장 → 8초 렌더(--gl=angle → swangle → 플래그 없음 재시도) →
+#        게이트 N1~N6(검은 화면·정지·단색 배제) → G:\내 드라이브\shorts-queue\3d_exp\ 복사 → RESULT 1줄.
+#
+# 이 주문을 클로드(경량 light) 레인이 받았다면 — 코드 수정 없이 아래 1회만 실행하고 보고한다:
+#   D:\shorts-maker\studio\.venv\Scripts\python.exe scripts\three3d_smoke.py --drive-dir "G:/내 드라이브/shorts-queue/3d_exp"
+# 기대 마지막 줄: RESULT {"ok": true, ...} → rc 0 (게이트 통과) · rc 1 = 게이트 미달 · rc 2 = 설치·tsc·스틸·렌더 실패
+# 실패해도 스크립트·테스트를 고치지 않는다. RESULT 줄의 error·*_tail 만 그대로 보고한다(수정은 설계 쪽이 한다).
+#
+# 보고: docs/reports/394_smoke_report.md 1개 — 시작 HEAD, 실행 명령, RESULT 원문 1줄,
+#       mp4/스틸 파일 이름·바이트, gate.checks 6개, gl/gl_attempts, D: 확인(npm_config_cache), 드라이브 파일 목록.

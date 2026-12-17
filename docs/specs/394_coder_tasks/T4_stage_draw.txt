@@ -1,0 +1,54 @@
+[청크 4/13] 파일 studio/fusion/remotion/src/three3d/EconStage3D.tsx 를 **edit** 도구로 고친다. 다른 파일 금지. `old` = 정확히 아래 1줄(파일 맨 끝의 표식 줄).
+
+```
+// (T4 계속)
+```
+
+`new` = 아래 내용. 이 청크로 파일이 닫힌다(마지막 `}` 는 buildStage 의 닫는 중괄호다). 표식 줄을 남기지 않는다.
+
+```ts
+  const draw = (frame: number) => {
+    const t = clamp(frame / DURATION);
+    const push = easeOut(t);
+    camera.position.set(9.2 - 2.8 * push + Math.sin(t * Math.PI) * 0.6, 6.8 - 2.2 * push, 15.2 - 2.6 * push);
+    camera.lookAt(0, 3.1, 0);
+
+    bars.forEach((bar, i) => {
+      const grown = easeOut(clamp((frame - bar.delay) / 45));
+      const h = Math.max(0.02, bar.target * grown);
+      bar.mesh.scale.y = h;
+      bar.mesh.position.y = h / 2;
+      const labelIn = clamp((frame - (60 + i * 4)) / 18);
+      (bar.label.material as THREE.SpriteMaterial).opacity = labelIn;
+      bar.label.position.y = h + 0.75;
+    });
+
+    const pulse = frame < 170 ? 0 : (Math.sin((frame - 170) / 6) + 1) / 2;
+    const lastBar = bars[bars.length - 1];
+    (lastBar.mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.9 + pulse * 0.8;
+    glow.intensity = 18 + pulse * 10;
+
+    renderer.render(scene, camera);
+  };
+
+  const dispose = () => {
+    scene.traverse((obj) => {
+      const holder = obj as unknown as {geometry?: THREE.BufferGeometry; material?: THREE.Material | THREE.Material[]};
+      if (holder.geometry) holder.geometry.dispose();
+      const mats = holder.material;
+      const list = Array.isArray(mats) ? mats : mats ? [mats] : [];
+      list.forEach((m) => {
+        const tex = (m as unknown as {map?: THREE.Texture}).map;
+        if (tex) tex.dispose();
+        m.dispose();
+      });
+    });
+    renderer.dispose();
+  };
+
+  return {draw, dispose};
+}
+```
+
+- `draw` 는 프레임 번호만 받아 그린다(스스로 반복 호출하지 않는다). `renderer.render(scene, camera)` 1회가 프레임 1장이다.
+- 성공하면 바로 done. 오류가 나면 오류 문장 1줄만 보고한다.
