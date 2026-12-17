@@ -1,0 +1,46 @@
+수정 대상: blog_auto/draft.py (이 파일만)
+설계서: docs/specs/395_blog_auto_fail_reason.md §3-A·§3-B
+
+1) `local_violations` 함수와 `muse_warnings` 함수 사이에 새 함수를 추가한다.
+```
+def block_summary(block, local_block, limit: int = 200) -> str:
+    """review_failed/fact_check_failed 차단 사유 1줄 요약(결정론 block + 로컬 LLM block)."""
+    items = []
+    for v in block or []:
+        msg = " ".join(str(v.get("msg") or "").split())
+        if msg:
+            items.append(msg)
+    for v in local_block or []:
+        rid = str(v.get("rule_id") or "").strip()
+        quote = " ".join(str(v.get("quote") or "").split())
+        fix = " ".join(str(v.get("fix") or "").split())
+        if quote:
+            item = f"{rid} '{quote[:24]}'" + (f" → {fix[:40]}" if fix else "")
+        elif fix:
+            item = f"{rid} {fix[:40]}"
+        elif rid:
+            item = rid
+        else:
+            continue
+        items.append(item.strip())
+    return "; ".join(dict.fromkeys(x for x in items if x))[:limit]
+```
+2) `_make_draft` 안, `for rnd in (1, 2):` 루프의 `if rnd == 2:` 블록 끝에 있는 아래 반환문
+```
+            return {"draft": draft, "status": "fact_check_failed" if only_num else "review_failed", "checks": ck,
+                    "review": rv, "warnings": warnings, "revisions": revisions, "subid_added": subids}
+```
+을 키 2개(`local_block`, `block_summary`)를 더한 반환문으로 바꾼다.
+```
+            return {"draft": draft, "status": "fact_check_failed" if only_num else "review_failed", "checks": ck,
+                    "review": rv, "warnings": warnings, "revisions": revisions, "subid_added": subids,
+                    "local_block": lblock, "block_summary": block_summary(ck.get("block"), lblock)}
+```
+(그 위의 `if not (ck["block"] or lblock): return {... "status": "ok" ...}` 성공 반환은 건드리지 않는다.)
+3) `_make_draft` 맨 끝의 도달 불가한 반환문
+```
+    return {"draft": draft, "status": "review_failed", "checks": None, "review": None, "warnings": warnings, "revisions": revisions}
+```
+에도 `"local_block": [], "block_summary": ""` 를 더한다.
+4) 다른 파일·테스트·프롬프트는 수정 금지. import 추가 불필요(re 는 이미 있음).
+검증: `python -m pytest tests/test_blog_auto_395_fail_reason.py -q -k "block_summary or draft_"` → 4 passed.
