@@ -11,6 +11,8 @@
   이 모듈이 결정적으로 만든다.
 - 검증은 vendor 의 `validate_shots.py`(스키마·enum·타이밍·참조·브랜드)를 **그대로** 통과해야 한다.
 - 렌더는 vendor 의 `shots-to-html.py` + `preview.html.tpl` 그대로다(HTML 을 새로 짜지 않는다).
+- `--asset-kit`(#393)을 주면 컷의 `character_id`/`set_id`/`prop_id` 를 `assets/studio_kit` 바이블로 풀어
+  shotkit 1.3 `locks` 를 만들고, 렌더 전에 `studio/asset_kit/validate_bindings` 로 고정 문구 누락을 본다.
 - 기본은 웹폰트 링크 없음(오프라인 단일 파일). `--web-fonts` 로 켠다.
 """
 from __future__ import annotations
@@ -29,6 +31,8 @@ from pathlib import Path
 
 from . import brands
 from .converter import build_prompt, clean, extract_json, normalize_generation
+from studio.asset_kit import bind as asset_bind
+from studio.asset_kit import kit as kitmod
 
 PKG_DIR = Path(__file__).resolve().parent
 ROOT = PKG_DIR.parent.parent
@@ -100,6 +104,8 @@ def storyboard_md(shots_doc: dict, overlays_doc: dict) -> str:
     project = shots_doc["project"]
     series = shots_doc["series_lock"]
     by_id = {o["id"]: o for o in overlays_doc.get("overlays", [])}
+    locks = shots_doc.get("locks") or []
+    lock_names = {lock.get("id"): str(lock.get("name") or "") for lock in locks}
     lines = [
         f"# {project['title']}",
         "",
@@ -112,21 +118,36 @@ def storyboard_md(shots_doc: dict, overlays_doc: dict) -> str:
         f"- 조명: {series['lighting']}",
         f"- 색 보정: {series['color_grade']}",
         "",
+    ]
+    if locks:
+        lines += [
+            f"## 고정 자산 ({len(locks)})",
+            "",
+            "| 잠금 | 종류 | 이름 | 이미지 |",
+            "|---|---|---|---|",
+        ]
+        for lock in locks:
+            lines.append(f"| `{lock.get('id')}` | {lock.get('kind')} | {lock.get('name')} | "
+                         f"`{lock.get('image') or ''}` |")
+        lines += ["", "> 바이블 문구는 `prompts.md` 에 글자 그대로 들어간다."]
+        lines += [""]
+    lines += [
         "## 컷",
         "",
-        "| 컷 | 시간 | 비트 | 프레이밍 · 앵글 · 무브 | 화면 | 자막 | 대사 | 연출 의도 |",
-        "|---|---|---|---|---|---|---|---|",
+        "| 컷 | 시간 | 비트 | 프레이밍 · 앵글 · 무브 | 화면 | 자막 | 대사 | 자산 | 연출 의도 |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for shot in shots_doc["shots"]:
         overlay = by_id.get(shot.get("on_screen_text"))
         lines.append(
-            "| {id} | {start:.1f}–{end:.1f}s | {beat} | {framing} · {angle} · {motion} | {subject} | {text} | {vo} | {why} |".format(
+            "| {id} | {start:.1f}–{end:.1f}s | {beat} | {framing} · {angle} · {motion} | {subject} | {text} | {vo} | {assets} | {why} |".format(
                 id=shot["id"].replace("shot_", ""),
                 start=shot["start"], end=shot["end"], beat=shot.get("beat", ""),
                 framing=shot.get("framing", ""), angle=shot.get("angle", ""), motion=shot.get("motion", ""),
                 subject=shot["subject"].replace("|", "/"),
                 text=(overlay or {}).get("content", "").replace("|", "/").replace("\n", " "),
                 vo=(shot.get("vo") or "").replace("|", "/"),
+                assets=", ".join(lock_names.get(lock, lock) for lock in (shot.get("locks") or [])),
                 why=shot.get("rationale", "").replace("|", "/"),
             )
         )
@@ -135,7 +156,8 @@ def storyboard_md(shots_doc: dict, overlays_doc: dict) -> str:
 
 
 def write_run_dir(run_dir: Path, shots_doc: dict, overlays_doc: dict, brand: dict,
-                  created_at: str | None = None, source: str = "") -> dict:
+                  created_at: str | None = None, source: str = "",
+                  extra_inputs: dict | None = None) -> dict:
     """shotkit 실행 폴더(shots.json + text-overlays.json + brand-lock + run.json + storyboard.md)를 쓴다."""
     run_dir.mkdir(parents=True, exist_ok=True)
     shots_text = _write_json(run_dir / "shots.json", shots_doc)
@@ -166,6 +188,8 @@ def write_run_dir(run_dir: Path, shots_doc: dict, overlays_doc: dict, brand: dic
         },
         "rounds": [],
     }
+    if extra_inputs:
+        run_doc["inputs"].update(extra_inputs)
     _write_json(run_dir / "run.json", run_doc)
     return {"run_id": run_id, "created_at": created_at,
             "shots_sha256": run_doc["inputs"]["shots_sha256"],
@@ -200,6 +224,11 @@ def _builtin_validate(run_dir: Path) -> tuple[list[str], list[str]]:
     shots = shots_doc.get("shots") or []
     if not shots:
         errors.append("shots.json: shots 비어 있음")
+    lock_ids = {str(lock.get("id")) for lock in (shots_doc.get("locks") or []) if isinstance(lock, dict)}
+    for shot in shots:
+        for lock in shot.get("locks") or []:
+            if lock not in lock_ids:
+                errors.append(f"long form: {shot.get('id')} 가 없는 잠금 '{lock}' 을 보여준다")
     seen = set()
     for shot in shots:
         sid = shot.get("id")
@@ -337,11 +366,32 @@ def _calls_from(text: str) -> str:
 
 
 # ------------------------------------------------------------------ run
+def _binding_inputs(res) -> dict:
+    """run.json.inputs 에 남길 자산 바인딩 기록(#393)."""
+    if res is None:
+        return {}
+    return {
+        "asset_kit": res.report.get("kit", ""),
+        "asset_prompts_ref": asset_bind.PROMPTS_NAME,
+        "asset_prompts_sha256": res.prompts_sha256,
+        "asset_locks": res.report.get("locks") or [],
+        "asset_bindings_ref": asset_bind.BINDINGS_NAME,
+    }
+
+
 def run(spec: dict, channel: str | None, out_path: Path, run_dir: Path, *, json_in: str = "",
         attempts: int = 3, temperature: float = 0.6, max_tokens: int = 4096,
-        web_fonts: bool = False, rendered_at: str | None = None, keep_raw: Path | None = None) -> dict:
+        web_fonts: bool = False, rendered_at: str | None = None, keep_raw: Path | None = None,
+        asset_kit: str = "", strict_assets: bool = False) -> dict:
     t0 = time.time()
     brand = brands.load(channel or spec.get("brand") or "living")
+    kit_index = None
+    if asset_kit:
+        kit_index = kitmod.load_kit(asset_kit)
+        if kit_index["errors"]:
+            return {"ok": False, "task": "393", "stage": "asset-kit", "kit": kit_index["root_rel"],
+                    "errors": kit_index["errors"][:12], "error_count": len(kit_index["errors"]),
+                    "seconds": round(time.time() - t0, 1), "channel": brand["key"]}
     provider = model = ""
     calls_log: list[dict] = []
     warnings: list[str] = []
@@ -356,13 +406,14 @@ def run(spec: dict, channel: str | None, out_path: Path, run_dir: Path, *, json_
         try:
             raw_obj = json.loads(json_path.read_text(encoding="utf-8"))
             raw_obj = raw_obj.get("storyboard") if isinstance(raw_obj.get("storyboard"), dict) else raw_obj
-            shots_doc, overlays_doc, warnings = normalize_generation(raw_obj, spec, brand)
+            shots_doc, overlays_doc, warnings = normalize_generation(
+                raw_obj, spec, brand, kit=kit_index, run_dir=str(run_dir))
         except Exception as exc:
             return {"ok": False, "task": "392", "stage": "json-in", "error": f"--json-in 해석 실패: {exc}",
                     "channel": brand["key"], "seconds": round(time.time() - t0, 1)}
         provider, model, source = "manual", "--json-in", "json-in"
     else:
-        prompt = build_prompt(spec, brand)
+        prompt = build_prompt(spec, brand, kit_index)
         config = {"temperature": temperature, "maxOutputTokens": max_tokens}
         cur_prompt = prompt
         shots_doc = overlays_doc = None
@@ -387,10 +438,21 @@ def run(spec: dict, channel: str | None, out_path: Path, run_dir: Path, *, json_
                 continue
             try:
                 obj = extract_json(text)
-                shots_doc, overlays_doc, warnings = normalize_generation(obj, spec, brand)
-                write_run_dir(run_dir, shots_doc, overlays_doc, brand, source="llm")
+                shots_doc, overlays_doc, warnings = normalize_generation(
+                    obj, spec, brand, kit=kit_index, run_dir=str(run_dir))
+                attempt_binding = (asset_bind.validate_bindings(
+                    kit_index, shots_doc, run_dir=run_dir, spec=spec,
+                    overlays=overlays_doc.get("overlays"), strict=strict_assets)
+                    if kit_index is not None else None)
+                write_run_dir(run_dir, shots_doc, overlays_doc, brand, source="llm",
+                              extra_inputs=_binding_inputs(attempt_binding))
+                if attempt_binding is not None:
+                    asset_bind.write_artifacts(run_dir, attempt_binding)
                 errors, val_warnings, validator_name = validate_run(run_dir)
                 warnings += val_warnings
+                if attempt_binding is not None:
+                    errors = list(errors) + attempt_binding.errors
+                    warnings += attempt_binding.warnings
                 if errors:
                     raise ValueError("; ".join(errors[:12]))
                 source = "llm"
@@ -405,12 +467,24 @@ def run(spec: dict, channel: str | None, out_path: Path, run_dir: Path, *, json_
                     "calls": calls_log, "seconds": round(time.time() - t0, 1),
                     "channel": brand["key"], "validator": validator_name}
 
+    binding = (asset_bind.validate_bindings(
+        kit_index, shots_doc, run_dir=run_dir, spec=spec,
+        overlays=overlays_doc.get("overlays"), strict=strict_assets)
+        if kit_index is not None else None)
     meta = write_run_dir(run_dir, shots_doc, overlays_doc, brand,
-                         source=source or ("llm" if not json_in else "json-in"))
+                         source=source or ("llm" if not json_in else "json-in"),
+                         extra_inputs=_binding_inputs(binding))
+    if binding is not None:
+        asset_bind.write_artifacts(run_dir, binding)
     errors, val_warnings, validator_name = validate_run(run_dir)
     warnings += val_warnings
+    if binding is not None:
+        errors = list(errors) + binding.errors
+        warnings += binding.warnings
     if errors:
-        return {"ok": False, "task": "392", "stage": "validate", "errors": errors[:12],
+        stage = "asset-bindings" if (binding is not None and binding.errors) else "validate"
+        return {"ok": False, "task": "393" if kit_index is not None else "392", "stage": stage,
+                "errors": errors[:12],
                 "error_count": len(errors), "warnings": warnings, "validator": validator_name,
                 "run_dir": str(run_dir), "calls": calls_log, "seconds": round(time.time() - t0, 1),
                 "channel": brand["key"]}
@@ -419,12 +493,15 @@ def run(spec: dict, channel: str | None, out_path: Path, run_dir: Path, *, json_
     warnings += render_warnings
 
     return {
-        "ok": True, "task": "392", "channel": brand["key"], "brand": brand["label"],
+        "ok": True, "task": "393" if kit_index is not None else "392",
+        "channel": brand["key"], "brand": brand["label"],
         "provider": provider, "model": model, "calls": len(calls_log),
         "shots": len(shots_doc["shots"]), "overlays": len(overlays_doc["overlays"]),
         "duration_s": shots_doc["project"]["duration_s"],
         "validator": validator_name, "warnings": warnings,
         "out": str(out_path), "run_dir": str(run_dir), "preview": str(run_dir / "preview.html"),
+        "asset_kit": ({"kit": kit_index["root_rel"], "locks": len(shots_doc.get("locks") or []),
+                       "prompts": str(run_dir / asset_bind.PROMPTS_NAME)} if binding is not None else None),
         "html_bytes": len(html_text.encode("utf-8")), "run_id": meta["run_id"],
         "shots_sha256": meta["shots_sha256"][:16], "seconds": round(time.time() - t0, 1),
     }
@@ -443,6 +520,10 @@ def main(argv=None) -> int:
     ap.add_argument("--max-tokens", type=int, default=4096)
     ap.add_argument("--rendered-at", default=None, help="렌더 시각 고정(결정적 재현·테스트)")
     ap.add_argument("--web-fonts", action="store_true", help="구글 폰트 링크 포함(기본: 오프라인 단일 파일)")
+    ap.add_argument("--asset-kit", nargs="?", const="assets/studio_kit", default="",
+                    help="고정 자산 킷 폴더(캐릭터·세트장·소품). 값 없이 쓰면 assets/studio_kit (#393)")
+    ap.add_argument("--strict-assets", action="store_true",
+                    help="자리(placeholder)·빈 이미지도 실패로 본다(승인 시트 필수)")
     ap.add_argument("--drive-dir", default="", help="산출물 복사 폴더(예: G:/내 드라이브/shorts-queue/ref_reports)")
     ap.add_argument("--keep-raw", default="", help="모델 원문 응답을 남길 폴더")
     a = ap.parse_args(argv)
@@ -452,11 +533,31 @@ def main(argv=None) -> int:
         if not run_dir.is_absolute():
             run_dir = ROOT / run_dir
         errors, warnings, validator_name = validate_run(run_dir)
+        binding = None
+        if a.asset_kit:
+            try:
+                kit_index = kitmod.load_kit(a.asset_kit)
+                shots_doc = json.loads((run_dir / "shots.json").read_text(encoding="utf-8"))
+                overlays_doc = json.loads((run_dir / "text-overlays.json").read_text(encoding="utf-8"))
+                binding = asset_bind.validate_bindings(
+                    kit_index, shots_doc, run_dir=run_dir,
+                    overlays=overlays_doc.get("overlays"), strict=a.strict_assets,
+                    existing_prompts=asset_bind.read_prompts(run_dir))
+                errors = list(errors) + binding.errors
+                warnings = list(warnings) + binding.warnings
+                if binding.ok:
+                    asset_bind.write_artifacts(run_dir, binding)
+            except Exception as exc:
+                errors = list(errors) + [f"자산 킷 검사 실패: {exc}"]
         out = Path(a.out) if a.out else run_dir / "preview.html"
         html_text, render_warnings = render_preview(run_dir, out, web_fonts=a.web_fonts, rendered_at=a.rendered_at)
-        res = {"ok": not errors, "task": "392", "stage": "check", "run_dir": str(run_dir),
-               "out": str(out), "validator": validator_name, "errors": errors[:12],
-               "error_count": len(errors), "warnings": warnings + render_warnings,
+        res = {"ok": not errors, "task": "393" if binding is not None else "392", "stage": "check",
+               "run_dir": str(run_dir), "out": str(out), "validator": validator_name,
+               "errors": errors[:12], "error_count": len(errors),
+               "warnings": warnings + render_warnings,
+               "asset_kit": ({"kit": binding.report.get("kit"),
+                              "locks": len(binding.report.get("locks") or [])}
+                             if binding is not None else None),
                "html_bytes": len(html_text.encode("utf-8"))}
         print("RESULT " + json.dumps(res, ensure_ascii=False))
         return 0 if not errors else 1
@@ -490,7 +591,8 @@ def main(argv=None) -> int:
 
     res = run(spec, a.channel, out_path, run_dir, json_in=a.json_in, attempts=a.attempts,
               temperature=a.temperature, max_tokens=a.max_tokens, web_fonts=a.web_fonts,
-              rendered_at=a.rendered_at, keep_raw=Path(a.keep_raw) if a.keep_raw else None)
+              rendered_at=a.rendered_at, keep_raw=Path(a.keep_raw) if a.keep_raw else None,
+              asset_kit=a.asset_kit, strict_assets=a.strict_assets)
 
     drive_error = ""
     if res.get("ok") and a.drive_dir:

@@ -1,6 +1,8 @@
 # 생성물·모델·가상환경은 커밋하지 않는다 (스펙 §2-4)
 output/
-assets/
+assets/*
+# 고정 자산 킷(#393)은 바이블·시트·plate·제품 사진이 제작의 단일 진실이므로 커밋한다
+!assets/studio_kit/
 work/
 venv/
 studio/.venv/

@@ -1,0 +1,134 @@
+{
+  "title": "미니토끼의 욕실 곰팡이 젤 · 20초 리빙 카툰 (고정 자산)",
+  "series_lock": {
+    "character": "하얀 2.5D 치비 토끼(길고 축 처진 귀, 동그란 볼, 큰 눈, 장난감 질감)가 이번 편 내내 분홍 헤어밴드를 쓰고 있다.",
+    "environment": "한국 가정집 타일 욕실(아이보리 사각 타일, 회색 줄눈, 흰 욕조)과 무드등 켜진 아늑한 침실(크림 린넨 침구).",
+    "lighting": "욕실은 따뜻한 전구색 간접광과 창밖 푸른 저녁, 침실은 무드등 하나만.",
+    "color_grade": "따뜻한 크림 하이라이트에 갈색 그림자, 실사 컷은 노란 기운을 남긴다."
+  },
+  "shots": [
+    {
+      "beat": "hook",
+      "start": 0.0,
+      "end": 3.0,
+      "framing": "MCU",
+      "angle": "eye-level",
+      "motion": "push",
+      "depth_of_field": "shallow",
+      "set_id": "kr_bathroom_01",
+      "subject": "미니토끼가 흰 욕조에 어깨까지 잠긴다. 김이 살짝 오르고 어깨가 내려앉으며 눈을 감는다. 분홍 헤어밴드가 젖은 귀 사이로 보인다.",
+      "vo": "휴, 오늘도 힘들었어…",
+      "sfx": "잔잔한 물소리, 멀리 저녁 새소리",
+      "rationale": "끝난 하루를 먼저 보여 줘야 다음 컷의 곰팡이가 '쉬려는데 방해'로 읽힌다. 움직임은 천천히 밀어 넣기 하나만.",
+      "text": {
+        "content": "휴, 오늘도 힘들었어",
+        "size": "headline",
+        "weight": "bold",
+        "color": "#2E2A26",
+        "position": "lower-third",
+        "kicker": "",
+        "emphasis": "힘들었어"
+      }
+    },
+    {
+      "beat": "pain",
+      "start": 3.0,
+      "end": 6.0,
+      "framing": "CU",
+      "angle": "eye-level",
+      "motion": "static",
+      "depth_of_field": "shallow",
+      "set_id": "kr_bathroom_01",
+      "subject": "토끼 눈이 번쩍 떠서 옆 타일 줄눈을 본다. 줄눈 한 줄에 까만 점들이 이어져 있고 귀가 쫑긋 서며 입이 동그랗게 벌어진다. 곰팡이는 작게, 놀람은 얼굴로.",
+      "vo": "저게 뭐야…",
+      "sfx": "물방울 떨어지는 소리",
+      "rationale": "쉬려던 순간에 문제를 발견해야 다음 컷의 선택이 납득된다. 표정 하나에만 집중한다.",
+      "text": {
+        "content": "줄눈에 검은 점",
+        "size": "headline",
+        "weight": "bold",
+        "color": "#E1683C",
+        "position": "upper-third",
+        "kicker": "발견",
+        "emphasis": "검은 점"
+      }
+    },
+    {
+      "beat": "reframe",
+      "start": 6.0,
+      "end": 9.5,
+      "framing": "MS",
+      "angle": "low",
+      "motion": "push",
+      "depth_of_field": "shallow",
+      "set_id": "kr_bathroom_01",
+      "prop_id": "homsuta_mold_gel_26",
+      "subject": "토끼가 욕조 밖으로 팔을 뻗어 젤 타입 튜브를 집어 든다. 락스 병과 휴지는 화면 밖으로 밀려나고, 눈이 반짝이며 입꼬리가 올라간다.",
+      "vo": "이거지!",
+      "sfx": "튜브 짜는 소리",
+      "rationale": "락스 대신 젤을 고르는 선택을 한 컷에 담아 '왜 이 제품인지'를 말 없이 보여 준다.",
+      "text": {
+        "content": "락스 말고 이거",
+        "size": "headline",
+        "weight": "bold",
+        "color": "#2E2A26",
+        "position": "lower-third",
+        "kicker": "",
+        "emphasis": "이거"
+      }
+    },
+    {
+      "beat": "proof",
+      "start": 9.5,
+      "end": 15.5,
+      "framing": "MS",
+      "angle": "high",
+      "motion": "push",
+      "depth_of_field": "deep",
+      "set_id": "kr_bathroom_01",
+      "prop_id": "homsuta_mold_gel_26",
+      "subject": "실사 욕실 컷. 한 화면 안에서 비포(줄눈의 검은 곰팡이) → 젤을 줄눈에 바르는 손 → 물로 헹군 뒤 말끔해진 타일 순서로 이어지고, 카메라가 천천히 밀어 들어간다. 제품 라벨은 실제 제품 그대로만.",
+      "vo": "바르고, 기다리고, 닦으면 끝",
+      "sfx": "젤 짜는 소리, 물 헹구는 소리",
+      "rationale": "실사 컷으로 신뢰를 확보하는 구간. 세 비트를 한 화면 흐름으로 붙여 4초 이상 머무는 느낌을 줄인다.",
+      "text": {
+        "content": "바르고 나서 말끔하게",
+        "size": "body",
+        "weight": "semibold",
+        "color": "#2E2A26",
+        "position": "upper-third",
+        "kicker": "실사",
+        "emphasis": "말끔하게"
+      }
+    },
+    {
+      "beat": "cta",
+      "start": 15.5,
+      "end": 20.0,
+      "framing": "WS",
+      "angle": "high",
+      "motion": "pull",
+      "depth_of_field": "deep",
+      "set_id": "kr_bedroom_01",
+      "prop_id": "homsuta_mold_gel_26",
+      "subject": "무드등만 켜진 침실, 토끼가 크림 린넨 이불 속에서 새근새근 잔다. 협탁 위에 젤 튜브가 세워져 있고 카메라가 천천히 빠진다.",
+      "vo": "프로필에서 스물여섯 번 보세요",
+      "sfx": "잔잔한 자장가",
+      "rationale": "해결한 뒤의 편안함으로 닫고, 마지막 한마디에만 리틀리 번호를 붙인다.",
+      "text": {
+        "content": "프로필에서 26번 보세요",
+        "size": "display",
+        "weight": "extrabold",
+        "color": "#E1683C",
+        "position": "center",
+        "kicker": "프로필 → litt.ly [26번]",
+        "emphasis": "26번"
+      }
+    }
+  ],
+  "checklist": [
+    "시트·plate·제품 사진이 승인본인지(image.status=approved) 확인",
+    "실사 컷 라벨이 실제 제품과 같은지 눈으로 확인",
+    "마지막 컷 CTA 번호가 리틀리 26번과 같은지 확인"
+  ]
+}

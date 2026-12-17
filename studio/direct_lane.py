@@ -51,7 +51,8 @@ ALLOWED_SCRIPTS["scripts/shotkit_sian_html.py"] = {
     "flags": {"--spec": "path", "--channel": "text", "--out": "path", "--run-dir": "path",
               "--json-in": "path", "--check": "path", "--attempts": "int",
               "--temperature": "float", "--max-tokens": "int", "--rendered-at": "text",
-              "--web-fonts": "bool", "--drive-dir": "path", "--keep-raw": "path"},
+              "--web-fonts": "bool", "--drive-dir": "path", "--keep-raw": "path",
+              "--asset-kit": "path", "--strict-assets": "bool"},
 }
 
 ALLOWED_SCRIPTS["scripts/collect_raw_and_brief.py"] = {
