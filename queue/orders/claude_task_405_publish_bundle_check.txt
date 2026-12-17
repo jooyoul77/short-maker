@@ -1,0 +1,29 @@
+DIRECT_SCRIPT: scripts/publish_bundle.py
+DIRECT_ARGS: ["--only","studio","--video-url","https://youtube.com/shorts/jECRXDOuzyo","--check-only","--json-out","rendered/publish_bundle_check.json"]
+DIRECT_NAME: publish_bundle_check
+DIRECT_TIMEOUT: 900
+
+# 작업 #405 — 통합 퍼블리셔(publish_bundle) 집 PC 실측 읽기 확인 (클로드 $0 · 쓰기 0회)
+
+## 목적
+새 스크립트 `scripts/publish_bundle.py`(#405)가 유튜브 스튜디오 '영상 세부정보' 화면에서
+재생목록·AI 사용 라벨·유료 프로모션 값을 실제로 읽는지 확인한다. **저장·업로드·클릭 없음(읽기만)**.
+
+## 이 주문이 하는 일
+- `youtube_uploader.py --fix-extras <영상> --read-only` 를 호출해
+  studio.youtube.com/video/jECRXDOuzyo/edit 를 열고 '고급 설정 표시' 를 펼친 뒤
+  `read_details_state()` 로 재생목록 텍스트·AI 라벨 라디오(aria-checked)·유료 프로모션·공개 상태를 읽는다.
+- 기대값: 재생목록에 `오늘의 리빙픽 제품 쇼츠` 포함, AI 라벨 = true(예), 유료 프로모션 = false(아니요).
+- 맞으면 rc 0 · `status: read_only`, 값이 다르면 rc 1 · `status: read_only_mismatch` + `missing` 목록.
+- 증빙 스크린샷: `output/youtube_uploader/<영상id>_read_only_*.png`
+
+## 보고에 담아야 할 것
+1. stdout 마지막 JSON 의 `status`·`state`(playlist/ai_label/paid_promo/visibility)·`missing`·`shot`.
+2. rc 와 걸린 시간. 로그인 화면·본인 인증 팝업으로 멈췄으면 그 화면 문구와 스크린샷 경로.
+3. 셀렉터가 안 맞아 `read_details_state` 가 null 을 냈으면, 세부정보 화면에서 실제로 보이던
+   재생목록 영역·AI 사용 라디오의 태그/문구(스크린샷 기준)를 적어 준다.
+
+## 금지
+- `--approve` 없이 실행되는 주문이므로 업로드·저장·클릭은 일어나지 않는다. 스크립트를 고치거나
+  `--read-only` 를 빼지 말 것. 영상 공개 상태·설명·재생목록을 바꾸지 말 것.
+- 기존 `youtube_uploader.py` 의 다른 모드(--pin-only, --take-down) 실행 금지.
