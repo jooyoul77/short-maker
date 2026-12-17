@@ -31,6 +31,7 @@ from pathlib import Path
 
 from . import brands
 from .converter import build_prompt, clean, extract_json, normalize_generation
+from studio import lang_guard
 from studio.asset_kit import bind as asset_bind
 from studio.asset_kit import kit as kitmod
 
@@ -395,6 +396,7 @@ def run(spec: dict, channel: str | None, out_path: Path, run_dir: Path, *, json_
     provider = model = ""
     calls_log: list[dict] = []
     warnings: list[str] = []
+    lang_warnings: list[str] = []      # #407: 한국어 사이에 섞인 외국어 문자 처리 기록
     errors: list[str] = []
     validator_name = ""
     source = ""
@@ -438,6 +440,17 @@ def run(spec: dict, channel: str | None, out_path: Path, run_dir: Path, *, json_
                 continue
             try:
                 obj = extract_json(text)
+                lang = lang_guard.scan_obj(obj)          # #407: 키릴·한자·가나 등 한국어 아닌 문자
+                if not lang["ok"]:
+                    where = ", ".join(f"{h['script']}:{h['text'][:12]}" for h in lang["hits"][:3])
+                    if attempt < max(1, attempts):
+                        last_err = f"한국어가 아닌 문자({where})"
+                        lang_warnings.append(f"{attempt}회차 응답에 외국어 문자({where}) → 같은 스키마로 재요청")
+                        cur_prompt = (prompt + "\n\n[교정 요청]\n" + lang_guard.prompt_note(lang["hits"])
+                                      + "\n직전 응답:\n" + _calls_from(text))
+                        continue
+                    obj = lang_guard.strip_obj(obj)      # 마지막 시도면 지우고 진행(렌더는 막지 않는다)
+                    lang_warnings.append(f"외국어 문자({where})를 지우고 진행")
                 shots_doc, overlays_doc, warnings = normalize_generation(
                     obj, spec, brand, kit=kit_index, run_dir=str(run_dir))
                 attempt_binding = (asset_bind.validate_bindings(
@@ -491,6 +504,7 @@ def run(spec: dict, channel: str | None, out_path: Path, run_dir: Path, *, json_
 
     html_text, render_warnings = render_preview(run_dir, out_path, web_fonts=web_fonts, rendered_at=rendered_at)
     warnings += render_warnings
+    warnings = lang_warnings + warnings
 
     return {
         "ok": True, "task": "393" if kit_index is not None else "392",

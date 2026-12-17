@@ -78,7 +78,7 @@ def test_order_and_constants():
     assert [f[0] for f in gt.FALLBACKS] == ["groq", "openrouter", "nvidia", "exaone", "ollama"]
     assert gt.EXAONE_MODELS == ("k-exaone",)
     assert gt.EXAONE_API == "https://api.exaone.ai/v1/chat/completions"
-    assert gt.MIN_TOKENS["exaone"] == 4096
+    assert gt.MIN_TOKENS["exaone"] == 8000          # #407: 4096 은 430자에서 잘렸다 → 기본 예산 8000
 
 
 def test_no_key_skips_exaone_silently():
@@ -138,7 +138,8 @@ def test_length_with_reasoning_tokens_retries_once():
     f = Fake(gemini=[http(500)], exaone=[_cut(), ok("done")])
     r = gen(f)
     bs = f.bodies("exaone")
-    assert len(bs) == 2 and bs[1]["max_tokens"] == bs[0]["max_tokens"] * 2 and r["text"] == "done"
+    # #407: 8000 → 잘림 재시도 상한 12000(16000 은 120초 타임아웃이었다)
+    assert len(bs) == 2 and bs[0]["max_tokens"] == 8000 and bs[1]["max_tokens"] == 12000 and r["text"] == "done"
 
 
 def test_truncated_twice_returns_reasoning_with_warning():

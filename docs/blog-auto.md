@@ -103,5 +103,7 @@ M-003 은 명백한 불일치(제목 핵심어 0회 + 다른 제품명 등장)�
 ## LLM 폴백
 - 우선순위 `Gemini → Groq → OpenRouter(:free)`. 키 이름 `GROQ_API_KEY`·`OPENROUTER_API_KEY`(루트 `.env`·`studio/.env` 모두 읽음, 없으면 건너뜀).
 - 환경변수: `GROQ_MODELS`·`OPENROUTER_MODELS`(콤마, 최대 2개), `LLM_FALLBACK_JSON=1`(json_object 요청), `SHORTS_NO_LLM_FALLBACK=1`(끄기).
+- #407: 죽은(404)·한도(429) 슬러그는 `studio/state/llm_model_health.json` 에 기억해 다음 실행에서 건너뛴다(404 는 7일 · 429 는 30분, `LLM_HEALTH_STATE` 로 경로 변경). 상태는 `python -m studio.gemini_text --check`, 살아 있는 무료 슬러그는 `--models`.
+- #407: 로컬 `qwen3` 계열 호출에는 `/no_think` 접두가 자동으로 붙는다(`OLLAMA_NO_THINK=0`·`BLOG_NO_THINK=0` 으로 끔).
 - 리포트 필드 `gen_provider`(gemini|groq|openrouter). 키 상태 확인 `python -m studio.gemini_text --check`.
 - 크로스 유입(#359): 블로거 글 첫 h2 뒤에 채널 영상 iframe 1개(`cross_video`), 유튜브 설명란 `블로그 정리글:` 1줄, 질문형 제목 규칙 `SEO-Q01~04`(warn). 스위치 `blog_auto/config/cross_links.json`(네이버 링크는 꺼짐: 안전모드·M-004).

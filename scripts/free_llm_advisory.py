@@ -51,21 +51,36 @@ def provider_table() -> dict:
     return out
 
 
-def ask_provider(spec: dict, prompt: str, config: dict) -> dict:
-    """한 제공자에 대해 모델을 앞에서부터 시도하고, 첫 성공 답을 돌려준다."""
+def ask_provider(spec: dict, prompt: str, config: dict, name: str = "") -> dict:
+    """한 제공자에 대해 모델을 앞에서부터 시도하고, 첫 성공 답을 돌려준다.
+
+    #407: 죽은(404)·한도 넘은(429) 슬러그는 상태 파일(`gemini_text.HEALTH_STATE`) 기억으로 건너뛰고,
+    이번 실패도 기록해 다음 실행이 같은 헛호출을 되풀이하지 않게 한다.
+    """
     key = gemini_text.fallback_key(spec["key_name"]) if spec.get("key_name") else None
     if not key:
         return {"status": "skipped", "reason": f"{spec.get('key_name')} 없음", "model": None,
                 "text": "", "error": None, "seconds": 0.0, "tried": []}
-    tried, last_err, t0 = [], None, time.monotonic()
-    for model in spec["models"][:2]:
+    wanted = list(spec["models"][:2])
+    usable = wanted if not name else gemini_text.live_models(name, wanted)
+    tried = [{"model": m, "ok": False, "seconds": 0.0,
+              "error": f"건너뜀({gemini_text.model_block(name, m)})"} for m in wanted if m not in usable]
+    if not usable:
+        return {"status": "failed", "reason": "쓸 수 있는 슬러그 없음(죽음·한도)", "model": None,
+                "text": "", "error": " | ".join(t["error"] for t in tried)[:200], "seconds": 0.0, "tried": tried}
+    last_err, t0 = None, time.monotonic()
+    for model in usable:
         started = time.monotonic()
         text, err = gemini_text._openai_chat(spec["url"], key, prompt, model, config, None)
         secs = round(time.monotonic() - started, 1)
         tried.append({"model": model, "ok": bool(text), "seconds": secs, "error": (err or "")[:200]})
         if text:
+            if name:
+                gemini_text.mark_model_ok(name, model)
             return {"status": "ok", "reason": "", "model": model, "text": text.strip(),
                     "error": err, "seconds": round(time.monotonic() - t0, 1), "tried": tried}
+        if name:
+            gemini_text.mark_model_failure(name, model, err)
         last_err = err
     return {"status": "failed", "reason": "응답 없음", "model": tried[-1]["model"] if tried else None,
             "text": "", "error": last_err, "seconds": round(time.monotonic() - t0, 1), "tried": tried}
@@ -141,7 +156,7 @@ def main(argv=None) -> int:
     results = {}
     for name in wanted:
         t0 = time.monotonic()
-        r = ask_provider(table[name], prompt, config)
+        r = ask_provider(table[name], prompt, config, name)
         results[name] = r
         print(f"[{name}] {r['status']} model={r.get('model')} {round(time.monotonic() - t0, 1)}s "
               f"chars={len(r.get('text') or '')}")

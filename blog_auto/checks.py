@@ -380,6 +380,16 @@ def run_checks(draft: dict, slot: str, fb: dict, facts=None, image_count: int | 
             add("CHK-BAN", "banned_phrases", "block" if p in ("결론적으로", "지금 바로 확인하세요", "놀라운 성능", "완벽한") else "warn", f"금지어 '{p}'")
     if any(z in body + title for z in ZERO_WIDTH):
         add("CHK-ZW", "zero_width", "block", "제로폭·BOM 문자 포함")
+    # #407: 키릴·한자·가나 등 한국어가 아닌 문자가 본문·제목에 섞였는지(모델이 흘린 외국어 토큰)
+    try:
+        from studio import lang_guard
+        lg_hit = lang_guard.scan(body + "\n" + title)
+    except Exception:
+        lg_hit = {"ok": True, "hits": []}
+    if not lg_hit.get("ok", True):
+        where = ", ".join(f"{h['script']}:{h['text'][:12]}" for h in lg_hit["hits"][:3])
+        add("CHK-LANG", "free_text", "warn", f"한국어 아닌 문자 혼입({where})",
+            quote=lg_hit["hits"][0]["text"][:20], fix="그 글자가 들어간 문장을 한국어로 다시 쓴다(모델이 흘린 외국어 토큰)")
     links = len(COUPANG_RE.findall(body))
     notice = config.AFFILIATE_NOTICE in body
     if info["revenue"]:

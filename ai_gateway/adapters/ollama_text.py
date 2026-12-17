@@ -7,10 +7,18 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import urllib.request
 from pathlib import Path
 
 from .base import Stopwatch, TextRequest, TextResult, VramMonitor
+
+
+def _wants_no_think(name: str) -> bool:
+    """#407: qwen3 계열(+qwen3-vl)만. `OLLAMA_NO_THINK=0` 이면 끈다."""
+    if (os.environ.get("OLLAMA_NO_THINK") or "").strip().lower() in ("0", "false", "off", "no"):
+        return False
+    return str(name or "").split(":", 1)[0].lower().startswith("qwen3")
 
 
 class OllamaTextAdapter:
@@ -42,7 +50,11 @@ class OllamaTextAdapter:
         name = model.get("ollama_name") or model["id"]
         res = TextResult(ok=False, model=model["id"], commercial_ok=bool(model.get("commercial_ok")),
                          license=model.get("license", "unknown"))
-        user = {"role": "user", "content": req.prompt}
+        # #407: qwen3 는 think:false 로도 생각을 먼저 쓴다 → 프롬프트 앞 `/no_think` 로 답부터 받는다
+        prompt = req.prompt
+        if _wants_no_think(name) and not prompt.lstrip().startswith("/no_think"):
+            prompt = "/no_think\n" + prompt
+        user = {"role": "user", "content": prompt}
         if req.images:   # Phase 67: 비전 입력 — 경로를 base64 로 실어 보낸다
             user["images"] = [base64.b64encode(Path(p).read_bytes()).decode("ascii") for p in req.images]
         msgs = ([{"role": "system", "content": req.system}] if req.system else []) + [user]

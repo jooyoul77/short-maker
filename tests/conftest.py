@@ -18,3 +18,9 @@ def _no_llm_fallback(monkeypatch):
 def _no_blog_ref_network(monkeypatch):
     """#399: 단위 테스트가 네이버 블로그 검색(상위 글 참고)을 실제로 치지 않게 한다."""
     monkeypatch.setenv("BLOG_REF_ONLINE", "0")
+
+
+@pytest.fixture(autouse=True)
+def _isolated_llm_health(monkeypatch, tmp_path):
+    """#407: 죽은 슬러그·한도 슬러그 기억 파일은 실제 파일(`studio/state/`)을 건드리지 않는다."""
+    monkeypatch.setenv("LLM_HEALTH_STATE", str(tmp_path / "llm_model_health.json"))

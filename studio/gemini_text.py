@@ -74,10 +74,30 @@ def pick_ollama_model(installed=None, prefer_coding=False, *, transport=None) ->
     return names[0]
 
 
+def wants_no_think(model: str, think) -> bool:
+    """#407: qwen3 계열은 `think: false` 로도 생각 토큰을 먼저 쓴다(#387b 실측: content 0자).
+    프롬프트 앞 `/no_think` 가 답을 내는 유일한 스위치였으므로(#387c), 생각을 끈 호출에는 그 접두를 붙인다.
+    `OLLAMA_NO_THINK=0` 이면 끈다."""
+    if (os.environ.get("OLLAMA_NO_THINK") or "").strip().lower() in ("0", "false", "off", "no"):
+        return False
+    if think is not False:
+        return False
+    return str(model or "").split(":", 1)[0].lower().startswith("qwen3")
+
+
+def _no_think_prompt(prompt: str, model: str, think=None) -> tuple[str, bool]:
+    if prompt.lstrip().startswith("/no_think"):
+        return prompt, True
+    if wants_no_think(model, think):
+        return "/no_think\n" + prompt, True
+    return prompt, False
+
+
 def ollama_chat(prompt, model=None, *, think=None, temperature=0.1, num_ctx=DEFAULT_NUM_CTX,
                 json_mode=False, keep_alive=None, timeout=None, transport=None) -> dict:
-    """네이티브 Ollama /api/chat. {"text","error","model","think_applied","tokens_per_sec","seconds"}."""
+    """네이티브 Ollama /api/chat. {"text","error","model","think_applied","no_think","tokens_per_sec","seconds"}."""
     name = model or OLLAMA_MODELS[0]
+    prompt, no_think = _no_think_prompt(prompt, name, think)
     body = {"model": name, "messages": [{"role": "user", "content": prompt}], "stream": False,
             "options": {"temperature": temperature, "num_ctx": int(os.environ.get("OLLAMA_NUM_CTX") or num_ctx)}}
     if think is not None:
@@ -94,7 +114,7 @@ def ollama_chat(prompt, model=None, *, think=None, temperature=0.1, num_ctx=DEFA
         def send(req, to=timeout):
             with urllib.request.urlopen(req, timeout=to) as res:
                 return json.load(res)
-    out = {"text": None, "error": "", "model": name, "think_applied": think,
+    out = {"text": None, "error": "", "model": name, "think_applied": think, "no_think": no_think,
            "tokens_per_sec": None, "seconds": 0.0}
     t0 = time.time()
     for attempt in (0, 1):
@@ -108,6 +128,7 @@ def ollama_chat(prompt, model=None, *, think=None, temperature=0.1, num_ctx=DEFA
             if e.code == 400 and "think" in raw and "think" in body and attempt == 0:
                 del body["think"]
                 out["think_applied"] = False
+                body["messages"][0]["content"], out["no_think"] = _no_think_prompt(prompt, name, False)
                 continue
             out["error"] = f"HTTP {e.code}: {' '.join(raw[:200].split())}"
             return out
@@ -211,8 +232,10 @@ GROQ_API = "https://api.groq.com/openai/v1/chat/completions"
 OPENROUTER_API = "https://openrouter.ai/api/v1/chat/completions"
 FALLBACK_TIMEOUT = 45
 GROQ_MODELS = ("openai/gpt-oss-120b", "openai/gpt-oss-20b")
-OPENROUTER_MODELS = ("meta/muse-ember-1.1:free", "google/gemma-4-31b-it:free", "z-ai/glm-5.3:free")
-MIN_TOKENS = {"openrouter": 1024, "nvidia": 2048, "exaone": 4096}   # reasoning 모델은 짧은 예산이면 content 가 null
+# #407: `meta/muse-ember-1.1:free` 는 무료 티어가 끝나 404(2026-12-17 실측) — 뺀다. 살아 있는 `:free` 는
+# 같은 날 openrouter.ai/api/v1/models 에서 확인했다(13종). 앞의 둘은 제공자 쿼터가 달라 한쪽이 429 여도 다른 쪽이 받는다.
+OPENROUTER_MODELS = ("google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3.5-lightning:free")
+MIN_TOKENS = {"openrouter": 1024, "nvidia": 2048, "exaone": 8000}   # reasoning 모델은 짧은 예산이면 content 가 null
 
 # 작업 #332: 4단 NVIDIA NIM · 5단 로컬 Ollama (llama-3.3-70b-instruct 는 410 EOL — 넣지 않는다)
 NVIDIA_API = "https://integrate.api.nvidia.com/v1/chat/completions"
@@ -221,7 +244,11 @@ NVIDIA_MODELS = ("qwen/qwen4-35b-a3b", "nvidia/nemotron-3.5-lightning-30b-a3b")
 # 작업 #372: 6단 LG K-EXAONE (무료 티어, OpenAI 호환). enable_thinking 은 강제 true 라 끌 수 없고
 # 대신 reasoning_effort(low|high|max, 기본 max)로 조절한다. 추론이 본문보다 길어 max_tokens 하한이 필요하다.
 EXAONE_API = "https://api.exaone.ai/v1/chat/completions"
-EXAONE_TIMEOUT = 120
+# #407: 4096 예산 + 120초에서 91.5초에 430자 잘림(#401). 8000 예산이면 180초가 필요하고, 16000 은 120초를 넘겨
+# 타임아웃(#403 실측) 이므로 상한은 12000 · 재시도는 240초로 둔다. 모두 환경변수로 덮을 수 있다.
+EXAONE_TIMEOUT = 180
+EXAONE_RETRY_TIMEOUT = 240
+MAX_TOKENS_CAP = {"exaone": 12000}  # 요청이 더 큰 예산을 줘도(예: 16000) 한 번에 이만큼까지만 — 시간 안에 답이 나오는 선
 EXAONE_MODELS = ("k-exaone",)
 OLLAMA_API = "http://127.0.0.1:11434/v1/chat/completions"
 OLLAMA_TAGS = "http://127.0.0.1:11434/api/tags"
@@ -234,6 +261,12 @@ FALLBACKS = (("groq", "GROQ_API_KEY", GROQ_API, GROQ_MODELS),
              ("nvidia", "NVIDIA_API_KEY", NVIDIA_API, NVIDIA_MODELS),
              ("exaone", "EXAONE_API_KEY", EXAONE_API, EXAONE_MODELS),
              ("ollama", None, OLLAMA_API, OLLAMA_MODELS))
+
+# #407: 죽은(404)·한도 초과(429) 슬러그를 기억해 같은 헛호출을 되풀이하지 않는다(리포 밖 상태 파일, git 제외).
+HEALTH_STATE = ROOT / "studio" / "state" / "llm_model_health.json"
+DEAD_TTL_HOURS = 168      # 404/410 은 슬러그가 사라진 것 → 일주일 뒤에만 다시 본다
+COOL_MINUTES = 30         # 429 는 분 단위로 식는다 → 30분 쉬었다가 다시 시도
+
 
 SECRET_PATTERNS = (
     ("key", re.compile(r"AIza[0-9A-Za-z_\-]{20,}|AQ\.[0-9A-Za-z_\-]{20,}"), "<key>"),
@@ -344,7 +377,7 @@ def _parse(j: dict) -> tuple[str | None, str | None]:
 def default_transport(req: urllib.request.Request) -> dict:
     u = req.full_url
     timeout = (OLLAMA_TIMEOUT if "11434" in u else NVIDIA_TIMEOUT if "integrate.api.nvidia.com" in u
-               else EXAONE_TIMEOUT if "api.exaone.ai" in u
+               else exaone_timeout(0) if "api.exaone.ai" in u
                else GEMINI_TIMEOUT if "generativelanguage" in u else FALLBACK_TIMEOUT)
     with urllib.request.urlopen(req, timeout=timeout) as res:
         return json.load(res)
@@ -448,20 +481,38 @@ def fallback_models(names: tuple, env: str = "") -> tuple:
     return tuple(dict.fromkeys(forced or names))[:2]
 
 
+def exaone_timeout(attempt: int = 0) -> float:
+    """#407: 1차 180초(EXAONE_TIMEOUT), 잘림 재시도 240초(EXAONE_RETRY_TIMEOUT). `EXAONE_TIMEOUT` env 로 둘 다 덮을 수 있다."""
+    env = (os.environ.get("EXAONE_TIMEOUT") or "").strip()
+    if env:
+        try:
+            return float(env)
+        except ValueError:
+            pass
+    return float(EXAONE_RETRY_TIMEOUT if attempt else EXAONE_TIMEOUT)
+
+
 def _openai_chat(url, key, prompt, model, config, transport) -> tuple[str | None, str | None]:
     cfg = config or {}
+    raw_transport = transport
     transport = transport or default_transport
     nim = "integrate.api.nvidia.com" in url
+    local = "11434" in url
     max_tokens = cfg.get("maxOutputTokens", DEFAULT_CONFIG["maxOutputTokens"])
     prov = ("nvidia" if nim else "openrouter" if "openrouter.ai" in url
             else "exaone" if "exaone.ai" in url else "")
     floor = MIN_TOKENS.get(prov, 0)
     max_tokens = max(max_tokens, floor) if floor else max_tokens
+    cap = MAX_TOKENS_CAP.get(prov)
+    if cap and max_tokens > cap:                 # #407: 16000 은 실측 타임아웃 → 한 번에 이 선까지만
+        max_tokens = cap
+    if local:                                    # #407: qwen3 는 /no_think 접두가 없으면 답 전에 생각만 쓰는 때가 있다
+        prompt, _ = _no_think_prompt(prompt, model, False)
     body = {"model": model, "messages": [{"role": "user", "content": prompt}],
             "temperature": cfg.get("temperature", DEFAULT_CONFIG["temperature"]),
             "max_tokens": max_tokens}
     if os.environ.get("LLM_FALLBACK_JSON") == "1":
-        if "11434" in url:
+        if local:
             body["format"] = "json"
         else:
             body["response_format"] = {"type": "json_object"}
@@ -473,7 +524,13 @@ def _openai_chat(url, key, prompt, model, config, transport) -> tuple[str | None
     for attempt in (0, 1):
         req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers)
         try:
-            resp = transport(req)
+            if raw_transport is not None:
+                resp = transport(req)
+            elif prov == "exaone":               # 예산이 큰 재시도는 더 길게 기다린다
+                with urllib.request.urlopen(req, timeout=exaone_timeout(attempt)) as res:
+                    resp = json.load(res)
+            else:
+                resp = transport(req)
             ch = (resp.get("choices") or [{}])[0]
             msg = ch.get("message") or {}
             content = msg.get("content")
@@ -483,11 +540,15 @@ def _openai_chat(url, key, prompt, model, config, transport) -> tuple[str | None
             used = (((usage.get("completion_tokens_details") or {}).get("reasoning_tokens")
                      or usage.get("reasoning_tokens")) or 0)   # exaone 은 usage.reasoning_tokens 최상위
             if not text and attempt == 0 and ch.get("finish_reason") == "length" and used > 0 and prov in MIN_TOKENS:
-                body["max_tokens"] = min(body["max_tokens"] * 2, 8192)   # 생각만 하다 예산 소진 → 1회 재시도
+                # 생각만 하다 예산 소진 → 1회 재시도(exaone 은 12000 상한 · 240초)
+                body["max_tokens"] = min(body["max_tokens"] * 2, cap or 8192)
                 continue
             if not text:
                 rc = msg.get("reasoning_content") or msg.get("reasoning")
                 if isinstance(rc, str) and rc.strip():
+                    if os.environ.get("LLM_FALLBACK_JSON") == "1" and "{" not in rc:
+                        # #407: JSON 을 원했는데 생각 글만 왔으면 답이 아니다 → 다음 제공자로 넘긴다
+                        return None, "content 비었음 — reasoning 만 있어 JSON 이 아님"
                     text, note = rc.strip(), "content 비었음(reasoning_content 사용)"
             break
         except urllib.error.HTTPError as e:
@@ -510,6 +571,85 @@ def _openai_chat(url, key, prompt, model, config, transport) -> tuple[str | None
 def _no_such_model(err: str | None) -> bool:
     e = (err or "").lower()
     return e.startswith(("http 404", "http 410")) or (e.startswith("http 400") and "model" in e)
+
+
+def _health_path(path=None) -> Path:
+    """명시 path > `LLM_HEALTH_STATE` env > 기본 상태 파일(테스트는 conftest 가 env 로 리포 밖 경로를 준다)."""
+    if path is not None:
+        return Path(path)
+    env = (os.environ.get("LLM_HEALTH_STATE") or "").strip()
+    return Path(env) if env else HEALTH_STATE
+
+
+def _read_health(path=None) -> dict:
+    try:
+        data = json.loads(_health_path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError, AttributeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _write_health(data: dict, path=None) -> None:
+    p = _health_path(path)
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        os.replace(tmp, p)
+    except OSError:
+        pass
+
+
+def _now_ts() -> float:
+    return time.time()
+
+
+def model_block(provider: str, model: str, *, path=None, now=None) -> str:
+    """시도 가능이면 "", 아니면 "dead"(404·410 — 슬러그 종료) | "cooldown"(429 — 한도)."""
+    ent = (_read_health(path).get("models") or {}).get(f"{provider}:{model}")
+    if not isinstance(ent, dict):
+        return ""
+    try:
+        until = float(ent.get("until"))
+    except (TypeError, ValueError):
+        return ""
+    if (now if now is not None else _now_ts()) < until:
+        return str(ent.get("state") or "")
+    return ""
+
+
+def mark_model_failure(provider: str, model: str, err: str | None, *, path=None, now=None) -> str:
+    """404/410 은 dead(7일), HTTP 429 는 cooldown(30분) 으로 기록한다. 그 밖의 오류는 기록하지 않는다."""
+    e = err or ""
+    if _no_such_model(e):
+        state, ttl = "dead", DEAD_TTL_HOURS * 3600
+    elif e.startswith("HTTP 429"):
+        state, ttl = "cooldown", COOL_MINUTES * 60
+    else:
+        return ""
+    t0 = now if now is not None else _now_ts()
+    data = _read_health(path)
+    models = data.get("models") if isinstance(data.get("models"), dict) else {}
+    models[f"{provider}:{model}"] = {"state": state, "error": " ".join(e.split())[:120],
+                                     "at": datetime.now().isoformat(timespec="seconds"),
+                                     "until": round(t0 + ttl, 3)}
+    data["models"] = models
+    _write_health(data, path)
+    return state
+
+
+def mark_model_ok(provider: str, model: str, *, path=None) -> None:
+    """성공한 슬러그의 기록은 지운다(한도가 돌아왔을 때 바로 재사용)."""
+    data = _read_health(path)
+    models = data.get("models") if isinstance(data.get("models"), dict) else {}
+    if models.pop(f"{provider}:{model}", None) is not None:
+        data["models"] = models
+        _write_health(data, path)
+
+
+def live_models(provider: str, models, *, path=None) -> list[str]:
+    """죽었거나(404·410) 한도에 걸린(429) 슬러그를 빼고 돌려준다. 전부 빠지면 빈 목록(그 제공자는 이번에 건너뛴다)."""
+    return [str(m) for m in models if not model_block(provider, str(m), path=path)]
 
 
 def cloud_first() -> bool:
@@ -556,11 +696,22 @@ def _generate_chain(prompt: str, api_key: str | None = None, models: tuple | lis
             continue
         if prov == "ollama" and injected and not fails:
             continue          # 주입된 가짜 transport 에는 로컬 호스트가 없다(330 회귀 호환). 실서비스는 항상 시도
-        for model in fallback_models(defaults, MODELS_ENV.get(prov, prov.upper() + "_MODELS")):
+        wanted = list(fallback_models(defaults, MODELS_ENV.get(prov, prov.upper() + "_MODELS")))
+        try_models = wanted
+        if not injected:      # #407: 실서비스만 — 죽은 슬러그(404)·한도 초과(429)는 실제로 빼고 부른다(테스트는 그대로)
+            try_models = live_models(prov, wanted)
+            for m in [m for m in wanted if m not in try_models]:
+                fails.append({"provider": prov, "model": m, "error": f"건너뜀({model_block(prov, m)})"})
+        for model in try_models:
             if max_calls is not None and calls >= max_calls:
                 break
             calls += 1
             text, err = _openai_chat(url, key, prompt, model, config, transport)
+            if not injected:  # #407: 다음 실행이 같은 404·429 를 되풀이하지 않게 기록
+                if text:
+                    mark_model_ok(prov, model)
+                else:
+                    mark_model_failure(prov, model, err)
             fails.append({"provider": prov, "model": model, "error": None if text else (err or "응답이 비어 있음")})
             if text:
                 r.update(text=text, error=err, model=model, provider=prov, calls=calls, fallbacks=fails)
@@ -575,6 +726,35 @@ def _generate_chain(prompt: str, api_key: str | None = None, models: tuple | lis
     if fails:
         r["error"] = " | ".join([base] + [f"{p}: {' '.join(str(e).split())[:100]}" for p, e in last.items()])[:300]
     return r
+
+
+OPENROUTER_MODELS_API = "https://openrouter.ai/api/v1/models"
+
+
+def openrouter_free_models(transport=None) -> list[str]:
+    """#407: 죽은 무료 슬러그를 정리할 때 쓰는 공개 목록(키 없이 GET). 실패하면 빈 목록."""
+    req = urllib.request.Request(OPENROUTER_MODELS_API, headers={"User-Agent": "shorts-maker/1.0"})
+    try:
+        j = (transport or default_transport)(req)
+        return [str(m.get("id")) for m in (j.get("data") or []) if str(m.get("id") or "").endswith(":free")]
+    except Exception:
+        return []
+
+
+def health_report(path=None) -> dict:
+    """상태 파일에 남은 죽은/耿린 슬러그를 사람이 읽을 수 있게 돌려준다."""
+    now, out = _now_ts(), {}
+    for key, ent in ((_read_health(path).get("models") or {})).items():
+        if not isinstance(ent, dict):
+            continue
+        try:
+            left = float(ent.get("until")) - now
+        except (TypeError, ValueError):
+            continue
+        if left > 0:
+            out[key] = {"state": ent.get("state"), "minutes_left": int(left // 60),
+                        "error": ent.get("error", "")}
+    return out
 
 
 def _ollama_status() -> str:
@@ -595,11 +775,22 @@ if __name__ == "__main__":
                      ("exaone", fallback_key("EXAONE_API_KEY"))):
             print(f"{n}: {'있음 ' + mask(k) if k else '없음'}")
         print(f"ollama: {_ollama_status()}")
+        free = openrouter_free_models()
+        if free:
+            mine = fallback_models(OPENROUTER_MODELS, "OPENROUTER_MODELS")
+            print("openrouter 무료 슬러그: " + ", ".join(f"{m}{'' if m in free else '(죽음)'}" for m in mine)
+                  + f" / 살아 있는 :free {len(free)}종")
+        h = health_report()
+        print("health: " + (", ".join(f"{k}={v['state']}({v['minutes_left']}분 남음)" for k, v in h.items()) or "기록 없음"))
+    if "--models" in sys.argv:
+        free = openrouter_free_models()
+        print("\n".join(free) if free else "openrouter 목록을 받지 못했습니다")
     if "--live" in sys.argv:
         nk = fallback_key("NVIDIA_API_KEY")
         ok = fallback_key("OPENROUTER_API_KEY")
         ek = fallback_key("EXAONE_API_KEY")
-        jobs = (([("openrouter", OPENROUTER_API, ok, OPENROUTER_MODELS[0])] if ok else [])
+        jobs = (([("openrouter", OPENROUTER_API, ok, m) for m in fallback_models(OPENROUTER_MODELS, "OPENROUTER_MODELS")]
+                 if ok else [])
                 + ([("nvidia", NVIDIA_API, nk, NVIDIA_MODELS[0])] if nk else [])
                 + ([("exaone", EXAONE_API, ek, EXAONE_MODELS[0])] if ek else [])
                 + [("ollama", OLLAMA_API, None, OLLAMA_MODELS[0])])

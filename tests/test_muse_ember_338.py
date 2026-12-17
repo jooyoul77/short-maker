@@ -30,16 +30,17 @@ def body(fake, host, i=-1):
 
 
 def test_order_and_included():
-    assert gt.OPENROUTER_MODELS[0] == "meta/muse-ember-1.1:free"
-    assert "meta/muse-ember-1.1:free" in gt.fallback_models(gt.OPENROUTER_MODELS)
-    assert gt.MIN_TOKENS == {"openrouter": 1024, "nvidia": 2048, "exaone": 4096}
+    assert gt.OPENROUTER_MODELS[0] == "google/gemma-4-26b-a4b-it:free"   # #407: muse-ember 는 404(무료 종료)
+    assert "google/gemma-4-26b-a4b-it:free" in gt.fallback_models(gt.OPENROUTER_MODELS)
+    assert "meta/muse-ember-1.1:free" not in gt.OPENROUTER_MODELS
+    assert gt.MIN_TOKENS == {"openrouter": 1024, "nvidia": 2048, "exaone": 8000}
 
 
 def test_openrouter_floor_1024():
     KEYS["OPENROUTER_API_KEY"] = OKEY
     f = Fake(gemini=[http(500)], openrouter=[CHAT_OK])
     r = gen(f, config={"maxOutputTokens": 100})
-    assert r["provider"] == "openrouter" and r["model"] == "meta/muse-ember-1.1:free"
+    assert r["provider"] == "openrouter" and r["model"] == "google/gemma-4-26b-a4b-it:free"
     assert body(f, "openrouter")["max_tokens"] >= 1024
 
 

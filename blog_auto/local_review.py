@@ -92,10 +92,23 @@ def pick_model(names: list[str]) -> str | None:
     return None
 
 
+NO_THINK_PREFIX = "/no_think\n"
+
+
+def wants_no_think(model: str) -> bool:
+    """#407: qwen3 계열은 `think: false` 로도 생각 토큰을 먼저 쓴다(#387b 실측). 프롬프트 앞 `/no_think` 가 답을 냈다.
+    `BLOG_NO_THINK=0` 으로 끌 수 있다."""
+    if os.environ.get("BLOG_NO_THINK", "1").strip().lower() in ("0", "false", "off", "no"):
+        return False
+    return str(model or "").split(":", 1)[0].lower().startswith("qwen3")
+
+
 def chat(model: str, system: str, user: str, base: str = BASE, opener=urllib.request.urlopen, timeout: int = 300) -> str:
     body = {"model": model, "stream": False, "think": False, "format": "json",
             "options": {"temperature": 0.1, "num_ctx": 8192},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+    if wants_no_think(model) and not str(user).lstrip().startswith(NO_THINK_PREFIX.strip()):
+        body["messages"][-1]["content"] = NO_THINK_PREFIX + str(user)
     req = urllib.request.Request(base + "/api/chat", data=json.dumps(body).encode("utf-8"), method="POST",
                                  headers={"Content-Type": "application/json"})
     with opener(req, timeout=timeout) as r:
