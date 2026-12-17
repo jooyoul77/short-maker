@@ -7683,12 +7683,18 @@
     "qk_e766c9e43504841c": {
       "name": "claude_task_412_liveportrait_rabbit_motion_test.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:26384:2026-12-18T04:09:45",
+        "pid": 26384,
+        "acquired_at": "2026-12-18 04:59:06",
+        "expires_at": "2026-12-18 05:09:06",
+        "renewed_at": "2026-12-18 04:59:06"
+      },
       "created_at": "2026-12-18 04:59:04",
-      "updated_at": "2026-12-18 04:59:04",
+      "updated_at": "2026-12-18 04:59:06",
       "pending_since": "2026-12-18 04:59:04",
       "next_retry_at": null,
       "last_error": null,
