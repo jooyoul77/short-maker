@@ -1,12 +1,12 @@
 {
  "schema": "queue_alert_v1",
- "id": "20261217T091208-dead_letter-short_20_orderjson-ccdbf0",
- "at": "2026-12-17T09:12:08+09:00",
- "kind": "dead_letter",
- "source": "worker",
- "subject": "short_20_order.json",
+ "id": "20261217T105343-review_failed-naver_1030-d9b705",
+ "at": "2026-12-17T10:53:43+09:00",
+ "kind": "review_failed",
+ "source": "blog_auto",
+ "subject": "naver_1030",
  "day": "2026-12-17",
- "reason": "order 실패 (워커 로그 참고)",
- "report_path": "queue/dead_letter/short_20_order.json.error.json",
+ "reason": "",
+ "report_path": "rendered/blog_auto/20261217_naver_1030_report.json",
  "tagged": true
 }
