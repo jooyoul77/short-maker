@@ -1,0 +1,138 @@
+# 작업 #400 — 컨펌된 「근로장려금」 초안을 네이버에 지금 1회 발행 (naver_1030 · --approve)
+
+작성: 금떵이 2026-12-17 13:12 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main)
+주열님 승인: 미리보기 카드의 "발행" 버튼 — "이 카드의 근로장려금 블로그 글을 네이버에 지금 바로 발행해 주세요." (2026-12-17 13:09 KST)
+
+## 0. 대상 (확정 — 다시 조사하지 않는다)
+
+- 이 커밋으로 레포에 들어온 승인 초안: `D:\shorts-maker\blog_drafts\20261217_naver_1030\`
+  - `manuscript.md` (sha256 `70027eee74dddbe3d3e1cdb74d71252fbfb9de92e74e3a7a6ce289cb55006128`)
+  - `cover.jpg` (`77ab32e8ddc6ffb2e138b10dbfd94a80bcc64f19090aa23ca5e43de734318bff`)
+  - `scene_1.jpg` (`984cc79f5d392ac06fc189c50de2fbfad1afdb911500c0ee626ef48853828297`)
+  - `table_compare.png` (`0a2054cb1fd22708b702099dae90bb318dd6f702b262c696d9d81d7deb6e6887`)
+  - `scene_2.jpg` (`ab903206468e6a76d8bc66eceb5a6fd06627defaee5808fb6b83e3aeeb7979b3`)
+- 제목: `근로장려금 110만 가구 오늘 지급, 평균 49만 원…덜 들어왔다면 확인할 3가지 주의점`
+- 키워드 `근로장려금` · 태그 5개(근로장려금, 근로장려금지급일, 근로장려금조회, 기초생활지원, 국세청) · 이미지 4장 · 1,489자 · 링크 0 · 카테고리 `◆ 살림·주방·해외꿀템`(11)
+- `python -m blog_auto.run --slot naver_1030 --date 2026-12-17 --approve` 는 `blog_auto/config.py` 의 `DRAFTS = <ROOT>/output/blog_auto/drafts` 를 읽으므로, 집 PC에서 찾는 파일은 `D:\shorts-maker\output\blog_auto\drafts\20261217_naver_1030\manuscript.md` 다. **지금 그 폴더에는 11:28 실행 때의 옛 「식당마스크」 초안이 남아 있을 수 있으니**, §2에서 백업한 뒤 새 초안 5개 파일로 덮어쓴다.
+- 옛 「식당마스크」 글(`224520057724`)은 주열님이 브라우저에서 삭제했고(m.blog 404·RSS 없음 확인), 13:1x 금떵이 외부 확인에서도 RSS 최신 글은 12/13 「발마사지기…」이며 「근로장려금」·「식당마스크」 는 없다 → 이 근로장려금 초안은 아직 발행되지 않았다.
+
+## 0-1. 규칙 (어기면 이 작업은 실패다)
+
+1. **이 초안을 그대로 1회만 발행한다.** `--approve` 실행은 **딱 1번** — 성공·실패와 무관하게 다시 실행하지 않는다(실패하면 원인만 기록). 원고 재생성 금지: `--due`·`--publish`·`--force` 로 `blog_auto.run` 을 돌리지 않는다.
+2. 코드·스케줄·프롬프트·룰·서킷·워커·스케줄러 변경 금지: `blog_auto/**`(state 파일 제외)·`blog_auto/config/*`·`studio/**`·`naver_blog_poster.py`·`schtasks` 를 고치지 않는다. `circuit --set` 금지, safe 모드 유지.
+3. 워커·스케줄러 조작 금지(`24_restart_worker.bat`·`27_stop_worker.bat`·`schtasks`).
+4. 비밀값 금지: `.env`·`GEMINI_API_KEY`·쿠키 값을 출력·로그·커밋에 남기지 않는다.
+5. 파일 삭제·`git reset --hard`·`git push --force` 금지. `main` 유지, 만진 파일만 add(`git add -A` 금지).
+6. 발행된 글은 고치거나 지우지 않는다. 다른 슬롯(`naver_1500`·`naver_1930`·`blogger_0800`·`magazine_sat`)은 실행하지 않는다.
+7. 호출 예산 30회(폴링 1회 = 1회). 같은 실패를 두 번 반복하지 않는다.
+
+## 1. 사전 확인 (읽기 전용)
+
+```bat
+cd /d D:\shorts-maker
+git pull --ff-only || git pull --rebase
+git log --oneline -3
+dir blog_drafts\20261217_naver_1030
+findstr /C:"def approve_slot" blog_auto\run.py
+```
+
+- 기대: `blog_drafts\20261217_naver_1030` 에 `manuscript.md`·`cover.jpg`·`scene_1.jpg`·`table_compare.png`·`scene_2.jpg` 가 있다. `approve_slot` 함수가 있다.
+
+### 1-1. 중복 방지 확인 (발행 전 1회)
+
+```powershell
+(Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 "https://rss.blog.naver.com/ohjooyoul.xml" -Headers @{"User-Agent"="Mozilla/5.0"}).Content | Select-String -SimpleMatch "근로장려금"
+```
+
+- `근로장려금` 이 이미 RSS 에 있으면 **아무것도 실행하지 않고** `[OK] 이미 발행됨(RSS 확인)` 으로 보고하고 끝낸다.
+
+## 2. 집 PC 초안 폴더에 복사 (백업 먼저)
+
+```powershell
+$dst = 'D:\shorts-maker\output\blog_auto\drafts\20261217_naver_1030'
+$bak = 'D:\shorts-maker\output\blog_auto\drafts\20261217_naver_1030__backup_shikdang'
+if (Test-Path $bak) { $bak = "$bak-$(Get-Date -Format 'HHmmss')" }
+if (Test-Path $dst) { Copy-Item $dst $bak -Recurse -Force; "BACKED_UP -> $bak" } else { New-Item -ItemType Directory $dst -Force | Out-Null; "NEW_DIR" }
+$src = 'D:\shorts-maker\blog_drafts\20261217_naver_1030'
+Copy-Item "$src\manuscript.md","$src\cover.jpg","$src\scene_1.jpg","$src\table_compare.png","$src\scene_2.jpg" $dst -Force
+Get-ChildItem $dst | Select-Object Name,Length | Format-Table -AutoSize
+Get-FileHash "$dst\manuscript.md","$dst\cover.jpg","$dst\scene_1.jpg","$dst\table_compare.png","$dst\scene_2.jpg" -Algorithm SHA256 | Format-Table Hash,Path -AutoSize
+Get-Content "$dst\manuscript.md" -TotalCount 12
+```
+
+- 해시 대조(대소문자 무시, 위 §0 의 값과 같아야 한다). `Get-Content` 첫 줄 제목이 `근로장려금 110만 가구 오늘 지급…` 인지 확인.
+- 하나라도 다르면 **발행하지 않고** `[ALERT:blocked] 초안 불일치` 로 끝낸다.
+
+## 3. 발행 (딱 1회 · 백그라운드 실행 + 폴링)
+
+```powershell
+cd D:\shorts-maker
+if (Test-Path rendered\blog_auto\20261217_naver_1030_report.json) { Copy-Item rendered\blog_auto\20261217_naver_1030_report.json "rendered\blog_auto\20261217_naver_1030_report__prev.json" -Force; "REPORT_SAVED" }
+if (Test-Path rendered\naver_blog_poster_report.json) { Copy-Item rendered\naver_blog_poster_report.json rendered\naver_blog_poster_report__prev_approve.json -Force; "POSTER_REPORT_SAVED" }
+$p = Start-Process -FilePath "studio\.venv\Scripts\python.exe" `
+     -ArgumentList "-m","blog_auto.run","--slot","naver_1030","--date","2026-12-17","--approve" `
+     -WorkingDirectory "D:\shorts-maker" `
+     -RedirectStandardOutput "output\blog_auto\logs\20261217_approve_naver.out.log" `
+     -RedirectStandardError "output\blog_auto\logs\20261217_approve_naver.err.log" `
+     -PassThru -WindowStyle Hidden
+"pid=$($p.Id)"
+```
+
+- 폴링(15분까지, 15초 간격):
+
+```powershell
+$pid_ = <위 pid>
+$deadline = (Get-Date).AddMinutes(15)
+while ((Get-Date) -lt $deadline) {
+  if (-not (Get-Process -Id $pid_ -ErrorAction SilentlyContinue)) { "ENDED"; break }
+  Start-Sleep -Seconds 15
+}
+Get-Content output\blog_auto\logs\20261217_approve_naver.out.log -Tail 30
+Get-Content output\blog_auto\logs\20261217_approve_naver.err.log -Tail 20
+```
+
+- 15분이 넘어도 끝나지 않으면 **죽이지 말고** pid·로그 마지막 줄만 보고한다(뒤에서 끝나면 그 결과를 따른다). 백그라운드 프로세스가 끝난 뒤 `rendered\blog_auto\20261217_naver_1030_report.json` 이 새로 쓰였는지 확인한다.
+
+## 4. 결과 확인
+
+```bat
+cd /d D:\shorts-maker
+type rendered\blog_auto\20261217_naver_1030_report.json
+type rendered\naver_blog_poster_report.json
+git log --oneline -5
+```
+
+- 성공 판정: `20261217_naver_1030_report.json` 의 **`state="published"` 이고 `url` 이 `https://blog.naver.com/ohjooyoul/<숫자>`**, 포스터 리포트도 `status="published"` + 같은 `url`.
+- `publish_clicked` + `url=null`(또는 `state="failed"` / `publish_unverified`)은 **실패**다 — 11:28 오기록과 같은 상태이므로 **재시도하지 말고** 그대로 보고한다(status·url·error·notices·dialogs·screenshot 경로).
+- 성공하면 외부 확인 1회:
+
+```powershell
+(Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 "https://rss.blog.naver.com/ohjooyoul.xml" -Headers @{"User-Agent"="Mozilla/5.0"}).Content | Select-String -SimpleMatch "근로장려금"
+(Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 "https://blog.naver.com/PostTitleListAsync.naver?blogId=ohjooyoul&countPerPage=3&currentPage=1" -Headers @{"User-Agent"="Mozilla/5.0"}).Content | Select-String -SimpleMatch "근로장려금"
+```
+
+- `approve_slot` 의 `finish()` 가 `blog_auto/state/status.json`·`ledger.jsonl`·`published.md` 를 갱신하고 스스로 커밋·push(`[blog_auto] ... published ...`)한다. `git log` 에 그 커밋이 있고 push 됐는지(`git status -sb` 가 `## main...origin/main` 로 앞서지 않는지) 확인한다.
+- 커밋이 없으면(commit_state 실패) state 3개 파일만 직접 add 해 커밋·push 한다(내용은 손대지 않는다). 성공이 아닌데 state 를 고치지는 않는다.
+
+## 5. 보고서 · 커밋
+
+`docs/reports/400_naver_1030_approve_publish_report.md` (짧게):
+
+- 첫 줄: 성공 `[OK] naver_1030 published <URL>` / 실패 `[ALERT:blocked] <사유 1줄>`
+- ① 결과: state·url
+- ② 사전 확인: RSS 중복 확인 결과, 해시 대조 결과
+- ③ 실행: 명령 원문, pid, 시작/종료 시각, 로그 경로
+- ④ 포스터 리포트 요지: status·url·images_inserted·tags_added·post.source·screenshot
+- ⑤ 외부 확인: RSS·PostTitleListAsync 에서 `근로장려금` 확인 결과
+- ⑥ state 커밋: approve 가 남긴 `[blog_auto]` 커밋 해시(또는 직접 커밋했는지)
+
+```bat
+git add docs/reports/400_naver_1030_approve_publish_report.md
+git commit -m "docs(blog): #400 naver_1030 컨펌 초안 발행 — <published URL 또는 실패 사유>"
+git push origin main
+```
+
+## 6. 하지 않는 것
+
+- `--approve` 재실행, `blog_auto.run --due/--publish/--force`, 새 원고 생성, 다른 슬롯 실행.
+- 발행된 글 수정·삭제, 두 번째 발행 시도.
