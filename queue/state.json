@@ -7277,8 +7277,8 @@
         "owner": "joo:8648:2026-12-16T00:51:14",
         "pid": 8648,
         "acquired_at": "2026-12-17 13:42:45",
-        "expires_at": "2026-12-17 13:52:45",
-        "renewed_at": "2026-12-17 13:42:45"
+        "expires_at": "2026-12-17 13:52:57",
+        "renewed_at": "2026-12-17 13:42:57"
       },
       "created_at": "2026-12-17 13:42:42",
       "updated_at": "2026-12-17 13:42:45",
@@ -7299,8 +7299,8 @@
         "owner": "joo:8648:2026-12-16T00:51:14",
         "pid": 8648,
         "acquired_at": "2026-12-17 13:42:47",
-        "expires_at": "2026-12-17 13:52:47",
-        "renewed_at": "2026-12-17 13:42:47"
+        "expires_at": "2026-12-17 13:52:57",
+        "renewed_at": "2026-12-17 13:42:57"
       },
       "created_at": "2026-12-17 13:42:42",
       "updated_at": "2026-12-17 13:42:47",
@@ -7314,29 +7314,33 @@
     "qk_b61541a0b0edaab7": {
       "name": "claude_task_405_publish_bundle_check.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:8648:2026-12-16T00:51:14",
-        "pid": 8648,
-        "acquired_at": "2026-12-17 13:42:50",
-        "expires_at": "2026-12-17 13:52:50",
-        "renewed_at": "2026-12-17 13:42:50"
-      },
+      "lease": null,
       "created_at": "2026-12-17 13:42:42",
-      "updated_at": "2026-12-17 13:42:50",
+      "updated_at": "2026-12-17 13:43:47",
       "pending_since": "2026-12-17 13:42:42",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 54,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261217-134252_claude_task_405_publish_bundle_check_result.log",
+        "outputs": [
+          "jECRXDOuzyo_upload_report.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-17 13:43:47"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-17 13:38:40"
+    "last_success_at": "2026-12-17 13:43:47"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
