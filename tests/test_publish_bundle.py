@@ -614,3 +614,19 @@ def test_approve_clip_uses_encoded_upload_file(tmp_path):
 def test_clip_duplicate_matches_reencoded_name():
     rep = {"published": True, "public_url": "https://naver.me/abc", "payload": {"video": "demo_v1_final_upload.mp4"}}
     assert pb.clip_published_url(rep, Path("/x/demo_v1_final.mp4")) == "https://naver.me/abc"
+
+
+def test_approve_only_clip_retry_keeps_youtube_url(tmp_path, capsys):
+    """게이트가 닫혀 부분 실패한 뒤에는 `--only clip` 로 클립만 다시 돌린다(유튜브 재업로드 없음)."""
+    video, meta = _write_inputs(tmp_path)
+    (yu.REPORT_DIR / "demo_v1_upload_report.json").write_text(
+        json.dumps({"ok": True, "status": "published", "url": "https://youtube.com/shorts/abcdEFGHijk"},
+                   ensure_ascii=False), encoding="utf-8")
+    fake = FakeRun("demo_v1")
+    a = pb.build_parser().parse_args(["--video", str(video), "--meta", str(meta), "--only", "clip",
+                                      "--clip-product", "까르데코 커튼", "--clip-narration", "대본", "--approve"])
+    assert pb.run(a, runner=fake) == pb.EXIT_OK
+    assert [c for c in fake.calls if "youtube_uploader.py" in " ".join(c)] == []
+    assert [c for c in fake.calls if "littly_sync.py" in " ".join(c)] == []
+    it = pb.load_ledger()["items"]["demo_v1"]
+    assert it["url"] == "https://youtube.com/shorts/abcdEFGHijk" and it["clip"]["url"] == "https://naver.me/ABCdef123"
