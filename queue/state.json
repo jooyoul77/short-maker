@@ -7391,12 +7391,18 @@
     "qk_2c522061156afc17": {
       "name": "claude_task_406b_sian_rabbit_entrance_video_run.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:25144:2026-12-17T13:51:48",
+        "pid": 25144,
+        "acquired_at": "2026-12-17 14:26:59",
+        "expires_at": "2026-12-17 14:36:59",
+        "renewed_at": "2026-12-17 14:26:59"
+      },
       "created_at": "2026-12-17 14:26:51",
-      "updated_at": "2026-12-17 14:26:51",
+      "updated_at": "2026-12-17 14:26:59",
       "pending_since": "2026-12-17 14:26:51",
       "next_retry_at": null,
       "last_error": null,
