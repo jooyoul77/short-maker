@@ -1,0 +1,13 @@
+{
+  "rc": 0,
+  "seconds": 553,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261217-120006_claude_task_397_naver_1030_republish_result.log",
+  "outputs": [
+    "naver_blog_poster_report.json",
+    "point_bot_latest.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-17 12:09:20"
+}
