@@ -1,0 +1,20 @@
+{
+  "rc": 0,
+  "seconds": 1,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261217_190848_claude_task_407_short21_night_publish_plan_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "status.json"
+  ],
+  "claude_cost": 0.0,
+  "result": {
+    "ok": true,
+    "rc": 0,
+    "seconds": 1.1,
+    "claude_cost": 0.0,
+    "script": "scripts/publish_bundle.py"
+  },
+  "ok": true,
+  "script": "scripts/publish_bundle.py",
+  "finished_at": "2026-12-17 19:08:50"
+}
