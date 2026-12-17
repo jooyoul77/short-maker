@@ -196,7 +196,7 @@ def build_plan(*, episode: str, number: int | None, card_name: str, url: str, pr
     prev = published_url(upload_report or {})
     if "youtube" in want and prev and not force:
         blockers.append(f"이미 업로드된 영상이 있습니다: {prev} (다시 올리려면 --force)")
-    if hit and not force:
+    if hit and not force and "youtube" in want:
         blockers.append(f"발행 기록에 이미 있습니다: {hit.get('key')} (리틀리 [{hit.get('number')}] {hit.get('url', '')})")
     if "youtube" in want:
         steps.append({"name": "youtube", "state": "blocked" if (prev and not force) else "planned",

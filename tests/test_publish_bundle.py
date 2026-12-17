@@ -139,8 +139,15 @@ def test_plan_blocks_already_uploaded_unless_force():
 def test_plan_blocks_ledger_hit_unless_force():
     led = {"items": {"demo_v1": {"number": 28, "url": "u", "status": "done"}}}
     assert any("발행 기록" in b for b in plan(ledger=led)["blockers"])
-    forced = plan(ledger=led, force=True)
-    assert forced["blockers"] == []
+    assert plan(ledger=led, force=True)["blockers"] == []
+
+
+def test_plan_ledger_hit_does_not_block_littly_repair():
+    """유튜브는 이미 나갔고 리틀리만 다시 할 때는 원장이 막지 않는다(번호 중복 검사는 따로)."""
+    led = {"items": {"demo_v1": {"number": 28, "url": "u", "status": "partial"}}}
+    p = plan(ledger=led, only="littly")
+    assert p["blockers"] == []
+    assert [s["name"] for s in p["steps"]] == ["littly"]
 
 
 def test_plan_blocks_existing_littly_number():
