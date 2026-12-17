@@ -7628,12 +7628,18 @@
     "qk_eaef1ba968320107": {
       "name": "claude_task_410_ref_video_9e19d4ff_rv_intent.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:26384:2026-12-18T04:09:45",
+        "pid": 26384,
+        "acquired_at": "2026-12-18 04:21:36",
+        "expires_at": "2026-12-18 04:31:36",
+        "renewed_at": "2026-12-18 04:21:36"
+      },
       "created_at": "2026-12-18 04:21:26",
-      "updated_at": "2026-12-18 04:21:26",
+      "updated_at": "2026-12-18 04:21:36",
       "pending_since": "2026-12-18 04:21:26",
       "next_retry_at": null,
       "last_error": null,
