@@ -681,6 +681,153 @@ def set_video_tags(page, tags: list[str]) -> bool:
         return False
 
 
+# --------------------------------------------------------------------- #405 재생목록·유료 프로모션·AI 사용 라벨
+# 화면 순서(2026-12-17 short_20 실측): 재생목록 선택 → 아동용 아님 → '고급 설정 표시' → 유료 프로모션 아니요
+#   → '예, AI가 사용되었습니다' → 태그 → 공개 상태 → 게시. 실패해도 업로드는 계속하고 결과만 리포트에 남긴다.
+LIVINGPICK_PLAYLIST = "오늘의 리빙픽 제품 쇼츠"
+
+ADVANCED_MARKERS = ["ytcp-uploads-dialog #tags-container input",
+                    "ytcp-uploads-dialog tp-yt-paper-radio-button[name='VIDEO_HAS_PAID_PRODUCT_PLACEMENT_NO']",
+                    "ytcp-video-metadata-edited-content", "ytcp-uploads-dialog ytcp-video-metadata-playlists"]
+ADVANCED_TOGGLE = ["ytcp-uploads-dialog ytcp-button#toggle-button", "ytcp-button#toggle-button", "#toggle-button",
+                   "ytcp-uploads-dialog ytcp-button:has-text('고급 설정 표시')", "ytcp-button:has-text('고급 설정 표시')",
+                   "ytcp-button:has-text('Show more')"]
+PLAYLIST_TRIGGER = ["ytcp-uploads-dialog ytcp-playlist-editor #select-button",
+                    "ytcp-playlist-editor #select-button", "ytcp-playlist-editor ytcp-dropdown-trigger",
+                    "ytcp-playlist-editor", "#playlist-editor",
+                    "ytcp-uploads-dialog ytcp-text-dropdown-trigger:has-text('재생목록')"]
+PLAYLIST_DONE = ["ytcp-playlist-editor #done-button", "ytcp-playlist-editor ytcp-button:has-text('완료')",
+                 "ytcp-playlist-editor ytcp-button:has-text('Done')",
+                 "ytcp-uploads-dialog ytcp-button:has-text('완료')", "ytcp-uploads-dialog ytcp-button:has-text('Done')"]
+PAID_YES = ["tp-yt-paper-radio-button[name='VIDEO_HAS_PAID_PRODUCT_PLACEMENT_YES']",
+            "ytcp-video-metadata-paid-product-placement tp-yt-paper-radio-button[name*='YES']"]
+PAID_NO = ["tp-yt-paper-radio-button[name='VIDEO_HAS_PAID_PRODUCT_PLACEMENT_NO']",
+           "ytcp-video-metadata-paid-product-placement tp-yt-paper-radio-button[name*='NO']",
+           "tp-yt-paper-radio-button:has-text('아니요, 이 동영상에는 유료 프로모션이 없습니다')"]
+AI_YES = ["tp-yt-paper-radio-button[name='VIDEO_HAS_ALTERED_CONTENT_YES']",
+          "ytcp-video-metadata-edited-content tp-yt-paper-radio-button[name*='YES']",
+          "tp-yt-paper-radio-button:has-text('예, AI가 사용되었습니다')",
+          "tp-yt-paper-radio-button:has-text('Yes, altered content')"]
+AI_NO = ["tp-yt-paper-radio-button[name='VIDEO_HAS_ALTERED_CONTENT_NO']",
+         "ytcp-video-metadata-edited-content tp-yt-paper-radio-button[name*='NO']",
+         "tp-yt-paper-radio-button:has-text('아니요, AI가 사용되지 않았습니다')"]
+EXTRAS_VALUES = ("yes", "no", "skip")
+
+
+def aria_checked(loc) -> bool | None:
+    """tp-yt-paper-radio-button/checkbox 의 선택 상태. 알 수 없으면 None."""
+    try:
+        v = loc.get_attribute("aria-checked")
+        if v is not None:
+            return v == "true"
+        if loc.get_attribute("checked") is not None:
+            return True
+        return "selected" in (loc.get_attribute("class") or "")
+    except Exception:
+        return None
+
+
+def expand_advanced(page, timeout: float = 5.0) -> bool:
+    """'고급 설정 표시' 를 펼친다. 이미 펼쳐져 있으면 그대로 True."""
+    if first_visible(page, ADVANCED_MARKERS, 0.8) is not None:
+        return True
+    btn = first_visible(page, ADVANCED_TOGGLE, timeout)
+    if btn is None:
+        log("'고급 설정 표시' 버튼을 못 찾음")
+        return False
+    robust_click(page, btn)
+    page.wait_for_timeout(900)
+    return first_visible(page, ADVANCED_MARKERS, 6.0) is not None
+
+
+def select_playlist(page, name: str, timeout: float = 8.0) -> bool:
+    """업로드 창의 재생목록 드롭다운에서 name 을 체크하고 '완료'. 이미 체크돼 있으면 그대로 True."""
+    if not name:
+        return False
+    trig = first_visible(page, PLAYLIST_TRIGGER, timeout)
+    if trig is None:
+        log(f"재생목록 드롭다운을 못 찾음 — '{name}' 수동 확인 필요")
+        return False
+    try:
+        if name in norm(trig.inner_text()):
+            return True
+    except Exception:
+        pass
+    robust_click(page, trig)
+    page.wait_for_timeout(1200)
+    opts = [f"tp-yt-paper-checkbox:has-text('{name}')", f"ytcp-checkbox-lit:has-text('{name}')",
+            f"ytcp-playlist-editor tp-yt-paper-item:has-text('{name}')",
+            f"ytcp-uploads-dialog ytcp-ve:has-text('{name}')",
+            f"ytcp-uploads-dialog :text-is('{name}')"]
+    opt = first_visible(page, opts, 8.0)
+    if opt is None:
+        page.keyboard.press("Escape")
+        log(f"재생목록 항목 '{name}' 없음 — 수동 확인 필요")
+        return False
+    if aria_checked(opt) is False:
+        robust_click(page, opt)
+        page.wait_for_timeout(600)
+    done = first_visible(page, PLAYLIST_DONE, 1.0)
+    if done is not None:
+        robust_click(page, done)
+        page.wait_for_timeout(700)
+    log(f"재생목록 선택: {name}")
+    return True
+
+
+def set_radio(page, value: str, yes_sels: list[str], no_sels: list[str], what: str) -> bool:
+    """value(yes/no) 라디오를 고른다. 이미 그 값이면 클릭하지 않는다."""
+    if value not in ("yes", "no"):
+        return False
+    sels = yes_sels if value == "yes" else no_sels
+    loc = first_visible(page, sels, 2.0)
+    if loc is None:                       # 고급 설정이 접혀 있을 수 있다
+        expand_advanced(page)
+        loc = first_visible(page, sels, 5.0)
+    if loc is None:
+        log(f"{what} 항목을 못 찾음 — 수동 확인 필요")
+        return False
+    if aria_checked(loc) is False:
+        robust_click(page, loc)
+        page.wait_for_timeout(400)
+    checked = aria_checked(loc)
+    log(f"{what}: {'예' if value == 'yes' else '아니요'}" + ("" if checked is not False else " (클릭 후에도 미선택)"))
+    return checked is not False
+
+
+def set_paid_promo(page, value: str) -> bool:
+    return set_radio(page, value, PAID_YES, PAID_NO, "유료 프로모션")
+
+
+def set_ai_label(page, value: str) -> bool:
+    return set_radio(page, value, AI_YES, AI_NO, "AI 사용 여부")
+
+
+def read_details_state(page) -> dict:
+    """세부정보 화면에서 지금 값을 읽는다(쓰기 없음). --check-studio 검증용."""
+    out: dict = {"playlist": None, "ai_label": None, "paid_promo": None, "for_kids": None, "visibility": None}
+    pl = first_visible(page, ["ytcp-playlist-editor", "#playlist-editor"], 3.0)
+    if pl is not None:
+        try:
+            out["playlist"] = norm(pl.inner_text())[:200]
+        except Exception:
+            pass
+    for key, sels in (("ai_label", AI_YES), ("paid_promo", PAID_YES)):
+        loc = first_visible(page, sels, 1.0)
+        if loc is not None:
+            out[key] = aria_checked(loc)
+    loc = first_visible(page, AI_NO, 0.5)
+    if loc is not None and out["ai_label"] is None:
+        out["ai_label"] = False if aria_checked(loc) else out["ai_label"]
+    vis = first_visible(page, ["ytcp-video-metadata-visibility", "#visibility-text"], 1.5)
+    if vis is not None:
+        try:
+            out["visibility"] = norm(vis.inner_text())[:40]
+        except Exception:
+            pass
+    return out
+
+
 # 대용량(10시간 본편): '게시' 버튼은 전송 중에도 눌리므로, 전송이 끝나기 전에 브라우저를 닫으면 업로드가 끊긴다.
 BIG_FILE_BYTES = 500 * 1024 * 1024   # 로그 표시용 (전송 대기는 크기와 무관하게 항상)
 PROGRESS_SELECTORS = ["ytcp-uploads-dialog ytcp-video-upload-progress .progress-label",
@@ -962,7 +1109,8 @@ def open_upload_dialog(page) -> str:
 
 def upload_video(page, video: Path, meta: dict, checks_timeout: int, landscape: bool = False,
                  upload_timeout: int = 10 * 3600, channel: str | None = None, attempts: list | None = None,
-                 visibility: str = "public") -> str:
+                 visibility: str = "public", playlist: str | None = None, ai_label: str | None = None,
+                 paid_promo: str | None = None, extras: dict | None = None) -> str:
     attach_video(page, video, channel, attempts)
     log("파일 첨부 완료, 세부정보 입력 중")
 
@@ -979,6 +1127,12 @@ def upload_video(page, video: Path, meta: dict, checks_timeout: int, landscape: 
     page.wait_for_timeout(500)
     set_video_language(page, meta.get("language", ""))
     set_video_tags(page, meta.get("tags") or [])
+    if extras is not None:            # #405: 재생목록·유료 프로모션·AI 사용 라벨 (실패해도 업로드는 계속)
+        if playlist:
+            extras["playlist"] = select_playlist(page, playlist)
+        for key, value, setter in (("paid_promo", paid_promo, set_paid_promo), ("ai_label", ai_label, set_ai_label)):
+            if value and value != "skip":
+                extras[key] = setter(page, value)
     early_url = grab_video_url(page)
 
     advance_to_visibility(page, checks_timeout)   # 세부정보 → (동영상 요소) → 검사 → 공개 상태
@@ -1577,6 +1731,10 @@ def run(args) -> int:
             log("품질 게이트 불합격 — 업로드 중단 (qc_failed)")
             return finish(EXIT_FAIL, ok=False, status="qc_failed", error="품질 게이트 불합격: " + qc_reason(qc))
 
+    req_extras = {k: v for k, v in (("playlist", getattr(args, "playlist", None)),
+                                    ("ai_label", getattr(args, "ai_label", None)),
+                                    ("paid_promo", getattr(args, "paid_promo", None))) if v and v != "skip"}
+
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
@@ -1619,7 +1777,16 @@ def run(args) -> int:
             else:
                 url = upload_video(page, video, meta, args.checks_timeout, landscape=args.qc_landscape,
                                    channel=args.channel, attempts=rep.setdefault("popup_attempts", []),
-                                   visibility=getattr(args, "visibility", "public"))
+                                   visibility=getattr(args, "visibility", "public"),
+                                   playlist=getattr(args, "playlist", None),
+                                   ai_label=getattr(args, "ai_label", None),
+                                   paid_promo=getattr(args, "paid_promo", None),
+                                   extras=rep.setdefault("extras", {}))
+                rep["extras"] = {k: bool(rep.get("extras", {}).get(k)) for k in req_extras} or rep.get("extras", {})
+                missing = [k for k in req_extras if not rep["extras"].get(k)]
+                if missing:
+                    rep["extras_missing"] = missing
+                    log(f"세부 설정 미적용: {', '.join(missing)} — 업로드는 유지, --fix-extras 로 재시도")
                 log(f"게시 완료: {url}")
             rep["url"] = url
             if not meta["pinned_comment"]:
@@ -1768,6 +1935,113 @@ def run_take_down(args) -> int:
             ctx.close()
 
 
+# --------------------------------------------------------------------- #405 세부 설정 재적용(재생목록·AI 라벨)
+def run_fix_extras(args) -> int:
+    """이미 올라간 영상의 재생목록·유료 프로모션·AI 사용 라벨만 다시 맞춘다 (업로드 없음)."""
+    raw = args.fix_extras or ""
+    vid = video_id_of(raw)
+    if not vid:
+        print(json.dumps({"ok": False, "status": "bad_args", "error": "--fix-extras 에는 영상 ID/URL 이 필요합니다"},
+                         ensure_ascii=False))
+        return EXIT_FAIL
+    if not args.channel:
+        print(json.dumps({"ok": False, "status": "bad_args", "error": "--channel 이 필요합니다"}, ensure_ascii=False))
+        return EXIT_FAIL
+    req = {k: v for k, v in (("playlist", args.playlist), ("ai_label", args.ai_label),
+                             ("paid_promo", args.paid_promo)) if v and v != "skip"}
+    episode = args.episode or vid
+    rep = base_report(args.channel)
+    rep.update({"mode": "fix_extras", "url": watch_url(vid), "visibility": None, "requested": req})
+    if not req:
+        print(json.dumps({"ok": False, "status": "bad_args",
+                          "error": "바꿀 항목이 없습니다 (--playlist/--ai-label/--paid-promo)"}, ensure_ascii=False))
+        return EXIT_FAIL
+
+    def finish(code: int, **kw) -> int:
+        rep.update(kw)
+        if args.dry_run:
+            rep["dry_run"] = True
+        write_report(episode, rep, to_drive=not args.no_drive)
+        print(json.dumps(rep, ensure_ascii=False))
+        return code
+
+    if args.dry_run:
+        return finish(EXIT_OK, ok=True, status="dry_run_plan")
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        return finish(EXIT_FAIL, ok=False, status="error", error="playwright 미설치")
+    with sync_playwright() as pw:
+        try:
+            ctx = launch(pw, Path(args.profile), headless=args.headless)
+        except UploadError as e:
+            return finish(EXIT_FAIL, ok=False, status="error", error=str(e))
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        page.set_default_timeout(30_000)
+        try:
+            open_studio(page)
+            rep["channel"] = ensure_channel(page, args.channel)
+            page.goto(f"https://studio.youtube.com/video/{vid}/edit", wait_until="domcontentloaded", timeout=60_000)
+            page.wait_for_timeout(4000)
+            check_login(page)
+            if first_visible(page, ["ytcp-video-metadata-editor", "#title-textarea", "ytcp-video-metadata-visibility"], 20) is None:
+                raise UploadError("영상 세부정보 화면이 열리지 않음")
+            expand_advanced(page, 10)
+            if args.read_only:        # #405: 읽기만 — 저장·클릭 없이 현재 값만 확인
+                state = read_details_state(page)
+                rep["state"] = state
+                shot = screenshot(page, episode, "read_only")
+                missing = []
+                if args.playlist and args.playlist not in str(state.get("playlist") or ""):
+                    missing.append("playlist")
+                if args.ai_label and args.ai_label != "skip" and state.get("ai_label") is not (args.ai_label == "yes"):
+                    missing.append("ai_label")
+                if args.paid_promo and args.paid_promo != "skip" and state.get("paid_promo") is not (args.paid_promo == "yes"):
+                    missing.append("paid_promo")
+                if missing:
+                    return finish(EXIT_FAIL, ok=False, status="read_only_mismatch", missing=missing, shot=shot,
+                                  error="화면 값이 기대와 다름: " + ", ".join(missing))
+                return finish(EXIT_OK, ok=True, status="read_only", shot=shot)
+            setd: dict = {}
+            if req.get("playlist"):
+                setd["playlist"] = select_playlist(page, req["playlist"])
+            if "paid_promo" in req:
+                setd["paid_promo"] = set_paid_promo(page, req["paid_promo"])
+            if "ai_label" in req:
+                setd["ai_label"] = set_ai_label(page, req["ai_label"])
+            rep["set"] = setd
+            save = first_visible(page, ["ytcp-button#save", "#save", "ytcp-button:has-text('저장')",
+                                        "ytcp-button:has-text('Save')"], 8)
+            if save is not None:
+                robust_click(page, save)
+                page.wait_for_timeout(3500)
+                log("저장 누름")
+            state = read_details_state(page)
+            rep["state"] = state
+            missing = []
+            if req.get("playlist") and req["playlist"] not in str(state.get("playlist") or ""):
+                missing.append("playlist")
+            if "ai_label" in req and state.get("ai_label") is not (req["ai_label"] == "yes"):
+                missing.append("ai_label")
+            if "paid_promo" in req and state.get("paid_promo") is not (req["paid_promo"] == "yes"):
+                missing.append("paid_promo")
+            shot = screenshot(page, episode, "fix_extras")
+            if missing:
+                return finish(EXIT_FAIL, ok=False, status="extras_unverified", missing=missing, shot=shot,
+                              error="저장 후 확인 실패: " + ", ".join(missing))
+            return finish(EXIT_OK, ok=True, status="extras_ok", shot=shot)
+        except NeedsLogin as e:
+            return finish(EXIT_LOGIN, ok=False, status="needs_login", error=str(e))
+        except Exception as e:  # noqa: BLE001
+            shot = screenshot(page, episode, "fix_extras_error")
+            return finish(EXIT_FAIL, ok=False, status="error", error=str(e).splitlines()[0][:400], shot=shot)
+        finally:
+            try:
+                ctx.close()
+            except Exception:
+                pass
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="집 PC 유튜브 쇼츠 자동 업로더")
     ap.add_argument("--video", help="*_final.mp4 경로")
@@ -1792,6 +2066,11 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--take-down", help="(#299) 영상 ID/URL 1개를 비공개로 바꾸고 종료 (삭제 아님, 업로드와 함께 쓰지 않음)")
     ap.add_argument("--visibility", choices=("public", "unlisted", "private"), default="public",
                     help="공개 상태 (기본 public, 작업 지시서 #172)")
+    ap.add_argument("--playlist", help=f"재생목록 이름 (#405, 리빙픽은 '{LIVINGPICK_PLAYLIST}')")
+    ap.add_argument("--ai-label", choices=EXTRAS_VALUES, default="skip", help="AI 사용 여부 라벨 (#405)")
+    ap.add_argument("--paid-promo", choices=EXTRAS_VALUES, default="skip", help="유료 프로모션 (#405)")
+    ap.add_argument("--fix-extras", help="(#405) 이미 올라간 영상 ID/URL — 재생목록·AI 라벨만 다시 맞추고 종료")
+    ap.add_argument("--read-only", action="store_true", help="(#405) --fix-extras 와 함께: 클릭·저장 없이 값만 확인")
     return ap
 
 
@@ -1801,6 +2080,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_login_check(Path(args.profile), args.login_wait)
     if args.take_down:
         return run_take_down(args)
+    if args.fix_extras:
+        return run_fix_extras(args)
     if args.video_url and not args.video:
         if not (args.pin_only and args.channel):
             build_parser().error("--video-url 만 줄 때는 --pin-only 와 --channel 이 필요합니다")

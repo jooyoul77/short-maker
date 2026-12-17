@@ -22,6 +22,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 API_BASE = "https://api.litt.ly/v0"
 APP_URL = "https://app.litt.ly/page"
@@ -40,6 +41,7 @@ NUMBER_RE = re.compile(r"^\[(\d{1,3})\]")
 JWT_RE = re.compile(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
 LOGIN_WAIT = 15 * 60
 TOKEN_WAIT = 30
+MEDIA_TYPE = "images"                 # app.litt.ly 이미지 업로드 타입 (#405 실측은 집 PC 확인 필요)
 
 
 class LittlyError(Exception):
@@ -86,6 +88,26 @@ def numbered_title(title: str, n: int) -> str:
 
 def random_key() -> str:
     return "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(7))
+
+
+def subid_label(n: int) -> str:
+    """광고 링크에 붙일 subId (lp01 ~ lp99)."""
+    return f"lp{n:02d}"
+
+
+def plan_subid(url: str, n: int) -> str:
+    """쿠팡 단축 링크에 subId 가 없으면 붙인 주소. 이미 있거나 쿠팡 링크가 아니면 원본 그대로 (#405)."""
+    u = str(url or "").strip()
+    if not u or "subid=" in u.lower():
+        return u
+    try:
+        host = (urlsplit(u).hostname or "").lower()
+    except ValueError:
+        return u
+    if host != "link.coupang.com":
+        return u
+    sep = "&" if urlsplit(u).query else "?"
+    return f"{u}{sep}subId={subid_label(n)}"
 
 
 def new_block(title: str, url: str, price: int | None = None, original_price: int | None = None,
@@ -221,6 +243,64 @@ def api_request(method: str, token: str, body: dict | None = None):
         raise LittlyError(f"{method} 응답이 JSON 이 아닙니다: {raw[:300]}") from e
 
 
+# ------------------------------------------------------------------ 이미지 업로드 (#405)
+def api_upload(path: str, token: str, body: dict) -> dict:
+    """페이지 밖 엔드포인트(`/media` 등) POST. api_request 와 같은 토큰·헤더를 쓴다."""
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json",
+               "Content-Type": "application/json", "Origin": "https://app.litt.ly",
+               "Referer": "https://app.litt.ly/"}
+    data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(f"{API_BASE}{path}", data=data, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            raw = r.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as e:
+        if e.code == 401:
+            raise NeedsLogin("401 — 리틀리 로그인이 필요합니다.") from e
+        text = e.read().decode("utf-8", errors="replace")[:300]
+        raise LittlyError(f"POST {path} 실패: HTTP {e.code} {text}") from e
+    except (urllib.error.URLError, TimeoutError) as e:
+        raise LittlyError(f"POST {path} 연결 실패: {e}") from e
+    return json.loads(raw) if raw.strip() else {}
+
+
+def presigned_post(post: dict, file_path: Path) -> None:
+    """S3 presigned POST 로 파일 바이트를 올린다(응답 204)."""
+    url = str((post or {}).get("url") or "")
+    fields = (post or {}).get("fields") or {}
+    if not url:
+        raise LittlyError("업로드 주소(presignedPost.url)가 없습니다.")
+    boundary = "----littly" + secrets.token_hex(8)
+    body = bytearray()
+    for k, v in fields.items():
+        body += f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode("utf-8")
+    body += (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{file_path.name}"\r\n'
+             f"Content-Type: application/octet-stream\r\n\r\n").encode("utf-8")
+    body += file_path.read_bytes() + b"\r\n"
+    body += f"--{boundary}--\r\n".encode("utf-8")
+    req = urllib.request.Request(url, data=bytes(body), method="POST",
+                                 headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            r.read()
+    except urllib.error.HTTPError as e:
+        raise LittlyError(f"이미지 업로드 실패: HTTP {e.code} {e.read()[:200]!r}") from e
+    except (urllib.error.URLError, TimeoutError) as e:
+        raise LittlyError(f"이미지 업로드 연결 실패: {e}") from e
+
+
+def upload_image(file_path: Path, token: str, media_type: str = MEDIA_TYPE) -> str:
+    """`/media` 로 업로드하고 블록에 넣을 이미지 URL(cdn.litt.ly)을 돌려준다."""
+    payload = api_upload("/media", token, {"pageId": PAGE_ID, "type": media_type})
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else payload
+    presigned = data.get("presignedPost") or data.get("presigned_post") or {}
+    presigned_post(presigned, Path(file_path))
+    url = str(data.get("url") or "")
+    if not url:
+        url = f"https://cdn.litt.ly/images/{data.get('id', '')}".rstrip("/")
+    return url
+
+
 # ------------------------------------------------------------------ 토큰 (전용 크롬 프로필)
 def _storage_token(page) -> str | None:
     try:
@@ -344,8 +424,15 @@ def self_test() -> int:
         for key in ("중복 번호", "내림차순 아님", "썸네일 없음"):
             assert key in warns, key
 
+    def t9():
+        assert plan_subid("https://link.coupang.com/a/x", 7) == "https://link.coupang.com/a/x?subId=lp07"
+        assert plan_subid("https://link.coupang.com/a/x?a=1", 12) == "https://link.coupang.com/a/x?a=1&subId=lp12"
+        assert plan_subid("https://link.coupang.com/a/x?subId=z", 7) == "https://link.coupang.com/a/x?subId=z"
+        assert plan_subid("https://example.com/a", 7) == "https://example.com/a"
+
     cases = [("번호 추출", t1), ("배너 판별", t2), ("삽입 위치", t3), ("중복 차단", t4),
-             ("수정", t5), ("새 블록 스키마", t6), ("dry-run 무저장", t7), ("목록 경고", t8)]
+             ("수정", t5), ("새 블록 스키마", t6), ("dry-run 무저장", t7), ("목록 경고", t8),
+             ("subId 부여", t9)]
     passed = 0
     for i, (name, fn) in enumerate(cases, 1):
         try:
@@ -375,6 +462,10 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--price", type=int, help="판매가")
     ap.add_argument("--original-price", type=int, help="정가")
     ap.add_argument("--image", help="썸네일 URL")
+    ap.add_argument("--image-file", help="썸네일로 올릴 이미지 파일 (cdn.litt.ly 업로드, #405)")
+    ap.add_argument("--image-type", default=MEDIA_TYPE, help=f"/media 업로드 타입 (기본 {MEDIA_TYPE})")
+    ap.add_argument("--require-image", action="store_true", help="이미지 업로드 실패 시 중단")
+    ap.add_argument("--no-subid", action="store_true", help="쿠팡 링크에 subId 를 자동으로 붙이지 않음 (#405)")
     ap.add_argument("--form", help=f"{' | '.join(FORMS)} (기본 smallButton)")
     ap.add_argument("--dry-run", action="store_true", help="저장하지 않고 예상 결과만")
     ap.add_argument("--list", action="store_true", help="현재 번호 목록과 경고")
@@ -418,18 +509,43 @@ def run(a: argparse.Namespace) -> int:
         page = extract_page(api_request("GET", token))
     blocks = page["blocks"]
 
+    if a.image_file and not Path(a.image_file).is_file():
+        raise LittlyError(f"--image-file 파일이 없습니다: {a.image_file}")
+
     if a.list:
         print_list(blocks)
         for w in list_warnings(blocks):
             print(f"경고: {w}")
         return EXIT_OK
 
+    url = a.url
+    if url and n is not None and not a.no_subid:
+        url = plan_subid(url, n)
+        if url != a.url:
+            print(f"subId 추가: {url}")
+    image = a.image
+    image_note = None
+    if a.image_file:
+        if a.offline or a.dry_run:
+            image_note = f"(dry-run) 이미지 업로드 예정: {a.image_file}"
+        else:
+            try:
+                image = upload_image(Path(a.image_file), token, a.image_type)
+                print(f"이미지 업로드 완료: {image}")
+            except NeedsLogin:
+                raise
+            except LittlyError as e:
+                if a.require_image:
+                    raise
+                image_note = f"이미지 업로드 실패(썸네일 없이 계속): {e}"
+                print(f"경고: {image_note}")
+
     if adding:
-        new_blocks, idx = plan_add(blocks, n, a.title, a.url, a.price, a.original_price, a.image, a.form)
+        new_blocks, idx = plan_add(blocks, n, a.title, url, a.price, a.original_price, image, a.form)
         action = "추가"
     else:
-        new_blocks, idx = plan_edit(blocks, n, {"title": a.title, "url": a.url, "price": a.price,
-                                                "originalPrice": a.original_price, "image": a.image,
+        new_blocks, idx = plan_edit(blocks, n, {"title": a.title, "url": url, "price": a.price,
+                                                "originalPrice": a.original_price, "image": image,
                                                 "form": a.form})
         action = "수정"
     position = position_of(new_blocks, idx)
@@ -449,7 +565,8 @@ def run(a: argparse.Namespace) -> int:
     api_request("PATCH", token, {"data": {**page, "blocks": new_blocks}})
     write_report({"at": datetime.now().isoformat(timespec="seconds"),
                   "number" if adding else "edit": n, "position": position, "page_id": PAGE_ID,
-                  "backup_path": str(backup), "blocks_before": len(blocks), "blocks_after": len(new_blocks)})
+                  "backup_path": str(backup), "blocks_before": len(blocks), "blocks_after": len(new_blocks),
+                  "url": url, "image": image, "image_note": image_note})
     print(f"저장 완료. 리포트: {REPORT_PATH}")
     return EXIT_OK
 

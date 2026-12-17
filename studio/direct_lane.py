@@ -83,6 +83,18 @@ ALLOWED_SCRIPTS["naver_blog_poster.py"] = {
               "--dry-run": "bool", "--no-drive": "bool", "--headless": "bool"},
 }
 
+# #405: 리빙픽 쇼츠 유튜브 공개(+고정댓글·재생목록·AI 라벨) + 리틀리 카드 통합 퍼블리셔.
+# 발행은 --approve 가 있는 주문에서만. 플래그가 없으면 계획만 — 네트워크·브라우저 0회.
+ALLOWED_SCRIPTS["scripts/publish_bundle.py"] = {
+    "mode": "file", "positional": 0,
+    "flags": {"--video": "path", "--meta": "path", "--episode": "text", "--video-url": "url",
+              "--number": "int", "--card-title": "text", "--emoji": "text", "--url": "url",
+              "--price": "int", "--image": "url", "--image-file": "path", "--crf": "int",
+              "--only": "text", "--approve": "bool", "--force": "bool",
+              "--no-studio-check": "bool", "--littly-fixture": "path", "--ledger": "path",
+              "--json-out": "path"},
+}
+
 ALLOWED_SCRIPTS["studio/ref_batch.py"] = {
     "mode": "module", "module": "studio.ref_batch", "positional": 0,
     "flags": {
