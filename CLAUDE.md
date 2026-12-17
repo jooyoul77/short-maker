@@ -24,6 +24,9 @@
 - 진입 명령: 제품 쇼츠 `python -m studio.pipeline.focus_short 주문서.json`, 카툰 `econ_cartoon/render.py --ep <id>`, 통계 롱폼 `python -m stats_longform.longform_render`, 업로드 `youtube_uploader.py`·`python -m studio.uploaders.naver_clip_uploader`·`naver_blog_poster.py`.
 - 업로드·발행은 업로드 게이트 PASS 일 때만. 로그인 풀림·2단계 인증이면 재시도 없이 `needs_login`(클립은 `clip_upload_blocked`, 종료 2)으로 끝낸다.
 - 제품 쇼츠(`product_short`)·경제·통계 채널·업로드·품질 게이트(`ai_gateway/quality_gate.py`)·모델 라우팅(`ai_gateway/`)의 세부 규칙은 `docs/CLAUDE_DETAIL.md` 에 있다. 그 규칙을 바꾸면 상세 문서와 코드를 함께 고친다.
+- 고정 자산 시안(#393): 캐릭터·세트장·소품 바이블은 `assets/studio_kit/`, 엔진은 `studio/asset_kit/`,
+  CLI 는 `python scripts/asset_kit.py list|validate|new`. 시안은 `scripts/shotkit_sian_html.py --asset-kit`.
+  바이블 문구는 함부로 고치지 않는다(고치면 그 편의 `prompts.md` 가 드리프트로 실패). 규격 `docs/specs/393_asset_kit.md`.
 - cozy_lofi: `cozy_lofi/voxel_attic.py`(preview|full|selftest)·`cozy_lofi/stargaze_episode.py`(preflight|preview|full|selftest), 규칙 `cozy_lofi/README.md`.
 
 ## 워커·테스트·비밀
