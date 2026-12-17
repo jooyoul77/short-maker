@@ -127,7 +127,7 @@ def run_slot(slot: str, now: datetime, *, publish=False, force=False, again=Fals
     log = deps.get("log") or Log(config.LOGS / f"{now:%Y%m%d_%H%M}_{slot}.log")
     t0 = time.time()
     entry = {"state": "skipped", "title": "", "url": "", "keyword": "", "started_at": now.strftime("%H:%M:%S"), "finished_at": "",
-             "duration_sec": 0, "attempts": 0, "chars": 0, "image_count": 0, "links": 0, "rules_hash": "", "warnings": [],
+             "duration_sec": 0, "jitter_wait_min": 0, "work_sec": 0, "attempts": 0, "chars": 0, "image_count": 0, "links": 0, "rules_hash": "", "warnings": [],
              "unverified_numbers": [], "review_model": "", "review_model_source": "", "error_code": "", "error": "", "report": "", "subid_added": 0, "subid": "", "seo_score": None, "seo_gate": "", "seo_violations": [], "blogger_index": {}, "mode": "dry" if dry else "publish"}
     fb = deps.get("fb") or feedback.load()
     entry["rules_hash"] = fb["rules_hash"]
@@ -141,6 +141,7 @@ def run_slot(slot: str, now: datetime, *, publish=False, force=False, again=Fals
     def end(state, code="", err=""):
         entry.update(state=state, error_code=code, error=err, finished_at=datetime.now().strftime("%H:%M:%S"),
                      duration_sec=round(time.time() - t0, 1))
+        entry["work_sec"] = max(0.0, round(entry["duration_sec"] - entry.get("jitter_wait_min", 0) * 60, 1))
         lr = entry.pop("_local_review", None)
         rp = write_report({**entry, "day": day, "slot": slot, **({"local_review": lr} if lr else {})}, day, slot)
         entry["report"] = str(rp.relative_to(config.ROOT)) if str(rp).startswith(str(config.ROOT)) else str(rp)
@@ -164,6 +165,7 @@ def run_slot(slot: str, now: datetime, *, publish=False, force=False, again=Fals
             and slots.SLOTS[slot]["platform"] == "naver" and slot not in pol["exempt_slots"]
             and not ledger.is_published(day, slot, rows)):
         w = random.Random(f"{day}{slot}").randint(0, min(mode["jitter_min"], 25))
+        entry["jitter_wait_min"] = int(w)
         log(f"지터 {w}분 대기 (safe)")
         deps.get("sleep", time.sleep)(w * 60)
     lock = deps.get("lock_path")
@@ -242,7 +244,7 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
             entry["unverified_numbers"] = res["checks"]["unverified_numbers"]
             entry["chars"] = res["checks"]["chars"]
         (out_dir / "draft_failed.json").write_text(json.dumps({"draft": d, "checks": res.get("checks")}, ensure_ascii=False, indent=2), encoding="utf-8")
-        err = "; ".join(v["msg"] for v in (res.get("checks") or {}).get("block", []))[:200]
+        err = str(res.get("block_summary") or "") or "; ".join(v["msg"] for v in (res.get("checks") or {}).get("block", []))[:200]
         if not err and res.get("error"):  # #321: 제미나이 실패 사유를 리포트에 남긴다
             err = _mask(res["error"])[:300]
         return end(STATE_FOR[res["status"]], res["status"], err)

@@ -64,6 +64,29 @@ def local_violations(rv: dict | None, fb: dict, slot: str) -> tuple[list[dict], 
     return block, warn
 
 
+def block_summary(block, local_block, limit: int = 200) -> str:
+    """review_failed/fact_check_failed 차단 사유 1줄 요약(결정론 block + 로컬 LLM block)."""
+    items = []
+    for v in block or []:
+        msg = " ".join(str(v.get("msg") or "").split())
+        if msg:
+            items.append(msg)
+    for v in local_block or []:
+        rid = str(v.get("rule_id") or "").strip()
+        quote = " ".join(str(v.get("quote") or "").split())
+        fix = " ".join(str(v.get("fix") or "").split())
+        if quote:
+            item = f"{rid} '{quote[:24]}'" + (f" → {fix[:40]}" if fix else "")
+        elif fix:
+            item = f"{rid} {fix[:40]}"
+        elif rid:
+            item = rid
+        else:
+            continue
+        items.append(item.strip())
+    return "; ".join(dict.fromkeys(x for x in items if x))[:limit]
+
+
 def muse_warnings(rv: dict | None) -> list[str]:
     """LLM 의 muse 판정은 경고 전용(차단은 checks 의 결정론 검사)."""
     m = (rv or {}).get("muse")
@@ -172,7 +195,8 @@ def _make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=loca
                                 "revisions": revisions, "subid_added": subids}
             only_num = ck["block"] and all(v["check"] == "number_grounding" for v in ck["block"]) and not lblock
             return {"draft": draft, "status": "fact_check_failed" if only_num else "review_failed", "checks": ck,
-                    "review": rv, "warnings": warnings, "revisions": revisions, "subid_added": subids}
+                    "review": rv, "warnings": warnings, "revisions": revisions, "subid_added": subids,
+                    "local_block": lblock, "block_summary": block_summary(ck.get("block"), lblock)}
         lines = [f"- {v['rule_id']} {v['msg']}" for v in ck["block"]] + \
                 [f"- {v.get('rule_id')} '{v.get('quote','')}' → {v.get('fix','')}" for v in lblock]
         rp = ((config.PROMPT_DIR / "revise.md").read_text(encoding="utf-8") + "\n[위반]\n" + "\n".join(lines)
@@ -181,4 +205,4 @@ def _make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=loca
         revisions += 1
         if revised:
             draft = revised
-    return {"draft": draft, "status": "review_failed", "checks": None, "review": None, "warnings": warnings, "revisions": revisions}
+    return {"draft": draft, "status": "review_failed", "checks": None, "review": None, "warnings": warnings, "revisions": revisions, "local_block": [], "block_summary": ""}
