@@ -151,7 +151,7 @@ function buildStage(canvas: HTMLCanvasElement, width: number, height: number): S
       bar.mesh.position.y = h / 2;
       const labelIn = clamp((frame - (60 + i * 4)) / 18);
       (bar.label.material as THREE.SpriteMaterial).opacity = labelIn;
-      bar.label.position.y = h + 0.75;
+      bar.label.position.y = h + 0.72 + (i % 2) * 0.4;
     });
 
     const pulse = frame < 170 ? 0 : (Math.sin((frame - 170) / 6) + 1) / 2;

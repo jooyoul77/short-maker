@@ -31,7 +31,7 @@ export const Econ3DVideo: React.FC = () => {
       </div>
       <div
         style={{
-          position: "absolute", right: 110, bottom: 150, textAlign: "right",
+          position: "absolute", right: 110, top: 150, textAlign: "right",
           opacity: pop, transform: `translateY(${(1 - pop) * 26}px)`,
         }}
       >
