@@ -1,0 +1,115 @@
+# 작업 #397 — 오늘(2026-12-17) `naver_1030` 글을 **이미 만들어진 원고 그대로** 다시 발행 (앞 실행은 클릭만 되고 글이 안 생겼다)
+
+작성: 금떵이 2026-12-17 12:05 · 리포 `jooyoul77/short-maker` (`D:\shorts-maker`, main) · 기준 커밋 `8278dbc`
+성격: #396(11:23~11:53)에서 `naver_1030` 이 `state=published` 로 기록됐지만 **실제로는 발행되지 않았다.** 발행 버튼 클릭까지만 되고 글 주소(logNo)가 안 생겼고, 네이버 공개 목록·RSS 에도 글이 없다. 같은 원고를 **한 번만** 다시 발행한다.
+
+## 0. 확인된 사실 (금떵이 실측 — 그대로 받아들이고 다시 조사하지 않는다)
+
+- `blog_auto/state/status.json` `naver_1030`: `state=published`, **`url=""`**, `verify.url=null`, `attempts=1`, `chars=431`, `image_count=7`, 11:28:21→11:52:41(지터 21분 + 작업 200초), `seo_score=85`, `seo_gate=pass`.
+- 집 PC `rendered\naver_blog_poster_report.json`(11:52:41, 드라이브 사본 확인): `ok=true`, **`status="publish_clicked"`**, `url=null`, `error=null`, `publish_attempts=1`, `media_wait_sec=3.0`, `notices=[]`, `dialogs=[]`, `open_public=true`, `search_allowed=true`, `tags_added=5`, `category_set=true`, `images_inserted=7`, `screenshot=D:\shorts-maker\output\naver_blog_poster\20261217_115241_publish_clicked.png`, `post.source=D:\shorts-maker\output\blog_auto\drafts\20261217_naver_1030\manuscript.md`.
+  → `ok=true` 는 "예외 없이 흐름이 끝났다"는 뜻이고, `status=publish_clicked` + `url=null` 은 **발행 후 주소가 안 바뀌었다**는 뜻이다(`naver_blog_poster.py` 의 `rep["ok"]=True` 는 status 와 무관하게 찍힌다 — 이게 `published` 오기록의 원인이다).
+- 외부 확인(금떵이 11:54·11:58): `blog.naver.com/PostTitleListAsync.naver?blogId=ohjooyoul` 최신 글 = **224518560383(2026-12-16 투명마스크)**, RSS 최신도 동일. **2026-12-17 글이 공개 목록·RSS 에 없다.**
+- `open_public=true`(전체공개)·`search_allowed=true` 가 클릭 전에 설정됐으므로, 발행이 됐다면 공개로 보였어야 한다 → **글이 만들어지지 않은 것으로 판단**(비공개로 저장된 흔적도 공개 목록에 없음).
+
+## 0-1. 규칙 (어기면 이 작업은 실패다)
+
+1. **원고를 새로 만들지 않는다**: `python -m blog_auto.run` 금지(21분 지터·새 원고·검수 다시 돈다). **이미 있는** `output\blog_auto\drafts\20261217_naver_1030\manuscript.md` 를 그대로 발행한다.
+2. **발행 1회**: `--attempts 1` 로 한 번만. 실패하면 재시도·재실행 금지(원인만 기록). 같은 글을 두 번 올리면 중복 글이 된다.
+3. **코드·스케줄·프롬프트·룰·서킷 모드 변경 금지**: `blog_auto/**`·`studio/**`·`naver_blog_poster.py`·`blog_auto/config/*`·`schtasks` 를 고치지 않는다. `circuit --set` 금지.
+4. **워커·스케줄러 조작 금지**(`24_restart_worker.bat`·`27_stop_worker.bat`·`schtasks`).
+5. **비밀값 금지**: `.env`·`GEMINI_API_KEY`·쿠키 값을 출력·커밋에 남기지 않는다.
+6. **파일 삭제·`git reset --hard`·`git push --force` 금지**, 만진 파일만 add, `main` 유지.
+7. **호출 예산 25회**, 같은 실패 두 번 반복 금지.
+
+## 1. 사전 확인 (읽기 전용 · 1분)
+
+```bat
+cd /d D:\shorts-maker
+git pull --ff-only || git pull --rebase
+if exist output\blog_auto\drafts\20261217_naver_1030\manuscript.md (echo MANUSCRIPT_OK) else (echo MANUSCRIPT_MISSING)
+```
+- `MANUSCRIPT_MISSING` 이면 `[ALERT:blocked] 원고 파일 없음` 으로 끝낸다(새로 만들지 않는다).
+
+```powershell
+(Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 "https://rss.blog.naver.com/ohjooyoul.xml" -Headers @{"User-Agent"="Mozilla/5.0"}).Content -split "`n" | Select-String -SimpleMatch "식당마스크" | Select-Object -First 3
+```
+- `식당마스크` 가 **이미 RSS 에 있으면 발행된 것**이다 → 아무것도 실행하지 않고 `[OK] 이미 발행됨(RSS 확인)` 으로 보고하고 끝낸다(중복 방지).
+
+## 2. 기존 포스터 리포트 보존 (덮어쓰기 방지)
+
+```powershell
+cd D:\shorts-maker
+if (Test-Path rendered\naver_blog_poster_report.json) { Copy-Item rendered\naver_blog_poster_report.json rendered\naver_blog_poster_report__20261217_115241.json -Force; "SAVED" }
+```
+
+## 3. 발행 (1회 · 백그라운드 + 폴링)
+
+```powershell
+cd D:\shorts-maker
+$p = Start-Process -FilePath "studio\.venv\Scripts\python.exe" `
+     -ArgumentList "naver_blog_poster.py","--post","output\blog_auto\drafts\20261217_naver_1030\manuscript.md","--publish","--attempts","1" `
+     -WorkingDirectory "D:\shorts-maker" `
+     -RedirectStandardOutput "output\blog_auto\logs\20261217_retry2_naver_poster.out.log" `
+     -RedirectStandardError  "output\blog_auto\logs\20261217_retry2_naver_poster.err.log" `
+     -PassThru -WindowStyle Hidden
+"pid=$($p.Id)"
+```
+- 폴링(9분까지, 15초 간격):
+```powershell
+$pid_ = <위 pid>
+$deadline = (Get-Date).AddMinutes(9)
+while ((Get-Date) -lt $deadline) {
+  if (-not (Get-Process -Id $pid_ -ErrorAction SilentlyContinue)) { "ENDED"; break }
+  Start-Sleep -Seconds 15
+}
+Get-Content output\blog_auto\logs\20261217_retry2_naver_poster.out.log -Tail 20
+```
+- 9분이 넘어도 안 끝나면 죽이지 말고 pid·로그 마지막 줄만 보고한다.
+
+## 4. 결과 확인
+
+```bat
+cd /d D:\shorts-maker
+type rendered\naver_blog_poster_report.json
+```
+- 성공 판정: `status="published"` **이고 `url` 이 `https://blog.naver.com/ohjooyoul/<logNo>`** 로 채워진 것. (`publish_clicked` + `url=null` 은 **실패**로 본다 — 지난 실행이 그랬다.)
+- 성공했다면 외부에서도 확인한다(1회):
+```powershell
+(Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 "https://blog.naver.com/PostTitleListAsync.naver?blogId=ohjooyoul&countPerPage=3&currentPage=1" -Headers @{"User-Agent"="Mozilla/5.0"}).Content | Select-String -SimpleMatch "식당마스크"
+```
+- 실패(`publish_clicked`/`error`)면 `status`·`url`·`error`·`notices`·`dialogs`·`screenshot` 경로를 그대로 적는다.
+
+## 5. 성공했을 때만 — 오늘 기록의 URL 채우기
+
+지금 `blog_auto/state/ledger.jsonl` 의 오늘 줄은 `state=published` 인데 `url` 이 비어 있다(오기록). 실제 URL 로만 채운다(다른 필드·다른 줄은 건드리지 않는다).
+
+```bat
+studio\.venv\Scripts\python.exe -c "import json;p='blog_auto/state/ledger.jsonl';rows=[json.loads(l) for l in open(p,encoding='utf-8') if l.strip()];U='<실제 URL>';hit=[r for r in rows if r.get('date')=='2026-12-17' and r.get('slot')=='naver_1030' and not r.get('url')];[r.__setitem__('url',U) for r in hit];open(p,'w',encoding='utf-8').write(''.join(json.dumps(r,ensure_ascii=False)+chr(10) for r in rows));print('filled',len(hit),'of',len(rows))"
+```
+```bat
+studio\.venv\Scripts\python.exe -c "import json;p='blog_auto/state/status.json';d=json.load(open(p,encoding='utf-8'));s=d['slots']['naver_1030'];s['url']='<실제 URL>';v=s.get('verify') or {};v['url']='<실제 URL>';s['verify']=v;json.dump(d,open(p,'w',encoding='utf-8'),ensure_ascii=False,indent=1);print(s['state'],s['url'])"
+```
+- `state/published.md` 의 `| 2026-12-17 | naver_1030 | ... |  | 식당마스크 | 7 |` 줄 URL 칸만 실제 URL 로 바꾼다(그 줄만).
+- 위 3개 파일을 커밋에 포함한다(`[blog_auto]` 형식 대신 아래 #397 커밋 하나로).
+
+## 6. 보고서 · 커밋
+
+`docs/reports/397_naver_1030_republish_report.md` (짧게):
+- ① 결과: `published` + URL, 또는 실패면 `status`·`url`·`error`·`notices`·`dialogs`·`screenshot`
+- ② 사전 확인: 원고 파일 존재 여부, RSS 사전 확인 결과(있었으면 여기서 끝났어야 함)
+- ③ 실행: 명령 원문, pid, 시작/종료 시각, 로그 경로
+- ④ 외부 확인: `PostTitleListAsync` 응답에서 `식당마스크`/새 logNo 확인 결과
+- ⑤ 기록 보정: ledger·status.json·published.md 를 실제로 고쳤는지(성공 시) 또는 왜 안 고쳤는지(실패 시)
+- ⑥ 첫 줄: 성공 `[OK] naver_1030 published <URL>` / 실패 `[ALERT:blocked] <사유 1줄>`
+
+```bat
+git add docs/reports/397_naver_1030_republish_report.md blog_auto/state/ledger.jsonl blog_auto/state/status.json blog_auto/state/published.md
+git commit -m "docs(blog): #397 naver_1030 재발행 — <published URL 또는 실패 사유>"
+git push origin main
+```
+- 실패였다면 state 파일은 add 하지 않는다(보고서만 커밋).
+
+## 7. 하지 않는 것
+- `blog_auto.run` 재실행, 새 원고 생성, `naver_1500`·`naver_1930`·`blogger_0800`·`magazine_sat` 실행, `--due`.
+- 코드·프롬프트·룰·스케줄·서킷 변경, `--attempts` 2 이상, 발행 뒤 글 수정·삭제.
+- 두 번째 발행 시도(실패하면 원인만 남기고 멈춘다).
