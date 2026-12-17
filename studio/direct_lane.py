@@ -103,7 +103,11 @@ ALLOWED_SCRIPTS["scripts/publish_bundle.py"] = {
               "--price": "int", "--image": "url", "--image-file": "path", "--crf": "int",
               "--only": "text", "--approve": "bool", "--force": "bool", "--check-only": "bool",
               "--no-studio-check": "bool", "--littly-fixture": "path", "--ledger": "path",
-              "--json-out": "path"},
+              "--json-out": "path",
+              # #416 네이버 클립 — 기본 꺼짐, `--clip` 로만
+              "--clip": "bool", "--clip-spec": "path", "--clip-category1": "text",
+              "--clip-category2": "text", "--clip-product": "text", "--clip-narration": "text",
+              "--clip-order": "path", "--clip-cover-index": "int", "--clip-login-check": "bool"},
 }
 
 # #413: 이미 만든 *_final.mp4 를 유튜브 채널에 공개 업로드(+고정댓글·재생목록·AI 라벨)까지만 한다.

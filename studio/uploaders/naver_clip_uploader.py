@@ -8,6 +8,7 @@
   dump_form    파일을 골라 폼 DOM 을 단계별 덤프     --dump-form --video x.mp4  (등록·임시저장 클릭 안 함)
   review       폼을 채우고 검토 화면에서 멈춤        --spec 스펙.json  (기본값, 게시 안 함)
   publish      실제 `등록`                          --spec 스펙.json --publish  (publish_allowed 게이트 통과 시만)
+               스펙에 product_name 이 있으면 쇼핑커넥트 상품 태그 셀렉터까지 검증된 뒤에만 등록(#416)
   qa           4프레임·Whisper 검수만                --qa-only --spec 스펙.json
 
 안전 규칙: `등록`/`임시저장`/`발행`/`게시`/`다시 보지 않기`/`오늘 하루…` 는 safe_click 이 거부한다(publish 모드의 등록만 예외).
@@ -158,12 +159,19 @@ def resolve_mode(args) -> str:
     return "review"                   # --spec 만 → 검토 화면에서 멈춤
 
 
-def publish_allowed(sel: dict | None = None, skipped: list[str] | None = None) -> tuple[bool, list[str]]:
-    """`등록` 클릭 허용 여부. 필수 키가 SEL 에 다 차 있고 category·cover 가 skip 이 아닐 때만."""
+def publish_allowed(sel: dict | None = None, skipped: list[str] | None = None,
+                    need_product: bool = False) -> tuple[bool, list[str]]:
+    """`등록` 클릭 허용 여부. 필수 키가 SEL 에 다 차 있고 category·cover 가 skip 이 아닐 때만.
+
+    need_product: 스펙에 쇼핑커넥트 상품명이 있을 때는 상품 태그(패널·선택) 셀렉터까지 검증된 뒤에만 등록한다.
+    셀렉터가 없으면 상품 카드 없이 올라가 상품 링크가 빠지므로 입구에서 막는다.
+    """
     s = SEL if sel is None else sel
     sk = skip_fields(s) if skipped is None else skipped
     why = [f"SEL.{k} 없음" for k in PUBLISH_KEYS if not s.get(k)]
     why += [f"skipped_fields 에 {k}" for k in ("category", "cover") if k in sk]
+    if need_product and not (s.get("product_tag") and s.get("product_pick")):
+        why.append("SEL.product_tag/product_pick 없음(쇼핑커넥트 상품 태그 미검증)")
     return (not why), why
 
 
@@ -802,9 +810,9 @@ def fill_form(page, spec: dict, payload: dict, rep: dict, step, publish: bool) -
     return True
 
 
-def click_publish(page, rep: dict) -> tuple[bool, dict]:
+def click_publish(page, rep: dict, need_product: bool = False) -> tuple[bool, dict]:
     """publish 모드 + publish_allowed 통과 시에만 호출된다. 이 모듈에서 `등록` 을 누르는 유일한 곳."""
-    ok, why = publish_allowed()
+    ok, why = publish_allowed(need_product=need_product)
     if not ok:
         return False, {"reason": "publish_blocked_selectors", "why": why}
     btn = find(page, "publish", rep)
@@ -948,7 +956,7 @@ def review_flow(page, spec: dict, payload: dict, budget: Budget, rep: dict, step
     if not publish:
         rep["stopped_at"] = "review"
         return True
-    ok = step("publish", click_publish(page, rep))
+    ok = step("publish", click_publish(page, rep, need_product=bool(str(spec.get("product_name") or "").strip())))
     if not ok:
         return False
     url = extract_public_url(page)
@@ -1068,7 +1076,8 @@ def run_mode(mode: str, args, spec: dict | None, payload: dict | None) -> dict:
     if payload:
         rep["payload"] = {"title": payload["title"], "hashtag_count": len(payload["hashtags"]),
                           "warnings": payload["warnings"], "video": Path(payload["video"]).name,
-                          "size": payload.get("size")}
+                          "size": payload.get("size"), "category": payload.get("category"),
+                          "product": payload.get("product"), "product_link": payload.get("product_link")}
     ok_status = {"login_ok", "dry_run_ok", "dump_form_ok", "review_ready", "published"}
     try:
         status = run_browser(mode, args, spec, payload, rep)
@@ -1157,8 +1166,9 @@ def main(argv: list[str] | None = None) -> int:
         errs = validate_spec(spec, strict=(mode in ("publish", "qa")))
         if errs:
             rep = {"mode": mode, "ok": False, "status": "invalid_spec", "errors": errs}
-        elif mode == "publish" and not publish_allowed()[0]:
-            rep = {"mode": mode, "ok": False, "status": "publish_blocked_selectors", "why": publish_allowed()[1],
+        elif mode == "publish" and not publish_allowed(need_product=bool(str(spec.get("product_name") or "").strip()))[0]:
+            rep = {"mode": mode, "ok": False, "status": "publish_blocked_selectors",
+                   "why": publish_allowed(need_product=bool(str(spec.get("product_name") or "").strip()))[1],
                    "skipped_fields": skip_fields()}
         elif mode == "publish" and uploads_today() >= DAILY_LIMIT:
             rep = {"mode": mode, "ok": False, "status": "limit_reached",
@@ -1168,6 +1178,9 @@ def main(argv: list[str] | None = None) -> int:
             okv, why = video_ok({"w": w, "h": h, "bytes": Path(spec["video"]).stat().st_size},
                                 max_bytes=MAX_BYTES, max_seconds=MAX_SECONDS)
             payload = build_payload(Path(spec["video"]), None, description=spec["description"],
+                                    category=f"{spec.get('category1', '')}/{spec.get('category2', '')}".strip("/"),
+                                    product=spec.get("product_name") or None,
+                                    product_link=spec.get("product_link") or None,
                                     cover_index=spec["cover_index"], ai_use=spec["ai_use"])
             payload["size"] = f"{w}x{h}"
             qa = None

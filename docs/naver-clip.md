@@ -22,6 +22,8 @@
 ### `--publish` 게이트
 `category1`·`category2`·`cover`·`publish` 가 모두 `SEL` 에 있고 `skipped_fields` 에 `category`·`cover` 가 없을 때만 `등록` 을 누른다. 하나라도 없으면 `status=publish_blocked_selectors`(exit 1)로 끝나고 클릭하지 않는다. **현재는 `category2` 옵션을 열어 보지 못해 게이트가 닫혀 있다.**
 
+스펙에 `product_name`(쇼핑커넥트 상품명)이 있으면 `product_tag`·`product_pick` 셀렉터까지 `SEL` 에 있어야 한다(#416). 없으면 상품 카드 없이 올라가 상품 링크가 빠지므로 `publish_blocked_selectors` 로 입구에서 막는다(현재 `product_pick` 은 후보뿐 → 상품을 지정한 게시는 항상 막힌다). 상품 없이 올리려면 스펙의 `product_name` 을 비운다.
+
 ### 안전 규칙
 - `등록`·`임시저장`·`발행`·`게시`·`다시 보지 않기`·`오늘 하루…` 는 `safe_click` 이 어떤 모드에서도 거부한다(publish 모드의 `등록`만 예외).
 - 폼은 `취소`(확인창이면 `나가기/폐기/그만두기/중단/확인/예`)로만 닫는다.
@@ -79,12 +81,26 @@
 `title`(UI 없음) · `hashtag`(설명에 포함) · `category`(2차 옵션 미조사) · `product`(쇼핑커넥트 패널 미조사). `cover` 는 요소가 확인돼 목록에서 빠졌지만 클릭 동작은 미검증.
 
 ## 로그인 만료 시
-주열님이 집 PC 크롬(프로필 `C:\point-bot\chrome_profile`)에서 네이버에 한 번 로그인 → `--login-check`. 도구는 비밀번호·인증번호·캡차를 입력하지 않고 exit 2/3 으로 끝난다.
+네이버 클립은 `naver_blog_poster.find_profile` 이 찾는 **기존 네이버 프로필**을 그대로 쓴다(`NAVER_PROFILE` 환경변수 → `C:\point-bot\chrome_naver_profile`·`naver_profile`·`chrome_profile` …). 클립 스튜디오는 네이버 통합로그인(NID)이라 블로그·포인트 봇과 같은 세션이면 **별도 QR·추가 로그인이 필요 없다**(2026-12-14 01:27 실측: 프로필을 그대로 열어 대시보드·`/web/upload` 폼까지 도달).
+로그인이 만료됐으면 주열님이 집 PC 크롬(프로필 `C:\point-bot\chrome_profile`)에서 네이버에 한 번 로그인 → `--login-check`. 도구는 비밀번호·인증번호·캡차를 입력하지 않고 exit 2/3 으로 끝난다.
 
-## 리빙픽 연동(자동 발행은 꺼 둠)
-- `focus_short ... --clip`: 렌더 뒤 `rendered/<name>_clip_spec.json` 만 만든다(브라우저 안 연다). `--clip-publish` 는 `clip_publish_locked` 로 거부.
-- 워커: 주문서 `auto_upload_clip:true` → 스펙 생성 + `--spec`(review) 1회 호출, 결과 `rendered/<name>_auto_clip.json`. 주문서에 `clip_publish` 키가 있으면 실행 없이 `locked`. 기본은 skip.
+## 리빙픽 publish_bundle 연동(#416)
+`scripts/publish_bundle.py` 가 유튜브·리틀리와 같은 실행에서 클립까지 처리한다(기본 **꺼짐** — `--clip`).
+
+| 실행 | 하는 일 |
+|---|---|
+| `... --clip` | 계획에 `clip` 단계가 들어간다(스펙 미리보기·중복·경고만). 브라우저 안 엶 |
+| `... --clip --approve` | `<영상>_clip_spec.json` 을 쓰고 `python -m studio.uploaders.naver_clip_uploader --spec … --publish` 호출 |
+| `... --only clip --clip-login-check` | 로그인만 확인(브라우저 1회, 업로드·초안 없음, exit 0/2) |
+| `... --only clip --clip-spec 기존.json` | 이미 만든 스펙 재사용(`focus_short --clip` 산출물 등) |
+
+- **스펙 만들기**: 메타의 제목(해시태그 제외)을 첫 줄, 설명에서 **리틀리 안내 줄(`👉 … litt.ly/… [NN]번 …`)·`[NN]번]`·`오늘의 리빙픽` 을 뺀** 본문, 끝에 해시태그(최대 30개·태그당 20자). `--clip-product`(없으면 주문서 `product_name`/`product_ko`), `narration`(없으면 주문서 `narration`/`tts_text`), 카테고리 기본 `리빙, 홈`/`리빙`, 커버 기본 1번.
+- **중복 방지**: `rendered/naver_clip_upload_report.json` 의 `published`+`public_url`(같은 영상 파일명) 또는 발행 원장 `items[<에피소드>].clip.url` 이 있으면 계획이 막는다(`--force` 로만 해제). 업로더 자체도 하루 1편 제한(`state.json`)을 갖는다.
+- **로그인 만료**: 업로더 exit 2 → 단계 결과 `needs_login`, 번들 종료 코드 2. 이후 단계(세부정보 확인)는 돌지 않고, 안내는 `C:\point-bot` 프로필에서 로그인 후 `--clip-login-check`.
+- **게이트**: `publish_blocked_selectors` → 단계 `partial`(번들 종료 4). 유튜브·리틀리는 그대로 끝났으므로 재실행은 `--only clip` 로 한다. `limit_reached` → `skip`. `needs_verification` → 종료 5.
+- 클립은 **파일을 고르는 순간 서버 초안이 생기므로** 계획·게이트 단계에서는 브라우저를 열지 않는다(게이트가 닫혀 있으면 `--publish` 도 브라우저 0회).
+- 워커 경로(`studio/worker.py auto_clip_after_render`)는 그대로 **스펙 생성 + `--spec`(review) 1회**이고 게시는 잠겨 있다.
 
 ## 아직 안 한 것
 - **실제 게시(`등록`)는 한 번도 하지 않았다.** 첫 실게시 1건은 주열님이 정한다.
-- 폼 입력(설명·카테고리 선택·커버 클릭·AI 토글) 리허설(`review_ready`) 은 브라우저 상한으로 못 돌렸다. 2차 카테고리 옵션·쇼핑커넥트 패널 덤프도 남아 있다.
+- 2차 카테고리 옵션·쇼핑커넥트 패널/`선택` 셀렉터 덤프가 남아 있다 → 그 둘이 `SEL` 에 들어가기 전에는 `--publish` 가 열리지 않는다.

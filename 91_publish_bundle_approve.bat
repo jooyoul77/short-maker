@@ -19,7 +19,7 @@ echo rc=%ERRORLEVEL%
 pause
 exit /b
 :usage
-echo usage: 91_publish_bundle_approve.bat --video out\x_final.mp4 --meta out\x_meta.txt --number 28 --card-title "name" --url https://link.coupang.com/a/xxx --price 11520 [--image-file path]
+echo usage: 91_publish_bundle_approve.bat --video out\x_final.mp4 --meta out\x_meta.txt --number 28 --card-title "name" --url https://link.coupang.com/a/xxx --price 11520 [--image-file path] [--clip --clip-product "name" --clip-order out\x_order.json]
 pause
 exit /b 1
 :blocked

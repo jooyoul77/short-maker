@@ -183,16 +183,21 @@ def test_plan_title_duplicate_warning():
 
 # ------------------------------------------------------------------ 실행(가짜 러너)
 class FakeRun:
-    """argv 를 보고 유튜브 리포트 파일을 만들거나 littly 리포트를 흉내 낸다."""
+    """argv 를 보고 유튜브 리포트 파일을 만들거나 littly·클립 리포트를 흉내 낸다."""
 
     def __init__(self, ep, upload=(0, "published", "https://youtube.com/shorts/abcdEFGHijk"),
-                 littly_code=0, studio_code=0, extras_missing=None):
+                 littly_code=0, studio_code=0, extras_missing=None,
+                 clip_code=0, clip_status="published", clip_published=True, clip_video=None):
         self.calls = []
         self.ep = ep
         self.upload = upload
         self.littly_code = littly_code
         self.studio_code = studio_code
         self.extras_missing = extras_missing or []
+        self.clip_code = clip_code
+        self.clip_status = clip_status
+        self.clip_published = clip_published
+        self.clip_video = clip_video
 
     def __call__(self, argv, timeout=None):
         self.calls.append(argv)
@@ -201,6 +206,18 @@ class FakeRun:
             Path(argv[-1]).parent.mkdir(parents=True, exist_ok=True)
             Path(argv[-1]).write_bytes(b"x" * (3 * MIB))
             return 0, ""
+        if pb.CLIP_MODULE in joined:
+            video = self.clip_video
+            if video is None and "--spec" in argv:
+                try:
+                    video = json.loads(Path(argv[argv.index("--spec") + 1]).read_text(encoding="utf-8"))["video"]
+                except (OSError, ValueError, KeyError):
+                    video = None
+            rep = {"ok": self.clip_code == 0, "status": self.clip_status, "mode": "login_check" if "--login-check" in argv else "publish",
+                   "published": bool(self.clip_published), "public_url": "https://naver.me/ABCdef123" if self.clip_published else None,
+                   "payload": {"video": Path(video).name if video else ""}}
+            (yu.REPORT_DIR / pb.CLIP_REPORT_NAME).write_text(json.dumps(rep, ensure_ascii=False), encoding="utf-8")
+            return self.clip_code, json.dumps(rep, ensure_ascii=False)
         if "youtube_uploader.py" in joined and "--fix-extras" in argv:
             vid = yu.video_id_of(argv[argv.index("--fix-extras") + 1]) or "studio"
             (yu.REPORT_DIR / f"{vid}_upload_report.json").write_text(json.dumps(
@@ -375,7 +392,9 @@ def test_direct_lane_allows_publish_bundle():
     spec = dl.ALLOWED_SCRIPTS.get("scripts/publish_bundle.py")
     assert spec is not None, "직행 레인 허용 목록에 scripts/publish_bundle.py 가 있어야 한다"
     for flag in ("--video", "--meta", "--number", "--card-title", "--url", "--price", "--image-file",
-                 "--approve", "--force", "--only", "--video-url", "--crf", "--json-out"):
+                 "--approve", "--force", "--only", "--video-url", "--crf", "--json-out",
+                 "--clip", "--clip-spec", "--clip-product", "--clip-narration", "--clip-order",
+                 "--clip-category1", "--clip-category2", "--clip-cover-index", "--clip-login-check"):
         assert flag in spec["flags"], flag
 
 
@@ -403,3 +422,195 @@ def test_approve_littly_keeps_block_price_field():
     lt = plan(only="littly", price="17860")["steps"][0]
     assert lt["price"] == "17860" and lt["title"] == "[28] 까르데코 현관문 가림막 커튼"
     assert plan(only="littly", price="")["steps"][0]["title"] == "[28] 까르데코 현관문 가림막 커튼"
+
+
+# ------------------------------------------------------------------ 네이버 클립 + 쇼핑커넥트 (#416)
+def cspec(video=Path("/tmp/demo_v1_final.mp4"), product="까르데코 가림막 커튼",
+          narration="현관문 열면 방이 다 보인다? 가림막 커튼이면 가려져요.", **kw):
+    spec, _ = pb.clip_spec_from_meta(META, video, product=product, narration=narration, **kw)
+    return spec
+
+
+def test_clip_description_drops_youtube_only_bits():
+    """클립 설명에는 리틀리 [NN] 번호·채널 프로필 줄·채널 시리즈명이 남으면 안 된다(업로더가 거부)."""
+    spec = cspec()
+    desc = spec["description"]
+    assert desc.startswith("현관문 열면 방이 다 보인다?")
+    assert "litt.ly" not in desc and "[28" not in desc and "28번" not in desc
+    assert desc.rstrip().endswith("#현관가림막")          # 메타 [태그]에서 채워 넣는다
+    assert pb.clip_spec_problems(spec) == []
+
+
+def test_clip_spec_passes_uploader_validation(tmp_path):
+    """메타 → 스펙이 업로더 `validate_spec` 과 `build_payload` 를 그대로 통과해야 한다."""
+    video = tmp_path / "wrap_cutter_v1_real_final.mp4"
+    video.write_bytes(b"x")
+    m = yu.parse_meta((ROOT / "docs" / "orders" / "wrap_cutter_v1_real_meta.txt").read_text(encoding="utf-8-sig"))
+    spec, warnings = pb.clip_spec_from_meta(m, video, product="자석 슬라이딩 랩 커터기")
+    from studio.uploaders import naver_clip_uploader as clip
+    assert clip.validate_spec(spec, strict=True) == []
+    assert warnings == [] and "#주방꿀템" in spec["description"]
+    assert len(clip.build_payload(video, None, description=spec["description"])["clip_text"]) <= 3000
+
+
+def test_clip_tags_fill_and_cap():
+    spec, warns = pb.clip_spec_from_meta({"title": "제목 #하나 #하나", "description": "본문"}, Path("a.mp4"))
+    assert spec["description"].count("#하나") == 1 and not warns
+    many = " ".join(f"#t{i}" for i in range(40))
+    tags = pb.clip_tags(many)
+    assert len(tags) == pb.CLIP_TAG_MAX and all(len(t) <= pb.CLIP_TAG_LEN for t in tags)
+
+
+def test_plan_clip_is_opt_in_and_sits_before_studio_check():
+    base = plan()
+    assert "clip" not in [s["name"] for s in base["steps"]] and "clip" not in base["only"]
+    p = plan(clip=True, clip_spec=cspec(), clip_spec_path=Path("/tmp/demo_v1_clip_spec.json"))
+    assert [s["name"] for s in p["steps"]] == ["encode", "youtube", "littly", "clip", "studio_check"]
+    assert p["blockers"] == []
+    c = p["steps"][3]
+    assert c["channel"] == "네이버 클립" and c["category"] == "리빙, 홈/리빙"
+    assert c["product"] == "까르데코 가림막 커튼" and c["narration"] is True and c["hashtags"] >= 1
+    assert plan(only="all", clip_spec=cspec())["only"] == ["youtube", "littly", "clip", "studio_check"]
+
+
+def test_plan_clip_only():
+    p = plan(clip=False, only="clip", clip_spec=cspec(), clip_spec_path=Path("/tmp/demo_v1_clip_spec.json"))
+    assert [s["name"] for s in p["steps"]] == ["clip"] and p["blockers"] == []
+
+
+def test_plan_clip_needs_spec():
+    p = plan(clip=True, clip_spec=None)
+    assert any("클립" in b and "스펙" in b for b in p["blockers"])
+
+
+def test_plan_clip_duplicate_upload_blocks_unless_force():
+    rep = {"status": "published", "published": True, "public_url": "https://naver.me/abc123",
+           "payload": {"video": "demo_v1_final.mp4"}}
+    assert any("이미 네이버 클립" in b for b in plan(clip=True, clip_spec=cspec(), clip_report=rep)["blockers"])
+    assert plan(clip=True, clip_spec=cspec(), clip_report=rep, force=True)["blockers"] == []
+    other = {**rep, "payload": {"video": "other_v1_final.mp4"}}
+    assert plan(clip=True, clip_spec=cspec(), clip_report=other)["blockers"] == []
+    led = {"items": {"demo_v1": {"number": 28, "url": "u", "status": "done",
+                                 "clip": {"state": "done", "url": "https://naver.me/xyz"}}}}
+    assert any("이미 네이버 클립" in b for b in plan(clip=True, clip_spec=cspec(), ledger=led, only="clip")["blockers"])
+
+
+def test_plan_clip_warns_without_narration_or_product():
+    p = plan(clip=True, clip_spec=cspec(product="", narration=""))
+    assert any("클립" in w and "검수" in w for w in p["warnings"])
+    assert any("쇼핑커넥트" in w for w in p["warnings"])
+
+
+def test_clip_published_url_only_for_same_video():
+    rep = {"published": True, "public_url": "https://naver.me/abc", "payload": {"video": "demo_v1_final.mp4"}}
+    assert pb.clip_published_url(rep, Path("/x/demo_v1_final.mp4")) == "https://naver.me/abc"
+    assert pb.clip_published_url(rep, Path("/x/other_final.mp4")) is None
+    assert pb.clip_published_url({**rep, "published": False}) is None
+
+
+def _clip_argv(video, meta, tmp_path, *extra):
+    return pb.build_parser().parse_args(["--video", str(video), "--meta", str(meta), "--number", "28",
+                                         "--card-title", "커튼", "--url", "https://link.coupang.com/a/x", *extra])
+
+
+def _write_inputs(tmp_path, order=True):
+    video = tmp_path / "demo_v1_final.mp4"
+    video.write_bytes(b"x" * MIB)
+    meta = tmp_path / "demo_v1_meta.txt"
+    meta.write_text("[제목]\nT 제목\n\n[설명]\nD #테스트\n\n[고정댓글]\nC\n\n[상품번호]\n28\n", encoding="utf-8")
+    if order:
+        (tmp_path / "demo_v1_order.json").write_text(
+            json.dumps({"product_name": "까르데코 가림막 커튼", "narration": "현관문 열면 방이 다 보인다?"},
+                       ensure_ascii=False), encoding="utf-8")
+    return video, meta
+
+
+def _last_json(capsys):
+    for line in reversed(capsys.readouterr().out.strip().splitlines()):
+        if line.startswith("{"):
+            return json.loads(line)
+    return {}
+
+
+def test_approve_runs_clip_publish_with_order_spec(tmp_path, capsys):
+    video, meta = _write_inputs(tmp_path)
+    fake = FakeRun("demo_v1")
+    assert pb.run(_clip_argv(video, meta, tmp_path, "--clip", "--approve"), runner=fake) == pb.EXIT_OK
+    call = next(c for c in fake.calls if pb.CLIP_MODULE in " ".join(c))
+    assert "--publish" in call and call[1] == "-m"
+    spec_path = Path(call[call.index("--spec") + 1])
+    assert spec_path.name == "demo_v1_clip_spec.json" and spec_path.is_file()
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    assert (spec["product_name"], spec["category1"], spec["category2"]) == ("까르데코 가림막 커튼", "리빙, 홈", "리빙")
+    assert spec["narration"].startswith("현관문") and "[28" not in spec["description"]
+    assert pb.load_ledger()["items"]["demo_v1"]["clip"]["url"] == "https://naver.me/ABCdef123"
+    res = _last_json(capsys)
+    assert res["status"] == "done"
+    clip = next(r for r in res["results"] if r["name"] == "clip")
+    assert clip["state"] == "done" and clip["url"] == "https://naver.me/ABCdef123"
+
+
+def test_approve_clip_needs_login_stops_cleanly(tmp_path, capsys):
+    video, meta = _write_inputs(tmp_path)
+    fake = FakeRun("demo_v1", clip_code=2, clip_status="clip_upload_blocked", clip_published=False)
+    assert pb.run(_clip_argv(video, meta, tmp_path, "--clip", "--approve"), runner=fake) == pb.EXIT_LOGIN
+    clip = next(r for r in _last_json(capsys)["results"] if r["name"] == "clip")
+    assert clip["state"] == "needs_login" and "집 PC" in clip["detail"]
+    assert not any("--fix-extras" in c for c in fake.calls)          # 로그인 풀리면 세부정보 확인도 안 한다
+
+
+def test_approve_clip_gate_closed_is_partial(tmp_path, capsys):
+    video, meta = _write_inputs(tmp_path)
+    fake = FakeRun("demo_v1", clip_code=1, clip_status="publish_blocked_selectors", clip_published=False)
+    assert pb.run(_clip_argv(video, meta, tmp_path, "--clip", "--approve"), runner=fake) == pb.EXIT_PARTIAL
+    clip = next(r for r in _last_json(capsys)["results"] if r["name"] == "clip")
+    assert clip["state"] == "partial" and "게이트" in clip["detail"]
+
+
+def test_approve_clip_limit_reached_is_skip(tmp_path, capsys):
+    video, meta = _write_inputs(tmp_path)
+    fake = FakeRun("demo_v1", clip_code=1, clip_status="limit_reached", clip_published=False)
+    assert pb.run(_clip_argv(video, meta, tmp_path, "--clip", "--approve"), runner=fake) == pb.EXIT_OK
+    clip = next(r for r in _last_json(capsys)["results"] if r["name"] == "clip")
+    assert clip["state"] == "skip"
+
+
+def test_clip_login_check_mode(monkeypatch, tmp_path):
+    fake = FakeRun("x", clip_status="login_ok", clip_published=False)
+    monkeypatch.setattr(pb, "default_runner", fake)
+    assert pb.main(["--only", "clip", "--clip-login-check"]) == pb.EXIT_OK
+    assert fake.calls[0][1:3] == ["-m", pb.CLIP_MODULE] and "--login-check" in fake.calls[0]
+
+
+def test_summarize_needs_verification():
+    assert pb.summarize([{"state": "needs_verification"}]) == ("needs_verification", pb.EXIT_VERIFY)
+
+
+def test_record_ledger_keeps_previous_values_on_partial_rerun(tmp_path):
+    """`--only clip` 재실행은 앞선 유튜브 URL·리틀리 상태를 지우지 않는다."""
+    led = {"items": {"demo_v1": {"number": 28, "url": "https://youtube.com/shorts/abcdEFGHijk",
+                                 "littly": "done", "status": "partial"}}}
+    pb.record_ledger(led, {"episode": "demo_v1", "number": 28, "url": None, "littly": None,
+                           "clip": {"state": "done", "url": "https://naver.me/x"}, "status": "done"})
+    it = led["items"]["demo_v1"]
+    assert it["url"].startswith("https://youtube.com") and it["littly"] == "done"
+    assert it["clip"]["url"] == "https://naver.me/x" and it["status"] == "done"
+
+
+def test_approve_clip_uses_encoded_upload_file(tmp_path):
+    """20MiB 이상이면 유튜브와 같은 업로드용 파일(_upload.mp4)을 클립에도 쓴다."""
+    video = tmp_path / "demo_v1_final.mp4"
+    video.write_bytes(b"x" * (28 * MIB))
+    meta = tmp_path / "demo_v1_meta.txt"
+    meta.write_text("[제목]\nT\n\n[설명]\nD #테스트\n\n[상품번호]\n28\n", encoding="utf-8")
+    fake = FakeRun("demo_v1")
+    a = _clip_argv(video, meta, tmp_path, "--clip", "--approve")
+    assert pb.run(a, runner=fake) == pb.EXIT_OK
+    call = next(c for c in fake.calls if pb.CLIP_MODULE in " ".join(c))
+    spec = json.loads(Path(call[call.index("--spec") + 1]).read_text(encoding="utf-8"))
+    assert spec["video"].endswith("demo_v1_final_upload.mp4")
+
+
+def test_clip_duplicate_matches_reencoded_name():
+    rep = {"published": True, "public_url": "https://naver.me/abc", "payload": {"video": "demo_v1_final_upload.mp4"}}
+    assert pb.clip_published_url(rep, Path("/x/demo_v1_final.mp4")) == "https://naver.me/abc"

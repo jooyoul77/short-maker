@@ -1,4 +1,4 @@
-"""리빙픽 쇼츠 1편을 '유튜브 공개 + 고정댓글 + 재생목록 + AI 라벨'과 '리틀리 카드'까지 한 번에 (#405).
+"""리빙픽 쇼츠 1편을 '유튜브 공개 + 고정댓글 + 재생목록 + AI 라벨'과 '리틀리 카드', '네이버 클립(+쇼핑커넥트 태그)'까지 한 번에 (#405·#416).
 
 0원·토큰 0: 집 PC 크롬 프로필(`chrome_youtube_profile`·`chrome_littly_profile`)의 로그인 세션만 쓴다.
 기본은 **계획(dry-run)** — 네트워크·브라우저를 전혀 건드리지 않고 무엇을 할지·막는 것이 무엇인지만 보여 준다.
@@ -15,15 +15,25 @@
   이미 올라간 영상의 재생목록·AI 라벨만 다시 맞추고 확인(업로드 없음):
     python scripts/publish_bundle.py --only studio --video-url https://youtube.com/shorts/XXXXXXXXXXX
 
+  네이버 클립까지(기본 꺼짐 — `--clip` 로 켠다. 초안·하루 1편 제한·게이트 때문):
+    ... --clip --clip-product "자석 슬라이딩 랩 커터기" --clip-order out/xxx_order.json --approve
+    ... --only clip --clip-login-check          (로그인만 확인, 업로드 없음)
+
 단계: encode(<20MiB, CRF 23~25) → youtube(공개·고정댓글·재생목록·AI 라벨 예) → littly([NN] 카드·subId·썸네일)
+      → clip(네이버 클립 설명·카테고리·커버·AI 표시 + 쇼핑커넥트 상품 태그, `--clip`)
       → studio_check(세부정보 화면에서 재생목록·AI 라벨 실제 저장 확인, `--no-studio-check` 로 생략)
+클립 스펙은 `<영상이름>_clip_spec.json` 으로 영상 옆에 쓴다(`--clip-spec` 로 기존 스펙 재사용).
+클립은 유튜브용 `[NN]` 번호·채널명·리틀리 안내 줄을 빼고 설명을 만들며, 등록은 업로더의
+`publish_allowed` 게이트(2차 카테고리·쇼핑커넥트 선택 셀렉터)를 통과할 때만 일어난다.
 종료 코드: 0 완료/계획 · 1 실패 · 2 로그인 필요 · 3 계획 오류(중복·메타·파일) · 4 일부 실패
+          5 네이버 2단계 인증·캡차(needs_verification)
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import datetime
@@ -42,13 +52,24 @@ CHANNEL = "오늘의 리빙픽"
 PLAYLIST = yu.LIVINGPICK_PLAYLIST
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024          # 브라우저 업로드 한도(20MiB) — 넘으면 CRF 재인코딩
 CRF_MIN, CRF_MAX, CRF_DEFAULT = 23, 25, 23
-STEPS = ("encode", "youtube", "littly", "studio_check")
-ONLY_ALIASES = {"studio": "studio_check", "check": "studio_check", "all": "youtube,littly,studio_check"}
+STEPS = ("encode", "youtube", "littly", "clip", "studio_check")
+STEP_ORDER = {name: i for i, name in enumerate(STEPS)}
+ONLY_ALIASES = {"studio": "studio_check", "check": "studio_check", "all": ",".join(STEPS[1:])}
 DEFAULT_ONLY = "youtube,littly,studio_check"
 LEDGER_PATH = ROOT / "state" / "publish_bundle_ledger.json"
 UPLOAD_SUBDIR = "upload"
 
+# 네이버 클립(#416) — 정식 진입점 studio.uploaders.naver_clip_uploader. 브라우저·셀렉터는 그 모듈에만 있다.
+CLIP_MODULE = "studio.uploaders.naver_clip_uploader"
+CLIP_REPORT_NAME = "naver_clip_upload_report.json"
+CLIP_CATEGORY1, CLIP_CATEGORY2 = "리빙, 홈", "리빙"      # docs/naver-clip.md 실측 41개 중 리빙(1차)/리빙(2차)
+CLIP_DESC_MAX, CLIP_TAG_MAX, CLIP_TAG_LEN = 3000, 30, 20
+CLIP_TIMEOUT = 1800
+CLIP_LOGIN_HINT = ("네이버 로그인이 풀렸습니다 — 집 PC 크롬의 기존 네이버 프로필(C:\\point-bot)에서 네이버에 "
+                   "로그인한 뒤 `--only clip --clip-login-check` 로 확인하세요(비밀번호·QR·캡차는 도구가 입력하지 않습니다).")
+
 EXIT_OK, EXIT_FAIL, EXIT_LOGIN, EXIT_BLOCKED, EXIT_PARTIAL = 0, 1, 2, 3, 4
+EXIT_VERIFY = 5
 
 
 def log(msg: str) -> None:
@@ -81,6 +102,15 @@ def write_json_atomic(path, obj) -> Path:
 
 def clamp_crf(crf) -> int:
     return max(CRF_MIN, min(CRF_MAX, int(crf)))
+
+
+def parse_only(only: str | None) -> list[str]:
+    """`--only` 문자열 → 단계 목록(별칭 `all`·`studio` 를 풀어서). STEPS 밖 이름도 그대로 돌려준다."""
+    raw = [s.strip() for s in str(only or DEFAULT_ONLY).split(",") if s.strip()]
+    out: list[str] = []
+    for s in raw:
+        out += [x.strip() for x in ONLY_ALIASES.get(s, s).split(",") if x.strip() and x.strip() not in out]
+    return out
 
 
 def needs_encode(nbytes: int) -> bool:
@@ -131,6 +161,160 @@ def episode_of_video(video) -> str:
     return yu.episode_of(Path(video)) if video else ""
 
 
+# ------------------------------------------------------------------ 네이버 클립 스펙(#416)
+# 유튜브 메타에서 클립으로 옮기면 안 되는 표기: 리틀리 [NN] 번호·채널 프로필 안내·채널 시리즈명.
+# (클립 업로더 validate_spec 이 `[08]`·`28번]`·`오늘의 리빙픽` 이 있는 설명을 거부한다)
+_TAG_RX = re.compile(r"#[^\s#]+")
+CLIP_DROP_RX = re.compile(r"(?:\[|\()\s*\d{1,3}\s*번\s*(?:\]|\))|\[\s*\d{1,3}\s*\]"
+                          r"|오늘의\s*리빙픽|litt\.ly/|채널\s*프로필")
+CLIP_NUMBER_RX = re.compile(r"\d{1,3}\s*번\s*[\]\)]")
+
+
+def clean_clip_text(text: str) -> str:
+    """클립 설명에 옮기면 안 되는 줄(리틀리 안내·[NN] 번호·채널명)을 빼고 빈 줄을 정리한다."""
+    lines: list[str] = []
+    for raw in (text or "").splitlines():
+        s = raw.strip()
+        if s and CLIP_DROP_RX.search(s):
+            continue
+        if not s and (not lines or not lines[-1]):
+            continue
+        lines.append(raw.rstrip())
+    return "\n".join(lines).strip()
+
+
+def clip_tags(*texts) -> list[str]:
+    """여러 텍스트의 #태그를 중복 없이 30개·20자로 맞춘다(클립 UI 제한)."""
+    out: list[str] = []
+    for t in texts:
+        for m in _TAG_RX.findall(str(t or "")):
+            tag = m.strip(".,;:!?()[]{}\"'")
+            if len(tag) > 1 and tag not in out:
+                out.append(tag[:CLIP_TAG_LEN])
+    return out[:CLIP_TAG_MAX]
+
+
+def clip_description(meta: dict) -> tuple[str, list[str]]:
+    """유튜브 메타 → 클립 설명(제목 첫 줄 + 정리된 설명 + 해시태그). (설명, 경고) 반환."""
+    meta = meta or {}
+    warnings: list[str] = []
+    head = re.sub(r"\s*#\S+", "", str(meta.get("title") or "")).strip()
+    body = clean_clip_text(str(meta.get("description") or ""))
+    text = "\n\n".join(x for x in (head, body) if x)
+    tags = clip_tags(meta.get("hashtags"), " ".join(meta.get("tags") or []), str(meta.get("title") or ""), head, body)
+    if tags:
+        have = set(_TAG_RX.findall(text))
+        missing = [t for t in tags if t not in have]
+        if missing:
+            text += "\n\n" + " ".join(missing)
+    if "#" not in text:
+        warnings.append("해시태그가 없습니다 — 클립 설명에 #태그가 필요합니다")
+    if len(text) > CLIP_DESC_MAX:
+        warnings.append(f"클립 설명 {len(text)}자 → {CLIP_DESC_MAX}자로 자름")
+        text = text[:CLIP_DESC_MAX]
+    return text, warnings
+
+
+def clip_spec_from_meta(meta: dict, video, *, category1: str = CLIP_CATEGORY1,
+                        category2: str = CLIP_CATEGORY2, product: str = "", product_link: str = "",
+                        narration: str = "", cover_index: int = 1,
+                        ai_use: bool = True) -> tuple[dict, list[str]]:
+    """클립 업로더 `--spec` 스펙(순수). 설명 정리 경고를 함께 돌려준다."""
+    desc, warnings = clip_description(meta)
+    spec = {"video": str(video), "description": desc,
+            "category1": (category1 or CLIP_CATEGORY1).strip(),
+            "category2": (category2 or CLIP_CATEGORY2).strip(),
+            "product_name": (product or "").strip(), "product_link": (product_link or "").strip(),
+            "cover_index": max(int(cover_index or 1), 1), "ai_use": bool(ai_use),
+            "narration": (narration or "").strip(), "eye_checked": False}
+    return spec, warnings
+
+
+def clip_spec_problems(spec: dict) -> list[str]:
+    """계획 단계에서 막을 만한 스펙 문제(업로더 validate_spec 과 같은 규칙)."""
+    spec = spec or {}
+    errs: list[str] = []
+    desc = str(spec.get("description") or "")
+    if not desc.strip():
+        errs.append("클립 설명이 비었습니다 (--meta/--clip-spec)")
+    if CLIP_DROP_RX.search(desc) or CLIP_NUMBER_RX.search(desc):
+        errs.append("클립 설명에 리틀리 번호/채널 표기가 남아 있습니다")
+    if "#" not in desc:
+        errs.append("클립 설명에 해시태그(#)가 없습니다")
+    for k in ("category1", "category2"):
+        if not str(spec.get(k) or "").strip():
+            errs.append(f"클립 {k} 가 비었습니다")
+    return errs
+
+
+def clip_plan_warnings(spec: dict, report: dict | None = None) -> list[str]:
+    """게시를 막지는 않지만 알려야 하는 것(검수 대본·상품 태그·하루 1편·남은 초안)."""
+    spec, rep = spec or {}, report or {}
+    w: list[str] = []
+    if not str(spec.get("narration") or "").strip():
+        w.append("클립 검수(narration) 대본이 없습니다 — 게시하려면 --clip-narration/--clip-order "
+                 "(또는 영상 옆 대본 sidecar)가 필요합니다")
+    if not str(spec.get("product_name") or "").strip():
+        w.append("쇼핑커넥트 상품명이 없습니다 — 상품 태그 없이 올라갑니다(--clip-product)")
+    if str(rep.get("status") or "") == "limit_reached":
+        w.append("오늘 이미 클립 1편을 올렸습니다(하루 1편 제한) — 다음 날 다시 실행하세요")
+    if (rep.get("cleanup") or {}).get("leftover"):
+        w.append("지난 실행에서 남은 클립 초안이 있습니다 — 중복 초안이 생길 수 있습니다")
+    return w
+
+
+def clip_report_path() -> Path:
+    return yu.REPORT_DIR / CLIP_REPORT_NAME
+
+
+def clip_report() -> dict:
+    rep = read_json(clip_report_path(), {})
+    return rep if isinstance(rep, dict) else {}
+
+
+def _clip_video_key(name) -> str:
+    """업로드용 재인코딩 파일(`x_upload.mp4`)과 원본(`x_final.mp4`)을 같은 영상으로 본다."""
+    stem = Path(str(name or "")).stem.lower()
+    return stem[:-7] if stem.endswith("_upload") else stem
+
+
+def clip_published_url(report: dict | None, video=None) -> str | None:
+    """클립 리포트가 '이 영상이 실제로 올라갔다'고 말할 때만 그 주소(중복 업로드 방지)."""
+    rep = report or {}
+    if not rep.get("published"):
+        return None
+    url = str(rep.get("public_url") or "").strip()
+    if not url:
+        return None
+    name = str((rep.get("payload") or {}).get("video") or "")
+    if video is not None and name and _clip_video_key(name) != _clip_video_key(video):
+        return None
+    return url
+
+
+def clip_spec_path_for(video, episode: str | None = None) -> Path:
+    video = Path(video)
+    name = episode or (video.stem[:-6] if video.stem.endswith("_final") else video.stem)
+    return video.parent / f"{name}_clip_spec.json"
+
+
+def load_order(path) -> dict:
+    """주문서 JSON(상품명·narration). 없으면 빈 dict."""
+    data = read_json(path, {}) if path else {}
+    return data if isinstance(data, dict) else {}
+
+
+def find_order_path(video, episode: str | None = None) -> Path | None:
+    """영상 옆/rendered 의 `<이름>_order.json` — 클립 상품명·검수 대본 출처."""
+    cands: list[Path] = []
+    name = episode or (episode_of_video(video) if video else "")
+    if video is not None:
+        cands.append(Path(video).parent / f"{name}_order.json")
+    if name:
+        cands.append(ROOT / "rendered" / f"{name}_order.json")
+    return next((p for p in cands if p.is_file()), None)
+
+
 # ------------------------------------------------------------------ 원장(중복 방지)
 def load_ledger(path=None) -> dict:
     data = read_json(path or LEDGER_PATH, {})
@@ -154,8 +338,18 @@ def ledger_hit(ledger: dict, episode: str, number: int | None) -> dict | None:
 
 
 def record_ledger(ledger: dict, entry: dict, path=None) -> dict:
+    """원장에 항목을 쓴다. `--only clip` 같은 부분 재실행이 앞선 유튜브·리틀리 기록을 지우지 않게,
+    새 값이 None 인 키는 이전 값을 남긴다."""
     key = entry.get("episode") or entry.get("url") or "unknown"
-    ledger.setdefault("items", {})[key] = entry
+    items = ledger.setdefault("items", {})
+    prev = items.get(key) if isinstance(items.get(key), dict) else {}
+    merged = {**prev}
+    for k, v in entry.items():
+        if v is None and prev.get(k) is not None:
+            continue
+        merged[k] = v
+    merged["at"] = entry.get("at") or merged.get("at")
+    items[key] = merged
     write_json_atomic(path or LEDGER_PATH, ledger)
     return ledger
 
@@ -166,13 +360,18 @@ def build_plan(*, episode: str, number: int | None, card_name: str, url: str, pr
                video_bytes: int = 0, meta: dict | None = None, meta_errors: list | None = None,
                existing_numbers: list | None = None, upload_report: dict | None = None,
                ledger: dict | None = None, approve: bool = False, force: bool = False,
-               only: str = DEFAULT_ONLY, video_url: str | None = None, crf: int = CRF_DEFAULT) -> dict:
+               only: str = DEFAULT_ONLY, video_url: str | None = None, crf: int = CRF_DEFAULT,
+               clip: bool = False, clip_spec: dict | None = None, clip_spec_path: Path | None = None,
+               clip_report: dict | None = None) -> dict:
     """무엇을 할지·무엇이 막는지. 부수효과 없음(순수)."""
     meta = meta or {}
     meta_errors = list(meta_errors or [])
-    want = [s.strip() for s in str(only or DEFAULT_ONLY).split(",") if s.strip()]
-    want = [ONLY_ALIASES.get(s, s) for s in want]
+    want = parse_only(only)
+    if clip and "clip" not in want:
+        want.append("clip")
     bad = [s for s in want if s not in STEPS]
+    want = [s for s in want if s in STEPS]
+    want.sort(key=lambda s: STEP_ORDER[s])
     blockers: list[str] = []
     warnings: list[str] = []
     steps: list[dict] = []
@@ -225,7 +424,36 @@ def build_plan(*, episode: str, number: int | None, card_name: str, url: str, pr
                           "url": subid_url(url, int(number)) if url else "",
                           "price": price, "image": image or (f"file:{image_file}" if image_file else None)})
 
-    # 4) 세부정보 확인 — 업로드 단계가 있으면 그 주소로 확인하므로 주소 없이도 계획에 넣는다
+    # 4) 네이버 클립(+쇼핑커넥트 상품 태그)
+    if "clip" in want:
+        spec = clip_spec or {}
+        step_clip: dict = {"name": "clip", "state": "planned", "channel": "네이버 클립",
+                           "screen": "clipcreators.naver.com",
+                           "spec": str(clip_spec_path) if clip_spec_path else None,
+                           "category": f"{spec.get('category1') or CLIP_CATEGORY1}/{spec.get('category2') or CLIP_CATEGORY2}",
+                           "product": spec.get("product_name") or None,
+                           "product_link": spec.get("product_link") or None,
+                           "cover_index": spec.get("cover_index"), "ai_use": spec.get("ai_use"),
+                           "narration": bool(str(spec.get("narration") or "").strip()),
+                           "description_chars": len(str(spec.get("description") or "")),
+                           "description_head": (str(spec.get("description") or "").splitlines() or [""])[0][:80],
+                           "hashtags": len(clip_tags(str(spec.get("description") or "")))}
+        prev_clip = clip_published_url(clip_report or {}, video)
+        led_clip = ((ledger or {}).get("items", {}).get(episode) or {}).get("clip") or {}
+        led_url = str(led_clip.get("url") or "") if isinstance(led_clip, dict) else ""
+        if prev_clip or led_url:
+            step_clip["state"] = "blocked" if not force else "planned"
+            step_clip["url"] = prev_clip or led_url
+            if not force:
+                blockers.append(f"이미 네이버 클립에 올라갔습니다: {prev_clip or led_url} (다시 올리려면 --force)")
+        if video is None and "영상 파일이 없습니다 (--video)" not in blockers:
+            blockers.append("영상 파일이 없습니다 (--video)")
+        problems = clip_spec_problems(spec) if spec else ["클립 스펙이 없습니다 (--clip-spec 또는 --video/--meta)"]
+        blockers.extend(f"클립: {e}" for e in problems)
+        warnings.extend(f"클립: {w}" for w in clip_plan_warnings(spec, clip_report))
+        steps.append(step_clip)
+
+    # 5) 세부정보 확인 — 업로드 단계가 있으면 그 주소로 확인하므로 주소 없이도 계획에 넣는다
     if "studio_check" in want:
         target = prev or video_url
         if target is None and "youtube" not in want:
@@ -233,7 +461,7 @@ def build_plan(*, episode: str, number: int | None, card_name: str, url: str, pr
         steps.append({"name": "studio_check", "state": "planned", "video_url": target,
                       "checks": ["playlist", "ai_label", "paid_promo"]})
 
-    # 5) 제목 중복 경고
+    # 6) 제목 중복 경고
     for key, item in ((ledger or {}).get("items") or {}).items():
         if isinstance(item, dict) and key != episode and meta.get("title") and item.get("title") == meta.get("title"):
             warnings.append(f"같은 제목이 이미 있습니다: {key}")
@@ -343,11 +571,72 @@ def run_studio_check(*, video_url: str, runner, dry_run: bool = False, read_only
             "detail": (rep.get("error") or out.strip()[-300:]) if out.strip() else f"exit {code}"}
 
 
+def run_clip(*, spec_path: Path | None = None, publish: bool = True, runner, login_check: bool = False) -> dict:
+    """네이버 클립 업로더를 subprocess 로 부른다(브라우저는 그 모듈만 연다). 결과는 리포트로 읽는다.
+
+    publish=True 여도 업로더의 `publish_allowed` 게이트가 닫혀 있으면 브라우저를 열지 않고
+    `publish_blocked_selectors` 로 끝난다(등록 없음). 로그인 풀림은 상태 `needs_login`(종료 2).
+    """
+    if login_check:
+        argv = [py_exe(), "-m", CLIP_MODULE, "--login-check"]
+    else:
+        if spec_path is None:
+            return {"name": "clip", "state": "failed", "detail": "클립 스펙 경로가 없습니다"}
+        argv = [py_exe(), "-m", CLIP_MODULE, "--spec", str(spec_path)]
+        if publish:
+            argv.append("--publish")
+    code, out = runner(argv, timeout=CLIP_TIMEOUT)
+    rep = clip_report()
+    status = str(rep.get("status") or "")
+    url = str(rep.get("public_url") or "").strip() or None
+    why = rep.get("why") or []
+    base = {"name": "clip", "status": status, "report": str(clip_report_path()), "url": url,
+            "published": bool(rep.get("published")), "mode": rep.get("mode")}
+    qa = rep.get("qa") or {}
+    if qa:
+        base["qa"] = {k: qa.get(k) for k in ("ok", "ratio", "threshold") if qa.get(k) is not None}
+    if (rep.get("cleanup") or {}).get("leftover"):
+        base["leftover"] = rep["cleanup"]["leftover"]
+    tail = out.strip().splitlines()[-1][:300] if out.strip() else f"exit {code}"
+    if login_check:
+        if code == 0 and status == "login_ok":
+            return {**base, "state": "done", "detail": (rep.get("profile_desc") or "로그인 확인됨")}
+        if code == 2:
+            return {**base, "state": "needs_login", "detail": CLIP_LOGIN_HINT}
+        return {**base, "state": "failed", "detail": tail}
+    if code == 0 and rep.get("published") and url:
+        return {**base, "state": "done"}
+    if code == 0:
+        return {**base, "state": "partial",
+                "detail": "검토 화면까지만 도달 — 등록은 하지 않았습니다" if status == "review_ready" else "게시 확인 실패"}
+    if code == 2:
+        return {**base, "state": "needs_login", "detail": CLIP_LOGIN_HINT}
+    if code == 3:
+        return {**base, "state": "needs_verification",
+                "detail": "네이버 2단계 인증·자동입력방지 — 집 PC에서 직접 인증한 뒤 다시 실행하세요"}
+    if code == 4:
+        return {**base, "state": "failed", "detail": "네이버 접근 제한(blocked) — 잠시 뒤 다시 시도하세요"}
+    if code == 5:
+        return {**base, "state": "failed", "detail": f"시간 초과({CLIP_TIMEOUT}초) — {tail}"}
+    if status == "publish_blocked_selectors":
+        return {**base, "state": "partial", "why": why,
+                "detail": "등록 게이트 닫힘 — " + (", ".join(str(w) for w in why) or "셀렉터 미검증")}
+    if status == "limit_reached":
+        return {**base, "state": "skip", "detail": rep.get("error") or "오늘 이미 1편 업로드(하루 1편 제한)"}
+    if status == "invalid_spec":
+        return {**base, "state": "failed", "detail": "; ".join(str(e) for e in (rep.get("errors") or [])) or tail}
+    if status == "qc_failed":
+        return {**base, "state": "failed", "detail": f"검수 불합격(ratio {qa.get('ratio')}) — {tail}"}
+    return {**base, "state": "failed", "detail": (rep.get("reason") or tail)[:400]}
+
+
 def summarize(results: list[dict]) -> tuple[str, int]:
     """단계 결과 → (상태, 종료 코드)."""
     states = {r.get("state") for r in results}
     if "needs_login" in states:
         return "needs_login", EXIT_LOGIN
+    if "needs_verification" in states:
+        return "needs_verification", EXIT_VERIFY
     if "failed" in states:
         done_any = any(r.get("state") in ("done", "skip", "partial") for r in results)
         return "partial" if done_any else "failed", EXIT_PARTIAL if done_any else EXIT_FAIL
@@ -381,6 +670,18 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--littly-fixture", help="(계획용) 리틀리 page JSON — 번호 중복 검사")
     ap.add_argument("--ledger", help=f"발행 원장 경로 (기본 {LEDGER_PATH})")
     ap.add_argument("--json-out", help="계획/결과 JSON 저장 경로")
+    # --- 네이버 클립(#416) — 기본 꺼짐. `--clip` 또는 `--only clip` 로만 돌린다.
+    ap.add_argument("--clip", action="store_true",
+                    help="네이버 클립(+쇼핑커넥트 상품 태그) 단계를 함께 실행(기본 꺼짐)")
+    ap.add_argument("--clip-spec", help="클립 스펙 JSON 재사용(예: focus_short <name>_clip_spec.json)")
+    ap.add_argument("--clip-category1", default=CLIP_CATEGORY1, help=f"클립 1차 카테고리 (기본 {CLIP_CATEGORY1})")
+    ap.add_argument("--clip-category2", default=CLIP_CATEGORY2, help=f"클립 2차 카테고리 (기본 {CLIP_CATEGORY2})")
+    ap.add_argument("--clip-product", help="쇼핑커넥트 상품명 (정보 태그 → 쇼핑커넥트 → 선택)")
+    ap.add_argument("--clip-narration", help="클립 검수(STT) 대본 — 없으면 주문서 narration")
+    ap.add_argument("--clip-order", help="주문서 JSON (상품명·narration 출처, 기본: 영상 옆 <이름>_order.json)")
+    ap.add_argument("--clip-cover-index", type=int, default=1, help="클립 커버 썸네일 순번 (기본 1)")
+    ap.add_argument("--clip-login-check", action="store_true",
+                    help="네이버 클립 로그인만 확인(브라우저 1회, 업로드·초안 없음)")
     return ap
 
 
@@ -405,23 +706,45 @@ def resolve(args) -> dict:
     if args.littly_fixture:
         page = lts.extract_page(read_json(args.littly_fixture, {}))
         existing = [n for n in (lts.block_number(b) for b in page["blocks"]) if n is not None]
+    order_path = args.clip_order or find_order_path(video, episode)
+    order = load_order(order_path)
+    clip_spec, clip_warnings, clip_spec_path = None, [], None
+    if args.clip_spec:
+        clip_spec = load_order(args.clip_spec) or None
+        clip_spec_path = Path(args.clip_spec)
+    elif video is not None and (args.clip or "clip" in parse_only(args.only)):
+        clip_spec, clip_warnings = clip_spec_from_meta(
+            meta, video, category1=args.clip_category1, category2=args.clip_category2,
+            product=args.clip_product or str(order.get("product_name") or order.get("product_ko") or ""),
+            product_link=args.url or str(meta.get("coupang_link") or ""),
+            narration=args.clip_narration or str(order.get("narration") or order.get("tts_text") or ""),
+            cover_index=args.clip_cover_index)
+        clip_spec_path = clip_spec_path_for(video, episode)
     return {"video": video, "episode": episode, "meta_path": meta_path, "meta": meta, "meta_errors": errors,
             "video_bytes": video.stat().st_size if video and video.is_file() else 0,
             "existing_numbers": existing, "upload_report": read_json(yu.report_path(episode), {}) if episode else {},
-            "ledger": load_ledger(args.ledger)}
+            "ledger": load_ledger(args.ledger), "clip_spec": clip_spec, "clip_warnings": clip_warnings,
+            "clip_spec_path": clip_spec_path, "clip_report": clip_report(), "order": order,
+            "order_path": order_path}
 
 
 def run(args, runner=None) -> int:
     runner = runner or default_runner
     ctx = resolve(args)
-    want = [ONLY_ALIASES.get(s.strip(), s.strip()) for s in str(args.only or DEFAULT_ONLY).split(",") if s.strip()]
+    want = parse_only(args.only)
+    if args.clip and "clip" not in want:
+        want.append("clip")
+    want = [s for s in want if s in STEP_ORDER]
+    want.sort(key=lambda s: STEP_ORDER[s])
     plan = build_plan(episode=ctx["episode"], number=args.number, card_name=args.card_title or "",
                       url=args.url or "", price=args.price, emoji=args.emoji, image=args.image,
                       image_file=args.image_file, video=ctx["video"], video_bytes=ctx["video_bytes"],
                       meta=ctx["meta"], meta_errors=ctx["meta_errors"],
                       existing_numbers=ctx["existing_numbers"], upload_report=ctx["upload_report"],
                       ledger=ctx["ledger"], approve=args.approve, force=args.force, only=args.only,
-                      video_url=args.video_url, crf=args.crf)
+                      video_url=args.video_url, crf=args.crf, clip=args.clip, clip_spec=ctx["clip_spec"],
+                      clip_spec_path=ctx["clip_spec_path"], clip_report=ctx["clip_report"])
+    plan["warnings"].extend(f"클립: {w}" for w in ctx["clip_warnings"] if f"클립: {w}" not in plan["warnings"])
     if args.no_studio_check and "studio_check" in [s.get("name") for s in plan["steps"]]:
         plan["steps"] = [s for s in plan["steps"] if s.get("name") != "studio_check"]
     out_path = Path(args.json_out) if args.json_out else None
@@ -469,6 +792,22 @@ def run(args, runner=None) -> int:
         results.append(res)
         log(f"리틀리: {res['state']} {res.get('detail') or res.get('url') or ''}")
 
+    if "clip" in want and args.approve:
+        if ctx["clip_spec"] is None:
+            results.append({"name": "clip", "state": "failed", "detail": "클립 스펙이 없습니다 (--clip-spec/--video/--meta)"})
+            log("네이버 클립: failed — 스펙 없음")
+        else:
+            spec_path = Path(ctx["clip_spec_path"])
+            spec_obj = dict(ctx["clip_spec"])
+            if ctx["video"] is not None:                       # 재인코딩했으면 업로드용 파일을 올린다
+                spec_obj["video"] = str(upload_video_path)
+            write_json_atomic(spec_path, spec_obj)
+            res = run_clip(spec_path=spec_path, publish=True, runner=runner)
+            results.append(res)
+            log(f"네이버 클립: {res['state']} {res.get('url') or res.get('detail') or ''}")
+            if res["state"] == "needs_login":
+                return finish(plan, results, args, out_path)
+
     if "studio_check" in want and has_video_url and not args.no_studio_check:
         res = run_studio_check(video_url=upload_url or args.video_url, runner=runner, read_only=args.check_only)
         results.append(res)
@@ -477,6 +816,8 @@ def run(args, runner=None) -> int:
     entry = {"episode": ctx["episode"], "number": args.number, "title": ctx["meta"].get("title"),
              "url": upload_url, "at": now(), "status": "pending-verify",
              "littly": next((r.get("state") for r in results if r["name"] == "littly"), None),
+             "clip": next(({"state": r.get("state"), "url": r.get("url"), "status": r.get("status")}
+                           for r in results if r["name"] == "clip"), None),
              "studio": next((r.get("state_read") for r in results if r["name"] == "studio_check"), None),
              "results": [{k: v for k, v in r.items() if k in ("name", "state", "url", "detail")} for r in results]}
     return finish(plan, results, args, out_path, entry=entry if args.approve else None)
@@ -508,6 +849,11 @@ def main(argv=None) -> int:
     if args.number is not None and not 1 <= args.number <= 999:
         print("번호는 1~999 입니다.", file=sys.stderr)
         return EXIT_BLOCKED
+    if args.clip_login_check:                     # 읽기 전용: 브라우저 1회, 업로드·초안 없음
+        res = run_clip(login_check=True, runner=default_runner)
+        print(json.dumps(res, ensure_ascii=False))
+        log(f"클립 로그인 확인: {res['state']} {res.get('detail') or ''}")
+        return EXIT_OK if res["state"] == "done" else EXIT_LOGIN if res["state"] == "needs_login" else EXIT_FAIL
     try:
         return run(args)
     except ValueError as e:

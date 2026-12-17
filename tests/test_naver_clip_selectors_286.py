@@ -162,3 +162,18 @@ def test_worker_auto_clip_gates(tmp_path, monkeypatch):
     r = worker.auto_clip_after_render(q, {"output_name": "x", "auto_upload_clip": True, "clip_publish": True}, {}, None)
     assert r["status"] == "locked" and r["reason"] == "clip_publish_locked" and calls == []
     assert json.loads((q / "rendered" / "x_auto_clip.json").read_text(encoding="utf-8"))["status"] == "locked"
+
+
+def test_publish_gate_needs_product_when_spec_has_one():
+    """상품명이 있는 스펙은 쇼핑커넥트 상품 선택 셀렉터까지 검증된 뒤에만 등록한다(상품 링크 누락 방지)."""
+    full = {k: ["button.x"] for k in ("category1", "category2", "cover", "cover_item", "publish")}
+    ok, why = u.publish_allowed(full, skipped=[], need_product=True)
+    assert not ok and any("product" in w for w in why)
+    full.update({"product_tag": ["button.tag"], "product_pick": ["button.pick"]})
+    assert u.publish_allowed(full, skipped=[], need_product=True)[0]
+    assert u.publish_allowed(full, skipped=[])                 # 상품 미지정이면 예전과 같다
+
+
+def test_current_sel_publish_with_product_matches_product_keys():
+    ok, _ = u.publish_allowed(need_product=True)
+    assert ok == (all(u.SEL.get(k) for k in u.PUBLISH_KEYS) and bool(u.SEL.get("product_tag") and u.SEL.get("product_pick")))
