@@ -213,3 +213,11 @@ def test_blend_i2v_shot_short_shot_uses_clip_only(tmp_path):
     meta = s2v.blend_i2v_shot(clip, still, out, duration=1.4, hold=1.3, w=270, h=480, fps=24, camera="static")
     assert meta["mode"] == "i2v" and meta["tail"] == 0.0
     assert out.is_file() and abs(s2v.media_duration(out) - 1.4) < 0.3
+
+
+def test_sanitize_text_replaces_missing_glyphs():
+    font = s2v.find_font()
+    if not font:
+        pytest.skip("폰트 없음")
+    assert s2v.sanitize_text("프로필 → litt.ly [27번]", font) == "프로필 > litt.ly [27번]"
+    assert s2v.sanitize_text("가나다", font) == "가나다"

@@ -378,16 +378,50 @@ def _emph_words(text: str, emphasis: str) -> list[tuple[str, bool]]:
     return out
 
 
+# Jua 같은 한글 폰트에 없는 기호는 두부(□)로 나온다 -> 있는 글자로 바꾼다
+GLYPH_FALLBACK = {"→": ">", "←": "<", "↑": "^", "↓": "v", "·": ".", "…": "...", "‘": "'", "’": "'",
+                  "“": '"', "”": '"', "—": "-", "–": "-", "▶": ">", "●": "o", "○": "o", "□": "[]",
+                  "※": "*", "™": "TM", "★": "*", "☆": "*"}
+_CMAP_CACHE: dict[str, set] = {}
+
+
+def _font_cmap(font_path: str | None) -> set | None:
+    if not font_path:
+        return None
+    if font_path in _CMAP_CACHE:
+        return _CMAP_CACHE[font_path]
+    try:
+        from fontTools.ttLib import TTFont
+        cmap = set(TTFont(font_path).getBestCmap())
+    except Exception:  # noqa: BLE001  fontTools 없으면 검사 없이 그대로 쓴다
+        cmap = None
+    _CMAP_CACHE[font_path] = cmap
+    return cmap
+
+
+def sanitize_text(text: str, font_path: str | None) -> str:
+    cmap = _font_cmap(font_path)
+    if cmap is None:
+        return text
+    out = []
+    for ch in text:
+        if ch in " \t\n" or ord(ch) in cmap:
+            out.append(ch)
+        else:
+            out.append(GLYPH_FALLBACK.get(ch, ""))
+    return "".join(out)
+
+
 def render_overlay_png(overlay: dict, out: Path, w: int, h: int, font_path: str | None = None,
                        scale: float = 1.0) -> Path:
     """시안의 on_screen_text 를 투명 PNG 한 장으로 굽는다(kicker + 본문 + 강조색)."""
     from PIL import Image, ImageDraw
-    content = str(overlay.get("content") or "").strip()
-    kicker = str(overlay.get("kicker") or "").strip()
+    content = sanitize_text(str(overlay.get("content") or "").strip(), font_path)
+    kicker = sanitize_text(str(overlay.get("kicker") or "").strip(), font_path)
     size_key = str(overlay.get("size") or "headline")
     position = str(overlay.get("position") or "lower-third")
     color = _hex(overlay.get("color"), INK)
-    emphasis = str(overlay.get("emphasis") or "")
+    emphasis = sanitize_text(str(overlay.get("emphasis") or ""), font_path)
 
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
