@@ -7348,12 +7348,18 @@
     "qk_5aa184708c4afcdc": {
       "name": "claude_task_405b_publish_bundle_check2.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:8648:2026-12-16T00:51:14",
+        "pid": 8648,
+        "acquired_at": "2026-12-17 13:48:42",
+        "expires_at": "2026-12-17 13:58:42",
+        "renewed_at": "2026-12-17 13:48:42"
+      },
       "created_at": "2026-12-17 13:48:39",
-      "updated_at": "2026-12-17 13:48:39",
+      "updated_at": "2026-12-17 13:48:42",
       "pending_since": "2026-12-17 13:48:39",
       "next_retry_at": null,
       "last_error": null,
