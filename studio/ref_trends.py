@@ -138,19 +138,23 @@ def _gather_trends(categories, fetch, out, errors) -> None:
             if cid in out:
                 out[cid].append({'keyword': it['keyword'], 'source': '트렌드 ' + geo})
 
-def _gather_trends(categories, fetch, out, errors) -> None:\n    for geo in GEOS:\n        try:\n            items = parse_trends(fetch(TRENDS_RSS.format(geo=geo)))\n        except Exception as e:\n            errors.append('트렌드 ' + geo + ': ' + type(e).__name__)\n            continue\n        for it in items:\n            cid = classify(it['keyword'], categories)\n            if cid in out:\n                out[cid].append({'keyword': it['keyword'], 'source': '트렌드 ' + geo})\n\ndef _gather_trends(categories, fetch, out, errors) -> None:
-    for geo in GEOS:
-        try:
-            items = parse_trends(fetch(TRENDS_RSS.format(geo=geo)))
-        except Exception as e:
-            errors.append('트렌드 ' + geo + ': ' + type(e).__name__)
-            continue
-        for it in items:
-            cid = classify(it['keyword'], categories)
-            if cid in out:
-                out[cid].append({'keyword': it['keyword'], 'source': '트렌드 ' + geo})
+def _gather_suggest(categories, fetch, out, errors) -> None:
+    for cid in out:
+        seeds = (categories.get('categories', {}).get(cid, {}).get('seeds') or [])[:2]
+        for sd in seeds:
+            region = sd.get('region', 'KR')
+            hl, gl = LOCALE.get(region, LOCALE['KR'])
+            url = SUGGEST_URL.format(q=urllib.parse.quote(str(sd.get('keyword', ''))), hl=hl, gl=gl)
+            try:
+                words = parse_suggest(fetch(url))
+            except Exception as e:
+                errors.append('자동완성 ' + str(sd.get('keyword', '')) + ': ' + type(e).__name__)
+                continue
+            for w in words[:3]:
+                out[cid].append({'keyword': w, 'source': '자동완성'})
 
-def _gather_trends(categories, fetch, out, errors) -> None:\n    for geo in GEOS:\n        try:\n            items = parse_trends(fetch(TRENDS_RSS.format(geo=geo)))\n        except Exception as e:\n            errors.append('트렌드 ' + geo + ': ' + type(e).__name__)\n            continue\n        for it in items:\n            cid = classify(it['keyword'], categories)\n            if cid in out:\n                out[cid].append({'keyword': it['keyword'], 'source': '트렌드 ' + geo})\n\ndef _gather_suggest(categories, fetch, out, errors) -> None:\n    for cid in out:\n        seeds = (categories.get('categories', {}).get(cid, {}).get('seeds') or [])[:2]\n        for sd in seeds:\n            region = sd.get('region', 'KR')\n            hl, gl = LOCALE.get(region, LOCALE['KR'])\n            url = SUGGEST_URL.format(q=urllib.parse.quote(str(sd.get('keyword', ''))), hl=hl, gl=gl)\n            try:\n                words = parse_suggest(fetch(url))\n            except Exception as e:\n                errors.append('자동완성 ' + str(sd.get('keyword', '')) + ': ' + type(e).__name__)\n                continue\n            for w in words[:3]:\n                out[cid].append({'keyword': w, 'source': '자동완성'})\n\ndef _gather_suggest(categories, fetch, out, errors) -> None:\n    for cid in out:\n        seeds = (categories.get('categories', {}).get(cid, {}).get('seeds') or [])[:2]\n        for sd in seeds:\n            region = sd.get('region', 'KR')\n            hl, gl = LOCALE.get(region, LOCALE['KR'])\n            url = SUGGEST_URL.format(q=urllib.parse.quote(str(sd.get('keyword', ''))), hl=hl, gl=gl)\n            try:\n                words = parse_suggest(fetch(url))\n            except Exception as e:\n                errors.append('자동완성 ' + str(sd.get('keyword', '')) + ': ' + type(e).__name__)\n                continue\n            for w in words[:3]:\n                out[cid].append({'keyword': w, 'source': '자동완성'})\n\ndef _gather_suggest(categories, fetch, out, errors) -> None:\n    for cid in out:\n        seeds = (categories.get('categories', {}).get(cid, {}).get('seeds') or [])[:2]\n        for sd in seeds:\n            region = sd.get('region', 'KR')\n            hl, gl = LOCALE.get(region, LOCALE['KR'])\n            url = SUGGEST_URL.format(q=urllib.parse.quote(str(sd.get('keyword', ''))), hl=hl, gl=gl)\n            try:\n                words = parse_suggest(fetch(url))\n            except Exception as e:\n                errors.append('자동완성 ' + str(sd.get('keyword', '')) + ': ' + type(e).__name__)\n                continue\n            for w in words[:3]:\n                out[cid].append({'keyword': w, 'source': '자동완성'})\n\ndef collect(categories, *, fetch=None, cache_path=None, now=None, max_age_h: float = CACHE_HOURS) -> dict:
+
+def collect(categories, *, fetch=None, cache_path=None, now=None, max_age_h: float = CACHE_HOURS) -> dict:
     errors: list[str] = []
     order = list((categories or {}).get('order') or [])
     result = {'at': '', 'categories': {c: {'keywords': [], 'sources': []} for c in order}, 'errors': errors}
