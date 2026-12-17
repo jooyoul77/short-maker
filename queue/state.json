@@ -7222,22 +7222,24 @@
     "qk_0f36d917428267cb": {
       "name": "claude_task_401_light_free_llm_advisory.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:8648:2026-12-16T00:51:14",
-        "pid": 8648,
-        "acquired_at": "2026-12-17 13:35:44",
-        "expires_at": "2026-12-17 13:45:55",
-        "renewed_at": "2026-12-17 13:35:55"
-      },
+      "lease": null,
       "created_at": "2026-12-17 13:35:41",
-      "updated_at": "2026-12-17 13:35:44",
+      "updated_at": "2026-12-17 13:38:40",
       "pending_since": "2026-12-17 13:35:41",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 173,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261217-133546_claude_task_401_light_free_llm_advisory_result.log",
+        "outputs": [
+          "status.json"
+        ],
+        "finished_at": "2026-12-17 13:38:40"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -7268,7 +7270,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-17 13:36:10"
+    "last_success_at": "2026-12-17 13:38:40"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
