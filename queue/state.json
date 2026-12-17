@@ -7087,6 +7087,38 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_e719420bfd6250d2": {
+      "name": "claude_task_399b_delete_hygiene_mask.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-17 12:58:39",
+      "updated_at": "2026-12-17 12:58:39",
+      "pending_since": "2026-12-17 12:58:39",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_a5d84101f132c0b9": {
+      "name": "claude_task_399b_delete_pickle_post.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-17 12:58:39",
+      "updated_at": "2026-12-17 12:58:39",
+      "pending_since": "2026-12-17 12:58:39",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
