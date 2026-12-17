@@ -6882,12 +6882,18 @@
     "qk_37c3419264cb547b": {
       "name": "claude_task_394_frame_fix_run2.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:8648:2026-12-16T00:51:14",
+        "pid": 8648,
+        "acquired_at": "2026-12-17 10:32:56",
+        "expires_at": "2026-12-17 10:42:56",
+        "renewed_at": "2026-12-17 10:32:56"
+      },
       "created_at": "2026-12-17 10:32:54",
-      "updated_at": "2026-12-17 10:32:54",
+      "updated_at": "2026-12-17 10:32:56",
       "pending_since": "2026-12-17 10:32:54",
       "next_retry_at": null,
       "last_error": null,
