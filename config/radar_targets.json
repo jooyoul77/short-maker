@@ -1,5 +1,5 @@
 {
-  "_comment": "매일 03:30 떡상 DB 수집 대상. #384: 3채널(경제/살림/로파이) x 국내·해외(KR/US/JP) 15키워드. keyword 1개 = search.list 1회(100 units) = 예상 1,500 units. 키워드는 config/ref_categories.json 과 글자 그대로 같아야 ref_batch 카테고리 선별에 잡힌다(테스트가 검사).",
+  "_comment": "매일 03:30 떡상 DB 수집 대상. #384: 3채널(경제/살림/로파이) x 국내·해외(KR/US/JP) 15키워드. keyword 1개 = search.list 1회(100 units) = 예상 1,500 units. 키워드는 config/ref_categories.json 과 글자 그대로 같아야 ref_batch 카테고리 선별에 잡힌다(테스트가 검사). longform 블록은 해외경제 롱폼 레이더(studio/longform_radar.py) 전용 — 쇼츠 radar_batch 는 읽지 않는다.",
   "keywords": [
     {
       "keyword": "경제 쇼츠",
@@ -89,5 +89,47 @@
     "transcripts_per_keyword": 2,
     "max_units_per_run": 1800,
     "min_interval_hours": 12
+  },
+  "longform": {
+    "_comment": "#414 해외경제 롱폼(8~30분) 레이더. keyword 1개 = search.list 2회(medium+long, 200 units) = 15키워드 3,000 units/회. 8~30분 밖은 수집 단계에서 버린다. 키워드는 config/ref_categories.json -> categories.econ.longform_keywords 와 글자 그대로 같아야 한다(테스트가 검사).",
+    "keywords": [
+      {"keyword": "일본 경제 위기", "region": "KR", "lang": "ko"},
+      {"keyword": "중국 경제 붕괴", "region": "KR", "lang": "ko"},
+      {"keyword": "미국 부채 이자", "region": "KR", "lang": "ko"},
+      {"keyword": "엔저 환율 전망", "region": "KR", "lang": "ko"},
+      {"keyword": "유럽 독일 경제", "region": "KR", "lang": "ko"},
+      {"keyword": "글로벌 경제 위기", "region": "KR", "lang": "ko"},
+      {"keyword": "economy crisis documentary", "region": "US", "lang": "en"},
+      {"keyword": "china economy collapse", "region": "US", "lang": "en"},
+      {"keyword": "us debt crisis", "region": "US", "lang": "en"},
+      {"keyword": "japan yen crisis", "region": "GB", "lang": "en"},
+      {"keyword": "global debt crisis", "region": "GB", "lang": "en"},
+      {"keyword": "europe economy crisis", "region": "GB", "lang": "en"},
+      {"keyword": "日本経済 危機", "region": "JP", "lang": "ja"},
+      {"keyword": "円安 解説", "region": "JP", "lang": "ja"},
+      {"keyword": "中国経済 崩壊", "region": "JP", "lang": "ja"}
+    ],
+    "channels": [
+      {"url": "@dwnews", "label": "DW News(EN)"},
+      {"url": "@TheEconomist", "label": "The Economist(EN)"},
+      {"url": "@EconomicsExplained", "label": "Economics Explained(EN)"},
+      {"url": "@cnbc", "label": "CNBC(EN)"},
+      {"url": "@FinancialTimes", "label": "Financial Times(EN)"},
+      {"url": "@NHKWORLDJAPAN", "label": "NHK WORLD-JAPAN(JA)"}
+    ],
+    "options": {
+      "published_days": 190,
+      "min_seconds": 480,
+      "max_seconds": 1800,
+      "durations": ["medium", "long"],
+      "per_keyword": 25,
+      "per_channel": 20,
+      "max_keywords": 15,
+      "min_views": 10000,
+      "max_units_per_run": 3600,
+      "min_interval_hours": 20,
+      "top_n_report": 15,
+      "channels_enabled": true
+    }
   }
 }

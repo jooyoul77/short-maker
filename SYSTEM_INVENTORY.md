@@ -28,6 +28,7 @@
 | 파일 | 핵심 기능 | 외부 API/도구 | 가동 |
 |---|---|---|---|
 | `studio/radar.py`, `radar_batch.py`, `radar_db.py` | 유튜브 쇼츠 떡상 수집·경쟁 채널 분석·Gemini 요약, SQLite 저장·백업 | YouTube Data API v3, Gemini, yt-dlp | 정상(DB 12-13 03:32 갱신) |
+| `studio/longform_radar.py` (#414) | 해외경제 롱폼(8~30분) 전용 수집 — `videoDuration=medium+long` 2회 검색·190일·길이 필터, 별도 DB `data/longform_radar.db`·리포트 `out/longform_latest.md`, 쿼터는 쇼츠와 공유 | YouTube Data API v3 | 스케줄 등록 대기(`install_longform_radar_task.ps1`, 매일 04:10) |
 | `scripts/collect_raw_and_brief.py`, `youtube_raw.py` | 원본 수치 적재 + 로컬 qwen3 1차 요약(0토큰) | Gemini, 야후 | 미확인 |
 | `studio/tools/market_signal_scanner.py` | 0원 섹터·지표 스캐너 | yfinance | 미확인 |
 | `scripts/sa_keywords.py` | 네이버 검색광고 키워드 수집 | 네이버 SA API | 블로그 자동화 경유 |

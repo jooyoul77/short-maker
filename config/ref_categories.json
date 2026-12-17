@@ -30,6 +30,23 @@
           "lang": "ja"
         }
       ],
+      "longform_keywords": [
+        {"keyword": "일본 경제 위기", "region": "KR", "lang": "ko"},
+        {"keyword": "중국 경제 붕괴", "region": "KR", "lang": "ko"},
+        {"keyword": "미국 부채 이자", "region": "KR", "lang": "ko"},
+        {"keyword": "엔저 환율 전망", "region": "KR", "lang": "ko"},
+        {"keyword": "유럽 독일 경제", "region": "KR", "lang": "ko"},
+        {"keyword": "글로벌 경제 위기", "region": "KR", "lang": "ko"},
+        {"keyword": "economy crisis documentary", "region": "US", "lang": "en"},
+        {"keyword": "china economy collapse", "region": "US", "lang": "en"},
+        {"keyword": "us debt crisis", "region": "US", "lang": "en"},
+        {"keyword": "japan yen crisis", "region": "GB", "lang": "en"},
+        {"keyword": "global debt crisis", "region": "GB", "lang": "en"},
+        {"keyword": "europe economy crisis", "region": "GB", "lang": "en"},
+        {"keyword": "日本経済 危機", "region": "JP", "lang": "ja"},
+        {"keyword": "円安 解説", "region": "JP", "lang": "ja"},
+        {"keyword": "中国経済 崩壊", "region": "JP", "lang": "ja"}
+      ],
       "seeds": [
         {
           "keyword": "경제",
@@ -71,7 +88,21 @@
         "景気",
         "金利",
         "決算",
-        "物価"
+        "物価",
+        "엔저",
+        "엔화",
+        "국채",
+        "국채금리",
+        "디폴레이션",
+        "경제위기",
+        "부채",
+        "円安",
+        "債務",
+        "危機",
+        "crisis",
+        "debt",
+        "collapse",
+        "yen"
       ]
     },
     "living": {
