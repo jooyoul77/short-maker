@@ -3,25 +3,28 @@
   "slots": {
     "blogger_0800": {
       "state": "review_failed",
-      "title": "파운드 환율 vs 달러 환율 차이 · 오늘 급등 이유",
+      "title": "센트비즈 주의점과 알리페이 출신 상무 영입, 왜 지금 나왔나",
       "url": "",
-      "keyword": "파운드환율전망",
-      "started_at": "08:00:01",
-      "finished_at": "08:03:05",
-      "duration_sec": 123.5,
+      "keyword": "센트비즈",
+      "started_at": "11:23:45",
+      "finished_at": "11:28:07",
+      "duration_sec": 261.2,
+      "jitter_wait_min": 0,
+      "work_sec": 261.2,
       "attempts": 0,
-      "chars": 1560,
+      "chars": 842,
       "image_count": 0,
       "links": 0,
       "rules_hash": "c6aae9a04539",
       "warnings": [
-        "local_muse:title_topic_mismatch"
+        "local_muse:title_topic_mismatch",
+        "local_muse:number_link_issue"
       ],
       "unverified_numbers": [],
       "review_model": "qwen3:14b",
       "review_model_source": "fallback:qwen3",
       "error_code": "review_failed",
-      "error": "",
+      "error": "글자수 842자 (허용 1300~2000); F-002 '센트비즈 주의점과 알리페이 출신 상무 영입,' → 제목을 '센트비즈 주의점 · 알리페이 출신 상무 영입 vs 센트비즈 사용; F-005 '표가 없습니다.' → 시각 비교표(단가표·전기세·원가) 1개를 추가하세요.; F-006 '태그는 5개가 아닙니다.' → 태그를 정확히 5개로 수정하세요.; F-00",
       "report": "rendered\\blog_auto\\20261217_blogger_0800_report.json",
       "subid_added": 0,
       "subid": "",
@@ -72,5 +75,5 @@
     "at": "2026-12-16 10:30:01"
   },
   "day": "2026-12-17",
-  "updated_at": "2026-12-17 10:30:01"
+  "updated_at": "2026-12-17 11:23:45"
 }
