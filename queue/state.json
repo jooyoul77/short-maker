@@ -6832,29 +6832,32 @@
     "qk_38ed5f4ed2aa6cb5": {
       "name": "claude_task_394_fix_cli_and_run.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:8648:2026-12-16T00:51:14",
-        "pid": 8648,
-        "acquired_at": "2026-12-17 10:23:41",
-        "expires_at": "2026-12-17 10:33:41",
-        "renewed_at": "2026-12-17 10:23:41"
-      },
+      "lease": null,
       "created_at": "2026-12-17 10:23:38",
-      "updated_at": "2026-12-17 10:23:41",
+      "updated_at": "2026-12-17 10:25:13",
       "pending_since": "2026-12-17 10:23:38",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 89,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261217-102343_claude_task_394_fix_cli_and_run_result.log",
+        "outputs": [
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-17 10:25:13"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-17 10:20:41"
+    "last_success_at": "2026-12-17 10:25:13"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
