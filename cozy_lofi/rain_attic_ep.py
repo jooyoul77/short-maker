@@ -125,16 +125,23 @@ def plan_long(minutes: float, unit_sec: float) -> tuple[int, float]:
 
 def unit_cmd(src: Path, out: Path, clip_sec: float, copies: int = UNIT_COPIES, xfade: float = XFADE,
              maxrate: str = MAXRATE) -> list[str]:
-    """클립 copies 번 + xfade → 끝을 접은 심리스 유닛 (libx264 1회 인코딩)."""
-    cmd = [a for _ in range(copies + 1) for a in ("-i", str(src))]
-    fc, last = [], "0:v"
+    """클립 copies 번 + xfade → 끝을 접은 심리스 유닛 (libx264 1회 인코딩).
+
+    클립이 1280x720 처럼 작아도 1920x1080 으로 맞춘다(비율이 다르면 채우고 자름 — 레터박스 없음).
+    """
+    cmd, fc = [], []
+    for i in range(copies + 1):
+        cmd += ["-i", str(src)]
+        fc.append(f"[{i}:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
+                  f"fps={FPS},setsar=1[v{i}]")
+    last = "v0"
     for i in range(1, copies + 1):
-        fc.append(f"[{last}][{i}:v]xfade=transition=fade:duration={xfade}"
+        fc.append(f"[{last}][v{i}]xfade=transition=fade:duration={xfade}"
                   f":offset={i * (clip_sec - xfade):.6f}[x{i}]")
         last = f"x{i}"
     end = copies * (clip_sec - xfade) + xfade
     fc.append(f"[{last}]trim=start={xfade}:end={end:.6f},setpts=PTS-STARTPTS,format=yuv420p[v]")
-    return [*cmd, "-filter_complex", ";".join(fc), "-map", "[v]", "-r", str(FPS), "-an",
+    return [*cmd, "-filter_complex", ";".join(fc), "-map", "[v]", "-an",
             "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-maxrate", maxrate, "-bufsize", "5M",
             "-g", str(FPS * 2), "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)]
 
@@ -261,22 +268,35 @@ def build_image_loop(img: Path, out: Path, sec: float = IMAGE_LOOP_SEC, fps: int
 
 def build_unit(src: Path | None = None, image: Path | None = None, force: bool = False,
                maxrate: str = MAXRATE) -> Path:
-    """장면 원본 → 심리스 유닛(45.5초 또는 그림 20초). 이미 있으면 재사용."""
-    if UNIT.is_file() and not force and dur(UNIT) > 5:
-        log(f"유닛 재사용: {UNIT.name} ({dur(UNIT):.2f}초)")
-        return UNIT
+    """장면 원본 → 심리스 유닛(45.5초 또는 그림 20초). 같은 원본으로 만든 유닛만 재사용한다."""
     kind, path = find_source(src, image)
+    stamp = UNIT.with_suffix(".source.json")
+    if UNIT.is_file() and not force and dur(UNIT) > 5:
+        try:
+            prev = json.loads(stamp.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            prev = {}
+        if prev.get("src") == str(path) and prev.get("mtime") == path.stat().st_mtime and prev.get("kind") == kind:
+            log(f"유닛 재사용: {UNIT.name} ({dur(UNIT):.2f}초, 원본 {path.name})")
+            return UNIT
+        log(f"원본이 바뀌어 유닛을 다시 만든다: {path.name}")
     UNIT.parent.mkdir(parents=True, exist_ok=True)
     if kind == "image":
-        return build_image_loop(path, UNIT, maxrate=maxrate)
-    d = dur(path)
-    if d <= 1:
-        raise SystemExit(f"클립 길이를 읽을 수 없음(4): {path}")
-    if d <= XFADE * 2:
-        raise SystemExit(f"클립이 너무 짧음(3): {d:.2f}초 (크로스페이드 {XFADE}초 ×2 보다 길어야 함)")
-    log(f"유닛 생성: 클립 {d:.3f}초 ×{UNIT_COPIES} (xfade {XFADE})")
-    _ff(unit_cmd(path, UNIT, d, maxrate=maxrate))
-    log(f"유닛 완료: {UNIT.name} {dur(UNIT):.3f}초")
+        out = build_image_loop(path, UNIT, maxrate=maxrate)
+        secs = dur(out)
+    else:
+        d = dur(path)
+        if d <= 1:
+            raise SystemExit(f"클립 길이를 읽을 수 없음(4): {path}")
+        if d <= XFADE * 2:
+            raise SystemExit(f"클립이 너무 짧음(3): {d:.2f}초 (크로스페이드 {XFADE}초 ×2 보다 길어야 함)")
+        log(f"유닛 생성: 클립 {d:.3f}초 ×{UNIT_COPIES} (xfade {XFADE})")
+        _ff(unit_cmd(path, UNIT, d, maxrate=maxrate))
+        secs = dur(UNIT)
+        log(f"유닛 완료: {UNIT.name} {secs:.3f}초")
+    stamp.write_text(json.dumps({"src": str(path), "kind": kind, "mtime": path.stat().st_mtime,
+                                 "unit_sec": round(secs, 3), "made_at": time.strftime("%Y-%m-%d %H:%M:%S")},
+                                ensure_ascii=False, indent=2), encoding="utf-8")
     return UNIT
 
 
