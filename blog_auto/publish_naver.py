@@ -57,7 +57,8 @@ def write_manuscript(out_dir: Path, draft: dict, asg: dict, images: list[tuple[s
         put(k, nm)
     head = ["---", f"title: {draft['title']}", f"category: {asg['category']}", f"category_no: {asg.get('category_no','')}",
             f"tags: [{', '.join(draft.get('tags', []))}]", "mode: publish", "images:"]
-    head += [f"  - {nm}" for _, nm in imgs] + ["---", f"<!-- rules_hash:{rules_hash} -->"]
+    # #399: rules_hash 는 front matter(메타)에만 남긴다. 본문에 <!-- --> 로 넣으면 스마트에디터에 글자로 찍힌다.
+    head += [f"  - {nm}" for _, nm in imgs] + [f"rules_hash: {rules_hash}", "---"]
     path = out_dir / "manuscript.md"
     path.write_text("\n".join(head) + "\n" + "\n\n".join(out) + "\n", encoding="utf-8")
     return path

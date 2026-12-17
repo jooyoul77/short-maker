@@ -28,6 +28,8 @@ import re
 import shutil
 import sys
 import time
+import urllib.error
+import urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -56,6 +58,33 @@ class NeedsLogin(Exception):
 
 class PostError(Exception):
     pass
+
+
+# --------------------------------------------------------------------- 본문 정제 (#399)
+# 스마트에디터는 HTML 주석·마크다운 기호를 해석하지 않고 글자로 찍는다.
+# 2026-12-17 실사고: 본문 첫 줄에 `<!-- rules_hash:400779430310 -->`, 소제목에 `## ` 가 그대로 노출.
+COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
+ZW_RE = re.compile(r"[\u200b\u200c\u200d\ufeff]")
+MD_HEAD_RE = re.compile(r"^\s{0,3}#{1,6}\s*")
+MD_QUOTE_RE = re.compile(r"^\s{0,3}>\s?")
+MD_RULE_RE = re.compile(r"^\s{0,3}([-*_])(?:\s*\1){2,}\s*$")
+MD_BOLD_RE = re.compile(r"(\*\*|__)(.+?)\1")
+MD_CODE_RE = re.compile(r"`([^`]+)`")
+
+
+def clean_text(text: str) -> str:
+    """본문 블록에서 주석 흔적·마크다운 기호만 걷어낸다. 숫자·단위·문장은 건드리지 않는다."""
+    out: list[str] = []
+    for ln in str(text or "").split("\n"):
+        ln = ZW_RE.sub("", ln)
+        if MD_RULE_RE.match(ln):
+            continue
+        ln = MD_HEAD_RE.sub("", ln)
+        ln = MD_QUOTE_RE.sub("", ln)
+        ln = MD_BOLD_RE.sub(r"\2", ln)
+        ln = MD_CODE_RE.sub(r"\1", ln)
+        out.append(ln.rstrip())
+    return "\n".join(out).strip("\n")
 
 
 # --------------------------------------------------------------------- 원고 파싱
@@ -151,12 +180,13 @@ def build_blocks(post: dict) -> list[tuple[str, str]]:
 
     def flush():
         if buf:
-            txt = "\n".join(buf).strip("\n")
+            txt = clean_text("\n".join(buf)).strip("\n")     # #399: 주석·##·** 정제
             if txt.strip():
                 blocks.append(("text", txt))
             buf.clear()
 
-    for ln in post["body"].split("\n"):
+    body = COMMENT_RE.sub("", str(post.get("body") or ""))     # 여러 줄 주석 먼저 통째로 지운다
+    for ln in body.split("\n"):
         m = IMG_MD_RE.match(ln)
         ph = IMG_PH_RE.match(ln)
         lk = LINK_PH_RE.match(ln)
@@ -766,6 +796,156 @@ def ensure_notice(page, fr) -> dict:
     return out
 
 
+# --------------------------------------------------------------------- 글 삭제 (#399)
+LIST_URL = "https://blog.naver.com/PostList.naver?blogId={blog}&categoryNo=0&from=postList&currentPage={page}"
+LOGOUT_MSG = "삭제되었거나 존재하지 않는 글"
+
+
+def parse_log_no(v: str) -> str:
+    """URL·`logNo=…`·숫자 문자열에서 글 번호만 뽑는다."""
+    m = re.search(r"(\d{6,})", str(v or ""))
+    return m.group(1) if m else ""
+
+
+def post_alive(log_no: str, opener=urllib.request.urlopen, blog_id: str = "ohjooyoul", timeout: int = 15):
+    """-> True 살아 있음 · False 없음(404) · None 판정 불가.
+
+    m.blog 는 글 본문을 그대로 주므로 404 여부가 곧 삭제 여부다(2026-12-17 실측:
+    살아 있는 글 200·54KB, 없는 글 404).
+    """
+    url = f"https://m.blog.naver.com/{blog_id}/{log_no}"
+    try:
+        with opener(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=timeout) as r:
+            return 200 <= int(getattr(r, "status", 200)) < 300
+    except urllib.error.HTTPError as e:
+        return False if e.code == 404 else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def open_post_list(page, blog_id: str, page_no: int = 1):
+    """내 글 목록으로 이동해 목록이 들어 있는 frame 을 돌려준다."""
+    page.goto(LIST_URL.format(blog=blog_id, page=page_no), wait_until="domcontentloaded")
+    page.wait_for_timeout(2500)
+    for f in page.frames:
+        try:
+            if f.locator(f'a[href*="/{blog_id}/"]').count() or f.locator('a[href*="logNo="]').count():
+                return f
+        except Exception:  # noqa: BLE001
+            continue
+    return page
+
+
+def find_post_row(fr, log_no: str):
+    """목록에서 그 글의 링크 요소와, 있으면 행 컨테이너를 찾는다."""
+    for sel in (f'a[href*="{log_no}"]', f'a[href*="logNo={log_no}"]'):
+        try:
+            loc = fr.locator(sel)
+            if not loc.count():
+                continue
+            a = loc.first
+            row = None
+            for anc in ('xpath=ancestor::li[1]', 'xpath=ancestor::tr[1]',
+                        'xpath=ancestor::div[contains(@class,"item")][1]'):
+                try:
+                    cand = a.locator(anc).first
+                    if cand.count():
+                        row = cand
+                        break
+                except Exception:  # noqa: BLE001
+                    continue
+            return a, row
+        except Exception:  # noqa: BLE001
+            continue
+    return None, None
+
+
+def find_delete_button(scope):
+    for sel in ("button:has-text('삭제')", "a:has-text('삭제')", "[class*='delete']:has-text('삭제')",
+                "button[title*='삭제']", "a[title*='삭제']"):
+        try:
+            loc = scope.locator(sel)
+            if loc.count():
+                for i in range(min(loc.count(), 4)):
+                    el = loc.nth(i)
+                    try:
+                        if el.is_visible():
+                            return el
+                    except Exception:  # noqa: BLE001
+                        continue
+        except Exception:  # noqa: BLE001
+            continue
+    return None
+
+
+def delete_posts(page, blog_id: str, log_nos: list[str], *, dry: bool = False, expect_title: str = "",
+                 sleeper=time.sleep) -> dict:
+    """목록에서 글을 지우고 실제로 사라졌는지 확인한다. 오삭제 방지를 위해 제목 확인을 먼저 한다."""
+    items: list[dict] = []
+    dialogs: list[str] = []
+
+    def _on_dialog(d):
+        dialogs.append(d.message)
+        try:
+            d.accept()
+        except Exception:  # noqa: BLE001
+            pass
+    page.on("dialog", _on_dialog)
+    fr = open_post_list(page, blog_id)
+    for log_no in log_nos:
+        it = {"log_no": log_no, "status": "row_not_found", "title": "", "dialog": "", "alive_before": None, "alive_after": None}
+        it["alive_before"] = post_alive(log_no, blog_id=blog_id)
+        if it["alive_before"] is False:
+            it["status"] = "already_gone"
+            items.append(it)
+            continue
+        a, row = find_post_row(fr, log_no)
+        if a is None:
+            fr = open_post_list(page, blog_id, 2)
+            a, row = find_post_row(fr, log_no)
+        if a is None:
+            items.append(it)
+            continue
+        try:
+            it["title"] = (a.inner_text() or "").strip()[:80]
+        except Exception:  # noqa: BLE001
+            it["title"] = ""
+        if expect_title and expect_title not in it["title"]:
+            it["status"] = "title_mismatch"
+            items.append(it)
+            continue
+        if dry:
+            it["status"] = "located"
+            items.append(it)
+            continue
+        btn = find_delete_button(row if row is not None else a.locator("xpath=ancestor::*[1]").first)
+        if btn is None:
+            it["status"] = "delete_button_missing"
+            items.append(it)
+            continue
+        try:
+            btn.click()
+            page.wait_for_timeout(1500)
+            it["dialog"] = dialogs[-1] if dialogs else ""
+            page.wait_for_timeout(1500)
+        except Exception as e:  # noqa: BLE001
+            it["status"] = f"click_failed:{type(e).__name__}"
+            items.append(it)
+            continue
+        for _ in range(3):
+            alive = post_alive(log_no, blog_id=blog_id)
+            if alive is False:
+                break
+            sleeper(10)
+        it["alive_after"] = post_alive(log_no, blog_id=blog_id)
+        it["status"] = "deleted" if it["alive_after"] is False else (
+            "verify_unknown" if it["alive_after"] is None else "still_alive")
+        items.append(it)
+        fr = open_post_list(page, blog_id)
+    return {"ok": all(x["status"] in ("deleted", "already_gone") for x in items), "items": items, "dialogs": dialogs,
+            "list_url": LIST_URL.format(blog=blog_id, page=1)}
+
+
 # --------------------------------------------------------------------- 리포트
 def write_report(data: dict, name: str = REPORT_NAME, to_drive: bool = True) -> Path:
     yu.REPORT_DIR.mkdir(parents=True, exist_ok=True)
@@ -974,8 +1154,18 @@ def cmd_watch(args) -> int:
         time.sleep(args.interval)
 
 
+class PosterParser(argparse.ArgumentParser):
+    """#399: --delete 와 --post 는 한 실행에서 같이 쓸 수 없다(삭제 중 원고 발행 사고 방지)."""
+
+    def parse_args(self, args=None, namespace=None):
+        ns = super().parse_args(args, namespace)
+        if getattr(ns, "delete", None) and getattr(ns, "post", None):
+            self.error("--delete 는 --post 와 함께 쓸 수 없습니다")
+        return ns
+
+
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(description="집 PC 네이버 블로그 자동 업로더 (스마트에디터 ONE)")
+    ap = PosterParser(description="집 PC 네이버 블로그 자동 업로더 (스마트에디터 ONE)")
     ap.add_argument("--post", help="원고 파일 (.json / .md / .txt)")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--draft", action="store_true", help="임시저장 (기본)")
@@ -993,7 +1183,50 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--attempts", type=int, default=3, choices=range(1, 6), metavar="N",
                     help="발행 버튼 클릭 시도 횟수 1~5 (기본 3, blog_auto 는 1)")
     ap.add_argument("--show-profile", action="store_true", help="찾은 프로필 경로만 출력")
+    ap.add_argument("--delete", metavar="LOGNO[,LOGNO]", help="#399: 내 글 목록에서 그 글들을 삭제(쉼표 구분, URL 가능)")
+    ap.add_argument("--expect-title", help="--delete 시 그 행 제목에 이 문자열이 없으면 지우지 않는다(오삭제 방지)")
+    ap.add_argument("--blog-id", default="ohjooyoul", help="삭제 대상 블로그 아이디(기본 ohjooyoul)")
     return ap
+
+
+def cmd_delete(args) -> int:
+    """#399: 글 번호(또는 URL) 목록을 받아 내 글 목록에서 삭제하고 실제 삭제를 확인한다."""
+    log_nos = [x for x in (parse_log_no(v) for v in re.split(r"[,\s]+", args.delete or "")) if x]
+    if not log_nos:
+        log("--delete 에 글 번호(logNo)나 글 주소가 필요함")
+        return EXIT_FAIL
+    prof = resolve_profile_or_report(args)
+    if prof is None:
+        return EXIT_FAIL
+    blog_id = args.blog_id or "ohjooyoul"
+    rep = {"ok": False, "mode": "delete", "status": "error", "blog_id": blog_id, "dry": bool(args.dry_run),
+           "requested": log_nos, "items": []}
+    with _sync_playwright()() as pw:
+        ctx = page = None
+        try:
+            ctx, rep["profile"] = launch(pw, prof, args.headless)
+            page = ctx.pages[0] if ctx.pages else ctx.new_page()
+            out = delete_posts(page, blog_id, log_nos, dry=bool(args.dry_run), expect_title=args.expect_title or "")
+            rep.update(out)
+            rep["status"] = "dry_ok" if args.dry_run and out["items"] else (
+                "deleted" if out["ok"] and not args.dry_run else "partial")
+        except NeedsLogin as e:
+            rep["status"], rep["error"] = "needs_login", str(e)
+            log(f"로그인 필요 — 재시도하지 않음: {e}")
+        except Exception as e:  # noqa: BLE001
+            rep["error"] = f"{type(e).__name__}: {e}"
+            log(f"삭제 실패: {rep['error']}")
+        finally:
+            if page is not None:
+                rep["screenshot"] = shot(page, f"delete_{rep['status']}")
+            if ctx is not None:
+                try:
+                    ctx.close()
+                except Exception:  # noqa: BLE001
+                    pass
+    write_report(rep, name="naver_blog_delete_report.json", to_drive=not args.no_drive)
+    print(json.dumps({k: rep.get(k) for k in ("ok", "status", "items", "error")}, ensure_ascii=False))
+    return EXIT_OK if rep.get("ok") or rep["status"] == "dry_ok" else EXIT_LOGIN if rep["status"] == "needs_login" else EXIT_FAIL
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1002,6 +1235,8 @@ def main(argv: list[str] | None = None) -> int:
         p = find_profile(args.profile)
         print(json.dumps({"profile": str(p) if p else None}, ensure_ascii=False))
         return EXIT_OK if p else EXIT_FAIL
+    if args.delete:
+        return cmd_delete(args)
     if args.watch:
         return cmd_watch(args)
     return cmd_single(args)

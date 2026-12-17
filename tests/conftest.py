@@ -12,3 +12,9 @@ def _skip_vram_free(monkeypatch):
 def _no_llm_fallback(monkeypatch):
     """#330: 실제 키가 있는 PC 에서도 단위 테스트가 Groq·OpenRouter 를 치지 않게 한다."""
     monkeypatch.setenv("SHORTS_NO_LLM_FALLBACK", "1")
+
+
+@pytest.fixture(autouse=True)
+def _no_blog_ref_network(monkeypatch):
+    """#399: 단위 테스트가 네이버 블로그 검색(상위 글 참고)을 실제로 치지 않게 한다."""
+    monkeypatch.setenv("BLOG_REF_ONLINE", "0")

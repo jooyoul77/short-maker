@@ -1,0 +1,9 @@
+# #399 — 네이버 12/15 「위생마스크 vs 보건용 마스크 차이와 올바른 착용법」 삭제 (주열님 "마스크는 다 지우고")
+# 대상 logNo 224516883419 · 2026-12-17 12:35 RSS 최상단으로 존재 확인
+# 삭제 판정: naver_blog_poster.post_alive() — m.blog.naver.com 이 200 이면 살아 있음, 404 면 없음
+# 오삭제 방지: --expect-title 로 그 행 제목에 '위생마스크' 가 있을 때만 지운다
+# 이 주문은 직행 레인(무료·0원). 발행 플래그는 허용 목록에 없다.
+DIRECT_SCRIPT: naver_blog_poster.py
+DIRECT_ARGS: ["--delete", "224516883419", "--expect-title", "위생마스크"]
+DIRECT_TIMEOUT: 900
+DIRECT_NAME: 399_delete_hygiene_mask

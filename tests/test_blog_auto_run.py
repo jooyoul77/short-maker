@@ -4,7 +4,7 @@ from datetime import datetime
 
 from blog_auto import config, feedback, run
 
-BODY = ("방에 로봇청소기가 없으면 매일 바닥을 쓸어야 해서 번거로워요. 가격은 10,000원이에요. " * 10).strip()
+BODY = ("방에 로봇청소기가 없으면 매일 바닥을 쓸어야 해서 번거로워요. 가격은 10,000원이에요. " * 26).strip()   # #399: 정보글 1,000~1,500자
 DRAFT = {"title": "로봇청소기 단점 비교", "keyword": "로봇청소기", "body_markdown": BODY, "table_rows": [["항목", "A"], ["가격", "10,000원"], ["소음", "보통"]],
          "tags": ["a", "b", "c", "d", "e"], "fact_used": []}
 

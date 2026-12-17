@@ -1,6 +1,7 @@
 """실측 수집: 제미나이 검색 그라운딩 → 실패 시 Google News RSS. 쿠팡 재고·가격은 슬롯당 최대 3건."""
 from __future__ import annotations
 
+import html as htmllib
 import json
 import random
 import re
@@ -115,8 +116,154 @@ def spec_grounded(products: list[dict], *, grounder=None) -> dict:
         return {"text": "", "ok": False}
 
 
+# ------------------------------------------------------------------ 상위 정보성 블로그 참고 (#399)
+# 2026-12-17 실측: search.naver.com 블로그 탭 200(42만 자)에서 `blog.naver.com/{id}/{logNo}` 280건 파싱,
+# m.blog.naver.com/{id}/{logNo} 200(12만 자)로 본문 확인. 전문은 쓰지 않고 **소제목 후보만** 뽑는다.
+BLOG_SEARCH = "https://search.naver.com/search.naver?ssc=tab.blog.all&sm=tab_jum&query={q}"
+POST_URL = "https://m.blog.naver.com/{blog}/{log_no}"
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+      "Chrome/131.0.0.0 Safari/537.36")
+HEADERS = {"User-Agent": UA, "Accept-Language": "ko-KR,ko;q=0.9", "Referer": "https://blog.naver.com/"}
+BLOCK_WORDS = ("비정상적인 접근", "자동입력 방지", "일시적으로 제한", "captcha")
+# 공식·대형 블로그 성격의 아이디 조각(휴리스틱). 여기에 걸리면 '일반 블로거가 뚫기 어려운 키워드'로 본다.
+BIG_BLOG_HINTS = ("naver", "kakao", "toss", "kb", "shinhan", "woori", "hana", "ibk", "nonghyup", "samsung",
+                  "lg", "sk", "hyundai", "lotte", "coupang", "gmarket", "11st", "gov", "korea", "news",
+                  "daily", "times", "press", "official", "brand", "insu", "card", "bank", "capital",
+                  "securities", "mart", "dept", "care", "lab", "clinic", "hospital", "edu", "academy")
+BIG_TITLE_HINTS = ("[공식]", "공식 블로그", "보도자료", "보도 참고", "정책 브리핑", "카드뉴스")
+
+
+def _fetch(url: str, opener=urllib.request.urlopen, timeout: int = 20) -> str:
+    with opener(urllib.request.Request(url, headers=HEADERS), timeout=timeout) as r:
+        return r.read().decode("utf-8", "replace")
+
+
+def parse_blog_search(page: str, limit: int = 5) -> list[dict]:
+    """블로그 검색 결과 HTML → [{title, url, blog}]. 같은 글은 한 번만."""
+    out, seen = [], set()
+    for m in re.finditer(r'<a[^>]+href="(https://blog\.naver\.com/([A-Za-z0-9_\-]+)/(\d{6,}))[^"]*"[^>]*>(.*?)</a>',
+                         page or "", re.S):
+        url, blog, inner = m.group(1), m.group(2), m.group(4)
+        if url in seen:
+            continue
+        title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", inner)).strip()
+        title = re.sub(r"\s*새 창 열림\s*$", "", htmllib.unescape(title)).strip()
+        if not title or len(title) < 4:
+            continue
+        seen.add(url)
+        out.append({"title": title[:120], "url": url, "blog": blog})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def blog_search(keyword: str, limit: int = 5, opener=urllib.request.urlopen, timeout: int = 20) -> list[dict]:
+    """네이버 블로그 검색 상위 글. 실패·차단은 빈 목록(파이프라인을 막지 않는다)."""
+    try:
+        page = _fetch(BLOG_SEARCH.format(q=urllib.parse.quote(str(keyword))), opener, timeout)
+    except Exception:
+        return []
+    if len(page) < 2000 or any(w in page for w in BLOCK_WORDS):
+        return []
+    return parse_blog_search(page, limit)
+
+
+def _post_area(page: str) -> str:
+    """네이버 블로그 HTML 에서 본문 영역만 잘라낸다(상단 메뉴·스크립트 제외)."""
+    page = page or ""
+    i = page.find('class="se-main-container"')
+    if i > 0:
+        j = page.find(">", i)
+        return page[j + 1:j + 300000] if j > 0 else page[i:i + 300000]
+    return page
+
+
+def parse_post_lines(page: str, max_lines: int = 12) -> list[str]:
+    """본문 HTML → 소제목 후보(짧은 줄)만. 문장을 통째로 가져오지 않는다(복사 방지)."""
+    t = re.sub(r"<(script|style)\b.*?</\1>", " ", _post_area(page), flags=re.S | re.I)
+    t = re.sub(r"<br\s*/?>|</p>|</div>|</h\d>|</li>", "\n", t, flags=re.I)
+    txt = htmllib.unescape(re.sub(r"<[^>]+>", "\n", t))
+    out, seen = [], set()
+    for ln in txt.split("\n"):
+        s = re.sub(r"\s+", " ", ln).strip(" \u200b")
+        if not (2 <= len(s) <= 40) or s in seen:
+            continue
+        if not re.search(r"[가-힣A-Za-z]", s) or re.search(r"[=<>{}]", s) or s.startswith('"'):
+            continue
+        # 소제목 후보: 번호·기호로 시작하거나, 마침표로 끝나지 않는 짧은 줄
+        if re.match(r"^(?:[0-9]{1,2}[.)]|[▶📍📌✅✏️📋✔️■□·-]|Chapter)", s) or not s.endswith((".", "다", "요", "죠", "까")):
+            seen.add(s)
+            out.append(s[:40])
+        if len(out) >= max_lines:
+            break
+    return out
+
+
+def post_lines(url: str, opener=urllib.request.urlopen, timeout: int = 20, max_lines: int = 12) -> list[str]:
+    try:
+        return parse_post_lines(_fetch(url, opener, timeout), max_lines)
+    except Exception:
+        return []
+
+
+def post_chars(url: str, opener=urllib.request.urlopen, timeout: int = 20) -> int:
+    """본문 대략 글자수(상위 글 수준을 참고하기 위한 값). 실패는 0."""
+    try:
+        page = _fetch(url, opener, timeout)
+    except Exception:
+        return 0
+    t = re.sub(r"<(script|style)\b.*?</\1>", " ", _post_area(page), flags=re.S | re.I)
+    txt = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", t))
+    return max(0, len(txt))
+
+
+def _is_big(post: dict) -> bool:
+    blog = str(post.get("blog") or "").lower()
+    title = str(post.get("title") or "")
+    return any(h in blog for h in BIG_BLOG_HINTS) or any(h in title for h in BIG_TITLE_HINTS)
+
+
+def crowded(posts: list[dict], threshold: float = 0.75) -> dict:
+    """상위 글이 공식·대형 블로그로만 차 있으면 crowded — 일반 블로거가 뚫기 어려운 키워드."""
+    n = len(posts or [])
+    big = sum(1 for p in posts or [] if _is_big(p))
+    ratio = round(big / n, 2) if n else 0.0
+    return {"official_ratio": ratio, "big": big, "total": n, "crowded": bool(n >= 3 and ratio >= threshold)}
+
+
+def ref_brief(keyword: str, limit: int = 3, *, searcher=None, line_fetcher=None, chars_fetcher=None) -> dict:
+    """상위 정보성 블로그 2~3개의 제목·소제목 구조를 모은다. 문장 복사 금지용으로 outline 만 담는다."""
+    searcher = searcher or (lambda kw, limit=limit: blog_search(kw, limit))
+    line_fetcher = line_fetcher or post_lines
+    chars_fetcher = chars_fetcher or post_chars
+    try:
+        found = (searcher(keyword, limit) or [])[:limit]
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "keyword": keyword, "posts": [], "titles": [], "top_chars": 0,
+                "error": f"{type(e).__name__}", "crowded": {}}
+    if not found:
+        return {"ok": False, "keyword": keyword, "posts": [], "titles": [], "top_chars": 0,
+                "error": "empty", "crowded": {}}
+    posts = []
+    for p in found:
+        try:
+            lines = line_fetcher(p["url"]) or []
+        except Exception:  # noqa: BLE001
+            lines = []
+        posts.append({**p, "outline": lines[:8]})
+    try:
+        sizes = [chars_fetcher(p["url"]) for p in posts]
+    except Exception:  # noqa: BLE001
+        sizes = []
+    sizes = [s for s in sizes if s]
+    return {"ok": True, "keyword": keyword, "posts": posts, "titles": [p["title"] for p in posts],
+            "top_chars": int(sum(sizes) / len(sizes)) if sizes else 0, "error": "",
+            "crowded": crowded(posts)}
+
+
 def collect(slot: str, kind: str, keyword: str, day: str, *, grounder=gemini_grounded, rss=news_rss,
-            products: list[dict] | None = None, stock=stock_check, extra: dict | None = None) -> dict:
+            products: list[dict] | None = None, stock=stock_check, extra: dict | None = None,
+            ref_getter=None) -> dict:
     warnings = []
     q = QUERY.get(kind, QUERY["info"]).format(kw=keyword)
     g = grounder(q)
@@ -137,6 +284,13 @@ def collect(slot: str, kind: str, keyword: str, day: str, *, grounder=gemini_gro
         if blocked >= 2:
             warnings.append("coupang_blocked")
             facts["products"] = []
+    if kind == "info" and ((extra or {}).get("ref") or ref_getter):   # #399: 상위 정보성 블로그 구조 참고(복사 금지)
+        ref = (extra or {}).get("ref") or ref_getter(keyword)
+        facts["ref"] = ref
+        if not ref.get("ok"):
+            warnings.append("ref_empty")
+        elif (ref.get("crowded") or {}).get("crowded"):
+            warnings.append("keyword_official_dominated")
     if kind == "revenue":
         facts["install_ref"] = dict(INSTALL_REF)
     if kind == "revenue" and facts["products"]:

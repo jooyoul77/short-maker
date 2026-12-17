@@ -36,7 +36,15 @@ def system_prompt(slot: str, asg: dict, fb: dict) -> str:
 
 
 def facts_text(facts: dict) -> str:
-    keep = {k: facts.get(k) for k in ("keyword", "day", "summary", "products", "extra_numbers", "fx", "spec_text", "install_ref") if facts.get(k)}
+    keep = {k: facts.get(k) for k in ("keyword", "day", "summary", "products", "extra_numbers", "fx", "spec_text",
+                                      "install_ref", "ref") if facts.get(k)}
+    # #399: 상위 글은 제목·소제목 구조만 넘긴다(문장 복사 금지·토큰 절약).
+    ref = keep.get("ref")
+    if isinstance(ref, dict):
+        keep["ref"] = {"keyword": ref.get("keyword"), "top_chars": ref.get("top_chars"),
+                       "titles": (ref.get("titles") or [])[:3],
+                       "posts": [{"title": p.get("title"), "blog": p.get("blog"), "outline": (p.get("outline") or [])[:8]}
+                                 for p in (ref.get("posts") or [])[:3]]}
     return json.dumps(keep, ensure_ascii=False)[:6000]
 
 
@@ -52,14 +60,43 @@ def _gen(gen, prompt: str) -> dict | None:
     return d
 
 
-def local_violations(rv: dict | None, fb: dict, slot: str) -> tuple[list[dict], list[dict]]:
+# #399/#398b: 결정론 검사가 이미 담당하는 항목 — 로컬 LLM 이 같은 규칙을 되뇌어도 차단하지 않는다.
+DETERMINISTIC_CHECKS = set(feedback.CHECKS) - {"free_text"}
+
+
+def _norm_ws(s) -> str:
+    return re.sub(r"\s+", " ", str(s or "")).strip()
+
+
+def quote_in_draft(quote, draft: dict | None) -> bool:
+    """로컬 검수가 든 인용이 원고 안에 실제로 있는지(정규화 부분일치). 없으면 그 지적은 근거가 없다."""
+    q = _norm_ws(quote)
+    if len(q) < 2 or not isinstance(draft, dict):
+        return False
+    hay = _norm_ws(" ".join([
+        str(draft.get("title") or ""), str(draft.get("hook") or ""), str(draft.get("body_markdown") or ""),
+        " ".join(map(str, draft.get("tags") or [])),
+        " ".join(" ".join(map(str, r)) for r in (draft.get("table_rows") or [])),
+    ]))
+    return q in hay
+
+
+def local_violations(rv: dict | None, fb: dict, slot: str, draft: dict | None = None) -> tuple[list[dict], list[dict]]:
+    """-> (block, warn).
+
+    차단은 **결정론이 못 보는 항목(free_text)이면서 원고에서 인용이 실제로 확인될 때만**.
+    길이·표·태그·제목·금지어·수치 같은 결정론 항목의 지적은 경고로만 남긴다(#398b).
+    """
     if not rv:
         return [], []
-    sev = {r["id"]: r["severity"] for r in feedback.for_slot(fb, slot)}
+    rules = {r["id"]: r for r in feedback.for_slot(fb, slot)}
     block, warn = [], []
     for v in rv.get("violations", []):
-        # #270: 뮤즈 규칙(M-xxx)은 결정론 검사가 차단한다. LLM 의 M-xxx 지적은 경고로만 기록
-        is_block = sev.get(v.get("rule_id")) == "block" and not str(v.get("rule_id", "")).startswith("M-")
+        rid = str(v.get("rule_id") or "")
+        rule = rules.get(rid) or {}
+        is_block = (rule.get("severity") == "block" and not rid.startswith("M-")
+                    and rule.get("check") not in DETERMINISTIC_CHECKS
+                    and quote_in_draft(v.get("quote"), draft))
         (block if is_block else warn).append(v)
     return block, warn
 
@@ -182,7 +219,7 @@ def _make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=loca
         rv = review(draft, rules_text, slot)
         if rv is None and "local_review_unavailable" not in warnings:
             warnings.append("local_review_unavailable")
-        lblock, lwarn = local_violations(rv, fb, slot)
+        lblock, lwarn = local_violations(rv, fb, slot, draft)
         for w in muse_warnings(rv):
             if w not in warnings:
                 warnings.append(w)
@@ -208,7 +245,7 @@ def _make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=loca
                     subids += inventory.stamp_subids_in_draft(draft, slot)
                     ck = checks.run_checks(draft, slot, fb, facts, asg=asg, safe=safe, keyword=keyword)
                     rv = review(draft, rules_text, slot)
-                    lblock, lwarn = local_violations(rv, fb, slot)
+                    lblock, lwarn = local_violations(rv, fb, slot, draft)
                     if not (ck["block"] or lblock):
                         return {"draft": draft, "status": "ok", "checks": ck, "review": rv, "warnings": warnings,
                                 "revisions": revisions, "subid_added": subids}

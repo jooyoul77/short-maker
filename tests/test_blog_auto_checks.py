@@ -1,7 +1,7 @@
 from blog_auto import checks, config, feedback
 
 FB = feedback.load()
-BODY_OK = ("청소할 때마다 허리가 아프다면 이 이야기가 도움이 돼요. " * 15).strip()
+BODY_OK = ("청소할 때마다 허리가 아프다면 이 이야기가 도움이 돼요. " * 45).strip()   # #399: 정보글 1,000~1,500자
 
 
 def draft(**kw):
@@ -42,7 +42,7 @@ def test_affiliate_rules():
 
 
 def test_degraded_revenue_is_info():
-    asg = {"revenue": False, "degraded": True, "chars": (400, 600), "kind": "info"}
+    asg = {"revenue": False, "degraded": True, "chars": (1000, 1500), "kind": "info"}   # #399 강등도 정보글 기준
     r = checks.run_checks(draft(), "naver_1930", FB, asg=asg)
     assert not ({"CHK-AFF", "CHK-AFF2", "CHK-LEN"} & codes(r))
 

@@ -1,4 +1,5 @@
 {
+  "autopublish": false,
   "enabled": true,
   "kill_switch": false,
   "slots": {

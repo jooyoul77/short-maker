@@ -1,6 +1,7 @@
 """결정론 검사 — LLM 판단 금지. 차단(block)/경고(warn)로 나눠 돌려준다."""
 from __future__ import annotations
 
+import difflib
 import json
 import re
 from decimal import Decimal, InvalidOperation
@@ -309,6 +310,43 @@ def count_items(body: str) -> tuple[int | None, int]:
     return said, listed
 
 
+def _norm_title(s: str) -> str:
+    return re.sub(r"[\s\[\](){}<>\"'`|·,:;!?~\-–—+=/\\]", "", str(s or "")).lower()
+
+
+def title_duplicate(title: str, facts: dict | None) -> dict:
+    """#399: 상위 노출 글 제목과 너무 비슷하면 검색에서 밀린다(중복 콘텐츠). -> {status, score, match}"""
+    ref = (facts or {}).get("ref") or {}
+    others = [str(x) for x in (ref.get("titles") or []) if str(x).strip()]
+    others += [str(p.get("title") or "") for p in (ref.get("posts") or []) if p.get("title")]
+    mine = _norm_title(title)
+    best, match = 0.0, ""
+    for o in others:
+        r = difflib.SequenceMatcher(None, mine, _norm_title(o)).ratio() if mine else 0.0
+        if r > best:
+            best, match = r, o
+    status = "block" if best >= 0.85 else "warn" if best >= 0.6 else "ok"
+    return {"status": status, "score": round(best, 2), "match": match[:60]}
+
+
+def keyword_repeat(body: str, keyword: str, strict: bool = True) -> dict:
+    """#399: 같은 키워드 도배 방지. 1,000~1,500자 기준 3~10회가 적정."""
+    kw = re.sub(r"\s+", " ", str(keyword or "")).strip()
+    text = re.sub(r"\s+", " ", str(body or ""))
+    if not kw or not text:
+        return {"count": 0, "token_max": 0, "status": "ok"}
+    cnt = text.count(kw)
+    tokens = [w for w in kw.split() if len(w) >= 2]
+    token_max = max((text.count(t) for t in tokens), default=0)
+    if (cnt > 15 or token_max > 20) and strict:
+        status = "block"
+    elif cnt < 3 or cnt > 10 or token_max > 12:
+        status = "warn"
+    else:
+        status = "ok"
+    return {"count": cnt, "token_max": token_max, "status": status}
+
+
 def spec_section(body: str) -> dict:
     paras = re.split(r"\n{2,}", body or "")
     paras = [p + "\n" + paras[i + 1] if p.lstrip().startswith("#") and i + 1 < len(paras) else p for i, p in enumerate(paras)]
@@ -401,9 +439,23 @@ def run_checks(draft: dict, slot: str, fb: dict, facts=None, image_count: int | 
         n_cta = cc["phrase_paragraphs"] + (1 if config.AFFILIATE_NOTICE in body else 0)
         if n_url or n_cta:
             add("CHK-SAFE-LINK", "safe_links", "block", f"안전모드인데 본문 링크 {n_url}건·CTA/대가성 {n_cta}건", fix="링크·CTA 전부 제거")
+    kw_label = f"'{keyword}'"
     kws = [w for w in str(keyword or "").split() if w]
     if kws and sum(1 for w in kws if w in title) < min(2, len(kws)):
         add("CHK-KWLONG", "title_longtail", "warn", "제목에 초세부 키워드 어절 부족")
+    # #399 제목 중복(상위 글과 유사) — 검색 누락 위험
+    td = title_duplicate(title, facts)
+    if td["status"] != "ok":
+        add("CHK-TDUP", "title_duplicate", td["status"],
+            f"상위 글 제목과 유사도 {int(td['score'] * 100)}% ('{td['match']}')",
+            quote=td["match"], fix="숫자·상황·대상을 바꿔 제목을 다르게 만든다(예: 마감일·대상·주의점을 앞세우기)")
+    # #399 핵심 키워드 반복 3~10회
+    strict = info.get("kind") in ("info", "foreign") or info.get("platform") == "blogger"   # 정보글이 도배 기준 대상
+    kr = keyword_repeat(body, keyword or str((facts or {}).get("keyword") or ""), strict=strict)
+    if kr["status"] != "ok":
+        add("CHK-KWREP", "keyword_repeat", kr["status"],
+            f"핵심 키워드 {kw_label} 반복 {kr['count']}회 (같은 낱말 최대 {kr['token_max']}회)",
+            fix="3~10회로 맞춘다(소제목·문장마다 같은 키워드를 붙이지 않기)")
     # M-005 AI 말투 / M-006 과장
     exag = list(fb.get("exaggeration_phrases") or [])
     for ph, q in banned_hits(body + " " + title, fb["banned_phrases"], mp["ai_tone_regex"], skip=set(exag)):

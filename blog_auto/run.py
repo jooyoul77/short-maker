@@ -196,7 +196,7 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
     asg = slots.assignment(slot, day)
     asg["safe_mode"] = bool(mode and mode["mode"] == "safe" and asg["platform"] == "naver" and slot != "magazine_sat")
     if asg["safe_mode"]:
-        asg.update(revenue=False, kind="info", chars=(400, 600))
+        asg.update(revenue=False, kind="info", chars=slots.INFO_CHARS)   # #399: 400~600 → 1,000~1,500
         if slot == "naver_1930":
             asg["degraded"] = True
             entry["warnings"].append("safe_mode_degraded_to_info")
@@ -210,7 +210,7 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
     if slot == "magazine_sat":
         keyword = f"{asg['theme']} Vol.{asg['vol']}"
     entry["keyword"] = keyword
-    log(f"keyword={keyword} 후보={len(kw['candidates'])}")
+    log(f"keyword={keyword} 후보={len(kw['candidates'])} source={kw.get('source', '')}")
     # ③ facts (+ 수익형 인벤토리·강등)
     products = []
     if asg["revenue"]:
@@ -218,11 +218,28 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
         products = inventory.apply_subid(products, slot)
         if warn:
             entry["warnings"].append(warn)
-    facts = facts_mod.collect(slot, asg["kind"], keyword, day, grounder=deps.get("grounder", facts_mod.gemini_grounded),
-                              rss=deps.get("rss", facts_mod.news_rss), products=products, stock=deps.get("stock", facts_mod.stock_check))
+
+    def _facts(kw_val):
+        return facts_mod.collect(slot, asg["kind"], kw_val, day, grounder=deps.get("grounder", facts_mod.gemini_grounded),
+                                 rss=deps.get("rss", facts_mod.news_rss), products=products,
+                                 stock=deps.get("stock", facts_mod.stock_check),
+                                 ref_getter=(deps.get("ref_getter") or
+                                           (facts_mod.ref_brief if config.get_env("BLOG_REF_ONLINE", "1") != "0" else None))
+                                 if asg["kind"] == "info" else None)
+
+    facts = _facts(keyword)
+    # #399: 상위 노출이 공식·대형 블로그로만 차 있으면 일반 블로거가 뚫기 어렵다 → 다음 후보로 한 번 더
+    if asg["kind"] == "info" and not asg.get("revenue"):
+        for alt in [c["keyword"] for c in kw["candidates"] if c["keyword"] != keyword][:2]:
+            if not (facts.get("ref") or {}).get("crowded", {}).get("crowded"):
+                break
+            log(f"keyword={keyword} 는 공식·대형 블로그 점령 → 다음 후보 {alt}")
+            entry["warnings"].append(f"keyword_crowded:{keyword}")
+            keyword, facts = alt, _facts(alt)
+            entry["keyword"] = keyword
     entry["warnings"] += facts["warnings"]
     if asg["revenue"] and not facts["products"]:
-        asg.update(revenue=False, degraded=True, kind="info", chars=(400, 600))
+        asg.update(revenue=False, degraded=True, kind="info", chars=slots.INFO_CHARS)
         entry["warnings"].append("revenue_degraded_to_info")
         log("수익형 → 링크 없는 정보글로 강등")
     # ④ draft
@@ -234,6 +251,9 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
     rv = res.get("review")
     model, source = ((rv or {}).get("model"), (rv or {}).get("source")) if (rv or {}).get("model") else local_review.last_pick()
     entry["review_model"], entry["review_model_source"] = model, source
+    entry["local_review_warn"] = len(((rv or {}).get("violations") or [])) - len(res.get("local_block") or [])
+    if entry["local_review_warn"] > 0:      # #398b: 되뇌기·근거 없는 지적은 경고로 남겨 사후에 볼 수 있게
+        entry["warnings"].append(f"local_review_warn:{entry['local_review_warn']}")
     entry["_local_review"] = {"model": model, "source": source, "verdict": (rv or {}).get("verdict", "unavailable"),
                               "violations": (rv or {}).get("violations", []), "muse": (rv or {}).get("muse")}
     log(f"[review] model={model or '-'} source={source} verdict={entry['_local_review']['verdict']}")
@@ -254,6 +274,8 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
         entry["subid"] = inventory.subid_for(slot)
     if entry["subid_added"]:
         log(f"subId +{entry['subid_added']} ({inventory.subid_for(slot)})")
+    (out_dir / "draft.json").write_text(json.dumps({"draft": d, "checks": ck, "review": rv}, ensure_ascii=False, indent=2), encoding="utf-8")
+    entry["draft_path"] = str(out_dir / "draft.json")
     entry.update(title=d["title"], chars=ck["chars"], links=ck["links"], unverified_numbers=ck["unverified_numbers"])
     entry["warnings"] += [v["msg"] for v in ck["warn"]][:6]
     (out_dir / "facts.json").write_text(json.dumps(facts, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -353,6 +375,65 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
     return end("failed", r["error_code"], r.get("error", ""))
 
 
+MANUSCRIPT = "manuscript.md"
+
+
+def _front_matter(path: Path) -> dict:
+    """`---` 머리말에서 title·keyword 만 읽는다(포스터를 import 하지 않는다)."""
+    out = {}
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except OSError:
+        return out
+    if not text.startswith("---"):
+        return out
+    end = text.find("\n---", 4)
+    for ln in text[4:end].split("\n") if end > 0 else []:
+        m = re.match(r"^([A-Za-z_가-힣]+)\s*:\s*(.*)$", ln)
+        if m and m.group(1) in ("title", "keyword", "tags"):
+            out[m.group(1)] = m.group(2).strip()
+    return out
+
+
+def approve_slot(slot: str, day: str, now: datetime, *, deps: dict | None = None) -> dict:
+    """#399 컨펌 후 발행: 이미 만들어 둔 초안(manuscript.md)을 **그대로** 1회 발행한다.
+
+    새로 쓰지 않고(LLM 0회), 지터도 걸지 않는다. 발행 성공/실패만 원장에 남긴다.
+    """
+    deps = deps or {}
+    ms = config.DRAFTS / f"{day.replace('-', '')}_{slot}" / MANUSCRIPT
+    entry = {"state": "approve_failed", "title": "", "url": "", "keyword": "", "chars": 0, "links": 0, "attempts": 0,
+             "image_count": 0, "rules_hash": "", "error_code": "", "error": "", "report": "", "approved": True,
+             "mode": "approve", "started_at": now.strftime("%H:%M:%S"), "finished_at": "", "duration_sec": 0,
+             "warnings": [], "preview": str(ms)}
+    if not ms.exists():
+        entry["error"] = f"원고 없음: {ms}"
+        return entry
+    meta = _front_matter(ms)
+    title = meta.get("title") or ms.parent.name
+    keyword = meta.get("keyword") or ""
+    entry.update(title=title, keyword=keyword, chars=len(ms.read_text(encoding="utf-8")),
+                 image_count=len(re.findall(r"!\[[^\]]*\]\([^)]+\)", ms.read_text(encoding="utf-8"))))
+    r = publish_naver.publish(ms, title, keyword, runner=deps.get("poster"),
+                              rss=deps.get("rss_titles", publish_naver.rss_titles))
+    entry.update(attempts=r.get("attempts", 0), url=r.get("url", ""))
+    if r["state"] == "published":
+        entry["state"] = "published"
+        entry["verify"] = publish_naver.verify(r.get("report", {}), {"title": title, "tags": []}, entry["image_count"], False)
+    elif r["state"] == "already_published":
+        entry["state"] = "already_published"
+    else:
+        entry.update(state="failed", error_code=r.get("error_code") or "publish_failed",
+                     error=(r.get("error") or "발행 실패")[:200])
+    entry["finished_at"] = datetime.now().strftime("%H:%M:%S")
+    p = write_report({**entry, "day": day, "slot": slot}, day, slot)
+    entry["report"] = str(p.relative_to(config.ROOT)) if str(p).startswith(str(config.ROOT)) else str(p)
+    finish(slot, day, now, entry, deps.get("rows") or ledger.read(), dry=False,
+           status_path=deps.get("status_path"), commit=deps.get("commit", commit_state))
+    print(f"approve {slot} {day} state={entry['state']} url={entry['url']}", flush=True)
+    return entry
+
+
 def set_blogger_enabled(ok: bool) -> None:
     cfg = config.load_schedule()
     sc = cfg.setdefault("slots", {}).setdefault("blogger_0800", {})
@@ -398,12 +479,17 @@ def main(argv=None) -> int:
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--again", action="store_true")
     ap.add_argument("--preflight", action="store_true")
+    ap.add_argument("--approve", action="store_true", help="#399: 이미 만든 초안(manuscript.md)을 그대로 발행(컨펌 후)")
     ap.add_argument("--review-model", help="검수 모델 강제 지정(BLOG_REVIEW_MODEL·schedule.review_model 보다 우선)")
     a = ap.parse_args(argv)
     if a.review_model:
         local_review.OVERRIDE = a.review_model
     now = config.now_kst()
     publish = a.publish and not a.dry_run
+    if publish and a.due and config.load_schedule().get("autopublish") is False:
+        # #399: 스케줄 자동 발행을 꺼 둔다 — 초안·미리보기만 만들고 사람 컨펌(--approve) 뒤에 발행.
+        print("autopublish=false → 초안만 만든다(발행하려면 --slot <슬롯> --approve)", flush=True)
+        publish = False
     if a.due:
         todo = slots.due_slots(now, config.load_schedule())
         if not todo:
@@ -416,6 +502,13 @@ def main(argv=None) -> int:
         todo = [a.slot]
     else:
         ap.error("--slot 또는 --due 필요")
+    if a.approve:
+        code = 0
+        for s in todo:
+            e = approve_slot(s, a.date or now.strftime("%Y-%m-%d"), now)
+            if e["state"] not in ("published", "already_published"):
+                code = 1
+        return code
     code = 0
     if publish:
         _maybe_index_check(now)

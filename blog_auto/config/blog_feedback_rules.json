@@ -12,7 +12,7 @@
     {"id": "F-007", "scope": "all", "rule": "제로폭 문자(U+200B 등)·BOM 0개", "severity": "block", "check": "zero_width"},
     {"id": "F-008", "scope": "all", "rule": "본문에 언급한 품목 수는 실제 리스트 수와 같다", "severity": "warn", "check": "free_text"},
     {"id": "F-010", "scope": "naver_info", "rule": "정보·비교 글에는 쿠팡 링크와 대가성 문구가 0건", "severity": "block", "check": "no_affiliate"},
-    {"id": "F-011", "scope": "naver_info", "rule": "정보글 본문 400~600자", "severity": "block", "check": "length"},
+    {"id": "F-011", "scope": "naver_info", "rule": "정보글 본문 1,000~1,500자", "severity": "block", "check": "length"},
     {"id": "F-012", "scope": "naver_foreign", "rule": "해외 기사 가격·전력은 원화·국내 단위로 환산해 적는다 (외화만 남기지 않는다)", "severity": "warn", "check": "free_text"},
     {"id": "F-020", "scope": "naver_revenue", "rule": "수익형은 쿠팡 링크 1건 이상과 대가성 문구 필수", "severity": "block", "check": "affiliate_required"},
     {"id": "F-021", "scope": "naver_revenue", "rule": "수익형 상세 리뷰 본문 500~800자(표·이미지 제외)", "severity": "block", "check": "length"},
@@ -34,7 +34,7 @@
   "banned_phrases": ["결론적으로", "할 수 있습니다", "지금 바로 확인하세요", "놀라운 성능", "완벽한", "을 통해", "측면에서", "제공합니다", "알아보겠습니다", "뿐만 아니라", "본질적으로", "다양한"],
   "exaggeration_phrases": ["놀라운", "완벽한", "혁신적인", "최고", "무조건", "역대급", "압도적", "폭발적", "미친 가성비", "전 세계가 주목"],
   "check_params": {
-    "naver_info": {"chars": [400, 600], "cta_max": 0, "affiliate_links": 0},
+    "naver_info": {"chars": [1000, 1500], "cta_max": 0, "affiliate_links": 0},
     "naver_foreign": {"cta_max": 0, "affiliate_links": 0},
     "naver_revenue": {"chars": [500, 800], "cta_max": 1, "affiliate_links": [1, 1]},
     "magazine": {"chars": [700, 900], "cta_max": 0, "affiliate_links": 0},

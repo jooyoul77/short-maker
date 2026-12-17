@@ -31,7 +31,7 @@ def test_rules_loaded_version2():
     assert {f"M-00{i}" for i in range(1, 7)} <= ids and {"M-101", "M-102"} <= ids
     assert "결론적으로" in FB["banned_phrases"] and "놀라운" in FB["exaggeration_phrases"]
     assert FB["muse_params"]["title_topic_match"]["first_paragraph_chars"] == 300
-    assert FB["check_params"]["naver_revenue"]["cta_max"] == 1 and FB["check_params"]["naver_info"]["chars"] == [400, 600]
+    assert FB["check_params"]["naver_revenue"]["cta_max"] == 1 and FB["check_params"]["naver_info"]["chars"] == [1000, 1500]
 
 
 def test_shorts_rules_not_in_blog_prompt():
@@ -175,7 +175,7 @@ def test_status_and_report_record_review_model(tmp_path, monkeypatch):
     monkeypatch.setattr("blog_auto.ledger.PUBLISHED_MD", tmp_path / "p.md")
     monkeypatch.setattr("blog_auto.alert.OPEN", tmp_path / "open.json")
     monkeypatch.setattr("blog_auto.alert.SENT", tmp_path / "sent.json")
-    body = ("방에 로봇청소기가 없으면 매일 바닥을 쓸어야 해서 번거로워요. 가격은 10,000원이에요. " * 10).strip()
+    body = ("방에 로봇청소기가 없으면 매일 바닥을 쓸어야 해서 번거로워요. 가격은 10,000원이에요. " * 26).strip()   # #399: 1,000~1,500자
     dr = {"title": "로봇청소기 단점 비교", "keyword": "로봇청소기", "body_markdown": body, "table_rows": [["항목", "A"], ["가격", "10,000원"], ["소음", "보통"]],
           "tags": list("abcde"), "fact_used": []}
     fake_review = lambda *a, **k: {"verdict": "pass", "violations": [], "muse": {"title_topic": "ok", "cta_count": 0, "number_link_original": "ok"},

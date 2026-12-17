@@ -19,6 +19,8 @@ BODY = (
     "## 마무리\n"
     "사용 뒤에는 앱 기록을 보고 걸린 구역을 다시 돌려요. 예약 시간은 집에 없는 시간에 맞추면 편해요."
 )
+# #399: 정보글 기준이 1,000~1,500자로 올라가 픽스처도 그 길이를 채운다(차단 사유 검증이 목적).
+BODY = BODY + "\n\n## 관리 습관\n" + ("먼지통과 필터를 함께 관리하면 냄새와 성능 저하를 줄일 수 있어요. 바닥 재질에 맞춰 흡입 세기를 바꾸고, 문턱과 전선은 미리 정리해 두면 이동이 매끄러워요. 로봇청소기는 물걸레를 낀 채로 오래 두지 말고, 센서 창은 부드러운 천으로 닦아 주세요. " * 5)
 
 DRAFT = {
     "title": "로봇청소기 사용법과 주의점",
@@ -35,6 +37,16 @@ FACTS = {"keyword": "로봇청소기", "summary": "로봇청소기 사용법"}
 LOCAL_BLOCK = {
     "verdict": "revise",
     "violations": [{"rule_id": "F-002", "quote": "제목 규칙 위반 문구", "fix": "키워드를 제목 맨 앞에 넣기"}],
+    "muse": {},
+}
+# #398b/#399: 로컬 검수가 차단하려면 (a) 결정론이 못 보는 free_text 규칙이고 (b) 인용이 원고에 실제로 있어야 한다.
+# F-002 는 결정론(title_longtail)이라 이제 경고로만 남는다 → 차단 경로는 free_text block 규칙으로 확인한다.
+FB_BLOCK = feedback.load()
+FB_BLOCK["rules"] = FB_BLOCK["rules"] + [
+    {"id": "F-901", "scope": "all", "rule": "본문에 실제로 없는 약속을 하지 않는다", "severity": "block", "check": "free_text"}]
+LOCAL_BLOCK_REAL = {
+    "verdict": "revise",
+    "violations": [{"rule_id": "F-901", "quote": "로봇청소기 사용법", "fix": "근거 없는 약속 빼기"}],
     "muse": {},
 }
 
@@ -84,7 +96,7 @@ def test_block_summary_single_line_dedupe_and_limit():
 
 
 def test_draft_local_violation_failure_has_block_summary():
-    fb = feedback.load()
+    fb = FB_BLOCK
     asg = slots.assignment("naver_1030", "2026-12-17")
     calls = []
 
@@ -92,14 +104,24 @@ def test_draft_local_violation_failure_has_block_summary():
         calls.append(1)
         return {"text": json.dumps(DRAFT)}
 
-    res = draft.make_draft("naver_1030", asg, FACTS, fb, gen=gen, review=lambda *a, **k: dict(LOCAL_BLOCK),
+    res = draft.make_draft("naver_1030", asg, FACTS, fb, gen=gen, review=lambda *a, **k: dict(LOCAL_BLOCK_REAL),
                            safe=False, keyword="로봇청소기")
     assert res["status"] == "review_failed", res["status"]
     assert res["checks"]["block"] == []
-    assert len(res["local_block"]) == 1 and res["local_block"][0]["rule_id"] == "F-002"
-    assert "F-002" in res["block_summary"] and "제목 규칙 위반 문구" in res["block_summary"]
+    assert len(res["local_block"]) == 1 and res["local_block"][0]["rule_id"] == "F-901"
+    assert "F-901" in res["block_summary"] and "로봇청소기 사용법" in res["block_summary"]
     assert "\n" not in res["block_summary"] and len(res["block_summary"]) <= 200
     assert len(calls) == 2
+
+
+def test_deterministic_rule_from_local_is_only_warn():
+    """#398b: 결정론이 이미 보는 F-002 지적은 차단이 아니라 경고로 내려간다."""
+    fb = feedback.load()
+    asg = slots.assignment("naver_1030", "2026-12-17")
+    res = draft.make_draft("naver_1030", asg, FACTS, fb, gen=lambda p, config=None: {"text": json.dumps(DRAFT)},
+                           review=lambda *a, **k: dict(LOCAL_BLOCK), safe=False, keyword="로봇청소기")
+    assert res["status"] == "ok", res["status"]
+    assert not res.get("local_block")
 
 
 def test_draft_fact_check_failure_summary_from_checks_block():
@@ -116,10 +138,10 @@ def test_run_slot_puts_block_reason_into_status_error_and_alert_reason(tmp_path,
     _setup(tmp_path, monkeypatch)
     sleeps = []
     e = run.run_slot("naver_1030", NOW, publish=True,
-                     deps=_deps(tmp_path, text=json.dumps(DRAFT), review=lambda *a, **k: dict(LOCAL_BLOCK),
-                                circuit="normal", sleeps=sleeps))
+                     deps=_deps(tmp_path, text=json.dumps(DRAFT), review=lambda *a, **k: dict(LOCAL_BLOCK_REAL),
+                                circuit="normal", sleeps=sleeps, fb=FB_BLOCK))
     assert e["state"] == "review_failed" and e["error_code"] == "review_failed"
-    assert "F-002" in e["error"] and "제목 규칙 위반 문구" in e["error"]
+    assert "F-901" in e["error"] and "로봇청소기 사용법" in e["error"]
     assert sleeps == [] and e["jitter_wait_min"] == 0 and e["work_sec"] == e["duration_sec"]
     slot = _json(tmp_path / "status.json")["slots"]["naver_1030"]
     assert slot["error"] == e["error"] and slot["error_code"] == "review_failed"
@@ -146,15 +168,15 @@ def test_safe_mode_jitter_recorded_and_work_sec_excludes_it(tmp_path, monkeypatc
     _setup(tmp_path, monkeypatch)
     sleeps = []
     e = run.run_slot("naver_1030", NOW, publish=True,
-                     deps=_deps(tmp_path, text=json.dumps(DRAFT), review=lambda *a, **k: dict(LOCAL_BLOCK),
-                                circuit="safe", sleeps=sleeps))
+                     deps=_deps(tmp_path, text=json.dumps(DRAFT), review=lambda *a, **k: dict(LOCAL_BLOCK_REAL),
+                                circuit="safe", sleeps=sleeps, fb=FB_BLOCK))
     expected = random.Random("2026-12-17naver_1030").randint(0, 25)
     assert expected == 21
     assert e["circuit"] == "safe"
     assert sleeps == [expected * 60]
     assert e["jitter_wait_min"] == expected
     assert e["work_sec"] == max(0.0, round(e["duration_sec"] - expected * 60, 1))
-    assert "F-002" in e["error"]
+    assert "F-901" in e["error"]
     rep = _json(tmp_path / "REPORTS" / "20261217_naver_1030_report.json")
     assert rep["jitter_wait_min"] == expected and rep["work_sec"] == e["work_sec"]
     assert _json(tmp_path / "status.json")["slots"]["naver_1030"]["jitter_wait_min"] == expected

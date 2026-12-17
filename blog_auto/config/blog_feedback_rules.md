@@ -16,7 +16,7 @@
 ## naver_info
 
 - **F-010** (block/no_affiliate) 정보·비교 글에는 쿠팡 링크와 대가성 문구가 0건
-- **F-011** (block/length) 정보글 본문 400~600자
+- **F-011** (block/length) 정보글 본문 1,000~1,500자
 
 ## naver_foreign
 

@@ -68,6 +68,13 @@ ALLOWED_SCRIPTS["scripts/collect_raw_and_brief.py"] = {
               "--gemini-probe": "bool"},
 }
 
+# #399: 네이버 글 정리(삭제)만 허용 — 발행 플래그(--post/--publish)는 이 레인에서 쓸 수 없다.
+ALLOWED_SCRIPTS["naver_blog_poster.py"] = {
+    "mode": "file", "positional": 0,
+    "flags": {"--delete": "text", "--expect-title": "text", "--blog-id": "text",
+              "--dry-run": "bool", "--no-drive": "bool", "--headless": "bool"},
+}
+
 ALLOWED_SCRIPTS["studio/ref_batch.py"] = {
     "mode": "module", "module": "studio.ref_batch", "positional": 0,
     "flags": {
