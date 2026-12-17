@@ -6803,6 +6803,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_ced74c59062f1087": {
+      "name": "claude_task_394_three3d_econ_smoke_direct.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-17 10:20:09",
+      "updated_at": "2026-12-17 10:20:09",
+      "pending_since": "2026-12-17 10:20:09",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
