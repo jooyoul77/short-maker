@@ -1,0 +1,10 @@
+DIRECT_SCRIPT: youtube_uploader.py
+DIRECT_ARGS: ["--video", "G:/내 드라이브/shorts-queue/rendered/sian_20261218_nasdaq_yt.mp4", "--meta", "G:/내 드라이브/shorts-queue/rendered/sian_20261218_nasdaq_meta.txt", "--script", "G:/내 드라이브/shorts-queue/rendered/sian_20261218_nasdaq_script.txt", "--episode", "sian_20261218_nasdaq", "--channel", "숫자로 읽는 세상", "--visibility", "public", "--playlist", "오늘의 경제 쇼츠", "--ai-label", "yes", "--paid-promo", "no"]
+DIRECT_TIMEOUT: 1800
+DIRECT_NAME: sian_20261218_nasdaq_publish
+
+# 12/18 나스닥 대반등 쇼츠 1회 공개 (숫자로 읽는 세상)
+# - 영상: downloads/sian_20261218_nasdaq_final.mp4 → CRF21 재인코딩본 17.2MB (PSNR Y 48.71dB)
+# - 중복 가드: output/youtube_uploader/sian_20261218_nasdaq_upload_report.json 에 url 있으면 EXIT_DUP 로 멈춘다
+# - 고정댓글: [--meta] 의 [고정댓글] 섹션, 배지까지 확인 후 드라이브 rendered/sian_20261218_nasdaq_pinned.png 로 캡처 복사
+# - 재생목록: 오늘의 경제 쇼츠 (PLM7slkD2tdNA) / AI 라벨 예 / 유료 프로모션 아니요 / 공개
