@@ -45,6 +45,14 @@ ALLOWED_SCRIPTS["scripts/free_llm_sian_html.py"] = {
               "--attempts": "int", "--temperature": "float", "--max-tokens": "int"},
 }
 
+# #401: 같은 질문을 무료 제공자 여러 곳에 따로 물어 답·실패를 한 문서로 모은다(클로드 $0)
+ALLOWED_SCRIPTS["scripts/free_llm_advisory.py"] = {
+    "mode": "file", "positional": 0,
+    "flags": {"--prompt": "path", "--out": "path", "--json-out": "path",
+              "--providers": "text", "--max-tokens": "int", "--temperature": "float",
+              "--drive-dir": "path", "--no-upload": "bool"},
+}
+
 # #392: shotkit 방식 시안(무료 LLM JSON → validate_shots → preview.html) 1커맨드
 ALLOWED_SCRIPTS["scripts/shotkit_sian_html.py"] = {
     "mode": "file", "positional": 0,
