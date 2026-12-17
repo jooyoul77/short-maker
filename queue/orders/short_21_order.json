@@ -1,0 +1,73 @@
+{
+  "kit": "mini_humidifier_v1",
+  "output_name": "mini_humidifier_v1",
+  "title": "겨울 아침 코막힘, 책상 위 0.7L 미니 가습기로 끝냈어요 르젠 듀웰 미니 17,860원 #미니가습기 #겨울가습기 #사무실꿀템",
+  "cover_title": "미니 가습기",
+  "hook_text": "아직도 겨울 코막힘?",
+  "hook_style": "auto",
+  "hook_fields": {
+    "pain": "겨울 코막힘",
+    "benefit": "촉촉한 공기",
+    "price": 17860,
+    "loss": "목 칼칼",
+    "thing": "미니 가습기"
+  },
+  "littly_no": "28",
+  "product_number": "28",
+  "cta_sec": 4.0,
+  "product_name": "르젠 듀웰 미니 0.7L 무드등 초음파 가습기, 릴리화이트, LZHD-MM100",
+  "price": 17860,
+  "benefits": [
+    "0.7리터 물통에 USB-C 선만 꽂으면 간헐 분무로 최대 20시간까지 돌아가요",
+    "물이 떨어지면 저절로 꺼지고, 물통이 통째로 분리돼 세척이 간단해요",
+    "3단 무드등에 소음 약 40dB 표기라 책상 위·침대 옆에 두고 쓰기 좋아요"
+  ],
+  "caution": "충전식이 아니라 USB-C 전원을 꽂아 둬야 하고(보조배터리 연결 가능), 흡수 필터는 주기적으로 갈아 줘야 해요. 넓은 방 전체용은 아니에요.",
+  "template": "product_short",
+  "real_photo_mode": true,
+  "reference_images": [
+    "short_21_before.png",
+    "short_21_before_detail.png",
+    "short_21_after.png",
+    "short_21_after_detail.png",
+    "short_21_coupang_main.png"
+  ],
+  "shot_plan": [
+    { "match": "코가 막혀서", "visuals": ["real01", "real02"] },
+    { "match": "칼칼해지고요", "visuals": ["real02", "real01"] },
+    { "match": "큰 가습기는", "visuals": ["real01", "real02"] },
+    { "match": "작은 원통 하나", "visuals": ["real03", "real04"] },
+    { "match": "USB-C 선만", "visuals": ["real04", "real03"] },
+    { "match": "물이 떨어지면", "visuals": ["real03", "real04"] },
+    { "match": "무드등은 세 단계", "visuals": ["real04", "real03"] },
+    { "match": "커피 네 잔 값", "visuals": ["real03", "real04"] },
+    { "match": "충전식이 아니라서", "visuals": ["real02", "real01"] },
+    { "match": "설명란과 고정댓글", "visuals": ["real05", "real03"] },
+    { "match": "프로필에서", "visuals": ["real05", "real03"] }
+  ],
+  "cover_visual": "real04",
+  "sfx_profile": "spray",
+  "product_en": "real photo of a small white cylindrical ultrasonic mini humidifier on a light wooden desk, matte cream-white top with one small mist hole, translucent water tank with water and warm amber LED glow, fine white mist rising, no floating objects, no weird crank handle",
+  "image": "all",
+  "gpu": true,
+  "rife": true,
+  "upscale": false,
+  "preset_export": "viral_30fps",
+  "preset_subtitle": "viral",
+  "v4": true,
+  "fps": 30,
+  "force_init": true,
+  "script": [
+    "12월만 되면 아침마다 코가 막혀서 일어나요.",
+    "히터를 틀면 방은 따뜻한데, 목이 금방 칼칼해지고요.",
+    "그런데 큰 가습기는 물통도 무겁고, 청소할 생각에 손이 안 가죠.",
+    "그래서 책상 위에 작은 원통 하나만 올려 봤어요.",
+    "0.7리터 물을 채우고 USB-C 선만 꽂으면, 간헐 분무로 스무 시간까지 돌아가요.",
+    "물이 떨어지면 스스로 꺼지고, 물통은 통째로 빼서 씻을 수 있어요.",
+    "무드등은 세 단계라, 밤에는 침대 옆 조명으로도 쓸 만하고요.",
+    "커피 네 잔 값, 만 칠천 원대로 내 자리만 촉촉해지는 거예요.",
+    "다만 충전식이 아니라서 USB-C 선을 꽂아 둬야 하고, 넓은 방 전체보다 책상 옆 좁은 자리에 맞아요.",
+    "건조한 하루 끝에, 설명란과 고정댓글에 있어요. 프로필에서 28번 보세요."
+  ],
+  "narration": "12월만 되면 아침마다 코가 막혀서 일어나요. 히터를 틀면 방은 따뜻한데, 목이 금방 칼칼해지고요. 그런데 큰 가습기는 물통도 무겁고, 청소할 생각에 손이 안 가죠. 그래서 책상 위에 작은 원통 하나만 올려 봤어요. 0.7리터 물을 채우고 USB-C 선만 꽂으면, 간헐 분무로 스무 시간까지 돌아가요. 물이 떨어지면 스스로 꺼지고, 물통은 통째로 빼서 씻을 수 있어요. 무드등은 세 단계라, 밤에는 침대 옆 조명으로도 쓸 만하고요. 커피 네 잔 값, 만 칠천 원대로 내 자리만 촉촉해지는 거예요. 다만 충전식이 아니라서 USB-C 선을 꽂아 둬야 하고, 넓은 방 전체보다 책상 옆 좁은 자리에 맞아요. 건조한 하루 끝에, 설명란과 고정댓글에 있어요. 프로필에서 28번 보세요."
+}
