@@ -187,14 +187,18 @@ NVENC(RTX)가 있으면 자동으로 쓰고, 없으면 libx264 로 인코딩합�
 길이 15~90초(앰비언스는 45·60·90초), `--bgm` 으로 다른 곡, 화면 자막에는 광고 문구(`… on our channel`)를 넣지 않는다(본편 링크는 설명·고정댓글).
 
 ## 시안 A 「비 오는 다락방 창가」 8시간 수면 편 (벤치마크 2026-12-18)
-`cozy_lofi/output/`에 이미 있는 자산만으로 8시간 본편 + 45/60/90초 앰비언스 쇼츠 3편을 조립한다(업로드 없음).
+장면 그림 1장만 있으면 나머지는 자산만으로 8시간 본편 + 45/60/90초 앰비언스 쇼츠 3편을 조립한다(업로드 없음).
 ```bat
+:: 0) 장면 그림 (로컬 ComfyUI z_image_turbo · seed 318 · 프롬프트는 make_cozy317_thumb.SCENES["rain_attic"])
+studio\.venv\Scripts\python.exe -m cozy_lofi.rain_attic_ep scene
+:: 또는 프롬프트만 받아 직접 생성: -m cozy_lofi.make_cozy317_thumb --scene rain_attic --print-scene
 studio\.venv\Scripts\python.exe -m cozy_lofi.rain_attic_ep selftest
 studio\.venv\Scripts\python.exe -m cozy_lofi.rain_attic_ep all
 ::  또는 단계별: bgm → loop → preview(30초 드라이런) → full(8시간) → meta → thumb → shorts
 :: 길이 바꾸기: full --minutes 180 (3시간) / 쇼츠만: shorts --secs 45,60,90
+:: 원클릭: 94_cozy_rain_attic_a.bat (selftest → preview → 확인 후 full·meta·thumb·shorts)
 ```
-- **장면 원본** (둘 중 하나, 없으면 `--print-scene` 로 그림부터): ① I2V 8초 클립 `output/rain_attic/cozy_rain_attic_loop_8s.mp4` (`--src`) ② 정지 그림 `output/rain_attic/cozy_rain_attic.png` (`--image`, 느린 줌 20초 루프 — GPU·ComfyUI 불필요).
+- **장면 원본** (둘 중 하나): ① I2V 8초 클립 `output/rain_attic/cozy_rain_attic_loop_8s.mp4` (`--src`) — 비·불꽃이 실제로 움직인다 ② 정지 그림 `output/rain_attic/cozy_rain_attic.png` (`--image`, 느린 줌 20초 루프 — GPU·ComfyUI 불필요). 1280x720 클립도 유닛에서 1920x1080 으로 정규화(레터박스 없음).
 - **장면 프롬프트·시드**: `python -m cozy_lofi.make_cozy317_thumb --scene rain_attic --print-scene` (z_image_turbo · 1344x768 · seed 318 · 같은 프롬프트에 `rain / attic window / warm lamp vs cold rain / sleeping cat / fixed camera`). 같은 그림으로 I2V 를 뽑으면 화면과 썸네일이 같은 장면이 된다.
 - **소리**: `make_lofi_bgm.py --preset rain_attic_sleep` (64 BPM·드럼 없음·빗소리 1.4·−18 LUFS). 12분 마스터를 만들고(8분 이상은 한 구간이 1.5배 길어져 조 전환이 잦지 않다) WAV 마스터를 8시간에 `-stream_loop` 로 반복 — 영상은 유닛을 `-c copy` 로 반복하므로 재인코딩은 유닛 1회뿐이다.
 - **메타**: `metadata_en.py` 의 `rain_attic_8h` — `it's raining on the attic window... (cozy lofi, soft rain & fireplace, 8 hours)` (형식 A: 소문자 훅 + 괄호 소리 목록 + 길이), 설명에 `AI disclosure: AI-supported composition, human-led creative direction and editing.`, `[NO AI]` 없음, 고정댓글은 질문형. `--hook` 으로 훅만 바꿔 A/B.
