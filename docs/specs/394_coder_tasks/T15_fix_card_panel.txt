@@ -1,0 +1,53 @@
+[청크 15/16] 두 파일을 **edit** 도구로 4번 고친다 — 종가 카드가 `1,354` 라벨과 빨간 기둥 위에 걸치는 문제를 없앤다. 다른 파일 금지.
+
+방향: 3D 차트를 왼쪽으로 조금 밀고(카메라 lookAt x 0.4→1.9) 살짝 뒤로 물러나(z 16.6→18.0) 오른쪽 위를 비운 뒤, 종가 카드에 어두운 판(패널)을 깔아 어떤 요소와 겹쳐도 숫자가 읽히게 한다.
+
+## (A) studio/fusion/remotion/src/three3d/EconStage3D.tsx — 2회
+
+(1) `old`
+```
+  camera.position.set(3.4, 6.8, 16.6);
+  camera.lookAt(0.4, 3.5, 0);
+```
+`new`
+```
+  camera.position.set(3.4, 6.9, 18.0);
+  camera.lookAt(1.9, 3.5, 0);
+```
+
+(2) `old`
+```
+    camera.position.set(3.4 - 0.8 * push + Math.sin(t * Math.PI) * 0.5, 6.8 - 1.0 * push, 16.6 - 1.4 * push);
+    camera.lookAt(0.4, 3.5, 0);
+```
+`new`
+```
+    camera.position.set(3.4 - 0.8 * push + Math.sin(t * Math.PI) * 0.5, 6.9 - 1.0 * push, 18.0 - 1.4 * push);
+    camera.lookAt(1.9, 3.5, 0);
+```
+
+## (B) studio/fusion/remotion/src/three3d/Econ3DVideo.tsx — 2회
+
+(3) `old`
+```
+          position: "absolute", right: 110, top: 150, textAlign: "right",
+          opacity: pop, transform: `translateY(${(1 - pop) * 26}px)`,
+```
+`new`
+```
+          position: "absolute", right: 96, top: 116, textAlign: "right", padding: "18px 26px",
+          borderRadius: 14, background: "rgba(11, 18, 32, 0.82)",
+          opacity: pop, transform: `translateY(${(1 - pop) * 26}px)`,
+```
+
+(4) `old`
+```
+        <div style={{color: PALETTE.accent, fontSize: 116, fontWeight: 800, lineHeight: "120px"}}>
+```
+`new`
+```
+        <div style={{color: PALETTE.accent, fontSize: 100, fontWeight: 800, lineHeight: "106px"}}>
+```
+
+- 각 `old` 는 파일 안에서 정확히 1곳이다. 색·조명·문구·길이는 건드리지 않는다.
+- 4개를 모두 끝내고 done 을 낸다.
