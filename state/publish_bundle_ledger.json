@@ -1,0 +1,22 @@
+{
+  "schema": "publish_bundle_ledger_v1",
+  "items": {
+    "mini_humidifier_night_v1": {
+      "episode": "mini_humidifier_night_v1",
+      "number": 28,
+      "title": "겨울 아침 코막힘, 책상 위 0.7L 미니 가습기로 끝냈어요 르젠 듀웰 미니 17,860원 #미니가습기 #겨울가습기 #사무실꿀템",
+      "url": "https://youtube.com/shorts/BFzVS8h1VlI",
+      "at": "2026-12-17T19:26:59",
+      "status": "needs_login",
+      "littly": "needs_login",
+      "studio": null,
+      "results": [
+        {
+          "name": "littly",
+          "state": "needs_login",
+          "detail": "로그인 필요: 토큰을 얻지 못했습니다. `python scripts/littly_sync.py --login-check` 로 로그인하세요."
+        }
+      ]
+    }
+  }
+}
