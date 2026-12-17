@@ -41,7 +41,7 @@ NUMBER_RE = re.compile(r"^\[(\d{1,3})\]")
 JWT_RE = re.compile(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
 LOGIN_WAIT = 15 * 60
 TOKEN_WAIT = 30
-MEDIA_TYPE = "images"                 # app.litt.ly 이미지 업로드 타입 (#405 실측은 집 PC 확인 필요)
+MEDIA_TYPE = "image"                  # app.litt.ly 번들 확인(#405): uploadMedia("image", blob) → POST /v0/media {type:"image"}
 
 
 class LittlyError(Exception):

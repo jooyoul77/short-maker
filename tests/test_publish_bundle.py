@@ -365,3 +365,9 @@ def test_direct_lane_allows_publish_bundle():
     for flag in ("--video", "--meta", "--number", "--card-title", "--url", "--price", "--image-file",
                  "--approve", "--force", "--only", "--video-url", "--crf", "--json-out"):
         assert flag in spec["flags"], flag
+
+
+def test_littly_media_type_matches_app_bundle():
+    """app.litt.ly 번들의 uploadMedia("image", …) 와 같은 타입이어야 /media 가 받는다."""
+    assert lts.MEDIA_TYPE == "image"
+    assert lts.subid_label(7) == "lp07" and lts.subid_label(27) == "lp27"
