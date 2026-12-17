@@ -7759,29 +7759,36 @@
     "qk_257f71b48955047c": {
       "name": "claude_task_415_sian_nasdaq_publish_venv.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:26384:2026-12-18T04:09:45",
-        "pid": 26384,
-        "acquired_at": "2026-12-18 06:06:47",
-        "expires_at": "2026-12-18 06:16:47",
-        "renewed_at": "2026-12-18 06:06:47"
-      },
+      "lease": null,
       "created_at": "2026-12-18 06:06:44",
-      "updated_at": "2026-12-18 06:06:47",
+      "updated_at": "2026-12-18 06:07:18",
       "pending_since": "2026-12-18 06:06:44",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 28,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261218-060650_claude_task_415_sian_nasdaq_publish_venv_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "sian_20261218_nasdaq_upload_report.json",
+          "sian_20261218_nasdaq_yt.script.txt",
+          "sian_20261218_nasdaq_yt_script.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-18 06:07:18"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
-    "consecutive_failures": 1,
-    "last_success_at": "2026-12-18 06:03:47"
+    "consecutive_failures": 0,
+    "last_success_at": "2026-12-18 06:07:18"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",

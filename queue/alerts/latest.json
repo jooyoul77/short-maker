@@ -1,12 +1,12 @@
 {
  "schema": "queue_alert_v1",
- "id": "20261218T060533-dead_letter-claude_task_413_sian_20261218_nasdaq_pub-d8f1c6",
- "at": "2026-12-18T06:05:33+09:00",
- "kind": "dead_letter",
- "source": "worker",
- "subject": "claude_task_413_sian_20261218_nasdaq_publish.txt",
+ "id": "20261218T060706-qc_failed-sian_20261218_nasdaq-b34dd5",
+ "at": "2026-12-18T06:07:06+09:00",
+ "kind": "qc_failed",
+ "source": "uploader",
+ "subject": "sian_20261218_nasdaq",
  "day": "2026-12-18",
- "reason": "허용 목록에 없습니다: youtube_uploader.py",
- "report_path": "queue/dead_letter/claude_task_413_sian_20261218_nasdaq_publish.txt.error.json",
+ "reason": "품질 게이트 불합격: STT 유사도 0.959 · 숫자 누락률 0.0 ; 컷 7: 음절 유사도 0.97 · CER 0.04 · 육육으로→6으로",
+ "report_path": "rendered/sian_20261218_nasdaq_upload_report.json",
  "tagged": true
 }
