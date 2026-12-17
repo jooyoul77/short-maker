@@ -148,9 +148,12 @@ def unit_cmd(src: Path, out: Path, clip_sec: float, copies: int = UNIT_COPIES, x
 
 def long_cmds(unit: Path, audio: Path, vid: Path, aud: Path, out: Path, total: float, reps: int,
               fps: int = FPS) -> tuple[list[str], list[str], list[str]]:
-    """(영상만, 오디오만, 합치기) — 영상은 copy 반복, 오디오는 AAC 1회, 마지막은 둘 다 copy."""
-    vid_cmd = ["-stream_loop", str(reps - 1), "-i", str(unit), "-an", "-c", "copy", "-t", f"{total:.3f}",
-               "-movflags", "+faststart", str(vid)]
+    """(영상만, 오디오만, 합치기) — 영상은 copy 반복, 오디오는 AAC 1회, 마지막은 둘 다 copy.
+
+    중간 영상은 faststart 를 쓰지 않는다(8시간 파일에서 같은 크기만큼 한 번 더 쓰게 되어 느려짐).
+    최종 합치기에서만 `+faststart`.
+    """
+    vid_cmd = ["-stream_loop", str(reps - 1), "-i", str(unit), "-an", "-c", "copy", "-t", f"{total:.3f}", str(vid)]
     aud_cmd = ["-stream_loop", "-1", "-i", str(audio), "-t", f"{total:.3f}", "-c:a", "aac", "-b:a", "192k",
                "-af", f"afade=t=in:d=3,afade=t=out:st={max(0.0, total - 6):.3f}:d=6", str(aud)]
     mux = ["-i", str(vid), "-i", str(aud), "-map", "0:v", "-map", "1:a", "-c", "copy", "-shortest",

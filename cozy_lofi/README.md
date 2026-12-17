@@ -203,7 +203,7 @@ studio\.venv\Scripts\python.exe -m cozy_lofi.rain_attic_ep all
 - **소리**: `make_lofi_bgm.py --preset rain_attic_sleep` (64 BPM·드럼 없음·빗소리 1.4·−18 LUFS). 12분 마스터를 만들고(8분 이상은 한 구간이 1.5배 길어져 조 전환이 잦지 않다) WAV 마스터를 8시간에 `-stream_loop` 로 반복 — 영상은 유닛을 `-c copy` 로 반복하므로 재인코딩은 유닛 1회뿐이다.
 - **메타**: `metadata_en.py` 의 `rain_attic_8h` — `it's raining on the attic window... (cozy lofi, soft rain & fireplace, 8 hours)` (형식 A: 소문자 훅 + 괄호 소리 목록 + 길이), 설명에 `AI disclosure: AI-supported composition, human-led creative direction and editing.`, `[NO AI]` 없음, 고정댓글은 질문형. `--hook` 으로 훅만 바꿔 A/B.
 - **썸네일**: `make_cozy317_thumb.py --scene rain_attic` → 1280x720 소문자 2단어(`rainy attic`). 자동 프레임 대신 반드시 이 파일을 지정한다.
-- **크기·시간**: 비트레이트 상한 `--maxrate 2.5M` 기본 → 8시간 약 5~9GB(장면 복잡도에 따라). 60분본이 1분 안에 나오므로 8시간은 약 7~10분(오디오 AAC 인코딩이 대부분) 예상.
+- **크기·시간**: 비트레이트 상한 `--maxrate 2.5M` 기본 → 8시간 최대 약 9GB(장면 복잡도에 따라 4~9GB). 업로드가 부담되면 `--maxrate 1.5M`(약 5~6GB)로. 20분본이 49초, 60분본이 56초에 나오므로 8시간은 약 7~10분(오디오 AAC 인코딩·최종 mux 가 대부분) 예상. 유닛은 `-c copy` 로 반복하므로 8시간 내내 재인코딩하지 않는다.
 
 
 ## 자동 공개 업로드 (작업 지시서 #112)
