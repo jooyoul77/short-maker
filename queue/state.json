@@ -7118,29 +7118,33 @@
     "qk_a5d84101f132c0b9": {
       "name": "claude_task_399b_delete_pickle_post.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:8648:2026-12-16T00:51:14",
-        "pid": 8648,
-        "acquired_at": "2026-12-17 12:59:53",
-        "expires_at": "2026-12-17 13:09:53",
-        "renewed_at": "2026-12-17 12:59:53"
-      },
+      "lease": null,
       "created_at": "2026-12-17 12:58:39",
-      "updated_at": "2026-12-17 12:59:53",
+      "updated_at": "2026-12-17 13:00:39",
       "pending_since": "2026-12-17 12:58:39",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 43,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261217-125955_claude_task_399b_delete_pickle_post_result.log",
+        "outputs": [
+          "naver_blog_delete_report.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-17 13:00:39"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-17 12:59:27"
+    "last_success_at": "2026-12-17 13:00:39"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
