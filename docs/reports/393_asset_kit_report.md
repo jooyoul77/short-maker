@@ -1,6 +1,6 @@
 # 393 bang-film 고정 자산 공장 이식 — 실행 보고
 
-- 시작 HEAD: `8e2b023` (origin/main `d1d676c` 위로 rebase 해 커밋)
+- 시작 HEAD: `8e2b023` → 커밋 `aa80ff4`(구현) · `ee675e7`(CLAUDE.md 진입점), origin/main 에 push 완료
 - 엔진: `studio/asset_kit/` (kit·bind·scaffold) · 자산: `assets/studio_kit/` · CLI: `scripts/asset_kit.py`
 - 연결: `studio/shotkit_sian/converter.py`(잠금 주입)·`pipeline.py`(`--asset-kit`)·`scripts/shotkit_sian_html.py`
 - 설계: `docs/specs/393_asset_kit.md` · 계약 테스트: `tests/test_asset_kit_393.py`
