@@ -6907,12 +6907,18 @@
     "qk_93f0390e705a2ca8": {
       "name": "claude_task_394_card_panel_run.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:8648:2026-12-16T00:51:14",
+        "pid": 8648,
+        "acquired_at": "2026-12-17 10:37:35",
+        "expires_at": "2026-12-17 10:47:35",
+        "renewed_at": "2026-12-17 10:37:35"
+      },
       "created_at": "2026-12-17 10:37:33",
-      "updated_at": "2026-12-17 10:37:33",
+      "updated_at": "2026-12-17 10:37:35",
       "pending_since": "2026-12-17 10:37:33",
       "next_retry_at": null,
       "last_error": null,
