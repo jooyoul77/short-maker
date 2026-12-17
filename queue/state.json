@@ -6933,29 +6933,32 @@
     "qk_57265475dfb78935": {
       "name": "claude_task_395_blog_fail_reason_impl.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:8648:2026-12-16T00:51:14",
-        "pid": 8648,
-        "acquired_at": "2026-12-17 11:09:36",
-        "expires_at": "2026-12-17 11:19:36",
-        "renewed_at": "2026-12-17 11:09:36"
-      },
+      "lease": null,
       "created_at": "2026-12-17 11:09:33",
-      "updated_at": "2026-12-17 11:09:36",
+      "updated_at": "2026-12-17 11:14:42",
       "pending_since": "2026-12-17 11:09:33",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 303,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261217-110938_claude_task_395_blog_fail_reason_impl_result.log",
+        "outputs": [
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-17 11:14:42"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-17 10:39:06"
+    "last_success_at": "2026-12-17 11:14:42"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
