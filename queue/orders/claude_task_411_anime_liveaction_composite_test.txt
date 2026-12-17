@@ -1,0 +1,107 @@
+# 작업 #411 — 애니 캐릭터(2D) + 실사 침실 배경 6초 합성 테스트 → 드라이브 회수
+
+작성: 금떵이 2026-12-18 04:50 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main)
+성격: **스크립트 1개는 이미 리포에 있다(HEAD). 이 주문은 그 스크립트를 정해진 인자로 1회 돌리고 결과를 드라이브에 올리는 실행 1건이다. 코드 수정 0줄.**
+한 줄: 드라이브 `shorts-queue/9e19d4ffa04785a8c44fec0a331c4d2a.mp4` 의 **18.0~24.0초(6.0초)** 구간에서 캐릭터(2D 애니 메이드, 단색 네이비 `#192A40` 배경)를 실사 침실 사진 `short_21_after.png`(1080×1920) 위에 하단 정렬로 합성해 **`composite_test_411.mp4`(1080×1920, 6.000초, 30fps)** 와 **`composite_test_411_grid.jpg`(6컷 대조)** 를 만들어 `G:\내 드라이브\shorts-queue\rendered\` 에 올린다.
+
+> 주열님 승인: "해주세요" (2026-12-18 04:38 KST). 목적은 **배경 제거 품질 + 실사 배경 위 자연스러움**을 눈으로 판단하는 6초 테스트다. 완성 발행·업로드 아님.
+
+## 0. 고정 규칙
+
+1. **금지**
+   - `scripts/composite_overlay_test.py` 를 **수정하지 않는다**(이미 커밋돼 있다. 인자만 준다). `studio/**`·`tests/**`·`CLAUDE.md`·`STANDARDS.md`·`.env`·`studio/.env` 수정·열람 금지.
+   - `queue/**` 스테이징·커밋 금지. `git add -A` 금지. `git push --force` 금지.
+   - 드라이브 원본 `shorts-queue/9e19d4ffa04785a8c44fec0a331c4d2a.mp4` 와 `shorts-queue/orders/short_21_after.png` 를 **옮기거나 지우거나 고치지 않는다**(읽기만).
+   - 원본 mp4·PNG 원본을 GitHub 에 올리지 않는다. 드라이브에도 §3 목록만 올린다.
+   - 유료 API·새 패키지 설치·모델 다운로드·`pip install` 금지. TTS·업로드·발행 없음.
+   - 콘솔 출력·에코에 이모지·`→` 금지(cp949). 화살표는 `->`.
+2. **상한**: 클로드 6턴 목표·8턴 하드 · 셸 20회 · 전체 20분. 같은 명령 반복 금지. 20분을 넘기면 그때까지를 사실대로 적고 마감한다(`RESULT.ok=false` + `err`).
+3. **셸**: Git Bash. 리포 밖 경로(`/d/...`, `/g/내 드라이브/...`) 허용. Python 인자에는 `D:/...`, `G:/...` 를 쓴다(따옴표 유지).
+4. Bash 도구 timeout 은 **600000(10분)** 으로 준다(합성 1회 2~4분).
+5. **보고**: 맨 위 3줄 요약 + §4 표 + `RESULT {...}` 1줄. 수치는 `composite_info.json`·`ffprobe` 실측만 적는다.
+
+## 1. 이미 확인된 사실 — 다시 조사하지 않는다
+
+1. **원본**: `G:\내 드라이브\shorts-queue\9e19d4ffa04785a8c44fec0a331c4d2a.mp4` (4,721,225B, 804×718, 30fps, 35.30초, 오디오는 무음). 18~24초 구간이 놀람 -> 웃음 -> 윙크.
+2. **배경 실사**: `G:\내 드라이브\shorts-queue\orders\short_21_after.png` (2,309,565B, **1080×1920**, 밤 무드등 침실 + 미니 가습기 실사). #405 계열 자산이다.
+3. **커서 오염**: 원본 영상에는 마우스 커서가 찍혀 있다. 18~24초 구간 프레임 기준 **x 566~584, y 266~289** 박스 안에만 있고 나머지 배경은 커서와 무관하다. 그래서 스크립트에 `--box 566,266,584,289` 로 그 박스를 배경색으로 덮게 한다. 이 박스는 **추출한 6초 클립의 좌표계**다(원본 18초 지점 = 클립 0프레임).
+4. **캐릭터 특성(중요)**: 검은 소매·코르셋이 배경 네이비와 색이 비슷해 단순 색키잉으로는 옷이 반투명해진다. 그래서 스크립트는 **테두리에서 연결된 배경만 투명**으로 하고(flood fill), 캐릭터 안쪽에 갇힌 배경색 픽셀은 불투명으로 남긴다. 색 언믹싱은 하지 않는다(얼룩 방지). 이 로직은 금떵이가 같은 원본·같은 배경으로 미리 돌려 확인했다(1080×1920, 180프레임, 6.000초, bbox 110,35,703,717, alpha_mean 37.2%, cv2 경로).
+5. **스크립트**: `scripts/composite_overlay_test.py` (HEAD, 신규 1개). 인자 기본값이 이번 테스트 값과 같다: `--key 192A40 --bg-tol 6 --feather 0.8 --min-blob 12 --shadow 0.30 --shadow-blur 34 --shadow-dy 14 --warm 0.06 --sharpen 0.8 --target-w 1080 --target-h 1920 --align bottom --fps 30 --crf 18`. 출력은 libx264 yuv420p + 무음 AAC.
+6. **드라이브 폴더**: `G:\내 드라이브\shorts-queue\rendered\` 는 있다(Drive ID `1SlKvv_3If1he7LB50XIrbbO1KB7_aBEX`). 여기 복사하면 동기화로 올라간다.
+
+## 2. 절차
+
+### 2-1. 시작 상태 + 파이썬 선택
+```bash
+cd /d/shorts-maker && git pull --ff-only && git log --oneline -1 && git status --porcelain
+ls -la "/g/내 드라이브/shorts-queue/9e19d4ffa04785a8c44fec0a331c4d2a.mp4" "/g/내 드라이브/shorts-queue/orders/short_21_after.png" scripts/composite_overlay_test.py
+for PY in /d/shorts-maker/studio/.venv/Scripts/python.exe /d/shorts-maker/.claude/skills/reverse-video/.venv/Scripts/python.exe python; do
+  echo "== $PY"; "$PY" -c "import numpy,PIL;print('numpy',numpy.__version__,'PIL',PIL.__version__);import cv2;print('cv2',cv2.__version__)" 2>&1 | tail -3
+done
+which ffmpeg ffprobe
+```
+- `numpy` 와 `PIL` 이 둘 다 import 되는 **첫 번째** 인터프리터를 `PY` 로 쓴다. `cv2` 가 없으면 numpy 폴백(느림)으로 돌아가므로 그 사실을 보고서에 적는다.
+- 원본이나 배경 png 가 없으면 60초 기다렸다 `ls` 한 번만 다시 확인하고, 그래도 없으면 `RESULT.ok=false` + `err=asset_not_found` 로 마감한다(배경 png 대체 금지 — 대체하면 검수 의미가 없다).
+- `short_21_after.png` 가 `orders/` 에 없을 때만 `ls -la "/g/내 드라이브/shorts-queue/orders/" | grep -i short_21` 로 찾아 같은 파일명을 쓰고, 그 경로를 보고서에 적는다.
+
+### 2-2. 합성 1회 (본편 + 그리드 한 번에 나온다)
+```bash
+PY=<2-1 에서 고른 인터프리터>
+cd /d/shorts-maker
+t0=$(date +%s)
+"$PY" -I scripts/composite_overlay_test.py \
+  --src "G:/내 드라이브/shorts-queue/9e19d4ffa04785a8c44fec0a331c4d2a.mp4" \
+  --start 18.0 --dur 6.0 \
+  --bg "G:/내 드라이브/shorts-queue/orders/short_21_after.png" \
+  --out "G:/내 드라이브/shorts-queue/rendered/composite_test_411.mp4" \
+  --grid "G:/내 드라이브/shorts-queue/rendered/composite_test_411_grid.jpg" \
+  --work D:/cache/composite_411 --box 566,266,584,289 \
+  > /d/cache/composite_411.log 2>&1
+echo "composite rc=$? secs=$(( $(date +%s) - t0 ))"
+tail -25 /d/cache/composite_411.log
+```
+- 정상이면 로그에 `frames=180`, `bbox=...`, `place scale=... size=1080x1242 at=(0,678) height_pct=64.x`, `INFO {...}` 가 찍힌다. bbox·scale·height_pct 는 소수점까지 보고서에 그대로 적는다.
+- rc!=0 이면 로그 마지막 25줄을 보고서에 적고 재실행하지 않는다(같은 명령 반복 금지). 원인이 한글 경로면 `--src` 를 `D:/cache/...` 로 복사해 1회만 재시도해도 된다(그 사실을 적는다).
+
+### 2-3. 산출 검증 (ffprobe + 파일)
+```bash
+ffprobe -v error -show_entries format=duration,size:stream=codec_name,width,height,r_frame_rate,nb_frames -of default=nw=1 "/g/내 드라이브/shorts-queue/rendered/composite_test_411.mp4"
+ls -la "/g/내 드라이브/shorts-queue/rendered/composite_test_411.mp4" "/g/내 드라이브/shorts-queue/rendered/composite_test_411_grid.jpg" /d/cache/composite_411/composite_info.json
+cat /d/cache/composite_411/composite_info.json
+```
+- 기대: `width=1080`, `height=1920`, `r_frame_rate=30/1`, `nb_frames=180`, `duration=6.000000`, 그리드 jpg `1652x1944`(PIL 로 확인: `"$PY" -I -c "from PIL import Image;im=Image.open(r'G:/내 드라이브/shorts-queue/rendered/composite_test_411_grid.jpg');print(im.size)"`).
+- 그리드 jpg 는 파일 크기·크기만 확인한다(2MB 이상이면 정상). **이미지를 Read 로 열지 않는다**(금떵이가 내려받아 직접 본다).
+
+### 2-4. info json 을 드라이브로
+```bash
+"$PY" -I -c "import shutil;shutil.copy2(r'D:/cache/composite_411/composite_info.json', r'G:/내 드라이브/shorts-queue/rendered/composite_test_411_info.json');print('info copied')"
+```
+
+### 2-5. 보고서 + 커밋
+- `docs/reports/411_anime_liveaction_composite_test.md` 신규(§4 형식).
+- `git add docs/reports/411_anime_liveaction_composite_test.md` -> `git commit -m "docs(411): 애니 캐릭터+실사 침실 6초 합성 테스트 결과"` -> `git pull --rebase --autostash` -> `git push origin main`.
+- 스크립트(`scripts/composite_overlay_test.py`)는 이미 HEAD 에 있으니 **다시 add 하지 않는다**(변경이 보이면 그대로 두고 보고서에 적는다).
+
+## 3. 드라이브에 남길 것 (이 3개만)
+- `rendered/composite_test_411.mp4`
+- `rendered/composite_test_411_grid.jpg`
+- `rendered/composite_test_411_info.json`
+
+올리지 않는 것: 원본 mp4, `short_21_after.png`, 작업폴더의 `src/`·`out/` 프레임 PNG, `*.log`.
+
+## 4. 보고 형식
+
+맨 위 **3줄 요약**(성공 여부 / 출력 스펙(width×height·초·프레임) / 배치 수치(scale·height_pct)·floodfill 경로).
+
+| 항 | 적을 것 |
+|---|---|
+| ① HEAD | 시작 HEAD · 끝 HEAD · 푸시 결과 |
+| ② 환경 | 고른 `PY` 경로 · numpy/PIL/cv2 버전 · floodfill 경로(cv2/numpy) · ffmpeg 경로 |
+| ③ 게이트 | G1 합성 rc·소요초 / G2 ffprobe width·height·fps·nb_frames·duration / G3 그리드 jpg 크기·바이트 / G4 info json 복사 / G5 커밋·푸시 |
+| ④ 수치 | `composite_info.json` 의 `frames`·`bbox`·`alpha_mean_pct`·`place{scale,w,h,x,y,height_pct}`·`key`·`box` |
+| ⑤ 파일 | 드라이브 `rendered/` 3개 각각의 바이트 |
+| ⑥ 남은 것 | 실패·경고·느린 경로·대체 파일 사용 여부 |
+
+마지막 줄:
+`RESULT {"ok":true,"out_w":1080,"out_h":1920,"dur":6.0,"frames":180,"fps":30,"grid_bytes":0,"mp4_bytes":0,"floodfill":"cv2","py":"","start_head":"","end_head":"","secs":0}`
+(실측으로 채운다. 실패면 `ok:false` + `err`.)
