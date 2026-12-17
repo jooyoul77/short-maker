@@ -1,12 +1,12 @@
 {
  "schema": "queue_alert_v1",
- "id": "20261218T060337-qc_failed-sian_20261218_nasdaq-3cc004",
- "at": "2026-12-18T06:03:37+09:00",
- "kind": "qc_failed",
- "source": "uploader",
- "subject": "sian_20261218_nasdaq",
+ "id": "20261218T060533-dead_letter-claude_task_413_sian_20261218_nasdaq_pub-d8f1c6",
+ "at": "2026-12-18T06:05:33+09:00",
+ "kind": "dead_letter",
+ "source": "worker",
+ "subject": "claude_task_413_sian_20261218_nasdaq_publish.txt",
  "day": "2026-12-18",
- "reason": "품질 게이트 불합격: 게이트 실행 실패: No module named 'faster_whisper'",
- "report_path": "rendered/sian_20261218_nasdaq_upload_report.json",
+ "reason": "허용 목록에 없습니다: youtube_uploader.py",
+ "report_path": "queue/dead_letter/claude_task_413_sian_20261218_nasdaq_publish.txt.error.json",
  "tagged": true
 }

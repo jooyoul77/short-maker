@@ -7716,18 +7716,12 @@
     "qk_ca1a134feee4be2e": {
       "name": "claude_task_413_sian_20261218_nasdaq_publish.txt",
       "kind": "task",
-      "state": "processing",
-      "attempts": 2,
+      "state": "dead_letter",
+      "attempts": 3,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:26384:2026-12-18T04:09:45",
-        "pid": 26384,
-        "acquired_at": "2026-12-18 06:05:30",
-        "expires_at": "2026-12-18 06:15:30",
-        "renewed_at": "2026-12-18 06:05:30"
-      },
+      "lease": null,
       "created_at": "2026-12-18 06:00:35",
-      "updated_at": "2026-12-18 06:05:30",
+      "updated_at": "2026-12-18 06:05:33",
       "pending_since": "2026-12-18 06:01:52",
       "next_retry_at": null,
       "last_error": "허용 목록에 없습니다: youtube_uploader.py",
@@ -7764,7 +7758,7 @@
     }
   },
   "counters": {
-    "consecutive_failures": 0,
+    "consecutive_failures": 1,
     "last_success_at": "2026-12-18 06:03:47"
   },
   "archive": [
