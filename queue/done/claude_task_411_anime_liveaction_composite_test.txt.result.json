@@ -1,0 +1,14 @@
+{
+  "rc": 0,
+  "seconds": 93,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261218-045423_claude_task_411_anime_liveaction_composite_test_result.log",
+  "outputs": [
+    "composite_test_411.mp4",
+    "composite_test_411_grid.jpg",
+    "composite_test_411_info.json",
+    "heartbeat.json",
+    "progress.json",
+    "status.json"
+  ],
+  "finished_at": "2026-12-18 04:55:57"
+}
