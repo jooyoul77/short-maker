@@ -1,0 +1,16 @@
+{
+  "rc": 0,
+  "seconds": 147,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261217-142702_claude_task_406b_sian_rabbit_entrance_video_run_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "rab402b.mp4",
+    "rab402b.srt",
+    "rab402b_grid.png",
+    "rab402b_report.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-17 14:29:29"
+}

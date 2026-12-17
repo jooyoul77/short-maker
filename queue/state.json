@@ -7391,29 +7391,38 @@
     "qk_2c522061156afc17": {
       "name": "claude_task_406b_sian_rabbit_entrance_video_run.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:25144:2026-12-17T13:51:48",
-        "pid": 25144,
-        "acquired_at": "2026-12-17 14:26:59",
-        "expires_at": "2026-12-17 14:36:59",
-        "renewed_at": "2026-12-17 14:26:59"
-      },
+      "lease": null,
       "created_at": "2026-12-17 14:26:51",
-      "updated_at": "2026-12-17 14:26:59",
+      "updated_at": "2026-12-17 14:29:29",
       "pending_since": "2026-12-17 14:26:51",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 147,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261217-142702_claude_task_406b_sian_rabbit_entrance_video_run_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "rab402b.mp4",
+          "rab402b.srt",
+          "rab402b_grid.png",
+          "rab402b_report.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-17 14:29:29"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-17 13:49:06"
+    "last_success_at": "2026-12-17 14:29:29"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
