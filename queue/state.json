@@ -7592,6 +7592,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_17b2dc05dabd6d20": {
+      "name": "claude_task_408_short21_night_publish_approve.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-17 19:12:16",
+      "updated_at": "2026-12-17 19:12:16",
+      "pending_since": "2026-12-17 19:12:16",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
