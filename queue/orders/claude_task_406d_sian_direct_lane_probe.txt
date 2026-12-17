@@ -1,0 +1,15 @@
+DIRECT_SCRIPT: scripts/sian_to_video.py
+DIRECT_ARGS: ["--shots", "docs/sian/402b/shots.json", "--overlays", "docs/sian/402b/text-overlays.json", "--visuals", "docs/sian/402b/visuals.json", "--dry-run"]
+DIRECT_NAME: sian_direct_lane_probe
+DIRECT_TIMEOUT: 120
+
+# 작업 #406d — 직행 레인 연결 확인용 프로브 (렌더 없음)
+
+406 직행 주문이 "허용 목록에 없습니다: scripts/sian_to_video.py" 로 2회 실패했다.
+원인은 코드가 아니라 **13:5x 에 기동된 워커 프로세스가 `studio.direct_lane.ALLOWED_SCRIPTS` 를
+메모리에 옛것으로 들고 있어서**다(커밋 `7db21a3` 에서 등록은 이미 들어갔다).
+이 프로브는 워커가 재시작돼 새 허용 목록을 읽었는지 확인만 한다. `--dry-run` 이라 렌더·TTS·GPU 를 쓰지 않는다.
+
+- 성공: `RESULT` 없이 `{"schema":"sian_to_video_v1","ok":true,...,"missing":[]}` JSON 이 찍히고 rc 0.
+- 실패: `허용 목록에 없습니다` 가 또 나오면 워커가 아직 재시작 전이라는 뜻이다 →
+  집 PC 에서 `24_restart_worker.bat` 한 번 실행하면 다음부터 직행으로 돈다(코드 수정 불필요).
