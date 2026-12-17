@@ -12,6 +12,11 @@
   python make_lofi_bgm.py --minutes 30 --rain 1.2 --fire 0.8       # 롱폼 30분
   python make_lofi_bgm.py --minutes 20 --no-drums --wav            # 드럼 없는 수면용 + WAV 보관
   python make_lofi_bgm.py --minutes 15 --preset stargaze_piano     # 별자리 다락방: 여백 많은 피아노·오르골 + 장작 + 밤공기 (Phase 87)
+  python make_lofi_bgm.py --minutes 12 --preset rain_attic_sleep   # 시안 A 「비 오는 다락방 창가」 수면용: 64 BPM·드럼 없음·빗소리 중심 (8시간 루프 마스터)
+
+긴 루프(8분 이상)는 `seg_scale_for()` 가 한 구간(조·코드 진행)을 1.5~2배로 늘려
+2~3분마다 조가 바뀌는 잦은 전환을 줄인다 — 8~12분 마스터를 `-stream_loop` 로 8시간에 이어 붙여도
+같은 진행이 반복될 뿐 이음매가 생기지 않는다(파일 자체가 루프 안전하게 만들어짐).
 """
 from __future__ import annotations
 
@@ -39,6 +44,10 @@ PRESETS = {
     "stargaze_piano": dict(rain=0.0, fire=0.45, vinyl=0.0, night=1.0, music=0.9, bpm=58.0, no_drums=True, style="music_box", lufs=-20.0),
     # 숲길 산책용: 따뜻한 로즈 피아노 + 부드러운 붐뱁 드럼, 약한 빗소리·밤공기·장작 조금 (2026-12-15 #323 비교 샘플)
     "forest_lofi": dict(rain=0.3, fire=0.15, vinyl=0.25, night=0.6, music=1.0, drums=0.7, bpm=78.0, no_drums=False, style="lofi", lufs=-16.0),
+    # 시안 A 「비 오는 다락방 창가」(8시간 수면) — 2026-12-18 코지 로파이 벤치마크 A안.
+    # 수면 표준 60~70 BPM의 아래쪽, 드럼 없음, 소리의 주인공은 빗소리(1.4). 장작은 세게 타지 않고(0.5),
+    # 바이닐·밤공기는 아주 얇게, 음악은 빗소리 뒤로 물러난다(0.85). 수면은 더 조용히 −18 LUFS.
+    "rain_attic_sleep": dict(rain=1.4, fire=0.5, vinyl=0.30, night=0.25, music=0.85, drums=0.0, bpm=64.0, no_drums=True, style="lofi", lufs=-18.0),
 }
 
 
@@ -108,9 +117,20 @@ class Song:
         return 4 * self.beat
 
 
-def plan_song(minutes: float, bpm: float, rng: np.random.Generator, drums_on: bool, style: str = "lofi") -> Song:
+def seg_scale_for(minutes: float) -> float:
+    """긴 루프일수록 한 구간(조·코드 진행)을 길게: 8~12분 마스터에서 2~3분마다 조가 바뀌지 않게 한다."""
+    if minutes >= 20.0:
+        return 2.0
+    if minutes >= 8.0:
+        return 1.5
+    return 1.0
+
+
+def plan_song(minutes: float, bpm: float, rng: np.random.Generator, drums_on: bool, style: str = "lofi",
+              seg_scale: float | None = None) -> Song:
     bar_s = 240.0 / bpm
     bars = max(8, int(round(minutes * 60 / bar_s / 4)) * 4)
+    sc = seg_scale_for(minutes) if seg_scale is None else float(seg_scale)
     segs: list[Segment] = []
     titles = list(rng.permutation(TITLES))
     key = str(rng.choice(["F", "Eb", "Ab"]))
@@ -119,7 +139,8 @@ def plan_song(minutes: float, bpm: float, rng: np.random.Generator, drums_on: bo
     n = 1
     while b < bars:
         ambient = n % 4 == 0
-        length = 16 if ambient else int(rng.choice([32, 32, 40, 48]))
+        base = 16 if ambient else int(rng.choice([32, 32, 40, 48]))
+        length = max(8, int(round(base * sc / 8)) * 8)   # 8마디 배수 — 컷이 마디 경계에 떨어지게
         length = min(length, bars - b)
         if bars - (b + length) < 8:  # 끝에 짧은 자투리가 남지 않게 흡수
             length = bars - b
@@ -559,7 +580,10 @@ def fmt_ts(sec: float) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Cozy lofi BGM generator")
-    ap.add_argument("--minutes", type=float, default=3.0)
+    ap.add_argument("--minutes", type=float, default=3.0,
+                    help="길이(분). 8시간 본편용은 8~12분 마스터를 만들어 -stream_loop 로 잇는다")
+    ap.add_argument("--seg-scale", type=float, default=None,
+                    help="한 구간(조·코드 진행) 길이 배율. 기본은 길이로 자동(8분↑ 1.5, 20분↑ 2.0)")
     ap.add_argument("--bpm", type=float, default=None)
     ap.add_argument("--preset", default=None, help=f"설정 묶음: {', '.join(PRESETS)}")
     ap.add_argument("--print-preset", default=None, metavar="NAME", help="프리셋 해석 결과를 JSON 으로 출력하고 종료 (합성 안 함)")
@@ -585,7 +609,8 @@ def main() -> None:
 
     seed = a.seed if a.seed is not None else int(time.time()) % 100000
     rng = np.random.default_rng(seed)
-    song = plan_song(a.minutes, cfg['bpm'], rng, drums_on=not cfg['no_drums'], style=cfg['style'])
+    song = plan_song(a.minutes, cfg['bpm'], rng, drums_on=not cfg['no_drums'], style=cfg['style'],
+                     seg_scale=a.seg_scale)
     sec_bars = 4  # song.bars 는 항상 4 의 배수
     sec_len = int(round(sec_bars * song.bar * SR))
     n_sec = song.bars // sec_bars
@@ -600,7 +625,9 @@ def main() -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     wav = out.with_name(out.stem + ".master.wav")
 
-    print(f"[lofi] {total_sec / 60:.1f}분 · {song.bpm:.0f}BPM · {song.bars}마디 · 구간 {len(song.segments)}개 · seed {seed}")
+    print(f"[lofi] {total_sec / 60:.1f}분 · {song.bpm:.0f}BPM · {song.bars}마디 · 구간 {len(song.segments)}개 · "
+          f"구간배율 {seg_scale_for(a.minutes) if a.seg_scale is None else a.seg_scale:g} · seed {seed}"
+          f"{' · preset ' + a.preset if a.preset else ''}")
     syn = Synth(total_sec, seed)
     times = np.array([e["t"] for e in song.events])
 
@@ -656,6 +683,8 @@ def main() -> None:
     chapters = [f"{fmt_ts(seg.start * song.bar)} {seg.title} ({seg.key} · {seg.prog})" for seg in song.segments]
     meta = dict(file=str(out), seed=seed, bpm=song.bpm, seconds=round(total_sec, 2), bars=song.bars,
                 loudness_in=meas["input_i"], target_lufs=a.lufs, mix=mix,
+                preset=a.preset, seg_scale=seg_scale_for(a.minutes) if a.seg_scale is None else a.seg_scale,
+                loop_safe=True, loop_note="파일 끝→처음이 이어지도록 마지막 꼬리를 머리에 감고 마스터 필터를 미리 데움 — -stream_loop 반복 무이음새",
                 segments=[dict(start=round(s.start * song.bar, 2), bars=s.bars, key=s.key, prog=s.prog, comp=s.comp,
                                drums=s.drums, title=s.title) for s in song.segments])
     out.with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")

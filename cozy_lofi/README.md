@@ -60,7 +60,8 @@ cozy_session.bat --game-audio 0.25                          :: (OBS처럼 소리
 ## 개별 도구
 
 - live_i2v_forest.py  #317 숲길 시안 → Wan 2.2 5B I2V 8초 심리스 루프(1920x1080·자작 앰비언스 8초) — 본편 렌더·업로드 없음
-- make_cozy317_thumb.py  #317 숲길 시안 → 썸네일 1장(1280x720, 3단어 타이틀)
+- make_cozy317_thumb.py  #317 숲길 시안 → 썸네일 1장(1280x720, 3단어 타이틀) / `--scene rain_attic` = 벤치마크 A안(소문자 `rainy attic`)
+- rain_attic_ep.py  시안 A 「비 오는 다락방 창가」 8시간 본편 + 45·60·90초 쇼츠 (벤치마크 A안, 업로드 없음)
 
 ### 서버
 - `python server\setup_server.py [마크닉네임]` — 다시 구성. 닉네임을 주면 ops.json 에 미리 OP 등록 (서버 재시작 후 적용).
@@ -128,6 +129,7 @@ cd cozy_lofi\bot && node build_bot.js --mood sunset_cozy
    --rain 1.2 --fire 0.8 --vinyl 1.0 --no-drums --bpm 70 --lufs -16 --wav
 ```
 - 샘플·사운드폰트 없이 전부 코드로 합성합니다 (FM 로즈 피아노 재즈 코드 + 베이스 + 붐뱁 드럼 + 멜로디 + 빗소리·모닥불·LP 노이즈) → 저작권 걱정이 없습니다.
+- 프리셋: `stargaze_piano`(별자리 다락방·58 BPM·드럼 없음) · `forest_lofi`(숲길·78 BPM) · `rain_attic_sleep`(시안 A 수면·64 BPM·드럼 없음·빗소리 1.4·−18 LUFS). `--print-preset <이름>` 으로 해석 결과만 볼 수 있습니다.
 - 2~3분마다 조성·코드 진행·리듬이 바뀌고, 챕터 목록 `.chapters.txt` 가 같이 나옵니다.
 - 끊김 없는 루프: 마지막 구간의 잔향을 파일 맨 앞에 감아 넣고, 마스터 필터는 곡 끝 3초로 미리 데워서 끝→처음 이음매에 클릭 잡음이 없습니다 (이음매 점프 0.035 < 곡 내부 99퍼센타일 0.050).
 - 속도: 3분 ≈ 20초, 15분 ≈ 2분, 30분 ≈ 4분 (RTX 불필요, CPU만 사용). −16 LUFS로 정규화합니다.
@@ -182,6 +184,23 @@ NVENC(RTX)가 있으면 자동으로 쓰고, 없으면 libx264 로 인코딩합�
 
 ## 유입용 9:16 쇼츠 (Phase 97, 작업 지시서 #106)
 `python -m cozy_lofi.short_ep build` → `output/cozy_ep06_short_vertical.mp4` (1080x1920·18초·100% 영문 자막 2줄·`cozy_sleep_01.mp3` 하이라이트) + `_meta.txt`(제목·설명·태그·언어 English). `ai_motion_attic.py full` 이 끝나면 자동 호출(`--no-short` 로 끔). 업로드: `python youtube_uploader.py --channel "Cozy Block Lofi" --video <쇼츠> --meta <쇼츠_meta.txt> --instrumental` (대사 없는 영상은 STT 게이트 생략, 4프레임 검수만).
+길이 15~90초(앰비언스는 45·60·90초), `--bgm` 으로 다른 곡, 화면 자막에는 광고 문구(`… on our channel`)를 넣지 않는다(본편 링크는 설명·고정댓글).
+
+## 시안 A 「비 오는 다락방 창가」 8시간 수면 편 (벤치마크 2026-12-18)
+`cozy_lofi/output/`에 이미 있는 자산만으로 8시간 본편 + 45/60/90초 앰비언스 쇼츠 3편을 조립한다(업로드 없음).
+```bat
+studio\.venv\Scripts\python.exe -m cozy_lofi.rain_attic_ep selftest
+studio\.venv\Scripts\python.exe -m cozy_lofi.rain_attic_ep all
+::  또는 단계별: bgm → loop → preview(30초 드라이런) → full(8시간) → meta → thumb → shorts
+:: 길이 바꾸기: full --minutes 180 (3시간) / 쇼츠만: shorts --secs 45,60,90
+```
+- **장면 원본** (둘 중 하나, 없으면 `--print-scene` 로 그림부터): ① I2V 8초 클립 `output/rain_attic/cozy_rain_attic_loop_8s.mp4` (`--src`) ② 정지 그림 `output/rain_attic/cozy_rain_attic.png` (`--image`, 느린 줌 20초 루프 — GPU·ComfyUI 불필요).
+- **장면 프롬프트·시드**: `python -m cozy_lofi.make_cozy317_thumb --scene rain_attic --print-scene` (z_image_turbo · 1344x768 · seed 318 · 같은 프롬프트에 `rain / attic window / warm lamp vs cold rain / sleeping cat / fixed camera`). 같은 그림으로 I2V 를 뽑으면 화면과 썸네일이 같은 장면이 된다.
+- **소리**: `make_lofi_bgm.py --preset rain_attic_sleep` (64 BPM·드럼 없음·빗소리 1.4·−18 LUFS). 12분 마스터를 만들고(8분 이상은 한 구간이 1.5배 길어져 조 전환이 잦지 않다) WAV 마스터를 8시간에 `-stream_loop` 로 반복 — 영상은 유닛을 `-c copy` 로 반복하므로 재인코딩은 유닛 1회뿐이다.
+- **메타**: `metadata_en.py` 의 `rain_attic_8h` — `it's raining on the attic window... (cozy lofi, soft rain & fireplace, 8 hours)` (형식 A: 소문자 훅 + 괄호 소리 목록 + 길이), 설명에 `AI disclosure: AI-supported composition, human-led creative direction and editing.`, `[NO AI]` 없음, 고정댓글은 질문형. `--hook` 으로 훅만 바꿔 A/B.
+- **썸네일**: `make_cozy317_thumb.py --scene rain_attic` → 1280x720 소문자 2단어(`rainy attic`). 자동 프레임 대신 반드시 이 파일을 지정한다.
+- **크기·시간**: 비트레이트 상한 `--maxrate 2.5M` 기본 → 8시간 약 5~9GB(장면 복잡도에 따라). 60분본이 1분 안에 나오므로 8시간은 약 7~10분(오디오 AAC 인코딩이 대부분) 예상.
+
 
 ## 자동 공개 업로드 (작업 지시서 #112)
 `ai_motion_attic.py full`(10시간) 이 끝나면 수동 대기 없이 `cozy_lofi/auto_upload.py` 가 4프레임 검수 → 본편 공개 업로드 → 본편 링크를 넣은 유입 쇼츠 업로드까지 한다. 끄기는 `--no-upload`. 단독 실행 `python -m cozy_lofi.auto_upload`. 500MB 이상은 파일 전송이 끝난 뒤에 게시한다. 같은 파일 이름으로 이미 올린 기록(`rendered/*_upload_report.json`)이 있으면 다시 올리지 않으므로 새 화는 파일 이름을 바꾼다. 결과 `rendered/cozy_ep06_upload_report.json`(+ 드라이브). 15분 넘는 영상은 채널 전화번호 인증(https://www.youtube.com/verify)이 선행 조건이며, 없으면 `needs_verification` 으로 멈추고 쇼츠도 올리지 않는다.
