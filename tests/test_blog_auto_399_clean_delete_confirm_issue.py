@@ -320,10 +320,30 @@ def test_direct_lane_allows_delete_but_not_publish():
 def test_delete_orders_are_valid_direct_orders():
     from studio import direct_lane
 
-    orders = sorted((config.ROOT / "queue" / "orders").glob("claude_task_399_delete_*.txt"))
+    orders = sorted((config.ROOT / "queue" / "orders").glob("claude_task_399*delete_*.txt"))
     assert len(orders) == 2
     for p in orders:
         text = p.read_text(encoding="utf-8")
         assert direct_lane.is_direct_order(text), p.name
         order = direct_lane.parse_order(text)
         assert "--delete" in order["args"] and "--expect-title" in order["args"]
+
+
+def test_row_title_prefers_post_title_over_buttons():
+    class El:
+        def __init__(self, txt):
+            self.txt = txt
+
+        def inner_text(self):
+            return self.txt
+
+    class Scope:
+        def __init__(self, els):
+            self.els = els
+
+        def locator(self, sel):
+            return SimpleNamespace(all=lambda: self.els)
+
+    row = Scope([El("수정"), El("삭제"), El("위생마스크 vs 보건용 마스크 차이와 올바른 착용법")])
+    assert poster.row_title(row) == "위생마스크 vs 보건용 마스크 차이와 올바른 착용법"
+    assert poster.row_title(Scope([El("수정"), El("삭제")])) == ""

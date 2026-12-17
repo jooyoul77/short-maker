@@ -836,28 +836,68 @@ def open_post_list(page, blog_id: str, page_no: int = 1):
     return page
 
 
+ACTION_WORDS = re.compile(r"^(수정|삭제|댓글|공감|복사|이동|비공개|전체공개|공개|주소복사|스크랩|신고|확인|취소)$")
+
+
+def _texts_in(scope, sel: str = "a", limit: int = 20) -> list[str]:
+    out = []
+    try:
+        for el in scope.locator(sel).all()[:limit]:
+            try:
+                t = re.sub(r"\s+", " ", el.inner_text() or "").strip()
+            except Exception:  # noqa: BLE001
+                continue
+            if len(t) >= 6 and not ACTION_WORDS.match(t):
+                out.append(t)
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def row_title(row, anchor=None) -> str:
+    """행에서 글 제목을 고른다. '수정'·'삭제' 같은 버튼 글자가 아니라 가장 긴 링크 글자를 제목으로 본다."""
+    cands = []
+    for scope in (row, anchor):
+        if scope is None:
+            continue
+        cands += _texts_in(scope)
+        cands += _texts_in(scope, "strong, [class*='tit'], [class*='subject'], [class*='title']")
+    if not cands:
+        return ""
+    return max(cands, key=len)[:120]
+
+
 def find_post_row(fr, log_no: str):
-    """목록에서 그 글의 링크 요소와, 있으면 행 컨테이너를 찾는다."""
+    """목록에서 그 글의 링크 요소와, 있으면 행 컨테이너를 찾는다.
+
+    같은 logNo 로 '수정'·'삭제' 링크도 걸리므로, **글 제목이 가장 길게 읽히는 앵커**를 고른다.
+    """
+    anchors = []
     for sel in (f'a[href*="{log_no}"]', f'a[href*="logNo={log_no}"]'):
         try:
             loc = fr.locator(sel)
-            if not loc.count():
-                continue
-            a = loc.first
-            row = None
-            for anc in ('xpath=ancestor::li[1]', 'xpath=ancestor::tr[1]',
-                        'xpath=ancestor::div[contains(@class,"item")][1]'):
-                try:
-                    cand = a.locator(anc).first
-                    if cand.count():
-                        row = cand
-                        break
-                except Exception:  # noqa: BLE001
-                    continue
-            return a, row
+            for i in range(min(loc.count(), 8)):
+                anchors.append(loc.nth(i))
         except Exception:  # noqa: BLE001
             continue
-    return None, None
+    best = None
+    for a in anchors:
+        row = None
+        for anc in ('xpath=ancestor::li[1]', 'xpath=ancestor::tr[1]',
+                    'xpath=ancestor::div[contains(@class,"item")][1]'):
+            try:
+                cand = a.locator(anc).first
+                if cand.count():
+                    row = cand
+                    break
+            except Exception:  # noqa: BLE001
+                continue
+        title = row_title(row, a)
+        if best is None or len(title) > len(best[2]):
+            best = (a, row, title)
+    if best is None:
+        return None, None
+    return best[0], best[1]
 
 
 def find_delete_button(scope):
@@ -906,11 +946,15 @@ def delete_posts(page, blog_id: str, log_nos: list[str], *, dry: bool = False, e
         if a is None:
             items.append(it)
             continue
-        try:
-            it["title"] = (a.inner_text() or "").strip()[:80]
-        except Exception:  # noqa: BLE001
-            it["title"] = ""
-        if expect_title and expect_title not in it["title"]:
+        it["title"] = row_title(row, a)
+        row_text = ""
+        if row is not None:
+            try:
+                row_text = re.sub(r"\s+", " ", row.inner_text() or "")
+            except Exception:  # noqa: BLE001
+                row_text = ""
+        if expect_title and (expect_title not in it["title"]) and (expect_title not in row_text):
+            it["row_text"] = row_text[:120]
             it["status"] = "title_mismatch"
             items.append(it)
             continue

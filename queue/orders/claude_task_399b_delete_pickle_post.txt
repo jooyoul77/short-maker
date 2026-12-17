@@ -1,0 +1,7 @@
+# #399b — 네이버 12/13 「AI 비서 피클 사용 후기 | 매일 새벽 4시 초기화…」 내리기 (주열님 "피클 글도 내리자")
+# 1차(399)는 행 제목을 '수정' 버튼 글자로 읽어 title_mismatch 로 멈췄다. row_title() 수정 후 재실행.
+# 대상 logNo 224514742702 · 삭제 판정 post_alive() 404 · --expect-title '피클'
+DIRECT_SCRIPT: naver_blog_poster.py
+DIRECT_ARGS: ["--delete", "224514742702", "--expect-title", "피클"]
+DIRECT_TIMEOUT: 900
+DIRECT_NAME: 399b_delete_pickle_post

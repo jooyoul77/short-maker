@@ -1,0 +1,8 @@
+# #399b — 네이버 12/15 「위생마스크 vs 보건용 마스크 차이와 올바른 착용법」 삭제 (주열님 "마스크는 다 지우고")
+# 1차(399)는 행 제목을 '수정' 버튼 글자로 읽어 title_mismatch 로 멈췄다(삭제 0건 · 안전장치 정상 동작).
+# 399b 에서 naver_blog_poster.row_title() 이 행에서 '가장 긴 링크 글자'를 제목으로 고르게 고쳤다.
+# 대상 logNo 224516883419 · 삭제 판정 post_alive() 404 · --expect-title '위생마스크'
+DIRECT_SCRIPT: naver_blog_poster.py
+DIRECT_ARGS: ["--delete", "224516883419", "--expect-title", "위생마스크"]
+DIRECT_TIMEOUT: 900
+DIRECT_NAME: 399b_delete_hygiene_mask
