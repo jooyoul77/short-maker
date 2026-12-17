@@ -966,8 +966,14 @@ def write_srt(overlays: dict[str, dict], path: Path) -> Path:
         return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
 
     rows, n = [], 1
-    for key in sorted(overlays, key=lambda k: ((overlays[k].get("enter") or {}).get("at") or 0.0)):
-        ov = overlays[key]
+    # parse_overlays 는 같은 자막을 shot_id 키와 '#i' 키 두 곳에 담는다 -> 한 번만 쓴다
+    uniq, seen = [], set()
+    for ov in overlays.values():
+        if id(ov) in seen:
+            continue
+        seen.add(id(ov))
+        uniq.append(ov)
+    for ov in sorted(uniq, key=lambda o: float((o.get("enter") or {}).get("at") or 0.0)):
         if not str(ov.get("content") or "").strip():
             continue
         start = float((ov.get("enter") or {}).get("at") or 0.0)

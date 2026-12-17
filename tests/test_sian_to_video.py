@@ -157,6 +157,7 @@ def test_write_srt_orders_and_formats(tmp_path):
     ]})
     p = s2v.write_srt(ov, tmp_path / "x.srt")
     body = p.read_text(encoding="utf-8")
+    assert body.count("하나") == 1 and body.count("둘") == 1   # 같은 자막을 두 번 쓰지 않는다
     assert body.index("하나") < body.index("둘")
     assert "00:00:01,000 --> 00:00:02,500" in body
     assert "킥 · 둘" in body
