@@ -6933,12 +6933,18 @@
     "qk_57265475dfb78935": {
       "name": "claude_task_395_blog_fail_reason_impl.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:8648:2026-12-16T00:51:14",
+        "pid": 8648,
+        "acquired_at": "2026-12-17 11:09:36",
+        "expires_at": "2026-12-17 11:19:36",
+        "renewed_at": "2026-12-17 11:09:36"
+      },
       "created_at": "2026-12-17 11:09:33",
-      "updated_at": "2026-12-17 11:09:33",
+      "updated_at": "2026-12-17 11:09:36",
       "pending_since": "2026-12-17 11:09:33",
       "next_retry_at": null,
       "last_error": null,
