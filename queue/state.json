@@ -7196,12 +7196,18 @@
     "qk_274c978eff743bc6": {
       "name": "claude_task_400_naver_1030_approve_publish.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:8648:2026-12-16T00:51:14",
+        "pid": 8648,
+        "acquired_at": "2026-12-17 13:12:43",
+        "expires_at": "2026-12-17 13:22:43",
+        "renewed_at": "2026-12-17 13:12:43"
+      },
       "created_at": "2026-12-17 13:12:40",
-      "updated_at": "2026-12-17 13:12:40",
+      "updated_at": "2026-12-17 13:12:43",
       "pending_since": "2026-12-17 13:12:40",
       "next_retry_at": null,
       "last_error": null,
