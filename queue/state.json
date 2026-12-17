@@ -7170,12 +7170,18 @@
     "qk_72be79c85667a525": {
       "name": "claude_task_399c_delete_pickle_post.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:8648:2026-12-16T00:51:14",
+        "pid": 8648,
+        "acquired_at": "2026-12-17 13:03:26",
+        "expires_at": "2026-12-17 13:13:26",
+        "renewed_at": "2026-12-17 13:03:26"
+      },
       "created_at": "2026-12-17 13:02:13",
-      "updated_at": "2026-12-17 13:02:13",
+      "updated_at": "2026-12-17 13:03:26",
       "pending_since": "2026-12-17 13:02:13",
       "next_retry_at": null,
       "last_error": null,
