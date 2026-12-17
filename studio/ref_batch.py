@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse, json, os, sys
 from datetime import datetime
 from pathlib import Path
-from studio import radar_db, ref_analyze, ref_db
+from studio import radar_db, ref_analyze, ref_db, ref_trends
 from studio.core.paths import ROOT
 
 DEFAULT_LIMIT = 3
@@ -129,10 +129,17 @@ def pick(items, *, min_views: int = DEFAULT_MIN_VIEWS, limit: int = DEFAULT_LIMI
             break
     return out
 
-def select_targets(*, limit: int = DEFAULT_LIMIT, min_views: int = DEFAULT_MIN_VIEWS, days=None, min_duration: float = DEFAULT_MIN_DURATION, max_duration: float = DEFAULT_MAX_DURATION, exists=None, top=None) -> list[dict]:
+def select_targets(*, limit: int = DEFAULT_LIMIT, min_views: int = DEFAULT_MIN_VIEWS, days=None, min_duration: float = DEFAULT_MIN_DURATION, max_duration: float = DEFAULT_MAX_DURATION, exists=None, top=None, category=None, cats=None) -> list[dict]:
     if exists is None:
         exists = ref_db.record_exists
     kw = dict(min_views=min_views, limit=limit, exists=exists, min_duration=min_duration, max_duration=max_duration)
+    if category and category != 'all':
+        pool = category_candidates(cats if cats else load_categories(), category,
+                                   limit=max(int(limit) * 10, EXPAND_FETCH_LIMIT), min_views=min_views, days=days, top=top)
+        got = pick(pool, **kw)
+        for item in got:
+            item['category'] = category
+        return got
     got = pick(candidates(limit=limit, min_views=min_views, days=days, top=top), **kw)
     if len(got) < limit:
         got = pick(candidates(limit=limit, min_views=min_views, days=days, top=top, fetch_limit=EXPAND_FETCH_LIMIT), **kw)
@@ -357,6 +364,87 @@ def _remotion_points(rec) -> str:
     line = '- 👉 Remotion 적용 포인트: 훅=' + hook_s + ' · 권장 블록=' + blocks + ' · 핵심 패턴=' + pattern
     return _clip(line, 220)
 
+# ------------------------------------------------------------------ #384 카테고리 정본·급상승 키워드
+CATEGORIES_PATH = ROOT / 'config' / 'ref_categories.json'
+CATEGORY_MAP_PATH = ROOT / 'data' / 'ref_batch' / 'ref_category_map.json'
+DEFAULT_PER_CATEGORY = 1
+TRENDS_TOP_N = 5
+
+
+def load_categories(path=None) -> dict:
+    """config/ref_categories.json 읽기. 실패하면 예외 없이 빈 정본 -> 단일 목록으로 동작."""
+    empty = {'order': [], 'categories': {}}
+    p = Path(path) if path else CATEGORIES_PATH
+    try:
+        data = json.loads(Path(p).read_text(encoding='utf-8'))
+    except (OSError, TypeError, ValueError):
+        print('[ref_batch] 카테고리 정본 없음 - 단일 목록으로 동작', file=sys.stderr)
+        return empty
+    order = data.get('order') if isinstance(data, dict) else None
+    categories = data.get('categories') if isinstance(data, dict) else None
+    if not isinstance(order, list) or not isinstance(categories, dict) or not order:
+        print('[ref_batch] 카테고리 정본 없음 - 단일 목록으로 동작', file=sys.stderr)
+        return empty
+    ids = [str(cid) for cid in order]
+    if any(not isinstance(categories.get(cid), dict) for cid in ids):
+        print('[ref_batch] 카테고리 정본 없음 - 단일 목록으로 동작', file=sys.stderr)
+        return empty
+    return {'order': ids, 'categories': categories}
+
+
+def _norm_kw(text) -> str:
+    return ' '.join(str(text or '').lower().split())
+
+
+def _kw_list(category) -> list[dict]:
+    """카테고리 키워드를 [{'keyword','region','lang'}] 로 정규화(문자열 항목도 허용)."""
+    out = []
+    items = category.get('keywords') if isinstance(category, dict) else None
+    for item in items or []:
+        if isinstance(item, str):
+            item = {'keyword': item}
+        if not isinstance(item, dict):
+            continue
+        kw = ' '.join(str(item.get('keyword') or '').split())
+        if kw:
+            out.append({'keyword': kw, 'region': item.get('region'), 'lang': item.get('lang')})
+    return out
+
+
+def category_candidates(cats, category, *, limit: int = DEFAULT_LIMIT, min_views: int = DEFAULT_MIN_VIEWS, days=None, top=None) -> list[dict]:
+    """카테고리 키워드별 후보를 모아 video_id 중복 제거 -> viral_score 내림차순. 모르는 카테고리는 빈 목록."""
+    if top is None:
+        top = radar_db.top_videos
+    categories = (cats or {}).get('categories') if isinstance(cats, dict) else None
+    if not isinstance(categories, dict) or not isinstance(categories.get(category), dict):
+        return []
+    merged: list[dict] = []
+    seen: set[str] = set()
+    for entry in _kw_list(categories[category]):
+        kw = entry['keyword']
+
+        def fetch(limit=limit, days=days, k=kw):
+            return top(keyword=k, limit=limit, days=days)
+        try:
+            rows = candidates(limit=limit, min_views=min_views, days=days, top=fetch)
+        except Exception as e:
+            print('[ref_batch] 카테고리 후보 조회 실패(' + kw + '): ' + str(e), file=sys.stderr)
+            rows = []
+        for row in rows or []:
+            vid = str(row.get('video_id') or '')
+            if not vid or vid in seen:
+                continue
+            seen.add(vid)
+            item = dict(row)
+            item['keyword'] = kw
+            item['region'] = entry.get('region')
+            if entry.get('lang'):
+                item['lang'] = entry['lang']
+            merged.append(item)
+    merged.sort(key=lambda x: (x.get('viral_score') or 0.0, int(x.get('views') or 0)), reverse=True)
+    return merged
+
+
 def run_batch(targets, *, limit: int = DEFAULT_LIMIT, analyze=None, dry_run: bool = False, db_path=None, db_dir=None) -> dict:
     targets = list(targets)[:max(0, limit)]
     if dry_run:
@@ -434,7 +522,113 @@ def _facts(rec) -> list[str]:
     ]
     return lines
 
-def render_summary(records, *, generated_at=None, top_n: int = 10) -> str:
+def load_category_map(path=None) -> dict:
+    """요약 카테고리 sidecar(video_id -> {category, region, keyword}) 읽기. 실패는 빈 dict."""
+    p = Path(path) if path else CATEGORY_MAP_PATH
+    try:
+        data = json.loads(Path(p).read_text(encoding='utf-8'))
+    except (OSError, TypeError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def save_category_map(mapping, path=None) -> None:
+    """기존 항목과 병합해 최근 500개만 남긴다. 실패는 조용히 넘긴다(best-effort)."""
+    p = Path(path) if path else CATEGORY_MAP_PATH
+    try:
+        current = load_category_map(p)
+        if isinstance(mapping, dict):
+            for key, value in mapping.items():
+                current[str(key)] = value
+        if len(current) > 500:
+            current = dict(list(current.items())[-500:])
+        _atomic(Path(p), json.dumps(current, ensure_ascii=False, indent=1))
+    except Exception:
+        pass
+
+
+def _clip_cell(value, n: int = 90) -> str:
+    text = ' '.join(str(value if value is not None else '').replace('|', '/').split())
+    if not text:
+        return '-'
+    return text if len(text) <= n else text[:n - 1].rstrip() + '…'
+
+
+def trends_section(payload, cats, *, top_n: int = TRENDS_TOP_N) -> list[str]:
+    """요약 md 맨 위 '오늘 뜨는 키워드' 표(3열). payload 가 None 이어도 예외 없이 헤더+'-' 행."""
+    lines: list[str] = ['## 오늘 뜨는 키워드', '']
+    if isinstance(payload, dict):
+        lines.append('- 수집: ' + str(payload.get('at') or '-') + ' · 출처: 구글 트렌드(KR/US/JP) + 유튜브 자동완성')
+    else:
+        lines.append('- 수집 실패 — 아래 참고 영상 수집은 정상 진행')
+    lines.append('')
+    lines.append('| 카테고리 | 급상승 키워드 TOP ' + str(top_n) + ' | 출처 |')
+    lines.append('|---|---|---|')
+    order = [str(cid) for cid in ((cats or {}).get('order') or [])]
+    categories = (cats or {}).get('categories') or {}
+    if not order:
+        lines.append('- 카테고리 정본 없음')
+        lines.append('')
+        return lines
+    for cid in order:
+        cat = categories.get(cid) or {}
+        title = _clip_cell(cat.get('title') or cid)
+        data = ((payload or {}).get('categories') or {}).get(cid) or {}
+        kws = [str(k.get('keyword')) for k in (data.get('keywords') or []) if isinstance(k, dict) and k.get('keyword')][:top_n]
+        sources = [str(s) for s in (data.get('sources') or []) if s]
+        lines.append('| ' + title + ' | ' + (_clip_cell(' · '.join(kws)) if kws else '-') + ' | '
+                     + (_clip_cell(', '.join(sources)) if sources else '-') + ' |')
+    errors = (payload or {}).get('errors') if isinstance(payload, dict) else None
+    if errors:
+        lines.append('> 키워드 수집 일부 실패 ' + str(len(errors)) + '건(영상 수집은 정상)')
+    lines.append('')
+    return lines
+
+
+def _cat_entry(cat_map, video_id) -> tuple:
+    entry = cat_map.get(str(video_id)) if isinstance(cat_map, dict) else None
+    if isinstance(entry, dict):
+        cid = entry.get('category')
+        return (str(cid) if cid else None), entry.get('region'), entry.get('keyword')
+    if isinstance(entry, str) and entry:
+        return entry, None, None
+    return None, None, None
+
+
+def _cat_suffix(region, keyword) -> str:
+    parts = [str(x) for x in (region, keyword) if x]
+    return (' · ' + '/'.join(parts)) if parts else ''
+
+
+def _record_block(rec, n: int, *, head: str = '##', suffix: str = '') -> list[str]:
+    rec = rec if isinstance(rec, dict) else {}
+    src = rec.get('source')
+    src = src if isinstance(src, dict) else {}
+    title = src.get('title') or '-'
+    video_id = src.get('video_id') or '-'
+    try:
+        views = int(src.get('views') or 0)
+    except (TypeError, ValueError):
+        views = 0
+    duration_sec = src.get('duration_sec')
+    if duration_sec is None:
+        duration_sec = '-'
+    channel_title = src.get('channel_title') or '-'
+    lines = [head + ' ' + str(n) + '. ' + str(title),
+             '- `' + str(video_id) + '` · 조회 ' + format(views, ',') + '회 · ' + str(duration_sec) + '초 · '
+             + str(channel_title) + suffix]
+    lines.extend(_facts(rec))
+    lines.append('')
+    lines.append('| 시간(초) | 화면·대비 구성 | 실제 자막·강조 | 차용 이미지/자료 + 왜 썼는지(이유) | 사운드·호흡 |')
+    lines.append('|---|---|---|---|---|')
+    for row in _timeline_rows(rec):
+        lines.append('| ' + ' | '.join(row[k] for k in ('time', 'screen', 'caption', 'media', 'sound')) + ' |')
+    lines.append(_remotion_points(rec))
+    lines.append('')
+    return lines
+
+
+def render_summary(records, *, generated_at=None, top_n: int = 10, trends=None, cats=None, cat_map=None) -> str:
     if generated_at is None:
         generated_at = _now()
     records = list(records or [])
@@ -448,33 +642,40 @@ def render_summary(records, *, generated_at=None, top_n: int = 10) -> str:
         '- 출처: `data/ref_pipeline.db` (3축 분석은 무료 모델 체인, 클로드 0회)',
         '',
     ]
+    if trends is not None:
+        lines.extend(trends_section(trends, cats if isinstance(cats, dict) else {}))
     if not records:
         lines.append('> 아직 분석된 레퍼런스가 없습니다. 첫 배치가 끝나면 이 파일이 채워집니다.')
-    else:
+    elif not (isinstance(cat_map, dict) and cat_map):
         for i, rec in enumerate(records[:top_n], start=1):
-            src = (rec.get('source') or {}) if isinstance(rec, dict) else {}
-            if not isinstance(src, dict):
-                src = {}
-            title = src.get('title') or '-'
-            video_id = src.get('video_id') or '-'
-            try:
-                views = int(src.get('views') or 0)
-            except (TypeError, ValueError):
-                views = 0
-            duration_sec = src.get('duration_sec')
-            if duration_sec is None:
-                duration_sec = '-'
-            channel_title = src.get('channel_title') or '-'
-            lines.append('## ' + str(i) + '. ' + str(title))
-            lines.append('- `' + str(video_id) + '` · 조회 ' + format(views, ',') + '회 · ' + str(duration_sec) + '초 · ' + str(channel_title))
-            lines.extend(_facts(rec))
+            lines.extend(_record_block(rec, i))
+    else:
+        categories = (cats or {}).get('categories') or {}
+        order = [str(cid) for cid in ((cats or {}).get('order') or [])]
+        grouped: dict[str, list] = {}
+        extra: list = []
+        for rec in records[:top_n]:
+            src = rec.get('source') if isinstance(rec, dict) else {}
+            src = src if isinstance(src, dict) else {}
+            cid, region, keyword = _cat_entry(cat_map, src.get('video_id'))
+            if cid in order:
+                grouped.setdefault(cid, []).append((rec, region, keyword))
+            else:
+                extra.append((rec, region, keyword))
+        for cid in order:
+            items = grouped.get(cid) or []
+            if not items:
+                continue
+            title = str((categories.get(cid) or {}).get('title') or cid)
+            lines.append('## ' + title + ' (' + str(len(items)) + '건)')
             lines.append('')
-            lines.append('| 시간(초) | 화면·대비 구성 | 실제 자막·강조 | 차용 이미지/자료 + 왜 썼는지(이유) | 사운드·호흡 |')
-            lines.append('|---|---|---|---|---|')
-            for row in _timeline_rows(rec):
-                lines.append('| ' + ' | '.join(row[k] for k in ('time', 'screen', 'caption', 'media', 'sound')) + ' |')
-            lines.append(_remotion_points(rec))
+            for i, (rec, region, keyword) in enumerate(items, start=1):
+                lines.extend(_record_block(rec, i, head='###', suffix=_cat_suffix(region, keyword)))
+        if extra:
+            lines.append('## 기타 (' + str(len(extra)) + '건)')
             lines.append('')
+            for i, (rec, region, keyword) in enumerate(extra, start=1):
+                lines.extend(_record_block(rec, i, head='###', suffix=_cat_suffix(region, keyword)))
     lines.append('> 이 파일은 `python -m studio.ref_batch` 가 매번 새로 씁니다.')
     return '\n'.join(lines) + '\n'
 
@@ -547,25 +748,62 @@ def main(argv=None) -> int:
     p.add_argument('--summary-top', type=int, default=10)
     p.add_argument('--min-duration', type=float, default=DEFAULT_MIN_DURATION)
     p.add_argument('--max-duration', type=float, default=DEFAULT_MAX_DURATION)
+    p.add_argument('--category', type=str, default='all')
+    p.add_argument('--per-category', type=int, default=DEFAULT_PER_CATEGORY)
+    p.add_argument('--no-trends', action='store_true')
+    p.add_argument('--categories-file', type=str, default=None)
     a = p.parse_args(argv)
     if a.radar_db:
         os.environ['RADAR_DB'] = a.radar_db
     if a.limit < 1:
         print('[ref_batch] --limit 은 1 이상')
         return 2
+    if a.per_category < 1:
+        print('[ref_batch] --per-category 은 1 이상')
+        return 2
+    cats = load_categories(a.categories_file)
+    if a.category != 'all' and a.category not in cats['categories']:
+        print('[ref_batch] 모르는 카테고리: ' + str(a.category))
+        return 2
+    picked: list[dict] = []
     if a.urls is not None:
         targets = parse_urls(a.urls)
         if not targets:
             print('[ref_batch] --urls 가 비었음')
             return 2
     else:
-        sel = select_targets(limit=a.limit, min_views=a.min_views, days=a.days, min_duration=a.min_duration, max_duration=a.max_duration, exists=lambda v: ref_db.record_exists(v, db_path=a.db, db_dir=a.db_dir))
-        targets = [x['video_id'] for x in sel]
+        if a.category == 'all' and cats['order']:
+            for cid in cats['order']:
+                remain = a.limit - len(picked)
+                if remain <= 0:
+                    break
+                picked.extend(select_targets(category=cid, limit=min(a.per_category, remain), min_views=a.min_views,
+                                             days=a.days, min_duration=a.min_duration, max_duration=a.max_duration,
+                                             exists=lambda v: ref_db.record_exists(v, db_path=a.db, db_dir=a.db_dir), cats=cats))
+        else:
+            picked = select_targets(category=None if a.category == 'all' else a.category, limit=a.limit,
+                                    min_views=a.min_views, days=a.days, min_duration=a.min_duration,
+                                    max_duration=a.max_duration,
+                                    exists=lambda v: ref_db.record_exists(v, db_path=a.db, db_dir=a.db_dir), cats=cats)
+        targets = [x['video_id'] for x in picked]
     targets = targets[:a.limit]
+    mapping = load_category_map()
+    for item in picked:
+        vid = str(item.get('video_id') or '')
+        if vid:
+            mapping[vid] = {'category': item.get('category'), 'region': item.get('region'), 'keyword': item.get('keyword')}
+    payload = None
     if a.dry_run:
         print('[ref_batch] dry_run 계획 %d건: %s' % (len(targets), ', '.join(targets) or '-'))
         print('[ref_batch] 요약 경로: ' + str(Path(a.out) if a.out else OUT_DIR / SUMMARY_NAME))
+        print('[ref_batch] 급상승 키워드: dry-run 이라 생략')
         return 0
+    if not a.no_trends:
+        try:
+            payload = ref_trends.collect(cats)
+        except Exception as e:
+            print('[ref_batch] 급상승 키워드 수집 실패: ' + type(e).__name__ + ': ' + str(e))
+            payload = None
     res = run_batch(targets, limit=a.limit, db_path=a.db, db_dir=a.db_dir)
 
     recs = []
@@ -577,7 +815,9 @@ def main(argv=None) -> int:
         rec = ref_db.load_record(r['video_id'], db_dir=a.db_dir)
         if rec is not None:
             recs.append(rec)
-    md = render_summary(recs, top_n=a.summary_top)
+    if picked:
+        save_category_map({k: v for k, v in mapping.items() if k in {str(x.get('video_id') or '') for x in picked}})
+    md = render_summary(recs, top_n=a.summary_top, trends=payload, cats=cats, cat_map=mapping)
     try:
         w = write_summary(md, out=a.out, drive_dir=None if a.no_drive else resolve_drive_dir(a.drive_dir))
     except Exception as e:
