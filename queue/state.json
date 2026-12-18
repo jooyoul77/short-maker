@@ -8458,12 +8458,18 @@
     "qk_0fe4bcdb44d92c2a": {
       "name": "claude_task_436_yeouido_v2_relight.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:26384:2026-12-18T04:09:45",
+        "pid": 26384,
+        "acquired_at": "2026-12-18 19:01:50",
+        "expires_at": "2026-12-18 19:11:50",
+        "renewed_at": "2026-12-18 19:01:50"
+      },
       "created_at": "2026-12-18 19:01:48",
-      "updated_at": "2026-12-18 19:01:48",
+      "updated_at": "2026-12-18 19:01:50",
       "pending_since": "2026-12-18 19:01:48",
       "next_retry_at": null,
       "last_error": null,
