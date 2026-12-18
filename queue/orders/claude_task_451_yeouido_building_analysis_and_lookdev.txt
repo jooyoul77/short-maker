@@ -1,0 +1,59 @@
+# 작업 #451 — 여의도 건물별 실사 외벽 재질 분석표(`docs/reports/451_yeouido_building_textures.md`) → 룩데브 1단계(중립광·발광 0) `yeouido_canyon_day_pbr_v1` 구현·스틸·MP4 + `watch_yeouido_canyon_day_pbr.bat`
+
+작성: 금떵이 2026-12-18 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash
+성격: **조사·문서 1건 + 코드 작성·검증·렌더 1건.** 2단계로 나눠서 Phase 1(분석표)은 먼저 커밋·푸시한다.
+> 목표 기준선(타협 금지): `docs/reports/451_yeouido_refs/main_ref_abrar_quality_bar.jpg` = 아브라르(`4nPSwmwsa7g`) 시네마틱 실사 도시("MAIN REF") 수준의 디테일·질감·깊이감. "로우폴리·클레이니까 이 정도면 됐다" 식의 타협 금지. 실제 건축물의 재질·비율·색·노후를 근거로 뽑는다.
+
+## 0. 규칙 (고정)
+- 참고 이미지(리포에 커밋돼 있음, Read로 직접 볼 것): `docs/reports/451_yeouido_refs/` — `yeouido_ref_aerial.jpg`(여의도 항공 실사), `crop_parc1_ifc.jpg`(파크원 붉은 메가프레임+블루 유리, 뒤 IFC), `crop_old_office_left.jpg`(여의도 구축 오피스 격자창), `crop_right_midrise.jpg`(여의대로변 중저층: 청록 유리+흰 띠, 주황 벽돌, 회백 석재), `naver_yeouido_sat.jpg`(네이버 위성지도), `main_ref_abrar_quality_bar.jpg`(MAIN REF). 구도 기준 스틸: `docs/reports/447_yeouido_canyon_clay_v2_stills/yeouido_canyon_clay_v2_f0001.png`.
+- 쓰기 허용: `D:\tools\3d-studio\` 아래, 리포의 `scripts/three3d_live_macro/bundle/**`(**새 블록 파일·새 레시피·새 bat 추가만**), `scripts/three3d_yeouido_canyon_day_pbr_install.py`(신규), `docs/reports/451_*`.
+- **금지**: 기존 `yeouido_canyon_clay_v1`·`yeouido_canyon_clay_v2`·`yeouido_canyon_night_v1` 레시피와 그 전용 블록(`s1_canyon_*`, `s2_canyon_night_*`, `s3_canyon_night_*`, `s2_clay_blueprint`) 수정, 기존 설치 스크립트(`scripts/three3d_yeouido_canyon_night_install.py` 등) 수정, `short_23`·`rendered/`·다른 워커·일정·`queue/**` 스테이징·커밋, `git add -A`, `git push --force`, `.env` 열람·출력, 유료 API. 콘솔 출력·에코에 이모지·`→` 금지(화살표는 `->`).
+- 외부 텍스처는 **CC0만**(ambientCG/Poly Haven). 새로 받으면 `D:\tools\3d-studio\assets\` 에만 넣고 출처·라이선스를 보고서에 적는다(`assets/catalog.json` 갱신은 기존 `build_catalog.py`). 네트워크 다운로드가 막히면 절차 셰이더 폴백으로 진행하고 그 사실을 적는다.
+- 기존 보유 CC0(확인): `D:\tools\3d-studio\assets\catalog.json` — `acg_Facade001/006/009/017/018A/021A_2K-JPG`, `acg_Asphalt033_2K-JPG`, `ph_asphalt_02_2K`, `ph_concrete_floor_worn_001_2K`, `ph_slab_tiles_2K`, `ph_slate_floor_2K`, `acg_Marble016_2K-JPG`, `ph_white_plaster_02_2K`, `acg_Clay005_2K-JPG`, `acg_Metal034/048A/042A/007/009/049A/038_2K-JPG`, HDRI `ph_wide_street_01`(city_day) 등.
+- 상한: **클로드 45턴 · 전체 90분**(Phase 1 약 15~20분, Phase 2 약 60분). 워커 `--max-turns 50` 이니 탐색·재읽기 최소화. 같은 파일을 두 번 읽지 않는다. Bash 도구 타임아웃 최대 2400000ms.
+
+## 1. Phase 1 — 먼저: 실제 건물 조사 + 분석표 (끝나면 바로 커밋·푸시)
+1. **구도 안 건물 파악**: `scripts/three3d_live_macro/bundle/live_macro_bridge/macros/recipes/yeouido_canyon_clay_v2.json` 의 1단계 객체(타워 `bld_l1..l4`·`bld_r1..r4`, 원경 `far_a..g`, `backdrop_l/r`, 포디움 `plaza_l/r`, 도로 `street_*`)와 4단계 카메라(`[0,-200,145]`→`[0,65,72]`, 30.5mm, 1080x1920)로 각 건물의 위치·높이·층수·스타일(`parc1_exo`/`grid`/`mega`/`diagrid`/`stepped`)을 표로 정리.
+2. **실제 여의도 건물 매칭**: `scripts/three3d_live_macro/bundle/assets/osm/yeouido_buildings.json`(OSM 좌표·이름)으로 실제 여의도 좌표·이름과 대조해 건물별 대응을 정한다. 1차 사실(금떵이 확인, 출처: ifcseoul.com·위키·기사):
+   - **파크원(Parc.1)** — 여의도동 118(여의도역·더현대 서울 인접). 오피스 2개동(69층 333m / 53층 313m) + 8층 리테일(더현대 서울) + 31층 호텔. 리처드 로저스/RSHP 설계. **모서리 8개 메가칼럼 + 메가브레이스(X자 가새)를 밖으로 노출한 딥레드 철골 메가프레임**(단청 자적색), 그 사이는 **블루·청록 반사 커튼월**(층마다 가는 수평 스팬드럴 밴드). → 구도 `bld_l2`(215m, `parc1_exo`)의 레퍼런스.
+   - **IFC 서울** — 국제금융로 10. One IFC 32층 184.5m, Two IFC 29층 175.5m, Three IFC 55~56층 284m, 콘래드 서울 38층 199.4m, IFC몰(지하). 아키텍토니카 "크리스털" 형상, **3m 통유리 저철분 커튼월**, 짙은 청회색/청록 반사 유리. → `bld_r3`(178m)·`bld_r1`(146m)·`bld_l4`(164m diagrid) 계열 신축 커튼월 타워 레퍼런스.
+   - **전경련회관(FKI타워)** — 50층 245.47m, 애드리안 스미스 설계, 물결/접이식 커튼월 + 태양광 핀. → 위 신축 커튼월 타워의 보조 레퍼런스(사선 리듬).
+   - **63빌딩(63스퀘어)** — 여의도동 60, 60층 249m(첨탑 274m), **금빛 반사유리 14,000장(금박 박막, 반사율 45%)**. → `far_*` 원경 스카이라인의 시그니처.
+   - **여의대로·국제금융로변 구축·중형 오피스**(항공사진 좌측 전경의 베이지·회색 격자창 타워들, 우측 중저층의 KDB풍 청록 유리+흰 띠 건물·주황 벽돌 건물·회백 석재 빌딩) → `bld_l1`(112m)·`bld_r2`(106m)·`bld_l3`(120m)·`bld_r4`(154m stepped) 및 `backdrop_l/r`(30~96m) 레퍼런스.
+   - **저층 상가·포디움**(`plaza_l/r`, 13.2m) → 더현대 서울/IFC몰 지상부·여의도 상가의 어두운 석재 기둥 + 1층 대형 쇼윈도 유리.
+3. **실사 조사(WebSearch/WebFetch)**: 건물별 외벽 재질, 색감, 창문 비율(WWR), 멀리언·스팬드럴 모듈(m), 층고(m), 노후·오염 특성을 공식 소개·위키·기사·실사 사진으로 확인하고 출처 URL을 적는다.
+4. **레퍼런스 사진 색 채집**: `yeouido_ref_aerial.jpg`/크롭에서 부위별 대표 hex를 직접 샘플링해 적는다(1차 대략값, 재확인·보정: 파크원 레드 `#6B1420~#8E2432`, 유리 반사 `#1E5C86~#2C6B8F`, 그늘 유리 `#0E2238~#193C6E`, IFC 유리 `#06213A~#204866`, 구축 오피스 벽 `#575B67~#7A8392`, 창 `#060D1C~#1D2C41`, 청록 유리 `#253640~#3D5966`, 흰 띠 `#CACAC4`, 주황 벽돌 `#D97D53`).
+5. **산출 `docs/reports/451_yeouido_building_textures.md`**:
+   - (a) 구도 ID ↔ 실제 건물 매칭표(위치·높이·층수·스타일 포함),
+   - (b) 건물별 외벽 재질 분석표: 실제 재질·주 색(hex)·제안 roughness/metallic·IOR·WWR·창 모듈·멀리언/스팬드럴·층고·그라임/노후,
+   - (c) 텍스처 매핑 계획표(건물 ID 별: 기존 CC0 자산 ID / 추가로 받을 CC0 후보: ambientCG `PaintedMetal004`(빨간 도장 금속), `Facade022A/023A/024A/025A`, `Concrete034/036/046`, `Tiles138`, Poly Haven 강철·화강암 후보 등 / 절차 셰이더),
+   - (d) `D:\tools\3d-studio\assets\` 에 없는 질감 목록과 대안,
+   - (e) 아브라르 MAIN REF 대비 디테일 체크리스트(창틀 안쪽 단차·스팬드럴·코니스·판넬 줄눈·오염 흐름·노출 콘크리트·옥상 설비·반사).
+6. **Phase 1 커밋·푸시**:
+```bash
+cd /d/shorts-maker && git pull --ff-only
+git add docs/reports/451_yeouido_building_textures.md
+git commit -m "docs(451): 여의도 건물별 실사 외벽 재질 분석표"
+git pull --rebase --autostash origin main && git push origin main && git log --oneline -1
+```
+
+## 2. Phase 2 — 룩데브 1단계 구현: `yeouido_canyon_day_pbr_v1` (분석표 그대로)
+- **원칙 — 발광 0 · 중립광**: 창문 Emission·가로등 포인트라이트·네온/간판·노을 색조·Bloom/Glare·색 볼륨 헤이즈 **전부 OFF**. 오직 (i) 월드 균일 중립 백색 환경광(색 `#FFFFFF` 또는 `#F4F6FA`, Strength 1.0 내외 — 기존 `s3.world_ambient` 재사용 가능) + (ii) 그림자 확인용 약한 중립 흰 태양광 1개(`s3.light`, energy 0.8~1.5 W/m², color `#FFFFFF`, angle_deg 1~2, 사선 35~55°, use_shadow true). `s3.color_management` AgX·look `None`·exposure 0.0. `s3.eevee` raytracing ON, TAA 48~64. `s3.canyon_night_lights`·`s3.canyon_night_compositor`·`s3.volume_fog`·`s1.canyon_night_glow` 는 **넣지 않는다**.
+- **1단계 지오메트리**: `yeouido_canyon_night_v1.json` 1단계 1~36번 명령을 그대로 복사(37~40번 `s1.canyon_night_glow` 제외). **4단계 카메라·프레임도 그대로**(`s4.camera` [0,-200,145]→[0,65,72] 30.5mm, `s4.frame_range` 1080x1920·30fps·1~150).
+- **2단계 재질 — 분석표대로 건물마다 실제 재질**:
+  - 새 블록 `s2.canyon_day_facade` (`scripts/three3d_live_macro/bundle/live_macro_bridge/macros/blocks/s2_canyon_day_facade.py`, id `s2.canyon_day_facade`) 를 `s2_canyon_night_facade.py` 를 템플릿으로 신규 작성(기존 night 블록 수정 금지). 모드: `parc1`(딥레드 노출 메가프레임 `#6B1420` metallic 0.7~0.85 roughness 0.3~0.4 + 청록·블루 저반사 커튼월 유리 roughness 0.06~0.08 IOR 1.52 + 얇은 수평 스팬드럴 밴드), `curtain`(신축 커튼월: 청회색·은회색 반사 유리 `#1E2C3A` roughness 0.06 metallic 0.15 + 무광 알루미늄 멀리언/스팬드럴), `stone`(구축/중형 오피스: 베이지·회색 화강암/PC 콘크리트 판넬 벽 + 그리드 창문 셀만 움푹 들어간 어두운 유리), `podium`(어두운 현무암/석재 기둥 + 1층 투명감 있는 쇼윈도 유리). 카탈로그 CC0 PBR(색·roughness·metal·normal **만**; emission 맵 연결 금지!) 박스 투영 + Noise 그라임·AO·러프니스 변화·bump(Max Hay식) 레이어, 텍스처 없으면 절차 폴백. **emission 노드는 아예 만들지 않는다.**
+  - 그 밖의 표면(도로·차선·횡단보도·보도·중앙분리대·가로수·옥상·바닥·광장·간판박스·차량)은 기존 `s2.canyon_night_surface`(emission_strength 생략=0) · `s2.canyon_night_cars` 재사용 가능. 도로 `acg_Asphalt033` + 차선/횡단보도는 바랜 회백색 `#9BA0A6` roughness 0.65 emission 0. 가로수 `#243E26`. 차량 18대 낮 도장. `bld_l2_frame`=딥레드 메탈, `bld_l2_core`=블루·청록 커튼월 유리, 나머지 타워·원경·백드롭·포디움은 분석표 배정대로.
+- **산출 파일**: `.../recipes/yeouido_canyon_day_pbr_v1.json`, `.../blocks/s2_canyon_day_facade.py`, `scripts/three3d_yeouido_canyon_day_pbr_install.py`(night 설치 스크립트 복제·상수 교체: `RECIPE="yeouido_canyon_day_pbr_v1"`, `TASK_SCHEMA`, `STILL_PREFIX="yeouido_canyon_day_pbr_v1_f"`, `STILLS_DIR_NAME="451_yeouido_canyon_day_pbr_stills"`, `REPORT_NAME="451_yeouido_canyon_day_pbr_report.md"`, `VIDEO_NAME="yeouido_canyon_day_pbr_5s.mp4"`, `BLOCKS` 에 새 블록 추가, `recipe_smoke` 대상 교체; 확장 재설치 유지), `bundle/watch_yeouido_canyon_day_pbr.bat`(night bat 복제·레시피명 교체).
+- **검증·렌더**: `test_block`·`test_bridge` 실패 0 → `recipe_smoke` 새 레시피 20/20 + 기존 clay_v2·night_v1 회귀 통과 → 설치 스크립트 실행으로 **1080x1920 EEVEE 스틸 3컷(f0001/f0075/f0150) + 5초 MP4(1~150f, 50%, 32spp, h264)**. 스틸은 눈으로 확인(Read 1~2장)해 건물별 질감 차이가 보이는지 보고, 부족하면 최대 2회 튜닝.
+
+## 3. Phase 2 커밋·푸시
+```bash
+git add scripts/three3d_live_macro/bundle/live_macro_bridge/macros/blocks/s2_canyon_day_facade.py scripts/three3d_live_macro/bundle/live_macro_bridge/macros/recipes/yeouido_canyon_day_pbr_v1.json scripts/three3d_yeouido_canyon_day_pbr_install.py scripts/three3d_live_macro/bundle/watch_yeouido_canyon_day_pbr.bat docs/reports/451_yeouido_canyon_day_pbr_report.md docs/reports/451_yeouido_canyon_day_pbr_stills
+git commit -m "feat(3d): #451 여의도 룩데브 1단계 yeouido_canyon_day_pbr_v1 — 건물별 실사 PBR 재질(중립광·발광 0)"
+git pull --rebase --autostash origin main && git push origin main && git log --oneline -1
+```
+- MP4 가 10MB 넘으면 스틸·보고서만 커밋(파일은 지우지 않음). push 거절 시 `git pull --rebase --autostash origin main` 1회 재시도(force 금지). `queue/**` 커밋 금지.
+
+## 4. 최종 답변 (1회)
+- 맨 위 3줄 요약: ① 분석표 핵심(구도 ID→실제 건물명) ② 새 파일·커밋 해시 ③ 스틸/MP4 결과.
+- 그 아래 `RESULT {...}`(스크립트 출력 그대로)와 실패 항목·남은 일. 마지막 줄: `RESULT {...}`
