@@ -1,7 +1,7 @@
 # 448 — 여의도 빌딩 협곡 2단계 야경(`yeouido_canyon_night_v1`): 텍스처·발광·차량 불빛·Max Hay 레이어
 
 - 결과: **성공**
-- 시각: 2026-12-18T21:52:40+09:00 (KST) · 소요: 89.8초
+- 시각: 2026-12-18T21:58:34+09:00 (KST) · 소요: 96.9초
 - studio: `D:\tools\3d-studio`
 - blender: `D:\tools\3d-studio\blender-5.2.6-windows-x64\blender.exe`
 - recipe: `yeouido_canyon_night_v1` (4개 브리지 단계 · 82개 명령)
@@ -12,15 +12,16 @@
 | 단계 | 결과 | 핵심 수치 |
 |---|---|---|
 | 번들 복사 | OK | 32 files, sha match=True |
+| extension 재설치 (GUI용 api.py) | OK | zip 35835 bytes, installed=True |
 | driver 점검 | OK | list=True dry_run=True doctor=True |
 | test_block (headless) | OK | blocks 50, checks 51, failed 0 |
 | test_bridge (headless) | OK | passed 37 / failed 0 |
 | recipe_smoke `yeouido_canyon_night_v1` | OK | passed 20 / failed 0, commands 82/82, objects 152, materials 49 |
 | recipe_smoke `yeouido_canyon_clay_v2` (v2 호환) | OK | passed 20 / failed 0, commands 44/44, objects 82 |
 | recipe_smoke `yeouido_canyon_clay_v1` (v1 호환) | OK | passed 20 / failed 0, commands 35/35, objects 62 |
-| EEVEE 야경 스틸 3장 (1080×1920, f1/f75/f150) | OK | yeouido_canyon_night_v1_f0001.png (2523179 B, luma=0.11846, size=[1080, 1920]), yeouido_canyon_night_v1_f0075.png (2521404 B, luma=0.11829, size=[1080, 1920]), yeouido_canyon_night_v1_f0150.png (2520629 B, luma=0.11806, size=[1080, 1920]) |
-| 5초 차량 불빛 주행 MP4 (1-150f, 30fps) | OK | frames 150, yeouido_canyon_night_5s.mp4, 540×960, fps 30/1, duration 5.000000s, 217968 B, h264 |
-| GUI 스모크 (`run_recipe --all` + 카메라뷰 + `system.play`) | FAIL | rc=1, 12.6s, view_ok=True, play_ok=True |
+| EEVEE 야경 스틸 3장 (1080×1920, f1/f75/f150) | OK | yeouido_canyon_night_v1_f0001.png (2522898 B, luma=0.11846, size=[1080, 1920]), yeouido_canyon_night_v1_f0075.png (2521072 B, luma=0.11829, size=[1080, 1920]), yeouido_canyon_night_v1_f0150.png (2520597 B, luma=0.11806, size=[1080, 1920]) |
+| 5초 차량 불빛 주행 MP4 (1-150f, 30fps) | OK | frames 150, yeouido_canyon_night_5s.mp4, 540×960, fps 30/1, duration 5.000000s, 216672 B, h264 |
+| GUI 스모크 (`run_recipe --all` + 카메라뷰 + `system.play`) | OK | rc=0, 26.84s, view_ok=True, play_ok=True |
 
 ## 2. 2단계 야경 구현 내용
 
@@ -137,8 +138,8 @@
 - [x] external_images_resolve
 - [x] stage_snapshots_readable
 
-- stage durations(ms): {"1": {"total": 40, "ok": 40, "failed": 0, "duration_ms": 877}, "2": {"total": 31, "ok": 31, "failed": 0, "duration_ms": 878}, "3": {"total": 9, "ok": 9, "failed": 0, "duration_ms": 150}, "4": {"total": 2, "ok": 2, "failed": 0, "duration_ms": 36}}
-- final snapshot: `D:\tools\3d-studio\live_macro_bridge\snapshots\s_smoke_yeouido_canyon_night_v1_20261218_215113\0086_S4_SUCCESS.blend`
+- stage durations(ms): {"1": {"total": 40, "ok": 40, "failed": 0, "duration_ms": 888}, "2": {"total": 31, "ok": 31, "failed": 0, "duration_ms": 845}, "3": {"total": 9, "ok": 9, "failed": 0, "duration_ms": 144}, "4": {"total": 2, "ok": 2, "failed": 0, "duration_ms": 35}}
+- final snapshot: `D:\tools\3d-studio\live_macro_bridge\snapshots\s_smoke_yeouido_canyon_night_v1_20261218_215701\0086_S4_SUCCESS.blend`
 
 ## 6. 호환성 회귀 — v2 / v1 클레이 레시피 (20/20, 20/20 passed)
 
@@ -147,21 +148,21 @@
 
 ## 7. 스틸 (1080×1920 EEVEE, `render_background.py --background`)
 
-- frame 1 → `docs/reports/448_yeouido_canyon_night_stills/yeouido_canyon_night_v1_f0001.png` (2523179 bytes, sha256 3a134e238eabeeac…, luma=0.11846, size=[1080, 1920])
-- frame 75 → `docs/reports/448_yeouido_canyon_night_stills/yeouido_canyon_night_v1_f0075.png` (2521404 bytes, sha256 0ce8a4d00652ec03…, luma=0.11829, size=[1080, 1920])
-- frame 150 → `docs/reports/448_yeouido_canyon_night_stills/yeouido_canyon_night_v1_f0150.png` (2520629 bytes, sha256 721cff15fbff3431…, luma=0.11806, size=[1080, 1920])
-- render result: {"ok": true, "rendered": 3, "skipped": 0, "seconds": 12.173, "avg_seconds": 3.993, "resolution": [1080, 1920], "engine": "BLENDER_EEVEE"}
+- frame 1 → `docs/reports/448_yeouido_canyon_night_stills/yeouido_canyon_night_v1_f0001.png` (2522898 bytes, sha256 fb3c2dad026c2a67…, luma=0.11846, size=[1080, 1920])
+- frame 75 → `docs/reports/448_yeouido_canyon_night_stills/yeouido_canyon_night_v1_f0075.png` (2521072 bytes, sha256 f6ca52d5ab1b94a3…, luma=0.11829, size=[1080, 1920])
+- frame 150 → `docs/reports/448_yeouido_canyon_night_stills/yeouido_canyon_night_v1_f0150.png` (2520597 bytes, sha256 0b508b3c827f23dd…, luma=0.11806, size=[1080, 1920])
+- render result: {"ok": true, "rendered": 3, "skipped": 0, "seconds": 3.987, "avg_seconds": 1.261, "resolution": [1080, 1920], "engine": "BLENDER_EEVEE"}
 - raytracing fallback: False
 
 ## 8. 5초 차량 불빛 주행 MP4
 
-- `docs/reports/448_yeouido_canyon_night_stills/yeouido_canyon_night_5s.mp4` — 217968 B, sha256 abde295d339a196c…, codec h264, 540×960, fps 30/1, 150 frames, duration 5.000000s
-- 렌더: frames 1-150, resolution_percentage 50 (base [1080, 1920]), samples 32, 평균 0.327초/프레임, 총 52.06초, raytracing fallback False
+- `docs/reports/448_yeouido_canyon_night_stills/yeouido_canyon_night_5s.mp4` — 216672 B, sha256 0be93d296f5f9b89…, codec h264, 540×960, fps 30/1, 150 frames, duration 5.000000s
+- 렌더: frames 1-150, resolution_percentage 50 (base [1080, 1920]), samples 32, 평균 0.328초/프레임, 총 52.21초, raytracing fallback False
 - mean_luma 범위 0.11946 ~ 0.12036 (검은 프레임 없음), ffmpeg C:\Users\ohjoo\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.1-full_build\bin\ffmpeg.EXE
 
 ## 9. GUI 드라이버 스모크
 
-- ok=False · bridge_alive=True · driver_rc=1 (12.6s) · view_ok=True · play_ok=True
+- ok=True · bridge_alive=True · driver_rc=0 (26.84s) · view_ok=True · play_ok=True
 - play tail: `  "snapshot": null, /   "warnings": [] / }`
 
 ## 10. 주열님 실행 방법 (집 PC) — 더블클릭 1번
@@ -184,5 +185,6 @@ D:\tools\3d-studio\watch_yeouido_canyon_night.bat
 - Facade* / 콘크리트·아스팔트·보도 PBR은 `D:\tools\3d-studio\assets\catalog.json`에서 조회해 연결한다. 텍스처나 catalog가 없는 환경(Linux 샌드박스)에서는 경고만 남기고 절차적 PBR 폴백으로 오류 없이 통과한다.
 - 컴포지터 Glare Bloom은 가로등·헤드라이트·테일램프·창문·간판 발광에만 번짐을 준다.
 - 차량 불빛은 발광 메시(헤드라이트 백색, 테일램프 적색)이며, 1~150프레임 차량 주행 키프레임을 부모로 따라 움직인다.
+- 설치 스크립트가 `live/blender_profile` 확장(`live_macro_bridge`)도 다시 패킹·설치해 라이브 GUI 가 새 `api.py`(search_assets)를 쓰도록 맞춘다.
 
-RESULT {"assets_used": ["acg_Asphalt033_2K-JPG", "acg_Facade001_2K-JPG", "acg_Facade006_2K-JPG", "acg_Facade009_2K-JPG", "acg_Facade017_2K-JPG", "acg_Facade018A_2K-JPG", "acg_Facade021A_2K-JPG", "ph_concrete_floor_worn_001_2K", "ph_slab_tiles_2K"], "blocks": 50, "bridge_checks": "37/37", "car_kinds": {"bus": 3, "sedan": 8, "suv": 4, "van": 3}, "cars": 18, "commands_night": "82/82", "compositor": "Bloom", "external_images": 36, "facade_assets": ["acg_Facade001_2K-JPG", "acg_Facade006_2K-JPG", "acg_Facade009_2K-JPG", "acg_Facade017_2K-JPG", "acg_Facade018A_2K-JPG", "acg_Facade021A_2K-JPG"], "gui_smoke": false, "headlights": 18, "hero_frame_base": "#5E0E1B", "hero_glass_asset": "acg_Facade009_2K-JPG", "lamp_bulbs": 40, "lamp_lights": 30, "lights_energy_w": 22800.0, "materials": 49, "objects": 152, "ok": true, "recipe_checks_night": "20/20", "recipe_checks_v1": "20/20", "recipe_checks_v2": "20/20", "road_asset": "acg_Asphalt033_2K-JPG", "road_roughness_var": 0.34, "seconds": 89.8, "sign_panels": 9, "sky_sunset": 1.5, "stills": 3, "taillights": 18, "taxis": 4, "video_frames": 150, "video_ok": true, "warnings": 0, "window_lit": 0.24}
+RESULT {"assets_used": ["acg_Asphalt033_2K-JPG", "acg_Facade001_2K-JPG", "acg_Facade006_2K-JPG", "acg_Facade009_2K-JPG", "acg_Facade017_2K-JPG", "acg_Facade018A_2K-JPG", "acg_Facade021A_2K-JPG", "ph_concrete_floor_worn_001_2K", "ph_slab_tiles_2K"], "blocks": 50, "bridge_checks": "37/37", "car_kinds": {"bus": 3, "sedan": 8, "suv": 4, "van": 3}, "cars": 18, "commands_night": "82/82", "compositor": "Bloom", "extension_installed": true, "external_images": 36, "facade_assets": ["acg_Facade001_2K-JPG", "acg_Facade006_2K-JPG", "acg_Facade009_2K-JPG", "acg_Facade017_2K-JPG", "acg_Facade018A_2K-JPG", "acg_Facade021A_2K-JPG"], "gui_smoke": true, "headlights": 18, "hero_frame_base": "#5E0E1B", "hero_glass_asset": "acg_Facade009_2K-JPG", "lamp_bulbs": 40, "lamp_lights": 30, "lights_energy_w": 22800.0, "materials": 49, "objects": 152, "ok": true, "recipe_checks_night": "20/20", "recipe_checks_v1": "20/20", "recipe_checks_v2": "20/20", "road_asset": "acg_Asphalt033_2K-JPG", "road_roughness_var": 0.34, "seconds": 96.9, "sign_panels": 9, "sky_sunset": 1.5, "stills": 3, "taillights": 18, "taxis": 4, "video_frames": 150, "video_ok": true, "warnings": 0, "window_lit": 0.24}
