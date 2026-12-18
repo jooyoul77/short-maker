@@ -3,15 +3,16 @@
 Geometry = recessed core (glass mass, pulled in by `recess`) + real protruding
 facade parts: vertical mullions, one horizontal spandrel band per floor and
 corner piers. Styles: grid / mega (mega frame + columns) / diagrid (X bracing
-on all four faces) / stepped (setback crown). No textures.
+on all four faces) / stepped (setback crown) / parc1_exo (Parc.1-style exterior
+mega-columns + horizontal mega belts + X-braced exoskeleton tiers). No textures.
 """
 import math
 
 BLOCK = {
     "id": "s1.canyon_building",
     "stage": 1,
-    "version": "1.0.0",
-    "summary": "협곡 고층 빌딩 1동(클레이): 후퇴 코어 + 돌출 수직 멀리언·층별 수평 스팬드럴·코너 피어, 스타일 grid/mega/diagrid/stepped",
+    "version": "2.0.0",
+    "summary": "협곡 고층 빌딩 1동(클레이): 후퇴 코어 + 돌출 멀리언·스팬드럴·코어 피어, 스타일 grid/mega/diagrid/stepped/parc1_exo(모서리 메가 기둥+층간 대형 수평 보+2~4층 X자 외골격 브레이싱)",
     "params_schema": {
         "type": "object",
         "properties": {
@@ -29,8 +30,12 @@ BLOCK = {
             "spandrel_h": {"type": "number", "minimum": 0.2, "maximum": 4.0, "default": 1.10},
             "pier": {"type": "number", "minimum": 0.3, "maximum": 4.0, "default": 1.45},
             "pier_proj": {"type": "number", "minimum": 0.0, "maximum": 2.0, "default": 0.30},
-            "style": {"type": "string", "enum": ["grid", "mega", "diagrid", "stepped"], "default": "grid"},
+            "style": {"type": "string", "enum": ["grid", "mega", "diagrid", "stepped", "parc1_exo"], "default": "grid"},
             "step_h": {"type": "number", "minimum": 4.0, "maximum": 120.0, "default": 18.0},
+            "exo_tier": {"type": "integer", "minimum": 2, "maximum": 8, "default": 4},
+            "exo_col": {"type": "number", "minimum": 1.0, "maximum": 8.0, "default": 3.0},
+            "exo_proj": {"type": "number", "minimum": 0.2, "maximum": 3.5, "default": 1.30},
+            "exo_bay": {"type": "number", "minimum": 4.0, "maximum": 30.0, "default": 9.5},
             "collection": {"type": "string", "default": "LM_Towers", "maxLength": 64},
             "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647, "default": 6101},
         },
@@ -175,6 +180,55 @@ def apply(api, params, ctx):
                         ya = cy - sy / 2.0 + j * bw2
                         _bar(Vd, Fd, (xx, ya, za), (xx, ya + bw2, zb), barw, bart)
                         _bar(Vd, Fd, (xx, ya + bw2, za), (xx, ya, zb), barw, bart)
+                        info["bars"] += 2
+        elif style == "parc1_exo":
+            tier = max(1, int(params["exo_tier"]))
+            ec, ep, eb = float(params["exo_col"]), float(params["exo_proj"]), float(params["exo_bay"])
+            dz = tier * fh
+            nt = max(1, int(round(H / dz)))
+            col2 = ec * 0.55
+            nbx, nby = max(1, int(round(sx / eb))), max(1, int(round(sy / eb)))
+            bwid, bdep = sx / nbx, sy / nby
+            # 1) thick corner mega-columns (with caps) + mid-face vertical mega fins
+            for sx_ in (-1.0, 1.0):
+                for sy_ in (-1.0, 1.0):
+                    ccx, ccy = cx + sx_ * (sx / 2.0 + ec * 0.22), cy + sy_ * (sy / 2.0 + ec * 0.22)
+                    api.append_box(Vd, Fd, (ccx, ccy, (z0 + z1) / 2.0), (ec, ec, H))
+                    api.append_box(Vd, Fd, (ccx, ccy, z1 + 0.6), (ec + 0.6, ec + 0.6, 1.6))
+            for i in range(1, nbx):
+                x = cx - sx / 2.0 + i * bwid
+                for sy_ in (-1.0, 1.0):
+                    api.append_box(Vd, Fd, (x, cy + sy_ * (sy / 2.0 + ep - col2 / 2.0), (z0 + z1) / 2.0),
+                                   (col2, col2, H))
+            for j in range(1, nby):
+                y = cy - sy / 2.0 + j * bdep
+                for sx_ in (-1.0, 1.0):
+                    api.append_box(Vd, Fd, (cx + sx_ * (sx / 2.0 + ep - col2 / 2.0), y, (z0 + z1) / 2.0),
+                                   (col2, col2, H))
+            # 2) large horizontal belts at every tier line + slimmer mid belts
+            r0 = float(params["recess"])
+            for k in range(nt + 1):
+                zk = min(z0 + k * dz, z1 - 1.2)
+                _ring(api, Vd, Fd, cx, cy, sx, sy, zk + 1.1, 2.2, ep + 0.75, r0, ep + 0.1)
+                info["bands"] += 1
+            # 3) X-braced exterior skeleton (each bay, each tier, all four faces)
+            off = ep + 0.30
+            for k in range(nt):
+                za, zb = z0 + k * dz, z0 + (k + 1) * dz
+                _ring(api, Vd, Fd, cx, cy, sx, sy, (za + zb) / 2.0, 1.05, ep + 0.35, r0, ep * 0.55)
+                for sy_ in (-1.0, 1.0):
+                    yy = cy + sy_ * (sy / 2.0 + off)
+                    for i in range(nbx):
+                        xa = cx - sx / 2.0 + i * bwid
+                        _bar(Vd, Fd, (xa, yy, za), (xa + bwid, yy, zb), 1.40, 1.15)
+                        _bar(Vd, Fd, (xa + bwid, yy, za), (xa, yy, zb), 1.40, 1.15)
+                        info["bars"] += 2
+                for sx_ in (-1.0, 1.0):
+                    xx = cx + sx_ * (sx / 2.0 + off)
+                    for j in range(nby):
+                        ya = cy - sy / 2.0 + j * bdep
+                        _bar(Vd, Fd, (xx, ya, za), (xx, ya + bdep, zb), 1.40, 1.15)
+                        _bar(Vd, Fd, (xx, ya + bdep, za), (xx, ya, zb), 1.40, 1.15)
                         info["bars"] += 2
 
     o1 = api.mesh_object_from_pydata(macro_id + "_core", Vc, Fc, col, macro_id=macro_id)

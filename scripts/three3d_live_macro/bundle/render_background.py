@@ -42,7 +42,7 @@ def _parse_frames(spec):
 def _blender_args():
     argv = sys.argv
     argv = argv[argv.index("--") + 1:] if "--" in argv else []
-    a = {"out": None, "frames": None, "prefix": "frame_", "resume": False, "json": None, "samples": None}
+    a = {"out": None, "frames": None, "prefix": "frame_", "resume": False, "json": None, "samples": None, "percent": None}
     i = 0
     while i < len(argv):
         k = argv[i]
@@ -58,6 +58,8 @@ def _blender_args():
             a["json"] = argv[i + 1]; i += 2
         elif k == "--samples" and i + 1 < len(argv):
             a["samples"] = int(argv[i + 1]); i += 2
+        elif k == "--percent" and i + 1 < len(argv):
+            a["percent"] = int(argv[i + 1]); i += 2
         else:
             i += 1
     return a
@@ -106,6 +108,8 @@ def _run_in_blender():
             scene.eevee.taa_render_samples = int(a["samples"])
         except Exception:
             pass
+    if a["percent"]:
+        r.resolution_percentage = int(a["percent"])
     try:
         r.image_settings.media_type = "IMAGE"
     except Exception:
@@ -161,6 +165,7 @@ def _run_in_blender():
         "seconds": round(total, 3),
         "avg_seconds": round(sum(p["seconds"] for p in per_frame) / rendered, 3) if rendered else None,
         "resolution": [int(r.resolution_x), int(r.resolution_y)],
+        "resolution_percentage": int(r.resolution_percentage),
         "engine": r.engine,
         "film_transparent": bool(r.film_transparent),
         "scene_camera": scene.camera.name if scene.camera else None,
@@ -202,14 +207,14 @@ def _find_blender(studio, explicit=None):
 
 def _run_host(argv):
     a = {"snapshot": None, "out": None, "frames": None, "prefix": "frame_", "resume": False,
-         "json": None, "samples": None, "blender": None, "timeout": 3600}
+         "json": None, "samples": None, "blender": None, "timeout": 3600, "percent": None}
     i = 0
     while i < len(argv):
         k = argv[i]
-        if k in ("--snapshot", "--out", "--frames", "--prefix", "--json", "--samples", "--blender", "--timeout") and i + 1 < len(argv):
+        if k in ("--snapshot", "--out", "--frames", "--prefix", "--json", "--samples", "--blender", "--timeout", "--percent") and i + 1 < len(argv):
             val = argv[i + 1]
             key = k[2:]
-            a[key] = int(val) if key in ("samples", "timeout") else val
+            a[key] = int(val) if key in ("samples", "timeout", "percent") else val
             i += 2
         elif k == "--resume":
             a["resume"] = True
@@ -234,6 +239,8 @@ def _run_host(argv):
         cmd.append("--resume")
     if a["samples"]:
         cmd += ["--samples", str(a["samples"])]
+    if a.get("percent"):
+        cmd += ["--percent", str(a["percent"])]
     if a["json"]:
         cmd += ["--json", os.path.abspath(a["json"])]
     print("RUN", " ".join(cmd), flush=True)
