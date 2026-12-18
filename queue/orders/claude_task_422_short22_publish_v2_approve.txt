@@ -1,0 +1,11 @@
+DIRECT_SCRIPT: scripts/publish_bundle.py
+DIRECT_ARGS: ["--video", "output/focus_short/hand_warmer_v2/out/hand_warmer_v2_final.mp4", "--meta", "G:/내 드라이브/shorts-queue/short_22_meta.txt", "--episode", "hand_warmer_v2", "--only", "youtube,studio_check", "--force", "--approve", "--json-out", "output/publish_bundle_short22_v2.json"]
+DIRECT_TIMEOUT: 2400
+DIRECT_NAME: publish_short22_v2_approve
+
+short_22 v4 재렌더(hand_warmer_v2_final.mp4, 62.8초·18.84MiB) 유튜브 실제 공개 1회. 주열님 승인("7시간 자막 수정(v3 재렌더) + 흰배경 오탐 게이트 고치고 정상 발행", 2026-12-18 09:20).
+421은 --approve 가 빠져 계획만 돌았습니다(막힘 0·경고 1: 같은 제목 hand_warmer_v1). 이번 주문이 실제 발행입니다.
+- 유튜브: 오늘의 리빙픽 공개 + 재생목록 + AI 라벨 예 + 유료 프로모션 아니요 + 고정댓글, 이어서 세부정보 실측 확인.
+- 리틀리 [29]는 417에서 등록 완료(썸네일은 원격 브라우저에서 부착) → 이 주문에서 리틀리를 다시 만들지 않습니다(--only youtube,studio_check).
+- --force: 메타 [상품번호] 29와 원장의 리틀리 [29] 번호가 겹쳐 중복으로 보이기 때문(에피소드 hand_warmer_v2 자체 기록 없음).
+- 프레임 게이트 흰 배경 오탐은 687ab8a에서 보정, v4 프레임 audit pass 확인.
