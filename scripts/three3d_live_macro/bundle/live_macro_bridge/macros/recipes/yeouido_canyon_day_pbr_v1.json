@@ -1,0 +1,1987 @@
+{
+ "recipe_id": "yeouido_canyon_day_pbr_v1",
+ "title": "Yeouido canyon day PBR v1 (neutral light, zero emission, per-building facade materials)",
+ "description": "#451 룩데브 1단계: 중립 백색 환경광 + 약한 중립 태양, 발광 0, 건물별 실사 외벽 PBR(s2.canyon_day_facade).",
+ "contract": {
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "frames": 150,
+  "film_transparent": false
+ },
+ "assets_used": [],
+ "stages": {
+  "1": [
+   {
+    "block": "s1.scene_base",
+    "macro_id": "",
+    "params": {
+     "resolution": [
+      1080,
+      1920
+     ],
+     "fps": 30,
+     "frame_range": [
+      1,
+      150
+     ],
+     "unit_scale": 1.0
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "ground",
+    "params": {
+     "shape": "plane",
+     "dimensions": [
+      900.0,
+      900.0,
+      1.0
+     ],
+     "location": [
+      0.0,
+      40.0,
+      -0.06
+     ],
+     "collection": "LM_Street"
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "ground_far",
+    "params": {
+     "shape": "plane",
+     "dimensions": [
+      900.0,
+      900.0,
+      1.0
+     ],
+     "location": [
+      0.0,
+      830.0,
+      -0.06
+     ],
+     "collection": "LM_Street"
+    }
+   },
+   {
+    "block": "s1.canyon_street",
+    "macro_id": "street_road",
+    "params": {
+     "seed": 4201,
+     "y0": -170.0,
+     "y1": 360.0,
+     "road_half": 15.0,
+     "median_half": 3.0,
+     "lane_width": 3.0,
+     "sidewalk_w": 6.5,
+     "sidewalk_h": 0.22,
+     "crosswalks": [
+      -96.0,
+      12.0,
+      130.0,
+      258.0
+     ],
+     "crosswalk_w": 7.0,
+     "median_gap": 5.0,
+     "tree_spacing": 13.0,
+     "lamp_spacing": 26.0,
+     "car_count": 18,
+     "car_anim": true,
+     "car_speed": 11.0,
+     "car_anim_frames": 150,
+     "part": "road"
+    }
+   },
+   {
+    "block": "s1.canyon_street",
+    "macro_id": "street_median",
+    "params": {
+     "seed": 4201,
+     "y0": -170.0,
+     "y1": 360.0,
+     "road_half": 15.0,
+     "median_half": 3.0,
+     "lane_width": 3.0,
+     "sidewalk_w": 6.5,
+     "sidewalk_h": 0.22,
+     "crosswalks": [
+      -96.0,
+      12.0,
+      130.0,
+      258.0
+     ],
+     "crosswalk_w": 7.0,
+     "median_gap": 5.0,
+     "tree_spacing": 13.0,
+     "lamp_spacing": 26.0,
+     "car_count": 18,
+     "car_anim": true,
+     "car_speed": 11.0,
+     "car_anim_frames": 150,
+     "part": "median"
+    }
+   },
+   {
+    "block": "s1.canyon_street",
+    "macro_id": "street_crosswalk",
+    "params": {
+     "seed": 4201,
+     "y0": -170.0,
+     "y1": 360.0,
+     "road_half": 15.0,
+     "median_half": 3.0,
+     "lane_width": 3.0,
+     "sidewalk_w": 6.5,
+     "sidewalk_h": 0.22,
+     "crosswalks": [
+      -96.0,
+      12.0,
+      130.0,
+      258.0
+     ],
+     "crosswalk_w": 7.0,
+     "median_gap": 5.0,
+     "tree_spacing": 13.0,
+     "lamp_spacing": 26.0,
+     "car_count": 18,
+     "car_anim": true,
+     "car_speed": 11.0,
+     "car_anim_frames": 150,
+     "part": "crosswalk"
+    }
+   },
+   {
+    "block": "s1.canyon_street",
+    "macro_id": "street_sidewalk",
+    "params": {
+     "seed": 4201,
+     "y0": -170.0,
+     "y1": 360.0,
+     "road_half": 15.0,
+     "median_half": 3.0,
+     "lane_width": 3.0,
+     "sidewalk_w": 6.5,
+     "sidewalk_h": 0.22,
+     "crosswalks": [
+      -96.0,
+      12.0,
+      130.0,
+      258.0
+     ],
+     "crosswalk_w": 7.0,
+     "median_gap": 5.0,
+     "tree_spacing": 13.0,
+     "lamp_spacing": 26.0,
+     "car_count": 18,
+     "car_anim": true,
+     "car_speed": 11.0,
+     "car_anim_frames": 150,
+     "part": "sidewalk"
+    }
+   },
+   {
+    "block": "s1.canyon_street",
+    "macro_id": "street_lamps",
+    "params": {
+     "seed": 4201,
+     "y0": -170.0,
+     "y1": 360.0,
+     "road_half": 15.0,
+     "median_half": 3.0,
+     "lane_width": 3.0,
+     "sidewalk_w": 6.5,
+     "sidewalk_h": 0.22,
+     "crosswalks": [
+      -96.0,
+      12.0,
+      130.0,
+      258.0
+     ],
+     "crosswalk_w": 7.0,
+     "median_gap": 5.0,
+     "tree_spacing": 13.0,
+     "lamp_spacing": 26.0,
+     "car_count": 18,
+     "car_anim": true,
+     "car_speed": 11.0,
+     "car_anim_frames": 150,
+     "part": "lamps"
+    }
+   },
+   {
+    "block": "s1.canyon_street",
+    "macro_id": "street_cars",
+    "params": {
+     "seed": 4201,
+     "y0": -170.0,
+     "y1": 360.0,
+     "road_half": 15.0,
+     "median_half": 3.0,
+     "lane_width": 3.0,
+     "sidewalk_w": 6.5,
+     "sidewalk_h": 0.22,
+     "crosswalks": [
+      -96.0,
+      12.0,
+      130.0,
+      258.0
+     ],
+     "crosswalk_w": 7.0,
+     "median_gap": 5.0,
+     "tree_spacing": 13.0,
+     "lamp_spacing": 26.0,
+     "car_count": 18,
+     "car_anim": true,
+     "car_speed": 11.0,
+     "car_anim_frames": 150,
+     "part": "cars"
+    }
+   },
+   {
+    "block": "s1.canyon_plaza",
+    "macro_id": "plaza_l",
+    "params": {
+     "side": -1,
+     "y0": -170.0,
+     "y1": 360.0,
+     "x_sidewalk": 21.5,
+     "x_front": 29.0,
+     "x_back": 55.0,
+     "z_top": 1.0,
+     "podium_h": 13.2,
+     "slots": [
+      {
+       "y0": -128.0,
+       "y1": -86.0
+      },
+      {
+       "y0": -78.0,
+       "y1": -30.0
+      },
+      {
+       "y0": -24.0,
+       "y1": 22.0
+      },
+      {
+       "y0": 34.0,
+       "y1": 90.0
+      }
+     ],
+     "col_spacing": 6.5,
+     "tree_spacing": 15.0,
+     "step_spacing": 26.0,
+     "sign_boxes": 2,
+     "seed": 5101
+    }
+   },
+   {
+    "block": "s1.canyon_plaza",
+    "macro_id": "plaza_r",
+    "params": {
+     "side": 1,
+     "y0": -170.0,
+     "y1": 360.0,
+     "x_sidewalk": 21.5,
+     "x_front": 29.0,
+     "x_back": 55.0,
+     "z_top": 1.0,
+     "podium_h": 13.2,
+     "slots": [
+      {
+       "y0": -124.0,
+       "y1": -82.0
+      },
+      {
+       "y0": -72.0,
+       "y1": -28.0
+      },
+      {
+       "y0": -18.0,
+       "y1": 28.0
+      },
+      {
+       "y0": 38.0,
+       "y1": 94.0
+      }
+     ],
+     "col_spacing": 6.5,
+     "tree_spacing": 15.0,
+     "step_spacing": 26.0,
+     "sign_boxes": 2,
+     "seed": 5102
+    }
+   },
+   {
+    "block": "s1.canyon_building",
+    "macro_id": "bld_l1",
+    "params": {
+     "center": [
+      -42.0,
+      -107.0
+     ],
+     "size": [
+      26.0,
+      42.0
+     ],
+     "z_base": 14.2,
+     "z_top": 112.0,
+     "floor_h": 4.4,
+     "recess": 0.7,
+     "proj": 0.45,
+     "mullion_spacing": 2.7,
+     "mullion_w": 0.55,
+     "spandrel_h": 1.1,
+     "pier": 1.45,
+     "pier_proj": 0.3,
+     "style": "grid",
+     "step_h": 18.0,
+     "collection": "LM_Towers",
+     "seed": 6101
+    }
+   },
+   {
+    "block": "s1.canyon_building",
+    "macro_id": "bld_r1",
+    "params": {
+     "center": [
+      42.0,
+      -103.0
+     ],
+     "size": [
+      26.0,
+      42.0
+     ],
+     "z_base": 14.2,
+     "z_top": 146.0,
+     "floor_h": 4.4,
+     "recess": 0.7,
+     "proj": 0.45,
+     "mullion_spacing": 2.7,
+     "mullion_w": 0.55,
+     "spandrel_h": 1.1,
+     "pier": 1.45,
+     "pier_proj": 0.3,
+     "style": "mega",
+     "step_h": 18.0,
+     "collection": "LM_Towers",
+     "seed": 6102
+    }
+   },
+   {
+    "block": "s1.canyon_building",
+    "macro_id": "bld_l2",
+    "params": {
+     "center": [
+      -43.0,
+      -54.0
+     ],
+     "size": [
+      30.0,
+      48.0
+     ],
+     "z_base": 14.2,
+     "z_top": 215.0,
+     "floor_h": 4.4,
+     "recess": 0.7,
+     "proj": 0.45,
+     "mullion_spacing": 2.7,
+     "mullion_w": 0.55,
+     "spandrel_h": 1.1,
+     "pier": 1.45,
+     "pier_proj": 0.3,
+     "style": "parc1_exo",
+     "step_h": 18.0,
+     "collection": "LM_Towers",
+     "seed": 6111,
+     "exo_tier": 4,
+     "exo_col": 3.2,
+     "exo_proj": 1.35,
+     "exo_bay": 9.5
+    }
+   },
+   {
+    "block": "s1.canyon_building",
+    "macro_id": "bld_r2",
+    "params": {
+     "center": [
+      42.0,
+      -50.0
+     ],
+     "size": [
+      26.0,
+      44.0
+     ],
+     "z_base": 14.2,
+     "z_top": 106.0,
+     "floor_h": 4.4,
+     "recess": 0.7,
+     "proj": 0.45,
+     "mullion_spacing": 2.7,
+     "mullion_w": 0.55,
+     "spandrel_h": 1.1,
+     "pier": 1.45,
+     "pier_proj": 0.3,
+     "style": "grid",
+     "step_h": 18.0,
+     "collection": "LM_Towers",
+     "seed": 6112
+    }
+   },
+   {
+    "block": "s1.canyon_building",
+    "macro_id": "bld_l3",
+    "params": {
+     "center": [
+      -42.0,
+      -1.0
+     ],
+     "size": [
+      26.0,
+      46.0
+     ],
+     "z_base": 14.2,
+     "z_top": 120.0,
+     "floor_h": 4.4,
+     "recess": 0.7,
+     "proj": 0.45,
+     "mullion_spacing": 2.7,
+     "mullion_w": 0.55,
+     "spandrel_h": 1.1,
+     "pier": 1.45,
+     "pier_proj": 0.3,
+     "style": "grid",
+     "step_h": 18.0,
+     "collection": "LM_Towers",
+     "seed": 6121
+    }
+   },
+   {
+    "block": "s1.canyon_building",
+    "macro_id": "bld_r3",
+    "params": {
+     "center": [
+      42.0,
+      5.0
+     ],
+     "size": [
+      26.0,
+      46.0
+     ],
+     "z_base": 14.2,
+     "z_top": 178.0,
+     "floor_h": 4.4,
+     "recess": 0.7,
+     "proj": 0.45,
+     "mullion_spacing": 2.7,
+     "mullion_w": 0.55,
+     "spandrel_h": 1.1,
+     "pier": 1.45,
+     "pier_proj": 0.3,
+     "style": "grid",
+     "step_h": 18.0,
+     "collection": "LM_Towers",
+     "seed": 6122
+    }
+   },
+   {
+    "block": "s1.canyon_building",
+    "macro_id": "bld_l4",
+    "params": {
+     "center": [
+      -42.0,
+      62.0
+     ],
+     "size": [
+      26.0,
+      56.0
+     ],
+     "z_base": 14.2,
+     "z_top": 164.0,
+     "floor_h": 4.4,
+     "recess": 0.7,
+     "proj": 0.45,
+     "mullion_spacing": 2.7,
+     "mullion_w": 0.55,
+     "spandrel_h": 1.1,
+     "pier": 1.45,
+     "pier_proj": 0.3,
+     "style": "diagrid",
+     "step_h": 18.0,
+     "collection": "LM_Towers",
+     "seed": 6131
+    }
+   },
+   {
+    "block": "s1.canyon_building",
+    "macro_id": "bld_r4",
+    "params": {
+     "center": [
+      42.0,
+      66.0
+     ],
+     "size": [
+      26.0,
+      56.0
+     ],
+     "z_base": 14.2,
+     "z_top": 154.0,
+     "floor_h": 4.4,
+     "recess": 0.7,
+     "proj": 0.45,
+     "mullion_spacing": 2.7,
+     "mullion_w": 0.55,
+     "spandrel_h": 1.1,
+     "pier": 1.45,
+     "pier_proj": 0.3,
+     "style": "stepped",
+     "step_h": 18.0,
+     "collection": "LM_Towers",
+     "seed": 6132
+    }
+   },
+   {
+    "block": "s1.canyon_rooftop",
+    "macro_id": "roof_l1",
+    "params": {
+     "center": [
+      -42.0,
+      -107.0
+     ],
+     "size": [
+      26.0,
+      42.0
+     ],
+     "z": 112.0,
+     "parapet_h": 2.2,
+     "parapet_t": 0.8,
+     "deck_t": 0.5,
+     "hvac_count": 3,
+     "bulkhead": true,
+     "tank": true,
+     "helipad": false,
+     "pad_radius": 5.5,
+     "pad_shift": [
+      0.0,
+      0.0
+     ],
+     "pipes": true,
+     "antenna": 1,
+     "lattice": false,
+     "lattice_h": 11.0,
+     "crown": false,
+     "crown_h": 3.2,
+     "sign_boxes": 0,
+     "sign_w": 8.0,
+     "sign_h": 1.25,
+     "sign_drop": 4.0,
+     "sign_out": 0.0,
+     "collection": "LM_Roofs",
+     "seed": 7201
+    }
+   },
+   {
+    "block": "s1.canyon_rooftop",
+    "macro_id": "roof_r1",
+    "params": {
+     "center": [
+      42.0,
+      -103.0
+     ],
+     "size": [
+      26.0,
+      42.0
+     ],
+     "z": 146.0,
+     "parapet_h": 2.2,
+     "parapet_t": 0.8,
+     "deck_t": 0.5,
+     "hvac_count": 3,
+     "bulkhead": true,
+     "tank": true,
+     "helipad": false,
+     "pad_radius": 5.5,
+     "pad_shift": [
+      0.0,
+      0.0
+     ],
+     "pipes": true,
+     "antenna": 1,
+     "lattice": false,
+     "lattice_h": 11.0,
+     "crown": false,
+     "crown_h": 3.2,
+     "sign_boxes": 0,
+     "sign_w": 8.0,
+     "sign_h": 1.25,
+     "sign_drop": 4.0,
+     "sign_out": 0.0,
+     "collection": "LM_Roofs",
+     "seed": 7202
+    }
+   },
+   {
+    "block": "s1.canyon_rooftop",
+    "macro_id": "roof_l2",
+    "params": {
+     "center": [
+      -43.0,
+      -54.0
+     ],
+     "size": [
+      30.0,
+      48.0
+     ],
+     "z": 215.0,
+     "parapet_h": 2.2,
+     "parapet_t": 0.8,
+     "deck_t": 0.5,
+     "hvac_count": 2,
+     "bulkhead": true,
+     "tank": false,
+     "helipad": true,
+     "pad_radius": 5.5,
+     "pad_shift": [
+      2.5,
+      4.0
+     ],
+     "pipes": true,
+     "antenna": 2,
+     "lattice": false,
+     "lattice_h": 11.0,
+     "crown": true,
+     "crown_h": 4.2,
+     "sign_boxes": 2,
+     "sign_w": 7.5,
+     "sign_h": 1.15,
+     "sign_drop": 5.0,
+     "sign_out": 2.15,
+     "collection": "LM_Roofs",
+     "seed": 7211
+    }
+   },
+   {
+    "block": "s1.canyon_rooftop",
+    "macro_id": "roof_r2",
+    "params": {
+     "center": [
+      42.0,
+      -50.0
+     ],
+     "size": [
+      26.0,
+      44.0
+     ],
+     "z": 106.0,
+     "parapet_h": 2.2,
+     "parapet_t": 0.8,
+     "deck_t": 0.5,
+     "hvac_count": 2,
+     "bulkhead": true,
+     "tank": false,
+     "helipad": true,
+     "pad_radius": 5.5,
+     "pad_shift": [
+      0.0,
+      8.5
+     ],
+     "pipes": true,
+     "antenna": 1,
+     "lattice": false,
+     "lattice_h": 11.0,
+     "crown": false,
+     "crown_h": 3.2,
+     "sign_boxes": 1,
+     "sign_w": 6.5,
+     "sign_h": 1.1,
+     "sign_drop": 4.0,
+     "sign_out": 0.0,
+     "collection": "LM_Roofs",
+     "seed": 7212
+    }
+   },
+   {
+    "block": "s1.canyon_rooftop",
+    "macro_id": "roof_l3",
+    "params": {
+     "center": [
+      -42.0,
+      -1.0
+     ],
+     "size": [
+      26.0,
+      46.0
+     ],
+     "z": 120.0,
+     "parapet_h": 2.2,
+     "parapet_t": 0.8,
+     "deck_t": 0.5,
+     "hvac_count": 2,
+     "bulkhead": true,
+     "tank": false,
+     "helipad": false,
+     "pad_radius": 5.5,
+     "pad_shift": [
+      0.0,
+      0.0
+     ],
+     "pipes": true,
+     "antenna": 1,
+     "lattice": false,
+     "lattice_h": 11.0,
+     "crown": false,
+     "crown_h": 3.2,
+     "sign_boxes": 0,
+     "sign_w": 8.0,
+     "sign_h": 1.25,
+     "sign_drop": 4.0,
+     "sign_out": 0.0,
+     "collection": "LM_Roofs",
+     "seed": 7221
+    }
+   },
+   {
+    "block": "s1.canyon_rooftop",
+    "macro_id": "roof_r3",
+    "params": {
+     "center": [
+      42.0,
+      5.0
+     ],
+     "size": [
+      26.0,
+      46.0
+     ],
+     "z": 178.0,
+     "parapet_h": 2.2,
+     "parapet_t": 0.8,
+     "deck_t": 0.5,
+     "hvac_count": 2,
+     "bulkhead": true,
+     "tank": false,
+     "helipad": true,
+     "pad_radius": 5.5,
+     "pad_shift": [
+      -2.0,
+      -6.0
+     ],
+     "pipes": true,
+     "antenna": 1,
+     "lattice": true,
+     "lattice_h": 12.0,
+     "crown": true,
+     "crown_h": 3.6,
+     "sign_boxes": 2,
+     "sign_w": 7.5,
+     "sign_h": 1.2,
+     "sign_drop": 4.5,
+     "sign_out": 0.0,
+     "collection": "LM_Roofs",
+     "seed": 7222
+    }
+   },
+   {
+    "block": "s1.canyon_rooftop",
+    "macro_id": "roof_l4",
+    "params": {
+     "center": [
+      -42.0,
+      62.0
+     ],
+     "size": [
+      26.0,
+      56.0
+     ],
+     "z": 164.0,
+     "parapet_h": 2.2,
+     "parapet_t": 0.8,
+     "deck_t": 0.5,
+     "hvac_count": 2,
+     "bulkhead": true,
+     "tank": false,
+     "helipad": false,
+     "pad_radius": 5.5,
+     "pad_shift": [
+      0.0,
+      0.0
+     ],
+     "pipes": true,
+     "antenna": 1,
+     "lattice": false,
+     "lattice_h": 11.0,
+     "crown": true,
+     "crown_h": 3.2,
+     "sign_boxes": 2,
+     "sign_w": 7.0,
+     "sign_h": 1.15,
+     "sign_drop": 4.5,
+     "sign_out": 0.0,
+     "collection": "LM_Roofs",
+     "seed": 7231
+    }
+   },
+   {
+    "block": "s1.canyon_rooftop",
+    "macro_id": "roof_r4",
+    "params": {
+     "center": [
+      42.0,
+      66.0
+     ],
+     "size": [
+      15.81,
+      34.05
+     ],
+     "z": 154.0,
+     "parapet_h": 2.2,
+     "parapet_t": 0.8,
+     "deck_t": 0.5,
+     "hvac_count": 2,
+     "bulkhead": true,
+     "tank": false,
+     "helipad": false,
+     "pad_radius": 5.5,
+     "pad_shift": [
+      0.0,
+      0.0
+     ],
+     "pipes": true,
+     "antenna": 1,
+     "lattice": false,
+     "lattice_h": 11.0,
+     "crown": true,
+     "crown_h": 3.0,
+     "sign_boxes": 2,
+     "sign_w": 6.0,
+     "sign_h": 1.1,
+     "sign_drop": 4.0,
+     "sign_out": 0.0,
+     "collection": "LM_Roofs",
+     "seed": 7232
+    }
+   },
+   {
+    "block": "s1.canyon_building",
+    "macro_id": "far_a",
+    "params": {
+     "center": [
+      -21.0,
+      880.0
+     ],
+     "size": [
+      26.0,
+      26.0
+     ],
+     "z_base": 1.0,
+     "z_top": 188.0,
+     "floor_h": 4.6,
+     "recess": 0.9,
+     "proj": 0.6,
+     "mullion_spacing": 4.6,
+     "mullion_w": 0.95,
+     "spandrel_h": 1.7,
+     "pier": 1.8,
+     "pier_proj": 0.4,
+     "style": "grid",
+     "step_h": 18.0,
+     "collection": "LM_Far",
+     "seed": 10002
+    }
+   },
+   {
+    "block": "s1.canyon_building",
+    "macro_id": "far_b",
+    "params": {
+     "center": [
+      25.0,
+      900.0
+     ],
+     "size": [
+      22.0,
+      24.0
+     ],
+     "z_base": 1.0,
+     "z_top": 158.0,
+     "floor_h": 4.6,
+     "recess": 0.9,
+     "proj": 0.6,
+     "mullion_spacing": 4.6,
+     "mullion_w": 0.95,
+     "spandrel_h": 1.7,
+     "pier": 1.8,
+     "pier_proj": 0.4,
+     "style": "grid",
+     "step_h": 18.0,
+     "collection": "LM_Far",
+     "seed": 10026
+    }
+   },
+   {
+    "block": "s1.canyon_building",
+    "macro_id": "far_c",
+    "params": {
+     "center": [
+      4.0,
+      970.0
+     ],
+     "size": [
+      30.0,
+      26.0
+     ],
+     "z_base": 1.0,
+     "z_top": 214.0,
+     "floor_h": 4.6,
+     "recess": 0.9,
+     "proj": 0.6,
+     "mullion_spacing": 4.6,
+     "mullion_w": 0.95,
+     "spandrel_h": 1.7,
+     "pier": 1.8,
+     "pier_proj": 0.4,
+     "style": "mega",
+     "step_h": 18.0,
+     "collection": "LM_Far",
+     "seed": 10075
+    }
+   },
+   {
+    "block": "s1.canyon_building",
+    "macro_id": "far_d",
+    "params": {
+     "center": [
+      -48.0,
+      770.0
+     ],
+     "size": [
+      32.0,
+      30.0
+     ],
+     "z_base": 1.0,
+     "z_top": 122.0,
+     "floor_h": 4.6,
+     "recess": 0.9,
+     "proj": 0.6,
+     "mullion_spacing": 4.6,
+     "mullion_w": 0.95,
+     "spandrel_h": 1.7,
+     "pier": 1.8,
+     "pier_proj": 0.4,
+     "style": "grid",
+     "step_h": 18.0,
+     "collection": "LM_Far",
+     "seed": 9919
+    }
+   },
+   {
+    "block": "s1.canyon_building",
+    "macro_id": "far_e",
+    "params": {
+     "center": [
+      52.0,
+      780.0
+     ],
+     "size": [
+      36.0,
+      32.0
+     ],
+     "z_base": 1.0,
+     "z_top": 138.0,
+     "floor_h": 4.6,
+     "recess": 0.9,
+     "proj": 0.6,
+     "mullion_spacing": 4.6,
+     "mullion_w": 0.95,
+     "spandrel_h": 1.7,
+     "pier": 1.8,
+     "pier_proj": 0.4,
+     "style": "grid",
+     "step_h": 18.0,
+     "collection": "LM_Far",
+     "seed": 9933
+    }
+   },
+   {
+    "block": "s1.canyon_building",
+    "macro_id": "far_f",
+    "params": {
+     "center": [
+      -34.0,
+      950.0
+     ],
+     "size": [
+      26.0,
+      24.0
+     ],
+     "z_base": 1.0,
+     "z_top": 148.0,
+     "floor_h": 4.6,
+     "recess": 0.9,
+     "proj": 0.6,
+     "mullion_spacing": 4.6,
+     "mullion_w": 0.95,
+     "spandrel_h": 1.7,
+     "pier": 1.8,
+     "pier_proj": 0.4,
+     "style": "grid",
+     "step_h": 18.0,
+     "collection": "LM_Far",
+     "seed": 10085
+    }
+   },
+   {
+    "block": "s1.canyon_building",
+    "macro_id": "far_g",
+    "params": {
+     "center": [
+      40.0,
+      940.0
+     ],
+     "size": [
+      26.0,
+      26.0
+     ],
+     "z_base": 1.0,
+     "z_top": 126.0,
+     "floor_h": 4.6,
+     "recess": 0.9,
+     "proj": 0.6,
+     "mullion_spacing": 4.6,
+     "mullion_w": 0.95,
+     "spandrel_h": 1.7,
+     "pier": 1.8,
+     "pier_proj": 0.4,
+     "style": "grid",
+     "step_h": 18.0,
+     "collection": "LM_Far",
+     "seed": 10081
+    }
+   },
+   {
+    "block": "s1.canyon_backdrop",
+    "macro_id": "backdrop_l",
+    "params": {
+     "side": -1,
+     "y0": 104.0,
+     "y1": 700.0,
+     "x_front": 29.0,
+     "depth_min": 20.0,
+     "depth_max": 36.0,
+     "len_min": 24.0,
+     "len_max": 44.0,
+     "gap_min": 4.0,
+     "gap_max": 10.0,
+     "z_base": 1.0,
+     "h_min": 30.0,
+     "h_max": 96.0,
+     "max_blocks": 24,
+     "collection": "LM_Backdrop",
+     "seed": 8101
+    }
+   },
+   {
+    "block": "s1.canyon_backdrop",
+    "macro_id": "backdrop_r",
+    "params": {
+     "side": 1,
+     "y0": 104.0,
+     "y1": 700.0,
+     "x_front": 29.0,
+     "depth_min": 20.0,
+     "depth_max": 36.0,
+     "len_min": 24.0,
+     "len_max": 44.0,
+     "gap_min": 4.0,
+     "gap_max": 10.0,
+     "z_base": 1.0,
+     "h_min": 30.0,
+     "h_max": 96.0,
+     "max_blocks": 24,
+     "collection": "LM_Backdrop",
+     "seed": 8102
+    }
+   }
+  ],
+  "2": [
+   {
+    "block": "s2.canyon_day_facade",
+    "macro_id": "bld_l2_glass",
+    "params": {
+     "target": "bld_l2_core",
+     "mode": "parc1",
+     "seed": 8001,
+     "wall_color": "#2A3844",
+     "glass_color": "#1E5C86",
+     "glass_color_b": "#2C6B8F",
+     "glass_variation": 0.6,
+     "sky_tint": "#A9C8E0",
+     "sky_strength": 0.3,
+     "wall_roughness": 0.45,
+     "wall_metallic": 0.5,
+     "glass_roughness": 0.07,
+     "glass_metallic": 0.15,
+     "glass_ior": 1.52,
+     "window_width_m": 1.5,
+     "floor_height_m": 4.4,
+     "margin_x": 0.04,
+     "margin_y": 0.14,
+     "phase_x": 0.2,
+     "grime_strength": 0.2,
+     "streak_stretch": 0.1,
+     "ao_strength": 0.45,
+     "facade_asset_id": "acg_Facade017_2K-JPG",
+     "facade_mix": 0.25,
+     "facade_tint": "#9DB4C8"
+    }
+   },
+   {
+    "block": "s2.canyon_night_surface",
+    "macro_id": "bld_l2_frame_red",
+    "params": {
+     "target": "bld_l2_frame",
+     "seed": 8301,
+     "base_color": "#5A0F1B",
+     "grime_color": "#2A0A0E",
+     "metallic": 0.8,
+     "roughness": 0.36,
+     "roughness_var": 0.1,
+     "roughness_scale": 0.55,
+     "grime_strength": 0.2,
+     "grime_scale": 0.35,
+     "ao_strength": 0.62,
+     "ao_distance": 5.0,
+     "bump_strength": 0.04,
+     "bump_scale": 2.0,
+     "coat_weight": 0.3,
+     "tex_asset_id": null,
+     "tex_keywords": [],
+     "tex_scale": 0.15,
+     "tex_tint": "#C07078",
+     "tex_brightness": 0.7,
+     "tex_normal_strength": 0.4
+    }
+   },
+   {
+    "block": "s2.canyon_day_facade",
+    "macro_id": "bld_r3_glass",
+    "params": {
+     "target": "bld_r3_core",
+     "mode": "curtain",
+     "seed": 8002,
+     "wall_color": "#2A3844",
+     "glass_color": "#06213A",
+     "glass_color_b": "#204866",
+     "glass_variation": 0.55,
+     "sky_strength": 0.32,
+     "wall_roughness": 0.4,
+     "wall_metallic": 0.55,
+     "glass_roughness": 0.06,
+     "glass_metallic": 0.15,
+     "window_width_m": 3.0,
+     "floor_height_m": 4.4,
+     "margin_x": 0.05,
+     "margin_y": 0.13,
+     "phase_x": 0.5,
+     "grime_strength": 0.22,
+     "ao_strength": 0.45,
+     "facade_asset_id": "acg_Facade021A_2K-JPG",
+     "facade_mix": 0.2
+    }
+   },
+   {
+    "block": "s2.canyon_day_facade",
+    "macro_id": "bld_l4_glass",
+    "params": {
+     "target": "bld_l4_core",
+     "mode": "curtain",
+     "seed": 8003,
+     "wall_color": "#3A4A55",
+     "glass_color": "#253640",
+     "glass_color_b": "#3D5966",
+     "glass_variation": 0.55,
+     "sky_strength": 0.32,
+     "wall_roughness": 0.4,
+     "wall_metallic": 0.55,
+     "glass_roughness": 0.06,
+     "glass_metallic": 0.15,
+     "window_width_m": 1.5,
+     "floor_height_m": 4.4,
+     "margin_x": 0.05,
+     "margin_y": 0.13,
+     "phase_x": 0.5,
+     "grime_strength": 0.22,
+     "ao_strength": 0.45,
+     "facade_asset_id": "acg_Facade021A_2K-JPG",
+     "facade_mix": 0.2
+    }
+   },
+   {
+    "block": "s2.canyon_day_facade",
+    "macro_id": "bld_r4_glass",
+    "params": {
+     "target": "bld_r4_core",
+     "mode": "curtain",
+     "seed": 8004,
+     "wall_color": "#8A949E",
+     "glass_color": "#2A3C4C",
+     "glass_color_b": "#3E566A",
+     "glass_variation": 0.55,
+     "sky_strength": 0.32,
+     "wall_roughness": 0.4,
+     "wall_metallic": 0.55,
+     "glass_roughness": 0.06,
+     "glass_metallic": 0.15,
+     "window_width_m": 1.5,
+     "floor_height_m": 4.4,
+     "margin_x": 0.05,
+     "margin_y": 0.13,
+     "phase_x": 0.5,
+     "grime_strength": 0.22,
+     "ao_strength": 0.45,
+     "facade_asset_id": "acg_Facade018A_2K-JPG",
+     "facade_mix": 0.2
+    }
+   },
+   {
+    "block": "s2.canyon_day_facade",
+    "macro_id": "bld_r1_glass",
+    "params": {
+     "target": "bld_r1_core",
+     "mode": "curtain",
+     "seed": 8005,
+     "wall_color": "#59323A",
+     "glass_color": "#1E2C3A",
+     "glass_color_b": "#33506A",
+     "glass_variation": 0.55,
+     "sky_strength": 0.32,
+     "wall_roughness": 0.4,
+     "wall_metallic": 0.3,
+     "glass_roughness": 0.06,
+     "glass_metallic": 0.15,
+     "window_width_m": 1.5,
+     "floor_height_m": 4.4,
+     "margin_x": 0.05,
+     "margin_y": 0.13,
+     "phase_x": 0.5,
+     "grime_strength": 0.22,
+     "ao_strength": 0.45,
+     "facade_asset_id": "acg_Facade018A_2K-JPG",
+     "facade_mix": 0.2
+    }
+   },
+   {
+    "block": "s2.canyon_day_facade",
+    "macro_id": "bld_r2_glass",
+    "params": {
+     "target": "bld_r2_core",
+     "mode": "curtain",
+     "seed": 8006,
+     "wall_color": "#CACAC4",
+     "glass_color": "#253640",
+     "glass_color_b": "#3D5966",
+     "glass_variation": 0.5,
+     "sky_strength": 0.28,
+     "wall_roughness": 0.45,
+     "wall_metallic": 0.1,
+     "glass_roughness": 0.08,
+     "glass_metallic": 0.1,
+     "window_width_m": 2.7,
+     "floor_height_m": 4.4,
+     "margin_x": 0.06,
+     "margin_y": 0.3,
+     "phase_x": 1.5,
+     "grime_strength": 0.28,
+     "ao_strength": 0.5,
+     "facade_asset_id": "acg_Facade009_2K-JPG",
+     "facade_mix": 0.15
+    }
+   },
+   {
+    "block": "s2.canyon_day_facade",
+    "macro_id": "bld_l1_stone",
+    "params": {
+     "target": "bld_l1_core",
+     "mode": "stone",
+     "seed": 8007,
+     "wall_color": "#8C8A84",
+     "glass_color": "#060D1C",
+     "glass_color_b": "#1D2C41",
+     "glass_variation": 0.7,
+     "sky_strength": 0.15,
+     "wall_roughness": 0.78,
+     "wall_metallic": 0.0,
+     "glass_roughness": 0.1,
+     "glass_metallic": 0.1,
+     "window_width_m": 2.7,
+     "floor_height_m": 4.4,
+     "margin_x": 0.2,
+     "margin_y": 0.25,
+     "phase_x": 1.2,
+     "recess_shadow": 0.85,
+     "joint_strength": 0.5,
+     "joint_w_m": 1.35,
+     "joint_h_m": 2.2,
+     "grime_strength": 0.5,
+     "grime_scale": 0.1,
+     "streak_stretch": 0.08,
+     "ao_strength": 0.6,
+     "ao_distance": 4.0,
+     "bump_strength": 0.09,
+     "bump_scale": 1.2,
+     "facade_asset_id": "acg_Facade001_2K-JPG",
+     "facade_mix": 0.25,
+     "facade_uv_scale": 0.05,
+     "facade_normal_strength": 0.7,
+     "facade_tint": "#B8BCC4"
+    }
+   },
+   {
+    "block": "s2.canyon_day_facade",
+    "macro_id": "bld_l3_stone",
+    "params": {
+     "target": "bld_l3_core",
+     "mode": "stone",
+     "seed": 8008,
+     "wall_color": "#6A707C",
+     "glass_color": "#060D1C",
+     "glass_color_b": "#1D2C41",
+     "glass_variation": 0.7,
+     "sky_strength": 0.15,
+     "wall_roughness": 0.78,
+     "wall_metallic": 0.0,
+     "glass_roughness": 0.1,
+     "glass_metallic": 0.1,
+     "window_width_m": 2.7,
+     "floor_height_m": 4.4,
+     "margin_x": 0.2,
+     "margin_y": 0.25,
+     "phase_x": 1.2,
+     "recess_shadow": 0.85,
+     "joint_strength": 0.5,
+     "joint_w_m": 1.35,
+     "joint_h_m": 2.2,
+     "grime_strength": 0.5,
+     "grime_scale": 0.1,
+     "streak_stretch": 0.08,
+     "ao_strength": 0.6,
+     "ao_distance": 4.0,
+     "bump_strength": 0.09,
+     "bump_scale": 1.2,
+     "facade_asset_id": "acg_Facade006_2K-JPG",
+     "facade_mix": 0.25,
+     "facade_uv_scale": 0.05,
+     "facade_normal_strength": 0.7,
+     "facade_tint": "#B8BCC4"
+    }
+   },
+   {
+    "block": "s2.canyon_day_facade",
+    "macro_id": "far_glass",
+    "params": {
+     "target": [
+      "far_a_core",
+      "far_b_core",
+      "far_d_core",
+      "far_e_core",
+      "far_f_core",
+      "far_g_core"
+     ],
+     "mode": "curtain",
+     "seed": 8050,
+     "wall_color": "#6C7480",
+     "glass_color": "#2C3E52",
+     "glass_color_b": "#4A6078",
+     "glass_variation": 0.6,
+     "sky_strength": 0.35,
+     "wall_roughness": 0.6,
+     "wall_metallic": 0.1,
+     "glass_roughness": 0.1,
+     "glass_metallic": 0.2,
+     "window_width_m": 3.2,
+     "floor_height_m": 3.9,
+     "margin_x": 0.1,
+     "margin_y": 0.22,
+     "grime_strength": 0.3,
+     "ao_strength": 0.35,
+     "facade_asset_id": "acg_Facade006_2K-JPG",
+     "facade_mix": 0.3
+    }
+   },
+   {
+    "block": "s2.canyon_day_facade",
+    "macro_id": "far_c_gold",
+    "params": {
+     "target": "far_c_core",
+     "mode": "curtain",
+     "seed": 8051,
+     "wall_color": "#8A7A4C",
+     "glass_color": "#B79A52",
+     "glass_color_b": "#D3B86A",
+     "glass_variation": 0.5,
+     "sky_tint": "#E8D9A0",
+     "sky_strength": 0.35,
+     "wall_roughness": 0.5,
+     "wall_metallic": 0.5,
+     "glass_roughness": 0.12,
+     "glass_metallic": 0.45,
+     "window_width_m": 3.2,
+     "floor_height_m": 3.9,
+     "margin_x": 0.06,
+     "margin_y": 0.15,
+     "grime_strength": 0.22,
+     "ao_strength": 0.35
+    }
+   },
+   {
+    "block": "s2.canyon_day_facade",
+    "macro_id": "backdrop_stone",
+    "params": {
+     "target": [
+      "backdrop_l",
+      "backdrop_r"
+     ],
+     "mode": "stone",
+     "seed": 8101,
+     "wall_color": "#9C8068",
+     "glass_color": "#1D3040",
+     "glass_color_b": "#3A5262",
+     "glass_variation": 0.7,
+     "wall_roughness": 0.78,
+     "glass_roughness": 0.1,
+     "window_width_m": 3.4,
+     "floor_height_m": 4.0,
+     "margin_x": 0.16,
+     "margin_y": 0.26,
+     "recess_shadow": 0.7,
+     "joint_strength": 0.35,
+     "grime_strength": 0.5,
+     "grime_scale": 0.05,
+     "streak_stretch": 0.08,
+     "ao_strength": 0.5,
+     "facade_asset_id": "acg_Facade006_2K-JPG",
+     "facade_mix": 0.3
+    }
+   },
+   {
+    "block": "s2.canyon_day_facade",
+    "macro_id": "podium_stone",
+    "params": {
+     "target": [
+      "plaza_l_podium",
+      "plaza_r_podium"
+     ],
+     "mode": "podium",
+     "seed": 8401,
+     "wall_color": "#3A3C42",
+     "glass_color": "#1D3040",
+     "glass_color_b": "#2C4658",
+     "glass_variation": 0.5,
+     "sky_strength": 0.2,
+     "wall_roughness": 0.55,
+     "wall_metallic": 0.05,
+     "glass_roughness": 0.05,
+     "glass_metallic": 0.1,
+     "window_width_m": 3.4,
+     "floor_height_m": 5.8,
+     "margin_x": 0.1,
+     "margin_y": 0.15,
+     "recess_shadow": 0.5,
+     "joint_strength": 0.25,
+     "joint_w_m": 1.7,
+     "joint_h_m": 2.9,
+     "grime_strength": 0.4,
+     "ao_strength": 0.55,
+     "facade_asset_id": "ph_slate_floor_2K",
+     "facade_mix": 0.5,
+     "facade_uv_scale": 0.08
+    }
+   },
+   {
+    "block": "s2.canyon_night_surface",
+    "macro_id": "bld_frames_concrete",
+    "params": {
+     "target": [
+      "bld_l1_frame",
+      "bld_l3_frame"
+     ],
+     "seed": 8302,
+     "base_color": "#8E8A80",
+     "grime_color": "#3C3A36",
+     "metallic": 0.0,
+     "roughness": 0.78,
+     "roughness_var": 0.18,
+     "roughness_scale": 0.35,
+     "grime_strength": 0.5,
+     "grime_scale": 0.22,
+     "ao_strength": 0.6,
+     "ao_distance": 4.0,
+     "bump_strength": 0.1,
+     "bump_scale": 1.2,
+     "tex_asset_id": "ph_concrete_floor_worn_001_2K",
+     "tex_keywords": [
+      "concrete"
+     ],
+     "tex_scale": 0.18,
+     "tex_tint": "#B8B2A4",
+     "tex_brightness": 1.0,
+     "tex_normal_strength": 0.6
+    }
+   },
+   {
+    "block": "s2.canyon_night_surface",
+    "macro_id": "bld_frames_alu",
+    "params": {
+     "target": [
+      "bld_r1_frame",
+      "bld_r2_frame",
+      "bld_r3_frame",
+      "bld_l4_frame",
+      "bld_r4_frame"
+     ],
+     "seed": 8303,
+     "base_color": "#8E98A2",
+     "grime_color": "#30363C",
+     "metallic": 0.55,
+     "roughness": 0.4,
+     "roughness_var": 0.18,
+     "roughness_scale": 0.35,
+     "grime_strength": 0.5,
+     "grime_scale": 0.22,
+     "ao_strength": 0.6,
+     "ao_distance": 4.0,
+     "bump_strength": 0.1,
+     "bump_scale": 1.2,
+     "tex_asset_id": "acg_Metal048A_2K-JPG",
+     "tex_keywords": [
+      "metal"
+     ],
+     "tex_scale": 0.15,
+     "tex_tint": "#B0BAC4",
+     "tex_brightness": 0.9,
+     "tex_normal_strength": 0.6
+    }
+   },
+   {
+    "block": "s2.canyon_night_surface",
+    "macro_id": "far_frames",
+    "params": {
+     "target": [
+      "far_a_frame",
+      "far_b_frame",
+      "far_c_frame",
+      "far_d_frame",
+      "far_e_frame",
+      "far_f_frame",
+      "far_g_frame"
+     ],
+     "seed": 7303,
+     "base_color": "#7A828E",
+     "grime_color": "#30343C",
+     "metallic": 0.2,
+     "roughness": 0.6,
+     "roughness_var": 0.15,
+     "roughness_scale": 0.25,
+     "grime_strength": 0.4,
+     "grime_scale": 0.15,
+     "ao_strength": 0.5,
+     "ao_distance": 6.0,
+     "bump_strength": 0.08,
+     "bump_scale": 1.0,
+     "tex_asset_id": null,
+     "tex_keywords": []
+    }
+   },
+   {
+    "block": "s2.canyon_night_surface",
+    "macro_id": "roofs",
+    "params": {
+     "target": [
+      "roof_*_roof",
+      "roof_*_helipad"
+     ],
+     "seed": 7304,
+     "base_color": "#6E7075",
+     "grime_color": "#2A2C30",
+     "metallic": 0.2,
+     "roughness": 0.8,
+     "roughness_var": 0.12,
+     "roughness_scale": 0.3,
+     "grime_strength": 0.45,
+     "grime_scale": 0.3,
+     "ao_strength": 0.5,
+     "ao_distance": 4.0,
+     "bump_strength": 0.1,
+     "bump_scale": 2.4,
+     "tex_asset_id": "ph_concrete_floor_worn_001_2K",
+     "tex_keywords": [
+      "concrete"
+     ],
+     "tex_scale": 0.2,
+     "tex_tint": "#A8A8A4",
+     "tex_brightness": 0.9
+    }
+   },
+   {
+    "block": "s2.canyon_night_surface",
+    "macro_id": "plaza_slabs",
+    "params": {
+     "target": [
+      "plaza_l_plaza",
+      "plaza_r_plaza"
+     ],
+     "seed": 7305,
+     "base_color": "#8A8C8E",
+     "grime_color": "#34363A",
+     "metallic": 0.05,
+     "roughness": 0.55,
+     "roughness_var": 0.22,
+     "roughness_scale": 0.2,
+     "grime_strength": 0.45,
+     "grime_scale": 0.3,
+     "ao_strength": 0.55,
+     "ao_distance": 3.0,
+     "bump_strength": 0.12,
+     "bump_scale": 1.5,
+     "tex_asset_id": "ph_slab_tiles_2K",
+     "tex_keywords": [
+      "slab"
+     ],
+     "tex_scale": 0.42,
+     "tex_tint": "#C0C2C4",
+     "tex_brightness": 1.0,
+     "tex_normal_strength": 0.7
+    }
+   },
+   {
+    "block": "s2.canyon_night_surface",
+    "macro_id": "trees_day",
+    "params": {
+     "target": [
+      "plaza_l_trees",
+      "plaza_r_trees",
+      "street_median_trees",
+      "street_sidewalk_trees"
+     ],
+     "seed": 7306,
+     "base_color": "#243E26",
+     "grime_color": "#10200F",
+     "metallic": 0.0,
+     "roughness": 0.86,
+     "roughness_var": 0.06,
+     "roughness_scale": 1.5,
+     "grime_strength": 0.4,
+     "grime_scale": 1.2,
+     "ao_strength": 0.55,
+     "ao_distance": 2.5,
+     "bump_strength": 0.06,
+     "bump_scale": 3.0,
+     "tex_asset_id": null,
+     "tex_keywords": []
+    }
+   },
+   {
+    "block": "s2.canyon_night_surface",
+    "macro_id": "shop_signs_l",
+    "params": {
+     "target": "plaza_l_signs",
+     "seed": 7307,
+     "base_color": "#C9C2B4",
+     "grime_color": "#4A463E",
+     "metallic": 0.0,
+     "roughness": 0.5,
+     "roughness_var": 0.05,
+     "grime_strength": 0.1,
+     "grime_scale": 0.5,
+     "ao_strength": 0.2,
+     "tex_asset_id": null,
+     "tex_keywords": []
+    }
+   },
+   {
+    "block": "s2.canyon_night_surface",
+    "macro_id": "shop_signs_r",
+    "params": {
+     "target": "plaza_r_signs",
+     "seed": 7308,
+     "base_color": "#B5BCC4",
+     "grime_color": "#40454C",
+     "metallic": 0.0,
+     "roughness": 0.5,
+     "roughness_var": 0.05,
+     "grime_strength": 0.1,
+     "grime_scale": 0.5,
+     "ao_strength": 0.2,
+     "tex_asset_id": null,
+     "tex_keywords": []
+    }
+   },
+   {
+    "block": "s2.canyon_night_surface",
+    "macro_id": "ground_day",
+    "params": {
+     "target": [
+      "ground",
+      "ground_far"
+     ],
+     "seed": 7309,
+     "base_color": "#85878A",
+     "grime_color": "#3A3C40",
+     "metallic": 0.0,
+     "roughness": 0.85,
+     "roughness_var": 0.15,
+     "roughness_scale": 0.08,
+     "grime_strength": 0.4,
+     "grime_scale": 0.06,
+     "ao_strength": 0.3,
+     "ao_distance": 6.0,
+     "bump_strength": 0.05,
+     "bump_scale": 1.2,
+     "tex_asset_id": null,
+     "tex_keywords": []
+    }
+   },
+   {
+    "block": "s2.canyon_night_surface",
+    "macro_id": "road_day",
+    "params": {
+     "target": "street_road",
+     "seed": 7310,
+     "base_color": "#3A3D42",
+     "grime_color": "#16181B",
+     "metallic": 0.0,
+     "roughness": 0.8,
+     "roughness_var": 0.18,
+     "roughness_scale": 0.085,
+     "grime_strength": 0.45,
+     "grime_scale": 0.14,
+     "ao_strength": 0.25,
+     "ao_distance": 3.0,
+     "bump_strength": 0.12,
+     "bump_scale": 3.0,
+     "coat_weight": 0.0,
+     "tex_asset_id": "acg_Asphalt033_2K-JPG",
+     "tex_keywords": [
+      "asphalt"
+     ],
+     "tex_scale": 0.33,
+     "tex_tint": "#B8BCC4",
+     "tex_brightness": 0.9,
+     "tex_normal_strength": 1.0
+    }
+   },
+   {
+    "block": "s2.canyon_night_surface",
+    "macro_id": "road_marks",
+    "params": {
+     "target": "street_road_marks",
+     "seed": 7311,
+     "base_color": "#9BA0A6",
+     "grime_color": "#5A5E62",
+     "metallic": 0.0,
+     "roughness": 0.65,
+     "roughness_var": 0.05,
+     "roughness_scale": 0.8,
+     "grime_strength": 0.3,
+     "grime_scale": 0.6,
+     "ao_strength": 0.1,
+     "coat_weight": 0.0,
+     "tex_asset_id": null,
+     "tex_keywords": []
+    }
+   },
+   {
+    "block": "s2.canyon_night_surface",
+    "macro_id": "crosswalk",
+    "params": {
+     "target": "street_crosswalk",
+     "seed": 7312,
+     "base_color": "#9BA0A6",
+     "grime_color": "#5A5E62",
+     "metallic": 0.0,
+     "roughness": 0.65,
+     "roughness_var": 0.05,
+     "roughness_scale": 0.8,
+     "grime_strength": 0.3,
+     "grime_scale": 0.6,
+     "ao_strength": 0.1,
+     "coat_weight": 0.0,
+     "tex_asset_id": null,
+     "tex_keywords": []
+    }
+   },
+   {
+    "block": "s2.canyon_night_surface",
+    "macro_id": "median_curb",
+    "params": {
+     "target": "street_median",
+     "seed": 7313,
+     "base_color": "#8C8E90",
+     "grime_color": "#363840",
+     "metallic": 0.05,
+     "roughness": 0.78,
+     "roughness_var": 0.15,
+     "roughness_scale": 0.3,
+     "grime_strength": 0.45,
+     "grime_scale": 0.3,
+     "ao_strength": 0.45,
+     "ao_distance": 3.0,
+     "bump_strength": 0.1,
+     "bump_scale": 2.2,
+     "tex_asset_id": null,
+     "tex_keywords": []
+    }
+   },
+   {
+    "block": "s2.canyon_night_surface",
+    "macro_id": "sidewalk",
+    "params": {
+     "target": "street_sidewalk",
+     "seed": 7314,
+     "base_color": "#8A8C8E",
+     "grime_color": "#34363A",
+     "metallic": 0.0,
+     "roughness": 0.58,
+     "roughness_var": 0.24,
+     "roughness_scale": 0.15,
+     "grime_strength": 0.45,
+     "grime_scale": 0.3,
+     "ao_strength": 0.5,
+     "ao_distance": 3.0,
+     "bump_strength": 0.12,
+     "bump_scale": 2.0,
+     "tex_asset_id": "ph_slab_tiles_2K",
+     "tex_keywords": [
+      "slab"
+     ],
+     "tex_scale": 0.42,
+     "tex_tint": "#C0C2C4",
+     "tex_brightness": 1.0,
+     "tex_normal_strength": 0.7
+    }
+   },
+   {
+    "block": "s2.canyon_night_surface",
+    "macro_id": "street_lamps",
+    "params": {
+     "target": "street_lamps",
+     "seed": 7315,
+     "base_color": "#4A5058",
+     "grime_color": "#1C2024",
+     "metallic": 0.8,
+     "roughness": 0.34,
+     "roughness_var": 0.08,
+     "roughness_scale": 0.5,
+     "grime_strength": 0.25,
+     "grime_scale": 0.5,
+     "ao_strength": 0.4,
+     "ao_distance": 2.0,
+     "bump_strength": 0.02,
+     "tex_asset_id": null,
+     "tex_keywords": []
+    }
+   },
+   {
+    "block": "s2.canyon_night_cars",
+    "macro_id": "street_cars",
+    "params": {
+     "target": "macro/street_cars",
+     "metallic": 0.45,
+     "roughness": 0.3,
+     "coat_weight": 0.5
+    }
+   }
+  ],
+  "3": [
+   {
+    "block": "s3.color_management",
+    "macro_id": "",
+    "params": {
+     "view_transform": "AgX",
+     "look": "None",
+     "exposure": 0.0,
+     "gamma": 1.0
+    }
+   },
+   {
+    "block": "s3.world_ambient",
+    "macro_id": "ambient",
+    "params": {
+     "color": "#F4F6FA",
+     "strength": 1.0
+    }
+   },
+   {
+    "block": "s3.light",
+    "macro_id": "sun_key",
+    "params": {
+     "type": "SUN",
+     "location": [
+      -40.0,
+      -15.0,
+      98.0
+     ],
+     "look_at": [
+      0.0,
+      60.0,
+      35.0
+     ],
+     "energy_w": 1.2,
+     "color": "#FFFFFF",
+     "angle_deg": 1.5,
+     "use_shadow": true
+    }
+   },
+   {
+    "block": "s3.eevee",
+    "macro_id": "",
+    "params": {
+     "taa_samples": 56,
+     "use_raytracing": true,
+     "volumetric_samples": 32,
+     "volumetric_tile_size": "8",
+     "use_shadows": true,
+     "use_volumetric_shadows": false,
+     "motion_blur": false,
+     "volumetric_end": 300.0
+    }
+   }
+  ],
+  "4": [
+   {
+    "block": "s4.camera",
+    "macro_id": "cam_canyon",
+    "params": {
+     "location": [
+      0.0,
+      -200.0,
+      145.0
+     ],
+     "look_at": [
+      0.0,
+      65.0,
+      72.0
+     ],
+     "lens_mm": 30.5,
+     "roll_deg": 0.0,
+     "clip_start": 0.5,
+     "clip_end": 3000.0,
+     "set_scene_camera": true
+    }
+   },
+   {
+    "block": "s4.frame_range",
+    "macro_id": "",
+    "params": {
+     "width": 1080,
+     "height": 1920,
+     "fps": 30,
+     "frame_start": 1,
+     "frame_end": 150,
+     "film_transparent": false,
+     "color_mode": "RGB",
+     "color_depth": "8",
+     "resolution_percentage": 100
+    }
+   }
+  ]
+ }
+}
