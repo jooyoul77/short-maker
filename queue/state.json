@@ -8175,12 +8175,18 @@
     "qk_fed152faa87e6069": {
       "name": "claude_task_427_3d_diorama_v3.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:26384:2026-12-18T04:09:45",
+        "pid": 26384,
+        "acquired_at": "2026-12-18 15:22:14",
+        "expires_at": "2026-12-18 15:32:14",
+        "renewed_at": "2026-12-18 15:22:14"
+      },
       "created_at": "2026-12-18 15:22:11",
-      "updated_at": "2026-12-18 15:22:11",
+      "updated_at": "2026-12-18 15:22:14",
       "pending_since": "2026-12-18 15:22:11",
       "next_retry_at": null,
       "last_error": null,
