@@ -1,0 +1,11 @@
+DIRECT_SCRIPT: studio/pipeline/focus_short.py
+DIRECT_ARGS: ["G:/내 드라이브/shorts-queue/short_23_order_v4.json", "--out", "output/focus_short/sensor_light_v1/out"]
+DIRECT_TIMEOUT: 1800
+DIRECT_NAME: render_short23_v4
+
+short_23 v4 렌더 — 자막 타임스탬프 버그 수정(커밋 c977310) 뒤 같은 승인 대본으로 재렌더.
+- v1은 컷6 자막 1.43초 이름, v3는 렌더 whisper 가 대본을 initial_prompt 로 받아 문장 6~10 자막이 24초 밀림 → 업로드 게이트(qc) 불합격.
+- 수정: kinetic_subs.transcribe_words 가 script 를 initial_prompt 로 넣지 않고 프롬프트 없이 전사 → align_to_script 로 대본 정렬(업로드 게이트와 같은 STT 기준).
+- 워커 상주 프로세스는 옛 모듈을 메모리에 들고 있어(재시작 전) direct_lane 서브프로세스로 실행 — git pull 된 새 코드를 바로 쓴다.
+- 주문서는 드라이브 shorts-queue 루트(자동 drive-import 회피), reference_images 는 orders/ 절대경로. --out 은 기존 run_focus_short 와 같은 output/focus_short/sensor_light_v1/out.
+- --no-upload 생략 → build() 가 끝에 rendered/(드라이브)로 mp4·cover·report·srt·meta 복사.
