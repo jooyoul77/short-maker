@@ -528,7 +528,7 @@ def railing_group():
     g.val(rect, "Width", W + 2 * PODIUM - 0.4)
     g.val(rect, "Height", D + 2 * PODIUM - 0.4)
     rs = g.n("GeometryNodeResampleCurve")
-    rs.mode = "LENGTH"
+    rs.inputs["Mode"].default_value = "Length"
     g.val(rs, "Length", 0.9)
     g.link(rect, 0, rs, "Curve")
     cp = g.n("GeometryNodeCurveToPoints")

@@ -1,0 +1,123 @@
+{
+ "devices": [
+  [
+   "NVIDIA GeForce RTX 4070 SUPER",
+   "CUDA",
+   false
+  ],
+  [
+   "AMD Ryzen 5 7600 6-Core Processor",
+   "CPU",
+   false
+  ],
+  [
+   "NVIDIA GeForce RTX 4070 SUPER",
+   "OPTIX",
+   true
+  ],
+  [
+   "AMD Radeon(TM) Graphics",
+   "HIP",
+   false
+  ]
+ ],
+ "samples": 128,
+ "engine": "CYCLES/OPTIX",
+ "spec_check": {
+  "parts": {
+   "BLD_Face_Front": {
+    "faces": 2719,
+    "outward": 2419,
+    "dup_verts": 678
+   },
+   "BLD_Face_Right": {
+    "faces": 1548,
+    "outward": 1365,
+    "dup_verts": 376
+   },
+   "BLD_Face_Back": {
+    "faces": 2719,
+    "outward": 2419,
+    "dup_verts": 678
+   },
+   "BLD_Face_Left": {
+    "faces": 1548,
+    "outward": 1365,
+    "dup_verts": 376
+   },
+   "BLD_Plinth": {
+    "faces": 17,
+    "outward": 17,
+    "dup_verts": 4
+   },
+   "BLD_Railing": {
+    "faces": 646,
+    "outward": 614,
+    "dup_verts": 0
+   },
+   "BLD_Rooftop": {
+    "faces": 254,
+    "outward": 250,
+    "dup_verts": 12
+   },
+   "BLD_InnerBlockCube": {
+    "faces": 6,
+    "outward": 6,
+    "dup_verts": 0
+   },
+   "Neighbor_N1": {
+    "faces": 6,
+    "outward": 6,
+    "dup_verts": 0
+   },
+   "Neighbor_N2": {
+    "faces": 6,
+    "outward": 6,
+    "dup_verts": 0
+   },
+   "Neighbor_N3": {
+    "faces": 6,
+    "outward": 6,
+    "dup_verts": 0
+   },
+   "Neighbor_N4": {
+    "faces": 6,
+    "outward": 6,
+    "dup_verts": 0
+   }
+  },
+  "totals": {
+   "faces": 9481,
+   "outward": 8479,
+   "outward_pct": 89.43,
+   "doubles_removed_count": 2124,
+   "non_unit_scale": []
+  },
+  "window": {
+   "w": 1.9,
+   "h": 2.85,
+   "ratio": 1.5,
+   "area_ratio_front": 0.453,
+   "area_ratio_side": 0.405,
+   "recess": 0.2,
+   "corner_margin": 2.0,
+   "H": 44.199999999999996
+  }
+ },
+ "shots": {
+  "A": {
+   "az": 40,
+   "dist": 36,
+   "z": 1.7,
+   "tz": 11.0,
+   "lens": 24
+  },
+  "B": {
+   "az": 46,
+   "dist": 74,
+   "z": 9.0,
+   "tz": 19.0,
+   "lens": 30
+  }
+ }
+}
