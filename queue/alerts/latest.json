@@ -1,12 +1,12 @@
 {
  "schema": "queue_alert_v1",
- "id": "20261218T090350-dead_letter-short_22_orderjson-e4aef8",
- "at": "2026-12-18T09:03:50+09:00",
- "kind": "dead_letter",
- "source": "worker",
- "subject": "short_22_order.json",
+ "id": "20261218T091915-qc_failed-hand_warmer_v1-c82d53",
+ "at": "2026-12-18T09:19:15+09:00",
+ "kind": "qc_failed",
+ "source": "uploader",
+ "subject": "hand_warmer_v1",
  "day": "2026-12-18",
- "reason": "order 실패 (워커 로그 참고)",
- "report_path": "queue/dead_letter/short_22_order.json.error.json",
+ "reason": "품질 게이트 불합격: 65% 프레임: 자막이 화면 가장자리에서 잘림; STT 유사도 0.953 · 숫자 누락률 0.0 ; 컷 6: 자막 숫자 [] ≠ 대본 숫자 ['7']",
+ "report_path": "rendered/hand_warmer_v1_upload_report.json",
  "tagged": true
 }
