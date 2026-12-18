@@ -314,6 +314,36 @@ class Api:
         out["_asset_dir"] = str(ap if ap.is_dir() else ap.parent)
         return out
 
+    def search_assets(self, keywords=None, kinds=None, limit=8):
+        """Search catalog.json assets by keyword over asset_id / category / tags.
+
+        Returns catalog entries (license-filtered). Missing catalog -> [].
+        """
+        cat = self.bridge.load_catalog()
+        if not cat:
+            return []
+        policy = cat.get("license_policy") or {}
+        allowed = policy.get("allowed") or ["CC0-1.0", "CC-BY-4.0"]
+        blocked = policy.get("blocked") or []
+        kws = [str(k).lower() for k in (keywords or []) if str(k).strip()]
+        out = []
+        for a in cat.get("assets") or []:
+            if kinds and a.get("kind") not in kinds:
+                continue
+            lic = str(a.get("license") or "unknown")
+            if any(fnmatch.fnmatchcase(lic, p) for p in blocked):
+                continue
+            if not any(fnmatch.fnmatchcase(lic, p) for p in allowed):
+                continue
+            hay = " ".join([str(a.get("asset_id") or ""), str(a.get("category") or ""),
+                            " ".join(str(t) for t in (a.get("tags") or []))]).lower()
+            if kws and not all(k in hay for k in kws):
+                continue
+            out.append(a)
+            if len(out) >= int(limit):
+                break
+        return out
+
     def map_path(self, asset, key):
         maps = asset.get("maps") or {}
         fn = maps.get(key)
