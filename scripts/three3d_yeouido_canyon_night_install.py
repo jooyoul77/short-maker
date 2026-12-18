@@ -193,6 +193,19 @@ def install_files(studio: Path, bundle: Path):
     return {"ok": all(i.get("match") for i in items), "files": items}
 
 
+def reinstall_extension(studio: Path, blender: str, out_dir: Path):
+    """Re-pack + reinstall the live_macro_bridge extension into the dedicated
+    profile so the live GUI Blender loads the updated api.py (search_assets)."""
+    bridge = studio / "live_macro_bridge"
+    try:
+        if str(HERE) not in sys.path:
+            sys.path.insert(0, str(HERE))
+        import three3d_live_macro_install as lmi
+        return lmi.install_extension(blender, bridge, studio, out_dir)
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": repr(e), "skipped": True}
+
+
 def check_prereqs(studio: Path):
     bridge = studio / "live_macro_bridge"
     base = studio / "live" / "base" / "live_base_stage0.blend"
@@ -549,6 +562,9 @@ def write_report(repo_reports: Path, out_dir: Path, res: dict):
     inst = res.get("install") or {}
     A("| 번들 복사 | %s | %d files, sha match=%s |" % ("OK" if inst.get("ok") else "FAIL", len(inst.get("files") or []),
                                                       all(f.get("match") for f in (inst.get("files") or []))))
+    ext = res.get("extension") or {}
+    A("| extension 재설치 (GUI용 api.py) | %s | zip %s bytes, installed=%s |" % (
+        "OK" if ext.get("ok") else ("SKIP" if ext.get("skipped") else "FAIL"), ext.get("zip_bytes"), ext.get("installed")))
     drv = res.get("driver") or {}
     A("| driver 점검 | %s | list=%s dry_run=%s doctor=%s |" % (
         "OK" if all(drv.get(k) for k in ("list_ok", "dry_run_ok")) else "FAIL",
@@ -777,6 +793,7 @@ def write_report(repo_reports: Path, out_dir: Path, res: dict):
       "텍스처나 catalog가 없는 환경(Linux 샌드박스)에서는 경고만 남기고 절차적 PBR 폴백으로 오류 없이 통과한다.")
     A("- 컴포지터 Glare Bloom은 가로등·헤드라이트·테일램프·창문·간판 발광에만 번짐을 준다.")
     A("- 차량 불빛은 발광 메시(헤드라이트 백색, 테일램프 적색)이며, 1~150프레임 차량 주행 키프레임을 부모로 따라 움직인다.")
+    A("- 설치 스크립트가 `live/blender_profile` 확장(`live_macro_bridge`)도 다시 패킹·설치해 라이브 GUI 가 새 `api.py`(search_assets)를 쓰도록 맞춘다.")
     A("")
     A("RESULT " + json.dumps(res.get("result_line"), ensure_ascii=True, sort_keys=True))
     text = "\n".join(L) + "\n"
@@ -822,6 +839,8 @@ def main(argv=None):
 
     res["install"] = install_files(studio, bundle)
     log("install ok=%s files=%d" % (res["install"].get("ok"), len(res["install"].get("files") or [])))
+    res["extension"] = reinstall_extension(studio, blender, out_dir)
+    log("extension ok=%s installed=%s" % (res["extension"].get("ok"), res["extension"].get("installed")))
     res["prereq"] = check_prereqs(studio)
     log("prereq ok=%s cmds=%s" % (res["prereq"].get("ok"), res["prereq"].get("recipe_commands")))
     res["driver"] = check_driver(studio, a.python)
@@ -863,6 +882,7 @@ def main(argv=None):
     ok = bool(res["install"].get("ok") and res["prereq"].get("ok") and res["driver"].get("dry_run_ok")
               and res["test_block"].get("ok") and res["test_bridge"].get("ok") and res["recipe_smoke"].get("ok")
               and res["recipe_smoke_v2"].get("ok") and res["recipe_smoke_v1"].get("ok")
+              and (res["extension"].get("ok") or res["extension"].get("skipped"))
               and (a.skip_stills or (res.get("stills") or {}).get("ok"))
               and (a.skip_video or (res.get("video") or {}).get("ok")))
     res["ok"] = ok
@@ -899,6 +919,7 @@ def main(argv=None):
         "stills": len((res.get("stills") or {}).get("stills") or []),
         "video_ok": (res.get("video") or {}).get("ok"), "video_frames": (res.get("video") or {}).get("rendered"),
         "seconds": res["seconds"], "gui_smoke": (res.get("gui_smoke") or {}).get("ok"),
+        "extension_installed": (res.get("extension") or {}).get("installed"),
     }
     (out_dir / RESULT_NAME).write_text(
         json.dumps({k: v for k, v in res.items() if k not in ("recipe_smoke", "recipe_smoke_v2", "recipe_smoke_v1", "stage_results")} | {
