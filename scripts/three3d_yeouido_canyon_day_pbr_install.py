@@ -49,7 +49,10 @@ RESULT_NAME = "yeouido_canyon_day_pbr_451_result.json"
 VIDEO_FRAMES = "1-150"
 VIDEO_PREFIX = "yeouido_canyon_day_pbr_anim_"
 VIDEO_PERCENT = 50
-VIDEO_SAMPLES = 32
+VIDEO_SAMPLES = 96
+CAMS = ("cam_low", "cam_reverse")
+CAM_FRAMES = "1-90"
+CAM_STILL_FRAME = "45"
 VIDEO_NAME = "yeouido_canyon_day_pbr_5s.mp4"
 
 BLOCKS = [
@@ -58,6 +61,7 @@ BLOCKS = [
     "s1_canyon_night_glow.py",
     "s2_clay_blueprint.py", "s2_canyon_night_facade.py", "s2_canyon_night_surface.py",
     "s2_canyon_night_cars.py", "s2_canyon_day_facade.py", "s2_canyon_day_street.py",
+    "s1_canyon_day_details.py", "s3_canyon_day_eevee.py",
     "s3_color_management.py", "s3_world_ambient.py", "s3_canyon_night_sky.py", "s3_light.py",
     "s3_canyon_night_lights.py", "s3_volume_fog.py", "s3_eevee.py", "s3_canyon_night_compositor.py",
     "s4_camera.py", "s4_frame_range.py",
@@ -319,14 +323,17 @@ def _disable_raytracing(blender: str, snap: str, out_dir: Path):
     return None
 
 
-def run_stills(studio: Path, blender: str, final_snap: str, out_dir: Path, repo_reports: Path):
+def run_stills(studio: Path, blender: str, final_snap: str, out_dir: Path, repo_reports: Path,
+               frames=None, prefix=None):
+    STILL_FRAMES_ = frames or STILL_FRAMES
+    STILL_PREFIX_ = prefix or STILL_PREFIX
     previews = studio / "live_macro_bridge" / "previews"
     previews.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
     env.update({"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"})
     rj = out_dir / "yeouido_canyon_day_pbr_still_render.json"
     cmd = [sys.executable, str(studio / "render_background.py"), "--snapshot", final_snap,
-           "--out", str(previews), "--frames", STILL_FRAMES, "--prefix", STILL_PREFIX,
+           "--out", str(previews), "--frames", STILL_FRAMES_, "--prefix", STILL_PREFIX_,
            "--blender", blender, "--timeout", "1800", "--json", str(rj)]
     rc, out, secs = run_logged(cmd, env=env, timeout=1900, log_path=out_dir / "yeouido_canyon_day_pbr_still_render.log")
     data = load_json(rj) or {}
@@ -337,7 +344,7 @@ def run_stills(studio: Path, blender: str, final_snap: str, out_dir: Path, repo_
         if patched:
             rj2 = out_dir / "yeouido_canyon_day_pbr_still_render_nort.json"
             cmd2 = [sys.executable, str(studio / "render_background.py"), "--snapshot", patched,
-                    "--out", str(previews), "--frames", STILL_FRAMES, "--prefix", STILL_PREFIX,
+                    "--out", str(previews), "--frames", STILL_FRAMES_, "--prefix", STILL_PREFIX_,
                     "--blender", blender, "--timeout", "1800", "--json", str(rj2)]
             rc2, out2, secs2 = run_logged(cmd2, env=env, timeout=1900,
                                           log_path=out_dir / "yeouido_canyon_day_pbr_still_render_nort.log")
@@ -348,8 +355,8 @@ def run_stills(studio: Path, blender: str, final_snap: str, out_dir: Path, repo_
                 fallback_used = True
     stills = []
     per = {p.get("frame"): p for p in (data.get("per_frame") or []) if isinstance(p, dict)}
-    for f in [int(x) for x in STILL_FRAMES.split(",")]:
-        p = previews / ("%s%04d.png" % (STILL_PREFIX, f))
+    for f in [int(x) for x in STILL_FRAMES_.split(",")]:
+        p = previews / ("%s%04d.png" % (STILL_PREFIX_, f))
         if p.is_file() and p.stat().st_size > 0:
             pf = per.get(f) or {}
             stills.append({"frame": f, "source": str(p), "bytes": p.stat().st_size,
@@ -367,30 +374,34 @@ def run_stills(studio: Path, blender: str, final_snap: str, out_dir: Path, repo_
             "log_tail": (out or "").strip().splitlines()[-6:]}
 
 
-def run_video(studio: Path, blender: str, final_snap: str, out_dir: Path, repo_reports: Path):
-    renders = studio / "live_macro_bridge" / "renders" / "yeouido_canyon_day_pbr_anim"
+def run_video(studio: Path, blender: str, final_snap: str, out_dir: Path, repo_reports: Path,
+              tag="", frames_spec=None, n_frames=150, mp4_name=None):
+    VIDEO_FRAMES_ = frames_spec or VIDEO_FRAMES
+    VIDEO_PREFIX_ = VIDEO_PREFIX if not tag else "yeouido_canyon_day_pbr_%s_" % tag
+    VIDEO_NAME_ = mp4_name or VIDEO_NAME
+    renders = studio / "live_macro_bridge" / "renders" / ("yeouido_canyon_day_pbr_anim" + ("_" + tag if tag else ""))
     renders.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
     env.update({"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"})
-    rj = out_dir / "yeouido_canyon_day_pbr_video_render.json"
+    rj = out_dir / ("yeouido_canyon_day_pbr_video%s_render.json" % tag)
     cmd = [sys.executable, str(studio / "render_background.py"), "--snapshot", final_snap,
-           "--out", str(renders), "--frames", VIDEO_FRAMES, "--prefix", VIDEO_PREFIX,
+           "--out", str(renders), "--frames", VIDEO_FRAMES_, "--prefix", VIDEO_PREFIX_,
            "--percent", str(VIDEO_PERCENT), "--samples", str(VIDEO_SAMPLES),
            "--blender", blender, "--timeout", "1500", "--json", str(rj)]
-    rc, out, secs = run_logged(cmd, env=env, timeout=1700, log_path=out_dir / "yeouido_canyon_day_pbr_video_render.log")
+    rc, out, secs = run_logged(cmd, env=env, timeout=1700, log_path=out_dir / ("yeouido_canyon_day_pbr_video%s_render.log" % tag))
     data = load_json(rj) or {}
     used_snap = final_snap
     fallback_used = False
     if rc != 0 or not data.get("ok"):
         patched = _disable_raytracing(blender, final_snap, out_dir)
         if patched:
-            rj2 = out_dir / "yeouido_canyon_day_pbr_video_render_nort.json"
+            rj2 = out_dir / ("yeouido_canyon_day_pbr_video%s_render_nort.json" % tag)
             cmd2 = [sys.executable, str(studio / "render_background.py"), "--snapshot", patched,
-                    "--out", str(renders), "--frames", VIDEO_FRAMES, "--prefix", VIDEO_PREFIX,
+                    "--out", str(renders), "--frames", VIDEO_FRAMES_, "--prefix", VIDEO_PREFIX_,
                     "--percent", str(VIDEO_PERCENT), "--samples", str(VIDEO_SAMPLES),
                     "--blender", blender, "--timeout", "1500", "--json", str(rj2)]
             rc2, out2, secs2 = run_logged(cmd2, env=env, timeout=1700,
-                                          log_path=out_dir / "yeouido_canyon_day_pbr_video_render_nort.log")
+                                          log_path=out_dir / ("yeouido_canyon_day_pbr_video%s_render_nort.log" % tag))
             data2 = load_json(rj2) or {}
             if rc2 == 0 and data2.get("ok"):
                 rc, out, secs, data = rc2, out2, secs2, data2
@@ -400,7 +411,7 @@ def run_video(studio: Path, blender: str, final_snap: str, out_dir: Path, repo_r
            "skipped": data.get("skipped"), "avg_seconds": data.get("avg_seconds"),
            "resolution": data.get("resolution"), "resolution_percentage": data.get("resolution_percentage"),
            "raytracing_fallback": fallback_used}
-    frames = sorted(renders.glob(VIDEO_PREFIX + "*.png"))
+    frames = sorted(renders.glob(VIDEO_PREFIX_ + "*.png"))
     res["frames_found"] = len(frames)
     per = data.get("per_frame") or []
     if per:
@@ -411,7 +422,7 @@ def run_video(studio: Path, blender: str, final_snap: str, out_dir: Path, repo_r
         sizes = [p.get("size") for p in per if p.get("size")]
         if sizes:
             res["frame_size"] = sizes[0]
-    if rc != 0 or not data.get("ok") or len(frames) < 150:
+    if rc != 0 or not data.get("ok") or len(frames) < n_frames:
         res["error"] = "video frame render failed or incomplete"
         return res
     ffmpeg = find_tool("ffmpeg", (r"D:\tools\ffmpeg\bin\ffmpeg.exe", r"C:\ffmpeg\bin\ffmpeg.exe",
@@ -422,15 +433,15 @@ def run_video(studio: Path, blender: str, final_snap: str, out_dir: Path, repo_r
         return res
     stills_dir = repo_reports / STILLS_DIR_NAME
     stills_dir.mkdir(parents=True, exist_ok=True)
-    mp4 = stills_dir / VIDEO_NAME
-    pattern = str(renders / (VIDEO_PREFIX + "%04d.png"))
+    mp4 = stills_dir / VIDEO_NAME_
+    pattern = str(renders / (VIDEO_PREFIX_ + "%04d.png"))
     fcmd = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-framerate", "30", "-i", pattern,
             "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
             "-movflags", "+faststart", str(mp4)]
     frc, fout, fsecs = run_logged(fcmd, env=env, timeout=900, log_path=out_dir / "yeouido_canyon_day_pbr_ffmpeg.log")
     res.update({"ffmpeg_rc": frc, "ffmpeg_seconds": fsecs,
                 "mp4_bytes": mp4.stat().st_size if mp4.is_file() else 0,
-                "mp4_path": "docs/reports/%s/%s" % (STILLS_DIR_NAME, VIDEO_NAME),
+                "mp4_path": "docs/reports/%s/%s" % (STILLS_DIR_NAME, VIDEO_NAME_),
                 "mp4_sha256": sha256_file(mp4)[:16] if mp4.is_file() else None,
                 "ffmpeg_tail": (fout or "").strip().splitlines()[-3:]})
     probe = find_tool("ffprobe", (r"D:\tools\ffmpeg\bin\ffprobe.exe", r"C:\ffmpeg\bin\ffprobe.exe",
@@ -451,6 +462,38 @@ def run_video(studio: Path, blender: str, final_snap: str, out_dir: Path, repo_r
             res["probe"] = {"raw": (pout or "")[:300]}
     res["ok"] = frc == 0 and mp4.is_file() and res["mp4_bytes"] > 1000
     res["used_snapshot"] = used_snap
+    return res
+
+
+def make_cam_snap(blender: str, snap: str, cam: str, out_dir: Path):
+    patched = str(Path(snap).with_name(Path(snap).stem + "_%s.blend" % cam))
+    expr = ("import bpy; o=bpy.data.objects.get(%r); assert o is not None, 'camera missing'; "
+            "bpy.context.scene.camera=o; bpy.ops.wm.save_as_mainfile(filepath=%r)" % (cam, patched))
+    rc, out, _ = run_logged([blender, "-b", "--factory-startup", snap, "--python-expr", expr],
+                            timeout=300, log_path=out_dir / ("yeouido_canyon_day_pbr_patch_%s.log" % cam))
+    if rc == 0 and os.path.isfile(patched) and os.path.getsize(patched) > 0:
+        return patched
+    return None
+
+
+def run_cams(studio: Path, blender: str, snap: str, out_dir: Path, repo_reports: Path, no_video=False):
+    res = {}
+    for cam in CAMS:
+        r = {"ok": False}
+        csnap = make_cam_snap(blender, snap, cam, out_dir)
+        if not csnap:
+            r["error"] = "camera snapshot failed"
+            res[cam] = r
+            continue
+        r["still"] = run_stills(studio, blender, csnap, out_dir, repo_reports,
+                                frames=CAM_STILL_FRAME, prefix="yeouido_canyon_day_pbr_%s_f" % cam)
+        ok = bool(r["still"].get("ok"))
+        if not no_video:
+            r["video"] = run_video(studio, blender, csnap, out_dir, repo_reports, tag=cam,
+                                   frames_spec=CAM_FRAMES, n_frames=90, mp4_name="yeouido_canyon_day_pbr_%s_3s.mp4" % cam)
+            ok = ok and bool(r["video"].get("ok"))
+        r["ok"] = ok
+        res[cam] = r
     return res
 
 
@@ -576,6 +619,17 @@ def write_report(repo_reports: Path, out_dir: Path, res: dict):
         A("| 5초 MP4 (1-150f) | %s | frames %s, %sx%s, fps %s, %s B, %s |" % (
             "OK" if vd.get("ok") else "FAIL", vd.get("rendered"), pr.get("width"), pr.get("height"), pr.get("fps"),
             vd.get("mp4_bytes"), pr.get("codec")))
+    for cam, cv in (res.get("cams") or {}).items():
+        A("| 카메라 `%s` 스틸+3초 클립 | %s | stills %s, mp4 %s B, %s |" % (
+            cam, "OK" if cv.get("ok") else "FAIL",
+            ", ".join((x_.get("repo_path") or "").split("/")[-1] for x_ in ((cv.get("still") or {}).get("stills") or [])) or "-",
+            (cv.get("video") or {}).get("mp4_bytes"), ((cv.get("video") or {}).get("probe") or {}).get("width")))
+    A("")
+    A("## #455 보정 요약")
+    A("")
+    A("- 건물: curtain/parc1 유리 `#13242E~#1E2C3A`(IFC·신축)/`#1B3E5E~#2C6B8F`(파크원), roughness 0.06, metallic 0.25, IOR 1.52, coat 0.4, Transmission 0.4(Raytraced), Facade 텍스처 채도 0.15·facade_mix 0.12·청회색 tint `#8FA3B8`, 멀리언/스팬드럴 무광 알루미늄 `#9AA4AE`. stone: 중성 회색 + 창 둘레 reveal 어두운 띠.")
+    A("- EEVEE(s3.canyon_day_eevee): Raytracing ON, Fast GI = GLOBAL_ILLUMINATION(ray 4 / step 12), TAA 128 samples, Shadow Rays 2 / Steps 8, 유리 `use_raytrace_refraction` ON.")
+    A("- 도로(s1.canyon_day_details): 황색 중앙선·흰 점선(3m/5m)·가장자리선·정지선·방향 화살표·사선, 4구 신호등+보행자 신호, 가로등 LED 헤드(발광 0), 은행나무 수관 높이 ~9m, 연석 `#9A9C9E`.")
     A("")
     A("## 건물별 재질 (s2.canyon_day_facade)")
     A("")
@@ -669,6 +723,11 @@ def main(argv=None):
     elif not a.skip_video:
         res["video"] = {"ok": False, "error": "final snapshot missing"}
         log("video FAILED: final snapshot missing")
+    if not a.skip_stills and final_snap and os.path.isfile(final_snap):
+        base_snap = (res.get("stills") or {}).get("used_snapshot") or final_snap
+        res["cams"] = run_cams(studio, blender, base_snap, out_dir, repo_reports, no_video=a.skip_video)
+        for _c, _r in res["cams"].items():
+            log("cam %s ok=%s still=%s clip=%s" % (_c, _r.get("ok"), (_r.get("still") or {}).get("ok"), (_r.get("video") or {}).get("ok")))
     if a.gui_smoke:
         res["gui_smoke"] = run_gui_smoke(studio, a.python, out_dir)
         log("gui_smoke ok=%s" % res["gui_smoke"].get("ok"))
@@ -678,7 +737,8 @@ def main(argv=None):
               and res["recipe_smoke_v2"].get("ok") and res["recipe_smoke_v1"].get("ok") and res["recipe_smoke_night"].get("ok")
               and (res["extension"].get("ok") or res["extension"].get("skipped"))
               and (a.skip_stills or (res.get("stills") or {}).get("ok"))
-              and (a.skip_video or (res.get("video") or {}).get("ok")))
+              and (a.skip_video or (res.get("video") or {}).get("ok"))
+              and (a.skip_stills or all(v.get("ok") for v in (res.get("cams") or {"x": {"ok": False}}).values())))
     res["ok"] = ok
     sr = res["stage_results"]
     fk = [k for k in sr if k.startswith("s2.canyon_day_facade|")]
@@ -698,6 +758,8 @@ def main(argv=None):
         "stills": len((res.get("stills") or {}).get("stills") or []),
         "video_ok": (res.get("video") or {}).get("ok"), "video_frames": (res.get("video") or {}).get("rendered"),
         "mp4_bytes": (res.get("video") or {}).get("mp4_bytes"),
+        "cams": {c: bool(v.get("ok")) for c, v in (res.get("cams") or {}).items()},
+        "cam_mp4_bytes": {c: (v.get("video") or {}).get("mp4_bytes") for c, v in (res.get("cams") or {}).items()},
         "seconds": res["seconds"], "gui_smoke": (res.get("gui_smoke") or {}).get("ok"),
         "extension_installed": (res.get("extension") or {}).get("installed"),
     }

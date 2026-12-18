@@ -1,9 +1,5 @@
-"""Stage 2 - canyon_day_facade: neutral-light daytime facade PBR, NO emission.
-
-World-space window grid separates wall from glass; layers catalog Facade* PBR
-(color/roughness/normal only), joints, recess shadow, rain-streak grime, AO,
-bump. Modes parc1/curtain/stone/podium. No catalog -> procedural fallback.
-"""
+"""Stage 2 - canyon_day_facade: neutral-light daytime facade PBR, NO emission (window grid, Facade* PBR, joints,
+reveal/recess shadow, grime, AO, bump, raytraced glass). Modes parc1/curtain/stone/podium."""
 def _n(lo, hi, d):
     return {"type": "number", "minimum": lo, "maximum": hi, "default": d}
 
@@ -41,6 +37,8 @@ BLOCK = {
             "facade_uv_scale": _n(0.001, 1.0, 0.04), "facade_tint": _c("#FFFFFF"),
             "facade_brightness": _n(0.05, 4.0, 1.0), "facade_mix": _n(0.0, 1.0, 0.5),
             "facade_normal_strength": _n(0.0, 2.0, 0.5),
+            "facade_saturation": _n(0.0, 2.0, 1.0), "glass_transmission": _n(0.0, 1.0, 0.0),
+            "reveal_dark": _n(0.0, 1.0, 0.0), "reveal_w": _n(0.0, 0.3, 0.06),
             "fallback": {"type": "boolean", "default": True},
         },
         "required": ["target"],
@@ -58,11 +56,9 @@ def _img(api, nodes, links, vec, asset, key, cs, loc, label):
         return None
     n = nodes.new("ShaderNodeTexImage")
     n.image = api.load_image(path, cs, block=api.block_id, macro_id=api.macro_id)
-    n.label, n.location = label, loc
-    n.projection, n.projection_blend = "BOX", 0.25
+    n.label, n.location, n.projection, n.projection_blend = label, loc, "BOX", 0.25
     links.new(vec, n.inputs["Vector"])
     return n
-
 
 def _mr(nodes, links, val, rng, loc):
     """MapRange helper: rng = (from_min, from_max, to_min, to_max), clamped."""
@@ -73,7 +69,6 @@ def _mr(nodes, links, val, rng, loc):
     links.new(val, n.inputs["Value"])
     return n.outputs["Result"]
 
-
 def _noise(nodes, links, vec, scale, detail, loc, rough=None):
     n = nodes.new("ShaderNodeTexNoise")
     n.location, n.noise_dimensions = loc, "3D"
@@ -83,23 +78,17 @@ def _noise(nodes, links, vec, scale, detail, loc, rough=None):
     links.new(vec, n.inputs["Vector"])
     return n.outputs["Fac"]
 
-
 def _set(bsdf, key, val):
-    try:
+    if key in bsdf.inputs:
         bsdf.inputs[key].default_value = val
-    except Exception:
-        pass
-
 
 def _pick_asset(api, params):
     ids = [params["facade_asset_id"]] if params.get("facade_asset_id") else []
     kws = params.get("facade_keywords") or []
     if kws and not ids:
-        for a in api.search_assets(kws, kinds=("material",), limit=4):
-            if a.get("asset_id") not in ids:
-                ids.append(a.get("asset_id"))
+        ids = [a.get("asset_id") for a in api.search_assets(kws, kinds=("material",), limit=4)]
     last = None
-    for cid in ids:
+    for cid in dict.fromkeys(ids):
         try:
             return api.resolve_asset(cid, kinds=("material",))
         except Exception as e:  # noqa: BLE001
@@ -134,39 +123,40 @@ def apply(api, params, ctx):
     pos = geo.outputs["Position"]
     nrm = geo.outputs.get("True Normal") or geo.outputs["Normal"]
     psep, nsep = nodes.new("ShaderNodeSeparateXYZ"), nodes.new("ShaderNodeSeparateXYZ")
-    links.new(pos, psep.inputs["Vector"])
-    links.new(nrm, nsep.inputs["Vector"])
+    links.new(pos, psep.inputs["Vector"]), links.new(nrm, nsep.inputs["Vector"])
     px, py, pz = psep.outputs["X"], psep.outputs["Y"], psep.outputs["Z"]
     nz = nsep.outputs["Z"]
     nabsx = NM(nodes, links, "ABSOLUTE", nsep.outputs["X"], None, (-1550, -260), "abs_nx")
     mask_x = NM(nodes, links, "GREATER_THAN", nabsx, 0.5, (-1370, -260), "wall_x")
     inv = NM(nodes, links, "SUBTRACT", 1.0, mask_x, (-1200, -260), "inv_x")
-    hx = NM(nodes, links, "SUBTRACT", px, float(params["phase_x"]), (-1370, 120), "hx")
-    hy = NM(nodes, links, "SUBTRACT", py, float(params["phase_y"]), (-1200, 20), "hy")
+    hx, hy = NM(nodes, links, "SUBTRACT", px, float(params["phase_x"]), (-1370, 120), "hx"), NM(nodes, links, "SUBTRACT", py, float(params["phase_y"]), (-1200, 20), "hy")
     h = NM(nodes, links, "ADD", NM(nodes, links, "MULTIPLY", hy, mask_x, (-1020, 60), "hy_sel"),
            NM(nodes, links, "MULTIPLY", hx, inv, (-1020, -60), "hx_sel"), (-840, 20), "h")
     ww, fh = float(params["window_width_m"]), float(params["floor_height_m"])
-    cu = NM(nodes, links, "DIVIDE", h, ww, (-660, 80), "cu")
-    cv = NM(nodes, links, "DIVIDE", pz, fh, (-660, -60), "cv")
-    fu = NM(nodes, links, "FRACT", cu, None, (-480, 120), "fu")
-    fv = NM(nodes, links, "FRACT", cv, None, (-480, -40), "fv")
+    cu, cv = NM(nodes, links, "DIVIDE", h, ww, (-660, 80), "cu"), NM(nodes, links, "DIVIDE", pz, fh, (-660, -60), "cv")
+    fu, fv = NM(nodes, links, "FRACT", cu, None, (-480, 120), "fu"), NM(nodes, links, "FRACT", cv, None, (-480, -40), "fv")
     mx, my = float(params["margin_x"]), float(params["margin_y"])
-    m1 = NM(nodes, links, "GREATER_THAN", fu, mx, (-300, 200), "u_in")
-    m2 = NM(nodes, links, "LESS_THAN", fu, 1.0 - mx, (-300, 110), "u_out")
-    m3 = NM(nodes, links, "GREATER_THAN", fv, my, (-300, 20), "v_in")
-    m4 = NM(nodes, links, "LESS_THAN", fv, 1.0 - my, (-300, -70), "v_out")
+    m1, m2 = NM(nodes, links, "GREATER_THAN", fu, mx, (-300, 200), "u_in"), NM(nodes, links, "LESS_THAN", fu, 1.0 - mx, (-300, 110), "u_out")
+    m3, m4 = NM(nodes, links, "GREATER_THAN", fv, my, (-300, 20), "v_in"), NM(nodes, links, "LESS_THAN", fv, 1.0 - my, (-300, -70), "v_out")
     wm0 = NM(nodes, links, "MULTIPLY",
              NM(nodes, links, "MULTIPLY", m1, m2, (-120, 170), "u_mask"),
              NM(nodes, links, "MULTIPLY", m3, m4, (-120, 50), "v_mask"), (60, 120), "win_mask")
     wallsel = NM(nodes, links, "LESS_THAN", NM(nodes, links, "ABSOLUTE", nz, None, (-1370, -420), "abs_nz"),
                  0.5, (-1180, -420), "wall_only")
     wm = NM(nodes, links, "MULTIPLY", wm0, wallsel, (240, 120), "glass_mask")
-    cellu = NM(nodes, links, "FLOOR", cu, None, (-480, -220), "cell_u")
-    cellv = NM(nodes, links, "FLOOR", cv, None, (-480, -300), "cell_v")
+    rdk = float(params["reveal_dark"])
+    ring = None
+    if rdk > 0.0:
+        rw, dil = float(params["reveal_w"]), None
+        for k, (op, src, v) in enumerate((("GREATER_THAN", fu, mx - rw), ("LESS_THAN", fu, 1.0 - mx + rw),
+                                          ("GREATER_THAN", fv, my - rw * 0.6), ("LESS_THAN", fv, 1.0 - my + rw * 0.6))):
+            c = NM(nodes, links, op, src, v, (-300, 300 + 80 * k), "reveal_c%d" % k)
+            dil = c if dil is None else NM(nodes, links, "MULTIPLY", dil, c, (-120, 300 + 80 * k), "reveal_m%d" % k)
+        ring = NM(nodes, links, "MULTIPLY", NM(nodes, links, "SUBTRACT", dil, wm0, (240, 400), "ring0"), wallsel, (420, 400), "reveal_ring")
+    cellu, cellv = NM(nodes, links, "FLOOR", cu, None, (-480, -220), "cell_u"), NM(nodes, links, "FLOOR", cv, None, (-480, -300), "cell_v")
     seed = float(int(params["seed"]) % 100000)
     si = nodes.new("ShaderNodeCombineXYZ")
-    links.new(cellu, si.inputs["X"])
-    links.new(cellv, si.inputs["Y"])
+    links.new(cellu, si.inputs["X"]), links.new(cellv, si.inputs["Y"])
     si.inputs["Z"].default_value = seed
     wn = nodes.new("ShaderNodeTexWhiteNoise")
     wn.noise_dimensions = "3D"
@@ -201,16 +191,21 @@ def apply(api, params, ctx):
         cn = _img(api, nodes, links, bvec, asset, "color", "sRGB", (-1300, 700), "facade_color")
         if cn is not None:
             tint, fb = hexlin(params["facade_tint"]), float(params["facade_brightness"])
-            tcol = MIX(nodes, links, "MULTIPLY", cn.outputs["Color"], (tint[0] * fb, tint[1] * fb, tint[2] * fb),
+            src = cn.outputs["Color"]
+            if float(params["facade_saturation"]) < 0.999:
+                hs = nodes.new("ShaderNodeHueSaturation")
+                hs.location = (-1100, 700)
+                hs.inputs["Saturation"].default_value = float(params["facade_saturation"])
+                links.new(src, hs.inputs["Color"])
+                src = hs.outputs["Color"]
+            tcol = MIX(nodes, links, "MULTIPLY", src, (tint[0] * fb, tint[1] * fb, tint[2] * fb),
                        fac=1.0, loc=(-900, 700), label="facade_tint")
             wall_col = MIX(nodes, links, "OVERLAY", wall_rgb, tcol, fac=float(params["facade_mix"]),
                            loc=(-650, 700), label="wall_tex_overlay")
             maps_used.append("color")
         rough_tex = _img(api, nodes, links, bvec, asset, "roughness", "Non-Color", (-1300, 440), "facade_rough")
         normal_tex = _img(api, nodes, links, bvec, asset, "normal", "Non-Color", (-1300, -80), "facade_normal")
-        for _nm, _n in (("roughness", rough_tex), ("normal", normal_tex)):
-            if _n is not None:
-                maps_used.append(_nm)
+        maps_used += [nm_ for nm_, t_ in (("roughness", rough_tex), ("normal", normal_tex)) if t_ is not None]
     js = float(params["joint_strength"])
     if js > 0.0:
         jw, jh = float(params["joint_w_m"]), float(params["joint_h_m"])
@@ -221,6 +216,9 @@ def apply(api, params, ctx):
         jf = NM(nodes, links, "MULTIPLY", jl, js, (240, -560), "joint_fac")
         wall_col = MIX(nodes, links, "MIX", wall_col, tuple(hexlin(params["grime_color"]))[:3], fac=jf,
                        loc=(-400, 560), label="panel_joint")
+    if ring is not None:
+        wall_col = MIX(nodes, links, "MIX", wall_col, (0.004, 0.005, 0.007), fac=NM(nodes, links, "MULTIPLY", ring, rdk, (-250, 600), "reveal_f"),
+                       loc=(-200, 640), label="reveal_dark")
     gsc = float(params["grime_scale"])
     gm = nodes.new("ShaderNodeMapping")
     gm.location = (-1450, 1180)
@@ -281,14 +279,20 @@ def apply(api, params, ctx):
         nrm_sock = bump.outputs["Normal"]
     if nrm_sock is not None:
         links.new(nrm_sock, bsdf.inputs["Normal"])
-    _set(bsdf, "Coat Weight", float(params["coat_weight"]))
+    cw_ = float(params["coat_weight"])
+    if cw_ > 0.0:
+        links.new(lerp(0.0, cw_, wm, (1100, -560), "coat_glass"), bsdf.inputs["Coat Weight"])
+        _set(bsdf, "Coat Roughness", 0.05)
+    gt = float(params["glass_transmission"])
+    if gt > 0.0 and "Transmission Weight" in bsdf.inputs:
+        links.new(lerp(0.0, gt, wm, (1100, -700), "trans_glass"), bsdf.inputs["Transmission Weight"])
+        mat.use_raytrace_refraction = True
     _set(bsdf, "Emission Strength", 0.0)
     api.assign_material(objects, mat)
     api.update()
-    return {"objects": [o.name for o in objects], "count": len(objects), "materials": [mat.name],
-            "mode": mode, "asset_id": used_asset, "maps_used": maps_used, "emission": 0.0,
-            "window_width_m": ww, "floor_height_m": fh, "wall_color": params["wall_color"],
-            "glass_color": params["glass_color"], "wall_roughness": float(params["wall_roughness"]),
-            "glass_roughness": float(params["glass_roughness"]), "wall_metallic": float(params["wall_metallic"]),
-            "glass_metallic": float(params["glass_metallic"]), "glass_ior": float(params["glass_ior"]),
-            "joint_strength": js, "recess_shadow": rs}
+    keys = ("wall_color", "glass_color", "wall_roughness", "glass_roughness", "wall_metallic", "glass_metallic", "glass_ior",
+            "facade_saturation")
+    return {"objects": [o.name for o in objects], "count": len(objects), "materials": [mat.name], "mode": mode,
+            "asset_id": used_asset, "maps_used": maps_used, "emission": 0.0, "window_width_m": ww, "floor_height_m": fh,
+            "joint_strength": js, "recess_shadow": rs, "glass_transmission": gt, "reveal_dark": rdk, "coat_weight": cw_,
+            **{k: params[k] for k in keys}}

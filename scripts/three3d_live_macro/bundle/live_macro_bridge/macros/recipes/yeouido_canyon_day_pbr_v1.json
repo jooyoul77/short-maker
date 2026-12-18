@@ -1,7 +1,7 @@
 {
  "recipe_id": "yeouido_canyon_day_pbr_v1",
  "title": "Yeouido canyon day PBR v1 (neutral light, zero emission, per-building facade materials)",
- "description": "#451 룩데브 1단계: 중립 백색 환경광 + 약한 중립 태양, 발광 0, 건물별 실사 외벽 PBR(s2.canyon_day_facade).",
+ "description": "#451 룩데브 1단계: 중립 백색 환경광 + 약한 중립 태양, 발광 0, 건물별 실사 외벽 PBR(s2.canyon_day_facade). #455: 유리 커튼월/석재 톤 분리·EEVEE GI/128spp·도로 표시·신호등·은행나무·카메라 3종.",
  "contract": {
   "width": 1080,
   "height": 1920,
@@ -236,6 +236,67 @@
      "car_speed": 11.0,
      "car_anim_frames": 150,
      "part": "cars"
+    }
+   },
+   {
+    "block": "s1.canyon_day_details",
+    "macro_id": "day_marks",
+    "params": {
+     "part": "markings",
+     "remove_objects": [
+      "street_road_marks"
+     ]
+    }
+   },
+   {
+    "block": "s1.canyon_day_details",
+    "macro_id": "day_marks_y",
+    "params": {
+     "part": "markings_yellow"
+    }
+   },
+   {
+    "block": "s1.canyon_day_details",
+    "macro_id": "day_flatten_cw",
+    "params": {
+     "part": "flatten",
+     "flatten_targets": [
+      "street_crosswalk"
+     ]
+    }
+   },
+   {
+    "block": "s1.canyon_day_details",
+    "macro_id": "day_signals",
+    "params": {
+     "part": "signals"
+    }
+   },
+   {
+    "block": "s1.canyon_day_details",
+    "macro_id": "day_lamp_heads",
+    "params": {
+     "part": "lamp_heads"
+    }
+   },
+   {
+    "block": "s1.canyon_day_details",
+    "macro_id": "day_trees_med",
+    "params": {
+     "part": "trees_median",
+     "remove_objects": [
+      "street_median_trees"
+     ]
+    }
+   },
+   {
+    "block": "s1.canyon_day_details",
+    "macro_id": "day_trees_side",
+    "params": {
+     "part": "trees_sidewalk",
+     "remove_objects": [
+      "street_sidewalk_trees"
+     ]
     }
    },
    {
@@ -1109,28 +1170,35 @@
      "target": "bld_l2_core",
      "mode": "parc1",
      "seed": 8001,
-     "wall_color": "#2A3844",
-     "glass_color": "#1E5C86",
+     "wall_color": "#6E7882",
+     "glass_color": "#1B3E5E",
      "glass_color_b": "#2C6B8F",
      "glass_variation": 0.6,
      "sky_tint": "#A9C8E0",
-     "sky_strength": 0.3,
-     "wall_roughness": 0.45,
-     "wall_metallic": 0.5,
-     "glass_roughness": 0.07,
-     "glass_metallic": 0.15,
+     "sky_strength": 0.18,
+     "wall_roughness": 0.55,
+     "wall_metallic": 0.3,
+     "glass_roughness": 0.06,
+     "glass_metallic": 0.25,
      "glass_ior": 1.52,
      "window_width_m": 1.5,
      "floor_height_m": 4.4,
      "margin_x": 0.04,
      "margin_y": 0.14,
      "phase_x": 0.2,
-     "grime_strength": 0.2,
+     "grime_strength": 0.12,
      "streak_stretch": 0.1,
      "ao_strength": 0.45,
      "facade_asset_id": "acg_Facade017_2K-JPG",
-     "facade_mix": 0.25,
-     "facade_tint": "#9DB4C8"
+     "facade_mix": 0.12,
+     "facade_tint": "#8FA3B8",
+     "coat_weight": 0.4,
+     "glass_transmission": 0.3,
+     "facade_saturation": 0.15,
+     "facade_brightness": 0.6,
+     "grime_color": "#2A2E34",
+     "reveal_dark": 0.3,
+     "recess_shadow": 0.25
     }
    },
    {
@@ -1139,10 +1207,10 @@
     "params": {
      "target": "bld_l2_frame",
      "seed": 8301,
-     "base_color": "#5A0F1B",
-     "grime_color": "#2A0A0E",
-     "metallic": 0.8,
-     "roughness": 0.36,
+     "base_color": "#6A747E",
+     "grime_color": "#30363C",
+     "metallic": 0.4,
+     "roughness": 0.55,
      "roughness_var": 0.1,
      "roughness_scale": 0.55,
      "grime_strength": 0.2,
@@ -1155,8 +1223,8 @@
      "tex_asset_id": null,
      "tex_keywords": [],
      "tex_scale": 0.15,
-     "tex_tint": "#C07078",
-     "tex_brightness": 0.7,
+     "tex_tint": "#B0BAC4",
+     "tex_brightness": 0.6,
      "tex_normal_strength": 0.4
     }
    },
@@ -1167,24 +1235,33 @@
      "target": "bld_r3_core",
      "mode": "curtain",
      "seed": 8002,
-     "wall_color": "#2A3844",
-     "glass_color": "#06213A",
-     "glass_color_b": "#204866",
+     "wall_color": "#6E7882",
+     "glass_color": "#13242E",
+     "glass_color_b": "#1E2C3A",
      "glass_variation": 0.55,
-     "sky_strength": 0.32,
-     "wall_roughness": 0.4,
-     "wall_metallic": 0.55,
+     "sky_strength": 0.18,
+     "wall_roughness": 0.55,
+     "wall_metallic": 0.3,
      "glass_roughness": 0.06,
-     "glass_metallic": 0.15,
+     "glass_metallic": 0.25,
      "window_width_m": 3.0,
      "floor_height_m": 4.4,
      "margin_x": 0.05,
      "margin_y": 0.13,
      "phase_x": 0.5,
-     "grime_strength": 0.22,
+     "grime_strength": 0.12,
      "ao_strength": 0.45,
      "facade_asset_id": "acg_Facade021A_2K-JPG",
-     "facade_mix": 0.2
+     "facade_mix": 0.12,
+     "glass_ior": 1.52,
+     "coat_weight": 0.4,
+     "glass_transmission": 0.3,
+     "facade_saturation": 0.15,
+     "facade_tint": "#8FA3B8",
+     "facade_brightness": 0.6,
+     "grime_color": "#2A2E34",
+     "reveal_dark": 0.3,
+     "recess_shadow": 0.25
     }
    },
    {
@@ -1194,24 +1271,33 @@
      "target": "bld_l4_core",
      "mode": "curtain",
      "seed": 8003,
-     "wall_color": "#3A4A55",
-     "glass_color": "#253640",
-     "glass_color_b": "#3D5966",
+     "wall_color": "#6E7882",
+     "glass_color": "#172A36",
+     "glass_color_b": "#1E2C3A",
      "glass_variation": 0.55,
-     "sky_strength": 0.32,
-     "wall_roughness": 0.4,
-     "wall_metallic": 0.55,
+     "sky_strength": 0.18,
+     "wall_roughness": 0.55,
+     "wall_metallic": 0.3,
      "glass_roughness": 0.06,
-     "glass_metallic": 0.15,
+     "glass_metallic": 0.25,
      "window_width_m": 1.5,
      "floor_height_m": 4.4,
      "margin_x": 0.05,
      "margin_y": 0.13,
      "phase_x": 0.5,
-     "grime_strength": 0.22,
+     "grime_strength": 0.12,
      "ao_strength": 0.45,
      "facade_asset_id": "acg_Facade021A_2K-JPG",
-     "facade_mix": 0.2
+     "facade_mix": 0.12,
+     "glass_ior": 1.52,
+     "coat_weight": 0.4,
+     "glass_transmission": 0.3,
+     "facade_saturation": 0.15,
+     "facade_tint": "#8FA3B8",
+     "facade_brightness": 0.6,
+     "grime_color": "#2A2E34",
+     "reveal_dark": 0.3,
+     "recess_shadow": 0.25
     }
    },
    {
@@ -1221,24 +1307,33 @@
      "target": "bld_r4_core",
      "mode": "curtain",
      "seed": 8004,
-     "wall_color": "#8A949E",
-     "glass_color": "#2A3C4C",
-     "glass_color_b": "#3E566A",
+     "wall_color": "#6E7882",
+     "glass_color": "#1B2D3B",
+     "glass_color_b": "#26394A",
      "glass_variation": 0.55,
-     "sky_strength": 0.32,
-     "wall_roughness": 0.4,
-     "wall_metallic": 0.55,
+     "sky_strength": 0.18,
+     "wall_roughness": 0.55,
+     "wall_metallic": 0.3,
      "glass_roughness": 0.06,
-     "glass_metallic": 0.15,
+     "glass_metallic": 0.25,
      "window_width_m": 1.5,
      "floor_height_m": 4.4,
      "margin_x": 0.05,
      "margin_y": 0.13,
      "phase_x": 0.5,
-     "grime_strength": 0.22,
+     "grime_strength": 0.12,
      "ao_strength": 0.45,
      "facade_asset_id": "acg_Facade018A_2K-JPG",
-     "facade_mix": 0.2
+     "facade_mix": 0.12,
+     "glass_ior": 1.52,
+     "coat_weight": 0.4,
+     "glass_transmission": 0.3,
+     "facade_saturation": 0.15,
+     "facade_tint": "#8FA3B8",
+     "facade_brightness": 0.6,
+     "grime_color": "#2A2E34",
+     "reveal_dark": 0.3,
+     "recess_shadow": 0.25
     }
    },
    {
@@ -1248,24 +1343,33 @@
      "target": "bld_r1_core",
      "mode": "curtain",
      "seed": 8005,
-     "wall_color": "#59323A",
-     "glass_color": "#1E2C3A",
-     "glass_color_b": "#33506A",
+     "wall_color": "#6E7882",
+     "glass_color": "#13242E",
+     "glass_color_b": "#1E2C3A",
      "glass_variation": 0.55,
-     "sky_strength": 0.32,
-     "wall_roughness": 0.4,
+     "sky_strength": 0.18,
+     "wall_roughness": 0.55,
      "wall_metallic": 0.3,
      "glass_roughness": 0.06,
-     "glass_metallic": 0.15,
+     "glass_metallic": 0.25,
      "window_width_m": 1.5,
      "floor_height_m": 4.4,
      "margin_x": 0.05,
      "margin_y": 0.13,
      "phase_x": 0.5,
-     "grime_strength": 0.22,
+     "grime_strength": 0.12,
      "ao_strength": 0.45,
      "facade_asset_id": "acg_Facade018A_2K-JPG",
-     "facade_mix": 0.2
+     "facade_mix": 0.12,
+     "glass_ior": 1.52,
+     "coat_weight": 0.4,
+     "glass_transmission": 0.3,
+     "facade_saturation": 0.15,
+     "facade_tint": "#8FA3B8",
+     "facade_brightness": 0.6,
+     "grime_color": "#2A2E34",
+     "reveal_dark": 0.3,
+     "recess_shadow": 0.25
     }
    },
    {
@@ -1277,22 +1381,31 @@
      "seed": 8006,
      "wall_color": "#CACAC4",
      "glass_color": "#253640",
-     "glass_color_b": "#3D5966",
+     "glass_color_b": "#2F4552",
      "glass_variation": 0.5,
-     "sky_strength": 0.28,
+     "sky_strength": 0.18,
      "wall_roughness": 0.45,
      "wall_metallic": 0.1,
-     "glass_roughness": 0.08,
-     "glass_metallic": 0.1,
+     "glass_roughness": 0.06,
+     "glass_metallic": 0.25,
      "window_width_m": 2.7,
      "floor_height_m": 4.4,
      "margin_x": 0.06,
      "margin_y": 0.3,
      "phase_x": 1.5,
-     "grime_strength": 0.28,
+     "grime_strength": 0.12,
      "ao_strength": 0.5,
      "facade_asset_id": "acg_Facade009_2K-JPG",
-     "facade_mix": 0.15
+     "facade_mix": 0.12,
+     "glass_ior": 1.52,
+     "coat_weight": 0.4,
+     "glass_transmission": 0.3,
+     "facade_saturation": 0.15,
+     "facade_tint": "#8FA3B8",
+     "facade_brightness": 0.6,
+     "grime_color": "#2A2E34",
+     "reveal_dark": 0.3,
+     "recess_shadow": 0.25
     }
    },
    {
@@ -1303,13 +1416,13 @@
      "mode": "stone",
      "seed": 8007,
      "wall_color": "#8C8A84",
-     "glass_color": "#060D1C",
-     "glass_color_b": "#1D2C41",
+     "glass_color": "#0A1420",
+     "glass_color_b": "#16222E",
      "glass_variation": 0.7,
      "sky_strength": 0.15,
      "wall_roughness": 0.78,
      "wall_metallic": 0.0,
-     "glass_roughness": 0.1,
+     "glass_roughness": 0.12,
      "glass_metallic": 0.1,
      "window_width_m": 2.7,
      "floor_height_m": 4.4,
@@ -1320,7 +1433,7 @@
      "joint_strength": 0.5,
      "joint_w_m": 1.35,
      "joint_h_m": 2.2,
-     "grime_strength": 0.5,
+     "grime_strength": 0.45,
      "grime_scale": 0.1,
      "streak_stretch": 0.08,
      "ao_strength": 0.6,
@@ -1328,10 +1441,14 @@
      "bump_strength": 0.09,
      "bump_scale": 1.2,
      "facade_asset_id": "acg_Facade001_2K-JPG",
-     "facade_mix": 0.25,
+     "facade_mix": 0.22,
      "facade_uv_scale": 0.05,
      "facade_normal_strength": 0.7,
-     "facade_tint": "#B8BCC4"
+     "facade_tint": "#B4B8C0",
+     "facade_saturation": 0.2,
+     "reveal_dark": 0.6,
+     "reveal_w": 0.07,
+     "grime_color": "#34363A"
     }
    },
    {
@@ -1342,13 +1459,13 @@
      "mode": "stone",
      "seed": 8008,
      "wall_color": "#6A707C",
-     "glass_color": "#060D1C",
-     "glass_color_b": "#1D2C41",
+     "glass_color": "#0A1420",
+     "glass_color_b": "#16222E",
      "glass_variation": 0.7,
      "sky_strength": 0.15,
      "wall_roughness": 0.78,
      "wall_metallic": 0.0,
-     "glass_roughness": 0.1,
+     "glass_roughness": 0.12,
      "glass_metallic": 0.1,
      "window_width_m": 2.7,
      "floor_height_m": 4.4,
@@ -1359,7 +1476,7 @@
      "joint_strength": 0.5,
      "joint_w_m": 1.35,
      "joint_h_m": 2.2,
-     "grime_strength": 0.5,
+     "grime_strength": 0.45,
      "grime_scale": 0.1,
      "streak_stretch": 0.08,
      "ao_strength": 0.6,
@@ -1367,10 +1484,14 @@
      "bump_strength": 0.09,
      "bump_scale": 1.2,
      "facade_asset_id": "acg_Facade006_2K-JPG",
-     "facade_mix": 0.25,
+     "facade_mix": 0.22,
      "facade_uv_scale": 0.05,
      "facade_normal_strength": 0.7,
-     "facade_tint": "#B8BCC4"
+     "facade_tint": "#B4B8C0",
+     "facade_saturation": 0.2,
+     "reveal_dark": 0.6,
+     "reveal_w": 0.07,
+     "grime_color": "#34363A"
     }
    },
    {
@@ -1387,11 +1508,11 @@
      ],
      "mode": "curtain",
      "seed": 8050,
-     "wall_color": "#6C7480",
-     "glass_color": "#2C3E52",
-     "glass_color_b": "#4A6078",
+     "wall_color": "#6E7A88",
+     "glass_color": "#2A3A4C",
+     "glass_color_b": "#3E5268",
      "glass_variation": 0.6,
-     "sky_strength": 0.35,
+     "sky_strength": 0.22,
      "wall_roughness": 0.6,
      "wall_metallic": 0.1,
      "glass_roughness": 0.1,
@@ -1403,7 +1524,12 @@
      "grime_strength": 0.3,
      "ao_strength": 0.35,
      "facade_asset_id": "acg_Facade006_2K-JPG",
-     "facade_mix": 0.3
+     "facade_mix": 0.15,
+     "facade_saturation": 0.15,
+     "facade_tint": "#9AA8B8",
+     "grime_color": "#30353C",
+     "sky_tint": "#B8C8DA",
+     "reveal_dark": 0.25
     }
    },
    {
@@ -1413,16 +1539,16 @@
      "target": "far_c_core",
      "mode": "curtain",
      "seed": 8051,
-     "wall_color": "#8A7A4C",
-     "glass_color": "#B79A52",
-     "glass_color_b": "#D3B86A",
+     "wall_color": "#6E6648",
+     "glass_color": "#9A8450",
+     "glass_color_b": "#B49C5C",
      "glass_variation": 0.5,
-     "sky_tint": "#E8D9A0",
+     "sky_tint": "#D6D0B4",
      "sky_strength": 0.35,
      "wall_roughness": 0.5,
-     "wall_metallic": 0.5,
+     "wall_metallic": 0.4,
      "glass_roughness": 0.12,
-     "glass_metallic": 0.45,
+     "glass_metallic": 0.35,
      "window_width_m": 3.2,
      "floor_height_m": 3.9,
      "margin_x": 0.06,
@@ -1441,9 +1567,9 @@
      ],
      "mode": "stone",
      "seed": 8101,
-     "wall_color": "#9C8068",
-     "glass_color": "#1D3040",
-     "glass_color_b": "#3A5262",
+     "wall_color": "#7E8794",
+     "glass_color": "#2A3846",
+     "glass_color_b": "#3E5060",
      "glass_variation": 0.7,
      "wall_roughness": 0.78,
      "glass_roughness": 0.1,
@@ -1458,7 +1584,13 @@
      "streak_stretch": 0.08,
      "ao_strength": 0.5,
      "facade_asset_id": "acg_Facade006_2K-JPG",
-     "facade_mix": 0.3
+     "facade_mix": 0.15,
+     "facade_saturation": 0.15,
+     "facade_tint": "#9AA6B4",
+     "grime_color": "#30343A",
+     "sky_tint": "#B0C0D2",
+     "sky_strength": 0.22,
+     "reveal_dark": 0.4
     }
    },
    {
@@ -1471,7 +1603,7 @@
      ],
      "mode": "podium",
      "seed": 8401,
-     "wall_color": "#3A3C42",
+     "wall_color": "#2E3034",
      "glass_color": "#1D3040",
      "glass_color_b": "#2C4658",
      "glass_variation": 0.5,
@@ -1491,8 +1623,11 @@
      "grime_strength": 0.4,
      "ao_strength": 0.55,
      "facade_asset_id": "ph_slate_floor_2K",
-     "facade_mix": 0.5,
-     "facade_uv_scale": 0.08
+     "facade_mix": 0.3,
+     "facade_uv_scale": 0.08,
+     "facade_saturation": 0.2,
+     "facade_tint": "#8A929C",
+     "grime_color": "#24262A"
     }
    },
    {
@@ -1504,7 +1639,7 @@
       "bld_l3_frame"
      ],
      "seed": 8302,
-     "base_color": "#8E8A80",
+     "base_color": "#767672",
      "grime_color": "#3C3A36",
      "metallic": 0.0,
      "roughness": 0.78,
@@ -1521,8 +1656,8 @@
       "concrete"
      ],
      "tex_scale": 0.18,
-     "tex_tint": "#B8B2A4",
-     "tex_brightness": 1.0,
+     "tex_tint": "#A4A6AA",
+     "tex_brightness": 0.75,
      "tex_normal_strength": 0.6
     }
    },
@@ -1538,10 +1673,10 @@
       "bld_r4_frame"
      ],
      "seed": 8303,
-     "base_color": "#8E98A2",
+     "base_color": "#59636D",
      "grime_color": "#30363C",
-     "metallic": 0.55,
-     "roughness": 0.4,
+     "metallic": 0.35,
+     "roughness": 0.6,
      "roughness_var": 0.18,
      "roughness_scale": 0.35,
      "grime_strength": 0.5,
@@ -1550,10 +1685,8 @@
      "ao_distance": 4.0,
      "bump_strength": 0.1,
      "bump_scale": 1.2,
-     "tex_asset_id": "acg_Metal048A_2K-JPG",
-     "tex_keywords": [
-      "metal"
-     ],
+     "tex_asset_id": null,
+     "tex_keywords": [],
      "tex_scale": 0.15,
      "tex_tint": "#B0BAC4",
      "tex_brightness": 0.9,
@@ -1574,7 +1707,7 @@
       "far_g_frame"
      ],
      "seed": 7303,
-     "base_color": "#7A828E",
+     "base_color": "#68727E",
      "grime_color": "#30343C",
      "metallic": 0.2,
      "roughness": 0.6,
@@ -1657,12 +1790,10 @@
     "params": {
      "target": [
       "plaza_l_trees",
-      "plaza_r_trees",
-      "street_median_trees",
-      "street_sidewalk_trees"
+      "plaza_r_trees"
      ],
      "seed": 7306,
-     "base_color": "#243E26",
+     "base_color": "#2F4A33",
      "grime_color": "#10200F",
      "metallic": 0.0,
      "roughness": 0.86,
@@ -1726,7 +1857,7 @@
      "seed": 7309,
      "fallback": true,
      "street_base_color": "#6E7176",
-     "wall_roughness": 0.75,
+     "wall_roughness": 0.8,
      "roughness_var": 0.1,
      "roughness_scale": 0.08,
      "grime_strength": 0.3,
@@ -1737,7 +1868,7 @@
      "bump_strength": 0.2,
      "bump_scale": 6.0,
      "wear_strength": 0.0,
-     "facade_asset_id": "acg_Asphalt033_2K-JPG",
+     "facade_asset_id": null,
      "facade_keywords": [],
      "facade_uv_scale": 0.25,
      "facade_tint": "#C0C4CA",
@@ -1778,12 +1909,12 @@
     "block": "s2.canyon_day_street",
     "macro_id": "road_marks",
     "params": {
-     "target": "street_road_marks",
+     "target": "day_marks",
      "mode": "paint",
      "seed": 7311,
      "fallback": true,
      "street_base_color": "#3A3D42",
-     "street_paint_color": "#8A8E94",
+     "street_paint_color": "#9A9EA4",
      "wall_roughness": 0.65,
      "roughness_var": 0.05,
      "roughness_scale": 0.8,
@@ -1793,7 +1924,35 @@
      "ao_strength": 0.1,
      "bump_strength": 0.2,
      "bump_scale": 12.0,
-     "paint_wear": 0.5,
+     "paint_wear": 0.28,
+     "facade_asset_id": "acg_Asphalt033_2K-JPG",
+     "facade_keywords": [],
+     "facade_uv_scale": 0.25,
+     "facade_tint": "#B8BCC4",
+     "facade_brightness": 0.9,
+     "facade_normal_strength": 1.0
+    }
+   },
+   {
+    "block": "s2.canyon_day_street",
+    "macro_id": "marks_yellow",
+    "params": {
+     "target": "day_marks_y",
+     "mode": "paint",
+     "seed": 7316,
+     "fallback": true,
+     "street_base_color": "#3A3D42",
+     "street_paint_color": "#A29A52",
+     "wall_roughness": 0.65,
+     "roughness_var": 0.05,
+     "roughness_scale": 0.8,
+     "grime_strength": 0.3,
+     "grime_scale": 0.6,
+     "grime_color": "#4A4E52",
+     "ao_strength": 0.1,
+     "bump_strength": 0.2,
+     "bump_scale": 12.0,
+     "paint_wear": 0.3,
      "facade_asset_id": "acg_Asphalt033_2K-JPG",
      "facade_keywords": [],
      "facade_uv_scale": 0.25,
@@ -1821,7 +1980,7 @@
      "ao_strength": 0.1,
      "bump_strength": 0.2,
      "bump_scale": 12.0,
-     "paint_wear": 0.6,
+     "paint_wear": 0.35,
      "facade_asset_id": "acg_Asphalt033_2K-JPG",
      "facade_keywords": [],
      "facade_uv_scale": 0.25,
@@ -1839,19 +1998,19 @@
      "seed": 7313,
      "fallback": true,
      "wall_color": "#8E9094",
-     "wall_roughness": 0.65,
+     "wall_roughness": 0.55,
      "roughness_var": 0.08,
      "roughness_scale": 0.3,
      "grime_strength": 0.4,
      "grime_scale": 0.3,
-     "grime_color": "#34363A",
+     "grime_color": "#2C2E32",
      "ao_strength": 0.6,
      "ao_distance": 2.0,
      "bump_strength": 0.08,
      "bump_scale": 3.0,
-     "street_curb_color": "#34363A",
-     "curb_strength": 0.9,
-     "tile_m": 1.1,
+     "street_curb_color": "#9A9C9E",
+     "curb_strength": 0.95,
+     "tile_m": 0.6,
      "facade_asset_id": "ph_slab_tiles_2K",
      "facade_keywords": [],
      "facade_uv_scale": 0.9,
@@ -1869,19 +2028,19 @@
      "seed": 7314,
      "fallback": true,
      "wall_color": "#8E9094",
-     "wall_roughness": 0.65,
+     "wall_roughness": 0.55,
      "roughness_var": 0.08,
      "roughness_scale": 0.15,
      "grime_strength": 0.4,
      "grime_scale": 0.3,
-     "grime_color": "#34363A",
+     "grime_color": "#2C2E32",
      "ao_strength": 0.6,
      "ao_distance": 2.0,
      "bump_strength": 0.08,
      "bump_scale": 3.0,
-     "street_curb_color": "#34363A",
-     "curb_strength": 0.9,
-     "tile_m": 1.1,
+     "street_curb_color": "#9A9C9E",
+     "curb_strength": 0.95,
+     "tile_m": 0.6,
      "facade_asset_id": "ph_slab_tiles_2K",
      "facade_keywords": [],
      "facade_uv_scale": 0.9,
@@ -1919,6 +2078,135 @@
      "metallic": 0.45,
      "roughness": 0.3,
      "coat_weight": 0.5
+    }
+   },
+   {
+    "block": "s2.canyon_night_surface",
+    "macro_id": "day_signal_poles",
+    "params": {
+     "target": "day_signals",
+     "seed": 7317,
+     "base_color": "#2A2E33",
+     "grime_color": "#1C2024",
+     "metallic": 0.6,
+     "roughness": 0.45,
+     "roughness_var": 0.08,
+     "roughness_scale": 0.5,
+     "grime_strength": 0.25,
+     "grime_scale": 0.5,
+     "ao_strength": 0.4,
+     "ao_distance": 2.0,
+     "bump_strength": 0.02,
+     "tex_asset_id": null,
+     "tex_keywords": []
+    }
+   },
+   {
+    "block": "s2.canyon_night_surface",
+    "macro_id": "day_lens_red",
+    "params": {
+     "target": "day_signals_red",
+     "seed": 7318,
+     "base_color": "#3A1616",
+     "grime_color": "#1C2024",
+     "metallic": 0.1,
+     "roughness": 0.12,
+     "roughness_var": 0.08,
+     "roughness_scale": 0.5,
+     "grime_strength": 0.05,
+     "grime_scale": 0.5,
+     "ao_strength": 0.4,
+     "ao_distance": 2.0,
+     "bump_strength": 0.02,
+     "tex_asset_id": null,
+     "tex_keywords": []
+    }
+   },
+   {
+    "block": "s2.canyon_night_surface",
+    "macro_id": "day_lens_amber",
+    "params": {
+     "target": "day_signals_amber",
+     "seed": 7319,
+     "base_color": "#3A2E12",
+     "grime_color": "#1C2024",
+     "metallic": 0.1,
+     "roughness": 0.12,
+     "roughness_var": 0.08,
+     "roughness_scale": 0.5,
+     "grime_strength": 0.05,
+     "grime_scale": 0.5,
+     "ao_strength": 0.4,
+     "ao_distance": 2.0,
+     "bump_strength": 0.02,
+     "tex_asset_id": null,
+     "tex_keywords": []
+    }
+   },
+   {
+    "block": "s2.canyon_night_surface",
+    "macro_id": "day_lens_green",
+    "params": {
+     "target": "day_signals_green",
+     "seed": 7320,
+     "base_color": "#12302A",
+     "grime_color": "#1C2024",
+     "metallic": 0.1,
+     "roughness": 0.12,
+     "roughness_var": 0.08,
+     "roughness_scale": 0.5,
+     "grime_strength": 0.05,
+     "grime_scale": 0.5,
+     "ao_strength": 0.4,
+     "ao_distance": 2.0,
+     "bump_strength": 0.02,
+     "tex_asset_id": null,
+     "tex_keywords": []
+    }
+   },
+   {
+    "block": "s2.canyon_night_surface",
+    "macro_id": "day_lamp_heads",
+    "params": {
+     "target": "day_lamp_heads",
+     "seed": 7321,
+     "base_color": "#D6DADE",
+     "grime_color": "#1C2024",
+     "metallic": 0.0,
+     "roughness": 0.35,
+     "roughness_var": 0.08,
+     "roughness_scale": 0.5,
+     "grime_strength": 0.1,
+     "grime_scale": 0.5,
+     "ao_strength": 0.4,
+     "ao_distance": 2.0,
+     "bump_strength": 0.02,
+     "tex_asset_id": null,
+     "tex_keywords": []
+    }
+   },
+   {
+    "block": "s2.canyon_night_surface",
+    "macro_id": "day_trees",
+    "params": {
+     "target": [
+      "day_trees_med",
+      "day_trees_side"
+     ],
+     "seed": 7322,
+     "base_color": "#33503A",
+     "grime_color": "#1C301F",
+     "metallic": 0.0,
+     "roughness": 0.86,
+     "roughness_var": 0.08,
+     "roughness_scale": 0.5,
+     "grime_strength": 0.3,
+     "grime_scale": 1.2,
+     "ao_strength": 0.4,
+     "ao_distance": 2.0,
+     "bump_strength": 0.02,
+     "tex_asset_id": null,
+     "tex_keywords": []
     }
    }
   ],
@@ -1963,17 +2251,18 @@
     }
    },
    {
-    "block": "s3.eevee",
+    "block": "s3.canyon_day_eevee",
     "macro_id": "",
     "params": {
-     "taa_samples": 56,
+     "taa_samples": 128,
      "use_raytracing": true,
-     "volumetric_samples": 32,
-     "volumetric_tile_size": "8",
+     "fast_gi": true,
+     "fast_gi_ray_count": 4,
+     "fast_gi_step_count": 12,
+     "shadow_ray_count": 2,
+     "shadow_step_count": 8,
      "use_shadows": true,
-     "use_volumetric_shadows": false,
-     "motion_blur": false,
-     "volumetric_end": 300.0
+     "motion_blur": false
     }
    }
   ],
@@ -1997,6 +2286,48 @@
      "clip_start": 0.5,
      "clip_end": 3000.0,
      "set_scene_camera": true
+    }
+   },
+   {
+    "block": "s4.camera",
+    "macro_id": "cam_low",
+    "params": {
+     "location": [
+      8.5,
+      -150.0,
+      2.4
+     ],
+     "look_at": [
+      -4.0,
+      -40.0,
+      62.0
+     ],
+     "lens_mm": 24.0,
+     "roll_deg": 0.0,
+     "clip_start": 0.3,
+     "clip_end": 3000.0,
+     "set_scene_camera": false
+    }
+   },
+   {
+    "block": "s4.camera",
+    "macro_id": "cam_reverse",
+    "params": {
+     "location": [
+      0.0,
+      352.0,
+      125.0
+     ],
+     "look_at": [
+      0.0,
+      20.0,
+      50.0
+     ],
+     "lens_mm": 28.0,
+     "roll_deg": 0.0,
+     "clip_start": 0.5,
+     "clip_end": 3000.0,
+     "set_scene_camera": false
     }
    },
    {
