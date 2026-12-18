@@ -627,7 +627,7 @@ def write_report(repo_reports: Path, out_dir: Path, res: dict):
     A("")
     A("## #455 보정 요약")
     A("")
-    A("- 건물: curtain/parc1 유리 `#13242E~#1E2C3A`(IFC·신축)/`#1B3E5E~#2C6B8F`(파크원), roughness 0.06, metallic 0.25, IOR 1.52, coat 0.4, Transmission 0.4(Raytraced), Facade 텍스처 채도 0.15·facade_mix 0.12·청회색 tint `#8FA3B8`, 멀리언/스팬드럴 무광 알루미늄 `#9AA4AE`. stone: 중성 회색 + 창 둘레 reveal 어두운 띠.")
+    A("- 건물(#456): 파크원 프레임 딥레드 `#6B1420`(metallic 0.8, roughness 0.35) + 청록 유리 `#1B3E5E~#2C6B8F`. 신축 커튼월 유리 `#13242E~#1E2C3A`(roughness 0.04, metallic 0.35, Raytraced Transmission 0.4, 패널 톤 변화 0.85) + 무광 알루미늄 `#9AA4AE`. 구축 오피스 stone 베이지/회색 화강암 `#9C9482`/`#8C8A84` + 어두운 창 `#0A1420` reveal. Facade facade_mix 0.4·normal 0.9·회청 tint. 가로수 전부 은행잎 재질(`*trees*` 와일드카드), 배경 매스 좌 청록유리/우 따뜻한 벽돌.\n")
     A("- EEVEE(s3.canyon_day_eevee): Raytracing ON, Fast GI = GLOBAL_ILLUMINATION(ray 4 / step 12), TAA 128 samples, Shadow Rays 2 / Steps 8, 유리 `use_raytrace_refraction` ON.")
     A("- 도로(s1.canyon_day_details): 황색 중앙선·흰 점선(3m/5m)·가장자리선·정지선·방향 화살표·사선, 4구 신호등+보행자 신호, 가로등 LED 헤드(발광 0), 은행나무 수관 높이 ~9m, 연석 `#9A9C9E`.")
     A("")
