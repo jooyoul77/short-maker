@@ -1,0 +1,16 @@
+{
+  "rc": 0,
+  "seconds": 303,
+  "log": "D:\\shorts-maker\\output\\worker\\worker.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "vacuum_bag_v1_cover.png",
+    "vacuum_bag_v1_final.mp4",
+    "vacuum_bag_v1_meta.txt",
+    "vacuum_bag_v1_order.json",
+    "vacuum_bag_v1_report.json"
+  ],
+  "finished_at": "2026-12-19 08:47:20"
+}
