@@ -8758,29 +8758,47 @@
     "qk_304aa2bd3e6c7c38": {
       "name": "claude_task_444_short23_render_v7_onsetscan.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:26384:2026-12-18T04:09:45",
-        "pid": 26384,
-        "acquired_at": "2026-12-18 20:40:48",
-        "expires_at": "2026-12-18 20:50:48",
-        "renewed_at": "2026-12-18 20:40:48"
-      },
+      "lease": null,
       "created_at": "2026-12-18 20:40:45",
-      "updated_at": "2026-12-18 20:40:48",
+      "updated_at": "2026-12-18 20:43:59",
       "pending_since": "2026-12-18 20:40:45",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 189,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261218_204050_claude_task_444_short23_render_v7_onsetscan_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "sensor_light_v1.mp4",
+          "sensor_light_v1.srt",
+          "sensor_light_v1_cover.png",
+          "sensor_light_v1_meta.txt",
+          "sensor_light_v1_report.json",
+          "status.json"
+        ],
+        "claude_cost": 0.0,
+        "result": {
+          "ok": true,
+          "rc": 0,
+          "seconds": 188.9,
+          "claude_cost": 0.0,
+          "script": "studio/pipeline/focus_short.py"
+        },
+        "ok": true,
+        "script": "studio/pipeline/focus_short.py",
+        "finished_at": "2026-12-18 20:43:59"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-18 20:40:17"
+    "last_success_at": "2026-12-18 20:43:59"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
