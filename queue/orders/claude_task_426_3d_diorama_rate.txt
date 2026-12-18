@@ -1,0 +1,134 @@
+# 작업 #426 — 3D 스튜디오 D3: 경제 미니어처 디오라마 1컷(5초 150프레임) 실측 렌더 + 2차 각도 재사용 검증
+
+작성: 금떵이 2026-12-18 14:55 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash
+성격: **1컷 렌더 + 검수 + 재사용 검증.** 코드는 리포에 이미 있다(`scripts/three3d_diorama_rate.py`, `scripts/three3d_diorama_qc.py`, 이 주문과 같은 커밋). 새 코드 작성 금지.
+한 줄: Blender 5.2.6 EEVEE 로 **"금리 인상 -> 가계·기업 부담" 미니어처 디오라마 1컷**(1080x1920·30fps·150프레임·RGBA PNG straight alpha·투명 배경)을 `D:\tools\3d-studio\assets\3d\diorama_rate\` 에 렌더하고, 알파·안전영역 검수 + 5초 MP4 + 컨택트시트 + manifest/qc JSON 을 만들어 드라이브 `shorts-queue\3d_exp\` 에 올린 뒤, 같은 `scene.blend` 로 **다른 카메라 각도 2차 컷**을 렌더해 재사용 시간을 잰다. 보고서 1개를 커밋·푸시한다.
+
+> 왜 클로드 레인인가: 워커 재시작 없이 긴 Blender 렌더를 이어서 돌리기 위해서다(425 와 같은 이유). **워커 재시작 불필요.**
+
+## 0. 규칙 (고정)
+- 저장은 **`D:\tools\3d-studio\assets\3d\diorama_rate`** 와 드라이브 `G:\내 드라이브\shorts-queue\3d_exp\` 에만. `C:` 에 대용량 설치·캐시 금지.
+- 기존 `D:\tools\3d-studio\characters\anchor_v1` 은 **읽지도 쓰지도 않는다**(건드리지 않음).
+- 리포에서 새로 쓰는 파일은 **`docs/reports/426_3d_diorama_rate_report.md` 하나뿐**. 다른 리포 파일 수정 금지 · `queue/**` 스테이징·커밋 금지 · `git add -A` 금지 · `git push --force` 금지.
+- `.env`·`studio/.env` 열람·출력 금지. 유료 API 금지.
+- 콘솔 출력·에코에 이모지·`→` 금지(cp949): 화살표는 `->`.
+- 산출물 PNG/MP4 를 Read(이미지 열기)로 보지 않는다 — 크기·해상도·통계만 확인(눈으로 보는 검수는 금떵이·주열님). **스크립트 수정 금지**(실패는 그대로 보고).
+- 상한: 클로드 14턴 · 셸 24회 · 전체 45분. 렌더 1차 상한 30분(스크립트가 계속 렌더하되 `over_budget` 을 manifest 에 적는다).
+
+## 1. 준비 확인 (1회)
+```bash
+cd /d/shorts-maker && git pull --ff-only && git log --oneline -1 && git status --porcelain
+ls -la scripts/three3d_diorama_rate.py scripts/three3d_diorama_qc.py "/d/tools/3d-studio/blender-5.2.6-windows-x64/blender.exe"
+ffmpeg -version 2>&1 | head -2; ffprobe -version 2>&1 | head -1
+studio/.venv/Scripts/python.exe -c "import numpy,PIL;print('PY OK',numpy.__version__,PIL.__version__)" || python -c "import numpy,PIL;print('PY OK(sys)',numpy.__version__,PIL.__version__)"
+```
+- 스크립트가 없으면 `git fetch origin main && git reset --hard origin/main` 1회 뒤 다시 확인(로컬 미커밋 변경이 있으면 reset 하지 말고 그 사실을 보고).
+- 두 번째 줄(venv)이 실패하고 세 번째(`python`)가 성공하면 이후 QC 명령은 `python` 으로 바꿔 실행한다(보고서에 어느 인터프리터였는지 적는다).
+- ffmpeg/ffprobe 가 없으면 MP4·후광 검사를 건너뛰고 `--skip-halo` 없이 두되, 보고서에 "ffmpeg 없음"으로 적는다(성공이라고 쓰지 않는다).
+
+## 2. 1차 컷 렌더 (프리셋 A)
+**한 번의 Bash 호출**에서 환경변수를 붙여 실행한다(셸 호출 사이에 export 가 안 남을 수 있다). Bash 도구 timeout **1800000ms(30분)**.
+```bash
+cd /d/shorts-maker && mkdir -p output && \
+BLENDER_USER_CONFIG="D:/tools/3d-studio/blender_config" \
+BLENDER_USER_EXTENSIONS="D:/tools/3d-studio/blender_extensions" \
+BLENDER_USER_SCRIPTS="D:/tools/3d-studio/blender_scripts" \
+BLENDER_USER_DATAFILES="D:/tools/3d-studio/blender_datafiles" \
+PYTHONUTF8=1 \
+"/d/tools/3d-studio/blender-5.2.6-windows-x64/blender.exe" -b --python scripts/three3d_diorama_rate.py --python-exit-code 3 -- \
+  --mode build --preset A \
+  --studio D:/tools/3d-studio --out-dir D:/tools/3d-studio/assets/3d/diorama_rate \
+  --width 1080 --height 1920 --fps 30 --frames 150 --samples 32 --time-budget 1800 \
+  > output/three3d_diorama_426.log 2>&1; echo "RC=$?"; tail -30 output/three3d_diorama_426.log
+```
+- `--factory-startup` 은 쓰지 않는다.
+- 성공 판정: `RC=0` 이고 로그 마지막 `DIORAMA_RESULT {...}` 의 `"ok": true`.
+- 실패면:
+  - 로그에 `out of memory` / `abort` / `EGL` / `Segmentation` 이 보이면 **같은 명령에 `--samples 32` 대신 `--samples 8` 만 바꿔 1회** 다시 실행한다.
+  - 그래도 실패하면 `--engine workbench --samples 8` 로 1회(그 경우 보고서에 Workbench 폴백임을 적는다. 알파·해상도는 유효하지만 조명·그림자는 다르다).
+  - 그 밖의 실패는 다시 돌리지 말고 로그 tail 60줄과 `manifest.json` 의 `errors`/`traceback` 을 그대로 보고한다.
+- 중간에 끊겼을 때만 `--resume` 을 붙여 이어서 렌더한다(이미 있는 프레임은 건너뛴다).
+
+## 3. 검수 + 미리보기 산출 (1회, 렌더 직후)
+```bash
+cd /d/shorts-maker && \
+studio/.venv/Scripts/python.exe scripts/three3d_diorama_qc.py \
+  --frames-dir D:/tools/3d-studio/assets/3d/diorama_rate/frames \
+  --manifest   D:/tools/3d-studio/assets/3d/diorama_rate/manifest.json \
+  --out-dir    D:/tools/3d-studio/assets/3d/diorama_rate \
+  --expect-frames 150 --width 1080 --height 1920 --fps 30 \
+  --preview-mp4 --contact-sheet --safety-overlay 2>&1 | tail -20
+```
+- 마지막 줄 `QC_RESULT {...}` 을 그대로 옮겨 적는다. `"ok": true` 면 합격 기준 ①②④ 통과.
+- 실패(`ok:false`)여도 **다음 단계로 넘어가서 2차 컷까지 재고**, 실패 항목 이름과 수치를 보고서에 적는다(임의로 고치지 않는다).
+- 산출물: `diorama_rate_preview.mp4`(5.0초), `diorama_rate_grid.png`(25칸), `diorama_rate_safety.png`(안전영역 도해), `qc.json`.
+
+## 4. 2차 컷 — 같은 `scene.blend` 로 다른 각도 (합격 기준 ⑤)
+프리셋 B(반대편 108°·구도 다름). **시작·끝 시각을 재서 30분 안에 끝나는지 판정한다.**
+```bash
+cd /d/shorts-maker && START=$(date +%s) && \
+BLENDER_USER_CONFIG="D:/tools/3d-studio/blender_config" \
+BLENDER_USER_EXTENSIONS="D:/tools/3d-studio/blender_extensions" \
+BLENDER_USER_SCRIPTS="D:/tools/3d-studio/blender_scripts" \
+BLENDER_USER_DATAFILES="D:/tools/3d-studio/blender_datafiles" \
+PYTHONUTF8=1 \
+"/d/tools/3d-studio/blender-5.2.6-windows-x64/blender.exe" -b "D:/tools/3d-studio/assets/3d/diorama_rate/scene.blend" \
+  --python scripts/three3d_diorama_rate.py --python-exit-code 3 -- \
+  --mode reuse --preset B --blend D:/tools/3d-studio/assets/3d/diorama_rate/scene.blend \
+  --studio D:/tools/3d-studio --out-dir D:/tools/3d-studio/assets/3d/diorama_rate \
+  --width 1080 --height 1920 --fps 30 --frames 150 --samples 32 --time-budget 1800 \
+  > output/three3d_diorama_426_cut2.log 2>&1; echo "RC=$?"; END=$(date +%s); echo "CUT2_SECONDS=$((END-START))"; tail -20 output/three3d_diorama_426_cut2.log
+```
+- 성공 판정: `RC=0` + `DIORAMA_RESULT {... "mode":"reuse","preset":"B","ok":true...}` + `CUT2_SECONDS < 1800`.
+- `scene.blend` 은 덮어쓰지 않는다(reuse 모드는 저장하지 않는다). 실행 전후 `ls -la` 로 크기·시각이 그대로인지 확인한다.
+- 2차 컷도 검수한다:
+```bash
+cd /d/shorts-maker && studio/.venv/Scripts/python.exe scripts/three3d_diorama_qc.py \
+  --frames-dir D:/tools/3d-studio/assets/3d/diorama_rate/frames_cut2 \
+  --manifest   D:/tools/3d-studio/assets/3d/diorama_rate/manifest_cut2.json \
+  --out-dir    D:/tools/3d-studio/assets/3d/diorama_rate \
+  --expect-frames 150 --width 1080 --height 1920 --fps 30 \
+  --preview-mp4 --mp4-name diorama_rate_preview_cut2.mp4 \
+  --contact-sheet --sheet-name diorama_rate_grid_cut2.png --qc-name qc_cut2.json --skip-halo 2>&1 | tail -10
+```
+- 1차·2차 수치를 나란히 보고서에 적는다(프레임당 중앙값·총 렌더초·프레임 수·안전영역 침범 픽셀).
+
+## 5. 드라이브 업로드 (`shorts-queue/3d_exp`)
+```bash
+mkdir -p "/g/내 드라이브/shorts-queue/3d_exp"
+D=/d/tools/3d-studio/assets/3d/diorama_rate
+cp "$D/diorama_rate_preview.mp4" "/g/내 드라이브/shorts-queue/3d_exp/"
+cp "$D/diorama_rate_grid.png" "/g/내 드라이브/shorts-queue/3d_exp/"
+cp "$D/diorama_rate_safety.png" "/g/내 드라이브/shorts-queue/3d_exp/"
+cp "$D/manifest.json" "/g/내 드라이브/shorts-queue/3d_exp/diorama_rate_manifest.json"
+cp "$D/qc.json" "/g/내 드라이브/shorts-queue/3d_exp/diorama_rate_qc.json"
+cp "$D/frames/frame_0001.png" "/g/내 드라이브/shorts-queue/3d_exp/diorama_rate_frame0001.png"
+cp "$D/frames/frame_0075.png" "/g/내 드라이브/shorts-queue/3d_exp/diorama_rate_frame0075.png"
+cp "$D/frames/frame_0150.png" "/g/내 드라이브/shorts-queue/3d_exp/diorama_rate_frame0150.png"
+cp "$D/diorama_rate_preview_cut2.mp4" "/g/내 드라이브/shorts-queue/3d_exp/" 2>/dev/null
+cp "$D/diorama_rate_grid_cut2.png" "/g/내 드라이브/shorts-queue/3d_exp/" 2>/dev/null
+cp "$D/manifest_cut2.json" "/g/내 드라이브/shorts-queue/3d_exp/diorama_rate_manifest_cut2.json" 2>/dev/null
+ls -la "/g/내 드라이브/shorts-queue/3d_exp/" | tail -20
+```
+- `/g/내 드라이브/shorts-queue` 가 없으면 `"/g/My Drive/shorts-queue/3d_exp"` 로 같은 이름 복사를 1회 시도. 둘 다 없으면 보고서에 "드라이브 업로드 실패"로 적는다(성공이라고 쓰지 않는다).
+- 150장 PNG 시퀀스·scene.blend 는 올리지 않는다(집 PC `D:` 에 그대로 있다).
+
+## 6. 보고서 `docs/reports/426_3d_diorama_rate_report.md`
+맨 위 3줄 요약(성공/실패 · 핵심 수치: 1차 프레임당 중앙값·총 렌더초·150장 여부 / 알파 테두리 픽셀 0 여부 / 안전영역 침범 픽셀 / 2차 컷 총초) + 아래 표.
+1. **HEAD**: 시작 HEAD · 끝 HEAD(보고서 커밋 전)
+2. **1차 컷(A)**: `RC`, `ok`, `render.stats`(count/min/median/max/total), `wall_seconds`, `over_budget`, `engine`, `samples`, `view_transform`, 30분 상한 대비
+3. **카메라·구도**: `distance`, `azimuth_start/end`, `elevation_deg`, `focal_mm`, `lens_shift`, `projected_bbox_px`, `inside_subject_window`
+4. **장면**: 오브제 이름 9개(`scene.objects`)와 삼각형 수, 사람 캐릭터 0
+5. **검수(`qc.json`)**: 프레임 수/연속, 해상도 RGBA, 가장자리 `edge_vs_opaque_ratio`(프레임별), 후광 검사(흰/검 배경 ring 픽셀), 안전영역 띠별 알파 픽셀(전부 0 여부), `diorama_rate_preview.mp4` ffprobe(width/height/fps/duration/pix_fmt)
+6. **2차 컷(B, 재사용)**: `CUT2_SECONDS`, `manifest_cut2.json` 의 `render.stats`, 카메라 값, 30분 이내 여부, scene.blend 덮어쓰기 없음 확인
+7. **드라이브 업로드**: 올린 파일 이름과 바이트
+8. **오류/경고**: `errors`/`warnings`, 실패 항목이 있으면 그대로
+9. **다음 단계(제안 1줄)**: 이 컷을 `StoryGenNews` 슬롯에 얹어 자막과 실제 합성하는 1편
+
+마지막 줄: `RESULT {"ok":true|false,"frames150":true|false,"edge_ok":...,"bands_px":...,"cut1_median_s":...,"cut2_seconds":...,"mp4_ok":...}`
+
+## 7. 커밋·푸시
+```bash
+cd /d/shorts-maker && git add docs/reports/426_3d_diorama_rate_report.md && git commit -m "docs(426): 3D 디오라마 1컷(금리 인상) 실측 렌더·알파/안전영역 검수·2차 각도 재사용 보고서" && git push origin main && git log --oneline -2
+```
+- `git add -A` 금지, `queue/**` 금지. 푸시가 거부되면 `git pull --rebase origin main` 1회 뒤 다시 푸시.
