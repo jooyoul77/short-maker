@@ -169,6 +169,30 @@ def test_transcribe_words_does_not_prompt_with_script(monkeypatch):
     assert [w["word"] for w in ks.transcribe_words("dummy.wav")] == ["사람이", "지나가면"]
 
 
+def test_clamp_word_starts_late_to_onset_and_cap(monkeypatch):
+    """short_23 v5: whisper 가 앞 무음/앞 말 꼬리를 단어 start 에 붙인 경우 실제 말 시작 쪽으로 늦춘다(최대 0.9초)."""
+    import numpy as np
+    from ai_gateway import kinetic_subs as ks
+    sr = 16000
+    x = np.zeros(sr * 2, dtype=np.float32)
+    x[int(0.5 * sr):int(0.9 * sr)] = 0.3
+    x[int(1.5 * sr):] = 0.3
+    monkeypatch.setattr(ks, "_load_16k", lambda *a, **k: x)
+    words = [{"word": "가", "start": 0.2, "end": 0.9},     # 무음에서 시작 → 0.5(onset)
+             {"word": "나", "start": 0.5, "end": 0.9},     # 이미 말소리 중 → 그대로
+             {"word": "다", "start": 0.4, "end": 0.9}]     # 침묵 0.1초(15프레임 미만) → 그대로
+    out = ks.clamp_word_starts(words, "dummy.wav")
+    assert out[0]["start"] == 0.5
+    assert out[1]["start"] == 0.5
+    assert out[2]["start"] == 0.4
+    # 늦추는 폭은 0.9초로 제한 — 게이트 허용 오차(±1.0초) 안에 머문다
+    y = np.zeros(sr * 2, dtype=np.float32)
+    y[int(1.5 * sr):] = 0.3
+    monkeypatch.setattr(ks, "_load_16k", lambda *a, **k: y)
+    cap = ks.clamp_word_starts([{"word": "라", "start": 0.1, "end": 1.9}], "dummy.wav")
+    assert cap[0]["start"] == 1.0
+
+
 def test_cta_overlay_72px_y1360_default_4sec(tmp_path, monkeypatch):
     from PIL import Image
     seen = {}

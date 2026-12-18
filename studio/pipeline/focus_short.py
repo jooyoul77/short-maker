@@ -962,7 +962,7 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
         log(f"경고: 완성 영상 재전사 실패 — 자막 시각 유지: {e}")
         retimed = None
     if retimed:
-        words = retimed
+        words = ks.clamp_word_starts(retimed, final)      # 앞 무음/앞 단어 꼬리를 붙인 단어 시작을 실제 말 시작 쪽으로(최대 0.9초)
         winfo["retime"] = {"words": len(words)}
         ass = build_subs(words, order.get("hook_text"), float(order.get("hook_seconds", 1.8)), work / "subs.ass")
         if sfx_path:

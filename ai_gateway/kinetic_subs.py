@@ -170,6 +170,59 @@ def align_to_script(words: list[dict], script: str) -> list[dict]:
     return out
 
 
+def clamp_word_starts(words: list[dict], audio: str | Path, *, max_shift: float = 0.9,
+                      hop_sec: float = 0.01, gap_min: float = 0.15, lift_db: float = 8.0) -> list[dict]:
+    """whisper 가 앞 무음·앞 단어 꼬리를 단어 start 로 잡은 단어를 실제 말 시작(onset) 쪽으로 늦춘다.
+
+    단어 구간 [start, end) 안에서 '침묵(gap_min 이상) → 말소리(gap_min 이상)' 전이가 보이면 그 프레임을 onset 으로 본다.
+    늦추는 폭은 max_shift(기본 0.9초) 로 제한한다 — 업로드 게이트는 같은 whisper 의 단어 시작을 기준으로
+    ±1.0초(SYNC_START_MAX) 안에서 자막과 대조하므로 그 안에 머물러야 게이트를 넘긴다. 늦추기만 하고 앞당기지 않는다.
+    short_23 v5: GPU whisper 가 영상 소리에서 '사람이'(25.18↔실제 26.65)·'밝기는'(35.00↔36.85)·'다만'(41.18↔43.05)을
+    앞 문장 꼬리/무음에 걸쳐 잡아 자막이 1.5~1.9초 먼저 떴다.
+    """
+    import numpy as np
+    if not words:
+        return words
+    x = _load_16k(audio)
+    hop = int(round(16000 * hop_sec))
+    n = len(x) // hop
+    if n < 30:
+        return words
+    rms = np.sqrt((x[:n * hop].reshape(n, hop) ** 2).mean(axis=1))
+    lv = 20.0 * np.log10(np.maximum(rms, 1e-9))
+    floor, peak = float(np.percentile(lv, 10)), float(np.percentile(lv, 90))
+    if peak - floor < lift_db:
+        return words
+    thr = floor + max(6.0, (peak - floor) * 0.35)
+    loud = lv >= thr
+    need = max(2, int(round(gap_min / hop_sec)))
+    out = []
+    for w in words:
+        s, e = float(w["start"]), float(w["end"])
+        i0 = max(0, min(n - 1, int(round(s / hop_sec))))
+        limit = max(i0 + 1, min(n, int(round(e / hop_sec))))
+        j, silence, onset = i0, 0, None
+        while j < limit:
+            if loud[j]:
+                run, k = 0, j
+                while k < limit and loud[k]:
+                    run += 1
+                    k += 1
+                if silence >= need and run >= need:
+                    onset = j
+                    break
+                silence, j = 0, k
+            else:
+                silence += 1
+                j += 1
+        if onset is not None:
+            o = round(onset * hop_sec, 3)
+            if o - s > 0.05:
+                w = {**w, "start": round(min(o, s + max_shift), 3)}
+        out.append(w)
+    return out
+
+
 def _interpolate(items: list[dict], t_begin: float, t_end: float) -> None:
     n = len(items)
     i = 0
