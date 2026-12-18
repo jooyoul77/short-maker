@@ -1,0 +1,54 @@
+# 작업 #429 — 경제 3D CC0 1차 에셋 번들 집 PC 설치 실행 (ambientCG 10 + Poly Haven 텍스처 5 + HDRI 5)
+
+작성: 금떵이 2026-12-18 16:55 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash
+성격: **실행·보고서 복사 1건. 코드 작성 0줄.** 스크립트는 이미 리포에 있다(같은 커밋): `scripts/three3d_assets_fetch.py`.
+한 줄: 아래 스크립트를 **한 번 실행**해 `D:\tools\3d-studio\assets\` 아래에 CC0 에셋 20종(파일 142개, 약 400MB)을 내려받고 검증한 뒤, 스크립트가 자동 생성한 보고서 1개를 리포로 복사해 커밋·푸시한다.
+> 워커 재시작 불필요(클로드 레인). 경제 쇼츠 파이프라인과 무관 — `D:\tools\3d-studio` 전용 작업이다.
+
+## 0. 규칙 (고정)
+- 쓰기는 `D:\tools\3d-studio\` 아래(스크립트가 전부 관리: `assets\`, `out\`) + 리포의 `docs/reports/429_econ3d_assets_fetch_report.md` 하나만. `C:` 에 대용량 파일 금지.
+- 다른 리포 파일 수정 금지 · `queue/**` 스테이징·커밋 금지 · `git add -A` 금지 · `git push --force` 금지 · **스크립트 수정 금지**.
+- `.env`·`studio/.env` 열람·출력 금지. 유료 API 금지.
+- 콘솔 출력·에코에 이모지·`→` 금지(cp949): 화살표는 `->`.
+- 산출물 이미지·파일 내용을 Read 로 열지 않는다(수치는 JSON·보고서 파일만).
+- 상한: 클로드 8턴 · 셸 12회 · 전체 40분.
+
+## 1. 실행 (정확히 이 순서, 1회)
+```bash
+cd /d/shorts-maker && git pull --ff-only && git log --oneline -1 && git status --porcelain
+ls -la scripts/three3d_assets_fetch.py
+```
+- `scripts/three3d_assets_fetch.py` 가 없으면 `git fetch origin main && git reset --hard origin/main` 1회 뒤 다시 확인(로컬 미커밋 변경이 있으면 reset 하지 말고 그 사실을 보고).
+
+```bash
+mkdir -p output && studio/.venv/Scripts/python.exe scripts/three3d_assets_fetch.py > output/three3d_assets_fetch_429.log 2>&1; echo "RC=$?"
+tail -25 output/three3d_assets_fetch_429.log
+```
+- Bash 도구 타임아웃 **1800000ms(30분)**. 예상 2~15분(약 400MB 내려받기 -> 압축 해제 -> 검증).
+- 스크립트는 멱등이다(이미 받은 파일은 크기·md5/CRC 가 같으면 건너뜀). 로그에 **네트워크 일시 오류**(timeout·HTTP 5xx·URLError·ConnectionError 등)가 보이면 같은 명령을 **1회** 다시 실행한다. 그 밖의 실패는 고치지 말고 그대로 보고한다.
+- `studio/.venv/Scripts/python.exe` 가 없으면 `python` 으로 같은 명령 1회.
+- 성공 판정: `RC=0` 이고 마지막 줄 `RESULT {...}` 의 `"ok":true`.
+
+## 2. 결과 확인 (성공·실패 모두)
+```bash
+tail -3 /d/tools/3d-studio/out/assets_fetch_result.json
+ls -la /d/tools/3d-studio/assets/_licenses /d/tools/3d-studio/assets/_licenses/license_snapshots
+du -sh /d/tools/3d-studio/assets /d/tools/3d-studio/assets/*
+find /d/tools/3d-studio/assets -type f | wc -l
+```
+- 실패면 `tail -60 output/three3d_assets_fetch_429.log` 도 본다.
+
+## 3. 보고서 복사·커밋·푸시 (보고서 파일 하나만)
+```bash
+mkdir -p docs/reports
+cp /d/tools/3d-studio/out/429_econ3d_assets_fetch_report.md docs/reports/429_econ3d_assets_fetch_report.md
+git add docs/reports/429_econ3d_assets_fetch_report.md
+git commit -m "docs(429): 경제 3D CC0 1차 에셋 번들 집 PC 설치·검증 보고서"
+git pull --rebase --autostash origin main && git push origin main && git log --oneline -2
+```
+- push 가 거절되면 `git pull --rebase --autostash origin main` 을 한 번 더 하고 다시 push(force 금지).
+- 보고서 내용은 고치지 말고 그대로 복사한다(스크립트가 결과 JSON 에서 자동 생성).
+
+## 4. 최종 답변 (1회)
+- 스크립트가 출력한 `RESULT {...}` 와 커밋 해시를 그대로 적는다. 실패면 실패 항목과 로그 핵심 5줄.
+- 마지막 줄: `RESULT {...}` (스크립트 값 그대로)
