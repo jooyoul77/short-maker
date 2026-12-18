@@ -108,8 +108,9 @@ def test_allowed_scripts_table_covers_required():
             "scripts/free_llm_sian_html.py", "scripts/shotkit_sian_html.py",
             "scripts/free_llm_advisory.py",
             "scripts/three3d_smoke.py", "scripts/sian_to_video.py",
-            "youtube_uploader.py"}   # #390, #392, #394, #401, #406, #413
-    assert need <= set(dl.ALLOWED_SCRIPTS) and len(dl.ALLOWED_SCRIPTS) == 14
+            "youtube_uploader.py",
+            "scripts/three3d_studio_install.py"}   # #390, #392, #394, #401, #406, #413, #423
+    assert need <= set(dl.ALLOWED_SCRIPTS) and len(dl.ALLOWED_SCRIPTS) == 15
     for k, spec in dl.ALLOWED_SCRIPTS.items():
         assert spec["mode"] in ("file", "module") and isinstance(spec["flags"], dict)
         if spec["mode"] == "module":

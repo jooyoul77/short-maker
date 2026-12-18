@@ -79,6 +79,13 @@ ALLOWED_SCRIPTS["scripts/three3d_smoke.py"] = {
     "flags": {"--plan": "bool", "--out-dir": "path", "--drive-dir": "path",
               "--no-drive": "bool", "--allow-non-d": "bool"},
 }
+
+# #423: 3D 스튜디오 설치 — Blender 5.2.6 LTS + MPFB 2.0.18 + MakeHuman system assets(CC0)를
+# D:\tools\3d-studio 에만 설치하고 1일차 스모크 S1~S5(모델 생성·리그·Rigify·GLB)를 실행한다.
+ALLOWED_SCRIPTS["scripts/three3d_studio_install.py"] = {
+    "mode": "file", "positional": 0,
+    "flags": {"--plan": "bool"},
+}
 ALLOWED_SCRIPTS["scripts/collect_raw_and_brief.py"] = {
     "mode": "file", "positional": 0,
     "flags": {"--date": "date", "--queue": "path", "--dry-run": "bool",
