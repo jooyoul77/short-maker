@@ -1,0 +1,12 @@
+DIRECT_SCRIPT: scripts/publish_bundle.py
+DIRECT_ARGS: ["--video", "output/focus_short/sensor_light_v1/out/sensor_light_v1.mp4", "--meta", "G:/내 드라이브/shorts-queue/short_23_meta.txt", "--episode", "sensor_light_v1", "--number", "30", "--only", "youtube,studio_check", "--force", "--approve", "--json-out", "output/publish_bundle_short23_v8.json"]
+DIRECT_TIMEOUT: 2400
+DIRECT_NAME: publish_short23_v8
+
+short_23 v8(sensor_light_v1, 61.63초·17.36MB) 유튜브 공개 1회. 주열님 선택("자막 타임스탬프 버그 고치고 다시 구워 유튜브 공개", 2026-12-18 20:10)에 따른 실행입니다.
+- 수정 3건: c977310(대본을 whisper 프롬프트로 넣지 않음) → 051c42e(첫 mux 뒤 완성 영상 소리로 다시 전사해 자막 재타이밍) → 6e05661·f16e4ab·b518663(onset clamp, 최대 0.9초).
+- v8(#445): 같은 v4 TTS 오디오(--reuse), 자막 41줄. 문장 시작 시각 — 사람이 26.08(실제 26.65)·밝기는 35.90(36.85)·다만 42.08(43.05)·커피 50.68(50.67)·프로필 59.70(게이트 측정 일치).
+  게이트가 재는 raw whisper 단어 시작 대비 차이 최대 0.90초 < 허용 1.0초(SYNC_START_MAX). 프레임 확인 26.5s '사람이 지나가면'·36.5s '밝기는 길게 눌러'·42.5s '다만 보조등이라 책'·50.8s '커피 두 잔 값이면'.
+- v4 발행 실패(컷12 1.08초) 이후 v5~v8 재렌더 4회, 모두 같은 오디오·같은 파일명(output/focus_short/sensor_light_v1/out/sensor_light_v1.mp4) 덮어씀.
+- 리틀리 [30]은 이미 등록·썸네일 완료 → 이 주문은 유튜브 + 세부정보 확인만(--only youtube,studio_check).
+- --force: 원장에 sensor_light_v1 partial 기록이 있어 중복 가드를 넘김(리틀리는 실행하지 않음).
