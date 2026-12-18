@@ -8053,18 +8053,12 @@
     "qk_ddfa4e4663278869": {
       "name": "claude_task_423_3d_studio_install.txt",
       "kind": "task",
-      "state": "processing",
-      "attempts": 2,
+      "state": "dead_letter",
+      "attempts": 3,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:26384:2026-12-18T04:09:45",
-        "pid": 26384,
-        "acquired_at": "2026-12-18 10:30:26",
-        "expires_at": "2026-12-18 10:40:26",
-        "renewed_at": "2026-12-18 10:30:26"
-      },
+      "lease": null,
       "created_at": "2026-12-18 10:25:30",
-      "updated_at": "2026-12-18 10:30:26",
+      "updated_at": "2026-12-18 10:30:29",
       "pending_since": "2026-12-18 10:26:48",
       "next_retry_at": null,
       "last_error": "허용 목록에 없습니다: scripts/three3d_studio_install.py",
@@ -8101,7 +8095,7 @@
     }
   },
   "counters": {
-    "consecutive_failures": 0,
+    "consecutive_failures": 1,
     "last_success_at": "2026-12-18 10:29:40"
   },
   "archive": [

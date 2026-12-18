@@ -1,12 +1,12 @@
 {
  "schema": "queue_alert_v1",
- "id": "20261218T095709-qc_failed-hand_warmer_v2-81a1e4",
- "at": "2026-12-18T09:57:09+09:00",
- "kind": "qc_failed",
- "source": "uploader",
- "subject": "hand_warmer_v2",
+ "id": "20261218T103029-dead_letter-claude_task_423_3d_studio_installtxt-49db0d",
+ "at": "2026-12-18T10:30:29+09:00",
+ "kind": "dead_letter",
+ "source": "worker",
+ "subject": "claude_task_423_3d_studio_install.txt",
  "day": "2026-12-18",
- "reason": "품질 게이트 불합격: STT 유사도 0.95 · 숫자 누락률 0.0 ; 컷 8: 음절 유사도 0.91 · CER 0.13 · LED로→리디로",
- "report_path": "rendered/hand_warmer_v2_upload_report.json",
+ "reason": "허용 목록에 없습니다: scripts/three3d_studio_install.py",
+ "report_path": "queue/dead_letter/claude_task_423_3d_studio_install.txt.error.json",
  "tagged": true
 }
