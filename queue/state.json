@@ -8412,6 +8412,38 @@
       },
       "source": "drive-import",
       "archived_at": null
+    },
+    "qk_87ecc2bcde11cdf3": {
+      "name": "claude_task_435_short23_publish_approve.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-18 18:57:08",
+      "updated_at": "2026-12-18 18:57:08",
+      "pending_since": "2026-12-18 18:57:08",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_2654e80fd54925ce": {
+      "name": "claude_task_435_yeouido_cinematic_v2.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-18 18:57:08",
+      "updated_at": "2026-12-18 18:57:08",
+      "pending_since": "2026-12-18 18:57:08",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
