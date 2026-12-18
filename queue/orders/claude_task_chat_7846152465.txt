@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #7846152465에서 접수)
+
+① 목표: **타겟 1호기 '여의도 파크원 타워1'** (1층 코너·로비 기단~전면 X-브레이스 메가프레임)을 `3D_BUILDING_SPEC.md` 규격 + Geometry Nodes 부품 조립으로 실사 제작해 **3/4 대각선 모서리 앵글**로 `Cycles + OptiX` 렌더한다.
+② 바꿀 대상:
+  1) 미보유 CC0 PBR(`PaintedMetal004`, `Facade022A~025A`, `Concrete034/036/046`, `Tiles138`)을 `D:\tools\3d-studio\assets\`에 추가 다운로드·카탈로그 갱신.
+  2) 독립 스크립트(`scripts/three3d_parc1_target1.py`)로 파크원 1층 기단·로비 유리·딥레드 X-브레이스 메가프레임·커튼월 유리(50:50 Metallic+Transparent+노이즈 범프)·내부 차단 큐브·실외기·난간 조립(`3D_BUILDING_SPEC.md` 법선/Apply Scale 점검 포함).
+  3) 절대 정면 1점 투시 금지 — **건물 두 면이 동시에 보이는 3/4 대각선 모서리 앵글**로 Cycles + OptiX(128샘플) 스틸 2장 + 3초 MP4 렌더.
+③ 하지 말 것: 기존 `clay_v1/v2`, `night_v1`, `day_pbr_v1`, `building_gn`, 쇼츠 코드 수정 금지. Gorani 국내 지형·등고선·원본 `.blend` GitHub 커밋 절대 금지.
+④ 완료 기준: `docs/reports/parc1_target1/`에 3/4 대각선 스틸 2장 + 3초 MP4 + 결과 보고서 커밋.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
