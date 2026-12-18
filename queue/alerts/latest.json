@@ -1,12 +1,12 @@
 {
  "schema": "queue_alert_v1",
- "id": "20261218T092402-dead_letter-claude_task_417_short22_publish_approvet-736886",
- "at": "2026-12-18T09:24:02+09:00",
+ "id": "20261218T092858-dead_letter-claude_task_418_short22_clip_login_check-c3e07d",
+ "at": "2026-12-18T09:28:58+09:00",
  "kind": "dead_letter",
  "source": "worker",
- "subject": "claude_task_417_short22_publish_approve.txt",
+ "subject": "claude_task_418_short22_clip_login_check.txt",
  "day": "2026-12-18",
- "reason": "스크립트 실패 rc=3",
- "report_path": "queue/dead_letter/claude_task_417_short22_publish_approve.txt.error.json",
+ "reason": "허용하지 않는 인자: --clip-login-check",
+ "report_path": "queue/dead_letter/claude_task_418_short22_clip_login_check.txt.error.json",
  "tagged": true
 }
