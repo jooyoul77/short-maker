@@ -1,0 +1,10 @@
+DIRECT_SCRIPT: scripts/publish_bundle.py
+DIRECT_ARGS: ["--video", "output/focus_short/hand_warmer_v1/out/hand_warmer_v1_final.mp4", "--meta", "G:/내 드라이브/shorts-queue/short_22_meta.txt", "--episode", "hand_warmer_v1", "--number", "29", "--card-title", "스피디 충전식 손난로", "--emoji", "🔥", "--url", "https://link.coupang.com/a/jzkrYO9BTw", "--price", "8990", "--image-file", "G:/내 드라이브/shorts-queue/littly_short_22.jpg", "--approve", "--json-out", "output/publish_bundle_short22.json"]
+DIRECT_TIMEOUT: 2400
+DIRECT_NAME: publish_short22_approve
+
+short_22(hand_warmer_v1_final.mp4, 57.1초·17.6MiB) 실제 발행 1회. 주열님 승인(2026-12-18 09:1x "short_22 유튜브·리틀리·클립 공개" 지시)에 따른 실행입니다.
+유튜브 오늘의 리빙픽 공개 + 재생목록 + AI 라벨 예 + 유료 프로모션 아니요 + 고정댓글, 리틀리 [29] 카드(가격 없는 제목)입니다.
+메타는 설명란 '✔ 가격: 8,990원' 줄을 뺀 G:/내 드라이브/shorts-queue/short_22_meta.txt 를 씁니다(고정댓글에는 8,990원 유지).
+리틀리 썸네일은 상품 사진 정사각 크롭 littly_short_22.jpg 입니다.
+네이버 클립 단계는 이 주문에 넣지 않습니다(--clip 없음) — 클립은 상태 확인을 따로 돌립니다.
