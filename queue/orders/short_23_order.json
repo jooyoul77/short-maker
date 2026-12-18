@@ -1,0 +1,147 @@
+{
+  "kit": "sensor_light_v1",
+  "output_name": "sensor_light_v1",
+  "title": "12월 어두운 현관, 16,010원 센서등 하나로 자동 점등 끝냈어요 노바리빙 LED 무선 센서등 2개 #무선센서등 #현관센서등 #겨울살림템",
+  "cover_title": "현관 자동 점등",
+  "hook_text": "아직도 어두운 현관?",
+  "hook_style": "auto",
+  "hook_fields": {
+    "pain": "어두운 현관",
+    "benefit": "자동 점등",
+    "price": 16010,
+    "loss": "현관 어둠",
+    "thing": "센서등"
+  },
+  "littly_no": "30",
+  "product_number": "30",
+  "cta_sec": 4.0,
+  "product_name": "노바리빙 LED 무선 충전식 센서등 210mm, 전구색, 2개",
+  "price": 16010,
+  "benefits": [
+    "210mm 슬림 바 2개 세트, 자석과 철판 스티커로 문틀·벽에 못 없이 붙여요",
+    "사람 움직임을 감지해 어두울 때만 자동으로 켜지고, 버튼을 길게 눌러 밝기를 조절해요",
+    "충전식이라 건전지를 새로 살 필요가 없고, 동봉된 USB 케이블로 충전해요"
+  ],
+  "caution": "보조등이라 방 전체를 밝힐 만큼 환하지는 않고, 자석이 약한 편이라 동봉된 철판 스티커를 꼭 붙여 주세요. 센서 모드는 어두울 때만 켜집니다.",
+  "template": "product_short",
+  "real_photo_mode": true,
+  "reference_images": [
+    "short_23_before.png",
+    "short_23_before_detail.png",
+    "short_23_after.png",
+    "short_23_after_detail.png",
+    "short_23_coupang_main.png"
+  ],
+  "shot_plan": [
+    {
+      "match": "12월 퇴근길",
+      "visuals": [
+        "real01",
+        "real02"
+      ]
+    },
+    {
+      "match": "장바구니를 들고",
+      "visuals": [
+        "real01",
+        "real02"
+      ]
+    },
+    {
+      "match": "그런데 이번 겨울",
+      "visuals": [
+        "real03",
+        "real04"
+      ]
+    },
+    {
+      "match": "16,010원",
+      "visuals": [
+        "real03",
+        "real05"
+      ]
+    },
+    {
+      "match": "자석이라",
+      "visuals": [
+        "real04",
+        "real03"
+      ]
+    },
+    {
+      "match": "지나가면",
+      "visuals": [
+        "real03",
+        "real04"
+      ]
+    },
+    {
+      "match": "전구색 불빛이",
+      "visuals": [
+        "real04",
+        "real03"
+      ]
+    },
+    {
+      "match": "밝기는 길게",
+      "visuals": [
+        "real04",
+        "real03"
+      ]
+    },
+    {
+      "match": "다만 보조등이라",
+      "visuals": [
+        "real04",
+        "real03"
+      ]
+    },
+    {
+      "match": "커피 두 잔",
+      "visuals": [
+        "real03",
+        "real04"
+      ]
+    },
+    {
+      "match": "설명란과 고정댓글",
+      "visuals": [
+        "real05",
+        "real03"
+      ]
+    },
+    {
+      "match": "프로필에서",
+      "visuals": [
+        "real05",
+        "real03"
+      ]
+    }
+  ],
+  "cover_visual": "real04",
+  "sfx_profile": "none",
+  "product_en": "real photo of a slim 21cm white LED motion-sensor light bar with a row of small LED diodes, a small round sensor dome in the centre and dark grey end caps, magnetically mounted on the wall above a white shoe cabinet in an apartment entrance, warm amber glow, no floating objects, no weird crank handle",
+  "image": "all",
+  "gpu": true,
+  "rife": true,
+  "upscale": false,
+  "preset_export": "viral_30fps",
+  "preset_subtitle": "viral",
+  "v4": true,
+  "fps": 30,
+  "force_init": true,
+  "script": [
+    "12월 퇴근길, 현관에 들어서면 불부터 찾게 돼요.",
+    "두 손에 장바구니를 들고, 어두운 벽을 더듬어 스위치를 찾죠.",
+    "그런데 이번 겨울, 현관 위에 막대 하나만 붙였어요.",
+    "노바리빙 무선 센서등, 두 개에 16,010원이에요.",
+    "자석이라 벽에 톡 붙이면 설치 끝이고, 하나는 주방에도 달았어요.",
+    "사람이 지나가면 어두울 때만 알아서 켜져요.",
+    "전구색 불빛이 현관을 은은하고 따뜻하게 밝혀 주고요.",
+    "밝기는 길게 눌러 맞추고, 충전식이라 건전지를 살 일도 없어요.",
+    "다만 보조등이라 책 읽을 만큼 밝진 않고, 자석이 약해 철판은 꼭 붙여 주세요.",
+    "커피 두 잔 값이면, 매일 밤 스위치를 더듬는 일이 사라지는 셈이에요.",
+    "설명란과 고정댓글에 있어요. 프로필에서 30번 보세요."
+  ],
+  "narration": "12월 퇴근길, 현관에 들어서면 불부터 찾게 돼요. 두 손에 장바구니를 들고, 어두운 벽을 더듬어 스위치를 찾죠. 그런데 이번 겨울, 현관 위에 막대 하나만 붙였어요. 노바리빙 무선 센서등, 두 개에 16,010원이에요. 자석이라 벽에 톡 붙이면 설치 끝이고, 하나는 주방에도 달았어요. 사람이 지나가면 어두울 때만 알아서 켜져요. 전구색 불빛이 현관을 은은하고 따뜻하게 밝혀 주고요. 밝기는 길게 눌러 맞추고, 충전식이라 건전지를 살 일도 없어요. 다만 보조등이라 책 읽을 만큼 밝진 않고, 자석이 약해 철판은 꼭 붙여 주세요. 커피 두 잔 값이면, 매일 밤 스위치를 더듬는 일이 사라지는 셈이에요. 설명란과 고정댓글에 있어요. 프로필에서 30번 보세요."
+}
