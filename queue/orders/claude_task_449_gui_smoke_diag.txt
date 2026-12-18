@@ -1,0 +1,36 @@
+# 작업 #449 — #448 GUI 스모크 실패 원인 진단값 추출 (코드 수정 0줄, 2분)
+
+작성: 금떵이 2026-12-18 KST · 리포 `jooyoul77/short-maker` · 집 PC(Windows) Git Bash
+성격: **읽기 + 작은 텍스트 1개 커밋.** `D:\tools\3d-studio\` 의 기존 파일은 읽기만 한다(수정 금지).
+
+## 1. 실행
+```bash
+cd /d/shorts-maker && git pull --ff-only && git log --oneline -1
+mkdir -p docs/reports
+{
+  echo '# 449 — #448 GUI 스모크 진단값'
+  echo '```json'
+  python - <<'PY'
+import json
+p = r'D:\tools\3d-studio\out\yeouido_canyon_night_448_result.json'
+d = json.load(open(p, encoding='utf-8'))
+print(json.dumps(d.get('gui_smoke'), ensure_ascii=False, indent=1))
+PY
+  echo '```'
+  echo
+  echo '## output log grep (FAILED/DRIVER/GUI)'
+  echo '```'
+  grep -nE "FAILED|DRIVER_DONE|gui_smoke|driver|S[1-4] " output/three3d_yeouido_canyon_night_448.log | tail -40
+  echo '```'
+} > docs/reports/449_gui_smoke_diag.md
+cat docs/reports/449_gui_smoke_diag.md
+```
+
+## 2. 커밋·푸시
+```bash
+git add docs/reports/449_gui_smoke_diag.md
+git commit -m "docs(449): #448 GUI 스모크 진단값(driver_tail) 추출"
+git pull --rebase --autostash origin main && git push origin main && git log --oneline -2
+```
+- 파일 내용은 고치지 말고 그대로 커밋한다.
+- 최종 답변: `449 DONE` + `docs/reports/449_gui_smoke_diag.md` 에 담긴 `driver_tail` 핵심 4줄.
