@@ -62,7 +62,7 @@
 
 ### LICENSE_MAP.csv 전체
 
-```csv
+````csv
 path,asset_id,source,source_url,license,license_url,author,resolution,format,download_date,used_in,file_count,total_bytes,raw_archive,raw_sha256,notes
 materials/gold/acg_Metal034_2K-JPG,Metal034,ambientCG,https://ambientcg.com/a/Metal034,CC0 1.0 Universal,https://ambientcg.com/license,ambientCG,2K,JPG ZIP (PBR maps + .blend),2026-12-18,,11,8748817,_raw/acg_Metal034_2K-JPG/Metal034_2K-JPG.zip,baede071b0300f0e2d698fa8e122a3e76909389b48d61e34d1a5c8ae7cf2b2c9,"maps: Displacement, Metalness, NormalDX, NormalGL, Roughness"
 materials/gold/acg_Metal048A_2K-JPG,Metal048A,ambientCG,https://ambientcg.com/a/Metal048A,CC0 1.0 Universal,https://ambientcg.com/license,ambientCG,2K,JPG ZIP (PBR maps + .blend),2026-12-18,,11,6438699,_raw/acg_Metal048A_2K-JPG/Metal048A_2K-JPG.zip,9de59c0c606592aa8ae13f35bf298cd9ff24efa08f72852e499208139cead1ec,"maps: Displacement, Metalness, NormalDX, NormalGL, Roughness"
@@ -89,11 +89,11 @@ hdri/city_night/ph_hansaplatz_4K.hdr,hansaplatz,Poly Haven,https://polyhaven.com
 hdri/city_night/ph_hansaplatz_2K.hdr,hansaplatz,Poly Haven,https://polyhaven.com/a/hansaplatz,CC0 1.0 Universal,https://polyhaven.com/license,Greg Zaal,2K,HDR (.hdr),2026-12-18,,1,6850384,,d925897393361826cf2c2d72ea2b617512f36f3d730ef33227aba7edcc7a5d20,2048x1024 px
 hdri/city_day/ph_wide_street_01_4K.hdr,wide_street_01,Poly Haven,https://polyhaven.com/a/wide_street_01,CC0 1.0 Universal,https://polyhaven.com/license,Sergej Majboroda,4K,HDR (.hdr),2026-12-18,,1,23774400,,f1588af2830c794690fdb49bbf593e9d75596ff6f3baa150852738fde58d07f9,4096x2048 px
 hdri/city_day/ph_wide_street_01_2K.hdr,wide_street_01,Poly Haven,https://polyhaven.com/a/wide_street_01,CC0 1.0 Universal,https://polyhaven.com/license,Sergej Majboroda,2K,HDR (.hdr),2026-12-18,,1,5834052,,fd1d60b212dea726d27fdb6265d82b69eff0a40470e80fb180658f118ac40f86,2048x1024 px
-```
+````
 
 ### CREDITS.md 전체
 
-```markdown
+````markdown
 # 3D 스튜디오 에셋 라이선스 기록 (CREDITS)
 
 - 최종 갱신: 2026-12-18 (KST)
@@ -153,7 +153,7 @@ hdri/city_day/ph_wide_street_01_2K.hdr,wide_street_01,Poly Haven,https://polyhav
 
 - `license_snapshots/2026-12-18_polyhaven_license.html` — https://polyhaven.com/license (2026-12-18, 66034 bytes, sha256 `1a4427ba1e29db22...`)
 - `license_snapshots/2026-12-18_ambientcg_license.html` — https://ambientcg.com/license (2026-12-18, 34349 bytes, sha256 `86d690c1384e979c...`)
-```
+````
 
 ## 5. 폴더 구조·경로 확인
 
