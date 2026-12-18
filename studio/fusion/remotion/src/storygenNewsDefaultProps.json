@@ -1,0 +1,129 @@
+{
+  "schema": "storygen_news_props_v1",
+  "generatedAt": "2026-12-18T00:00:00.000Z",
+  "template": "news",
+  "slug": "storygen_news_default",
+  "title": "StoryGen 뉴스판 기본값",
+  "brand": "숫자로 읽는 세상",
+  "kicker": "미국증시 마감",
+  "headline": "간밤 나스닥 +3.99% 대반등",
+  "ticker": [
+    "나스닥 24,384.68 +3.99%",
+    "엔비디아 +10%대",
+    "VIX 20.41 −14.14%",
+    "코스피 5,153.66 +2.26%",
+    "원·달러 1,340.62원"
+  ],
+  "source": "숫자로 읽는 세상 · 2026-12-18",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "frames": 300,
+    "duration_s": 10,
+    "aspect": "9:16",
+    "transition_frames": 8
+  },
+  "palette": {
+    "bg": "#070b14",
+    "panel": "#0f1723",
+    "panel_rgb": "15,23,35",
+    "ink": "#f2f6fb",
+    "paper": "#f3ead6",
+    "sub": "#9fb0c3",
+    "accent": "#f6cf55",
+    "alert": "#e0261c",
+    "up": "#22c55e",
+    "down": "#e0261c",
+    "flat": "#9fb0c3"
+  },
+  "type_scale": {
+    "headline": 96,
+    "kicker": 40,
+    "stat_label": 28,
+    "stat_value": 56,
+    "chart_title": 34,
+    "chiron": 36,
+    "ticker": 30,
+    "source": 24,
+    "line": 34
+  },
+  "layout": {
+    "safe": [0, 0, 1080, 1920],
+    "kicker": [64, 176, 640, 56],
+    "headline": [64, 246, 952, 250],
+    "chart": [64, 536, 952, 470],
+    "stats": [64, 1036, 952, 170],
+    "statGap": 16,
+    "source": [64, 1006, 952, 40],
+    "chiron": [0, 1660, 1080, 90],
+    "ticker": [0, 1790, 1080, 60]
+  },
+  "shots": [
+    {
+      "index": 0,
+      "id": "shot_01",
+      "start": 0,
+      "end": 5,
+      "duration": 5,
+      "frames": [0, 150],
+      "headline": "간밤 뉴욕증시 대반등",
+      "chiron": "미국증시 마감",
+      "stats": [
+        {"label": "나스닥", "value": "24,384.68", "delta": "+3.99%", "tone": "up"},
+        {"label": "S&P 500", "value": "7,182.52", "delta": "+2.99%", "tone": "up"},
+        {"label": "다우존스", "value": "48,893.14", "delta": "+2.04%", "tone": "up"}
+      ],
+      "chart": {
+        "kind": "bar",
+        "title": "간밤 주요 지수 상승률",
+        "unit": "%",
+        "source": "숫자로 읽는 세상 · 2026-12-18 마감",
+        "series": [
+          {"label": "나스닥", "value": 3.99},
+          {"label": "S&P500", "value": 2.99},
+          {"label": "다우", "value": 2.04},
+          {"label": "러셀2000", "value": 2.15}
+        ]
+      },
+      "photo": "real",
+      "background": {"kind": "still", "asset": null, "kenburns": [1, 1.06]},
+      "line": "",
+      "subtitle": null
+    },
+    {
+      "index": 1,
+      "id": "shot_02",
+      "start": 5,
+      "end": 10,
+      "duration": 5,
+      "frames": [150, 300],
+      "headline": "과매도 반등, 공포지수 급락",
+      "chiron": "과매도 반등",
+      "stats": [
+        {"label": "VIX", "value": "20.41", "delta": "−14.14%", "tone": "down"}
+      ],
+      "chart": {
+        "kind": "line",
+        "title": "고점 대비 하락률",
+        "unit": "%",
+        "source": "숫자로 읽는 세상 · 2026-12-18",
+        "series": [
+          {"label": "9월", "value": -8},
+          {"label": "10월", "value": -15},
+          {"label": "11월", "value": -12},
+          {"label": "12월", "value": -6},
+          {"label": "오늘", "value": -2}
+        ]
+      },
+      "photo": "graphic",
+      "background": {"kind": "still", "asset": null, "kenburns": [1, 1.06]},
+      "line": "",
+      "subtitle": null
+    }
+  ],
+  "assets": {},
+  "audio": {"file": null, "muted": true},
+  "warnings": [],
+  "outDir": null
+}

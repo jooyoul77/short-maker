@@ -1,0 +1,336 @@
+// StoryGen 뉴스판(`StoryGenNews`) 입력 계약 — `storygen_news_props_v1`.
+// 계약 원본: storygen-studio/docs/specs/news_props_v1.schema.json
+// 좌표(`layout`)는 StoryGen이 이미 확정해 넘긴다. 이 파일은 그 값을 "그대로" 쓰기 위한 타입·계산 도구만 둔다.
+import type {CSSProperties} from "react";
+import {Easing, interpolate} from "remotion";
+
+export type Rect = [number, number, number, number];
+
+export type NewsTone = "up" | "down" | "flat";
+
+export type NewsStat = {
+  label: string;
+  value: string;
+  delta?: string;
+  tone?: NewsTone;
+};
+
+export type NewsSeriesPoint = {label: string; value: number};
+
+export type NewsChart = {
+  kind: "line" | "bar";
+  title: string;
+  unit?: string;
+  source?: string;
+  series: NewsSeriesPoint[];
+};
+
+export type NewsShot = {
+  index: number;
+  id: string;
+  start: number;
+  end: number;
+  duration: number;
+  frames: [number, number];
+  headline: string | null;
+  chiron: string | null;
+  stats: NewsStat[];
+  chart: NewsChart | null;
+  photo: "real" | "graphic";
+  background: {kind: "still"; asset?: string | null; kenburns: [number, number]};
+  line?: string;
+  subtitle?: {text: string} | null;
+};
+
+export type NewsPalette = {
+  bg: string;
+  panel: string;
+  panel_rgb?: string;
+  ink: string;
+  paper?: string;
+  sub: string;
+  accent: string;
+  alert: string;
+  up?: string;
+  down?: string;
+  flat?: string;
+};
+
+export type NewsTypeScale = {
+  headline: number;
+  kicker: number;
+  stat_label: number;
+  stat_value: number;
+  chart_title?: number;
+  chiron: number;
+  ticker: number;
+  source: number;
+  line?: number;
+};
+
+export type NewsLayout = {
+  safe: Rect;
+  kicker: Rect;
+  headline: Rect;
+  chart: Rect;
+  stats: Rect;
+  statGap: number;
+  source: Rect;
+  chiron: Rect;
+  ticker: Rect;
+};
+
+export type NewsFormat = {
+  width: number;
+  height: number;
+  fps: number;
+  frames: number;
+  duration_s: number;
+  aspect: "9:16" | "16:9";
+  transition_frames: number;
+};
+
+export type NewsProps = {
+  schema: "storygen_news_props_v1";
+  generatedAt: string;
+  template: "news";
+  slug?: string;
+  title?: string;
+  brand?: string;
+  kicker?: string;
+  headline?: string;
+  ticker?: string[];
+  source?: string;
+  renderer?: Record<string, unknown>;
+  format: NewsFormat;
+  palette: NewsPalette;
+  type_scale: NewsTypeScale;
+  layout: NewsLayout;
+  shots: NewsShot[];
+  assets: Record<string, string>;
+  audio?: {file: string | null; muted: boolean};
+  warnings?: string[];
+  outDir?: string | null;
+};
+
+export const FALLBACK_PALETTE: NewsPalette = {
+  bg: "#070b16",
+  panel: "#0f1723",
+  panel_rgb: "15,23,35",
+  ink: "#f2f6fb",
+  paper: "#f3ead6",
+  sub: "#9fb0c3",
+  accent: "#f6cf55",
+  alert: "#e0261c",
+  up: "#3dd68c",
+  down: "#ff6b6b",
+  flat: "#9fb0c3",
+};
+
+export const TONE_UP = "#3dd68c";
+export const TONE_DOWN = "#ff6b6b";
+export const TONE_INK_ON_CHIP = "#0f2418";
+
+/** 좌표 사각형 -> absolute 스타일. 계약: 렌더러는 좌표를 계산하지 않고 그대로 쓴다. */
+export const rectStyle = (r: Rect): CSSProperties => ({
+  position: "absolute",
+  left: r[0],
+  top: r[1],
+  width: r[2],
+  height: r[3],
+});
+
+export const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
+
+const CL = {extrapolateLeft: "clamp", extrapolateRight: "clamp"} as const;
+
+/** 0..1 진행률(구간 밖은 고정). 뉴스판 모션은 전부 이 함수만 쓴다(떨림 금지). */
+export const ramp = (frame: number, from: number, to: number, ease = true) =>
+  interpolate(frame, [from, to], [0, 1], {
+    ...CL,
+    easing: ease ? Easing.out(Easing.cubic) : Easing.linear,
+  });
+
+/** `#rrggbb` -> `rgba(r,g,b,a)`. 이미 rgba/rgb 문자열이면 그대로 감싼다. */
+export const rgba = (color: string, alpha: number) => {
+  const c = (color || "").trim();
+  const hex = /^#([0-9a-f]{6})$/i.exec(c);
+  if (hex) {
+    const n = parseInt(hex[1], 16);
+    const r = (n >> 16) & 255;
+    const g = (n >> 8) & 255;
+    const b = n & 255;
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+  const short = /^#([0-9a-f]{3})$/i.exec(c);
+  if (short) {
+    const [r, g, b] = short[1].split("").map((h) => parseInt(h + h, 16));
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+  const fn = /^rgba?\(([^)]+)\)$/i.exec(c);
+  if (fn) {
+    const parts = fn[1].split(",").map((s) => s.trim());
+    return `rgba(${parts[0]},${parts[1]},${parts[2]},${alpha})`;
+  }
+  return c;
+};
+
+/** 색을 흰색 쪽으로 섞는다(어두운 팔레트 위 글자 대비 확보용). */
+export const lighten = (color: string, amount = 0.3) => {
+  const c = (color || "").trim();
+  const hex = /^#([0-9a-f]{6})$/i.exec(c);
+  if (!hex) return c;
+  const n = parseInt(hex[1], 16);
+  const mix = (v: number) => Math.round(v + (255 - v) * Math.max(0, Math.min(1, amount)));
+  return `rgb(${mix((n >> 16) & 255)},${mix((n >> 8) & 255)},${mix(n & 255)})`;
+};
+
+/** 한글·영문·숫자 혼용 폭 추정치(폰트 측정 없이 자동 축소·줄바꿈에만 쓴다). */
+export const charWidth = (ch: string) => {
+  const code = ch.codePointAt(0) ?? 0;
+  if (code >= 0x3131 && code <= 0xd79d) return 1.0; // 한글·자모
+  if (ch === " ") return 0.32;
+  if (/[.,:'’·]/.test(ch)) return 0.3;
+  if (ch === "%") return 0.66;
+  if (ch === "-" || ch === "−" || ch === "+") return 0.5;
+  if (/[0-9]/.test(ch)) return 0.58;
+  if (/[A-Z]/.test(ch)) return 0.66;
+  if (/[a-z]/.test(ch)) return 0.55;
+  return 0.6;
+};
+
+export const textWidth = (text: string, size: number) =>
+  Array.from(text).reduce((acc, ch) => acc + charWidth(ch), 0) * size;
+
+/** maxWidth 안에 들어오도록 폰트 크기를 줄인다(최소 minSize). */
+export const fitSize = (text: string, maxWidth: number, maxSize: number, minSize = 20) => {
+  if (!text) return maxSize;
+  const w = textWidth(text, maxSize);
+  if (w <= maxWidth) return maxSize;
+  return Math.max(minSize, Math.floor((maxSize * maxWidth) / w));
+};
+
+/** 띄어쓰기 기준 탐욕 줄바꿈. 한 단어가 넘치면 글자 단위로 자른다. */
+export const wrapText = (text: string, maxWidth: number, size: number): string[] => {
+  const words = String(text || "").trim().split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let line = "";
+  const pushHard = (word: string) => {
+    let buf = "";
+    for (const ch of Array.from(word)) {
+      if (textWidth(buf + ch, size) > maxWidth && buf) {
+        lines.push(buf);
+        buf = ch;
+      } else {
+        buf += ch;
+      }
+    }
+    return buf;
+  };
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word;
+    if (textWidth(next, size) <= maxWidth) {
+      line = next;
+      continue;
+    }
+    if (line) lines.push(line);
+    line = textWidth(word, size) > maxWidth ? pushHard(word) : word;
+  }
+  if (line) lines.push(line);
+  return lines.length ? lines : [""];
+};
+
+/** 사각형에 맞는 헤드라인 크기·줄을 구한다(넘치면 축소, 그래도 넘치면 잘라 낸다). */
+export const fitHeadline = (
+  text: string,
+  rect: Rect,
+  maxSize: number,
+  maxLines = 3,
+  minSize = 40,
+) => {
+  const boxW = rect[2];
+  const boxH = rect[3];
+  for (let size = Math.floor(maxSize); size >= minSize; size -= 2) {
+    const lines = wrapText(text, boxW, size);
+    const lineH = size * 1.16;
+    if (lines.length <= maxLines && lines.length * lineH <= boxH) return {size, lines, lineH};
+  }
+  const size = Math.max(minSize, Math.floor(boxH / (maxLines * 1.16)));
+  const lines = wrapText(text, boxW, size).slice(0, maxLines);
+  if (lines.length === maxLines) {
+    const last = lines[maxLines - 1];
+    lines[maxLines - 1] = textWidth(last + "…", size) <= boxW ? `${last}…` : `${last.slice(0, -1)}…`;
+  }
+  return {size, lines, lineH: size * 1.16};
+};
+
+/** 지표 값 표기: 소수는 최대 2자리, 1,000 이상은 천 단위 쉼표. */
+export const fmtValue = (value: number, unit = "") => {
+  const abs = Math.abs(value);
+  const digits = abs >= 100 ? 0 : abs >= 10 ? 1 : 2;
+  const body = value.toLocaleString("en-US", {maximumFractionDigits: digits});
+  return `${body}${unit}`;
+};
+
+export const toneColor = (tone: NewsTone | undefined, p: NewsPalette) => {
+  if (tone === "up") return p.up || TONE_UP;
+  if (tone === "down") return p.down || TONE_DOWN;
+  return p.flat || p.sub;
+};
+
+/** 두 문장이 사실상 같은 말인지(2글자 묶음 겹침 비율). 배너와 패널의 문장 중복을 막는 데만 쓴다. */
+export const similarText = (a: string, b: string, threshold = 0.5) => {
+  const norm = (s: string) => (s || "").replace(/[\s.,·!?"'…:;()\[\]%~+\-−]/g, "");
+  const grams = (s: string) => {
+    const chars = Array.from(norm(s));
+    const set = new Set<string>();
+    for (let i = 0; i < chars.length - 1; i++) set.add(chars[i] + chars[i + 1]);
+    return set;
+  };
+  const A = grams(a);
+  const B = grams(b);
+  if (!A.size || !B.size) return false;
+  let hit = 0;
+  A.forEach((g) => {
+    if (B.has(g)) hit += 1;
+  });
+  return hit / A.size >= threshold;
+};
+
+/** 배너(헤드라인)와 같은 말을 반복하는 문장은 덜어 낸다. 숫자가 든 문장은 정보가 있으므로 남긴다. */
+export const pruneLine = (line: string, headline: string) => {
+  const text = (line || "").trim();
+  if (!text || !headline) return text;
+  const sentences = text.match(/[^.!?]+[.!?]*/g) || [text];
+  const kept = sentences.filter((s) => {
+    const t = s.trim();
+    if (!t) return false;
+    if (/\d/.test(t)) return true;
+    return !similarText(headline, t, 0.72);
+  });
+  return kept.join(" ").replace(/\s+/g, " ").trim();
+};
+
+/** 활성 컷: frames[start) <= frame < frames[end]. 마지막 컷은 끝 프레임까지 물고 있는다. */
+export const shotAt = (shots: NewsShot[], frame: number) => {
+  if (!shots.length) return {shot: null as NewsShot | null, local: 0, index: -1};
+  for (let i = 0; i < shots.length; i++) {
+    const s = shots[i];
+    const [f0, f1] = s.frames;
+    const last = i === shots.length - 1;
+    if (frame >= f0 && (frame < f1 || (last && frame >= f1))) {
+      return {shot: s, local: frame - f0, index: i};
+    }
+  }
+  const first = shots[0];
+  return {shot: first, local: Math.max(0, frame - first.frames[0]), index: 0};
+};
+
+export const transitionFrames = (props: NewsProps) => Math.max(1, props.format?.transition_frames ?? 8);
+
+export const safeMargins = (props: NewsProps) => {
+  const layout = props.layout;
+  const left = layout.kicker[0];
+  const right = Math.max(0, props.format.width - (layout.headline[0] + layout.headline[2]));
+  return {left, right: right || left};
+};
