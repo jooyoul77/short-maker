@@ -65,7 +65,7 @@ PALETTE = {
     "bg": (0.027, 0.043, 0.078),
     "accent": (0.965, 0.812, 0.333),   # 금색
     "alert": (0.878, 0.149, 0.110),    # 경고 빨강
-    "island_top": (0.706, 0.667, 0.612),
+    "island_top": (0.655, 0.620, 0.569),
     "island_side": (0.706, 0.647, 0.565),
     "island_soil": (0.365, 0.306, 0.243),
     "bank": (0.176, 0.224, 0.298),
@@ -350,45 +350,45 @@ def build_diorama():
     objs["bank"] = join("bank", [base_hi, base_lo, column, ring_a, ring_b, ring_c, cap])
 
     # 3) 금리 상승 - 3단 계단(금) + 계단 끝에서 솟는 금색 화살표, 화면 가운데
-    bar1 = box("rate_bar1", (0.30, 0.30, 0.42), (-0.62, 0.58, 0.21), m["accent"], bevel_w=0.02)
-    bar2 = box("rate_bar2", (0.30, 0.30, 0.80), (-0.26, 0.58, 0.40), m["accent"], bevel_w=0.02)
-    bar3 = box("rate_bar3", (0.30, 0.30, 1.18), (0.10, 0.58, 0.59), m["accent"], bevel_w=0.02)
+    bar1 = box("rate_bar1", (0.30, 0.30, 0.42), (-0.86, 0.62, 0.21), m["accent"], bevel_w=0.02)
+    bar2 = box("rate_bar2", (0.30, 0.30, 0.80), (-0.48, 0.62, 0.40), m["accent"], bevel_w=0.02)
+    bar3 = box("rate_bar3", (0.30, 0.30, 1.18), (-0.10, 0.62, 0.59), m["accent"], bevel_w=0.02)
     up = arrow("rate_arrow", (0.10, 0.58, 1.18), (0.50, 0.0, 0.87), 0.90, 0.080, 0.17, 0.30,
                m["accent"])
     objs["rate_stack"] = join("rate_stack", [bar1, bar2, bar3, up])
 
     # 4) 가계 - 집(벽 + 박공지붕 + 창/문), 화면 오른쪽 앞
-    walls = box("house", (1.02, 0.94, 0.62), (1.32, -0.92, 0.31), m["wall"], bevel_w=0.02)
-    roof = cone("house_roof", 0.66, 0.0, 0.40, (1.32, -0.92, 0.82), m["roof"], verts=4,
+    walls = box("house", (1.02, 0.94, 0.62), (1.46, -0.98, 0.31), m["wall"], bevel_w=0.02)
+    roof = cone("house_roof", 0.66, 0.0, 0.40, (1.46, -0.98, 0.82), m["roof"], verts=4,
                 rot=(0.0, 0.0, 45.0))
     roof.scale = (1.04, 0.92, 1.0)
     activate(roof)
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    door = box("house_door", (0.22, 0.06, 0.34), (1.32, -1.40, 0.17), m["glass"], bevel_w=0.01)
-    win_a = box("house_win_a", (0.20, 0.05, 0.20), (1.04, -1.40, 0.40), m["glass"], bevel_w=0.008)
-    win_b = box("house_win_b", (0.20, 0.05, 0.20), (1.60, -1.40, 0.40), m["glass"], bevel_w=0.008)
+    door = box("house_door", (0.22, 0.06, 0.34), (1.46, -1.46, 0.17), m["glass"], bevel_w=0.01)
+    win_a = box("house_win_a", (0.20, 0.05, 0.20), (1.18, -1.46, 0.40), m["glass"], bevel_w=0.008)
+    win_b = box("house_win_b", (0.20, 0.05, 0.20), (1.74, -1.46, 0.40), m["glass"], bevel_w=0.008)
     objs["house"] = join("house", [walls, roof, door, win_a, win_b])
 
     # 5) 가계 부담 - 집 위에서 아래로 내리누르는 빨간 화살표
-    down = arrow("house_arrow", (1.32, -0.92, 1.74), (0.0, 0.0, -1.0), 0.70, 0.075, 0.22, 0.38,
+    down = arrow("house_arrow", (1.46, -0.98, 1.44), (0.0, 0.0, -1.0), 0.42, 0.070, 0.21, 0.26,
                  m["alert"])
     objs["house_arrow"] = down
 
     # 6) 기업 - 공장(지붕 + 굴뚝 2 + 연기 3), 화면 오른쪽 뒤
-    body = box("factory", (1.30, 0.78, 0.60), (1.12, 1.22, 0.30), m["factory"], rot_z=-18.0,
+    body = box("factory", (1.30, 0.78, 0.60), (1.26, 1.44, 0.30), m["factory"], rot_z=-18.0,
                bevel_w=0.02)
-    roof_f = box("factory_roof", (1.38, 0.86, 0.10), (1.12, 1.22, 0.66), m["factory"],
+    roof_f = box("factory_roof", (1.38, 0.86, 0.10), (1.26, 1.44, 0.66), m["factory"],
                  rot_z=-18.0, bevel_w=0.02)
-    chim_a = cylinder("factory_chim_a", 0.085, 0.46, (0.92, 1.40, 0.89), m["factory_light"], verts=20)
-    chim_b = cylinder("factory_chim_b", 0.075, 0.36, (1.30, 1.34, 0.84), m["factory_light"], verts=20)
-    p1 = uv_sphere("smoke_a", 0.075, (0.92, 1.40, 1.16), m["smoke"])
-    p2 = uv_sphere("smoke_b", 0.058, (0.86, 1.44, 1.28), m["smoke"])
+    chim_a = cylinder("factory_chim_a", 0.085, 0.46, (1.06, 1.62, 0.89), m["factory_light"], verts=20)
+    chim_b = cylinder("factory_chim_b", 0.075, 0.36, (1.44, 1.56, 0.84), m["factory_light"], verts=20)
+    p1 = uv_sphere("smoke_a", 0.075, (1.06, 1.62, 1.16), m["smoke"])
+    p2 = uv_sphere("smoke_b", 0.058, (1.00, 1.66, 1.28), m["smoke"])
     objs["factory"] = join("factory", [body, roof_f, chim_a, chim_b, p1, p2])
 
     # 7) 기업 부담 - 공장 지붕을 누르는 무게추
-    weight = box("factory_weight", (0.60, 0.60, 0.44), (1.12, 1.22, 0.92), m["charcoal"],
+    weight = box("factory_weight", (0.60, 0.60, 0.44), (1.26, 1.44, 0.92), m["charcoal"],
                  rot_z=12.0, bevel_w=0.03)
-    strap = box("factory_weight_strap", (0.64, 0.11, 0.12), (1.12, 1.22, 0.92), m["accent"],
+    strap = box("factory_weight_strap", (0.64, 0.11, 0.12), (1.26, 1.44, 0.92), m["accent"],
                 rot_z=12.0, bevel_w=0.01)
     objs["factory_weight"] = join("factory_weight", [weight, strap])
 
@@ -399,7 +399,7 @@ def build_diorama():
     objs["coins"] = join("coins", [c1, c2, c3])
 
     # 9) 길 - 은행에서 집으로(공간 관계를 읽히게 하는 최소 요소)
-    road = path_segment("road", (-1.40, -0.30, 0.018), (0.62, -1.10, 0.018), 0.24, 0.035,
+    road = path_segment("road", (-1.40, -0.30, 0.018), (0.72, -1.18, 0.018), 0.24, 0.035,
                         m["road"])
     objs["road"] = road
 
@@ -418,7 +418,7 @@ def build_lights():
 
     specs = [
         # 이름, 위치, 크기, 출력, 색온도 느낌
-        ("key", (-4.3, -4.8, 6.4), 6.5, 780.0, (1.0, 0.97, 0.92)),
+        ("key", (-4.3, -4.8, 6.4), 6.5, 700.0, (1.0, 0.97, 0.92)),
         ("fill", (5.2, -2.9, 3.2), 7.5, 300.0, (0.93, 0.96, 1.0)),
         ("rim", (0.8, 5.4, 4.9), 5.0, 620.0, (1.0, 0.98, 0.95)),
     ]
