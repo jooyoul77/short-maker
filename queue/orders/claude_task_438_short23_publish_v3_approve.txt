@@ -1,9 +1,0 @@
-DIRECT_SCRIPT: scripts/publish_bundle.py
-DIRECT_ARGS: ["--video", "output/focus_short/sensor_light_v1/out/sensor_light_v1_final.mp4", "--meta", "G:/내 드라이브/shorts-queue/short_23_meta.txt", "--episode", "sensor_light_v1", "--number", "30", "--only", "youtube,studio_check", "--force", "--approve", "--json-out", "output/publish_bundle_short23_v3.json"]
-DIRECT_TIMEOUT: 2400
-DIRECT_NAME: publish_short23_v3
-
-short_23 v3(sensor_light_v1, 64.33초·17.6MB) 유튜브 공개 1회. 주열님 선택("컷 6만 재합성해 다시 뽑고 유튜브 바로 공개")에 따른 재시도입니다.
-- v2는 컷10 음성 유실로 QC 불합격 → v3는 원래 승인 대본 그대로 전체 새 합성 테이크(19:27:22 완성). 대본·사진·구성 v1과 동일.
-- 리틀리 [30]은 이미 등록·썸네일 완료 → 이 주문은 유튜브 + 세부정보 확인만(--only youtube,studio_check).
-- --force: 원장에 sensor_light_v1 partial 기록이 있어 중복 가드를 넘김(리틀리는 실행하지 않음).
