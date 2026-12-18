@@ -1,0 +1,29 @@
+# 작업 #456 — 여의도 룩데브 보정 2: 파크원 딥레드 메가프레임 복원 + 건물별 재질 대비(유리·석재·메탈) 살리기 + 흰 얼룩 나무·뒷면 매스 수정
+
+작성: 금떵이 2026-12-18 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash
+성격: **#455 스틸 검수에서 나온 회귀·부족분 최소 보정 + 재렌더.** `yeouido_canyon_day_pbr_v1` 레시피·새 블록·`three3d_yeouido_canyon_day_pbr_install.py` 만 손댄다.
+> 선행: `git pull --ff-only` 후 `00de635` 이상인지 확인. 기존 `clay_v1`/`clay_v2`/`night_v1` 레시피·블록 수정 금지, `short_23`·`rendered/`·`queue/**` 스테이징·커밋 금지, `git add -A`·`git push --force` 금지, `.env` 열람 금지, 콘솔 이모지·`→` 금지(`->`). CC0만. 목표 기준선 `docs/reports/451_yeouido_refs/main_ref_abrar_quality_bar.jpg`.
+
+## #455 스틸에서 확인된 문제 (반드시 고칠 것)
+1. **파크원 딥레드 메가프레임이 회색으로 바뀜(회귀)**: `bld_l2_frame`(s2.canyon_night_surface `bld_l2_frame_red`) 색이 `#6A747E` 로 덮여 X-브레이스·모서리 메가칼럼이 흰 회색이 되었다. → 분석표·실사(항공 `crop_parc1_ifc.jpg`)대로 **딥레드 `#6B1420`(밝은 면 `#8E2432`), metallic 0.75~0.85, roughness 0.32~0.38** 로 복원(그라임·AO 약하게). X-브레이스는 노을에 주황으로 뜨지 않게 딥레드 유지.
+2. **모든 타워가 똑같은 청회색**으로 보여 건물별 재질 차이가 안 난다. →
+   - 파크원(`bld_l2_core`, mode parc1): 딥레드 프레임 + **청록·블루 저반사 유리 `#1B3E5E`~`#2C6B8F`**, roughness 0.06, coat 0.4, 얇은 수평 스팬드럴 밴드가 또렷.
+   - 신축 커튼월(`bld_r3`·`bld_l4`·`bld_r1`·`bld_r4`, mode curtain): **짙은 청회색·청록 반사 유리 `#13242E`~`#1E2C3A`** + 무광 알루미늄 `#9AA4AE` 멀리언/스팬드럴. 평평한 회색 판으로 보이지 않게 유리 roughness 0.03~0.06·metallic 0.25~0.4·Raytraced Transmission + 패널마다 미세한 톤 차이(white noise)로 반사가 살아나게.
+   - 구축 오피스(`bld_l1`·`bld_l3` → stone): **따뜻한 베이지·회색 화강암/PC 콘크리트**(#9C9482·#8C8A84 계열, 노란 크림은 금지) + 판넬 줄눈 + **움푹한 어두운 창(#0A1420)과 창 둘레 reveal 음영**. 커튼월 타워와 한눈에 구분되게.
+   - `bld_r2`: 청록 유리 + 흰 띠 `#CACAC4`. `far_c`: 금빛 유리(63빌딩) 유지. `backdrop`: 차가운 회색 + 일부 청록 유리/따뜻한 벽돌 색 변화(전부 같은 회색 금지). 포디움: 어두운 현무암 기둥+쇼윈도.
+   - **Facade 텍스처**: 지금 색 반영이 거의 없어 납작함. 노란 번짐 없이(=텍스처 색은 회청 tint로만) 색·노멀·러프니스가 보이게 `facade_mix` 0.3~0.5, normal strength 0.8~1.0, 그라임 세로 줄무늬·AO 유지. 창 셀 안쪽 단차(reveal)와 스팬드럴 띠로 깊이감.
+3. **cam_reverse 스틸**에서 보도변 가로수 일부가 **흰 뭉게구름 얼룩**으로 보임 — `street_median_trees`·`street_sidewalk_trees` 등 #455 가 재질을 안 얹은 나무 오브젝트가 흰 기본 재질로 남아 있음. 전부 은행나무 잎 재질(`#2F4A33`~`#3A5A3A`, roughness 0.85)로 덮고, `cam_reverse`에서 보이는 **건물 뒷면·배경 매스**도 같은 재질(유리/석재)이 입혀지게 타깃에 포함. `ground_far` 끝선(지평선)은 완만하게 이어지게.
+4. 유리 반사 끊김 확인: 메인·cam_low·cam_reverse 3개 클립에서 프레임 간 유리 반사 깜빡임/끊김이 없는지 3~4프레임 비교(있으면 roughness/ray tracing 옵션 조정). 과한 발광·젖은 바닥·짙은 안개 금지, 메인 카메라·건물 배치 변경 금지.
+
+## 재렌더·커밋·푸시
+```bash
+cd /d/shorts-maker && git pull --ff-only && git log --oneline -1
+studio/.venv/Scripts/python.exe scripts/three3d_yeouido_canyon_day_pbr_install.py > output/three3d_yeouido_canyon_day_pbr_456.log 2>&1; echo "RC=$?"; tail -40 output/three3d_yeouido_canyon_day_pbr_456.log
+git add scripts/three3d_live_macro/bundle/live_macro_bridge/macros/blocks scripts/three3d_live_macro/bundle/live_macro_bridge/macros/recipes/yeouido_canyon_day_pbr_v1.json scripts/three3d_yeouido_canyon_day_pbr_install.py docs/reports/451_yeouido_canyon_day_pbr_report.md docs/reports/451_yeouido_canyon_day_pbr_stills
+git commit -m "fix(3d): #456 여의도 룩데브 보정2 — 파크원 딥레드 프레임 복원·건물별 유리/석재 대비·가로수 흰얼룩·뒷면 재질"
+git pull --rebase --autostash origin main && git push origin main && git log --oneline -1
+```
+- 상한: 클로드 30턴 · 셸 12회 · 45분. `test_block`·`test_bridge`·`recipe_smoke` 4종(day_pbr_v1·night_v1·clay_v2·clay_v1) 20/20 회귀 유지. push 거절 시 pull --rebase 1회 재시도.
+
+## 최종 답변 (1회)
+- 3줄 요약(파크원 레드 복원값·건물별 대비·흰 얼룩 원인/수정) + `RESULT {...}` + 커밋 해시. 마지막 줄: `RESULT {...}`
