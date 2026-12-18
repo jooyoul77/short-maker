@@ -1,0 +1,148 @@
+{
+  "kit": "hand_warmer_v1",
+  "output_name": "hand_warmer_v2",
+  "title": "12월 아침 손끝 시림, 8,990원 손난로 하나로 끝냈어요 스피디 5,200mAh 보조배터리 겸용 #손난로 #충전식손난로 #겨울출근템",
+  "cover_title": "주머니 속 손난로",
+  "hook_text": "아직도 손끝 시림?",
+  "hook_style": "auto",
+  "hook_fields": {
+    "pain": "손끝 시림",
+    "benefit": "따뜻한 손",
+    "price": 8990,
+    "loss": "출근길 추위",
+    "thing": "손난로"
+  },
+  "littly_no": "29",
+  "product_number": "29",
+  "cta_sec": 4.0,
+  "product_name": "스피디 양면발열 손난로 겸용 보조배터리 5200mAh, SPE-B2DHWP01, 퍼플",
+  "price": 8990,
+  "benefits": [
+    "5,200mAh에 양면 발열, 온도는 40~55도 세 단계로 고를 수 있어요",
+    "가장 낮은 단계 기준 최대 7시간, 무게 130g이라 코트 주머니에 쏙 들어가요",
+    "USB-C 5V 2A 입출력에 LED 잔량 표시라 손난로 겸 보조배터리로 같이 써요"
+  ],
+  "caution": "충전은 5V 2A라 빠른 편이 아니고(폰 한 번 정도), 3단으로 올리면 표기 사용 시간이 4시간으로 줄어요. 손난로와 충전을 동시에 오래 쓰면 더 짧아집니다.",
+  "template": "product_short",
+  "real_photo_mode": true,
+  "reference_images": [
+    "short_22_before.png",
+    "short_22_before_detail.png",
+    "short_22_after.png",
+    "short_22_after_detail.png",
+    "short_22_coupang_main.png"
+  ],
+  "shot_plan": [
+    {
+      "match": "장갑 끼고",
+      "visuals": [
+        "real01",
+        "real02"
+      ]
+    },
+    {
+      "match": "버스 정류장",
+      "visuals": [
+        "real01",
+        "real02"
+      ]
+    },
+    {
+      "match": "조약돌 하나로",
+      "visuals": [
+        "real03",
+        "real04"
+      ]
+    },
+    {
+      "match": "8,990원짜리",
+      "visuals": [
+        "real03",
+        "real05"
+      ]
+    },
+    {
+      "match": "양면 발열",
+      "visuals": [
+        "real04",
+        "real05"
+      ]
+    },
+    {
+      "match": "일곱 시간",
+      "visuals": [
+        "real04",
+        "real03"
+      ]
+    },
+    {
+      "match": "코트 주머니에",
+      "visuals": [
+        "real03",
+        "real04"
+      ]
+    },
+    {
+      "match": "LED로",
+      "visuals": [
+        "real04",
+        "real05"
+      ]
+    },
+    {
+      "match": "5V 2A",
+      "visuals": [
+        "real05",
+        "real03"
+      ]
+    },
+    {
+      "match": "커피 두 잔",
+      "visuals": [
+        "real03",
+        "real04"
+      ]
+    },
+    {
+      "match": "설명란과 고정댓글",
+      "visuals": [
+        "real05",
+        "real04"
+      ]
+    },
+    {
+      "match": "프로필에서",
+      "visuals": [
+        "real05",
+        "real03"
+      ]
+    }
+  ],
+  "cover_visual": "real04",
+  "sfx_profile": "none",
+  "product_en": "real photo of a small matte black pebble-shaped rechargeable hand warmer held between black knit gloved hands, one small oval rubber button on the front, four tiny white LED dots on the edge, USB-C port, short black rubber strap, no floating objects, no weird crank handle",
+  "image": "all",
+  "gpu": true,
+  "rife": true,
+  "upscale": false,
+  "preset_export": "viral_30fps",
+  "preset_subtitle": "viral",
+  "v4": true,
+  "fps": 30,
+  "force_init": true,
+  "script": [
+    "12월 아침, 장갑 끼고 나와도 손끝이 시려요.",
+    "버스 정류장 삼 분이 유난히 길게 느껴지죠.",
+    "그런데 주머니 속 조약돌 하나로 그 삼 분이 달라졌어요.",
+    "8,990원짜리 손난로인데, 보조배터리이기도 해요.",
+    "5,200mAh에 양면 발열, 온도는 세 단계예요.",
+    "가장 낮은 단계면 표기 기준 7시간까지 가요.",
+    "무게도 가벼워서 코트 주머니에 넣고 다니기 좋아요.",
+    "배터리 잔량과 온도 단계는 한눈에 보이고요.",
+    "다만 충전은 5V 2A라 빠르지 않고, 3단으로 올리면 네 시간 정도예요.",
+    "커피 두 잔 값으로 손과 폰을 같이 챙기는 셈이에요.",
+    "설명란과 고정댓글에 있어요. 프로필에서 29번 보세요."
+  ],
+  "narration": "12월 아침, 장갑 끼고 나와도 손끝이 시려요. 버스 정류장 삼 분이 유난히 길게 느껴지죠. 그런데 주머니 속 조약돌 하나로 그 삼 분이 달라졌어요. 8,990원짜리 손난로인데, 보조배터리이기도 해요. 5,200mAh에 양면 발열, 온도는 세 단계예요. 가장 낮은 단계면 표기 기준 7시간까지 가요. 무게도 가벼워서 코트 주머니에 넣고 다니기 좋아요. 배터리 잔량과 온도 단계는 한눈에 보이고요. 다만 충전은 5V 2A라 빠르지 않고, 3단으로 올리면 네 시간 정도예요. 커피 두 잔 값으로 손과 폰을 같이 챙기는 셈이에요. 설명란과 고정댓글에 있어요. 프로필에서 29번 보세요.",
+  "order_note": "v2: v1이 발음 선검증 컷7('무게는 130그램…') 불합격으로 죽어 그 문장에서 숫자를 빼고 다시 투입 | v4(2026-12-18 09:45): 자막 숫자 표기 규칙에 맞춰 컷6 \"일곱 시간\"→\"7시간\"만 변경(업로드 게이트 컷 6 불합격 사유). v3에서 함께 바꾼 \"4시간\"은 발음 선검증 불합격이라 \"네 시간\"으로 되돌림. output_name hand_warmer_v2. | v5(2026-12-18 10:02): 컷8 \"LED로\"가 TTS에서 \"리디로\"로 읽혀 업로드 게이트 불합격 → \"배터리 잔량과 온도 단계는 한눈에 보이고요.\" 로 교체(영문 약어 제거). 나머지는 v4 그대로."
+}
