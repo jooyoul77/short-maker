@@ -1,0 +1,11 @@
+DIRECT_SCRIPT: studio/pipeline/focus_short.py
+DIRECT_ARGS: ["G:/내 드라이브/shorts-queue/short_23_order_v5.json", "--out", "output/focus_short/sensor_light_v1/out", "--reuse"]
+DIRECT_TIMEOUT: 1800
+DIRECT_NAME: render_short23_v8
+
+short_23 v8 재렌더 — 같은 오디오(--reuse), clamp_word_starts 블립 처리 수정(커밋 b518663)만 반영.
+- v7(#444): '사람이'(25.18)·'밝기는'(35.00)·'다만'(41.18) 여전히 자막이 1.5~1.9초 먼저 뜸 — onset 탐색 중 0.15초 미만 잡음 블립(26.5s)이
+  침묵 카운터를 0으로 리셋해 진짜 말 시작(26.65)을 못 찾았다.
+- b518663: need 미만 길이의 loud 블립은 침묵으로 합산, need 이상의 말소리만 침묵을 리셋. 탐색은 단어가 무음 위(음성 비율<30%)일 때 끝+0.8초까지.
+  늦추기만, 최대 0.9초(게이트 ±1.0초 안).
+- --reuse: v4/v5 voice_raw.wav·voice_info.json 그대로. --out·upload 동작 v5 와 같음(같은 파일명 덮어씀).
