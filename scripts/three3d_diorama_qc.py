@@ -8,6 +8,8 @@
   ② 알파 가장자리          - straight alpha 인지(가장자리 vs 불투명 이웃 밝기 비율),
                              흰 배경·검은 배경 합성에서 테두리(후광) 픽셀 0
   ④ StoryGenNews 안전 영역  - 9:16 레이아웃의 진행바·자막 띠에 알파 픽셀 0
+  ⑤ 프레임 연속성           - 이웃 프레임 차이(270x480 축소 합성): 중복/정지 프레임 0, 이상 급점프 없음
+  +  v3 기능 확인(있으면)    - manifest.upgrades_v3: DOF·따뜻한 키/차가운 림 SPOT·창문 Emission·팝핑·동전·프로시저럴 재질
 
 그리고 미리보기 산출: `--contact-sheet`(컨택트시트 PNG), `--preview-mp4`(5초 MP4, ffmpeg).
 
@@ -276,6 +278,90 @@ def safety_overlay(frames_dir: str, frame: int, out_path: str, width: int, heigh
     return {"path": out_path, "frame": frame, "size": [width, height]}
 
 
+def continuity_check(frames_dir: str, numbers: list, thumb=(270, 480)) -> dict:
+    """프레임 연속성: 이웃 프레임 평균 절대차(0-255).
+
+    RGBA 를 배경(#070b14) 위에 합성한 RGB + 알파 절반을 한 채널로 묶어 270x480 으로 줄여 비교한다.
+    - identical_consecutive: 차이 < 1e-4 (같은 프레임이 두 번 나온 경우) -> 0 이어야 한다.
+    - max < 12.0: 한 프레임 사이 평균 밝기 변화가 12 이상이면 튐(누락/점프)으로 본다.
+    """
+    prev = None
+    diffs = []
+    bg = np.array([7.0, 11.0, 20.0], dtype=np.float32)
+    for f in numbers:
+        p = os.path.join(frames_dir, "frame_%04d.png" % f)
+        with Image.open(p) as im:
+            im = im.convert("RGBA").resize(thumb, Image.BILINEAR)
+            a = np.asarray(im, dtype=np.float32)
+        al = a[..., 3:4] / 255.0
+        cur = np.concatenate([a[..., :3] * al + bg * (1.0 - al), a[..., 3:4] * 0.5], axis=-1).reshape(-1)
+        if prev is not None:
+            diffs.append(float(np.abs(cur - prev).mean()))
+        prev = cur
+    if not diffs:
+        return {"pairs": 0, "expected_pairs": max(0, len(numbers) - 1), "ok": False}
+    d = np.asarray(diffs, dtype=np.float64)
+    identical = int((d < 1e-4).sum())
+    med = float(np.median(d))
+    out = {
+        "thumb": [thumb[0], thumb[1]],
+        "pairs": int(len(d)), "expected_pairs": len(numbers) - 1,
+        "mean": round(float(d.mean()), 4), "min": round(float(d.min()), 4),
+        "max": round(float(d.max()), 4), "median": round(med, 4),
+        "max_over_median": round(float(d.max() / max(med, 1e-6)), 2),
+        "identical_consecutive": identical,
+        "first": round(float(d[0]), 4), "last": round(float(d[-1]), 4),
+        "series": [round(float(x), 4) for x in d],
+        "ok": bool(len(d) == len(numbers) - 1 and identical == 0
+                   and float(d.min()) > 1e-4 and float(d.max()) < 12.0),
+    }
+    return out
+
+
+def v3_feature_check(manifest_path: str):
+    """manifest.upgrades_v3 가 있으면 v3 업그레이드 4종이 실제로 장면에 들어갔는지 확인한다."""
+    if not manifest_path or not os.path.exists(manifest_path):
+        return None
+    try:
+        with open(manifest_path, encoding="utf-8") as fp:
+            man = json.load(fp)
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": "manifest_read: %s" % exc}
+    u = man.get("upgrades_v3")
+    if not isinstance(u, dict):
+        return None
+    dof = u.get("dof") or {}
+    lights = u.get("lights") or []
+    motion = u.get("motion") or {}
+    proc = u.get("procedural_materials") or []
+    win = motion.get("window_emission") or {}
+    spots = [l for l in lights if l.get("type") == "SPOT"]
+    warm_spot = [l for l in spots if (l.get("color") or [0, 0, 0])[0] > (l.get("color") or [0, 0, 0])[2]]
+    cool_spot = [l for l in spots if (l.get("color") or [0, 0, 0])[2] > (l.get("color") or [0, 0, 0])[0]]
+    out = {
+        "dof_use": bool(dof.get("use_dof")),
+        "dof_aperture_fstop": dof.get("aperture_fstop"),
+        "dof_focus_distance": dof.get("focus_distance"),
+        "warm_key_spot": bool(warm_spot),
+        "cool_rim_spot": bool(cool_spot),
+        "light_types": sorted({l.get("type") for l in lights}),
+        "window_emission_animated": bool(win.get("animated")),
+        "window_emission_hex": win.get("color_hex"),
+        "bar_pop_count": len(motion.get("bar_pop") or []),
+        "rate_arrow": bool(motion.get("rate_arrow")),
+        "red_arrow": bool(motion.get("red_arrow")),
+        "house_squash": bool(motion.get("house_squash")),
+        "coin_count": len(motion.get("coins") or []),
+        "procedural_material_count": len(proc),
+        "procedural_materials": proc,
+    }
+    out["ok"] = bool(out["dof_use"] and out["warm_key_spot"] and out["cool_rim_spot"]
+                     and out["window_emission_animated"] and out["bar_pop_count"] == 3
+                     and out["rate_arrow"] and out["red_arrow"] and out["coin_count"] >= 1
+                     and out["procedural_material_count"] >= 4)
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--frames-dir", required=True)
@@ -292,6 +378,7 @@ def main() -> int:
     ap.add_argument("--sheet-name", default="diorama_rate_grid.png")
     ap.add_argument("--qc-name", default="qc.json")
     ap.add_argument("--skip-halo", action="store_true")
+    ap.add_argument("--skip-continuity", action="store_true")
     ap.add_argument("--safety-overlay", action="store_true")
     ap.add_argument("--safety-name", default="diorama_rate_safety.png")
     args = ap.parse_args()
@@ -363,6 +450,15 @@ def main() -> int:
     if numbers:
         arr = load_rgba(os.path.join(frames_dir, "frame_%04d.png" % numbers[0]))
         qc["checks"]["bbox_first"] = _bbox(arr)
+    # ⑤ 프레임 연속성
+    if not args.skip_continuity and len(numbers) > 1:
+        qc["checks"]["continuity"] = continuity_check(frames_dir, numbers)
+
+    # v3 기능 확인(manifest.upgrades_v3 가 있을 때만)
+    v3 = v3_feature_check(args.manifest)
+    if v3 is not None:
+        qc["checks"]["v3_features"] = v3
+
     if args.safety_overlay and numbers:
         mid = numbers[len(numbers) // 2]
         qc["safety_overlay"] = safety_overlay(frames_dir, mid,
@@ -389,9 +485,12 @@ def main() -> int:
             qc["errors"].append("preview_mp4: %s" % exc)
             qc["preview_mp4"] = {"ok": False}
 
-    required = ["frames", "resolution", "alpha_edge", "safety_bands"]
+    required = ["frames", "resolution", "alpha_edge", "safety_bands", "continuity"]
+    if args.skip_continuity:
+        required.remove("continuity")
     qc["ok"] = all(qc["checks"].get(k, {}).get("ok") for k in required) and not qc["errors"]
-    qc["passed"] = {k: bool(qc["checks"].get(k, {}).get("ok")) for k in qc["checks"]}
+    qc["passed"] = {k: bool(v.get("ok")) for k, v in qc["checks"].items()
+                    if isinstance(v, dict) and "ok" in v}
 
     qc_path = os.path.join(out_dir, args.qc_name)
     with open(qc_path, "w", encoding="utf-8") as fp:
@@ -407,6 +506,10 @@ def main() -> int:
                 "checks": qc["checks"]["frames"], "resolution": qc["checks"]["resolution"]["ok"],
                 "alpha_edge_ok": qc["checks"]["alpha_edge"]["ok"],
                 "bands_total_in": qc["checks"]["safety_bands"]["bands_total_in"],
+                "continuity_ok": (qc["checks"].get("continuity") or {}).get("ok"),
+                "continuity_identical_consecutive": (qc["checks"].get("continuity") or {}).get("identical_consecutive"),
+                "continuity_max": (qc["checks"].get("continuity") or {}).get("max"),
+                "v3_features_ok": (qc["checks"].get("v3_features") or {}).get("ok"),
                 "qc_path": qc_path,
             }
             with open(args.manifest, "w", encoding="utf-8") as fp:
@@ -420,6 +523,9 @@ def main() -> int:
         "resolution_ok": qc["checks"]["resolution"]["ok"],
         "alpha_edge_ok": qc["checks"]["alpha_edge"]["ok"],
         "bands_total_in": qc["checks"]["safety_bands"]["bands_total_in"],
+        "continuity_ok": (qc["checks"].get("continuity") or {}).get("ok"),
+        "continuity_identical": (qc["checks"].get("continuity") or {}).get("identical_consecutive"),
+        "v3_features_ok": (qc["checks"].get("v3_features") or {}).get("ok"),
         "mp4": (qc.get("preview_mp4") or {}).get("ok"),
         "qc": qc_path,
     }, ensure_ascii=False), flush=True)
