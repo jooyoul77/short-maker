@@ -8515,21 +8515,15 @@
     "qk_370e97788bfe27ba": {
       "name": "claude_task_437_short23_publish_v2_approve.txt",
       "kind": "task",
-      "state": "processing",
-      "attempts": 0,
+      "state": "failed",
+      "attempts": 1,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:26384:2026-12-18T04:09:45",
-        "pid": 26384,
-        "acquired_at": "2026-12-18 19:15:33",
-        "expires_at": "2026-12-18 19:25:33",
-        "renewed_at": "2026-12-18 19:15:33"
-      },
+      "lease": null,
       "created_at": "2026-12-18 19:15:30",
-      "updated_at": "2026-12-18 19:15:33",
-      "pending_since": "2026-12-18 19:15:30",
-      "next_retry_at": null,
-      "last_error": null,
+      "updated_at": "2026-12-18 19:15:39",
+      "pending_since": "2026-12-18 19:15:39",
+      "next_retry_at": "2026-12-18 19:16:39",
+      "last_error": "스크립트 실패 rc=1",
       "result": null,
       "source": "github",
       "archived_at": null
