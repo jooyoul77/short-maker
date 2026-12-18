@@ -1,0 +1,36 @@
+# 작업 #452 — #451 후속 보완: 도로·보도 실사 재질(아스팔트 타일링·바랜 차선·보도블록·연석 경계) 적용 + 스틸·MP4 재렌더
+
+작성: 금떵이 2026-12-18 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash
+성격: **#451 결과에 대한 델타 수정 1건 + 재렌더.** 새 기능 추가 없음. #451 이 만든 `yeouido_canyon_day_pbr_v1` 레시피·`s2_canyon_day_facade`·`scripts/three3d_yeouido_canyon_day_pbr_install.py`만 손댄다.
+> 선행: `git pull --ff-only` 후 `scripts/three3d_live_macro/bundle/live_macro_bridge/macros/recipes/yeouido_canyon_day_pbr_v1.json` 과 `scripts/three3d_yeouido_canyon_day_pbr_install.py` 가 있는지 확인. **없으면( #451 이 그 전에 멈췄으면 ) 새로 전체 구현하지 말고 그 사실만 보고하고 끝낸다.**
+
+## 0. 규칙 (고정)
+- 쓰기 허용: `D:\tools\3d-studio\` 아래, 리포의 `yeouido_canyon_day_pbr_v1.json`·`s2_canyon_day_facade.py`(#451 신규 파일)와 `scripts/three3d_yeouido_canyon_day_pbr_install.py`, `docs/reports/451_yeouido_canyon_day_pbr_*`. 기존 `clay_v1`/`clay_v2`/`night_v1` 레시피·블록·설치 스크립트 수정 금지. `short_23`·`rendered/`·`queue/**` 스테이징·커밋 금지, `git add -A`·`git push --force` 금지.
+- 조명은 #451 그대로 **룩데브 1단계 유지**(발광 0·중립 백색 월드 + 약한 흰 태양 1개, Bloom/Glare/포인트라이트/노을 없음). 이 주문은 재질만 바꾼다.
+- CC0만(기존 보유 자산 사용). 콘솔 출력에 이모지·`→` 금지(`->`). `.env` 열람 금지.
+- 상한: 클로드 20턴 · 셸 8회 · 전체 35분.
+
+## 1. 바꿀 것 — 도로를 "까만 판 + 새하얀 줄"에서 실사로
+1. **아스팔트(`street_road`)**: `acg_Asphalt033_2K-JPG`를 도로 폭에 맞는 촘촘한 타일링으로(차선 폭 3m·도로 반폭 15m 기준, 반복 주기 약 4~6m — 예 `tex_scale` 0.22~0.30, 필요시 노드에서 world 좌표 매핑). 아스팔트 골재 입자·요철이 맨눈에 보이게: roughness 0.62~0.72 + roughness_var ±0.08~0.12, bump 0.3~0.5, 그라임/AO 레이어 유지. 차로 방향(Y)으로 길게 늘인 Noise로 **미세 타이어 마모 자국**(바퀴 지나간 두 줄 살짝 밝/매끈, 차선 사이 약간 어두운 기름때)을 은은하게. emission 0.
+2. **차선·횡단보도(`street_road_marks`, `street_crosswalk`)**: 새하얀 발광 금지 → **살짝 바랜 회백색 도색 `#8A8E94`**, roughness 0.65, emission 0. Noise 마스크로 부분 벗겨짐·마모(도색이 칠해진 부분만 회백, 나머지는 아스팔트 노출), 경계 살짝 거칠게.
+3. **보도(`street_sidewalk`)**: `ph_slab_tiles_2K`를 실제 보도블록 크기에 맞게 타일링(기존 `ph_slab_tiles_2K` 2.37m 기준 `tex_scale` 조정, 줄눈이 보이게) + 그라임/AO. **연석 경계 음영**: 도로와 보도 경계(`street_median` 중앙분리대 연석 포함)에 어두운 연석(화강암 커브) 재질과 접지부 AO 어두움을 넣어 경계가 또렷하게. 보도와 중앙분리대 상단은 회색 화강암 판석 톤(#8E9094 계열)·roughness 0.6~0.7.
+4. **바닥(`ground`, `ground_far`)**: 새까만 판 금지 → 도로와 같은 아스팔트(또는 어두운 회색 콘크리트, #6E7176, roughness 0.75)로 통일.
+5. 나머지(건물 재질·카메라·프레임·발광 0)는 #451 그대로.
+
+## 2. 재렌더·커밋·푸시
+```bash
+cd /d/shorts-maker && git pull --ff-only && git log --oneline -1
+# 레시피/블록 수정 후
+studio/.venv/Scripts/python.exe scripts/three3d_yeouido_canyon_day_pbr_install.py > output/three3d_yeouido_canyon_day_pbr_452.log 2>&1; echo "RC=$?"; tail -40 output/three3d_yeouido_canyon_day_pbr_452.log
+```
+- `recipe_smoke` 통과 + 스틸 3컷(f0001/f0075/f0150) + 5초 MP4 재생성 확인.
+- 커밋(리포트·스틸 덮어쓰기 포함):
+```bash
+git add scripts/three3d_live_macro/bundle/live_macro_bridge/macros/recipes/yeouido_canyon_day_pbr_v1.json scripts/three3d_live_macro/bundle/live_macro_bridge/macros/blocks/s2_canyon_day_facade.py docs/reports/451_yeouido_canyon_day_pbr_report.md docs/reports/451_yeouido_canyon_day_pbr_stills
+git commit -m "fix(3d): #452 여의도 룩데브 도로·보도 실사 재질 — 아스팔트 타일링·바랜 차선 #8A8E94·보도블록·연석 AO"
+git pull --rebase --autostash origin main && git push origin main && git log --oneline -1
+```
+- push 거절 시 `git pull --rebase --autostash origin main` 1회 재시도. MP4가 10MB 넘으면 스틸·보고서만 커밋.
+
+## 3. 최종 답변 (1회)
+- 바꾼 내용 요약 3줄 + 스크립트 `RESULT {...}`(출력 그대로) + 커밋 해시. 실패면 실패 항목과 로그 핵심 6줄. 마지막 줄: `RESULT {...}`
