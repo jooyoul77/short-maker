@@ -9113,12 +9113,18 @@
     "qk_11b63e52f5850e2f": {
       "name": "claude_task_456_yeouido_lookdev_fix2.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:26384:2026-12-18T04:09:45",
+        "pid": 26384,
+        "acquired_at": "2026-12-18 22:48:36",
+        "expires_at": "2026-12-18 22:58:36",
+        "renewed_at": "2026-12-18 22:48:36"
+      },
       "created_at": "2026-12-18 22:48:33",
-      "updated_at": "2026-12-18 22:48:33",
+      "updated_at": "2026-12-18 22:48:36",
       "pending_since": "2026-12-18 22:48:33",
       "next_retry_at": null,
       "last_error": null,
