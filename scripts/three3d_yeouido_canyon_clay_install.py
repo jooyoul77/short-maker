@@ -13,9 +13,9 @@ Steps (idempotent):
      yeouido_canyon_clay_v1.json, watch_yeouido_canyon_clay.bat, drivers
   2. headless tests: test_block.py, test_bridge.py, recipe_smoke.py --recipe yeouido_canyon_clay_v1
   3. 1080x1920 EEVEE clay still (frame 1) via render_background.py
-     -> docs/reports/442_yeouido_canyon_clay_stills/yeouido_canyon_clay_v0001.png
+     -> docs/reports/443_yeouido_canyon_clay_stills/yeouido_canyon_clay_v0001.png
   4. optional --gui-smoke: start start_live_blender.cmd, drive the recipe + camera view
-  5. write docs/reports/442_yeouido_canyon_clay_report.md + studio out/...result.json; last line RESULT {...}
+  5. write docs/reports/443_yeouido_canyon_clay_report.md + studio out/...result.json; last line RESULT {...}
 """
 from __future__ import annotations
 
@@ -31,13 +31,13 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 KST = timezone(timedelta(hours=9))
-TASK_SCHEMA = "three3d_yeouido_canyon_clay_442_v1"
+TASK_SCHEMA = "three3d_yeouido_canyon_clay_443_v1"
 RECIPE = "yeouido_canyon_clay_v1"
 STILL_FRAMES = "1"
 STILL_PREFIX = "yeouido_canyon_clay_v"
-STILLS_DIR_NAME = "442_yeouido_canyon_clay_stills"
-REPORT_NAME = "442_yeouido_canyon_clay_report.md"
-RESULT_NAME = "yeouido_canyon_clay_442_result.json"
+STILLS_DIR_NAME = "443_yeouido_canyon_clay_stills"
+REPORT_NAME = "443_yeouido_canyon_clay_report.md"
+RESULT_NAME = "yeouido_canyon_clay_443_result.json"
 
 NEW_BLOCKS = ["s1_canyon_street.py", "s1_canyon_plaza.py", "s1_canyon_building.py",
               "s1_canyon_rooftop.py", "s1_canyon_backdrop.py",
@@ -393,7 +393,7 @@ def write_report(repo_reports: Path, out_dir: Path, res: dict):
     L = []
     A = L.append
     sr = res.get("stage_results") or {}
-    A("# 442 — 여의도 빌딩 협곡 회색 클레이 청사진(`%s`): 라이브 조립 5단계 · 1080×1920 스틸 1컷" % RECIPE)
+    A("# 443 — 여의도 빌딩 협곡 회색 클레이 청사진(`%s`): 라이브 조립 5단계 · 1080×1920 스틸 1컷" % RECIPE)
     A("")
     A("- 결과: **%s**" % ("성공" if res.get("ok") else "부분 실패"))
     A("- 시각: %s (KST) · 소요: %s초" % (now_kst(), res.get("seconds")))

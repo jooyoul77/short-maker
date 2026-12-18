@@ -1,4 +1,4 @@
-# 작업 #442 — 여의도 빌딩 협곡 회색 클레이 청사진(`yeouido_canyon_clay_v1`) 집 PC 설치 + headless 스모크 + 1080x1920 EEVEE 클레이 스틸 1컷 + watch_yeouido_canyon_clay.bat + GUI 스모크
+# 작업 #443 — 여의도 빌딩 협곡 회색 클레이 청사진(`yeouido_canyon_clay_v1`) 집 PC 설치 + headless 스모크 + 1080x1920 EEVEE 클레이 스틸 1컷 + watch_yeouido_canyon_clay.bat + GUI 스모크
 
 작성: 금떵이 2026-12-18 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash
 성격: **실행·보고서+스틸 복사 1건. 코드 작성 0줄.** 스크립트는 이미 리포에 있다: `scripts/three3d_yeouido_canyon_clay_install.py`.
@@ -6,7 +6,7 @@
 > 실전 경제 쇼츠 파이프라인·다른 워커/일정(`18:30` 등)·`D:\shorts-maker\rendered\`·`short_23` 은 건드리지 않는다. `D:\tools\3d-studio` 전용 작업이다.
 
 ## 0. 규칙 (고정)
-- 쓰기는 `D:\tools\3d-studio\` 아래(스크립트가 전부 관리) + 리포의 `docs/reports/442_yeouido_canyon_clay_report.md` 와 `docs/reports/442_yeouido_canyon_clay_stills/*.png` 만. `C:` 에 대용량 파일 금지.
+- 쓰기는 `D:\tools\3d-studio\` 아래(스크립트가 전부 관리) + 리포의 `docs/reports/443_yeouido_canyon_clay_report.md` 와 `docs/reports/443_yeouido_canyon_clay_stills/*.png` 만. `C:` 에 대용량 파일 금지.
 - 다른 리포 파일 수정 금지 · `queue/**` 스테이징·커밋 금지 · `git add -A` 금지 · `git push --force` 금지 · **스크립트·블록·레시피 수정 금지**.
 - `.env`·`studio/.env` 열람·출력 금지. 유료 API 금지. 네트워크 다운로드 없음(모든 지오메트리는 블록 코드가 생성, 외부 에셋·텍스처 없음).
 - 콘솔 출력·에코에 이모지·`→` 금지(cp949): 화살표는 `->`.
@@ -23,8 +23,8 @@ ls -la scripts/three3d_live_macro/bundle/live_macro_bridge/macros/recipes/yeouid
 - 위 파일이 없으면 `git fetch origin main && git reset --hard origin/main` 1회 뒤 다시 확인(로컬 미커밋 변경이 있으면 reset 하지 말고 그 사실을 보고).
 
 ```bash
-mkdir -p output && studio/.venv/Scripts/python.exe scripts/three3d_yeouido_canyon_clay_install.py --gui-smoke > output/three3d_yeouido_canyon_clay_442.log 2>&1; echo "RC=$?"
-tail -80 output/three3d_yeouido_canyon_clay_442.log
+mkdir -p output && studio/.venv/Scripts/python.exe scripts/three3d_yeouido_canyon_clay_install.py --gui-smoke > output/three3d_yeouido_canyon_clay_443.log 2>&1; echo "RC=$?"
+tail -80 output/three3d_yeouido_canyon_clay_443.log
 ```
 - Bash 도구 타임아웃 **1800000ms(30분)**. 예상 1~5분(파일 복사 -> test_block/test_bridge -> recipe_smoke -> EEVEE 스틸 1장 -> GUI 스모크).
 - 스크립트는 멱등이다(덮어쓰기·새 세션 스모크). 로그에 일시적 오류가 보여도 **스크립트·블록·레시피를 고치지 말 것** — 실패 그대로 보고한다.
@@ -35,22 +35,22 @@ tail -80 output/three3d_yeouido_canyon_clay_442.log
 
 ## 2. 결과 확인 (성공·실패 모두)
 ```bash
-tail -4 output/three3d_yeouido_canyon_clay_442.log
+tail -4 output/three3d_yeouido_canyon_clay_443.log
 ls -la /d/tools/3d-studio/watch_yeouido_canyon_clay.bat /d/tools/3d-studio/live_macro_bridge/macros/blocks/s1_canyon_street.py /d/tools/3d-studio/live_macro_bridge/macros/blocks/s1_canyon_building.py /d/tools/3d-studio/live_macro_bridge/macros/blocks/s2_clay_blueprint.py /d/tools/3d-studio/live_macro_bridge/macros/blocks/s3_world_ambient.py /d/tools/3d-studio/live_macro_bridge/macros/recipes/yeouido_canyon_clay_v1.json
-ls -la docs/reports/442_yeouido_canyon_clay_report.md docs/reports/442_yeouido_canyon_clay_stills/
-du -sh docs/reports/442_yeouido_canyon_clay_stills 2>/dev/null
+ls -la docs/reports/443_yeouido_canyon_clay_report.md docs/reports/443_yeouido_canyon_clay_stills/
+du -sh docs/reports/443_yeouido_canyon_clay_stills 2>/dev/null
 ```
-- 실패면 위에 더해 `tail -100 output/three3d_yeouido_canyon_clay_442.log` 와 `ls -la /d/tools/3d-studio/out/yeouido_canyon_*` 를 본다.
+- 실패면 위에 더해 `tail -100 output/three3d_yeouido_canyon_clay_443.log` 와 `ls -la /d/tools/3d-studio/out/yeouido_canyon_*` 를 본다.
 - 수치는 이 JSON·명령 실측값만 적는다(추측·생략 금지).
 
 ## 3. 보고서·스틸 복사 확인·커밋·푸시
-스크립트가 이미 `docs/reports/442_yeouido_canyon_clay_report.md` 와 `docs/reports/442_yeouido_canyon_clay_stills/*.png` 를 만들어 둔다(성공 시 1장: `yeouido_canyon_clay_v0001.png`). 그 파일들만 스테이징한다.
+스크립트가 이미 `docs/reports/443_yeouido_canyon_clay_report.md` 와 `docs/reports/443_yeouido_canyon_clay_stills/*.png` 를 만들어 둔다(성공 시 1장: `yeouido_canyon_clay_v0001.png`). 그 파일들만 스테이징한다.
 ```bash
-git add docs/reports/442_yeouido_canyon_clay_report.md docs/reports/442_yeouido_canyon_clay_stills
-git commit -m "docs(442): 여의도 빌딩 협곡 회색 클레이 청사진 yeouido_canyon_clay_v1 — 1080x1920 EEVEE 스틸 1컷"
+git add docs/reports/443_yeouido_canyon_clay_report.md docs/reports/443_yeouido_canyon_clay_stills
+git commit -m "docs(443): 여의도 빌딩 협곡 회색 클레이 청사진 yeouido_canyon_clay_v1 — 1080x1920 EEVEE 스틸 1컷"
 git pull --rebase --autostash origin main && git push origin main && git log --oneline -2
 ```
-- 보고서나 스틸이 없으면(스크립트가 조기 크래시) `output/three3d_yeouido_canyon_clay_442.log` 마지막 100줄과 `/d/tools/3d-studio/out/yeouido_canyon_clay_442_result.json` 내용을 그대로 담아 같은 경로의 보고서 파일을 직접 만들어 커밋한다(스틸이 있으면 함께 커밋).
+- 보고서나 스틸이 없으면(스크립트가 조기 크래시) `output/three3d_yeouido_canyon_clay_443.log` 마지막 100줄과 `/d/tools/3d-studio/out/yeouido_canyon_clay_443_result.json` 내용을 그대로 담아 같은 경로의 보고서 파일을 직접 만들어 커밋한다(스틸이 있으면 함께 커밋).
 - 보고서 내용은 고치지 말고 그대로 둔다(스크립트가 결과 JSON 에서 자동 생성).
 - push 가 거절되면 `git pull --rebase --autostash origin main` 을 한 번 더 하고 다시 push(force 금지).
 
