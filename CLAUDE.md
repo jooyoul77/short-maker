@@ -7,6 +7,7 @@
 - `STANDARDS.md`: 제작 전 1차 필터 기준선(첫 컷·평균 컷 길이, 1편=1개념, AI 손 클로즈업 금지, 1포인트 차트, 블로그 200자 1인칭). 컷 길이 등 수치의 원본은 이 문서
 - `docs/SCRIPT_HUMANIZER_RULES.md`: 대본 AI 티 빼기 5원칙
 - `docs/HUMANIZE_KR.md`: 한국어 AI 티 제거(im-not-ai) 검수
+- `3D_BUILDING_SPEC.md`: 3D 건물·블렌더 작업의 단일 규격(창 비율·층 Array·유리·옥탑·점검표). 3D 주문은 이 수치만 따른다
 
 ## 작업 전 (토큰 절약)
 - 코드 위치·호출 관계는 grep 전수 탐색보다 Graphify 지도를 먼저 본다: `studio\graphify-out\graph.json`·`stats_longform\graphify-out\graph.json` 안에서 `graphify query "질문" --budget 600`·`explain`·`path`. 사용법 `docs/GRAPHIFY.md`.

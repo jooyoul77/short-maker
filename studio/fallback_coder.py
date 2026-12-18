@@ -235,6 +235,9 @@ def run_tool(root: Path, tool: str, a: dict) -> str:
 # ---------------------------------------------------------------- 프롬프트·루프
 def build_prompt(task: str, root, history: list[str]) -> str:
     head = PROMPT_HEAD.format(root=root, task=task)
+    low = str(task).lower()
+    if any(k in low for k in ("3d", "건물", "blender", "블렌더", "building")):
+        head += "\n- 3D·건물 작업이면 먼저 3D_BUILDING_SPEC.md 를 read 하고 그 수치·점검표만 따른다.\n"
     obs = list(history)
     body = "\n".join(obs)
     i = 0
