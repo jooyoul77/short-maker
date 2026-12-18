@@ -1,0 +1,11 @@
+DIRECT_SCRIPT: studio/pipeline/focus_short.py
+DIRECT_ARGS: ["G:/내 드라이브/shorts-queue/short_23_order_v5.json", "--out", "output/focus_short/sensor_light_v1/out", "--reuse"]
+DIRECT_TIMEOUT: 1800
+DIRECT_NAME: render_short23_v5
+
+short_23 v5 렌더 — v4 TTS 오디오는 그대로 재사용(--reuse)하고 자막 시각만 완성 영상 소리 기준으로 다시 굽는다.
+- v4(#439/#440): 자막 40줄 정상, 게이트 timing 1건만 불합격 — 컷12 말 시작 59.70s ↔ 자막 등장 58.62s(narration.wav 로 잰 단어 시각).
+- 수정 커밋 051c42e: build() 첫 mux 뒤 완성 mp4 소리를 prompt 없이 다시 전사(align_to_script) → 자막·srt 만 다시 굽고 같은 입력으로 mux 재실행(컷·효과음·오디오 불변).
+- --reuse: 직전 v4 가 남긴 voice_raw.wav·voice_info.json(같은 대본·잠금 컷) 재사용 → TTS 재합성 없음.
+- 주문서는 드라이브 shorts-queue 루트(자동 drive-import 회피), reference_images 절대경로. --out 은 기존과 같은 경로.
+- --no-upload 생략 → build() 가 끝에 rendered/(드라이브)로 mp4·cover·report·srt·meta 복사(기존 sensor_light_v1.* 덮어씀).
