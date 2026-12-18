@@ -8838,29 +8838,45 @@
     "qk_c5ececd54d422aa2": {
       "name": "claude_task_446_short23_publish_v8_approve.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:26384:2026-12-18T04:09:45",
-        "pid": 26384,
-        "acquired_at": "2026-12-18 20:50:05",
-        "expires_at": "2026-12-18 21:00:05",
-        "renewed_at": "2026-12-18 20:50:05"
-      },
+      "lease": null,
       "created_at": "2026-12-18 20:50:03",
-      "updated_at": "2026-12-18 20:50:05",
+      "updated_at": "2026-12-18 20:52:14",
       "pending_since": "2026-12-18 20:50:03",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 126,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261218_205008_claude_task_446_short23_publish_v8_approve_result.log",
+        "outputs": [
+          "Tw88OV8Ej04_upload_report.json",
+          "heartbeat.json",
+          "sensor_light_v1_pinned.png",
+          "sensor_light_v1_upload_report.json",
+          "status.json"
+        ],
+        "claude_cost": 0.0,
+        "result": {
+          "ok": true,
+          "rc": 0,
+          "seconds": 126.0,
+          "claude_cost": 0.0,
+          "script": "scripts/publish_bundle.py"
+        },
+        "ok": true,
+        "script": "scripts/publish_bundle.py",
+        "finished_at": "2026-12-18 20:52:14"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-18 20:48:20"
+    "last_success_at": "2026-12-18 20:52:14"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
