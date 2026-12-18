@@ -1,0 +1,883 @@
+{
+ "recipe_id": "yeouido_canyon_clay_v1",
+ "title": "여의도 빌딩 협곡 — 회색 클레이 청사진 1컷 (9:16 하이앵글)",
+ "description": "여의도 빌딩 협곡 레퍼런스(왕복 다차선 도로·중앙분리대·횡단보도, 좌우 고층 빌딩 8동)를 클레이 지오메트리로 조립하는 라이브 레시피. 1단계: 도로→중앙분리대→횡단보도→보도→가로등→차량→광장·포디움(좌/우)→빌딩 1동씩(후퇴 창문 코어+돌출 멀리언·스팬드럴·코너 피어, mega/diagrid/stepped)→옥상 1동씩(파라펫·기계실·HVAC·물탱크·헬리패드 H). 2단계: 회색 클레이 재질 1종(linear RGB 0.43, Roughness 0.82). 3단계: AgX Medium High Contrast·노출 0.0·차가운 회색 월드(#818690, 1.5)·사선 태양(고도 약 56°, 도로축에서 22.6° 기울어짐, 4.0 W/m², 각도 0.6°)·EEVEE 64 samples·raytracing. 4단계: 9:16 협곡 하이앵글 카메라(45mm, (0,-230,230)→(0,40,10))·1080×1920 스틸 계약(프레임 1).",
+ "contract": {
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "frames": 1,
+  "film_transparent": false
+ },
+ "assets_used": [],
+ "stages": {
+  "1": [
+   {
+    "block": "s1.scene_base",
+    "macro_id": "",
+    "params": {
+     "resolution": [
+      1080,
+      1920
+     ],
+     "fps": 30,
+     "frame_range": [
+      1,
+      1
+     ],
+     "unit_scale": 1.0
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "ground",
+    "params": {
+     "shape": "plane",
+     "dimensions": [
+      900.0,
+      900.0,
+      1.0
+     ],
+     "location": [
+      0.0,
+      40.0,
+      -0.06
+     ],
+     "collection": "LM_Street"
+    }
+   },
+   {
+    "block": "s1.canyon_street",
+    "macro_id": "street_road",
+    "params": {
+     "seed": 4201,
+     "y0": -170.0,
+     "y1": 270.0,
+     "road_half": 15.0,
+     "median_half": 3.0,
+     "lane_width": 3.0,
+     "sidewalk_w": 6.5,
+     "sidewalk_h": 0.22,
+     "crosswalks": [
+      -96.0,
+      12.0,
+      130.0
+     ],
+     "crosswalk_w": 7.0,
+     "median_gap": 5.0,
+     "tree_spacing": 13.0,
+     "lamp_spacing": 26.0,
+     "car_count": 16,
+     "part": "road"
+    }
+   },
+   {
+    "block": "s1.canyon_street",
+    "macro_id": "street_median",
+    "params": {
+     "seed": 4201,
+     "y0": -170.0,
+     "y1": 270.0,
+     "road_half": 15.0,
+     "median_half": 3.0,
+     "lane_width": 3.0,
+     "sidewalk_w": 6.5,
+     "sidewalk_h": 0.22,
+     "crosswalks": [
+      -96.0,
+      12.0,
+      130.0
+     ],
+     "crosswalk_w": 7.0,
+     "median_gap": 5.0,
+     "tree_spacing": 13.0,
+     "lamp_spacing": 26.0,
+     "car_count": 16,
+     "part": "median"
+    }
+   },
+   {
+    "block": "s1.canyon_street",
+    "macro_id": "street_crosswalk",
+    "params": {
+     "seed": 4201,
+     "y0": -170.0,
+     "y1": 270.0,
+     "road_half": 15.0,
+     "median_half": 3.0,
+     "lane_width": 3.0,
+     "sidewalk_w": 6.5,
+     "sidewalk_h": 0.22,
+     "crosswalks": [
+      -96.0,
+      12.0,
+      130.0
+     ],
+     "crosswalk_w": 7.0,
+     "median_gap": 5.0,
+     "tree_spacing": 13.0,
+     "lamp_spacing": 26.0,
+     "car_count": 16,
+     "part": "crosswalk"
+    }
+   },
+   {
+    "block": "s1.canyon_street",
+    "macro_id": "street_sidewalk",
+    "params": {
+     "seed": 4201,
+     "y0": -170.0,
+     "y1": 270.0,
+     "road_half": 15.0,
+     "median_half": 3.0,
+     "lane_width": 3.0,
+     "sidewalk_w": 6.5,
+     "sidewalk_h": 0.22,
+     "crosswalks": [
+      -96.0,
+      12.0,
+      130.0
+     ],
+     "crosswalk_w": 7.0,
+     "median_gap": 5.0,
+     "tree_spacing": 13.0,
+     "lamp_spacing": 26.0,
+     "car_count": 16,
+     "part": "sidewalk"
+    }
+   },
+   {
+    "block": "s1.canyon_street",
+    "macro_id": "street_lamps",
+    "params": {
+     "seed": 4201,
+     "y0": -170.0,
+     "y1": 270.0,
+     "road_half": 15.0,
+     "median_half": 3.0,
+     "lane_width": 3.0,
+     "sidewalk_w": 6.5,
+     "sidewalk_h": 0.22,
+     "crosswalks": [
+      -96.0,
+      12.0,
+      130.0
+     ],
+     "crosswalk_w": 7.0,
+     "median_gap": 5.0,
+     "tree_spacing": 13.0,
+     "lamp_spacing": 26.0,
+     "car_count": 16,
+     "part": "lamps"
+    }
+   },
+   {
+    "block": "s1.canyon_street",
+    "macro_id": "street_cars",
+    "params": {
+     "seed": 4201,
+     "y0": -170.0,
+     "y1": 270.0,
+     "road_half": 15.0,
+     "median_half": 3.0,
+     "lane_width": 3.0,
+     "sidewalk_w": 6.5,
+     "sidewalk_h": 0.22,
+     "crosswalks": [
+      -96.0,
+      12.0,
+      130.0
+     ],
+     "crosswalk_w": 7.0,
+     "median_gap": 5.0,
+     "tree_spacing": 13.0,
+     "lamp_spacing": 26.0,
+     "car_count": 16,
+     "part": "cars"
+    }
+   },
+   {
+    "block": "s1.canyon_plaza",
+    "macro_id": "plaza_l",
+    "params": {
+     "side": -1,
+     "y0": -170.0,
+     "y1": 270.0,
+     "x_sidewalk": 21.5,
+     "x_front": 29.0,
+     "x_back": 55.0,
+     "z_top": 1.0,
+     "podium_h": 13.2,
+     "slots": [
+      {
+       "y0": -128.0,
+       "y1": -86.0
+      },
+      {
+       "y0": -76.0,
+       "y1": -34.0
+      },
+      {
+       "y0": -24.0,
+       "y1": 22.0
+      },
+      {
+       "y0": 34.0,
+       "y1": 88.0
+      }
+     ],
+     "col_spacing": 6.5,
+     "tree_spacing": 15.0,
+     "step_spacing": 26.0,
+     "seed": 5101
+    }
+   },
+   {
+    "block": "s1.canyon_plaza",
+    "macro_id": "plaza_r",
+    "params": {
+     "side": 1,
+     "y0": -170.0,
+     "y1": 270.0,
+     "x_sidewalk": 21.5,
+     "x_front": 29.0,
+     "x_back": 55.0,
+     "z_top": 1.0,
+     "podium_h": 13.2,
+     "slots": [
+      {
+       "y0": -124.0,
+       "y1": -82.0
+      },
+      {
+       "y0": -72.0,
+       "y1": -28.0
+      },
+      {
+       "y0": -18.0,
+       "y1": 26.0
+      },
+      {
+       "y0": 38.0,
+       "y1": 92.0
+      }
+     ],
+     "col_spacing": 6.5,
+     "tree_spacing": 15.0,
+     "step_spacing": 26.0,
+     "seed": 5102
+    }
+   },
+   {
+    "block": "s1.canyon_building",
+    "macro_id": "bld_l1",
+    "params": {
+     "center": [
+      -42.0,
+      -107.0
+     ],
+     "size": [
+      26.0,
+      42.0
+     ],
+     "z_base": 14.2,
+     "z_top": 98.0,
+     "floor_h": 4.4,
+     "recess": 0.7,
+     "proj": 0.45,
+     "mullion_spacing": 2.7,
+     "mullion_w": 0.55,
+     "spandrel_h": 1.1,
+     "pier": 1.45,
+     "pier_proj": 0.3,
+     "style": "grid",
+     "step_h": 18.0,
+     "collection": "LM_Towers",
+     "seed": 6101
+    }
+   },
+   {
+    "block": "s1.canyon_building",
+    "macro_id": "bld_r1",
+    "params": {
+     "center": [
+      42.0,
+      -103.0
+     ],
+     "size": [
+      26.0,
+      42.0
+     ],
+     "z_base": 14.2,
+     "z_top": 118.0,
+     "floor_h": 4.4,
+     "recess": 0.7,
+     "proj": 0.45,
+     "mullion_spacing": 2.7,
+     "mullion_w": 0.55,
+     "spandrel_h": 1.1,
+     "pier": 1.45,
+     "pier_proj": 0.3,
+     "style": "mega",
+     "step_h": 18.0,
+     "collection": "LM_Towers",
+     "seed": 6102
+    }
+   },
+   {
+    "block": "s1.canyon_building",
+    "macro_id": "bld_l2",
+    "params": {
+     "center": [
+      -42.0,
+      -55.0
+     ],
+     "size": [
+      26.0,
+      42.0
+     ],
+     "z_base": 14.2,
+     "z_top": 132.0,
+     "floor_h": 4.4,
+     "recess": 0.7,
+     "proj": 0.45,
+     "mullion_spacing": 2.7,
+     "mullion_w": 0.55,
+     "spandrel_h": 1.1,
+     "pier": 1.45,
+     "pier_proj": 0.3,
+     "style": "mega",
+     "step_h": 18.0,
+     "collection": "LM_Towers",
+     "seed": 6111
+    }
+   },
+   {
+    "block": "s1.canyon_building",
+    "macro_id": "bld_r2",
+    "params": {
+     "center": [
+      42.0,
+      -50.0
+     ],
+     "size": [
+      26.0,
+      44.0
+     ],
+     "z_base": 14.2,
+     "z_top": 90.0,
+     "floor_h": 4.4,
+     "recess": 0.7,
+     "proj": 0.45,
+     "mullion_spacing": 2.7,
+     "mullion_w": 0.55,
+     "spandrel_h": 1.1,
+     "pier": 1.45,
+     "pier_proj": 0.3,
+     "style": "grid",
+     "step_h": 18.0,
+     "collection": "LM_Towers",
+     "seed": 6112
+    }
+   },
+   {
+    "block": "s1.canyon_building",
+    "macro_id": "bld_l3",
+    "params": {
+     "center": [
+      -42.0,
+      -1.0
+     ],
+     "size": [
+      26.0,
+      46.0
+     ],
+     "z_base": 14.2,
+     "z_top": 110.0,
+     "floor_h": 4.4,
+     "recess": 0.7,
+     "proj": 0.45,
+     "mullion_spacing": 2.7,
+     "mullion_w": 0.55,
+     "spandrel_h": 1.1,
+     "pier": 1.45,
+     "pier_proj": 0.3,
+     "style": "grid",
+     "step_h": 18.0,
+     "collection": "LM_Towers",
+     "seed": 6121
+    }
+   },
+   {
+    "block": "s1.canyon_building",
+    "macro_id": "bld_r3",
+    "params": {
+     "center": [
+      42.0,
+      4.0
+     ],
+     "size": [
+      26.0,
+      44.0
+     ],
+     "z_base": 14.2,
+     "z_top": 150.0,
+     "floor_h": 4.4,
+     "recess": 0.7,
+     "proj": 0.45,
+     "mullion_spacing": 2.7,
+     "mullion_w": 0.55,
+     "spandrel_h": 1.1,
+     "pier": 1.45,
+     "pier_proj": 0.3,
+     "style": "grid",
+     "step_h": 18.0,
+     "collection": "LM_Towers",
+     "seed": 6122
+    }
+   },
+   {
+    "block": "s1.canyon_building",
+    "macro_id": "bld_l4",
+    "params": {
+     "center": [
+      -42.0,
+      61.0
+     ],
+     "size": [
+      26.0,
+      54.0
+     ],
+     "z_base": 14.2,
+     "z_top": 146.0,
+     "floor_h": 4.4,
+     "recess": 0.7,
+     "proj": 0.45,
+     "mullion_spacing": 2.7,
+     "mullion_w": 0.55,
+     "spandrel_h": 1.1,
+     "pier": 1.45,
+     "pier_proj": 0.3,
+     "style": "diagrid",
+     "step_h": 18.0,
+     "collection": "LM_Towers",
+     "seed": 6131
+    }
+   },
+   {
+    "block": "s1.canyon_building",
+    "macro_id": "bld_r4",
+    "params": {
+     "center": [
+      42.0,
+      65.0
+     ],
+     "size": [
+      26.0,
+      54.0
+     ],
+     "z_base": 14.2,
+     "z_top": 140.0,
+     "floor_h": 4.4,
+     "recess": 0.7,
+     "proj": 0.45,
+     "mullion_spacing": 2.7,
+     "mullion_w": 0.55,
+     "spandrel_h": 1.1,
+     "pier": 1.45,
+     "pier_proj": 0.3,
+     "style": "stepped",
+     "step_h": 18.0,
+     "collection": "LM_Towers",
+     "seed": 6132
+    }
+   },
+   {
+    "block": "s1.canyon_rooftop",
+    "macro_id": "roof_l1",
+    "params": {
+     "center": [
+      -42.0,
+      -107.0
+     ],
+     "size": [
+      26.0,
+      42.0
+     ],
+     "z": 98.0,
+     "parapet_h": 2.2,
+     "parapet_t": 0.8,
+     "deck_t": 0.5,
+     "hvac_count": 3,
+     "bulkhead": true,
+     "tank": true,
+     "helipad": false,
+     "pad_radius": 5.5,
+     "pad_shift": [
+      0.0,
+      0.0
+     ],
+     "collection": "LM_Roofs",
+     "seed": 7201
+    }
+   },
+   {
+    "block": "s1.canyon_rooftop",
+    "macro_id": "roof_r1",
+    "params": {
+     "center": [
+      42.0,
+      -103.0
+     ],
+     "size": [
+      26.0,
+      42.0
+     ],
+     "z": 118.0,
+     "parapet_h": 2.2,
+     "parapet_t": 0.8,
+     "deck_t": 0.5,
+     "hvac_count": 3,
+     "bulkhead": true,
+     "tank": true,
+     "helipad": false,
+     "pad_radius": 5.5,
+     "pad_shift": [
+      0.0,
+      0.0
+     ],
+     "collection": "LM_Roofs",
+     "seed": 7202
+    }
+   },
+   {
+    "block": "s1.canyon_rooftop",
+    "macro_id": "roof_l2",
+    "params": {
+     "center": [
+      -42.0,
+      -55.0
+     ],
+     "size": [
+      26.0,
+      42.0
+     ],
+     "z": 132.0,
+     "parapet_h": 2.2,
+     "parapet_t": 0.8,
+     "deck_t": 0.5,
+     "hvac_count": 2,
+     "bulkhead": true,
+     "tank": false,
+     "helipad": true,
+     "pad_radius": 5.5,
+     "pad_shift": [
+      3.5,
+      0.0
+     ],
+     "collection": "LM_Roofs",
+     "seed": 7211
+    }
+   },
+   {
+    "block": "s1.canyon_rooftop",
+    "macro_id": "roof_r2",
+    "params": {
+     "center": [
+      42.0,
+      -50.0
+     ],
+     "size": [
+      26.0,
+      44.0
+     ],
+     "z": 90.0,
+     "parapet_h": 2.2,
+     "parapet_t": 0.8,
+     "deck_t": 0.5,
+     "hvac_count": 2,
+     "bulkhead": true,
+     "tank": false,
+     "helipad": true,
+     "pad_radius": 5.5,
+     "pad_shift": [
+      0.0,
+      9.5
+     ],
+     "collection": "LM_Roofs",
+     "seed": 7212
+    }
+   },
+   {
+    "block": "s1.canyon_rooftop",
+    "macro_id": "roof_l3",
+    "params": {
+     "center": [
+      -42.0,
+      -1.0
+     ],
+     "size": [
+      26.0,
+      46.0
+     ],
+     "z": 110.0,
+     "parapet_h": 2.2,
+     "parapet_t": 0.8,
+     "deck_t": 0.5,
+     "hvac_count": 2,
+     "bulkhead": true,
+     "tank": false,
+     "helipad": false,
+     "pad_radius": 5.5,
+     "pad_shift": [
+      0.0,
+      0.0
+     ],
+     "collection": "LM_Roofs",
+     "seed": 7221
+    }
+   },
+   {
+    "block": "s1.canyon_rooftop",
+    "macro_id": "roof_r3",
+    "params": {
+     "center": [
+      42.0,
+      4.0
+     ],
+     "size": [
+      26.0,
+      44.0
+     ],
+     "z": 150.0,
+     "parapet_h": 2.2,
+     "parapet_t": 0.8,
+     "deck_t": 0.5,
+     "hvac_count": 2,
+     "bulkhead": true,
+     "tank": false,
+     "helipad": true,
+     "pad_radius": 5.5,
+     "pad_shift": [
+      -2.0,
+      -7.0
+     ],
+     "collection": "LM_Roofs",
+     "seed": 7222
+    }
+   },
+   {
+    "block": "s1.canyon_rooftop",
+    "macro_id": "roof_l4",
+    "params": {
+     "center": [
+      -42.0,
+      61.0
+     ],
+     "size": [
+      26.0,
+      54.0
+     ],
+     "z": 146.0,
+     "parapet_h": 2.2,
+     "parapet_t": 0.8,
+     "deck_t": 0.5,
+     "hvac_count": 2,
+     "bulkhead": true,
+     "tank": false,
+     "helipad": false,
+     "pad_radius": 5.5,
+     "pad_shift": [
+      0.0,
+      0.0
+     ],
+     "collection": "LM_Roofs",
+     "seed": 7231
+    }
+   },
+   {
+    "block": "s1.canyon_rooftop",
+    "macro_id": "roof_r4",
+    "params": {
+     "center": [
+      42.0,
+      65.0
+     ],
+     "size": [
+      15.81,
+      32.83
+     ],
+     "z": 140.0,
+     "parapet_h": 2.2,
+     "parapet_t": 0.8,
+     "deck_t": 0.5,
+     "hvac_count": 2,
+     "bulkhead": true,
+     "tank": false,
+     "helipad": false,
+     "pad_radius": 5.5,
+     "pad_shift": [
+      0.0,
+      0.0
+     ],
+     "collection": "LM_Roofs",
+     "seed": 7232
+    }
+   },
+   {
+    "block": "s1.canyon_backdrop",
+    "macro_id": "backdrop_l",
+    "params": {
+     "side": -1,
+     "y0": 104.0,
+     "y1": 560.0,
+     "x_front": 29.0,
+     "depth_min": 20.0,
+     "depth_max": 34.0,
+     "len_min": 22.0,
+     "len_max": 40.0,
+     "gap_min": 4.0,
+     "gap_max": 10.0,
+     "z_base": 1.0,
+     "h_min": 26.0,
+     "h_max": 78.0,
+     "max_blocks": 18,
+     "collection": "LM_Backdrop",
+     "seed": 8101
+    }
+   },
+   {
+    "block": "s1.canyon_backdrop",
+    "macro_id": "backdrop_r",
+    "params": {
+     "side": 1,
+     "y0": 104.0,
+     "y1": 560.0,
+     "x_front": 29.0,
+     "depth_min": 20.0,
+     "depth_max": 34.0,
+     "len_min": 22.0,
+     "len_max": 40.0,
+     "gap_min": 4.0,
+     "gap_max": 10.0,
+     "z_base": 1.0,
+     "h_min": 26.0,
+     "h_max": 78.0,
+     "max_blocks": 18,
+     "collection": "LM_Backdrop",
+     "seed": 8102
+    }
+   }
+  ],
+  "2": [
+   {
+    "block": "s2.clay_blueprint",
+    "macro_id": "clay",
+    "params": {
+     "target": "macro/*",
+     "rgb": [
+      0.43,
+      0.445,
+      0.46
+     ],
+     "roughness": 0.82,
+     "metallic": 0.0,
+     "specular": 0.25
+    }
+   }
+  ],
+  "3": [
+   {
+    "block": "s3.color_management",
+    "macro_id": "",
+    "params": {
+     "view_transform": "AgX",
+     "look": "AgX - Medium High Contrast",
+     "exposure": 0.0,
+     "gamma": 1.0
+    }
+   },
+   {
+    "block": "s3.world_ambient",
+    "macro_id": "ambient",
+    "params": {
+     "color": "#818690",
+     "strength": 1.5
+    }
+   },
+   {
+    "block": "s3.light",
+    "macro_id": "sun_key",
+    "params": {
+     "type": "SUN",
+     "location": [
+      -25.0,
+      -60.0,
+      95.0
+     ],
+     "look_at": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "energy_w": 4.0,
+     "color": "#FFF5E5",
+     "angle_deg": 0.6,
+     "use_shadow": true
+    }
+   },
+   {
+    "block": "s3.eevee",
+    "macro_id": "",
+    "params": {
+     "taa_samples": 64,
+     "use_raytracing": true,
+     "volumetric_samples": 32,
+     "volumetric_tile_size": "8",
+     "use_shadows": true,
+     "use_volumetric_shadows": false,
+     "motion_blur": false,
+     "volumetric_end": 300.0
+    }
+   }
+  ],
+  "4": [
+   {
+    "block": "s4.camera",
+    "macro_id": "cam_canyon",
+    "params": {
+     "location": [
+      0.0,
+      -230.0,
+      230.0
+     ],
+     "look_at": [
+      0.0,
+      40.0,
+      10.0
+     ],
+     "lens_mm": 45.0,
+     "roll_deg": 0.0,
+     "clip_start": 0.5,
+     "clip_end": 1500.0,
+     "set_scene_camera": true
+    }
+   },
+   {
+    "block": "s4.frame_range",
+    "macro_id": "",
+    "params": {
+     "width": 1080,
+     "height": 1920,
+     "fps": 30,
+     "frame_start": 1,
+     "frame_end": 1,
+     "film_transparent": false,
+     "color_mode": "RGB",
+     "color_depth": "8",
+     "resolution_percentage": 100
+    }
+   }
+  ]
+ }
+}
