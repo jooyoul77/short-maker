@@ -1,0 +1,8 @@
+# 작업 (GitHub 채팅방 댓글 #7846026193에서 접수)
+
+① 목표: 경제 쇼츠 기본 제작 파이프라인에서 화면이 울렁거리는 구형 FFmpeg `zoompan` 렌더를 빼고, 떨림 없는 **Remotion 뉴스판(`StoryGenNews`)**을 기본 렌더 경로로 통일한다.
+② 바꿀 대상: 경제 쇼츠 제작·조립 스크립트(`scripts/`·`studio/` 내 기본 경제 쇼츠 경로)에서 컷 모션·합성을 `StoryGenNews` Remotion 렌더 경로로 연결.
+③ 하지 말 것: 이미 공개된 영상(`4B9Wt2DeXbs`), `short_23` 리빙픽 파이프라인, 블렌더 코드 및 `3D_BUILDING_SPEC.md` 수정 금지.
+④ 완료 기준: 기존 테스트 통과 + 경제 쇼츠 테스트 1건(`--dry-run` 또는 샘플 10초)에서 화면 울렁거림 없이 Remotion 경로로 정상 생성됨을 확인하고 보고할 것.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
