@@ -8954,29 +8954,33 @@
     "qk_02b2bbc356838473": {
       "name": "claude_task_450_yeouido_canyon_night_gui_fix.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:26384:2026-12-18T04:09:45",
-        "pid": 26384,
-        "acquired_at": "2026-12-18 21:56:51",
-        "expires_at": "2026-12-18 22:06:51",
-        "renewed_at": "2026-12-18 21:56:51"
-      },
+      "lease": null,
       "created_at": "2026-12-18 21:56:48",
-      "updated_at": "2026-12-18 21:56:51",
+      "updated_at": "2026-12-18 21:58:50",
       "pending_since": "2026-12-18 21:56:48",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 117,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261218-215653_claude_task_450_yeouido_canyon_night_gui_fix_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-18 21:58:50"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-18 21:54:45"
+    "last_success_at": "2026-12-18 21:58:50"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
