@@ -7869,12 +7869,18 @@
     "qk_7f17a4a53f2c2729": {
       "name": "claude_task_419_short22_clip_status.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:26384:2026-12-18T04:09:45",
+        "pid": 26384,
+        "acquired_at": "2026-12-18 09:26:28",
+        "expires_at": "2026-12-18 09:36:28",
+        "renewed_at": "2026-12-18 09:26:28"
+      },
       "created_at": "2026-12-18 09:26:26",
-      "updated_at": "2026-12-18 09:26:26",
+      "updated_at": "2026-12-18 09:26:28",
       "pending_since": "2026-12-18 09:26:26",
       "next_retry_at": null,
       "last_error": null,
