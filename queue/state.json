@@ -8758,12 +8758,18 @@
     "qk_304aa2bd3e6c7c38": {
       "name": "claude_task_444_short23_render_v7_onsetscan.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:26384:2026-12-18T04:09:45",
+        "pid": 26384,
+        "acquired_at": "2026-12-18 20:40:48",
+        "expires_at": "2026-12-18 20:50:48",
+        "renewed_at": "2026-12-18 20:40:48"
+      },
       "created_at": "2026-12-18 20:40:45",
-      "updated_at": "2026-12-18 20:40:45",
+      "updated_at": "2026-12-18 20:40:48",
       "pending_since": "2026-12-18 20:40:45",
       "next_retry_at": null,
       "last_error": null,
