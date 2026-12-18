@@ -1,0 +1,202 @@
+{
+ "devices": [
+  [
+   "NVIDIA GeForce RTX 4070 SUPER",
+   "CUDA",
+   false
+  ],
+  [
+   "AMD Ryzen 5 7600 6-Core Processor",
+   "CPU",
+   false
+  ],
+  [
+   "NVIDIA GeForce RTX 4070 SUPER",
+   "OPTIX",
+   true
+  ],
+  [
+   "AMD Radeon(TM) Graphics",
+   "HIP",
+   false
+  ]
+ ],
+ "samples": 192,
+ "engine": "CYCLES/OPTIX",
+ "spec_check": {
+  "parts": {
+   "BLD_Face_Front": {
+    "faces": 32643,
+    "outward": 28870,
+    "dup_verts": 9300
+   },
+   "BLD_Face_Right": {
+    "faces": 27397,
+    "outward": 24178,
+    "dup_verts": 7820
+   },
+   "BLD_Face_Back": {
+    "faces": 32643,
+    "outward": 28870,
+    "dup_verts": 9300
+   },
+   "BLD_Face_Left": {
+    "faces": 27397,
+    "outward": 24178,
+    "dup_verts": 7820
+   },
+   "BLD_Plinth": {
+    "faces": 17,
+    "outward": 17,
+    "dup_verts": 4
+   },
+   "BLD_Railing": {
+    "faces": 1396,
+    "outward": 1364,
+    "dup_verts": 0
+   },
+   "BLD_Rooftop": {
+    "faces": 54,
+    "outward": 50,
+    "dup_verts": 12
+   },
+   "BLD_InnerBlockCube": {
+    "faces": 6,
+    "outward": 6,
+    "dup_verts": 0
+   },
+   "BLD_LobbyCore": {
+    "faces": 6,
+    "outward": 6,
+    "dup_verts": 0
+   }
+  },
+  "totals": {
+   "faces": 121559,
+   "outward": 107539,
+   "outward_pct": 88.47,
+   "doubles_removed_count": 34256,
+   "non_unit_scale": []
+  },
+  "baked": {
+   "BLD_Face_Front": {
+    "verts_before": 44552,
+    "verts_after": 35252,
+    "bbox_x": [
+     -26.56,
+     26.56
+    ],
+    "bbox_y": [
+     -23.98,
+     -17.0
+    ]
+   },
+   "BLD_Face_Right": {
+    "verts_before": 37368,
+    "verts_after": 29548,
+    "bbox_x": [
+     20.0,
+     26.98
+    ],
+    "bbox_y": [
+     -22.0,
+     22.0
+    ]
+   },
+   "BLD_Face_Back": {
+    "verts_before": 44552,
+    "verts_after": 35252,
+    "bbox_x": [
+     -26.56,
+     26.56
+    ],
+    "bbox_y": [
+     17.0,
+     23.98
+    ]
+   },
+   "BLD_Face_Left": {
+    "verts_before": 37368,
+    "verts_after": 29548,
+    "bbox_x": [
+     -26.98,
+     -20.0
+    ],
+    "bbox_y": [
+     -22.0,
+     22.0
+    ]
+   },
+   "BLD_Plinth": {
+    "verts_before": 24,
+    "verts_after": 20,
+    "bbox_x": [
+     -26.6,
+     26.6
+    ],
+    "bbox_y": [
+     -26.0,
+     23.6
+    ]
+   },
+   "BLD_Railing": {
+    "verts_before": 1840,
+    "verts_after": 1840,
+    "bbox_x": [
+     -26.43,
+     26.43
+    ],
+    "bbox_y": [
+     -23.43,
+     23.43
+    ]
+   },
+   "BLD_Rooftop": {
+    "verts_before": 72,
+    "verts_after": 60,
+    "bbox_x": [
+     -25.0,
+     25.0
+    ],
+    "bbox_y": [
+     -22.0,
+     22.0
+    ]
+   }
+  },
+  "window": {
+   "w": 2.6,
+   "h": 3.9,
+   "ratio": 1.5,
+   "area_ratio_front": 0.586,
+   "area_ratio_side": 0.56,
+   "recess": 0.35,
+   "corner_margin": 3.0,
+   "H": 320.99999999999994
+  }
+ },
+ "shots": {
+  "A": {
+   "az": 40,
+   "dist": 190.0,
+   "z": 2.0,
+   "tz": 105.0,
+   "lens": 16.0,
+   "off": [
+    12.0,
+    10.0
+   ]
+  },
+  "B": {
+   "az": 38,
+   "dist": 40.0,
+   "z": 1.7,
+   "tz": 8.0,
+   "lens": 24,
+   "off": [
+    6.0,
+    4.0
+   ]
+  }
+ }
+}

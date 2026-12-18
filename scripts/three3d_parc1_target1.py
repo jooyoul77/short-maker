@@ -28,24 +28,41 @@ RES = (1080, 1920)
 ASSETS = "D:/tools/3d-studio/assets"
 
 # ── 규격 수치 (3D_BUILDING_SPEC §1~§7) ──
-W, D = 24.0, 14.0
-FLOORS = 12
-PITCH_Z = 3.3
-LOBBY_H = 4.6
-H = LOBBY_H + FLOORS * PITCH_Z        # 44.2
-WIN_W, WIN_H = 1.9, 2.85              # 1 : 1.5
-CORNER_MARGIN = 2.0                   # 모서리 ~ 첫 창 가장자리
-RECESS = 0.20
-WALL_T = 0.25
-FIN_W, FIN_OUT = 0.12, 0.10
-MEGA_COL = 0.9                        # 딥레드 메가 기둥 폭
-CELL_FLOORS = 4                       # X-브레이스 한 칸 = 4개 층
+FULL = "--full" in ARGV               # 실제 69층(333 m) 풀스케일 모드. 1 m = 1 BU
+if FULL:
+    W, D = 50.0, 44.0
+    FLOORS = 68                       # 로비층 + 68개 일반층 = 69층
+    PITCH_Z = 4.6
+    LOBBY_H = 8.2
+    WIN_W, WIN_H = 2.6, 3.9           # 1 : 1.5
+    CORNER_MARGIN = 3.0
+    RECESS, WALL_T = 0.35, 0.40
+    FIN_W, FIN_OUT = 0.18, 0.16
+    MEGA_COL = 2.4
+    CELL_FLOORS = 17                  # X-브레이스 한 칸 = 17개 층 (4칸 = 68층)
+    SK = 2.6                          # 철골 단면 배율
+    CROWN_H = 12.0                    # 크라운 (지붕 321 m + 12 m = 333 m)
+    COLS = {"F": 12, "S": 10}
+else:
+    W, D = 24.0, 14.0
+    FLOORS = 12
+    PITCH_Z = 3.3
+    LOBBY_H = 4.6
+    WIN_W, WIN_H = 1.9, 2.85          # 1 : 1.5
+    CORNER_MARGIN = 2.0               # 모서리 ~ 첫 창 가장자리
+    RECESS, WALL_T = 0.20, 0.25
+    FIN_W, FIN_OUT = 0.12, 0.10
+    MEGA_COL = 0.9                    # 딥레드 메가 기둥 폭
+    CELL_FLOORS = 4                   # X-브레이스 한 칸 = 4개 층
+    SK = 1.0
+    CROWN_H = 0.0
+    COLS = {"F": 6, "S": 3}           # 정면(W) 열수 / 측면(D) 열수
+H = LOBBY_H + FLOORS * PITCH_Z        # 풀: 321.0 (+크라운 12 = 333)
 CELL_H = CELL_FLOORS * PITCH_Z
 LOBBY_SETBACK = 0.6                   # 로비 유리면 후퇴(내부 큐브 1.0 m 보다 앞)
 CUBE_INSET = 1.0
 PLINTH_H, PLINTH_OUT = 0.9, 0.15
 PODIUM = 1.6                          # 기단 대지 확장(m)
-COLS = {"F": 6, "S": 3}              # 정면(W) 열수 / 측면(D) 열수
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -393,34 +410,34 @@ def floor_module(face_w, cols, mode):
 
 def part_xbrace(bay_w, cell_h):
     ang = math.atan2(cell_h, bay_w)
-    ln = math.hypot(bay_w, cell_h) - 0.4
+    ln = math.hypot(bay_w, cell_h) - 0.4 * SK
 
     def build(bm):
         for sgn in (1, -1):
-            box(bm, 0, -0.30, 0, ln, 0.60, 0.55, 0, rot_y=sgn * ang)
-        box(bm, 0, -0.35, 0, 0.9, 0.70, 0.9, 0)       # 교차 노드(gusset)
+            box(bm, 0, -0.30 * SK, 0, ln, 0.60 * SK, 0.55 * SK, 0, rot_y=sgn * ang)
+        box(bm, 0, -0.35 * SK, 0, 0.9 * SK, 0.70 * SK, 0.9 * SK, 0)       # 교차 노드(gusset)
     return part(f"PART_X_{bay_w:.0f}", build, [M_RED])
 
 
 def part_beam(face_w):
     def build(bm):
-        box(bm, 0, -0.30, 0, face_w, 0.60, 0.8, 0)
+        box(bm, 0, -0.30 * SK, 0, face_w, 0.60 * SK, 0.8 * SK, 0)
     return part(f"PART_Belt_{face_w:.0f}", build, [M_RED])
 
 
-CORNER_EXT = 0.60                      # 정면/후면 철골이 모서리 빈 사각(0.6x0.6)을 채워 두 면이 맞물리게 함
+CORNER_EXT = 0.60 * SK                      # 정면/후면 철골이 모서리 빈 사각(0.6x0.6)을 채워 두 면이 맞물리게 함
 
 
 def part_corner_col(h):
     """정/후면 끝 기둥: 바깥으로 CORNER_EXT 연장 → 모서리 끝선이 측면 기둥 바깥면과 정확히 일치."""
     def build(bm):
-        box(bm, -CORNER_EXT / 2, -0.15, h / 2, MEGA_COL + CORNER_EXT, MEGA_COL + 0.3, h, 0)
+        box(bm, -CORNER_EXT / 2, -0.15 * SK, h / 2, MEGA_COL + CORNER_EXT, MEGA_COL + 0.3 * SK, h, 0)
     return part(f"PART_CornerCol_{h:.0f}", build, [M_RED])
 
 
 def part_column(h, mi_pos=0):
     def build(bm):
-        box(bm, 0, -0.15, h / 2, MEGA_COL, MEGA_COL + 0.3, h, 0)
+        box(bm, 0, -0.15 * SK, h / 2, MEGA_COL, MEGA_COL + 0.3 * SK, h, 0)
     return part(f"PART_Col_{h:.0f}", build, [M_RED])
 
 
@@ -600,7 +617,20 @@ def face_group(tag, face_w, dist):
     f_win = floor_module(face_w, cols, "win")
     f_pan = floor_module(face_w, cols, "panel")
     # 층 모듈 Array + 하단/중간/상단 변주 (§3): 0~5 창, 6 기계층 패널, 7~9 창, 10~11 상단 패널
-    for start, cnt, prt in ((0, 6, f_win), (6, 1, f_pan), (7, 3, f_win), (10, 2, f_pan)):
+    if FULL:   # 17층마다 기계층 패널, 최상 2개 층 패널
+        pan = {16, 33, 50, 66, 67}
+        runs, cur = [], None
+        for fl in range(FLOORS):
+            kind = "p" if fl in pan else "w"
+            if cur and cur[0] == kind:
+                cur[2] += 1
+            else:
+                cur = [kind, fl, 1]
+                runs.append(cur)
+        layers = [(st, cnt, f_pan if k == "p" else f_win) for k, st, cnt in runs]
+    else:
+        layers = ((0, 6, f_win), (6, 1, f_pan), (7, 3, f_win), (10, 2, f_pan))
+    for start, cnt, prt in layers:
         pts = g.line(cnt, (0, -dist / 2, z0 + start * PITCH_Z), (0, 0, PITCH_Z))
         g.inst(pts, prt)
     # 로비(하단 변주) + 일부 기둥 생략(3번째 생략)
@@ -633,12 +663,12 @@ def face_group(tag, face_w, dist):
     pts = g.line(1, (0, -dist / 2, LOBBY_H), (0, 0, 1))
     g.inst(pts, mid)
     belt = part_beam(face_w + 2 * CORNER_EXT if tag == "F" else face_w)
-    pts = g.line(4, (0, -dist / 2, LOBBY_H), (0, 0, CELL_H))
+    pts = g.line(FLOORS // CELL_FLOORS + 1, (0, -dist / 2, LOBBY_H), (0, 0, CELL_H))
     g.inst(pts, belt)
-    xp = part_xbrace(bay_w - MEGA_COL / 2, CELL_H - 0.8)
+    xp = part_xbrace(bay_w - MEGA_COL / 2, CELL_H - 0.8 * SK)
     for b in range(nbay):
         cx = -face_w / 2 + MEGA_COL / 2 + bay_w / 2 + b * bay_w + (MEGA_COL / 2 if b else 0) - (MEGA_COL / 4)
-        pts = g.line(3, (cx, -dist / 2, LOBBY_H + CELL_H / 2), (0, 0, CELL_H))
+        pts = g.line(FLOORS // CELL_FLOORS, (cx, -dist / 2, LOBBY_H + CELL_H / 2), (0, 0, CELL_H))
         g.inst(pts, xp)
     return g.finish()
 
@@ -694,6 +724,12 @@ def roof_group():
     g.cube((W, T, PH), (0, D / 2 - T / 2, H + PH / 2 - 0.3), M_PLINTH)
     g.cube((T, D - 2 * T, PH), (-W / 2 + T / 2, 0, H + PH / 2 - 0.3), M_PLINTH)
     g.cube((T, D - 2 * T, PH), (W / 2 - T / 2, 0, H + PH / 2 - 0.3), M_PLINTH)
+    if FULL:   # 크라운: 2단 셋백 + 딥레드 프레임 링 (321 → 333 m)
+        g.cube((W - 6.0, D - 6.0, 7.0), (0, 0, H + 3.5), M_FRAME)
+        g.cube((W - 22.0, D - 22.0, CROWN_H - 7.0), (0, 0, H + 7.0 + (CROWN_H - 7.0) / 2), M_FRAME)
+        g.cube((W - 4.0, D - 4.0, 1.0), (0, 0, H + 7.0), M_RED)
+        g.cube((W - 20.0, D - 20.0, 0.8), (0, 0, H + CROWN_H - 0.4), M_RED)
+        return g.finish()
     g.cube((5.0, 4.0, 2.8), (-W / 2 + 5.0, 1.5, H + 1.4 - 0.0), M_CORE)             # 기계실
     pts = g.line(3, (W / 2 - 8.0, -2.0, H), (2.6, 0, 0))                             # 실외기 3
     g.inst(pts, part_ac())
@@ -738,7 +774,7 @@ CUBE_LOBBY = make_obj_mesh("BLD_LobbyCore", W - 2 * LOBBY_DEPTH_END, D - 2 * LOB
 ROAD_Z = -0.14                          # 도로 노면
 SW_, SD_ = W + 2 * PODIUM + 22, D + 2 * PODIUM + 22     # 보도 크기
 CURB_W, CURB_TOP = 0.30, 0.05
-ground = make_obj_mesh("Street", 400, 400, 0.4, (0, 0, ROAD_Z - 0.2), M_ASPHALT)
+ground = make_obj_mesh("Street", 3000 if FULL else 400, 3000 if FULL else 400, 0.4, (0, 0, ROAD_Z - 0.2), M_ASPHALT)
 side = make_obj_mesh("Sidewalk", SW_, SD_, 0.4, (0, 0, 0.02 - 0.2), M_SIDEWALK)
 plaza = make_obj_mesh("Plaza", W + 2 * PODIUM + 16, D + 2 * PODIUM + 16, 0.1, (0, 0, -0.01), M_PLAZA)
 curb_h = CURB_TOP - ROAD_Z
@@ -752,9 +788,73 @@ for nm, (w_, d_, x_, y_) in {
     sgy = {"N": 1, "S": -1}.get(nm, 0)
     make_obj_mesh("Gutter_" + nm, w_ + (0 if nm in "EW" else 1.0) + gx, d_ + gy, 0.02,
                   (x_ + sgx * (CURB_W / 2 + 0.275), y_ + sgy * (CURB_W / 2 + 0.275), ROAD_Z + 0.006), M_GUTTER)
-for nm, (x, y, w, d, h) in {"N1": (-52, -10, 24, 18, 80), "N2": (50, -16, 22, 18, 46), "N3": (-6, -92, 70, 16, 90),
-                            "N4": (70, 40, 26, 22, 60)}.items():
+for nm, (x, y, w, d, h) in ({} if FULL else {"N1": (-52, -10, 24, 18, 80), "N2": (50, -16, 22, 18, 46), "N3": (-6, -92, 70, 16, 90),
+                            "N4": (70, 40, 26, 22, 60)}).items():
     make_obj_mesh("Neighbor_" + nm, w, d, h, (x, y, h / 2), M_NEIGH)
+
+
+# ── 풀스케일 스케일 기준 소품: 가로수(약 9 m)·승용차(4.5x1.8x1.5 m)·사람(1.75 m). 건물 아님 ──
+if FULL:
+    M_BARK = make_simple("MAT_Bark", (0.05, 0.035, 0.025), 0.9)
+    M_LEAF = make_simple("MAT_LeafMuted", (0.035, 0.06, 0.03), 0.8)
+    M_CAR = [make_simple(f"MAT_Car{i}", c, 0.25, 0.6) for i, c in enumerate(
+        [(0.02, 0.02, 0.025), (0.55, 0.55, 0.57), (0.12, 0.02, 0.02), (0.04, 0.06, 0.12)])]
+    M_PERSON = make_simple("MAT_Person", (0.04, 0.045, 0.06), 0.7)
+
+    def prop_tree(x, y):
+        h = 8.5 + (hash((round(x), round(y))) % 5) * 0.4
+        me = bpy.data.meshes.new("Tree")
+        bm = bmesh.new()
+        cyl(bm, 0, 0, h * 0.3, 0.22, h * 0.6, 0, 10)
+        for k, (dx, dy, dz, r) in enumerate([(0, 0, h * 0.72, 2.6), (1.1, 0.6, h * 0.62, 1.9), (-1.0, -0.5, h * 0.85, 1.8)]):
+            res = bmesh.ops.create_icosphere(bm, subdivisions=3, radius=r, matrix=Matrix.Translation((dx, dy, dz)))
+            for f in {f for v in res["verts"] for f in v.link_faces}:
+                f.material_index = 1
+        for f in bm.faces:
+            f.smooth = True
+        bm.to_mesh(me)
+        bm.free()
+        me.materials.append(M_BARK)
+        me.materials.append(M_LEAF)
+        ob = bpy.data.objects.new("Prop_Tree", me)
+        scene.collection.objects.link(ob)
+        ob.location = (x, y, 0.02)
+
+    def prop_car(x, y, rot, mi):
+        me = bpy.data.meshes.new("Car")
+        bm = bmesh.new()
+        box(bm, 0, 0, 0.55, 4.5, 1.8, 0.75, 0)
+        box(bm, -0.2, 0, 1.2, 2.5, 1.6, 0.6, 0)
+        bm.to_mesh(me)
+        bm.free()
+        me.materials.append(M_CAR[mi % len(M_CAR)])
+        ob = bpy.data.objects.new("Prop_Car", me)
+        scene.collection.objects.link(ob)
+        ob.location = (x, y, ROAD_Z)
+        ob.rotation_euler = (0, 0, math.radians(rot))
+
+    def prop_person(x, y):
+        me = bpy.data.meshes.new("Person")
+        bm = bmesh.new()
+        cyl(bm, 0, 0, 0.85, 0.2, 1.5, 0, 12)
+        res = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=0.12, matrix=Matrix.Translation((0, 0, 1.63)))
+        bm.to_mesh(me)
+        bm.free()
+        me.materials.append(M_PERSON)
+        ob = bpy.data.objects.new("Prop_Person", me)
+        scene.collection.objects.link(ob)
+        ob.location = (x, y, 0.02)
+
+    tx_edge, ty_edge = -SW_ / 2 + 2.5, -SD_ / 2 + 2.5
+    for i in range(-3, 4):
+        prop_tree(tx_edge, i * 10.0 + 5)
+        if i > -3:
+            prop_tree(i * 10.0 - 5, ty_edge)
+    for i, (cx, cy, rot) in enumerate([(-SW_ / 2 - 9, -30, 90), (-SW_ / 2 - 9, 5, 90), (-SW_ / 2 - 13, 40, 270),
+                                       (-80, -SD_ / 2 - 9, 0), (10, -SD_ / 2 - 9, 0), (-35, -SD_ / 2 - 14, 180)]):
+        prop_car(cx, cy, rot, i)
+    for px, py in [(-W / 2 - 5.5, -D / 2 - 6.5), (-W / 2 - 7.0, -D / 2 - 7.5), (-W / 2 + 1.5, -D / 2 - 9.0), (-W / 2 - 12.0, -D / 2 - 3.0)]:
+        prop_person(px, py)
 
 # ───────────────── §1 마감 점검 (realize → bmesh 법선/이중정점/스케일) ─────────────────
 dg = bpy.context.evaluated_depsgraph_get()
@@ -833,7 +933,8 @@ world.use_nodes = True
 wn = world.node_tree.nodes
 wn.clear()
 env = wn.new("ShaderNodeTexEnvironment")
-env.image = bpy.data.images.load(f"{ASSETS}/hdri/city_day/ph_wide_street_01_4K.hdr")
+if not FULL:
+    env.image = bpy.data.images.load(f"{ASSETS}/hdri/city_day/ph_wide_street_01_4K.hdr")
 mp = wn.new("ShaderNodeMapping")
 mp.inputs["Rotation"].default_value = (0, 0, math.radians(float(arg("--hdri-rot", "200"))))
 tcw = wn.new("ShaderNodeTexCoord")
@@ -843,9 +944,44 @@ wo = wn.new("ShaderNodeOutputWorld")
 world.node_tree.links.new(tcw.outputs["Generated"], mp.inputs["Vector"])
 world.node_tree.links.new(mp.outputs[0], env.inputs["Vector"])
 world.node_tree.links.new(env.outputs[0], bg.inputs["Color"])
+if FULL:
+    # HDRI(나무·주택 비침) 대신 절차적 하늘: 지평선 연한 백색 → 천정 청색 그라데이션 + 은은한 구름 노이즈(방향 기준)
+    wl = world.node_tree.links
+    sp = wn.new("ShaderNodeSeparateXYZ")
+    wl.new(tcw.outputs["Generated"], sp.inputs["Vector"])
+    mr = wn.new("ShaderNodeMapRange")
+    mr.inputs["From Min"].default_value = -0.05
+    mr.inputs["From Max"].default_value = 0.95
+    wl.new(sp.outputs["Z"], mr.inputs["Value"])
+    ramp = wn.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.0
+    ramp.color_ramp.elements[0].color = (0.62, 0.70, 0.78, 1)
+    ramp.color_ramp.elements[1].position = 1.0
+    ramp.color_ramp.elements[1].color = (0.10, 0.27, 0.58, 1)
+    wl.new(mr.outputs[0], ramp.inputs["Fac"])
+    nz = wn.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = 2.2
+    nz.inputs["Detail"].default_value = 6.0
+    nz.inputs["Roughness"].default_value = 0.6
+    wl.new(tcw.outputs["Generated"], nz.inputs["Vector"])
+    cr = wn.new("ShaderNodeValToRGB")
+    cr.color_ramp.elements[0].position = 0.52
+    cr.color_ramp.elements[1].position = 0.78
+    wl.new(nz.outputs["Fac"], cr.inputs["Fac"])
+    cmul = wn.new("ShaderNodeMath")
+    cmul.operation = "MULTIPLY"
+    cmul.inputs[1].default_value = 0.55                 # 구름 은은하게
+    wl.new(cr.outputs[0], cmul.inputs[0])
+    cmix = wn.new("ShaderNodeMix")
+    cmix.data_type = "RGBA"
+    cmix.inputs["Factor"].default_value = 1.0
+    wl.new(cmul.outputs[0], cmix.inputs["Factor"])
+    wl.new(ramp.outputs[0], _sock(cmix.inputs, "A_Color"))
+    _sock(cmix.inputs, "B_Color").default_value = (0.95, 0.96, 0.98, 1)
+    wl.new(_sock(cmix.outputs, 2), bg.inputs["Color"])
 world.node_tree.links.new(bg.outputs[0], wo.inputs["Surface"])
 sun_d = bpy.data.lights.new("Sun", "SUN")
-sun_d.energy = 3.5
+sun_d.energy = 3.5 if not FULL else 4.0
 sun_d.color = (1.0, 0.93, 0.82)
 sun_d.angle = math.radians(1.5)
 sun = bpy.data.objects.new("Sun", sun_d)
@@ -856,6 +992,7 @@ sun.rotation_euler = (math.radians(52), 0, math.radians(-38))   # 앞·좌 두 �
 cam_d = bpy.data.cameras.new("Cam")
 cam_d.sensor_fit = "VERTICAL"
 cam_d.sensor_width = 36
+cam_d.clip_end = 3000.0
 cam = bpy.data.objects.new("Cam", cam_d)
 scene.collection.objects.link(cam)
 scene.camera = cam
@@ -871,12 +1008,18 @@ SHOTS = {
     "A": dict(az=40, dist=36, z=1.7, tz=11.0, lens=24),     # 로비·기단·X-브레이스 하부 코너 히어로
     "B": dict(az=46, dist=74, z=9.0, tz=19.0, lens=30),     # 타워 전체 3/4 코너
 }
+if FULL:
+    SHOTS = {
+        "A": dict(az=40, dist=float(arg("--a-dist", "190")), z=2.0, tz=float(arg("--a-tz", "105")), lens=float(arg("--a-lens", "16")),
+                  off=(12.0, 10.0)),                          # still_A_full_low: 가로수·도로에서 69층 꼭대기까지 올려다보기
+        "B": dict(az=38, dist=float(arg("--b-dist", "40")), z=1.7, tz=float(arg("--b-tz", "8")), lens=24, off=(6.0, 4.0)),  # still_B_lobby
+    }
 
 
 def shot_pos(s):
     a = math.radians(s["az"])
     c = CORNER + Vector((-math.sin(a) * s["dist"], -math.cos(a) * s["dist"], 0))
-    return Vector((c.x, c.y, s["z"])), Vector((CORNER.x + 4.0, CORNER.y + 3.0, s["tz"])), s["lens"]
+    return Vector((c.x, c.y, s["z"])), Vector((CORNER.x + s.get("off", (4.0, 3.0))[0], CORNER.y + s.get("off", (4.0, 3.0))[1], s["tz"])), s["lens"]
 
 
 def lerp(a, b, t):
