@@ -1258,7 +1258,8 @@ def cut_times(dur: float, ncut: int, sent_rel: list[float] | None = None) -> lis
 
 
 def scene_clip(i: int, s: dict, bgp: Path, fgp: Path, dur: float, wd: Path, fb: bool = False,
-               sent_rel: list[float] | None = None) -> tuple[Path, dict | None, list[float]]:
+               sent_rel: list[float] | None = None, ep: dict | None = None,
+               engine: str = "remotion") -> tuple[Path, dict | None, list[float]]:
     """씬 클립. 컷마다 배경 줌 + (그려지는 차트 프레임) + 글자 레이어 + (말풍선·라벨 컷 시작 POP_AT 초 페이드인),
     컷이 여럿이면 빠른 컷(하드 컷)으로 잇는다. 반환: (클립, 차트 애니메이션 정보 또는 None, 컷 시작 시각들)."""
     n = int(round(dur * FPS))
@@ -1268,6 +1269,11 @@ def scene_clip(i: int, s: dict, bgp: Path, fgp: Path, dur: float, wd: Path, fb: 
     fr = [int(round(t * FPS)) for t in times] + [n]
     out = wd / "clips" / f"{i:02d}_{s['id']}.mp4"
     out.parent.mkdir(parents=True, exist_ok=True)
+    if engine == "remotion":          # 기본: 떨림 없는 StoryGenNews (zoompan 미사용)
+        from econ_cartoon import news_engine as NE
+        props = NE.scene_props(ep, s, tags, fr, FPS, wd / "comp")
+        NE.render_scene(props, out, wd / "news_props")
+        return out, None, times
     anim = None
     parts = []
     for k, tag in enumerate(tags):
@@ -1484,6 +1490,31 @@ def contact_sheet(pngs: list[Path], out: Path, cols: int = 5, tw: int = 360) -> 
 
 
 # =========================================================================== main
+def dry_run(ep: dict, wd: Path) -> int:
+    """네트워크·GPU 없이: 기존 comp/*_bg.png 로 StoryGenNews props 를 만들고 첫 씬 최대 10초를 Remotion 으로 렌더."""
+    from econ_cartoon import news_engine as NE
+    ready = [x for x in ep["scenes"] if (wd / "comp" / f"{x['id']}_cuts.json").exists()
+             or (wd / "comp" / f"{x['id']}_bg.png").exists()]
+    if not ready:
+        log(f"dry-run: {wd / 'comp'} 에 합성 이미지가 없다 — 먼저 --preview-only 로 comp 를 만들어야 한다")
+        return 1
+    s = ready[0]
+    cj = wd / "comp" / f"{s['id']}_cuts.json"
+    if not cj.exists():
+        cj.write_text(json.dumps({"tags": [s["id"]]}), encoding="utf-8")
+    tags = json.loads(cj.read_text(encoding="utf-8"))["tags"]
+    dur = min(10.0, max(len(s["narration"]) / 6.0, 1.3 * len(tags)))
+    times = cut_times(dur, len(tags))
+    fr = [int(round(t * FPS)) for t in times] + [int(round(dur * FPS))]
+    props = NE.scene_props(ep, s, tags, fr, FPS, wd / "comp")
+    out = wd / "dryrun" / f"{s['id']}_news.mp4"
+    NE.render_scene(props, out, wd / "news_props")
+    pr = probe(out)
+    log(json.dumps({"engine": "remotion/StoryGenNews", "zoompan": False, "out": str(out), "cuts": len(tags),
+                    "duration": round(pr["duration"], 2), "size": f"{pr['w']}x{pr['h']}"}, ensure_ascii=False))
+    return 0 if (pr["w"], pr["h"]) == (W, H) else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--ep", required=True)
@@ -1493,6 +1524,10 @@ def main() -> int:
     ap.add_argument("--layout", choices=["fullbleed", "classic"], help="주문서 layout 덮어쓰기")
     ap.add_argument("--vtuber", action="store_true", help="(기본 ON, 호환용) 둥근 앵커 PIP 버튜버")
     ap.add_argument("--no-vtuber", action="store_true", help="버튜버 PIP 끄기 (주문서 \"vtuber\": false 도 동일)")
+    ap.add_argument("--engine", choices=["remotion", "ffmpeg"], default="remotion",
+                    help="컷 모션·합성 엔진. remotion=StoryGenNews(기본, 떨림 없음) / ffmpeg=구형 zoompan(비상용)")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="TTS·이미지 생성 없이 기존 comp 이미지로 StoryGenNews props 만 만든다(씬 1개 샘플 렌더 포함)")
     a = ap.parse_args()
     ep = json.loads((EPISODES / f"{a.ep}.json").read_text(encoding="utf-8"))
     if a.layout:
@@ -1509,6 +1544,8 @@ def main() -> int:
         for e in errors:
             log(f"검사 실패: {e}")
         return 2
+    if a.dry_run:
+        return dry_run(ep, wd)
     t0 = time.time()
     s1 = ep["scenes"][0]
     imgs = scene_images(ep, [s1], wd)
@@ -1551,7 +1588,7 @@ def main() -> int:
         margins = [FB_CHART_SUB_MV if fb and s["type"] == "chart" else 0 for s in ep["scenes"]]
         ass = subtitles(voice, starts, nar, wd, warns, margins)
         sst = scene_starts(D)
-        made = [scene_clip(i, s, b, f, D[i], wd, fb, [x - sst[i] for x in starts[i]])
+        made = [scene_clip(i, s, b, f, D[i], wd, fb, [x - sst[i] for x in starts[i]], ep, a.engine)
                 for i, (s, (b, f)) in enumerate(zip(ep["scenes"], comps))]
         clips, anims, ctimes = [c for c, _, _ in made], [an for _, an, _ in made], [t for _, _, t in made]
         pops = []
