@@ -142,6 +142,33 @@ def test_cta_text_has_number_and_single_line():
         assert "\n" not in fs.cta_text(o)
 
 
+def test_transcribe_words_does_not_prompt_with_script(monkeypatch):
+    """short_23: 대본을 initial_prompt 로 넣으면 whisper 단어 시각이 밀렸다(v1 1.4초·v3 24초).
+    전사는 프롬프트 없이 하고 글자만 대본에 맞춘다 — 명시적 prompt 만 initial_prompt 로 간다."""
+    from types import SimpleNamespace
+    from ai_gateway import kinetic_subs as ks
+    seen = {}
+
+    class _Model:
+        def transcribe(self, *a, **kw):
+            seen.update(kw)
+            seg = SimpleNamespace(words=[
+                SimpleNamespace(word="사람이", start=29.6, end=30.0, probability=0.91),
+                SimpleNamespace(word="지나가면", start=30.0, end=30.8, probability=0.93)])
+            return [seg], None
+
+    monkeypatch.setattr(ks, "load_whisper", lambda *a, **k: (_Model(), "cpu", "int8"))
+    monkeypatch.setattr(ks, "_load_16k", lambda *a, **k: None)
+    words = ks.transcribe_words("dummy.wav", script="사람이 지나가면")
+    assert seen.get("initial_prompt") is None
+    assert [w["word"] for w in words] == ["사람이", "지나가면"]      # 글자는 대본으로 정렬
+    assert abs(words[0]["start"] - 29.6) < 1e-6
+
+    ks.transcribe_words("dummy.wav", prompt="경제 뉴스 아나운서")
+    assert seen.get("initial_prompt") == "경제 뉴스 아나운서"            # 발음 선검증 힌트는 유지
+    assert [w["word"] for w in ks.transcribe_words("dummy.wav")] == ["사람이", "지나가면"]
+
+
 def test_cta_overlay_72px_y1360_default_4sec(tmp_path, monkeypatch):
     from PIL import Image
     seen = {}

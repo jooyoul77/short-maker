@@ -95,13 +95,19 @@ def _load_16k(audio: str | Path):
 def transcribe_words(audio: str | Path, model_size: str = "small", device: str = "auto",
                      language: str = "ko", script: str | None = None, info: dict | None = None, *,
                      prompt: str | None = None) -> list[dict]:
-    """[{word, start, end, prob}] — 한국어 어절 단위. script 를 주면 align_to_script 로 글자 교정."""
+    """[{word, start, end, prob}] — 한국어 어절 단위. script 를 주면 align_to_script 로 글자 교정.
+
+    script 는 whisper initial_prompt 로 넣지 않는다 — 대본을 프롬프트로 받은 whisper 는 단어
+    타임스탬프가 실제 말 위치에서 밀렸다(short_23 v1: 첫 단어가 앞 무음을 먹고 1.4초 이르게,
+    v3(GPU): 문장 6~10 이 24초 뒤로). 전사는 프롬프트 없이(prompt 를 명시로 줄 때만 힌트) 하고
+    글자만 대본에 맞춘다 — 업로드 게이트가 prompt 없는 whisper 로 재는 시각과 같은 기준.
+    """
     model, dev, ct = load_whisper(model_size, device)
     t0 = time.time()
     try:
         segs, meta = model.transcribe(_load_16k(audio), language=language, word_timestamps=True,
                                       vad_filter=False, beam_size=5,
-                                      initial_prompt=f"{script or ''} {prompt}".strip()[:200] if prompt else script)
+                                      initial_prompt=(prompt or None))
         words = [{"word": w.word.strip(), "start": round(w.start, 3), "end": round(w.end, 3),
                   "prob": round(w.probability, 3)} for s in segs for w in (s.words or []) if w.word.strip()]
     except Exception as e:  # noqa: BLE001 — CUDA 런타임 DLL 은 transcribe 시점에 터지기도 한다

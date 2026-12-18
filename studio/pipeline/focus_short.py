@@ -277,7 +277,7 @@ def splice_sentences(raw: Path, old_text: str, fixes: list[dict], order: dict, w
         return False
     if words is None:
         from ai_gateway import kinetic_subs as ks
-        words = ks.transcribe_words(raw, script=old_text)
+        words = ks.transcribe_words(raw, script=old_text)      # 프롬프트 없이 전사 → 대본 정렬(short_23)
     if len(words) != sum(len(s.split()) for s in sents):
         return False
 
@@ -886,6 +886,8 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
     narr = Path(voice["path"])
     log(f"내레이션 {voice['seconds']}s · {voice['loudness']}")
     winfo: dict = {}
+    # short_23: 대본을 whisper 프롬프트로 넣으면 단어 시각이 말 위치에서 밀렸다(v1 1.4초 이르게·v3 24초 뒤) →
+    # 프롬프트 없이 전사하고 글자만 대본에 맞춘다 (업로드 게이트의 prompt 없는 STT 와 같은 기준)
     words = ks.transcribe_words(narr, script=order["narration"], info=winfo)
     sents = sentences(order["narration"])
     # 문장 구간: 대본 어절 순서대로 문장마다 어절 수만큼 묶는다
