@@ -8358,12 +8358,18 @@
     "qk_d4b80c252a092173": {
       "name": "claude_task_434_osm_city_block.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:26384:2026-12-18T04:09:45",
+        "pid": 26384,
+        "acquired_at": "2026-12-18 18:37:48",
+        "expires_at": "2026-12-18 18:47:48",
+        "renewed_at": "2026-12-18 18:37:48"
+      },
       "created_at": "2026-12-18 18:37:45",
-      "updated_at": "2026-12-18 18:37:45",
+      "updated_at": "2026-12-18 18:37:48",
       "pending_since": "2026-12-18 18:37:45",
       "next_retry_at": null,
       "last_error": null,
