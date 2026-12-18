@@ -65,6 +65,7 @@ def apply(api, params, ctx):
         "materials": [mat.name],
         "asset_id": used_asset,
         "maps_used": res.get("maps_used"),
+        "opacity_used": bool(res.get("maps_used") and "opacity" in res["maps_used"]),
         "projection": res.get("projection"),
         "fallback_used": fallback_used,
         "material_id_requested": params["material_id"],

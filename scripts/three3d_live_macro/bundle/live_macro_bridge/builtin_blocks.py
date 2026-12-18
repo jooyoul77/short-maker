@@ -132,8 +132,73 @@ PURGE_BLOCK = {
     "timeout_sec": 20,
 }
 
+def _play(api, params, ctx):
+    scene = bpy.context.scene
+    action = params.get("action", "play")
+    if params.get("frame_start") is not None:
+        scene.frame_start = int(params["frame_start"])
+    if params.get("frame_end") is not None:
+        scene.frame_end = int(params["frame_end"])
+    if params.get("frame") is not None:
+        scene.frame_set(int(params["frame"]))
+    applied = False
+    warnings = []
+    wm = getattr(bpy.context, "window_manager", None)
+    windows = list(wm.windows) if wm is not None else []
+    if not windows:
+        warnings.append("headless: no window to play")
+    for win in windows:
+        screen = getattr(win, "screen", None)
+        if screen is None:
+            continue
+        area = None
+        for a in screen.areas:
+            if a.type == "VIEW_3D":
+                area = a
+                break
+        override = {"window": win, "screen": screen}
+        if area is not None:
+            override["area"] = area
+        try:
+            with bpy.context.temp_override(**override):
+                if action in ("play", "toggle"):
+                    bpy.ops.screen.animation_play()
+                    applied = True
+                elif action == "stop":
+                    bpy.ops.screen.animation_cancel(restore_frame=False)
+                    applied = True
+                elif action == "frame":
+                    applied = True
+        except Exception as e:  # noqa: BLE001
+            warnings.append("play failed: %r" % (e,))
+    return {"action": action, "applied": applied, "frame_start": int(scene.frame_start),
+            "frame_end": int(scene.frame_end), "current_frame": int(scene.frame_current),
+            "warnings": warnings}
+
+
+PLAY_BLOCK = {
+    "id": "system.play",
+    "stage": 0,
+    "version": "1.0.0",
+    "summary": "라이브 뷰포트에서 타임라인 재생·정지(play/stop/toggle)와 프레임 범위 지정. 헤드리스에서는 기록만",
+    "params_schema": {
+        "type": "object",
+        "properties": {
+            "action": {"type": "string", "enum": ["play", "stop", "toggle", "frame"], "default": "play"},
+            "frame_start": {"type": ["integer", "null"], "minimum": 1, "maximum": 100000},
+            "frame_end": {"type": ["integer", "null"], "minimum": 1, "maximum": 100000},
+            "frame": {"type": ["integer", "null"], "minimum": 1, "maximum": 100000},
+        },
+        "additionalProperties": False,
+    },
+    "mutates": False,
+    "requires_macro_id": False,
+    "timeout_sec": 10,
+}
+
 BUILTIN_BLOCKS = [
     (SNAP_BLOCK, _snap),
     (SET_VIEW_BLOCK, _set_view),
     (PURGE_BLOCK, _purge),
+    (PLAY_BLOCK, _play),
 ]

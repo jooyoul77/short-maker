@@ -1,0 +1,434 @@
+{
+ "recipe_id": "yeouido_cinematic_v2",
+ "title": "여의도 2단계 — 낮 사선광·여의대로 도로·차량·옥상 설비 시네마틱 부감",
+ "description": "1단계 여의도 실제 OSM 180동 위에 낮 사선 Sun(고도 30°)·절차적 낮하늘·여의대로/국제금융로 실제 도로 리본·차선·횡단보도(RoadLines020B opacity)·실제 CC0 차량 18대(택시·승용차·밴·SUV·버스) 차선 주행·근거리 옥상 물탱크·HVAC·난간·수증기 카드·밝은 낮 콘크리트/커튼월 외벽·국소 볼류메트릭 안개·AgX. © OpenStreetMap contributors (ODbL).",
+ "contract": {
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "frames": 120,
+  "film_transparent": false
+ },
+ "assets_used": [
+  "acg_Facade017_2K-JPG",
+  "acg_Road012A_2K-JPG",
+  "acg_RoadLines020B_2K-JPG",
+  "kenney_car-kit_taxi",
+  "kenney_car-kit_sedan",
+  "kenney_car-kit_van",
+  "kenney_car-kit_suv",
+  "quaternius_public-transport_Bus",
+  "ph_asphalt_02_2K"
+ ],
+ "stages": {
+  "1": [
+   {
+    "block": "s1.scene_base",
+    "params": {
+     "resolution": [
+      1080,
+      1920
+     ],
+     "fps": 30,
+     "frame_range": [
+      1,
+      120
+     ],
+     "unit_scale": 1.0
+    }
+   },
+   {
+    "block": "s1.osm_city_block",
+    "macro_id": "osm_yeouido",
+    "params": {
+     "source": "assets/osm/yeouido_buildings.json",
+     "origin_lat": 37.527,
+     "origin_lon": 126.927,
+     "floor_height": 3.3,
+     "fallback_height": 12.0,
+     "max_buildings": 180,
+     "max_vertices": 100000,
+     "meter_scale": 0.05,
+     "selection": "tallest",
+     "center": true,
+     "apply_landmark_overrides": true,
+     "collection": "OSM_BUILDINGS",
+     "skip_roofs": true,
+     "seed": 4102
+    }
+   },
+   {
+    "block": "s1.street_detail",
+    "macro_id": "street",
+    "params": {
+     "source": "assets/osm/yeouido_roads.json",
+     "meter_scale": 0.05,
+     "center_shift_m": [
+      189.9566,
+      55.7066
+     ],
+     "road_names": [
+      "여의대로",
+      "국제금융로",
+      "의사당대로",
+      "여의나루로",
+      "여의동로"
+     ],
+     "max_roads": 90,
+     "focus": [
+      -10.5,
+      -8.0
+     ],
+     "detail_radius": 38.0,
+     "z_road": 0.02,
+     "road_width_scale": 1.0,
+     "markings": true,
+     "marking_width_m": 0.35,
+     "dash_length_m": 5.0,
+     "dash_gap_m": 7.0,
+     "crosswalks": [
+      {
+       "center": [
+        -13.35,
+        -4.32
+       ],
+       "angle_deg": 39.1,
+       "span_m": 38.0,
+       "depth_m": 5.0
+      },
+      {
+       "center": [
+        -14.45,
+        -5.18
+       ],
+       "angle_deg": 39.1,
+       "span_m": 38.0,
+       "depth_m": 5.0
+      }
+     ],
+     "vehicle_plan": [
+      {
+       "name": "여의대로",
+       "count": 14,
+       "near": [
+        -12.0,
+        -4.5
+       ],
+       "radius": 26.0
+      },
+      {
+       "name": "국제금융로",
+       "count": 4,
+       "near": [
+        -9.0,
+        -12.0
+       ],
+       "radius": 16.0
+      }
+     ],
+     "vehicle_models": [
+      "kenney_car-kit_taxi",
+      "kenney_car-kit_sedan",
+      "kenney_car-kit_van",
+      "kenney_car-kit_suv",
+      "kenney_car-kit_sedan",
+      "kenney_car-kit_taxi",
+      "kenney_car-kit_suv",
+      "quaternius_public-transport_Bus"
+     ],
+     "collection": "STREET",
+     "seed": 5218
+    }
+   },
+   {
+    "block": "s1.rooftop_detail",
+    "macro_id": "rooftop",
+    "params": {
+     "source": "assets/osm/yeouido_buildings.json",
+     "meter_scale": 0.05,
+     "floor_height": 3.3,
+     "fallback_height": 12.0,
+     "origin_lat": 37.527,
+     "origin_lon": 126.927,
+     "max_buildings": 180,
+     "max_vertices": 100000,
+     "selection": "tallest",
+     "focus": [
+      -10.5,
+      -8.0
+     ],
+     "max_distance": 28.0,
+     "min_roof_area_m2": 600.0,
+     "min_height_m": 0.0,
+     "max_roofs": 24,
+     "tanks_per_roof": 1,
+     "hvac_per_roof": 1,
+     "tank_prob": 0.85,
+     "hvac_prob": 0.9,
+     "parapet": true,
+     "parapet_height_m": 1.4,
+     "steam_ratio": 0.45,
+     "max_steam": 7,
+     "steam_height_m": 20.0,
+     "steam_width_m": 6.5,
+     "collection": "ROOFTOP",
+     "seed": 7712
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "ground",
+    "params": {
+     "shape": "plane",
+     "dimensions": [
+      420,
+      420,
+      1
+     ],
+     "location": [
+      0,
+      0,
+      -0.02
+     ],
+     "collection": "LM_Street"
+    }
+   }
+  ],
+  "2": [
+   {
+    "block": "s2.city_window_emissive",
+    "macro_id": "city_windows",
+    "params": {
+     "target": "macro/osm_yeouido",
+     "lit_ratio": 0.22,
+     "emission_strength": 0.5,
+     "window_color": "#BFD8EE",
+     "frame_color": "#B0B6BD",
+     "roof_color": "#666C74",
+     "window_width_m": 2.4,
+     "floor_height_m": 3.4,
+     "margin_x": 0.16,
+     "margin_y": 0.24,
+     "seed_uv_map": "lm_bid",
+     "facade_asset_id": "acg_Facade017_2K-JPG",
+     "facade_fallback": true,
+     "facade_uv_scale": 0.03,
+     "facade_emission_strength": 0.0,
+     "facade_normal_strength": 0.45,
+     "facade_color_tint": "#FFFFFF",
+     "facade_brightness": 1.3,
+     "seed": 4102
+    }
+   },
+   {
+    "block": "s2.pbr_material",
+    "macro_id": "ground_mat",
+    "params": {
+     "target": "macro/ground",
+     "material_id": "ph_asphalt_02_2K",
+     "projection": "box",
+     "uv_scale": 2.0,
+     "ao_strength": 0.0
+    }
+   },
+   {
+    "block": "s2.pbr_material",
+    "macro_id": "road_mat",
+    "params": {
+     "target": "street_road",
+     "material_id": "acg_Road012A_2K-JPG",
+     "projection": "uv",
+     "uv_scale": 1.0,
+     "ao_strength": 0.0
+    }
+   },
+   {
+    "block": "s2.principled",
+    "macro_id": "lane_mat",
+    "params": {
+     "target": "street_lanes",
+     "base_color": "#EDEAE0",
+     "metallic": 0.0,
+     "roughness": 0.72
+    }
+   },
+   {
+    "block": "s2.principled",
+    "macro_id": "lane_yellow_mat",
+    "params": {
+     "target": "street_lanes_yellow",
+     "base_color": "#E6B422",
+     "metallic": 0.0,
+     "roughness": 0.72
+    }
+   },
+   {
+    "block": "s2.pbr_material",
+    "macro_id": "crosswalk_mat",
+    "params": {
+     "target": "street_crosswalks",
+     "material_id": "acg_RoadLines020B_2K-JPG",
+     "projection": "uv",
+     "uv_scale": 1.0,
+     "ao_strength": 0.0
+    }
+   }
+  ],
+  "3": [
+   {
+    "block": "s3.color_management",
+    "params": {
+     "view_transform": "AgX",
+     "look": "AgX - Medium High Contrast",
+     "exposure": 0.0,
+     "gamma": 1.0
+    }
+   },
+   {
+    "block": "s3.world_sky",
+    "macro_id": "sky",
+    "params": {
+     "sky_type": "MULTIPLE_SCATTERING",
+     "sun_elevation_deg": 30.0,
+     "sun_rotation_deg": 220.0,
+     "sun_disc": false,
+     "sun_intensity": 1.0,
+     "strength": 0.35,
+     "background_strength": 0.55,
+     "air_density": 1.0,
+     "aerosol_density": 1.2,
+     "ozone_density": 1.0,
+     "altitude": 60.0
+    }
+   },
+   {
+    "block": "s3.light",
+    "macro_id": "sun_key",
+    "params": {
+     "type": "SUN",
+     "location": [
+      -70,
+      -35,
+      46
+     ],
+     "look_at": [
+      0,
+      0,
+      0
+     ],
+     "energy_w": 4.2,
+     "color_temp_k": 5500,
+     "angle_deg": 0.9,
+     "use_shadow": true
+    }
+   },
+   {
+    "block": "s3.volume_fog",
+    "params": {
+     "center": [
+      -8,
+      -10,
+      12
+     ],
+     "size": [
+      150,
+      150,
+      50
+     ],
+     "density": 0.0035,
+     "anisotropy": 0.6,
+     "color": "#B6C8DB",
+     "emission_strength": 0.0,
+     "collection": "LM_Stage3"
+    }
+   },
+   {
+    "block": "s3.eevee",
+    "params": {
+     "taa_samples": 32,
+     "use_raytracing": false,
+     "volumetric_samples": 32,
+     "volumetric_tile_size": "8",
+     "use_shadows": true,
+     "use_volumetric_shadows": false,
+     "motion_blur": false,
+     "volumetric_end": 300.0
+    }
+   }
+  ],
+  "4": [
+   {
+    "block": "s4.camera",
+    "macro_id": "cam_main",
+    "params": {
+     "location": [
+      -18.4,
+      5.0,
+      21.8
+     ],
+     "look_at": [
+      -4.5,
+      -17.5,
+      3.2
+     ],
+     "lens_mm": 24,
+     "roll_deg": 0,
+     "clip_start": 0.2,
+     "clip_end": 800,
+     "set_scene_camera": true
+    }
+   },
+   {
+    "block": "s4.frame_range",
+    "params": {
+     "width": 1080,
+     "height": 1920,
+     "fps": 30,
+     "frame_start": 1,
+     "frame_end": 120,
+     "film_transparent": false,
+     "color_mode": "RGB",
+     "color_depth": "8"
+    }
+   },
+   {
+    "block": "s4.traffic_stream",
+    "params": {
+     "target": "veh_*",
+     "frames": [
+      1,
+      120
+     ],
+     "distance_m": 72.0,
+     "meter_scale": 0.05,
+     "easing": "linear",
+     "speed_variation": 0.14,
+     "mid_keys": 2
+    }
+   },
+   {
+    "block": "s4.dolly_push",
+    "params": {
+     "camera": "macro/cam_main",
+     "from_to": [
+      [
+       -19.1,
+       6.1,
+       22.7
+      ],
+      [
+       -17.7,
+       3.9,
+       20.9
+      ]
+     ],
+     "frames": [
+      1,
+      120
+     ],
+     "easing": "ease_in_out"
+    }
+   }
+  ]
+ }
+}

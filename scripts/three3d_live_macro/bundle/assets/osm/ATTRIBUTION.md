@@ -1,6 +1,7 @@
-# 여의도 OSM 건물 footprint 캐시 — 출처·라이선스
+# 여의도 OSM 건물 footprint·도로 캐시 — 출처·라이선스
 
-`yeouido_buildings.json` — 여의도(서울 영등포구) 일대 실측 건물 footprint 캐시.
+- `yeouido_buildings.json` — 여의도(서울 영등포구) 일대 실측 건물 footprint 캐시.
+- `yeouido_roads.json` — 같은 OSM 추출에서 뽑은 여의도 도로 중심선 351개 way 캐시 (`scripts/three3d_osm_yeouido_roads.py`, highway/lanes/oneway/width_m/coords, center_shift_m `[189.9566, 55.7066]`). `s1.street_detail`·`s4.traffic_stream` 이 사용.
 
 - 데이터 출처: **© OpenStreetMap contributors**
 - 라이선스: **ODbL 1.0** (Open Database License) — https://opendatacommons.org/licenses/odbl/1-0/

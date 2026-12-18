@@ -552,6 +552,7 @@ class Api:
         metal_path = self.map_path(asset, "metalness")
         normal_path = self.map_path(asset, "normal")
         ao_path = self.map_path(asset, "ao")
+        opacity_path = self.map_path(asset, "opacity")
 
         color_node = add_img(color_path, "sRGB", (-650, 300), "color") if color_path else None
         if color_node is not None:
@@ -589,6 +590,26 @@ class Api:
             links.new(nn.outputs["Color"], nmap.inputs["Color"])
             links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
             used.append("normal")
+
+        if opacity_path:
+            # Decal / road-line alpha map (e.g. acg_RoadLines* _Opacity.jpg) -> Principled Alpha
+            on = add_img(opacity_path, "Non-Color", (-650, -740), "opacity")
+            try:
+                links.new(on.outputs["Color"], bsdf.inputs["Alpha"])
+            except Exception:
+                pass
+            try:
+                mat.surface_render_method = "DITHERED"
+            except Exception:
+                try:
+                    mat.blend_method = "CLIP"
+                except Exception:
+                    pass
+            try:
+                mat.use_transparent_shadow = True
+            except Exception:
+                pass
+            used.append("opacity")
 
         for key in ("displacement",):
             if self.map_path(asset, key):
@@ -951,8 +972,10 @@ class Api:
                 cnode = _img_node("color", "sRGB", (-1100, -760), "facade_color")
                 if cnode is not None:
                     tint_rgba = hex_to_linear(p.get("facade_color_tint", "#6E7C90"))
+                    fb = float(p.get("facade_brightness", 1.0))
                     base_socket = self._node_mix(nodes, links, "MULTIPLY", cnode.outputs["Color"],
-                                                 (max(0.0, tint_rgba[0]), max(0.0, tint_rgba[1]), max(0.0, tint_rgba[2])),
+                                                 (max(0.0, tint_rgba[0]) * fb, max(0.0, tint_rgba[1]) * fb,
+                                                  max(0.0, tint_rgba[2]) * fb),
                                                  fac=1.0, loc=(-700, -760), label="facade_tint")
                     maps_used.append("color")
                 rnode = _img_node("roughness", "Non-Color", (-1100, -1020), "facade_rough")
@@ -999,6 +1022,306 @@ class Api:
         bsdf.inputs["Emission Strength"].default_value = 1.0
         return {"mat": mat, "maps_used": maps_used, "facade_asset_id": facade_used,
                 "lit_ratio": lit_ratio, "emission_strength": strength}
+
+    # ------------------------------------------------------------ mesh helpers
+    def mesh_object_from_pydata(self, name, verts, faces, collection, macro_id=None,
+                                material=None, uvs=None, smooth=False):
+        """Create one mesh object from python lists (tagged to this block)."""
+        mesh = bpy.data.meshes.new(name + "_mesh")
+        mesh.from_pydata(verts, [], faces)
+        mesh.validate(verbose=False)
+        mesh.update()
+        if uvs is not None and len(uvs) == len(faces):
+            try:
+                layer = mesh.uv_layers.new(name="UVMap")
+                flat = []
+                for face_uv in uvs:
+                    for (uu, vv) in face_uv:
+                        flat.extend((float(uu), float(vv)))
+                layer.data.foreach_set("uv", flat)
+            except Exception as e:  # noqa: BLE001
+                self.warn("uv write failed: %r" % (e,))
+        if smooth:
+            for poly in mesh.polygons:
+                poly.use_smooth = True
+        col = self.ensure_collection(collection)
+        obj = bpy.data.objects.new(name, mesh)
+        self.link_object(obj, col)
+        if material is not None:
+            mesh.materials.append(material)
+        self.tag_new_object(obj, macro_id=macro_id if macro_id is not None else self.macro_id)
+        self.update()
+        return obj
+
+    def append_box(self, V, F, center, size, rot_z=0.0):
+        cx, cy, cz = [float(v) for v in center]
+        hx, hy, hz = [float(v) * 0.5 for v in size]
+        c, s = math.cos(float(rot_z)), math.sin(float(rot_z))
+        base = len(V)
+        for (lx, ly, lz) in ((-hx, -hy, -hz), (hx, -hy, -hz), (hx, hy, -hz), (-hx, hy, -hz),
+                             (-hx, -hy, hz), (hx, -hy, hz), (hx, hy, hz), (-hx, hy, hz)):
+            V.append((cx + lx * c - ly * s, cy + lx * s + ly * c, cz + lz))
+        for q in ((0, 1, 2, 3), (4, 7, 6, 5), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)):
+            F.append(tuple(base + i for i in q))
+        return base
+
+    def append_cylinder(self, V, F, base_center, radius, height, segs=10, top_radius=None, rot_z=0.0):
+        """Upright cylinder / cone; base_center is the bottom centre."""
+        cx, cy, cz = [float(v) for v in base_center]
+        r1 = float(radius)
+        r2 = float(radius if top_radius is None else top_radius)
+        h = float(height)
+        n = max(3, int(segs))
+        base = len(V)
+        for i in range(n):
+            a = 2.0 * math.pi * i / n + float(rot_z)
+            V.append((cx + math.cos(a) * r1, cy + math.sin(a) * r1, cz))
+        if r2 <= 1e-9:
+            apex = len(V)
+            V.append((cx, cy, cz + h))
+            for i in range(n):
+                F.append((base + i, base + (i + 1) % n, apex))
+        else:
+            for i in range(n):
+                a = 2.0 * math.pi * i / n + float(rot_z)
+                V.append((cx + math.cos(a) * r2, cy + math.sin(a) * r2, cz + h))
+            for i in range(n):
+                j = (i + 1) % n
+                F.append((base + i, base + j, base + n + j, base + n + i))
+            F.append(tuple(base + n + i for i in range(n)))
+        F.append(tuple(base + i for i in reversed(range(n))))
+        return base
+
+    def append_quad(self, V, F, pts):
+        base = len(V)
+        for p in pts:
+            V.append((float(p[0]), float(p[1]), float(p[2])))
+        F.append(tuple(base + i for i in range(4)))
+        return base
+
+    def build_steam_material(self, name, color="#EEF2F6", alpha=0.26, noise_scale=3.2,
+                             block=None, macro_id=None):
+        """Soft billboard steam card: UV noise alpha + vertical fade (UV v = 0..1)."""
+        block = block or self.block_id
+        mat = self.new_material(name, block=block, macro_id=macro_id)
+        nt = mat.node_tree
+        nodes, links = nt.nodes, nt.links
+        bsdf = nodes.get("Principled BSDF")
+        try:
+            bsdf.inputs["Base Color"].default_value = hex_to_linear(color)
+            bsdf.inputs["Roughness"].default_value = 1.0
+            bsdf.inputs["Specular IOR Level"].default_value = 0.0
+        except Exception:
+            pass
+        tc = nodes.new("ShaderNodeTexCoord")
+        tc.location = (-950, 0)
+        noise = nodes.new("ShaderNodeTexNoise")
+        noise.location = (-720, 80)
+        noise.inputs["Scale"].default_value = float(noise_scale)
+        noise.inputs["Detail"].default_value = 4.0
+        noise.inputs["Roughness"].default_value = 0.62
+        links.new(tc.outputs["UV"], noise.inputs["Vector"])
+        ramp = nodes.new("ShaderNodeValToRGB")
+        ramp.location = (-480, 80)
+        ramp.color_ramp.elements[0].position = 0.40
+        ramp.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+        ramp.color_ramp.elements[1].position = 0.72
+        ramp.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
+        links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+        sep = nodes.new("ShaderNodeSeparateXYZ")
+        sep.location = (-720, -220)
+        links.new(tc.outputs["UV"], sep.inputs["Vector"])
+        rise = self._node_math(nodes, links, "MINIMUM", self._node_math(nodes, links, "DIVIDE", sep.outputs["Y"], 0.16, (-500, -180)), 1.0, (-320, -180), "rise")
+        inv = self._node_math(nodes, links, "SUBTRACT", 1.0, sep.outputs["Y"], (-500, -320), "inv")
+        fall = self._node_math(nodes, links, "MINIMUM", self._node_math(nodes, links, "DIVIDE", inv, 0.42, (-320, -320)), 1.0, (-140, -260), "fall")
+        fade = self._node_math(nodes, links, "MULTIPLY", rise, fall, (40, -220), "v_fade")
+        masked = self._node_math(nodes, links, "MULTIPLY", ramp.outputs["Color"], fade, (180, -40), "masked")
+        final = self._node_math(nodes, links, "MULTIPLY", masked, float(alpha), (340, -40), "alpha")
+        links.new(final, bsdf.inputs["Alpha"])
+        try:
+            mat.surface_render_method = "BLENDED"
+        except Exception:
+            try:
+                mat.blend_method = "BLEND"
+            except Exception:
+                pass
+        try:
+            mat.use_transparent_shadow = True
+        except Exception:
+            pass
+        return mat
+
+    def import_vehicle_asset(self, asset_id, name, collection, center, heading_rad,
+                             target_len_units, z_ground=0.0, forward="-Y", macro_id=None):
+        """Import one GLB/FBX vehicle model, normalise to target length, rotate by heading
+        (radians, XY plane) and place centre at (center[0], center[1], z_ground)."""
+        asset = self.resolve_asset(asset_id, kinds=("model",))
+        self.note_asset_used(asset["asset_id"])
+        path = asset["_abs"]
+        before = set(bpy.data.objects)
+        low = str(path).lower()
+        if low.endswith(".glb") or low.endswith(".gltf"):
+            bpy.ops.import_scene.gltf(filepath=path)
+        elif low.endswith(".fbx"):
+            bpy.ops.import_scene.fbx(filepath=path)
+        else:
+            raise BridgeError("E_ASSET", "unsupported model format: %s" % asset_id)
+        new_objs = [o for o in bpy.data.objects if o not in before]
+        meshes = [o for o in new_objs if o.type == "MESH"]
+        if not meshes:
+            raise BridgeError("E_ASSET", "model asset has no mesh: %s" % asset_id)
+        col = self.ensure_collection(collection)
+        root = bpy.data.objects.new(name, None)
+        root.empty_display_size = 0.08
+        col.objects.link(root)
+        mid = macro_id if macro_id is not None else self.macro_id
+        for o in new_objs:
+            try:
+                for c in list(o.users_collection):
+                    c.objects.unlink(o)
+            except Exception:
+                pass
+            try:
+                col.objects.link(o)
+            except Exception:
+                pass
+            if o.parent is None:
+                mw = o.matrix_world.copy()
+                o.parent = root
+                o.matrix_parent_inverse = root.matrix_world.inverted()
+                o.matrix_world = mw
+            self.tag_new_object(o, macro_id=mid)
+        self.tag_new_object(root, macro_id=mid)
+        self.update()
+
+        def _bb():
+            bb = {"min": [1e9, 1e9, 1e9], "max": [-1e9, -1e9, -1e9]}
+            for o in meshes:
+                b = self.world_bbox(o)
+                for i in range(3):
+                    bb["min"][i] = min(bb["min"][i], b["min"][i])
+                    bb["max"][i] = max(bb["max"][i], b["max"][i])
+            return bb
+
+        bb = _bb()
+        sx = max(1e-6, bb["max"][0] - bb["min"][0])
+        sy = max(1e-6, bb["max"][1] - bb["min"][1])
+        axis = "Y" if sy >= sx else "X"
+        fwd = forward if forward else ("-Y" if axis == "Y" else "-X")
+        f0 = {"-Y": (0.0, -1.0), "+Y": (0.0, 1.0), "-X": (-1.0, 0.0), "+X": (1.0, 0.0)}.get(fwd, (0.0, -1.0))
+        f1 = (math.cos(float(heading_rad)), math.sin(float(heading_rad)))
+        theta = math.atan2(f0[0] * f1[1] - f0[1] * f1[0], f0[0] * f1[0] + f0[1] * f1[1])
+        scale = float(target_len_units) / max(sx, sy)
+        root.scale = (scale, scale, scale)
+        root.rotation_euler = (0.0, 0.0, theta)
+        root.location = (0.0, 0.0, 0.0)
+        self.update()
+        bb2 = _bb()
+        cx = (bb2["min"][0] + bb2["max"][0]) * 0.5
+        cy = (bb2["min"][1] + bb2["max"][1]) * 0.5
+        root.location = (float(center[0]) - cx, float(center[1]) - cy, float(z_ground) - bb2["min"][2])
+        self.update()
+        return {"root": root, "objects": [o.name for o in new_objs], "asset_id": asset["asset_id"],
+                "scale": round(scale, 5), "length_axis": axis, "forward": fwd,
+                "yaw_deg": round(math.degrees(theta), 2), "children": len(new_objs)}
+
+    def osm_pick_buildings(self, data, origin_lat=None, origin_lon=None, floor_height=3.3,
+                           fallback_height=12.0, overrides=None, max_buildings=2000,
+                           max_vertices=100000, selection="tallest", center=True, skip_roofs=True):
+        """Same selection/centering rules as s1.osm_city_block; adds centroid_m / area_m2."""
+        feats = data.get("features") if isinstance(data, dict) else None
+        if not isinstance(feats, list) or not feats:
+            raise BridgeError("E_JSON", "OSM json has no features")
+        meta_origin = data.get("origin") or {}
+        if origin_lat is None:
+            origin_lat = meta_origin.get("lat", 37.527)
+        if origin_lon is None:
+            origin_lon = meta_origin.get("lon", 126.927)
+        overrides = overrides or []
+
+        def _ov(feat):
+            oid = feat.get("osm_id") or ""
+            nm = feat.get("name") or ""
+            best = None
+            for ov in overrides:
+                if ov.get("osm_id") and ov["osm_id"] == oid:
+                    return ov
+                if ov.get("exact_name") and ov["exact_name"] == nm:
+                    best = ov
+                elif ov.get("name_contains") and ov["name_contains"] in nm and best is None:
+                    best = ov
+            return best
+
+        cands = []
+        for idx, f in enumerate(feats):
+            if skip_roofs and f.get("building") == "roof":
+                continue
+            coords = f.get("coords") or []
+            if len(coords) < 3:
+                continue
+            try:
+                xy = [self.geo_project(c[1], c[0], origin_lat, origin_lon) for c in coords]
+            except Exception:
+                continue
+            ov = _ov(f)
+            if ov and ov.get("height") is not None:
+                h = float(ov["height"])
+            elif f.get("height"):
+                h = float(f["height"])
+            elif f.get("levels"):
+                h = float(f["levels"]) * float(floor_height)
+            else:
+                h = float(fallback_height)
+            if not (h > 0.0):
+                continue
+            cands.append({"idx": idx, "xy": xy, "height": h, "osm_id": f.get("osm_id") or "",
+                          "name": f.get("name") or "", "override": bool(ov and ov.get("height") is not None)})
+        if not cands:
+            raise BridgeError("E_COORDS", "no valid building footprint")
+        xs = [p[0] for c in cands for p in c["xy"]]
+        ys = [p[1] for c in cands for p in c["xy"]]
+        cx, cy = (min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0
+        if center:
+            for c in cands:
+                c["xy"] = [[p[0] - cx, p[1] - cy] for p in c["xy"]]
+        if selection == "tallest":
+            cands.sort(key=lambda c: (-c["height"], c["osm_id"]))
+        elif selection == "nearest":
+            cands.sort(key=lambda c: (abs(c["xy"][0][0]) + abs(c["xy"][0][1]), c["osm_id"]))
+        else:
+            cands.sort(key=lambda c: c["osm_id"])
+        chosen, vcount = [], 0
+        for c in cands:
+            n = len(c["xy"])
+            if len(chosen) >= int(max_buildings):
+                break
+            if vcount + n * 2 > int(max_vertices):
+                break
+            c["bid"] = len(chosen) + 1
+            chosen.append(c)
+            vcount += n * 2
+        for c in chosen:
+            ring = c["xy"]
+            a = cxx = cyy = 0.0
+            for i in range(len(ring)):
+                x1, y1 = ring[i]
+                x2, y2 = ring[(i + 1) % len(ring)]
+                cr = x1 * y2 - x2 * y1
+                a += cr
+                cxx += (x1 + x2) * cr
+                cyy += (y1 + y2) * cr
+            area = abs(a) / 2.0
+            if area > 1e-6:
+                c["centroid_m"] = [cxx / (3.0 * a), cyy / (3.0 * a)]
+            else:
+                c["centroid_m"] = [sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring)]
+            c["area_m2"] = area
+            xs2 = [p[0] for p in ring]
+            ys2 = [p[1] for p in ring]
+            c["inradius_m"] = max(0.0, min(c["centroid_m"][0] - min(xs2), max(xs2) - c["centroid_m"][0],
+                                            c["centroid_m"][1] - min(ys2), max(ys2) - c["centroid_m"][1]))
+        return {"buildings": chosen, "cx": cx, "cy": cy, "candidates": len(cands),
+                "origin": {"lat": origin_lat, "lon": origin_lon}}
 
     # ----------------------------------------------------------------- lights
     def aim(self, obj, target):

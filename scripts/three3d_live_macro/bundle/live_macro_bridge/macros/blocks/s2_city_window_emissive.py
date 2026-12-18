@@ -11,8 +11,8 @@ BLOCK = {
         "type": "object",
         "properties": {
             "target": {"type": ["string", "array"], "items": {"type": "string", "minLength": 1, "maxLength": 200}},
-            "lit_ratio": {"type": "number", "minimum": 0.25, "maximum": 0.35, "default": 0.28},
-            "emission_strength": {"type": "number", "minimum": 1.5, "maximum": 4.0, "default": 2.5},
+            "lit_ratio": {"type": "number", "minimum": 0.0, "maximum": 0.35, "default": 0.28},
+            "emission_strength": {"type": "number", "minimum": 0.0, "maximum": 4.0, "default": 2.5},
             "window_color": {"type": "string", "pattern": "^#?[0-9a-fA-F]{3,8}$", "default": "#FFD9A0"},
             "frame_color": {"type": "string", "pattern": "^#?[0-9a-fA-F]{3,8}$", "default": "#0A1018"},
             "roof_color": {"type": "string", "pattern": "^#?[0-9a-fA-F]{3,8}$", "default": "#0B0E13"},
@@ -27,6 +27,7 @@ BLOCK = {
             "facade_emission_strength": {"type": "number", "minimum": 0.0, "maximum": 10.0, "default": 2.0},
             "facade_normal_strength": {"type": "number", "minimum": 0.0, "maximum": 2.0, "default": 0.6},
             "facade_color_tint": {"type": "string", "pattern": "^#?[0-9a-fA-F]{3,8}$", "default": "#6E7C90"},
+            "facade_brightness": {"type": "number", "minimum": 0.1, "maximum": 4.0, "default": 1.0},
             "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647, "default": 4102},
         },
         "required": ["target"],

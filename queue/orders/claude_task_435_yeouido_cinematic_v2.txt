@@ -1,0 +1,58 @@
+# 작업 #435 — 여의도 2단계(yeouido_cinematic_v2) 집 PC 배포 + headless 스모크 + 1080x1920 EEVEE 스틸 2장 + watch_yeouido_v2.bat + GUI 스모크
+
+작성: 금떵이 2026-12-18 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash
+성격: **실행·보고서+스틸 복사 1건. 코드 작성 0줄.** 스크립트는 이미 리포에 있다: `scripts/three3d_yeouido_v2_install.py`.
+한 줄: 아래 스크립트를 **한 번 실행**해 `D:\tools\3d-studio\` 에 여의도 2단계 신규 블록(`s1.street_detail`, `s1.rooftop_detail`, `s3.world_sky`, `s4.traffic_stream`)과 수정 블록(`s2.city_window_emissive` 낮 지원, `s2.pbr_material` opacity), 레시피 `yeouido_cinematic_v2`, OSM 도로 캐시(`assets/osm/yeouido_roads.json`), 원클릭 `watch_yeouido_v2.bat` 을 설치하고, headless 스모크(recipe_smoke 20명령)와 1080x1920 EEVEE 스틸 2장(프레임 1·120)을 확인한 뒤 보고서 1개와 스틸 PNG 2장을 커밋·푸시한다.
+> 실전 경제 쇼츠 파이프라인·다른 워커/일정(`18:30` 등)은 건드리지 않는다. `D:\tools\3d-studio` 전용 작업이다.
+
+## 0. 규칙 (고정)
+- 쓰기는 `D:\tools\3d-studio\` 아래(스크립트가 전부 관리) + 리포의 `docs/reports/435_yeouido_cinematic_v2_report.md` 와 `docs/reports/435_yeouido_cinematic_v2_stills/*.png` 만. `C:` 에 대용량 파일 금지.
+- 다른 리포 파일 수정 금지 · `queue/**` 스테이징·커밋 금지 · `git add -A` 금지 · `git push --force` 금지 · **스크립트·블록·레시피·OSM JSON 수정 금지**.
+- `.env`·`studio/.env` 열람·출력 금지. 유료 API 금지. 네트워크 다운로드 없음(OSM 캐시는 리포 번들에 포함, 로컬 실행만).
+- 콘솔 출력·에코에 이모지·`→` 금지(cp949): 화살표는 `->`.
+- 스틸 이미지·파일 내용을 Read 로 열지 않는다(수치는 JSON·보고서 파일만).
+- 상한: 클로드 10턴 · 셸 14회 · 전체 45분.
+
+## 1. 실행 (정확히 이 순서, 1회)
+```bash
+cd /d/shorts-maker && git pull --ff-only && git log --oneline -1 && git status --porcelain
+ls -la scripts/three3d_yeouido_v2_install.py scripts/three3d_osm_yeouido_roads.py
+ls -la scripts/three3d_live_macro/bundle/live_macro_bridge/macros/blocks/s1_street_detail.py scripts/three3d_live_macro/bundle/live_macro_bridge/macros/blocks/s1_rooftop_detail.py scripts/three3d_live_macro/bundle/live_macro_bridge/macros/blocks/s3_world_sky.py scripts/three3d_live_macro/bundle/live_macro_bridge/macros/blocks/s4_traffic_stream.py
+ls -la scripts/three3d_live_macro/bundle/live_macro_bridge/macros/recipes/yeouido_cinematic_v2.json scripts/three3d_live_macro/bundle/assets/osm/yeouido_roads.json scripts/three3d_live_macro/bundle/watch_yeouido_v2.bat
+```
+- 위 파일이 없으면 `git fetch origin main && git reset --hard origin/main` 1회 뒤 다시 확인(로컬 미커밋 변경이 있으면 reset 하지 말고 그 사실을 보고).
+
+```bash
+mkdir -p output && studio/.venv/Scripts/python.exe scripts/three3d_yeouido_v2_install.py --gui-smoke > output/three3d_yeouido_v2_435.log 2>&1; echo "RC=$?"
+tail -80 output/three3d_yeouido_v2_435.log
+```
+- Bash 도구 타임아웃 **1800000ms(30분)**. 예상 1~5분(파일 복사 -> extension 재설치 -> test_block/test_bridge -> recipe_smoke -> EEVEE 스틸 2장 -> GUI 스모크).
+- 스크립트는 멱등이다(덮어쓰기·새 세션 스모크). 로그에 일시적 오류가 보여도 **스크립트·블록·레시피를 고치지 말 것** — 실패 그대로 보고한다.
+- `--gui-smoke` 는 `start_live_blender.cmd` 로 라이브 블렌더 창을 잠깐 띄워 `run_recipe.py --recipe yeouido_cinematic_v2 --all --pause 0.15` + `live_macro.py view --mode MATERIAL --view camera` + `live_macro.py send --block system.play ...`(타임라인 재생)을 실제 브리지에 보내고, 끝나면 그 프로세스만 닫는다(이미 라이브 브리지가 떠 있으면 건드리지 않고 skip). GUI 가 안 뜨면 실패가 아니라 skip 으로 기록된다.
+- `studio/.venv/Scripts/python.exe` 가 없으면 `python` 으로 같은 명령 1회.
+- 성공 판정: `RC=0` 이고 로그 마지막 줄 `RESULT {...}` 의 `"ok":true`.
+
+## 2. 결과 확인 (성공·실패 모두)
+```bash
+tail -4 output/three3d_yeouido_v2_435.log
+ls -la /d/tools/3d-studio/assets/osm/ /d/tools/3d-studio/watch_yeouido_v2.bat /d/tools/3d-studio/live_macro_bridge/macros/blocks/s1_street_detail.py /d/tools/3d-studio/live_macro_bridge/macros/blocks/s1_rooftop_detail.py /d/tools/3d-studio/live_macro_bridge/macros/blocks/s3_world_sky.py /d/tools/3d-studio/live_macro_bridge/macros/blocks/s4_traffic_stream.py
+ls -la docs/reports/435_yeouido_cinematic_v2_report.md docs/reports/435_yeouido_cinematic_v2_stills/
+du -sh docs/reports/435_yeouido_cinematic_v2_stills 2>/dev/null
+```
+- 실패면 위에 더해 `tail -100 output/three3d_yeouido_v2_435.log` 와 `ls -la /d/tools/3d-studio/out/yeouido_v2_*` 를 본다.
+- 수치는 이 JSON·명령 실측값만 적는다(추측·생략 금지).
+
+## 3. 보고서·스틸 복사 확인·커밋·푸시
+스크립트가 이미 `docs/reports/435_yeouido_cinematic_v2_report.md` 와 `docs/reports/435_yeouido_cinematic_v2_stills/*.png` 를 만들어 둔다(성공 시 2장). 그 파일들만 스테이징한다.
+```bash
+git add docs/reports/435_yeouido_cinematic_v2_report.md docs/reports/435_yeouido_cinematic_v2_stills
+git commit -m "docs(435): 여의도 2단계 yeouido_cinematic_v2 — 낮 사선광·OSM 도로/차량·옥상 디테일·EEVEE 스틸 2장"
+git pull --rebase --autostash origin main && git push origin main && git log --oneline -2
+```
+- 보고서나 스틸이 없으면(스크립트가 조기 크래시) `output/three3d_yeouido_v2_435.log` 마지막 100줄과 `/d/tools/3d-studio/out/yeouido_v2_435_result.json` 내용을 그대로 담아 같은 경로의 보고서 파일을 직접 만들어 커밋한다(스틸이 있으면 함께 커밋).
+- 보고서 내용은 고치지 말고 그대로 둔다(스크립트가 결과 JSON 에서 자동 생성).
+- push 가 거절되면 `git pull --rebase --autostash origin main` 을 한 번 더 하고 다시 push(force 금지).
+
+## 4. 최종 답변 (1회)
+- 스크립트가 출력한 `RESULT {...}` 와 커밋 해시를 그대로 적는다. 실패면 실패 항목과 로그 핵심 6줄.
+- 마지막 줄: `RESULT {...}` (스크립트 값 그대로)
