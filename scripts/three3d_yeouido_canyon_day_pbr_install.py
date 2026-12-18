@@ -57,7 +57,7 @@ BLOCKS = [
     "s1_canyon_building.py", "s1_canyon_rooftop.py", "s1_canyon_backdrop.py",
     "s1_canyon_night_glow.py",
     "s2_clay_blueprint.py", "s2_canyon_night_facade.py", "s2_canyon_night_surface.py",
-    "s2_canyon_night_cars.py", "s2_canyon_day_facade.py",
+    "s2_canyon_night_cars.py", "s2_canyon_day_facade.py", "s2_canyon_day_street.py",
     "s3_color_management.py", "s3_world_ambient.py", "s3_canyon_night_sky.py", "s3_light.py",
     "s3_canyon_night_lights.py", "s3_volume_fog.py", "s3_eevee.py", "s3_canyon_night_compositor.py",
     "s4_camera.py", "s4_frame_range.py",
