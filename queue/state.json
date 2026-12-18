@@ -7885,21 +7885,15 @@
     "qk_d94efe677b224707": {
       "name": "short_22_order_v3.json",
       "kind": "order",
-      "state": "processing",
-      "attempts": 0,
+      "state": "failed",
+      "attempts": 1,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:26384:2026-12-18T04:09:45",
-        "pid": 26384,
-        "acquired_at": "2026-12-18 09:32:35",
-        "expires_at": "2026-12-18 09:42:35",
-        "renewed_at": "2026-12-18 09:32:35"
-      },
+      "lease": null,
       "created_at": "2026-12-18 09:31:10",
-      "updated_at": "2026-12-18 09:32:35",
-      "pending_since": "2026-12-18 09:31:10",
-      "next_retry_at": null,
-      "last_error": null,
+      "updated_at": "2026-12-18 09:36:18",
+      "pending_since": "2026-12-18 09:36:18",
+      "next_retry_at": "2026-12-18 09:37:18",
+      "last_error": "order 실패 (워커 로그 참고)",
       "result": null,
       "source": "drive-import",
       "archived_at": null
