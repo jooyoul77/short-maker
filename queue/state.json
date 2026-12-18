@@ -8562,7 +8562,7 @@
     "qk_9dc4e36994482355": {
       "name": "claude_task_438_short23_publish_v3_approve.txt",
       "kind": "task",
-      "state": "failed",
+      "state": "archived",
       "attempts": 2,
       "lease_recoveries": 0,
       "lease": null,
@@ -8570,10 +8570,10 @@
       "updated_at": "2026-12-18 19:32:52",
       "pending_since": "2026-12-18 19:32:52",
       "next_retry_at": "2026-12-18 19:35:52",
-      "last_error": "스크립트 실패 rc=1",
+      "last_error": "payload 파일 없음",
       "result": null,
       "source": "github",
-      "archived_at": null
+      "archived_at": "2026-12-18 19:33:52"
     }
   },
   "counters": {
