@@ -89,3 +89,38 @@ def test_stt_value_gate_accepts_arabic_and_catches_wrong_value():
     assert ok["ok"] and ok["number_miss_rate"] == 0
     bad = qg.audio_stt_audit("x", script, transcribe=lambda v: "하이브리드 풀옵션은 423만 원, 시작가는 33만 원 올랐습니다.")
     assert bad["number_miss_rate"] > qg.NUM_MISS_MAX and not bad["ok"]
+
+
+# ---- 2026-12-18 short_22: 흰 배경 상품 프레임을 '자막 잘림'으로 오탐하던 문제 ----
+def _bg_frame(w=1080, h=1920):
+    """흰 배경 + 어두운 제품(상품 사진 프레임). 자막은 가장자리에 없다."""
+    from PIL import Image, ImageDraw
+    im = Image.new("RGB", (w, h), (255, 255, 255))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((int(w * .17), int(h * .2), int(w * .57), int(h * .61)), radius=80, fill=(45, 45, 48))
+    d.line((int(w * .65), int(h * .22), int(w * .65), int(h * .6)), fill=(40, 40, 40), width=14)
+    return im
+
+
+def _caption_bars(im, x0, x1, ys, outline=6):
+    """자막 글자 대신 '검은 외곽선을 두른 흰 막대'를 그린다(폰트 없이 같은 픽셀 구조)."""
+    from PIL import ImageDraw
+    d = ImageDraw.Draw(im)
+    for y in ys:
+        d.rectangle((x0 - outline, y - outline, x1 + outline, y + 26 + outline), fill=(0, 0, 0))
+        d.rectangle((x0, y, x1, y + 26), fill=(255, 255, 255))
+    return im
+
+
+def test_frame_check_white_background_is_not_clipped_subtitle():
+    im = _bg_frame()
+    assert qg._frame_checks(im, "portrait") == []
+    # 가운데 자막도 그대로 통과
+    assert qg._frame_checks(_caption_bars(_bg_frame(), 300, 700, range(1150, 1500, 50)), "portrait") == []
+
+
+def test_frame_check_clipped_subtitle_still_detected():
+    right = _caption_bars(_bg_frame(), 960, 1120, range(1150, 1500, 50))      # 오른쪽 밖으로 넘침
+    left = _caption_bars(_bg_frame(), -40, 140, range(1150, 1500, 50))       # 왼쪽 밖으로 넘침
+    for im in (right, left):
+        assert any("자막" in p for p in qg._frame_checks(im, "portrait"))

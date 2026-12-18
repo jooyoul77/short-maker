@@ -411,13 +411,21 @@ def _frame_checks(im, expect: str) -> list[str]:
         bot = next((i for i, d in enumerate(reversed(dark_rows)) if not d), sh)
         if top > sh * 0.12 or bot > sh * 0.12:
             problems.append(f"위/아래 검은 여백 과다({top / sh:.0%}/{bot / sh:.0%})")
-    # 자막 잘림: 자막 띠(화면 55~80%)에서 밝은(흰/노랑 글자) 픽셀이 좌우 가장자리에 붙어 있으면 잘린 것
+    # 자막 잘림: 자막 띠(화면 55~80%)에서 밝은(흰/노랑 글자) 픽셀이 좌우 가장자리에 붙어 있으면 잘린 것.
+    # 단, 테두리 띠가 **거의 전부 밝고 어두운 픽셀이 하나도 없으면** 그것은 흰 배경 사진이지 잘린 자막이 아니다
+    # (2026-12-18 short_22: 흰 배경 상품 프레임을 자막 잘림으로 오탐 → 상품 쇼츠가 업로드 게이트에서 막혔다).
+    # 잘린 자막은 검은 외곽선(stroke)을 두르므로 띠 안에 어두운 픽셀이 반드시 남는다.
     y0, y1 = int(sh * 0.55), int(sh * 0.80)
     edge = max(1, int(sw * 0.012))
-    band = (y1 - y0) * edge * 2
-    hot = sum(1 for y in range(y0, y1) for x in list(range(edge)) + list(range(sw - edge, sw)) if px[x, y] > 235)
-    if band and hot / band > 0.12:
-        problems.append("자막이 화면 가장자리에서 잘림")
+    xs = list(range(edge)) + list(range(sw - edge, sw))
+    band = (y1 - y0) * len(xs)
+    if band:
+        vals = [px[x, y] for y in range(y0, y1) for x in xs]
+        bright = sum(1 for v in vals if v > 235)
+        dark = sum(1 for v in vals if v < 60)
+        white_frame = bright / band > 0.98 and dark == 0      # 흰 배경(자막 없음)
+        if not white_frame and bright / band > 0.12:
+            problems.append("자막이 화면 가장자리에서 잘림")
     return problems
 
 
