@@ -952,6 +952,23 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
         mux(video, narr, sfx_path, times, gain, ass, final, total, overlays, **hx)
     else:
         mux(video, narr, narr, [], gain, ass, final, total, overlays, **hx)
+    # short_23 v4: 업로드 게이트는 완성 영상 소리를 prompt 없이 다시 받아써 자막 시각과 대조한다.
+    # narration.wav 로 잰 단어 시각이 영상 소리로 잰 시각과 1초 넘게 갈린 컷(컷12 58.62 ↔ 59.70)이 있었다 →
+    # 한 번 구운 영상 소리를 그대로 다시 들어 단어 시각을 잡고 자막만 다시 굽는다.
+    # 컷·효과음·오디오는 그대로 두므로(같은 입력으로 mux 재실행) 게이트가 재는 것과 같은 소리·같은 시각이 된다.
+    try:
+        retimed = ks.transcribe_words(final, script=order["narration"])
+    except Exception as e:  # noqa: BLE001 — 재전사 실패로 렌더를 버리지 않는다(자막 시각은 narration 기준 유지)
+        log(f"경고: 완성 영상 재전사 실패 — 자막 시각 유지: {e}")
+        retimed = None
+    if retimed:
+        words = retimed
+        winfo["retime"] = {"words": len(words)}
+        ass = build_subs(words, order.get("hook_text"), float(order.get("hook_seconds", 1.8)), work / "subs.ass")
+        if sfx_path:
+            mux(video, narr, sfx_path, times, gain, ass, final, total, overlays, **hx)
+        else:
+            mux(video, narr, narr, [], gain, ass, final, total, overlays, **hx)
     srt = write_srt(words, final.with_suffix(".srt"))
     from studio.pipeline import script_sidecar as _sc        # #123: 이 mp4 가 실제로 읽은 대본을 옆에 남긴다
     _sc.write(final, voice.get("tts_text") or order["narration"], kind="focus_short", name=name,
@@ -1045,6 +1062,7 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
                   "final_loudness": measure_loudness(final),
                   "sfx": {"kind": kind, "gain_db": gain, "times": times, "every_n_cuts": rh["sfx"].get("every_n_cuts")}},
         "subtitles": {"engine": "faster-whisper kinetic_subs", "whisper": {k: winfo.get(k) for k in ("model", "device", "elapsed_sec")},
+                      "retime_after_mux": bool(winfo.get("retime")),
                       "style": {**SUB_STYLE, "position": "9:16 중앙 아래(y≈1100~1280)", "active": "#FFE500 팝업"},
                       "lines": [" ".join(w["word"] for w in ln) for ln in ks.group_lines(words, SUB_MAX_CHARS)],
                       "hook": order.get("hook_text"), "hook_style": hook["style"]},
