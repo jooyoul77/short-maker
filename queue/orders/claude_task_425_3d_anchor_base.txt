@@ -1,0 +1,95 @@
+# 작업 #425 — 3D 스튜디오 D2: 경제·뉴스 앵커 3D 캐릭터(anchor_v1) 베이스 생성
+
+작성: 금떵이 2026-12-18 14:10 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash
+성격: **3D 캐릭터 1명 생성·검증 1건.** 코드는 리포에 이미 있다(`scripts/three3d_build_base.py`, 이 주문과 같은 커밋).
+한 줄: Blender 5.2.6 LTS + MPFB 2.0.18 로 **경제·뉴스용 단정한 앵커(정장·타이·단발)** `anchor_v1` 을 생성(Rigify 1,090본 리깅)해 `D:\tools\3d-studio\characters\anchor_v1\` 에 저장하고, 미리보기 PNG 2장 + 요약 JSON 을 드라이브 `shorts-queue\3d_exp\` 에 올리고 보고서 1개를 커밋·푸시한다.
+> 왜 클로드 레인인가: 집 PC 상주 워커가 아직 재시작 전이면 `DIRECT_SCRIPT` 새 스크립트를 허용목록에서 못 찾는다(#423 실패 사례). 워커 재시작 없이 끝내려면 이 지시서로 실행한다. **워커 재시작 불필요.**
+
+## 0. 규칙 (고정)
+- 저장은 **`D:\tools\3d-studio\characters\anchor_v1`** 과 드라이브 `G:\내 드라이브\shorts-queue\3d_exp\` 에만. `C:` 에 대용량 설치·캐시 금지.
+- 리포에서 새로 쓰는 파일은 **`docs/reports/425_3d_anchor_base_report.md` 하나뿐**. 다른 리포 파일 수정 금지 · `queue/**` 스테이징·커밋 금지 · `git add -A` 금지 · `git push --force` 금지.
+- `.env`·`studio/.env` 열람·출력 금지. 유료 API 금지.
+- 콘솔 출력·에코에 이모지·`→` 금지(cp949): 화살표는 `->`.
+- 산출물 PNG 를 Read(이미지 열기)로 보지 않는다 — 크기·해상도·통계만 확인(눈으로 보는 검수는 금떵이·주열님). **스크립트·설치 코드 수정 금지**(실패는 그대로 보고).
+- 상한: 클로드 10턴 · 셸 20회 · 전체 30분.
+
+## 1. 실행 (정확히 이 순서, 1회)
+```bash
+cd /d/shorts-maker && git pull --ff-only && git log --oneline -1 && git status --porcelain
+ls -la scripts/three3d_build_base.py "/d/tools/3d-studio/blender-5.2.6-windows-x64/blender.exe" /d/tools/3d-studio/toolchain.json
+```
+- `scripts/three3d_build_base.py` 가 없으면 `git fetch origin main && git reset --hard origin/main` 1회 뒤 다시 확인(로컬 미커밋 변경이 있으면 reset 하지 말고 그 사실을 보고).
+- **`--factory-startup` 금지**(MPFB 확장·설정이 꺼진다). 아래처럼 **한 번의 Bash 호출**에서 환경변수를 붙여 실행한다(셸 호출 사이에 export 가 안 남을 수 있으므로 명령 앞에 직접 붙인다):
+
+```bash
+cd /d/shorts-maker && mkdir -p output && \
+BLENDER_USER_CONFIG="D:/tools/3d-studio/blender_config" \
+BLENDER_USER_EXTENSIONS="D:/tools/3d-studio/blender_extensions" \
+BLENDER_USER_SCRIPTS="D:/tools/3d-studio/blender_scripts" \
+BLENDER_USER_DATAFILES="D:/tools/3d-studio/blender_datafiles" \
+PYTHONUTF8=1 \
+"/d/tools/3d-studio/blender-5.2.6-windows-x64/blender.exe" -b --python scripts/three3d_build_base.py --python-exit-code 3 -- \
+  --studio D:/tools/3d-studio --out-dir D:/tools/3d-studio/characters/anchor_v1 \
+  --width 1080 --height 1920 --samples 32 --engine auto \
+  > output/three3d_build_base_425.log 2>&1; echo "RC=$?"; tail -40 output/three3d_build_base_425.log
+```
+- Bash 도구 timeout **900000ms(15분)**. 예상 30~120초(생성·내보내기 ~15초 + EEVEE 미리보기 2장).
+- 성공 판정: `RC=0` 이고 로그 마지막 줄 `BUILD_RESULT {...}` 의 `"ok":true`.
+- 실패면:
+  - 로그에 EEVEE 크래시(`EGL`/`abort`/`bad_alloc`/`out of memory`)가 보이면 **같은 명령에서 `--engine auto` 를 `--engine workbench` 로만 바꿔 1회** 다시 실행한다(그 경우 보고서에 Workbench 폴백임을 적는다).
+  - 그 밖의 실패는 다시 돌리지 말고 로그 tail 80줄과 `build_result.json` 의 `errors` 를 그대로 보고한다.
+
+## 2. 결과 읽기 (성공·실패 모두)
+```bash
+tail -1 output/three3d_build_base_425.log
+ls -la /d/tools/3d-studio/characters/anchor_v1/
+cat /d/tools/3d-studio/characters/anchor_v1/character_definition.json
+studio/.venv/Scripts/python.exe - <<'PY'
+import json
+p=r"D:/tools/3d-studio/characters/anchor_v1/build_result.json"
+r=json.load(open(p,encoding="utf-8"))
+print("SUMMARY",json.dumps(r["summary"],ensure_ascii=False))
+print("RIG",json.dumps(r.get("rig"),ensure_ascii=False))
+print("BBOX",json.dumps(r.get("bbox"),ensure_ascii=False))
+print("MESH",json.dumps({k:v for k,v in r["mesh"].items() if k!="details"},ensure_ascii=False))
+for d in r["mesh"]["details"]: print("MESHOBJ",d["name"],d["vertices"],d["triangles"],d["materials"],d["modifiers"])
+print("GLB",json.dumps(r["steps"].get("glb_export"),ensure_ascii=False))
+print("RENDER",json.dumps(r.get("render"),ensure_ascii=False))
+print("FILES",json.dumps(r.get("files"),ensure_ascii=False))
+print("ASSETS",json.dumps(r.get("assets"),ensure_ascii=False))
+print("ERRORS",r.get("errors"),"WARN",r.get("warnings"))
+PY
+```
+- 수치는 이 JSON 실측값만 적는다(추측·생략 금지). 큰 JSON 은 필요한 필드만 옮겨 적는다.
+
+## 3. 드라이브 업로드 (`shorts-queue/3d_exp`)
+```bash
+mkdir -p "/g/내 드라이브/shorts-queue/3d_exp"
+cp /d/tools/3d-studio/characters/anchor_v1/preview_front.png "/g/내 드라이브/shorts-queue/3d_exp/anchor_v1_preview_front.png"
+cp /d/tools/3d-studio/characters/anchor_v1/preview_34.png "/g/내 드라이브/shorts-queue/3d_exp/anchor_v1_preview_34.png"
+cp /d/tools/3d-studio/characters/anchor_v1/build_result.json "/g/내 드라이브/shorts-queue/3d_exp/anchor_v1_build_result.json"
+ls -la "/g/내 드라이브/shorts-queue/3d_exp/"
+```
+- `/g/내 드라이브/shorts-queue` 가 없으면 `"/g/My Drive/shorts-queue/3d_exp"` 로 같은 이름 복사를 1회 시도. 둘 다 없으면 보고서에 "드라이브 업로드 실패"로 적는다(성공이라고 쓰지 않는다).
+- 올리는 것은 **PNG 2장 + `build_result.json`** 만. blend·glb·로그는 올리지 않는다.
+
+## 4. 보고서 `docs/reports/425_3d_anchor_base_report.md`
+맨 위 3줄 요약(성공/실패 · 핵심 수치: Rigify 본/정점·삼각형/GLB 바이트 · 엔진·해상도 · 소요 초) + 아래 표.
+1. **HEAD**: 시작 HEAD · 끝 HEAD(보고서 커밋 전)
+2. **결과**: `RC`, `summary.ok`, `seconds`, `render_engine`(EEVEE/Workbench 폴백 여부), `height_m`, `ground_z_after`
+3. **캐릭터 구성**: 매크로(남성 gender 1.0 · age 0.60 · 동양인 asian 1.0 · height 0.56 · weight 0.45 · muscle 0.55 · proportions 0.62), 스킨(`middleage_asian_male`), 에셋(눈 high-poly · 눈썹 eyebrow003 · 속눈썹 eyelashes01 · 치아 teeth_base · 머리 short04 · 정장 male_elegantsuit01 · 구두 shoes04), 머티리얼(`GAMEENGINE`)
+4. **리그**: `rigify` / metarig `rigify.human_toes` / object `rig` / `bone_count`·`deform_bones`(기준 1,090 일치 여부) / `identify_rig` / `metarig_hidden`
+5. **메시 표**: 객체 8개 각각 정점·삼각형·머티리얼·모디파이어 + 합계
+6. **GLB**: bytes · skins · joints · meshes · materials · images · sha256
+7. **미리보기 PNG**: `preview_front.png`·`preview_34.png` 각각 width×height · bytes · lum_mean/std · 카메라 각도·거리
+8. **드라이브 업로드**: 3개 파일 이름과 실측 바이트(`ls -la`) · 실패면 그 사실
+9. **실패면**: `errors` 와 로그 tail 핵심 5~10줄
+10. 맨 마지막 줄: `RESULT {"ok":true,"rc":0,"bones":1090,"glb_bytes":...,"engine":"BLENDER_EEVEE"}` (실패면 `"ok":false` 와 `"err":"..."`)
+
+## 5. 커밋·푸시 (보고서 파일 하나만)
+```bash
+git add docs/reports/425_3d_anchor_base_report.md
+git commit -m "docs(425): 3D 스튜디오 D2: 경제·뉴스 앵커 3D 캐릭터(anchor_v1) 베이스 생성 보고서"
+git pull --rebase --autostash origin main && git push origin main
+```
+- push 가 거절되면 `git pull --rebase --autostash origin main` 을 한 번 더 하고 다시 push(force 금지). 끝 HEAD 를 보고서 RESULT 에 적는다.
