@@ -8732,12 +8732,18 @@
     "qk_436b1af4a856a74d": {
       "name": "claude_task_443_yeouido_canyon_clay.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:26384:2026-12-18T04:09:45",
+        "pid": 26384,
+        "acquired_at": "2026-12-18 20:39:35",
+        "expires_at": "2026-12-18 20:49:35",
+        "renewed_at": "2026-12-18 20:39:35"
+      },
       "created_at": "2026-12-18 20:38:25",
-      "updated_at": "2026-12-18 20:38:25",
+      "updated_at": "2026-12-18 20:39:35",
       "pending_since": "2026-12-18 20:38:25",
       "next_retry_at": null,
       "last_error": null,
