@@ -8876,29 +8876,33 @@
     "qk_7e601127bb6fdc0d": {
       "name": "claude_task_447_yeouido_canyon_clay_v2.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:26384:2026-12-18T04:09:45",
-        "pid": 26384,
-        "acquired_at": "2026-12-18 21:09:20",
-        "expires_at": "2026-12-18 21:19:20",
-        "renewed_at": "2026-12-18 21:09:20"
-      },
+      "lease": null,
       "created_at": "2026-12-18 21:09:17",
-      "updated_at": "2026-12-18 21:09:20",
+      "updated_at": "2026-12-18 21:10:44",
       "pending_since": "2026-12-18 21:09:17",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 81,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261218-210922_claude_task_447_yeouido_canyon_clay_v2_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-18 21:10:44"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-18 20:52:14"
+    "last_success_at": "2026-12-18 21:10:44"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
