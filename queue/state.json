@@ -8197,6 +8197,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_976060c90686d66e": {
+      "name": "claude_task_428_upload_diorama_v3_frames.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-18 15:33:28",
+      "updated_at": "2026-12-18 15:33:28",
+      "pending_since": "2026-12-18 15:33:28",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
