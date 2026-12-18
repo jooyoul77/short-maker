@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 768,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261218-220711_claude_task_451_yeouido_building_analysis_and_lookdev_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-18 22:19:59"
+}
