@@ -7833,6 +7833,22 @@
       },
       "source": "drive-import",
       "archived_at": null
+    },
+    "qk_c834bf9434bc833d": {
+      "name": "claude_task_417_short22_publish_approve.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-18 09:19:05",
+      "updated_at": "2026-12-18 09:19:05",
+      "pending_since": "2026-12-18 09:19:05",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
