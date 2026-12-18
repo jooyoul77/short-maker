@@ -1,0 +1,322 @@
+{
+ "recipe_id": "yeouido_real_100_v1",
+ "title": "여의도 실제 OSM 도시 블록 100동+ (시네마틱 부감)",
+ "description": "실제 OpenStreetMap 여의도 건물 617동 캐시에서 180동 압출(파크원333·IFC284·63빌딩249·FKI245·TP220·KRX105 실측 override), 한강·도로 바닥, 사선 Sun, 볼류메트릭 안개, 창문 발광(절차+acg_Facade017 병행), 9:16 부감 카메라. 데이터 © OpenStreetMap contributors (ODbL).",
+ "contract": {
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "frames": 120,
+  "film_transparent": false
+ },
+ "assets_used": [
+  "ph_asphalt_02_2K",
+  "ph_concrete_floor_worn_001_2K",
+  "ph_shanghai_bund_4K",
+  "acg_Facade017_2K-JPG"
+ ],
+ "stages": {
+  "1": [
+   {
+    "block": "s1.scene_base",
+    "params": {
+     "resolution": [
+      1080,
+      1920
+     ],
+     "fps": 30,
+     "frame_range": [
+      1,
+      120
+     ],
+     "unit_scale": 1.0
+    }
+   },
+   {
+    "block": "s1.osm_city_block",
+    "macro_id": "osm_yeouido",
+    "params": {
+     "source": "assets/osm/yeouido_buildings.json",
+     "origin_lat": 37.527,
+     "origin_lon": 126.927,
+     "floor_height": 3.3,
+     "fallback_height": 12.0,
+     "max_buildings": 180,
+     "max_vertices": 100000,
+     "meter_scale": 0.05,
+     "selection": "tallest",
+     "center": true,
+     "apply_landmark_overrides": true,
+     "collection": "OSM_BUILDINGS",
+     "skip_roofs": true,
+     "seed": 4102
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "ground",
+    "params": {
+     "shape": "plane",
+     "dimensions": [
+      360,
+      360,
+      1
+     ],
+     "location": [
+      0,
+      0,
+      -0.02
+     ],
+     "collection": "LM_Street"
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "river",
+    "params": {
+     "shape": "plane",
+     "dimensions": [
+      360,
+      80,
+      1
+     ],
+     "location": [
+      0,
+      100,
+      -0.01
+     ],
+     "collection": "LM_Street"
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "avenue_ns",
+    "params": {
+     "shape": "plane",
+     "dimensions": [
+      1.4,
+      230,
+      1
+     ],
+     "location": [
+      2.5,
+      0,
+      0.01
+     ],
+     "collection": "LM_Street"
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "avenue_ew",
+    "params": {
+     "shape": "plane",
+     "dimensions": [
+      220,
+      1.0,
+      1
+     ],
+     "location": [
+      0,
+      -32,
+      0.012
+     ],
+     "collection": "LM_Street"
+    }
+   }
+  ],
+  "2": [
+   {
+    "block": "s2.city_window_emissive",
+    "macro_id": "city_windows",
+    "params": {
+     "target": "macro/osm_yeouido",
+     "lit_ratio": 0.26,
+     "emission_strength": 2.6,
+     "window_color": "#FFC97A",
+     "frame_color": "#0A1018",
+     "roof_color": "#0B0E13",
+     "window_width_m": 2.2,
+     "floor_height_m": 3.4,
+     "margin_x": 0.14,
+     "margin_y": 0.22,
+     "seed_uv_map": "lm_bid",
+     "facade_asset_id": "acg_Facade017_2K-JPG",
+     "facade_fallback": true,
+     "facade_uv_scale": 0.03,
+     "facade_emission_strength": 0.0,
+     "facade_normal_strength": 0.4,
+     "seed": 4102,
+     "facade_color_tint": "#2E3A4C"
+    }
+   },
+   {
+    "block": "s2.pbr_material",
+    "macro_id": "ground_mat",
+    "params": {
+     "target": "macro/ground",
+     "material_id": "ph_asphalt_02_2K",
+     "projection": "box",
+     "uv_scale": 2.0,
+     "ao_strength": 0.0
+    }
+   },
+   {
+    "block": "s2.pbr_material",
+    "macro_id": "avenue_mat",
+    "params": {
+     "target": "macro/avenue_*",
+     "material_id": "ph_concrete_floor_worn_001_2K",
+     "projection": "box",
+     "uv_scale": 3.0,
+     "ao_strength": 0.3
+    }
+   },
+   {
+    "block": "s2.principled",
+    "macro_id": "river_mat",
+    "params": {
+     "target": "macro/river",
+     "base_color": "#0B1A28",
+     "metallic": 0.0,
+     "roughness": 0.12,
+     "coat_weight": 0.4
+    }
+   }
+  ],
+  "3": [
+   {
+    "block": "s3.color_management",
+    "params": {
+     "view_transform": "AgX",
+     "look": "AgX - Medium High Contrast",
+     "exposure": 0.0,
+     "gamma": 1.0
+    }
+   },
+   {
+    "block": "s3.world_hdri",
+    "params": {
+     "hdri_id": "ph_shanghai_bund_4K",
+     "strength": 0.25,
+     "rotation_deg": 200,
+     "visible_to_camera": true,
+     "background_strength": 0.15
+    }
+   },
+   {
+    "block": "s3.light",
+    "macro_id": "sun_key",
+    "params": {
+     "type": "SUN",
+     "location": [
+      -90,
+      30,
+      42
+     ],
+     "look_at": [
+      0,
+      0,
+      0
+     ],
+     "energy_w": 3.4,
+     "color_temp_k": 5000,
+     "angle_deg": 1.5,
+     "use_shadow": true
+    }
+   },
+   {
+    "block": "s3.volume_fog",
+    "params": {
+     "center": [
+      0,
+      -10,
+      10
+     ],
+     "size": [
+      160,
+      160,
+      50
+     ],
+     "density": 0.009,
+     "anisotropy": 0.55,
+     "color": "#5A6E85",
+     "emission_strength": 0.0,
+     "collection": "LM_Stage3"
+    }
+   },
+   {
+    "block": "s3.eevee",
+    "params": {
+     "taa_samples": 32,
+     "use_raytracing": false,
+     "volumetric_samples": 32,
+     "volumetric_tile_size": "8",
+     "use_shadows": true,
+     "use_volumetric_shadows": false,
+     "motion_blur": false,
+     "volumetric_end": 300.0
+    }
+   }
+  ],
+  "4": [
+   {
+    "block": "s4.camera",
+    "macro_id": "cam_main",
+    "params": {
+     "location": [
+      -12,
+      -50,
+      11.5
+     ],
+     "look_at": [
+      -6,
+      -8,
+      5.0
+     ],
+     "lens_mm": 24,
+     "roll_deg": 0,
+     "clip_start": 0.1,
+     "clip_end": 1200,
+     "set_scene_camera": true
+    }
+   },
+   {
+    "block": "s4.frame_range",
+    "params": {
+     "width": 1080,
+     "height": 1920,
+     "fps": 30,
+     "frame_start": 1,
+     "frame_end": 120,
+     "film_transparent": false,
+     "color_mode": "RGB",
+     "color_depth": "8"
+    }
+   },
+   {
+    "block": "s4.dolly_push",
+    "params": {
+     "camera": "macro/cam_main",
+     "from_to": [
+      [
+       -12,
+       -52,
+       12.0
+      ],
+      [
+       -8,
+       -42,
+       9.5
+      ]
+     ],
+     "frames": [
+      1,
+      120
+     ],
+     "easing": "ease_in_out"
+    }
+   }
+  ]
+ }
+}

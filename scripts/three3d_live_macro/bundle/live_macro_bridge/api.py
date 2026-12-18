@@ -9,6 +9,7 @@ deleted.
 from __future__ import annotations
 
 import fnmatch
+import json
 import math
 from pathlib import Path
 
@@ -650,6 +651,354 @@ class Api:
             except Exception:
                 pass
         return mat
+
+    # ------------------------------------------------------------ osm helpers
+    def json_read(self, path, max_bytes=8 * 1024 * 1024):
+        """Read a JSON file confined to the studio tree (blocks never call open())."""
+        if not isinstance(path, str) or not path.strip():
+            raise BridgeError("E_PARAMS", "json path must be a non-empty string", path="source")
+        p = Path(path)
+        if not p.is_absolute():
+            p = self.cfg.studio / p
+        p = p.resolve()
+        roots = []
+        for r in (self.cfg.studio, self.cfg.assets_dir, self.cfg.root):
+            try:
+                roots.append(Path(r).resolve())
+            except Exception:
+                pass
+        inside = False
+        for r in roots:
+            try:
+                p.relative_to(r)
+                inside = True
+                break
+            except Exception:
+                pass
+        if not inside:
+            raise BridgeError("E_PATH", "json path outside studio: %r" % (path,), path="source")
+        if not p.is_file():
+            raise BridgeError("E_JSON", "json file not found: %s" % p, path="source")
+        if p.stat().st_size > int(max_bytes):
+            raise BridgeError("E_LIMIT", "json file too large: %d bytes" % p.stat().st_size, path="source")
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception as e:  # noqa: BLE001
+            raise BridgeError("E_JSON", "json parse failed: %r" % (e,), path="source")
+
+    def geo_project(self, lat, lon, origin_lat, origin_lon):
+        """Equirectangular local projection (meters): +X east, +Y north."""
+        vals = [float(lat), float(lon), float(origin_lat), float(origin_lon)]
+        if not all(math.isfinite(v) for v in vals):
+            raise BridgeError("E_COORDS", "non-finite lat/lon", path="coords")
+        la, lo, ola, olo = vals
+        if abs(la) > 90.0 or abs(ola) > 90.0:
+            raise BridgeError("E_COORDS", "latitude out of range", path="coords")
+        x = (lo - olo) * 111320.0 * math.cos(math.radians(ola))
+        y = (la - ola) * 110540.0
+        return [x, y]
+
+    def build_extruded_city_mesh(self, name, buildings, meter_scale=1.0):
+        """Extrude many footprints into ONE bpy mesh (caps triangulated, side quads).
+
+        buildings: [{xy:[[x,y]...] meters, height: meters, bid: int}].
+        UV layers: 'UVMap' = real meters (u along perimeter, v = height) for the
+        city window / facade shader; 'lm_bid' carries the building index for hashing.
+        """
+        from mathutils.geometry import tessellate_polygon
+        verts, faces, face_uv, face_bid = [], [], [], []
+        used, skipped = 0, 0
+        s = float(meter_scale)
+        for b in buildings:
+            ring = []
+            for pt in b.get("xy") or []:
+                if isinstance(pt, (list, tuple)) and len(pt) >= 2:
+                    x, y = float(pt[0]), float(pt[1])
+                    if math.isfinite(x) and math.isfinite(y):
+                        ring.append((x, y))
+            if len(ring) > 1 and abs(ring[0][0] - ring[-1][0]) < 1e-9 and abs(ring[0][1] - ring[-1][1]) < 1e-9:
+                ring.pop()
+            if len(ring) < 3 or len(ring) > 512:
+                skipped += 1
+                continue
+            h = float(b.get("height") or 0.0)
+            if not math.isfinite(h) or h <= 0.0:
+                skipped += 1
+                continue
+            n = len(ring)
+            sa = 0.0
+            for i in range(n):
+                x1, y1 = ring[i]
+                x2, y2 = ring[(i + 1) % n]
+                sa += x1 * y2 - x2 * y1
+            if abs(sa) < 2.0:
+                skipped += 1
+                continue
+            if sa < 0.0:
+                ring.reverse()
+            base = len(verts)
+            for (x, y) in ring:
+                verts.append((x * s, y * s, 0.0))
+            for (x, y) in ring:
+                verts.append((x * s, y * s, h * s))
+            tris = tessellate_polygon([[Vector((x, y, 0.0)) for (x, y) in ring]])
+            bid = float(b.get("bid", used))
+            for tri in tris:
+                if len(tri) != 3:
+                    continue
+                ia, ib, ic = int(tri[0]), int(tri[1]), int(tri[2])
+                ax, ay = ring[ia]
+                bx, by = ring[ib]
+                cx, cy = ring[ic]
+                if (bx - ax) * (cy - ay) - (by - ay) * (cx - ax) < 0.0:
+                    ib, ic = ic, ib
+                faces.append((base + n + ia, base + n + ib, base + n + ic))
+                face_uv.append([ring[ia], ring[ib], ring[ic]])
+                face_bid.append((bid, bid, bid))
+                faces.append((base + ia, base + ic, base + ib))
+                face_uv.append([ring[ia], ring[ic], ring[ib]])
+                face_bid.append((bid, bid, bid))
+            u = [0.0]
+            for i in range(n):
+                x1, y1 = ring[i]
+                x2, y2 = ring[(i + 1) % n]
+                u.append(u[-1] + math.hypot(x2 - x1, y2 - y1))
+            for i in range(n):
+                j = (i + 1) % n
+                faces.append((base + i, base + j, base + n + j, base + n + i))
+                face_uv.append([(u[i], 0.0), (u[j], 0.0), (u[j], h), (u[i], h)])
+                face_bid.append((bid, bid, bid, bid))
+            used += 1
+        if not faces:
+            raise BridgeError("E_COORDS", "no valid footprint to extrude")
+        mesh = bpy.data.meshes.new(name + "_mesh")
+        mesh.from_pydata(verts, [], faces)
+        mesh.validate(verbose=False)
+        mesh.update()
+        uv_ok = len(mesh.polygons) == len(face_uv)
+        if uv_ok:
+            uv1 = mesh.uv_layers.new(name="UVMap")
+            uv2 = mesh.uv_layers.new(name="lm_bid")
+            flat1, flat2 = [], []
+            for uvs, bids in zip(face_uv, face_bid):
+                for (uu, vv) in uvs:
+                    flat1.extend((float(uu), float(vv)))
+                for bb in bids:
+                    flat2.extend((float(bb), 0.0))
+            try:
+                uv1.data.foreach_set("uv", flat1)
+                uv2.data.foreach_set("uv", flat2)
+            except Exception:
+                for pi, poly in enumerate(mesh.polygons):
+                    ls = poly.loop_start
+                    for k in range(poly.loop_total):
+                        uv1.data[ls + k].uv = face_uv[pi][k]
+                        uv2.data[ls + k].uv = (face_bid[pi][k], 0.0)
+        return {"mesh": mesh, "buildings": used, "skipped": skipped,
+                "vertices": len(mesh.vertices), "faces": len(mesh.polygons), "uv_ok": uv_ok}
+
+    def _node_math(self, nodes, links, op, a=None, b=None, loc=(0, 0), label=None):
+        n = nodes.new("ShaderNodeMath")
+        n.operation = op
+        n.location = loc
+        if label:
+            n.label = label
+        for idx, val in ((0, a), (1, b)):
+            if val is None:
+                continue
+            if isinstance(val, (int, float)):
+                n.inputs[idx].default_value = float(val)
+            else:
+                links.new(val, n.inputs[idx])
+        return n.outputs[0]
+
+    def _node_mix(self, nodes, links, blend, a, b, fac=None, loc=(0, 0), label=None):
+        n = nodes.new("ShaderNodeMixRGB")
+        n.blend_type = blend
+        n.location = loc
+        if label:
+            n.label = label
+        if isinstance(a, (tuple, list)):
+            n.inputs["Color1"].default_value = tuple(a) + ((1.0,) if len(a) == 3 else ())
+        else:
+            links.new(a, n.inputs["Color1"])
+        if isinstance(b, (tuple, list)):
+            n.inputs["Color2"].default_value = tuple(b) + ((1.0,) if len(b) == 3 else ())
+        else:
+            links.new(b, n.inputs["Color2"])
+        if fac is not None:
+            if isinstance(fac, (int, float)):
+                n.inputs["Fac"].default_value = float(fac)
+            else:
+                links.new(fac, n.inputs["Fac"])
+        return n.outputs["Color"]
+
+    def build_city_window_material(self, name, p, block=None, macro_id=None):
+        """Procedural UV-grid window emission (strength 1.5~4, lit ratio 25~35%)
+        with optional parallel acg_Facade* PBR + emission map wiring."""
+        block = block or self.block_id
+        mat = self.new_material(name, block=block, macro_id=macro_id)
+        nt = mat.node_tree
+        nodes, links = nt.nodes, nt.links
+        bsdf = nodes.get("Principled BSDF")
+        if bsdf is None:
+            raise BridgeError("E_BLOCK", "material node tree missing Principled BSDF")
+        lit_ratio = float(p.get("lit_ratio", 0.28))
+        strength = float(p.get("emission_strength", 2.5))
+        win_w = max(0.2, float(p.get("window_width_m", 1.6)))
+        floor_h = max(0.5, float(p.get("floor_height_m", 3.3)))
+        margin_x = float(p.get("margin_x", 0.14))
+        margin_y = float(p.get("margin_y", 0.22))
+        seed = float(p.get("seed", 4102))
+        win_rgba = hex_to_linear(p.get("window_color", "#FFD9A0"))
+        frame_rgba = hex_to_linear(p.get("frame_color", "#0A1018"))
+        roof_rgba = hex_to_linear(p.get("roof_color", "#0B0E13"))
+        seed_uv = str(p.get("seed_uv_map", "lm_bid"))
+
+        uv = nodes.new("ShaderNodeUVMap")
+        uv.uv_map = "UVMap"
+        uv.location = (-1600, 260)
+        sep = nodes.new("ShaderNodeSeparateXYZ")
+        sep.location = (-1400, 260)
+        links.new(uv.outputs["UV"], sep.inputs["Vector"])
+        u, v = sep.outputs["X"], sep.outputs["Y"]
+
+        cu = self._node_math(nodes, links, "DIVIDE", u, win_w, (-1200, 360), "col")
+        cv = self._node_math(nodes, links, "DIVIDE", v, floor_h, (-1200, 180), "row")
+        fu = self._node_math(nodes, links, "FRACT", cu, None, (-1000, 420), "frac_u")
+        fv = self._node_math(nodes, links, "FRACT", cv, None, (-1000, 240), "frac_v")
+        m1 = self._node_math(nodes, links, "GREATER_THAN", fu, margin_x, (-820, 460), "u_in")
+        m2 = self._node_math(nodes, links, "LESS_THAN", fu, 1.0 - margin_x, (-820, 340), "u_out")
+        m3 = self._node_math(nodes, links, "GREATER_THAN", fv, margin_y, (-820, 220), "v_in")
+        m4 = self._node_math(nodes, links, "LESS_THAN", fv, 1.0 - margin_y, (-820, 100), "v_out")
+        win_mask = self._node_math(nodes, links, "MULTIPLY", self._node_math(nodes, links, "MULTIPLY", m1, m2, (-620, 420)), self._node_math(nodes, links, "MULTIPLY", m3, m4, (-620, 200)), (-440, 300), "window_mask")
+
+        cu_floor = self._node_math(nodes, links, "FLOOR", cu, None, (-1000, 60), "cell_u")
+        cv_floor = self._node_math(nodes, links, "FLOOR", cv, None, (-1000, -60), "cell_v")
+        uvb = nodes.new("ShaderNodeUVMap")
+        uvb.uv_map = seed_uv
+        uvb.location = (-1600, -200)
+        sepb = nodes.new("ShaderNodeSeparateXYZ")
+        sepb.location = (-1400, -200)
+        links.new(uvb.outputs["UV"], sepb.inputs["Vector"])
+        bidz = self._node_math(nodes, links, "ADD", self._node_math(nodes, links, "MULTIPLY", sepb.outputs["X"], 13.0, (-1200, -200)), seed, (-1000, -200), "bid_seed")
+        comb = nodes.new("ShaderNodeCombineXYZ")
+        comb.location = (-800, -100)
+        links.new(cu_floor, comb.inputs["X"])
+        links.new(cv_floor, comb.inputs["Y"])
+        links.new(bidz, comb.inputs["Z"])
+        wn = nodes.new("ShaderNodeTexWhiteNoise")
+        wn.noise_dimensions = "3D"
+        wn.location = (-600, -100)
+        links.new(comb.outputs["Vector"], wn.inputs["Vector"])
+        lit = self._node_math(nodes, links, "LESS_THAN", wn.outputs["Value"], lit_ratio, (-380, -100), "lit")
+
+        geo = nodes.new("ShaderNodeNewGeometry")
+        geo.location = (-1600, -480)
+        gsep = nodes.new("ShaderNodeSeparateXYZ")
+        gsep.location = (-1400, -480)
+        try:
+            links.new(geo.outputs["True Normal"], gsep.inputs["Vector"])
+        except Exception:
+            links.new(geo.outputs["Normal"], gsep.inputs["Vector"])
+        nz = self._node_math(nodes, links, "ABSOLUTE", gsep.outputs["Z"], None, (-1200, -480), "abs_nz")
+        side = self._node_math(nodes, links, "LESS_THAN", nz, 0.5, (-1020, -480), "side_mask")
+        roof_mask = self._node_math(nodes, links, "GREATER_THAN", nz, 0.5, (-1020, -600), "roof_mask")
+        lit_mask = self._node_math(nodes, links, "MULTIPLY", self._node_math(nodes, links, "MULTIPLY", win_mask, lit, (-240, 200)), side, (-60, 120), "lit_window_mask")
+        win_scaled = self._node_math(nodes, links, "MULTIPLY", lit_mask, strength, (120, 120), "strength")
+        em_col = nodes.new("ShaderNodeCombineColor")
+        em_col.location = (480, 160)
+        for ch, idx in (("Red", 0), ("Green", 1), ("Blue", 2)):
+            links.new(self._node_math(nodes, links, "MULTIPLY", win_scaled, win_rgba[idx], (300, 160 - idx * 60), "win_" + ch), em_col.inputs[ch])
+        total_em = em_col.outputs["Color"]
+
+        base_socket = tuple(frame_rgba[:3])
+        rough_val = 0.42
+        metal_val = 0.05
+        facade_used = None
+        maps_used = ["procedural"]
+        facade_id = p.get("facade_asset_id")
+        if facade_id:
+            try:
+                asset = self.resolve_asset(facade_id, kinds=("material",))
+                self.note_asset_used(asset["asset_id"])
+                facade_used = asset["asset_id"]
+                fuv = nodes.new("ShaderNodeTexCoord")
+                fuv.location = (-1600, -860)
+                fmap = nodes.new("ShaderNodeMapping")
+                fmap.location = (-1400, -860)
+                sc = float(p.get("facade_uv_scale", 0.08))
+                fmap.inputs["Scale"].default_value = (sc, sc, sc)
+                links.new(fuv.outputs["UV"], fmap.inputs["Vector"])
+
+                def _img_node(key, colorspace, loc, label):
+                    path = self.map_path(asset, key)
+                    if not path:
+                        return None
+                    img = self.load_image(path, colorspace, block=block, macro_id=macro_id)
+                    n = nodes.new("ShaderNodeTexImage")
+                    n.image = img
+                    n.label = label
+                    n.location = loc
+                    try:
+                        n.projection = "FLAT"
+                    except Exception:
+                        pass
+                    links.new(fmap.outputs["Vector"], n.inputs["Vector"])
+                    return n
+
+                cnode = _img_node("color", "sRGB", (-1100, -760), "facade_color")
+                if cnode is not None:
+                    tint_rgba = hex_to_linear(p.get("facade_color_tint", "#6E7C90"))
+                    base_socket = self._node_mix(nodes, links, "MULTIPLY", cnode.outputs["Color"],
+                                                 (max(0.0, tint_rgba[0]), max(0.0, tint_rgba[1]), max(0.0, tint_rgba[2])),
+                                                 fac=1.0, loc=(-700, -760), label="facade_tint")
+                    maps_used.append("color")
+                rnode = _img_node("roughness", "Non-Color", (-1100, -1020), "facade_rough")
+                if rnode is not None:
+                    links.new(rnode.outputs["Color"], bsdf.inputs["Roughness"])
+                    maps_used.append("roughness")
+                mnode = _img_node("metalness", "Non-Color", (-1100, -1280), "facade_metal")
+                if mnode is not None:
+                    links.new(mnode.outputs["Color"], bsdf.inputs["Metallic"])
+                    maps_used.append("metalness")
+                nnode = _img_node("normal", "Non-Color", (-1100, -1540), "facade_normal")
+                if nnode is not None:
+                    nmap = nodes.new("ShaderNodeNormalMap")
+                    nmap.location = (-750, -1480)
+                    nmap.inputs["Strength"].default_value = float(p.get("facade_normal_strength", 0.6))
+                    links.new(nnode.outputs["Color"], nmap.inputs["Color"])
+                    links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+                    maps_used.append("normal")
+                enode = _img_node("emission", "sRGB", (-1100, -1800), "facade_emission")
+                if enode is not None:
+                    fes = float(p.get("facade_emission_strength", 2.0))
+                    em_solid = nodes.new("ShaderNodeCombineColor")
+                    em_solid.location = (-800, -1800)
+                    for ch in ("Red", "Green", "Blue"):
+                        em_solid.inputs[ch].default_value = fes
+                    fem = self._node_mix(nodes, links, "MULTIPLY", enode.outputs["Color"], em_solid.outputs["Color"], fac=1.0, loc=(480, -200), label="facade_emission_scaled")
+                    total_em = self._node_mix(nodes, links, "ADD", total_em, fem, fac=1.0, loc=(660, 40), label="total_emission")
+                    maps_used.append("emission")
+            except Exception as e:  # noqa: BLE001
+                code = getattr(e, "code", None)
+                if code in ("E_ASSET", "E_LICENSE") and p.get("facade_fallback", True):
+                    self.warn("%s: %s -> procedural windows only" % (code, getattr(e, "message", str(e))))
+                else:
+                    raise
+
+        # roof colour mask: roofs get dark flat colour (no windows)
+        base_after_roof = self._node_mix(nodes, links, "MIX", base_socket, (roof_rgba[0], roof_rgba[1], roof_rgba[2]), fac=roof_mask, loc=(660, 520), label="roof_mix")
+        links.new(base_after_roof, bsdf.inputs["Base Color"])
+        if not any(k in maps_used for k in ("roughness",)):
+            bsdf.inputs["Roughness"].default_value = rough_val
+        if not any(k in maps_used for k in ("metalness",)):
+            bsdf.inputs["Metallic"].default_value = metal_val
+        links.new(total_em, bsdf.inputs["Emission Color"])
+        bsdf.inputs["Emission Strength"].default_value = 1.0
+        return {"mat": mat, "maps_used": maps_used, "facade_asset_id": facade_used,
+                "lit_ratio": lit_ratio, "emission_strength": strength}
 
     # ----------------------------------------------------------------- lights
     def aim(self, obj, target):
