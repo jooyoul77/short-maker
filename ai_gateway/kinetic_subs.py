@@ -171,10 +171,12 @@ def align_to_script(words: list[dict], script: str) -> list[dict]:
 
 
 def clamp_word_starts(words: list[dict], audio: str | Path, *, max_shift: float = 0.9,
-                      hop_sec: float = 0.01, gap_min: float = 0.15, lift_db: float = 8.0) -> list[dict]:
+                      hop_sec: float = 0.01, gap_min: float = 0.15, lift_db: float = 8.0,
+                      search_margin: float = 0.8, silent_frac: float = 0.3) -> list[dict]:
     """whisper 가 앞 무음·앞 단어 꼬리를 단어 start 로 잡은 단어를 실제 말 시작(onset) 쪽으로 늦춘다.
 
     단어 구간 [start, end) 안에서 '침묵(gap_min 이상) → 말소리(gap_min 이상)' 전이가 보이면 그 프레임을 onset 으로 본다.
+    단어 구간의 음성 비율이 30% 미만이면(단어가 거의 무음 위에 놓임) 단어 끝 + search_margin 까지 onset 을 찾는다.
     늦추는 폭은 max_shift(기본 0.9초) 로 제한한다 — 업로드 게이트는 같은 whisper 의 단어 시작을 기준으로
     ±1.0초(SYNC_START_MAX) 안에서 자막과 대조하므로 그 안에 머물러야 게이트를 넘긴다. 늦추기만 하고 앞당기지 않는다.
     short_23 v5: GPU whisper 가 영상 소리에서 '사람이'(25.18↔실제 26.65)·'밝기는'(35.00↔36.85)·'다만'(41.18↔43.05)을
@@ -200,7 +202,9 @@ def clamp_word_starts(words: list[dict], audio: str | Path, *, max_shift: float 
     for w in words:
         s, e = float(w["start"]), float(w["end"])
         i0 = max(0, min(n - 1, int(round(s / hop_sec))))
-        limit = max(i0 + 1, min(n, int(round(e / hop_sec))))
+        i1 = max(i0 + 1, min(n, int(round(e / hop_sec))))
+        frac = float(loud[i0:i1].mean()) if i1 > i0 else 0.0
+        limit = i1 if frac >= silent_frac else min(n, int(round((e + search_margin) / hop_sec)))
         j, silence, onset = i0, 0, None
         while j < limit:
             if loud[j]:
