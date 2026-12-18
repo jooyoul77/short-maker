@@ -5,9 +5,10 @@ CC0 asset bundle under <studio>/assets.
     python build_catalog.py --studio <studio_dir> [--out <catalog.json>]
 
 Scans the real folders (not a hardcoded list):
-  materials/<group>/acg_<ID>_2K-JPG/   ambientCG PBR JPG set
+  materials/<group>/acg_<ID>_2K-JPG/   ambientCG PBR JPG set (incl. RoadLines decals -> opacity map)
   materials/<group>/ph_<id>_2K/        Poly Haven blend + textures bundle
   hdri/<group>/ph_<id>_<RES>.hdr       Poly Haven HDRI
+  models/<category>/<pack>/...         CC0 3D model packs (glb/gltf/fbx/obj/blend) -> one entry per model
 Licenses come from assets/_licenses/LICENSE_MAP.csv (CC0 1.0 Universal -> CC0-1.0).
 """
 from __future__ import annotations
@@ -62,7 +63,8 @@ def _am_cg_asset(assets_dir: Path, d: Path, lic_row: dict):
     maps = {}
     for key, suffix in (("color", "_Color.jpg"), ("normal", "_NormalGL.jpg"), ("roughness", "_Roughness.jpg"),
                         ("metalness", "_Metalness.jpg"), ("ao", "_AmbientOcclusion.jpg"),
-                        ("emission", "_Emission.jpg"), ("displacement", "_Displacement.jpg")):
+                        ("emission", "_Emission.jpg"), ("displacement", "_Displacement.jpg"),
+                        ("opacity", "_Opacity.jpg")):
         hits = [n for n in files if n.endswith(suffix)]
         if hits:
             maps[key] = sorted(hits)[0]
@@ -86,10 +88,12 @@ def _am_cg_asset(assets_dir: Path, d: Path, lic_row: dict):
         "blend": blends[0] if blends else None,
         "sha256": sha,
         "tags": (["material", "pbr", "2k", group, "cc0"]
-                 + (["emissive"] if "emission" in maps else [])),
+                 + (["emissive"] if "emission" in maps else [])
+                 + (["decal"] if "opacity" in maps else [])),
         "has_metalness": "metalness" in maps,
         "has_ao": "ao" in maps,
         "has_emission": "emission" in maps,
+        "has_opacity": "opacity" in maps,
     }
 
 
@@ -162,6 +166,62 @@ def _hdri_asset(assets_dir: Path, p: Path, lic_row: dict):
     }
 
 
+# ---- 3D model packs (models/<category>/<pack>/...) ---------------------------
+MODEL_FORMATS = ("glb", "gltf", "fbx", "obj", "blend")   # primary preference order
+_MODEL_EXT = {"." + f: f for f in MODEL_FORMATS}
+
+
+def _model_assets(assets_dir: Path, pack_dir: Path, lic_row: dict):
+    """One entry per model stem; primary file = glb > gltf > fbx > obj > blend."""
+    category = pack_dir.parent.name
+    pack_id = pack_dir.name
+    lr = lic_row or {}
+    by_stem = {}
+    for p in sorted(pack_dir.rglob("*")):
+        if not p.is_file():
+            continue
+        fmt = _MODEL_EXT.get(p.suffix.lower())
+        if not fmt:
+            continue
+        by_stem.setdefault(p.stem, {})[fmt] = p
+    entries = []
+    for stem in sorted(by_stem, key=lambda s: s.lower()):
+        fmt_map = by_stem[stem]
+        primary_fmt = next((f for f in MODEL_FORMATS if f in fmt_map), None)
+        if primary_fmt is None:
+            continue
+        primary = fmt_map[primary_fmt]
+        tags = ["model", category, pack_id, "cc0"]
+        if category == "vehicles":
+            tags.append("vehicle")
+        elif category == "roads":
+            tags.append("road")
+        for tok in re.split(r"[-_. ]+", stem.lower()):
+            if tok and tok not in tags:
+                tags.append(tok)
+        entries.append({
+            "asset_id": "%s_%s" % (pack_id, stem),
+            "kind": "model",
+            "category": category,
+            "pack": pack_id,
+            "name": stem,
+            "source": lr.get("source") or "",
+            "source_url": lr.get("source_url") or "",
+            "license": _norm_license(lr.get("license") or "CC0 1.0 Universal"),
+            "attribution_required": False,
+            "attribution": None,
+            "format": primary_fmt,
+            "path": primary.relative_to(assets_dir).as_posix(),
+            "bytes": primary.stat().st_size,
+            "sha256": _sha256(primary),
+            "formats": {f: fmt_map[f].relative_to(assets_dir).as_posix()
+                        for f in MODEL_FORMATS if f in fmt_map},
+            "author": lr.get("author") or "",
+            "tags": tags,
+        })
+    return entries
+
+
 def build_catalog(studio: Path) -> dict:
     assets_dir = (studio / "assets").resolve()
     lic = _load_license_map(assets_dir)
@@ -185,6 +245,30 @@ def build_catalog(studio: Path) -> dict:
         for p in sorted(hdri_dir.glob("*/*.hdr")):
             rel = p.relative_to(assets_dir).as_posix()
             assets.append(_hdri_asset(assets_dir, p, lic.get(rel)))
+    model_packs = []
+    models_dir = assets_dir / "models"
+    if models_dir.is_dir():
+        for pack_dir in sorted(p for p in models_dir.glob("*/*") if p.is_dir()):
+            rel_pack = pack_dir.relative_to(assets_dir).as_posix()
+            entries = _model_assets(assets_dir, pack_dir, lic.get(rel_pack))
+            if not entries:
+                continue
+            assets.extend(entries)
+            fmts = {}
+            for e in entries:
+                for f in e["formats"]:
+                    fmts[f] = fmts.get(f, 0) + 1
+            first = entries[0]
+            model_packs.append({
+                "pack": pack_dir.name,
+                "category": pack_dir.parent.name,
+                "path": rel_pack,
+                "models": len(entries),
+                "formats": fmts,
+                "source": first.get("source") or "",
+                "source_url": first.get("source_url") or "",
+                "license": first.get("license") or "",
+            })
     assets.sort(key=lambda a: (a["kind"], a["asset_id"]))
     return {
         "schema": "lm_assets_v1",
@@ -195,6 +279,7 @@ def build_catalog(studio: Path) -> dict:
             "allowed": ["CC0-1.0", "CC-BY-4.0"],
             "blocked": ["CC-BY-NC*", "CC-BY-ND*", "CC-BY-SA*", "Editorial", "unknown"],
         },
+        "model_packs": model_packs,
         "assets": assets,
     }
 
