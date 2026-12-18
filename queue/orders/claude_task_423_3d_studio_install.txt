@@ -1,0 +1,9 @@
+DIRECT_SCRIPT: scripts/three3d_studio_install.py
+DIRECT_ARGS: []
+DIRECT_TIMEOUT: 5400
+DIRECT_NAME: three3d_studio_install
+
+#423 3D 스튜디오 D: 설치 — Blender 5.2.6 LTS + MPFB 2.0.18 + MakeHuman system assets(CC0) + 1일차 스모크 S1~S5
+- 대상: 집 PC `D:\tools\3d-studio` 만 사용 (C: 대용량 설치·캐시 금지)
+- 설계: `downloads/3d_mvp_plan.md` §2 (환경 고정·1일차 스모크 S1~S5) / 주열님 지시(2026-12-18)
+- 실행: `scripts/three3d_studio_install.py` (직행 레인·클로드 $0·멱등)
