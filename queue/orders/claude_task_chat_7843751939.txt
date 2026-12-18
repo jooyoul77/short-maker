@@ -1,0 +1,8 @@
+# 작업 (GitHub 채팅방 댓글 #7843751939에서 접수)
+
+① 목표: 어떤 무료 모델(gemini·groq·ollama 등)이 코딩을 맡든 똑같은 실사 건물 기준으로 짜도록 단일 규격서 `3D_BUILDING_SPEC.md`를 작성·잠금한다.
+② 바꿀 대상: `docs/reports/457_youtube_6_study.md`의 핵심 규칙(창 가로·세로 비율 수치화, Max Hay 층 1개 Array 적층 + 상·하단 변주, Metallic+Transparent 50:50 노이즈 범프 유리, 옥탑 Inset·내부 차단 큐브, YakovlevArt 기단·여백 규칙, Dude Blender 법선·Apply Scale 점검)을 반영한 `3D_BUILDING_SPEC.md` 신설 및 워커/프롬프트 참조 연결.
+③ 하지 말 것: 기존 `clay_v1/v2` 청사진, `night_v1`, 작동 중인 쇼츠/블렌더 코드 임의 수정 금지.
+④ 완료 기준: `3D_BUILDING_SPEC.md` 커밋 후 앞으로 건물 1동 및 후속 3D 주문 시 무료 모델들이 해당 규격서를 참조하도록 연결 완료 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
