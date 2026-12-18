@@ -37,11 +37,24 @@ export type NewsShot = {
   stats: NewsStat[];
   chart: NewsChart | null;
   photo: "real" | "graphic";
-  background: {kind: "still"; asset?: string | null; kenburns: [number, number]};
+  /** background.kind "still" = 정지 그림(kenburns), "video" = 투명/일반 영상 배경(예: 3D 디오라마 WebM). */
+  background: {
+    kind: "still" | "video";
+    asset?: string | null;
+    kenburns?: [number, number];
+    /** kind==="video": 반복 재생 여부(기본 false: 컷 길이만큼만 재생). */
+    loop?: boolean;
+    /** kind==="video": 음소거(기본 true — 나레이션은 props.audio 가 맡는다). */
+    muted?: boolean;
+  };
   line?: string;
   subtitle?: {text: string} | null;
   /** 차트 없는 컷에 띄우는 짧은 키워드 칩(선택). 없으면 chiron을 ' · ' 기준으로 쪼개 쓴다. */
   keywords?: string[];
+  /** 컷 종류 라벨 재정의(선택, 예: "3D 디오라마 · 미니어처 컷"). 없으면 photo 기준 기본 라벨. */
+  tag?: string | null;
+  /** 컷별 출처 줄 재정의(선택). "" 면 그 컷에서 출처 줄을 숨긴다(3D 디오라마 위 글자 겹침 방지). */
+  source?: string | null;
 };
 
 export type NewsPalette = {

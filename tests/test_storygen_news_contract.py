@@ -96,3 +96,16 @@ def test_07_audio_prop_is_wired_to_remotion_audio():
     # 기본값은 무음(audio.file null / muted true) — 기본 props 와 계약 테스트(test_03)가 audio 키를 요구한다.
     f = json.loads(_src(DEFAULTS))
     assert f["audio"]["file"] is None and f["audio"]["muted"] is True
+
+
+def test_08_video_background_slot_for_diorama_and_shot_overrides():
+    """3D 디오라마 통합 슬롯: background.kind="video"(알파 WebM) + 컷별 tag/source 재정의."""
+    s = _src(COMPONENT)
+    h = _src(HELPERS)
+    assert 'kind: "still" | "video"' in h
+    assert "OffthreadVideo" in s and "Sequence" in s
+    assert 's.background?.kind === "video"' in s
+    assert "shot.tag" in s and "shot.source" in s
+    # 영상 배경 컷은 dioramaScrim(피사체 창을 거의 덮지 않음)을 쓴다.
+    assert "dioramaScrim" in s
+

@@ -1,5 +1,5 @@
 import React from "react";
-import {Audio, Img, staticFile, useCurrentFrame, useVideoConfig} from "remotion";
+import {Audio, Img, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig} from "remotion";
 import {FONT} from "../util";
 import {
   FALLBACK_PALETTE,
@@ -57,8 +57,9 @@ export const StoryGenNews: React.FC<NewsProps> = (props) => {
   const kicker = (props.kicker || "").trim();
   const brand = (props.brand || "").trim();
   const real = (shot?.photo ?? "real") === "real";
-  const chartSource = shot?.chart?.source || props.source || "";
+  const chartSource = shot?.chart?.source || (shot && shot.source !== undefined ? (shot.source || "") : (props.source || ""));
   const hasChart = Boolean(shot?.chart && (shot.chart.series?.length ?? 0) >= 2);
+  const dioramaBg = shot?.background?.kind === "video";
   const stats = shot?.stats || [];
   // 계약 좌표가 치론과 겹치는 경우(가로 레이아웃) 카드가 치론을 덮지 않게 높이만 줄인다(좌표는 그대로).
   const statsGapToChiron = layout.chiron[1] - layout.stats[1];
@@ -80,11 +81,15 @@ export const StoryGenNews: React.FC<NewsProps> = (props) => {
   const statsBottom = statsRect[1] + statsRect[3];
   const gstop = (px: number, a: number) => `${rgba(palette.bg, a)} ${Math.round(px)}px`;
   const clearScrim = `linear-gradient(180deg, ${gstop(0, 0.86)}, ${gstop(headBottom * 0.45, 0.72)}, ${gstop(headBottom, 0.42)}, ${gstop(chartTop, 0.14)}, ${gstop(chartMid, 0.1)}, ${gstop(chartBottom - (chartBottom - chartTop) * 0.12, 0.32)}, ${gstop(chartBottom, 0.72)}, ${gstop(Math.max(chartBottom + 20, stats.length ? statsBottom + 40 : layout.chiron[1] - 200), 0.92)}, ${gstop(layout.chiron[1], 1)}, ${palette.bg} 100%)`;
+  // 영상 배경(3D 디오라마) 컷: 피사체 창(520~1620)을 거의 덮지 않고 위·아래 글자 자리만 어둡게 한다.
+  const dioramaScrim = `linear-gradient(180deg, ${gstop(0, 0.86)}, ${gstop(headBottom * 0.45, 0.72)}, ${gstop(headBottom, 0.36)}, ${gstop(chartTop, 0.04)}, ${gstop(1500, 0.04)}, ${gstop(1620, 0.5)}, ${gstop(layout.chiron[1], 0.97)}, ${palette.bg} 100%)`;
   const scrim = hasChart
     ? real
       ? `linear-gradient(180deg, ${rgba(palette.bg, 0.8)} 0%, ${rgba(palette.bg, 0.46)} ${H * 0.18}px, ${rgba(palette.bg, 0.5)} ${H * 0.33}px, ${rgba(palette.bg, 0.78)} ${H * 0.47}px, ${rgba(palette.bg, 0.93)} ${H * 0.58}px, ${palette.bg} ${H * 0.67}px, ${palette.bg} 100%)`
       : `linear-gradient(180deg, ${rgba(palette.bg, 0.86)} 0%, ${rgba(palette.bg, 0.72)} ${H * 0.24}px, ${rgba(palette.bg, 0.9)} ${H * 0.44}px, ${palette.bg} ${H * 0.6}px, ${palette.bg} 100%)`
-    : clearScrim;
+    : dioramaBg
+      ? dioramaScrim
+      : clearScrim;
 
   const kickerA = ramp(local, 0, 8);
   const headA = ramp(local, 0, 8);
@@ -267,6 +272,7 @@ export const StoryGenNews: React.FC<NewsProps> = (props) => {
       ) : null}
 
       {/* 출처 줄 */}
+      {chartSource.trim() ? (
       <div
         style={{
           ...rectStyle(layout.source),
@@ -292,6 +298,7 @@ export const StoryGenNews: React.FC<NewsProps> = (props) => {
           {chartSource}
         </span>
       </div>
+      ) : null}
 
       {/* 숫자 카드 */}
       <StatCards
@@ -322,8 +329,8 @@ export const StoryGenNews: React.FC<NewsProps> = (props) => {
             whiteSpace: "nowrap",
           }}
         >
-          <span style={{width: 10, height: 10, display: "inline-block", background: real ? palette.accent : palette.sub}} />
-          {real ? "이미지 · 실사 컷" : "이미지 · 그래픽 컷"}
+          <span style={{width: 10, height: 10, display: "inline-block", background: (shot.tag || real) ? palette.accent : palette.sub}} />
+          {shot.tag || (real ? "이미지 · 실사 컷" : "이미지 · 그래픽 컷")}
         </div>
       ) : null}
 
@@ -431,6 +438,22 @@ const Backgrounds: React.FC<{
       const [f0, f1] = s.frames;
       const op = i === 0 ? 1 : clamp01((frame - (f0 - tf)) / tf);
       if (op <= 0) return null;
+      // 영상 배경(예: 3D 디오라마 알파 WebM): 컷 시작 f0 에서 0프레임부터 재생하고 컷 길이만큼 보여 준다.
+      if (s.background?.kind === "video" && s.background?.asset) {
+        const vrel = props.assets?.[s.background.asset] ?? s.background.asset;
+        const vdur = Math.max(1, f1 - f0);
+        return (
+          <Sequence key={`${s.id}-${i}-video`} from={f0} durationInFrames={vdur} layout="none">
+            <div style={{position: "absolute", inset: 0, width: W, height: H, overflow: "hidden"}}>
+              <OffthreadVideo
+                src={staticFile(vrel)}
+                muted={s.background?.muted !== false}
+                style={{position: "absolute", left: 0, top: 0, width: W, height: H, objectFit: "cover"}}
+              />
+            </div>
+          </Sequence>
+        );
+      }
       const [kb0, kb1] = s.background?.kenburns || [1, 1.06];
       const dur = Math.max(1, f1 - f0);
       const t = clamp01((frame - f0) / dur);

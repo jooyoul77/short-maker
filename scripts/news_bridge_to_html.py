@@ -183,10 +183,32 @@ def build_props_from_bridge(bridge: dict, asset_dirs: list[Path], remotion_dir: 
         chiron = news.get("chiron") or None
 
         asset_rel = None
-        img = resolve_shot_image(shot, asset_dirs)
-        if img is None:
+        video_rel = None
+        bg_spec = news.get("background") if isinstance(news.get("background"), dict) else {}
+        if bg_spec.get("kind") == "video":
+            vname = str(bg_spec.get("asset") or "").strip()
+            vsrc = None
+            if vname:
+                for d in asset_dirs:
+                    p = Path(d) / vname
+                    if p.is_file():
+                        vsrc = p
+                        break
+            if vsrc is None:
+                warnings.append(f"컷 {index + 1}: 영상 배경을 찾지 못했습니다 ({vname or 'asset 없음'})")
+            else:
+                vsafe = re.sub(r"[^\w.\-]", "_", vsrc.name, flags=re.ASCII)[-40:]
+                video_rel = f"news_{slug}/{index + 1:02d}_{vsafe}"
+                vtarget = public_dir / f"news_{slug}" / f"{index + 1:02d}_{vsafe}"
+                vtarget.parent.mkdir(parents=True, exist_ok=True)
+                if vsrc.resolve() != vtarget.resolve():
+                    shutil.copyfile(vsrc, vtarget)
+                asset_map[video_rel] = video_rel
+                staged.append({"shot": index + 1, "from": str(vsrc), "to": video_rel})
+        img = None if video_rel else resolve_shot_image(shot, asset_dirs)
+        if img is None and not video_rel:
             warnings.append(f"컷 {index + 1}: 그림을 찾지 못했습니다 (assetId={shot.get('still', {}).get('assetId') if isinstance(shot.get('still'), dict) else None})")
-        else:
+        elif img is not None:
             safe = re.sub(r"[^\w.\-]", "_", img.name, flags=re.ASCII)[-40:]
             fname = f"{index + 1:02d}_{safe}"
             asset_rel = f"news_{slug}/{fname}"
@@ -214,11 +236,17 @@ def build_props_from_bridge(bridge: dict, asset_dirs: list[Path], remotion_dir: 
             "stats": stats,
             "chart": chart,
             "photo": news.get("photo") or "real",
-            "background": {"kind": "still", "asset": asset_rel, "kenburns": [1, 1.06]},
+            "background": ({"kind": "video", "asset": video_rel, "muted": bool(bg_spec.get("muted", True)),
+                            "loop": bool(bg_spec.get("loop", False))} if video_rel
+                           else {"kind": "still", "asset": asset_rel, "kenburns": [1, 1.06]}),
             "line": shot.get("line") or "",
             "subtitle": {"text": sub.get("text")} if sub and sub.get("text") else None,
             "keywords": keyword_chips(chiron, headline, news.get("keywords")),
         }
+        if news.get("tag"):
+            entry["tag"] = str(news.get("tag"))
+        if "source" in news:
+            entry["source"] = news.get("source") or ""
         shots_out.append(entry)
 
     total = round(cursor, 1)
@@ -468,7 +496,7 @@ def render_html(props: dict, *, bridge: dict | None, frames: list[dict],
         fr = shot.get("frames") or [0, 0]
         dur = shot.get("duration")
         photo = shot.get("photo") or "real"
-        photo_kr = "실사 컷" if photo == "real" else "그래픽 컷"
+        photo_kr = shot.get("tag") or ("실사 컷" if photo == "real" else "그래픽 컷")
         bshot = bridge_shots[i] if i < len(bridge_shots) and isinstance(bridge_shots[i], dict) else {}
         is_chart = bool(shot.get("chart") and len(shot.get("chart", {}).get("series") or []) >= 2)
         chips = shot.get("keywords") if isinstance(shot.get("keywords"), list) else keyword_chips(
@@ -496,7 +524,8 @@ def render_html(props: dict, *, bridge: dict | None, frames: list[dict],
         line = shot.get("line") or (bshot.get("line") if isinstance(bshot, dict) else "") or ""
         desc = bshot.get("description") if isinstance(bshot, dict) else None
         scene = bshot.get("scene") if isinstance(bshot, dict) else None
-        bg_asset = (shot.get("background") or {}).get("asset") or "—"
+        bg_obj = shot.get("background") or {}
+        bg_asset = (bg_obj.get("asset") or "—") + ("  (영상 배경 · 투명 WebM, kind=video)" if bg_obj.get("kind") == "video" else "")
         frame_note = f.get("note") or ""
 
         card = f"""
