@@ -9059,12 +9059,18 @@
     "qk_8fa9025ade589bfc": {
       "name": "claude_task_454_github_chat_room.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:26384:2026-12-18T04:09:45",
+        "pid": 26384,
+        "acquired_at": "2026-12-18 22:27:51",
+        "expires_at": "2026-12-18 22:37:51",
+        "renewed_at": "2026-12-18 22:27:51"
+      },
       "created_at": "2026-12-18 22:24:20",
-      "updated_at": "2026-12-18 22:24:20",
+      "updated_at": "2026-12-18 22:27:51",
       "pending_since": "2026-12-18 22:24:20",
       "next_retry_at": null,
       "last_error": null,
