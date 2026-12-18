@@ -8458,29 +8458,32 @@
     "qk_0fe4bcdb44d92c2a": {
       "name": "claude_task_436_yeouido_v2_relight.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:26384:2026-12-18T04:09:45",
-        "pid": 26384,
-        "acquired_at": "2026-12-18 19:01:50",
-        "expires_at": "2026-12-18 19:11:50",
-        "renewed_at": "2026-12-18 19:01:50"
-      },
+      "lease": null,
       "created_at": "2026-12-18 19:01:48",
-      "updated_at": "2026-12-18 19:01:50",
+      "updated_at": "2026-12-18 19:02:23",
       "pending_since": "2026-12-18 19:01:48",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 30,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261218-190153_claude_task_436_yeouido_v2_relight_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-18 19:02:23"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-18 18:58:52"
+    "last_success_at": "2026-12-18 19:02:23"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
