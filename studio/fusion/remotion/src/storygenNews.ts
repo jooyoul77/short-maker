@@ -40,6 +40,8 @@ export type NewsShot = {
   background: {kind: "still"; asset?: string | null; kenburns: [number, number]};
   line?: string;
   subtitle?: {text: string} | null;
+  /** 차트 없는 컷에 띄우는 짧은 키워드 칩(선택). 없으면 chiron을 ' · ' 기준으로 쪼개 쓴다. */
+  keywords?: string[];
 };
 
 export type NewsPalette = {
@@ -108,7 +110,7 @@ export type NewsProps = {
   layout: NewsLayout;
   shots: NewsShot[];
   assets: Record<string, string>;
-  audio?: {file: string | null; muted: boolean};
+  audio?: {file: string | null; muted: boolean; url?: string; duration_s?: number};
   warnings?: string[];
   outDir?: string | null;
 };
@@ -295,6 +297,31 @@ export const similarText = (a: string, b: string, threshold = 0.5) => {
     if (B.has(g)) hit += 1;
   });
   return hit / A.size >= threshold;
+};
+
+/**
+ * 차트 없는 컷에 띄우는 짧은 키워드 칩(2~3단어).
+ * - `shot.keywords`가 있으면 그대로 쓴다(StoryGen이 컷별로 넘겨줄 수 있는 선택 필드).
+ * - 없으면 `chiron`을 띄어쓰기 있는 구분자(' · ', ' | ', ' / ')로 쪼개 쓴다.
+ *   예: "왜 올랐나 · AI·반도체" → ["왜 올랐나", "AI·반도체"]. chiron이 없으면 헤드라인 1개.
+ * 화면에 긴 나레이션 문장을 다시 쓰지 않기 위한 용도다.
+ */
+export const keywordChips = (shot: NewsShot | null, max = 3): string[] => {
+  if (!shot) return [];
+  const explicit = Array.isArray(shot.keywords)
+    ? shot.keywords.map((k) => String(k || "").trim()).filter(Boolean)
+    : [];
+  if (explicit.length) return explicit.slice(0, max);
+  const chiron = String(shot.chiron || "").trim();
+  if (!chiron) {
+    const head = String(shot.headline || "").trim();
+    return head ? [head] : [];
+  }
+  const parts = chiron
+    .split(/\s+[·•|/]\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return (parts.length ? parts : [chiron]).slice(0, max);
 };
 
 /** 배너(헤드라인)와 같은 말을 반복하는 문장은 덜어 낸다. 숫자가 든 문장은 정보가 있으므로 남긴다. */

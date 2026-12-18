@@ -33,8 +33,9 @@ npx remotion render src/index.ts StoryGenNews <renderDir>/<slug>.mp4 \
 - 배경은 `frames` 기준으로만 크로스페이드(transition_frames). 글자는 컷 시작 프레임에서 바로 뜬다(빈 프레임 방지).
 - `photo: "real"` → 사진을 전면에 두고 상·하 스크림, 하단에 `이미지 · 실사 컷` 표시.
   `photo: "graphic"` → 그림을 흐린 질감(45%)으로 깔고 패널 위주로, `이미지 · 그래픽 컷`.
-- 차트가 없는 컷은 `layout.chart` 자리에 `line`(나레이션) 문장 패널을 놓는다(문장 새로 쓰지 않음,
-  배너와 같은 문장은 덜어 낸다). 남는 것이 브랜드·출처뿐이면 서명 카드.
+- 차트가 없는 컷은 사진을 가리던 긴 문장 패널(KeyLine)을 없애고 사진 전면 + 짧은 키워드 칩만 얹는다
+  (`docs/reports/news_html_mock_and_voice_20261218.md` 에서 변경 — 이 문서 작성 후 갱신). `props.audio` 가
+  있으면 `<Audio>` 로 음성 트랙을 재생한다.
 - 숫자·퍼센트는 강조색, 하락(−)은 경고색. 축 눈금·축 숫자는 그리지 않는다.
 
 ## 검증 (2026-12-18, 워크스페이스)
@@ -48,4 +49,5 @@ npx remotion render src/index.ts StoryGenNews <renderDir>/<slug>.mp4 \
 
 - StoryGen `newsProps.js`의 `LAYOUTS['16:9']`는 `stats`(848~998)가 `chiron`(916~996)·
   `ticker`(1002~1056)와 겹친다. 렌더러는 높이를 줄여 피해 가지만, 근본 수정은 StoryGen 쪽 좌표 조정이 필요하다.
-- `voice_studio`가 붙기 전까지는 `--muted` 렌더가 기본이다(화면 글자로만 정보를 전달).
+- `voice_studio` 가 붙기 전까지는 `--muted` 렌더가 기본이다(화면 글자로만 정보를 전달).
+  (후속: `props.audio` 재생 연결 완료 — `docs/reports/news_html_mock_and_voice_20261218.md`.)

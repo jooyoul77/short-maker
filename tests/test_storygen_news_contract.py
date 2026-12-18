@@ -73,3 +73,26 @@ def test_05_chart_has_no_axis_numbers():
     assert "pathLength" in s  # 라인 차트 드로잉
     for forbidden in ("axis", "tickLabel", "yTicks"):
         assert forbidden not in s
+
+
+def test_06_chartless_cut_drops_long_keyline_box_and_shows_keyword_chips():
+    """차트 없는 컷: 긴 '포인트' 문장 패널(KeyLine)을 없애고 사진 전면 + 짧은 키워드 칩만 둔다."""
+    s = _src(COMPONENT)
+    assert "KeyLine" not in s
+    assert "포인트" not in s
+    assert "keywordChips" in s
+    assert "chips" in s
+    h = _src(HELPERS)
+    assert "export const keywordChips" in h
+    assert "shot.keywords" in h
+
+
+def test_07_audio_prop_is_wired_to_remotion_audio():
+    """voice_studio 계약: props.audio {file, url, muted, duration_s} → <Audio src={staticFile(file)} />."""
+    s = _src(COMPONENT)
+    assert "<Audio src={staticFile(audioFile)}" in s
+    assert "props.audio" in s
+    assert "muted" in s
+    # 기본값은 무음(audio.file null / muted true) — 기본 props 와 계약 테스트(test_03)가 audio 키를 요구한다.
+    f = json.loads(_src(DEFAULTS))
+    assert f["audio"]["file"] is None and f["audio"]["muted"] is True

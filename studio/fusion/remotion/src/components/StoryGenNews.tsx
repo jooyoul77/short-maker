@@ -1,5 +1,5 @@
 import React from "react";
-import {Img, staticFile, useCurrentFrame, useVideoConfig} from "remotion";
+import {Audio, Img, staticFile, useCurrentFrame, useVideoConfig} from "remotion";
 import {FONT} from "../util";
 import {
   FALLBACK_PALETTE,
@@ -17,7 +17,7 @@ import {
   rgba,
   safeMargins,
   shotAt,
-  pruneLine,
+  keywordChips,
   textWidth,
   toneColor,
   transitionFrames,
@@ -32,6 +32,8 @@ import {StoryGenNewsChart} from "./StoryGenNewsChart";
  * - 축 눈금·축 숫자를 그리지 않는다(뉴스판 규칙). 값 라벨·항목 이름·출처만 남긴다.
  * - 컷 배경/내용은 `frames`로만 전환한다(드리프트 없음). 배경만 크로스페이드, 글자는 컷 시작에 맞춰 올라온다.
  * - `photo: "real"`은 사진을 주인공으로(전면 + 스크림 + 하단 라벨), `"graphic"`은 그림을 흐린 질감으로 깔고 패널 위주로.
+ * - 차트가 없는 컷은 사진을 가리던 긴 문장 패널을 두지 않는다. 사진이 화면을 채우고, 짧은 키워드 칩만 얹는다.
+ * - `props.audio.file`이 있고 `muted: false`면(voice_studio가 넘긴 음성 트랙) `<Audio>`로 실제 재생한다.
  */
 export const StoryGenNews: React.FC<NewsProps> = (props) => {
   const frame = useCurrentFrame();
@@ -64,10 +66,25 @@ export const StoryGenNews: React.FC<NewsProps> = (props) => {
   const statsRect: Rect = [layout.stats[0], layout.stats[1], layout.stats[2], statsH];
   const statsCompact = statsH < 120;
   const showShotTag = statsGapToChiron < 0 || layout.chiron[1] - (layout.stats[1] + statsH) >= 46;
-  // 배너와 같은 말을 패널에 또 쓰지 않는다(중복 문장만 덜어 낸다).
-  const panelText = pruneLine(shot?.line || "", headlineText);
-  const showKeyLine = Boolean(!hasChart && panelText);
-  const showSignOff = !hasChart && !showKeyLine && stats.length === 0;
+  // 차트 없는 컷: 긴 나레이션 문장 박스 대신 사진을 전면에 두고 짧은 키워드 칩만 띄운다.
+  const chips = !hasChart ? keywordChips(shot, 3) : [];
+  // 음성 트랙(voice_studio 계약): { file, url, muted, duration_s }. file은 public/ 기준 상대 경로.
+  const audioFile = props.audio && !props.audio.muted && props.audio.file ? props.audio.file : null;
+
+  // 스크림 — 차트가 있는 컷은 기존처럼 차트 영역이 배경을 덮고,
+  // 차트가 없는 컷은 실사/그래픽 그림이 화면 끝까지 보이도록 중간을 밝게 둔다(위·아래 글자만 어둡게).
+  const headBottom = layout.headline[1] + layout.headline[3];
+  const chartTop = layout.chart[1];
+  const chartBottom = layout.chart[1] + layout.chart[3];
+  const chartMid = chartTop + (chartBottom - chartTop) * 0.58;
+  const statsBottom = statsRect[1] + statsRect[3];
+  const gstop = (px: number, a: number) => `${rgba(palette.bg, a)} ${Math.round(px)}px`;
+  const clearScrim = `linear-gradient(180deg, ${gstop(0, 0.86)}, ${gstop(headBottom * 0.45, 0.72)}, ${gstop(headBottom, 0.42)}, ${gstop(chartTop, 0.14)}, ${gstop(chartMid, 0.1)}, ${gstop(chartBottom - (chartBottom - chartTop) * 0.12, 0.32)}, ${gstop(chartBottom, 0.72)}, ${gstop(Math.max(chartBottom + 20, stats.length ? statsBottom + 40 : layout.chiron[1] - 200), 0.92)}, ${gstop(layout.chiron[1], 1)}, ${palette.bg} 100%)`;
+  const scrim = hasChart
+    ? real
+      ? `linear-gradient(180deg, ${rgba(palette.bg, 0.8)} 0%, ${rgba(palette.bg, 0.46)} ${H * 0.18}px, ${rgba(palette.bg, 0.5)} ${H * 0.33}px, ${rgba(palette.bg, 0.78)} ${H * 0.47}px, ${rgba(palette.bg, 0.93)} ${H * 0.58}px, ${palette.bg} ${H * 0.67}px, ${palette.bg} 100%)`
+      : `linear-gradient(180deg, ${rgba(palette.bg, 0.86)} 0%, ${rgba(palette.bg, 0.72)} ${H * 0.24}px, ${rgba(palette.bg, 0.9)} ${H * 0.44}px, ${palette.bg} ${H * 0.6}px, ${palette.bg} 100%)`
+    : clearScrim;
 
   const kickerA = ramp(local, 0, 8);
   const headA = ramp(local, 0, 8);
@@ -77,16 +94,9 @@ export const StoryGenNews: React.FC<NewsProps> = (props) => {
 
   return (
     <div style={{position: "absolute", inset: 0, width: W, height: H, background: palette.bg, overflow: "hidden", fontFamily: FONT}}>
+      {audioFile ? <Audio src={staticFile(audioFile)} /> : null}
       <Backgrounds shots={shots} frame={frame} props={props} palette={palette} W={W} H={H} tf={tf} />
-      <div
-        style={{
-          position: "absolute",
-          inset: 0,
-          background: real
-            ? `linear-gradient(180deg, ${rgba(palette.bg, 0.8)} 0%, ${rgba(palette.bg, 0.46)} ${H * 0.18}px, ${rgba(palette.bg, 0.5)} ${H * 0.33}px, ${rgba(palette.bg, 0.78)} ${H * 0.47}px, ${rgba(palette.bg, 0.93)} ${H * 0.58}px, ${palette.bg} ${H * 0.67}px, ${palette.bg} 100%)`
-            : `linear-gradient(180deg, ${rgba(palette.bg, 0.86)} 0%, ${rgba(palette.bg, 0.72)} ${H * 0.24}px, ${rgba(palette.bg, 0.9)} ${H * 0.44}px, ${palette.bg} ${H * 0.6}px, ${palette.bg} 100%)`,
-        }}
-      />
+      <div style={{position: "absolute", inset: 0, background: scrim}} />
       <div
         style={{
           position: "absolute",
@@ -212,17 +222,47 @@ export const StoryGenNews: React.FC<NewsProps> = (props) => {
         </div>
       ) : null}
 
-      {/* 차트가 없는 컷: 같은 자리에 핵심 문장 패널(나레이션 line만 쓴다) */}
-      {showKeyLine && shot?.line ? (
-        <div style={{...rectStyle(layout.chart), opacity: 0.88 + 0.12 * chartA, transform: `translateY(${12 * (1 - chartA)}px)`}}>
-          <KeyLine rect={[0, 0, layout.chart[2], layout.chart[3]]} text={panelText} palette={palette} local={local} />
-        </div>
-      ) : null}
-
-      {/* 남은 것이 브랜드·출처뿐인 컷(마무리): 빈 사각형 대신 서명 카드 */}
-      {showSignOff ? (
-        <div style={{...rectStyle(layout.chart), opacity: 0.88 + 0.12 * chartA, transform: `translateY(${12 * (1 - chartA)}px)`}}>
-          <SignOff rect={[0, 0, layout.chart[2], layout.chart[3]]} brand={brand} source={props.source || ""} palette={palette} />
+      {/* 차트가 없는 컷: 긴 문장 박스를 없애 사진을 전면에 두고, 짧은 키워드 칩만 얹는다 */}
+      {!hasChart && chips.length ? (
+        <div
+          style={{
+            ...rectStyle(layout.chart),
+            display: "flex",
+            flexWrap: "wrap",
+            alignContent: "flex-start",
+            alignItems: "flex-start",
+            gap: 14,
+            opacity: 0.9 + 0.1 * chartA,
+            transform: `translateY(${12 * (1 - chartA)}px)`,
+          }}
+        >
+          {chips.map((k, i) => (
+            <span
+              key={`${k}-${i}`}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 14,
+                maxWidth: layout.chart[2],
+                padding: "10px 26px 10px 22px",
+                borderRadius: 18,
+                background: rgba("#070b14", 0.78),
+                border: `2px solid ${rgba(palette.accent, 0.7)}`,
+                boxShadow: "0 14px 34px rgba(0,0,0,0.45)",
+                fontFamily: FONT,
+                fontSize: Math.min(44, fitSize(k, layout.chart[2] - 100, 44, 26)),
+                lineHeight: "1.25",
+                fontWeight: 700,
+                color: palette.ink,
+                letterSpacing: -1.2,
+                whiteSpace: "nowrap",
+                boxSizing: "border-box",
+              }}
+            >
+              <span style={{width: 12, height: 12, background: palette.accent, display: "inline-block", flex: "0 0 auto"}} />
+              {richText(k, palette)}
+            </span>
+          ))}
         </div>
       ) : null}
 
@@ -398,6 +438,8 @@ const Backgrounds: React.FC<{
       const pan = (kb1 - kb0) * H * 0.35 * t;
       const rel = s.background?.asset ? props.assets?.[s.background.asset] ?? s.background.asset : null;
       const graphic = s.photo === "graphic";
+      // 차트가 없는 컷은 그림을 가리던 패널이 없으므로 그래픽 컷 그림도 조금 더 또렷하게 깐다.
+      const chartless = !(s.chart && (s.chart.series?.length ?? 0) >= 2);
       return (
         <div key={`${s.id}-${i}`} style={{position: "absolute", inset: 0, opacity: op, overflow: "hidden"}}>
           {rel ? (
@@ -410,7 +452,7 @@ const Backgrounds: React.FC<{
                 objectPosition: graphic ? "center center" : "center 32%",
                 transform: `scale(${scale}) translateY(${-pan}px)`,
                 filter: graphic ? "saturate(0.72) blur(3px)" : "saturate(1.02)",
-                opacity: graphic ? 0.45 : 1,
+                opacity: graphic ? (chartless ? 0.62 : 0.45) : 1,
               }}
             />
           ) : (
@@ -426,83 +468,6 @@ const Backgrounds: React.FC<{
       );
     })}
   </>
-);
-
-/** 차트가 없는 컷의 핵심 문장 패널 — `shots[i].line`만 사용한다(문장 새로 쓰지 않음). */
-const KeyLine: React.FC<{rect: Rect; text: string; palette: NewsPalette; local: number}> = ({rect, text, palette, local}) => {
-  const padX = 40;
-  const box: Rect = [padX, 96, rect[2] - padX * 2, rect[3] - 150];
-  const fit = fitHeadline(text, box, 46, 6, 30);
-  const a = ramp(local, 0, 10);
-  const blockH = fit.lines.length * fit.lineH;
-  const top = box[1] + Math.max(0, (box[3] - blockH) / 2);
-  return (
-    <div
-      style={{
-        ...rectStyle(rect),
-        background: `linear-gradient(165deg, ${rgba(palette.panel, 0.94)}, ${rgba(palette.bg, 0.9)})`,
-        border: `2px solid ${rgba("#24365a", 0.95)}`,
-        borderRadius: 28,
-        boxShadow: "0 22px 60px rgba(0,0,0,0.45)",
-        overflow: "hidden",
-        boxSizing: "border-box",
-      }}
-    >
-      <div style={{position: "absolute", left: 0, top: 0, width: 6, height: "100%", background: rgba(palette.accent, 0.85)}} />
-      <div style={{position: "absolute", left: padX, top: 30, display: "flex", alignItems: "center", gap: 12}}>
-        <span style={{width: 12, height: 12, background: palette.accent, display: "inline-block"}} />
-        <span style={{fontFamily: FONT, fontSize: 24, fontWeight: 700, color: rgba(palette.accent, 0.92), letterSpacing: 4}}>
-          포인트
-        </span>
-        <span style={{width: 120, height: 2, background: rgba(palette.sub, 0.35), display: "inline-block"}} />
-      </div>
-      <div style={{position: "absolute", left: padX, top, width: box[2], opacity: a, transform: `translateY(${16 * (1 - a)}px)`}}>
-        {fit.lines.map((line, i) => (
-          <div
-            key={i}
-            style={{
-              fontFamily: FONT,
-              fontSize: fit.size,
-              lineHeight: `${fit.lineH}px`,
-              fontWeight: 700,
-              color: rgba(palette.ink, 0.96),
-              letterSpacing: -1.2,
-              whiteSpace: "nowrap",
-            }}
-          >
-            {richText(line, palette)}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
-/** 남은 것이 브랜드·출처뿐인 컷의 서명 카드(마무리 컷이 빈 사각형으로 남지 않게). */
-const SignOff: React.FC<{rect: Rect; brand: string; source: string; palette: NewsPalette}> = ({rect, brand, source, palette}) => (
-  <div
-    style={{
-      ...rectStyle(rect),
-      display: "flex",
-      flexDirection: "column",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 22,
-      background: `linear-gradient(165deg, ${rgba(palette.panel, 0.9)}, ${rgba(palette.bg, 0.86)})`,
-      border: `2px solid ${rgba("#24365a", 0.95)}`,
-      borderRadius: 28,
-      boxShadow: "0 22px 60px rgba(0,0,0,0.45)",
-      overflow: "hidden",
-      boxSizing: "border-box",
-    }}
-  >
-    <div style={{width: 96, height: 4, borderRadius: 2, background: palette.accent}} />
-    <div style={{fontFamily: FONT, fontSize: 54, fontWeight: 700, color: palette.ink, letterSpacing: -1.4, whiteSpace: "nowrap"}}>
-      {brand}
-    </div>
-    <div style={{fontFamily: FONT, fontSize: 26, fontWeight: 400, color: rgba(palette.sub, 0.9), whiteSpace: "nowrap"}}>
-      {source}
-    </div>
-  </div>
 );
 
 /** 숫자 카드: `layout.stats` 안에 `statGap` 간격으로 균등 배치(최대 4개). */
