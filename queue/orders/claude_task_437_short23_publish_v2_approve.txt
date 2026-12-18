@@ -1,0 +1,11 @@
+DIRECT_SCRIPT: scripts/publish_bundle.py
+DIRECT_ARGS: ["--video", "output/focus_short/sensor_light_v1/out/sensor_light_v1_final.mp4", "--meta", "G:/내 드라이브/shorts-queue/short_23_meta.txt", "--episode", "sensor_light_v1", "--number", "30", "--only", "youtube,studio_check", "--force", "--approve", "--json-out", "output/publish_bundle_short23_v2.json"]
+DIRECT_TIMEOUT: 2400
+DIRECT_NAME: publish_short23_v2
+
+short_23 v2(sensor_light_v1, 58.83초·16.1MB) 유튜브 공개 1회. 주열님 선택("컷 6만 재합성해 다시 뽑고 유튜브 바로 공개", 2026-12-18 19:08)에 따른 실행입니다.
+- v1(67.4초)은 업로더 QC '컷 6 자막 타이밍'(말 시작 29.67s ↔ 자막 등장 28.24s)으로 막혔습니다. tts_resynth index 5(같은 대사)로 컷 6만 재합성해 1.7초 무음을 제거한 v2가 19:11:24 완성(58.83초, precheck PASS, container 길이도 통과).
+- 로컬 업로드 게이트 재현: audio_stt_audit ok(ratio 1.0·숫자 누락 0.0·에러 컷 0), frame_audit ok.
+- 리틀리 [30]은 18:57에 이미 등록 완료(썸네일 부착 완료) → 이 주문은 리틀리 없이 유튜브 + 세부정보 확인만(--only youtube,studio_check).
+- --force: 원장에 sensor_light_v1 partial(18:57) 기록과 리틀리 [30] 번호가 있어 중복 가드를 넘깁니다(리틀리는 실행하지 않음).
+- 메타 short_23_meta.txt: 설명란 `✔ 가격: 16,010원` 줄만 제거한 것(고정댓글·대가성 문구 유지).
