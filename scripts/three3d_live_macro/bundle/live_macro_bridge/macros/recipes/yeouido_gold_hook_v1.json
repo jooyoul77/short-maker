@@ -1,0 +1,1552 @@
+{
+ "recipe_id": "yeouido_gold_hook_v1",
+ "title": "여의도 금융 메카 + 금괴 — CNN Breaking News 3D 오프닝 훅",
+ "description": "한국 금융 허브 여의도 미니어처 도시(야간 스카이라인·한강·다리·빨간 비컨) 위로 거대한 24K 금괴가 터져 나오고, 은화 더미·유리 패널·GOLD 3D 텍스트가 함께 서는 9.0초 CNN 방송국 톤 3D 오프닝. 캐릭터·아바타 없음(환경·소품 전용).",
+ "contract": {
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "frames": 270,
+  "seconds": 9.0,
+  "film_transparent": false,
+  "note": "컷 1(0.0~9.5초) 전체를 덮는 풀블리드 3D 오프닝. 나레이션 0.1초 뒤 시작 기준."
+ },
+ "assets_used": [
+  "acg_Metal034_2K-JPG",
+  "acg_Metal009_2K-JPG",
+  "acg_Marble016_2K-JPG",
+  "ph_slate_floor_2K",
+  "ph_asphalt_02_2K",
+  "ph_concrete_floor_worn_001_2K",
+  "ph_shanghai_bund_4K",
+  "ph_studio_small_09_4K(교체용 HDRI · variants.B)"
+ ],
+ "asset_plan": {
+  "acg_Metal034_2K-JPG": "거대 금괴 3개(gold_bar_hero·gold_bar_2·gold_bar_3) + 63빌딩형 골드 타워(tower_63)",
+  "acg_Metal009_2K-JPG": "은화 스택 8개(coin_src·coin_01~07) + 타워 크라운 3개(ifc_crown·parc_crown·krx_ring)",
+  "acg_Marble016_2K-JPG": "다이오라마 흑대리석 원형 받침(base_slab)",
+  "ph_slate_floor_2K": "광택 슬레이트 광장(plaza)",
+  "ph_asphalt_02_2K": "받침 밖 도시 도로 평면(ground)",
+  "ph_concrete_floor_worn_001_2K": "한강 둔치(embankment) + 다리 2개(bridge_a·bridge_b) + 저층 포디움 3개(podium_1~3)",
+  "ph_shanghai_bund_4K": "월드 HDRI — 야간 스카이라인·강 반사·금속 반사광(visible_to_camera true)",
+  "ph_studio_small_09_4K": "교체용 스튜디오 HDRI(variants.B_studio_light) — 깨끗한 뉴스 스튜디오 반사가 필요할 때 s3.world_hdri만 교체"
+ },
+ "stages": {
+  "1": [
+   {
+    "block": "s1.scene_base",
+    "params": {
+     "resolution": [
+      1080,
+      1920
+     ],
+     "fps": 30,
+     "frame_range": [
+      1,
+      270
+     ],
+     "unit_scale": 1.0
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "ground",
+    "params": {
+     "shape": "plane",
+     "dimensions": [
+      60,
+      60,
+      1
+     ],
+     "location": [
+      0,
+      0,
+      0
+     ],
+     "segments": 4
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "base_slab",
+    "params": {
+     "shape": "cylinder",
+     "radius": 3.45,
+     "depth": 0.2,
+     "segments": 96,
+     "location": [
+      0,
+      0,
+      0.1
+     ],
+     "bevel": 0.025
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "plaza",
+    "params": {
+     "shape": "cylinder",
+     "radius": 3.25,
+     "depth": 0.06,
+     "segments": 96,
+     "location": [
+      0,
+      0,
+      0.23
+     ],
+     "bevel": 0.012
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "river",
+    "params": {
+     "shape": "cube",
+     "dimensions": [
+      6.4,
+      1.15,
+      0.04
+     ],
+     "location": [
+      0,
+      1.85,
+      0.255
+     ],
+     "bevel": 0.0
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "embankment",
+    "params": {
+     "shape": "cube",
+     "dimensions": [
+      6.1,
+      0.12,
+      0.26
+     ],
+     "location": [
+      0,
+      1.24,
+      0.38
+     ],
+     "bevel": 0.01
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "bridge_a",
+    "params": {
+     "shape": "cube",
+     "dimensions": [
+      0.16,
+      1.25,
+      0.06
+     ],
+     "location": [
+      -1.15,
+      1.85,
+      0.34
+     ],
+     "bevel": 0.008
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "bridge_b",
+    "params": {
+     "shape": "cube",
+     "dimensions": [
+      0.14,
+      1.25,
+      0.05
+     ],
+     "location": [
+      1.35,
+      1.85,
+      0.335
+     ],
+     "bevel": 0.008
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "tower_ifc",
+    "params": {
+     "shape": "cube",
+     "dimensions": [
+      0.54,
+      0.54,
+      2.3
+     ],
+     "location": [
+      0.15,
+      0.18,
+      1.41
+     ],
+     "bevel": 0.012
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "tower_parc",
+    "params": {
+     "shape": "cube",
+     "dimensions": [
+      0.46,
+      0.46,
+      1.95
+     ],
+     "location": [
+      -0.58,
+      0.3,
+      1.235
+     ],
+     "bevel": 0.012
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "tower_63",
+    "params": {
+     "shape": "cube",
+     "dimensions": [
+      0.38,
+      0.38,
+      1.58
+     ],
+     "location": [
+      0.86,
+      0.58,
+      1.05
+     ],
+     "bevel": 0.02
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "tower_d",
+    "params": {
+     "shape": "cube",
+     "dimensions": [
+      0.64,
+      0.42,
+      1.16
+     ],
+     "location": [
+      -1.12,
+      -0.12,
+      0.84
+     ],
+     "bevel": 0.012
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "tower_e",
+    "params": {
+     "shape": "cube",
+     "dimensions": [
+      0.4,
+      0.4,
+      1.36
+     ],
+     "location": [
+      0.56,
+      -0.48,
+      0.94
+     ],
+     "bevel": 0.01
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "tower_f",
+    "params": {
+     "shape": "cube",
+     "dimensions": [
+      0.34,
+      0.34,
+      0.96
+     ],
+     "location": [
+      -0.18,
+      -0.62,
+      0.74
+     ],
+     "bevel": 0.01
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "tower_g",
+    "params": {
+     "shape": "cube",
+     "dimensions": [
+      0.3,
+      0.3,
+      0.8
+     ],
+     "location": [
+      1.22,
+      -0.12,
+      0.66
+     ],
+     "bevel": 0.01
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "podium_1",
+    "params": {
+     "shape": "cube",
+     "dimensions": [
+      0.52,
+      0.34,
+      0.3
+     ],
+     "location": [
+      -1.65,
+      0.55,
+      0.41
+     ],
+     "bevel": 0.01
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "podium_2",
+    "params": {
+     "shape": "cube",
+     "dimensions": [
+      0.46,
+      0.32,
+      0.24
+     ],
+     "location": [
+      0.28,
+      -0.05,
+      0.38
+     ],
+     "bevel": 0.01
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "podium_3",
+    "params": {
+     "shape": "cube",
+     "dimensions": [
+      0.4,
+      0.3,
+      0.22
+     ],
+     "location": [
+      1.6,
+      0.42,
+      0.37
+     ],
+     "bevel": 0.01
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "ifc_crown",
+    "params": {
+     "shape": "cube",
+     "dimensions": [
+      0.58,
+      0.58,
+      0.06
+     ],
+     "location": [
+      0.15,
+      0.18,
+      2.59
+     ],
+     "bevel": 0.01
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "parc_crown",
+    "params": {
+     "shape": "cube",
+     "dimensions": [
+      0.5,
+      0.5,
+      0.05
+     ],
+     "location": [
+      -0.58,
+      0.3,
+      2.235
+     ],
+     "bevel": 0.01
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "krx_ring",
+    "params": {
+     "shape": "cylinder",
+     "radius": 0.26,
+     "depth": 0.06,
+     "segments": 64,
+     "location": [
+      -1.12,
+      -0.12,
+      1.46
+     ],
+     "bevel": 0.01
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "beacon_1",
+    "params": {
+     "shape": "cube",
+     "dimensions": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "location": [
+      0.15,
+      0.18,
+      2.66
+     ],
+     "bevel": 0.0
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "beacon_2",
+    "params": {
+     "shape": "cube",
+     "dimensions": [
+      0.06,
+      0.06,
+      0.06
+     ],
+     "location": [
+      -0.58,
+      0.3,
+      2.3
+     ],
+     "bevel": 0.0
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "beacon_3",
+    "params": {
+     "shape": "cube",
+     "dimensions": [
+      0.055,
+      0.055,
+      0.055
+     ],
+     "location": [
+      0.86,
+      0.58,
+      1.88
+     ],
+     "bevel": 0.0
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "gold_bar_hero",
+    "params": {
+     "shape": "cube",
+     "dimensions": [
+      1.55,
+      0.74,
+      0.44
+     ],
+     "location": [
+      -0.35,
+      -1.55,
+      0.48
+     ],
+     "rotation_deg": [
+      0,
+      0,
+      14
+     ],
+     "bevel": 0.07,
+     "bevel_segments": 3
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "gold_bar_2",
+    "params": {
+     "shape": "cube",
+     "dimensions": [
+      1.02,
+      0.5,
+      0.3
+     ],
+     "location": [
+      0.62,
+      -1.92,
+      0.41
+     ],
+     "rotation_deg": [
+      0,
+      0,
+      -19
+     ],
+     "bevel": 0.05,
+     "bevel_segments": 3
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "gold_bar_3",
+    "params": {
+     "shape": "cube",
+     "dimensions": [
+      0.78,
+      0.4,
+      0.24
+     ],
+     "location": [
+      -1.42,
+      -0.92,
+      0.38
+     ],
+     "rotation_deg": [
+      0,
+      0,
+      32
+     ],
+     "bevel": 0.04,
+     "bevel_segments": 3
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "coin_src",
+    "params": {
+     "shape": "cylinder",
+     "radius": 0.17,
+     "depth": 0.035,
+     "segments": 64,
+     "location": [
+      0.95,
+      -1.22,
+      0.3
+     ],
+     "bevel": 0.006
+    }
+   },
+   {
+    "block": "s1.duplicate_linear",
+    "params": {
+     "source": "macro/coin_src",
+     "count": 7,
+     "offset": [
+      0.0,
+      0.0,
+      0.038
+     ],
+     "rot_step_deg": [
+      0.0,
+      0.0,
+      7.0
+     ],
+     "prefix": "coin"
+    }
+   },
+   {
+    "block": "s1.primitive",
+    "macro_id": "glass_panel",
+    "params": {
+     "shape": "cube",
+     "dimensions": [
+      1.02,
+      0.04,
+      1.3
+     ],
+     "location": [
+      1.62,
+      -0.72,
+      1.02
+     ],
+     "rotation_deg": [
+      0,
+      0,
+      -24
+     ],
+     "bevel": 0.01
+    }
+   },
+   {
+    "block": "s1.text_3d",
+    "macro_id": "text_gold",
+    "params": {
+     "body": "GOLD",
+     "size": 0.3,
+     "extrude": 0.04,
+     "bevel_depth": 0.008,
+     "location": [
+      1.18,
+      -1.52,
+      0.62
+     ],
+     "rotation_deg": [
+      90,
+      0,
+      -8
+     ],
+     "align_x": "CENTER",
+     "align_y": "CENTER"
+    }
+   },
+   {
+    "block": "s1.text_3d",
+    "macro_id": "text_krx",
+    "params": {
+     "body": "KRX",
+     "size": 0.2,
+     "extrude": 0.03,
+     "bevel_depth": 0.005,
+     "location": [
+      -1.72,
+      -1.2,
+      0.34
+     ],
+     "rotation_deg": [
+      90,
+      0,
+      0
+     ],
+     "align_x": "CENTER",
+     "align_y": "CENTER"
+    }
+   }
+  ],
+  "2": [
+   {
+    "block": "s2.pbr_material",
+    "macro_id": "gold_mat",
+    "params": {
+     "target": [
+      "macro/gold_bar_hero",
+      "macro/gold_bar_2",
+      "macro/gold_bar_3",
+      "macro/tower_63"
+     ],
+     "material_id": "acg_Metal034_2K-JPG",
+     "projection": "box",
+     "uv_scale": 1.1,
+     "ao_strength": 0.5
+    }
+   },
+   {
+    "block": "s2.pbr_material",
+    "macro_id": "silver_mat",
+    "params": {
+     "target": [
+      "macro/coin_src",
+      "macro/coin*",
+      "macro/ifc_crown",
+      "macro/parc_crown",
+      "macro/krx_ring"
+     ],
+     "material_id": "acg_Metal009_2K-JPG",
+     "projection": "box",
+     "uv_scale": 1.4,
+     "ao_strength": 0.4
+    }
+   },
+   {
+    "block": "s2.pbr_material",
+    "macro_id": "marble_mat",
+    "params": {
+     "target": "macro/base_slab",
+     "material_id": "acg_Marble016_2K-JPG",
+     "projection": "box",
+     "uv_scale": 0.55,
+     "ao_strength": 0.3
+    }
+   },
+   {
+    "block": "s2.pbr_material",
+    "macro_id": "slate_mat",
+    "params": {
+     "target": "macro/plaza",
+     "material_id": "ph_slate_floor_2K",
+     "projection": "box",
+     "uv_scale": 0.45,
+     "ao_strength": 0.0
+    }
+   },
+   {
+    "block": "s2.pbr_material",
+    "macro_id": "asphalt_mat",
+    "params": {
+     "target": "macro/ground",
+     "material_id": "ph_asphalt_02_2K",
+     "projection": "box",
+     "uv_scale": 0.1,
+     "ao_strength": 0.0
+    }
+   },
+   {
+    "block": "s2.pbr_material",
+    "macro_id": "concrete_mat",
+    "params": {
+     "target": [
+      "macro/embankment",
+      "macro/bridge_a",
+      "macro/bridge_b",
+      "macro/podium_1",
+      "macro/podium_2",
+      "macro/podium_3"
+     ],
+     "material_id": "ph_concrete_floor_worn_001_2K",
+     "projection": "box",
+     "uv_scale": 0.7,
+     "ao_strength": 0.3
+    }
+   },
+   {
+    "block": "s2.principled",
+    "macro_id": "tower_glass",
+    "params": {
+     "target": [
+      "macro/tower_ifc",
+      "macro/tower_parc",
+      "macro/tower_d",
+      "macro/tower_e",
+      "macro/tower_f",
+      "macro/tower_g"
+     ],
+     "base_color": "#16202E",
+     "metallic": 0.72,
+     "roughness": 0.18,
+     "coat_weight": 0.45
+    }
+   },
+   {
+    "block": "s2.principled",
+    "macro_id": "river_water",
+    "params": {
+     "target": "macro/river",
+     "base_color": "#0A1626",
+     "metallic": 0.65,
+     "roughness": 0.05,
+     "coat_weight": 0.8
+    }
+   },
+   {
+    "block": "s2.principled",
+    "macro_id": "beacon_red",
+    "params": {
+     "target": [
+      "macro/beacon_1",
+      "macro/beacon_2",
+      "macro/beacon_3"
+     ],
+     "base_color": "#CC0000",
+     "metallic": 0.0,
+     "roughness": 0.4,
+     "emission_color": "#FF1A1A",
+     "emission_strength": 8.0
+    }
+   },
+   {
+    "block": "s2.glass_acrylic",
+    "macro_id": "glass_panel_mat",
+    "params": {
+     "target": "macro/glass_panel",
+     "roughness": 0.04,
+     "ior": 1.45,
+     "base_color": "#EAF2FF",
+     "thickness_hint": 0.06
+    }
+   },
+   {
+    "block": "s2.text_material",
+    "macro_id": "text_gold_mat",
+    "params": {
+     "target": "macro/text_gold",
+     "color": "#F5C518",
+     "emission_strength": 2.2,
+     "roughness": 0.32
+    }
+   },
+   {
+    "block": "s2.text_material",
+    "macro_id": "text_krx_mat",
+    "params": {
+     "target": "macro/text_krx",
+     "color": "#FFFFFF",
+     "emission_strength": 1.6,
+     "roughness": 0.32
+    }
+   }
+  ],
+  "3": [
+   {
+    "block": "s3.color_management",
+    "params": {
+     "view_transform": "AgX",
+     "look": "AgX - Medium High Contrast",
+     "exposure": 0.1,
+     "gamma": 1.0
+    }
+   },
+   {
+    "block": "s3.world_hdri",
+    "params": {
+     "hdri_id": "ph_shanghai_bund_4K",
+     "strength": 0.55,
+     "rotation_deg": 40,
+     "visible_to_camera": true,
+     "background_strength": 0.42
+    }
+   },
+   {
+    "block": "s3.three_point",
+    "params": {
+     "preset": "studio_warm_cool",
+     "look_at": [
+      0,
+      0,
+      0.85
+     ],
+     "key": {
+      "type": "AREA",
+      "location": [
+       -2.6,
+       -3.4,
+       3.6
+      ],
+      "look_at": [
+       0,
+       0,
+       0.85
+      ],
+      "energy_w": 700,
+      "color_temp_k": 4200,
+      "size": 1.8
+     },
+     "fill": {
+      "ratio": 0.24,
+      "color_temp_k": 7600,
+      "location": [
+       3.0,
+       -2.5,
+       2.2
+      ],
+      "look_at": [
+       0,
+       0,
+       0.85
+      ],
+      "size": 2.2
+     },
+     "rim": {
+      "ratio": 1.6,
+      "color_temp_k": 3200,
+      "location": [
+       2.2,
+       3.0,
+       2.6
+      ],
+      "look_at": [
+       0,
+       0,
+       0.95
+      ],
+      "size": 1.4
+     }
+    }
+   },
+   {
+    "block": "s3.volume_fog",
+    "params": {
+     "center": [
+      0,
+      2.5,
+      1.5
+     ],
+     "size": [
+      9,
+      6,
+      4.5
+     ],
+     "density": 0.02,
+     "anisotropy": 0.45,
+     "color": "#1A0B0B"
+    }
+   },
+   {
+    "block": "s3.dof",
+    "params": {
+     "focus_target": "macro/gold_bar_hero",
+     "fstop": 2.2,
+     "bokeh_max_size": 64
+    }
+   },
+   {
+    "block": "s3.eevee",
+    "params": {
+     "taa_samples": 32,
+     "use_raytracing": true,
+     "volumetric_samples": 32,
+     "volumetric_tile_size": "8",
+     "use_shadows": true
+    }
+   }
+  ],
+  "4": [
+   {
+    "block": "s4.camera",
+    "macro_id": "cam_main",
+    "params": {
+     "location": [
+      0.2,
+      -6.4,
+      2.6
+     ],
+     "look_at": [
+      0,
+      0,
+      0.85
+     ],
+     "lens_mm": 30,
+     "roll_deg": 0,
+     "clip_start": 0.05,
+     "clip_end": 200,
+     "set_scene_camera": true
+    }
+   },
+   {
+    "block": "s4.frame_range",
+    "params": {
+     "width": 1080,
+     "height": 1920,
+     "fps": 30,
+     "frame_start": 1,
+     "frame_end": 270,
+     "film_transparent": false
+    }
+   },
+   {
+    "block": "s4.camera_orbit",
+    "params": {
+     "camera": "macro/cam_main",
+     "center": [
+      0,
+      0,
+      0.8
+     ],
+     "radius": 6.2,
+     "azimuth_deg": [
+      -5.0,
+      4.0
+     ],
+     "elevation_deg": 18.0,
+     "frames": [
+      1,
+      270
+     ],
+     "easing": "ease_in_out"
+    }
+   },
+   {
+    "block": "s4.keyframe_transform",
+    "params": {
+     "target": "macro/gold_bar_hero",
+     "path": "scale",
+     "interpolation": "BEZIER",
+     "keys": [
+      {
+       "frame": 1,
+       "value": [
+        0.01,
+        0.01,
+        0.01
+       ]
+      },
+      {
+       "frame": 38,
+       "value": [
+        0.01,
+        0.01,
+        0.01
+       ]
+      },
+      {
+       "frame": 60,
+       "value": [
+        1.14,
+        1.14,
+        1.14
+       ],
+       "easing": "ease_out"
+      },
+      {
+       "frame": 70,
+       "value": [
+        1.05,
+        1.05,
+        1.05
+       ],
+       "easing": "ease_in_out"
+      },
+      {
+       "frame": 80,
+       "value": [
+        1.0,
+        1.0,
+        1.0
+       ],
+       "easing": "ease_out"
+      },
+      {
+       "frame": 270,
+       "value": [
+        1.0,
+        1.0,
+        1.0
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "block": "s4.keyframe_transform",
+    "params": {
+     "target": "macro/gold_bar_hero",
+     "path": "rotation_euler",
+     "index": 2,
+     "interpolation": "BEZIER",
+     "keys": [
+      {
+       "frame": 1,
+       "value": 0.06
+      },
+      {
+       "frame": 38,
+       "value": 0.06
+      },
+      {
+       "frame": 80,
+       "value": 0.244,
+       "easing": "ease_out"
+      },
+      {
+       "frame": 270,
+       "value": 0.3,
+       "easing": "ease_in_out"
+      }
+     ]
+    }
+   },
+   {
+    "block": "s4.keyframe_transform",
+    "params": {
+     "target": "macro/tower_63",
+     "path": "scale",
+     "interpolation": "BEZIER",
+     "keys": [
+      {
+       "frame": 1,
+       "value": [
+        0.05,
+        0.05,
+        0.05
+       ]
+      },
+      {
+       "frame": 18,
+       "value": [
+        0.05,
+        0.05,
+        0.05
+       ]
+      },
+      {
+       "frame": 48,
+       "value": [
+        1.06,
+        1.06,
+        1.06
+       ],
+       "easing": "ease_out"
+      },
+      {
+       "frame": 58,
+       "value": [
+        1.0,
+        1.0,
+        1.0
+       ],
+       "easing": "ease_in_out"
+      },
+      {
+       "frame": 270,
+       "value": [
+        1.0,
+        1.0,
+        1.0
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "block": "s4.keyframe_transform",
+    "params": {
+     "target": "macro/text_gold",
+     "path": "scale",
+     "interpolation": "BEZIER",
+     "keys": [
+      {
+       "frame": 1,
+       "value": [
+        0.01,
+        0.01,
+        0.01
+       ]
+      },
+      {
+       "frame": 72,
+       "value": [
+        0.01,
+        0.01,
+        0.01
+       ]
+      },
+      {
+       "frame": 94,
+       "value": [
+        1.08,
+        1.08,
+        1.08
+       ],
+       "easing": "ease_out"
+      },
+      {
+       "frame": 104,
+       "value": [
+        1.0,
+        1.0,
+        1.0
+       ],
+       "easing": "ease_in_out"
+      },
+      {
+       "frame": 270,
+       "value": [
+        1.0,
+        1.0,
+        1.0
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "variants": {
+  "B_studio_light": {
+   "note": "야간 스카이라인 반사 대신 깨끗한 뉴스 스튜디오 반사가 필요할 때 stage 3의 world_hdri 항목만 교체",
+   "replace": {
+    "stage": "3",
+    "match_block": "s3.world_hdri",
+    "with": {
+     "block": "s3.world_hdri",
+     "params": {
+      "hdri_id": "ph_studio_small_09_4K",
+      "strength": 0.7,
+      "rotation_deg": 20,
+      "visible_to_camera": false,
+      "background_strength": 0.0
+     }
+    }
+   }
+  }
+ },
+ "intro_music_memo": {
+  "length_s": 9.0,
+  "bpm": 112,
+  "key": "D minor",
+  "mood": "CNN Breaking News 오프닝 — 긴장·속보·권위. 유료 음원·저작권 음악 금지(0원 생성: ACE-Step 1.5 / DiffRhythm, CC0·자체 생성만).",
+  "structure": [
+   {
+    "t": "0.0–1.3s",
+    "cue": "로우 드론(D1) + 서브 베이스 하트비트(58 BPM 느낌의 40–60Hz 펄스) + 초침 틱. 나레이션 첫 문장과 함께 낮게 깔림"
+   },
+   {
+    "t": "1.3–2.0s",
+    "cue": "금괴 팝(60프레임=2.0s)에 맞춰 라이저 → 브라스 스탭 1방 + 스네어 롤. 금속 '클링' 임팩트 1회"
+   },
+   {
+    "t": "2.0–9.0s",
+    "cue": "112 BPM 신스 오스티나토(8분음표) + 뮤트 하이햇 + 타이트한 킥. 나레이션 구간은 -12dB 더킹(BGM 얕게)"
+   },
+   {
+    "t": "8.8–9.0s",
+    "cue": "다운비트에서 하드 컷(차트 컷 전환), 메탈 리버브 테일만 남김 + 우쉬 전환음"
+   }
+  ],
+  "mix": "BGM -14 LUFS 기준 나레이션보다 12~14dB 낮게, 골드팝 임팩트는 -6dB 피크. 컷 전환(9.0s·16.5s)에 우쉬 1회씩."
+ },
+ "notes": "이 파일은 초안이다(스테이지 1 시안 단계 — 집 PC D:\\tools\\3d-studio 및 기존 라이브 세션은 건드리지 않음). 다음 단계에서 승인 후 D:\\tools\\3d-studio\\live_macro_bridge\\macros\\recipes\\yeouido_gold_hook_v1.json 으로 넣고 `live_macro.py`로 4단계 실행·`render_background.py --frames 1-270` 렌더 예정. 금괴 팝은 60프레임(2.0초), 타워_63 상승 18→48프레임, GOLD 텍스트 72→94프레임.",
+ "scene_plan": {
+  "note": "여의도·금값 쇼츠 8컷의 3D × CNN 결합 설계. 3D는 모두 live_macro_bridge 등록 블록 + CC0 카탈로그 에셋만 사용. 컷 1·8은 풀블리드 3D, 컷 3·4·6·7은 투명 알파 3D 창 + CNN 데이터 카드, 컷 2·5는 CNN 차트 카드가 주인공이고 3D는 배경.",
+  "cuts": [
+   {
+    "cut": 1,
+    "time": "0.0–9.5s",
+    "recipe": "yeouido_gold_hook_v1",
+    "frames": "1–270 (9.0s)",
+    "mode": "full_bleed_video",
+    "track": "alpha_matte",
+    "film_transparent": false,
+    "window": [
+     0,
+     0,
+     1080,
+     1920
+    ],
+    "3d_layer": "여의도 미니어처 도시(타워 7·한강·다리 2·빨간 비컨 3) + 금괴 3개 팝(60f) + 63 골드 타워 상승(18→48f) + GOLD 3D 텍스트(72→94f) + 은화 8개 + 유리 패널",
+    "blocks": [
+     "s1.primitive",
+     "s1.duplicate_linear",
+     "s1.text_3d",
+     "s1.parent",
+     "s2.pbr_material",
+     "s2.principled",
+     "s2.glass_acrylic",
+     "s2.text_material",
+     "s3.color_management",
+     "s3.world_hdri",
+     "s3.three_point",
+     "s3.volume_fog",
+     "s3.dof",
+     "s3.eevee",
+     "s4.camera",
+     "s4.camera_orbit",
+     "s4.keyframe_transform"
+    ],
+    "assets": [
+     "acg_Metal034_2K-JPG",
+     "acg_Metal009_2K-JPG",
+     "acg_Marble016_2K-JPG",
+     "ph_slate_floor_2K",
+     "ph_asphalt_02_2K",
+     "ph_concrete_floor_worn_001_2K",
+     "ph_shanghai_bund_4K"
+    ],
+    "cnn_overlay": [
+     "LIVE·BREAKING 배지(40–96)",
+     "헤드라인(250–500)",
+     "키워드 칩 2(530–620)",
+     "출처(1244)",
+     "숫자 타일 3(1300–1540)",
+     "하단 바(1556–1674)",
+     "노란 티커(1800–1864)"
+    ],
+    "composite": "풀블리드 3D 영상(background.kind=video) 위에 StoryGenNewsCNN 오버레이. 상단·하단 스크림만 덮고 중앙 3D 창은 그대로 노출."
+   },
+   {
+    "cut": 2,
+    "time": "9.5–16.5s",
+    "recipe": "gold_vault_chart_still (차기 3D 스틸)",
+    "frames": "스틸 1장(향후 3D 루프 승격)",
+    "mode": "3d_backdrop_still",
+    "track": "opaque",
+    "film_transparent": false,
+    "window": [
+     0,
+     0,
+     1080,
+     1920
+    ],
+    "3d_layer": "금괴 금고 진열대(acg_Metal034 금괴·ph_slate_floor 바닥·studio_small_09 HDRI). 이번 시안은 AI 프리비주얼 스틸",
+    "blocks": [
+     "s1.primitive",
+     "s2.pbr_material",
+     "s3.world_hdri",
+     "s3.three_point",
+     "s4.camera"
+    ],
+    "assets": [
+     "acg_Metal034_2K-JPG",
+     "ph_slate_floor_2K",
+     "ph_studio_small_09_4K"
+    ],
+    "cnn_overlay": [
+     "헤드라인",
+     "흰 CNN 라인차트 카드(530–1230): KRX 1g 월별 12점",
+     "출처(1244)",
+     "숫자 타일 3(1300–1540)",
+     "하단 바",
+     "티커"
+    ],
+    "composite": "3D 스틸 배경(은은한 켄번즈) 위에 흰 차트 카드가 중앙을 덮는 데이터 주도 컷."
+   },
+   {
+    "cut": 3,
+    "time": "16.5–23.1s",
+    "recipe": "gold_dollar_scale_v1",
+    "frames": "1–198 (6.6s)",
+    "mode": "alpha_overlay_window",
+    "track": "alpha_matte",
+    "film_transparent": true,
+    "window": [
+     64,
+     530,
+     952,
+     430
+    ],
+    "3d_layer": "금괴 3개(1월 상승) vs 은화 5개(달러·금리) 저울이 30–70f 금 쪽 → 110–140f 달러 쪽으로 역전 + 유리 패널(20–48f 생성) + JAN/DEC 3D 라벨",
+    "blocks": [
+     "s1.primitive",
+     "s1.duplicate_linear",
+     "s1.text_3d",
+     "s1.parent",
+     "s2.pbr_material",
+     "s2.principled",
+     "s2.glass_acrylic",
+     "s2.text_material",
+     "s3.world_hdri",
+     "s3.three_point",
+     "s3.dof",
+     "s3.eevee",
+     "s4.camera",
+     "s4.camera_orbit",
+     "s4.keyframe_transform"
+    ],
+    "assets": [
+     "acg_Metal034_2K-JPG",
+     "acg_Metal009_2K-JPG",
+     "acg_Marble016_2K-JPG",
+     "ph_slate_floor_2K",
+     "ph_studio_small_09_4K"
+    ],
+    "cnn_overlay": [
+     "헤드라인(250–500)",
+     "키워드 칩 2(530–620)",
+     "CNN 원인 카드 2단(1월 상승 3 / 12월 폭락 4) [64,960,952,268]",
+     "출처·숫자 타일 3·하단 바·티커"
+    ],
+    "composite": "알파 webm을 [64,530,952,430]에 깔고, 그 아래 [64,960,952,268]에 CNN 원인 카드를 붙여 3D(위 45%) + 데이터(아래 55%) 결합."
+   },
+   {
+    "cut": 4,
+    "time": "23.1–33.1s",
+    "recipe": "bok_vs_retail_v1",
+    "frames": "1–300 (10.0s)",
+    "mode": "alpha_overlay_window",
+    "track": "alpha_matte",
+    "film_transparent": true,
+    "window": [
+     64,
+     530,
+     952,
+     430
+    ],
+    "3d_layer": "왼쪽 흑대리석 단상에 한국은행 금괴 5개 순차 적층(18→120f)+빨간 비컨 / 오른쪽 콘크리트 트레이 은화 6개 1.0→0.62 축소(80→200f) / 유리 칸막이 / BOK·ME 3D 라벨",
+    "blocks": [
+     "s1.primitive",
+     "s1.duplicate_linear",
+     "s1.text_3d",
+     "s2.pbr_material",
+     "s2.principled",
+     "s2.glass_acrylic",
+     "s2.text_material",
+     "s3.world_hdri",
+     "s3.three_point",
+     "s3.dof",
+     "s3.eevee",
+     "s4.camera",
+     "s4.camera_orbit",
+     "s4.keyframe_transform"
+    ],
+    "assets": [
+     "acg_Metal034_2K-JPG",
+     "acg_Metal009_2K-JPG",
+     "acg_Marble016_2K-JPG",
+     "ph_slate_floor_2K",
+     "ph_concrete_floor_worn_001_2K",
+     "ph_studio_small_09_4K"
+    ],
+    "cnn_overlay": [
+     "헤드라인(250–500)",
+     "키워드 칩 2",
+     "흰 인용 카드(한국은행 12/14) [64,960,952,150]",
+     "대비 수치 스트립(골드뱅킹 −40.3% vs 한은 350kg) [64,1122,952,106]",
+     "숫자 타일 3·하단 바·티커"
+    ],
+    "composite": "알파 webm(3D 온도 차) 위에 인용 카드·대비 수치를 아래에 적층 — 3D가 '한은 vs 개인'을 먼저 말하고 CNN 숫자가 확증."
+   },
+   {
+    "cut": 5,
+    "time": "33.1–41.2s",
+    "recipe": "rate_pedestal_bg (차기 3D 스틸)",
+    "frames": "스틸/루프",
+    "mode": "3d_backdrop_still",
+    "track": "opaque",
+    "film_transparent": false,
+    "window": [
+     0,
+     0,
+     1080,
+     1920
+    ],
+    "3d_layer": "미 연준 은화 탑 4.25 vs 한국은행 금괴 탑 3.25 단상(acg_Metal009/034·ph_concrete_floor_worn). 이번 시안은 좌우 분할 배경 스틸",
+    "blocks": [
+     "s1.primitive",
+     "s1.duplicate_linear",
+     "s2.pbr_material",
+     "s3.world_hdri",
+     "s4.camera"
+    ],
+    "assets": [
+     "acg_Metal034_2K-JPG",
+     "acg_Metal009_2K-JPG",
+     "ph_concrete_floor_worn_001_2K",
+     "ph_studio_small_09_4K"
+    ],
+    "cnn_overlay": [
+     "헤드라인",
+     "흰 CNN 막대차트 카드(530–1230): 미국 4.25% vs 한국 3.25%",
+     "숫자 타일 3(1월 인상 확률 85% 포함)",
+     "하단 바·티커"
+    ],
+    "composite": "분할 3D 배경 위에 CNN 막대차트가 주인공."
+   },
+   {
+    "cut": 6,
+    "time": "41.2–49.2s",
+    "recipe": "gold_dollar_scale_v1 (FX 변형)",
+    "frames": "1–198 변형 재렌더",
+    "mode": "alpha_overlay_window",
+    "track": "alpha_matte",
+    "film_transparent": true,
+    "window": [
+     64,
+     530,
+     952,
+     360
+    ],
+    "3d_layer": "같은 저울 리그 변형: 은화(달러) 더미가 내려가고 금괴(원화 환산 금) 쪽으로 기울며 유리 패널에 환율 공식이 비침",
+    "blocks": [
+     "s1.primitive",
+     "s1.duplicate_linear",
+     "s2.pbr_material",
+     "s2.glass_acrylic",
+     "s3.world_hdri",
+     "s3.three_point",
+     "s4.camera",
+     "s4.camera_orbit",
+     "s4.keyframe_transform"
+    ],
+    "assets": [
+     "acg_Metal034_2K-JPG",
+     "acg_Metal009_2K-JPG",
+     "acg_Marble016_2K-JPG",
+     "ph_slate_floor_2K",
+     "ph_studio_small_09_4K"
+    ],
+    "cnn_overlay": [
+     "헤드라인(250–500)",
+     "키워드 칩 2",
+     "흰 환율 공식·흐름 카드 [64,900,952,328]",
+     "숫자 타일 3(원·달러·달러인덱스·국제 금)",
+     "하단 바·티커"
+    ],
+    "composite": "알파 3D [64,530,952,360] + CNN 환율 카드 [64,900,952,328]."
+   },
+   {
+    "cut": 7,
+    "time": "49.2–57.8s",
+    "recipe": "gold_dollar_scale_v1 (분할 변형)",
+    "frames": "1–198 변형 재렌더",
+    "mode": "alpha_overlay_window",
+    "track": "alpha_matte",
+    "film_transparent": true,
+    "window": [
+     64,
+     530,
+     952,
+     360
+    ],
+    "3d_layer": "금괴 3조각이 3개 단상에 1/3씩 나뉘어 차례로 올라가는 '분할' 오브젝트(acg_Metal034·acg_Marble016)",
+    "blocks": [
+     "s1.primitive",
+     "s2.pbr_material",
+     "s3.world_hdri",
+     "s3.three_point",
+     "s4.camera",
+     "s4.camera_orbit",
+     "s4.keyframe_transform"
+    ],
+    "assets": [
+     "acg_Metal034_2K-JPG",
+     "acg_Marble016_2K-JPG",
+     "ph_slate_floor_2K",
+     "ph_studio_small_09_4K"
+    ],
+    "cnn_overlay": [
+     "헤드라인(250–500)",
+     "키워드 칩 3(① 분할 ② 비중 ③ 비용)",
+     "흰 체크리스트 카드 [64,900,952,328] + WGC 2027 스트립",
+     "숫자 타일 3·하단 바·티커"
+    ],
+    "composite": "알파 3D [64,530,952,360] + CNN 체크리스트 [64,900,952,328]."
+   },
+   {
+    "cut": 8,
+    "time": "57.8–65.3s",
+    "recipe": "yeouido_gold_hook_v1 (CTA 변형 B)",
+    "frames": "1–225 변형 재렌더(또는 1–270 재사용)",
+    "mode": "full_bleed_video",
+    "track": "alpha_matte",
+    "film_transparent": false,
+    "window": [
+     0,
+     0,
+     1080,
+     1920
+    ],
+    "3d_layer": "여의도 야경 미니어처 + 금괴 4개 받침(4변수) + 빨간 비컨. 이번 시안은 프리비주얼 스틸",
+    "blocks": [
+     "s1.primitive",
+     "s1.text_3d",
+     "s2.pbr_material",
+     "s3.world_hdri",
+     "s3.three_point",
+     "s3.dof",
+     "s4.camera",
+     "s4.camera_orbit"
+    ],
+    "assets": [
+     "acg_Metal034_2K-JPG",
+     "acg_Metal009_2K-JPG",
+     "acg_Marble016_2K-JPG",
+     "ph_asphalt_02_2K",
+     "ph_shanghai_bund_4K"
+    ],
+    "cnn_overlay": [
+     "헤드라인(250–500)",
+     "키워드 칩 3",
+     "4변수 요약 2×2 + 댓글 투표 바 [64,690,952,538]",
+     "숫자 타일 3·하단 바·티커"
+    ],
+    "composite": "풀블리드 3D 위 CNN 4변수 요약·투표."
+   }
+  ]
+ }
+}

@@ -1,0 +1,57 @@
+# 작업 #433 — 여의도·금값 3D 레시피 3종 집 PC 투입 + headless 스모크 + EEVEE 1080x1920 스틸 렌더
+
+작성: 금떵이 2026-12-18 18:35 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash
+성격: **실행·보고서+스틸 복사 1건. 코드 작성 0줄.** 스크립트는 이미 리포에 있다: `scripts/three3d_gold_recipes_install.py`.
+한 줄: 아래 스크립트를 **한 번 실행**해 `D:\tools\3d-studio\`에 레시피 3종(`yeouido_gold_hook_v1`, `gold_dollar_scale_v1`, `bok_vs_retail_v1`)과 범용 드라이버 `run_recipe.py`·headless 스모크 하네스 `recipe_smoke.py`를 설치하고, 3종 headless 스모크(140개 블록)와 1080x1920 EEVEE 스틸 4장(여의도 훅 1·130f, 금 vs 달러 150f, 한은 vs 개인 220f)을 렌더한 뒤, 보고서 1개와 스틸 PNG 4장을 커밋·푸시한다.
+> 워커 재시작 불필요(클로드 레인). 실전 경제 쇼츠 파이프라인과 무관 — `D:\tools\3d-studio` 전용 작업이다. `18:30` 제품 쇼츠 등 다른 워커·일정은 건드리지 않는다.
+
+## 0. 규칙 (고정)
+- 쓰기는 `D:\tools\3d-studio\` 아래(스크립트가 전부 관리: `run_recipe.py`, `live_macro_bridge\macros\recipes\`, `live_macro_bridge\tools\recipe_smoke.py`, `live_macro_bridge\previews\`, `out\`) + 리포의 `docs/reports/433_yeouido_gold_3d_recipes_report.md` 와 `docs/reports/433_yeouido_gold_3d_stills\*.png` 만. `C:` 에 대용량 파일 금지.
+- 다른 리포 파일 수정 금지 · `queue/**` 스테이징·커밋 금지 · `git add -A` 금지 · `git push --force` 금지 · **스크립트·레시피·번들 수정 금지**.
+- `.env`·`studio/.env` 열람·출력 금지. 유료 API 금지. 네트워크 다운로드 없음(로컬 실행만).
+- 콘솔 출력·에코에 이모지·`→` 금지(cp949): 화살표는 `->`.
+- 스틸 이미지·파일 내용을 Read 로 열지 않는다(수치는 JSON·보고서 파일만).
+- 상한: 클로드 8턴 · 셸 12회 · 전체 40분.
+
+## 1. 실행 (정확히 이 순서, 1회)
+```bash
+cd /d/shorts-maker && git pull --ff-only && git log --oneline -1 && git status --porcelain
+ls -la scripts/three3d_gold_recipes_install.py scripts/three3d_live_macro/bundle/run_recipe.py scripts/three3d_live_macro/bundle/live_macro_bridge/tools/recipe_smoke.py
+ls -la scripts/three3d_live_macro/bundle/live_macro_bridge/macros/recipes/yeouido_gold_hook_v1.json scripts/three3d_live_macro/bundle/live_macro_bridge/macros/recipes/gold_dollar_scale_v1.json scripts/three3d_live_macro/bundle/live_macro_bridge/macros/recipes/bok_vs_retail_v1.json
+```
+- 위 파일이 없으면 `git fetch origin main && git reset --hard origin/main` 1회 뒤 다시 확인(로컬 미커밋 변경이 있으면 reset 하지 말고 그 사실을 보고).
+
+```bash
+mkdir -p output && studio/.venv/Scripts/python.exe scripts/three3d_gold_recipes_install.py > output/three3d_gold_recipes_433.log 2>&1; echo "RC=$?"
+tail -40 output/three3d_gold_recipes_433.log
+```
+- Bash 도구 타임아웃 **1800000ms(30분)**. 예상 1~5분(파일 복사 -> 사전 점검 -> 드라이버 dry-run -> headless 스모크 3종 -> EEVEE 1080x1920 스틸 4장 -> 보고서).
+- 스크립트는 멱등이다(덮어쓰기·새 세션 스모크). 로그에 일시적 오류가 보여도 **스크립트·레시피를 고치지 말 것** — 실패 그대로 보고한다.
+- `studio/.venv/Scripts/python.exe` 가 없으면 `python` 으로 같은 명령 1회.
+- 성공 판정: `RC=0` 이고 로그 마지막 줄 `RESULT {...}` 의 `"ok":true`.
+
+## 2. 결과 확인 (성공·실패 모두)
+```bash
+tail -3 output/three3d_gold_recipes_433.log
+ls -la /d/tools/3d-studio/run_recipe.py /d/tools/3d-studio/live_macro_bridge/tools/recipe_smoke.py /d/tools/3d-studio/live_macro_bridge/macros/recipes/
+ls -la /d/tools/3d-studio/live_macro_bridge/previews/ | tail -12
+ls -la docs/reports/433_yeouido_gold_3d_recipes_report.md docs/reports/433_yeouido_gold_3d_stills/
+du -sh docs/reports/433_yeouido_gold_3d_stills 2>/dev/null
+```
+- 실패면 위에 더해 `tail -80 output/three3d_gold_recipes_433.log` 와 `ls -la /d/tools/3d-studio/out/433_*` 를 본다.
+- 수치는 이 JSON·명령 실측값만 적는다(추측·생략 금지).
+
+## 3. 보고서·스틸 복사 확인·커밋·푸시
+스크립트가 이미 `docs/reports/433_yeouido_gold_3d_recipes_report.md` 와 `docs/reports/433_yeouido_gold_3d_stills/*.png` 를 만들어 둔다(성공 시 4장). 그 파일들만 스테이징한다.
+```bash
+git add docs/reports/433_yeouido_gold_3d_recipes_report.md docs/reports/433_yeouido_gold_3d_stills
+git commit -m "docs(433): 여의도·금값 3D 레시피 3종 집 PC 투입, headless 스모크 60/60·140/140, EEVEE 스틸 4장"
+git pull --rebase --autostash origin main && git push origin main && git log --oneline -2
+```
+- 보고서나 스틸이 없으면(스크립트가 조기 크래시) `output/three3d_gold_recipes_433.log` 마지막 80줄과 `/d/tools/3d-studio/out/gold_recipes_433_result.json` 내용을 그대로 담아 같은 경로의 보고서 파일을 직접 만들어 커밋한다(스틸이 있으면 함께 커밋).
+- 보고서 내용은 고치지 말고 그대로 둔다(스크립트가 결과 JSON 에서 자동 생성).
+- push 가 거절되면 `git pull --rebase --autostash origin main` 을 한 번 더 하고 다시 push(force 금지).
+
+## 4. 최종 답변 (1회)
+- 스크립트가 출력한 `RESULT {...}` 와 커밋 해시를 그대로 적는다. 실패면 실패 항목과 로그 핵심 5줄.
+- 마지막 줄: `RESULT {...}` (스크립트 값 그대로)
