@@ -1,0 +1,7 @@
+DIRECT_SCRIPT: scripts/publish_bundle.py
+DIRECT_ARGS: ["--only", "clip", "--clip-login-check"]
+DIRECT_TIMEOUT: 900
+DIRECT_NAME: short22_clip_login_check
+
+short_22 네이버 클립 단계 상태 확인(로그인만). 브라우저 1회·업로드·초안 없음.
+short_22 발행 승인 주문(417)에서 유튜브는 업로더 품질 게이트(qc_failed)로 멈췄고 리틀리 [29]는 등록됐습니다. 클립은 별도로 상태만 확인합니다.
