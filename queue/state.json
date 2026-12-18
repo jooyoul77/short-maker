@@ -8483,29 +8483,39 @@
     "qk_3aafa8ffc983c245": {
       "name": "short_23_order_v2.json",
       "kind": "order",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:26384:2026-12-18T04:09:45",
-        "pid": 26384,
-        "acquired_at": "2026-12-18 19:07:34",
-        "expires_at": "2026-12-18 19:17:34",
-        "renewed_at": "2026-12-18 19:07:34"
-      },
+      "lease": null,
       "created_at": "2026-12-18 19:07:25",
-      "updated_at": "2026-12-18 19:07:34",
+      "updated_at": "2026-12-18 19:11:24",
       "pending_since": "2026-12-18 19:07:25",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 227,
+        "log": "D:\\shorts-maker\\output\\worker\\worker.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "sensor_light_v1_cover.png",
+          "sensor_light_v1_final.mp4",
+          "sensor_light_v1_meta.txt",
+          "sensor_light_v1_order.json",
+          "sensor_light_v1_report.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-18 19:11:24"
+      },
       "source": "drive-import",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-18 19:02:23"
+    "last_success_at": "2026-12-18 19:11:24"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
