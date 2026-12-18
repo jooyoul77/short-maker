@@ -8416,7 +8416,7 @@
     "qk_87ecc2bcde11cdf3": {
       "name": "claude_task_435_short23_publish_approve.txt",
       "kind": "task",
-      "state": "failed",
+      "state": "archived",
       "attempts": 2,
       "lease_recoveries": 0,
       "lease": null,
@@ -8424,10 +8424,10 @@
       "updated_at": "2026-12-18 18:59:32",
       "pending_since": "2026-12-18 18:59:32",
       "next_retry_at": "2026-12-18 19:02:32",
-      "last_error": "스크립트 실패 rc=3",
+      "last_error": "payload 파일 없음",
       "result": null,
       "source": "github",
-      "archived_at": null
+      "archived_at": "2026-12-18 19:03:00"
     },
     "qk_2654e80fd54925ce": {
       "name": "claude_task_435_yeouido_cinematic_v2.txt",
