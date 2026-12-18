@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 152,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261218-144842_claude_task_426_3d_diorama_rate_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-18 14:51:15"
+}
