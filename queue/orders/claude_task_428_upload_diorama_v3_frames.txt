@@ -1,0 +1,43 @@
+# 작업 #428 — diorama_rate_v3 150장 PNG 시퀀스를 zip 으로 묶어 드라이브로 전달 (파일 전달만)
+
+작성: 금떵이 2026-12-18 15:35 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash
+성격: **파일 전달만.** 코드 작성·수정 0, 렌더 0, 보고서 커밋 0. 3D 렌더 산출물 `diorama_rate_v3\frames\frame_0001~0150.png` 를 zip 3개로 나눠 드라이브 `shorts-queue\3d_exp\v3\` 에 복사한다. StoryGenNews 통합 편을 금떵이가 리눅스 작업대에서 렌더하려면 원본 RGBA 프레임이 필요하다.
+
+## 0. 규칙 (고정)
+- 읽기: `D:\tools\3d-studio\assets\3d\diorama_rate_v3\frames\frame_0001.png ~ frame_0150.png` 만.
+- 쓰기: `D:\tools\3d-studio\assets\3d\diorama_rate_v3\transfer\` (zip 3개) 와 드라이브 `shorts-queue\3d_exp\v3\` 복사만. 기존 파일(frames, scene.blend, manifest, qc, preview, grid, safety, frame0001 등)은 건드리지 않는다.
+- 리포 파일 수정·커밋·푸시 없음. `queue/**` 스테이징 금지. `.env` 열람 금지. 유료 API 금지.
+- 콘솔 출력에 이모지·`→` 금지(cp949): 화살표는 `->`.
+- 클로드 4턴 · 셸 4회 이내. 이미지 열어 보지 않는다.
+
+## 1. 150장 확인 + zip 3개 만들기 (Bash 1회, timeout 300000ms)
+```bash
+ls /d/tools/3d-studio/assets/3d/diorama_rate_v3/frames/frame_*.png | wc -l
+cd /d/shorts-maker && studio/.venv/Scripts/python.exe - <<'PY'
+import zipfile, os
+base = r"D:\tools\3d-studio\assets\3d\diorama_rate_v3"
+out = os.path.join(base, "transfer")
+os.makedirs(out, exist_ok=True)
+for i, (a, b) in enumerate([(1, 50), (51, 100), (101, 150)], 1):
+    zp = os.path.join(out, "diorama_v3_frames_part%d.zip" % i)
+    with zipfile.ZipFile(zp, "w", zipfile.ZIP_STORED) as z:
+        for n in range(a, b + 1):
+            name = "frame_%04d.png" % n
+            z.write(os.path.join(base, "frames", name), arcname=name)
+    print("ZIP", zp, os.path.getsize(zp))
+PY
+```
+- 위 명령이 인터프리터 경로 문제로 실패하면 `python` 으로 1회 재시도한다. 그래도 실패하면 실패 그대로 보고.
+- 성공 판정: `transfer\` 에 `diorama_v3_frames_part1.zip`(~55MB) · `part2` · `part3` 3개, 각각 50개 PNG 항목.
+
+## 2. 드라이브 복사 (Bash 1회)
+```bash
+T="/g/내 드라이브/shorts-queue/3d_exp/v3"
+[ -d "$T" ] || T="/g/My Drive/shorts-queue/3d_exp/v3"
+mkdir -p "$T" && cp /d/tools/3d-studio/assets/3d/diorama_rate_v3/transfer/diorama_v3_frames_part*.zip "$T/" && ls -la "$T" | tail -20
+```
+- 드라이브 경로가 둘 다 없으면 "드라이브 업로드 실패"로 보고(성공이라고 쓰지 않는다).
+
+## 3. 보고 (최종 답변 1회, 커밋 없음)
+- 150장 개수, zip 3개 이름·바이트, 드라이브 복사 결과.
+- 마지막 줄: `RESULT {"ok":true|false,"frames":150,"zips":["diorama_v3_frames_part1.zip",...],"bytes":[...]}`
