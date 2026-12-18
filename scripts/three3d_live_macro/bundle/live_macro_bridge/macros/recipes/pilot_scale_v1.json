@@ -1,0 +1,665 @@
+{
+  "recipe_id": "pilot_scale_v1",
+  "title": "미·일 금리차 물리 저울",
+  "description": "4.25% 달러 금괴(왼쪽) vs 1.50% 엔화 동전(오른쪽) — 무거운 미국 금리 쪽으로 저울이 기운다. 3.0초 9:16 시그니처 훅.",
+  "contract": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "frames": 90
+  },
+  "assets_used": [
+    "acg_Metal034_2K-JPG",
+    "acg_Metal009_2K-JPG",
+    "acg_Clay005_2K-JPG",
+    "ph_slate_floor_2K",
+    "ph_studio_small_09_4K"
+  ],
+  "stages": {
+    "1": [
+      {
+        "block": "s1.scene_base",
+        "params": {
+          "resolution": [
+            1080,
+            1920
+          ],
+          "fps": 30,
+          "frame_range": [
+            1,
+            90
+          ],
+          "unit_scale": 1.0
+        }
+      },
+      {
+        "block": "s1.primitive",
+        "macro_id": "floor",
+        "params": {
+          "shape": "plane",
+          "dimensions": [
+            40,
+            40,
+            1
+          ],
+          "location": [
+            0,
+            0,
+            0
+          ],
+          "segments": 4
+        }
+      },
+      {
+        "block": "s1.primitive",
+        "macro_id": "plinth",
+        "params": {
+          "shape": "cylinder",
+          "radius": 1.7,
+          "depth": 0.05,
+          "segments": 96,
+          "location": [
+            0,
+            0,
+            0.025
+          ],
+          "bevel": 0.01
+        }
+      },
+      {
+        "block": "s1.primitive",
+        "macro_id": "base_disc",
+        "params": {
+          "shape": "cylinder",
+          "radius": 1.45,
+          "depth": 0.08,
+          "segments": 96,
+          "location": [
+            0,
+            0,
+            0.09
+          ],
+          "bevel": 0.01
+        }
+      },
+      {
+        "block": "s1.empty",
+        "macro_id": "scale_pivot",
+        "params": {
+          "location": [
+            0,
+            0,
+            1.0
+          ],
+          "display_type": "PLAIN_AXES",
+          "empty_display_size": 0.25
+        }
+      },
+      {
+        "block": "s1.primitive",
+        "macro_id": "scale_pillar",
+        "params": {
+          "shape": "cube",
+          "dimensions": [
+            0.09,
+            0.09,
+            0.92
+          ],
+          "location": [
+            0,
+            0,
+            0.59
+          ],
+          "bevel": 0.012
+        }
+      },
+      {
+        "block": "s1.primitive",
+        "macro_id": "scale_beam",
+        "params": {
+          "shape": "cube",
+          "dimensions": [
+            1.66,
+            0.06,
+            0.06
+          ],
+          "location": [
+            0,
+            0,
+            1.0
+          ],
+          "bevel": 0.012
+        }
+      },
+      {
+        "block": "s1.parent",
+        "params": {
+          "child": "macro/scale_beam",
+          "parent": "macro/scale_pivot",
+          "keep_transform": true
+        }
+      },
+      {
+        "block": "s1.primitive",
+        "macro_id": "pan_left",
+        "params": {
+          "shape": "cylinder",
+          "radius": 0.38,
+          "depth": 0.035,
+          "segments": 64,
+          "location": [
+            -0.78,
+            0,
+            0.86
+          ],
+          "bevel": 0.008
+        }
+      },
+      {
+        "block": "s1.primitive",
+        "macro_id": "pan_right",
+        "params": {
+          "shape": "cylinder",
+          "radius": 0.38,
+          "depth": 0.035,
+          "segments": 64,
+          "location": [
+            0.78,
+            0,
+            0.86
+          ],
+          "bevel": 0.008
+        }
+      },
+      {
+        "block": "s1.primitive",
+        "macro_id": "gold_bar_1",
+        "params": {
+          "shape": "cube",
+          "dimensions": [
+            0.34,
+            0.16,
+            0.1
+          ],
+          "location": [
+            -0.86,
+            0,
+            0.93
+          ],
+          "bevel": 0.02
+        }
+      },
+      {
+        "block": "s1.primitive",
+        "macro_id": "gold_bar_2",
+        "params": {
+          "shape": "cube",
+          "dimensions": [
+            0.34,
+            0.16,
+            0.1
+          ],
+          "location": [
+            -0.72,
+            0.03,
+            0.93
+          ],
+          "rotation_deg": [
+            0,
+            0,
+            14
+          ],
+          "bevel": 0.02
+        }
+      },
+      {
+        "block": "s1.primitive",
+        "macro_id": "gold_bar_3",
+        "params": {
+          "shape": "cube",
+          "dimensions": [
+            0.34,
+            0.16,
+            0.1
+          ],
+          "location": [
+            -0.79,
+            -0.005,
+            1.035
+          ],
+          "rotation_deg": [
+            0,
+            0,
+            -9
+          ],
+          "bevel": 0.02
+        }
+      },
+      {
+        "block": "s1.primitive",
+        "macro_id": "coin_src",
+        "params": {
+          "shape": "cylinder",
+          "radius": 0.15,
+          "depth": 0.03,
+          "segments": 64,
+          "location": [
+            0.78,
+            0,
+            0.895
+          ],
+          "bevel": 0.005
+        }
+      },
+      {
+        "block": "s1.duplicate_linear",
+        "params": {
+          "source": "macro/coin_src",
+          "count": 4,
+          "offset": [
+            0.018,
+            0.0,
+            0.032
+          ],
+          "prefix": "yen_coin"
+        }
+      },
+      {
+        "block": "s1.text_3d",
+        "macro_id": "label_us",
+        "params": {
+          "body": "4.25%",
+          "size": 0.34,
+          "extrude": 0.03,
+          "location": [
+            -0.78,
+            -0.4,
+            1.38
+          ],
+          "rotation_deg": [
+            90,
+            0,
+            0
+          ],
+          "align_x": "CENTER",
+          "align_y": "CENTER"
+        }
+      },
+      {
+        "block": "s1.text_3d",
+        "macro_id": "label_jp",
+        "params": {
+          "body": "1.50%",
+          "size": 0.34,
+          "extrude": 0.03,
+          "location": [
+            0.78,
+            -0.4,
+            1.38
+          ],
+          "rotation_deg": [
+            90,
+            0,
+            0
+          ],
+          "align_x": "CENTER",
+          "align_y": "CENTER"
+        }
+      },
+      {
+        "block": "s1.parent",
+        "params": {
+          "child": "macro/pan_left",
+          "parent": "macro/scale_beam",
+          "keep_transform": true
+        }
+      },
+      {
+        "block": "s1.parent",
+        "params": {
+          "child": "macro/pan_right",
+          "parent": "macro/scale_beam",
+          "keep_transform": true
+        }
+      },
+      {
+        "block": "s1.parent",
+        "params": {
+          "child": "macro/gold_bar_*",
+          "parent": "macro/scale_beam",
+          "keep_transform": true
+        }
+      },
+      {
+        "block": "s1.parent",
+        "params": {
+          "child": [
+            "macro/coin_src",
+            "macro/yen_coin*"
+          ],
+          "parent": "macro/scale_beam",
+          "keep_transform": true
+        }
+      },
+      {
+        "block": "s1.parent",
+        "params": {
+          "child": "macro/label_*",
+          "parent": "macro/scale_beam",
+          "keep_transform": true
+        }
+      }
+    ],
+    "2": [
+      {
+        "block": "s2.pbr_material",
+        "macro_id": "gold_mat",
+        "params": {
+          "target": "macro/gold_bar_*",
+          "material_id": "acg_Metal034_2K-JPG",
+          "projection": "box",
+          "uv_scale": 1.2,
+          "ao_strength": 0.5
+        }
+      },
+      {
+        "block": "s2.pbr_material",
+        "macro_id": "silver_mat",
+        "params": {
+          "target": [
+            "macro/coin_src",
+            "macro/yen_coin*"
+          ],
+          "material_id": "acg_Metal009_2K-JPG",
+          "projection": "box",
+          "uv_scale": 1.2,
+          "ao_strength": 0.5
+        }
+      },
+      {
+        "block": "s2.pbr_material",
+        "macro_id": "floor_mat",
+        "params": {
+          "target": "macro/floor",
+          "material_id": "ph_slate_floor_2K",
+          "projection": "box",
+          "uv_scale": 0.35,
+          "ao_strength": 0.0
+        }
+      },
+      {
+        "block": "s2.pbr_material",
+        "macro_id": "plinth_mat",
+        "params": {
+          "target": "macro/plinth",
+          "material_id": "acg_Clay005_2K-JPG",
+          "projection": "box",
+          "uv_scale": 0.8,
+          "ao_strength": 0.3
+        }
+      },
+      {
+        "block": "s2.pbr_material",
+        "macro_id": "base_mat",
+        "params": {
+          "target": "macro/base_disc",
+          "material_id": "ph_slate_floor_2K",
+          "projection": "box",
+          "uv_scale": 0.8,
+          "ao_strength": 0.0
+        }
+      },
+      {
+        "block": "s2.principled",
+        "macro_id": "pan_mat",
+        "params": {
+          "target": "macro/pan_*",
+          "base_color": "#B8B2A6",
+          "metallic": 1.0,
+          "roughness": 0.3
+        }
+      },
+      {
+        "block": "s2.principled",
+        "macro_id": "stand_mat",
+        "params": {
+          "target": [
+            "macro/scale_pillar",
+            "macro/scale_beam"
+          ],
+          "base_color": "#C9A45C",
+          "metallic": 1.0,
+          "roughness": 0.28
+        }
+      },
+      {
+        "block": "s2.text_material",
+        "macro_id": "label_us_mat",
+        "params": {
+          "target": "macro/label_us",
+          "color": "#FFD36B",
+          "emission_strength": 1.6,
+          "roughness": 0.35
+        }
+      },
+      {
+        "block": "s2.text_material",
+        "macro_id": "label_jp_mat",
+        "params": {
+          "target": "macro/label_jp",
+          "color": "#DDEBFF",
+          "emission_strength": 1.2,
+          "roughness": 0.35
+        }
+      }
+    ],
+    "3": [
+      {
+        "block": "s3.color_management",
+        "params": {
+          "view_transform": "AgX",
+          "look": "AgX - Medium High Contrast",
+          "exposure": 0.0,
+          "gamma": 1.0
+        }
+      },
+      {
+        "block": "s3.world_hdri",
+        "params": {
+          "hdri_id": "ph_studio_small_09_4K",
+          "strength": 0.6,
+          "rotation_deg": 30,
+          "visible_to_camera": true
+        }
+      },
+      {
+        "block": "s3.three_point",
+        "params": {
+          "preset": "studio_warm_cool",
+          "look_at": [
+            0,
+            0,
+            0.6
+          ],
+          "key": {
+            "type": "AREA",
+            "location": [
+              -2.2,
+              -3.0,
+              3.2
+            ],
+            "look_at": [
+              0,
+              0,
+              0.6
+            ],
+            "energy_w": 500,
+            "color_temp_k": 4500,
+            "size": 1.6
+          },
+          "fill": {
+            "ratio": 0.25,
+            "color_temp_k": 7500,
+            "location": [
+              2.6,
+              -2.4,
+              2.2
+            ],
+            "look_at": [
+              0,
+              0,
+              0.6
+            ],
+            "size": 2.0
+          },
+          "rim": {
+            "ratio": 1.3,
+            "color_temp_k": 8000,
+            "location": [
+              2.4,
+              2.6,
+              2.4
+            ],
+            "look_at": [
+              0,
+              0,
+              0.8
+            ],
+            "size": 1.2
+          }
+        }
+      },
+      {
+        "block": "s3.volume_fog",
+        "params": {
+          "center": [
+            0,
+            2.8,
+            1.4
+          ],
+          "size": [
+            8,
+            5,
+            4
+          ],
+          "density": 0.02,
+          "anisotropy": 0.4,
+          "color": "#1A2330"
+        }
+      },
+      {
+        "block": "s3.dof",
+        "params": {
+          "focus_target": "macro/scale_pivot",
+          "fstop": 2.8,
+          "bokeh_max_size": 64
+        }
+      },
+      {
+        "block": "s3.eevee",
+        "params": {
+          "taa_samples": 32,
+          "use_raytracing": true,
+          "volumetric_samples": 32,
+          "volumetric_tile_size": "8",
+          "use_shadows": true
+        }
+      }
+    ],
+    "4": [
+      {
+        "block": "s4.camera",
+        "macro_id": "cam_main",
+        "params": {
+          "location": [
+            0.0,
+            -5.7,
+            2.35
+          ],
+          "look_at": [
+            0,
+            0,
+            0.3
+          ],
+          "lens_mm": 32,
+          "roll_deg": 0,
+          "clip_start": 0.05,
+          "clip_end": 200,
+          "set_scene_camera": true
+        }
+      },
+      {
+        "block": "s4.frame_range",
+        "params": {
+          "width": 1080,
+          "height": 1920,
+          "fps": 30,
+          "frame_start": 1,
+          "frame_end": 90,
+          "film_transparent": true
+        }
+      },
+      {
+        "block": "s4.keyframe_transform",
+        "params": {
+          "target": "macro/scale_pivot",
+          "path": "rotation_euler",
+          "index": 1,
+          "interpolation": "BEZIER",
+          "keys": [
+            {
+              "frame": 1,
+              "value": 0.0
+            },
+            {
+              "frame": 15,
+              "value": 0.0
+            },
+            {
+              "frame": 40,
+              "value": -0.235,
+              "easing": "ease_in_out"
+            },
+            {
+              "frame": 48,
+              "value": -0.185,
+              "easing": "ease_out"
+            },
+            {
+              "frame": 57,
+              "value": -0.215,
+              "easing": "ease_in_out"
+            },
+            {
+              "frame": 90,
+              "value": -0.2,
+              "easing": "ease_in_out"
+            }
+          ]
+        }
+      },
+      {
+        "block": "s4.camera_orbit",
+        "params": {
+          "camera": "macro/cam_main",
+          "center": [
+            0,
+            0,
+            0.3
+          ],
+          "radius": 6.057,
+          "azimuth_deg": [
+            -2.0,
+            4.0
+          ],
+          "elevation_deg": 19.78,
+          "frames": [
+            57,
+            90
+          ],
+          "easing": "ease_in_out"
+        }
+      }
+    ]
+  }
+}

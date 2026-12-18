@@ -1,0 +1,10 @@
+schema_version = "1.0.0"
+id = "live_macro_bridge"
+version = "0.1.0"
+name = "Live Macro Bridge"
+tagline = "File-queue bpy macro bridge for the 3D studio live viewport"
+maintainer = "ohjuyeol <ohjooyoul@gmail.com>"
+type = "add-on"
+blender_version_min = "5.2.0"
+license = ["SPDX:GPL-3.0-or-later"]
+tags = ["3D View", "Development"]
