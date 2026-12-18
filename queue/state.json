@@ -8253,12 +8253,18 @@
     "qk_9369ddd44f329f6c": {
       "name": "claude_task_430_live_macro_bridge_install.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:26384:2026-12-18T04:09:45",
+        "pid": 26384,
+        "acquired_at": "2026-12-18 17:25:02",
+        "expires_at": "2026-12-18 17:35:02",
+        "renewed_at": "2026-12-18 17:25:02"
+      },
       "created_at": "2026-12-18 17:24:59",
-      "updated_at": "2026-12-18 17:24:59",
+      "updated_at": "2026-12-18 17:25:02",
       "pending_since": "2026-12-18 17:24:59",
       "next_retry_at": null,
       "last_error": null,
