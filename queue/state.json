@@ -8358,29 +8358,33 @@
     "qk_d4b80c252a092173": {
       "name": "claude_task_434_osm_city_block.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:26384:2026-12-18T04:09:45",
-        "pid": 26384,
-        "acquired_at": "2026-12-18 18:37:48",
-        "expires_at": "2026-12-18 18:47:48",
-        "renewed_at": "2026-12-18 18:37:48"
-      },
+      "lease": null,
       "created_at": "2026-12-18 18:37:45",
-      "updated_at": "2026-12-18 18:37:48",
+      "updated_at": "2026-12-18 18:38:30",
       "pending_since": "2026-12-18 18:37:45",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 40,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261218-183750_claude_task_434_osm_city_block_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-18 18:38:30"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-18 18:25:58"
+    "last_success_at": "2026-12-18 18:38:30"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",

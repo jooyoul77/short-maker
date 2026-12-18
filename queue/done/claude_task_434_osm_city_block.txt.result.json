@@ -1,0 +1,11 @@
+{
+  "rc": 0,
+  "seconds": 40,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261218-183750_claude_task_434_osm_city_block_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json"
+  ],
+  "finished_at": "2026-12-18 18:38:30"
+}
