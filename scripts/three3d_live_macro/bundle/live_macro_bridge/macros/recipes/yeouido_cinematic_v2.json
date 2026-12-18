@@ -280,7 +280,7 @@
     "params": {
      "view_transform": "AgX",
      "look": "AgX - Medium High Contrast",
-     "exposure": 0.0,
+     "exposure": 0.15,
      "gamma": 1.0
     }
    },
@@ -293,8 +293,8 @@
      "sun_rotation_deg": 220.0,
      "sun_disc": false,
      "sun_intensity": 1.0,
-     "strength": 0.35,
-     "background_strength": 0.55,
+     "strength": 0.09,
+     "background_strength": 0.42,
      "air_density": 1.0,
      "aerosol_density": 1.2,
      "ozone_density": 1.0,
@@ -316,9 +316,9 @@
       0,
       0
      ],
-     "energy_w": 4.2,
+     "energy_w": 5.5,
      "color_temp_k": 5500,
-     "angle_deg": 0.9,
+     "angle_deg": 0.8,
      "use_shadow": true
     }
    },
