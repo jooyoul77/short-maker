@@ -8671,6 +8671,38 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_8fb031b3e5429353": {
+      "name": "claude_task_442_short23_render_v6_clamp.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-18 20:36:02",
+      "updated_at": "2026-12-18 20:36:02",
+      "pending_since": "2026-12-18 20:36:02",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_65ca8fb96f8aa199": {
+      "name": "claude_task_442_yeouido_canyon_clay.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-18 20:36:02",
+      "updated_at": "2026-12-18 20:36:02",
+      "pending_since": "2026-12-18 20:36:02",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
