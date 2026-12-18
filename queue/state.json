@@ -8332,12 +8332,18 @@
     "qk_75dd46b5b693efa8": {
       "name": "claude_task_433_yeouido_gold_recipes.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:26384:2026-12-18T04:09:45",
+        "pid": 26384,
+        "acquired_at": "2026-12-18 18:25:23",
+        "expires_at": "2026-12-18 18:35:23",
+        "renewed_at": "2026-12-18 18:25:23"
+      },
       "created_at": "2026-12-18 18:23:04",
-      "updated_at": "2026-12-18 18:23:04",
+      "updated_at": "2026-12-18 18:25:23",
       "pending_since": "2026-12-18 18:23:04",
       "next_retry_at": null,
       "last_error": null,
