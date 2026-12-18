@@ -1,7 +1,7 @@
 # 435 — 여의도 2단계(`yeouido_cinematic_v2`): 낮 사선광·도로/차선·차량·옥상 설비 구축 리포트
 
 - 결과: **성공**
-- 시각: 2026-12-18T18:58:42+09:00 (KST) · 소요: 12.4초
+- 시각: 2026-12-18T19:02:11+09:00 (KST) · 소요: 8.8초
 - studio: `D:\tools\3d-studio`
 - blender: `D:\tools\3d-studio\blender-5.2.6-windows-x64\blender.exe`
 - recipe: `yeouido_cinematic_v2` (4단계 20개 명령)
@@ -18,8 +18,7 @@
 | test_block (headless) | OK | blocks 36, checks 37, failed 0 |
 | test_bridge (headless) | OK | passed 37 / failed 0 |
 | recipe_smoke `yeouido_cinematic_v2` | OK | passed 20 / failed 0, commands 20/20, objects 122, materials 41 |
-| EEVEE 스틸 2장 | OK | yeouido_cinematic_v2_f0001.png (2971882 B, luma=0.61893), yeouido_cinematic_v2_f0120.png (3116095 B, luma=0.60743) |
-| GUI 스모크 (`run_recipe --all` + 카메라뷰 + 재생) | SKIP | live bridge already running pid=30260 (not disturbed) |
+| EEVEE 스틸 2장 | OK | yeouido_cinematic_v2_f0001.png (3061331 B, luma=0.45528), yeouido_cinematic_v2_f0120.png (3186860 B, luma=0.44249) |
 
 ## 2. `s1.street_detail` — OSM 도로·차선·횡단보도·차량
 
@@ -46,7 +45,7 @@
 
 ## 4. 낮 하늘·외벽·재질·차량 이동
 
-- `s3.world_sky`: MULTIPLE_SCATTERING, 태양 고도 30.0°, 방위 220.0°, strength 0.35, camera 0.55 · (밤 HDRI `ph_shanghai_bund` 제거)
+- `s3.world_sky`: MULTIPLE_SCATTERING, 태양 고도 30.0°, 방위 220.0°, strength 0.09, camera 0.42 · (밤 HDRI `ph_shanghai_bund` 제거)
 - `s2.city_window_emissive`: emission_strength 0.5, lit_ratio 0.22, window_color #BFD8EE, facade `acg_Facade017_2K-JPG`, maps ['procedural', 'color', 'roughness', 'normal', 'emission']
 - `s2.pbr_material` 횡단보도: `acg_RoadLines020B_2K-JPG` · maps ['color', 'roughness', 'normal', 'opacity', 'displacement'] · opacity_used=True
 - `s4.traffic_stream`: 차량 18대 · 프레임 [1, 120] · 이동 72.0 m(3.6 units) · fcurves 54 · easing linear
@@ -76,25 +75,19 @@
 
 - assets_used: acg_Facade017_2K-JPG, acg_Road012A_2K-JPG, acg_RoadLines020B_2K-JPG, kenney_car-kit_sedan, kenney_car-kit_suv, kenney_car-kit_taxi, kenney_car-kit_van, ph_asphalt_02_2K, quaternius_public-transport_Bus
 - external_images: 15 · missing_images: [] · warnings: 1
-- stage durations(ms): {"1": {"total": 5, "ok": 5, "failed": 0, "duration_ms": 806}, "2": {"total": 6, "ok": 6, "failed": 0, "duration_ms": 152}, "3": {"total": 5, "ok": 5, "failed": 0, "duration_ms": 76}, "4": {"total": 4, "ok": 4, "failed": 0, "duration_ms": 68}}
-- final snapshot: `D:\tools\3d-studio\live_macro_bridge\snapshots\s_smoke_yeouido_cinematic_v2_20261218_185833\0024_S4_SUCCESS.blend`
+- stage durations(ms): {"1": {"total": 5, "ok": 5, "failed": 0, "duration_ms": 606}, "2": {"total": 6, "ok": 6, "failed": 0, "duration_ms": 142}, "3": {"total": 5, "ok": 5, "failed": 0, "duration_ms": 70}, "4": {"total": 4, "ok": 4, "failed": 0, "duration_ms": 66}}
+- final snapshot: `D:\tools\3d-studio\live_macro_bridge\snapshots\s_smoke_yeouido_cinematic_v2_20261218_190206\0024_S4_SUCCESS.blend`
 
 ## 6. 스틸 (1080×1920 EEVEE, `render_background.py --background`)
 
-- frame 1 → `docs/reports/435_yeouido_cinematic_v2_stills/yeouido_cinematic_v2_f0001.png` (2971882 bytes, sha256 35f11406c01bd9d7…) luma=None size=[1080, 1920]
-- frame 120 → `docs/reports/435_yeouido_cinematic_v2_stills/yeouido_cinematic_v2_f0120.png` (3116095 bytes, sha256 b1dfd927254f0d84…) luma=None size=[1080, 1920]
-- render result: {"ok": true, "rendered": 2, "skipped": 0, "seconds": 6.067, "avg_seconds": 2.963, "resolution": [1080, 1920], "engine": "BLENDER_EEVEE"}
+- frame 1 → `docs/reports/435_yeouido_cinematic_v2_stills/yeouido_cinematic_v2_f0001.png` (3061331 bytes, sha256 e9db411502528232…) luma=None size=[1080, 1920]
+- frame 120 → `docs/reports/435_yeouido_cinematic_v2_stills/yeouido_cinematic_v2_f0120.png` (3186860 bytes, sha256 007cfa3e6bdedcf4…) luma=None size=[1080, 1920]
+- render result: {"ok": true, "rendered": 2, "skipped": 0, "seconds": 2.651, "avg_seconds": 1.236, "resolution": [1080, 1920], "engine": "BLENDER_EEVEE"}
 - 원본(스튜디오): `<studio>/live_macro_bridge/previews/yeouido_cinematic_v2_f0001.png`, `yeouido_cinematic_v2_f0120.png`
 
 ## 7. GUI 드라이버 스모크
 
-```json
-{
-  "attempted": true,
-  "ok": false,
-  "skipped_reason": "live bridge already running pid=30260 (not disturbed)"
-}
-```
+- 이 실행은 `--gui-smoke` 없이 실행됨.
 
 ## 8. 주열님 실행 방법 (집 PC) — 더블클릭 1번
 
@@ -109,4 +102,4 @@ D:\tools\3d-studio\watch_yeouido_v2.bat
 - 3단계 낮 사선 Sun(고도 약 30°, 5500K) · 절차적 맑은 낮 하늘 · 국소 볼륨 안개 · AgX Medium High Contrast.
 - 라이선스 표기(ODbL): 설명란·엔드카드에 `Map data from OpenStreetMap contributors · https://www.openstreetmap.org/copyright`.
 
-RESULT {"blocks": 36, "bridge_checks": "37/37", "crosswalks": 2, "gui_smoke": false, "hvacs": 21, "ok": true, "recipe_checks": "20/20", "recipe_commands": "20/20", "roads": 65, "roofs": 24, "seconds": 12.4, "steam": 12, "stills": 2, "tanks": 22, "traffic_vehicles": 18, "vehicles": 18}
+RESULT {"blocks": 36, "bridge_checks": "37/37", "crosswalks": 2, "gui_smoke": null, "hvacs": 21, "ok": true, "recipe_checks": "20/20", "recipe_commands": "20/20", "roads": 65, "roofs": 24, "seconds": 8.8, "steam": 12, "stills": 2, "tanks": 22, "traffic_vehicles": 18, "vehicles": 18}
