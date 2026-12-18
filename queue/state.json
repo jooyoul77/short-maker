@@ -8332,29 +8332,33 @@
     "qk_75dd46b5b693efa8": {
       "name": "claude_task_433_yeouido_gold_recipes.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:26384:2026-12-18T04:09:45",
-        "pid": 26384,
-        "acquired_at": "2026-12-18 18:25:23",
-        "expires_at": "2026-12-18 18:35:23",
-        "renewed_at": "2026-12-18 18:25:23"
-      },
+      "lease": null,
       "created_at": "2026-12-18 18:23:04",
-      "updated_at": "2026-12-18 18:25:23",
+      "updated_at": "2026-12-18 18:25:58",
       "pending_since": "2026-12-18 18:23:04",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 32,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261218-182525_claude_task_433_yeouido_gold_recipes_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-18 18:25:58"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-18 18:24:41"
+    "last_success_at": "2026-12-18 18:25:58"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
