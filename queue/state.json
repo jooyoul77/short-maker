@@ -8122,12 +8122,18 @@
     "qk_0d15fa31ae349b6d": {
       "name": "claude_task_426_3d_diorama_rate.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:26384:2026-12-18T04:09:45",
+        "pid": 26384,
+        "acquired_at": "2026-12-18 14:48:40",
+        "expires_at": "2026-12-18 14:58:40",
+        "renewed_at": "2026-12-18 14:48:40"
+      },
       "created_at": "2026-12-18 14:48:37",
-      "updated_at": "2026-12-18 14:48:37",
+      "updated_at": "2026-12-18 14:48:40",
       "pending_since": "2026-12-18 14:48:37",
       "next_retry_at": null,
       "last_error": null,
