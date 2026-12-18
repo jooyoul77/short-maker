@@ -8253,29 +8253,33 @@
     "qk_9369ddd44f329f6c": {
       "name": "claude_task_430_live_macro_bridge_install.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:26384:2026-12-18T04:09:45",
-        "pid": 26384,
-        "acquired_at": "2026-12-18 17:25:02",
-        "expires_at": "2026-12-18 17:35:02",
-        "renewed_at": "2026-12-18 17:25:02"
-      },
+      "lease": null,
       "created_at": "2026-12-18 17:24:59",
-      "updated_at": "2026-12-18 17:25:02",
+      "updated_at": "2026-12-18 17:25:36",
       "pending_since": "2026-12-18 17:24:59",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 32,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261218-172504_claude_task_430_live_macro_bridge_install_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-18 17:25:36"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-18 16:51:41"
+    "last_success_at": "2026-12-18 17:25:36"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
