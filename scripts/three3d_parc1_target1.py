@@ -86,11 +86,13 @@ def tex_path(folder, aid, kind):
     return f"{ASSETS}/materials/{folder}/acg_{aid}_2K-JPG/{aid}_2K-JPG_{kind}.jpg"
 
 
-def pbr(name, folder, aid, scale=0.25, tint=None, tint_f=0.85, rough_mul=1.0, metal=None, contrast=False):
-    """ambientCG CC0 PBR. Box 투영 + Object 좌표(스케일 크게, §4). tint = 곱하기 색."""
+def pbr(name, folder, aid, scale=0.25, tint=None, tint_f=0.85, rough_mul=1.0, metal=None, contrast=False,
+        solid=None, solid_gain=2.2, weather=None):
+    """ambientCG CC0 PBR. Box 투영 + Object 좌표(스케일 크게, §4). tint = 곱하기 색.
+    solid = 텍스처 명암만 쓰고 색은 이 값으로 고정(딥레드). weather=(얼룩, 빗물줄기) 0~1 세월감 필터."""
     m = mat_new(name)
-    out = N(m, "ShaderNodeOutputMaterial", 1100, 0)
-    b = N(m, "ShaderNodeBsdfPrincipled", 800, 0)
+    out = N(m, "ShaderNodeOutputMaterial", 1300, 0)
+    b = N(m, "ShaderNodeBsdfPrincipled", 1000, 0)
     L(m, b, 0, out, "Surface")
     tc = N(m, "ShaderNodeTexCoord", -900, 0)
     mp = N(m, "ShaderNodeMapping", -700, 0)
@@ -108,26 +110,91 @@ def pbr(name, folder, aid, scale=0.25, tint=None, tint_f=0.85, rough_mul=1.0, me
         t.projection_blend = 0.2
         L(m, mp, 0, t, "Vector")
         return t
+
+    def mixc(blend, fac, a_node=None, a_out=None, a_col=None, b_node=None, b_out=None, b_col=None, x=0, y=300):
+        mx = N(m, "ShaderNodeMix", x, y, data_type="RGBA", blend_type=blend)
+        mx.inputs["Factor"].default_value = fac
+        if a_node is not None:
+            L(m, a_node, a_out, mx, "A_Color")
+        else:
+            _sock(mx.inputs, "A_Color").default_value = (*a_col, 1)
+        if b_node is not None:
+            L(m, b_node, b_out, mx, "B_Color")
+        else:
+            _sock(mx.inputs, "B_Color").default_value = (*b_col, 1)
+        return mx
+
     col = img("Color", 300)
-    last = col
-    if col and tint:
-        mx = N(m, "ShaderNodeMix", 100, 300, data_type="RGBA", blend_type="MULTIPLY")
-        mx.inputs["Factor"].default_value = tint_f
-        _sock(mx.inputs, "B_Color").default_value = (*tint, 1)
-        L(m, col, "Color", mx, "A_Color")
-        last = mx
-        L(m, mx, 2, b, "Base Color")
-    elif col:
-        L(m, col, "Color", b, "Base Color")
+    cur = (col, "Color") if col else None
+    if col and solid:
+        bw = N(m, "ShaderNodeRGBToBW", -250, 300)
+        L(m, col, "Color", bw, 0)
+        gn = N(m, "ShaderNodeMath", -100, 300, operation="MULTIPLY")
+        gn.inputs[1].default_value = solid_gain
+        L(m, bw, 0, gn, 0)
+        mx = mixc("MULTIPLY", 1.0, a_col=solid, b_node=gn, b_out=0, x=50)
+        cur = (mx, 2)
+    elif col and tint:
+        mx = mixc("MULTIPLY", tint_f, a_node=col, a_out="Color", b_col=tint, x=100)
+        cur = (mx, 2)
+    wfac = None
+    if weather:
+        stain, streak = weather
+        # 얼룩: 저주파 노이즈 / 빗물줄기: 세로로 길게 늘인 노이즈 (오브젝트 Z = 수직)
+        n1 = N(m, "ShaderNodeTexNoise", -500, 800)
+        n1.inputs["Scale"].default_value = 0.35
+        n1.inputs["Detail"].default_value = 8.0
+        L(m, tc, "Object", n1, "Vector")
+        r1 = N(m, "ShaderNodeValToRGB", -300, 800)
+        r1.color_ramp.elements[0].position = 0.38
+        r1.color_ramp.elements[1].position = 0.72
+        L(m, n1, "Fac", r1, "Fac")
+        mp2 = N(m, "ShaderNodeMapping", -700, 1000)
+        mp2.inputs["Scale"].default_value = (2.2, 2.2, 0.12)
+        L(m, tc, "Object", mp2, "Vector")
+        n2 = N(m, "ShaderNodeTexNoise", -500, 1000)
+        n2.inputs["Scale"].default_value = 1.6
+        n2.inputs["Detail"].default_value = 5.0
+        L(m, mp2, 0, n2, "Vector")
+        r2 = N(m, "ShaderNodeValToRGB", -300, 1000)
+        r2.color_ramp.elements[0].position = 0.45
+        r2.color_ramp.elements[1].position = 0.70
+        L(m, n2, "Fac", r2, "Fac")
+        s1 = N(m, "ShaderNodeMath", -100, 800, operation="MULTIPLY")
+        s1.inputs[1].default_value = stain
+        L(m, r1, 0, s1, 0)
+        s2 = N(m, "ShaderNodeMath", -100, 1000, operation="MULTIPLY")
+        s2.inputs[1].default_value = streak
+        L(m, r2, 0, s2, 0)
+        ad = N(m, "ShaderNodeMath", 100, 900, operation="ADD", use_clamp=True)
+        L(m, s1, 0, ad, 0)
+        L(m, s2, 0, ad, 1)
+        wfac = ad
+        if cur:
+            mw = N(m, "ShaderNodeMix", 400, 500, data_type="RGBA", blend_type="MULTIPLY")
+            L(m, wfac, 0, mw, "Factor")
+            L(m, cur[0], cur[1], mw, "A_Color")
+            _sock(mw.inputs, "B_Color").default_value = (0.30, 0.28, 0.25, 1)   # 물때·먼지 갈색 회색
+            cur = (mw, 2)
+    if cur:
+        L(m, cur[0], cur[1], b, "Base Color")
     ro = img("Roughness", 0, "Non-Color")
     if ro:
+        rs = (ro, "Color")
         if rough_mul != 1.0:
             mu = N(m, "ShaderNodeMath", 300, 0, operation="MULTIPLY")
             mu.inputs[1].default_value = rough_mul
             L(m, ro, "Color", mu, 0)
-            L(m, mu, 0, b, "Roughness")
-        else:
-            L(m, ro, "Color", b, "Roughness")
+            rs = (mu, 0)
+        if wfac is not None:
+            ra = N(m, "ShaderNodeMath", 500, 0, operation="ADD", use_clamp=True)
+            L(m, rs[0], rs[1], ra, 0)
+            wm = N(m, "ShaderNodeMath", 400, 150, operation="MULTIPLY")
+            wm.inputs[1].default_value = 0.35
+            L(m, wfac, 0, wm, 0)
+            L(m, wm, 0, ra, 1)
+            rs = (ra, 0)
+        L(m, rs[0], rs[1], b, "Roughness")
     me = img("Metalness", -200, "Non-Color")
     if metal is not None:
         b.inputs["Metallic"].default_value = metal
@@ -136,6 +203,8 @@ def pbr(name, folder, aid, scale=0.25, tint=None, tint_f=0.85, rough_mul=1.0, me
     nm = img("NormalGL", -450, "Non-Color")
     if nm:
         nn = N(m, "ShaderNodeNormalMap", 300, -450)
+        if solid:
+            nn.inputs["Strength"].default_value = 0.35      # 도장면 반짝 얼룩 억제
         L(m, nm, "Color", nn, "Color")
         L(m, nn, 0, b, "Normal")
     return m
@@ -182,26 +251,55 @@ def make_simple(name, color, rough=0.5, metal=0.0, emit=None, emit_s=0.0):
     return m
 
 
-DEEP_RED = (0.55, 0.02, 0.03)
-M_WALL = pbr("MAT_Wall_Facade025A", "facade", "Facade025A", scale=0.2, rough_mul=1.0, metal=0.0)
+DEEP_RED = (0.147, 0.007, 0.014)       # 파크원 딥레드 #6B1420 (sRGB 107,20,32 → 리니어)
+M_WALL = make_simple("MAT_Spandrel_CleanPanel", (0.075, 0.09, 0.10), 0.28, 0.65)   # 타일 격자 제거: 매끈한 커튼월 스팬드럴
 M_RED = pbr("MAT_MegaRed_PaintedMetal004", "metal_painted", "PaintedMetal004", scale=0.35,
-            tint=DEEP_RED, tint_f=0.92, metal=0.55)
+            solid=DEEP_RED, solid_gain=1.5, metal=0.35, weather=(0.35, 0.5))
 M_PLINTH = pbr("MAT_Plinth_Concrete036", "concrete_asphalt", "Concrete036", scale=0.12,
-               tint=(0.55, 0.55, 0.56), tint_f=0.8, rough_mul=1.15)
+               tint=(0.50, 0.50, 0.51), tint_f=0.85, rough_mul=1.15, weather=(0.75, 0.9))
 M_CORE = pbr("MAT_Core_Concrete046", "concrete_asphalt", "Concrete046", scale=0.1,
-             tint=(0.25, 0.25, 0.27), tint_f=0.9)
-M_PLAZA = pbr("MAT_Plaza_Tiles138", "tiles", "Tiles138", scale=0.2)
-M_SIDEWALK = pbr("MAT_Sidewalk_Concrete034", "concrete_asphalt", "Concrete034", scale=0.15)
+             tint=(0.25, 0.25, 0.27), tint_f=0.9, weather=(0.6, 0.8))
+M_COLUMN = pbr("MAT_Column_ConcreteAged", "concrete_asphalt", "Concrete036", scale=0.16,
+               tint=(0.46, 0.45, 0.44), tint_f=0.9, rough_mul=1.25, weather=(0.9, 1.0))
+M_GRANITE = pbr("MAT_Granite_Curb", "stone_dark", "Marble016", scale=0.45,
+                tint=(0.17, 0.17, 0.18), tint_f=0.92, rough_mul=1.3, weather=(0.4, 0.3))
+M_ASPHALT = pbr("MAT_Asphalt033", "road", "Asphalt033", scale=0.3, tint=(0.55, 0.55, 0.58), tint_f=0.9,
+                weather=(0.5, 0.0))
+M_PLAZA = pbr("MAT_Plaza_Tiles138", "tiles", "Tiles138", scale=0.2, tint=(0.42, 0.42, 0.44), tint_f=0.9,
+              weather=(0.5, 0.3))
+M_SIDEWALK = pbr("MAT_Sidewalk_Concrete034", "concrete_asphalt", "Concrete034", scale=0.15,
+                 tint=(0.16, 0.16, 0.17), tint_f=1.0, weather=(0.7, 0.2))
+M_GUTTER = make_simple("MAT_Gutter", (0.012, 0.012, 0.014), 0.8)
 M_GLASS = make_glass()
 M_FRAME = make_simple("MAT_Frame", (0.05, 0.055, 0.06), 0.35, 0.8)
 M_RAIL = make_simple("MAT_Rail", (0.07, 0.07, 0.075), 0.4, 0.9)
 M_AC = make_simple("MAT_AC", (0.62, 0.64, 0.64), 0.45, 0.3)
 M_ROOF = make_simple("MAT_Roof", (0.30, 0.30, 0.30), 0.8)
 M_TANK = make_simple("MAT_Tank", (0.20, 0.30, 0.34), 0.5, 0.6)
-M_ASPHALT = make_simple("MAT_Asphalt", (0.025, 0.025, 0.03), 0.55)
 M_NEIGH = make_simple("MAT_Neigh", (0.16, 0.17, 0.19), 0.35, 0.3)
+M_LOBBY_WASH = make_simple("MAT_LobbyWash", (0.9, 0.7, 0.45), 0.6, 0.0, emit=(1.0, 0.72, 0.42), emit_s=1.2)
+M_LOBBY_WALL = make_simple("MAT_LobbyWall", (0.025, 0.027, 0.032), 0.5)
+M_LOBBY_FLOOR = make_simple("MAT_LobbyFloor", (0.02, 0.02, 0.024), 0.08, 0.0)
+
+
+def make_lobby_glass():
+    """로비 전용: 어둡고 투명한 유리(반사 25 % + 투과 75 %) → 내부 기둥·조명이 비친다. §5 구조(Mix+Bump) 그대로, 색·금속성만 다름."""
+    m = make_glass()
+    m.name = "MAT_LobbyGlass"
+    nd = m.node_tree.nodes
+    for n in nd:
+        if n.type == "BSDF_PRINCIPLED":
+            n.inputs["Base Color"].default_value = (0.015, 0.025, 0.032, 1)
+            n.inputs["Metallic"].default_value = 0.0
+            n.inputs["Roughness"].default_value = 0.04
+        elif n.type == "MIX_SHADER":
+            n.inputs["Fac"].default_value = 0.25
+    return m
+
+
+M_LOBBY_GLASS = make_lobby_glass()
 # 로비 내부 발광은 유리 믹스와 분리된 별도 레이어(§5)
-M_LOBBY_GLOW = make_simple("MAT_LobbyGlow", (0.9, 0.7, 0.45), 0.6, 0.0, emit=(1.0, 0.72, 0.42), emit_s=3.0)
+M_LOBBY_GLOW = make_simple("MAT_LobbyGlow", (0.9, 0.7, 0.45), 0.6, 0.0, emit=(1.0, 0.74, 0.46), emit_s=11.0)
 
 # ───────────────── 부품(bmesh) ─────────────────
 PARTS = []
@@ -263,7 +361,7 @@ def floor_module(face_w, cols, mode):
             box(bm, 0, yc, PITCH_Z / 2, wallR - wallL, WALL_T, PITCH_Z, 0)
             # 패널 교차(상단 변주): 얕은 사선 리브
             for sx in (-1, 1):
-                box(bm, 0, -0.04, PITCH_Z / 2, (wallR - wallL) * 0.52, 0.08, 0.14, 2, rot_y=sx * math.radians(38))
+                box(bm, 0, -0.04, PITCH_Z / 2, min((wallR - wallL) * 0.52, 3.4), 0.08, 0.14, 2, rot_y=sx * math.radians(38))
         else:
             box(bm, 0, yc, sp_h / 2, wallR - wallL, WALL_T, sp_h, 0)
             # 피어(창 사이 벽체)
@@ -310,35 +408,61 @@ def part_beam(face_w):
     return part(f"PART_Belt_{face_w:.0f}", build, [M_RED])
 
 
+CORNER_EXT = 0.60                      # 정면/후면 철골이 모서리 빈 사각(0.6x0.6)을 채워 두 면이 맞물리게 함
+
+
+def part_corner_col(h):
+    """정/후면 끝 기둥: 바깥으로 CORNER_EXT 연장 → 모서리 끝선이 측면 기둥 바깥면과 정확히 일치."""
+    def build(bm):
+        box(bm, -CORNER_EXT / 2, -0.15, h / 2, MEGA_COL + CORNER_EXT, MEGA_COL + 0.3, h, 0)
+    return part(f"PART_CornerCol_{h:.0f}", build, [M_RED])
+
+
 def part_column(h, mi_pos=0):
     def build(bm):
         box(bm, 0, -0.15, h / 2, MEGA_COL, MEGA_COL + 0.3, h, 0)
     return part(f"PART_Col_{h:.0f}", build, [M_RED])
 
 
+LOBBY_DEPTH_END = 5.0                 # 로비 내부 깊이(외벽 기준 y). 로비 코어 큐브는 이 안쪽부터
+
+
 def part_lobby(face_w):
-    """하단 변주: 큰 유리 + 멀리언, 일부 기둥 생략, 기단 띠."""
+    """하단 변주: 어두운 투명 로비 유리 + 멀리언 + 내부 기둥/천장 조명(깊이감), 화강암 기단 띠."""
     def build(bm):
         y = LOBBY_SETBACK
-        # 기단 띠(plinth band): 높이 0.9, 유리면에서 0.15 돌출
-        box(bm, 0, y - PLINTH_OUT / 2 + 0.05, PLINTH_H / 2, face_w - 2 * MEGA_COL, PLINTH_OUT + 0.1, PLINTH_H, 1)
         gw = face_w - 2 * MEGA_COL
+        # 기단 띠: 크림 판 대신 어두운 화강암(재질 1), 유리면에서 0.15 돌출
+        box(bm, 0, y - PLINTH_OUT / 2 + 0.05, PLINTH_H / 2, gw, PLINTH_OUT + 0.1, PLINTH_H, 1)
         gh = LOBBY_H - PLINTH_H - 0.7
-        box(bm, 0, y, PLINTH_H + gh / 2, gw, 0.04, gh, 2)                  # 유리 (재질 2)
+        box(bm, 0, y, PLINTH_H + gh / 2, gw, 0.04, gh, 2)                  # 로비 유리 (재질 2)
         n = max(2, int(gw / 2.4))
         for i in range(n + 1):                                              # 멀리언
             box(bm, -gw / 2 + gw * i / n, y - 0.05, PLINTH_H + gh / 2, 0.12, 0.14, gh, 3)
         box(bm, 0, y - 0.15, LOBBY_H - 0.35, gw, 0.45, 0.7, 4)             # 처마보(캐노피 빔)
         box(bm, 0, y + 0.02, PLINTH_H + 0.05, gw, 0.18, 0.1, 3)            # 하부 레일
-        # 로비 내부 발광 패널(별도 레이어, 큐브 면 앞 0.15 m)
-        box(bm, 0, 0.88, PLINTH_H + gh / 2 + 0.2, gw - 1.0, 0.04, gh - 0.9, 5)
-    return part(f"PART_Lobby_{face_w:.0f}", build, [M_PLINTH, M_PLINTH, M_GLASS, M_FRAME, M_PLINTH, M_LOBBY_GLOW])
+        # ── 내부 (코너 4.5 m 는 인접 면과 겹치므로 비움) ──
+        ix = gw - 2 * (LOBBY_DEPTH_END - y) + 2.0
+        dep = LOBBY_DEPTH_END - y
+        cy = (y + LOBBY_DEPTH_END) / 2
+        box(bm, 0, cy, PLINTH_H + 0.02, gw - 1.0, dep, 0.04, 7)            # 윤기 나는 어두운 바닥
+        box(bm, 0, cy, LOBBY_H - 0.9, gw - 1.0, dep, 0.3, 6)               # 천장판
+        for k in range(3):                                                  # 천장 조명띠 (재질 5, 발광)
+            box(bm, 0, y + 0.9 + k * 1.35, LOBBY_H - 1.07, gw - 1.6, 0.22, 0.04, 5)
+        box(bm, 0, LOBBY_DEPTH_END - 0.05, PLINTH_H + gh / 2 - 0.3, ix, 0.04, gh - 1.0, 9)   # 안쪽 벽 은은한 워시(기둥 실루엣용)
+        nc = max(2, int(ix / 4.5))
+        for i in range(nc + 1):                                             # 내부 기둥
+            cyl(bm, -ix / 2 + ix * i / nc, 2.9, (PLINTH_H + LOBBY_H - 0.9) / 2, 0.34,
+                LOBBY_H - 0.9 - PLINTH_H, 8, 24)
+    return part(f"PART_Lobby_{face_w:.0f}", build,
+                [M_PLINTH, M_GRANITE, M_LOBBY_GLASS, M_FRAME, M_PLINTH, M_LOBBY_GLOW, M_LOBBY_WALL, M_LOBBY_FLOOR,
+                 M_COLUMN, M_LOBBY_WASH])
 
 
 def part_lobby_col():
     def build(bm):
         cyl(bm, 0, 0.0, LOBBY_H / 2, 0.32, LOBBY_H, 0, 32)
-    return part("PART_LobbyCol", build, [M_PLINTH])
+    return part("PART_LobbyCol", build, [M_COLUMN])
 
 
 def part_ac():
@@ -427,7 +551,7 @@ class G:
 
     def inst(self, pts, ob, rot=(0, 0, 0), scale=(1, 1, 1)):
         oi = self.n("GeometryNodeObjectInfo")
-        oi.transform_space = "RELATIVE"
+        oi.transform_space = "ORIGINAL"   # 면 오브젝트 회전에 부품이 같이 돌아가야 측·후면이 바르게 선다
         self.val(oi, "Object", ob)
         ip = self.n("GeometryNodeInstanceOnPoints")
         self.link(pts, 0, ip, "Points")
@@ -492,9 +616,15 @@ def face_group(tag, face_w, dist):
         g.inst(pts, lc)
     # 메가프레임: 기둥 3개(양끝+중앙) · 벨트 · X-브레이스 (셀 3개 = 12층)
     col_p = part_column(H)
-    for x in (-face_w / 2 + MEGA_COL / 2, face_w / 2 - MEGA_COL / 2):
-        pts = g.line(1, (x, -dist / 2, 0), (0, 0, 1))
-        g.inst(pts, col_p)
+    if tag == "F":
+        cc = part_corner_col(H)
+        for x, sgn in ((-face_w / 2 + MEGA_COL / 2, 1), (face_w / 2 - MEGA_COL / 2, -1)):
+            pts = g.line(1, (x, -dist / 2, 0), (0, 0, 1))
+            g.inst(pts, cc, scale=(sgn, 1, 1))       # 우측 기둥은 X 반전 → 바깥쪽 연장
+    else:
+        for x in (-face_w / 2 + MEGA_COL / 2, face_w / 2 - MEGA_COL / 2):
+            pts = g.line(1, (x, -dist / 2, 0), (0, 0, 1))
+            g.inst(pts, col_p)
     nbay = 2
     bay_w = (face_w - MEGA_COL) / nbay
     pts = g.line(1, (0, -dist / 2, LOBBY_H), (0, 0, 1))
@@ -502,7 +632,7 @@ def face_group(tag, face_w, dist):
     mid = part_column(FLOORS * PITCH_Z)
     pts = g.line(1, (0, -dist / 2, LOBBY_H), (0, 0, 1))
     g.inst(pts, mid)
-    belt = part_beam(face_w)
+    belt = part_beam(face_w + 2 * CORNER_EXT if tag == "F" else face_w)
     pts = g.line(4, (0, -dist / 2, LOBBY_H), (0, 0, CELL_H))
     g.inst(pts, belt)
     xp = part_xbrace(bay_w - MEGA_COL / 2, CELL_H - 0.8)
@@ -574,10 +704,12 @@ def roof_group():
     return g.finish()
 
 
-def make_obj_mesh(name, w, d, h, loc, mat):
+def make_obj_mesh(name, w, d, h, loc, mat, bevel=0.0):
     me = bpy.data.meshes.new(name)
     bm = bmesh.new()
     box(bm, 0, 0, 0, w, d, h, 0)
+    if bevel:
+        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel, segments=2, affect="EDGES")
     bm.to_mesh(me)
     bm.free()
     me.materials.append(mat)
@@ -595,13 +727,31 @@ BLD = [gn_object("BLD_Face_Front", face_F, 0), gn_object("BLD_Face_Right", face_
 BLD += [gn_object("BLD_Plinth", plinth_group()), gn_object("BLD_Railing", railing_group()),
         gn_object("BLD_Rooftop", roof_group())]
 # 내부 차단 큐브 §6 : 외곽에서 1.0 m 안쪽, 건물 전체 높이
-CUBE = make_obj_mesh("BLD_InnerBlockCube", W - 2 * CUBE_INSET, D - 2 * CUBE_INSET, H, (0, 0, H / 2), M_CORE)
+# 로비 구간은 안쪽(LOBBY_DEPTH_END)으로 물려 내부 깊이를 만들고, 그 위는 규격대로 1.0 m 안쪽 큐브
+CUBE = make_obj_mesh("BLD_InnerBlockCube", W - 2 * CUBE_INSET, D - 2 * CUBE_INSET, H - LOBBY_H,
+                     (0, 0, LOBBY_H + (H - LOBBY_H) / 2), M_CORE)
+CUBE_LOBBY = make_obj_mesh("BLD_LobbyCore", W - 2 * LOBBY_DEPTH_END, D - 2 * LOBBY_DEPTH_END, LOBBY_H,
+                           (0, 0, LOBBY_H / 2), M_LOBBY_WALL)
 # 상부 매스(메가프레임 뒤 벽체 지지): 외곽 0.25 안쪽 얇은 코어 대신 큐브만 사용
 
-# 주변·지면
-ground = make_obj_mesh("Street", 400, 400, 0.1, (0, 0, -0.06), M_ASPHALT)
+# 주변·지면: 도로(아스팔트) < 화강암 연석(두께·모따기) < 보도 < 광장. 연석 안쪽 접지 틈에 어두운 거터 띠(접촉 AO)
+ROAD_Z = -0.14                          # 도로 노면
+SW_, SD_ = W + 2 * PODIUM + 22, D + 2 * PODIUM + 22     # 보도 크기
+CURB_W, CURB_TOP = 0.30, 0.05
+ground = make_obj_mesh("Street", 400, 400, 0.4, (0, 0, ROAD_Z - 0.2), M_ASPHALT)
+side = make_obj_mesh("Sidewalk", SW_, SD_, 0.4, (0, 0, 0.02 - 0.2), M_SIDEWALK)
 plaza = make_obj_mesh("Plaza", W + 2 * PODIUM + 16, D + 2 * PODIUM + 16, 0.1, (0, 0, -0.01), M_PLAZA)
-side = make_obj_mesh("Sidewalk", W + 2 * PODIUM + 22, D + 2 * PODIUM + 22, 0.1, (0, 0, -0.03), M_SIDEWALK)
+curb_h = CURB_TOP - ROAD_Z
+for nm, (w_, d_, x_, y_) in {
+        "N": (SW_ + 2 * CURB_W, CURB_W, 0, SD_ / 2 + CURB_W / 2), "S": (SW_ + 2 * CURB_W, CURB_W, 0, -SD_ / 2 - CURB_W / 2),
+        "E": (CURB_W, SD_, SW_ / 2 + CURB_W / 2, 0), "W": (CURB_W, SD_, -SW_ / 2 - CURB_W / 2, 0)}.items():
+    make_obj_mesh("Curb_" + nm, w_, d_, curb_h, (x_, y_, ROAD_Z + curb_h / 2), M_GRANITE, bevel=0.035)
+    gx = 0.55 if nm in "EW" else 0.0
+    gy = 0.55 if nm in "NS" else 0.0
+    sgx = {"E": 1, "W": -1}.get(nm, 0)
+    sgy = {"N": 1, "S": -1}.get(nm, 0)
+    make_obj_mesh("Gutter_" + nm, w_ + (0 if nm in "EW" else 1.0) + gx, d_ + gy, 0.02,
+                  (x_ + sgx * (CURB_W / 2 + 0.275), y_ + sgy * (CURB_W / 2 + 0.275), ROAD_Z + 0.006), M_GUTTER)
 for nm, (x, y, w, d, h) in {"N1": (-52, -10, 24, 18, 80), "N2": (50, -16, 22, 18, 46), "N3": (-6, -92, 70, 16, 90),
                             "N4": (70, 40, 26, 22, 60)}.items():
     make_obj_mesh("Neighbor_" + nm, w, d, h, (x, y, h / 2), M_NEIGH)
@@ -612,6 +762,7 @@ dg.update()
 check = {"parts": {}, "totals": {}}
 tot_faces = tot_out = tot_dups = 0
 bad_scale = []
+bake_log = {}
 for ob in [o for o in scene.objects if o.name.startswith("BLD_") or o.name.startswith("Neighbor_")]:
     if ob.scale[:] != (1.0, 1.0, 1.0):
         bad_scale.append(ob.name)
@@ -619,10 +770,21 @@ for ob in [o for o in scene.objects if o.name.startswith("BLD_") or o.name.start
     me = bpy.data.meshes.new_from_object(ev)
     bm = bmesh.new()
     bm.from_mesh(me)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)          # Shift+N
     n0 = len(bm.verts)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.001)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.001)   # Merge by Distance
     dups = n0 - len(bm.verts)
+    if ob.name.startswith("BLD_") and ob.modifiers:
+        # 정리 결과를 실제 모델에 반영: GN 모디파이어를 제거하고 정리된 메쓰로 교체(재질 슬롯 유지)
+        bm.to_mesh(me)
+        ob.modifiers.clear()
+        ob.data = me
+        wv_ = [ob.matrix_world @ v.co for v in bm.verts]
+        xs_ = [v.x for v in wv_]
+        ys_ = [v.y for v in wv_]
+        bake_log[ob.name] = {"verts_before": n0, "verts_after": len(bm.verts),
+                             "bbox_x": [round(min(xs_), 2), round(max(xs_), 2)],
+                             "bbox_y": [round(min(ys_), 2), round(max(ys_), 2)]}
     # 바깥향 비율: 연결 섬 단위(대부분 볼록 프리미티브) 무게중심 기준
     bm.faces.ensure_lookup_table()
     seen, ok, tot = set(), 0, 0
@@ -649,10 +811,12 @@ for ob in [o for o in scene.objects if o.name.startswith("BLD_") or o.name.start
     tot_out += ok
     tot_dups += dups
     bm.free()
-    bpy.data.meshes.remove(me)
-for ob in PARTS + [CUBE]:
+    if ob.data is not me:
+        bpy.data.meshes.remove(me)
+for ob in PARTS + [CUBE, CUBE_LOBBY]:
     if ob.scale[:] != (1.0, 1.0, 1.0):
         bad_scale.append(ob.name)
+check["baked"] = bake_log
 check["totals"] = {"faces": tot_faces, "outward": tot_out, "outward_pct": round(100.0 * tot_out / max(tot_faces, 1), 2),
                    "doubles_removed_count": tot_dups, "non_unit_scale": bad_scale}
 check["window"] = {"w": WIN_W, "h": WIN_H, "ratio": round(WIN_H / WIN_W, 2),
@@ -660,6 +824,7 @@ check["window"] = {"w": WIN_W, "h": WIN_H, "ratio": round(WIN_H / WIN_W, 2),
                    "area_ratio_side": round(WIN_W * WIN_H / (PITCH_Z * (col_centers(D, COLS["S"])[1] - col_centers(D, COLS["S"])[0])), 3),
                    "recess": RECESS, "corner_margin": CORNER_MARGIN, "H": H}
 print("SPEC_CHECK", json.dumps(check["totals"]))
+print("BAKED", json.dumps(check["baked"]))
 
 # ───────────────── 하늘·조명 ─────────────────
 world = bpy.data.worlds.new("W")
