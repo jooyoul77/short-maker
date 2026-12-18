@@ -1,0 +1,10 @@
+DIRECT_SCRIPT: studio/pipeline/focus_short.py
+DIRECT_ARGS: ["G:/내 드라이브/shorts-queue/short_23_order_v5.json", "--out", "output/focus_short/sensor_light_v1/out", "--reuse"]
+DIRECT_TIMEOUT: 1800
+DIRECT_NAME: render_short23_v7
+
+short_23 v7 재렌더 — 같은 오디오(--reuse)로 onset clamp 탐색 범위를 넓힌 것(커밋 f16e4ab)만 반영.
+- v6(#442): clamp 는 적용됐으나 '그런데'·'현관'·'자석이'·'철판은' 등만 이동. '사람이'(25.18)·'밝기는'(35.00)·'다만'(41.18)은
+  whisper 단어 구간 안에 진짜 말 시작(26.65·36.85·43.05)이 안 들어와 미적용.
+- f16e4ab: 단어 구간 음성 비율이 30% 미만(무음 위에 놓인 단어)이면 onset 탐색을 단어 끝+0.8초까지 넓힘. 여전히 늦추기만·최대 0.9초.
+- --reuse: v4/v5 voice_raw.wav·voice_info.json 그대로. --out·upload 동작 v5 와 같음(같은 파일명 덮어씀).
