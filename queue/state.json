@@ -8950,6 +8950,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_02b2bbc356838473": {
+      "name": "claude_task_450_yeouido_canyon_night_gui_fix.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-18 21:56:48",
+      "updated_at": "2026-12-18 21:56:48",
+      "pending_since": "2026-12-18 21:56:48",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
