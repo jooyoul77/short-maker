@@ -1,0 +1,11 @@
+DIRECT_SCRIPT: studio/pipeline/focus_short.py
+DIRECT_ARGS: ["G:/내 드라이브/shorts-queue/short_23_order_v5.json", "--out", "output/focus_short/sensor_light_v1/out", "--reuse"]
+DIRECT_TIMEOUT: 1800
+DIRECT_NAME: render_short23_v6
+
+short_23 v6 재렌더 — v5 와 같은 오디오(--reuse)로 자막 시각에 onset clamp 만 추가(커밋 6e05661).
+- v5(#441): 완성 영상 소리로 재전사(retime)해서 게이트와 같은 단어 시각을 쓰게 됨(컷12 59.70 정상). 다만 그 GPU whisper 가
+  '사람이'(25.18↔실제 26.65)·'밝기는'(35.00↔36.85)·'다만'(41.18↔43.05)을 앞 문장 꼬리/무음에 걸쳐 잡아 자막이 1.5~1.9초 먼저 뜸.
+- 수정 6e05661: kinetic_subs.clamp_word_starts — 단어 구간 안 '침묵(0.15s+)→말소리(0.15s+)' 전이를 onset 으로 보고 start 를 늦춘다(늦추기만, 최대 0.9초).
+  게이트는 같은 whisper 단어 시작 ±1.0초(SYNC_START_MAX)로 대조하므로 0.9초 제한이면 통과한다.
+- --reuse: v4/v5 의 voice_raw.wav·voice_info.json 그대로. --out·upload 동작 v5 와 같음(같은 파일명 덮어씀).
