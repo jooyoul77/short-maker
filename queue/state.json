@@ -8928,12 +8928,18 @@
     "qk_f6fb54bcb537e102": {
       "name": "claude_task_449_gui_smoke_diag.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:26384:2026-12-18T04:09:45",
+        "pid": 26384,
+        "acquired_at": "2026-12-18 21:54:30",
+        "expires_at": "2026-12-18 22:04:30",
+        "renewed_at": "2026-12-18 21:54:30"
+      },
       "created_at": "2026-12-18 21:54:27",
-      "updated_at": "2026-12-18 21:54:27",
+      "updated_at": "2026-12-18 21:54:30",
       "pending_since": "2026-12-18 21:54:27",
       "next_retry_at": null,
       "last_error": null,
