@@ -125,6 +125,30 @@
           "state": "done"
         }
       ]
+    },
+    "sensor_light_v1": {
+      "episode": "sensor_light_v1",
+      "number": 30,
+      "title": "12월 어두운 현관, 16,010원 센서등 하나로 자동 점등 끝냈어요 노바리빙 LED 무선 센서등 2개 #무선센서등 #현관센서등 #겨울살림템",
+      "url": null,
+      "at": "2026-12-18T18:57:28",
+      "status": "partial",
+      "littly": "done",
+      "clip": null,
+      "studio": null,
+      "results": [
+        {
+          "name": "youtube",
+          "state": "failed",
+          "detail": "품질 게이트 불합격: STT 유사도 0.988 · 숫자 누락률 0.0 ; 컷 6: 말 시작 29.67s ↔ 자막 등장 28.24s"
+        },
+        {
+          "name": "littly",
+          "state": "done",
+          "url": "https://link.coupang.com/a/jz1lyjjPKC?subId=lp30",
+          "detail": "이미지 업로드 실패(썸네일 없이 계속): 이미지 업로드 실패: HTTP 403 b'<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n<Error><Code>AccessDenied</Code><Message>Invalid according to Policy: Policy Condition failed: [\"starts-with\", \"$Content-Type\", \"image/\"]</Message><RequestId>5Q1'"
+        }
+      ]
     }
   }
 }
