@@ -1,0 +1,56 @@
+# 작업 #431 — 고층 빌딩 외벽(Facade) CC0 PBR 텍스처 2K-JPG 6종 집 PC 설치 실행
+
+작성: 금떵이 2026-12-18 18:10 KST · 리포 `jooyoul77/short-maker`(`D:\shorts-maker`, main) · 집 PC(Windows) Git Bash
+성격: **실행·보고서 복사 1건. 코드 작성 0줄.** 스크립트는 이미 리포에 있다(같은 커밋): `scripts/three3d_facade_fetch.py`.
+한 줄: 아래 스크립트를 **한 번 실행**해 `D:\tools\3d-studio\assets\materials\facade\` 아래에 ambientCG Facade CC0 PBR 텍스처 2K-JPG 6종(약 81MB)을 내려받고 검증한 뒤, `live_macro_bridge` `assets/catalog.json` 까지 재생성하고, 자동 보고서 1개를 리포로 복사해 커밋·푸시한다.
+> 워커 재시작 불필요(클로드 레인). 경제 쇼츠 파이프라인과 무관 — `D:\tools\3d-studio` 전용 작업이다.
+
+## 0. 규칙 (고정)
+- 쓰기는 `D:\tools\3d-studio\` 아래(스크립트가 전부 관리: `assets\`, `live_macro_bridge\tools\`, `out\`) + 리포의 `docs/reports/431_facade_fetch_report.md` 하나만. `C:` 에 대용량 파일 금지.
+- 다른 리포 파일 수정 금지 · `queue/**` 스테이징·커밋 금지 · `git add -A` 금지 · `git push --force` 금지 · **스크립트 수정 금지**.
+- `.env`·`studio/.env` 열람·출력 금지. 유료 API 금지.
+- 콘솔 출력·에코에 이모지·`→` 금지(cp949): 화살표는 `->`.
+- 산출물 이미지·파일 내용을 Read 로 열지 않는다(수치는 JSON·보고서 파일만).
+- 상한: 클로드 8턴 · 셸 12회 · 전체 40분.
+
+## 1. 실행 (정확히 이 순서, 1회)
+```bash
+cd /d/shorts-maker && git pull --ff-only && git log --oneline -1 && git status --porcelain
+ls -la scripts/three3d_facade_fetch.py
+```
+- `scripts/three3d_facade_fetch.py` 가 없으면 `git fetch origin main && git reset --hard origin/main` 1회 뒤 다시 확인(로컬 미커밋 변경이 있으면 reset 하지 말고 그 사실을 보고).
+
+```bash
+mkdir -p output && studio/.venv/Scripts/python.exe scripts/three3d_facade_fetch.py > output/three3d_facade_fetch_431.log 2>&1; echo "RC=$?"
+tail -25 output/three3d_facade_fetch_431.log
+```
+- Bash 도구 타임아웃 **1800000ms(30분)**. 예상 1~3분(약 81MB 내려받기 -> 압축 해제 -> 검증 -> catalog.json 재생성).
+- 스크립트는 멱등이다(이미 받은 zip/파일은 크기·CRC 가 같으면 건너뜀). 로그에 **네트워크 일시 오류**(timeout·HTTP 5xx·URLError·ConnectionError 등)가 보이면 같은 명령을 **1회** 다시 실행한다. 그 밖의 실패는 고치지 말고 그대로 보고한다.
+- `studio/.venv/Scripts/python.exe` 가 없으면 `python` 으로 같은 명령 1회.
+- 성공 판정: `RC=0` 이고 마지막 줄 `RESULT {...}` 의 `"ok":true`.
+
+## 2. 결과 확인 (성공·실패 모두)
+```bash
+tail -3 output/three3d_facade_fetch_431.log
+ls -la /d/tools/3d-studio/assets/materials/facade
+find /d/tools/3d-studio/assets/materials/facade -type f | wc -l
+du -sh /d/tools/3d-studio/assets/materials/facade /d/tools/3d-studio/assets
+ls -la /d/tools/3d-studio/assets/catalog.json /d/tools/3d-studio/out/431_facade_fetch_report.md /d/tools/3d-studio/out/facade_fetch_result.json
+python -c "import json;c=json.load(open('/d/tools/3d-studio/assets/catalog.json',encoding='utf-8'));print('catalog assets',len(c['assets']));print('facade',len([a for a in c['assets'] if a.get('category')=='facade']));print('emission',len([a for a in c['assets'] if a.get('has_emission')]))"
+```
+- 실패면 `tail -60 output/three3d_facade_fetch_431.log` 도 본다.
+
+## 3. 보고서 복사·커밋·푸시 (보고서 파일 하나만)
+```bash
+mkdir -p docs/reports
+cp /d/tools/3d-studio/out/431_facade_fetch_report.md docs/reports/431_facade_fetch_report.md
+git add docs/reports/431_facade_fetch_report.md
+git commit -m "docs(431): 고층 빌딩 외벽(Facade) CC0 PBR 텍스처 2K-JPG 6종 집 PC 설치·catalog 갱신 보고서"
+git pull --rebase --autostash origin main && git push origin main && git log --oneline -2
+```
+- push 가 거절되면 `git pull --rebase --autostash origin main` 을 한 번 더 하고 다시 push(force 금지).
+- 보고서 내용은 고치지 말고 그대로 복사한다(스크립트가 결과 JSON 에서 자동 생성).
+
+## 4. 최종 답변 (1회)
+- 스크립트가 출력한 `RESULT {...}` 와 커밋 해시를 그대로 적는다. 실패면 실패 항목과 로그 핵심 5줄.
+- 마지막 줄: `RESULT {...}` (스크립트 값 그대로)

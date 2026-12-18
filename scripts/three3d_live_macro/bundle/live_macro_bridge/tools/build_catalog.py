@@ -62,7 +62,7 @@ def _am_cg_asset(assets_dir: Path, d: Path, lic_row: dict):
     maps = {}
     for key, suffix in (("color", "_Color.jpg"), ("normal", "_NormalGL.jpg"), ("roughness", "_Roughness.jpg"),
                         ("metalness", "_Metalness.jpg"), ("ao", "_AmbientOcclusion.jpg"),
-                        ("displacement", "_Displacement.jpg")):
+                        ("emission", "_Emission.jpg"), ("displacement", "_Displacement.jpg")):
         hits = [n for n in files if n.endswith(suffix)]
         if hits:
             maps[key] = sorted(hits)[0]
@@ -85,9 +85,11 @@ def _am_cg_asset(assets_dir: Path, d: Path, lic_row: dict):
         "maps": maps,
         "blend": blends[0] if blends else None,
         "sha256": sha,
-        "tags": ["material", "pbr", "2k", group, "cc0"],
+        "tags": (["material", "pbr", "2k", group, "cc0"]
+                 + (["emissive"] if "emission" in maps else [])),
         "has_metalness": "metalness" in maps,
         "has_ao": "ao" in maps,
+        "has_emission": "emission" in maps,
     }
 
 
