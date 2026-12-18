@@ -215,7 +215,11 @@ def clamp_word_starts(words: list[dict], audio: str | Path, *, max_shift: float 
                 if silence >= need and run >= need:
                     onset = j
                     break
-                silence, j = 0, k
+                if run >= need:
+                    silence = 0          # 말소리가 이어지는 중 → 앞 침묵은 무효
+                else:
+                    silence += run       # 짧은 잡음(need 미만)은 침묵으로 친다 — 15프레임 미만 블립이 침묵 카운터를 끊지 않게
+                j = k
             else:
                 silence += 1
                 j += 1

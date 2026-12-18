@@ -191,6 +191,14 @@ def test_clamp_word_starts_late_to_onset_and_cap(monkeypatch):
     monkeypatch.setattr(ks, "_load_16k", lambda *a, **k: y)
     cap = ks.clamp_word_starts([{"word": "라", "start": 0.1, "end": 1.9}], "dummy.wav")
     assert cap[0]["start"] == 1.0
+    # 15프레임(0.15초) 미만 잡음 블립이 침묵 카운터를 끊지 않는다 — 단어가 무음 위에 놓인 경우 끝+0.8초까지 탐색
+    z = np.zeros(sr * 2, dtype=np.float32)
+    z[:int(0.25 * sr)] = 0.3      # 앞 단어 꼬리
+    z[int(1.25 * sr):int(1.35 * sr)] = 0.05   # 짧은 블립(0.1초)
+    z[int(1.5 * sr):] = 0.3       # 진짜 말 시작 1.5초
+    monkeypatch.setattr(ks, "_load_16k", lambda *a, **k: z)
+    blip = ks.clamp_word_starts([{"word": "마", "start": 0.0, "end": 1.3}], "dummy.wav")
+    assert blip[0]["start"] == 0.9   # onset 1.5 → cap 0.9
 
 
 def test_cta_overlay_72px_y1360_default_4sec(tmp_path, monkeypatch):
