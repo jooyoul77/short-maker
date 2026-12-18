@@ -1,0 +1,26 @@
+{
+  "rc": 0,
+  "seconds": 250,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261218_201738_claude_task_439_short23_render_v4_direct_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "sensor_light_v1.mp4",
+    "sensor_light_v1.srt",
+    "sensor_light_v1_cover.png",
+    "sensor_light_v1_meta.txt",
+    "sensor_light_v1_report.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "claude_cost": 0.0,
+  "result": {
+    "ok": true,
+    "rc": 0,
+    "seconds": 250.8,
+    "claude_cost": 0.0,
+    "script": "studio/pipeline/focus_short.py"
+  },
+  "ok": true,
+  "script": "studio/pipeline/focus_short.py",
+  "finished_at": "2026-12-18 20:21:49"
+}
