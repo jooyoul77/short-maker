@@ -1,0 +1,8 @@
+DIRECT_SCRIPT: scripts/publish_bundle.py
+DIRECT_ARGS: ["--video", "output/focus_short/hand_warmer_v1/out/hand_warmer_v1_final.mp4", "--meta", "G:/내 드라이브/shorts-queue/short_22_meta.txt", "--episode", "hand_warmer_v1", "--only", "clip", "--approve"]
+DIRECT_TIMEOUT: 1200
+DIRECT_NAME: short22_clip_status
+
+short_22 네이버 클립 단계 상태 확인 1회. 업로더 publish 게이트(2차 카테고리·쇼핑커넥트 '선택' 셀렉터)가 닫혀 있으면 `publish_blocked_selectors` 로 끝나고 브라우저·등록은 0회입니다(docs/naver-clip.md).
+유튜브·리틀리는 이 주문에서 다시 건드리지 않습니다(--only clip). 리틀리 [29] 중복 방지.
+418(로그인만 확인)은 `허용하지 않는 인자: --clip-login-check` 로 거부됐습니다 — 워커 프로세스가 #416(a054f35) 이전 allowlist 를 메모리에 들고 있어서입니다. 이 주문은 예전 allowlist에도 있는 인자만 씁니다.
