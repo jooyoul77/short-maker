@@ -8302,6 +8302,38 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_1899ba99705c03bb": {
+      "name": "claude_task_432_vehicle_fetch.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-18 18:23:04",
+      "updated_at": "2026-12-18 18:23:04",
+      "pending_since": "2026-12-18 18:23:04",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_75dd46b5b693efa8": {
+      "name": "claude_task_433_yeouido_gold_recipes.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-18 18:23:04",
+      "updated_at": "2026-12-18 18:23:04",
+      "pending_since": "2026-12-18 18:23:04",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
