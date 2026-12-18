@@ -7983,22 +7983,38 @@
     "qk_373bafa7693b10a1": {
       "name": "claude_task_422_short22_publish_v2_approve.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 2,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:26384:2026-12-18T04:09:45",
-        "pid": 26384,
-        "acquired_at": "2026-12-18 10:05:34",
-        "expires_at": "2026-12-18 10:15:34",
-        "renewed_at": "2026-12-18 10:05:34"
-      },
+      "lease": null,
       "created_at": "2026-12-18 09:56:59",
-      "updated_at": "2026-12-18 10:05:34",
+      "updated_at": "2026-12-18 10:07:20",
       "pending_since": "2026-12-18 09:58:22",
       "next_retry_at": null,
-      "last_error": "스크립트 실패 rc=1",
-      "result": null,
+      "last_error": null,
+      "result": {
+        "rc": 0,
+        "seconds": 103,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261218_100536_claude_task_422_short22_publish_v2_approve_result.log",
+        "outputs": [
+          "Q8O6FCCqbpQ_upload_report.json",
+          "hand_warmer_v2_pinned.png",
+          "hand_warmer_v2_upload_report.json",
+          "heartbeat.json",
+          "status.json"
+        ],
+        "claude_cost": 0.0,
+        "result": {
+          "ok": true,
+          "rc": 0,
+          "seconds": 103.8,
+          "claude_cost": 0.0,
+          "script": "scripts/publish_bundle.py"
+        },
+        "ok": true,
+        "script": "scripts/publish_bundle.py",
+        "finished_at": "2026-12-18 10:07:20"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -8037,7 +8053,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-18 10:05:18"
+    "last_success_at": "2026-12-18 10:07:20"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",

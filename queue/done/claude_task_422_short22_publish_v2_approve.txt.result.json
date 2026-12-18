@@ -1,0 +1,23 @@
+{
+  "rc": 0,
+  "seconds": 103,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261218_100536_claude_task_422_short22_publish_v2_approve_result.log",
+  "outputs": [
+    "Q8O6FCCqbpQ_upload_report.json",
+    "hand_warmer_v2_pinned.png",
+    "hand_warmer_v2_upload_report.json",
+    "heartbeat.json",
+    "status.json"
+  ],
+  "claude_cost": 0.0,
+  "result": {
+    "ok": true,
+    "rc": 0,
+    "seconds": 103.8,
+    "claude_cost": 0.0,
+    "script": "scripts/publish_bundle.py"
+  },
+  "ok": true,
+  "script": "scripts/publish_bundle.py",
+  "finished_at": "2026-12-18 10:07:20"
+}
