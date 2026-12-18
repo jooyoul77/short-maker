@@ -1,0 +1,8 @@
+# 작업 (GitHub 채팅방 댓글 #7845178010에서 접수)
+
+① 목표: 무료 블렌더 애드온 `Gorani 0.4.0` (https://extensions.blender.org/add-ons/gorani/)을 집 PC Blender 5.2.6(`D:\tools\3d-studio`)에 설치하고, **서울 여의도 파크원(여의대로 108) 주변** 3D 실측 건물·도로·가로수를 뽑아 스틸 1장으로 확인한다.
+② 바꿀 대상: `Gorani 0.4.0` 애드온 설치 및 여의도 반경 250~300m 생성(Advanced detail: 옥상 난간·층선·차선·가로수·15cm 연석 포함). 단, **한국 등고선/표고(지형 Terrain) 데이터나 `.blend`·데이터팩 원본은 보안 규정상 절대 GitHub에 커밋하지 말고 집 PC 로컬(`D:\tools\3d-studio\local_gorani\`)에만 보관**할 것.
+③ 하지 말 것: 기존 `clay_v1/v2`, `night_v1`, `day_pbr_v1`, `building_gn` 및 작동 중인 파이프라인 수정 금지. 국내 지형·등고선·원본 데이터 GitHub 푸시 절대 금지.
+④ 완료 기준: 여의도 Gorani 3D 씬의 **EEVEE 또는 Cycles 스틸 이미지 1~2장만** `docs/reports/gorani_yeouido_test/`에 커밋하고, 기존 여의도 OSM 대비 건물·층선·연석 디테일 차이를 짧게 보고할 것.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
