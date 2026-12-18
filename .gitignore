@@ -77,3 +77,5 @@ cozy_lofi/audio/samples/diffrhythm_raw/
 studio/fusion/remotion/node_modules/
 studio/fusion/remotion/public/
 out/
+chat/.state.json
+chat/worker.log
