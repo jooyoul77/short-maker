@@ -1,0 +1,16 @@
+{
+  "rc": 0,
+  "seconds": 361,
+  "log": "D:\\shorts-maker\\output\\worker\\worker.log",
+  "outputs": [
+    "hand_warmer_v2_cover.png",
+    "hand_warmer_v2_final.mp4",
+    "hand_warmer_v2_meta.txt",
+    "hand_warmer_v2_order.json",
+    "hand_warmer_v2_report.json",
+    "heartbeat.json",
+    "progress.json",
+    "status.json"
+  ],
+  "finished_at": "2026-12-18 09:48:37"
+}
