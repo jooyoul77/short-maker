@@ -1,0 +1,11 @@
+# 초안: .github/workflows/test.yml (self-hosted Windows runner, 렌더 금지·테스트만)
+name: test
+on:
+  push:
+    branches: [test]
+jobs:
+  test:
+    runs-on: [self-hosted, windows]
+    steps:
+      - uses: actions/checkout@v4
+      - run: just test

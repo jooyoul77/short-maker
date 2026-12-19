@@ -749,3 +749,41 @@ D: 쪽 기존 폴더(`D:\ai`, `D:\ai-cache`, `D:\ComfyUI`, `D:\hypit-lab`, `D:\s
 
 ### 16-3. 불변 항목 (권한 상향과 무관)
 `studio/.env`·`queue/`·`chrome_*_profile/`·토큰 파일 값 출력·커밋 금지는 그대로다.
+
+---
+
+## 17. 3계 분리 배포 관리 — Test → QA → Production (주열님 지시 2026-12-19 · 채팅방 #7861231046)
+
+> 주열님: "테스트베포 qa 프로덕션 배포 오픈소스툴로 관리하자"
+
+### 17-1. 후보 비교 (0원·Windows 집 PC 1대·RTX 4070)
+| 후보 | 상주 데몬 | 1탭 승격 | 1클릭 롤백 | 판정 |
+|---|---|---|---|---|
+| **A. `git worktree` + git 태그 + `just`** | 없음 | 채팅방 승인 후 `just promote` | `just rollback`(태그 체크아웃) | **채택(뼈대)** |
+| **B. GitHub Actions self-hosted runner** | 러너 1개(서비스) | Environments 승인 | 이전 태그 재실행 | **채택(Test 자동 트리거만)** |
+| C. `release-please` | 없음(Actions) | 릴리스 PR 머지 | revert PR | 보류(버전·체인지로그 필요해질 때) |
+| D. Woodpecker CI / Prefect / Earthly | 서버·Docker 필요 | 가능 | 가능 | 제외(Windows 단일 PC에 과함, 렌더 GPU와 경쟁) |
+
+주의: B 의 Environments "필수 승인자"는 비공개 저장소 무료 플랜에서 제한될 수 있다 → 승인은 **채팅방 1탭**(§16-2)으로 대체하고, Actions 는 Test 자동 실행에만 쓴다.
+
+### 17-2. 3계 구성 (폴더 = 환경, 브랜치/태그 = 버전)
+| 계 | 위치 | 기준 | 허용 작업 |
+|---|---|---|---|
+| Test | `D:\shorts-maker-code-lane` (기존 2차선 worktree) | `test` 브랜치 | 코드 task·pytest·셀프테스트, 렌더 금지 |
+| QA | `D:\shorts-maker-qa` (worktree, 신설) | `qa` 브랜치 | 샘플 1편 렌더·`quality_gate`·업로드 드라이런(발행 금지) |
+| Prod | `D:\shorts-maker` | `main` + 태그 `prod-YYYYMMDD-N` | 데몬·스케줄러·실제 발행 |
+
+### 17-3. 승격 절차
+1. **Test(자동)**: 코드 레인 커밋 → `just test`(관련 pytest + `scripts/asset_kit.py validate`) PASS → 자동으로 `qa` 에 fast-forward.
+2. **QA(자동+샘플 확인)**: `just qa` = 샘플 주문서 1편 렌더 → `quality_gate` PASS → 결과 요약(길이·자막·샘플 프레임)을 채팅방에 게시. 실패 시 Prod 는 건드리지 않고 Test 로 되돌림.
+3. **Prod(1탭)**: 채팅방에 승격 요청 → 주열님 승인 → `just promote` = `main` 병합 + 태그 + 데몬 재기동. 외부 공개 발행은 §16-2 대로 별도 1탭.
+4. **롤백(1클릭)**: `just rollback` = 직전 `prod-*` 태그로 `git revert` 범위 복원 + 데몬 재기동. 무컨펌(§16-1 오류 복구)이며 결과만 채팅방 보고.
+
+### 17-4. 충돌 방지
+- 렌더·승격·롤백은 기존 `git_push.lock`·`CODE_LOCK` 안에서만 실행(데몬과 동시 변경 금지). `queue/`·`.env`·프로필은 환경 간 공유하지 않고 Prod 만 보유(QA 는 샘플·드라이런만).
+- 초안: `docs/specs/ci_drafts/justfile`, `docs/specs/ci_drafts/test.yml` (적용 전 검토용, 아직 활성 아님).
+
+### 17-5. 적용 순서
+- Phase 1(바로): `just` 설치(`winget install Casey.Just`), Test 계 `just test` 만 활성.
+- Phase 2: QA worktree 생성 + `just qa`, 샘플 주문서 지정.
+- Phase 2 말: self-hosted runner 서비스 등록(선택), `just promote/rollback` 활성.

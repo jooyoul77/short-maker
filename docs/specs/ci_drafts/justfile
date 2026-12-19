@@ -1,0 +1,20 @@
+# 초안 — Test→QA→Prod. 실행 전 STANDARD_CODE_ARCHITECTURE.md §17 확인
+set shell := ["powershell.exe", "-NoProfile", "-Command"]
+py := "D:/shorts-maker/studio/.venv/Scripts/python.exe"
+
+test:
+    {{py}} -m pytest tests -q -x
+    {{py}} scripts/asset_kit.py validate
+
+qa: test
+    git -C D:/shorts-maker-qa merge --ff-only test
+    {{py}} -m studio.pipeline.focus_short docs/examples/orders/qa_sample.json
+    {{py}} -m ai_gateway.quality_gate --latest
+
+promote:
+    git -C D:/shorts-maker merge --ff-only qa
+    git -C D:/shorts-maker tag prod-$(Get-Date -Format yyyyMMdd-HHmm)
+    python tools/git_push_locked.py -m "promote to prod"
+
+rollback:
+    $t = (git -C D:/shorts-maker tag --list 'prod-*' --sort=-creatordate)[1]; git -C D:/shorts-maker revert --no-edit "$t..HEAD"
