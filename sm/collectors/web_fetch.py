@@ -18,7 +18,7 @@ from typing import Callable
 UA = "Mozilla/5.0 (compatible; sm-research/1.0)"
 TIMEOUT = 8.0
 MIN_INTERVAL = 1.5
-MAX_BYTES = 1_500_000
+MAX_BYTES = 5_000_000
 BLOCK_HINTS = ("captcha", "자동입력 방지", "비정상적인 트래픽", "unusual traffic", "로봇이 아닙니다")
 
 Opener = Callable[[str, float], "tuple[int, str]"]
@@ -142,6 +142,8 @@ def extract_blog_urls(html: str, limit: int = 10) -> list[str]:
         m = _NAVER_BLOG_RE.search(u)
         if m:
             u = f"https://m.blog.naver.com/{m.group(1)}/{m.group(2)}"
+        elif "naver.com" in u and "blog.me" not in u:  # 네이버 블로그/포스트는 글 번호가 있는 URL 만(프로필 홈 제외)
+            continue
         elif not any(h in u for h in _BLOG_HOSTS):
             continue
         elif urllib.parse.urlparse(u).path in ("", "/"):
@@ -160,7 +162,7 @@ def blog_fetch(keyword: str, http: Http | None = None, limit: int = 10) -> dict:
     urls: list[str] = []
     engine = "none"
     for eng, url in (("naver", f"https://search.naver.com/search.naver?ssc=tab.blog.all&query={q}"),
-                     ("google", f"https://www.google.com/search?q={q}+후기&hl=ko&num=20")):
+                     ("google", f"https://www.google.com/search?q={urllib.parse.quote(keyword + ' 후기')}&hl=ko&num=20")):
         html = http.get(url)
         found = extract_blog_urls(html, limit) if html else []
         if found:
@@ -215,31 +217,38 @@ def page_product_info(html: str) -> dict:
     return {"name": name, "price": price}
 
 
+_DNW_NAME_RE = re.compile(r'<a[^>]+href="https://prod\.danawa\.com/info/\?pcode=(\d+)[^"]*"[^>]*>([^<]{4,120})</a>')
+
+
 def parse_danawa(html: str) -> dict:
-    """다나와 검색 결과 → 상품명·최저가·스펙 한 줄(공개 목록 메타). 마크업이 바뀌면 빈 dict(→ 경고)."""
-    prices = [int(m.replace(",", "")) for m in re.findall(r'class="price_sect"[^>]*>.*?(\d{1,3}(?:,\d{3})+)', html, re.S)]
-    names = re.findall(r'class="prod_name"[^>]*>\s*<a[^>]*>\s*(.*?)\s*</a>', html, re.S)
-    specs = re.findall(r'class="spec_list"[^>]*>(.*?)</div>', html, re.S)
-    name = re.sub(r"<[^>]+>|\s+", " ", names[0]).strip() if names else ""
+    """다나와 검색 결과 1위 상품 카드 → 상품명·최저가·스펙. 클래스명(해시)에 의존하지 않고 pcode 링크·'N원'·'키 : 값' 텍스트로 찾는다."""
+    body = re.sub(r"<(script|style)[^>]*>.*?</\1>", "", html, flags=re.S)
+    ms = list(_DNW_NAME_RE.finditer(body))
+    if not ms:
+        return {"name": "", "prices": [], "specs": {}}
+    first = ms[0].group(1)
+    seg_end = next((m.start() for m in re.finditer(r"pcode=(\d+)", body[ms[0].end():]) if m.group(1) != first), None)
+    seg_end = ms[0].end() + seg_end if seg_end is not None else len(body)
+    seg = body[ms[0].start():seg_end]
+    prices = [int(x.replace(",", "")) for x in re.findall(r">\s*(\d{1,3}(?:,\d{3})+)\s*원\s*<", seg)]
+    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", seg))
+    text = text.split("닫기")[0]
     kv: dict[str, str] = {}
-    if specs:
-        for part in re.sub(r"<[^>]+>", " ", specs[0]).split("/"):
-            part = re.sub(r"\s+", " ", part).strip()
-            if ":" in part:
-                k, v = part.split(":", 1)
-                kv[k.strip()[:20]] = v.strip()[:40]
-            elif part and len(kv) < 8:
-                kv[f"사양{len(kv) + 1}"] = part[:40]
-    return {"name": name, "prices": [{"shop": "다나와", "price": min(prices)}] if prices else [], "specs": kv}
+    for k, v in re.findall(r"([가-힣A-Za-z\[\]()/x]{1,16}?)\s*:\s*([^/:]{1,30}?)(?=\s*/|\s*$)", text):
+        k = k.strip("/ ")
+        if k and k not in kv and len(kv) < 8:
+            kv[k] = v.strip()
+    return {"name": ms[0].group(2).strip(), "prices": [{"shop": "다나와", "price": min(prices)}] if prices else [], "specs": kv}
 
 
 def parse_snippets(html: str, limit: int = 12) -> list[str]:
-    """블로그 검색 결과의 공개 요약문(스니펫) → 후기 한 줄 목록. 한 줄 100자 이내로 자른다."""
-    raw = re.findall(r'class="[^"]*(?:dsc_txt|api_txt_lines|total_dsc)[^"]*"[^>]*>(.*?)</(?:a|div|span)>', html, re.S)
+    """블로그 검색 결과의 공개 요약문(스니펫, 검색 목록에 노출되는 2줄) → 후기 한 줄 목록. 100자 이내로 자른다."""
+    raw = re.findall(r'<a[^>]+class="[^"]*ugc-ellipsis[^"]*"[^>]*>(.*?)</a>', html, re.S)
+    raw += re.findall(r'class="[^"]*(?:dsc_txt|total_dsc)[^"]*"[^>]*>(.*?)</', html, re.S)
     out = []
     for r in raw:
         t = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", r)).strip()
-        if len(t) >= 15:
+        if len(t) >= 15 and t not in out:
             out.append(t[:100])
     return out[:limit]
 
@@ -259,11 +268,11 @@ def parse_views(text: str) -> int:
 
 def parse_youtube(html: str, limit: int = 12) -> list[dict]:
     """유튜브 검색 HTML 의 ytInitialData → [{title, views}] (공개 메타만)."""
-    m = re.search(r"ytInitialData\s*=\s*(\{.*?\});\s*</script>", html, re.S)
+    m = re.search(r"ytInitialData\s*=\s*(?=\{)", html)
     if not m:
         return []
     try:
-        data = json.loads(m.group(1))
+        data, _ = json.JSONDecoder().raw_decode(html[m.end():])
     except ValueError:
         return []
     out: list[dict] = []
@@ -309,9 +318,11 @@ def product_fetch(target: str, http: Http | None = None) -> dict:
         prices.append({"shop": "입력링크", "price": direct_price})
     if prices:
         out["prices"] = prices
+    if dn.get("name") and kw == target:  # 링크 입력이면 링크의 제품명 유지, 키워드면 1위 상품명으로 구체화
+        out["name"] = dn["name"]
     if dn.get("specs"):
         out["specs"] = dn["specs"]
-    s = http.get(f"https://search.naver.com/search.naver?ssc=tab.blog.all&query={q}+후기+단점")
+    s = http.get(f"https://search.naver.com/search.naver?ssc=tab.blog.all&query={urllib.parse.quote(kw + ' 후기 단점')}")
     snip = parse_snippets(s) if s else []
     if s and not snip:
         http.warnings.append("후기 스니펫 0건")

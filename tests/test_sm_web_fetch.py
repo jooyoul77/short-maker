@@ -13,10 +13,11 @@ BODY = "본문문장입니다 " * 30
 POST = ("<html><head><title>무선청소기 {n}번 후기</title></head><body><h2>스펙 비교</h2><p>" + BODY + "</p>"
         "<table><tr><td>a</td></tr></table><img src=a><img src=b><h2>단점</h2><h3>소음 주의</h3><script>var x=1</script></body></html>")
 SEARCH = "".join(f'<a href="https://blog.naver.com/user{n}/22000000{n:02d}">t</a>' for n in range(1, 13)) + '<a href="https://search.naver.com/x">no</a>'
-DANAWA = ('<li><p class="prod_name"><a href="#">미니 무선 청소기 X1</a></p><div class="price_sect"><strong>59,800</strong>원</div>'
-          '<div class="spec_list">흡입력: 12000Pa / 무게: 1.2kg / 사용시간: 40분</div></li>')
-SNIP = "".join(f'<div class="dsc_txt">소음이 좀 시끄러운 게 아쉬워요 {i}번째 후기 한 줄 </div>' for i in range(3)) + \
-       '<div class="dsc_txt">흡입력 좋고 가벼워서 만족합니다 정말로요</div>'
+DANAWA = ('<div><a href="https://prod.danawa.com/info/?pcode=111"><img src=x></a><p><a href="https://prod.danawa.com/info/?pcode=111">미니 무선 청소기 X1</a></p>'
+          '<div class="x">흡입력 : 12000Pa / 무게 : 1.2kg / 사용시간 : 40분</div><span>닫기</span>'
+          '<a href="u"><span>59,800원</span></a></div><a href="https://prod.danawa.com/info/?pcode=222"><img></a><span>10,000원</span>')
+SNIP = "".join(f'<a class="ab fds-ugc-ellipsis2" href="https://blog.naver.com/u/22000000{i}">소음이 좀 시끄러운 게 아쉬워요 {i}번째 후기 한 줄 </a>' for i in range(3)) + \
+       '<a class="fds-ugc-ellipsis2" href="x">흡입력 좋고 가벼워서 만족합니다 정말로요</a>'
 YT = '<script>var ytInitialData = ' + json.dumps({"a": [{"videoRenderer": {"title": {"runs": [{"text": "청소기 모르면 손해"}]},
       "viewCountText": {"simpleText": "조회수 1.2만회"}}}]}) + ';</script>'
 
