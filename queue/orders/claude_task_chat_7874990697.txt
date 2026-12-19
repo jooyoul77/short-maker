@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #7874990697에서 접수)
+
+토큰 절약 제1원칙 준수.
+오늘 09:00 주열님 직접 사용을 위해 집 PC `Blender 5.2.6 LTS`에 아래 무료 오픈소스/공식 애드온을 설치·활성화하고 headless 로드 스모크 확인만 해 주세요 (외부 발행·긴 렌더 금지, 1회 보고):
+
+1. **`Blender MCP`** (`github.com/ahujasid/blender-mcp`): `addon.py`를 Blender 5.2 사용자 애드온으로 설치·활성화(포트 9876 대기 가능 상태, Claude Desktop MCP 설정 예시 경로/JSON은 보고에만 짧게 첨부).
+2. **`BlenderKit`** (공식 무료 애드온, `github.com/BlenderKit/BlenderKit` 최신 릴리스 zip): 설치·활성화 (무료 에셋 검색 가능 여부 확인).
+3. **`Node Wrangler`**(내장) 활성화 + **`Poly Haven`** 공식 무료 애드온(`D:\shared_assets\blender_sources`와 연동 가능) 설치·활성화.
+
+완료 시 `blender -b`로 애드온 import/활성화 오류 0건 확인 후 짧게 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
