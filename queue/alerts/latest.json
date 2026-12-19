@@ -1,12 +1,12 @@
 {
  "schema": "queue_alert_v1",
- "id": "20261218T202441-qc_failed-sensor_light_v1-3c98ef",
- "at": "2026-12-18T20:24:41+09:00",
+ "id": "20261219T151856-qc_failed-bad_demo-a32804",
+ "at": "2026-12-19T15:18:56+09:00",
  "kind": "qc_failed",
- "source": "uploader",
- "subject": "sensor_light_v1",
- "day": "2026-12-18",
- "reason": "품질 게이트 불합격: STT 유사도 0.982 · 숫자 누락률 0.0 ; 컷 12: 말 시작 59.70s ↔ 자막 등장 58.62s",
- "report_path": "rendered/sensor_light_v1_upload_report.json",
+ "source": "worker",
+ "subject": "bad_demo",
+ "day": "2026-12-19",
+ "reason": "[손] AI 손 생성 프롬프트 금지 — product_en: 'hands' (손 장면은 실제 사진 모드 또는 before→after 컷으로)",
+ "report_path": "rendered/gate_rejected_bad_demo.json",
  "tagged": true
 }
