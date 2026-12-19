@@ -16,6 +16,8 @@ import sys
 import time
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
 if "--" not in sys.argv:
     sys.argv.append("--")
 if "--full" not in sys.argv:
@@ -489,6 +491,9 @@ for bi, pl in enumerate(BPLANS):
     ob.data.materials[1] = mm
 print("CTX_BUILDINGS", len(NEWB))
 removed["replaced_buildings"] = len(NEWB)
+if "--filmic" in ARGV:                                  # 교체되지 않은 저층 Gorani 박스(파란 잔여 블록) 제거 — 카메라 A·B 반경 안
+    removed["leftover_low_buildings"] = cut_near("buildings", [(325.0, -75.0), (38.0, 150.0)], float(arg("--drop-r", "220")))
+    removed["leftover_low_parapet"] = cut_near("parapet", [(325.0, -75.0), (38.0, 150.0)], float(arg("--drop-r", "220")))
 
 
 # ═════════════════ v2 §C Three IFC — 면취 평면 + 4단 셋백 + 깊은 멀리언 + 크리스털 상단 ═════════════════
@@ -972,6 +977,18 @@ scene.render.resolution_x, scene.render.resolution_y = RES
 scene.render.resolution_percentage = 100
 scene.view_settings.view_transform = "AgX"
 scene.view_settings.look = "AgX - Medium High Contrast"
+SUFFIX = ""
+if "--filmic" in ARGV:
+    import yeouido_filmic
+    yeouido_filmic.apply(scene, haze_strength=float(arg("--haze", "0.55")), exposure=float(arg("--exposure", "0.0")),
+                         glare_strength=float(arg("--glare", "0.18")), grain=float(arg("--grain", "0.07")),
+                         vignette=float(arg("--vig", "0.28")))
+    SUFFIX = "_filmic"
+if "--no-cars" in ARGV:                                 # 자작 박스형 차량은 실사 톤 검증 동안 렌더 제외
+    for _c in CARS:
+        _c["root"].hide_render = True
+        for _ch in _c["root"].children_recursive:
+            _ch.hide_render = True
 scene.render.image_settings.file_format = "PNG"
 scene.render.fps = 24
 scene.frame_start, scene.frame_end = 1, VF
@@ -986,7 +1003,7 @@ if DO_STILLS or not DO_VIDEO:
         scene.frame_set(fr)
         set_cars(fr)
         set_still(nm)
-        scene.render.filepath = os.path.join(OUT, f"still_{nm}.png")
+        scene.render.filepath = os.path.join(OUT, f"still_{nm}{SUFFIX}.png")
         bpy.ops.render.render(write_still=True)
         times[f"still_{nm}"] = round(time.time() - t1, 1)
 if DO_VIDEO:
