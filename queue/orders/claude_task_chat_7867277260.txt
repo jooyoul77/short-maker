@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #7867277260에서 접수)
+
+주열님 지시: **제품 선정 후 제작 전 사전 조사·훅 분석·시안 생성 통합 프로세스**를 `sm/` 표준 파이프라인(Test→QA, 프로덕션 무변경)으로 설계·구현해 주세요. (토큰 절약 제1원칙 준수: 웹/후기/메타 수집·요약은 무료/로컬 LLM 및 기존 `reverse-video`/`video-analyzer`·스크립트 활용, 클로드는 설계·계약·검수 중심)
+
+### 목표 흐름 (단일 진입점: 예 `sm product-prep`)
+1. **제품 사전 조사기** (`sm/collectors/product_research.py` 등): 스펙·최저가·실구매 후기 장단점(불만·안전주의 포함) → `D:\shared_assets\raw\product_{id}.json` 적재
+2. **훅 조사 & 경쟁 영상 분석기** (`sm/analyzers/hook_research.py` 등): 해당 품목 실제 잘 팔리는 쇼츠/릴스 훅 패턴(반전·손실회피·숫자·공감) 및 기존 `reverse-video`/`video-analyzer` 3축 분석 연동 → 상위 훅 후보 3종 추출
+3. **시안 생성 & 따라가기 루프** (`sm/engines/product_brief.py` 등): `docs/specs/CONTENT_CONVERSION_FRAMEWORK.md` §3-1A(`L1~L6` 45초 규격)에 따라 조사된 훅+실측 스펙+단점 선공개를 반영한 시안 JSON/마크다운 생성 → 1탭 컨펌 후 Git 기반 아티팩트 레일(`TEST_BUILT → QA_PASSED → PROD_READY`)로 바로 이어지게 연결
+4. **검증**: Test계 + QA계(`D:\shorts-maker-qa`)에서 `pytest` 전체 통과 및 샘플 제품 1건으로 `사전조사 → 훅분석 → L1~L6 시안` 드라이런(외부 발행 없음) 확인 후 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
