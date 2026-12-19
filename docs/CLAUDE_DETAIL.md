@@ -45,3 +45,5 @@
 - 설계·감리 문서: `docs/architecture/AUDIO_PRONUNCIATION_SHIFT_LEFT_20261214.md`
 
 - 제품 쇼츠 합성 엔진(기본 Remotion `ProductShots`, `studio/pipeline/product_engine.py`): 롤백 `focus_short --engine ffmpeg`·주문서 `video_engine`·env `SHORTS_VIDEO_ENGINE`. 보고 `docs/reports/product_short_remotion_engine.md`.
+
+- 블렌더(5.2.6) 스크립트 작성 전: `docs/reports/blender_5_2_node_recipes.md` 를 먼저 읽는다(노드명·소켓·조명 수치 검증본, 덤프 `scripts/blender_recipes/`).

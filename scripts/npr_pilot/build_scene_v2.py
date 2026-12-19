@@ -1,3 +1,4 @@
+# 참조: docs/reports/blender_5_2_node_recipes.md (5.2.6 검증 노드·소켓·조명 수치)
 """지브리 NPR 파일럿 씬 (Blender 5.2 EEVEE). 사용:
 blender -b --python build_scene.py -- <out.png> [samples]"""
 import bpy, math, sys, os, time

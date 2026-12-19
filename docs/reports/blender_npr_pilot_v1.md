@@ -1,4 +1,5 @@
 # 블렌더 지브리 NPR 파일럿 v1 (Test 전용)
+> **먼저 읽기: `docs/reports/blender_5_2_node_recipes.md` (5.2.6 검증된 노드·조명 레시피). 옛 노드 이름 금지.**
 
 - 결과물: `D:\shared_assets\blender_renders\npr_pilot_v1.png` (1080×1920)
 - 스크립트: `scripts/npr_pilot/gen_tex.py`(ComfyUI 텍스처), `scripts/npr_pilot/build_scene.py`(씬·렌더)
