@@ -233,6 +233,96 @@
           "detail": "품질 게이트 불합격: 15% 프레임: 자막이 화면 가장자리에서 잘림(왼쪽)"
         }
       ]
+    },
+    "carbon_mat_v1": {
+      "episode": "carbon_mat_v1",
+      "number": 34,
+      "title": "온수매트 대신 5만 원대? 한일의료기 탄소매트 1시간 19원대 #탄소매트 #겨울난방",
+      "url": "https://youtube.com/shorts/tYKFEp2pdzQ",
+      "at": "2026-12-20T05:54:03",
+      "status": "done",
+      "littly": null,
+      "clip": null,
+      "studio": {
+        "playlist": "오늘의 리빙픽 제품 쇼츠",
+        "ai_label": true,
+        "paid_promo": false,
+        "for_kids": null,
+        "visibility": "공개 상태 공개",
+        "radios": [
+          {
+            "name": "VIDEO_MADE_FOR_KIDS_MFK",
+            "checked": "false",
+            "text": "예, 아동용입니다 . 아동용 동영상에서는 개인 맞춤 광고 및 알림 등의 기능을 사용할 수 없습니다. 크리에이"
+          },
+          {
+            "name": "VIDEO_MADE_FOR_KIDS_NOT_MFK",
+            "checked": "true",
+            "text": "아니요, 아동용이 아닙니다"
+          },
+          {
+            "name": "VIDEO_AGE_RESTRICTION_SELF",
+            "checked": "false",
+            "text": "예, 동영상 시청자를 만 18세 이상으로 제한하겠습니다"
+          },
+          {
+            "name": "VIDEO_AGE_RESTRICTION_NONE",
+            "checked": "true",
+            "text": "아니요, 동영상 시청자를 만 18세 이상으로 제한하지 않겠습니다"
+          },
+          {
+            "name": "VIDEO_PAID_PRODUCT_PLACEMENT_NOTIFY",
+            "checked": "false",
+            "text": "예, 동영상에 유료 프로모션이 포함되어 있습니다."
+          },
+          {
+            "name": "VIDEO_PAID_PRODUCT_PLACEMENT_NO",
+            "checked": "true",
+            "text": "아니요, 동영상에 유료 프로모션이 포함되어 있지 않습니다."
+          },
+          {
+            "name": "VIDEO_HAS_ALTERED_CONTENT_YES",
+            "checked": "true",
+            "text": "예"
+          },
+          {
+            "name": "VIDEO_HAS_ALTERED_CONTENT_NO",
+            "checked": "false",
+            "text": "아니요"
+          },
+          {
+            "name": "REMIX_SOURCE_OPTION_OPT_IN",
+            "checked": "true",
+            "text": "동영상 및 오디오 리믹스 허용"
+          },
+          {
+            "name": "REMIX_SOURCE_OPTION_VISUAL_OPT_OUT_AND_PERFORM_ACTIONS",
+            "checked": "false",
+            "text": "오디오 리믹스만 허용"
+          }
+        ],
+        "snippets": {
+          "재생목록": "재생목록 동영상을 하나 이상의 재생목록에 추가하여 시청자를 위해 콘텐츠를 정리하세요. 자세히 알아보기 오늘의 리빙픽 제품 쇼츠 시청자층 이 동영상이 아동용이 아니라고 설정됨 크리에이터가 설정함 모든 크리에이터는 위치",
+          "유료 프로모션": "유료 프로모션 동영상에 간접 광고나 스폰서십과 같은 유료 프로모션이 포함된 경우 YouTube에 알려야 합니다. 그러면 YouTube에서 시청자에게 이를 알립니다. 자세히 알아보기 예, 동영상에 유료 프로모션이 포함",
+          "AI 사용": "AI 사용 다음과 같은 방식으로 AI를 사용하여 콘텐츠를 생성하거나 수정했나요? 실제 인물이 말하거나 하지 않은 행동을 한 것처럼 보이게 만듦 실제 사건 또는 장소의 영상을 변경 실제로는 발생하지 않았으나 진짜처럼 "
+        }
+      },
+      "results": [
+        {
+          "name": "encode",
+          "state": "done",
+          "detail": ""
+        },
+        {
+          "name": "youtube",
+          "state": "done",
+          "url": "https://youtube.com/shorts/tYKFEp2pdzQ"
+        },
+        {
+          "name": "studio_check",
+          "state": "done"
+        }
+      ]
     }
   }
 }
