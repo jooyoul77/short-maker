@@ -633,6 +633,55 @@ plugins/<name>/
 
 ① 코드 파일 변경 시에만 요청 생성, 문서만 변경이면 무시 ② 작업 중에는 종료하지 않고 완료 직후에만 종료코드 75 ③ `draining` 중 새 작업을 집지 않음 ④ 15분 3회 초과 시 중단+알림 ⑤ 허용 목록 밖 `[재기동]` 은 무시 ⑥ `SHORTS_SELF_RESTART=0` 이면 재기동 없음 ⑦ `--now` 는 진행 작업을 `pending` 복귀(재시도 카운트 불변) ⑧ selftest 실패 시 재기동 안 함.
 
+### 2-15. 통합 시스템 데몬 (`studio.daemon`) — 모든 백그라운드 워커 편입
+
+현황: 워커마다 제각각 기동한다(영상 워커=`shorts-queue-worker` 작업+`worker_loop.bat`, 드라이브 브리지=`22_watch_drive_bridge.bat` 창, 블로그=`blog-auto` 작업, 감시=`worker_watchdog` 작업(10분), 채팅=`github_chat_worker.py` 별도 실행 등). 부팅 후 어떤 게 떠 있는지 사람이 모른다. → **데몬 1개가 전부 자식으로 띄우고 감시**하고, OS 에는 데몬 1개만 등록한다.
+
+#### A. 구조: 감독자(supervisor) 1 + 서비스 N
+
+- OS 등록은 **작업 스케줄러 1개 `shorts-daemon`** 만(트리거: 로그온+부팅 시 지연 30초, 실패 시 1분 간격 3회 재시작, 숨김 창, 최고 권한 불필요). 기존 개별 작업(`shorts-queue-worker`·`blog-auto`·워치독 등)은 Phase 3 에서 **비활성화(삭제 금지)**.
+- Windows 서비스(NSSM 등)는 쓰지 않는다: Chrome 프로필·G: 드라이브·GPU 가 **사용자 세션**에 묶여 서비스(세션 0)에서는 동작하지 않기 때문. 사용자 로그온 작업이 기본, 자동 로그인 PC 가정.
+- `python -m studio.daemon run` 이 감독자. 서비스 정의는 `studio/daemon_services.json`(코드 아닌 데이터, 플러그인 2-10 방식으로 추가):
+
+| 서비스 id | 기동 명령(기존 코드 재사용) | 종류 | 비고 |
+|---|---|---|---|
+| `video_worker` | `studio/worker.py` | 상시 | 2-7 GPU 레인, 2-14 드레인·종료코드 75 |
+| `code_lane_worker` | 코드 레인 워커(`D:\shorts-maker-code-lane`) | 상시 | `CODE_LOCK` 별도 |
+| `chat_worker` | `scripts/github_chat_worker.py` | 상시 | 허용 목록 권한 유지 |
+| `drive_bridge` | 드라이브 브리지(`22_watch_drive_bridge.bat` 내용 흡수) | 상시 | G: 끊기면 재마운트 대기 |
+| `blog_auto` | `blog_auto.run --due` | 주기(분) | 발행은 사람 컨펌 유지(#399) |
+| `watchdog` | 워커 정체·용량·키 헬스(2-11·2-12) | 주기 | 데몬 내부 스레드로 흡수 |
+| `radar`·`ref_batch`·`kostat_topics` 등 | 기존 작업 스케줄러 항목 | 주기 | 주기 서비스는 cron 식으로 이관 |
+
+각 서비스 필드: `id, cmd, cwd, kind(always|interval), interval_min, env_allowlist, lane(gpu|cpu|net), depends_on, max_restarts_15m, enabled`. 비밀 값은 정의 파일에 넣지 않고 기존 `studio/.env` 를 자식 프로세스가 직접 읽는다.
+
+#### B. 생존 감시 (heartbeat)
+
+- 감독자가 자식 PID 생존을 10초마다 확인하고, 각 서비스는 `queue/health/<id>.heartbeat.json`(`ts, state, pid, code_sha`)을 60초마다 갱신. 3회(=3분) 미갱신이면 **정지로 판정 → 재기동**(작업 중이면 2-14 B 의 드레인 절차 우선, 응답 없는 프로세스만 강제 종료 후 작업은 `pending` 복귀·재시도 카운트 불변).
+- **지수 백오프**: 비정상 종료 시 5s→15s→60s→5분 대기. 15분 내 `max_restarts_15m`(기본 3) 초과 서비스는 **격리(quarantine)** + `alerts` block, 다른 서비스는 계속 동작.
+- **감독자 자신의 감시**: 작업 스케줄러가 `/RI 5분` 반복 트리거로 `studio.daemon ensure`(이미 실행 중이면 즉시 종료)를 호출 → 데몬이 죽어도 5분 안에 복구. 단일 실행은 `queue/health/daemon.lock`(PID+시작시각)로 보장, 죽은 PID 의 락은 인수.
+- 의존: `depends_on`(예: 브리지가 G: 확인 후 `video_worker`)과 시작 순서·지연. G: 미접속이면 해당 서비스만 `waiting_drive`.
+- 상태 집계: `python -m studio.cli daemon status` 가 서비스별 `state(running|draining|backoff|quarantined|disabled)`·PID·가동시간·최근 재시작 수·`code_sha` 를 한 표로 출력(2-5 오류 버스 `kind=daemon_*` 로도 기록).
+
+#### C. 단일 명령 (2-13 과 합류, `.bat` 신규 금지)
+
+- `python -m studio.cli daemon install|uninstall|start|stop|restart|status|logs <id>` — `install` 은 작업 스케줄러 `shorts-daemon` 1개를 등록(기존 `install_*_task.ps1` 흡수), `uninstall` 은 이것만 제거.
+- `daemon restart [--only <id>] [--now]`: 기본은 2-14 안전 재기동(드레인→종료→기동), 전체 재기동은 서비스 의존 역순 정지→순서대로 기동. 루트 `start.bat`·`stop.bat` 은 각각 `daemon start`·`daemon stop` 한 줄.
+- 2-14 와의 관계: `restart.request.json` 의 `target` 을 `worker|all|<service id>` 로 확장하고, 자동 감지·`[재기동]`·CLI 3경로는 그대로 **데몬이 소비**한다(워치독 1분 폴링 대체). `self_restart.py` 는 데몬의 재기동 모듈로 편입.
+- 로그: 서비스별 `output/daemon/logs/<id>.log`(일 단위 회전, 7일 보관), UTF-8, 키·토큰 마스킹.
+
+#### D. 가드레일·이행
+
+- 데몬은 **작업을 하지 않는다**(기동·감시·재기동만). 큐 처리·업로드·렌더 로직은 기존 코드 그대로.
+- 임의 명령 실행 금지: 기동 가능한 명령은 `daemon_services.json` 에 등록된 것뿐이며, 이 파일 변경은 코드 변경과 같은 리뷰 대상.
+- 이중 기동 방지: 기존 작업 스케줄러 항목·바로가기와 중복되면 서비스별 PID 락이 후발을 `already_running` 으로 종료. Phase 3 전환 전까지 **섀도 모드**(`SHORTS_DAEMON_MODE=observe`: 감시·보고만, 기동 안 함) → `manage` 로 올릴 때 서비스 하나씩 이관(채팅 → 브리지 → 블로그 → 영상 워커 순, 영상 워커는 마지막).
+- 롤백: `daemon uninstall` + 기존 작업 스케줄러 항목 재활성화(비활성화만 했으므로 즉시 복귀).
+- 가드: 로그오프·G: 미마운트·GPU 점유 중에는 해당 서비스만 대기. Chrome 프로필 사용 서비스(업로드)는 동시 1개(2-7).
+
+#### E. 테스트 계약 `tests/test_daemon.py` (네트워크·GPU 불필요, 가짜 자식 프로세스 사용)
+
+① 서비스 정의 로드·필드 검증(알 수 없는 필드·미등록 명령 거부) ② 자식이 죽으면 백오프 후 재기동 ③ 15분 `max_restarts_15m` 초과 시 격리+알림, 타 서비스 영향 없음 ④ 하트비트 3회 미갱신 시 정지 판정·재기동 ⑤ `daemon.lock` 중복 기동 차단·죽은 PID 락 인수 ⑥ `depends_on` 순서·G: 미접속 시 `waiting_drive` ⑦ `observe` 모드에서는 어떤 프로세스도 띄우지 않음 ⑧ `restart --only` 가 해당 서비스만 드레인 재기동 ⑨ `status` 출력에 모든 서비스 포함, 로그·상태에 비밀 값 없음 ⑩ `install` 은 `--dry-run` 시 등록 명령만 출력.
+
 ---
 
 ---
@@ -769,6 +818,7 @@ plugins/<name>/
 | 2-11 | **용량 분리·자동 정리**(2-11): `config/storage_policy.json`·`studio/storage_janitor.py`(드라이런 2회 후 실삭제)·`storage_janitor_0400` 예약·`drive_quota_warn`/`disk_low` 알림. **테스트 계약 선행**(2-11 5항) | 중간(삭제 동작 → 드라이런·해시 확인·불가침 경로 제외 필수, `SHORTS_JANITOR_APPLY=0` 으로 끌 수 있게) |
 | 2-12 | **세션·키 헬스체크**(2-12): `studio/credential_health.py`·`queue/health/credentials.json`·`credential_health_0800` 예약·업로더/LLM 체인 preflight 연결·`needs_login` 보류→`[재개]` 복귀. **테스트 계약 선행**(2-12 E 6항) | 낮음~중간(읽기 점검 위주, 보류·재개는 워커 상태 전이 수정이라 테스트 선행) |
 | 2-13 | **단일 CLI**(2-13): `studio/cli.py` 에 `worker`·`queue`·`render`·`publish`·`health`·`janitor`·`bat list` 서브커맨드 추가(기존 `.bat` 은 그대로 둠, 신규 `.bat` 생성 금지). **테스트 계약 선행** | 낮음(추가만) |
+| 2-15 | **통합 데몬**(2-15): `studio/daemon.py`·`daemon_services.json`·`queue/health/*.heartbeat.json`·`studio.cli daemon ...`. 처음엔 `SHORTS_DAEMON_MODE=observe`(감시만) → 서비스 1개씩 `manage` 이관. **테스트 계약 선행**(2-15 E 10항) | 중간(기존 작업 스케줄러와 이중 기동 위험 → 섀도 모드·PID 락) |
 | 2-14 | **셀프 리스타트**(2-14): `studio/self_restart.py`·`queue/control/restart.request.json`·워커 `draining`/종료코드 75·`[재기동]` 신호·`worker_restarted` 알림. 플래그 `SHORTS_SELF_RESTART` 기본 0(알림만)→안정 확인 후 1. **테스트 계약 선행**(2-14 D 8항) | 중간(워커 수명주기 수정 → 테스트 선행, 플래그로 끌 수 있게) |
 **완료 기준**: 영상 1편이 order→gate→publish가 `video_id` 하나로 조회되고, 관제탑에서 한 화면에 보임. 이 기간 기존 업로더·워커 코드 경로는 **그대로** 동작.
 
