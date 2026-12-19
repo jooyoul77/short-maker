@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #7872728905에서 접수)
+
+주열님 지시: **로블록스 `Deckwardens` Phase 1 MVP (v1.3)** 첫 스캐폴드를 `D:\roblox-deck-survival\`에서 착수해 주세요. (**`D:\shorts-maker` / `jooyoul77/short-maker` / `G:\내 드라이브\shorts-queue`는 절대 건드리지 말 것**, 토큰 절약 제1원칙 준수)
+
+### 실행 절차
+1. `D:\roblox-deck-survival\`에 `DESIGN_SPEC.md`(v1.3)와 `HOME_PC_CLAUDE_ORDER.md`가 있는지 확인:
+   - **있으면**: `HOME_PC_CLAUDE_ORDER.md` 그대로 Phase 1(스펙 §1~8, Rojo 프로젝트 `D:\roblox-deck-survival\roblox-deck-survival\` 15파일 + Stage 1/Stage 2 플래그 + `D:\roblox-deck-survival\roblox_deck_survival_mvp.zip`) 구현 및 자체 점검 후 결과 보고.
+   - **없으면**: 새로 임의로 추측해 짜지 말고 `"D:\roblox-deck-survival\에 설계 팩(DESIGN_SPEC.md) 없음"`만 즉시 댓글로 보고(우리가 드라이브로 넘겨줄 예정).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
