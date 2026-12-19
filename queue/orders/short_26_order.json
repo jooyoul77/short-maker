@@ -1,0 +1,116 @@
+{
+  "kit": "tower_heater_v1",
+  "output_name": "tower_heater_v1",
+  "title": "방·욕실 한기 3초 컷, 39,990원 홈플래닛 타워 리모컨 온풍기 실사용 기준 솔직 정리 DQ2133R #온풍기 #겨울난방 #살림템",
+  "cover_title": "한기 3초 컷 온풍기",
+  "hook_text": "욕실·방 한기 3초 컷",
+  "hook_style": "number",
+  "hook_fields": {
+    "pain": "방·욕실 앞 한기",
+    "benefit": "3초 즉각 온풍",
+    "price": 39990,
+    "loss": "큰 난방기 전기세 부담",
+    "thing": "타워 온풍기"
+  },
+  "littly_no": "33",
+  "product_number": "33",
+  "cta_sec": 4.0,
+  "product_name": "홈플래닛 PTC 타워 리모컨 온풍기, DQ2133R, 화이트",
+  "price": 39990,
+  "benefits": [
+    "최대 2,000W 세라믹 열풍이 켜자마자 빠르게 나와 욕실 앞·원룸·책상 밑을 금방 데워줘요",
+    "좌우 자동회전과 최대 7시간 타이머, 리모컨 조작을 1.55kg 슬림 타워 하나에 담았어요",
+    "넘어짐·과열 자동 전원 차단 안전장치와 이동 손잡이가 있어 방마다 옮겨 쓰기 편해요"
+  ],
+  "caution": "2,000W 고전력 제품이라 멀티탭 문어발 사용을 피하고 벽 콘센트 단독 연결이 필요하며, 상하 각도 조절은 되지 않습니다.",
+  "template": "product_short",
+  "real_photo_mode": true,
+  "reference_images": [
+    "short_26_before.png",
+    "short_26_before_detail.png",
+    "short_26_after.png",
+    "short_26_after_detail.png",
+    "short_26_coupang_main.png"
+  ],
+  "shot_plan": [
+    {
+      "match": "욕실 앞이나",
+      "visuals": [
+        "real03",
+        "real05"
+      ]
+    },
+    {
+      "match": "샤워하고 나올",
+      "visuals": [
+        "real01",
+        "real03"
+      ]
+    },
+    {
+      "match": "이 제품은 켜자마자",
+      "visuals": [
+        "real03",
+        "real04"
+      ]
+    },
+    {
+      "match": "좌우 자동 회전이랑",
+      "visuals": [
+        "real04",
+        "real05"
+      ]
+    },
+    {
+      "match": "다만 2,000와트",
+      "visuals": [
+        "real02",
+        "real03"
+      ]
+    },
+    {
+      "match": "상하 각도 조절도",
+      "visuals": [
+        "real04",
+        "real02"
+      ]
+    },
+    {
+      "match": "원룸이나 욕실",
+      "visuals": [
+        "real03",
+        "real01"
+      ]
+    },
+    {
+      "match": "자세한 최저가는",
+      "visuals": [
+        "real05",
+        "real03"
+      ]
+    }
+  ],
+  "cover_visual": "real03",
+  "sfx_profile": "none",
+  "product_en": "real photo of a slim white tower ceramic space heater with black front mesh grill and small white 4-button remote control standing on warm oak wood floor in a cozy Korean apartment living room, plugged directly into a wall outlet, no people, no hands, no text",
+  "image": "all",
+  "gpu": true,
+  "rife": true,
+  "upscale": false,
+  "preset_export": "viral_30fps",
+  "preset_subtitle": "viral",
+  "v4": true,
+  "fps": 30,
+  "force_init": true,
+  "script": [
+    "욕실 앞이나 방 한기 3초 컷, 39,990원 타워 온풍기예요.",
+    "샤워하고 나올 때나 책상 밑 발 시릴 때, 큰 난방기 돌리자니 전기세 2배 걱정되죠.",
+    "이 제품은 켜자마자 2,000와트 세라믹 열풍이 바로 나와 공기가 금방 따뜻해져요.",
+    "좌우 자동 회전이랑 7시간 타이머, 리모컨까지 1.55킬로 슬림 타워 하나에 다 들어갔어요.",
+    "다만 2,000와트 고전력이라 멀티탭 문어발은 피하시고, 꼭 벽 콘센트에 단독으로 꽂으셔야 해요.",
+    "상하 각도 조절도 안 되니까 바닥에 두고 쓰시는 게 좋아요.",
+    "원룸이나 욕실 앞, 책상 밑 보조 난방엔 딱이고, 거실 전체를 데울 메인 난방을 찾으시면 패스하세요.",
+    "자세한 최저가는 설명란과 고정댓글, 프로필 33번 보세요."
+  ],
+  "narration": "욕실 앞이나 방 한기 3초 컷, 39,990원 타워 온풍기예요. 샤워하고 나올 때나 책상 밑 발 시릴 때, 큰 난방기 돌리자니 전기세 2배 걱정되죠. 이 제품은 켜자마자 2,000와트 세라믹 열풍이 바로 나와 공기가 금방 따뜻해져요. 좌우 자동 회전이랑 7시간 타이머, 리모컨까지 1.55킬로 슬림 타워 하나에 다 들어갔어요. 다만 2,000와트 고전력이라 멀티탭 문어발은 피하시고, 꼭 벽 콘센트에 단독으로 꽂으셔야 해요. 상하 각도 조절도 안 되니까 바닥에 두고 쓰시는 게 좋아요. 원룸이나 욕실 앞, 책상 밑 보조 난방엔 딱이고, 거실 전체를 데울 메인 난방을 찾으시면 패스하세요. 자세한 최저가는 설명란과 고정댓글, 프로필 33번 보세요."
+}
