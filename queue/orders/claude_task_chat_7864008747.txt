@@ -1,0 +1,7 @@
+# 작업 (GitHub 채팅방 댓글 #7864008747에서 접수)
+
+(긴급 읽기 전용 진단 — 집 PC `C:` 드라이브 용량 점유 TOP 폴더·캐시 확인, 삭제 금지)
+- 사용자 지시: **파일 삭제나 이동은 절대 하지 말고**, 집 PC `C:` 드라이브에서 어떤 폴더·캐시(예: `AppData\Local\Temp`, `npm/pip/uv/huggingface/ollama/ComfyUI` 캐시, `short-maker` 잔여물, Windows 임시파일 등)가 용량을 차지하고 있는지 **읽기 전용 PowerShell**으로 Top 10만 빠르게 스캔해 주세요.
+- 전체 `C:` 총 용량/남은 용량 + Top 점유 항목별 용량 + 안전하게 `D:`로 옮기거나 정리할 수 있는 후보만 핵심 4~5줄로 공용방에 보고해 주세요. (프로덕션 무변경)
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
