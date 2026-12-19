@@ -352,6 +352,7 @@ class Envelope(BaseModel):
 | `blog run|stop|dryrun|index-check` | `run_blog_auto`, `00_blog_auto_*`, `run_blog_index_check`, `run_blogger_indexing` | kill switch 보존 |
 | `health` / `janitor --dry-run` | `75_power_check`, `00_inventory_refresh`, `76/77_monitor_*` | UFP 2-11·2-12 |
 | `gate <name> <path>` | `tools/quality_gate_report.py` | |
+| `status` / `diagnose [--last N] [--json]` | `check_progress`, `50~53_diag_worker*` | 15절 단일 진단 뷰(읽기 전용) |
 | `plugin list|enable|disable|check` | — | |
 | `schema export` | — | `docs/schemas/` 생성 |
 | `bat list` | — | 옛 `.bat` → 서브커맨드 대응표 출력 |
@@ -444,6 +445,7 @@ class Envelope(BaseModel):
 | S1-7 | `control_tower_mvp/sources/events.py` | `events.jsonl` 읽기 | 1-4 | 파일 없을 때 빈 결과 |
 | S1-8 | `sm/collectors/base.py`, `history.py` | `radar`·`ref_batch`·`longform_radar` 끝 한 줄 | 1-8 | 소스 DB 스키마 불변 |
 | S1-9 | `sm/core/health/{disk,credentials}.py`(읽기) | `output/`, 드라이브 용량, 세션 | 1-9 | 값 미출력, 유효성만 |
+| S1-11 | `sm/core/events/stage.py`, `sm/core/diag/{status,diagnose}.py` | `events.jsonl`(읽기)·`ps`·`state.json` | 15 | 15-6 테스트 계약 |
 | S1-10 | 문서 정정: `CLAUDE.md`·`AGENTS.md` "정답=`queue/orders`" | — | 1-1 | 문서 diff |
 
 완료 기준(UFP와 동일): 새 작업 1건이 `events.jsonl` 에 시작→완료로 찍히고 기존 결과·알림은 그대로.
@@ -612,3 +614,114 @@ D: 쪽 기존 폴더(`D:\ai`, `D:\ai-cache`, `D:\ComfyUI`, `D:\hypit-lab`, `D:\s
 | D-9 | 작업 스케줄러·바로가기가 `C:\point-bot` 등을 직접 가리키나요? (`Get-ScheduledTask` 출력 필요, D-3 과 같이) | 가리킨다고 보고 전환 전 재등록 계획에 포함 |
 | D-10 | 네이버 프로필은 `chrome_profile` 하나만 정본으로 두고 나머지 3개는 보관해도 되나요? | 그렇다 |
 | D-11 | `C:\Python314` 파이썬을 D: 에 새로 설치(포터블)할까요, 지금처럼 C: 설치 유지할까요? | C: 유지(설치형은 이전 제외) |
+
+---
+
+## 15. 관측·병목 진단 — 단계 타이밍 계측 + `status`/`diagnose`
+
+> 목표: "지금 어디서 돌고, 뭐가 왜 터졌고, 어느 데몬을 다시 켜야 하고, 어디가 제일 느린지"를 **명령 1번**으로 안다. 기존 코드는 수정하지 않고 `emit()` 호출만 단계 경계에 추가한다(2-4 원칙: emit 은 예외를 삼킨다).
+
+### 15-1. 표준 단계 6개 (고정 이름)
+`collect → script → tts → render → qa_gate → publish` (이 6개 외 이름은 `stage` 에 쓸 수 없다. 세부는 `sub` 필드).
+| stage | 대표 자원 | 현행 대응 |
+|---|---|---|
+| collect | cpu(네트워크) | radar·ref_batch·kostat |
+| script | cpu(LLM API) | `script_hook`, `ai_gateway` |
+| tts | gpu | Qwen TTS (`voice/`) |
+| render | gpu | `focus_short`, 카툰·통계 렌더 |
+| qa_gate | cpu | `ai_gateway/quality_gate.py`, 업로드 게이트 |
+| publish | cpu(브라우저) | 유튜브·네이버 클립·블로그 |
+
+### 15-2. `events.jsonl` 표준 필드 (단계 이벤트)
+기존 필드(`ts,id,kind,lane,actor,from_state,to_state,ref`, UFP 2-4)에 **필드만 추가**한다(과거 줄은 그대로 읽힘).
+```json
+{"ts":"2026-12-19T10:00:00+09:00","kind":"stage","id":"<order_id>","run_id":"<실행 1회 uuid>",
+ "stage":"render","sub":"clip_03","phase":"end","status":"ok",
+ "start_ts":"...","end_ts":"...","duration_ms":84210,"wait_ms":31000,
+ "resource":"gpu","gpu_mem_mb_peak":9800,"cpu_pct_avg":42,
+ "attempt":1,"error_class":null,"error":null,"host":"pc1","pid":1234,"daemon":"worker"}
+```
+| 필드 | 뜻 |
+|---|---|
+| `phase` | `start` / `end` (start 만 있고 end 가 없으면 "실행 중" 또는 "비정상 종료") |
+| `status` | `ok` / `fail` / `skip` / `timeout` |
+| `duration_ms` | 실제 일한 시간(end−start). `phase=end` 에만 |
+| `wait_ms` | **큐 대기시간** = 단계 시작 − 직전 단계 종료(첫 단계는 큐 투입→집음). 잠금(`CODE_LOCK`·GPU 슬롯) 기다린 시간 포함 |
+| `resource` | `gpu` / `cpu` / `io` / `net` (한 단계 한 값; 혼합이면 지배적인 쪽) |
+| `gpu_mem_mb_peak`, `cpu_pct_avg` | 선택. 못 재면 `null`(추정값 금지) |
+| `error_class` | `transient`/`fatal`/`needs_login`/`quota` (2-4 규약) |
+| `error` | 원인 1줄(**200자, 비밀·토큰 값 금지**) |
+| `daemon` | 이 단계를 맡은 데몬 이름(15-4 재기동 대상 판정용) |
+
+- 계측 헬퍼: `with stage_timer(order_id, "render", resource="gpu"): ...` — 진입 시 `start`, 정상/예외 종료 시 `end` 를 emit 하고 **예외는 다시 던진다**(삼키는 건 emit 쪽뿐). `wait_ms` 는 직전 `end.end_ts` 를 `run_id` 로 찾아 계산.
+- 시계는 `time.monotonic()` 으로 길이를 재고 `ts` 는 벽시계로 찍는다(절전·시계 보정에 안 속음).
+- 쓰기: 한 줄 JSON 추가 전용(`O_APPEND`), 한 줄 4KB 이하(원자적 추가 보장), 실패는 무시.
+- 보존: 30일 롤링(`events-YYYYMM.jsonl` 월 분할 후 90일 gz). 삭제는 `janitor --dry-run` 목록 확인 후.
+
+### 15-3. `python -m sm status` — "지금" 보기 (읽기 전용, 2초 이내)
+```
+[실행 중]  worker pid 1234  order qk_835a…  stage=render(clip_03) gpu  경과 4m12s  (p50 5m10s)
+[대기]     큐 pending 3건 · 가장 오래 기다린 건 18m (wait p90 9m 초과 ⚠)
+[데몬]     worker OK(hb 4s) · chat_worker OK · blog_auto STALE(hb 17m) · radar OFF
+[재기동]   → blog_auto  (이유: heartbeat 17분 끊김, 마지막 오류 transient)
+[최근 오류] 10:02 publish needs_login naver_clip  /  09:40 tts fatal 대본 비어 있음 (order qk_bc39…)
+```
+- "실행 중"은 `phase=start` 이면서 짝 `end` 가 없는 `run_id` + 해당 `pid` 생존 확인(`psutil`). pid 가 죽었으면 **실행 중이 아니라 "비정상 종료"** 로 표시.
+- 데몬 상태 원천: `core/daemon/` 하트비트 파일 + `ps`. 기준 초과(기본 3×주기)면 STALE.
+
+### 15-4. `python -m sm diagnose [--last N=20] [--since 24h] [--json]` — "왜" 보기
+한 번에 5블록을 출력한다.
+1. **현재 실행**: status 와 동일(요약 1줄).
+2. **최근 오류와 원인**: 최근 N건의 `status=fail`/`timeout` 을 `error_class` 별로 묶어 `횟수·최근 시각·원인 1줄·권장 조치`.
+   - `needs_login` → "로그인 필요(재시도 금지)", `quota` → "한도, 다음 모델로 우회됨/리셋 시각", `transient` → "자동 재시도 중 n/3", `fatal` → "사람 확인 필요".
+3. **재기동 필요한 데몬**: 아래 규칙 중 하나면 이름을 출력(자동 재기동은 하지 않고 **명령만 제시**: `python -m sm daemon restart <이름>`).
+   | 조건 | 판정 |
+   |---|---|
+   | 하트비트가 3×주기 이상 끊김 | STALE → 재기동 |
+   | `phase=start` 후 `end` 없이 pid 사망 | 비정상 종료 → 재기동 + 해당 주문 `retry` |
+   | 같은 stage 에서 `transient` 3연속 | 재기동 후에도 반복되면 fatal 승격 |
+   | 데몬 코드 mtime > 데몬 시작 시각 | "코드가 바뀜" → 재기동(종료코드 75 규약) |
+   | `needs_login` | 재기동 **불필요**(로그인 후 재개) — 오진 방지로 명시 |
+4. **병목 TOP 3**: 최근 N건(기본 20, `--since` 우선) 완료 작업의 단계별 시간을 집계해 **전체 소요에서 차지하는 비중이 큰 구간 3개**.
+   - 순위 키 = 그 구간 `duration_ms + wait_ms` 의 합(= 이 작업을 늦춘 총 시간). 단계×`sub` 단위(예: `render/clip_03`)까지 내려가되, 같은 stage 면 묶어서 1행.
+   - 열: `구간 · 자원(gpu/cpu) · 건수 · p50 · p90 · 최대 · 전체 대비% · 대기/실행 비율`.
+   - **유형 판정(튜닝 힌트)**:
+     | 패턴 | 판정 | 튜닝 포인트 |
+     |---|---|---|
+     | `wait_ms` ≫ `duration_ms` | 큐/락 병목 | GPU 슬롯·`CODE_LOCK` 경합, 레인 분리(UFP 2-7) |
+     | `duration_ms` p90 ≫ p50 (3배↑) | 편차 큼 | 특정 입력(긴 대본·큰 사진) 편중, 캐시 미스 확인 |
+     | resource=gpu 이고 앞뒤 단계가 cpu 로 대기 | GPU 직렬화 | cpu 단계(script/qa_gate)를 GPU 단계와 겹치기 |
+     | tts/render 재시도(attempt>1) 비중 큼 | 재시도 낭비 | 오류 원인 선제 필터(게이트 앞당김) |
+     | 캐시 적중률 낮음(5-5 `cache_hit` 이벤트) | 캐시 효과 부족 | 해시 키 점검 |
+5. **튜닝 포인트 제안**: 4번 판정에서 자동 생성한 문장 최대 3줄(예: "render 가 전체의 61%, 그중 대기 38% → GPU 경합. tts 와 render 겹침 검토"). **제안만 하고 설정을 바꾸지 않는다.**
+- `--json` 은 위 5블록을 그대로 JSON 으로(관제탑·`github_chat_worker --say` 가 재사용).
+- 표본 부족(완료 작업 < 5건)이면 "표본 부족, 참고만" 을 표시하고 TOP 3 는 숫자만 보여 준다.
+- 자동 보정: UFP 의 `예상=p50×1.2`, `지연=p90×1.5` 임계값도 이 집계를 그대로 쓴다(집계 로직 1곳).
+
+### 15-5. 튜닝 가능 구조 (한 곳에서 바꾼다)
+- `config/observability.json`(상대경로, 14-4 규칙): `stages`(이름·resource 기본값), `heartbeat_factor`(기본 3), `slow_ratio_p90_p50`(3), `wait_dominant_ratio`(1.0), `top_n`(3), `window`(20건/24h), `retention_days`(30).
+- 임계값은 코드에 숫자로 박지 않는다(테스트가 고정값 하드코딩을 검사).
+- 계측 끄기: `SM_STAGE_EVENTS=0` — 기본 ON. 끄면 `status` 는 "계측 꺼짐" 표시, 다른 동작 무변경.
+- 오버헤드 목표: 단계당 emit 2줄(start/end), 작업 1건 총 계측 비용 < 50ms. 초과하면 `gpu_mem_mb_peak`/`cpu_pct_avg` 샘플링을 끈다(필드 `null`).
+
+### 15-6. 테스트 계약 (`tests/test_observability.py`)
+- `test_stage_names_fixed`: `collect/script/tts/render/qa_gate/publish` 밖의 stage 는 거부.
+- `test_stage_timer_emits_start_end`: 정상 종료 시 start·end 2줄, `duration_ms>=0`, 같은 `run_id`.
+- `test_stage_timer_reraises`: 본문 예외는 다시 던지고 end 는 `status=fail`·`error_class` 가 찍힌다.
+- `test_emit_failure_swallowed`: 로그 폴더 쓰기 불가여도 본 흐름 정상.
+- `test_wait_ms_from_prev_stage`: 직전 단계 end 와 다음 start 차이가 `wait_ms`.
+- `test_error_field_no_secret`: `error` 200자 컷, 토큰 패턴(`sk-`·`AIza`·`Bearer `) 마스킹.
+- `test_status_running_vs_dead_pid`: start 만 있고 pid 사망이면 "비정상 종료".
+- `test_diagnose_top3_ranking`: 합성 events 로 TOP 3 순서·p50/p90·비중 검증, 표본 5건 미만이면 "표본 부족".
+- `test_diagnose_restart_rules`: STALE·pid 사망·transient 3연속·코드 mtime·needs_login(재기동 불필요) 5규칙.
+- `test_diagnose_json_schema`: `--json` 5블록 키 고정.
+- `test_status_empty_events`: 파일 없음/빈 파일에서도 종료코드 0.
+- `test_thresholds_from_config`: 임계값을 config 에서 바꾸면 판정이 바뀐다.
+- 구현은 `fallback_coder` 가 생성(클로드는 계약만).
+
+### 15-7. 주열님께 확인할 결정
+| # | 질문 | 기본 가정 |
+|---|---|---|
+| D-12 | `diagnose` 가 재기동 명령을 **제시만** 할까요, `--apply` 로 실행까지 허용할까요? | 제시만(안전) |
+| D-13 | GPU 메모리 피크(`nvidia-smi` 호출)를 단계마다 재도 될까요(호출당 ~50ms)? | 켬, 느리면 끔 |
+| D-14 | 이벤트 보존 30일/90일 gz 로 충분한가요? | 충분 |
