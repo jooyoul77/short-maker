@@ -462,6 +462,67 @@ docs/reports/NNN_*.md       ← 사람이 읽는 완료 보고(기존 유지, 3�
 - `queue/ledger/events.jsonl`(2-4, 기계 상태 전이)과 **별개**다. 원장은 "콘텐츠 의사결정 이력", events는 "작업 실행 이력". `content_id` ↔ `order_id`로 서로 참조만 한다.
 - 비밀·토큰·계정 정보는 원장에 쓰지 않는다. 개인 시청 데이터 원본도 저장하지 않고 집계 수치만.
 
+### 2-10. 오픈소스 플러그인 구조 (필수 규격, 옵시디언식)
+
+새 오픈소스(3D·TTS·비디오·수집기 등)는 **코어를 고치지 않고 `plugins/<name>/` 폴더 하나**로 꽂고 뺀다. 기존 `voice_studio` 연동(계약 문서 `voice_studio_contract.md`, 외부 `storygen-studio`)이 이 패턴의 원형이며, 이후 모든 외부 도구가 같은 규격을 따른다.
+
+#### A. 폴더 규격 (격리)
+
+```
+plugins/<name>/
+  manifest.json      # 필수. 아래 스키마
+  adapter.py         # 필수. 엔트리포인트 (run(input)->output, healthcheck())
+  README.md          # 설치·라이선스·ON/OFF 방법
+  vendor/            # (선택) 오픈소스 원본·가상환경. 커밋 금지(.gitignore)
+  tests/             # (선택) 어댑터 계약 테스트
+```
+- 플러그인은 **자기 폴더 안에서만** 쓴다(임시·결과는 `work/plugins/<name>/`). 코어(`queue/`, `studio/worker.py`, `events.jsonl`) 파일을 import로 수정하거나 덮어쓰지 않는다.
+- 코어는 플러그인을 **이름 문자열로만** 부른다. 코어 코드에 `import plugins.<name>` 를 직접 적지 않는다(레지스트리가 동적 로딩).
+
+#### B. `manifest.json` 스키마 (`plugin_manifest_v1`)
+
+| 필드 | 필수 | 설명 |
+|---|---|---|
+| `schema` | ✔ | `"plugin_manifest_v1"` |
+| `name` | ✔ | 폴더명과 동일(소문자·`_`) |
+| `version` | ✔ | semver. 코어는 `min_core`로 호환 판단 |
+| `kind` | ✔ | `3d`·`tts`·`video`·`collector`·`gate`·`uploader`·`other` |
+| `enabled` | ✔ | `true`/`false` — **ON/OFF 토글**. 기본 `false`(설치 직후 꺼짐) |
+| `entry` | ✔ | `{"module":"adapter","func":"run","health":"healthcheck"}` |
+| `lane` | ✔ | 2-7의 `exec_lane`: `gpu`·`cpu`·`net` (+ `vram_mb_est`) |
+| `inputs` / `outputs` | ✔ | JSON Schema(또는 `docs/schemas/*_v1.json` 참조). 입출력은 `order_v1`/`result_v1` 봉투 안의 `payload`로만 오간다 |
+| `deps` | ✔ | `{"python":["pkg==ver"],"bin":["ffmpeg"],"models":["경로"],"plugins":["다른플러그인"]}` — 코어 `.venv`에 설치하지 않고 플러그인 전용 환경 사용 |
+| `license` | ✔ | 오픈소스 라이선스 식별자(SPDX). 상업 이용 불가면 `enabled` 기본 false·경고 |
+| `timeout_s` | ✔ | 2-6 타임아웃 강제값 |
+| `fallback` | 권장 | 실패·비활성 시 대체(`{"plugin":"x"}` 또는 `"skip"`/`"core_default"`) |
+| `min_core` | 권장 | 필요한 코어 최소 버전 |
+
+#### C. 레지스트리·실행 규칙
+
+- `studio/plugin_registry.py`(신규, 코어 쪽 유일한 접점)가 시작 시 `plugins/*/manifest.json`을 **읽기만** 해서 목록을 만든다. 잘못된 manifest·로딩 실패 플러그인은 **그 플러그인만 건너뛰고** `alerts`(kind=`plugin_load_failed`)로 알린다. 코어는 멈추지 않는다.
+- 호출은 항상 서브프로세스 격리(어댑터 = CLI `python -m plugins.<name>.adapter --in in.json --out out.json`). 플러그인이 죽어도 워커는 `error_class`(2-6)로 분류해 `fallback` 또는 `dead_letter`로 보낸다.
+- 레인(`lane`)은 2-7의 `gpu_slot()`·세마포어를 그대로 쓴다. 플러그인이 자체 GPU 점유를 하지 않는다.
+- 상태 기록은 코어 규약 그대로: 플러그인은 `events.jsonl`에 **직접 쓰지 않고**, 어댑터 결과를 받은 코어가 `emit_event(plugin=<name>, ...)` 로 남긴다. 따라서 `queue/`·`events.jsonl` 형식은 불변(필드 추가만).
+
+#### D. 무중단 이식·삭제
+
+| 동작 | 방법 | 코어 수정 |
+|---|---|---|
+| 추가 | `plugins/<name>/` 복사 → `enabled:false` 로 `healthcheck` 통과 확인 → `enabled:true` | 없음 |
+| 끄기 | `manifest.json`의 `enabled:false` (진행 중 작업은 끝까지, 새 작업만 `fallback`) | 없음 |
+| 삭제 | 폴더 삭제. 레지스트리가 다음 스캔에서 제외, 그 플러그인을 요구한 order는 `fallback` 또는 `needs_plugin` 상태로 보류(손실 없음) | 없음 |
+| 교체 | 같은 `kind`의 새 플러그인을 켜고 옛것을 끔(`order`의 `plugin` 지정 또는 kind 기본값 설정) | 없음 |
+
+- **안전 조건**: ① 삭제·OFF 후에도 `queue/`·`events.jsonl`의 과거 줄은 그대로 읽힌다(플러그인 이름은 문자열일 뿐). ② 다른 플러그인이 `deps.plugins`로 요구하면 레지스트리가 삭제 전 경고. ③ 플러그인이 만든 산출물은 `work/plugins/<name>/`·`out/`에 있어 삭제해도 영상 결과물에 영향 없음.
+- **금지**: 코어 파일 패치, 코어 `.venv`에 의존성 설치, 비밀·토큰을 manifest에 기록, 플러그인 간 직접 import(요청은 레지스트리를 통해서만).
+- **표준화 대상(기존)**: `voice_studio`(TTS) → `plugins/voice_studio/`(kind=`tts`)로 manifest·어댑터만 추가해 감싼다. 기존 호출 경로는 유지하고, 플러그인 경로가 안정되면 전환(롤백 = `enabled:false`).
+
+#### E. 검증(테스트 계약, 클로드 작성 → 구현은 무료 체인)
+
+`tests/test_plugin_registry.py`: ① 잘못된 manifest는 건너뛰고 나머지는 로드 ② `enabled:false` 는 호출 거부 + fallback ③ 폴더 삭제 후 재스캔에도 코어 예외 없음 ④ 어댑터 크래시가 워커를 죽이지 않음(`error_class` 기록) ⑤ `events.jsonl` 기존 줄 파싱 불변 ⑥ `lane:gpu` 플러그인 2건 동시 실행 불가.
+
+---
+
 ---
 
 ## 3장. 모델 간 협업·분업 규약
@@ -570,7 +631,7 @@ docs/reports/NNN_*.md       ← 사람이 읽는 완료 보고(기존 유지, 3�
 | # | 작업 | 산출 | 위험 |
 |---|---|---|---|
 | 1-1 | `CLAUDE.md`·`AGENTS.md`의 `shorts-queue\orders` 안내를 "정답 = `queue/orders`, 드라이브는 첨부 우편함"으로 정정 | 문서 2건 | 없음 |
-| 1-2 | 스키마 4종 JSON Schema 파일 추가(`docs/schemas/{order,scene,publish,gate}_v1.json`) + 예시 | 문서·샘플 | 없음(실행 코드 미사용) |
+| 1-2 | 스키마 4종 + `plugin_manifest_v1` JSON Schema 파일 추가(`docs/schemas/{order,scene,publish,gate,plugin_manifest}_v1.json`) + 예시 | 문서·샘플 | 없음(실행 코드 미사용) |
 | 1-3 | `queue/ledger/events.jsonl` **쓰기 전용 어댑터**(`emit_event()`)를 `studio/alerts.py` 옆에 추가, 워커 전이 지점 3곳(집음·완료·dead_letter)에만 호출. 예외 삼킴 | 모듈 1+테스트 | 낮음(실패해도 본 흐름 무영향) |
 | 1-4 | 관제탑에 `events.jsonl` 읽기 소스 1개 추가 | `control_tower_mvp/sources/` 1파일 | 낮음(읽기 전용) |
 | 1-5 | 접두어(`[검토]`·`[승인]`) 문서화, 채팅 미러 로컬(gitignore) 저장 | 문서+소규모 | 낮음 |
@@ -591,6 +652,7 @@ docs/reports/NNN_*.md       ← 사람이 읽는 완료 보고(기존 유지, 3�
 | 2-7 | **오류·응답·지연 제어 적용**(2-6): ① 모델 호출 공통 래퍼(타임아웃 강제 + `model.response` 검증 게이트) ② 서킷 브레이커 `circuit.json` + `fallback_coder` 연동 ③ `error_class` 분류로 fatal 즉시 dead_letter ④ `task_slow`·`queue_backlog` alert 2종 + 텔레그램 block 연결 ⑤ ETA를 1-6 실측 p50/p90으로 보정 | 중간(워커 재시도 경로 수정 → **테스트 계약 선행**, 서킷은 플래그로 끌 수 있게) |
 | 2-8 | **실행 레인 분리 적용**(2-7): ① `gpu_slot()` 래퍼 + `queue/locks/gpu.lock`(하트비트·stale 회수·`vram_guard` 흡수) ② 단계 `exec_lane`·`vram_mb_est` 필드 추가(없으면 gpu 취급) ③ GPU 우선순위·aging 큐 ④ CPU/네트워크 레인 세마포어(플랫폼당 1 업로드) ⑤ `status.json`에 `gpu{}` 필드. 플래그 `SHORTS_LANE_SPLIT`로 끌 수 있게 | 중간(워커 스케줄링 수정 → **테스트 계약 선행**: 동시 GPU 2건 불가·락 stale 회수·CPU 레인이 GPU 점유 중에도 진행) |
 | 2-9 | **콘텐츠 원장**(2-9): `content_history.jsonl`·`is_duplicate()`·`weights.json`·21시 `content_metrics_2100`. **테스트 계약 선행**: 중복 차단·`held` 재제안·표본<5 가중치 1.0·append-only | 중간 |
+| 2-10 | **플러그인 구조**(2-10): `plugins/` 규격·`plugin_manifest_v1` JSON Schema·`studio/plugin_registry.py`(읽기 스캔·ON/OFF·fallback) + `voice_studio` 를 첫 플러그인으로 감싸기. **테스트 계약 선행**(2-10 E 6항) | 중간(코어는 레지스트리 1접점만 추가, 끄면 원복) |
 **완료 기준**: 영상 1편이 order→gate→publish가 `video_id` 하나로 조회되고, 관제탑에서 한 화면에 보임. 이 기간 기존 업로더·워커 코드 경로는 **그대로** 동작.
 
 ### Phase 3 — "정리·단일화" (Phase 2가 2주 이상 안정일 때만)
