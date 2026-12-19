@@ -1,0 +1,7 @@
+# 작업 (GitHub 채팅방 댓글 #7856949078에서 접수)
+
+(방금 `yeouido_hero_v1` 추가 지침)
+- `parc1_target1` 69층 스틸(`still_A_full_low.png`)에서 `lens=16mm` 초광각 때문에 건물이 위로 과하게 늘어나고 기울어져 보이는 왜곡이 확인됐습니다.
+- 이번 `yeouido_hero_v1` 카메라는 **16mm 초광각 금지**, **`lens=28~35mm`**로 잡을 것(필요 시 `shift_y`로 수직선 보정). 거리감을 확보해 실제 건축 사진처럼 묵직한 비율로 찍히게 해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
