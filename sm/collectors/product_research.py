@@ -28,7 +28,17 @@ def classify_review(text: str) -> str:
     return "neutral"
 
 
+def refine_reviews(reviews: list[str]) -> list[str]:
+    """잘린 문장 조각 제거(완결 문장만) + 중복 제거. 단독 완결 한 줄은 그대로 통과."""
+    from sm.collectors.web_fetch import clean_review_sentences, dedupe_sentences
+    out: list[str] = []
+    for r in reviews:
+        out += clean_review_sentences(r)
+    return dedupe_sentences(out)
+
+
 def summarize_reviews(reviews: list[str]) -> dict:
+    reviews = refine_reviews([str(r) for r in reviews])
     out = {"pros": [], "cons": [], "safety": [], "n": len(reviews)}
     for r in reviews:
         r = str(r).strip()
@@ -62,6 +72,7 @@ def collect(pid: str, seed: dict, fetch: Callable[[str], dict] | None = None) ->
     return {"schema": "sm_product_v1", "id": pid, "name": src.get("name", ""),
             "specs": src.get("specs", {}), "price_min": min(prices) if prices else None,
             "prices": src.get("prices", []), "reviews": reviews,
+            "compare_rows": src.get("compare_rows", []),
             "competitor_videos": src.get("competitor_videos", []), "warnings": warnings,
             "collected_at": time.strftime("%Y-%m-%d")}
 

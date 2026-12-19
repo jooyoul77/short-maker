@@ -220,16 +220,8 @@ def page_product_info(html: str) -> dict:
 _DNW_NAME_RE = re.compile(r'<a[^>]+href="https://prod\.danawa\.com/info/\?pcode=(\d+)[^"]*"[^>]*>([^<]{4,120})</a>')
 
 
-def parse_danawa(html: str) -> dict:
-    """다나와 검색 결과 1위 상품 카드 → 상품명·최저가·스펙. 클래스명(해시)에 의존하지 않고 pcode 링크·'N원'·'키 : 값' 텍스트로 찾는다."""
-    body = re.sub(r"<(script|style)[^>]*>.*?</\1>", "", html, flags=re.S)
-    ms = list(_DNW_NAME_RE.finditer(body))
-    if not ms:
-        return {"name": "", "prices": [], "specs": {}}
-    first = ms[0].group(1)
-    seg_end = next((m.start() for m in re.finditer(r"pcode=(\d+)", body[ms[0].end():]) if m.group(1) != first), None)
-    seg_end = ms[0].end() + seg_end if seg_end is not None else len(body)
-    seg = body[ms[0].start():seg_end]
+def _card_from(body: str, m: "re.Match", seg_end: int) -> dict:
+    seg = body[m.start():seg_end]
     prices = [int(x.replace(",", "")) for x in re.findall(r">\s*(\d{1,3}(?:,\d{3})+)\s*원\s*<", seg)]
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", seg))
     text = text.split("닫기")[0]
@@ -238,19 +230,120 @@ def parse_danawa(html: str) -> dict:
         k = k.strip("/ ")
         if k and k not in kv and len(kv) < 8:
             kv[k] = v.strip()
-    return {"name": ms[0].group(2).strip(), "prices": [{"shop": "다나와", "price": min(prices)}] if prices else [], "specs": kv}
+    return {"name": m.group(2).strip(), "prices": [{"shop": "다나와", "price": min(prices)}] if prices else [], "specs": kv, "text": text}
+
+
+def parse_danawa_cards(html: str, limit: int = 10) -> list[dict]:
+    """다나와 검색 결과 → 상품 카드 목록(상품명·최저가·스펙·카드 전체 텍스트). 클래스명(해시)에 의존하지 않는다."""
+    body = re.sub(r"<(script|style)[^>]*>.*?</\1>", "", html, flags=re.S)
+    first_pos: dict[str, int] = {}
+    for m in re.finditer(r"pcode=(\d+)", body):
+        first_pos.setdefault(m.group(1), m.start())
+    bounds = sorted(first_pos.values()) + [len(body)]
+    seen, out = set(), []
+    for m in _DNW_NAME_RE.finditer(body):
+        if m.group(1) in seen:
+            continue
+        seen.add(m.group(1))
+        end = next(x for x in bounds if x > first_pos[m.group(1)])
+        out.append(_card_from(body, m, end))
+        if len(out) >= limit:
+            break
+    return out
+
+
+MIN_SPECS = 2
+
+
+def _norm(t: str) -> str:
+    return re.sub(r"[\s\-_/·,.()\[\]]+", "", t or "").lower()
+
+
+def keyword_tokens(keyword: str) -> list[str]:
+    """입력 키워드의 핵심 토큰(공백 분리, 2자 이상). 예: '워셔블 카본매트' → ['워셔블','카본매트']."""
+    return [t for t in (_norm(x) for x in re.split(r"\s+", keyword or "")) if len(t) >= 2]
+
+
+def match_score(card: dict, keyword: str) -> tuple[float, list[str]]:
+    """(일치 토큰 비율, 빠진 토큰). 상품명+카드 텍스트(공백 제거)에서 토큰 포함 여부로 판정."""
+    toks = keyword_tokens(keyword)
+    if not toks:
+        return 1.0, []
+    hay = _norm(card.get("name", "") + " " + card.get("text", ""))
+    miss = [t for t in toks if t not in hay]
+    return (len(toks) - len(miss)) / len(toks), miss
+
+
+def pick_card(cards: list[dict], keyword: str, warnings: list[str] | None = None) -> dict:
+    """키워드 토큰 전부 일치 + 스펙 MIN_SPECS 개 이상인 카드를 고른다. 없으면 빈 dict(엉뚱한 상품 선택 방지)."""
+    warnings = warnings if warnings is not None else []
+    if not cards:
+        return {}
+    scored = [(match_score(c, keyword), c) for c in cards]
+    full = [c for (r, _), c in scored if r == 1.0]
+    ok = [c for c in full if len(c.get("specs", {})) >= MIN_SPECS]
+    if ok:
+        return ok[0]
+    if full:
+        warnings.append(f"키워드 일치 상품은 있으나 스펙 {MIN_SPECS}개 미만: {full[0]['name'][:30]}")
+    else:
+        best = max(scored, key=lambda x: x[0][0])
+        warnings.append(f"다나와 상위 {len(cards)}건 중 키워드 토큰 전부 일치 0건(최근접 '{best[1]['name'][:30]}' 누락 {best[0][1]}) — 선택 안 함")
+    return {}
+
+
+def parse_danawa(html: str, keyword: str | None = None) -> dict:
+    """1위 상품(keyword 가 있으면 토큰 일치·스펙 검증을 통과한 상품)의 상품명·최저가·스펙."""
+    cards = parse_danawa_cards(html)
+    c = pick_card(cards, keyword) if keyword else (cards[0] if cards else {})
+    return {"name": c.get("name", ""), "prices": c.get("prices", []), "specs": c.get("specs", {})}
+
+
+_LEAD_FRAG = re.compile(r"^(?:[,)\]·…]|\.{2,}|(?:은|는|이|가|을|를|에|에서|의|와|과|도|만|으로|로|다|요|고|며)\s)")
+_TAIL_FRAG = re.compile(r"(?:…|\.{2,}|[,·(\[]|(?:고|며|서|는|은|인데|지만|는데|면|해|한|된|을|를|의|에|와|과|도|만|로|으로|에서|인|할|하는))$")
+_SENT_SPLIT = re.compile(r"(?<=[.!?])\s+|(?<=[다요죠네])\s+(?=[가-힣A-Za-z])")
+
+
+def clean_review_sentences(text: str) -> list[str]:
+    """블로그 스니펫(중간에서 잘린 조각 포함) → 완결 문장만. 앞이 잘린 첫 문장·뒤가 잘린 끝 문장 제거, 8~60자."""
+    t = re.sub(r"\s+", " ", str(text)).strip()
+    cut_tail = bool(re.search(r"(…|\.{2,})\s*$", t))
+    parts = [p.strip() for p in _SENT_SPLIT.split(t) if p.strip()]
+    out = []
+    for i, p in enumerate(parts):
+        if i == 0 and _LEAD_FRAG.match(p):
+            continue
+        if i == len(parts) - 1 and cut_tail:
+            continue
+        p = p.rstrip(" .!?")
+        if _TAIL_FRAG.search(p) or not 8 <= len(p) <= 60:
+            continue
+        out.append(p)
+    return out
+
+
+def dedupe_sentences(items: list[str], shingle: int = 10) -> list[str]:
+    """공백 제거 후 10자 연속 일치(또는 포함)하는 문장은 하나만 남긴다."""
+    out: list[str] = []
+    seen: list[str] = []
+    for it in items:
+        n = _norm(it)
+        if any(n in o or o in n or any(n[i:i + shingle] in o for i in range(max(len(n) - shingle + 1, 0))) for o in seen):
+            continue
+        seen.append(n)
+        out.append(it)
+    return out
 
 
 def parse_snippets(html: str, limit: int = 12) -> list[str]:
-    """블로그 검색 결과의 공개 요약문(스니펫, 검색 목록에 노출되는 2줄) → 후기 한 줄 목록. 100자 이내로 자른다."""
+    """블로그 검색 결과 스니펫 → 완결 문장 후기 목록(중복 제거). 잘린 조각은 버린다."""
     raw = re.findall(r'<a[^>]+class="[^"]*ugc-ellipsis[^"]*"[^>]*>(.*?)</a>', html, re.S)
     raw += re.findall(r'class="[^"]*(?:dsc_txt|total_dsc)[^"]*"[^>]*>(.*?)</', html, re.S)
-    out = []
+    sents: list[str] = []
     for r in raw:
         t = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", r)).strip()
-        if len(t) >= 15 and t not in out:
-            out.append(t[:100])
-    return out[:limit]
+        sents += clean_review_sentences(t)
+    return dedupe_sentences(sents)[:limit]
 
 
 _VIEW_UNITS = {"천": 1_000, "만": 10_000, "억": 100_000_000}
@@ -264,6 +357,18 @@ def parse_views(text: str) -> int:
         return int(float(m.group(1).replace(",", "")) * _VIEW_UNITS.get(m.group(2), 1))
     except ValueError:
         return 0
+
+
+def parse_duration(text: str) -> int:
+    """'0:45'·'1:02:03' → 초. 없으면 0."""
+    try:
+        parts = [int(x) for x in (text or "").split(":")]
+    except ValueError:
+        return 0
+    sec = 0
+    for x in parts:
+        sec = sec * 60 + x
+    return sec
 
 
 def parse_youtube(html: str, limit: int = 12) -> list[dict]:
@@ -284,7 +389,9 @@ def parse_youtube(html: str, limit: int = 12) -> list[dict]:
                 title = "".join(r.get("text", "") for r in vr.get("title", {}).get("runs", []))
                 vt = vr.get("viewCountText", {})
                 if title:
-                    out.append({"title": title[:80], "views": parse_views(vt.get("simpleText") or "")})
+                    ln = (vr.get("lengthText") or {}).get("simpleText", "")
+                    out.append({"title": title[:80], "views": parse_views(vt.get("simpleText") or ""),
+                                "video_id": vr.get("videoId", ""), "duration": parse_duration(ln)})
             for v in n.values():
                 walk(v)
         elif isinstance(n, list):
@@ -295,8 +402,11 @@ def parse_youtube(html: str, limit: int = 12) -> list[dict]:
     return out[:limit]
 
 
-def product_fetch(target: str, http: Http | None = None) -> dict:
-    """제품 키워드 또는 상품 링크 → seed 형태 dict(+warnings). 비어 있는 키는 아예 넣지 않는다(seed 를 덮지 않도록)."""
+def product_fetch(target: str, http: Http | None = None, analyzer: "Callable[[list[dict]], list[dict]] | None" = None) -> dict:
+    """제품 키워드 또는 상품 링크 → seed 형태 dict(+warnings). 비어 있는 키는 아예 넣지 않는다(seed 를 덮지 않도록).
+
+    analyzer(videos) → videos(+analysis/axes): 상위 쇼츠 컷·템포 분석. None 이면 기본(video_axes.analyze_top) 사용, 실패는 경고로만 남긴다.
+    """
     http = http or Http()
     kw, direct_price = target, None
     if target.startswith(("http://", "https://")):
@@ -310,9 +420,12 @@ def product_fetch(target: str, http: Http | None = None) -> dict:
     q = urllib.parse.quote(kw)
     out: dict = {"name": kw}
     d = http.get(f"https://search.danawa.com/dsearch.php?query={q}")
-    dn = parse_danawa(d) if d else {}
-    if d and not dn.get("prices"):
-        http.warnings.append("다나와 최저가 0건(마크업 변경/결과 없음)")
+    cards = parse_danawa_cards(d) if d else []
+    dn = pick_card(cards, kw, http.warnings) if cards else {}
+    if d and not cards:
+        http.warnings.append("다나와 상품 카드 0건(마크업 변경/결과 없음)")
+    elif cards and dn and not dn.get("prices"):
+        http.warnings.append("선택 상품 최저가 0건")
     prices = list(dn.get("prices", []))
     if direct_price:
         prices.append({"shop": "입력링크", "price": direct_price})
@@ -322,10 +435,17 @@ def product_fetch(target: str, http: Http | None = None) -> dict:
         out["name"] = dn["name"]
     if dn.get("specs"):
         out["specs"] = dn["specs"]
+        # 비교표: 선택 상품 + 같은 검색의 다른 후보(스펙 2개 이상, 키워드 절반 이상 일치)
+        rows = [{"name": dn["name"][:30], "specs": dn["specs"]}]
+        for c in cards:
+            if c is not dn and len(c.get("specs", {})) >= MIN_SPECS and match_score(c, kw)[0] >= 0.5 and len(rows) < 3:
+                rows.append({"name": c["name"][:30], "specs": c["specs"]})
+        if len(rows) >= 2:
+            out["compare_rows"] = rows
     s = http.get(f"https://search.naver.com/search.naver?ssc=tab.blog.all&query={urllib.parse.quote(kw + ' 후기 단점')}")
     snip = parse_snippets(s) if s else []
     if s and not snip:
-        http.warnings.append("후기 스니펫 0건")
+        http.warnings.append("후기 스니펫 0건(완결 문장 필터 후)")
     if snip:
         out["reviews"] = snip
     vids: list[dict] = []
@@ -336,6 +456,14 @@ def product_fetch(target: str, http: Http | None = None) -> dict:
             http.warnings.append(f"{label} 검색 메타 0건(마크업 변경)")
         vids += [v for v in got if v["title"] not in {x["title"] for x in vids}]
     if vids:
-        out["competitor_videos"] = sorted(vids, key=lambda v: -v["views"])[:12]
+        vids = sorted(vids, key=lambda v: -v["views"])[:12]
+        try:
+            if analyzer is None:
+                from sm.analyzers import video_axes
+                analyzer = lambda v: video_axes.analyze_top(v, warnings=http.warnings)  # noqa: E731
+            vids = analyzer(vids)
+        except Exception as e:  # 영상 분석 실패는 수집 전체를 막지 않는다
+            http.warnings.append(f"영상 3축 분석 실패({type(e).__name__}: {str(e)[:60]})")
+        out["competitor_videos"] = vids
     out["warnings"] = list(http.warnings)
     return out

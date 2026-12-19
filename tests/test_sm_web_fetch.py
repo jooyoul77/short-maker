@@ -87,9 +87,9 @@ def test_http_timeout_is_warning_not_exception():
 
 def test_product_fetch_parses_all_sources():
     calls = []
-    out = wf.product_fetch("미니 무선 청소기 X1", http({"danawa": DANAWA, "blog.all": SNIP, "youtube.com": YT}, calls))
+    out = wf.product_fetch("미니 무선 청소기 X1", http({"danawa": DANAWA, "blog.all": SNIP, "youtube.com": YT}, calls), analyzer=lambda v: v)
     assert out["prices"][0]["price"] == 59800 and out["specs"]["흡입력"] == "12000Pa"
-    assert out["competitor_videos"][0]["views"] == 12000 and len(out["reviews"]) == 4
+    assert out["competitor_videos"][0]["views"] == 12000 and len(out["reviews"]) == 2  # 중복 후기 3건은 1건으로
     assert sum("youtube.com" in c for c in calls) == 2  # 일반 + 쇼츠
 
 
@@ -110,7 +110,7 @@ def test_parse_views():
 
 def test_product_ingest_live_records_warnings(env):
     h = http({"danawa": DANAWA, "blog.all": SNIP, "youtube.com": YT})
-    f = pr.ingest("p1", {}, lambda _: wf.product_fetch("미니 무선 청소기 X1", h))
+    f = pr.ingest("p1", {}, lambda _: wf.product_fetch("미니 무선 청소기 X1", h, analyzer=lambda v: v))
     d = json.loads(f.read_text(encoding="utf-8"))
     assert f.name == "product_p1.json" and d["price_min"] == 59800 and d["reviews"]["cons"] and d["warnings"] == []
 
@@ -132,3 +132,48 @@ def test_prep_e2e_live_mock(env, monkeypatch):
     raw = json.loads((env / "raw" / "blog_bench_e2e.json").read_text(encoding="utf-8"))
     assert len(raw["posts"]) == 10 and raw["posts"][0]["url"].startswith("https://m.blog.naver.com/")
     assert "markdown" not in raw["posts"][0] and "본문문장" not in json.dumps(raw, ensure_ascii=False)
+
+
+# ───────── 키워드 매칭·후기 정제·영상 3축 (short_27 재테스트에서 추가) ─────────
+def _card(pc, name, specs):
+    return (f'<a href="https://prod.danawa.com/info/?pcode={pc}">{name}</a><div>' + " / ".join(f"{k} : {v}" for k, v in specs.items())
+            + f'</div><span>{pc}0,000원</span>')
+
+
+def test_pick_card_requires_keyword_tokens_and_specs():
+    html = _card(1, "WK-9201 전기매트", {"소비전력": "300W", "크기": "100x200"}) + _card(2, "워셔블 카본 매트 소형", {"소재": "카본", "세탁": "가능"})
+    assert wf.parse_danawa(html, "워셔블 카본매트")["name"].startswith("워셔블 카본")
+    assert wf.parse_danawa(html, "워셔블 카본매트")["specs"]["소재"] == "카본"
+    w: list = []
+    assert wf.pick_card(wf.parse_danawa_cards(_card(1, "WK-9201 전기매트", {"a": "1", "b": "2"})), "워셔블 카본매트", w) == {} and w
+
+
+def test_pick_card_rejects_thin_specs():
+    w: list = []
+    assert wf.pick_card(wf.parse_danawa_cards(_card(1, "워셔블 카본매트", {"a": "1"})), "워셔블 카본매트", w) == {} and "스펙" in w[0]
+
+
+def test_clean_review_sentences_drops_fragments():
+    t = "를 열어서 확인해 보니 좋았다. 소음이 좀 시끄러운 게 아쉬워요. 그래서 다음에는 다른 걸 고르려고..."
+    assert wf.clean_review_sentences(t) == ["소음이 좀 시끄러운 게 아쉬워요"]
+    assert wf.dedupe_sentences(["소음이 좀 시끄러운 게 아쉬워요", "소음이 좀 시끄러운 게 아쉬워요 정말"]) == ["소음이 좀 시끄러운 게 아쉬워요"]
+
+
+def test_parse_youtube_has_id_and_duration():
+    y = 'var ytInitialData = ' + json.dumps({"a": [{"videoRenderer": {"videoId": "abc", "lengthText": {"simpleText": "0:45"}, "title": {"runs": [{"text": "t"}]},
+                                                    "viewCountText": {"simpleText": "10만회"}}}]}) + ';'
+    v = wf.parse_youtube(y)[0]
+    assert v["video_id"] == "abc" and v["duration"] == 45
+
+
+def test_video_axes_summary_and_brief_reflects_it():
+    from sm.analyzers import video_axes as va
+    from sm.engines import product_brief as pb
+    st = {"title": "3분 컷", "duration": 40, "cuts": 20, "avg_cut_sec": 2.0, "first_cut_sec": 1.0, "aspect_vertical": True, "caption_cps": 8.0}
+    ax = va.axes_from_stats(st)
+    assert ax["hook"] == 1.0 and 0 < ax["pacing"] < 1 and ax["packaging"] == 1.0
+    vids = va.analyze_top([{"video_id": "x", "duration": 40, "title": "3분 컷", "views": 1}], measure_fn=lambda v, w: {"stats": st, "axes": ax})
+    raw = {"id": "p", "name": "워셔블 카본매트", "specs": {"a": "1"}, "price_min": 10000, "reviews": {"cons": ["소음이 커서 아쉬워요"], "safety": []},
+           "competitor_videos": vids}
+    b = pb.build(raw, {"candidates": [{"type": "number", "examples": ["3분 컷"]}]})
+    assert b["video_style"]["avg_cut_sec"] == 2.0 and b["slots"][2]["cuts"] == 8 and "평균 컷 2.0초" in b["slots"][1]["note"]

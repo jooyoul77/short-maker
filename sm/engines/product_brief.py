@@ -24,15 +24,22 @@ def build(raw: dict, hooks: dict, recent_types: list[str] | None = None) -> dict
     safety = raw["reviews"].get("safety", [])
     price = raw.get("price_min")
     hook_ex = pick["examples"][0] if pick["examples"] else name
+    from sm.analyzers import video_axes
+    vs = video_axes.summarize(raw.get("competitor_videos", []))
+    avg_cut = (vs or {}).get("avg_cut_sec") or None
+    tempo = f"; 경쟁 상위 쇼츠 {vs['n']}편 평균 컷 {avg_cut}초 템포" if avg_cut else ""
     slots = {
-        "L1": {"line": f"{hook_ex}", "note": "첫 프레임에 제품, 숫자 1, CTA 금지"},
-        "L2": {"line": f"{name}, 이런 불편 있었죠", "note": "상황 서술, 감정 문장 금지"},
-        "L3": {"line": _spec_line(specs), "note": "실측 facts 그대로, 컷당 1정보; 끝에 설명란 소프트 CTA(자막만)"},
+        "L1": {"line": f"{hook_ex}", "note": "첫 프레임에 제품, 숫자 1, CTA 금지" + (f"; 첫 컷 {vs['first_cut_sec']}초 안에 훅 전환(경쟁 상위 평균)" if vs and vs.get("first_cut_sec") else "")},
+        "L2": {"line": f"{name}, 이런 불편 있었죠", "note": "상황 서술, 감정 문장 금지" + tempo},
+        "L3": {"line": _spec_line(specs), "note": "실측 facts 그대로, 컷당 1정보; 끝에 설명란 소프트 CTA(자막만)" + tempo + (f"; 자막 초당 {vs['caption_cps']}자 안팎" if vs and vs.get("caption_cps") else "")},
         "L4": {"line": f"다만 {con}", "note": "단점 선공개 + 대처 1줄" + (f"; 안전주의: {safety[0]}" if safety else "")},
         "L5": {"line": "이런 분께 추천, 이런 분은 패스", "note": "양면 소구, 추천 1개"},
         "L6": {"line": "자세한 건 설명란·고정댓글에", "note": "하드 CTA 1회" + (f"; 최저가 {price:,}원" if price else "")},
     }
-    return {"schema": "sm_product_brief_v1", "product_id": raw["id"], "name": name, "hook_type": pick["type"],
+    for sl in SLOTS:  # 슬롯별 권장 컷 수 = 슬롯 길이 ÷ 경쟁 평균 컷 길이
+        if avg_cut:
+            slots[sl[0]]["cuts"] = max(1, round((sl[3] - sl[2]) / avg_cut))
+    return {"schema": "sm_product_brief_v1", "video_style": vs, "product_id": raw["id"], "name": name, "hook_type": pick["type"],
             "hook_candidates": [c["type"] for c in cands], "title_candidates": [
                 f"{name} {list(specs.values())[0]}, 써보니", f"{name} 단점까지 솔직하게", f"{name} 사기 전 3가지"],
             "slots": [{"slot": s, "label": l, "start": a, "end": b, **slots[s]} for s, l, a, b in SLOTS],
@@ -41,7 +48,7 @@ def build(raw: dict, hooks: dict, recent_types: list[str] | None = None) -> dict
 
 def to_markdown(brief: dict) -> str:
     rows = [f"# 시안: {brief['name']} (훅 유형 `{brief['hook_type']}`)", "", "| 초 | 슬롯 | 대사 | 메모 |", "|---|---|---|---|"]
-    rows += [f"| {s['start']}~{s['end']} | {s['slot']} {s['label']} | {s['line']} | {s['note']} |" for s in brief["slots"]]
+    rows += [f"| {s['start']}~{s['end']} | {s['slot']} {s['label']}{' ' + str(s['cuts']) + '컷' if s.get('cuts') else ''} | {s['line']} | {s['note']} |" for s in brief["slots"]]
     rows += ["", "제목 후보: " + " / ".join(brief["title_candidates"])]
     return "\n".join(rows) + "\n"
 

@@ -69,7 +69,7 @@ def build_news(aid: str, raw_path: Path) -> dict:
     return a.create("news", ["news_props.json", "script.json", "meta.json"], meta)
 
 
-def build_brief(aid: str, seed_path: Path | None = None, recent_types: list[str] | None = None, fetch=None) -> dict:
+def build_brief(aid: str, seed_path: Path | None = None, recent_types: list[str] | None = None, fetch=None, art_id: str | None = None) -> dict:
     """Test: 사전조사 → 훅분석 → L1~L6 시안 → TEST_BUILT (외부 발행·렌더 없음). raw 는 product_{id}.json 적재."""
     require_env("build")
     from sm.analyzers import hook_research
@@ -80,7 +80,7 @@ def build_brief(aid: str, seed_path: Path | None = None, recent_types: list[str]
     raw = product_research.load(raw_path)
     hooks = hook_research.analyze(raw["competitor_videos"])
     brief = product_brief.build(raw, hooks, recent_types)
-    a = Artifact(aid)
+    a = Artifact(art_id or aid)  # aid = 제품 raw 공통 id, art_id = 산출물 id({aid}_short)
     meta = product_brief.write_bundle(brief, a.dir)
     (a.dir / "hooks.json").write_text(json.dumps(hooks, ensure_ascii=False, indent=2), encoding="utf-8")
     meta["raw_path"] = str(raw_path)
@@ -94,7 +94,7 @@ def _load_seed(seed_path, default_name: str, fetch) -> dict:
     return json.loads(Path(seed_path or SAMPLES / default_name).read_text(encoding="utf-8"))
 
 
-def build_blog_brief(aid: str, seed_path: Path | None = None, keyword: str | None = None, fetch=None) -> dict:
+def build_blog_brief(aid: str, seed_path: Path | None = None, keyword: str | None = None, fetch=None, art_id: str | None = None) -> dict:
     """Test: 상위 10위 랭커 수집·분석 → 공통 구조 → 시안·초안(SEO 게이트 대상) → TEST_BUILT (외부 발행 없음)."""
     require_env("build")
     from sm.analyzers import blog_structure
@@ -110,7 +110,7 @@ def build_blog_brief(aid: str, seed_path: Path | None = None, keyword: str | Non
     bench = blog_ranker.load(raw_path)
     struct = blog_structure.analyze(bench)
     brief = blog_brief.build(bench, struct)
-    a = Artifact(aid)
+    a = Artifact(art_id or aid)  # aid = 제품 raw 공통 id, art_id = 산출물 id({aid}_blog)
     meta = blog_brief.write_bundle(brief, a.dir)
     (a.dir / "structure.json").write_text(json.dumps(struct, ensure_ascii=False, indent=2), encoding="utf-8")
     meta["raw_path"] = str(raw_path)
@@ -124,7 +124,8 @@ def _facts_from_product_raw(aid: str) -> dict:
         return {}
     d = product_research.load(f)
     r = d["reviews"]
-    return {"name": d["name"], "specs": d["specs"], "price_min": d["price_min"], "cons": r["cons"][:3], "safety": r["safety"]}
+    return {"name": d["name"], "specs": d["specs"], "price_min": d["price_min"], "cons": r["cons"][:3], "safety": r["safety"],
+            "compare_rows": d.get("compare_rows", [])}
 
 
 def qa(aid: str) -> dict:

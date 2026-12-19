@@ -92,7 +92,8 @@ def cmd_product_prep(a) -> int:
             from sm.collectors import web_fetch
             tgt = a.keyword or a.stage
             fetch = lambda _pid: web_fetch.product_fetch(tgt)  # noqa: E731
-        d = p.build_brief(a.stage or "sample", a.src, fetch=fetch)
+        pid = a.stage or "sample"
+        d = p.build_brief(pid, a.src, fetch=fetch, art_id=f"{pid}_short")
     except (PermissionError, ValueError) as e:
         print("BLOCKED/FAIL:", e)
         return 1
@@ -110,9 +111,10 @@ def cmd_blog_prep(a) -> int:
         if a.live:
             from sm.collectors import web_fetch
             fetch = lambda kw: web_fetch.blog_fetch(kw)  # noqa: E731
-        d = p.build_blog_brief(a.stage or "sample", a.src, a.keyword, fetch=fetch)
+        pid = a.stage or "sample"
+        d = p.build_blog_brief(pid, a.src, a.keyword, fetch=fetch, art_id=f"{pid}_blog")
         os.environ["SM_ENV"] = "qa"
-        d = p.qa(a.stage or "sample")
+        d = p.qa(f"{pid}_blog")
     except (PermissionError, ValueError, RuntimeError) as e:
         print("BLOCKED/FAIL:", e)
         return 1
