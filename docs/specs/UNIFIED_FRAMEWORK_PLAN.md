@@ -223,9 +223,103 @@ docs/reports/NNN_*.md       ← 사람이 읽는 완료 보고(기존 유지, 3�
         ├─► control_tower     : events.jsonl 읽기 소스 1개 추가
         └─► status.json       : publish·gate 요약 필드 추가
 ```
-- **kind 어휘 통일**: 기존 11종(`dead_letter, qc_failed, upload_failed, pin_fail, review_failed, fact_check_failed, publish_failed, llm_unavailable, needs_login, blogger_needs_setup, other`) + 신규 `worker_down, queue_stall, gate_failed, 3d_failed, chat_error`. **기존 kind는 이름 변경 금지**(관제탑 R-규칙 호환).
+- **kind 어휘 통일**: 기존 11종(`dead_letter, qc_failed, upload_failed, pin_fail, review_failed, fact_check_failed, publish_failed, llm_unavailable, needs_login, blogger_needs_setup, other`) + 신규 `worker_down, queue_stall, gate_failed, 3d_failed, chat_error, task_slow, queue_backlog`(후자 2종은 2-6). **기존 kind는 이름 변경 금지**(관제탑 R-규칙 호환).
 - **하트비트 일반화**: `queue_heartbeat_v1`을 `heartbeat_v1{service,pid,at}`로 확장해 채팅 워커·3D 워커·블로그도 같은 파일 규약 사용. 워치독 3종은 **`studio/queue/watchdog.py` 하나로 정본화**, 나머지 2개는 Phase 3에서 폐기 후보(삭제는 별도 승인).
 - **절대 규칙(기존 계승)**: 로그인 풀림·2단계 인증은 재시도 없이 `needs_login`(종료코드 2/5)으로 종료. 알림 본문에 토큰·키 출력 금지.
+
+### 2-6. 제어 규격 3종 (필수) — 오류·응답·지연
+
+> 수치는 **현재 코드 값**(`studio/queue/model.py` `MAX_ATTEMPTS=3`, `watchdog.py` `BACKOFF_MIN=(1,2,5)`·`STALL_MIN=30`)을 기준선으로 삼고, 새 값은 "제안"으로 표시한다. 임계값 원본은 `STANDARDS.md`, 코드는 설정 참조만 한다(2-3 `gate_v1` 원칙 동일).
+
+#### A. 오류 컨트롤 (`control.error_v1`)
+
+**A-1. 작업별 재시도 상한 (lane별)**
+
+| lane | 최대 시도 | 대기(분) | 소진 시 |
+|---|---|---|---|
+| video / code / research | 3 (현행) | 1→2→5 (현행) | `dead_letter` + alert `dead_letter` |
+| publish | **1** (재시도 금지, 중복 발행 방지) | — | `failed` + alert `publish_failed` |
+| 3d | 2 (제안) | 2→5 | `dead_letter` + alert `3d_failed` |
+| 채팅 접수 | 3 | 1→2→5 | `chat_error` |
+
+- 시도 횟수는 `state.json`의 `attempts`에 이미 있다. 상한은 `order_v1.options.max_attempts`로 **낮추기만** 허용(올리기 금지).
+
+**A-2. 치명 오류 즉시 중단 (Dead-letter 직행, 재시도 0회)**
+- 대상: `needs_login`(종료 2)·2단계 인증/캡차(종료 5), 계획 오류(종료 3), 화이트리스트 위반·스키마 검증 실패, 비밀 파일 접근 시도, 게이트 `severity=block` FAIL, 디스크 부족, 잘못된 입력 경로.
+- 동작: 즉시 중단 → `dead_letter/` 이동 → `events.jsonl` 기록 → alert 1회. **게이트 FAIL은 어떤 모델도 우회 금지**(3-3 계승).
+- 재시도 허용(일시 오류): 네트워크 단절, 429/5xx, 타임아웃, 락 경합(`git_push.lock`), lease 만료. 이것만 A-1 횟수로 재시도.
+- 오류 분류 필드: `error_class: "fatal" | "transient" | "needs_human"`. 분류 불가 시 **fatal 아님·transient로 1회만** 재시도 후 `needs_human`.
+
+**A-3. 무료 LLM 체인·엔진 자동 폴백 + 서킷 브레이커**
+- 폴백 순서(기존 `fallback_coder`): `gemini → groq → openrouter → nvidia → ollama`. 한 호출이 실패(타임아웃·429·5xx·응답 검증 실패)하면 **같은 작업 안에서** 다음 단계로 즉시 넘긴다(작업 시도 횟수는 소모하지 않음, 체인 전체 소진 시 1회로 계산).
+- 영상 엔진도 동일 구조: 주 엔진 실패 → 지정된 대체 엔진(예: TTS·렌더 엔진 목록은 `docs/CLAUDE_DETAIL.md` 기준) → 전부 실패 시 `llm_unavailable`/`other` alert.
+- **서킷 브레이커** (공급자·엔진별, `queue/ledger/circuit.json` 신규):
+
+| 상태 | 조건 | 동작 |
+|---|---|---|
+| CLOSED | 정상 | 호출 허용 |
+| OPEN | 최근 10분 내 **연속 3회 실패** 또는 실패율 ≥50%(최소 6호출) | **즉시 건너뜀**(호출 안 함) 10분 |
+| HALF-OPEN | OPEN 10분 경과 | **시험 호출 1건**만 허용, 성공 시 CLOSED, 실패 시 OPEN 재연장(×2, 상한 60분) |
+
+- 429는 `Retry-After` 우선, 없으면 해당 공급자 OPEN. 체인 **전부 OPEN**이면 큐 소비 일시정지 + alert `llm_unavailable`(block).
+- 상태 변화(CLOSED↔OPEN)는 `events.jsonl`에 `kind=circuit`으로 1줄 기록.
+
+#### B. 모델 응답 제어 (`control.model_call_v1`)
+
+**B-1. 호출별 타임아웃 상한 — 무한 대기 금지**
+- **모든** 모델·외부 호출은 타임아웃 필수. 값 없으면 호출 거부(코드에서 기본값 강제).
+
+| 호출 종류 | 연결 | 전체 상한 | 비고 |
+|---|---|---|---|
+| 클라우드 LLM(텍스트) | 10s | **60s** | 체인 단계당. 체인 전체 합계 ≤ 180s |
+| 무료 체인 코딩(`fallback_coder`) | 10s | **120s**/단계 | 큰 diff 허용 |
+| 로컬 LLM(ollama) | 5s | **120s** (`local_llm_guard` `max_seconds` 재사용) | 초과 시 `stop("timeout")` 기존 동작 유지 |
+| STT·TTS·이미지/영상 생성 | 10s | 작업별 상한(예: STT 900s 현행) | 값은 `STANDARDS.md` 원본 |
+| `claude -p` 워커 서브프로세스 | — | 턴 상한(`CLAUDE_MAX_TURNS`=50, light 15) + **벽시계 상한 제안 40분**(light 10분) | 초과 시 프로세스 트리 강제 종료 |
+| 알림·HTTP 보조 | 3s | 10s (현행) | |
+
+- 타임아웃 = `transient` 오류 → A-3 폴백·서킷 집계 대상. 강제 종료 시 자식 프로세스까지 정리하고 lease 반납.
+
+**B-2. 응답 검증 — 빈 응답·형식 불일치는 즉시 차단**
+- 모델 출력은 **검증 통과 전에는 다음 단계로 넘기지 않는다.** 검증 순서:
+  1. **비어 있음**: `strip()` 후 길이 0, 또는 `null`/`"none"`/사과문만 → 차단.
+  2. **형식**: JSON이면 파싱 + 스키마(`order_v1`·`scene_v1`·`result_v1` 등) 검증, 코드면 구문 검사(`py_compile`), 대본이면 길이·언어(영어 혼입)·`anti_ai_check`.
+  3. **잘림**: 백틱 닫힘 불일치, JSON 중간 끊김, `finish_reason=length` → 차단(메모리 `draft-module-llm-limits` 사례: gemini 4096토큰·ollama 8192 ctx).
+  4. **범위**: 스펙 밖 파일 수정, 비밀 경로 언급, 금지 키 → 차단.
+- 차단 시: 같은 공급자 **재질의 0~1회**(형식 교정 프롬프트) → 여전히 실패면 해당 호출을 실패로 기록(서킷 집계) 후 다음 폴백. 검증 실패 원문은 `queue/gates/<id>/response_check.json`(`gate_v1`, `gate:"model.response"`)에 저장(비밀 마스킹).
+- 반환형은 `gate_v1` 그대로: `{passes, severity:"block", reasons:["empty"|"schema"|"truncated"|"scope"], metrics:{chars, latency_ms, provider}}`.
+
+#### C. 지연·큐 적체 감시 (`control.latency_v1`)
+
+**C-1. 작업별 예상 소요 시간(ETA) 초과 = 지연**
+
+| lane / job | 예상(기준) | 경고(×1.5) | 지연 알림(×2) | 강제 점검 |
+|---|---|---|---|---|
+| code(지시서) | 15분 | 22분 | 30분 | 40분(B-1 벽시계) |
+| product_short·issue_short | 20분 | 30분 | 40분 | 60분 |
+| longform | 60분 | 90분 | 120분 | 180분 |
+| publish | 10분 | 15분 | 20분 | 30분 |
+| 3d | 20분 | 30분 | 40분 | 60분 |
+
+- 위 값은 **제안 초기값**. Phase 1에서 `events.jsonl`의 실제 소요 중앙값(p50)·p90을 7일 수집해 `예상=p50×1.2`, `지연=p90×1.5`로 **자동 보정**한다.
+- 측정 기준: `processing` 진입(`from_state→processing`) ~ 현재. lease 갱신(하트비트)이 살아 있는데 시간만 초과면 "지연", 하트비트도 끊기면 "멈춤"(`worker_down`)으로 구분.
+
+**C-2. 큐 대기 적체 임계치** (기준선: `watchdog.STALL_MIN=30`)
+
+| 지표 | 주의(warn) | 위험(block) |
+|---|---|---|
+| `pending` 개수 | ≥ 5 | ≥ 10 |
+| 가장 오래된 대기(`oldest_pending_min`) | ≥ 30분 (현행) | ≥ 120분 |
+| `processing=0` 이면서 `pending>0` | 15분 지속 | 30분 지속 → `queue_stall` |
+| 최근 1시간 `dead_letter` 증가 | ≥ 2건 | ≥ 4건 |
+| 서킷 OPEN 공급자 수 | 1개 | 체인 전체 |
+
+**C-3. 자동 경고·알림 규격**
+- 감시 주체: `studio/queue/watchdog.py`(정본, 2-5) 1분 주기. 계산 결과를 `queue/alerts/latest.json`에 `{kind, subject, reason, severity, value, threshold}`로 emit.
+- kind: 지연=`task_slow`, 적체=`queue_backlog`, 멈춤=`queue_stall`/`worker_down` (신규 `task_slow`·`queue_backlog` 2종 추가, 기존 kind 이름 변경 금지).
+- 알림 정책: `warn`=기록+관제탑 표시만(텔레그램 없음), `block`=텔레그램. **같은 원인 60분 1회**(기존 규칙), 해소 시 "복구" 알림 1회. 본문에 토큰·키·경로 비밀 출력 금지.
+- 자동 조치(안전한 것만): 적체 block 시 신규 접수는 계속 받되 **저우선순위 lane(research) 소비 보류**, 지연 작업은 **자동 취소하지 않고** 알림만(영상 렌더 중 강제 종료는 B-1 강제 점검 시간에만).
+- 관제탑 표시: `status.json`에 `latency{p50,p90,over_eta[]}`·`backlog{pending,oldest_min}` 필드 추가(필드 추가만, 기존 삭제 금지).
 
 ---
 
@@ -293,7 +387,8 @@ docs/reports/NNN_*.md       ← 사람이 읽는 완료 보고(기존 유지, 3�
 | 1-3 | `queue/ledger/events.jsonl` **쓰기 전용 어댑터**(`emit_event()`)를 `studio/alerts.py` 옆에 추가, 워커 전이 지점 3곳(집음·완료·dead_letter)에만 호출. 예외 삼킴 | 모듈 1+테스트 | 낮음(실패해도 본 흐름 무영향) |
 | 1-4 | 관제탑에 `events.jsonl` 읽기 소스 1개 추가 | `control_tower_mvp/sources/` 1파일 | 낮음(읽기 전용) |
 | 1-5 | 접두어(`[검토]`·`[승인]`) 문서화, 채팅 미러 로컬(gitignore) 저장 | 문서+소규모 | 낮음 |
-**완료 기준**: 새 작업 1건이 events.jsonl에 시작→완료로 찍히고, 기존 결과·알림이 그대로.
+| 1-6 | **제어 규격 관측 단계**(2-6): `events.jsonl`에 소요 시간·`error_class`·모델 호출 지연 기록, `watchdog`에 `oldest_pending`·`pending` 임계치 **경고만**(차단·자동조치 없음) 추가, 7일 p50/p90 수집 | 모듈 소규모+테스트 | 낮음 |
+**완료 기준**: 새 작업 1건이 events.jsonl에 시작→완료로 찍히고, 기존 결과·알림이 그대로. 소요 시간 통계가 쌓이기 시작.
 
 ### Phase 2 — "봉투 씌우기" (새 규격을 기존 부품에 어댑터로 연결)
 | # | 작업 | 위험 |
@@ -304,6 +399,7 @@ docs/reports/NNN_*.md       ← 사람이 읽는 완료 보고(기존 유지, 3�
 | 2-4 | 3D 어댑터: `lane:"3d"` 항목 ↔ `live_macro_bridge/inbox` 변환, `catalog://` 읽기 해석기 | 중간(3d-studio는 별도 트랙, 읽기부터) |
 | 2-5 | 알림 통합: `alerts.emit` → `notify`(severity=block만) 연결, kind 신규 5종 추가 | 중간(알림 폭주 방지: 기존 60분 1회 규칙 유지) |
 | 2-6 | `heartbeat_v1` 일반화: 채팅 워커·블로그에 하트비트 추가 | 낮음 |
+| 2-7 | **오류·응답·지연 제어 적용**(2-6): ① 모델 호출 공통 래퍼(타임아웃 강제 + `model.response` 검증 게이트) ② 서킷 브레이커 `circuit.json` + `fallback_coder` 연동 ③ `error_class` 분류로 fatal 즉시 dead_letter ④ `task_slow`·`queue_backlog` alert 2종 + 텔레그램 block 연결 ⑤ ETA를 1-6 실측 p50/p90으로 보정 | 중간(워커 재시도 경로 수정 → **테스트 계약 선행**, 서킷은 플래그로 끌 수 있게) |
 **완료 기준**: 영상 1편이 order→gate→publish가 `video_id` 하나로 조회되고, 관제탑에서 한 화면에 보임. 이 기간 기존 업로더·워커 코드 경로는 **그대로** 동작.
 
 ### Phase 3 — "정리·단일화" (Phase 2가 2주 이상 안정일 때만)
