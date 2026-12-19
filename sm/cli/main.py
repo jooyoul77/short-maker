@@ -46,6 +46,24 @@ def cmd_sample(_a) -> int:
     return 0 if not errs else 1
 
 
+def cmd_product(a) -> int:
+    """제품 쇼츠 주문서 → 1차 필터 → TTS 정규화 → 로컬 Remotion 렌더 → 품질 게이트(발행 없음)."""
+    from sm.collectors import product_short as col
+    from sm.engines import product as eng
+    order = col.load_product_order(Path(a.stage or ROOT / "sm" / "samples" / "product_order.json"))
+    g = col.script_gate(order)
+    print("대본 1차 필터:", "PASS" if g["passes"] else g["reasons"])
+    lines = col.script_lines(order)
+    plan = eng.tts_plan(lines)
+    (OUT).mkdir(parents=True, exist_ok=True)
+    (OUT / "tts_plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
+    mp4, errs = eng.render_local(order, lines, OUT / "product.mp4")
+    ok = g["passes"] and not errs
+    print("품질 게이트:", "PASS" if not errs else errs, mp4)
+    PassState(OUT / "state.json", _sha()).mark("render", ok, "; ".join(g["reasons"] + errs))
+    return 0 if ok else 1
+
+
 def cmd_state(_a) -> int:
     s = PassState(OUT / "state.json", _sha())
     print(json.dumps(s.data, ensure_ascii=False, indent=2))
@@ -54,12 +72,12 @@ def cmd_state(_a) -> int:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="sm")
-    ap.add_argument("cmd", choices=["qa", "sample", "state", "mark"])
-    ap.add_argument("stage", nargs="?", choices=["test", "qa", "render"])
+    ap.add_argument("cmd", choices=["qa", "sample", "state", "mark", "product"])
+    ap.add_argument("stage", nargs="?")
     ap.add_argument("result", nargs="?", choices=["pass", "fail"])
     ap.add_argument("--note")
     a = ap.parse_args(argv)
-    return {"qa": cmd_qa, "sample": cmd_sample, "state": cmd_state, "mark": cmd_mark}[a.cmd](a)
+    return {"qa": cmd_qa, "sample": cmd_sample, "state": cmd_state, "mark": cmd_mark, "product": cmd_product}[a.cmd](a)
 
 
 if __name__ == "__main__":

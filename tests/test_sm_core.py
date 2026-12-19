@@ -54,3 +54,18 @@ def test_rtk_wrap_and_publish_guard(monkeypatch):
     monkeypatch.delenv("SM_ENV", raising=False)
     with pytest.raises(PermissionError):
         guard.publish()
+
+
+def test_product_adapters(tmp_path):
+    from pathlib import Path
+    from sm.collectors import product_short as col
+    from sm.engines import product as eng
+    from sm.publishers import adapters
+    o = col.load_product_order(Path("sm/samples/product_order.json"))
+    assert col.script_gate(o)["passes"]
+    plan = eng.tts_plan(["가격은 23800원"])
+    assert "이만" in plan[0]["tts_text"] and plan[0]["key"]
+    with pytest.raises(PermissionError):
+        adapters.publish("youtube", tmp_path / "a.mp4")
+    with pytest.raises(PermissionError):
+        adapters.publish("youtube", tmp_path / "a.mp4", confirmed=True)  # SM_ENV != prod
