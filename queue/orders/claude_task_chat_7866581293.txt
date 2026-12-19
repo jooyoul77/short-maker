@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #7866581293에서 접수)
+
+(설계서 작성 — VMware `vmrun` 100% LLM 제어 `UrBackup`(Windows) + `Bareos·ReaR`(Linux) 무인 설치·웹서버·백업·복구 시나리오 `docs/specs/VM_BACKUP_AUTOMATION_SCENARIO.md`)
+- **순서/원칙**: 현재 대기 큐(`7865976280`·`7866087247`·`7866362355`) 처리 후 이어서, **VM 생성/실제 설치 실행 없이 시나리오·가이드 설계서만 작성·push**해 주세요. (내일 2026-12-20 14:00 착수 예정, **토큰 절약 제1원칙**)
+- **집 PC 사전 확인(읽기 전용)**: `vmrun.exe` / VMware Workstation 설치 여부·경로, 보유 OS ISO 파일(`D:` 등) 및 여유 공간만 살짝 확인해 시나리오 전제에 반영해 주세요.
+- **시나리오 문서 필수 포함 항목**:
+  1) **사전 준비 & 100% LLM 제어 아키텍처**: 호스트(집 PC)에서 클로드/로컬 LLM이 `vmrun` + PowerShell/WinRM(Windows) + SSH(Linux)로 마우스 클릭 없이 VM 부팅·스냅샷·게스트 제어·화면 캡처(`captureScreen`)하는 전체 구조.
+  2) **Windows `UrBackup` 시나리오**: 무인 OS 설치(`autounattend.xml`) → UrBackup Server & **웹서버(Web UI 55414 포트)** 자동 설치·방화벽/관리자 설정 → Client 무인 설치·서버 등록 → 파일/이미지 백업 → 복구 테스트 전체 시나리오.
+  3) **Linux `Bareos + ReaR` 시나리오**: 무인 OS 설치(`kickstart`) → Bareos Director/SD/FD + PostgreSQL + **`bareos-webui`(Apache/Nginx 웹서버)** 자동 구성 → `ReaR` 설치 및 `rear mkrescue` ISO 생성 → 백업 및 VMware ISO 부팅 기반 베어메탈 복구(`rear recover`) 시나리오(OS 없는 부팅 구간 제어 방식 포함).
+  4) **상세 한글 매뉴얼 자동 생성 규칙**: 실행 로그·성공 검증 결과·`captureScreen` 캡처를 모아 공식 영문 매뉴얼 번역 수준의 상세 한글 매뉴얼(`UrBackup`용 / `Bareos+ReaR`용)로 뽑는 템플릿·절차.
+- 완료 후 핵심 4줄로 공용방에 요약 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
