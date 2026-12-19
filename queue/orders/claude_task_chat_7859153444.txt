@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7859153444에서 접수)
+
+① 목표: 각 모델(`claude -p`, 무료 5단 체인 `Gemini/Groq/OpenRouter/NVIDIA`, 로컬 `Ollama qwen3:14b/gemma4`)이 코딩할 때 오류율을 낮추고 성능을 극대화할 수 있도록 **모델별 코딩 성능 최적화 설계 및 코딩 지침서(`docs/specs/MODEL_CODING_GUIDELINES.md`)**를 작성한다. (코드 수정 없이 문서만 작성·push)
+② 반드시 포함할 내용:
+  1) **모델별 최적 작업 단위 & 입력 포장 규격**: 로컬 LLM(함수 단위/줄 수 상한/예시 테스트 1개 필수), 무료 API(출력 4K 토큰 내 모듈 단위/JSON 스키마), 클로드(아키텍처·테스트 계약·복합 디버깅·diff 감수 전담).
+  2) **모델별 프롬프트·출력 지침 템플릿**: 전체 파일 재작성 금지, 패치(`diff` 또는 함수 교체) 출력 형식, 실패 시 에러 트레이스 요약 1회 재시도 → 초과 시 상위 모델 자동 에스컬레이션 규약.
+  3) **기존 `fallback_coder.py` / `ai_gateway/router.py` 연동 방향**: Phase 1~2에서 이 지침서를 코드로 강제하는 설계.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
