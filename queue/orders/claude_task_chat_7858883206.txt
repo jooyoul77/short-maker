@@ -1,0 +1,8 @@
+# 작업 (GitHub 채팅방 댓글 #7858883206에서 접수)
+
+(방금 `UNIFIED_FRAMEWORK_PLAN.md` 운영 단순화 추가)
+- 청사진에 아래 2가지를 추가해 주세요:
+  1) **`.bat` 파일 정리 및 단일 CLI화**: 루트에 90여 개 난립한 `.bat` 파일들을 Phase 3에서 `scripts/archive_bat/`로 정리하고, 신규 기능은 `.bat` 증식 없이 `python -m studio.cli <subcommand>` 단일 진입점으로 통합(루트는 핵심 `start/stop` 2~3개만 유지).
+  2) **데몬 자동·원격 재기동 권한(Self-Restart)**: 코드 `git pull` 반영 후 사람이 수동으로 `24_restart_worker.bat`를 누르지 않아도, 현재 작업 완료 직후 워치독/셀프 리스타터가 안전하게 프로세스를 내리고 새 코드로 자동 재기동(또는 공용방 `[재기동]` 신호로 1분 내 재기동)하는 구조 포함.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
