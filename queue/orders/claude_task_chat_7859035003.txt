@@ -1,0 +1,8 @@
+# 작업 (GitHub 채팅방 댓글 #7859035003에서 접수)
+
+(방금 `STANDARD_CODE_ARCHITECTURE.md` 관측·병목 진단 추가)
+- 설계서에 **실행 위치·오류·재기동 대상·병목(Bottleneck) 진단 및 튜닝 가능 구조**를 반드시 포함해 주세요:
+  1) **단계별 타이밍 계측(`events.jsonl`)**: `collect → script → tts → render → qa_gate → publish` 각 단계의 시작/종료/소요시간(`duration_ms`)·사용 자원(`gpu`/`cpu`)·큐 대기시간(`wait_ms`)을 표준 필드로 기록.
+  2) **단일 진단 뷰(`status` / `diagnose` CLI)**: 현재 실행 중인 프로세스/단계, 최근 오류와 원인, 재기동이 필요한 데몬 이름, 최근 작업 중 가장 느린 병목 구간 TOP 3를 한 번에 출력해 튜닝 포인트를 즉시 파악할 수 있게 설계.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
