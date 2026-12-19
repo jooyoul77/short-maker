@@ -1,0 +1,13 @@
+{
+  "rc": 0,
+  "seconds": 383,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261220-053545_claude_task_chat_7874189735_result.log",
+  "outputs": [
+    "carbon_mat_v1_final_upload_report.json",
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-20 05:42:09"
+}
