@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #7868503779에서 접수)
+
+주열님 지시: 앞서 완성한 `sm product-prep`(`b4c8ee1`)과 `sm blog-prep`(`0e8d2b2`)에 **실제 웹/검색 수집 어댑터(`fetch`)**를 Test→QA 환경에서 연결해 주세요. (프로덕션 무변경, 토큰 절약 제1원칙 준수: HTML/메타 파싱은 순수 파이썬 스크립트, 요약·패턴 추출만 필요 시 로컬 LLM/무료 API)
+
+### 요구 사항
+1. **`sm product-prep` 실수집 어댑터**:
+   - 제품 키워드/링크 입력 시 공개 웹(최저가·스펙·실구매 후기 장단점 요약)과 유튜브/쇼츠 검색 결과 메타(상위 훅 제목·조회 반응)를 실제 수집해 `D:\shared_assets\raw\product_{id}.json`에 적재
+   - 요청 간격 준수·타임아웃·차단 시 graceful fallback(빈 값 대신 명시적 경고)
+2. **`sm blog-prep` 실수집 어댑터**:
+   - 키워드 입력 시 네이버/구글 검색 상위 10위권 공개 블로그 URL의 제목·H2/H3 소제목·글자수·표/이미지 개수 메타만 추출해 `D:\shared_assets\raw\blog_bench_{id}.json`에 적재 (**원문 본문 저장·복제 금지**)
+3. **검증**:
+   - 오프라인 단위 테스트(목업 HTTP) + Test계/QA계(`D:\shorts-maker-qa`)에서 실제 키워드 1건으로 E2E 수집→분석→시안 드라이런(외부 발행 없음) 통과 확인 후 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
