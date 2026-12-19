@@ -521,6 +521,74 @@ plugins/<name>/
 
 `tests/test_plugin_registry.py`: ① 잘못된 manifest는 건너뛰고 나머지는 로드 ② `enabled:false` 는 호출 거부 + fallback ③ 폴더 삭제 후 재스캔에도 코어 예외 없음 ④ 어댑터 크래시가 워커를 죽이지 않음(`error_class` 기록) ⑤ `events.jsonl` 기존 줄 파싱 불변 ⑥ `lane:gpu` 플러그인 2건 동시 실행 불가.
 
+### 2-11. 로컬 `D:\` vs Google Drive 용량 분리·자동 정리 (`storage_policy_v1`)
+
+원칙: **무거운 것·오래 두는 것은 전부 로컬 `D:\`, 드라이브(`shorts-queue`)는 "지금 진행 중인 주문 + 최종 검수본"만.** 드라이브 무료 용량(15GB)을 보호한다.
+
+#### A. 저장 위치 배정표
+
+| 종류 | 위치 | 드라이브 업로드 |
+|---|---|---|
+| 임시(temp)·중간 렌더본·TTS 조각·프레임·`work/` | 로컬 `D:\shorts-maker\work\`·`rendered\tmp\` | **금지** |
+| 배포 완료 영상 아카이브(mp4·썸네일·리포트) | 로컬 `D:\shorts-archive\<YYYY-MM>\<video_id>\` | **금지** |
+| 진행 중 주문서·첨부(사진·참고자료) | 드라이브 `shorts-queue\` (우편함) | 허용 |
+| 최종 검수본(게이트 PASS 직전 1편) | 드라이브 `shorts-queue\review\` | 허용(발행 전까지만) |
+| 로그·`events.jsonl`·원장 | 로컬 `queue\ledger\`·`data\` | 금지 |
+
+- 정본은 항상 로컬이다. 드라이브는 **사본·우편함**이라 지워져도 손실이 없어야 한다(2-2 "정답 = `queue/orders`" 원칙과 동일).
+
+#### B. 자동 정리 규칙 (`studio/storage_janitor.py`, 신규·일 1회 예약 `storage_janitor_0400`)
+
+| 대상 | 규칙 |
+|---|---|
+| 로컬 임시·중간 렌더본 | 마지막 수정 후 **14일** 지나면 삭제. 단, 상태가 `processing`·`pending`·`held` 인 주문의 파일과 **발행 완료본(아카이브)** 은 제외 |
+| 배포 완료 영상 | 발행 확인(`publish_v1` 전 채널 `published`) 즉시 로컬 아카이브로 **이동**(복사→해시 확인→원본 삭제). 아카이브는 자동 삭제하지 않음(디스크 여유 < 10%일 때만 알림) |
+| 드라이브 `shorts-queue` | 주문이 `done`·`dead_letter`·`archived` 가 되면 **24시간 후** 해당 주문의 첨부·검수본 삭제. 로컬 아카이브 존재를 확인한 뒤에만 지운다 |
+| 드라이브 고아 파일 | 대응 주문이 없고 7일 지난 파일 → 삭제 후보 목록만 만들고 첫 2회는 삭제하지 않음(드라이런) |
+
+- **안전 조건**: ① 삭제 전 `--dry-run` 목록을 `queue/ledger/events.jsonl`(`storage.plan`)에 기록 ② 아카이브 이동은 해시 일치 확인 후에만 원본 삭제 ③ 불가침 경로(`studio/.env`·`queue/`(상태 파일)·`chrome_youtube_profile/`·`models_*`·`kits/` 등 CLAUDE.md 목록)는 정리 대상에서 하드 제외 ④ 14일·24시간 값은 `config/storage_policy.json`에서 조정.
+- **용량 감시**: 드라이브 사용률 ≥ 80% 면 `alerts`(kind=`drive_quota_warn`), 로컬 `D:\` 여유 < 10% 면 `disk_low`(기존 `vram_guard`·`watchdog` 알림 규칙 60분 1회 유지). 알림에는 경로와 용량 숫자만 담는다.
+- **테스트 계약** `tests/test_storage_janitor.py`: ① 14일 미만·진행 중 주문 파일은 삭제 안 함 ② 해시 불일치 시 이동 중단·원본 보존 ③ 불가침 경로 하드 제외 ④ 드라이버 오류(오프라인)여도 로컬 정리는 진행 ⑤ 드라이런 모드는 아무것도 지우지 않음.
+
+### 2-12. 세션·API 키 헬스체크 (`health.credential_v1`)
+
+목표: 로그인 쿠키·API 키 만료를 **미리·즉시 감지**하고, **"어느 것이 만료됐는지"만** 알린 뒤 재로그인 후 **끊긴 지점부터 이어서** 재개한다. 값(쿠키·키·토큰)은 어디에도 출력·저장하지 않는다.
+
+#### A. 점검 대상 (이름만 등록, 값은 읽지 않고 유효성만 확인)
+
+| id | 종류 | 점검 방법(읽기 전용·저비용) |
+|---|---|---|
+| `youtube_session` | 로그인 쿠키(`chrome_youtube_profile/`) | 스튜디오 페이지 접속 시 로그인 화면으로 가는지 확인, 쿠키 만료 시각 확인 |
+| `youtube_api` | OAuth 토큰 | 토큰 파일 `expiry`·`videos.list` 1 unit 호출 |
+| `coupang_session` | 쿠팡 파트너스 로그인 | 파트너스 대시보드 접속 확인 |
+| `naver_session` | 네이버(클립·블로그) 로그인 | 로그인 프로필로 글쓰기 화면 접속, 2단계 인증 요구 여부 |
+| `llm_gemini`·`llm_groq`·`llm_openrouter`·`llm_nvidia` | 무료 LLM API 키 | `/models` 목록 같은 무료 조회 1회(토큰 소모 없음). 401·403·쿼터 소진 구분 |
+| `llm_ollama` | 로컬 서버 | 포트 응답 확인 |
+
+#### B. 상태값과 감지 시점
+
+- 상태: `ok` · `expiring`(만료 3일 전, 쿠키·토큰 만료일을 아는 경우만) · `expired`(401·403·로그인 화면) · `quota`(키는 살아 있으나 한도 소진 — 키 교체가 아니라 대기) · `unknown`(네트워크 오류 — 만료로 단정하지 않음).
+- **사전 감지**: 예약 작업 `credential_health_0800`(하루 1회) + 업로드·발행 단계 시작 직전 해당 id만 즉시 점검(preflight).
+- **즉시 감지**: 업로더·`fallback_coder`·`naver_*` 가 `needs_login`·401·403 을 만나면 같은 id 를 `expired` 로 기록(`error_class=auth`, 2-6 기준 **fatal·재시도 금지**). 기존 규칙(로그인 풀림·2단계면 재시도 없이 `needs_login`, 클립은 `clip_upload_blocked` 종료 2)을 그대로 쓴다.
+- LLM 키 `expired`/`quota` 는 서킷 브레이커(2-6 B)가 해당 단만 건너뛰고 체인의 다음 모델로 넘긴다(작업 전체를 막지 않음).
+
+#### C. 알림 형식 (`alerts` kind=`credential_expired`·`credential_expiring`)
+
+- 내용은 **id 와 상태 한 줄**뿐: 예) `만료: naver_session (재로그인 필요)`, `곧 만료(2일): youtube_api`. 값·계정·URL 쿼리·쿠키 조각은 넣지 않는다.
+- 같은 id 는 60분 1회(기존 알림 폭주 방지 규칙). 여러 개면 한 메시지에 id 목록으로 묶는다.
+- 상태 파일 `queue/health/credentials.json`: `{id: {status, checked_at, since}}` — 값 없음, 관제탑이 읽기 전용 표시.
+
+#### D. 재로그인 후 이어서 재개
+
+1. 만료 id 를 요구하는 단계의 주문은 `needs_login`(해당 id 명시)으로 **보류**한다. 드롭·`dead_letter` 로 보내지 않는다. 렌더·검수 등 로그인이 필요 없는 단계는 계속 진행한다.
+2. 주열님이 재로그인(또는 키 교체) 후 채팅·관제탑에서 `[재개] <id>` 를 보내거나, 다음 점검에서 `ok` 로 바뀌면 자동으로 해당 id 의 보류 주문을 `pending` 으로 되돌린다.
+3. 재개는 **산출물이 이미 있는 단계는 건너뛰고** 마지막 성공 단계의 다음부터 이어 간다(렌더 재실행 없음 — 2-9 원장·`publish_v1` 의 단계별 상태를 기준으로 중복 업로드를 막는다).
+4. 재로그인 직후 `ok` 확인 전에는 업로드를 시작하지 않는다(업로드 게이트 PASS 규칙 불변).
+
+#### E. 테스트 계약 `tests/test_credential_health.py`
+
+① 만료 id 만 알림에 나오고 값이 들어가지 않음 ② `quota` 와 `expired` 구분 ③ 네트워크 오류는 `unknown` (만료 단정 금지) ④ 보류 주문이 `ok` 전환 시에만 `pending` 복귀 ⑤ 로그인 불필요 단계는 보류 중에도 진행 ⑥ 같은 id 60분 1회 제한.
+
 ---
 
 ---
@@ -637,6 +705,7 @@ plugins/<name>/
 | 1-5 | 접두어(`[검토]`·`[승인]`) 문서화, 채팅 미러 로컬(gitignore) 저장 | 문서+소규모 | 낮음 |
 | 1-7 | **레인 관측**(2-7): 각 단계에 `exec_lane`·실제 GPU 점유 시간을 `events.jsonl`에 기록(강제 없음, 읽기·기록만), 현행 GPU 작업 목록과 겹침(동시 실행) 발생 횟수 집계 | 낮음 |
 | 1-8 | **수집기 어댑터**(2-8): `ref_batch`·`radar`·`longform_radar` 끝에 `collect_item_v1` 한 줄 추가(기존 DB 형식 불변) | 낮음 |
+| 1-9 | **용량·세션 관측**(2-11·2-12): 로컬 `D:\`·드라이브 사용량과 임시 파일 나이 분포를 집계, 세션·키 점검 결과를 `queue/health/credentials.json` 에 기록(알림만, 삭제·보류·재개 없음) | 낮음(읽기·기록만) |
 | 1-6 | **제어 규격 관측 단계**(2-6): `events.jsonl`에 소요 시간·`error_class`·모델 호출 지연 기록, `watchdog`에 `oldest_pending`·`pending` 임계치 **경고만**(차단·자동조치 없음) 추가, 7일 p50/p90 수집 | 모듈 소규모+테스트 | 낮음 |
 **완료 기준**: 새 작업 1건이 events.jsonl에 시작→완료로 찍히고, 기존 결과·알림이 그대로. 소요 시간 통계가 쌓이기 시작.
 
@@ -653,6 +722,8 @@ plugins/<name>/
 | 2-8 | **실행 레인 분리 적용**(2-7): ① `gpu_slot()` 래퍼 + `queue/locks/gpu.lock`(하트비트·stale 회수·`vram_guard` 흡수) ② 단계 `exec_lane`·`vram_mb_est` 필드 추가(없으면 gpu 취급) ③ GPU 우선순위·aging 큐 ④ CPU/네트워크 레인 세마포어(플랫폼당 1 업로드) ⑤ `status.json`에 `gpu{}` 필드. 플래그 `SHORTS_LANE_SPLIT`로 끌 수 있게 | 중간(워커 스케줄링 수정 → **테스트 계약 선행**: 동시 GPU 2건 불가·락 stale 회수·CPU 레인이 GPU 점유 중에도 진행) |
 | 2-9 | **콘텐츠 원장**(2-9): `content_history.jsonl`·`is_duplicate()`·`weights.json`·21시 `content_metrics_2100`. **테스트 계약 선행**: 중복 차단·`held` 재제안·표본<5 가중치 1.0·append-only | 중간 |
 | 2-10 | **플러그인 구조**(2-10): `plugins/` 규격·`plugin_manifest_v1` JSON Schema·`studio/plugin_registry.py`(읽기 스캔·ON/OFF·fallback) + `voice_studio` 를 첫 플러그인으로 감싸기. **테스트 계약 선행**(2-10 E 6항) | 중간(코어는 레지스트리 1접점만 추가, 끄면 원복) |
+| 2-11 | **용량 분리·자동 정리**(2-11): `config/storage_policy.json`·`studio/storage_janitor.py`(드라이런 2회 후 실삭제)·`storage_janitor_0400` 예약·`drive_quota_warn`/`disk_low` 알림. **테스트 계약 선행**(2-11 5항) | 중간(삭제 동작 → 드라이런·해시 확인·불가침 경로 제외 필수, `SHORTS_JANITOR_APPLY=0` 으로 끌 수 있게) |
+| 2-12 | **세션·키 헬스체크**(2-12): `studio/credential_health.py`·`queue/health/credentials.json`·`credential_health_0800` 예약·업로더/LLM 체인 preflight 연결·`needs_login` 보류→`[재개]` 복귀. **테스트 계약 선행**(2-12 E 6항) | 낮음~중간(읽기 점검 위주, 보류·재개는 워커 상태 전이 수정이라 테스트 선행) |
 **완료 기준**: 영상 1편이 order→gate→publish가 `video_id` 하나로 조회되고, 관제탑에서 한 화면에 보임. 이 기간 기존 업로더·워커 코드 경로는 **그대로** 동작.
 
 ### Phase 3 — "정리·단일화" (Phase 2가 2주 이상 안정일 때만)
