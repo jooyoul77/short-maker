@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #7861320990에서 접수)
+
+(멀티모델 합의안 반영 — QA worktree 생성 + just link-assets 활성화)
+- 주열님 지시(`토큰 절약 제1원칙 · 클로드 설계/검수 중심 · 코드 절약 · 성능 최우선`)와 `deploy_3tier_opensource_debate.md` 통합 합의안대로 아래를 Phase 1 테스트계에 바로 적용해 주세요:
+  1) **`D:\shorts-maker-qa` worktree 생성 + `D:\shared_assets` 정션(`just link-assets`) 활성화** (Git 5MB 초과 차단 유지, DVC·LFS·Runner는 2단계 보류, Woodpecker 제외).
+  2) **`justfile` 승격/롤백 명령(`just promote`, `just rollback`)** 및 **락 + 큐 idle일 때만 승격** 규칙 연결 (데몬·스케줄러 경로는 `prod` 고정, 오늘 18:30 프로덕션 무변경).
+  3) **제1원칙(토큰 절약)**: 클로드는 설계·테스트 계약·최종 diff 감수만 맡고 반복 구현은 `MODEL_CODING_GUIDELINES.md` + `plugins/rtk` + 압축 입력으로 무료/로컬 LLM에 위임해 주세요.
+  4) **`.git` 3.2GB 정리**: 히스토리 재작성이라 **이번엔 건드리지 말고** 프로덕션 안정화 후 별도 확인하겠습니다.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
