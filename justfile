@@ -10,6 +10,8 @@ test *files:
 qa:
     {{py}} tools/promote.py size-guard
     {{py}} -m pytest tests -q
+    {{py}} -m sm.cli.main mark test pass
+    {{py}} -m sm.cli.main qa
     {{py}} tools/promote.py qa-pass
 
 # 자산 정션(D:\shared_assets) 연결
@@ -25,3 +27,10 @@ promote:
 
 rollback:
     {{py}} tools/promote.py rollback
+
+# 로컬 Remotion 샘플 1편 렌더 + 품질 게이트(외부 발행 없음)
+sample:
+    {{py}} -m sm.cli.main sample
+
+state:
+    {{py}} -m sm.cli.main state
