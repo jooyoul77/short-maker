@@ -1,0 +1,175 @@
+{
+ "times": {
+  "still_A": 3.5,
+  "still_B": 2.7,
+  "total_s": 22.1
+ },
+ "res": [
+  540,
+  960
+ ],
+ "samples": 16,
+ "assets": {
+  "vehicle": "procedural real-proportion cars (sedan/SUV/hatch/van/taxi) \u2014 no downloadable CC0 realistic car found",
+  "street_lamp": "Poly Haven street_lamp_01 (CC0)",
+  "trees": "Poly Haven island_tree_01/02/03 + tree_small_02 (CC0, leaf alpha) at Gorani tree positions"
+ },
+ "spec_check": {
+  "faces": 121559,
+  "outward": 107539,
+  "outward_pct": 88.47,
+  "doubles_removed_count": 34256,
+  "non_unit_scale": []
+ },
+ "tower1": {
+  "center": [
+   65.1,
+   84.0
+  ],
+  "ang": 128.1,
+  "z": 12.85101318359375,
+  "height": 332.99999999999994
+ },
+ "ifc3": {
+  "center": [
+   3.8,
+   -65.3
+  ],
+  "ang": 124.2,
+  "z": 13.830902099609375,
+  "height": 296.0,
+  "W": 56.0,
+  "D": 38.0
+ },
+ "removed_gorani_islands": {
+  "buildings": 2,
+  "parapet": 2
+ },
+ "cars": 19,
+ "trees_planted": 702,
+ "signals": 0,
+ "car_pos_last_frame": [
+  [
+   -89.0,
+   46.9
+  ],
+  [
+   -68.5,
+   50.4
+  ],
+  [
+   -24.0,
+   84.2
+  ],
+  [
+   -54.3,
+   70.1
+  ],
+  [
+   -23.6,
+   75.9
+  ],
+  [
+   36.7,
+   131.4
+  ],
+  [
+   0.7,
+   159.9
+  ],
+  [
+   34.4,
+   176.5
+  ],
+  [
+   -53.3,
+   -43.6
+  ],
+  [
+   -28.2,
+   -60.9
+  ],
+  [
+   -99.7,
+   39.5
+  ],
+  [
+   31.4,
+   131.7
+  ],
+  [
+   46.6,
+   130.0
+  ],
+  [
+   37.5,
+   118.8
+  ],
+  [
+   41.4,
+   135.0
+  ],
+  [
+   36.2,
+   135.3
+  ]
+ ],
+ "lamps": 17,
+ "trees": 902,
+ "devices": [
+  [
+   "NVIDIA GeForce RTX 4070 SUPER",
+   "CUDA",
+   false
+  ],
+  [
+   "AMD Ryzen 5 7600 6-Core Processor",
+   "CPU",
+   false
+  ],
+  [
+   "NVIDIA GeForce RTX 4070 SUPER",
+   "OPTIX",
+   true
+  ],
+  [
+   "AMD Radeon(TM) Graphics",
+   "HIP",
+   false
+  ]
+ ],
+ "cams": {
+  "A": [
+   -140.0,
+   10.0,
+   1.7,
+   30.0,
+   10.0,
+   0.0,
+   30.0,
+   0.22
+  ],
+  "B": [
+   38.0,
+   150.0,
+   1.7,
+   54.0,
+   84.0,
+   0.0,
+   28.0,
+   0.12
+  ],
+  "V": [
+   38.0,
+   150.0,
+   1.7,
+   55.0,
+   110.0,
+   30.0,
+   0.1,
+   0.3,
+   4.0,
+   3.0
+  ]
+ }
+}
