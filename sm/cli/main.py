@@ -64,6 +64,23 @@ def cmd_product(a) -> int:
     return 0 if ok else 1
 
 
+def cmd_econ(a) -> int:
+    """경제 쇼츠 주문서 lint 드라이런(발행 없음)."""
+    from sm.engines import econ
+    res = econ.dry_run(a.stage)
+    bad = {k: v for k, v in res.items() if v}
+    for k, v in res.items():
+        print(f"[{k}]", "OK" if not v else v)
+    return 0 if res and not bad else 1
+
+
+def cmd_blog(a) -> int:
+    """블로그 초안 드라이런(발행 차단). stage=슬롯, result 생략."""
+    from sm.engines import blog
+    rc = blog.dry_run(a.stage or "naver_1500", preflight=a.preflight)
+    return rc
+
+
 def cmd_state(_a) -> int:
     s = PassState(OUT / "state.json", _sha())
     print(json.dumps(s.data, ensure_ascii=False, indent=2))
@@ -72,12 +89,13 @@ def cmd_state(_a) -> int:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="sm")
-    ap.add_argument("cmd", choices=["qa", "sample", "state", "mark", "product"])
+    ap.add_argument("cmd", choices=["qa", "sample", "state", "mark", "product", "econ", "blog"])
     ap.add_argument("stage", nargs="?")
     ap.add_argument("result", nargs="?", choices=["pass", "fail"])
     ap.add_argument("--note")
+    ap.add_argument("--preflight", action="store_true")
     a = ap.parse_args(argv)
-    return {"qa": cmd_qa, "sample": cmd_sample, "state": cmd_state, "mark": cmd_mark, "product": cmd_product}[a.cmd](a)
+    return {"qa": cmd_qa, "sample": cmd_sample, "state": cmd_state, "mark": cmd_mark, "product": cmd_product, "econ": cmd_econ, "blog": cmd_blog}[a.cmd](a)
 
 
 if __name__ == "__main__":
