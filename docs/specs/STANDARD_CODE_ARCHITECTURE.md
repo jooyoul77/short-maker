@@ -787,3 +787,33 @@ D: 쪽 기존 폴더(`D:\ai`, `D:\ai-cache`, `D:\ComfyUI`, `D:\hypit-lab`, `D:\s
 - Phase 1(바로): `just` 설치(`winget install Casey.Just`), Test 계 `just test` 만 활성.
 - Phase 2: QA worktree 생성 + `just qa`, 샘플 주문서 지정.
 - Phase 2 말: self-hosted runner 서비스 등록(선택), `just promote/rollback` 활성.
+
+### 17-6. 용량 분리 원칙 — Git 은 가볍게 (주열님 지시 2026-12-19 · 채팅방 #7861245085)
+
+> 주열님: "툴을 써도 됨. 깃을 이용한 배포 시 용량 문제가 될 수 있음"
+
+**규칙 1. Git 에는 코드·설정·테스트·작은 스펙 문서만 넣는다.** 승격(`just promote`)·푸시·worktree 동기화 대상은 이것뿐이다.
+Git 금지(전부 `.gitignore`): Blender 3D 에셋(`.blend`·`.fbx`·`.glb`), HDRI(`.hdr`·`.exr`), PBR 텍스처, `node_modules`, 렌더 `.mp4`/`.wav`, TTS 캐시, 모델 파일(`models_*`, `.safetensors`·`.gguf`·`.pt`), 임시 프레임.
+- 1파일 5MB 초과 추가 시 `just test` 에서 실패시킨다(`git ls-files` 크기 검사, 테스트 계약 `tests/test_arch_rules.py` 에 추가).
+
+**규칙 2. 대용량은 `D:\shared_assets\` 1벌을 3계가 공유한다(복사 금지).**
+| 자산 | 위치(원본 1벌) | Test/QA/Prod 접근 |
+|---|---|---|
+| 3D 에셋·HDRI·텍스처 | `D:\shared_assets\3d\` | 각 worktree 의 `assets/shared` 정션(`mklink /J`) 또는 `toolchain.json` 경로 |
+| BGM·효과음·폰트 | `D:\shared_assets\audio\`, `fonts\` | 동일 |
+| 모델·TTS 캐시 | 기존 `models_*`·`tts_venv`(불가침, 이동 없음) | Prod 만. QA 는 읽기 전용 정션 |
+| 렌더 산출물 | `shorts-queue\rendered\` | Prod 만. QA 는 샘플 1편을 `D:\shared_assets\qa_out\` 에 쓰고 승격 후 삭제 |
+- 코드는 경로를 하드코딩하지 않고 `toolchain.json`/환경변수 `SM_SHARED_ASSETS` 로만 참조(§14-3). 정션 생성은 `just link-assets`(QA worktree 만들 때 1회, 무컨펌).
+- 에셋은 "읽기 전용 공유"다. 쓰기는 Prod 쪽 작업자만. 에셋을 바꿀 땐 파일명에 버전(`_v2`)을 붙여 이전 태그가 깨지지 않게 한다.
+
+**규칙 3. 에셋 버전·동기화 도구 평가 (0원·Windows 1대)**
+| 도구 | 용도 | 궁합 | 판정 |
+|---|---|---|---|
+| 정션/심볼릭 링크 + 버전 접미사 | 단일 원본 공유 | 데몬 0, Git 과 충돌 없음 | **채택(기본)** |
+| DVC (로컬 remote=`D:\dvc_store`) | 에셋 해시 버전을 Git 에 `.dvc` 포인터(수 KB)로 기록, 태그와 에셋 버전 연동 | `just promote` 에 `dvc checkout` 1줄. 롤백 시 태그 = 에셋 버전 일치 | **채택(에셋 버전 고정이 필요해질 때 Phase 2 말)** |
+| rclone | 외부 디스크·클라우드로 `D:\shared_assets` 백업 | 승격 경로와 무관, 백업 전용 | 보류(백업 필요 시) |
+| Syncthing | 다른 PC 와 에셋 동기 | PC 1대라 불필요, 상주 데몬 | 제외(2대 이상일 때 재검토) |
+| Git LFS | Git 안에 큰 파일 | 저장소·대역폭 한도, 클론 비대화 | **제외**(주열님 원칙 위배) |
+
+**규칙 4. 배포 도구(§17-1)와의 궁합.** `git worktree`+태그+`just` 는 에셋을 건드리지 않아 가장 가볍다. self-hosted runner 는 `D:` 에서 직접 돌아 정션을 그대로 쓰므로 에셋 업로드·다운로드가 없다(클라우드 러너는 에셋 접근 불가라 제외 유지).
+**적용 순서:** Phase 1 `.gitignore` 보강 + 5MB 검사 / Phase 2 `D:\shared_assets` 정리·`just link-assets` / Phase 2 말 DVC 도입 여부 결정.
