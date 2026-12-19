@@ -1,0 +1,8 @@
+# 작업 (GitHub 채팅방 댓글 #7858761050에서 접수)
+
+(방금 `UNIFIED_FRAMEWORK_PLAN.md` 플러그인 아키텍처 추가)
+- 청사진 2장·4장에 **옵시디언식 오픈소스 플러그인 구조**를 필수 규격으로 추가해 주세요:
+  1) **독립 플러그인 디렉토리(`plugins/<name>/`)**: `manifest.json`(입력/출력 스키마, 필요한 lane=`gpu`/`cpu`, 의존성, `enabled` 토글) + 어댑터 엔트리포인트로 격리.
+  2) **무중단 이식·삭제**: 코어 파이프라인(`queue/`, `events.jsonl`) 수정 없이 새 오픈소스(3D·TTS·비디오·수집기 등)를 플러그인으로 추가·ON/OFF·폴더 삭제만으로 안전하게 제거 가능하도록 설계(기존 `voice_studio` 플러그인 패턴 표준화).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
