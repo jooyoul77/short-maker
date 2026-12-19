@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #7861231046에서 접수)
+
+(주열님 지시 — Test → QA → Production 배포 오픈소스 툴 관리)
+- 주열님 말씀: *"테스트베포 qa 프로덕션 배포 오픈소스툴로 관리하자"*
+- 현재 진행 중인 Phase 1 테스트계 뼈대에 **무료·오픈소스 기반 Test → QA → Production 승격/배포 관리**를 붙이기 위해 아래를 검토·반영해 주세요:
+  1) **우리 환경(집 PC 1대 Windows + RTX 4070 + GitHub)에 맞는 가벼운 오픈소스 후보 3~4개 비교** (예: GitHub Actions Self-hosted Runner + GitHub Environments 승인/승격, `git worktree` + `just`/`semantic-release` 또는 `release-please`, 경량 로컬 CI/CD `Woodpecker CI` / `Prefect` / `Earthly` 등 — 무거운 K8s 툴 제외).
+  2) **선정 기준**: 0원 · Windows 집 PC 1대에서 데몬/스케줄러와 충돌 없이 가볍게 돌 것 · Test 통과(자동) → QA 검증(자동+샘플 확인) → Production 배포(1탭 컨펌/승격) 및 **1클릭 롤백**이 가능할 것.
+  3) 선정한 툴과 **Test → QA → Prod 승격/롤백 절차**를 `STANDARD_CODE_ARCHITECTURE.md` 3계 분리 절에 반영하고, Phase 1~2에서 테스트계부터 바로 적용 가능한 설정 초안까지 마련해 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
