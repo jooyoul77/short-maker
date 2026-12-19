@@ -30,6 +30,10 @@
   바이블 문구는 함부로 고치지 않는다(고치면 그 편의 `prompts.md` 가 드리프트로 실패). 규격 `docs/specs/393_asset_kit.md`.
 - cozy_lofi: `cozy_lofi/voxel_attic.py`(preview|full|selftest)·`cozy_lofi/stargaze_episode.py`(preflight|preview|full|selftest), 규칙 `cozy_lofi/README.md`.
 
+## 자율 실행 권한 (주열님 지시 2026-12-19, 상세 `docs/specs/STANDARD_CODE_ARCHITECTURE.md` §16)
+- **무컨펌 자율**: C:→D: 이관, 중복·`archive/` 정리, `.bat` 제거, 코드 수정, pytest/QA, 데몬 재기동, 작업 스케줄러 등록·복구, 오류 복구, 커밋·푸시.
+- **1탭 컨펌 필수(3종만)**: 외부 공개 발행(유튜브·블로그·리틀리), 금전·결제, 계정 로그인·삭제. 비밀·불가침 목록은 그대로.
+
 ## 워커·테스트·비밀
 - 무인 워커 `studio/worker.py`: 일반 task `sonnet`(`CLAUDE_BRIDGE_MODEL`), `light` task `haiku`(`CLAUDE_BRIDGE_LIGHT_MODEL`). 턴 상한 `CLAUDE_MAX_TURNS`=50·`CLAUDE_LIGHT_MAX_TURNS`=15. `CLAUDE_BRIDGE_ARGS` 를 주면 인자를 통째로 대체. 진척 `shorts-queue/rendered/progress.json`(`check_progress.bat`).
 - 테스트(네트워크·GPU 불필요): `studio\.venv\Scripts\python.exe -m pytest tests`. 전체 스위트는 공통 뼈대를 고칠 때만, 평소엔 관련 1~2개 파일만. 셀프테스트 목록은 `docs/CLAUDE_DETAIL.md`.
