@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #7858714575에서 접수)
+
+① 목표: 어젯밤 경제 쇼츠(`econ_cartoon/news_engine.py`)를 Remotion 기본으로 전환한 것처럼, **원래 제품 쇼츠 제작기(`product_short` / 리빙픽 파이프라인, `studio/`)의 기본 영상 합성 엔진도 FFmpeg `zoompan` 대신 Remotion으로 갈아탄다.**
+② 필수 구현 조건:
+  1) **기존 주문서(`order.json`) 100% 호환 유지**: `real_photo_mode`, `reference_images`, `shot_plan`, `hook_text`, `cover_title`, `littly_no`, `kinetic_subs`(자막 싱크·#FFE500 팝업), BGM/LUFS(`-14` 기준), 72px CTA 배지 규격이 그대로 동작할 것.
+  2) **서브픽셀 부드러운 모션 + 흔들림 0**: FFmpeg `zoompan` 특유의 울렁거림·떨림을 없애고 Remotion `interpolate`/`spring` 기반의 부드러운 줌/팬 + 컷 전환을 적용할 것.
+  3) **옵션으로 기존 FFmpeg 롤백 경로 보존**: `--engine ffmpeg` 또는 설정 플래그로 필요 시 즉시 되돌릴 수 있게 유지하고, 기본값을 `remotion`으로 둘 것.
+  4) **검증**: 기존 테스트(`pytest`) 통과 + 샘플 1건(`--dry-run` 또는 짧은 10초/기존 `short_24` 입력 재합성 스모크)으로 `quality_gate_passed` 확인.
+③ 결과물: 변경 커밋·푸시 후 `docs/reports/`에 스모크 결과 및 기존 `zoompan` 대비 개선 요약 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
