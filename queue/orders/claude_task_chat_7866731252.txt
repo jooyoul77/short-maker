@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #7866731252에서 접수)
+
+(Phase 2-C — `StoryGenNews` + `voice_studio` + 레이더 → `sm/` Test→QA 편입, **외부 공개 금지**)
+- 사용자 지시: 오늘 바로 테스트계부터 시작해 `StoryGenNews`, `voice_studio`, 해외경제/떡상 레이더를 통합 아티팩트 승격 레일(`sm/`)에 편입해 주세요. (**토큰 절약 제1원칙: 클로드 설계·계약·감수만, 반복 코딩은 무료/로컬 LLM 위임**)
+  1) **수집기 연결(`sm/collectors`)**: 해외경제/떡상 레이더 출력을 `D:\shared_assets\raw\` 표준 포맷으로 적재하도록 연결.
+  2) **제작 연결(`sm/engines/econ` + `voice_studio` + `StoryGenNews`)**: `StoryGenNews` 뉴스 장표·대본 + `voice_studio` 음성 튜닝을 Test(`SM_ENV=test`) 제작 단계에 연결해 `D:\shared_assets\artifacts\{id}`(`TEST_BUILT`)로 출력.
+  3) **Test → QA 검증**: 테스트계 드라이런 샘플 1건 생성 → QA(`D:\shorts-maker-qa`, `SM_ENV=qa`)에서 품질 게이트 통과(`QA_PASSED` + `qa-pass`) + 전체 `pytest` 0 실패 확인(**외부 발행 절대 금지**).
+  4) 완료 후 연결 상태·테스트 결과를 핵심 4줄로 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
