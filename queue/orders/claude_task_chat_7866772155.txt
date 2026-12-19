@@ -1,0 +1,7 @@
+# 작업 (GitHub 채팅방 댓글 #7866772155에서 접수)
+
+(백그라운드 3D — 리빙픽 미니어처 집·캐릭터·뉴스/쇼츠 스튜디오용 무료 CC0 블렌더 소스 탐색·저장)
+- **순서/원칙**: 현재 대기 큐(`7866362355`·`7866581293`·`7866731252`) 이후 백그라운드로 진행해 주세요. (**토큰 절약 제1원칙**)
+- **목표**: 주열님이 앞서 공유한 미니어처 이층집·마을·캐릭터 레퍼런스(및 뉴스/코지 3D 스튜디오)를 기준으로, 블렌더 제작에 바로 쓸 수 있는 **무료(CC0/MIT) 3D 에셋·가구·생활소품·PBR 텍스처·리깅/캐릭터 베이스 소스**를 Poly Haven / ambientCG / Kenney / Mixamo / Blender Extensions 등 무료 오픈소스에서 탐색해 `D:\shared_assets\blender_sources\`에 분류 저장(기존 수집 에셋과 중복 제외)하고 `docs/reports/blender_studio_sources.md`에 라이선스·경로·용도를 정리·push해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
