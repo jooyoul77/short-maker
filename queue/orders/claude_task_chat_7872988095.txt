@@ -1,0 +1,17 @@
+# 작업 (GitHub 채팅방 댓글 #7872988095에서 접수)
+
+주열님 승인: `docs/reports/git_history_cleanup_plan.md` 계획에 따라 **`.git` 3.2GB 다이어트(`backup/pre-139` 로컬 브랜치 정리 + `git gc`)**를 안전하게 실행해 주세요.
+
+### 실행 체크리스트
+1. **사전 검증**:
+   - `git log main..backup/pre-139 --stat`으로 `.venv-align` 외에 `main`으로 살려야 할 중요 변경이 없는지 확인
+   - `D:\shorts-maker-qa` worktree에 미커밋 변경이나 잠금 프로세스가 없는지 확인
+   - **원격(`origin`) 히스토리 재작성·force-push 금지** (로컬 전용 브랜치 정리만 수행)
+2. **정리 실행**:
+   - `git branch -D backup/pre-139`
+   - `git reflog expire --expire=now --all`
+   - `git gc --prune=now` (만약 워커 실행 중 `.git` 파일 잠금으로 일부 pack 정리가 막히면, 잠긴 항목과 실제 줄어든 용량을 그대로 보고해 주세요)
+3. **사후 검증 및 보고**:
+   - 실행 전/후 `.git` 실제 용량 비교, `git status`, `D:\shorts-maker-qa` 상태, 핵심 테스트 통과 여부를 이슈 댓글로 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
