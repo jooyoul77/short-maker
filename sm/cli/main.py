@@ -141,6 +141,20 @@ def cmd_littly_audit(a) -> int:
     return 0
 
 
+def cmd_blog_audit(a) -> int:
+    """발행 블로그 쿠팡 상품 가격 불일치·품절·삭제 감지(드라이런). --src=아티팩트 루트(기본 공유 루트). --apply 는 라이브 미연결."""
+    from sm.artifacts.store import root as artifact_root
+    from sm.engines import blog_audit as ba
+    if a.apply:
+        print("BLOCKED: 블로그 라이브 반영은 1탭 컨펌 후 별도 경로로만 합니다(sm 레일은 드라이런 전용).")
+        return 2
+    base = Path(a.src) if a.src else artifact_root()
+    res = ba.audit(ba.load_posts(base))
+    paths = ba.save(res, artifact_root())
+    print(f"글 {res['posts']} · 상품 {res['checked']} · 문제 {len(res['findings'])} · 패치 {len(res['patches'])}", paths)
+    return 0
+
+
 def cmd_state(_a) -> int:
     s = PassState(OUT / "state.json", _sha())
     print(json.dumps(s.data, ensure_ascii=False, indent=2))
@@ -149,7 +163,7 @@ def cmd_state(_a) -> int:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="sm")
-    ap.add_argument("cmd", choices=["qa", "sample", "state", "mark", "product", "econ", "blog", "product-prep", "blog-prep", "littly-audit"])
+    ap.add_argument("cmd", choices=["qa", "sample", "state", "mark", "product", "econ", "blog", "product-prep", "blog-prep", "littly-audit", "blog-audit"])
     ap.add_argument("stage", nargs="?")
     ap.add_argument("result", nargs="?", choices=["pass", "fail"])
     ap.add_argument("--note")
@@ -160,7 +174,7 @@ def main(argv=None) -> int:
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--preflight", action="store_true")
     a = ap.parse_args(argv)
-    return {"qa": cmd_qa, "sample": cmd_sample, "state": cmd_state, "mark": cmd_mark, "product": cmd_product, "econ": cmd_econ, "blog": cmd_blog, "product-prep": cmd_product_prep, "blog-prep": cmd_blog_prep, "littly-audit": cmd_littly_audit}[a.cmd](a)
+    return {"qa": cmd_qa, "sample": cmd_sample, "state": cmd_state, "mark": cmd_mark, "product": cmd_product, "econ": cmd_econ, "blog": cmd_blog, "product-prep": cmd_product_prep, "blog-prep": cmd_blog_prep, "littly-audit": cmd_littly_audit, "blog-audit": cmd_blog_audit}[a.cmd](a)
 
 
 if __name__ == "__main__":
