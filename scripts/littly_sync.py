@@ -17,6 +17,7 @@ import argparse
 import copy
 import json
 import re
+import mimetypes
 import secrets
 import string
 import sys
@@ -285,10 +286,13 @@ def presigned_post(post: dict, file_path: Path) -> None:
         raise LittlyError("업로드 주소(presignedPost.url)가 없습니다.")
     boundary = "----littly" + secrets.token_hex(8)
     body = bytearray()
+    fields = dict(fields)
+    if not any(str(k).lower() == "content-type" for k in fields):
+        fields["Content-Type"] = mimetypes.guess_type(file_path.name)[0] or "image/png"
     for k, v in fields.items():
         body += f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode("utf-8")
     body += (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{file_path.name}"\r\n'
-             f"Content-Type: application/octet-stream\r\n\r\n").encode("utf-8")
+             f"Content-Type: {mimetypes.guess_type(file_path.name)[0] or 'image/png'}\r\n\r\n").encode("utf-8")
     body += file_path.read_bytes() + b"\r\n"
     body += f"--{boundary}--\r\n".encode("utf-8")
     req = urllib.request.Request(url, data=bytes(body), method="POST",

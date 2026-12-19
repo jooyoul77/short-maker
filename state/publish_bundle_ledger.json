@@ -210,6 +210,29 @@
           "state": "done"
         }
       ]
+    },
+    "carbon_mat_v1_final": {
+      "episode": "carbon_mat_v1_final",
+      "number": 34,
+      "title": "온수매트 대신 5만 원대? 한일의료기 탄소매트 1시간 19원대 #탄소매트 #겨울난방",
+      "url": null,
+      "at": "2026-12-20T05:41:46",
+      "status": "partial",
+      "littly": "done",
+      "clip": null,
+      "studio": null,
+      "results": [
+        {
+          "name": "encode",
+          "state": "done",
+          "detail": ""
+        },
+        {
+          "name": "youtube",
+          "state": "failed",
+          "detail": "품질 게이트 불합격: 15% 프레임: 자막이 화면 가장자리에서 잘림(왼쪽)"
+        }
+      ]
     }
   }
 }
