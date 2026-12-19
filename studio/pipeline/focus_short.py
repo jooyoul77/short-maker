@@ -577,9 +577,22 @@ def write_srt(words: list[dict], out: Path) -> Path:
 
 
 # ===================================================================== 5) 렌더
-def render_segments(shots: list[dict], vis: dict, work: Path, lock: dict | None = None) -> Path:
-    """lock({컷 번호: video_manifest 항목})이 있으면 해시가 맞는 세그먼트는 다시 렌더하지 않는다 (#197)."""
+VIDEO_ENGINE: str | None = None     # CLI --engine 이 채운다. None 이면 주문서·환경변수·기본(remotion)
+
+
+def render_segments(shots: list[dict], vis: dict, work: Path, lock: dict | None = None,
+                    engine: str | None = None) -> Path:
+    """lock({컷 번호: video_manifest 항목})이 있으면 해시가 맞는 세그먼트는 다시 렌더하지 않는다 (#197).
+
+    기본 엔진은 Remotion(`ProductShots`, 서브픽셀 줌/팬). lock 재렌더·`--engine ffmpeg`·Remotion 실패 시 FFmpeg zoompan 경로."""
     from studio.pipeline import ffmpeg as ff
+    from studio.pipeline import product_engine as pe
+    engine = engine or VIDEO_ENGINE or pe.DEFAULT_ENGINE
+    if engine == "remotion" and not lock:
+        try:
+            return pe.render_shots(shots, vis, work, W, H, FPS, _run)
+        except Exception as e:  # noqa: BLE001  무인 워커가 멈추지 않게 FFmpeg 로 되돌린다
+            print(f"[engine] Remotion 실패 → ffmpeg 롤백: {str(e)[:300]}", flush=True)
     seg_dir = work / "seg"
     kept: set[int] = set()
     if lock:
@@ -933,7 +946,10 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
             s["src_sha"] = vpc._sha(vis[s["visual"]]["path"])
         if order.get("video_manifest_lock") is True:
             lock = vpc.locked_cuts(work)
-    video = render_segments(shots, vis, work, lock=lock)
+    from studio.pipeline import product_engine as _pe
+    _eng = _pe.resolve_engine(order, VIDEO_ENGINE)
+    rep["video_engine"] = _eng
+    video = render_segments(shots, vis, work, lock=lock, engine=_eng)
     kind = str(order.get("sfx_kind") or rh["sfx"].get("kind") or "kitchen_snap")
     sfx_path = audio_kit.ensure(kind) if kind in audio_kit.SFX else None
     times = sfx_events(shots, kind, int(rh["sfx"].get("every_n_cuts", 2)), total) if sfx_path else []
@@ -979,7 +995,7 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
         try:
             keep = {str(c["cut"]): {**c, "status": "pass"}
                     for c in vpc.check_cut_lock(shots, work / "seg")["cuts"] if c["cut"] not in failed}
-            v = render_segments(shots, vis, work, lock=keep)
+            v = render_segments(shots, vis, work, lock=keep, engine=_eng)
             mux(v, narr, sfx_path or narr, times, gain, ass, final, total, overlays, **hx)
             return {"ok": True}
         except Exception as e:  # noqa: BLE001
@@ -1126,12 +1142,16 @@ def main(argv=None) -> int:
     ap.add_argument("--out", default=None, help="결과 폴더 (기본 rendered/)")
     ap.add_argument("--no-upload", action="store_true")
     ap.add_argument("--reuse", action="store_true", help="이미 만든 정지컷·TTS 원본 재사용")
+    ap.add_argument("--engine", choices=["remotion", "ffmpeg"], default=None,
+                    help="영상 합성 엔진. 기본 remotion(서브픽셀 줌/팬), ffmpeg=구 zoompan 롤백")
     ap.add_argument("--clip", action="store_true", help="#286: 렌더 뒤 네이버 클립 스펙 JSON(<name>_clip_spec.json)만 만든다(브라우저 안 연다)")
     ap.add_argument("--clip-publish", action="store_true", help="#286: 미구현(주열님 1건 확인 뒤) — 주면 clip_publish_locked 로그 후 종료")
     a = ap.parse_args(argv)
     if a.clip_publish:
         print("clip_publish_locked: 클립 자동 등록은 주열님 1건 테스트 확인 전까지 잠겨 있습니다", flush=True)
         return 2
+    global VIDEO_ENGINE
+    VIDEO_ENGINE = a.engine
     order = json.loads(Path(a.order).read_text(encoding="utf-8-sig"))
     q = DRIVE_OUT.parent                         # 드라이브 shorts-queue/ (blog_drafts/·clips/ 상대 경로용)
     rep = build(order, Path(a.out) if a.out else None, upload=not a.no_upload, reuse=a.reuse,

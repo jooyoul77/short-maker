@@ -43,3 +43,5 @@
 - 렌더 전 사전 검증(#296): 길이 `studio/preflight_audio_timing.py`, 표기/발음 분리 `studio/phonetic_normalizer.py`(기본 `safe`, `SHORTS_PHONETIC_MODE=off|safe|full`).
 - 끄기: `--no-preflight`·`SHORTS_PREFLIGHT=0`, Edge 단어경계 `SHORTS_EDGE_WORDS=1`일 때만 수집.
 - 설계·감리 문서: `docs/architecture/AUDIO_PRONUNCIATION_SHIFT_LEFT_20261214.md`
+
+- 제품 쇼츠 합성 엔진(기본 Remotion `ProductShots`, `studio/pipeline/product_engine.py`): 롤백 `focus_short --engine ffmpeg`·주문서 `video_engine`·env `SHORTS_VIDEO_ENGINE`. 보고 `docs/reports/product_short_remotion_engine.md`.

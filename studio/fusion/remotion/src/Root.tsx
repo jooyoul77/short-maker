@@ -4,6 +4,7 @@ import "./fonts";
 import {FusionVideo} from "./FusionVideo";
 import {Econ3DVideo} from "./three3d/Econ3DVideo";
 import {StoryGenNews} from "./components/StoryGenNews";
+import {ProductShots, ProductShotsProps} from "./components/ProductShots";
 import {Props} from "./data";
 import {NewsProps} from "./storygenNews";
 import defaults from "./defaultProps.json";
@@ -42,6 +43,21 @@ export const RemotionRoot: React.FC = () => (
         height: format?.height ?? newsDefaultsTyped.format.height,
         fps: format?.fps ?? newsDefaultsTyped.format.fps,
       };
+    }}
+  />
+  {/* 제품 쇼츠 기본 합성: 정지컷 켄번스(서브픽셀) + 외부 클립. props 는 studio/pipeline/product_engine.py 가 만든다 */}
+  <Composition
+    id="ProductShots"
+    component={ProductShots as React.FC<any>}
+    width={1080}
+    height={1920}
+    fps={30}
+    durationInFrames={30}
+    defaultProps={{width: 1080, height: 1920, fps: 30, shots: []} as ProductShotsProps}
+    calculateMetadata={({props}) => {
+      const p = props as unknown as ProductShotsProps;
+      const total = (p.shots || []).reduce((a, s) => a + s.frames, 0);
+      return {durationInFrames: Math.max(1, total), width: p.width, height: p.height, fps: p.fps};
     }}
   />
   </>
