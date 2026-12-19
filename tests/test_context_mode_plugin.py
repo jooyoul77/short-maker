@@ -11,3 +11,11 @@ def test_unavailable_degrades(monkeypatch, tmp_path):
 def test_search_strips_meta(monkeypatch, tmp_path):
     monkeypatch.setattr(cm, "_run", lambda a, p, timeout=60: "hit line\nDB: x\nProject: y\n")
     assert cm.search("q", tmp_path) == "hit line"
+
+
+def test_project_flag_passed(monkeypatch, tmp_path):
+    seen = []
+    monkeypatch.setattr(cm, "_run", lambda a, p, timeout=60: seen.append(a) or "")
+    cm.index(tmp_path / "x.log", tmp_path)
+    cm.search("q", tmp_path)
+    assert all("--project" in a for a in seen)

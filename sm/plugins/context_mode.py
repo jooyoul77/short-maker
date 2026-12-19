@@ -44,11 +44,11 @@ def _run(args: list[str], project: Path | str, timeout: int = 60) -> Optional[st
 
 
 def index(path: Path | str, project: Path | str) -> bool:
-    return _run(["index", str(path)], project) is not None
+    return _run(["index", str(path), "--project", str(project)], project) is not None
 
 
 def search(query: str, project: Path | str) -> Optional[str]:
-    out = _run(["search", query], project)
+    out = _run(["search", query, "--project", str(project)], project)
     if out is None:
         return None
     # DB/Project 메타 줄 제외, 본문만
