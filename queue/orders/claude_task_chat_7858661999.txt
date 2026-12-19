@@ -1,0 +1,8 @@
+# 작업 (GitHub 채팅방 댓글 #7858661999에서 접수)
+
+(방금 `UNIFIED_FRAMEWORK_PLAN.md` 수집기·히스토리 원장 추가)
+- 청사진에 아래 **수집기 정비 + 시안·성과 통합 히스토리 원장** 규격도 포함해 최종본을 `git push`해 주세요:
+  1) **수집기 입력/출력 표준화**: `ref_batch`(유튜브/경제 트렌드)·상품 `radar`·`longform_radar`가 무엇을 수집하는지 1장에 목록화하고, 출력 스키마(`topic`, `source`, `key_numbers`, `collected_at`)를 하나로 통일.
+  2) **시안·성과 통합 원장(`content_history.jsonl`)**: `수집 → 시안 제안 → 선택/보류(탈락 사유) → 발행 → 21시 조회수·클릭 성과`를 하나의 ID로 이어 중복 제안 방지 및 다음 수집 가중치에 반영.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
