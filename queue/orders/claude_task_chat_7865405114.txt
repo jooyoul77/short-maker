@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7865405114에서 접수)
+
+(Phase 2-B — `econ_cartoon` + `blog_auto` 12-17 멈춤 복구 포함 `sm/` 이전 및 Test→QA 검증)
+- 사용자 승인: **Phase 2-B**로 `econ_cartoon`(경제 쇼츠)과 **`blog_auto`(12월 17일 13:13 이후 멈춤 원인 진단·복구 포함)**를 `sm/` 패키지로 이전합니다. (**기존 프로덕션 안전 가드 유지, `SM_ENV=prod`+컨펌 없으면 외부 발행 절대 차단**, **토큰 절약 제1원칙: 클로드 설계·계약·최종 diff 감수만, 반복 코딩은 무료/로컬 LLM 위임**)
+  1) **`econ_cartoon` → `sm/` 이전**: Remotion 기반 경제 쇼츠 파이프라인을 `sm/engines/econ` · `sm/cli`(`sm econ`)로 연결하고 로컬 드라이런/품질게이트 확인.
+  2) **`blog_auto` 멈춤 복구 + `sm/` 이전**: `output\blog_auto\logs\scheduler.log` 및 작업 스케줄러/푸시 상태를 점검해 **12-17 이후 멈춘 원인**을 고치고, 블로거·네이버 초안 생성(컨펌 후 발행 원칙, `safe` 모드 유지)을 `sm/engines/blog` · `sm/cli`(`sm blog`)로 연결해 로컬 초안 드라이런 확인.
+  3) **Test → QA 리허설**: 테스트계 전체 `pytest` 0 실패 + **QA worktree(`D:\shorts-maker-qa`)에서 `just test`·`just qa` 통과 및 `qa-pass` 기록** 후, `blog_auto` 멈춤 원인과 함께 핵심 4~5줄로 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
