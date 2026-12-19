@@ -8,5 +8,5 @@
  "day": "2026-12-20",
  "reason": "품질 게이트 불합격: 15% 프레임: 자막이 화면 가장자리에서 잘림(왼쪽)",
  "report_path": "rendered/carbon_mat_v1_final_upload_report.json",
- "tagged": false
+ "tagged": true
 }
