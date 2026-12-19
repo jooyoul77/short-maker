@@ -1,0 +1,116 @@
+{
+  "kit": "tower_heater_v1",
+  "output_name": "tower_heater_v1",
+  "title": "온풍기 틀면 전기세 폭탄? 1시간 429원 홈플래닛 타워 리모컨 온풍기 39,990원 실사용 기준 정리 DQ2133R #온풍기 #겨울난방 #살림템",
+  "cover_title": "전기세 폭탄? 429원",
+  "hook_text": "온풍기 전기세 1시간 429원",
+  "hook_style": "number",
+  "hook_fields": {
+    "pain": "보일러비·책상 밑 추위",
+    "benefit": "3초 즉각 온풍 · 1시간 429원",
+    "price": 39990,
+    "loss": "전기세 폭탄 걱정",
+    "thing": "타워 온풍기"
+  },
+  "littly_no": "33",
+  "product_number": "33",
+  "cta_sec": 4.0,
+  "product_name": "홈플래닛 PTC 타워 리모컨 온풍기, DQ2133R, 화이트",
+  "price": 39990,
+  "benefits": [
+    "최대 2,000W 세라믹 열풍이 켜자마자 3초 만에 나와 원룸·책상 밑을 금방 데워줘요",
+    "좌우 자동회전과 최대 7시간 타이머로 하루 1~2시간 끊어 쓰면 보일러보다 알뜰해요",
+    "무선 리모컨과 넘어짐·과열 자동 전원 차단, 1.55kg 이동 손잡이로 방마다 편하게 씁니다"
+  ],
+  "caution": "2,000W 고전력 제품이라 문어발 멀티탭 사용 시 과열 위험이 있어 벽 콘센트 단독 연결이 필수이며, 상하 각도 조절은 되지 않습니다.",
+  "template": "product_short",
+  "real_photo_mode": true,
+  "reference_images": [
+    "short_26_before.png",
+    "short_26_before_detail.png",
+    "short_26_after.png",
+    "short_26_after_detail.png",
+    "short_26_coupang_main.png"
+  ],
+  "shot_plan": [
+    {
+      "match": "온풍기 틀면",
+      "visuals": [
+        "real03",
+        "real05"
+      ]
+    },
+    {
+      "match": "침대에선 전기장판",
+      "visuals": [
+        "real01",
+        "real03"
+      ]
+    },
+    {
+      "match": "홈플래닛 39,990원",
+      "visuals": [
+        "real03",
+        "real04"
+      ]
+    },
+    {
+      "match": "좌우 자동 회전이랑",
+      "visuals": [
+        "real04",
+        "real05"
+      ]
+    },
+    {
+      "match": "다만 2,000와트",
+      "visuals": [
+        "real02",
+        "real03"
+      ]
+    },
+    {
+      "match": "상하 각도 조절도",
+      "visuals": [
+        "real04",
+        "real02"
+      ]
+    },
+    {
+      "match": "원룸이나 책상",
+      "visuals": [
+        "real03",
+        "real01"
+      ]
+    },
+    {
+      "match": "자세한 최저가는",
+      "visuals": [
+        "real05",
+        "real03"
+      ]
+    }
+  ],
+  "cover_visual": "real03",
+  "sfx_profile": "none",
+  "product_en": "real photo of a slim white tower ceramic space heater with black front mesh grill and small white 4-button remote control standing on warm oak wood floor in a cozy Korean apartment living room, plugged directly into a wall outlet, no people, no hands, no text",
+  "image": "all",
+  "gpu": true,
+  "rife": true,
+  "upscale": false,
+  "preset_export": "viral_30fps",
+  "preset_subtitle": "viral",
+  "v4": true,
+  "fps": 30,
+  "force_init": true,
+  "script": [
+    "온풍기 틀면 전기세 폭탄? 1시간에 429원입니다.",
+    "침대에선 전기장판 쓰는데, 컴퓨터 앞이나 소파에선 못 버티시죠.",
+    "홈플래닛 39,990원 타워 온풍기는 켜자마자 3초 만에 2,000와트 열풍이 바로 나와요.",
+    "좌우 자동 회전이랑 7시간 타이머로 하루 한두 시간만 끊어 쓰면 보일러보다 훨씬 알뜰해요.",
+    "다만 2,000와트 고전력이라 문어발 멀티탭에 꽂으면 탄내가 날 수 있으니 꼭 벽 콘센트 단독으로 꽂으세요.",
+    "상하 각도 조절도 안 되고 팬 바람 소리는 조금 있는 편이에요.",
+    "원룸이나 책상 밑 보조 난방엔 딱이고, 거실 전체를 하루 종일 데울 메인 난방을 찾으시면 패스하세요.",
+    "자세한 최저가는 설명란과 고정댓글, 프로필 33번 보세요."
+  ],
+  "narration": "온풍기 틀면 전기세 폭탄? 1시간에 429원입니다. 침대에선 전기장판 쓰는데, 컴퓨터 앞이나 소파에선 못 버티시죠. 홈플래닛 39,990원 타워 온풍기는 켜자마자 3초 만에 2,000와트 열풍이 바로 나와요. 좌우 자동 회전이랑 7시간 타이머로 하루 한두 시간만 끊어 쓰면 보일러보다 훨씬 알뜰해요. 다만 2,000와트 고전력이라 문어발 멀티탭에 꽂으면 탄내가 날 수 있으니 꼭 벽 콘센트 단독으로 꽂으세요. 상하 각도 조절도 안 되고 팬 바람 소리는 조금 있는 편이에요. 원룸이나 책상 밑 보조 난방엔 딱이고, 거실 전체를 하루 종일 데울 메인 난방을 찾으시면 패스하세요. 자세한 최저가는 설명란과 고정댓글, 프로필 33번 보세요."
+}
