@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7865139954에서 접수)
+
+(재투입 — `C:` 캐시 정리 + `.ollama` 모델 `D:\ollama_models` 실제 실행)
+- 직전 `7864313163`이 실제 정리 없이 12초 만에 종료되어(`C:` 여전히 18GB 남음, `OLLAMA_MODELS` 미설정), 사용자 승인 작업을 **실제로 끝까지 실행**해 주세요:
+  1) `pip cache purge` + `uv cache clean` 실행(약 32GB 확보).
+  2) Ollama 프로세스 잠시 중지 후 `%USERPROFILE%\.ollama\models`(36.4GB)를 `D:\ollama_models`로 `robocopy /E` 복사·검증 뒤 원본 정리, 사용자 환경변수 `OLLAMA_MODELS=D:\ollama_models` 영구 등록, Ollama 재기동 후 `ollama list`로 6개 모델 정상 인식 확인.
+  3) 완료 후 **실제 바뀐 `C:`·`D:` 남은 용량**과 `ollama list` 결과를 공용방에 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
