@@ -69,8 +69,10 @@ def test_late_question_is_not_a_3s_hook():
     assert any(x.startswith("[훅]") for x in check_shorts_order(o)["reasons"])
 
 
-def test_worker_gate_writes_rejection(tmp_path):
+def test_worker_gate_writes_rejection(tmp_path, monkeypatch):
     from studio import worker
+    from studio.queue import model
+    monkeypatch.setattr(model, "ROOT", tmp_path)   # 실제 queue/alerts 오염 방지(qc_failed 태그 격리)
     for d in ("orders", "processing", "rendered", "failed"):
         (tmp_path / d).mkdir()
     proc = tmp_path / "processing" / "bad.json"

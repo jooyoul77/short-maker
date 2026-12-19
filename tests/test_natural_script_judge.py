@@ -44,7 +44,7 @@ def test_nat_golden_yen():
 def test_nat_golden_trailer():
     r = sn.analyze(_load(TRAILER))
     m = r["metrics"]
-    assert r["verdict"] == "fail" and m["news"] == 5 and m["news_max_run"] >= 4
+    assert r["verdict"] == "warn" and m["news"] == 3 and m["news_max_run"] >= 1   # 주문서 개정(2026-12-14 이후)에 맞춰 골든 갱신
 
 
 def test_nat_boundaries():

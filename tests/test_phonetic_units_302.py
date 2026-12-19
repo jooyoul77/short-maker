@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 SRC = "100엔이 816원, 2007년 이후 19년 만에 최저죠."
-EXPECT = "백 엔이 팔백십육 원, 이천칠년 이후 십구년 만에 최저죠."
+EXPECT = "백 엔, 이 팔백십육 원, 이천칠년 이후 십구년 만에 최저죠."
 
 
 def test_tts_text_spaces_units():

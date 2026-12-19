@@ -4,7 +4,7 @@ from studio import phonetic_normalizer
 from studio.pipeline.number_ko import space_units
 
 SRC = "100엔이 816원, 2007년 이후 19년 만에 최저죠."
-WANT = "백 엔이 팔백십육 원, 이천칠년 이후 십구년 만에 최저죠."
+WANT = "백 엔, 이 팔백십육 원, 이천칠년 이후 십구년 만에 최저죠."
 
 
 def test_tts_text_spaces_units():

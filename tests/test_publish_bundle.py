@@ -58,7 +58,7 @@ def test_clamp_crf_keeps_23_25():
 
 def test_ffmpeg_cmd_has_upload_settings():
     cmd = pb.ffmpeg_cmd(Path("a.mp4"), Path("out/a_upload.mp4"), 24)
-    assert cmd[0] == "ffmpeg" and "a.mp4" in cmd and "out/a_upload.mp4" in cmd
+    assert cmd[0] == "ffmpeg" and "a.mp4" in cmd and str(Path("out/a_upload.mp4")) in cmd
     assert cmd[cmd.index("-crf") + 1] == "24"
     assert "libx264" in cmd and "faststart" in cmd[cmd.index("-movflags") + 1]
     assert cmd[cmd.index("-b:a") + 1] == "96k"

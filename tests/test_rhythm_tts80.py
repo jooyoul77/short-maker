@@ -36,7 +36,7 @@ def test_split_long_scenes():
             {"type": "chart", "chart": {}, "bg": None, "weight": 1, "start": 10, "dur": 9.0}]
     out = split_long_scenes(plan, "a")
     assert check_plan(out)["passes"]
-    assert out[3]["type"] == "chart" and out[4]["type"] == "bg"
+    assert out[3]["type"] == "chart" and out[4]["type"] == "hold"   # #96: 컷어웨이 없으면 hold
 
 
 def test_299_decimal_trailing_zero_dropped():

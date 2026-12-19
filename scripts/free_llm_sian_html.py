@@ -727,8 +727,8 @@ def main(argv=None) -> int:
     try:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         json_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(html_text, encoding="utf-8")
-        json_path.write_text(json_text, encoding="utf-8")
+        out_path.write_bytes(html_text.encode("utf-8"))   # CRLF 변환 방지: html_bytes 와 파일 크기 일치
+        json_path.write_bytes(json_text.encode("utf-8"))
     except Exception as e:
         return fail(f"출력 파일 쓰기 실패: {e}")
 
