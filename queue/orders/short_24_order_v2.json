@@ -1,0 +1,131 @@
+{
+  "kit": "vacuum_bag_v1",
+  "output_name": "vacuum_bag_v1",
+  "title": "터질 듯한 겨울 이불장, 9,700원 압축팩 세트로 부피 80% 줄였어요 팔라리빙 대용량 진공 이불 압축팩 4개+전용펌프 #이불압축팩 #옷장정리 #겨울살림템",
+  "cover_title": "이불장 80% 절약",
+  "hook_text": "아직도 이불장 꽉 참?",
+  "hook_style": "auto",
+  "hook_fields": {
+    "pain": "이불장 공간 부족",
+    "benefit": "부피 80% 절약",
+    "price": 9700,
+    "loss": "옷장 터짐",
+    "thing": "이불 압축팩"
+  },
+  "littly_no": "31",
+  "product_number": "31",
+  "cta_sec": 4.0,
+  "product_name": "팔라리빙 대용량 진공 이불 압축팩 + 전용펌프, 4개입, 1세트",
+  "price": 9700,
+  "benefits": [
+    "70x100cm 대형 이불용 4개 + 전용 손펌프 + 밀봉 클립 세트, 1장당 2,425원대 가성비",
+    "이중 안심 지퍼와 2중 잠금 밸브로 청소기 없이도 공기를 빼고 오래 밀폐해요",
+    "질긴 PE+PA 복합 나일론 필름이라 잘 찢어지지 않고 습기·먼지를 막아줘요"
+  ],
+  "caution": "내용물을 너무 꽉 채우면 압축이 풀릴 수 있어 용량의 70% 이하로 넣는 게 좋고, 구스·오리털 이불은 털이 상할 수 있어 피해야 합니다.",
+  "template": "product_short",
+  "real_photo_mode": true,
+  "reference_images": [
+    "short_24_before.png",
+    "short_24_before_detail.png",
+    "short_24_after.png",
+    "short_24_after_detail.png",
+    "short_24_coupang_main.png"
+  ],
+  "shot_plan": [
+    {
+      "match": "겨울 이불 몇 채",
+      "visuals": [
+        "real01",
+        "real02"
+      ]
+    },
+    {
+      "match": "계절 바뀔 때마다",
+      "visuals": [
+        "real02",
+        "real01"
+      ]
+    },
+    {
+      "match": "그런데 이불 압축팩",
+      "visuals": [
+        "real03",
+        "real05"
+      ]
+    },
+    {
+      "match": "팔라리빙 대용량",
+      "visuals": [
+        "real05",
+        "real03"
+      ]
+    },
+    {
+      "match": "이중 지퍼를",
+      "visuals": [
+        "real04",
+        "real03"
+      ]
+    },
+    {
+      "match": "청소기가 없어도",
+      "visuals": [
+        "real03",
+        "real04"
+      ]
+    },
+    {
+      "match": "다만 꽉 채우면",
+      "visuals": [
+        "real04",
+        "real02"
+      ]
+    },
+    {
+      "match": "만 원도 안 되는",
+      "visuals": [
+        "real03",
+        "real04"
+      ]
+    },
+    {
+      "match": "설명란과 고정댓글",
+      "visuals": [
+        "real05",
+        "real03"
+      ]
+    },
+    {
+      "match": "프로필에서",
+      "visuals": [
+        "real05",
+        "real03"
+      ]
+    }
+  ],
+  "cover_visual": "real04",
+  "sfx_profile": "none",
+  "product_en": "real photo of clear heavy-duty vacuum storage bags holding tightly compressed white winter comforters stacked neatly on an open white apartment wardrobe shelf, with a small blue circular air valve and a white manual hand pump resting beside them, no floating objects, no weird crank handle",
+  "image": "all",
+  "gpu": true,
+  "rife": true,
+  "upscale": false,
+  "preset_export": "viral_30fps",
+  "preset_subtitle": "viral",
+  "v4": true,
+  "fps": 30,
+  "force_init": true,
+  "script": [
+    "겨울 이불 몇 채만 넣어도 옷장이 꽉 차서 문이 안 닫혀요.",
+    "계절 바뀔 때마다 두꺼운 패딩과 이불 때문에 수납 칸이 모자라죠.",
+    "그런데 이불 압축팩 4개랑 전용 펌프 세트가 9,700원이에요.",
+    "팔라리빙 대용량 진공 압축팩은 두꺼운 겨울 이불도 넉넉히 들어가요.",
+    "이중 지퍼를 클립으로 닫고, 전용 펌프로 공기를 빼면 부피가 80%까지 줄어요.",
+    "청소기가 없어도 되고, 마개를 닫으면 공기가 새지 않고 그대로 유지돼요.",
+    "다만 꽉 채우면 풀릴 수 있어서, 70%만 채우고 구스 이불은 피해 주세요.",
+    "만 원도 안 되는 돈으로 옷장 한 칸을 새로 얻는 셈이에요.",
+    "설명란과 고정댓글에 있어요. 프로필에서 31번 보세요."
+  ],
+  "narration": "겨울 이불 몇 채만 넣어도 옷장이 꽉 차서 문이 안 닫혀요. 계절 바뀔 때마다 두꺼운 패딩과 이불 때문에 수납 칸이 모자라죠. 그런데 이불 압축팩 4개랑 전용 펌프 세트가 9,700원이에요. 팔라리빙 대용량 진공 압축팩은 두꺼운 겨울 이불도 넉넉히 들어가요. 이중 지퍼를 클립으로 닫고, 전용 펌프로 공기를 빼면 부피가 80%까지 줄어요. 청소기가 없어도 되고, 마개를 닫으면 공기가 새지 않고 그대로 유지돼요. 다만 꽉 채우면 풀릴 수 있어서, 70%만 채우고 구스 이불은 피해 주세요. 만 원도 안 되는 돈으로 옷장 한 칸을 새로 얻는 셈이에요. 설명란과 고정댓글에 있어요. 프로필에서 31번 보세요."
+}
