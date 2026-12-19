@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7865872336에서 접수)
+
+(`blog_auto` 최근 초안 `review_failed` / `seo_gate_failed` 원인 수정 및 `sm blog --preflight` PASS)
+- 사용자 승인: 내일부터 1탭 컨펌 발행이 정상 재개되도록 `blog_auto` 초안 품질 게이트 실패 원인을 고쳐 주세요. (**외부 발행 금지**, **토큰 절약 제1원칙: 클로드 설계·감수만, 반복 코딩은 무료/로컬 LLM 위임**)
+  1) **실패 원인 진단·수정**: 12-17 이후 생성된 최근 초안(`output\blog_auto\drafts\`)에서 왜 `review_failed` / `seo_gate_failed`가 반복되는지(프롬프트·금지어·길이·포맷·노출 점검 5건 누락 상태 등) 확인하고 근본 수정.
+  2) **드라이런 검증**: 수정 후 테스트계에서 초안 1건 생성(또는 재검수) 및 `sm blog <슬롯> --preflight` **PASS** 확인 + 기존 `pytest` 0 실패 + QA worktree `qa-pass` 확인.
+  3) 완료 후 **실패 원인이 뭐였는지**, **고친 내용**, **내일 08:15/11:00 컨펌 발행 재개에 필요한 조건**만 핵심 4줄로 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
