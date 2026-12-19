@@ -1,0 +1,8 @@
+# 작업 (GitHub 채팅방 댓글 #7858645030에서 접수)
+
+(방금 `UNIFIED_FRAMEWORK_PLAN.md` 실행 레인 분리 추가)
+- 청사진 2장·4장에 **자원·동시성 기반 실행 레인 분리 규격**을 반드시 포함하고, 지금까지 추가된 지침들과 함께 최종본을 `git add && git commit && git push`해 주세요:
+  1) **GPU 전용 순차 레인 (Single-Flight / VRAM 락)**: 블렌더 렌더·로컬 LLM(`ollama`)·ComfyUI/Wan2.2·`faster-whisper`·GPU 인코딩 등 GPU 점유 작업은 동시 실행 금지(단일 순차 큐 + VRAM 점유 우선순위).
+  2) **CPU/네트워크 병렬 레인**: 대본·품질 검사기, 트렌드/상품 검색기, Git 배포·유튜브/블로그/리틀리 업로드 데몬, 감시 워커는 GPU와 분리해 비동기 병렬 처리 가능하도록 설계.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
