@@ -1,0 +1,337 @@
+# 통합 프레임워크 청사진 (UNIFIED_FRAMEWORK_PLAN)
+
+- 작성: 2026-12-19 · 채팅방 댓글 #7858368085 접수 · **조사·설계 문서만, 코드 수정 없음**
+- 조사 기준: `D:\shorts-maker` 실제 파일 + `D:\tools\3d-studio` + 기존 `SYSTEM_INVENTORY.md`(12-13)
+- 한계(정직하게): Windows 작업 스케줄러·구글 드라이브(`G:\내 드라이브\shorts-queue`)는 직접 조회하지 않았다. "미확인" 표시는 증거를 못 찾았다는 뜻이다. `voice_studio`·`Remotion`·`텍스처 처리기`는 이름 그대로의 폴더가 없어, 실제 대응 파일을 아래에 적고 **(추정)** 으로 표시했다.
+
+---
+
+## 0. 한 줄 결론
+
+지금 시스템은 **부품은 이미 좋은데 "문"이 3개, "기록장"이 6개, "경보기"가 4개**다. 새로 만들 것은 거의 없고, **이미 있는 `queue/` 골격(상태=폴더, `state.json`, lease, `alerts`)을 표준 척추로 승격**해서 나머지를 그 척추에 꽂으면 된다.
+
+---
+
+## 1장. 현행 전수 지도
+
+### 1-1. 배포·업로드
+
+| 기능 | 실제 파일·경로 | 역할 | 중복/단절 지점 |
+|---|---|---|---|
+| 유튜브 업로드 | `youtube_uploader.py`(루트, 1,600줄+), `chrome_youtube_profile/` | Playwright로 Studio 업로드·고정댓글·게이트 | 결과 리포트가 `rendered\*_upload_report.json` (채널별 제각각 형식) |
+| 번들 발행 | `scripts/publish_bundle.py`(868줄) | encode→유튜브→리틀리 카드→네이버 클립→Studio 재확인. 기본 dry-run, `--approve`만 실발행. 종료코드 0~5 규약 | **가장 잘 설계된 발행기**. 종료코드·dry-run이 다른 발행기엔 없음 |
+| 발행 스케줄 | `studio/publish_{schedule,times,due,run,status,channels,all,mini}.py`, `config/publish_schedule.json` | 예약 시각·마감·상태 | `publish_*` 8개 파일이 흩어짐, `publish_bundle`과 호출 관계 불명확 |
+| 네이버 클립 | `studio/uploaders/naver_clip_uploader.py` **+ `tools/naver_clip_uploader.py`** | 클립+쇼핑커넥트 | **2벌 중복** (인벤토리 #7) |
+| 블로그 자동화 | `blog_auto/`(run·draft·checks·images·publish_naver·publish_blogger·ledger·circuit·alert·guard) | 키워드→사실→초안→검수→발행. kill switch·circuit breaker 보유 | 알림이 `blog_auto/alert.py`(하루1회) 따로, `ledger.jsonl`·`status.json` 따로 |
+| 네이버 블로그 단발 | `naver_blog_poster.py`(루트), `tools/naver_blog_{banner,verify,publish_1212_verify}.py` | 스마트에디터 발행·검증 | `blog_auto/publish_naver.py`가 이걸 감쌈 → 호출 경로 2개 |
+| 구글 블로거 | `blog_auto/publish_blogger.py`, `tools/publish_blogger_once.py`, `scripts/pin_retry.py` | 블로거 발행 | 로그인 만료 시 `blogger_needs_login`으로 정지(정상 설계) |
+| 리틀리 | `scripts/littly_sync.py`, `livingpick_health.py`, `chrome_littly_profile/` | 상품 링크 블록 등록·점검 | 가동 미확인 |
+| 로파이 | `cozy_lofi/auto_upload.py` | 10시간 본편+쇼츠 | `youtube_uploader` 재사용(좋음) |
+| 댓글 정리 | `tools/yt_comment_cleanup.py` | 중복 고정댓글 | 수동 도구 |
+
+**공통 단절**: ① 업로드 결과가 **"영상 1편 = 레코드 1개"로 모이는 곳이 없다**(유튜브/클립/블로그/리틀리가 각자 JSON). ② 업로드 게이트(`publish_allowed`)가 업로더 안에 내장되어 모델이 바뀌면 규칙이 달라질 수 있다.
+
+### 1-2. 콘텐츠 제작
+
+| 기능 | 실제 파일·경로 | 역할 | 중복/단절 지점 |
+|---|---|---|---|
+| 제품 쇼츠 | `studio/pipeline/focus_short.py`, `real_photo.py`, `product_hooks/meta.py`, `scenes.py`, `render.py` | 주문서 JSON→실사진 포커스 쇼츠 | 정상 척추. `make_shorts.py`·`econ_cartoon/`은 구세대 병존 |
+| 직행 계약 | `studio/direct_run.py` (`direct_run_v1`) | 클로드 없이 파이썬만. **화이트리스트·fail-closed** | **프레임워크 스키마의 모범**. 새 키는 상수표만 고침 |
+| 통계 롱폼·쇼츠 | `stats_longform/`(`longform_render`, `shorts_issue_json`, `chart_animator`, `graph_cut_insert`) | 숫자 경제 롱폼+이슈 쇼츠 | `shorts_02/03/auto_ev/fomc/tax`, `thumb_*`, `finalize_auto_*` **에피소드마다 파일 복제** (`shorts_issue_json`이 대체 가능) |
+| 경제 카툰 | `econ_cartoon/render.py --ep` | 카툰 | 신/구 병존 |
+| 로파이 | `cozy_lofi/`(`voxel_attic`, `stargaze_episode`, `forest_ep` …) | 복셀·Wan2.2 I2V 루프 | 자체 README로 독립 운영 |
+| Remotion/오버레이 **(추정)** | `tools/overlay/`(node), `ai_gateway/kinetic_subs.py` | 오버레이·키네틱 자막 | Remotion 전용 폴더는 못 찾음 → 위치 확정 필요 |
+| StoryGen **(추정)** | `D:\storygen-studio`(backend/frontend/openspec, **별도 앱**), `studio/remake.py`(원클릭 리메이크) | 이야기형 생성 | `shorts-maker`와 **연결 계약 없음**(완전 분리) |
+| 음성·TTS | `tools/qwen3_tts_{worker,batch_worker,clone_worker,voice_design_worker}.py`, `studio/pipeline/{tts,gemini_tts,number_ko,align,align_qwen}.py`, `ai_gateway/{econ_voice,tts_numbers,audio_mastering}.py`, `models_audio/` | Qwen3-TTS 앵커 음성, edge-tts 폴백, 정렬 | 실험 스크립트(`voice_compare_*`, `voice_fix_*`)가 `tools/`에 누적 |
+| 발음 교정 | `studio/pipeline/pronunciation_dict.json`, `critical_terms.json`, `studio/phonetic_normalizer.py`, `studio/tools/voice_plan.py`, `studio/preflight_audio_timing.py` | 숫자·고유명사 읽기 | 사전이 `pipeline/`·`stats_longform/common.py`에 **복수 사본 위험** |
+| 블렌더 3D | `D:\tools\3d-studio`: `toolchain.json`(Blender 5.2.6 핀·sha256), `live_macro_bridge/`(inbox→processing→done/failed, outbox, audit/commands.jsonl), `local_gorani/`(gorani-0.4.0), `macros/blocks`·`recipes`, `run_recipe.py`, `render_background.py`; 쪽 `scripts/three3d_*.py` 30여 개 | **JSON 명령 큐 + 등록된 BLOCK만 실행(exec 금지)** | 큐 형식은 `queue/`와 **같은 사상이나 다른 구현**. `three3d_*` 일회성 설치 스크립트 다수 |
+| 에셋 카탈로그 | `D:\tools\3d-studio\assets\catalog.json`(+`.bak_v2`), `assets/{3d,hdri,materials,models,osm,_licenses}`, `live_macro_bridge/tools/build_catalog.py`; 쪽 `assets/studio_kit/`, `studio/asset_kit/`, `scripts/asset_kit.py` | CC0 에셋 + 캐릭터·세트·소품 바이블 | **카탈로그 2종**(3D용 vs 쇼츠 asset_kit) 서로 모름 |
+| 텍스처 처리기 **(추정)** | `assets/materials`, `scripts/three3d_facade_fetch.py`, `studio/pipeline/{upscale,image,image_gate,proxy}.py`, `tools/selftest_upscale_chain.py` | 텍스처/이미지 업스케일·게이트 | 전용 "텍스처 처리기" 모듈 없음 → 입출력 규격 부재 |
+| 트렌드/상품 검색 | `studio/radar{,_batch,_db}.py`, `studio/longform_radar.py`, `data/viral_radar.db`·`longform_radar.db`, `studio/ref_{analyze,batch,db,trends,vision}.py`, `scripts/coupang_fetch`, `sa_keywords.py`, `kostat_topics.py`, `issue_kostat_mapper.py` | 떡상 레이더(매일 03:30), 참고영상 DB, 쿠팡·검색광고·통계청 | **DB 5개**(`viral_radar`·`longform_radar`·`ref_pipeline`·`trends_archive`·`none_ref*`), 후보 주제가 공통 형식 없이 각자 저장 |
+| 대본·검수 | `ai_gateway/{anti_ai_check,fact_check,humanize_preserve}.py`, `studio/script_naturalness.py`, `scripts/{generate_issue_script,draft_module_llm}.py` | 대본 생성·AI티 검수 | 규칙 문서 4종(BRAND·STANDARDS·HUMANIZER·HUMANIZE_KR)은 **좋은 단일 기준** |
+| 모델 라우팅 | `ai_gateway/{router,registry,server,bench,vram_guard,local_llm_guard}.py`, `routing_config.json`, `studio/{gemini_text,fallback_coder}.py` | 역할별 모델 선택, 무료 5단 체인 | 라우터(`ai_gateway`)와 체인(`gemini_text`)이 **두 군데** |
+
+### 1-3. 작업 지시·협업·기록
+
+**작업 지시 창구가 실제로 몇 개인가 (핵심 발견)**
+
+| # | 창구 | 위치 | 누가 쓰나 | 문제 |
+|---|---|---|---|---|
+| A | 채팅방 | GitHub `issues/1` (`chat/room.json`, `scripts/github_chat_worker.py`, 25초 폴링) | 주열님(폰)·금떵이·집 PC 클로드 | 접두어(`[클로드]`·`[작업]`)가 사실상 라우팅 규약인데 문서화는 454번 보고서뿐 |
+| B | git 단일 큐 | `queue/orders/` (+`processing/done/dead_letter/archived`, `state.json`) | 워커(`studio/worker.py`, 60초 pull) | **공식 원본(#190)**. `[작업]`은 `claude_task_chat_<댓글id>.txt`로 여기에 떨어짐 |
+| C | 드라이브 브리지 | `G:\내 드라이브\shorts-queue\orders\*.json`·루트 `claude_task_*.txt` (`studio/worker.py`의 `CAND_NAMES=("shorts-queue",)`) | 대용량 전달·옛 흐름 | **읽기만 해서 B로 가져옴**. 그러나 `CLAUDE.md`·`AGENTS.md`는 아직 "주문서는 `shorts-queue\orders\`"라고 안내 → **문서와 현실 불일치** |
+| D | 예시·샘플 주문서 | `docs/orders/*.json`, `docs/direct-run`, `docs/clip_specs` | 사람이 참조 | 실행 대상 아님인데 같은 이름 규칙이라 혼동 |
+| E | 코드 레인 | 파일명 `_code_`/`code_only` 또는 첫 줄 `# lane: code` → `D:\shorts-maker-code-lane` worktree + `CODE_LOCK` | 코딩 지시 | 규칙이 **파일명·첫 줄 관례**로만 존재 |
+| F | 직행 | `direct_run_*.json` (`direct_run_v1`) | 영상 제작 | 스키마 있음(좋음) |
+| G | 3D 큐 | `D:\tools\3d-studio\live_macro_bridge\inbox\` | 3D 매크로 | **별도 큐**, 알림·상태 공유 없음 |
+
+**모델별 논의 공간과 기록 구조 (현재)**
+
+| 모델/주체 | 논의·산출 위치 | 비고 |
+|---|---|---|
+| 주열님 | GitHub `issues/1` 댓글(폰) | 공개 리포 → 비밀 금지 |
+| 금떵이 | 같은 계정으로 `[금떵이]` 머리말 댓글 | 별도 계정이 아님 → 작성자만으로 구분 불가 |
+| 집 PC 클로드 | `claude -p` 워커 실행, 지시서 `queue/orders`, 결과 `done/<이름>.result.json`, 보고서 `docs/reports/NNN_*.md` | 이력 `docs/CLAUDE_HISTORY.md` |
+| 로컬 LLM(ollama qwen3:14b) | 채팅방 기본 응답, `local_llm_guard` 샌드박스(`work/llm_sandbox`, `patch.diff`만) | 읽기 전용 |
+| 무료 체인(gemini→groq→openrouter→nvidia→ollama) | `studio/fallback_coder.py`(커밋·push 안 함, diff 보고만) | CLAUDE.md의 "구현은 이쪽" 원칙 |
+| 버드·뮤즈 | **저장소에서 이름이 확인되는 구현 없음** (`grep` 결과 코드·설정 0건) | 역할만 규약(3장)에서 정의 필요 |
+| 기록 | `queue/state.json`, `queue/done/*.result.json`, `chat/.state.json`·`worker.log`(gitignore), `docs/reports/`, `docs/specs/NNN_coder_tasks/`, 커밋 메시지(`[queue]`·`[ALERT:kind]`) | **대화 원문의 영구 저장소 없음**(이슈 댓글은 GitHub에만 존재, 로컬 미러 없음) |
+
+### 1-4. 감시·품질
+
+| 기능 | 실제 파일 | 역할 | 중복/단절 |
+|---|---|---|---|
+| 하트비트 | `studio/queue/heartbeat.py` → `output/worker/heartbeat.json` (`queue_heartbeat_v1`) | 워커 생사 | 3D 워커·채팅 워커·블로그 워커는 **하트비트 없음** |
+| 워치독 3종 | `studio/queue/watchdog.py`(1분), `scripts/worker_watchdog.py`(10분), 루트 `watchdog.py`(4줄) | 워커 정지 감시·재시작 | **역할 겹침**, 1분짜리 등록 여부 미확인 |
+| 텔레그램 | `studio/queue/notify.py` (3종: worker_down/queue_stall/dead_letter) | 알림 | 토큰 위치 확인 필요(`env→studio/.env→config/telegram.json`) |
+| 실패 신호 | `studio/alerts.py` → `queue/alerts/{latest.json,history.jsonl}` (`kind`: dead_letter·qc_failed·upload_failed·pin_fail·review_failed·fact_check_failed·publish_failed·llm_unavailable·needs_login·blogger_needs_setup·other) | 마지막 실패 1건·커밋 태그 `[ALERT:kind]` | **가장 버스에 가까운 부품**. 단 텔레그램(notify)과 연결 안 됨 |
+| 상태 합본 | `studio/queue/status.py` → `output/worker/status.json` | heartbeat+큐+워치독+알림 | 업로드·발행 결과 미포함 |
+| 관제탑 | `control_tower_mvp/`(collector·rules R-01…R-11·streamlit 8501·sources 7개) | 읽기 전용 신호등 | 블로그·3D·채팅 소스 없음 |
+| 블로그 자체 감시 | `blog_auto/{alert,circuit,guard}.py`, kill switch `00_blog_auto_stop.bat` | 하루1회 알림·차단기 | 독자 체계 |
+| 제작 전 게이트 | `ai_gateway/quality_gate.py`(1,570줄, `check_shorts_order`→`{passes,reasons,metrics}`): 첫 컷 1.5초·평균 컷 1.8초·손 금지·1편1개념·3초 훅·정지 4초 | 렌더 전 1차 필터 | **반환형이 표준에 가까움** |
+| 제작 후 게이트 | `quality_gate`(4프레임+STT), `voice_precheck`, `video_precheck`, `studio/preflight_audio_timing.py`, `ai_gateway/{audio_mastering,audio_anima_audit,stt_suspects,cohere_stt}.py`, `studio/pipeline/{loudness_peaks,image_gate}.py` | 길이·자막·발음·LUFS·해상도 | 항목마다 **통과 기준이 코드에 박혀** 있고 결과 형식이 제각각. LUFS·해상도는 `audio_mastering`/`ffmpeg`에 분산 |
+| 테스트 | `tests/`(110+), `tools/selftest_phase*.py` 20여 개 | 단위 검증 | 정상 |
+
+### 1-5. 한눈에 보는 "단절 7선"
+
+1. 문(창구) 3개+: 채팅(A)·git 큐(B)·드라이브(C)·3D 큐(G) — 문서는 C를 아직 정답처럼 안내
+2. 기록장 6개: `queue/state.json`, `rendered/*_report.json`, `blog_auto/ledger.jsonl`, `output/naver_*`, `output/worker/status.json`, `docs/reports/*.md` — **영상 1편 단위 통합 레코드 없음**
+3. 경보기 4개: `notify`(텔레그램)·`alerts`(git 태그)·`blog_auto/alert`·`control_tower` — 서로 안 읽음
+4. 스키마가 있는 곳은 `direct_run_v1`·`queue_state_v1`·`queue_heartbeat_v1`·3D 명령뿐, **`order`·`scene`·`publish`·`gate`는 주문서 JSON 관례만 존재**
+5. 카탈로그·DB 중복: 에셋 2종, 레이더·참조 DB 5개, 발음 사전 복수
+6. 같은 일을 하는 파일 2벌: 네이버 클립 업로더, 워치독 3종, 구/신 파이프라인
+7. 대화 기록: 이슈 댓글은 GitHub에만, 모델별 논의방·결정 로그 없음
+
+---
+
+## 2장. 통합 프레임워크 구조
+
+### 2-1. 원칙 (기존 것을 버리지 않는다)
+
+- **새로 짓지 않고 승격한다**: 척추 = `queue/`(상태=폴더, `state.json`, lease, 지수 재시도, dead_letter) + `direct_run`의 fail-closed 화이트리스트 + `publish_bundle`의 dry-run/`--approve`/종료코드 + `quality_gate`의 `{passes,reasons,metrics}`.
+- **모든 모델은 같은 봉투(envelope)로 말한다**: 사람 말은 채팅, 기계 말은 JSON. 둘은 1:1 변환.
+- **읽기 쉬운 폴더, 얇은 어댑터**: 기존 스크립트는 그대로 두고 어댑터(≤100줄)가 스키마↔기존 CLI를 잇는다.
+
+### 2-2. 단일 작업 창구 (Single Intake)
+
+```
+ [폰/채팅 issues/1] ─┐
+ [금떵이]            ├─►  intake(정규화·검증)  ─►  queue/orders/<id>.json  ─► 워커 ─► 레인 라우팅
+ [G: 드라이브 브리지]─┤        ▲ 유일한 입구                                    ├ video lane   (direct_run)
+ [3D live inbox]    ─┘        │                                               ├ code lane    (worktree)
+                          규칙: 봉투 스키마 + 멱등키 qk_<sha1>                   ├ 3d lane      (live_macro inbox 어댑터)
+                                                                                └ publish lane (publish_bundle)
+```
+
+**결정 사항**
+1. **정답 창구 = `queue/orders/` 하나.** 채팅(A)·드라이브(C)는 *입구 어댑터*일 뿐 직접 실행 금지. 이미 `[작업]`→`claude_task_chat_*.txt`, 드라이브→읽어서 가져오기가 그 구조라 **추가 개발 거의 없음**.
+2. `shorts-queue\orders\`는 **"대용량 첨부 전달 전용 우편함"**으로 명칭 격하. `CLAUDE.md`·`AGENTS.md`의 "주문서는 shorts-queue\orders" 문구를 `queue/orders`로 정정(Phase 1).
+3. `docs/orders/`는 `docs/examples/orders/`로 의미 분리(실행 대상 아님 명시). 실제 이동은 Phase 3, Phase 1에서는 README 한 줄.
+4. 3D 큐(G)는 자체 `inbox`를 유지하되, **큐 항목 하나(`lane:"3d"`)가 inbox 파일을 생성하고 outbox를 `result.json`으로 되가져오는 어댑터**로 연결(양쪽 모두 `id`로 멱등).
+
+### 2-3. 공통 API / JSON 스키마 4종
+
+모든 문서는 공통 머리글을 가진다.
+
+```json
+{ "schema": "<이름>_v1", "id": "qk_<16hex>", "created_at": "ISO8601+09:00",
+  "author": {"role":"owner|claude|geumddungi|free_llm|bird|muse|worker","model":"…","via":"chat|file|api"},
+  "trace": {"parent_id":null,"chat_comment_id":null,"commit":null} }
+```
+
+**① `order_v1` — 무엇을 만들/할 것인가**
+```json
+{ "schema":"order_v1", "lane":"video|code|3d|publish|research",
+  "job":"product_short|issue_short|longform|blog_post|asset_build|…",
+  "payload":{ },                         // 레인별 화이트리스트(direct_run 방식, 모르는 키 거부)
+  "options":{"dry_run":false,"no_upload":false,"reuse":false},
+  "gates":{"pre":["quality_gate.order"],"post":["qc.video","qc.audio"]},
+  "approval":{"required":true,"granted_by":null} }
+```
+- `direct_run_v1`은 `order_v1`의 `lane:"video"` 특수형으로 **하위 호환 유지**(별칭 처리, 기존 파일 수정 없음).
+- 코드 레인은 지금의 `# lane: code` 첫 줄 관례를 `lane:"code"`로 정식화(첫 줄 관례도 계속 인식).
+
+**② `scene_v1` — 영상·3D의 최소 단위**
+```json
+{ "schema":"scene_v1", "scene_id":"s03", "t_start":0.0, "dur":1.4,
+  "kind":"photo|cartoon|chart|3d|before_after|i2v|overlay",
+  "assets":[{"ref":"catalog://3d/yeouido/building_a","license":"CC0"}],
+  "narration":{"text":"…","tts_text":"이만 삼천팔백 원","voice":"anchor_v1"},
+  "caption":{"lines":["…"],"max_chars":16,"max_cps":12},
+  "fx":{"sfx":[],"zoom":"in"}, "constraints":{"no_hand_closeup":true} }
+```
+- 현재 `studio/core/schema.json`·`timeline.py`가 사실상 이 위치. **새 스키마를 만들기보다 이 파일을 확장하는 것을 1순위로 검토**(Phase 2 첫 작업).
+- `catalog://` 단일 URI 도입: `D:\tools\3d-studio\assets\catalog.json`과 `assets/studio_kit/`를 같은 해석기로 조회(읽기 전용 통합 뷰, 원본 이동 없음).
+
+**③ `publish_v1` — 영상 1편 = 레코드 1개 (통합 기록의 핵심)**
+```json
+{ "schema":"publish_v1", "video_id":"ls_028", "src":{"mp4":"…","meta":"…","order_id":"qk_…"},
+  "channels":{
+    "youtube":{"state":"planned|published|failed|needs_login","url":null,"pinned_comment":true,"playlist":"…","ai_label":true},
+    "naver_clip":{"state":"…"}, "littly":{"state":"…"}, "naver_blog":{"state":"…"}, "blogger":{"state":"…"}},
+  "gate":{"result_ref":"gate_v1:…","passed":true},
+  "exit_code":0 }
+```
+- 종료코드는 `publish_bundle` 규약 그대로 표준화: **0 완료/계획 · 1 실패 · 2 로그인 필요 · 3 계획 오류 · 4 일부 실패 · 5 2단계 인증/캡차**.
+- 위치: `queue/publish/<video_id>.json` (git 추적, 대용량 제외). 기존 `*_upload_report.json`·`ledger.jsonl`은 **그대로 두고 어댑터가 읽어 이 레코드를 채움**(원본은 건드리지 않음).
+
+**④ `gate_v1` — 품질 판정의 공통 반환형**
+```json
+{ "schema":"gate_v1", "gate":"qc.audio", "target":"out/xxx_final.mp4",
+  "passes":true, "severity":"block|warn", "reasons":[], "metrics":{"lufs":-14.1,"dur_sec":28.4},
+  "thresholds_ref":"STANDARDS.md#…", "checked_at":"…", "tool":"ai_gateway.audio_mastering@sha" }
+```
+| 게이트 | 현재 구현(재사용) | 표준 지표 |
+|---|---|---|
+| `order.rhythm` | `quality_gate.check_shorts_order` | 첫 컷≤1.5s, 평균≤1.8s, 정지≤4.0s |
+| `order.content` | 같은 모듈 | 1편1개념, 3초 훅, 손 금지 |
+| `script.ai_tell` | `anti_ai_check`·`humanize_preserve`·`fact_check` | 번역투·영어혼입·CTA |
+| `caption` | `kinetic_subs`·자막 규칙 | ≤16자/줄, ≤12자/초, 줄끝 마침표 없음 |
+| `voice.pronounce` | `number_ko`·`pronunciation_dict`·`stt_suspects` | tts_text 변환·STT 대조 |
+| `qc.audio` | `audio_mastering`·`loudness_peaks` | LUFS 목표·피크 |
+| `qc.video` | `quality_gate`(4프레임)·`video_precheck` | 해상도·길이·프레임 |
+- **원칙: 임계값은 코드가 아니라 `STANDARDS.md`를 단일 원본으로 두고, 코드는 `thresholds_ref`로 참조.** 이번 단계는 수치를 옮기지 않고 *반환형만* 맞춘다.
+
+### 2-4. 공용 상태·대화 로그 저장소
+
+기존 폴더를 쓰되 **한 곳에 인덱스**만 만든다.
+
+```
+queue/                      (git 추적, 이미 존재)
+ ├ orders/ processing/ done/ dead_letter/ archived/ state.json   ← 작업 상태(변경 없음)
+ ├ alerts/ {latest.json, history.jsonl}                          ← 경보(변경 없음)
+ ├ publish/<video_id>.json                                        ← 신규: publish_v1
+ ├ gates/<video_id>/<gate>.json                                   ← 신규: gate_v1
+ └ ledger/ events.jsonl                                           ← 신규: 추가 전용 이벤트 로그
+chat/                       (현재 .state.json·worker.log 는 gitignore)
+ └ log/YYYY-MM/<comment_id>.md                                    ← 신규: 채팅 원문 미러(비밀 마스킹 후 커밋 여부는 주열님 결정)
+docs/reports/NNN_*.md       ← 사람이 읽는 완료 보고(기존 유지, 3줄 요약 규칙 유지)
+```
+- **`events.jsonl` (추가 전용)**: 한 줄 = `{ts, id, kind, lane, actor, from_state, to_state, ref}`. 큐 전이·게이트 결과·발행·경보·채팅 접수가 모두 한 줄씩. 관제탑은 이 파일 하나만 읽으면 된다.
+- 채팅은 이슈에만 있고 로컬에 없다 → **로컬 미러(읽기 전용)**를 두어 "모델과 나눈 대화·진행내역"을 검색·인용 가능하게 한다. 공개 리포이므로 **미러를 커밋할지는 보안상 주열님 결정**(기본: gitignore, 로컬만).
+- 3D의 `audit/commands.jsonl`·`session.json`은 원본 유지, `events.jsonl`에는 요약 1줄만 이중 기록.
+
+### 2-5. 통합 오류 감시 버스
+
+```
+ 생산자(워커·blog_auto·업로더·3D·채팅워커·게이트)
+        │  emit(kind, subject, reason, report_path, severity)    ← studio/alerts.py 의 기존 시그니처 재사용
+        ▼
+   queue/ledger/events.jsonl  +  queue/alerts/latest.json (기존)
+        │
+        ├─► notify(텔레그램)  : severity=block 만, 같은 원인 60분 1회 (기존 규칙)
+        ├─► control_tower     : events.jsonl 읽기 소스 1개 추가
+        └─► status.json       : publish·gate 요약 필드 추가
+```
+- **kind 어휘 통일**: 기존 11종(`dead_letter, qc_failed, upload_failed, pin_fail, review_failed, fact_check_failed, publish_failed, llm_unavailable, needs_login, blogger_needs_setup, other`) + 신규 `worker_down, queue_stall, gate_failed, 3d_failed, chat_error`. **기존 kind는 이름 변경 금지**(관제탑 R-규칙 호환).
+- **하트비트 일반화**: `queue_heartbeat_v1`을 `heartbeat_v1{service,pid,at}`로 확장해 채팅 워커·3D 워커·블로그도 같은 파일 규약 사용. 워치독 3종은 **`studio/queue/watchdog.py` 하나로 정본화**, 나머지 2개는 Phase 3에서 폐기 후보(삭제는 별도 승인).
+- **절대 규칙(기존 계승)**: 로그인 풀림·2단계 인증은 재시도 없이 `needs_login`(종료코드 2/5)으로 종료. 알림 본문에 토큰·키 출력 금지.
+
+---
+
+## 3장. 모델 간 협업·분업 규약
+
+### 3-1. 역할표
+
+| 주체 | 역할 | 해도 되는 것 | 하면 안 되는 것 |
+|---|---|---|---|
+| **주열님** | 최종 승인 | 승인/반려, 우선순위, 공개 발행 컨펌 | — |
+| **금떵이** | 기획·총괄 | 주제·콘셉트·우선순위 정리, `order_v1` 초안, 결과 취합 | 직접 렌더·발행 |
+| **클로드** | 설계·감수 | 설계 문서(`docs/specs/*.md`), **테스트 계약**(`tests/test_*.py`), 스키마, 최종 리뷰·게이트 판정 검토. 최소 턴(≤10턴) | 구현 코드 전체 직접 타이핑(예외: 긴급 장애 패치, 무료 체인 2회 실패 후 최소 패치) |
+| **무료 LLM 체인** (gemini→groq→openrouter→nvidia→ollama, `fallback_coder`) | 반복 코딩 | 스펙+테스트 계약대로 구현·수정, `git diff --stat` 보고 | 커밋·push, 비밀 파일 접근, 스펙 밖 수정 |
+| **버드** | 반복 코딩 보조 / 1차 검토 | (역할 정의만: 스펙→구현 초안, 린트·테스트 실행 결과 정리) | — |
+| **뮤즈** | 검토·창작 보조 | (역할 정의만: 대본 후보·제목 후보 3개·훅 변주, 한국어 AI티 1차 검수) | 발행 결정 |
+> 버드·뮤즈는 저장소에서 구현체를 찾지 못했다. **이 표는 "역할 계약"이며, 실제 연결 방식(어떤 모델·어떤 창구)은 주열님 확인 필요.** 연결되면 이 표의 `author.role` 값만 추가하면 된다.
+
+### 3-2. 입출력 표준 (모든 모델 공통)
+
+**입력 = 작업 봉투 3요소**: ① `order_v1`(JSON) ② 설계 문서 경로(`docs/specs/NNN_*.md`) ③ 테스트 계약 경로(`tests/test_*.py`).
+**출력 = 결과 봉투**: 
+```json
+{ "schema":"result_v1","id":"qk_…","author":{…},"status":"ok|partial|failed|needs_login|needs_human",
+  "summary_ko":"3줄 이내 쉬운 한국어","artifacts":[{"path":"…","sha256":"…"}],
+  "gates":["gate_v1 참조"],"diff_stat":"…","next":"…" }
+```
+- `summary_ko`는 기존 규칙(완료 보고 3줄 이내)과 동일. 기존 `done/*.result.json`(`rc, seconds, log, outputs, finished_at`)은 **필드 추가만**(삭제 금지)으로 호환.
+
+### 3-3. 핸드오프 규약 (누가 누구에게)
+
+```
+주열님 ─(말/사진)→ 금떵이 ─ order_v1 초안 ─→ [intake]
+[intake] ─→ 클로드: 설계 문서 + 테스트 계약 작성(≤10턴)
+         ─→ 무료 체인: 구현·테스트 통과까지 반복(최대 2회)
+         ─→ (2회 실패) 클로드 최소 패치
+         ─→ 뮤즈/버드: 검토 의견(차단 아님, severity=warn)
+         ─→ 게이트(gate_v1) PASS ─→ 주열님 승인 ─→ publish lane
+```
+- **게이트 FAIL이면 어떤 모델도 우회 금지.** 우회 요청은 `needs_human`으로 올린다.
+- **한 작업 = 한 주인(lease 소유자)**. 두 모델이 같은 `id`를 동시에 쓰지 못한다(기존 lease 규칙 재사용). 코드 레인 커밋·push는 워커가 `git_push.lock` 안에서만.
+- **금지(전 모델 공통, 기존 CLAUDE.md 계승)**: `studio/.env`·`queue/`(워커 전용 쓰기)·`chrome_*_profile/`·`models_*`·`tts_venv/`·`external_studios/`·`kits/`·토큰 파일 접근/출력/커밋.
+- **대화 규약**: 채팅 머리말을 정식화 — `[금떵이]`(기획)·`[클로드]`(읽기 전용 문의)·`[작업]`(큐 접수)·`[검토]`(버드·뮤즈 의견, 신규)·`[승인]`(주열님 발행 컨펌, 신규). **접두어 하나 = 라우팅 하나**.
+
+### 3-4. 모델별 논의 공간
+
+| 공간 | 용도 | 비고 |
+|---|---|---|
+| 채팅방 `issues/1` | 전 구성원 공용·진행 보고 | 공개 → 비밀 금지. 길어지면 월별 이슈 분리 검토 |
+| `docs/specs/NNN_*.md` | 설계 논의의 결론(클로드 작성) | 단일 진실 |
+| `docs/reviews/` (기존 폴더, 현재 거의 비어 있음) | 버드·뮤즈 검토 의견 | 이름 규칙 `NNN_<role>_review.md` |
+| `queue/ledger/events.jsonl` | 결정·상태 전이 기록 | 기계용 |
+| `chat/log/` | 채팅 원문 로컬 미러 | 2-4 참조 |
+
+---
+
+## 4장. 단계별 이행 로드맵 (운영 중단 0)
+
+**공통 안전장치**: ① 항상 *추가*부터, 삭제·이동은 마지막 ② 기존 파일 형식 변경 금지(필드 추가만) ③ 각 Phase 끝에 기존 워커 정상(heartbeat·pending 0) 확인 ④ 모든 코드 변경은 CLAUDE.md 원칙대로 *스펙+테스트 계약은 클로드, 구현은 무료 체인* ⑤ 한 Phase는 코드 레인 지시서로 쪼개 `queue/orders`에 `# lane: code`로 투입.
+
+### Phase 1 — "이름 붙이기" (읽기·문서·관측만, 위험 거의 0)
+| # | 작업 | 산출 | 위험 |
+|---|---|---|---|
+| 1-1 | `CLAUDE.md`·`AGENTS.md`의 `shorts-queue\orders` 안내를 "정답 = `queue/orders`, 드라이브는 첨부 우편함"으로 정정 | 문서 2건 | 없음 |
+| 1-2 | 스키마 4종 JSON Schema 파일 추가(`docs/schemas/{order,scene,publish,gate}_v1.json`) + 예시 | 문서·샘플 | 없음(실행 코드 미사용) |
+| 1-3 | `queue/ledger/events.jsonl` **쓰기 전용 어댑터**(`emit_event()`)를 `studio/alerts.py` 옆에 추가, 워커 전이 지점 3곳(집음·완료·dead_letter)에만 호출. 예외 삼킴 | 모듈 1+테스트 | 낮음(실패해도 본 흐름 무영향) |
+| 1-4 | 관제탑에 `events.jsonl` 읽기 소스 1개 추가 | `control_tower_mvp/sources/` 1파일 | 낮음(읽기 전용) |
+| 1-5 | 접두어(`[검토]`·`[승인]`) 문서화, 채팅 미러 로컬(gitignore) 저장 | 문서+소규모 | 낮음 |
+**완료 기준**: 새 작업 1건이 events.jsonl에 시작→완료로 찍히고, 기존 결과·알림이 그대로.
+
+### Phase 2 — "봉투 씌우기" (새 규격을 기존 부품에 어댑터로 연결)
+| # | 작업 | 위험 |
+|---|---|---|
+| 2-1 | `gate_v1` 래퍼: `check_shorts_order`·`anti_ai_check`·`audio_mastering`·`video_precheck` 반환을 `gate_v1`로 감싸 `queue/gates/`에 저장(기존 호출 시그니처 유지) | 낮음 |
+| 2-2 | `publish_v1` 집계기: `rendered/*_upload_report.json`·`blog_auto/ledger.jsonl`·`naver_clip_upload_report.json`을 **읽기만** 해서 `queue/publish/<video_id>.json` 생성(역방향 쓰기 없음) | 낮음 |
+| 2-3 | `order_v1` 수용: `direct_run`이 `order_v1(lane=video)`도 받도록 별칭 추가(기존 `direct_run_v1` 그대로 통과) + 코드 레인 `lane` 필드 인식 | 중간(워커 검증부 수정 → 테스트 계약 선행 필수) |
+| 2-4 | 3D 어댑터: `lane:"3d"` 항목 ↔ `live_macro_bridge/inbox` 변환, `catalog://` 읽기 해석기 | 중간(3d-studio는 별도 트랙, 읽기부터) |
+| 2-5 | 알림 통합: `alerts.emit` → `notify`(severity=block만) 연결, kind 신규 5종 추가 | 중간(알림 폭주 방지: 기존 60분 1회 규칙 유지) |
+| 2-6 | `heartbeat_v1` 일반화: 채팅 워커·블로그에 하트비트 추가 | 낮음 |
+**완료 기준**: 영상 1편이 order→gate→publish가 `video_id` 하나로 조회되고, 관제탑에서 한 화면에 보임. 이 기간 기존 업로더·워커 코드 경로는 **그대로** 동작.
+
+### Phase 3 — "정리·단일화" (Phase 2가 2주 이상 안정일 때만)
+| # | 작업 | 전제 |
+|---|---|---|
+| 3-1 | 창구 단일화 강제: 드라이브 브리지 직접 실행 경로 제거(가져오기만 유지), `docs/orders` → `docs/examples/orders` 이동 | 드라이브 경유 직접 실행 0건 확인 |
+| 3-2 | 네이버 클립 업로더 2벌 → `studio/uploaders/` 1벌, `tools/` 쪽은 얇은 호출 래퍼 | 양쪽 호출처 grep 전수 + 테스트 |
+| 3-3 | 워치독 3종 → 1종(`studio/queue/watchdog.py`)으로 정본화, 나머지 폐기 | 예약 작업 등록 현황 직접 확인 후 주열님 승인 |
+| 3-4 | 에피소드 복제 파일(`shorts_*`, `thumb_*`, `finalize_auto_*`) → `shorts_issue_json` + 주문서로 치환 | 에피소드별 렌더 결과 동일성 비교 |
+| 3-5 | `publish_*` 8개 모듈 → 발행 레인 하나의 진입점으로 정리 | `publish_bundle` 종료코드 규약 보존 |
+| 3-6 | 일회성 `.bat` 99개 분류(현행/폐기 후보 목록만 먼저) | 삭제는 목록 승인 후 |
+**완료 기준**: 새 모델이 와도 "`queue/orders`에 `order_v1`을 넣고 `result_v1`을 받는다" 한 줄로 온보딩된다.
+
+### 롤백 규칙
+- Phase 1·2는 *추가*만이므로 해당 어댑터 호출 한 줄을 지우면 원복. 
+- Phase 3의 이동·삭제는 **git 커밋 1개 = 변경 1개**로 쪼개 `git revert` 가능하게 한다. `queue/dead_letter/archived/`처럼 옮겨도 `state.json`은 건드리지 않는 기존 규칙 준수.
+
+---
+
+## 5장. 주열님께 확인받을 결정 (코딩 전 필수)
+
+1. **버드·뮤즈**: 어떤 모델/도구이며 어느 창구로 일하나요? (저장소에서 구현체 확인 불가)
+2. **채팅 로컬 미러**를 git에 올릴까요? (공개 리포 → 기본은 올리지 않음 권장)
+3. **드라이브 브리지**(`G:\내 드라이브\shorts-queue`)를 언제 "첨부 전용"으로 내릴까요? 지금도 쓰는 흐름이 있으면 Phase 3까지 병행.
+4. **Remotion·StoryGen·텍스처 처리기**의 실제 위치(이 문서는 추정 표시): `D:\storygen-studio`가 맞는지, Remotion은 `tools/overlay`가 맞는지.
+5. **워치독 등록 현황**(`shorts-queue-watchdog` 1분)을 PC에서 직접 확인해 주세요(`Get-ScheduledTask`). 문서만으로 판정 불가.
+
+## 6장. 부록 — 이번 조사에서 확인한 사실 vs 못 한 것
+
+- **확인함**: 큐 폴더 구조·`state.json` 스키마·lease·워치독 3종·`alerts` kind 목록·`direct_run_v1` 계약·`publish_bundle` 단계·종료코드·`quality_gate` 차단 조건·채팅워커 동작/접두어·3D live_macro 큐 구조·`toolchain.json` 핀·카탈로그 위치·`studio/worker.py`의 `shorts-queue` 후보 이름.
+- **못 함/추정**: 스케줄러 실제 등록 여부, 드라이브 폴더 내용, 버드·뮤즈 구현체, Remotion·텍스처 처리기 전용 모듈, 각 `publish_*` 간 정확한 호출 순서(파일 머리말만 확인), 품질 게이트별 현재 임계 수치의 전수 대조.
