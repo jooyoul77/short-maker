@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #7861041931에서 접수)
+
+(주열님 승인 — 2단계 통합 프레임워크 Phase 1 테스트계 착수)
+① 설계서 3종(`UNIFIED_FRAMEWORK_PLAN.md`, `STANDARD_CODE_ARCHITECTURE.md`, `MODEL_CODING_GUIDELINES.md`) 완료 확인했습니다. 주열님이 **Phase 1 진행 승인**하셨습니다.
+② 앞서 클로드가 물은 확인 사항 회신:
+  1) 패키지명 `sm/`: **승인(`sm/` 그대로 진행)**.
+  2) 스케줄러 등록 목록 · Remotion 위치 · `none_ref` DB 사용 여부: §16 자율 권한으로 집 PC 로컬에서 직접 확인해 정리·결정하고 설계서에 기록해 주세요.
+③ **Phase 1 실행 범위 (테스트계 전용 · 오늘 18:30 저녁 프로덕션 실행 경로는 절대 건드리지 말 것)**:
+  1) **테스트계 → QA계 분리 환경** 먼저 세팅(테스트계 실행·외부 공개 발행은 완전 차단).
+  2) **`sm/` 표준 패키지 뼈대** 생성 + `MODEL_CODING_GUIDELINES.md` 기준 **코딩 라우트 · `handoff_context.json` 실패 인계** · **`plugins/rtk`(토큰 절약 TOP1)** 연결.
+  3) **안정화 3종** 우선 구현: **3단계 PASS 상태 파일(`state.json`) → `pre-commit` 훅 → TTS 해시 캐시**.
+  4) **검증 & 보고**: `pytest` 전체 통과 + 테스트계에서 **외부 발행 없는 로컬 Remotion 샘플 1편** 렌더·품질 게이트 통과 확인 후 결과(테스트 수·소요시간·이상 유무)를 보고해 주세요. 이상 없으면 다음 단계로 프로덕션 이전을 진행합니다.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
