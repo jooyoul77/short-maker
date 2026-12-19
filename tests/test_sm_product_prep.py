@@ -80,3 +80,49 @@ def test_qa_catches_missing_downside(env, monkeypatch):
 
 def test_cli_product_prep(env):
     assert cli.main(["product-prep", "x1"]) == 0
+
+
+# ───────── 훅 가격 정합성 게이트 (short_27: "5만원 이하" vs 최저가 201,520원) ─────────
+def _cands(*pairs):
+    return {"candidates": [{"type": t, "score": 1.0, "count": 1, "examples": ex} for t, ex in pairs]}
+
+
+def _raw(price):
+    return {"id": "p1", "name": "워셔블 카본매트", "specs": {"크기": "60cm"}, "price_min": price,
+            "reviews": {"cons": ["무겁다"], "safety": []}, "competitor_videos": []}
+
+
+def test_price_conflicts_detection():
+    pc = product_brief.price_conflicts
+    assert pc("5만원 이하로 끝", 201520)
+    assert pc("3천원대 매트", 201520)
+    assert not pc("5만원 이하로 끝", 49800)
+    assert not pc("20만원대 매트", 201520)
+    assert pc("20만원 미만", 201520)  # 201,520 은 20만 미만이 아님
+    assert not pc("문제 3가지", 201520) and not pc("5만원 이하", None)
+
+
+def test_brief_falls_back_to_next_hook():
+    h = _cands(("number", ["5만원 이하 매트 3개"]), ("compare", ["이거랑 저거 뭐가 다를까"]))
+    b = product_brief.build(_raw(201520), h)
+    assert b["hook_type"] == "compare" and b["hook_check"]["status"] == "fallback"
+    assert "5만원" not in b["slots"][0]["line"]
+
+
+def test_brief_rewrites_when_all_hooks_conflict():
+    h = _cands(("number", ["5만원 이하 매트 3개"]), ("pain", ["3천원대 매트"]))
+    b = product_brief.build(_raw(201520), h)
+    assert b["hook_check"]["status"] == "rewritten"
+    assert "201,520원" in b["slots"][0]["line"] and not product_brief.price_conflicts(b["slots"][0]["line"], 201520)
+
+
+def test_qa_blocks_hook_price_mismatch(env, monkeypatch):
+    from sm.artifacts import gates
+    h = _cands(("number", ["5만원 이하 매트 3개"]))
+    b = product_brief.build(_raw(201520), h)
+    b["slots"][0]["line"] = "5만원 이하 매트 3개"  # 폴백·재작성을 우회한 오염 시안
+    d = env / "adir"
+    d.mkdir()
+    (d / "brief.json").write_text(json.dumps(b, ensure_ascii=False), encoding="utf-8")
+    errs = gates.check_brief(d, {"title_candidates": ["x"]})
+    assert any("가격 불일치" in e for e in errs)

@@ -2,10 +2,67 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 SLOTS = [("L1", "훅", 0, 3), ("L2", "문제 심화", 3, 9), ("L3", "증거", 9, 24),
          ("L4", "단점 선공개", 24, 33), ("L5", "추천·비추천", 33, 40), ("L6", "아웃트로+CTA", 40, 45)]
+
+
+# 가격 상한·범위 표현: "5만원 이하", "3천원대", "10만 원 미만" (수식어가 붙은 것만 주장으로 본다)
+PRICE_CLAIM = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(만|천)?\s*원?\s*(이하|미만|이내|대|안팎)")
+
+
+def _claim_won(num: str, unit: str | None) -> float:
+    return float(num.replace(",", "")) * {"만": 10000, "천": 1000, None: 1}[unit]
+
+
+def price_conflicts(line: str, price_min: int | None) -> list[str]:
+    """훅 문장의 가격 상한/범위 주장이 실제 최저가와 어긋나면 해당 표현 목록. 최저가 없으면 검증 불가라 빈 목록."""
+    if not price_min:
+        return []
+    bad = []
+    for m in PRICE_CLAIM.finditer(line or ""):
+        v = _claim_won(m.group(1), m.group(2))
+        if not m.group(2) and v < 1000:  # "3대"처럼 단위 없는 작은 수는 가격 표현이 아니다
+            continue
+        kind = m.group(3)
+        if kind in ("이하", "이내", "안팎"):
+            ok = price_min <= v * (1.1 if kind == "안팎" else 1)
+        elif kind == "미만":
+            ok = price_min < v
+        else:  # N천원대·N만원대 = [v, 다음 자릿수 직전]
+            span = 10000 if m.group(2) == "만" else 1000
+            ok = v <= price_min < v + span
+        if not ok:
+            bad.append(m.group(0))
+    return bad
+
+
+def safe_hook(line: str, price_min: int | None) -> str:
+    """② 충돌 표현을 실제 최저가 표기로 바꾼다(숫자·단위 외 문구는 유지)."""
+    return PRICE_CLAIM.sub(f"{price_min:,}원부터" if price_min else "", line)
+
+
+def pick_hook(cands: list[dict], recent: list[str], price_min: int | None, name: str) -> tuple[dict, str, dict]:
+    """①다음 순위 훅 폴백 → ②최저가 기준 재작성 → ③끝까지 충돌이면 blocked 표시(QA 가 차단)."""
+    order = [c for c in cands if c["type"] not in recent] + [c for c in cands if c["type"] in recent]
+    first = order[0]
+    first_ex = (first["examples"] or [name])[0]
+    chk = {"status": "ok", "min_price": price_min, "conflicts": []}
+    for c in order:
+        for ex in (c["examples"] or [name]):
+            bad = price_conflicts(ex, price_min)
+            if not bad:
+                if ex != first_ex:
+                    chk = {"status": "fallback", "min_price": price_min, "conflicts": price_conflicts(first_ex, price_min),
+                           "original": first_ex, "from_type": first["type"]}
+                return c, ex, chk
+    fixed = safe_hook(first_ex, price_min)
+    bad = price_conflicts(fixed, price_min)
+    chk = {"status": "blocked" if bad else "rewritten", "min_price": price_min,
+           "conflicts": price_conflicts(first_ex, price_min), "original": first_ex}
+    return first, fixed, chk
 
 
 def _spec_line(specs: dict, n: int = 3) -> str:
@@ -18,12 +75,11 @@ def build(raw: dict, hooks: dict, recent_types: list[str] | None = None) -> dict
     if not cands:
         raise ValueError("훅 후보 없음")
     recent = (recent_types or [])[-5:]
-    pick = next((c for c in cands if c["type"] not in recent), cands[0])
     name, specs = raw["name"], raw["specs"]
     con = raw["reviews"]["cons"][0]
     safety = raw["reviews"].get("safety", [])
     price = raw.get("price_min")
-    hook_ex = pick["examples"][0] if pick["examples"] else name
+    pick, hook_ex, hook_check = pick_hook(cands, recent, price, name)
     from sm.analyzers import video_axes
     vs = video_axes.summarize(raw.get("competitor_videos", []))
     avg_cut = (vs or {}).get("avg_cut_sec") or None
@@ -43,7 +99,7 @@ def build(raw: dict, hooks: dict, recent_types: list[str] | None = None) -> dict
             "hook_candidates": [c["type"] for c in cands], "title_candidates": [
                 f"{name} {list(specs.values())[0]}, 써보니", f"{name} 단점까지 솔직하게", f"{name} 사기 전 3가지"],
             "slots": [{"slot": s, "label": l, "start": a, "end": b, **slots[s]} for s, l, a, b in SLOTS],
-            "facts": {"specs": specs, "price_min": price, "safety": safety}}
+            "hook_check": hook_check, "facts": {"specs": specs, "price_min": price, "safety": safety}}
 
 
 def to_markdown(brief: dict) -> str:

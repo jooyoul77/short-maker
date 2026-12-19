@@ -120,6 +120,9 @@ def check_brief(adir: Path, meta: dict) -> list[str]:
         errs.append("L4 단점 선공개('다만') 없음")
     if "설명란" in slots["L1"]["line"] or "고정댓글" in slots["L1"]["line"]:
         errs.append("L1 에 CTA 금지")
+    from sm.engines.product_brief import price_conflicts
+    for c in price_conflicts(slots["L1"]["line"], (b.get("facts") or {}).get("price_min")):
+        errs.append(f"L1 훅 가격 불일치: '{c}' vs 최저가 {b['facts']['price_min']:,}원")
     if "설명란" not in slots["L6"]["line"]:
         errs.append("L6 CTA(설명란·고정댓글) 없음")
     if slots["L6"]["end"] != 45:
