@@ -10418,29 +10418,38 @@
     "qk_69d521b3949ead78": {
       "name": "short_25_order.json",
       "kind": "order",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:26384:2026-12-18T04:09:45",
-        "pid": 26384,
-        "acquired_at": "2026-12-19 18:41:03",
-        "expires_at": "2026-12-19 18:51:03",
-        "renewed_at": "2026-12-19 18:41:03"
-      },
+      "lease": null,
       "created_at": "2026-12-19 18:40:50",
-      "updated_at": "2026-12-19 18:41:03",
+      "updated_at": "2026-12-19 18:44:50",
       "pending_since": "2026-12-19 18:40:50",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 222,
+        "log": "D:\\shorts-maker\\output\\worker\\worker.log",
+        "outputs": [
+          "heartbeat.json",
+          "lint_shaver_v1_cover.png",
+          "lint_shaver_v1_final.mp4",
+          "lint_shaver_v1_meta.txt",
+          "lint_shaver_v1_order.json",
+          "lint_shaver_v1_report.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-19 18:44:50"
+      },
       "source": "drive-import",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-19 18:14:21"
+    "last_success_at": "2026-12-19 18:44:50"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
