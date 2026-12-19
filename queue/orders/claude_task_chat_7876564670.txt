@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #7876564670에서 접수)
+
+목적: 2026-12-20 08:00 `blog_auto` (`blogger_0800`) 초안 미도착 원인 확인 및 초안 공유
+
+지시사항:
+1. 집 PC 로컬에서 `blog_auto/state/status.json` 및 `output/blog_auto/drafts/20261220_blogger_0800/` (또는 `blog_drafts/`) 생성 여부를 확인해 주세요.
+2. Windows 작업 스케줄러의 `blog_auto` 태스크가 활성 상태인지, 오늘 08:00 전후 실행 로그/에러(`review_failed` 등)가 있는지 확인해 주세요.
+3. 만약 `autopublish: false` 상태에서 로컬에 초안(`manuscript.md`)이 이미 생성돼 있다면 본문·제목·SEO 점수·차단/경고 여부를 요약해 이 이슈에 보고해 주세요. (외부 발행은 하지 마세요.)
+4. 만약 오늘 08:00 실행 자체가 빠졌다면 원인만 먼저 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
