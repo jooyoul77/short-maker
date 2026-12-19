@@ -5,6 +5,8 @@ import json
 import re
 from pathlib import Path
 
+from sm.engines.price_range import to_range
+
 SLOTS = [("L1", "훅", 0, 3), ("L2", "문제 심화", 3, 9), ("L3", "증거", 9, 24),
          ("L4", "단점 선공개", 24, 33), ("L5", "추천·비추천", 33, 40), ("L6", "아웃트로+CTA", 40, 45)]
 
@@ -41,7 +43,7 @@ def price_conflicts(line: str, price_min: int | None) -> list[str]:
 
 def safe_hook(line: str, price_min: int | None) -> str:
     """② 충돌 표현을 실제 최저가 표기로 바꾼다(숫자·단위 외 문구는 유지)."""
-    return PRICE_CLAIM.sub(f"{price_min:,}원부터" if price_min else "", line)
+    return PRICE_CLAIM.sub(f"{to_range(price_min)}부터" if price_min else "", line)
 
 
 def pick_hook(cands: list[dict], recent: list[str], price_min: int | None, name: str) -> tuple[dict, str, dict]:
@@ -90,7 +92,7 @@ def build(raw: dict, hooks: dict, recent_types: list[str] | None = None) -> dict
         "L3": {"line": _spec_line(specs), "note": "실측 facts 그대로, 컷당 1정보; 끝에 설명란 소프트 CTA(자막만)" + tempo + (f"; 자막 초당 {vs['caption_cps']}자 안팎" if vs and vs.get("caption_cps") else "")},
         "L4": {"line": f"다만 {con}", "note": "단점 선공개 + 대처 1줄" + (f"; 안전주의: {safety[0]}" if safety else "")},
         "L5": {"line": "이런 분께 추천, 이런 분은 패스", "note": "양면 소구, 추천 1개"},
-        "L6": {"line": "자세한 건 설명란·고정댓글에", "note": "하드 CTA 1회" + (f"; 최저가 {price:,}원" if price else "")},
+        "L6": {"line": "자세한 건 설명란·고정댓글에", "note": "하드 CTA 1회" + (f"; 가격대 {to_range(price)}(정확한 최저가는 meta.txt 에만)" if price else "")},
     }
     for sl in SLOTS:  # 슬롯별 권장 컷 수 = 슬롯 길이 ÷ 경쟁 평균 컷 길이
         if avg_cut:
@@ -99,7 +101,7 @@ def build(raw: dict, hooks: dict, recent_types: list[str] | None = None) -> dict
             "hook_candidates": [c["type"] for c in cands], "title_candidates": [
                 f"{name} {list(specs.values())[0]}, 써보니", f"{name} 단점까지 솔직하게", f"{name} 사기 전 3가지"],
             "slots": [{"slot": s, "label": l, "start": a, "end": b, **slots[s]} for s, l, a, b in SLOTS],
-            "hook_check": hook_check, "facts": {"specs": specs, "price_min": price, "safety": safety}}
+            "hook_check": hook_check, "facts": {"specs": specs, "price_min": price, "price_range": to_range(price) if price else None, "safety": safety}}
 
 
 def to_markdown(brief: dict) -> str:
@@ -116,4 +118,9 @@ def write_bundle(brief: dict, out: Path) -> dict:
     meta = {"title": brief["title_candidates"][0], "title_candidates": brief["title_candidates"],
             "kind": "brief", "hook_type": brief["hook_type"], "product_id": brief["product_id"]}
     (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    f = brief.get("facts") or {}
+    txt = [f"제목: {meta['title']}", f"영상 표기 가격대: {f.get('price_range') or '-'}"]
+    if f.get("price_min"):
+        txt.append(f"최저가(확인일 기준 {f['price_min']:,}원) — 정확한 가격은 설명란·고정댓글·리틀리 배지에만 사용")
+    (out / "meta.txt").write_text("\n".join(txt) + "\n", encoding="utf-8")
     return meta

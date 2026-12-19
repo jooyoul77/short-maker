@@ -113,7 +113,7 @@ def test_brief_rewrites_when_all_hooks_conflict():
     h = _cands(("number", ["5만원 이하 매트 3개"]), ("pain", ["3천원대 매트"]))
     b = product_brief.build(_raw(201520), h)
     assert b["hook_check"]["status"] == "rewritten"
-    assert "201,520원" in b["slots"][0]["line"] and not product_brief.price_conflicts(b["slots"][0]["line"], 201520)
+    assert "20만 원대부터" in b["slots"][0]["line"] and "201,520" not in b["slots"][0]["line"] and not product_brief.price_conflicts(b["slots"][0]["line"], 201520)
 
 
 def test_qa_blocks_hook_price_mismatch(env, monkeypatch):

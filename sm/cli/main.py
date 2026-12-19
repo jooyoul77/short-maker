@@ -155,6 +155,26 @@ def cmd_blog_audit(a) -> int:
     return 0
 
 
+def cmd_youtube_audit(a) -> int:
+    """기발행 쇼츠 품절·가격변동 패치안(드라이런). --src=영상 스냅샷 JSON. 영상 삭제 없음, --apply 는 라이브 미연결."""
+    from sm.artifacts.store import root as artifact_root
+    from sm.engines import youtube_audit as ya
+    if a.apply:
+        print("BLOCKED: 유튜브·리틀리 라이브 반영은 1탭 컨펌 후 별도 경로로만 합니다(sm 레일은 드라이런 전용).")
+        return 2
+    if not a.src:
+        print("FAIL: --src 영상 스냅샷 JSON 필요")
+        return 1
+    try:
+        res = ya.audit(ya.load_videos(a.src))
+    except (ValueError, OSError, KeyError) as e:
+        print("FAIL:", e)
+        return 1
+    paths = ya.save(res, artifact_root())
+    print(f"영상 {res['checked']} · 문제 {len(res['findings'])} · 패치 {len(res['patches'])}", paths)
+    return 0
+
+
 def cmd_state(_a) -> int:
     s = PassState(OUT / "state.json", _sha())
     print(json.dumps(s.data, ensure_ascii=False, indent=2))
@@ -163,7 +183,7 @@ def cmd_state(_a) -> int:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="sm")
-    ap.add_argument("cmd", choices=["qa", "sample", "state", "mark", "product", "econ", "blog", "product-prep", "blog-prep", "littly-audit", "blog-audit"])
+    ap.add_argument("cmd", choices=["qa", "sample", "state", "mark", "product", "econ", "blog", "product-prep", "blog-prep", "littly-audit", "blog-audit", "youtube-audit"])
     ap.add_argument("stage", nargs="?")
     ap.add_argument("result", nargs="?", choices=["pass", "fail"])
     ap.add_argument("--note")
@@ -174,7 +194,7 @@ def main(argv=None) -> int:
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--preflight", action="store_true")
     a = ap.parse_args(argv)
-    return {"qa": cmd_qa, "sample": cmd_sample, "state": cmd_state, "mark": cmd_mark, "product": cmd_product, "econ": cmd_econ, "blog": cmd_blog, "product-prep": cmd_product_prep, "blog-prep": cmd_blog_prep, "littly-audit": cmd_littly_audit, "blog-audit": cmd_blog_audit}[a.cmd](a)
+    return {"qa": cmd_qa, "sample": cmd_sample, "state": cmd_state, "mark": cmd_mark, "product": cmd_product, "econ": cmd_econ, "blog": cmd_blog, "product-prep": cmd_product_prep, "blog-prep": cmd_blog_prep, "littly-audit": cmd_littly_audit, "blog-audit": cmd_blog_audit, "youtube-audit": cmd_youtube_audit}[a.cmd](a)
 
 
 if __name__ == "__main__":

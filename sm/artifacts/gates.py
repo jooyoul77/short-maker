@@ -43,8 +43,20 @@ def check_shorts(adir: Path, meta: dict) -> list[str]:
     if not (adir / "cover.png").is_file():
         errs.append("커버 없음")
     errs += _banned(json.dumps(meta, ensure_ascii=False))
+    errs += _exact_price_errs(meta)
     if not meta.get("title_candidates"):
         errs.append("title_candidates 없음")
+    return errs
+
+
+def _exact_price_errs(meta: dict, lines: list | None = None) -> list[str]:
+    """영상 노출 텍스트(커버 제목·후보·음성·자막 대본)에 정확한 가격 금지 — meta.txt·리틀리 배지만 허용."""
+    from sm.engines.price_range import violations
+    errs = violations("제목", str(meta.get("title") or ""))
+    for t in meta.get("title_candidates") or []:
+        errs += violations("제목 후보", str(t))
+    for ln in lines if lines is not None else [str(x) for x in (meta.get("tts_plan") or [])]:
+        errs += violations("대본", str(ln))
     return errs
 
 
@@ -130,6 +142,7 @@ def check_brief(adir: Path, meta: dict) -> list[str]:
     if not b.get("facts", {}).get("specs"):
         errs.append("실측 스펙 facts 없음")
     errs += _banned(json.dumps(b, ensure_ascii=False))
+    errs += _exact_price_errs(meta, [str(s.get("line", "")) for s in b.get("slots", [])])
     if not meta.get("title_candidates"):
         errs.append("title_candidates 없음")
     return errs

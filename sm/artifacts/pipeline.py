@@ -84,7 +84,7 @@ def build_brief(aid: str, seed_path: Path | None = None, recent_types: list[str]
     meta = product_brief.write_bundle(brief, a.dir)
     (a.dir / "hooks.json").write_text(json.dumps(hooks, ensure_ascii=False, indent=2), encoding="utf-8")
     meta["raw_path"] = str(raw_path)
-    return a.create("brief", ["brief.json", "brief.md", "hooks.json", "meta.json"], meta)
+    return a.create("brief", ["brief.json", "brief.md", "hooks.json", "meta.json", "meta.txt"], meta)
 
 
 def _load_seed(seed_path, default_name: str, fetch) -> dict:
