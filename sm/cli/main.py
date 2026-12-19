@@ -87,7 +87,12 @@ def cmd_product_prep(a) -> int:
     os.environ.setdefault("SM_ENV", "test")
     from sm.artifacts import pipeline as p
     try:
-        d = p.build_brief(a.stage or "sample", a.src)
+        fetch = None
+        if a.live:
+            from sm.collectors import web_fetch
+            tgt = a.keyword or a.stage
+            fetch = lambda _pid: web_fetch.product_fetch(tgt)  # noqa: E731
+        d = p.build_brief(a.stage or "sample", a.src, fetch=fetch)
     except (PermissionError, ValueError) as e:
         print("BLOCKED/FAIL:", e)
         return 1
@@ -101,7 +106,11 @@ def cmd_blog_prep(a) -> int:
     os.environ.setdefault("SM_ENV", "test")
     from sm.artifacts import pipeline as p
     try:
-        d = p.build_blog_brief(a.stage or "sample", a.src, a.keyword)
+        fetch = None
+        if a.live:
+            from sm.collectors import web_fetch
+            fetch = lambda kw: web_fetch.blog_fetch(kw)  # noqa: E731
+        d = p.build_blog_brief(a.stage or "sample", a.src, a.keyword, fetch=fetch)
         os.environ["SM_ENV"] = "qa"
         d = p.qa(a.stage or "sample")
     except (PermissionError, ValueError, RuntimeError) as e:
@@ -125,6 +134,7 @@ def main(argv=None) -> int:
     ap.add_argument("--note")
     ap.add_argument("--src")
     ap.add_argument("--keyword")
+    ap.add_argument("--live", action="store_true", help="실수집 어댑터(공개 웹) 사용")
     ap.add_argument("--preflight", action="store_true")
     a = ap.parse_args(argv)
     return {"qa": cmd_qa, "sample": cmd_sample, "state": cmd_state, "mark": cmd_mark, "product": cmd_product, "econ": cmd_econ, "blog": cmd_blog, "product-prep": cmd_product_prep, "blog-prep": cmd_blog_prep}[a.cmd](a)

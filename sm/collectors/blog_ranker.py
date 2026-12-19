@@ -48,11 +48,14 @@ def analyze_post(post: dict) -> dict:
 
 def collect(bid: str, keyword: str, seed: dict, fetch: Callable[[str], dict] | None = None) -> dict:
     """seed(로컬) + 선택 fetch(검색 수집 어댑터) → 상위 10위 분석 문서."""
-    src = {**seed, **(fetch(keyword) if fetch else {})}
+    extra = dict(fetch(keyword)) if fetch else {}
+    warnings = list(extra.pop("warnings", []))
+    src = {**seed, **extra}
     posts = sorted(src.get("posts", []), key=lambda p: p.get("rank") or 99)[:TOP_N]
     return {"schema": "sm_blog_bench_v1", "id": bid, "keyword": keyword, "engine": src.get("engine", "seed"),
             "facts": src.get("facts", {}), "reader_questions": src.get("reader_questions", []),
-            "posts": [analyze_post(p) for p in posts], "collected_at": time.strftime("%Y-%m-%d")}
+            "posts": [analyze_post(p) | {"url": p.get("url", "")} for p in posts], "warnings": warnings,
+            "collected_at": time.strftime("%Y-%m-%d")}
 
 
 def validate(doc: dict) -> list[str]:
@@ -78,7 +81,7 @@ def ingest(bid: str, keyword: str, seed: dict, fetch=None) -> Path:
     doc = collect(bid, keyword, seed, fetch)
     errs = validate(doc)
     if errs:
-        raise ValueError(f"블로그 벤치 raw 검증 실패: {errs}")
+        raise ValueError(f"블로그 벤치 raw 검증 실패: {errs} 수집경고: {doc.get('warnings')}")
     p = raw_root() / f"blog_bench_{bid}.json"
     write_json(p, doc)
     return p

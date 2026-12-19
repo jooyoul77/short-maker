@@ -55,13 +55,14 @@ def validate(doc: dict) -> list[str]:
 def collect(pid: str, seed: dict, fetch: Callable[[str], dict] | None = None) -> dict:
     """seed(로컬) + 선택 fetch(외부 수집 어댑터) → 표준 문서. 가격은 seed.prices 의 최저값."""
     extra = fetch(pid) if fetch else {}
+    warnings = list(extra.pop("warnings", [])) if extra else []
     src = {**seed, **extra}
     prices = [int(p["price"]) for p in src.get("prices", []) if p.get("price")]
     reviews = summarize_reviews(src.get("reviews", []))
     return {"schema": "sm_product_v1", "id": pid, "name": src.get("name", ""),
             "specs": src.get("specs", {}), "price_min": min(prices) if prices else None,
             "prices": src.get("prices", []), "reviews": reviews,
-            "competitor_videos": src.get("competitor_videos", []),
+            "competitor_videos": src.get("competitor_videos", []), "warnings": warnings,
             "collected_at": time.strftime("%Y-%m-%d")}
 
 
@@ -69,7 +70,7 @@ def ingest(pid: str, seed: dict, fetch=None) -> Path:
     doc = collect(pid, seed, fetch)
     errs = validate(doc)
     if errs:
-        raise ValueError(f"제품 raw 검증 실패: {errs}")
+        raise ValueError(f"제품 raw 검증 실패: {errs} 수집경고: {doc.get('warnings')}")
     p = raw_root() / f"product_{pid}.json"
     write_json(p, doc)
     return p
