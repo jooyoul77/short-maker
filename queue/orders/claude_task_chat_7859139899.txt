@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7859139899에서 접수)
+
+① 목표: 현재 우리 통합 프레임워크(`UNIFIED_FRAMEWORK_PLAN.md` + `STANDARD_CODE_ARCHITECTURE.md`)에 **플러그인으로 바로 이식할 수 있는 GitHub 오픈소스 모델 토큰 절약·컨텍스트 압축 도구**를 클로드와 무료/로컬 LLM들이 함께 조사·비교·논의하고 `docs/reports/token_saving_tools_review.md`에 정리한다. (코드 수정 없이 조사·논의 보고서만 작성·push)
+② 조사·비교 기준:
+  1) 실제 GitHub 오픈소스(예: `rtk` 같은 CLI 출력 압축기, 컨텍스트/diff 압축기, AST/코드맵 기반 파일 요약기, 로컬 프롬프트/응답 캐시 프록시 등) 중 **MIT/Apache 등 상업·개인 자동화 무료 라이선스** 위주로 4~6개 선별.
+  2) 우리 구조(`claude -p` 워커 + `fallback_coder` 무료 5단 체인 + `qwen3:14b` 로컬 LLM)에 적용했을 때 **토큰 절감 효과·도입 난이도·오탐/정보 손실 위험·`plugins/` 이식 적합성** 평가.
+  3) 당장 Phase 1~2에서 가장 먼저 붙일 **TOP 1~2 추천**과 제외할 것 명시.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
