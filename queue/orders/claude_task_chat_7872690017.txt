@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #7872690017에서 접수)
+
+주열님 지시: `docs/reports/env_and_release_tools_plan.md` 합의대로 **`env/` 환경 재현 스냅샷**을 생성해 커밋해 주세요. (프로덕션/시스템 설정 변경 없는 **읽기 전용 추출**, 토큰 절약 제1원칙 준수)
+
+### 생성 대상 (`env/`)
+1. **Python 패키지 고정**: `uv.lock` (또는 `uv` 미사용 환경이면 `env/requirements.lock.txt` — `pip freeze`)
+2. **OS 도구 목록**: `winget export -o env/winget.json --accept-source-agreements` (실패 시 설치된 주요 툴 버전 `env/tools_versions.txt` 기록)
+3. **Node / Remotion**: `package-lock.json` 최신 상태 확인 (없으면 경로 확인)
+4. **공용 에셋 매니페스트**: `D:\shared_assets` 내 주요 에셋(정션 대상 모델/폰트/음원 등, 대용량 바이너리 커밋 금지) `sha256`·크기 목록을 `env/assets_manifest.json`으로 저장
+
+### 보고
+- 생성된 파일 목록·용량·`pytest` 훼손 없음 확인 후 이슈 댓글로 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
