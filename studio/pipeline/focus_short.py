@@ -437,6 +437,14 @@ def make_voice(order: dict, work: Path, reuse: bool = False) -> dict:
         if abs(tempo - 1.0) > 1e-3:
             af += f",atempo={tempo:.3f}"
         _run(["-i", str(raw), "-af", af, "-ar", "48000", "-ac", "1", str(trimmed)])
+    max_gap = int(order.get("voice_max_gap_ms", 250) or 0)   # 내부 무음 상한(KPI ⑤): 넘는 무음은 0.2초만 남긴다
+    if max_gap > 0:
+        gapped = work / "voice_gap.wav"
+        _run(["-i", str(trimmed), "-af",
+              f"silenceremove=stop_periods=-1:stop_duration={max_gap / 1000:g}:stop_threshold=-40dB:stop_silence=0.2:detection=peak",
+              "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", str(gapped)])
+        if gapped.exists() and gapped.stat().st_size > 1000:
+            trimmed = gapped
     m = master_announcer_voice(trimmed, out)
     info.update({"mastering": m["filter"], "tempo": tempo, "loudness": measure_loudness(out),
                  "seconds": round(_probe_dur(out), 3), "path": str(out)})
@@ -840,6 +848,15 @@ def make_cover(vis_path: Path, title: str, out: Path) -> Path:
     im = Image.open(vis_path).convert("RGB").resize((W, H))
     font = ImageFont.truetype(str(find_font()), 112)
     lines = [ln for ln in title.split("\n") if ln.strip()][:2]
+    if len(lines) == 1 and " " in lines[0] and font.getlength(lines[0]) > W - 2 * 100:
+        ws = lines[0].split(" ")                      # 한 줄이 넘치면 공백 기준 균형 2줄
+        cut = min(range(1, len(ws)), key=lambda k: abs(font.getlength(" ".join(ws[:k])) - font.getlength(" ".join(ws[k:]))))
+        lines = [" ".join(ws[:cut]), " ".join(ws[cut:])]
+    _meas = ImageDraw.Draw(im)
+    size = 112
+    while size > 60 and max(_meas.textlength(ln, font=font) for ln in lines) + 24 > W - 2 * 100:
+        size -= 4                                     # 좌우 안전 여백 100px(테두리 포함)
+        font = ImageFont.truetype(str(find_font()), size)
     shadow = Image.new("L", (W, H), 0)
     sd = ImageDraw.Draw(shadow)
     d = ImageDraw.Draw(im)
