@@ -15,7 +15,7 @@
 | 워치독 3종 | 3개가 같은 일 | `studio/queue/watchdog.py` 275줄(정본), `scripts/worker_watchdog.py` 250줄(실제 별개 구현), 루트 `watchdog.py` **4줄(정본을 import하는 래퍼)** | 실제 중복은 **정본 vs `worker_watchdog.py` 2벌**. 루트 것은 예약 작업이 경로를 쓸 수 있어 래퍼로 유지 |
 | `publish_*` 8개 | 8개 | `studio/publish_{all,channels,channels_blog,due,mini,run,schedule,status,times}.py` **9개**(합 약 770줄) + `scripts/publish_bundle.py`(868줄) | 총 10개 파일이 "발행"을 말함 → 4절의 `publishers/`로 수렴 |
 | DB 5개 | 5개 | `data/` 에 `viral_radar`·`longform_radar`·`ref_pipeline`·`trends_archive`·`none_ref374`·`none_ref375` **`.db` 6개**(앞 4개 정식, `none_ref*` 2개는 번호가 박힌 실험본 추정) + `state/*.json`·`blog_auto/ledger.jsonl` | 6절에서 `collectors/` 1저장소 + 읽기 호환 뷰로 |
-| 루트 `.bat` | 90여 개 | **110개**(`ls *.bat`), 그 외 `.vbs`/`.ps1` 19개, `msg*.txt`·`phase*.log`·`push*.log` 등 로그·메모 100개 안팎이 루트에 흩어짐 | 7절 `.bat` 전수 분류 + 루트 청소 |
+| 루트 `.bat` | 90여 개 | **110개**(`ls *.bat`), 그 외 `.vbs`/`.ps1` 19개, `msg*.txt`·`phase*.log`·`push*.log` 등 로그·메모 100개 안팎이 루트에 흩어짐 | 7절 `.bat` 전수 분류 → archive 후 **최종 0개** + 루트 청소 |
 | `stats_longform` 복제 | 에피소드별 복제 | `shorts_{02,03,auto_ev,auto_fomc,auto_tax}`, `thumb_{02,03,auto_ev,auto_fomc,auto_jp_rates,auto_tax}`, `finalize_auto_{ev,fomc,tax}`, `episodes_{01,02,03,auto_*}` 등 약 **20개** 파일. 대체 가능한 `shorts_issue_json.py`·`thumb_template.py`가 이미 존재 | 8절 |
 | `tools/` | 실험 파일 | **79개** 중 `selftest_phase*` 13개, `voice_*`·`stats03_*`·`*_test`·`*_ab` 다수, 정식 부품(`git_push_locked.py`, `qwen3_tts_*_worker.py`, `overlay/`) 혼재 | 9절 |
 
@@ -73,9 +73,9 @@ D:\shorts-maker\
 ├─ plugins\                     ← 옵시디언식 이식/삭제 단위 (데이터 폴더, 코드 import 대상 아님)
 │  └─ <name>\ manifest.json + adapter.py(≤150줄) + README.md + selftest.py
 ├─ studio\  ai_gateway\  blog_auto\  stats_longform\  cozy_lofi\  econ_cartoon\  ← 기존 부품(그대로, 점진 흡수)
-├─ archive\                     ← 이동만, 삭제 없음 (bat/·tools/·stats_longform/·scripts/·logs/)
+├─ archive\                     ← 이동만(`bat/` 은 안정 확인 후 최종 삭제) (bat/·tools/·stats_longform/·scripts/·logs/)
 ├─ queue\  state\  data\  rendered\  config\  docs\  tests\            ← 기존 유지
-└─ start.bat  stop.bat  (status.bat)                                   ← 루트 .bat 은 이 3개만
+└─ (루트 .bat 0개)                                                      ← 시작·중지는 `python -m sm daemon …` + 작업 스케줄러/서비스
 ```
 
 ### 2-2. 각 패키지의 책임과 "받는 것/내는 것"
@@ -295,7 +295,7 @@ class Envelope(BaseModel):
 2. 테스트는 **네트워크·GPU·실브라우저 불필요**(CLAUDE.md). 외부 접점은 가짜(fake) 어댑터로 대체.
 3. 파일명 규칙: `tests/test_sm_<패키지>_<모듈>.py`. 한 모듈당 테스트 파일 1개.
 4. 모든 신규 모듈 최소 계약 5항: ① 정상 입출력 ② 모르는 키 거부 ③ 예외가 본 흐름을 막지 않음(해당 시) ④ 플래그 OFF 시 옛 경로 ⑤ 불가침 경로 미접근.
-5. 공통 아키텍처 테스트 `tests/test_arch_rules.py`: 줄 수·import 방향·`core` 의존 0·`.bat` 3개 이하·`archive/` 이동 파일이 `bat list` 대응표에 존재.
+5. 공통 아키텍처 테스트 `tests/test_arch_rules.py`: 줄 수·import 방향·`core` 의존 0·루트 `.bat` 0개(마이그레이션 중엔 `archive/` 미이동 분만 허용, 신규 `.bat` 금지)·`archive/` 이동 파일이 `bat list` 대응표에 존재.
 6. 실행: 평소엔 관련 1~2개 파일만(`studio\.venv\Scripts\python.exe -m pytest tests\<파일> -q`), 공통 뼈대를 고칠 때만 전체.
 
 ### 5-4. 무료/로컬 LLM(`fallback_coder`)이 바로 구현할 수 있는 단위 분해
@@ -342,7 +342,7 @@ class Envelope(BaseModel):
 
 | 서브커맨드 | 대체하는 `.bat`·스크립트 | 비고 |
 |---|---|---|
-| `daemon start|stop|restart|status|install|uninstall` | `0_start_studio`, `24/27/54~56/59`, `26`, `80/81`, `worker_loop`, `register/unregister_watchdog` | 루트 `start.bat`/`stop.bat` 이 이것만 호출 |
+| `daemon start|stop|restart|status|install|uninstall` | `0_start_studio`, `24/27/54~56/59`, `26`, `80/81`, `worker_loop`, `register/unregister_watchdog` | `.bat` 없이 직접 호출·작업 스케줄러/서비스 등록 |
 | `queue pending|retry <id>|dead` | `check_progress`, `50~53_diag_worker*` | |
 | `render <order.json>` | `1_run_pipeline`, `11_render_v2`, `9_final`, `8_redo_clips` | 제품 쇼츠 `focus_short` |
 | `render --job stats|econ|lofi …` | `84_cozy_forest_ep`, `94_cozy_rain_attic_a` | |
@@ -366,8 +366,8 @@ class Envelope(BaseModel):
 
 | 분류 | 파일 | 처리 |
 |---|---|---|
-| **A. 루트에 남김(신규 3개로 대체)** | `0_start_studio`, `check_progress`, `24_restart_worker`, `27_stop_worker` | 기능을 `start.bat`/`stop.bat`/`status.bat` 3개로 흡수. 원본은 래퍼 → 3-7(UFP)에서 archive |
-| **B. 유지(예약 작업 참조, 얇은 래퍼로 전환)** | `41_radar_daily`, `85_ref_batch`, `92_longform_radar`, `run_blog_auto`, `run_kostat_topics`, `run_livingpick_health`, `worker_loop` | 본문을 `python -m sm <sub>` 1줄로 교체, 경로는 **유지**(작업 스케줄러 무수정) |
+| **A. 시작·중지·상태(`.bat` 0개로 대체)** | `0_start_studio`, `check_progress`, `24_restart_worker`, `27_stop_worker` | `python -m sm daemon start|stop|restart|status` + 작업 스케줄러/서비스로만 처리. 새 `.bat` 을 만들지 않는다. 원본은 `archive/bat/` → 최종 삭제 |
+| **B. 예약 작업 참조(임시 얇은 래퍼 → 예약 대상 교체 후 삭제)** | `41_radar_daily`, `85_ref_batch`, `92_longform_radar`, `run_blog_auto`, `run_kostat_topics`, `run_livingpick_health`, `worker_loop` | ① 임시로 본문을 `python -m sm <sub>` 1줄로 교체(경로 유지) → ② `cli daemon install` 이 작업 스케줄러 항목을 `python -m sm <sub>` 직접 호출로 재등록 → ③ 재등록 확인 후 `archive/bat/` → 최종 삭제 |
 | **C. 통합(서브커맨드로 흡수 후 archive)** — 일상 기능 | `1_run_pipeline`, `7_rebuild`, `8_redo_clips`, `9_final`, `11_render_v2`, `14_all_i2v`, `15_batch_dry_run`, `16_batch_run`, `40_radar_batch`, `44_radar_smoke`, `78_coupang_fetch`, `79_channel_subs`, `84_cozy_forest_ep`, `94_cozy_rain_attic_a`, `90_publish_bundle_plan`, `91_publish_bundle_approve`, `93_longform_radar_smoke`, `00_blog_auto_dryrun`, `00_blog_auto_stop`, `00_inventory_refresh`, `run_blog_index_check`, `run_blogger_indexing`, `run_issue_kostat_mapper`, `run_paper_topic_miner`, `run_speed361_probe`, `82_mini_assistant`, `83_mini_assistant_build_exe` | `cli` 대응 서브커맨드가 생긴 뒤 이동 |
 | **D. 통합(설치·등록 계열)** | `3_install_comfyui`, `4_download_models`, `5_start_comfyui`, `6_generate_assets`, `26_install_worker_task`, `42_install_radar_task`, `80_install_watchdog_task`, `81_uninstall_watchdog_task`, `86_install_ref_batch_task`, `register_watchdog`, `unregister_watchdog`, `setup`, `37_pip_ytdlp_and_test`, `18_watch_drive`, `22_watch_drive_bridge` | `cli daemon install`/`plugin enable` 로 흡수, 설치 1회성은 `archive/bat/setup/` |
 | **E. archive — 단계별 push 일회성** | `2_push_git`, `10_push_video`, `12_push_code`, `13_push_phase2`, `17_push_phase3`, `18_push_retry`, `21_push_phase4`, `23_push_phase5`, `25_push_phase6`, `28_push_phase7`, `34_push_phase9`, `36_push_phase10`, `39_push_phase11`, `45_push_phase13_14`, `57_push17b`, `60_push18b`, `62_push19`, `66_push20`, `68_push21`, `70_push22`, `71_push25`, `72_push26_cleanup` | 대체: `tools/git_push_locked.py`(공통 push 락, CLAUDE.md). **이동만** |
@@ -375,7 +375,8 @@ class Envelope(BaseModel):
 | **G. archive — 진단·긴급 조치 일회성** | `29_diag_claude`, `30_diag_claude_task`, `31_diag_cred`, `50_diag_worker`, `51_diag_worker2`, `52_diag_worker3`, `53_diag_worker4`, `diag_run`, `54_kill_old_worker`, `55_restart_via_task`, `56_admin_restart_worker`, `59_admin_restart_worker2`, `73_proc_list`, `74_kill16r`, `75_power_check`, `76_monitor_never`, `77_monitor_restore5` | `cli health`/`daemon restart` 가 대체. 이동만 |
 
 - **합계 검증 규칙**: `tests/test_arch_rules.py` 가 위 7개 분류에 **110개 전부가 정확히 1번씩** 들어있는지(누락·중복 0) 대조한다. (작성 시 스크립트로 실측 대조해 110개 = 110개, 누락·중복 0 확인함. 이후 변동은 이 테스트가 잡는다.)
-- **이동 절차**(UFP 3-6 승계): ① `cli bat list` 대응표 생성 → ② 주열님 승인 → ③ `Get-ScheduledTask` 참조 전수 대조 → ④ 묶음당 `git mv` 1커밋 → ⑤ 예약 참조는 이동 대신 래퍼화. **삭제 금지.**
+- **최종 목표(주열님 지시, 2026-12-19): 루트 `.bat` 0개.** 핵심 `start/stop` 도 남기지 않는다. 시작·중지·재기동은 전부 Python CLI(`python -m sm daemon …`) + Windows 작업 스케줄러/서비스로만 처리한다. 신규 `.bat` 생성 금지.
+- **이동·삭제 절차**(UFP 3-6 승계, 2단계): ① `cli bat list` 대응표 생성 → ② 주열님 승인 → ③ `Get-ScheduledTask` 참조 전수 대조 → ④ 묶음당 `git mv` 1커밋으로 `archive/bat/` 이동(이 단계는 삭제 금지) → ⑤ 예약 참조는 작업 스케줄러 항목을 `python -m sm <sub>` 직접 호출로 재등록한 뒤 이동 → ⑥ 이동 후 대응 서브커맨드·재등록이 안정 확인되면(주열님 승인) `archive/bat/` 을 **최종 삭제**.
 - 루트 기타 정리(같은 방식, 이동만): `msg*.txt`, `phase*.log`, `push*.log`, `*_task.log`, `kill16.log`, `proc_list.log`, `rife_*.log`, `diag_*.log|txt`, `p3.tar` → `archive/root_logs/`. 이미 `.gitignore` 대상인지 먼저 확인(커밋 이력에 없으면 이동 불필요, 로컬 정리만). `install_*_task.ps1`·`*_hidden.vbs` 는 예약이 참조하므로 **유지**.
 
 ---
@@ -467,7 +468,7 @@ class Envelope(BaseModel):
 | S2-11 | `sm/engines/three_d/{queue_adapter,catalog}.py` | `live_macro_bridge/inbox`·두 카탈로그 읽기 | 2-4 | 읽기부터 |
 | S2-12 | `sm/core/daemon/{supervisor,service}.py` | 워커·채팅·블로그·레이더 | 2-15 | 처음엔 `observe`(섀도) |
 | S2-13 | `sm/core/daemon/restart.py` | 워커 `draining`/종료코드 75 | 2-14 | `SHORTS_SELF_RESTART=0` 기본 |
-| S2-14 | `sm/cli.py` 서브커맨드 확장 | `bat list` 가 가리키는 기능들 | 2-13 | 신규 `.bat` 금지 |
+| S2-14 | `sm/cli.py` 서브커맨드 확장 | `bat list` 가 가리키는 기능들 | 2-13 | 신규 `.bat` 금지, 기존 `.bat` 0개로 |
 | S2-15 | `sm/core/health/janitor.py` | 용량·세션 정책 | 2-11·2-12 | 드라이런 2회 후 실삭제 |
 
 완료 기준: 영상 1편이 order→gate→publish 를 `video_id` 하나로 조회, 관제탑 한 화면.
@@ -480,7 +481,7 @@ class Envelope(BaseModel):
 | S3-2 | `scripts/worker_watchdog.py` 고유 기능 이식 → `archive/watchdog/` | 스케줄러 대조 + 주열님 승인 | 3-3 |
 | S3-3 | `studio/publish_*` 9개 → `publishers/schedule/*` 3모듈, 원본은 래퍼 → archive | 호출 관계 grep 첨부, 종료코드 보존 | 3-5 |
 | S3-4 | `stats_longform` 에피소드 복제 → 주문서 치환(에피소드 1개씩) | 렌더 동일성 비교 | 3-4 |
-| S3-5 | 루트 `.bat` 7분류 이동 + `start.bat`/`stop.bat`/`status.bat` 3개 | 대응표 승인, 예약 참조 대조 | 3-6 |
+| S3-5 | 루트 `.bat` 7분류 → `archive/bat/` 이동 후 최종 삭제(루트 0개, 대체 `start/stop` 도 만들지 않음) | 대응표 승인, 예약 참조 대조 | 3-6 |
 | S3-6 | `tools/`·`scripts/three3d_*` 9절 분류대로 archive | 결과가 `docs/` 에 반영됐는지 확인 | — |
 | S3-7 | `data/none_ref37*.db`·`worker.py.bak_*`·`make_shorts.py` 확인 후 archive | D-5·D-6 | — |
 | S3-8 | 창구 단일화(드라이브 직접 실행 제거), `docs/orders` → `docs/examples/orders` | 드라이브 경유 직접 실행 0건 확인 | 3-1 |
