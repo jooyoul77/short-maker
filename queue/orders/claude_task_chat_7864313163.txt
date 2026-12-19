@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #7864313163에서 접수)
+
+(집 PC `C:` 용량 확보 — `pip/uv` 캐시 정리 + `.ollama` 모델 `D:\ollama_models` 이동)
+- 사용자 승인: 아래 두 가지를 안전하게 실행해 `C:` 여유 공간을 확보해 주세요. (**18:30 프로덕션 쇼츠 경로 무변경**)
+  1) **`pip cache purge` + `uv cache clean`** 실행 (약 32.2GB 정리, 설치된 가상환경/패키지는 건드리지 않음).
+  2) **`.ollama` 모델(36.4GB) `D:\ollama_models` 이동**:
+     - 실행 중인 Ollama 프로세스/서비스가 있으면 잠깐 정지한 뒤, `.ollama\models`를 `D:\ollama_models`로 복사·무결성 확인 후 `C:` 원본 정리.
+     - Windows 사용자 환경변수(`[Environment]::SetEnvironmentVariable('OLLAMA_MODELS', 'D:\ollama_models', 'User')`) 영구 등록 + 현재 프로세스에도 반영 후 Ollama 재기동 및 **`ollama list`로 기존 모델 정상 인식** 확인.
+  3) 완료 후 **`C:`·`D:` 남은 용량**과 `ollama list` 결과를 핵심 4줄로 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
