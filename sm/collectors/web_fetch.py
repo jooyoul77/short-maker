@@ -230,6 +230,13 @@ def _card_from(body: str, m: "re.Match", seg_end: int) -> dict:
         k = k.strip("/ ")
         if k and k not in kv and len(kv) < 8:
             kv[k] = v.strip()
+    tags = [re.sub(r"^\[주요특징\]\s*", "", x).strip() for x in text.split(" / ")]
+    tags = [x for x in tags[1:] if x and ":" not in x and len(x) <= 20][:12]
+    if tags and len(kv) < 8:
+        kv["주요특징"] = ", ".join(tags[:5])
+    wash = next((x for x in tags if "세탁" in x), None)
+    if wash and "세탁" not in kv:
+        kv["세탁"] = wash.replace("드럼 ", "드럼")
     return {"name": m.group(2).strip(), "prices": [{"shop": "다나와", "price": min(prices)}] if prices else [], "specs": kv, "text": text}
 
 
@@ -253,10 +260,37 @@ def parse_danawa_cards(html: str, limit: int = 10) -> list[dict]:
 
 
 MIN_SPECS = 2
+META_SPEC_KEYS = ("모델명", "상품명", "제조사", "브랜드", "등록월", "제품번호", "색상")  # 구매 판단에 쓸 수 없는 식별 항목
+
+
+def real_specs(specs: dict) -> dict:
+    return {k: v for k, v in specs.items() if not any(m in k for m in META_SPEC_KEYS)}
 
 
 def _norm(t: str) -> str:
     return re.sub(r"[\s\-_/·,.()\[\]]+", "", t or "").lower()
+
+
+SYN = {"카본": ["탄소", "carbon"], "매트": ["전기요", "전기매트", "장판"], "워셔블": ["세탁", "washable"], "무선": ["코드리스"]}
+
+
+def _tok_hit(tok: str, hay: str) -> bool:
+    """토큰이 본문에 있거나(동의어 포함), 합성어(예: 카본매트)면 구성 요소가 모두 있다."""
+    if tok in hay or any(_norm(a) in hay for a in SYN.get(tok, [])):
+        return True
+    parts = [k for k in SYN if k in tok]
+    return len(parts) >= 2 and "".join(parts) == tok and all(_tok_hit(p, hay) for p in parts)
+
+
+def query_variants(keyword: str) -> list[str]:
+    """다나와 검색어 후보: 원문 → 카테고리어 동의어 치환(카본매트→탄소 전기요) → 전부 치환. 중복 제거, 최대 4개."""
+    cat = {k: SYN[k][0] if k != "매트" else "전기요" for k in ("카본", "매트") if k in SYN}
+    rep = lambda text, keys: re.sub("|".join(keys), lambda m: " " + SYN[m.group(0)][0] + " ", text) if any(k in text for k in keys) else text  # noqa: E731
+    v1 = " ".join(rep(keyword, list(cat)).split())
+    v2 = " ".join(rep(keyword, list(SYN)).split())
+    core = [t for t in v1.split() if t not in ("탄소", "전기요")]
+    v3 = " ".join([t for t in v1.split() if t in ("탄소", "전기요")] + core)
+    return list(dict.fromkeys(q for q in (keyword, v1, v3, v2) if q))[:4]
 
 
 def keyword_tokens(keyword: str) -> list[str]:
@@ -270,18 +304,21 @@ def match_score(card: dict, keyword: str) -> tuple[float, list[str]]:
     if not toks:
         return 1.0, []
     hay = _norm(card.get("name", "") + " " + card.get("text", ""))
-    miss = [t for t in toks if t not in hay]
+    miss = [t for t in toks if not _tok_hit(t, hay)]
     return (len(toks) - len(miss)) / len(toks), miss
 
 
 def pick_card(cards: list[dict], keyword: str, warnings: list[str] | None = None) -> dict:
-    """키워드 토큰 전부 일치 + 스펙 MIN_SPECS 개 이상인 카드를 고른다. 없으면 빈 dict(엉뚱한 상품 선택 방지)."""
+    """키워드 토큰 전부 일치 + 구매 판단용 스펙 MIN_SPECS 개 이상인 카드 중 상품명에 토큰이 많이 박힌 순 → 스펙 많은 순.
+    없으면 빈 dict(엉뚱한 상품 선택 방지)."""
     warnings = warnings if warnings is not None else []
     if not cards:
         return {}
     scored = [(match_score(c, keyword), c) for c in cards]
     full = [c for (r, _), c in scored if r == 1.0]
-    ok = [c for c in full if len(c.get("specs", {})) >= MIN_SPECS]
+    lit = lambda c: sum(1 for t in keyword_tokens(keyword) if t in _norm(c.get("name", "")))  # noqa: E731
+    ok = sorted((c for c in full if len(real_specs(c.get("specs", {}))) >= MIN_SPECS),
+                key=lambda c: (-lit(c), -len(real_specs(c["specs"])), bool(c.get("prices")) is False))
     if ok:
         return ok[0]
     if full:
@@ -299,26 +336,44 @@ def parse_danawa(html: str, keyword: str | None = None) -> dict:
     return {"name": c.get("name", ""), "prices": c.get("prices", []), "specs": c.get("specs", {})}
 
 
-_LEAD_FRAG = re.compile(r"^(?:[,)\]·…]|\.{2,}|(?:은|는|이|가|을|를|에|에서|의|와|과|도|만|으로|로|다|요|고|며)\s)")
-_TAIL_FRAG = re.compile(r"(?:…|\.{2,}|[,·(\[]|(?:고|며|서|는|은|인데|지만|는데|면|해|한|된|을|를|의|에|와|과|도|만|로|으로|에서|인|할|하는))$")
+_LEAD_FRAG = re.compile(r"^(?:[,)\]·…]|\.{2,}|(?:은|는|이|가|을|를|에|에서|의|와|과|도|만|으로|로|다|요|고|며|만한|까지|부터|에는|에도|으로는|라고|이라|하는|한다|했던)\s|\S{1,4},\s)")
+_TAIL_FRAG = re.compile(r"(?:…|\.{2,}|[,·(\[]|(?:고|며|서|는|은|인데|지만|는데|면|해|한|된|을|를|의|에|와|과|도|만|로|으로|에서|인|할|하는|보다|다가|려다|이나|거나|라서))$")
+_TITLEISH = re.compile(r"(사용후기|장단점|후기 및|리뷰 및|추천\s*TOP|^추천,|네이버 블로그|:\s*네이버|\d+가지|BEST)", re.I)
+_PREDICATE = re.compile(r"(다|요|죠|네|음|함|임|듯|까)$|(니다|어요|아요|했어|였어)")
 _SENT_SPLIT = re.compile(r"(?<=[.!?])\s+|(?<=[다요죠네])\s+(?=[가-힣A-Za-z])")
 
 
-def clean_review_sentences(text: str) -> list[str]:
-    """블로그 스니펫(중간에서 잘린 조각 포함) → 완결 문장만. 앞이 잘린 첫 문장·뒤가 잘린 끝 문장 제거, 8~60자."""
+_BOILER = re.compile(r"(naver\.me|포스팅|수수료|쇼핑 커넥트|협찬|광고|구매 ?링크|할인 ?코드|쿠폰|클릭|http)")
+_ELLIPSIS = re.compile(r"…|\.{3,}")
+
+
+def _sentences(t: str) -> list[str]:
+    return [p.strip() for p in _SENT_SPLIT.split(t) if p.strip()]
+
+
+def clean_review_sentences(text: str, strict: bool = False) -> list[str]:
+    """블로그 스니펫(중간에서 잘린 조각 포함) → 완결 문장만.
+
+    - '…'/'...' 앞 문장(뒤가 잘림)과 뒤 문장(앞이 잘림)은 버린다. 8~60자, 광고·링크 상투구·글 제목 조각 제외.
+    - strict=True(웹 수집용): 서술어(다/요/죠/네/음)로 끝나는 문장만 남긴다.
+    """
     t = re.sub(r"\s+", " ", str(text)).strip()
-    cut_tail = bool(re.search(r"(…|\.{2,})\s*$", t))
-    parts = [p.strip() for p in _SENT_SPLIT.split(t) if p.strip()]
+    chunks = _ELLIPSIS.split(t)
     out = []
-    for i, p in enumerate(parts):
-        if i == 0 and _LEAD_FRAG.match(p):
-            continue
-        if i == len(parts) - 1 and cut_tail:
-            continue
-        p = p.rstrip(" .!?")
-        if _TAIL_FRAG.search(p) or not 8 <= len(p) <= 60:
-            continue
-        out.append(p)
+    for ci, chunk in enumerate(chunks):
+        parts = _sentences(chunk)
+        if ci < len(chunks) - 1 and parts:  # 이 조각 뒤에 말줄임 → 마지막 문장은 잘림
+            parts = parts[:-1]
+        if ci > 0 and parts:  # 말줄임 뒤 → 첫 문장은 앞이 잘림
+            parts = parts[1:]
+        for i, p in enumerate(parts):
+            if i == 0 and ci == 0 and _LEAD_FRAG.match(p):
+                continue
+            p = p.rstrip(" .!?")
+            if (_TAIL_FRAG.search(p) or not 8 <= len(p) <= 60 or _TITLEISH.search(p) or _BOILER.search(p)
+                    or (strict and not _PREDICATE.search(p))):
+                continue
+            out.append(p)
     return out
 
 
@@ -342,7 +397,7 @@ def parse_snippets(html: str, limit: int = 12) -> list[str]:
     sents: list[str] = []
     for r in raw:
         t = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", r)).strip()
-        sents += clean_review_sentences(t)
+        sents += clean_review_sentences(t, strict=True)
     return dedupe_sentences(sents)[:limit]
 
 
@@ -392,6 +447,14 @@ def parse_youtube(html: str, limit: int = 12) -> list[dict]:
                     ln = (vr.get("lengthText") or {}).get("simpleText", "")
                     out.append({"title": title[:80], "views": parse_views(vt.get("simpleText") or ""),
                                 "video_id": vr.get("videoId", ""), "duration": parse_duration(ln)})
+            sl = n.get("shortsLockupViewModel")
+            if sl:
+                acc = sl.get("accessibilityText", "")
+                vid = (((sl.get("onTap") or {}).get("innertubeCommand") or {}).get("reelWatchEndpoint") or {}).get("videoId", "")
+                tm = re.match(r"(.*?),\s*조회수\s*([\d.,]+\s*[천만억]?)", acc)
+                title = re.sub(r"\s*#\w+", "", tm.group(1) if tm else acc.split(" - ")[0]).strip()
+                if title and vid:
+                    out.append({"title": title[:80], "views": parse_views(tm.group(2)) if tm else 0, "video_id": vid, "duration": 0, "is_short": True})
             for v in n.values():
                 walk(v)
         elif isinstance(n, list):
@@ -419,12 +482,17 @@ def product_fetch(target: str, http: Http | None = None, analyzer: "Callable[[li
             return {"warnings": list(http.warnings)}
     q = urllib.parse.quote(kw)
     out: dict = {"name": kw}
-    d = http.get(f"https://search.danawa.com/dsearch.php?query={q}")
-    cards = parse_danawa_cards(d) if d else []
+    cards: list[dict] = []
+    got_html = False
+    for qv in query_variants(kw):
+        d = http.get(f"https://search.danawa.com/dsearch.php?query={urllib.parse.quote(qv)}")
+        got_html = got_html or bool(d)
+        names = {c["name"] for c in cards}
+        cards += [c for c in (parse_danawa_cards(d) if d else []) if c["name"] not in names]
     dn = pick_card(cards, kw, http.warnings) if cards else {}
-    if d and not cards:
+    if got_html and not cards:
         http.warnings.append("다나와 상품 카드 0건(마크업 변경/결과 없음)")
-    elif cards and dn and not dn.get("prices"):
+    elif dn and not dn.get("prices"):
         http.warnings.append("선택 상품 최저가 0건")
     prices = list(dn.get("prices", []))
     if direct_price:
@@ -434,17 +502,29 @@ def product_fetch(target: str, http: Http | None = None, analyzer: "Callable[[li
     if dn.get("name") and kw == target:  # 링크 입력이면 링크의 제품명 유지, 키워드면 1위 상품명으로 구체화
         out["name"] = dn["name"]
     if dn.get("specs"):
-        out["specs"] = dn["specs"]
+        out["specs"] = real_specs(dn["specs"])
         # 비교표: 선택 상품 + 같은 검색의 다른 후보(스펙 2개 이상, 키워드 절반 이상 일치)
-        rows = [{"name": dn["name"][:30], "specs": dn["specs"]}]
+        rows = [{"name": dn["name"][:30], "specs": real_specs(dn["specs"])}]
         for c in cards:
-            if c is not dn and len(c.get("specs", {})) >= MIN_SPECS and match_score(c, kw)[0] >= 0.5 and len(rows) < 3:
-                rows.append({"name": c["name"][:30], "specs": c["specs"]})
+            if c is not dn and len(real_specs(c.get("specs", {}))) >= MIN_SPECS and match_score(c, kw)[0] >= 0.5 and len(rows) < 3:
+                rows.append({"name": c["name"][:30], "specs": real_specs(c["specs"])})
         if len(rows) >= 2:
             out["compare_rows"] = rows
-    s = http.get(f"https://search.naver.com/search.naver?ssc=tab.blog.all&query={urllib.parse.quote(kw + ' 후기 단점')}")
-    snip = parse_snippets(s) if s else []
-    if s and not snip:
+    from sm.collectors.product_research import classify_review
+    pool: list[str] = []
+    saw_html = False
+    last = kw.split()[-1] if kw.split() else kw  # 카테고리어(예: 카본매트) — 수식어가 붙은 키워드는 단점 글이 드물다
+    for qq in (kw + " 후기 단점", last + " 단점", last + " 아쉬운 점 불편", kw + " 사용 후 불만", last + " 불편한 점 내돈내산", last + " 단점 솔직 후기"):
+        s = http.get(f"https://search.naver.com/search.naver?ssc=tab.blog.all&query={urllib.parse.quote(qq)}")
+        saw_html = saw_html or bool(s)
+        pool += parse_snippets(s, limit=40) if s else []
+    from sm.collectors.product_research import is_relevant
+    toks = keyword_tokens(kw) + [a for t in keyword_tokens(kw) for a in SYN.get(t, [])]
+    off = [w for w in ("온수", "가습", "보일러", "우유", "침대 프레임") if w not in kw]  # 다른 카테고리 후기 혼입 차단
+    pool = [t for t in dedupe_sentences(pool) if is_relevant(t, toks) and not any(w in t for w in off)]
+    pool.sort(key=lambda t: {"safety": 0, "con": 1, "pro": 2}.get(classify_review(t), 3))  # 단점·안전 문장 우선
+    snip = pool[:16]
+    if saw_html and not snip:
         http.warnings.append("후기 스니펫 0건(완결 문장 필터 후)")
     if snip:
         out["reviews"] = snip

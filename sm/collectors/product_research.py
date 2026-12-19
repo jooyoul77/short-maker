@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from pathlib import Path
 from typing import Callable
@@ -17,9 +18,20 @@ SAFETY_WORDS = ("화재", "과열", "감전", "화상", "누전", "발열", "폭
 PRO_WORDS = ("좋", "만족", "편하", "빠르", "조용", "가볍", "튼튼", "추천", "깔끔")
 
 
+INCIDENT_WORDS = ("느껴", "났", "났다", "뜨거워", "탔", "문제", "위험", "걱정", "주의", "우려", "사고", "이상", "있었", "생겼", "타는", "과열이", "과열됐", "과열되")  # 실제 이상 징후 서술
+PROTECT_WORDS = ("방지", "차단", "인증", "안심", "안전", "꺼집", "꺼지", "없어서", "없고", "걱정 없", "걱정이 없")
+RELEVANT_WORDS = ("제품", "매트", "전기", "카본", "탄소", "열선", "조절기", "전원", "온도", "세탁", "두께", "무게", "크기", "소음", "발열", "열이", "열은", "배송", "가격", "코드", "선이", "장판", "요가", "무겁", "줄어", "구김")
+
+
+def is_relevant(text: str, tokens: list[str] | None = None) -> bool:
+    """제품과 무관한 문장(다른 상품 후기 등) 거르기: 제품 어휘 또는 입력 키워드 토큰이 있어야 한다."""
+    return any(w in text for w in RELEVANT_WORDS) or any(t in text for t in (tokens or []))
+
+
 def classify_review(text: str) -> str:
-    """후기 한 줄 → safety > con > pro > neutral."""
-    if any(w in text for w in SAFETY_WORDS):
+    """후기 한 줄 → safety > con > pro > neutral. '단점' 단어 자체는 단서가 아니다(제목·소개 문구에 흔함)."""
+    text = text.replace("장단점", "").replace("단점", "")
+    if any(w in text for w in SAFETY_WORDS) and not any(w in text for w in PROTECT_WORDS) and any(w in text for w in INCIDENT_WORDS):
         return "safety"
     if any(w in text for w in CON_WORDS):
         return "con"
@@ -45,6 +57,8 @@ def summarize_reviews(reviews: list[str]) -> dict:
         k = classify_review(r)
         if k != "neutral":
             out[{"pro": "pros", "con": "cons", "safety": "safety"}[k]].append(r)
+    # L4 에 쓰일 첫 단점은 서술어로 끝나는 완결 문장을 앞에(없으면 원래 순서)
+    out["cons"].sort(key=lambda c: (0 if re.search(r"(다|요|죠|네|음|함)$", c) else 1, len(c) > 45, -sum(w in c for w in RELEVANT_WORDS)))
     return out
 
 

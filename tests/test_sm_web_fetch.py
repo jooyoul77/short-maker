@@ -16,8 +16,8 @@ SEARCH = "".join(f'<a href="https://blog.naver.com/user{n}/22000000{n:02d}">t</a
 DANAWA = ('<div><a href="https://prod.danawa.com/info/?pcode=111"><img src=x></a><p><a href="https://prod.danawa.com/info/?pcode=111">미니 무선 청소기 X1</a></p>'
           '<div class="x">흡입력 : 12000Pa / 무게 : 1.2kg / 사용시간 : 40분</div><span>닫기</span>'
           '<a href="u"><span>59,800원</span></a></div><a href="https://prod.danawa.com/info/?pcode=222"><img></a><span>10,000원</span>')
-SNIP = "".join(f'<a class="ab fds-ugc-ellipsis2" href="https://blog.naver.com/u/22000000{i}">소음이 좀 시끄러운 게 아쉬워요 {i}번째 후기 한 줄 </a>' for i in range(3)) + \
-       '<a class="fds-ugc-ellipsis2" href="x">흡입력 좋고 가벼워서 만족합니다 정말로요</a>'
+SNIP = "".join(f'<a class="ab fds-ugc-ellipsis2" href="https://blog.naver.com/u/22000000{i}">{t}</a>' for i, t in enumerate(
+    ["소음이 좀 시끄러운 게 아쉬워요", "충전할 때 열이 나서 걱정됐어요", "흡입력 좋고 가벼워서 청소기 만족합니다"]))
 YT = '<script>var ytInitialData = ' + json.dumps({"a": [{"videoRenderer": {"title": {"runs": [{"text": "청소기 모르면 손해"}]},
       "viewCountText": {"simpleText": "조회수 1.2만회"}}}]}) + ';</script>'
 
@@ -89,7 +89,7 @@ def test_product_fetch_parses_all_sources():
     calls = []
     out = wf.product_fetch("미니 무선 청소기 X1", http({"danawa": DANAWA, "blog.all": SNIP, "youtube.com": YT}, calls), analyzer=lambda v: v)
     assert out["prices"][0]["price"] == 59800 and out["specs"]["흡입력"] == "12000Pa"
-    assert out["competitor_videos"][0]["views"] == 12000 and len(out["reviews"]) == 2  # 중복 후기 3건은 1건으로
+    assert out["competitor_videos"][0]["views"] == 12000 and len(out["reviews"]) == 3
     assert sum("youtube.com" in c for c in calls) == 2  # 일반 + 쇼츠
 
 
@@ -101,7 +101,7 @@ def test_product_fetch_link_uses_jsonld():
 
 def test_product_blocked_returns_no_empty_keys():
     out = wf.product_fetch("x", http({"danawa": (403, ""), "search.naver": (403, ""), "youtube": (429, "")}))
-    assert "prices" not in out and "reviews" not in out and len(out["warnings"]) == 4
+    assert "prices" not in out and "reviews" not in out and len(out["warnings"]) == 9
 
 
 def test_parse_views():

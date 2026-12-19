@@ -70,7 +70,7 @@ def stats_from(mp4: Path, title: str = "", caption_chars: int = 0) -> dict:
 
 def _download(video_id: str, tmp: Path) -> Path | None:
     cmd = [sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "--no-playlist", "--max-filesize", "40M",
-           "-f", "worst[ext=mp4][height>=360]/worst[ext=mp4]/worst", "--write-auto-subs", "--sub-langs", "ko", "--sub-format", "vtt",
+           "-f", "bv*[height<=480]/bv*[height<=720]/b[height<=720]/w", "--write-auto-subs", "--sub-langs", "ko", "--sub-format", "vtt",
            "-o", str(tmp / "v.%(ext)s"), f"https://www.youtube.com/watch?v={video_id}"]
     subprocess.run(cmd, capture_output=True, text=True, timeout=180)
     vids = [p for p in tmp.glob("v.*") if p.suffix in (".mp4", ".webm", ".mkv")]
@@ -117,7 +117,7 @@ def measure(video: dict, warnings: list[str] | None = None) -> dict | None:
 
 def analyze_top(videos: list[dict], top: int = TOP_N, warnings: list[str] | None = None, measure_fn=measure) -> list[dict]:
     """조회수 상위 쇼츠(길이 ≤61초, 없으면 길이 불명 포함) top 편을 측정해 video 에 analysis·axes 를 붙인다."""
-    shorts = [v for v in videos if v.get("video_id") and 0 < (v.get("duration") or 0) <= MAX_SHORT_SEC]
+    shorts = [v for v in videos if v.get("video_id") and (v.get("is_short") or 0 < (v.get("duration") or 0) <= MAX_SHORT_SEC)]
     picks = shorts[:top]
     for v in picks:
         r = measure_fn(v, warnings)
