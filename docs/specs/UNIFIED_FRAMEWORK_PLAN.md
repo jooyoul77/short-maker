@@ -380,6 +380,90 @@ docs/reports/NNN_*.md       ← 사람이 읽는 완료 보고(기존 유지, 3�
 
 ---
 
+### 2-8. 수집기 입력/출력 표준화 (`collect_item_v1`)
+
+#### A. 현행 수집기 목록 (코드에서 확인한 사실)
+
+| 수집기 | 파일 | 입력 | 수집 대상 | 저장소 | 비고 |
+|---|---|---|---|---|---|
+| `ref_batch` (유튜브·경제 트렌드) | `studio/ref_batch.py`, `ref_trends.py`, `ref_analyze.py`, `ref_db.py` | URL 목록·`config/ref_categories.json` 카테고리 | ① 구글 트렌드 RSS(KR/US/JP) ② 유튜브 자동완성 ③ 떡상 레퍼런스 영상(조회수 1만+, 15~120초) 분석 | `data/reference_db/youtube/<id>.json`(정본)+`data/ref_pipeline.db`, `data/ref_batch/` 캐시 6시간 | 요약 `out/ref_summary_latest.md` |
+| 쇼츠 `radar` | `studio/radar.py`, `radar_batch.py`, `radar_db.py` | `config/radar_targets.json`(키워드 15·경쟁 채널)+`studio/state/radar_watch.json` | 유튜브 쇼츠 검색·경쟁 채널(조회수·구독자·떡상 점수·훅·컷 템포·Gemini 요약) | `data/viral_radar.db` | 매일 03:30, 하루 약 1,500 units, 9,000 units 근처에서 중단 |
+| `longform_radar` | `studio/longform_radar.py` | `radar_targets.json`의 `longform` 블록 | 8~30분 해외경제 롱폼 | `data/longform_radar.db`, `data/longform/latest.json` | 쿼터를 쇼츠 레이더와 공유 |
+| (참고) 통계 주제 | `data/kostat_*`, `data/paper_topics/` | 통계청·논문 | 통계 롱폼 주제 | 각자 JSON | 이번 표준화 2차 대상 |
+
+> "상품 radar"는 저장소에서 상품 전용 수집기를 찾지 못했다. 쇼츠 `radar`(살림·다이소 키워드)가 그 역할로 보인다. **주열님 확인 필요**(5장 6번).
+
+**단절**: 저장소 3곳(SQLite 2개+JSON), 필드 이름이 제각각(`keyword`/`title`/`topic`), 수집 시각 형식이 다르고, "이미 시안으로 쓴 주제인지"를 아무도 모른다.
+
+#### B. 통일 출력 스키마
+
+수집기마다 **원래 저장은 그대로 두고**, 끝에 어댑터가 아래 한 줄을 `data/collect/items.jsonl`에 *추가*한다(기존 DB 형식 변경 금지).
+
+```json
+{ "schema":"collect_item_v1",
+  "item_id":"ci_<sha1(source+topic_norm)[:12]>",
+  "topic":"금리 동결 그 후 환율",
+  "source":"ref_batch.trends|ref_batch.suggest|ref_batch.video|radar.shorts|longform_radar|kostat",
+  "key_numbers":[{"label":"조회수","value":1250000,"unit":"회"},{"label":"구독자","value":8200,"unit":"명"}],
+  "collected_at":"2026-12-19T03:30:00+09:00",
+  "channel_hint":"economy|living|lofi|longform",
+  "ref":{"video_id":"…","url":"…"},
+  "score":0.0 }
+```
+- 필수 4개: `topic`·`source`·`key_numbers`·`collected_at`. 나머지는 선택.
+- `key_numbers`는 항상 배열(없으면 `[]`). 수치는 숫자형, 단위는 `unit`에 분리 → TTS·차트가 그대로 소비.
+- `topic_norm` = 공백·특수문자 제거 소문자. 같은 `item_id`는 같은 주제로 본다.
+- 수집기는 **쓰기만**, 판단(시안 채택)은 2-9 원장이 한다.
+
+### 2-9. 시안·성과 통합 원장 (`data/content_history.jsonl`)
+
+**목적**: `수집 → 시안 제안 → 선택/보류 → 발행 → 21시 성과`를 **하나의 `content_id`**로 잇는다. 쓰기는 *추가 전용*(append-only), 상태 변경은 새 줄로 쓴다(수정·삭제 금지).
+
+#### A. 한 줄 = 한 사건
+
+```json
+{ "schema":"content_history_v1","seq":42,"ts":"2026-12-19T09:10:00+09:00",
+  "content_id":"ct_20261219_ab12cd",
+  "item_id":"ci_…",
+  "stage":"collected|proposed|selected|held|rejected|published|metrics",
+  "topic_norm":"…","channel":"economy",
+  "data":{ } }
+```
+
+| stage | 누가 쓰나 | `data` 내용 |
+|---|---|---|
+| `collected` | 2-8 어댑터 | `source`, `key_numbers` 요약 |
+| `proposed` | 시안 생성(`shotkit_sian_html`, `title_candidates`) | `title_candidates[3]`, `sian_path` |
+| `selected` | 주열님 `[승인]` | `chosen_title`, `order_id` |
+| `held` / `rejected` | 주열님 | `reason_code`, `reason_ko`, `revisit_after` |
+| `published` | `publish_bundle` 성공 시 | `platform`, `video_id`/`url`, `published_at` |
+| `metrics` | 매일 21시 수집 | `views`, `clicks`, `likes`, `age_h`, `platform` |
+
+`reason_code`(탈락 사유 고정 목록): `duplicate`·`off_brand`·`weak_hook`·`no_numbers`·`fact_risk`·`too_late`·`gate_fail`·`owner_pass`·`other`.
+
+#### B. 중복 제안 방지
+
+- 시안 제안 직전 `topic_norm`·`item_id`로 최근 60일 줄을 조회. `selected`·`published`가 있으면 제안 금지, `rejected`(`duplicate` 제외)는 `revisit_after` 전까지 금지, `held`는 기한 후 1회 재제안 허용.
+- 판정은 `studio/content_history.py`의 `is_duplicate(topic)`(제안 예정) 한 함수로만. 차단 시 이유를 사람 말로 돌려준다.
+
+#### C. 다음 수집 가중치 반영
+
+- 채널·소스·키워드별 최근 28일 `metrics`의 중앙값(조회수·클릭)으로 `weight`를 계산해 `data/collect/weights.json`에 쓴다(예: 소스 `ref_batch.trends`=1.3). 수집기는 읽기만, 키워드 선별 시 `score`에 곱한다.
+- 표본이 5건 미만이면 가중치 1.0 고정(소수 표본으로 흔들리지 않게). 가중치 범위 0.5~1.5로 잘라 한쪽으로 쏠림을 막는다.
+- `rejected`·`held` 사유가 반복되는 소스(예: `no_numbers` 3회)는 어댑터에서 경고만 낸다(자동 삭제 금지).
+
+#### D. 21시 성과 수집
+
+- **현재 저장소에서 21시 성과 수집기는 찾지 못했다(미구현, 확인 필요).** 신규 작업: 예약 작업 `content_metrics_2100`이 `published` 줄의 영상별로 조회수·클릭을 읽어 `metrics` 줄을 추가. 업로드 후 1·3·7일 시점 최대 3회만(API 쿼터 보호), 로그인 풀림이면 `needs_login`로 끝내고 재시도하지 않는다.
+- 유튜브는 Data API `videos.list`(1 unit/50개), 네이버 클립·블로그는 기존 로그인 프로필 화면 값(값 비공개·원본 저장 금지). 클릭은 링크 단축·UTM이 있을 때만, 없으면 `null`.
+
+#### E. 기존 기록장과의 관계
+
+- `queue/ledger/events.jsonl`(2-4, 기계 상태 전이)과 **별개**다. 원장은 "콘텐츠 의사결정 이력", events는 "작업 실행 이력". `content_id` ↔ `order_id`로 서로 참조만 한다.
+- 비밀·토큰·계정 정보는 원장에 쓰지 않는다. 개인 시청 데이터 원본도 저장하지 않고 집계 수치만.
+
+---
+
 ## 3장. 모델 간 협업·분업 규약
 
 ### 3-1. 역할표
@@ -491,6 +575,7 @@ docs/reports/NNN_*.md       ← 사람이 읽는 완료 보고(기존 유지, 3�
 | 1-4 | 관제탑에 `events.jsonl` 읽기 소스 1개 추가 | `control_tower_mvp/sources/` 1파일 | 낮음(읽기 전용) |
 | 1-5 | 접두어(`[검토]`·`[승인]`) 문서화, 채팅 미러 로컬(gitignore) 저장 | 문서+소규모 | 낮음 |
 | 1-7 | **레인 관측**(2-7): 각 단계에 `exec_lane`·실제 GPU 점유 시간을 `events.jsonl`에 기록(강제 없음, 읽기·기록만), 현행 GPU 작업 목록과 겹침(동시 실행) 발생 횟수 집계 | 낮음 |
+| 1-8 | **수집기 어댑터**(2-8): `ref_batch`·`radar`·`longform_radar` 끝에 `collect_item_v1` 한 줄 추가(기존 DB 형식 불변) | 낮음 |
 | 1-6 | **제어 규격 관측 단계**(2-6): `events.jsonl`에 소요 시간·`error_class`·모델 호출 지연 기록, `watchdog`에 `oldest_pending`·`pending` 임계치 **경고만**(차단·자동조치 없음) 추가, 7일 p50/p90 수집 | 모듈 소규모+테스트 | 낮음 |
 **완료 기준**: 새 작업 1건이 events.jsonl에 시작→완료로 찍히고, 기존 결과·알림이 그대로. 소요 시간 통계가 쌓이기 시작.
 
@@ -505,6 +590,7 @@ docs/reports/NNN_*.md       ← 사람이 읽는 완료 보고(기존 유지, 3�
 | 2-6 | `heartbeat_v1` 일반화: 채팅 워커·블로그에 하트비트 추가 | 낮음 |
 | 2-7 | **오류·응답·지연 제어 적용**(2-6): ① 모델 호출 공통 래퍼(타임아웃 강제 + `model.response` 검증 게이트) ② 서킷 브레이커 `circuit.json` + `fallback_coder` 연동 ③ `error_class` 분류로 fatal 즉시 dead_letter ④ `task_slow`·`queue_backlog` alert 2종 + 텔레그램 block 연결 ⑤ ETA를 1-6 실측 p50/p90으로 보정 | 중간(워커 재시도 경로 수정 → **테스트 계약 선행**, 서킷은 플래그로 끌 수 있게) |
 | 2-8 | **실행 레인 분리 적용**(2-7): ① `gpu_slot()` 래퍼 + `queue/locks/gpu.lock`(하트비트·stale 회수·`vram_guard` 흡수) ② 단계 `exec_lane`·`vram_mb_est` 필드 추가(없으면 gpu 취급) ③ GPU 우선순위·aging 큐 ④ CPU/네트워크 레인 세마포어(플랫폼당 1 업로드) ⑤ `status.json`에 `gpu{}` 필드. 플래그 `SHORTS_LANE_SPLIT`로 끌 수 있게 | 중간(워커 스케줄링 수정 → **테스트 계약 선행**: 동시 GPU 2건 불가·락 stale 회수·CPU 레인이 GPU 점유 중에도 진행) |
+| 2-9 | **콘텐츠 원장**(2-9): `content_history.jsonl`·`is_duplicate()`·`weights.json`·21시 `content_metrics_2100`. **테스트 계약 선행**: 중복 차단·`held` 재제안·표본<5 가중치 1.0·append-only | 중간 |
 **완료 기준**: 영상 1편이 order→gate→publish가 `video_id` 하나로 조회되고, 관제탑에서 한 화면에 보임. 이 기간 기존 업로더·워커 코드 경로는 **그대로** 동작.
 
 ### Phase 3 — "정리·단일화" (Phase 2가 2주 이상 안정일 때만)
@@ -531,6 +617,7 @@ docs/reports/NNN_*.md       ← 사람이 읽는 완료 보고(기존 유지, 3�
 3. **드라이브 브리지**(`G:\내 드라이브\shorts-queue`)를 언제 "첨부 전용"으로 내릴까요? 지금도 쓰는 흐름이 있으면 Phase 3까지 병행.
 4. **Remotion·StoryGen·텍스처 처리기**의 실제 위치(이 문서는 추정 표시): `D:\storygen-studio`가 맞는지, Remotion은 `tools/overlay`가 맞는지.
 5. **워치독 등록 현황**(`shorts-queue-watchdog` 1분)을 PC에서 직접 확인해 주세요(`Get-ScheduledTask`). 문서만으로 판정 불가.
+6. **상품 수집기**: 상품 전용 `radar`가 따로 있나요, 아니면 쇼츠 `radar`(살림·다이소 키워드)를 말씀하신 건가요? 21시 성과 수집은 지금 어디서 하나요(저장소에서 못 찾음)?
 
 ## 6장. 부록 — 이번 조사에서 확인한 사실 vs 못 한 것
 
