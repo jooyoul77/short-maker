@@ -79,3 +79,6 @@ studio/fusion/remotion/public/
 out/
 chat/.state.json
 chat/worker.log
+
+# QA worktree 자산 정션(D:\shared_assets)
+/shared_assets
