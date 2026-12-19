@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 
 from sm.artifacts import pipeline as p
 from sm.artifacts.store import Artifact
@@ -11,7 +12,7 @@ from sm.artifacts.store import Artifact
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="sm-artifact")
-    ap.add_argument("cmd", choices=["build-shorts", "build-blog", "qa", "approve", "publish", "show"])
+    ap.add_argument("cmd", choices=["build-shorts", "build-blog", "build-news", "qa", "approve", "publish", "show"])
     ap.add_argument("id")
     ap.add_argument("--src")
     ap.add_argument("--by", default="mock")
@@ -20,6 +21,8 @@ def main(argv=None) -> int:
     try:
         if a.cmd == "build-shorts":
             d = p.build_shorts(a.id, a.src)
+        elif a.cmd == "build-news":
+            d = p.build_news(a.id, Path(a.src))
         elif a.cmd == "build-blog":
             d = p.build_blog(a.id, a.src)
         elif a.cmd == "qa":

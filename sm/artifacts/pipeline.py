@@ -58,6 +58,17 @@ def build_blog(aid: str, sample: Path | None = None) -> dict:
     return a.create("blog", ["draft.md", "meta.json"], meta)
 
 
+def build_news(aid: str, raw_path: Path) -> dict:
+    """Test: 레이더 raw → StoryGenNews props + 대본 + voice_studio 계획 → TEST_BUILT (렌더·발행 없음)."""
+    require_env("build")
+    from sm.collectors import radar
+    from sm.engines import news
+    raw = radar.load_raw(raw_path)
+    a = Artifact(aid)
+    meta = news.build_bundle(raw, a.dir)
+    return a.create("news", ["news_props.json", "script.json", "meta.json"], meta)
+
+
 def qa(aid: str) -> dict:
     """QA: 재렌더 없이 해시 검증 + 게이트. 통과 시 QA_PASSED."""
     require_env("qa")
@@ -65,7 +76,7 @@ def qa(aid: str) -> dict:
     errs = a.verify_hash()
     d = a.data
     if not errs:
-        errs = (gates.check_shorts if d["kind"] == "shorts" else gates.check_blog)(a.dir, d["meta"])
+        errs = {"shorts": gates.check_shorts, "news": gates.check_news}.get(d["kind"], gates.check_blog)(a.dir, d["meta"])
     if errs:
         raise RuntimeError(f"QA 실패: {errs}")
     return a.transition("TEST_BUILT", "QA_PASSED", qa={"pass": True, "bundle_sha": d["bundle_sha"]})

@@ -70,3 +70,34 @@ def check_blog(adir: Path, meta: dict) -> list[str]:
     if not meta.get("disclosure"):
         errs.append("리뷰 게이트: 광고/협찬 고지(disclosure) 없음")
     return errs
+
+
+def check_news(adir: Path, meta: dict) -> list[str]:
+    """뉴스 번들: props 스키마·샷 규칙·대본 금지어·TTS 계획 일치. 재렌더 없음."""
+    errs = []
+    try:
+        props = json.loads((adir / "news_props.json").read_text(encoding="utf-8"))
+        script = json.loads((adir / "script.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        return [f"뉴스 번들 읽기 실패: {e}"]
+    if props.get("schema") != "storygen_news_props_v1" or props.get("template") != "news":
+        errs.append("props 스키마/템플릿 불일치")
+    f = props.get("format", {})
+    if (f.get("width"), f.get("height")) != (1080, 1920):
+        errs.append("format 1080x1920 아님")
+    shots = props.get("shots") or []
+    if not shots:
+        errs.append("shots 없음")
+    for s in shots:
+        if len(s.get("stats", [])) > 4:
+            errs.append(f"{s.get('id')}: stats 4개 초과")
+        if s.get("photo") not in ("real", "graphic"):
+            errs.append(f"{s.get('id')}: photo 값 오류")
+    lines = script.get("lines", [])
+    if not lines or len(lines) != len(script.get("tts_plan", [])):
+        errs.append("대본/TTS 계획 개수 불일치")
+    au = props.get("audio", {})
+    if au.get("file") is None and not au.get("muted"):
+        errs.append("audio 계약 위반(file 없는데 muted=false)")
+    errs += _banned(json.dumps(script, ensure_ascii=False) + json.dumps(meta, ensure_ascii=False))
+    return errs
