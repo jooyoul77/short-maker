@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #7861257361에서 접수)
+
+(멀티모델 의논 — Test → QA → Prod 배포 구조 & 오픈소스 툴 도입 검토)
+- 주열님 지시: *"모델들에게 지금 작업을 테스트 qa 프로덧션배포하는 구조관리를 도입검토 오픈소스 의논할것"*
+- 클로드 단독 결정 전에 **무료/로컬 LLM(`fallback_coder` / Ollama)과 클로드가 함께** 아래 안건을 의논해 `docs/reports/deploy_3tier_opensource_debate.md`에 정리해 주세요 (코드 수정 없음, Phase 1은 이 합의 바탕으로 적용):
+  1) **현재 작업 환경**: Windows 11 집 PC 1대(`D:\` · RTX 4070) + GitHub `short-maker` · 대용량 자산(Blender 3D 에셋·영상·TTS 캐시·`node_modules`) 포함.
+  2) **쟁점 3가지**:
+     - ① Git 저장소 용량 폭발을 막으면서 **코드(Git)**와 **대용량 자산(`D:\shared_assets` / DVC / rclone / 정션)**을 어떻게 분리할지
+     - ② **Test(자동 pytest + 로컬 샘플) → QA(검증 게이트) → Production(승격 + 1클릭 롤백)**을 집 PC 1대에서 가장 가볍고 안전하게 관리할 오픈소스 툴 조합(예: GitHub Actions Self-hosted Runner + Environments, `just`/`invoke`, `git worktree`, `Woodpecker`, `DVC` 등 비교)
+     - ③ 기존 `studio.daemon`·Windows 작업 스케줄러와 **충돌 없이** 붙이는 방법과 도입 시 예상 오류/복구 방안.
+- 각 모델의 찬반·우려·최종 합의안을 표로 요약해 push 후 핵심 4줄로 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
