@@ -321,6 +321,63 @@ docs/reports/NNN_*.md       ← 사람이 읽는 완료 보고(기존 유지, 3�
 - 자동 조치(안전한 것만): 적체 block 시 신규 접수는 계속 받되 **저우선순위 lane(research) 소비 보류**, 지연 작업은 **자동 취소하지 않고** 알림만(영상 렌더 중 강제 종료는 B-1 강제 점검 시간에만).
 - 관제탑 표시: `status.json`에 `latency{p50,p90,over_eta[]}`·`backlog{pending,oldest_min}` 필드 추가(필드 추가만, 기존 삭제 금지).
 
+### 2-7. 자원·동시성 기반 실행 레인 분리 (`exec_lane`)
+
+2-2의 `lane`(video/code/3d/publish)은 **무엇을 만드는가**의 구분이고, `exec_lane`은 **어떤 자원을 쓰는가**의 구분이다. 모든 작업 단계(step)는 `exec_lane: "gpu" | "cpu_net"` 하나를 가진다(봉투에 필드 추가만, 기존 필드 변경 금지). 한 주문이 두 레인을 오가도 되며, 단계마다 레인이 바뀐다.
+
+```
+            ┌─ GPU 순차 레인 (단일 큐, 동시 1건) ──► [VRAM 락] ─► 블렌더·ollama·ComfyUI/Wan2.2·faster-whisper·GPU 인코딩
+ queue ──►  │
+            └─ CPU/네트워크 병렬 레인 (비동기, 동시 N건) ─► 대본·품질 검사, 트렌드/상품 검색, Git·업로드 데몬, 감시 워커
+```
+
+#### A. GPU 전용 순차 레인 (Single-Flight / VRAM 락)
+
+**대상(GPU 점유 작업)**: 블렌더 렌더(Cycles/EEVEE), 로컬 LLM(`ollama` — `qwen3:14b` 등), ComfyUI·Wan2.2 영상 생성, `faster-whisper`(CUDA), GPU 인코딩(NVENC), Qwen TTS 등 GPU 모델 추론.
+
+| 규칙 | 내용 |
+|---|---|
+| **Single-Flight** | GPU 작업은 **어떤 경우에도 동시 실행 금지**. 단일 순차 큐 1개, 동시 실행 수 = 1. 2번째 작업은 락이 풀릴 때까지 `waiting_gpu` 상태로 대기(실패 아님, 재시도 횟수 소모 없음). |
+| **VRAM 락** | `queue/locks/gpu.lock`(원자적 생성 `O_EXCL`) 하나. 내용: `{holder_job, step, pid, vram_mb_est, acquired_at, heartbeat_at}`. 획득 후 30초마다 하트비트 갱신, 하트비트가 3분 끊기면 **stale**로 보고 pid 생존 확인 후 회수(기존 lease 규칙과 동일). 락 없이 GPU 호출 금지 → 래퍼 `with gpu_slot(job, step, vram_mb):`만 사용. |
+| **VRAM 해제 의무** | 락 획득 직후 `ai_gateway.vram_guard.free_gpu()`로 ollama 상주 모델을 내리고(기존 #196), 작업 종료 시 점유 프로세스 종료 확인 후 락 해제. `try/finally`로 예외에도 반드시 해제. `SHORTS_SKIP_VRAM_FREE=1`이면 해제 생략(기존 규칙 유지). |
+| **점유 우선순위** | 큐 내 정렬: ① 진행 중 작업의 **후속 GPU 단계**(락을 연속 보유, 모델 재적재 비용 절감) ② 긴급 장애 패치·수동 승인(`[승인]`) 건 ③ publish 직전 필수 단계(자막 `faster-whisper`·인코딩) ④ 일반 영상 렌더(shorts → longform) ⑤ 3D·Wan2.2 등 장시간 생성 ⑥ 로컬 LLM 초안·research. 같은 순위는 FIFO. **선점(preemption) 금지** — 실행 중인 GPU 작업은 끝까지 두고, 순위는 *다음에 누가 락을 잡는가*만 결정. 단, 4순위 이하가 30분 넘게 기아면 한 단계 승급(aging). |
+| **로컬 LLM 특례** | ollama는 GPU 락 안에서만 호출. 무료 체인(`gemini→groq→openrouter→nvidia`)은 네트워크 호출이므로 **cpu_net 레인**이고, 체인 최후 보루 `ollama` 단계에서만 GPU 락을 요청한다. GPU가 렌더로 점유 중이면 ollama 단계를 **건너뛰지 말고 대기**하되, 대기가 B-1 벽시계 한도의 50%를 넘으면 `error_class=transient` 로 체인 실패 처리(2-6-A). |
+| **VRAM 예산** | 단계 선언에 `vram_mb_est`를 적는다. 현재는 동시 1건이라 합산하지 않으나, 값은 `events.jsonl`에 기록해 두었다가 실측 최댓값으로 보정한다(미래에 소형 작업 2건 공존 허용 시 근거). 보정 전까지 기본값은 "GPU 전체 점유"로 간주. |
+| **OOM·멈춤 처리** | CUDA OOM·드라이버 오류 = `error_class=transient`(1회 재시도 전 `free_gpu()`+10초 대기), 같은 작업 2회 연속이면 `fatal`로 dead_letter. GPU 하트비트 끊김(`gpu_stall`)은 `queue_stall`과 별도 kind로 alert(필드 추가만). |
+| **관측** | `status.json`에 `gpu{holder, since_min, waiting[], vram_mb_est}` 필드 추가. 대기 중 GPU 작업이 5건 이상이면 `queue_backlog`(2-6-C) warn. |
+
+기존 `ai_gateway/vram_guard.py`·`local_llm_guard.py`는 **버리지 않고** 락 래퍼의 하위 부품으로 흡수한다(Phase 2-8).
+
+#### B. CPU/네트워크 병렬 레인
+
+**대상**: 대본 생성·`anti_ai_check`·`quality_gate` 등 검사기, 트렌드·상품 검색기, Git 배포(`git_push_locked`)·유튜브/블로그/리틀리 업로드 데몬, 감시 워커(`watchdog`·`chat worker` 하트비트), 무료 LLM 체인 네트워크 호출.
+
+| 규칙 | 내용 |
+|---|---|
+| **GPU와 완전 분리** | 이 레인은 `gpu.lock`을 **획득하지도 기다리지도 않는다**. GPU 렌더가 몇 시간 걸려도 대본·검색·업로드·감시가 멈추면 안 된다(2-6-C의 "영상 렌더 중 감시 정지" 방지). |
+| **비동기 병렬** | `asyncio` 세마포어 또는 스레드풀로 **레인 내부 동시 N건**. 기본 상한: 검사기·LLM 체인 호출 4, 검색기 4, 업로드 데몬은 **플랫폼당 1**(유튜브·네이버·블로그·리틀리 각각 직렬, 플랫폼끼리는 병렬), 감시 워커 상시 1. 상한은 `routing_config.json`/설정으로 조정. |
+| **공유 자원 락은 유지** | 병렬이어도 충돌하는 자원은 기존 락을 그대로 쓴다: Git은 `git_push.lock`, 코드 레인은 `CODE_LOCK`, 로그인 프로필(`chrome_*_profile`)은 프로필당 1건. 병렬 = "서로 다른 자원끼리"만 의미한다. |
+| **업로드 게이트 불변** | 업로드·발행은 여전히 게이트 PASS일 때만, 로그인 풀림이면 재시도 없이 `needs_login`(CLAUDE.md 규칙). 병렬화가 이 규칙을 우회하지 않는다. |
+| **속도 제한 준수** | 공급자별 레이트 리밋·서킷(2-6-B)은 레인과 무관하게 적용. 병렬 호출 폭주로 429가 나면 해당 공급자만 서킷 OPEN. |
+| **GPU 대기와의 파이프라이닝** | GPU 큐가 렌더 중일 때 CPU 레인은 **다음 주문의 대본·검색·검사**를 미리 끝내 둔다(선행 준비). 결과는 `queue/orders/<id>` 단계 산출물로 저장되어 GPU 슬롯이 나자마자 바로 소비된다. |
+
+#### C. 레인 배정표 (현행 부품 → `exec_lane`)
+
+| 부품 | exec_lane | 비고 |
+|---|---|---|
+| 블렌더 렌더, 3D 건물(3d lane) | **gpu** | `3D_BUILDING_SPEC.md` 렌더 단계 |
+| ComfyUI·Wan2.2 i2v, Qwen TTS | **gpu** | `14_all_i2v.bat` 등 일괄 실행도 락 경유 |
+| `faster-whisper`, NVENC 인코딩 | **gpu** | 자막·최종 인코딩 단계 |
+| `ollama` 로컬 LLM(체인 최후 보루) | **gpu** | 락 안에서만 |
+| `gemini_text`/`fallback_coder` 네트워크 체인 | cpu_net | 무료 5단 중 ollama 이전 4단 |
+| `anti_ai_check`·`quality_gate`·`check_shorts_order` | cpu_net | 순수 CPU |
+| 트렌드·상품 검색기, 인벤토리 갱신 | cpu_net | 네트워크 |
+| `publish_bundle`·유튜브/네이버 클립/블로그/리틀리 업로더 | cpu_net | 플랫폼당 1 |
+| `git_push_locked` | cpu_net | `git_push.lock` 유지 |
+| `watchdog`·채팅 워커·관제탑 | cpu_net | 항상 가동, GPU 락 무관 |
+
+**불변 원칙**: ① 레인 분리는 *스케줄링 계층 추가*일 뿐 기존 워커·CLI 시그니처를 바꾸지 않는다(어댑터가 `gpu_slot`으로 감싸기). ② 단계에 `exec_lane`이 없으면 **fail-safe로 gpu 취급**(안전하게 직렬). ③ 플래그 `SHORTS_LANE_SPLIT=0`이면 현행 동작(레인 구분 없음)으로 즉시 복귀.
+
 ---
 
 ## 3장. 모델 간 협업·분업 규약
@@ -433,6 +490,7 @@ docs/reports/NNN_*.md       ← 사람이 읽는 완료 보고(기존 유지, 3�
 | 1-3 | `queue/ledger/events.jsonl` **쓰기 전용 어댑터**(`emit_event()`)를 `studio/alerts.py` 옆에 추가, 워커 전이 지점 3곳(집음·완료·dead_letter)에만 호출. 예외 삼킴 | 모듈 1+테스트 | 낮음(실패해도 본 흐름 무영향) |
 | 1-4 | 관제탑에 `events.jsonl` 읽기 소스 1개 추가 | `control_tower_mvp/sources/` 1파일 | 낮음(읽기 전용) |
 | 1-5 | 접두어(`[검토]`·`[승인]`) 문서화, 채팅 미러 로컬(gitignore) 저장 | 문서+소규모 | 낮음 |
+| 1-7 | **레인 관측**(2-7): 각 단계에 `exec_lane`·실제 GPU 점유 시간을 `events.jsonl`에 기록(강제 없음, 읽기·기록만), 현행 GPU 작업 목록과 겹침(동시 실행) 발생 횟수 집계 | 낮음 |
 | 1-6 | **제어 규격 관측 단계**(2-6): `events.jsonl`에 소요 시간·`error_class`·모델 호출 지연 기록, `watchdog`에 `oldest_pending`·`pending` 임계치 **경고만**(차단·자동조치 없음) 추가, 7일 p50/p90 수집 | 모듈 소규모+테스트 | 낮음 |
 **완료 기준**: 새 작업 1건이 events.jsonl에 시작→완료로 찍히고, 기존 결과·알림이 그대로. 소요 시간 통계가 쌓이기 시작.
 
@@ -446,6 +504,7 @@ docs/reports/NNN_*.md       ← 사람이 읽는 완료 보고(기존 유지, 3�
 | 2-5 | 알림 통합: `alerts.emit` → `notify`(severity=block만) 연결, kind 신규 5종 추가 | 중간(알림 폭주 방지: 기존 60분 1회 규칙 유지) |
 | 2-6 | `heartbeat_v1` 일반화: 채팅 워커·블로그에 하트비트 추가 | 낮음 |
 | 2-7 | **오류·응답·지연 제어 적용**(2-6): ① 모델 호출 공통 래퍼(타임아웃 강제 + `model.response` 검증 게이트) ② 서킷 브레이커 `circuit.json` + `fallback_coder` 연동 ③ `error_class` 분류로 fatal 즉시 dead_letter ④ `task_slow`·`queue_backlog` alert 2종 + 텔레그램 block 연결 ⑤ ETA를 1-6 실측 p50/p90으로 보정 | 중간(워커 재시도 경로 수정 → **테스트 계약 선행**, 서킷은 플래그로 끌 수 있게) |
+| 2-8 | **실행 레인 분리 적용**(2-7): ① `gpu_slot()` 래퍼 + `queue/locks/gpu.lock`(하트비트·stale 회수·`vram_guard` 흡수) ② 단계 `exec_lane`·`vram_mb_est` 필드 추가(없으면 gpu 취급) ③ GPU 우선순위·aging 큐 ④ CPU/네트워크 레인 세마포어(플랫폼당 1 업로드) ⑤ `status.json`에 `gpu{}` 필드. 플래그 `SHORTS_LANE_SPLIT`로 끌 수 있게 | 중간(워커 스케줄링 수정 → **테스트 계약 선행**: 동시 GPU 2건 불가·락 stale 회수·CPU 레인이 GPU 점유 중에도 진행) |
 **완료 기준**: 영상 1편이 order→gate→publish가 `video_id` 하나로 조회되고, 관제탑에서 한 화면에 보임. 이 기간 기존 업로더·워커 코드 경로는 **그대로** 동작.
 
 ### Phase 3 — "정리·단일화" (Phase 2가 2주 이상 안정일 때만)
