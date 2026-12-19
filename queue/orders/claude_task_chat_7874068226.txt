@@ -1,0 +1,20 @@
+# 작업 (GitHub 채팅방 댓글 #7874068226에서 접수)
+
+무료 고수 .blend 파일 탐색 + Blender 5.2.6 실제 노드 레시피 덤프 학습 (Test 전용)
+
+모델들이 말로만 추상적으로 3D를 짜다 옛날 노드 이름이나 밋밋한 수치를 쓰는 문제를 해결하기 위해, 실제 고수 `.blend` 파일과 집 PC Blender 5.2.6 LTS의 실제 노드 구조를 덤프해 학습 레퍼런스로 만들어 주세요.
+
+## 작업 내용 (무료/CC0 출처 한정 · Test 환경)
+1. **무료 `.blend` 탐색 및 확보**:
+   - 블렌더 공식 무료 데모(`blender.org/download/demo-files/`) 중 **EEVEE / NPR(툰·일러스트) / 소형 인테리어** 계열 `.blend` 2~3개 + 이미 저장된 `D:\shared_assets\blender_sources` CC0 파일 활용 (무단 크롤링·라이선스 불명 파일 금지).
+2. **`bpy` 기반 실전 노드·조명 수치 덤프 (Blender 5.2.6 LTS 기준)**:
+   - Blender 5.2.6에서 실제 지원하는 셰이더/컴포지터 노드·소켓 목록 점검(4.x→5.x 변경점 포함).
+   - 확보한 `.blend` 파일에서 **머티리얼 노드 트리(`Shader to RGB`, `ColorRamp`, `Noise`, `Emission`), 월드/포인트 라이트 세기·색온도·각도, 컴포지터(Glare/Bloom/색보정) 수치**를 파이썬으로 추출.
+3. **레시피북 정리 및 모델 참조 연결**:
+   - 산출물: `docs/reports/blender_5_2_node_recipes.md`
+   - 이후 `npr_pilot_v1` 등 블렌더 작업 시 모델들이 이 레시피북의 검증된 수치·노드 연결을 그대로 참조하도록 안내해 주세요.
+
+## 준수 원칙
+- 토큰 절약 제1원칙, 클로드 설계·감수 + 로컬/무료 자원 우선, 외부 발행/QA 무영향.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
