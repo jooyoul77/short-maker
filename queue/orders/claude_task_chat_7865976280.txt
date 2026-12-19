@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #7865976280에서 접수)
+
+(공통 아티팩트 승격 레일 구축 + 쇼츠·블로그 샘플 전 사이클 E2E 리허설, **외부 공개 금지**)
+- 사용자 지시: 지금 진행 중인 `blog_auto` 수정(`7865872336`) 완료 직후 이어서, **쇼츠(`sm product`/`sm econ`)와 블로그(`sm blog`) 모두가 동일한 레일을 타는 아티팩트 승격 파이프라인**을 구현하고 샘플로 **전체 사이클을 실제 실행(외부 공개/업로드 절대 금지)**해 주세요. (**토큰 절약 제1원칙: 클로드 설계·계약·최종 diff 감수만, 반복 코딩은 무료/로컬 LLM 위임**)
+  1) **공통 아티팩트 승격 레일(`D:\shared_assets\artifacts\{id}`)**:
+     - `artifact.json` + `sha256` 해시 잠금, 상태 전이: `TEST_BUILT` → `QA_PASSED` → `APPROVED` → `PROD_READY`(발행 완료 시 `PUBLISHED`).
+     - **Test(`SM_ENV=test`)**: 제작·렌더(쇼츠 Remotion ·커버·메타 / 블로그 초안) 담당.
+     - **QA(`D:\shorts-maker-qa`, `SM_ENV=qa`)**: Test가 만든 아티팩트를 **재렌더 없이** 받아 품질 게이트(해상도·길이·음량·싱크·금지어·SEO/리뷰 게이트) 검증 후 `QA_PASSED` + `qa-pass` 기록.
+     - **Prod(`SM_ENV=prod`)**: `QA_PASSED` + `APPROVED`(컨펌) 둘 다 없으면 발행 차단. 둘 다 충족 시 **재렌더 없이** 합격 아티팩트 해시 검증 후 발행 실행.
+  2) **샘플 E2E 전 사이클 실행 (외부 공개 금지)**:
+     - **쇼츠 샘플 1편** + **블로그 샘플 1편**을 Test에서 생성 → QA에서 게이트 통과(`QA_PASSED`) → 컨펌 없이 Prod 호출 시 **차단 확인** → 모의 승인 후 Prod `--dry-run`(또는 모의 발행기)으로 **합격 아티팩트 그대로 발행 직전(`PROD_READY`) 도달**까지 실제 구동 확인.
+  3) **검증·보고**: 전체 `pytest` 0 실패 + QA `just qa` 통과 확인 후, 두 샘플의 **Test→QA→컨펌차단→Prod(dry-run) 단계별 실제 결과**를 핵심 5~6줄로 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
