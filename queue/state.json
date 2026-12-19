@@ -11199,6 +11199,38 @@
       "result": null,
       "source": "drive-import",
       "archived_at": null
+    },
+    "qk_e6f3e0deeda7bc87": {
+      "name": "claude_task_chat_7872988095.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-20 04:06:04",
+      "updated_at": "2026-12-20 04:06:04",
+      "pending_since": "2026-12-20 04:06:04",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_62be7beac364f25f": {
+      "name": "claude_task_chat_7873003311.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-20 04:06:04",
+      "updated_at": "2026-12-20 04:06:04",
+      "pending_since": "2026-12-20 04:06:04",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
