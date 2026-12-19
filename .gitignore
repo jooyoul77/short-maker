@@ -82,3 +82,4 @@ chat/worker.log
 
 # QA worktree 자산 정션(D:\shared_assets)
 /shared_assets
+tmp_ctxmode/
