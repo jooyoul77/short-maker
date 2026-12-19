@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #7857298432에서 접수)
+
+① 목표: `yeouido_hero_v1`의 "가짜 같은 옆 건물(Gorani 파란 줄무늬 임시 박스)"과 "장난감 같은 로우폴리 차량·절차 가로수"를 모두 실사 수준으로 갈아 끼운 **`yeouido_hero_v2`**를 완성한다.
+② 필수 구현 조건:
+  1) **전경 Gorani 임시 박스 제거 및 실사 빌딩 교체**: 카메라 시야(`still_A`, `still_B`)에 크게 들어오는 전경·중경 건물(파크원 타워2 + 인접 오피스 2~3동)의 Gorani 임시 매스를 모두 삭제하고, Gorani 실측 좌표·외곽선 그대로 위에 `3D_BUILDING_SPEC.md` 실사 커튼월(하늘 반사 유리·외부 멀리언·층별 스팬드럴·내부 차단 큐브·1층 투명 로비·화강암 연석)을 입혀 교체할 것.
+  2) **Three IFC 실사 디테일 업**: 단순 직육면체 근사 대신 IFC 특유의 크리스털 각면/셋백과 깊은 창틀·반사 대비를 살려 파크원 옆에서도 어색하지 않게 맞출 것.
+  3) **실사형 무료 CC0 차량·수목·신호등 교체**: 장난감 느낌의 `Kenney Car Kit`과 잎 텍스처 없는 절차 가로수를 빼고, `Poly Haven` 등 무료 CC0 실사 에셋(실제 비율 차량 3~5종 + 잎 알파 텍스처가 있는 수목 + 교차로 신호등)을 `D:\tools\3d-studio\assets\catalog.json`에 추가해 배치할 것.
+  4) **카메라 구도 재조정 (`lens=28~35mm` + `shift_y` 유지)**: `still_A`에서 파크원 타워1이 앞 건물에 반 이상 가리지 않도록 교차로·대로 시점을 잡아 파크원·IFC·타워2가 함께 웅장하게 보이게 할 것.
+③ 결과물 (`docs/reports/yeouido_hero_v2/` 커밋·푸시, 국내 지형 원본 커밋 금지):
+  - `still_A_canyon.png`, `still_B_street.png`, `yeouido_hero_v2_4s.mp4`, `REPORT.md`
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
