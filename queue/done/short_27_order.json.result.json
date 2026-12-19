@@ -1,0 +1,17 @@
+{
+  "rc": 0,
+  "seconds": 425,
+  "log": "D:\\shorts-maker\\output\\worker\\worker.log",
+  "outputs": [
+    "carbon_mat_v1_cover.png",
+    "carbon_mat_v1_final.mp4",
+    "carbon_mat_v1_meta.txt",
+    "carbon_mat_v1_order.json",
+    "carbon_mat_v1_report.json",
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-20 04:19:34"
+}
