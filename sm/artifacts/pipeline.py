@@ -87,6 +87,25 @@ def build_brief(aid: str, seed_path: Path | None = None, recent_types: list[str]
     return a.create("brief", ["brief.json", "brief.md", "hooks.json", "meta.json"], meta)
 
 
+def build_blog_brief(aid: str, seed_path: Path | None = None, keyword: str | None = None) -> dict:
+    """Test: 상위 10위 랭커 수집·분석 → 공통 구조 → 시안·초안(SEO 게이트 대상) → TEST_BUILT (외부 발행 없음)."""
+    require_env("build")
+    from sm.analyzers import blog_structure
+    from sm.collectors import blog_ranker
+    from sm.engines import blog_brief
+    seed = json.loads(Path(seed_path or SAMPLES / "blog_bench_seed.json").read_text(encoding="utf-8"))
+    kw = keyword or seed.get("keyword") or seed["facts"]["name"]
+    raw_path = blog_ranker.ingest(aid, kw, seed)
+    bench = blog_ranker.load(raw_path)
+    struct = blog_structure.analyze(bench)
+    brief = blog_brief.build(bench, struct)
+    a = Artifact(aid)
+    meta = blog_brief.write_bundle(brief, a.dir)
+    (a.dir / "structure.json").write_text(json.dumps(struct, ensure_ascii=False, indent=2), encoding="utf-8")
+    meta["raw_path"] = str(raw_path)
+    return a.create("blog_brief", ["draft.md", "brief.json", "structure.json", "meta.json"], meta)
+
+
 def qa(aid: str) -> dict:
     """QA: 재렌더 없이 해시 검증 + 게이트. 통과 시 QA_PASSED."""
     require_env("qa")
@@ -94,7 +113,7 @@ def qa(aid: str) -> dict:
     errs = a.verify_hash()
     d = a.data
     if not errs:
-        errs = {"shorts": gates.check_shorts, "news": gates.check_news, "brief": gates.check_brief}.get(d["kind"], gates.check_blog)(a.dir, d["meta"])
+        errs = {"shorts": gates.check_shorts, "news": gates.check_news, "brief": gates.check_brief, "blog_brief": gates.check_blog_brief}.get(d["kind"], gates.check_blog)(a.dir, d["meta"])
     if errs:
         raise RuntimeError(f"QA 실패: {errs}")
     return a.transition("TEST_BUILT", "QA_PASSED", qa={"pass": True, "bundle_sha": d["bundle_sha"]})

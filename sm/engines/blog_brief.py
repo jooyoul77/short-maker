@@ -1,0 +1,84 @@
+"""블로그 시안·초안 생성: 상위 10위 공통 구조 + 실측 facts → 5단(훅·이유·비교·행동·아쉬운 점) 초안.
+
+규칙: 랭커 문장 복제·짜깁기 금지(구조·독자 질문·배치 패턴만 참고), 1인칭, 단점 선공개, 금지어 0건.
+렌더·발행 없음. 외부 LLM 없음(템플릿 기반 · 문장은 facts 에서만 만든다).
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+SLOT = "naver_1500"
+SHINGLE = 12
+
+
+def _specs(f: dict) -> str:
+    return ", ".join(f"{k} {v}" for k, v in f["specs"].items())
+
+
+def plan(struct: dict) -> list[dict]:
+    """공통 구조 → 소제목 배치 계획(순서는 5단 고정, 랭커 반복 소제목 유형은 반영만)."""
+    heads = struct["common_heads"]
+    return [{"stage": "훅", "kind": "pain"}, {"stage": "이유·숫자", "kind": "spec"},
+            {"stage": "비교", "kind": "compare"}, {"stage": "행동", "kind": "how"},
+            {"stage": "아쉬운 점", "kind": "con"}] + [{"stage": "참고", "kind": k} for k in heads if k in ("price", "who", "faq")][:1]
+
+
+def build(bench: dict, struct: dict) -> dict:
+    f, kw = bench["facts"], bench["keyword"]
+    name = f.get("name", kw)
+    rows = f.get("compare_rows") or []
+    qs = struct["reader_questions"]
+    q = qs[0] if qs else f"{kw} 사도 되는지"
+    con = f["cons"][0]
+    price = f.get("price_min")
+    title = f"{kw} 직접 써보니 {list(f['specs'].values())[0]}, 단점도 솔직하게"
+    titles = [title, f"{kw} 사기 전에 {len(f['specs'])}가지만 비교해 봤다", f"{kw} 후기, 아쉬운 점까지 정리"]
+    table = ["| 항목 | " + " | ".join(r["name"] for r in rows) + " |",
+             "|---|" + "---|" * len(rows)]
+    for k in f["specs"]:
+        table.append(f"| {k} | " + " | ".join(str(r["specs"].get(k, "-")) for r in rows) + " |")
+    body = [
+        f"# {title}", "",
+        f"저는 {kw}를 고를 때 {q} 고민이 제일 컸다. 매번 후기만 읽다가 헷갈리는 게 불편했다.", "",
+        f"## 왜 {list(f['specs'])[0]}부터 봤을까", "",
+        f"제가 먼저 본 이유는 단순하다. {name}은 {_specs(f)}이다." +
+        (f" 최저가는 {price:,}원이었다." if price else ""), "",
+        "## 같이 놓고 비교해 보면", "", *table, "",
+        "표로 비교해 보니 차이가 한눈에 들어왔다. 제가 중요하게 본 건 숫자가 직접 적힌 항목이다.", "",
+        "## 살 때 체크할 것", "",
+        "- [ ] 우리 집 공간에 맞는 크기인지", "- [ ] 내가 쓰는 시간대에 소음이 괜찮은지", "- [ ] 사후 서비스 기간",
+        "", "저장해 두고 사기 전에 하나씩 체크해 보면 좋다.", "",
+        f"## 아쉬운 점", "",
+        f"다만 {con}" + (f" 안전 쪽은 {f['safety'][0]}라는 후기가 있어 주의가 필요하다." if f.get("safety") else ""), "",
+        f"{f.get('disclosure', '광고·협찬 없이 직접 정리한 글입니다.')}", ""]
+    md = "\n".join(body)
+    return {"schema": "sm_blog_brief_v1", "id": bench["id"], "keyword": kw, "slot": SLOT, "title": title,
+            "title_candidates": titles, "plan": plan(struct), "draft_md": md, "table_rows": rows,
+            "disclosure": f.get("disclosure", "광고·협찬 없이 직접 정리한 글입니다."),
+            "bench": {"n": struct["n"], "median": struct["median"], "title_patterns": struct["title_patterns"],
+                      "common_heads": struct["common_heads"]}}
+
+
+def copy_hits(draft_md: str, bench: dict) -> list[str]:
+    """랭커 제목·소제목과 12자 이상 연속 일치하면 복제로 본다(공백 제거 비교)."""
+    norm = lambda s: "".join(str(s).split())  # noqa: E731
+    d = norm(draft_md)
+    hits = []
+    for p in bench["posts"]:
+        for s in [p["title"], *p["h2"], *p["h3"]]:
+            t = norm(s)
+            if len(t) >= SHINGLE and any(t[i:i + SHINGLE] in d for i in range(len(t) - SHINGLE + 1)):
+                hits.append(s)
+    return hits
+
+
+def write_bundle(brief: dict, out: Path) -> dict:
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "draft.md").write_text(brief["draft_md"], encoding="utf-8")
+    side = {k: v for k, v in brief.items() if k != "draft_md"}
+    (out / "brief.json").write_text(json.dumps(side, ensure_ascii=False, indent=2), encoding="utf-8")
+    meta = {"title": brief["title"], "title_candidates": brief["title_candidates"], "keyword": brief["keyword"],
+            "disclosure": brief["disclosure"], "kind": "blog_brief", "slot": brief["slot"]}
+    (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    return meta

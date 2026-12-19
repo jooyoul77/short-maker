@@ -130,3 +130,32 @@ def check_brief(adir: Path, meta: dict) -> list[str]:
     if not meta.get("title_candidates"):
         errs.append("title_candidates 없음")
     return errs
+
+
+def check_blog_brief(adir: Path, meta: dict) -> list[str]:
+    """블로그 시안·초안: 기존 SEO 게이트(naver_1500, SEO-N03 포함) + 금지어 0건 + 랭커 복제 0건 + 단점·1인칭·고지. 재생성 없음."""
+    try:
+        b = json.loads((adir / "brief.json").read_text(encoding="utf-8"))
+        md = (adir / "draft.md").read_text(encoding="utf-8")
+        raw = json.loads(Path(meta["raw_path"]).read_text(encoding="utf-8"))
+    except (OSError, ValueError, KeyError) as e:
+        return [f"블로그 시안 읽기 실패: {e}"]
+    errs = _banned(md + json.dumps(meta, ensure_ascii=False))
+    from sm.engines import blog_brief
+    for h in blog_brief.copy_hits(md, raw):
+        errs.append(f"랭커 제목·소제목 복제: {h}")
+    if not re.search(r"(저는|제가|내가|나는|제 )", md):
+        errs.append("1인칭 서술 없음")
+    if "다만" not in md:
+        errs.append("단점 선공개('다만') 없음")
+    if not meta.get("disclosure"):
+        errs.append("광고/협찬 고지(disclosure) 없음")
+    if not meta.get("title_candidates"):
+        errs.append("title_candidates 없음")
+    try:
+        from studio.tools import blog_seo_gate
+        r = blog_seo_gate.gate({"title": meta.get("title", ""), "body_markdown": md, "table_rows": b.get("table_rows", [])}, b.get("slot", "naver_1500"))
+        errs += [f"SEO 게이트: {v['msg']}" for v in r["block"]]
+    except ImportError as e:
+        errs.append(f"SEO 게이트 로드 실패: {e}")
+    return errs
