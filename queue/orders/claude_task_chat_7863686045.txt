@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7863686045에서 접수)
+
+(Phase 2-A 착수 — `product_short` + Remotion을 `sm/` 표준 구조로 이전 및 Test→QA 검증)
+- 사용자 승인("넘어갑시다")에 따라 **Phase 2 첫 번째로 `product_short`(제품 쇼츠 + Remotion 엔진)를 `sm/` 패키지로 이전**합니다. (**오늘 18:30 프로덕션 경로 절대 무변경**, **토큰 절약 제1원칙: 클로드 설계·계약·최종 diff 감수만, 반복 코드 이전은 `MODEL_CODING_GUIDELINES.md`대로 무료/로컬 LLM 위임**)
+  1) **`sm/` 이전 (Test)**: `product_short`의 수집·대본·TTS 캐시·Remotion 렌더·품질게이트·유튜브/리틀리 퍼블리셔 어댑터를 `sm/collectors · sm/engines · sm/publishers · sm/cli`로 연결하고, `state.json` 3단계 PASS가 기록되게 해 주세요. (기존 프로덕션 스크립트 동작 유지)
+  2) **Test → QA 리허설**: 테스트계 `just test` 전체 통과 + `sm/` CLI로 **외부 발행 없는 로컬 Remotion 샘플 1편** 렌더·품질게이트 PASS 확인 후, **QA worktree(`D:\shorts-maker-qa`)에서 `just qa` 통과**까지 확인해 주세요.
+  3) 완료 후 다음 순번(`econ_cartoon` → `blog_auto` 복구·편입) 준비 상태와 함께 핵심 4줄로 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
