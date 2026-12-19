@@ -1,0 +1,21 @@
+# 작업 (GitHub 채팅방 댓글 #7874189735에서 접수)
+
+short_27(carbon_mat_v1_final) 컨펌 승인 → Prod 승격 및 집 PC 자동배포 실행
+
+주열님 1탭 컨펌 완료되어, 원격 브라우저 수동 발행 대신 **집 PC `sm` 자동배포 레일(`QA_PASSED → approve → PROD_READY → publish_bundle.py`)**로 실제 발행을 진행해 주세요.
+
+## 발행 조건 (필수 반영)
+1. **아티팩트**: `carbon_mat_v1_final` (현재 `QA_PASSED`, KPI 5/5)
+2. **유튜브 (`오늘의 리빙픽`)**:
+   - AI 생성 콘텐츠 라벨 `예`, 재생목록 `오늘의 리빙픽 제품 쇼츠`
+   - 설명란 + 고정댓글에 쿠팡 링크(`https://link.coupang.com/a/jCjBwsu0vA?subId=lp34`) 및 대가성 문구 포함
+   - **고정댓글 1행(클릭 병목 개선)**: `👉 프로필 링크 누르고 [34번] 누르면 바로 확인 가능해요!`
+   - **고정댓글 2행**: `한일의료기 EMF 탄소매트 슈퍼싱글 (5만 원대)`
+3. **리틀리 (`littly.kr`) [34]**:
+   - 제목: `[34] 🛏️ 한일의료기 EMF 탄소매트 슈퍼싱글` (제목 내 가격 하드코딩 금지)
+   - URL: `https://link.coupang.com/a/jCjBwsu0vA?subId=lp34`
+   - 썸네일: 기존 `short_27` 썸네일 적용
+4. **완료 보고**:
+   - 공개된 유튜브 쇼츠 URL, 고정댓글 성공 여부, 리틀리 [34] 등록 완료 여부, `PROD_READY`/`PUBLISHED` 상태를 코멘트로 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
