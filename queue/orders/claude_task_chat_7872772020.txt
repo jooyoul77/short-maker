@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #7872772020에서 접수)
+
+주열님 지시: **`.git` 3.2GB 용량 비대화 원인 분석 및 정리 계획**을 작성해 주세요. (**실제 `git filter-repo`·히스토리 재작성·`force push`는 절대 실행하지 말 것 — 읽기 전용 진단 + 계획서만 작성**)
+
+### 실행 및 보고 내용
+1. **읽기 전용 원인 분석**:
+   - `git count-objects -vH` 및 `git rev-list --objects --all` 기반 **Top 15 대용량 블롭/경로** 추출 (과거 영상·PNG·ZIP·에셋 등)
+   - `Test`/`QA`/`Prod` 3개 worktree 환경에서 히스토리 재작성 시 주의할 점(`worktree` 재연결, 원격 `force-with-lease`, 롤백 태그 영향) 정리
+2. **정리 계획서 저장**:
+   - `docs/reports/git_history_cleanup_plan.md`로 저장·커밋 후, 예상 절감 용량(3.2GB → 몇 MB)과 실행 전 체크리스트를 이슈 댓글로 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
