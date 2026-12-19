@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 79,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261219-113344_claude_task_chat_7859175861_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json"
+  ],
+  "fallback": "[fallback-coder: ollama/my-coder:latest]",
+  "finished_at": "2026-12-19 11:35:04"
+}
