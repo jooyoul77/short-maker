@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #7859003596에서 접수)
+
+① 목표: 현재 전체 기능(수익 채널·수집·제작·음성·3D·업로드·감시·AI 협업)을 하나도 버리지 않고, 흩어진 중복을 제거해 하나의 통합 모델로 묶는 **표준 코드 체계·아키텍처 설계서(`docs/specs/STANDARD_CODE_ARCHITECTURE.md`)**를 작성한다. (코드 수정 없이 설계서만 작성·push)
+② 반드시 포함할 내용:
+  1) **표준 패키지/폴더 아키텍처**: `core/`(큐·단일 데몬·GPU/CPU 레인·게이트·`events.jsonl`·에러 제어), `collectors/`(통합 수집기+`content_history.jsonl`), `engines/`(Remotion 영상·음성 TTS 해시캐시·블렌더 3D), `plugins/`(옵시디언식 이식/삭제 가능한 오픈소스·도구 어댑터), `publishers/`(유튜브·리틀리·블로그·클립 단일 발행기), `cli.py`(단일 진입점) 구조.
+  2) **현행 → 표준 1:1 매핑 & 정리 대상 표**: 현재 중복 파일(`워치독 3종`, `네이버 클립 2벌`, `DB 5개`, `publish_* 8개`, `stats_longform` 에피소드 복제 파일, 루트 `.bat 90여 개`, `tools/` 실험 파일)을 **유지 / 통합 / `archive/` 이동**으로 전수 분류.
+  3) **모듈·코드 규격**: 모듈당 150줄 이내, 입출력 JSON/Pydantic 스키마 강제, `tests/test_*.py` 계약 우선, 무료/로컬 LLM(`fallback_coder`)이 바로 구현할 수 있는 단위 분해.
+  4) **기존 `UNIFIED_FRAMEWORK_PLAN.md`와의 연결**: Phase 1~3에 맞춰 실제로 어떤 파일부터 껍데기를 씌우고 합칠지 실행 순서표.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
