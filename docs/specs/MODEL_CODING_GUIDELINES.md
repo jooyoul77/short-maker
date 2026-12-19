@@ -181,6 +181,82 @@ def normalize(text: str) -> str:
 
 ---
 
+### 3.1 즉각 장애 전환(Failover) + 실패 맥락 인계(Handoff Package)
+
+**원칙: 기다리지 않고 바로 다음 모델로 넘기되, 처음부터 다시 시작하지 않고 앞 모델의 실패 맥락을 이어받아 고친다.**
+
+**(1) 즉각 전환 트리거 — 감지 즉시 대기·재시도 없이 다음 모델로**
+
+| 감지 | 판정 | `fail_kind` |
+|---|---|---|
+| 타임아웃(모델별 상한 초과, 기본 120초) | 즉시 전환 | `unavailable` |
+| 빈 응답·공백만 반환 | 즉시 전환 | `format` |
+| 구문 오류(`py_compile`/`ast.parse` 실패, JSON 파싱 실패) | 즉시 전환 | `format` |
+| `pytest` 실패 | 즉시 전환(같은 모델 재시도 없음) | `quality` |
+| 429·키 없음·연결 오류 | 즉시 전환 | `unavailable` |
+
+- 전환 순서는 §3 체인(gemini→groq→openrouter→nvidia→ollama, 이후 L2 클로드)을 그대로 쓴다. 대기(sleep)·백오프 금지.
+- 이 절은 §3 의 "같은 모델 1회 재시도"보다 우선한다: 위 5종은 재시도 없이 바로 전환하고, 인계 패키지로 다음 모델이 이어받는다.
+- 전체 체인이 소진되면 중단하고 3줄 보고(무한 루프 금지). 같은 `error_signature` 가 2번 반복되면 체인 잔여와 무관하게 L2 로 건너뛴다.
+
+**(2) 표준 인계 파일 `handoff_context.json`**
+
+작업 폴더(`output/coder_handoff/<task_id>/handoff_context.json`)에 실패 때마다 갱신·누적한다. 다음 모델 프롬프트에는 이 파일을 §2.4 요약 형태로 넣는다(원문 전체 금지).
+
+```json
+{
+  "schema": "handoff_context/v1",
+  "task_id": "chat_7859175861",
+  "original_instruction": "원 지시 요약(≤500자)",
+  "target_files": ["studio/x.py"],
+  "chain_position": {"from": "gemini/...", "to": "groq/...", "tier": "L1", "attempt_no": 2},
+  "fail_kind": "quality | format | truncated | unavailable",
+  "partial_work": {
+    "diff": "실패 모델이 만든 부분 코드 unified diff (최대 80줄, 초과 시 앞뒤 절단)",
+    "applied": true,
+    "worktree_state": "diff 적용 상태 유지 | 롤백됨"
+  },
+  "failed_tests": ["tests/test_x.py::test_case"],
+  "error_summary": [
+    {"test": "tests/test_x.py::test_case", "exception": "AssertionError: expected 3, got 2",
+     "location": "studio/x.py:42 in f", "expected_vs_actual": "3 / 2"}
+  ],
+  "error_signature": "AssertionError@studio/x.py:42",
+  "forbidden_approaches": [
+    "b==0 분기를 f 바깥에서 처리하는 방식(시도1 실패)",
+    "전체 파일 재작성(범위 이탈)"
+  ],
+  "keep": ["이미 통과한 test_a, test_b 는 건드리지 않는다"],
+  "history": [{"model": "gemini/...", "fail_kind": "quality", "error_signature": "...", "sec": 41}]
+}
+```
+
+필드 규칙:
+- `partial_work.diff`: 실패 모델 출력 중 **구문이 유효한 부분만**(구문 오류·빈 응답이면 빈 문자열, `applied:false`).
+- `error_summary`: §2.4 5줄 형식 필드, 최대 3건. 트레이스 원문은 넣지 않는다.
+- `forbidden_approaches`: 실패한 접근을 1줄씩 누적(최대 5줄). 다음 모델은 이를 **다시 시도하지 않는다**.
+- `history`: 앞선 모델 목록·실패 종류만(토큰 절약). 하위 모델의 추론 서술은 넣지 않는다(오류 전염 방지).
+
+**(3) 다음 모델에게 주는 지시 골격 ("이어서 재구성·수정")**
+
+```
+[역할] 앞 모델이 실패한 작업을 이어서 수정한다. 처음부터 다시 쓰지 않는다.
+[입력] handoff_context.json (원 지시 / 부분 diff / 실패 테스트 / 에러 요약 / 금지 접근)
+[규칙] 1) partial_work.diff 가 유효하면 그것을 출발점으로 실패 테스트만 통과하도록 최소 수정
+       2) forbidden_approaches 의 방식은 쓰지 않는다
+       3) keep 의 통과 테스트는 깨지 않는다
+       4) diff 가 무효(구문 오류·빈 응답)면 원 지시 + 에러 요약만으로 새로 작성하되 금지 접근은 지킨다
+[출력] §2.2 에서 지정한 출력 형식 그대로
+```
+
+**(4) 하네스 동작**
+1. 실패 감지 → `build_handoff(obs, prev_ctx) -> dict` 로 `handoff_context.json` 갱신.
+2. `partial_work.diff` 가 구문 유효하고 적용 가능하면 worktree 에 유지, 아니면 `git checkout -- <target_files>` 로 롤백(불가침 경로 제외).
+3. 다음 모델 호출 시 위 골격 + 패키지를 주입. 성공하면 `history` 를 `output/coder_stats.jsonl` 에 합쳐 기록.
+4. L2(클로드)로 넘어갈 때도 같은 패키지를 쓴다(§3 "컨텍스트 축소" 준수).
+
+---
+
 ## 4. 작업 → 층 자동 배정표
 
 | 작업 종류 | 시작 층 | 비고 |
@@ -234,7 +310,8 @@ def normalize(text: str) -> str:
 3. **`router.escalate(task_type, packet)`**(신규 함수): `resolve` 로 다음 층 `order` 를 얻어 `route_and_run` 으로 이관 패킷(원 지시+diff 2건+요약 2건) 전달. 최종 실패 시 `RouteError` 대신 `{ok:false, report:3줄}` 반환.
 4. **리포트 라벨 확장**: 현행 `[fallback-coder: provider/model]` → `[coder: L1 gemini/… · attempts 2 · escalated L0→L1]`. 클로드 감수 대상 판정 `needs_review`(§3 감수 필수 조건)를 결과에 포함.
 5. **관측**: `output/coder_stats.jsonl` 에 (task_type, tier, model, fail_kind, attempts, 성공 여부) 1줄씩 기록 → 모델별 오류율을 집계해 `routing_config.json` chain 순서를 데이터로 조정(1~2주 후).
-6. **테스트 계약** `tests/test_coder_escalation.py`: 가짜 `generate` 로 ① 1차 실패→재시도 성공 ② 재시도 실패→상위 층 이관 ③ `unavailable` 은 재시도 미소모 ④ 3층 모두 실패 시 3줄 보고 ⑤ 잘림 2회 연속 즉시 에스컬레이션.
+6. **즉각 전환·인계(§3.1)**: `fallback_coder` 에 `build_handoff(obs, prev_ctx)`·`write_handoff(task_id, ctx)` 추가, 타임아웃·빈 응답·구문 오류·pytest 실패 시 대기 없이 다음 provider 로 전환하며 `handoff_context.json` 을 프롬프트에 주입. 계약 `tests/test_coder_handoff.py`: ① 빈 응답→즉시 전환 ② 구문 오류 diff 는 `applied:false` ③ 두 번째 모델 프롬프트에 `forbidden_approaches` 포함 ④ 같은 `error_signature` 2회→L2 점프 ⑤ 스키마 필수 키 검증.
+7. **테스트 계약** `tests/test_coder_escalation.py`: 가짜 `generate` 로 ① 1차 실패→재시도 성공 ② 재시도 실패→상위 층 이관 ③ `unavailable` 은 재시도 미소모 ④ 3층 모두 실패 시 3줄 보고 ⑤ 잘림 2회 연속 즉시 에스컬레이션.
 
 ### 구현 순서(역할 분담 준수)
 
@@ -251,4 +328,5 @@ def normalize(text: str) -> str:
 - [ ] 테스트(예시 1개 이상)가 먼저 있는가?
 - [ ] 출력 형식(edit JSON / 함수 교체 / diff)을 지정했는가? 전체 파일 재작성 요청은 없는가?
 - [ ] 실패 시 재시도 1회 → 상위 층 이관 경로가 정해졌는가?
+- [ ] 실패 시 `handoff_context.json`(부분 diff·실패 테스트·에러 요약·금지 접근)으로 이어받기가 가능한가(§3.1)?
 - [ ] 불가침 경로·git push·결제·업로드에 닿지 않는가?
