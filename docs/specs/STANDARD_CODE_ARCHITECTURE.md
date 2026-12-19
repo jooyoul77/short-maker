@@ -506,3 +506,109 @@ class Envelope(BaseModel):
 - 7절 `.bat` 표는 `ls` 와 스크립트로 대조해 110개 전부 1회씩임을 확인했다(9절 `tools/`·`scripts/` 표는 대조 안 함). 이후 변동은 `tests/test_arch_rules.py` 의 완전성 검사(110개 전부 1회씩)가 구현 단계에서 잡도록 계약에 넣었다.
 - 작업 스케줄러·구글 드라이브(`G:\내 드라이브\shorts-queue`)·`D:\tools\3d-studio` 내부는 이번에 조회하지 않았다.
 - 이 문서는 설계만이며 코드·파일 이동은 하나도 하지 않았다.
+
+## 14. `C:` → `D:` 전체 이관 규칙 (단일 루트 `D:\`)
+
+> 2026-12-19 `ls`·`git grep` 실측. 크기(`du`)는 시간 초과로 재지 못했다. 실제 이동 전에 반드시 측정·백업한다. 이 절은 설계만이며 파일은 하나도 옮기지 않았다.
+
+### 14-1. 목표
+- 코드·데이터·모델·캐시·프로필·가상환경이 **`D:\` 아래 한 루트(`D:\shorts-maker`와 형제 폴더)** 에만 있다.
+- 코드에는 절대경로(`C:\…`·`D:\…`)를 쓰지 않는다. 경로는 **설정 1곳**에서만 읽는다(14-3).
+- `C:`에는 OS·프로그램(설치형 exe)만 남긴다.
+
+### 14-2. C: 전수 조사 → D: 매핑표
+| # | 현재 C: 위치 (실측) | 종류 | D: 표준 위치 | 이전 방법·주의 |
+|---|---|---|---|---|
+| 1 | `C:\point-bot` (44개 항목: `config.json*`, `run_point_bot.py*`, `*.bat`, `logs`) | 포인트봇 코드·설정 | `D:\point-bot` | 복사 → 검증 → 원본은 `_old_C` 로 개명 후 7일 보관. `config.json.bak_*`·`run_point_bot.py.bak_*` 는 `D:\archive\point-bot\bak\` 로 |
+| 2 | `C:\point-bot\chrome_profile`, `chrome_profile_old`, `chrome_profile_test2`, `chrome_profile_copy_failed` | 네이버 로그인 크롬 프로필 | `D:\profiles\naver\` (정본 1개). `_old/_test2/_copy_failed` 는 `D:\archive\profiles\` | **로그인 쿠키 포함 — 출력·커밋 금지.** 크롬 완전 종료 후 복사. 복사본은 새 위치에서 로그인 유지 확인 뒤에만 원본 삭제 |
+| 3 | `C:\shorts-maker` (구버전: `venv`, `kits`, `bgm`, `make_shorts.py`, `output` …) | 옛 작업본 | `D:\shorts-maker`와 diff 후 **없는 파일만** `D:\archive\c_shorts-maker\` | `D:\shorts-maker` 가 정본. C: 쪽 `venv`는 옮기지 않고 폐기(재생성) |
+| 4 | `C:\tools\rea-venv`, `rea-*.log` | rea-video 가상환경 | `D:\tools\rea-venv` | venv 는 복사하면 깨진다 → `D:\tools\rea-venv` 에서 **재생성**(`python -m venv` + requirements) |
+| 5 | `C:\tmp\v2t`, `C:\Temp` | 임시 | `D:\tmp\` | `TEMP`·`TMP` 환경변수를 `D:\tmp` 로 지정(14-4) |
+| 6 | `C:\Python314` | 파이썬 설치 | **이전 안 함**(설치형). 대신 `D:\shorts-maker\studio\.venv` 의 `home` 을 확인 | venv 가 C: 파이썬을 가리키면 `toolchain.json` 의 `python` 항목에 기록 |
+| 7 | `C:\Users\ohjoo\.cache\{huggingface,torch,modelscope,gdown,hyperframes,rea-video,claude}` | 모델·캐시 | `D:\ai-cache\{hf,torch,modelscope,gdown,hyperframes,rea-video}` | `HF_HOME=D:\ai-cache\hf` 는 **이미 설정됨**. 나머지는 `TORCH_HOME`·`MODELSCOPE_CACHE` 지정. `.cache\claude` 는 Claude CLI 가 쓰므로 이전 제외 |
+| 8 | `C:\Users\ohjoo\.ollama` (`ml_models`, `logs`) | Ollama 모델 | `D:\ai\ollama\models` | `OLLAMA_MODELS=D:\ai\ollama\models` 설정 후 Ollama 재시작, 기존 모델 폴더 이동 |
+| 9 | `C:\Users\ohjoo\AppData\Local\{ms-playwright,pip,uv,npm-cache}` | 브라우저·패키지 캐시 | `D:\ai-cache\{playwright,pip,uv,npm}` | `PLAYWRIGHT_BROWSERS_PATH`·`PIP_CACHE_DIR`·`UV_CACHE_DIR`·`npm_config_cache` |
+| 10 | `C:\Users\ohjoo\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_…` | ffmpeg 실행파일 | `D:\tools\ffmpeg\bin` | 코드의 절대경로 대신 `toolchain.json` 의 `ffmpeg` 항목 사용 |
+| 11 | `C:\guacamole`, `C:\inetpub`, `C:\botty-memread_lk-main.zip` | 기타 도구·압축본 | 사용 여부 확인(D-8) 전엔 **이동 안 함**. 쓰면 `D:\tools\<이름>` | 이미 `D:\botty-memread_lk_org` 가 있어 zip 은 중복 가능성 |
+| 12 | `C:\Program Files`, `C:\Windows`, `C:\ProgramData` | OS·설치형 | **이전 안 함** | 설치 경로만 `toolchain.json` 에 기록 |
+
+D: 쪽 기존 폴더(`D:\ai`, `D:\ai-cache`, `D:\ComfyUI`, `D:\hypit-lab`, `D:\shorts-bridge`, `D:\storygen-studio`, `D:\tools`)는 그대로 쓴다. 새 폴더는 `D:\point-bot`, `D:\profiles`, `D:\tmp`, `D:\archive` 4개만 추가한다.
+
+### 14-3. 하드코딩 경로 제거 규칙
+1. 코드에 `C:\`·`D:\` 문자열을 쓰지 않는다. 경로는 `sm.core.paths`(현 `studio/core/paths.py`)의 함수로만 얻는다. 예: `paths.root()`, `paths.tool("ffmpeg")`, `paths.profile("naver")`.
+2. 상대경로 기준은 **`D:\` 루트(`SM_ROOT`)** 또는 프로젝트 루트 하나뿐이다. 현재 작업 폴더(cwd) 기준 경로는 금지.
+3. 문서·주석의 예시 경로(`예: C:\shorts-maker`)도 `<프로젝트 루트>` 로 바꾼다.
+4. `.bat`·`.ps1` 은 `%~dp0` 로 자기 위치를 기준 삼고, 도구 경로는 `toolchain.json` 에서 읽는 한 줄 헬퍼를 호출한다.
+
+**현재 발견된 하드코딩(실측, 우선 교체 대상)**
+| 파일 | 내용 | 교체 |
+|---|---|---|
+| `naver_blog_poster.py:40` | `POINT_BOT_DIR` 기본값 `C:\point-bot` | `paths.profile("naver")` / `toolchain.json`의 `point_bot` |
+| `scripts/publish_bundle.py:68` | 안내문에 `C:\point-bot` 문구 | 문구에서 경로 제거("네이버 프로필") |
+| `scripts/product_engine_jitter.py:2` | WinGet ffmpeg 절대경로 | `paths.tool("ffmpeg")` |
+| `tools/diag_claude_auth.py:66` | `C:/Users` 순회 | `Path.home().parent` |
+| `make_shorts.py:6`, `studio/core/paths.py:4` | 주석 속 예시 경로 | `<프로젝트 루트>` 로 수정 |
+| `tests/test_anchor_tuner.py`, `test_brief_gemini.py`, `test_three3d_394.py` | `C:` 경로 문자열 | 테스트는 `tmp_path`·`paths` 사용 |
+
+`git grep` 은 `*.py *.json *.bat *.ps1` 만 훑었다. `.md`·`.yml`·`.txt`·작업 스케줄러 항목·바로가기(.lnk)는 아직 조사 전이다(D-9).
+
+### 14-4. `toolchain.json` + 환경변수 표준
+위치: `D:\shorts-maker\config\toolchain.json` (비밀 없음, git 포함). 지금은 이 파일이 **없다**(실측) — 신규 생성.
+```json
+{
+  "root": "D:/",
+  "paths": {
+    "project":  "shorts-maker",
+    "point_bot": "point-bot",
+    "profiles": "profiles",
+    "tmp":      "tmp",
+    "ai_cache": "ai-cache",
+    "ollama_models": "ai/ollama/models",
+    "archive":  "archive"
+  },
+  "tools": {
+    "ffmpeg":  "tools/ffmpeg/bin/ffmpeg.exe",
+    "python":  "shorts-maker/studio/.venv/Scripts/python.exe",
+    "rea_venv": "tools/rea-venv"
+  },
+  "env": {
+    "HF_HOME": "ai-cache/hf",
+    "TORCH_HOME": "ai-cache/torch",
+    "MODELSCOPE_CACHE": "ai-cache/modelscope",
+    "PIP_CACHE_DIR": "ai-cache/pip",
+    "UV_CACHE_DIR": "ai-cache/uv",
+    "npm_config_cache": "ai-cache/npm",
+    "PLAYWRIGHT_BROWSERS_PATH": "ai-cache/playwright",
+    "OLLAMA_MODELS": "ai/ollama/models",
+    "TEMP": "tmp",
+    "TMP": "tmp"
+  }
+}
+```
+- 모든 값은 `root` 기준 **상대경로**. 드라이브 문자는 `root` 한 곳에만 있다.
+- 해석 순서: ① 환경변수 `SM_ROOT`(있으면 `root` 덮어씀) → ② `toolchain.json` → ③ 없으면 `paths.py` 가 프로젝트 루트의 부모를 `root` 로 추정.
+- `paths.py` 는 시작 시 `env` 블록을 `os.environ.setdefault` 로 적용한다(이미 설정된 값은 존중). 사용자 환경변수는 `setx` 로 한 번 영구 등록하는 스크립트 `scripts/apply_toolchain_env.ps1` 로 제공(실행은 주열님 승인 후).
+- 기존 `POINT_BOT_DIR` 같은 환경변수는 1회 호환 읽기만 하고, 쓰면 경고를 낸다.
+
+### 14-5. 이관 순서 (되돌릴 수 있게)
+1. **조사 확정**: `du` 로 14-2 의 크기 측정, 스케줄러·바로가기·`.md` 등 남은 하드코딩 조사 → D-8·D-9 답 받기.
+2. **코드 먼저**: `paths.py` 확장 + `toolchain.json` + 14-3 표의 6곳 교체 + 테스트. 이때 폴더는 아직 안 옮긴다(기본값은 현 위치와 같게).
+3. **복사(이동 아님)**: 14-2 의 1·2·4·7·8·9·10 을 `robocopy /E /COPY:DAT` 로 D: 에 복사하고 크기·파일 수 대조.
+4. **전환**: `toolchain.json` 값을 D: 로 바꾸고 환경변수 적용 → 크롬(네이버 로그인)·ffmpeg·Ollama·HF 모델 각각 동작 확인(셀프테스트).
+5. **보관**: C: 원본은 `_old_C` 로 개명 후 7일 관찰. 문제없으면 삭제(삭제는 주열님 확인 후).
+- 각 단계의 실패 시 되돌리기: 2단계까지는 코드만 되돌리면 되고, 3~4단계는 `toolchain.json` 값만 원래대로 하면 즉시 복귀한다(원본이 살아 있으므로).
+
+### 14-6. 테스트 계약 (`tests/test_arch_rules.py` 에 추가)
+- `test_no_hardcoded_drive_paths`: 추적 대상 `*.py *.bat *.ps1 *.json` 에서 `[A-Za-z]:[\\/]` 패턴 0건(허용목록: `toolchain.json` 의 `root`, 테스트 픽스처).
+- `test_toolchain_json_relative`: `toolchain.json` 의 `paths/tools/env` 값이 모두 상대경로이고 `..` 없음.
+- `test_paths_resolve_under_root`: `paths.*()` 결과가 모두 `root` 하위.
+- `test_sm_root_override`: `SM_ROOT` 를 임시 폴더로 주면 모든 경로가 그 아래로 바뀐다.
+- 구현은 `fallback_coder` 가 생성한다(클로드는 계약만).
+
+### 14-7. 주열님께 추가 확인할 결정
+| # | 질문 | 기본 가정 |
+|---|---|---|
+| D-8 | `C:\guacamole`, `C:\inetpub`, `C:\botty-memread_lk-main.zip` 쓰나요? | 확인 전 이동 0건 |
+| D-9 | 작업 스케줄러·바로가기가 `C:\point-bot` 등을 직접 가리키나요? (`Get-ScheduledTask` 출력 필요, D-3 과 같이) | 가리킨다고 보고 전환 전 재등록 계획에 포함 |
+| D-10 | 네이버 프로필은 `chrome_profile` 하나만 정본으로 두고 나머지 3개는 보관해도 되나요? | 그렇다 |
+| D-11 | `C:\Python314` 파이썬을 D: 에 새로 설치(포터블)할까요, 지금처럼 C: 설치 유지할까요? | C: 유지(설치형은 이전 제외) |
