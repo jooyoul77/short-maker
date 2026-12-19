@@ -124,3 +124,13 @@ def test_frame_check_clipped_subtitle_still_detected():
     left = _caption_bars(_bg_frame(), -40, 140, range(1150, 1500, 50))       # 왼쪽 밖으로 넘침
     for im in (right, left):
         assert any("자막" in p for p in qg._frame_checks(im, "portrait"))
+
+
+def test_frame_check_edge_photo_badge_without_stroke_is_not_clipped_subtitle():
+    """short_27: 가장자리에 걸린 흰 배경+회색 제품+은색 배지(검은 외곽선 없음)는 자막 잘림이 아니다."""
+    from PIL import ImageDraw
+    im = _bg_frame()
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 1100, 14, 1250), fill=(110, 110, 115))    # 회색 담요가 왼쪽 가장자리에 걸림
+    d.rectangle((1066, 1300, 1080, 1500), fill=(200, 200, 205))
+    assert qg._frame_checks(im, "portrait") == []

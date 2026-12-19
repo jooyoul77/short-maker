@@ -391,6 +391,14 @@ def _probe_stream(video: Path) -> dict:
         return {"width": 0, "height": 0, "duration": 0.0}
 
 
+def _edge_has_stroke(g, xs, sw, y0, y1, sh) -> bool:
+    """원본 해상도 가장자리 띠(자막 높이대)에 어두운 외곽선 픽셀이 있는지."""
+    w, h = g.size
+    x_lo, x_hi = int(min(xs) * w / sw), int((max(xs) + 1) * w / sw)
+    strip = g.crop((x_lo, int(y0 * h / sh), x_hi, int(y1 * h / sh)))
+    return strip.getextrema()[0] < 45
+
+
 def _frame_checks(im, expect: str) -> list[str]:
     """프레임 1장 규칙 검증 → 문제 목록. 검은 화면·단색·상하좌우 여백·자막 잘림."""
     from PIL import ImageStat
@@ -427,6 +435,10 @@ def _frame_checks(im, expect: str) -> list[str]:
         if bright / band > 0.98 and dark == 0:      # 흰 배경(자막 없음) — 이 가장자리는 넘어간다
             continue
         if bright / band > 0.12:
+            # 2026-12-20 short_27(carbon_mat): 흰 배경+회색 담요+은색 배지가 가장자리에 걸려 오탐.
+            # 잘린 자막은 원본 해상도에서 검은 외곽선(<45) 픽셀이 가장자리 띠에 반드시 있다. 없으면 사진이다.
+            if not _edge_has_stroke(g, xs, sw, y0, y1, sh):
+                continue
             problems.append(f"자막이 화면 가장자리에서 잘림({label})")
             break
     return problems
