@@ -1,0 +1,93 @@
+"""Test(build) → QA(qa) → 컨펌(approve) → Prod(publish --dry-run) 단계 함수."""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+from . import gates
+from .store import Artifact, require_env
+
+ROOT = Path(__file__).resolve().parents[2]
+SAMPLES = ROOT / "sm" / "samples"
+
+
+def _mux_sample_voice(mp4: Path) -> None:
+    """샘플 한정: GPU TTS 대신 -16LUFS 부근 대역제한 노이즈 가이드 음성을 입힌다(영상 스트림 복사, 재렌더 아님)."""
+    tmp = mp4.with_suffix(".mux.mp4")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(mp4), "-f", "lavfi", "-i", "anoisesrc=color=pink:amplitude=0.5",
+                    "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-shortest", str(tmp)], check=True)
+    tmp.replace(mp4)
+
+
+def build_shorts(aid: str, order_path: Path | None = None) -> dict:
+    """Test: Remotion 렌더 + 커버 + 메타 → TEST_BUILT. (여기서만 렌더한다)"""
+    require_env("build")
+    from sm.collectors import product_short as col
+    from sm.engines import product as eng
+    order = col.load_product_order(Path(order_path or SAMPLES / "product_order.json"))
+    g = col.script_gate(order)
+    if not g["passes"]:
+        raise ValueError(f"대본 1차 필터 실패: {g['reasons']}")
+    lines = col.script_lines(order)
+    a = Artifact(aid)
+    a.dir.mkdir(parents=True, exist_ok=True)
+    mp4, errs = eng.render_local(order, lines, a.dir / "video.mp4")
+    if errs:
+        raise RuntimeError(f"렌더 게이트 실패: {errs}")
+    _mux_sample_voice(mp4)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", "1", "-i", str(mp4), "-frames:v", "1", str(a.dir / "cover.png")], check=True)
+    cands = order.get("title_candidates") or [order["title"]]
+    meta = {"title": cands[0], "title_candidates": cands, "tts_plan": eng.tts_plan(lines)}
+    (a.dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    (a.dir / "video.props.json").unlink(missing_ok=True)
+    return a.create("shorts", ["video.mp4", "cover.png", "meta.json"], meta)
+
+
+def build_blog(aid: str, sample: Path | None = None) -> dict:
+    """Test: 블로그 초안 + 메타 → TEST_BUILT. 샘플은 로컬 파일(외부 LLM/발행 없음)."""
+    require_env("build")
+    s = json.loads(Path(sample or SAMPLES / "blog_sample.json").read_text(encoding="utf-8"))
+    a = Artifact(aid)
+    a.dir.mkdir(parents=True, exist_ok=True)
+    (a.dir / "draft.md").write_text(s["body"], encoding="utf-8")
+    meta = {k: s[k] for k in ("title", "keyword", "disclosure") if k in s}
+    (a.dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    return a.create("blog", ["draft.md", "meta.json"], meta)
+
+
+def qa(aid: str) -> dict:
+    """QA: 재렌더 없이 해시 검증 + 게이트. 통과 시 QA_PASSED."""
+    require_env("qa")
+    a = Artifact(aid)
+    errs = a.verify_hash()
+    d = a.data
+    if not errs:
+        errs = (gates.check_shorts if d["kind"] == "shorts" else gates.check_blog)(a.dir, d["meta"])
+    if errs:
+        raise RuntimeError(f"QA 실패: {errs}")
+    return a.transition("TEST_BUILT", "QA_PASSED", qa={"pass": True, "bundle_sha": d["bundle_sha"]})
+
+
+def approve(aid: str, by: str = "mock") -> dict:
+    """컨펌 기록(QA_PASSED 에서만). 실운영에선 사람의 1탭 컨펌이 호출한다."""
+    return Artifact(aid).transition("QA_PASSED", "APPROVED", approval={"by": by})
+
+
+def publish(aid: str, dry_run: bool = True) -> dict:
+    """Prod: QA_PASSED+APPROVED 둘 다 + 해시 일치여야 PROD_READY. 실발행은 이 레일에서 금지."""
+    require_env("publish")
+    a = Artifact(aid)
+    d = a.data
+    if not d.get("qa", {}).get("pass") or not d.get("approval"):
+        raise PermissionError("발행 차단: QA_PASSED 와 APPROVED(컨펌) 둘 다 필요")
+    if d["state"] != "APPROVED":
+        raise PermissionError(f"발행 차단: 상태 {d['state']}")
+    errs = a.verify_hash()
+    if errs or d["qa"]["bundle_sha"] != d["bundle_sha"]:
+        raise PermissionError(f"발행 차단: 합격 후 변조 {errs}")
+    if not dry_run:
+        raise PermissionError("실발행은 이 레일에서 비활성(외부 공개 금지) — --dry-run 만")
+    return a.transition("APPROVED", "PROD_READY", prod={"dry_run": True})
