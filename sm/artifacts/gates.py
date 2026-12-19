@@ -101,3 +101,32 @@ def check_news(adir: Path, meta: dict) -> list[str]:
         errs.append("audio 계약 위반(file 없는데 muted=false)")
     errs += _banned(json.dumps(script, ensure_ascii=False) + json.dumps(meta, ensure_ascii=False))
     return errs
+
+
+def check_brief(adir: Path, meta: dict) -> list[str]:
+    """시안: §3-1A L1~L6 슬롯·단점 선공개·CTA 규칙. 재렌더 없음."""
+    try:
+        b = json.loads((adir / "brief.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        return [f"시안 읽기 실패: {e}"]
+    errs = []
+    slots = {s.get("slot"): s for s in b.get("slots", [])}
+    if list(slots) != ["L1", "L2", "L3", "L4", "L5", "L6"]:
+        errs.append("슬롯이 L1~L6 아님")
+        return errs
+    if b.get("hook_type") not in ("pain", "number", "compare", "mistake", "before_after"):
+        errs.append("hook_type 5종 아님")
+    if not slots["L4"]["line"].startswith("다만"):
+        errs.append("L4 단점 선공개('다만') 없음")
+    if "설명란" in slots["L1"]["line"] or "고정댓글" in slots["L1"]["line"]:
+        errs.append("L1 에 CTA 금지")
+    if "설명란" not in slots["L6"]["line"]:
+        errs.append("L6 CTA(설명란·고정댓글) 없음")
+    if slots["L6"]["end"] != 45:
+        errs.append("45초 규격 아님")
+    if not b.get("facts", {}).get("specs"):
+        errs.append("실측 스펙 facts 없음")
+    errs += _banned(json.dumps(b, ensure_ascii=False))
+    if not meta.get("title_candidates"):
+        errs.append("title_candidates 없음")
+    return errs

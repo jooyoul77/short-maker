@@ -81,6 +81,20 @@ def cmd_blog(a) -> int:
     return rc
 
 
+def cmd_product_prep(a) -> int:
+    """제품 사전조사→훅분석→L1~L6 시안 드라이런(SM_ENV=test, 외부 발행 없음). stage=제품 id, --src=시드 JSON."""
+    import os
+    os.environ.setdefault("SM_ENV", "test")
+    from sm.artifacts import pipeline as p
+    try:
+        d = p.build_brief(a.stage or "sample", a.src)
+    except (PermissionError, ValueError) as e:
+        print("BLOCKED/FAIL:", e)
+        return 1
+    print("시안:", d["id"], d["state"], "훅", d["meta"]["hook_type"], "→ 1탭 컨펌 후 sm-artifact qa/approve/publish --dry-run")
+    return 0
+
+
 def cmd_state(_a) -> int:
     s = PassState(OUT / "state.json", _sha())
     print(json.dumps(s.data, ensure_ascii=False, indent=2))
@@ -89,13 +103,14 @@ def cmd_state(_a) -> int:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="sm")
-    ap.add_argument("cmd", choices=["qa", "sample", "state", "mark", "product", "econ", "blog"])
+    ap.add_argument("cmd", choices=["qa", "sample", "state", "mark", "product", "econ", "blog", "product-prep"])
     ap.add_argument("stage", nargs="?")
     ap.add_argument("result", nargs="?", choices=["pass", "fail"])
     ap.add_argument("--note")
+    ap.add_argument("--src")
     ap.add_argument("--preflight", action="store_true")
     a = ap.parse_args(argv)
-    return {"qa": cmd_qa, "sample": cmd_sample, "state": cmd_state, "mark": cmd_mark, "product": cmd_product, "econ": cmd_econ, "blog": cmd_blog}[a.cmd](a)
+    return {"qa": cmd_qa, "sample": cmd_sample, "state": cmd_state, "mark": cmd_mark, "product": cmd_product, "econ": cmd_econ, "blog": cmd_blog, "product-prep": cmd_product_prep}[a.cmd](a)
 
 
 if __name__ == "__main__":

@@ -69,6 +69,24 @@ def build_news(aid: str, raw_path: Path) -> dict:
     return a.create("news", ["news_props.json", "script.json", "meta.json"], meta)
 
 
+def build_brief(aid: str, seed_path: Path | None = None, recent_types: list[str] | None = None) -> dict:
+    """Test: 사전조사 → 훅분석 → L1~L6 시안 → TEST_BUILT (외부 발행·렌더 없음). raw 는 product_{id}.json 적재."""
+    require_env("build")
+    from sm.analyzers import hook_research
+    from sm.collectors import product_research
+    from sm.engines import product_brief
+    seed = json.loads(Path(seed_path or SAMPLES / "product_prep_seed.json").read_text(encoding="utf-8"))
+    raw_path = product_research.ingest(aid, seed)
+    raw = product_research.load(raw_path)
+    hooks = hook_research.analyze(raw["competitor_videos"])
+    brief = product_brief.build(raw, hooks, recent_types)
+    a = Artifact(aid)
+    meta = product_brief.write_bundle(brief, a.dir)
+    (a.dir / "hooks.json").write_text(json.dumps(hooks, ensure_ascii=False, indent=2), encoding="utf-8")
+    meta["raw_path"] = str(raw_path)
+    return a.create("brief", ["brief.json", "brief.md", "hooks.json", "meta.json"], meta)
+
+
 def qa(aid: str) -> dict:
     """QA: 재렌더 없이 해시 검증 + 게이트. 통과 시 QA_PASSED."""
     require_env("qa")
@@ -76,7 +94,7 @@ def qa(aid: str) -> dict:
     errs = a.verify_hash()
     d = a.data
     if not errs:
-        errs = {"shorts": gates.check_shorts, "news": gates.check_news}.get(d["kind"], gates.check_blog)(a.dir, d["meta"])
+        errs = {"shorts": gates.check_shorts, "news": gates.check_news, "brief": gates.check_brief}.get(d["kind"], gates.check_blog)(a.dir, d["meta"])
     if errs:
         raise RuntimeError(f"QA 실패: {errs}")
     return a.transition("TEST_BUILT", "QA_PASSED", qa={"pass": True, "bundle_sha": d["bundle_sha"]})

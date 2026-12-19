@@ -1,0 +1,12 @@
+{
+  "name": "미니 무선 청소기 X1",
+  "specs": {"흡입력": "12000Pa", "무게": "1.2kg", "사용시간": "40분"},
+  "prices": [{"shop": "A몰", "price": 59800}, {"shop": "B몰", "price": 62000}],
+  "reviews": ["흡입력 좋고 가벼워서 만족", "소음이 좀 시끄러운 게 아쉬워요", "충전 중 과열 느낌이 있었어요", "배송 빨랐음"],
+  "competitor_videos": [
+    {"title": "청소기 사기 전 모르면 손해", "first_caption": "이거 모르면 돈 날려요", "views": 900000, "axes": {"hook": 0.9, "pacing": 0.7, "packaging": 0.8}},
+    {"title": "물때 3분 컷", "first_caption": "3분 만에 끝", "views": 400000},
+    {"title": "A vs B 청소기 비교", "views": 200000},
+    {"title": "매번 짜증나던 먼지", "views": 100000}
+  ]
+}
