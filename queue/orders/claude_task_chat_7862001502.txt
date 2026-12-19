@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7862001502에서 접수)
+
+(Phase 1 테스트계 — `sm/` 뼈대 + 안정화 3종 + `plugins/rtk` + 로컬 Remotion 샘플 검증)
+- 앞서 `QA worktree + just + promote.py`(`8dd7b80`)는 완료 확인했습니다. 아까 빠진 **`sm/` 뼈대 및 안정화 3종**을 지금 테스트계에 구현해 주세요 (**오늘 18:30 프로덕션 경로 무변경**, **토큰 절약 제1원칙: 클로드 설계·계약·최종 diff 감수만, 반복 구현은 `MODEL_CODING_GUIDELINES.md`대로 무료/로컬 LLM 위임**):
+  1) **`sm/` 표준 패키지 뼈대**(`core · collectors · engines · plugins · publishers · cli`) + `MODEL_CODING_GUIDELINES.md` 코딩 라우트·`handoff_context.json` 실패 인계 + **`plugins/rtk`** 연결.
+  2) **안정화 3종**: **3단계 PASS 상태 파일(`state.json`) → `just qa` 규격·문법·크기 검사(`size-guard`) → TTS 해시 캐시**.
+  3) **테스트계 검증**: `just test` / `just qa` 전체 통과 + 테스트계에서 **외부 발행 없는 로컬 Remotion 샘플 1편** 렌더·품질 게이트 통과 확인 후 핵심 4줄로 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
