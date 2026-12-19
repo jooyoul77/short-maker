@@ -1,0 +1,17 @@
+{
+  "rc": 0,
+  "seconds": 1356,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261220-042351_claude_task_chat_7873017737_result.log",
+  "outputs": [
+    "carbon_mat_v1.mp4",
+    "carbon_mat_v1.srt",
+    "carbon_mat_v1_cover.png",
+    "carbon_mat_v1_meta.txt",
+    "carbon_mat_v1_report.json",
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-20 04:46:28"
+}
