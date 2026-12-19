@@ -1,0 +1,131 @@
+{
+  "kit": "lint_shaver_v1",
+  "output_name": "lint_shaver_v1",
+  "title": "보풀 낀 겨울 니트, 9,520원 필립스 보풀제거기로 새 옷처럼 살렸어요 필립스 보풀제거기 GC-026 블루 #보풀제거기 #겨울니트관리 #살림템",
+  "cover_title": "보풀 9,520원 순삭",
+  "hook_text": "니트 보풀 아직도 뜯어요?",
+  "hook_style": "auto",
+  "hook_fields": {
+    "pain": "니트 보풀 고민",
+    "benefit": "새 옷 같은 옷감",
+    "price": 9520,
+    "loss": "니트 올 풀림",
+    "thing": "보풀제거기"
+  },
+  "littly_no": "32",
+  "product_number": "32",
+  "cta_sec": 4.0,
+  "product_name": "필립스 보풀제거기, GC-026, 블루",
+  "price": 9520,
+  "benefits": [
+    "분당 최대 8,800회 고속 회전 칼날과 3종 크기 메쉬망으로 잔보풀까지 깔끔하게 정리해요",
+    "탈부착 보호 캡이 있어 니트·울 소재도 올 풀림 걱정 없이 다듬을 수 있어요",
+    "일반 건전지 2개가 기본 동봉되어 방전 걱정 없이 꺼내자마자 바로 씁니다"
+  ],
+  "caution": "건전지식이라 충전·유선 사용은 안 되고 여분 건전지가 필요하며, 보풀함이 작아 두꺼운 니트는 중간에 비워줘야 합니다.",
+  "template": "product_short",
+  "real_photo_mode": true,
+  "reference_images": [
+    "short_25_before.png",
+    "short_25_before_detail.png",
+    "short_25_after.png",
+    "short_25_after_detail.png",
+    "short_25_coupang_main.png"
+  ],
+  "shot_plan": [
+    {
+      "match": "겨울마다 꺼내 입는",
+      "visuals": [
+        "real01",
+        "real02"
+      ]
+    },
+    {
+      "match": "손으로 뜯거나",
+      "visuals": [
+        "real02",
+        "real01"
+      ]
+    },
+    {
+      "match": "그런데 필립스",
+      "visuals": [
+        "real03",
+        "real05"
+      ]
+    },
+    {
+      "match": "분당 최대 8,800번",
+      "visuals": [
+        "real04",
+        "real05"
+      ]
+    },
+    {
+      "match": "보호 캡을 끼우면",
+      "visuals": [
+        "real03",
+        "real04"
+      ]
+    },
+    {
+      "match": "일반 건전지 2개가",
+      "visuals": [
+        "real05",
+        "real03"
+      ]
+    },
+    {
+      "match": "다만 보풀함이",
+      "visuals": [
+        "real04",
+        "real02"
+      ]
+    },
+    {
+      "match": "만 원도 안 되는",
+      "visuals": [
+        "real03",
+        "real04"
+      ]
+    },
+    {
+      "match": "설명란과 고정댓글",
+      "visuals": [
+        "real05",
+        "real03"
+      ]
+    },
+    {
+      "match": "프로필에서",
+      "visuals": [
+        "real05",
+        "real03"
+      ]
+    }
+  ],
+  "cover_visual": "real04",
+  "sfx_profile": "none",
+  "product_en": "real photo of a compact white and sky-blue handheld Philips fabric lint shaver with a round stainless steel mesh head and translucent light-blue lint container resting firmly on a warm oak wooden table next to a smooth pill-free beige wool knit sweater, no hands, no floating objects, no weird crank handle",
+  "image": "all",
+  "gpu": true,
+  "rife": true,
+  "upscale": false,
+  "preset_export": "viral_30fps",
+  "preset_subtitle": "viral",
+  "v4": true,
+  "fps": 30,
+  "force_init": true,
+  "script": [
+    "겨울마다 꺼내 입는 니트, 팔꿈치랑 옆구리에 보풀이 금방 올라와요.",
+    "손으로 뜯거나 면도기로 밀다간 멀쩡한 옷감까지 올이 풀리기 쉽죠.",
+    "그런데 필립스 보풀제거기 정품이 9,520원이에요.",
+    "분당 최대 8,800번 도는 칼날이랑 크기 다른 메쉬망이 보풀만 싹 깎아줘요.",
+    "보호 캡을 끼우면 얇은 니트도 씹힘 없이 부드럽게 다듬어져요.",
+    "일반 건전지 2개가 같이 와서 방전 걱정 없이 바로 꺼내 쓸 수 있어요.",
+    "다만 보풀함이 작고 건전지식이라, 두꺼운 옷은 중간에 통을 비워줘야 해요.",
+    "만 원도 안 되는 돈으로 겨울 니트 몇 벌을 새로 꺼내 입는 셈이에요.",
+    "설명란과 고정댓글에 있어요. 프로필에서 32번 보세요."
+  ],
+  "narration": "겨울마다 꺼내 입는 니트, 팔꿈치랑 옆구리에 보풀이 금방 올라와요. 손으로 뜯거나 면도기로 밀다간 멀쩡한 옷감까지 올이 풀리기 쉽죠. 그런데 필립스 보풀제거기 정품이 9,520원이에요. 분당 최대 8,800번 도는 칼날이랑 크기 다른 메쉬망이 보풀만 싹 깎아줘요. 보호 캡을 끼우면 얇은 니트도 씹힘 없이 부드럽게 다듬어져요. 일반 건전지 2개가 같이 와서 방전 걱정 없이 바로 꺼내 쓸 수 있어요. 다만 보풀함이 작고 건전지식이라, 두꺼운 옷은 중간에 통을 비워줘야 해요. 만 원도 안 되는 돈으로 겨울 니트 몇 벌을 새로 꺼내 입는 셈이에요. 설명란과 고정댓글에 있어요. 프로필에서 32번 보세요."
+}
