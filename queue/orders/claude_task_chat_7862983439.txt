@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7862983439에서 접수)
+
+(테스트계 플러그인 실험 — `mksglu/context-mode` 이식 및 적합 시 QA 이관)
+- 사용자 지시: `mksglu/context-mode`(로컬 SQLite FTS5 샌드박스 컨텍스트 압축, Elastic License 2.0 / 비상업 내부 도구 사용 무료)를 **플러그인 방식(`plugins/context_mode` 또는 `sm/plugins/context_mode`)으로 테스트계에 먼저 붙여 테스트한 뒤, 적합하면 QA로 이관**합니다. (**오늘 18:30 프로덕션 경로 무변경**, **토큰 절약 제1원칙**)
+  1) **테스트계 설치·연동**: 테스트계에서 `mksglu/context-mode` 구조·의존성(Node/SQLite 등)과 기존 `plugins/rtk`와의 중복/충돌 여부를 점검하고 플러그인 형태로 연결해 주세요.
+  2) **테스트계 검증**: 긴 로그(`pytest` 출력 등)·웹/파일 조회 시 컨텍스트 절감률과 응답 속도·안정성을 측정하고, `just test` 통과를 확인해 주세요.
+  3) **QA 이관 판단**: 문제없고 실효성이 확인되면 **QA worktree(`D:\shorts-maker-qa`)** 이관 가능 상태(또는 이관 완료)까지 정리해 핵심 4줄로 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
