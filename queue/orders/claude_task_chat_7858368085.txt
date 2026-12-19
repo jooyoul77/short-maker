@@ -1,0 +1,15 @@
+# 작업 (GitHub 채팅방 댓글 #7858368085에서 접수)
+
+① 목표: 현재 운영 중인 모든 자동화·제작·배포·감시 체계를 전수 조사해, 모든 AI 모델이 같은 규격으로 일할 수 있는 **통합 프레임워크 청사진(`docs/specs/UNIFIED_FRAMEWORK_PLAN.md`)**을 작성한다. (이번 단계는 코드 수정 없이 **조사·설계 문서 작성만** 수행)
+② 전수 조사 대상 (실제 `D:\shorts-maker` 및 `D:\tools\3d-studio` 기준):
+  1) **배포·업로드**: 유튜브 업로드(`youtube_uploader` 등), 블로그 업로드(`blog_auto`, `publish_bundle.py`, 네이버/블로거/리틀리)
+  2) **콘텐츠 제작**: 영상(쇼츠·경제·Remotion·StoryGen), 음성(`voice_studio`·TTS·발음 교정), 블렌더 3D(`3d-studio`·`Gorani`·에셋 카탈로그), 텍스처 처리기, 트렌드/상품 검색기(`radar` 등)
+  3) **작업 지시·협업·기록**: Git 자동 배포, 작업 지시서 창구 통일화(`issues/1` vs `queue/orders` vs `shorts-queue/orders`), 각 모델별 논의 공간, 모델들과의 대화·진행내역 저장 구조
+  4) **감시·품질**: 오류 감시(`alerts`·`watchdog`·`heartbeat`), 품질 게이트(길이·자막·발음·LUFS·해상도)
+③ 청사진 문서에 반드시 담을 내용 (`docs/specs/UNIFIED_FRAMEWORK_PLAN.md`):
+  - **1장. 현행 전수 지도**: 위 4개 영역별 실제 파일·경로·역할·현재 중복/단절 지점 표
+  - **2장. 통합 프레임워크 구조**: 단일 작업 창구, 공통 API/JSON 스키마(`order`·`scene`·`publish`·`gate`), 공용 상태/대화 로그 저장소, 통합 오류 감시 버스
+  - **3장. 모델 간 협업·분업 규약**: 설계/감수(클로드) · 기획/총괄(금떵이) · 반복 코딩/검토(무료 LLM·버드·뮤즈) 입출력 표준
+  - **4장. 단계별 이행 로드맵**: 기존 운영을 멈추지 않고 Phase 1~3으로 안전하게 합치는 순서
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
