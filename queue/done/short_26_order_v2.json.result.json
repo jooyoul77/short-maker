@@ -1,0 +1,16 @@
+{
+  "rc": 0,
+  "seconds": 261,
+  "log": "D:\\shorts-maker\\output\\worker\\worker.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "tower_heater_v1_cover.png",
+    "tower_heater_v1_final.mp4",
+    "tower_heater_v1_meta.txt",
+    "tower_heater_v1_order.json",
+    "tower_heater_v1_report.json"
+  ],
+  "finished_at": "2026-12-19 21:57:07"
+}
