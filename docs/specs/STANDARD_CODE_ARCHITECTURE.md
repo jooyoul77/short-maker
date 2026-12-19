@@ -1,0 +1,508 @@
+# 표준 코드 체계·아키텍처 설계서 (STANDARD_CODE_ARCHITECTURE)
+
+- 작성: 2026-12-19 · 채팅방 댓글 #7859003596 접수 · **설계 문서만, 코드 수정 없음**
+- 위치 관계: `UNIFIED_FRAMEWORK_PLAN.md`(이하 **UFP**)가 "무엇을 어떤 규격으로 묶나"(스키마·버스·레인·정책)라면, 이 문서는 **"그것을 어떤 폴더·파일·크기로 코드에 앉히나"** 다. 규격 본문은 UFP 절 번호로 참조만 하고 되풀이하지 않는다.
+- 조사 기준: 2026-12-19 시점 `D:\shorts-maker` 실제 파일(`ls`·`wc -l`·`grep` 실측). 작업 스케줄러 등록 현황과 구글 드라이브는 조회하지 못했다 → "확인 필요"로 표시.
+- 기능 보존 원칙: **어떤 기능도 삭제 대상이 아니다.** 분류는 `유지 / 통합 / archive 이동` 3종뿐이고, `archive/` 이동도 `git mv` 1커밋 = 롤백 가능.
+
+---
+
+## 0. 먼저 바로잡는 사실 (실측으로 UFP·의뢰서 서술을 보정)
+
+| 항목 | 흔히 알려진 내용 | 실측 | 설계에 주는 영향 |
+|---|---|---|---|
+| 네이버 클립 "2벌" | 같은 업로더가 2벌 | `studio/uploaders/naver_clip_uploader.py` **1,207줄 = 정본**, `tools/naver_clip_uploader.py` **27줄 = 이미 deprecated 얇은 래퍼** | 진짜 중복 아님. 래퍼는 호출처 0 확인 후 archive |
+| 워치독 3종 | 3개가 같은 일 | `studio/queue/watchdog.py` 275줄(정본), `scripts/worker_watchdog.py` 250줄(실제 별개 구현), 루트 `watchdog.py` **4줄(정본을 import하는 래퍼)** | 실제 중복은 **정본 vs `worker_watchdog.py` 2벌**. 루트 것은 예약 작업이 경로를 쓸 수 있어 래퍼로 유지 |
+| `publish_*` 8개 | 8개 | `studio/publish_{all,channels,channels_blog,due,mini,run,schedule,status,times}.py` **9개**(합 약 770줄) + `scripts/publish_bundle.py`(868줄) | 총 10개 파일이 "발행"을 말함 → 4절의 `publishers/`로 수렴 |
+| DB 5개 | 5개 | `data/` 에 `viral_radar`·`longform_radar`·`ref_pipeline`·`trends_archive`·`none_ref374`·`none_ref375` **`.db` 6개**(앞 4개 정식, `none_ref*` 2개는 번호가 박힌 실험본 추정) + `state/*.json`·`blog_auto/ledger.jsonl` | 6절에서 `collectors/` 1저장소 + 읽기 호환 뷰로 |
+| 루트 `.bat` | 90여 개 | **110개**(`ls *.bat`), 그 외 `.vbs`/`.ps1` 19개, `msg*.txt`·`phase*.log`·`push*.log` 등 로그·메모 100개 안팎이 루트에 흩어짐 | 7절 `.bat` 전수 분류 + 루트 청소 |
+| `stats_longform` 복제 | 에피소드별 복제 | `shorts_{02,03,auto_ev,auto_fomc,auto_tax}`, `thumb_{02,03,auto_ev,auto_fomc,auto_jp_rates,auto_tax}`, `finalize_auto_{ev,fomc,tax}`, `episodes_{01,02,03,auto_*}` 등 약 **20개** 파일. 대체 가능한 `shorts_issue_json.py`·`thumb_template.py`가 이미 존재 | 8절 |
+| `tools/` | 실험 파일 | **79개** 중 `selftest_phase*` 13개, `voice_*`·`stats03_*`·`*_test`·`*_ab` 다수, 정식 부품(`git_push_locked.py`, `qwen3_tts_*_worker.py`, `overlay/`) 혼재 | 9절 |
+
+---
+
+## 1. 설계 원칙 7가지
+
+1. **새 척추를 짓지 않는다.** 척추 = `queue/`(상태=폴더·lease·dead_letter) + `direct_run` fail-closed 화이트리스트 + `publish_bundle`의 dry-run/`--approve`/종료코드 + `quality_gate`의 `{passes,reasons,metrics}`. (UFP 2-1)
+2. **한 개념 = 한 곳.** 같은 일을 하는 코드는 정본 1개, 나머지는 ≤30줄 래퍼 → 호출처 0 확인 후 `archive/`.
+3. **의존 방향은 한쪽으로만.** `cli → publishers/engines/collectors → core`. `core`는 아무것도 import 하지 않는다. `plugins`는 `core`의 인터페이스만 구현한다. 역방향 import 금지(테스트로 강제, 5-6절).
+4. **입출력은 스키마, 내부는 자유.** 모듈 경계를 넘는 모든 값은 JSON 또는 Pydantic 모델. 모르는 키는 거부(fail-closed).
+5. **계약 우선.** `tests/test_*.py` 가 먼저 있고 구현이 뒤따른다. 클로드는 스펙+테스트만(CLAUDE.md 역할 분담), 구현은 `fallback_coder` 무료 체인.
+6. **끌 수 있다.** 모든 새 경로는 환경 플래그(`SHORTS_*`)로 꺼서 옛 경로로 돌아갈 수 있다. (UFP 4장 공통 안전장치)
+7. **불가침 경로는 코드가 열지 않는다.** `studio/.env`·`queue/`(워커 전용)·`chrome_*_profile/`·`models_*`·`tts_venv/`·`external_studios/`·`kits/`·토큰 파일. 새 패키지는 이 경로 문자열을 상수 1곳(`core/paths.py`)에만 둔다.
+
+---
+
+## 2. 표준 패키지/폴더 아키텍처
+
+### 2-1. 패키지 이름 결정
+
+UFP 가 이미 `studio/` 를 확장하는 구조(`studio/cli.py`, `studio/daemon.py` …)로 쓰였고, 기존 `studio/core/` 와 새 `core/` 이름이 겹친다. 그래서 **새 코드는 최상위 패키지 `sm/`(shorts-maker) 아래**에 두고, `studio/` 는 어댑터가 호출하는 "기존 부품 저장소"로 남긴다. 이름은 결정사항 D-1(11절).
+
+```
+D:\shorts-maker\
+├─ sm\                          ← 표준 패키지 (신규, 모든 새 코드는 여기)
+│  ├─ cli.py                    ← 단일 진입점 (python -m sm <sub>)
+│  ├─ core\                     ← 척추: 의존 0
+│  │  ├─ schema\                ← order_v1·result_v1·gate_v1·publish_v1·event_v1·collect_item_v1 (Pydantic)
+│  │  ├─ queue\                 ← 큐 입출력(상태=폴더)·lease·재시도 → 기존 studio/queue/* 를 감쌈
+│  │  ├─ daemon\                ← 단일 감독자 + 서비스 N + heartbeat (UFP 2-15)
+│  │  ├─ lanes\                 ← gpu_slot()·cpu 세마포어 (UFP 2-7)
+│  │  ├─ gates\                 ← gate_v1 래퍼 + 레지스트리 (pre/post)
+│  │  ├─ events\                ← events.jsonl emit/read, error_class (UFP 2-5·2-6)
+│  │  ├─ health\                ← credential_v1·storage_policy (UFP 2-11·2-12)
+│  │  └─ paths.py               ← 불가침 경로 상수 단일 출처
+│  ├─ collectors\               ← 통합 수집기 (의존: core)
+│  │  ├─ base.py                ← Collector 프로토콜: run()->list[CollectItem]
+│  │  ├─ sources\               ← radar·longform_radar·ref·coupang·sa_keywords·kostat·issue·paper
+│  │  ├─ history.py             ← data/content_history.jsonl 읽기/쓰기 (append-only)
+│  │  └─ dedupe.py              ← is_duplicate()·가중치(weights.json)
+│  ├─ engines\                  ← 만드는 쪽 (의존: core, plugins 인터페이스)
+│  │  ├─ video\                 ← Remotion 렌더 어댑터·focus_short·stats·econ·lofi 프리셋
+│  │  ├─ voice\                 ← TTS 해시캐시·number_ko·정렬·발음사전 단일 출처
+│  │  ├─ three_d\               ← 블렌더 큐 어댑터(lane:"3d")·catalog:// 해석기
+│  │  ├─ image\                 ← 업스케일·image_gate·텍스처 입출력
+│  │  └─ script\                ← 대본 생성·anti_ai_check·fact_check·humanize 호출
+│  ├─ publishers\               ← 내보내는 쪽 (의존: core)
+│  │  ├─ base.py                ← Publisher 프로토콜: plan()/dry_run()/approve()->publish_v1
+│  │  ├─ youtube.py  clip.py  blog.py  littly.py
+│  │  ├─ bundle.py              ← publish_bundle 단계 오케스트레이션(현 scripts/publish_bundle.py 승격)
+│  │  └─ schedule.py            ← 예약·마감·상태 (현 studio/publish_{schedule,times,due,status}.py)
+│  ├─ plugins\                  ← 레지스트리·로더·manifest 검증 코드만 (UFP 2-10)
+│  └─ llm\                      ← 모델 호출 공통 래퍼(타임아웃·응답 게이트·서킷) ← ai_gateway 얇게 감쌈
+├─ plugins\                     ← 옵시디언식 이식/삭제 단위 (데이터 폴더, 코드 import 대상 아님)
+│  └─ <name>\ manifest.json + adapter.py(≤150줄) + README.md + selftest.py
+├─ studio\  ai_gateway\  blog_auto\  stats_longform\  cozy_lofi\  econ_cartoon\  ← 기존 부품(그대로, 점진 흡수)
+├─ archive\                     ← 이동만, 삭제 없음 (bat/·tools/·stats_longform/·scripts/·logs/)
+├─ queue\  state\  data\  rendered\  config\  docs\  tests\            ← 기존 유지
+└─ start.bat  stop.bat  (status.bat)                                   ← 루트 .bat 은 이 3개만
+```
+
+### 2-2. 각 패키지의 책임과 "받는 것/내는 것"
+
+| 패키지 | 책임 한 줄 | 받는 것 | 내는 것 | 흡수하는 현행 부품 |
+|---|---|---|---|---|
+| `core/queue` | 주문 1건의 상태 전이 | `order_v1` JSON | 상태 폴더 이동 + `result_v1` | `studio/queue/{model,store,runner}.py`, `studio/worker.py` |
+| `core/daemon` | 모든 백그라운드를 1감독자로 | `daemon_services.json` | `*.heartbeat.json`, 재시작 | 워치독 2종, `worker_loop.bat`, 예약 작업 7종 |
+| `core/lanes` | GPU 1건·CPU 병렬 | 단계의 `exec_lane` | 락 획득/해제 | `ai_gateway/vram_guard.py`, `local_llm_guard.py` |
+| `core/gates` | 통과/차단 판정 통일 | 대상 경로·JSON | `gate_v1{passes,reasons,metrics}` | `quality_gate.py`(1,570줄), `anti_ai_check`, `audio_mastering`, `video_precheck`, `preflight_audio_timing`, `image_gate`, `loudness_peaks` |
+| `core/events` | 모든 사건 1줄 | 사건 dict | `queue/ledger/events.jsonl` | `studio/alerts.py`, `notify.py`, `blog_auto/{alert,ledger}` |
+| `collectors` | 후보 주제·상품 수집 | 소스별 설정 | `collect_item_v1` → `content_history.jsonl` | `radar*`, `longform_radar`, `ref_*`, `scripts/{coupang_fetch,sa_keywords,kostat_topics,issue_kostat_mapper}` |
+| `engines/video` | 주문→mp4 | `order_v1(lane=video)` | mp4 + `scene` 리포트 | `studio/pipeline/*`, `studio/fusion/*`(Remotion), `stats_longform`, `econ_cartoon`, `cozy_lofi` |
+| `engines/voice` | 대본→wav(+정렬) | tts 텍스트·화자 | wav, `voice_info.json`, **해시캐시** | `studio/pipeline/{tts,number_ko,align*}`, `tools/qwen3_tts_*`, `ai_gateway/{econ_voice,tts_numbers}` |
+| `engines/three_d` | 3D 명령 | `order_v1(lane=3d)` | blend/렌더 PNG + result | `D:\tools\3d-studio\live_macro_bridge`, `scripts/three3d_*` |
+| `publishers` | 게시 | `publish_v1` 요청 | `publish_v1` 결과(영상 1편=1레코드) | `youtube_uploader.py`, `uploaders/naver_clip_uploader`, `blog_auto/publish_*`, `naver_blog_poster.py`, `littly_sync` |
+| `plugins` | 외부 오픈소스·도구 | `plugin_manifest_v1` | 어댑터가 core 인터페이스로 변환 | `voice_studio`(첫 사례), `ComfyUI`, `RIFE`, `yt-dlp`, `Cohere STT` 등 |
+| `cli.py` | 사람·스케줄러의 단일 입구 | 서브커맨드 | 종료코드(0~5, `publish_bundle` 규약 승계) | 루트 `.bat` 110개의 기능 |
+
+### 2-3. 의존 규칙 (테스트로 강제)
+
+```
+cli ──► publishers ─┐
+cli ──► engines ────┼──► core  (core 는 sm.* 어느 것도 import 금지)
+cli ──► collectors ─┘
+engines/publishers/collectors ──► plugins(인터페이스만)  ※ 서로 횡단 import 금지
+```
+- 횡단 필요 시 `core/schema` 의 JSON 값으로 주고받는다(예: collectors 가 engines 를 직접 부르지 않고 `order_v1` 을 큐에 넣는다).
+- 예외 1: `engines/video` → `engines/voice` 는 **함수 호출 금지, `voice_request` 파일 계약**(UFP 2-3 `scene_v1`)으로만.
+
+### 2-4. 단일 데몬·큐·에러 제어 (`core/`) — 어디에 무엇이 들어가나
+
+| UFP 항목 | 표준 위치 | 비고 |
+|---|---|---|
+| 큐·lease·dead_letter (2-2) | `core/queue/` | 폴더 구조·`state.json` 형식 **불변**, 래퍼만 추가 |
+| 단일 데몬 (2-15) | `core/daemon/` | 서비스: worker·chat_worker·blog_auto·radar·kostat·livingpick·ref_batch·cozy 서버 |
+| GPU/CPU 레인 (2-7) | `core/lanes/` | `gpu_slot()` 컨텍스트 매니저, `SHORTS_LANE_SPLIT` 플래그 |
+| 게이트 (2-3③) | `core/gates/` | `register("name", fn)` 레지스트리, 주문의 `gates.pre/post` 이름으로 호출 |
+| `events.jsonl` (2-5) | `core/events/` | `emit(kind, **fields)`는 **예외를 삼킨다**(본 흐름 무영향) |
+| 오류·응답·지연 (2-6) | `core/events/errors.py`, `sm/llm/call.py` | `error_class`: transient/fatal/needs_login/quota |
+| 재기동 (2-14) | `core/daemon/restart.py` | 종료코드 75 규약 |
+
+---
+
+## 3. 현행 → 표준 1:1 매핑 (기능 전수)
+
+표기: **유지**(그대로, 위치만 인정) · **통합**(표준 위치로 흡수, 원본은 얇은 래퍼 → 호출처 0 확인 후 archive) · **archive**(`archive/` 로 `git mv`, 삭제 없음) · **확인**(주열님 확인 후 결정).
+
+### 3-1. 수익 채널 (영상 종류)
+
+| 현행 | 표준 위치 | 처리 |
+|---|---|---|
+| 제품 쇼츠 `studio/pipeline/focus_short.py` 외 | `engines/video/product_short` (프리셋·씬 정의) + 기존 `studio/pipeline` 호출 | 유지(어댑터로 감쌈) |
+| 통계 롱폼·쇼츠 `stats_longform/` | `engines/video/stats` | 8절 정리 |
+| 경제 카툰 `econ_cartoon/` | `engines/video/econ_cartoon` | 유지 — 신/구 세대 병존은 `make_shorts.py`와 함께 **확인**(D-6) |
+| 로파이 `cozy_lofi/` | `engines/video/lofi` | 유지(자체 README 독립 운영 보존). 에피소드 파일(`forest_ep`·`rain_attic_ep`·`indoor_episode`·`short_ep` 등)은 주문서 `job` 값으로 수렴, 이동은 Phase 3 이후 |
+| 블로그 `blog_auto/` | `publishers/blog` + `collectors`(keywords) + `engines/script`(draft) | **유지**(독립 완결 모듈, kill switch·circuit 보존) → 어댑터만 추가 |
+| 리틀리 `littly_sync`·`livingpick_health` | `publishers/littly` | 통합(어댑터) |
+| `make_shorts.py`, `vtuber_overlay.py`(루트) | `archive/legacy_root/` 후보 | **확인**(호출처 grep 전수 후) |
+
+### 3-2. 수집
+
+| 현행 | 표준 위치 | 처리 |
+|---|---|---|
+| `studio/radar.py`·`radar_batch.py`·`radar_db.py` | `collectors/sources/radar.py` | 통합 (DB는 6절) |
+| `studio/longform_radar.py` | `collectors/sources/longform.py` | 통합 |
+| `studio/ref_{analyze,batch,db,trends,vision}.py` | `collectors/sources/ref.py` + `engines/video` 분석부(`ref_vision`) | 통합 — 5개 중 분석·비전은 수집이 아니라 **분석** 이므로 `engines/script/analysis` 로 분리 |
+| `scripts/{coupang_fetch,sa_keywords,kostat_topics,issue_kostat_mapper,paper_topic_miner(run_*.bat)}` | `collectors/sources/*` | 통합 |
+| `scripts/{youtube_raw,collect_raw_and_brief,channel_to_notebooklm,news_bridge_to_html,extract_sub}` | `collectors/sources/` 또는 `engines/script` | 통합(후보) / 호출처 확인 |
+| `video-analyzer/`, `reverse-video` 스킬 | `plugins/video_analyzer` | 플러그인화(이식 가능) |
+
+### 3-3. 제작 엔진
+
+| 현행 | 표준 위치 | 처리 |
+|---|---|---|
+| `studio/fusion/*`, `tools/overlay/`(node), `ai_gateway/kinetic_subs.py` | `engines/video/remotion/` | 통합 — **Remotion 실제 위치는 D-4 확인 후 확정**(UFP 5장 4번 미해결) |
+| TTS: `studio/pipeline/{tts,gemini_tts,align,align_qwen}.py`, `tools/qwen3_tts_*_worker.py`(4), `ai_gateway/{econ_voice,tts_numbers,audio_mastering}.py` | `engines/voice/` | 통합. **해시캐시**(5-5)로 CLAUDE 메모리의 "배치 wav 재사용 함정" 해소 |
+| 발음: `pronunciation_dict.json`·`critical_terms.json`·`phonetic_normalizer.py`·`number_ko.py`·`stats_longform/common.py` 내 사본 | `engines/voice/lexicon/` 단일 출처 | 통합 (사본 → 읽기 위임) |
+| 3D: `D:\tools\3d-studio` + `scripts/three3d_*.py` 약 27개 | `engines/three_d/` (어댑터) + 설치·일회성 스크립트는 `archive/three3d_oneoff/` | 큐 어댑터 **통합**, 일회성 설치 **archive** (10절) |
+| 에셋 카탈로그 2종: 3d-studio `catalog.json`, `assets/studio_kit`+`studio/asset_kit` | `engines/three_d/catalog.py` 가 `catalog://` 로 **둘 다 읽기** | 통합(읽기 뷰) — 바이블 문구 불가침 유지 |
+| 이미지: `studio/pipeline/{image,image_gate,upscale,proxy}.py` | `engines/image/` | 통합 |
+| 대본: `ai_gateway/{anti_ai_check,fact_check,humanize_preserve}.py`, `studio/script_naturalness.py`, `scripts/{generate_issue_script,draft_module_llm}.py` | `engines/script/` | 통합 |
+| `studio/remake.py`, `D:\storygen-studio` | `plugins/storygen`(외부 앱, 파일 계약) | 확인(D-4) |
+
+### 3-4. 발행
+
+| 현행 | 표준 위치 | 처리 |
+|---|---|---|
+| `youtube_uploader.py`(루트, 1,600줄+) | `publishers/youtube.py` 가 호출 → 내부 정리는 Phase 3 | 유지(루트 파일은 래퍼로 격하 시 예약 작업 경로 주의) |
+| `studio/uploaders/naver_clip_uploader.py`(1,207줄) | `publishers/clip.py` | **유지(정본)** |
+| `tools/naver_clip_uploader.py`(27줄) | — | **archive**(호출처 0 확인 후) |
+| `naver_blog_poster.py`(루트), `tools/naver_blog_{banner,verify,publish_1212_verify}.py` | `publishers/blog.py` 가 호출 | 정본 유지, `tools/` 3개 **archive** |
+| `scripts/publish_bundle.py`(868줄) | `publishers/bundle.py` | **유지(최우선 정본)** — 종료코드 0~5·dry-run·`--approve` 승계 |
+| `studio/publish_*` 9개 | `publishers/schedule.py`(+`status`) | **통합**(상세 4절) |
+| `cozy_lofi/auto_upload.py` | `publishers/youtube.py` 호출부 | 유지 |
+| `tools/yt_comment_cleanup.py`, `scripts/pin_retry.py` | `cli publish pin-retry / comments-cleanup` | 통합(서브커맨드) |
+
+### 3-5. 감시·품질·협업
+
+| 현행 | 표준 위치 | 처리 |
+|---|---|---|
+| `studio/queue/watchdog.py` | `core/daemon/watchdog.py` | **유지(정본)** |
+| `scripts/worker_watchdog.py`(250줄) | — | **통합**: 고유 기능이 있으면 정본에 합침 → archive (5절) |
+| 루트 `watchdog.py`(4줄), `register_watchdog.bat`·`unregister_watchdog.bat`·`80/81_*_watchdog_task.bat` | `cli daemon install|uninstall` | 래퍼 유지 → 후속 통합 |
+| `studio/alerts.py`·`queue/notify.py`·`blog_auto/alert.py` | `core/events/` (kind 레지스트리 단일) | 통합(경보기 4→1) |
+| `studio/queue/{heartbeat,status}.py` | `core/daemon/` | 유지 |
+| `control_tower_mvp/` | 읽기 전용 소스로 `events.jsonl` 추가 | 유지 |
+| `scripts/github_chat_worker.py`, `chat/` | `sm/intake/chat.py`(입구 어댑터) | 유지(UFP 2-2: 창구는 입구일 뿐) |
+| `ai_gateway/*` | `sm/llm/` 가 감쌈 | 유지(라우터 본체), `studio/{gemini_text,fallback_coder}.py` 와 **라우팅 단일화**는 Phase 3 |
+| `studio/worker.py.bak_multi`, `worker.py.bak_websearch` | `archive/bak/` | **archive** |
+| `studio/mini_assistant*.py`, `82/83_mini_assistant*.bat` | `plugins/mini_assistant` | 확인(사용 여부) |
+
+---
+
+## 4. 중복 정리 상세 — 5대 대상
+
+### 4-1. 워치독 (3 → 1)
+
+| 파일 | 줄 | 실체 | 처리 |
+|---|---|---|---|
+| `studio/queue/watchdog.py` | 275 | 정본(1분 주기, `studio.queue.watchdog.main`) | **유지 → `core/daemon/watchdog.py`** |
+| `scripts/worker_watchdog.py` | 250 | 10분 주기 별개 구현 | 정본과 **기능 diff** 후 고유 로직(예: 재시작 방식)만 정본에 이식 → `archive/watchdog/` |
+| 루트 `watchdog.py` | 4 | 정본 래퍼 | **유지**(예약 작업 경로 호환), 본문 변경 없음 |
+- 전제: 작업 스케줄러에 둘 다 등록돼 있는지 **주열님 PC에서 `Get-ScheduledTask` 확인**(UFP 5-5, 이 설계서는 확인 불가).
+- 최종형: 감시자는 `core/daemon` 의 **단일 감독자** 1개, 위 3종은 "서비스"가 아니라 감독자 내부 함수가 된다.
+
+### 4-2. 네이버 클립 (정본 1 + 래퍼 1)
+
+- 실제로는 이미 정리됨(0절). `tools/naver_clip_uploader.py` 의 호출처를 `grep`(`*.bat`·`*.ps1`·`*.py`·`docs/`) 전수 확인 → 0건이면 `archive/tools/`, 있으면 호출처를 `python -m studio.uploaders.naver_clip_uploader` 로 바꾼 뒤 이동.
+- `publishers/clip.py` 는 정본을 호출하고 `publish_v1` 로 결과를 감싼다. **CLAUDE.md 규칙 유지**: 로그인 풀림·2단계 인증은 재시도 없이 `needs_login`(클립은 `clip_upload_blocked`, 종료 2).
+
+### 4-3. DB·기록장 (6 `.db` + JSONL/JSON → 1 원장 + 읽기 호환)
+
+| 현행 | 내용 | 표준 | 처리 |
+|---|---|---|---|
+| `data/viral_radar.db` | 떡상 레이더 | `collectors` 소스 `radar` 의 **원본 보관**(스키마 불변) | 유지(소스별 DB는 "원재료") |
+| `data/longform_radar.db` | 롱폼 레이더 | 소스 `longform` 원본 | 유지 |
+| `data/ref_pipeline.db` | 참고영상 | 소스 `ref` 원본 | 유지 |
+| `data/trends_archive.db` | 트렌드 아카이브 | 소스 `trends` 원본 | 유지 |
+| `data/none_ref374.db`, `none_ref375.db` | 번호 박힌 실험본 추정 | — | **확인 후 `archive/data/`**(내용·참조 grep) |
+| `state/publish_*.json`, `blog_auto/ledger.jsonl`, `rendered/*_upload_report.json` | 발행 결과 | **`publish_v1`** 집계(영상 1편=1레코드) | 읽기 집계기가 합쳐 `queue/publish/<video_id>.json` — 원본 쓰기 경로는 Phase 2 동안 불변 |
+| (신규) `data/content_history.jsonl` | **시안·성과 통합 원장**(UFP 2-9) | 모든 수집 후보·제작·발행·성과 1줄=1사건 | 신규 추가, append-only |
+
+핵심: **DB를 합치지 않는다.** 소스별 원본 DB는 "원재료"로 두고, 그 위에 JSONL 원장 1개와 `collect_item_v1` 공통 형식만 얹는다(위험 최소·기능 보존). 합치는 것은 "찾는 곳"이지 "저장소"가 아니다.
+
+### 4-4. `publish_*` 9 + `publish_bundle` (10 → `publishers/` 4모듈)
+
+| 현행 | 줄 | 하는 일(파일명·머리말 기준) | 표준 |
+|---|---|---|---|
+| `scripts/publish_bundle.py` | 868 | encode→유튜브→리틀리→클립→Studio 재확인, dry-run, 종료코드 | `publishers/bundle.py` **정본** |
+| `studio/publish_run.py` | 254 | 실행 | `bundle.py` 가 흡수 후보 — **호출 관계 확인 선행** |
+| `studio/publish_channels.py` | 188 | 채널 정의·분배 | `publishers/schedule.py` |
+| `studio/publish_channels_blog.py` | 86 | 블로그 채널 | `publishers/blog.py` |
+| `studio/publish_times.py` | 71 | 시각 계산 | `schedule.py` |
+| `studio/publish_due.py` | 68 | 마감 판정 | `schedule.py` |
+| `studio/publish_all.py` | 62 | 전체 실행 | `cli publish --all` |
+| `studio/publish_status.py` | 56 | 상태 조회 | `cli publish status` (+ `publish_v1` 읽기) |
+| `studio/publish_schedule.py` | 40 | 스케줄 로드 | `schedule.py` |
+| `studio/publish_mini.py` | 33 | 소형 | `cli publish --mini` |
+- 합계 약 770줄(studio 9개) → `schedule.py` 1개(≤150줄)로 수렴하려면 분할 필요: `schedule/{calendar,due,status}.py` 3개 × ≤150줄.
+- **"호출 관계가 불명확"은 UFP 6장이 이미 인정한 미확인 항목**이다. 통합 전 `graphify query "who calls publish_run"` + `grep -rn "publish_run\|publish_all" --include=*.py --include=*.bat --include=*.ps1` 결과를 지시서에 첨부(코드 레인 첫 단계).
+- 약속: `publish_bundle` 의 **종료코드 0~5 규약과 기본 dry-run, `--approve`만 실발행**은 어떤 통합에서도 바꾸지 않는다.
+
+### 4-5. 업로드 게이트 위치
+
+현재 `publish_allowed` 가 업로더 내부에 박혀 있음(UFP 1-1) → `core/gates` 의 `gate_v1("upload")` 로 **빼서** `publishers/base.py::approve()` 가 먼저 호출하게 한다. 업로더는 "게이트 PASS 증빙(`gate_id`)이 있을 때만 동작".
+
+---
+
+## 5. 모듈·코드 규격
+
+### 5-1. 크기·구조 규칙
+
+| 규칙 | 값 | 검사 방법 |
+|---|---|---|
+| 모듈(파일) 길이 | **≤150줄**(공백·주석 포함) | `tests/test_arch_rules.py` 가 `sm/**/*.py` 줄 수 검사. 예외는 `ARCH_EXEMPT.json` 에 이유와 함께 등록(기존 대형 파일 감싸기 전용) |
+| 함수 길이 | ≤40줄 | 같은 테스트(AST) |
+| 한 파일 한 책임 | 공개 함수 ≤7개 | AST |
+| import 방향 | 2-3절 | AST import 그래프 |
+| 설정·경로 | `core/paths.py`·`config/*.json` 에서만 | 문자열 `studio/.env` 등 `grep` 금지 패턴 |
+| 인코딩 | UTF-8(BOM 없음) | CLAUDE.md 규칙 |
+| 외부 프로세스 | `PYTHONUTF8=1`, 타임아웃 필수 | `sm/llm`·`plugins` 공통 래퍼 |
+
+> 기존 대형 파일(`quality_gate.py` 1,570줄, `youtube_uploader.py` 1,600줄+, `naver_clip_uploader.py` 1,207줄)은 **쪼개지 않는다**. `sm/` 아래 150줄 이내 어댑터가 감싸고, 내부 분해는 Phase 3 이후 별도 지시서.
+
+### 5-2. 입출력 스키마 (Pydantic v2, `core/schema/`)
+
+공통 머리글(UFP 2-3)을 `Envelope` 베이스로 둔다. 모든 모델은 `model_config = ConfigDict(extra="forbid")`(fail-closed).
+
+```python
+# core/schema/base.py  (설계 예시 — 구현은 fallback_coder)
+class Envelope(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    schema_: Literal[...] = Field(alias="schema")
+    id: str = Field(pattern=r"^qk_[0-9a-f]{16}$")
+    created_at: AwareDatetime
+    author: Author            # role, model, via
+    trace: Trace              # parent_id, chat_comment_id, commit
+```
+
+| 모델 | 파일 | 핵심 필드(UFP 근거) | 기존 호환 |
+|---|---|---|---|
+| `OrderV1` | `order.py` | `lane`, `job`, `payload`(레인별 화이트리스트), `options`, `gates`, `approval` (2-3①) | `direct_run_v1` 을 `lane=video` 별칭으로 통과 |
+| `ResultV1` | `result.py` | `status`, `outputs[]`, `gate_ids[]`, `metrics`, `error_class` | `queue/done/*.result.json` 에 필드 **추가만** |
+| `GateV1` | `gate.py` | `name`, `passes`, `reasons[]`, `metrics{}`, `severity` | `check_shorts_order` 반환형 승계 |
+| `PublishV1` | `publish.py` | `video_id`, `channel`, `state`(planned/dry_run/approved/published/blocked), `url`, `report_path` | 기존 `*_upload_report.json` 읽기 집계 |
+| `EventV1` | `event.py` | `ts`, `kind`, `lane`, `error_class`, `dur_ms`, `refs{}` | `alerts` kind 목록 승계 |
+| `CollectItemV1` | `collect.py` | `source`, `topic`, `keywords[]`, `score`, `url`, `fingerprint` (2-8) | 소스 DB 불변 |
+| `PluginManifestV1` | `plugin.py` | `name`, `version`, `capabilities[]`, `entry`, `requires`, `fallback` (2-10) | — |
+
+- JSON Schema 파일은 `docs/schemas/*.json` 에 **Pydantic 에서 자동 생성**(`cli schema export`) → 문서와 코드가 어긋나지 않음. (UFP 1-2 산출물)
+- 모든 모듈 경계 함수 시그니처는 `def fn(req: XxxV1) -> YyyV1`. dict 를 그대로 받는 공개 함수 금지.
+
+### 5-3. 테스트 계약 우선 (`tests/test_*.py`)
+
+1. **스펙(`docs/specs/NNN_*.md`) → 테스트 → 구현** 순서. 테스트가 없으면 구현 지시서를 만들지 않는다.
+2. 테스트는 **네트워크·GPU·실브라우저 불필요**(CLAUDE.md). 외부 접점은 가짜(fake) 어댑터로 대체.
+3. 파일명 규칙: `tests/test_sm_<패키지>_<모듈>.py`. 한 모듈당 테스트 파일 1개.
+4. 모든 신규 모듈 최소 계약 5항: ① 정상 입출력 ② 모르는 키 거부 ③ 예외가 본 흐름을 막지 않음(해당 시) ④ 플래그 OFF 시 옛 경로 ⑤ 불가침 경로 미접근.
+5. 공통 아키텍처 테스트 `tests/test_arch_rules.py`: 줄 수·import 방향·`core` 의존 0·`.bat` 3개 이하·`archive/` 이동 파일이 `bat list` 대응표에 존재.
+6. 실행: 평소엔 관련 1~2개 파일만(`studio\.venv\Scripts\python.exe -m pytest tests\<파일> -q`), 공통 뼈대를 고칠 때만 전체.
+
+### 5-4. 무료/로컬 LLM(`fallback_coder`)이 바로 구현할 수 있는 단위 분해
+
+`draft-module-llm-limits` 메모의 한도(gemini 출력 4096토큰·ollama 8192 ctx·백틱 잘림)에 맞춘다.
+
+| 규칙 | 값 |
+|---|---|
+| 지시서 1건 = 모듈 1개(≤150줄) + 테스트 1개 | 출력 토큰 한도 이내 |
+| 입력 컨텍스트 | 스펙 발췌(≤120줄) + 테스트 전문 + 의존 모듈의 **시그니처만**(본문 금지) |
+| 지시서 첫 줄 | `# lane: code` |
+| 금지 | 기존 대형 파일 통째 수정, 파일 2개 이상 동시 신규, 커밋·push(워커가 대신) |
+| 실패 처리 | 무료 체인 2회 실패 → 클로드가 **최소 패치만**(CLAUDE.md 예외 규정), 그래도 안 되면 스펙을 더 쪼갠다 |
+
+**지시서 템플릿** (`docs/specs/NNN_coder_tasks/NN_<모듈>.md`):
+```
+# lane: code
+목표: sm/core/events/emit.py 구현 (≤150줄)
+계약: tests/test_sm_core_events_emit.py 를 모두 통과
+입력 스키마: sm/core/schema/event.py::EventV1 (시그니처 아래)
+금지: 기존 파일 수정, 외부 import(표준 라이브러리+pydantic 만), 경로 문자열 하드코딩
+완료 기준: pytest tests/test_sm_core_events_emit.py -q 초록, 줄 수 ≤150
+```
+- 분해 순서 원칙: **스키마(순수 데이터) → 순수 함수 → 파일 I/O → 외부 호출 → 어댑터** 순. 앞 단계일수록 작고 테스트가 쉬워 무료 LLM 성공률이 높다.
+
+### 5-5. 음성 해시 캐시 규격 (`engines/voice/cache.py`)
+
+- 키 = `sha256(정규화 tts_text + 화자 + 모델 버전 + 속도·톤 파라미터)`. 값 = wav 경로 + `voice_info.json`.
+- 대본이 바뀌면 키가 바뀌므로 **"voice 폴더를 비우지 않으면 옛 wav 재사용"** 함정(메모 `qwen-tts-batch-skips-existing-wav`)이 구조적으로 사라진다.
+- 캐시 위치는 로컬 `D:\`(대용량, UFP 2-11 정책에 따라 TTL 정리). 캐시 적중·미스는 `events.jsonl` 에 기록.
+- 테스트 계약: 같은 입력 → 같은 키 / 대본 1글자 변경 → 다른 키 / 손상된 캐시 파일 → 재생성 / 적중 시 모델 호출 0회.
+
+### 5-6. 플러그인 규격 요약 (상세는 UFP 2-10)
+
+- `plugins/<name>/manifest.json`(`plugin_manifest_v1`) + `adapter.py ≤150줄` + `selftest.py`. 폴더를 지우면 레지스트리가 `fallback` 으로 우회, 코어 코드 수정 0.
+- 어댑터는 `core` 인터페이스(`Engine`/`Collector`/`Publisher` 프로토콜)만 구현하고 외부 도구는 **서브프로세스·파일 계약**으로만 호출(의존 충돌 격리, `tts_venv` 방식 승계).
+- 첫 사례 `voice_studio`, 이후 `comfyui`·`rife`·`yt_dlp`·`cohere_stt`·`video_analyzer`·`storygen`.
+
+---
+
+## 6. `cli.py` — 단일 진입점
+
+`python -m sm <sub>` (기존 `studio/cli.py` 는 `sm.cli` 로 위임하는 래퍼로 유지, UFP 2-13 승계).
+
+| 서브커맨드 | 대체하는 `.bat`·스크립트 | 비고 |
+|---|---|---|
+| `daemon start|stop|restart|status|install|uninstall` | `0_start_studio`, `24/27/54~56/59`, `26`, `80/81`, `worker_loop`, `register/unregister_watchdog` | 루트 `start.bat`/`stop.bat` 이 이것만 호출 |
+| `queue pending|retry <id>|dead` | `check_progress`, `50~53_diag_worker*` | |
+| `render <order.json>` | `1_run_pipeline`, `11_render_v2`, `9_final`, `8_redo_clips` | 제품 쇼츠 `focus_short` |
+| `render --job stats|econ|lofi …` | `84_cozy_forest_ep`, `94_cozy_rain_attic_a` | |
+| `collect run <source>|all` | `40_radar_batch`, `41_radar_daily`, `85_ref_batch`, `92_longform_radar`, `run_kostat_topics`, `run_issue_kostat_mapper`, `78_coupang_fetch`, `run_paper_topic_miner` | 예약 작업 대상 |
+| `publish plan|dry-run|approve <video_id>` | `90/91_publish_bundle_*` | 종료코드 0~5 승계 |
+| `publish status|schedule|pin-retry` | `studio/publish_*`, `scripts/pin_retry.py` | |
+| `blog run|stop|dryrun|index-check` | `run_blog_auto`, `00_blog_auto_*`, `run_blog_index_check`, `run_blogger_indexing` | kill switch 보존 |
+| `health` / `janitor --dry-run` | `75_power_check`, `00_inventory_refresh`, `76/77_monitor_*` | UFP 2-11·2-12 |
+| `gate <name> <path>` | `tools/quality_gate_report.py` | |
+| `plugin list|enable|disable|check` | — | |
+| `schema export` | — | `docs/schemas/` 생성 |
+| `bat list` | — | 옛 `.bat` → 서브커맨드 대응표 출력 |
+| 알 수 없는 서브커맨드 | — | 종료코드 2 |
+
+---
+
+## 7. 루트 `.bat` 110개 전수 분류
+
+**근거**: 파일명 전수(`ls *.bat`) + 예약 작업 설치 스크립트(`install_*.ps1`·`*_hidden.vbs`)가 참조하는 이름 grep. 예약 참조가 확인된 것은 `41_radar_daily`, `85_ref_batch`, `92_longform_radar`, `run_blog_auto`, `run_kostat_topics`, `run_livingpick_health`, `worker_loop` 7개. 단, **실제 작업 스케줄러 등록 목록은 직접 못 봤다** → 아래 "유지(예약)" 외에도 등록된 것이 있을 수 있어 이동 전 `Get-ScheduledTask` 대조가 필수.
+
+| 분류 | 파일 | 처리 |
+|---|---|---|
+| **A. 루트에 남김(신규 3개로 대체)** | `0_start_studio`, `check_progress`, `24_restart_worker`, `27_stop_worker` | 기능을 `start.bat`/`stop.bat`/`status.bat` 3개로 흡수. 원본은 래퍼 → 3-7(UFP)에서 archive |
+| **B. 유지(예약 작업 참조, 얇은 래퍼로 전환)** | `41_radar_daily`, `85_ref_batch`, `92_longform_radar`, `run_blog_auto`, `run_kostat_topics`, `run_livingpick_health`, `worker_loop` | 본문을 `python -m sm <sub>` 1줄로 교체, 경로는 **유지**(작업 스케줄러 무수정) |
+| **C. 통합(서브커맨드로 흡수 후 archive)** — 일상 기능 | `1_run_pipeline`, `7_rebuild`, `8_redo_clips`, `9_final`, `11_render_v2`, `14_all_i2v`, `15_batch_dry_run`, `16_batch_run`, `40_radar_batch`, `44_radar_smoke`, `78_coupang_fetch`, `79_channel_subs`, `84_cozy_forest_ep`, `94_cozy_rain_attic_a`, `90_publish_bundle_plan`, `91_publish_bundle_approve`, `93_longform_radar_smoke`, `00_blog_auto_dryrun`, `00_blog_auto_stop`, `00_inventory_refresh`, `run_blog_index_check`, `run_blogger_indexing`, `run_issue_kostat_mapper`, `run_paper_topic_miner`, `run_speed361_probe`, `82_mini_assistant`, `83_mini_assistant_build_exe` | `cli` 대응 서브커맨드가 생긴 뒤 이동 |
+| **D. 통합(설치·등록 계열)** | `3_install_comfyui`, `4_download_models`, `5_start_comfyui`, `6_generate_assets`, `26_install_worker_task`, `42_install_radar_task`, `80_install_watchdog_task`, `81_uninstall_watchdog_task`, `86_install_ref_batch_task`, `register_watchdog`, `unregister_watchdog`, `setup`, `37_pip_ytdlp_and_test`, `18_watch_drive`, `22_watch_drive_bridge` | `cli daemon install`/`plugin enable` 로 흡수, 설치 1회성은 `archive/bat/setup/` |
+| **E. archive — 단계별 push 일회성** | `2_push_git`, `10_push_video`, `12_push_code`, `13_push_phase2`, `17_push_phase3`, `18_push_retry`, `21_push_phase4`, `23_push_phase5`, `25_push_phase6`, `28_push_phase7`, `34_push_phase9`, `36_push_phase10`, `39_push_phase11`, `45_push_phase13_14`, `57_push17b`, `60_push18b`, `62_push19`, `66_push20`, `68_push21`, `70_push22`, `71_push25`, `72_push26_cleanup` | 대체: `tools/git_push_locked.py`(공통 push 락, CLAUDE.md). **이동만** |
+| **F. archive — 단계별 테스트·실험 일회성** | `19_test_rife`, `20_rife_debug`, `32_phase8`, `33_phase9_test`, `35_phase10_test`, `38_phase11_test`, `41_phase12`, `43_phase13_14`, `46_phase15`, `47_phase16`, `48_phase16b`, `49_phase17`, `58_phase18`, `61_phase19_ab`, `65_phase20`, `67_phase21`, `69_phase22`, `run_test` | 대체: `tests/`·`tools/selftest_phase*`. 이동만 |
+| **G. archive — 진단·긴급 조치 일회성** | `29_diag_claude`, `30_diag_claude_task`, `31_diag_cred`, `50_diag_worker`, `51_diag_worker2`, `52_diag_worker3`, `53_diag_worker4`, `diag_run`, `54_kill_old_worker`, `55_restart_via_task`, `56_admin_restart_worker`, `59_admin_restart_worker2`, `73_proc_list`, `74_kill16r`, `75_power_check`, `76_monitor_never`, `77_monitor_restore5` | `cli health`/`daemon restart` 가 대체. 이동만 |
+
+- **합계 검증 규칙**: `tests/test_arch_rules.py` 가 위 7개 분류에 **110개 전부가 정확히 1번씩** 들어있는지(누락·중복 0) 대조한다. (작성 시 스크립트로 실측 대조해 110개 = 110개, 누락·중복 0 확인함. 이후 변동은 이 테스트가 잡는다.)
+- **이동 절차**(UFP 3-6 승계): ① `cli bat list` 대응표 생성 → ② 주열님 승인 → ③ `Get-ScheduledTask` 참조 전수 대조 → ④ 묶음당 `git mv` 1커밋 → ⑤ 예약 참조는 이동 대신 래퍼화. **삭제 금지.**
+- 루트 기타 정리(같은 방식, 이동만): `msg*.txt`, `phase*.log`, `push*.log`, `*_task.log`, `kill16.log`, `proc_list.log`, `rife_*.log`, `diag_*.log|txt`, `p3.tar` → `archive/root_logs/`. 이미 `.gitignore` 대상인지 먼저 확인(커밋 이력에 없으면 이동 불필요, 로컬 정리만). `install_*_task.ps1`·`*_hidden.vbs` 는 예약이 참조하므로 **유지**.
+
+---
+
+## 8. `stats_longform` 에피소드 복제 정리
+
+| 현행 파일군 | 상태 | 표준 |
+|---|---|---|
+| `longform_render.py`, `chart_animator.py`, `graph_cut_insert.py`, `layouts.py`, `script_builder.py`, `common.py`, `part_briefs.py`, `shorts_render.py` | 공용 엔진 | **유지** → `engines/video/stats/` 가 호출 |
+| `shorts_issue_json.py`, `thumb_template.py` | **범용 대체재(이미 존재)** | **유지**(표준 진입) |
+| `shorts_02/03.py`, `shorts_auto_{ev,fomc,tax}.py`, `shorts_issue_fomc_pre.py` | 에피소드 복제 | **통합**: 각 에피소드를 `shorts_issue_json` 주문서(`docs/examples/orders/stats_*.json`)로 치환 → **렌더 결과 동일성(프레임 해시·길이·자막)** 확인 후 `archive/stats_longform/` |
+| `thumb_{02,03}.py`, `thumb_auto_{ev,fomc,jp_rates,tax}.py` | 복제 | 동일 방식(`thumb_template` + 주문서) |
+| `finalize_auto_{ev,fomc,tax}.py` | 복제 | 공용 `finalize` 1개 + 에피소드 설정 JSON |
+| `episodes_{01,02,03}.py`, `episodes_auto_{ev,fomc,jp_rates,tax}.py`, `curated_script_01.py`, `episodes/stats_01_wealth_gap/`, `facts/` | 에피소드 **데이터** | **유지**(콘텐츠 자산). `.py` 안의 데이터는 장기적으로 `episodes/<id>/episode.json` 으로 |
+| `selftest.py`, `README.md`, `__init__.py` | 보조 | 유지 |
+- 순서: 에피소드 1개씩, "치환 → 결과 비교 → 통과 시에만 archive". 한 번에 모두 이동 금지. 비교 불가(렌더 비결정)이면 **원본 유지**하고 신규 에피소드만 주문서 방식 적용.
+
+---
+
+## 9. `tools/`(79개)·`scripts/`(64개) 분류
+
+| 분류 | 파일 | 처리 |
+|---|---|---|
+| **유지(정식 도구)** | `git_push_locked.py`(CLAUDE.md 공통 푸시 락), `qwen3_tts_{worker,batch_worker,clone_worker,voice_design_worker}.py`, `qwen3_tts_batch_worker.py`, `qwen_align_batch.py`, `overlay/`(node), `quality_gate_report.py`, `comfy_i2v.py`, `comfy_rife.py`, `cohere_stt_batch.py`, `yt_comment_cleanup.py`, `diag_claude_auth.py` | `engines/voice`·`plugins` 어댑터가 호출. 위치는 유지(경로 참조 많음) |
+| **통합(정식 모듈로 흡수)** | `naver_blog_{banner,verify}.py`, `publish_blogger_once.py`, `coupang_rhythm.py`, `radar_smoke.py`, `selftest_{uploader,cta,naver_blog,upscale_chain,upscale_mock_comfy,polish}.py` | 해당 `sm` 패키지의 `selftest`/`cli` 로 |
+| **archive — 단계 셀프테스트** | `selftest_phase{16,17,18,19,20,22,23,24,25,37,64}.py` | `tests/` 에 동등 계약이 있는지 확인 후 이동 |
+| **archive — 음성 실험(번호·날짜 박힘)** | `voice_anchor_266`, `voice_compare_340`, `voice_compare_341b`, `voice_fix_341d`, `voice_sample_316`, `voice_tone_samples`, `ab_tts`, `announcer_audio_test`, `audio_anima_bench`, `stats03_{ko_digits,recheck,sent_check}` | 결과가 `docs/` 에 반영됐는지 확인 후 이동 |
+| **archive — 영상·비주얼 실험** | `ab_i2v`, `realism_ab_test`, `visual_sample_319`, `preview_319_layouts_30s`, `studio_bg_328`, `broadcast_331_demo`, `wan22_{test,385_smoke}`, `vtuber_{analyst_ab,make_sprites,make_sprites_v2,pip_test}`, `gen_action_images`, `analyze_{short,real_short}`, `composite_overlay_test`(scripts) | 이동. 단 `vtuber_*` 는 `vtuber_overlay.py`(루트) 사용 여부 확인 |
+| **archive — 일회성·오버라이드** | `override_cfg_20261203_1110.json`, `override_compress_20261203_1117.json`, `pickle_invite_fix.py`, `kindhan_curriculum.py`, `check_js_timeline.py`, `naver_probe{,_img}.py`, `naver_blog_publish_1212_verify.py`, `test_radar_live.py`, `test_remake_live.py`, `diag_cred.py` | 이동(비밀 포함 여부 점검 — 값 출력 금지) |
+| **유지(API 템플릿)** | `flux_schnell_t2i_api.json`, `ltxv_i2v_api.json`, `rife_api.json` | ComfyUI 워크플로 — `plugins/comfyui/workflows/` 로 이관 후보 |
+| **scripts/ — 유지/통합** | `github_chat_worker.py`, `publish_bundle.py`, `littly_sync.py`, `livingpick_health.py`, `pin_retry.py`, `asset_kit.py`, `draft_module_llm.py`, `generate_issue_script.py`, `*_sian_html.py`, `sian_to_video.py` | 정식. `cli` 서브커맨드가 호출 |
+| **scripts/ — `three3d_*` 약 27개** | `three3d_live_macro{,_install}`(유지), `three3d_studio_install`, `three3d_*_fetch.py`(에셋 취득), `three3d_yeouido_*_install`(여의도 씬 설치), `three3d_smoke*`, `three3d_parc1_*`, `three3d_osm_*`, `three3d_diorama_{qc,rate}`, `yeouido_*` | **유지**: `live_macro`·`diorama_qc/rate`(검수). **통합**: `*_fetch.py` → `engines/three_d/fetch`. **archive**: 날짜·버전이 박힌 `*_install`·`*_v2`·`smoke` (`D:\tools\3d-studio` 에 이미 설치 완료된 것만, `3D_BUILDING_SPEC.md` 수치는 이동과 무관) |
+| **scripts/ — 다운로드·설치 보조** | `*.bat`/`*.ps1`(`download_models`, `setup_*`, `hf_audio_anima_fetch.py`) | `plugin enable` 이 호출하는 설치 정의로 이관 |
+
+---
+
+## 10. 기능 보존 점검표 (하나도 버리지 않았는지)
+
+| 기능군 | 표준 위치 | 보존 방식 |
+|---|---|---|
+| 수익 채널: 제품/통계/경제/로파이/블로그/리틀리/클립 | `engines/video/*`, `publishers/*` | 정본 파일 그대로 호출, 에피소드는 주문서화 |
+| 수집: 레이더·롱폼·참고·쿠팡·검색광고·통계청·논문 | `collectors/sources/*` | 소스 DB 불변, 공통 `collect_item_v1` 추가 |
+| 제작: Remotion·ffmpeg·오버레이·자막·효과음 | `engines/video` | 기존 `pipeline/` 호출 |
+| 음성: Qwen3/edge/Gemini TTS, 정렬, 발음, LUFS | `engines/voice` | 해시캐시 추가, 발음 사전 단일 출처 |
+| 3D: Blender 큐·BLOCK·카탈로그·디오라마 검수 | `engines/three_d` | `3d-studio` 별도 트랙 보존, 큐는 어댑터 |
+| 업로드·발행: 유튜브·클립·블로그·리틀리·번들 | `publishers/*` | 종료코드·dry-run·`needs_login` 규약 보존 |
+| 감시: 워치독·하트비트·알림·관제탑·블로그 차단기 | `core/daemon`, `core/events` | 정본 1개, 나머지 통합(고유 기능 이식 후) |
+| AI 협업: 채팅방·코드 레인·`fallback_coder`·로컬 LLM·라우터 | `sm/intake`, `sm/llm` | 창구는 입구 어댑터, 규약은 UFP 3장 |
+| 품질 게이트: 제작 전/후 | `core/gates` | 반환형 `gate_v1` 로 통일, 임계값은 코드에서 `config/gates.json` 로 이관(Phase 3) |
+
+---
+
+## 11. UFP Phase 1~3 연결 — 실행 순서표
+
+각 줄 = 코드 레인 지시서 1건(`# lane: code`, 모듈 ≤150줄 + 테스트 1개). **번호 순서가 의존 순서**다. "UFP" 열은 UFP 4장의 해당 항목.
+
+### Phase 1 — 관측·문서만 (기존 코드 수정 0, 위험 거의 0)
+
+| 순서 | 만들 파일(껍데기) | 씌우는 대상(기존, 수정 안 함) | UFP | 테스트 계약 |
+|---|---|---|---|---|
+| S1-1 | `sm/__init__.py`, `sm/core/paths.py` | 불가침 경로 상수 | 1-1 | 경로 상수가 실제 폴더명과 일치, `.env` 값 미접근 |
+| S1-2 | `sm/core/schema/{base,event}.py` | 알림 kind 목록 | 1-2 | 모르는 키 거부 |
+| S1-3 | `sm/core/schema/{order,result,gate,publish,collect,plugin}.py` | `direct_run_v1`, `quality_gate` 반환형 | 1-2 | 기존 샘플 주문서가 모델에 통과 |
+| S1-4 | `sm/cli.py`(`--help`, `schema export`, `bat list`) | `studio/cli.py`(위임 래퍼만) | 2-13 | 모든 `--help` 종료코드 0, 알 수 없는 서브커맨드 2 |
+| S1-5 | `sm/core/events/emit.py` | `studio/alerts.py` 옆에 호출 3곳(집음·완료·dead_letter) | 1-3 | emit 예외가 본 흐름을 막지 않음 |
+| S1-6 | `tests/test_arch_rules.py` | `sm/**` 전체 | — | 줄 수·import 방향·`.bat` 분류 완전성 |
+| S1-7 | `control_tower_mvp/sources/events.py` | `events.jsonl` 읽기 | 1-4 | 파일 없을 때 빈 결과 |
+| S1-8 | `sm/collectors/base.py`, `history.py` | `radar`·`ref_batch`·`longform_radar` 끝 한 줄 | 1-8 | 소스 DB 스키마 불변 |
+| S1-9 | `sm/core/health/{disk,credentials}.py`(읽기) | `output/`, 드라이브 용량, 세션 | 1-9 | 값 미출력, 유효성만 |
+| S1-10 | 문서 정정: `CLAUDE.md`·`AGENTS.md` "정답=`queue/orders`" | — | 1-1 | 문서 diff |
+
+완료 기준(UFP와 동일): 새 작업 1건이 `events.jsonl` 에 시작→완료로 찍히고 기존 결과·알림은 그대로.
+
+### Phase 2 — 껍데기 씌우기·부분 통합 (어댑터, 플래그로 끌 수 있음)
+
+| 순서 | 만들 파일 | 씌우는/합치는 대상 | UFP | 비고 |
+|---|---|---|---|---|
+| S2-1 | `sm/core/gates/{base,registry}.py` + `adapters.py` | `check_shorts_order`·`anti_ai_check`·`audio_mastering`·`video_precheck` → `gate_v1` | 2-1 | 호출 시그니처 유지 |
+| S2-2 | `sm/publishers/{base,aggregate}.py` | `rendered/*_upload_report.json`·`ledger.jsonl`·`naver_clip_upload_report.json` **읽기 집계** | 2-2 | 역방향 쓰기 없음 |
+| S2-3 | `sm/publishers/clip.py`, `blog.py`, `youtube.py`(어댑터) | 정본 업로더 3종 | 2-2 | 종료코드·`needs_login` 보존 |
+| S2-4 | `sm/publishers/bundle.py` | `scripts/publish_bundle.py` 래핑 | 2-2 | 종료코드 0~5 불변 |
+| S2-5 | `sm/core/queue/envelope.py` | `order_v1` 수용(별칭), `lane` 필드 | 2-3 | **워커 검증부 수정 → 테스트 선행** |
+| S2-6 | `sm/core/events/errors.py`, `sm/llm/call.py` | 모델 호출 래퍼·서킷·`error_class` | 2-7(UFP) | 플래그로 끔 |
+| S2-7 | `sm/core/lanes/{gpu,cpu}.py` | `vram_guard` 흡수 | 2-8 | `SHORTS_LANE_SPLIT` |
+| S2-8 | `sm/collectors/{dedupe,sources/*}.py`, 21시 성과 | 레이더·ref·쿠팡·KOSTAT | 2-9 | 21시 성과 수집 위치 미확인(D-6) |
+| S2-9 | `sm/engines/voice/{cache,lexicon}.py` | TTS 호출부·발음 사전 | — | 해시캐시, 사본 → 단일 출처 |
+| S2-10 | `sm/plugins/{registry,loader}.py` + `plugins/voice_studio/` | `voice_studio`(첫 플러그인) | 2-10 | 끄면 원복 |
+| S2-11 | `sm/engines/three_d/{queue_adapter,catalog}.py` | `live_macro_bridge/inbox`·두 카탈로그 읽기 | 2-4 | 읽기부터 |
+| S2-12 | `sm/core/daemon/{supervisor,service}.py` | 워커·채팅·블로그·레이더 | 2-15 | 처음엔 `observe`(섀도) |
+| S2-13 | `sm/core/daemon/restart.py` | 워커 `draining`/종료코드 75 | 2-14 | `SHORTS_SELF_RESTART=0` 기본 |
+| S2-14 | `sm/cli.py` 서브커맨드 확장 | `bat list` 가 가리키는 기능들 | 2-13 | 신규 `.bat` 금지 |
+| S2-15 | `sm/core/health/janitor.py` | 용량·세션 정책 | 2-11·2-12 | 드라이런 2회 후 실삭제 |
+
+완료 기준: 영상 1편이 order→gate→publish 를 `video_id` 하나로 조회, 관제탑 한 화면.
+
+### Phase 3 — 정리·단일화 (Phase 2 가 2주 이상 안정일 때만)
+
+| 순서 | 작업 | 근거·전제 | UFP |
+|---|---|---|---|
+| S3-1 | `tools/naver_clip_uploader.py` 호출처 0 확인 → `archive/tools/` | 이미 27줄 래퍼 | 3-2 |
+| S3-2 | `scripts/worker_watchdog.py` 고유 기능 이식 → `archive/watchdog/` | 스케줄러 대조 + 주열님 승인 | 3-3 |
+| S3-3 | `studio/publish_*` 9개 → `publishers/schedule/*` 3모듈, 원본은 래퍼 → archive | 호출 관계 grep 첨부, 종료코드 보존 | 3-5 |
+| S3-4 | `stats_longform` 에피소드 복제 → 주문서 치환(에피소드 1개씩) | 렌더 동일성 비교 | 3-4 |
+| S3-5 | 루트 `.bat` 7분류 이동 + `start.bat`/`stop.bat`/`status.bat` 3개 | 대응표 승인, 예약 참조 대조 | 3-6 |
+| S3-6 | `tools/`·`scripts/three3d_*` 9절 분류대로 archive | 결과가 `docs/` 에 반영됐는지 확인 | — |
+| S3-7 | `data/none_ref37*.db`·`worker.py.bak_*`·`make_shorts.py` 확인 후 archive | D-5·D-6 | — |
+| S3-8 | 창구 단일화(드라이브 직접 실행 제거), `docs/orders` → `docs/examples/orders` | 드라이브 경유 직접 실행 0건 확인 | 3-1 |
+| S3-9 | 셀프 리스타트 기본 ON, 게이트 임계값 `config/gates.json` 이관, 라우팅(`ai_gateway` vs `gemini_text`) 단일화 | 2주 안정 | 3-7 |
+
+**롤백**: Phase 1·2 는 추가뿐 → 어댑터 호출 한 줄 삭제(또는 플래그 OFF)로 원복. Phase 3 는 커밋 1개=변경 1개 → `git revert`.
+
+---
+
+## 12. 주열님께 확인받을 결정 (구현 착수 전)
+
+| ID | 질문 | 이 설계서의 기본값 |
+|---|---|---|
+| D-1 | 새 패키지 최상위 이름을 `sm/` 로 해도 되나요? (기존 `studio/core/` 와 이름 충돌 회피) | `sm/` |
+| D-2 | `archive/` 를 git 에 포함할까요? (용량 큰 로그는 제외) | 코드·스크립트는 포함, 로그·tar 는 로컬만 |
+| D-3 | 작업 스케줄러 등록 목록(`Get-ScheduledTask`) 출력을 받을 수 있나요? 7절 `.bat` 이동의 전제입니다. | 받기 전엔 이동 0건 |
+| D-4 | Remotion 실제 위치는 `studio/fusion/remotion` 인가요 `tools/overlay` 인가요? `D:\storygen-studio` 연결 방식은? | 둘 다 `engines/video/remotion` 어댑터 후보로 표기 |
+| D-5 | `data/none_ref374.db`·`375.db`, 루트 `make_shorts.py`·`vtuber_overlay.py` 사용 중인가요? | 사용 확인 전엔 이동 안 함 |
+| D-6 | 21시 성과 수집은 지금 어디서 하나요? 상품 수집기가 따로 있나요? (UFP 5-6 미해결) | 신규 `content_metrics_2100` 로 가정 |
+| D-7 | `econ_cartoon` 신/구 세대 중 어느 쪽이 정본인가요? | 병존 유지 |
+
+## 13. 한계 (정직하게)
+
+- 줄 수·파일 목록은 2026-12-19 `wc -l`/`ls` 실측. `studio/publish_*` 의 **실제 호출 순서**, `scripts/worker_watchdog.py` 와 정본의 **기능 차이**, `tools/` 각 파일의 **현재 사용 여부**는 코드를 읽지 않아 판정하지 못했다 → 모두 "호출처 grep 후 이동" 전제 조건으로 걸었다.
+- 7절 `.bat` 표는 `ls` 와 스크립트로 대조해 110개 전부 1회씩임을 확인했다(9절 `tools/`·`scripts/` 표는 대조 안 함). 이후 변동은 `tests/test_arch_rules.py` 의 완전성 검사(110개 전부 1회씩)가 구현 단계에서 잡도록 계약에 넣었다.
+- 작업 스케줄러·구글 드라이브(`G:\내 드라이브\shorts-queue`)·`D:\tools\3d-studio` 내부는 이번에 조회하지 않았다.
+- 이 문서는 설계만이며 코드·파일 이동은 하나도 하지 않았다.
