@@ -5,6 +5,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+from sm.engines import econ_format
+
 ROOT = Path(__file__).resolve().parents[2]
 EPISODES = ROOT / "econ_cartoon" / "episodes"
 
@@ -16,12 +18,13 @@ def _render_mod():
     return m
 
 
-def dry_run(ep_id: str | None = None) -> dict[str, list[str]]:
-    """에피소드별 lint 오류 목록({id: [오류]}). 빈 목록이면 통과. 네트워크·GPU·발행 없음."""
+def dry_run(ep_id: str | None = None, fmt: str | None = None) -> dict[str, list[str]]:
+    """에피소드별 lint 오류 목록({id: [오류]}). fmt=focus25|standard 로 포맷 게이트 선택(econ_format). 빈 목록이면 통과. 네트워크·GPU·발행 없음."""
     r = _render_mod()
     out: dict[str, list[str]] = {}
     for p in sorted(EPISODES.glob("*.json")):
         if ep_id and ep_id not in p.stem:
             continue
-        out[p.stem] = r.lint(json.loads(p.read_text(encoding="utf-8")))
+        ep = json.loads(p.read_text(encoding="utf-8"))
+        out[p.stem] = r.lint(ep) + econ_format.check(ep, fmt)
     return out

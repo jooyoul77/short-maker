@@ -67,7 +67,7 @@ def cmd_product(a) -> int:
 def cmd_econ(a) -> int:
     """경제 쇼츠 주문서 lint 드라이런(발행 없음)."""
     from sm.engines import econ
-    res = econ.dry_run(a.stage)
+    res = econ.dry_run(a.stage, a.format)
     bad = {k: v for k, v in res.items() if v}
     for k, v in res.items():
         print(f"[{k}]", "OK" if not v else v)
@@ -93,7 +93,7 @@ def cmd_product_prep(a) -> int:
             tgt = a.keyword or a.stage
             fetch = lambda _pid: web_fetch.product_fetch(tgt)  # noqa: E731
         pid = a.stage or "sample"
-        d = p.build_brief(pid, a.src, fetch=fetch, art_id=f"{pid}_short")
+        d = p.build_brief(pid, a.src, fetch=fetch, art_id=f"{pid}_short", keyword=a.keyword)
     except (PermissionError, ValueError) as e:
         print("BLOCKED/FAIL:", e)
         return 1
@@ -175,6 +175,31 @@ def cmd_youtube_audit(a) -> int:
     return 0
 
 
+def cmd_revenue_audit(a) -> int:
+    """죽은 수익 경로 점검(드라이런): 고정댓글 누락 전수 + 네이버 클립 블로커. 댓글·업로드·로그인 시도 없음."""
+    from sm.artifacts.store import root as artifact_root
+    from sm.engines import revenue_audit as ra
+    res = ra.audit(Path(a.src) if a.src else ROOT)
+    paths = ra.save(res, artifact_root())
+    print(f"고정댓글 누락 {res['pin']['open']}건(전체 {res['pin']['total']}) · 클립 블로커 {len(res['clip']['blockers'])}건", paths)
+    return 0
+
+
+def cmd_weekly_audit(a) -> int:
+    """주간 성과표 + 포맷 폐기/제목 교체 판정(드라이런). --src=성과 JSON(없으면 data/raw 최신 스냅샷)."""
+    from sm.artifacts.store import root as artifact_root
+    from sm.engines import weekly_audit as wa
+    try:
+        data = json.loads(Path(a.src).read_text(encoding="utf-8")) if a.src else wa.load_default(ROOT)
+    except (OSError, ValueError) as e:
+        print("FAIL:", e)
+        return 1
+    res = wa.audit(data)
+    paths = wa.save(res, artifact_root())
+    print(f"영상 {len(res['table'])} · 플래그 {len(res['flags'])}", [f"{x['flag']}:{x.get('format') or x.get('target')}" for x in res["flags"]], paths)
+    return 0
+
+
 def cmd_state(_a) -> int:
     s = PassState(OUT / "state.json", _sha())
     print(json.dumps(s.data, ensure_ascii=False, indent=2))
@@ -183,7 +208,7 @@ def cmd_state(_a) -> int:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="sm")
-    ap.add_argument("cmd", choices=["qa", "sample", "state", "mark", "product", "econ", "blog", "product-prep", "blog-prep", "littly-audit", "blog-audit", "youtube-audit"])
+    ap.add_argument("cmd", choices=["qa", "sample", "state", "mark", "product", "econ", "blog", "product-prep", "blog-prep", "littly-audit", "blog-audit", "youtube-audit", "revenue-audit", "weekly-audit"])
     ap.add_argument("stage", nargs="?")
     ap.add_argument("result", nargs="?", choices=["pass", "fail"])
     ap.add_argument("--note")
@@ -192,9 +217,10 @@ def main(argv=None) -> int:
     ap.add_argument("--live", action="store_true", help="실수집 어댑터(공개 웹) 사용")
     ap.add_argument("--yt", help="유튜브 제목 JSON {번호: 제목}")
     ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--format", choices=["standard", "focus25"], help="econ 포맷 게이트(기본: 주문서 format, 없으면 standard)")
     ap.add_argument("--preflight", action="store_true")
     a = ap.parse_args(argv)
-    return {"qa": cmd_qa, "sample": cmd_sample, "state": cmd_state, "mark": cmd_mark, "product": cmd_product, "econ": cmd_econ, "blog": cmd_blog, "product-prep": cmd_product_prep, "blog-prep": cmd_blog_prep, "littly-audit": cmd_littly_audit, "blog-audit": cmd_blog_audit, "youtube-audit": cmd_youtube_audit}[a.cmd](a)
+    return {"qa": cmd_qa, "sample": cmd_sample, "state": cmd_state, "mark": cmd_mark, "product": cmd_product, "econ": cmd_econ, "blog": cmd_blog, "product-prep": cmd_product_prep, "blog-prep": cmd_blog_prep, "littly-audit": cmd_littly_audit, "blog-audit": cmd_blog_audit, "youtube-audit": cmd_youtube_audit, "revenue-audit": cmd_revenue_audit, "weekly-audit": cmd_weekly_audit}[a.cmd](a)
 
 
 if __name__ == "__main__":

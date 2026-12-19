@@ -69,13 +69,16 @@ def build_news(aid: str, raw_path: Path) -> dict:
     return a.create("news", ["news_props.json", "script.json", "meta.json"], meta)
 
 
-def build_brief(aid: str, seed_path: Path | None = None, recent_types: list[str] | None = None, fetch=None, art_id: str | None = None) -> dict:
+def build_brief(aid: str, seed_path: Path | None = None, recent_types: list[str] | None = None, fetch=None, art_id: str | None = None, keyword: str | None = None) -> dict:
     """Test: 사전조사 → 훅분석 → L1~L6 시안 → TEST_BUILT (외부 발행·렌더 없음). raw 는 product_{id}.json 적재."""
     require_env("build")
     from sm.analyzers import hook_research
     from sm.collectors import product_research
     from sm.engines import product_brief
     seed = _load_seed(seed_path, "product_prep_seed.json", fetch)
+    from sm.engines import keyword_filter
+    kw = keyword or seed.get("keyword") or seed.get("name")
+    kcheck = keyword_filter.enforce(kw, "brief", art_id or aid) if kw else {"status": "warn", "reason": "키워드 미지정", "duplicate": False}
     raw_path = product_research.ingest(aid, seed, fetch)
     raw = product_research.load(raw_path)
     hooks = hook_research.analyze(raw["competitor_videos"])
@@ -84,6 +87,7 @@ def build_brief(aid: str, seed_path: Path | None = None, recent_types: list[str]
     meta = product_brief.write_bundle(brief, a.dir)
     (a.dir / "hooks.json").write_text(json.dumps(hooks, ensure_ascii=False, indent=2), encoding="utf-8")
     meta["raw_path"] = str(raw_path)
+    meta["keyword_check"] = kcheck
     return a.create("brief", ["brief.json", "brief.md", "hooks.json", "meta.json", "meta.txt"], meta)
 
 
@@ -106,6 +110,8 @@ def build_blog_brief(aid: str, seed_path: Path | None = None, keyword: str | Non
         raise ValueError("keyword 필요(--keyword)")
     if fetch is not None and not seed.get("facts"):  # 실수집은 스펙·단점 사실을 못 만든다 → 같은 id 제품 raw 에서 이어받는다
         seed = {**seed, "facts": _facts_from_product_raw(aid)}
+    from sm.engines import keyword_filter
+    kcheck = keyword_filter.enforce(kw, "blog_brief", art_id or aid)
     raw_path = blog_ranker.ingest(aid, kw, seed, fetch)
     bench = blog_ranker.load(raw_path)
     struct = blog_structure.analyze(bench)
@@ -114,6 +120,7 @@ def build_blog_brief(aid: str, seed_path: Path | None = None, keyword: str | Non
     meta = blog_brief.write_bundle(brief, a.dir)
     (a.dir / "structure.json").write_text(json.dumps(struct, ensure_ascii=False, indent=2), encoding="utf-8")
     meta["raw_path"] = str(raw_path)
+    meta["keyword_check"] = kcheck
     return a.create("blog_brief", ["draft.md", "brief.json", "structure.json", "meta.json"], meta)
 
 
