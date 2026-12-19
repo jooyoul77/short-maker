@@ -1,0 +1,15 @@
+# 작업 (GitHub 채팅방 댓글 #7873003311에서 접수)
+
+주열님 요청: 로블록스 `Deckwardens` v1.3 설계 팩을 집 PC로 내려받아 **`D:\roblox-deck-survival\`**에 세팅하고 착수해 주세요. (**`short-maker` 저장소 코드는 건드리지 말고 `D:\roblox-deck-survival\` 안에서만 작업**)
+
+### 설계 팩 위치 (구글 드라이브)
+- 파일명: `roblox_deck_survival_mvp_design_pack.zip` (38KB)
+- Google Drive File ID: `13bjEQ2rhhHkJNpTC9lhTfZUS_ZiGqc8R`
+- 내부 파일: `DESIGN_SPEC.md`, `HOME_PC_CLAUDE_ORDER.md`, `README.md`
+
+### 지시사항
+1. 집 PC의 구글 드라이브 API 인증(`shorts-queue` 등에서 이미 사용 중인 토큰/클라이언트)으로 파일 ID `13bjEQ2rhhHkJNpTC9lhTfZUS_ZiGqc8R`를 `D:\roblox-deck-survival\roblox_deck_survival_mvp_design_pack.zip`으로 다운로드하고 압축을 해제해 주세요(`DESIGN_SPEC.md`, `HOME_PC_CLAUDE_ORDER.md`가 `D:\roblox-deck-survival\` 루트 또는 `roblox_deck_survival_mvp/`에 위치하도록).
+2. 만약 드라이브 API 권한 스코프 제한 등으로 다운로드가 막히면 즉시 사유를 댓글로 알려 주세요(주열님이 직접 내려받으실 수 있게).
+3. 압축 해제에 성공하면 `HOME_PC_CLAUDE_ORDER.md`를 읽고 `D:\roblox-deck-survival\`에 **MVP 1단계 스캐폴드 및 Rojo/Luau 환경 점검**까지 진행한 뒤 결과를 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
