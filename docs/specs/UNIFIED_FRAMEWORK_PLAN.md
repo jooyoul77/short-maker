@@ -589,6 +589,50 @@ plugins/<name>/
 
 ① 만료 id 만 알림에 나오고 값이 들어가지 않음 ② `quota` 와 `expired` 구분 ③ 네트워크 오류는 `unknown` (만료 단정 금지) ④ 보류 주문이 `ok` 전환 시에만 `pending` 복귀 ⑤ 로그인 불필요 단계는 보류 중에도 진행 ⑥ 같은 id 60분 1회 제한.
 
+### 2-13. `.bat` 정리와 단일 CLI (`python -m studio.cli <subcommand>`)
+
+현황: 루트에 `.bat` 약 110개(`ls *.bat` 실측)가 난립. 이미 `studio/cli.py` 가 있으므로 **새 파일을 만들지 않고 그 파일을 단일 진입점으로 확장**한다.
+
+- **원칙**: 신규 기능은 `.bat` 를 만들지 않는다. 서브커맨드로만 추가한다. 예) `python -m studio.cli worker start|stop|restart|status`, `queue pending|retry <id>`, `render <order.json>`, `publish <video_id>`, `health`, `janitor --dry-run`, `bat list`(옛 `.bat` → 서브커맨드 대응표 출력).
+- **루트에 남기는 것(2~3개)**: `start.bat`(워커+워치독 기동), `stop.bat`(안전 정지), 필요 시 `status.bat`. 셋 다 `python -m studio.cli ...` 한 줄 호출만 한다(로직 금지).
+- **나머지**: Phase 3 에서 `scripts/archive_bat/` 로 이동. 이동 전 `.bat` 를 ① 현행(서브커맨드로 흡수) ② 예약 작업이 참조 ③ 폐기 후보로 분류한 **목록만 먼저** 주열님 승인(3-6, 삭제 금지·이동만).
+- **예약 작업 안전**: 작업 스케줄러·바로가기가 루트 `.bat` 경로를 참조하므로, 이동 전 `Get-ScheduledTask` 로 참조 전수 확인. 참조되는 것은 이동 대신 얇은 래퍼(`.bat` → `studio.cli`)로 바꾼다. `archive_bat/` 안의 파일도 동작은 유지(경로 상대 호출 점검).
+- **경로 규칙**: 불가침 목록(`studio/.env`·`queue/` 등)은 CLI 도 직접 열지 않는다. 값 출력 금지.
+- **테스트 계약** `tests/test_studio_cli.py`: ① 모든 서브커맨드 `--help` 가 네트워크·GPU 없이 종료코드 0 ② `bat list` 가 `archive_bat/` 의 모든 파일을 대응표에 포함 ③ 루트 `.bat` 는 3개 이하이고 각 파일 본문에 `studio.cli` 호출이 있음 ④ 알 수 없는 서브커맨드는 종료코드 2.
+
+### 2-14. 데몬 자동·원격 재기동 (Self-Restart)
+
+목표: `git pull` 로 새 코드가 들어와도 사람이 `24_restart_worker.bat` 를 누르지 않게 한다. **작업 중 강제 종료는 절대 하지 않고**, 현재 작업이 끝난 직후 안전하게 내려 새 코드로 다시 올린다.
+
+#### A. 재기동 요청 (3가지 경로, 결과는 같은 파일)
+
+모두 `queue/control/restart.request.json` `{requested_at, reason, source, target(worker|all)}` 한 개로 합쳐진다(값·토큰 없음).
+
+1. **자동 감지**: 워치독이 1분 주기로 `git rev-parse HEAD` 와 워커 기동 시 기록한 `queue/health/worker_boot.json`(`code_sha`)을 비교. 달라졌고 **재기동 대상 파일(`studio/`·`ai_gateway/`·`queue 처리 코드`)이 바뀐 경우**에만 요청 생성(문서·`tests/` 만 바뀌면 무시).
+2. **공용방 신호**: 채팅 워커가 `[재기동]` 접두어 메시지를 받으면 요청 생성(1분 이내 반영). 허용 작성자는 허용 목록(기존 채팅 워커 권한 규칙)만. 그 외는 무시하고 기록만.
+3. **CLI**: `python -m studio.cli worker restart [--now]`.
+
+#### B. 안전 재기동 절차 (드레인 → 정지 → 기동)
+
+1. 워커가 요청을 보면 **새 작업 집기를 멈춘다**(`draining` 상태, `status.json` 에 표시). 진행 중 작업은 끝까지 수행.
+2. 작업 완료 직후(락·`lease` 반납, `state.json` 기록 확인 뒤) 워커가 **스스로 종료코드 75(재기동 요청)로 종료**.
+3. 셀프 리스타터(`studio/self_restart.py`, 워치독이 1분마다 확인·기동)가 종료코드 75 또는 `draining` 정지를 감지해 **같은 방식으로 워커를 다시 기동**(기존 `24_restart_worker.bat` 내용을 `studio.cli worker start` 로 흡수).
+4. 새 워커가 `worker_boot.json` 을 갱신하고 요청 파일을 삭제. 완료 알림 1건(`alerts` kind=`worker_restarted`, 이전→새 SHA 앞 7자리만).
+- **GPU 작업 중**: 2-7 `gpu.lock` 이 풀린 뒤에만 종료. **업로드 단계 중**: 해당 단계가 끝나거나 안전 지점(중복 업로드 방지, 2-9·`publish_v1`)에서만.
+- **`--now`(긴급)**: 진행 작업을 `pending` 으로 되돌리고(재시도 횟수 증가 없음) 즉시 재기동. 주열님 지시일 때만 사용.
+
+#### C. 가드레일
+
+- **루프 방지**: 15분 안에 재기동 3회 초과, 또는 새 코드로 기동 직후 하트비트 실패면 **자동 재기동 중단 + 직전 SHA 로 되돌리지 않고** `alerts`(block)만 올린다(코드 롤백은 사람이 판단).
+- **검증 선행**: 재기동 전 `python -m compileall` 수준의 임포트 점검(`studio.cli selftest`)이 실패하면 재기동하지 않고 알림(옛 워커 유지가 안전).
+- **코드 레인 분리**: `D:\shorts-maker-code-lane` 의 워커도 같은 규칙으로 각각 재기동하고, 서로의 락(`CODE_LOCK`·영상 락)은 건드리지 않는다.
+- **플래그**: `SHORTS_SELF_RESTART=0` 이면 감지·신호를 알림만 하고 재기동하지 않는다(Phase 2 초기 기본값).
+- **권한**: 재기동 권한은 `restart.request.json` 을 만들 수 있는 3경로로만 한정. 임의 명령 실행·원격 쉘 금지.
+
+#### D. 테스트 계약 `tests/test_self_restart.py`
+
+① 코드 파일 변경 시에만 요청 생성, 문서만 변경이면 무시 ② 작업 중에는 종료하지 않고 완료 직후에만 종료코드 75 ③ `draining` 중 새 작업을 집지 않음 ④ 15분 3회 초과 시 중단+알림 ⑤ 허용 목록 밖 `[재기동]` 은 무시 ⑥ `SHORTS_SELF_RESTART=0` 이면 재기동 없음 ⑦ `--now` 는 진행 작업을 `pending` 복귀(재시도 카운트 불변) ⑧ selftest 실패 시 재기동 안 함.
+
 ---
 
 ---
@@ -724,6 +768,8 @@ plugins/<name>/
 | 2-10 | **플러그인 구조**(2-10): `plugins/` 규격·`plugin_manifest_v1` JSON Schema·`studio/plugin_registry.py`(읽기 스캔·ON/OFF·fallback) + `voice_studio` 를 첫 플러그인으로 감싸기. **테스트 계약 선행**(2-10 E 6항) | 중간(코어는 레지스트리 1접점만 추가, 끄면 원복) |
 | 2-11 | **용량 분리·자동 정리**(2-11): `config/storage_policy.json`·`studio/storage_janitor.py`(드라이런 2회 후 실삭제)·`storage_janitor_0400` 예약·`drive_quota_warn`/`disk_low` 알림. **테스트 계약 선행**(2-11 5항) | 중간(삭제 동작 → 드라이런·해시 확인·불가침 경로 제외 필수, `SHORTS_JANITOR_APPLY=0` 으로 끌 수 있게) |
 | 2-12 | **세션·키 헬스체크**(2-12): `studio/credential_health.py`·`queue/health/credentials.json`·`credential_health_0800` 예약·업로더/LLM 체인 preflight 연결·`needs_login` 보류→`[재개]` 복귀. **테스트 계약 선행**(2-12 E 6항) | 낮음~중간(읽기 점검 위주, 보류·재개는 워커 상태 전이 수정이라 테스트 선행) |
+| 2-13 | **단일 CLI**(2-13): `studio/cli.py` 에 `worker`·`queue`·`render`·`publish`·`health`·`janitor`·`bat list` 서브커맨드 추가(기존 `.bat` 은 그대로 둠, 신규 `.bat` 생성 금지). **테스트 계약 선행** | 낮음(추가만) |
+| 2-14 | **셀프 리스타트**(2-14): `studio/self_restart.py`·`queue/control/restart.request.json`·워커 `draining`/종료코드 75·`[재기동]` 신호·`worker_restarted` 알림. 플래그 `SHORTS_SELF_RESTART` 기본 0(알림만)→안정 확인 후 1. **테스트 계약 선행**(2-14 D 8항) | 중간(워커 수명주기 수정 → 테스트 선행, 플래그로 끌 수 있게) |
 **완료 기준**: 영상 1편이 order→gate→publish가 `video_id` 하나로 조회되고, 관제탑에서 한 화면에 보임. 이 기간 기존 업로더·워커 코드 경로는 **그대로** 동작.
 
 ### Phase 3 — "정리·단일화" (Phase 2가 2주 이상 안정일 때만)
@@ -734,7 +780,8 @@ plugins/<name>/
 | 3-3 | 워치독 3종 → 1종(`studio/queue/watchdog.py`)으로 정본화, 나머지 폐기 | 예약 작업 등록 현황 직접 확인 후 주열님 승인 |
 | 3-4 | 에피소드 복제 파일(`shorts_*`, `thumb_*`, `finalize_auto_*`) → `shorts_issue_json` + 주문서로 치환 | 에피소드별 렌더 결과 동일성 비교 |
 | 3-5 | `publish_*` 8개 모듈 → 발행 레인 하나의 진입점으로 정리 | `publish_bundle` 종료코드 규약 보존 |
-| 3-6 | 일회성 `.bat` 99개 분류(현행/폐기 후보 목록만 먼저) | 삭제는 목록 승인 후 |
+| 3-6 | 루트 `.bat` 약 110개를 `scripts/archive_bat/` 로 정리, 루트는 `start/stop`(+선택 `status`) 2~3개만 유지(2-13). 분류(현행/예약 참조/폐기 후보) 목록 먼저 | 삭제 금지·이동만, 목록 승인 후, 예약 작업 참조 전수 확인, 커밋 1개=묶음 1개 |
+| 3-7 | 셀프 리스타트 기본 ON(`SHORTS_SELF_RESTART=1`), `24_restart_worker.bat` 은 `archive_bat/` 로 이동(`start/stop` 이 대체) | 2-14 가 2주 이상 오탐·루프 없이 안정 |
 **완료 기준**: 새 모델이 와도 "`queue/orders`에 `order_v1`을 넣고 `result_v1`을 받는다" 한 줄로 온보딩된다.
 
 ### 롤백 규칙
