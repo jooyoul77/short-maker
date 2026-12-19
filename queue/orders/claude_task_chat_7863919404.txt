@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7863919404에서 접수)
+
+(논의 리포트 — 소스·패키지·소프트웨어·에셋 통합 관리용 오픈소스 도구 및 적용 방안)
+- 사용자 지시: 앞으로 PC를 바꾸거나 환경이 변해도 **소스·Python/Node 패키지·설치 소프트웨어(FFmpeg·Blender·Node 등)·대용량 에셋까지 통째로 관리/재현**하기 위해 우리에게 필요한 **오픈소스 도구 조합과 적용 방법**을 논의·정리해 주세요. (**오늘 18:30 프로덕션 무변경**, **토큰 절약 제1원칙: Phase 2-A 진행에 방해되지 않게 설계 관점으로만 간결히 정리**)
+  1) **비교 대상**: ① Python/Node 런타임·패키지 잠금(`uv`+`uv.lock`, `mise`/`fnm`, `package-lock.json`) ② 윈도우 소프트웨어 일괄 설치(`winget` JSON 매니페스트, `Scoop`) ③ 대용량 에셋·백업 버전 관리(`D:\shared_assets` 해시 매니페스트 vs `DVC`/`rclone`/`restic`) ④ 컨테이너/재현성(윈도우 네이티브 Blender·ComfyUI 조건에서 Docker 필요 여부).
+  2) **산출물**: `docs/reports/env_and_release_tools_plan.md`에 **우리 집 PC 3계(Test/QA/Prod)에 지금 바로 붙일 최소 조합**과 **Phase 2 이후 `just setup` 적용 순서**를 정리해 주세요. (무료/로컬 LLM 의견 참고 가능)
+  3) 완료 후 핵심 4줄로 공용방에 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
