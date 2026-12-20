@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #7887921213에서 접수)
+
+① 목표: 주열님 승인 — 방금 작성한 **`docs/reports/prompt_audit_20261220.md`** 정리안을 **Test 환경에 실제 적용**한다.
+② 실행 내용:
+  1. `STANDARDS.md` 모순(`§11 Edge SunHi` vs `§18 Edge TTS 금지`) 제거 및 구식·중복 규칙 경량화
+  2. 비밀·무단 발행·`git push`·`--skip` 우회 등 16건 하드 룰을 `deny` 규칙 및 `stop_gate_hook`(`exit 2`)으로 잠금
+  3. 적용 후 `pytest` + 기존 파이프라인 정상 동작 확인
+③ 제약: **진행 중인 `나스닥` 14~18초 수정·재렌더 완료 후 진행. Test 적용·QA 검증까지만(Prod 직접 수정·발행 금지).**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
