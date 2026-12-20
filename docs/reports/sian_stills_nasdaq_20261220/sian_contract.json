@@ -1,0 +1,100 @@
+{
+ "_status": "draft_v1",
+ "_note": "시안 전용 계약서. 실렌더·approve·발행 금지(6컷 스틸 컨펌 먼저).",
+ "id": "econ_nasdaq_cnn_20261220",
+ "renderer": "StoryGenNews",
+ "style": "cnn_news",
+ "skin": "cnn_dense",
+ "character_allowed": false,
+ "format": {
+  "aspect": "9:16",
+  "width": 1080,
+  "height": 1920,
+  "target_sec": "48~52"
+ },
+ "reference": "e6482999 (K자형 CNN 고밀도: ECharts 메인 차트 + KPI 카드 3칸 + 5단계 흐름 박스 + 로어서드)",
+ "constraints": {
+  "real_render": false,
+  "approve": false,
+  "publish": false,
+  "credit_required_per_cut": true
+ },
+ "facts_basis": "뉴욕 마감 2026-12-18 (주열님 확정 팩트만 사용, 다른 수치 금지)",
+ "script_draft": "docs/reports/sian_stills_nasdaq_20261220/gemini_script_draft.json",
+ "cuts": [
+  {
+   "id": "S1",
+   "role": "hook",
+   "start": 0,
+   "end": 5,
+   "screen_text": "나스닥의 부활",
+   "chart": "bar",
+   "cards": 3,
+   "flow": true,
+   "real_media": {
+    "description": "뉴욕증권거래소 외관",
+    "credit_text": "Arild Vågen · CC BY-SA 4.0 · Wikimedia Commons",
+    "credit_position": "top_right"
+   }
+  },
+  {
+   "id": "S2",
+   "role": "fact1",
+   "start": 5,
+   "end": 15,
+   "screen_text": "나스닥 24,888.18 (+1.92%)",
+   "chart": "bar",
+   "cards": 3,
+   "flow": true,
+   "real_media": null
+  },
+  {
+   "id": "S3",
+   "role": "fact2",
+   "start": 15,
+   "end": 26,
+   "screen_text": "앤트로픽 +12.78%",
+   "chart": "bar",
+   "cards": 3,
+   "flow": true,
+   "real_media": {
+    "description": "뉴욕증권거래소 외관",
+    "credit_text": "Carlos Delgado · CC BY-SA 3.0 · Wikimedia Commons",
+    "credit_position": "top_right"
+   }
+  },
+  {
+   "id": "S4",
+   "role": "twist",
+   "start": 26,
+   "end": 38,
+   "screen_text": "그런데 마이크론 -6.22%",
+   "chart": "bar",
+   "cards": 3,
+   "flow": true,
+   "real_media": null
+  },
+  {
+   "id": "S5",
+   "role": "conclusion",
+   "start": 38,
+   "end": 46,
+   "screen_text": "그래서 반등, 끝일까?",
+   "chart": "line",
+   "cards": 3,
+   "flow": true,
+   "real_media": null
+  },
+  {
+   "id": "S6",
+   "role": "outro",
+   "start": 46,
+   "end": 52,
+   "screen_text": "투자 권유 아님",
+   "chart": null,
+   "cards": 0,
+   "flow": false,
+   "real_media": null
+  }
+ ]
+}

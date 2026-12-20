@@ -1,0 +1,636 @@
+{
+ "schema": "storygen_news_props_v1",
+ "generatedAt": "2026-12-18T00:00:00.000Z",
+ "template": "news",
+ "slug": "econ_nasdaq_20261220",
+ "title": "나스닥의 부활 시안",
+ "brand": "숫자로 읽는 세상",
+ "kicker": "속보 · 뉴욕증시",
+ "headline": "나스닥의 부활",
+ "ticker": [
+  "나스닥 24,888.18 +1.92%",
+  "사흘간 +7.7% · 4월 이후 최대",
+  "앤트로픽 +12.78%",
+  "마이크론 -6.22% · 10년물 4.99%",
+  "투자 권유 아님"
+ ],
+ "source": "숫자로 읽는 세상 · 2026-12-20 · 뉴욕 마감 2026-12-18",
+ "format": {
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "frames": 1560,
+  "duration_s": 52,
+  "aspect": "9:16",
+  "transition_frames": 8
+ },
+ "palette": {
+  "bg": "#070b14",
+  "panel": "#0f1723",
+  "panel_rgb": "15,23,35",
+  "ink": "#f2f6fb",
+  "paper": "#f3ead6",
+  "sub": "#9fb0c3",
+  "accent": "#f6cf55",
+  "alert": "#CC0000",
+  "up": "#22c55e",
+  "down": "#ff5a5a",
+  "flat": "#9fb0c3"
+ },
+ "type_scale": {
+  "headline": 96,
+  "kicker": 40,
+  "stat_label": 28,
+  "stat_value": 56,
+  "chart_title": 34,
+  "chiron": 36,
+  "ticker": 30,
+  "source": 24,
+  "line": 34
+ },
+ "layout": {
+  "safe": [
+   0,
+   0,
+   1080,
+   1920
+  ],
+  "kicker": [
+   64,
+   176,
+   640,
+   56
+  ],
+  "headline": [
+   64,
+   246,
+   952,
+   250
+  ],
+  "chart": [
+   64,
+   1000,
+   952,
+   440
+  ],
+  "stats": [
+   64,
+   1490,
+   952,
+   150
+  ],
+  "statGap": 16,
+  "source": [
+   64,
+   1446,
+   952,
+   40
+  ],
+  "chiron": [
+   0,
+   1660,
+   1080,
+   90
+  ],
+  "ticker": [
+   0,
+   1790,
+   1080,
+   60
+  ]
+ },
+ "shots": [
+  {
+   "index": 0,
+   "id": "S1",
+   "start": 0,
+   "end": 5,
+   "duration": 5,
+   "frames": [
+    0,
+    150
+   ],
+   "headline": "나스닥의 부활",
+   "chiron": "사흘 만에 +7.7%",
+   "stats": [
+    {
+     "label": "사흘 상승",
+     "value": "+7.7%",
+     "delta": "2025년 4월 이후 최대",
+     "tone": "up"
+    }
+   ],
+   "chart": {
+    "kind": "bar",
+    "title": "나스닥 종합 사흘 누적",
+    "unit": "%",
+    "source": "뉴욕 마감 2026-12-18",
+    "series": [
+     {
+      "label": "사흘",
+      "value": 7.7
+     },
+     {
+      "label": "주간",
+      "value": 5.51
+     }
+    ]
+   },
+   "photo": "real",
+   "background": {
+    "kind": "still",
+    "asset": "S1",
+    "kenburns": [
+     1,
+     1.06
+    ]
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "Arild Vågen · CC BY-SA 4.0 · Wikimedia Commons",
+   "layout": "hero",
+   "bigNumber": true,
+   "cards": [
+    {
+     "label": "나스닥 종합",
+     "value": "24,888.18",
+     "note": "+1.92% · +468.00p",
+     "tone": "up"
+    },
+    {
+     "label": "주간",
+     "value": "+5.51%",
+     "note": "18일 마감",
+     "tone": "up"
+    },
+    {
+     "label": "고점 대비",
+     "value": "-9.8%",
+     "note": "화요일 -12%에서",
+     "tone": "up"
+    }
+   ],
+   "flow": {
+    "title": "급락 → 반등 → 변수 흐름",
+    "steps": [
+     {
+      "label": "화 15일 올해 상승분 반납",
+      "value": "고점 대비 -12%"
+     },
+     {
+      "label": "사흘 반등",
+      "value": "+7.7% · 4월 이후 최대"
+     },
+     {
+      "label": "조정 탈출",
+      "value": "고점 대비 -9.8%"
+     },
+     {
+      "label": "주도주 앤트로픽·반도체",
+      "value": "+12.78% · 주간 +11.2%"
+     },
+     {
+      "label": "변수: 10년물 4.99%",
+      "value": "1월 금리 인상 경계"
+     }
+    ],
+    "active": 1
+   }
+  },
+  {
+   "index": 1,
+   "id": "S2",
+   "start": 5,
+   "end": 15,
+   "duration": 10,
+   "frames": [
+    150,
+    450
+   ],
+   "headline": "나스닥 24,888.18 (+1.92%)",
+   "chiron": "S&P500·다우·VIX 동반",
+   "stats": [
+    {
+     "label": "나스닥",
+     "value": "+1.92%",
+     "delta": "+468.00p",
+     "tone": "up"
+    }
+   ],
+   "chart": {
+    "kind": "bar",
+    "title": "18일 지수 등락률",
+    "unit": "%",
+    "source": "뉴욕 마감 2026-12-18",
+    "series": [
+     {
+      "label": "나스닥",
+      "value": 1.92
+     },
+     {
+      "label": "S&P500",
+      "value": 1.46
+     },
+     {
+      "label": "다우",
+      "value": 1.23
+     },
+     {
+      "label": "VIX",
+      "value": -14.03
+     }
+    ]
+   },
+   "photo": "graphic",
+   "background": {
+    "kind": "still",
+    "asset": null
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "",
+   "layout": "data",
+   "arrow": "up",
+   "cards": [
+    {
+     "label": "S&P500",
+     "value": "7,301.33",
+     "note": "+1.46%",
+     "tone": "up"
+    },
+    {
+     "label": "다우",
+     "value": "49,574.63",
+     "note": "+1.23%",
+     "tone": "up"
+    },
+    {
+     "label": "VIX",
+     "value": "17.52",
+     "note": "-14.03%",
+     "tone": "up"
+    }
+   ],
+   "flow": {
+    "title": "급락 → 반등 → 변수 흐름",
+    "steps": [
+     {
+      "label": "화 15일 올해 상승분 반납",
+      "value": "고점 대비 -12%"
+     },
+     {
+      "label": "사흘 반등",
+      "value": "+7.7% · 4월 이후 최대"
+     },
+     {
+      "label": "조정 탈출",
+      "value": "고점 대비 -9.8%"
+     },
+     {
+      "label": "주도주 앤트로픽·반도체",
+      "value": "+12.78% · 주간 +11.2%"
+     },
+     {
+      "label": "변수: 10년물 4.99%",
+      "value": "1월 금리 인상 경계"
+     }
+    ],
+    "active": 1
+   }
+  },
+  {
+   "index": 2,
+   "id": "S3",
+   "start": 15,
+   "end": 26,
+   "duration": 11,
+   "frames": [
+    450,
+    780
+   ],
+   "headline": "앤트로픽 +12.78%",
+   "chiron": "12/21 나스닥100 편입",
+   "stats": [
+    {
+     "label": "앤트로픽",
+     "value": "+12.78%",
+     "delta": "시총 2.1조 달러",
+     "tone": "up"
+    }
+   ],
+   "chart": {
+    "kind": "bar",
+    "title": "주도주 등락률",
+    "unit": "%",
+    "source": "뉴욕 마감 2026-12-18",
+    "series": [
+     {
+      "label": "앤트로픽",
+      "value": 12.78
+     },
+     {
+      "label": "반도체(주간)",
+      "value": 11.2
+     },
+     {
+      "label": "사이버보안",
+      "value": 6.0
+     }
+    ]
+   },
+   "photo": "real",
+   "background": {
+    "kind": "still",
+    "asset": "S3",
+    "kenburns": [
+     1,
+     1.06
+    ]
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "Carlos Delgado · CC BY-SA 3.0 · Wikimedia Commons",
+   "layout": "hero",
+   "cards": [
+    {
+     "label": "앤트로픽",
+     "value": "+12.78%",
+     "note": "시총 2.1조 달러",
+     "tone": "up"
+    },
+    {
+     "label": "필라델피아 반도체",
+     "value": "+11.2%",
+     "note": "주간",
+     "tone": "up"
+    },
+    {
+     "label": "사이버보안",
+     "value": "약 +6%",
+     "note": "크라우드스트라이크·지스케일러",
+     "tone": "up"
+    }
+   ],
+   "flow": {
+    "title": "급락 → 반등 → 변수 흐름",
+    "steps": [
+     {
+      "label": "화 15일 올해 상승분 반납",
+      "value": "고점 대비 -12%"
+     },
+     {
+      "label": "사흘 반등",
+      "value": "+7.7% · 4월 이후 최대"
+     },
+     {
+      "label": "조정 탈출",
+      "value": "고점 대비 -9.8%"
+     },
+     {
+      "label": "주도주 앤트로픽·반도체",
+      "value": "+12.78% · 주간 +11.2%"
+     },
+     {
+      "label": "변수: 10년물 4.99%",
+      "value": "1월 금리 인상 경계"
+     }
+    ],
+    "active": 3
+   }
+  },
+  {
+   "index": 3,
+   "id": "S4",
+   "start": 26,
+   "end": 38,
+   "duration": 12,
+   "frames": [
+    780,
+    1140
+   ],
+   "headline": "그런데 마이크론 -6.22%",
+   "chiron": "수출통제·중국 역풍",
+   "stats": [
+    {
+     "label": "마이크론",
+     "value": "-6.22%",
+     "delta": "",
+     "tone": "down"
+    },
+    {
+     "label": "10년물",
+     "value": "4.99%",
+     "delta": "",
+     "tone": "down"
+    }
+   ],
+   "chart": {
+    "kind": "bar",
+    "title": "반등 속 엇갈린 종목·금리",
+    "unit": "%",
+    "source": "뉴욕 마감 2026-12-18",
+    "series": [
+     {
+      "label": "앤트로픽",
+      "value": 12.78
+     },
+     {
+      "label": "사이버보안",
+      "value": 6.0
+     },
+     {
+      "label": "마이크론",
+      "value": -6.22
+     }
+    ]
+   },
+   "photo": "graphic",
+   "background": {
+    "kind": "still",
+    "asset": null
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "",
+   "layout": "data",
+   "arrow": "down",
+   "cards": [
+    {
+     "label": "마이크론",
+     "value": "-6.22%",
+     "note": "수출통제·중국 역풍",
+     "tone": "down"
+    },
+    {
+     "label": "미 10년물",
+     "value": "4.99%",
+     "note": "5% 턱밑",
+     "tone": "down"
+    },
+    {
+     "label": "1월 연준",
+     "value": "인상 경계",
+     "note": "윌리엄스 총재",
+     "tone": "down"
+    }
+   ],
+   "flow": {
+    "title": "급락 → 반등 → 변수 흐름",
+    "steps": [
+     {
+      "label": "화 15일 올해 상승분 반납",
+      "value": "고점 대비 -12%"
+     },
+     {
+      "label": "사흘 반등",
+      "value": "+7.7% · 4월 이후 최대"
+     },
+     {
+      "label": "조정 탈출",
+      "value": "고점 대비 -9.8%"
+     },
+     {
+      "label": "주도주 앤트로픽·반도체",
+      "value": "+12.78% · 주간 +11.2%"
+     },
+     {
+      "label": "변수: 10년물 4.99%",
+      "value": "1월 금리 인상 경계"
+     }
+    ],
+    "active": 4
+   }
+  },
+  {
+   "index": 4,
+   "id": "S5",
+   "start": 38,
+   "end": 46,
+   "duration": 8,
+   "frames": [
+    1140,
+    1380
+   ],
+   "headline": "그래서 반등, 끝일까?",
+   "chiron": "조정 탈출 · 변수 남음",
+   "stats": [
+    {
+     "label": "고점 대비",
+     "value": "-9.8%",
+     "delta": "",
+     "tone": "up"
+    }
+   ],
+   "chart": {
+    "kind": "line",
+    "title": "고점 대비 낙폭",
+    "unit": "%",
+    "source": "뉴욕 마감 2026-12-18",
+    "series": [
+     {
+      "label": "화 15일",
+      "value": -12
+     },
+     {
+      "label": "금 18일",
+      "value": -9.8
+     }
+    ]
+   },
+   "photo": "graphic",
+   "background": {
+    "kind": "still",
+    "asset": null
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "",
+   "layout": "data",
+   "arrow": "up",
+   "cards": [
+    {
+     "label": "화요일",
+     "value": "-12%",
+     "note": "올해 상승분 반납",
+     "tone": "down"
+    },
+    {
+     "label": "금요일",
+     "value": "-9.8%",
+     "note": "조정 국면 탈출",
+     "tone": "up"
+    },
+    {
+     "label": "사흘",
+     "value": "+7.7%",
+     "note": "4월 이후 최대",
+     "tone": "up"
+    }
+   ],
+   "flow": {
+    "title": "급락 → 반등 → 변수 흐름",
+    "steps": [
+     {
+      "label": "화 15일 올해 상승분 반납",
+      "value": "고점 대비 -12%"
+     },
+     {
+      "label": "사흘 반등",
+      "value": "+7.7% · 4월 이후 최대"
+     },
+     {
+      "label": "조정 탈출",
+      "value": "고점 대비 -9.8%"
+     },
+     {
+      "label": "주도주 앤트로픽·반도체",
+      "value": "+12.78% · 주간 +11.2%"
+     },
+     {
+      "label": "변수: 10년물 4.99%",
+      "value": "1월 금리 인상 경계"
+     }
+    ],
+    "active": 2
+   }
+  },
+  {
+   "index": 5,
+   "id": "S6",
+   "start": 46,
+   "end": 52,
+   "duration": 6,
+   "frames": [
+    1380,
+    1560
+   ],
+   "headline": "투자 권유 아님",
+   "chiron": "자세한 내용은 설명란",
+   "stats": [],
+   "chart": null,
+   "photo": "graphic",
+   "background": {
+    "kind": "still",
+    "asset": null
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "",
+   "layout": "data"
+  }
+ ],
+ "assets": {
+  "S1": "news_econ_nasdaq_20261220/S1_01.jpg",
+  "S3": "news_econ_nasdaq_20261220/S3_01.jpg"
+ },
+ "audio": {
+  "file": null,
+  "muted": true
+ },
+ "warnings": [],
+ "outDir": null,
+ "renderer": {
+  "scrim": "light",
+  "skin": "cnn"
+ }
+}
