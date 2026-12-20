@@ -337,6 +337,27 @@ def check_plan(items: list[dict]) -> dict:
 
 
 # ====================================================================== 진입점
+# 단점 컷 포함 모든 이미지 프롬프트에서 낡음·황변·헤짐·오염·파손 금지 (주열님 지시 2026-12-20, short_27)
+WORN_PATTERNS = [r"worn(?:\s|-)?out", r"\bworn\b", r"yellow(?:ed|ing)", r"frayed", r"fray(?:ing)?", r"tattered",
+                 r"stained", r"dirty", r"damaged", r"loose threads?", r"torn edges?", r"낡은", r"누렇", r"황변", r"헤진", r"실밥", r"오염", r"파손"]
+
+
+def check_worn_prompts(order: dict) -> list[str]:
+    hits = []
+    for key, text in _walk({"stills": order.get("stills") or [], "product_en": order.get("product_en") or ""}):
+        if not PROMPT_KEY.search(key) or "negative" in key.lower():
+            continue
+        t = NEGATED.sub(" ", text)
+        for p in WORN_PATTERNS:
+            m = re.search(p, t, re.I)
+            if m:
+                hits.append(f"{key}: '{m.group(0)}'")
+                break
+    if not hits:
+        return []
+    return [f"[낡음] 이미지 프롬프트에 낡음·황변·헤짐·오염 표현 금지 — {', '.join(hits[:3])} (단점 컷도 깨끗한 새 제품으로)"]
+
+
 def check_shorts_order(order: dict) -> dict:
     if not isinstance(order, dict):
         return {"passes": False, "reasons": ["[형식] 주문서는 JSON 객체여야 합니다"], "metrics": {}}
@@ -346,7 +367,8 @@ def check_shorts_order(order: dict) -> dict:
     r3, concepts = check_one_concept(order)
     r4, hook = check_hook(order)
     r5 = check_still_duration(_scene_durs(order))
-    reasons += r1 + r2 + r3 + r4 + r5
+    r6 = check_worn_prompts(order)
+    reasons += r1 + r2 + r3 + r4 + r5 + r6
     warnings = check_scene_variety([{"type": sc.get("type") or sc.get("mode"), "variant": sc.get("variant") or sc.get("style"),
                                      "dur": _num(sc.get("dur") or sc.get("duration") or sc.get("sec")) or 0}
                                     for sc in _scenes(order)]) if _scenes(order) else []

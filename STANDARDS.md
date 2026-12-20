@@ -168,3 +168,7 @@
 - 무인 워커(`studio/worker.py`): 주문서를 받으면 렌더링 전에 먼저 검사하고, 차단되면 렌더링 없이
   `rendered/gate_rejected_<output_name>.json` 에 사유를 남기고 주문서를 `failed/` 로 옮긴다.
 - 시험 리포트: `tools\quality_gate_report.py [--publish] [주문서.json …]` → `quality_gate_report.json`.
+
+## 단점·불편 컷의 제품 상태 (주열님 지시 2026-12-20, short_27)
+- 단점/불편 설명 컷(`L4` 등)에서도 **낡음·황변·헤짐·실밥·오염·파손 표현 금지**. 항상 깨끗한 새 제품 상태로 생성·유지한다.
+- 코드: `focus_short.NO_PEOPLE_NEG`·`NEW_PRODUCT_RULE`, `quality_gate.check_worn_prompts`(stills·product_en 프롬프트 검사). 참조 사진도 낡은 컷이면 쓰지 않는다.

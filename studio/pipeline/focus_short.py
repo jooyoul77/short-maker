@@ -43,10 +43,14 @@ DRIVE_OUT = Path(r"G:\내 드라이브\shorts-queue\rendered")
 NO_PEOPLE_NEG = ("hands, hand, fingers, arm, person, people, human, woman, man, face, body parts, "
                  "text, letters, words, logo, watermark, label text, blurry, deformed product, melted plastic, "
                  "floating objects, duplicate product, cartoon, illustration, CGI, plastic render, handwriting, notes, "
-                 "paper, book, notebook, sticker, wide angle distortion, fisheye, bokeh, blurry background")
+                 "paper, book, notebook, sticker, wide angle distortion, fisheye, bokeh, blurry background, "
+                 "worn, old, aged, yellowed, discolored, frayed, torn edges, loose threads, stained, dirty, damaged")
+# 단점·불편 설명 컷에서도 낡음·황변·헤짐·오염·파손 표현 금지 — 항상 깨끗한 새 제품 (주열님 지시 2026-12-20, short_27)
+NEW_PRODUCT_RULE = ("always brand-new clean pristine product, even when illustrating a drawback; never worn, "
+                    "yellowed, frayed, stained or damaged")
 STILL_SUFFIX = ("product only, no people, no hands, empty scene, photorealistic real product photography, "
                 "shot on 50mm standard lens, f/8, natural perspective, sharp focus, soft natural daylight, "
-                "clean uncluttered surface, vertical 9:16, "
+                "clean uncluttered surface, vertical 9:16, brand-new clean pristine product, "
                 "no text, no letters, no words, no logo")
 SUB_STYLE = {"size": 96, "margin_v": 640, "outline": 8, "shadow": 3}      # 큼직한 중앙 강조 자막 (y≈1100~1280)
 SUB_MAX_CHARS = 10                                                       # 96px → 화면 폭 기준 한 줄 10자
