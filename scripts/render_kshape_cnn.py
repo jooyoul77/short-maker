@@ -1,0 +1,94 @@
+"""K자형 CNN 6컷(v3, f35abd3b props) 실렌더: Gemini TTS(ko-kr-podcaster-4) → 컷 길이 동기화 → Remotion StoryGenNews → mp4.
+approve·발행 없음. 사용: python scripts/render_kshape_cnn.py [--no-tts]"""
+import json, shutil, subprocess, sys, wave
+from pathlib import Path
+
+R = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(R))
+REM = R / "studio/fusion/remotion"
+WD = R / "work/kshape_cnn"
+VOICE = "ko-kr-podcaster-4"
+GAP = 0.3
+FPS = 30
+# 화면 표기(자막) / 음성 원문 (숫자는 to_spoken 으로 한글 변환)
+LINES = [
+    "환율이 오르면 반도체만 웃습니다. 나머지는 울상입니다.",
+    "대외경제정책연구원 분석입니다. 고환율일 때 내수 업종 45개 중 41개, 91.1%에서 원가 부담이 더 큽니다.",
+    "식료품은 2022년부터 2025년까지 원가 압력이 누적으로 6.6퍼센트포인트 쌓였습니다. 장바구니에서 바로 느끼는 숫자입니다.",
+    "한국은행은 기준금리를 0.25퍼센트포인트 올리면, 가계와 기업의 이자 부담이 합쳐서 약 7조 원 늘어난다고 봅니다.",
+    "물건값은 오르고 이자도 늘어납니다. 이중고입니다.",
+    "출처는 설명란에서 확인하세요. 투자 권유가 아닙니다.",
+]
+
+
+def main():
+    from ai_gateway.tts_numbers import to_spoken
+    from studio.pipeline import gemini_tts as G
+    WD.mkdir(parents=True, exist_ok=True)
+    props = json.loads((R / "docs/reports/sian_stills_20261220/props.json").read_text(encoding="utf-8"))
+    spoken = [to_spoken(t) for t in LINES]
+    (WD / "script.txt").write_text("\n".join(LINES), encoding="utf-8")
+    (WD / "tts_text.txt").write_text("\n".join(spoken), encoding="utf-8")
+    wavs = [WD / f"v_{i:02d}.wav" for i in range(6)]
+    if "--no-tts" not in sys.argv or not all(w.exists() for w in wavs):
+        parts, used, info = G.synth_script(spoken, voice=VOICE, style="차분하고 또렷하게 뉴스 앵커처럼")
+        print("tts model:", used)
+        for w, pcm in zip(wavs, parts):
+            G.write_pcm(w, pcm)
+    durs = []
+    for w in wavs:
+        with wave.open(str(w)) as f:
+            durs.append(f.getnframes() / f.getframerate())
+    # 합본 오디오: 컷 시작 = 누적, 컷 길이 = 음성 + GAP
+    pub = REM / "public/news_econ_kshape_20261220"
+    cuts, t = [], 0.0
+    for d in durs:
+        cuts.append((t, t + d + GAP))
+        t += d + GAP
+    total = round(t, 2)
+    lst = WD / "concat.txt"
+    inputs, flt = [], []
+    for i, w in enumerate(wavs):
+        inputs += ["-i", str(w)]
+        flt.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=mono,apad=pad_dur={GAP}[a{i}]")
+    fc = ";".join(flt) + ";" + "".join(f"[a{i}]" for i in range(6)) + "concat=n=6:v=0:a=1[o]"
+    mix = pub / "voice.wav"
+    subprocess.run(["ffmpeg", "-hide_banner", "-y", *inputs, "-filter_complex", fc, "-map", "[o]", "-ac", "2", str(mix)],
+                   check=True, capture_output=True)
+    # props 갱신
+    for s, (a, b), line in zip(props["shots"], cuts, LINES):
+        s["start"], s["end"], s["duration"] = round(a, 2), round(b, 2), round(b - a, 2)
+        s["frames"] = [round(a * FPS), round(b * FPS)]
+        s["line"] = line
+    props["shots"][-1]["frames"][1] = round(total * FPS)
+    props["format"]["frames"] = round(total * FPS)
+    props["format"]["duration_s"] = total
+    props["audio"] = {"file": "news_econ_kshape_20261220/voice.wav", "muted": False, "duration_s": total}
+    pj = WD / "props_final.json"
+    pj.write_text(json.dumps(props, ensure_ascii=False, indent=1), encoding="utf-8")
+    # SRT (문장 단위, 컷 안에서 글자 수 비례)
+    import re
+    srt, n = [], 1
+
+    def ts(x):
+        h, m, s = int(x // 3600), int(x % 3600 // 60), x % 60
+        return f"{h:02d}:{m:02d}:{s:06.3f}".replace(".", ",")
+    for (a, b), line, d in zip(cuts, LINES, durs):
+        sents = [x for x in re.split(r"(?<=[.])\s+", line) if x]
+        tot = sum(len(x) for x in sents)
+        c = a
+        for x in sents:
+            e = c + d * len(x) / tot
+            srt.append(f"{n}\n{ts(c)} --> {ts(e)}\n{x.rstrip('.')}\n")
+            n += 1
+            c = e
+    out = WD / "econ_kshape_20261220_cnn.mp4"
+    (WD / "econ_kshape_20261220_cnn.srt").write_text("\n".join(srt), encoding="utf-8")
+    cmd = f'npx remotion render src/index.ts StoryGenNews "{out}" --props="{pj}" --concurrency=50%'
+    print(cmd)
+    r = subprocess.run(cmd, cwd=REM, shell=True)
+    sys.exit(r.returncode)
+
+
+if __name__ == "__main__":
+    main()
