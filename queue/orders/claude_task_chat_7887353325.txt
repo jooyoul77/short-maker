@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #7887353325에서 접수)
+
+① 목표: 주열님 지시 — 집 PC Claude Code(`2.1.347`)에서 `/doctor prompt-audit` (또는 Anthropic 2026-12-16 공식 베스트프랙티스 기준 진단)을 **읽기 전용**으로 돌려 `CLAUDE.md`·`STANDARDS.md`·스킬의 구식/중복/과적용 규칙 정리안 보고서를 작성한다.
+② 보고서 내용 (`docs/reports/prompt_audit_20261220.md`):
+  1. 현재 `CLAUDE.md`·`STANDARDS.md` 중 제거/경량화 가능한 구식·중복·폴더 설명 항목
+  2. 말(`MUST`/`금지`) 대신 **훅(`exit 2`)·`deny` 규칙·게이트**로 옮겨 잠글 하드 룰 목록
+  3. 예상 토큰 절약 효과
+③ 제약: **진행 중인 `나스닥` 실렌더 및 4종 Test 검증(`papercraft` 등) 이후 진행. 진단 보고서만 작성하며 `CLAUDE.md`·`STANDARDS.md`·설정 파일 수정 절대 금지. Prod 승격·발행 금지.**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
