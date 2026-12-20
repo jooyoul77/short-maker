@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #7887817243에서 접수)
+
+① 목표: 주열님 지시 — 유튜브 쇼츠 `클로드가 3D 세계를 짓는다`(`NS_AgvVhQ6E`)에 소개된 5종 3D 무료 플러그인 조합이 **우리 집 PC(`RTX 4070 12GB` + `Blender 5.2.6`)에서 실제로 돌아가고 쓸 만한지** 읽기 전용 검토 보고서(`docs/reports/3d_5plugins_feasibility_20261220.md`)를 작성한다.
+② 5종 목록:
+  - 이미 설치됨: `Blender MCP`, `Poly Haven`
+  - 신규 검토 대상:
+    1) **Meta `MapAnything`** (사진/영상 → 3D 장면): 라이선스·4070 12GB VRAM·Windows 실행 가능 여부
+    2) **Microsoft `TRELLIS.2`** (MIT, 사진 1장 → 3D 모델): 4070 12GB VRAM 가동 여부 (`Hunyuan3D`는 한국 제한으로 제외)
+    3) **`UniRig`** (3D 모델 자동 리깅/뼈대): 라이선스·VRAM·Blender 5.2.6 연동 여부
+③ 제약: **진행 중인 `나스닥` 14~18초 수정·재렌더 완료 후 진행. 설치/실행 금지, 읽기 전용 검토 보고서만 작성.**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
