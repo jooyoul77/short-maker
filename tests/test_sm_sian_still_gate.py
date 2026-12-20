@@ -74,3 +74,15 @@ def test_story_rules_gate():
     assert any("screen_ref" in e for e in gate.check_sian_contract(bad))
     bad = copy.deepcopy(good); bad["script_pipeline"]["final_by"] = "x"
     assert any("script_pipeline" in e for e in gate.check_sian_contract(bad))
+
+
+def test_writing_pipeline_4step():
+    import copy
+    c = json.loads(CONTRACT.read_text(encoding="utf-8"))
+    assert not any("writing_pipeline" in e for e in gate.check_sian_contract(c))
+    bad = copy.deepcopy(c)
+    bad["writing_pipeline"]["first_reader"]["new_session"] = False
+    assert any("새 세션" in e for e in gate.check_sian_contract(bad))
+    bad = copy.deepcopy(c)
+    bad["writing_pipeline"]["chosen_structure"] = "x"
+    assert any("chosen_structure" in e for e in gate.check_sian_contract(bad))

@@ -25,6 +25,22 @@
     "chart",
     "real_media"
   ],
+  "writing_pipeline": {
+    "name": "editor_first_reader_4step",
+    "spec": "docs/specs/EDITOR_FIRST_READER_4STEP.md",
+    "steps": ["materials", "structure_options", "draft", "first_reader_review"],
+    "materials_by": "free_api_or_local_llm",
+    "structure_options": ["shock_number", "my_wallet", "twist_question"],
+    "structure_hook_map": {"shock_number": "number", "my_wallet": "warning", "twist_question": "question"},
+    "chosen_structure": "shock_number",
+    "first_reader": {
+      "new_session": true,
+      "cut_ratio_target": 0.10,
+      "cut_ratio_range": [0.08, 0.12],
+      "checks": ["boring", "logic_jump", "filler"],
+      "protect": ["numbers", "sources", "disclaimer"]
+    }
+  },
   "script_pipeline": {
     "draft_by": "free_api_or_local_llm",
     "draft_inputs": [

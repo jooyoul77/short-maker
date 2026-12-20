@@ -60,6 +60,7 @@ def check_sian_contract(contract: dict | Path | str) -> list[str]:
             if not rm.get("slot") or not rm.get("source"):
                 errs.append(f"{cid}: 실사 누락(source 없음)")
     errs += _check_story_rules(contract, cuts)
+    errs += _check_writing_pipeline(contract)
     return [f"QA_FAILED: {e}" for e in errs]
 
 
@@ -101,4 +102,27 @@ def _check_story_rules(contract: dict, cuts: list) -> list[str]:
         for c in cuts:
             if c.get("role") != "outro" and not c.get("screen_ref"):
                 errs.append(f"{c.get('id','?')}: 화면 연동(screen_ref) 누락")
+    return errs
+
+
+def _check_writing_pipeline(contract: dict) -> list[str]:
+    """편집자·첫 독자 4단계(writing_pipeline). 블록이 없으면 생략(구 계약서 호환)."""
+    wp = contract.get("writing_pipeline")
+    if not wp:
+        return []
+    errs = []
+    want = ["materials", "structure_options", "draft", "first_reader_review"]
+    if wp.get("steps") != want:
+        errs.append(f"writing_pipeline.steps 는 {want} 여야 함")
+    opts = wp.get("structure_options") or []
+    if len(opts) != 3 or len(set(opts)) != 3:
+        errs.append("writing_pipeline: 구조안은 서로 다른 3종이어야 함")
+    if wp.get("chosen_structure") not in opts:
+        errs.append("writing_pipeline: chosen_structure 가 구조안 3종 중 하나가 아님")
+    fr = wp.get("first_reader") or {}
+    if fr.get("new_session") is not True:
+        errs.append("writing_pipeline: 첫 독자 감수는 새 세션이어야 함")
+    lo, hi = (fr.get("cut_ratio_range") or [0, 0])[:2]
+    if not (0 < lo <= fr.get("cut_ratio_target", 0) <= hi <= 0.15):
+        errs.append("writing_pipeline: 삭제율 목표/범위(8~12%) 이상")
     return errs
