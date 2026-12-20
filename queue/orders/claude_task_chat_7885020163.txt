@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #7885020163에서 접수)
+
+① 목표: 주열님 승인 — 무료 오픈소스 `JuneYaooo/rea-video`(Apache-2.0)를 **Test 환경**에만 설치해 기존 `reverse-video`/`video-analyzer`와 비교·테스트 1건을 실행하고 보고한다.
+② 실행 내용:
+  - Test 환경(`SM_ENV=test` 또는 격리 경로)에 `JuneYaooo/rea-video` 설치 (`Claude Code` 플러그인 또는 CLI, 무료 `ffmpeg`·Python 3.10+ 기반, 유료 API 불필요)
+  - 기존 보유 중인 레퍼런스 쇼츠 1편(예: BOJ 또는 CNN 쇼츠)으로 `VIDEO.md` 분해 테스트 1건 실행
+  - 기존 `reverse-video` 대비 실제 장점(컷 ms 타이밍·BPM·실사/AI/코드 판별·Remotion 타이밍 추출 등)과 우리 파이프라인(`sm`) 도입 가치를 정리해 보고
+③ 제약: **Prod 환경 변경·유료 모델 결제·외부 발행 금지.**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
