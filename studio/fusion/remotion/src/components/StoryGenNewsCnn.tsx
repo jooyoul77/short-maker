@@ -317,6 +317,13 @@ export const StoryGenNewsCnn: React.FC<NewsProps> = (props) => {
         </div>
       </div>
 
+      {shot?.pip ? (
+        <div style={{position: "absolute", right: m, top: shot.pip.top ?? 176, width: shot.pip.w ?? 360, opacity: tagA, boxShadow: "0 8px 24px rgba(0,0,0,0.6)", border: `4px solid ${CNN.white}`, background: "#000"}}>
+          <Img src={staticFile(props.assets?.[shot.pip.asset] ?? shot.pip.asset)} style={{display: "block", width: "100%", aspectRatio: "16 / 9", objectFit: "cover"}} />
+          <div style={{position: "absolute", left: 0, bottom: 0, background: CNN.red, color: CNN.white, padding: "2px 12px", fontSize: 22, fontWeight: 800}}>{shot.pip.source}</div>
+        </div>
+      ) : null}
+
       {credit ? <div style={{position: "absolute", left: m, top: tickY - 34, fontSize: 20, color: CNN.white, textShadow: shadow, whiteSpace: "nowrap"}}>사진 · {credit}</div> : null}
 
       {/* 티커: 레드 라벨 + 화이트 바 위 네이비 글자 */}
@@ -324,7 +331,7 @@ export const StoryGenNewsCnn: React.FC<NewsProps> = (props) => {
         {[0, 1, 2].map((c) => (
           <div key={c} style={{position: "absolute", left: c * unitW - off + 220, top: 0, height: "100%", display: "flex", alignItems: "center", fontSize: 32, fontWeight: 800, color: CNN.navy, whiteSpace: "nowrap"}}>{tickText}</div>
         ))}
-        <div style={{position: "absolute", left: 0, top: 0, height: "100%", width: 200, background: CNN.red, color: CNN.white, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 34, fontWeight: 800}}>속보</div>
+        <div style={{position: "absolute", left: 0, top: 0, height: "100%", width: 200, background: CNN.red, color: CNN.white, display: "flex", alignItems: "center", justifyContent: "center", fontSize: (props.tickerLabel || "속보").length > 3 ? 27 : 34, fontWeight: 800}}>{props.tickerLabel || "속보"}</div>
       </div>
     </div>
   );

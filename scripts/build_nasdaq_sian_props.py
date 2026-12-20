@@ -36,7 +36,7 @@ C = [
   [("화요일", "-12%", "올해 상승분 반납", "down"), ("금요일", "-9.8%", "조정 국면 탈출", "up"), ("사흘", "+7.7%", "4월 이후 최대", "up")], 2),
  ("S6", 46, 52, "투자 권유 아님", "자세한 내용은 설명란", [], None, "data", {"outroSource": "연합뉴스 · CNBC · Reuters (2026-12-18 뉴욕 마감)"}, [], -1),
 ]
-shots, assets = [], {"S3": "news_econ_nasdaq_20261220/S3_01.jpg"}
+shots, assets = [], {"S3": "news_econ_nasdaq_20261220/S3_01.jpg", "S1_pip": "news_econ_nasdaq_20261220/S1_pip.png"}
 for i, (cid, a, b, head, chiron, st, ch, lay, ex, cards, act) in enumerate(C):
     real = cid in assets
     board = cid == "S1"
@@ -46,18 +46,19 @@ for i, (cid, a, b, head, chiron, st, ch, lay, ex, cards, act) in enumerate(C):
          "background": {"kind": "still", "asset": cid, "kenburns": [1, 1.06]} if real else ({"kind": "board", "asset": None} if board else {"kind": "still", "asset": None}),
          "line": "", "subtitle": None, "source": NYSE2 if real else "", "layout": lay}
     s.update(ex)
+    if cid == "S1": s["pip"] = {"asset": "S1_pip", "source": "Source: Bloomberg"}
     if cards: s["cards"] = [{"label": x, "value": y, "note": z, "tone": t} for x, y, z, t in cards]
     if cid != "S6": s["flow"] = {**FLOW, "active": act}
     shots.append(s)
 P = dict(K)
-P.update({"slug": "econ_nasdaq_20261220", "title": "나스닥의 부활 시안", "kicker": "속보 · 뉴욕증시", "headline": "나스닥의 부활",
+P.update({"slug": "econ_nasdaq_20261220", "title": "나스닥의 부활 시안", "kicker": "마켓 브리핑 · 뉴욕증시", "tickerLabel": "마켓 브리핑", "headline": "나스닥의 부활",
           "ticker": ["나스닥 24,888.18 +1.92%", "사흘간 +7.7% · 4월 이후 최대", "앤트로픽 +12.78%", "마이크론 -6.22% · 10년물 4.99%", "투자 권유 아님"],
           "source": "숫자로 읽는 세상 · 2026-12-20 · 뉴욕 마감 2026-12-18",
           "format": {**K["format"], "frames": 52 * FPS, "duration_s": 52},
           "shots": shots, "assets": assets, "audio": {"file": None, "muted": True}})
 OUT.mkdir(parents=True, exist_ok=True)
 (OUT / "props.json").write_text(json.dumps(P, ensure_ascii=False, indent=1), encoding="utf-8")
-contract = {"_status": "draft_v2", "_note": "시안 전용 계약서. 실렌더·approve·발행 금지(6컷 스틸 컨펌 먼저).",
+contract = {"_status": "draft_v3", "_note": "시안 전용 계약서. 실렌더·approve·발행 금지(6컷 스틸 컨펌 먼저).",
   "id": "econ_nasdaq_cnn_20261220", "renderer": "StoryGenNews", "style": "cnn_news", "skin": "cnn_dense", "character_allowed": False,
   "format": {"aspect": "9:16", "width": 1080, "height": 1920, "target_sec": "48~52"},
   "reference": "e6482999 (K자형 CNN 고밀도: ECharts 메인 차트 + KPI 카드 3칸 + 5단계 흐름 박스 + 로어서드)",

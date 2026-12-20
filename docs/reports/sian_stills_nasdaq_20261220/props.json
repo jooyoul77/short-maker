@@ -5,7 +5,7 @@
  "slug": "econ_nasdaq_20261220",
  "title": "나스닥의 부활 시안",
  "brand": "숫자로 읽는 세상",
- "kicker": "속보 · 뉴욕증시",
+ "kicker": "마켓 브리핑 · 뉴욕증시",
  "headline": "나스닥의 부활",
  "ticker": [
   "나스닥 24,888.18 +1.92%",
@@ -146,6 +146,10 @@
    "source": "",
    "layout": "hero",
    "bigNumber": true,
+   "pip": {
+    "asset": "S1_pip",
+    "source": "Source: Bloomberg"
+   },
    "cards": [
     {
      "label": "나스닥 종합",
@@ -617,7 +621,8 @@
   }
  ],
  "assets": {
-  "S3": "news_econ_nasdaq_20261220/S3_01.jpg"
+  "S3": "news_econ_nasdaq_20261220/S3_01.jpg",
+  "S1_pip": "news_econ_nasdaq_20261220/S1_pip.png"
  },
  "audio": {
   "file": null,
@@ -628,5 +633,6 @@
  "renderer": {
   "scrim": "light",
   "skin": "cnn"
- }
+ },
+ "tickerLabel": "마켓 브리핑"
 }

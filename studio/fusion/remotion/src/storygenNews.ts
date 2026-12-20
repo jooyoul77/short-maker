@@ -49,6 +49,8 @@ export type NewsShot = {
   };
   /** data 레이아웃 마지막(출처·면책) 컷의 큰 출처 문구. 없으면 기본값. */
   outroSource?: string;
+  /** 작은 PIP 인용창(출처 라벨 필수). */
+  pip?: {asset: string; source: string; top?: number; w?: number};
   line?: string;
   subtitle?: {text: string} | null;
   /** 차트 없는 컷에 띄우는 짧은 키워드 칩(선택). 없으면 chiron을 ' · ' 기준으로 쪼개 쓴다. */
@@ -133,6 +135,8 @@ export type NewsProps = {
   palette: NewsPalette;
   type_scale: NewsTypeScale;
   layout: NewsLayout;
+  /** 하단 티커 좌측 라벨(기본 "속보"). */
+  tickerLabel?: string;
   shots: NewsShot[];
   assets: Record<string, string>;
   audio?: {file: string | null; muted: boolean; url?: string; duration_s?: number};
