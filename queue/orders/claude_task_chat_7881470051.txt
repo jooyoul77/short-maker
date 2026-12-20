@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7881470051에서 접수)
+
+① 대상: 진행 중인 `env_oss_mapping_audit_20261220.md`(`#7881367363`)
+② 추가 점검 항목 (주열님 요청: 차트·그래프 애니메이션 기능 점검 및 도입):
+  - 기존 저장소(`studio/fusion/remotion`, `sm/engines/remotion`)에 이미 구현된 애니메이션·모션 컴포넌트 + `ECharts`/`Remotion`의 **숫자 카운팅·막대 상승·도넛 게이지·추이선 드로잉** 기능을 점검
+  - CNN 스타일 `StoryGenNews` 컷별(S1~S6)로 어떤 그래프/애니메이션을 매핑해 쓸지 도입 방안을 보고서에 포함할 것.
+③ 제약: 외부 발행·유튜브 업로드 금지.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
