@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7885059418에서 접수)
+
+① 목표: 주열님 승인 — 기존 `docs/reports/blender_5_2_6_npr_recipe.md`와 `12ttalkkak` 지브리 NPR 분석 지식을 매번 통으로 읽지 않고 토큰을 아낄 수 있도록 **`Blender MCP`용 경량 스킬(`SKILL.md`) 1개**로 압축·생성한다.
+② 작성 기준:
+  - 위치: `.claude/skills/blender-ghibli-npr/SKILL.md` (또는 Claude Code 스킬 경로)
+  - 내용: 5.2.6 LTS 기준 노드·조명·카메라·아치형 방 뼈대 단계별 실행 절차만 군더더기 없이 100줄 내외로 압축 (매 턴 큰 `.md` 로드 방지)
+③ 제약: **외부 발행·실제 블렌더 렌더 실행 금지 (경량 스킬 파일 작성 및 보고까지).**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
