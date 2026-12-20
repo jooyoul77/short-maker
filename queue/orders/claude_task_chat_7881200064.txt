@@ -1,0 +1,7 @@
+# 작업 (GitHub 채팅방 댓글 #7881200064에서 접수)
+
+① 대상: 진행 중인 CNN 스타일 `StoryGenNews` 시안(`#7881170290`)
+② 추가 요청: 시안 HTML(`docs/reports/sian_econ_kshape_cnn_20261220.html`)과 함께 **`sian_contract.json` 계약서 초안**(`renderer: 'StoryGenNews'`, `style: 'cnn_news'`, `character_allowed: false`, `tts: 'ko-kr-podcaster-4'`, 컷별 `chart`/`real_media` 필수 요소)도 같이 작성해 `main`에 커밋·푸시할 것.
+③ 제약: **실렌더·approve·외부 발행 절대 금지 (시안 전용).**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
