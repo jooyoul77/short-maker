@@ -1,0 +1,16 @@
+{
+  "rc": 0,
+  "seconds": 427,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261220-134838_claude_task_chat_7880654051_result.log",
+  "outputs": [
+    "focus_short.mp4",
+    "focus_short.srt",
+    "focus_short_cover.png",
+    "focus_short_report.json",
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-20 13:55:45"
+}
