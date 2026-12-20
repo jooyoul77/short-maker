@@ -1,0 +1,7 @@
+# 작업 (GitHub 채팅방 댓글 #7889122190에서 접수)
+
+(12:10 초기화 후 재투입 · 2/4)
+① 목표: 텔레그램 중복 발송 방지 — `tools/telegram_notify.py`의 `send_video()`에 로컬 `SHA256` 발송 이력(`studio/.telegram_sent.json`, gitignore 대상) 중복 체크를 추가해 동일 영상 재발송을 막고 단위 테스트 1건 추가 (`--force`로만 재발송 허용).
+② 역할 분리(토큰 절약): 코드 수정 및 테스트 초안 작성은 무료 모델(`ai_gateway`: Gemini/NIM/Groq)이 우선 수행하고, 클로드는 Test→QA 검증 및 `main` 승격 감리만 맡는다. (Prod 직접 수정·외부 발행 금지)
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
