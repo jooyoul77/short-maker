@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #7886287828에서 접수)
+
+① 목표: 주열님 검수 피드백 — `D:\shorts_preview\econ_kshape_20261220_cnn.mp4` **막판 음성 뭉개짐·지직거리는 소리**의 원인을 찾아 수정 재렌더하고, 앞으로 이런 음질 불량을 걸러 내는 로직을 `quality_gate`에 추가한다.
+② 실행 내용:
+  1. `econ_kshape_20261220_cnn.mp4` 후반부 오디오의 **True Peak / 클리핑 샘플(`>= 0.99`) / `ffmpeg astats` / `ebur128` / 컷 간 30ms 페이드·리샘플링·코덱 비트레이트**를 점검해 지직/뭉개짐 원인 특정
+  2. 원인을 고쳐(예: 마지막 컷 TTS 재합성, `-1.5 dBTP` 리미터, `30ms` 오디오 페이드, `aac 192k` 등) 재렌더 후 `D:\shorts_preview\econ_kshape_20261220_cnn.mp4` 갱신
+  3. **`quality_gate`에 오디오 클리핑/피크 초과(`True Peak > -0.5 dBTP` 또는 연속 포화 샘플)·컷 경계 급단절 검출 로직** 추가 및 기존 왜 통과했는지(STT는 문맥으로 보정돼 잡지 못함 등) 함께 보고할 것.
+③ 제약: **approve·유튜브 발행 금지 (`D:\shorts_preview\` 검수본 갱신까지).**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
