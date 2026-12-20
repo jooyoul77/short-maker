@@ -8,5 +8,5 @@
  "day": "2026-12-21",
  "reason": "품질 게이트 불합격: 게이트 실행 실패: No module named 'numpy'",
  "report_path": "rendered/econ_nasdaq_20261220_cnn_upload_report.json",
- "tagged": false
+ "tagged": true
 }

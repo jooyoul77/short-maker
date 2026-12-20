@@ -13862,22 +13862,29 @@
     "qk_8c99eb0bfec2f704": {
       "name": "claude_task_chat_7889121718.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:26384:2026-12-18T04:09:45",
-        "pid": 26384,
-        "acquired_at": "2026-12-21 00:13:37",
-        "expires_at": "2026-12-21 00:28:01",
-        "renewed_at": "2026-12-21 00:18:01"
-      },
+      "lease": null,
       "created_at": "2026-12-21 00:13:34",
-      "updated_at": "2026-12-21 00:13:37",
+      "updated_at": "2026-12-21 00:22:08",
       "pending_since": "2026-12-21 00:13:34",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 508,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261221-001339_claude_task_chat_7889121718_result.log",
+        "outputs": [
+          "econ_nasdaq_20261220_cnn_pinned.png",
+          "econ_nasdaq_20261220_cnn_upload_report.json",
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-21 00:22:08"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -13963,8 +13970,8 @@
     }
   },
   "counters": {
-    "consecutive_failures": 2,
-    "last_success_at": "2026-12-20 23:40:38"
+    "consecutive_failures": 0,
+    "last_success_at": "2026-12-21 00:22:08"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
