@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #7886453183에서 접수)
+
+① 목표: 주열님 결정 — 이동 중 `D:\shorts_preview\` 완성본 확인을 위해 **텔레그램 개인 봇 푸시** 기능을 준비한다.
+② 실행 내용:
+  - `tools/preview_copy.py` (또는 전용 `tools/telegram_notify.py`)에 `D:\shorts_preview\` 배치 시 `TELEGRAM_BOT_TOKEN`·`TELEGRAM_CHAT_ID`가 `.env`에 설정돼 있으면 자동으로 `sendVideo` API(50MB 이하 무료)로 검수 영상을 발송하는 기능 설계·Test 준비
+  - 실패해도 본 렌더/preview 복사를 막지 않도록 `try/except` 비차단 처리
+  - 주열님이 토큰을 넣은 뒤 `chat_id`를 자동으로 찾아 `.env`에 세팅해 주는 간단한 헬퍼 스크립트도 함께 안내
+③ 보안 제약: **봇 토큰/chat_id를 Git 커밋·코드·이슈 댓글에 절대 하드코딩/노출 금지 (`.gitignore`된 `.env` 전용).**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
