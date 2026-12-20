@@ -40,7 +40,7 @@
 
 ## 6. 블로그·블로거 원고
 - **200자 이내, 1인칭 메모체** ("써보니 ~더라고요" 처럼 내 경험 메모).
-- (현재 자동 차단 대상은 쇼츠 주문서뿐. 블로그 원고 검사는 다음 단계.)
+- (자동 차단 대상은 쇼츠 주문서. 블로그 원고는 §17 규격으로 수동 검수.)
 
 ## 7. 지루함 방지 리듬 (롱폼·쇼츠 공통, 작업 지시서 #80)
 - 한 화면 정지 **최대 4.0초**. 넘으면 줌/팬/강조 또는 컷 전환으로 쪼갠다. `quality_gate` 가 컷·장면 길이 > 4.0초면 **FAIL**.
@@ -72,7 +72,7 @@
 ## 11. 경제 채널(`숫자로 읽는 세상`) 앵커 PIP · 말속도 (작업 지시서 #91)
 
 - `econ_cartoon`·`stats_longform` 은 둥근 앵커 PIP(입 뻐끔·눈 깜빡임·호흡, `vtuber_overlay.apply_overlay(pip=True)`)가 **기본 ON**. 끄기: `--no-vtuber`(econ 주문서 `"vtuber": false`).
-- 말속도: Edge SunHi(기본)는 **1.0배속** — 속도는 `+15%` 로 이미 들어 있다. anchor_v2 복제도 1.0. 소희 폴백만 `ECON_TTS_SPEED=1.17`(1.2 초과 금지, `stats_longform/common.py`). 문장 wav 길이를 실측해 자막·컷·입 모양을 맞춘다.
+- 말속도: 경제 성우 `ko-kr-podcaster-4`(기본, Edge TTS 금지 — §18)는 **1.0배속** — 속도는 `+15%` 로 이미 들어 있다. anchor_v2 복제도 1.0. 소희 폴백만 `ECON_TTS_SPEED=1.17`(1.2 초과 금지, `stats_longform/common.py`). 문장 wav 길이를 실측해 자막·컷·입 모양을 맞춘다.
 - 검증 영상: `rendered/vtuber_1min_test_v3.mp4` (`python tools/vtuber_pip_test.py`).
 - anchor_v2 참조 복제로 만든 쇼츠(`stats_longform/shorts_02.py`)는 **1.0배속(무음 트림만)** — `ANCHOR_V2_TTS_SPEED`(`stats_longform/common.py`). `ECON_TTS_SPEED` 환경변수를 명시했을 때만 오버라이드(1.0~1.2 클램프). 롤백 `ANCHOR_V2_TTS=0`(OS 환경변수 또는 `studio/.env`).
 
@@ -187,7 +187,7 @@
 |---|---|
 | `econ_cartoon` (신규 작업에 사용) | 경제/뉴스는 `StoryGenNews` 로 만든다 |
 | `Edge TTS` | 경제는 `ko-kr-podcaster-4`, 리빙픽은 `Qwen3-TTS Sohee` |
-| `--skip-qc` | 품질 게이트 우회 금지. 막히면 원인을 고친다 |
+| `--skip-qc` | 품질 게이트 우회 금지(`tools/hard_rule_guard.py` 훅이 차단). 막히면 원인을 고친다 |
 | 낡음·황변 프롬프트 | 항상 깨끗한 새 제품 상태 (위 「단점·불편 컷」 규칙) |
 | 리틀리 제목에 가격 표기 | 가격은 제목에 쓰지 않는다 (§10) |
-| 무단 발행 | 외부 공개 발행은 주열님 1탭 컨펌 후에만 |
+| 무단 발행 | 외부 공개 발행은 주열님 1탭 컨펌 후에만(`settings.json` deny + 훅) |
