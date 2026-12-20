@@ -43,6 +43,11 @@ def main():
         print("tts model:", used)
         for w, pcm in zip(wavs, parts):
             G.write_pcm(w, pcm)
+    from ai_gateway import audio_defects as AD
+    for w in wavs:  # 말미 풀스케일 노이즈 버스트('지직') 제거 — 원인: Gemini TTS 마지막 컷 끝 0.2초 포화(멱등)
+        cut = AD.trim_tail_burst(w)
+        if cut is not None:
+            print(f"[tts] {w.name}: 말미 노이즈 버스트 {cut:.2f}s 이후 제거")
     # Gemini TTS 가 단어 사이에 0.5~0.8초 무음을 끼워 넣어(게이트가 문장 경계를 오인) 긴 무음은 0.15초로 압축하고 앞뒤 무음은 제거
     raw = wavs
     wavs = [WD / f"vt_{i:02d}.wav" for i in range(6)]
@@ -50,12 +55,17 @@ def main():
         subprocess.run(["ffmpeg", "-hide_banner", "-y", "-i", str(a_), "-af",
                         "silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.05:"
                         "stop_periods=-1:stop_duration=0.2:stop_threshold=-33dB:stop_silence=0.08,"
-                        "areverse,silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.05,areverse",
+                        "areverse,silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.05,areverse,"
+                        "afade=t=in:d=0.03,areverse,afade=t=in:d=0.03,areverse,alimiter=limit=0.89:level=disabled",
                         str(b_)], check=True, capture_output=True)
     durs = []
     for w in wavs:
         with wave.open(str(w)) as f:
             durs.append(f.getnframes() / f.getframerate())
+    for w in wavs:  # 컷별 파형 게이트: 클리핑·True Peak·말미 버스트가 남아 있으면 렌더 중단
+        bad = AD.audit_wav(w, check_true_peak=True)["issues"]
+        if bad:
+            sys.exit(f"오디오 결함 {w.name}: {bad}")
     # 합본 오디오: 컷 시작 = 누적, 컷 길이 = 음성 + GAP
     pub = REM / "public/news_econ_kshape_20261220"
     cuts, t = [], 0.0

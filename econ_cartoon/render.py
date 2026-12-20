@@ -1133,6 +1133,11 @@ def _tts_gemini(ep: dict, wd: Path, voice: str) -> list[list[tuple[str, Path, fl
                  "silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse",
                  "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", str(w)])
             raw.unlink(missing_ok=True)
+    from ai_gateway import audio_defects as AD
+    for w in wavs:  # TTS 말미 풀스케일 노이즈 버스트('지직') 제거 — 캐시된 wav 에도 적용(멱등)
+        cut = AD.trim_tail_burst(w)
+        if cut is not None:
+            print(f"[tts] {w.name}: 말미 노이즈 버스트 {cut:.2f}s 이후 제거")
     out, i = [], 0
     for row in texts:
         r = []
@@ -1651,6 +1656,11 @@ def main() -> int:
         report["audio"] = {**ainfo, "final": ac, "sfx": events}
         if ac["clipping"]:
             report["errors"].append(f"오디오 클리핑 의심 (max {ac['max_volume_db']} dB)")
+        from ai_gateway import audio_defects as AD  # 파형 검사: 포화·True Peak·말미 버스트
+        wd_defects = AD.audit_video(final, ffmpeg_bin())
+        report["audio"]["defects"] = wd_defects
+        for iss in wd_defects["issues"]:
+            report["errors"].append(f"오디오 결함: {iss}")
         st = scene_starts(D)
         report["chart_anim"] = {}
         for i, (s, an) in enumerate(zip(ep["scenes"], anims)):

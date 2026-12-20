@@ -1474,6 +1474,19 @@ def record_candidates(video: Path, error_cuts: list[dict], path: Path | None = N
     return path
 
 
+def audio_defect_gate(video, bounds=None) -> dict:
+    """파형 검사: 클리핑(포화 샘플)·True Peak > -0.5 dBTP·말미 노이즈 버스트·컷 경계 급단절.
+    STT 는 문맥으로 깨진 소리를 보정해 '지직'을 못 잡으므로 파형을 직접 본다. 검사 실패(도구 오류)는 통과시키지 않는다."""
+    from ai_gateway import audio_defects as AD
+    try:
+        from stats_longform.common import ffmpeg_bin
+        r = AD.audit_video(video, ffmpeg_bin(), bounds)
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "issues": [f"오디오 파형 검사 실패: {str(e)[:120]}"]}
+    r["ok"] = not r["issues"]
+    return r
+
+
 def run_upload_gate(video, script: str, rerender=None, transcribe=None, expect: str = "portrait",
                     out_dir=None, subtitles=None, max_retries: int = MAX_RETRIES,
                     use_sidecar: bool = True, cohere_rescue=None) -> dict:
@@ -1495,6 +1508,7 @@ def run_upload_gate(video, script: str, rerender=None, transcribe=None, expect: 
     rep: dict = {"video": str(video), "rerendered": False, "attempts": [],
                  "script_source": str(_sc.txt_path(video)) if side else "caller"}
     rep["frames"] = frame_gate(video, out_dir, expect)
+    rep["audio_defects"] = audio_defect_gate(video)
     rep["stt"] = check(script)
     text = script
     for attempt in range(1, max_retries + 1):
@@ -1520,7 +1534,7 @@ def run_upload_gate(video, script: str, rerender=None, transcribe=None, expect: 
         rep["stt"] = check(text)
         rep["attempts"].append({"attempt": attempt, "fixes": fixes, "ok": rep["stt"]["ok"],
                                 "error_cuts": [c["cut"] for c in rep["stt"].get("error_cuts", [])]})
-    rep["ok"] = bool(rep["frames"]["ok"] and rep["stt"]["ok"])
+    rep["ok"] = bool(rep["frames"]["ok"] and rep["stt"]["ok"] and rep["audio_defects"]["ok"])
     rep["status"] = "PASS" if rep["ok"] else "qc_failed"
     try:                                    # #123: 최종 발화 대본을 mp4 옆에 갱신 (재업로드·재검수의 기준)
         _sc.write(video, text, gate=rep["status"])
