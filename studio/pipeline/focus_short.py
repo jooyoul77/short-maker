@@ -910,6 +910,8 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
     from ai_gateway.audio_mastering import measure_loudness
     from ai_gateway.quality_gate import check_shorts_order
     from studio.pipeline import audio_kit
+    from studio.pipeline import living_slots
+    order = living_slots.apply_slots(order)      # B안: why_need·use_scene 슬롯 (없으면 그대로)
     name = str(order.get("output_name") or order.get("kit") or "focus_short")
     work = OUT_ROOT / name
     work.mkdir(parents=True, exist_ok=True)
