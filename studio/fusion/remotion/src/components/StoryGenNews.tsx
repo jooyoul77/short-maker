@@ -23,6 +23,7 @@ import {
   transitionFrames,
 } from "../storygenNews";
 import {StoryGenNewsChart} from "./StoryGenNewsChart";
+import {StoryGenNewsCnn} from "./StoryGenNewsCnn";
 
 /**
  * StoryGen 뉴스판(세로 9:16 / 가로 16:9) — `storygen_news_props_v1`만 읽는 순수 컴포넌트.
@@ -35,7 +36,10 @@ import {StoryGenNewsChart} from "./StoryGenNewsChart";
  * - 차트가 없는 컷은 사진을 가리던 긴 문장 패널을 두지 않는다. 사진이 화면을 채우고, 짧은 키워드 칩만 얹는다.
  * - `props.audio.file`이 있고 `muted: false`면(voice_studio가 넘긴 음성 트랙) `<Audio>`로 실제 재생한다.
  */
-export const StoryGenNews: React.FC<NewsProps> = (props) => {
+export const StoryGenNews: React.FC<NewsProps> = (props) =>
+  props.renderer?.skin === "cnn" ? <StoryGenNewsCnn {...props} /> : <StoryGenNewsDark {...props} />;
+
+const StoryGenNewsDark: React.FC<NewsProps> = (props) => {
   const frame = useCurrentFrame();
   const video = useVideoConfig();
   const palette: NewsPalette = {...FALLBACK_PALETTE, ...(props.palette || {})};
