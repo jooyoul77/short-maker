@@ -319,7 +319,9 @@ export const StoryGenNewsCnn: React.FC<NewsProps> = (props) => {
 
       {shot?.pip ? (
         <div style={{position: "absolute", right: m, top: shot.pip.top ?? 176, width: shot.pip.w ?? 360, opacity: tagA, boxShadow: "0 8px 24px rgba(0,0,0,0.6)", border: `4px solid ${CNN.white}`, background: "#000"}}>
-          <Img src={staticFile(props.assets?.[shot.pip.asset] ?? shot.pip.asset)} style={{display: "block", width: "100%", aspectRatio: "16 / 9", objectFit: "cover"}} />
+          {(props.assets?.[shot.pip.asset] ?? shot.pip.asset).endsWith(".mp4")
+            ? <OffthreadVideo src={staticFile(props.assets?.[shot.pip.asset] ?? shot.pip.asset)} muted style={{display: "block", width: "100%", aspectRatio: "16 / 9", objectFit: "cover"}} />
+            : <Img src={staticFile(props.assets?.[shot.pip.asset] ?? shot.pip.asset)} style={{display: "block", width: "100%", aspectRatio: "16 / 9", objectFit: "cover"}} />}
           <div style={{position: "absolute", left: 0, bottom: 0, background: CNN.red, color: CNN.white, padding: "2px 12px", fontSize: 22, fontWeight: 800}}>{shot.pip.source}</div>
         </div>
       ) : null}

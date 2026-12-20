@@ -36,7 +36,7 @@ C = [
   [("화요일", "-12%", "올해 상승분 반납", "down"), ("금요일", "-9.8%", "조정 국면 탈출", "up"), ("사흘", "+7.7%", "4월 이후 최대", "up")], 2),
  ("S6", 46, 52, "투자 권유 아님", "자세한 내용은 설명란", [], None, "data", {"outroSource": "연합뉴스 · CNBC · Reuters (2026-12-18 뉴욕 마감)"}, [], -1),
 ]
-shots, assets = [], {"S3": "news_econ_nasdaq_20261220/S3_01.jpg", "S1_pip": "news_econ_nasdaq_20261220/S1_pip.png"}
+shots, assets = [], {"S3": "news_econ_nasdaq_20261220/S3_01.jpg", "S1_pip": "news_econ_nasdaq_20261220/S1_pip.mp4"}
 for i, (cid, a, b, head, chiron, st, ch, lay, ex, cards, act) in enumerate(C):
     real = cid in assets
     board = cid == "S1"
