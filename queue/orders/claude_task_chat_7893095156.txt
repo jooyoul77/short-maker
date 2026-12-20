@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #7893095156에서 접수)
+
+(`MBuild` 본편 `ofhR7giknc4` `reverse-video` 분석 → `Blender 3D 소품·PBR·LOD` `SKILL.md` 초안 생성)
+① 목표: 주열님 선택 — `@MBuildGame` 쇼츠(`https://youtu.be/0jSSy20n3v4`)와 **9분 본편(`https://youtu.be/ofhR7giknc4`, 에든버러 1부)**을 집 PC `reverse-video` + `yt-dlp`로 분석해, 유료 Tripo/Meshy 없이 Blender Python만으로 게임·3D 소품 및 PBR 텍스처를 찍어 내는 **`docs/skills/blender-prop-pbr-lod/SKILL.md` 초안**을 작성한다.
+② 스킬에 반드시 담을 핵심 패턴:
+  - 시행착오·실패 원인·성공 파라미터를 스킬 파일에 **누적 기록**하는 자가 개선 루프
+  - 앞·뒤·옆면 다각도 자동 렌더 검수 + 폴리곤(LOD 3단계) 및 텍스처 크기 제한
+  - UV 기반 비반복 노화·녹·모서리 마모·틈새 오염 PBR 절차적 생성 (Substance 없이)
+③ 역할 분담(토큰 절약): **영상 분석(`reverse-video`/`yt-dlp`) 및 `SKILL.md` 초안 작성은 무료 모델(`ai_gateway`: `Gemini`/`NIM`/`Groq`/로컬)이 수행**하고, **클로드는 실효성·`Blender 5.2.6` / `Deckwardens` 적용 가능성 감리만** 수행한다. (설치·Prod 수정·발행 금지, `docs/skills/` 초안 커밋 및 `main` push 권장)
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
