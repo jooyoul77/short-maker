@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #7881663272에서 접수)
+
+① 목표: 주열님 승인(`추천 1안 바로 PoC 진행`) — `remotion still` + `ECharts SSR` PoC를 **CNN 방송 포맷 100% 통일 스킨** 기준으로 구현하고 K자형 6컷 실제 스틸을 뽑아 보고한다.
+② 실행 순서:
+  1) **3계 동기화**: `InsightCharts`는 제외하고 `ECharts 6.1.0` 단일로 확정. Test·QA·Prod 3계의 `node_modules` 정션(`Remotion 4.0.550` · `ECharts 6.1.0`)과 커밋을 동일하게 맞춘다.
+  2) **`ECharts SSR` 연동**: `StoryGenNewsChart`에 `echarts/core` `renderToSVGString`(`donut`·`stack`·`bar`·`line`)과 프레임 진행률 애니메이션을 붙인다.
+  3) **CNN 100% 통일 스킨 & 6컷 스틸 생성**: `econ_cartoon/facts/econ_kshape_20261220/media/` 실사 6장 + 검증 수치 + 제미나이 기승전결 대본으로 **`npx remotion still` 6컷 PNG**를 뽑아 `docs/reports/sian_stills_20261220/`에 커밋·푸시한다.
+③ 제약: **본 렌더(mp4)·approve·유튜브 발행 절대 금지 (6컷 PNG 시안 확인 전용!).**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
