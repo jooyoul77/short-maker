@@ -1,0 +1,7 @@
+# 작업 (GitHub 채팅방 댓글 #7889122527에서 접수)
+
+(12:10 초기화 후 재투입 · 3/4)
+① 목표: 주열님 승인된 `docs/reports/prompt_audit_20261220.md` 정리안을 **Test 환경에 적용**한다 (`STANDARDS.md` `§11 Edge SunHi` vs `§18 Edge TTS 금지` 모순 제거, 구식·중복 경량화, 16건 하드 룰 `deny` + `stop_gate_hook` `exit 2` 잠금 후 `pytest` 확인).
+② 역할 분리(토큰 절약): 문서·설정 편집 초안은 무료 모델/스크립트가 처리하고, 클로드는 충돌 여부 감리 및 `pytest` 통과 확인만 수행한다. (Test·QA까지만, Prod 직접 수정 금지)
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
