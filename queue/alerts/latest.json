@@ -1,12 +1,12 @@
 {
  "schema": "queue_alert_v1",
- "id": "20261220T235753-dead_letter-claude_task_chat_7888121732txt-640340",
- "at": "2026-12-20T23:57:53+09:00",
- "kind": "dead_letter",
- "source": "worker",
- "subject": "claude_task_chat_7888121732.txt",
- "day": "2026-12-20",
- "reason": "백업 코더 실패: 턴 상한 25 도달",
- "report_path": "queue/dead_letter/claude_task_chat_7888121732.txt.error.json",
- "tagged": true
+ "id": "20261221T001704-qc_failed-econ_nasdaq_20261220_cnn-bac848",
+ "at": "2026-12-21T00:17:04+09:00",
+ "kind": "qc_failed",
+ "source": "uploader",
+ "subject": "econ_nasdaq_20261220_cnn",
+ "day": "2026-12-21",
+ "reason": "품질 게이트 불합격: 게이트 실행 실패: No module named 'numpy'",
+ "report_path": "rendered/econ_nasdaq_20261220_cnn_upload_report.json",
+ "tagged": false
 }
