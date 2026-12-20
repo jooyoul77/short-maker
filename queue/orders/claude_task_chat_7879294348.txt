@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #7879294348에서 접수)
+
+① 목표: **미니토끼 욕실편 `[26번]`**(홈스타 바르는 곰팡이싹 젤) `quality_gate` 통과본을 **QC 우회 없이(`--skip-qc` 금지)** `youtube_uploader.py`로 유튜브 공개 및 고정댓글까지 발행한다.
+② 전달 메타 & 링크:
+  - 상품/링크: `홈스타 바르는 곰팡이싹 젤` / `https://link.coupang.com/a/jwHOeaxKi4?subId=lp26` (리틀리 `litt.ly/livingpick26` `[26]`에 이미 동일 링크 등록됨)
+  - 채널/옵션: `--channel '오늘의 리빙픽' --ai-label yes --playlist '오늘의 리빙픽 제품 쇼츠'`
+  - 제목 예시: `욕실 실리콘 곰팡이, 문지르지 말고 젤만 짜두세요 #shorts` (기존 생성 제목 있으면 활용 가능, 가격 숫자 표기 제외)
+  - 설명란·고정댓글: 프로필 링크(`https://litt.ly/livingpick26` `[26번]`) 및 `https://link.coupang.com/a/jwHOeaxKi4?subId=lp26` + 대가성 문구(`이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.`) 포함
+③ 완료 보고: 실제 업로드된 유튜브 URL, 고정댓글 등록 여부, 재생목록 추가 여부를 보고한다.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
