@@ -438,6 +438,34 @@ def _snapper(a, sr: int, hop_ms: int = 10):
     return snap
 
 
+_NUM_FRAG = re.compile(r"^[\d,.%]+")
+
+
+def merge_numeric_words(words: list[dict]) -> list[dict]:
+    """ASR 가 '1', '.46%,' 처럼 쪼개 적은 숫자를 한 단어로 합치고 한글 읽기('일쩜사육퍼센트')로 바꾼다.
+    대본(tts_text)은 숫자를 한글로 읽어 적는데 ASR 은 아라비아로 적어 매핑률이 10/66 까지 떨어졌다
+    (2026-12-20 nasdaq: 매핑 실패 → 글자 수 비례 에너지 분할 → '1.23퍼센트' 가 다음 컷으로 넘어갔다)."""
+    try:
+        from ai_gateway.tts_numbers import to_spoken
+    except Exception:  # noqa: BLE001
+        return list(words or [])
+    out: list[dict] = []
+    for w in words or []:
+        t = str(w.get("w", "")).strip()
+        prev = out[-1] if out else None
+        if (prev is not None and re.search(r"\d$", str(prev["w"]).rstrip(",.")) and _NUM_FRAG.match(t)
+                and re.match(r"^[.,%]|\d", t) and re.search(r"\d|%", str(prev["w"])) and (t[0] in ".,%" or t[0].isdigit())
+                and not re.search(r"[가-힣]$", str(prev["w"]))):
+            prev["w"] = str(prev["w"]) + t
+            prev["end"] = w.get("end", prev["end"])
+        else:
+            out.append(dict(w))
+    for w in out:
+        if re.search(r"\d", str(w["w"])):
+            w["w"] = to_spoken(str(w["w"]))
+    return out
+
+
 def split_by_words(pcm: bytes, texts: list[str], words: list[dict], sr: int = SAMPLE_RATE) -> tuple[list[bytes], dict]:
     """전체 오디오(pcm)를 단어 시각(words=[{"w","start","end"}])로 씬(texts) 경계에서 자른다. whisper 호출 없음.
 
@@ -466,6 +494,7 @@ def split_by_words(pcm: bytes, texts: list[str], words: list[dict], sr: int = SA
             if _norm(w):
                 toks.append(w)
                 owner.append(i)
+    words = merge_numeric_words(words)
     heard = [str(w.get("w", "")) for w in words or []]
     if not toks or not heard:
         return energy("ASR 단어 없음")
@@ -483,6 +512,15 @@ def split_by_words(pcm: bytes, texts: list[str], words: list[dict], sr: int = SA
         first[o] = wi if first[o] is None else min(first[o], wi)
         last[o] = wi if last[o] is None else max(last[o], wi)
 
+    tails_unmapped = [False] * n      # 씬의 마지막/첫 토큰이 ASR 과 매핑되지 않았나
+    heads_unmapped = [False] * n
+    seen_head: set[int] = set()
+    for tok_i, wi in enumerate(idx):
+        o = owner[tok_i]
+        if o not in seen_head:
+            seen_head.add(o)
+            heads_unmapped[o] = wi is None
+        tails_unmapped[o] = wi is None
     snap = _snapper(a, sr)
     # 프리앰블: 첫 매핑 단어 앞에 대본과 상관없는 단어가 있으면 지시문 낭독으로 본다
     pre_sec = 0.0
@@ -504,6 +542,16 @@ def split_by_words(pcm: bytes, texts: list[str], words: list[dict], sr: int = SA
         e_prev = next((float(words[last[k]]["end"]) for k in range(i, -1, -1) if last[k] is not None
                        and (k == i)), None)
         s_next = next((float(words[first[k]]["start"]) for k in range(i + 1, i + 2) if first[k] is not None), None)
+        # 숫자 토큰('일쩜이삼퍼센트')은 ASR 이 '1.23%' 로 적어 매핑이 안 된다. 씬의 꼬리·머리 토큰이 비면
+        # 마지막/첫 '매핑된' 단어에서 자르다 숫자를 이웃 씬으로 흘린다(2026-12-20 nasdaq: 1.23퍼센트 올랐습니다 가 다음 컷으로 이동).
+        # 비매핑 가장자리는 이웃 씬의 매핑 단어 쪽 경계(= 사이 ASR 단어는 모두 비매핑 가장자리 소유)로 자른다.
+        if e_prev is not None and s_next is not None:
+            tail_gap = tails_unmapped[i] and first[i + 1] - last[i] > 1
+            head_gap = heads_unmapped[i + 1] and first[i + 1] - last[i] > 1
+            if tail_gap and not head_gap:
+                e_prev = float(words[first[i + 1] - 1]["end"])
+            elif head_gap and not tail_gap:
+                s_next = float(words[last[i] + 1]["start"])
         if e_prev is None or s_next is None:
             if ebounds is None:
                 try:

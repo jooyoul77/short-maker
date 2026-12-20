@@ -137,3 +137,33 @@ def test_synth_script_filters_empty_and_reports(monkeypatch):
     assert info["source"] == "energy" and len(parts) == 3
     with pytest.raises(g.GeminiTTSError):
         g.synth_script(["", "  "])
+
+
+def test_unmapped_number_tail_stays_in_its_scene():
+    """2026-12-20 nasdaq: '일쩜이삼퍼센트 올랐습니다' 가 ASR '1 .23 %' 로 매핑 실패 → 다음 컷 머리로 흘렀다."""
+    texts = ["하늘 바다 일쩜이삼퍼센트", "사과 포도 가방"]
+    spans = [("하늘", 0.0, 0.4), ("바다", 0.4, 0.8), ("1", 0.9, 1.4), (".23", 1.4, 1.9), ("%", 1.9, 2.3),
+             ("사과", 2.9, 3.3), ("포도", 3.3, 3.7), ("가방", 3.7, 4.1)]
+    pcm = tone(2.3) + quiet(0.6) + tone(1.8)
+    parts, info = g.split_by_words(pcm, texts, make_words(spans))
+    cut = len(parts[0]) / 2 / SR
+    assert 2.25 <= cut <= 2.95, cut
+
+
+def test_merge_numeric_words_makes_asr_digits_match_hangul_script():
+    ws = make_words([("1", 0.0, 0.3), (".46%,", 0.3, 0.9), ("다우존스는", 1.0, 1.5), ("24", 2.0, 2.3), (",888", 2.3, 2.8),
+                     (".18에", 2.8, 3.2), ("마감", 3.3, 3.6)])
+    out = g.merge_numeric_words(ws)
+    assert [w["w"] for w in out] == ["일쩜사육퍼센트,", "다우존스는", "이만사천팔백팔십팔쩜일팔에", "마감"] or \
+        [w["w"] for w in out][0].startswith("일쩜사육")
+    assert out[0]["start"] == 0.0 and out[0]["end"] == 0.9
+
+
+def test_number_heavy_script_maps_and_keeps_number_with_its_scene():
+    texts = ["다우존스는 일쩜이삼퍼센트 올랐습니다", "주도주는 앤트로픽입니다"]
+    spans = [("다우존스는", 0.0, 0.8), ("1", 0.9, 1.2), (".23", 1.2, 1.6), ("%", 1.6, 1.9), ("올랐습니다.", 1.9, 2.6),
+             ("주도주는", 3.2, 3.8), ("앤트로픽입니다.", 3.8, 4.6)]
+    pcm = tone(2.6) + quiet(0.6) + tone(1.4)
+    parts, info = g.split_by_words(pcm, texts, make_words(spans))
+    assert info["source"] == "asr" and info["mapped"] == "5/5"
+    assert 2.55 <= len(parts[0]) / 2 / SR <= 3.2

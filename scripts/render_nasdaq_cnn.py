@@ -29,12 +29,39 @@ def _silences(media, noise="-35dB", dur=0.2):
     return list(zip(st, en))
 
 
+def _verify_cut_audio(wavs, spoken):
+    """컷별 wav 를 따로 받아쓰기해 (1) 컷 안 숫자가 모두 들리는지 (2) 마지막 낱말이 끝까지 있는지 (3) 앞 컷 꼬리가 머리에 붙지 않았는지 확인.
+    원인(2026-12-20): 합본 TTS 를 컷으로 쪼갤 때 경계가 밀려 '1.23퍼센트 올랐습니다' 가 다음 컷 머리로 넘어갔는데 전체 게이트는 통과했다."""
+    from ai_gateway import kinetic_subs as ks
+    from ai_gateway import quality_gate as QG
+    from studio.tools import voice_metrics as vm
+    bad = []
+    for i, (w, sp) in enumerate(zip(wavs, spoken)):
+        ws = QG._merge_split_numbers(ks.transcribe_words(str(w), model_size="small"))
+        hw = [x["word"] for x in ws]
+        heard = " ".join(hw)
+        sw = sp.split()
+        want = QG.number_values(sp)
+        if want:    # 컷의 마지막 숫자는 반드시 들려야 한다(꼬리 잘림·다음 컷으로 유입 탐지). 중간 숫자는 STT 오인식이 잦아 게이트에 맡긴다.
+            last_v = [v for v, _ in QG.number_items(sp)][-1:]
+            if vm.missing_values(last_v, QG._heard_numbers(heard)[0]):
+                bad.append(f"컷{i} 마지막 숫자 {last_v} 못 들음: ...{heard[-40:]}")
+        t_cer = vm.jamo_cer(" ".join(sw[-2:]), " ".join(hw[-2:]))
+        h_cer = vm.jamo_cer(" ".join(sw[:2]), " ".join(hw[:2]))
+        if t_cer > 0.75:
+            bad.append(f"컷{i} 꼬리 불일치(CER {t_cer:.2f}): 대본 '{' '.join(sw[-2:])}' / 들림 '{' '.join(hw[-2:])}'")
+        if h_cer > 0.75:
+            bad.append(f"컷{i} 머리 불일치(CER {h_cer:.2f}): 대본 '{' '.join(sw[:2])}' / 들림 '{' '.join(hw[:2])}'")
+    if bad:
+        sys.exit("컷 오디오 검증 실패:\n" + "\n".join(bad))
+
+
 def main():
     from ai_gateway.tts_numbers import to_spoken
     from studio.pipeline import gemini_tts as G
     WD.mkdir(parents=True, exist_ok=True)
     props = json.loads((R / "docs/reports/sian_stills_nasdaq_20261220/props.json").read_text(encoding="utf-8"))
-    spoken = [to_spoken(t) for t in LINES]
+    spoken = [to_spoken(t, frac_sep=True) for t in LINES]   # 소수 자릿수는 띄워 읽는다(일쩜 사 육 퍼센트)
     (WD / "script.txt").write_text("\n".join(LINES), encoding="utf-8")
     (WD / "tts_text.txt").write_text("\n".join(spoken), encoding="utf-8")
     wavs = [WD / f"v_{i:02d}.wav" for i in range(6)]
@@ -66,6 +93,7 @@ def main():
         bad = AD.audit_wav(w, check_true_peak=True)["issues"]
         if bad:
             sys.exit(f"오디오 결함 {w.name}: {bad}")
+    _verify_cut_audio(wavs, spoken)
     # 합본 오디오: 컷 시작 = 누적, 컷 길이 = 음성 + GAP
     pub = REM / "public/news_econ_nasdaq_20261220"
     cuts, t = [], 0.0
@@ -102,7 +130,7 @@ def main():
     # 자막 타이밍 = 합본 음성의 실제 STT 단어 시각(게이트와 같은 whisper). 무음 탐지·글자 비례 추정은 쓰지 않는다.
     from ai_gateway import kinetic_subs as ks
     sents_all = [(ci, x) for ci, line in enumerate(LINES) for x in re.split(r"(?<=[.])\s+", line) if x]
-    spoken_sents = [to_spoken(x) for _, x in sents_all]
+    spoken_sents = [to_spoken(x, frac_sep=True) for _, x in sents_all]
     aligned = ks.align_to_script(ks.transcribe_words(str(mix), model_size="small"), " ".join(spoken_sents))
     k = 0
     for (ci, x), sp in zip(sents_all, spoken_sents):

@@ -1407,7 +1407,7 @@ def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_
     ratio = difflib.SequenceMatcher(None, exp_c, heard_c).ratio() if heard_c else 0.0
     want = number_values(exp)
     have = _heard_numbers(heard)[0]
-    missing = vm.missing_values(want, have)
+    missing, _left, trunc_pairs = vm.match_values(want, have)
     miss_rate = len(missing) / len(want) if want else 0.0
     if isinstance(subtitles, (str, Path)):
         subtitles = parse_srt(subtitles)
@@ -1445,6 +1445,7 @@ def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_
     ok = ratio >= min_ratio and miss_rate <= num_miss_max and not error_cuts
     result = {"ok": ok, "ratio": round(ratio, 3), "threshold": min_ratio, "number_spans": len(want),
             "number_miss_rate": round(miss_rate, 3), "number_miss_max": num_miss_max,
+            "decimal_truncated": [[w, h] for w, h in trunc_pairs if w != h],   # 소수 끝자리를 못 들은 채 통과한 값(경고, 2026-12-20)
             "missing_numbers": [_fmt_num(v) for v in missing], "cuts_total": len(split_cuts(script)),
             "subtitles_checked": bool(subtitles), "error_cuts": error_cuts,
             "silence_adjusted": [{"cut": x["cut"], "voice_start_raw": x["voice_start_raw"],

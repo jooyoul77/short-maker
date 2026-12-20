@@ -51,9 +51,11 @@ _RE = re.compile(rf"(?<![\d.])({_NUM})(?:\.(\d+))?(\s*%)?")
 _UNIT_AFTER_DEC = re.compile(r"(쩜[영일이삼사오육칠팔구]+)(?=[원억조])")
 
 
-def to_spoken(text: str, *, natural: bool = False) -> str:
+def to_spoken(text: str, *, natural: bool = False, frac_sep: bool = False) -> str:
     """텍스트 속 아라비아 숫자를 읽는 대로 한글로 바꾼다. '+' 기호는 지우고 '%' 는 '퍼센트'.
 
+    frac_sep=True: 소수부 두 자리 이상은 자릿수를 띄워 읽는다(1.46 → 일쩜 사 육 — '사육'·'이이' 처럼 낱말·장음으로 뭉개지는 것 방지,
+    2026-12-20 nasdaq). 세 자리 이상 정수가 글자에 붙으면(나스닥100) 띄운다. 기본 False 는 기존 출력 그대로.
     natural=True(#222): 소수 '삼 점 오', 앞 '-' 는 '마이너스', 억/조 뒤 '원' 띄움. 기본 False 는 기존 출력 그대로.
     """
     t = re.sub(r"\+(?=\s*\d)", "", text)
@@ -63,11 +65,15 @@ def to_spoken(text: str, *, natural: bool = False) -> str:
     def rep(m: re.Match) -> str:
         ip = int(m.group(1).replace(",", ""))
         s = int_to_ko(ip)
+        if frac_sep and m.start() > 0 and re.match(r"[가-힣A-Za-z&]", m.string[m.start() - 1]) and ip >= 100 and not m.group(2):
+            s = " " + s       # 나스닥100 → '나스닥 백': 붙여 쓰면 STT 가 '나스닥백' 으로 적어 숫자 검증이 오탐한다(2026-12-20)
         frac = (m.group(2) or "").rstrip("0")     # #299: 소수 끝 0 은 읽지 않는다 (1.50 → 일점오, 4.00 → 사)
         if frac:
-            s += "쩜" + _digits(frac)
+            s += ("쩜 " + " ".join(_digits(frac))) if frac_sep and len(frac) >= 2 else "쩜" + _digits(frac)
         if m.group(3):
             s += " 퍼센트"
+        elif s.endswith("일") and m.string[m.end():m.end() + 1] == "일" and not frac:
+            s += " "        # 21일 → '이십일 일'(날짜). '이십일일' 은 붙여 읽으면 수·단위 경계가 뭉개진다(2026-12-20 nasdaq)
         return s
     t = _RE.sub(rep, t)
     t = re.sub(r"(?<![가-힣])(십월|육월)", lambda m: "시월" if m.group(1) == "십월" else "유월", t)   # 월 표준 발음
@@ -75,6 +81,8 @@ def to_spoken(text: str, *, natural: bool = False) -> str:
         t = t.replace("억원", "억 원").replace("조원", "조 원")
         t = _UNIT_AFTER_DEC.sub(r"\1 ", t)
         t = re.sub(r"(쩜[영일이삼사오육칠팔구]+)(?![영일이삼사오육칠팔구])(?=[가-힣])", r"\1 ", t)   # #316·#318
+    if frac_sep:
+        t = re.sub(r"(쩜(?: [영일이삼사오육칠팔구])+)(?=퍼센트)", r"\1 ", t)
     t = t.replace("·", ", ").replace("…", ", ")
     return re.sub(r"\s{2,}", " ", t).strip()
 
