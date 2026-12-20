@@ -89,25 +89,19 @@ def main():
     def ts(x):
         h, m, s = int(x // 3600), int(x % 3600 // 60), x % 60
         return f"{h:02d}:{m:02d}:{s:06.3f}".replace(".", ",")
-    sil = _silences(mix)
-    for (a, b), line in zip(cuts, LINES):
-        # 컷 창 안에서 실제 발화 구간(앞뒤 무음 제외)과 문장 사이 무음을 찾아 자막 타이밍을 맞춘다
-        inner = [(x, y) for x, y in sil if x < b and y > a]
-        va = max([y for x, y in inner if x <= a + 0.01] + [a])
-        vb = min([x for x, y in inner if y >= b - 0.01] + [b])
-        gaps = [(x, y) for x, y in inner if x > va + 0.2 and y < vb - 0.2]
-        sents = [x for x in re.split(r"(?<=[.])\s+", line) if x]
-        tot = sum(len(x) for x in sents)
-        bounds, acc = [va], 0
-        for x in sents[:-1]:
-            acc += len(x)
-            tgt = va + (vb - va) * acc / tot
-            g = min(gaps, key=lambda g: abs((g[0] + g[1]) / 2 - tgt)) if gaps else None
-            bounds.append((g[0] + g[1]) / 2 if g else tgt)
-        bounds.append(vb)
-        for i, x in enumerate(sents):
-            srt.append(f"{n}\n{ts(bounds[i])} --> {ts(bounds[i + 1])}\n{x.rstrip('.')}\n")
-            n += 1
+    # 자막 타이밍 = 합본 음성의 실제 STT 단어 시각(게이트와 같은 whisper). 무음 탐지·글자 비례 추정은 쓰지 않는다.
+    from ai_gateway import kinetic_subs as ks
+    sents_all = [(ci, x) for ci, line in enumerate(LINES) for x in re.split(r"(?<=[.])\s+", line) if x]
+    spoken_sents = [to_spoken(x) for _, x in sents_all]
+    aligned = ks.align_to_script(ks.transcribe_words(str(mix), model_size="small"), " ".join(spoken_sents))
+    k = 0
+    for (ci, x), sp in zip(sents_all, spoken_sents):
+        n_w = len(sp.split())
+        ws = aligned[k:k + n_w]
+        k += n_w
+        a_, b_ = ws[0]["start"], ws[-1]["end"]
+        srt.append(f"{n}\n{ts(a_)} --> {ts(b_)}\n{x.rstrip('.')}\n")
+        n += 1
     out = WD / "econ_kshape_20261220_cnn.mp4"
     (WD / "econ_kshape_20261220_cnn.srt").write_text("\n".join(srt), encoding="utf-8")
     cmd = f'npx remotion render src/index.ts StoryGenNews "{out}" --props="{pj}" --concurrency=50%'
