@@ -287,6 +287,38 @@ def check_hook(order: dict) -> tuple[list[str], dict]:
     return ["[훅] 첫 3초 훅(질문 '?'·숫자·장면) 없음 — hook_text 나 첫 문장을 질문/숫자로, 또는 hook_scene 지정"], h
 
 
+HOOK_KEYWORD_MAX_WORDS = 4
+_PROPER = re.compile(r"\b[A-Z][A-Za-z0-9]{1,}\b")
+_WORD_STRIP = re.compile(r"^[\W_]+|[\W_]+$")
+
+
+def _words(t: str) -> list[str]:
+    return [w for w in (_WORD_STRIP.sub("", x) for x in str(t).split()) if w]
+
+
+def check_hook_warnings(order: dict) -> list[str]:
+    """훅 한국어 경고(FAIL 아님, warn): ① 구체성(숫자·고유명) ② 핵심어 앞배치(4단어 이내) ③ 루프 엔딩."""
+    warn: list[str] = []
+    lines = _script_lines(order)
+    hook_text = str(order.get("hook_text") or "").strip() or (lines[0] if lines else "")
+    if hook_text:
+        names = [str(order.get(k) or "").strip() for k in ("brand", "product", "product_name")]
+        if not (NUMBER.search(hook_text) or _PROPER.search(hook_text) or any(n and n in hook_text for n in names)):
+            warn.append("[훅-구체성] 훅에 숫자·고유명(브랜드·제품명)이 없음 — 구체적인 숫자나 이름을 넣으세요")
+        kw = next((str(order.get(k)).strip() for k in ("hook_keyword", "keyword", "main_keyword")
+                   if str(order.get(k) or "").strip()), "")
+        if kw:
+            ws = _words(hook_text)
+            pos = next((i for i, w in enumerate(ws) if kw in w), None)
+            if pos is None or pos >= HOOK_KEYWORD_MAX_WORDS:
+                warn.append(f"[훅-핵심어] 핵심어 '{kw}' 가 훅 앞 {HOOK_KEYWORD_MAX_WORDS}단어 안에 없음 — 핵심어를 앞으로 당기세요")
+    if len(lines) >= 2:
+        f, l = _words(lines[0]), _words(lines[-1])
+        if f and l and f[0] != l[0]:
+            warn.append(f"[루프엔딩] 마지막 문장 첫 단어 '{l[0]}' 가 첫 문장 첫 단어 '{f[0]}' 와 다름 — 처음 단어를 다시 써서 반복 시청을 유도하세요")
+    return warn
+
+
 # ====================================================================== 5) 정지 화면·장면 다양성 (#80)
 def _scene_durs(order: dict) -> list[float]:
     d = list(_explicit_cuts(order))
@@ -372,6 +404,7 @@ def check_shorts_order(order: dict) -> dict:
     warnings = check_scene_variety([{"type": sc.get("type") or sc.get("mode"), "variant": sc.get("variant") or sc.get("style"),
                                      "dur": _num(sc.get("dur") or sc.get("duration") or sc.get("sec")) or 0}
                                     for sc in _scenes(order)]) if _scenes(order) else []
+    warnings += check_hook_warnings(order)
     return {
         "passes": not reasons,
         "reasons": reasons,

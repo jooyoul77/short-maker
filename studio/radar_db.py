@@ -21,7 +21,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS videos(
   video_id TEXT PRIMARY KEY, channel_id TEXT, title TEXT, views INTEGER, subscribers INTEGER,
   viral_score REAL, duration INTEGER, published_at TEXT, transcript TEXT, hook_text TEXT,
-  cut_tempo_json TEXT, ai_summary TEXT, raw_json TEXT, collected_at TEXT);
+  cut_tempo_json TEXT, ai_summary TEXT, raw_json TEXT, collected_at TEXT, outlier_score REAL);
 CREATE TABLE IF NOT EXISTS channels(
   channel_id TEXT PRIMARY KEY, handle TEXT, title TEXT, subscriber_count INTEGER,
   formula_summary TEXT, analyzed_at TEXT);
@@ -62,6 +62,23 @@ def init_db() -> None:
 
 def _ensure(con) -> None:
     con.executescript(SCHEMA)
+    # 기존 DB 마이그레이션: outlier_score(채널 최근 12개 중앙값 대비 배수) 컬럼
+    cols = {r[1] for r in con.execute("PRAGMA table_info(videos)")}
+    if "outlier_score" not in cols:
+        con.execute("ALTER TABLE videos ADD COLUMN outlier_score REAL")
+
+
+def outlier_multiple(views, recent_views, min_n: int = 3) -> float | None:
+    """views ÷ 채널 최근 영상(최대 12개) 조회수 중앙값. 표본이 min_n 미만이거나 중앙값 0 이면 None.
+    구독자 배수(viral_score)와 별개로 병행 저장한다."""
+    import statistics
+    vs = [int(v) for v in (recent_views or []) if v is not None][:12]
+    if len(vs) < min_n:
+        return None
+    med = statistics.median(vs)
+    if med <= 0:
+        return None
+    return round(int(views or 0) / med, 2)
 
 
 def _d(row) -> dict | None:
@@ -69,7 +86,7 @@ def _d(row) -> dict | None:
 
 
 _VIDEO_COLS = ["video_id", "channel_id", "title", "views", "subscribers", "viral_score", "duration", "published_at",
-               "transcript", "hook_text", "cut_tempo_json", "ai_summary", "raw_json", "collected_at"]
+               "transcript", "hook_text", "cut_tempo_json", "ai_summary", "raw_json", "collected_at", "outlier_score"]
 
 
 def upsert_video(rec: dict) -> None:
@@ -85,14 +102,15 @@ def upsert_video(rec: dict) -> None:
         _ensure(con)
         con.execute(
             """INSERT INTO videos(video_id,channel_id,title,views,subscribers,viral_score,duration,published_at,
-                 transcript,hook_text,cut_tempo_json,ai_summary,raw_json,collected_at)
+                 transcript,hook_text,cut_tempo_json,ai_summary,raw_json,collected_at,outlier_score)
                VALUES(:video_id,:channel_id,:title,:views,:subscribers,:viral_score,:duration,:published_at,
-                 :transcript,:hook_text,:cut_tempo_json,:ai_summary,:raw_json,:collected_at)
+                 :transcript,:hook_text,:cut_tempo_json,:ai_summary,:raw_json,:collected_at,:outlier_score)
                ON CONFLICT(video_id) DO UPDATE SET
                  channel_id=COALESCE(NULLIF(excluded.channel_id,''),videos.channel_id),
                  title=COALESCE(NULLIF(excluded.title,''),videos.title),
                  views=excluded.views, subscribers=excluded.subscribers, viral_score=excluded.viral_score,
                  collected_at=excluded.collected_at,
+                 outlier_score=COALESCE(excluded.outlier_score,videos.outlier_score),
                  duration=COALESCE(excluded.duration,videos.duration),
                  published_at=COALESCE(NULLIF(excluded.published_at,''),videos.published_at),
                  transcript=COALESCE(NULLIF(excluded.transcript,''),videos.transcript),

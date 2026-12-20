@@ -134,7 +134,8 @@ def _item_from_row(r: dict) -> dict:
     vid = r["video_id"]
     subs = r.get("subscribers") or 0
     return {"video_id": vid, "channel_id": r.get("channel_id"), "title": r.get("title"), "views": r.get("views"),
-            "subscribers": subs, "viral_score": r.get("viral_score"), "duration": r.get("duration"),
+            "subscribers": subs, "viral_score": r.get("viral_score"), "outlier_score": r.get("outlier_score"),
+            "duration": r.get("duration"),
             "published_at": r.get("published_at"), "url": raw.get("url") or f"https://youtu.be/{vid}",
             "thumbnail": raw.get("thumbnail") or f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
             "channel_title": raw.get("channel_title", ""), "hook_text": r.get("hook_text") or hook_from_title(r.get("title") or ""),
@@ -215,6 +216,30 @@ def _channel_stats(ids: list[str]) -> dict:
     return out
 
 
+def _channel_recent_views(cids: list[str], n: int = 12) -> dict[str, list[int]]:
+    """채널별 최근 업로드 n개 조회수. 업로드 재생목록(UC→UU) + videos.list(1유닛씩). 실패한 채널은 빈 목록."""
+    out: dict[str, list[int]] = {}
+    for cid in cids:
+        out[cid] = []
+        if not cid.startswith("UC"):
+            continue
+        try:
+            pl = yt_get("playlistItems", part="contentDetails", playlistId="UU" + cid[2:], maxResults=n)
+            ids = [it["contentDetails"]["videoId"] for it in pl.get("items", []) if it.get("contentDetails", {}).get("videoId")]
+            if ids:
+                vs = yt_get("videos", part="statistics", id=",".join(ids[:n]), maxResults=n).get("items", [])
+                out[cid] = [_int(v.get("statistics", {}).get("viewCount")) for v in vs]
+        except Exception:
+            out[cid] = []
+    return out
+
+
+def apply_outlier_scores(results: list[dict], recent: dict[str, list[int]]) -> None:
+    """각 결과에 outlier_score(채널 최근 12개 중앙값 대비 배수) 를 추가한다. viral_score(구독자 배수)는 그대로 둔다."""
+    for r in results:
+        r["outlier_score"] = radar_db.outlier_multiple(r.get("views"), recent.get(r.get("channel_id"), []))
+
+
 def search_viral(keyword: str, max_results: int = 50, published_days: int = 30, refresh: bool = False,
                  region: str | None = None, lang: str | None = None) -> dict:
     keyword = (keyword or "").strip()
@@ -250,6 +275,7 @@ def search_viral(keyword: str, max_results: int = 50, published_days: int = 30, 
                         "keyword": keyword, "multiple": round(views / max(subs, 100), 1)})
     results.sort(key=lambda r: r["viral_score"], reverse=True)
     results = results[:50]
+    apply_outlier_scores(results, _channel_recent_views(sorted({r["channel_id"] for r in results})))
     summary, warning = None, None
     if results:
         try:
@@ -263,7 +289,8 @@ def search_viral(keyword: str, max_results: int = 50, published_days: int = 30, 
         if i < 20 and one:
             r["ai_summary"] = one.split(". ")[0][:160]
         radar_db.upsert_video({**{k: r.get(k) for k in ("video_id", "channel_id", "title", "views", "subscribers",
-                                                        "viral_score", "duration", "published_at", "hook_text", "ai_summary")},
+                                                        "viral_score", "duration", "published_at", "hook_text", "ai_summary",
+                                                        "outlier_score")},
                                "raw_json": raw})
     if summary:
         _save_summary(keyword, summary)

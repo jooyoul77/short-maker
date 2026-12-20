@@ -225,6 +225,20 @@ def proxy_args(clip: dict, out_rel: str, fps_src: int = 30) -> list[str]:
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "30", out_rel]
 
 
+CUT_FADE_SEC = 0.03
+
+
+def cut_fade(play: Optional[float] = None, fade: float = CUT_FADE_SEC) -> str:
+    """컷 경계 클릭 방지용 30ms 페이드인·아웃 필터 조각. play(재생 길이)를 모르면 areverse 로 끝 페이드를 건다.
+    xfade/acrossfade 와는 무관(나레이션 씬 wav 단위)이라 중복되지 않는다."""
+    f = _f(fade)
+    if play is not None:
+        if play <= 2 * fade:
+            return f"afade=t=in:d={f}"
+        return f"afade=t=in:d={f},afade=t=out:st={_f(play - fade)}:d={f}"
+    return f"afade=t=in:d={f},areverse,afade=t=in:d={f},areverse"
+
+
 def narration_mix_args(items: list[tuple], total: float, out_rel: str, sample_rate: int = 48000) -> list[str]:
     """씬별 wav를 start 위치에 놓고 amix -> narration.wav (길이 == meta.duration).
 
@@ -242,7 +256,7 @@ def narration_mix_args(items: list[tuple], total: float, out_rel: str, sample_ra
         if trim_in > 0 or play is not None:
             trim = f"atrim=start={_f(trim_in)}" + (f":duration={_f(play)}" if play is not None else "") + \
                    ",asetpts=PTS-STARTPTS,"
-        parts.append(f"[{i}:a]{trim}aresample={sample_rate},adelay={ms}|{ms}[a{i}]")
+        parts.append(f"[{i}:a]{trim}aresample={sample_rate},{cut_fade(play)},adelay={ms}|{ms}[a{i}]")
         labels.append(f"[a{i}]")
     fc = ";".join(parts) + ";" + "".join(labels) + \
         f"amix=inputs={len(items)}:duration=longest:dropout_transition=0:normalize=0," \
