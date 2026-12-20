@@ -1,0 +1,8 @@
+# 작업 (GitHub 채팅방 댓글 #7886112485에서 접수)
+
+① 목표: 주열님 승인 — 우선작업 완료 후, **`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1`(Claude Code Mode)**가 집 PC Test 환경에서 정상 작동하는지 안전하게 확인한다.
+② 실행 내용:
+  - **전역 `~/.claude/settings.json`에 추가 금지** (Prod 무인 워커 `claude -p` 영향 방지)
+  - 단발 환경변수로만 Test 세션/문서 훑기 1회 시험해 `Code Mode` 지원·동작 여부·토큰/제한사항(`claude -p` 비호환 여부 등)만 보고할 것.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
