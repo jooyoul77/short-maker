@@ -1,0 +1,8 @@
+# 작업 (GitHub 채팅방 댓글 #7880667587에서 접수)
+
+① 대상: `[26번]` 홈스타 곰팡이싹 젤 실사 쇼츠(`#7880650938`)
+② 음성 확정 (주열님 지시: "원래 톤으로 해야지"):
+  - `podcaster-4`나 `Edge TTS` 말고 **기존 `focus_short.py` 원래 리빙픽 톤(`Qwen3-TTS`, `speaker='Sohee'`, `tts_instruct='밝고 또렷한 홈쇼핑 아나운서 톤, 조금 빠르게'`, 훅 강조 + 방송 EQ `-14 LUFS`)**으로 제작할 것
+  - 외부 발행·approve 금지(완성 보고만).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
