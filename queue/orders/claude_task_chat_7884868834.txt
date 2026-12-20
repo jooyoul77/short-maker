@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #7884868834에서 접수)
+
+① 목표: 주열님 최종 승인 — K자형 경제 쇼츠 **v3 CNN 6컷 스틸(`f35abd3b`) 그대로** (대응 전략 추가 없이) 실렌더를 진행해 `D:\shorts_preview\`에 배치한다.
+② 실행 내용:
+  - `ko-kr-podcaster-4` 여성 성우 음성(`gemini-3.8-flash-tts`) + `StoryGenNews` CNN 스킨(`ECharts` `countUp`·`donut`·`stack`·`bar`·`line`)으로 최종 `mp4` 렌더
+  - `--skip-qc` 없이 `quality_gate` 정식 통과 확인
+  - 완성본을 `D:\shorts_preview\econ_kshape_20261220_cnn.mp4`에 복사해 검수 대기 상태로 두고 보고할 것.
+③ 제약: **approve·유튜브 발행·업로드 절대 금지 (`D:\shorts_preview\` 검수용 배치까지).**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
