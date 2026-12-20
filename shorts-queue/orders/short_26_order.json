@@ -75,5 +75,11 @@
     ]
    ]
   }
- ]
+ ],
+ "tts_engine": "gemini",
+ "tts_voice": "ko-kr-podcaster-4",
+ "no_edge_tts": true,
+ "gemini_style": "[warm and friendly]",
+ "tts_instruct": "이웃에게 말하듯 자연스럽고 차분하게, 문장 사이 숨 쉬듯 호흡",
+ "voice_tempo": 1.0
 }

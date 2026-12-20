@@ -261,10 +261,30 @@ def generate_stills(stills: list[dict], img: Path, order: dict, reuse: bool, war
 
 
 # ===================================================================== 2) 음성
+def _speak_gemini(text: str, out: Path, order: dict) -> dict:
+    """주문서 tts_engine=gemini: Gemini TTS(tts_voice, 예 ko-kr-podcaster-4) → 기본 목소리(Kore). 실패하면 ok=False."""
+    from studio.pipeline import gemini_tts as G
+    errs = []
+    for voice in dict.fromkeys([order.get("tts_voice") or "ko-kr-podcaster-4", G.DEFAULT_VOICE]):
+        try:
+            model = G.synth(text, out, voice=voice, style=order.get("gemini_style") or order.get("tts_instruct"))
+            return {"ok": True, "model": f"gemini:{model}", "result": {"speaker": voice}}
+        except Exception as e:      # noqa: BLE001
+            errs.append(f"{voice}: {str(e)[:160]}")
+    return {"ok": False, "error": " | ".join(errs)}
+
+
 def _speak_order(text: str, out: Path, order: dict) -> dict:
     from ai_gateway import speak
+    if order.get("tts_engine") == "gemini":
+        r = _speak_gemini(text, out, order)
+        if r.get("ok"):
+            return r
+        log(f"Gemini TTS 실패 → Qwen3-TTS 로 대체: {r.get('error')}")
+    # no_edge_tts: 기계음(Edge) 폴백 금지 — Qwen3-TTS 로 강제하고 실패하면 오류로 멈춘다
+    kw = {"model": "qwen3_tts"} if order.get("no_edge_tts") or order.get("tts_engine") else {}
     return speak(text, str(out), speaker=order.get("speaker") or "Sohee",
-                 instruct=order.get("tts_instruct") or "밝고 또렷한 홈쇼핑 아나운서 톤, 조금 빠르게")
+                 instruct=order.get("tts_instruct") or "밝고 또렷한 홈쇼핑 아나운서 톤, 조금 빠르게", **kw)
 
 
 def splice_sentences(raw: Path, old_text: str, fixes: list[dict], order: dict, work: Path, words=None, *,
