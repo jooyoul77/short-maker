@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7889122990에서 접수)
+
+(12:10 초기화 후 재투입 · 4/4)
+① 목표: 한도 초과로 빠진 읽기 전용 검토 2건을 묶어 보고서 2종을 작성한다.
+  1) `docs/reports/3d_5plugins_feasibility_20261220.md`: `NS_AgvVhQ6E` 3D 무료 도구 중 신규 3종(Meta `MapAnything`, Microsoft `TRELLIS.2`, `UniRig`)의 라이선스·`RTX 4070 12GB`·Windows/`Blender 5.2.6` 호환 여부
+  2) `docs/reports/phone_harness_adb_feasibility_20261220.md`: 노는 안드로이드 공기계 1대 USB(`ADB`) 연결 + `Phone Harness` + 로컬 LLM으로 네이버 클립·블로그 앱·앱 전용 적립 매크로 구동 가능성
+② 역할 분리(필수): **1차 자료 조사 및 보고서 초안 작성은 반드시 무료 모델(`ai_gateway`: Gemini/NVIDIA NIM/Groq/로컬 LLM)이 수행**하고, **클로드 본체는 1차 결과를 감리해 우리 공장(`sm/`, 4070 12GB) 적용 가능성·우선순위만 검토해 보고**한다. (설치·실행·Prod 수정 금지)
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
