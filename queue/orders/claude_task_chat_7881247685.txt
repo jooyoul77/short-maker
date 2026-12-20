@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #7881247685에서 접수)
+
+① 목표: `docs/reports/sian_econ_kshape_cnn_20261220.html`을 **진짜 CNN 뉴스 방송 화면 스타일**로 전면 수정한다(이전 것은 '어두운 카드에 빨간 띠' 느낌이라 주열님이 리젝함).
+② CNN 방송국 3대 필수 레이아웃 (`sm/engines/remotion` `StoryGenNews`에서 실제 구현 가능한 구조로):
+  1) **꽉 찬 현장 실사 배경**: 어두운 빈 배경 금지. 각 컷의 현장 실사 사진·영상이 화면 65~100%를 채우고, 좌상단 `LIVE` 레드 뱃지 + 우상단 시각/채널 표기
+  2) **CNN 특유 하단 로어 서드(Lower Third)**: 붉은 `BREAKING NEWS / 속보` 띠 아래 **흰색 배경(#FFFFFF) + 굵은 검정(#111) 헤드라인 박스** + 하단 **뉴스 티커** (글자만 둥둥 떠다니지 않게 방송국 자막 바 구조)
+  3) **방송국 인포그래픽 차트**: 어두운 배경 위 단순 도형이 아니라, 반투명 다크 뉴스 패널 위에 **그리드선·축·수치 라벨**이 들어간 도넛/막대/스택바/추이선
+③ 산출물·제약:
+  - **실렌더·approve·외부 발행 절대 금지 (시안 전용!)**
+  - 수정된 `docs/reports/sian_econ_kshape_cnn_20261220.html`과 `docs/reports/sian_contract_econ_kshape_20261220.json` 계약서 초안을 `main`에 커밋·푸시할 것.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
