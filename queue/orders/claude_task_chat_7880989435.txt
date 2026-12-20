@@ -1,0 +1,6 @@
+# 작업 (GitHub 채팅방 댓글 #7880989435에서 접수)
+
+① 목표: `livingpick_26_real_qwen.mp4`(`[26번]` 홈스타 곰팡이싹, `Qwen3-TTS Sohee` 톤)의 무음 구간만 트림해 `--skip-qc` 없이 `quality_gate 5/5 PASS`를 맞춘 뒤 `D:\shorts_preview\`에도 복사한다.
+② 제약: 외부 발행·approve 금지. 완료 후 최종 길이·LUFS·KPI 결과와 `D:\shorts_preview\` 파일명만 보고한다.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
