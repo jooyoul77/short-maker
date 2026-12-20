@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #7881350525에서 접수)
+
+① 목표: 방금 검토 요청한 오픈소스(`#7881334281`)와 기존 `studio/fusion/remotion` 자산을 **개발(Test)과 QA 환경 모두 동일하게** 구성한다.
+② 구성 항목 (Test·QA 2계 일치 필수):
+  1) `sm/engines/remotion`: 기존 `studio/fusion/remotion`의 `remotion still`·`@remotion/fonts`·`three` 세팅 통합 + `echarts`(`insightcharts` 호환 검토 후) 설치·연결
+  2) **시안 표준**: `npx remotion still`로 실제 `StoryGenNews`(CNN 스타일) 컷별 스틸 PNG를 뽑는 경로 구성
+  3) **계약서 QA 게이트**: `sm/engines/gate.py`(QA)에 `sian_contract.json` 검사 추가(`renderer == 'StoryGenNews'`, `character_allowed == false`, 컷별 차트·실사 누락 시 `QA_FAILED`)
+③ 제약: **외부 발행·유튜브 업로드는 금지.** Test·QA 양쪽 환경에서 `still` 스틸 1컷 생성 및 계약서 게이트 PASS/FAIL 단위 테스트 통과 결과를 보고한다.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
