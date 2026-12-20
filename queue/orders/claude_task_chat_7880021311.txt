@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #7880021311에서 접수)
+
+① 목표: **미니토끼 욕실편 `[26번]`**(홈스타 바르는 곰팡이싹 젤)을 'QA용 테스트본, 발행 금지' 표기 없는 **정식 본편**으로 렌더하고, `--skip-qc` 없이 `quality_gate` PASS 받은 뒤 바로 유튜브 공개·고정댓글까지 발행한다.
+② 발행 메타 & 링크:
+  - 쿠팡 링크: `https://link.coupang.com/a/jwHOeaxKi4?subId=lp26` (리틀리 `litt.ly/livingpick26` `[26]` 동일)
+  - 업로드: `youtube_uploader.py --channel '오늘의 리빙픽' --ai-label yes --playlist '오늘의 리빙픽 제품 쇼츠'`
+  - 설명란·고정댓글: 프로필 링크(`https://litt.ly/livingpick26` `[26번]`) 및 `https://link.coupang.com/a/jwHOeaxKi4?subId=lp26` + 대가성 문구(`이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.`) 포함
+③ 완료 보고: 정식 본편 길이·LUFS·`quality_gate` PASS 결과, 유튜브 공개 URL, 고정댓글·재생목록 등록 여부를 보고한다.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
