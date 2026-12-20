@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7884998202에서 접수)
+
+① 목표: 주열님 요청 — 현재 유튜브에 공개 중인 `short_27`(한일의료기 EMF 탄소매트, `https://youtube.com/shorts/tYKFEp2pdzQ`)을 즉시 **비공개(`private`)로 전환**한다.
+② 작업 내용:
+  - YouTube Data API(집 PC 토큰) 또는 `youtube_uploader.py`로 `tYKFEp2pdzQ` 상태를 `private`으로 변경하고 결과를 보고한다.
+  - 방금 지시한 `#7884991715`(`short_27_v2.mp4` 새 제품 컷 교체 재렌더)도 이어서 진행해 `D:\shorts_preview\short_27_v2.mp4`에 배치한다.
+③ 제약: **v2 자동 재업로드·공개 발행은 하지 말 것 (비공개 전환 + v2 프리뷰 배치까지).**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
