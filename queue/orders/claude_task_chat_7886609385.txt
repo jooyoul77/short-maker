@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7886609385에서 접수)
+
+① 목표: 주열님 지시 — 1) 네이버 블로그 조회수·색인(`INDEXED`) 수치를 로컬 세션으로 수집해 남기는 기능 추가, 2) 오늘 완료·검증된 기능들을 **Test → QA → Prod 3계 일치 규칙**에 따라 검증 후 승격·배포 준비한다.
+② 실행 내용:
+  - **`blog_auto` 수치 수집**: 집 PC 로컬 세션을 이용해 최근 발행된 네이버 블로그 글의 **조회수·`INDEXED` 여부**를 주기적으로 읽어 `blog_auto/state/status.json`(및 드라이브 요약)에 남기도록 `Test → QA` 검증 후 반영
+  - **3계 승격 (`Test → QA → Prod`)**: 오늘 완료된 `audio_defect_gate`·`STANDARDS.md` 및 대기 중인 `30ms` 페이드·`viral_radar` 중앙값 배수·`check_hook` 경고를 **Test 구현/`pytest` 통과 → QA 검증 → Prod 승격** 순서로 진행 (Prod 직접 수정 금지, 3계 동일 환경 유지).
+③ 제약: **우선작업(`econ_kshape` 유튜브 자동배포, `나스닥의 부활` 6컷 스틸) 먼저 완료 후 진행. 무단 외부 발행 금지.**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
