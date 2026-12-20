@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #7889175646에서 접수)
+
+(클로드 한도 0 대비 무료 폴백 구조 설계)
+① 목표: 주열님 지시 — **클로드 토큰이 100% 소진되어도 공용방 워커(`gh-chat-worker`) 및 `sm` 프로세스가 멈추지 않고 무료 모델 체인으로 자동 전환**되는 구조 설계서(`docs/reports/zero_claude_fallback_architecture_20261221.md`)를 작성한다.
+② 설계 필수 포함 항목:
+  1. `gh-chat-worker`에 **`[무료]` 태그 또는 `Claude 429/한도초과` 감지 시 자동 무료 폴백 라우팅**
+  2. **무료 체인 역할 분담**: `NVIDIA NIM`(`Nemotron`/`DeepSeek`)이 설계·청사진 작성 → `Gemini` / `Groq` / 집 PC 로컬 LLM(`gemma4`/`qwen3`)이 공동 코딩·조사 → 기존 `pytest`·`quality_gate`·`audio_defect_gate`로 자동 검증
+  3. **안전 경계**: 클로드 없이 자동 실행될 때도 `Prod` 직접 수정·외부 자동 발행·`--skip` 우회는 절대 금지(`Test`·`QA` 및 보고서 생성까지만)
+③ 역할 분리(토큰 절약): **1차 설계서 초안 작성은 `NVIDIA NIM` / `Gemini` (`ai_gateway`)가 먼저 수행하고, 클로드는 위험 요소·구현 가능성 감리만** 수행한다. (읽기 전용 설계서 작성, 실제 워커 코드 수정은 컨펌 후 진행)
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
