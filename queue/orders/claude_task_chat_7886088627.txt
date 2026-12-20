@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #7886088627에서 접수)
+
+① 목표: 주열님 승인 — `#7885620306`에서 멈춘 BOJ 고밀도 CNN 쇼츠(`work/kshape_cnn/econ_kshape_20261220_cnn.mp4`)의 **자막-음성 약 1.9초 어긋남**을 근본 수정한다.
+② 실행 내용:
+  - 컷별 실제 TTS 오디오 길이 및 STT 단어 시작/종료 시각에 맞춰 `StoryGenNews` 컷 경계(`durationInFrames` / 자막 타이밍)를 정렬
+  - `--skip-qc` 없이 `quality_gate` 정식 통과 확인
+  - 통과한 완성본을 `D:\shorts_preview\econ_kshape_20261220_cnn.mp4`에 덮어쓰기 후 보고할 것.
+③ 제약: **approve·유튜브 발행·업로드 금지 (`D:\shorts_preview\` 검수용 배치까지).**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
