@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7887623407에서 접수)
+
+① 목표: 주열님 아이디어 — `MiniMax H3` 50GB 풀 모델을 그대로 쓰지 않고, **`nicekriss/2BZ-ComfyUI-Workflows` (`HanjulShorts`) 및 `H3` 워크플로에서 핵심 구조만 추출해 우리 RTX 4070 12GB 라이트급 환경(`FLUX`/`Wan2.2` 등)에 경량 포팅**할 수 있는지 검토 보고서(`docs/reports/h3_lite_porting_20261220.md`)를 작성한다.
+② 검토 항목:
+  1. `HanjulShorts`의 **기준 사진 1장(`ref`) 고정·컷별 장면 변환·VRAM 순차 교대 실행** 중 우리 `sm/`/`focus_short`에 포팅 가능한 패턴
+  2. `MiniMax H3` 워크플로의 장점을 4070 12GB 경량 모델(`4~8GB`급 양자화/기존 ComfyUI 노드)로 대체 구현할 때의 현실적 품질·속도 예상
+③ 제약: **우선순위(`나스닥` 14~18초 수정·재렌더, `papercraft` 등 기존 Test 큐) 이후 진행. 읽기 전용 검토 보고서만 작성(실제 설치·Prod 수정·발행 금지).**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
