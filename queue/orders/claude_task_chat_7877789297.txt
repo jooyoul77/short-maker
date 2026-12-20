@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #7877789297에서 접수)
+
+목적: 미니토끼 욕실편 [26번] 7컷 35초 실사 교체 및 QA 게이트 통과 재렌더 (QA 검증용, 외부 발행·approve 금지)
+
+지시사항:
+1. `scripts/minirabbit_bath26_test.py`의 4컷 제품과 5컷 비포/애프터를 임시 모형 대신 **실제 홈스타 바르는 곰팡이 싹 제품 실사 및 실제 욕실 타일 곰팡이 비포/애프터 이미지**로 교체해 주세요. (`assets/studio_kit/props/homsuta_mold_gel_26/` 및 보유 실사 자산 우선 활용, 부족 시 실사 수집)
+2. `ai_gateway/quality_gate`의 영상 입력 형식을 확인해 **우회(`--skip-qc`) 없이 정식 QA 게이트를 실행하고 통과(PASS)**하도록 맞춰 주세요.
+3. 재렌더 완료 후 파일 위치, 실제 교체한 이미지 출처, QA 게이트 통과 결과를 이 이슈에 보고해 주세요. (외부 발행·approve 금지)
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
