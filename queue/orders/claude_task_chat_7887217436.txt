@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #7887217436에서 접수)
+
+① 목표: 주열님 v3 스틸 컨펌 완료 — **`나스닥의 부활` (`sian_stills_nasdaq_20261220`)**을 정식 `mp4` 실렌더해 `D:\shorts_preview\`에 배치하고 **텔레그램 봇 푸시**까지 실행한다.
+② 실행 조건:
+  1. S1 우측 상단 작은 PIP에 확보한 **블룸버그 12/18 공식 클립 3초 영상**(`Source: Bloomberg`) 실제 삽입
+  2. 성우 **`ko-kr-podcaster-4`** + **`faster-whisper` 단어 시각 정렬** + **`30ms` 오디오 페이드** + **`audio_defect_gate`** + **`quality_gate` (`--skip-qc` 금지)** 정식 `PASS`
+  3. 경미한 게이트/싱크/오디오 결함 발생 시 중간 보고 없이 스스로 수정해 `PASS`까지 맞출 것
+  4. 통과 후 `tools/preview_copy.py`로 `D:\shorts_preview\econ_nasdaq_20261220_cnn.mp4` 복사 및 **텔레그램 푸시(`telegram_notify`)** 실행
+③ 제약: **유튜브 발행(`--approve`/업로드)은 주열님 텔레그램 영상 검수 후 별도 지시 전까지 금지.** 완료 후 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
