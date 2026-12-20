@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #7894271155에서 접수)
+
+(리빙픽 대수술: 실제 한국 살림·쿠팡 쇼츠 3편 `reverse-video` 분석 및 훅·전개 공식 추출)
+① 목적: 사진 나열식에서 벗어나 "끝까지 볼 마음이 드는" 리빙픽 쇼츠의 **훅(0~3초) · 문제 공감 · 전개 리듬 · 자막/컷 공식**을 실제 레퍼런스에서 추출.
+② 분석 대상 3편 (실제 한국 살림/쿠팡 쇼츠, 각각 28~30초):
+  1. `https://www.youtube.com/shorts/h5nlB1EixKI` (센서 무드등 — 발가락 부딪힘 고통 훅→해결)
+  2. `https://www.youtube.com/shorts/4VGIRvxyReo` (주방템 3종 — 빠른 전개 + 가격 대비 가치 훅)
+  3. `https://www.youtube.com/shorts/4dijY2Qjjls` (멀티탭 정리함 — 전선 뱀 비유 + 화재 위험 경고 훅)
+③ 역할 분담 및 작업 내용:
+  - `yt-dlp` + `reverse-video`로 3편의 **컷 길이(평균/최소), 첫 3초 화면/대사 훅, 문제→제품→증명→구매유도 시간 배분, 자막 스타일**을 측정(무료 모델 1차 정리 + 클로드 감리).
+  - 기존 우리 `리빙픽 B안`(`living_slots.py`)의 슬롯 구조와 비교해 바로 적용 가능한 **`docs/skills/livingpick-hook-structure/SKILL.md` 초안** 작성 및 `main` 커밋·push.
+④ 제약: 분석 후 임시 영상 파일은 커밋 제외(`D:/sm_teardowns_tmp` 등). Prod 코드 수정·발행 금지.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
