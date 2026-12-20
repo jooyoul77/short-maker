@@ -1,12 +1,12 @@
 {
  "schema": "queue_alert_v1",
- "id": "20261220T234728-dead_letter-claude_task_chat_7887921213txt-4b7846",
- "at": "2026-12-20T23:47:28+09:00",
+ "id": "20261220T235753-dead_letter-claude_task_chat_7888121732txt-640340",
+ "at": "2026-12-20T23:57:53+09:00",
  "kind": "dead_letter",
  "source": "worker",
- "subject": "claude_task_chat_7887921213.txt",
+ "subject": "claude_task_chat_7888121732.txt",
  "day": "2026-12-20",
- "reason": "백업 코더 실패: JSON 형식 3턴 연속 실패",
- "report_path": "queue/dead_letter/claude_task_chat_7887921213.txt.error.json",
+ "reason": "백업 코더 실패: 턴 상한 25 도달",
+ "report_path": "queue/dead_letter/claude_task_chat_7888121732.txt.error.json",
  "tagged": true
 }
