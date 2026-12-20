@@ -1,6 +1,6 @@
 """K자형 CNN 6컷(v3, f35abd3b props) 실렌더: Gemini TTS(ko-kr-podcaster-4) → 컷 길이 동기화 → Remotion StoryGenNews → mp4.
 approve·발행 없음. 사용: python scripts/render_kshape_cnn.py [--no-tts]"""
-import json, shutil, subprocess, sys, wave
+import json, re, shutil, subprocess, sys, wave
 from pathlib import Path
 
 R = Path(__file__).resolve().parents[1]
@@ -21,6 +21,14 @@ LINES = [
 ]
 
 
+def _silences(media, noise="-35dB", dur=0.2):
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(media), "-af", f"silencedetect=n={noise}:d={dur}", "-f", "null", "-"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    st = [float(x) for x in re.findall(r"silence_start: ([\d.]+)", r.stderr)]
+    en = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", r.stderr)]
+    return list(zip(st, en))
+
+
 def main():
     from ai_gateway.tts_numbers import to_spoken
     from studio.pipeline import gemini_tts as G
@@ -35,6 +43,15 @@ def main():
         print("tts model:", used)
         for w, pcm in zip(wavs, parts):
             G.write_pcm(w, pcm)
+    # Gemini TTS 가 단어 사이에 0.5~0.8초 무음을 끼워 넣어(게이트가 문장 경계를 오인) 긴 무음은 0.15초로 압축하고 앞뒤 무음은 제거
+    raw = wavs
+    wavs = [WD / f"vt_{i:02d}.wav" for i in range(6)]
+    for a_, b_ in zip(raw, wavs):
+        subprocess.run(["ffmpeg", "-hide_banner", "-y", "-i", str(a_), "-af",
+                        "silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.05:"
+                        "stop_periods=-1:stop_duration=0.2:stop_threshold=-33dB:stop_silence=0.08,"
+                        "areverse,silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.05,areverse",
+                        str(b_)], check=True, capture_output=True)
     durs = []
     for w in wavs:
         with wave.open(str(w)) as f:
@@ -67,21 +84,30 @@ def main():
     pj = WD / "props_final.json"
     pj.write_text(json.dumps(props, ensure_ascii=False, indent=1), encoding="utf-8")
     # SRT (문장 단위, 컷 안에서 글자 수 비례)
-    import re
     srt, n = [], 1
 
     def ts(x):
         h, m, s = int(x // 3600), int(x % 3600 // 60), x % 60
         return f"{h:02d}:{m:02d}:{s:06.3f}".replace(".", ",")
-    for (a, b), line, d in zip(cuts, LINES, durs):
+    sil = _silences(mix)
+    for (a, b), line in zip(cuts, LINES):
+        # 컷 창 안에서 실제 발화 구간(앞뒤 무음 제외)과 문장 사이 무음을 찾아 자막 타이밍을 맞춘다
+        inner = [(x, y) for x, y in sil if x < b and y > a]
+        va = max([y for x, y in inner if x <= a + 0.01] + [a])
+        vb = min([x for x, y in inner if y >= b - 0.01] + [b])
+        gaps = [(x, y) for x, y in inner if x > va + 0.2 and y < vb - 0.2]
         sents = [x for x in re.split(r"(?<=[.])\s+", line) if x]
         tot = sum(len(x) for x in sents)
-        c = a
-        for x in sents:
-            e = c + d * len(x) / tot
-            srt.append(f"{n}\n{ts(c)} --> {ts(e)}\n{x.rstrip('.')}\n")
+        bounds, acc = [va], 0
+        for x in sents[:-1]:
+            acc += len(x)
+            tgt = va + (vb - va) * acc / tot
+            g = min(gaps, key=lambda g: abs((g[0] + g[1]) / 2 - tgt)) if gaps else None
+            bounds.append((g[0] + g[1]) / 2 if g else tgt)
+        bounds.append(vb)
+        for i, x in enumerate(sents):
+            srt.append(f"{n}\n{ts(bounds[i])} --> {ts(bounds[i + 1])}\n{x.rstrip('.')}\n")
             n += 1
-            c = e
     out = WD / "econ_kshape_20261220_cnn.mp4"
     (WD / "econ_kshape_20261220_cnn.srt").write_text("\n".join(srt), encoding="utf-8")
     cmd = f'npx remotion render src/index.ts StoryGenNews "{out}" --props="{pj}" --concurrency=50%'
