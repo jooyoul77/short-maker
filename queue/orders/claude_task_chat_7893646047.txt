@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #7893646047에서 접수)
+
+(긴급 버그 수정 + 멈춘 2건 재실행)
+① 원인 확인: 방금 `7889557727`과 `7893095156` 로그 확인 결과, `.claude/settings.json`의 `PreToolUse` 훅이 **상대경로(`python tools/hard_rule_guard.py`)**로 되어 있어서 작업 폴더가 `.claude/skills/reverse-video` 등으로 바뀔 때마다 모든 Bash 호출이 막혔습니다.
+② 1단계 (훅 경로 수정): `.claude/settings.json`의 `PreToolUse`(및 `Stop`) 훅 명령을 **절대경로(`python D:/shorts-maker/tools/hard_rule_guard.py` 등)**로 고쳐서 어디서든 훅이 정상 동작하게 수정하고 테스트 통과 후 커밋·`main` push합니다. (**주의: 수정 중에도 `cd`로 작업 디렉토리를 옮기지 말고 `D:/shorts-maker` 루트에서 실행**)
+③ 2단계 (멈췄던 2건 즉시 재실행 — 무료 모델 초안 + 클로드 감리):
+  - **A**: `@builderjoshkim` 핵심 4편(`8LSHTR7X4_E`, `pW_AciVgMi8`, `9lJwz6ddbyg`, `jhKZNP7Tl-c`) `reverse-video` 분석 → `docs/skills/` `SKILL.md` 초안 생성 (`7889557727`)
+  - **B**: `MBuild` 본편(`ofhR7giknc4`) + 쇼츠(`0jSSy20n3v4`) `reverse-video` 분석 → `docs/skills/blender-prop-pbr-lod/SKILL.md` 초안 생성 (`7893095156`)
+④ 제약: `docs/skills/` 초안 커밋·push 및 공용방 요약 보고까지 완료 (Prod 코드 수정·외부 발행 금지).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
