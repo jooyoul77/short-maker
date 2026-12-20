@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #7889557727에서 접수)
+
+(`@builderjoshkim` 핵심 영상 `reverse-video` 2차 분석 → `SKILL.md` 초안 생성)
+① 목표: 주열님 선택 — 방금 1차 자막·설명 분석에 이어, 지정 핵심 영상들을 **집 PC `reverse-video` 오픈소스 도구로 실제 프레임·화면 구성·제작 절차까지 정밀 분석**해 **`docs/skills/` 아래 `SKILL.md` 초안**으로 추출한다.
+② 대상 영상 (우선 4편):
+  1. `https://youtube.com/shorts/8LSHTR7X4_E` ("이게 핵심이다")
+  2. `https://youtube.com/shorts/pW_AciVgMi8` ("대박 상면도 사용 가능 · 롱폼에 반드시 적용해야 함")
+  3. `https://youtube.com/shorts/9lJwz6ddbyg` (블렌더 3D 선 그림 2장 → 31분 EEVEE)
+  4. `https://youtube.com/shorts/jhKZNP7Tl-c` (클로드 컨설팅 스킬 `hire-your-mck` 대본·자료 시안)
+③ 역할 분담(토큰 절약): **`reverse-video` + 무료 모델(`ai_gateway`: `Gemini` / `NVIDIA NIM` / `Groq` / 로컬 LLM)이 영상 분석 및 `SKILL.md` 초안 작성을 수행**하고, **클로드는 중복·실행 가능성 감리 및 핵심 요약 보고만** 맡는다.
+④ 제약: **Test/`docs/skills/` 초안 생성까지만 (Prod 직접 수정·외부 발행 금지). 가능하면 생성된 보고서·스킬 문서는 `main`에 `push`해 주세요.**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
