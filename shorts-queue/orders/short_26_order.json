@@ -1,0 +1,79 @@
+{
+ "title": "욕실 곰팡이, 바르기만 했어요 (홈스타 곰팡이싹)",
+ "title_candidates": [
+  "욕실 곰팡이, 바르기만 했어요 (홈스타 곰팡이싹)",
+  "문질러도 안 지워지던 곰팡이 바르고 헹궜어요",
+  "홈스타 곰팡이싹 젤 써보니 단점은 하나"
+ ],
+ "hook_text": "문질러도 안 지워지던 욕실 곰팡이",
+ "script": [
+  "욕실 실리콘 곰팡이 보이죠?",
+  "솔로 문질러도 안 지워지죠",
+  "홈스타 바르는 곰팡이 싹이에요",
+  "젤이라 흘러내리지 않아요",
+  "틈새에 짜서 바르기만 해요",
+  "그대로 두면 끝이에요",
+  "물로 헹구면 이렇게 깨끗해요",
+  "타일 줄눈이랑 욕조 모서리에 좋아요",
+  "다만 냄새가 좀 있어요",
+  "환기하고 장갑 꼭 끼세요",
+  "프로필 26번 확인하세요",
+  "설명란·고정댓글도요"
+ ],
+ "real_photo_mode": true,
+ "no_i2v": true,
+ "channel": "오늘의 리빙픽",
+ "narration": "욕실 실리콘 곰팡이 보이죠? 솔로 문질러도 안 지워지죠 홈스타 바르는 곰팡이 싹이에요 젤이라 흘러내리지 않아요 틈새에 짜서 바르기만 해요 그대로 두면 끝이에요 물로 헹구면 이렇게 깨끗해요 타일 줄눈이랑 욕조 모서리에 좋아요 다만 냄새가 좀 있어요 환기하고 장갑 꼭 끼세요 프로필 26번 확인하세요 설명란·고정댓글도요",
+ "reference_images": [
+  {
+   "id": "before",
+   "path": "assets/studio_kit/props/homsuta_mold_gel_26/real/before.png",
+   "focus": [
+    [
+     0.5,
+     0.7
+    ]
+   ]
+  },
+  {
+   "id": "before_d",
+   "path": "assets/studio_kit/props/homsuta_mold_gel_26/real/before_detail.png",
+   "focus": [
+    [
+     0.5,
+     0.5
+    ]
+   ]
+  },
+  {
+   "id": "product",
+   "path": "assets/studio_kit/props/homsuta_mold_gel_26/real/coupang_main.png",
+   "focus": [
+    [
+     0.28,
+     0.5
+    ]
+   ]
+  },
+  {
+   "id": "after_d",
+   "path": "assets/studio_kit/props/homsuta_mold_gel_26/real/after_detail.png",
+   "focus": [
+    [
+     0.5,
+     0.5
+    ]
+   ]
+  },
+  {
+   "id": "after",
+   "path": "assets/studio_kit/props/homsuta_mold_gel_26/real/after.png",
+   "focus": [
+    [
+     0.5,
+     0.7
+    ]
+   ]
+  }
+ ]
+}
