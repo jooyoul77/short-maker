@@ -1,0 +1,14 @@
+{
+  "rc": 0,
+  "seconds": 152,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261220-212708_claude_task_chat_7886573097_result.log",
+  "outputs": [
+    "econ_kshape_20261220_cnn_pinned.png",
+    "econ_kshape_20261220_cnn_upload_report.json",
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-20 21:29:46"
+}
