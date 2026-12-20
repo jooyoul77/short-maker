@@ -92,7 +92,11 @@ const DataPanel: React.FC<{shot: NewsShot; chart: NewsChart | null; x: number; y
   const a = ramp(local, 0, 8);
   const st = shot.stats?.[0];
   const showBig = !!st && !!chart && chart.kind !== "donut" && chart.kind !== "stack";
-  const bigH = showBig ? 300 : 0;
+  const dense = !!shot.cards?.length || !!shot.flow;
+  const cardsH = shot.cards?.length ? 170 : 0;
+  const flowH = shot.flow ? 340 : 0;
+  const denseH = cardsH + flowH + (cardsH ? 14 : 0) + (flowH ? 14 : 0);
+  const bigH = showBig ? (dense ? 190 : 300) : 0;
   const titleH = 76;
   const theme = {red: CNN.red, white: CNN.white, gray: CNN.gray, navy: CNN.navy, font: FONT};
   const arrowP = ramp(local, 6, 22);
@@ -107,26 +111,76 @@ const DataPanel: React.FC<{shot: NewsShot; chart: NewsChart | null; x: number; y
       ) : null}
       {showBig && st ? (
         <div style={{height: bigH, display: "flex", alignItems: "center", justifyContent: "center", gap: 28, color: CNN.white, fontFamily: FONT}}>
-          {shot.arrow ? <Arrow dir={shot.arrow} size={190} color={CNN.red} p={arrowP} /> : null}
+          {shot.arrow ? <Arrow dir={shot.arrow} size={dense ? 130 : 190} color={CNN.red} p={arrowP} /> : null}
           <div style={{textAlign: "left"}}>
-            <div style={{fontSize: fitSize(bigText, w - (shot.arrow ? 300 : 80), 220, 100), fontWeight: 800, lineHeight: 1.05, letterSpacing: -4, textShadow: shadow}}>{bigText}</div>
-            <div style={{fontSize: 40, fontWeight: 700, color: CNN.gray}}>{st.label}{st.delta ? ` · ${st.delta}` : ""}</div>
+            <div style={{fontSize: fitSize(bigText, w - (shot.arrow ? 300 : 80), dense ? 150 : 220, 100), fontWeight: 800, lineHeight: 1.05, letterSpacing: -4, textShadow: shadow}}>{bigText}</div>
+            <div style={{fontSize: dense ? 32 : 40, fontWeight: 700, color: CNN.gray}}>{st.label}{st.delta ? ` · ${st.delta}` : ""}</div>
           </div>
         </div>
       ) : null}
       {chart ? (
-        <div style={{position: "relative", height: h - titleH - bigH, borderBottom: `8px solid ${CNN.white}`, boxSizing: "border-box"}}>
-          <EchartsSvg kind={chart.kind} chart={chart} w={w} h={h - titleH - bigH - 8} g={ramp(local, 4, 38)} theme={theme} />
+        <div style={{position: "relative", height: h - titleH - bigH - denseH, borderBottom: `8px solid ${CNN.white}`, boxSizing: "border-box"}}>
+          <EchartsSvg kind={chart.kind} chart={chart} w={w} h={h - titleH - bigH - denseH - 8} g={ramp(local, 4, 38)} theme={theme} />
           {!showBig && shot.arrow ? <div style={{position: "absolute", right: 36, top: 24}}><Arrow dir={shot.arrow} size={150} color={CNN.red} p={arrowP} /></div> : null}
         </div>
       ) : (
-        <div style={{height: h, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 36, color: CNN.white, fontFamily: FONT, textAlign: "center"}}>
-          <div style={{background: CNN.red, padding: "10px 40px", fontSize: 64, fontWeight: 800}}>출처</div>
-          <div style={{fontSize: 84, fontWeight: 800, lineHeight: 1.25, letterSpacing: -2}}>KIEP</div>
-          <div style={{fontSize: 84, fontWeight: 800, lineHeight: 1.25, letterSpacing: -2}}>한국은행</div>
-          <div style={{fontSize: 44, fontWeight: 700, color: CNN.gray}}>{props.source || ""}</div>
-        </div>
+        <>
+          <div style={{height: titleH, background: CNN.red, display: "flex", alignItems: "center", padding: "0 32px", fontSize: 44, fontWeight: 800, color: CNN.white, fontFamily: FONT}}>출처 · 면책</div>
+          <div style={{height: h - titleH - denseH, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 18, color: CNN.white, fontFamily: FONT, textAlign: "center"}}>
+            <div style={{fontSize: 80, fontWeight: 800, letterSpacing: -2}}>KIEP · 한국은행</div>
+            <div style={{fontSize: 34, fontWeight: 700, color: CNN.gray}}>{props.source || ""}</div>
+          </div>
+        </>
       )}
+      {shot.cards?.length ? <CardsRow cards={shot.cards} x={20} y={h - denseH} w={w - 40} h={cardsH} local={local} /> : null}
+      {shot.flow ? <FlowBox flow={shot.flow} x={20} y={h - flowH} w={w - 40} h={flowH} local={local} /> : null}
+    </div>
+  );
+};
+
+/** 보조 비교 수치 카드 2~3개(가로 나열). */
+const CardsRow: React.FC<{cards: NonNullable<NewsShot["cards"]>; x: number; y: number; w: number; h: number; local: number}> = ({cards, x, y, w, h, local}) => {
+  const gap = 14;
+  const n = cards.length;
+  const cw = (w - gap * (n - 1)) / n;
+  return (
+    <div style={{position: "absolute", left: x, top: y, width: w, height: h, display: "flex", gap}}>
+      {cards.map((c, i) => {
+        const a = ramp(local, 6 + i * 4, 18 + i * 4);
+        const hot = i === 0;
+        return (
+          <div key={i} style={{width: cw, height: h, boxSizing: "border-box", background: hot ? CNN.red : "rgba(16,40,74,0.96)", borderTop: `6px solid ${hot ? CNN.white : CNN.red}`, padding: "10px 16px", opacity: a, transform: `translateY(${20 * (1 - a)}px)`, color: CNN.white, fontFamily: FONT, display: "flex", flexDirection: "column", justifyContent: "center", overflow: "hidden", boxShadow: "0 8px 24px rgba(0,0,0,0.45)"}}>
+            <div style={{fontSize: 26, fontWeight: 700, color: hot ? CNN.white : CNN.gray, whiteSpace: "nowrap"}}>{c.label}</div>
+            <div style={{fontSize: fitSize(c.value, cw - 32, 58, 30), fontWeight: 800, letterSpacing: -2, lineHeight: 1.1, whiteSpace: "nowrap"}}>{countUp(c.value, ramp(local, 8, 36))}</div>
+            {c.note ? <div style={{fontSize: 24, fontWeight: 600, color: hot ? CNN.white : CNN.gray, whiteSpace: "nowrap"}}>{c.note}</div> : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+/** 원인→결과 파급 흐름 박스: 세로 단계, 현재 단계 레드 점등·지난 단계 화이트·남은 단계 흐리게. */
+const FlowBox: React.FC<{flow: NonNullable<NewsShot["flow"]>; x: number; y: number; w: number; h: number; local: number}> = ({flow, x, y, w, h, local}) => {
+  const hdr = 48;
+  const steps = flow.steps;
+  const rowH = (h - hdr) / steps.length;
+  const a = ramp(local, 10, 22);
+  return (
+    <div style={{position: "absolute", left: x, top: y, width: w, height: h, opacity: a, background: "rgba(10,26,47,0.96)", borderLeft: `10px solid ${CNN.red}`, boxSizing: "border-box", fontFamily: FONT, boxShadow: "0 8px 24px rgba(0,0,0,0.45)"}}>
+      <div style={{height: hdr, lineHeight: `${hdr}px`, padding: "0 22px", background: CNN.white, color: CNN.char, fontSize: 28, fontWeight: 800}}>{flow.title || "파급 흐름"}</div>
+      {steps.map((st, i) => {
+        const on = flow.active === i;
+        const done = flow.active < 0 || i < flow.active;
+        const fg = on ? CNN.white : done ? CNN.white : "rgba(201,209,220,0.55)";
+        return (
+          <div key={i} style={{height: rowH, display: "flex", alignItems: "center", gap: 16, padding: "0 20px", background: on ? CNN.red : "transparent", borderTop: i ? "1px solid rgba(255,255,255,0.12)" : "none", color: fg}}>
+            <div style={{width: 40, height: 40, borderRadius: 20, flex: "none", background: on ? CNN.white : "transparent", border: `3px solid ${on ? CNN.white : fg}`, color: on ? CNN.red : fg, fontSize: 24, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center"}}>{i + 1}</div>
+            <div style={{fontSize: fitSize(st.label, w - 300, 30, 20), fontWeight: 800, whiteSpace: "nowrap", flex: 1}}>{st.label}</div>
+            {st.value ? <div style={{fontSize: fitSize(st.value, 330, 30, 20), fontWeight: 800, whiteSpace: "nowrap", color: on ? CNN.white : done ? "#FFD9D9" : fg}}>{st.value}</div> : null}
+          </div>
+        );
+      })}
     </div>
   );
 };
@@ -190,9 +244,21 @@ export const StoryGenNewsCnn: React.FC<NewsProps> = (props) => {
       {shot?.layout === "data" ? (
         <DataPanel shot={shot} chart={chart} x={0} y={wide ? 180 : 190} w={W} h={lowY - (wide ? 180 : 190) - 24} local={local} props={props} />
       ) : shot?.bigNumber ? (
-        <HeroNumber shot={shot} y={wide ? 200 : 360} w={W} local={local} />
+        <>
+          <HeroNumber shot={shot} y={wide ? 200 : 330} w={W} local={local} />
+          {shot.cards?.length ? <CardsRow cards={shot.cards} x={m} y={800} w={W - m * 2} h={170} local={local} /> : null}
+          {shot.flow ? <FlowBox flow={shot.flow} x={m} y={990} w={W - m * 2} h={340} local={local} /> : null}
+        </>
       ) : chart ? (
-        <BroadcastChart chart={chart} x={m} y={lowY - (wide ? 330 : 560)} w={W - m * 2} h={wide ? 320 : 520} local={local} />
+        shot?.cards?.length || shot?.flow ? (
+          <>
+            <BroadcastChart chart={chart} x={m} y={190} w={W - m * 2} h={590} local={local} />
+            {shot.cards?.length ? <CardsRow cards={shot.cards} x={m} y={800} w={W - m * 2} h={170} local={local} /> : null}
+            {shot.flow ? <FlowBox flow={shot.flow} x={m} y={990} w={W - m * 2} h={340} local={local} /> : null}
+          </>
+        ) : (
+          <BroadcastChart chart={chart} x={m} y={lowY - (wide ? 330 : 560)} w={W - m * 2} h={wide ? 320 : 520} local={local} />
+        )
       ) : null}
 
       {/* 로어 서드: 레드 라벨 → 화이트 헤드라인 바 → 네이비 서브 바 */}

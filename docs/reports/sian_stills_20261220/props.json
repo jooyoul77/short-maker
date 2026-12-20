@@ -148,7 +148,53 @@
    "subtitle": null,
    "source": "Martin Pueschel Eastberliner · CC BY-SA 3.0 · Wikimedia Commons",
    "layout": "hero",
-   "bigNumber": true
+   "bigNumber": true,
+   "cards": [
+    {
+     "label": "원가 우세 업종",
+     "value": "41/45개",
+     "note": "내수 45개 중",
+     "tone": "down"
+    },
+    {
+     "label": "식료품 누적",
+     "value": "+6.6%p",
+     "note": "2022~2025",
+     "tone": "down"
+    },
+    {
+     "label": "이자 부담",
+     "value": "약 7조 원",
+     "note": "금리 0.25%p↑",
+     "tone": "down"
+    }
+   ],
+   "flow": {
+    "title": "고환율 → 고금리 파급 흐름",
+    "steps": [
+     {
+      "label": "환율 10%↑",
+      "value": "반도체↑ vs 내수↓"
+     },
+     {
+      "label": "내수 업종 원가↑",
+      "value": "41/45개 · 91.1%"
+     },
+     {
+      "label": "식료품·음식숙박·건설",
+      "value": "+6.6 · +4.5 · +4.2%p"
+     },
+     {
+      "label": "기준금리 인상",
+      "value": "0.25%p↑"
+     },
+     {
+      "label": "가계 3.3조+기업 3.6~3.7조",
+      "value": "= 약 7조 원"
+     }
+    ],
+    "active": 0
+   }
   },
   {
    "index": 1,
@@ -195,7 +241,53 @@
    "subtitle": null,
    "source": "",
    "layout": "data",
-   "arrow": "up"
+   "arrow": "up",
+   "cards": [
+    {
+     "label": "원가 우세",
+     "value": "41개",
+     "note": "91.1%",
+     "tone": "down"
+    },
+    {
+     "label": "그 외",
+     "value": "4개",
+     "note": "8.9%",
+     "tone": "down"
+    },
+    {
+     "label": "내수 업종",
+     "value": "45개",
+     "note": "KIEP 분석",
+     "tone": "down"
+    }
+   ],
+   "flow": {
+    "title": "고환율 → 고금리 파급 흐름",
+    "steps": [
+     {
+      "label": "환율 10%↑",
+      "value": "반도체↑ vs 내수↓"
+     },
+     {
+      "label": "내수 업종 원가↑",
+      "value": "41/45개 · 91.1%"
+     },
+     {
+      "label": "식료품·음식숙박·건설",
+      "value": "+6.6 · +4.5 · +4.2%p"
+     },
+     {
+      "label": "기준금리 인상",
+      "value": "0.25%p↑"
+     },
+     {
+      "label": "가계 3.3조+기업 3.6~3.7조",
+      "value": "= 약 7조 원"
+     }
+    ],
+    "active": 1
+   }
   },
   {
    "index": 2,
@@ -245,7 +337,53 @@
    "line": "",
    "subtitle": null,
    "source": "FriedC · CC0 · Wikimedia Commons",
-   "layout": "hero"
+   "layout": "hero",
+   "cards": [
+    {
+     "label": "식료품",
+     "value": "+6.6%p",
+     "note": "2022~2025",
+     "tone": "down"
+    },
+    {
+     "label": "음식·숙박",
+     "value": "+4.5%p",
+     "note": "2022~2025",
+     "tone": "down"
+    },
+    {
+     "label": "건설",
+     "value": "+4.2%p",
+     "note": "2022~2025",
+     "tone": "down"
+    }
+   ],
+   "flow": {
+    "title": "고환율 → 고금리 파급 흐름",
+    "steps": [
+     {
+      "label": "환율 10%↑",
+      "value": "반도체↑ vs 내수↓"
+     },
+     {
+      "label": "내수 업종 원가↑",
+      "value": "41/45개 · 91.1%"
+     },
+     {
+      "label": "식료품·음식숙박·건설",
+      "value": "+6.6 · +4.5 · +4.2%p"
+     },
+     {
+      "label": "기준금리 인상",
+      "value": "0.25%p↑"
+     },
+     {
+      "label": "가계 3.3조+기업 3.6~3.7조",
+      "value": "= 약 7조 원"
+     }
+    ],
+    "active": 2
+   }
   },
   {
    "index": 3,
@@ -298,7 +436,53 @@
    "subtitle": null,
    "source": "",
    "layout": "data",
-   "arrow": "up"
+   "arrow": "up",
+   "cards": [
+    {
+     "label": "금리 인상폭",
+     "value": "0.25%p",
+     "note": "기준금리",
+     "tone": "down"
+    },
+    {
+     "label": "가계",
+     "value": "약 3.3조 원",
+     "note": "이자 증가",
+     "tone": "down"
+    },
+    {
+     "label": "기업",
+     "value": "3.6~3.7조 원",
+     "note": "이자 증가",
+     "tone": "down"
+    }
+   ],
+   "flow": {
+    "title": "고환율 → 고금리 파급 흐름",
+    "steps": [
+     {
+      "label": "환율 10%↑",
+      "value": "반도체↑ vs 내수↓"
+     },
+     {
+      "label": "내수 업종 원가↑",
+      "value": "41/45개 · 91.1%"
+     },
+     {
+      "label": "식료품·음식숙박·건설",
+      "value": "+6.6 · +4.5 · +4.2%p"
+     },
+     {
+      "label": "기준금리 인상",
+      "value": "0.25%p↑"
+     },
+     {
+      "label": "가계 3.3조+기업 3.6~3.7조",
+      "value": "= 약 7조 원"
+     }
+    ],
+    "active": 4
+   }
   },
   {
    "index": 4,
@@ -349,7 +533,53 @@
    "subtitle": null,
    "source": "",
    "layout": "data",
-   "arrow": "up"
+   "arrow": "up",
+   "cards": [
+    {
+     "label": "물가 · 식료품",
+     "value": "+6.6%p",
+     "note": "누적 원가 압력",
+     "tone": "down"
+    },
+    {
+     "label": "물가 · 건설",
+     "value": "+4.2%p",
+     "note": "누적 원가 압력",
+     "tone": "down"
+    },
+    {
+     "label": "이자 · 합계",
+     "value": "약 7조 원",
+     "note": "금리 0.25%p↑",
+     "tone": "down"
+    }
+   ],
+   "flow": {
+    "title": "고환율 → 고금리 파급 흐름",
+    "steps": [
+     {
+      "label": "환율 10%↑",
+      "value": "반도체↑ vs 내수↓"
+     },
+     {
+      "label": "내수 업종 원가↑",
+      "value": "41/45개 · 91.1%"
+     },
+     {
+      "label": "식료품·음식숙박·건설",
+      "value": "+6.6 · +4.5 · +4.2%p"
+     },
+     {
+      "label": "기준금리 인상",
+      "value": "0.25%p↑"
+     },
+     {
+      "label": "가계 3.3조+기업 3.6~3.7조",
+      "value": "= 약 7조 원"
+     }
+    ],
+    "active": 4
+   }
   },
   {
    "index": 5,
@@ -373,7 +603,47 @@
    "line": "",
    "subtitle": null,
    "source": "",
-   "layout": "data"
+   "layout": "data",
+   "cards": [
+    {
+     "label": "KIEP",
+     "value": "2026-12",
+     "note": "고환율의 산업별 파급효과",
+     "tone": "down"
+    },
+    {
+     "label": "한국은행",
+     "value": "2026-09-22",
+     "note": "금융안정 설명회",
+     "tone": "down"
+    }
+   ],
+   "flow": {
+    "title": "고환율 → 고금리 파급 흐름",
+    "steps": [
+     {
+      "label": "환율 10%↑",
+      "value": "반도체↑ vs 내수↓"
+     },
+     {
+      "label": "내수 업종 원가↑",
+      "value": "41/45개 · 91.1%"
+     },
+     {
+      "label": "식료품·음식숙박·건설",
+      "value": "+6.6 · +4.5 · +4.2%p"
+     },
+     {
+      "label": "기준금리 인상",
+      "value": "0.25%p↑"
+     },
+     {
+      "label": "가계 3.3조+기업 3.6~3.7조",
+      "value": "= 약 7조 원"
+     }
+    ],
+    "active": -1
+   }
   }
  ],
  "assets": {
