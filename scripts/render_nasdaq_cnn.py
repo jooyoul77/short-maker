@@ -56,20 +56,45 @@ def _verify_cut_audio(wavs, spoken):
         sys.exit("컷 오디오 검증 실패:\n" + "\n".join(bad))
 
 
+def _cut_ok(wav, sp):
+    """large-v3 로 컷 하나를 받아쓰기: 숫자(소수 끝자리 포함)가 전부 들리고 글자 오차가 작으면 None, 아니면 사유."""
+    from ai_gateway import kinetic_subs as ks
+    from ai_gateway import quality_gate as QG
+    from studio.tools import voice_metrics as vm
+    ws = QG._merge_split_numbers(ks.transcribe_words(str(wav), model_size="large-v3"))
+    heard = " ".join(w["word"] for w in ws)
+    want = [v for v, _ in QG.number_items(sp, 0)]
+    miss, _l, trunc = vm.match_values(want, QG._heard_numbers(heard)[0], tol=False)
+    if miss:
+        return f"숫자 못 들음 {miss}: {heard[:80]}"
+    cer = vm.jamo_cer(sp, heard)
+    return f"CER {cer:.2f}: {heard[:80]}" if cer > 0.35 else None
+
+
 def main():
-    from ai_gateway.tts_numbers import to_spoken
+    from ai_gateway.tts_numbers import latin_left_in_tts, to_spoken_tts
     from studio.pipeline import gemini_tts as G
     WD.mkdir(parents=True, exist_ok=True)
     props = json.loads((R / "docs/reports/sian_stills_nasdaq_20261220/props.json").read_text(encoding="utf-8"))
-    spoken = [to_spoken(t, frac_sep=True) for t in LINES]   # 소수 자릿수는 띄워 읽는다(일쩜 사 육 퍼센트)
+    spoken = [to_spoken_tts(t) for t in LINES]   # 발음 사전(S&P→에스 앤 피) + 소수 자릿수 띄움(일쩜 사 육 퍼센트)
+    left = [w for sp in spoken for w in latin_left_in_tts(sp)]
+    if left:
+        sys.exit(f"TTS 입력에 영문 표기가 남았다(발음 사전에 추가 필요): {left}")
     (WD / "script.txt").write_text("\n".join(LINES), encoding="utf-8")
     (WD / "tts_text.txt").write_text("\n".join(spoken), encoding="utf-8")
     wavs = [WD / f"v_{i:02d}.wav" for i in range(6)]
     if "--no-tts" not in sys.argv or not all(w.exists() for w in wavs):
-        parts, used, info = G.synth_script(spoken, voice=VOICE, style="차분하고 또렷하게 뉴스 앵커처럼")
-        print("tts model:", used)
-        for w, pcm in zip(wavs, parts):
-            G.write_pcm(w, pcm)
+        # 컷별 합성 + large-v3 검증: 합본 1회 합성은 매번 다른 컷의 소수 끝자리(6.22→6.2)·말끝을 흘렸다(2026-12-20)
+        for i, (w, sp) in enumerate(zip(wavs, spoken)):
+            for attempt in range(1, 7):
+                parts, used, info = G.synth_script([sp], voice=VOICE, style="차분하고 또렷하게 뉴스 앵커처럼")
+                G.write_pcm(w, parts[0])
+                why = _cut_ok(w, sp)
+                print(f"tts cut{i} try{attempt} {used}: {why or 'OK'}", flush=True)
+                if not why:
+                    break
+            else:
+                sys.exit(f"컷{i} TTS 6회 모두 검증 실패: {why}")
     from ai_gateway import audio_defects as AD
     for w in wavs:  # 말미 풀스케일 노이즈 버스트('지직') 제거 — 원인: Gemini TTS 마지막 컷 끝 0.2초 포화(멱등)
         cut = AD.trim_tail_burst(w)
@@ -81,7 +106,7 @@ def main():
     for a_, b_ in zip(raw, wavs):
         subprocess.run(["ffmpeg", "-hide_banner", "-y", "-i", str(a_), "-af",
                         "silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.05:"
-                        "stop_periods=-1:stop_duration=0.2:stop_threshold=-33dB:stop_silence=0.08,"
+                        "stop_periods=-1:stop_duration=0.2:stop_threshold=-45dB:stop_silence=0.08,"
                         "areverse,silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.05,areverse,"
                         "afade=t=in:d=0.03,areverse,afade=t=in:d=0.03,areverse,alimiter=limit=0.89:level=disabled",
                         str(b_)], check=True, capture_output=True)
@@ -130,7 +155,7 @@ def main():
     # 자막 타이밍 = 합본 음성의 실제 STT 단어 시각(게이트와 같은 whisper). 무음 탐지·글자 비례 추정은 쓰지 않는다.
     from ai_gateway import kinetic_subs as ks
     sents_all = [(ci, x) for ci, line in enumerate(LINES) for x in re.split(r"(?<=[.])\s+", line) if x]
-    spoken_sents = [to_spoken(x, frac_sep=True) for _, x in sents_all]
+    spoken_sents = [to_spoken_tts(x) for _, x in sents_all]
     aligned = ks.align_to_script(ks.transcribe_words(str(mix), model_size="small"), " ".join(spoken_sents))
     k = 0
     for (ci, x), sp in zip(sents_all, spoken_sents):

@@ -1378,7 +1378,8 @@ def cohere_rescue_cuts(media, error_cuts: list[dict], stats: list[dict], *, root
 
 def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_MIN_RATIO,
                     num_miss_max: float = NUM_MISS_MAX, subtitles=None, cohere_rescue=None,
-                    cohere_root=None, display_script: str | None = None, suspects_out=None) -> dict:
+                    cohere_root=None, display_script: str | None = None, suspects_out=None,
+                    second_transcribe=None) -> dict:
     """영상(또는 wav) 음성을 로컬 faster-whisper(GPU)로 받아쓰고 대본·자막과 비교.
     script 는 TTS 에 실제 넣은 한글 읽기 대본(가격·수량이 한글)이어야 한다 — 아니면 normalize 한다.
     subtitles: SRT 경로 또는 [{start, end, text}] (있으면 자막 숫자·타이밍도 검사).
@@ -1393,6 +1394,7 @@ def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_
     if not _norm_ko(exp):
         return {"ok": False, "error": "비교할 대본 없음", "ratio": 0.0, "number_miss_rate": 1.0, "error_cuts": [],
                 "failed_cuts": []}
+    transcribe_given = transcribe is not None
     if transcribe is None:
         from ai_gateway import kinetic_subs as ks
 
@@ -1409,6 +1411,23 @@ def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_
     have = _heard_numbers(heard)[0]
     missing, _left, trunc_pairs = vm.match_values(want, have)
     miss_rate = len(missing) / len(want) if want else 0.0
+    trunc = [(w, h) for w, h in trunc_pairs if w != h]
+    if trunc and second_transcribe is None and os.environ.get("SHORTS_STT_SECOND", "1").strip() != "0" \
+            and transcribe_given is False:
+        from ai_gateway import kinetic_subs as _ks
+
+        def second_transcribe(v):  # noqa: E306 — 더 큰 모델 재청취(소수 끝자리 확인)
+            return _ks.transcribe_words(v, model_size="large-v3")
+    if trunc and second_transcribe is not None:
+        # 2026-12-20 nasdaq: small 이 6.22 를 6.2 로 듣고도 경고만 남기고 통과했다. 큰 모델도 끝자리를 못 들으면 실패로 본다.
+        raw2 = second_transcribe(str(video))
+        words2 = [{"word": w} for w in raw2.split()] if isinstance(raw2, str) else list(raw2)
+        heard2 = " ".join(w["word"] for w in _merge_split_numbers(words2))
+        heard2 = re.sub(r"\s+([,.%])(?=\d|\s|$)", r"\g<1>", heard2)
+        heard2 = apply_pronunciation(apply_pronunciation(heard2, "stt_equiv"))
+        _m2, _l2, t2 = vm.match_values(want, _heard_numbers(heard2)[0])
+        trunc = [(w, h) for w, h in t2 if w != h] if not _m2 else trunc
+        trunc_pairs = t2 if not _m2 else trunc_pairs
     if isinstance(subtitles, (str, Path)):
         subtitles = parse_srt(subtitles)
     stats: list[dict] = []
@@ -1436,16 +1455,37 @@ def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_
                     stats[c["index"]]["cohere_rescued"] = True
             error_cuts = keep
             miss_rate = len(missing) / len(want) if want else 0.0
+    if error_cuts and transcribe_given is False and os.environ.get("SHORTS_STT_SECOND", "1").strip() != "0":
+        # 2026-12-20 nasdaq: small 만 '나스닥100'→'나스딱팩'·'투자 권유가'→'수저건이' 로 오인해 멀쩡한 컷을 떨궜다.
+        # 더 큰 모델(large-v3)로 같은 컷 검사를 다시 해서 오류가 하나도 없을 때만 인정한다(큰 모델도 틀리면 그대로 실패).
+        try:
+            from ai_gateway import kinetic_subs as _ks2
+            w2 = list(_ks2.transcribe_words(str(video), model_size="large-v3"))
+            st2: list[dict] = []
+            ec2 = audit_cuts(script, w2, subtitles, st2, media=str(video))
+            if not ec2:
+                heard2 = " ".join(w["word"] for w in _merge_split_numbers(w2))
+                heard2 = re.sub(r"\s+([,.%])(?=\d|\s|$)", r"\g<1>", heard2)
+                heard2 = apply_pronunciation(apply_pronunciation(heard2, "stt_equiv"))
+                m2, _l2, tp2 = vm.match_values(want, _heard_numbers(heard2)[0])
+                if not m2 and not [1 for a_, b_ in tp2 if a_ != b_]:
+                    error_cuts, stats, missing, trunc_pairs, trunc = [], st2, m2, tp2, []
+                    heard = heard2
+                    exp_c, heard_c = _canon(exp), _canon(heard)
+                    ratio = difflib.SequenceMatcher(None, exp_c, heard_c).ratio() if heard_c else 0.0
+                    miss_rate = 0.0
+        except Exception:  # noqa: BLE001 — 2차 판정 실패는 1차 결과를 유지
+            pass
     suspects = None
     if os.environ.get("SHORTS_STT_SUSPECTS", "1").strip() != "0":     # #296: 환각 의심 분류(임계값 불변, ① 만 재분류)
         from ai_gateway import stt_suspects
         error_cuts, suspects = stt_suspects.classify(
             error_cuts, len(split_cuts(script)), out_path=suspects_out, video=str(video))
     worst = min(stats, key=lambda x: x["similarity"], default=None)
-    ok = ratio >= min_ratio and miss_rate <= num_miss_max and not error_cuts
+    ok = ratio >= min_ratio and miss_rate <= num_miss_max and not error_cuts and not trunc
     result = {"ok": ok, "ratio": round(ratio, 3), "threshold": min_ratio, "number_spans": len(want),
             "number_miss_rate": round(miss_rate, 3), "number_miss_max": num_miss_max,
-            "decimal_truncated": [[w, h] for w, h in trunc_pairs if w != h],   # 소수 끝자리를 못 들은 채 통과한 값(경고, 2026-12-20)
+            "decimal_truncated": [[w, h] for w, h in trunc],   # 소수 끝자리를 큰 모델도 못 들은 값 → 실패(2026-12-20)
             "missing_numbers": [_fmt_num(v) for v in missing], "cuts_total": len(split_cuts(script)),
             "subtitles_checked": bool(subtitles), "error_cuts": error_cuts,
             "silence_adjusted": [{"cut": x["cut"], "voice_start_raw": x["voice_start_raw"],

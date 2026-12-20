@@ -87,6 +87,21 @@ def to_spoken(text: str, *, natural: bool = False, frac_sep: bool = False) -> st
     return re.sub(r"\s{2,}", " ", t).strip()
 
 
+def to_spoken_tts(text: str) -> str:
+    """TTS 에 실제로 넣을 읽기 문장: 발음 사전(S&P→에스 앤 피 등 영문 약어) → 숫자 한글 읽기(소수 자릿수 띄움).
+    원인(2026-12-20 nasdaq): to_spoken 만 거쳐 'S&P 오백은' 이 영문 그대로 TTS 에 들어가 'S' 가 흐리게 읽혔다."""
+    from studio.pipeline.number_ko import apply_pronunciation
+    return to_spoken(apply_pronunciation(text), frac_sep=True)
+
+
+_LATIN_LEFT = re.compile(r"[A-Za-z&]")
+
+
+def latin_left_in_tts(tts_text: str) -> list[str]:
+    """tts_text 에 영문자·& 가 남은 낱말(오독 위험). 발음 사전에 없는 영문 약어를 렌더 전에 잡는다."""
+    return [w for w in (tts_text or "").split() if _LATIN_LEFT.search(w)]
+
+
 def split_tts_subtitle(text: str, *, natural: bool = False) -> dict:
     """한 문장을 자막용(숫자 그대로)과 음성용(한글 숫자)으로 나눈다."""
     return {"subtitle_text": text, "tts_text": to_spoken(text, natural=natural)}
