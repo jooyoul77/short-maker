@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7880734614에서 접수)
+
+① 목표: 주열님이 집 PC에서 바로 열어 보실 수 있게 아래 완성본 파일들을 **`D:\` 루트 바로 아래**로 복사한다.
+  - `shorts-queue/rendered/econ_kshape_20261220_final.mp4` → `D:\econ_kshape_20261220_final.mp4`
+  - `shorts-queue/rendered/short_28_real.mp4` → `D:\short_28_real.mp4`
+  - `shorts-queue/rendered/short_28_real_cover.png` → `D:\short_28_real_cover.png`
+② 제약: 원본 파일은 그대로 두고 복사만 할 것. 외부 발행·approve 금지. 복사 완료된 파일 경로·크기만 짧게 보고한다.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
