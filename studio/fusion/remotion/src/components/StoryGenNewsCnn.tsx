@@ -37,6 +37,14 @@ const Bg: React.FC<{shots: NewsShot[]; frame: number; props: NewsProps; W: numbe
           </Sequence>
         );
       }
+      if (s.layout === "data") {
+        return (
+          <div key={`${s.id}-${i}`} style={{position: "absolute", inset: 0, opacity: op, background: `radial-gradient(120% 70% at 50% 28%, ${CNN.navy2} 0%, ${CNN.navy} 62%, #050E1B 100%)`}}>
+            <div style={{position: "absolute", inset: 0, backgroundImage: "linear-gradient(rgba(255,255,255,0.045) 2px, transparent 2px)", backgroundSize: "100% 96px"}} />
+            <div style={{position: "absolute", left: 0, top: 0, width: 18, height: "100%", background: CNN.red}} />
+          </div>
+        );
+      }
       const [k0, k1] = s.background?.kenburns || [1, 1.06];
       const t = clamp01((frame - f0) / Math.max(1, f1 - f0));
       return (
@@ -73,6 +81,70 @@ const BroadcastChart: React.FC<{chart: NewsChart; x: number; y: number; w: numbe
   );
 };
 
+const Arrow: React.FC<{dir: "up" | "down"; size: number; color: string; p: number}> = ({dir, size, color, p}) => (
+  <svg width={size} height={size} viewBox="0 0 100 100" style={{transform: `translateY(${(dir === "up" ? 1 : -1) * 30 * (1 - p)}px)`, opacity: p}}>
+    <polygon points={dir === "up" ? "50,6 94,56 66,56 66,94 34,94 34,56 6,56" : "50,94 94,44 66,44 66,6 34,6 34,44 6,44"} fill={color} />
+  </svg>
+);
+
+/** 데이터 컷: 사진 없이 큰 숫자 + 화살표 + 차트가 9:16 화면을 꽉 채운다. */
+const DataPanel: React.FC<{shot: NewsShot; chart: NewsChart | null; x: number; y: number; w: number; h: number; local: number; props: NewsProps}> = ({shot, chart, x, y, w, h, local, props}) => {
+  const a = ramp(local, 0, 8);
+  const st = shot.stats?.[0];
+  const showBig = !!st && !!chart && chart.kind !== "donut" && chart.kind !== "stack";
+  const bigH = showBig ? 300 : 0;
+  const titleH = 76;
+  const theme = {red: CNN.red, white: CNN.white, gray: CNN.gray, navy: CNN.navy, font: FONT};
+  const arrowP = ramp(local, 6, 22);
+  const bigText = st ? countUp(st.value, ramp(local, 4, 34)) : "";
+  return (
+    <div style={{position: "absolute", left: x, top: y, width: w, height: h, opacity: a}}>
+      {chart ? (
+        <div style={{height: titleH, background: CNN.red, display: "flex", alignItems: "center", padding: "0 32px", justifyContent: "space-between"}}>
+          <span style={{fontFamily: FONT, fontSize: Math.min(44, fitSize(chart.title, w - 200, 44, 26)), fontWeight: 800, color: CNN.white, whiteSpace: "nowrap", letterSpacing: -0.5}}>{chart.title}</span>
+          {shot.arrow ? <Arrow dir={shot.arrow} size={46} color={CNN.white} p={arrowP} /> : null}
+        </div>
+      ) : null}
+      {showBig && st ? (
+        <div style={{height: bigH, display: "flex", alignItems: "center", justifyContent: "center", gap: 28, color: CNN.white, fontFamily: FONT}}>
+          {shot.arrow ? <Arrow dir={shot.arrow} size={190} color={CNN.red} p={arrowP} /> : null}
+          <div style={{textAlign: "left"}}>
+            <div style={{fontSize: fitSize(bigText, w - (shot.arrow ? 300 : 80), 220, 100), fontWeight: 800, lineHeight: 1.05, letterSpacing: -4, textShadow: shadow}}>{bigText}</div>
+            <div style={{fontSize: 40, fontWeight: 700, color: CNN.gray}}>{st.label}{st.delta ? ` · ${st.delta}` : ""}</div>
+          </div>
+        </div>
+      ) : null}
+      {chart ? (
+        <div style={{position: "relative", height: h - titleH - bigH, borderBottom: `8px solid ${CNN.white}`, boxSizing: "border-box"}}>
+          <EchartsSvg kind={chart.kind} chart={chart} w={w} h={h - titleH - bigH - 8} g={ramp(local, 4, 38)} theme={theme} />
+          {!showBig && shot.arrow ? <div style={{position: "absolute", right: 36, top: 24}}><Arrow dir={shot.arrow} size={150} color={CNN.red} p={arrowP} /></div> : null}
+        </div>
+      ) : (
+        <div style={{height: h, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 36, color: CNN.white, fontFamily: FONT, textAlign: "center"}}>
+          <div style={{background: CNN.red, padding: "10px 40px", fontSize: 64, fontWeight: 800}}>출처</div>
+          <div style={{fontSize: 84, fontWeight: 800, lineHeight: 1.25, letterSpacing: -2}}>KIEP</div>
+          <div style={{fontSize: 84, fontWeight: 800, lineHeight: 1.25, letterSpacing: -2}}>한국은행</div>
+          <div style={{fontSize: 44, fontWeight: 700, color: CNN.gray}}>{props.source || ""}</div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+/** 실사 훅 컷 큰 카운팅 숫자. */
+const HeroNumber: React.FC<{shot: NewsShot; y: number; w: number; local: number}> = ({shot, y, w, local}) => {
+  const st = shot.stats?.[0];
+  if (!st) return null;
+  const a = ramp(local, 2, 14);
+  const t = countUp(st.value, ramp(local, 4, 36));
+  return (
+    <div style={{position: "absolute", left: 0, top: y, width: w, textAlign: "center", opacity: a, fontFamily: FONT, color: CNN.white, transform: `scale(${0.92 + 0.08 * a})`}}>
+      <div style={{fontSize: fitSize(t, w - 120, 330, 160), fontWeight: 800, lineHeight: 1, letterSpacing: -8, textShadow: "0 6px 28px rgba(0,0,0,0.85)"}}>{t}</div>
+      <div style={{display: "inline-block", marginTop: 10, background: CNN.red, padding: "6px 30px", fontSize: 46, fontWeight: 800}}>{st.label}{st.delta ? ` · ${st.delta}` : ""}</div>
+    </div>
+  );
+};
+
 export const StoryGenNewsCnn: React.FC<NewsProps> = (props) => {
   const frame = useCurrentFrame();
   const video = useVideoConfig();
@@ -95,7 +167,7 @@ export const StoryGenNewsCnn: React.FC<NewsProps> = (props) => {
   const tickY = H - (wide ? 70 : 190);
   const tickH = 68;
   const lowY = tickY - 8 - (wide ? 190 : 290);
-  const credit = (shot?.source || "").trim();
+  const credit = shot?.layout === "data" ? "" : (shot?.source || "").trim();
   const speed = 3;
   const tickText = tickerItems.join("      ●      ");
   const unitW = Math.max(1, textWidth(tickText, 32) * 1.06 + 160);
@@ -115,7 +187,13 @@ export const StoryGenNewsCnn: React.FC<NewsProps> = (props) => {
       </div>
       <div style={{position: "absolute", right: m, top: 96, height: 64, display: "flex", alignItems: "center", background: "rgba(10,26,47,0.88)", borderLeft: `8px solid ${CNN.red}`, padding: "0 22px", color: CNN.white, fontSize: 30, fontWeight: 800}}>{props.brand || ""}</div>
 
-      {chart ? <BroadcastChart chart={chart} x={m} y={lowY - (wide ? 330 : 560)} w={W - m * 2} h={wide ? 320 : 520} local={local} /> : null}
+      {shot?.layout === "data" ? (
+        <DataPanel shot={shot} chart={chart} x={0} y={wide ? 180 : 190} w={W} h={lowY - (wide ? 180 : 190) - 24} local={local} props={props} />
+      ) : shot?.bigNumber ? (
+        <HeroNumber shot={shot} y={wide ? 200 : 360} w={W} local={local} />
+      ) : chart ? (
+        <BroadcastChart chart={chart} x={m} y={lowY - (wide ? 330 : 560)} w={W - m * 2} h={wide ? 320 : 520} local={local} />
+      ) : null}
 
       {/* 로어 서드: 레드 라벨 → 화이트 헤드라인 바 → 네이비 서브 바 */}
       <div style={{position: "absolute", left: m, bottom: H - (tickY - 40), width: W - m * 2, opacity: barA, transform: `translateY(${30 * (1 - barA)}px)`}}>

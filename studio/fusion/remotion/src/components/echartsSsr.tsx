@@ -22,6 +22,8 @@ export const renderChartSvg = (kind: SsrKind, chart: NewsChart, w: number, h: nu
   const base = {animation: false, backgroundColor: "transparent", textStyle: {fontFamily: t.font}};
   const fmt = (v: number) => `${Number.isInteger(v) ? v : +v.toFixed(2)}${unit}`;
   const max = Math.max(...s.map((x) => x.value), 0.0001);
+  const k = Math.max(1, h / 520); // 큰 패널(데이터 컷)에서는 글자·막대 굵기를 키운다
+  const dm = Math.min(w, h);
   let option: any;
   if (kind === "donut") {
     const total = s.reduce((a, x) => a + x.value, 0) || 1;
@@ -29,11 +31,11 @@ export const renderChartSvg = (kind: SsrKind, chart: NewsChart, w: number, h: nu
     option = {
       ...base,
       graphic: [
-        {type: "text", left: "center", top: "38%", style: {text: `${(+(lead.value / total * 100).toFixed(1) * g).toFixed(1)}%`, fill: t.white, font: `800 ${Math.round(h * 0.2)}px ${t.font}`, textAlign: "center"}},
-        {type: "text", left: "center", top: "62%", style: {text: lead.label, fill: t.gray, font: `700 ${Math.round(h * 0.075)}px ${t.font}`, textAlign: "center"}},
+        {type: "text", left: "center", top: "38%", style: {text: `${(+(lead.value / total * 100).toFixed(1) * g).toFixed(1)}%`, fill: t.white, font: `800 ${Math.round(dm * 0.17)}px ${t.font}`, textAlign: "center"}},
+        {type: "text", left: "center", top: "62%", style: {text: lead.label, fill: t.gray, font: `700 ${Math.round(dm * 0.06)}px ${t.font}`, textAlign: "center"}},
       ],
       series: [{
-        type: "pie", radius: ["62%", "92%"], center: ["50%", "50%"], startAngle: 90, clockwise: true, silent: true,
+        type: "pie", radius: ["60%", "96%"], center: ["50%", "50%"], startAngle: 90, clockwise: true, silent: true,
         label: {show: false}, labelLine: {show: false}, itemStyle: {borderColor: t.navy, borderWidth: 4},
         data: [
           ...s.map((x, i) => ({name: x.label, value: x.value * (i === 0 ? g : 1), itemStyle: {color: i === 0 ? t.red : "rgba(255,255,255,0.22)"}})),
@@ -48,11 +50,11 @@ export const renderChartSvg = (kind: SsrKind, chart: NewsChart, w: number, h: nu
       xAxis: {type: "value", show: false, min: 0, max: total},
       yAxis: {type: "category", show: false, data: ["합계"]},
       series: s.map((x, i) => ({
-        type: "bar", stack: "t", silent: true, barWidth: h * 0.3, name: x.label, data: [x.value * g],
+        type: "bar", stack: "t", silent: true, barWidth: Math.min(h * 0.3, 420), name: x.label, data: [x.value * g],
         itemStyle: {color: i === 0 ? t.red : t.white},
-        label: {show: g > 0.6, position: "inside", formatter: `${x.label} ${fmt(x.value)}`, color: i === 0 ? t.white : t.navy, fontWeight: 800, fontSize: Math.round(h * 0.085), fontFamily: t.font},
+        label: {show: g > 0.6, position: "inside", formatter: `${x.label}\n${fmt(x.value)}`, color: i === 0 ? t.white : t.navy, fontWeight: 800, fontSize: Math.round(Math.min(h * 0.085, w * 0.05)), fontFamily: t.font},
       })),
-      graphic: [{type: "text", left: "center", top: "6%", style: {text: `합계 약 ${(+total.toFixed(2) * g).toFixed(1)}${unit}`, fill: t.white, font: `800 ${Math.round(h * 0.13)}px ${t.font}`, textAlign: "center"}}],
+      graphic: [{type: "text", left: "center", top: "6%", style: {text: `합계 약 ${(+total.toFixed(2) * g).toFixed(1)}${unit}`, fill: t.white, font: `800 ${Math.round(Math.min(h * 0.13, w * 0.075))}px ${t.font}`, textAlign: "center"}}],
     };
   } else if (kind === "line") {
     const pos = g * (s.length - 1);
@@ -61,22 +63,22 @@ export const renderChartSvg = (kind: SsrKind, chart: NewsChart, w: number, h: nu
     option = {
       ...base,
       grid: {left: 30, right: w * 0.26, top: 30, bottom: 56},
-      xAxis: {type: "category", data: s.map((x) => x.label), boundaryGap: false, axisLine: {lineStyle: {color: t.gray, opacity: 0.4}}, axisTick: {show: false}, axisLabel: {color: t.gray, fontWeight: 700, fontSize: 28, fontFamily: t.font}},
+      xAxis: {type: "category", data: s.map((x) => x.label), boundaryGap: false, axisLine: {lineStyle: {color: t.gray, opacity: 0.4}}, axisTick: {show: false}, axisLabel: {color: t.gray, fontWeight: 700, fontSize: 28 * k, fontFamily: t.font}},
       yAxis: {type: "value", show: false, min: Math.min(...s.map((x) => x.value)) - 0.5, max},
-      series: [{type: "line", silent: true, data, lineStyle: {color: t.white, width: 10, cap: "round"}, symbolSize: 26, itemStyle: {color: t.red, borderColor: t.white, borderWidth: 5},
+      series: [{type: "line", silent: true, data, lineStyle: {color: t.white, width: 10 * k, cap: "round"}, symbolSize: 26 * k, itemStyle: {color: t.red, borderColor: t.white, borderWidth: 5},
         showSymbol: true, endLabel: {show: false}}],
-      graphic: [{type: "text", right: 24, top: "36%", style: {text: `${(s[last].value >= 0 && unit === "%p" ? "+" : "")}${fmt(+(data[last] as number).toFixed(1))}`, fill: t.white, font: `800 52px ${t.font}`, textAlign: "right"}}],
+      graphic: [{type: "text", right: 24, top: "36%", style: {text: `${(s[last].value >= 0 && unit === "%p" ? "+" : "")}${fmt(+(data[last] as number).toFixed(1))}`, fill: t.white, font: `800 ${Math.round(52 * k)}px ${t.font}`, textAlign: "right"}}],
     };
   } else {
     const n = Math.min(4, s.length);
     option = {
       ...base,
-      grid: {left: 220, right: 230, top: 24, bottom: 24},
+      grid: {left: 220 * k, right: 230 * k, top: 24, bottom: 24},
       xAxis: {type: "value", show: false, min: 0, max},
-      yAxis: {type: "category", inverse: true, data: s.slice(0, n).map((x) => x.label), axisLine: {show: false}, axisTick: {show: false}, axisLabel: {color: t.white, fontWeight: 700, fontSize: 34, fontFamily: t.font, width: 200, overflow: "truncate"}},
-      series: [{type: "bar", silent: true, barWidth: Math.min(70, (h - 48) / n * 0.62), showBackground: true, backgroundStyle: {color: "rgba(255,255,255,0.1)"},
+      yAxis: {type: "category", inverse: true, data: s.slice(0, n).map((x) => x.label), axisLine: {show: false}, axisTick: {show: false}, axisLabel: {color: t.white, fontWeight: 700, fontSize: 34 * k, fontFamily: t.font, width: 200 * k, overflow: "truncate"}},
+      series: [{type: "bar", silent: true, barWidth: Math.min(70 * k, (h - 48) / n * 0.62), showBackground: true, backgroundStyle: {color: "rgba(255,255,255,0.1)"},
         data: s.slice(0, n).map((x, i) => ({value: x.value * clamp(g * 1.25 - i * 0.08), itemStyle: {color: x.value === max ? t.red : t.white}})),
-        label: {show: true, position: "right", color: t.white, fontWeight: 800, fontSize: 46, fontFamily: t.font, formatter: (p: any) => fmt(+(+p.value).toFixed(1))}}],
+        label: {show: true, position: "right", color: t.white, fontWeight: 800, fontSize: 46 * k, fontFamily: t.font, formatter: (p: any) => fmt(+(+p.value).toFixed(1))}}],
     };
   }
   const chartInst = echarts.init(null as any, null, {renderer: "svg", ssr: true, width: w, height: h});

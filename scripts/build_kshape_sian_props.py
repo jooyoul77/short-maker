@@ -54,6 +54,16 @@ _K = {"S1": "bar", "S2": "donut", "S3": "line", "S4": "stack", "S5": "bar"}  # E
 for _s in shots:
     if _s.get("chart") and _s["id"] in _K:
         _s["chart"]["kind"] = _K[_s["id"]]
+# 디렉팅(2026-12-20): 실사는 S1·S3 훅/현장 컷만, 나머지는 사진 없이 데이터 꽉 채움
+_L = {"S1": {"layout": "hero", "bigNumber": True}, "S3": {"layout": "hero"},
+      "S2": {"layout": "data", "arrow": "up"}, "S4": {"layout": "data", "arrow": "up"},
+      "S5": {"layout": "data", "arrow": "up"}, "S6": {"layout": "data"}}
+for _s in shots:
+    _s.update(_L[_s["id"]])
+    if _s["layout"] == "data":
+        _s["photo"] = "graphic"
+        _s["background"] = {"kind": "still", "asset": None}
+        _s["source"] = ""
 out = R / "docs/reports/sian_stills_20261220/props.json"
 out.write_text(json.dumps(P, ensure_ascii=False, indent=1), encoding="utf-8")
 print(out)

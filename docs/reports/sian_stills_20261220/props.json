@@ -146,7 +146,9 @@
    },
    "line": "",
    "subtitle": null,
-   "source": "Martin Pueschel Eastberliner · CC BY-SA 3.0 · Wikimedia Commons"
+   "source": "Martin Pueschel Eastberliner · CC BY-SA 3.0 · Wikimedia Commons",
+   "layout": "hero",
+   "bigNumber": true
   },
   {
    "index": 1,
@@ -184,18 +186,16 @@
      }
     ]
    },
-   "photo": "real",
+   "photo": "graphic",
    "background": {
     "kind": "still",
-    "asset": "S2",
-    "kenburns": [
-     1,
-     1.06
-    ]
+    "asset": null
    },
    "line": "",
    "subtitle": null,
-   "source": "Marek Ślusarczyk (Tupungato) · CC BY 3.0 · Wikimedia Commons"
+   "source": "",
+   "layout": "data",
+   "arrow": "up"
   },
   {
    "index": 2,
@@ -244,7 +244,8 @@
    },
    "line": "",
    "subtitle": null,
-   "source": "FriedC · CC0 · Wikimedia Commons"
+   "source": "FriedC · CC0 · Wikimedia Commons",
+   "layout": "hero"
   },
   {
    "index": 3,
@@ -288,18 +289,16 @@
      }
     ]
    },
-   "photo": "real",
+   "photo": "graphic",
    "background": {
     "kind": "still",
-    "asset": "S4",
-    "kenburns": [
-     1,
-     1.06
-    ]
+    "asset": null
    },
    "line": "",
    "subtitle": null,
-   "source": "LauiADOAU 22523 · CC BY-SA 4.0 · Wikimedia Commons"
+   "source": "",
+   "layout": "data",
+   "arrow": "up"
   },
   {
    "index": 4,
@@ -341,18 +340,16 @@
      }
     ]
    },
-   "photo": "real",
+   "photo": "graphic",
    "background": {
     "kind": "still",
-    "asset": "S5",
-    "kenburns": [
-     1,
-     1.06
-    ]
+    "asset": null
    },
    "line": "",
    "subtitle": null,
-   "source": "Triplec85 · CC BY-SA 4.0 · Wikimedia Commons"
+   "source": "",
+   "layout": "data",
+   "arrow": "up"
   },
   {
    "index": 5,
@@ -368,18 +365,15 @@
    "chiron": "투자 권유 아님",
    "stats": [],
    "chart": null,
-   "photo": "real",
+   "photo": "graphic",
    "background": {
     "kind": "still",
-    "asset": "S6",
-    "kenburns": [
-     1,
-     1.06
-    ]
+    "asset": null
    },
    "line": "",
    "subtitle": null,
-   "source": "New York-air · CC BY-SA 4.0 · Wikimedia Commons"
+   "source": "",
+   "layout": "data"
   }
  ],
  "assets": {

@@ -51,6 +51,12 @@ export type NewsShot = {
   subtitle?: {text: string} | null;
   /** 차트 없는 컷에 띄우는 짧은 키워드 칩(선택). 없으면 chiron을 ' · ' 기준으로 쪼개 쓴다. */
   keywords?: string[];
+  /** CNN 스킨 컷 레이아웃: "hero"=실사 풀블리드(기본), "data"=사진 없이 차트·큰 숫자 화면 꽉 채움. */
+  layout?: "hero" | "data";
+  /** hero 컷에서 차트 패널 대신 stats[0] 큰 카운팅 숫자를 띄운다(CNN 스킨). */
+  bigNumber?: boolean;
+  /** data 컷 방향 화살표(CNN 스킨). */
+  arrow?: "up" | "down";
   /** 컷 종류 라벨 재정의(선택, 예: "3D 디오라마 · 미니어처 컷"). 없으면 photo 기준 기본 라벨. */
   tag?: string | null;
   /** 컷별 출처 줄 재정의(선택). "" 면 그 컷에서 출처 줄을 숨긴다(3D 디오라마 위 글자 겹침 방지). */
