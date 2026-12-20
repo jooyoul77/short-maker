@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7885099503에서 접수)
+
+① 목표: 주열님 승인 — 집 PC Claude Code 현재 버전(`claude --version`)과 `/autocompact` 자동 압축 기준(40만 또는 커스텀 설정 가능 여부)을 확인해 보고한다.
+② 점검 항목:
+  - 현재 설치된 Claude Code CLI 버전 (`2.1.334+` 이상 여부)
+  - 현재 자동 압축(`autocompact`) 설정값·환경변수(`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` 등)로 토큰 절약 최적 설정 가능 여부
+③ 제약: **실행 중인 워커·Prod 설정 강제 변경 금지 (읽기 점검 및 권장 설정 보고까지).**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
