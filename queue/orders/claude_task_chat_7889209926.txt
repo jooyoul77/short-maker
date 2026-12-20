@@ -1,0 +1,20 @@
+# 작업 (GitHub 채팅방 댓글 #7889209926에서 접수)
+
+(`@builderjoshkim` 채널 전체 & 지정 쇼츠 8편 오픈소스 분석·포팅 설계)
+① 목표: 주열님 지시 — 집 PC에 설치된 오픈소스 영상 분석 도구(`reverse-video`·`yt-dlp`·`whisper` 등)와 무료 모델로 아래 지정 8편 및 **`@builderjoshkim` 채널 전체**를 조사·분석하여 우리 공장(`sm/`, 쇼츠·롱폼·블로그·전산실 3D 상면도)에 포팅할 항목과 우선순위를 **`docs/reports/builderjoshkim_channel_audit_20261221.md`**에 정리한다.
+② 역할 분담(토큰 절약 제1원칙):
+  - **1차 조사·추출·초안 작성**: Python(`yt-dlp`) 목록/자막 추출 + **`reverse-video`** + **무료 모델(`ai_gateway`: `NVIDIA NIM` / `Gemini` / `Groq` / 로컬 LLM)**이 전부 담당한다.
+  - **집 PC 클로드**: 1차 조사 결과를 감리하고 우리 공장 적용 가능성·포팅 우선순위·라이선스/4070 12GB 리스크만 검토해 보고한다.
+③ 최우선 지정 8편 (정밀 분석 필수):
+  - `https://youtube.com/shorts/GpqMh6HkFh0` (애니메이션 저장소 15)
+  - `https://youtube.com/shorts/8LSHTR7X4_E` (주열님: "이게 핵심이다")
+  - `https://youtube.com/shorts/jhKZNP7Tl-c` (클로드 컨설팅 스킬 `hire-your-mck` — "대본 시안 만드는데 미친 기술")
+  - `https://youtube.com/shorts/GNzkpEqYsbk` ("대본 검증에 필요하다")
+  - `https://youtube.com/shorts/9lJwz6ddbyg` (블렌더 3D 게임 장면 — 선 그림 2장으로 31분 EEVEE)
+  - `https://youtube.com/shorts/ICeDnEN6uWg` (매그니튜드 `magnitudedev/magnitude` 0원 로컬 LLM)
+  - `https://youtube.com/shorts/o_ZTYeL54sY` (깔아 둘 스킬 5개: `geo-seo-claude`, `superpowers`, `claude-video`, `humanizer`, `hyperframes`)
+  - `https://youtube.com/shorts/pW_AciVgMi8` ("대박 상면도 사용 가능 · 롱폼에 반드시 적용해야 함")
+④ 채널 전체 확장: `https://www.youtube.com/@builderjoshkim` 쇼츠·롱폼 전체 목록을 `yt-dlp --flat-playlist`로 훑어 AI 영상·블렌더·클로드 스킬·자동화 핵심 영상을 빠짐없이 조사해 함께 묶는다.
+⑤ 제약: **읽기 전용 조사 및 포팅 설계서 작성만(설치·Test/Prod 수정·외부 발행 금지).**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
