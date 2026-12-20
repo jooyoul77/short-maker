@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7888121732에서 접수)
+
+① 목표: 주열님 제보 — 텔레그램으로 **같은 영상이 계속 중복 발송**되는 문제를 해결한다.
+② 원인: `tools/telegram_notify.py` 및 `tools/preview_copy.py`에 **발송 이력(해시) 중복 체크가 없어**, `copy_to_preview`나 `send_video`가 여러 번 호출될 때마다 동일 영상을 재발송함.
+③ 수정 사항:
+  - `tools/telegram_notify.py`의 `send_video()`에 **로컬 발송 기록(`studio/.telegram_sent.json` 등, gitignore 대상) `SHA256` 해시 체크**를 추가해, **동일 내용(`SHA256` 일치) 영상은 이미 발송된 경우 건너뛰도록** 막고 단위 테스트 1건 추가 (`--force` 플래그로만 강제 재발송 허용).
+③ 제약: **Test → QA 검증 후 `main` 반영 (Prod 직접 수정 금지, 외부 발행 금지).**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
