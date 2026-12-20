@@ -1,0 +1,8 @@
+# 작업 (GitHub 채팅방 댓글 #7886146261에서 접수)
+
+① 목표: 주열님 승인 — 우선작업 완료 후, `browser-use/video-use`(MIT)의 핵심 패턴 2가지를 우리 무료 환경에 맞게 검토한다.
+② 실행 내용:
+  - `D:\_test_video_use` **Test 경로에만** 읽기 전용으로 클론 (**전역 설치·Prod 변경 금지**)
+  - ① 컷 경계 `timeline_view`(프레임+오디오 파형+단어 라벨 PNG) ② 컷마다 `30ms` 오디오 페이드 패턴을 **유료 ElevenLabs 대신 우리 무료 `faster-whisper`** 기반으로 적용해, `quality_gate`·싱크 자동 수정 루프에 가져올 만한지 보고할 것.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
