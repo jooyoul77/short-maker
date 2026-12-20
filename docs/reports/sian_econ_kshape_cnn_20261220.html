@@ -1,90 +1,68 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>시안 · 고환율 K자형 — CNN 뉴스 스타일 StoryGenNews (2026-12-20)</title>
-<style>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>시안 · 고환율 K자형 — CNN 방송 화면 StoryGenNews v2 (2026-12-20)</title><style>
 body{background:#0b0d12;color:#f2f6fb;font-family:'Malgun Gothic',sans-serif;margin:20px}
 h1{font-size:20px}.note{color:#f6cf55;font-size:13px;line-height:1.6;margin-bottom:14px}
 .row{display:flex;flex-wrap:wrap;gap:16px}.cut{width:270px}
-.f{width:270px;height:480px;background:#070b14;border:1px solid #333;position:relative;overflow:hidden}
-.top{position:absolute;top:0;left:0;right:0;height:30px;background:linear-gradient(90deg,#cc0000 0 34%,#0a1a3a 34%);display:flex;align-items:center;gap:6px;padding:0 8px;z-index:3;font-size:12px}
-.brk{font-weight:900;font-size:15px}.brk2{font-size:9px;letter-spacing:1.5px;font-weight:700;margin-right:auto;margin-left:-2px;opacity:.9}
-.clock{font-size:9px;color:#cfd8e8}
-.photo{position:absolute;top:30px;left:0;right:0;height:196px}
-.photo i{position:absolute;left:6px;bottom:4px;font-size:8px;color:#fff;background:rgba(0,0,0,.6);padding:1px 4px;font-style:normal}
-.hl{position:absolute;top:150px;left:0;right:0;padding:18px 10px 6px;font-size:21px;font-weight:900;line-height:1.2;background:linear-gradient(transparent,rgba(5,8,15,.95) 55%);z-index:2;text-shadow:0 2px 6px #000}
-.hl em{font-style:normal;color:#f6cf55}
-.num{position:absolute;left:0;right:0;text-align:center;font-weight:900}.r{color:#FF5A5F}.g{color:#f6cf55}
-.sub{position:absolute;left:0;right:0;text-align:center;font-size:13px;color:#cfd8e8}
-.chipr,.chipg{position:absolute;left:50%;transform:translateX(-50%);padding:4px 10px;font-size:12px;font-weight:700;white-space:nowrap}
-.chipr{background:#FF5A5F;color:#fff}.chipg{border:1px solid #f6cf55;color:#f6cf55;background:rgba(7,11,20,.8)}
-.chartbox{position:absolute;left:10px;right:10px;display:flex;align-items:center;gap:10px}
-.don{width:130px;height:130px}.legend p{margin:4px 0;font-size:12px}.legend .s{color:#9fb0c3;font-size:11px}.legend u{display:inline-block;width:10px;height:10px;margin-right:5px}
-.big2{position:absolute;top:372px;left:0;right:0;text-align:center;font-size:60px;font-weight:900;color:#FF5A5F}
-.bars{position:absolute;top:298px;left:15px;width:240px;height:105px}
-.arrow{position:absolute;top:236px;left:8px;right:8px;display:flex;align-items:center;justify-content:space-between}
-.arrow span{display:flex;flex-direction:column;font-weight:900}.arrow small{font-size:10px;font-weight:400;color:#9fb0c3}
-.a1{font-size:26px;color:#f6cf55}.a2{font-size:28px;color:#FF5A5F}.ar{font-size:30px;color:#fff}
-.stk{position:absolute;top:340px;left:10px;right:10px;display:flex;height:42px;font-size:12px;font-weight:700}.stk div{display:flex;align-items:center;justify-content:center}
-.two{position:absolute;top:236px;left:8px;right:8px;display:flex;gap:8px}.two>div{flex:1;background:rgba(15,23,35,.9);border:1px solid #2a3a58;padding:8px}
-.two small{display:block;font-size:10px;color:#9fb0c3}.two b{display:block;font-size:26px;margin:4px 0}.two svg{width:100%;height:50px}
-.src{position:absolute;top:240px;left:10px;right:10px;display:flex;gap:8px}.src span{flex:1;text-align:center;border:1px solid #f6cf55;padding:10px 4px;font-size:13px;font-weight:700}
-.disc{position:absolute;top:390px;left:0;right:0;text-align:center;font-size:12px;color:#9fb0c3}
-.tk{position:absolute;bottom:0;left:0;right:0;height:26px;background:#0a1a3a;border-top:2px solid #cc0000;display:flex;align-items:center;font-size:10px;z-index:3;overflow:hidden}
-.tk b{background:#cc0000;padding:6px 8px;margin-right:6px}.mq{white-space:nowrap;color:#e8eef8}
+.f{width:270px;height:480px;position:relative;overflow:hidden;background:#000;font-weight:700}
+.ph{position:absolute;inset:0}
+.ph:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.45) 0,transparent 22%,transparent 55%,rgba(0,0,0,.55) 100%)}
+.slot{position:absolute;left:6px;top:36px;font-size:8px;background:rgba(0,0,0,.65);padding:1px 4px;z-index:4;font-weight:400}
+.live{position:absolute;top:8px;left:8px;z-index:5;display:flex;align-items:center;gap:5px;background:#cc0000;padding:2px 7px;font-size:11px;font-weight:900;letter-spacing:1px}
+.live:before{content:"";width:6px;height:6px;border-radius:50%;background:#fff}
+.tm{position:absolute;top:8px;right:8px;z-index:5;text-align:right;font-size:9px;line-height:1.3;text-shadow:0 1px 3px #000}.tm b{display:block;font-size:11px}
+.panel{position:absolute;left:10px;right:10px;top:70px;height:230px;background:rgba(8,14,28,.78);border:1px solid rgba(255,255,255,.18);border-top:3px solid #cc0000;z-index:3;padding:8px}
+.panel .t{font-size:10px;color:#cfd8e8;font-weight:700;letter-spacing:.5px;position:relative;z-index:1}
+.panel svg{position:absolute;left:0;top:0;width:100%;height:100%}
+.big{position:absolute;left:0;right:0;text-align:center;font-weight:900;text-shadow:0 2px 8px #000}
+.red{color:#ff5a5f}.gold{color:#f6cf55}
+.lt{position:absolute;left:0;right:0;bottom:44px;z-index:6}
+.brk{display:inline-flex;gap:6px;background:#cc0000;padding:3px 10px;font-size:11px;font-weight:900;letter-spacing:1px;margin-left:8px}
+.hb{background:#fff;color:#111;margin:0 8px 0 0;padding:6px 10px;font-size:19px;font-weight:900;line-height:1.2;border-left:6px solid #cc0000}
+.sb{background:#0a1a3a;color:#e8eef8;margin-right:30px;padding:3px 10px;font-size:10px;font-weight:400}
+.tk{position:absolute;bottom:0;left:0;right:0;height:38px;background:#fff;color:#111;z-index:6;display:flex;align-items:stretch;font-size:10px;overflow:hidden}
+.tk b{background:#cc0000;color:#fff;padding:0 8px;display:flex;align-items:center;font-size:11px;white-space:nowrap}
+.tk i{background:#111;color:#fff;font-style:normal;padding:0 7px;display:flex;align-items:center;white-space:nowrap}
+.tk span{padding:0 8px;display:flex;align-items:center;white-space:nowrap;font-weight:700}
 .cap{font-size:12px;color:#9fb0c3;margin-top:6px}.tts{border:1px dashed #555;padding:6px;font-size:12px;margin-top:6px}
 table{border-collapse:collapse;margin-top:22px;font-size:13px}td,th{border:1px solid #333;padding:5px 10px}
 </style></head><body>
-<h1>숫자로 읽는 세상 · 고환율 K자형 양극화 — CNN 뉴스 스타일 StoryGenNews 시안 (목업, 렌더 아님)</h1>
-<div class="note">구형 econ_cartoon 렌더(econ_kshape_20261220_final.mp4) 폐기 → 대체 시안. 카툰·아바타 캐릭터 없음.<br>
-구성: 상단 속보(레드)·다크네이비 헤더 / 하단 LIVE 티커 / 실사 사진·영상 슬롯 + 고밀도 차트. 사진 슬롯은 실제 소재 자리를 나타낸 그라데이션이며 실제 사진이 아님.<br>
-수치(91.1% · 식료품 +6.6%p · 가계 3.3조+기업 3.6~3.7조=약 7조 원)는 2차 검증값. 성우 ko-kr-podcaster-4. 점선 박스 = 음성 대본(화면 자막 아님). 실렌더·approve·발행 없음.</div>
-<div class="row">
-<div class="cut"><div class="f">
-<div class="top"><span class="brk">속보</span><span class="brk2">BREAKING</span><span class="clock">12.20 · K자형 양극화</span></div>
-<div class="photo" style="background:radial-gradient(ellipse at 30% 30%,#3a5a8a,transparent 60%),linear-gradient(160deg,#10203a,#05080f)"><i>실사 영상: 컨테이너 항만 / 환율 전광판</i></div>
-<div class="hl">고환율,<br>반도체만 웃는다</div>
-<div class="num r" style="top:236px;font-size:78px">91.1%</div><div class="sub" style="top:330px">내수 업종 원가 부담 우세</div><div class="chipr" style="top:366px">▲ 환율 10% 시나리오</div>
-<div class="tk"><b>LIVE</b><span class="mq">고환율 · 내수 업종 45개 중 41개 원가 부담 우세 · 출처 대외경제정책연구원 · 투자 권유 아님</span></div>
-</div><div class="cap">S1 · 훅 · 0~5초(+징글 2초)</div><div class="tts">환율이 오르면 반도체만 웃습니다. 나머지는 울상입니다.</div></div>
-<div class="cut"><div class="f">
-<div class="top"><span class="brk">속보</span><span class="brk2">BREAKING</span><span class="clock">12.20 · K자형 양극화</span></div>
-<div class="photo" style="background:radial-gradient(ellipse at 30% 30%,#6a4a2a,transparent 60%),linear-gradient(160deg,#1b1410,#05080f)"><i>실사 사진: 제조 공장·물류 현장 (흐림 배경)</i></div>
-<div class="hl">내수 업종 <em>10곳 중 9곳</em>이<br>원가 부담 더 크다</div>
-<div class="chartbox" style="top:230px"><svg viewBox="0 0 120 120" class="don"><circle cx="60" cy="60" r="46" fill="none" stroke="#1c2a44" stroke-width="18"/><circle cx="60" cy="60" r="46" fill="none" stroke="#FF5A5F" stroke-width="18" stroke-dasharray="263.3 289" transform="rotate(-90 60 60)"/><text x="60" y="68" text-anchor="middle" fill="#fff" font-size="22" font-weight="900">91.1%</text></svg><div class="legend"><p><u style="background:#FF5A5F"></u>원가 부담 우세 <b>41개</b></p><p><u style="background:#1c2a44"></u>그 외 <b>4개</b></p><p class="s">45개 업종 중</p></div></div><div class="big2">91.1%</div>
-<div class="tk"><b>LIVE</b><span class="mq">출처 · 대외경제정책연구원(KIEP) '고환율의 산업별 파급효과' · 업종 개수 기준 비율</span></div>
-</div><div class="cap">S2 · 91.1% 도넛 · 5~15초</div><div class="tts">대외경제정책연구원 분석입니다. 고환율일 때 내수 업종 사십오 개 중 사십일 개, 구십일 점 일 퍼센트에서 원가 부담이 더 큽니다.</div></div>
-<div class="cut"><div class="f">
-<div class="top"><span class="brk">속보</span><span class="brk2">BREAKING</span><span class="clock">12.20 · K자형 양극화</span></div>
-<div class="photo" style="background:radial-gradient(ellipse at 30% 30%,#7a8a3a,transparent 60%),linear-gradient(160deg,#16200f,#05080f)"><i>실사 사진: 마트 장바구니·진열대 (글자·손 클로즈업 금지)</i></div>
-<div class="hl">식료품 원가 압력<br>2022→2025 누적</div>
-<div class="num r" style="top:226px;font-size:70px">+6.6%p</div><svg viewBox="0 0 240 130" class="bars"><line x1="10" y1="118" x2="230" y2="118" stroke="#456"/><rect x="30" y="98" width="38" height="20" fill="#2a3a58"/><rect x="88" y="78" width="38" height="40" fill="#34476b"/><rect x="146" y="56" width="38" height="62" fill="#4a6190"/><rect x="190" y="14" width="40" height="104" fill="#FF5A5F"/><text x="49" y="94" fill="#9fb0c3" font-size="9" text-anchor="middle">22</text><text x="107" y="74" fill="#9fb0c3" font-size="9" text-anchor="middle">23</text><text x="165" y="52" fill="#9fb0c3" font-size="9" text-anchor="middle">24</text><text x="210" y="10" fill="#FF5A5F" font-size="11" font-weight="900" text-anchor="middle">25</text></svg><div class="chipg" style="top:408px">누적 · 환율 10% 시나리오 아님</div>
-<div class="tk"><b>LIVE</b><span class="mq">식료품 +6.6%p · 장바구니 물가 체감 · 출처 대외경제정책연구원</span></div>
-</div><div class="cap">S3 · 식료품 +6.6%p · 15~26초</div><div class="tts">식료품은 이천이십이 년부터 이천이십오 년까지 원가 압력이 누적으로 육 점 육 퍼센트포인트 쌓였습니다. 장바구니에서 바로 느끼는 숫자입니다.</div></div>
-<div class="cut"><div class="f">
-<div class="top"><span class="brk">속보</span><span class="brk2">BREAKING</span><span class="clock">12.20 · K자형 양극화</span></div>
-<div class="photo" style="background:radial-gradient(ellipse at 30% 30%,#8a3a3a,transparent 60%),linear-gradient(160deg,#1f0d10,#05080f)"><i>실사 영상: 은행 창구·대출 상담 (얼굴 비식별)</i></div>
-<div class="hl">기준금리 올리면<br>이자 부담은?</div>
-<div class="arrow"><span class="a1">0.25%p<small>기준금리 ↑</small></span><span class="ar">➜</span><span class="a2">약 7조 원<small>이자 부담 ↑</small></span></div><div class="stk"><div style="width:48%;background:#f6cf55;color:#111">가계 3.3조</div><div style="width:52%;background:#FF5A5F">기업 3.6~3.7조</div></div><div class="sub" style="top:405px">가계 + 기업 합계 · ~로 봅니다</div>
-<div class="tk"><b>LIVE</b><span class="mq">한국은행 금융안정 설명회 2026-09-22 · 기준금리 +0.25%p 시 가계·기업 이자 부담 약 7조 원</span></div>
-</div><div class="cap">S4 · 0.25%p → 7조 · 26~38초</div><div class="tts">한국은행은 기준금리를 영 점 이십오 퍼센트포인트 올리면, 가계와 기업의 이자 부담이 합쳐서 약 칠조 원 늘어난다고 봅니다.</div></div>
-<div class="cut"><div class="f">
-<div class="top"><span class="brk">속보</span><span class="brk2">BREAKING</span><span class="clock">12.20 · K자형 양극화</span></div>
-<div class="photo" style="background:radial-gradient(ellipse at 30% 30%,#3a3a6a,transparent 60%),linear-gradient(160deg,#0d0d1f,#05080f)"><i>실사 사진: 영수증·계산대 (글자 판독 불가 처리)</i></div>
-<div class="hl">물가↑ + 이자↑<br>= 이중고</div>
-<div class="two"><div><small>식료품 원가</small><b class="r">+6.6%p</b><svg viewBox="0 0 100 36"><polyline points="2,32 25,26 50,20 75,12 98,3" fill="none" stroke="#FF5A5F" stroke-width="3"/></svg></div><div><small>이자 부담</small><b class="g">약 7조 원</b><svg viewBox="0 0 100 36"><polyline points="2,30 25,28 50,22 75,14 98,5" fill="none" stroke="#f6cf55" stroke-width="3"/></svg></div></div><div class="chipr" style="top:392px">이중고</div>
-<div class="tk"><b>LIVE</b><span class="mq">물가 · 이자 동시 부담 · 91.1% · +6.6%p · 7조 원</span></div>
-</div><div class="cap">S5 · 이중고 · 38~46초</div><div class="tts">물건값은 오르고 이자도 늘어납니다. 이중고입니다.</div></div>
-<div class="cut"><div class="f">
-<div class="top"><span class="brk">속보</span><span class="brk2">BREAKING</span><span class="clock">12.20 · K자형 양극화</span></div>
-<div class="photo" style="background:radial-gradient(ellipse at 30% 30%,#2a4a6a,transparent 60%),linear-gradient(160deg,#0a1220,#05080f)"><i>실사 영상: 뉴스룸 스튜디오 톤 마감 컷</i></div>
-<div class="hl">출처는 설명란에서<br>확인하세요</div>
-<div class="src"><span>대외경제정책연구원</span><span>한국은행</span></div><div class="sub" style="top:340px">숫자로 읽는 세상</div><div class="disc">투자 권유가 아닙니다</div>
-<div class="tk"><b>LIVE</b><span class="mq">출처 · 설명란 확인 · 숫자로 읽는 세상 · 구독</span></div>
-</div><div class="cap">S6 · 마무리 · 46~52초</div><div class="tts">출처는 설명란에서 확인하세요. 투자 권유가 아닙니다.</div></div>
-</div>
-<table><tr><th>컷</th><th>시간</th><th>핵심 숫자</th><th>실사 소재</th><th>그래픽</th></tr>
-<tr><td>S1 훅</td><td>0~5s(+징글2s)</td><td>91.1%</td><td>항만 영상</td><td>속보 헤더·큰 숫자</td></tr>
-<tr><td>S2</td><td>5~15s</td><td>91.1% (41/45)</td><td>제조·물류 사진</td><td>도넛 차트</td></tr>
-<tr><td>S3</td><td>15~26s</td><td>+6.6%p</td><td>장바구니 사진</td><td>2022~25 막대</td></tr>
-<tr><td>S4</td><td>26~38s</td><td>0.25%p → 약 7조 원</td><td>은행 영상</td><td>화살표 + 가계/기업 스택바</td></tr>
-<tr><td>S5</td><td>38~46s</td><td>+6.6%p / 7조 원</td><td>계산대 사진</td><td>2분할 추이선</td></tr>
-<tr><td>S6</td><td>46~52s</td><td>출처 배지</td><td>스튜디오 톤 컷</td><td>출처·면책</td></tr></table>
-</body></html>
+<h1>숫자로 읽는 세상 · 고환율 K자형 — CNN 방송 화면 StoryGenNews 시안 v2 (목업, 렌더 아님)</h1>
+<div class="note">v2: 어두운 카드 폐기 → 현장 실사가 화면 100%를 채우는 구조. ① 좌상단 LIVE 레드 뱃지 + 우상단 채널·날짜·장소 ② 하단 로어 서드 = 레드 「속보 · BREAKING NEWS」 띠 + 흰색(#FFF) 박스·굵은 검정(#111) 헤드라인 + 네이비 서브라인 ③ 최하단 흰 뉴스 티커(레드 속보 태그 + 채널 태그 + 스크롤 문구) ④ 인포그래픽은 반투명 다크 패널 위 그리드선·축·수치 라벨 포함.<br>
+배경 그라데이션은 실사 사진·영상 자리 표시(실제 사진 아님). 수치(91.1% · +6.6%p · 가계 3.3조+기업 3.6~3.7조=약 7조 원)는 2차 검증값. 점선 박스 = 음성 대본. 성우 ko-kr-podcaster-4. 실렌더·approve·발행 없음.</div>
+<div class="row"><div class="cut"><div class="f"><div class="ph" style="background:radial-gradient(ellipse at 28% 35%,#4a6a9a,transparent 62%),radial-gradient(ellipse at 80% 70%,#d08a3a,transparent 55%),linear-gradient(160deg,#1a2230,#06090f)"></div><div class="slot">실사 슬롯 · 컨테이너 항만·환율 전광판 영상</div>
+<div class="live">LIVE</div><div class="tm"><b>숫자로 읽는 세상</b>2026.12.20 · 서울</div>
+<div class="panel" style="height:170px"><div class="t">환율 10% 상승 시나리오 · 내수 업종</div><svg viewBox="0 0 250 150"><line x1="20" x2="240" y1="125" y2="125" stroke="rgba(255,255,255,.3)"/><line x1="20" x2="240" y1="30" y2="30" stroke="rgba(255,255,255,.12)"/></svg><div class="big red" style="top:30px;font-size:80px">91.1%</div><div class="big" style="top:128px;font-size:13px">45개 업종 중 41개 원가 부담 우세</div></div>
+<div class="lt"><div class="brk">속보 · BREAKING NEWS</div><div class="hb">고환율, 반도체만 웃는다</div><div class="sb">내수 업종 원가 부담 우세</div></div>
+<div class="tk"><b>속보</b><i>숫자로 읽는 세상</i><span>고환율 · 내수 업종 45개 중 41개 원가 부담 우세 · 출처 KIEP · 투자 권유 아님</span></div></div><div class="cap">S1 · 훅 · 0~5초(+징글 2초)</div><div class="tts">환율이 오르면 반도체만 웃습니다. 나머지는 울상입니다.</div></div><div class="cut"><div class="f"><div class="ph" style="background:radial-gradient(ellipse at 28% 35%,#8a6a3a,transparent 62%),radial-gradient(ellipse at 80% 70%,#3a5a7a,transparent 55%),linear-gradient(160deg,#1a2230,#06090f)"></div><div class="slot">실사 슬롯 · 제조 공장·물류 현장 사진</div>
+<div class="live">LIVE</div><div class="tm"><b>숫자로 읽는 세상</b>2026.12.20 · 세종</div>
+<div class="panel"><div class="t">업종별 원가 부담 · 45개 업종 (개)</div><svg viewBox="0 0 250 210"><line x1="30" x2="250" y1="30" y2="30" stroke="rgba(255,255,255,.16)"/><line x1="30" x2="250" y1="68" y2="68" stroke="rgba(255,255,255,.16)"/><line x1="30" x2="250" y1="105" y2="105" stroke="rgba(255,255,255,.16)"/><line x1="30" x2="250" y1="142" y2="142" stroke="rgba(255,255,255,.16)"/><line x1="30" x2="250" y1="180" y2="180" stroke="rgba(255,255,255,.16)"/>
+<g fill="#9fb0c3" font-size="8"><text x="4" y="34">45</text><text x="4" y="86">30</text><text x="4" y="138">15</text><text x="10" y="190">0</text></g>
+<circle cx="125" cy="108" r="52" fill="none" stroke="#2a3a58" stroke-width="22"/><circle cx="125" cy="108" r="52" fill="none" stroke="#ff5a5f" stroke-width="22" stroke-dasharray="297.6 326.7" transform="rotate(-90 125 108)"/>
+<text x="125" y="115" text-anchor="middle" fill="#fff" font-size="24" font-weight="900">91.1%</text>
+<text x="190" y="60" fill="#ff5a5f" font-size="10">원가 부담 우세 41</text><text x="190" y="165" fill="#9fb0c3" font-size="10">그 외 4</text></svg></div>
+<div class="lt"><div class="brk">속보 · BREAKING NEWS</div><div class="hb">내수 업종 10곳 중 9곳 원가 부담</div><div class="sb">출처 대외경제정책연구원(KIEP) · 업종 개수 기준</div></div>
+<div class="tk"><b>속보</b><i>숫자로 읽는 세상</i><span>출처 KIEP 「고환율의 산업별 파급효과」 · 41/45 = 91.1%</span></div></div><div class="cap">S2 · 91.1% 도넛 · 5~15초</div><div class="tts">대외경제정책연구원 분석입니다. 고환율일 때 내수 업종 사십오 개 중 사십일 개, 구십일 점 일 퍼센트에서 원가 부담이 더 큽니다.</div></div><div class="cut"><div class="f"><div class="ph" style="background:radial-gradient(ellipse at 28% 35%,#7a8a3a,transparent 62%),radial-gradient(ellipse at 80% 70%,#c06a4a,transparent 55%),linear-gradient(160deg,#1a2230,#06090f)"></div><div class="slot">실사 슬롯 · 마트 장바구니·진열대 사진 (글자·손 클로즈업 금지)</div>
+<div class="live">LIVE</div><div class="tm"><b>숫자로 읽는 세상</b>2026.12.20 · 마트 현장</div>
+<div class="panel"><div class="t">식료품 원가 압력 누적 · 2022→2025 (%p)</div><svg viewBox="0 0 250 210"><line x1="30" x2="240" y1="30" y2="30" stroke="rgba(255,255,255,.16)"/><line x1="30" x2="240" y1="70" y2="70" stroke="rgba(255,255,255,.16)"/><line x1="30" x2="240" y1="110" y2="110" stroke="rgba(255,255,255,.16)"/><line x1="30" x2="240" y1="150" y2="150" stroke="rgba(255,255,255,.16)"/><line x1="30" x2="240" y1="170" y2="170" stroke="rgba(255,255,255,.16)"/><g fill="#9fb0c3" font-size="8"><text x="6" y="34">6</text><text x="6" y="74">4</text><text x="6" y="114">2</text><text x="6" y="174">0</text></g><rect x="50" y="140" width="30" height="30" fill="#4a6190"/><text x="65" y="184" fill="#9fb0c3" font-size="9" text-anchor="middle">2022</text><rect x="95" y="100" width="30" height="70" fill="#4a6190"/><text x="110" y="184" fill="#9fb0c3" font-size="9" text-anchor="middle">2023</text><rect x="140" y="55" width="30" height="115" fill="#4a6190"/><text x="155" y="184" fill="#9fb0c3" font-size="9" text-anchor="middle">2024</text><rect x="185" y="30" width="34" height="140" fill="#ff5a5f"/><text x="202" y="184" fill="#ff5a5f" font-size="9" text-anchor="middle" font-weight="900">2025</text><text x="202" y="24" fill="#fff" font-size="12" text-anchor="middle" font-weight="900">+6.6%p</text></svg></div>
+<div class="lt"><div class="brk">속보 · BREAKING NEWS</div><div class="hb">식료품 원가 압력 +6.6%p 누적</div><div class="sb">2022~2025 누적 · 환율 10% 시나리오 아님</div></div>
+<div class="tk"><b>속보</b><i>숫자로 읽는 세상</i><span>식료품 +6.6%p · 장바구니 물가 체감 · 출처 대외경제정책연구원</span></div></div><div class="cap">S3 · 식료품 +6.6%p · 15~26초</div><div class="tts">식료품은 이천이십이 년부터 이천이십오 년까지 원가 압력이 누적으로 육 점 육 퍼센트포인트 쌓였습니다. 장바구니에서 바로 느끼는 숫자입니다.</div></div><div class="cut"><div class="f"><div class="ph" style="background:radial-gradient(ellipse at 28% 35%,#8a3a3a,transparent 62%),radial-gradient(ellipse at 80% 70%,#3a4a7a,transparent 55%),linear-gradient(160deg,#1a2230,#06090f)"></div><div class="slot">실사 슬롯 · 은행 창구·대출 상담 영상 (얼굴 비식별)</div>
+<div class="live">LIVE</div><div class="tm"><b>숫자로 읽는 세상</b>2026.12.20 · 한국은행</div>
+<div class="panel"><div class="t">기준금리 +0.25%p → 이자 부담 (조 원)</div><svg viewBox="0 0 250 210"><line x1="20" x2="240" y1="60" y2="60" stroke="rgba(255,255,255,.16)"/><line x1="20" x2="240" y1="100" y2="100" stroke="rgba(255,255,255,.16)"/><line x1="20" x2="240" y1="140" y2="140" stroke="rgba(255,255,255,.16)"/><line x1="20" x2="240" y1="170" y2="170" stroke="rgba(255,255,255,.16)"/>
+<text x="125" y="58" fill="#ff5a5f" font-size="34" text-anchor="middle" font-weight="900">약 7조 원</text>
+<rect x="20" y="112" width="104" height="36" fill="#f6cf55"/><rect x="124" y="112" width="116" height="36" fill="#ff5a5f"/>
+<text x="72" y="135" text-anchor="middle" fill="#111" font-size="12" font-weight="900">가계 3.3조</text><text x="182" y="135" text-anchor="middle" fill="#fff" font-size="12" font-weight="900">기업 3.6~3.7조</text>
+<g fill="#9fb0c3" font-size="8"><text x="20" y="168">0</text><text x="120" y="168">3.5</text><text x="232" y="168">7</text></g></svg></div>
+<div class="lt"><div class="brk">속보 · BREAKING NEWS</div><div class="hb">기준금리 0.25%p↑, 이자 부담 약 7조 원↑</div><div class="sb">가계 + 기업 합계 · 한은 금융안정 설명회 2026-09-22</div></div>
+<div class="tk"><b>속보</b><i>숫자로 읽는 세상</i><span>한국은행 금융안정 설명회 · 기준금리 +0.25%p 시 가계·기업 이자 부담 약 7조 원</span></div></div><div class="cap">S4 · 0.25%p → 7조 · 26~38초</div><div class="tts">한국은행은 기준금리를 영 점 이십오 퍼센트포인트 올리면, 가계와 기업의 이자 부담이 합쳐서 약 칠조 원 늘어난다고 봅니다.</div></div><div class="cut"><div class="f"><div class="ph" style="background:radial-gradient(ellipse at 28% 35%,#4a4a8a,transparent 62%),radial-gradient(ellipse at 80% 70%,#8a6a4a,transparent 55%),linear-gradient(160deg,#1a2230,#06090f)"></div><div class="slot">실사 슬롯 · 영수증·계산대 사진 (글자 판독 불가 처리)</div>
+<div class="live">LIVE</div><div class="tm"><b>숫자로 읽는 세상</b>2026.12.20 · 가계</div>
+<div class="panel"><div class="t">물가 부담 vs 이자 부담 (추이)</div><svg viewBox="0 0 250 210"><line x1="30" x2="250" y1="30" y2="30" stroke="rgba(255,255,255,.16)"/><line x1="30" x2="250" y1="68" y2="68" stroke="rgba(255,255,255,.16)"/><line x1="30" x2="250" y1="105" y2="105" stroke="rgba(255,255,255,.16)"/><line x1="30" x2="250" y1="142" y2="142" stroke="rgba(255,255,255,.16)"/><line x1="30" x2="250" y1="180" y2="180" stroke="rgba(255,255,255,.16)"/>
+<polyline points="40,160 90,130 140,95 190,62 235,38" fill="none" stroke="#ff5a5f" stroke-width="3"/><polyline points="40,170 90,150 140,118 190,86 235,50" fill="none" stroke="#f6cf55" stroke-width="3"/>
+<circle cx="235" cy="38" r="4" fill="#ff5a5f"/><circle cx="235" cy="50" r="4" fill="#f6cf55"/>
+<text x="40" y="200" fill="#9fb0c3" font-size="8">2022</text><text x="215" y="200" fill="#9fb0c3" font-size="8">2025</text>
+<text x="46" y="24" fill="#ff5a5f" font-size="11" font-weight="900">━ 물가↑ +6.6%p</text><text x="140" y="24" fill="#f6cf55" font-size="11" font-weight="900">━ 이자↑ 약 7조</text></svg></div>
+<div class="lt"><div class="brk">속보 · BREAKING NEWS</div><div class="hb">물가↑ + 이자↑ = 이중고</div><div class="sb">식료품 +6.6%p · 이자 약 7조 원</div></div>
+<div class="tk"><b>속보</b><i>숫자로 읽는 세상</i><span>물가 · 이자 동시 부담 · 91.1% · +6.6%p · 약 7조 원</span></div></div><div class="cap">S5 · 이중고 · 38~46초</div><div class="tts">물건값은 오르고 이자도 늘어납니다. 이중고입니다.</div></div><div class="cut"><div class="f"><div class="ph" style="background:radial-gradient(ellipse at 28% 35%,#2a5a8a,transparent 62%),radial-gradient(ellipse at 80% 70%,#6a6a7a,transparent 55%),linear-gradient(160deg,#1a2230,#06090f)"></div><div class="slot">실사 슬롯 · 뉴스룸 스튜디오 톤 마감 컷</div>
+<div class="live">LIVE</div><div class="tm"><b>숫자로 읽는 세상</b>2026.12.20 · 마감</div>
+<div class="panel" style="height:150px"><div class="t">데이터 출처</div><svg viewBox="0 0 250 130"><rect x="14" y="36" width="104" height="48" fill="none" stroke="#f6cf55" stroke-width="2"/><rect x="132" y="36" width="104" height="48" fill="none" stroke="#f6cf55" stroke-width="2"/>
+<text x="66" y="65" fill="#f6cf55" font-size="11" text-anchor="middle" font-weight="900">대외경제정책연구원</text><text x="184" y="65" fill="#f6cf55" font-size="11" text-anchor="middle" font-weight="900">한국은행</text><text x="125" y="115" fill="#cfd8e8" font-size="11" text-anchor="middle">투자 권유가 아닙니다</text></svg></div>
+<div class="lt"><div class="brk">속보 · BREAKING NEWS</div><div class="hb">출처는 설명란에서 확인하세요</div><div class="sb">숫자로 읽는 세상 · 투자 권유 아님</div></div>
+<div class="tk"><b>속보</b><i>숫자로 읽는 세상</i><span>출처 KIEP·한국은행 · 설명란 확인 · 숫자로 읽는 세상 · 구독</span></div></div><div class="cap">S6 · 마무리 · 46~52초</div><div class="tts">출처는 설명란에서 확인하세요. 투자 권유가 아닙니다.</div></div></div><table><tr><th>컷</th><th>시간</th><th>핵심 숫자</th><th>현장 실사(전체 배경)</th><th>인포그래픽 패널</th></tr><tr><td>S1</td><td>0~5s(+징글2s)</td><td>91.1%</td><td>항만 영상</td><td>큰 숫자 패널</td></tr><tr><td>S2</td><td>5~15s</td><td>91.1%(41/45)</td><td>제조·물류 사진</td><td>도넛+그리드·축</td></tr><tr><td>S3</td><td>15~26s</td><td>+6.6%p</td><td>장바구니 사진</td><td>막대+Y축 눈금</td></tr><tr><td>S4</td><td>26~38s</td><td>0.25%p→약 7조 원</td><td>은행 영상</td><td>스택바+축</td></tr><tr><td>S5</td><td>38~46s</td><td>+6.6%p / 7조 원</td><td>계산대 사진</td><td>2선 추이+그리드</td></tr><tr><td>S6</td><td>46~52s</td><td>출처</td><td>스튜디오 톤 컷</td><td>출처 배지</td></tr></table></body></html>

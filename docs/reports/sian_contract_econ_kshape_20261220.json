@@ -1,0 +1,211 @@
+{
+  "_status": "draft",
+  "_note": "시안 전용 계약서 초안 v2 (CNN 방송 화면 레이아웃). 실렌더·approve·외부 발행 금지.",
+  "id": "econ_kshape_cnn_20261220",
+  "renderer": "StoryGenNews",
+  "style": "cnn_news",
+  "character_allowed": false,
+  "tts": "ko-kr-podcaster-4",
+  "tts_fallback": "Edge SunHi +15%·+3Hz",
+  "format": {
+    "aspect": "9:16",
+    "width": 1080,
+    "height": 1920,
+    "target_sec": "48~52",
+    "jingle_sec": 2
+  },
+  "sian_html": "docs/reports/sian_econ_kshape_cnn_20261220.html",
+  "facts_report": "docs/reports/econ_kshape_sian_20261220.md",
+  "constraints": {
+    "real_render": false,
+    "approve": false,
+    "publish": false
+  },
+  "required_per_cut": [
+    "chart",
+    "real_media"
+  ],
+  "cuts": [
+    {
+      "id": "S1",
+      "role": "hook",
+      "start": 0,
+      "end": 5,
+      "screen_text": "고환율, 반도체만 웃는다",
+      "chart": {
+        "type": "big_number",
+        "value": "91.1%",
+        "points": 1
+      },
+      "real_media": {
+        "slot": "항만·환율 전광판 영상",
+        "kind": "video",
+        "source": null,
+        "required": true
+      },
+      "tts_text": "환율이 오르면 반도체만 웃습니다. 나머지는 울상입니다."
+    },
+    {
+      "id": "S2",
+      "role": "fact1",
+      "start": 5,
+      "end": 15,
+      "screen_text": "내수 업종 91.1% 원가 부담 우세",
+      "chart": {
+        "type": "donut",
+        "value": "91.1%",
+        "detail": "41/45",
+        "points": 1
+      },
+      "real_media": {
+        "slot": "제조·물류 현장 사진",
+        "kind": "photo",
+        "source": null,
+        "required": true
+      },
+      "tts_text": "대외경제정책연구원 분석입니다. 고환율일 때 내수 업종 사십오 개 중 사십일 개, 구십일 점 일 퍼센트에서 원가 부담이 더 큽니다."
+    },
+    {
+      "id": "S3",
+      "role": "feel",
+      "start": 15,
+      "end": 26,
+      "screen_text": "식료품 누적 +6.6%p",
+      "chart": {
+        "type": "bar",
+        "series": "2022~2025",
+        "value": "+6.6%p",
+        "points": 1
+      },
+      "real_media": {
+        "slot": "장바구니 사진(글자·AI 손 클로즈업 금지)",
+        "kind": "photo",
+        "source": null,
+        "required": true
+      },
+      "tts_text": "식료품은 이천이십이 년부터 이천이십오 년까지 원가 압력이 누적으로 육 점 육 퍼센트포인트 쌓였습니다. 장바구니에서 바로 느끼는 숫자입니다."
+    },
+    {
+      "id": "S4",
+      "role": "fact2",
+      "start": 26,
+      "end": 38,
+      "screen_text": "기준금리 0.25%p↑ → 이자 약 7조 원↑",
+      "chart": {
+        "type": "stacked_bar",
+        "value": "약 7조 원",
+        "parts": {
+          "가계": "3.3조",
+          "기업": "3.6~3.7조"
+        },
+        "points": 1
+      },
+      "real_media": {
+        "slot": "은행 영상",
+        "kind": "video",
+        "source": null,
+        "required": true
+      },
+      "tts_text": "한국은행은 기준금리를 영 점 이십오 퍼센트포인트 올리면, 가계와 기업의 이자 부담이 합쳐서 약 칠조 원 늘어난다고 봅니다."
+    },
+    {
+      "id": "S5",
+      "role": "wrap",
+      "start": 38,
+      "end": 46,
+      "screen_text": "물가↑ + 이자↑ = 이중고",
+      "chart": {
+        "type": "dual_line",
+        "labels": [
+          "물가↑",
+          "이자↑"
+        ],
+        "points": 1
+      },
+      "real_media": {
+        "slot": "계산대 사진",
+        "kind": "photo",
+        "source": null,
+        "required": true
+      },
+      "tts_text": "물건값은 오르고 이자도 늘어납니다. 이중고입니다."
+    },
+    {
+      "id": "S6",
+      "role": "outro",
+      "start": 46,
+      "end": 52,
+      "screen_text": "출처 · KIEP, 한국은행 / 투자 권유 아님",
+      "chart": {
+        "type": "source_badge",
+        "sources": [
+          "대외경제정책연구원(KIEP)",
+          "한국은행"
+        ]
+      },
+      "real_media": {
+        "slot": "스튜디오 톤 컷",
+        "kind": "photo",
+        "source": null,
+        "required": true
+      },
+      "tts_text": "출처는 설명란에서 확인하세요. 투자 권유가 아닙니다."
+    }
+  ],
+  "layout": {
+    "background": {
+      "type": "full_bleed_real_media",
+      "coverage_min_pct": 65,
+      "coverage_target_pct": 100,
+      "dark_empty_bg_forbidden": true
+    },
+    "top_left": {
+      "badge": "LIVE",
+      "color": "#CC0000"
+    },
+    "top_right": {
+      "fields": [
+        "channel",
+        "date",
+        "location"
+      ],
+      "channel": "숫자로 읽는 세상"
+    },
+    "lower_third": {
+      "breaking_band": {
+        "text": "속보 · BREAKING NEWS",
+        "bg": "#CC0000",
+        "color": "#FFFFFF"
+      },
+      "headline_box": {
+        "bg": "#FFFFFF",
+        "color": "#111111",
+        "weight": 900,
+        "accent_left": "#CC0000"
+      },
+      "subline": {
+        "bg": "#0A1A3A",
+        "color": "#E8EEF8"
+      }
+    },
+    "ticker": {
+      "bg": "#FFFFFF",
+      "color": "#111111",
+      "tags": [
+        "속보",
+        "숫자로 읽는 세상"
+      ],
+      "scroll": true
+    },
+    "infographic_panel": {
+      "bg": "rgba(8,14,28,0.78)",
+      "border_top": "#CC0000",
+      "require": [
+        "grid_lines",
+        "axis",
+        "value_labels"
+      ],
+      "one_point_per_chart": true
+    }
+  }
+}
