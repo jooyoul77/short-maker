@@ -364,6 +364,13 @@ def validate(d, facts: list[dict], mode: str = "complete", *, natural: bool = Tr
         for j, c in enumerate(b[1]):
             if len(c) > CARD_SOFT[j]:
                 warns.append(f"beats[{i}] 카드{j + 1} {len(c)}자(권장 {CARD_SOFT[j]}자 이하)")
+    if os.environ.get("CLAIM_CHECK") == "1" and not errs:      # #396 Test 한정: 반증 1패스(경고만, 기본 꺼짐)
+        from ai_gateway.claim_check import run_claim_check
+        txt = " ".join([p["title"], *map(str, p["hook"])] + [str(b[0]) for b in p["beats"]])
+        cr = run_claim_check(txt, facts)
+        warns += [f"반증 {f['issue']}: '{f['text']}'" + (f" → {f['fix']}" if f["fix"] else "") for f in cr["flags"]]
+        if cr["table"]:
+            print("[근거 표]\n" + cr["table"])
     if c is None:
         warns.append("149 parse_direct 를 import 하지 못해 자체 스키마만 검증")
     return errs, warns
