@@ -1,0 +1,5 @@
+# 작업 (GitHub 채팅방 댓글 #7886150463에서 접수)
+
+① 목표: 주열님 요청 — 우선작업(BOJ K자형 싱크 수정 및 앞선 검토들) 모두 완료 후, 향후 사내 VM 백업 웹 매뉴얼 포털·관제탑 UI에 `meta/astryx`(MIT, React 19+)를 쓸 수 있는지 집 PC `node -v` / `pnpm -v` 버전만 읽기 전용으로 확인·보고한다. (**설치·변경 금지**)
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
