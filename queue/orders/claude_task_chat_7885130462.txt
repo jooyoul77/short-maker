@@ -1,0 +1,7 @@
+# 작업 (GitHub 채팅방 댓글 #7885130462에서 접수)
+
+① 목표: 주열님 승인 — 집 PC Claude Code의 기존 `.claude/settings.json` 훅 설정을 확인하고, 코드 변경 시 `pytest`·계약서 게이트가 실패하면 **`exit 2`(완료 차단)**를 반환하는 `TaskCompleted`/`Stop` 훅을 **Test 환경**에 안전하게 붙일 수 있는지 점검·보고한다.
+② 주의: 워커 무한 루프 방지를 위해 조건(예: 코드 파일 수정 시에만 실행, 1~2회 제한 등)을 함께 검토할 것.
+③ 제약: **우선순위 작업(BOJ 밀도 K자형 스틸·`short_27` v2/비공개) 처리 후 진행. Prod 훅 강제 변경 금지.**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
