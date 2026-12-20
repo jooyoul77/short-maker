@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7885052489에서 접수)
+
+① 목표: 주열님 승인 — `microsoft/TokenEconomizer`(MIT)를 집 PC Claude Code에 붙였을 때 기존 `RTK`·`CLAUDE.md`와 충돌 없이 토큰 절약 효과가 있는지 먼저 점검하고, 안전하면 **Test 환경**에 설치·적용해 보고한다.
+② 점검·주의사항:
+  - 기존 워커가 꼭 써야 하는 `sm`·`gh`·`git` 도구가 "미사용 도구"로 잘못 숨겨지지 않는지 확인
+  - 기존 `RTK` 및 `CLAUDE.md` 규칙과 중복/충돌 여부 점검 후 안전할 때만 Test 적용
+③ 제약: **Prod 환경 변경·유료 결제·외부 발행 금지.**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
