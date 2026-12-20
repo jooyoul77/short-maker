@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #7881334281에서 접수)
+
+① 목표: 매번 손으로 HTML/SVG 시안을 짜느라 토큰을 쓰거나 실렌더와 어긋나는 문제를 없애기 위해, 아래 **무료 오픈소스 3가지**를 우리 `sm/engines/remotion`(`StoryGenNews`) 시안·차트 표준 도구로 쓸 수 있는지 검토·설계한다(**읽기 전용 검토, 설치/코드 수정/발행 금지**).
+② 검토 대상 (전부 MIT/Apache-2.0 상업 무료):
+  1) **`insightcharts/insightcharts` (Apache-2.0)**: ECharts 6 기반 AI 에이전트용 인포그래픽/차트 프레임워크 (JSON 스펙만 주면 차트·큰 숫자·포스터 HTML/PNG 출력)
+  2) **`apache/echarts` (Apache-2.0)**: 그리드·축·라벨이 살아 있는 방송국급 도넛·막대·스택바·추이선 SVG/Canvas 렌더링 (Remotion 내부 연동 가능 여부)
+  3) **`npx remotion still` (기존 Remotion 내장)**: 별도 HTML 목업 대신 실제 `StoryGenNews` 컴포지션에서 컷별 스틸 PNG 6장을 직접 뽑아 시안으로 쓰는 방식 (시안=실렌더 100% 일치 보장)
+③ 보고: 우리 9:16 CNN 스타일 `StoryGenNews`에 가장 적은 토큰·최고 호환으로 붙일 조합 1안을 추천해 보고한다.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
