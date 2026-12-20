@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #7886214728에서 접수)
+
+① 목표: 주열님 요청 — 우선작업(BOJ K자형 싱크 수정 등) 완료 후, `Jakeschincariol/instagram-agent-skill`(MIT, 0원 로컬 Python 5종 포함)을 `D:\_test_ig_skill` Test 경로에만 읽기 전용으로 받아 우리 `sm/` 파이프라인(유튜브 쇼츠·블로그·떡상 레이더)에 어떻게 활용·이식할 수 있을지 함께 분석·보고한다.
+② 중점 분석 포인트:
+  1. `hookscore.py`·`beats.py`(3초 훅·4초 이상 정지 이탈 경고·루프 엔딩) → 우리 `sm` 한국어 대본/쇼츠 게이트 이식 가치
+  2. `humanize.py`·`detect.py`(AI 워터마크/말투 제거·5중 채점) → 블로그(`base_tone`·4단계) 보강 가치
+  3. `/ig-viral`의 **"채널 평소 중앙값 대비 N배(Outlier) 터진 영상"** 공식 → 우리 `viral_radar` 접목 가능성
+③ 제약: **전역 설치 금지, Prod 변경 금지, 읽기 전용 분석 보고만.**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
