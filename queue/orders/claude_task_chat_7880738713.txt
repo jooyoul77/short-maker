@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #7880738713에서 접수)
+
+① 목표: 주열님 검수용 기본 폴더를 **`D:\shorts_preview\`**로 지정하고 영구 규칙으로 고정한다.
+② 실행 사항:
+  1) `D:\shorts_preview\` 폴더 생성 후, 방금 완료된 `econ_kshape_20261220_final.mp4`, `short_28_real.mp4`, `short_28_real_cover.png`를 이곳에 복사 (기존 `D:\` 루트 복사본은 중복되지 않게 정리하거나 주열님 안내에 맞춤)
+  2) `CLAUDE.md`(또는 워크플로우 기본 규칙)에 **"검수용 완성본(`quality_gate PASS`) 생성 시 항상 `D:\shorts_preview\`에도 기본 복사한다"**를 영구 기본값으로 반영
+  3) 현재 제작 중인 `[26번]` 홈스타 곰팡이싹 실사 쇼츠도 완성 시 `D:\shorts_preview\`에 자동 배치
+③ 제약: 외부 발행·approve 금지. 반영 완료 후 짧은 확인만 보고한다.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
