@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7880020234에서 접수)
+
+① 목표: `docs/reports/econ_kshape_sian_20261220.md`('반도체만 웃는다? 내수 91%는 원가 폭탄')에 **`ko-kr-podcaster-4`(`gemini-3.8-flash-tts`) 음성**과 **`FLUX` 장표**를 연결해 정식 실렌더 및 `quality_gate` 통과까지 완료한다.
+② 반영 사항:
+  - 2차 검증·보정된 수치(`91.1%` · `식료품 +6.6%p` · 한은 `가계 3.3조+기업 3.6~3.7조=7조 원`, `'한 해'` 표현 삭제) 그대로 사용
+  - `--skip-qc` 우회 없이 `quality_gate` 통과(무음·자막 잘림·음량 확인)
+③ 제약: **외부 발행·approve 금지.** 완성 후 길이·LUFS·게이트 결과와 파일 경로(가능하면 구글 드라이브 `shorts-queue/rendered/` 업로드)를 보고한다.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
