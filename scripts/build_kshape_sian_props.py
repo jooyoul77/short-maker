@@ -47,9 +47,13 @@ P.update({"slug": "econ_kshape_20261220", "title": "K자형 고환율·고금리
                      "기준금리 0.25%p↑ 이자 약 7조 원↑", "투자 권유 아님"],
           "format": {**D["format"], "frames": shots[-1]["frames"][1], "duration_s": shots[-1]["end"]},
           "palette": {**D["palette"], "alert": "#CC0000", "down": "#ff5a5a"},
-          "renderer": {"scrim": "light"},
+          "renderer": {"scrim": "light", "skin": "cnn"},
           "layout": {**D["layout"], "chart": [64, 1000, 952, 440], "source": [64, 1446, 952, 40], "stats": [64, 1490, 952, 150]},
           "shots": shots, "assets": assets, "audio": {"file": None, "muted": True}})
+_K = {"S1": "bar", "S2": "donut", "S3": "line", "S4": "stack", "S5": "bar"}  # ECharts SSR 종류
+for _s in shots:
+    if _s.get("chart") and _s["id"] in _K:
+        _s["chart"]["kind"] = _K[_s["id"]]
 out = R / "docs/reports/sian_stills_20261220/props.json"
 out.write_text(json.dumps(P, ensure_ascii=False, indent=1), encoding="utf-8")
 print(out)

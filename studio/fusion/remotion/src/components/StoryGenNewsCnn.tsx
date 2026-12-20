@@ -1,6 +1,7 @@
 import React from "react";
 import {Audio, Img, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig} from "remotion";
 import {FONT} from "../util";
+import {EchartsSvg} from "./echartsSsr";
 import {NewsChart, NewsProps, NewsShot, clamp01, fitHeadline, fitSize, ramp, shotAt, textWidth, transitionFrames} from "../storygenNews";
 
 /**
@@ -60,54 +61,8 @@ const BroadcastChart: React.FC<{chart: NewsChart; x: number; y: number; w: numbe
   const max = Math.max(...series.map((s) => s.value), 0.0001);
   const panelA = ramp(local, 0, 8);
   const unit = chart.unit || "";
-  const body =
-    chart.kind === "line" ? (() => {
-      const iw = w - pad * 2 - 260;
-      const ih = bodyH - pad * 2 - 40;
-      const min = Math.min(...series.map((s) => s.value));
-      const span = Math.max(0.0001, max - min);
-      const pts = series.map((s, i) => [pad + (iw * i) / Math.max(1, series.length - 1), pad + ih - ((s.value - min) / span) * ih] as const);
-      const d = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ");
-      const g = ramp(local, 6, 36);
-      const last = pts[pts.length - 1];
-      const lastV = series[series.length - 1].value;
-      return (
-        <svg width={w} height={bodyH} style={{position: "absolute", left: 0, top: 0}}>
-          <line x1={pad} x2={pad + iw} y1={pad + ih} y2={pad + ih} stroke={CNN.gray} strokeOpacity={0.35} strokeWidth={2} />
-          <path d={d} fill="none" stroke={CNN.white} strokeWidth={10} strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - g} />
-          {g > 0.98 ? <circle cx={last[0]} cy={last[1]} r={16} fill={CNN.red} stroke={CNN.white} strokeWidth={5} /> : null}
-          {pts.map((p, i) => (
-            <text key={i} x={p[0]} y={pad + ih + 40} fill={CNN.gray} fontFamily={FONT} fontSize={28} fontWeight={700} textAnchor={i === 0 ? "start" : "end"}>
-              {series[i].label}
-            </text>
-          ))}
-          <text x={pad + iw + 22} y={last[1] + 14} fill={CNN.white} fontFamily={FONT} fontSize={52} fontWeight={800}>
-            {(lastV >= 0 && unit === "%p" ? "+" : "") + countUp(String(lastV), g)}{unit}
-          </text>
-        </svg>
-      );
-    })() : (
-      <>
-        {series.slice(0, 4).map((s, i) => {
-          const rowH = Math.min(130, (bodyH - pad * 2) / Math.min(4, series.length));
-          const labW = 210;
-          const barMax = w - pad * 2 - labW - 190;
-          const g = ramp(local, 4 + i * 4, 30 + i * 4);
-          const lead = s.value === max;
-          return (
-            <div key={i} style={{position: "absolute", left: pad, top: pad + i * rowH, height: rowH - 14, width: w - pad * 2, display: "flex", alignItems: "center"}}>
-              <div style={{flex: "0 0 auto", width: labW, fontFamily: FONT, fontSize: Math.min(34, fitSize(s.label, labW - 12, 34, 20)), fontWeight: 700, color: CNN.white, whiteSpace: "nowrap"}}>{s.label}</div>
-              <div style={{flex: "0 0 auto", width: barMax, height: rowH - 34, background: "rgba(255,255,255,0.1)"}}>
-                <div style={{width: Math.max(6, (barMax * s.value) / max) * g, height: "100%", background: lead ? CNN.red : CNN.white}} />
-              </div>
-              <div style={{marginLeft: 20, fontFamily: FONT, fontSize: 46, fontWeight: 800, color: CNN.white, whiteSpace: "nowrap"}}>
-                {countUp(String(s.value), g)}{unit}
-              </div>
-            </div>
-          );
-        })}
-      </>
-    );
+  const theme = {red: CNN.red, white: CNN.white, gray: CNN.gray, navy: CNN.navy, font: FONT};
+  const body = <EchartsSvg kind={chart.kind} chart={chart} w={w} h={bodyH} g={ramp(local, 4, 34)} theme={theme} />;
   return (
     <div style={{position: "absolute", left: x, top: y, width: w, height: h, opacity: panelA, transform: `translateX(${-60 * (1 - panelA)}px)`, boxShadow: "0 12px 40px rgba(0,0,0,0.5)"}}>
       <div style={{height: hdrH, background: CNN.red, display: "flex", alignItems: "center", padding: "0 28px"}}>

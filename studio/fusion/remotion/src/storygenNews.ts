@@ -18,7 +18,7 @@ export type NewsStat = {
 export type NewsSeriesPoint = {label: string; value: number};
 
 export type NewsChart = {
-  kind: "line" | "bar";
+  kind: "line" | "bar" | "donut" | "stack";
   title: string;
   unit?: string;
   source?: string;

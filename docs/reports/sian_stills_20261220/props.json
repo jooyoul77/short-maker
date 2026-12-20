@@ -169,7 +169,7 @@
     }
    ],
    "chart": {
-    "kind": "bar",
+    "kind": "donut",
     "title": "내수 업종 45개 분포",
     "unit": "개",
     "source": "KIEP '고환율의 산업별 파급효과'(2026-12)",
@@ -273,7 +273,7 @@
     }
    ],
    "chart": {
-    "kind": "bar",
+    "kind": "stack",
     "title": "기준금리 0.25%p↑ 이자 증가",
     "unit": "조 원",
     "source": "한국은행 금융안정 설명회 2026-09-22",
@@ -397,6 +397,7 @@
  "warnings": [],
  "outDir": null,
  "renderer": {
-  "scrim": "light"
+  "scrim": "light",
+  "skin": "cnn"
  }
 }

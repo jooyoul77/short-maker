@@ -1,5 +1,6 @@
 import React from "react";
 import {FONT} from "../util";
+import {EchartsSvg} from "./echartsSsr";
 import {
   NewsChart,
   NewsPalette,
@@ -285,8 +286,13 @@ export const StoryGenNewsChart: React.FC<{
             <stop offset="100%" stopColor={rgba(p.accent || "#f6cf55", 0.02)} />
           </linearGradient>
         </defs>
-        {n >= 2 && (chart.kind === "bar" ? bars() : line())}
+        {n >= 2 && (chart.kind === "bar" ? bars() : chart.kind === "line" ? line() : null)}
       </svg>
+      {n >= 2 && (chart.kind === "donut" || chart.kind === "stack") ? (
+        <div style={{position: "absolute", left: 0, top: y0 - 20, width: W, height: y1 - y0 + 20}}>
+          <EchartsSvg kind={chart.kind} chart={chart} w={W} h={y1 - y0 + 20} g={ramp(local, 6, 34)} theme={{red: p.alert || "#CC0000", white: p.ink || "#fff", gray: p.sub || "#9fb0c3", navy: p.bg, font: FONT}} />
+        </div>
+      ) : null}
     </div>
   );
 };

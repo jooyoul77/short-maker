@@ -53,7 +53,7 @@ def test_03_default_props_are_contract_shaped():
         assert len(shot["stats"]) <= 4
         chart = shot["chart"]
         if chart:
-            assert chart["kind"] in ("line", "bar")
+            assert chart["kind"] in ("line", "bar", "donut", "stack")
             assert 2 <= len(chart["series"]) <= 24
 
 
