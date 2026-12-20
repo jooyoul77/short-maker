@@ -1,6 +1,6 @@
 {
-  "_status": "draft",
-  "_note": "시안 전용 계약서 초안 v2 (CNN 방송 화면 레이아웃). 실렌더·approve·외부 발행 금지.",
+  "_status": "draft_v3",
+  "_note": "시안 전용 계약서 v3 (CNN 방송 화면 + 실사 수집본 + 화면 연동 대본). 실렌더·approve·발행 금지.",
   "id": "econ_kshape_cnn_20261220",
   "renderer": "StoryGenNews",
   "style": "cnn_news",
@@ -19,7 +19,8 @@
   "constraints": {
     "real_render": false,
     "approve": false,
-    "publish": false
+    "publish": false,
+    "credit_required_per_cut": true
   },
   "required_per_cut": [
     "chart",
@@ -39,11 +40,21 @@
       },
       "real_media": {
         "slot": "항만·환율 전광판 영상",
-        "kind": "video",
-        "source": null,
-        "required": true
+        "kind": "photo",
+        "source": {
+          "path": "docs/reports/sian_assets_kshape_20261220/S1.jpg",
+          "commons_page": "https://commons.wikimedia.org/wiki/File:Busan_Container_Terminal_2006.jpg",
+          "author": "Niels Johannes",
+          "license": "CC BY-SA 4.0",
+          "platform": "Wikimedia Commons"
+        },
+        "required": true,
+        "description": "부산 컨테이너터미널(2006)",
+        "note": "영상 슬롯이었으나 정지 사진으로 대체(켄번즈), 렌더 시 영상 교체 가능",
+        "credit_position": "top_right",
+        "credit_text": "Niels Johannes · CC BY-SA 4.0 · Wikimedia Commons"
       },
-      "tts_text": "환율이 오르면 반도체만 웃습니다. 나머지는 울상입니다."
+      "tts_text": "화면 속 컨테이너가 쌓인 항구, 이 배들이 오가는 값이 환율입니다. 환율이 오르면 반도체만 웃습니다. 나머지는 울상입니다."
     },
     {
       "id": "S2",
@@ -60,10 +71,20 @@
       "real_media": {
         "slot": "제조·물류 현장 사진",
         "kind": "photo",
-        "source": null,
-        "required": true
+        "source": {
+          "path": "docs/reports/sian_assets_kshape_20261220/S2.jpg",
+          "commons_page": "https://commons.wikimedia.org/wiki/File:Hyundai_car_assembly_line.jpg",
+          "author": "User: Anonyme",
+          "license": "CC BY 2.5",
+          "platform": "Wikimedia Commons"
+        },
+        "required": true,
+        "description": "자동차 조립 라인",
+        "note": "",
+        "credit_position": "top_right",
+        "credit_text": "User: Anonyme · CC BY 2.5 · Wikimedia Commons"
       },
-      "tts_text": "대외경제정책연구원 분석입니다. 고환율일 때 내수 업종 사십오 개 중 사십일 개, 구십일 점 일 퍼센트에서 원가 부담이 더 큽니다."
+      "tts_text": "도넛을 보세요. 대외경제정책연구원 분석입니다. 고환율일 때 내수 업종 사십오 개 중 사십일 개, 붉게 찬 구십일 점 일 퍼센트에서 원가 부담이 더 큽니다. 뒤에 보이는 공장 라인이 바로 그런 업종입니다."
     },
     {
       "id": "S3",
@@ -80,10 +101,20 @@
       "real_media": {
         "slot": "장바구니 사진(글자·AI 손 클로즈업 금지)",
         "kind": "photo",
-        "source": null,
-        "required": true
+        "source": {
+          "path": "docs/reports/sian_assets_kshape_20261220/S3.jpg",
+          "commons_page": "https://commons.wikimedia.org/wiki/File:KoreanVeggieMarket-Seoul-area-night-June9-2007.jpg",
+          "author": "Nesnad",
+          "license": "CC BY-SA 3.0",
+          "platform": "Wikimedia Commons"
+        },
+        "required": true,
+        "description": "서울 야간 청과 시장",
+        "note": "",
+        "credit_position": "top_right",
+        "credit_text": "Nesnad · CC BY-SA 3.0 · Wikimedia Commons"
       },
-      "tts_text": "식료품은 이천이십이 년부터 이천이십오 년까지 원가 압력이 누적으로 육 점 육 퍼센트포인트 쌓였습니다. 장바구니에서 바로 느끼는 숫자입니다."
+      "tts_text": "시장 좌판 앞에서 막대가 해마다 올라갑니다. 식료품은 이천이십이 년부터 이천이십오 년까지 원가 압력이 누적으로 육 점 육 퍼센트포인트, 마지막 붉은 막대만큼 쌓였습니다."
     },
     {
       "id": "S4",
@@ -102,11 +133,21 @@
       },
       "real_media": {
         "slot": "은행 영상",
-        "kind": "video",
-        "source": null,
-        "required": true
+        "kind": "photo",
+        "source": {
+          "path": "docs/reports/sian_assets_kshape_20261220/S4.jpg",
+          "commons_page": "https://commons.wikimedia.org/wiki/File:Bank_of_Korea_20070103.jpg",
+          "author": "Me",
+          "license": "Public domain",
+          "platform": "Wikimedia Commons"
+        },
+        "required": true,
+        "description": "한국은행 본점",
+        "note": "영상 슬롯이었으나 정지 사진으로 대체(켄번즈), 렌더 시 영상 교체 가능",
+        "credit_position": "top_right",
+        "credit_text": "Me · Public domain · Wikimedia Commons"
       },
-      "tts_text": "한국은행은 기준금리를 영 점 이십오 퍼센트포인트 올리면, 가계와 기업의 이자 부담이 합쳐서 약 칠조 원 늘어난다고 봅니다."
+      "tts_text": "이번엔 한국은행입니다. 기준금리를 영 점 이십오 퍼센트포인트 올리면, 노란 막대 가계 삼 점 삼 조 원, 붉은 막대 기업 삼 점 육에서 삼 점 칠 조 원, 합쳐서 약 칠 조 원 이자가 늘어납니다."
     },
     {
       "id": "S5",
@@ -125,10 +166,20 @@
       "real_media": {
         "slot": "계산대 사진",
         "kind": "photo",
-        "source": null,
-        "required": true
+        "source": {
+          "path": "docs/reports/sian_assets_kshape_20261220/S5.jpg",
+          "commons_page": "https://commons.wikimedia.org/wiki/File:Checkout_area_20200509_b.jpg",
+          "author": "Ka23 13",
+          "license": "CC BY-SA 4.0",
+          "platform": "Wikimedia Commons"
+        },
+        "required": true,
+        "description": "마트 계산대 구역",
+        "note": "",
+        "credit_position": "top_right",
+        "credit_text": "Ka23 13 · CC BY-SA 4.0 · Wikimedia Commons"
       },
-      "tts_text": "물건값은 오르고 이자도 늘어납니다. 이중고입니다."
+      "tts_text": "계산대 위 두 선을 보세요. 붉은 선 물가, 노란 선 이자가 같이 올라갑니다. 이중고입니다."
     },
     {
       "id": "S6",
@@ -146,10 +197,20 @@
       "real_media": {
         "slot": "스튜디오 톤 컷",
         "kind": "photo",
-        "source": null,
-        "required": true
+        "source": {
+          "path": "docs/reports/sian_assets_kshape_20261220/S6.jpg",
+          "commons_page": "https://commons.wikimedia.org/wiki/File:10000_won_banknote.jpg",
+          "author": "Bank of Korea",
+          "license": "South Korean currency",
+          "platform": "Wikimedia Commons"
+        },
+        "required": true,
+        "description": "한국은행 발행 1만 원권",
+        "note": "",
+        "credit_position": "top_right",
+        "credit_text": "Bank of Korea · South Korean currency · Wikimedia Commons"
       },
-      "tts_text": "출처는 설명란에서 확인하세요. 투자 권유가 아닙니다."
+      "tts_text": "화면 아래 출처 두 곳, 대외경제정책연구원과 한국은행입니다. 자세한 건 설명란에서 확인하세요. 투자 권유가 아닙니다."
     }
   ],
   "layout": {
@@ -207,5 +268,6 @@
       ],
       "one_point_per_chart": true
     }
-  }
+  },
+  "assets_dir": "docs/reports/sian_assets_kshape_20261220"
 }
