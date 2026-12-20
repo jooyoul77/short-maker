@@ -38,3 +38,24 @@ def test_preview_copy_survives_notify_error(tmp_path, monkeypatch):
     f = tmp_path / "v.mp4"
     f.write_bytes(b"x")
     assert len(pc.copy_to_preview(f)) == 1
+
+
+def test_duplicate_blocked_unless_force(tmp_path, monkeypatch):
+    env = tmp_path / ".env"
+    env.write_text("TELEGRAM_BOT_TOKEN=t\nTELEGRAM_CHAT_ID=1\n", encoding="utf-8")
+    sent = tmp_path / "sent.json"
+    f = tmp_path / "a.mp4"
+    f.write_bytes(b"same")
+    calls = []
+
+    class R:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return b'{"ok": true}'
+
+    monkeypatch.setattr(tn.urllib.request, "urlopen", lambda *a, **k: calls.append(1) or R())
+    assert tn.send_video(f, env_path=env, sent_path=sent) is True
+    assert tn.send_video(f, env_path=env, sent_path=sent) is False
+    assert len(calls) == 1
+    assert tn.send_video(f, env_path=env, sent_path=sent, force=True) is True
+    assert len(calls) == 2

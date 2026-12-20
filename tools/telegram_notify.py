@@ -3,11 +3,12 @@
 .env 키: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID  (코드·git·로그에 값 출력 금지)
 사용:
   python tools/telegram_notify.py find-chat-id   # 봇에게 /start 보낸 뒤 실행 → .env 에 chat_id 기록
-  python tools/telegram_notify.py send 파일...     # 수동 발송
+  python tools/telegram_notify.py send [--force] 파일...  # 수동 발송(같은 내용 재발송은 --force 만)
 모든 실패는 비차단(False 반환, 예외 없음).
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import mimetypes
 import os
@@ -18,6 +19,7 @@ from pathlib import Path
 
 ENV_PATH = Path(__file__).resolve().parent.parent / "studio" / ".env"
 MAX_BYTES = 50 * 1024 * 1024  # 봇 API sendVideo 상한
+SENT_PATH = Path(__file__).resolve().parent.parent / "studio" / ".telegram_sent.json"
 API = "https://api.telegram.org/bot{token}/{method}"
 
 
@@ -58,14 +60,46 @@ def _multipart(fields: dict[str, str], file_field: str, path: Path) -> tuple[byt
     return b"".join(parts), f"multipart/form-data; boundary={b}"
 
 
-def send_video(path, caption: str = "", env_path: Path = ENV_PATH, timeout: int = 120) -> bool:
-    """영상(없거나 50MB 초과면 문서 대신 텍스트 알림) 발송. 실패해도 예외 없음."""
+def _sha256(p: Path) -> str:
+    h = hashlib.sha256()
+    with p.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _load_sent(path: Path) -> dict:
+    try:
+        d = json.loads(path.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _mark_sent(path: Path, digest: str, name: str) -> None:
+    try:
+        d = _load_sent(path)
+        d[digest] = name
+        path.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def send_video(path, caption: str = "", env_path: Path = ENV_PATH, timeout: int = 120,
+               force: bool = False, sent_path: Path = SENT_PATH) -> bool:
+    """영상(없거나 50MB 초과면 문서 대신 텍스트 알림) 발송. 실패해도 예외 없음.
+
+    같은 내용(SHA256)을 이미 보냈으면 False(발송 안 함). force=True 일 때만 재발송.
+    """
     try:
         tok, cid = _creds(env_path)
         if not tok or not cid:
             return False
         p = Path(path)
         if not p.is_file():
+            return False
+        digest = _sha256(p)
+        if not force and digest in _load_sent(sent_path):
             return False
         if p.stat().st_size > MAX_BYTES:
             return send_text(f"[용량초과 {p.stat().st_size // 1048576}MB] {p.name}", env_path)
@@ -79,7 +113,10 @@ def send_video(path, caption: str = "", env_path: Path = ENV_PATH, timeout: int 
             API.format(token=tok, method=method), data=body, headers={"Content-Type": ctype}
         )
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            return bool(json.loads(r.read()).get("ok"))
+            ok = bool(json.loads(r.read()).get("ok"))
+        if ok:
+            _mark_sent(sent_path, digest, p.name)
+        return ok
     except Exception:
         return False
 
@@ -142,7 +179,8 @@ if __name__ == "__main__":
     if cmd == "find-chat-id":
         find_chat_id()
     elif cmd == "send":
-        for a in args:
-            print(Path(a).name, "OK" if send_video(a) else "SKIP/FAIL")
+        force = "--force" in args
+        for a in (x for x in args if x != "--force"):
+            print(Path(a).name, "OK" if send_video(a, force=force) else "SKIP/FAIL")
     else:
         print(__doc__)
