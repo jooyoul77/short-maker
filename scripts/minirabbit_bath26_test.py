@@ -1,4 +1,4 @@
-"""미니토끼 욕실편 [26번] 7컷 35초 테스트본 (QA용, 발행 금지). 자산이 placeholder 라 플랫 카툰을 직접 그려 조립."""
+"""미니토끼 욕실편 [26번] 7컷 35초 테스트본 (QA용, 발행 금지). 4컷 제품·5컷 비포/애프터는 실사(assets/studio_kit/props/homsuta_mold_gel_26/real), 나머지는 플랫 카툰."""
 import math, subprocess, wave, struct, random, json, sys
 from pathlib import Path
 import numpy as np
@@ -86,7 +86,7 @@ def sticker(d, x, y, text, bg=(255,90,90), size=60, rot=0):
     d.rounded_rectangle([x, y, x+tw+60, y+size+40], 30, fill=bg, outline=(255,255,255), width=6)
     d.text((x+30, y+14), text, font=f, fill=(255,255,255))
 
-def tiles(d, x0, y0, x1, y1, c1=(247,240,222), c2=(170,170,165), step=120):
+def tiles(d, x0, y0, x1, y1, c1=(232,225,205), c2=(170,170,165), step=120):
     d.rectangle([x0,y0,x1,y1], fill=c1)
     for x in range(x0, x1, step): d.line([x,y0,x,y1], fill=c2, width=4)
     for y in range(y0, y1, step): d.line([x0,y,x1,y], fill=c2, width=4)
@@ -167,17 +167,24 @@ bubble(d, 560, 330, 460, 330, "휴지 붙이고\n기다리기...", 56, tail=(720
 for i in range(5): d.rectangle([640+i*12, 700+i*8, 900+i*12, 770+i*8], fill=(255,255,255), outline=(190,190,190), width=3)
 d.polygon([(110,1180),(180,1100),(230,1170),(300,1110),(350,1180),(280,1260),(180,1260)], fill=(180,220,120))
 caption(d, "락스? 휴지팩?\n생각만 해도 스트레스", y=1620, size=76); frames[3] = im
-# 4 반전
+# 4 반전 — 실사 제품컷 (쿠팡 대표 이미지, 홈스타 바르는 곰팡이 싹 세정제 120ml x2)
+REAL = ROOT / "assets/studio_kit/props/homsuta_mold_gel_26/real"
 im, d = new(); d.rectangle([0,0,W,H], fill=(255,244,200)); burst(d, 540, 800, 330, 480, n=22)
-tube(d, 540, 800, 1.6); sticker(d, 150, 260, "젤 타입!", bg=(255,90,90), size=100)
-sticker(d, 520, 1330, "바르기만 하면 OK", bg=(40,150,90), size=64)
-d.text((90,1420), "※ 제품 사진 자리(임시 모형)", font=F(40), fill=(120,100,80)); caption(d, "반전! 바르는 젤 타입", y=1580, color=(255,255,255)); frames[4] = im
-# 5 비포/애프터 (임시 합성)
-im = Image.new("RGB",(W,H),(30,30,30)); a, _ = bath_bg(False); b, _ = bath_bg(True)
-im.paste(a.crop((0,560,W,1440)), (0,0)); im.paste(b.crop((0,560,W,1440)), (0,920)); d = ImageDraw.Draw(im)
+prod = Image.open(REAL/"coupang_main.png").convert("RGB").crop((125,464,953,1376))
+prod = prod.resize((int(prod.width*1.1), int(prod.height*1.1)), Image.LANCZOS)
+card = Image.new("RGB", (prod.width+40, prod.height+40), (255,255,255)); card.paste(prod, (20,20))
+im.paste(card, ((W-card.width)//2, 420)); d = ImageDraw.Draw(im)
+sticker(d, 150, 260, "젤 타입!", bg=(255,90,90), size=100)
+sticker(d, 520, 1500, "바르기만 하면 OK", bg=(40,150,90), size=64)
+caption(d, "반전! 바르는 젤 타입", y=1660, color=(255,255,255)); frames[4] = im
+# 5 비포/애프터 — 실제 욕실 타일 곰팡이 실사 (같은 구석 전/후)
+im = Image.new("RGB",(W,H),(30,30,30))
+def _fit(path, w, h):
+    r = Image.open(path).convert("RGB"); sc = max(w/r.width, h/r.height); r = r.resize((int(r.width*sc)+1, int(r.height*sc)+1), Image.LANCZOS)
+    x = (r.width-w)//2; y = (r.height-h)//2; return r.crop((x,y,x+w,y+h))
+im.paste(_fit(REAL/"before.png", W, 880), (0,0)); im.paste(_fit(REAL/"after.png", W, 880), (0,920)); d = ImageDraw.Draw(im)
 sticker(d, 40, 40, "BEFORE", bg=(90,90,90), size=70); sticker(d, 40, 960, "AFTER", bg=(40,150,90), size=70)
-d.rectangle([0,880,W,920], fill=(255,255,255))
-d.text((300,1810), "※ 실사 비포/애프터 사진 자리(임시)", font=F(34), fill=(200,200,200)); caption(d, "발라두기만 했는데 이 차이", y=1630, size=70); frames[5] = im
+d.rectangle([0,880,W,920], fill=(255,255,255)); caption(d, "발라두기만 했는데 이 차이", y=1630, size=70); frames[5] = im
 # 6 샤워
 im, d = bath_bg(True); d.rectangle([380,60,700,140], fill=(170,170,170)); d.ellipse([440,130,640,200], fill=(150,150,150))
 rabbit(d, 540, 1150, 1.3, "happy", sweater=False, wet=True)
@@ -247,6 +254,30 @@ t = tt(35); bgm = sum(np.sin(2*np.pi*f*t)*0.04 for f in (262,330,392)) * (0.7+0.
 au = np.clip(au/ max(1.0, np.abs(au).max()/0.9), -1, 1)
 with wave.open(str(OUT/"sfx.wav"),"wb") as w:
     w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((au*32767).astype("<i2").tobytes())
+# 내레이션(TTS, edge SunHi) — 정식 QA 게이트(STT 대조)용. 컷 시작 +0.2초에 배치
+NARR = ["퇴근하면 지쳐요", "욕실 문을 열었더니 또 곰팡이가 보여요", "락스 냄새도 휴지 팩도 생각만 해도 스트레스예요",
+        "그런데 바르기만 하면 되는 젤 타입이에요", "발라두기만 했는데 이 차이예요", "이제 마음 편하게 샤워해요",
+        "곰팡이 걱정 끝, 푹 자요.|프로필에서 이십육 번 확인하세요"]
+sys.path.insert(0, str(ROOT))
+from ai_gateway.econ_voice import synth_mp3, to_wav
+nar = np.zeros(N, dtype=np.float32); srt = []
+def ts(t): h=int(t//3600); m=int(t%3600//60); sec=t%60; return f"{h:02d}:{m:02d}:{int(sec):02d},{int(round((sec-int(sec))*1000)):03d}"
+for i, ((a_, b_), line) in enumerate(zip(CUTS, NARR), 1):
+    t0 = a_+0.2
+    for j, sent in enumerate(line.split("|")):
+        mp3 = OUT/f"nar{i}_{j}.mp3"; wv = OUT/f"nar{i}_{j}.wav"
+        synth_mp3(sent, mp3, voice="ko-KR-SunHiNeural", rate="+10%", pitch="+0Hz"); to_wav(mp3, wv, SR)
+        with wave.open(str(wv),"rb") as w: x = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(np.float32)/32768
+        st = int(t0*SR)
+        if st+len(x) > int(b_*SR)+(0 if i<7 else SR): raise SystemExit(f"컷{i} 내레이션이 컷 길이 초과")
+        nar[st:st+len(x)] += x; srt.append((len(srt)+1, t0, t0+len(x)/SR, sent)); t0 += len(x)/SR + 0.25
+au = au*0.45 + nar*1.0
+au = np.clip(au/ max(1.0, np.abs(au).max()/0.9), -1, 1)
+with wave.open(str(OUT/"sfx.wav"),"wb") as w:
+    w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((au*32767).astype("<i2").tobytes())
 final = OUT/"minirabbit_bath26_test_35s.mp4"
 subprocess.run(["ffmpeg","-y","-loglevel","error","-i",str(OUT/"silent.mp4"),"-i",str(OUT/"sfx.wav"),"-c:v","copy","-c:a","aac","-b:a","160k","-shortest",str(final)], check=True)
 print(final)
+
+(OUT/"minirabbit_bath26_test_35s.srt").write_text("\n".join(f"{i}\n{ts(a_)} --> {ts(b_)}\n{t}\n" for i,a_,b_,t in srt), encoding="utf-8")
+(OUT/"minirabbit_bath26_test_35s.script.txt").write_text(" ".join(NARR).replace("|"," ")+"\n", encoding="utf-8")
