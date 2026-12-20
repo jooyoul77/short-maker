@@ -55,3 +55,22 @@ def test_test_qa_same_config():
 def test_real_still(env, tmp_path):
     out = remotion_still.still(tmp_path / f"{env}.png", frame=30, env=env)
     assert out.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_story_rules_gate():
+    good = _good()
+    assert gate.check_sian_contract(good) == []
+    bad = copy.deepcopy(good); bad["story_rules"]["prev_hook_style"] = "number"
+    assert any("직전 편" in e for e in gate.check_sian_contract(bad))
+    bad = copy.deepcopy(good); bad["cuts"][0]["hook_style"] = "x"
+    assert any("hook_style" in e for e in gate.check_sian_contract(bad))
+    bad = copy.deepcopy(good); bad["cuts"][4]["tts_text"] += " 그리고"
+    assert any("그리고" in e for e in gate.check_sian_contract(bad))
+    bad = copy.deepcopy(good); bad["cuts"][3]["flow_marker"] = None
+    assert any("그래서" in e for e in gate.check_sian_contract(bad))
+    bad = copy.deepcopy(good); bad["cuts"][1]["setup"]["cost"] = False
+    assert any("cost" in e for e in gate.check_sian_contract(bad))
+    bad = copy.deepcopy(good); bad["cuts"][2]["screen_ref"] = None
+    assert any("screen_ref" in e for e in gate.check_sian_contract(bad))
+    bad = copy.deepcopy(good); bad["script_pipeline"]["final_by"] = "x"
+    assert any("script_pipeline" in e for e in gate.check_sian_contract(bad))

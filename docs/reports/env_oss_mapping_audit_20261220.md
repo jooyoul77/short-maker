@@ -100,3 +100,9 @@
 1. QA·코드레인 정션 동기화를 무컨펌으로 실행해도 되는가(권장: 예, 디스크 0).
 2. InsightCharts 가 실제 필요한가, 아니면 echarts 로 확정할 것인가.
 3. Pexels/Pixabay 무료 키 발급 및 OCR 도구 추가 여부(없으면 Commons+Openverse+얼굴·흐림 필터만으로 시작).
+
+## 6. 대본 분담·기승전결 규칙 복구 (주열님 지시 2026-12-20)
+- 분담 고정: 무료 API·로컬 LLM 이 팩트·수치·3축 패턴으로 1차 초안 → 클로드는 최종 대본·시안 설계만(`sian_contract.json` `script_pipeline`).
+- 훅: 첫 3초, `question/warning/contrast/number` 중 하나, 직전 편(`prev_hook_style`)과 중복 금지.
+- 10초 내 맥락·갈등·대가(`setup`) 압축, 흐름은 `그런데(반전) → 그래서(인과)`, 단순 `그리고` 나열 금지.
+- 컷마다 화면 속 차트·영상을 직접 설명하는 대본(`screen_ref`). 모두 `gate.check_sian_contract` 가 검사(위반 시 QA_FAILED).

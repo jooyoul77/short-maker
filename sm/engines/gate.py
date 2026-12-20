@@ -59,4 +59,46 @@ def check_sian_contract(contract: dict | Path | str) -> list[str]:
             rm = c.get("real_media") or {}
             if not rm.get("slot") or not rm.get("source"):
                 errs.append(f"{cid}: 실사 누락(source 없음)")
+    errs += _check_story_rules(contract, cuts)
     return [f"QA_FAILED: {e}" for e in errs]
+
+
+def _check_story_rules(contract: dict, cuts: list) -> list[str]:
+    """기승전결·훅 규칙(story_rules). 규칙 블록이 없으면 검사 생략(구 계약서 호환)."""
+    sr = contract.get("story_rules")
+    if not sr:
+        return []
+    errs = []
+    sp = contract.get("script_pipeline") or {}
+    if sp.get("final_by") != "claude" or sp.get("draft_by") != "free_api_or_local_llm":
+        errs.append("script_pipeline: 초안=무료API·로컬LLM, 최종=claude 로 고정해야 함")
+    hook = next((c for c in cuts if c.get("role") == "hook"), None)
+    if not hook:
+        errs.append("hook 컷 없음")
+    else:
+        style = hook.get("hook_style")
+        if style not in (sr.get("hook_styles") or []):
+            errs.append(f"{hook.get('id','?')}: hook_style {style!r} 허용 목록 밖")
+        elif sr.get("no_repeat_prev_hook") and style == sr.get("prev_hook_style"):
+            errs.append(f"{hook.get('id','?')}: 직전 편과 같은 훅 스타일({style})")
+        if (hook.get("end", 0) - hook.get("start", 0)) > 5:
+            errs.append(f"{hook.get('id','?')}: 훅 컷이 너무 김")
+    text = " ".join(c.get("tts_text", "") for c in cuts)
+    for w in sr.get("banned_connectors") or []:
+        if w in text:
+            errs.append(f"대본에 단순 나열 접속사 {w!r} 사용")
+    markers = {c.get("flow_marker") for c in cuts}
+    for w in sr.get("flow", []):
+        if w not in markers:
+            errs.append(f"흐름 마커 {w!r} 컷 없음(그런데→그래서)")
+    win = sr.get("setup_window_sec", 10)
+    setup = [c for c in cuts if c.get("start", 0) < win and c.get("setup")]
+    have = {k for c in setup for k, v in c["setup"].items() if v}
+    for k in sr.get("setup_must_have", []):
+        if k not in have:
+            errs.append(f"{win}초 안에 {k} 누락")
+    if sr.get("screen_sync_required"):
+        for c in cuts:
+            if c.get("role") != "outro" and not c.get("screen_ref"):
+                errs.append(f"{c.get('id','?')}: 화면 연동(screen_ref) 누락")
+    return errs
