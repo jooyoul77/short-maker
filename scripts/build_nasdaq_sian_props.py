@@ -32,18 +32,19 @@ C = [
   bar("반등 속 엇갈린 종목·금리", [("앤트로픽", 12.78), ("사이버보안", 6.0), ("마이크론", -6.22)]), "data", {"arrow": "down"},
   [("마이크론", "-6.22%", "수출통제·중국 역풍", "down"), ("미 10년물", "4.99%", "5% 턱밑", "down"), ("1월 연준", "인상 경계", "윌리엄스 총재", "down")], 4),
  ("S5", 38, 46, "그래서 반등, 끝일까?", "조정 탈출 · 변수 남음", [("고점 대비", "-9.8%", "", "up")],
-  {"kind": "line", "title": "고점 대비 낙폭", "unit": "%", "source": SRC, "series": [{"label": "화 15일", "value": -12}, {"label": "금 18일", "value": -9.8}]}, "data", {"arrow": "up"},
+  {"kind": "line", "title": "바닥 -12.0% → V자 반등 -9.8%", "unit": "%", "source": SRC, "series": [{"label": "12/15 바닥", "value": -12.0}, {"label": "12/18 V자 반등", "value": -9.8}]}, "data", {"arrow": "up"},
   [("화요일", "-12%", "올해 상승분 반납", "down"), ("금요일", "-9.8%", "조정 국면 탈출", "up"), ("사흘", "+7.7%", "4월 이후 최대", "up")], 2),
- ("S6", 46, 52, "투자 권유 아님", "자세한 내용은 설명란", [], None, "data", {}, [], -1),
+ ("S6", 46, 52, "투자 권유 아님", "자세한 내용은 설명란", [], None, "data", {"outroSource": "연합뉴스 · CNBC · Reuters (2026-12-18 뉴욕 마감)"}, [], -1),
 ]
-shots, assets = [], {"S1": "news_econ_nasdaq_20261220/S1_01.jpg", "S3": "news_econ_nasdaq_20261220/S3_01.jpg"}
+shots, assets = [], {"S3": "news_econ_nasdaq_20261220/S3_01.jpg"}
 for i, (cid, a, b, head, chiron, st, ch, lay, ex, cards, act) in enumerate(C):
     real = cid in assets
+    board = cid == "S1"
     s = {"index": i, "id": cid, "start": a, "end": b, "duration": b - a, "frames": [a * FPS, b * FPS], "headline": head, "chiron": chiron,
          "stats": [{"label": x, "value": y, "delta": z, "tone": t} for x, y, z, t in st], "chart": ch,
          "photo": "real" if real else "graphic",
-         "background": {"kind": "still", "asset": cid, "kenburns": [1, 1.06]} if real else {"kind": "still", "asset": None},
-         "line": "", "subtitle": None, "source": (NYSE1 if cid == "S1" else NYSE2) if real else "", "layout": lay}
+         "background": {"kind": "still", "asset": cid, "kenburns": [1, 1.06]} if real else ({"kind": "board", "asset": None} if board else {"kind": "still", "asset": None}),
+         "line": "", "subtitle": None, "source": NYSE2 if real else "", "layout": lay}
     s.update(ex)
     if cards: s["cards"] = [{"label": x, "value": y, "note": z, "tone": t} for x, y, z, t in cards]
     if cid != "S6": s["flow"] = {**FLOW, "active": act}
@@ -56,7 +57,7 @@ P.update({"slug": "econ_nasdaq_20261220", "title": "나스닥의 부활 시안",
           "shots": shots, "assets": assets, "audio": {"file": None, "muted": True}})
 OUT.mkdir(parents=True, exist_ok=True)
 (OUT / "props.json").write_text(json.dumps(P, ensure_ascii=False, indent=1), encoding="utf-8")
-contract = {"_status": "draft_v1", "_note": "시안 전용 계약서. 실렌더·approve·발행 금지(6컷 스틸 컨펌 먼저).",
+contract = {"_status": "draft_v2", "_note": "시안 전용 계약서. 실렌더·approve·발행 금지(6컷 스틸 컨펌 먼저).",
   "id": "econ_nasdaq_cnn_20261220", "renderer": "StoryGenNews", "style": "cnn_news", "skin": "cnn_dense", "character_allowed": False,
   "format": {"aspect": "9:16", "width": 1080, "height": 1920, "target_sec": "48~52"},
   "reference": "e6482999 (K자형 CNN 고밀도: ECharts 메인 차트 + KPI 카드 3칸 + 5단계 흐름 박스 + 로어서드)",

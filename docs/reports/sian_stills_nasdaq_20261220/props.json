@@ -136,18 +136,14 @@
      }
     ]
    },
-   "photo": "real",
+   "photo": "graphic",
    "background": {
-    "kind": "still",
-    "asset": "S1",
-    "kenburns": [
-     1,
-     1.06
-    ]
+    "kind": "board",
+    "asset": null
    },
    "line": "",
    "subtitle": null,
-   "source": "Arild Vågen · CC BY-SA 4.0 · Wikimedia Commons",
+   "source": "",
    "layout": "hero",
    "bigNumber": true,
    "cards": [
@@ -523,16 +519,16 @@
    ],
    "chart": {
     "kind": "line",
-    "title": "고점 대비 낙폭",
+    "title": "바닥 -12.0% → V자 반등 -9.8%",
     "unit": "%",
     "source": "뉴욕 마감 2026-12-18",
     "series": [
      {
-      "label": "화 15일",
-      "value": -12
+      "label": "12/15 바닥",
+      "value": -12.0
      },
      {
-      "label": "금 18일",
+      "label": "12/18 V자 반등",
       "value": -9.8
      }
     ]
@@ -616,11 +612,11 @@
    "line": "",
    "subtitle": null,
    "source": "",
-   "layout": "data"
+   "layout": "data",
+   "outroSource": "연합뉴스 · CNBC · Reuters (2026-12-18 뉴욕 마감)"
   }
  ],
  "assets": {
-  "S1": "news_econ_nasdaq_20261220/S1_01.jpg",
   "S3": "news_econ_nasdaq_20261220/S3_01.jpg"
  },
  "audio": {

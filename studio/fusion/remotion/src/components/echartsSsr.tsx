@@ -62,10 +62,11 @@ export const renderChartSvg = (kind: SsrKind, chart: NewsChart, w: number, h: nu
     const last = Math.min(s.length - 1, Math.ceil(pos - 1e-9));
     option = {
       ...base,
-      grid: {left: 30, right: w * 0.26, top: 30, bottom: 56},
-      xAxis: {type: "category", data: s.map((x) => x.label), boundaryGap: false, axisLine: {lineStyle: {color: t.gray, opacity: 0.4}}, axisTick: {show: false}, axisLabel: {color: t.gray, fontWeight: 700, fontSize: 28 * k, fontFamily: t.font}},
-      yAxis: {type: "value", show: false, min: Math.min(...s.map((x) => x.value)) - 0.5, max},
-      series: [{type: "line", silent: true, data, lineStyle: {color: t.white, width: 10 * k, cap: "round"}, symbolSize: 26 * k, itemStyle: {color: t.red, borderColor: t.white, borderWidth: 5},
+      grid: s.length <= 3 ? {left: 190, right: w * 0.26, top: 120, bottom: 120} : {left: 30, right: w * 0.26, top: 30, bottom: 56},
+      xAxis: {type: "category", data: s.map((x) => x.label), boundaryGap: false, axisLine: {lineStyle: {color: t.gray, opacity: 0.4}}, axisTick: {show: false}, axisLabel: {show: s.length > 3, color: t.gray, fontWeight: 700, fontSize: 28 * k, fontFamily: t.font}},
+      yAxis: {type: "value", show: false, min: Math.min(...s.map((x) => x.value)) - (s.length <= 3 ? 1.6 : 0.5), max: s.length <= 3 ? Math.max(...s.map((x) => x.value)) + 0.9 : max},
+      series: [{type: "line", silent: true, data: s.length <= 3 ? data.map((v, i) => (v == null ? null : {value: v, symbolSize: (i === 0 ? 46 : 30) * k, itemStyle: {color: i === 0 ? t.red : t.white, borderColor: t.white, borderWidth: 6},
+          label: {show: true, position: i === 0 ? "bottom" : "top", distance: 14, formatter: `${s[i].label}\n${s[i].value.toFixed(1)}${unit}`, color: i === 0 ? t.red : t.white, backgroundColor: i === 0 ? t.white : t.red, padding: [6, 14], fontWeight: 800, fontSize: Math.round(30 * k), fontFamily: t.font, lineHeight: Math.round(36 * k)}})) : data, lineStyle: {color: t.white, width: 10 * k, cap: "round"}, symbolSize: 26 * k, itemStyle: {color: t.red, borderColor: t.white, borderWidth: 5},
         showSymbol: true, endLabel: {show: false}}],
       graphic: [{type: "text", right: 24, top: "36%", style: {text: `${(s[last].value >= 0 && unit === "%p" ? "+" : "")}${fmt(+(data[last] as number).toFixed(1))}`, fill: t.white, font: `800 ${Math.round(52 * k)}px ${t.font}`, textAlign: "right"}}],
     };

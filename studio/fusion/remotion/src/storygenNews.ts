@@ -39,7 +39,7 @@ export type NewsShot = {
   photo: "real" | "graphic";
   /** background.kind "still" = 정지 그림(kenburns), "video" = 투명/일반 영상 배경(예: 3D 디오라마 WebM). */
   background: {
-    kind: "still" | "video";
+    kind: "still" | "video" | "board";
     asset?: string | null;
     kenburns?: [number, number];
     /** kind==="video": 반복 재생 여부(기본 false: 컷 길이만큼만 재생). */
@@ -47,6 +47,8 @@ export type NewsShot = {
     /** kind==="video": 음소거(기본 true — 나레이션은 props.audio 가 맡는다). */
     muted?: boolean;
   };
+  /** data 레이아웃 마지막(출처·면책) 컷의 큰 출처 문구. 없으면 기본값. */
+  outroSource?: string;
   line?: string;
   subtitle?: {text: string} | null;
   /** 차트 없는 컷에 띄우는 짧은 키워드 칩(선택). 없으면 chiron을 ' · ' 기준으로 쪼개 쓴다. */

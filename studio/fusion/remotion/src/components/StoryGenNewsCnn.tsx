@@ -23,6 +23,44 @@ export const countUp = (text: string, p: number): string => {
 
 const shadow = "0 3px 10px rgba(0,0,0,0.65)";
 
+
+/** 코드 생성 "불타오르는 상승 시세판" 배경(실사 클립 대체). 결정적 의사난수 + 우상향 가격선 + 흐르는 종목 타일. */
+const LiveBoard: React.FC<{frame: number; f0: number; W: number; H: number}> = ({frame, f0, W, H}) => {
+  const t = Math.max(0, frame - f0);
+  const rnd = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const N = 48;
+  const prog = Math.min(1, t / 90);
+  const pts = Array.from({length: N}, (_, i) => {
+    const x = (i / (N - 1)) * W;
+    const base = 1480 - (i / (N - 1)) * 780;
+    return [x, base + (rnd(i) - 0.5) * 150 * (1 - i / (N * 1.4)) - Math.sin(i / 3 + t / 18) * 16] as [number, number];
+  });
+  const shown = Math.max(2, Math.ceil(N * prog));
+  const line = pts.slice(0, shown).map((p) => p.join(",")).join(" ");
+  const area = `0,${H} ${line} ${pts[shown - 1][0]},${H}`;
+  const tiles = ["NASDAQ +1.92%", "S&P500 +1.46%", "DOW +1.23%", "VIX -14.03%", "ANTHROPIC +12.78%", "SOX +11.2%", "NDX 24,888.18", "CRWD +6%"];
+  return (
+    <div style={{position: "absolute", inset: 0, background: "radial-gradient(120% 70% at 50% 60%, #123a2a 0%, #0A1A2F 55%, #050E1B 100%)", overflow: "hidden"}}>
+      <div style={{position: "absolute", inset: 0, backgroundImage: "linear-gradient(rgba(255,255,255,0.06) 2px, transparent 2px), linear-gradient(90deg, rgba(255,255,255,0.05) 2px, transparent 2px)", backgroundSize: "90px 90px"}} />
+      <svg width={W} height={H} style={{position: "absolute", inset: 0}}>
+        <defs>
+          <linearGradient id="bf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2BFF88" stopOpacity="0.55" /><stop offset="1" stopColor="#2BFF88" stopOpacity="0" /></linearGradient>
+          <filter id="glow"><feGaussianBlur stdDeviation="9" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+        </defs>
+        <polygon points={area} fill="url(#bf)" />
+        <polyline points={line} fill="none" stroke="#5CFFA6" strokeWidth={9} strokeLinejoin="round" filter="url(#glow)" />
+        <circle cx={pts[shown - 1][0]} cy={pts[shown - 1][1]} r={20} fill="#FFFFFF" filter="url(#glow)" />
+      </svg>
+      {tiles.map((s, i) => {
+        const row = i % 2;
+        const dir = row % 2 ? -1 : 1;
+        const x = ((i * 420 + dir * t * 5) % (W + 520) + (W + 520)) % (W + 520) - 420;
+        return <div key={i} style={{position: "absolute", left: x, top: 196 + (i % 2) * 64, padding: "8px 22px", background: "rgba(10,26,47,0.8)", borderLeft: `8px solid ${s.includes("-") && !s.startsWith("VIX") ? CNN.red : "#2BFF88"}`, color: "#8DFFC0", fontFamily: FONT, fontSize: 34, fontWeight: 800, whiteSpace: "nowrap"}}>{s}</div>;
+      })}
+    </div>
+  );
+};
+
 const Bg: React.FC<{shots: NewsShot[]; frame: number; props: NewsProps; W: number; H: number; tf: number}> = ({shots, frame, props, W, H, tf}) => (
   <>
     {shots.map((s, i) => {
@@ -30,6 +68,9 @@ const Bg: React.FC<{shots: NewsShot[]; frame: number; props: NewsProps; W: numbe
       const op = i === 0 ? 1 : clamp01((frame - (f0 - tf)) / tf);
       if (op <= 0) return null;
       const rel = s.background?.asset ? props.assets?.[s.background.asset] ?? s.background.asset : null;
+      if (s.background?.kind === "board") {
+        return <div key={`${s.id}-b`} style={{position: "absolute", inset: 0, opacity: op}}><LiveBoard frame={frame} f0={f0} W={W} H={H} /></div>;
+      }
       if (s.background?.kind === "video" && rel) {
         return (
           <Sequence key={`${s.id}-v`} from={f0} durationInFrames={Math.max(1, f1 - f0)} layout="none">
@@ -127,7 +168,7 @@ const DataPanel: React.FC<{shot: NewsShot; chart: NewsChart | null; x: number; y
         <>
           <div style={{height: titleH, background: CNN.red, display: "flex", alignItems: "center", padding: "0 32px", fontSize: 44, fontWeight: 800, color: CNN.white, fontFamily: FONT}}>출처 · 면책</div>
           <div style={{height: h - titleH - denseH, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 18, color: CNN.white, fontFamily: FONT, textAlign: "center"}}>
-            <div style={{fontSize: 80, fontWeight: 800, letterSpacing: -2}}>KIEP · 한국은행</div>
+            <div style={{fontSize: fitSize(shot.outroSource || "KIEP · 한국은행", w - 80, 80, 30), fontWeight: 800, letterSpacing: -2, whiteSpace: "nowrap"}}>{shot.outroSource || "KIEP · 한국은행"}</div>
             <div style={{fontSize: 34, fontWeight: 700, color: CNN.gray}}>{props.source || ""}</div>
           </div>
         </>
