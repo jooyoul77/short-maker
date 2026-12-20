@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #7881448731에서 접수)
+
+① 목표: 주열님 최종 승인(`진행해줘`) — 진행 중인 Test·QA 구성 및 점검(`#7881350525`, `#7881367363`)이 완료되는 대로, **뉴스 쇼츠 표준 정의서**에 따라 K자형 경제 쇼츠 시안을 작성해 보고한다.
+② 뉴스 쇼츠 표준 정의서 (고정):
+  1) **1차 대본·자료**: 무료 Gemini API가 검증 수치(`91.1%`, `+6.6%p`, `가계 3.3조+기업 3.6~3.7조=약 7조 원`)와 훅·`그런데/그래서` 기승전결·화면 설명 연동 대본 초안 생성
+  2) **실사 매칭**: 방금 모은 `econ_cartoon/facts/econ_kshape_20261220/media/` 13장(출처 `SOURCES.md`)을 L1~L6에 1:1 매칭
+  3) **시안 설계 & 프리뷰**: 클로드는 모인 자료로 `sm/engines/remotion`(`StoryGenNews`, CNN 방송 화면 스타일, 카툰 금지) + `ECharts` + `sian_contract_econ_kshape_20261220.json`을 작성하고 **`npx remotion still` 6컷 PNG 스틸**을 생성해 `docs/reports/sian_stills_20261220/`에 커밋·푸시한다.
+③ 제약: **본 렌더(mp4)·approve·유튜브 발행 절대 금지 (스틸 6장 시안 확인 전용!).**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
