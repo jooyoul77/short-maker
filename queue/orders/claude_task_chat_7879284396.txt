@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7879284396에서 접수)
+
+① 목표: 주간 AI 오픈소스 신기술 Top 2의 **자막·VRAM 큐 패턴**만 우리 `sm/` 및 RTX 4070 12GB 환경 기준으로 **읽기 전용 분석**한다.
+② 분석 대상:
+  - `https://github.com/gmidave/ai-motion-studio` (MIT) — Remotion/자막·모션 연출 패턴
+  - `https://github.com/huyikai/video-craft` (MIT) — 2레인 VRAM 큐 및 작업 스케줄링 패턴
+③ 제약: **코드 수정, 패키지 설치, 외부 발행 일체 금지(읽기 전용)**. 실제 코드/구조를 확인한 뒤 우리 `sm/`에 가져올 만한 점 2~3개와 불필요한 점을 추려 `docs/reports/weekly_oss_patterns_20261220.md`에 정리하고 핵심만 짧게 답글로 보고한다.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
