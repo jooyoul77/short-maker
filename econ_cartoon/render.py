@@ -1112,6 +1112,42 @@ def _econ_default_voice(ep: dict) -> bool:
     return not ep.get("voice") or ep.get("voice") == "ko-KR-SunHiNeural"
 
 
+def _tts_gemini(ep: dict, wd: Path, voice: str) -> list[list[tuple[str, Path, float]]]:
+    """주문서 "tts_engine": "gemini" — Gemini TTS(예: ko-kr-podcaster-4) 한 번 합성 → 문장별 wav.
+    무료 티어 모델당 하루 10회라서 문장마다 부르지 않고 전체 대본을 1요청으로 합성해 ASR 로 자른다.
+    대본·성우가 바뀌면 해시가 달라져 새로 합성한다(옛 wav 재사용 함정 방지)."""
+    from studio.pipeline import gemini_tts as G
+    texts = [[(t, say(ep, t)) for t in sentences(s["narration"])] for s in ep["scenes"]]
+    flat = [sp for row in texts for _, sp in row]
+    key = hashlib.sha1(f"gemini|{voice}|{econ_atempo_gemini()}|" .encode() + "\n".join(flat).encode()).hexdigest()[:12]
+    wavs = [wd / "tts" / f"g_{key}_{i:02d}.wav" for i in range(len(flat))]
+    if not all(w.exists() for w in wavs):
+        parts, used, info = G.synth_script(flat, voice=voice, style="차분하고 또렷하게 뉴스 앵커처럼", model=ep.get("tts_model") or None)
+        (wd / "tts" / f"g_{key}_info.json").write_text(json.dumps({"model": used, "voice": voice, "texts": flat,
+                                                                 "info": {k: v for k, v in info.items() if k != "synth"}},
+                                                                ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+        for w, pcm in zip(wavs, parts):
+            raw = w.with_suffix(".raw.wav")
+            G.write_pcm(raw, pcm)
+            run([ffmpeg_bin(), "-hide_banner", "-y", "-i", str(raw), "-af",
+                 "silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse",
+                 "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", str(w)])
+            raw.unlink(missing_ok=True)
+    out, i = [], 0
+    for row in texts:
+        r = []
+        for t, _ in row:
+            with wave.open(str(wavs[i])) as w:
+                r.append((t, wavs[i], w.getnframes() / w.getframerate()))
+            i += 1
+        out.append(r)
+    return out
+
+
+def econ_atempo_gemini() -> str:
+    return "atempo=1.00"
+
+
 def tts(ep: dict, wd: Path) -> list[list[tuple[str, Path, float]]]:
     from ai_gateway import econ_voice
     from studio.pipeline import tts as T
@@ -1121,6 +1157,8 @@ def tts(ep: dict, wd: Path) -> list[list[tuple[str, Path, float]]]:
     pitch = ep.get("pitch") or econ_voice.PITCH
     out = []
     (wd / "tts").mkdir(parents=True, exist_ok=True)
+    if ep.get("tts_engine") == "gemini":
+        return _tts_gemini(ep, wd, voice)
     for s in ep["scenes"]:
         row = []
         for t in sentences(s["narration"]):

@@ -1,0 +1,239 @@
+{
+ "id": "econ_kshape_20261220",
+ "layout": "classic",
+ "out_prefix": "econ_kshape",
+ "channel": "숫자로 읽는 세상",
+ "date": "2026-12-20",
+ "source": "출처: 대외경제정책연구원, 한국은행 금융안정 설명회(2026.09.22)",
+ "voice": "ko-kr-podcaster-4",
+ "tts_engine": "gemini",
+ "target_sec": [
+  48,
+  55
+ ],
+ "title_candidates": [
+  "반도체만 웃는다? 내수 91.1%는 원가 폭탄",
+  "환율 오르면 장바구니 +6.6%p, 금리 올리면 이자 7조",
+  "고환율 K자형: 누가 웃고 누가 우나"
+ ],
+ "title": "반도체만 웃는다? 내수 91.1%는 원가 폭탄",
+ "style_prompt": "clean 2D editorial webtoon cartoon illustration, flat warm colors, soft cel shading, bold clean outlines, deep dark navy blue background, cozy warm lighting, simple composition, high quality",
+ "negative_words": "no text, no letters, no numbers, no words, no logo, no watermark, no signage",
+ "scenes": [
+  {
+   "id": "hook",
+   "type": "hook_contrast",
+   "narration": "환율이 오르면 반도체만 웃습니다. 나머지는 울상입니다.",
+   "title_lines": [
+    [
+     [
+      "고환율, ",
+      "white"
+     ],
+     [
+      "반도체만 웃는다",
+      "up"
+     ]
+    ],
+    [
+     [
+      "내수 업종 ",
+      "white"
+     ],
+     [
+      "91.1%",
+      "down"
+     ],
+     [
+      " 울상",
+      "white"
+     ]
+    ]
+   ],
+   "panels": [
+    {
+     "prompt": "a cheerful cute computer microchip character with tiny arms and legs, big happy smile, jumping up joyfully with raised arms, sparkles around, warm golden glow",
+     "seed": 52201,
+     "sticker": "웃는 쪽",
+     "tone": "up",
+     "name": "반도체"
+    },
+    {
+     "prompt": "a worried cute shopping basket character full of groceries with a sad face, sweating, heavy blue rain under a dark storm cloud",
+     "seed": 52202,
+     "sticker": "우는 쪽",
+     "tone": "down",
+     "name": "내수 업종",
+     "focus_y": 0.9,
+     "sticker_side": "left"
+    }
+   ]
+  },
+  {
+   "id": "chart",
+   "type": "chart",
+   "narration": "대외경제정책연구원 분석입니다. 고환율일 때 내수 업종 45개 중 41개, 91.1%에서 원가 부담이 더 큽니다.",
+   "title_lines": [
+    [
+     [
+      "내수 업종 ",
+      "white"
+     ],
+     [
+      "원가 부담",
+      "down"
+     ]
+    ]
+   ],
+   "chart": {
+    "unit": "%",
+    "bars": [
+     {
+      "label": "원가 부담 우세 업종",
+      "value": 91.1,
+      "text": "91.1%"
+     }
+    ]
+   }
+  },
+  {
+   "id": "grocery",
+   "type": "cartoon",
+   "narration": "식료품은 2022년부터 2025년까지 원가 압력이 누적으로 6.6퍼센트포인트 쌓였습니다. 장바구니에서 바로 느끼는 숫자입니다.",
+   "title_lines": [
+    [
+     [
+      "식료품 원가 압력 ",
+      "white"
+     ],
+     [
+      "+6.6%p",
+      "down"
+     ]
+    ]
+   ],
+   "prompt": "a cute cartoon grocery shopping cart overflowing with vegetables, milk and bread, a small worried shopper character beside it looking at a tall stack of coins growing higher, warm kitchen background, wide editorial cartoon scene",
+   "seed": 52203,
+   "bubbles": [
+    {
+     "text": "장바구니가 무겁다",
+     "xy": [
+      0.28,
+      0.1
+     ],
+     "tail": "down"
+    }
+   ]
+  },
+  {
+   "id": "interest",
+   "type": "cartoon",
+   "narration": "한국은행은 기준금리를 0.25퍼센트포인트 올리면, 가계와 기업의 이자 부담이 합쳐서 약 7조 원 늘어난다고 봅니다.",
+   "title_lines": [
+    [
+     [
+      "금리 ",
+      "white"
+     ],
+     [
+      "0.25%p",
+      "gold"
+     ],
+     [
+      " 올리면",
+      "white"
+     ]
+    ],
+    [
+     [
+      "이자 약 ",
+      "white"
+     ],
+     [
+      "7조 원",
+      "down"
+     ]
+    ]
+   ],
+   "prompt": "a cute cartoon small house and a small factory building side by side, both weighed down by a big heavy golden coin stack sliding onto them from above, dark navy sky, wide editorial cartoon scene",
+   "seed": 52204,
+   "labels": [
+    {
+     "lines": [
+      "가계",
+      "3.3조"
+     ],
+     "xy": [
+      0.25,
+      0.84
+     ],
+     "tone": "down"
+    },
+    {
+     "lines": [
+      "기업",
+      "3.6~3.7조"
+     ],
+     "xy": [
+      0.75,
+      0.84
+     ],
+     "tone": "down"
+    }
+   ]
+  },
+  {
+   "id": "double",
+   "type": "cartoon",
+   "narration": "물건값은 오르고 이자도 늘어납니다. 이중고입니다.",
+   "title_lines": [
+    [
+     [
+      "물가",
+      "white"
+     ],
+     [
+      " + ",
+      "white"
+     ],
+     [
+      "이자",
+      "down"
+     ],
+     [
+      " = 이중고",
+      "white"
+     ]
+    ]
+   ],
+   "prompt": "a cute cartoon person carrying two heavy bags on their shoulders, one bag full of groceries and one bag of coins, walking uphill on a steep road at dusk, wide editorial cartoon scene",
+   "seed": 52205
+  },
+  {
+   "id": "outro",
+   "type": "signature",
+   "narration": "출처는 설명란에서 확인하세요. 투자 권유가 아닙니다.",
+   "quote": [
+    "물가와 이자,",
+    "둘 다 오를 땐",
+    "내 지출부터",
+    "'한 번 더'",
+    "살펴보세요."
+   ],
+   "prompt": "a small cartoon person holding a magnifying glass looking at a household budget notebook on a table, calm quiet night window, lots of empty dark navy sky",
+   "seed": 52206
+  }
+ ],
+ "meta": {
+  "description": "환율이 오르면 반도체만 웃습니다. 내수 업종 45개 중 41개(91.1%)는 원가 부담이 더 큽니다.\n식료품 원가 압력은 2022~2025년 누적 6.6%p, 기준금리 0.25%p 인상 시 가계·기업 이자 부담은 합쳐서 약 7조 원으로 봅니다.\n출처: 대외경제정책연구원, 한국은행 금융안정 설명회(2026.09.22)\n\n※ 투자 권유가 아닌 시장 해설입니다.",
+  "hashtags": [
+   "#숫자로읽는세상",
+   "#경제쇼츠",
+   "#고환율",
+   "#K자형",
+   "#금리",
+   "#shorts"
+  ],
+  "pinned_comment": "📌 출처는 설명란을 확인하세요. 여러분은 요즘 장바구니와 이자 중 뭐가 더 무거우세요?"
+ }
+}
