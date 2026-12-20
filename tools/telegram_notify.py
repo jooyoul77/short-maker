@@ -1,0 +1,148 @@
+"""텔레그램 개인 봇 푸시 (검수 영상 알림). 토큰·chat_id 는 studio/.env 에서만 읽는다.
+
+.env 키: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID  (코드·git·로그에 값 출력 금지)
+사용:
+  python tools/telegram_notify.py find-chat-id   # 봇에게 /start 보낸 뒤 실행 → .env 에 chat_id 기록
+  python tools/telegram_notify.py send 파일...     # 수동 발송
+모든 실패는 비차단(False 반환, 예외 없음).
+"""
+from __future__ import annotations
+
+import json
+import mimetypes
+import os
+import sys
+import urllib.request
+import uuid
+from pathlib import Path
+
+ENV_PATH = Path(__file__).resolve().parent.parent / "studio" / ".env"
+MAX_BYTES = 50 * 1024 * 1024  # 봇 API sendVideo 상한
+API = "https://api.telegram.org/bot{token}/{method}"
+
+
+def _read_env(path: Path = ENV_PATH) -> dict[str, str]:
+    out: dict[str, str] = {}
+    try:
+        for line in path.read_text(encoding="utf-8-sig").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            out[k.strip()] = v.strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return out
+
+
+def _creds(env_path: Path = ENV_PATH) -> tuple[str, str]:
+    e = _read_env(env_path)
+    tok = os.environ.get("TELEGRAM_BOT_TOKEN") or e.get("TELEGRAM_BOT_TOKEN", "")
+    cid = os.environ.get("TELEGRAM_CHAT_ID") or e.get("TELEGRAM_CHAT_ID", "")
+    return tok, cid
+
+
+def _multipart(fields: dict[str, str], file_field: str, path: Path) -> tuple[bytes, str]:
+    b = uuid.uuid4().hex
+    parts: list[bytes] = []
+    for k, v in fields.items():
+        parts.append(
+            f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode("utf-8")
+        )
+    ctype = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+    head = (
+        f'--{b}\r\nContent-Disposition: form-data; name="{file_field}"; '
+        f'filename="{path.name}"\r\nContent-Type: {ctype}\r\n\r\n'
+    ).encode("utf-8")
+    parts += [head, path.read_bytes(), f"\r\n--{b}--\r\n".encode()]
+    return b"".join(parts), f"multipart/form-data; boundary={b}"
+
+
+def send_video(path, caption: str = "", env_path: Path = ENV_PATH, timeout: int = 120) -> bool:
+    """영상(없거나 50MB 초과면 문서 대신 텍스트 알림) 발송. 실패해도 예외 없음."""
+    try:
+        tok, cid = _creds(env_path)
+        if not tok or not cid:
+            return False
+        p = Path(path)
+        if not p.is_file():
+            return False
+        if p.stat().st_size > MAX_BYTES:
+            return send_text(f"[용량초과 {p.stat().st_size // 1048576}MB] {p.name}", env_path)
+        is_video = p.suffix.lower() in (".mp4", ".mov", ".m4v")
+        method, field = ("sendVideo", "video") if is_video else ("sendDocument", "document")
+        body, ctype = _multipart(
+            {"chat_id": cid, "caption": (caption or p.name)[:1000], "supports_streaming": "true"},
+            field, p,
+        )
+        req = urllib.request.Request(
+            API.format(token=tok, method=method), data=body, headers={"Content-Type": ctype}
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return bool(json.loads(r.read()).get("ok"))
+    except Exception:
+        return False
+
+
+def send_text(text: str, env_path: Path = ENV_PATH) -> bool:
+    try:
+        tok, cid = _creds(env_path)
+        if not tok or not cid:
+            return False
+        data = json.dumps({"chat_id": cid, "text": text[:4000]}).encode()
+        req = urllib.request.Request(
+            API.format(token=tok, method="sendMessage"),
+            data=data, headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return bool(json.loads(r.read()).get("ok"))
+    except Exception:
+        return False
+
+
+def find_chat_id(env_path: Path = ENV_PATH) -> str | None:
+    """getUpdates 에서 가장 최근 private chat id 를 찾아 .env 에 기록(값은 출력 안 함)."""
+    tok, _ = _creds(env_path)
+    if not tok:
+        print("TELEGRAM_BOT_TOKEN 이 studio/.env 에 없습니다.")
+        return None
+    try:
+        with urllib.request.urlopen(API.format(token=tok, method="getUpdates"), timeout=30) as r:
+            res = json.loads(r.read()).get("result", [])
+    except Exception as exc:
+        print(f"getUpdates 실패: {type(exc).__name__}")
+        return None
+    cid = None
+    for u in reversed(res):
+        chat = (u.get("message") or u.get("channel_post") or {}).get("chat") or {}
+        if chat.get("type") == "private":
+            cid = str(chat["id"])
+            break
+    if not cid:
+        print("봇에게 먼저 /start 를 보낸 뒤 다시 실행하세요.")
+        return None
+    _set_env_key("TELEGRAM_CHAT_ID", cid, env_path)
+    print("TELEGRAM_CHAT_ID 를 studio/.env 에 기록했습니다.")
+    return cid
+
+
+def _set_env_key(key: str, value: str, path: Path) -> None:
+    lines = path.read_text(encoding="utf-8-sig").splitlines() if path.exists() else []
+    for i, ln in enumerate(lines):
+        if ln.strip().startswith(key + "="):
+            lines[i] = f"{key}={value}"
+            break
+    else:
+        lines.append(f"{key}={value}")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    cmd, args = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]
+    if cmd == "find-chat-id":
+        find_chat_id()
+    elif cmd == "send":
+        for a in args:
+            print(Path(a).name, "OK" if send_video(a) else "SKIP/FAIL")
+    else:
+        print(__doc__)

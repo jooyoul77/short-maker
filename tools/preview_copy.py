@@ -17,7 +17,18 @@ def copy_to_preview(*paths) -> list[Path]:
             dst = PREVIEW_DIR / p.name
             shutil.copy2(p, dst)
             out.append(dst)
+            _notify(dst)
     return out
+
+
+def _notify(dst: Path) -> None:
+    """텔레그램 푸시(토큰·chat_id 설정 시). 실패해도 복사를 막지 않는다."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from telegram_notify import send_video
+        send_video(dst)
+    except Exception:
+        pass
 
 
 if __name__ == "__main__":
