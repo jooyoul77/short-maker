@@ -29,3 +29,34 @@ def check(mp4: Path, min_sec: float = 3.0, max_sec: float = 60.0) -> list[str]:
     if mp4.stat().st_size > 50 * 1024 * 1024:
         errs.append("50MB 초과")
     return errs
+
+
+def check_sian_contract(contract: dict | Path | str) -> list[str]:
+    """시안 계약서(sian_contract.json) 검사. 빈 리스트=PASS, 하나라도 있으면 QA_FAILED.
+
+    - renderer == 'StoryGenNews', character_allowed == false
+    - required_per_cut(chart·real_media) 이 모든 컷에 있어야 함. 실사는 source 가 채워져야 함.
+    """
+    if not isinstance(contract, dict):
+        try:
+            contract = json.loads(Path(contract).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            return [f"QA_FAILED: 계약서 읽기 실패({e})"]
+    errs = []
+    if contract.get("renderer") != "StoryGenNews":
+        errs.append(f"renderer {contract.get('renderer')!r} != 'StoryGenNews'")
+    if contract.get("character_allowed") is not False:
+        errs.append("character_allowed 는 false 여야 함")
+    cuts = contract.get("cuts") or []
+    if not cuts:
+        errs.append("cuts 없음")
+    need = contract.get("required_per_cut") or ["chart", "real_media"]
+    for c in cuts:
+        cid = c.get("id", "?")
+        if "chart" in need and not (c.get("chart") or {}).get("type"):
+            errs.append(f"{cid}: 차트 누락")
+        if "real_media" in need:
+            rm = c.get("real_media") or {}
+            if not rm.get("slot") or not rm.get("source"):
+                errs.append(f"{cid}: 실사 누락(source 없음)")
+    return [f"QA_FAILED: {e}" for e in errs]

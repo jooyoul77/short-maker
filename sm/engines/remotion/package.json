@@ -1,11 +1,17 @@
 {
-  "name": "sm-remotion-sample",
+  "name": "sm-remotion-engine",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
+  "_note": "실제 번들·렌더는 studio/fusion/remotion 프로젝트(project 필드)에서 실행. 의존성 버전만 동일하게 고정(Test·QA 공용).",
+  "project": "studio/fusion/remotion",
   "dependencies": {
-    "@remotion/cli": "4.0.250",
+    "@remotion/cli": "4.0.550",
+    "@remotion/fonts": "4.0.550",
+    "@types/three": "0.187.0",
+    "echarts": "6.1.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "remotion": "4.0.250"
+    "remotion": "4.0.550",
+    "three": "0.187.0"
   }
 }
