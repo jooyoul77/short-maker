@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #7886111157에서 접수)
+
+① 목표: 주열님 최종 승인 — 현재 진행 중인 **BOJ 고밀도 K자형 싱크 수정 재렌더(`#7886088627`) 완료 후** 아래 3가지를 순서대로 적용한다(`short_27_v2`는 완료됨).
+② 실행 내용:
+  1. `~/.claude/settings.json` `env`에 `CLAUDE_CODE_AUTO_COMPACT_WINDOW=400000` 추가
+  2. `D:\shorts-maker-code-lane` **Test 워크트리**의 `.claude/settings.local.json`에만 `tools/stop_gate_hook.py`(`exit 2` + `stop_hook_active`·diff 필터·pytest 120초·최대 2회 무한루프 방지 + `check_sian_contract` 포함) 적용 (**Prod 워커 설정 변경 금지**)
+  3. 블렌더 경량 스킬(`약 70줄`, 5.2.6 노드·아치 뼈대·툰 셀·외곽선·조명·카메라·Bloom)을 `.claude/skills/` 대신 **`docs/skills/blender-ghibli-npr/SKILL.md`** 경로에 저장 및 커밋
+③ 보고: 3가지 적용 완료 후 각각 결과 보고할 것.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
