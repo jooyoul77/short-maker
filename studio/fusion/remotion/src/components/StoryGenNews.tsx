@@ -83,7 +83,11 @@ export const StoryGenNews: React.FC<NewsProps> = (props) => {
   const clearScrim = `linear-gradient(180deg, ${gstop(0, 0.86)}, ${gstop(headBottom * 0.45, 0.72)}, ${gstop(headBottom, 0.42)}, ${gstop(chartTop, 0.14)}, ${gstop(chartMid, 0.1)}, ${gstop(chartBottom - (chartBottom - chartTop) * 0.12, 0.32)}, ${gstop(chartBottom, 0.72)}, ${gstop(Math.max(chartBottom + 20, stats.length ? statsBottom + 40 : layout.chiron[1] - 200), 0.92)}, ${gstop(layout.chiron[1], 1)}, ${palette.bg} 100%)`;
   // 영상 배경(3D 디오라마) 컷: 피사체 창(520~1620)을 거의 덮지 않고 위·아래 글자 자리만 어둡게 한다.
   const dioramaScrim = `linear-gradient(180deg, ${gstop(0, 0.86)}, ${gstop(headBottom * 0.45, 0.72)}, ${gstop(headBottom, 0.36)}, ${gstop(chartTop, 0.04)}, ${gstop(1500, 0.04)}, ${gstop(1620, 0.5)}, ${gstop(layout.chiron[1], 0.97)}, ${palette.bg} 100%)`;
-  const scrim = hasChart
+  // 시안 방송 화면: 실사를 화면 전체에 보이게(차트 패널만 자체 배경으로 가린다). renderer.scrim === "light"
+  const lightScrim = `linear-gradient(180deg, ${rgba(palette.bg, 0.78)} 0%, ${rgba(palette.bg, 0.3)} ${H * 0.16}px, ${rgba(palette.bg, 0.08)} ${H * 0.38}px, ${rgba(palette.bg, 0.3)} ${H * 0.52}px, ${rgba(palette.bg, 0.62)} ${H * 0.8}px, ${rgba(palette.bg, 0.92)} ${H * 0.86}px, ${palette.bg} 100%)`;
+  const scrim = props.renderer?.scrim === "light"
+    ? lightScrim
+    : hasChart
     ? real
       ? `linear-gradient(180deg, ${rgba(palette.bg, 0.8)} 0%, ${rgba(palette.bg, 0.46)} ${H * 0.18}px, ${rgba(palette.bg, 0.5)} ${H * 0.33}px, ${rgba(palette.bg, 0.78)} ${H * 0.47}px, ${rgba(palette.bg, 0.93)} ${H * 0.58}px, ${palette.bg} ${H * 0.67}px, ${palette.bg} 100%)`
       : `linear-gradient(180deg, ${rgba(palette.bg, 0.86)} 0%, ${rgba(palette.bg, 0.72)} ${H * 0.24}px, ${rgba(palette.bg, 0.9)} ${H * 0.44}px, ${palette.bg} ${H * 0.6}px, ${palette.bg} 100%)`

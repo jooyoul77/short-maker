@@ -1,0 +1,402 @@
+{
+ "schema": "storygen_news_props_v1",
+ "generatedAt": "2026-12-18T00:00:00.000Z",
+ "template": "news",
+ "slug": "econ_kshape_20261220",
+ "title": "K자형 고환율·고금리 시안",
+ "brand": "숫자로 읽는 세상",
+ "kicker": "속보 · 경제",
+ "headline": "고환율, 반도체만 웃는다",
+ "ticker": [
+  "속보 환율 10%↑ 내수 업종 91.1% 원가 부담 우세",
+  "식료품 누적 +6.6%p",
+  "기준금리 0.25%p↑ 이자 약 7조 원↑",
+  "투자 권유 아님"
+ ],
+ "source": "숫자로 읽는 세상 · 2026-12-20",
+ "format": {
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "frames": 1560,
+  "duration_s": 52,
+  "aspect": "9:16",
+  "transition_frames": 8
+ },
+ "palette": {
+  "bg": "#070b14",
+  "panel": "#0f1723",
+  "panel_rgb": "15,23,35",
+  "ink": "#f2f6fb",
+  "paper": "#f3ead6",
+  "sub": "#9fb0c3",
+  "accent": "#f6cf55",
+  "alert": "#CC0000",
+  "up": "#22c55e",
+  "down": "#ff5a5a",
+  "flat": "#9fb0c3"
+ },
+ "type_scale": {
+  "headline": 96,
+  "kicker": 40,
+  "stat_label": 28,
+  "stat_value": 56,
+  "chart_title": 34,
+  "chiron": 36,
+  "ticker": 30,
+  "source": 24,
+  "line": 34
+ },
+ "layout": {
+  "safe": [
+   0,
+   0,
+   1080,
+   1920
+  ],
+  "kicker": [
+   64,
+   176,
+   640,
+   56
+  ],
+  "headline": [
+   64,
+   246,
+   952,
+   250
+  ],
+  "chart": [
+   64,
+   1000,
+   952,
+   440
+  ],
+  "stats": [
+   64,
+   1490,
+   952,
+   150
+  ],
+  "statGap": 16,
+  "source": [
+   64,
+   1446,
+   952,
+   40
+  ],
+  "chiron": [
+   0,
+   1660,
+   1080,
+   90
+  ],
+  "ticker": [
+   0,
+   1790,
+   1080,
+   60
+  ]
+ },
+ "shots": [
+  {
+   "index": 0,
+   "id": "S1",
+   "start": 0,
+   "end": 5,
+   "duration": 5,
+   "frames": [
+    0,
+    150
+   ],
+   "headline": "고환율, 반도체만 웃는다",
+   "chiron": "환율 10% 상승 시",
+   "stats": [
+    {
+     "label": "원가 우세",
+     "value": "91.1%",
+     "delta": "41/45개",
+     "tone": "down"
+    }
+   ],
+   "chart": {
+    "kind": "bar",
+    "title": "내수 업종 중 원가 부담 우세",
+    "unit": "%",
+    "source": "KIEP '고환율의 산업별 파급효과'(2026-12)",
+    "series": [
+     {
+      "label": "우세 업종",
+      "value": 91.1
+     },
+     {
+      "label": "그 외",
+      "value": 8.9
+     }
+    ]
+   },
+   "photo": "real",
+   "background": {
+    "kind": "still",
+    "asset": "S1",
+    "kenburns": [
+     1,
+     1.06
+    ]
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "Martin Pueschel Eastberliner · CC BY-SA 3.0 · Wikimedia Commons"
+  },
+  {
+   "index": 1,
+   "id": "S2",
+   "start": 5,
+   "end": 15,
+   "duration": 10,
+   "frames": [
+    150,
+    450
+   ],
+   "headline": "내수 업종 91.1% 원가 부담 우세",
+   "chiron": "KIEP · 환율 10%↑",
+   "stats": [
+    {
+     "label": "우세 업종",
+     "value": "41/45",
+     "delta": "91.1%",
+     "tone": "down"
+    }
+   ],
+   "chart": {
+    "kind": "bar",
+    "title": "내수 업종 45개 분포",
+    "unit": "개",
+    "source": "KIEP '고환율의 산업별 파급효과'(2026-12)",
+    "series": [
+     {
+      "label": "원가 부담 우세",
+      "value": 41
+     },
+     {
+      "label": "그 외",
+      "value": 4
+     }
+    ]
+   },
+   "photo": "real",
+   "background": {
+    "kind": "still",
+    "asset": "S2",
+    "kenburns": [
+     1,
+     1.06
+    ]
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "Marek Ślusarczyk (Tupungato) · CC BY 3.0 · Wikimedia Commons"
+  },
+  {
+   "index": 2,
+   "id": "S3",
+   "start": 15,
+   "end": 26,
+   "duration": 11,
+   "frames": [
+    450,
+    780
+   ],
+   "headline": "식료품 누적 +6.6%p",
+   "chiron": "2022~2025 누적",
+   "stats": [
+    {
+     "label": "식료품",
+     "value": "+6.6%p",
+     "delta": "2022~2025",
+     "tone": "down"
+    }
+   ],
+   "chart": {
+    "kind": "line",
+    "title": "식료품 누적 원가 압력",
+    "unit": "%p",
+    "source": "KIEP '고환율의 산업별 파급효과'(2026-12)",
+    "series": [
+     {
+      "label": "2022",
+      "value": 0
+     },
+     {
+      "label": "2025",
+      "value": 6.6
+     }
+    ]
+   },
+   "photo": "real",
+   "background": {
+    "kind": "still",
+    "asset": "S3",
+    "kenburns": [
+     1,
+     1.06
+    ]
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "FriedC · CC0 · Wikimedia Commons"
+  },
+  {
+   "index": 3,
+   "id": "S4",
+   "start": 26,
+   "end": 38,
+   "duration": 12,
+   "frames": [
+    780,
+    1140
+   ],
+   "headline": "기준금리 0.25%p↑ → 이자 약 7조 원↑",
+   "chiron": "한국은행 · 단순 계산",
+   "stats": [
+    {
+     "label": "가계",
+     "value": "약 3.3조",
+     "delta": "",
+     "tone": "down"
+    },
+    {
+     "label": "기업",
+     "value": "3.6~3.7조",
+     "delta": "",
+     "tone": "down"
+    }
+   ],
+   "chart": {
+    "kind": "bar",
+    "title": "기준금리 0.25%p↑ 이자 증가",
+    "unit": "조 원",
+    "source": "한국은행 금융안정 설명회 2026-09-22",
+    "series": [
+     {
+      "label": "가계",
+      "value": 3.3
+     },
+     {
+      "label": "기업",
+      "value": 3.65
+     }
+    ]
+   },
+   "photo": "real",
+   "background": {
+    "kind": "still",
+    "asset": "S4",
+    "kenburns": [
+     1,
+     1.06
+    ]
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "LauiADOAU 22523 · CC BY-SA 4.0 · Wikimedia Commons"
+  },
+  {
+   "index": 4,
+   "id": "S5",
+   "start": 38,
+   "end": 46,
+   "duration": 8,
+   "frames": [
+    1140,
+    1380
+   ],
+   "headline": "물가↑ + 이자↑ = 이중고",
+   "chiron": "2022~2025 누적",
+   "stats": [
+    {
+     "label": "식료품",
+     "value": "+6.6%p",
+     "delta": "",
+     "tone": "down"
+    }
+   ],
+   "chart": {
+    "kind": "bar",
+    "title": "업종별 누적 원가 압력",
+    "unit": "%p",
+    "source": "KIEP '고환율의 산업별 파급효과'(2026-12)",
+    "series": [
+     {
+      "label": "식료품",
+      "value": 6.6
+     },
+     {
+      "label": "음식·숙박",
+      "value": 4.5
+     },
+     {
+      "label": "건설",
+      "value": 4.2
+     }
+    ]
+   },
+   "photo": "real",
+   "background": {
+    "kind": "still",
+    "asset": "S5",
+    "kenburns": [
+     1,
+     1.06
+    ]
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "Triplec85 · CC BY-SA 4.0 · Wikimedia Commons"
+  },
+  {
+   "index": 5,
+   "id": "S6",
+   "start": 46,
+   "end": 52,
+   "duration": 6,
+   "frames": [
+    1380,
+    1560
+   ],
+   "headline": "출처 · KIEP, 한국은행",
+   "chiron": "투자 권유 아님",
+   "stats": [],
+   "chart": null,
+   "photo": "real",
+   "background": {
+    "kind": "still",
+    "asset": "S6",
+    "kenburns": [
+     1,
+     1.06
+    ]
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "New York-air · CC BY-SA 4.0 · Wikimedia Commons"
+  }
+ ],
+ "assets": {
+  "S1": "news_econ_kshape_20261220/S1_02.jpg",
+  "S2": "news_econ_kshape_20261220/S2_01.jpg",
+  "S3": "news_econ_kshape_20261220/S3_01.jpg",
+  "S4": "news_econ_kshape_20261220/S4_02.jpg",
+  "S5": "news_econ_kshape_20261220/S5_01.jpg",
+  "S6": "news_econ_kshape_20261220/S6_01.jpg"
+ },
+ "audio": {
+  "file": null,
+  "muted": true
+ },
+ "warnings": [],
+ "outDir": null,
+ "renderer": {
+  "scrim": "light"
+ }
+}
