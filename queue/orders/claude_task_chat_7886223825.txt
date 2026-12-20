@@ -1,0 +1,8 @@
+# 작업 (GitHub 채팅방 댓글 #7886223825에서 접수)
+
+① 목표: 주열님 승인 — 우선작업 완료 후, `JuliusBrussee/caveman`(Apache-2.0)을 집 PC에 안전하게 적용할 수 있는지 점검한다.
+② 실행 내용:
+  - 기존 전역 `RTK`(`PreToolUse: Bash → rtk hook claude`)와 `caveman` 로컬 프록시(`@caveman-ai/cli`) 간 충돌/중복 여부 점검
+  - **Prod 워커 무변경 원칙**하에, `Say less` 스킬(`1,160토큰` 규칙 vs `CLAUDE.md` 짧은 보고 3줄) 및 Test 환경 한정 적용 시 실제 토큰 절약 효과를 비교 보고할 것.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
