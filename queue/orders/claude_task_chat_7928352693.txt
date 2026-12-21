@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #7928352693에서 접수)
+
+(낮은 우선순위 · 준비/Test 전용 · Prod 무변경 · VMware 실행 금지)
+
+주열님 승인 — **`While-Shark/AutoScribeAI`** (`https://github.com/While-Shark/AutoScribeAI`)를 **리부팅 후 `VMware · UrBackup` 오프라인 매뉴얼 제작**에 쓸 수 있도록 사전 준비만 해 주세요.
+
+## 실행 항목
+1. **격리 설치**: `D:\_test_skills\AutoScribeAI`에 `git clone --depth 1 https://github.com/While-Shark/AutoScribeAI.git` (전역 `~/.claude/` 설치 금지).
+2. **사전 점검**: `skills/autoscribe/SKILL.md` 및 `requirements.txt` 확인 — 기존 `docs/manuals/urbackup_bareos_rear_manual.html` 및 `docs/reports/vmware_llm_lab_setup.md`와 결합할 때 필요한 최소 패키지·한국어 출력·스샷 폴더 규칙을 짧게 정리해 보고해 주세요.
+3. **리부팅 전 제한**: `VMware` 아직 리부팅 전이므로 VM 구동·실제 캡처 실행 금지. 준비 완료 여부만 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
