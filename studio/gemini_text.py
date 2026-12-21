@@ -389,6 +389,24 @@ def _parse(j: dict) -> tuple[str | None, str | None]:
     return (text, None) if text else (None, "응답이 비어 있음")
 
 
+def log_attempt(provider, model, text, err, secs, *, injected=False) -> None:
+    """제공자별 시도 1건(HTTP 상태·에러 요약·응답 글자 수·소요 초)을 output/blog_auto/logs 에 JSONL 로 남긴다. 시크릿 마스킹. 실패해도 본 작업은 계속."""
+    if injected or os.environ.get("LLM_ATTEMPT_LOG") == "0":
+        return
+    try:
+        e = " ".join(str(err or "").split())
+        m = re.search(r"HTTP\s*(\d{3})", e)
+        rec = {"at": datetime.now().isoformat(timespec="seconds"), "provider": provider, "model": model,
+               "ok": bool(text), "http": int(m.group(1)) if m else None,
+               "error": scrub(e[:200]) if e else None, "chars": len(text or ""), "secs": round(float(secs), 1)}
+        d = ROOT / "output" / "blog_auto" / "logs"
+        d.mkdir(parents=True, exist_ok=True)
+        with (d / f"llm_attempts_{datetime.now():%Y%m%d}.jsonl").open("a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+
 def default_transport(req: urllib.request.Request) -> dict:
     u = req.full_url
     timeout = (OLLAMA_TIMEOUT if "11434" in u else NVIDIA_TIMEOUT if "integrate.api.nvidia.com" in u
@@ -408,6 +426,7 @@ def _generate_gemini(prompt: str, api_key: str | None = None, models: tuple | li
     key = api_key if api_key is not None else globals()["api_key"]()
     if not key:
         return {"text": None, "error": "GEMINI_API_KEY 미설정", "model": None, "calls": 0}
+    transport_given = transport is not None
     transport = transport or default_transport
     chain = tuple(models) if models else globals()["models"]()
     chain = chain[:3]
@@ -427,11 +446,14 @@ def _generate_gemini(prompt: str, api_key: str | None = None, models: tuple | li
                                  "generationConfig": cfg}).encode("utf-8"),
                 headers={"Content-Type": "application/json", "x-goog-api-key": key})
             calls += 1
+            _t0, _inj = time.time(), transport_given
             try:
                 text, err = _parse(transport(req))
+                log_attempt("gemini", model, text, err, time.time() - _t0, injected=_inj)
             except urllib.error.HTTPError as e:
                 body = _redact(e.read().decode("utf-8", "replace"), key)
                 last_err = f"HTTP {e.code}: {' '.join(body[:300].split())}"
+                log_attempt("gemini", model, None, last_err, time.time() - _t0, injected=_inj)
                 if e.code == 400 and use_thinking and "thinking" in body.lower():
                     use_thinking = False
                     continue
@@ -446,8 +468,10 @@ def _generate_gemini(prompt: str, api_key: str | None = None, models: tuple | li
                     break                        # 다음 모델
                 return {"text": None, "error": last_err, "model": model, "calls": calls}
             except (urllib.error.URLError, TimeoutError, OSError) as e:
+                log_attempt("gemini", model, None, f"연결 실패: {e}", time.time() - _t0, injected=_inj)
                 return {"text": None, "error": _redact(f"연결 실패: {e}", key), "model": model, "calls": calls}
             except (ValueError, AttributeError, TypeError) as e:
+                log_attempt("gemini", model, None, f"응답 해석 실패: {e}", time.time() - _t0, injected=_inj)
                 return {"text": None, "error": _redact(f"응답 해석 실패: {e}", key), "model": model, "calls": calls}
             if text and _is_cut(err):            # 잘린 응답은 성공이 아니다 → 다음 모델·제공자
                 last_err = err
@@ -708,7 +732,7 @@ def _generate_chain(prompt: str, api_key: str | None = None, models: tuple | lis
     """{"text","error","model","calls","provider","fallbacks"}. Gemini 실패 시 Groq → OpenRouter(:free) → NVIDIA NIM → 로컬 Ollama 로 우회."""
     injected = transport is not None
     transport = transport or default_transport
-    r = _generate_gemini(prompt, api_key, models, config, transport, max_calls)
+    r = _generate_gemini(prompt, api_key, models, config, transport if injected else None, max_calls)
     if r.get("text"):
         r.setdefault("provider", "gemini")
         r.setdefault("fallbacks", [])
@@ -735,7 +759,9 @@ def _generate_chain(prompt: str, api_key: str | None = None, models: tuple | lis
             if max_calls is not None and calls >= max_calls:
                 break
             calls += 1
+            _t0 = time.time()
             text, err = _openai_chat(url, key, prompt, model, config, transport)
+            log_attempt(prov, model, text, err, time.time() - _t0, injected=injected)
             if not injected:  # #407: 다음 실행이 같은 404·429 를 되풀이하지 않게 기록
                 if text:
                     mark_model_ok(prov, model)
