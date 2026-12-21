@@ -35,16 +35,36 @@ def scene(i: int, line: str, yf: dict, photo: str) -> str:
         body += box(780, "장중 -11.9% → 종가 -4.24%", 56, PANEL + "padding:24px;", 80, 920)
         body += box(940, "앤트로픽(ANT) · 나스닥100(NDX) 편입 첫날", 40, GOLD)
     elif i == 1:
-        def ser(day, name, color):
-            return {"name": name, "type": "line", "symbol": "none", "lineStyle": {"width": 5, "color": color},
-                    "data": [round(v, 2) for _, v in yf[day]]}
+        def ser(day, name, color, width, dash, lab, off, mark=False):
+            vals = [round(v, 2) for _, v in yf[day]]
+            d = {"name": name, "type": "line", "symbol": "none", "z": 3 if mark else 2,
+                 "lineStyle": {"width": width, "color": color, "type": dash}, "data": vals,
+                 "itemStyle": {"color": color}}
+            last = len(vals) - 1
+            d["markPoint"] = {"symbol": "circle", "symbolSize": 1, "animation": False, "data": [{
+                "coord": [last, vals[last]], "label": {
+                    "show": True, "formatter": lab, "position": "left", "offset": off, "fontSize": 34,
+                    "fontWeight": "bold", "color": "#000" if color != "#ff3b3b" else "#fff",
+                    "backgroundColor": color, "padding": [8, 14], "borderRadius": 10}}]}
+            if mark:
+                lo = min(range(len(vals)), key=lambda k: vals[k])
+                d["markPoint"]["data"].append({"coord": [lo, vals[lo]], "symbolSize": 26, "symbol": "circle",
+                    "itemStyle": {"color": "#ff3b3b", "borderColor": "#fff", "borderWidth": 3},
+                    "label": {"show": True, "formatter": "최저 $136.66 (-11.9%)", "position": "right",
+                              "offset": [10, 56], "fontSize": 32, "fontWeight": "bold", "color": "#fff",
+                              "backgroundColor": "#b00000", "padding": [6, 12], "borderRadius": 8}})
+            return d
         times = [t[11:16] for t, _ in yf["2026-12-18"]]
-        opt = {"animation": False, "legend": {"top": 0, "textStyle": {"color": "#fff", "fontSize": 30}},
-               "grid": {"left": 130, "right": 40, "top": 80, "bottom": 130},
+        fri_lab, mon_lab = "금 12/18 (+12.8%)", "월 12/21 (-4.24%)"
+        opt = {"animation": False,
+               "legend": {"top": 0, "icon": "roundRect", "itemWidth": 90, "itemHeight": 20, "itemGap": 50,
+                          "textStyle": {"color": "#fff", "fontSize": 36, "fontWeight": "bold"}},
+               "grid": {"left": 130, "right": 40, "top": 90, "bottom": 130},
                "xAxis": {"type": "category", "data": times, "axisLabel": {**AX, "interval": 12, "margin": 36}},
                "yAxis": {"type": "value", "scale": True, "axisLabel": {**AX, "formatter": "${value}"},
                          "splitLine": {"lineStyle": {"color": "#233247"}}},
-               "series": [ser("2026-12-18", "금 12/18 (+12.8%)", "#f6cf55"), ser("2026-12-21", "월 12/21 (-4.24%)", "#ff5a5a")]}
+               "series": [ser("2026-12-18", fri_lab, "#3fd8ff", 5, "dashed", fri_lab, [-30, 30]),
+                          ser("2026-12-21", mon_lab, "#ff3b3b", 8, "solid", mon_lab, [0, 190], True)]}
         body += box(190, "앤트로픽(ANT) 5분봉 · 금 vs 월", 44, "font-weight:700;") + _chart(opt, 820)
         for k, t in enumerate(["금 마감 +12.8% · 거래량 5.6억 주", "월 장중 최저 $136.66 (-11.9%)"]):
             body += box(1110 + k * 92, t, 40, GOLD + "border:3px solid #f6cf55;padding:10px;")
@@ -106,7 +126,7 @@ def scene(i: int, line: str, yf: dict, photo: str) -> str:
 
 
 def render(out: Path | None = None) -> Path:
-    out = out or (D / "r2")
+    out = out or (D / "r3")
     out.mkdir(parents=True, exist_ok=True)
     lines = (D / "script.txt").read_text(encoding="utf-8").splitlines()
     yf = json.loads((D / "yf_5m.json").read_text(encoding="utf-8"))
