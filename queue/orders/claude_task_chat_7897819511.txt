@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7897819511에서 접수)
+
+`@MBuildGame` 3편(`여수 3D`·`에든버러`·`옥토패스 3D+2D`) `reverse-video` 분석 + 리빙픽 3D 하이브리드 시안
+
+(이전 #7896668652 · #7896671859 · #7896766753 통합 재접수 — 무료 모델 `ai_gateway` 중심, 클로드는 Blender 호환성 감리만)
+1. `@MBuildGame` 3편(지도 여수 3D · 에든버러 도시 · 옥토패스 3D 몸통+2D 머리)을 `reverse-video` + 무료 모델로 분석해 `docs/skills/mbuild-3d-scene/SKILL.md` 초안 정리.
+2. `blender-prop-pbr-lod` + `livingpick-hook-structure` 결합으로 3D 공간/캐릭터 훅 + 실사 상품 컷 하이브리드 리빙픽 파일럿 시안(`test_livingpick_mbuild_v1.mp4` 또는 스틸) 제작 후 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
