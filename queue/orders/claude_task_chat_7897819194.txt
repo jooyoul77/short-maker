@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7897819194에서 접수)
+
+사내 보안망용 오프라인 단일 HTML 설치·복구 매뉴얼 제작 (`UrBackup` + `Bareos+ReaR`)
+
+(이전 #7896596837 · #7896606448 재접수 — **클로드 호출/감리 금지, 무료 모델 `NVIDIA NIM` 등 `ai_gateway` 단독 처리**)
+- `docs/specs/VM_BACKUP_AUTOMATION_SCENARIO.md` 및 `UrBackup`·`Bareos+ReaR` 실무 자료 기반으로 `docs/manuals/urbackup_bareos_rear_manual.html` 단일 오프라인 HTML 생성.
+- 외부 CDN 0건, 설치·백업·복구(`rear mkrescue`/`recover` 5단계·포트·트러블슈팅·체크리스트) 중심, 검색·명령어 복사·인쇄 스타일 포함. 완료 후 경로 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
