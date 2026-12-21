@@ -1,0 +1,18 @@
+# 작업 (GitHub 채팅방 댓글 #7926995530에서 접수)
+
+(설계 검토 전용 · 설치/코드 변경/Prod 변경 금지)
+
+주열님 질문 — 초소형 오픈소스 결정 특화 모델 **`Laya`** (`https://huggingface.co/convaiinnovations/laya`, Apache 2.0, `laya-multilingual` 322M / 약 2.3GB)를 우리 `short-maker` 시스템 어디에 이식하면 가장 좋을지 의견을 정리해 주세요.
+
+## 검토 포인트
+1. **적용 후보 위치 비교**:
+   - ① **`gh-chat-worker` 0토큰 라우터** (댓글 유형 분류: `[작업]` / 질문 / 잡담 / 무료 모델 처리 가능 vs 클로드 필요 판별)
+   - ② **QA 게이트 / `blog_auto` 사전 필터** (AI 말투·금지어·주장 위험도·훅 강도 yes/no·점수 판별)
+   - ③ **LLM 호출 전 사전 분기(Pre-router)** (로컬 `gemma4`·`qwen3`·외부 무료 API를 부르기 전 빠른 1차 분류기)
+   - ④ **리빙픽 상품 선정 / 대본 `G1~G6` 1차 컷**
+2. **현실 체크**:
+   - `laya-multilingual`의 **한국어 판별 정확도**(약점 여부)와 기존 **규칙 기반 코드/정규식 + `gemma4` 12B** 대비 실제 이득(속도·VRAM 상주 부담·오판 리스크)
+   - `RTX 4070 12GB`에서 CPU 구동 시 지연 시간과 Ollama VRAM 충돌 여부
+3. **결론**: 바로 `Test` 해 볼 1순위 위치 1곳과 **굳이 안 써도 될 곳(패스)**을 짧게 추천해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
