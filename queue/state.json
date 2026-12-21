@@ -14882,21 +14882,15 @@
     "qk_d8f00920f6afdfd8": {
       "name": "claude_task_chat_7905826945.txt",
       "kind": "task",
-      "state": "processing",
-      "attempts": 0,
+      "state": "failed",
+      "attempts": 1,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:26384:2026-12-18T04:09:45",
-        "pid": 26384,
-        "acquired_at": "2026-12-21 17:11:58",
-        "expires_at": "2026-12-21 17:21:58",
-        "renewed_at": "2026-12-21 17:11:58"
-      },
+      "lease": null,
       "created_at": "2026-12-21 17:11:55",
-      "updated_at": "2026-12-21 17:11:58",
-      "pending_since": "2026-12-21 17:11:55",
-      "next_retry_at": null,
-      "last_error": null,
+      "updated_at": "2026-12-21 17:12:00",
+      "pending_since": "2026-12-21 17:12:00",
+      "next_retry_at": "2026-12-21 17:13:00",
+      "last_error": "허용 목록에 없습니다: youtube_uploader.py",
       "result": null,
       "source": "github",
       "archived_at": null
