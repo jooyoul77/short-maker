@@ -1,0 +1,22 @@
+{
+  "rc": 0,
+  "seconds": 139,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261221_173325_claude_task_chat_7906322439_result.log",
+  "outputs": [
+    "econ_ant_ndx_20261221_cnn_v5_pinned.png",
+    "econ_ant_ndx_20261221_cnn_v5_upload_report.json",
+    "heartbeat.json",
+    "status.json"
+  ],
+  "claude_cost": 0.0,
+  "result": {
+    "ok": true,
+    "rc": 0,
+    "seconds": 139.3,
+    "claude_cost": 0.0,
+    "script": "youtube_uploader.py"
+  },
+  "ok": true,
+  "script": "youtube_uploader.py",
+  "finished_at": "2026-12-21 17:35:44"
+}
