@@ -22,24 +22,24 @@ from array import array
 from pathlib import Path
 
 SCHEMA = "econ_voice_v1"
-ENGINE = "edge_sunhi"                 # 다른 엔진은 주문서 tts_engine 으로만
+ENGINE = "gemini_kore"                # #409: Gemini Kore → 로컬 Qwen 복제만. Edge 는 주문서에 명시할 때만
 VOICE, RATE, PITCH = "ko-KR-SunHiNeural", "+15%", "+3Hz"
 SPEED = 1.0                            # atempo 배수 (rate 안에 이미 반영)
 LEAD_MS, TAIL_MS, THRESHOLD_DB = 0.0, 80.0, -45.0
 MASTER_VERSION = "anchor266"           # 캐시 키에 들어간다
-ENGINES = ("edge_sunhi", "anchor_v2", "qwen")
-_SPEEDS = {"edge_sunhi": 1.0, "anchor_v2": 1.0, "qwen": 1.17}
+ENGINES = ("gemini_kore", "edge_sunhi", "anchor_v2", "qwen")
+_SPEEDS = {"gemini_kore": 1.0, "edge_sunhi": 1.0, "anchor_v2": 1.0, "qwen": 1.17}
 SAMPLE_TEXT = ("미국 십 년물 국채 금리가 사점 팔팔 퍼센트까지 올랐는데, 유가는 오히려 칠 퍼센트 넘게 급락했습니다. "
                "이유는 단 하나, 공급 과잉 우려 때문입니다.")
 
 
 def params(order: dict | None = None) -> dict:
     o = order or {}
-    eng = o.get("tts_engine") or ENGINE
+    eng = o.get("tts_engine") or ("edge_sunhi" if any(o.get(k) for k in ("voice", "rate", "pitch")) else ENGINE)
     if eng not in ENGINES:
-        raise ValueError("tts_engine: edge_sunhi | anchor_v2 | qwen 중 하나여야 합니다")
+        raise ValueError("tts_engine: gemini_kore | edge_sunhi | anchor_v2 | qwen 중 하나여야 합니다")
     p = {"engine": eng, "voice": VOICE, "rate": RATE, "pitch": PITCH, "speed": _SPEEDS[eng], "master": MASTER_VERSION}
-    if eng == ENGINE:
+    if eng == "edge_sunhi":
         for k in ("voice", "rate", "pitch"):
             if o.get(k):
                 p[k] = o[k]
@@ -143,13 +143,16 @@ def speak(text: str, out_wav, *, voice: str = VOICE, rate: str = RATE, pitch: st
     if master:
         m = master_file(out_wav)
         lufs, tp = m.get("lufs"), m.get("true_peak")
-    return {"ok": True, "engine": ENGINE, "voice": voice, "rate": rate, "pitch": pitch, "seconds": _seconds(out_wav),
+    return {"ok": True, "engine": "edge_sunhi", "voice": voice, "rate": rate, "pitch": pitch, "seconds": _seconds(out_wav),
             "lead_silence": lead_silence(out_wav), "lufs": lufs, "true_peak": tp, "master": MASTER_VERSION if master else None}
 
 
 def speak_many(items: list[dict], *, order: dict | None = None, work_dir=None, log=print) -> dict:
     """문장 배치. 마스터는 하지 않는다(전체 내레이션에 한 번). 한 문장 실패는 3회 재시도 후 예외."""
     p = params(order)
+    if p["engine"] == ENGINE:
+        from ai_gateway import econ_tts
+        return econ_tts.speak_batch(items, order=order, log=log)
     lead_max, failures = 0.0, []
     for n, it in enumerate(items, 1):
         out = Path(it["out"])
@@ -168,7 +171,7 @@ def speak_many(items: list[dict], *, order: dict | None = None, work_dir=None, l
             raise RuntimeError(f"SunHi 합성 실패({n}번째 문장 '{it['text'][:20]}'): {err}") from err
         if n % 20 == 0:
             log(f"  SunHi {n}/{len(items)}")
-    return {"engine": ENGINE, "voice": p["voice"], "rate": p["rate"], "pitch": p["pitch"], "count": len(items),
+    return {"engine": "edge_sunhi", "voice": p["voice"], "rate": p["rate"], "pitch": p["pitch"], "count": len(items),
             "lead_max": lead_max, "failures": failures}
 
 
@@ -199,7 +202,7 @@ def main(argv=None) -> int:
     mp3 = wav.with_suffix(".mp3")
     subprocess.run([_ffmpeg(), "-y", "-hide_banner", "-loglevel", "error", "-i", str(wav), "-c:a", "libmp3lame",
                     "-b:a", "192k", str(mp3)], capture_output=True)
-    rep = {"schema": SCHEMA, "engine": ENGINE, "voice": r["voice"], "rate": r["rate"], "pitch": r["pitch"], "speed": SPEED,
+    rep = {"schema": SCHEMA, "engine": "edge_sunhi", "voice": r["voice"], "rate": r["rate"], "pitch": r["pitch"], "speed": SPEED,
            "master": None if a.no_master else MASTER_VERSION, "master_version": MASTER_VERSION, "seconds": r["seconds"],
            "lead_silence": r["lead_silence"], "lufs": r["lufs"], "true_peak": r["true_peak"], "sha256_16": _sha16(wav)}
     (out_dir / "report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")

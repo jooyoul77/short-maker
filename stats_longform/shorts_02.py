@@ -248,8 +248,10 @@ def _tts(items: list[dict], state: dict | None = None) -> dict:
     """#267: 기본 edge_sunhi. 주문서 tts_engine=anchor_v2 면 참조 복제(#212, 실패 시 SunHi 폴백), qwen 이면 소희."""
     eng = ECON_ENGINE or ev.ENGINE
     if eng == "edge_sunhi":
-        ev.speak_many(items, log=log)
+        ev.speak_many(items, order={"tts_engine": "edge_sunhi"}, log=log)
         r = {"engine": "edge_sunhi"}
+    elif eng == ev.ENGINE:
+        r = ev.speak_many(items, log=log)
     elif eng == "anchor_v2":
         no_fb = os.environ.get("TTS_NO_FALLBACK", "").strip() == "1" or strict_voice()      # #300·#408: 폴백 금지
         r = av.batch(items, engine="qwen",
@@ -259,8 +261,8 @@ def _tts(items: list[dict], state: dict | None = None) -> dict:
                 alert(f"anchor_v2 합성 실패, 폴백 차단: {str(r.get('error'))[:200]}")
             raise RuntimeError(f"TTS 합성 실패: {r.get('error')}")
         if r.get("engine") == "fallback":
-            log(f"anchor_v2 미사용({r.get('error') or r.get('reason') or '사유 없음'}) → edge_sunhi 로 폴백")
-            r = {**r, "engine": "edge_sunhi"}
+            log(f"anchor_v2 미사용({r.get('error') or r.get('reason') or '사유 없음'}) → 경제 기본 성우로 폴백")
+            r = {**r, "engine": ev.ENGINE}
     elif eng == "qwen":
         r = {"engine": "qwen3_tts" if lr._tts_batch(items, "qwen") == "qwen3_tts" else "edge_sunhi"}
     else:
@@ -354,6 +356,8 @@ def gaps_for(beats, pauses: dict | None = None) -> list[float]:
 def write_voice_meta(final, v: dict) -> None:
     """#408: 업로드 게이트가 읽는 성우 메타(<영상>.voice.json). v = make_voice 결과."""
     eng, got = ECON_ENGINE or ev.ENGINE, v.get("voice") or {}
+    if eng == ev.ENGINE and got.get("engine") == "qwen3_tts_clone":
+        eng = "qwen3_tts_clone"
     write_voice_sidecar(final, {"engine": eng, "voice_id": ev.VOICE if eng == "edge_sunhi" else None},
                         {"engine": got.get("engine"), "voice_id": got.get("voice")}, audio=v.get("narration"))
 
@@ -370,7 +374,7 @@ def make_voice(reuse: bool, *, pauses: dict | None = None) -> dict:
             raise RuntimeError("anchor_v2 사용 불가 — TTS_NO_FALLBACK=1 이라 폴백하지 않는다")
         block_fallback("anchor_v2", "edge_sunhi", "anchor_v2 사용 불가", log=log)
         eng = "edge_sunhi"
-    tag = {"edge_sunhi": "sunhi", "qwen": "qwen"}.get(eng, "clone")
+    tag = {"gemini_kore": "econ", "edge_sunhi": "sunhi", "qwen": "qwen"}.get(eng, "clone")
     vd = WORK / "voice" / tag            # #267: 엔진별 폴더 — reuse 때 다른 엔진 wav 를 쓰지 않는다
     vd.mkdir(parents=True, exist_ok=True)
     # 자막 = 원문(숫자 그대로, cues[k]["text"]) / 음성 = _speak(natural=True)
@@ -391,7 +395,7 @@ def make_voice(reuse: bool, *, pauses: dict | None = None) -> dict:
     def assemble():
         rate, lead = 48000, 0.2
         gaps = gaps_for(BEATS, pauses)
-        engine = state.get("engine") or {"edge_sunhi": "edge_sunhi", "qwen": "qwen3_tts", "anchor_v2": "qwen3_tts_clone"}[eng]
+        engine = state.get("engine") or {"gemini_kore": "gemini_kore", "edge_sunhi": "edge_sunhi", "qwen": "qwen3_tts", "anchor_v2": "qwen3_tts_clone"}[eng]
         state["engine"] = engine
         lead_sil = 0.0 if engine == "edge_sunhi" else 0.03
         speed = tts_speed(engine)

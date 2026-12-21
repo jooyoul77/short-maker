@@ -1153,6 +1153,26 @@ def econ_atempo_gemini() -> str:
     return "atempo=1.00"
 
 
+def _tts_econ(ep: dict, wd: Path) -> list[list[tuple[str, Path, float]]]:
+    """#409 경제 기본 성우: 전체 문장을 한 번에(Gemini Kore → 실패 시 전체를 로컬 복제). 두 목소리를 섞지 않는다."""
+    from ai_gateway import econ_voice
+    texts = [[(t, say(ep, t)) for t in sentences(s["narration"])] for s in ep["scenes"]]
+    flat = [sp for row in texts for _, sp in row]
+    key = hashlib.sha1(("econ409|" + "\n".join(flat)).encode()).hexdigest()[:12]
+    wavs = [wd / "tts" / f"e_{key}_{i:02d}.wav" for i in range(len(flat))]
+    if not all(w.exists() for w in wavs):
+        econ_voice.speak_many([{"text": sp, "out": str(w)} for sp, w in zip(flat, wavs)], log=print)
+    out, i = [], 0
+    for row in texts:
+        r = []
+        for t, _ in row:
+            with wave.open(str(wavs[i])) as w:
+                r.append((t, wavs[i], w.getnframes() / w.getframerate()))
+            i += 1
+        out.append(r)
+    return out
+
+
 def tts(ep: dict, wd: Path) -> list[list[tuple[str, Path, float]]]:
     from ai_gateway import econ_voice
     from studio.pipeline import tts as T
@@ -1164,6 +1184,8 @@ def tts(ep: dict, wd: Path) -> list[list[tuple[str, Path, float]]]:
     (wd / "tts").mkdir(parents=True, exist_ok=True)
     if ep.get("tts_engine") == "gemini":
         return _tts_gemini(ep, wd, voice)
+    if default and ep.get("tts_engine") != "edge_sunhi":
+        return _tts_econ(ep, wd)
     for s in ep["scenes"]:
         row = []
         for t in sentences(s["narration"]):
@@ -1618,8 +1640,8 @@ def main() -> int:
         total = sum(D) - XF * (len(D) - 1)
         log("씬 길이: " + ", ".join(f"{s['id']} {d:.2f}s" for s, d in zip(ep["scenes"], D)) + f" → 합계 {total:.2f}s")
         nar = build_narration(voice, starts, total, wd)
-        report["tts"] = {"engine": "edge_sunhi" if _econ_default_voice(ep) else "custom",
-                         "voice": ep.get("voice") or "ko-KR-SunHiNeural", "rate": ep.get("rate") or "+15%",
+        report["tts"] = {"engine": "gemini_kore|qwen_clone" if _econ_default_voice(ep) else "custom",
+                         "voice": ep.get("voice") or "Kore|econ_kshape_b", "rate": ep.get("rate") or "+15%",
                          "pitch": ep.get("pitch") or "+3Hz", "master": None, "lufs": None, "true_peak": None}
         try:
             from ai_gateway import econ_voice as _ev

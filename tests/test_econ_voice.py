@@ -22,13 +22,13 @@ def _wav(path, lead_ms=0, tone_ms=100, tail_ms=0, hz=440, amp=12000):
 
 
 def test_constants():
-    assert (ev.ENGINE, ev.VOICE, ev.RATE, ev.PITCH, ev.SPEED) == ("edge_sunhi", "ko-KR-SunHiNeural", "+15%", "+3Hz", 1.0)
+    assert (ev.ENGINE, ev.VOICE, ev.RATE, ev.PITCH, ev.SPEED) == ("gemini_kore", "ko-KR-SunHiNeural", "+15%", "+3Hz", 1.0)
 
 
 def test_params():
     d = ev.params()
     assert (d["engine"], d["voice"], d["rate"], d["pitch"], d["speed"], d["master"]) == \
-        ("edge_sunhi", "ko-KR-SunHiNeural", "+15%", "+3Hz", 1.0, "anchor266")
+        ("gemini_kore", "ko-KR-SunHiNeural", "+15%", "+3Hz", 1.0, "anchor266")
     assert ev.params({"tts_engine": "anchor_v2"})["speed"] == 1.0
     assert ev.params({"tts_engine": "anchor_v2"})["engine"] == "anchor_v2"
     assert ev.params({"tts_engine": "qwen"})["speed"] == 1.17

@@ -191,8 +191,7 @@ def _tts_batch(items: list[dict], engine: str):
         from ai_gateway.voice_guard import block_fallback
         block_fallback("qwen3_tts", "edge_sunhi", "Qwen3-TTS 실패/tts_venv 없음", log=log)
     from ai_gateway import econ_voice         # #267: 경제 채널 기본 성우(SunHi +15%·+3Hz)
-    econ_voice.speak_many(items, log=log)      # 실패하면 그 문장을 명시한 예외
-    return "edge_sunhi"
+    return econ_voice.speak_many(items, log=log)["engine"]   # #409: gemini_kore 또는 qwen3_tts_clone
 
 
 TTS_OVERRIDE: dict[str, str] = {}      # 작업 지시서 #110: 게이트가 보정한 문장 {원래 읽기: 새 읽기}
@@ -254,7 +253,10 @@ def make_voice(script: dict, chapters: list[dict], engine: str, reuse: bool) -> 
     eng = _tts_batch(items, engine)
     if eng == "edge_sunhi" and (want_qwen or want_clone):     # qwen 실패 → SunHi 폴백: 폴더·속도를 SunHi 기준으로
         log("Qwen3-TTS 미사용 → edge_sunhi 폴백")
-    eng_eff = {"qwen3_tts": "qwen3_tts", "qwen3_tts_clone": "qwen3_tts_clone"}.get(str(eng), "edge_sunhi")
+    eng_eff = {"qwen3_tts": "qwen3_tts", "qwen3_tts_clone": "qwen3_tts_clone", "gemini_kore": "gemini_kore"}.get(str(eng), "edge_sunhi")
+    if eng_eff in ("gemini_kore", "qwen3_tts_clone"):      # 다른 엔진의 캐시 wav_48k 와 섞이지 않게
+        for old in vd.glob("*_48k_x*.wav"):
+            old.unlink()
     speed = tts_speed(eng_eff)
     lead_sil = 0.0 if eng_eff == "edge_sunhi" else 0.03
     timing, tracks = {}, []
@@ -303,7 +305,7 @@ def make_voice(script: dict, chapters: list[dict], engine: str, reuse: bool) -> 
     m = master_econ_anchor_voice(full, mastered)
     _aj = _nat_audio_notes(script, mastered)
     return {"engine": eng, "tts_speed": speed, "tts_engine": eng_eff,
-            "tts_voice": ("anchor_v2_seed202_pause" if eng_eff == "qwen3_tts_clone"
+            "tts_voice": ("Kore" if eng_eff == "gemini_kore" else ("econ_kshape_b" if not want_clone else "anchor_v2_seed202_pause") if eng_eff == "qwen3_tts_clone"
                           else (econ_voice.VOICE if eng_eff == "edge_sunhi" else "Sohee")),
             "lufs": m.get("lufs"), "true_peak": m.get("true_peak"),
             "timing": timing, "narration": str(mastered), "mastering": {k: m.get(k) for k in ("ok", "lufs", "loudness") if k in m},
@@ -862,7 +864,12 @@ def main(argv=None) -> int:
               kind="longform", name=a.name, narration="\n".join(c["narration"] for c in chs))
     from ai_gateway import econ_voice as _ev, voice_guard as _vg       # #408: 업로드 게이트용 성우 메타
     want_id = {"edge": _ev.VOICE, "qwen": "Sohee"}.get(a.engine)
-    _vg.write_voice_sidecar(final, {"engine": a.engine, "voice_id": want_id},
+    want = {"engine": a.engine, "voice_id": want_id}
+    if a.engine == "edge":      # #409: 경제 기본 = Gemini Kore 또는 승인된 복제 음성
+        want = {"engine": v.get("tts_engine"), "voice_id": v.get("tts_voice")}
+        if want["engine"] not in ("gemini_kore", "qwen3_tts_clone"):
+            want = {"engine": _ev.ENGINE, "voice_id": "Kore"}
+    _vg.write_voice_sidecar(final, want,
                             {"engine": v.get("tts_engine"), "voice_id": v.get("tts_voice")}, audio=v.get("narration"))
     thumb = WORK / "thumb.png"
     if EPISODE == "07":
