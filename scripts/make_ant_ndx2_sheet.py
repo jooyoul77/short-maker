@@ -9,7 +9,7 @@ sys.path.insert(0, str(R / "scripts"))
 import make_ant_ndx_sheet as p1
 
 D = R / "docs/reports/sian_ant_ndx2_20261222"
-HEAD = ["ANT 첫날 -4.24% 마감", "금 +12.8% → 월 장중 -11.9%", "하락 이유 2가지", "지수는 강보합, 종목은 약세",
+HEAD = ["앤트로픽(ANT) 첫날 -4.24% 마감", "금 +12.8% → 월 장중 -11.9%", "하락 이유 2가지", "지수는 강보합, 종목은 약세",
         "종가 148.5달러 · 상장가 +79%", ""]
 GOLD = "color:#f6cf55;"
 
@@ -28,24 +28,24 @@ def scene(i: int, line: str, yf: dict, photo: str) -> str:
     body = ""
     if i in (0, 5):
         body = (f'<img src="{photo}" style="position:absolute;top:0;left:0;width:1080px;height:1920px;object-fit:cover;">'
-                '<div style="position:absolute;inset:0;background:linear-gradient(rgba(7,11,20,.8),rgba(7,11,20,.45) 50%,rgba(7,11,20,.95) 80%);"></div>')
+                '<div style="position:absolute;inset:0;background:linear-gradient(rgba(7,11,20,.9),rgba(7,11,20,.7) 50%,rgba(7,11,20,.95) 80%);"></div>')
     if i == 0:
         body += box(300, "속보", 70, RED + "width:240px;left:420px;font-weight:700;")
         body += box(420, "-4.24%", 280, "font-weight:700;color:#ff5a5a;")
         body += box(780, "장중 -11.9% → 종가 -4.24%", 56, PANEL + "padding:24px;", 80, 920)
-        body += box(940, "ANT · 나스닥100 편입 첫날", 44, GOLD)
+        body += box(940, "앤트로픽(ANT) · 나스닥100(NDX) 편입 첫날", 40, GOLD)
     elif i == 1:
         def ser(day, name, color):
             return {"name": name, "type": "line", "symbol": "none", "lineStyle": {"width": 5, "color": color},
                     "data": [round(v, 2) for _, v in yf[day]]}
         times = [t[11:16] for t, _ in yf["2026-12-18"]]
         opt = {"animation": False, "legend": {"top": 0, "textStyle": {"color": "#fff", "fontSize": 30}},
-               "grid": {"left": 130, "right": 40, "top": 80, "bottom": 90},
-               "xAxis": {"type": "category", "data": times, "axisLabel": {**AX, "interval": 12}},
+               "grid": {"left": 130, "right": 40, "top": 80, "bottom": 130},
+               "xAxis": {"type": "category", "data": times, "axisLabel": {**AX, "interval": 12, "margin": 36}},
                "yAxis": {"type": "value", "scale": True, "axisLabel": {**AX, "formatter": "${value}"},
                          "splitLine": {"lineStyle": {"color": "#233247"}}},
                "series": [ser("2026-12-18", "금 12/18 (+12.8%)", "#f6cf55"), ser("2026-12-21", "월 12/21 (-4.24%)", "#ff5a5a")]}
-        body += box(190, "ANT 5분봉 · 금 vs 월", 44, "font-weight:700;") + _chart(opt, 820)
+        body += box(190, "앤트로픽(ANT) 5분봉 · 금 vs 월", 44, "font-weight:700;") + _chart(opt, 820)
         for k, t in enumerate(["금 마감 +12.8% · 거래량 5.6억 주", "월 장중 최저 $136.66 (-11.9%)"]):
             body += box(1110 + k * 92, t, 40, GOLD + "border:3px solid #f6cf55;padding:10px;")
         body += box(1310, "출처 Yahoo Finance(yfinance) 5분봉 · 2026-12-22 조회", 22, "color:#9fb0c3;")
@@ -58,26 +58,30 @@ def scene(i: int, line: str, yf: dict, photo: str) -> str:
                         "align-items:center;justify-content:center;line-height:1.5;", 70, 940)
         body += box(1270, "원인은 보도 해석 · 확정 사실 아님", 28, "color:#9fb0c3;")
     elif i == 3:
-        vals = [("ANT", -4.24, "#ff5a5a"), ("NDX", 0.26, "#4ea1ff"), ("CRWV", -1.21, "#f6cf55")]
+        vals = [("앤트로픽\n(ANT)", -4.24, "#ff5a5a"), ("나스닥100\n(NDX)", 0.26, "#4ea1ff"), ("코어위브\n(CRWV)", -1.21, "#f6cf55")]
         opt = {"animation": False, "grid": {"left": 60, "right": 60, "top": 120, "bottom": 120},
-               "xAxis": {"type": "category", "data": [v[0] for v in vals], "axisLabel": {**AX, "fontSize": 40}, "axisLine": {"show": False}},
+               "xAxis": {"type": "category", "data": [v[0] for v in vals], "axisLabel": {**AX, "fontSize": 34, "lineHeight": 44}, "axisLine": {"show": False}},
                "yAxis": {"type": "value", "min": -5, "max": 1.5, "show": False},
                "series": [{"type": "bar", "barWidth": 190, "data": [{"value": v, "itemStyle": {"color": c}} for _, v, c in vals],
                            "label": {"show": True, "fontSize": 56, "fontWeight": "bold", "color": "#fff",
                                      "formatter": "{c}%", "position": "outside"}}]}
         body += box(190, "12/21 하루 등락률", 48, "font-weight:700;") + _chart(opt, 900, 260)
-        body += box(1190, "NDX 27,897.92 · ANT 종가 $148.50 · CRWV $54.84", 32, "color:#9fb0c3;")
+        body += box(1190, "나스닥100(NDX) 27,897.92<br>앤트로픽(ANT) 종가 $148.50 · 코어위브(CRWV) $54.84", 30, "color:#9fb0c3;")
     elif i == 4:
-        opt = {"animation": False, "grid": {"left": 140, "right": 80, "top": 120, "bottom": 120},
+        opt = {"animation": False, "grid": {"left": 140, "right": 80, "top": 90, "bottom": 90},
                "xAxis": {"type": "category", "data": ["상장가", "12/18 종가", "12/21 종가"], "axisLabel": {**AX, "fontSize": 34}},
                "yAxis": {"type": "value", "min": 60, "max": 180, "axisLabel": {**AX, "formatter": "${value}"},
                          "splitLine": {"lineStyle": {"color": "#233247"}}},
                "series": [{"type": "line", "step": "end", "symbolSize": 26, "lineStyle": {"width": 6, "color": "#f2f6fb"},
                            "itemStyle": {"color": "#CC0000"}, "data": [83, 155.07, 148.5],
                            "label": {"show": True, "fontSize": 40, "color": "#fff", "position": "top", "formatter": "${c}"}}]}
-        body += box(190, "상장가 대비 +78.9%", 52, "font-weight:700;") + _chart(opt, 700, 270)
-        body += box(1000, "분할 매수 · 신중 접근", 56, RED + "padding:20px;", 140, 800)
-        body += box(1130, "이벤트 당일 추격 ✕ · 첫 실적 확인 후 분할", 36, GOLD)
+        body += box(190, "앤트로픽(ANT) 상장가 대비 +78.9%", 46, "font-weight:700;") + _chart(opt, 520, 250)
+        for k, (nm, t) in enumerate([("테슬라", "S&P500 편입 첫날<br><b style='font-size:60px;color:#ff5a5a'>-6.5%</b>"),
+                                     ("스페이스X", "나스닥100 편입 첫날 -6.8%<br>8/5 저점 <b style='font-size:60px;color:#ff5a5a'>-32.5%</b>")]):
+            body += box(790, f'<div style="font-size:34px;color:#f6cf55;font-weight:700;">과거 {nm}</div>{t}', 30,
+                        PANEL + "height:220px;padding:14px;line-height:1.3;", 40 + k * 510, 490)
+        body += box(1030, "추격 ✕ · 첫 실적 확인 후 분할 매수", 46, RED + "padding:18px;", 60, 960)
+        body += box(1140, "테슬라·스페이스X 흔들림 ↔ ANT 대응법 동일 · 출처 Yahoo Finance 종가", 24, "color:#9fb0c3;")
     elif i == 5:
         card = ("background:rgba(10,16,28,.74);border:2px solid rgba(242,246,251,.22);border-radius:36px;"
                 "height:720px;backdrop-filter:blur(10px);box-shadow:0 30px 80px rgba(0,0,0,.45);")
@@ -102,7 +106,7 @@ def scene(i: int, line: str, yf: dict, photo: str) -> str:
 
 
 def render(out: Path | None = None) -> Path:
-    out = out or D
+    out = out or (D / "r2")
     out.mkdir(parents=True, exist_ok=True)
     lines = (D / "script.txt").read_text(encoding="utf-8").splitlines()
     yf = json.loads((D / "yf_5m.json").read_text(encoding="utf-8"))
