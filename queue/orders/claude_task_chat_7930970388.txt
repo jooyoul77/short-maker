@@ -1,0 +1,8 @@
+# 작업 (GitHub 채팅방 댓글 #7930970388에서 접수)
+
+blog_auto index_check 매일 자동 실행 등록 (주열님 승인, #7930914723 후속)
+
+- `run_blog_index_check.bat` 파일 실제 경로 확인 후, **매일 1회 자동 실행**(예: 매일 오전 `09:30` 또는 기존 워커/스케줄러에 맞는 시각)되도록 등록해 주세요.
+- 만약 `schtasks`가 관리자 권한으로 막히면 기존 `shorts-queue-worker`/사용자 권한 스케줄러나 `blog_auto` 내부 일일 호출 대안으로 우회·적용하고, 완료된 방식·시각을 2줄로 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
