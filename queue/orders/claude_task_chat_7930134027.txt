@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #7930134027에서 접수)
+
+[진단] blog_auto 12/22 blogger_0800이 ollama까지 떨어진 원인 + Test 수정본 Prod 미반영 여부 1회 점검 (발행 금지)
+
+- 오늘 `08:00` `blogger_0800`이 `ollama` 1,069자 미달로 실패(#7929795275).
+- 아래 3가지만 빠르게 확인해서 5줄 이내로 보고해 주세요:
+  1) `output/blog_auto/logs`에서 `2026-12-22 blogger_0800` 실행 시 앞단 무료 API(`Gemini`·`Groq`·`NVIDIA NIM`·`K-EXAONE`)별 실패 사유.
+  2) 어제 `be29f643` 및 오늘 아침 `#7927767820`(`Groq` 가드 + `draft.py` 잘림 8192 재시도) 수정이 현재 `blog_auto` 실실행본(Prod)에 반영돼 있는지 여부.
+  3) 현재 네이버 `safe` 모드 해제까지 몇 편 `INDEXED` 남았는지(`blog_auto/state` 기준).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
