@@ -145,6 +145,9 @@ def main():
     props["format"]["duration_s"] = total
     props["audio"] = {"file": "news_econ_nasdaq_20261220/voice.wav", "muted": False, "duration_s": total}
     pj = WD / "props_final.json"
+    from sm.engines.gate import check_cnn_standard
+    if errs := check_cnn_standard(props):  # 6컷·전환 8프레임 미달이면 렌더 중단
+        sys.exit("\n".join(errs))
     pj.write_text(json.dumps(props, ensure_ascii=False, indent=1), encoding="utf-8")
     # SRT (문장 단위, 컷 안에서 글자 수 비례)
     srt, n = [], 1

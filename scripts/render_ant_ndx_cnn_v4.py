@@ -115,6 +115,9 @@ def main():
     props["audio"] = {"file": "news_econ_ant_ndx_20261221/voice.wav", "muted": False, "duration_s": total}
     props["title"] = "앤트로픽 나스닥100 편입"
     pj = WD / "props_final.json"
+    from sm.engines.gate import check_cnn_standard
+    if errs := check_cnn_standard(props):  # 6컷·전환 8프레임 미달이면 렌더 중단
+        sys.exit("\n".join(errs))
     pj.write_text(json.dumps(props, ensure_ascii=False, indent=1), encoding="utf-8")
     out = WD / f"{NAME}.mp4"
     r = subprocess.run(f'npx remotion render src/index.ts StoryGenNews "{out}" --props="{pj}" --concurrency=50%',

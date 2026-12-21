@@ -61,7 +61,7 @@ def check_sian_contract(contract: dict | Path | str) -> list[str]:
                 errs.append(f"{cid}: 실사 누락(source 없음)")
     errs += _check_story_rules(contract, cuts)
     errs += _check_writing_pipeline(contract)
-    return [f"QA_FAILED: {e}" for e in errs]
+    return [f"QA_FAILED: {e}" for e in errs] + check_cnn_standard(contract)
 
 
 def _check_story_rules(contract: dict, cuts: list) -> list[str]:
@@ -102,6 +102,37 @@ def _check_story_rules(contract: dict, cuts: list) -> list[str]:
         for c in cuts:
             if c.get("role") != "outro" and not c.get("screen_ref"):
                 errs.append(f"{c.get('id','?')}: 화면 연동(screen_ref) 누락")
+    return errs
+
+
+def check_cnn_standard(data: dict) -> list[str]:
+    """CNN 경제 쇼츠 표준: S1~S6 6컷 · 전환 8프레임(0.25초) 이상.
+
+    Remotion props(renderer.skin='cnn*') 또는 시안 계약서(style='cnn_news'/skin='cnn*') 대상.
+    대상이 아니면 []. 모든 에러는 'QA_FAILED: ' 접두어를 포함한다.
+    """
+    if not isinstance(data, dict):
+        return []
+    renderer = data.get("renderer")
+    props = isinstance(renderer, dict)
+    if props:
+        if not str(renderer.get("skin") or "").startswith("cnn"):
+            return []
+    elif not (str(data.get("skin") or "").startswith("cnn") or data.get("style") == "cnn_news"):
+        return []
+    shots = data.get("shots") or data.get("cuts") or []
+    ids = [c.get("id") for c in shots if isinstance(c, dict)]
+    want = ["S1", "S2", "S3", "S4", "S5", "S6"]
+    errs = []
+    if ids != want:
+        errs.append(f"QA_FAILED: 컷 구성은 S1~S6 6컷이어야 함(현재 {len(ids)}컷)")
+    fmt = data.get("format") or {}
+    tf = fmt.get("transition_frames")
+    if tf is None:
+        if props:
+            errs.append("QA_FAILED: transition_frames 없음(0.25초 이상 전환 필요)")
+    elif tf < 8:
+        errs.append(f"QA_FAILED: transition_frames {tf} < 8 (0.25초 이상 전환)")
     return errs
 
 
