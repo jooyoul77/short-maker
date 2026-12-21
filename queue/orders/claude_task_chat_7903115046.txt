@@ -1,0 +1,8 @@
+# 작업 (GitHub 채팅방 댓글 #7903115046에서 접수)
+
+`D:\shorts_preview\test_livingpick_mbuild_v1.mp4` 텔레그램 발송 (파일 전송 전용)
+
+- 이미 생성되어 있는 `D:\shorts_preview\test_livingpick_mbuild_v1.mp4` 파일만 주열님 텔레그램(`joobot77_bot`)으로 바로 전송해 주세요.
+- 재렌더나 코드 수정 없이 파일 전송 스크립트만 실행하면 됩니다(0토큰).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
