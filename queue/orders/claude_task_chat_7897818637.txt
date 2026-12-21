@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7897818637에서 접수)
+
+`livingpick-hook-structure` 공식 기반 새 리빙픽 쇼츠 시안 1편 제작
+
+(이전 #7895831353 재접수 — 무료 모델 1차 작성, 클로드는 감리만)
+- `docs/skills/livingpick-hook-structure/SKILL.md`(0db57511)의 `hook_type` · `why_need` · `proof` · `use_scene` · `price_anchor` · `verdict` 슬롯과 첫 5초 빠른 컷 리듬 적용.
+- 오늘자 실수집 추천템 1종으로 대본/컷 구성표를 무료 모델(`ai_gateway`)이 짜고, 클로드 감리 후 `D:\shorts_preview\test_livingpick_new_v1.mp4` 프리뷰만 생성해 보고해 주세요. (Prod 변경·자동 발행 금지)
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
