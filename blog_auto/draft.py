@@ -7,6 +7,7 @@ import re
 from . import checks, config, feedback, inventory, local_review
 
 GEN_CONFIG = {"temperature": 0.4, "maxOutputTokens": 4096}
+RETRY_MAX_TOKENS = 8192  # 잘림(MAX_TOKENS) 감지 시 1회 재시도 예산
 LAST_GEN_PROVIDER = ""  # 마지막으로 응답한 LLM 제공자(#330)
 LAST_GEN_ERROR = ""  # 마지막 생성 실패 사유(리포트 error 필드용, #321). 제미나이 모듈이 키를 이미 가려서 준다.
 FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.M)
@@ -51,6 +52,8 @@ def facts_text(facts: dict) -> str:
 def _gen(gen, prompt: str) -> dict | None:
     global LAST_GEN_ERROR, LAST_GEN_PROVIDER
     r = gen(prompt, config=GEN_CONFIG)
+    if isinstance(r, dict) and "MAX_TOKENS" in str(r.get("error") or "") and GEN_CONFIG["maxOutputTokens"] < RETRY_MAX_TOKENS:
+        r = gen(prompt, config={**GEN_CONFIG, "maxOutputTokens": RETRY_MAX_TOKENS})   # 잘림 → 예산 확대 1회
     if isinstance(r, dict) and r.get("provider"):
         LAST_GEN_PROVIDER = str(r["provider"])
     d = parse_json(r.get("text")) if isinstance(r, dict) else None

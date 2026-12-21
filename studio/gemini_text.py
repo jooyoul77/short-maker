@@ -248,7 +248,7 @@ GROQ_MODELS = ("openai/gpt-oss-120b", "openai/gpt-oss-20b")
 # #407: `meta/muse-ember-1.1:free` 는 무료 티어가 끝나 404(2026-12-17 실측) — 뺀다. 살아 있는 `:free` 는
 # 같은 날 openrouter.ai/api/v1/models 에서 확인했다(13종). 앞의 둘은 제공자 쿼터가 달라 한쪽이 429 여도 다른 쪽이 받는다.
 OPENROUTER_MODELS = ("google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3.5-lightning:free")
-MIN_TOKENS = {"openrouter": 1024, "nvidia": 2048, "exaone": 8000}   # reasoning 모델은 짧은 예산이면 content 가 null
+MIN_TOKENS = {"openrouter": 1024, "nvidia": 2048, "exaone": 8000, "groq": 2048}   # reasoning 모델은 짧은 예산이면 content 가 null
 
 # 작업 #332: 4단 NVIDIA NIM · 5단 로컬 Ollama (llama-3.3-70b-instruct 는 410 EOL — 넣지 않는다)
 NVIDIA_API = "https://integrate.api.nvidia.com/v1/chat/completions"
@@ -261,6 +261,8 @@ EXAONE_API = "https://api.exaone.ai/v1/chat/completions"
 # 타임아웃(#403 실측) 이므로 상한은 12000 · 재시도는 240초로 둔다. 모두 환경변수로 덮을 수 있다.
 EXAONE_TIMEOUT = 180
 EXAONE_RETRY_TIMEOUT = 240
+# 무료 분당 한도(429) 방지: Groq 입력이 이 글자 수를 넘으면 호출하지 않고 다음 제공자로 넘긴다(env GROQ_MAX_INPUT_CHARS).
+MAX_INPUT_CHARS = {"groq": 14000}
 MAX_TOKENS_CAP = {"exaone": 12000}  # 요청이 더 큰 예산을 줘도(예: 16000) 한 번에 이만큼까지만 — 시간 안에 답이 나오는 선
 EXAONE_MODELS = ("k-exaone",)
 OLLAMA_API = "http://127.0.0.1:11434/v1/chat/completions"
@@ -516,7 +518,15 @@ def _openai_chat(url, key, prompt, model, config, transport) -> tuple[str | None
     local = "11434" in url
     max_tokens = cfg.get("maxOutputTokens", DEFAULT_CONFIG["maxOutputTokens"])
     prov = ("nvidia" if nim else "openrouter" if "openrouter.ai" in url
-            else "exaone" if "exaone.ai" in url else "")
+            else "exaone" if "exaone.ai" in url else "groq" if "groq.com" in url else "")
+    in_cap = MAX_INPUT_CHARS.get(prov)
+    if in_cap and prov == "groq":
+        try:
+            in_cap = int(os.environ.get("GROQ_MAX_INPUT_CHARS") or in_cap)
+        except ValueError:
+            pass
+    if in_cap and len(prompt) > in_cap:          # 입력 상한: 무료 TPM 429·추론 예산 잠식 방지 → 다음 제공자로
+        return None, f"입력이 너무 길어 건너뜀({len(prompt)}자>{in_cap}자)"
     floor = MIN_TOKENS.get(prov, 0)
     max_tokens = max(max_tokens, floor) if floor else max_tokens
     cap = MAX_TOKENS_CAP.get(prov)
