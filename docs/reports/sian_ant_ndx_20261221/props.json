@@ -1,0 +1,504 @@
+{
+ "schema": "storygen_news_props_v1",
+ "generatedAt": "2026-12-18T00:00:00.000Z",
+ "template": "news",
+ "slug": "econ_ant_ndx_20261221",
+ "title": "앤트로픽 나스닥100 편입 시안",
+ "brand": "숫자로 읽는 세상",
+ "kicker": "마켓 브리핑 · 뉴욕증시",
+ "headline": "앤트로픽 나스닥100 편입",
+ "ticker": [
+  "앤트로픽(ANT) 12/21 나스닥100 편입",
+  "JP모건 추산 127억 달러",
+  "CNBC 인용 187억 달러",
+  "실제 체결액 미확인",
+  "투자 권유 아님"
+ ],
+ "source": "숫자로 읽는 세상 · 2026-12-21 · 추산치 포함",
+ "format": {
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "frames": 1350,
+  "duration_s": 45,
+  "aspect": "9:16",
+  "transition_frames": 8
+ },
+ "palette": {
+  "bg": "#070b14",
+  "panel": "#0f1723",
+  "panel_rgb": "15,23,35",
+  "ink": "#f2f6fb",
+  "paper": "#f3ead6",
+  "sub": "#9fb0c3",
+  "accent": "#f6cf55",
+  "alert": "#CC0000",
+  "up": "#22c55e",
+  "down": "#ff5a5a",
+  "flat": "#9fb0c3"
+ },
+ "type_scale": {
+  "headline": 96,
+  "kicker": 40,
+  "stat_label": 28,
+  "stat_value": 56,
+  "chart_title": 34,
+  "chiron": 36,
+  "ticker": 30,
+  "source": 24,
+  "line": 34
+ },
+ "layout": {
+  "safe": [
+   0,
+   0,
+   1080,
+   1920
+  ],
+  "kicker": [
+   64,
+   176,
+   640,
+   56
+  ],
+  "headline": [
+   64,
+   246,
+   952,
+   250
+  ],
+  "chart": [
+   64,
+   1000,
+   952,
+   440
+  ],
+  "stats": [
+   64,
+   1490,
+   952,
+   150
+  ],
+  "statGap": 16,
+  "source": [
+   64,
+   1446,
+   952,
+   40
+  ],
+  "chiron": [
+   0,
+   1660,
+   1080,
+   90
+  ],
+  "ticker": [
+   0,
+   1790,
+   1080,
+   60
+  ]
+ },
+ "shots": [
+  {
+   "index": 0,
+   "id": "S1",
+   "start": 0,
+   "end": 5,
+   "duration": 5,
+   "frames": [
+    0,
+    150
+   ],
+   "headline": "앤트로픽에 16조 원?",
+   "chiron": "JP모건 추산 · 12월 초",
+   "stats": [
+    {
+     "label": "패시브 매수 추산",
+     "value": "16조 원",
+     "delta": "127억 달러",
+     "tone": "up"
+    }
+   ],
+   "chart": null,
+   "photo": "real",
+   "background": {
+    "kind": "still",
+    "asset": "NDAQ",
+    "kenburns": [
+     1,
+     1.06
+    ]
+   },
+   "line": "앤트로픽에 16조 원. JP모건이 추산한 매수 수요입니다.",
+   "subtitle": null,
+   "source": "Nielsoncaetanosalmeron · CC BY 4.0 · Wikimedia Commons",
+   "layout": "hero",
+   "bigNumber": true,
+   "cards": [
+    {
+     "label": "JP모건 추산",
+     "value": "127억$",
+     "note": "12월 초",
+     "tone": "up"
+    },
+    {
+     "label": "CNBC 인용",
+     "value": "187억$",
+     "note": "12/18",
+     "tone": "up"
+    },
+    {
+     "label": "예상 비중",
+     "value": "2.4%",
+     "note": "나스닥100",
+     "tone": "up"
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "id": "S2",
+   "start": 5,
+   "end": 12,
+   "duration": 7,
+   "frames": [
+    150,
+    360
+   ],
+   "headline": "나스닥100 공식 편입",
+   "chiron": "12월 21일 개장 전 효력",
+   "stats": [
+    {
+     "label": "편입",
+     "value": "12/21",
+     "delta": "개장 전",
+     "tone": "up"
+    }
+   ],
+   "chart": null,
+   "photo": "real",
+   "background": {
+    "kind": "still",
+    "asset": "NDAQ",
+    "kenburns": [
+     1,
+     1.06
+    ]
+   },
+   "line": "오늘, 12월 21일 개장 전 앤트로픽이 나스닥100에 들어갑니다.",
+   "subtitle": null,
+   "source": "Nielsoncaetanosalmeron · CC BY 4.0 · Wikimedia Commons",
+   "layout": "hero",
+   "bigNumber": true,
+   "cards": [
+    {
+     "label": "공모가",
+     "value": "$83",
+     "note": "11/19 상장",
+     "tone": "up"
+    },
+    {
+     "label": "상장 후",
+     "value": "+68%",
+     "note": "12/18 오전 기준",
+     "tone": "up"
+    },
+    {
+     "label": "방식",
+     "value": "신속 편입",
+     "note": "Fast Entry",
+     "tone": "up"
+    }
+   ],
+   "flow": {
+    "title": "편입 타임라인",
+    "active": 2,
+    "steps": [
+     {
+      "label": "12/3 편입 발표",
+      "value": "신속 편입"
+     },
+     {
+      "label": "12/18 마감",
+      "value": "매수 집중 예상"
+     },
+     {
+      "label": "12/21 개장 전",
+      "value": "편입 효력"
+     },
+     {
+      "label": "1/5·1/19·2/2",
+      "value": "보호예수 해제"
+     }
+    ]
+   }
+  },
+  {
+   "index": 2,
+   "id": "S3",
+   "start": 12,
+   "end": 20,
+   "duration": 8,
+   "frames": [
+    360,
+    600
+   ],
+   "headline": "예상 지수 비중 2.4%",
+   "chiron": "지수 펀드는 담아야",
+   "stats": [
+    {
+     "label": "예상 비중",
+     "value": "2.4%",
+     "delta": "JP모건",
+     "tone": "up"
+    }
+   ],
+   "chart": {
+    "kind": "donut",
+    "title": "나스닥100 예상 비중",
+    "unit": "%",
+    "source": "CNBC 2026-12-18",
+    "series": [
+     {
+      "label": "앤트로픽",
+      "value": 2.4
+     },
+     {
+      "label": "나머지",
+      "value": 97.6
+     }
+    ]
+   },
+   "photo": "graphic",
+   "background": {
+    "kind": "still",
+    "asset": null,
+    "kenburns": [
+     1,
+     1.06
+    ]
+   },
+   "line": "예상 비중은 약 2.4%. 지수를 따라가는 펀드는 담아야 합니다.",
+   "subtitle": null,
+   "source": "",
+   "layout": "data",
+   "flow": {
+    "title": "편입 타임라인",
+    "active": 0,
+    "steps": [
+     {
+      "label": "12/3 편입 발표",
+      "value": "신속 편입"
+     },
+     {
+      "label": "12/18 마감",
+      "value": "매수 집중 예상"
+     },
+     {
+      "label": "12/21 개장 전",
+      "value": "편입 효력"
+     },
+     {
+      "label": "1/5·1/19·2/2",
+      "value": "보호예수 해제"
+     }
+    ]
+   }
+  },
+  {
+   "index": 3,
+   "id": "S4",
+   "start": 20,
+   "end": 29,
+   "duration": 9,
+   "frames": [
+    600,
+    870
+   ],
+   "headline": "매수는 18일 마감 예상",
+   "chiron": "실제 체결액은 미확인",
+   "stats": [
+    {
+     "label": "CNBC 인용 수요",
+     "value": "187억 달러",
+     "delta": "12/18 보도",
+     "tone": "up"
+    }
+   ],
+   "chart": {
+    "kind": "bar",
+    "title": "패시브 매수 수요 추산",
+    "unit": "억$",
+    "source": "서울경제·CNBC",
+    "series": [
+     {
+      "label": "12월 초",
+      "value": 127
+     },
+     {
+      "label": "CNBC 12/18",
+      "value": 187
+     }
+    ]
+   },
+   "photo": "graphic",
+   "background": {
+    "kind": "still",
+    "asset": null,
+    "kenburns": [
+     1,
+     1.06
+    ]
+   },
+   "line": "단, 매수는 18일 금요일 마감에 몰릴 것으로 예상됐습니다. 실제 체결액은 확인 전입니다.",
+   "subtitle": null,
+   "source": "",
+   "layout": "data",
+   "arrow": "up",
+   "flow": {
+    "title": "편입 타임라인",
+    "active": 1,
+    "steps": [
+     {
+      "label": "12/3 편입 발표",
+      "value": "신속 편입"
+     },
+     {
+      "label": "12/18 마감",
+      "value": "매수 집중 예상"
+     },
+     {
+      "label": "12/21 개장 전",
+      "value": "편입 효력"
+     },
+     {
+      "label": "1/5·1/19·2/2",
+      "value": "보호예수 해제"
+     }
+    ]
+   }
+  },
+  {
+   "index": 4,
+   "id": "S5",
+   "start": 29,
+   "end": 37,
+   "duration": 8,
+   "frames": [
+    870,
+    1110
+   ],
+   "headline": "첫 신속 편입은 하락",
+   "chiron": "스페이스X 첫날 -6.83%",
+   "stats": [
+    {
+     "label": "스페이스X 편입 첫날",
+     "value": "-6.83%",
+     "delta": "7월",
+     "tone": "down"
+    }
+   ],
+   "chart": null,
+   "photo": "real",
+   "background": {
+    "kind": "still",
+    "asset": "NDAQ",
+    "kenburns": [
+     1,
+     1.06
+    ]
+   },
+   "line": "CNBC는 수요를 187억 달러로 더 크게 전했습니다. 첫 신속 편입 사례 스페이스X는 첫날 6.83% 빠졌고요.",
+   "subtitle": null,
+   "source": "Nielsoncaetanosalmeron · CC BY 4.0 · Wikimedia Commons",
+   "layout": "hero",
+   "bigNumber": true,
+   "cards": [
+    {
+     "label": "사례",
+     "value": "스페이스X",
+     "note": "첫 신속 편입",
+     "tone": "down"
+    },
+    {
+     "label": "첫날",
+     "value": "-6.83%",
+     "note": "7월",
+     "tone": "down"
+    },
+    {
+     "label": "다음 해제",
+     "value": "1/5",
+     "note": "보호예수",
+     "tone": "down"
+    }
+   ],
+   "flow": {
+    "title": "편입 타임라인",
+    "active": 3,
+    "steps": [
+     {
+      "label": "12/3 편입 발표",
+      "value": "신속 편입"
+     },
+     {
+      "label": "12/18 마감",
+      "value": "매수 집중 예상"
+     },
+     {
+      "label": "12/21 개장 전",
+      "value": "편입 효력"
+     },
+     {
+      "label": "1/5·1/19·2/2",
+      "value": "보호예수 해제"
+     }
+    ]
+   }
+  },
+  {
+   "index": 5,
+   "id": "S6",
+   "start": 37,
+   "end": 45,
+   "duration": 8,
+   "frames": [
+    1110,
+    1350
+   ],
+   "headline": "결과는 내일 2편, 구독!",
+   "chiron": "오늘 밤 개장 · 투자 권유 아님",
+   "stats": [],
+   "chart": null,
+   "photo": "graphic",
+   "background": {
+    "kind": "still",
+    "asset": null,
+    "kenburns": [
+     1,
+     1.06
+    ]
+   },
+   "line": "투자 권유가 아닙니다. 오늘 밤 개장 후 결과는 내일 아침 2편으로, 구독!",
+   "subtitle": null,
+   "source": "",
+   "layout": "data",
+   "outroSource": "Nasdaq · CNBC · 연합뉴스 · 서울경제"
+  }
+ ],
+ "assets": {
+  "NDAQ": "news_econ_ant_ndx_20261221/nasdaq_tower.jpg"
+ },
+ "audio": {
+  "file": null,
+  "muted": true
+ },
+ "warnings": [],
+ "outDir": null,
+ "renderer": {
+  "scrim": "light",
+  "skin": "cnn"
+ },
+ "tickerLabel": "마켓 브리핑"
+}

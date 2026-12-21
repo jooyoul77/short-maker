@@ -1,0 +1,32 @@
+{
+ "text": "{\"structure_options\":[\"충격 수치형: 16조 원 훅 → 편입 일정 → 2.4% 비중 → 18일 몰린다는 예상 → 첫 사례 반전 → 2편 예고\",\"내 지갑 체감형: 내 ETF 계좌에서 벌어지는 일 → 지수 비중 2.4% → 자판기 매수 구조 → 미확인 단서 → 2편 예고\",\"반전 질문형: 16조 원 산다는데 첫 사례는 하락 → 편입 일정 → 예상과 실제의 차이 → 반전 → 2편 예고\"],\"chosen\":\"충격 수치형\",\"reason\":\"16조 원이 3초 안에 숫자로 잡히고, 추산·예상·미확인 단서를 S1과 S4에 나눠 붙여 과장 리스크가 가장 작기 때문입니다.\",\"title_candidates\":[\"16조 원, 하루에 몰렸다?\",\"나스닥100이 고른 2.4%\",\"첫 사례는 6.83% 하락\"],\"cuts\":[{\"id\":\"S1\",\"headline\":\"16조 원, 누가 사나\",\"chiron\":\"JP모건 추산\",\"line\":\"16조 원. JP모건이 추산한 매수 수요입니다.\"},{\"id\":\"S2\",\"headline\":\"나스닥100 편입 확정\",\"chiron\":\"12월 21일 개장 전\",\"line\":\"앤트로픽이 12월 21일 개장 전 효력으로 나스닥100에 들어갑니다.\"},{\"id\":\"S3\",\"headline\":\"지수 비중 2.4%\",\"chiron\":\"따라가는 펀드\",\"line\":\"지수가 정한 비중은 약 2.4%입니다. 따라가는 펀드는 살 수밖에 없죠.\"},{\"id\":\"S4\",\"headline\":\"18일 마감에 몰렸다\",\"chiron\":\"예상일 뿐, 미확인\",\"line\":\"매수는 18일 금요일 마감 전후에 몰릴 것으로 예상됐습니다. 실제 체결액은 아직 확인되지 않았습니다.\"},{\"id\":\"S5\",\"headline\":\"첫 사례는 하락\",\"chiron\":\"스페이스X -6.83%\",\"line\":\"CNBC는 187억 달러로 더 크게 잡았습니다. 참고로 첫 사례 스페이스X는 편입 첫날 6.83% 빠졌고요.\"},{\"id\":\"S6\",\"headline\":\"오늘 밤 개장\",\"chiron\":\"투자 권유 아닙니다\",\"line\":\"공모가 83달러, 상장 후 68% 상승입니다. 투자 권유가 아닙니다. 오늘 밤 개장 후 결과는 내일 아침 2편으로, 구독!\"}]}",
+ "error": null,
+ "model": "qwen/qwen4-35b-a3b",
+ "calls": 5,
+ "provider": "nvidia",
+ "fallbacks": [
+  {
+   "provider": "groq",
+   "model": "openai/gpt-oss-120b",
+   "error": "건너뜀(dead)"
+  },
+  {
+   "provider": "groq",
+   "model": "openai/gpt-oss-20b",
+   "error": "건너뜀(dead)"
+  },
+  {
+   "provider": "openrouter",
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "error": "HTTP 429: {\"error\":{\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"google/gemma-4-26b-a4b-it:free is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok\",\"provider_name\":\"Google AI Studio"
+  },
+  {
+   "provider": "nvidia",
+   "model": "qwen/qwen4-35b-a3b",
+   "error": null
+  }
+ ],
+ "think_applied": null,
+ "local_first": false,
+ "local_first_attempted": false
+}

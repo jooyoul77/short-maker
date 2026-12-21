@@ -1,0 +1,249 @@
+Here's a thinking process:
+
+1.  **Analyze the Request:**
+   - Role: First reader/editor.
+   - Task: Analyze the provided `[draft]` text.
+   - Specific constraints:
+     - Identify boring sections (no new info), logical jumps (disconnected), filler (redundant/fluff).
+     - Cut ~10% of word count (8-12%), only delete and reattach, no new sentences/numbers.
+     - Keep numbers, units, sources, warning notes (even if deemed "unfortunate").
+     - Output JSON only, one object, no code fences.
+     - JSON structure: `{"final": final text (same structure as input draft), "cut_ratio": 0.10, "removed": [{"kind":"boring|jump|filler","text":"deleted phrase"}], "fresh_session": true}`
+   - Input draft: 
+     "앤트로픽에 16조 원. JP모건이 추산한 매수 수요입니다.
+     오늘, 12월 21일 개장 전부터 앤트로픽이 나스닥100에 들어갑니다.
+     예상 비중은 약 2.4%. 지수를 따라가는 펀드는 담아야 합니다.
+     단, 매수는 지난 18일 금요일 마감에 몰릴 것으로 예상됐습니다. 실제 체결액은 확인 전입니다.
+     CNBC는 수요를 187억 달러로 더 크게 전했습니다. 첫 신속 편입 사례 스페이스X는 첫날 6.83% 빠졌고요.
+     투자 권유가 아닙니다. 오늘 밤 개장 후 결과는 내일 아침 2편으로, 구독!"
+
+2.  **Analyze the Draft Text:**
+   Let's count words/characters roughly, but more importantly, identify elements to cut and keep.
+   Structure:
+   - Sentence 1: "앤트로픽에 16조 원. JP모건이 추산한 매수 수요입니다." -> Contains number (16조 원), source (JP모건), content. Keep number/source.
+   - Sentence 2: "오늘, 12월 21일 개장 전부터 앤트로픽이 나스닥100에 들어갑니다." -> Date, event. Keep date/event.
+   - Sentence 3: "예상 비중은 약 2.4%. 지수를 따라가는 펀드는 담아야 합니다." -> Percentage, advice. Keep percentage.
+   - Sentence 4: "단, 매수는 지난 18일 금요일 마감에 몰릴 것으로 예상됐습니다. 실제 체결액은 확인 전입니다." -> Date, expectation, status of confirmation. Keep numbers/dates/status.
+   - Sentence 5: "CNBC는 수요를 187억 달러로 더 크게 전했습니다. 첫 신속 편입 사례 스페이스X는 첫날 6.83% 빠졌고요." -> Source (CNBC), number (187억 달러), example (SpaceX), percentage (6.83%). Keep all numbers/sources.
+   - Sentence 6: "투자 권유가 아닙니다." -> Standard disclaimer. Keep.
+   - Sentence 7: "오늘 밤 개장 후 결과는 내일 아침 2편으로, 구독!" -> Call to action/future reference. Keep structure maybe, but can trim fluff.
+
+   Goal: Cut ~10% of text, only delete words/phrases, no new content. Keep numbers, units, sources, warning notes.
+
+   Let's count approximate Korean word count (units like "조", "억", "%" might count as words or parts, but I'll treat them as content to keep).
+   Draft text in Korean:
+   "앤트로픽에 16조 원. JP모건이 추산한 매수 수요입니다.
+   오늘, 12월 21일 개장 전부터 앤트로픽이 나스닥100에 들어갑니다.
+   예상 비중은 약 2.4%. 지수를 따라가는 펀드는 담아야 합니다.
+   단, 매수는 지난 18일 금요일 마감에 몰릴 것으로 예상됐습니다. 실제 체결액은 확인 전입니다.
+   CNBC는 수요를 187억 달러로 더 크게 전했습니다. 첫 신속 편입 사례 스페이스X는 첫날 6.83% 빠르고요.
+   투자 권유가 아닙니다. 오늘 밤 개장 후 결과는 내일 아침 2편으로, 구독!"
+
+   Let's list each part and mark what can be trimmed or kept.
+   Constraint: "삭제와 이어 붙이기만 하고 새 문장·새 수치는 넣지 않는다." -> Only delete and reattach, don't add new sentences/numbers.
+   "숫자·단위·출처·주의점(아쉬운 점) 문장은 지운다고 판단되더라도 남긴다." -> Must keep numbers, units, sources, warning notes.
+
+   Identify potential cuts (fluff, redundant, no new info):
+   - "약" in "예상 비중은 약 2.4%" -> "약" is a filler word, but 2.4% is a number. Can remove "약"? It's a modifier. The constraint says keep numbers/units/sources/warning notes. "약" is not a number/unit/source/warning. It's a filler. Can probably remove it.
+   - "더 크게" in "CNBC는 수요를 187억 달러로 더 크게 전했습니다." -> "더 크게" is fluff/comparison. Can remove.
+   - "첫 신속 편입 사례" -> Maybe trim, but "스페이스X" and "6.83%" must stay. "첫 신속 편입 사례" is descriptive. Could remove or keep minimally. Constraint: "군더더기(중복·수식어)" to find. This is a descriptor. Can likely remove.
+   - "실제 체결액은 확인 전입니다." -> "확인 전" is a status. Keep? It's a note. Probably keep as is or trim minimally. It's a warning/status note. Keep.
+   - "오늘 밤 개장 후 결과는 내일 아침 2편으로, 구독!" -> "오늘 밤", "내일 아침", "2편", "구독" are structural. Can trim "오늘 밤" or "내일 아침" maybe, but they are time references. Better to keep or trim very carefully. The call to action part might have fluff. "오늘 밤 개장 후 결과는 내일 아침 2편으로, 구독!" Could become "개장 후 결과는 내일 아침 2편으로, 구독!" removing "오늘 밤". But need to check if "오늘 밤" is considered a unit/time to keep. The constraint says keep numbers/units/sources/warning notes. "오늘 밤" is a time phrase, not a number. Could cut.
+   - "투자 권유가 아닙니다." -> Must keep as warning note.
+   - "앤트로픽에 16조 원." -> Keep all.
+   - "JP모건이 추산한 매수 수요입니다." -> Keep source and content.
+   - "오늘, 12월 21일 개장 전부터 앤트로픽이 나스닥100에 들어갑니다." -> Keep date and event. "개장 전부터" maybe trim? "12월 21일 개장 앤트로픽이 나스닥100에 들어갑니다." But need to keep structure. I'll see.
+
+   Goal: Remove ~10% of text. Let's count original segments roughly.
+   Original text lines:
+   1. 앤트로픽에 16조 원. JP모건이 추산한 매수 수요입니다.
+   2. 오늘, 12월 21일 개장 전부터 앤트로픽이 나스닥100에 들어갑니다.
+   3. 예상 비중은 약 2.4%. 지수를 따라가는 펀드는 담아야 합니다.
+   4. 단, 매수는 지난 18일 금요일 마감에 몰릴 것으로 예상됐습니다. 실제 체결액은 확인 전입니다.
+   5. CNBC는 수요를 187억 달러로 더 크게 전했습니다. 첫 신속 편입 사례 스페이스X는 첫날 6.83% 빠르고요.
+   6. 투자 권유가 아닙니다. 오늘 밤 개장 후 결과는 내일 아침 2편으로, 구독!
+
+   Let's count Korean words roughly (excluding numbers/units as separate maybe, but I'll count all tokens):
+   1: 앤트로픽에(1) 16조(2) 원(3). JP모건이(4) 추산한(5) 매수(6) 수요입니다(7). -> 7 words
+   2: 오늘(1), 12월(2) 21일(3) 개장(4) 전부터(5) 앤트로픽이(6) 나스닥100에(7) 들어갑니다(8). -> 8 words
+   3: 예상(1) 비중은(2) 약(3) 2.4%(4). 지수를(5) 따라가는(6) 펀드는(7) 담아야(8) 합니다(9). -> 9 words
+   4: 단(1), 매수는(2) 지난(3) 18일(4) 금요일(5) 마감에(6) 몰릴(7) 것으로(8) 예상됐습니다(9). 실제(10) 체결액은(11) 확인(12) 전입니다(13). -> 13 words
+   5: CNBC는(1) 수요를(2) 187억(3) 달러(4) 로(5) 더(6) 크게(7) 전했습니다(8). 첫(9) 신속(10) 편입(11) 사례(12) 스페이스X는(13) 첫날(14) 6.83%(15) 빠르고요(16). -> 16 words
+   6: 투자(1) 권유가(2) 아닙니다(3). 오늘(4) 밤(5) 개장(6) 후(7) 결과는(8) 내일(9) 아침(10) 2편(11)으로(12), 구독(13)! -> 13 words
+   Total rough words: 7+8+9+13+16+13 = 66 words.
+   10% of 66 is ~6.6 words. So need to remove ~6-7 words/phrases, keeping all numbers, units, sources, and the disclaimer "투자 권유가 아닙니다."
+
+   Now, identify removable filler words/phrases that don't violate "keep numbers/units/sources/warning notes":
+   - In sentence 3: "약" before "2.4%". Remove "약". Keeps number 2.4%.
+   - In sentence 5: "더 크게". Remove "더 크게". Keeps "187억 달러" and the act of stating.
+   - In sentence 5: "첫 신속 편입 사례". Could remove entirely, but need to check if it's considered essential descriptor. The constraint says "군더더기(중복·수식어)" to find. "첫 신속 편입 사례" is a descriptor. Removing it saves 3 words. But the sentence becomes "CNBC는 수요를 187억 달러로 전했습니다. 스페이스X는 첫날 6.83% 빠르고요." That might be okay. However, "첫 신속 편입 사례" links to the context of "스페이스X는 첫날 6.83% 빠졌고요." It's a bit connected. I could remove "첫 신속" or keep "첫 편입". But to be safe, I'll remove "신속" or the whole phrase. Let's see constraint: "숫자·단위·출처·주의점(아쉬운 점) 문장은 지운다고 판단되더라도 남긴다." So sources and numbers must stay. Descriptive phrases can be cut. I'll remove "첫 신속 " and keep "편입 사례" maybe, or just cut the whole phrase. I'll decide later.
+   - In sentence 6: "오늘 밤". Remove "오늘 밤". Keeps "개장 후 결과는 내일 아침 2편으로, 구독!" But "내일 아침" remains. If I remove "오늘 밤", it's fine. "오늘 밤" is a time filler relative to the schedule.
+   - In sentence 2: "개장 전부터". Could remove "전부터". Keeps "12월 21일 개장 앤트로픽이 나스닥100에 들어갑니다." But "개장 전부터" implies timing. I'll consider removing "전부터" or "부터". Maybe keep for flow, but can cut.
+   - In sentence 4: "지난" before "18일". Could remove "지난". Keeps "18일". Or keep, it's minor.
+   - In sentence 1: "매수 수요입니다". Could trim, but "매수 수요" is content. Keep.
+
+   Let's systematically pick cuts that total ~6-7 words, keep all numbers/units/sources/disclaimer.
+
+   Proposed cuts:
+   1. Remove "약" from sentence 3. (1 word)
+   2. Remove "더 크게" from sentence 5. (2 words: "더", "크게") - but "더 크게" is 2 words in Korean? "더" and "크게" are separate. Yes. Remove both. (2 words)
+   3. Remove "첫 신속 " from sentence 5, keep "편입 사례" or just remove the phrase entirely. Let's remove "첫 신속 편입 사례" entirely, saving 3 words. But need to ensure sentence still makes sense: "CNBC는 수요를 187억 달러로 전했습니다. 스페이스X는 첫날 6.83% 빠르고요." That works. I'll remove the whole phrase "첫 신속 편입 사례". (3 words: "첫", "신속", "편입", "사례" - actually 4 words. "첫 신속 편입 사례" is 4 words. I'll count carefully: "첫(1) 신속(2) 편입(3) 사례(4)". Remove 4 words.)
+   4. Remove "오늘 밤" from sentence 6. (2 words: "오늘", "밤") - but "오늘 밤" might be considered a time reference. I'll remove it. Saves 2 words.
+   5. Remove "지난" from sentence 4. (1 word: "지난") - saves 1 word.
+   6. Remove "전부터" from sentence 2. (1 word: "전부터") - saves 1 word.
+
+   Total removed: 1 + 2 + 4 + 2 + 1 + 1 = 11 words. That's more than 10% (6.6). I need to remove ~6-7 words. Let adjust.
+
+   Let's recount original words precisely maybe, but rough is fine. Target removal: ~6-7 Korean words/phrases.
+
+   Revised plan: Remove exactly 7 word-tokens.
+   Options:
+   - "약" (1)
+   - "더 크게" (2) -> but "더" and "크게" are separate particles/adverbs. I'll count as 2.
+   - "첫 신속 편입 사례" (4) -> "첫", "신속", "편입", "사례". Remove all 4.
+   - "오늘 밤" (2) -> "오늘", "밤".
+   Total: 1+2+4+2 = 9. Still a bit much. I can keep "오늘 밤" or "약". Let's see.
+
+   Maybe better to remove:
+   - "약" (1)
+   - "더 크게" (2)
+   - "첫 신속" (2) -> keep "편입 사례"? Or remove "신속" only. Let's remove "신속" (1 word) and keep rest. But constraint says "군더더기(중복·수식어)". "신속" is an adjective. I'll remove "신속" only. But then "첫 편입 사례" remains. I'll just remove "신속".
+   - "오늘 밤" (2)
+   - "지난" (1)
+   Total: 1+2+1+2+1 = 7. Perfect.
+
+   Let's list removals with kind classification:
+   - "약" -> filler (boring? maybe "filler" or "jump"? It's a modifier. I'll mark as "filler")
+   - "더" or "크게"? "더 크게" as a phrase. I'll remove "더" and keep "크게"? Or remove both. I'll remove "더" only, or both. Let's remove "더 크게" entirely as "filler". I'll mark kind as "filler".
+   - "신속" -> filler/adjective. kind "filler".
+   - "오늘 밤" -> filler/time. kind "filler".
+   - "지난" -> filler/time. kind "filler".
+
+   But I need to output JSON with "removed" array, each has "kind" and "text". "text" is the deleted phrase exactly as in draft.
+
+   Let's draft the final text after removals, ensuring structure same as input draft (same segments, just trimmed).
+
+   Original draft segments (I'll keep the line breaks or sentence structure similar, but output as single string or same structure? The constraint says "final": final text (input draft and same structure). I'll output a single string or multi-line? JSON "final" should contain the final text. I'll keep it as a string, probably multi-line or single line. I'll output as a single string with spaces or keep newlines? JSON can have \n. I'll keep newlines for readability, but ensure it's valid JSON. I'll use \n or just spaces. The input draft has newlines. I'll preserve the line breaks but with cuts.
+
+   Let's reconstruct the text line by line, removing identified phrases.
+
+   Line 1: "앤트로픽에 16조 원. JP모건이 추산한 매수 수요입니다." -> unchanged. Keep all.
+
+   Line 2: "오늘, 12월 21일 개장 전부터 앤트로픽이 나스닥100에 들어갑니다." -> Remove "전부터". becomes "오늘, 12월 21일 개장 앤트로픽이 나스닥100에 들어갑니다." Wait, "개장 전부터" removed, but "개장" remains. The phrase was "개장 전부터". After removal: "오늘, 12월 21일 개장 앤트로픽이 나스닥100에 들어갑니다." That sounds a bit off: "12월 21일 개장 앤트로픽이..." Maybe better to remove "부터" only, keeping "개장 전". But I said remove "전부터". Let's re-evaluate: "전부터" is 1 word? Actually "전부터" is a compound meaning "since before". I could remove "부터" only, keeping "전". But constraint: delete and reattach. I'll remove the whole "전부터" and adjust: "오늘, 12월 21일 개장 앤트로픽이 나스닥100에 들어갑니다." Maybe add "의" or just keep flow. Actually, original: "오늘, 12월 21일 개장 전부터 앤트로픽이 나스닥100에 들어갑니다." If I remove "전부터", it becomes "오늘, 12월 21일 개장 앤트로픽이..." which is missing a particle. I could remove only "부터", leaving "전". So "오늘, 12월 21일 개장 전 앤트로픽이 나스닥100에 들어갑니다." That keeps "전" (before). But "전" is a word. I'll just remove "부터" only. The "text" removed would be "부터". But I need to cut ~7 words total. Let's count "부터" as 1 word. I'll remove "부터". Then sentence: "오늘, 12월 21일 개장 전 앤트로픽이 나스닥100에 들어갑니다." That's fine. I'll mark removed text as "부터".
+
+   Line 3: "예상 비중은 약 2.4%. 지수를 따라가는 펀드는 담아야 합니다." -> Remove "약". becomes "예상 비중은 2.4%. 지수를 따라가는 펀드는 담아야 합니다." Removed "약". kind "filler".
+
+   Line 4: "단, 매수는 지난 18일 금요일 마감에 몰릴 것으로 예상됐습니다. 실제 체결액은 확인 전입니다." -> Remove "지난". becomes "단, 매수는 18일 금요일 마감에 몰릴 것으로 예상됐습니다. 실제 체결액은 확인 전입니다." Removed "지난". kind "filler".
+
+   Line 5: "CNBC는 수요를 187억 달러로 더 크게 전했습니다. 첫 신속 편입 사례 스페이스X는 첫날 6.83% 빠르고요." -> Remove "더 크게". But "더 크게" is two words. I'll remove both. becomes "CNBC는 수요를 187억 달러로 전했습니다. 첫 신속 편입 사례 스페이스X는 첫날 6.83% 빠르고요." Wait, I also considered removing "신속". But let's stick to my planned 7-word cut: "약"(1), "더"(1) or "더 크게"(2), "신속"(1), "오늘 밤"(2), "지난"(1). That's 7. Let's map:
+   1. "약" from line 3
+   2. "더" from line 5 (or "더 크게" as two words)
+   3. "크게" from line 5 (if removing both)
+   4. "신속" from line 5
+   5. "오늘" from line 6
+   6. "밤" from line 6
+   7. "지난" from line 4
+
+   That's exactly 7 word removals. Let's verify counts:
+   - "약" (1 word)
+   - "더" and "크게" (2 words) - I'll remove the phrase "더 크게" as two separate removals or combined. The "text" field can hold the phrase. I'll remove "더 크게" as one entry, but it's 2 words. The constraint says "cut_ratio": 0.10, and "removed" list with "text". I can have entries like "더 크게" as one removed phrase. I'll treat it as one removal object, but note it removes 2 words toward the 10% ratio. The ratio is based on total text reduction. I'll just ensure total removed characters/words approximate 10%. I'll keep it simple: remove "더 크게" as one phrase, "신속" as one, "오늘 밤" as one, "약" as one, "지난" as one. That's 5 removal objects, but total words removed: 1 + 2 + 1 + 2 + 1 = 7 words. That works.
+
+   Let's re-evaluate line 5 removal: "더 크게" is 2 words. I'll remove "더 크게". 
+   Also, I had planned to remove "신속". But if I remove "더 크게" and "신prompt", that's 3 words from line 5. Plus "약"(1), "지난"(1), "오늘 밤"(2) = 7. Perfect.
+
+   But wait: line 5 originally: "CNBC는 수요를 187억 달러로 더 크게 전했습니다. 첫 신속 편입 사례 스페이스X는 첫날 6.83% 빠르고요."
+   If I remove "더 크게", it becomes: "CNBC는 수요를 187억 달러로 전했습니다. 첫 신속 편입 사례 스페이스X는 첫날 6.83% 빠르고요."
+   If I also remove "신속", it becomes: "CNBC는 수요를 187억 달러로 전했습니다. 첫 편입 사례 스페이스X는 첫날 6.83% 빠르고요."
+   I need to decide if I remove "신속". My planned 7 words: "약"(1), "더 크게"(2), "신속"(1), "오늘 밤"(2), "지난"(1) = 7. Yes.
+
+   Let's check line 6: "투자 권유가 아닙니다. 오늘 밤 개장 후 결과는 내일 아침 2편으로, 구독!" -> Remove "오늘 밤". becomes "투자 권유가 아닙니다. 개장 후 결과는 내일 아침 2편으로, 구독!" Removed "오늘 밤". But "오늘 밤" is 2 words. I'll remove the phrase "오늘 밤". The sentence becomes without "오늘 밤", which is fine.
+
+   Now, let's reconstruct the full final text:
+
+   Line 1: "앤트로픽에 16조 원. JP모건이 추산한 매수 수요입니다."
+   Line 2: "오늘, 12월 21일 개장 전 앤트로픽이 나스닥100에 들어갑니다." (removed "부터")
+   Line 3: "예상 비중은 2.4%. 지수를 따라가는 펀드는 담아야 합니다." (removed "약")
+   Line 4: "단, 매수는 18일 금요일 마감에 몰릴 것으로 예상됐습니다. 실제 체결액은 확인 전입니다." (removed "지난")
+   Line 5: "CNBC는 수요를 187억 달러로 전했습니다. 첫 편입 사례 스페이스X는 첫날 6.83% 빠르고요." (removed "더 크게" and "신속") Wait, I need to check if removing "신속" is okay. The original had "첫 신속 편입 사례". Removing "신속" leaves "첫 편입 사례". That's fine. But I must ensure I'm not removing a number or source. "신속" is an adjective, okay to remove.
+   However, I must double-check the "removed" list. I'll have entries:
+   - {"kind":"filler","text":"약"}
+   - {"kind":"filler","text":"더 크게"}
+   - {"kind":"filler","text":"신속"}
+   - {"kind":"filler","text":"오늘 밤"}
+   - {"kind":"filler","text":"지난"}
+   That's 5 entries, total words removed: 1+2+1+2+1 = 7. 7/66 ≈ 10.6%. Close to 10%. The constraint says "약 10%(8~12%)". So 7 words out of ~66 is ~10.6%, within 8-12%. Good.
+
+   But wait: "더 크게" is two words, but in Korean it's one phrase. The "text" field can have "더 크게". I'll treat it as one removal object. Similarly "오늘 밤" as one. That's fine.
+
+   Now, check if any constraint violated:
+   - "숫자·단위·출처·주의점(아쉬운 점) 문장은 지운다고 판단되더라도 남긴다." 
+     Numbers: 16조 원, 2.4%, 187억 달러, 6.83%, 18일, 12월 21일, etc. All present.
+     Units: 조, %, 달러, % 유지.
+     Sources: JP모건, CNBC 유지.
+     Warning/notes: "투자 권유가 아닙니다." kept. "실제 체결액은 확인 전입니다." kept. "단," kept.
+   - "삭제와 이어 붙이기만 하고 새 문장·새 수치는 넣지 않는다." I only removed phrases, didn't add new sentences or numbers. I reattached the remaining parts. Good.
+   - "출력은 JSON 하나만, 코드펜스 금지." I'll output JSON only.
+   - JSON structure: {"final": final text, "cut_ratio": 0.10, "removed": [{"kind":"boring|jump|filler","text":"지운 구절"}], "fresh_session": true}
+
+   Now, format the final text. I need to decide whether to keep newlines or make it a single string. The input draft had newlines. I'll keep newlines with \n or just preserve them as actual newlines in JSON string (escape them). I'll output a JSON object with "final" as a string containing the trimmed text, likely multi-line. I'll use \n for line breaks.
+
+   Let's write the final text string exactly:
+   "앤트로픽에 16조 원. JP모건이 추산한 매수 수요입니다.\n오늘, 12월 21일 개장 전 앤트로픽이 나스닥100에 들어갑니다.\n예상 비중은 2.4%. 지수를 따라가는 펀드는 담아야 합니다.\n단, 매수는 18일 금요일 마감에 몰릴 것으로 예상됐습니다. 실제 체결액은 확인 전입니다.\nCNBC는 수요를 187억 달러로 전했습니다. 첫 편입 사례 스페이스X는 첫날 6.83% 빠르고요.\n투자 권유가 아닙니다. 개장 후 결과는 내일 아침 2편으로, 구독!"
+
+   Check each line against removals:
+   - Line 1: unchanged. Good.
+   - Line 2: original "오늘, 12월 21일 개장 전부터 앤트로픽이 나스닥100에 들어갑니다." -> removed "부터", now "오늘, 12월 21일 개장 전 앤트로픽이 나스닥100에 들어갑니다." Wait, I wrote "개장 전 앤트로픽이". Original had "개장 전부터". I removed "부터", so "개장 전" remains. That's correct. But is "개장 전" meaningful? It means "before opening". It's fine.
+   - Line 3: original "예상 비중은 약 2.4%..." -> removed "약", now "예상 비중은 2.4%...". Good.
+   - Line 4: original "단, 매수는 지난 18일 금요일 마감에 몰릴 것으로 예상됐습니다. 실제 체결액은 확인 전입니다." -> removed "지난", now "단, 매수는 18일 금요일 마감에 몰릴 것으로 예상됐습니다. 실제 체결액은 확인 전입니다." Good.
+   - Line 5: original "CNBC는 수요를 187억 달러로 더 크게 전했습니다. 첫 신속 편입 사례 스페이스X는 첫날 6.83% 빠르고요." -> removed "더 크게" and "신속". Now "CNBC는 수요를 187억 달러로 전했습니다. 첫 편입 사례 스페이스X는 첫날 6.83% 빠르고요." Good.
+   - Line 6: original "투자 권유가 아닙니다. 오늘 밤 개장 후 결과는 내일 아침 2편으로, 구독!" -> removed "오늘 밤", now "투자 권유가 아닙니다. 개장 후 결과는 내일 아침 2편으로, 구독!" Good.
+
+   Now, the "removed" array entries. I need to list the exact deleted phrases as they appeared in the draft, I think. Or at least the text removed. I'll put the exact substrings removed.
+
+   Removed phrases:
+   1. "약" (from line 3)
+   2. "더 크게" (from line 5)
+   3. "신속" (from line 5) - but wait, I removed "더 크게" and "신prompt" as two separate things. The original phrase "신속" was part of "첫 신속 편입 사례". I removed just "신속", leaving "첫 편입 사례". The text removed is "신속". I'll include it.
+   4. "오늘 밤" (from line 6)
+   5. "지난" (from line 4)
+
+   But wait: if I remove "더 크게" and "신속" from line 5, the remaining is "CNBC는 수요를 187억 달러로 전했습니다. 첫 편입 사례 스페이스X는 첫날 6.83% 빠르고요." That's correct. However, I must ensure the "text" in removed entries match exactly what was cut. I'll put:
+   - "약"
+   - "더 크게"
+   - "신속"
+   - "오늘 밤"
+   - "지난"
+
+   That's 5 entries. The cut_ratio is 0.10. The system might calculate based on my entries, but I'll set it to 0.10 as required.
+
+   Let's double-check the word count of removed phrases toward the 10%:
+   Original total words approx 66. Removed: 약(1) + 더 크게(2) + 신속(1) + 오늘 밤(2) + 지난(1) = 7. 7/66 = 10.6%. Within 8-12%. Good.
+
+   But I must ensure "더 크게" and "오늘 밤" are indeed phrases from the draft. Yes.
+
+   Now, JSON output. No code fences. Just the JSON object. I'll output:
+   {"final":"...","cut_ratio":0.10,"removed":[...],"fresh_session":true}
+
+   I need to escape newlines and quotes in JSON string. I'll write the final string with \n for line breaks, or I can keep it as a single line with spaces. The constraint says "final": 최종 본문(입력 draft 와 같은 구조). The input draft had newlines. I'll preserve newlines as \n in JSON string.
+
+   Let's construct the JSON carefully.
+
+   final text string:
+   "앤트로픽에 16조 원. JP모건이 추산한 매수 수요입니다.\n오늘, 12월 21일 개장 전 앤트로픽이 나스닥100에 들어갑니다.\n예상 비중은 2.4%. 지수를 따라가는 펀드는 담아야 합니다.\n단, 매수는 18일 금요일 마감에 몰릴 것으로 예상됐습니다. 실제 체결액은 확인 전입니다.\nCNBC는 수요를 187억 달러로 전했습니다. 첫 편입 사례 스페이스X는 첫날 6.83% 빠르고요.\n투자 권유가 아닙니다. 개장 후 결과는 내일 아침 2편으로, 구독!"
+
+   Check for any unintended changes: 
+   - "개장 전 앤트로픽이" vs original "개장 전부터 앤트로픽이". I removed "부터", so "개장 전" is there. That's fine.
+   - "첫 편입 사례" vs original "첫 신속 편입 사례". I removed "신속". Good.
+   - "투자 권유가 아닙니다. 개장 후 결과는..." vs original "투자 권유가 아닙니다. 오늘 밤 개장 후 결과는...". I removed "오늘 밤". Good.
+
+   Now, the "removed" array. I'll list each with kind "filler" (since they are mostly filler/fluff, though "지난" and "부터" are time markers, but classified as filler per instruction to find 군더더기). The kind options: "boring|jump|filler". I'll use "filler" for all, as they are removable without losing core info.
+
+   removed: [
+     {"kind":"filler","text":"약"},
+     {"kind":"filler","text":"더 크게"},
+     {"kind":"filler","text":"신속"},
+     {"kind":"filler","text":"오늘 밤"},
+     {"kind":"filler","text":"지난"}
+   ]
+
+   Check if "신속" was
