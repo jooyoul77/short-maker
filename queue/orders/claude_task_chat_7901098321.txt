@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #7901098321에서 접수)
+
+`Gemini TTS` 수준 한국어 성우 재현/대체 모델 교차 조사 (조사·보고 전용)
+
+- **목적**: 채널 성우 일관성 유지를 위해 `Gemini Preview TTS` 수준(한국어 억양·호흡·뉴스/리뷰 자연스러움)을 내면서 `Edge SunHi`·`Qwen VoiceDesign` 같은 AI 티를 없앨 수 있는 최적 TTS 모델을 찾고자 합니다.
+- **비교 대상**:
+  1. **로컬 오픈소스 (`RTX 4070 12GB VRAM` 무료·무제한 구동 가능 모델)**: `CosyVoice2`, `Fish-Speech 1.5`, `GPT-SoVITS`, `F5-TTS`, `Chatterbox` 등 한국어 억양·보이스 클로닝 성능 비교
+  2. **무료 티어/초저가 클라우드 API**: `Google Cloud Chirp 3: HD`(월 무료 티어), `Gemini TTS` 다중 무료 키 로테이션, 국내/해외 상용 TTS(수퍼톤·타입캐스트·ElevenLabs 등)의 비용·한국어 퀄리티 비교
+- **실행 분업 (토큰 절약)**: 무료 모델(`NIM / Gemini / Groq / 로컬`)이 1차 조사·비교표를 작성하고, 클로드는 RTX 4070 VRAM 제약 및 실제 적용 가능성 관점에서 최종 추천 1~2안만 정리해 `docs/reports/korean_tts_comparison_20261221.md`와 댓글로 보고해 주세요.
+- ⚠️ **주의**: 이번 작업은 조사·비교 보고 전용입니다. 모델 다운로드·설치·운영 코드 수정은 하지 마세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
