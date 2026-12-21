@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #7927722776에서 접수)
+
+(Test 적용 우선 · Prod 즉시 교체 금지)
+
+주열님 컨펌(`#7927645827` 후속) — 방금 점검에서 확인된 **무료 모델 잘림 원인 2건**을 수정하고, **`studio/batch_queue.py` 워커 연결 Test 1회**를 진행해 주세요.
+
+## 실행 항목
+1. **`Groq` 래퍼 가드 추가**: 무료 분당 한도(429) 및 `gpt-oss` 추론 예산 잠식 방지를 위해 **입력 길이 상한**과 **출력 토큰 하한** 추가.
+2. **`blog_auto/draft.py` 잘림 복구**: `maxOutputTokens=4096` 고정 해제 — 잘림(`MAX_TOKENS`) 감지 시 예산을 확대해 1회 재시도(기존 `NVIDIA`·`EXAONE` 정상 설정 유지).
+3. **`batch_queue.py` 워커 연결 Test 1회**: 로컬 커밋 `851a306c`의 `queue/state.json` 충돌을 정리한 뒤, Test 모드에서 워커 연결 시험 1회를 돌려 결과만 보고해 주세요(Prod 승격·`~/.claude/settings.json` 강제 수정 금지).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
