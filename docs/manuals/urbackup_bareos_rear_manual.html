@@ -1,0 +1,856 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UrBackup · Bareos+ReaR 설치·복구 매뉴얼</title><style>body{margin:0;font:16px/1.65 'Malgun Gothic',system-ui,sans-serif;color:#1d232b;background:#fff}
+nav{position:fixed;top:0;bottom:0;left:0;width:250px;overflow:auto;background:#f3f5f8;padding:16px;box-sizing:border-box}
+nav a{display:block;padding:5px 0;color:#1d4f91;text-decoration:none}#q{width:100%;box-sizing:border-box;padding:8px}
+main{margin-left:250px;padding:24px 32px;max-width:900px}h2{border-bottom:2px solid #1d4f91;margin-top:40px}
+.cmd{position:relative}.cmd button{position:absolute;right:6px;top:6px}pre{background:#111821;color:#e6edf3;padding:36px 14px 14px;overflow:auto;border-radius:6px}
+.tbl{overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #c7ced8;padding:6px 10px;text-align:left}th{background:#eef2f7}
+.chk{list-style:none}.warn{background:#fff4d6;border:1px solid #e0b64a;padding:12px;border-radius:6px}.meta{color:#667;font-size:13px}.hide{display:none}
+@media(max-width:800px){nav{position:static;width:auto}main{margin:0;padding:16px}}
+@media print{nav,button{display:none}main{margin:0;max-width:none;padding:0}pre{background:#fff;color:#000;border:1px solid #999;padding:10px;white-space:pre-wrap;word-break:break-all}h2{break-after:avoid}table,tr{break-inside:avoid}.hide{display:block}}</style></head><body>
+<nav><input id="q" type="search" placeholder="검색" aria-label="검색"><a href="#overview">개요·준비물·포트</a><a href="#ub-install">UrBackup 설치</a><a href="#ub-ops">UrBackup 백업·복구</a><a href="#bareos-install">Bareos 설치·설정</a><a href="#bareos-backup">Bareos 백업·파일 복원</a><a href="#rear">ReaR 베어메탈 복구 5단계</a><a href="#trouble">트러블슈팅</a><a href="#checklist">체크리스트</a><p><button type="button" onclick="print()">인쇄</button></p></nav>
+<main><h1>UrBackup · Bareos+ReaR 설치·복구 매뉴얼</h1>
+<p class="warn"><strong>미검증 초안입니다.</strong> 무료 AI 모델이 설계서를 바탕으로 작성했고, 실제 VM 설치·복구로 확인하지 않았습니다. 운영 장비에 적용하기 전에 설치한 버전의 공식 문서와 대조하고 시험 장비에서 먼저 실행하십시오.</p>
+<p id="none" class="hide">검색 결과가 없습니다.</p>
+<section id="overview"><h2>개요·준비물·포트</h2><p class="meta">작성 모델: exaone:k-exaone</p><h3>개요</h3>
+<p>이 장은 설계서의 개요·준비물·포트 범위만 정리합니다. 실제 VM 생성과 설치를 수행한 결과가 아니라, 착수 전에 맞춰야 할 기준과 경계 조건입니다.</p>
+<p>두 시나리오는 같은 호스트전용망에서 서로 다른 백업·복구 계층을 검증합니다. UrBackup은 Windows 게스트의 파일·이미지 백업과 Web UI 기반 관리를 다루고, Bareos+ReaR는 Linux 게스트의 백업 작업과 베어메탈 복구 ISO 생성을 다룹니다. 두 시나리오 모두 외부 인터넷과 분리된 <code>VMnet1</code> 호스트전용망을 사용하며, 호스트는 <code>192.168.56.1</code>, Windows 게스트는 <code>192.168.56.10</code>, Linux 게스트는 <code>192.168.56.20</code>을 사용합니다.</p>
+<div class="tbl"><table><tr><th>구분</th><th>UrBackup 시나리오</th><th>Bareos + ReaR 시나리오</th></tr><tr><td>대상 게스트</td><td>Windows Server 2022 평가판 서버와 Windows 클라이언트</td><td>Rocky/AlmaLinux 9 서버와 복구 대상 Linux 클라이언트</td></tr><tr><td>핵심 역할</td><td>파일 백업, 이미지 백업, Web UI 관리, 클라이언트 제어</td><td>Bareos Director/Storage/File Daemon 기반 백업, ReaR 기반 복구 ISO 생성</td></tr><tr><td>관리 접점</td><td>UrBackup Web UI와 클라이언트 제어 명령</td><td><code>bconsole</code>, <code>bareos-webui</code>, ReaR 설정 파일</td></tr><tr><td>복구 방식</td><td>파일 복원과 이미지 복원</td><td>ReaR ISO 부팅 후 <code>rear recover</code> 방식의 베어메탈 복구</td></tr><tr><td>자동화 접점</td><td>WinRM, <code>vmrun</code>, 설치파일 무인 실행</td><td>SSH, <code>ks.cfg</code>, <code>bconsole</code>, ReaR ISO 부팅 제어</td></tr></table></div>
+<p>네트워크 경계는 호스트전용망으로 고정합니다. 게스트에서 외부로 나가는 경로를 만들지 않고, 호스트와 게스트 사이의 관리·백업 포트만 허용합니다. 이 경계는 이후 방화벽 규칙과 검증 절차의 기준이 됩니다.</p>
+<h3>준비물</h3>
+<p>호스트 PC에는 VMware Workstation Pro와 <code>vmrun</code> 실행 파일이 필요합니다. 설계서 기준으로 <code>vmrun.exe</code>는 아직 발견되지 않았으므로, 착수 전에 Workstation Pro를 설치하고 <code>vmrun</code> 경로를 <code>VMRUN</code> 환경변수로 고정합니다. 설치 후에는 <code>vmrun list</code>가 정상 응답하는지 먼저 확인합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>vmrun list</code></pre></div>
+<p>VM 이미지는 <code>D:\vm\</code> 아래에만 배치합니다. 설계서의 디스크 예산은 Windows용 60GB, Linux용 40GB, 백업 저장소 60GB, 스냅샷 여유분을 포함해 약 180GB이므로, <code>D:</code> 드라이브 여유 공간을 확인한 뒤 진행합니다. 호스트 메모리 총량은 착수 전 첫 점검 항목으로 확인합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>New-Item -ItemType Directory -Force &quot;D:\vm\iso&quot;
+New-Item -ItemType Directory -Force &quot;D:\vm\vms&quot;
+New-Item -ItemType Directory -Force &quot;D:\vm\evidence&quot;
+New-Item -ItemType Directory -Force &quot;D:\vm\secrets&quot;
+New-Item -ItemType Directory -Force &quot;D:\vm\manuals&quot;</code></pre></div>
+<p>게스트 이미지 준비에는 다음 항목이 필요합니다.</p>
+<ul>
+<li>Windows Server 2022 평가판 ISO와 무인 설치용 <code>autounattend.xml</code></li>
+<li>Rocky Linux 또는 AlmaLinux 9 ISO와 무인 설치용 <code>ks.cfg</code></li>
+<li>UrBackup Server 설치파일. 버전과 SHA256을 함께 기록하고, 설치파일은 호스트에서 게스트로 전달합니다.</li>
+<li>Bareos와 ReaR 관련 패키지 및 저장소 메타데이터. 정확한 패키지명과 제공 형태는 대상 배포판의 설치 버전 문서로 확인합니다.</li>
+<li>테스트 데이터 생성용 난수 파일과 SHA256 목록. 백업·복구 검증의 대조 기준으로 사용합니다.</li>
+</ul>
+<p>비밀번호와 키는 <code>D:\vm\secrets\</code>에 두고, 로그와 매뉴얼에는 <code>***</code>로 마스킹합니다. <code>secrets</code> 디렉터리는 버전 관리 대상에서 제외합니다.</p>
+<h3>포트</h3>
+<p>아래 포트는 설계서에 명시된 값이며, 모두 <code>VMnet1</code> 호스트전용망 안에서만 사용합니다. 외부 인터페이스에는 열지 않습니다. 방화벽 규칙은 게스트별로 필요한 포트만 허용하고, 호스트에서 게스트로 접근하는 관리 포트와 게스트 간 백업 포트를 구분해 적용합니다.</p>
+<div class="tbl"><table><tr><th>구분</th><th>통신 방향</th><th>프로토콜·포트</th><th>용도</th></tr><tr><td>Windows 원격 관리</td><td>호스트 → Windows 게스트</td><td>TCP 5985</td><td>WinRM 기반 <code>Invoke-Command</code>, 무인 설치·설정 확인</td></tr><tr><td>UrBackup Web UI</td><td>호스트 브라우저 → <code>ub-srv</code></td><td>TCP 55414</td><td>관리자 UI, API, 백업 상태 확인</td></tr><tr><td>UrBackup 클라이언트 통신</td><td><code>ub-cli</code> → <code>ub-srv</code></td><td>TCP 55413, TCP 55415</td><td>클라이언트와 서버 간 백업·제어 통신</td></tr><tr><td>UrBackup 검색</td><td><code>ub-cli</code> → 로컬 호스트전용망</td><td>UDP 35622</td><td>클라이언트 검색</td></tr><tr><td>Linux 원격 관리</td><td>호스트 → Linux 게스트</td><td>TCP 22</td><td>SSH 키 인증 기반 관리·로그 확인</td></tr><tr><td>Bareos Director</td><td>File Daemon·Storage Daemon·<code>bconsole</code> → Director</td><td>TCP 9101</td><td>작업 제어, 카탈로그 조회, 상태 확인</td></tr><tr><td>Bareos Storage Daemon</td><td>Director → Storage Daemon</td><td>TCP 9103</td><td>백업 데이터 저장 서비스</td></tr><tr><td>Bareos File Daemon</td><td>Director → File Daemon</td><td>TCP 9102</td><td>클라이언트 측 백업 에이전트 연결</td></tr><tr><td>bareos-webui</td><td>호스트 브라우저 → <code>bareos-srv</code></td><td>TCP 80</td><td>Bareos Web UI 접속</td></tr></table></div>
+<p><code>bconsole</code>은 별도 포트를 새로 열기보다 Director가 사용하는 TCP 9101 경로를 통해 제어·조회하는 것으로 설계합니다. UrBackup의 55413·55415·35622는 클라이언트 통신과 검색에 필요한 범위로 한정하고, 55414는 관리자 UI와 API 검증에 사용합니다.</p>
+<h3>폐쇄망 반입 파일과 SHA256 확인</h3>
+<p>폐쇄망에서는 파일 이름만 믿지 않고, 반입 전에 버전과 SHA256을 함께 기록합니다. 아래 목록은 설계서 기준의 반입 대상이며, 실제 패키지 묶음은 설치 대상 배포판의 버전 문서로 확정합니다.</p>
+<div class="tbl"><table><tr><th>구분</th><th>반입 파일·묶음</th><th>용도</th><th>확인 사항</th></tr><tr><td>OS 이미지</td><td>Windows Server 2022 평가판 ISO</td><td>Windows 게스트 무인 설치</td><td>평가판 라이선스 조건, ISO 버전, SHA256</td></tr><tr><td>OS 이미지</td><td>Rocky Linux 또는 AlmaLinux 9 ISO</td><td>Linux 게스트 무인 설치</td><td>배포판 버전, 아키텍처, SHA256</td></tr><tr><td>애플리케이션</td><td>UrBackup Server 설치파일</td><td><code>ub-srv</code> 설치</td><td>제품 버전, SHA256, 사일런트 설치 옵션</td></tr><tr><td>무인 설치 설정</td><td><code>autounattend.xml</code></td><td>Windows 무인 설치·초기 설정</td><td>관리자 계정, 고정 IP, WinRM 활성화 항목</td></tr><tr><td>무인 설치 설정</td><td><code>ks.cfg</code></td><td>Linux kickstart 설치</td><td>파티션, SSH 키, 고정 IP, <code>%post</code> 설정</td></tr><tr><td>백업·복구 패키지</td><td>Bareos·ReaR 관련 패키지와 저장소 메타데이터</td><td>Bareos 및 ReaR 설치</td><td>배포판별 패키지명·버전은 설치 버전 문서로 확인</td></tr></table></div>
+<p>Windows 호스트에서 ISO나 설치파일의 해시를 확인할 때는 다음 명령을 사용합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>Get-FileHash -Algorithm SHA256 &quot;D:\vm\iso\&lt;파일명&gt;.iso&quot; | Format-List Path,Hash</code></pre></div>
+<p>Linux 환경에서 ISO나 패키지 묶음의 해시를 확인할 때는 다음 명령을 사용합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>sha256sum /path/to/&lt;파일명&gt;.iso</code></pre></div>
+<p>반입 전에 기록한 해시 목록과 출력값을 대조하고, 값이 다르면 설치를 진행하지 않습니다. 패키지 묶음은 개별 파일 해시를 같은 방식으로 기록해 두고, 설치 후에도 사용한 파일의 해시를 다시 확인합니다. UrBackup 클라이언트 설치파일은 서버 Web UI에서 생성하는 방식이므로, 사전 반입 목록은 서버 설치파일과 OS 이미지, 무인 설치 설정을 중심으로 관리합니다.</p></section><section id="ub-install"><h2>UrBackup 설치</h2><p class="meta">작성 모델: qwen/qwen4-35b-a3b</p><h3>UrBackup 설치</h3>
+<p><strong>미검증</strong> — 이 장의 명령은 설계서 기준으로 정리한 것이며, 실제 설치 결과로 확인하지 않았습니다. 실행이 끝나면 9장의 검증 결과 표에 <code>실제값</code> 열을 채운 뒤 이 배지를 제거합니다.</p>
+<h3>1. 무엇을 하고, 왜 이렇게 하나</h3>
+<div class="tbl"><table><tr><th>항목</th><th>내용</th></tr><tr><td>무엇을</td><td>UrBackup 서버와 클라이언트를 인터넷 없이 설치하고, 방화벽·관리자 계정·백업 저장 경로를 지정한다</td></tr><tr><td>왜</td><td>사내 보안망은 외부 접속이 차단되어 있으므로, 설치 파일은 호스트에서 미리 내려받아 게스트 안으로 넣어야 한다</td></tr><tr><td>어떻게</td><td>호스트에서 설치 파일을 준비 → <code>vmrun</code> 또는 WinRM 으로 게스트에 전달 → 사일런트 설치 → 방화벽 허용 → 웹 UI 에서 초기 설정</td></tr><tr><td>확인법</td><td>서비스 상태, 포트 응답, 웹 UI 로그인, 클라이언트 <code>online</code> 표시</td></tr></table></div>
+<p>서버 VM 은 <code>ub-srv</code>(Windows Server 2022, 192.168.56.10), 클라이언트 VM 은 <code>ub-cli</code>(192.168.56.20 계열 주소) 를 쓴다. 두 대 모두 VMnet1 호스트전용망에만 붙어 있으므로, 아래에서 여는 포트는 전부 호스트 대역으로 제한한다.</p>
+<p>작업 시작 전에 <code>S1_os</code> 스냅샷을 만들어 둔다. 설치가 실패하면 <code>revertToSnapshot</code> 으로 되돌리고 1회만 재시도한다.</p>
+<h3>2. 준비물</h3>
+<div class="tbl"><table><tr><th>항목</th><th>값</th><th>비고</th></tr><tr><td>서버 설치 파일</td><td><code>D:\vm\iso\</code> 아래 실제 파일명</td><td>버전과 SHA256 을 9장 표에 기록</td></tr><tr><td>클라이언트 설치 파일</td><td>서버 웹 UI 에서 내려받은 파일</td><td>서버 버전과 같은 계열을 쓴다</td></tr><tr><td>게스트 관리자 자격 증명</td><td><code>D:\vm\secrets\</code> 에 보관</td><td>로그에는 <code>***</code> 로 마스킹</td></tr><tr><td>서버 VM 주소</td><td>192.168.56.10</td><td>고정 IP, 호스트전용망</td></tr><tr><td>클라이언트 VM 주소</td><td>192.168.56.20</td><td>고정 IP, 호스트전용망</td></tr><tr><td>백업 저장 경로</td><td><code>E:\urbackup</code></td><td>별도 백업 디스크 60GB</td></tr></table></div>
+<p>설치 파일 무결성 확인은 호스트에서 수행한다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>certutil -hashfile &quot;D:\vm\iso\&lt;설치파일명&gt;.exe&quot; SHA256</code></pre></div>
+<h3>3. 설치 순서</h3>
+<div class="tbl"><table><tr><th>#</th><th>단계</th><th>대상</th><th>성공 기준</th></tr><tr><td>1</td><td>설치 파일 전달</td><td>서버</td><td>게스트 안에 파일 존재</td></tr><tr><td>2</td><td>서버 사일런트 설치</td><td>서버</td><td>서비스 실행 중</td></tr><tr><td>3</td><td>방화벽 규칙 추가</td><td>서버</td><td>55414 응답</td></tr><tr><td>4</td><td>웹 UI 접속·관리자 계정 생성</td><td>서버</td><td>로그인 성공</td></tr><tr><td>5</td><td>백업 저장 경로 지정</td><td>서버</td><td>경로 변경 확인</td></tr><tr><td>6</td><td>클라이언트 설치 파일 생성</td><td>서버</td><td>설치 파일 내려받기</td></tr><tr><td>7</td><td>클라이언트 설치</td><td>클라이언트</td><td>서비스 실행 중</td></tr><tr><td>8</td><td>서버 등록 확인</td><td>서버</td><td>클라이언트 목록에 <code>online</code></td></tr></table></div>
+<h3>4. 서버 오프라인 설치</h3>
+<p>게스트에 네트워크가 없으므로 설치 파일은 호스트에서 넣는다. <code>vmrun</code> 을 쓰는 방법과 WinRM 을 쓰는 방법 중 편한 쪽을 고른다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>vmrun -T ws copyFileFromHostToGuest &quot;D:\vm\vms\ub-srv\ub-srv.vmx&quot; &quot;D:\vm\iso\&lt;설치파일명&gt;.exe&quot; &quot;C:\Temp\UrBackupServer.exe&quot;</code></pre></div>
+<div class="cmd"><button type="button">복사</button><pre><code>vmrun -T ws runProgramInGuest &quot;D:\vm\vms\ub-srv\ub-srv.vmx&quot; -interactive -noWait &quot;C:\Temp\UrBackupServer.exe&quot; &quot;/S&quot;</code></pre></div>
+<p>WinRM 이 이미 열려 있으면 PowerShell 리모트로 같은 일을 한다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>$cred = Get-Credential
+Invoke-Command -ComputerName 192.168.56.10 -Credential $cred -ScriptBlock {
+    New-Item -ItemType Directory -Path C:\Temp -Force | Out-Null
+    Start-Process -FilePath &quot;C:\Temp\UrBackupServer.exe&quot; -ArgumentList &quot;/S&quot; -Wait
+}</code></pre></div>
+<p><code>/S</code> 는 NSIS 설치 프로그램의 사일런트 옵션이다. UrBackup 설치 파일이 NSIS 계열이므로 동작하지만, 버전에 따라 무인 설치 옵션이 다를 수 있으므로 설치 버전 문서로 확인한다.</p>
+<p>백업 디스크가 아직 없으면 먼저 포맷하고 드라이브 문자를 <code>E:</code> 로 고정한다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>Get-Disk | Where-Object { $_.Size -gt 50GB -and $_.PartitionStyle -eq &#x27;RAW&#x27; } |
+    Initialize-Disk -PassThru |
+    New-Partition -AssignDriveLetter -UseMaximumSize |
+    Format-Volume -FileSystem NTFS -NewFileSystemLabel Backup</code></pre></div>
+<p>주의: <code>Initialize-Disk</code> 는 디스크의 기존파티션 정보를 지웁니다. 시리얼 번호로 대상 디스크를 반드시 확인한 뒤 실행합니다.</p>
+<h3>5. 방화벽 규칙 추가</h3>
+<p>호스트전용망 대역만 허용한다. <code>RemoteAddress</code> 를 빼면 다른 세그먼트에서도 들어올 수 있으므로 보안망 환경에서는 넣는 것이 맞다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>New-NetFirewallRule -DisplayName &quot;UrBackup Web UI&quot; `
+    -Direction Inbound -Protocol TCP -LocalPort 55414 `
+    -RemoteAddress 192.168.56.0/24 -Action Allow
+
+New-NetFirewallRule -DisplayName &quot;UrBackup Client Control&quot; `
+    -Direction Inbound -Protocol TCP -LocalPort 55413,55415 `
+    -RemoteAddress 192.168.56.0/24 -Action Allow
+
+New-NetFirewallRule -DisplayName &quot;UrBackup Discovery&quot; `
+    -Direction Inbound -Protocol UDP -LocalPort 35622 `
+    -RemoteAddress 192.168.56.0/24 -Action Allow</code></pre></div>
+<p>규칙이 의도대로 들어갔는지 확인한다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>Get-NetFirewallRule -DisplayName &quot;UrBackup*&quot; |
+    Select-Object DisplayName, Enabled, Direction, Action |
+    Format-Table -AutoSize</code></pre></div>
+<p>포트 용도는 다음과 같다. 정확한 역할과 방향은 설치한 UrBackup 버전의 관리 설명서로 확인한다.</p>
+<div class="tbl"><table><tr><th>포트</th><th>프로토콜</th><th>용도</th></tr><tr><td>55414</td><td>TCP</td><td>웹 관리 UI</td></tr><tr><td>55413</td><td>TCP</td><td>클라이언트 제어</td></tr><tr><td>55415</td><td>TCP</td><td>파일 백업 데이터</td></tr><tr><td>35622</td><td>UDP</td><td>클라이언트 디스커버리</td></tr></table></div>
+<h3>6. 웹 UI 접속과 관리자 계정</h3>
+<p>호스트에서 웹 UI 가 살아 있는지 먼저 확인한다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>curl -s -o NUL -w &quot;%%{http_code}&quot; http://192.168.56.10:55414/</code></pre></div>
+<p><code>200</code> 이 나오면 웹 서버가 뜬 상태다. 브라우저로 <code>http://192.168.56.10:55414/</code> 에 접속하면 첫 로그인에서 관리자 계정을 만들라는 화면이 나온다. 계정명은 <code>admin</code>, 비밀번호는 <code>D:\vm\secrets\</code> 에 기록한 값을 쓴다.</p>
+<p>버전에 따라 첫 접속 동작이 다르고, 계정을 미리 만들어 두는 절차가 추가되어 있을 수 있다. 이 경우 CLI 나 API 로 계정을 만드는 명령은 설치 버전 문서로 확인한다.</p>
+<p>관리자 계정을 만들었다면 2단계 인증은 켜지 않는다. 외부 인증 서비스로 연동하면 보안망에서 동작을 보장할 수 없다.</p>
+<h3>7. 백업 저장 경로 지정</h3>
+<p>기본 저장 경로는 설치 디스크 위에 생기고, 백업 디스크를 쓰지 않으면 C: 가 금방 찬다. 웹 UI 에서 저장 경로를 <code>E:\urbackup</code> 로 바꾼다.</p>
+<div class="tbl"><table><tr><th>설정 항목</th><th>값</th></tr><tr><td>백업 저장소 경로</td><td><code>E:\urbackup</code></td></tr><tr><td>이미지 백업 저장 경로</td><td><code>E:\urbackup</code> (별도 경로로 분리해도 됨)</td></tr><tr><td>증분·차등 유지 개수</td><td>기본값 유지 후 검증 단계에서 조정</td></tr></table></div>
+<p>경로를 바꿀 때 기존 데이터를 옮기라는 확인 창이 뜨면, 비어 있는 새 경로를 쓰는 쪽을 고른다.</p>
+<p>주의: 기존 백업 디렉터리를 지우라는 명령(<code>Remove-Item -Recurse -Force E:\urbackup\*</code> 등)은 이미 저장된 백업까지 모두 지웁니다. 복구 테스트가 끝날 때까지 실행하지 않습니다.</p>
+<p>저장 경로가 실제로 반영됐는지 파일 시스템에서 확인한다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>Get-ChildItem E:\urbackup | Select-Object Name, Length, LastWriteTime</code></pre></div>
+<h3>8. 클라이언트 오프라인 설치</h3>
+<p>클라이언트 설치 파일은 서버가 만들어 준다. 웹 UI 에서 클라이언트를 추가하면 설치 파일 다운로드 링크가 생기므로, 호스트 브라우저로 내려받아 <code>D:\vm\iso\</code> 에 둔다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>vmrun -T ws copyFileFromHostToGuest &quot;D:\vm\vms\ub-cli\ub-cli.vmx&quot; &quot;D:\vm\iso\&lt;클라이언트 설치파일명&gt;.exe&quot; &quot;C:\Temp\UrBackupClient.exe&quot;</code></pre></div>
+<div class="cmd"><button type="button">복사</button><pre><code>vmrun -T ws runProgramInGuest &quot;D:\vm\vms\ub-cli\ub-cli.vmx&quot; -interactive -noWait &quot;C:\Temp\UrBackupClient.exe&quot; &quot;/S&quot;</code></pre></div>
+<p>서버 주소 192.168.56.10 을 설치 단계에 함께 넘겨야 한다. 설치 파일에 서버 주소를 인자로 넣는 옵션과, 설치 후 클라이언트 설정에서 지정하는 방법 중 어느 것이 현재 버전에서 지원되는지는 설치 버전 문서로 확인한다.</p>
+<p>클라이언트 서비스 상태를 확인한다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>Get-Service -Name &quot;UrBackup*&quot; | Select-Object Name, Status, StartType | Format-Table -AutoSize</code></pre></div>
+<p>서버 웹 UI 의 클라이언트 목록으로 돌아간다. 디스커버리가 열려 있으면 클라이언트가 자동으로 잡히고, 잡히지 않으면 서버 주소를 직접 입력해 등록한다. 목록에서 상태가 <code>online</code> 으로 바뀌면 성공이다.</p>
+<h3>9. 설치 결과 검증</h3>
+<div class="tbl"><table><tr><th>단계</th><th>명령</th><th>기대값</th><th>실제값</th><th>판정</th></tr><tr><td>서버 설치 파일 전달</td><td><code>Get-ChildItem C:\Temp</code></td><td>설치 파일 존재</td><td>미검증</td><td>미검증</td></tr><tr><td>서버 서비스</td><td><code>Get-Service -Name &quot;UrBackup*&quot;</code></td><td>Running</td><td>미검증</td><td>미검증</td></tr><tr><td>웹 UI 응답</td><td><code>curl http://192.168.56.10:55414/</code></td><td><code>200</code></td><td>미검증</td><td>미검증</td></tr><tr><td>방화벽 규칙</td><td><code>Get-NetFirewallRule -DisplayName &quot;UrBackup*&quot;</code></td><td>Enabled, Allow</td><td>미검증</td><td>미검증</td></tr><tr><td>관리자 로그인</td><td>웹 UI 로그인</td><td>대시보드 표시</td><td>미검증</td><td>미검증</td></tr><tr><td>저장 경로</td><td><code>Get-ChildItem E:\urbackup</code></td><td>경로 접근 가능</td><td>미검증</td><td>미검증</td></tr><tr><td>클라이언트 서비스</td><td><code>Get-Service -Name &quot;UrBackup*&quot;</code></td><td>Running</td><td>미검증</td><td>미검증</td></tr><tr><td>클라이언트 등록</td><td>웹 UI 클라이언트 목록</td><td><code>online</code></td><td>미검증</td><td>미검증</td></tr></table></div>
+<p>증빙은 단계마다 캡처 1장을 남긴다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>vmrun -T ws captureScreen &quot;D:\vm\vms\ub-srv\ub-srv.vmx&quot; &quot;D:\vm\evidence\&lt;run&gt;\W4_webui.png&quot;</code></pre></div>
+<h3>10. 문제 해결</h3>
+<div class="tbl"><table><tr><th>증상</th><th>원인</th><th>해결</th></tr><tr><td><code>curl</code> 이 연결 거부</td><td>설치는 됐지만 웹 서버가 꺼져 있거나 55414 미허용</td><td>서비스 재시작 후 방화벽 규칙 확인</td></tr><tr><td>웹 UI 는 뜨는데 클라이언트가 안 잡힘</td><td>UDP 35622 차단 또는 서버 주소 불일치</td><td>디스커버리 규칙 확인, 클라이언트에 서버 주소를 직접 지정</td></tr><tr><td>사일런트 설치 후 아무것도 없음</td><td>설치 파일이 NSIS 가 아니거나 옵션이 다름</td><td>설치 파일 종류 확인 후 설치 버전 문서대로 옵션 변경</td></tr><tr><td>WinRM 으로 잡히지 않음</td><td>게스트에서 WinRM 미활성화</td><td><code>winrm quickconfig -q</code> 실행 후 재시도</td></tr><tr><td>저장 경로 지정 후 백업이 안 남음</td><td>경로 권한 문제</td><td>UrBackup 서비스 계정에 <code>E:\urbackup</code> 쓰기 권한 부여</td></tr></table></div>
+<h3>11. 되돌리기</h3>
+<p>설치를 통째로 되돌려야 하면 제거 프로그램을 쓴다.</p>
+<p>주의: 제거 프로그램은 UrBackup 데이터 디렉터리를 함께 지우라는 확인을 할 수 있습니다. 복구 테스트에 쓰는 백업이 남아 있는 상태에서는 확인 창에서 데이터 삭제 항목을 빼고 진행합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>Invoke-Command -ComputerName 192.168.56.10 -Credential $cred -ScriptBlock {
+    Get-ChildItem &quot;C:\Program Files\UrBackup&quot; -Filter &quot;unins*.exe&quot; | Select-Object FullName
+}</code></pre></div>
+<p>제거 후에도 방화벽 규칙은 남는다. 필요 없으면 지운다.</p>
+<p>주의: <code>Remove-NetFirewallRule</code> 은 지정한 규칙을 바로 삭제합니다. 다른 애플리케이션이 쓰는 규칙과 섞이지 않도록 <code>-DisplayName</code> 을 정확히 지정합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>Remove-NetFirewallRule -DisplayName &quot;UrBackup Web UI&quot;
+Remove-NetFirewallRule -DisplayName &quot;UrBackup Client Control&quot;
+Remove-NetFirewallRule -DisplayName &quot;UrBackup Discovery&quot;</code></pre></div>
+<p>가장 빠른 되돌리기는 스냅샷 복원이다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>vmrun -T ws revertToSnapshot &quot;D:\vm\vms\ub-srv\ub-srv.vmx&quot; S1_os</code></pre></div>
+<h3>12. 이 장에서 미확인인 항목</h3>
+<ul>
+<li>사일런트 설치 옵션(<code>/S</code>) 과 설치 파일명 규칙</li>
+<li>서버 서비스 이름</li>
+<li>관리자 계정을 CLI 나 API 로 만드는 명령</li>
+<li>클라이언트 설치 시 서버 주소를 넘기는 인자</li>
+<li>저장 경로를 설정 파일로 지정하는 방법</li>
+<li>포트 55413·55415·35622 의 정확한 방향과 용도</li>
+</ul>
+<p>위 항목은 설치한 UrBackup 버전의 관리 설명서와 설치 파일 자체로 확인한 뒤 이 장에 반영합니다.</p></section><section id="ub-ops"><h2>UrBackup 백업·복구</h2><p class="meta">작성 모델: qwen/qwen4-35b-a3b</p><h3>1. 이 장의 범위</h3>
+<p>UrBackup 서버와 클라이언트 설치가 끝난 뒤부터 시작합니다. 파일 백업, 이미지 백업, 파일 복원, 복구 USB 를 이용한 이미지 베어메탈 복구, 복구 결과 검증 순서로 정리합니다.</p>
+<div class="tbl"><table><tr><th>항목</th><th>값</th></tr><tr><td>서버 VM</td><td><code>ub-srv</code> — Windows Server 2022, <code>192.168.56.10</code></td></tr><tr><td>클라이언트 VM</td><td><code>ub-cli</code> — Windows, <code>192.168.56.20</code></td></tr><tr><td>백업 저장소</td><td><code>E:\urbackup</code></td></tr><tr><td>웹 관리 UI</td><td><code>http://192.168.56.10:55414/</code></td></tr><tr><td>클라이언트 서비스</td><td><code>UrBackupClient</code></td></tr><tr><td>서버 서비스</td><td><code>UrBackupWinServer</code></td></tr></table></div>
+<p>&gt; <strong>미검증</strong>: 이 장의 명령은 설계 단계에서 정리한 내용입니다. 실제 VM 에서 성공 확인을 마친 뒤 각 단계의 검증 결과 표에 실제값을 채워 넣습니다. 확인되지 않은 옵션과 파일명은 <code>(설치 버전 문서로 확인)</code> 표시를 붙였습니다.</p>
+<h3>2. 네트워크 포트</h3>
+<p>복구 USB 로 부팅한 상태에서도 서버에 접속해야 하므로, 방화벽 규칙이 남아 있는지 먼저 확인합니다.</p>
+<div class="tbl"><table><tr><th>포트</th><th>프로토콜</th><th>용도</th></tr><tr><td>55414</td><td>TCP</td><td>웹 관리 UI</td></tr><tr><td>55413</td><td>TCP</td><td>클라이언트 ↔ 서버 파일 백업</td></tr><tr><td>55415</td><td>TCP</td><td>클라이언트 ↔ 서버 이미지 백업</td></tr><tr><td>35622</td><td>UDP</td><td>클라이언트 디스커버리</td></tr></table></div>
+<p>서버에서 확인합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>Get-NetFirewallRule -DisplayName &quot;UrBackup*&quot; |
+  Select-Object DisplayName, Enabled, Direction, Action</code></pre></div>
+<p>규칙이 없으면 다시 만듭니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>New-NetFirewallRule -DisplayName &quot;UrBackup-UI&quot;      -LocalPort 55414 -Protocol TCP
+New-NetFirewallRule -DisplayName &quot;UrBackup-Client&quot;  -LocalPort 55413,55415 -Protocol TCP
+New-NetFirewallRule -DisplayName &quot;UrBackup-Disc&quot;    -LocalPort 35622 -Protocol UDP</code></pre></div>
+<h3>3. 백업 전 테스트 데이터 만들기</h3>
+<p>복원이 제대로 됐는지 판정하려면 원본 해시를 먼저 남겨 둡니다. 클라이언트에서 PowerShell 을 관리자 권한으로 엽니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>$dir = &quot;C:\TestData&quot;
+New-Item -ItemType Directory -Path $dir -Force | Out-Null
+
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+1..200 | ForEach-Object {
+  $path  = Join-Path $dir (&quot;file_{0:D3}.dat&quot; -f $_)
+  $bytes = New-Object byte[] (1MB)
+  $rng.GetBytes($bytes)
+  [IO.File]::WriteAllBytes($path, $bytes)
+}
+
+Get-ChildItem $dir -File |
+  Get-FileHash -Algorithm SHA256 |
+  Select-Object Path, Hash |
+  Export-Csv C:\TestData.sha256.csv -NoTypeInformation -Encoding UTF8
+
+(Get-ChildItem $dir -File | Measure-Object Length -Sum) |
+  Select-Object Count, Sum</code></pre></div>
+<p><code>C:\TestData.sha256.csv</code> 와 파일 개수·총 용량을 <code>D:\vm\evidence\&lt;run&gt;\</code> 에 복사해 보관합니다. 복원 대조 때 씁니다.</p>
+<h3>4. 파일 백업</h3>
+<h4>4.1 백업 폴더 등록</h4>
+<p>클라이언트에서 실행합니다. 실행 파일 경로는 설치 옵션에 따라 달라질 수 있습니다. <code>(설치 버전 문서로 확인)</code></p>
+<div class="cmd"><button type="button">복사</button><pre><code>&amp; &quot;C:\Program Files\UrBackup\urbackupclientctl.exe&quot; add-backupdir -d C:\TestData
+&amp; &quot;C:\Program Files\UrBackup\urbackupclientctl.exe&quot; get-status</code></pre></div>
+<p><code>get-status</code> 출력에 <code>C:\TestData</code> 가 백업 대상으로 잡혀 있는지 확인합니다.</p>
+<h4>4.2 백업 실행</h4>
+<div class="cmd"><button type="button">복사</button><pre><code>&amp; &quot;C:\Program Files\UrBackup\urbackupclientctl.exe&quot; start-backup -d C:\TestData</code></pre></div>
+<p>진행 상태는 다음 명령으로 폴링합니다. 대기는 sleep 이 아니라 상태 확인 반복입니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>&amp; &quot;C:\Program Files\UrBackup\urbackupclientctl.exe&quot; get-status</code></pre></div>
+<h4>4.3 서버에서 확인</h4>
+<p>웹 UI <code>http://192.168.56.10:55414/</code> → 클라이언트 <code>ub-cli</code> → 백업 목록에서 <code>C:\TestData</code> 항목의 상태가 <code>OK</code> 로 바뀌는 것을 확인합니다. 파일 수와 총 용량이 3 단계에서 기록한 값과 같은지 대조합니다.</p>
+<p>서버 API 로 직접 시작하려면 로그인을 먼저 하고 세션 값을 받아 씁니다. 파라미터 이름은 버전에 따라 다릅니다. <code>(설치 버전 문서로 확인)</code></p>
+<div class="cmd"><button type="button">복사</button><pre><code>$login = Invoke-RestMethod &quot;http://192.168.56.10:55414/?a=login&amp;u=admin&amp;p=***&quot;
+$login | ConvertTo-Json</code></pre></div>
+<h3>5. 이미지 백업</h3>
+<p>이미지 백업은 볼륨 스냅샷(VSS, Volume Shadow Copy Service) 을 사용합니다. 백업 중에도 클라이언트가 켜져 있어야 합니다.</p>
+<h4>5.1 이미지 백업 활성화</h4>
+<p>웹 UI에서 클라이언트 <code>ub-cli</code> 를 열고 이미지 백업 옵션을 켭니다. 시스템 예약 영역과 부팅 파티션을 포함할지, 어떤 볼륨을 제외할지 여기서 정합니다. 설정 항목 이름은 버전에 따라 다릅니다. <code>(설치 버전 문서로 확인)</code></p>
+<h4>5.2 전체 이미지 백업 실행</h4>
+<div class="cmd"><button type="button">복사</button><pre><code>&amp; &quot;C:\Program Files\UrBackup\urbackupclientctl.exe&quot; start-backup -full-image</code></pre></div>
+<p>옵션명이 다르면 <code>urbackupclientctl /?</code> 로 지원 목록을 확인합니다. <code>(설치 버전 문서로 확인)</code></p>
+<h4>5.3 결과 확인</h4>
+<p>서버 저장소에서 백업 세트를 찾습니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>Get-ChildItem E:\urbackup -Recurse -Filter *.vhdz |
+  Select-Object FullName, Length, LastWriteTime</code></pre></div>
+<p>웹 UI 이미지 백업 목록에 새 항목이生성했고 상태가 <code>OK</code> 인지 확인합니다. 성공하면 이 시점의 VM 스냅샷을 남깁니다.</p>
+<div class="tbl"><table><tr><th>스냅샷</th><th>시점</th><th>되돌아가는 대상</th></tr><tr><td><code>S3_client</code></td><td>클라이언트 설치 완료</td><td>UrBackup 클라이언트 설치 상태</td></tr><tr><td><code>S4_backup</code></td><td>파일·이미지 백업 성공</td><td>백업 세트가 잡힌 클라이언트</td></tr><tr><td><code>S5_restored</code></td><td>복구 검증 완료</td><td>복원된 클라이언트</td></tr></table></div>
+<h3>6. 파일 복원</h3>
+<h4>6.1 대상 확인</h4>
+<p>복원하면 기존 파일이 덮어써집니다. 먼저 원본을 삭제해 손실 상태를 만듭니다.</p>
+<p>주의: 아래 명령은 <code>C:\TestData</code> 를 실제로 지웁니다. 되돌릴 수 없습니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>Remove-Item C:\TestData -Recurse -Force
+Test-Path C:\TestData   # False 가 나와야 정상</code></pre></div>
+<h4>6.2 복원 지점 목록</h4>
+<div class="cmd"><button type="button">복사</button><pre><code>&amp; &quot;C:\Program Files\UrBackup\urbackupclientctl.exe&quot; restore-list</code></pre></div>
+<p>출력에서 원하는 백업 시점의 ID 를 뽑습니다.</p>
+<h4>6.3 복원 시작</h4>
+<div class="cmd"><button type="button">복사</button><pre><code>&amp; &quot;C:\Program Files\UrBackup\urbackupclientctl.exe&quot; restore-start -i &lt;백업ID&gt;
+&amp; &quot;C:\Program Files\UrBackup\urbackupclientctl.exe&quot; restore-status</code></pre></div>
+<p><code>restore-status</code> 가 완료될 때까지 반복 확인합니다. 복원 대상 경로를 다른 곳으로 바꿀지, 덮어쓸지 묻는 옵션이 있습니다. <code>(설치 버전 문서로 확인)</code></p>
+<p>웹 UI 에서 하는 방법도 같습니다. 클라이언트 → 파일 백업 → 해당 시점 → 복원.</p>
+<h4>6.4 파일 복원 검증</h4>
+<div class="cmd"><button type="button">복사</button><pre><code>$orig = Import-Csv C:\TestData.sha256.csv
+$restored = Get-ChildItem C:\TestData -File | Get-FileHash -Algorithm SHA256
+
+$diff = 0
+foreach ($row in $orig) {
+  $name = Split-Path $row.Path -Leaf
+  $now  = $restored | Where-Object { (Split-Path $_.Path -Leaf) -eq $name }
+  if (-not $now -or $now.Hash -ne $row.Hash) {
+    Write-Host &quot;불일치: $name&quot;
+    $diff++
+  }
+}
+&quot;파일 수: $($restored.Count) / 불일치: $diff&quot;</code></pre></div>
+<p><code>불일치: 0</code> 이고 파일 수가 원본과 같으면 PASS 입니다.</p>
+<h3>7. 이미지 베어메탈 복구</h3>
+<p>디스크가 깨지거나 OS 가 부팅되지 않는 상황에서 씁니다. OS 를 다시 깔 필요 없이 복구 매체로 부팅한 뒤 서버에서 이미지 가져옵니다.</p>
+<h4>7.1 복구 매체 준비</h4>
+<p>UrBackup 서버가 클라이언트별로 복구 ISO 를 만들어 줍니다. 웹 UI에서 클라이언트 <code>ub-cli</code> → 복구 ISO 다운로드. ISO 파일명은 버전에 따라 다릅니다. <code>(설치 버전 문서로 확인)</code></p>
+<p>ISO 를 USB 에 쓸 때 Windows 에서 가장 단순한 방법은 Rufus 의 DD 모드입니다. 명령줄로 쓰려면 아래처럼 합니다.</p>
+<p>주의: <code>-\\.\PHYSICALDRIVE#</code> 의 번호가 틀리면 호스트의 다른 디스크가 지워집니다. <code>Get-Disk</code> 로 USB 번호를 반드시 먼저 확인하고, 번호를 두 번 확인한 뒤 실행합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>Get-Disk | Select-Object Number, FriendlyName, Size, BusType   # USB 확인
+
+# 확인된 번호를 아래에 넣습니다. 예: 1
+$usb = 1
+Get-Disk -Number $usb | Set-Disk -IsOffline $true
+
+$src = &quot;D:\vm\iso\urxsl-recovery.iso&quot;   # 실제 파일명으로 바꿉니다
+$dst = &quot;\\.\PHYSICALDRIVE$usb&quot;
+$d = [IO.File]::OpenRead($src)
+$s = [IO.File]::OpenWrite($dst)
+$d.CopyTo($s)
+$s.Close(); $d.Close()
+
+Get-Disk -Number $usb | Set-Disk -IsOffline $false</code></pre></div>
+<p>VM 에서 시험할 때는 USB 대신 ISO 를 그대로 붙입니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>&quot;D:\Program Files (x86)\VMware\VMware Workstation\vmrun.exe&quot; -T ws setGuestInfo</code></pre></div>
+<p>부팅 순서를 optical 우선으로 바꿉니다. <code>.vmx</code> 에 넣을 줄입니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>bios.bootOrder = &quot;cdrom,hdd&quot;</code></pre></div>
+<h4>7.2 복구 절차</h4>
+<ol start="1">
+<li>대상 VM 을 복구 매체로 부팅합니다.</li>
+<li>네트워크가 잡히는지 확인합니다. 복구 환경에서 서버 <code>192.168.56.10</code> 의 55414 포트가 열려 있어야 합니다.</li>
+<li>복구 환경이 서버를 찾고, 클라이언트 <code>ub-cli</code> 의 이미지 백업 목록이 보입니다.</li>
+<li>복원할 이미지 시점과 대상 디스크를 고릅니다.</li>
+<li>복원을 시작합니다.</li>
+</ol>
+<p>주의: 복원을 진행하면 대상 디스크의파티션 테이블과 모든 데이터가 덮어써집니다. 대상 VM 에 남길 데이터가 없음을 확인한 뒤 진행합니다.</p>
+<ol start="6">
+<li>복원이 끝나면 재부팅합니다. 복구 완료 후 <code>.vmx</code> 의 부팅 순서를 원래대로 되돌립니다.</li>
+</ol>
+<div class="cmd"><button type="button">복사</button><pre><code>bios.bootOrder = &quot;hdd,cdrom&quot;</code></pre></div>
+<h4>7.3 무인 복구가 안 되는 경우</h4>
+<p>복구 환경은 부팅 후 메뉴에서 확인을 받아야 진행합니다. <code>vmrun</code> 은 게스트 키 입력 명령이 없으므로, 다음 순서로 대응합니다.</p>
+<div class="tbl"><table><tr><th>순위</th><th>수단</th><th>확인 방법</th></tr><tr><td>1</td><td>복구 ISO 의 자동 진행 옵션</td><td><code>(설치 버전 문서로 확인)</code></td></tr><tr><td>2</td><td><code>.vmx</code> 시리얼 파이프</td><td><code>serial0.present=&quot;TRUE&quot;</code>, <code>serial0.fileType=&quot;pipe&quot;</code>, <code>serial0.fileName=&quot;\\.\pipe\vm_ubcli_com1&quot;</code></td></tr><tr><td>3</td><td>화면 캡처 1장</td><td><code>vmrun -T ws captureScreen &lt;vmx&gt; D:\vm\evidence\&lt;run&gt;\restore.png</code></td></tr></table></div>
+<p>시리얼 파이프를 켜면 부팅 로그를 텍스트로 받을 수 있어 화면 이미지를 읽지 않아도 됩니다.</p>
+<h3>8. 복구 결과 검증</h3>
+<p>복구 후 클라이언트에서 순서대로 확인합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code># 1) 부팅과 로그인
+systeminfo | Select-Object OSName, OSVersion, LastBootUpTime
+
+# 2) 서비스
+Get-Service UrBackupClient | Select-Object Name, Status, StartType
+
+# 3) 데이터
+$restored = Get-ChildItem C:\TestData -File | Get-FileHash -Algorithm SHA256
+$restored.Count
+
+# 4) 서버 등록 상태
+&amp; &quot;C:\Program Files\UrBackup\urbackupclientctl.exe&quot; get-status</code></pre></div>
+<p>웹 UI 에서 클라이언트 상태가 <code>online</code> 로 돌아왔는지도 확인합니다.</p>
+<h4>검증 결과 표</h4>
+<div class="tbl"><table><tr><th>단계</th><th>명령</th><th>기대값</th><th>실제값</th><th>판정</th></tr><tr><td>파일 백업</td><td><code>urbackupclientctl get-status</code></td><td><code>C:\TestData</code> 대상 포함</td><td></td><td></td></tr><tr><td>파일 백업</td><td>서버 백업 목록</td><td>상태 <code>OK</code>, 파일 수 일치</td><td></td><td></td></tr><tr><td>이미지 백업</td><td><code>Get-ChildItem E:\urbackup -Recurse -Filter *.vhdz</code></td><td><code>.vhdz</code> 존재</td><td></td><td></td></tr><tr><td>파일 복원</td><td>SHA256 대조</td><td>불일치 0</td><td></td><td></td></tr><tr><td>이미지 복구</td><td>복구 ISO 부팅</td><td>서버 검색 성공</td><td></td><td></td></tr><tr><td>이미지 복구</td><td><code>systeminfo</code></td><td>OS 부팅 확인</td><td></td><td></td></tr><tr><td>이미지 복구</td><td><code>Get-Service UrBackupClient</code></td><td><code>Running</code></td><td></td><td></td></tr><tr><td>이미지 복구</td><td>서버 클라이언트 목록</td><td><code>online</code></td><td></td><td></td></tr></table></div>
+<p><code>실제값</code> 과 <code>판정</code> 은 실행 결과가 나온 뒤에만 채웁니다. PASS 아닌 항목은 완료로 표기하지 않습니다.</p>
+<h3>9. 이미지 백업을 VHD 로 꺼내 쓰기</h3>
+<p>부팅 복구가 안 될 때 데이터를 꺼내는예비 경로입니다. 서버 저장소의 이미지 세트를 VHD 로 변환한 뒤 새 VM 디스크에 붙입니다. 변환 명령과 옵션은 버전에 따라 다릅니다. <code>(설치 버전 문서로 확인)</code></p>
+<p>주의: 변환 결과 VHD 는 원본 이미지 파일을 건드리지 않습니다. 원본은 복사본으로 만들어 작업합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>Copy-Item E:\urbackup\images\&lt;클라이언트&gt;\&lt;세션&gt;.vhdz D:\vm\tmp\ -Force</code></pre></div>
+<p>변환된 VHD 를 붙일 VM 은 새로 만듭니다. 기존 <code>ub-cli</code> VM 디스크를 교체하면 <code>S4_backup</code> 스냅샷이 없어지므로, 시험은 반드시 새 VM 에서 합니다.</p>
+<h3>10. 문제 해결</h3>
+<div class="tbl"><table><tr><th>증상</th><th>원인</th><th>조치</th></tr><tr><td>클라이언트가 서버에 안 잡힘</td><td>55413/55415 방화벽 차단</td><td>2 단계를 서버·클라이언트 양쪽에서 확인</td></tr><tr><td>이미지 백업이 바로 실패</td><td>VSS 공급자 문제</td><td><code>vssadmin list writers</code> 로 상태 확인 후 재시도</td></tr><tr><td>복구 ISO 가 서버를 못 찾음</td><td>복구 환경의 네트워크 미설정</td><td>복구 환경에서 IP 를 수동 지정하고 55414 접속을 확인</td></tr><tr><td>파일 복원은 됐는데 해시가 다름</td><td>복원 중 파일 변경</td><td>백업 중이던 파일을 멈추고 다시 백업 후 재시도</td></tr><tr><td>복구 후 부팅 순서 오류</td><td><code>.vmx</code> 의 <code>bios.bootOrder</code> 미복원</td><td><code>hdd,cdrom</code> 으로 되돌린 뒤 재부팅</td></tr></table></div>
+<h3>11. 부록 — 명령 모음</h3>
+<p>클라이언트(Windows):</p>
+<div class="cmd"><button type="button">복사</button><pre><code>&amp; &quot;C:\Program Files\UrBackup\urbackupclientctl.exe&quot; get-status
+&amp; &quot;C:\Program Files\UrBackup\urbackupclientctl.exe&quot; add-backupdir -d C:\TestData
+&amp; &quot;C:\Program Files\UrBackup\urbackupclientctl.exe&quot; start-backup -d C:\TestData
+&amp; &quot;C:\Program Files\UrBackup\urbackupclientctl.exe&quot; start-backup -full-image
+&amp; &quot;C:\Program Files\UrBackup\urbackupclientctl.exe&quot; restore-list
+&amp; &quot;C:\Program Files\UrBackup\urbackupclientctl.exe&quot; restore-start -i &lt;백업ID&gt;
+&amp; &quot;C:\Program Files\UrBackup\urbackupclientctl.exe&quot; restore-status</code></pre></div>
+<p>서버(Windows):</p>
+<div class="cmd"><button type="button">복사</button><pre><code>Get-Service UrBackupWinServer | Select-Object Name, Status
+Get-ChildItem E:\urbackup -Recurse -Filter *.vhdz | Select-Object FullName, Length
+Get-NetFirewallRule -DisplayName &quot;UrBackup*&quot; | Select-Object DisplayName, Enabled</code></pre></div>
+<p>호스트(VM 제어):</p>
+<div class="cmd"><button type="button">복사</button><pre><code>&quot;D:\Program Files (x86)\VMware\VMware Workstation\vmrun.exe&quot; -T ws captureScreen D:\vm\vms\ub-cli\ub-cli.vmx D:\vm\evidence\&lt;run&gt;\restore.png
+&quot;D:\Program Files (x86)\VMware\VMware Workstation\vmrun.exe&quot; -T ws revertToSnapshot D:\vm\vms\ub-cli\ub-cli.vmx S4_backup</code></pre></div>
+<p><code>revertToSnapshot</code> 은 <code>S4_backup</code> 이후의 모든 변경을 지웁니다. 실패 재시도는 1회만 하고, 그 이상 실패하면 스냅샷을 되돌리지 않고 원인을 먼저 찾습니다.</p></section><section id="bareos-install"><h2>Bareos 설치·설정</h2><p class="meta">작성 모델: nvidia/nemotron-3.5-lightning-30b-a3b</p><h3>1. 오프라인 RPM 저장소 구성 (Rocky/AlmaLinux 9)</h3>
+<p>호스트 인터넷 차단 환경에서 사용하기 위해 필요한 RPM 패키지를 오프라인에서 해결한다. 설계서에 명시된 버전과 저장소 URL은 <code>(설치 버전 문서로 확인)</code> 를 붙여 기록한다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code># EPEL 저장소 추가 (버전 매핑 확인 필요)
+dnf install -y https://dl.fedoraproject.org/pub/epel/epel-release-latest-9.noarch.rpm
+
+# Bareos 공식 커뮤니티 저장소 추가 (버전 고정 기록)
+# 예: bareos 9.4.x 시리즈 기준, 실제 설치 시 버전별 repo 파일 확인
+dnf config-manager --add-repo https://download.bareos.org/bareos/repo/9.4/almalinux/9/bareos.repo
+
+# 의존성 해결 및 핵심 패키지 설치
+dnf install -y bareos bareos-database-postgresql postgresql-server</code></pre></div>
+<p>&gt; <strong>참고</strong>: <code>dnf list bareos-*</code> 로 설치 가능한 패키지 목록을 확인하고, 사용한 ISO나 오프라인 미디어의 SHA256 해시 값을 보관한다.</p>
+<h3>2. PostgreSQL 초기화 및 Bareos 데이터베이스 생성</h3>
+<p>Bareos Director는 PostgreSQL을 백엔드 데이터베이스로 사용한다. 모든 명령은 루트 또는 <code>sudo</code> 권한에서 실행한다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code># PostgreSQL 인스턴스 초기화
+postgresql-setup initdb
+
+# Bareos 전용 데이터베이스 및 사용자 생성 (설치 버전 문서로 확인)
+bash /usr/lib/bareos/scripts/create_bareos_database
+bash /usr/lib/bareos/scripts/make_bareos_tables
+bash /usr/lib/bareos/scripts/grant_bareos_privileges</code></pre></div>
+<div class="cmd"><button type="button">복사</button><pre><code># Bareos 서비스와 연동되도록 PostgreSQL 활성화
+systemctl enable --now postgresql</code></pre></div>
+<h3>3. Bareos Director/SD/FD 활성화</h3>
+<p>세 가지 데몬(디렉터리, 스토리지, 파일 디먼드)을 시작하고, <code>bconsole</code> 로 기본 상태를 확인한다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code># Director (9101/tcp), SD (9103/tcp), FD (9102/tcp) 활성화
+systemctl enable --now bareos-dir bareos-sd bareos-fd</code></pre></div>
+<div class="cmd"><button type="button">복사</button><pre><code># bconsole 로 상태 확인 (항상 JSON 한 줄 출력 권장)
+bconsole &lt;&lt;&lt; &quot;status dir&quot;
+bconsole &lt;&lt;&lt; &quot;status sd&quot;
+bconsole &lt;&lt;&lt; &quot;status fd&quot;</code></pre></div>
+<div class="tbl"><table><tr><th>항목</th><th>포트</th><th>설명</th></tr><tr><td>Director</td><td>9101/tcp</td><td>관리 콘솔 및 API 진입점</td></tr><tr><td>Storage</td><td>9103/tcp</td><td>클라이언트 백업 데이터 저장 관리</td></tr><tr><td>File</td><td>9102/tcp</td><td>클라이언트로부터 데이터 수신</td></tr></table></div>
+<h3>4. bareos-webui 설치 및 설정</h3>
+<p>웹 기반 관리 인터페이스를 설치하고, 기본 방화벽 및 SELinux 설정을 진행한다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code># required 패키지 설치 (버전 확인이 필요함)
+dnf install -y bareos-webui httpd php</code></pre></div>
+<div class="cmd"><button type="button">복사</button><pre><code># 웹 UI 디렉터리 설정 (bconsole 로부터 인증 정보 주입)
+# 최초 설정 시 관리자 비밀번호는 (설치 버전 문서로 확인) 혹은 임시값 후 변경 권장
+bconsole &lt;&lt;&lt; &quot;configure add console name=admin profile=webui-admin&quot;</code></pre></div>
+<div class="cmd"><button type="button">복사</button><pre><code># 방화벽 열기 (호스트 전용망 192.168.56.0/24 기준)
+firewall-cmd --permanent --add-port=80/tcp
+firewall-cmd --reload</code></pre></div>
+<div class="cmd"><button type="button">복사</button><pre><code># SELinux Boolean 설정 (웹 네트워크 접속 허용)
+setsebool -P httpd_can_network_connect 1</code></pre></div>
+<div class="cmd"><button type="button">복사</button><pre><code># httpd 서비스 활성화
+systemctl enable --now httpd</code></pre></div>
+<p>웹 브라우저에서 <code>http://192.168.56.20/bareos-webui/</code> 접속 후 로그인, 첫 화면 캡처(<code>captureScreen</code> 등)를 진행하고, 성공 화면을 매뉴얼에 증빙한다.</p>
+<h3>5. 클라이언트·FileSet·Job 등록</h3>
+<p>Bareos CLI(<code>bconsole</code>) 를 이용해 클라이언트, 백업 대상 파일셋, 백업_job 을 등록한다. 모든 설정 내용은 <code>bconsole</code> 입력 이력과 <code>run.json</code> 에 기록한다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code># 클라이언트 등록 (예: bareos-cli VM)
+bconsole &lt;&lt;&lt; &quot;configure add client name=bareos-cli address=192.168.56.20 fd=bareos-fd description=\&quot;Linux Client for Bareos\&quot;&quot;</code></pre></div>
+<div class="cmd"><button type="button">복사</button><pre><code># FileSet 등록 (등록할 디렉터리 경로 지정)
+bconsole &lt;&lt;&lt; &quot;configure add fileset name=LinuxAll client=bareos-cli fileset=LinuxAll&quot;</code></pre></div>
+<div class="cmd"><button type="button">복사</button><pre><code># 백업 Job 등록 (Full 백업 스케줄 등)
+bconsole &lt;&lt;&lt; &quot;configure add job name=cli-full type=Backup client=bareos-cli fileset=LinuxAll schedule=Daily-00H00 description=\&quot;Full backup of Linux client\&quot;&quot;</code></pre></div>
+<div class="cmd"><button type="button">복사</button><pre><code># 등록된 설정 확인
+bconsole &lt;&lt;&lt; &quot;list client=bareos-cli&quot;
+bconsole &lt;&lt;&lt; &quot;list fileset=LinuxAll&quot;
+bconsole &lt;&lt;&lt; &quot;list job=cli-full&quot;</code></pre></div>
+<p>&gt; <strong>위험·주의</strong>: <code>dd</code> 로 디스크 파티션을 임의로 변경하거나 <code>/</code> 마운트된 파일을 강제 삭제하는 작업은 <code>주의:</code> 를 붙여 진행한다. Bareos 사용 전 반드시 스냅샷(<code>S0_clean</code> 등)을 생성한 후 테스트한다.</p>
+<h3>6. ReaR 연동 기본 설정 (선택 사항)</h3>
+<p>Bareos와 함께 장애 복구를 위한 ReaR 설치를 진행한다.(<code>/etc/rear/local.conf</code> 편집 및 <code>mkrescue</code> 실행은 다음 장에서 다룸.)</p>
+<div class="cmd"><button type="button">복사</button><pre><code>dnf install -y rear syslinux xorriso genisoimage</code></pre></div>
+<div class="cmd"><button type="button">복사</button><pre><code># /etc/rear/local.conf 에 기본값 설정 (버전별 변수명 확인 필요)
+cat &lt;&lt; &#x27;EOF&#x27; &gt; /etc/rear/local.conf
+OUTPUT=ISO
+BACKUP=BAREOS
+BAREOS_CLIENT=bareos-cli
+BAREOS_FILESET=LinuxAll
+ISO_DEFAULT=automatic
+KERNEL_CMDLINE+=&quot; console=tty0 console=ttyS0,115200&quot;
+USER_INPUT_TIMEOUT=30
+EOF</code></pre></div>
+<div class="cmd"><button type="button">복사</button><pre><code># ISO 이미지 생성 검증 (성공 시 /var/lib/rear/output/ 에 저장)
+rear -v mkrescue</code></pre></div></section><section id="bareos-backup"><h2>Bareos 백업·파일 복원</h2><p class="meta">작성 모델: qwen/qwen4-35b-a3b</p><h3>Bareos 백업·파일 복원</h3>
+<p>이 장은 bconsole 에서 Full/Incremental 백업을 돌리고, 작업 상태를 확인하고, 카탈로그에 남은 백업에서 파일을 되살리는 절차만 다룹니다. 디스크를 날린 뒤 ISO 로 부팅하는 베어메탈 복구는 다른 장에서 다룹니다.</p>
+<p>작업명·클라이언트명·경로는 설계서 예시(<code>cli-fd</code>, <code>LinuxAll</code>, <code>File</code>, <code>/backup/bareos</code>)를 씁니다. 실제 환경에서는 Director 설정 파일에 적힌 이름으로 바꿔서 입력합니다.</p>
+<h3>사전 확인</h3>
+<p>백업을 넣기 전에 데몬 세 개와 클라이언트 접속이 살아 있는지부터 봅니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>systemctl is-active bareos-dir bareos-sd bareos-fd
+ss -lntp | grep -E &#x27;9101|9102|9103&#x27;</code></pre></div>
+<div class="tbl"><table><tr><th>포트</th><th>데몬</th><th>역할</th></tr><tr><td>9101</td><td>Bareos Director</td><td>작업 지시, 카탈로그 조회</td></tr><tr><td>9102</td><td>Bareos File Daemon</td><td>클라이언트 쪽 파일 읽기·쓰기</td></tr><tr><td>9103</td><td>Bareos Storage Daemon</td><td>볼륨 기록·읽기</td></tr></table></div>
+<p>클라이언트 쪽 방화벽에서 9102 가 막히면 백업이 잡히지 않습니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>firewall-cmd --add-port=9102/tcp --permanent
+firewall-cmd --reload</code></pre></div>
+<h3>bconsole 접속</h3>
+<div class="cmd"><button type="button">복사</button><pre><code>bconsole</code></pre></div>
+<p>설정 파일은 <code>/etc/bareos/bconsole.conf</code> 입니다. 프롬프트가 <code>*</code> 로 바뀌면 접속된 것입니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>*status director</code></pre></div>
+<p>Director 가 자기 이름을 반환하면 정상입니다. 여기서 <code>No authorized console resources</code> 가 나오면 <code>bconsole.conf</code> 의 비밀번호와 Director 쪽 <code>Console</code> 정의가 안 맞습니다.</p>
+<h3>백업 정의 확인</h3>
+<p>작업 정의는 Director 설정에 있습니다. 버전 17 이후는 파일 하나에 다 넣지 않고 디렉터리로 나눕니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>ls /etc/bareos/bareos-dir.d/job/
+ls /etc/bareos/bareos-dir.d/fileset/
+ls /etc/bareos/bareos-dir.d/schedule/</code></pre></div>
+<p>Full 작업 예시입니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>Job {
+  Name = &quot;cli-fd-full&quot;
+  Client = cli-fd
+  JobDefs = &quot;DefaultJob&quot;
+  Type = Backup
+  Level = Full
+  FileSet = &quot;LinuxAll&quot;
+  Schedule = &quot;WeeklyCycleFull&quot;
+  Storage = File
+  Pool = Default
+  Messages = Standard
+  Write Bootstrap = &quot;/var/lib/bareos/cli-fd-full.bsr&quot;
+}</code></pre></div>
+<p>Incremental 작업 예시입니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>Job {
+  Name = &quot;cli-fd-inc&quot;
+  Client = cli-fd
+  JobDefs = &quot;DefaultJob&quot;
+  Type = Backup
+  Level = Incremental
+  FileSet = &quot;LinuxAll&quot;
+  Schedule = &quot;WeeklyCycleInc&quot;
+  Storage = File
+  Pool = Default
+  Messages = Standard
+  Write Bootstrap = &quot;/var/lib/bareos/cli-fd-inc.bsr&quot;
+}</code></pre></div>
+<p>스케줄 예시입니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>Schedule {
+  Name = &quot;WeeklyCycleFull&quot;
+  Run = Full 1st sun at 23:05
+}
+
+Schedule {
+  Name = &quot;WeeklyCycleInc&quot;
+  Run = Incremental mon-fri at 23:05
+}</code></pre></div>
+<p>FileSet 은 백업 대상과 제외 대상을 정합니다. 옵션 이름과 값은 설치 버전 문서로 확인하십시오.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>FileSet {
+  Name = &quot;LinuxAll&quot;
+  Include {
+    Options {
+      signature = SHA256
+      compression = GZIP
+    }
+    File = /
+  }
+  Exclude {
+    File = /proc
+    File = /sys
+    File = /dev
+    File = /tmp
+    File = /run
+    File = /var/lib/bareos
+    File = /backup/bareos
+  }
+}</code></pre></div>
+<p>정의를 고친 뒤에는 반영해야 합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>systemctl reload bareos-dir</code></pre></div>
+<p>bconsole 안에서 반영하는 방법도 있지만, 구문은 설치 버전 문서로 확인하십시오.</p>
+<h3>Full 백업 실행</h3>
+<p>용량을 먼저 계산합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>*estimate job=cli-fd-full</code></pre></div>
+<p>실행합니다. <code>run</code> 을 치면 &quot;OK to run?&quot; 물음에 답해야 진행됩니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>*run job=cli-fd-full
+OK to run? (yes/mod/no): yes
+Jobs queued with Jid: 1
+JobId 1 is queued</code></pre></div>
+<p><code>yes</code> 대신 <code>mod</code> 을 고르면 그 자리에서 레벨·볼륨·클라이언트를 바꿀 수 있습니다. 작업 정의에 이미 <code>Level = Full</code> 이 있으므로 여기서는 그대로 둡니다.</p>
+<h3>Incremental 백업 실행</h3>
+<p>Incremental 은 직전 레벨 작업 이후에 바뀐 파일만 기록합니다. 그래서 백업 시간이 짧고 저장 용량도 적습니다. 대신 복원할 때 Full 과 그 이후 Incremental 을 모두 읽어야 합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>*run job=cli-fd-inc
+OK to run? (yes/mod/no): yes
+Jobs queued with Jid: 2</code></pre></div>
+<p>작업 정의 레벨을 안 고치고 한 번만 Incremental 로 돌리고 싶으면 <code>run</code> 에서 레벨을 덮어쓸 수 있습니다. 옵션명은 설치 버전 문서로 확인하십시오.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>*run job=cli-fd-full level=Incremental</code></pre></div>
+<p>레벨별 차이는 다음과 같습니다.</p>
+<div class="tbl"><table><tr><th>레벨</th><th>백업 범위</th><th>복원에 필요한 것</th></tr><tr><td>Full (F)</td><td>FileSet 전체</td><td>그 작업 하나</td></tr><tr><td>Incremental (I)</td><td>직전 레벨 작업 이후 변경분</td><td>Full 과 그 뒤 Incremental 전부</td></tr><tr><td>Differential (D)</td><td>직전 Full 이후 변경분</td><td>Full 과 해당 Differential</td></tr><tr><td>Virtual Full (V)</td><td>Incremental 체인을 새 Full 로 묶는 표시 작업</td><td>체인 시작점</td></tr></table></div>
+<p>Incremental 체인은 중간에 하나라도 실패하면 그 뒤 지점부터 복원 범위가 어긋납니다. 실패한 Incremental 은 다시 돌리는 편이 안전합니다.</p>
+<h3>작업 상태 확인</h3>
+<h4>데몬과 클라이언트</h4>
+<div class="cmd"><button type="button">복사</button><pre><code>*status director
+*status client=cli-fd
+*status jobmedia
+*status catalog</code></pre></div>
+<p><code>status client=cli-fd</code> 출력에서 File Daemon 버전과 마지막 작업 시각이 보이면 접속이 잡힌 것입니다. <code>status jobmedia</code> 는 볼륨이 어느 저장소에 몇 개 남아 있는지 보여줍니다.</p>
+<h4>실행 중인 작업과 최근 이력</h4>
+<div class="cmd"><button type="button">복사</button><pre><code>*show jobs limit=10
+*messages</code></pre></div>
+<p><code>show jobs</code> 는 지금 돌고 있거나 대기 중인 작업을, <code>messages</code> 는 최근 로그를 보여줍니다. 특정 작업만 보고 싶으면 <code>show jobs</code> 에서 JobId 를 확인한 뒤 <code>messages</code> 로 거릅니다. 필터 옵션명은 설치 버전 문서로 확인하십시오.</p>
+<h4>작업 종료 코드</h4>
+<p><code>show jobs</code> 의 Status 열은 한 글자 코드입니다.</p>
+<div class="tbl"><table><tr><th>코드</th><th>뜻</th><th>조치</th></tr><tr><td>T</td><td>정상 종료</td><td>통과</td></tr><tr><td>E</td><td>오류로 종료</td><td><code>messages</code> 로 원인 확인</td></tr><tr><td>f</td><td>치명적 오류</td><td>설정·저장소를 먼저 점검</td></tr><tr><td>A</td><td>사용자가 취소</td><td>의도한 취소인지 확인</td></tr><tr><td>C</td><td>작업 생성 중</td><td>잠시 뒤 다시 확인</td></tr><tr><td>F</td><td>클라이언트 접속 대기</td><td>클라이언트 9102 와 방화벽 확인</td></tr><tr><td>S</td><td>저장소 대기</td><td>Storage Daemon 과 볼륨 확인</td></tr><tr><td>Z</td><td>새 볼륨 대기</td><td>저장소 용량과 Pool 설정 확인</td></tr></table></div>
+<p>전체 코드 목록은 Bareos 문서의 Job status codes 절에서 확인하십시오(설치 버전 문서로 확인).</p>
+<h4>백업이 실제로 들어갔는지</h4>
+<div class="cmd"><button type="button">복사</button><pre><code>*list volumes
+*show jobs limit=5</code></pre></div>
+<p>볼륨 목록에 새 볼륨이 생기고, 작업 이력이 <code>T</code> 로 끝나면 백업이 저장된 것입니다. 카탈로그 조회가 통하지 않으면 백업 데이터가 있어도 복원이 안 되므로, 이 확인은 반드시 해두십시오.</p>
+<h3>파일 복원</h3>
+<p>복원은 Director 가 카탈로그를 읽고, Storage Daemon 에서 데이터를 꺼내, 클라이언트 File Daemon 에 써 주는 방식입니다. 클라이언트가 살아 있어야 합니다.</p>
+<h4>대화형 복원</h4>
+<div class="cmd"><button type="button">복사</button><pre><code>*restore client=cli-fd</code></pre></div>
+<p>아래 항목을 물었습니다. 프롬프트 순서와 항목 수는 버전에 따라 다를 수 있습니다(설치 버전 문서로 확인). 화면에 뜨는 순서대로 입력하면 됩니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>Always label = no
+Where = /restore/check
+Select = /etc
+Incremental = yes
+JobDate = 2026-12-20 23:05:00
+Volume =
+List files = yes
+Mark files = no
+Done = no
+Yes</code></pre></div>
+<div class="tbl"><table><tr><th>프롬프트</th><th>넣는 값</th><th>의미</th></tr><tr><td>Always label</td><td><code>no</code></td><td>새 볼륨 라벨링 여부. File 저장소에서는 보통 <code>no</code></td></tr><tr><td>Where</td><td>되살릴 경로</td><td>클라이언트 쪽 기준 경로. 아래에 원래 경로가 그대로 만들어짐</td></tr><tr><td>Select</td><td>되살릴 경로</td><td>예: <code>/etc</code>, <code>/home</code></td></tr><tr><td>Incremental</td><td><code>yes</code></td><td>지정한 시점 이후 Incremental 도 함께 읽음</td></tr><tr><td>JobDate</td><td><code>YYYY-MM-DD HH:MM:SS</code></td><td>특정 시점 기준으로 자름</td></tr><tr><td>Volume</td><td>볼륨 이름</td><td>특정 볼륨만 읽음. 비우면 전체</td></tr><tr><td>List files</td><td><code>yes</code></td><td>쓰기 전에 대상 파일 목록을 먼저 보여줌</td></tr><tr><td>Done</td><td><code>no</code></td><td>파일 골라서 진행</td></tr><tr><td>Yes</td><td>—</td><td>실행 확정</td></tr></table></div>
+<p><code>List files = yes</code> 로 두면 바로 쓰지 않고 목록부터 보여줍니다. 한 번 해보고 경로가 맞는지 확인한 뒤 본 복원에 쓰는 편이 안전합니다.</p>
+<h4>목록 확인과 파일 고르기</h4>
+<div class="cmd"><button type="button">복사</button><pre><code>Restore: ls
+Restore: lls
+Restore: mark /etc/passwd
+Restore: mark all
+Restore: done</code></pre></div>
+<div class="tbl"><table><tr><th>명령</th><th>하는 일</th></tr><tr><td><code>ls</code></td><td>카탈로그에 있는 복원 대상 파일 목록</td></tr><tr><td><code>lls</code></td><td>클라이언트 현재 파일 목록</td></tr><tr><td><code>mark</code></td><td>파일 하나를 복원 목록에 넣음</td></tr><tr><td><code>mark all</code></td><td>전체를 복원 목록에 넣음</td></tr><tr><td><code>prelink</code></td><td>하드링크를 미리 연결</td></tr><tr><td><code>done</code></td><td>고른 파일을 실제로 쓰기 시작</td></tr><tr><td><code>done all</code></td><td>전체 쓰기</td></tr></table></div>
+<p><code>done</code> 을 치면 복원 작업이 잡히고, <code>show jobs</code> 에서 Type 이 Restore 인 작업이 잡힙니다.</p>
+<h4>한 줄 실행</h4>
+<p>대화형 물음 없이 넘기는 방법도 있습니다. 옵션명은 설치 버전 문서로 확인하십시오.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>*restore client=cli-fd where=/restore/check selopt=/etc jobid=123</code></pre></div>
+<p>주의: <code>Where</code> 에 기존 디렉터리를 넣으면 같은 이름의 파일을 덮어씁니다. 되돌릴 수 없으므로, 운영 파일 위에 바로 쓰지 말고 <code>/restore/check</code> 같은 새 경로를 먼저 씁니다.</p>
+<h3>복원 결과 검증</h3>
+<p>복원 작업이 <code>T</code> 로 끝났는지 먼저 확인합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>*show jobs limit=5
+*messages</code></pre></div>
+<p>그다음 클라이언트에서 파일이 실제로 생겼는지 봅니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>ls -l /restore/check/etc/</code></pre></div>
+<p>원본과 해시를 대조합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>sha256sum /etc/passwd /restore/check/etc/passwd</code></pre></div>
+<div class="tbl"><table><tr><th>확인 항목</th><th>명령</th><th>기대값</th></tr><tr><td>복원 작업 종료</td><td><code>show jobs limit=5</code></td><td>Status <code>T</code></td></tr><tr><td>로그 이상 없음</td><td><code>messages</code></td><td>오류 없음</td></tr><tr><td>파일 존재</td><td><code>ls -l /restore/check/etc/</code></td><td>파일 나열</td></tr><tr><td>내용 일치</td><td><code>sha256sum</code> 원본과 사본</td><td>해시 동일</td></tr></table></div>
+<p>SELinux 라벨이 붙은 디렉터리를 되살린 뒤 다시 쓸 계획이면, 쓰기 전에 라벨을 고쳐줍니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>restorecon -Rv /restore/check</code></pre></div>
+<h3>복원 실패 때 확인할 곳</h3>
+<div class="tbl"><table><tr><th>증상</th><th>원인</th><th>조치</th></tr><tr><td><code>No authorized clients resources</code></td><td>클라이언트 이름 불일치</td><td><code>list clients</code> 로 등록된 이름 확인</td></tr><tr><td>클라이언트가 안 붙음 (F)</td><td>9102 차단, FD 중지</td><td>방화벽과 <code>systemctl status bareos-fd</code> 확인</td></tr><tr><td>카탈로그에 이력이 없음</td><td>DB 중지, 다른 카탈로그</td><td><code>status catalog</code>, PostgreSQL 상태 확인</td></tr><tr><td>볼륨을 못 찾음 (Z)</td><td>저장소 용량, Pool 설정</td><td><code>status jobmedia</code>, Pool 의 보존 기간 확인</td></tr><tr><td>복원 파일이 비어 있음</td><td><code>Select</code> 경로 불일치</td><td><code>ls</code> 로 카탈로그 경로 확인 후 다시 지정</td></tr><tr><td>권한 오류</td><td><code>Where</code> 경로 쓰기 권한</td><td>FD 실행 계정이 쓸 수 있는 경로로 변경</td></tr></table></div>
+<h3>보존 기간 정리</h3>
+<p>보존 기간이 지난 백업은 카탈로그와 볼륨에서 지웁니다. 지운 백업은 되살릴 수 없습니다.</p>
+<p>주의: 아래 명령은 백업 데이터를 지웁니다. 실행 전에 <code>show jobs</code> 와 <code>list volumes</code> 로 지울 대상이 맞는지 확인하십시오.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>*truncate job=cli-fd-inc volume=Vol-000123
+*prune
+*del job=123</code></pre></div>
+<div class="tbl"><table><tr><th>명령</th><th>하는 일</th></tr><tr><td><code>truncate</code></td><td>특정 작업이 쓴 볼륨을 비움</td></tr><tr><td><code>prune</code></td><td>보존 기간이 지난 백업을 카탈로그와 볼륨에서 정리</td></tr><tr><td><code>del job</code></td><td>카탈로그에서 작업 이력을 지움</td></tr></table></div>
+<p>정리는 자동으로도 할 수 있습니다. Client 정의의 <code>Job Retention</code>, Pool 의 <code>Volume Retention</code>, <code>AutoPrune = yes</code> 를 맞춰 두면 스케줄에 따라 돌아갑니다.</p>
+<h3>명령 요약</h3>
+<div class="tbl"><table><tr><th>목적</th><th>명령</th></tr><tr><td>접속</td><td><code>bconsole</code></td></tr><tr><td>데몬 확인</td><td><code>status director</code></td></tr><tr><td>클라이언트 확인</td><td><code>status client=cli-fd</code></td></tr><tr><td>볼륨 확인</td><td><code>status jobmedia</code>, <code>list volumes</code></td></tr><tr><td>용량 계산</td><td><code>estimate job=cli-fd-full</code></td></tr><tr><td>Full 실행</td><td><code>run job=cli-fd-full</code></td></tr><tr><td>Incremental 실행</td><td><code>run job=cli-fd-inc</code></td></tr><tr><td>작업 목록</td><td><code>show jobs limit=10</code></td></tr><tr><td>로그</td><td><code>messages</code></td></tr><tr><td>파일 복원</td><td><code>restore client=cli-fd</code></td></tr><tr><td>대상 목록</td><td><code>ls</code>, <code>lls</code></td></tr><tr><td>파일 선택</td><td><code>mark</code>, <code>mark all</code></td></tr><tr><td>복원 시작</td><td><code>done</code>, <code>done all</code></td></tr><tr><td>하드링크</td><td><code>prelink</code></td></tr><tr><td>보존 정리</td><td><code>truncate</code>, <code>prune</code>, <code>del job</code></td></tr></table></div></section><section id="rear"><h2>ReaR 베어메탈 복구 5단계</h2><p class="meta">작성 모델: qwen/qwen4-35b-a3b</p><h3>준비: <code>/etc/rear/local.conf</code> 작성</h3>
+<p>복구 ISO는 클라이언트 VM(<code>bareos-cli</code>)에서 만듭니다. 설정 파일은 <code>/etc/rear/local.conf</code> 하나만 고치면 됩니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>cp -a /etc/rear/local.conf /etc/rear/local.conf.bak
+vi /etc/rear/local.conf</code></pre></div>
+<p>아래 값은 설계 단계에 사용한 예시입니다. 주석에 <code>(설치 버전 문서로 확인)</code> 이 붙은 항목은 설치한 ReaR 버전의 문서로 변수명과 지원 여부를 먼저 확인하십시오.</p>
+<div class="cmd"><button type="button">복사</button><pre><code># /etc/rear/local.conf
+OUTPUT=ISO
+OUTPUT_URL=file:/var/lib/rear/output        # (설치 버전 문서로 확인)
+
+BACKUP=BAREOS                               # (설치 버전 문서로 확인)
+BAREOS_CLIENT=cli-fd
+BAREOS_FILESET=LinuxAll
+
+ISO_DEFAULT=automatic                       # (설치 버전 문서로 확인)
+KERNEL_CMDLINE+=&quot; console=tty0 console=ttyS0,115200&quot;
+
+# 무인 복구에 필요한 질문과 답. 변수명은 ReaR 버전에 따라 다릅니다. (설치 버전 문서로 확인)
+# USER_INPUT_&lt;질문 식별자&gt;=&lt;답&gt;</code></pre></div>
+<div class="tbl"><table><tr><th>변수</th><th>예시 값</th><th>설명</th></tr><tr><td><code>OUTPUT</code></td><td><code>ISO</code></td><td>결과물을 부팅 가능한 ISO 로 만듭니다.</td></tr><tr><td><code>OUTPUT_URL</code></td><td><code>file:/var/lib/rear/output</code></td><td>ISO 를 저장할 위치입니다. (설치 버전 문서로 확인)</td></tr><tr><td><code>BACKUP</code></td><td><code>BAREOS</code></td><td>복구 시 Bareos 저장소에서 가져오도록 지정합니다. (설치 버전 문서로 확인)</td></tr><tr><td><code>BAREOS_CLIENT</code></td><td><code>cli-fd</code></td><td>Bareos Director 에 등록된 클라이언트 이름입니다.</td></tr><tr><td><code>BAREOS_FILESET</code></td><td><code>LinuxAll</code></td><td>복구할 파일셋 이름입니다.</td></tr><tr><td><code>ISO_DEFAULT</code></td><td><code>automatic</code></td><td>부팅 후 메뉴 조작 없이 복구가 시작되게 합니다. (설치 버전 문서로 확인)</td></tr><tr><td><code>KERNEL_CMDLINE</code></td><td><code>console=tty0 console=ttyS0,115200</code></td><td>시리얼 콘솔로 부팅 로그를 남깁니다.</td></tr></table></div>
+<p>보안망 안에서 작업하므로 ISO 생성에 필요한 패키지는 사내 오프라인 저장소에서 준비합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>dnf install -y rear syslinux xorriso genisoimage</code></pre></div>
+<h3>1단계: <code>rear mkrescue</code> 로 복구 ISO 만들기</h3>
+<p>ISO 생성은 디스크를 건드리는 작업이 아니므로 원본 시스템에서 편하게 실행합니다. 로그를 파일로 남깁니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>rear -v mkrescue 2&gt;&amp;1 | tee /root/mkrescue.log</code></pre></div>
+<p>생성 결과와 해시를 기록합니다. 해시는 3단계에서 ISO 를 옮긴 뒤 다시 대조합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>ls -lh /var/lib/rear/output/rear-*.iso
+sha256sum /var/lib/rear/output/rear-*.iso | tee /root/rescue.iso.sha256</code></pre></div>
+<p>성공 기준은 <code>/var/lib/rear/output/rear-*.iso</code> 파일이 하나 생기고, 로그 마지막에 오류가 없는 상태입니다. ISO 이름에 클라이언트 이름과 날짜가 들어갑니다.</p>
+<h3>2단계: 백업 확인</h3>
+<p>복구 ISO 를 만들기만으로는 복구가 불가능합니다. Bareos 쪽에 복구할 백업이 실제로 남아 있는지 먼저 확인합니다.</p>
+<p>Director 에서 작업 중인 클라이언트와 백업 이력을 확인합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>bconsole</code></pre></div>
+<div class="cmd"><button type="button">복사</button><pre><code>status dir
+list jobs jobstatus=T
+list archives client=cli-fd        # (설치 버전 문서로 확인)</code></pre></div>
+<div class="tbl"><table><tr><th>확인 항목</th><th>명령</th><th>기대값</th></tr><tr><td>데몬 상태</td><td><code>status dir</code></td><td>Director 가 Running</td></tr><tr><td>클라이언트 등록</td><td><code>status client=cli-fd</code></td><td>File daemon 이 접속 상태</td></tr><tr><td>성공한 작업</td><td><code>list jobs jobstatus=T</code></td><td>Full 백업 이력 존재</td></tr><tr><td>저장소 아카이브</td><td><code>list archives client=cli-fd</code></td><td>복구 대상 파일 목록 출력</td></tr></table></div>
+<p>클라이언트 쪽에서는 대조용 해시 목록을 만들어 두고 호스트로 가져옵니다. 복구 후 5단계에서 이 목록과 비교합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>find /srv/testdata -type f -exec sha256sum {} + &gt; /root/testdata.sha256</code></pre></div>
+<div class="cmd"><button type="button">복사</button><pre><code>vmrun -T ws copyFileFromGuestToHost &quot;D:\vm\vms\bareos-cli\bareos-cli.vmx&quot; &quot;/root/testdata.sha256&quot; &quot;D:\vm\evidence\&lt;run&gt;\testdata.sha256&quot;</code></pre></div>
+<h3>3단계: 복구 ISO 부팅</h3>
+<p><code>vmrun</code> 에 게스트 키보드 입력 명령이 없으므로, 부팅 순서는 <code>.vmx</code> 파일로 지정하고 입력은 시리얼 파이프나 무인 옵션으로 처리합니다.</p>
+<p>VM 을 내린 뒤 <code>.vmx</code> 를 편집합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>bios.bootOrder = &quot;cdrom,hdd&quot;
+sata0:0.present = &quot;TRUE&quot;
+sata0:0.deviceType = &quot;cdrom-image&quot;
+sata0:0.fileName = &quot;D:\vm\iso\rear-cli.iso&quot;</code></pre></div>
+<p>디스크 컨트롤러 종류에 따라 노드 이름(<code>ide0:0</code>, <code>sata0:0</code>, <code>nvme0:0</code>)이 달라집니다. 기존 VM 의 컨트롤러 설정을 그대로 따릅니다. (설치 버전 문서로 확인)</p>
+<p>시리얼 콘솔을 열어 부팅 로그를 텍스트로 받습니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>serial0.present = &quot;TRUE&quot;
+serial0.fileType = &quot;pipe&quot;
+serial0.fileName = &quot;\\.\pipe\vm_cli_com1&quot;
+serial0.pipe.endPoint = &quot;server&quot;</code></pre></div>
+<p>VM 을 시작하고 시리얼 파이프에 붙어 ReaR 부팅을 확인합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>vmrun -T ws start &quot;D:\vm\vms\bareos-cli\bareos-cli.vmx&quot; nogui</code></pre></div>
+<div class="cmd"><button type="button">복사</button><pre><code>python -c &quot;import sys;print(sys.stdin.readline(),end=&#x27;&#x27;)&quot; &lt; \\.\pipe\vm_cli_com1</code></pre></div>
+<p><code>ISO_DEFAULT=automatic</code> 과 커널 인자 <code>auto_recover</code>(또는 <code>unattended</code>) 를 함께 쓰면 메뉴 조작 없이 복구 단계로 넘어갑니다. 인자명은 설치한 ReaR 버전 문서로 확인하십시오. (설치 버전 문서로 확인)</p>
+<p>부팅이 안 되면 원인을 시리얼 로그에서 먼저 찾고, 원인을 좁히지 못했을 때만 화면 캡처를 남깁니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>vmrun -T ws captureScreen &quot;D:\vm\vms\bareos-cli\bareos-cli.vmx&quot; &quot;D:\vm\evidence\&lt;run&gt;\boot-rear.png&quot;</code></pre></div>
+<h3>4단계: <code>rear recover</code> 실행</h3>
+<p>무인 설정이 정상 동작하면 복구가 자동으로 진행됩니다. 자동 진행이 끊기면 시리얼 콘솔에서 직접 실행합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>rear recover</code></pre></div>
+<p>진행 중 대상 디스크를 지우고 다시파티션하는 질문이 나옵니다. 여기서 답한 대로 디스크가 덮어써지므로, 복구 대상 VM 이 맞는지 확인한 뒤 진행하십시오.</p>
+<p>주의: <code>rear recover</code> 는 대상 VM 의 디스크 내용을 백업 시점 상태로 덮어씁니다. 기존 데이터를 남기려면 먼저 스냅샷을 찍습니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>vmrun -T ws snapshot &quot;D:\vm\vms\bareos-cli\bareos-cli.vmx&quot; S4_before_recover</code></pre></div>
+<p>복구가 끝날 때까지 시리얼 로그를 남기고, 완료 시점 화면을 한 장 캡처합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>vmrun -T ws captureScreen &quot;D:\vm\vms\bareos-cli\bareos-cli.vmx&quot; &quot;D:\vm\evidence\&lt;run&gt;\recover-done.png&quot;</code></pre></div>
+<h3>5단계: 재부팅과 복구 검증</h3>
+<p>복구가 끝났으면 ISO 를 분리하고 부팅 순서를 원래대로 돌린 뒤 재부팅합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>bios.bootOrder = &quot;hdd,cdrom&quot;
+sata0:0.fileName = &quot;&quot;
+sata0:0.deviceType = &quot;atapi-cdrom&quot;</code></pre></div>
+<div class="cmd"><button type="button">복사</button><pre><code>vmrun -T ws reset &quot;D:\vm\vms\bareos-cli\bareos-cli.vmx&quot;</code></pre></div>
+<p>게스트가 올라오면 SSH 로 접속해 해시 목록과 서비스 상태를 확인합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>sha256sum -c /root/testdata.sha256
+systemctl is-active bareos-fd
+ip -brief addr show</code></pre></div>
+<p>검증 결과를 아래 표에 채웁니다. PASS 항목만 완료로 표시하고, 나머지는 미검증으로 남깁니다.</p>
+<div class="tbl"><table><tr><th>단계</th><th>명령</th><th>기대값</th><th>실제값</th><th>판정</th></tr><tr><td>1단계</td><td><code>rear -v mkrescue</code></td><td><code>/var/lib/rear/output/rear-*.iso</code> 생성</td><td></td><td></td></tr><tr><td>2단계</td><td><code>list archives client=cli-fd</code></td><td>백업 파일 목록 출력</td><td></td><td></td></tr><tr><td>3단계</td><td>시리얼 콘솔</td><td>ReaR 부팅 로그 출력</td><td></td><td></td></tr><tr><td>4단계</td><td><code>rear recover</code></td><td>복구 완료 메시지</td><td></td><td></td></tr><tr><td>5단계</td><td><code>sha256sum -c</code></td><td>전 항목 <code>OK</code></td><td></td><td></td></tr><tr><td>5단계</td><td><code>systemctl is-active bareos-fd</code></td><td><code>active</code></td><td></td><td></td></tr></table></div>
+<p>복구 후 VM 은 <code>S5_restored</code> 스냅샷으로 남기고, ISO 해시·복구 소요 시간·실패 시 확인한 로그를 매뉴얼의 문제 해결 절에 함께 기록합니다.</p></section><section id="trouble"><h2>트러블슈팅</h2><p class="meta">작성 모델: qwen/qwen4-35b-a3b</p><h3>1. 판정 순서</h3>
+<p>증상이 생기면 아래 순서로 좁힙니다. 상위 단계가 통과하면 하위 단계는 보지 않습니다.</p>
+<ol start="1">
+<li>호스트에서 VM 프로세스가 살아 있는지 확인합니다.</li>
+<li>게스트 OS가 부팅됐는지 확인합니다(시리얼 파이프 또는 캡처 1장).</li>
+<li>네트워크 경로(호스트전용망 IP·포트)를 확인합니다.</li>
+<li>게스트 안의 서비스·로그를 확인합니다.</li>
+<li>원인을 좁히지 못하면 <code>S*</code> 스냅샷으로 되돌리고 1회만 재시도합니다.</li>
+</ol>
+<p>주의: <code>revertToSnapshot</code> 은 그 이후의 모든 변경을 지웁니다. 실행 전에 로그와 캡처를 <code>D:\vm\evidence\&lt;run&gt;\</code> 에 남깁니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>vmrun -T ws listSnapshots D:\vm\vms\ub-srv\ub-srv.vmx
+vmrun -T ws revertToSnapshot D:\vm\vms\ub-srv\ub-srv.vmx S2_server</code></pre></div>
+<h3>2. 호스트·VM 공통</h3>
+<div class="tbl"><table><tr><th>증상</th><th>원인</th><th>확인 명령</th><th>해결</th></tr><tr><td><code>vmrun</code> 이 명령으로 인식되지 않음</td><td>VMware Workstation 미설치 또는 PATH 미등록</td><td><code>where vmrun</code></td><td>Workstation Pro 설치 후 <code>vmrun</code> 전체 경로를 <code>VMRUN</code> 환경변수로 고정하고 세션을 재시작합니다</td></tr><tr><td><code>vmrun -T ws list</code> 가 빈 목록만 반환</td><td>VM이 아직 생성되지 않음</td><td><code>dir D:\vm\vms</code></td><td><code>.vmx</code> 가 있는 경로로 <code>-T ws</code> 인자를 지정해 다시 실행합니다</td></tr><tr><td>VM 전원 투입 시 하이퍼바이저 충돌 오류</td><td>WSL2·Docker Desktop이 Windows Hypervisor Platform을 사용</td><td>`bcdedit /enum current \</td><td>findstr /i hypervisorlaunchtype`</td><td>아래 절의 지시대로 처리합니다 (미검증)</td></tr><tr><td><code>getGuestIPAddress -wait</code> 가 무한 대기</td><td>VMware Tools 미설치 또는 게스트 IP 미확보</td><td><code>vmrun -T ws checkToolsState &lt;vmx&gt;</code></td><td>Tools 미설치면 <code>installTools</code> 로 설치합니다. IP 미확보면 게스트 콘솔에서 네트워크 프로필이 공용이 아닌지 확인합니다</td></tr><tr><td><code>captureScreen</code> 결과가 검은 화면</td><td>게스트가 부팅 전이거나 화면 잠금 상태</td><td><code>vmrun -T ws checkToolsState &lt;vmx&gt;</code></td><td>부팅 전 구간은 캡처 대신 시리얼 파이프 로그로 판정합니다</td></tr><tr><td><code>copyFileFromHostToGuest</code> 실패</td><td>Tools 미설치, 대상 경로에 공백 포함</td><td><code>vmrun -T ws checkToolsState &lt;vmx&gt;</code></td><td>경로를 공백 없는 경로로 바꾼 뒤 재시도합니다</td></tr><tr><td>VM 생성 중 디스크 부족</td><td>D: 여유 공간 소진</td><td><code>Get-PSDrive D</code></td><td>스냅샷을 정리하고 백업 디스크를 분리합니다. VM은 <code>D:\vm\</code> 에만 둡니다</td></tr><tr><td>단계가 시간 초과로 종료</td><td>대기를 <code>sleep</code> 으로 처리</td><td><code>D:\vm\evidence\&lt;run&gt;\&lt;step&gt;.log</code></td><td>조건 폴링(<code>getGuestIPAddress -wait</code>, <code>Test-NetConnection -Port</code>, <code>curl</code> 응답 코드)으로 바꿉니다</td></tr></table></div>
+<p>주의: 아래 명령은 호스트의 WSL2·Docker Desktop을 멈춥니다. 실행 전 담당자 컨펌을 받고, 재부팅이 필요합니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>bcdedit /set hypervisorlaunchtype off</code></pre></div>
+<p>되돌릴 때:</p>
+<div class="cmd"><button type="button">복사</button><pre><code>bcdedit /set hypervisorlaunchtype auto</code></pre></div>
+<h3>3. Windows 게스트 접속 (WinRM)</h3>
+<div class="tbl"><table><tr><th>증상</th><th>원인</th><th>확인 명령</th><th>해결</th></tr><tr><td><code>Test-WSMan</code> 이 연결 거부</td><td>WinRM 미활성화</td><td><code>winrm quickconfig -q</code> (게스트에서 실행)</td><td><code>winrm quickconfig -q</code> 로 활성화한 뒤 재시도합니다</td></tr><tr><td>5985 포트만 막힘</td><td>방화벽 규칙 없음</td><td><code>Test-NetConnection 192.168.56.10 -Port 5985</code></td><td><code>New-NetFirewallRule</code> 로 5985/TCP를 호스트전용망 범위만 허용합니다</td></tr><tr><td>평문 인증 거부</td><td>호스트전용망인데 평문 허용이 꺼져 있음</td><td><code>Get-Item WSMan:\localhost\Service\AllowUnencrypted</code></td><td>호스트전용망에서만 <code>true</code> 로 설정합니다. 외부 인터페이스로 열지 않습니다</td></tr><tr><td>자격 증명 오류</td><td><code>autounattend.xml</code> 의 관리자 비밀번호와 불일치</td><td><code>D:\vm\secrets\</code> 대조</td><td>비밀번호를 갱신하고 로그는 <code>***</code> 로 마스킹합니다</td></tr><tr><td>AutoLogon이 한 번만 되고 끝남</td><td>설계대로 1회 동작</td><td>게스트 콘솔 확인</td><td>정상입니다. 원인으로 처리하지 않습니다</td></tr></table></div>
+<h3>4. UrBackup</h3>
+<div class="tbl"><table><tr><th>증상</th><th>원인</th><th>확인 명령</th><th>해결</th></tr><tr><td>웹 UI(<code>55414</code>) 접속 거부</td><td>서버 서비스 미실행</td><td><code>Get-Service UrBackupWinServer</code></td><td><code>Start-Service UrBackupWinServer</code> 로 기동하고 원인을 로그에서 찾습니다</td></tr><tr><td>포트는 열렸는데 페이지가 안 열림</td><td>방화벽 규칙 누락</td><td><code>Get-NetFirewallRule -DisplayName &quot;UrBackup*&quot;</code></td><td><code>New-NetFirewallRule -DisplayName UrBackup-UI -LocalPort 55414 -Protocol TCP</code> 로 등록합니다</td></tr><tr><td>클라이언트가 항상 offline</td><td>55413·55415·35622 차단, 또는 서버 주소 오기입</td><td><code>Test-NetConnection 192.168.56.10 -Port 55413</code></td><td>클라이언트용 포트와 UDP 디스커버리를 허용하고, 설치 시 넣은 서버 주소를 확인합니다</td></tr><tr><td>클라이언트 등록은 됐는데 인증서 오류</td><td>양쪽 시각 차이</td><td><code>w32tm /query /status</code> (게스트)</td><td>호스트 시간과 동기화한 뒤 클라이언트를 재기동합니다</td></tr><tr><td>이미지 백업 실패</td><td>VSS 라이터 오류 또는 백업 디스크 미부착</td><td><code>vssadmin list writers</code> (게스트)</td><td>라이터 상태가 Stable인지 확인하고, <code>.vhdz</code> 저장 경로의 디스크를 다시 부착합니다</td></tr><tr><td>사일런트 설치 후 서비스만 생김</td><td>설치 파일 버전별 옵션 차이</td><td>설치 로그</td><td>옵션 문자열은 설치 버전 문서로 확인 합니다</td></tr><tr><td>파일 복원 후 해시가 불일치</td><td>복원 대상을 다른 경로로 지정</td><td><code>D:\vm\evidence\&lt;run&gt;\W8.log</code> 의 SHA256 대조 결과</td><td>원경로로 복원하고 대조 목록과 다시 비교합니다</td></tr><tr><td>며칠 뒤 서버 기동 실패</td><td>Windows Server 평가판 만료</td><td><code>slmgr /xpr</code> (게스트)</td><td>평가판 기간을 갱신하거나 VM을 <code>S2_server</code> 로 되돌립니다</td></tr></table></div>
+<h3>5. Bareos</h3>
+<div class="tbl"><table><tr><th>증상</th><th>원인</th><th>확인 명령</th><th>해결</th></tr><tr><td><code>bareos-dir</code> 기동 실패</td><td>DB 초기화·테이블 생성 미완료</td><td><code>journalctl -u bareos-dir -n 50 --no-pager</code></td><td><code>postgresql-server</code> 초기화 후 <code>create_bareos_database</code>, <code>make_bareos_tables</code>, <code>grant_bareos_privileges</code> 순서로 다시 실행합니다</td></tr><tr><td>DB 접속 권한 오류</td><td>권한 부여 스크립트 미실행</td><td><code>bareos-dbcheck</code></td><td>오류가 가리키는 테이블에 대해 권한 부여 스크립트를 다시 실행합니다</td></tr><tr><td><code>bconsole</code> 가 Director에 접속하지 못함</td><td>9101 미개방 또는 데몬 미기동</td><td><code>systemctl is-active bareos-dir bareos-sd bareos-fd</code></td><td>데몬을 기동하고 방화벽에서 9101을 허용합니다</td></tr><tr><td>Job이 Error로 종료</td><td>FileSet 경로 오타 또는 FD 미기동</td><td><code>bconsole</code> 에서 <code>status client=&lt;클라이언트명&gt;</code></td><td>Client·FileSet 정의를 다시 확인하고 FD를 재기동합니다</td></tr><tr><td>웹 UI가 500 오류</td><td><code>directors.ini</code> 오류 또는 SELinux 차단</td><td><code>tail -n 50 /var/log/httpd/error_log</code></td><td>설정 파일의 Director 항목을 수정하고 <code>setsebool -P httpd_can_network_connect on</code> 을 적용합니다. 추가 부울이 필요하면 설치 버전 문서로 확인 합니다</td></tr><tr><td>웹 UI 로그인이 거부됨</td><td>bconsole에 webui 프로파일 콘솔 미등록</td><td><code>grep -n &quot;profile=webui-admin&quot; /etc/bareos/bareos-dir.d/console/</code></td><td><code>configure add console name=admin password=*** profile=webui-admin</code> 후 <code>configure</code> 를 실행합니다</td></tr><tr><td><code>dnf install</code> 이 저장소를 찾지 못함</td><td>Community 저장소 버전 표기 불일치</td><td><code>dnf repolist -v</code></td><td>공식 Community 저장소 URL과 버전을 매뉴얼 앞부분에 고정한 값으로 맞춥니다</td></tr><tr><td>저장소 사용량 초과 경고</td><td><code>/backup/bareos</code> 용량 소진</td><td><code>df -h /backup</code></td><td>보존 정책을 조정하거나 백업 디스크를 늘립니다</td></tr></table></div>
+<h3>6. ReaR 복구 ISO 부팅 실패</h3>
+<p>부팅 전 구간은 키보드 입력 명령이 없으므로, 판정은 시리얼 파이프 로그와 캡처 1장으로만 내립니다.</p>
+<div class="tbl"><table><tr><th>증상</th><th>원인</th><th>확인 명령</th><th>해결</th></tr><tr><td>CD-ROM에서 부팅하지 않고 기존 디스크로 부팅됨</td><td>부팅 순서 미지정</td><td><code>findstr /i &quot;bios.bootOrder&quot; D:\vm\vms\bareos-cli\bareos-cli.vmx</code></td><td><code>.vmx</code> 에 <code>bios.bootOrder=&quot;cdrom,hdd&quot;</code> 를 넣고 복구 후 원래 순서로 되돌립니다</td></tr><tr><td>ISO가 붙지 않음</td><td>ISO 경로 오류 또는 연결 해제 상태</td><td><code>.vmx</code> 의 CD-ROM 항목 (항목명은 설치 버전 문서로 확인)</td><td>ISO 경로를 <code>D:\vm\iso\</code> 의 실재 파일로 고치고 SHA256을 대조합니다</td></tr><tr><td>커널 패닉 또는 저장소 컨트롤러를 찾지 못함</td><td>게스트 디스크 컨트롤러 유형과 ISO의 드라이버 불일치</td><td>시리얼 파이프 로그의 마지막 줄</td><td>VM 디스크 컨트롤러 유형을 ISO가 지원하는 값으로 맞추고 <code>rear -v mkrescue</code> 로 ISO를 다시 만듭니다</td></tr><tr><td>부팅은 되나 메뉴에서 멈춤</td><td>무인 진행 인자가 적용되지 않음</td><td>`grep -nE &#x27;KERNEL_CMDLINE\</td><td>ISO_DEFAULT&#x27; /etc/rear/local.conf`</td><td>커널 인자와 <code>ISO_DEFAULT</code> 값을 설치 버전 문서로 확인 한 뒤 ISO를 다시 만듭니다</td></tr><tr><td>복구 중 질문에서 대기</td><td><code>USER_INPUT_*</code> 변수 미설정</td><td><code>grep -n USER_INPUT /etc/rear/local.conf</code></td><td>질문 식별자를 설치 버전 문서로 확인 하고 <code>local.conf</code> 에 미리 넣은 뒤 다시 만듭니다</td></tr><tr><td>시리얼 파이프에 아무것도 흐르지 않음</td><td>파이프가 클라이언트 엔드포인트이거나 VM 기동 전에 호스트가 열지 않음</td><td><code>findstr /i &quot;serial0&quot; D:\vm\vms\bareos-cli\bareos-cli.vmx</code></td><td><code>serial0.pipe.endPoint=&quot;server&quot;</code> 로 두고, VM 전원 투입 전에 호스트 측 리더를 먼저 엽니다</td></tr><tr><td><code>rear recover</code> 중 네트워크 대기를 못 넘김</td><td>복구 환경에 NIC 드라이버가 없음</td><td>복구 로그의 인터페이스 확인 부분</td><td>필요한 드라이버가 포함되도록 ISO를 다시 만들고, 필요 시 복구 후 SSH가 올라올 때까지 일반 제어로 전환합니다</td></tr><tr><td>복구는 끝났는데 재부팅 후 부팅 불가</td><td>부트로더 설치 대상 디스크 오류</td><td>복구 로그의 부트로더 설치 부분</td><td>대상 디스크를 지정해 재실행합니다. 변수명은 설치 버전 문서로 확인 합니다</td></tr><tr><td>복구 후 해시가 불일치</td><td>백업 시점과 테스트 데이터가 다름</td><td><code>D:\vm\evidence\&lt;run&gt;\L7.log</code> 의 SHA256 목록</td><td><code>L7</code> 시점 목록을 기준으로 다시 대조합니다</td></tr></table></div>
+<p>주의: <code>L8</code> 장애 재현 단계의 아래 명령은 게스트 디스크 앞부분을 덮어써 되돌릴 수 없습니다. 실행 전에 <code>S4_backup</code> 스냅샷을 만들어 두고, 실행 시점을 담당자에게 확인받습니다.</p>
+<div class="cmd"><button type="button">복사</button><pre><code>dd if=/dev/urandom of=/dev/sda bs=1M count=64 conv=notrunc</code></pre></div>
+<h3>7. 문제 기록 양식</h3>
+<p>문서 <code>문제 해결</code> 챕터에는 아래 표를 항목별로 하나씩 붙입니다. 캡처가 없으면 로그 발췌를 넣습니다. 둘 다 없으면 그 항목에 <code>미검증</code> 배지를 붙입니다.</p>
+<div class="tbl"><table><tr><th>항목</th><th>내용</th></tr><tr><td>증상</td><td>화면·로그에 그대로 남은 문구</td></tr><tr><td>발생 단계</td><td><code>W4</code>, <code>L6</code> 같은 단계 ID</td></tr><tr><td>원인</td><td>실제로 확인된 원인만 기록</td></tr><tr><td>확인 명령</td><td>실행한 명령 원문</td></tr><tr><td>해결</td><td>실제로 통했던 조치</td></tr><tr><td>재발 방지</td><td>설정 고정값·사전 점검 항목</td></tr><tr><td>증빙</td><td><code>D:\vm\evidence\&lt;run&gt;\&lt;step&gt;.png</code> 또는 로그 경로</td></tr></table></div>
+<p>비밀번호·키가 섞인 로그는 붙여넣지 않고 <code>***</code> 로 치환합니다.</p></section><section id="checklist"><h2>체크리스트</h2><p class="meta">작성 모델: qwen/qwen4-35b-a3b</p><h3>표기 규칙</h3>
+<div class="tbl"><table><tr><th>표기</th><th>의미</th></tr><tr><td><code>- [ ]</code></td><td>아직 확인하지 않은 점검 항목</td></tr><tr><td><code>- [x]</code></td><td>확인을 마친 항목</td></tr><tr><td><code>(미검증)</code></td><td>실제 실행 결과로 확인하지 않은 항목</td></tr><tr><td><code>(설치 버전 문서로 확인)</code></td><td>옵션명·변수명·경로를 확정하지 못함. 실행 전 문서 대조 필수</td></tr><tr><td><code>주의:</code></td><td>되돌리기 어렵거나 대상을 파괴하는 명령</td></tr></table></div>
+<p>차단망 환경이므로 아래 항목 중 외부 회선이 필요한 작업은 모두 사전 검수 후 반입하는 방식으로 수행합니다.</p>
+<h3>설치 전 체크리스트</h3>
+<p><strong>호스트 준비</strong></p>
+<ul>
+<li class="chk"><label><input type="checkbox"> 호스트 메모리 총량을 확인하고, VM 합산 요구량(Windows 4GB + Linux 4GB + 여유)과 비교합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> VMware Workstation Pro 설치 후 <code>vmrun list</code> 가 정상 응답하는지 확인합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> <code>vmrun</code> 절대 경로를 <code>VMRUN</code> 환경변수로 고정합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> Docker·WSL2 와의 하이퍼바이저 공존 여부를 확인합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 충돌이 확인된 경우에만 다음 명령을 사용하며, 실행 전 담당자 컨펌과 재부팅 일정을 확보합니다.</label></li>
+</ul>
+<div class="cmd"><button type="button">복사</button><pre><code>주의: hypervisorlaunchtype 을 off 로 바꾸면 WSL2·Docker 등 하이퍼바이저 기반 기능이 함께 멈춥니다. 종료 시 auto 로 되돌립니다.
+bcdedit /enum
+bcdedit /set hypervisorlaunchtype off
+bcdedit /set hypervisorlaunchtype auto</code></pre></div>
+<p><strong>보유물 확보와 반입 검수</strong></p>
+<ul>
+<li class="chk"><label><input type="checkbox"> OS ISO(Windows Server 2022 평가판, Rocky/AlmaLinux 9)를 차단망 외부에서 내려받아 해시를 대조합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> UrBackup 서버·클라이언트 설치파일과 Bareos RPM 을 버전 고정으로 확보하고 SHA256 을 기록합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 공식 영문 문서 사본(UrBackup Admin Manual, Bareos Documentation, ReaR Documentation)을 오프라인으로 보관합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 검수를 마친 파일만 <code>D:\vm\iso\</code> 에 두고, 원본 해시 목록을 함께 저장합니다.</label></li>
+</ul>
+<div class="cmd"><button type="button">복사</button><pre><code>Get-FileHash D:\vm\iso\* -Algorithm SHA256 | Format-Table -AutoSize</code></pre></div>
+<p><strong>저장 공간과 폴더</strong></p>
+<ul>
+<li class="chk"><label><input type="checkbox"> <code>D:\vm\{iso,vms,evidence,secrets,manuals}</code> 폴더를 생성합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> D: 여유 공간이 계획 예산(약 180GB)을 만족하는지 확인합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> <code>D:\vm\secrets\</code> 접근 권한을 관리자로 제한하고, 형상 관리 저장소에 올리지 않는다는 사실을 팀에 공유합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 백업 저장소는 VM 부팅 디스크와 별도 가상 디스크로 분리할 용량을 확보합니다.</label></li>
+</ul>
+<p><strong>네트워크와 포트</strong></p>
+<ul>
+<li class="chk"><label><input type="checkbox"> VMnet1(호스트전용) 대역을 고정하고, VM별 IP 를 표로 확정합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 아래 포트만 방화벽에 허용하도록 사전 승인을 받습니다. 그 외 inbound 는 모두 차단합니다.</label></li>
+</ul>
+<div class="tbl"><table><tr><th>대상</th><th>주소</th><th>포트</th><th>용도</th></tr><tr><td>호스트</td><td>192.168.56.1</td><td>—</td><td>호스트전용 게이트웨이</td></tr><tr><td>ub-srv</td><td>192.168.56.10</td><td>55414/tcp</td><td>UrBackup 웹 UI</td></tr><tr><td>ub-srv</td><td>192.168.56.10</td><td>55413,55415/tcp</td><td>UrBackup 클라이언트</td></tr><tr><td>ub-srv</td><td>192.168.56.10</td><td>35622/udp</td><td>UrBackup 디스커버리</td></tr><tr><td>ub-srv</td><td>192.168.56.10</td><td>5985/tcp</td><td>WinRM</td></tr><tr><td>bareos-srv</td><td>192.168.56.20</td><td>9101/tcp</td><td>Bareos Director</td></tr><tr><td>bareos-srv</td><td>192.168.56.20</td><td>9103/tcp</td><td>Bareos Storage Daemon</td></tr><tr><td>bareos-srv</td><td>192.168.56.20</td><td>80/tcp</td><td>bareos-webui</td></tr><tr><td>bareos-cli</td><td>미정(착수 시 확정)</td><td>9102/tcp</td><td>Bareos File Daemon</td></tr><tr><td>Linux 전체</td><td>—</td><td>22/tcp</td><td>SSH 키 인증</td></tr></table></div>
+<p><strong>정책과 승인</strong></p>
+<ul>
+<li class="chk"><label><input type="checkbox"> 스냅샷 이름을 <code>S0_clean</code>, <code>S1_os</code>, <code>S2_server</code>, <code>S3_client</code>, <code>S4_backup</code>, <code>S5_restored</code> 로 고정합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 실패 시 <code>revertToSnapshot</code> 후 1회만 재시도하고, 2회째 실패하면 작업을 멈추는 규칙을 정합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 평가판 만료일(설치일 + 180일)을 달력에 기록합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 복구 대상 VM 에 운영 데이터가 없음을 확인합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 차단망 내부 NTP 서버를 지정해 호스트와 VM 시각을 맞춥니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 로그 마스킹 규칙(<code>***</code>)과 증빙 보관 경로를 정합니다.</label></li>
+</ul>
+<h3>설치 후 체크리스트</h3>
+<p><strong>서비스와 접속 확인</strong></p>
+<ul>
+<li class="chk"><label><input type="checkbox"> Windows 서버 서비스 상태가 Running 인지 확인합니다.</label></li>
+</ul>
+<div class="cmd"><button type="button">복사</button><pre><code>Get-Service UrBackupWinServer
+Test-WSMan 192.168.56.10</code></pre></div>
+<ul>
+<li class="chk"><label><input type="checkbox"> UrBackup 웹 UI 가 응답하는지 확인합니다.</label></li>
+</ul>
+<div class="cmd"><button type="button">복사</button><pre><code>curl.exe -s -o NUL -w &quot;%{http_code}`n&quot; http://192.168.56.10:55414/</code></pre></div>
+<ul>
+<li class="chk"><label><input type="checkbox"> Linux 핵심 데몬 3개가 모두 활성 상태인지 확인합니다.</label></li>
+</ul>
+<div class="cmd"><button type="button">복사</button><pre><code>systemctl is-active bareos-dir bareos-sd bareos-fd</code></pre></div>
+<ul>
+<li class="chk"><label><input type="checkbox"> bconsole 로 Director 와 클라이언트 상태를 확인합니다.</label></li>
+</ul>
+<div class="cmd"><button type="button">복사</button><pre><code>bconsole
+status dir
+status client=cli-fd</code></pre></div>
+<ul>
+<li class="chk"><label><input type="checkbox"> bareos-webui 경로가 200 을 반환하는지 확인합니다. 경로는 설치 구성에 따라 다릅니다(설치 버전 문서로 확인).</label></li>
+</ul>
+<div class="cmd"><button type="button">복사</button><pre><code>curl -s -o /dev/null -w &quot;%{http_code}\n&quot; http://192.168.56.20/bareos-webui/</code></pre></div>
+<p><strong>백업 1회 완주</strong></p>
+<ul>
+<li class="chk"><label><input type="checkbox"> 파일 백업 1회를 돌리고, 복원한 파일의 SHA256 이 원본 목록과 일치하는지 대조합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 이미지 백업 1회를 돌리고 저장소에 <code>.vhdz</code> 파일이 생겼는지 확인합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> Bareos Full 백업 1회를 돌리고 Job 상태가 <code>T</code>(성공)인지 확인합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> ReaR 복구 ISO 를 만들어 <code>/var/lib/rear/output/</code> 에 생성됐는지 확인합니다.</label></li>
+</ul>
+<div class="cmd"><button type="button">복사</button><pre><code>rear -v mkrescue
+ls -l /var/lib/rear/output/</code></pre></div>
+<p><strong>기록과 정리</strong></p>
+<ul>
+<li class="chk"><label><input type="checkbox"> 사용한 설치파일 버전과 SHA256 을 매뉴얼 앞장의 환경 표에 적습니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 단계별 로그(<code>*.log</code>)와 증빙 캡처(<code>*.png</code>)가 <code>D:\vm\evidence\&lt;run&gt;\</code> 에 남았는지 확인합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 로그에 비밀번호나 개인키가 섞이지 않았는지 검색합니다.</label></li>
+</ul>
+<div class="cmd"><button type="button">복사</button><pre><code>Select-String -Path D:\vm\evidence\*\*.log -Pattern &quot;password|passwd|PRIVATE KEY&quot;</code></pre></div>
+<ul>
+<li class="chk"><label><input type="checkbox"> 성공한 단계에 스냅샷을 생성합니다.</label></li>
+</ul>
+<div class="cmd"><button type="button">복사</button><pre><code>주의: revertToSnapshot 은 현재 VM 상태를 스냅샷 시점으로 되돌려 그 이후의 변경을 모두 지웁니다. 되돌리기 전에 필요한 로그와 캡처를 먼저 호스트로 복사합니다.
+vmrun -T ws revertToSnapshot &quot;&lt;vmx 경로&gt;&quot; S1_os</code></pre></div>
+<ul>
+<li class="chk"><label><input type="checkbox"> VM 을 재부팅해도 서비스와 웹 UI 가 자동으로 올라오는지 확인합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 확인하지 못한 항목에 <code>(미검증)</code> 배지를 붙이고, 완료 항목과 섞지 않습니다.</label></li>
+</ul>
+<h3>일일 백업 점검</h3>
+<p>매일 같은 시각에 10분 안에 마칩니다. 결과를 <code>D:\vm\evidence\</code> 일일 점검 로그에 한 줄로 남깁니다.</p>
+<div class="tbl"><table><tr><th>점검 항목</th><th>명령</th><th>기대값</th></tr><tr><td>어제 작업 상태</td><td><code>list jobs</code> (bconsole)</td><td>전 항목 <code>T</code></td></tr><tr><td>저장소 적재 이력</td><td><code>list jobmedia</code> (bconsole)</td><td>어제 날짜 볼륨 존재</td></tr><tr><td>저장소 사용량</td><td><code>df -h /backup/bareos</code></td><td>사용률 80% 미만</td></tr><tr><td>Windows 저장소 사용량</td><td><code>Get-PSDrive E</code></td><td>Free 가 전일 대비 소진량과 일치</td></tr><tr><td>클라이언트 온라인</td><td>UrBackup 웹 UI 클라이언트 목록</td><td>전 클라이언트 <code>online</code></td></tr><tr><td>데몬 상태</td><td><code>systemctl is-active bareos-dir bareos-sd bareos-fd</code></td><td>3건 모두 <code>active</code></td></tr></table></div>
+<ul>
+<li class="chk"><label><input type="checkbox"> 어제 실행된 작업 전체를 확인하고 실패 항목이 없음을 확인합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 실패 항목이 있으면 1회만 재시도하고, 재시도 결과와 원인을 기록합니다.</label></li>
+</ul>
+<div class="cmd"><button type="button">복사</button><pre><code>bconsole
+run job=cli-full yes</code></pre></div>
+<ul>
+<li class="chk"><label><input type="checkbox"> 저장소 사용률을 확인하고, 80% 를 넘으면 증설 또는 정리 계획을 세웁니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 오프라인으로 바뀐 클라이언트가 있으면 사유(전원 꺼짐, 네트워크, 에이전트 중단)를 적습니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 클라이언트 측 백업 상태를 확인합니다. 명령과 옵션은 설치 버전에 맞춥니다(설치 버전 문서로 확인).</label></li>
+</ul>
+<div class="cmd"><button type="button">복사</button><pre><code>urbackupclientctl status</code></pre></div>
+<ul>
+<li class="chk"><label><input type="checkbox"> 데몬 로그에서 오류 키워드를 검색합니다.</label></li>
+</ul>
+<div class="cmd"><button type="button">복사</button><pre><code>journalctl -u bareos-dir -u bareos-sd --since &quot;24 hours ago&quot; -p err --no-pager</code></pre></div>
+<ul>
+<li class="chk"><label><input type="checkbox"> 점검 시각, 담당자, 결과(PASS/FAIL)를 일일 로그에 남깁니다.</label></li>
+<li class="chk"><label><input type="checkbox"> FAIL 항목은 같은 날 안에 원인을 좁히지 못하면 담당 관리자에게 넘깁니다.</label></li>
+</ul>
+<h3>분기 복구 훈련 체크리스트</h3>
+<p>분기당 1회, 담당자 2인이 함께 진행합니다. 훈련은 운영망과 분리된 호스트전용망 VM 에서만 합니다.</p>
+<p><strong>훈련 전</strong></p>
+<ul>
+<li class="chk"><label><input type="checkbox"> 훈련 대상과 범위를 정하고, 운영 데이터가 포함되지 않았음을 2인이 교차 확인합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 훈련용 VM 을 호스트전용망으로만 연결하고, 외부 회선이 없는지 확인합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 훈련 시작 전 <code>S5_restored</code> 스냅샷을 확보합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 복구 ISO 를 다시 만들어 해시를 기록하고, 훈련에 쓸 ISO 와 동일 파일임을 확인합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 무인 복구 설정을 대조합니다. 변수명과 옵션명은 설치한 ReaR 버전 문서로 확인합니다(설치 버전 문서로 확인).</label></li>
+</ul>
+<div class="cmd"><button type="button">복사</button><pre><code>grep -E &quot;OUTPUT|BACKUP|BAREOS_|ISO_DEFAULT|KERNEL_CMDLINE|USER_INPUT_&quot; /etc/rear/local.conf</code></pre></div>
+<ul>
+<li class="chk"><label><input type="checkbox"> 커널 인자에 시리얼 콘솔이 포함되어 있는지 확인합니다.</label></li>
+</ul>
+<div class="cmd"><button type="button">복사</button><pre><code>KERNEL_CMDLINE+=&quot; console=tty0 console=ttyS0,115200&quot;</code></pre></div>
+<ul>
+<li class="chk"><label><input type="checkbox"> <code>.vmx</code> 시리얼 파이프 설정을 확인하고, 호스트에서 파이프 읽기가 되는지 테스트합니다.</label></li>
+</ul>
+<div class="cmd"><button type="button">복사</button><pre><code>serial0.present = &quot;TRUE&quot;
+serial0.fileType = &quot;pipe&quot;
+serial0.fileName = &quot;\\\\.\\pipe\\vm_cli_com1&quot;
+serial0.pipe.endPoint = &quot;server&quot;
+bios.bootOrder = &quot;cdrom,hdd&quot;</code></pre></div>
+<ul>
+<li class="chk"><label><input type="checkbox"> 훈련 목표 복구 시간(RTO)과 검증 기준(해시 100% 일치)을 문서에 적어 둡니다.</label></li>
+</ul>
+<p><strong>훈련 중</strong></p>
+<ul>
+<li class="chk"><label><input type="checkbox"> ISO 를 부착하고 VM 을 기동해 부팅 순서가 CD-ROM 인지 확인합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 무인 복구가 메뉴 입력 없이 자동 시작되는지 시리얼 콘솔로 관찰합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 복구가 끝나고 재부팅될 때까지 로그를 남기고, 완료 화면을 캡처 1장 찍습니다.</label></li>
+<li class="chk"><label><input type="checkbox"> SSH 가 올라오면 일반 SSH 제어로 돌아가 확인을 이어갑니다.</label></li>
+</ul>
+<div class="cmd"><button type="button">복사</button><pre><code>ssh root@192.168.56.20 &quot;uptime; hostname&quot;</code></pre></div>
+<ul>
+<li class="chk"><label><input type="checkbox"> 복원 파일의 SHA256 이 훈련 전 목록과 100% 일치하는지 대조합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 해시가 맞지 않으면 복원을 중단하고 실패 단계와 로그를 남긴 뒤 <code>S5_restored</code> 로 되돌립니다.</label></li>
+</ul>
+<p><strong>장애 재현 항목(훈련 VM 한정)</strong></p>
+<div class="cmd"><button type="button">복사</button><pre><code>주의: 아래 명령은 대상 디스크 앞부분을 덮어써 부팅을 일부러 깨뜨립니다. 훈련용 VM 에서만 실행하고, 실행 전 S5 스냅샷 유무를 확인합니다. 디스크 이름은 반드시 먼저 확인합니다.
+lsblk
+dd if=/dev/zero of=/dev/sda bs=1M count=200 conv=fsync</code></pre></div>
+<ul>
+<li class="chk"><label><input type="checkbox"> 부팅 불가 상태를 캡처로 남겼는지 확인합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 훈련 종료 후 ISO 를 분리하고 부팅 순서를 원래대로 되돌립니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 훈련에 쓴 VM 은 원복하지 않고 폐기하거나 다음 훈련용으로 스냅샷을 남깁니다.</label></li>
+</ul>
+<p><strong>훈련 후 기록</strong></p>
+<div class="tbl"><table><tr><th>기록 항목</th><th>내용</th></tr><tr><td>훈련일·담당자</td><td></td></tr><tr><td>대상 VM 과 백업본</td><td></td></tr><tr><td>복구 시작~완료 소요 시간</td><td></td></tr><tr><td>목표 RTO 대비</td><td></td></tr><tr><td>해시 대조 결과</td><td></td></tr><tr><td>실패 단계와 원인</td><td></td></tr><tr><td>매뉴얼 갱신 항목</td><td></td></tr></table></div>
+<ul>
+<li class="chk"><label><input type="checkbox"> 소요 시간과 실패 단위를 표에 채웁니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 훈련 중 막힌 지점을 매뉴얼 &quot;문제 해결&quot; 장에 증상·원인·해결 순서로 추가합니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 확인하지 못한 단계는 해당 항목에 <code>(미검증)</code> 을 붙입니다.</label></li>
+<li class="chk"><label><input type="checkbox"> 다음 분기 훈련일에 달력을 등록합니다.</label></li>
+</ul></section></main><script>document.querySelectorAll('.cmd button').forEach(b=>b.onclick=()=>{const t=b.parentNode.querySelector('code').textContent;
+const done=()=>{b.textContent='복사됨';setTimeout(()=>b.textContent='복사',1200)};
+const old=()=>{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();ok?done():b.textContent='복사 실패'};
+navigator.clipboard?navigator.clipboard.writeText(t).then(done,old):old()});
+document.getElementById('q').oninput=e=>{const q=e.target.value.trim().toLowerCase();let n=0;
+document.querySelectorAll('section').forEach(s=>{const hit=!q||s.textContent.toLowerCase().includes(q);s.classList.toggle('hide',!hit);
+document.querySelector('nav a[href="#'+s.id+'"]').classList.toggle('hide',!hit);if(hit)n++});
+document.getElementById('none').classList.toggle('hide',n>0)};</script></body></html>
