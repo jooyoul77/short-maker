@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #7930390848에서 접수)
+
+[긴급 수리·점검] blog_auto 무료 API 실패 사유 로깅 + 1회 드라이런 원인 규명 + 네이버 index_check 갱신 (발행 금지)
+
+## 목적
+- 10:30 `naver_1030` 슬롯 전에 `ollama` 폴백 원인과 `12/17`에 멈춘 `safe` 모드 상태를 확실히 잡는다.
+- **발행·자동 업로드 금지** (로깅·검증·색인 갱신만).
+
+## 요청 3가지
+1. **제공자별 실패 사유 로깅 추가**: `studio/gemini_text.py` 또는 `blog_auto/run.py`에서 `Gemini`·`Groq`·`NVIDIA NIM`·`K-EXAONE`·`ollama` 각 시도 결과(HTTP 상태/에러 요약/응답 글자 수/소요 시간)를 **시크릿·키 값 마스킹 후** `output/blog_auto/logs`에 반드시 남기도록 수정.
+2. **짧은 1회 드라이런 테스트**: 방금 넣은 로깅으로 `blogger` 또는 `naver` 초안 생성 1회 테스트(최대 2분, 발행 안 함) → **어떤 제공자에서 왜 실패해 `ollama`까지 떨어지는지 정확한 원인** 보고.
+3. **네이버 `index_check.py` 1회 실행**: `12/17` 이후 갱신이 멈춘 `blog_auto/state/index_health.json`을 최신으로 갱신하고, **현재 `INDEXED` / `missing` 실제 건수** 및 `safe` 모드 해제까지 몇 편 남았는지 + `index_check`가 왜 `12/17` 이후 안 돌았는지 1줄 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
