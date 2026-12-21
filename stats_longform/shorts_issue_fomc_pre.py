@@ -117,6 +117,7 @@ def main(argv=None) -> int:
     s2.srt(s2.chunk_subs(v["cues"]), srt)
     from studio.pipeline import script_sidecar as _sc        # 실제 발화 대본을 mp4 옆에 남긴다
     _sc.write(final, " ".join(lr._speak(t) for t, _ in s2.BEATS), kind="shorts", name=NAME)
+    s2.write_voice_meta(final, v)
     meta = W / f"{NAME}_meta.txt"
     meta.write_text(NL.join([
         "[제목]", s2.TITLE, "", "[설명]",
@@ -130,7 +131,7 @@ def main(argv=None) -> int:
         "출처·기준일: CME 페드워치 2026-12-09 07:30 KST, 연준 FOMC 캘린더·9월 점도표(2026-09-16), 근원 PCE 10월 3.3%. 투자 권유가 아니며 판단과 책임은 본인에게 있습니다.",
         "", "[해시태그]",
         "#FOMC #기준금리 #점도표 #금리인상 #차트대응 #숫자로읽는세상 #shorts", ""]), encoding="utf-8")
-    rep = lr.publish([final, meta, srt, _sc.txt_path(final), _sc.json_path(final)], upload=True)
+    rep = lr.publish([final, meta, srt, _sc.txt_path(final), _sc.json_path(final), final.with_suffix(".voice.json")], upload=True)
     lr.log(f"완료 {final} {v['total']:.1f}초 {rep}")
     return 0
 

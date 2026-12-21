@@ -86,6 +86,7 @@ def main(argv=None) -> int:
     s2.srt(s2.chunk_subs(v["cues"]), srt)
     from studio.pipeline import script_sidecar as _sc        # #123: 이 mp4 가 실제로 읽은 대본을 옆에 남긴다
     _sc.write(final, " ".join(lr._speak(t) for t, _ in s2.BEATS), kind="shorts", name=NAME)
+    s2.write_voice_meta(final, v)
     meta = W / f"{NAME}_meta.txt"
     meta.write_text(NL.join([
         "[제목]", s2.TITLE, "", "[설명]",
@@ -98,7 +99,7 @@ def main(argv=None) -> int:
         "기준 시점: 2026-12", "", "[고정댓글]",
         "출처: 소득세법 제50조·제55조·제59조의3, 국세청 연말정산 안내. 세무 자문이 아닙니다.", "",
         "[해시태그]", "#연말정산 #부모님인적공제 #연금저축 #숫자로읽는세상 #shorts", ""]), encoding="utf-8")
-    rep = lr.publish([final, meta, srt, _sc.txt_path(final), _sc.json_path(final)], upload=False)
+    rep = lr.publish([final, meta, srt, _sc.txt_path(final), _sc.json_path(final), final.with_suffix(".voice.json")], upload=False)
     lr.log(f"완료 {final} {v['total']:.1f}초 {rep}")
     return 0
 

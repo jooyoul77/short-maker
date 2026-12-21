@@ -268,8 +268,12 @@ def generate_stills(stills: list[dict], img: Path, order: dict, reuse: bool, war
 def _speak_gemini(text: str, out: Path, order: dict) -> dict:
     """주문서 tts_engine=gemini: Gemini TTS(tts_voice, 예 ko-kr-podcaster-4) → 기본 목소리(Kore). 실패하면 ok=False."""
     from studio.pipeline import gemini_tts as G
+    from ai_gateway.voice_guard import strict_voice
     errs = []
-    for voice in dict.fromkeys([order.get("tts_voice") or "ko-kr-podcaster-4", G.DEFAULT_VOICE]):
+    voices = [order.get("tts_voice") or "ko-kr-podcaster-4"]
+    if not strict_voice(order):                  # #408: strict 면 지정 성우만 (Kore 로 바꾸지 않는다)
+        voices.append(G.DEFAULT_VOICE)
+    for voice in dict.fromkeys(voices):
         try:
             model = G.synth(text, out, voice=voice, style=order.get("gemini_style") or order.get("tts_instruct"))
             return {"ok": True, "model": f"gemini:{model}", "result": {"speaker": voice}}
@@ -280,15 +284,21 @@ def _speak_gemini(text: str, out: Path, order: dict) -> dict:
 
 def _speak_order(text: str, out: Path, order: dict) -> dict:
     from ai_gateway import speak
+    from ai_gateway.voice_guard import block_fallback
     if order.get("tts_engine") == "gemini":
         r = _speak_gemini(text, out, order)
         if r.get("ok"):
             return r
+        block_fallback("gemini", "qwen3_tts", r.get("error"), order, log)
         log(f"Gemini TTS 실패 → Qwen3-TTS 로 대체: {r.get('error')}")
     # no_edge_tts: 기계음(Edge) 폴백 금지 — Qwen3-TTS 로 강제하고 실패하면 오류로 멈춘다
     kw = {"model": "qwen3_tts"} if order.get("no_edge_tts") or order.get("tts_engine") else {}
-    return speak(text, str(out), speaker=order.get("speaker") or "Sohee",
-                 instruct=order.get("tts_instruct") or "밝고 또렷한 홈쇼핑 아나운서 톤, 조금 빠르게", **kw)
+    r = speak(text, str(out), speaker=order.get("speaker") or "Sohee",
+              instruct=order.get("tts_instruct") or "밝고 또렷한 홈쇼핑 아나운서 톤, 조금 빠르게", **kw)
+    model = r.get("model")
+    if r.get("ok") and (r.get("fallback_from") or (model and model != "qwen3_tts")):
+        block_fallback("qwen3_tts", model, "Qwen3-TTS 실패/미설치", order, log)
+    return r
 
 
 def splice_sentences(raw: Path, old_text: str, fixes: list[dict], order: dict, work: Path, words=None, *,
@@ -1032,6 +1042,13 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
     from studio.pipeline import script_sidecar as _sc        # #123: 이 mp4 가 실제로 읽은 대본을 옆에 남긴다
     _sc.write(final, voice.get("tts_text") or order["narration"], kind="focus_short", name=name,
               narration=order["narration"])
+    from ai_gateway import voice_guard as _vg                # #408: 업로드 게이트가 읽는 성우 메타
+    gem = order.get("tts_engine") == "gemini"
+    _vg.write_voice_sidecar(
+        final,
+        {"engine": "gemini" if gem else "qwen3_tts",
+         "voice_id": (order.get("tts_voice") or "ko-kr-podcaster-4") if gem else (order.get("speaker") or "Sohee")},
+        {"engine": voice.get("engine"), "voice_id": voice.get("speaker")}, audio=narr)
 
     def _video_rerender(failed: list[int], _round: int) -> dict:
         """실패 컷만 다시 렌더 → concat → mux (#197)."""
@@ -1137,7 +1154,7 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
     rep_path.write_text(json.dumps(rep, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
     if kpi_fail:                       # 리포트는 남기고, 불합격 영상은 드라이브로 보내지 않는다
         raise RuntimeError("품질 KPI 불합격: " + kpi_fail)
-    files = [final, cover, rep_path, srt] + ([meta_file] if meta_file else [])
+    files = [final, cover, rep_path, srt] + ([meta_file] if meta_file else []) + [final.with_suffix(".voice.json")]
     if upload:
         try:
             DRIVE_OUT.mkdir(parents=True, exist_ok=True)

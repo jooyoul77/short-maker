@@ -25,6 +25,7 @@ from stats_longform import longform_render as lr  # noqa: E402
 from ai_gateway import econ_voice as ev  # noqa: E402
 from stats_longform.common import PAL, font, tts_speed, tts_text  # noqa: E402
 from studio.tools import anchor_voice as av  # noqa: E402
+from ai_gateway.voice_guard import alert, block_fallback, strict_voice, write_voice_sidecar  # noqa: E402
 
 SW, SH, FPS = 1080, 1920, 30
 ECON_ENGINE: str | None = None    # #267: 주문서 tts_engine (None → edge_sunhi)
@@ -250,10 +251,12 @@ def _tts(items: list[dict], state: dict | None = None) -> dict:
         ev.speak_many(items, log=log)
         r = {"engine": "edge_sunhi"}
     elif eng == "anchor_v2":
-        no_fb = os.environ.get("TTS_NO_FALLBACK", "").strip() == "1"      # #300: 폴백 금지
+        no_fb = os.environ.get("TTS_NO_FALLBACK", "").strip() == "1" or strict_voice()      # #300·#408: 폴백 금지
         r = av.batch(items, engine="qwen",
                      fallback=(None if no_fb else (lambda it: ev.speak_many(it, log=log))), log=log)
         if r.get("engine") == "none":
+            if strict_voice():
+                alert(f"anchor_v2 합성 실패, 폴백 차단: {str(r.get('error'))[:200]}")
             raise RuntimeError(f"TTS 합성 실패: {r.get('error')}")
         if r.get("engine") == "fallback":
             log(f"anchor_v2 미사용({r.get('error') or r.get('reason') or '사유 없음'}) → edge_sunhi 로 폴백")
@@ -348,6 +351,13 @@ def gaps_for(beats, pauses: dict | None = None) -> list[float]:
     return out
 
 
+def write_voice_meta(final, v: dict) -> None:
+    """#408: 업로드 게이트가 읽는 성우 메타(<영상>.voice.json). v = make_voice 결과."""
+    eng, got = ECON_ENGINE or ev.ENGINE, v.get("voice") or {}
+    write_voice_sidecar(final, {"engine": eng, "voice_id": ev.VOICE if eng == "edge_sunhi" else None},
+                        {"engine": got.get("engine"), "voice_id": got.get("voice")}, audio=v.get("narration"))
+
+
 def make_voice(reuse: bool, *, pauses: dict | None = None) -> dict:
     from ai_gateway.audio_mastering import master_econ_anchor_voice
     pauses = PAUSES if pauses is None else pauses          # 직접 부르는 호출부 기본 쉼은 0.35(#236)
@@ -358,6 +368,7 @@ def make_voice(reuse: bool, *, pauses: dict | None = None) -> dict:
     if eng == "anchor_v2" and not av.available():
         if os.environ.get("TTS_NO_FALLBACK", "").strip() == "1":
             raise RuntimeError("anchor_v2 사용 불가 — TTS_NO_FALLBACK=1 이라 폴백하지 않는다")
+        block_fallback("anchor_v2", "edge_sunhi", "anchor_v2 사용 불가", log=log)
         eng = "edge_sunhi"
     tag = {"edge_sunhi": "sunhi", "qwen": "qwen"}.get(eng, "clone")
     vd = WORK / "voice" / tag            # #267: 엔진별 폴더 — reuse 때 다른 엔진 wav 를 쓰지 않는다
@@ -640,7 +651,8 @@ def main(argv=None) -> int:
         "9월 점도표 https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20260916.htm · FRED https://fred.stlouisfed.org/series/FEDTARMD\n"
         "기준일: 2026-12-06\n\n[고정댓글]\n출처·기준일(2026-12-06): 연준 공식 페이지, FRED. 투자 권유가 아닌 정보 제공이며 책임은 본인에게 있습니다.\n\n"
         "[해시태그]\n#FOMC #기준금리 #점도표 #숫자로읽는세상 #shorts\n", encoding="utf-8")
-    rep = lr.publish([final, meta, WORK / "stats_02_shorts.srt"], upload=False)
+    write_voice_meta(final, v)
+    rep = lr.publish([final, meta, WORK / "stats_02_shorts.srt", final.with_suffix(".voice.json")], upload=False)
     log(f"완료 {final} {v['total']:.1f}초 {rep}")
     return 0
 

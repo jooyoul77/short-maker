@@ -58,7 +58,7 @@ def load_order(path: Path) -> dict:
 
 def output_files(o: dict, out_root: Path) -> list[Path]:
     n, w = o["name"], Path(out_root) / "shorts"
-    return [w / f"{n}_final.mp4", w / f"{n}.srt", w / f"{n}_meta.txt", w / f"{n}_final.script.txt", w / f"{n}_final.script.json"]
+    return [w / f"{n}_final.mp4", w / f"{n}.srt", w / f"{n}_meta.txt", w / f"{n}_final.script.txt", w / f"{n}_final.script.json", w / f"{n}_final.voice.json"]
 
 
 class PreflightFailed(RuntimeError):
@@ -351,6 +351,7 @@ def render_all(o: dict, out_root: Path, reuse: bool, vtuber: bool, anchor: str =
         s2.apply_anchor(final, ap["mode"], Path(ap["loop"]), Path(ap["src"]), hide=hide)
     from studio.pipeline import script_sidecar as sc          # 실제 발화 대본을 mp4 옆에 남긴다
     sc.write(final, " ".join(lr._speak(t) for t, _ in s2.BEATS), kind="shorts", name=name)
+    s2.write_voice_meta(final, v)
     meta = W / f"{name}_meta.txt"
     meta.write_text(build_meta(o), encoding="utf-8")
     return [p for p in (final, srt, meta, sc.txt_path(final), sc.json_path(final)) if p.exists()]

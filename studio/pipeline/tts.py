@@ -175,7 +175,10 @@ def run(kit: str, voice: str | None = None, rate: str | None = None,
     # 목소리가 섞이지 않도록 '영상 전체'를 edge-tts 로 다시 만든다.
     engine = str(nar.get("engine", "edge")).lower()
     others = {n.get("engine") for n in project["narration"] if n not in targets and n.get("audio")}
+    from ai_gateway.voice_guard import block_fallback
     if scene_ids and others == {"edge"}:
+        if engine == "gemini" and voice is None:
+            block_fallback("gemini", "edge", "기존 씬이 edge 음성 — 전체를 다시 생성해야 합니다", nar, log)
         engine = "edge"           # 일부 씬만 다시 만들 때는 나머지 씬과 같은 엔진(목소리)을 쓴다
     gemini_model, fallback, gemini_info = None, None, {}
     if engine == "gemini" and voice is None:
@@ -183,6 +186,7 @@ def run(kit: str, voice: str | None = None, rate: str | None = None,
             gemini_model, gemini_info = _gemini_all(kp, targets, nar, sr, log)
         except Exception as e:
             fallback = str(e).splitlines()[0][:300]
+            block_fallback("gemini", "edge", fallback, nar, log)      # #408: strict 면 여기서 중단
             log(f"  [tts] Gemini TTS 실패 -> edge-tts 로 전체 폴백: {fallback[:160]}")
             engine = "edge"
     else:

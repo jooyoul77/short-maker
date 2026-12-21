@@ -75,7 +75,8 @@ def main(argv=None) -> int:
         "기준 시점: 2026-12-04~06", "", "[고정댓글]",
         "기준 시점 2026-12-04~06, 거래소·외환시장 보도 종합. 투자 권유가 아닌 정보 제공이며 책임은 본인에게 있습니다.", "",
         "[해시태그]", "#비트코인 #코스피 #엔화 #숫자로읽는세상 #shorts", ""]), encoding="utf-8")
-    rep = lr.publish([final, meta, srt], upload=True)
+    s2.write_voice_meta(final, v)
+    rep = lr.publish([final, meta, srt, final.with_suffix(".voice.json")], upload=True)
     lr.log(f"완료 {final} {v['total']:.1f}초 {rep}")
     return 0
 

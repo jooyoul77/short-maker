@@ -92,7 +92,8 @@ def main(argv=None) -> int:
     s2.srt(s2.chunk_subs(v["cues"]), srt)
     from studio.pipeline import script_sidecar as _sc        # #123: 이 mp4 가 실제로 읽은 대본을 옆에 남긴다
     _sc.write(final, " ".join(lr._speak(t) for t, _ in s2.BEATS), kind="shorts", name=NAME)
-    rep = lr.publish([final, srt, _sc.txt_path(final), _sc.json_path(final)], upload=False)
+    s2.write_voice_meta(final, v)
+    rep = lr.publish([final, srt, _sc.txt_path(final), _sc.json_path(final), final.with_suffix(".voice.json")], upload=False)
     lr.log(f"완료 {final} {v['total']:.1f}초 {rep}")
     return 0
 

@@ -187,7 +187,10 @@ def _tts_batch(items: list[dict], engine: str):
         if p.returncode == 0:
             return "qwen3_tts"
         log("  Qwen3-TTS 실패 → edge-tts 폴백: " + last[:200])
-    from ai_gateway import econ_voice          # #267: 경제 채널 기본 성우(SunHi +15%·+3Hz)
+    if engine == "qwen":                        # #408: 소희 지정인데 SunHi 로 바뀌는 것 차단
+        from ai_gateway.voice_guard import block_fallback
+        block_fallback("qwen3_tts", "edge_sunhi", "Qwen3-TTS 실패/tts_venv 없음", log=log)
+    from ai_gateway import econ_voice         # #267: 경제 채널 기본 성우(SunHi +15%·+3Hz)
     econ_voice.speak_many(items, log=log)      # 실패하면 그 문장을 명시한 예외
     return "edge_sunhi"
 
@@ -857,6 +860,10 @@ def main(argv=None) -> int:
     from studio.pipeline import script_sidecar as _sc        # #123: 이 mp4 가 실제로 읽은 대본을 옆에 남긴다
     _sc.write(final, " ".join(_speak(x) for c in chs for x in split_sentences(c["narration"])),
               kind="longform", name=a.name, narration="\n".join(c["narration"] for c in chs))
+    from ai_gateway import econ_voice as _ev, voice_guard as _vg       # #408: 업로드 게이트용 성우 메타
+    want_id = {"edge": _ev.VOICE, "qwen": "Sohee"}.get(a.engine)
+    _vg.write_voice_sidecar(final, {"engine": a.engine, "voice_id": want_id},
+                            {"engine": v.get("tts_engine"), "voice_id": v.get("tts_voice")}, audio=v.get("narration"))
     thumb = WORK / "thumb.png"
     if EPISODE == "07":
         from stats_longform.thumb_auto_jp_rates import make_thumb_auto_jp_rates
@@ -914,7 +921,7 @@ def main(argv=None) -> int:
         rep["publish"] = {"note": f"드라이브 업로드는 품질 게이트 통과 후 {gate_by} 에서"}
     elif not a.only_chapters:
         extra = [p for p in (WORK / f"{a.name}_cuts.json",) if p.exists()] + ([rpt] if EPISODE == "03" else [])
-        side_files = [p for p in (_sc.txt_path(final), _sc.json_path(final)) if p.exists()]
+        side_files = [p for p in (_sc.txt_path(final), _sc.json_path(final), final.with_suffix(".voice.json")) if p.exists()]
         rep["publish"] = publish([final, thumb_out, *thumb_extra, WORK / f"{a.name}.srt"] + side_files + extra,
                                  upload=not a.no_upload)
         rpt.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
