@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #7930081622에서 접수)
+
+앤트로픽 나스닥100 2편 r3 유튜브 공개 승인 (주열님 최종 승인)
+
+- 대상: `D:\shorts_preview\econ_ant_ndx2_20261222_cnn_r3.mp4` (원본 render 폴더 경로 사용)
+- 채널: `숫자로 읽는 세상` (`public`) / 재생목록: `오늘의 경제 쇼츠` / 고정댓글 포함
+- 어제 v5 공개와 동일하게 `approve → PROD_READY → publish_bundle.py` 또는 `DIRECT_SCRIPT: youtube_uploader.py`로 즉시 공개 진행해 주세요.
+- 만약 `hard_rule_guard`로 직접 실행이 막히면, 어제처럼 그대로 복사해 올릴 **정확한 3줄(`DIRECT_SCRIPT` / `DIRECT_ARGS` / `DIRECT_TIMEOUT`)**만 바로 답글로 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
