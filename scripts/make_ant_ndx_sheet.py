@@ -30,7 +30,7 @@ def _box(top: int, text: str, size: int, style: str = "", left: int = 60, width:
 
 
 HEADLINES = ["앤트로픽, 나스닥100 입성", "기관 펀드는 의무 매수", "테슬라: 고점 뒤 -36%",
-             "스페이스X: 저점 -32.5%", "오늘 밤 관전 포인트", "구독 · 좋아요"]
+             "스페이스X: 저점 -32.5%", "오늘 밤 관전 포인트", ""]
 PANEL, RED = "background:#0f1723;", "background:#CC0000;"
 
 
@@ -90,18 +90,29 @@ def scene_html(i: int, line: str, data: dict, echarts_js: str, photo_uri: str) -
             body += _box(470 + k * 270, t, 48, PANEL + "border-left:12px solid #CC0000;height:230px;"
                          "display:flex;align-items:center;justify-content:center;line-height:1.5;")
     elif i == 5:
-        body += _box(420, "결과가 궁금하면", 110, "font-weight:700;") + _box(680, "구독 · 좋아요", 100, RED + "padding:30px;", 190, 700)
+        card = ("background:rgba(10,16,28,.74);border:2px solid rgba(242,246,251,.22);border-radius:36px;"
+                "height:720px;backdrop-filter:blur(10px);box-shadow:0 30px 80px rgba(0,0,0,.45);")
+        body += _box(500, "", 1, card, 70, 940)
+        body += _box(580, '<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#CC0000;'
+                     'margin-right:14px;vertical-align:middle;"></span>NEXT · 12/22 개장 결과 2편 예고',
+                     34, "color:#f6cf55;letter-spacing:1px;", 70, 940)
+        body += _box(690, "앤트로픽 첫날,<br>진짜 버틸까?", 100, "font-weight:700;line-height:1.3;", 70, 940)
+        body += _box(1045, '<span style="display:inline-block;padding:24px 44px;border-radius:999px;background:#CC0000;'
+                     'font-weight:700;white-space:nowrap;">🔔 구독 · 좋아요하고 결과 바로 보기</span>', 40, "", 70, 940)
 
     label = "position:absolute;top:80px;padding:8px 18px;font-size:40px;"
     header = (f'<div style="{label}left:40px;{RED}">마켓 브리핑</div>'
               f'<div style="{label}left:310px;background:#fff;color:#000;">뉴욕증시</div>'
               f'<div style="{label}right:40px;">숫자로 읽는 세상</div>')
-    bottom = (_box(1440, HEADLINES[i], 64, "background:#fff;color:#000;font-weight:700;padding:14px;white-space:nowrap;")
-              + _box(1560, line, 36 if len(line) > 100 else 42, PANEL + "padding:18px 30px;line-height:1.35;"))
+    # 엔딩 카드(6번)는 카드 안 CTA 와 겹치는 흰 헤드라인 띠를 뺀다
+    headline = "" if i == 5 else _box(1440, HEADLINES[i], 64,
+                                      "background:#fff;color:#000;font-weight:700;padding:14px;white-space:nowrap;")
+    bottom = (headline + _box(1560, line, 36 if len(line) > 100 else 42, PANEL + "padding:18px 30px;line-height:1.35;"))
     footer = _box(1840, "투자 권유가 아닙니다 · 투자 판단과 책임은 본인에게 있습니다", 24, "color:#9fb0c3;", 0, 1080)
     return ('<html><head><meta charset="utf-8"><style>body{margin:0;background:#070b14;color:#f2f6fb;'
             "overflow:hidden;font-family:'Malgun Gothic';}</style></head><body>"
-            f"{header}{body}{bottom}{footer}</body></html>")
+            # 6번은 배경 사진이 헤더를 덮지 않게 본문 뒤에 헤더를 얹는다
+            f"{body + header if i == 5 else header + body}{bottom}{footer}</body></html>")
 
 
 # ----------------------------------------------------------------------

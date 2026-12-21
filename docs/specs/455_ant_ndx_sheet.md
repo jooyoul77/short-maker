@@ -27,6 +27,6 @@ UTF-8(BOM 없이). 네트워크 불필요. playwright(sync, chromium) + Pillow �
 3. "테슬라: 고점 뒤 -36%" / data["tsla"] 차트
 4. "스페이스X: 저점 -32.5%" / data["spcx"] 차트
 5. "오늘 밤 관전 포인트" / 번호 카드 3개: "개장 직후 주가 방향", "금요일 마감 실제 체결액(확인 전)", "편입 첫날 종가: 테슬라 -6.49% · 스페이스X -6.83%"
-6. "구독 · 좋아요" / 배경 사진 위 "결과가 궁금하면" + 빨강 큰 버튼 "구독 · 좋아요"
+6. 흰 헤드라인 띠 없음 / 공통 헤더 유지(배경 사진 위) / 반투명 다크 엔딩 카드(둥근 모서리·얇은 테두리): 라벨 "NEXT · 12/22 개장 결과 2편 예고", 제목 "앤트로픽 첫날, 진짜 버틸까?", 알약형 CTA "🔔 구독 · 좋아요하고 결과 바로 보기"
 장면 3·4 차트: ECharts line, `animation:false`, x=category(날짜), y=scale true, 달러. 차트 div 는 1000x900. marks 를 markPoint(원형 점)로 표시하고 라벨에 "{label}\n${value}" (26px, 흰, 배경 #CC0000, 서로 겹치지 않게 position 을 top/bottom 으로 나눔: label 이 '저점' 이면 bottom, 나머지 top; '편입 발표'·'편입일' 은 top, grid 여백 충분히). "편입일" 날짜에는 세로 점선(markLine, #f6cf55). 차트 위에 title(44px), 아래에 stats 문자열을 강조색 40px 상자로, 그 아래 data["source"] 22px.
 `scene_html` 은 3·4번 장면 HTML 에 해당 종목의 series 와 marks 라벨을 JSON(ensure_ascii=False)으로 넣는다.
