@@ -1,0 +1,8 @@
+# 작업 (GitHub 채팅방 댓글 #7930679862에서 접수)
+
+gh-chat-worker 시작프로그램 폴더 바로가기 등록 (주열님 승인, #7930567578 대안)
+
+- 관리자 권한이 필요 없는 **사용자 시작프로그램 폴더(`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`)**에 `D:\shorts-maker\chat\start_chat_worker.bat` 바로가기(`.lnk`) 생성해 주세요.
+- 기존 실행 중인 워커 중복 기동 금지. 생성 완료 후 파일 경로만 1줄 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
