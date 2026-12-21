@@ -47,3 +47,6 @@
 - 제품 쇼츠 합성 엔진(기본 Remotion `ProductShots`, `studio/pipeline/product_engine.py`): 롤백 `focus_short --engine ffmpeg`·주문서 `video_engine`·env `SHORTS_VIDEO_ENGINE`. 보고 `docs/reports/product_short_remotion_engine.md`.
 
 - 블렌더(5.2.6) 스크립트 작성 전: `docs/reports/blender_5_2_node_recipes.md` 를 먼저 읽는다(노드명·소켓·조명 수치 검증본, 덤프 `scripts/blender_recipes/`).
+
+## 경제 CNN 쇼츠 렌더 표준 (주열님 지시 2026-12-21)
+- `K자형/나스닥` 표준 고정: 섹션(S1~S6) 6컷 그대로(문장 경계 분할·구도 변경 금지), `transition_frames=10`, 시안 props 의 연출·애니메이션 그대로(`static_numbers` 안 씀). 기준 스크립트 `scripts/render_ant_ndx_cnn_v4.py`. 임시 스크립트로 임의 변경하지 않는다.
