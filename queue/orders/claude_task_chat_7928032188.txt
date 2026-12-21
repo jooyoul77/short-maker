@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #7928032188에서 접수)
+
+(Test 전용 · 유료 API/힉스필드 사용 금지 · Prod 무변경)
+
+주열님 승인 — **`sirioberati/ai-filmmaking-camera-control-seedance-2-5`** 무료 카메라 구도 137개 오픈소스를 Test 폴더에 받아 **리빙픽·뉴스 0원 활용 테스트**를 진행해 주세요.
+
+## 실행 범위 (앤트로픽 2편 실렌더 `#7928000535` 끝난 뒤 진행)
+1. **설치 (격리 Test)**: `D:\_test_camera_presets`에 `git clone --depth 1 https://github.com/sirioberati/ai-filmmaking-camera-control-seedance-2-5` (용량이 크면 `INDEX.md`와 핵심 5개 폴더만 확인).
+2. **선별 정리 (`docs/reports/camera_presets_test_20261222.md`)**: 137개 중 **0원으로 우리 채널에 바로 쓸 대표 5개**만 추려 표로 정리
+   - 리빙픽용: 제품 `오빗`·`크레인 업`·`돌리 인` 계열 (정지 사진 반복감 해소용)
+   - 뉴스 `S1` 배경용: 느린 `오빗`·`돌리 줌` 계열
+3. **0원 테스트 1회**: 선별한 프리셋 1개(예: `CAM06-Orbit` 또는 `CAM05-DollyZoom`)의 카메라 움직임·속도감을 **무료 FFmpeg/Remotion 2D 키프레임(또는 Blender EEVEE)**으로 옮겨 **짧은 3~5초 테스트 클립 1개**(`D:\shorts_preview\test_camera_preset_v1.mp4`) 제작 후 **텔레그램으로 전송**해 주세요. (유료 API·결제·Prod 변경 금지)
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
