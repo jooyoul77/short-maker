@@ -1,4 +1,4 @@
-"""앤트로픽 나스닥100 2편 실렌더(r2 컨펌 시트 그대로): 6컷 + 전환 10프레임.
+"""앤트로픽 나스닥100 2편 실렌더(r3: S2만 r3 스틸, 나머지·TTS는 r2 재사용): 6컷 + 전환 10프레임.
 컷당 통문장 TTS 1회, K자형 Qwen 복제(econ_kshape_b) 고정(Gemini·Edge 안 씀). 괄호 안 영문 티커는 발화에서 제외. 발행 없음.
 사용: python scripts/render_ant_ndx2_cnn.py [--no-tts]"""
 import json, re, subprocess, sys, wave
@@ -11,7 +11,7 @@ from render_nasdaq_cnn import _cut_ok
 
 D = R / "docs/reports/sian_ant_ndx2_20261222"
 WD = R / "work/ant_ndx/ep2/render"
-NAME = "econ_ant_ndx2_20261222_cnn_r2"
+NAME = "econ_ant_ndx2_20261222_cnn_r3"
 _TICKER = re.compile(r"\s*\([A-Za-z0-9&.\-]+\)")
 FPS, GAP, TF = 30, 0.35, 10
 TRIM = ("silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.05,"
