@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #7905466404에서 접수)
+
+집 PC(`RTX 4070 12GB` Windows) 가속 기술 + `H3` 적용 가능성 통합 정리 요청 (읽기 전용 · 코드 수정/렌더 금지)
+
+주열님 요청으로, 외부 오픈소스 가속 기술 조사 결과와 현재 `short-maker` 실제 설치 환경·`H3` 라이트 포팅 계획을 대조해 짧은 표로 정리해 주세요.
+
+1. **Remotion GPU 가속**: 현재 설치된 Remotion 버전에서 `--hardware-acceleration if-possible` (`h264_nvenc`, `--video-bitrate=8M`)가 바로 동작 가능한지? (예상 단축 효과)
+2. **Qwen3-TTS 속도 개선**: 현재 `Qwen3-TTS` 호출 방식이 매번 모델 재로딩인지 상주 서버인지, `bfloat16` / `FlashAttention 2`(Windows 설치 난이도 포함) 적용 가능 여부
+3. **ComfyUI(`Wan2.2`) 12GB 최적화 + `H3` 결합**: `GGUF Q4_K_M` · `TeaCache` · `RIFE` 중 현재 집 PC ComfyUI에서 바로 쓸 수 있는 것과, 내일(화요일) 예정된 `H3`(컷 핀셋 재렌더 + VRAM 교대 Handoff)와 합쳤을 때 우선순위
+
+※ 코드 수정·패키지 설치·렌더 없이 현황 확인 및 정리표만 댓글로 답해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
