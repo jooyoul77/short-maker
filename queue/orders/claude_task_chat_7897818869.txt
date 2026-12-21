@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7897818869에서 접수)
+
+우리 스킬(`claim_check` · 3분류 근거 표 · 블로그 기준)을 적용한 `blog_auto` Test 초안 1편 제작
+
+(이전 #7896571580 재접수 — 절대 자동 발행 금지, `autopublish: false`)
+- `docs/reports/longform_keyword_writing_review_20261221.md` 1순위대로 `blog_auto` Test에서 무료 모델이 오늘자 정보글/경제 이슈 초안 1편(`manuscript.md`)을 작성하고, 다른 무료 공급자로 `claim_check` 반증 1패스 + 3분류 근거 표 검증 실행.
+- 클로드는 주석(`<!-- rules_hash:... -->`) 노출·AI 말투·수치 감리만 수행 후 제목·글자수·검증 결과를 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
