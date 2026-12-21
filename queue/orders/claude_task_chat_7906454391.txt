@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #7906454391에서 접수)
+
+**무료 모델(`NVIDIA NIM / Gemini / Groq / 로컬 Ollama`) 1차 작성 · 클로드 감리 금지(토큰 0)**
+
+1. **목표**: 집 PC `VMware Workstation` 위에서 **LLM이 자동으로 리눅스 VM을 제어해 백업(UrBackup/Bareos+ReaR) 설치·복구·계정 생성·`vmrun` 스크린샷 촬영까지 수행**하는 테스트베드 구축에 필요한 패키지·도구·실행 절차를 정리한다.
+2. **주의 사항**: 집 PC는 아직 `VMware` 설치 후 리부팅 전이므로, **실제 VM 기동이나 시스템 설치를 지금 실행하지 말고** 조사·문서화·설치 스크립트 초안 작성만 수행한다.
+3. **담아야 할 내용** (`docs/reports/vmware_llm_lab_setup.md` 및 설치 스크립트 초안):
+   - **호스트(Windows) 측 필요 도구**: `VMware Workstation` CLI(`vmrun.exe` 경로 확인), Python 제어 패키지(`paramiko`·`fabric`·`pyyaml` 등 SSH/SFTP 자동화), `vmrun captureScreen` 연동 래퍼, 로컬 LLM 연동(`Ollama` 툴콜/MCP) 구성
+   - **게스트(Linux VM) 측 필요 패키지**: 추천 OS(Rocky/Alma/Ubuntu), 기본 필수 패키지(`openssh-server`, `open-vm-tools`, `qemu-guest-agent` 대신 VMware Tools, `chrony`, `parted`, `lvm2`, `curl`, `git`), 백업/복구 테스트 대상(`urbackup-server`/`urbackup-client`, `bareos`, `rear`, `nfs-utils` 등)
+   - **자동화 안전장치**: 스냅샷 생성/롤백(`vmrun snapshot` / `revertToSnapshot`) 연동 규칙, 테스트 계정 생성·권한 관리, 단계별 스크린샷 캡처 규격
+   - **원클릭 준비 스크립트**: 호스트 Python 패키지 확인·설치용 체크 스크립트 초안 (실행은 보류, 초안만 저장)
+4. **보고**: 작성 완료된 보고서 핵심 요약과 주열님이 퇴근 후 리부팅 뒤 준비할 것 3줄만 이 댓글에 보고한다.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
