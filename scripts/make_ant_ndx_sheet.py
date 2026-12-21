@@ -105,9 +105,11 @@ def scene_html(i: int, line: str, data: dict, echarts_js: str, photo_uri: str) -
               f'<div style="{label}left:310px;background:#fff;color:#000;">뉴욕증시</div>'
               f'<div style="{label}right:40px;">숫자로 읽는 세상</div>')
     # 엔딩 카드(6번)는 카드 안 CTA 와 겹치는 흰 헤드라인 띠를 뺀다
-    headline = "" if i == 5 else _box(1440, HEADLINES[i], 64,
+    # 자막이 긴 장면은 하단 유의 문구와 겹치지 않게 헤드라인·자막을 올린다
+    top = 1300 if len(line) > 140 else 1440
+    headline = "" if i == 5 else _box(top, HEADLINES[i], 64,
                                       "background:#fff;color:#000;font-weight:700;padding:14px;white-space:nowrap;")
-    bottom = (headline + _box(1560, line, 36 if len(line) > 100 else 42, PANEL + "padding:18px 30px;line-height:1.35;"))
+    bottom = (headline + _box(top + 120, line, 36 if len(line) > 100 else 42, PANEL + "padding:18px 30px;line-height:1.35;"))
     footer = _box(1840, "투자 권유가 아닙니다 · 투자 판단과 책임은 본인에게 있습니다", 24, "color:#9fb0c3;", 0, 1080)
     return ('<html><head><meta charset="utf-8"><style>body{margin:0;background:#070b14;color:#f2f6fb;'
             "overflow:hidden;font-family:'Malgun Gothic';}</style></head><body>"
