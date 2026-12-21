@@ -1,0 +1,17 @@
+# 작업 (GitHub 채팅방 댓글 #7926808733에서 접수)
+
+(Test/조사 전용 · Prod 무변경)
+
+주열님 승인 — 어제 화요일 토큰 여유 보고 진행하기로 한 **`H3` 라이트 포팅** 착수 전에, 조코딩·지무비 자동화 공개 스킬 묶음(`https://github.com/youtube-jocoding/ai-employee-skills`)을 함께 대조·검토해 주세요.
+
+## 작업 범위
+1. **레포 읽기 전용 분석**: `https://github.com/youtube-jocoding/ai-employee-skills` (가이드: `https://jocoding.net/macbookguyver/gmovie/`) 안의 스킬 6개 중 아래 3개를 중심으로 확인
+   - **02 자막 교차검증** (`ElevenLabs Scribe V3` + `MS MAI Transcribe 2` 등 2중 교차검증, 싱크 보정 규칙)
+   - **03 롱폼→쇼츠** (구간·제목·썸네일 기반 세로 크롭/자막)
+   - **05 영상 분기** (일상 컷=오픈소스 `H3`, 강한 액션/핵심 컷=유료 API 하이브리드 분기 구조)
+   - ※ `Hermes`·`Slack` 전환은 하지 않음(기존 `short-maker` + 공용방 워커 유지).
+2. **우리 `H3` 라이트 포팅과 통합 설계**:
+   - 어제 정리표(`#7905671483`)의 **`H3` 컷 핀셋 재렌더·VRAM 교대**와 비교해, 바로 포팅할 알짜 항목과 버릴 항목을 표로 정리해 보고(`docs/reports/jocoding_gmovie_h3_review_20261222.md`).
+   - 유료 API 키 가입·결제나 Prod 변경은 하지 말 것(무료 모델/로컬 검증 우선, 클로드 감리 최소).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
