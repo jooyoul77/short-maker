@@ -1,4 +1,4 @@
-"""앤트로픽 나스닥100 1편(시안 93cbcec) 실렌더: Edge SunHi TTS → 1.8초 이하 컷 분할 → Remotion StoryGenNews(cnn) → mp4+srt.
+"""앤트로픽 나스닥100 1편(시안 93cbcec) 실렌더: 로컬 Qwen VoiceDesign(차분한 앵커 톤, 압축·부스트 없음) TTS → 1.8초 이하 컷 분할 → Remotion StoryGenNews(cnn) → mp4+srt.
 approve·발행 없음. 사용: python scripts/render_ant_ndx_cnn.py [--no-tts]"""
 import json, re, subprocess, sys, wave
 from pathlib import Path
@@ -10,9 +10,42 @@ from render_nasdaq_cnn import _cut_ok
 D = R / "docs/reports/sian_ant_ndx_20261221"
 REM = R / "studio/fusion/remotion"
 PUB = REM / "public/news_econ_ant_ndx_20261221"
-WD = R / "work/ant_ndx"
-NAME = "econ_ant_ndx_20261221_cnn"
-FPS, GAP, MAX_CUT = 30, 0.25, 1.7
+WD = R / "work/ant_ndx/v2"
+NAME = "econ_ant_ndx_20261221_cnn_v2"
+FPS, GAP, MAX_CUT = 30, 0.35, 1.7
+VOICE_DESC = ("A calm Korean female news anchor in her thirties. Clear, precise articulation, warm mid-low pitch, "
+              "steady unhurried pace, neutral broadcast tone, no excitement.")
+SEEDS = (101, 202, 303, 404)
+
+
+def qwen_speak(spoken, wavs):
+    """첫 문장만 VoiceDesign 으로 목소리를 만들고, 그 목소리를 Base 모델로 복제해 6문장을 같은 사람으로 합성한다."""
+    py = str(R / "tts_venv/Scripts/python.exe")
+
+    def run(worker, jobs):
+        f = WD / "jobs.json"
+        f.write_text(json.dumps(jobs, ensure_ascii=False), encoding="utf-8")
+        subprocess.run([py, str(R / "tools" / worker), "--jobs", str(f), "--force"], check=True)
+
+    ref = WD / "anchor_ref.wav"
+    if not ref.exists():
+        run("qwen3_tts_voice_design_worker.py", {"language": "Korean", "instruct": VOICE_DESC,
+            "items": [{"text": spoken[0], "out": str(ref), "seed": SEEDS[0]}]})
+    todo = list(range(len(spoken)))
+    for seed in SEEDS:
+        run("qwen3_tts_clone_worker.py", {"language": "Korean", "ref_audio": str(ref), "ref_text": spoken[0],
+            "items": [{"text": spoken[i], "out": str(wavs[i]), "seed": seed} for i in todo]})
+        bad = []
+        for i in todo:
+            why = _cut_ok(wavs[i], spoken[i])
+            print(f"tts cut{i} seed{seed}: {why or 'OK'}", flush=True)
+            if why:
+                bad.append(i)
+        todo = bad
+        if not todo:
+            return
+    print(f"검증 미통과 문장(업로드 게이트에서 다시 판정): {todo}")
+
 
 # 샷별 화면 순서. P=실사만 N=실사+큰숫자 C=+카드 F=+타임라인 G=차트만 K=차트+카드 L=차트+타임라인 O=출처
 # 샷마다 그 샷에 데이터가 있는 종류만 쓴다(차트 없는 G/K/L 은 엉뚱한 기본 출처 화면이 된다)
@@ -54,30 +87,26 @@ def split(a, b, words, first):
 def main():
     from ai_gateway.tts_numbers import latin_left_in_tts, to_spoken_tts
     from ai_gateway import audio_defects as AD
-    from ai_gateway import econ_voice
     from ai_gateway import kinetic_subs as ks
     WD.mkdir(parents=True, exist_ok=True)
     props = json.loads((D / "props.json").read_text(encoding="utf-8"))
     lines = (D / "script.txt").read_text(encoding="utf-8").splitlines()
-    spoken = [to_spoken_tts(t) for t in lines]
+    spoken = [to_spoken_tts(t).replace("나스닥 백", "나스닥, 백") for t in lines]   # 붙여 읽으면 100 이 안 들린다
     left = [w for sp in spoken for w in latin_left_in_tts(sp)]
     if left:
         sys.exit(f"TTS 입력에 영문 표기가 남았다: {left}")
     (WD / "tts_text.txt").write_text("\n".join(spoken), encoding="utf-8")
     raw = [WD / f"sh_{i:02d}.wav" for i in range(len(lines))]
-    # Gemini TTS 무료 일일 한도 초과(2026-12-21) → 영상 전체를 경제 채널 기본 성우 Edge SunHi 로(BRAND §8)
-    for i, (w, sp) in enumerate(zip(raw, spoken)):
-        if not ("--no-tts" in sys.argv and w.exists()):
-            econ_voice.speak(sp, w, work_dir=WD)
-        print(f"tts cut{i}: {_cut_ok(w, sp) or 'OK'}", flush=True)   # 참고용. 합격 판정은 아래 검증과 업로드 게이트
+    if not ("--no-tts" in sys.argv and all(w.exists() for w in raw)):
+        qwen_speak(spoken, raw)
     wavs = [WD / f"vt_{i:02d}.wav" for i in range(len(lines))]
     for a, b in zip(raw, wavs):
         AD.trim_tail_burst(a)
         subprocess.run(["ffmpeg", "-hide_banner", "-y", "-i", str(a), "-af",
                         "silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.05:"
-                        "stop_periods=-1:stop_duration=0.2:stop_threshold=-45dB:stop_silence=0.08,"
+                        "stop_periods=-1:stop_duration=0.45:stop_threshold=-45dB:stop_silence=0.3,"
                         "areverse,silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.05,areverse,"
-                        "afade=t=in:d=0.03,areverse,afade=t=in:d=0.03,areverse,alimiter=limit=0.89:level=disabled",
+                        "afade=t=in:d=0.03,areverse,afade=t=in:d=0.03,areverse",
                         str(b)], check=True, capture_output=True)
         bad = AD.audit_wav(b, check_true_peak=True)["issues"]
         if bad:
@@ -94,11 +123,21 @@ def main():
         inputs += ["-i", str(w)]
         flt.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=mono,apad=whole_dur={b - a:.4f}[a{i}]")
     fc = (";".join(flt) + ";" + "".join(f"[a{i}]" for i in range(len(wavs)))
-          + f"concat=n={len(wavs)}:v=0:a=1,loudnorm=I=-15:TP=-2:LRA=11,aresample=48000[o]")
+          + f"concat=n={len(wavs)}:v=0:a=1,anull[o]")
     PUB.mkdir(parents=True, exist_ok=True)
     mix = PUB / "voice.wav"
     subprocess.run(["ffmpeg", "-hide_banner", "-y", *inputs, "-filter_complex", fc, "-map", "[o]", "-ac", "2", str(mix)],
                    check=True, capture_output=True)
+    # 압축 없이 전체 게인만: -16 LUFS 목표, True Peak -2dB 상한
+    m = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(mix), "-af", "loudnorm=print_format=json", "-f", "null", "-"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace").stderr
+    m = json.loads(m[m.rindex("{"):m.rindex("}") + 1])
+    gain = min(-16 - float(m["input_i"]), -2 - float(m["input_tp"]))
+    flat = WD / "voice_gain.wav"
+    subprocess.run(["ffmpeg", "-hide_banner", "-y", "-i", str(mix), "-af", f"volume={gain:.2f}dB", "-ar", "48000", str(flat)],
+                   check=True, capture_output=True)
+    flat.replace(mix)
+    print(f"gain {gain:+.2f}dB (입력 {m['input_i']} LUFS)")
     # 자막(.srt)·컷 경계 = 합본 음성의 STT 단어 시각
     sents = [(ci, x) for ci, l in enumerate(lines) for x in re.split(r"(?<=[.])\s+", l) if x]
     sp_s = [to_spoken_tts(x) for _, x in sents]
@@ -143,7 +182,14 @@ def main():
     out = WD / f"{NAME}.mp4"
     r = subprocess.run(f'npx remotion render src/index.ts StoryGenNews "{out}" --props="{pj}" --concurrency=50%',
                        cwd=REM, shell=True)
-    sys.exit(r.returncode)
+    if r.returncode:
+        sys.exit(r.returncode)
+    master = WD / "master.mp4"
+    out.replace(master)
+    subprocess.run(["ffmpeg", "-hide_banner", "-y", "-i", str(master), "-c:v", "libx264", "-preset", "slow", "-crf", "20",
+                    "-maxrate", "6M", "-bufsize", "12M", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart",
+                    str(out)], check=True, capture_output=True)
+    (WD / f"{NAME}.script.txt").write_text("\n".join(lines), encoding="utf-8")
 
 
 if __name__ == "__main__":
