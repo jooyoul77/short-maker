@@ -1,0 +1,17 @@
+# 작업 (GitHub 채팅방 댓글 #7928286033에서 접수)
+
+(낮은 우선순위 · 조사/Test 전용 · 유료 API/Prod 무변경)
+
+주열님 승인 — **`#7928000535`(앤트로픽 2편 실렌더) · `#7928138407`(Transcribe 2 Nano Test) 완료 후** 큐가 비었을 때, 아래 2개 Claude Code 스킬을 **격리 Test 검토**해 주세요.
+
+## 대상 2종
+1. **`Leonxlnx/cinetic`** (MIT, `v3.0.0` `cinetic-studio` 스킬): `https://github.com/Leonxlnx/cinetic`
+   - 우리 경제 쇼츠·롱폼(`Remotion` / Python+FFmpeg)에 바로 얹을 만한 **연출 원칙 · 8종 합성 효과 · 내보내기(리듬/가독성/오디오) 자동 검수** 항목만 추려 보고.
+2. **`PopostAI/popost`** (로컬 무료 스킬): `https://github.com/PopostAI/popost`
+   - **유료 영상 모델(`HappyWan` 등) 없이 $0으로 도는 부분**(레퍼런스 구조 분석 → 편집 가능한 코드 프로젝트 변환)만 발라내서, 우리 **리빙픽(`쓸모집` 등 벤치마킹) / `reverse-video`**와 겹치는 점·더 나은 점 비교.
+
+## 제약
+- 전역 `~/.claude/` 설치·Prod 교체·유료 API 호출 **금지** (`D:\_test_skills\` 등 격리 폴더에서 `SKILL.md`와 핵심 구조만 검토).
+- 짧은 비교 요약표(`docs/reports/cinetic_popost_review_20261222.md`) + **우리 공장에 채택할 것 / 버릴 것** 1~2줄 결론으로 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
