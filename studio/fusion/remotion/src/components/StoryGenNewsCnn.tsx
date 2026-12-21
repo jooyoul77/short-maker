@@ -247,7 +247,10 @@ export const StoryGenNewsCnn: React.FC<NewsProps> = (props) => {
   const H = props.format?.height ?? video.height;
   const shots: NewsShot[] = Array.isArray(props.shots) ? props.shots : [];
   const tf = transitionFrames(props);
-  const {shot, local} = shotAt(shots, frame);
+  const at = shotAt(shots, frame);
+  const shot = at.shot;
+  // static_numbers: 짧은 컷에서 카운트업 중간값(12/21 → 11/21)이 보이지 않게 등장 애니메이션을 끈다
+  const local = props.static_numbers ? 999 : at.local;
   const audioFile = props.audio && !props.audio.muted && props.audio.file ? props.audio.file : null;
   const m = 56;
   const wide = W > H;

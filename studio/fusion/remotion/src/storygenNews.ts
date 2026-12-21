@@ -121,6 +121,7 @@ export type NewsFormat = {
 
 export type NewsProps = {
   schema: "storygen_news_props_v1";
+  static_numbers?: boolean;
   generatedAt: string;
   template: "news";
   slug?: string;
