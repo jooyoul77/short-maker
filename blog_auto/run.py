@@ -43,6 +43,33 @@ def default_gen(prompt, config=None):
     return gemini_text.generate(prompt, config=config)
 
 
+def chat_send(text: str) -> None:
+    from scripts import github_chat_worker as chat
+    chat.post_comment(chat.load_room(), text, "blog_auto")
+
+
+def notify_result(e: dict, slot: str, day: str, *, sender=None) -> bool:
+    """초안·발행 결과를 채팅방에 알린다. skipped 등은 조용히. 알림 실패는 본 작업을 막지 않는다."""
+    from studio import gemini_text
+    head = {"dry_run": "초안 생성 성공(발행 안 함)", "published": "발행 완료",
+            "failed": "실패", "review_failed": "검수 실패"}.get(e.get("state"))
+    if not head:
+        return False
+    lines = [f"[blog_auto] {day} {slot} {head}"]
+    if e.get("title"):
+        lines.append(f"제목: {e['title']} ({e.get('chars', 0):,}자, 생성 {e.get('gen_provider') or '-'})")
+    if e["state"] in ("failed", "review_failed"):
+        lines.append(f"사유: {e.get('error_code', '')} {str(e.get('error') or '')[:200]}")
+    elif e.get("url"):
+        lines.append(e["url"])
+    try:
+        (sender or chat_send)(gemini_text.scrub("\n".join(lines)))
+        return True
+    except Exception as ex:
+        print("채팅방 알림 실패:", type(ex).__name__, flush=True)
+        return False
+
+
 def commit_state(msg: str, runner=subprocess.run) -> bool:
     paths = ["blog_auto/state/status.json", "blog_auto/state/published.md", "blog_auto/state/ledger.jsonl", "blog_auto/state/magazine.json",
              "blog_auto/state/index_health.json", "blog_auto/state/youtube_recent.json",
@@ -520,6 +547,8 @@ def main(argv=None) -> int:
             if not ok:
                 alert.raise_error("blogger_needs_setup", s, now.strftime("%Y-%m-%d"), e.get("error", ""), now_s=now.strftime("%Y-%m-%d %H:%M"))
             print("preflight", "OK" if ok else "FAIL", e.get("error_code"))
+        else:
+            notify_result(e, s, a.date or now.strftime("%Y-%m-%d"))
         if e["state"] in ("failed", "review_failed"):
             code = 1
     return code

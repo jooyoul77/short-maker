@@ -142,10 +142,11 @@ def test_length_with_reasoning_tokens_retries_once():
     assert len(bs) == 2 and bs[0]["max_tokens"] == 8000 and bs[1]["max_tokens"] == 12000 and r["text"] == "done"
 
 
-def test_truncated_twice_returns_reasoning_with_warning():
+def test_truncated_twice_is_failure():
+    """잘린 응답은 성공이 아니다(2026-12-21 지시) → 본문 없이 잘림 사유만."""
     KEYS["EXAONE_API_KEY"] = EXKEY
     r = gen(Fake(gemini=[http(500)], exaone=[_cut("추론본"), _cut("추론본")]))
-    assert r["text"] == "추론본" and "잘림" in (r["error"] or "")
+    assert r["text"] is None and "잘림" in (r["error"] or "")
 
 
 def test_exaone_error_does_not_leak_key():

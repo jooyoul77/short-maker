@@ -25,6 +25,17 @@ OLLAMA_GENERATE_API = "http://127.0.0.1:11434/api/generate"
 OLLAMA_CODER_MODELS = ("my-coder", "qwen2.5-coder:14b")
 DEFAULT_NUM_CTX = 8192
 CODE_TYPES = ("code", "json")
+TRUNCATED = "응답이 잘림(MAX_TOKENS)"
+# HTTP 400 은 이 문구일 때만 '없어진 모델'이다. "model" 단어만 보면 Groq 의 일시 오류
+# ("... but model called a tool")까지 7일 차단된다(2026-12-21 실측).
+_GONE_RE = re.compile(r"model_not_found|model_decommissioned|decommissioned|does not exist|not a valid model|"
+                      r"invalid model|unknown model|no such model|model\b.{0,80}?\bnot (?:found|supported)")
+
+
+def _is_cut(err) -> bool:
+    return TRUNCATED in str(err or "")
+
+
 def _model_matches(want: str, name: str) -> bool:
     if want == name:
         return True
@@ -142,6 +153,8 @@ def ollama_chat(prompt, model=None, *, think=None, temperature=0.1, num_ctx=DEFA
         out["tokens_per_sec"] = round(ev / (dur / 1e9), 2)
     out["seconds"] = round(time.time() - t0, 2)
     out["text"] = text or None
+    if text and j.get("done_reason") == "length":
+        out["error"] = TRUNCATED
     if not text:
         out["error"] = "응답이 비어 있음"
     return out
@@ -216,7 +229,7 @@ def _local_first(prompt, task_type, prefer_local, think, local_model, config, tr
         r = ollama_chat(prompt, m, think=th, temperature=(config or {}).get("temperature", 0.1), json_mode=(task_type == "json"), transport=transport)
     except Exception as ex:
         return {"text": None, "error": str(ex) or "로컬 실패", "model": m, "provider": "ollama", "calls": 1, "fallbacks": []}
-    if r.get("text"):
+    if r.get("text") and not _is_cut(r.get("error")):
         return {"text": r["text"], "error": None, "model": r.get("model", m), "provider": "ollama", "calls": 1, "fallbacks": [], "think_applied": r.get("think_applied"), "tokens_per_sec": r.get("tokens_per_sec"), "seconds": r.get("seconds")}
     return {"text": None, "error": r.get("error") or "로컬 응답 없음", "model": m, "provider": "ollama", "calls": 1, "fallbacks": []}
 GEMINI_API = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -370,7 +383,7 @@ def _parse(j: dict) -> tuple[str | None, str | None]:
     parts = (cand.get("content") or {}).get("parts") or []
     text = "".join(p.get("text") or "" for p in parts if not p.get("thought")).strip()
     if cand.get("finishReason") == "MAX_TOKENS":
-        return text or None, "응답이 잘림(MAX_TOKENS)"
+        return text or None, TRUNCATED
     return (text, None) if text else (None, "응답이 비어 있음")
 
 
@@ -434,6 +447,9 @@ def _generate_gemini(prompt: str, api_key: str | None = None, models: tuple | li
                 return {"text": None, "error": _redact(f"연결 실패: {e}", key), "model": model, "calls": calls}
             except (ValueError, AttributeError, TypeError) as e:
                 return {"text": None, "error": _redact(f"응답 해석 실패: {e}", key), "model": model, "calls": calls}
+            if text and _is_cut(err):            # 잘린 응답은 성공이 아니다 → 다음 모델·제공자
+                last_err = err
+                break
             if text:
                 remember_model(model)
             return {"text": text, "error": err, "model": model, "calls": calls, "provider": "gemini", "fallbacks": []}
@@ -556,6 +572,8 @@ def _openai_chat(url, key, prompt, model, config, transport) -> tuple[str | None
             if (nim or prov == "exaone") and e.code == 400 and attempt == 0 and "response_format" in body:
                 del body["response_format"]          # NIM·K-EXAONE 이 JSON 모드를 거부 → 1회만 빼고 재시도
                 continue
+            if e.code == 400 and attempt == 0 and "tool_use_failed" in b:
+                continue                             # gpt-oss 가 가끔 멋대로 도구를 부른다(일시 오류) → 1회 재시도
             return None, f"HTTP {e.code}: {' '.join(b[:300].split())}"
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             return None, _redact(f"연결 실패: {e}", key)
@@ -564,13 +582,13 @@ def _openai_chat(url, key, prompt, model, config, transport) -> tuple[str | None
     if not text:
         return None, "응답이 비어 있음"
     if ch.get("finish_reason") == "length":
-        return text, "응답이 잘림(MAX_TOKENS)"
+        return text, TRUNCATED
     return text, note
 
 
 def _no_such_model(err: str | None) -> bool:
     e = (err or "").lower()
-    return e.startswith(("http 404", "http 410")) or (e.startswith("http 400") and "model" in e)
+    return e.startswith(("http 404", "http 410")) or (e.startswith("http 400") and bool(_GONE_RE.search(e)))
 
 
 def _health_path(path=None) -> Path:
@@ -690,6 +708,7 @@ def _generate_chain(prompt: str, api_key: str | None = None, models: tuple | lis
     if os.environ.get("SHORTS_NO_LLM_FALLBACK") == "1" or (max_calls is not None and calls >= max_calls):
         return r
     base, fails, last = r.get("error") or "", [], {}
+    cut_seen = _is_cut(base)
     for prov, kname, url, defaults in FALLBACKS:
         key = None if kname is None else fallback_key(kname)   # 로컬은 키 없음
         if kname and not key:
@@ -712,6 +731,9 @@ def _generate_chain(prompt: str, api_key: str | None = None, models: tuple | lis
                     mark_model_ok(prov, model)
                 else:
                     mark_model_failure(prov, model, err)
+            cut = bool(text) and _is_cut(err)
+            if cut:
+                text, cut_seen = None, True
             fails.append({"provider": prov, "model": model, "error": None if text else (err or "응답이 비어 있음")})
             if text:
                 r.update(text=text, error=err, model=model, provider=prov, calls=calls, fallbacks=fails)
@@ -720,11 +742,13 @@ def _generate_chain(prompt: str, api_key: str | None = None, models: tuple | lis
                 fails.pop()                          # 로컬 미기동·무응답은 기록 없이 조용히 건너뜀(330 회귀 호환)
                 break
             last[prov] = err
-            if not _no_such_model(err):
+            if not (cut or _no_such_model(err)):
                 break
     r["calls"], r["fallbacks"] = calls, fails
     if fails:
         r["error"] = " | ".join([base] + [f"{p}: {' '.join(str(e).split())[:100]}" for p, e in last.items()])[:300]
+        if cut_seen and not _is_cut(r["error"]):     # 호출자(draft_module_llm)가 잘림을 알고 예산을 늘릴 수 있게
+            r["error"] = f"{TRUNCATED} | {r['error']}"[:300]
     return r
 
 
