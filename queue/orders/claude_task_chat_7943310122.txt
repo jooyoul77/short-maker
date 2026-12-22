@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #7943310122에서 접수)
+
+[Test] UrBackup Restore Stick 2.6.0 ISO → D:\urbackuptest 이동 + Client 실제 복구 부팅 검증
+
+- 주열님 승인(#89126): `Client C:(4.79GB)` Full 이미지 백업 완료 확인(`#7943002034`)에 이어 실제 베어메탈 복구 부팅 진행.
+- **절대 금지**: `Server(192.168.96.129)` VM 변경/덮어쓰기 금지, 비번 출력/로그/커밋 금지, `Prod` 파이프라인 무변경.
+- 실행 순서:
+  1) `D:\vm\iso`의 `Restore Stick 2.6.0` ISO(`1,014MB`)를 **`D:\urbackuptest\`**로 이동하고 파일 존재 확인.
+  2) **복구 증명 표식 확인**: `Client`에 `C:\AFTER_BACKUP_WILL_DISAPPEAR.txt`(백업 이후 생성) 파일을 만들어 두고 복구 후 이 파일이 **사라지는지**(또는 `RESTORE_PROOF_20261222.txt`가 살아 돌아오는지) 기준으로 롤백 검증.
+  3) `Client` VM CD-ROM에 `D:\urbackuptest\*.iso` 마운트 → `Restore Stick 2.6.0`으로 부팅 (`Server 2.5.39` ↔ `Restore Stick 2.6.0` 호환성 화면·로그 캡처).
+  4) 복구 메뉴에서 자동 진행 가능 시 `192.168.96.129` `C:` 이미지 복구까지 진행 → 재부팅 후 정상 로그인 & 표식 검증. *(만약 복구 메뉴 내 키 입력/디스크 선택이 자동화 불가하거나 호환성 경고가 뜨면 **임의로 밀지 말고** 화면 상태/에러 1~2줄 + 스크린샷 경로로 바로 보고!)*
+  5) `docs/reports/urbackup_manual/index.html`에 복구 부팅 화면·결과 반영.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
