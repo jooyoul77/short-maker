@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #7932537534에서 접수)
+
+텔레그램 발송 실패 점검 + 드론샷 2종 재발송 (실제 API 응답 확인)
+
+- 주열님이 `test_apt_drone_i2v_v1.mp4`를 **텔레그램에서 못 받았다**고 하심(`#87412`).
+- 방금 완성된 `test_apt_canyon_flythrough_v1.mp4`(#7932533216)도 `"텔레그램 발송 시도함"`으로만 적혀 있어 실제 도착 확인 필요.
+- 요청:
+  1) `send_telegram` / 텔레그램 발송 로그·에러 코드(`HTTP status`, `ok`, `description`, `message_id`, 파일 용량) 확인.
+  2) 원인 수정 후 `test_apt_drone_i2v_v1.mp4` + `test_apt_canyon_flythrough_v1.mp4` **2개 모두 재발송** (실제 `ok: true` + `message_id` 1줄 보고).
+  3) 만약 텔레그램 API 쪽 차단·실패면 `구글 드라이브 shorts-queue/preview/`에 업로드 후 파일명·링크로 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
