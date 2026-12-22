@@ -1,0 +1,11 @@
+{
+  "rc": 0,
+  "seconds": 1109,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261222-183233_claude_task_chat_7945484883_result.log",
+  "outputs": [
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-22 18:51:03"
+}
