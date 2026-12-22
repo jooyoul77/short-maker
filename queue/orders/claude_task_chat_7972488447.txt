@@ -1,0 +1,8 @@
+# 작업 (GitHub 채팅방 댓글 #7972488447에서 접수)
+
+[`voice_tuner` `http://localhost:8509` 백그라운드 실행 + HTTP `200` 확인] (주열님 요청 #93263)
+
+- 창 없이 백그라운드로 실행: `control_tower_mvp\.venv\Scripts\python.exe -m streamlit run Test/voice_tuner/app.py --server.port 8509 --server.headless true` (이미 `8509`가 떠 있으면 중복 기동 금지!)
+- `http://localhost:8509` 응답 `200` 확인 후 **1줄 보고**만 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
