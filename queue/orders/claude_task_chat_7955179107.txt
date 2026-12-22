@@ -1,0 +1,17 @@
+# 작업 (GitHub 채팅방 댓글 #7955179107에서 접수)
+
+[Astryx v2·완결판] Bareos WebUI + ReaR 인터랙티브 운영 가이드 (UrBackup Astryx v2 동일 5색·구조, 주열님 승인 #90886)
+
+- **배경**: `UrBackup` `Astryx v2`(`#7954978973`, 캡처 20장+항목 158개) 승인 완료! **똑같은 `Astryx v2` 디자인·5색 팔레트(`#F6F3EE/#FFFFFF/#1F3450/#3F7C7E/#E9F0EF/#2D6BB4`)·컴포넌트 구조**로 **`Bareos + ReaR`** 완결판을 제작합니다. (`work/astryx_sample/`과 별도 격리 폴더 `work/astryx_bareos_rear/` 사용, 기존 파일 무변경!)
+- **필수 내용 (`UrBackup` 기준 — Windows 사용자 시점 + `docs.bareos.org` 핵심 발췌 1:1 매핑)**:
+  1. **개요 허브**: 아키텍처·포트 흐름 표(`9101/9102/9103/80/443/2049`, `TCP/UDP · 출발→도착 · 방화벽`), 설치 패키지 의존성(`dnf/EPEL/Bareos repo/ReaR/NFS/bareos-webui`).
+  2. **Windows 브라우저 접속 → `Bareos WebUI` 로그인**: 실제 접속 URL(`http://192.168.96.20/bareos-webui/` 등), 로그인 화면, 계정/권한 설정(비밀번호 평문 `<관리자 비밀번호>` 마스킹).
+  3. **정책 생성 & 스케줄 운영 (검색·필터 표 + `필수/권장/주의` Badge)**: `FileSet · Pool · Storage · Job · Schedule` 실제 구성 예시 + 각 항목 의미·기본값·권장값·주의점.
+  4. **실시간 백업 진행·완료 조회**: `Dashboard · Jobs · Clients · Volumes` 화면에서 진행률/성공·실패/용량 확인법 + 백업 이미지 실체 설명(`Bareos` 볼륨 vs `ReaR mkbackup 715MB + ISO 181MB`).
+  5. **복구 절차**: 파일 복구(WebUI `Restore`) + `ReaR` OS 베어메탈 복구(부팅→`rear -v recover`→재부팅).
+  6. **트러블슈팅 `Accordion`** + **부록(2026-12-22 실제 검증 기록: `Bareos SHA256 PASS` · `ReaR mkbackup 715MB → MISSING PASS`)**.
+- **캡처**: 기존 `docs/reports/bareos_rear_manual/` 전 캡처 재사용 (`srv` VM 부족한 화면 있을 때만 잠깐 기동→캡처→**완료 즉시 `vmrun stop`, 실행 중 0대 확인!**).
+- **문체·금칙어 (`0건 grep 확인` 필수)**: `VNC`, `RFB`, `Playwright`, `python-docx`, `LLM`, `vmrun`, `.vmx`, `headless`, `GitHub`, `shorts-maker`, `인공지능`, `AI`, AI 말투 **0건**.
+- **산출물**: `D:\shorts_preview\astryx_bareos_rear_v2\` (`index.html` + `preview_open.bat`) + 스크린샷 2장(`astryx_bareos_hub.png`, `astryx_bareos_policy.png`) 저장 및 텔레그램 발송.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
