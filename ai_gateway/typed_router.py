@@ -192,3 +192,44 @@ def route_text(task_type: str, prompt: str, config: dict | None = None, transpor
         if out:
             return {**base, **out}
     return {**base, "error": "배정된 모델 모두 실패: " + "; ".join(str(a.get("error")) for a in base["attempts"])[:200]}
+
+
+# ── 코드 검증 재시도 루프 (최대 2회 재요청, route_text 는 무변경) ──────────────
+MAX_RETRIES = 2
+
+
+def min_chars(n: int, label: str = "분량"):
+    def v(text: str):
+        c = len((text or "").strip())
+        return None if c >= n else f"{label} 부족: {c}자 (최소 {n}자 필요)"
+    return v
+
+
+def require_sections(*names: str):
+    def v(text: str):
+        miss = [n for n in names if n not in (text or "")]
+        return None if not miss else "필수 섹션 누락: " + ", ".join(miss)
+    return v
+
+
+def no_bom(text: str):
+    return "BOM(\\ufeff) 포함" if (text or "").lstrip("\r\n ").startswith("﻿") or "﻿" in (text or "") else None
+
+
+def route_text_validated(task_type: str, prompt: str, validators, config: dict | None = None,
+                         transport=None, st: State | None = None, max_retries: int = MAX_RETRIES) -> dict:
+    """route_text 결과를 validators(text→실패사유|None) 로 검사. 실패 항목만 피드백으로 붙여 최대 max_retries 회 재요청.
+    반환: route_text 결과 + validated(bool)·retries(int)·violations(list)."""
+    cur = prompt
+    r: dict = {}
+    viol: list[str] = []
+    for n in range(max_retries + 1):
+        r = route_text(task_type, cur, config, transport, st)
+        if not r.get("text"):
+            return {**r, "validated": False, "retries": n, "violations": viol}
+        viol = [m for m in (v(r["text"]) for v in validators) if m]
+        if not viol:
+            return {**r, "validated": True, "retries": n, "violations": []}
+        cur = (prompt + "\n\n[검수 실패 — 아래 항목만 고쳐서 전체를 다시 출력]\n- " + "\n- ".join(viol)
+               + "\n\n[직전 출력]\n" + r["text"])
+    return {**r, "validated": False, "retries": max_retries, "violations": viol}

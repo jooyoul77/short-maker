@@ -123,3 +123,32 @@ def test_switch_off_by_default(monkeypatch):
     assert not tr.enabled()
     monkeypatch.setenv("USE_TYPED_ROUTER", "1")
     assert tr.enabled()
+
+
+def _local(monkeypatch, outs, prompts):
+    monkeypatch.setattr(gm, "pick_ollama_model", lambda *a, **k: "qwen3:14b")
+
+    def chat(p, m, **k):
+        prompts.append(p)
+        return {"text": outs[min(len(prompts) - 1, len(outs) - 1)], "model": m}
+    monkeypatch.setattr(gm, "ollama_chat", chat)
+
+
+def test_validated_retry_fixes_short_blog(env, monkeypatch):
+    prompts = []
+    _local(monkeypatch, ["가" * 781, "가" * 1200], prompts)
+    r = tr.route_text_validated("log_summary", "블로그 써", [tr.min_chars(1000)], st=env[1])
+    assert r["validated"] and r["retries"] == 1 and len(prompts) == 2
+    assert "781자" in prompts[1] and "1000자" in prompts[1]
+
+
+def test_validated_gives_up_after_two_retries(env, monkeypatch):
+    prompts = []
+    _local(monkeypatch, ["가" * 781], prompts)
+    r = tr.route_text_validated("log_summary", "x", [tr.min_chars(1000), tr.require_sections("## 결론")], st=env[1])
+    assert not r["validated"] and r["retries"] == 2 and len(prompts) == 3
+    assert any("결론" in v for v in r["violations"])
+
+
+def test_validated_pass_first_and_bom():
+    assert tr.no_bom("﻿abc") and tr.no_bom("abc") is None
