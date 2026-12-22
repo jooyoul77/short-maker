@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #7955768795에서 접수)
+
+[D:\ 디스크 정리] 임시·구버전·중복 테스트 파일 안전 정리 (무료/로컬 LLM 우선, 주열님 요청 #91043)
+
+- **절대 보호 (삭제 금지)**: `D:\shorts-maker\`(운영 코드·자산·`.env.local`), `D:\shorts_preview\astryx_urbackup_v2\`, `D:\shorts_preview\astryx_bareos_rear_v2\`, 현재 사용 중인 VM 원본 디스크(`*.vmdk`/`*.vmx`), `D:\shorts_preview\econ_*` / `livingpick_*` 최종 검수본.
+- **즉시 삭제 가능 (명백한 구버전/임시 찌꺼기만)**:
+  - `D:\shorts_preview\mkdocs_urbackup_sample\` 등 폐기된 구버전 샘플 폴더, `urbackup_interactive_guide\`(Astryx v2로 대체된 이전 HTML? → **주의: 삭제 전 크기·수정일 확인 후 모호하면 남기고 보고만!**)
+  - `D:\` 루트·임시 폴더의 `*.tmp`, `*.part`, 실패한 부분 다운로드, 중복 설치 `.exe`/`.msi` 캐시
+- **보고 항목**: ① 실제 삭제한 항목·회수 용량(GB), ② 애매해서 **보존한 대용량 항목**(예: `D:\vm\`, `D:\urbackuptest\`) 목록+용량+추천(삭제/보존) 3~5줄 요약.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
