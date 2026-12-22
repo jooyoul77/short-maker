@@ -16,6 +16,9 @@ import argparse, json, os, re, subprocess, sys, tempfile, time
 from datetime import datetime, timedelta
 from pathlib import Path
 
+# Windows 에서 subprocess 가 까만 콘솔 창을 띄우지 않게 한다(1분 주기 깜빡임 방지)
+_NOWIN = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
+
 ROOT = Path(__file__).resolve().parents[1]
 WORKER_DIR = ROOT / "output" / "worker"
 DEFAULT_QUEUE = Path(r"G:\내 드라이브\shorts-queue")
@@ -80,7 +83,7 @@ def pid_alive(pid):
         return True  # 모르면 죽었다고 단정하지 않는다
     try:
         out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True,
-                             text=True, timeout=15).stdout
+                             text=True, timeout=15, **_NOWIN).stdout
         return str(pid) in out
     except Exception:
         return True
@@ -145,7 +148,7 @@ def notify(title, msg):
           "[System.Windows.Forms.ToolTipIcon]::Warning); Start-Sleep 21; $n.Dispose()")
     env = dict(os.environ, WD_TITLE=title, WD_MSG=msg)
     try:
-        subprocess.Popen(["powershell.exe", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps], env=env)
+        subprocess.Popen(["powershell.exe", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps], env=env, **_NOWIN)
     except Exception:
         pass
 
@@ -186,7 +189,7 @@ def run(args):
                 if fresh:
                     fh.write(f"[{now:%Y-%m-%d %H:%M:%S}] auto-restart 보류: heartbeat 가 10분 이내(워커 살아 있음)\n")
                 else:
-                    subprocess.Popen(["cmd.exe", "/c", str(ROOT / "24_restart_worker.bat")])
+                    subprocess.Popen(["cmd.exe", "/c", str(ROOT / "24_restart_worker.bat")], **_NOWIN)
                     fh.write(f"[{now:%Y-%m-%d %H:%M:%S}] auto-restart: 24_restart_worker.bat 실행\n")
             streak = 0
     state_f.write_text(json.dumps({"streak": streak, "last_alert": last_alert}, ensure_ascii=False), encoding="utf-8")
