@@ -334,6 +334,11 @@ def fig(asset, cap):
     return (f'<figure class="bf"><img src="assets/{asset}" alt="{E(cap)}" data-full="assets/{asset}"><figcaption><b>스샷 {next(_fig)}</b> {E(cap)}</figcaption></figure>')
 
 
+def step(n, what, how, asset, cap):
+    return (f'<div class="stp"><div class="sh"><span class="sn">{n}</span><div><p><b>무엇을</b> {what}</p><p><b>어떻게</b> {how}</p></div></div>'
+            + fig(asset, cap) + '</div>')
+
+
 def miss(step, what):
     MISSING.append((step, what))
     return f'<div class="bmiss"><b>캡처 없음</b> {E(what)} (누락 목록 {len(MISSING)}번)</div>'
@@ -347,7 +352,7 @@ def row4(goal, where, cli, web, shots, cli_tag="폴더 · CLI"):
     return (f'<div class="four"><div class="c g"><span class="k">① 목표</span>{goal}</div>'
             f'<div class="c w"><span class="k">② 실행 위치 · 명령어</span>{where}</div>'
             f'<div class="c v"><span class="k">③ 확인 (웹 + 폴더 / CLI)</span><div class="cw"><div><span class="tag t2">웹UI</span>{web}</div><div><span class="tag">{cli_tag}</span>{cli}</div></div></div>'
-            f'<div class="c s"><span class="k">④ 실제 스샷</span><div class="shots">{shots}</div></div></div>')
+            + (f'<div class="c s"><span class="k">④ 실제 스샷</span><div class="shots">{shots}</div></div>' if shots else '') + '</div>')
 
 
 def tbl(head, rows):
@@ -393,14 +398,15 @@ PB.append(f'''<section class="screen" id="b0"><h3><span class="fig">0</span>전�
 
 # ----- 1. 서버 설치 · 저장소 -----
 PB.append('<section class="screen" id="b1"><h3><span class="fig">1</span>서버 설치 · 저장소 구성 → 웹UI(:55414) 로그인 확인</h3><p class="use">서버 설치, 저장소 위치 확정, 웹UI 접속 확인까지.</p>')
-PB.append('<h4>1-1 표준 OS별 지원 버전 · 필수 패키지</h4>' + tbl(
+OS_TABLE = tbl(
     ["OS", "지원 버전", "설치 방식", "필수 패키지 · 구성", "검증 상태"],
     [
         ["Windows Server / Windows 10·11", "Windows Server, Windows 10 · 11", "서버 설치 마법사(.exe) 실행", "관리자 권한, NTFS 저장소 볼륨, 백신 예외, 8.3 이름 생성 해제. 런타임은 설치 파일에 포함", "서버 2.5.39 실측"],
         ["Rocky / RHEL", "8 · 9", "공식 Linux 서버 설치 스크립트 실행", "bash, tar, curl. btrfs 스냅샷 사용 시 btrfs-progs. 나머지 라이브러리는 설치 스크립트가 처리", "공식 문서 기준, 본 실습 미실행"],
         ["Ubuntu", "22.04 · 24.04", "<code>apt install urbackup-server</code> (PPA 또는 공식 .deb)", "urbackup-server 패키지가 의존 패키지 자동 설치", "공식 문서 기준, 본 실습 미실행"],
         ["Debian", "12", "<code>apt install urbackup-server</code>", "urbackup-server 패키지가 의존 패키지 자동 설치", "공식 문서 기준, 본 실습 미실행"],
-    ]) + '<p class="use">마이너 버전별 추가 의존성은 설치 스크립트·패키지 관리자가 자동 설치하며 수동 지정 불필요.</p>')
+    ])
+PB.append('<p class="use">OS별 지원 버전 · 필수 패키지는 상단 메뉴 <a href="#v-x">Appendix (호환성 리스트)</a> 참조.</p>')
 PB.append('<h4>1-2 저장소 위치 3종</h4>' + tbl(
     ["저장소", "Backup storage path 값", "준비 조건", "확인"],
     [
@@ -543,6 +549,7 @@ S4 = [
     ("s4_17_finished.png", "복구 100% 완료 · Restart machine / Restore another image"),
     ("s4_18_windows_boot.png", "ISO 분리 후 재부팅 · Windows 잠금화면 표시"),
 ]
+SPLIT = len(PB)
 PB.append('<section class="screen" id="b5"><h3><span class="fig">5</span>Full OS 이미지 복구 검증 (Restore Stick)</h3><p class="use">C: 4.79 GB Full 이미지 → Restore Stick 2.6.0 → 100% 복구 → AFTER_BACKUP_WILL_DISAPPEAR.txt EXISTS=False. 모든 장표는 클릭하면 원본 크기로 확대.</p>')
 PB.append('<h4>5-1 복구 준비 · 실행</h4>' + row4(
     "백업 이후에 만든 표식 파일이 복구 뒤 사라지는지로 Full 복구 성공을 판정",
@@ -567,7 +574,28 @@ EXISTS=False  BOOT=2026-12-22T02:42:59  NOW=2026-12-22T02:45:14'''),
     '<p>서버 Activities 에 <code>Image restore · Volume: ESP / SYSVOL / C:</code> 행 3개 기록(각 1~2 min). Restore Stick 화면에서 복구 진행률 100%, 속도 749~903 Mbit/s 표시. 복구 이미지 표기 시각은 Restore Stick 00:12, 서버 웹UI 17:12 로 다르며 시간대 표기 차이로 보임. 복구 대상 C: 이미지는 1개뿐이라 선택 오류 없음.</p>',
     miss("5단계", "복구 후 Windows 에서 Test-Path 결과(EXISTS=False)를 직접 찍은 화면. 수치는 실측 기록 텍스트만 보유")
     ))
-PB.append('<h4>5-2 실제 복구 장표 s4_01 ~ s4_18 (클릭 확대)</h4><div class="shots big">' + ''.join(fig(a, c) for a, c in S4) + '</div>')
+HOW4 = {
+    "s4_01_restore_grub.png": ("Restore Stick ISO로 부팅한 GRUB 메뉴에서 복구 항목 고르기", "방향키로 Start UrBackup Restore (amd64) 를 강조"),
+    "s4_01b_before_enter.png": ("선택 항목 확정 직전 상태 확인", "강조된 항목이 맞는지 보고 Enter 입력"),
+    "s4_02_restore_menu.png": ("복구 인터페이스 종류 고르기", "Graphical 과 Text 두 항목 중 하나를 방향키로 선택"),
+    "s4_03_ui_select.png": ("Graphical(modern interface) 선택", "해당 항목을 강조하고 Enter 입력"),
+    "s4_04_restore_next.png": ("키보드 레이아웃 지정", "United States (us) 선택 후 Next 클릭"),
+    "s4_05_timezone.png": ("시간대 지정", "Server timezone 선택 후 Next 클릭"),
+    "s4_06_configure_restore.png": ("Configure restore 화면 열기", "client · image · disk 드롭다운 3개가 미선택 상태인지 확인하고 위에서 아래로 차례 지정"),
+    "s4_07_client_list.png": ("복구에 쓸 Client 찾기", "Select client 드롭다운을 열어 서버에서 발견한 Client 목록 확인"),
+    "s4_08_client_selected.png": ("Client 확정", "목록에서 Client 행을 눌러 선택 상태 확인"),
+    "s4_09_image_list.png": ("복구 이미지 찾기", "Select image 드롭다운을 열어 C: 2026-12-22 00:12 이미지 확인"),
+    "s4_10_image_selected.png": ("이미지 확정", "C: 이미지 행을 눌러 선택 상태 확인"),
+    "s4_11_disk_list.png": ("기록할 대상 디스크 찾기", "Select disk 드롭다운에서 VMware Virtual NVMe 40G (/dev/nvme0n1) 확인"),
+    "s4_12_disk_selected.png": ("대상 디스크 확정", "해당 디스크를 선택하고 Next 클릭"),
+    "s4_13_after_review.png": ("마지막 확인", "덮어쓰기 경고, 이미지, 대상 디스크를 읽고 Start restore 클릭"),
+    "s4_14_restoring.png": ("복구 시작 확인", "C: 871 MB / 11.2 GB, 851 Mbit/s 로 기록이 시작되는지 확인"),
+    "s4_15_progress.png": ("진행률 확인", "7.49 GB / 11.2 GB, 903 Mbit/s 로 늘어나는지 확인"),
+    "s4_16_done.png": ("마지막 파티션 복구 확인", "sysvol 복구 뒤 Restoring image finished 표시 확인"),
+    "s4_17_finished.png": ("복구 100% 확인", "완료 표시를 확인하고 VM 에서 ISO 분리 후 Restart machine 클릭"),
+    "s4_18_windows_boot.png": ("복구된 Windows 부팅 확인", "재부팅 뒤 Windows 잠금화면이 뜨면 복구 성공"),
+}
+PB.append('<h4>5-2 실제 복구 장표 s4_01 ~ s4_18 (한 장씩 · 클릭 확대)</h4>' + ''.join(step(i, HOW4[a][0], HOW4[a][1], a, c) for i, (a, c) in enumerate(S4, 1)))
 PB.append('<h4>5-3 서버 · 웹UI 에러 해결</h4>' + tbl(
     ["증상 (화면 표시)", "원인", "해결 명령 · 조작", "확인"],
     [
@@ -588,7 +616,22 @@ PB.append('<div class="shots">'
           + miss("에러 해결", "8.3 이름 해제·백신 예외 적용 뒤 경고 배너가 사라진 Status 화면. 보유 캡처(s3_08)는 dos_names_created 배너가 남은 상태")
           + '</div>')
 PB.append('</section>')
-PARTB = '\n'.join(PB)
+PARTB = '\n'.join(PB[:SPLIT])
+RECOV = '\n'.join(PB[SPLIT:])
+
+APPX = ('''<section class="screen" id="appx"><h3><span class="fig">A</span>호환성 리스트 · OS별 지원 버전 · 패키지</h3><p class="use">지원 버전은 UrBackup 공식 문서 기준. 마지막 열에 이번 실습(서버 2.5.39 · Windows 클라이언트 · Restore Stick 2.6.0)에서 직접 확인했는지 표기.</p>
+<h4>A-1 서버</h4>''' + OS_TABLE + '''<h4>A-2 클라이언트</h4>''' + tbl(
+    ["OS", "지원 버전", "설치 방식", "필수 구성", "검증 상태"],
+    [
+        ["Windows", "Windows 10 · 11, Windows Server", "클라이언트 설치 파일(.exe) 실행", "서버 접속 허용 방화벽(TCP 35621 · UDP 35622), 이미지 백업 시 VSS 사용", "클라이언트 실측 (Full 이미지 백업·복구)"],
+        ["Linux", "Rocky / RHEL 8 · 9, Ubuntu 22.04 · 24.04, Debian 12", "공식 Linux 클라이언트 설치 스크립트 실행", "파일 백업 위주. 이미지 백업은 LVM 스냅샷 또는 dattobd 필요", "공식 문서 기준, 본 실습 미실행"],
+    ]) + '''<h4>A-3 복구 도구 (Restore Stick)</h4>''' + tbl(
+    ["항목", "내용", "비고", "검증 상태"],
+    [
+        ["Restore Stick", "2.6.0 (amd64 ISO)", "서버 2.5.39 와 버전이 달라도 서버 자동 발견 성공", "실측"],
+        ["복구 대상", "Windows 이미지 백업 (ESP · SYSVOL · C:)", "대상 디스크는 전체 덮어쓰기. 용량은 원본 이상", "실측"],
+        ["복구 대상", "Linux 이미지 백업", "같은 Restore Stick 사용", "공식 문서 기준, 본 실습 미실행"],
+    ]) + '''<p class="use">마이너 버전별 추가 의존성은 설치 스크립트 · 패키지 관리자가 자동 설치함.</p></section>''')
 
 EXTRA_CSS = '''
 table.plain{margin-top:10px}table.plain td{vertical-align:top}
@@ -598,7 +641,10 @@ table.plain{margin-top:10px}table.plain td{vertical-align:top}
 .four .g .k{background:var(--sage)}.four .v .k{background:var(--blue)}
 .cw{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cw>div{min-width:0}
 .tag{display:inline-block;background:var(--navy);color:#fff;font-weight:700;font-size:12px;padding:1px 10px;margin-bottom:6px}.tag.t2{background:var(--sage)}
-.shots{display:flex;flex-wrap:wrap;gap:12px}.bf{margin:0;width:calc(50% - 6px);border:1px solid #cfd8d5;background:#fff}.bf img{display:block;width:100%;height:auto;max-height:560px;object-fit:cover;object-position:top;cursor:zoom-in}
+.shots{display:flex;flex-direction:column;gap:16px}.bf{margin:0;width:100%;border:1px solid #cfd8d5;background:#fff}.bf img{display:block;width:100%;height:auto;cursor:zoom-in}
+.stp{margin:22px 0;padding-top:4px;break-inside:avoid}.stp .sh{display:flex;gap:14px;align-items:flex-start;margin-bottom:10px}.stp .sh p{margin:0 0 2px;font-size:16px}.stp .sh b{color:var(--sage);margin-right:8px}
+.sn{flex:none;width:38px;height:38px;border-radius:50%;background:var(--blue);color:#fff;text-align:center;line-height:38px;font-weight:700;font-size:17px}
+.view{display:none}.view.on{display:block}nav a.cur{background:var(--sage)}
 .bf figcaption{padding:6px 10px;font-size:13px;background:var(--mint)}
 .bmiss{width:100%;border:2px dashed var(--blue);background:#F6F3EE;padding:14px;font-size:14px}
 .four pre{margin:0 0 8px}.four table{margin-top:0}
@@ -653,7 +699,7 @@ pre{background:#14233a;color:#e6edf5;padding:14px 16px;overflow:auto;font:13px/1
  section.screen{border:0;padding:0;margin:0 0 8mm}.screen .shot,.bf,.four .c,.svgwrap{break-inside:avoid}.part{break-before:page;margin-top:0}
  h2.grp{break-after:avoid}h3{break-after:avoid}h4{break-after:avoid}tr{break-inside:avoid}table{font-size:9pt}th,td{padding:4px 8px}
  pre{white-space:pre-wrap;background:#f1f3f6;color:#111;border:1px solid #ccd}.toc{border:0;padding:0}
- .bf img{max-height:none}.bf{width:calc(50% - 6px)}
+ .view{display:block!important}.bf{width:100%}
 }
 '''
 JS = '''
@@ -661,6 +707,12 @@ var timers={};
 function hl(el){if(!el)return;el.classList.add('hl');clearTimeout(timers[el.id]);timers[el.id]=setTimeout(function(){el.classList.remove('hl')},2000)}
 function jump(g,n,from){var pin=document.getElementById('p-'+g+'-'+n),row=document.getElementById('r-'+g+'-'+n);
  var t=from==='pin'?row:pin;if(t)t.scrollIntoView({behavior:'smooth',block:'center'});hl(pin);hl(row)}
+var views=[].slice.call(document.querySelectorAll('.view')),navs=[].slice.call(document.querySelectorAll('nav a'));
+function route(){var h=decodeURIComponent(location.hash.slice(1))||'v-overview',t=document.getElementById(h)||views[0];
+ var v=t.classList.contains('view')?t:t.closest('.view');views.forEach(function(x){x.classList.toggle('on',x===v)});
+ navs.forEach(function(a){a.classList.toggle('cur',a.getAttribute('href')==='#'+v.id)});
+ if(t===v)window.scrollTo(0,0);else t.scrollIntoView();}
+window.addEventListener('hashchange',route);route();
 document.querySelectorAll('.pin,.pg').forEach(function(e){e.addEventListener('click',function(){jump(e.dataset.g,e.dataset.n,'pin')})});
 document.querySelectorAll('tr[data-n]').forEach(function(e){e.addEventListener('click',function(){jump(e.dataset.g,e.dataset.n,'row')})});
 var lb=document.getElementById('lb'),lbi=lb.querySelector('img');
@@ -670,17 +722,21 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')lb.classList
 '''
 doc = f'''<!doctype html><html lang="ko"><meta charset="utf-8"><title>UrBackup 운영 매뉴얼 v3 완결판</title>
 <meta name="viewport" content="width=device-width,initial-scale=1"><style>{CSS}</style>
-<nav><a href="#hub">개요</a><a href="#partA">Part A 웹UI 레퍼런스</a><a href="#partB">Part B 서버 클라이언트 연동 방법</a></nav>
+<nav><a href="#v-overview">개요</a><a href="#v-a">Part A</a><a href="#v-b">Part B (서버 클라이언트 연동 방법)</a><a href="#v-r">복구 테스트</a><a href="#v-x">Appendix (호환성 리스트)</a></nav>
 <main>
 <button class="pbtn" onclick="window.print()">PDF 인쇄 (A4)</button>
 <h1>UrBackup 백업 서버 · Full OS 이미지 복구 매뉴얼</h1><p class="lead">v3 완결판 · UrBackup Server 2.5.39 · Windows 서버·클라이언트 · 2026-12-23</p>
-<div class="toc"><b>구성</b><ul><li><b>개요</b> <a href="#hub">구성도 · 포트 55413~55415 / 35621~35623</a></li><li><b>Part A 웹UI 전체 레퍼런스</b> 화면 {total_screens}장 · 설정 항목 {len(PINCHECK)}개</li>{''.join(toc)}<li><b>Part B 서버 클라이언트 연동 방법</b> <a href="#b0">0 큰 그림</a> · <a href="#b1">1 서버 설치·저장소</a> · <a href="#b2">2 웹UI 계정</a> · <a href="#b3">3 클라이언트 연동</a> · <a href="#b4">4 정책·Full 백업</a> · <a href="#b5">5 Full 복구 검증·에러 해결</a></li></ul></div>
-{HUB}
-<h1 class="part" id="partA">Part A · 웹UI 전체 레퍼런스</h1>
-{''.join(parts)}
-<h1 class="part" id="partB">Part B · 서버 클라이언트 연동 방법</h1>
-{PARTB}
-</main><div id="lb"><img alt="확대"></div><script>{JS}</script></html>'''
+<div class="view" id="v-overview"><div class="toc"><b>구성</b><ul><li><b>개요</b> <a href="#hub">구성도 · 포트 55413~55415 / 35621~35623</a></li><li><b>Part A 웹UI 전체 레퍼런스</b> 화면 {total_screens}장 · 설정 항목 {len(PINCHECK)}개</li>{''.join(toc)}<li><b>Part B 서버 클라이언트 연동 방법</b> <a href="#b0">0 큰 그림</a> · <a href="#b1">1 서버 설치·저장소</a> · <a href="#b2">2 웹UI 계정</a> · <a href="#b3">3 클라이언트 연동</a> · <a href="#b4">4 정책·Full 백업</a> · <a href="#v-r">복구 테스트 (Full 복구 검증·에러 해결)</a></li><li><b>Appendix</b> <a href="#v-x">호환성 리스트</a></li></ul></div>
+{HUB}</div>
+<div class="view" id="v-a"><h1 class="part" id="partA">Part A · 웹UI 전체 레퍼런스</h1>
+{''.join(parts)}</div>
+<div class="view" id="v-b"><h1 class="part" id="partB">Part B · 서버 클라이언트 연동 방법</h1>
+{PARTB}</div>
+<div class="view" id="v-r"><h1 class="part">복구 테스트 · Full 백업 · 복구 검증</h1>
+{RECOV}</div>
+<div class="view" id="v-x"><h1 class="part">Appendix · 호환성 리스트</h1>
+{APPX}</div>
+</main><div id="lb"><img alt="확대"></div><noscript><style>.view{{display:block}}</style></noscript><script>{JS}</script></html>'''
 
 if OUT.exists():
     shutil.rmtree(OUT)

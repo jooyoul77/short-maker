@@ -256,7 +256,10 @@ REAR_SHOTS = {"rear_01_grub": "r_01_grub.png", "rear_02_menu": "r_02_menu.png", 
 MISSING = []
 _fig = itertools.count(1)
 def fig(asset, cap):
-    return f'<figure class="bf"><img src="assets/{asset}.png" alt="{E(cap)}"><figcaption><b>스샷 {next(_fig)}</b> {E(cap)}</figcaption></figure>'
+    return f'<figure class="bf"><img src="assets/{asset}.png" alt="{E(cap)}" data-full="assets/{asset}.png"><figcaption><b>스샷 {next(_fig)}</b> {E(cap)}</figcaption></figure>'
+def step(n, what, how, asset, cap):
+    return (f'<div class="stp"><div class="sh"><span class="sn">{n}</span><div><p><b>무엇을</b> {what}</p><p><b>어떻게</b> {how}</p></div></div>'
+            + fig(asset, cap) + '</div>')
 def miss(step, what):
     MISSING.append((step, what))
     return f'<div class="bmiss"><b>캡처 없음</b> {E(what)} (추가 캡처 필요 목록 {len(MISSING)}번)</div>'
@@ -264,7 +267,7 @@ def row4(goal, where, cli, web, shots):
     return (f'<div class="four"><div class="c g"><span class="k">① 목표</span>{goal}</div>'
             f'<div class="c w"><span class="k">② 실행 위치 · 명령어</span>{where}</div>'
             f'<div class="c v"><span class="k">③ 실제 확인 방법</span><div class="cw"><div><span class="tag">CLI</span>{cli}</div><div><span class="tag t2">WebUI</span>{web}</div></div></div>'
-            f'<div class="c s"><span class="k">④ 실제 스샷</span><div class="shots">{shots}</div></div></div>')
+            + (f'<div class="c s"><span class="k">④ 실제 스샷</span><div class="shots">{shots}</div></div>' if shots else '') + '</div>')
 
 def flow_svg():
     labels = [("1", "서버 설치", "패키지·방화벽·저장소"), ("2", "웹UI 계정", "계정 생성·로그인"), ("3", "클라이언트 연동", "설치·등록·status"),
@@ -302,11 +305,6 @@ echo 'status director' | sudo bconsole
 ss -tlnp | grep -E ':(80|9101|9102|9103) '"""),
  '<p>브라우저에서 <code>http://192.168.96.20/bareos-webui/</code> 접속. 로그인 입력창 2개와 Login 버튼이 보이면 설치 성공임.</p>',
  fig("00_login", "WebUI 로그인 화면 (Part A 00번과 동일)"))
-_os = tbl(["OS","지원 버전","필수 패키지(서버)","저장소·비고"],[
- ["Rocky / RHEL","8, 9","bareos, bareos-database-postgresql, postgresql-server, bareos-webui-vue, bareos-webui-proxy, httpd, nfs-utils","dnf, EPEL 필요. 방화벽 firewalld"],
- ["Ubuntu","22.04 LTS, 24.04 LTS","bareos, bareos-database-postgresql, postgresql, bareos-webui, apache2, nfs-common","apt, Bareos 공식 저장소 등록 후 설치. 방화벽 ufw"],
- ["Debian","12 (bookworm)","bareos, bareos-database-postgresql, postgresql, bareos-webui, apache2, nfs-common","apt, Bareos 공식 저장소 등록 후 설치"],
-]) + '<p>마이너 버전별 추가 의존성은 패키지 관리자(dnf·apt)가 자동 설치합니다.</p>'
 _s1b = tbl(["저장소","구성","설정 위치"],[
  ["로컬 디스크","Storage Daemon 서버의 /var/lib/bareos/storage 사용. 이 랩 기본값(File 디바이스)","bareos-sd.d/device/FileStorage.conf 의 Archive Device"],
  ["NAS (NFS)","NAS 공유를 서버에 마운트한 뒤 Archive Device 를 마운트 경로로 변경","/etc/fstab 마운트 + bareos 사용자 쓰기 권한"],
@@ -409,10 +407,16 @@ _s5a = row4(
 echo 'list joblog jobid=<번호>' | sudo bconsole   # 마지막 줄 Termination: Restore OK
 sha256sum /tmp/bareos-restore/<경로>/<파일>      # 원본 해시와 대조"""),
  '<p>Jobs 목록에 Type R, Status Successful 행 생성. Job 상세 로그 마지막 줄 <code>Termination: Restore OK</code>.</p>',
- fig("06_restore_client", "Restore 1 · Client 선택") + fig("06_restore_jobmenu", "Restore 2 · 시점 선택") +
- fig("06_restore_tree", "Restore 3 · 파일 트리") + fig("06_restore_files", "Restore 4 · 하위 폴더 파일") +
- fig("06_restore_checked", "Restore 5 · 파일 체크") + fig("06_restore_dest", "Restore 6 · 복구 위치·정책") +
- fig("07_restore_done", "복구 완료 · Job 상세/로그"))
+ "")
+_s5a_steps = ''.join(step(i, w, h, a, c) for i, (w, h, a, c) in enumerate([
+ ("복구할 Client 고르기", "Restore 탭을 열고 Client 드롭다운에서 백업 대상 서버(cli)를 선택", "06_restore_client", "Restore 1 · Client 선택"),
+ ("복구 시점 고르기", "시점 목록에서 삭제 전에 끝난 Job 행을 선택", "06_restore_jobmenu", "Restore 2 · 시점 선택"),
+ ("파일 트리 열기", "트리 최상위에서 대상 폴더를 눌러 하위로 진입", "06_restore_tree", "Restore 3 · 파일 트리"),
+ ("파일 확인", "하위 폴더 목록에서 삭제된 파일 이름을 찾음", "06_restore_files", "Restore 4 · 하위 폴더 파일"),
+ ("복구 대상 체크", "파일 왼쪽 체크박스를 눌러 선택 목록에 추가", "06_restore_checked", "Restore 5 · 파일 체크"),
+ ("복구 위치·정책 지정", "Restore to Client, Where(/tmp/bareos-restore), Replace Policy 입력 후 RESTORE 클릭", "06_restore_dest", "Restore 6 · 복구 위치·정책"),
+ ("결과 확인", "Jobs 상세 로그 마지막 줄 Termination: Restore OK 확인", "07_restore_done", "복구 완료 · Job 상세/로그"),
+], 1))
 _s5b = row4(
  "OS 전체 소실 상황을 ReaR ISO 부팅으로 복구하고 서비스가 올라오는지 확인",
  code("""# [정상 시점, 클라이언트] /etc/rear/local.conf
@@ -432,10 +436,16 @@ Finished recovering your system
 systemctl status bareos-fd
 echo 'status client=cli' | sudo bconsole   # 서버에서 재연결 확인"""),
  '<p>복구 후 서버 WebUI의 Clients 화면에서 해당 클라이언트가 다시 조회되고 Jobs 에서 증분 백업이 재개되면 정상. 대상 디스크 전체가 초기화되며 용량은 원본 이상이어야 함.</p>',
- fig("rear_02_menu", "ReaR GRUB 메뉴 : Recover 선택") + fig("rear_03_boot", "ReaR 부팅 직후 로그인 프롬프트") + fig("rear_05_login", "root 로그인과 rear recover 안내") +
- fig("rear_06_start", "rear -v recover 시작 : 디스크 비교") + fig("rear_07_running", "디스크 레이아웃 재생성") + fig("rear_08_restoring", "백업 복원·부트로더 설치") +
- fig("rear_09_done", "복구 완료 : 프롬프트 복귀") +
- miss("5단계", "rear -v mkbackup 실행·완료 화면 캡처") + miss("5단계", "재부팅 후 서비스 확인(systemctl status / WebUI Clients 재조회) 캡처"))
+ "")
+_s5b_steps = ''.join(step(i, w, h, a, c) for i, (w, h, a, c) in enumerate([
+ ("ReaR 메뉴에서 복구 항목 고르기", "빈 디스크 VM을 ReaR ISO로 부팅하고 방향키로 Recover 항목을 선택한 뒤 Enter", "rear_02_menu", "ReaR GRUB 메뉴 : Recover 선택"),
+ ("부팅 완료 확인", "커널 로그가 끝나고 로그인 프롬프트가 뜰 때까지 대기", "rear_03_boot", "ReaR 부팅 직후 로그인 프롬프트"),
+ ("root 로그인", "root 입력(암호 없음) 후 rear recover 안내 문구 확인", "rear_05_login", "root 로그인과 rear recover 안내"),
+ ("복구 시작", "rear -v recover 실행. 저장된 디스크 레이아웃과 현재 디스크를 비교", "rear_06_start", "rear -v recover 시작 : 디스크 비교"),
+ ("디스크 레이아웃 재생성", "파티션·파일시스템 생성 로그가 끝날 때까지 대기", "rear_07_running", "디스크 레이아웃 재생성"),
+ ("백업 복원·부트로더 설치", "NFS 의 백업 아카이브가 풀리고 GRUB2 가 설치되는 진행률 확인", "rear_08_restoring", "백업 복원·부트로더 설치"),
+ ("복구 완료 확인", "Finished recovering your system 문구 확인 후 ISO 분리, 재부팅", "rear_09_done", "복구 완료 : 프롬프트 복귀"),
+], 1)) + miss("5단계", "rear -v mkbackup 실행·완료 화면 캡처") + miss("5단계", "재부팅 후 서비스 확인(systemctl status / WebUI Clients 재조회) 캡처")
 
 PARTB = f'''
 <section class="screen" id="b0"><h3><span class="fig">0</span>전체 큰 그림 (구성 시나리오)</h3><p class="use">서버 설치 → 웹UI 계정·로그인 → 클라이언트 연동 → 정책·백업 확인(CLI/WebUI) → 파일·OS 복구.</p>
@@ -451,7 +461,7 @@ PARTB = f'''
 
 <section class="screen" id="b1"><h3><span class="fig">1</span>서버 설치·저장소 구성 → 웹UI 로그인 확인</h3><p class="use">패키지, 방화벽, 저장소 3종을 갖춘 뒤 접속 주소로 로그인 화면 확인.</p>
 {_s1}
-<h4>OS별 지원 버전·필수 패키지</h4>{_os}
+<p class="use">OS별 지원 버전·필수 패키지는 상단 메뉴 <a href="#v-x">Appendix (호환성 리스트)</a> 참조.</p>
 <h4>저장소 3종</h4>{_s1b}
 {_s1c}</section>
 
@@ -466,12 +476,36 @@ PARTB = f'''
 <h4>스케줄 구성</h4>{_s4b}
 <h4>Crontab식 예시 5종</h4>{_cron}</section>
 
+'''
+
+RECOV = f'''
 <section class="screen" id="b5"><h3><span class="fig">5</span>복구 (파일 복구 + ReaR OS 베어메탈 복구)</h3><p class="use">파일 단위는 WebUI Restore 마법사, OS 통째 복구는 ReaR.</p>
-<h4>5-1 파일 복구</h4>{_s5a}
-<h4>5-2 ReaR OS 베어메탈 복구</h4>{_s5b}
+<h4>5-1 파일 복구</h4>{_s5a}{_s5a_steps}
+<h4>5-2 ReaR OS 베어메탈 복구</h4>{_s5b}{_s5b_steps}
 {rear_fig}</section>
 
 '''
+APPX = f'''<section class="screen" id="appx"><h3><span class="fig">A</span>호환성 리스트 · OS별 지원 버전 · 패키지</h3><p class="use">지원 버전은 Bareos·ReaR 공식 문서 기준. 마지막 열에 이번 실습(Rocky Linux 9, Bareos 26.0)에서 직접 확인했는지 표기.</p>
+<h4>A-1 서버 (Director · Storage Daemon · WebUI)</h4>
+{tbl(["OS","지원 버전","필수 패키지(서버)","저장소 · 비고","실습 검증"],[
+ ["Rocky / RHEL","8, 9","bareos, bareos-database-postgresql, postgresql-server, bareos-webui-vue, bareos-webui-proxy, httpd, nfs-utils","dnf, EPEL 필요. 방화벽 firewalld","<span class=\"ok\">Rocky 9 검증</span>"],
+ ["Ubuntu","22.04 LTS, 24.04 LTS","bareos, bareos-database-postgresql, postgresql, bareos-webui, apache2, nfs-common","apt, Bareos 공식 저장소 등록 후 설치. 방화벽 ufw","공식 문서 기준, 미실행"],
+ ["Debian","12 (bookworm)","bareos, bareos-database-postgresql, postgresql, bareos-webui, apache2, nfs-common","apt, Bareos 공식 저장소 등록 후 설치","공식 문서 기준, 미실행"],
+])}
+<p>마이너 버전별 추가 의존성은 패키지 관리자(dnf·apt)가 자동 설치함.</p>
+<h4>A-2 클라이언트 (File Daemon)</h4>
+{tbl(["OS","지원 버전","패키지 · 설치 방식","포트","실습 검증"],[
+ ["Rocky / RHEL","8, 9","bareos-filedaemon (dnf)","TCP 9102 인바운드","<span class=\"ok\">Rocky 9 검증</span>"],
+ ["Ubuntu / Debian","Ubuntu 22.04·24.04, Debian 12","bareos-filedaemon (apt, Bareos 공식 저장소)","TCP 9102 인바운드","공식 문서 기준, 미실행"],
+ ["Windows","Windows 10·11, Windows Server","winbareos 설치 파일(.exe). 설치 중 Director 이름·비밀번호 입력","TCP 9102 인바운드","공식 문서 기준, 미실행"],
+])}
+<h4>A-3 ReaR (OS 베어메탈 복구)</h4>
+{tbl(["OS","설정 값","필수 패키지","비고","실습 검증"],[
+ ["Rocky / RHEL 8, 9","OUTPUT=ISO, BACKUP=NETFS, BOOTLOADER=GRUB2","rear, genisoimage, syslinux, nfs-utils","백업 저장소는 서버 NFS 공유(/srv/rear)","<span class=\"ok\">Rocky 9 검증</span>"],
+ ["Ubuntu / Debian","동일 설정 항목","rear, genisoimage, syslinux, nfs-common","패키지 이름과 부트로더 도구가 배포판마다 다름","공식 문서 기준, 미실행"],
+])}
+<p>복구 대상 디스크 용량은 원본 이상이어야 하며 대상 디스크는 전체 초기화됨.</p></section>'''
+
 EXTRA_CSS = """
 .four{display:grid;grid-template-columns:1fr 1.4fr;gap:0;border:1px solid #cfd8d5;margin:14px 0}
 .four .c{padding:12px 14px;border:1px solid #e1e8e5;min-width:0}.four .s{grid-column:1/-1}.four .v{grid-column:1/-1}
@@ -479,7 +513,11 @@ EXTRA_CSS = """
 .four .g .k{background:var(--sage)}.four .v .k{background:var(--blue)}
 .cw{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cw>div{min-width:0}
 .tag{display:inline-block;background:var(--navy);color:#fff;font-weight:700;font-size:12px;padding:1px 10px;margin-bottom:6px}.tag.t2{background:var(--sage)}
-.shots{display:flex;flex-wrap:wrap;gap:12px}.bf{margin:0;width:calc(50% - 6px);border:1px solid #cfd8d5;background:#fff}.bf img{display:block;width:100%;height:auto;max-height:560px;object-fit:cover;object-position:top}
+.shots{display:flex;flex-direction:column;gap:16px}.bf{margin:0;width:100%;border:1px solid #cfd8d5;background:#fff}.bf img{display:block;width:100%;height:auto;cursor:zoom-in}
+.stp{margin:22px 0;padding-top:4px;break-inside:avoid}.stp .sh{display:flex;gap:14px;align-items:flex-start;margin-bottom:10px}.stp .sh p{margin:0 0 2px;font-size:16px}.stp .sh b{color:var(--sage);margin-right:8px}
+.sn{flex:none;width:38px;height:38px;border-radius:50%;background:var(--blue);color:#fff;text-align:center;line-height:38px;font-weight:700;font-size:17px}
+.view{display:none}.view.on{display:block}nav a.cur{background:var(--sage)}
+#lb{display:none;position:fixed;inset:0;z-index:50;background:rgba(20,35,58,.92);overflow:auto;cursor:zoom-out;text-align:center}#lb img{max-width:none;width:auto;margin:24px auto;display:block;border:2px solid #fff}#lb.on{display:block}
 .bf figcaption{padding:6px 10px;font-size:13px;background:var(--mint)}
 .bmiss{width:100%;border:2px dashed var(--blue);background:#F6F3EE;padding:14px;font-size:14px}
 .four pre{margin:0 0 8px}.four table{margin-top:0}
@@ -528,7 +566,7 @@ pre{background:#14233a;color:#e6edf5;padding:14px 16px;overflow:auto;font:13px/1
 @media print{
  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
  body{background:#fff;font-size:10pt}nav,.pbtn{display:none}main{max-width:none;padding:0}
- section.screen{border:0;padding:0;margin:0 0 8mm;break-inside:avoid}.part{break-before:page;margin-top:0}
+ .view{display:block!important}#lb{display:none!important}section.screen{border:0;padding:0;margin:0 0 8mm}.bf{break-inside:avoid}.part{break-before:page;margin-top:0}
  h2.grp{break-after:avoid}h3{break-after:avoid}tr{break-inside:avoid}table{font-size:9pt}th,td{padding:4px 8px}
  pre{white-space:pre-wrap;background:#f1f3f6;color:#111;border:1px solid #ccd}.toc{border:0;padding:0}
 }
@@ -538,22 +576,36 @@ var timers={};
 function hl(el){if(!el)return;el.classList.add('hl');clearTimeout(timers[el.id]);timers[el.id]=setTimeout(function(){el.classList.remove('hl')},2000)}
 function jump(g,n,from){var pin=document.getElementById('p-'+g+'-'+n),row=document.getElementById('r-'+g+'-'+n);
  var t=from==='pin'?row:pin;if(t)t.scrollIntoView({behavior:'smooth',block:'center'});hl(pin);hl(row)}
+var views=[].slice.call(document.querySelectorAll('.view')),navs=[].slice.call(document.querySelectorAll('nav a'));
+function route(){var h=decodeURIComponent(location.hash.slice(1))||'v-overview',t=document.getElementById(h)||views[0];
+ var v=t.classList.contains('view')?t:t.closest('.view');views.forEach(function(x){x.classList.toggle('on',x===v)});
+ navs.forEach(function(a){a.classList.toggle('cur',a.getAttribute('href')==='#'+v.id)});
+ if(t===v)window.scrollTo(0,0);else t.scrollIntoView();}
+window.addEventListener('hashchange',route);route();
+var lb=document.getElementById('lb'),lbi=lb.querySelector('img');
+document.querySelectorAll('.bf img').forEach(function(i){i.addEventListener('click',function(){lbi.src=i.dataset.full||i.src;lb.classList.add('on')})});
+lb.addEventListener('click',function(){lb.classList.remove('on')});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')lb.classList.remove('on')});
 document.querySelectorAll('.pin,.pg').forEach(function(e){e.addEventListener('click',function(){jump(e.dataset.g,e.dataset.n,'pin')})});
 document.querySelectorAll('tr[data-n]').forEach(function(e){e.addEventListener('click',function(){jump(e.dataset.g,e.dataset.n,'row')})});
 '''
 doc = f'''<!doctype html><html lang="ko"><meta charset="utf-8"><title>Bareos · ReaR 운영 매뉴얼 v3 완결판</title>
 <meta name="viewport" content="width=device-width,initial-scale=1"><style>{CSS}</style>
-<nav><a href="#hub">개요</a><a href="#partA">Part A 웹UI</a><a href="#A1">Jobs</a><a href="#A2">Clients</a><a href="#A3">Schedules</a><a href="#A4">Storages</a><a href="#A5">Director</a><a href="#A7">Restore</a><a href="#partB">서버 클라이언트 연동 방법</a></nav>
+<nav><a href="#v-overview">개요</a><a href="#v-a">Part A</a><a href="#v-b">Part B (서버 클라이언트 연동 방법)</a><a href="#v-r">복구 테스트</a><a href="#v-x">Appendix (호환성 리스트)</a></nav>
 <main>
 <button class="pbtn" onclick="window.print()">PDF 인쇄 (A4)</button>
 <h1>Bareos 백업 서버 · ReaR 복구 매뉴얼</h1><p class="lead">v3 완결판 · Bareos 26.0 · Rocky Linux 9 · 2026-12-23</p>
-<div class="toc"><b>구성</b><ul><li><b>개요</b> <a href="#hub">구성도·포트</a></li><li><b>Part A 웹UI 전체 레퍼런스</b> 화면 {total_screens}장</li>{''.join(toc)}<li><b>서버 클라이언트 연동 방법</b> <a href="#b0">0 큰 그림</a> · <a href="#b1">1 서버 설치</a> · <a href="#b2">2 웹UI 계정</a> · <a href="#b3">3 클라이언트</a> · <a href="#b4">4 정책·백업</a> · <a href="#b5">5 복구</a></li></ul></div>
-{hub}
-<h1 class="part" id="partA">Part A · 웹UI 전체 레퍼런스</h1>
-{''.join(parts)}
-<h1 class="part" id="partB">서버 클라이언트 연동 방법</h1>
-{PARTB}
-</main><script>{JS}</script></html>'''
+<div class="view" id="v-overview"><div class="toc"><b>구성</b><ul><li><b>개요</b> <a href="#hub">구성도·포트</a></li><li><b>Part A 웹UI 전체 레퍼런스</b> 화면 {total_screens}장</li>{''.join(toc)}<li><b>서버 클라이언트 연동 방법</b> <a href="#b0">0 큰 그림</a> · <a href="#b1">1 서버 설치</a> · <a href="#b2">2 웹UI 계정</a> · <a href="#b3">3 클라이언트</a> · <a href="#b4">4 정책·백업</a> · <a href="#v-r">복구 테스트</a></li><li><b>Appendix</b> <a href="#v-x">호환성 리스트</a></li></ul></div>
+{hub}</div>
+<div class="view" id="v-a"><h1 class="part" id="partA">Part A · 웹UI 전체 레퍼런스</h1>
+{''.join(parts)}</div>
+<div class="view" id="v-b"><h1 class="part" id="partB">Part B · 서버 클라이언트 연동 방법</h1>
+{PARTB}</div>
+<div class="view" id="v-r"><h1 class="part">복구 테스트 · Full 백업 · 복구 검증</h1>
+{RECOV}</div>
+<div class="view" id="v-x"><h1 class="part">Appendix · 호환성 리스트</h1>
+{APPX}</div>
+</main><div id="lb"><img alt="확대"></div><noscript><style>.view{{display:block}}</style></noscript><script>{JS}</script></html>'''
 
 if OUT.exists():
     shutil.rmtree(OUT)
@@ -571,3 +623,7 @@ _close = sum(1 for i, a in enumerate(PINLOG) for b in PINLOG[i+1:] if a[0] == b[
 print("pin overlaps(<%dpx):" % MIN_DIST, _close)
 print("screens", total_screens, "hub 1, rear 1; pins(incl. hub+rear)", pins_total,
       "shot pins", sum(len(s["pins"]) for s in coords["shots"]))
+BAN = ["니다", "세요", "주의", "권장", "조언", "VNC", "vmrun", "AI", "인공지능"]
+_text_only = re.sub(r"<[^>]+>", " ", doc)
+_ban_hits = {w: _text_only.count(w) for w in BAN if w in _text_only}
+print("금칙어:", _ban_hits or "0건", "| 누락 캡처", len(MISSING))
