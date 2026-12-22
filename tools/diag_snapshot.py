@@ -210,6 +210,15 @@ def maybe_alert(daemons: dict, send=None, state_path: Path | None = None, now: d
     return sent
 
 
+ON_DEMAND = {"ComfyUI"}   # 필요할 때만 켜지는 프로세스: 꺼짐은 정상(DEAD/STALLED 아님)
+
+
+def alive_label(name: str, alive: bool) -> str:
+    if name in ON_DEMAND:
+        return "살아있음(사용 중/유휴 대기)" if alive else "ON_DEMAND(대기 중/꺼짐 정상)"
+    return "살아있음" if alive else "꺼짐"
+
+
 def build(qdir: Path) -> dict:
     alive, logs = liveness(), {k: log_info(v) for k, v in LOGS.items()}
     daemons = daemon_status(alive, logs, pending_counts())
@@ -230,7 +239,7 @@ def to_md(s: dict, llm: str = "") -> str:
     L = [f"# 진단 스냅샷 ({s['generated']})", ""]
     if llm:
         L += ["## 요약(로컬 LLM)", llm, ""]
-    L += ["## 생존"] + [f"- {k}: {'살아있음' if v else '꺼짐'}" for k, v in s["alive"].items()]
+    L += ["## 생존"] + [f"- {k}: {alive_label(k, v)}" for k, v in s["alive"].items()]
     L += ["", "## 데몬 상태(3단)"]
     for k, d in s.get("daemons", {}).items():
         L.append(f"- {k}: {d['state']} (대기 {d['pending']}건, 로그 무갱신 {d['idle_min']}분)"

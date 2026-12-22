@@ -266,6 +266,16 @@ def build_comfy_cmd(portable: Path | None, supports_ck: bool, enabled: bool = Tr
     return f'cd /d "{portable}" && {line} {CK_FLAG}', True
 
 
+def _comfy_idle_check(fh=None) -> None:
+    """COMFY_ONDEMAND=1 일 때만: 유휴 시간이 지났으면 ComfyUI 종료(RAM/VRAM 회수). 절대 raise 안 함."""
+    try:
+        from studio import comfy_ondemand
+        if comfy_ondemand.idle_shutdown() == "stopped":
+            log(f"ComfyUI 유휴 {comfy_ondemand.idle_limit_min():g}분 초과 -> 종료(다음 요청 때 자동 기동)", fh)
+    except Exception as e:
+        log(f"[comfy-idle] 무시: {e}", fh)
+
+
 RESTART_FLAG = LOG_DIR / "restart.flag"
 RESTART_EXIT = 2     # worker_loop.bat 은 종료코드 3 이상이면 루프를 끝내므로, 재시작용은 2 (루프가 15초 뒤 새 코드로 다시 켬)
 
@@ -307,6 +317,7 @@ def comfy_free(timeout: float = 10.0) -> bool:
                                      data=json.dumps({"unload_models": True, "free_memory": True}).encode(),
                                      headers={"Content-Type": "application/json"})
         urllib.request.urlopen(req, timeout=timeout).read()
+        _comfy_touch()
         return True
     except Exception:
         return False
@@ -328,7 +339,16 @@ def _wait_comfy(proc, wait: int) -> bool:
     return False
 
 
+def _comfy_touch() -> None:
+    try:
+        from studio import comfy_ondemand
+        comfy_ondemand.touch()
+    except Exception:
+        pass
+
+
 def ensure_comfy(fh, wait: int = 420) -> None:
+    _comfy_touch()
     if comfy_up():
         return
     if not COMFY_BAT.exists():
@@ -348,6 +368,7 @@ def ensure_comfy(fh, wait: int = 420) -> None:
     proc = _spawn_comfy(cmdline, cf)
     if _wait_comfy(proc, wait if not ck else min(wait, 240)):
         log("ComfyUI 준비됨", fh)
+        _comfy_touch()
         return
     if ck:   # ck-attention 으로 안 떴으면 플래그 없이 다시 (이후엔 계속 플래그 없이)
         log(f"[경고] {CK_FLAG} 로 ComfyUI 가 켜지지 않아 플래그 없이 다시 켭니다 (이후 자동 적용 안 함)", fh)
@@ -2014,6 +2035,8 @@ def run_store(a, q: Path | None, fh) -> int:
                 break
             if not run.keys and check_restart(fh):
                 return RESTART_EXIT
+            if not run.keys:
+                _comfy_idle_check(fh)
             time.sleep(max(a.interval, 60))
     except KeyboardInterrupt:
         log("종료", fh)
@@ -2205,6 +2228,8 @@ def main(argv=None) -> int:
                 break
             if not inflight and not inflight_d and check_restart(fh):   # 실행 중인 task 가 있으면 재시작 보류(끊김 방지)
                 return RESTART_EXIT
+            if not inflight and not inflight_d:
+                _comfy_idle_check(fh)
             time.sleep(a.interval)
     except KeyboardInterrupt:
         log("종료", fh)
