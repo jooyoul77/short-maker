@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #7954684554에서 접수)
+
+[Astryx v2·실전 컴포넌트 풀활용] work/astryx_sample/ 에 UrBackup 실제 캡처+항목 데이터 결합 및 클릭 가능한 정적 빌드 (주열님 요청 #90762)
+
+- **배경**: 1차 `Astryx` 샘플은 가벼운 UI 테스트라 실제 캡처·기능을 다 못 써 본 상태. **애플 스타일 강제하지 말고 `Astryx` 본연의 깨끗한 기본 스타일 + 실제 컴포넌트 풀활용**으로 `urbackup_interactive_guide` 급 정보량을 담아 봅니다. (`Prod`/기존 파일 수정 금지!)
+- **필수 활용 (`@astryxdesign` 실제 컴포넌트)**:
+  1. **사이드바/앱 셸 + 브레드크럼**: 개요 허브 → `Status · Activities · Backups · Statistics · Logs · Settings(전 탭) · OS 복구 · 트러블슈팅` 드릴다운.
+  2. **실제 `UrBackup` 캡처 + `Modal/Dialog` 원본 확대**: `docs/reports/urbackup_manual/` 실제 스크린샷 복사 연결, 클릭 시 크게 확대.
+  3. **검색·필터되는 `Table` + `Badge`(필수/권장/주의)**: 기존 `urbackup_interactive_guide`의 약 120개 설정 항목 데이터를 그대로 이식.
+  4. **트러블슈팅 `Accordion`**, `Server/Client` **`Tabs`**, 기본 포트 흐름 표.
+- **산출물**: `vite build` 결과를 `D:\shorts_preview\astryx_urbackup_v2\` (로컬에서 바로 열기 가능, 또는 `preview_open.bat` 1클릭 실행 포함!) + 스크린샷 2장(`astryx_v2_hub.png`, `astryx_v2_settings.png`) 저장 및 텔레그램 발송. 금칙어·AI 말투 **0건**.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
