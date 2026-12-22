@@ -24,7 +24,26 @@ def test_collect_axes_fills_and_passes():
 
 def test_collect_axes_failures_thin():
     f = {"source": "grounding"}
-    parity.collect_axes(f, "fx", "k", lambda q: {"ok": False})
+    parity.collect_axes(f, "fx", "k", lambda q: {"ok": False}, fallback=None)
+    assert parity.facts_thin(f, "fx")["thin"] is True
+
+
+def _rss(q, limit=8):
+    return {"ok": True, "text": "환율 상승\n달러 강세", "urls": ["https://n/1"]}
+
+
+def test_fallback_rescues_429():
+    f = {"source": "grounding"}
+    fb = lambda q: parity.free_fallback_grounder(q, rss=_rss, gen=lambda p: {"text": "요약", "provider": "groq"})
+    parity.collect_axes(f, "fx", "k", lambda q: {"ok": False, "error": "429"}, fallback=fb)
+    assert parity.facts_thin(f, "fx")["thin"] is False
+    assert f["axes"]["기준값"]["via"] == "free_fallback" and f["axes"]["기준값"]["basis"] == "assumed"
+
+
+def test_fallback_none_stays_thin():
+    f = {"source": "grounding"}
+    fb = lambda q: parity.free_fallback_grounder(q, rss=_rss, gen=lambda p: {"text": "NONE"})
+    parity.collect_axes(f, "fx", "k", lambda q: {"ok": False}, fallback=fb)
     assert parity.facts_thin(f, "fx")["thin"] is True
 
 

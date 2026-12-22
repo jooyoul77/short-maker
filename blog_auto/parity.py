@@ -26,18 +26,65 @@ def _axes(kind: str) -> dict:
     return REQUIRED_AXES.get("fx" if kind in ("fx", "환율") else "econ")
 
 
-def collect_axes(facts: dict, kind: str, keyword: str, grounder) -> dict:
-    """축마다 grounded 검색 1회. facts['axes'][축] = {text, urls, basis, ok}."""
+FALLBACK_PROMPT = ("아래 뉴스 헤드라인(1차 자료)에서 '{q}' 와 조금이라도 관련된 사실(수치·비교·주의점)을 한국어 6줄 이내로 요약한다.\n"
+                   "헤드라인에 없는 수치·사실은 절대 지어내지 않는다. 관련 사실이 하나도 없을 때만 정확히 NONE 만 출력한다.\n\n{lines}")
+
+
+def free_fallback_grounder(query: str, *, rss=None, gen=None, limit: int = 8) -> dict:
+    """무료 폴백: 뉴스 RSS 헤드라인 수집 → 무료 LLM 체인(Groq/NIM/로컬 등)이 헤드라인만으로 구조화.
+
+    근거가 없거나 LLM 이 NONE 이면 ok=False(빈손 잡글 금지). basis 는 항상 assumed(공식 고시 아님).
+    """
+    try:
+        if rss is None:
+            from .facts import news_rss as rss
+        toks = query.split()
+        r = {}
+        for q in dict.fromkeys([query, " ".join(toks[:2]), toks[0] if toks else query]):   # 긴 질의는 RSS 가 빈손 → 점차 짧게
+            r = rss(q, limit=limit) or {}
+            if r.get("ok") and len(str(r.get("text", "")).splitlines()) >= 2:
+                break
+    except Exception:
+        return {"ok": False, "text": "", "urls": [], "error": "rss 실패"}
+    lines = [ln.strip() for ln in str(r.get("text", "")).splitlines() if ln.strip()]
+    if not r.get("ok") or len(lines) < 2:
+        return {"ok": False, "text": "", "urls": [], "error": "rss 자료 부족"}
+    try:
+        if gen is None:
+            from studio import gemini_text
+            gen = lambda p: gemini_text.generate(p, config={"temperature": 0.1, "maxOutputTokens": 1024})  # noqa: E731
+        out = gen(FALLBACK_PROMPT.format(q=query, lines="\n".join(f"- {x}" for x in lines)))
+        text = str((out or {}).get("text") or "").strip()
+    except Exception as e:
+        return {"ok": False, "text": "", "urls": [], "error": f"{type(e).__name__}"[:100]}
+    if not text or text.upper().startswith("NONE"):
+        return {"ok": False, "text": "", "urls": [], "error": "구조화 근거 없음"}
+    return {"ok": True, "text": text, "urls": [u for u in r.get("urls", []) if u][:5], "error": None,
+            "basis": "assumed", "provider": (out or {}).get("provider", "")}
+
+
+def collect_axes(facts: dict, kind: str, keyword: str, grounder, fallback=free_fallback_grounder) -> dict:
+    """축마다 grounded 검색 1회(실패·429 면 무료 폴백 1회). facts['axes'][축] = {text, urls, basis, ok, via}."""
     axes = {}
     for name, q in _axes(kind).items():
+        query = q.format(kw=keyword)
         try:
-            g = grounder(q.format(kw=keyword)) or {}
+            g = grounder(query) or {}
         except Exception:
             g = {}
+        via = "grounded"
+        if not (g.get("ok") and str(g.get("text", "")).strip()) and fallback:
+            try:
+                fb = fallback(query) or {}
+            except Exception:
+                fb = {}
+            if fb.get("ok"):
+                g, via = fb, "free_fallback"
         ok = bool(g.get("ok") and str(g.get("text", "")).strip())
         urls = [u for u in g.get("urls", []) if u][:5]
+        basis = g.get("basis") or ("official" if ok and urls else ("assumed" if ok else ""))
         axes[name] = {"ok": ok, "text": g.get("text", "") if ok else "", "urls": urls,
-                      "basis": "official" if ok and urls else ("assumed" if ok else "")}
+                      "basis": basis if ok else "", "via": via if ok else "", "error": g.get("error") if not ok else None}
     facts["axes"] = axes
     return facts
 
