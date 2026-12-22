@@ -1,0 +1,5 @@
+# 작업 (GitHub 채팅방 댓글 #7959871631에서 접수)
+
+[NSSM `collector_svc_install.ps1` 4줄 관리자 체크 버그 수정 (#92087)] 한글 Windows `관리자: Windows PowerShell 5.1`에서 `IsInRole('Administrator')` 문자열 체크가 `False`로 오판됩니다. `[Security.Principal.WindowsBuiltInRole]::Administrator` enum으로 수정(3개 `.ps1` 공통 확인) 후 `push`해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
