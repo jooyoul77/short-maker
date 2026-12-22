@@ -121,6 +121,50 @@ def send_video(path, caption: str = "", env_path: Path = ENV_PATH, timeout: int 
         return False
 
 
+def send_video_verbose(path, caption: str = "", env_path: Path = ENV_PATH, timeout: int = 300,
+                       sent_path: Path = SENT_PATH) -> dict:
+    """실제 API 응답을 돌려주는 발송(중복 SHA 검사 생략). 토큰은 반환·출력하지 않는다.
+
+    반환: {file, size, http, ok, description, message_id, error}
+    """
+    import urllib.error
+    p = Path(path)
+    info: dict = {"file": p.name, "size": p.stat().st_size if p.is_file() else None,
+                  "http": None, "ok": False, "description": None, "message_id": None, "error": None}
+    tok, cid = _creds(env_path)
+    if not tok or not cid:
+        info["error"] = "no_credentials"
+        return info
+    if not p.is_file():
+        info["error"] = "file_missing"
+        return info
+    is_video = p.suffix.lower() in (".mp4", ".mov", ".m4v")
+    method, field = ("sendVideo", "video") if is_video else ("sendDocument", "document")
+    body, ctype = _multipart(
+        {"chat_id": cid, "caption": (caption or p.name)[:1000], "supports_streaming": "true"}, field, p)
+    req = urllib.request.Request(API.format(token=tok, method=method), data=body,
+                                 headers={"Content-Type": ctype})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            info["http"] = r.status
+            d = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        info["http"] = e.code
+        try:
+            d = json.loads(e.read())
+        except ValueError:
+            d = {}
+    except Exception as e:  # 네트워크 오류
+        info["error"] = type(e).__name__
+        return info
+    info["ok"] = bool(d.get("ok"))
+    info["description"] = d.get("description")
+    info["message_id"] = (d.get("result") or {}).get("message_id")
+    if info["ok"]:
+        _mark_sent(sent_path, _sha256(p), p.name)
+    return info
+
+
 def send_text(text: str, env_path: Path = ENV_PATH) -> bool:
     try:
         tok, cid = _creds(env_path)
@@ -182,5 +226,8 @@ if __name__ == "__main__":
         force = "--force" in args
         for a in (x for x in args if x != "--force"):
             print(Path(a).name, "OK" if send_video(a, force=force) else "SKIP/FAIL")
+    elif cmd == "send-verbose":
+        for a in args:
+            print(json.dumps(send_video_verbose(a), ensure_ascii=False))
     else:
         print(__doc__)
