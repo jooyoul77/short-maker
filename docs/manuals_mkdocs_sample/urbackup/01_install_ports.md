@@ -11,6 +11,7 @@ Server 1대가 Client 의 디스크를 이미지로 받아 저장하는 구성�
 ## 1. 통신·포트 구성도
 
 ```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Pretendard, -apple-system, Malgun Gothic, sans-serif","fontSize":"14px","background":"#FFFFFF","primaryColor":"#F5F5F7","primaryBorderColor":"#86868B","primaryTextColor":"#1D1D1F","secondaryColor":"#F5F5F7","tertiaryColor":"#FFFFFF","lineColor":"#86868B","clusterBkg":"#FFFFFF","clusterBorder":"#E5E5E7","edgeLabelBackground":"#FFFFFF","textColor":"#1D1D1F"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":60,"htmlLabels":true}}}%%
 flowchart LR
     B["관리자 PC<br/>웹 브라우저"] -- "TCP 55414 (웹 UI)" --> S
     subgraph S["UrBackup Server 192.168.96.129"]
@@ -21,6 +22,11 @@ flowchart LR
     subgraph C["UrBackup Client 192.168.96.130"]
         CB["Client 서비스<br/>35621·35623"]
     end
+    classDef box fill:#F5F5F7,stroke:#86868B,stroke-width:1px,color:#1D1D1F
+    classDef pt fill:#FFFFFF,stroke:#0071E3,stroke-width:1px,color:#1D1D1F
+    class W,ST,CB,B box
+    style S fill:#FFFFFF,stroke:#0071E3,stroke-width:1px
+    style C fill:#FFFFFF,stroke:#86868B,stroke-width:1px
     S -- "UDP 35622 탐색(브로드캐스트)" --> C
     S -- "TCP 35623 명령" --> C
     C -- "TCP 35621 이미지 전송" --> S
@@ -95,7 +101,10 @@ http://192.168.96.129:55414
 
 Status 화면에서 Client 행이 **Online** 이면 정상입니다. 이미지를 클릭하면 원본 크기로 확대됩니다.
 
-![Status 화면 — Client 가 Online 인지 확인](img/s1_01_status_before.png){ loading=lazy }
+<figure markdown="span">
+  ![Status 화면 — Client 가 Online 인지 확인](img/s1_01_status_before.png){ loading=lazy }
+  <figcaption>Status 화면 — Client 가 Online 인지 확인</figcaption>
+</figure>
 
 - [x] Server 서비스 기동
 - [x] 웹 UI 접속 (55414)
