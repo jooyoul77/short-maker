@@ -84,3 +84,6 @@ chat/worker.log
 /shared_assets
 tmp_ctxmode/
 studio/.telegram_sent.json
+
+# urbk VM local settings (no commit)
+/.env.local
