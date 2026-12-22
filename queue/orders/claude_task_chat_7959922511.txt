@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #7959922511에서 접수)
+
+[NSSM 서비스화 2단계 — `streamlit` (`LocalService`) 스크립트 3종 준비] (주열님 #92119)
+
+- **배경**: 1단계 `ShortsCollector`가 주열님 PC에서 `STATE 4 RUNNING · stderr 0바이트`로 개통 성공!
+- **요청 (`scripts/services/streamlit_svc_{install,verify,rollback}.ps1` 3종, 실행 중 프로세스 무변경!)**:
+  1. `collector_svc_*.ps1`과 동일한 구조 + **UTF-8 with BOM 필수** + **`[Security.Principal.WindowsBuiltInRole]::Administrator` enum 필수** + `PS5.1` 파서 통과 검증 완료 후 `push`.
+  2. 서비스명 `ShortsStreamlit` (`LocalService`), 로그 `D:\_scratch\logs\streamlit\`.
+  3. 주열님이 관리자 PowerShell에 붙여넣을 1줄 명령 + 1초 롤백 명령을 완료 보고에 적어 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
