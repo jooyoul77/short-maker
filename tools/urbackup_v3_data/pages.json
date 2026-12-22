@@ -1,0 +1,3195 @@
+{
+ "home": {
+  "id": "home",
+  "title": "UrBackup 웹 운영 가이드",
+  "nav": "Overview",
+  "group": "",
+  "lead": "Server 2.5.39 기준. 웹 화면 전 메뉴를 화면 캡처와 함께 항목 단위로 정리. 설정값은 모두 의미 · 기본값 · 권장값 · 주의점 순서.",
+  "hub": true,
+  "blocks": [],
+  "itemCount": 0
+ },
+ "status": {
+  "id": "status",
+  "title": "Status",
+  "nav": "Status",
+  "group": "Status",
+  "lead": "접속하면 처음 보이는 화면임. 서버가 아는 모든 클라이언트의 현재 상태와, 서버가 스스로 발견한 문제(경고 배너)가 한곳에 모임. 매일 점검의 출발점임.",
+  "hub": false,
+  "blocks": [
+   {
+    "t": "dl",
+    "rows": [
+     [
+      "주소",
+      "<code>http://서버IP:55414/</code> → 상단 메뉴 첫 번째 Status"
+     ],
+     [
+      "용도",
+      "클라이언트 온라인 여부, 마지막 파일·이미지 백업 시각, 백업 상태 판정, 서버 경고 확인"
+     ],
+     [
+      "권한",
+      "로그인 사용자에게 <code>status</code> 권한이 있어야 보임"
+     ],
+     [
+      "관련",
+      "<a href=\"#/status-add\">Add new client</a> · <a href=\"#/cs-alerts\">Alerts 기준</a> · <a href=\"#/activities\">Activities</a>"
+     ]
+    ]
+   },
+   {
+    "t": "h2",
+    "x": "화면 읽는 법"
+   },
+   {
+    "t": "shot",
+    "src": "assets/01_status.png",
+    "cap": "Status — 경고 배너 3종과 클라이언트 표",
+    "items": [
+     {
+      "id": "status-0",
+      "page": "status",
+      "pageTitle": "Status",
+      "shot": "Status — 경고 배너 3종과 클라이언트 표",
+      "ui": "경고 배너: dos_names_created",
+      "mean": "백업 저장소 볼륨에서 8.3 짧은 이름 생성이 켜져 있다는 경고임. 파일마다 짧은 이름이 추가로 만들어져 속도가 떨어지고 일부 경로에서 문제를 일으킴. 배너 안의 명령을 관리자 권한 프롬프트에서 실행함.",
+      "def": "표시됨(Windows 서버 기본)",
+      "rec": "<code>fsutil 8dot3name set C: 1</code> 실행 후 배너 소멸 확인",
+      "warn": "<b>Stop showing this error</b> 링크는 경고만 숨김. 원인 해결이 아님. 저장소가 C: 가 아니면 드라이브 글자를 바꿔 실행함.",
+      "level": "권장"
+     },
+     {
+      "id": "status-1",
+      "page": "status",
+      "pageTitle": "Status",
+      "shot": "Status — 경고 배너 3종과 클라이언트 표",
+      "ui": "경고 배너: No admin user created yet",
+      "mean": "웹 관리자 계정이 없어 누구나 설정을 바꿀 수 있는 상태라는 경고임. <b>Go to user settings</b> 로 바로 Users 탭에 감.",
+      "def": "관리자 계정 없음 → 경고",
+      "rec": "설치 직후 가장 먼저 관리자 1명 생성",
+      "warn": "계정을 만들기 전까지는 같은 망의 누구든 백업 삭제·설정 변경이 가능함. 실운영 전 반드시 해소.",
+      "level": "필수"
+     },
+     {
+      "id": "status-2",
+      "page": "status",
+      "pageTitle": "Status",
+      "shot": "Status — 경고 배너 3종과 클라이언트 표",
+      "ui": "경고 배너: 실시간 바이러스 검사",
+      "mean": "서버 임시 경로(<code>\\\\?\\C:\\urbackup_store\\urbackup_tmp_files</code>)에서 백신 실시간 검사가 감지됐다는 경고임. 받는 중인 백업 파일을 백신이 열면서 백업이 실패하거나 느려짐.",
+      "def": "백신이 켜져 있으면 표시",
+      "rec": "백신 예외에 저장소 전체와 위 임시 경로 추가",
+      "warn": "백신을 통째로 끄지 말고 <b>경로 제외</b>로 처리함. 예외를 넣기 전까지 이미지 백업이 간헐 실패할 수 있음.",
+      "level": "주의"
+     },
+     {
+      "id": "status-3",
+      "page": "status",
+      "pageTitle": "Status",
+      "shot": "Status — 경고 배너 3종과 클라이언트 표",
+      "ui": "Search · Show entries",
+      "mean": "표 검색 상자와 한 번에 보여줄 행 수(10/25/50/100).",
+      "def": "25",
+      "rec": "클라이언트가 많으면 100",
+      "warn": "검색은 표에 로드된 행 안에서만 동작함.",
+      "x": 1240,
+      "level": "권장"
+     },
+     {
+      "id": "status-4",
+      "page": "status",
+      "pageTitle": "Status",
+      "shot": "Status — 경고 배너 3종과 클라이언트 표",
+      "ui": "표 헤더(컬럼)",
+      "mean": "<b>Computer name</b> 클라이언트 이름 · <b>Online</b> 현재 연결 여부 · <b>Last seen</b> 마지막 통신 · <b>Last file backup</b> / <b>Last image backup</b> 마지막 성공 시각 · <b>File backup status</b> / <b>Image backup status</b> 판정(Ok · Disabled · Not ok 등).",
+      "def": "—",
+      "rec": "헤더 클릭 정렬로 상태 나쁜 행을 위로 올려 확인",
+      "warn": "이 랩 화면은 Ok · Disabled 가 녹색임. 녹색이 아닌 행(주황·빨강)만 골라서 보면 됨. 파일 백업 Disabled 는 의도한 설정(이미지만 운영)일 수 있음.",
+      "x": 1240,
+      "level": "권장"
+     },
+     {
+      "id": "status-5",
+      "page": "status",
+      "pageTitle": "Status",
+      "shot": "Status — 경고 배너 3종과 클라이언트 표",
+      "ui": "Show/hide columns · Copy · CSV · Print",
+      "mean": "표 컬럼 표시 토글과 내보내기(클립보드 복사, CSV 저장, 인쇄).",
+      "def": "전체 표시",
+      "rec": "월간 보고서는 CSV 로 저장해 보관",
+      "warn": "CSV 는 현재 필터·정렬이 적용된 행만 내보냄. <b>Show all clients</b> 를 먼저 눌러 전체를 띄움.",
+      "x": 1240,
+      "level": "권장"
+     },
+     {
+      "id": "status-6",
+      "page": "status",
+      "pageTitle": "Status",
+      "shot": "Status — 경고 배너 3종과 클라이언트 표",
+      "ui": "클라이언트 행 · 행 메뉴",
+      "mean": "체크박스로 선택하고, 왼쪽 ▾ 메뉴에서 해당 클라이언트의 백업 시작(Full/Incremental, File/Image)·설정·삭제 같은 개별 작업을 함.",
+      "def": "Online: 클라이언트 서비스 연결 시 Yes",
+      "rec": "수동 백업은 업무 시간 외에 시작",
+      "warn": "이 랩 스크린샷 시점은 Online = No(클라이언트 전원 꺼짐 상태)임. Offline 이면 Last seen 부터 확인함.",
+      "x": 40,
+      "level": "권장"
+     },
+     {
+      "id": "status-7",
+      "page": "status",
+      "pageTitle": "Status",
+      "shot": "Status — 경고 배너 3종과 클라이언트 표",
+      "ui": "하단 버튼 줄",
+      "mean": "<b>Show all clients</b> 숨김 포함 전체 표시 · <b>Select all / none</b> · <b>Remove selected</b> 클라이언트 제거 · <b>With Selected</b> 선택 항목 일괄 작업 · <b>Download client for Windows / Linux</b> 설치 파일 받기 · <b>Add new client</b> 등록 화면.",
+      "def": "—",
+      "rec": "설치 파일은 여기서 받은 것을 사용(서버 버전과 일치)",
+      "warn": "<b>Remove selected</b> 는 클라이언트와 그 백업 전체를 지움. 되돌릴 수 없으니 선택 상태를 한 번 더 확인함.",
+      "x": 1060,
+      "level": "권장"
+     }
+    ]
+   },
+   {
+    "t": "h2",
+    "x": "상태 값 판정 기준"
+   },
+   {
+    "t": "tbl",
+    "head": [
+     "값",
+     "의미",
+     "조치"
+    ],
+    "rows": [
+     [
+      "Ok",
+      "마지막 성공 백업이 <a href=\"#/cs-alerts\">Alerts</a> 의 허용 주기(주기 × 3) 안에 있음",
+      "없음"
+     ],
+     [
+      "Not ok",
+      "허용 주기를 넘김. 클라이언트 꺼짐, 백업 창 밖, 용량 부족, 실패 반복 중 하나",
+      "Last seen → Logs 의 Error 순서로 확인"
+     ],
+     [
+      "Disabled",
+      "해당 백업 종류가 이 클라이언트에서 꺼져 있음(주기 Disable 체크)",
+      "의도한 것인지 <a href=\"#/cs-file\">File Backups</a> 탭에서 확인"
+     ],
+     [
+      "Online = No",
+      "서버가 클라이언트 서비스에 닿지 못함",
+      "PC 전원 → <code>UrBackupClientBackend</code> 서비스 → 방화벽 35621/TCP"
+     ]
+    ]
+   },
+   {
+    "t": "note",
+    "k": "w",
+    "x": "<b>운영 팁</b> 아침 점검은 표 전체를 읽지 않고 <b>Image backup status</b> 헤더를 눌러 Ok 가 아닌 행이 위로 오게 정렬하면 10초면 끝남."
+   }
+  ],
+  "itemCount": 8
+ },
+ "status-add": {
+  "id": "status-add",
+  "title": "Add new client",
+  "nav": "Add new client",
+  "group": "Status",
+  "lead": "Status 하단 <b>Add new client</b> 버튼으로 들어오는 등록 화면임. 같은 망의 PC 는 설치만 하면 자동 발견되므로 이 화면이 필요 없고, 다른 대역·외부 PC 를 붙일 때 씀.",
+  "hub": false,
+  "blocks": [
+   {
+    "t": "shot",
+    "src": "assets/11_add_new_client.png",
+    "cap": "Add client — 두 가지 등록 방식",
+    "items": [
+     {
+      "id": "status-add-0",
+      "page": "status-add",
+      "pageTitle": "Add new client",
+      "shot": "Add client — 두 가지 등록 방식",
+      "ui": "안내 상자 · 서버 식별자",
+      "mean": "서버 고유 식별자(identity)와 <code>fingerprint</code> 한 줄을 보여줌. 클라이언트가 여러 백업 서버를 쓸 때 어느 서버를 신뢰할지 정하는 값임.",
+      "def": "서버마다 고유값",
+      "rec": "클라이언트의 <code>server_idents.txt</code> 에 표시된 줄을 추가(여러 서버 사용 시)",
+      "warn": "식별자·지문은 서버를 구분하는 값임. 문서·메신저에 올릴 때는 가려서 공유함.",
+      "level": "권장"
+     },
+     {
+      "id": "status-add-1",
+      "page": "status-add",
+      "pageTitle": "Add new client",
+      "shot": "Add client — 두 가지 등록 방식",
+      "ui": "Add new Internet/active client",
+      "mean": "클라이언트가 서버로 접속하는 방식(인터넷/액티브)으로 새 클라이언트를 등록하는 선택지임.",
+      "def": "선택됨",
+      "rec": "사무실 밖 PC·다른 대역 PC 에 사용",
+      "warn": "이 방식은 클라이언트 쪽에서 서버 주소와 인증 키를 입력해야 연결됨.",
+      "level": "권장"
+     },
+     {
+      "id": "status-add-2",
+      "page": "status-add",
+      "pageTitle": "Add new client",
+      "shot": "Add client — 두 가지 등록 방식",
+      "ui": "Name of new Internet/active client",
+      "mean": "새 클라이언트 이름. 설치 후 클라이언트가 이 이름으로 접속함.",
+      "def": "빈칸",
+      "rec": "호스트명과 같게(예: <code>ACC-PC-01</code>)",
+      "warn": "이름은 중복 불가임. 나중에 이름을 바꾸면 새 클라이언트로 인식되어 백업이 이어지지 않음.",
+      "level": "주의"
+     },
+     {
+      "id": "status-add-3",
+      "page": "status-add",
+      "pageTitle": "Add new client",
+      "shot": "Add client — 두 가지 등록 방식",
+      "ui": "Server URL clients connect to",
+      "mean": "클라이언트가 접속할 서버 주소. 웹소켓 형식임.",
+      "def": "<code>ws://서버IP:55414/socket</code> (회색 안내값)",
+      "rec": "외부 접속은 도메인 + TLS 종단 뒤 주소로 교체",
+      "warn": "평문 <code>ws://</code> 를 인터넷에 직접 열지 않음. 역방향 프록시에서 TLS 를 종단함.",
+      "level": "권장"
+     },
+     {
+      "id": "status-add-4",
+      "page": "status-add",
+      "pageTitle": "Add new client",
+      "shot": "Add client — 두 가지 등록 방식",
+      "ui": "Discover new local/passive client across networks",
+      "mean": "서버가 다른 대역의 PC 를 <b>직접 찾아가는</b> 방식(로컬/패시브). 브로드캐스트가 막힌 망에서 사용함.",
+      "def": "선택 안 됨",
+      "rec": "VLAN 이 나뉜 사무실에서 사용",
+      "warn": "서버에서 클라이언트 35621/TCP 로 나갈 수 있어야 함.",
+      "level": "권장"
+     },
+     {
+      "id": "status-add-5",
+      "page": "status-add",
+      "pageTitle": "Add new client",
+      "shot": "Add client — 두 가지 등록 방식",
+      "ui": "IP/hostname of client to be discovered",
+      "mean": "찾아갈 클라이언트의 IP 또는 호스트명.",
+      "def": "빈칸",
+      "rec": "고정 IP 또는 DNS 이름",
+      "warn": "DHCP 로 바뀌는 IP 를 넣으면 이후 연결이 끊김.",
+      "level": "권장"
+     },
+     {
+      "id": "status-add-6",
+      "page": "status-add",
+      "pageTitle": "Add new client",
+      "shot": "Add client — 두 가지 등록 방식",
+      "ui": "Cancel · Add client",
+      "mean": "입력을 취소하거나 등록을 확정함.",
+      "def": "—",
+      "rec": "등록 후 클라이언트 설치 → 1~2분 내 Status 에 Online 확인",
+      "warn": "등록만으로는 백업되지 않음. 대상 PC 에 클라이언트를 설치해야 함.",
+      "x": 330,
+      "level": "권장"
+     }
+    ]
+   },
+   {
+    "t": "h2",
+    "x": "클라이언트 설치 순서"
+   },
+   {
+    "t": "steps",
+    "items": [
+     [
+      "Status 하단 <b>Download client for Windows</b> 로 설치 파일 받기",
+      "서버 버전(2.5.x)과 같은 계열을 씀."
+     ],
+     [
+      "대상 PC 에서 관리자 권한으로 실행",
+      "볼륨 섀도 복사(VSS) 서비스가 켜져 있어야 이미지 백업이 됨."
+     ],
+     [
+      "같은 망이면 1~2분 기다리기, 다른 망이면 이 화면에서 등록",
+      "자동 발견은 UDP 브로드캐스트(35622/35623)를 씀."
+     ],
+     [
+      "Status 에서 Online 확인 후 <a href=\"#/cs-image\">Image Backups</a> 탭 점검",
+      "이미지 대상 볼륨 글자가 올바른지 확인함."
+     ]
+    ]
+   }
+  ],
+  "itemCount": 7
+ },
+ "activities": {
+  "id": "activities",
+  "title": "Activities",
+  "nav": "Activities",
+  "group": "",
+  "lead": "지금 도는 작업과 최근 끝난 작업을 시간순으로 보여줌. 백업을 손으로 시작한 뒤 진행을 보거나, 어젯밤 작업이 실제로 돌았는지 확인할 때 씀.",
+  "hub": false,
+  "blocks": [
+   {
+    "t": "shot",
+    "src": "assets/02_activities.png",
+    "cap": "Activities — 진행 중 작업 + 최근 작업",
+    "items": [
+     {
+      "id": "activities-0",
+      "page": "activities",
+      "pageTitle": "Activities",
+      "shot": "Activities — 진행 중 작업 + 최근 작업",
+      "ui": "Activities (진행 중)",
+      "mean": "지금 실행 중인 백업·복구의 목록. 컬럼은 <b>Computer name · Action · Details · Progress · Files in queue</b> 임. 진행 중이면 행마다 진행률과 중지(Stop) 버튼이 붙음.",
+      "def": "작업 없으면 “No activities”",
+      "rec": "수동 백업 직후 이 화면으로 와서 Progress 확인",
+      "warn": "<b>Stop</b> 은 해당 백업을 불완전 종료시킴. 다음 주기에 처음부터 다시 돔. 꼭 필요할 때만 누름.",
+      "level": "필수"
+     },
+     {
+      "id": "activities-1",
+      "page": "activities",
+      "pageTitle": "Activities",
+      "shot": "Activities — 진행 중 작업 + 최근 작업",
+      "ui": "Last activities 표 머리",
+      "mean": "최근 완료 작업 표. 컬럼은 <b>ID · Computer name · Action · Details · Starting time · Required time · Used Storage</b>. 최신 순임.",
+      "def": "최근 작업 일정 수만 표시",
+      "rec": "실패·0바이트 작업이 반복되는지 Used Storage 로 감시",
+      "warn": "ID 는 작업 종류별 번호라 서로 겹침(복구 1·2·3 과 삭제 1·2·3 이 함께 보임). 정렬 기준으로 쓰지 말고 시각을 봄.",
+      "level": "주의"
+     },
+     {
+      "id": "activities-2",
+      "page": "activities",
+      "pageTitle": "Activities",
+      "shot": "Activities — 진행 중 작업 + 최근 작업",
+      "ui": "Image restore (볼륨별)",
+      "mean": "복구 부팅 환경에서 이미지를 되돌린 기록임. 볼륨별로 한 줄씩 남음(<code>C:</code> · <code>SYSVOL</code> · <code>ESP</code>).",
+      "def": "복구를 했을 때만 생김",
+      "rec": "복구 후 이 기록으로 시작 시각과 소요 시간 남기기",
+      "warn": "이 랩의 복구는 C: 2분, 시스템 볼륨 1분, ESP 1분이었음. 실제 PC 는 용량에 비례해 늘어남.",
+      "x": 1240,
+      "level": "권장"
+     },
+     {
+      "id": "activities-3",
+      "page": "activities",
+      "pageTitle": "Activities",
+      "shot": "Activities — 진행 중 작업 + 최근 작업",
+      "ui": "Deleting full image backup",
+      "mean": "보관 개수 초과·용량 정리로 오래된 이미지를 지운 기록. Used Storage 가 음수(예: -8.98 GB)로 나옴.",
+      "def": "정리 창(Cleanup)에서 자동 실행",
+      "rec": "삭제 용량 합계를 월말 통계와 대조",
+      "warn": "음수 용량은 오류가 아니라 <b>확보된 용량</b>임. 이 목록에서 최신 백업이 지워졌다면 보관 설정이 너무 작은 것임.",
+      "x": 1240,
+      "level": "주의"
+     },
+     {
+      "id": "activities-4",
+      "page": "activities",
+      "pageTitle": "Activities",
+      "shot": "Activities — 진행 중 작업 + 최근 작업",
+      "ui": "Full image backup",
+      "mean": "성공한 전체 이미지 백업. Details 에 볼륨(<code>C:</code>), Required time 에 소요 시간, Used Storage 에 실제 증가 용량이 찍힘.",
+      "def": "주기(기본 14일)마다 1회",
+      "rec": "소요 시간이 갑자기 길어지면 디스크·네트워크 병목 의심",
+      "warn": "이 랩 값: 4.79 GB, 2분. 용량은 압축 VHD 기준 실사용만큼임.",
+      "x": 1240,
+      "level": "권장"
+     }
+    ]
+   },
+   {
+    "t": "h2",
+    "x": "수동 백업 실행 흐름 (실측 화면)"
+   },
+   {
+    "t": "gallery",
+    "items": [
+     [
+      "s3_01_running_start.png",
+      "① 백업 시작 직후: 진행 표시가 뜸"
+     ],
+     [
+      "s3_02_running.png",
+      "② 진행 중: Progress 와 남은 파일 수"
+     ],
+     [
+      "s3_06_done.png",
+      "③ 완료 후 Last activities 에 기록"
+     ],
+     [
+      "s3_08_status_after.png",
+      "④ Status 로 돌아와 Last image backup 갱신"
+     ]
+    ]
+   },
+   {
+    "t": "note",
+    "k": "i",
+    "x": "<b>읽는 순서</b> Activities 에서 “시작했는가” → Logs 에서 “왜 실패했는가” → Statistics 에서 “얼마나 쌓이는가” 순으로 봄."
+   }
+  ],
+  "itemCount": 5
+ },
+ "backups": {
+  "id": "backups",
+  "title": "Backups",
+  "nav": "Backups",
+  "group": "",
+  "lead": "클라이언트별 백업 이력에 들어가서 파일을 내려받거나, 이미지를 지우는 화면임. 파일 단위 복구는 이 메뉴에서 끝남.",
+  "hub": false,
+  "blocks": [
+   {
+    "t": "h2",
+    "x": "1단계 — 클라이언트 선택"
+   },
+   {
+    "t": "shot",
+    "src": "assets/03_backups.png",
+    "cap": "Backups — 클라이언트 목록",
+    "items": [
+     {
+      "id": "backups-0",
+      "page": "backups",
+      "pageTitle": "Backups",
+      "shot": "Backups — 클라이언트 목록",
+      "ui": "Clients 표",
+      "mean": "백업이 있는 클라이언트 목록. <b>Computer name</b> 과 <b>Last file backup</b> 이 보임. 이름을 누르면 그 클라이언트의 백업 이력으로 들어감.",
+      "def": "클라이언트당 1행",
+      "rec": "복구 요청이 오면 이름부터 클릭",
+      "warn": "이미지만 쓰는 구성이면 Last file backup 은 오래된 값이 정상임.",
+      "level": "권장"
+     }
+    ]
+   },
+   {
+    "t": "h2",
+    "x": "2단계 — 파일·이미지 백업 이력"
+   },
+   {
+    "t": "shot",
+    "src": "assets/s3_07_image_backups.png",
+    "cap": "Backups → Client (ID: 1) — File backups / Image backups",
+    "items": [
+     {
+      "id": "backups-1",
+      "page": "backups",
+      "pageTitle": "Backups",
+      "shot": "Backups → Client (ID: 1) — File backups / Image backups",
+      "ui": "브레드크럼 Clients > Client",
+      "mean": "상위 목록으로 돌아가는 경로. 클라이언트 번호(ID)가 함께 표시됨.",
+      "def": "—",
+      "rec": "—",
+      "warn": "ID 는 서버 내부 번호이며 클라이언트 이름이 바뀌면 달라질 수 있음.",
+      "x": 330,
+      "level": "권장"
+     },
+     {
+      "id": "backups-2",
+      "page": "backups",
+      "pageTitle": "Backups",
+      "shot": "Backups → Client (ID: 1) — File backups / Image backups",
+      "ui": "File backups 표",
+      "mean": "파일 백업 이력. <b>Backup time · Backup ID · Incremental · Size · Archived · Actions</b>. 행을 누르면 폴더 트리에서 파일 단위로 내려받거나 되돌릴 수 있음.",
+      "def": "파일 백업을 끈 구성에서도 Full 1건(21 바이트)이 남을 수 있음",
+      "rec": "파일 복구는 “원 위치 복구” 대신 다른 경로로 내려받아 비교 후 반영",
+      "warn": "원 위치 복구는 현재 파일을 덮어씀.",
+      "x": 1160,
+      "level": "주의"
+     },
+     {
+      "id": "backups-3",
+      "page": "backups",
+      "pageTitle": "Backups",
+      "shot": "Backups → Client (ID: 1) — File backups / Image backups",
+      "ui": "Image backups 표",
+      "mean": "이미지 백업 이력. <b>Backup time · Volume · Incremental · Size · Archived · Actions</b>. 한 번의 이미지 백업이 <code>C:</code> · <code>ESP</code> · <code>SYSVOL</code> 세 줄로 나뉨.",
+      "def": "볼륨 3줄이 같은 시각",
+      "rec": "복구 대상 시각이 세 볼륨에 모두 있는지 확인",
+      "warn": "한 볼륨이라도 실패하면 완전 복구가 안 됨. 시각이 같은 세 줄이 모두 있어야 함.",
+      "x": 1160,
+      "level": "주의"
+     },
+     {
+      "id": "backups-4",
+      "page": "backups",
+      "pageTitle": "Backups",
+      "shot": "Backups → Client (ID: 1) — File backups / Image backups",
+      "ui": "Archived 체크",
+      "mean": "체크하면 자동 삭제 대상에서 제외(보관 지정)됨. 이름 옆 <b>?</b> 로 설명이 열림.",
+      "def": "해제",
+      "rec": "변경 전·감사 직전 시점에만 체크",
+      "warn": "체크한 백업은 용량을 계속 차지함. <a href=\"#/cs-archive\">Archive</a> 규칙과 별개로 수동 보관됨.",
+      "x": 900,
+      "level": "권장"
+     },
+     {
+      "id": "backups-5",
+      "page": "backups",
+      "pageTitle": "Backups",
+      "shot": "Backups → Client (ID: 1) — File backups / Image backups",
+      "ui": "Delete (Actions)",
+      "mean": "해당 이미지를 삭제 예정으로 표시함. 한 번 더 확인 후 지움. 용량이 급하면 <b>Delete now</b> 로 즉시 삭제.",
+      "def": "—",
+      "rec": "용량 확보 목적이 아니면 누르지 않음",
+      "warn": "삭제는 되돌릴 수 없음. 최신 이미지는 지우지 않음.",
+      "x": 1130,
+      "level": "주의"
+     }
+    ]
+   },
+   {
+    "t": "h2",
+    "x": "활용 시나리오"
+   },
+   {
+    "t": "tbl",
+    "head": [
+     "상황",
+     "경로",
+     "유의"
+    ],
+    "rows": [
+     [
+      "실수로 지운 파일 1~2개",
+      "Backups → 클라이언트 → File backups → 시점 선택 → 파일 다운로드",
+      "폴더는 ZIP 으로 받을 수 있음"
+     ],
+     [
+      "PC 전체 복구",
+      "<a href=\"#/restore\">OS 이미지 복구</a> (복구 부팅 환경)",
+      "웹에서는 이미지를 VHD 로 받을 수도 있으나, 통째 복구는 복구 환경이 정석"
+     ],
+     [
+      "저장소 용량 확보",
+      "오래된 이미지 Delete → Delete now",
+      "삭제 후 <a href=\"#/statistics\">Statistics</a> 반영은 하루 뒤"
+     ]
+    ]
+   }
+  ],
+  "itemCount": 6
+ },
+ "statistics": {
+  "id": "statistics",
+  "title": "Statistics",
+  "nav": "Statistics",
+  "group": "",
+  "lead": "저장소가 얼마나 쌓이는지 보는 화면임. 장애 대응이 아니라 <b>증설 시점을 정하는 용도</b>임.",
+  "hub": false,
+  "blocks": [
+   {
+    "t": "shot",
+    "src": "assets/05_statistics.png",
+    "cap": "Statistics — 사용량 그래프와 클라이언트별 표",
+    "items": [
+     {
+      "id": "statistics-0",
+      "page": "statistics",
+      "pageTitle": "Statistics",
+      "shot": "Statistics — 사용량 그래프와 클라이언트별 표",
+      "ui": "Overview · Clients 버튼",
+      "mean": "위쪽 두 컨트롤. <b>Overview</b> 는 서버 전체 합산, <b>Clients</b> 드롭다운은 클라이언트 하나만 골라 그 사용량을 봄.",
+      "def": "Overview",
+      "rec": "용량이 늘어난 원인을 찾을 때 Clients 로 좁힘",
+      "warn": "그래프는 하루 1회 갱신됨. 방금 한 백업은 바로 안 보임.",
+      "x": 250,
+      "level": "권장"
+     },
+     {
+      "id": "statistics-1",
+      "page": "statistics",
+      "pageTitle": "Statistics",
+      "shot": "Statistics — 사용량 그래프와 클라이언트별 표",
+      "ui": "Storage usage 그래프",
+      "mean": "저장소 사용량의 시간별 추이(선 그래프). 이 랩은 5.2 GB 부근에서 완만히 증가함.",
+      "def": "기본 보기: day",
+      "rec": "월말 캡처로 증가 속도 기록",
+      "warn": "세로축 눈금이 같은 값으로 반복 표시될 수 있음(소규모일 때). 값은 표를 기준으로 읽음.",
+      "x": 600,
+      "level": "필수"
+     },
+     {
+      "id": "statistics-2",
+      "page": "statistics",
+      "pageTitle": "Statistics",
+      "shot": "Statistics — 사용량 그래프와 클라이언트별 표",
+      "ui": "day | month | year",
+      "mean": "그래프 집계 단위 전환 링크.",
+      "def": "day",
+      "rec": "추세는 month, 장기 계획은 year",
+      "warn": "처음 며칠은 데이터가 적어 month/year 가 비어 보임.",
+      "x": 1060,
+      "level": "권장"
+     },
+     {
+      "id": "statistics-3",
+      "page": "statistics",
+      "pageTitle": "Statistics",
+      "shot": "Statistics — 사용량 그래프와 클라이언트별 표",
+      "ui": "Backup Statistics 표",
+      "mean": "클라이언트별 <b>Images · Files · All</b> 용량. 이 랩: Images 5.22 GB, Files 21 바이트. Search · Show · Copy/CSV/Print 는 Status 와 같음.",
+      "def": "—",
+      "rec": "CSV 로 월간 보관 후 증감 비교",
+      "warn": "Files 가 작고 Images 가 큰 것은 <b>이미지 전용 운영</b>일 때의 정상 패턴임.",
+      "x": 1200,
+      "level": "권장"
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "k": "g",
+    "x": "<b>증설 판단 공식</b> 월간 증가량 × 앞으로 6개월 &gt; 남은 여유 공간 이면 증설 또는 보관 개수 축소를 검토함. 전역 소프트 쿼터(<a href=\"#/general-server\">95%</a>)에 닿기 전에 움직임."
+   }
+  ],
+  "itemCount": 4
+ },
+ "logs": {
+  "id": "logs",
+  "title": "Logs",
+  "nav": "Logs",
+  "group": "",
+  "lead": "백업이 왜 실패했는지 확인하는 화면임. 백업 한 건마다 오류·경고 개수가 요약되고, 행을 누르면 전체 로그가 열림.",
+  "hub": false,
+  "blocks": [
+   {
+    "t": "shot",
+    "src": "assets/04_logs.png",
+    "cap": "Logs — 필터 · 로그 표 · Live Log · Reports",
+    "items": [
+     {
+      "id": "logs-0",
+      "page": "logs",
+      "pageTitle": "Logs",
+      "shot": "Logs — 필터 · 로그 표 · Live Log · Reports",
+      "ui": "Filter (레벨 + 클라이언트)",
+      "mean": "왼쪽 드롭다운은 표시 레벨(<b>Errors</b> / Warnings / Info 등), 오른쪽은 클라이언트 선택(<b>All clients</b>)임.",
+      "def": "Errors · All clients",
+      "rec": "평소엔 Errors 로 두고, 원인 파악 때 Warnings 까지 확장",
+      "warn": "Errors 로 필터되어 있어 비어 있으면 “이상 없음”이 아니라 “오류 기록 없음”임. 백업이 안 돈 경우는 Activities 도 같이 봄.",
+      "x": 480,
+      "level": "권장"
+     },
+     {
+      "id": "logs-1",
+      "page": "logs",
+      "pageTitle": "Logs",
+      "shot": "Logs — 필터 · 로그 표 · Live Log · Reports",
+      "ui": "Logs 표",
+      "mean": "<b>Computer name · Backup time · Errors · Warnings · Action</b>. 한 줄 = 백업 1건. Action 의 링크로 해당 백업의 상세 로그를 염.",
+      "def": "조건에 맞는 항목 없으면 “No entries for this filter”",
+      "rec": "실패 건은 상세 로그의 마지막 Error 줄부터 읽기",
+      "warn": "로그는 일정 기간 뒤 자동 정리됨. 장애 증빙은 따로 저장함.",
+      "level": "권장"
+     },
+     {
+      "id": "logs-2",
+      "page": "logs",
+      "pageTitle": "Logs",
+      "shot": "Logs — 필터 · 로그 표 · Live Log · Reports",
+      "ui": "Live Log",
+      "mean": "진행 중인 백업의 로그를 실시간으로 봄. 클라이언트를 고르면 현재 진행 로그가 흐름.",
+      "def": "All clients",
+      "rec": "느린 백업의 병목(느린 폴더·재시도)을 볼 때",
+      "warn": "창을 닫으면 이어서 볼 수 없음. 끝난 로그는 위 표에서 봄.",
+      "x": 200,
+      "level": "권장"
+     },
+     {
+      "id": "logs-3",
+      "page": "logs",
+      "pageTitle": "Logs",
+      "shot": "Logs — 필터 · 로그 표 · Live Log · Reports",
+      "ui": "Reports",
+      "mean": "로그 요약을 메일로 받을 수신자·조건을 정하는 영역임.",
+      "def": "“You need to create a user to be able to send reports” (사용자 없을 때)",
+      "rec": "관리자 계정 생성 → <a href=\"#/mail\">Mail</a> 설정 → Reports 수신자 지정",
+      "warn": "이 영역은 <b>사용자 계정과 메일 서버가 모두 있어야</b> 활성화됨.",
+      "x": 1240,
+      "level": "권장"
+     }
+    ]
+   },
+   {
+    "t": "h2",
+    "x": "로그 레벨"
+   },
+   {
+    "t": "tbl",
+    "head": [
+     "레벨",
+     "뜻",
+     "대응"
+    ],
+    "rows": [
+     [
+      "Info",
+      "정상 진행 기록",
+      "없음"
+     ],
+     [
+      "Warning",
+      "일부 파일 건너뜀, 지연, 재시도 등. 백업은 완료",
+      "반복되면 원인 확인"
+     ],
+     [
+      "Error",
+      "백업 실패 또는 일부 실패",
+      "당일 안에 원인 해결"
+     ]
+    ]
+   }
+  ],
+  "itemCount": 4
+ },
+ "settings": {
+  "id": "settings",
+  "title": "Settings",
+  "nav": "Settings 개요",
+  "group": "Settings",
+  "lead": "Settings 는 두 층임. 서버 전체에 적용되는 <b>General · Mail · LDAP/AD · Users</b> 와, 클라이언트(또는 그룹)별 정책인 <b>Client settings</b> 임. 아래 지도에서 원하는 탭을 바로 열 수 있음.",
+  "hub": false,
+  "blocks": [
+   {
+    "t": "note",
+    "k": "i",
+    "x": "<b>구조 주의</b> General 탭 안에도 <b>Server</b> 와 함께 File Backups · Image Backups · Permissions · Client · Archive · Alerts · Local/passive · Internet/Active · Advanced 가 있음. 이쪽은 <b>모든 클라이언트의 기본값</b>이고, Client settings 는 같은 탭 구성을 클라이언트(또는 그룹)별로 덮어쓰는 화면임. 항목 설명은 두 곳에서 동일함."
+   },
+   {
+    "t": "h2",
+    "x": "탭 지도"
+   },
+   {
+    "t": "cards",
+    "items": [
+     [
+      "general-server",
+      "General → Server",
+      "저장 경로, 동시 백업 수, 정리 시간, 쿼터, 자동 업데이트",
+      "15개 항목"
+     ],
+     [
+      "mail",
+      "Mail",
+      "SMTP 서버·계정·TLS, 테스트 메일",
+      "10개 항목"
+     ],
+     [
+      "ldap",
+      "LDAP/AD",
+      "LDAP (오픈소스 개발 진행 중)",
+      "12개 항목"
+     ],
+     [
+      "users",
+      "Users",
+      "웹 로그인 계정과 권한",
+      "Create user"
+     ],
+     [
+      "cs-file",
+      "Client settings → File Backups",
+      "파일 백업 주기·보관·포함/제외",
+      "10개 항목"
+     ],
+     [
+      "cs-image",
+      "Client settings → Image Backups",
+      "이미지 주기·보관·볼륨·형식",
+      "8개 항목"
+     ],
+     [
+      "cs-perm",
+      "Client settings → Permissions",
+      "클라이언트 PC 사용자가 할 수 있는 일",
+      "13개 항목"
+     ],
+     [
+      "cs-client",
+      "Client settings → Client",
+      "시작 지연·백업 창·이름·쿼터",
+      "6개 항목"
+     ],
+     [
+      "cs-archive",
+      "Client settings → Archive",
+      "장기 보관 규칙",
+      "표 형식"
+     ],
+     [
+      "cs-alerts",
+      "Client settings → Alerts",
+      "오래됨 판정·알림 메일",
+      "7개 항목"
+     ],
+     [
+      "cs-net",
+      "Client settings → Local / Internet",
+      "로컬·인터넷 클라이언트 전용 옵션",
+      "캡처 없음"
+     ],
+     [
+      "cs-adv",
+      "Client settings → Advanced",
+      "전송 방식·스냅샷·스레드 등",
+      "27개 항목"
+     ]
+    ]
+   },
+   {
+    "t": "h2",
+    "x": "값 상속과 아이콘 (Client settings 공통)"
+   },
+   {
+    "t": "p",
+    "x": "Client settings 의 각 줄 오른쪽에는 작은 아이콘 버튼이 붙어 있음. 이 값이 어디서 왔는지를 뜻함."
+   },
+   {
+    "t": "tbl",
+    "head": [
+     "아이콘",
+     "의미",
+     "쓰임"
+    ],
+    "rows": [
+     [
+      "🏠 집",
+      "서버 기본값(또는 그룹 값)을 그대로 사용",
+      "모든 클라이언트에 같은 정책을 줄 때"
+     ],
+     [
+      "🔒 자물쇠",
+      "이 클라이언트만의 개별 값으로 고정",
+      "특정 PC 만 다르게 할 때"
+     ],
+     [
+      "도로 표지판 모양",
+      "상위 값과 이 클라이언트 값을 합쳐서 적용(제외 목록 등)",
+      "Excluded files, Volumes 같은 목록형 항목"
+     ],
+     [
+      "Reset 🔒",
+      "화면 맨 위. 이 클라이언트의 개별 값을 모두 지우고 기본으로 되돌림",
+      "실험을 취소할 때"
+     ]
+    ]
+   },
+   {
+    "t": "note",
+    "k": "w",
+    "x": "<b>저장 규칙</b> 각 탭 오른쪽 아래의 <b>Save</b> 를 눌러야 반영됨. 탭을 바꾸기 전에 저장하지 않으면 입력이 사라짐. 저장 후에는 화면 상단에 저장 완료 표시가 뜨는지 확인함."
+   },
+   {
+    "t": "h2",
+    "x": "권장 최소 구성 (소규모 이미지 중심 운영)"
+   },
+   {
+    "t": "tbl",
+    "head": [
+     "순서",
+     "탭",
+     "할 일"
+    ],
+    "rows": [
+     [
+      "1",
+      "<a href=\"#/users\">Users</a>",
+      "관리자 1명 생성 → Status 경고 해소"
+     ],
+     [
+      "2",
+      "<a href=\"#/general-server\">General → Server</a>",
+      "저장 경로·정리 시간·쿼터 확인"
+     ],
+     [
+      "3",
+      "<a href=\"#/cs-image\">Image Backups</a>",
+      "볼륨·주기·보관 확정, 필요 없으면 파일 백업은 Disable"
+     ],
+     [
+      "4",
+      "<a href=\"#/cs-client\">Client</a>",
+      "백업 창을 야간으로"
+     ],
+     [
+      "5",
+      "<a href=\"#/mail\">Mail</a> + <a href=\"#/cs-alerts\">Alerts</a>",
+      "실패 알림 메일 수신 확인"
+     ]
+    ]
+   }
+  ],
+  "itemCount": 0
+ },
+ "general-server": {
+  "id": "general-server",
+  "title": "General → Server",
+  "nav": "General → Server",
+  "group": "Settings",
+  "lead": "서버 전체에 한 번만 정하는 기본값임. 첫 백업 <b>이전</b>에 저장 경로를 확정하는 것이 가장 핵심.",
+  "hub": false,
+  "blocks": [
+   {
+    "t": "shot",
+    "src": "assets/06_settings_general_server.png",
+    "cap": "Settings → General → Server",
+    "items": [
+     {
+      "id": "general-server-0",
+      "page": "general-server",
+      "pageTitle": "General → Server",
+      "shot": "Settings → General → Server",
+      "ui": "Backup storage path",
+      "mean": "백업 데이터가 쌓이는 서버 폴더. 이 랩은 <code>C:\\urbackup_store</code>.",
+      "def": "<code>C:\\urbackup_store</code> (이 랩)",
+      "rec": "운영체제와 분리된 대용량 전용 볼륨",
+      "warn": "백업이 있는 상태에서 경로를 바꾸면 기존 백업이 따라 옮겨지지 않음. 첫 백업 이전에 끝냄.",
+      "level": "필수"
+     },
+     {
+      "id": "general-server-1",
+      "page": "general-server",
+      "pageTitle": "General → Server",
+      "shot": "Settings → General → Server",
+      "ui": "Server URL for client file/backup access/browsing",
+      "mean": "클라이언트 트레이·알림에서 백업 열람 링크를 만들 때 쓰는 서버 웹 주소.",
+      "def": "빈칸(회색 예시 <code>http://example.com:55414</code>)",
+      "rec": "외부에서 열람할 일이 없으면 비움",
+      "warn": "내부 IP 를 넣고 외부 PC 가 열람하려 하면 링크가 열리지 않음.",
+      "level": "권장"
+     },
+     {
+      "id": "general-server-2",
+      "page": "general-server",
+      "pageTitle": "General → Server",
+      "shot": "Settings → General → Server",
+      "ui": "Do not do image backups",
+      "mean": "체크하면 서버 전체에서 이미지 백업을 하지 않음.",
+      "def": "해제",
+      "rec": "해제 유지",
+      "warn": "OS 통째 복구가 목적인데 이 항목이 켜져 있으면 이미지가 아예 안 만들어짐.",
+      "level": "권장"
+     },
+     {
+      "id": "general-server-3",
+      "page": "general-server",
+      "pageTitle": "General → Server",
+      "shot": "Settings → General → Server",
+      "ui": "Do not do file backups",
+      "mean": "체크하면 서버 전체에서 파일 백업을 하지 않음.",
+      "def": "해제",
+      "rec": "이미지 전용이면 여기보다 클라이언트별 Disable 로 끔",
+      "warn": "전체 스위치임. 일부 PC 만 파일 백업이 필요하면 켜지 않음.",
+      "level": "권장"
+     },
+     {
+      "id": "general-server-4",
+      "page": "general-server",
+      "pageTitle": "General → Server",
+      "shot": "Settings → General → Server",
+      "ui": "Automatically shut down server",
+      "mean": "백업할 것이 없을 때 서버를 자동 종료.",
+      "def": "해제",
+      "rec": "상시 서버는 해제",
+      "warn": "켜면 다음 백업 때 서버가 꺼져 있어 클라이언트가 Offline 으로 보임. 절전형 NAS 용도임.",
+      "level": "권장"
+     },
+     {
+      "id": "general-server-5",
+      "page": "general-server",
+      "pageTitle": "General → Server",
+      "shot": "Settings → General → Server",
+      "ui": "Download client from update server",
+      "mean": "클라이언트 설치 파일·업데이트를 공식 업데이트 서버에서 내려받음.",
+      "def": "체크",
+      "rec": "인터넷이 되면 체크, 폐쇄망은 해제 후 수동 반입",
+      "warn": "폐쇄망에서 체크 상태면 다운로드 실패 메시지가 로그에 쌓임.",
+      "level": "주의"
+     },
+     {
+      "id": "general-server-6",
+      "page": "general-server",
+      "pageTitle": "General → Server",
+      "shot": "Settings → General → Server",
+      "ui": "Show when a new server version is available",
+      "mean": "새 서버 버전이 나오면 웹 화면에 알림.",
+      "def": "체크",
+      "rec": "체크 유지",
+      "warn": "알림이 뜬다고 바로 올리지 않음. 복구 환경(Restore Stick)과 버전이 맞는지 먼저 확인함.",
+      "level": "권장"
+     },
+     {
+      "id": "general-server-7",
+      "page": "general-server",
+      "pageTitle": "General → Server",
+      "shot": "Settings → General → Server",
+      "ui": "Autoupdate clients",
+      "mean": "서버 버전에 맞춰 클라이언트를 자동으로 갱신.",
+      "def": "체크",
+      "rec": "시험 PC 에서 먼저 확인 후 전체 적용",
+      "warn": "서버를 올리는 순간 모든 클라이언트가 따라 올라감. 되돌리기 어렵음.",
+      "level": "권장"
+     },
+     {
+      "id": "general-server-8",
+      "page": "general-server",
+      "pageTitle": "General → Server",
+      "shot": "Settings → General → Server",
+      "ui": "Max simultaneous backups",
+      "mean": "서버가 동시에 처리하는 백업 작업 수의 상한.",
+      "def": "100",
+      "rec": "소규모는 2~4, 저장소가 단일 HDD 면 2",
+      "warn": "값이 크면 디스크 경합으로 오히려 전체가 느려짐.",
+      "level": "주의"
+     },
+     {
+      "id": "general-server-9",
+      "page": "general-server",
+      "pageTitle": "General → Server",
+      "shot": "Settings → General → Server",
+      "ui": "Max recently active clients",
+      "mean": "Status 의 “최근 활동” 목록에 올리는 클라이언트 수 상한.",
+      "def": "10000",
+      "rec": "기본 유지",
+      "warn": "일반 환경에서는 바꿀 이유가 없음.",
+      "level": "권장"
+     },
+     {
+      "id": "general-server-10",
+      "page": "general-server",
+      "pageTitle": "General → Server",
+      "shot": "Settings → General → Server",
+      "ui": "Nondefault temporary file directory",
+      "mean": "백업 중간 파일을 두는 임시 폴더를 기본 위치가 아닌 곳으로 지정.",
+      "def": "빈칸(저장 경로 아래 <code>urbackup_tmp_files</code>)",
+      "rec": "임시 폴더를 빠른 디스크(SSD)로 분리하면 이미지 백업이 빨라짐",
+      "warn": "여기도 백신 예외에 포함해야 함(<a href=\"#/status\">Status 경고</a> 참고).",
+      "level": "권장"
+     },
+     {
+      "id": "general-server-11",
+      "page": "general-server",
+      "pageTitle": "General → Server",
+      "shot": "Settings → General → Server",
+      "ui": "Cleanup time window",
+      "mean": "오래된 백업 삭제·DB 정리를 허용하는 시간대. 형식: <code>요일/시작-끝</code>, 예) <code>1-7/3-4</code> 는 매일 03~04시. 오른쪽 ? 에 설명.",
+      "def": "<code>1-7/3-4</code>",
+      "rec": "백업 창과 겹치지 않는 새벽 시간",
+      "warn": "창이 너무 좁으면 정리가 덜 돼 저장소가 꽉 참. 1시간 이상 확보.",
+      "level": "권장"
+     },
+     {
+      "id": "general-server-12",
+      "page": "general-server",
+      "pageTitle": "General → Server",
+      "shot": "Settings → General → Server",
+      "ui": "Automatically backup UrBackup database",
+      "mean": "서버 내부 DB(백업 목록·설정)를 자동으로 백업.",
+      "def": "체크",
+      "rec": "체크 유지",
+      "warn": "이 DB 가 깨지면 백업 파일이 있어도 목록을 잃음. DB 백업본은 저장소와 다른 디스크에도 복사해 둠.",
+      "level": "주의"
+     },
+     {
+      "id": "general-server-13",
+      "page": "general-server",
+      "pageTitle": "General → Server",
+      "shot": "Settings → General → Server",
+      "ui": "Total max backup speed for local network",
+      "mean": "로컬(LAN) 전체 백업 속도 상한(MBit/s).",
+      "def": "<code>-</code> (제한 없음)",
+      "rec": "업무시간 백업이 필요한 환경에서만 제한",
+      "warn": "너무 낮추면 백업이 백업 창을 넘김.",
+      "level": "권장"
+     },
+     {
+      "id": "general-server-14",
+      "page": "general-server",
+      "pageTitle": "General → Server",
+      "shot": "Settings → General → Server",
+      "ui": "Global soft filesystem quota",
+      "mean": "저장소 볼륨 사용률이 이 값을 넘으면 정리 시 오래된 백업을 지워 공간 확보. ? 에 설명.",
+      "def": "<code>95%</code>",
+      "rec": "80~90%",
+      "warn": "소프트 쿼터라서 순간적으로 넘을 수 있음. 95% 는 여유가 거의 없으니 낮춤.",
+      "level": "권장"
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "k": "g",
+    "x": "<b>이 랩 적용 예</b> 저장 경로 <code>C:\\urbackup_store</code> 를 첫 백업 전에 지정했고, 정리 시간은 기본 <code>1-7/3-4</code> 를 그대로 썼음."
+   }
+  ],
+  "itemCount": 15
+ },
+ "mail": {
+  "id": "mail",
+  "title": "Mail",
+  "nav": "Mail",
+  "group": "Settings",
+  "lead": "서버가 알림·로그 보고 메일을 보낼 때 쓰는 SMTP 설정임. 메일이 안 가면 백업이 실패해도 아무도 모름.",
+  "hub": false,
+  "blocks": [
+   {
+    "t": "shot",
+    "src": "assets/07_settings_mail.png",
+    "cap": "Settings → Mail",
+    "items": [
+     {
+      "id": "mail-0",
+      "page": "mail",
+      "pageTitle": "Mail",
+      "shot": "Settings → Mail",
+      "ui": "Mail server name",
+      "mean": "SMTP 서버 주소.",
+      "def": "빈칸",
+      "rec": "사내 릴레이 또는 메일 제공사 SMTP 주소",
+      "warn": "빈칸이면 메일 기능 전체가 꺼진 상태임.",
+      "level": "권장"
+     },
+     {
+      "id": "mail-1",
+      "page": "mail",
+      "pageTitle": "Mail",
+      "shot": "Settings → Mail",
+      "ui": "Mail server port",
+      "mean": "SMTP 포트.",
+      "def": "<code>25</code>",
+      "rec": "STARTTLS <code>587</code> · SMTPS <code>465</code>",
+      "warn": "25 는 많은 회선·제공사에서 막혀 있음.",
+      "level": "권장"
+     },
+     {
+      "id": "mail-2",
+      "page": "mail",
+      "pageTitle": "Mail",
+      "shot": "Settings → Mail",
+      "ui": "Mail server username (empty for none)",
+      "mean": "SMTP 인증 계정. 인증 없는 릴레이면 비움.",
+      "def": "빈칸",
+      "rec": "전용 발송 계정",
+      "warn": "개인 계정을 쓰지 않음. 비밀번호 변경 시 알림이 끊김.",
+      "level": "필수"
+     },
+     {
+      "id": "mail-3",
+      "page": "mail",
+      "pageTitle": "Mail",
+      "shot": "Settings → Mail",
+      "ui": "Mail server password",
+      "mean": "SMTP 인증 비밀번호.",
+      "def": "빈칸",
+      "rec": "앱 비밀번호 사용",
+      "warn": "서버에 저장됨. 화면·문서에는 마스킹해 공유함.",
+      "level": "권장"
+     },
+     {
+      "id": "mail-4",
+      "page": "mail",
+      "pageTitle": "Mail",
+      "shot": "Settings → Mail",
+      "ui": "Sender E-Mail Address",
+      "mean": "보낸 사람 주소(From).",
+      "def": "빈칸",
+      "rec": "<code>urbackup@회사도메인</code> 처럼 식별 가능한 값",
+      "warn": "도메인 SPF 가 맞지 않으면 스팸함으로 감.",
+      "level": "권장"
+     },
+     {
+      "id": "mail-5",
+      "page": "mail",
+      "pageTitle": "Mail",
+      "shot": "Settings → Mail",
+      "ui": "Send mails only with SSL/TLS",
+      "mean": "암호화 연결이 안 되면 발송 거부.",
+      "def": "해제",
+      "rec": "체크",
+      "warn": "체크했는데 서버가 TLS 를 지원하지 않으면 전송 실패함.",
+      "level": "주의"
+     },
+     {
+      "id": "mail-6",
+      "page": "mail",
+      "pageTitle": "Mail",
+      "shot": "Settings → Mail",
+      "ui": "Check SSL/TLS certificate",
+      "mean": "메일 서버 인증서 유효성 검사.",
+      "def": "해제",
+      "rec": "공인 인증서면 체크",
+      "warn": "사설 인증서에서 체크하면 연결이 거부됨.",
+      "level": "권장"
+     },
+     {
+      "id": "mail-7",
+      "page": "mail",
+      "pageTitle": "Mail",
+      "shot": "Settings → Mail",
+      "ui": "Use SSL encrypted SMTP (SMTPS) instead of SMTP with STARTTLS",
+      "mean": "연결 시작부터 TLS 를 쓰는 방식(포트 465)으로 전환.",
+      "def": "해제",
+      "rec": "포트 465 를 쓸 때만 체크",
+      "warn": "포트와 방식이 맞지 않으면 연결이 멈춤.",
+      "level": "권장"
+     },
+     {
+      "id": "mail-8",
+      "page": "mail",
+      "pageTitle": "Mail",
+      "shot": "Settings → Mail",
+      "ui": "Server admin mail address",
+      "mean": "서버 관리자가 받을 주소(시스템 경고용).",
+      "def": "빈칸",
+      "rec": "그룹 메일 주소",
+      "warn": "개인 한 명 주소로 두면 휴가 중 경고를 놓침.",
+      "level": "필수"
+     },
+     {
+      "id": "mail-9",
+      "page": "mail",
+      "pageTitle": "Mail",
+      "shot": "Settings → Mail",
+      "ui": "Send test mail to this email address after saving…",
+      "mean": "저장 직후 이 주소로 테스트 메일을 보냄. 비우면 안 보냄.",
+      "def": "빈칸",
+      "rec": "처음 설정 때 반드시 입력",
+      "warn": "테스트 메일이 오기 전까지는 설정이 끝난 것이 아님.",
+      "level": "권장"
+     }
+    ]
+   },
+   {
+    "t": "steps",
+    "items": [
+     [
+      "SMTP 서버·포트·계정 입력",
+      ""
+     ],
+     [
+      "마지막 칸에 내 주소 입력",
+      ""
+     ],
+     [
+      "Save → 테스트 메일 수신 확인",
+      "스팸함도 확인"
+     ],
+     [
+      "<a href=\"#/cs-alerts\">Alerts</a> 탭에서 수신 주소 지정",
+      ""
+     ]
+    ]
+   }
+  ],
+  "itemCount": 10
+ },
+ "ldap": {
+  "id": "ldap",
+  "title": "LDAP/AD",
+  "nav": "LDAP/AD",
+  "group": "Settings",
+  "lead": "LDAP (오픈소스 개발 진행 중). Active Directory/LDAP 계정 웹 로그인 연동. 화면 상단 경고: 개발·시험 단계 기능. 운영 필수 경로 사용 금지.",
+  "hub": false,
+  "blocks": [
+   {
+    "t": "note",
+    "k": "r",
+    "x": "<b>화면 경고</b> “LDAP/AD login is currently undergoing development and testing. Please do not expect it to work.” 로컬 관리자 계정 별도 유지 필요."
+   },
+   {
+    "t": "shot",
+    "src": "assets/08_settings_ldap.png",
+    "cap": "Settings → LDAP/AD",
+    "items": [
+     {
+      "id": "ldap-0",
+      "page": "ldap",
+      "pageTitle": "LDAP/AD",
+      "shot": "Settings → LDAP/AD",
+      "ui": "Enable logins via LDAP/AD",
+      "mean": "디렉터리 로그인을 켬.",
+      "def": "해제",
+      "rec": "시험 후에만 체크",
+      "warn": "설정이 틀린 채 켜면 외부 로그인이 막힘. 로컬 관리자는 계속 쓸 수 있어야 함.",
+      "level": "권장"
+     },
+     {
+      "id": "ldap-1",
+      "page": "ldap",
+      "pageTitle": "LDAP/AD",
+      "shot": "Settings → LDAP/AD",
+      "ui": "LDAP/AD server name",
+      "mean": "도메인 컨트롤러 주소.",
+      "def": "<code>example.com</code> (예시값)",
+      "rec": "실제 DC 이름 또는 도메인",
+      "warn": "예시값 그대로 두고 켜면 항상 실패함.",
+      "level": "주의"
+     },
+     {
+      "id": "ldap-2",
+      "page": "ldap",
+      "pageTitle": "LDAP/AD",
+      "shot": "Settings → LDAP/AD",
+      "ui": "LDAP/AD server port",
+      "mean": "디렉터리 포트.",
+      "def": "<code>3268</code> (글로벌 카탈로그)",
+      "rec": "단일 도메인 <code>389</code>, 암호화 <code>636</code> · <code>3269</code>",
+      "warn": "방화벽에서 서버 → DC 방향 허용 필요.",
+      "level": "권장"
+     },
+     {
+      "id": "ldap-3",
+      "page": "ldap",
+      "pageTitle": "LDAP/AD",
+      "shot": "Settings → LDAP/AD",
+      "ui": "LDAP/AD user name prefix",
+      "mean": "사용자가 입력한 이름 앞에 붙일 문자열(예: 도메인\\).",
+      "def": "<code>example\\</code>",
+      "rec": "<code>회사도메인\\</code>",
+      "warn": "앞뒤 중 한쪽만 씀. 로그인 형식(NetBIOS/UPN)에 맞춤.",
+      "level": "권장"
+     },
+     {
+      "id": "ldap-4",
+      "page": "ldap",
+      "pageTitle": "LDAP/AD",
+      "shot": "Settings → LDAP/AD",
+      "ui": "LDAP/AD user name suffix",
+      "mean": "이름 뒤에 붙일 문자열(UPN 형식 <code>@회사.com</code>).",
+      "def": "빈칸",
+      "rec": "UPN 로그인이면 사용",
+      "warn": "prefix 와 동시에 쓰면 이름이 이중으로 붙음.",
+      "level": "권장"
+     },
+     {
+      "id": "ldap-5",
+      "page": "ldap",
+      "pageTitle": "LDAP/AD",
+      "shot": "Settings → LDAP/AD",
+      "ui": "LDAP/AD group and class query",
+      "mean": "로그인 후 사용자의 그룹·클래스를 조회하는 LDAP 질의문.",
+      "def": "DC=example,DC=com?memberOf,objectClass?sub?(sAMAccountName={USERNAME})",
+      "rec": "회사 DN 으로 교체",
+      "warn": "Base DN 이 틀리면 로그인은 되는데 권한이 비어 보임.",
+      "level": "권장"
+     },
+     {
+      "id": "ldap-6",
+      "page": "ldap",
+      "pageTitle": "LDAP/AD",
+      "shot": "Settings → LDAP/AD",
+      "ui": "LDAP/AD group key name in query",
+      "mean": "질의 결과에서 그룹을 담은 속성 이름.",
+      "def": "<code>memberOf</code>",
+      "rec": "기본 유지",
+      "warn": "AD 기준 값임. 다른 디렉터리는 속성명이 다름.",
+      "level": "권장"
+     },
+     {
+      "id": "ldap-7",
+      "page": "ldap",
+      "pageTitle": "LDAP/AD",
+      "shot": "Settings → LDAP/AD",
+      "ui": "LDAP/AD class key name in query",
+      "mean": "질의 결과에서 객체 종류를 담은 속성 이름.",
+      "def": "<code>objectClass</code>",
+      "rec": "기본 유지",
+      "warn": "—",
+      "level": "권장"
+     },
+     {
+      "id": "ldap-8",
+      "page": "ldap",
+      "pageTitle": "LDAP/AD",
+      "shot": "Settings → LDAP/AD",
+      "ui": "LDAP/AD group rights map",
+      "mean": "그룹 → 권한 매핑. 형식 <code>그룹DN==&gt;권한=범위</code>.",
+      "def": "<code>CN=Domain Admins,*==&gt;all=all</code>",
+      "rec": "“백업 관리자” 그룹에만 <code>all=all</code>",
+      "warn": "Domain Admins 전원이 UrBackup 관리자가 됨. 범위를 좁힘.",
+      "level": "필수"
+     },
+     {
+      "id": "ldap-9",
+      "page": "ldap",
+      "pageTitle": "LDAP/AD",
+      "shot": "Settings → LDAP/AD",
+      "ui": "LDAP/AD class rights map",
+      "mean": "객체 클래스 → 권한 매핑. 일반 사용자에게 읽기 전용 권한을 줄 때.",
+      "def": "<code>user==&gt;lastacts={AUTOCLIENTS},progress=…,status=…</code>",
+      "rec": "읽기 전용(status·lastacts)만 부여",
+      "warn": "<code>{AUTOCLIENTS}</code> 는 본인에게 연결된 클라이언트만을 뜻함.",
+      "level": "권장"
+     },
+     {
+      "id": "ldap-10",
+      "page": "ldap",
+      "pageTitle": "LDAP/AD",
+      "shot": "Settings → LDAP/AD",
+      "ui": "Test login with this user",
+      "mean": "저장 시 이 계정으로 로그인 시험.",
+      "def": "빈칸",
+      "rec": "시험 계정 입력",
+      "warn": "시험 계정이 통과해야 운영 반영.",
+      "level": "권장"
+     },
+     {
+      "id": "ldap-11",
+      "page": "ldap",
+      "pageTitle": "LDAP/AD",
+      "shot": "Settings → LDAP/AD",
+      "ui": "Password for test user",
+      "mean": "시험 계정 비밀번호.",
+      "def": "빈칸",
+      "rec": "시험 후 즉시 지우기",
+      "warn": "화면에 남지 않도록 시험 후 비움.",
+      "level": "권장"
+     }
+    ]
+   }
+  ],
+  "itemCount": 12
+ },
+ "users": {
+  "id": "users",
+  "title": "Users",
+  "nav": "Users",
+  "group": "Settings",
+  "lead": "웹에 로그인하는 계정을 만드는 곳임. 계정이 하나도 없으면 로그인 없이 누구나 열림. 설치 후 가장 먼저 하는 설정임.",
+  "hub": false,
+  "blocks": [
+   {
+    "t": "shot",
+    "src": "assets/09_settings_users.png",
+    "cap": "Settings → Users (계정 없음)",
+    "items": [
+     {
+      "id": "users-0",
+      "page": "users",
+      "pageTitle": "Users",
+      "shot": "Settings → Users (계정 없음)",
+      "ui": "Username",
+      "mean": "로그인 이름 열.",
+      "def": "계정 없음 → “No Users”",
+      "rec": "<code>admin</code> 외에 개인별 계정",
+      "warn": "공용 계정은 누가 지웠는지 추적할 수 없음.",
+      "x": 113,
+      "level": "권장"
+     },
+     {
+      "id": "users-1",
+      "page": "users",
+      "pageTitle": "Users",
+      "shot": "Settings → Users (계정 없음)",
+      "ui": "Rights",
+      "mean": "계정이 가진 권한 요약 열.",
+      "def": "—",
+      "rec": "관리자: 전체 권한(<code>all</code>)",
+      "warn": "권한은 메뉴(status·logs·settings 등)와 클라이언트 범위의 조합임.",
+      "x": 553,
+      "level": "권장"
+     },
+     {
+      "id": "users-2",
+      "page": "users",
+      "pageTitle": "Users",
+      "shot": "Settings → Users (계정 없음)",
+      "ui": "Actions",
+      "mean": "비밀번호 변경·권한 수정·삭제.",
+      "def": "—",
+      "rec": "퇴사자 계정은 즉시 삭제",
+      "warn": "마지막 관리자 계정은 삭제하지 않음.",
+      "x": 878,
+      "level": "필수"
+     },
+     {
+      "id": "users-3",
+      "page": "users",
+      "pageTitle": "Users",
+      "shot": "Settings → Users (계정 없음)",
+      "ui": "Create user",
+      "mean": "계정 생성 대화상자를 염. 이름·비밀번호·권한(전체 관리자 또는 항목별)을 지정함.",
+      "def": "—",
+      "rec": "첫 계정은 전체 관리자. 점검 전용 계정은 <code>status</code> · <code>lastacts</code> · <code>logs</code> 만",
+      "warn": "권한 범위를 모르는 채 <code>all</code> 을 나눠주지 않음.",
+      "x": 215,
+      "level": "권장"
+     }
+    ]
+   },
+   {
+    "t": "h2",
+    "x": "권한 설계 예"
+   },
+   {
+    "t": "tbl",
+    "head": [
+     "계정",
+     "권한",
+     "용도"
+    ],
+    "rows": [
+     [
+      "admin",
+      "전체",
+      "설정 변경, 복구, 삭제 담당 1명"
+     ],
+     [
+      "점검 전용",
+      "status · lastacts · progress · logs",
+      "매일 아침 확인만 하는 담당"
+     ],
+     [
+      "복구 담당",
+      "위 + browse_backups(해당 클라이언트)",
+      "사용자 파일 복구 요청 처리"
+     ]
+    ]
+   },
+   {
+    "t": "note",
+    "k": "w",
+    "x": "<b>비밀번호 분실</b> 관리자 비밀번호를 잃으면 서버에서 <code>urbackupsrv reset-admin</code> 으로 재설정함. 비밀번호는 문서·메신저에 평문으로 남기지 않고 별도 보관함."
+   }
+  ],
+  "itemCount": 4
+ },
+ "cs-file": {
+  "id": "cs-file",
+  "title": "Client settings → File Backups",
+  "nav": "File Backups",
+  "group": "Settings",
+  "lead": "파일 단위 백업의 주기·보관 개수·대상 폴더임. 이 랩은 이미지 전용이라 두 주기를 모두 <b>Disable</b> 로 꺼 둔 상태임(입력칸이 회색인 이유).",
+  "hub": false,
+  "blocks": [
+   {
+    "t": "shot",
+    "src": "assets/10_client_01_file_backups.png",
+    "cap": "Settings → Client settings → [Client] → File Backups",
+    "items": [
+     {
+      "id": "cs-file-0",
+      "page": "cs-file",
+      "pageTitle": "Client settings → File Backups",
+      "shot": "Settings → Client settings → [Client] → File Backups",
+      "ui": "Interval for incremental file backups",
+      "mean": "증분 파일 백업 주기(시간). 옆 <b>Disable</b> 체크 시 증분 백업을 하지 않음.",
+      "def": "<code>1</code> 시간",
+      "rec": "업무 PC 는 1~4시간, 서버는 상황별",
+      "warn": "체크하면 입력칸이 회색이 되며 값이 무시됨. 이 랩은 Disable 체크.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-file-1",
+      "page": "cs-file",
+      "pageTitle": "Client settings → File Backups",
+      "shot": "Settings → Client settings → [Client] → File Backups",
+      "ui": "Interval for full file backups",
+      "mean": "전체 파일 백업 주기(일).",
+      "def": "<code>7</code> 일",
+      "rec": "주 1회 → 용량 부담이 크면 14~30일",
+      "warn": "전체 백업은 시간·용량이 큼. 낮 시간에 겹치면 PC 가 느려짐.",
+      "level": "주의"
+     },
+     {
+      "id": "cs-file-2",
+      "page": "cs-file",
+      "pageTitle": "Client settings → File Backups",
+      "shot": "Settings → Client settings → [Client] → File Backups",
+      "ui": "Maximal number of incremental file backups",
+      "mean": "증분 백업을 최대 몇 개까지 보관할지.",
+      "def": "<code>30</code>",
+      "rec": "주기와 곱해 보관 일수를 계산(예: 1시간 × 30 = 약 30시간)",
+      "warn": "값이 작으면 오래된 시점이 빨리 사라짐.",
+      "level": "주의"
+     },
+     {
+      "id": "cs-file-3",
+      "page": "cs-file",
+      "pageTitle": "Client settings → File Backups",
+      "shot": "Settings → Client settings → [Client] → File Backups",
+      "ui": "Minimal number of incremental file backups",
+      "mean": "용량이 부족해도 최소한 남길 증분 개수.",
+      "def": "<code>40</code>",
+      "rec": "최대 값과 같거나 작게 정리",
+      "warn": "화면 기본값은 최대(30)보다 최소(40)가 큼. 이 경우 최소 값 기준으로 보관됨.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-file-4",
+      "page": "cs-file",
+      "pageTitle": "Client settings → File Backups",
+      "shot": "Settings → Client settings → [Client] → File Backups",
+      "ui": "Maximal number of full file backups",
+      "mean": "전체 백업 최대 보관 개수.",
+      "def": "<code>4</code>",
+      "rec": "월 1회면 12",
+      "warn": "개수 × 전체 용량이 곧 저장소 사용량임.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-file-5",
+      "page": "cs-file",
+      "pageTitle": "Client settings → File Backups",
+      "shot": "Settings → Client settings → [Client] → File Backups",
+      "ui": "Minimal number of full file backups",
+      "mean": "용량 부족 시에도 남길 최소 전체 개수.",
+      "def": "<code>2</code>",
+      "rec": "2 이상 유지",
+      "warn": "1 로 내리면 정리 중 유일한 시점이 사라질 위험이 있음.",
+      "level": "주의"
+     },
+     {
+      "id": "cs-file-6",
+      "page": "cs-file",
+      "pageTitle": "Client settings → File Backups",
+      "shot": "Settings → Client settings → [Client] → File Backups",
+      "ui": "Excluded files (with wildcards)",
+      "mean": "백업에서 뺄 경로·패턴. 세미콜론으로 구분, <code>*</code> 사용. 예) <code>C:\\Windows\\system32\\Log*</code>.",
+      "def": "시스템 임시·로그 경로가 미리 채워짐",
+      "rec": "캐시·임시·가상머신 이미지 추가",
+      "warn": "표지판 모양 아이콘(병합)이라 서버/그룹 값에 이 값이 더해짐. 입력 오타가 그대로 누락이 됨.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-file-7",
+      "page": "cs-file",
+      "pageTitle": "Client settings → File Backups",
+      "shot": "Settings → Client settings → [Client] → File Backups",
+      "ui": "Included files (with wildcards)",
+      "mean": "이 패턴에 맞는 파일만 백업(비우면 전체).",
+      "def": "빈칸",
+      "rec": "특정 확장자만 백업할 때",
+      "warn": "비어 있지 않으면 목록 밖 파일이 전부 누락됨. 의도 없이 채우지 않음.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-file-8",
+      "page": "cs-file",
+      "pageTitle": "Client settings → File Backups",
+      "shot": "Settings → Client settings → [Client] → File Backups",
+      "ui": "Default directories to backup",
+      "mean": "기본 백업 대상 폴더 목록. ? 에 형식 설명.",
+      "def": "빈칸",
+      "rec": "문서·DB 덤프 경로만 최소 지정",
+      "warn": "경로가 틀려도 백업은 “성공”으로 끝날 수 있음. 아래 optional 체크와 같이 봄.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-file-9",
+      "page": "cs-file",
+      "pageTitle": "Client settings → File Backups",
+      "shot": "Settings → Client settings → [Client] → File Backups",
+      "ui": "Directories to backup are optional by default",
+      "mean": "대상 폴더가 없어도 오류로 보지 않음.",
+      "def": "해제",
+      "rec": "이동식 폴더·선택적 경로만 체크",
+      "warn": "체크하면 경로 오타가 알림 없이 지나감.",
+      "level": "권장"
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "k": "i",
+    "x": "<b>보관 일수 계산</b> 증분 주기 × 최대 개수 = 증분 이력 길이, 전체 주기 × 최대 개수 = 전체 이력 길이임. 복구 요구(예: “30일 전 파일”)에서 거꾸로 맞춤."
+   }
+  ],
+  "itemCount": 10
+ },
+ "cs-image": {
+  "id": "cs-image",
+  "title": "Client settings → Image Backups",
+  "nav": "Image Backups",
+  "group": "Settings",
+  "lead": "디스크를 통째로 저장하는 이미지 백업 정책임. PC 한 대를 그대로 되살리는 것이 목적이라면 이 탭이 핵심임.",
+  "hub": false,
+  "blocks": [
+   {
+    "t": "shot",
+    "src": "assets/10_client_02_image_backups.png",
+    "cap": "Settings → Client settings → [Client] → Image Backups",
+    "items": [
+     {
+      "id": "cs-image-0",
+      "page": "cs-image",
+      "pageTitle": "Client settings → Image Backups",
+      "shot": "Settings → Client settings → [Client] → Image Backups",
+      "ui": "Interval for incremental image backups",
+      "mean": "증분 이미지 주기(일). 바뀐 블록만 저장함. 옆 Disable 로 끔.",
+      "def": "<code>1</code> 일",
+      "rec": "매일(야간)",
+      "warn": "증분은 이전 이미지에 의존함. 기반 이미지가 지워지면 복구가 불가능해지므로 보관 개수와 함께 설계함.",
+      "level": "주의"
+     },
+     {
+      "id": "cs-image-1",
+      "page": "cs-image",
+      "pageTitle": "Client settings → Image Backups",
+      "shot": "Settings → Client settings → [Client] → Image Backups",
+      "ui": "Interval for full image backups",
+      "mean": "전체 이미지 주기(일).",
+      "def": "<code>14</code> 일",
+      "rec": "14~30일",
+      "warn": "전체 이미지는 디스크 사용량만큼 시간·용량이 듬.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-image-2",
+      "page": "cs-image",
+      "pageTitle": "Client settings → Image Backups",
+      "shot": "Settings → Client settings → [Client] → Image Backups",
+      "ui": "Maximal number of incremental image backups",
+      "mean": "증분 이미지 최대 보관 개수.",
+      "def": "<code>7</code>",
+      "rec": "7~14",
+      "warn": "값 × 증분 주기가 증분 보관 기간임.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-image-3",
+      "page": "cs-image",
+      "pageTitle": "Client settings → Image Backups",
+      "shot": "Settings → Client settings → [Client] → Image Backups",
+      "ui": "Minimal number of incremental image backups",
+      "mean": "용량이 모자라도 남길 증분 최소 개수.",
+      "def": "<code>4</code>",
+      "rec": "4 이상",
+      "warn": "최대보다 크게 두지 않음.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-image-4",
+      "page": "cs-image",
+      "pageTitle": "Client settings → Image Backups",
+      "shot": "Settings → Client settings → [Client] → Image Backups",
+      "ui": "Maximal number of full image backups",
+      "mean": "전체 이미지 최대 보관 개수.",
+      "def": "<code>2</code>",
+      "rec": "최소 2, 저장소가 넉넉하면 3~4",
+      "warn": "1 개만 두면 그 한 장이 손상될 때 복구 수단이 사라짐.",
+      "level": "주의"
+     },
+     {
+      "id": "cs-image-5",
+      "page": "cs-image",
+      "pageTitle": "Client settings → Image Backups",
+      "shot": "Settings → Client settings → [Client] → Image Backups",
+      "ui": "Minimal number of full image backups",
+      "mean": "정리 시에도 반드시 남기는 전체 이미지 최소 개수.",
+      "def": "<code>2</code>",
+      "rec": "2",
+      "warn": "1 로 낮추지 않음.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-image-6",
+      "page": "cs-image",
+      "pageTitle": "Client settings → Image Backups",
+      "shot": "Settings → Client settings → [Client] → Image Backups",
+      "ui": "Volumes to backup",
+      "mean": "이미지로 저장할 볼륨 글자 목록(콤마 구분). <code>ALL</code> 또는 <code>C</code>. ? 에 설명.",
+      "def": "<code>C</code> (이 랩)",
+      "rec": "시스템 볼륨 + 필요 시 데이터 볼륨",
+      "warn": "시스템 예약 파티션(ESP·SYSVOL)은 C 를 고르면 함께 저장됨. <b>복구 시 세 볼륨이 모두 있어야</b> 부팅됨.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-image-7",
+      "page": "cs-image",
+      "pageTitle": "Client settings → Image Backups",
+      "shot": "Settings → Client settings → [Client] → Image Backups",
+      "ui": "Image backup file format",
+      "mean": "이미지 저장 형식. 이 랩은 <b>Compressed VHD</b>(압축 비표준 가상 디스크).",
+      "def": "Compressed VHD",
+      "rec": "용량 절감이 필요하면 압축형, 다른 도구와 호환이 필요하면 VHD/VHDX",
+      "warn": "압축형은 UrBackup 전용에 가깝음. 다른 도구로 바로 마운트하려면 비압축 형식을 고름.",
+      "level": "권장"
+     }
+    ]
+   },
+   {
+    "t": "h2",
+    "x": "용량 산정 예"
+   },
+   {
+    "t": "tbl",
+    "head": [
+     "항목",
+     "이 랩 실측",
+     "산식"
+    ],
+    "rows": [
+     [
+      "클라이언트 C: 사용량",
+      "12.2 GB",
+      "—"
+     ],
+     [
+      "전체 이미지 1회",
+      "약 4.8~5.4 GB",
+      "압축 후 실사용"
+     ],
+     [
+      "전체 2개 + 증분 7개 상한",
+      "약 12~15 GB",
+      "전체 × 2 + 일 변화량 × 7"
+     ]
+    ]
+   },
+   {
+    "t": "note",
+    "k": "w",
+    "x": "<b>삭제된 최신 이미지 주의</b> 저장소가 부족하면 정리 창에서 오래된 이미지부터 지워지지만 최소 개수는 지켜짐. 최소 개수를 채울 공간이 없으면 백업이 실패함. Statistics 로 미리 확인함."
+   }
+  ],
+  "itemCount": 8
+ },
+ "cs-perm": {
+  "id": "cs-perm",
+  "title": "Client settings → Permissions",
+  "nav": "Permissions",
+  "group": "Settings",
+  "lead": "클라이언트 PC 의 트레이 아이콘에서 사용자가 직접 할 수 있는 일을 제한함. 웹 계정 권한(Users)과는 별개임.",
+  "hub": false,
+  "blocks": [
+   {
+    "t": "shot",
+    "src": "assets/10_client_03_permissions.png",
+    "cap": "Settings → Client settings → [Client] → Permissions",
+    "items": [
+     {
+      "id": "cs-perm-0",
+      "page": "cs-perm",
+      "pageTitle": "Client settings → Permissions",
+      "shot": "Settings → Client settings → [Client] → Permissions",
+      "ui": "Allow client-side changing of the directories to backup",
+      "mean": "사용자가 백업 대상 폴더를 바꿀 수 있음.",
+      "def": "체크",
+      "rec": "직원 PC 는 해제",
+      "warn": "허용하면 사용자가 백업 대상을 줄여 중요 폴더가 빠짐.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-perm-1",
+      "page": "cs-perm",
+      "pageTitle": "Client settings → Permissions",
+      "shot": "Settings → Client settings → [Client] → Permissions",
+      "ui": "Allow client-side starting of full file backups",
+      "mean": "트레이에서 전체 파일 백업을 직접 시작.",
+      "def": "체크",
+      "rec": "해제(서버 일정만)",
+      "warn": "낮 시간 전체 백업으로 PC 가 느려질 수 있음.",
+      "level": "주의"
+     },
+     {
+      "id": "cs-perm-2",
+      "page": "cs-perm",
+      "pageTitle": "Client settings → Permissions",
+      "shot": "Settings → Client settings → [Client] → Permissions",
+      "ui": "Allow client-side starting of incremental file backups",
+      "mean": "증분 파일 백업 수동 시작.",
+      "def": "체크",
+      "rec": "체크(가벼움)",
+      "warn": "—",
+      "level": "권장"
+     },
+     {
+      "id": "cs-perm-3",
+      "page": "cs-perm",
+      "pageTitle": "Client settings → Permissions",
+      "shot": "Settings → Client settings → [Client] → Permissions",
+      "ui": "Allow client-side starting of full image backups",
+      "mean": "전체 이미지 백업 수동 시작.",
+      "def": "체크",
+      "rec": "해제",
+      "warn": "디스크 통째 읽기라 PC 와 네트워크에 부담이 큼.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-perm-4",
+      "page": "cs-perm",
+      "pageTitle": "Client settings → Permissions",
+      "shot": "Settings → Client settings → [Client] → Permissions",
+      "ui": "Allow client-side starting of incremental image backups",
+      "mean": "증분 이미지 수동 시작.",
+      "def": "체크",
+      "rec": "필요 시 체크",
+      "warn": "—",
+      "level": "권장"
+     },
+     {
+      "id": "cs-perm-5",
+      "page": "cs-perm",
+      "pageTitle": "Client settings → Permissions",
+      "shot": "Settings → Client settings → [Client] → Permissions",
+      "ui": "Allow client-side viewing of backup logs",
+      "mean": "트레이에서 백업 로그 열람.",
+      "def": "체크",
+      "rec": "체크",
+      "warn": "로그에 경로명이 보임. 민감한 환경은 해제.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-perm-6",
+      "page": "cs-perm",
+      "pageTitle": "Client settings → Permissions",
+      "shot": "Settings → Client settings → [Client] → Permissions",
+      "ui": "Allow client-side pausing of backups",
+      "mean": "사용자가 백업을 일시정지.",
+      "def": "체크",
+      "rec": "해제 또는 사용 안내",
+      "warn": "자주 정지하면 “오래됨” 경고가 쌓임.",
+      "level": "주의"
+     },
+     {
+      "id": "cs-perm-7",
+      "page": "cs-perm",
+      "pageTitle": "Client settings → Permissions",
+      "shot": "Settings → Client settings → [Client] → Permissions",
+      "ui": "Allow client-side changing of settings",
+      "mean": "트레이에서 설정 변경.",
+      "def": "체크",
+      "rec": "해제(관리자 암호 보호)",
+      "warn": "켜 두면 서버 정책이 PC 마다 달라짐. Advanced 의 “tray icon password” 와 함께 씀.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-perm-8",
+      "page": "cs-perm",
+      "pageTitle": "Client settings → Permissions",
+      "shot": "Settings → Client settings → [Client] → Permissions",
+      "ui": "Allow clients to quit the tray icon",
+      "mean": "트레이 아이콘 종료 허용.",
+      "def": "체크",
+      "rec": "해제",
+      "warn": "트레이를 끄면 사용자 알림이 사라짐(백업 자체는 서비스로 계속 동작).",
+      "level": "주의"
+     },
+     {
+      "id": "cs-perm-9",
+      "page": "cs-perm",
+      "pageTitle": "Client settings → Permissions",
+      "shot": "Settings → Client settings → [Client] → Permissions",
+      "ui": "Allow clients to start file restores",
+      "mean": "트레이에서 파일 복구 시작.",
+      "def": "체크",
+      "rec": "체크",
+      "warn": "복구는 원 위치를 덮어쓸 수 있음. 교육 안내 필요.",
+      "level": "주의"
+     },
+     {
+      "id": "cs-perm-10",
+      "page": "cs-perm",
+      "pageTitle": "Client settings → Permissions",
+      "shot": "Settings → Client settings → [Client] → Permissions",
+      "ui": "Allow clients to configure components to backup",
+      "mean": "윈도 구성요소(Exchange 등) 백업 항목 설정.",
+      "def": "체크",
+      "rec": "일반 PC 는 해제",
+      "warn": "대부분 필요하지 않음.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-perm-11",
+      "page": "cs-perm",
+      "pageTitle": "Client settings → Permissions",
+      "shot": "Settings → Client settings → [Client] → Permissions",
+      "ui": "Allow clients to start component restores",
+      "mean": "구성요소 복구 시작.",
+      "def": "체크",
+      "rec": "해제",
+      "warn": "—",
+      "level": "권장"
+     },
+     {
+      "id": "cs-perm-12",
+      "page": "cs-perm",
+      "pageTitle": "Client settings → Permissions",
+      "shot": "Settings → Client settings → [Client] → Permissions",
+      "ui": "Allow clients to restore/download backups of all clients given user credentials",
+      "mean": "사용자 인증을 하면 다른 클라이언트의 백업도 열람·복구할 수 있게 함.",
+      "def": "해제",
+      "rec": "해제 유지",
+      "warn": "켜면 다른 사람의 백업을 볼 수 있는 경로가 열림.",
+      "level": "권장"
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "k": "g",
+    "x": "<b>권장 세트</b> 일반 직원 PC: 증분 파일 시작 · 로그 열람 · 파일 복구만 허용하고 나머지는 해제."
+   }
+  ],
+  "itemCount": 13
+ },
+ "cs-client": {
+  "id": "cs-client",
+  "title": "Client settings → Client",
+  "nav": "Client",
+  "group": "Settings",
+  "lead": "이 클라이언트의 시작 지연·백업 시간대·이름·쿼터를 정함. 백업 창이 이 탭에 있어 “안 돈다” 문의 다수가 이 탭 설정 원인.",
+  "hub": false,
+  "blocks": [
+   {
+    "t": "shot",
+    "src": "assets/10_client_04_client.png",
+    "cap": "Settings → Client settings → [Client] → Client",
+    "items": [
+     {
+      "id": "cs-client-0",
+      "page": "cs-client",
+      "pageTitle": "Client settings → Client",
+      "shot": "Settings → Client settings → [Client] → Client",
+      "ui": "Delay after system startup",
+      "mean": "PC 부팅 후 백업을 시작하기까지 기다리는 시간(분).",
+      "def": "<code>0</code> 분",
+      "rec": "노트북은 5~10분",
+      "warn": "부팅 직후 바로 백업하면 사용자 작업과 겹쳐 느려짐.",
+      "level": "주의"
+     },
+     {
+      "id": "cs-client-1",
+      "page": "cs-client",
+      "pageTitle": "Client settings → Client",
+      "shot": "Settings → Client settings → [Client] → Client",
+      "ui": "Backup window",
+      "mean": "백업을 허용하는 요일/시간. 형식 <code>요일/시-시</code>, 요일 1=월 … 7=일. <b>Show details ?</b> 로 예시.",
+      "def": "<code>1-7/0-24</code> (항상 허용)",
+      "rec": "업무용 PC: <code>1-7/22-6</code> 같은 야간",
+      "warn": "창 밖이면 아무리 주기가 지나도 백업이 시작되지 않고 상태가 “오래됨”이 됨.",
+      "level": "주의"
+     },
+     {
+      "id": "cs-client-2",
+      "page": "cs-client",
+      "pageTitle": "Client settings → Client",
+      "shot": "Settings → Client settings → [Client] → Client",
+      "ui": "Client name",
+      "mean": "서버에서 이 클라이언트를 부르는 이름(비우면 PC 이름).",
+      "def": "빈칸",
+      "rec": "비움",
+      "warn": "이름을 바꾸면 새 클라이언트로 잡힐 수 있음.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-client-3",
+      "page": "cs-client",
+      "pageTitle": "Client settings → Client",
+      "shot": "Settings → Client settings → [Client] → Client",
+      "ui": "Perform autoupdates silently",
+      "mean": "클라이언트 자동 업데이트 때 사용자 팝업 없이 진행.",
+      "def": "체크",
+      "rec": "체크",
+      "warn": "업데이트 순간 서비스가 짧게 재시작됨.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-client-4",
+      "page": "cs-client",
+      "pageTitle": "Client settings → Client",
+      "shot": "Settings → Client settings → [Client] → Client",
+      "ui": "Soft client quota",
+      "mean": "클라이언트 한 대가 쓸 수 있는 저장 용량 상한(소프트).",
+      "def": "빈칸(제한 없음)",
+      "rec": "중요도·크기에 맞춰 지정",
+      "warn": "한 PC 가 저장소를 독식하지 않게 해줌. 초과 시 그 클라이언트의 오래된 백업이 정리됨.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-client-5",
+      "page": "cs-client",
+      "pageTitle": "Client settings → Client",
+      "shot": "Settings → Client settings → [Client] → Client",
+      "ui": "Additional virtual sub client names",
+      "mean": "한 PC 를 여러 논리 클라이언트(예: 사용자별)로 나눠 저장할 때 이름 추가.",
+      "def": "빈칸",
+      "rec": "비움",
+      "warn": "특수 용도임. 잘못 쓰면 백업 이력이 분산됨.",
+      "level": "권장"
+     }
+    ]
+   }
+  ],
+  "itemCount": 6
+ },
+ "cs-archive": {
+  "id": "cs-archive",
+  "title": "Client settings → Archive",
+  "nav": "Archive",
+  "group": "Settings",
+  "lead": "주기적으로 특정 백업을 “보관본”으로 승격시켜, 일반 정리 규칙에서 빼고 길게 보관하는 기능임. 규정 보존·분기 기준점 같은 용도에 씀.",
+  "hub": false,
+  "blocks": [
+   {
+    "t": "shot",
+    "src": "assets/10_client_05_archive.png",
+    "cap": "Settings → Client settings → [Client] → Archive",
+    "items": [
+     {
+      "id": "cs-archive-0",
+      "page": "cs-archive",
+      "pageTitle": "Client settings → Archive",
+      "shot": "Settings → Client settings → [Client] → Archive",
+      "ui": "Archive every",
+      "mean": "보관본을 만드는 주기와 단위(days/weeks/months).",
+      "def": "빈칸",
+      "rec": "예) 1 month",
+      "warn": "비어 있으면 규칙이 추가되지 않음.",
+      "x": 195,
+      "level": "권장"
+     },
+     {
+      "id": "cs-archive-1",
+      "page": "cs-archive",
+      "pageTitle": "Client settings → Archive",
+      "shot": "Settings → Client settings → [Client] → Archive",
+      "ui": "Archive for",
+      "mean": "보관본을 유지하는 기간.",
+      "def": "빈칸",
+      "rec": "예) 12 months",
+      "warn": "보관 기간 × 주기만큼 용량이 늘어남.",
+      "x": 420,
+      "level": "권장"
+     },
+     {
+      "id": "cs-archive-2",
+      "page": "cs-archive",
+      "pageTitle": "Client settings → Archive",
+      "shot": "Settings → Client settings → [Client] → Archive",
+      "ui": "Archive window ?",
+      "mean": "보관본을 만들 수 있는 요일·시간 패턴.",
+      "def": "<code>*;*;*;*</code> (언제든)",
+      "rec": "월말 야간 등으로 제한",
+      "warn": "창과 주기가 맞지 않으면 보관본이 만들어지지 않음.",
+      "x": 610,
+      "level": "권장"
+     },
+     {
+      "id": "cs-archive-3",
+      "page": "cs-archive",
+      "pageTitle": "Client settings → Archive",
+      "shot": "Settings → Client settings → [Client] → Archive",
+      "ui": "Backup type",
+      "mean": "보관 대상 종류 선택(File backup / Image backup 등).",
+      "def": "File backup",
+      "rec": "이미지 전용이면 <b>Image backup</b> 으로 변경",
+      "warn": "기본이 파일 백업이라, 이미지만 쓰는 환경에서는 바꾸지 않으면 아무것도 보관되지 않음.",
+      "x": 775,
+      "level": "권장"
+     },
+     {
+      "id": "cs-archive-4",
+      "page": "cs-archive",
+      "pageTitle": "Client settings → Archive",
+      "shot": "Settings → Client settings → [Client] → Archive",
+      "ui": "Volume letters",
+      "mean": "이미지 보관 시 대상 볼륨.",
+      "def": "<code>ALL</code>",
+      "rec": "시스템 볼륨만 지정 가능",
+      "warn": "이미지가 아닐 때는 비활성(회색)임.",
+      "x": 940,
+      "level": "권장"
+     },
+     {
+      "id": "cs-archive-5",
+      "page": "cs-archive",
+      "pageTitle": "Client settings → Archive",
+      "shot": "Settings → Client settings → [Client] → Archive",
+      "ui": "Next archival",
+      "mean": "다음 보관본이 만들어질 예정 시각(읽기 전용).",
+      "def": "—",
+      "rec": "추가 후 값이 채워지는지 확인",
+      "warn": "값이 안 보이면 규칙이 저장되지 않은 것임.",
+      "x": 1060,
+      "level": "권장"
+     },
+     {
+      "id": "cs-archive-6",
+      "page": "cs-archive",
+      "pageTitle": "Client settings → Archive",
+      "shot": "Settings → Client settings → [Client] → Archive",
+      "ui": "Add",
+      "mean": "위 입력으로 규칙을 목록에 추가.",
+      "def": "—",
+      "rec": "추가 후 반드시 오른쪽 아래 Save",
+      "warn": "Add 만 누르고 Save 를 빼먹는 실수가 잦음.",
+      "x": 1165,
+      "level": "권장"
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "k": "w",
+    "x": "<b>용량 경고</b> 보관본은 자동 삭제에서 빠짐. 매월 전체 이미지(5 GB)를 12개월 보관하면 60 GB 가 추가로 고정됨. 도입 전에 저장소 여유를 계산함."
+   }
+  ],
+  "itemCount": 7
+ },
+ "cs-alerts": {
+  "id": "cs-alerts",
+  "title": "Client settings → Alerts",
+  "nav": "Alerts",
+  "group": "Settings",
+  "lead": "“백업 상태가 Ok 에서 Not ok 로 바뀌는 시점”과 그때 보낼 메일을 정함.",
+  "hub": false,
+  "blocks": [
+   {
+    "t": "shot",
+    "src": "assets/10_client_06_alerts.png",
+    "cap": "Settings → Client settings → [Client] → Alerts",
+    "items": [
+     {
+      "id": "cs-alerts-0",
+      "page": "cs-alerts",
+      "pageTitle": "Client settings → Alerts",
+      "shot": "Settings → Client settings → [Client] → Alerts",
+      "ui": "Alert script",
+      "mean": "경고 메일을 만들 때 쓰는 스크립트 선택. 오른쪽 <b>Edit scripts</b> 로 직접 편집.",
+      "def": "Default",
+      "rec": "Default",
+      "warn": "사용자 정의 스크립트는 오류가 나면 알림이 아예 안 감. 먼저 테스트.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-alerts-1",
+      "page": "cs-alerts",
+      "pageTitle": "Client settings → Alerts",
+      "shot": "Settings → Client settings → [Client] → Alerts",
+      "ui": "Number of times the file backup interval after which the file backup status is set to not ok",
+      "mean": "파일 백업이 주기의 몇 배 지나면 상태를 Not ok 로 바꿀지.",
+      "def": "<code>3</code>",
+      "rec": "서버 2~3, 노트북 5~7",
+      "warn": "값이 작으면 휴가·출장 때마다 경고가 뜸. 너무 크면 장애를 늦게 암.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-alerts-2",
+      "page": "cs-alerts",
+      "pageTitle": "Client settings → Alerts",
+      "shot": "Settings → Client settings → [Client] → Alerts",
+      "ui": "Number of times the image backup interval after which the image backup status is set to not ok",
+      "mean": "이미지 백업의 Not ok 기준(주기의 배수).",
+      "def": "<code>3</code>",
+      "rec": "3 (증분 주기 1일이면 3일 무백업 시 경고)",
+      "warn": "증분 주기와 전체 주기 중 어느 쪽 기준으로 계산되는지 시험 한 번으로 확인한 뒤 값을 정함. 너무 작으면 상시 경고가 떠서 무뎌짐.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-alerts-3",
+      "page": "cs-alerts",
+      "pageTitle": "Client settings → Alerts",
+      "shot": "Settings → Client settings → [Client] → Alerts",
+      "ui": "E-Mail addresses (separated by ';') to notify once the image/file backup status is not ok",
+      "mean": "상태가 나빠지면 알릴 주소(세미콜론 구분).",
+      "def": "빈칸",
+      "rec": "관리자 그룹 메일",
+      "warn": "빈칸이면 화면에서만 보임. 메일 서버(<a href=\"#/mail\">Mail</a>)가 먼저 되어 있어야 함.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-alerts-4",
+      "page": "cs-alerts",
+      "pageTitle": "Client settings → Alerts",
+      "shot": "Settings → Client settings → [Client] → Alerts",
+      "ui": "Add [Important] tag to alert mails",
+      "mean": "제목에 [Important] 를 붙여 메일 규칙 분류를 쉽게.",
+      "def": "해제",
+      "rec": "메일함 규칙이 있으면 체크",
+      "warn": "—",
+      "level": "권장"
+     },
+     {
+      "id": "cs-alerts-5",
+      "page": "cs-alerts",
+      "pageTitle": "Client settings → Alerts",
+      "shot": "Settings → Client settings → [Client] → Alerts",
+      "ui": "Send ok mail after backup status goes from not ok to ok",
+      "mean": "복구되어 Ok 로 돌아오면 정상화 메일 발송.",
+      "def": "체크",
+      "rec": "체크",
+      "warn": "짧은 간격으로 반복되면 메일이 많아짐.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-alerts-6",
+      "page": "cs-alerts",
+      "pageTitle": "Client settings → Alerts",
+      "shot": "Settings → Client settings → [Client] → Alerts",
+      "ui": "alert_nag_interval",
+      "mean": "문제가 계속될 때 알림을 다시 보내는 간격(시간 단위).",
+      "def": "<code>0</code> hours",
+      "rec": "24 시간",
+      "warn": "0 이면 반복하지 않고 최초 1회만 알림. 놓치기 쉬우니 반복 간격을 둠.",
+      "level": "권장"
+     }
+    ]
+   }
+  ],
+  "itemCount": 7
+ },
+ "cs-net": {
+  "id": "cs-net",
+  "title": "Client settings → Local / Internet",
+  "nav": "Local · Internet",
+  "group": "Settings",
+  "lead": "두 탭 모두 클라이언트가 <b>어떤 경로로 서버에 붙느냐</b>에 따라 달라지는 값을 모은 곳임. 이 랩은 같은 망(로컬) 구성이라 두 탭을 건드리지 않아 캡처가 없음.",
+  "hub": false,
+  "blocks": [
+   {
+    "t": "tbl",
+    "head": [
+     "탭",
+     "붙는 방식",
+     "다루는 값(버전에 따라 구성이 다름)"
+    ],
+    "rows": [
+     [
+      "Local/passive client",
+      "서버가 같은 망의 클라이언트를 찾아가서 연결 (UDP 탐색 + 35621/TCP)",
+      "로컬 백업 속도 제한, 로컬에서의 파일·이미지 전송 방식"
+     ],
+     [
+      "Internet/Active client",
+      "클라이언트가 서버의 55414(웹소켓)/55415 로 접속",
+      "인터넷 구간 속도 제한, 인터넷 경유 백업 허용 종류, 전송 압축·암호화"
+     ]
+    ]
+   },
+   {
+    "t": "note",
+    "k": "i",
+    "x": "<b>선택 기준</b> 사무실 내부 PC → Local. 출장·재택 노트북, 다른 지사 → Internet. 한 클라이언트가 두 방식 모두 가능하며 서버가 가능한 쪽을 자동으로 고름."
+   },
+   {
+    "t": "h2",
+    "x": "외부 PC 를 붙일 때의 체크"
+   },
+   {
+    "t": "steps",
+    "items": [
+     [
+      "서버 앞단에서 TLS 종단 + 외부 도메인 준비",
+      "평문 접속을 인터넷에 직접 열지 않음."
+     ],
+     [
+      "<a href=\"#/status-add\">Add new client</a> 에서 Internet/active 로 등록",
+      "서버 URL 은 외부 도메인 주소로 교체."
+     ],
+     [
+      "클라이언트 설치 시 서버 주소와 인증 키 입력",
+      "인증 키는 유출 금지."
+     ],
+     [
+      "<a href=\"#/cs-adv\">Advanced</a> 의 인터넷 전송 모드 확인",
+      "기본: 전체 Raw, 증분 Block differences - hashed."
+     ]
+    ]
+   }
+  ],
+  "itemCount": 0
+ },
+ "cs-adv": {
+  "id": "cs-adv",
+  "title": "Client settings → Advanced",
+  "nav": "Advanced",
+  "group": "Settings",
+  "lead": "전송 방식, 스냅샷, 병렬 처리 같은 세부 옵션 27개. <b>기본값이 대부분 적정</b>이며 이유 없이 바꾸지 않음. 모든 줄이 자물쇠(개별 고정 가능) 아이콘을 가짐.",
+  "hub": false,
+  "blocks": [
+   {
+    "t": "note",
+    "k": "w",
+    "x": "<b>원칙</b> 성능·호환 문제가 확인된 항목만 한 번에 하나씩 바꾸고, 바꾼 값과 날짜를 기록함. 바꾼 뒤 이미지 백업을 1회 시험 실행함."
+   },
+   {
+    "t": "shot",
+    "src": "assets/10_client_09_advanced.png",
+    "cap": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+    "items": [
+     {
+      "id": "cs-adv-0",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Local/passive full file backup transfer mode",
+      "mean": "로컬 연결의 전체 파일 백업 전송 방식.",
+      "def": "Hashed",
+      "rec": "기본",
+      "warn": "Raw 는 해시 없이 그대로 전송(빠르지만 검증 약함). Hashed 는 변경 없는 블록을 건너뜀.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-1",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Internet/active full file backup transfer mode",
+      "mean": "인터넷 연결의 전체 파일 백업 전송 방식.",
+      "def": "Raw",
+      "rec": "기본",
+      "warn": "회선이 느리면 Hashed 가 유리할 수 있음.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-2",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Local/passive incremental file backup transfer mode",
+      "mean": "로컬 증분 파일 백업 전송.",
+      "def": "Hashed",
+      "rec": "기본",
+      "warn": "—",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-3",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Internet/active incremental file backup transfer mode",
+      "mean": "인터넷 증분 파일 전송.",
+      "def": "Block differences - hashed",
+      "rec": "기본",
+      "warn": "큰 파일이 조금씩 바뀔 때 변경 블록만 보내 회선을 아낌.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-4",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Local/passive image backup transfer mode",
+      "mean": "로컬 이미지 전송.",
+      "def": "Hashed",
+      "rec": "기본",
+      "warn": "—",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-5",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Internet/active image backup transfer mode",
+      "mean": "인터넷 이미지 전송.",
+      "def": "Raw",
+      "rec": "기본",
+      "warn": "—",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-6",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Local/passive incremental image style",
+      "mean": "증분 이미지가 무엇을 기준으로 변경분을 뜨는지.",
+      "def": "Based on last full image backup",
+      "rec": "기본",
+      "warn": "“마지막 전체 기준”은 복구 체인이 짧아 안전하지만 용량이 더 늘 수 있음.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-7",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Internet/active incremental image style",
+      "mean": "인터넷 구간 증분 이미지 기준.",
+      "def": "Based on last image backup",
+      "rec": "기본",
+      "warn": "“직전 백업 기준”은 용량이 작지만 체인이 길어짐.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-8",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Local/passive full image style",
+      "mean": "로컬 전체 이미지 방식.",
+      "def": "Full image backup #1",
+      "rec": "기본",
+      "warn": "—",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-9",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Internet/active full image style",
+      "mean": "인터넷 전체 이미지 방식.",
+      "def": "Synthetic full image backup",
+      "rec": "기본",
+      "warn": "합성(synthetic)은 기존 이미지와 변경분을 합쳐 전체를 만들어 회선을 줄임.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-10",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Debugging: End-to-end verification of all file backups",
+      "mean": "전체 파일 백업을 끝에서 끝까지 검증(느려짐).",
+      "def": "해제",
+      "rec": "문제 추적 때만",
+      "warn": "켜 두면 백업 시간이 크게 늘어남.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-11",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Debugging: Verify file backups using client side hashes",
+      "mean": "클라이언트 해시로 파일 백업 검증.",
+      "def": "해제",
+      "rec": "문제 추적 때만",
+      "warn": "같은 이유로 평소엔 해제.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-12",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Periodically readd file entries of internet clients to database",
+      "mean": "인터넷 클라이언트의 파일 목록을 주기적으로 DB 에 다시 넣음.",
+      "def": "체크",
+      "rec": "전체 파일 백업을 안 하면 해제 가능",
+      "warn": "전체 백업을 하지 않는 인터넷 클라이언트는 해제 안내가 있음.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-13",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Run backups with background priority on the clients",
+      "mean": "클라이언트에서 백업을 낮은 우선순위로 실행.",
+      "def": "해제",
+      "rec": "업무 PC 는 체크",
+      "warn": "체크하면 사용자 체감 지연은 줄지만 백업이 오래 걸림.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-14",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Create symbolically linked views for each user on the clients after file backups",
+      "mean": "파일 백업 후 사용자별 심볼릭 링크 보기를 생성.",
+      "def": "해제",
+      "rec": "필요 없으면 해제",
+      "warn": "권한·경로에 따라 오류 로그가 늘 수 있음.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-15",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Maximum number of simultaneous jobs per client",
+      "mean": "클라이언트 한 대에서 동시에 도는 작업 수.",
+      "def": "<code>1</code>",
+      "rec": "1",
+      "warn": "2 이상이면 한 PC 의 디스크 경합이 커짐.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-16",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "List of volumes for which change block tracking should be used (if available)",
+      "mean": "변경 블록 추적(CBT)을 쓸 볼륨. 증분 이미지가 빨라짐.",
+      "def": "<code>ALL</code>",
+      "rec": "기본",
+      "warn": "드라이버 설치가 필요해 환경에 따라 비활성임.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-17",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "List of volumes for which the change block tracking should be crash persistent",
+      "mean": "CBT 정보를 비정상 종료 후에도 유지할 볼륨.",
+      "def": "<code>-</code> (없음)",
+      "rec": "기본",
+      "warn": "켜면 안정성은 오르나 성능 비용이 있음.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-18",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Do not fail backups in case of hash mismatches or read errors",
+      "mean": "해시 불일치·읽기 오류가 나도 백업을 실패로 보지 않음.",
+      "def": "해제",
+      "rec": "해제 유지",
+      "warn": "켜면 손상된 이미지가 “성공”으로 기록됨.",
+      "level": "주의"
+     },
+     {
+      "id": "cs-adv-19",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Volumes to snapshot in groups during image backups",
+      "mean": "이미지 백업 때 같은 시점으로 묶어 스냅샷할 볼륨 목록.",
+      "def": "빈칸",
+      "rec": "DB 가 여러 볼륨에 걸치면 지정",
+      "warn": "단일 시스템 볼륨이면 비워 둠.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-20",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Volumes to snapshot in groups during file backups",
+      "mean": "파일 백업 때 묶음 스냅샷할 볼륨.",
+      "def": "빈칸",
+      "rec": "같음",
+      "warn": "—",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-21",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Windows components backup configuration",
+      "mean": "Exchange·SQL 등 윈도 구성요소 백업 설정.",
+      "def": "<code>default=1</code>",
+      "rec": "기본",
+      "warn": "구성요소 전용 환경이 아니면 건드리지 않음.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-22",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Require tray icon users to enter following text before being able to change settings",
+      "mean": "트레이에서 설정을 바꾸려면 입력해야 할 문구(암호 역할).",
+      "def": "빈칸",
+      "rec": "관리자만 아는 문구 설정",
+      "warn": "평문으로 저장되는 간이 보호임. 보안 경계로 믿지 않음.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-23",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Detect if this client has been renamed and try to not create a second client",
+      "mean": "이름이 바뀐 PC 를 새 클라이언트로 오인하지 않도록 감지.",
+      "def": "체크",
+      "rec": "체크",
+      "warn": "복제한 VM 은 같은 PC 로 오인될 수 있으니 복제 후 식별 정보를 바꿈.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-24",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Maximum number of simultaneous jobs per client group",
+      "mean": "그룹 단위 동시 작업 수.",
+      "def": "<code>1000</code>",
+      "rec": "기본",
+      "warn": "사실상 제한 없음 값임.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-25",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Beta: Number of parallel file download threads per file backup",
+      "mean": "파일 백업 병렬 다운로드 스레드 수(베타).",
+      "def": "<code>1</code>",
+      "rec": "기본",
+      "warn": "베타 기능. 운영에서는 올리지 않음.",
+      "level": "권장"
+     },
+     {
+      "id": "cs-adv-26",
+      "page": "cs-adv",
+      "pageTitle": "Client settings → Advanced",
+      "shot": "Settings → Client settings → [Client] → Advanced (긴 화면 — 원본으로 확대하면 전체가 보임)",
+      "ui": "Beta: Number of threads to use for VHDZ compression (0: auto)",
+      "mean": "압축 VHD 압축 스레드 수. 0 은 자동.",
+      "def": "<code>0</code>",
+      "rec": "기본",
+      "warn": "CPU 가 부족한 PC 에서 압축이 느리면 값을 낮춰 우선순위를 확보함.",
+      "level": "권장"
+     }
+    ]
+   }
+  ],
+  "itemCount": 27
+ },
+ "restore": {
+  "id": "restore",
+  "title": "OS 이미지 복구",
+  "nav": "OS 이미지 복구",
+  "group": "",
+  "lead": "PC 를 이미지 백업 시점으로 통째로 되돌리는 절차임. 복구용 ISO(또는 USB)로 부팅해 서버를 찾고, 이미지와 대상 디스크를 고른 뒤 덮어씀. 아래는 실제 랩에서 끝까지 수행한 화면임.",
+  "hub": false,
+  "blocks": [
+   {
+    "t": "note",
+    "k": "r",
+    "x": "<b>덮어쓰기 경고</b> Restore 는 대상 디스크의 내용을 <b>전부</b> 지우고 이미지로 덮음. 디스크를 잘못 고르면 되돌릴 수 없음. 대상 디스크 용량은 원본 이상이어야 함."
+   },
+   {
+    "t": "h2",
+    "x": "사전 준비"
+   },
+   {
+    "t": "tbl",
+    "head": [
+     "항목",
+     "내용",
+     "확인"
+    ],
+    "rows": [
+     [
+      "복구 이미지",
+      "서버 버전과 맞는 Restore Stick(ISO/USB). 이 랩은 2.6.0 ISO 로 2.5.39 서버에 접속해 성공",
+      "서버에 접속되는지 사전 시험 필수"
+     ],
+     [
+      "서버 접속",
+      "복구 PC 에서 서버로 LAN 접속 가능(자동 탐색 또는 서버 주소 직접 입력)",
+      "55415/TCP, 55414/TCP 도달"
+     ],
+     [
+      "이미지 세 볼륨",
+      "C: · SYSVOL · ESP 가 같은 시각으로 존재",
+      "<a href=\"#/backups\">Backups</a> 에서 확인"
+     ],
+     [
+      "복구 표식",
+      "백업 이후 만든 파일을 하나 두고, 복구 후 사라졌는지로 성공 판정",
+      "예: 바탕화면 텍스트 파일"
+     ]
+    ]
+   },
+   {
+    "t": "h2",
+    "x": "단계별 화면"
+   },
+   {
+    "t": "steps",
+    "items": [
+     [
+      "복구 ISO 로 부팅",
+      "PC 부팅 메뉴에서 CD/DVD(또는 USB)를 고르면 GRUB 메뉴가 뜸."
+     ],
+     [
+      "복구 화면 방식 선택 — <kbd>g</kbd> Graphical 권장",
+      "텍스트 방식(t)도 가능함. Return 한 번으로 진행."
+     ],
+     [
+      "키보드 · 네트워크 · 시간대",
+      "네트워크는 DHCP 로 자동 통과. 시간대는 기본 Server timezone."
+     ],
+     [
+      "서버 검색 → 연결 → 로그인",
+      "같은 망이면 서버를 자동 발견해 넘어감. 못 찾으면 서버 주소를 직접 입력."
+     ],
+     [
+      "Configure restore — 클라이언트 · 이미지 · 대상 디스크 선택",
+      "드롭다운 세 개를 차례로 채우고 Review."
+     ],
+     [
+      "Review → Start restore",
+      "이미지 시각과 대상 디스크를 한 번 더 읽고 확정."
+     ],
+     [
+      "진행 → 100% → Restart machine",
+      "진행률·속도가 표시됨."
+     ],
+     [
+      "ISO 분리 후 재부팅 → Windows 잠금 화면 확인",
+      "ISO 를 그대로 두면 다시 복구 환경으로 부팅함."
+     ]
+    ]
+   },
+   {
+    "t": "gallery",
+    "big": true,
+    "items": [
+     [
+      "s4_01_restore_grub.png",
+      "① GRUB 부팅 메뉴"
+     ],
+     [
+      "s4_03_ui_select.png",
+      "② 복구 화면 방식 선택 (Graphical)"
+     ],
+     [
+      "s4_04_restore_next.png",
+      "③ 키보드 선택"
+     ],
+     [
+      "s4_05_timezone.png",
+      "④ 시간대 (네트워크는 자동 통과)"
+     ],
+     [
+      "s4_06_configure_restore.png",
+      "⑤ Configure restore — 드롭다운 3개"
+     ],
+     [
+      "s4_07_client_list.png",
+      "⑥ 서버에서 찾은 클라이언트 목록"
+     ],
+     [
+      "s4_08_client_selected.png",
+      "⑦ 클라이언트 선택됨"
+     ],
+     [
+      "s4_09_image_list.png",
+      "⑧ 이미지 목록 (볼륨 · 시각)"
+     ],
+     [
+      "s4_10_image_selected.png",
+      "⑨ 이미지 선택됨"
+     ],
+     [
+      "s4_11_disk_list.png",
+      "⑩ 대상 디스크 목록"
+     ],
+     [
+      "s4_12_disk_selected.png",
+      "⑪ 대상 디스크 선택됨"
+     ],
+     [
+      "s4_13_after_review.png",
+      "⑫ Review — 덮어쓰기 경고 · Start restore"
+     ],
+     [
+      "s4_14_restoring.png",
+      "⑬ 복구 시작"
+     ],
+     [
+      "s4_15_progress.png",
+      "⑭ 진행 중 (속도 표시)"
+     ],
+     [
+      "s4_16_done.png",
+      "⑮ 시스템 파티션 복구 중"
+     ],
+     [
+      "s4_17_finished.png",
+      "⑯ 100% 완료 · Restart machine"
+     ],
+     [
+      "s4_18_windows_boot.png",
+      "⑰ ISO 분리 후 Windows 부팅"
+     ]
+    ]
+   },
+   {
+    "t": "h2",
+    "x": "Review 화면 읽는 법"
+   },
+   {
+    "t": "shot",
+    "src": "assets/s4_13_after_review.png",
+    "cap": "Review restore — 복구 전 마지막 확인",
+    "items": [
+     {
+      "id": "restore-0",
+      "page": "restore",
+      "pageTitle": "OS 이미지 복구",
+      "shot": "Review restore — 복구 전 마지막 확인",
+      "ui": "경고 상자",
+      "mean": "“Data on the destination disk will be overwritten!” — 대상 디스크의 데이터가 전부 덮어써진다는 마지막 경고.",
+      "def": "항상 표시",
+      "rec": "디스크 명, 용량 확인.",
+      "warn": "반드시 정확한 백업 이미지 선택 필요.",
+      "x": 1240,
+      "level": "필수"
+     },
+     {
+      "id": "restore-1",
+      "page": "restore",
+      "pageTitle": "OS 이미지 복구",
+      "shot": "Review restore — 복구 전 마지막 확인",
+      "ui": "Image to restore",
+      "mean": "복구할 이미지: 클라이언트 이름 · 볼륨(<code>C:</code>) · 백업 시각(이 랩: 2026-12-22 00:12).",
+      "def": "직전에 고른 값",
+      "rec": "시각이 의도한 시점인지 확인",
+      "warn": "시각이 틀리면 Back 으로 돌아가 다시 선택.",
+      "x": 700,
+      "level": "권장"
+     },
+     {
+      "id": "restore-2",
+      "page": "restore",
+      "pageTitle": "OS 이미지 복구",
+      "shot": "Review restore — 복구 전 마지막 확인",
+      "ui": "Restore to disk",
+      "mean": "덮어쓸 대상 디스크(이 랩: VMware Virtual NVMe Disk 40G).",
+      "def": "직전에 고른 값",
+      "rec": "모델명·용량으로 구분",
+      "warn": "디스크가 여러 개면 용량만 보고 고르지 말고 모델명도 확인.",
+      "x": 800,
+      "level": "권장"
+     },
+     {
+      "id": "restore-3",
+      "page": "restore",
+      "pageTitle": "OS 이미지 복구",
+      "shot": "Review restore — 복구 전 마지막 확인",
+      "ui": "Back · Start restore",
+      "mean": "Back 은 이전 단계로, <b>Start restore</b>(붉은 버튼)는 즉시 복구 시작.",
+      "def": "—",
+      "rec": "확신이 들 때만 Start",
+      "warn": "Start 이후에는 중지해도 디스크가 반쯤 덮인 상태가 됨.",
+      "x": 480,
+      "level": "권장"
+     }
+    ]
+   },
+   {
+    "t": "h2",
+    "x": "복구 성공 판정"
+   },
+   {
+    "t": "dl",
+    "rows": [
+     [
+      "표식 방법",
+      "백업 이후(예: 00:12 이후)에 만든 파일을 복구 전에 하나 만들어 둠"
+     ],
+     [
+      "성공 기준",
+      "복구 후 부팅한 Windows 에서 그 파일이 <b>없어짐</b> → 백업 시점으로 롤백된 것"
+     ],
+     [
+      "이 랩 결과",
+      "표식 파일 소멸 + Windows 정상 부팅 → <span class=\"badge g\">PASS</span>"
+     ],
+     [
+      "부팅 순서",
+      "복구 후엔 하드디스크 우선으로 바꾸고 ISO 를 분리해야 다시 복구 화면으로 들어가지 않음"
+     ]
+    ]
+   },
+   {
+    "t": "note",
+    "k": "g",
+    "x": "<b>분기별 복구 테스트</b> 정기 복구 테스트 필요. 분기마다 시험 PC 에서 위 절차 전체 수행, 소요 시간 기록."
+   }
+  ],
+  "itemCount": 4
+ },
+ "trouble": {
+  "id": "trouble",
+  "title": "트러블슈팅 · 점검표",
+  "nav": "트러블슈팅",
+  "group": "",
+  "lead": "증상 → 확인할 곳 → 조치 순서로 정리. 위쪽 체크리스트는 클릭하면 완료 표시가 되어 일일 점검에 그대로 씀.",
+  "hub": false,
+  "blocks": [
+   {
+    "t": "h2",
+    "x": "일일 점검표 (클릭하여 체크)"
+   },
+   {
+    "t": "check",
+    "items": [
+     "Status — 모든 클라이언트 Online, 이미지 상태 Ok",
+     "Activities — 멈춘 작업 없음, 지난밤 Full/Incremental 기록 확인",
+     "Logs — Errors 필터에서 최근 24시간 항목 0건",
+     "Statistics — 월 1회 증가량 기록, 쿼터 여유 확인",
+     "Users — 퇴사자 계정 정리, 비밀번호 별도 보관 확인",
+     "Mail — 월 1회 테스트 메일 수신 확인"
+    ]
+   },
+   {
+    "t": "h2",
+    "x": "증상별 표"
+   },
+   {
+    "t": "tbl",
+    "head": [
+     "증상",
+     "확인",
+     "조치"
+    ],
+    "rows": [
+     [
+      "클라이언트 Offline",
+      "PC 전원, 클라이언트 서비스(<code>UrBackupClientBackend</code>), 방화벽 35621/TCP · 35622/UDP",
+      "서비스 재시작 → 방화벽 허용 → Status 새로고침"
+     ],
+     [
+      "목록에 클라이언트가 안 보임",
+      "UDP 브로드캐스트가 다른 대역에서 차단",
+      "<a href=\"#/status-add\">Add new client</a> 로 수동 등록(로컬 탐색 또는 Internet/active)"
+     ],
+     [
+      "이미지 백업 실패",
+      "VSS 서비스 중지, 서버 여유 공간, 백신 실시간 검사",
+      "VSS 시작 · 저장소 확보 · 임시 폴더 백신 예외 후 재실행, <a href=\"#/logs\">Logs</a> Error 확인"
+     ],
+     [
+      "백업이 계속 “오래됨”",
+      "<a href=\"#/cs-client\">Backup window</a> 불일치, <a href=\"#/cs-alerts\">Alerts</a> 배수, 주기 설정",
+      "창 안에 시작 가능한지, 주기×배수가 현실적인지 점검"
+     ],
+     [
+      "저장소 용량 부족",
+      "<a href=\"#/statistics\">Statistics</a> 증가 추세, Archive 규칙",
+      "보관 개수 축소, 불필요 보관본 정리, 디스크 증설"
+     ],
+     [
+      "웹 접속 불가",
+      "서버 서비스 상태, 55414 차단",
+      "서비스 시작, 방화벽 허용, 서버에서 <code>http://localhost:55414</code> 확인"
+     ],
+     [
+      "관리자 비밀번호 분실",
+      "—",
+      "서버에서 <code>urbackupsrv reset-admin</code>"
+     ],
+     [
+      "복구 PC 가 서버를 못 찾음",
+      "복구 환경 네트워크, 서버 주소, 버전 불일치",
+      "서버 IP 직접 입력, 55415/TCP 확인, 복구 ISO 와 서버 버전 계열 맞추기"
+     ],
+     [
+      "복구 후 다시 복구 화면이 뜸",
+      "ISO 연결, 부팅 순서",
+      "ISO 분리, 부팅 순서 하드디스크 우선으로 변경"
+     ]
+    ]
+   },
+   {
+    "t": "h2",
+    "x": "FAQ"
+   },
+   {
+    "t": "faq",
+    "items": [
+     [
+      "파일 백업과 이미지 백업 중 무엇을 켜야 하나요?",
+      "OS 통째 복구가 목적이면 이미지, 문서 보호가 목적이면 파일 백업임. 둘 다 켜면 용량이 두 배 이상 듬."
+     ],
+     [
+      "백업 중 PC 를 꺼도 되나요?",
+      "해당 백업은 불완전 종료되고 다음 주기에 다시 실행됨. 데이터가 깨지지는 않지만 상태가 “오래됨”으로 갈 수 있음."
+     ],
+     [
+      "보관 개수만 줄이면 용량이 바로 줄어드나요?",
+      "아니요. 다음 정리(Cleanup) 시간 창에서 삭제됨. 급하면 Backups 에서 Delete now."
+     ],
+     [
+      "다른 PC 의 백업을 볼 수 있나요?",
+      "Users 권한에서 클라이언트별 범위를 받은 계정만 볼 수 있음."
+     ],
+     [
+      "서버를 업그레이드해도 되나요?",
+      "서버 → 시험 클라이언트 → 복구 ISO 접속 시험 순서로 확인한 뒤 전체 적용함. Autoupdate clients 가 켜져 있으면 서버 업그레이드 순간 전체가 갱신됨."
+     ]
+    ]
+   },
+   {
+    "t": "h2",
+    "x": "버전 확인 (About)"
+   },
+   {
+    "t": "shot",
+    "src": "assets/12_about.png",
+    "cap": "About — 버전 · 라이선스 정보",
+    "items": [
+     {
+      "id": "trouble-0",
+      "page": "trouble",
+      "pageTitle": "트러블슈팅 · 점검표",
+      "shot": "About — 버전 · 라이선스 정보",
+      "ui": "About 화면",
+      "mean": "웹 하단 <b>About</b> 링크의 화면. 서버 버전(2.5.39)과 라이선스 문구 확인.",
+      "def": "—",
+      "rec": "장애 문의 때 버전 기재",
+      "warn": "버전은 복구 ISO 와의 호환 판단 기준임.",
+      "x": 1100,
+      "level": "권장"
+     }
+    ]
+   },
+   {
+    "t": "h2",
+    "x": "서버 · 클라이언트 포트 요약"
+   },
+   {
+    "t": "tbl",
+    "head": [
+     "포트",
+     "프로토콜",
+     "방향",
+     "용도"
+    ],
+    "rows": [
+     [
+      "55414",
+      "TCP",
+      "관리 PC → 서버",
+      "웹 UI"
+     ],
+     [
+      "55413",
+      "TCP",
+      "웹 서버 → 서버(내부)",
+      "FastCGI, 외부 개방 불필요"
+     ],
+     [
+      "55415",
+      "TCP",
+      "클라이언트·복구 환경 → 서버",
+      "인터넷 클라이언트·복구 접속"
+     ],
+     [
+      "35623",
+      "UDP",
+      "서버 → 클라이언트",
+      "LAN 자동 탐색(브로드캐스트)"
+     ],
+     [
+      "35622",
+      "UDP",
+      "클라이언트 ↔ 서버",
+      "탐색 응답"
+     ],
+     [
+      "35621",
+      "TCP",
+      "서버 → 클라이언트",
+      "파일·이미지 전송"
+     ],
+     [
+      "25 / 465 / 587",
+      "TCP",
+      "서버 → 메일 서버",
+      "알림 메일"
+     ]
+    ]
+   }
+  ],
+  "itemCount": 1
+ }
+}
