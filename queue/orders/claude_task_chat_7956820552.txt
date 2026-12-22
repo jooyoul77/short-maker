@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7956820552에서 접수)
+
+[`GEMINI_API_KEY_2` 활성화 완료 확인 + 회전 패치 커밋·푸시] (주열님 저장 완료 #91369, 길이 53)
+
+- `D:\shorts-maker\.env.local`의 `GEMINI_API_KEY_2` 값이 채워졌습니다(길이 53). **키 평문 출력 절대 금지!**
+- 수행: ① `gemini-3.5-flash-lite` 1회 테스트 ping(`HTTP 200` 여부만 보고), ② `#7953357055`에서 이미 단위 테스트 `26개` 통과한 `studio/gemini_text.py` `429` 자동 키 회전 패치 커밋·푸시(기존 미커밋 상태 해소).
+- 보고: `HTTP` 상태코드 + 커밋 SHA 2줄만.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
