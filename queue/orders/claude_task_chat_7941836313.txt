@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #7941836313에서 접수)
+
+[Test] UrBackup 4~5단계 실제 자동 실행 — C:\urbackup_store 생성 + 파일 백업/삭제/복구/검증
+
+- 주열님 완료(#88733): `D:\shorts-maker\.env.local`에 `URBK_VM_USER` / `URBK_VM_PASS` 입력 완료(**값 출력/로그/커밋 절대 금지!**).
+- 실행:
+  1) `tools/urbk_vm.py` + `scripts/urbk_file_restore_test.py`로 `prep`(Server `C:\urbackup_store` 생성/권한 확인 + Client 테스트 파일 생성) → `backup` → `delete` → `restore` → `verify`(파일 존재/내용·해시 일치) 순차 실행.
+  2) `scripts/urbackup_manual.py` 재실행(가능 시) 또는 4~5단계 성공 화면 PNG 추가 캡처해 `docs/reports/urbackup_manual/index.html` 갱신.
+  3) 막히는 단계가 있으면 **임의로 덮지 말고** 어느 단계에서 어떤 에러 코드/메시지가 났는지(비번 제외) 1~2줄로 보고해 주세요.
+  4) `Prod` 파이프라인 무변경.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
