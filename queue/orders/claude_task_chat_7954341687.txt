@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #7954341687에서 접수)
+
+[Test·시안] Meta Astryx 디자인 시스템(astryx.atmeta.com) 설치 + UrBackup 매뉴얼 1페이지 샘플 비교 (주열님 요청 #90649)
+
+- **배경**: 주열님이 `https://astryx.atmeta.com/` (Meta, React 19+ / StyleX, Beta, CLI/MCP 지원)를 바로 시험해 보고 싶어하십니다.
+- **안전선**: **기존 파이프라인/`Prod`/기존 매뉴얼 파일 절대 수정 금지!** 격리 폴더(`work/astryx_sample/`)에서만 시험.
+- **절차**:
+  1. 호스트 Node/npm 버전 확인 → `https://astryx.atmeta.com/docs/cli` 공식 설치 방법 확인 후 격리 폴더에 **`Astryx` CLI/템플릿 설치** (베타/비공개 패키지/인증 필요 등으로 막히면 억지 우회하지 말고 원인 그대로 보고).
+  2. 설치 성공 시 **`UrBackup` Overview + Settings 1탭**을 `Astryx` 컴포넌트로 1페이지 샘플 빌드.
+  3. 데스크톱 스크린샷(`D:\shorts_preview\astryx_urbackup_sample.png`) 저장 + 텔레그램 발송 후 기존 `urbackup_interactive_guide`와 비교 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
