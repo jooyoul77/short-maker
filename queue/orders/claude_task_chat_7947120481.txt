@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #7947120481에서 접수)
+
+[무인DR·매뉴얼 누적] UrBackup Client VNC(127.0.0.1:5905) Graphical 진입 + 화면별 캡처 누적 (주열님 승인 #89935)
+
+- **배경**: `#7947017863`에서 VNC(`127.0.0.1:5905`)로 손 0번 `GRUB → Please select restore user interface` 진입 성공! 주열님이 **이 과정 전체를 상세 매뉴얼로 남기길** 원하십니다.
+- **절차 (`Client` VM VNC `127.0.0.1:5905` 전용, 재부팅·`Server` VM 변경 금지)**:
+  1. 현재 `Please select restore user interface` 화면(`g=Graphical/modern interface (recommended)`)을 `docs/reports/urbackup_manual/s4_03_ui_select.png`로 저장.
+  2. VNC로 **`Return` 1회** 전송 → 15~30초 대기 후 다음 화면 캡처(`s4_04_restore_next.png`).
+  3. 안전하게 진행 가능한 **언어/네트워크 확인/서버 접속 입력 화면(`192.168.96.129`)**까지 단계별 캡처(`s4_05_...png`, `s4_06_...png`)하며 진입.
+  4. **안전선**: **대상 디스크 선택 / 파티션 덮어쓰기 / 최종 `Restore` 확정 직전**에는 절대 실행 키를 누르지 말고 멈춰서 캡처 + 현재 옵션 텍스트를 보고해 주세요.
+  5. **매뉴얼 누적**: 지금까지의 VNC 설정(`.vmx` 3줄 + `client.vmx.bak`)·파이썬 RFB 스크립트 요약·캡처(`s4_01~`)를 `docs/reports/urbackup_manual/index.html`에 상세 단계로 추가해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
