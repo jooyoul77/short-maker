@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #7935138767에서 접수)
+
+아파트 협곡 드론샷 공용 B-roll 등록 + 전세난 r5(S1 PIP 교체) 실렌더·텔레그램 발송 (유튜브 공개 금지)
+
+- 주열님 확정 (`#87539`, `#87548`): **`test_apt_canyon_flythrough_v1.mp4`** 채택!
+- 절차:
+  1) `D:\shorts_preview\test_apt_canyon_flythrough_v1.mp4`를 **부동산 쇼츠 재사용 공용 B-roll**(`assets/broll/apt_canyon_flythrough_v1.mp4` 등 기존 B-roll 폴더 규칙에 맞게)로 복사·등록.
+  2) **`전세난 r5`** 렌더: `r4`의 **오디오 수정본(`33.8s·45.1s` 제거·전 컷 `40ms` 페이드)·`S2~S6`·TTS는 그대로 유지**하고, **`S1` PIP만 `apt_canyon_flythrough_v1.mp4`(반복/부드러운 루프·미세 줌)**로 교체!
+     - 참고: AI 자체 생성 B-roll이라 기존 CC BY-SA 실사 사진 출처 표기 부담도 없어짐.
+  3) `quality_gate` (`audio_defects` + `srt` 컷 경계 체크 포함) `PASS` 확인 후 `D:\shorts_preview\econ_jeonse_20261222_cnn_r5.mp4` 저장.
+  4) `tools/telegram_notify.py send-verbose`로 텔레그램 발송 (`HTTP 200 ok:true` + `message_id` 보고). **유튜브 공개 금지.**
+- 우선순위: 현재 진행 중인 `#7935102908`(`naver_1030` 발행) 완료 후 순차 진행.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
