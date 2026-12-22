@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #7953740368에서 접수)
+
+[자체 디자인·인터랙티브 완결형] UrBackup 웹 전 메뉴 드릴다운 HTML 운영 가이드 (주열님 피드백 #90570)
+
+- **배경**: `MkDocs` 2장 샘플은 "하다 만 느낌·깊이 부족·상용 디자인 아님"이라는 주열님 피드백. **MkDocs 버리고 처음부터 자체 디자인한 Apple/Stripe/Linear급 인터랙티브 단일 HTML 가이드**(`docs/reports/urbackup_interactive/index.html` → `D:\shorts_preview\urbackup_interactive_guide\index.html`)로 만듭니다. (VM 기동 금지 — 기존 `docs/reports/urbackup_manual/` 전 캡처 + 전 메뉴 데이터 모두 재사용!)
+- **필수 정보 구조 (하다 말지 말고 끝까지 깊이 있게!)**:
+  1. **첫 화면 (Overview Hub)**: `UrBackup` 웹 전체 메인 화면 + **인터랙티브 아키텍처/포트 맵**(클릭 시 상세 이동) + **전체 메뉴 카드 그리드**(`Status · Activities · Backups · Statistics · Logs · Settings(전 탭!) · OS 이미지 복구 · 트러블슈팅`).
+  2. **2~3단계 드릴다운 (사이드바 + 브레드크럼 + 검색)**: 각 메뉴 클릭 → 세부 탭 목차 → **각 설정 필드/버튼의 의미 · 기본값 · 권장값 · 주의점**을 표와 번호 설명으로 빠짐없이 작성.
+  3. **고해상도 스크린샷 + 번호 설명 연동**: 모든 캡처에 둥근 프레임 + 클릭 시 원본 줌인 모달(`ESC`/배경 클릭 닫기).
+  4. **디자인 수준**: 순수 HTML/CSS/JS(오프라인 단일 폴더 작동), 넉넉한 여백·정돈된 그리드·`#FFFFFF / #F5F5F7 / #1D1D1F / #0071E3` 1포인트 + 좌측 고정 네비 + 상단 검색 + 다크/라이트 토글(선택).
+  5. **문체·금칙어 (#90349·#90365)**: `VNC`, `RFB`, `Playwright`, `python-docx`, `LLM`, `vmrun`, `.vmx`, `headless`, `GitHub`, `shorts-maker`, `인공지능`, `AI`, AI 말투 **0건 grep 확인**. 현직 엔지니어 실무 서술.
+- **검수 산출물**: `D:\shorts_preview\urbackup_interactive_guide\index.html` + 데스크톱(`overview` + `Settings` 상세 드릴다운 2장) 캡처 저장 및 텔레그램 발송.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
