@@ -220,118 +220,242 @@ def tbl(head, rows, widths=None):
 def code(s):
     return f'<pre>{E(s.strip(chr(10)))}</pre>'
 
-PW = "<관리자 비밀번호>"
-PARTB = f'''
-<section class="screen" id="b1"><h3><span class="fig">B1</span>패키지 의존성</h3><p class="use">Rocky Linux 9 기준. 역할별 설치 항목.</p>
-{tbl(["대상","필요 항목","비고"],[
- ["서버 (Rocky Linux 9)","epel-release, bareos.repo, bareos, bareos-database-postgresql, postgresql-server","dnf -y install. 카탈로그 DB 초기화 후 bareos-dir·sd·fd 기동"],
- ["WebUI (Vue 방식)","bareos-webui-vue, bareos-webui-proxy, httpd","이 랩 방식. 프록시 9104가 Director 9101과 통신"],
- ["WebUI (PHP 방식)","bareos-webui, httpd, php-fpm","구버전 방식"],
- ["파일 공유","nfs-utils","ReaR 저장소 /srv/rear NFS 내보내기"],
- ["Linux 클라이언트","bareos-filedaemon, rear, xorriso, syslinux, nfs-utils","rear·xorriso는 AppStream/EPEL 제공"],
- ["Windows 클라이언트","winbareos 설치 파일(.exe, 64비트)","대화형 설치에서 Director 이름·비밀번호 입력. .msi 미사용"],
-])}</section>
+# ---------------- Part B (서버 클라이언트 연동 방법) ----------------
+import itertools
+RSRC = Path(r"D:\shorts_preview\astryx_bareos_rear_v2\assets")
+REAR_SHOTS = {"rear_01_grub": "r_01_grub.png", "rear_02_menu": "r_02_menu.png", "rear_03_boot": "r_03_boot.png",
+              "rear_04_shell": "r_04_shell.png", "rear_05_login": "r_05_login.png", "rear_06_start": "r_06_start.png",
+              "rear_07_running": "r_07_running.png", "rear_08_restoring": "r_08_restoring.png", "rear_09_done": "r_09_done.png"}
+MISSING = []
+_fig = itertools.count(1)
+def fig(asset, cap):
+    return f'<figure class="bf"><img src="assets/{asset}.png" alt="{E(cap)}"><figcaption><b>스샷 {next(_fig)}</b> {E(cap)}</figcaption></figure>'
+def miss(step, what):
+    MISSING.append((step, what))
+    return f'<div class="bmiss"><b>캡처 없음</b> {E(what)} (추가 캡처 필요 목록 {len(MISSING)}번)</div>'
+def row4(goal, where, cli, web, shots):
+    return (f'<div class="four"><div class="c g"><span class="k">① 목표</span>{goal}</div>'
+            f'<div class="c w"><span class="k">② 실행 위치 · 명령어</span>{where}</div>'
+            f'<div class="c v"><span class="k">③ 실제 확인 방법</span><div class="cw"><div><span class="tag">CLI</span>{cli}</div><div><span class="tag t2">WebUI</span>{web}</div></div></div>'
+            f'<div class="c s"><span class="k">④ 실제 스샷</span><div class="shots">{shots}</div></div></div>')
 
-<section class="screen" id="b2"><h3><span class="fig">B2</span>서버 설치와 저장소</h3><p class="use">서버 설치 순서와 저장소 3종(로컬 디스크, NAS, 별도 스토리지 서버).</p>
-<h4>서버 설치 순서</h4>
-{code(f"""# 1) 저장소 준비 후 패키지 설치
+def flow_svg():
+    labels = [("1", "서버 설치", "패키지·방화벽·저장소"), ("2", "웹UI 계정", "계정 생성·로그인"), ("3", "클라이언트 연동", "설치·등록·status"),
+              ("4", "정책·백업 확인", "Job·Schedule·모니터링"), ("5", "파일·OS 복구", "Restore · ReaR")]
+    fills = ["#1F3450", "#3F7C7E", "#2D6BB4", "#1F3450", "#3F7C7E"]
+    parts = ['<svg viewBox="0 0 1400 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="구성 시나리오 전체 흐름">'
+             '<style>.a{font:700 20px \'Malgun Gothic\',sans-serif;fill:#fff}.b{font:15px \'Malgun Gothic\',sans-serif;fill:#fff}.m{font:700 17px \'Malgun Gothic\',sans-serif;fill:#1F3450}</style>'
+             '<rect width="1400" height="240" fill="#F6F3EE"/><rect x="0" y="0" width="1400" height="240" fill="none" stroke="#E9F0EF" stroke-width="4"/>']
+    x0, w, gap = 30, 216, 50
+    for i, (n, t, s) in enumerate(labels):
+        x = x0 + i * (w + gap)
+        parts.append(f'<rect x="{x}" y="60" width="{w}" height="120" fill="{fills[i]}"/>'
+                     f'<rect x="{x}" y="60" width="44" height="34" fill="#E9F0EF"/><text x="{x+22}" y="84" class="m" text-anchor="middle">{n}</text>'
+                     f'<text x="{x+w/2}" y="132" class="a" text-anchor="middle">{t}</text><text x="{x+w/2}" y="158" class="b" text-anchor="middle">{s}</text>')
+        if i < 4:
+            parts.append(f'<path d="M{x+w} 120 H{x+w+gap-10}" stroke="#1F3450" stroke-width="4" fill="none"/>'
+                         f'<path d="M{x+w+gap-10} 108 V132 H{x+w+gap} V108 Z" fill="#1F3450" stroke="none"/>')
+    parts.append('<text x="30" y="36" class="m">단계마다 목표 → 실행 위치·명령어 → 확인(CLI + WebUI) → 실제 스샷 순서</text>')
+    parts.append('</svg>')
+    return ''.join(parts)
+
+PW = "<비밀번호>"
+_s1 = row4(
+ "Bareos 서버 패키지와 WebUI를 설치하고 방화벽·저장소를 준비한 뒤 WebUI 로그인 화면이 열리는 상태까지 도달",
+ code("""# 서버 192.168.96.20 (Rocky Linux 9) 에서 실행
 sudo dnf -y install epel-release
 sudo dnf -y install bareos bareos-database-postgresql postgresql-server
 sudo dnf -y install bareos-webui-vue bareos-webui-proxy httpd nfs-utils
-
-# 2) WebUI 로그인용 콘솔 사용자 생성
-echo 'configure add console name=admin password={PW} profile=webui-admin tlsenable=no' | sudo bconsole
-
-# 3) 서비스 기동·방화벽
-sudo systemctl enable --now httpd bareos-webui-proxy
-sudo firewall-cmd --permanent --add-service=http && sudo firewall-cmd --reload
-
-# 4) 확인: http://<서버IP>/bareos/ 로그인 화면""")}
-<p>profile 파일 /etc/bareos/bareos-dir.d/profile/webui-admin.conf 부재 시 configure add console 오류 발생. 콘솔 비밀번호는 문서에 마스킹 표기.</p>
-<h4>저장소 3종</h4>
-{tbl(["종류","구성","설정 위치"],[
+sudo systemctl enable --now bareos-dir bareos-sd bareos-fd httpd bareos-webui-proxy
+sudo firewall-cmd --permanent --add-service=http
+sudo firewall-cmd --permanent --add-port=9101-9103/tcp
+sudo firewall-cmd --reload"""),
+ code("""systemctl is-active bareos-dir bareos-sd bareos-fd httpd
+echo 'status director' | sudo bconsole
+ss -tlnp | grep -E ':(80|9101|9102|9103) '"""),
+ '<p>브라우저에서 <code>http://192.168.96.20/bareos-webui/</code> 접속. 로그인 입력창 2개와 Login 버튼이 보이면 설치 성공임.</p>',
+ fig("00_login", "WebUI 로그인 화면 (Part A 00번과 동일)"))
+_s1b = tbl(["저장소","구성","설정 위치"],[
  ["로컬 디스크","Storage Daemon 서버의 /var/lib/bareos/storage 사용. 이 랩 기본값(File 디바이스)","bareos-sd.d/device/FileStorage.conf 의 Archive Device"],
  ["NAS (NFS)","NAS 공유를 서버에 마운트한 뒤 Archive Device 를 마운트 경로로 변경","/etc/fstab 마운트 + bareos 사용자 쓰기 권한"],
  ["스토리지(별도 서버)","bareos-storage 패키지를 별도 서버에 설치하고 Director에 Storage 리소스 추가","TCP 9103 인바운드 허용, bareos-dir.d/storage/"],
-])}
-{code("""# NAS(NFS) 마운트 예시
+])
+_s1c = row4(
+ "저장소 3종 중 하나를 골라 Storage Daemon의 Archive Device 지정",
+ code("""# NAS(NFS) 사용 시
 sudo mkdir -p /mnt/nas-bareos
 echo 'nas.example:/export/bareos /mnt/nas-bareos nfs defaults,_netdev 0 0' | sudo tee -a /etc/fstab
 sudo mount -a && sudo chown bareos:bareos /mnt/nas-bareos
 # FileStorage.conf: Archive Device = /mnt/nas-bareos
-echo reload | sudo bconsole""")}
-</section>
+sudo systemctl restart bareos-sd
+echo reload | sudo bconsole"""),
+ code("echo 'status storage=File' | sudo bconsole\ndf -h /mnt/nas-bareos"),
+ '<p>Storages 화면의 Devices·Pools·Volumes 목록에서 File 디바이스와 볼륨 표시 확인.</p>',
+ fig("04_storages_devices", "Storages · Devices : File 디바이스") + fig("04_storages_volumes", "Storages · Volumes : 백업 볼륨 파일"))
 
-<section class="screen" id="b3"><h3><span class="fig">B3</span>클라이언트 설치·등록·인증</h3><p class="use">Linux·Windows 클라이언트 설치 후 Director에 등록하고 비밀번호로 인증.</p>
-{code(f"""# Linux 클라이언트
+_s2 = row4(
+ "WebUI 로그인용 콘솔 계정을 만들고 해당 계정으로 실제 로그인되는지 확인",
+ code(f"""# 방법 1) 명령 한 줄 (서버에서 실행)
+echo 'configure add console name=operator01 password={PW} profile=webui-admin tlsenable=no' | sudo bconsole
+
+# 방법 2) .conf 직접 작성 : /etc/bareos/bareos-dir.d/console/operator01.conf
+Console {{
+  Name = "operator01"
+  Password = "{PW}"
+  Profile = "webui-admin"
+  TLS Enable = no
+}}
+
+# 서비스 리로드
+echo reload | sudo bconsole"""),
+ code("""echo 'show consoles' | sudo bconsole | grep -A4 operator01
+ls /etc/bareos/bareos-dir.d/profile/webui-admin.conf"""),
+ '<p>로그인 화면에서 계정 <code>operator01</code> + 위에서 정한 비밀번호 입력 후 Login. 상단 메뉴 8개(Dashboard~Analytics)가 나오면 성공. 우측 상단 사용자 메뉴의 <b>User Settings</b>와 <b>ACLs</b>에서 계정 권한 확인. profile 파일이 없으면 configure add console 이 오류를 냄.</p>',
+ fig("04_settings", "User Settings 화면 (admin 로그인 상태)") + fig("04_acls", "ACLs 화면 (admin 로그인 상태, 전체 권한 목록)") +
+ miss("2단계", "새 계정(operator01)으로 로그인한 화면의 User Settings/ACLs 캡처"))
+
+_s3 = row4(
+ "클라이언트 서버(192.168.96.21)에 File Daemon을 설치하고 Director에 등록해 연결 상태 확인",
+ code(f"""# [클라이언트 192.168.96.21] 설치·방화벽·기동
 sudo dnf -y install bareos-filedaemon
+sudo firewall-cmd --permanent --add-port=9102/tcp && sudo firewall-cmd --reload
+sudo systemctl enable --now bareos-fd
 
-# 서버(bconsole)에서 클라이언트 등록: 비밀번호 자동 생성
+# [서버 192.168.96.20] 클라이언트 등록 후 리로드
 echo 'configure add client name=cli address=rocky9-bareos-cli password={PW}' | sudo bconsole
 echo reload | sudo bconsole
 
-# 클라이언트에서 기동
-sudo systemctl enable --now bareos-fd
+# [클라이언트] /etc/bareos/bareos-fd.d/director/ 의 Password 가 서버와 동일한지 대조
+# Windows 는 winbareos .exe 설치 중 Director 이름·비밀번호 입력"""),
+ code("""# [서버] bconsole 에서 확인
+echo 'status director' | sudo bconsole
+echo 'status client=cli' | sudo bconsole
+# 연결 실패 시 양쪽 /etc/hosts 또는 DNS 호스트명 해석 점검"""),
+ '<p>Clients 메뉴에서 목록에 <code>cli</code> 행이 보이고, 행의 상세 보기에서 Version·OS 정보가 채워지면 연동 성공. CLI 결과와 같은 시각에 WebUI를 열어 나란히 대조.</p>',
+ fig("04_clients", "Clients 목록 : 등록된 클라이언트") + fig("04_clients_detail", "Client 상세 : 버전·OS 정보") +
+ miss("3단계", "bconsole 의 status director / status client=cli 출력 캡처"))
 
-# 연결 확인
-echo 'status client=cli' | sudo bconsole""")}
-{tbl(["항목","내용"],[
- ["인증 방식","Director와 File Daemon이 같은 비밀번호를 공유. 문서·화면에는 ●●●●●●●● 로 마스킹"],
- ["Windows","winbareos .exe 설치 → Director 이름·비밀번호 입력 → 서비스 Bareos File Daemon 시작 확인 → 서버에서 클라이언트 등록"],
- ["연결 확인","WebUI Clients 화면 표시, status client=이름 정상 응답"],
- ["오류 사례","Failed to connect: 양쪽 /etc/hosts 또는 DNS 호스트명 해석 확인"],
- ["포트","클라이언트 TCP 9102 인바운드, 서버 TCP 9103 인바운드"],
-])}</section>
+_s4 = row4(
+ "FileSet·Pool·Job·Schedule을 구성하고 백업을 실행한 뒤 진행·결과를 CLI와 WebUI로 확인",
+ code("""# /etc/bareos/bareos-dir.d/ 아래 리소스 예시 (cli 클라이언트의 /etc 백업)
+fileset/EtcSet.conf   : FileSet { Name = "EtcSet"; Include { Options { Signature = XXH128 } File = /etc } }
+pool/Incremental.conf : Pool  { Name = "Incremental"; Pool Type = Backup; Volume Retention = 30 days; Label Format = "Incr-" }
+job/BackupCli.conf    : Job   { Name = "BackupCli"; JobDefs = "DefaultJob"; Client = "cli"; FileSet = "EtcSet"; Schedule = "WeeklyCycle" }
 
-<section class="screen" id="b4"><h3><span class="fig">B4</span>기본 스케줄과 Crontab식 예시 5종</h3><p class="use">이 랩의 기본 스케줄 2개와 Bareos Run 지시 ↔ crontab 표기 대조.</p>
-<h4>기본 스케줄 (이 랩 적용값)</h4>
-{tbl(["스케줄","Run 지시","의미"],[
- ["WeeklyCycle","Full 1st Sat at 21:00","매월 첫째 토요일 21:00 전체 백업"],
- ["WeeklyCycle","Differential 2nd-5th Sat at 21:00","둘째~다섯째 토요일 21:00 차등 백업"],
- ["WeeklyCycle","Incremental Mon-Fri at 21:00","평일 21:00 증분 백업"],
- ["WeeklyCycleAfterBackup","Full Mon-Fri at 21:10","평일 21:10 전체 백업(카탈로그 백업 용도)"],
-])}
-<h4>Crontab식 예시 5종</h4>
-{tbl(["#","의미","Bareos Run 지시","crontab 표기"],[
+echo reload | sudo bconsole
+echo 'run job=BackupCli level=Full yes' | sudo bconsole"""),
+ code("""echo 'status director' | sudo bconsole      # Running Jobs / Scheduled Jobs
+echo 'list jobs' | sudo bconsole
+echo 'list joblog jobid=<번호>' | sudo bconsole
+echo 'messages' | sudo bconsole"""),
+ '<p><b>Dashboard</b> 최근 24시간 집계, <b>Jobs</b> 목록의 Status(Running → Successful), <b>Timeline</b>의 실행 구간, 행의 상세 보기에서 로그 마지막 줄 <code>Termination: Backup OK</code> 확인.</p>',
+ fig("01_dashboard", "Dashboard : 24시간 작업 집계") + fig("02_jobs", "Jobs 목록 : 상태 컬럼") + fig("02_jobs_timeline", "Jobs · Timeline : 실행 시간축") + fig("02_jobs_detail", "Job 상세 : 요약과 로그") +
+ miss("4단계", "bconsole 의 status director / list jobs / list joblog 출력 캡처"))
+_s4b = row4(
+ "기본 스케줄과 Crontab식 5종으로 실행 시각 규칙 지정",
+ tbl(["스케줄","Run 지시","의미"],[
+  ["WeeklyCycle","Full 1st Sat at 21:00","매월 첫째 토요일 21:00 전체 백업"],
+  ["WeeklyCycle","Differential 2nd-5th Sat at 21:00","둘째~다섯째 토요일 21:00 차등 백업"],
+  ["WeeklyCycle","Incremental Mon-Fri at 21:00","평일 21:00 증분 백업"],
+  ["WeeklyCycleAfterBackup","Full Mon-Fri at 21:10","평일 21:10 전체 백업(카탈로그 백업 용도)"],
+ ]) + code("# 스케줄 파일 위치와 반영\n/etc/bareos/bareos-dir.d/schedule/\necho reload | sudo bconsole"),
+ code("echo 'show schedule=WeeklyCycle' | sudo bconsole\necho 'status director' | sudo bconsole   # Scheduled Jobs 항목"),
+ '<p>Schedules 메뉴 목록에서 2개 규칙이 Enabled 로 표시. Status 하위 탭의 다음 실행 예정 시각 확인.</p>',
+ fig("04_schedules", "Schedules 목록") + fig("04_schedules_status", "Schedules · Status : 다음 실행 예정"))
+_cron = tbl(["#","의미","Bareos Run 지시","crontab 표기"],[
  ["1","매일 21:00 증분","Run = Level=Incremental daily at 21:00","<code>0 21 * * *</code>"],
  ["2","매주 일요일 22:00 전체","Run = Level=Full sun at 22:00","<code>0 22 * * 0</code>"],
  ["3","평일 23:30 증분","Run = Level=Incremental mon-fri at 23:30","<code>30 23 * * 1-5</code>"],
  ["4","매월 첫째 일요일 01:00 전체","Run = Level=Full 1st sun at 01:00","<code>0 1 * * 0 [ $(date +\\%d) -le 7 ]</code>"],
  ["5","매주 수요일 12:00 차등","Run = Level=Differential wed at 12:00","<code>0 12 * * 3</code>"],
-])}
-{code("""# 스케줄 파일 위치와 반영
-/etc/bareos/bareos-dir.d/schedule/
-echo reload | sudo bconsole""")}</section>
+])
 
-<section class="screen" id="b5"><h3><span class="fig">B5</span>파일 복구(Restore)와 ReaR 베어메탈 복구</h3><p class="use">파일 단위 복구는 WebUI Restore 마법사(Part A Restore 0~6), OS 통째 복구는 ReaR.</p>
-<h4>파일 복구 요약</h4>
-{tbl(["단계","내용"],[
- ["1","Restore 탭 → Backup Client·Backup Job 선택"],
- ["2","시점(Job) 선택 → 파일 트리에서 폴더 진입 → 복구할 파일 체크"],
- ["3","Restore to Client, Where, Replace Policy 지정 후 RESTORE 실행"],
- ["4","Jobs에서 RestoreFiles Job 완료 로그 확인"],
-])}
-<p>Where 를 /tmp/bareos-restore 같은 별도 경로로 지정하면 원본이 보존됨. Where=/ 는 원위치 덮어쓰기.</p>
-<h4>ReaR 베어메탈 복구</h4>
-{code("""# /etc/rear/local.conf
+_s5a = row4(
+ "WebUI Restore 마법사로 삭제된 파일 1개를 복구하고 결과 확인",
+ '<p>Restore 탭 → ① Client 선택 → ② 시점(Job) 선택 → ③ 파일 트리에서 폴더 진입 → ④ 복구할 파일 체크 → ⑤ Restore to Client·Where·Replace Policy 지정 → RESTORE 실행. Where 를 /tmp/bareos-restore 처럼 별도 경로로 두면 원본 보존, Where=/ 는 원위치 덮어쓰기.</p>',
+ code("""echo 'list jobs' | sudo bconsole                 # Type R 행 확인
+echo 'list joblog jobid=<번호>' | sudo bconsole   # 마지막 줄 Termination: Restore OK
+sha256sum /tmp/bareos-restore/<경로>/<파일>      # 원본 해시와 대조"""),
+ '<p>Jobs 목록에 Type R, Status Successful 행 생성. Job 상세 로그 마지막 줄 <code>Termination: Restore OK</code>.</p>',
+ fig("06_restore_client", "Restore 1 · Client 선택") + fig("06_restore_jobmenu", "Restore 2 · 시점 선택") +
+ fig("06_restore_tree", "Restore 3 · 파일 트리") + fig("06_restore_files", "Restore 4 · 하위 폴더 파일") +
+ fig("06_restore_checked", "Restore 5 · 파일 체크") + fig("06_restore_dest", "Restore 6 · 복구 위치·정책") +
+ fig("07_restore_done", "복구 완료 · Job 상세/로그"))
+_s5b = row4(
+ "OS 전체 소실 상황을 ReaR ISO 부팅으로 복구하고 서비스가 올라오는지 확인",
+ code("""# [정상 시점, 클라이언트] /etc/rear/local.conf
 OUTPUT=ISO
 BACKUP=NETFS
-BACKUP_URL=nfs://rocky9-bareos-srv/srv/rear
+BACKUP_URL=nfs://192.168.96.20/srv/rear
 BOOTLOADER=GRUB2
 
-# 생성 (mkrescue 는 ISO 만)
-sudo rear -v mkbackup""")}
-{rear_fig}
-<p>복구 시 대상 디스크 전체 초기화. 대상 디스크 용량은 원본 이상 필요.</p>
-</section>
+sudo rear -v mkbackup      # ISO + 백업 생성 (mkrescue 는 ISO 만)
+
+# [장애 시점] 빈 디스크 VM 을 ReaR ISO 로 부팅 → GRUB 메뉴 Recover 선택 → root 로그인(암호 없음)
+rear -v recover
+# 완료 후 ISO 분리, 재부팅"""),
+ code("""# 복구 로그 끝부분 문구
+Finished recovering your system
+# 재부팅 후
+systemctl status bareos-fd
+echo 'status client=cli' | sudo bconsole   # 서버에서 재연결 확인"""),
+ '<p>복구 후 서버 WebUI의 Clients 화면에서 해당 클라이언트가 다시 조회되고 Jobs 에서 증분 백업이 재개되면 정상. 대상 디스크 전체가 초기화되며 용량은 원본 이상이어야 함.</p>',
+ fig("rear_02_menu", "ReaR GRUB 메뉴 : Recover 선택") + fig("rear_03_boot", "ReaR 부팅 직후 로그인 프롬프트") + fig("rear_05_login", "root 로그인과 rear recover 안내") +
+ fig("rear_06_start", "rear -v recover 시작 : 디스크 비교") + fig("rear_07_running", "디스크 레이아웃 재생성") + fig("rear_08_restoring", "백업 복원·부트로더 설치") +
+ fig("rear_09_done", "복구 완료 : 프롬프트 복귀") +
+ miss("5단계", "rear -v mkbackup 실행·완료 화면 캡처") + miss("5단계", "재부팅 후 서비스 확인(systemctl status / WebUI Clients 재조회) 캡처"))
+
+PARTB = f'''
+<section class="screen" id="b0"><h3><span class="fig">0</span>전체 큰 그림 (구성 시나리오)</h3><p class="use">서버 설치 → 웹UI 계정·로그인 → 클라이언트 연동 → 정책·백업 확인(CLI/WebUI) → 파일·OS 복구.</p>
+<div class="svgwrap">{flow_svg()}</div>
+{tbl(["단계","목표","확인 지점"],[
+ ["1","서버 설치·저장소 구성","WebUI 로그인 화면 표시"],
+ ["2","웹UI 계정 생성","새 계정으로 로그인, User Settings·ACLs"],
+ ["3","클라이언트 설치·등록","CLI status client + WebUI Clients"],
+ ["4","정책·스케줄·백업 실행","CLI status director + WebUI Jobs·Timeline·Dashboard"],
+ ["5","파일 복구, ReaR OS 복구","Restore OK 로그, Finished recovering your system"],
+])}
+<p>랩 구성: 서버 rocky9-bareos-srv 192.168.96.20, 클라이언트 rocky9-bareos-cli 192.168.96.21, Bareos 26.0 (WebUI Vue). 구성도와 포트는 위 개요 허브 참조.</p></section>
+
+<section class="screen" id="b1"><h3><span class="fig">1</span>서버 설치·저장소 구성 → 웹UI 로그인 확인</h3><p class="use">패키지, 방화벽, 저장소 3종을 갖춘 뒤 접속 주소로 로그인 화면 확인.</p>
+{_s1}
+<h4>저장소 3종</h4>{_s1b}
+{_s1c}</section>
+
+<section class="screen" id="b2"><h3><span class="fig">2</span>웹UI 계정 만들기 → 새 계정으로 로그인 확인</h3><p class="use">콘솔 사용자는 Director 설정이며 WebUI 로그인 계정으로 그대로 사용. 비밀번호는 &lt;비밀번호&gt; 로 마스킹.</p>
+{_s2}</section>
+
+<section class="screen" id="b3"><h3><span class="fig">3</span>클라이언트 설치 → 서버 등록·연동 확인</h3><p class="use">Director와 File Daemon이 같은 비밀번호를 공유하며 포트는 클라이언트 TCP 9102 인바운드, 서버 TCP 9103 인바운드. CLI 확인과 WebUI 확인을 나란히 수행.</p>
+{_s3}</section>
+
+<section class="screen" id="b4"><h3><span class="fig">4</span>정책·스케줄 구성 → 백업 실행 및 모니터링</h3><p class="use">FileSet/Pool/Job/Schedule 예시, 기본 스케줄, Crontab식 5종, 실행 후 CLI·WebUI 모니터링.</p>
+{_s4}
+<h4>스케줄 구성</h4>{_s4b}
+<h4>Crontab식 예시 5종</h4>{_cron}</section>
+
+<section class="screen" id="b5"><h3><span class="fig">5</span>복구 (파일 복구 + ReaR OS 베어메탈 복구)</h3><p class="use">파일 단위는 WebUI Restore 마법사, OS 통째 복구는 ReaR.</p>
+<h4>5-1 파일 복구</h4>{_s5a}
+<h4>5-2 ReaR OS 베어메탈 복구</h4>{_s5b}
+{rear_fig}</section>
 
 <section class="screen" id="b6"><h3><span class="fig">부록</span>검증 결과 (2026-12-22)</h3><p class="use">랩 실측 결과.</p>
 {tbl(["항목","결과","판정"],[
  ["Bareos 파일 복구","삭제 후 복구한 파일의 SHA256 일치","<span class=ok>PASS</span>"],
  ["ReaR mkbackup","백업 715MB 생성, 복구 후 MISSING 항목 점검","<span class=ok>PASS</span>"],
-])}
-<p>랩 구성: 서버 rocky9-bareos-srv 192.168.96.20, 클라이언트 rocky9-bareos-cli 192.168.96.21, Bareos 26.0 (WebUI Vue).</p></section>
+])}</section>
 '''
+EXTRA_CSS = """
+.four{display:grid;grid-template-columns:1fr 1.4fr;gap:0;border:1px solid #cfd8d5;margin:14px 0}
+.four .c{padding:12px 14px;border:1px solid #e1e8e5;min-width:0}.four .s{grid-column:1/-1}.four .v{grid-column:1/-1}
+.k{display:block;background:var(--navy);color:#fff;font-weight:700;font-size:13px;padding:2px 10px;margin:-12px -14px 10px;}
+.four .g .k{background:var(--sage)}.four .v .k{background:var(--blue)}
+.cw{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cw>div{min-width:0}
+.tag{display:inline-block;background:var(--navy);color:#fff;font-weight:700;font-size:12px;padding:1px 10px;margin-bottom:6px}.tag.t2{background:var(--sage)}
+.shots{display:flex;flex-wrap:wrap;gap:12px}.bf{margin:0;width:calc(50% - 6px);border:1px solid #cfd8d5;background:#fff}.bf img{display:block;width:100%;height:auto;max-height:560px;object-fit:cover;object-position:top}
+.bf figcaption{padding:6px 10px;font-size:13px;background:var(--mint)}
+.bmiss{width:100%;border:2px dashed var(--blue);background:#F6F3EE;padding:14px;font-size:14px}
+.four pre{margin:0 0 8px}.four table{margin-top:0}
+"""
 
 # ---------------- 조립 ----------------
 parts, nav_links, toc = [], [], []
@@ -372,6 +496,7 @@ pre{background:#14233a;color:#e6edf5;padding:14px 16px;overflow:auto;font:13px/1
 .toc{background:var(--card);border:1px solid #d9dfdc;padding:18px 24px}.toc ul{margin:0;padding-left:18px}.toc li{margin:6px 0}.toc a{color:var(--blue);margin-right:2px}
 .pbtn{float:right;background:var(--blue);color:#fff;border:0;padding:8px 16px;font:700 14px 'Malgun Gothic';cursor:pointer}
 @page{size:A4;margin:12mm}
+'''+EXTRA_CSS+'''
 @media print{
  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
  body{background:#fff;font-size:10pt}nav,.pbtn{display:none}main{max-width:none;padding:0}
@@ -391,15 +516,15 @@ document.querySelectorAll('tr[data-n]').forEach(function(e){e.addEventListener('
 '''
 doc = f'''<!doctype html><html lang="ko"><meta charset="utf-8"><title>Bareos · ReaR 운영 매뉴얼 v3 완결판</title>
 <meta name="viewport" content="width=device-width,initial-scale=1"><style>{CSS}</style>
-<nav><a href="#hub">개요 허브</a><a href="#partA">Part A 웹UI</a><a href="#A1">Jobs</a><a href="#A2">Clients</a><a href="#A3">Schedules</a><a href="#A4">Storages</a><a href="#A5">Director</a><a href="#A7">Restore</a><a href="#partB">Part B 서버·클라이언트</a><a href="#b6">부록</a></nav>
+<nav><a href="#hub">개요 허브</a><a href="#partA">Part A 웹UI</a><a href="#A1">Jobs</a><a href="#A2">Clients</a><a href="#A3">Schedules</a><a href="#A4">Storages</a><a href="#A5">Director</a><a href="#A7">Restore</a><a href="#partB">서버 클라이언트 연동 방법</a><a href="#b6">부록</a></nav>
 <main>
 <button class="pbtn" onclick="window.print()">PDF 인쇄 (A4)</button>
 <h1>Bareos 백업 서버 · ReaR 복구 매뉴얼</h1><p class="lead">v3 완결판 · Bareos 26.0 · Rocky Linux 9 · 2026-12-23</p>
-<div class="toc"><b>구성</b><ul><li><b>개요 허브</b> <a href="#hub">구성도·포트</a></li><li><b>Part A 웹UI 전체 레퍼런스</b> 화면 {total_screens}장</li>{''.join(toc)}<li><b>Part B 서버 구성 및 클라이언트 연동</b> <a href="#b1">B1 패키지</a> · <a href="#b2">B2 서버·저장소</a> · <a href="#b3">B3 클라이언트</a> · <a href="#b4">B4 스케줄</a> · <a href="#b5">B5 복구</a> · <a href="#b6">부록</a></li></ul></div>
+<div class="toc"><b>구성</b><ul><li><b>개요 허브</b> <a href="#hub">구성도·포트</a></li><li><b>Part A 웹UI 전체 레퍼런스</b> 화면 {total_screens}장</li>{''.join(toc)}<li><b>서버 클라이언트 연동 방법</b> <a href="#b0">0 큰 그림</a> · <a href="#b1">1 서버 설치</a> · <a href="#b2">2 웹UI 계정</a> · <a href="#b3">3 클라이언트</a> · <a href="#b4">4 정책·백업</a> · <a href="#b5">5 복구</a> · <a href="#b6">부록</a></li></ul></div>
 {hub}
 <h1 class="part" id="partA">Part A · 웹UI 전체 레퍼런스</h1>
 {''.join(parts)}
-<h1 class="part" id="partB">Part B · 서버 구성 및 클라이언트 연동 방법</h1>
+<h1 class="part" id="partB">서버 클라이언트 연동 방법</h1>
 {PARTB}
 </main><script>{JS}</script></html>'''
 
@@ -409,6 +534,9 @@ if OUT.exists():
 for s in coords["shots"]:
     shutil.copy2(SRC / s["file"], OUT / s["file"])
 (OUT / "index.html").write_text(doc, encoding="utf-8")
+for _k, _f in REAR_SHOTS.items():
+    shutil.copy2(RSRC / _f, OUT / "assets" / (_k + ".png"))
+(OUT / "missing_captures.txt").write_text("\n".join(f"{i}. [{a}] {b}" for i, (a, b) in enumerate(MISSING, 1)), encoding="utf-8")
 (OUT / "preview_open.bat").write_text('@echo off\r\nstart "" "%~dp0index.html"\r\n', encoding="ascii")
 pins_total = sum(len(SHOTS[k]["pins"]) for _, _, it in ORDER for k, _, _ in it) + len(HUB_ROWS) + len(REAR_ROWS)
 print("screens", total_screens, "hub 1, rear 1; pins(incl. hub+rear)", pins_total,
