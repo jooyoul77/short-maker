@@ -733,6 +733,13 @@ def generate(prompt: str, api_key: str | None = None, models: tuple | list | Non
              task_type: str | None = None, prefer_local: bool = False, think: bool | None = None,
              local_model: str | None = None) -> dict:
     """코딩·JSON(task_type)이면 로컬 Ollama 를 1회 먼저, 아니면 기존 체인. think_applied·local_first·local_first_attempted 항상 포함."""
+    if task_type and (os.environ.get("USE_TYPED_ROUTER") or "").strip().lower() in ("1", "true", "yes", "on"):
+        from ai_gateway import typed_router      # 스위치 꺼짐(기본)이면 이 블록은 건너뜀 = 1초 롤백
+        if task_type in typed_router.ROUTES:
+            tr = typed_router.route_text(task_type, prompt, config, transport)
+            tr.setdefault("calls", len(tr["attempts"]))
+            tr.setdefault("fallbacks", [])
+            return tr
     lf = None if cloud_first() else _local_first(prompt, task_type, prefer_local, think, local_model, config, transport)
     if lf and lf.get("text"):
         lf.update(local_first=True, local_first_attempted=True)
