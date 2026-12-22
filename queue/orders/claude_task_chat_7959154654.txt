@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #7959154654에서 접수)
+
+[NSSM 서비스화 1단계 — `collector` 1개만 시험 전환 (`LocalService`)] (주열님 승인 #91845)
+
+- **원칙**: **`docs/specs/windows_service_migration.md` 기준 `NSSM` 채택!** 이번엔 **`collector` 딱 1개만** 전환 시험하고, **나머지 실행 중인 데몬(`studio.worker`, `github_chat_worker`, `streamlit`, `ollama`, `ComfyUI`)은 절대 건드리지 마세요.**
+- **작업**:
+  1. `NSSM` 설치 여부 확인(없으면 `winget install NSSM.NSSM` 또는 공식 zip SHA 확인 후 안전한 경로에 배치).
+  2. `collector` 서비스 등록용 **`Test` 스크립트 + 1초 롤백 스크립트(`sc stop/delete` + 기존 작업 재활성화)** 작성(`scripts/services/`).
+  3. **관리자 권한 필요 시 무리하게 우회하지 말고**, 주열님이 PowerShell(관리자)에 1줄 붙여넣기만 하면 끝나는 명령과 검증 명령(`sc query`, 로그 파일 생성 확인)을 깔끔하게 보고! (권한이 되면 `collector` 1개만 등록·기동 후 10초 생존·로그 확인.)
+  4. `svc_shorts` 계정 생성 및 `claude` 로그인 이전은 **`collector` 확인 통과 후 2단계**로 대기.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
