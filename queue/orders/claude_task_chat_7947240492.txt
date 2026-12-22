@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #7947240492에서 접수)
+
+[승인·완주] UrBackup Client 실제 OS 이미지 복구 + 재부팅 + 표식 소멸 검증 + 매뉴얼 완결 (주열님 최종 승인 #90003)
+
+- **배경**: 주열님이 **`Client` VM은 테스트 VM이니 멈추지 말고 끝까지 복구 실행까지 다 진행**하라고 승인하셨습니다. (`#7947120481` 완료 후 순차 진행.)
+- **절차 (`Client` VM VNC `127.0.0.1:5905` 전용 — `Server` VM 절대 변경 금지)**:
+  1. 현재 복구 마법사에서 **서버 `192.168.96.129` → `Client` `C:` 최신 Full OS 이미지** 선택 → **모든 단계 스크린샷 캡처(`s4_05~`)** 후 실제 **`Restore` 실행 → 완료 대기**.
+  2. **복구 완료 후 ISO 분리 또는 부팅 순서 복귀 → Windows 부팅**.
+  3. 부팅 확인 후 **`C:\AFTER_BACKUP_WILL_DISAPPEAR.txt` 파일이 사라졌는지 `vmrun`/PowerShell로 검증** (`MISSING = 100% OS 롤백 PASS!`).
+  4. `docs/reports/urbackup_manual/index.html`에 **`VNC` 설정(`.vmx` 3줄) · 파이썬 RFB 스크립트 · 전 단계 캡처(`s4_01~완주`) · 표식 소멸 검증 결과**까지 깔끔하게 마감 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
