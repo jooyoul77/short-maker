@@ -18,12 +18,56 @@ ALLOW = re.compile(r"git_push_locked\.py")
 READONLY_LITTLY = re.compile(r"littly_sync\S*\s+.*--(list|dry-run)")
 
 
+UPLOADER = re.compile(r"(youtube_uploader|naver_clip_uploader|naver_blog_poster|littly_sync)")
+# 업로더 단어가 인자(경로·검색어·답글 본문)로만 등장하는 읽기 전용 명령
+READONLY_CMDS = {
+    "ls", "dir", "find", "grep", "egrep", "rg", "cat", "type", "head", "tail", "wc", "stat",
+    "test", "echo", "get-childitem", "gci", "get-content", "gc", "test-path", "select-string",
+    "sls", "get-item", "resolve-path",
+}
+SAY_CMD = re.compile(r"^python\S*\s+(\S*[/\\])?github_chat_worker\.py\s+--say\s")
+EXEC_FLAGS = re.compile(r"(?i)(^|\s)(-exec|-execdir|-delete|-ok)\b")
+
+
+def _segments(cmd: str) -> list[str]:
+    """따옴표 밖의 ; | & 개행 으로만 명령을 나눈다."""
+    segs, buf, q = [], [], ""
+    for ch in cmd:
+        if q:
+            buf.append(ch)
+            if ch == q:
+                q = ""
+        elif ch in "'\"":
+            q = ch
+            buf.append(ch)
+        elif ch in ";|&\n":
+            segs.append("".join(buf))
+            buf = []
+        else:
+            buf.append(ch)
+    segs.append("".join(buf))
+    return [x.strip() for x in segs if x.strip()]
+
+
+def _uploader_is_data_only(seg: str) -> bool:
+    if "$(" in seg or "`" in seg or "<(" in seg:
+        return False
+    if SAY_CMD.match(seg):
+        return True
+    first = seg.split(None, 1)[0].lower().rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+    return first in READONLY_CMDS and not EXEC_FLAGS.search(seg)
+
+
+def _uploader_blocked(cmd: str) -> bool:
+    return any(UPLOADER.search(s) and not _uploader_is_data_only(s) for s in _segments(cmd))
+
+
 def check(cmd: str) -> str | None:
     for pat, why in RULES:
         if re.search(pat, cmd):
             if "git push" in pat and ALLOW.search(cmd):
                 continue
-            if "littly_sync" in pat and READONLY_LITTLY.search(cmd):
+            if "littly_sync" in pat and (READONLY_LITTLY.search(cmd) or not _uploader_blocked(cmd)):
                 continue
             return why
     return None

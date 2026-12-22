@@ -10,6 +10,14 @@ ROOT = Path(__file__).resolve().parents[1]
     "python x.py --skip-qc", "cat studio/.env", "Get-Content token.json",
     "git push origin main", "git push origin backup/pre-139",
     "python youtube_uploader.py a.json",
+    "python studio/youtube_uploader.py a.json",
+    "python -m studio.uploaders.naver_clip_uploader x",
+    "ls studio; python youtube_uploader.py a.json",
+    "grep x f | python youtube_uploader.py a.json",
+    "ls youtube_uploader.py && python youtube_uploader.py a.json",
+    'python scripts/github_chat_worker.py --say "ok"; python youtube_uploader.py a.json',
+    "ls $(python youtube_uploader.py a.json)",
+    "find . -name youtube_uploader.py -exec python {} ;",
 ])
 def test_blocked(cmd):
     assert check(cmd)
@@ -18,6 +26,14 @@ def test_blocked(cmd):
 @pytest.mark.parametrize("cmd", [
     "python tools/git_push_locked.py -m x", "git status", "pytest tests -q",
     "python scripts/littly_sync.py --list",
+    "ls studio/youtube_uploader.py",
+    "dir D:\\shorts-maker\\youtube_uploader.py",
+    "grep -rn youtube_uploader studio",
+    "rg youtube_uploader",
+    "Get-ChildItem -Recurse -Filter youtube_uploader*.py",
+    "Test-Path studio/youtube_uploader.py",
+    'python scripts/github_chat_worker.py --say "youtube_uploader 차단 안내; 완료"',
+    "python scripts/github_chat_worker.py --say '요약: youtube_uploader 가드 수정'",
 ])
 def test_allowed(cmd):
     assert check(cmd) is None
