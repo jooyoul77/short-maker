@@ -1,7 +1,7 @@
 {
   "schema": "blog_index_health_v1",
-  "updated_at": "2026-12-22T08:48:19+09:00",
-  "checked_at": "2026-12-22T08:48:19+09:00",
+  "updated_at": "2026-12-22T09:30:01+09:00",
+  "checked_at": "2026-12-22T09:30:01+09:00",
   "blog_id": "ohjooyoul",
   "mode": "safe",
   "mode_changed_at": "2026-12-14T02:30:00+09:00",
@@ -27,8 +27,8 @@
       "verdict": "MISSING",
       "reason": "not_in_page1",
       "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
-      "html_len": 652508,
-      "checked_at": "2026-12-22T08:48:19+09:00"
+      "html_len": 705059,
+      "checked_at": "2026-12-22T09:30:01+09:00"
     },
     {
       "date": "2026-12-17",
@@ -41,7 +41,7 @@
       "reason": "not_in_page1",
       "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
       "html_len": 521495,
-      "checked_at": "2026-12-22T08:48:19+09:00"
+      "checked_at": "2026-12-22T09:30:01+09:00"
     },
     {
       "date": "2026-12-17",
@@ -54,7 +54,7 @@
       "reason": "not_in_page1",
       "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
       "html_len": 634417,
-      "checked_at": "2026-12-22T08:48:19+09:00"
+      "checked_at": "2026-12-22T09:30:01+09:00"
     },
     {
       "date": "2026-12-16",
@@ -66,8 +66,8 @@
       "verdict": "MISSING",
       "reason": "not_in_page1",
       "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
-      "html_len": 823427,
-      "checked_at": "2026-12-22T08:48:19+09:00"
+      "html_len": 823956,
+      "checked_at": "2026-12-22T09:30:01+09:00"
     },
     {
       "date": "2026-12-15",
@@ -79,8 +79,8 @@
       "verdict": "MISSING",
       "reason": "not_in_page1",
       "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
-      "html_len": 740238,
-      "checked_at": "2026-12-22T08:48:19+09:00"
+      "html_len": 739052,
+      "checked_at": "2026-12-22T09:30:01+09:00"
     }
   ],
   "summary": [
