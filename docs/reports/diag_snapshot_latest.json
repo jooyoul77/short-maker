@@ -1,87 +1,105 @@
 {
-  "generated": "2026-12-22 14:46:22",
+  "generated": "2026-12-22 15:35:29",
   "env": "Test",
   "alive": {
     "studio.worker": true,
-    "github_chat_worker": false,
+    "github_chat_worker": true,
     "ComfyUI": true
   },
+  "daemons": {
+    "studio.worker": {
+      "state": "HEALTHY",
+      "pending": 0,
+      "idle_min": 12.9,
+      "needs_escalation": false,
+      "escalation_reason": ""
+    },
+    "github_chat_worker": {
+      "state": "HEALTHY",
+      "pending": 0,
+      "idle_min": 23.8,
+      "needs_escalation": false,
+      "escalation_reason": ""
+    }
+  },
+  "needs_escalation": false,
+  "escalation_reason": "",
   "logs": {
     "worker.log": {
       "exists": true,
-      "modified": "2026-12-22 14:45:25",
-      "last_line": "[2026-12-22 14:45:25] (2) claude -p 실행",
+      "modified": "2026-12-22 15:22:36",
+      "last_line": "[2026-12-22 15:22:36] === 클로드 task 완료: claude_task_chat_7939357486 (126s) -> done\\20261222-152030_claude_task_chat_7939357486_result.log ===",
       "recent_errors": [
-        "[2026-12-22 12:18:48] [queue] pull --rebase 실패: From https://github.com/jooyoul77/short-maker",
         "are terminated then try again. If it still fails, a git process",
-        "[2026-12-22 12:19:17] === 클로드 task 실패: claude_task_chat_7935515436: git 스냅샷 실패 - 안전을 위해 실행하지 않습니다. ==="
+        "[2026-12-22 12:19:17] === 클로드 task 실패: claude_task_chat_7935515436: git 스냅샷 실패 - 안전을 위해 실행하지 않습니다. ===",
+        "[2026-12-22 14:46:25] [queue] pull --ff-only 실패(작업 중이라 다음에): ing tree."
       ],
       "recent_done": [
-        "[2026-12-22 14:41:54] === 직행 스크립트 완료: claude_task_chat_7938606871 (146.5s, claude_cost=$0.00) ===",
-        "[2026-12-22 14:43:30] === 클로드 task 완료: claude_task_chat_7938642859 (64s) -> done\\20261222-144226_claude_task_chat_7938642859_result.log ==="
+        "[2026-12-22 15:19:37] === 클로드 task 완료: claude_task_chat_7938910135 (128s) -> done\\20261222-151729_claude_task_chat_7938910135_result.log ===",
+        "[2026-12-22 15:22:36] === 클로드 task 완료: claude_task_chat_7939357486 (126s) -> done\\20261222-152030_claude_task_chat_7939357486_result.log ==="
       ]
     },
     "chat/worker.log": {
       "exists": true,
-      "modified": "2026-12-22 14:46:01",
-      "last_line": "2026-12-22 14:46:01 답글 완료 id=7938767439 (집 PC 클로드)",
+      "modified": "2026-12-22 15:11:43",
+      "last_line": "2026-12-22 15:11:43 답글 완료 id=7939357486 (집 PC 클로드)",
       "recent_errors": [
         "2026-12-19 04:08:25 폴링 오류(1): HTTPError: HTTP Error 503: Service Unavailable",
         "2026-12-21 00:22:45 폴링 오류(1): URLError: <urlopen error [Errno 11001] getaddrinfo failed>",
         "2026-12-22 07:03:41 폴링 오류(1): HTTPError: HTTP Error 503: Service Unavailable"
       ],
       "recent_done": [
-        "2026-12-22 14:43:46 답글 완료 id=7938717436 (집 PC 클로드)",
-        "2026-12-22 14:46:01 답글 완료 id=7938767439 (집 PC 클로드)"
+        "2026-12-22 14:51:57 답글 완료 id=7938910135 (집 PC 클로드)",
+        "2026-12-22 15:11:43 답글 완료 id=7939357486 (집 PC 클로드)"
       ]
     },
     "queue_watchdog.log": {
       "exists": true,
-      "modified": "2026-12-22 14:45:45",
-      "last_line": "[2026-12-22 14:45:45] level=ok pending=0 processing=1 dead_letter=18",
+      "modified": "2026-12-22 15:34:45",
+      "last_line": "[2026-12-22 15:34:45] level=ok pending=0 processing=0 dead_letter=18",
       "recent_errors": [],
       "recent_done": []
     }
   },
   "recent_results": [
     {
+      "file": "claude_task_chat_7939357486.txt.result.json",
+      "finished": "12-22 15:22",
+      "task_id": "claude_task_chat_7939357486",
+      "exit_code": 0,
+      "seconds": 126,
+      "summary": ""
+    },
+    {
+      "file": "claude_task_chat_7938910135.txt.result.json",
+      "finished": "12-22 15:19",
+      "task_id": "claude_task_chat_7938910135",
+      "exit_code": 0,
+      "seconds": 127,
+      "summary": ""
+    },
+    {
+      "file": "claude_task_chat_7938767439.txt.result.json",
+      "finished": "12-22 15:16",
+      "task_id": "claude_task_chat_7938767439",
+      "exit_code": 0,
+      "seconds": 1644,
+      "summary": ""
+    },
+    {
+      "file": "claude_task_chat_7938717436.txt.result.json",
+      "finished": "12-22 14:46",
+      "task_id": "claude_task_chat_7938717436",
+      "exit_code": 0,
+      "seconds": 77,
+      "summary": ""
+    },
+    {
       "file": "claude_task_chat_7938642859.txt.result.json",
       "finished": "12-22 14:43",
       "task_id": "claude_task_chat_7938642859",
       "exit_code": 0,
       "seconds": 64,
-      "summary": ""
-    },
-    {
-      "file": "claude_task_chat_7938606871.txt.result.json",
-      "finished": "12-22 14:41",
-      "task_id": "claude_task_chat_7938606871",
-      "exit_code": 0,
-      "seconds": 146,
-      "summary": "{'ok': True, 'rc': 0, 'seconds': 146.5, 'claude_cost': 0.0, 'script': 'youtube_uploader.py'}"
-    },
-    {
-      "file": "claude_task_chat_7937481303.txt.result.json",
-      "finished": "12-22 13:49",
-      "task_id": "claude_task_chat_7937481303",
-      "exit_code": 0,
-      "seconds": 47,
-      "summary": ""
-    },
-    {
-      "file": "claude_task_chat_7936521681.txt.result.json",
-      "finished": "12-22 13:10",
-      "task_id": "claude_task_chat_7936521681",
-      "exit_code": 0,
-      "seconds": 239,
-      "summary": ""
-    },
-    {
-      "file": "claude_task_chat_7936521228.txt.result.json",
-      "finished": "12-22 13:05",
-      "task_id": "claude_task_chat_7936521228",
-      "exit_code": 0,
-      "seconds": 40,
       "summary": ""
     }
   ]
