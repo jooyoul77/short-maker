@@ -1,0 +1,8 @@
+# 작업 (GitHub 채팅방 댓글 #7970239598에서 접수)
+
+[Edge TTS 방송 뉴스 데스크 EQ + 컴프레서 버전 비교 발송] (주열님 승인 #92764, #7970204994 보강)
+
+- 기존 `Edge TTS`(InJoon/SunHi/Hyunsu)와 같은 경제 뉴스 5줄에 `pitch=-2Hz`, `rate=-6%` + `ffmpeg` 방송 체인(`highpass=f=80,equalizer=f=180:t=q:w=1.2:g=2.5,equalizer=f=3200:t=q:w=1.5:g=2.0,acompressor,loudnorm=I=-16`) 적용한 **뉴스 데스크 버전** `mp3`를 텔레그램 발송해 주세요.
+- 원본 vs 뉴스 EQ 차이를 바로 들을 수 있게 파일명/캡션 표시, 3줄 이내 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
