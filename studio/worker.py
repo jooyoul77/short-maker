@@ -900,6 +900,14 @@ def process(q: Path, order_file: Path, fh) -> bool:
         pg.done(f"완료 ({time.time() - t0:.0f}초)")
         return True
     except Exception as e:  # 한 주문이 실패해도 워커는 계속 돈다
+        try:   # 한도 소진이면 failed 대신 paused_quota 보존(리셋 후 자동 재투입)
+            from studio import quota_park, alerts
+            if quota_park.is_quota_error(str(e)) and quota_park.park(q, proc, str(e)).parent.name == "paused_quota":
+                log(f"=== 한도 소진 보류: {name} → paused_quota ===", fh)
+                alerts.record("quota_park", name, str(e)[:160], "paused_quota")
+                return False
+        except Exception:
+            pass
         log(f"=== 실패: {name}: {e} ===", fh)
         pg.fail(f"실패: {str(e).splitlines()[0] if str(e) else type(e).__name__}")
         err = q / "failed" / f"{name}_error.log"
@@ -2181,6 +2189,11 @@ def main(argv=None) -> int:
             if hb_beater:
                 hb_beater.tick()
             if q:
+                try:
+                    from studio import quota_park
+                    quota_park.resume_due(q)
+                except Exception:
+                    pass
                 try:
                     files = [f for f in sorted((q / "orders").glob("*.json")) if not DIRECT_RE.match(f.name)] if a.once else stable_orders(q, seen)
                     for f in [f for f in files if not imported_by_store(f)]:
