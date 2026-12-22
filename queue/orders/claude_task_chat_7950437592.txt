@@ -1,0 +1,15 @@
+# 작업 (GitHub 채팅방 댓글 #7950437592에서 접수)
+
+[무인DR·완주] Rocky 9 ReaR(181MB ISO) VNC 실제 베어메탈 복구 검증 + 매뉴얼 완결 + 양쪽 Word(.docx) 매뉴얼 생성 (주열님 승인 #90145)
+
+- **배경**: `UrBackup` Windows OS 이미지 무인 복구 `100% PASS`(`#7947716325`)에 이어 **리눅스(`Rocky 9 + Bareos + ReaR`)**도 실제 `ReaR ISO` 부팅→OS 통째 복구까지 손 0번으로 검증·매뉴얼화합니다.
+- **절차 (`rocky9-bareos-cli` VM 전용 — `rocky9-bareos-srv` 및 `UrBackup` VM 절대 변경 금지)**:
+  1. **사전 표식 생성**: `rocky9-bareos-cli`에 `/root/AFTER_REAR_WILL_DISAPPEAR.txt` 표식 생성.
+  2. **loopback VNC 활성화**: `cli` `.vmx` 백업(`.bak`) → `RemoteDisplay.vnc.enabled="TRUE"`, `ip="127.0.0.1"`, `port="5906"` (충돌 시 빈 로컬 포트) → 기존 `ReaR mkrescue ISO (181MB)` 연결 후 부팅.
+  3. **파이썬 RFB 자동 복구 (`tools/vnc_grub_enter.py` 재사용)**: GRUB `Enter` → `ReaR` 셸 자동 로그인(`root`) → **`rear -v recover`** 실행 → **단계별 캡처(`docs/reports/bareos_rear_manual/r4_01~`)**.
+  4. **ISO 분리·재부팅·검증**: `hdd` 우선 정상 부팅 확인 → **`/root/AFTER_REAR_WILL_DISAPPEAR.txt` 소멸 확인(`MISSING = 100% 베어메탈 롤백 PASS!`)**.
+  5. **HTML 매뉴얼 마감**: `docs/reports/bareos_rear_manual/index.html`에 VNC 설정·파이썬 RFB·전 단계 캡처·표식 소멸 결과 반영.
+  6. **Word(`.docx`) 매뉴얼 생성 (토큰 절약 — `python-docx` + `Pillow` + 로컬/무료 LLM 요약)**: **`UrBackup`(`docs/reports/urbackup_manual/UrBackup_DR_Manual.docx`)** + **`Bareos+ReaR`(`docs/reports/bareos_rear_manual/Bareos_ReaR_DR_Manual.docx`)** 2종 생성(캡처 삽입·단계 번호·클릭/명령 표).
+  7. **완료 후 자원 반환**: 테스트 끝난 `rocky9`·`urbackup` 테스트 VM은 `vmrun stop`으로 내려 메모리 회수(필요 시 `.vmx` 상태 명시).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
