@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #7946808211에서 접수)
+
+[실험·재시도] UrBackup Client GRUB — 창 중앙 클릭 후 Enter 강행 (주열님 승인 #89825)
+
+- **배경**: `#7946115386`에서 VMware 하단 `To direct input…` 상태라 키 입력이 VM 안으로 못 들어갔습니다. 주열님이 **`Client` VM은 테스트 VM이니 캔버스 클릭 후 진입을 강행**하라고 승인하셨습니다.
+- **절차 (`Client` VM HWND `3870566` 정확히 일치할 때만 — `Server` VM/다른 창 절대 금지)**:
+  1. `Client` VM 창 포커스 → **VM 화면 정중앙 좌클릭 1회** (VMware 입력 Grab 활성화).
+  2. **`Enter` 1회** 전송 (안 먹으면 `pydirectinput`/`SendInput` 스캔코드 `0x1C`로 최대 1회만 추가 시도).
+  3. 30~60초 대기 후 캡처(`docs/reports/urbackup_manual/s4_02_restore_menu.png`) → **무료/로컬 LLM이 화면 상태·선택 옵션을 3줄 요약으로 보고**.
+- **안전선**: 복구 대상 디스크 선택/최종 `Restore` 덮어쓰기 직전엔 멈추고 스크린샷+옵션 보고(주열님 확인 후 진행).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
