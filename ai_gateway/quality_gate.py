@@ -1548,12 +1548,32 @@ def record_candidates(video: Path, error_cuts: list[dict], path: Path | None = N
     return path
 
 
+def srt_cut_bounds(video) -> list[float]:
+    """영상 옆 .srt 의 각 자막 시작·끝 시각(초) = 컷 경계. 없으면 빈 목록."""
+    p = find_srt(Path(video))
+    if not p:
+        return []
+    try:
+        txt = p.read_text(encoding="utf-8-sig")
+    except OSError:
+        return []
+    ts = re.findall(r"(\d+):(\d\d):(\d\d)[,.](\d{3})\s*-->\s*(\d+):(\d\d):(\d\d)[,.](\d{3})", txt)
+    out: list[float] = []
+    for m in ts:
+        a, b = (int(m[0]) * 3600 + int(m[1]) * 60 + int(m[2]) + int(m[3]) / 1000,
+                int(m[4]) * 3600 + int(m[5]) * 60 + int(m[6]) + int(m[7]) / 1000)
+        out += [a, b]
+    return sorted(set(out))
+
+
 def audio_defect_gate(video, bounds=None) -> dict:
     """파형 검사: 클리핑(포화 샘플)·True Peak > -0.5 dBTP·말미 노이즈 버스트·컷 경계 급단절.
     STT 는 문맥으로 깨진 소리를 보정해 '지직'을 못 잡으므로 파형을 직접 본다. 검사 실패(도구 오류)는 통과시키지 않는다."""
     from ai_gateway import audio_defects as AD
     try:
         from stats_longform.common import ffmpeg_bin
+        if bounds is None:
+            bounds = srt_cut_bounds(video)
         r = AD.audit_video(video, ffmpeg_bin(), bounds)
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "issues": [f"오디오 파형 검사 실패: {str(e)[:120]}"]}

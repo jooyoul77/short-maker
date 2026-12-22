@@ -91,3 +91,29 @@ def test_worker_gate_writes_rejection(tmp_path, monkeypatch):
 
 def test_report_all_as_expected():
     assert qr.run_cases()["all_as_expected"]
+
+
+def test_audio_defect_gate_uses_srt_bounds_and_catches_abrupt_cut(tmp_path, monkeypatch):
+    """audio_defects → quality_gate 연결 회귀: srt 컷 경계가 전달되고, 딱 끊김이 qc 불합격이 된다."""
+    import numpy as np
+    from ai_gateway import audio_defects as AD
+    from ai_gateway import quality_gate as QG
+    v = tmp_path / "x.mp4"
+    v.write_bytes(b"")
+    (tmp_path / "x.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\na\n\n2\n00:00:01,400 --> 00:00:02,000\nb\n", encoding="utf-8")
+    assert QG.srt_cut_bounds(v) == [0.0, 1.0, 1.4, 2.0]
+    seen = {}
+
+    def fake(video, ff, bounds=None):
+        seen["bounds"] = bounds
+        t = np.arange(48000) / 48000
+        x = np.concatenate([0.2 * np.sin(2 * np.pi * 220 * t), np.zeros(19200), 0.2 * np.sin(2 * np.pi * 220 * t)])
+        import wave
+        with wave.open(str(tmp_path / "a.wav"), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000)
+            w.writeframes((x * 32767).astype("<i2").tobytes())
+        return AD.audit_wav(tmp_path / "a.wav", bounds, check_true_peak=True)
+    monkeypatch.setattr(AD, "audit_video", fake)
+    r = QG.audio_defect_gate(v)
+    assert seen["bounds"] == [0.0, 1.0, 1.4, 2.0]
+    assert r["ok"] is False and r["abrupt_cuts"]

@@ -80,6 +80,75 @@ def boundary_jumps(x: np.ndarray, sr: int, bounds: list[float]) -> list[dict]:
     return out
 
 
+FRAG_HOP = 0.005          # 말끝 조각 검출: 5ms 창
+FRAG_THR = 0.010          # 이 RMS 이상이면 소리
+FRAG_MERGE = 0.020        # 이보다 짧은 틈은 같은 소리
+FRAG_MAX = 0.12           # 이보다 짧은 고립 소리 = 조각
+FRAG_PEAK = 0.06          # 조각의 최대 RMS(말소리보다 작아야 함)
+ZERO_LEVEL = 2e-4         # 디지털 무음 기준
+ABRUPT_RMS = 0.012        # 디지털 무음 직전 5ms RMS 가 이 이상이면 페이드 없이 딱 끊긴 것
+ZERO_MIN_SEC = 0.15       # 조각 뒤에 이만큼 무음 패딩이 이어지면 '딱 끊김'
+
+
+def tail_fragments(x: np.ndarray, sr: int) -> list[dict]:
+    """TTS 컷 말끝에 붙는 20~70ms 잡음 조각 검출(r4 의 32~34초·44~46초 끊김).
+    '말 → 짧은 틈 → 작고 짧은 조각 → 디지털 무음 0.15초+' 패턴이면 조각 시작 시각을 돌려준다."""
+    h = int(sr * FRAG_HOP)
+    n = len(x) // h
+    if n < 8:
+        return []
+    r = np.sqrt((x[: n * h].reshape(n, h) ** 2).mean(1))
+    on = r >= FRAG_THR
+    segs: list[list[int]] = []
+    i = 0
+    while i < n:
+        if on[i]:
+            j = i
+            while j < n and on[j]:
+                j += 1
+            if segs and (i - segs[-1][1]) * FRAG_HOP < FRAG_MERGE:
+                segs[-1][1] = j
+            else:
+                segs.append([i, j])
+            i = j
+        else:
+            i += 1
+    need = int(ZERO_MIN_SEC * sr)
+    out = []
+    for k in range(1, len(segs)):
+        a, b = segs[k]
+        if (b - a) * FRAG_HOP >= FRAG_MAX or r[a:b].max() >= FRAG_PEAK:
+            continue
+        if (a - segs[k - 1][1]) * FRAG_HOP < FRAG_MERGE:
+            continue
+        if (segs[k - 1][1] - segs[k - 1][0]) * FRAG_HOP < FRAG_MAX:   # 앞도 조각이면 말이 아님
+            continue
+        tail = x[b * h: b * h + need]
+        if len(tail) == need and (np.abs(tail[int(0.01 * sr):]) < 10 * ZERO_LEVEL).all():
+            out.append({"t": round(a * FRAG_HOP, 3), "dur": round((b - a) * FRAG_HOP, 3)})
+    return out
+
+
+def abrupt_cuts(x: np.ndarray, sr: int) -> list[dict]:
+    """디지털 무음(0.15초+) 직전 소리가 아직 큰 채로 끊기는 곳(페이드 없는 절단) 검출."""
+    need, h = int(ZERO_MIN_SEC * sr), int(sr * FRAG_HOP)
+    z = np.abs(x) < ZERO_LEVEL
+    out, i, n = [], 0, len(x)
+    while i < n:
+        if z[i]:
+            j = i
+            while j < n and z[j]:
+                j += 1
+            if j - i >= need and i >= h:
+                lvl = float(np.sqrt((x[i - h:i] ** 2).mean()))
+                if lvl >= ABRUPT_RMS:
+                    out.append({"t": round(i / sr, 3), "level": round(lvl, 3)})
+            i = j
+        else:
+            i += 1
+    return out
+
+
 def audit_wav(path, bounds: list[float] | None = None, check_true_peak: bool = False) -> dict:
     """wav 한 개 점검. issues 가 비어 있으면 통과."""
     x, sr = read_mono(path)
@@ -97,6 +166,14 @@ def audit_wav(path, bounds: list[float] | None = None, check_true_peak: bool = F
         info["true_peak_db"] = round(tp, 2)
         if tp > TP_LIMIT_DB:
             issues.append(f"True Peak {tp:.2f} dBTP > {TP_LIMIT_DB}")
+    fr = tail_fragments(x, sr)
+    if fr:
+        info["tail_fragments"] = fr
+        issues.append("말끝 잡음 조각 후 딱 끊김 " + ", ".join(f"{f['t']:.1f}s" for f in fr[:6]))
+    ab = abrupt_cuts(x, sr)
+    if ab:
+        info["abrupt_cuts"] = ab
+        issues.append("페이드 없이 딱 끊김 " + ", ".join(f"{a['t']:.1f}s" for a in ab[:6]))
     if bounds:
         js = boundary_jumps(x, sr, bounds)
         if js:
