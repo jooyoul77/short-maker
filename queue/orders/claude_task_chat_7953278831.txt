@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #7953278831에서 접수)
+
+[Gemini 키 2호기] `.env.local`의 `GEMINI_API_KEY_2` 존재·길이 확인 + 실호출 검증 + 429 자동 키 회전 연결 (주열님 승인 #90494)
+
+- **보안 절대 원칙**: API 키 값/접두사/접미사 **절대 출력·커밋·로그 기록 금지!** (`len` + `HTTP 상태코드`만 보고.)
+- **절차 (`Test` 선확인)**:
+  1. `D:\shorts-maker\.env.local`에 `GEMINI_API_KEY_2`가 비어 있지 않게 들어갔는지 확인(`len`만 표시).
+  2. `gemini-3.5-flash-lite` 최소 1회 ping 호출로 `HTTP 200` 정상 작동 여부 확인.
+  3. 현재 `studio/gemini_text.py` (또는 Gemini 호출 래퍼)에 `GEMINI_API_KEY`가 `HTTP 429`/쿼터 초과 시 **`GEMINI_API_KEY_2`로 자동 전환(키 회전)** 로직이 이미 있으면 검증, 없으면 `Test`에 최소 패치 + 단위 테스트 통과 보고 (`Prod` 반영 전 보고, `git push` 시 `.env.local` 절대 제외).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
