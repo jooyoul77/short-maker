@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse, json, os, sys
 from datetime import datetime
 from pathlib import Path
-from studio import radar_db, ref_analyze, ref_db, ref_trends
+from studio import radar_db, ref_analyze, ref_db, ref_noise, ref_trends
 from studio.core.paths import ROOT
 
 DEFAULT_LIMIT = 3
@@ -97,6 +97,7 @@ def pick(items, *, min_views: int = DEFAULT_MIN_VIEWS, limit: int = DEFAULT_LIMI
         exists = ref_db.record_exists
     out: list[dict] = []
     seen: set[str] = set()
+    seen_titles: set[str] = set()
     for item in items or []:
         if not isinstance(item, dict):
             continue
@@ -122,8 +123,15 @@ def pick(items, *, min_views: int = DEFAULT_MIN_VIEWS, limit: int = DEFAULT_LIMI
             continue
         if dur is not None and max_duration > 0 and dur > max_duration:
             continue
+        if str(item.get('title') or '').strip() and ref_noise.noise_reason(item.get('title')):
+            continue
+        nt = ref_noise.norm_title(item.get('title'))
+        if len(nt) >= 8 and nt in seen_titles:
+            continue
         if exists(vid):
             continue
+        if len(nt) >= 8:
+            seen_titles.add(nt)
         out.append(item)
         if len(out) >= limit:
             break

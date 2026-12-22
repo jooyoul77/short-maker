@@ -4,6 +4,7 @@ import argparse, json, re, sys, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from studio.core.paths import ROOT
+from studio import ref_noise
 
 TRENDS_RSS = 'https://trends.google.com/trending/rss?geo={geo}'
 SUGGEST_URL = 'https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&q={q}&hl={hl}&gl={gl}'
@@ -140,7 +141,8 @@ def _gather_trends(categories, fetch, out, errors) -> None:
 
 def _gather_suggest(categories, fetch, out, errors) -> None:
     for cid in out:
-        seeds = (categories.get('categories', {}).get(cid, {}).get('seeds') or [])[:2]
+        cat = categories.get('categories', {}).get(cid, {})
+        seeds = (cat.get('seeds') or [])[:2] + (cat.get('refine_keywords') or [])[:2]   # 세분화 검색어(2026-12-23)
         for sd in seeds:
             region = sd.get('region', 'KR')
             hl, gl = LOCALE.get(region, LOCALE['KR'])
@@ -173,6 +175,8 @@ def collect(categories, *, fetch=None, cache_path=None, now=None, max_age_h: flo
             seen, kws = set(), []
             for k in raw[c]:
                 key = k['keyword'].lower()
+                if ref_noise.noise_reason(k['keyword']):
+                    continue
                 if key not in seen:
                     seen.add(key)
                     kws.append(k)

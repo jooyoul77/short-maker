@@ -69,3 +69,10 @@
 - 추가 비용 0원: RSS/공개 API + Gemini 무료 티어 1회/일(입력 약 8~10K 토큰).
 - 발행은 별개: 이 파일은 **후보**일 뿐이고 외부 공개 발행은 기존대로 1탭 컨펌.
 - 시위·위기 소재는 출처 2건 이상 교차될 때만 `score>=0.6` 부여(오보 방지).
+
+## 6. ref_pipeline 노이즈 필터 + 검색어 세분화 (2026-12-23 실수집 근거)
+- 새벽 04:39 수집분에서 잡힌 노이즈: 광고(`日経電子版 … 編15秒`, `作業用bgm 広告なし`), 동일 제목 복붙(`Cool gadgets! … P-1026` 3건 이상), 비한국·비영어·비일본 스크립트 스팸.
+- 필터 `studio/ref_noise.py`(순수 함수): `noise_reason`(광고 단어·`N초 편/CM`·키릴/아랍/태국 등 글자 30%↑), `norm_title`(기호·이모지·끝 일련번호 제거 후 8자↑ 동일 제목은 첫 건만).
+- 적용: `ref_trends.collect`(급상승 키워드), `ref_batch.pick`(레퍼런스 영상 선별). 06:30 토픽 레이더(`studio/topic_sources.py`)도 제목 후보에 `ref_noise.noise_reason` 을 그대로 호출한다.
+- 한계: 라틴 문자 스팸(스페인어 등)은 글자 체계로 못 거른다 → 후속으로 언어 감지 필요.
+- 검색어 세분화(`config/ref_categories.json` 의 `refine_keywords`, 자동완성 시드로만 사용·radar_targets 쿼터 불변): econ `전월세 대출 금리`·`환율 전망 달러`·`연말정산 꿀팁`·`us tariff economy`, living `주방 정리템`·`욕실 청소 꿀팁`·`다이소 신상`·`home organization hacks`.

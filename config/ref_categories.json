@@ -31,24 +31,96 @@
         }
       ],
       "longform_keywords": [
-        {"keyword": "일본 경제 위기", "region": "KR", "lang": "ko"},
-        {"keyword": "중국 경제 붕괴", "region": "KR", "lang": "ko"},
-        {"keyword": "미국 부채 이자", "region": "KR", "lang": "ko"},
-        {"keyword": "엔저 환율 전망", "region": "KR", "lang": "ko"},
-        {"keyword": "유럽 독일 경제", "region": "KR", "lang": "ko"},
-        {"keyword": "글로벌 경제 위기", "region": "KR", "lang": "ko"},
-        {"keyword": "엔화 폭락", "region": "KR", "lang": "ko"},
-        {"keyword": "일본 잃어버린 30년", "region": "KR", "lang": "ko"},
-        {"keyword": "해외 경제 다큐", "region": "KR", "lang": "ko"},
-        {"keyword": "economy crisis documentary", "region": "US", "lang": "en"},
-        {"keyword": "china economy collapse", "region": "US", "lang": "en"},
-        {"keyword": "us debt crisis", "region": "US", "lang": "en"},
-        {"keyword": "japan yen crisis", "region": "GB", "lang": "en"},
-        {"keyword": "global debt crisis", "region": "GB", "lang": "en"},
-        {"keyword": "europe economy crisis", "region": "GB", "lang": "en"},
-        {"keyword": "日本経済 危機", "region": "JP", "lang": "ja"},
-        {"keyword": "円安 解説", "region": "JP", "lang": "ja"},
-        {"keyword": "中国経済 崩壊", "region": "JP", "lang": "ja"}
+        {
+          "keyword": "일본 경제 위기",
+          "region": "KR",
+          "lang": "ko"
+        },
+        {
+          "keyword": "중국 경제 붕괴",
+          "region": "KR",
+          "lang": "ko"
+        },
+        {
+          "keyword": "미국 부채 이자",
+          "region": "KR",
+          "lang": "ko"
+        },
+        {
+          "keyword": "엔저 환율 전망",
+          "region": "KR",
+          "lang": "ko"
+        },
+        {
+          "keyword": "유럽 독일 경제",
+          "region": "KR",
+          "lang": "ko"
+        },
+        {
+          "keyword": "글로벌 경제 위기",
+          "region": "KR",
+          "lang": "ko"
+        },
+        {
+          "keyword": "엔화 폭락",
+          "region": "KR",
+          "lang": "ko"
+        },
+        {
+          "keyword": "일본 잃어버린 30년",
+          "region": "KR",
+          "lang": "ko"
+        },
+        {
+          "keyword": "해외 경제 다큐",
+          "region": "KR",
+          "lang": "ko"
+        },
+        {
+          "keyword": "economy crisis documentary",
+          "region": "US",
+          "lang": "en"
+        },
+        {
+          "keyword": "china economy collapse",
+          "region": "US",
+          "lang": "en"
+        },
+        {
+          "keyword": "us debt crisis",
+          "region": "US",
+          "lang": "en"
+        },
+        {
+          "keyword": "japan yen crisis",
+          "region": "GB",
+          "lang": "en"
+        },
+        {
+          "keyword": "global debt crisis",
+          "region": "GB",
+          "lang": "en"
+        },
+        {
+          "keyword": "europe economy crisis",
+          "region": "GB",
+          "lang": "en"
+        },
+        {
+          "keyword": "日本経済 危機",
+          "region": "JP",
+          "lang": "ja"
+        },
+        {
+          "keyword": "円安 解説",
+          "region": "JP",
+          "lang": "ja"
+        },
+        {
+          "keyword": "中国経済 崩壊",
+          "region": "JP",
+          "lang": "ja"
+        }
       ],
       "seeds": [
         {
@@ -106,6 +178,28 @@
         "debt",
         "collapse",
         "yen"
+      ],
+      "refine_keywords": [
+        {
+          "keyword": "전월세 대출 금리",
+          "region": "KR",
+          "lang": "ko"
+        },
+        {
+          "keyword": "환율 전망 달러",
+          "region": "KR",
+          "lang": "ko"
+        },
+        {
+          "keyword": "연말정산 꿀팁",
+          "region": "KR",
+          "lang": "ko"
+        },
+        {
+          "keyword": "us tariff economy",
+          "region": "US",
+          "lang": "en"
+        }
       ]
     },
     "living": {
@@ -180,6 +274,28 @@
         "収納",
         "キッチン",
         "家事"
+      ],
+      "refine_keywords": [
+        {
+          "keyword": "주방 정리템",
+          "region": "KR",
+          "lang": "ko"
+        },
+        {
+          "keyword": "욕실 청소 꿀팁",
+          "region": "KR",
+          "lang": "ko"
+        },
+        {
+          "keyword": "다이소 신상",
+          "region": "KR",
+          "lang": "ko"
+        },
+        {
+          "keyword": "home organization hacks",
+          "region": "US",
+          "lang": "en"
+        }
       ]
     },
     "lofi": {
