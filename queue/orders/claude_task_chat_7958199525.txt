@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #7958199525에서 접수)
+
+[01:05 스프린트 1순위 착수 — blog_auto 6단+비교표 마무리 + 리빙픽 정상화] (무료/로컬 LLM + KEY_1/2 우선!)
+
+- 배경: 01:00 리셋 완료, GEMINI_API_KEY_2(HTTP 200, bb42448a)·typed_router.py(54/54 통과)·UrBackup/Bareos+ReaR 무인 복구 완주 완료! 1탭 선검수 원칙 준수(무단 공개/발행 금지!).
+- 1순위 작업 2건:
+  1. blog_auto 6단+비교표 마무리 (#7945484883 이어서): fa7721ce(분량 961자<1300·금지어 "을 통해") 보강 → BLOG_PARITY=1 드라이런 1회(GEMINI_API_KEY_1+2 이중 화력!) → PASS 확인 후 Prod 반영 준비 보고(실제 발행 ❌, 기존 글 224526309794 무단 수정 ❌).
+  2. 리빙픽 정상화 점검: ① D:\shorts_preview\ 의 short_28(위닉스 미니 건조기 [35])·livingpick_26_real_qwen.mp4 존재·길이·오디오 상태 확인(삭제·업로드 ❌), ② [34] 탄소매트 v2(YmSfFmW2xa4) 설명란에 빠진 subId=lp34 직접 링크 보정안 2줄 정리.
+- 보고: 두 건 결과를 각각 쉬운 말 3줄 요약으로 올려 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
