@@ -1,0 +1,16 @@
+# 작업 (GitHub 채팅방 댓글 #7942648313에서 접수)
+
+[Test] Rocky Linux 9 + Bareos + ReaR 무인 랩 구축·검증·HTML 매뉴얼 (1안 승인 #88941)
+
+- 주열님 승인(#88941): **`#7942420390`(UrBackup 클린 재실행) 완료 후 순차 진행**.
+- 설계 기준: `docs/specs/rocky9_bareos_rear_lab.md` **1안 (`Rocky 9 GenericCloud qcow2 ~0.7GB` + `cloud-init seed.iso`)**.
+- **안전·토큰 원칙**: `0토큰` Python/Shell 스크립트 중심, **SSH 키 전용(비번 커밋/로그 금지)**, 기존 윈도우 VM 2대 및 `Prod` 파이프라인 **무변경**, 시작 전 `D:` 여유(100GB+) 재확인.
+- 실행 단계:
+  1) 소용량 도구(`qemu-img`, `pycdlib`) 설치 후 공식 `Rocky Linux 9 GenericCloud qcow2`(~0.7GB) → `.vmdk` 변환 + `seed.iso` 생성(SSH 키·고정 IP·`open-vm-tools`·방화벽 자동 주입).
+  2) VM 2대 생성·부팅 (`rocky9-bareos-srv` `4GB/40G`, `rocky9-bareos-cli` `2GB/25G`, `D:` 총 약 `8~12GB`).
+  3) `Bareos`(Director/SD/WebUI + PostgreSQL + FD) · `ReaR`(NFS 저장소) 무인 설치·구성.
+  4) **검증**: `Bareos` 테스트 파일 백업 → 삭제 → `bconsole restore` → `SHA256` 일치 + `ReaR mkrescue` ISO 생성/저장 확인.
+  5) **매뉴얼**: `Playwright` `Bareos WebUI` + 핵심 명령/로그·트러블슈팅을 묶은 단일 오프라인 HTML **`docs/reports/bareos_rear_manual/index.html`** 생성.
+- 막히는 단계가 있으면 임의로 덮지 말고 1~2줄로 명확히 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
