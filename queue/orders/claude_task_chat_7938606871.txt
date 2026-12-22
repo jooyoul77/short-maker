@@ -1,0 +1,7 @@
+# 작업 (GitHub 채팅방 댓글 #7938606871에서 접수)
+
+DIRECT_SCRIPT: youtube_uploader.py
+DIRECT_ARGS: ["--video","D:/shorts-maker/work/jeonse_r4/render/econ_jeonse_20261222_cnn_r4.mp4","--meta","D:/shorts-maker/work/jeonse_r4/render/econ_jeonse_20261222_cnn_r4_meta.txt","--script","D:/shorts-maker/work/jeonse_r4/render/econ_jeonse_20261222_cnn_r4.script.txt","--channel","숫자로 읽는 세상","--visibility","public","--playlist","오늘의 경제 쇼츠"]
+DIRECT_TIMEOUT: 3600
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
