@@ -1,0 +1,17 @@
+# 작업 (GitHub 채팅방 댓글 #7942420390에서 접수)
+
+[Test] UrBackup Windows OS 이미지 백업·복구 처음부터 클린 재실행 (파일 백업 흔적 초기화)
+
+- 주열님 지시(#88838 · #88843): 파일 백업이 아니라 **Windows OS 이미지 백업 + Restore Stick ISO 복구**가 본래 목표. `#7942311353`(Bareos+ReaR 0단계 설계) 완료 후 순차 진행.
+- **절대 금지**: VM 자체 삭제 금지, 비번 출력/로그/커밋 금지, `Prod` 파이프라인 무변경, `Server C:\urbackup_store` 여유 공간 부족 시 무리하게 이미지 백업 실행 금지(수치 보고 후 정지).
+- **1) 클린 초기화**:
+  - `Client(192.168.96.130)`: 기존 파일 백업 테스트 폴더 `C:\urbk_test` 삭제.
+  - `Server(192.168.96.129)`: 기존 파일 백업 데이터(`C:\urbackup_store` 내부 테스트 백업/DB 내 기존 파일 백업 설정) 정리 및 **양 VM 디스크 사용량/여유 공간 실측**.
+- **2) OS 이미지 백업 처음 세팅 + 실행 + 캡처**:
+  - 웹 UI(`http://192.168.96.129:55414`)에서 **처음 세팅 기준**으로 `C:\urbackup_store` 저장 경로 지정, **이미지 백업 전용 정책**(파일 백업은 끄거나 최소, 대상 볼륨 `C:` 전체 이미지 백업) 설정 → 전 과정 PNG 캡처.
+  - 여유 공간 충분 시 **실제 Full Image Backup 1회 실행** 및 완료/용량/`Backups -> Image Backups` 화면 캡처 (부족 시 중단 후 정확한 `GB` 수치 보고).
+- **3) Restore Stick ISO 복구 준비**:
+  - `scripts/urbk_image_iso_prep.py`로 공식 **`UrBackup Restore Stick 2.6.0 (x64)`** ISO 다운로드 위치(`D:\vm\iso`) 확보 및 `Client` 복구 절차 준비 (실제 덮어쓰기 복구 부팅은 완료 보고 후 주열님 확인 뒤 실행).
+- **4) 매뉴얼 재작성**: `docs/reports/urbackup_manual/index.html`을 **처음 세팅하는 사람 기준의 `Windows OS 이미지 백업·복구` 단일 오프라인 HTML 매뉴얼**로 새로 생성.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
