@@ -132,12 +132,13 @@ D = {
 }
 # 탭 이름 외 단독 라벨(상단 메뉴 밖 핀) 처리 - settings/acls/client detail은 탭 핀만 존재
 
+PINLOG = []
 def make_rows(key, shot):
     ct = cur_tab(key)
     rows = []
     for p in shot["pins"]:
         n = p["n"]
-        if n <= 8:
+        if n <= 8 and p["label"] == "탭 " + TABS[n - 1]:
             fn, df = TAB_FN[n]
             if n == ct:
                 rows.append((n, "상단 메뉴 " + TABS[n - 1], "현재 화면. " + fn, "현재 선택된 탭"))
@@ -152,15 +153,41 @@ def crop_h(shot):
     ymax = max(p["y_pct"] * shot["h"] / 100 for p in shot["pins"])
     return min(shot["h"], max(1080, int(ymax + 100)))
 
+DISP_W = 1340.0   # 화면 표시 폭 기준(px). main 최대폭 1440 - 패딩 - 섹션 패딩
+MIN_DIST = 22.0   # 핀 중심 간 최소 거리(px)
+def place_pins(shot, H):
+    """핀 중심(표시 px). 탭 핀은 메뉴 글씨 아래 바깥으로, 나머지는 겹치면 후보 오프셋으로 이동."""
+    sc = DISP_W / shot["w"]
+    placed = []
+    for p in shot["pins"]:
+        b = p["box"]
+        if p["label"].startswith("탭 ") and p["n"] <= 8:
+            x, y = (b["x"] + b["w"] / 2) * sc, (b["y"] + b["h"]) * sc + 7
+        else:
+            x, y = p["x_pct"] / 100 * shot["w"] * sc, p["y_pct"] / 100 * shot["h"] * sc
+        cands = [(0, 0)]
+        for r in (MIN_DIST + 2, 2 * MIN_DIST + 4, 3 * MIN_DIST + 6):
+            cands += [(r, 0), (-r, 0), (0, r), (0, -r), (r*.71, r*.71), (-r*.71, r*.71), (r*.71, -r*.71), (-r*.71, -r*.71)]
+        for dx, dy in cands:
+            nx, ny = x + dx, y + dy
+            if all(((nx - q[0]) ** 2 + (ny - q[1]) ** 2) ** .5 >= MIN_DIST for q in placed):
+                x, y = nx, ny
+                break
+        placed.append((x, y))
+    return placed, sc
+
 def screen_html(idx, key, title, purpose):
     s = SHOTS[key]
     H = crop_h(s)
     W = s["w"]
     pins, rows = [], []
-    for (n, loc, fn, df), p in zip(make_rows(key, s), s["pins"]):
+    pos, sc = place_pins(s, H)
+    for (n, loc, fn, df), p, (px, py) in zip(make_rows(key, s), s["pins"], pos):
         assert n == p["n"]
-        top = p["y_pct"] * s["h"] / 100 / H * 100
-        pins.append(f'<i class="pin" id="p-{key}-{n}" data-g="{key}" data-n="{n}" style="left:{p["x_pct"]}%;top:{top:.2f}%" title="{E(p["label"])}">{n}</i>')
+        left = px / sc / s["w"] * 100
+        top = py / sc / H * 100
+        PINLOG.append((key, n, px, py))
+        pins.append(f'<i class="pin" id="p-{key}-{n}" data-g="{key}" data-n="{n}" style="left:{left:.2f}%;top:{top:.2f}%" title="{E(p["label"])}">{n}</i>')
         rows.append(f'<tr id="r-{key}-{n}" data-g="{key}" data-n="{n}"><td><b class="nb">{n}</b></td><td>{E(loc)}</td><td>{E(fn)}</td><td>{E(df)}</td></tr>')
     return f'''<section class="screen" id="{key}"><h3><span class="fig">{idx:02d}</span>{E(title)}</h3><p class="use">{E(purpose)}</p>
 <div class="shot" style="aspect-ratio:{W}/{H}"><img src="assets/{key}.png" alt="{E(title)} 화면">{''.join(pins)}</div>
@@ -180,7 +207,7 @@ HUB_ROWS = [
     (6, "NFS 저장소", "백업 파일과 ReaR 복구 자료 보관", "NFS 2049 (+111)"),
 ]
 hub_rows = ''.join(f'<tr id="r-hub-{n}" data-g="hub" data-n="{n}"><td><b class="nb">{n}</b></td><td>{a}</td><td>{b}</td><td><span class="pl">{c}</span></td></tr>' for n, a, b, c in HUB_ROWS)
-hub = f'''<section class="screen" id="hub"><h3><span class="fig">00</span>개요 허브 · 구성도</h3><p class="use">Bareos 구성요소 6개와 통신 포트. 번호 클릭 시 표의 같은 번호로 이동하며 양방향 동작.</p>
+hub = f'''<section class="screen" id="hub"><h3><span class="fig">00</span>개요 · 구성도</h3><p class="use">Bareos 구성요소 6개와 통신 포트. 번호 클릭 시 표의 같은 번호로 이동하며 양방향 동작.</p>
 <div class="svgwrap">{svg}</div>
 <table><thead><tr><th style="width:56px">번호</th><th style="width:180px">구성요소</th><th>역할</th><th style="width:230px">포트</th></tr></thead><tbody>{hub_rows}</tbody></table></section>'''
 
@@ -275,6 +302,11 @@ echo 'status director' | sudo bconsole
 ss -tlnp | grep -E ':(80|9101|9102|9103) '"""),
  '<p>브라우저에서 <code>http://192.168.96.20/bareos-webui/</code> 접속. 로그인 입력창 2개와 Login 버튼이 보이면 설치 성공임.</p>',
  fig("00_login", "WebUI 로그인 화면 (Part A 00번과 동일)"))
+_os = tbl(["OS","지원 버전","필수 패키지(서버)","저장소·비고"],[
+ ["Rocky / RHEL","8, 9","bareos, bareos-database-postgresql, postgresql-server, bareos-webui-vue, bareos-webui-proxy, httpd, nfs-utils","dnf, EPEL 필요. 방화벽 firewalld"],
+ ["Ubuntu","22.04 LTS, 24.04 LTS","bareos, bareos-database-postgresql, postgresql, bareos-webui, apache2, nfs-common","apt, Bareos 공식 저장소 등록 후 설치. 방화벽 ufw"],
+ ["Debian","12 (bookworm)","bareos, bareos-database-postgresql, postgresql, bareos-webui, apache2, nfs-common","apt, Bareos 공식 저장소 등록 후 설치"],
+]) + '<p>마이너 버전별 추가 의존성은 패키지 관리자(dnf·apt)가 자동 설치합니다.</p>'
 _s1b = tbl(["저장소","구성","설정 위치"],[
  ["로컬 디스크","Storage Daemon 서버의 /var/lib/bareos/storage 사용. 이 랩 기본값(File 디바이스)","bareos-sd.d/device/FileStorage.conf 의 Archive Device"],
  ["NAS (NFS)","NAS 공유를 서버에 마운트한 뒤 Archive Device 를 마운트 경로로 변경","/etc/fstab 마운트 + bareos 사용자 쓰기 권한"],
@@ -415,10 +447,11 @@ PARTB = f'''
  ["4","정책·스케줄·백업 실행","CLI status director + WebUI Jobs·Timeline·Dashboard"],
  ["5","파일 복구, ReaR OS 복구","Restore OK 로그, Finished recovering your system"],
 ])}
-<p>랩 구성: 서버 rocky9-bareos-srv 192.168.96.20, 클라이언트 rocky9-bareos-cli 192.168.96.21, Bareos 26.0 (WebUI Vue). 구성도와 포트는 위 개요 허브 참조.</p></section>
+<p>랩 구성: 서버 rocky9-bareos-srv 192.168.96.20, 클라이언트 rocky9-bareos-cli 192.168.96.21, Bareos 26.0 (WebUI Vue). 구성도와 포트는 위 개요 참조.</p></section>
 
 <section class="screen" id="b1"><h3><span class="fig">1</span>서버 설치·저장소 구성 → 웹UI 로그인 확인</h3><p class="use">패키지, 방화벽, 저장소 3종을 갖춘 뒤 접속 주소로 로그인 화면 확인.</p>
 {_s1}
+<h4>OS별 지원 버전·필수 패키지</h4>{_os}
 <h4>저장소 3종</h4>{_s1b}
 {_s1c}</section>
 
@@ -438,11 +471,6 @@ PARTB = f'''
 <h4>5-2 ReaR OS 베어메탈 복구</h4>{_s5b}
 {rear_fig}</section>
 
-<section class="screen" id="b6"><h3><span class="fig">부록</span>검증 결과 (2026-12-22)</h3><p class="use">랩 실측 결과.</p>
-{tbl(["항목","결과","판정"],[
- ["Bareos 파일 복구","삭제 후 복구한 파일의 SHA256 일치","<span class=ok>PASS</span>"],
- ["ReaR mkbackup","백업 715MB 생성, 복구 후 MISSING 항목 점검","<span class=ok>PASS</span>"],
-])}</section>
 '''
 EXTRA_CSS = """
 .four{display:grid;grid-template-columns:1fr 1.4fr;gap:0;border:1px solid #cfd8d5;margin:14px 0}
@@ -487,8 +515,8 @@ tbody tr:nth-child(even){background:var(--mint)}
 .pl{background:var(--sage);color:#fff;border-radius:14px;padding:3px 12px;font-weight:700;font-size:13px;white-space:nowrap}
 .ok{background:var(--sage);color:#fff;padding:2px 10px;font-weight:700}
 .shot{position:relative;border:1px solid #cfd8d5;overflow:hidden;background:#fff}.shot img{display:block;width:100%;height:auto}
-.pin{position:absolute;transform:translate(-50%,-50%);width:28px;height:28px;border-radius:50%;background:var(--navy);color:#fff;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.45);font:700 14px/24px sans-serif;text-align:center;font-style:normal;cursor:pointer;transition:transform .15s}
-.pin:hover{transform:translate(-50%,-50%) scale(1.15)}
+.pin{position:absolute;transform:translate(-50%,-50%);width:19px;height:19px;border-radius:50%;background:var(--navy);color:#fff;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);font:700 10.5px/16px sans-serif;text-align:center;font-style:normal;cursor:pointer;transition:transform .15s}
+.pin:hover{transform:translate(-50%,-50%) scale(1.25);z-index:5}
 .pin.hl{background:var(--blue);box-shadow:0 0 0 6px rgba(45,107,180,.35),0 2px 6px rgba(0,0,0,.45)}
 .pg{cursor:pointer}.pg.hl circle{fill:#2D6BB4;stroke-width:4}
 tr[data-n]{cursor:pointer}tr.hl{background:#cfe0f3!important;outline:2px solid var(--blue);outline-offset:-2px}
@@ -503,7 +531,6 @@ pre{background:#14233a;color:#e6edf5;padding:14px 16px;overflow:auto;font:13px/1
  section.screen{border:0;padding:0;margin:0 0 8mm;break-inside:avoid}.part{break-before:page;margin-top:0}
  h2.grp{break-after:avoid}h3{break-after:avoid}tr{break-inside:avoid}table{font-size:9pt}th,td{padding:4px 8px}
  pre{white-space:pre-wrap;background:#f1f3f6;color:#111;border:1px solid #ccd}.toc{border:0;padding:0}
- .pin{width:22px;height:22px;font-size:11px;line-height:18px}
 }
 '''
 JS = '''
@@ -516,11 +543,11 @@ document.querySelectorAll('tr[data-n]').forEach(function(e){e.addEventListener('
 '''
 doc = f'''<!doctype html><html lang="ko"><meta charset="utf-8"><title>Bareos · ReaR 운영 매뉴얼 v3 완결판</title>
 <meta name="viewport" content="width=device-width,initial-scale=1"><style>{CSS}</style>
-<nav><a href="#hub">개요 허브</a><a href="#partA">Part A 웹UI</a><a href="#A1">Jobs</a><a href="#A2">Clients</a><a href="#A3">Schedules</a><a href="#A4">Storages</a><a href="#A5">Director</a><a href="#A7">Restore</a><a href="#partB">서버 클라이언트 연동 방법</a><a href="#b6">부록</a></nav>
+<nav><a href="#hub">개요</a><a href="#partA">Part A 웹UI</a><a href="#A1">Jobs</a><a href="#A2">Clients</a><a href="#A3">Schedules</a><a href="#A4">Storages</a><a href="#A5">Director</a><a href="#A7">Restore</a><a href="#partB">서버 클라이언트 연동 방법</a></nav>
 <main>
 <button class="pbtn" onclick="window.print()">PDF 인쇄 (A4)</button>
 <h1>Bareos 백업 서버 · ReaR 복구 매뉴얼</h1><p class="lead">v3 완결판 · Bareos 26.0 · Rocky Linux 9 · 2026-12-23</p>
-<div class="toc"><b>구성</b><ul><li><b>개요 허브</b> <a href="#hub">구성도·포트</a></li><li><b>Part A 웹UI 전체 레퍼런스</b> 화면 {total_screens}장</li>{''.join(toc)}<li><b>서버 클라이언트 연동 방법</b> <a href="#b0">0 큰 그림</a> · <a href="#b1">1 서버 설치</a> · <a href="#b2">2 웹UI 계정</a> · <a href="#b3">3 클라이언트</a> · <a href="#b4">4 정책·백업</a> · <a href="#b5">5 복구</a> · <a href="#b6">부록</a></li></ul></div>
+<div class="toc"><b>구성</b><ul><li><b>개요</b> <a href="#hub">구성도·포트</a></li><li><b>Part A 웹UI 전체 레퍼런스</b> 화면 {total_screens}장</li>{''.join(toc)}<li><b>서버 클라이언트 연동 방법</b> <a href="#b0">0 큰 그림</a> · <a href="#b1">1 서버 설치</a> · <a href="#b2">2 웹UI 계정</a> · <a href="#b3">3 클라이언트</a> · <a href="#b4">4 정책·백업</a> · <a href="#b5">5 복구</a></li></ul></div>
 {hub}
 <h1 class="part" id="partA">Part A · 웹UI 전체 레퍼런스</h1>
 {''.join(parts)}
@@ -539,5 +566,8 @@ for _k, _f in REAR_SHOTS.items():
 (OUT / "missing_captures.txt").write_text("\n".join(f"{i}. [{a}] {b}" for i, (a, b) in enumerate(MISSING, 1)), encoding="utf-8")
 (OUT / "preview_open.bat").write_text('@echo off\r\nstart "" "%~dp0index.html"\r\n', encoding="ascii")
 pins_total = sum(len(SHOTS[k]["pins"]) for _, _, it in ORDER for k, _, _ in it) + len(HUB_ROWS) + len(REAR_ROWS)
+import math
+_close = sum(1 for i, a in enumerate(PINLOG) for b in PINLOG[i+1:] if a[0] == b[0] and math.hypot(a[2]-b[2], a[3]-b[3]) < MIN_DIST - 0.01)
+print("pin overlaps(<%dpx):" % MIN_DIST, _close)
 print("screens", total_screens, "hub 1, rear 1; pins(incl. hub+rear)", pins_total,
       "shot pins", sum(len(s["pins"]) for s in coords["shots"]))
