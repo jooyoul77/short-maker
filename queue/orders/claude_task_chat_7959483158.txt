@@ -1,0 +1,5 @@
+# 작업 (GitHub 채팅방 댓글 #7959483158에서 접수)
+
+[NSSM `.ps1` 3종 UTF-8 BOM / ASCII 수정 (#91958)] `scripts/services/collector_svc_{install,verify,rollback}.ps1`가 Windows PowerShell 5.1에서 UTF-8(BOM 없음) 한글 인코딩 깨짐(`ParserError`)이 났습니다. 3개 파일 모두 **UTF-8 with BOM(또는 순수 ASCII)**으로 재저장하고 `pwsh`/PS5.1 구문 파서 통과 확인 후 `push`해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
