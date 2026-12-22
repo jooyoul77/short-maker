@@ -1,0 +1,15 @@
+# 작업 (GitHub 채팅방 댓글 #7942311353에서 접수)
+
+[Test] Rocky Linux 9 + Bareos + ReaR 무인 랩 — 0단계 설계서 & 호스트 자원 점검 (대용량 다운로드 전 확인)
+
+- 주열님 요청(#88807): VMware에 **손 0번 무인**으로 `Rocky Linux 9` 서버/클라이언트 구성 → **`Bareos` + `ReaR`** 백업·복구 검증 + 오프라인 HTML 매뉴얼 제작.
+- **이번 작업 범위(설계·점검만! 대용량 ISO/이미지 다운로드·VM 생성은 주열님 1탭 승인 후 진행)**:
+  1) 호스트 자원 확인: `C:`/`D:` 여유 공간, 가용 RAM, `vmrun list` 현재 실행 중인 VM 수/메모리, `qemu-img`/`genisoimage`/`mkisofs`/`osc`/`pycdlib` 등 VMDK·`seed.iso` 생성 도구 유무 확인.
+  2) **무인 생성 설계서** `docs/specs/rocky9_bareos_rear_lab.md` 작성:
+     - **VM 구성(2대)**: `rocky9-bareos-srv` (RAM 2~4GB, Disk 40GB 동적 — Bareos Director/SD/WebUI + PostgreSQL + ReaR NFS 저장소) / `rocky9-bareos-cli` (RAM 2GB, Disk 20~30GB 동적 — Bareos FD + ReaR).
+     - **무인 부팅 방식 비교 & 1안 추천**: `Rocky Linux 9 GenericCloud (.qcow2 → .vmdk)` + `cloud-init seed.iso` vs `Minimal ISO` + `Kickstart (.ks)` (SSH 키 주입·고정 IP·`open-vm-tools`·방화벽 자동).
+     - **자동 검증·매뉴얼 흐름**: `Bareos` 파일 백업→삭제→`bconsole restore`→`SHA256` 검증 + `ReaR mkrescue` ISO 생성/저장 확인 + **`Playwright` Bareos WebUI + 터미널 로그 캡처 → `docs/reports/bareos_rear_manual/index.html`**.
+     - **토큰·안전 원칙**: 반복 실행은 전부 Python/Shell/Ansible `0토큰`, 비번 커밋 금지(SSH 키 전용), 기존 윈도우 VM·`Prod` 무변경.
+  3) 완료 후 호스트 여유 자원 + **실행 시 예상 소요/용량 + 1안 추천**을 3~4줄로 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
