@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #7950911799에서 접수)
+
+[전 메뉴 Word 매뉴얼] UrBackup 웹 전 메뉴 + Bareos WebUI 접속법·전 메뉴 캡처/설명 .docx 생성 (주열님 요청 #90248)
+
+- **배경**: 주열님이 받으시는 분께 성의 차원에서 드릴 **전 메뉴 완결판 Word(`.docx`) 매뉴얼** 2종을 요청하셨습니다. (기존 DR 복구 매뉴얼 `UrBackup_DR_Manual.docx` / `Bareos_ReaR_DR_Manual.docx`는 유지하고 **별도 파일**로 생성!)
+- **토큰 절약 원칙**: **`Playwright` + `python-docx` + 무료/로컬 LLM 설명 작성**으로 클로드 토큰 최소화.
+- **절차 (서버 VM 2대만 켰다가 끝나면 반드시 `vmrun stop` — `Client` VM 불필요!)**:
+  1. **`UrBackup` 서버 (`192.168.96.129:55414`)**: `urbackup-server` VM 기동 → 상단/서브 **모든 메뉴·탭(상태·활동·백업·통계·로그·설정 전 탭 등)** 빠짐없이 클릭 캡처 → 각 메뉴별 `용도 / 주요 항목 / 운영 팁 / 주의점` 표 → **`docs/reports/urbackup_manual/UrBackup_Full_Menu_Manual.docx`**.
+  2. **`Bareos WebUI` (`rocky9-bareos-srv`)**: `srv` VM 기동 → 웹 UI 설치/활성 여부 확인(미설치면 간단히 `bareos-webui` 설치/구성, 설치 절차·접속 URL·계정 방법 장표 포함!) → **로그인 및 모든 메뉴(Dashboard · Directors · Clients · Jobs · Filesets · Pools · Storages · Volumes · Restore · Run 등)** 전 화면 캡처 + 각 메뉴 설명 + `ReaR` CLI 복구 요약 부록 → **`docs/reports/bareos_rear_manual/Bareos_ReaR_Full_Menu_Manual.docx`**.
+  3. **비밀번호/민감정보**: 실제 비밀번호 평문은 마스킹(`<관리자 비밀번호>`).
+  4. **자원 반환**: 작업 끝나자마자 `urbackup-server` · `rocky9-bareos-srv` **모두 `vmrun stop` (`실행 중 0대`)** + 커밋·푸시 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
