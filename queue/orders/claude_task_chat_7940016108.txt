@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #7940016108에서 접수)
+
+[Test] ComfyUI 온디맨드 기동·유휴 자동 종료 (RAM 3.1GB 절약, 주열님 지시 #88438)
+
+- 배경: `VMware` VM 2대 운영 중 `ComfyUI`(`python`, PID `2692`)가 상시 **`3.08 GB` RAM**을 점유함.
+- 목표 (`Test` 환경만, `Prod` 무변경):
+  1) **온디맨드 기동**: 이미지/영상 생성 요청이 들어올 때만 `ComfyUI`가 떠 있는지 확인하고, 꺼져 있으면 자동 기동(준비 완료까지 대기).
+  2) **유휴 자동 종료**: 마지막 생성 완료 후 **일정 시간(기본 `10분`)** 새 생성 요청이 없으면 `ComfyUI` 프로세스를 안전하게 종료해 RAM/VRAM 회수.
+  3) `diag_snapshot.py`의 `ComfyUI` 항목은 상시 켜진 게 필수가 아니라 **`ON_DEMAND(대기 중/꺼짐 정상)`**로 표기해 `DEAD`/`STALLED` 오경보 방지.
+  4) 기존 호출처(`blog_auto`·`focus_short`·`I2V` 스크립트 등) 중 어디에 붙이면 최소 변경으로 끝나는지 조사 + 공용 헬퍼 1개 구현·테스트 보고.
+- (참고: `studio.worker` · `github_chat_worker` · `control_tower`는 상시 유지.)
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
