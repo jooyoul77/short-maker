@@ -1,0 +1,17 @@
+# 작업 (GitHub 채팅방 댓글 #7938717436에서 접수)
+
+[Test] 공용 읽기 전용 상태/로그 스냅샷 헬퍼 (0토큰, 모든 모델 공용)
+
+- 주열님 지시(#88140 · #88149):
+  - 로그 조회·경로 탐색·최근 실패 요약을 클로드가 매번 직접 훑지 않도록, **고정 파이썬 스크립트 + 로컬 LLM(0토큰)**이 먼저 요약해 **모든 모델(로컬 LLM · 무료 API · 클로드 · 금떵이)이 공용으로 읽을 수 있는 단일 스냅샷**을 생성.
+- 범위 (`Test` 환경만, `Prod` 무변경):
+  1) 읽기 전용 진단 스크립트 1개 (예: `tools/diag_snapshot.py`):
+     - `studio.worker` / `github_chat_worker` / `ComfyUI` 생존 여부
+     - `worker.log` · `chat/worker.log` · `queue_watchdog.log` 마지막 실행 시각 및 최근 에러/완료 줄
+     - 최근 `done/*_result.log` 5건 요약 (작업 ID · exit code · 소요시간 · 핵심 1~2줄)
+     - **민감값(API 키·토큰) 마스킹 필수**.
+  2) 출력: `docs/reports/diag_snapshot_latest.json` 및 `.md` (1페이지 이내, 모든 모델이 바로 읽는 형식).
+  3) `github_chat_worker`에서 `[진단]` / 상태 확인 질문이 오면 클로드 대신 **이 스크립트(+로컬 LLM 3줄 요약)**를 먼저 실행해 `0토큰`으로 답하는 연결안까지 제시.
+- 우선순위: `#7938606871`(전세난 r4 공개) · `#7938642859`(`hard_rule_guard` 수리) 완료 후 순차 진행.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
