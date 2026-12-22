@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #7958237384에서 접수)
+
+[Bareos+ReaR v3 완결판 전체 빌드 — 시안 OK #91574] (무료/로컬 LLM 우선 조립!)
+
+- 주열님이 D:\shorts_preview\astryx_bareos_rear_v3_preview\ (개요 허브 + Dashboard 1페이지 시안) 승인 완료!
+- 시안과 똑같은 5색 에디토리얼 디자인 + 직각 SVG 구성도 + 고대비 딥네이비 핀(coords.json 실제 좌표, 유령 번호 0건) + 핀↔표 양방향 클릭 점프(2초 하이라이트) 규칙으로 나머지 35장을 전부 조립해 완결판으로 빌드해 주세요.
+- 최종 2부작 구조:
+  - Part A (웹UI 전체 레퍼런스): 로그인 → Dashboard → Jobs(6) → Clients(3) → Schedules(3) → Storages(5) → Director(5) → Analytics → User Settings → ACLs → Restore(1~6 + 복구 완료 로그). 실제로 쓰는 기본값 위주 간결 설명(드롭다운 옵션 백과사전 금지).
+  - Part B (서버 구성 및 클라이언트 연동 방법): 패키지 의존성 → 서버 설치·저장소(로컬/NAS/스토리지) → 클라이언트 설치·등록·인증(비밀번호 마스킹) → 기본 스케줄+Crontab식 예시 5종 → 파일 복구(Restore)+ReaR 베어메탈 복구(부록: 2026-12-22 Bareos SHA256 PASS·ReaR mkbackup 715MB→MISSING PASS).
+- 문체·금칙어: 건조한 ~함/~임 체(니다/세요 0건) · "어디서 무엇을 보나"/"보고 싶은 것"/"주의·권장·조언" 제거 · 금칙어/AI 말투 0건 · Alma 9 → Rocky Linux 9 통일.
+- 추가: @media print 깔끔 A4 PDF 출력 스타일 포함 (영업팀 바로 배포 가능!).
+- 산출물: D:\shorts_preview\astryx_bareos_rear_v3_final\ (index.html + preview_open.bat) + 완료 보고(총 화면·핀 수, 유령 번호 0건, 니다/세요·금칙어 0건 확인). VM 기동 금지!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
