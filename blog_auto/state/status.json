@@ -3,28 +3,28 @@
   "slots": {
     "naver_1030": {
       "state": "published",
-      "title": "연말정산 환급금 계산, 언제부터 어떻게 확인해야 할까요?",
-      "url": "https://blog.naver.com/ohjooyoul/224523635636",
+      "title": "베트남환율전망 어떻게 될까? 여행 전 환전 타이밍 주의점",
+      "url": "https://blog.naver.com/ohjooyoul/224526309794",
       "keyword": "",
-      "chars": 1586,
+      "chars": 1492,
       "links": 0,
       "attempts": 1,
-      "image_count": 5,
+      "image_count": 7,
       "rules_hash": "",
       "error_code": "",
       "error": "",
-      "report": "rendered\\blog_auto\\20261220_naver_1030_report.json",
+      "report": "rendered\\blog_auto\\20261222_naver_1030_report.json",
       "approved": true,
       "mode": "approve",
-      "started_at": "10:16:20",
-      "finished_at": "10:16:42",
+      "started_at": "12:02:03",
+      "finished_at": "12:02:29",
       "duration_sec": 0,
       "warnings": [],
-      "preview": "D:\\shorts-maker\\output\\blog_auto\\drafts\\20261220_naver_1030\\manuscript.md",
+      "preview": "D:\\shorts-maker\\output\\blog_auto\\drafts\\20261222_naver_1030\\manuscript.md",
       "verify": {
-        "url": "https://blog.naver.com/ohjooyoul/224523635636",
-        "title": "연말정산 환급금 계산, 언제부터 어떻게 확인해야 할까요?",
-        "image_count": 5,
+        "url": "https://blog.naver.com/ohjooyoul/224526309794",
+        "title": "베트남환율전망 어떻게 될까? 여행 전 환전 타이밍 주의점",
+        "image_count": 7,
         "tags": 0,
         "category": "◆ 살림·주방·해외꿀템",
         "coupang_links": 0,
@@ -40,8 +40,8 @@
   "open_errors": [],
   "last_ok": {
     "slot": "naver_1030",
-    "at": "2026-12-20 10:16:20"
+    "at": "2026-12-22 12:02:03"
   },
-  "day": "2026-12-20",
-  "updated_at": "2026-12-20 10:16:20"
+  "day": "2026-12-22",
+  "updated_at": "2026-12-22 12:02:03"
 }
