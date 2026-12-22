@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #7953365907에서 접수)
+
+[디자인 리스킨 v2] MkDocs UrBackup 샘플 2장 — 애플 공식 매뉴얼 미니멀 스타일 적용 (주열님 피드백 #90525)
+
+- **배경**: 기존 `docs/manuals_mkdocs_sample/` 기능·확대는 괜찮지만 색감·배치·도형/이미지 정돈감이 아쉽다는 피드백. **엔진 갈아엎지 않고 커스텀 CSS + 도형 팔레트 정리**로 애플 공식 지원 문서급으로 끌어올립니다. (VM 기동 금지.)
+- **디자인 규칙 (Apple Support Docs + `Gestalt` AI 티 제거 5원칙)**:
+  1. **팔레트 통일**: 배경 `#FFFFFF`, 보조 섹션 `#F5F5F7`, 본문 `#1D1D1F`, 보조 텍스트 `#6E6E73`, 포인트 단 1색 `#0071E3`, 구분선 `1px solid #E5E5E7` (원색·형광·중복 배지 금지).
+  2. **타이포·여백**: `Pretendard` / 시스템 산세리프(`-apple-system, "Malgun Gothic", sans-serif`), 행간 `1.7`, 섹션 간 여백 넉넉히, 최대 본문폭 깔끔하게 정렬.
+  3. **이미지·캡처 정돈**: 모든 스크린샷에 둥근 모서리(`12px`), `1px solid #E5E5E7` 프레임, 은은한 그림자, 하단 짧은 회색 캡션(`13px`). `glightbox` 확대 유지.
+  4. **도형/Mermaid 구성도 정리**: `%%{init: {theme:base, ...}}%%`로 위 애플 팔레트(`#F5F5F7` 채우기, `#0071E3`/`#86868B` 얇은 선, 둥근 박스)로 통일해 도형이 튀지 않고 문서랑 한 몸처럼 보이게 수정.
+  5. **AI 티 제거**: 과한 원색 콜아웃/번호 배지 남발·불필요한 영어 대문자 라벨·기울임 제거 (`!!! warning`/`!!! danger`도 얇은 좌측 바 + 옅은 배경의 절제된 스타일로). 금칙어·AI 말투 **0건 유지**.
+- **산출물**: `D:\shorts_preview\mkdocs_urbackup_sample_v2\` 빌드 + `sample_desktop_v2.png`·`sample_diagram_v2.png` 캡처 저장 및 텔레그램 발송.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
