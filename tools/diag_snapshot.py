@@ -136,12 +136,92 @@ def recent_results(qdir: Path, n: int = 5) -> list[dict]:
     return out
 
 
+# ── 데몬 3단 판정 (HEALTHY / STALLED / DEAD) ──────────────────────────
+STALL_MIN = {"studio.worker": 15, "github_chat_worker": 10}   # 분
+DAEMON_LOG = {"studio.worker": "worker.log", "github_chat_worker": "chat/worker.log"}
+ORDERS = ROOT / "queue" / "orders"
+ALERT_STATE = ROOT / "output" / "worker" / "diag_alert_state.json"
+ALERT_COOLDOWN_MIN = 60
+
+
+def pending_counts(orders: Path | None = None) -> dict:
+    """대기 중 주문서 수. chat 접수(claude_task_chat_*)는 chat worker, 나머지는 worker."""
+    files = [p.name for p in (orders or ORDERS).glob("*.txt")] if (orders or ORDERS).exists() else []
+    chat = sum(1 for n in files if "_chat_" in n)
+    return {"studio.worker": len(files) - chat, "github_chat_worker": chat}
+
+
+def classify(alive: bool, pending: int, idle_min: float | None, limit_min: float) -> tuple[str, str]:
+    """(상태, 사유). idle_min: 로그가 마지막으로 갱신된 뒤 경과 분(없으면 None)."""
+    if not alive:
+        return "DEAD", "프로세스 없음"
+    if pending > 0 and (idle_min is None or idle_min >= limit_min):
+        shown = "로그 없음" if idle_min is None else f"로그 {int(idle_min)}분째 무갱신"
+        return "STALLED", f"대기 {pending}건인데 {shown}(임계 {int(limit_min)}분)"
+    return "HEALTHY", ""
+
+
+def daemon_status(alive: dict, logs: dict, pending: dict, now: datetime | None = None) -> dict:
+    now = now or datetime.now()
+    out = {}
+    for name, limit in STALL_MIN.items():
+        lg = logs.get(DAEMON_LOG[name], {})
+        idle = None
+        if lg.get("exists"):
+            idle = (now - datetime.strptime(lg["modified"], "%Y-%m-%d %H:%M:%S")).total_seconds() / 60
+        st, why = classify(bool(alive.get(name)), pending.get(name, 0), idle, limit)
+        out[name] = {"state": st, "pending": pending.get(name, 0),
+                     "idle_min": None if idle is None else round(idle, 1),
+                     "needs_escalation": st != "HEALTHY",
+                     "escalation_reason": f"{name} {st}: {why}" if why else ""}
+    return out
+
+
+def maybe_alert(daemons: dict, send=None, state_path: Path | None = None, now: datetime | None = None,
+                cooldown_min: int = ALERT_COOLDOWN_MIN, restart: bool = False) -> list[str]:
+    """STALLED/DEAD 1줄 텔레그램 경보. 같은 (데몬,상태)는 쿨다운 동안 재전송 안 함. 보낸 줄 목록 반환.
+    restart 는 옵션(기본 꺼짐): 지금은 경보만, 자동 재시작은 구현하지 않고 표시만 한다."""
+    now = now or datetime.now()
+    sp = state_path or ALERT_STATE
+    try:
+        st = json.loads(sp.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        st = {}
+    sent = []
+    for name, d in daemons.items():
+        key = f"{name}:{d['state']}"
+        if d["state"] == "HEALTHY":
+            st = {k: v for k, v in st.items() if not k.startswith(name + ":")}  # 회복 → 다음 장애 즉시 경보
+            continue
+        last = st.get(key)
+        if last and (now - datetime.fromisoformat(last)).total_seconds() < cooldown_min * 60:
+            continue
+        line = mask(f"[진단] {d['escalation_reason']}" + (" (자동재시작 옵션 켜짐·미구현)" if restart else ""))
+        if send is None:
+            from tools.telegram_notify import send_text as send  # noqa: PLC0415
+        if send(line):
+            st[key] = now.isoformat(timespec="seconds")
+            sent.append(line)
+    try:
+        sp.parent.mkdir(parents=True, exist_ok=True)
+        sp.write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
+    except OSError:
+        pass
+    return sent
+
+
 def build(qdir: Path) -> dict:
+    alive, logs = liveness(), {k: log_info(v) for k, v in LOGS.items()}
+    daemons = daemon_status(alive, logs, pending_counts())
+    esc = [d["escalation_reason"] for d in daemons.values() if d["needs_escalation"]]
     return {
         "generated": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "env": "Test",
-        "alive": liveness(),
-        "logs": {k: log_info(v) for k, v in LOGS.items()},
+        "alive": alive,
+        "daemons": daemons,
+        "needs_escalation": bool(esc),
+        "escalation_reason": " | ".join(esc),
+        "logs": logs,
         "recent_results": recent_results(qdir),
     }
 
@@ -151,6 +231,10 @@ def to_md(s: dict, llm: str = "") -> str:
     if llm:
         L += ["## 요약(로컬 LLM)", llm, ""]
     L += ["## 생존"] + [f"- {k}: {'살아있음' if v else '꺼짐'}" for k, v in s["alive"].items()]
+    L += ["", "## 데몬 상태(3단)"]
+    for k, d in s.get("daemons", {}).items():
+        L.append(f"- {k}: {d['state']} (대기 {d['pending']}건, 로그 무갱신 {d['idle_min']}분)"
+                 + (f" ⚠ {d['escalation_reason']}" if d["needs_escalation"] else ""))
     L += ["", "## 로그"]
     for k, v in s["logs"].items():
         if not v.get("exists"):
@@ -202,8 +286,15 @@ def main() -> int:
     ap.add_argument("--llm", action="store_true")
     ap.add_argument("--no-write", action="store_true")
     ap.add_argument("--queue-dir")
+    ap.add_argument("--alert", action="store_true", help="STALLED/DEAD 면 텔레그램 1줄 경보(쿨다운 60분)")
+    ap.add_argument("--auto-restart", action="store_true", help="옵션(기본 꺼짐, 현재 미구현·표시만)")
     a = ap.parse_args()
-    print(run(a.llm, not a.no_write, Path(a.queue_dir) if a.queue_dir else None))
+    qd = Path(a.queue_dir) if a.queue_dir else None
+    print(run(a.llm, not a.no_write, qd))
+    if a.alert:
+        s = build(qd or ROOT / "queue" / "done")
+        for line in maybe_alert(s["daemons"], restart=a.auto_restart):
+            print("ALERT:", line)
     return 0
 
 
