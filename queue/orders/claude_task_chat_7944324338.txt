@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #7944324338에서 접수)
+
+[확인] #7942648313(Bareos+ReaR) · #7943310122(UrBackup Restore Stick) 실행 결과 3줄 확인
+
+- `[진단]` 결과(#7944317566) 현재 워커 정상 · 대기열 0건으로 확인됐습니다.
+- 아래 3가지만 **재실행하지 말고** `queue/done`·`logs`·`D:\urbackuptest`·`docs/reports/` 기준으로 짧게 3줄 회신해 주세요:
+  1) `#7942648313` (`Bareos+ReaR`): 실제 실행됐는지(`done`/완료/실패/미실행) + `rocky9-bareos-*` VM 생성 여부.
+  2) `#7943310122` (`UrBackup Restore Stick 2.6.0`): `D:\urbackuptest` ISO 이동·복구 부팅 결과(`done`/완료/실패/미실행).
+  3) 만약 답글만 누락됐다면 완료 요약, **미실행/실패라면 에러 1줄**만 알려 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
