@@ -17926,22 +17926,25 @@
     "qk_2c92e8852299fd98": {
       "name": "claude_task_chat_7971423400.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:11736:2026-12-22T07:54:09",
-        "pid": 11736,
-        "acquired_at": "2026-12-23 08:36:00",
-        "expires_at": "2026-12-23 08:46:00",
-        "renewed_at": "2026-12-23 08:36:00"
-      },
+      "lease": null,
       "created_at": "2026-12-23 08:15:04",
-      "updated_at": "2026-12-23 08:36:00",
+      "updated_at": "2026-12-23 08:38:35",
       "pending_since": "2026-12-23 08:15:04",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 152,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261223-083603_claude_task_chat_7971423400_result.log",
+        "outputs": [
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-23 08:38:35"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -17996,7 +17999,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-23 08:34:38"
+    "last_success_at": "2026-12-23 08:38:35"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
