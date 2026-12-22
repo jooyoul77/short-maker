@@ -1,0 +1,6 @@
+.md-typeset{font-size:.82rem;line-height:1.8}
+.md-grid{max-width:72rem}
+.md-typeset img{border:1px solid #cfd4dc;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.12);width:100%}
+.md-typeset figure{margin:1.2em 0}
+.md-typeset figcaption{font-size:.75rem;color:#555}
+.md-typeset table:not([class]){font-size:.78rem;width:100%}

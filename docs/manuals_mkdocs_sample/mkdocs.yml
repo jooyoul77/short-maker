@@ -1,0 +1,51 @@
+site_name: UrBackup 운영 매뉴얼 (샘플)
+docs_dir: urbackup
+site_dir: D:/shorts_preview/mkdocs_urbackup_sample
+use_directory_urls: false
+theme:
+  name: material
+  language: ko
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.expand
+    - navigation.top
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.code.annotate
+    - content.tabs.link
+  palette:
+    scheme: default
+    primary: indigo
+extra_css:
+  - extra.css
+plugins:
+  - search
+  - glightbox:
+      width: 100%
+      height: auto
+      zoomable: true
+      draggable: false
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.highlight
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+nav:
+  - 1부 설치·포트: 01_install_ports.md
+  - 5부 OS 이미지 복구: 05_os_restore.md
