@@ -1,0 +1,17 @@
+# 작업 (GitHub 채팅방 댓글 #7931716333에서 접수)
+
+[품질+Test] (1) audio_defects.py → quality_gate.py 정식 연결 + (2) 강남·서초 아파트 실사 1컷 로컬 ComfyUI I2V 드론샷 Test
+
+## 우선순위
+- 현재 진행 중인 `전세난 r4`(#7931526255) 완료 후 순차 진행.
+
+## 1. 기존 `ai_gateway/audio_defects.py` 정식 연결 (Prod 안전·테스트 포함)
+- `ai_gateway/quality_gate.py`가 현재 `audio_defects.py`를 호출하지 않고 있음(확인 완료).
+- 최종 렌더 오디오(`wav` 추출)에 대해 기존 `audio_defects.py` 검사(클리핑·포화 연속·True Peak·말미 버스트·**컷 경계 급단절 `JUMP_LIMIT`**)를 연결하고, `r4`에서 발견된 `32~34초`·`44~46초` 끊김 패턴도 실제 검출되는지 회귀 테스트 1건 추가.
+- 기존 테스트 전부 통과 여부 확인 후 보고.
+
+## 2. 강남·서초 아파트 실사 1컷 로컬 ComfyUI I2V 드론샷 Test (격리 Test·유튜브 공개 금지)
+- `r4`에서 확보한 강남/서초/반포 등 고가 아파트 실사 사진 1장을 입력으로, 집 PC 로컬 `ComfyUI`(`Wan 2.2` 또는 `LTX-Video` I2V, **유료 API 금지**)로 **3~4초 드론 푸시인(부드러운 전진·구름/빛 흐름)** 테스트 클립 1개 생성.
+- `D:\shorts_preview\test_apt_drone_i2v_v1.mp4` 저장 + **텔레그램 발송** (사용 모델·소요 시간·건물 왜곡 여부 1줄 보고).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
