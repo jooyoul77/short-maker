@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #7960874532에서 접수)
+
+[1분마다 깜빡이는 콘솔 창 제거 — 워치독 2종 `CREATE_NO_WINDOW` 적용 + 중복 점검] (주열님 #92403)
+
+- **원인**: 작업 스케줄러의 `shorts-queue-watchdog`(`pythonw.exe -m studio.queue.watchdog --once`) 및 `ShortsWorkerWatchdog`(`pythonw.exe scripts\worker_watchdog.py`)가 매분 실행되며 내부 `subprocess` 호출 시 까만 창이 순간 깜빡임.
+- **요청 (`Test/` 검증, 기존 워치독 중단 금지!)**:
+  1. 두 워치독(`studio/queue/watchdog.py`, `scripts/worker_watchdog.py`)의 모든 `subprocess.*` 호출에 Windows 전용 `creationflags=subprocess.CREATE_NO_WINDOW` 추가(`os.name == "nt"` 가드).
+  2. 두 워치독이 같은 대상을 중복 감시하는지 여부만 **1줄**로 보고(임의 비활성화 금지!).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
