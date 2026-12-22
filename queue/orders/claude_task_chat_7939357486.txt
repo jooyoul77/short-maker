@@ -1,0 +1,16 @@
+# 작업 (GitHub 채팅방 댓글 #7939357486에서 접수)
+
+[Test] llm_attempts 로그 기반 무료 API 4종 즉시 정리 (주열님 발견 #88316)
+
+- 실측 로그(`output/blog_auto/logs/llm_attempts_20261222.jsonl`)에서 확인된 **6분+ 지연 진짜 원인**:
+  1) `gemini-2.5-flash` · `gemini-2.5-flash-lite` → **`HTTP 404` (구 모델 폐기)** — Google 응답 안내대로 **`gemini-3.5-flash-lite`**로 교체 필요.
+  2) `gemini-3.8-flash` → `HTTP 429` (쿼터 초과).
+  3) `openrouter` `nvidia/nemotron-3.5-lightning:free` → `30.6s`(5,571자) / `121.7s`(20,435자) **`MAX_TOKENS` 잘림** (장문/추론 폭주 → 타임아웃 단축 또는 우선순위 하향/제외).
+  4) `nvidia` `qwen/qwen4-35b-a3b` → `158.2s` **read timeout** (read timeout을 `45s` 이하로 단축).
+- 수정 범위 (`Test` 환경만, `Prod` 무변경):
+  - 폐기된 `gemini-2.5-*` → **`gemini-3.5-flash-lite`** 교체.
+  - `openrouter` / `nvidia` **타임아웃 상한(`45s`)** 및 `nemotron` 잘림 반복 시 스킵 처리로 총 폴백 지연 단축.
+  - 관련 테스트 통과 확인 후 **변경 파일·테스트 수·`gemini-3.5-flash-lite` 1회 호출 응답 시간** 보고.
+- 우선순위: 현재 실행 중인 `#7938767439` / `#7938910135` 완료 후 순차 진행.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
