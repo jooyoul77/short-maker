@@ -142,6 +142,16 @@ def muse_warnings(rv: dict | None) -> list[str]:
     return out
 
 
+PARITY_LINE = ("[동일기준 출력 강제] 슬롯의 다른 골격 지시보다 이 규칙이 우선한다. body_markdown 에 아래 `##` 제목 6개를 이 순서·이 낱말 그대로 모두 쓴다: "
+               "`## 키워드·주제 선정` `## 자료 수집` `## 데이터 차트` `## 비교 장표` `## 특장점` `## 장단점`. "
+               "`## 비교 장표` 아래에는 마크다운 비교표(`|---|---|` 구분줄 포함, 3행 이상)를 반드시 넣고, 한 단계라도 빠지면 반려된다. "
+               "fact_used 는 [{\"value\",\"basis\":\"official|calc|assumed\",\"src\"}] 로 채우고 official 은 src 필수.")
+
+
+def parity_on() -> bool:
+    return config.get_env("BLOG_PARITY", "0") == "1"
+
+
 SAFE_LINE = "[안전모드] 링크·URL·구매 유도·가격 비교·대가성 문구를 넣지 않는다. 정보·사용법·주의점만 쓴다."
 
 
@@ -176,7 +186,7 @@ def _repair_once(gen, system: str, draft: dict, ck: dict, facts: dict, safe: boo
     if hints:
         rp += "\n- " + "\n- ".join(dict.fromkeys(hints))
     rp += "\n\n[facts]\n" + facts_text(facts) + "\n\n[원고]\n" + json.dumps(draft, ensure_ascii=False)
-    return _gen(gen, system + "\n\n" + rp + (("\n" + SAFE_LINE) if safe else ""))
+    return _gen(gen, system + "\n\n" + rp + (("\n" + SAFE_LINE) if safe else "") + (("\n" + PARITY_LINE) if parity_on() and facts.get("axes") is not None else ""))
 
 
 def _repairable(ck: dict, lblock: list, rv: dict | None) -> bool:
@@ -207,6 +217,8 @@ def _make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=loca
     prompt = f"{system}\n\n[facts]\n{facts_text(facts)}\n\n오늘 키워드: {facts.get('keyword')}\n위 규칙대로 JSON 하나만 출력하라."
     if safe:
         prompt += "\n" + SAFE_LINE
+    if parity_on() and asg.get("kind") in ("info", "econ"):
+        prompt += "\n" + PARITY_LINE
     warnings = list(facts.get("warnings", []))
     draft = _gen(gen, prompt)
     if not draft:

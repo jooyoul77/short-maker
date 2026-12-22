@@ -111,3 +111,12 @@ def test_confirm_package_and_gate(tmp_path):
     assert parity.approve_gate(d)["ok"] is True
     (d / "confirm_sheet.png").unlink()
     assert parity.approve_gate(d)["ok"] is False
+
+
+def test_parity_line_forces_six_headings(monkeypatch):
+    from blog_auto import draft
+    for s in parity.SECTIONS:
+        assert f"## {s}" in draft.PARITY_LINE
+    assert "|---|" in draft.PARITY_LINE
+    monkeypatch.setenv("BLOG_PARITY", "1")
+    assert draft.parity_on()
