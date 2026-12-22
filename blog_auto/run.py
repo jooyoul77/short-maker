@@ -331,6 +331,13 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
     ck2 = checks.run_checks(d, slot, fb, facts, image_count=img["count"], asg=asg, safe=asg["safe_mode"], keyword=keyword)
     if ck2["block"]:
         return end("review_failed", "review_failed", "; ".join(v["msg"] for v in ck2["block"])[:200])
+    if _parity_on() and asg["kind"] in ("info", "econ"):   # Test: 6단·근거3분류·행동표 검사 + 비교/체크리스트 카드 + 컨펌 패키지
+        pr = _parity_report(out_dir, d, img, entry)
+        if pr["reject"]:
+            entry["warnings"].append("parity_rejected")
+            log(f"[parity] 반려: {pr['reject']}")
+            if not dry:
+                return end("review_failed", "parity_rejected", "; ".join(pr["reject"])[:200])
     # ⑦ publish
     def seo_record(sg):
         entry.update(seo_score=sg["score"], seo_gate="pass" if sg["pass"] else "block",
@@ -433,6 +440,34 @@ def _front_matter(path: Path) -> dict:
 
 def _parity_on() -> bool:
     return config.get_env("BLOG_PARITY", "0") == "1"
+
+
+def _parity_report(out_dir: Path, d: dict, img: dict, entry: dict) -> dict:
+    """BLOG_PARITY=1 전용. 검사 결과·카드·컨펌 패키지를 만들고 parity_report.json 에 남긴다(발행과 무관)."""
+    from . import images as im
+    body = d.get("body_markdown", "")
+    reject = [f"structure_missing:{s}" for s in parity.check_structure(body)]
+    reject += parity.check_basis(d.get("fact_used") if isinstance(d.get("fact_used"), list) and d.get("fact_used")
+                                 and isinstance(d["fact_used"][0], dict) else [])
+    reject += parity.check_actiontable(body)
+    files = [Path(p) for _, p in img["files"]]
+    cards = []
+    try:
+        rows = d.get("table_rows") or []
+        if rows:
+            cards.append(im.compare_card(out_dir / "card_compare.png", d.get("title", ""), rows))
+        items = re.findall(r"^\s*[-*]\s*\[[ xX]\]\s*(.+)$", body, re.M)[:6]
+        if items:
+            cards.append(im.checklist_card(out_dir / "card_checklist.png", d.get("title", ""), items))
+    except Exception as e:
+        entry["warnings"].append(f"parity_card_failed:{type(e).__name__}")
+    charts = sorted(str(p) for p in out_dir.glob("graph*.png"))
+    fu = [f for f in (d.get("fact_used") or []) if isinstance(f, dict)]
+    pkg = parity.build_confirm_package(out_dir, body, files + cards, fu, list(entry.get("warnings") or []))
+    rep = {"reject": reject, "pass": not reject, "plan": parity.image_plan(d.get("title", ""), d.get("keyword", ""), body[:300]),
+           "cards": [str(c) for c in cards], "charts": charts, "confirm": pkg, "draft": str(out_dir / "draft.json")}
+    (out_dir / "parity_report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
+    return rep
 
 
 def approve_slot(slot: str, day: str, now: datetime, *, deps: dict | None = None) -> dict:
