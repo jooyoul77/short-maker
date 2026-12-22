@@ -751,6 +751,14 @@ def _generate_chain(prompt: str, api_key: str | None = None, models: tuple | lis
     injected = transport is not None
     transport = transport or default_transport
     r = _generate_gemini(prompt, api_key, models, config, transport if injected else None, max_calls)
+    if not r.get("text") and "HTTP 429" in (r.get("error") or ""):
+        k2 = (os.environ.get("GEMINI_API_KEY_2") or "").strip()      # 키 회전: 1호기 쿼터 초과 시 2호기로 1회 재시도
+        if k2 and k2 != (api_key or globals()["api_key"]()):
+            r2 = _generate_gemini(prompt, k2, models, config, transport if injected else None, max_calls)
+            r2["calls"] = r2.get("calls", 0) + r.get("calls", 0)
+            if r2.get("text"):
+                r2["key_rotated"] = True
+            r = r2
     if r.get("text"):
         r.setdefault("provider", "gemini")
         r.setdefault("fallbacks", [])
