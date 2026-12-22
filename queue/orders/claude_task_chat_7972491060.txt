@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #7972491060에서 접수)
+
+[`voice_tuner` 고도화 (`#7972109175` 2번 추천안 적용) — `ffmpeg` 탈기계음 체인 + `Zeroth-Korean` + `Applio` 점검] (주열님 승인 #93266)
+
+- **원칙**: 기존 실전 코드/성우 무변경, **`Test/voice_tuner/` 내부만 수정!**
+- **할 일 3가지**:
+  1. `Test/voice_tuner/app.py`에 **`ffmpeg` 탈기계음 후처리 체인**(`highpass` + `equalizer` 5.5kHz 노치 + `compand` + `loudnorm -16`) 토글/슬라이더 연결 및 정상 작동 검증.
+  2. 합법 한국어 참조음 **`Zeroth-Korean`(`CC BY 4.0`, 출처표기 필수)** 안내/연결 슬롯(실제 대용량 다운로드 없이 샘플 1~2개 경로/설명 표시).
+  3. **`Applio`(`MIT`)**를 `Test/applio/`에 격리 설치할 때의 디스크·의존성·VRAM 요구량 3줄 확인 보고(무거운 모델 대량 다운로드는 보고 후 진행!).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
