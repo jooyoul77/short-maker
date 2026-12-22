@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7935515436에서 접수)
+
+전세난 r5 유튜브 공개 실행 (주열님 최종 승인 #87735)
+
+- 승인 대상: `D:\shorts_preview\econ_jeonse_20261222_cnn_r5.mp4` (`#7935328568`, `53.3초`, `quality_gate PASS`, `apt_canyon_flythrough_v1.mp4` 자체 생성 B-roll 적용으로 CC BY-SA 출처 표기 불필요).
+- 채널: `숫자로 읽는 세상` | 공개 설정: `public` | 재생목록: `오늘의 경제 쇼츠` | 고정댓글 포함.
+- `hard_rule_guard`로 직접 실행이 막히면, 실제 `--video`/`--meta`/`--script` 경로를 채운 정확한 3줄 `DIRECT_SCRIPT: youtube_uploader.py` 명령을 그대로 답글로 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
