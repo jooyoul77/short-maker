@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #7940809902에서 접수)
+
+[Test] UrBackup 5단계 VM 내부 자동 제어 준비 (vmrun + .env.local, 비번 커밋 금지)
+
+- 주열님 승인(#88613 · #88618): `#7940693273`(1~4단계 웹 UI 점검·매뉴얼) 완료 후 순차 진행.
+- 목표 (**0토큰 파이썬/vmrun 스크립트**, `Prod` 무변경, **비밀번호 절대 코드/로그/깃허브에 남기지 않음**):
+  1) 호스트 `vmrun list`로 `Server(192.168.96.129)` / `Client(192.168.96.130)` `.vmx` 경로 자동 탐지.
+  2) `.gitignore` 대상인 **`D:\shorts-maker\.env.local`**에서 `URBK_VM_USER` / `URBK_VM_PASS`를 읽어 **`vmrun runProgramInGuest`**로 접속하는 공용 헬퍼 1개 작성 (`.env.local.example` 빈 템플릿만 커밋, 실제 값은 주열님이 로컬에 입력).
+  3) 위 헬퍼로 실행할 2가지 시나리오 스크립트 준비:
+     - **파일 복구 테스트**: `Server`에 `C:\urbackup_store` 생성/권한 확인 + `Client`에 테스트 파일 생성 → 백업 후 삭제 → 복구 검증.
+     - **이미지 복구 ISO 준비**: 공식 `UrBackup Restore Stick 2.6.0 (x64)` ISO 다운로드 위치 확인 및 VM CD-ROM 마운트 안내/자동화.
+  4) 완료 후 `.env.local`에 넣을 변수명 2줄만 짧게 보고 (값 요청 금지).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
