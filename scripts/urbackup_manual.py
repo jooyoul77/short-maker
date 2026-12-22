@@ -8,7 +8,7 @@ SRV, CLI = "192.168.96.129", "192.168.96.130"
 BASE = f"http://{SRV}:55414"
 OUT = Path(__file__).resolve().parent.parent / "docs/reports/urbackup_manual"
 STORE = r"C:\urbackup_store"
-TEST_DIR = r"C:\Users\Public\Documents"
+TEST_DIR = r"C:\urbk_test"
 OUT.mkdir(parents=True, exist_ok=True)
 steps, notes = [], []
 

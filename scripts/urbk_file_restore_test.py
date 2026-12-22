@@ -8,9 +8,20 @@ from urbk_vm import detect, Guest
 
 TEST_DIR = r"C:\urbk_test"
 TEST_FILE = TEST_DIR + r"\restore_me.txt"
-CTL = r"C:\Program Files\UrBackup\urbackupclientctl.exe"
+CTL = r"C:\Program Files\UrBackup\UrBackupClient_cmd.exe"
 CONTENT = "urbackup-restore-test"
 HASH = hashlib.sha256(CONTENT.encode()).hexdigest()
+
+
+import os, tempfile
+
+
+def gout(g, script):
+    """게스트 PS 실행 결과를 파일로 받아 돌려준다(vmrun 은 stdout 미반환)."""
+    g.ps("& { " + script + r" } *> C:\q_out.txt 2>&1")
+    p = os.path.join(tempfile.gettempdir(), "urbk_q.txt")
+    g.get(r"C:\q_out.txt", p)
+    return open(p, "rb").read().decode("utf-16", errors="replace").strip() if os.path.exists(p) else ""
 
 
 def guests():
@@ -30,20 +41,21 @@ def prep(srv, cli):
 
 
 def backup(srv, cli):
-    print(cli.run(CTL, "start", "-f", "-w"))
+    print(gout(cli, f"& '{CTL}' add-backupdir --path {TEST_DIR} 2>&1; & '{CTL}' list-backupdirs 2>&1"))
+    print(gout(cli, f"& '{CTL}' start -f -w 2>&1; 'exit='+$LASTEXITCODE"))
 
 
 def delete(srv, cli):
-    print(cli.ps(f"Remove-Item -Force {TEST_FILE}; Test-Path {TEST_FILE}"))
+    print(gout(cli, f"Remove-Item -Force {TEST_FILE}; 'exists='+(Test-Path {TEST_FILE})"))
 
 
 def restore(srv, cli):
-    print(cli.run(CTL, "restore-start", "-b", "last"))
+    print(gout(cli, f"& '{CTL}' restore-start -b last 2>&1; 'exit='+$LASTEXITCODE"))
     time.sleep(20)
 
 
 def verify(srv, cli):
-    _, out = cli.ps(f"if(Test-Path {TEST_FILE}){{(Get-FileHash {TEST_FILE} -Algorithm SHA256).Hash}}else{{'MISSING'}}")
+    out = gout(cli, f"if(Test-Path {TEST_FILE}){{(Get-FileHash {TEST_FILE} -Algorithm SHA256).Hash}}else{{'MISSING'}}")
     ok = HASH.upper() in out.upper()
     print("VERIFY", "PASS" if ok else "FAIL", out[-80:])
     return ok
