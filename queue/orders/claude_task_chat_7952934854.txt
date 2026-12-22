@@ -1,0 +1,16 @@
+# 작업 (GitHub 채팅방 댓글 #7952934854에서 접수)
+
+[샘플 2장·MkDocs Material] UrBackup 1부(설치·포트) + 5부(OS 이미지 복구) 고가독성 웹 매뉴얼 샘플 제작 (주열님 요청 #90447)
+
+- **배경**: 기존 `UrBackup_Full_Menu_Manual.docx` 가독성이 떨어지고 이미지가 작아 못 따라가겠다는 주열님 피드백. **전체 전환 전 딱 2장만 `MkDocs + Material for MkDocs` 샘플로 뽑아 비교 검증**합니다. (VM 기동 금지 — 기존 `docs/reports/urbackup_manual/` 캡처만 재사용!)
+- **실전 IT 운영 매뉴얼 베스트 프랙티스 적용 (`mkdocs.yml`)**:
+  - `theme: material` + `navigation.tabs`, `navigation.sections`, `navigation.expand`, `navigation.top`, `toc.follow`, `search.suggest`, `search.highlight`, `content.code.copy`, `content.code.annotate`, `content.tabs.link`
+  - **이미지 확대(`glightbox` 플러그인, 없으면 순수 CSS 라이트박스/모달 클릭 확대)**: 모든 스크린샷 클릭 시 원본 해상도 확대!
+  - **확장**: `admonition`(주의/경고 콜아웃), `pymdownx.details`(접이식 상세), `pymdownx.tabbed`(Server/Client 탭 분리), `pymdownx.superfences`(Mermaid 아키텍처·포트 흐름도 + 코드 복사), `pymdownx.tasklist`(체크리스트), `attr_list`, `md_in_html`, `tables`
+- **딱 2장만 작성 (`docs/manuals_mkdocs_sample/urbackup/`)**:
+  1. `01_install_ports.md` (**1부. 설치·초기 접속·포트·의존성** — Mermaid 통신/포트 구성도, TCP/UDP 포트 표, Server/Client 탭별 설치·방화벽 명령 1클릭 복사, 의존성 표, 접속 실패 `!!! warning` 콜아웃).
+  2. `05_os_restore.md` (**5부. OS 이미지 베어메탈 복구** — 기존 `s4_01~s4_18` 중 핵심 단계만 고해상도 크게 배치, 단계별 `1 → 2 → 3` 체크리스트, `!!! danger` 덮어쓰기 경고, 복구 검증 기준).
+- **문체 규칙 (#90349·#90365 그대로 유지)**: `VNC`, `RFB`, `Playwright`, `python-docx`, `LLM`, `vmrun`, `.vmx`, `headless`, `GitHub`, `shorts-maker`, `인공지능`, `AI`, AI 말투(`~을 통해`, `결론적으로`, `~할 수 있습니다`) **0건 grep 확인**! 현직 엔지니어 실무 문체.
+- **산출물**: `mkdocs build` (또는 정적 HTML) 결과를 `D:\shorts_preview\mkdocs_urbackup_sample\`에 배치하고, **데스크톱·모바일 스크린샷 각 1장(`sample_desktop.png`, `sample_os_restore.png`)을 캡처해 `D:\shorts_preview\` 저장 + 텔레그램 발송** 후 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
