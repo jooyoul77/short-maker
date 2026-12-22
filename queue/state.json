@@ -16062,22 +16062,36 @@
     "qk_f869384bb1df28e2": {
       "name": "claude_task_chat_7938606871.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:11736:2026-12-22T07:54:09",
-        "pid": 11736,
-        "acquired_at": "2026-12-22 14:39:26",
-        "expires_at": "2026-12-22 14:50:09",
-        "renewed_at": "2026-12-22 14:40:09"
-      },
+      "lease": null,
       "created_at": "2026-12-22 14:39:23",
-      "updated_at": "2026-12-22 14:39:26",
+      "updated_at": "2026-12-22 14:41:55",
       "pending_since": "2026-12-22 14:39:23",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 146,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261222_143928_claude_task_chat_7938606871_result.log",
+        "outputs": [
+          "econ_jeonse_20261222_cnn_r4_pinned.png",
+          "econ_jeonse_20261222_cnn_r4_upload_report.json",
+          "status.json"
+        ],
+        "claude_cost": 0.0,
+        "result": {
+          "ok": true,
+          "rc": 0,
+          "seconds": 146.5,
+          "claude_cost": 0.0,
+          "script": "youtube_uploader.py"
+        },
+        "ok": true,
+        "script": "youtube_uploader.py",
+        "finished_at": "2026-12-22 14:41:55"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -16100,7 +16114,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-22 13:49:55"
+    "last_success_at": "2026-12-22 14:41:55"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",

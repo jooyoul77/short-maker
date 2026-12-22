@@ -1,0 +1,21 @@
+{
+  "rc": 0,
+  "seconds": 146,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261222_143928_claude_task_chat_7938606871_result.log",
+  "outputs": [
+    "econ_jeonse_20261222_cnn_r4_pinned.png",
+    "econ_jeonse_20261222_cnn_r4_upload_report.json",
+    "status.json"
+  ],
+  "claude_cost": 0.0,
+  "result": {
+    "ok": true,
+    "rc": 0,
+    "seconds": 146.5,
+    "claude_cost": 0.0,
+    "script": "youtube_uploader.py"
+  },
+  "ok": true,
+  "script": "youtube_uploader.py",
+  "finished_at": "2026-12-22 14:41:55"
+}
