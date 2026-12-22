@@ -1,7 +1,7 @@
 ﻿# collector 1개만 NSSM 서비스(LocalService)로 등록·기동 (관리자 PowerShell 필요)
 # 기존 데몬(worker/chat/streamlit/ollama/ComfyUI)은 건드리지 않는다. 기존 작업 'control-tower-mvp' 는 삭제하지 않고 비활성화만 한다.
 $ErrorActionPreference = 'Stop'
-if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrator')) { throw '관리자 PowerShell 에서 실행하세요' }
+if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw '관리자 PowerShell 에서 실행하세요' }
 $svc  = 'ShortsCollector'
 $root = 'D:\shorts-maker\control_tower_mvp'
 $py   = "$root\.venv\Scripts\python.exe"
