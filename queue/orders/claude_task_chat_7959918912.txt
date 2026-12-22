@@ -1,0 +1,21 @@
+# 작업 (GitHub 채팅방 댓글 #7959918912에서 접수)
+
+[`UrBackup Astryx v3` 완결판 — `Bareos+ReaR v3` 완성 틀 동일 복제] (주열님 승인 #92116)
+
+- **원칙**: VM 기동 금지! 방금 완주한 **`D:\shorts_preview\astryx_bareos_rear_v3_final\` 틀과 디자인·규칙을 그대로 복제**해 `D:\shorts_preview\astryx_urbackup_v3_final\index.html` 제작(`astryx_urbackup_v2` 및 `docs/reports/urbackup_manual/` 실제 캡처 100% 재활용!).
+- **메뉴 3종만 (`부록` 메뉴/섹션 삭제!)**:
+  1. **`개요`** (`개요 허브` X → **`개요`**! `Astryx 5색` 직각 SVG 구성도 + 포트 표 `55413~55415` / `35621~35623`).
+  2. **`Part A`** · 웹UI 전체 레퍼런스 (`astryx_urbackup_v2` 기존 캡처 `20장` + 설정 `158개` 항목 계승).
+     - **핀 `19px` · 글씨 `10.5px`**, 상단 메뉴 글씨 안 가리게 바깥쪽 오프셋, **`22px` 미만 자동 충돌 회피 (`겹침 0건`)**.
+     - **핀 번호 ↔ 아래 표 설명 전수 `1:1` 대조 (`불일치 0건` 실측 보고)**.
+  3. **`Part B`** · **`서버 클라이언트 연동 방법`** (`초등학생도 따라 하는 실습 시나리오!` — 모든 단계 **`목표 → 실행/명령어 → 확인(웹 + 폴더/CLI) → 실제 스샷`** 4종 세트):
+     - **0. 전체 큰 그림 (`구성 시나리오` 5색 직각 SVG)**
+     - **1. 서버 설치·저장소(`C:\urbackup_store` / NAS / 로컬 디스크) 구성 → 웹UI(`:55414`) 로그인 확인** + **표준 OS별 지원 버전·필수 패키지 표**(Windows Server/10·11, Rocky/RHEL 8·9, Ubuntu 22.04/24.04, Debian 12 — *마이너 버전별 추가 의존성 자동 설치* 1줄)
+     - **2. 웹UI 계정 생성·접근 권한 → 새 계정으로 로그인 확인**
+     - **3. 클라이언트 설치(`.msi /qn` 무인 설치 포함!) → 서버 등록·연동 확인**(`Online` 화면 + `CLI/서비스` 확인)
+     - **4. 정책·백업 주기 설정 → `Full` OS 이미지 백업 실행 및 실제 저장 폴더/주기 확인**(`C:\urbackup_store`·`D:\urbackuptest` 확인 명령 + `Settings` 스샷)
+     - **5. `Full` OS 이미지 복구 검증 (실제 장표 전면 배치!)**: **`docs/reports/urbackup_manual/` 실제 캡처(`s4_01~s4_18`, `C: 4.79GB Full → Restore Stick 2.6.0 → 100% 복구 → AFTER_BACKUP_WILL_DISAPPEAR.txt EXISTS=False`) 전부 본문 내 클릭 확대 배치!** + 서버/웹 UI 에러 해결 장표 포함.
+- **문체·금칙어**: 건조한 `~함/~임` 체(`니다/세요` `0건`) · `주의·권장·조언` 제거 · **`VNC`/`vmrun`/`AI`/`인공지능` 금칙어 `0건`** · A4 인쇄 CSS 포함!
+- **누락 스샷**: 없는 스샷만 억지로 때우지 말고 `missing_captures.txt` + 완료 보고에 분리 명시.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
