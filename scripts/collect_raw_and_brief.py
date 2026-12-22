@@ -44,7 +44,7 @@ GEMINI_API = "https://generativelanguage.googleapis.com/v1beta/models/{model}:ge
 GEMINI_LIST_API = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200"
 GEMINI_TIMEOUT = 90          # 초
 GEMINI_MAX_WAIT = 30         # 429 retryDelay 상한(초). 넘으면 그날은 포기
-GEMINI_DEFAULT_MODELS = ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.8-flash")
+GEMINI_DEFAULT_MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash")
 GEMINI_NO_KEY = "GEMINI_API_KEY 미설정 → Gemini 분석 건너뜀"
 GEMINI_KEY_NAMES = ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GENAI_API_KEY", "GEMINI_KEY", "GOOGLE_GENAI_API_KEY")
 GEMINI_STATE = ROOT / "studio" / "state" / "gemini_text_model.json"

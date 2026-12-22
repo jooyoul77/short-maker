@@ -236,7 +236,8 @@ GEMINI_API = "https://generativelanguage.googleapis.com/v1beta/models/{model}:ge
 GEMINI_LIST_API = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200"
 GEMINI_TIMEOUT = 90
 GEMINI_MAX_WAIT = 30
-GEMINI_DEFAULT_MODELS = ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.8-flash")
+# 2026-12-22 실측: gemini-2.5-* 는 HTTP 404(폐기) → gemini-3.5-flash-lite 로 교체
+GEMINI_DEFAULT_MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash")
 KEY_NAMES = ALIASES["GEMINI_API_KEY"]
 DEFAULT_CONFIG = {"temperature": 0.2, "maxOutputTokens": 4096}
 
@@ -252,7 +253,7 @@ MIN_TOKENS = {"openrouter": 1024, "nvidia": 2048, "exaone": 8000, "groq": 2048} 
 
 # 작업 #332: 4단 NVIDIA NIM · 5단 로컬 Ollama (llama-3.3-70b-instruct 는 410 EOL — 넣지 않는다)
 NVIDIA_API = "https://integrate.api.nvidia.com/v1/chat/completions"
-NVIDIA_TIMEOUT = 90
+NVIDIA_TIMEOUT = 45   # 2026-12-22 실측: qwen4-35b 158초 read timeout → 45초 상한
 NVIDIA_MODELS = ("qwen/qwen4-35b-a3b", "nvidia/nemotron-3.5-lightning-30b-a3b")
 # 작업 #372: 6단 LG K-EXAONE (무료 티어, OpenAI 호환). enable_thinking 은 강제 true 라 끌 수 없고
 # 대신 reasoning_effort(low|high|max, 기본 max)로 조절한다. 추론이 본문보다 길어 max_tokens 하한이 필요하다.
@@ -280,6 +281,7 @@ FALLBACKS = (("groq", "GROQ_API_KEY", GROQ_API, GROQ_MODELS),
 # #407: 죽은(404)·한도 초과(429) 슬러그를 기억해 같은 헛호출을 되풀이하지 않는다(리포 밖 상태 파일, git 제외).
 HEALTH_STATE = ROOT / "studio" / "state" / "llm_model_health.json"
 DEAD_TTL_HOURS = 168      # 404/410 은 슬러그가 사라진 것 → 일주일 뒤에만 다시 본다
+CUT_SKIP_AFTER = 2        # MAX_TOKENS 잘림이 이 횟수 연속이면 COOL_MINUTES 동안 건너뜀(nemotron 장문 폭주)
 COOL_MINUTES = 30         # 429 는 분 단위로 식는다 → 30분 쉬었다가 다시 시도
 
 
@@ -454,7 +456,7 @@ def _generate_gemini(prompt: str, api_key: str | None = None, models: tuple | li
                 body = _redact(e.read().decode("utf-8", "replace"), key)
                 last_err = f"HTTP {e.code}: {' '.join(body[:300].split())}"
                 log_attempt("gemini", model, None, last_err, time.time() - _t0, injected=_inj)
-                if e.code == 400 and use_thinking and "thinking" in body.lower():
+                if e.code == 400 and use_thinking and ("thinking" in body.lower() or "invalid_argument" in body.lower()):
                     use_thinking = False
                     continue
                 if e.code == 404 or (e.code == 400 and "model" in body.lower()):
@@ -677,11 +679,23 @@ def mark_model_failure(provider: str, model: str, err: str | None, *, path=None,
         state, ttl = "dead", DEAD_TTL_HOURS * 3600
     elif e.startswith("HTTP 429"):
         state, ttl = "cooldown", COOL_MINUTES * 60
+    elif _is_cut(e):
+        state, ttl = "cooldown", COOL_MINUTES * 60     # MAX_TOKENS 잘림 반복 → 아래에서 횟수 확인
     else:
         return ""
     t0 = now if now is not None else _now_ts()
     data = _read_health(path)
     models = data.get("models") if isinstance(data.get("models"), dict) else {}
+    if _is_cut(e):
+        key = f"{provider}:{model}"
+        cuts = data.get("cuts") if isinstance(data.get("cuts"), dict) else {}
+        n = int(cuts.get(key, 0) or 0) + 1
+        cuts[key] = n
+        data["cuts"] = cuts
+        if n < CUT_SKIP_AFTER:
+            _write_health(data, path)
+            return ""
+        cuts[key] = 0
     models[f"{provider}:{model}"] = {"state": state, "error": " ".join(e.split())[:120],
                                      "at": datetime.now().isoformat(timespec="seconds"),
                                      "until": round(t0 + ttl, 3)}
@@ -694,8 +708,12 @@ def mark_model_ok(provider: str, model: str, *, path=None) -> None:
     """성공한 슬러그의 기록은 지운다(한도가 돌아왔을 때 바로 재사용)."""
     data = _read_health(path)
     models = data.get("models") if isinstance(data.get("models"), dict) else {}
-    if models.pop(f"{provider}:{model}", None) is not None:
-        data["models"] = models
+    changed = models.pop(f"{provider}:{model}", None) is not None
+    cuts = data.get("cuts") if isinstance(data.get("cuts"), dict) else {}
+    if cuts.pop(f"{provider}:{model}", None):
+        changed = True
+    if changed:
+        data["models"], data["cuts"] = models, cuts
         _write_health(data, path)
 
 
@@ -763,7 +781,7 @@ def _generate_chain(prompt: str, api_key: str | None = None, models: tuple | lis
             text, err = _openai_chat(url, key, prompt, model, config, transport)
             log_attempt(prov, model, text, err, time.time() - _t0, injected=injected)
             if not injected:  # #407: 다음 실행이 같은 404·429 를 되풀이하지 않게 기록
-                if text:
+                if text and not _is_cut(err):
                     mark_model_ok(prov, model)
                 else:
                     mark_model_failure(prov, model, err)

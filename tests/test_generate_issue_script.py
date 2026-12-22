@@ -77,7 +77,7 @@ def test_ok(tmp_path, capsys):
     assert 6 <= len(d["payload"]["beats"]) <= 10 and len(d["payload"]["hook"]) == 2
     assert d["payload"]["facts"] == g.load_facts_file(FACTS)
     assert "x-goog-api-key" in {k.lower() for k in t.reqs[0].headers} and "AIza" not in t.reqs[0].full_url
-    assert json.loads(gt.STATE.read_text())["model"] == "gemini-2.5-flash"
+    assert json.loads(gt.STATE.read_text())["model"] == "gemini-3.5-flash-lite"
 
 
 def test_parse_direct_contract(tmp_path):

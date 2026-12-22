@@ -162,7 +162,7 @@ def test_no_fallback_env(monkeypatch):
 def test_nvapi_scrubbed_and_timeouts():
     assert NKEY not in gt.scrub(f"k {NKEY}")
     assert gt.secret_hit(NKEY) == "nvidia_key"
-    for url, t in ((gt.OLLAMA_API, 180), (gt.NVIDIA_API, 90)):
+    for url, t in ((gt.OLLAMA_API, 180), (gt.NVIDIA_API, 45)):
         seen = {}
         orig = gt.urllib.request.urlopen
         gt.urllib.request.urlopen = lambda req, timeout=None: seen.setdefault("t", timeout) and (_ for _ in ()).throw(OSError())

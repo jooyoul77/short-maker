@@ -314,3 +314,14 @@ def test_gateway_adapter_prefixes_qwen3(monkeypatch):
     ad.generate({"id": "gemma4_12b", "ollama_name": "gemma4:12b"}, TextRequest(model="gemma4_12b", prompt="대본"))
     assert sent[0]["messages"][-1]["content"].startswith("/no_think")
     assert sent[1]["messages"][-1]["content"] == "대본"
+
+
+def test_cut_repeated_skips_model(tmp_path):
+    import studio.gemini_text as gt
+    p = tmp_path / "h.json"
+    prov, m = "openrouter", "nvidia/nemotron-3.5-lightning:free"
+    assert gt.mark_model_failure(prov, m, gt.TRUNCATED, path=p) == ""
+    assert gt.model_block(prov, m, path=p) == ""
+    assert gt.mark_model_failure(prov, m, gt.TRUNCATED, path=p) == "cooldown"
+    assert gt.model_block(prov, m, path=p) == "cooldown"
+    assert gt.GEMINI_DEFAULT_MODELS == ("gemini-3.5-flash-lite", "gemini-3.8-flash")
