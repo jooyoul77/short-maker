@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #7969892733에서 접수)
+
+[`studio/queue/watchdog.py` 무창 플래그(`CREATE_NO_WINDOW`) 적용 + `worker_watchdog.py`와 중복 점검] (주열님 승인 #92633)
+
+- **배경**: 직전 `#7961241034`에서 `scripts/worker_watchdog.py`는 완료, `studio/queue/watchdog.py`는 권한 설정상 읽기가 막혀 보류됨.
+- **요청 (기존 워치독 중단 금지)**:
+  1. `studio/queue/watchdog.py` 내 `subprocess.*` 호출에 Windows 전용 `creationflags=subprocess.CREATE_NO_WINDOW`(`os.name == "nt"` 가드) 적용.
+  2. `scripts/worker_watchdog.py`와 **같은 대상을 중복 감시하는지 여부 1줄** 보고.
+  3. 만약 여전히 권한 설정으로 막히면 **막힌 정확한 이유/설정 파일 경로(`settings.json` 등)와 추가할 허용 규칙 1줄**을 그대로 알려 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
