@@ -1,0 +1,16 @@
+# 작업 (GitHub 채팅방 댓글 #7938910135에서 접수)
+
+[Test] diag_snapshot.py 데몬 상태 3단 판정(HEALTHY/STALLED/DEAD) + 무응답 경보
+
+- 주열님 지시(#88217):
+  - 프로세스가 떠 있는지뿐 아니라 **진행 중인지 · 죽었는지 · 살아 있는데 반응이 없는지(Hang/Stalled)**까지 `0토큰`으로 판정.
+- 추가 범위 (`Test` 환경만, `Prod` 무변경):
+  1) `tools/diag_snapshot.py`에 데몬별 3단 상태 필드 추가:
+     - **`HEALTHY`**: PID 생존 + 최근 로그/하트비트 갱신 정상
+     - **`STALLED`**: PID는 생존하지만 `pending` 작업 대기 중인데 로그 갱신이 임계시간(예: `worker` 15분 / `chat_worker` 10분) 이상 없음
+     - **`DEAD`**: PID 없음
+  2) `STALLED` 또는 `DEAD`일 때 `needs_escalation: true` + `escalation_reason` 자동 설정.
+  3) 기존 `queue_watchdog.log` / `watchdog.log`와 연동해 중복 경보 없이 **텔레그램 `send-verbose`로 1줄 경보** 보내는 설계(쿨다운 포함, 자동 재시작은 안전상 기본 꺼짐·옵션만).
+- 참고: `#7938767439`(`blog_auto` 무료 폴백 + 드라이런) 완료 후 순차 진행.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
