@@ -86,3 +86,6 @@
 | 프로비저닝(패키지 설치) | 10~15분 | ~3 GB×2 |
 | 검증(백업/복구/mkrescue) + 매뉴얼 | 10~15분 | ISO ~0.5 GB + 로그/캡처 수십 MB |
 | **합계** | **약 35~50분, 손 0번** | **D: 약 8~12 GB** |
+
+## 7. 실행 결과 (2026-12-22)
+- 1안으로 구축·검증 완료: Bareos 백업→삭제→복구 SHA256 일치, ReaR mkrescue ISO(173MB) 생성. 스크립트 `tools/rockylab/`, 매뉴얼 `docs/reports/bareos_rear_manual/index.html`. 고정 IP 는 srv .20 / cli .21.
