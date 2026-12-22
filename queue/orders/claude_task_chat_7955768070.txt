@@ -1,0 +1,16 @@
+# 작업 (GitHub 채팅방 댓글 #7955768070에서 접수)
+
+[Astryx v2 최종 1방 마감] UrBackup + Bareos+ReaR 전 페이지 보강 4건 일괄 반영 (주열님 승인 #91043)
+
+- 대상: `work/astryx_sample/` → `D:\shorts_preview\astryx_urbackup_v2\`, `work/astryx_bareos_rear/` → `D:\shorts_preview\astryx_bareos_rear_v2\` (VM 기동 금지, 실행 중 0대 유지)
+- **일괄 반영 4건 (양쪽 동일 적용)**:
+  1. **전 페이지 번호 핀 ↔ 표 양방향 클릭 점프**: 모든 탭/페이지에서 위 스크린샷 항목 순서대로 `1, 2, 3…` 번호 핀 오버레이 + 아래 표 맨 왼쪽 `번호` 열 추가. 위 핀 클릭 → 아래 행 스크롤+2초 하이라이트 / 아래 번호 클릭 → 위 핀 강조. (`Mail` 탭 포함 정확 필드명 교정: `"Send test mail to this email address after saving 입력칸에 수신 주소 입력"`.)
+  2. **장황한 `주의점`/`권장`/`조언` 블록 일괄 제거**: `화면 위치 → 기능/필드명 → 입력값/기본값 → 실행 절차`만 유지. (복구 대상 디스크 선택 확인 1줄만 유지.)
+  3. **`Server · Client` 설치 절차 섹션**: `UrBackup 2.5.39` / `Client 2.5.32(x64).msi /qn /norestart` + 방화벽(`55413~55415`, `35621~35623`) / `Rocky 9 Bareos Director·Storage·WebUI·filedaemon·ReaR·NFS` + 방화벽(`9101~9103`, `80`, `2049`) 복사 가능 명령어 추가.
+  4. **실전 구축 3단계 흐름 + 기본 스케줄·`Crontab`식 예시 5종**:
+     - ① 서버 저장소(로컬 디스크 / NAS NFS·SMB / 외부 스토리지) → 완료 기준 `"클라이언트 수신 준비 완료"`
+     - ② 클라이언트 설치·등록·인증(서버 주도/클라이언트 주도, `<비밀번호>`/`<PSK>` 마스킹) → 완료 기준 `"클라이언트 등록 완료"`
+     - ③ 서버 기본 스케줄 명시 + 날짜/요일/시간 `Crontab`식 예시 표 5종 (`UrBackup` `1-7/0-24`·`1-5/20-6` 등 / `Bareos` `Run = Full 1st sun at 23:05` 등)
+- **검증**: 양쪽 모두 건조한 `~함/~임` 문체(`니다/세요` 0건) · 금칙어/AI 말투 0건 grep 확인 후 재빌드 완료 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
