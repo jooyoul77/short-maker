@@ -1,0 +1,174 @@
+"""텔레그램 → GitHub 채팅방(jooyoul77/short-maker#1) 0토큰 양방향 브리지.
+
+- TELEGRAM_CHAT_ID(주열님 본인)와 일치하는 메시지만 처리, 나머지 chat_id 는 무시.
+- /status  → tools/diag_snapshot.py 결과 3줄 회신(LLM 호출 없음).
+- 그 외    → 이슈 댓글 "[텔레그램] 원문" 등록 후 "등록됨 (#댓글ID)" 회신.
+- update_id 오프셋을 파일에 영속 저장(재시작·중복 방지). 단일 인스턴스(포트 락)로 409 Conflict 방지.
+
+  python tools/telegram_bridge.py once    # 1회 폴링(테스트용)
+  python tools/telegram_bridge.py run     # 상주(롱폴링)
+토큰·chat_id 값은 출력하지 않는다.
+"""
+from __future__ import annotations
+
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import telegram_notify as tn  # noqa: E402
+
+OFFSET_PATH = ROOT / "studio" / ".telegram_bridge_offset.json"
+ROOM_PATH = ROOT / "chat" / "room.json"
+LOCK_PORT = 47461
+TAG = "[텔레그램]"
+POLL_TIMEOUT = 25
+
+
+def read_creds() -> tuple[str, str]:
+    """.env.local 이 있으면 우선, 없으면 studio/.env."""
+    tok, cid = tn._creds()
+    local = tn._read_env(ROOT / ".env.local")
+    return (os.environ.get("TELEGRAM_BOT_TOKEN") or local.get("TELEGRAM_BOT_TOKEN") or tok,
+            os.environ.get("TELEGRAM_CHAT_ID") or local.get("TELEGRAM_CHAT_ID") or cid)
+
+
+def load_offset(path: Path = OFFSET_PATH) -> int:
+    try:
+        return int(json.loads(path.read_text(encoding="utf-8")).get("offset", 0))
+    except (OSError, ValueError, AttributeError, TypeError):
+        return 0
+
+
+def save_offset(offset: int, path: Path = OFFSET_PATH) -> None:
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"offset": int(offset)}), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def status_lines(n: int = 3) -> str:
+    """diag_snapshot.py 출력에서 의미 있는 앞 n줄."""
+    try:
+        r = subprocess.run([sys.executable, str(ROOT / "tools" / "diag_snapshot.py"), "--no-write"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=60, cwd=ROOT)
+        lines = [ln.strip().lstrip("- ").strip() for ln in r.stdout.splitlines() if not ln.lstrip().startswith("#")]
+        lines = [ln for ln in lines if ln][:n]
+        return "\n".join(lines) or "상태 출력 없음"
+    except Exception as exc:  # noqa: BLE001
+        return f"상태 확인 실패: {type(exc).__name__}"
+
+
+def post_issue_comment(text: str) -> int:
+    """이슈 댓글 등록 → 댓글 ID. chat worker 의 자기 댓글 마커는 넣지 않는다(지시로 처리돼야 함)."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import github_chat_worker as gw
+    room = json.loads(ROOM_PATH.read_text(encoding="utf-8"))
+    _, res, _ = gw.api("POST", f"/repos/{room['repo']}/issues/{room['issue']}/comments",
+                       {"body": f"{TAG} {text}"})
+    return int(res["id"])
+
+
+def handle_update(upd: dict, owner_chat: str, reply, comment=post_issue_comment, status=status_lines) -> str:
+    """update 1건 처리. 반환: 'ignored'|'status'|'commented'|'error'|'skip'."""
+    msg = upd.get("message")
+    if not msg:
+        return "skip"
+    if not owner_chat or str(msg.get("chat", {}).get("id")) != str(owner_chat):
+        return "ignored"
+    text = (msg.get("text") or "").strip()
+    if not text:
+        return "skip"
+    if text.split()[0].split("@")[0].lower() == "/status":
+        reply(status())
+        return "status"
+    try:
+        cid = comment(text)
+    except Exception as exc:  # noqa: BLE001
+        reply(f"등록 실패 ({type(exc).__name__})")
+        return "error"
+    reply(f"등록됨 (#{cid})")
+    return "commented"
+
+
+def get_updates(tok: str, offset: int, timeout: int = POLL_TIMEOUT) -> list[dict]:
+    url = (tn.API.format(token=tok, method="getUpdates")
+           + f"?offset={offset}&timeout={timeout}&allowed_updates=%5B%22message%22%5D")
+    with urllib.request.urlopen(url, timeout=timeout + 15) as r:
+        return json.loads(r.read()).get("result", [])
+
+
+def poll_once(tok: str, owner: str, offset_path: Path = OFFSET_PATH, fetch=get_updates,
+              reply=None, **kw) -> int:
+    """한 번 폴링. 처리한 update 수. 오프셋은 update 처리 직후마다 저장."""
+    reply = reply or (lambda t: tn.send_text(t))
+    off = load_offset(offset_path)
+    n = 0
+    for upd in fetch(tok, off):
+        uid = int(upd["update_id"])
+        if uid < off:
+            continue
+        save_offset(uid + 1, offset_path)  # 먼저 저장 → 크래시 시에도 중복 처리 없음
+        off = uid + 1
+        handle_update(upd, owner, reply, **kw)
+        n += 1
+    return n
+
+
+def acquire_lock() -> socket.socket | None:
+    s = socket.socket()
+    try:
+        s.bind(("127.0.0.1", LOCK_PORT))
+        s.listen(1)
+        return s
+    except OSError:
+        return None
+
+
+def run_forever() -> int:
+    tok, owner = read_creds()
+    if not tok or not owner:
+        print("TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID 가 없습니다.")
+        return 1
+    lock = acquire_lock()
+    if lock is None:
+        print("이미 브리지가 실행 중입니다.")
+        return 0
+    conflicts = 0
+    while True:
+        try:
+            poll_once(tok, owner)
+            conflicts = 0
+        except urllib.error.HTTPError as e:
+            if e.code == 409:  # 다른 곳이 getUpdates 사용 중
+                conflicts += 1
+                print(f"409 Conflict ({conflicts})")
+                if conflicts >= 5:
+                    print("다른 폴러와 충돌 — 종료합니다.")
+                    return 2
+            time.sleep(10)
+        except Exception as exc:  # noqa: BLE001
+            print(f"poll 오류: {type(exc).__name__}")
+            time.sleep(10)
+
+
+def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "run"
+    if cmd == "once":
+        tok, owner = read_creds()
+        print("handled:", poll_once(tok, owner) if tok and owner else "no creds")
+        return 0
+    return run_forever()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

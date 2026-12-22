@@ -87,3 +87,4 @@ studio/.telegram_sent.json
 
 # urbk VM local settings (no commit)
 /.env.local
+studio/.telegram_bridge_offset.json
