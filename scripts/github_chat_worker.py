@@ -162,6 +162,13 @@ def queue_task(room: dict, cid: int, text: str) -> str:
     return f"작업으로 접수했습니다: `{name}`" + ("" if ok else " (push 실패 — 로컬에만 저장됨)")
 
 
+def run_diag() -> str:
+    """[진단]·상태 질문: 클로드 대신 tools/diag_snapshot.py(+로컬 LLM 3줄 요약)로 0토큰 답변."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import diag_snapshot
+    return diag_snapshot.run(llm=True, write=True)
+
+
 def strip_tags(body: str) -> str:
     return re.sub(r"^\s*\[금떵이\]\s*", "", body.strip())
 
@@ -171,7 +178,9 @@ def handle(room: dict, c: dict) -> None:
     text = strip_tags(body)
     cid = c["id"]
     try:
-        if re.search(r"\[작업\]", text):
+        if re.search(r"\[진단\]", text) or re.match(r"\s*(상태|현황)\s*(확인|좀)?[?？\s]*$", text):
+            reply, who = run_diag(), "진단 스크립트(0토큰)"
+        elif re.search(r"\[작업\]", text):
             task = re.sub(r"\[작업\]", "", text, count=1).strip()
             reply, who = queue_task(room, cid, task), "집 PC 클로드"
         elif re.search(r"\[클로드\]", text):
