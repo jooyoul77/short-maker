@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #7958285233에서 접수)
+
+[2순위 설계 — 전 데몬 Windows 시스템 서비스화(`services.msc`) + 최소권한·무창·통합로그] (주열님 지시 #91593, 실행·재시작 금지!)
+
+- 목표: 사용자 화면에 cmd 창이 뜨거나 사용자 권한으로 도는 상주 데몬을 Windows 서비스(NSSM/WinSW, services.msc 관리) 안으로 편입해 무창(깜빡임 0개) + 자동 재시작 + 7~14일 통합 로그 로테이션 + D:\_scratch\ 단일 임시 공간으로 통일.
+- 지금 할 일 (설계서 docs/specs/windows_service_migration.md 1장만 작성, 현재 실행 중인 프로세스 종료·재등록 절대 금지!):
+  1. 현재 상주 프로세스 전수 분류표: 각 데몬(control_tower, studio.worker --bridge, github_chat_worker, collector, streamlit 등)별로 ① 서비스화 가능 여부(O/조건부/X), ② 필요한 권한·경로(.env.local·GitHub·Chrome/VMware·GPU 접근성 주의), ③ 최소권한 계정 권장(LocalService/NetworkService vs 전용 저권한 서비스 계정 vs 사용자 세션 필수).
+  2. ComfyUI는 상시 서비스가 아닌 기존 COMFY_ONDEMAND=1 온디맨드 유지.
+  3. 1개씩 Test → QA → Prod 순으로 안전 전환하는 롤백 포함 절차(5줄 요약).
+- 보고: 쉬운 말 4줄 요약(바로 서비스로 넣을 것 / 사용자 세션 필요한 것 / 먼저 정할 1가지).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
