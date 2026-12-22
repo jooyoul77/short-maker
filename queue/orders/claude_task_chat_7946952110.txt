@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #7946952110에서 접수)
+
+[실험·무인DR] UrBackup Client VMware VNC(127.0.0.1) 활성화 + 파이썬 VNC GRUB Enter 자동 진입 (주열님 승인 #89871)
+
+- **배경**: Win32 클릭+Enter는 VMware `Ctrl+G` 입력 Grab 때문에 차단됨(`#7946886451`). 테스트 VM이므로 **`.vmx`에 로컬 VNC(`127.0.0.1`)를 켜서 진짜 손 0번 GRUB 진입**을 검증합니다.
+- **절차 (`Client` VM만 대상, `Server` VM·다른 창·호스트 네트워크 절대 변경 금지)**:
+  1. `Client` VM `.vmx` 경로 확인 및 원본 `.vmx.bak` 백업.
+  2. `vmrun stop` (hard) → `.vmx`에 로컬 전용 VNC 추가: `RemoteDisplay.vnc.enabled = "TRUE"`, `RemoteDisplay.vnc.ip = "127.0.0.1"`, `RemoteDisplay.vnc.port = "5905"` (포트 충돌 시 빈 로컬 포트 사용, 비밀번호 없이 **loopback 전용**).
+  3. `vmrun start` (기존 `Restore Stick 2.6.0 ISO` 연결 유지) → 15~25초 대기 후 파이썬 RFB/VNC 클라이언트로(표준 라이브러리/경량 스크립트 또는 `vncdotool`) **화면 캡처 → `Return` 키 전송 → 30~60초 대기 → 재캡처(`docs/reports/urbackup_manual/s4_02_restore_menu.png`)**.
+  4. **보고**: 무료/로컬 LLM이 **성공 여부 + 현재 부팅 화면/메뉴 3줄 요약** 보고.
+- **안전선**: 디스크 포맷 / 파티션 덮어쓰기 / 최종 `Restore` 확정 키는 누르지 말고 **서버(`192.168.96.129`) 또는 디스크 선택 화면에서 멈추고 스크린샷+옵션 보고**.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
