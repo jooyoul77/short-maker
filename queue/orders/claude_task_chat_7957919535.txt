@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #7957919535에서 접수)
+
+[`free_llm_routing.md` 기반 역할·능력별 무료 모델 라우터 코드 튜닝 (`Test`)] (주열님 지시 #91522)
+
+- **원칙**: 닥치는 대로 Fallback 금지! **`docs/specs/free_llm_routing.md`(`#7957719998`) 기준**, 작업 유형(`task_type`)별로 **가장 잘 맞고 빠른 모델에만 배정**하도록 기존 LLM 게이트웨이/라우터(`ai_gateway/` 또는 `studio/gemini_text.py` 연동부)를 `Test` 환경에서 정밀 튜닝.
+- **필수 역할 매핑 (`task_type`)**:
+  - `log_summary` / `classify` / `html_fill` / `tone_scrub` → **로컬 `Ollama` 우선** (`0원/무제한`, 긴 추론 제외)
+  - `fast_extract` / `json_schema` / `table_draft` / `meta_gen` → **`gemini-3.5-flash-lite` (`KEY_1` → `429` 시 `KEY_2` 자동 회전, `~1.2초`)**
+  - `parallel_assist` / `draft_alt` → **`Groq` / `OpenRouter(:free)` / `NVIDIA NIM`** (`45s` 타임아웃 + `MAX_TOKENS` 2회 연속 **30분 서킷브레이커 스킵**)
+  - `escalate_design` / `pinpoint_debug` → **`needs_escalation: true` 플래그만 반환**(클로드 자동 호출 금지!)
+- **산출물·검증**: ① 변경 최소 diff (`Prod` 미반영, 스위치 `USE_TYPED_ROUTER=1` 기본 꺼짐 → **1초 롤백!**), ② `task_type`별 라우팅 + `429` 회전 + 서킷브레이커 단위 테스트 통과 결과, ③ 모델별 **평균 응답시간/실패율 요약 로그** 1줄 포맷 확인.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
