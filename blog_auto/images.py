@@ -216,7 +216,11 @@ def build(out_dir: Path, draft: dict, facts: dict, n_target: int, layout: list[s
     made: dict[str, Path] = {}
     title, kw = draft.get("title", ""), draft.get("keyword", "")
     cover = out_dir / "cover.jpg"
-    c = comfy(cover, f"clean flat-lay product photo for {kw}, soft light, no text") if comfy else None
+    from . import parity
+    sensitive = parity.is_sensitive(title, kw, draft.get("body_markdown", "")[:300])
+    if sensitive:   # 민감 소재(화폐·국기·로고·인물): AI 그림 금지 → 실측 카드로 대체
+        warnings.append("sensitive_ai_blocked")
+    c = comfy(cover, f"clean flat-lay product photo for {kw}, soft light, no text") if comfy and not sensitive else None
     if not c:
         c = typo_card(cover, title, facts.get("day", ""), seed)
         warnings.append("cover_typo_fallback")
@@ -311,3 +315,44 @@ def econ_charts(out_dir: Path, rows: list[list]) -> list[Path]:
         plt.close(fig)
         outs.append(out_dir / name)
     return outs
+
+
+def compare_card(path: Path, title: str, rows: list[list], width: int = 1080) -> Path:
+    """실측 비교표 카드(Pillow). 민감 소재에서 AI 그림 대신 쓴다."""
+    path = Path(path)
+    tp = table_png(path.with_name(path.stem + "_t.png"), rows, width)
+    t = Image.open(tp).convert("RGB")
+    head = 90
+    img = Image.new("RGB", (t.width, t.height + head), "white")
+    d = ImageDraw.Draw(img)
+    d.text((30, 25), title[:40], fill="#1f4e79", font=font(40, True))
+    img.paste(t, (0, head))
+    img.save(path)
+    Path(tp).unlink(missing_ok=True)
+    return path
+
+
+def checklist_card(path: Path, title: str, items: list[str], size=(1080, 0)) -> Path:
+    path = Path(path)
+    h = 130 + 80 * max(1, len(items))
+    img = Image.new("RGB", (size[0] or 1080, h), "white")
+    d = ImageDraw.Draw(img)
+    d.text((30, 30), title[:40], fill="#1f4e79", font=font(40, True))
+    for i, it in enumerate(items):
+        y = 120 + 80 * i
+        d.rectangle([30, y, 70, y + 40], outline="#1f4e79", width=3)
+        d.text((95, y), str(it)[:36], fill="#222", font=font(34))
+    img.save(path)
+    return path
+
+
+def contact_sheet(path: Path, imgs: list, thumb: int = 360, cols: int = 3) -> Path:
+    path = Path(path)
+    ims = [Image.open(p).convert("RGB") for p in imgs] or [Image.new("RGB", (thumb, thumb), "#ddd")]
+    rows = (len(ims) + cols - 1) // cols
+    sheet = Image.new("RGB", (cols * thumb, rows * thumb), "white")
+    for i, im_ in enumerate(ims):
+        im_.thumbnail((thumb - 10, thumb - 10))
+        sheet.paste(im_, ((i % cols) * thumb + 5, (i // cols) * thumb + 5))
+    sheet.save(path)
+    return path

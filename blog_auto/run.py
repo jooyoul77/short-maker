@@ -15,6 +15,7 @@ from pathlib import Path
 
 from studio import alerts
 from studio.tools import blog_seo_gate, blogger_indexing
+from . import parity
 from . import (alert, checks, circuit, config, draft as draft_mod, facts as facts_mod, feedback, guard, images, inventory,
                index_check, keywords, ledger, local_review, publish_blogger, publish_naver, slots)
 
@@ -265,6 +266,14 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
             keyword, facts = alt, _facts(alt)
             entry["keyword"] = keyword
     entry["warnings"] += facts["warnings"]
+    if _parity_on() and asg["kind"] in ("info", "econ"):   # 경제 동일 기준: 1차 자료 수집 선행 게이트(Test, BLOG_PARITY=1)
+        parity.collect_axes(facts, "fx" if re.search(r"환율|환전", keyword) else "econ", keyword,
+                            deps.get("grounder", facts_mod.gemini_grounded))
+        th = parity.facts_thin(facts, "fx" if re.search(r"환율|환전", keyword) else "econ")
+        if th["thin"]:
+            entry["warnings"].append("facts_thin")
+            log(f"facts_thin 채운 축 {th['filled']}/{th['need']} → 초안 생성 차단")
+            return end("facts_failed", "facts_failed", f"자료 축 {th['filled']}/{th['need']}")
     if asg["revenue"] and not facts["products"]:
         asg.update(revenue=False, degraded=True, kind="info", chars=slots.INFO_CHARS)
         entry["warnings"].append("revenue_degraded_to_info")
@@ -422,6 +431,10 @@ def _front_matter(path: Path) -> dict:
     return out
 
 
+def _parity_on() -> bool:
+    return config.get_env("BLOG_PARITY", "0") == "1"
+
+
 def approve_slot(slot: str, day: str, now: datetime, *, deps: dict | None = None) -> dict:
     """#399 컨펌 후 발행: 이미 만들어 둔 초안(manuscript.md)을 **그대로** 1회 발행한다.
 
@@ -435,6 +448,11 @@ def approve_slot(slot: str, day: str, now: datetime, *, deps: dict | None = None
              "warnings": [], "preview": str(ms)}
     if not ms.exists():
         entry["error"] = f"원고 없음: {ms}"
+        return entry
+    gate = parity.approve_gate(ms.parent)   # 컨펌 패키지 요구 글은 시안 사인 전 발행 금지
+    if not gate["ok"]:
+        entry["error"] = f"컨펌 게이트: {gate['reason']}"
+        entry["error_code"] = "confirm_required"
         return entry
     meta = _front_matter(ms)
     title = meta.get("title") or ms.parent.name

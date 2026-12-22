@@ -24,3 +24,8 @@
 
 ## 샘플
 `output/blog_auto/test_vn_fx/` — `draft.md`(재작성 초안) · `card_vn_fx.png`(비교 카드). 발행·기존 글 수정 없음.
+
+## 구현 상태 (Test, 2026-12-22)
+- `blog_auto/parity.py` 신규(축 수집·thin 게이트·6단/BASIS/ACTIONTABLE 검사·민감 차단·위젯·컨펌 패키지·approve 게이트), `images.py` 카드 3종·민감 시 ComfyUI 차단, `run.py` 게이트(`BLOG_PARITY=1` 일 때만, 기본 꺼짐)·approve 사인 요구.
+- 컨펌 패키지는 `parity.build_confirm_package` 로 만들고 `parity.sign` 전엔 `--approve` 거부. Prod 반영·기존 글 수정 없음.
+- 남은 것: 초안 단계에서 새 검사를 `checks` 결과에 연결, 패키지 생성 호출 연결(Prod 반영 전 주열님 확인).
