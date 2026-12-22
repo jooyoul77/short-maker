@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #7945484883에서 접수)
+
+[1순위·색인/blog_auto] 구글 색인 0/46 기술 점검 + blog_auto 6단/비교표 출력 강제 Test (주열님 승인 #89577)
+
+- **배경**: 클로드 냉정 진단(`#7945076825`)의 **1순위**를 주열님이 바로 착수 승인하셨습니다.
+- **범위 (기존 발행 글 무단 수정·삭제 금지, Prod 반영 전 보고)**:
+  1. **`infra-tech-kr.blogspot.com` 기술 점검**: `robots.txt`, `sitemap.xml`(HTTP 상태·URL 수·갱신일), 최신 글 3편의 `meta robots(noindex)`, `rel=canonical`, 모바일 `?m=1` 리디렉션 점검. 막힌 항목이 있으면 **원인·정확한 수정 위치(Blogger 설정/테마)**를 3줄로 보고.
+  2. **`blog_auto` 초안 프롬프트 강화 (`Test`)**: `parity.py`가 반려한 **6단 소제목 + 비교표** 출력을 초안 프롬프트에서 강제하도록 수정 → `BLOG_PARITY=1` 드라이런 1회 실행(`parity_report.json` PASS 확인, **발행 금지**).
+  3. **네이버 `MISSING 5` 정리**: 최근 `MISSING` 5편 목록(제목·URL·작성일·외부링크/AI이미지 유무)과 **safe 모드(`외부 링크 0개 · 실측 그래프 + 비교표`) 재도전 기준 체크리스트** 5줄 보고.
+- **원칙**: 코드 변경은 `Test`에서만, 테스트 통과·드라이런 결과 보고 후 `Prod` 승격은 주열님 1탭 확인. `git push` 전 `queue/state.json` 등 런타임 파일 제외.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
