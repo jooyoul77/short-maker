@@ -16,4 +16,10 @@ Client VM 설정 → CD/DVD → Use ISO image file 에 이 ISO 를 지정하고 
 <li>'Restore' 를 누르면 <b>대상 디스크 내용이 전부 덮어써집니다.</b> 끝나면 ISO 를 빼고 재부팅합니다.</li></ol>
 <p class="warn">이 단계는 아직 실행하지 않았습니다. 주열님 확인 뒤에만 진행합니다.</p></section><section><h2>6. 막힐 때</h2><ul><li>Client 가 Offline: Client 의 UrBackupClientBackend 서비스·방화벽(포트 35621-35623) 확인.</li>
 <li>이미지 백업이 시작 안 됨: Image Backups 탭의 볼륨 글자가 <code>C</code> 인지, 이미지 주기가 비활성화가 아닌지 확인.</li>
-<li>Server 여유 공간 부족: 옛 이미지를 Delete → Delete now 로 지우고 다시 시도.</li></ul></section></html>
+<li>Server 여유 공간 부족: 옛 이미지를 Delete → Delete now 로 지우고 다시 시도.</li></ul></section><section><h2>7. 복구 부팅 테스트 (2026-12-22)</h2><ul>
+<li>Restore Stick 2.6.0 ISO 를 <code>D:\urbackuptest\</code> 로 이동, Client CD-ROM 에 마운트(원본 .vmx 는 <code>client.vmx.bak_pre_restore</code> 로 백업).</li>
+<li>복구 표식: Client <code>C:\AFTER_BACKUP_WILL_DISAPPEAR.txt</code> 생성(백업 이후). 복구 후 이 파일이 사라지면 롤백 성공.</li>
+<li>부팅 순서를 CD 우선으로 바꿔 <b>UrBackup Restore GRUB 메뉴</b>까지 확인했습니다.</li>
+<li class="warn">이후 복구 메뉴(서버 접속·디스크 선택)는 VM 콘솔 키 입력이 필요해 자동 진행하지 않았습니다. 실제 복구와 표식 검증은 미실시.</li></ul>
+<p><img src="s4_01_restore_grub.png" style="max-width:100%"></p></section>
+</html>
