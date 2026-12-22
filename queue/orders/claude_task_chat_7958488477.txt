@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #7958488477에서 접수)
+
+[후순위 1 — MBuild 3D 소품 1호기: 한국형 옛날 가로등 v1 + 4방향 검수] (주열님 승인 #91634)
+
+- 선행 작업(#7958199525, #7958237384, #7958285233) 완료 후 순차 진행. GPU 단일 락 준수, 임시 파일은 D:\_scratch\mbuild_lamp_v1\ 에만 생성!
+- 수행 (기존 Blender Python + blender-prop-pbr-lod SKILL 재사용, Tripo/Meshy 금지):
+  1. 한국형 옛날 가로등(주철 기둥·받침대·곡선 암·갓·전구·유리) v1 제작.
+  2. 4방향(정면/우측/후면/좌측) 검수 시트 1장 + 와이어/트라이앵글 수 요약 생성.
+  3. 실패·개선 포인트 3줄을 전용 SKILL 로그에 기록 (대량 제작 금지, v1 1회만!).
+- 산출물: D:\shorts_preview\mbuild_korean_lamp_v1_sheet.png + 텔레그램 발송.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
