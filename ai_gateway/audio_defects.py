@@ -149,7 +149,108 @@ def abrupt_cuts(x: np.ndarray, sr: int) -> list[dict]:
     return out
 
 
-def audit_wav(path, bounds: list[float] | None = None, check_true_peak: bool = False) -> dict:
+# ── 컷 끝 고주파 스파이크(지칙) 게이트 + TTS 공용 말미 후처리 ─────────────────────────
+TAIL_WIN = 0.4            # 컷 끝에서 이만큼을 검사
+HF_CUT_HZ = 4000          # 고주파 기준
+HF_FRAME = 0.01           # 10ms 프레임
+HF_MIN_RMS = 0.08         # 고주파 RMS 절대 하한(이보다 작으면 스파이크 아님)
+HF_RATIO = 4.0            # 직전 본문 고주파 p90 의 몇 배면 급등인가
+TAIL_CLIP_N = 3           # 끝 0.4초에 |x|>=0.98 샘플이 이만큼이면 클리핑 스파이크
+TAIL_FADE_MS = 150        # TTS 공용 후처리 페이드아웃
+TAIL_PAD_SEC = 0.2        # TTS 공용 후처리 끝 무음 패딩
+
+
+def _hf_rms_frames(x: np.ndarray, sr: int) -> np.ndarray:
+    """4kHz 이상 성분만 남긴 신호의 10ms 프레임 RMS."""
+    if len(x) == 0:
+        return np.zeros(0)
+    X = np.fft.rfft(x)
+    X[np.fft.rfftfreq(len(x), 1 / sr) < HF_CUT_HZ] = 0
+    h = np.fft.irfft(X, len(x))
+    f = max(1, int(sr * HF_FRAME))
+    n = len(h) // f
+    return np.sqrt((h[: n * f].reshape(n, f) ** 2).mean(1)) if n else np.zeros(0)
+
+
+def tail_hf_spike(x: np.ndarray, sr: int, end: float | None = None) -> dict | None:
+    """컷 끝(end 초, 기본 파일 끝) 직전 0.4초의 고주파(>4kHz) 급등·클리핑 검출.
+    급등 시작 시각(초)과 사유를 돌려준다. 없으면 None. 직전 1.6초 본문의 고주파 p90 과 비교한다."""
+    e = len(x) if end is None else min(len(x), int(end * sr))
+    a = e - int(TAIL_WIN * sr)
+    if a < 0 or e - a < int(sr * 0.1):
+        return None
+    tail = x[a:e]
+    clip = int((np.abs(tail) >= 0.98).sum())
+    b0 = max(0, a - int(1.6 * sr))
+    body, f = x[b0:a], max(1, int(sr * HF_FRAME))
+    hb = _hf_rms_frames(body, sr)
+    rb = np.sqrt((body[: len(hb) * f].reshape(len(hb), f) ** 2).mean(1)) if len(hb) else np.zeros(0)
+    act = hb[rb > 0.01] if len(hb) else hb
+    ref = float(np.percentile(act, 90)) if len(act) else 0.0
+    thr = max(HF_MIN_RMS, HF_RATIO * ref)
+    ht = _hf_rms_frames(tail, sr)
+    hot = np.flatnonzero(ht > thr)
+    if len(hot) == 0 and clip < TAIL_CLIP_N:
+        return None
+    if len(hot):
+        k = int(hot[0])
+        while k > 0 and ht[k - 1] > thr * 0.4:     # 급등이 시작된 프레임까지 거슬러 올라감
+            k -= 1
+        t0 = (a + k * f) / sr
+        why = f"고주파 급등 {float(ht.max()):.3f} (본문 p90 {ref:.3f} 의 {ht.max() / max(ref, 1e-4):.1f}배)"
+    else:
+        t0 = (a + int(np.flatnonzero(np.abs(tail) >= 0.98)[0])) / sr
+        why = ""
+    if clip >= TAIL_CLIP_N:
+        why = (why + " " if why else "") + f"클리핑 샘플 {clip}개"
+    return {"t": round(t0, 3), "why": why, "hf_max": round(float(ht.max()) if len(ht) else 0, 4), "ref": round(ref, 4)}
+
+
+def tail_spike_issues(x: np.ndarray, sr: int, ends: list[float] | None = None) -> list[dict]:
+    """각 컷 끝(ends, 초; 기본 파일 끝)마다 tail_hf_spike 검사."""
+    out = []
+    for e in (ends or [len(x) / sr]):
+        r = tail_hf_spike(x, sr, e)
+        if r:
+            out.append({"end": round(e, 3), **r})
+    return out
+
+
+def finalize_tts_array(x: np.ndarray, sr: int, fade_ms: int = TAIL_FADE_MS, pad_s: float = TAIL_PAD_SEC,
+                       trim_noise: bool = True) -> np.ndarray:
+    """TTS 컷 공용 말미 후처리: 끝 고주파 노이즈 버스트 제거 → 끝 무음 정리 → fade_ms 페이드아웃 → pad_s 무음 패딩."""
+    y = np.asarray(x, dtype=np.float64).copy()
+    if len(y) == 0:
+        return y
+    def _strip(a):                                          # 끝 -50dB 이하 무음 제거
+        nz = np.flatnonzero(np.abs(a) > 10 ** (-50 / 20))
+        return a[: nz[-1] + 1] if len(nz) else a[:0]
+    y = _strip(y)
+    if trim_noise:
+        sp = tail_hf_spike(y, sr)
+        if sp is not None:
+            y = _strip(y[: int(sp["t"] * sr)])
+    f = min(len(y), int(sr * fade_ms / 1000))
+    if f:
+        y[-f:] *= np.linspace(1.0, 0.0, f)
+    return np.concatenate([y, np.zeros(int(sr * pad_s))])
+
+
+def finalize_wav(path, out=None, **kw) -> dict:
+    """wav 파일에 finalize_tts_array 적용(기본 제자리). 바뀐 길이 정보를 돌려준다."""
+    x, sr = read_mono(path)
+    y = finalize_tts_array(x, sr, **kw)
+    pcm = (np.clip(y, -1, 1) * 32767).astype("<i2").tobytes()
+    with wave.open(str(out or path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes(pcm)
+    return {"before_sec": round(len(x) / sr, 3), "after_sec": round(len(y) / sr, 3)}
+
+
+def audit_wav(path, bounds: list[float] | None = None, check_true_peak: bool = False,
+              cut_ends: list[float] | None = None) -> dict:
     """wav 한 개 점검. issues 가 비어 있으면 통과."""
     x, sr = read_mono(path)
     sat = saturation(x)
@@ -174,6 +275,10 @@ def audit_wav(path, bounds: list[float] | None = None, check_true_peak: bool = F
     if ab:
         info["abrupt_cuts"] = ab
         issues.append("페이드 없이 딱 끊김 " + ", ".join(f"{a['t']:.1f}s" for a in ab[:6]))
+    sp = tail_spike_issues(x, sr, cut_ends)
+    if sp:
+        info["tail_spikes"] = sp
+        issues.append("컷 끝 고주파 스파이크(지칙) " + ", ".join(f"{q['end']:.1f}s→{q['t']:.2f}s" for q in sp[:6]))
     if bounds:
         js = boundary_jumps(x, sr, bounds)
         if js:

@@ -50,6 +50,18 @@ def clone_batch(items, log):
         raise RuntimeError(f"Clone synthesis missing outputs: {missing}")
 
 
+def _finalize_outputs(items, log):
+    """공용 말미 후처리(150ms 페이드아웃 + 0.2s 무음 패딩 + 끝 노이즈 제거). wav 만, 실패해도 합성 결과는 유지."""
+    from ai_gateway import audio_defects as AD
+    for it in items:
+        p = Path(it["out"])
+        if p.suffix.lower() == ".wav" and p.is_file():
+            try:
+                AD.finalize_wav(p)
+            except Exception as e:  # noqa: BLE001
+                log(f"말미 후처리 실패 {p.name}: {e}")
+
+
 def speak_batch(
     items,
     order=None,
@@ -61,11 +73,13 @@ def speak_batch(
     clone_fn = clone_fn or clone_batch
     try:
         gemini_fn(items, log)
+        _finalize_outputs(items, log)
         return {"engine": PRIMARY, "voice_id": GEMINI_VOICE, "count": len(items)}
     except Exception as e:
         log(f"Gemini synthesis failed: {e}")
         try:
             clone_fn(items, log)
+            _finalize_outputs(items, log)
             return {
                 "engine": CLONE,
                 "voice_id": CLONE_VOICE_ID,
