@@ -1,0 +1,12 @@
+# Cline 접근 제외 (비밀·불가침)
+*.env
+queue/
+chrome_youtube_profile/
+models_*/
+tts_venv/
+external_studios/
+kits/
+*token*
+*secret*
+ai_gateway/hard_rule_guard*
+tools/hard_rule_guard*
