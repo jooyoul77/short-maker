@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #7974420385에서 접수)
+
+[정기 프로세스 `Silent Failure(침묵 실패)` 전수 진단 + 최소 안전 수리] (주열님 지시 #93671)
+
+- **문제 패턴**: 자동화 프로세스가 실패하거나 멈춰도 **기록·알림이 안 남아 며칠 뒤에야 발견됨** (예: `blogger_0800` 6일 무기록, `inventory.json` `12-14` 이후 9일째 정지, `08:56` 큐 정체 경보).
+- **진단 대상 (전수 1표 정리)**:
+  1. Windows 작업 스케줄러 등록 항목 전체 (`shorts-*`, `blog_auto*`, `ref_*`, `point_*`, `watchdog*`) — **최근 실행 시각 · 종료 코드 · 출력/갱신 파일 최신 시각**.
+  2. 주요 상태 파일 freshness 점검 (`blog_auto/state/status.json`, `inventory.json`, `blogger_indexed.json`, `ref_summary_latest.md`, `worker_watchdog_latest.json`).
+  3. **`N시간 이상` 미갱신 시 텔레그램/GitHub 공용방으로 자동 1줄 경보** 쏘는 단일 헬스체크(`tools/freshness_check.py`) 설계·테스트 + `docs/reports/process_audit_20261223.md` 저장!
+- **안전 원칙**: 기존 실전 파이프라인 무단 중단/발행/삭제 금지! 먼저 표+핵심 수리만 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
