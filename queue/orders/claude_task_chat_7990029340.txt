@@ -1,0 +1,24 @@
+# 작업 (GitHub 채팅방 댓글 #7990029340에서 접수)
+
+VS Code용 무료/로컬 LLM 전용 코딩 비서(Claude Code 스타일) 세팅 (기존 대기열 맨 뒤)
+
+배경: 주열님이 VS Code 안에서 Claude Code처럼 대화하며 파일 수정·터미널 실행까지 맡길 수 있는 **무료/로컬 LLM 전용 코딩 비서**를 원하십니다. 유료 Claude 토큰 소모를 줄이기 위한 용도입니다.
+
+이미 집 PC에 있는 자산(중복 설치 금지, 실측 먼저):
+- `D:\ollama_models` (`qwen3:14b` / `my-coder`, `gemma4:12b` 등 실제 설치 목록 확인)
+- 기존 `.env` 의 무료 API 키 존재 여부만 확인 (키 값은 절대 출력·커밋 금지): `Gemini`, `Groq`, `OpenRouter`, `NVIDIA NIM`, `EXAONE`
+- `RTK 1.3.0`
+
+요구 사항:
+1. 현재 VS Code 설치 여부·확장 목록(`code --list-extensions`)과 Ollama 실행/모델 목록을 먼저 실측 확인.
+2. 무료·오픈소스 코딩 에이전트 확장 **1순위 1종 추천 + 격리 설치** (`Continue` 또는 `Cline` / `Roo Code` 중 파일 편집·터미널 승인 흐름이 Claude Code에 가장 가깝고 로컬 Ollama + OpenAI 호환 무료 API를 잘 지원하는 것으로 선택, 유료 구독 필요 없음).
+   - 기본 모델: 로컬 Ollama(`qwen3:14b` 등 실제 존재하는 코딩 최적 모델) **0원**
+   - 보조 무료 모델: 이미 등록된 무료 API(예: `Gemini 3.5 Flash Lite` / `Groq` / `OpenRouter` / `NVIDIA NIM`)를 환경변수 참조 방식으로만 연결 (하드코딩·키 노출 절대 금지)
+   - 안전 기본값: **파일 덮어쓰기·터미널 명령 실행 전 사용자 승인(auto-approve OFF)**, `hard_rule_guard`·`.env`·`secrets` 접근/수정 제외 안내 포함
+3. **실전 스모크 테스트 1회**: `Test/vscode_coder_smoke/` 임시 폴더에 간단한 Python 함수 + pytest 파일 생성→실행까지 로컬/무료 모델로 성공 확인(기존 본진 코드 수정 금지).
+4. 산출물:
+   - `docs/guides/vscode_free_coder_guide.md` (주열님이 바로 켜서 쓸 수 있는 1장 한글 가이드: 단축키, 모델 전환법, 첫 대화 예시 3개, 안 될 때 복구법)
+   - 기존 설정 파일 변경 전 반드시 `.bak_20261223` 백업 생성
+   - 완료 후 댓글 요약(실제 설치된 확장·연결된 모델명·테스트 결과) 보고. 원격 `git push` 막힘 시 로컬 커밋만 유지.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
