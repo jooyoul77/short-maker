@@ -13,8 +13,15 @@ _TTS = ("import sys,asyncio,edge_tts\n"
         "asyncio.run(edge_tts.Communicate(t,v,rate=r,pitch=p).save(o))\n")
 
 
-def build_filter(bass_db, clarity_db, metal_db, reverb_pct):
-    f = [f"equalizer=f=180:t=q:w=1:g={bass_db}",
+def build_filter(bass_db, clarity_db, metal_db, reverb_pct, dehuman=False, hp_hz=80, notch_db=-4.0, comp=0.5):
+    """dehuman=True: 탈기계음 체인 highpass + 5.5kHz 노치 + compand (뒤에 loudnorm -16)."""
+    f = []
+    if dehuman:
+        f.append(f"highpass=f={int(hp_hz)}")
+        f.append(f"equalizer=f=5500:t=q:w=2:g={notch_db}")
+        a = 0.3 * (1 - comp) + 0.05  # 압축 강할수록 attack 짧게
+        f.append(f"compand=attacks={a:.2f}:decays=0.3:points=-80/-80|-45/-{45 - 6 * comp:.1f}|-20/-{20 - 8 * comp:.1f}|0/-3:soft-knee=6:gain=0")
+    f += [f"equalizer=f=180:t=q:w=1:g={bass_db}",
          f"equalizer=f=3200:t=q:w=1:g={clarity_db}",
          f"equalizer=f=5500:t=q:w=2:g={metal_db}"]
     if reverb_pct > 0:
@@ -24,7 +31,7 @@ def build_filter(bass_db, clarity_db, metal_db, reverb_pct):
     return ",".join(f)
 
 
-def synth(text, voice, rate, pitch, bass, clarity, metal, reverb, out_path):
+def synth(text, voice, rate, pitch, bass, clarity, metal, reverb, out_path, **dh):
     out_path = Path(out_path)
     with tempfile.TemporaryDirectory() as td:
         raw = Path(td) / "raw.mp3"
@@ -32,7 +39,7 @@ def synth(text, voice, rate, pitch, bass, clarity, metal, reverb, out_path):
                            input=text.encode("utf-8"), capture_output=True, timeout=120)
         if r.returncode or not raw.exists():
             raise RuntimeError("TTS 실패: " + r.stderr.decode("utf-8", "ignore")[-300:])
-        r = subprocess.run(["ffmpeg", "-y", "-i", str(raw), "-af", build_filter(bass, clarity, metal, reverb),
+        r = subprocess.run(["ffmpeg", "-y", "-i", str(raw), "-af", build_filter(bass, clarity, metal, reverb, **dh),
                             "-ar", "44100", str(out_path)], capture_output=True, timeout=120)
         if r.returncode:
             raise RuntimeError("ffmpeg 실패: " + r.stderr.decode("utf-8", "ignore")[-300:])
