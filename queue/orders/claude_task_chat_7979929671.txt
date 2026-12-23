@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #7979929671에서 접수)
+
+**`S.6088 v4` (`script_v4.md`) 음성 더빙 선제작 + 텔레그램 `mp3` 발송!** (주열님 승인 #94995 `"왔네 컷 음성 입혀 보자"`, **영상 본 렌더·유튜브 업로드 금지!**)
+
+- **기준 대본**: `D:\shorts_preview\longform_s6088\script_v4.md` (커밋 `0462fc54`)
+- **성우**: 기존 검증 아나운서 **`econ_kshape_b` (`ko-kr-podcaster-4`)** 고정 + `loudnorm -16` · 무음 트림 · 숫자/약어 발음 점검 (`S.6088 · 331:0 · -4.57% · VEU · EUV · KF-21 · MASGA · ITAR · D+150`)!
+- **진행**: 컷별(`S00~S12`) 개별 `wav/mp3` 생성 → 합본 **`D:\shorts_preview\longform_s6088\s6088_v4_narration.mp3`** + **컷별 실제 초수 매니페스트(`s6088_v4_timings.json`)** 저장 → **텔레그램 발송!**
+- **발음 주의**: 실존 정치인 성대모사 금지 · 팩트 vs 분석/가능성 문장 구분 유지!
+- **참고(별건)**: 이전 커밋 `347d45af`의 `169MB chrome-headless-shell.exe`는 **이번 작업에서 건드리지 말고** 따로 승인 후 정리!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
