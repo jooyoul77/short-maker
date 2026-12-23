@@ -1,0 +1,20 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "blogger_20261223_blogger_s6088",
+ "kind": "blogger",
+ "host": "infra-tech-kr.blogspot.com",
+ "manuscript_html": "D:\\shorts-maker\\output\\blog_auto\\drafts\\20261223_blogger_s6088\\manuscript.html",
+ "html_sha256": "2323a9d399ddcce3a29f8aad23ded7050402790408d55a7f19a5d5efc9e384c0",
+ "manuscript_md": "D:\\shorts-maker\\output\\blog_auto\\drafts\\20261223_blogger_s6088\\manuscript.md",
+ "md_sha256": "23daafda0cd88bccdfc351295427f0d495ed4c97c4b582beb29da411cfc267bb",
+ "title": "美 칩통제 3법(S.6088), 한국 투자자·직장인이 확인할 3가지",
+ "slot": "blogger_s6088",
+ "day": "2026-12-23",
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "title": "美 칩통제 3법(S.6088), 한국 투자자·직장인이 확인할 3가지",
+  "checked_at": "2026-12-23T19:18:18"
+ },
+ "enqueued_at": "2026-12-23T19:18:18"
+}
