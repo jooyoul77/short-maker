@@ -638,7 +638,7 @@ def make_video():
         raise SystemExit("오디오 합성 실패: " + r.stderr[-500:])
     mp4 = os.path.join(OUT, "dark_fantasy_10s.mp4")
     r = sh(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", os.path.join(fr, "f_%04d.png"), "-i", wav,
-            "-vf", "vignette=PI/5,noise=alls=5:allf=t", "-c:v", "libx264", "-preset", "slow", "-crf", "16",
+            "-vf", "vignette=PI/5,noise=alls=2:allf=t", "-c:v", "libx264", "-preset", "slow", "-crf", "22",
             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", mp4])
     if r.returncode:
         raise SystemExit("인코딩 실패: " + r.stderr[-500:])
