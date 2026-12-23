@@ -626,7 +626,7 @@ def make_video():
            "[1]lowpass=f=430,highpass=f=35,tremolo=f=0.13:d=0.7,volume=1.4[wr];"
            "[wl][wr]join=inputs=2:channel_layout=stereo[wind];"
            "[2]volume=0.32[a];[3]volume=0.30[b];[4]volume=0.18[c];[5]volume=0.14[d];"
-           "[a][b][c][d]amix=inputs=4:normalize=0,tremolo=f=0.09:d=0.4,pan=stereo|c0=c0|c1=c0[drone];"
+           "[a][b][c][d]amix=inputs=4:normalize=0,tremolo=f=0.1:d=0.4,pan=stereo|c0=c0|c1=c0[drone];"
            "[wind][drone]amix=inputs=2:normalize=0,lowpass=f=1100,"
            "afade=t=in:d=1.8,afade=t=out:st=8.2:d=1.8,loudnorm=I=-22:TP=-3[o]")
     ins = []
