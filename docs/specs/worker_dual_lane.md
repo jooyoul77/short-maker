@@ -1,4 +1,4 @@
-# 워커 2트랙 병렬 (lane_main / lane_side)
+# 워커 2트랙 병렬 (lane_gpu 순차 / lane_side 병렬)
 
 상태: 라우터·타임아웃 헬퍼만 구현(`studio/lane_router.py`). 실전 워커 연동은 옵트인(미적용, pid 25752 무중단).
 
@@ -19,3 +19,10 @@
 `worker.lane_of` 위에 `lane_router.route` 를 호출해 side 면 `HEAVY_LOCK` 대신 별도 `SIDE_LOCK` 을 쓴다. 기존 heavy/code/light 락은 그대로.
 
 테스트: `tests/test_lane_router.py`
+
+## 실전 전환 (2026-12-24)
+- `lane_gpu`(= 옛 `lane_main`, 별칭 유지): Blender·Cycles·3D·TTS·qwen3·Applio·FFmpeg·Remotion·mp4·렌더·더빙·음성·성우 등 GPU 작업, 실전 경로·git. 동시 1개(`HEAVY_LOCK`).
+- `lane_side`: HTML·블로거·문서·조사·스크립트 수정·VS Code 세팅·중복글 삭제·코드 리뷰. `SIDE_LOCK` 으로 gpu 와 병렬 1개.
+- 키워드 충돌·모호 → `lane_gpu`. `worker.lane_of` 가 `side` 를 돌려주며 `WORKER_LANE_ROUTER=0` 이면 끈다.
+- 상태: `LOG_DIR/status.json` 의 `lane_gpu` / `lane_side` 각각 `{state, task, last, at}`.
+- 적용: 실행 중 워커는 건드리지 않는다. 다음 재시작 때 반영.

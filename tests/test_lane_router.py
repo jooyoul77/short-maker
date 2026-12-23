@@ -44,3 +44,24 @@ def test_run_with_timeout_ok_and_error():
     assert lr.run_with_timeout(lambda: 7, 1) == ("ok", 7)
     with pytest.raises(ZeroDivisionError):
         lr.run_with_timeout(lambda: 1 / 0, 1)
+
+
+@pytest.mark.parametrize("kw", ["blender", "Cycles", "3D", "TTS", "qwen3", "applio", "ffmpeg",
+                                "remotion", "mp4", "렌더", "더빙", "음성", "성우"])
+def test_gpu_keywords_force_gpu(kw):
+    assert lr.route(f"작업 {kw} 처리") == lr.LANE_GPU
+    assert lr.route(f"[독립] HTML 시안 {kw}") == lr.LANE_GPU      # 충돌 → gpu
+
+
+@pytest.mark.parametrize("t", ["HTML 시안 수정", "블로거 도구 점검", "문서 조사", "스크립트 수정",
+                               "VS Code 세팅", "중복글 삭제", "코드 리뷰"])
+def test_side_keywords(t):
+    assert lr.route(t) == lr.LANE_SIDE
+
+
+def test_side_word_loses_to_main_path():
+    assert lr.route("studio/worker.py 코드 리뷰") == lr.LANE_GPU
+
+
+def test_alias():
+    assert lr.LANE_MAIN == lr.LANE_GPU == "lane_gpu"

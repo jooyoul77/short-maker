@@ -1291,7 +1291,7 @@ def run_git_queue(files: list[tuple[str, bytes]], drive_q: Path | None, fh, brid
                 lane = lane_of(tf.name, data)
                 extra = {"lane": lane} if lane == "code" else {}
                 with lane_lock(lane):
-                    ok = process_task(mirror, tf, fh, light=bool(LIGHT_TASK_RE.search(tf.name)), result=st, **extra)
+                    ok = process_task(mirror, tf, fh, light=bool(LIGHT_TASK_RE.search(tf.name)) or lane == "side", result=st, **extra)
             except Exception as e:
                 if not st.get("executed"):
                     raise
@@ -1648,6 +1648,8 @@ CODE_TASK_RE = re.compile(r"_code_|code_only", re.I)          # 파일명
 LANE_HEADER_RE = re.compile(r"\A﻿?(?:[ \t]*\r?\n)*[ \t]*#[ \t]*lane:[ \t]*code[ \t]*(?:\r?\n|\Z)", re.I)
 
 CODE_LOCK = threading.Lock()                 # 코드 레인 전용. HEAVY_LOCK 과 별개다
+SIDE_LOCK = threading.Lock()                 # lane_side(가벼운 병렬 1개). HEAVY_LOCK(lane_gpu)과 별개다
+SIDE_LANE_ENABLED = os.environ.get("WORKER_LANE_ROUTER", "1").strip().lower() not in ("0", "off", "false")
 _LANE_ENV = str(os.environ.get("SHORTS_CODE_LANE", "")).strip()
 CODE_LANE_ENABLED = _LANE_ENV.lower() not in ("0", "off", "false")
 CODE_LANE_DIR = Path(_LANE_ENV if (_LANE_ENV and CODE_LANE_ENABLED) else (ROOT.parent / "shorts-maker-code-lane"))
@@ -1665,6 +1667,14 @@ def lane_of(name: str, data: bytes | None = None) -> str:
         return "code"
     if data and LANE_HEADER_RE.search(data[:4096].decode("utf-8-sig", "replace")):
         return "code"
+    if SIDE_LANE_ENABLED:
+        try:
+            from studio import lane_router
+            body = data[:4096].decode("utf-8-sig", "replace") if data else ""
+            if lane_router.route(body, name) == lane_router.LANE_SIDE:
+                return "side"        # 가벼운 작업: SIDE_LOCK 으로 lane_gpu(heavy)와 병렬 1개
+        except Exception:
+            pass
     return "heavy"
 
 
@@ -1672,6 +1682,8 @@ def lane_lock(lane: str):
     """light=락 없음, code=CODE_LOCK, heavy=HEAVY_LOCK (모듈 속성을 그때그때 읽는다)."""
     if lane == "light":
         return nullcontext()
+    if lane == "side":
+        return SIDE_LOCK
     return CODE_LOCK if lane == "code" else HEAVY_LOCK
 
 
@@ -1687,6 +1699,29 @@ def _lane_state_update(**kw) -> None:
     except (OSError, ValueError):
         cur = {}
     cur.update(kw, at=now())
+    try:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(cur, ensure_ascii=False, indent=1), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def lane_status_update(lane: str, state: str, task: str = "") -> None:
+    """LOG_DIR/status.json 에 lane_gpu / lane_side 상태를 각각 기록 (실패 무시)."""
+    p = LOG_DIR / "status.json"
+    try:
+        cur = json.loads(p.read_text(encoding="utf-8"))
+        if not isinstance(cur, dict):
+            cur = {}
+    except (OSError, ValueError):
+        cur = {}
+    ent = cur.get(lane) if isinstance(cur.get(lane), dict) else {}
+    ent.update(state=state, at=now())
+    if task:
+        ent["task"] = task if state == "running" else ent.get("task", "")
+        if state != "running":
+            ent["last"] = task
+    cur[lane] = ent
     try:
         LOG_DIR.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(cur, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -2183,9 +2218,20 @@ def main(argv=None) -> int:
             elif lane == "code":
                 with CODE_LOCK:
                     process_task(qq, tf, fh, lane="code")
+            elif lane == "side":
+                with SIDE_LOCK:
+                    lane_status_update("lane_side", "running", tf.name)
+                    try:
+                        process_task(qq, tf, fh, light=True)
+                    finally:
+                        lane_status_update("lane_side", "idle", tf.name)
             else:
                 with HEAVY_LOCK:
-                    process_task(qq, tf, fh)
+                    lane_status_update("lane_gpu", "running", tf.name)
+                    try:
+                        process_task(qq, tf, fh)
+                    finally:
+                        lane_status_update("lane_gpu", "idle", tf.name)
         except Exception as e:
             log(f"[멀티] task 스레드 오류 {tf.name}: {e}", fh)
         finally:
@@ -2224,7 +2270,7 @@ def main(argv=None) -> int:
     if not a.once:        # 예전 방식에서도 워치독이 볼 heartbeat 는 찍는다
         from studio.queue.heartbeat import Heartbeat
         from studio.queue.runner import Beater
-        hb_beater = Beater(Heartbeat(LOG_DIR / "heartbeat.json"), lambda: HEAVY_LOCK.locked() or CODE_LOCK.locked() or bool(inflight or inflight_d))
+        hb_beater = Beater(Heartbeat(LOG_DIR / "heartbeat.json"), lambda: HEAVY_LOCK.locked() or CODE_LOCK.locked() or SIDE_LOCK.locked() or bool(inflight or inflight_d))
         hb_beater.tick()
         hb_beater.start()
     try:
