@@ -1572,7 +1572,24 @@ def _max_turns_args(exe: str, light: bool) -> list[str]:
     return ["--max-turns", str(n)] if _supports_max_turns(exe) else []
 
 
-def claude_cmd(prompt: str | None = None, light: bool = False) -> list[str]:
+MODEL_OVERRIDE_FILE = Path(__file__).with_name("model_override.json")
+
+
+def model_override(task_name: str = "", text: str = "") -> str | None:
+    """한시적 모델 오버라이드. model_override.json {"model","expires"(ISO),"tasks":[이름/본문 키워드]}.
+    만료되면 자동으로 무시(=기본 sonnet 원복). 파일 삭제로도 즉시 원복."""
+    try:
+        d = json.loads(MODEL_OVERRIDE_FILE.read_text(encoding="utf-8-sig"))
+        from datetime import datetime
+        if datetime.now() > datetime.fromisoformat(d["expires"]):
+            return None
+        hay = f"{task_name}\n{text}"
+        return d["model"] if any(k in hay for k in d.get("tasks", [])) else None
+    except Exception:
+        return None
+
+
+def claude_cmd(prompt: str | None = None, light: bool = False, task_name: str = "", text: str = "") -> list[str]:
     exe = shutil.which("claude") or shutil.which("claude.cmd")
     if not exe:
         raise RuntimeError("claude CLI 를 찾지 못했습니다 (PATH 에 claude 가 있어야 합니다: npm i -g @anthropic-ai/claude-code).")
@@ -1589,6 +1606,10 @@ def claude_cmd(prompt: str | None = None, light: bool = False) -> list[str]:
             else:
                 log(f"[claude] light 모델 '{cand}' 사용 불가 - '{CLAUDE_DEFAULT_MODEL}' 로 폴백 "
                     f"(CLAUDE_BRIDGE_LIGHT_MODEL 로 변경)")
+        ov = None if light else model_override(task_name, text)
+        if ov:
+            args[args.index("--model") + 1] = ov
+            log(f"[claude] 한시적 모델 오버라이드: {ov} ({task_name})")
         args += (_max_turns_args(exe, light) + (["--output-format", "json"] if _supports_output_format(exe) else [])
                  + CLAUDE_ALLOWED_ARGS)
     return args if prompt is None else args + [prompt]
@@ -1982,7 +2003,7 @@ def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None 
         if lim:
             log(f"[claude] 한도 대기 중({lim.get('reset_hint') or '리셋 미상'}, ~{lim.get('until')}) — 백업으로 시작: {name}", fh)
         else:
-            cmd = claude_cmd(light=light)
+            cmd = claude_cmd(light=light, task_name=name, text=text)
             env = claude_env()
             if wt is not None:
                 env.update(SHORTS_LANE="code", SHORTS_MAIN_ROOT=str(ROOT), SHORTS_WORKTREE=str(wt),
