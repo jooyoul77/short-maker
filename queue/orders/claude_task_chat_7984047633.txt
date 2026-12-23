@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #7984047633에서 접수)
+
+**`한국형 신축 아파트 주방 3D v2` (`CC0 2K PBR + HDRI + 한국형 디테일 + 광원 3종`)!** (주열님 승인 #95824, **대기열 후순위!**)
+
+- **기반**: 방금 호평받은 `scripts/mbuild_apt_kitchen_real_v1.py` 구도 그대로 업그레이드! (`scripts/mbuild_apt_kitchen_real_v2.py`)
+- **핵심 업그레이드 3가지**:
+  1. **`Poly Haven` / `ambientCG` `CC0` 실제 `2K PBR` + 실내 `HDRI`** 적용 (세라믹 상판 · 포세린 타일 · 오크 우드 · 스테인리스 · 무광 화이트 도장) + 무료 주방·침실·소품 후보표 **`docs/reports/cc0_interior_assets_20261223.md`** 함께 저장!
+  2. **한국형 디테일**: `3구 인덕션` · **`상부장 하부 3000K 간접등`** · `거위목 수전` · `대형 통창` · 소품(`꽃 · 접시 · 머그컵 · 도마`)
+  3. **광원 3종 JSON 스위치**: `morning`(아침 자연광) · `afternoon`(오후 햇살) · `evening`(저녁 3000K 간접등 무드)
+- **산출물**: `광원 3종` 비교 시트 + `8초` `1080×1920` 실사 무빙 `mp4` → `D:\shorts_preview\mbuild_apt_kitchen_v2\` + **텔레그램 발송** · 작업 후 블렌더 종료(VRAM 반환)!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
