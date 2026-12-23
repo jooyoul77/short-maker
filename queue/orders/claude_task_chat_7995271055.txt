@@ -1,0 +1,15 @@
+# 작업 (GitHub 채팅방 댓글 #7995271055에서 접수)
+
+`WiseFrog` 유튜브 채널 전수 분석 → Blender 실전 스킬화 (`lane_side`, GPU 렌더 안 막게 별도 진행)
+
+- 사용자 원문 지시: "https://youtube.com/shorts/LWt88zvLx74 여기사이트를 학습하라고해줘.여기.이채널로들어가서.스킬을.다학습해보라고해"
+- 시작 영상: `WiseFrog` — `Now You Can Make a Perfect tablecloth with This Insane Hack!` (`https://www.youtube.com/watch?v=LWt88zvLx74`, 2026-03-09, 0:32)
+  - 핵심 레시피 요약: 테이블 `Collision` → 천 `Subdivide` → `Cloth Physics`(`Quality Steps` ↑, `Self-Collision` ON + `Distance` 아주 낮게) → `Bake` 후 드레이핑.
+- 수행 범위 (`@chanok10101` 스킬화 `#7991750260`과 동일한 형식):
+  1. `WiseFrog` 채널의 블렌더 쇼츠·영상 목록(공개 목록/자막 기준, 접근 가능한 전부) 수집.
+  2. 실전 팁별 **정확한 수치·모디파이어·노드·물리 설정**을 표로 정리 (`docs/reports/wisefrog_blender_recipes_20261223.md`).
+  3. 한국 신축 아파트 세트장(`주방`·`침실`·`욕실`·`거실`)과 `Cozy`/`MBuild` 소품에 바로 쓸 수 있는 **재사용 스킬** 작성 (`.claude/skills/blender-wisefrog-recipes/SKILL.md`).
+  4. **특히 천/식탁보·커튼·침구·쿠션·소품·질감** 레시피를 우선 정리하고, 기존 `blender-chanok-recipes`와 겹치는 항목은 하나로 병합하거나 상호 참조 표시.
+- 주의: `Blender` 본 렌더·GPU 점유 금지(문서/스킬화만). 완료 시 총 분석 편수 + 핵심 레시피 TOP 10 요약 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
