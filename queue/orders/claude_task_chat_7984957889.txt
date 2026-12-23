@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #7984957889에서 접수)
+
+**다크 판타지 오리지널 파이프라인 준비 (`Deckwardens`/숏필름 공용!)** (주열님 요청 #96057, **대기열 맨 후순위 · 기존 상용 IP/캐릭터 복제 금지!**)
+
+- **1. 다크 판타지 `CC0` `2K PBR` 팩 (`assets/cc0_dark_fantasy_pbr/`, 로컬 전용 + `manifest.json`만 git 기록!)**:
+  - `Poly Haven / ambientCG` **`CC0`** (녹슨 철 `rusted_iron` · 금간 석재 `cracked_stone` · 낡은 가죽 `worn_leather` · 젖은 흙/숯 `dark_ground` · 어두운 나무 `charred_wood`)
+  - `ComfyUI` 타일링(`seamless` + `Normal/Roughness` 자동 추출) **워크플로우 안내 1장** 포함!
+- **2. `Pixal3D / Trellis 2` (`MIT`, 0원) 공급망·`RTX 4070(12GB)` 실측 점검**:
+  - 공식 저장소 라이선스 확인 (`Hunyuan3D` 등 한국 제외 라이선스는 **절대 제외!**)
+  - `12GB VRAM`에서 실제 구동 가능한 양자화/옵션·필요 디스크 용량 보고서 **`docs/reports/dark_fantasy_3d_pipeline_20261223.md`** 작성!
+- **3. `Mixamo`(무료) 리깅·모션 연결 5단계 체크리스트** (`OBJ/FBX` → 자동 본 리깅 → 걷기/공격 다운로드 → `Blender` 임포트) 포함!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
