@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #7981752835에서 접수)
+
+**공식 편집 엔진 `OpenMontage` 1순위 확정 + `최신 신축 아파트 주방 3D 실사 1호기 (Cycles)`** (주열님 승인 #95379, **대기 중인 `S.6088 v4` 더빙 · `us3shock v3_fixed` · 워치독 오탐 수정 뒤 순차 실행!**)
+
+- **1. `OpenMontage` 공식 표준 문서화 (`docs/specs/openmontage_official_standard.md`)**
+  - 쇼츠(`9:16`)·롱폼(`16:9`) 모두 **`OpenMontage` (1순위, JSON/코드 자동화)** 고정, `ReelKit`은 디자인 레퍼런스 전용!
+  - `AGPL-3.0` 주의 1줄(내부/유튜브 렌더링용 OK, 외부 SaaS 배포 시 별도 검토) + `SFX 레고 20종`·`Apache ECharts`·`mapcast` 3층 연결 슬롯 표 정리!
+- **2. `최신 신축 아파트 주방 3D 실사 1호기` (`Cycles` PBR, `scripts/mbuild_apt_kitchen_real_v1.py`)**
+  - **구조**: 화이트 상부장 · 연그레이 세라믹 상판 · 아일랜드 · 하부 간접등 · 창문 자연광 (`RTX 4070 12GB` 최적화 `Cycles` + Denoiser)
+  - **모듈형 변주 스위치**: `소품 프리셋(꽃/접시/머그컵/도마)` + `색온도·톤 프리셋(화이트 웜톤 / 우드 내추럴 / 모던 그레이)` **JSON 스위치 1줄로 갈아 끼우기!**
+  - **산출물**: `화이트 웜톤` vs `우드 내추럴` 비교 시트 2장 + **`8초` 실사 카메라 무빙 `mp4`** → `D:\shorts_preview\mbuild_apt_kitchen_v1\` + **텔레그램 발송** · 작업 후 블렌더 종료(VRAM 반환)!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
