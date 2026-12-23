@@ -1,0 +1,10 @@
+{"spec":{"meta":{"aspect":"9:16","fps":30},"beats":[
+{"durationInFrames":90,"layers":[
+ {"element":"text","props":{"text":"US 3 shocks"},"style":{"role":"display"},"position":{"x":0.5,"y":0.15},"enter":{"anim":"wordStagger"}},
+ {"element":"barChart","props":{"data":[{"label":"2022","value":3.2},{"label":"2023","value":4.1},{"label":"2024","value":5.6},{"label":"2025","value":7.9}]},"position":{"x":0.5,"y":0.55},"enter":{"anim":"draw"}}]},
+{"durationInFrames":90,"layers":[
+ {"element":"counter","props":{"from":0,"to":7.9,"suffix":"%","decimals":1},"position":{"x":0.5,"y":0.45},"enter":{"anim":"spring"}},
+ {"element":"text","props":{"text":"Inflation, annual"},"style":{"role":"muted"},"position":{"x":0.5,"y":0.65},"enter":{"anim":"fade"}}]},
+{"durationInFrames":90,"layers":[
+ {"element":"lineChart","props":{"data":[{"label":"Q1","value":1},{"label":"Q2","value":3},{"label":"Q3","value":2},{"label":"Q4","value":6}]},"position":{"x":0.5,"y":0.5},"enter":{"anim":"draw"}}]}
+]}}
