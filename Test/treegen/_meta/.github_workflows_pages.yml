@@ -1,0 +1,163 @@
+name: TreeGen Studio
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Unit tests / ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node --test --test-shard=${{ matrix.shard }}/3 test/*.test.js
+
+  build:
+    name: Build and package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      checksums: ${{ steps.site.outputs.checksums }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run library:stats -- --check
+      - run: npm run build
+      - name: Test offline English prompts and GLB export
+        run: node test/tree-prompt-ui.js
+        env:
+          CHROME: /usr/bin/google-chrome
+      - name: Assemble the site and offline edition
+        id: site
+        run: |
+          npm run release:pack
+          echo "checksums=$(base64 -w0 dist/site/SHA256SUMS)" >> "$GITHUB_OUTPUT"
+      - run: npm run test:guide
+        env:
+          CHROME: google-chrome
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: dist/site
+
+  browser:
+    name: Browser / ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [editor, panels, scene, shader, paint, branches, roots, sprites, forest, gpu, trace, formats, bridge, models-1, models-2, models-3, models-4, models-5, models-6, models-7, models-8]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:${{ matrix.suite }}
+        env:
+          CHROME: google-chrome
+
+  deploy:
+    name: Publish to GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [unit, build, browser]
+    outputs:
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deployment
+      - name: Verify published files against the build
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          CHECKSUMS: ${{ needs.build.outputs.checksums }}
+        run: |
+          echo "$CHECKSUMS" | base64 --decode > SHA256SUMS
+          # Bypass stale cached copies during propagation.
+          while read -r hash file; do
+            mkdir -p "$(dirname "$file")"
+            url="${PAGE_URL%/}/${file#index.html}?v=$GITHUB_SHA"
+            for attempt in {1..6}; do
+              if curl -fsSL --max-time 30 "$url" -o "$file" && echo "$hash  $file" | sha256sum -c -; then
+                break
+              fi
+              sleep 5
+            done
+          done < SHA256SUMS
+          sha256sum --check SHA256SUMS
+
+  release:
+    name: Publish versioned downloads
+    needs: [build, deploy]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify release version and retrieve the exact deployed files
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.url }}
+          CHECKSUMS: ${{ needs.build.outputs.checksums }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          test "$(git log -1 --format=%s)" = "Release v$version"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          mkdir artifacts
+          cd artifacts
+          echo "$CHECKSUMS" | base64 --decode > SHA256SUMS
+          while read -r hash file; do
+            mkdir -p "$(dirname "$file")"
+            curl --retry 3 -fsSL --max-time 60 "${PAGE_URL%/}/${file#index.html}?v=$GITHUB_SHA" -o "$file"
+          done < SHA256SUMS
+          sha256sum --check SHA256SUMS
+          # Release users can verify the downloaded archives without the website.
+          sha256sum TreeGen*.zip "threejs-tree-gen-$version.tgz" > SHA256SUMS
+      - name: Create release from the verified commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Keep older entries in the repository changelog.
+          awk '/^# TreeGen Studio / && seen++ {exit} {print}' CHANGELOG.md > release-notes.md
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "TreeGen Studio v$VERSION" \
+            --notes-file release-notes.md artifacts/TreeGen*.zip "artifacts/threejs-tree-gen-$VERSION.tgz" artifacts/SHA256SUMS
