@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #7997732376에서 접수)
+
+`lymvista/DeskDive` 읽기 전용 보안·호환성 조사 (`lane_side`, **설치·실행 금지**)
+
+- 사용자 원문 지시: `https://youtube.com/shorts/C0Z8zji6LX8` → "dive 병렬로걸어줘"
+- 목적: 오늘 구글 블로거 중복글 삭제처럼 Playwright/DOM 자동 클릭이 안 먹는 Windows UI 상황에서 `DeskDive`(16~17MB Rust 단일 파일, MCP 연동)가 안전한 예비 수단이 될 수 있는지 검증.
+- 확인 항목:
+  1. **Windows 지원·실체·라이선스·보안성** (바이너리 직접 다운로드/실행 금지, 코드·릴리즈·이슈 읽기 전용 확인).
+  2. **안전 장치 실제 동작 여부**: 마우스/키보드 터치 시 즉시 정지, 위험 클릭 사람 확인 버튼(AI 우회 불가), 로컬 전용 처리 여부.
+  3. **활용 판정**: `Claude Code` MCP 연결 가능성 + 우리 `short-maker` 비상 UI(블로거 삭제 등) 도입 추천/보류 판정.
+- 산출물: `docs/reports/deskdive_eval_20261224.md` (3줄 요약 보고). **GPU·기존 환경 무간섭, 설치/실행 절대 금지.**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
