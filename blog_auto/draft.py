@@ -229,6 +229,12 @@ def _make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=loca
                                     chars=tuple(asg.get("chars") or (1300, 2000)))
         except Exception as e:       # 조립기 오류가 발행 파이프라인을 막지 않는다
             warnings.append(f"sectioned_error:{type(e).__name__}")
+    if (not draft and not safe and asg.get("revenue") and config.get_env("BLOG_SECTIONED_PRODUCT", "0") == "1"):
+        try:   # 상품/쿠팡 6단 전환 스토리 + 경쟁사 비교표(Test, 기본 꺼짐)
+            draft = sectioned.build_product(gen, system, facts_text(facts), str(facts.get("keyword") or keyword),
+                                            chars=tuple(asg.get("chars") or (1300, 2000)))
+        except Exception as e:
+            warnings.append(f"sectioned_product_error:{type(e).__name__}")
     if not draft:
         draft = _gen(gen, prompt)
     if not draft:

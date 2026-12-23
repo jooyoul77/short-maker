@@ -144,3 +144,118 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
             "tags": [str(t).lstrip("#").strip() for t in meta["tags"]], "faq": meta["faq"],
             "fact_used": meta.get("fact_used") if isinstance(meta.get("fact_used"), list) else [],
             "image_plan": ["cover", "table", "products", "scene", "gif"], "_assembled": "sectioned"}
+
+
+# ---- 상품/쿠팡 글 6단 전환 스토리 + 경쟁사 비교표 (주열님 #93537·#93546, Test·발행 금지) ----
+# 정보성 safe 모드 글은 이 경로를 타지 않는다(외부 링크 0 유지). 아래 함수는 링크를 만들지 않는다.
+PRODUCT_STORY = [   # (소제목, 왜 이 단락을 넣나, 칸 지시)
+    ("안 사면 불편한 점", "문제·손실: 안 사면 뭐가 불편한지 보여 줘 읽을 이유를 만든다", "안 사면 겪는 불편·손실을 생활 속 사례로(훅으로 시작)"),
+    ("고르는 기준", "아무거나 사면 왜 실패하는지 알려 선택 기준을 독자 머릿속에 심는다", "아무거나 사면 실패하는 이유와 확인할 기준 2~3가지(facts 근거)"),
+    ("경쟁 제품과 비교", "경쟁사 대비 왜 이 제품이 좋은지 1초 만에 보이게 한다(전환의 핵심)", "표(별도 칸)가 보여주는 차이를 말로 풀기. `비교`·`차이` 낱말 포함. facts 에 없는 경쟁 제품·수치 금지"),
+    ("우리 집에 두면", "생활 장면: 내 공간에 두는 모습을 그리게 해 구매 상상을 돕는다", "집·방에 두고 쓰는 장면. facts 밖 스펙 금지"),
+    ("솔직한 단점", "단점·주의점을 먼저 말해 광고 티를 빼고 신뢰를 산다", "단점·주의점을 솔직하게. 마지막 문단에 `다만`·`주의` 중 하나 포함"),
+    ("결론과 추천 대상", "결론·추천 대상: 누구에게 맞는지 정리해 마지막 행동(설명란·고정댓글 안내)으로 잇는다", "이런 분께 추천/비추천 정리. CTA 는 `설명란·고정댓글` 표현만, 링크·URL 쓰지 않는다"),
+]
+COMPARE_ROWS = ["가격대", "핵심 스펙", "장점", "단점", "추천 대상"]
+COMPARE_IDX = 2
+
+
+def reason_table_md() -> str:
+    """시안 파일에 넣는 `6단 스토리 — 왜 이 단락을 넣나?` 표 1장."""
+    rows = ["| 단 | 소제목 | 왜 이 단락을 넣나? |", "|---|---|---|"]
+    rows += [f"| {i} | {h} | {why} |" for i, (h, why, _) in enumerate(PRODUCT_STORY, 1)]
+    return "\n".join(rows)
+
+
+def _md_table(rows: list[list[str]]) -> str:
+    w = len(rows[0])
+    fix = [(r + [""] * w)[:w] for r in rows]
+    return "\n".join(["| " + " | ".join(fix[0]) + " |", "|" + "---|" * w] + ["| " + " | ".join(r) + " |" for r in fix[1:]])
+
+
+def product_preview_md(draft: dict) -> str:
+    """시안 미리보기: 이유 표 → 제목·훅 → 본문(비교 단락 뒤에 경쟁사 비교표 삽입). 링크 없음."""
+    body = draft["body_markdown"]
+    tbl = _md_table(draft["table_rows"])
+    mark = f"## {PRODUCT_STORY[COMPARE_IDX + 1][0]}"
+    body = body.replace(mark, tbl + "\n\n" + mark, 1) if mark in body else body + "\n\n" + tbl
+    return (f"# {draft['title']}\n\n> {draft['hook']}\n\n[시안·Test — 발행 금지]\n\n### 6단 스토리 — 왜 이 단락을 넣나?\n\n"
+            f"{reason_table_md()}\n\n---\n\n{body}\n")
+
+
+def build_product(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, int] = (1300, 2000), log=None) -> dict | None:
+    """상품/쿠팡 글 6단(문제→기준→경쟁사 비교표→장면→단점→결론). -> build 와 같은 모양 dict | None(폴백)."""
+    n = len(PRODUCT_STORY)
+    smin = math.ceil(int(chars[0]) * 1.12 / n)
+    smax = max(smin + 40, math.floor(int(chars[1]) * 0.9 / n))
+    base = (f"{system}\n\n[칸 단위 출력 — 위 시스템의 `출력은 JSON 하나` 형식·전체 글 구성 지시는 이번 요청에서 무시한다. "
+            f"문체·금지어·사실 규칙만 따르고, 맨 아래 `출력:` 에 적힌 JSON 모양 하나만 낸다. 링크·URL 은 쓰지 않는다]\n\n"
+            f"[facts]\n{facts_text}\n\n오늘 키워드: {keyword}\n")
+
+    def meta_ck(d):
+        t, tags, faq = str(d.get("title") or ""), d.get("tags"), d.get("faq")
+        if not t.strip() or len(t) > 100:
+            return "title 은 1~100자"
+        if not (isinstance(tags, list) and len(tags) == 5):
+            return "tags 는 정확히 5개"
+        if not (isinstance(faq, list) and len(faq) == 2 and all(isinstance(x, dict) and x.get("q") and x.get("a") for x in faq)):
+            return "faq 는 {q,a} 정확히 2개(답에 새 숫자 금지)"
+        return None if str(d.get("hook") or "").strip() else "hook 1문장 필요"
+
+    meta, err = _ask(gen, base + '글 전체 메타만 JSON 으로: {"title":"질문형 롱테일 제목","hook":"불편·손실 훅 1문장","tags":[5개],'
+                     '"faq":[{"q","a"},{"q","a"}],"fact_used":[{"value","basis":"official|calc|assumed","src"}]}', meta_ck, log)
+    if not meta:
+        return None
+    out, prior = [], ""
+    for h, _why, hint in PRODUCT_STORY:
+        def ck(d, h=h):
+            ps = _clean(d.get("paragraphs") or d.get("paragraph") or d.get("body_markdown") or d.get("body") or d.get("text") or d.get("content"))
+            d["paragraphs"] = ps
+            if len(ps) < 3:
+                return f"paragraphs 는 3문단 이상(지금 {len(ps)})"
+            c = _chars(ps)
+            if c < smin:
+                return f"이 칸 본문 {c}자 — {smin}자 이상으로 보강"
+            if re.search(r"https?://|www\.", " ".join(ps)):
+                return "링크·URL 금지"
+            bad = [w for w in BANNED if any(w in p for p in ps)]
+            return f"금지어 {bad[0]!r} 를 `~로`·`~덕분에`·`~줍니다` 같은 구어체로" if bad else None
+        prompt = (base + f"글 제목: {meta['title']}\n지금 쓸 칸: `## {h}` — {hint}.\n"
+                  f"{smin}~{smax}자(공백 포함), 문단 3개 이상, `~해요` 구어체. 앞 칸 요지: {prior or '(첫 칸)'}\n핵심 키워드 `{keyword}` 는 이 칸에 2회 이하. facts 에 없는 숫자·스펙은 쓰지 않는다.\n"
+                  '출력: {"paragraphs":["문단1","문단2","문단3"]} JSON 하나만. 소제목·표·불릿 기호는 넣지 않는다.')
+        d, err = _ask(gen, prompt, ck, log)
+        if not d:
+            if log:
+                log(f"sectioned(product) 실패 칸={h}: {err}")
+            return None
+        ps = _clean(d["paragraphs"])
+        out.append((h, ps))
+        prior = ps[0][:60]
+
+    def tbl_ck(d):
+        rows = d.get("table_rows")
+        if d.get("competitors_in_facts") is not True:
+            return "facts 에서 확인된 동급 경쟁 제품 1~2종이 없으면 만들지 않는다(competitors_in_facts=false → 비교표 불가). 확인된 경우만 true"
+        if not (isinstance(rows, list) and all(isinstance(r, list) for r in rows) and len(rows) >= len(COMPARE_ROWS) + 1):
+            return f"table_rows 는 머리글 + {'·'.join(COMPARE_ROWS)} 행"
+        if not all(3 <= len(r) <= 4 and all(str(c).strip() for r in rows for c in r) for r in rows):
+            return "머리글 `항목|추천 제품|경쟁 제품A(|경쟁 제품B)` 3~4칸, 빈 칸 금지(모르는 값은 `확인 필요`)"
+        labels = [str(r[0]) for r in rows[1:]]
+        miss = [x for x in COMPARE_ROWS if not any(x in l for l in labels)]
+        return f"행 항목 누락: {miss[0]}" if miss else None
+    tbl, err = _ask(gen, base + '`## 경쟁 제품과 비교` 아래 들어갈 경쟁사 비교표만. 실제 facts 에서 확인된 동급 경쟁 제품 1~2종 vs 추천 제품. 미확인 수치 창작 금지(모르면 `확인 필요`). '
+                    '{"competitors_in_facts":true,"table_rows":[["항목","추천 제품명","경쟁 제품A"],["가격대","..",".."],["핵심 스펙","..",".."],["장점","..",".."],["단점","..",".."],["추천 대상","..",".."]]} JSON 하나만.', tbl_ck, log)
+    if not tbl:
+        return None
+    hi, size = int(chars[1]), lambda: sum(len(h) + 5 + sum(len(p) + 2 for p in ps) for h, ps in out)
+    while size() > hi:
+        h, ps = max(out, key=lambda x: (len(x[1]), sum(map(len, x[1]))))
+        if len(ps) <= 3:
+            return None
+        ps.pop()
+    body = "\n\n".join(f"## {h}\n\n" + "\n\n".join(ps) for h, ps in out)
+    return {"title": str(meta["title"]).strip(), "keyword": keyword, "hook": str(meta["hook"]).strip(), "body_markdown": body,
+            "table_rows": [[str(c).strip() for c in r] for r in tbl["table_rows"]],
+            "tags": [str(t).lstrip("#").strip() for t in meta["tags"]], "faq": meta["faq"],
+            "fact_used": meta.get("fact_used") if isinstance(meta.get("fact_used"), list) else [],
+            "image_plan": ["cover", "table", "products", "scene", "gif"], "_assembled": "sectioned_product"}
