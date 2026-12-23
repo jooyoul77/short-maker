@@ -1,0 +1,2 @@
+{"date": "2026-12-23", "slot": "naver_1030", "state": "review_failed", "mode": "dry", "error_code": "review_failed", "chars": 848, "title": "김장양념추천 절임배추 20kg 기준 용량과 고르는 기준", "gen": "gemini", "at": "10:31:09", "report": "rendered\\blog_auto\\20261223_naver_1030_report.json"}
+{"date": "2026-12-23", "slot": "blogger_0800", "state": "review_failed", "mode": "dry", "error_code": "review_failed", "chars": 870, "title": "김장양념추천 고를 때 헷갈린다면? 국산 신안 새우젓 2kg 가격과 재료 팁", "gen": "gemini", "at": "10:34:52", "report": "rendered\\blog_auto\\20261223_blogger_0800_report.json"}
