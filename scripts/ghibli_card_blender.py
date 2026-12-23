@@ -267,6 +267,30 @@ def render(name, cams=None):
     sc.render.filepath = os.path.join(OUT, name); bpy.ops.render.render(write_still=True)
 
 
+
+def animate_breeze():
+    """6초(180f·30fps) 산들바람: 잎 카드 위상별 사인 흔들림 + 구름판 느린 수평 드리프트."""
+    sc.frame_start, sc.frame_end = 1, 180; sc.render.fps = 30
+    bpy.context.preferences.edit.keyframe_new_interpolation_type = "LINEAR"
+    sky0 = sky.location.x
+    for k, o in enumerate(o for o in CCARD.objects if o.name.startswith(("bush", "branch"))):
+        base = o.rotation_euler.copy(); ph = k * 1.37
+        amp = math.radians(3.5 if o.name.startswith("branch") else 1.5 + (k % 3) * 0.5)
+        per = (90, 60, 180)[k % 3]                      # 180 의 약수 -> 끝·처음 이음새 없음
+        for f in range(1, 181, 3):
+            t = 2 * math.pi * (f - 1) / per + ph
+            o.rotation_euler = (base.x + 0.25 * amp * math.sin(t * 0.5 + 1), base.y + amp * math.sin(t), base.z + 0.3 * amp * math.sin(t + .8))
+            o.keyframe_insert("rotation_euler", frame=f)
+    for f, x in ((1, sky0), (180, sky0 + 130 * 0.03)):   # 폭의 3% 천천히
+        sky.location.x = x; sky.keyframe_insert("location", index=0, frame=f)
+    os.makedirs(os.path.join(OUT, "breeze_frames"), exist_ok=True)   # 이 빌드엔 FFMPEG 없음 -> PNG 후 ffmpeg 인코딩
+    sc.render.filepath = os.path.join(OUT, "breeze_frames", "f_")
+    bpy.ops.render.render(animation=True)
+
+
+if "anim" in argv:
+    sc.eevee.taa_render_samples = 16
+    animate_breeze(); print("BLENDER_DONE"); sys.exit(0)
 render("raw_final.png")
 CCARD.hide_render = True; render("raw_3d_only.png"); CCARD.hide_render = False
 # 뷰포트식 배치도 (3/4 높은 시점)
