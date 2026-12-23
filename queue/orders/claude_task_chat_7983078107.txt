@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #7983078107에서 접수)
+
+**`Test/adb_point_helper/` 확장: 공폰 `adb` 초기 세팅 + `APK` 자동 배포 도구!** (주열님 지시 #95676, **대기열 맨 후순위 · 무료/로컬 LLM 코드 생성 우선, 클로드 토큰 최소화!**)
+
+- **목적**: 나중에 집에서 **서브 공폰** USB 연결만 하면 **APK 빌드 → `adb` 설치 → 로그 확인 → 수정 재배포** 루프를 **로컬/무료 LLM**이 돌릴 수 있게 준비!
+- **추가 파일 (기존 안전장치 100% 유지!)**:
+  1. `setup_platform_tools.py` — PC에 `adb`(Android Platform Tools) 설치 여부 점검 + 공식 Google URL 안내 (무단 다운로드/실행 금지!)
+  2. `deploy_apk.py` — **드라이런 기본(`--install` 명시 시만 설치)** · **메인 `Z 폴드7` 모델/시리얼 하드 차단** · `adb install -r` → `monkey`/앱 실행 → `logcat` 에러 20줄 수집 → JSON 요약!
+  3. `setup_phone_guide.md` — **공폰 세팅 5단계** (개발자 옵션 · USB 디버깅 · 화면 꺼짐 방지 · 배터리 최적화 해제 · 보안/로그인 확인)
+- **단위 테스트**: `adb` 미연결 PC 기준 `deploy_apk.py --dry-run` 및 **폴드7 차단 테스트** 통과!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
