@@ -1,0 +1,51 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>CC0 스와치 보드</title>
+<style>
+body{margin:0;font:13px sans-serif;background:#16171b;color:#e6e6e6;display:flex;height:100vh}
+#l{flex:1;overflow:auto;padding:10px}#r{width:380px;overflow:auto;padding:10px;background:#1e2026;border-left:1px solid #333}
+button,select,input,textarea{background:#2a2d35;color:#eee;border:1px solid #444;border-radius:4px;padding:4px 6px}
+button.on{background:#3b6ef5}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;margin-top:8px}
+.c{background:#22252c;border-radius:4px;padding:3px;cursor:pointer;border:2px solid transparent}.c.sel{border-color:#f5a623}
+.c img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#333}.c b{display:block;font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.s{border:1px dashed #555;margin:4px 0;padding:6px;border-radius:4px}.s.act{border-color:#f5a623}.s img{width:40px;height:40px;vertical-align:middle;object-fit:cover}
+textarea{width:100%;height:150px;box-sizing:border-box;font:11px monospace}small{color:#999}
+</style></head><body>
+<div id="l"><div id="cf"></div><div style="margin-top:6px"><input id="q" placeholder="검색" size="20"> <span id="ff"></span> <span id="kf"></span> <small id="n"></small></div><div class="g" id="g"></div></div>
+<div id="r"><h3 style="margin:0 0 6px">부위별 슬롯 <small>(슬롯 클릭 → 썸네일 클릭으로 꽂기)</small></h3><div id="slots"></div>
+<h4>불규칙 블렌딩</h4>
+<div>scale <input id="scale" type="number" value="1" step="0.1" style="width:60px"> <label><input id="rot" type="checkbox" checked> random_uv_rotate</label></div>
+<div>noise_mix(B 비율) <input id="mix" type="range" min="0" max="1" step="0.05" value="0.3"> <span id="mixv">0.3</span></div>
+<small>재질 B: 같은 슬롯에서 Shift+클릭</small>
+<h4>레시피</h4><button id="copy">1탭 JSON 레시피 복사</button> <button id="save">조합 저장</button> <button id="clr">비우기</button>
+<textarea id="out" readonly></textarea><h4>저장한 조합</h4><div id="saved"></div></div>
+<script>
+const CAT=/*__CATALOG__*/null;
+const SL=[["wall","벽"],["floor","바닥"],["top","상판"],["prop","가구/소품"],["sky","하늘/HDRI"]];
+let cat="all",feel="",q="",act="wall",rec={};
+const $=i=>document.getElementById(i),I={};CAT.items.forEach(x=>I[x.id]=x);
+function btns(el,list,get,set){el.innerHTML="";list.forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;b.className=get()==k?"on":"";b.onclick=()=>{set(get()==k&&k!==""&&el.id!="cf"?"":k);draw()};el.appendChild(b)})}
+function draw(){
+ btns($("cf"),[["all","전체"],...Object.entries(CAT.categories)],()=>cat,v=>cat=v||"all");
+ btns($("kf"),[["새것","새것"],["낡음","낡음"],["거침","거침"],["유광","유광"],["매트","매트"]],()=>feel,v=>feel=v);
+ btns($("ff"),[],()=>0,()=>0);
+ const L=CAT.items.filter(x=>(cat=="all"||x.cats.includes(cat))&&(!feel||x.feel.includes(feel))&&(!q||(x.name+" "+x.tags.join(" ")).toLowerCase().includes(q)));
+ $("n").textContent=L.length+" / "+CAT.count;
+ const sel=new Set(Object.values(rec).flatMap(s=>[s.a,s.b].filter(Boolean)));
+ $("g").innerHTML="";L.slice(0,300).forEach(x=>{const d=document.createElement("div");d.className="c"+(sel.has(x.id)?" sel":"");
+  d.innerHTML=`<img loading="lazy" src="${x.thumb}" onerror="this.style.opacity=.2"><b title="${x.name}">${x.name}</b><small>${x.src=="polyhaven"?"PH":"ACG"} ${x.kind}</small>`;
+  d.onclick=e=>{const s=rec[act]||(rec[act]={});if(e.shiftKey&&s.a)s.b=x.id;else{s.a=x.id;}draw()};$("g").appendChild(d)});
+ $("slots").innerHTML="";SL.forEach(([k,l])=>{const s=rec[k]||{},d=document.createElement("div");d.className="s"+(act==k?" act":"");
+  const th=id=>id?`<img src="${I[id].thumb}"> ${I[id].name}`:"—";
+  d.innerHTML=`<b>${l}</b> <button data-x="${k}">✕</button><br>A ${th(s.a)}<br>B ${th(s.b)}`;
+  d.onclick=e=>{if(e.target.dataset.x){delete rec[k]}else act=k;draw()};$("slots").appendChild(d)});
+ const R={version:1,blend:{scale:+$("scale").value,random_uv_rotate:$("rot").checked,noise_mix:+$("mix").value},slots:{}};
+ for(const k in rec){const s=rec[k];if(!s.a)continue;const o=i=>({asset_id:I[i].asset_id,source:I[i].src,kind:I[i].kind});R.slots[k]={a:o(s.a)};if(s.b)R.slots[k].b=o(s.b)}
+ $("out").value=JSON.stringify(R,null,2);$("mixv").textContent=$("mix").value;
+ const sv=JSON.parse(localStorage.cc0saved||"{}");$("saved").innerHTML="";
+ Object.keys(sv).forEach(n=>{const b=document.createElement("button");b.textContent=n;b.onclick=()=>{rec=sv[n].rec;$("scale").value=sv[n].scale;$("mix").value=sv[n].mix;draw()};$("saved").appendChild(b)});
+}
+$("q").oninput=e=>{q=e.target.value.toLowerCase();draw()};["scale","rot","mix"].forEach(i=>$(i).oninput=draw);
+$("copy").onclick=()=>{$("out").select();(navigator.clipboard?navigator.clipboard.writeText($("out").value):Promise.reject()).catch(()=>document.execCommand("copy"))};
+$("save").onclick=()=>{const n=prompt("조합 이름");if(!n)return;const sv=JSON.parse(localStorage.cc0saved||"{}");sv[n]={rec,scale:$("scale").value,mix:$("mix").value};localStorage.cc0saved=JSON.stringify(sv);draw()};
+$("clr").onclick=()=>{rec={};draw()};
+draw();
+</script></body></html>

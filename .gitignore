@@ -95,3 +95,6 @@ studio/.telegram_bridge_offset.json
 
 # Applio 격리 설치 (venv·모델·소스, 커밋 금지)
 Test/applio/
+
+# CC0 선택 다운로드(로컬 전용)
+assets/cc0_selected/
