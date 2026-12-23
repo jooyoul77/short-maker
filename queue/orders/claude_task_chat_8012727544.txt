@@ -1,0 +1,19 @@
+# 작업 (GitHub 채팅방 댓글 #8012727544에서 접수)
+
+`depth_pilot v3` 스틸 — **선명도·암부 대비·여백 보정** (`Ollama` `my-coder:latest`, 0원 · `mp4` 금지)
+
+- **배경/의도**: 주열님이 `v1_vs_v2_compare.jpg`를 직접 보시고 `v2`의 뿌연 느낌/선명도 저하와 테두리 여백 보정을 승인하셨습니다.
+- **로컬 LLM & GPU 규칙**:
+  - 코드 수정은 **`Ollama` `my-coder:latest` (0원)**가 우선 수행하고, `Blender 5` API 오류 등 막힌 부분만 Claude가 최소 줄 수 패치(보고에 정직 표기).
+  - Blender `Cycles+OptiX` 실행 전 **`Ollama` VRAM 완전 해제 (`keep_alive: 0`)**.
+- **수정 포인트 4가지 (`v2` 기준)**:
+  1. **선명도 복원 (Glare 축소)**: `Glare` (`Type='Fog Glow'`) `Threshold` 상향·`Mix` 대폭 축소해서 **창밖 햇빛 가장자리**에만 은은하게 남기기 (화면 전체 헤이즈 제거).
+  2. **암부(블랙) 대비 복원**: `AgX` 또는 `Color Balance`/커브로 들뜬 회색 블랙을 `original`에 가깝게 눌러 진한 우드 톤 복원.
+  3. **베이지 여백 & 윗단 어두운 띠 제거**: 카메라 살짝 줌인(또는 `Crop`/평면 스케일 보정)해서 화면 `100%` 채우기.
+  4. **미세 선명도 보강**: 원본 해상도 텍스처 매핑 확인 + 컴포지터 약한 `Sharpen` 1단(과샤픈 할로 금지) + `OIDN` 필요 시 완화.
+- **산출물/보고**:
+  - `v1`·`v2` 원본 유지하고 **`D:\shorts_preview\depth_pilot_v3\`**에 저장 (`original_vs_v2_vs_v3.jpg` + `depth_v3_hero.png`).
+  - `mp4`·업로드·발행 금지, 완료 후 VRAM 반환 확인 및 텔레그램 비교 시트 발송.
+  - 보고 필수: ① 실제 사용 모델명 ② `Ollama` 단독 수정 여부 ③ 렌더 시간·VRAM 피크.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
