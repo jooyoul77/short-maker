@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #7984664808에서 접수)
+
+**`Claude Code` 토큰 절약·버전 고정 2줄 적용!** (주열님 승인 #95977, `#7984461685` 진단 기반)
+
+- **적용 대상**: `Claude Code` 설정 파일 `env` (원본 `.bak_20261223` 백업 먼저 생성!)
+  1. **`DISABLE_AUTOUPDATER=1`** → 문제 버전(`2.1.351/352`) 자동 업데이트 차단 (`2.1.347` 유지!)
+  2. **`ENABLE_CLAUDEAI_MCP_SERVERS=false`** → 워커 매 호출마다 따라붙는 불필요한 `claude.ai` 커넥터 `9개` 제거 (`cache_write` 대폭 절감!)
+- **주의**: 기존 `AUTO_COMPACT_WINDOW` 등 다른 `env` 키는 절대 건드리지 말 것 · **적용 후 `claude --version` 확인 + `settings` diff 1줄 보고!**
+- *(혹시 `settings.json` 쓰기가 가드로 막히면 우회하지 말고 복붙 2줄 안내만 댓글 보고!)*
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
