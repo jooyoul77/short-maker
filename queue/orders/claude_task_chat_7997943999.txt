@@ -1,0 +1,15 @@
+# 작업 (GitHub 채팅방 댓글 #7997943999에서 접수)
+
+`Leonxlnx/cinetic` 연출 규칙 발췌 (`lane_side`, **통설치 금지 · 기존 `OpenMontage` 무변경**)
+
+- 사용자 원문 지시: `https://youtube.com/shorts/mSx8N49U5po` → "적용이필요한가?" → "그럼적용하자"
+- 안전·범위 원칙:
+  1. `github.com/Leonxlnx/cinetic` **읽기 전용** 확인 (라이선스·보안 점검 선행, 스킬 통설치/자동 훅 추가 금지).
+  2. 기존 `OpenMontage(Remotion)` · `qa_contract.json` · `ECharts` 파이프라인 덮어쓰기 금지.
+- 발췌 목표 (3가지만 딱 뽑기):
+  1. **음악 템포/에너지 피크에 맞춘 컷 전환 규칙** (타이밍·전환 원칙)
+  2. **렌더 후 자막/타이포그래피 간격·늘어남 자체 검수 & 수정 체크리스트**
+  3. **색감 팔레트 단어/JSON 1줄 스왑 구조** (`OpenMontage` / `S.6088` 다큐·경제 쇼츠 적용 방법)
+- 산출물: `docs/reports/cinetic_directing_rules_20261224.md` (기존 `S.6088`·쇼츠 적용 포인트 3줄 요약 보고).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
