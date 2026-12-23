@@ -1,0 +1,19 @@
+# 작업 (GitHub 채팅방 댓글 #7989634309에서 접수)
+
+오리지널 다크 판타지(고딕 성당·던전) 3D 10초 파일럿 (기존 대기열 맨 뒤)
+
+배경: #7989059621 에서 준비한 `assets/cc0_dark_fantasy_pbr/` (CC0 2K PBR 5종, 52MB)를 실제로 써서 영화 같은 다크 판타지 1컷을 시험합니다. (저작권 보호: 디아블로 등 기존 게임 고유 명칭·로고·캐릭터·아이콘 복제 금지, 100% 오리지널 고딕 성당·던전.)
+
+요구 사항:
+1. "한 골목 60m" 편법으로 가볍게 구성 (RTX 4070 Cycles + OptiX):
+   - 좌우 고딕 석조 기둥/아치 6~8쌍 + 제단/석조 계단 1개 (원경은 Volumetric Fog로 가림)
+   - `assets/cc0_dark_fantasy_pbr/` 의 젖은 석조·돌·녹슨 철·이끼 2K PBR 적용
+   - 2200K 촛불·화로 포인트 라이트(깜빡임 키프레임) + 차가운 달빛/창문 역광 대비 + 먼지/안개 볼류메트릭
+2. 결과물 저장: `D:\shorts_preview\dark_fantasy_pilot\`
+   - `still_hero.png` (1920x1080 고화질 스틸 1장)
+   - `sheet_4way.jpg` (와이드·로우앵글·제단 클로즈업·역광 실루엣 4컷 시트)
+   - `dark_fantasy_10s.mp4` (1920x1080, 30fps, 10초 느린 카메라 전진, 0원 자체 합성 저음 앰비언트/바람소리 포함)
+3. 완료 후 Blender 종료 및 VRAM 반환 확인, 스틸 + 시트 + mp4 텔레그램 발송, `docs/reports/` 또는 댓글에 1줄 요약 보고.
+4. 주의: 기존 `Test/` 대용량 파일 때문에 원격 `git push`가 거부되므로 스크립트(`scripts/mbuild_dark_fantasy_pilot.py`)는 로컬 커밋만 하고 보고. 외부 유료 에셋·API 사용 금지.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
