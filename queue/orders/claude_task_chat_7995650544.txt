@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #7995650544에서 접수)
+
+`CLI-Anything` · `Forma` 블렌더 관련 2종 읽기 전용 조사 (`lane_side`, 설치·실행 금지)
+
+- 사용자 원문 지시: `https://youtube.com/shorts/FlAXIGkhP0Q` — "블랜더기능만 조사"
+- 대상 2종 (AI씬 2026-12-07 TOP10 중 블렌더 관련만 추출):
+  1. **`HKUDS/CLI-Anything`** (6위) — 블렌더·OBS 등 GUI 프로그램을 AI가 CLI로 제어. 우리 기존 `Blender Python headless(--background --python)` / `Blender MCP` 대비 실제 이점·중복 여부·보안 위험(임의 파일 접근)·라이선스 확인.
+  2. **`wrong-nebula/forma`** (신인, 1.7MB AI용 3D 엔진, ★8,255/3일) — **신규 개인 저장소이므로 보안·실체·라이선스 검증 최우선.** 실제 Cycles급 PBR/HDRI/물리 시뮬/glTF 내보내기 지원 범위, `Blender` 대체가 아닌 **초고속 프리뷰/블로킹(Draft)** 용도로 쓸 가치 있는지 판정.
+- 안전 원칙: **설치·실행·기존 `Blender` 환경 변경 금지(읽기 전용 README/코드 확인 + 문서화만).**
+- 산출물: `docs/reports/blender_cli_forma_eval_20261223.md` (기존 `Blender headless/MCP`와 3자 비교표 + 도입/보류 판정). 완료 시 3줄 요약 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
