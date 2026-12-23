@@ -63,7 +63,7 @@ class Env:
         def fake_run(*a, **k):
             self.claude_calls.append(k.get("input"))
             return SimpleNamespace(returncode=1, stdout=out or LIMIT_JSON, stderr="")
-        monkeypatch.setattr(w.subprocess, "run", fake_run)
+        monkeypatch.setattr(w, "run_bounded", fake_run)
 
         def fake_fb(task, **k):
             self.fb_calls.append(task)

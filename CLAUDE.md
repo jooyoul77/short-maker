@@ -42,6 +42,7 @@
 ## 워커·테스트·비밀
 - 무인 워커 `studio/worker.py`: 일반 task `sonnet`(`CLAUDE_BRIDGE_MODEL`), `light` task `haiku`(`CLAUDE_BRIDGE_LIGHT_MODEL`). 턴 상한 `CLAUDE_MAX_TURNS`=50·`CLAUDE_LIGHT_MAX_TURNS`=15. `CLAUDE_BRIDGE_ARGS` 를 주면 인자를 통째로 대체. 진척 `shorts-queue/rendered/progress.json`(`check_progress.bat`).
 - 테스트(네트워크·GPU 불필요): `studio\.venv\Scripts\python.exe -m pytest tests`. 전체 스위트는 공통 뼈대를 고칠 때만, 평소엔 관련 1~2개 파일만. 셀프테스트 목록은 `docs/CLAUDE_DETAIL.md`.
+- **백그라운드 서버 기동 규칙(#93769)**: `streamlit run`·`voice_tuner` 등 오래 도는 서버는 `DETACHED_PROCESS|CREATE_NEW_PROCESS_GROUP` + stdout/stderr 를 로그 파일로 리다이렉션해서 띄운다(파이프를 열어 둔 채 두면 워커가 EOF 를 기다리며 정체 — 7972488447 82분 사례). 워커는 클로드를 임시 파일 출력(`worker.run_bounded`)으로 돌리고 1시간 경보·4시간 하드 타임아웃(프로세스 트리 종료)을 건다. 재시작은 `24_restart_worker.bat`(분리 실행, 5초 후 PID·state 출력, 에러 시에만 pause).
 - 불가침·커밋 금지: `studio/.env`·`queue/`(워커만 읽고 쓴다)·`chrome_youtube_profile/`·`models_*`·`tts_venv/`·`external_studios/`·`kits/`·토큰 파일. 값을 출력하지 않는다.
 - 2차선(#333): 코드 task 는 파일명에 `_code_`/`code_only`, 또는 지시서 **첫 줄** `# lane: code` → 별도 worktree(`D:\shorts-maker-code-lane`)에서 `CODE_LOCK` 으로 돈다(영상 렌더와 동시 실행 허용).
 - 코드 레인 지시서는 **커밋·push 하지 않는다** — 워커가 `git_push.lock` 안에서 대신 커밋·push 한다.

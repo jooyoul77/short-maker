@@ -1321,6 +1321,48 @@ def ensure_dirs_at(q: Path) -> None:
 BRIDGE_STATE = LOG_DIR / "bridge_seen.json"
 TASK_MAX_BYTES = 64 * 1024
 CLAUDE_TIMEOUT = 4 * 3600
+CLAUDE_WARN_SEC = 3600   # 단일 task 가 이 시간을 넘으면 경보 로그(하드 타임아웃은 CLAUDE_TIMEOUT)
+
+
+def run_bounded(cmd, *, input_text: str = "", timeout: float = CLAUDE_TIMEOUT, warn_after: float | None = None,
+                on_warn=None, **popen_kw) -> subprocess.CompletedProcess:
+    """클로드 자식 프로세스 실행 — 파이프 정체 방지(주열님 #93769).
+    stdout/stderr 를 파이프가 아닌 임시 파일로 받는다: 손자 프로세스(streamlit 등)가 핸들을 쥐고 있어도
+    EOF 를 기다리며 멈추지 않는다. 하드 타임아웃이면 프로세스 트리를 통째로 종료하고 TimeoutExpired.
+    """
+    with tempfile.TemporaryFile("w+b") as fo, tempfile.TemporaryFile("w+b") as fe:
+        p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=fo, stderr=fe, **popen_kw)
+        try:
+            if p.stdin:
+                try:
+                    p.stdin.write(input_text.encode("utf-8"))
+                    p.stdin.close()
+                except OSError:
+                    pass
+            t0 = time.time()
+            warned = False
+            while True:
+                try:
+                    p.wait(timeout=min(min(5.0, warn_after or 5.0), max(0.05, timeout - (time.time() - t0))))
+                    break
+                except subprocess.TimeoutExpired:
+                    el = time.time() - t0
+                    if warn_after and not warned and el >= warn_after:
+                        warned = True
+                        if on_warn:
+                            on_warn(el)
+                    if el >= timeout:
+                        raise
+        except subprocess.TimeoutExpired:
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True, creationflags=NOWIN)
+            p.kill()
+            p.wait()
+            raise
+        fo.seek(0)
+        fe.seek(0)
+        return subprocess.CompletedProcess(cmd, p.returncode, fo.read().decode("utf-8", "replace"),
+                                           fe.read().decode("utf-8", "replace"))
 QUEUE_TOKEN_FILE = Path("claude-oauth-token.txt")  # process_task 에서 shorts-queue 루트 기준으로 갱신
 # 무인 실행 권한: 필요한 도구만 허용 (바꾸려면 환경변수 CLAUDE_BRIDGE_ARGS 에 claude 인자를 통째로 지정)
 # 무인 워커 실행 인자: 일반 task=sonnet, light task=haiku (#169). CLAUDE_BRIDGE_MODEL·CLAUDE_BRIDGE_LIGHT_MODEL 로 바꾼다.
@@ -1912,8 +1954,9 @@ def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None 
                            GIT_PUSH_LOCK_FILE=str(gitlock.lock_path(ROOT)))
                 if LANE_VENV_PY.exists():
                     env["PATH"] = str(LANE_VENV_PY.parent) + os.pathsep + env.get("PATH", "")
-            r = subprocess.run(cmd, input=text, cwd=str(work), capture_output=True, text=True, encoding="utf-8",
-                               errors="replace", timeout=CLAUDE_TIMEOUT, env=env, creationflags=NOWIN)
+            r = run_bounded(cmd, input_text=text, timeout=CLAUDE_TIMEOUT, warn_after=CLAUDE_WARN_SEC,
+                            on_warn=lambda el: log(f"[경보] task {name} 가 {el/60:.0f}분째 실행 중 — 정체 의심(하드 타임아웃 {CLAUDE_TIMEOUT//3600}h)", fh),
+                            cwd=str(work), env=env, creationflags=NOWIN)
             result["rc"] = r.returncode
             out_text, meta = parse_claude_output(r.stdout)
             if fb_on and is_claude_limit(r.returncode, out_text, r.stderr, meta):

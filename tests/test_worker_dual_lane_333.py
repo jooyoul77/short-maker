@@ -296,7 +296,7 @@ def test_finalize_push_fail_keeps_task_ok(tmp_path, monkeypatch):
     monkeypatch.setattr(worker, "claude_env", lambda: {})
     monkeypatch.setattr(worker, "code_lane_prepare", lambda fh=None: tmp_path)
     monkeypatch.setattr(worker, "snapshot", lambda *a, **k: True)
-    monkeypatch.setattr(worker.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0, stdout="", stderr=""))
+    monkeypatch.setattr(worker, "run_bounded", lambda *a, **k: SimpleNamespace(returncode=0, stdout="", stderr=""))
     tf = tmp_path / "claude_task_1_code_x.txt"
     tf.write_text("do it", encoding="utf-8")
     st: dict = {}
