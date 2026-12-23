@@ -437,8 +437,7 @@ ss -ltnp | grep 5541'''),
     + fig("s2_01_server_before.png", "Settings → General → Server · 저장 경로 변경 전")
     + fig("s2_02_store_path.png", "Backup storage path 에 C:\\urbackup_store 입력")
     + fig("s2_03_store_saved.png", "Save 후 저장 완료 표시")
-    + miss("1단계", "서버 설치 마법사 화면과 설치 직후 Get-Service 출력")
-    + miss("1단계", "NAS·별도 디스크를 저장소로 지정한 Backup storage path 화면"),
+    ,
     ))
 PB.append('</section>')
 
@@ -459,8 +458,7 @@ urbackupsrv reset-admin'''),
     '<p>Users 표에 생성한 계정 행과 Rights 값 표시. Status 의 <code>No admin user created yet</code> 배너 소멸. 새 계정으로 로그인하면 상단 메뉴가 부여된 권한 범위만큼 표시됨.</p>',
     fig("09_settings_users.png", "Settings → Users · 계정 없음 상태와 Create user 버튼")
     + fig("01_status.png", "Status · No admin user created yet 경고 배너(계정 생성 전)")
-    + miss("2단계", "Users 의 Create user 입력 폼과 생성 직후 표")
-    + miss("2단계", "새 계정(admin01 · viewer01) 로그인 화면과 로그인 후 상단 메뉴"),
+    ,
     ))
 PB.append('</section>')
 
@@ -487,8 +485,7 @@ Get-Content C:\\ub_client_install.log -Tail 3              # Return value 1 = �
     fig("11_add_new_client.png", "Add new client · 수동 등록 두 가지 방식과 서버 식별자")
     + fig("s1_02_backups_before.png", "Backups → Client (ID: 1) · 서버에 등록된 클라이언트의 백업 이력")
     + fig("s1_01_status_before.png", "Status 클라이언트 표 · Client Online=Yes, 마지막 접속 12/22/26 17:09")
-    + miss("3단계", "클라이언트 설치 마법사와 .msi /qn 무인 설치 실행·종료 코드 화면")
-    + miss("3단계", "클라이언트 PC 에서 Get-Service UrBackupClientBackend 출력과 서비스 화면"),
+    + fig("s6_01_client_service.png", "클라이언트 PC · Get-Service UrBackupClientBackend = Running, UrBackup Client 2.5.32.0 설치 확인"),
     ))
 PB.append('</section>')
 
@@ -522,8 +519,8 @@ dir D:\\urbackuptest'''),
     + fig("s3_06_done.png", "Last activities · Full image backup 완료 12/22/26 17:12")
     + fig("s3_07_image_backups.png", "Backups → Client · Image backups C: 4.79 GB / ESP / SYSVOL")
     + fig("s3_08_status_after.png", "백업 후 Status 화면")
-    + miss("4단계", "C:\\urbackup_store 의 Client 폴더와 .vhdz 파일을 보여주는 dir 출력 또는 탐색기 화면")
-    + miss("4단계", "D:\\urbackuptest 폴더(Restore Stick ISO) 확인 화면"),
+    + fig("s6_02_server_store.png", "서버 · C:\\urbackup_store\\Client 폴더와 Image_*.vhdz 파일 목록")
+    + fig("s6_03_host_urbackuptest.png", "호스트 · D:\\urbackuptest 폴더(Restore Stick ISO 2.6.0)"),
     ))
 PB.append('</section>')
 
