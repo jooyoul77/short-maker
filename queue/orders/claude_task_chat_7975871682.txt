@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #7975871682에서 접수)
+
+[워커 `2트랙 병렬 실행` 설계 + 안전한 최소 구현 — `2x` 토큰 풀가동!] (주열님 승인 #93813)
+
+- **배경**: 현재 단일 순차 워커라 1건이 걸리면 `2x` 토큰이 `5%`밖에 안 돌아가고 전체 큐가 멈춤(`7972488447` 82분 정체 사례).
+- **요구 설계/구현 (`Test` 격리 · 실전 워커 `pid 25752` 무단 중단 금지!)**:
+  1. **레인 2분리**:
+     - `lane_main`: `D:\shorts-maker` 실전 코드 / 렌더 / `blog_auto` / `git commit·push` (기존처럼 **동시 1건 직렬 + git 락 유지**).
+     - `lane_side`: 독립 작업 (`D:\roblox-deck-survival\`, `D:\shorts_preview\` 단일 HTML 시안, 읽기 전용 진단·조사) — **`lane_main`과 동시 실행 가능!**
+  2. **자동 분기 규칙**: `[작업]` 본문에 `[독립]` 또는 대상 경로가 `D:\roblox-deck-survival\`·`docs/`·`D:\shorts_preview\`면 `lane_side`로 라우팅 (모호하면 안전하게 `lane_main`).
+  3. **공통 안전장치**: 단일 태스크 하드 타임아웃(기본 `25분`, 초과 시 `timeout` 기록 + 텔레그램 1줄 경보 후 다음 건 진행) + `quota_park` 공유 상태.
+- **완료 기준**: `docs/specs/worker_dual_lane.md` + `Test` 라우터/단위 테스트 `pytest` 통과 + `diff` 요약 3줄 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
