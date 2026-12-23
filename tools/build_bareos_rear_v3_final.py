@@ -363,7 +363,7 @@ echo 'status client=cli' | sudo bconsole
 # 연결 실패 시 양쪽 /etc/hosts 또는 DNS 호스트명 해석 점검"""),
  '<p>Clients 메뉴에서 목록에 <code>cli</code> 행이 보이고, 행의 상세 보기에서 Version·OS 정보가 채워지면 연동 성공. CLI 결과와 같은 시각에 WebUI를 열어 나란히 대조.</p>',
  fig("04_clients", "Clients 목록 : 등록된 클라이언트") + fig("04_clients_detail", "Client 상세 : 버전·OS 정보") +
- miss("3단계", "bconsole 의 status director / status client=cli 출력 캡처"))
+ fig("con_status_director", "bconsole : status director 출력") + fig("con_status_client", "bconsole : status client=cli 출력"))
 
 _s4 = row4(
  "FileSet·Pool·Job·Schedule을 구성하고 백업을 실행한 뒤 진행·결과를 CLI와 WebUI로 확인",
@@ -380,7 +380,7 @@ echo 'list joblog jobid=<번호>' | sudo bconsole
 echo 'messages' | sudo bconsole"""),
  '<p><b>Dashboard</b> 최근 24시간 집계, <b>Jobs</b> 목록의 Status(Running → Successful), <b>Timeline</b>의 실행 구간, 행의 상세 보기에서 로그 마지막 줄 <code>Termination: Backup OK</code> 확인.</p>',
  fig("01_dashboard", "Dashboard : 24시간 작업 집계") + fig("02_jobs", "Jobs 목록 : 상태 컬럼") + fig("02_jobs_timeline", "Jobs · Timeline : 실행 시간축") + fig("02_jobs_detail", "Job 상세 : 요약과 로그") +
- miss("4단계", "bconsole 의 status director / list jobs / list joblog 출력 캡처"))
+ fig("con_list_jobs", "bconsole : list jobs 출력") + fig("con_joblog", "bconsole : list joblog 출력 (Termination: Backup OK)"))
 _s4b = row4(
  "기본 스케줄과 Crontab식 5종으로 실행 시각 규칙 지정",
  tbl(["스케줄","Run 지시","의미"],[
@@ -445,7 +445,7 @@ _s5b_steps = ''.join(step(i, w, h, a, c) for i, (w, h, a, c) in enumerate([
  ("디스크 레이아웃 재생성", "파티션·파일시스템 생성 로그가 끝날 때까지 대기", "rear_07_running", "디스크 레이아웃 재생성"),
  ("백업 복원·부트로더 설치", "NFS 의 백업 아카이브가 풀리고 GRUB2 가 설치되는 진행률 확인", "rear_08_restoring", "백업 복원·부트로더 설치"),
  ("복구 완료 확인", "Finished recovering your system 문구 확인 후 ISO 분리, 재부팅", "rear_09_done", "복구 완료 : 프롬프트 복귀"),
-], 1)) + miss("5단계", "rear -v mkbackup 실행·완료 화면 캡처") + miss("5단계", "재부팅 후 서비스 확인(systemctl status / WebUI Clients 재조회) 캡처")
+], 1)) + fig("rear_10_mkbackup", "rear -v mkbackup 실행·완료 화면") + fig("rear_11_services", "재부팅 후 systemctl status bareos-fd : active (running)") + fig("rear_12_webui_clients", "재부팅 후 WebUI Clients 재조회 : cli Enabled")
 
 PARTB = f'''
 <section class="screen" id="b0"><h3><span class="fig">0</span>전체 큰 그림 (구성 시나리오)</h3><p class="use">서버 설치 → 웹UI 계정·로그인 → 클라이언트 연동 → 정책·백업 확인(CLI/WebUI) → 파일·OS 복구.</p>
