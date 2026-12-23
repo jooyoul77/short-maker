@@ -45,3 +45,19 @@
 
 ## 한계
 - 소스 코드·바이너리 직접 분석 없음(요청대로). 위 판정은 공식 문서·릴리즈 메타·이슈 기반.
+
+## 증분: 격리 설치 결과 (#7997744263, 2026-12-24)
+**보안 게이트: 통과(조건부)**
+- 공식 확인: 저장소 `lymvista/DeskDive`(비포크·비아카이브), 릴리즈 v0.4.2 는 github-actions 봇 게시. 라이선스 Apache-2.0(MIT OR Apache-2.0). 보안 공지 0건, 악성·키로거·전송 의심 이슈 없음(검색 4건 모두 무관). 소스 직접 감사는 안 함.
+- SHA256 3중 일치: 직접 계산 = 릴리즈 `SHA256SUMS` = GitHub API digest = `1f327ca41c5c63f5c1246e41d80a4d2813bb3d4949fbf4a8949c67f90bc01003`. 단 같은 릴리즈의 해시라 무결성만 증명, 제작자 진위는 증명 못 함. Authenticode 미서명.
+- 설치: `Test\deskdive\dl\`(zip·SHA256SUMS), `Test\deskdive\bin\deskdive.exe`(15,596,544B). PATH·MCP(`deskdive connect`)·자동시작 등록 없음. `Test/deskdive/.gitignore` 로 커밋 제외.
+- 실행 확인: `deskdive.exe --version` → `deskdive 0.4.2`(rc 0), `--help` 정상. 마우스·키보드 조작, doctor, 블로거 접속은 하지 않음.
+
+**안전 수칙**
+- 마우스·키보드를 만지면 즉시 정지(문서 기준, Esc 두 번·HUD Stop). 시범 중 손 떼지 않기.
+- 위험 클릭은 사람이 로컬에서 Confirm 버튼을 눌러야 진행. `DESKDIVE_SKIP_PERMISSIONS` 는 절대 설정 금지.
+- Brain 은 로컬 Ollama 만. 일반 권한, GPU 렌더 중 실행 금지.
+
+**수동 실행 / 제거 (1줄)**
+- 실행: `D:\shorts-maker\Test\deskdive\bin\deskdive.exe doctor`  (처음엔 `--version`/`--help` 만 권장)
+- 제거: `Remove-Item -Recurse -Force D:\shorts-maker\Test\deskdive`  (`deskdive connect` 를 쓴 적이 있으면 먼저 `deskdive disconnect`)
