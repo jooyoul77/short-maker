@@ -88,3 +88,6 @@ studio/.telegram_sent.json
 # urbk VM local settings (no commit)
 /.env.local
 studio/.telegram_bridge_offset.json
+
+# Applio 격리 설치 (venv·모델·소스, 커밋 금지)
+Test/applio/
