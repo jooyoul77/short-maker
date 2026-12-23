@@ -33,3 +33,46 @@
 - 너무 느림: GPU 렌더 중인지 확인(렌더와 동시 사용 금지), 또는 무료 API 로 전환
 - 확장 꼬임: `code --uninstall-extension saoudrizwan.claude-dev` 후 재설치
 - 본진 코드 수정은 반드시 diff 를 읽고 승인. 의심되면 `git restore` 로 되돌립니다.
+
+## (선택) DeskDive 수동 연결 — 기본 OFF
+화면을 보고 마우스·키보드를 대신 움직이는 도구입니다. **자동 연결은 하지 않습니다.** 필요할 때만 아래 스니펫을 직접 복사해 켭니다. (평가: `docs/reports/deskdive_eval_20261224.md`, 보안 게이트 조건부 통과)
+
+### 안전 수칙 (3줄)
+1. 금융·계정·결제 창은 모두 닫고 실행한다.
+2. 위험 클릭 확인(Confirm) 버튼을 켜 둔다. `DESKDIVE_SKIP_PERMISSIONS` 는 절대 설정하지 않는다.
+3. 이상하면 마우스·키보드를 바로 움직여 정지시킨다.
+
+### 준비
+- 바이너리: `D:\shorts-maker\Test\deskdive\bin\deskdive.exe` (v0.4.2, PATH 등록 없음)
+- 처음엔 `deskdive.exe --version`, `--help` 만. `deskdive connect ...` 는 설정 파일을 자동 수정하므로 **쓰지 않는다**(아래처럼 손으로 등록).
+- MCP 모드에선 화면 캡처가 연결한 호스트(모델)로 넘어간다. 로컬 Ollama 모델이 아니면 외부 전송으로 본다. GPU 렌더 중엔 금지.
+
+### Cline / Roo Code (`cline_mcp_settings.json` / `mcp_settings.json`) — 기본 `disabled: true`
+```jsonc
+{
+  "mcpServers": {
+    "deskdive": {
+      "command": "D:\\shorts-maker\\Test\\deskdive\\bin\\deskdive.exe",
+      "args": ["mcp"],
+      "disabled": true   // 쓸 때만 false 로 바꾸고, 끝나면 다시 true
+    }
+  }
+}
+```
+
+### OpenCode (`opencode.json`) — 기본 `enabled: false`
+```jsonc
+{
+  "mcp": {
+    "deskdive": {
+      "type": "local",
+      "command": ["D:\\shorts-maker\\Test\\deskdive\\bin\\deskdive.exe", "mcp"],
+      "enabled": false   // 쓸 때만 true
+    }
+  }
+}
+```
+Aider 는 MCP 를 지원하지 않아 연결 대상이 아닙니다.
+
+### 해제
+스니펫의 `disabled`/`enabled` 를 원복하고 코딩기를 재시작합니다.
