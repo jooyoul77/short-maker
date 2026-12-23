@@ -7,9 +7,9 @@ button.on{background:#3b6ef5}.g{display:grid;grid-template-columns:repeat(auto-f
 .c{background:#22252c;border-radius:4px;padding:3px;cursor:pointer;border:2px solid transparent}.c.sel{border-color:#f5a623}
 .c img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#333}.c b{display:block;font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .s{border:1px dashed #555;margin:4px 0;padding:6px;border-radius:4px}.s.act{border-color:#f5a623}.s img{width:40px;height:40px;vertical-align:middle;object-fit:cover}
-textarea{width:100%;height:150px;box-sizing:border-box;font:11px monospace}small{color:#999}
+textarea{width:100%;height:150px;box-sizing:border-box;font:11px monospace}small{color:#999}.lic{font-size:10px;padding:0 4px;border-radius:3px;margin-left:3px}.CC0{background:#1f7a3a}.CC-BY{background:#a87a12}.TERMS{background:#9a3030}.lk{display:block;margin:4px 0;padding:6px;border:1px solid #444;border-radius:4px;color:#8ab4ff;text-decoration:none}
 </style></head><body>
-<div id="l"><div id="cf"></div><div style="margin-top:6px"><input id="q" placeholder="검색" size="20"> <span id="ff"></span> <span id="kf"></span> <small id="n"></small></div><div class="g" id="g"></div></div>
+<div id="l"><div id="cf"></div><div style="margin-top:6px"><input id="q" placeholder="검색" size="20"> <span id="lf"></span> <span id="sf"></span> <span id="ff"></span> <span id="kf"></span> <small id="n"></small></div><div class="g" id="g"></div><div id="lk"></div><small>3dtextures.me · sharetextures · cgbookcase 항목은 출처 사이트 표기를 권장합니다. 다운로드는 각 출처 페이지에서.</small></div>
 <div id="r"><h3 style="margin:0 0 6px">부위별 슬롯 <small>(슬롯 클릭 → 썸네일 클릭으로 꽂기)</small></h3><div id="slots"></div>
 <h4>불규칙 블렌딩</h4>
 <div>scale <input id="scale" type="number" value="1" step="0.1" style="width:60px"> <label><input id="rot" type="checkbox" checked> random_uv_rotate</label></div>
@@ -20,25 +20,29 @@ textarea{width:100%;height:150px;box-sizing:border-box;font:11px monospace}small
 <script>
 const CAT=/*__CATALOG__*/null;
 const SL=[["wall","벽"],["floor","바닥"],["top","상판"],["prop","가구/소품"],["sky","하늘/HDRI"]];
-let cat="all",feel="",q="",act="wall",rec={};
+let lics=new Set(["CC0"]),srcF="",cat="all",feel="",q="",act="wall",rec={};
 const $=i=>document.getElementById(i),I={};CAT.items.forEach(x=>I[x.id]=x);
 function btns(el,list,get,set){el.innerHTML="";list.forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;b.className=get()==k?"on":"";b.onclick=()=>{set(get()==k&&k!==""&&el.id!="cf"?"":k);draw()};el.appendChild(b)})}
 function draw(){
  btns($("cf"),[["all","전체"],...Object.entries(CAT.categories)],()=>cat,v=>cat=v||"all");
  btns($("kf"),[["새것","새것"],["낡음","낡음"],["거침","거침"],["유광","유광"],["매트","매트"]],()=>feel,v=>feel=v);
  btns($("ff"),[],()=>0,()=>0);
- const L=CAT.items.filter(x=>(cat=="all"||x.cats.includes(cat))&&(!feel||x.feel.includes(feel))&&(!q||(x.name+" "+x.tags.join(" ")).toLowerCase().includes(q)));
+ const LB={"CC0":"CC0","CC-BY":"CC-BY(표기 필요)","TERMS":"계정·약관 확인"},SN={polyhaven:"PH",ambientcg:"ACG",sharetextures:"ST","3dtextures":"3DT",cgbookcase:"CGB",freepbr:"FPBR"};
+ $("lf").innerHTML="";Object.entries(LB).forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;b.className=lics.has(k)?"on":"";b.onclick=()=>{lics.has(k)?lics.delete(k):lics.add(k);draw()};$("lf").appendChild(b)});
+ $("sf").innerHTML="<select id=ss><option value=''>전체 소스</option>"+Object.keys(SN).map(k=>`<option value="${k}"${srcF==k?" selected":""}>${k}</option>`).join("")+"</select>";$("ss").onchange=e=>{srcF=e.target.value;draw()};
+ const qq=encodeURIComponent(q||"");$("lk").innerHTML="<h4>외부 참조 링크 <small>(검색어 반영, 라이선스 직접 확인)</small></h4>"+(CAT.links||[]).filter(k=>lics.has(k.lic)).map(k=>`<a class="lk" target="_blank" rel="noopener" href="${k.url.replace("{q}",qq)}">${k.name} <span class="lic ${k.lic}">${k.lic}</span><br><small>${k.note}</small></a>`).join("");
+ const L=CAT.items.filter(x=>lics.has(x.lic||"CC0")&&(!srcF||x.src==srcF)&&(cat=="all"||x.cats.includes(cat))&&(!feel||x.feel.includes(feel))&&(!q||(x.name+" "+x.tags.join(" ")).toLowerCase().includes(q)));
  $("n").textContent=L.length+" / "+CAT.count;
  const sel=new Set(Object.values(rec).flatMap(s=>[s.a,s.b].filter(Boolean)));
  $("g").innerHTML="";L.slice(0,300).forEach(x=>{const d=document.createElement("div");d.className="c"+(sel.has(x.id)?" sel":"");
-  d.innerHTML=`<img loading="lazy" src="${x.thumb}" onerror="this.style.opacity=.2"><b title="${x.name}">${x.name}</b><small>${x.src=="polyhaven"?"PH":"ACG"} ${x.kind}</small>`;
+  d.innerHTML=`<img loading="lazy" src="${x.thumb}" onerror="this.style.opacity=.2"><b title="${x.name}">${x.name}</b><small>${SN[x.src]||x.src} ${x.kind}</small><span class="lic ${x.lic||"CC0"}">${x.lic||"CC0"}</span>`;
   d.onclick=e=>{const s=rec[act]||(rec[act]={});if(e.shiftKey&&s.a)s.b=x.id;else{s.a=x.id;}draw()};$("g").appendChild(d)});
  $("slots").innerHTML="";SL.forEach(([k,l])=>{const s=rec[k]||{},d=document.createElement("div");d.className="s"+(act==k?" act":"");
   const th=id=>id?`<img src="${I[id].thumb}"> ${I[id].name}`:"—";
   d.innerHTML=`<b>${l}</b> <button data-x="${k}">✕</button><br>A ${th(s.a)}<br>B ${th(s.b)}`;
   d.onclick=e=>{if(e.target.dataset.x){delete rec[k]}else act=k;draw()};$("slots").appendChild(d)});
  const R={version:1,blend:{scale:+$("scale").value,random_uv_rotate:$("rot").checked,noise_mix:+$("mix").value},slots:{}};
- for(const k in rec){const s=rec[k];if(!s.a)continue;const o=i=>({asset_id:I[i].asset_id,source:I[i].src,kind:I[i].kind});R.slots[k]={a:o(s.a)};if(s.b)R.slots[k].b=o(s.b)}
+ for(const k in rec){const s=rec[k];if(!s.a)continue;const o=i=>({asset_id:I[i].asset_id,source:I[i].src,kind:I[i].kind,lic:I[i].lic||"CC0",url:I[i].url||""});R.slots[k]={a:o(s.a)};if(s.b)R.slots[k].b=o(s.b)}
  $("out").value=JSON.stringify(R,null,2);$("mixv").textContent=$("mix").value;
  const sv=JSON.parse(localStorage.cc0saved||"{}");$("saved").innerHTML="";
  Object.keys(sv).forEach(n=>{const b=document.createElement("button");b.textContent=n;b.onclick=()=>{rec=sv[n].rec;$("scale").value=sv[n].scale;$("mix").value=sv[n].mix;draw()};$("saved").appendChild(b)});

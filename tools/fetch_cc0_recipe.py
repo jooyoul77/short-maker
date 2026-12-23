@@ -53,7 +53,10 @@ def main():
             e = s.get(k)
             if not e or (e["source"], e["asset_id"]) in seen: continue
             seen.add((e["source"], e["asset_id"])); print(slot, k, e["source"], e["asset_id"])
-            (ph if e["source"] == "polyhaven" else acg)(e["asset_id"], e.get("kind", "texture"), a.dry_run)
+            if e["source"] in ("polyhaven", "ambientcg"):
+                (ph if e["source"] == "polyhaven" else acg)(e["asset_id"], e.get("kind", "texture"), a.dry_run)
+            else:  # 사이트 API 없음 -> 자동 다운로드 대신 출처 페이지 안내(예의·약관 준수)
+                print("  수동 다운로드 페이지:", e.get("url") or "(카탈로그 url 참조)", "| 라이선스:", e.get("lic", "확인필요"))
     print(f"{len(seen)}개 처리")
 
 if __name__ == "__main__":
