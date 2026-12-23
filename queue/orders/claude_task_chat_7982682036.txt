@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #7982682036에서 접수)
+
+**읽기 전용 점검: 집 PC `Claude Code` 버전 · MCP 커넥터 · 토큰 소모 진단!** (코드/버전 변경·롤백 금지, **대기열 후순위!**) — 주열님 요청 #95568:
+
+- 배경: `anthropics/claude-code` 이슈 `#118276`(`2.1.351/352` 3배 폭증) · `#117010`(서브에이전트 5분 캐시) · 커넥터(`ENABLE_CLAUDEAI_MCP_SERVERS`) 오버헤드 관련 현재 우리 PC 실측 점검!
+- **확인 항목 (읽기 전용 5개, 변경 `0건`!)**:
+  1. `claude --version` (문제 버전 `2.1.351 / 2.1.352` 해당 여부!)
+  2. `DISABLE_AUTOUPDATER` · `ENABLE_CLAUDEAI_MCP_SERVERS` 환경변수 설정 여부
+  3. 현재 워커(`claude -p`) 호출에 붙어 있는 **MCP 서버/커넥터 목록 및 개수**
+  4. 최근 완료된 작업 `10건`의 평균 `tokens / cache_read / cache_write / seconds` (기존 로그 기준)
+  5. **결론 3줄**: 지금 그대로 둬도 되는지 vs **`12/24` 이후 `2.1.348` 고정·커넥터 끄기** 추천 여부!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
