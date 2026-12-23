@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #8000464446에서 접수)
+
+`Blender 100%` 실사 웨더링 벤치마크 — **`60m` 녹·이끼 콘크리트 파이프 골목 스틸 1장** (`mp4` 금지 · `12GB` VRAM 안전)
+
+- 사용자 원문 지시: 첨부 레퍼런스(와이어프레임 ↔ 렌더 비교, `Blender 4.5.1`) → "그래 단순하게 간다치고 이거를 해보자는거지.."
+- 목적: **깨끗한 무균실 대신 때·녹·이끼·물때(Weathering) + 반복 파이프/트러스 구조물**이 `RTX 4070 12GB` 안에서 **순수 `Blender Cycles+OptiX` 스틸 1장**으로 얼마나 영화처럼 나오는지 검증.
+- **`12GB` VRAM 안전 설계 (무조건 준수)**:
+  1. 거대 도시 금지 → **한 골목 `60m` 복도 구도 1개**만 구성.
+  2. **인스턴싱(`linked duplicate` / `Array`)** 필수: 파이프·철골 트러스·콘크리트 아치·케이블·수풀(이끼/덩굴) 반복 배치로 메모리 절약 (**목표 VRAM ≤ 8GB**).
+  3. **재질(`Weathering` 핵심)**: 기존 `assets/cc0_dark_fantasy_pbr/` 및 `assets/cc0_nature_pbr/` 보유 `2K PBR` 재활용 + `AO` 틈새 어둠 + 절차적 녹/물때/이끼 블렌딩(`Noise` 마스크) — 깨끗한 단색 금지!
+  4. **빛·샘플**: 위쪽 하늘 틈새로 쏟아지는 강한 **측면 태양광 + 원경 옅은 `Volumetric Haze` (`Volume Bounces 1~2`)**, **`Samples = 125`**, `OpenImageDenoise (Albedo+Normal)`, `AgX` (`Medium High Contrast`).
+- 산출물: `D:\shorts_preview\weathering_alley_v1\` (`alley_wire_clay.jpg` 와이어/클레이 + `alley_hero.png` `1920×1080` 스틸) → 텔레그램 발송, **VRAM 반환** (렌더 전 `Ollama` VRAM 점유 체크).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
