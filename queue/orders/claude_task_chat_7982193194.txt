@@ -1,0 +1,8 @@
+# 작업 (GitHub 채팅방 댓글 #7982193194에서 접수)
+
+**조립 경계 재발 방지 1장 점검표 요청** (`OpenMontage(Remotion) + WAV 48kHz + qa_contract.json` 기준, 코드 수정 없음 · **대기열 후순위!**) — 주열님 요청 #95498:
+
+- 질문: `FFmpeg zoompan`·중간 `MP3`를 졸업하고 **`OpenMontage(Remotion)` + `PCM WAV 48kHz` + `qa_contract.json`**으로 넘어가도 **여전히 발생할 수 있는 화면 떨림·오디오 노이즈·싱크 어긋남·깨짐 함정 TOP 5**와 각각의 **1줄 예방법 + 코드 게이트 검증법**을 **`docs/reports/assembly_defect_prevention_20261223.md`** 1장으로 정리 + 이슈 댓글 요약!
+- 특히 체크할 것: ① Remotion/Chromium CSS transform `subpixel`/폰트 렌더링 흔들림 ② Web Audio/AAC 최종 인코딩 시 `limiter/true-peak` 클리핑 ③ `VFR` 입력 영상·실사 클립 혼입 시 `fps` 충돌 ④ `remotion` 렌더 타임아웃/메모리 누수(장편 `10분` 다큐 기준) ⑤ **과잉 차단 없는 합리적 `qa_contract.json` 수치 범위 제안**!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
