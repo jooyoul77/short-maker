@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #7975820509에서 접수)
+
+[근본 수정 — 워커 백그라운드 파이프 정체 방지 + `24_restart_worker.bat` 안전 재작성] (주열님 지시 #93769)
+
+오늘(`2026-12-23`) 실제 장애 원인 2건을 재발 0건으로 막아 주세요!
+1. **백그라운드 실행 파이프 정체(`7972488447` 82분 정체 재발 방지)**:
+   - 원인은 `voice_tuner`(`streamlit run`) 기동 후 stdout/stderr 파이프를 열어 둔 채 워커가 대기한 것!
+   - `CLAUDE.md`/워커 실행 가이드에 **백그라운드 서버 기동은 `DETACHED_PROCESS` + 로그 파일 리다이렉션 필수** 규칙 추가 + **`studio/queue/worker.py` 단일 태스크 하드 타임아웃/경보 점검** (기존 실전 워커 무단 중단 금지, 코드+테스트만!).
+2. **`24_restart_worker.bat` 재작성**:
+   - `shorts_worker_hidden.vbs`가 `sh.Run(..., 0, True)`라 ISE/PS에서 완료 프롬프트가 안 떨어지고 창이 바로 닫힘 → **`start ""` 완전 분리 실행** + **5초 대기 후 새 워커 PID·`state` 출력** + **에러 시에만 `pause`**.
+   - **완료 기준**: `pytest` 통과 + 수정 전/후 diff 요약 3줄 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
