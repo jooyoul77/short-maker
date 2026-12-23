@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #7996744754에서 접수)
+
+`affaan-m/ECC` 읽기 전용 패턴 발췌 (`planner` + `reviewer` 2개만, **플러그인 통설치 절대 금지**, `lane_side`)
+
+- 사용자 원문 지시: `https://youtube.com/shorts/976lGL3Jnlc` 분석 후 "네"
+- 보안·비용 원칙:
+  1. **정확히 `github.com/affaan-m/ECC`만 확인** (유사 가짜 저장소 주의).
+  2. **`/plugin install` 등 통째 설치·자동 훅 추가 금지** (기존 `Test→QA→Prod` 규칙 충돌 + 토큰 폭탄 방지).
+- 수행 범위:
+  1. `planner` (계획/설계)와 `reviewer` (최종 검사/보안/품질 검증) 역할 정의·체크리스트만 읽기 전용으로 확인.
+  2. 현재 우리 `.claude/skills/` · `qa_contract.json` · 5중 `FAIL-CLOSED`와 비교해 **실제로 빠져 있는 알짜 체크 항목 최대 5개**만 추출.
+  3. 산출물: `docs/reports/ecc_planner_reviewer_extract_20261223.md` (기존 설정 무변경). 완료 시 3줄 요약 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
