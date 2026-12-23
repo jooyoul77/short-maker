@@ -1,0 +1,18 @@
+# 작업 (GitHub 채팅방 댓글 #7991750260에서 접수)
+
+유튜브 `@chanok10101` (`차녹 CHANOK`) 순수 블렌더 레시피 전수 분석 → 영구 스킬화 (`lane_side`, GPU 미사용)
+
+배경: 주열님이 #97320 (`블렌더 쿠션 모델링`: `Subdivide=20 → Cloth → Pressure=3 → Gravity=0`)처럼 짧은 순수 블렌더 수치 공식들이 모여 있는 `https://www.youtube.com/@chanok10101` 채널 전체를 분석해, 앞으로 `100% 순수 블렌더` 작업에서 바로 재사용할 스킬·레시피 사전으로 만들길 원하십니다.
+
+요구 사항:
+1. **메타데이터·자막 수집** (`yt-dlp --flat-playlist` / 공개 자막·설명란, **영상 원본 재배포 금지**, 순수 파라미터·테크닉 이름만 추출):
+   - `https://www.youtube.com/@chanok10101/shorts` 및 `/videos` 목록 확인 (수량이 많으면 모델링·재질·천/쿠션·조명·모디파이어·카메라 실무 편 우선, 최소 최근/인기 상위 40~60편).
+2. **카테고리별 수치 레시피 표 작성** (`docs/reports/chanok_blender_recipes_20261223.md`):
+   - 카테고리: `천/쿠션/이불(Cloth)` · `모디파이어/모델링(Bevel/Subdiv/Array/Displace)` · `셰이더/텍스처/PBR` · `조명/그림자/AgX` · `카메라/연출`
+   - 각 항목: `기술명 | 정확한 수치/단계 | 쓰임새(침실/주방/캐릭터/성/던전) | 원본 URL` (자막이 없어 수치를 못 읽은 편은 "수치 미확인"으로 정직 표기, 추측 금지).
+3. **영구 스킬 파일 생성** (`.claude/skills/blender-chanok-recipes/SKILL.md`):
+   - 실전에 바로 복사해 쓸 수 있는 **핵심 `bpy` (Python) 코드 스니펫 TOP 15** (예: `make_pressure_cushion()`, `make_draped_blanket()`, `apply_bevel_smooth()` 등).
+   - 앞으로 `100% 순수 블렌더` 작업 시 박스형 도형 대신 먼저 참고하도록 1줄 연결 안내 포함.
+4. 완료 후 스캔 편수·추출된 레시피 수·TOP 5 요약 댓글 보고. 원격 `git push` 막힘 시 로컬 커밋만 유지.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
