@@ -1,0 +1,170 @@
+import json
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from scripts import approved_publish as ap
+
+OK_J = lambda v: {"ok": True}                 # noqa: E731
+BAD_J = lambda v: {"ok": False}               # noqa: E731
+OK_A = lambda v: {"issues": []}               # noqa: E731
+BAD_A = lambda v: {"issues": ["클리핑"]}      # noqa: E731
+
+META = """[제목]
+미국 칩 통제법 3가지
+
+[설명]
+0:00 시작
+0:20 핵심
+0:50 정리
+AI 사용
+
+[고정댓글]
+출처는 설명란
+
+[해시태그]
+#경제
+"""
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    monkeypatch.setattr(ap, "QUEUE", tmp_path / "q")
+    monkeypatch.setattr(ap, "APPROVALS", tmp_path / "a")
+    monkeypatch.setattr(ap, "RUNS", tmp_path / "r")
+    v = tmp_path / "x.mp4"
+    v.write_bytes(b"video")
+    m = tmp_path / "x_meta.txt"
+    m.write_text(META, encoding="utf-8")
+    monkeypatch.setattr(ap, "video_seconds", lambda v: 300.0)       # 기본 롱폼
+    return tmp_path, v, m
+
+
+def test_shorts_need_no_chapters(env, monkeypatch):
+    _, v, m = env
+    m.write_text(META.replace("0:00 시작\n0:20 핵심\n0:50 정리\n", ""), encoding="utf-8")
+    monkeypatch.setattr(ap, "video_seconds", lambda v: 55.0)
+    e, p = ap.enqueue("econ_youtube", video=v, meta=m, jitter=OK_J, audio=OK_A)
+    assert e and not p
+
+
+def mk(env, j=OK_J, a=OK_A):
+    _, v, m = env
+    return ap.enqueue("econ_youtube", video=v, meta=m, jitter=j, audio=a)
+
+
+def test_enqueue_rejects_jitter_and_audio(env):
+    e, p = mk(env, j=BAD_J)
+    assert e is None and p
+    e, p = mk(env, a=BAD_A)
+    assert e is None and any("audio" in x for x in p)
+    assert not list(ap.QUEUE.glob("*.json")) if ap.QUEUE.exists() else True
+
+
+def test_enqueue_ok_and_no_approval_denied(env):
+    e, p = mk(env)
+    assert e and not p
+    assert ap.verify(e, jitter=OK_J, audio=OK_A) == ["승인 파일 없음(owner 승인 필요)"]
+
+
+def test_approved_passes_then_ttl_expires(env):
+    e, _ = mk(env)
+    ap.write_approval(e, "ohjooyoul")
+    assert ap.verify(e, jitter=OK_J, audio=OK_A) == []
+    late = datetime.now() + timedelta(hours=25)
+    assert any("TTL" in x for x in ap.verify(e, at=late, jitter=OK_J, audio=OK_A))
+
+
+def test_bad_owner_and_tampered_hash(env):
+    e, _ = mk(env)
+    with pytest.raises(PermissionError):
+        ap.write_approval(e, "mallory")
+    ap.write_approval(e, "ohjooyoul")
+    p = ap.approval_path(e["id"])
+    rec = json.loads(p.read_text(encoding="utf-8"))
+    rec["approval_sha256"] = "0" * 64
+    p.write_text(json.dumps(rec), encoding="utf-8")
+    assert any("SHA256" in x for x in ap.verify(e, jitter=OK_J, audio=OK_A))
+
+
+def test_file_swap_and_entry_change_denied(env):
+    _, v, _ = env
+    e, _ = mk(env)
+    ap.write_approval(e, "ohjooyoul")
+    v.write_bytes(b"other")
+    assert any("변경" in x for x in ap.verify(e, jitter=OK_J, audio=OK_A))
+    e2 = {**e, "playlist": "다른"}
+    assert any("다이제스트" in x for x in ap.verify(e2, jitter=OK_J, audio=OK_A))
+
+
+def test_qa_recheck_at_run(env):
+    e, _ = mk(env)
+    ap.write_approval(e, "ohjooyoul")
+    assert any("재검증" in x for x in ap.verify(e, jitter=BAD_J, audio=OK_A))
+
+
+def test_meta_needs_chapters(env):
+    _, v, m = env
+    m.write_text(META.replace("0:00 시작\n0:20 핵심\n0:50 정리\n", ""), encoding="utf-8")
+    e, p = ap.enqueue("econ_youtube", video=v, meta=m, jitter=OK_J, audio=OK_A)
+    assert e is None and any("챕터" in x for x in p)
+
+
+def test_econ_flow_unlisted_then_public(env):
+    e, _ = mk(env)
+    calls = []
+
+    class R:
+        returncode = 0
+
+    def runner(cmd, **kw):
+        calls.append(cmd)
+        return R()
+
+    rec = ap.exec_econ(e, runner=runner, url_of=lambda i: "https://youtu.be/abcdefghijk")
+    assert rec["stage"] == "unlisted_done"
+    c = calls[0]
+    assert "unlisted" in c and "--ai-label" in c and "yes" in c and "--playlist" in c
+    assert ap.exec_econ(e, runner=runner)["note"].startswith("이미")      # 중복 업로드 없음
+    assert len(calls) == 1
+    early = ap.exec_econ_public(e, runner=runner)
+    assert early["note"] == "아직 1시간 전" and len(calls) == 1
+    done = ap.exec_econ_public(e, runner=runner, at=datetime.now() + timedelta(hours=1, minutes=1))
+    assert done["stage"] == "public_done" and "--make-public" in calls[1]
+
+
+def test_blogger_flow_syncs_ledger(env, tmp_path):
+    d = tmp_path / "20261223_blogger_s6088"
+    d.mkdir()
+    (d / "manuscript.md").write_text("# 제목입니다\n\n본문", encoding="utf-8")
+    (d / "manuscript.html").write_text("<h2>소제목</h2><p>" + "가" * 900 + "</p>", encoding="utf-8")
+    bad = tmp_path / "bad"
+    bad.mkdir()
+    (bad / "manuscript.md").write_text("# t", encoding="utf-8")
+    (bad / "manuscript.html").write_text("<p>짧다</p>", encoding="utf-8")
+    assert ap.enqueue("blogger", manuscript_dir=bad)[0] is None
+    e, p = ap.enqueue("blogger", manuscript_dir=d)
+    assert e and not p and e["slot"] == "blogger_s6088" and e["day"] == "2026-12-23"
+    ap.write_approval(e, "ohjooyoul")
+    assert ap.verify(e) == []
+    led = tmp_path / "ledger.jsonl"
+    rec = ap.exec_blogger(e, publisher=lambda t, h: {"state": "published", "url": "https://x/p"}, ledger_path=led)
+    assert rec["stage"] == "published"
+    row = json.loads(led.read_text(encoding="utf-8").splitlines()[0])
+    assert row["slot"] == "blogger_s6088" and row["state"] == "published"
+
+
+def test_approve_refuses_without_tty(env, capsys, monkeypatch):
+    mk(env)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False, raising=False)
+    assert ap.main(["approve"]) == ap.EXIT_DENIED
+
+
+def test_run_dry_run_makes_no_calls(env, monkeypatch):
+    e, _ = mk(env)
+    ap.write_approval(e, "ohjooyoul")
+    monkeypatch.setattr(ap, "qa_video", lambda v, **k: {"qa_pass": True, "problems": []})
+    monkeypatch.setattr(ap.subprocess, "run", lambda *a, **k: pytest.fail("발행 호출 금지"))
+    assert ap.main(["run", "--dry-run"]) == ap.EXIT_OK
+    assert ap.main(["run"]) == ap.EXIT_OK

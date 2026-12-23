@@ -1,0 +1,492 @@
+"""경제 쇼츠·롱폼(econ_youtube) + 구글 블로거(blogger) 정식 '1탭 승인 발행 큐'.
+
+`hard_rule_guard` 는 건드리지 않는다. 사람이 승인 파일을 만들 때까지 실행기는 아무것도 발행하지 않는다.
+
+흐름(모두 이 파일 하나):
+  1) enqueue  : 산출물 등록. QA PASS + jitter_check PASS + audio_defects 0건(영상) / 원고 QA(블로거)를 통과해야만 큐에 들어간다.
+  2) approve  : **주열님(owner) 이 터미널에서 직접** 1회. 대화형 TTY 에서 큐 ID 를 다시 입력해야 하고,
+                owner·시각·큐 항목 해시를 묶은 SHA256 승인 파일(TTL 24시간)을 쓴다. 자동화(파이프·워커)는 거부된다.
+  3) run      : 승인 파일 검증(해시·owner·TTL·산출물 변조·QA 재검증) 통과분만 실행. 기본은 **--dry-run(계획만)**, 실제 발행은 `--execute`.
+  4) run --due: econ_youtube 는 일부 공개(unlisted) 업로드 → 1시간 후 공개(public) 전환을 같은 승인으로 처리.
+
+econ_youtube : 일부 공개 → +1h 공개, AI 라벨=yes, 재생목록, 챕터(설명 0:00…), 고정댓글(메타의 [고정댓글]).
+blogger      : infra-tech-kr.blogspot.com 에 발행 후 blog_auto `ledger.jsonl` 에 동기화.
+
+종료 코드: 0 정상(계획 포함) · 1 실패 · 3 거부(승인·QA·TTL 위반)
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+import sys
+from datetime import datetime, timedelta
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+BASE = ROOT / "state" / "approved_publish"
+QUEUE, APPROVALS, RUNS = BASE / "queue", BASE / "approvals", BASE / "runs"
+KINDS = ("econ_youtube", "blogger")
+ALLOWED_OWNERS = ("ohjooyoul", "주열")
+TTL_HOURS = 24
+PUBLIC_DELAY_H = 1
+ECON_CHANNEL = "숫자로 읽는 세상"
+ECON_PLAYLIST_DEFAULT = "경제 쇼츠"
+BLOGGER_HOST = "infra-tech-kr.blogspot.com"
+FMT = "%Y-%m-%dT%H:%M:%S"
+EXIT_OK, EXIT_FAIL, EXIT_DENIED = 0, 1, 3
+
+
+def now() -> datetime:
+    return datetime.now()
+
+
+def sha256_file(p) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for ch in iter(lambda: f.read(1 << 20), b""):
+            h.update(ch)
+    return h.hexdigest()
+
+
+def canon(obj) -> str:
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def entry_digest(entry: dict) -> str:
+    return hashlib.sha256(canon(entry).encode("utf-8")).hexdigest()
+
+
+def approval_hash(owner: str, approved_at: str, digest: str) -> str:
+    return hashlib.sha256(f"{owner}|{approved_at}|{digest}".encode("utf-8")).hexdigest()
+
+
+def read_json(p, default=None):
+    try:
+        return json.loads(Path(p).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def write_json(p, obj) -> Path:
+    p = Path(p)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(p.suffix + ".tmp")
+    tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(p)
+    return p
+
+
+# ------------------------------------------------------------------ QA
+def chapters_of(description: str) -> list[str]:
+    return re.findall(r"(?m)^\s*(\d{1,2}:\d{2}(?::\d{2})?)\s+\S", description or "")
+
+
+def qa_video(video: Path, *, jitter=None, audio=None) -> dict:
+    """영상 QA: jitter_check PASS + audio_defects 0건. 의존 함수는 주입 가능(테스트)."""
+    if jitter is None:
+        from ai_gateway import jitter_check
+        jitter = jitter_check.analyze
+    if audio is None:
+        from ai_gateway import audio_defects
+        audio = audio_defects.audit_video
+    out = {"video": str(video), "jitter_pass": False, "audio_defects": None, "qa_pass": False, "problems": []}
+    try:
+        j = jitter(video)
+        out["jitter_pass"] = bool(j.get("ok"))
+        out["jitter"] = {k: j.get(k) for k in ("jitter_frames", "analyzed_frames", "ratio", "worst_acc")}
+    except Exception as e:  # 측정 불가 = 통과 아님(승인 큐는 보수적으로)
+        out["problems"].append(f"jitter_check 실행 실패: {type(e).__name__}")
+    try:
+        a = audio(video)
+        out["audio_defects"] = len(a.get("issues") or [])
+        out["audio_issues"] = list(a.get("issues") or [])[:8]
+    except Exception as e:
+        out["problems"].append(f"audio_defects 실행 실패: {type(e).__name__}")
+    if not out["jitter_pass"] and not any("jitter_check" in x for x in out["problems"]):
+        out["problems"].append("jitter_check FAIL")
+    if out["audio_defects"]:
+        out["problems"].append(f"audio_defects {out['audio_defects']}건")
+    out["qa_pass"] = out["jitter_pass"] and out["audio_defects"] == 0 and not out["problems"]
+    out["checked_at"] = now().strftime(FMT)
+    return out
+
+
+LONGFORM_SEC = 180          # 이 초과면 챕터 필수(쇼츠는 챕터 대상 아님)
+
+
+def video_seconds(video: Path) -> float | None:
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(video)],
+                           capture_output=True, text=True, timeout=30)
+        return float(r.stdout.strip())
+    except Exception:
+        return None
+
+
+def meta_problems(meta_path: Path, video: Path | None = None) -> list[str]:
+    import youtube_uploader as yu
+    meta = yu.parse_meta(meta_path.read_text(encoding="utf-8-sig"))
+    errs = list(yu.validate_meta(meta))
+    sec = video_seconds(video) if video else None
+    ch = chapters_of(meta.get("description", ""))
+    if (sec is None or sec > LONGFORM_SEC) and (len(ch) < 3 or not ch[0].startswith("0:00")):
+        errs.append("챕터 없음: 롱폼은 설명에 '0:00 …' 로 시작하는 타임스탬프 3개 이상 필요")
+    if not (meta.get("pinned_comment") or "").strip():
+        errs.append("고정댓글 없음")
+    return errs
+
+
+def qa_blogger(manuscript_md: Path, manuscript_html: Path) -> dict:
+    out = {"qa_pass": False, "problems": []}
+    if not manuscript_md.is_file() or not manuscript_html.is_file():
+        out["problems"].append("manuscript.md/.html 없음")
+        return out
+    fm = front_matter(manuscript_md)
+    html = manuscript_html.read_text(encoding="utf-8-sig")
+    if not fm.get("title"):
+        out["problems"].append("제목(front matter title) 없음")
+    if len(re.sub(r"<[^>]+>", "", html)) < 800:
+        out["problems"].append("본문 800자 미만")
+    if re.search(r"\bTODO\b|\{\{|\bXXX\b|lorem ipsum", html, re.I):
+        out["problems"].append("플레이스홀더 잔존")
+    if "<h2" not in html:
+        out["problems"].append("h2 소제목 없음")
+    out["title"] = fm.get("title", "")
+    out["qa_pass"] = not out["problems"]
+    out["checked_at"] = now().strftime(FMT)
+    return out
+
+
+def front_matter(path: Path) -> dict:
+    text = path.read_text(encoding="utf-8-sig")
+    out = {}
+    if text.startswith("---"):
+        end = text.find("\n---", 4)
+        for ln in (text[4:end].split("\n") if end > 0 else []):
+            m = re.match(r"^([A-Za-z_가-힣]+)\s*:\s*(.*)$", ln)
+            if m:
+                out[m.group(1)] = m.group(2).strip().strip('"')
+    if "title" not in out:
+        m = re.search(r"(?m)^#\s+(.+)$", text)
+        if m:
+            out["title"] = m.group(1).strip()
+    return out
+
+
+# ------------------------------------------------------------------ 큐
+def make_id(kind: str, key: str) -> str:
+    return f"{kind}_{re.sub(r'[^0-9A-Za-z가-힣]+', '_', key).strip('_')[:40]}"
+
+
+def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=None, slot=None, day=None,
+            jitter=None, audio=None, queue_dir: Path | None = None) -> tuple[dict | None, list[str]]:
+    qd = queue_dir or QUEUE
+    if kind not in KINDS:
+        return None, [f"지원하지 않는 종류: {kind}"]
+    problems: list[str] = []
+    if kind == "econ_youtube":
+        v, m = Path(video or ""), Path(meta or "")
+        if not v.is_file():
+            return None, [f"영상 없음: {v}"]
+        if not m.is_file():
+            return None, [f"메타(제목·설명·고정댓글) 없음: {m}"]
+        qa = qa_video(v, jitter=jitter, audio=audio)
+        problems += qa["problems"]
+        try:
+            problems += meta_problems(m, v)
+        except Exception as e:
+            problems.append(f"메타 검증 실패: {type(e).__name__}")
+        entry = {"schema": "approved_publish_v1", "id": make_id(kind, v.stem), "kind": kind,
+                 "channel": ECON_CHANNEL, "playlist": playlist or ECON_PLAYLIST_DEFAULT, "ai_label": "yes",
+                 "visibility_first": "unlisted", "public_after_h": PUBLIC_DELAY_H,
+                 "video": str(v.resolve()), "video_sha256": sha256_file(v),
+                 "meta": str(m.resolve()), "meta_sha256": sha256_file(m), "qa": qa}
+    else:
+        d = Path(manuscript_dir or "")
+        md, html = d / "manuscript.md", d / "manuscript.html"
+        qa = qa_blogger(md, html)
+        problems += qa["problems"]
+        if problems:
+            return None, problems
+        slot = slot or d.name.split("_", 1)[-1]
+        day = day or (f"{d.name[:4]}-{d.name[4:6]}-{d.name[6:8]}" if re.match(r"\d{8}_", d.name) else now().strftime("%Y-%m-%d"))
+        entry = {"schema": "approved_publish_v1", "id": make_id(kind, d.name), "kind": kind, "host": BLOGGER_HOST,
+                 "manuscript_html": str(html.resolve()), "html_sha256": sha256_file(html),
+                 "manuscript_md": str(md.resolve()), "md_sha256": sha256_file(md),
+                 "title": qa["title"], "slot": slot, "day": day, "qa": qa}
+    if problems:
+        return None, problems
+    entry["enqueued_at"] = now().strftime(FMT)
+    write_json(qd / f"{entry['id']}.json", entry)
+    return entry, []
+
+
+def approval_path(entry_id: str, approvals_dir: Path | None = None) -> Path:
+    return (approvals_dir or APPROVALS) / f"{entry_id}.approval.json"
+
+
+def write_approval(entry: dict, owner: str, *, approvals_dir: Path | None = None, at: datetime | None = None) -> dict:
+    if owner not in ALLOWED_OWNERS:
+        raise PermissionError(f"owner 가 허용 목록에 없음: {owner}")
+    at_s = (at or now()).strftime(FMT)
+    digest = entry_digest(entry)
+    rec = {"schema": "approval_v1", "id": entry["id"], "owner": owner, "approved_at": at_s,
+           "ttl_hours": TTL_HOURS, "entry_digest": digest, "approval_sha256": approval_hash(owner, at_s, digest)}
+    write_json(approval_path(entry["id"], approvals_dir), rec)
+    return rec
+
+
+def verify(entry: dict, *, approvals_dir: Path | None = None, at: datetime | None = None,
+           jitter=None, audio=None, recheck_qa: bool = True) -> list[str]:
+    """거부 사유 목록. 비어 있어야 실행 가능."""
+    why: list[str] = []
+    ap = read_json(approval_path(entry["id"], approvals_dir))
+    if not ap:
+        return ["승인 파일 없음(owner 승인 필요)"]
+    if ap.get("owner") not in ALLOWED_OWNERS:
+        why.append("owner 가 허용 목록에 없음")
+    digest = entry_digest(entry)
+    if ap.get("entry_digest") != digest:
+        why.append("큐 항목이 승인 후 변경됨(다이제스트 불일치)")
+    if ap.get("approval_sha256") != approval_hash(str(ap.get("owner")), str(ap.get("approved_at")), str(ap.get("entry_digest"))):
+        why.append("승인 SHA256 불일치(위조·손상)")
+    try:
+        age = (at or now()) - datetime.strptime(ap["approved_at"], FMT)
+        if age < timedelta(0) or age > timedelta(hours=int(ap.get("ttl_hours") or TTL_HOURS)):
+            why.append(f"승인 TTL {TTL_HOURS}시간 초과(또는 미래 시각) — 재승인 필요")
+    except (KeyError, ValueError):
+        why.append("승인 시각 읽기 실패")
+    files = ([("video", "video_sha256"), ("meta", "meta_sha256")] if entry["kind"] == "econ_youtube"
+             else [("manuscript_html", "html_sha256"), ("manuscript_md", "md_sha256")])
+    for f, hk in files:
+        p = Path(entry[f])
+        if not p.is_file():
+            why.append(f"산출물 없음: {p.name}")
+        elif sha256_file(p) != entry[hk]:
+            why.append(f"산출물이 큐 등록 후 변경됨: {p.name}")
+    if not (entry.get("qa") or {}).get("qa_pass"):
+        why.append("큐 등록 시 QA PASS 가 아님")
+    if recheck_qa and not why:
+        if entry["kind"] == "econ_youtube":
+            q = qa_video(Path(entry["video"]), jitter=jitter, audio=audio)
+        else:
+            q = qa_blogger(Path(entry["manuscript_md"]), Path(entry["manuscript_html"]))
+        if not q["qa_pass"]:
+            why.append("실행 직전 QA 재검증 실패: " + "; ".join(q["problems"]))
+    return why
+
+
+# ------------------------------------------------------------------ 실행기
+def py() -> str:
+    v = ROOT / "studio" / ".venv" / "Scripts" / "python.exe"
+    return str(v) if v.is_file() else sys.executable
+
+
+def econ_upload_cmd(entry: dict) -> list[str]:
+    return [py(), str(ROOT / "youtube_uploader.py"), "--video", entry["video"], "--meta", entry["meta"],
+            "--channel", entry["channel"], "--visibility", "unlisted", "--playlist", entry["playlist"],
+            "--ai-label", "yes", "--episode", entry["id"]]
+
+
+def econ_public_cmd(video_id_or_url: str, channel: str) -> list[str]:
+    return [py(), str(ROOT / "youtube_uploader.py"), "--make-public", video_id_or_url, "--channel", channel]
+
+
+def run_path(entry_id: str, runs_dir: Path | None = None) -> Path:
+    return (runs_dir or RUNS) / f"{entry_id}.run.json"
+
+
+def upload_report_url(entry_id: str) -> str:
+    import youtube_uploader as yu
+    rep = read_json(yu.report_path(entry_id), {}) or {}
+    return str(rep.get("url") or "") if not rep.get("dry_run") else ""
+
+
+def exec_econ(entry: dict, *, runner=subprocess.run, runs_dir=None, url_of=upload_report_url) -> dict:
+    rec = read_json(run_path(entry["id"], runs_dir), {}) or {}
+    if rec.get("stage") in ("unlisted_done", "public_done"):
+        return {**rec, "note": "이미 업로드됨 — 중복 업로드 안 함"}
+    r = runner(econ_upload_cmd(entry), cwd=str(ROOT), env=_env())
+    url = url_of(entry["id"]) if r.returncode == 0 else ""
+    if r.returncode != 0 or not url:
+        rec = {"id": entry["id"], "stage": "failed", "rc": r.returncode, "at": now().strftime(FMT)}
+        write_json(run_path(entry["id"], runs_dir), rec)
+        return rec
+    t = now()
+    rec = {"id": entry["id"], "stage": "unlisted_done", "url": url, "uploaded_at": t.strftime(FMT),
+           "public_at": (t + timedelta(hours=entry["public_after_h"])).strftime(FMT)}
+    write_json(run_path(entry["id"], runs_dir), rec)
+    return rec
+
+
+def exec_econ_public(entry: dict, *, runner=subprocess.run, runs_dir=None, at: datetime | None = None) -> dict:
+    rec = read_json(run_path(entry["id"], runs_dir), {}) or {}
+    if rec.get("stage") != "unlisted_done":
+        return rec
+    if (at or now()) < datetime.strptime(rec["public_at"], FMT):
+        return {**rec, "note": "아직 1시간 전"}
+    r = runner(econ_public_cmd(rec["url"], entry["channel"]), cwd=str(ROOT), env=_env())
+    rec = {**rec, "stage": "public_done" if r.returncode == 0 else "public_failed", "public_rc": r.returncode,
+           "public_done_at": now().strftime(FMT)}
+    write_json(run_path(entry["id"], runs_dir), rec)
+    return rec
+
+
+def _env() -> dict:
+    import os
+    return {**os.environ, "PYTHONUTF8": "1"}
+
+
+def exec_blogger(entry: dict, *, publisher=None, runs_dir=None, ledger_path=None) -> dict:
+    rec = read_json(run_path(entry["id"], runs_dir), {}) or {}
+    if rec.get("stage") == "published":
+        return {**rec, "note": "이미 발행됨"}
+    if publisher is None:
+        from blog_auto import publish_blogger
+        publisher = lambda t, h: publish_blogger.publish(t, h, do_publish=True)  # noqa: E731
+    html = Path(entry["manuscript_html"]).read_text(encoding="utf-8-sig")
+    r = publisher(entry["title"], html)
+    ok = r.get("state") == "published"
+    rec = {"id": entry["id"], "stage": "published" if ok else "failed", "url": r.get("url", ""),
+           "error": (r.get("error") or "")[:160], "at": now().strftime(FMT)}
+    write_json(run_path(entry["id"], runs_dir), rec)
+    from blog_auto import ledger
+    ledger.append({"date": entry["day"], "slot": entry["slot"], "state": "published" if ok else "failed",
+                   "title": entry["title"], "url": r.get("url", ""), "at": now().strftime("%H:%M"),
+                   "rules_hash": "", "image_count": 0, "keyword": "", "layout": "approved_queue"}, ledger_path)
+    return rec
+
+
+def plan_lines(entry: dict) -> list[str]:
+    if entry["kind"] == "econ_youtube":
+        return [f"[계획] 유튜브 업로드 '{entry['channel']}' · 일부 공개 → {entry['public_after_h']}시간 뒤 공개 · AI 라벨=yes · "
+                f"재생목록 '{entry['playlist']}' · 챕터·고정댓글(메타) — {Path(entry['video']).name}"]
+    return [f"[계획] 블로거 {entry['host']} 발행 '{entry['title'][:40]}' → ledger.jsonl({entry['slot']}) 동기화"]
+
+
+# ------------------------------------------------------------------ CLI
+def load_entries(only: str | None = None, queue_dir: Path | None = None) -> list[dict]:
+    out = []
+    for p in sorted((queue_dir or QUEUE).glob("*.json")):
+        e = read_json(p)
+        if e and (not only or e["id"] == only):
+            out.append(e)
+    return out
+
+
+def cmd_run(args) -> int:
+    entries = load_entries(args.id)
+    if not entries:
+        print("큐가 비어 있음")
+        return EXIT_OK
+    rc = EXIT_OK
+    for e in entries:
+        rec = read_json(run_path(e["id"]), {}) or {}
+        if args.due:
+            if e["kind"] == "econ_youtube" and rec.get("stage") == "unlisted_done":
+                if args.execute:
+                    out = exec_econ_public(e)
+                    print(f"{e['id']}: {out.get('stage')} {out.get('note', '')}")
+                else:
+                    print(f"[계획] {e['id']}: {rec.get('public_at')} 이후 공개 전환(--execute 시 실행)")
+            continue
+        if rec.get("stage") in ("unlisted_done", "public_done", "published"):
+            print(f"{e['id']}: 이미 처리됨({rec['stage']})")
+            continue
+        why = verify(e)
+        if why:
+            print(f"{e['id']}: 거부 — " + " / ".join(why))
+            rc = EXIT_DENIED
+            continue
+        for ln in plan_lines(e):
+            print(ln)
+        if not args.execute:
+            print(f"{e['id']}: dry-run — 승인·QA·TTL 검증 통과, 발행하지 않음(실제 실행은 --execute)")
+            continue
+        out = exec_econ(e) if e["kind"] == "econ_youtube" else exec_blogger(e)
+        print(f"{e['id']}: {out.get('stage')} {out.get('url', '')}")
+        if out.get("stage") == "failed":
+            rc = EXIT_FAIL
+    return rc
+
+
+def cmd_approve(args) -> int:
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        print("거부: 승인은 owner 가 터미널에서 직접 해야 합니다(파이프·워커·자동화 불가).")
+        return EXIT_DENIED
+    entries = load_entries(args.id)
+    if not entries:
+        print("승인할 큐 항목 없음")
+        return EXIT_DENIED
+    for e in entries:
+        print("-" * 60)
+        for ln in plan_lines(e):
+            print(ln)
+        print(f"QA: {json.dumps({k: v for k, v in e['qa'].items() if k != 'video'}, ensure_ascii=False)[:300]}")
+        typed = input(f"승인하려면 큐 ID 를 그대로 입력({e['id']}), 건너뛰기는 엔터: ").strip()
+        if typed != e["id"]:
+            print("건너뜀")
+            continue
+        rec = write_approval(e, args.owner)
+        print(f"승인됨 · owner={rec['owner']} · TTL {TTL_HOURS}시간 · sha256={rec['approval_sha256'][:16]}…")
+    return EXIT_OK
+
+
+def cmd_enqueue(args) -> int:
+    e, problems = enqueue(args.kind, video=args.video, meta=args.meta, manuscript_dir=args.manuscript_dir,
+                          playlist=args.playlist, slot=args.slot, day=args.day)
+    if problems:
+        print("큐 등록 거부:")
+        for p in problems:
+            print(" -", p)
+        return EXIT_DENIED
+    print(f"큐 등록: {e['id']} (QA PASS)")
+    return EXIT_OK
+
+
+def cmd_list(_args) -> int:
+    for e in load_entries():
+        ap = read_json(approval_path(e["id"]))
+        rec = read_json(run_path(e["id"]), {}) or {}
+        print(f"{e['id']}  qa={'PASS' if e['qa'].get('qa_pass') else 'FAIL'}  "
+              f"approved={'Y ' + ap['approved_at'] if ap else 'N'}  stage={rec.get('stage', '-')}")
+    return EXIT_OK
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    e = sub.add_parser("enqueue")
+    e.add_argument("--kind", choices=KINDS, required=True)
+    e.add_argument("--video")
+    e.add_argument("--meta")
+    e.add_argument("--manuscript-dir")
+    e.add_argument("--playlist")
+    e.add_argument("--slot")
+    e.add_argument("--day")
+    e.set_defaults(fn=cmd_enqueue)
+    a = sub.add_parser("approve")
+    a.add_argument("--id")
+    a.add_argument("--owner", default=ALLOWED_OWNERS[0])
+    a.set_defaults(fn=cmd_approve)
+    r = sub.add_parser("run")
+    r.add_argument("--id")
+    r.add_argument("--dry-run", action="store_true", help="(기본) 계획만")
+    r.add_argument("--execute", action="store_true", help="실제 발행")
+    r.add_argument("--due", action="store_true", help="1시간 경과한 econ 영상 공개 전환")
+    r.set_defaults(fn=cmd_run)
+    sub.add_parser("list").set_defaults(fn=cmd_list)
+    args = ap.parse_args(argv)
+    if getattr(args, "dry_run", False):
+        args.execute = False
+    return args.fn(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1922,6 +1922,10 @@ TD_PRIVATE = ["ytcp-video-visibility-select-dialog tp-yt-paper-radio-button[name
               "#visibility-radios tp-yt-paper-radio-button[name='PRIVATE']",
               "tp-yt-paper-radio-button[name='PRIVATE']",
               "tp-yt-paper-radio-button:has-text('비공개')"]
+TD_PUBLIC = ["ytcp-video-visibility-select-dialog tp-yt-paper-radio-button[name='PUBLIC']",
+             "#visibility-radios tp-yt-paper-radio-button[name='PUBLIC']",
+             "tp-yt-paper-radio-button[name='PUBLIC']",
+             "tp-yt-paper-radio-button:has-text('공개')"]
 TD_DIALOG_SAVE = ["ytcp-video-visibility-select-dialog ytcp-button#save-button", "ytcp-video-visibility-select-dialog #save-button",
                   "ytcp-video-visibility-select-dialog ytcp-button:has-text('저장')",
                   "ytcp-video-visibility-select-dialog ytcp-button:has-text('완료')",
@@ -1943,9 +1947,11 @@ def _td_state(page) -> str:
     return "(확인 불가)"
 
 
-def run_take_down(args) -> int:
-    """영상 1개를 비공개로 바꾼다(삭제 아님). 결과는 rendered/takedown_<id>_report.json."""
-    raw = args.take_down.strip()
+def run_take_down(args, target: str = "비공개") -> int:
+    """영상 1개를 비공개로 바꾼다(삭제 아님). 결과는 rendered/takedown_<id>_report.json.
+
+    target="공개" 이면 반대로 공개 전환(승인 큐의 '1시간 뒤 공개' 단계, `--make-public`)."""
+    raw = (args.make_public if target == "공개" else args.take_down).strip()
     vid = raw if re.fullmatch(r"[A-Za-z0-9_-]{11}", raw) else video_id_of(raw)
     if not vid:
         print("영상 ID 를 읽지 못함:", raw)
@@ -1982,13 +1988,14 @@ def run_take_down(args) -> int:
                     close_popups(page)
                     before = _td_state(page)
                     rep["before"] = rep["before"] or before
-                    if before != "비공개":
+                    if before != target:
                         trig = must(page, TD_TRIGGER, "공개 상태 버튼", 20)
                         log(f"[take-down] trigger 클릭 (시도 {attempt})")
                         robust_click(page, trig)
                         page.wait_for_timeout(1200)
-                        radio = must(page, TD_PRIVATE, "비공개 선택", 15)
-                        for sel in TD_PRIVATE:
+                        tsel = TD_PRIVATE if target == "비공개" else TD_PUBLIC
+                        radio = must(page, tsel, f"{target} 선택", 15)
+                        for sel in tsel:
                             if first_visible(page, [sel], 0.5) is not None:
                                 log(f"[take-down] selector={sel}")
                                 break
@@ -2008,7 +2015,7 @@ def run_take_down(args) -> int:
                     after = _td_state(page)
                     rep["after"] = after
                     page.screenshot(path=str(shot_p))
-                    if after == "비공개":
+                    if after == target:
                         rep["ok"] = True
                         break
                 except UploadError as e:
@@ -2155,6 +2162,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--qc-landscape", action="store_true", help="가로(16:9) 영상 품질 게이트")
     ap.add_argument("--checks-timeout", type=int, default=CHECKS_TIMEOUT_DEFAULT, help="저작권 검사 대기 최대 초")
     ap.add_argument("--take-down", help="(#299) 영상 ID/URL 1개를 비공개로 바꾸고 종료 (삭제 아님, 업로드와 함께 쓰지 않음)")
+    ap.add_argument("--make-public", help="(승인 큐) 영상 ID/URL 1개를 공개로 전환하고 종료 (--take-down 의 반대)")
     ap.add_argument("--visibility", choices=("public", "unlisted", "private"), default="public",
                     help="공개 상태 (기본 public, 작업 지시서 #172)")
     ap.add_argument("--playlist", help=f"재생목록 이름 (#405, 리빙픽은 '{LIVINGPICK_PLAYLIST}')")
@@ -2169,6 +2177,8 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.login_check:
         return run_login_check(Path(args.profile), args.login_wait)
+    if args.make_public:
+        return run_take_down(args, "공개")
     if args.take_down:
         return run_take_down(args)
     if args.fix_extras:
