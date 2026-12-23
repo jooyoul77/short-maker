@@ -1,0 +1,75 @@
+{
+ "aspect": "16:9",
+ "width": 1920,
+ "height": 1080,
+ "duration": 4.5,
+ "camera": {
+  "move": "push-in",
+  "fill": 0.8
+ },
+ "basemap": "satellite",
+ "effects": {
+  "grade": "muted",
+  "vignette": 0.55
+ },
+ "highlights": [
+  {
+   "country": "China",
+   "style": "highlight",
+   "color": "#ff4d6d",
+   "label": "중국",
+   "border": {
+    "color": "#ffffff",
+    "width": 3,
+    "glow": true
+   },
+   "capital": "Sian"
+  },
+  {
+   "country": "China",
+   "style": "highlight",
+   "color": "#ff4d6d",
+   "label": false,
+   "border": {
+    "color": "#ffffff",
+    "width": 3,
+    "glow": true
+   },
+   "capital": "Wuxi"
+  },
+  {
+   "country": "China",
+   "style": "highlight",
+   "color": "#ff4d6d",
+   "label": false,
+   "border": {
+    "color": "#ffffff",
+    "width": 3,
+    "glow": true
+   },
+   "capital": "Dalian"
+  },
+  {
+   "country": "South Korea",
+   "style": "highlight",
+   "color": "#36d1ff",
+   "label": "한국",
+   "border": {
+    "color": "#ffffff",
+    "width": 3,
+    "glow": true
+   }
+  },
+  {
+   "country": "Japan",
+   "style": "highlight",
+   "color": "#36d1ff",
+   "label": "일본",
+   "border": {
+    "color": "#ffffff",
+    "width": 3,
+    "glow": true
+   }
+  }
+ ]
+}

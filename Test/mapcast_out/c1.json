@@ -1,0 +1,25 @@
+{
+ "aspect": "16:9",
+ "width": 1920,
+ "height": 1080,
+ "duration": 4.5,
+ "camera": "globe",
+ "basemap": "satellite",
+ "effects": {
+  "grade": "muted",
+  "vignette": 0.55
+ },
+ "highlights": [
+  {
+   "country": "United States",
+   "style": "highlight",
+   "color": "#ffb400",
+   "label": "미국",
+   "border": {
+    "color": "#ffffff",
+    "width": 3,
+    "glow": true
+   }
+  }
+ ]
+}

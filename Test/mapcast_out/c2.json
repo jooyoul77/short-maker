@@ -1,0 +1,29 @@
+{
+ "aspect": "16:9",
+ "width": 1920,
+ "height": 1080,
+ "duration": 3,
+ "camera": {
+  "move": "push-in",
+  "fill": 0.5
+ },
+ "basemap": "satellite",
+ "effects": {
+  "grade": "muted",
+  "vignette": 0.55
+ },
+ "highlights": [
+  {
+   "country": "Netherlands",
+   "style": "highlight",
+   "color": "#36d1ff",
+   "label": "네덜란드",
+   "border": {
+    "color": "#ffffff",
+    "width": 3,
+    "glow": true
+   },
+   "labelSize": 1.4
+  }
+ ]
+}

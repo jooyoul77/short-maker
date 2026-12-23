@@ -1,0 +1,100 @@
+{
+ "aspect": "16:9",
+ "width": 1920,
+ "height": 1080,
+ "duration": 10,
+ "camera": "globe",
+ "basemap": "satellite",
+ "effects": {
+  "grade": "muted",
+  "vignette": 0.55
+ },
+ "highlights": [
+  {
+   "country": "United States",
+   "style": "highlight",
+   "color": "#ffb400",
+   "label": "미국",
+   "border": {
+    "color": "#ffffff",
+    "width": 3,
+    "glow": true
+   }
+  },
+  {
+   "country": "South Korea",
+   "style": "highlight",
+   "color": "#36d1ff",
+   "label": "한국",
+   "labelSize": 1.8,
+   "border": {
+    "color": "#ffffff",
+    "width": 3,
+    "glow": true
+   }
+  },
+  {
+   "country": "Japan",
+   "style": "highlight",
+   "color": "#36d1ff",
+   "label": "일본",
+   "labelSize": 1.8,
+   "border": {
+    "color": "#ffffff",
+    "width": 3,
+    "glow": true
+   }
+  },
+  {
+   "country": "Netherlands",
+   "style": "highlight",
+   "color": "#36d1ff",
+   "label": "네덜란드",
+   "labelSize": 1.8,
+   "border": {
+    "color": "#ffffff",
+    "width": 3,
+    "glow": true
+   }
+  },
+  {
+   "country": "China",
+   "style": "highlight",
+   "color": "#ff4d6d",
+   "label": "중국",
+   "capital": "Xi'an",
+   "labelSize": 1.8,
+   "border": {
+    "color": "#ffffff",
+    "width": 3,
+    "glow": true
+   }
+  },
+  {
+   "country": "China",
+   "style": "highlight",
+   "color": "#ff4d6d",
+   "label": false,
+   "capital": "Wuxi",
+   "labelSize": 1.8,
+   "border": {
+    "color": "#ffffff",
+    "width": 3,
+    "glow": true
+   }
+  },
+  {
+   "country": "China",
+   "style": "highlight",
+   "color": "#ff4d6d",
+   "label": false,
+   "capital": "Dalian",
+   "labelSize": 1.8,
+   "border": {
+    "color": "#ffffff",
+    "width": 3,
+    "glow": true
+   }
+  }
+ ]
+}

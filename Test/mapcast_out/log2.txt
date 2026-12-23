@@ -1,0 +1,3 @@
+warning: could not find "Xi'an" in China
+wrote ../mapcast_out/pilot.mp4 (1920x1080, 10s, 10.5 MB) in 39.3s
+credit: NASA Blue Marble (public domain, via NASA GIBS)
