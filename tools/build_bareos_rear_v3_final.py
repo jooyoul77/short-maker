@@ -256,6 +256,10 @@ REAR_SHOTS = {"rear_01_grub": "r_01_grub.png", "rear_02_menu": "r_02_menu.png", 
 MISSING = []
 _fig = itertools.count(1)
 def fig(asset, cap):
+    if asset not in REAR_SHOTS and not (SRC / "assets" / f"{asset}.png").exists():
+        n = next(_fig)
+        MISSING.append((f"스샷 {n}", cap))
+        return f'<figure class="bf"><div class="bmiss"><b>스샷 {n} 캡처 없음</b> {E(cap)} (실제 캡처 미확보 — 추가 캡처 필요 목록 {len(MISSING)}번)</div></figure>'
     return f'<figure class="bf"><img src="assets/{asset}.png" alt="{E(cap)}" data-full="assets/{asset}.png"><figcaption><b>스샷 {next(_fig)}</b> {E(cap)}</figcaption></figure>'
 def step(n, what, how, asset, cap):
     return (f'<div class="stp"><div class="sh"><span class="sn">{n}</span><div><p><b>무엇을</b> {what}</p><p><b>어떻게</b> {how}</p></div></div>'
