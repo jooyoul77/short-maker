@@ -1,0 +1,15 @@
+# 작업 (GitHub 채팅방 댓글 #7978601941에서 접수)
+
+[독립] **무료 다큐·편집 오픈소스 4종 `실제 공식 예제` 샘플 렌더링 비교!** (주열님 지시 #94636, **손 코딩 SVG 대체 절대 금지!**)
+
+- **핵심 규칙**: `D:\shorts-maker\Test\docu_tools\` **격리 설치**, 실전 코드 무변경! **반드시 각 도구의 실제 공식 템플릿·엔진·데모**를 실행해 샘플을 뽑을 것 (**못 돌린 도구는 억지로 대체하지 말고 정확한 실패 사유만 보고!**).
+- **비교 대상 4종**:
+  1. **`OpenMontage`** (`https://github.com/OpenMontage-desktop/OpenMontage`): 무료 실사 몽타주 또는 `HyperFrames(HTML/GSAP)` / `Remotion` 공식 예제 **8~10초 `MP4` 1개**
+  2. **`Revideo`** (`https://github.com/midrender/revideo`, MIT): 공식 차트/데이터 템플릿 **8~10초 `MP4` 1개**
+  3. **`Kaestral`** (`https://www.kaestral.com/`, GPLv3 Windows): 실제 설치 파일·MCP 지원·자동화 가능 여부 검증 + 가능하면 **8~10초 `MP4` 1개** (GUI 설치 필요하면 스크린샷+설치 단계 보고!)
+  4. **`ReelKit`** (`https://reelkitapp.com/`): 웹 브라우저에서 **Vox식 움직이는 차트 또는 신문 헤드라인 매치컷** 실제 공식 템플릿 **8~10초 `MP4` 1개** 내보내기!
+- **산출물**:
+  - `D:\shorts_preview\oss_samples\` (도구별 `mp4` + 대표 프레임 `png` 1장씩)
+  - **`docs/reports/oss_tool_shootout_20261223.md`**: 4종 1:1 표 (`라이선스 · 설치용량 · 렌더시간 · 품질 · 우리 S.6088 적합도 · 한계`) + **텔레그램 발송!**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
