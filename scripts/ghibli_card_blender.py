@@ -247,7 +247,39 @@ post_sign("card_sign_cross.png", 2.0, 4.6, 1.15, 1.05, math.radians(-14), 1.7)
 post_sign("card_sign_mill.png", -3.0 + rx(14), 13, 1.5, 1.45, math.radians(16), 2.0)
 card("sign_slow", "card_sign_slow.png", (fx(2.0) + 0.05, 1.9, gz(fx(2.0), 2) + 0.45), 0.85, yaw=math.radians(10), haze=0.3)
 # 원경 인물
-card("person", "card_person.png", (-0.5, 12.5, gz(-0.5, 12.5)), 0.62, haze=0.4)
+person = card("person", "card_person.png", (-0.5, 12.5, gz(-0.5, 12.5)), 0.62, haze=0.4)
+
+
+def rig_person_sway(o, nx=8, nz=40):
+    """2D 카드를 격자로 재분할 + 정점그룹 가중치(w) + 셰이프키 2개(sin/cos 성분). 발·다리(z<0.38h) 가중치 0."""
+    me = o.data; w = max(v.co.x for v in me.vertices) * 2; h = max(v.co.z for v in me.vertices)
+    mat = me.materials[0]; nm = me.name
+    bm = bmesh.new(); uvl = bm.loops.layers.uv.new()
+    g = [[bm.verts.new((((i / nx) - .5) * w, 0, h * j / nz)) for i in range(nx + 1)] for j in range(nz + 1)]
+    for j in range(nz):
+        for i in range(nx):
+            f = bm.faces.new((g[j][i], g[j][i + 1], g[j + 1][i + 1], g[j + 1][i]))
+            for l in f.loops: l[uvl].uv = (l.vert.co.x / w + .5, l.vert.co.z / h)
+    me2 = bpy.data.meshes.new(nm + "_g"); bm.to_mesh(me2); bm.free(); me2.materials.append(mat); o.data = me2
+    vg = o.vertex_groups.new(name="sway")
+    o.shape_key_add(name="Basis")
+    ka, kb = o.shape_key_add(name="wa", from_mix=False), o.shape_key_add(name="wb", from_mix=False)
+    ka.slider_max = kb.slider_max = 1.0; ka.slider_min = kb.slider_min = -1.0
+    for v in me2.vertices:
+        t = v.co.z / h
+        wt = smooth(0.38, 0.55, t) * 0.0 if t < 0.38 else 0.0
+        if t >= 0.38 and t < 0.62: wt = 0.55 * smooth(0.38, 0.62, t)      # 치마·옷자락(중하단) 은은히
+        elif t >= 0.62 and t < 0.78: wt = 0.15                              # 몸통/어깨 거의 고정
+        elif t >= 0.78: wt = 0.15 + 0.85 * smooth(0.78, 1.0, t)            # 머리카락 끝
+        if t < 0.38: wt = 0.0
+        vg.add([v.index], wt, "REPLACE")
+        # 가지·덤불과 같은 +X/-X 바람 방향, 높이에 따라 위상 지연
+        k = 9.0; a = 0.035 * w * wt * (1 if v.co.x >= 0 else 1)
+        ka.data[v.index].co.x += a * math.sin(k * t) ; kb.data[v.index].co.x += -a * math.cos(k * t)
+    return o
+
+
+rig_person_sway(person)
 
 # ---------- 빛·카메라·렌더 ----------
 sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); sun.data.energy = 3.4; sun.data.angle = math.radians(2.5)
@@ -281,6 +313,11 @@ def animate_breeze():
             t = 2 * math.pi * (f - 1) / per + ph
             o.rotation_euler = (base.x + 0.25 * amp * math.sin(t * 0.5 + 1), base.y + amp * math.sin(t), base.z + 0.3 * amp * math.sin(t + .8))
             o.keyframe_insert("rotation_euler", frame=f)
+    sa, sb = person.data.shape_keys.key_blocks["wa"], person.data.shape_keys.key_blocks["wb"]
+    for f in range(1, 181, 3):                       # 주기 90프레임 = 잎 카드와 같은 박자, 이음새 없음
+        t = 2 * math.pi * (f - 1) / 90
+        sa.value, sb.value = math.cos(t), math.sin(t)
+        sa.keyframe_insert("value", frame=f); sb.keyframe_insert("value", frame=f)
     for f, x in ((1, sky0), (180, sky0 + 130 * 0.03)):   # 폭의 3% 천천히
         sky.location.x = x; sky.keyframe_insert("location", index=0, frame=f)
     os.makedirs(os.path.join(OUT, "breeze_frames"), exist_ok=True)   # 이 빌드엔 FFMPEG 없음 -> PNG 후 ffmpeg 인코딩
