@@ -3,6 +3,10 @@ output/
 assets/*
 # 고정 자산 킷(#393)은 바이블·시트·plate·제품 사진이 제작의 단일 진실이므로 커밋한다
 !assets/studio_kit/
+# 다크 판타지 CC0 PBR 팩: 이미지는 로컬 전용, manifest.json 만 기록
+!assets/cc0_dark_fantasy_pbr/
+assets/cc0_dark_fantasy_pbr/*
+!assets/cc0_dark_fantasy_pbr/manifest.json
 work/
 venv/
 studio/.venv/

@@ -1,0 +1,162 @@
+{
+  "license": "CC0-1.0",
+  "resolution": "2k",
+  "assets": {
+    "rusted_iron": {
+      "source": "polyhaven",
+      "id": "metal_grate_rusty",
+      "page": "https://polyhaven.com/a/metal_grate_rusty",
+      "files": {
+        "albedo": {
+          "path": "rusted_iron/albedo_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/metal_grate_rusty/metal_grate_rusty_diff_2k.jpg",
+          "sha256": "7ba7b58b5e743d9bd5892551cf087c60239d0aefdf06156f08e0da15010aec60",
+          "bytes": 3835427
+        },
+        "normal_gl": {
+          "path": "rusted_iron/normal_gl_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/metal_grate_rusty/metal_grate_rusty_nor_gl_2k.jpg",
+          "sha256": "5f9137f941c7c4c5c5b5f7a78baa6d44a70809f73f6937e9741af28c0772ee37",
+          "bytes": 3253442
+        },
+        "roughness": {
+          "path": "rusted_iron/roughness_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/metal_grate_rusty/metal_grate_rusty_rough_2k.jpg",
+          "sha256": "45a8a52a6471a5b9af07e726c6ceaa96ee9819b362e1b35fa45723643b444819",
+          "bytes": 3549020
+        },
+        "arm": {
+          "path": "rusted_iron/arm_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/metal_grate_rusty/metal_grate_rusty_arm_2k.jpg",
+          "sha256": "17af141eb9ec835e0561993e7c7c8c18ad94363af95ba900f9ed96568355173c",
+          "bytes": 4085634
+        }
+      }
+    },
+    "cracked_stone": {
+      "source": "polyhaven",
+      "id": "rock_boulder_cracked",
+      "page": "https://polyhaven.com/a/rock_boulder_cracked",
+      "files": {
+        "albedo": {
+          "path": "cracked_stone/albedo_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_boulder_cracked/rock_boulder_cracked_diff_2k.jpg",
+          "sha256": "d7010ebf5157dc707f4bb555c74f589e1b794a308c186f6de2271f3ad0ff0da4",
+          "bytes": 3962095
+        },
+        "normal_gl": {
+          "path": "cracked_stone/normal_gl_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_boulder_cracked/rock_boulder_cracked_nor_gl_2k.jpg",
+          "sha256": "03a9815ebb58cc9ab5a59ab333f1bc50fa2539571aa6868bfb30d76b21601b30",
+          "bytes": 4144084
+        },
+        "roughness": {
+          "path": "cracked_stone/roughness_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_boulder_cracked/rock_boulder_cracked_rough_2k.jpg",
+          "sha256": "511e9df71b8285149303278e1eed2bc70fdc6d7171ed7b3cbf4eefc171673b12",
+          "bytes": 1680734
+        },
+        "arm": {
+          "path": "cracked_stone/arm_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_boulder_cracked/rock_boulder_cracked_arm_2k.jpg",
+          "sha256": "6bcc1431e4ebdfc188789b677d4da4659315baf67f4fcc41c89265f4956a4567",
+          "bytes": 2027858
+        }
+      }
+    },
+    "worn_leather": {
+      "source": "polyhaven",
+      "id": "brown_leather",
+      "page": "https://polyhaven.com/a/brown_leather",
+      "files": {
+        "albedo": {
+          "path": "worn_leather/albedo_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_leather/brown_leather_albedo_2k.jpg",
+          "sha256": "b0de2403a31efa31e501b0028c0bd8e504d5bd6318f4a5ce90c550c3067f96d8",
+          "bytes": 2137518
+        },
+        "normal_gl": {
+          "path": "worn_leather/normal_gl_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_leather/brown_leather_nor_gl_2k.jpg",
+          "sha256": "3386277290af50b4d464dc9a9f195bbf8dd6f137b9ae0274552397d2f0135c98",
+          "bytes": 3030702
+        },
+        "roughness": {
+          "path": "worn_leather/roughness_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_leather/brown_leather_rough_2k.jpg",
+          "sha256": "8a47afca2630310849034fe40ca9497db0956c67c0d933e6efd49d3cd2befe83",
+          "bytes": 2801956
+        },
+        "arm": {
+          "path": "worn_leather/arm_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_leather/brown_leather_arm_2k.jpg",
+          "sha256": "3c043ed2e4595e735c1cd013dacbcdfbaf8b2e5975b868d1dc188ecfe463f66d",
+          "bytes": 1870765
+        }
+      }
+    },
+    "dark_ground": {
+      "source": "polyhaven",
+      "id": "burned_ground_01",
+      "page": "https://polyhaven.com/a/burned_ground_01",
+      "files": {
+        "albedo": {
+          "path": "dark_ground/albedo_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/burned_ground_01/burned_ground_01_diff_2k.jpg",
+          "sha256": "3d7f67558e6ec57a50b56e196c37665ea4a1b3d7f8dc4049618f9002e08c109d",
+          "bytes": 4127752
+        },
+        "normal_gl": {
+          "path": "dark_ground/normal_gl_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/burned_ground_01/burned_ground_01_nor_gl_2k.jpg",
+          "sha256": "703e907fe5cdf952aea61134600be985453da66d1a6d88519e5b7cd71d93c9f0",
+          "bytes": 1433507
+        },
+        "roughness": {
+          "path": "dark_ground/roughness_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/burned_ground_01/burned_ground_01_rough_2k.jpg",
+          "sha256": "7ab3d961e8d6bf8ae56e993dc32df3b5466d257f4c7547e8739b91615f45d1a9",
+          "bytes": 1358903
+        },
+        "arm": {
+          "path": "dark_ground/arm_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/burned_ground_01/burned_ground_01_arm_2k.jpg",
+          "sha256": "74b8f7e351ed268c009457f9f2586632eb9339e08fe48a677c29a90783b19878",
+          "bytes": 934751
+        }
+      }
+    },
+    "charred_wood": {
+      "source": "polyhaven",
+      "id": "dark_wood",
+      "page": "https://polyhaven.com/a/dark_wood",
+      "files": {
+        "albedo": {
+          "path": "charred_wood/albedo_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/dark_wood/dark_wood_diff_2k.jpg",
+          "sha256": "ff811f97ab46f1148f2753451fd9d64abf0ab9101e85922ed9f45fc3595a3cf2",
+          "bytes": 2894186
+        },
+        "normal_gl": {
+          "path": "charred_wood/normal_gl_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/dark_wood/dark_wood_nor_gl_2k.jpg",
+          "sha256": "624c7262c726cbc7da8ad02941dc6c95dec104fdc20e2804560ea112814b1d5d",
+          "bytes": 1603278
+        },
+        "roughness": {
+          "path": "charred_wood/roughness_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/dark_wood/dark_wood_rough_2k.jpg",
+          "sha256": "09eb42a24aeadcd5dd04d19f89d8df4116fd9cdbd405d0dab17e263b54ece133",
+          "bytes": 2325418
+        },
+        "arm": {
+          "path": "charred_wood/arm_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/dark_wood/dark_wood_arm_2k.jpg",
+          "sha256": "92583d92c722eb58db4c5e32e35041898f7fee1ce9eca2ae63250ffb7a286fdb",
+          "bytes": 2604559
+        }
+      }
+    }
+  },
+  "note": "2K jpg 원본은 로컬 전용(.gitignore). tools/fetch_dark_fantasy_pbr.py 로 재수집. 슬롯명은 요청서 기준 별칭."
+}
