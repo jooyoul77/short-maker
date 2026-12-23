@@ -346,7 +346,7 @@ echo reload | sudo bconsole"""),
 ls /etc/bareos/bareos-dir.d/profile/webui-admin.conf"""),
  '<p>로그인 화면에서 계정 <code>operator01</code> + 위에서 정한 비밀번호 입력 후 Login. 상단 메뉴 8개(Dashboard~Analytics)가 나오면 성공. 우측 상단 사용자 메뉴의 <b>User Settings</b>와 <b>ACLs</b>에서 계정 권한 확인. profile 파일이 없으면 configure add console 이 오류를 냄.</p>',
  fig("04_settings", "User Settings 화면 (admin 로그인 상태)") + fig("04_acls", "ACLs 화면 (admin 로그인 상태, 전체 권한 목록)") +
- miss("2단계", "새 계정(operator01)으로 로그인한 화면의 User Settings/ACLs 캡처"))
+ fig("op01_settings", "operator01 로그인 후 User Settings") + fig("op01_acls", "operator01 로그인 후 ACLs(User Command ACL)"))
 
 _s3 = row4(
  "클라이언트 서버(192.168.96.21)에 File Daemon을 설치하고 Director에 등록해 연결 상태 확인",
@@ -619,6 +619,9 @@ for s in coords["shots"]:
 (OUT / "index.html").write_text(doc, encoding="utf-8")
 for _k, _f in REAR_SHOTS.items():
     shutil.copy2(RSRC / _f, OUT / "assets" / (_k + ".png"))
+for _k in ("rear_10_mkbackup", "rear_11_services", "rear_12_webui_clients", "con_status_director", "con_status_client", "con_list_jobs", "con_joblog", "op01_settings", "op01_acls"):
+    if (SRC / "assets" / f"{_k}.png").exists():
+        shutil.copy2(SRC / "assets" / f"{_k}.png", OUT / "assets" / f"{_k}.png")
 (OUT / "missing_captures.txt").write_text("\n".join(f"{i}. [{a}] {b}" for i, (a, b) in enumerate(MISSING, 1)), encoding="utf-8")
 (OUT / "preview_open.bat").write_text('@echo off\r\nstart "" "%~dp0index.html"\r\n', encoding="ascii")
 pins_total = sum(len(SHOTS[k]["pins"]) for _, _, it in ORDER for k, _, _ in it) + len(HUB_ROWS) + len(REAR_ROWS)

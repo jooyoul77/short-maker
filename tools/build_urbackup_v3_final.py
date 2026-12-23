@@ -572,7 +572,7 @@ Test-Path C:\\AFTER_BACKUP_WILL_DISAPPEAR.txt              # False 이면 롤백
 # 실측 기록
 EXISTS=False  BOOT=2026-12-22T02:42:59  NOW=2026-12-22T02:45:14'''),
     '<p>서버 Activities 에 <code>Image restore · Volume: ESP / SYSVOL / C:</code> 행 3개 기록(각 1~2 min). Restore Stick 화면에서 복구 진행률 100%, 속도 749~903 Mbit/s 표시. 복구 이미지 표기 시각은 Restore Stick 00:12, 서버 웹UI 17:12 로 다르며 시간대 표기 차이로 보임. 복구 대상 C: 이미지는 1개뿐이라 선택 오류 없음.</p>',
-    miss("5단계", "복구 후 Windows 에서 Test-Path 결과(EXISTS=False)를 직접 찍은 화면. 수치는 실측 기록 텍스트만 보유")
+    fig("s5_01_testpath.png", "복구 후 Windows 에서 Test-Path 결과 : EXISTS=False")
     ))
 HOW4 = {
     "s4_01_restore_grub.png": ("Restore Stick ISO로 부팅한 GRUB 메뉴에서 복구 항목 고르기", "방향키로 Start UrBackup Restore (amd64) 를 강조"),
@@ -613,7 +613,7 @@ PB.append('<div class="shots">'
           + fig("01_status.png", "Status · 경고 배너 3종(dos_names_created · No admin user · 실시간 바이러스 검사)")
           + fig("02_activities.png", "Activities · Deleting full image backup / Image restore 기록")
           + fig("s3_07_image_backups.png", "Backups → Client · 이미지 Delete 버튼 위치")
-          + miss("에러 해결", "8.3 이름 해제·백신 예외 적용 뒤 경고 배너가 사라진 Status 화면. 보유 캡처(s3_08)는 dos_names_created 배너가 남은 상태")
+          + fig("s3_09_status_fixed.png", "8.3 이름 해제·백신 예외 적용 후 Status · dos_names_created·백신 경고 배너 사라짐(관리자 미생성 안내만 남음)")
           + '</div>')
 PB.append('</section>')
 PARTB = '\n'.join(PB[:SPLIT])
