@@ -51,3 +51,9 @@ description: 지브리풍 NPR(툰 셀·외곽선·따뜻한 조명·Bloom) 블�
 - [ ] 창 Emission 만 번진다 · 하늘 하이라이트 과다 없음
 - [ ] 3D_BUILDING_SPEC.md 점검표 통과
 - [ ] 프리뷰 1프레임 렌더 후 `D:\shorts_preview\` 확인
+
+## 9. 나무·덤불 붓터치 3단 톤 + 구멍 뚫기 (trungduyng, #7999866283)
+- 잎 덩어리는 붓터치 알파 카드 + `Data Transfer`(Face Corner 커스텀 법선, 숨긴 돔 타원체 → 카드) + `Standard` 색 관리.
+- 톤 3단: 하이라이트 연두 / 미드 초록 / 깊은 암부(AO). 카드 PNG(`tone3`)와 재질(`SUN_RAMP`, Constant ColorRamp)이 같은 파스텔 햇빛 색온도를 쓴다.
+- `⑥ 葉に穴を開ける`: 덩어리를 꽉 막지 않는다(`punch_holes`, 구멍 약 16%). 하늘·햇빛이 소녀 뒤/옆으로 비친다.
+- 소녀·나무·덤불 모두 `tone=True` 로 같은 램프를 공유한다. 검수는 `ghibli_card_npr_v2` 스틸 먼저, 이상 시 mp4 스킵.

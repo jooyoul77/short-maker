@@ -65,6 +65,43 @@ def leaf(draw_rgb, draw_m, cx, cy, ang, L, W, col):
 GREENS = [(62, 120, 58), (88, 152, 66), (120, 172, 74), (46, 98, 70), (152, 190, 88), (74, 140, 96)]
 
 
+# 같은 파스텔 햇빛 기준(소녀·나무·덤불 ColorRamp 와 동일 색온도) — Blender 쪽 SUN_RAMP 와 짝
+TONE_HI, TONE_MID, TONE_LO = (1.10, 1.08, 0.86), (0.98, 1.00, 0.94), (0.62, 0.72, 0.80)
+
+
+def tone3(rgb, mask, rng):
+    """붓터치 3단 톤: 햇빛쪽(위·오른쪽) 하이라이트 연두 / 미드 초록 / 아래·안쪽 깊은 암부(AO, 청록 쪽).
+    밝기+위치+붓결 노이즈로 3단계(constant)로 끊고 경계는 살짝만 번지게 한다."""
+    h, w = mask.shape
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    lum = rgb.mean(-1)
+    lum = (lum - lum.min()) / (np.ptp(lum) + 1e-6)
+    light = 0.45 * lum + 0.30 * (1 - yy / h) + 0.15 * (xx / w) + 0.35 * (fbm(h, w, 36, rng) - 0.5)
+    ao = blur(mask, 18); light -= 0.25 * np.clip(ao - 0.55, 0, 1)   # 덩어리 안쪽은 더 어둡게
+    step = np.where(light > 0.58, 2, np.where(light > 0.33, 1, 0))
+    tint = np.array([TONE_LO, TONE_MID, TONE_HI], np.float32)[step]
+    out = rgb * blur_rgb(tint, 1.5)
+    return np.clip(out, 0, 1)
+
+
+def blur_rgb(a, r):
+    return np.dstack([blur(a[..., i] / 1.5, r) * 1.5 for i in range(3)])
+
+
+def punch_holes(mask, rng, dome=False, frac=0.16):
+    """잎 덩어리를 꽉 막지 않도록 노이즈 기반 구멍(하늘·햇빛이 비침). 가장자리·줄기는 보존하고
+    위쪽/안쪽에 몰아서 뚫는다. frac = 구멍 면적 비율 목표."""
+    h, w = mask.shape
+    n = fbm(h, w, 70, rng) * 0.7 + fbm(h, w, 22, rng) * 0.3
+    inner = np.clip(blur(mask, 14) - 0.5, 0, 1) * 2            # 덩어리 안쪽일수록 1
+    yy = np.mgrid[0:h, 0:w][0].astype(np.float32) / h
+    bias = 1.0 - 0.5 * yy if dome else 1.0                      # 덤불은 위쪽 위주
+    score = n + 0.0 * inner
+    thr = np.quantile(score[mask > 0.5], 1 - frac) if (mask > 0.5).any() else 1
+    hole = np.clip((score - thr) / 0.04, 0, 1) * np.clip(inner * bias, 0, 1)
+    return mask * (1 - blur(hole, 1.2))
+
+
 def foliage(w, h, branches, seed, density, dome=False):
     rng = np.random.default_rng(seed); rnd = random.Random(seed)
     rgb = Image.new("RGB", (w, h), (0, 0, 0)); m = Image.new("L", (w, h), 0)
@@ -94,6 +131,9 @@ def foliage(w, h, branches, seed, density, dome=False):
             leaf(dr, dm, x, y, rnd.uniform(0, 2 * math.pi), rnd.uniform(45, 95), rnd.uniform(11, 22), base)
     rgbf = np.asarray(rgb, np.float32) / 255
     mf = blur(np.asarray(m, np.float32) / 255, 1.2)
+    if dome or len(branches) > 0:
+        rgbf = tone3(rgbf, mf, rng)          # 붓터치 3단계 톤(하이라이트/미드/암부 AO)
+        mf = punch_holes(mf, rng, dome)      # ⑥ 葉に穴を開ける: 잎 덩어리에 틈
     return finish(rgbf, mf, rng)
 
 

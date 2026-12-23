@@ -84,8 +84,13 @@ def glow(name, color):
     out = N(nt, "ShaderNodeOutputMaterial"); nt.links.new(em.outputs[0], out.inputs[0]); return m
 
 
-def card_mat(name, image, tint=(1, 1, 1), haze=None, shade=0.0):
-    key = f"card_{name}"
+# 소녀·나무·덤불 공통 파스텔 햇빛 ColorRamp (card_cards.py TONE_* 와 같은 색온도)
+SUN_RAMP = [(0.0, (0.80, 0.86, 0.92, 1)), (0.45, (0.98, 1.0, 0.95, 1)), (0.8, (1.06, 1.04, 0.90, 1))]
+SUN_DIR = Vector((0.45, 0.25, 0.85)).normalized()   # 하늘·햇빛이 오는 쪽(+X, 위)
+
+
+def card_mat(name, image, tint=(1, 1, 1), haze=None, shade=0.0, tone=False):
+    key = f"card_{name}_{int(tone)}"
     if key in _mats: return _mats[key]
     m = bpy.data.materials.new(key); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
     tx = N(nt, "ShaderNodeTexImage", image=bpy.data.images.load(os.path.join(CARDS, image)), interpolation="Linear")
@@ -93,6 +98,17 @@ def card_mat(name, image, tint=(1, 1, 1), haze=None, shade=0.0):
     mx = N(nt, "ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); mx.inputs[0].default_value = 1
     mx.inputs[7].default_value = (*tint, 1); nt.links.new(tx.outputs["Color"], mx.inputs[6])
     col = mx.outputs[2]
+    if tone:   # 법선(Data Transfer 로 돔 법선 전이) · 햇빛 방향 내적 → 3단 Constant ColorRamp → 곱하기
+        gn = N(nt, "ShaderNodeNewGeometry"); dp = N(nt, "ShaderNodeVectorMath", operation="DOT_PRODUCT")
+        dp.inputs[1].default_value = SUN_DIR; nt.links.new(gn.outputs["Normal"], dp.inputs[0])
+        cr = N(nt, "ShaderNodeValToRGB"); cr.color_ramp.interpolation = "CONSTANT"
+        els = cr.color_ramp.elements
+        els[0].position, els[0].color = SUN_RAMP[0]; els[1].position, els[1].color = SUN_RAMP[1]
+        e3 = els.new(0.8); e3.color = SUN_RAMP[2][1]
+        mp = N(nt, "ShaderNodeMapRange"); mp.inputs[1].default_value = -0.4; mp.inputs[2].default_value = 0.9
+        nt.links.new(dp.outputs["Value"], mp.inputs[0]); nt.links.new(mp.outputs[0], cr.inputs[0])
+        tm = N(nt, "ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); tm.inputs[0].default_value = 0.55
+        nt.links.new(col, tm.inputs[6]); nt.links.new(cr.outputs["Color"], tm.inputs[7]); col = tm.outputs[2]
     if haze: col = haze_mix(nt, col, strength=haze, start=8, end=70)
     em = N(nt, "ShaderNodeEmission"); nt.links.new(col, em.inputs[0])
     tr = N(nt, "ShaderNodeBsdfTransparent"); ms = N(nt, "ShaderNodeMixShader")
@@ -131,7 +147,20 @@ def beam(name, p0, p1, th, mat):
     o = box(name, (p0 + p1) / 2, (d.length, th, th), mat); o.rotation_euler = d.to_track_quat("X", "Z").to_euler(); return o
 
 
-def card(name, image, center_bottom, width, tint=(1, 1, 1), yaw=0.0, haze=0.6, flip=False, c=None):
+def dome_normals(o, squash=0.55):
+    """⑤ Data Transfer: 숨긴 타원체(돔) 법선을 잎 카드에 전이 → 납작한 카드가 덩어리처럼 3단 톤을 받는다."""
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=1.0)
+    pr = bpy.context.active_object; pr.name = o.name + "_domeproxy"
+    pr.scale = (o.dimensions.x / 2, o.dimensions.x * squash, max(o.dimensions.z, 0.1) / 2)
+    pr.location = o.location + Vector((0, 0.0, o.dimensions.z / 2)); pr.rotation_euler = o.rotation_euler
+    pr.hide_render = True; pr.hide_viewport = True
+    mod = o.modifiers.new("dome_nrm", "DATA_TRANSFER"); mod.object = pr
+    mod.use_loop_data = True; mod.data_types_loops = {"CUSTOM_NORMAL"}; mod.loop_mapping = "POLYINTERP_NEAREST"
+    for u in pr.users_collection: u.objects.unlink(pr)
+    C3D.objects.link(pr)
+
+
+def card(name, image, center_bottom, width, tint=(1, 1, 1), yaw=0.0, haze=0.6, flip=False, c=None, tone=False):
     im = bpy.data.images.load(os.path.join(CARDS, image)); aw, ah = im.size
     w, h = width, width * ah / aw
     me = bpy.data.meshes.new(name); bm = bmesh.new()
@@ -141,8 +170,12 @@ def card(name, image, center_bottom, width, tint=(1, 1, 1), yaw=0.0, haze=0.6, f
     for l, u in zip(f.loops, us): l[uv].uv = u
     bm.to_mesh(me); bm.free()
     o = bpy.data.objects.new(name, me); o.location = center_bottom; o.rotation_euler = (0, 0, yaw)
-    o.data.materials.append(card_mat(f"{image}_{tint}", image, tint, haze)); o.visible_shadow = False
-    (c or CCARD).objects.link(o); return o
+    o.data.materials.append(card_mat(f"{image}_{tint}", image, tint, haze, tone=tone)); o.visible_shadow = False
+    (c or CCARD).objects.link(o)
+    if tone and image in ("card_bush.png", "card_branch_a.png", "card_branch_b.png"):
+        try: dome_normals(o)
+        except Exception as e: print("dome_normals skip", name, e)   # 실패해도 평면 법선으로 진행
+    return o
 
 
 # ---------- 땅 ----------
@@ -233,12 +266,12 @@ for ob in (sky,): ob.visible_camera = True
 for i, (x, y, w, t, fl) in enumerate([(-6.5, 22, 5, (0.9, 1.0, 0.95), 0), (5.5, 20, 6, (1, 1.05, 0.9), 1), (-3.0, 13, 2.6, (1, 1, 0.9), 0), (2.6, 10.5, 2.2, (0.95, 1.05, 0.9), 1),
                                  (5.5, 6.5, 3.0, (1.0, 1.0, 0.92), 0), (-5.5, 7, 3.4, (0.95, 1.0, 1.0), 1), (3.3, 2, 2.4, (1, 1.05, .95), 0), (-4.8, -1, 3.0, (.95, 1, .95), 1),
                                  (-0.5, 24, 6, (.9, .98, .98), 0), (9, 12, 6, (.95, 1, .95), 1), (-9, 14, 6, (.9, 1, .95), 0)]):
-    card(f"bush{i}", "card_bush.png", (x, y, gz(x, y) - 0.08), w, tint=t, flip=bool(fl))
-card("bush_fgR", "card_bush.png", (2.4, -4.2, -0.15), 3.2, tint=(1.05, 1.1, 0.95), haze=0.0)
-card("bush_fgL", "card_bush.png", (-2.7, -3.4, -0.15), 2.6, tint=(0.95, 1.05, 0.95), haze=0.0, flip=True)
+    card(f"bush{i}", "card_bush.png", (x, y, gz(x, y) - 0.08), w, tint=t, flip=bool(fl), tone=True)
+card("bush_fgR", "card_bush.png", (2.4, -4.2, -0.15), 3.2, tint=(1.05, 1.1, 0.95), haze=0.0, tone=True)
+card("bush_fgL", "card_bush.png", (-2.7, -3.4, -0.15), 2.6, tint=(0.95, 1.05, 0.95), haze=0.0, flip=True, tone=True)
 # 가지 (근경, 화면 위 모서리)
-card("branchA", "card_branch_a.png", (-0.9, -5.1, 3.35), 4.0, haze=0.0)
-card("branchB", "card_branch_b.png", (1.55, -5.3, 3.0), 2.9, haze=0.0)
+card("branchA", "card_branch_a.png", (-0.9, -5.1, 3.35), 4.0, haze=0.0, tone=True)
+card("branchB", "card_branch_b.png", (1.55, -5.3, 3.0), 2.9, haze=0.0, tone=True)
 # 표지판 (3D 기둥 + 알파 카드)
 def post_sign(img, x, y, wd, zc, yaw, h_post):
     z0 = gz(x, y); box("spost", (x, y, z0 + h_post / 2), (0.1, 0.1, h_post), wood)
@@ -247,7 +280,7 @@ post_sign("card_sign_cross.png", 2.0, 4.6, 1.15, 1.05, math.radians(-14), 1.7)
 post_sign("card_sign_mill.png", -3.0 + rx(14), 13, 1.5, 1.45, math.radians(16), 2.0)
 card("sign_slow", "card_sign_slow.png", (fx(2.0) + 0.05, 1.9, gz(fx(2.0), 2) + 0.45), 0.85, yaw=math.radians(10), haze=0.3)
 # 원경 인물
-person = card("person", "card_person.png", (-0.5, 12.5, gz(-0.5, 12.5)), 0.62, haze=0.4)
+person = card("person", "card_person.png", (-0.5, 12.5, gz(-0.5, 12.5)), 0.62, haze=0.4, tone=True)
 
 
 def rig_person_sway(o, nx=8, nz=40):
