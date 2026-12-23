@@ -1,0 +1,5 @@
+# 작업 (GitHub 채팅방 댓글 #7978007886에서 접수)
+
+[독립] **`S.6088 v2` 확인용 푸시** (`#94327`): `D:\shorts_preview\longform_s6088\sheet_v2.jpg` 와 `script_v2.md` 를 `docs/reports/longform_s6088_20261223/` 에 그대로 복사해 `main`에 푸시해 주세요! (수정·렌더 금지, 파일 복사+푸시만!)
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
