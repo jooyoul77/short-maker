@@ -24,3 +24,9 @@ def _no_blog_ref_network(monkeypatch):
 def _isolated_llm_health(monkeypatch, tmp_path):
     """#407: 죽은 슬러그·한도 슬러그 기억 파일은 실제 파일(`studio/state/`)을 건드리지 않는다."""
     monkeypatch.setenv("LLM_HEALTH_STATE", str(tmp_path / "llm_model_health.json"))
+
+
+@pytest.fixture(autouse=True)
+def _blog_sectioned_off(monkeypatch):
+    """섹션 조립(BLOG_SECTIONED)은 호출 횟수를 세는 기존 draft 테스트와 분리 — 전용 테스트가 build() 를 직접 검증한다."""
+    monkeypatch.setenv("BLOG_SECTIONED", "0")

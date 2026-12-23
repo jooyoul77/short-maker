@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import re
 
-from . import checks, config, feedback, inventory, local_review
+from . import checks, config, feedback, inventory, local_review, sectioned
 
 GEN_CONFIG = {"temperature": 0.4, "maxOutputTokens": 4096}
 RETRY_MAX_TOKENS = 8192  # 잘림(MAX_TOKENS) 감지 시 1회 재시도 예산
@@ -222,7 +222,15 @@ def _make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=loca
     if parity_on() and asg.get("kind") in ("info", "econ"):
         prompt += "\n" + PARITY_LINE
     warnings = list(facts.get("warnings", []))
-    draft = _gen(gen, prompt)
+    draft = None
+    if sectioned.enabled() and asg.get("kind") in ("info", "econ") and not safe and not asg.get("revenue"):
+        try:   # 섹션 슬롯 조립(통짜 781자·표 누락 근본 수리). 실패하면 None → 기존 통짜 경로
+            draft = sectioned.build(gen, system, facts_text(facts), str(facts.get("keyword") or keyword),
+                                    chars=tuple(asg.get("chars") or (1300, 2000)))
+        except Exception as e:       # 조립기 오류가 발행 파이프라인을 막지 않는다
+            warnings.append(f"sectioned_error:{type(e).__name__}")
+    if not draft:
+        draft = _gen(gen, prompt)
     if not draft:
         return {"draft": None, "status": "llm_unavailable", "checks": None, "review": None, "warnings": warnings, "revisions": 0,
                 "error": LAST_GEN_ERROR}

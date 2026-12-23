@@ -177,6 +177,11 @@ def run_slot(slot: str, now: datetime, *, publish=False, force=False, again=Fals
         if code and not dry:
             alert.raise_error(code, slot, day, err, sender=sender, now_s=now.strftime("%Y-%m-%d %H:%M"))
         log(f"끝 state={state} code={code} {entry['duration_sec']}s report={rp}")
+        if not preflight and state not in ("skipped", "outside_window", "not_active", "disabled") and deps.get("record_run", True):
+            try:
+                ledger.append_run(day, slot, entry, deps.get("runs_path") or (Path(status_path).parent / "runs.jsonl" if status_path else None))   # 테스트는 실제 runs.jsonl 오염 금지
+            except OSError:
+                pass
         finish(slot, day, now, entry, rows, dry=dry or preflight, status_path=status_path, commit=deps.get("commit", commit_state))
         return entry
 

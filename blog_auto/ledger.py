@@ -9,8 +9,9 @@ from . import config
 LEDGER = config.STATE_DIR / "ledger.jsonl"
 STATUS = config.STATE_DIR / "status.json"
 PUBLISHED_MD = config.STATE_DIR / "published.md"
+RUNS = config.STATE_DIR / "runs.jsonl"          # 스케줄러 실행 이력(드라이런 포함) — 6일 무기록 사고 재발 방지
 STATES = ["published", "failed", "skipped", "outside_window", "not_active", "review_failed", "already_published",
-          "disabled", "fact_check_failed", "dry_run", "mode_hold"]
+          "disabled", "fact_check_failed", "dry_run", "mode_hold", "retracted"]
 
 
 def read(path: Path | None = None) -> list[dict]:
@@ -96,3 +97,24 @@ def update_published_md(rec: dict, path: Path | None = None) -> None:
            f"{rec.get('keyword','')} | {rec.get('image_count','')} |\n")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(body + row, encoding="utf-8")
+
+
+def append_run(day: str, slot: str, entry: dict, path: Path | None = None) -> None:
+    """드라이런·실패까지 모든 실행을 남긴다(ledger 는 발행/실패만, 드라이런은 status 도 안 건드리므로 관측 구멍이 생겼었다)."""
+    append({"date": day, "slot": slot, "state": entry.get("state", ""), "mode": entry.get("mode", ""),
+            "error_code": entry.get("error_code", ""), "chars": entry.get("chars", 0), "title": entry.get("title", ""),
+            "gen": entry.get("gen_provider", ""), "at": entry.get("finished_at") or entry.get("started_at", ""),
+            "report": entry.get("report", "")}, path or RUNS)
+
+
+OK_RUN_STATES = ("dry_run", "published", "already_published")
+
+
+def run_ok(day: str, slot: str, runs: list[dict] | None = None) -> bool:
+    runs = read(RUNS) if runs is None else runs
+    return any(r.get("date") == day and r.get("slot") == slot and r.get("state") in OK_RUN_STATES for r in runs)
+
+
+def run_count(day: str, slot: str, runs: list[dict] | None = None) -> int:
+    runs = read(RUNS) if runs is None else runs
+    return sum(1 for r in runs if r.get("date") == day and r.get("slot") == slot)
