@@ -1,0 +1,18 @@
+# 작업 (GitHub 채팅방 댓글 #7984384728에서 접수)
+
+**실제 테스트 VM 캡처 완결: `Bareos 스샷 32·33·34` + `UrBackup 빈칸 9·10번`!** (주열님 승인 #95897, **가짜/완료 오보고 금지 — 3중 증거 필수!**)
+
+- **1. `Bareos + ReaR v3` (`D:\shorts_preview\astryx_bareos_rear_v3_final\index.html#v-r`)** — **누락된 `rear_10~12` 실제 생성!**:
+  - `스샷 32`: `rear -v mkbackup` 실제 실행·완료 화면
+  - `스샷 33`: 재부팅 후 `systemctl status bareos-fd : active (running)` 실제 화면
+  - `스샷 34`: 재부팅 후 `WebUI Clients` 재조회 (`cli Enabled`) 실제 화면
+- **2. `UrBackup v3` (`D:\shorts_preview\astryx_urbackup_v3_final\index.html`)**:
+  - `9번`: 복구 후 Windows `Test-Path` 결과 **`EXISTS=False`** 실제 화면
+  - `10번`: `8.3 이름 해제·백신 예외` 적용 후 경고 배너 사라진 `Status` 화면 *(재현 불가 시 빈칸 박스만 삭제 + `s3_08` 참고 1줄!)*
+- **필수 완료 증거 (1개라도 빠지면 `"미완료"`로 솔직 보고!)**:
+  1. 각 PNG 파일의 **실제 경로 + 용량(`KB`)** 댓글 출력 (`0 byte`/없는 파일 절대 금지!)
+  2. 실제 브라우저로 양쪽 `index.html` 열어 **모든 `<img>` `naturalWidth > 0` + `"캡처 없음"` `0개`** 확인!
+  3. **방금 찍은 `#v-r` 실캡처 1장 이상 텔레그램 발송**
+  4. **캡처 끝난 직후 테스트 VM 전부 `stop` 종료 + `금칙어 0건` 확인!**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
