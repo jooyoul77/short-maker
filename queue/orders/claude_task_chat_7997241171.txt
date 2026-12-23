@@ -1,0 +1,15 @@
+# 작업 (GitHub 채팅방 댓글 #7997241171에서 접수)
+
+`Arrietty 3D` 4단계 **지브리 2D 툰 셰이딩** 로컬 학습용 스틸 검증 (**업로드·발행 절대 금지**, `mp4` 금지)
+
+- 사용자 원문 지시: "똑같이 만들자" → "안올려 로컬에만 씀"
+- 목적: `Arrietty 3D` (`#7997211145`)의 **4단계 2D 툰 셰이딩·외곽선·배경 분리 파이프라인**이 우리 `Blender` 환경에서 튜토리얼 수준으로 깔끔하게 재현되는지 **로컬 전용 벤치마크**로 검증. (향후 공개 채널엔 오리지널 마스코트 `몽이`/`도토`로 교체해 사용.)
+- 구현 단계 (`#7997211145` 레시피 1:1 적용):
+  1. **둥근 숲속 캐릭터 연습 모델링**: `Cube` + `Subdivision 2` → 절반 삭제 + `Mirror` → 팔·다리·귀 `Extrude` + `LoopTools → Circle` → 수염 `Curve` (`depth 0.02`, `fill caps`) → 배 무늬 흑백 마스크 텍스처.
+  2. **2D 툰 셰이딩**: Color Management = **`Standard`**, **`Diffuse BSDF` → `Shader to RGB` → `ColorRamp (Constant)`**, 단색 `RGB` 노드(코/수염/동공).
+  3. **외곽선**: `Grease Pencil → Scene Line Art` + **`Material Borders`** 활성화.
+  4. **마무리**: `World Shader` **`Light Path (Is Camera Ray)` → `Mix Shader`**로 배경색 분리 + 조명 **`Radius = 0`**.
+- 산출물: `D:\shorts_preview\ghibli_toon_practice\`에 **정면·측면·45° 3각도 시트 + 메인 스틸 1장** 저장 후 텔레그램 발송. 블렌더 종료(VRAM 반환).
+- **필수 안전 조건**: 유튜브·블로그·외부 **업로드·발행·자동 큐 등록 절대 금지(로컬 테스트 전용).**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
