@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #7982236859에서 접수)
+
+**긴급 수정: `Bareos + ReaR v3` `index.html#v-r` `스샷 32 · 33 · 34` 이미지 누락/깨짐 복구!** (주열님 직접 열람 발견 #95510)
+
+- **증상**: `file:///D:/shorts_preview/astryx_bareos_rear_v3_final/index.html#v-r`에서 아래 3장이 **이미지 생략/안 보임**:
+  - `스샷 32`: `rear -v mkbackup 실행·완료 화면`
+  - `스샷 33`: `재부팅 후 systemctl status bareos-fd : active (running)`
+  - `스샷 34`: `재부팅 후 WebUI Clients 재조회 : cli Enabled`
+- **필수 수정 & 실측 검증**:
+  1. 실제 파일이 **`D:\shorts_preview\astryx_bareos_rear_v3_final\`** 하위 폴더에 있는지 · `<img src="...">` 경로 오타/절대경로/빌드 누락인지 즉시 확인해서 **올바른 상대경로로 연결**! (없는 파일이면 `Part A`·VM 재기동 없이 기존 캡처 폴더에서 복사, 진짜 없으면 솔직 보고!)
+  2. **반드시 실제 브라우저(`Playwright`/`Chrome`)로 `file:///D:/shorts_preview/astryx_bareos_rear_v3_final/index.html#v-r` 직접 열어서 전 페이지 모든 `<img>`의 `complete && naturalWidth > 0` 전수 확인!** (`0`개라도 깨지면 `FAIL`!)
+  3. **`#v-r` 섹션 실제 렌더 캡처 1장 텔레그램 발송**해서 육안으로도 `스샷 32·33·34`가 딱 보이는지 증거 보고!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
