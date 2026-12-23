@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #8013125322에서 접수)
+
+`depth_pilot_v3` 비교 이미지 구글 드라이브 업로드 (`lane_side` · 렌더 없음)
+
+- 주열님이 채팅에서 직접 보고 싶어 하십니다.
+- `D:\shorts_preview\depth_pilot_v3\original_vs_v2_vs_v3.jpg` 와 `depth_v3_hero.png` 두 파일을 기존 구글 드라이브 `shorts-queue/rendered/` 폴더에 업로드해 주세요 (또는 텔레그램 기존 `sendPhoto` 스크립트로 재전송 + 드라이브 업로드).
+- 완료 후 업로드한 **드라이브 파일명 / 파일 ID**만 짧게 보고해 주세요. (렌더·코드 수정·발행 없음)
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
