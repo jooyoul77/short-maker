@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7979698214에서 접수)
+
+**방금 로컬에 저장한 `docs/reports/oss_tool_shootout_20261223.md` 핵심 비교표 댓글로 요약 공유!** (push 거부로 원격에서 안 보임, 코드 수정·재렌더 금지!)
+
+- 아래 6개 항목 1표로 깔끔하게:
+  `툴 이름 | 라이선스 | Windows 난이도 | 차트·자막·전환 내장 | 실측 렌더 시간·용량 | 우리 채널 추천 용도(쇼츠/롱폼/비추천)`
+- 추가로: **`pre-receive hook` 거부 이유 1줄** + **`OpenMontage` vs `ReelKit` 둘 중 1개만 고른다면 클로드의 솔직한 추천 1줄!**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
