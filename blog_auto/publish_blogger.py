@@ -108,6 +108,32 @@ def feed_has(title: str, opener=urllib.request.urlopen) -> bool:
         return False
 
 
+LOCK_FILE = config.STATE_DIR / "blogger_publish_lock.json"
+
+
+def _slug(title: str) -> str:
+    return re.sub(r"\s+", " ", title.strip().lower())
+
+
+def lock_get(title: str, path: Path | None = None) -> dict | None:
+    """멱등성 잠금: 이미 발행 응답(url)을 받은 제목이면 그 기록을 돌려준다."""
+    try:
+        return json.loads((path or LOCK_FILE).read_text(encoding="utf-8")).get(_slug(title))
+    except Exception:
+        return None
+
+
+def lock_set(title: str, url: str, path: Path | None = None) -> None:
+    p = path or LOCK_FILE
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        d = {}
+    d[_slug(title)] = {"url": url, "ts": config.now_kst().isoformat()}
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
 def is_login_screen(url: str, text: str) -> bool:
     return any(h in url for h in LOGIN_HINTS[:1]) or any(h in text[:3000] for h in LOGIN_HINTS[1:])
 
@@ -194,6 +220,9 @@ def _drive(page, title: str, html_body: str, publish: bool, label: str = LABEL) 
 
 def publish(title: str, html_body: str, *, do_publish: bool, driver=None, feed=feed_has, profile=None, headless=False) -> dict:
     """재시도 표: 로그인/인증 0회, 그 외 실패는 피드 확인 후 1회."""
+    if do_publish and (lk := lock_get(title)):          # 재시도 전 제목 중복 검사(잠금)
+        return {"state": "published", "error_code": "", "attempts": 0, "url": lk.get("url", ""), "deduped": True}
+
     def attempt():
         if driver:
             return driver(title, html_body, do_publish)
@@ -218,7 +247,8 @@ def publish(title: str, html_body: str, *, do_publish: bool, driver=None, feed=f
     if r["state"] == "preflight_ok":
         return {"state": "preflight_ok", "error_code": "", "attempts": 1, "url": r.get("url", "")}
     attempts = 1
-    if do_publish and r["state"] == "ok" and feed(title):
+    if do_publish and r["state"] == "ok":              # 게시 응답을 받은 즉시 잠금 — 피드 반영 지연과 무관
+        lock_set(title, r.get("url", ""))
         return {"state": "published", "error_code": "", "attempts": 1, "url": r.get("url", "")}
     if do_publish and not feed(title):
         attempts = 2
@@ -228,6 +258,7 @@ def publish(title: str, html_body: str, *, do_publish: bool, driver=None, feed=f
             r = {"state": "failed", "url": "", "error": type(e).__name__}
         if r["state"] == "needs_login":
             return {"state": "failed", "error_code": "blogger_needs_login", "attempts": 2, "url": ""}
-        if r["state"] == "ok" and feed(title):
+        if r["state"] == "ok":
+            lock_set(title, r.get("url", ""))
             return {"state": "published", "error_code": "", "attempts": 2, "url": r.get("url", "")}
     return {"state": "failed", "error_code": "publish_failed", "attempts": attempts, "url": "", "error": r.get("error", "")}
