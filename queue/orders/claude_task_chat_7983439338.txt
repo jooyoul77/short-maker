@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #7983439338에서 접수)
+
+**텔레그램 재발송 요청: 구글 블로거 미리보기 2종!** (주열님 요청 #95716, 발행·수정 금지!)
+
+- 아래 기존 완성 파일들을 **텔레그램으로 바로 다시 발송**하고 파일 경로·제목 1줄씩 댓글 보고:
+  1. **`S.6088` 정보글 초안**: `output/blog_auto/drafts/20261223_blogger_s6088/` 내 `preview.png` (없으면 `manuscript.html` 요약)
+  2. **`에버그린 2호기`**: `D:\shorts_preview\blogger_evergreen_v2\` 내 데스크톱·모바일 캡처 2장 (`index.html`)
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
