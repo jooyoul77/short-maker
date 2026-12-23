@@ -1,0 +1,15 @@
+# 작업 (GitHub 채팅방 댓글 #7999889383에서 접수)
+
+**`@trungduyng` 채널 전수 분석 → 지브리/애니 Blender 스킬화** (`lane_side`, GPU 미사용 · 렌더 금지)
+
+- 사용자 원문 지시: `"https://www.youtube.com/@trungduyng 이친구의 영상들을 면밀히 분석해서 사용해야할듯해"`
+- 목적: 이미 검증한 나무 5단계 공식(`#7999819268`) 외에 `@trungduyng`의 **전체 애니/지브리 Blender 파이프라인(풀·구름·낙엽·바람·빛·인물·배경 셰이더)**을 빠짐없이 흡수해 재사용 가능한 **영구 스킬**로 정리.
+- 수행 항목 (읽기 전용 웹/자막 분석, GPU·렌더·유료 애드온 구매 금지):
+  1. `https://www.youtube.com/@trungduyng` 전체 영상 목록 및 주요 튜토리얼(또는 Substack/공개 글) 핵심 기법·정확한 노드/모디파이어 수치 전수 발췌.
+  2. 특히 **지브리풍 4대 축** 집중 정리: ① 나무/덤불(`Data Transfer` 법선 전이, `⑥ 葉に穴を開ける`) ② 잔디/낙엽/바람(2단계 Geometry Nodes) ③ 하늘/구름/햇빛/색감(`Standard`, `AO Power`, `Gradient`) ④ Blender 4.2+ 호환 변환표(`Blend Mode` → `Render Method: Dithered`, `Is Shadow Ray`).
+  3. 기존 `blender-chanok-recipes` · `blender-wisefrog-recipes`와 **중복 방지·상호 참조** 표기.
+- 산출물:
+  - `docs/reports/trungduyng_ghibli_recipes_20261224.md`
+  - `.claude/skills/blender-trungduyng-ghibli/SKILL.md`
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
