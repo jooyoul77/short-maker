@@ -31,3 +31,8 @@
 python youtube_uploader.py --video "D:\shorts_preview\econ_us3shock_20261223_v3.mp4" --meta "D:\shorts_preview\econ_us3shock_20261223_cnn_meta.txt" --episode econ_us3shock_20261223_v3
 ```
 메타 파일의 제목·해시태그를 A안으로 확인한 뒤 실행. 일부공개 설정은 업로드 화면에서 확인.
+
+## v3 화면 떨림 진단·수정 (#95110)
+- 원인: `render_us3shock_v3.py clip()` 의 `scale=w='trunc(1080*zoom/2)*2':eval=frame` + 중앙 `crop` — 줌 폭이 짝수 정수로 반올림돼 1~2px 계단으로 커지고 크롭 오프셋도 정수 점프 → 슬로우 줌 컷(1·2·3·5·6)에서 부들부들.
+- 수정: 4배(4320x7680) 해상도에서 줌·크롭 후 `scale=1080:1920:flags=area` 다운스케일(오차 1/4px 이하). `python scripts/render_us3shock_v3.py --fixed --reuse` → `D:\shorts_preview\econ_us3shock_20261223_v3_fixed.mp4`
+- 게이트: `ai_gateway/jitter_check.py`(위상 상관 가속도) 를 `run_upload_gate` 에 추가(`rep["jitter"]`). v3 떨림 프레임 400/2321(17.2%) FAIL → fixed 2/2321 PASS. 임계: 가속도>0.3px(540폭 기준), 3% 또는 60프레임 초과 시 FAIL.

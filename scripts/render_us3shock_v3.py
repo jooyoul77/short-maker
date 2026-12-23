@@ -11,7 +11,8 @@ import render_us3shock_cnn as C
 
 WD = R / "work/us3shock_v3"
 SRC = R / "work/us3shock"
-NAME = "econ_us3shock_20261223_v3"
+NAME = "econ_us3shock_20261223_v3_fixed" if "--fixed" in sys.argv else "econ_us3shock_20261223_v3"
+SS = 4  # 무떨림: 4배 초해상도에서 줌(정수 반올림 오차 = 출력 1/4px)한 뒤 area 다운스케일
 FPS, GAP = 30, 0.35
 HIDE = {"on": False}
 # 컷별 (공개 전 와이프 방향 or None, 줌 시작→끝)
@@ -127,7 +128,13 @@ def clip(i, dur):
     else:
         inp = [*ins, "-i", A, *ins, "-i", A, *ins, "-i", A]
         head = "[0:v]null[x];"
-    flt = (head + f"[x]scale=w='trunc(1080*({z0}+({z1}-{z0})*t/{dur:.3f})/2)*2':h=-2:eval=frame,crop=1080:1920,setsar=1[z];"
+    if "--fixed" in sys.argv:
+        zf = f"({z0}+({z1}-{z0})*t/{dur:.3f})"
+        zoom = (f"[x]scale=w='round({1080 * SS}*{zf})':h='round({1920 * SS}*{zf})':eval=frame:flags=bicubic,"
+                f"crop={1080 * SS}:{1920 * SS},scale=1080:1920:flags=area,setsar=1[z];")
+    else:  # v3 원본(떨림 원인): 폭을 짝수 정수로 trunc → 1~2px 계단 줌·크롭 오프셋 → 부들부들
+        zoom = f"[x]scale=w='trunc(1080*({z0}+({z1}-{z0})*t/{dur:.3f})/2)*2':h=-2:eval=frame,crop=1080:1920,setsar=1[z];"
+    flt = (head + zoom +
            "[2:v]split[s1][s2];[s1]crop=1080:100:0:0[top];[s2]crop=1080:70:0:1850[bot];"
            f"[z][top]overlay=0:0[z1];[z1][bot]overlay=0:1850,fade=t=in:st=0:d=0.15,format=yuv420p[v]")
     out = f"cuts/clip{i}.mp4"
@@ -180,7 +187,8 @@ def main():
     spoken = [C.spoken_of(t) for t in C.LINES]
     wavs, meta = voice(spoken)
     vo, spans = mix(wavs)
-    shoot()
+    if not (all((WD / "cuts" / f"cut{i}.png").exists() for i in range(1, 7)) and "--reuse" in sys.argv):
+        shoot()
     clips = [clip(i + 1, b - a) for i, (a, b) in enumerate(spans)]
     (WD / "list.txt").write_text("".join(f"file '{c}'\n" for c in clips), encoding="utf-8")
     ff("-f", "concat", "-safe", 0, "-i", "list.txt", "-c", "copy", "silent.mp4", cwd=WD)

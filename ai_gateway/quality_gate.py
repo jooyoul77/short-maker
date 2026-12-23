@@ -1603,6 +1603,9 @@ def run_upload_gate(video, script: str, rerender=None, transcribe=None, expect: 
                  "script_source": str(_sc.txt_path(video)) if side else "caller"}
     rep["frames"] = frame_gate(video, out_dir, expect)
     rep["audio_defects"] = audio_defect_gate(video)
+    from ai_gateway.jitter_check import check_jitter    # #95110: 프레임 간 떨림(위상 상관) 검출, 초과 시 QA FAIL
+    _jf, _jd = check_jitter(video)
+    rep["jitter"] = {"ok": not _jf, "fails": _jf, **_jd}
     rep["stt"] = check(script)
     from ai_gateway.voice_guard import voice_gate
     rep["voice"] = voice_gate(video)                    # #408: 지정 성우와 다른 목소리면 불합격
@@ -1632,7 +1635,8 @@ def run_upload_gate(video, script: str, rerender=None, transcribe=None, expect: 
                                 "error_cuts": [c["cut"] for c in rep["stt"].get("error_cuts", [])]})
     if rep["rerendered"]:
         rep["voice"] = voice_gate(video)
-    rep["ok"] = bool(rep["frames"]["ok"] and rep["stt"]["ok"] and rep["audio_defects"]["ok"] and rep["voice"]["ok"])
+    rep["ok"] = bool(rep["frames"]["ok"] and rep["stt"]["ok"] and rep["audio_defects"]["ok"] and rep["voice"]["ok"]
+                    and rep["jitter"]["ok"])
     rep["status"] = "PASS" if rep["ok"] else "qc_failed"
     try:                                    # #123: 최종 발화 대본을 mp4 옆에 갱신 (재업로드·재검수의 기준)
         _sc.write(video, text, gate=rep["status"])
