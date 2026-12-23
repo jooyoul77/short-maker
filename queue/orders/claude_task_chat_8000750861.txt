@@ -1,0 +1,5 @@
+# 작업 (GitHub 채팅방 댓글 #8000750861에서 접수)
+
+지금 어떤일들을 처리하고 있나요?
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
