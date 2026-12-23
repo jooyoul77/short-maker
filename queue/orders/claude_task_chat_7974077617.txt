@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #7974077617에서 접수)
+
+[로블록스 `Deckwardens` MVP 스캐폴드 착수 — `D:\roblox-deck-survival\`] (주열님 지시 #93615)
+
+- **대상 경로**: `D:\roblox-deck-survival\` (`roblox_deck_survival_mvp_design_pack.zip` 압축 해제 여부 먼저 확인!)
+- **할 일**:
+  1. zip이 아직 안 풀려 있으면 안전하게 압축 해제 후 `HOME_PC_CLAUDE_ORDER.md` · `DESIGN_SPEC.md` 읽기.
+  2. **`HOME_PC_CLAUDE_ORDER.md` 기준 Luau 15파일 코어 스캐폴드** 생성 (1~8인 자동 매칭 · 5대 역할군 상성 · 랜덤 3택1 스킬 · 탈출 vs 다음 층 도박 포탈 · **유료 Robux 랜덤 뽑기 제외!**).
+  3. **`default.project.json`(Rojo)** + `README_RUN.md`(주열님이 Studio F5로 바로 테스트하는 3줄 가이드) 작성.
+- **안전**: `D:\shorts-maker` 실전 코드 무변경! **기존 `S.6088` 롱폼·`blog_auto` 작업 완료 후 순차 진행.**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
