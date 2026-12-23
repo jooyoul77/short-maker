@@ -1,0 +1,9 @@
+{
+ "schema": "approval_v1",
+ "id": "econ_youtube_econ_us3shock_20261223_v3_fixed",
+ "owner": "ohjooyoul",
+ "approved_at": "2026-12-23T19:47:01",
+ "ttl_hours": 24,
+ "entry_digest": "c0f6fa61a9f0f1a40065237835556067b45348f965e86e8d3abb1a284316871d",
+ "approval_sha256": "fa2a2fe675854713d534d438089a7a8a787095b55aaf9219bdb532a27f866e90"
+}

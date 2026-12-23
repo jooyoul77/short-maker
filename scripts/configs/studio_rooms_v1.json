@@ -1,0 +1,5 @@
+{
+  "bedroom": {"tone": "natural", "light": "afternoon", "props": ["dresser", "plant"]},
+  "bath": {"tone": "natural", "light": "afternoon", "props": ["plant"]},
+  "living": {"tone": "natural", "light": "afternoon", "props": ["plant"]}
+}
