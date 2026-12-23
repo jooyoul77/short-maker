@@ -1,0 +1,18 @@
+# 작업 (GitHub 채팅방 댓글 #7990607591에서 접수)
+
+`Depth Anything V2` 사진 1장 → 3D 깊이·굴곡(`Depth/Normal`) 변환 파일럿 (`lane_gpu`, 기존 대기열 맨 뒤)
+
+배경: 주열님이 원하시는 "사진 속 이불·계곡 같은 실제 굴곡을 분석해서 블렌더 3D 입체감·광원 그림자로 옮기는" 무료/오픈소스 파이프라인(`Depth Anything V2 Small/Base`, Apache-2.0)을 격리 시험합니다.
+
+요구 사항:
+1. **`Test/depth_pilot/` 격리 설치** (기존 본진 `.venv` 오염 금지, 디스크 용량 확인 후 소형/중형 모델 사용 — `Apache-2.0` 라이선스, 유료 API 금지).
+2. **테스트 이미지 1~2장**:
+   - 무료 Pexels 침실/이불 사진 1장(`https://images.pexels.com/photos/4389917/pexels-photo-4389917.jpeg?auto=compress&cs=tinysrgb&w=1200`) 또는 `D:\shorts_preview\` 내 기존 스틸 1장.
+3. **산출물 (`D:\shorts_preview\depth_pilot\`)**:
+   - `depth_map.png` (흑백 깊이 지도)
+   - `normal_map.png` (`depth_map` 기반 파생 노멀 맵)
+   - `blender_displace_test.png` (Blender 평면에 `Subdivision + Displace(depth_map)` + `Normal` + **낮은 옆광(Raking Side Light)**을 비춰 이불/굴곡 그림자가 실제로 살아나는지 확인하는 1920x1080 스틸 1장)
+   - `sheet_compare.jpg` (`원본 | depth | normal | 블렌더 옆광` 4칸 비교 시트)
+4. 완료 후 Blender 종료·VRAM 반환 확인, `sheet_compare.jpg` 텔레그램 발송, 실제 처리 시간(초)·모델 크기·재활용 가이드 1줄 보고. 원격 `git push` 막힘 시 로컬 커밋만 유지.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
