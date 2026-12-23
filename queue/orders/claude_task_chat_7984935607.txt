@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #7984935607에서 접수)
+
+**`경제 채널 + 구글 블로거` 정식 `1탭 승인 발행 큐` 구축 (`hard_rule_guard` 우회 금지!)** (주열님 요청 #96039)
+
+- **배경**: 현재 `hard_rule_guard`가 GitHub 직접 발행을 막아 매번 PowerShell 수동 명령을 쳐야 함 (`#7984684972`). **보안 가드를 끄거나 우회하지 말고**, 리빙픽과 같은 **정식 승인 큐(`approved_publish_queue`)**로 `경제 쇼츠 · 롱폼 · 구글 블로거`를 정식 지원할 것!
+- **요구사항**:
+  1. **승인 대상 3종**: `econ_youtube`(선 `unlisted` → 1시간 후 `public`, `AI 라벨=yes`, 재생목록, 챕터, 고정댓글) · `blogger` (`infra-tech-kr.blogspot.com`, `ledger.jsonl` 동기화)
+  2. **엄격한 2중 잠금**:
+     - `QA PASS` + `jitter_check PASS` + `audio_defects 0건` 통과본만 승인 큐 등록 가능!
+     - **`owner` 명시 승인 해시(SHA256)** + **TTL 24시간** 없는 파일은 실행 거부!
+  3. **즉시 사용 대상 안내**: 구현·테스트(`--dry-run`, 가드 무변경!) 통과 후 **`us3shock v3_fixed.mp4` (`unlisted`) + `20261223_blogger_s6088`**를 정식 큐로 태우기 위해 **주열님이 딱 1번 실행해야 할 `승인 스크립트` 명령(또는 트리거 파일) 1줄** 보고!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
