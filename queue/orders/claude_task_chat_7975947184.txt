@@ -1,0 +1,16 @@
+# 작업 (GitHub 채팅방 댓글 #7975947184에서 접수)
+
+[독립] [MBuild 자연경관·가상 무대·앰비언스 사운드 3종 패키지 (`0원` CC0 전용)] (주열님 승인 #93862)
+
+GPU/Blender 충돌 방지를 위해 **아래 1 → 2 → 3 순차 실행** 후 결과만 `D:\shorts_preview\`에 저장·텔레그램 발송해 주세요 (`D:\shorts-maker` 실전 코드 무변경!).
+
+1. **📚 리서치 1장 (`docs/reports/blender_nature_sound_recipe_20261223.md`)**:
+   - **자연경관 리얼리즘 핵심 기법**: `Geometry Nodes` 풀/나무 인스턴싱 · `Nishita Sky` 자연광 · `Volumetric` 안개 · 수면 `Noise Bump + IOR 1.33` · 색감(`AgX`).
+   - **무료 `0원` CC0 에셋/사운드 출처 표**: `Poly Haven`(HDRI·텍스처·모델), `ambientCG`, `Freesound CC0`(빗소리·개울물·바람·풀벌레), `BlenderKit 무료 필터`.
+2. **🌧️ 코지 자연경관 1호기 (`mbuild_cozy_forest_v1`)**:
+   - 작은 숲길 + 개울가 + 안개 + 따뜻한 랜턴(또는 `가로등 v2` 재활용!) 1씬 + **4방향 검수 시트(`mbuild_cozy_forest_v1_sheet.png`)** + 짧은 **빗소리·물소리 앰비언스 샘플 5~10초 `mp4` 테스트** (`FFmpeg` 믹스, 저작권 안전한 합성/CC0만!).
+3. **🏡 리빙픽 자연광 가상 무대 1호기 (`mbuild_livingpick_window_v1`)**:
+   - 햇살 드는 원룸 창가 + 우드 테이블/화분 + 부드러운 그림자 무대 (`정면 제품 사진 1장 합성용` 빈 자리 표시!) + **4방향/정면 검수 시트(`mbuild_livingpick_window_v1_sheet.png`)**.
+- **완료 후 필수**: Blender 프로세스 완전 종료·VRAM 반환 확인 + `mbuild-3d-scene/LOG.md` 개선점 3줄 기록.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
