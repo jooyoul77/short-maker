@@ -1,0 +1,17 @@
+{
+  "replaced": [
+    {"for": "KF-21 (S06 방산, 이전 kf21.jpg=폭탄 도표라 부적합)", "file": "tmp/s6088v2/kf21_prod.jpg", "title": "KF-21 Boramae First Production.jpg", "page": "https://commons.wikimedia.org/wiki/File:KF-21_Boramae_First_Production.jpg", "license": "KOGL Type 1 (출처표시, 상업 이용 가능)", "credit": "대한민국 국방부 (Ministry of National Defense of the Republic of Korea)", "source": "korea.kr 정책브리핑 2023.12"},
+    {"for": "조선소 실사 (S06 조선, 이전 yard.jpg=모스크바 항만이라 부적합)", "file": "tmp/s6088v2/ship_shi.jpg", "title": "Samsung Heavy Industries 20220908 1.jpg", "page": "https://commons.wikimedia.org/wiki/File:Samsung_Heavy_Industries_20220908_1.jpg", "license": "CC BY-SA 4.0", "credit": "Asfreeas (Own work) — 시안에는 출처표시, 본 영상 사용 시 CC BY-SA 고지 필요"},
+    {"for": "조선소 항공뷰 예비컷", "file": "tmp/s6088v2/ship_dsme.jpg(미사용 시 삭제 가능)", "title": "Aerial View of Daewoo Shipbuilding & Marine Engineering.jpg", "page": "https://commons.wikimedia.org/wiki/File:Aerial_View_of_Daewoo_Shipbuilding_%26_Marine_Engineering.jpg", "license": "CC BY-SA 4.0", "credit": "IikaJzuchiN"}
+  ],
+  "kept": [
+    {"for": "트럼프 공식 초상(S00·S01·S12)", "file": "tmp/s6088v2/trump.jpg", "title": "January 2025 Official Presidential Portrait of Donald J. Trump.jpg", "license": "Public domain (미 정부 저작물)"},
+    {"for": "이재명 대통령(S00 우측 → v6 시안에서는 한국 측 인물 컷에 사용)", "file": "tmp/s6088v2/lee.jpg", "title": "Wikimedia Commons, 이전 시안(v4)에서 PD로 확인한 파일", "license": "v4 시안 기준 PD/공공누리 — 렌더 전 Commons 페이지에서 라이선스 재확인"},
+    {"for": "트럼프·이재명 정상회담 (대체 후보)", "file": "tmp/s6088v2/trump_lee.jpg", "title": "President Donald Trump hosts a bilateral meeting with President Lee Jae-myung ... (54748585639).jpg", "page": "https://commons.wikimedia.org/wiki/File:President_Donald_Trump_hosts_a_bilateral_meeting_with_President_Lee_Jae-myung_of_the_Republic_of_Korea_(54748585639).jpg", "license": "Public domain (The White House)"},
+    {"for": "의회 본회의장", "file": "tmp/s6088v2/house.jpg", "license": "PD (LCCN99471577)"},
+    {"for": "해군함", "file": "tmp/s6088v2/navy.jpg", "license": "PD (U.S. Navy)"},
+    {"for": "컨테이너", "file": "tmp/s6088v2/cont.jpg", "license": "PD"},
+    {"for": "웨이퍼", "file": "tmp/s6088v2/wafer.jpg", "license": "Commons (v4 확인분)"}
+  ],
+  "still_missing": ["방위비 관련 공식 사진(불필요 — 수치 카드로 대체)", "이재명 대통령 대통령실 공공누리 공식 사진(현재는 v4 확보분 사용)"]
+}
