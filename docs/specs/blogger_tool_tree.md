@@ -7,13 +7,13 @@
 | Branch | # | 도구 | 상태 |
 |---|---|---|---|
 | /infra | 1 | 백업 용량·보관일수(Full/Diff) 계산기 | **완료** `01_backup_capacity.html` |
-| /infra | 2 | Cron 1줄 생성기 | 대기 |
-| /infra | 3 | RAID 실용량 계산기 | 대기 |
-| /infra | 4 | CIDR 서브넷 계산기 | 대기 |
+| /infra | 2 | Cron 1줄 생성기 | **완료** `02_cron_generator.html` |
+| /infra | 3 | RAID 실용량 계산기 | **완료** `03_raid_calculator.html` |
+| /infra | 4 | CIDR 서브넷 계산기 | **완료** `04_cidr_subnet.html` |
 | /infra | 5 | Bareos/ReaR/UrBackup 포트·명령어 사전 | 대기 |
 | /cloud-ai | 1 | AWS SAA-C03 비교표 | 대기 |
 | /cloud-ai | 2 | EC2/S3 월 요금 원화 계산기 | 대기 |
-| /cloud-ai | 3 | LLM 토큰/API 월 비용 계산기 | 대기 |
+| /cloud-ai | 3 | LLM 토큰/API 월 비용 계산기 | **완료** `05_llm_cost_calculator.html` |
 | /cloud-ai | 4 | 로컬 GPU VRAM 체크표 | 대기 |
 | /cloud-ai | 5 | Docker/Systemd 명령어 사전 | 대기 |
 | /money | 1 | 실시간 환율·환전 수수료 | 대기 |
