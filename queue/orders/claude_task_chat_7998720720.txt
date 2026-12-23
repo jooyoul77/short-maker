@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #7998720720에서 접수)
+
+`Deckwardens` MVP **`Luau 15파일` 스캐폴딩** (`lane_side`, GPU 미사용 · 공개 발행 금지)
+
+- 사용자 원문 지시: "오늘 로블럭스 런칭이나 해볼까?" → Roblox Studio 설치 완료("설치했어")
+- 작업 대상: **`D:\roblox-deck-survival\`** (`roblox_deck_survival_mvp_design_pack.zip` 위치)
+- 수행 항목:
+  1. `D:\roblox-deck-survival\roblox_deck_survival_mvp_design_pack.zip` 압축 해제(이미 풀려 있으면 기존 파일 백업 후 유지).
+  2. 동봉된 `HOME_PC_CLAUDE_ORDER.md` 및 `DESIGN_SPEC.md`(v1.3)를 그대로 따라 **`Luau 15파일` MVP 스캐폴드** + Rojo 프로젝트 구조(`default.project.json`, 없으면 생성) 작성.
+  3. **금지 사항**: 유료 Robux 랜덤 뽑기 포함 금지(정책 리스크 제외), Roblox 공개 `Publish` 실행 금지, `short-maker` GPU/Blender 작업 방해 금지.
+- 산출물: `D:\roblox-deck-survival\` 완료 보고 + **Studio에서 열어 `F5` 첫 판 돌리는 3줄 안내**.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
