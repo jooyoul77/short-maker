@@ -1,0 +1,15 @@
+# 작업 (GitHub 채팅방 댓글 #7977926079에서 접수)
+
+[독립] [**경제 쇼츠 `변형 차트 5종` 표준 템플릿화** (`docs/specs/econ_variant_charts.md` + 재사용 SVG 컴포넌트)] (주열님 승인 #94280)
+
+- **배경**: 매번 같은 `박스 + 막대 3개` 레이아웃을 탈피해, **각 컷 핵심 숫자/키워드 1개에 맞는 변형 차트**로 교체 (다음 경제 쇼츠부터 기본 적용! **오늘자 완성본 `econ_us3shock_20261223_cnn.mp4`는 무변경!**).
+- **표준 5종 (전부 `0원` · 순수 SVG/HTML/Remotion 재사용 컴포넌트 + 샘플 PNG 1장씩)**:
+  1. **붉은 절벽 꺾은선** (`cliff_line`): 끝점 강조 + 낙폭 구간만 붉은 그라데이션 (예: `SOX -4.57%`)
+  2. **게이지/도넛 압박 링** (`pressure_ring`): 만장일치·한계치 비율 채우기 (예: `331:0`, `100%`)
+  3. **워터폴 낙차 기둥** (`waterfall_drop`): 기준선(점선) + 위→아래 낙차(`-10.2p`) 강조 (예: `102.4 → 92.2`)
+  4. **비율 트리맵** (`impact_treemap`): 대/중/소 사각형 비중 배치 (예: `삼성·SK` vs `기름값·이자`)
+  5. **타임라인 핀 카운트다운** (`timeline_pin`): `사건 → 사건 → 마감(D+150)` 스포트라이트
+- **룰**: `한 쇼츠 안 동일 차트 2회 연속 사용 금지`, **Astryx 5색 / CNN 딥레드 팔레트 호환**.
+- **산출물**: `docs/specs/econ_variant_charts.md` + 컴포넌트(격리 `Test/variant_charts/` 또는 `studio/charts/`) + 한 장짜리 비교 시트 `D:\shorts_preview\econ_variant_charts_sheet.png` + 텔레그램 발송!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
