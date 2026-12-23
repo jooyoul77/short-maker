@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #7981472023에서 접수)
+
+**`scripts/worker_watchdog.py` `queue_stall` 오탐 수정!** (주열님 요청 #95316, **대기열 작업 다 끝난 뒤 맨 후순위!**)
+
+- **원인**: 지금 `queue_stall` 경보가 **`oldest_pending_min >= 30`**만 보고 울려서, 워커가 1~10분마다 정상 완료 중(`done_today: 75`)이어도 줄이 길면 `"작업을 집지 않습니다"` 오탐 텔레그램을 보냄!
+- **수정**:
+  1. `current` 작업이 실행 중이면서 **`last_success`가 최근 `35분` 이내**면 **정상(경보 억제)**!
+  2. 진짜 경보는 **`last_success`(또는 `started_at`) 기준 `35분` 이상 신규 완료 0건 + `pending >= 1`**일 때만 발송!
+  3. **테스트**: `done_today` 증가 중 + `oldest_pending_min=85` 케이스 = **오탐 0건** 단위 테스트 1개 포함!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
