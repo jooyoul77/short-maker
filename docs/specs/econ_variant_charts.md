@@ -25,3 +25,9 @@
 - 샘플 PNG: `assets/variant_charts_samples/<kind>.png`, 비교 시트 `D:\shorts_preview\econ_variant_charts_sheet.png`
 - 테스트: `studio\.venv\Scripts\python.exe -m pytest tests\test_variant_charts.py -q` (XML 유효·팔레트 준수·핵심 텍스트·연속 금지)
 - 알려진 한계: 애니메이션(그리기·채우기 모션)은 이번 범위 밖 — Remotion 쪽에서 `stroke-dasharray` 로 구동.
+
+## v2 (주열님 판정 #94495·#94500: v1 SVG 시안 폐기)
+- 엔진: **Apache ECharts 5(MIT)** — `tools/vendor/echarts.min.js`, 모듈 `studio/charts/echarts_v2.py`, 시트 `python tools/variant_charts_sheet_v2.py` → `D:\shorts_preview\econ_variant_charts_v2_sheet.png`(9:16 실전 컷 위).
+- 근거 없는 숫자 금지: 트리맵은 면적=위계 표시("실측 비중 아님·예시, 실측 대체"). 30일 시계열이 없어 급락 꺾은선 대신 일간 등락률 막대(`dayret`).
+- 필수: 실제 X/Y축+눈금선(opacity .08)+단위, 섹션 태그→헤드라인→부제→좌하단 `출처:`, 절제 팔레트(차콜 #0B0F14·슬레이트 #141A22·레드 #E5484D·앰버 #F5A623·쿨그레이 #8B949E, 차트당 강조색 1개), 도트 그리드+래디얼 글로우 배경, 타임라인은 실제 날짜·사건+오늘 수직선.
+- 테스트 `tests/test_echarts_v2.py`. v1(`variant_charts.py`)은 폐기 대상(참고용 보존).
