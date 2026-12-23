@@ -1,0 +1,8 @@
+{
+  "device_serial": "",
+  "daily_limit": 5,
+  "wait_min": 3,
+  "wait_max": 8,
+  "blocked_models": ["SM-F966", "Fold7"],
+  "links": ["https://example.com/주열님이-넣을-공식-링크"]
+}
