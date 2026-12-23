@@ -1,0 +1,18 @@
+# 작업 (GitHub 채팅방 댓글 #7995791228에서 접수)
+
+`EL4CTEO/blender-skills` + `MCP for Blender` 안전 점검 & 요령 노트 흡수 (`lane_side`, 기존 환경 무간섭)
+
+- 사용자 원문 지시: `https://youtube.com/shorts/A7Xcz7lkR1M` — "이거다"
+- 핵심 배경: 아까 침실/주방에서 겪은 **"담요·커튼·천이 판자처럼 빳빳함"** 및 **CG 티가 나는 재질감**을 해결할 실전 무료 요령 노트와 안전 설정을 확보.
+- 수행 항목:
+  1. **`github.com/EL4CTEO/blender-skills` 읽기 전용 점검 및 핵심 흡수**
+     - 라이선스·보안(이상한 스크립트 유무)·Blender 버전 호환성 확인 (원본은 5.2+ 기준 개인 저장소이므로 **우리 집 PC 설치 버전과 대조**).
+     - 특히 **천/담요 드레이핑(주름·부드러움)·쿠션·재질 거칠기(Roughness/Bump)·조명/색관리·모서리 베벨** 관련 노트를 발췌해 `.claude/skills/blender-agent-skills-ref/SKILL.md` (또는 `docs/reports/el4cteo_blender_skills_extract_20261223.md`)로 정리.
+     - 정리된 핵심 수치를 향후 **주방 `v4`·침실 `v2`**에서 바로 참조 가능하게 명시.
+  2. **`github.com/ahujasid/mcp-for-blender` 안전 설정 확인 체크리스트**
+     - 우리 집 PC 기존 `Blender MCP` 설치 여부 점검(중복 설치 금지).
+     - 권장 안전 플래그 **`BLENDER_MCP_SAFE_MODE=1`**, **`DISABLE_TELEMETRY=true`**, **`localhost` 전용(원격 노출 금지)** 적용 가능 여부만 확인·보고(실제 변경은 사용자 승인 전 금지).
+  3. **공정별 무료 도구 6종 1줄 색인** (`autoremesher` · `xatlas` · `material-maker` · `build123d` · `meshoptimizer` · `glTF-Transform`) — 지금 당장 필요한 것(예: `material-maker` 절차적 PBR) vs 나중 것 구분.
+- 안전 원칙: **원격 `install.ps1`/`iex` 무단 실행 금지.** 읽기 전용 확인 + 안전 발췌·문서화만.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
