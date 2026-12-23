@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #7976196477에서 접수)
+
+[독립] [`mapcast(MIT)` 격리 설치 + `S.6088` 스포트라이트 지도 시범 1컷!] (주열님 승인 #94032)
+
+- **저장소**: `https://github.com/21prnv/mapcast` (MIT · 무료)
+- **격리 경로**: `D:\shorts-maker\Test\mapcast\` (`D:\shorts-maker` 실전 코드 무변경! `DETACHED_PROCESS`/로그 리다이렉션 주의!).
+- **시범 1컷 요구 (`16:9 · 1920x1080 · 8~12초 MP4`)**:
+  - **스타일**: `spotlight` (나머지 세계는 회색/탈채도, 관심 국가만 컬러 + 3D 지구본/줌인!).
+  - **강조 국가**: **`미국` → `한국 · 일본 · 네덜란드 · 중국`** (`시안 · 우시 · 다렌` 가능하면 핀 라벨 표시!).
+  - **배경**: 어두운 위성/다크 지도 톤 (파란 네모 PPT 금지!).
+- **산출물**: `D:\shorts_preview\mapcast_s6088_pilot.mp4` + 대표 프레임 스틸 `mapcast_s6088_pilot_frame.png` (텔레그램 발송!).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
