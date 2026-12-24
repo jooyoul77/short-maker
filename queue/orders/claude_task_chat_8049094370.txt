@@ -1,0 +1,18 @@
+# 작업 (GitHub 채팅방 댓글 #8049094370에서 접수)
+
+**`gui_agent_v1`에 `terminal_tool.py` 추가 — 터미널 명령 실행 + 오류/성공 자동 판별 (`Test/gui_agent_v1/` · `Prod` 무수정)**
+
+주열님 지시: *"그리고 터미털 열어서 명령어도 하는 다이브 해줘"* / *"오류나 실행등을 판단할수 있게"*
+
+### 작업 절차 (GUI로 터미널 치지 말고 `subprocess` 직통 — `0.1초` · 오타 `0%`!)
+1. **`Test/gui_agent_v1/terminal_tool.py`** (표준 라이브러리만 사용):
+   - `run_cmd(cmd, cwd, timeout_s)`: `stdout`, `stderr`, `exit_code`, `elapsed_s` 구조화 반환.
+   - **`classify_result(res)`**: 성공(`ok`) / 실패 원인 자동 분류(`missing_module`, `permission_denied`, `not_found`, `timeout`, `http_403`, `syntax_error`, `unknown`) + 핵심 에러 줄 1~3줄 자동 추출.
+   - 최소 차단 안전선: 디스크 포맷·재귀 강제삭제·레지스트리 파괴·`state/approved_publish` 우회 쓰기 차단.
+   - 결과를 **`logs/process_events.jsonl`**에 자동 1줄 기록 (`0토큰`).
+2. **`gui_agent_v1` 통합 연결**: **`action_backend` 슬롯 기본값 후보로 `Cua Driver 0.86` (`#8048939904`, `0.35초` 백그라운드 비간섭!) 메모/연결**.
+3. **실전 스모크 2건 (PASS/FAIL 보고)**:
+   - ① 정상 명령 (`python --version`) → `status=ok`
+   - ② 방금 주열님이 겪은 `ModuleNotFoundError` 재현 → `status=fail`, `reason=missing_module`, 추천 조치(`해당 venv Python 사용`) 자동 출력!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
