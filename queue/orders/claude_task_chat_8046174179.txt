@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #8046174179에서 접수)
+
+**(`#8046038674` 후속) `DeskDive` `HTTP 400` 원인 1줄 확인 + 기설치 `gemma4:12b` 교체 스모크 테스트 (`0원` · 외부 전송 금지)**
+
+`ollama-local`(`127.0.0.1:11434`) 연결 & `doctor` 정상(`No brain` 해제) 감사합니다!
+
+### 작업 절차 (신규 모델 다운로드 · 외부 API · `claude-code` 연결 금지)
+1. 직전 `qwen3-vl:8b`의 **`HTTP 400` 응답 바디(DeskDive 로그)** 1줄 확인 (이미지 포맷/파라미터/`num_ctx`/`tools` 중 무엇이 거부됐는지 기록).
+2. **`gemma4:12b`** (기설치 여부 먼저 `ollama list` 확인)로 `brain·decide` 역할 교체 후 **`run --prompt` 읽기 전용 화면 설명 스모크 1회** 실행.
+   - 통과 시: 바로 이어서 **평소 크롬 새 탭 `https://www.coupang.com/vp/products/8422871636` 열어 `Ctrl+S` → `D:\shorts_preview\footwarmer_8422871636.html` 저장 1회** 시도 *(캡차·로그인 풀림·2단계 인증 시 즉시 중단)*.
+   - 실패 시: 에러 원문 2줄만 Issue #1에 보고하고 즉시 중단 *(추가 모델 전환 반복 금지)*.
+3. 완료 후 VRAM 반환 확인.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
