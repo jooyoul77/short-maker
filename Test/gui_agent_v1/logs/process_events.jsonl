@@ -1,0 +1,26 @@
+{"ts": "2026-12-25T08:41:28", "event": "skill_start", "skill": "coupang_save_html", "backend": "lite", "params": {"pid": "8422871636", "url": "https://www.coupang.com/vp/products/8422871636", "out": "D:\\shorts_preview\\footwarmer_8422871636.html"}, "tokens": 0}
+{"ts": "2026-12-25T08:41:28", "event": "step_ok", "skill": "coupang_save_html", "step": 0, "op": "backup_existing", "result": {"moved_to": "D:\\shorts_preview\\footwarmer_8422871636.prev1798155688.html"}}
+{"ts": "2026-12-25T08:41:28", "event": "step_ok", "skill": "coupang_save_html", "step": 1, "op": "open_url", "result": {}}
+{"ts": "2026-12-25T08:41:34", "event": "step_ok", "skill": "coupang_save_html", "step": 2, "op": "wait_title", "result": {"title": "우스틴스 서라운드 파티션히터 접이식 히팅패드 발난로 그레이 - 손/발난로 | 쿠팡 - Chrome"}}
+{"ts": "2026-12-25T08:41:34", "event": "step_ok", "skill": "coupang_save_html", "step": 3, "op": "require_focus", "result": {"title": "우스틴스 서라운드 파티션히터 접이식 히팅패드 발난로 그레이 - 손/발난로 | 쿠팡 - Chrome"}}
+{"ts": "2026-12-25T08:41:34", "event": "step_ok", "skill": "coupang_save_html", "step": 4, "op": "hotkey", "result": {}}
+{"ts": "2026-12-25T08:41:36", "event": "step_ok", "skill": "coupang_save_html", "step": 5, "op": "sleep", "result": {}}
+{"ts": "2026-12-25T08:41:36", "event": "step_ok", "skill": "coupang_save_html", "step": 6, "op": "expect_title", "result": {"title": "다른 이름으로 저장"}}
+{"ts": "2026-12-25T08:41:37", "event": "step_ok", "skill": "coupang_save_html", "step": 7, "op": "paste", "result": {}}
+{"ts": "2026-12-25T08:41:37", "event": "step_ok", "skill": "coupang_save_html", "step": 8, "op": "sleep", "result": {}}
+{"ts": "2026-12-25T08:41:37", "event": "step_ok", "skill": "coupang_save_html", "step": 9, "op": "press", "result": {}}
+{"ts": "2026-12-25T08:41:57", "event": "step_fail", "skill": "coupang_save_html", "step": 10, "op": "wait_file", "error": "StepFailed: file not saved: D:\\shorts_preview\\footwarmer_8422871636.html"}
+{"ts": "2026-12-25T08:41:57", "event": "skill_end", "skill": "coupang_save_html", "ok": false, "sec": 29.3, "tokens": 0}
+{"ts": "2026-12-25T08:42:20", "event": "skill_start", "skill": "coupang_save_html", "backend": "lite", "params": {"pid": "8422871636", "url": "https://www.coupang.com/vp/products/8422871636", "out": "D:\\shorts_preview\\footwarmer_8422871636.html"}, "tokens": 0}
+{"ts": "2026-12-25T08:42:20", "event": "step_ok", "skill": "coupang_save_html", "step": 0, "op": "backup_existing", "result": {"moved_to": "D:\\shorts_preview\\footwarmer_8422871636.prev1798155740.html"}}
+{"ts": "2026-12-25T08:42:20", "event": "step_ok", "skill": "coupang_save_html", "step": 1, "op": "open_url", "result": {}}
+{"ts": "2026-12-25T08:42:25", "event": "step_ok", "skill": "coupang_save_html", "step": 2, "op": "wait_title", "result": {"title": "우스틴스 서라운드 파티션히터 접이식 히팅패드 발난로 그레이 - 손/발난로 | 쿠팡 - Chrome"}}
+{"ts": "2026-12-25T08:42:25", "event": "step_ok", "skill": "coupang_save_html", "step": 3, "op": "require_focus", "result": {"title": "우스틴스 서라운드 파티션히터 접이식 히팅패드 발난로 그레이 - 손/발난로 | 쿠팡 - Chrome"}}
+{"ts": "2026-12-25T08:42:26", "event": "step_ok", "skill": "coupang_save_html", "step": 4, "op": "hotkey", "result": {}}
+{"ts": "2026-12-25T08:42:28", "event": "step_ok", "skill": "coupang_save_html", "step": 5, "op": "sleep", "result": {}}
+{"ts": "2026-12-25T08:42:28", "event": "step_ok", "skill": "coupang_save_html", "step": 6, "op": "expect_title", "result": {"title": "다른 이름으로 저장"}}
+{"ts": "2026-12-25T08:42:28", "event": "step_ok", "skill": "coupang_save_html", "step": 7, "op": "paste", "result": {}}
+{"ts": "2026-12-25T08:42:28", "event": "step_ok", "skill": "coupang_save_html", "step": 8, "op": "sleep", "result": {}}
+{"ts": "2026-12-25T08:42:29", "event": "step_ok", "skill": "coupang_save_html", "step": 9, "op": "press", "result": {}}
+{"ts": "2026-12-25T08:43:02", "event": "step_ok", "skill": "coupang_save_html", "step": 10, "op": "wait_file", "result": {"path": "D:\\shorts_preview\\footwarmer_8422871636.html", "size": 2396238}}
+{"ts": "2026-12-25T08:43:02", "event": "skill_end", "skill": "coupang_save_html", "ok": true, "sec": 41.1, "tokens": 0}
