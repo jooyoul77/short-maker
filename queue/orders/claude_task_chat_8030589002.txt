@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #8030589002에서 접수)
+
+**(`메모 실행` · 1/3) `H3 Character Sheet Designer`(MIT) 코드 발췌 + 독립 `ComfyUI Nvidia VFX Nodes(RTX Video)` 설치 가능 여부 검증**
+
+기존 `[메모] #8023217646` + 주열님 지시: *"h3만 우리쪽에 이시하면 어때?"* / *"메모한거다실행"*
+
+### 작업 범위 (격리 조사/검증 한정 · **한국 허가 필요 `MiniMax H3-Image` 가중치 설치 금지**, 공용 코드/`mp4`/업로드 금지)
+1. **`H3 Character Sheet Designer` (MIT 코드)**: 리포지토리 구조·핵심 프롬프트/파이프라인 코드를 확인해 **`H3` 모델 대신 우리 무료/로컬 엔진(`Qwen Image Edit` 등)으로 바꿔 끼울 수 있는지** 1장 요약 + 발췌 가능 파일 목록 정리.
+2. **`ComfyUI Nvidia VFX Nodes` (`RTX Video` 독립 업스케일)**: 기존 `ComfyUI` 환경에서 **`H3` 없이 독립적으로 `RTX 4070 12GB` 4K 업스케일**이 도는지 확인(설치 안전하면 스모크 1회).
+3. **`ZONOS3-Mini` · `TRELLIS Studio` · `Humanoit`(`#8024888758`)**: Windows/Python 3.14 호환성·디스크 용량·상업 라이선스만 짧게 표로 정리 (`설치 보류` 기본, 실행 가능 여부만 판정).
+4. 실패 2회 시 즉시 중단·보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
