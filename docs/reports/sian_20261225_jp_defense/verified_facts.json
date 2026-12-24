@@ -1,0 +1,298 @@
+{
+ "slug": "econ_jp_defense_20261225",
+ "checked_at": "2026-12-25",
+ "gate": {
+  "unverified": 0,
+  "single_source": 0,
+  "unverified_ids": [],
+  "single_ids": []
+ },
+ "kinds": {
+  "official": "공식값(정부·당사자 발표/복수 보도 일치)",
+  "computed": "계산값(공식값에서 산식 도출)",
+  "assumed": "가정값(이번 시안 0건 사용)"
+ },
+ "dropped": {
+  "일본 금리 1.5% 30년 최고": "검색상 30년물 약 4.1~4.2%대로 보도 → 주문 수치와 불일치, 미사용",
+  "엔/달러 ~162엔": "12월 환율 신뢰 출처 미확인 → 미사용",
+  "러시아 반응": "세부 내용 단일·불명확 → 미사용",
+  "미국·필리핀 지지": "단일 출처 → 미사용",
+  "재원 1/5 미정(법인세 등)": "단일 출처(赤旗) → 미사용",
+  "한국 방산 수혜(K-방산)": "검증된 수치 없음 → 수치 주장 금지, 질문형으로만",
+  "연 약 20조 엔": "기사별 표현 상이 → 미사용"
+ },
+ "facts": [
+  {
+   "id": "F01",
+   "claim": "향후 5년(FY2027~31) 방위력 정비 총액",
+   "value": 66.3,
+   "unit": "조 엔",
+   "kind": "official",
+   "sources": [
+    {
+     "name": "NHK 高市首相 방침 표명",
+     "url": "https://news.web.nhk/newsweb/na/nd-20261212de90493"
+    },
+    {
+     "name": "헤럴드경제(국방비 직전 계획 1.5배)",
+     "url": "https://biz.heraldcorp.com/article/10974430"
+    },
+    {
+     "name": "The Defense Post 2026-12-18",
+     "url": "https://thedefensepost.com/2026/12/18/japan-new-defense-strategy/"
+    },
+    {
+     "name": "Maritime Executive",
+     "url": "https://maritime-executive.com/article/japan-s-defense-budget-increased-54-as-it-ponders-nuclear-submarines"
+    }
+   ],
+   "cross_ok": true,
+   "status": "verified"
+  },
+  {
+   "id": "F02",
+   "claim": "직전 계획(2022) 5년 총액",
+   "value": 43,
+   "unit": "조 엔",
+   "kind": "official",
+   "sources": [
+    {
+     "name": "Maritime Executive",
+     "url": "https://maritime-executive.com/article/japan-s-defense-budget-increased-54-as-it-ponders-nuclear-submarines"
+    },
+    {
+     "name": "Latin Times",
+     "url": "https://latintimes.com/japan-defense-overhaul-nuclear-submarine-study-603029"
+    },
+    {
+     "name": "헤럴드경제(국방비 직전 계획 1.5배)",
+     "url": "https://biz.heraldcorp.com/article/10974430"
+    }
+   ],
+   "cross_ok": true,
+   "status": "verified"
+  },
+  {
+   "id": "F03",
+   "claim": "증가율",
+   "value": 54.2,
+   "unit": "%",
+   "kind": "computed",
+   "sources": [],
+   "cross_ok": true,
+   "status": "verified_derived",
+   "formula": "66.3/43-1",
+   "derived_from": [
+    "F01",
+    "F02"
+   ]
+  },
+  {
+   "id": "F04",
+   "claim": "증가액",
+   "value": 23.3,
+   "unit": "조 엔",
+   "kind": "computed",
+   "sources": [],
+   "cross_ok": true,
+   "status": "verified_derived",
+   "formula": "66.3-43",
+   "derived_from": [
+    "F01",
+    "F02"
+   ]
+  },
+  {
+   "id": "F05",
+   "claim": "연평균(5년)",
+   "value": 13.26,
+   "unit": "조 엔/년",
+   "kind": "computed",
+   "sources": [],
+   "cross_ok": true,
+   "status": "verified_derived",
+   "formula": "66.3/5",
+   "derived_from": [
+    "F01"
+   ]
+  },
+  {
+   "id": "F06",
+   "claim": "안보 관련 경비 포함 총액(F01과 겹침, 합산 금지)",
+   "value": 90,
+   "unit": "조 엔(약)",
+   "kind": "official",
+   "sources": [
+    {
+     "name": "しんぶん赤旗 2026-12-19",
+     "url": "https://www.jcp.or.jp/akahata/aik26/2026-12-19/2026121901_01_0.php"
+    },
+    {
+     "name": "The Defense Post 2026-12-18",
+     "url": "https://thedefensepost.com/2026/12/18/japan-new-defense-strategy/"
+    },
+    {
+     "name": "Maritime Executive",
+     "url": "https://maritime-executive.com/article/japan-s-defense-budget-increased-54-as-it-ponders-nuclear-submarines"
+    }
+   ],
+   "cross_ok": true,
+   "status": "verified",
+   "note": "66.3조는 이 90조의 일부. 더하면 안 됨"
+  },
+  {
+   "id": "F07",
+   "claim": "달러 환산(언론 환산)",
+   "value": 410,
+   "unit": "십억 달러",
+   "kind": "official",
+   "sources": [
+    {
+     "name": "The Defense Post 2026-12-18",
+     "url": "https://thedefensepost.com/2026/12/18/japan-new-defense-strategy/"
+    },
+    {
+     "name": "Maritime Executive",
+     "url": "https://maritime-executive.com/article/japan-s-defense-budget-increased-54-as-it-ponders-nuclear-submarines"
+    },
+    {
+     "name": "Latin Times",
+     "url": "https://latintimes.com/japan-defense-overhaul-nuclear-submarine-study-603029"
+    }
+   ],
+   "cross_ok": true,
+   "status": "verified",
+   "note": "환율은 언론 환산값, 렌더 시 '약'"
+  },
+  {
+   "id": "F08",
+   "claim": "2031회계연도 안보 관련 경비 GDP 대비 목표",
+   "value": 3,
+   "unit": "%(약)",
+   "kind": "official",
+   "sources": [
+    {
+     "name": "NHK 高市首相 방침 표명",
+     "url": "https://news.web.nhk/newsweb/na/nd-20261212de90493"
+    },
+    {
+     "name": "헤럴드경제(국방비 직전 계획 1.5배)",
+     "url": "https://biz.heraldcorp.com/article/10974430"
+    },
+    {
+     "name": "Maritime Executive",
+     "url": "https://maritime-executive.com/article/japan-s-defense-budget-increased-54-as-it-ponders-nuclear-submarines"
+    }
+   ],
+   "cross_ok": true,
+   "status": "verified"
+  },
+  {
+   "id": "F09",
+   "claim": "원자력 추진 잠수함: 도입 '검토'만 명기, 결론은 2027회계연도 내(확정 아님)",
+   "value": "검토·2027FY 결론",
+   "unit": "",
+   "kind": "official",
+   "sources": [
+    {
+     "name": "しんぶん赤旗 2026-12-19",
+     "url": "https://www.jcp.or.jp/akahata/aik26/2026-12-19/2026121901_01_0.php"
+    },
+    {
+     "name": "The Defense Post 2026-12-18",
+     "url": "https://thedefensepost.com/2026/12/18/japan-new-defense-strategy/"
+    },
+    {
+     "name": "SCMP 북한 반응",
+     "url": "https://www.scmp.com/news/asia/east-asia/article/3378626/north-korea-blasts-japans-conspiratorial-way-build-nuclear-submarines"
+    }
+   ],
+   "cross_ok": true,
+   "status": "verified"
+  },
+  {
+   "id": "F10",
+   "claim": "개정 간격(2022.12→2026.12)",
+   "value": 4,
+   "unit": "년",
+   "kind": "official",
+   "sources": [
+    {
+     "name": "しんぶん赤旗 2026-12-19",
+     "url": "https://www.jcp.or.jp/akahata/aik26/2026-12-19/2026121901_01_0.php"
+    },
+    {
+     "name": "The Defense Post 2026-12-18",
+     "url": "https://thedefensepost.com/2026/12/18/japan-new-defense-strategy/"
+    }
+   ],
+   "cross_ok": true,
+   "status": "verified"
+  },
+  {
+   "id": "F11",
+   "claim": "중국: 외교부 강력 반대·엄중 항의, 국방부 '신군국주의' 비난",
+   "value": "반발",
+   "unit": "",
+   "kind": "official",
+   "sources": [
+    {
+     "name": "SCMP 중국 반응",
+     "url": "https://www.scmp.com/news/china/diplomacy/article/3378651/wary-china-warns-japan-nuclear-weapons-after-tokyo-revises-defence-policy"
+    },
+    {
+     "name": "Anadolu/anews 중국 외교부",
+     "url": "https://www.anews.com.tr/world/2026/12/18/china-says-japans-security-strategy-overhaul-violates-defense-oriented-policy"
+    },
+    {
+     "name": "The Defense Post 2026-12-18",
+     "url": "https://thedefensepost.com/2026/12/18/japan-new-defense-strategy/"
+    }
+   ],
+   "cross_ok": true,
+   "status": "verified"
+  },
+  {
+   "id": "F12",
+   "claim": "북한: '전쟁국가·침략국가', 핵잠 검토를 '위험한 전쟁 도박'으로 비난",
+   "value": "반발",
+   "unit": "",
+   "kind": "official",
+   "sources": [
+    {
+     "name": "The Star 북한 '전쟁국가'",
+     "url": "https://www.thestar.com.my/aseanplus/aseanplus-news/2026/12/18/north-korea-says-japan-readying-to-become-039war-state039-with-nuclear-powered-subs"
+    },
+    {
+     "name": "SCMP 북한 반응",
+     "url": "https://www.scmp.com/news/asia/east-asia/article/3378626/north-korea-blasts-japans-conspiratorial-way-build-nuclear-submarines"
+    }
+   ],
+   "cross_ok": true,
+   "status": "verified"
+  },
+  {
+   "id": "F13",
+   "claim": "한국 외교부: 역내 평화·안정에 기여하는 방향이어야 / 독도 영유권 주장 포함에 일본 공사 초치",
+   "value": "입장",
+   "unit": "",
+   "kind": "official",
+   "sources": [
+    {
+     "name": "코리안센터(외교부 초치·역내 평화)",
+     "url": "https://www.koreancenter.or.kr/news/articleView.html?idxno=1456352"
+    },
+    {
+     "name": "코리안센터(독도 항의)",
+     "url": "https://www.koreancenter.or.kr/news/articleView.html?idxno=1456370"
+    },
+    {
+     "name": "SBS 독도·국방부 항의",
+     "url": "https://biz.sbs.co.kr/amp/article/20000353815"
+    }
+   ],
+   "cross_ok": true,
+   "status": "verified"
+  }
+ ]
+}
