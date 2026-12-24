@@ -1,0 +1,16 @@
+# 작업 (GitHub 채팅방 댓글 #8047997629에서 접수)
+
+**`DeskDive` 대체 자체 경량 입력부 제작 + 쿠팡 `발난로(8422871636)` `Ctrl+S` 저장 1회 (`Test/` 격리 · `Prod` 무수정)**
+
+`#8047965284` 결론(`DeskDive` 설계상 무인 클릭 불가) 반영 + 주열님 지시(*"모두해보자"* / *"오늘클로최대한써야해"*).
+
+### 작업 절차
+1. **`Test/deskdive/lite_agent/`** 경량 무인 클릭기 구현:
+   - 기존 완성 부품 재사용: **`Test/deskdive/multimon/monitors.py`** (창 모니터 1장 캡처) + **`OmniParser`** (`289개` 요소 좌표 JSON) + **`PyAutoGUI`/`SendInput`** (안전 클릭·단축키·긴급중지 fail-safe 유지).
+2. 안전 스모크 1회(메모장/빈 탭 포커스 확인) PASS 후:
+   - 평소 로그인된 크롬 새 탭으로 `https://www.coupang.com/vp/products/8422871636` 열기 → `Ctrl+S` → **`D:\shorts_preview\footwarmer_8422871636.html`** 저장 1회.
+   - *(캡차·로그인 풀림·2단계 인증·Access Denied 시 즉시 중단, 우회 없음.)*
+3. 저장 성공 시: 기존 **`#8035781966`**(`접이식 파티션 발난로` 리빙픽 `VoxCPM2 + clean_ref.wav` 대본+스틸 시트)까지 바로 이어서 진행.
+4. 완료/중단 후 Ollama 언로드 확인 + `logs/process_events.jsonl` 기록.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
