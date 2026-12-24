@@ -18,7 +18,13 @@ export type NewsStat = {
 export type NewsSeriesPoint = {label: string; value: number};
 
 export type NewsChart = {
-  kind: "line" | "bar" | "donut" | "stack";
+  kind: "line" | "bar" | "donut" | "stack" | "gauge" | "area" | "weekly" | "curve";
+  /** v4 실측 시각화: 핀(area)·강조 막대(weekly)·게이지 범위(gauge) */
+  pins?: {i: number; label: string; tone?: "low" | "high" | "now"}[];
+  hi?: number;
+  prevHi?: number;
+  scale?: [number, number];
+  delta?: string;
   title: string;
   unit?: string;
   source?: string;
@@ -50,6 +56,10 @@ export type NewsShot = {
   /** data 레이아웃 마지막(출처·면책) 컷의 큰 출처 문구. 없으면 기본값. */
   outroSource?: string;
   /** 작은 PIP 인용창(출처 라벨 필수). */
+  /** data 레이아웃 저채도 실사 배경(어두운 오버레이 위) */
+  bgPhoto?: string;
+  /** 엔딩 체감 체크포인트 한 줄 */
+  checkpoint?: string;
   pip?: {asset: string; source: string; top?: number; w?: number};
   line?: string;
   subtitle?: {text: string} | null;

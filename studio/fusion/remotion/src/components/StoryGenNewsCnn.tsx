@@ -2,6 +2,7 @@ import React from "react";
 import {Audio, Img, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig} from "remotion";
 import {FONT} from "../util";
 import {EchartsSvg} from "./echartsSsr";
+import {NewsDataViz, VIZ_KINDS} from "./NewsDataViz";
 import {NewsChart, NewsProps, NewsShot, clamp01, fitHeadline, fitSize, ramp, shotAt, textWidth, transitionFrames} from "../storygenNews";
 
 /**
@@ -81,7 +82,9 @@ const Bg: React.FC<{shots: NewsShot[]; frame: number; props: NewsProps; W: numbe
       if (s.layout === "data") {
         return (
           <div key={`${s.id}-${i}`} style={{position: "absolute", inset: 0, opacity: op, background: `radial-gradient(120% 70% at 50% 28%, ${CNN.navy2} 0%, ${CNN.navy} 62%, #050E1B 100%)`}}>
-            <div style={{position: "absolute", inset: 0, backgroundImage: "linear-gradient(rgba(255,255,255,0.045) 2px, transparent 2px)", backgroundSize: "100% 96px"}} />
+            {s.bgPhoto ? <Img src={staticFile(props.assets?.[s.bgPhoto] ?? s.bgPhoto)} style={{position: "absolute", left: 0, top: 0, width: W, height: H, objectFit: "cover", filter: "grayscale(0.75) contrast(1.05)", opacity: 0.42}} /> : null}
+            <div style={{position: "absolute", inset: 0, background: s.bgPhoto ? "linear-gradient(180deg, rgba(10,26,47,0.55) 0%, rgba(10,26,47,0.72) 60%, rgba(5,14,27,0.9) 100%)" : "none"}} />
+            <div style={{position: "absolute", inset: 0, backgroundImage: "linear-gradient(rgba(255,255,255,0.06) 2px, transparent 2px), linear-gradient(90deg, rgba(255,255,255,0.04) 2px, transparent 2px)", backgroundSize: "96px 96px"}} />
             <div style={{position: "absolute", left: 0, top: 0, width: 18, height: "100%", background: CNN.red}} />
           </div>
         );
@@ -111,7 +114,7 @@ const BroadcastChart: React.FC<{chart: NewsChart; x: number; y: number; w: numbe
   const panelA = ramp(local, 0, 8);
   const unit = chart.unit || "";
   const theme = {red: CNN.red, white: CNN.white, gray: CNN.gray, navy: CNN.navy, font: FONT};
-  const body = <EchartsSvg kind={chart.kind} chart={chart} w={w} h={bodyH} g={ramp(local, 4, 34)} theme={theme} />;
+  const body = VIZ_KINDS.includes(chart.kind) ? <NewsDataViz chart={chart} w={w} h={bodyH} g={ramp(local, 4, 34)} /> : <EchartsSvg kind={chart.kind as any} chart={chart} w={w} h={bodyH} g={ramp(local, 4, 34)} theme={theme} />;
   return (
     <div style={{position: "absolute", left: x, top: y, width: w, height: h, opacity: panelA, transform: `translateX(${-60 * (1 - panelA)}px)`, boxShadow: "0 12px 40px rgba(0,0,0,0.5)"}}>
       <div style={{height: hdrH, background: CNN.red, display: "flex", alignItems: "center", padding: "0 28px"}}>
@@ -132,7 +135,8 @@ const Arrow: React.FC<{dir: "up" | "down"; size: number; color: string; p: numbe
 const DataPanel: React.FC<{shot: NewsShot; chart: NewsChart | null; x: number; y: number; w: number; h: number; local: number; props: NewsProps}> = ({shot, chart, x, y, w, h, local, props}) => {
   const a = ramp(local, 0, 8);
   const st = shot.stats?.[0];
-  const showBig = !!st && !!chart && chart.kind !== "donut" && chart.kind !== "stack";
+  const own = !!chart && ["gauge", "curve", "area"].includes(chart.kind);
+  const showBig = !!st && !!chart && chart.kind !== "donut" && chart.kind !== "stack" && !own;
   const dense = !!shot.cards?.length || !!shot.flow;
   const cardsH = shot.cards?.length ? 170 : 0;
   const flowH = shot.flow ? 340 : 0;
@@ -161,15 +165,25 @@ const DataPanel: React.FC<{shot: NewsShot; chart: NewsChart | null; x: number; y
       ) : null}
       {chart ? (
         <div style={{position: "relative", height: h - titleH - bigH - denseH, borderBottom: `8px solid ${CNN.white}`, boxSizing: "border-box"}}>
-          <EchartsSvg kind={chart.kind} chart={chart} w={w} h={h - titleH - bigH - denseH - 8} g={ramp(local, 4, 38)} theme={theme} />
-          {!showBig && shot.arrow ? <div style={{position: "absolute", right: 36, top: 24}}><Arrow dir={shot.arrow} size={150} color={CNN.red} p={arrowP} /></div> : null}
+          {VIZ_KINDS.includes(chart.kind) ? <NewsDataViz chart={chart} w={w} h={h - titleH - bigH - denseH - 8} g={ramp(local, 4, 38)} /> : <EchartsSvg kind={chart.kind as any} chart={chart} w={w} h={h - titleH - bigH - denseH - 8} g={ramp(local, 4, 38)} theme={theme} />}
+          {!showBig && !own && shot.arrow ? <div style={{position: "absolute", right: 36, top: 24}}><Arrow dir={shot.arrow} size={150} color={CNN.red} p={arrowP} /></div> : null}
         </div>
       ) : (
         <>
           <div style={{height: titleH, background: CNN.red, display: "flex", alignItems: "center", padding: "0 32px", fontSize: 44, fontWeight: 800, color: CNN.white, fontFamily: FONT}}>출처 · 면책</div>
           <div style={{height: h - titleH - denseH, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 18, color: CNN.white, fontFamily: FONT, textAlign: "center"}}>
-            <div style={{fontSize: fitSize(shot.outroSource || "KIEP · 한국은행", w - 80, 80, 30), fontWeight: 800, letterSpacing: -2, whiteSpace: "nowrap"}}>{shot.outroSource || "KIEP · 한국은행"}</div>
-            <div style={{fontSize: 34, fontWeight: 700, color: CNN.gray}}>{props.source || ""}</div>
+            {shot.checkpoint ? (() => {
+              const [l1, l2] = shot.checkpoint.split("|");
+              return (
+                <div style={{width: w - 128, borderLeft: `14px solid ${CNN.red}`, background: "rgba(10,26,47,0.92)", padding: "34px 40px", textAlign: "left", boxSizing: "border-box", boxShadow: "0 10px 30px rgba(0,0,0,0.5)"}}>
+                  <div style={{fontSize: 38, fontWeight: 800, color: CNN.red, background: CNN.white, display: "inline-block", padding: "2px 16px", marginBottom: 18}}>체크포인트</div>
+                  <div style={{fontSize: fitSize(l1 || "", w - 128 - 94, 84, 40), fontWeight: 800, letterSpacing: -2, whiteSpace: "nowrap", lineHeight: 1.25}}>{l1}</div>
+                  <div style={{fontSize: fitSize(l2 || "", w - 128 - 94, 84, 40), fontWeight: 800, letterSpacing: -2, whiteSpace: "nowrap", lineHeight: 1.25}}>{l2}</div>
+                </div>
+              );
+            })() : null}
+            <div style={{marginTop: shot.checkpoint ? 40 : 0, background: shot.checkpoint ? "rgba(255,255,255,0.1)" : "none", borderTop: shot.checkpoint ? `4px solid ${CNN.red}` : "none", padding: shot.checkpoint ? "14px 36px" : 0, fontSize: shot.checkpoint ? fitSize("출처 · " + (shot.outroSource || ""), w - 128, 44, 26) : fitSize(shot.outroSource || "KIEP · 한국은행", w - 80, 80, 30), fontWeight: 800, letterSpacing: shot.checkpoint ? 0 : -2, whiteSpace: "nowrap"}}>{shot.checkpoint ? "출처 · " : ""}{shot.outroSource || "KIEP · 한국은행"}</div>
+            <div style={{fontSize: 30, fontWeight: 700, color: CNN.gray}}>{props.source || ""}</div>
           </div>
         </>
       )}
@@ -301,7 +315,7 @@ export const StoryGenNewsCnn: React.FC<NewsProps> = (props) => {
             {shot.flow ? <FlowBox flow={shot.flow} x={m} y={990} w={W - m * 2} h={340} local={local} /> : null}
           </>
         ) : (
-          <BroadcastChart chart={chart} x={m} y={lowY - (wide ? 330 : 560)} w={W - m * 2} h={wide ? 320 : 520} local={local} />
+          <BroadcastChart chart={chart} x={m} y={lowY - (wide ? 330 : chart.kind === "area" ? 800 : 560)} w={W - m * 2} h={wide ? 320 : chart.kind === "area" ? 780 : 520} local={local} />
         )
       ) : null}
 
