@@ -1,0 +1,14 @@
+{
+  "rc": 0,
+  "seconds": 267,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261224-094701_claude_task_chat_8013653512_result.log",
+  "outputs": [
+    "econ_us10y_503_20261224_v2_shorts_sheet_v2.jpg",
+    "econ_us10y_503_20261224_v2_shorts_sian_contract_v2.json",
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-24 09:51:28"
+}
