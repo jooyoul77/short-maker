@@ -1,0 +1,15 @@
+# 작업 (GitHub 채팅방 댓글 #8048460459에서 접수)
+
+**4단 진화 플라이휠 마감 3종 — `reason_code` 표준 사전 + `weekly_evolution.py` 리포트 + 컷/복제 기준 (`Lane 3` · `0토큰` · `Prod` 무수정)**
+
+주열님 승인: *"네"* (매주 일요일 `21:30` 주간 진화 결산 연동 예정)
+
+### 작업 절차 (표준 라이브러리만 · LLM 토큰 0)
+1. **`docs/reason_codes.md`**: `reason_code` 표준 1장 (12개 내외): `403_block`, `login_expired`, `captcha_hit`, `jitter_fail`, `audio_defect`, `fact_fail`, `tty_locked`, `timeout`, `rate_limit_429`, `vram_oom`, `selector_miss`, `unknown` — 각 코드의 1줄 정의 + 대응 스킬/게이트 링크.
+2. **`tools/weekly_evolution.py`** (`--days 7`):
+   - `logs/process_events.jsonl` 읽기 → **트랙별 성공률 · 최다 병목 Top 3 (`reason_code`) · 전주 대비 증감 · 총 가상 비용/소요시간**
+   - **컷/복제 기준표** (`docs/reason_codes.md` 하단 수록): ① 상위 20% 훅/레시피 복제 후보 ② **4주 연속 조회/클릭/수익 `0` 포맷 중단 후보** 플래그 표시
+3. **`Test/` 단위 테스트** (`tests/test_weekly_evolution.py`) 3개 이상 통과 확인 + 샘플 실행 결과 Issue #1 보고.
+4. 완료 후 `tools/log_event.py`는 기존 스키마 깨지지 않는 선에서만 `reason_code` 안내 주석 1줄 추가(권장).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
