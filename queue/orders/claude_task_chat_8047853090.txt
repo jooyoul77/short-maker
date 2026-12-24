@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #8047853090에서 접수)
+
+**`DeskDive` 클릭 직전 `'일시 중지(직접 제어)'` 발생 원인 규명 + 공식 해제 옵션 확인 (`Test/` 한정 · `Prod` 무수정)**
+
+직전 확인(`#8047617321`): `RustDesk` 종료 상태에서도 **`role=tool` 2단계 `HTTP 200`은 PASS**했으나 **`'일시 중지(직접 제어)'`**는 여전히 발생.
+
+### 작업 절차
+1. `DeskDive` 설정 파일(`deskdive.toml` 전체 키), CLI 플래그(`--help`, `run --help`), 로그/UI 문구 기준으로 **`'확인 대기' → '일시 중지(직접 제어)'`를 일으키는 정확한 조건** 확인 *(공식 무인/자동 승인 플래그, `confirm`/`approval`/`safety`/`direct_control` 관련 키, 타임아웃 여부)*.
+2. 공식 설정/플래그로 해제 가능하면 **`Test/`에서만 1회 스모크** 실행 *(클릭 실제 수행 확인 → 가능 시 `8422871636` `Ctrl+S` 저장 `D:\shorts_preview\footwarmer_8422871636.html`까지)*.
+3. 공식 옵션이 **없거나 무인 실행 자체가 설계상 막혀 있으면** 무리한 우회/바이너리 패치 없이 **원인 + 대안(예: `Test/deskdive/multimon/monitors.py` + `OmniParser` + `PyAutoGUI`/`SendInput` 자체 경량 입력부로 교체)** 3줄 정리해 보고.
+4. 종료 후 프록시 종료 · `11434` 원복 · Ollama 모델 언로드 확인.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
