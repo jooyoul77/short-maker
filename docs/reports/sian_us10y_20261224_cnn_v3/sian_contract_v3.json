@@ -1,0 +1,82 @@
+{
+ "_status": "sian_v3",
+ "_note": "시안 전용. mp4 본 렌더·업로드 금지(시트 컨펌 후).",
+ "id": "econ_us10y_20261224_cnn_v3",
+ "renderer": "StoryGenNews",
+ "skin": "cnn",
+ "template_source": "docs/reports/sian_stills_cnn_20261220 (K자형 승인 CNN 스킨)",
+ "format": {
+  "aspect": "9:16",
+  "target_sec": 55
+ },
+ "constraints": {
+  "real_render": false,
+  "approve": false,
+  "publish": false,
+  "tts_generated": false,
+  "credit_required_per_cut": true
+ },
+ "gate": {
+  "unverified": 0,
+  "single_source": 0,
+  "unverified_ids": [],
+  "single_ids": []
+ },
+ "facts": "verified_facts.json",
+ "cuts": [
+  {
+   "id": "S1",
+   "start": 0,
+   "end": 6,
+   "script": "미국 10년 국채금리가 5.03%입니다. 1년 전 4.18%였는데, 0.85%포인트 올랐습니다.",
+   "headline": "美 10년물 5.03%",
+   "layout": "hero",
+   "credit": "Arild Vågen · CC BY-SA 4.0 · Wikimedia Commons"
+  },
+  {
+   "id": "S2",
+   "start": 6,
+   "end": 15,
+   "script": "12월 23일 미 재무부 발표 기준입니다. 1년 사이 4.18%에서 5.03%로 뛰었습니다.",
+   "headline": "1년 새 4.18% → 5.03%",
+   "layout": "data",
+   "credit": ""
+  },
+  {
+   "id": "S3",
+   "start": 15,
+   "end": 27,
+   "script": "올해 흐름을 볼까요. 2월 27일 3.97%로 바닥을 찍고, 10월 5일 5.31%까지 올랐습니다. 지금은 5.03%, 고점보다 0.28%포인트 낮습니다.",
+   "headline": "올해 저점 3.97% → 고점 5.31%",
+   "layout": "hero",
+   "credit": "Carlos Delgado · CC BY-SA 3.0 · Wikimedia Commons"
+  },
+  {
+   "id": "S4",
+   "start": 27,
+   "end": 39,
+   "script": "미국 일자리는 탄탄합니다. 12월 12일 마감 주간 신규 실업수당 청구는 18.1만 건으로, 직전 주 19.5만 건보다 줄었습니다.",
+   "headline": "실업수당 18.1만 건",
+   "layout": "data",
+   "credit": ""
+  },
+  {
+   "id": "S5",
+   "start": 39,
+   "end": 47,
+   "script": "만기가 긴 30년물은 5.42%입니다. 오래 빌릴수록 금리가 더 높습니다.",
+   "headline": "30년물 5.42%",
+   "layout": "data",
+   "credit": ""
+  },
+  {
+   "id": "S6",
+   "start": 47,
+   "end": 55,
+   "script": "대출을 받거나 갈아탈 계획이라면, 시장 금리 흐름을 같이 확인해 보세요. 투자 권유 아닙니다. 출처는 설명란에 있습니다.",
+   "headline": "출처 · 미 재무부",
+   "layout": "data",
+   "credit": ""
+  }
+ ]
+}

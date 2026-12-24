@@ -1,0 +1,387 @@
+{
+ "schema": "storygen_news_props_v1",
+ "generatedAt": "2026-12-18T00:00:00.000Z",
+ "template": "news",
+ "slug": "econ_us10y_20261224_cnn_v3",
+ "title": "美 10년물 5.03% K자형 CNN v3 시안",
+ "brand": "숫자로 읽는 세상",
+ "kicker": "속보 · 경제",
+ "headline": "美 10년물 5.03%",
+ "ticker": [
+  "속보 美 10년물 5.03% · 1년 새 +0.85%p",
+  "올해 고점 5.31%(10/5) · 저점 3.97%(2/27)",
+  "30년물 5.42%",
+  "투자 권유 아님"
+ ],
+ "source": "숫자로 읽는 세상 · 2026-12-24",
+ "format": {
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "frames": 1650,
+  "duration_s": 55,
+  "aspect": "9:16",
+  "transition_frames": 8
+ },
+ "palette": {
+  "bg": "#0A1A2F",
+  "panel": "#0f1723",
+  "panel_rgb": "15,23,35",
+  "ink": "#FFFFFF",
+  "paper": "#f3ead6",
+  "sub": "#9fb0c3",
+  "accent": "#CC0000",
+  "alert": "#CC0000",
+  "up": "#22c55e",
+  "down": "#ff5a5a",
+  "flat": "#9fb0c3"
+ },
+ "type_scale": {
+  "headline": 96,
+  "kicker": 40,
+  "stat_label": 28,
+  "stat_value": 56,
+  "chart_title": 34,
+  "chiron": 36,
+  "ticker": 30,
+  "source": 24,
+  "line": 34
+ },
+ "layout": {
+  "safe": [
+   0,
+   0,
+   1080,
+   1920
+  ],
+  "kicker": [
+   64,
+   176,
+   640,
+   56
+  ],
+  "headline": [
+   64,
+   246,
+   952,
+   250
+  ],
+  "chart": [
+   64,
+   1000,
+   952,
+   440
+  ],
+  "stats": [
+   64,
+   1490,
+   952,
+   150
+  ],
+  "statGap": 16,
+  "source": [
+   64,
+   1446,
+   952,
+   40
+  ],
+  "chiron": [
+   0,
+   1660,
+   1080,
+   90
+  ],
+  "ticker": [
+   0,
+   1790,
+   1080,
+   60
+  ]
+ },
+ "shots": [
+  {
+   "index": 0,
+   "id": "S1",
+   "start": 0,
+   "end": 6,
+   "duration": 6,
+   "frames": [
+    0,
+    180
+   ],
+   "headline": "美 10년물 5.03%",
+   "chiron": "1년 새 0.85%p↑",
+   "stats": [
+    {
+     "label": "10년물",
+     "value": "5.03%",
+     "delta": "+0.85%p",
+     "tone": "down"
+    }
+   ],
+   "chart": {
+    "kind": "bar",
+    "title": "10년물 국채금리",
+    "unit": "%",
+    "source": "미 재무부 일드커브 2026-12-23",
+    "series": [
+     {
+      "label": "2025-12-23",
+      "value": 4.18
+     },
+     {
+      "label": "2026-12-23",
+      "value": 5.03
+     }
+    ]
+   },
+   "photo": "real",
+   "background": {
+    "kind": "still",
+    "asset": "S1",
+    "kenburns": [
+     1,
+     1.06
+    ]
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "Arild Vågen · CC BY-SA 4.0 · Wikimedia Commons",
+   "layout": "hero",
+   "bigNumber": true
+  },
+  {
+   "index": 1,
+   "id": "S2",
+   "start": 6,
+   "end": 15,
+   "duration": 9,
+   "frames": [
+    180,
+    450
+   ],
+   "headline": "1년 새 4.18% → 5.03%",
+   "chiron": "미 재무부 · 12/23 기준",
+   "stats": [
+    {
+     "label": "1년 변화",
+     "value": "+0.85%p",
+     "delta": "",
+     "tone": "down"
+    }
+   ],
+   "chart": {
+    "kind": "bar",
+    "title": "10년물 1년 전 vs 지금",
+    "unit": "%",
+    "source": "미 재무부 일드커브 2026-12-23",
+    "series": [
+     {
+      "label": "1년 전",
+      "value": 4.18
+     },
+     {
+      "label": "12/23",
+      "value": 5.03
+     }
+    ]
+   },
+   "photo": "graphic",
+   "background": {
+    "kind": "still",
+    "asset": null
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "",
+   "layout": "data",
+   "arrow": "up"
+  },
+  {
+   "index": 2,
+   "id": "S3",
+   "start": 15,
+   "end": 27,
+   "duration": 12,
+   "frames": [
+    450,
+    810
+   ],
+   "headline": "올해 저점 3.97% → 고점 5.31%",
+   "chiron": "10월 5일 고점 · 지금은 0.28%p 아래",
+   "stats": [
+    {
+     "label": "고점 대비",
+     "value": "-0.28%p",
+     "delta": "",
+     "tone": "flat"
+    }
+   ],
+   "chart": {
+    "kind": "line",
+    "title": "10년물 올해 흐름",
+    "unit": "%",
+    "source": "미 재무부 일드커브 2026-12-23",
+    "series": [
+     {
+      "label": "2/27",
+      "value": 3.97
+     },
+     {
+      "label": "10/5",
+      "value": 5.31
+     },
+     {
+      "label": "12/23",
+      "value": 5.03
+     }
+    ]
+   },
+   "photo": "real",
+   "background": {
+    "kind": "still",
+    "asset": "S3",
+    "kenburns": [
+     1,
+     1.06
+    ]
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "Carlos Delgado · CC BY-SA 3.0 · Wikimedia Commons",
+   "layout": "hero"
+  },
+  {
+   "index": 3,
+   "id": "S4",
+   "start": 27,
+   "end": 39,
+   "duration": 12,
+   "frames": [
+    810,
+    1170
+   ],
+   "headline": "실업수당 18.1만 건",
+   "chiron": "12/12 마감 주간 · 직전 19.5만",
+   "stats": [
+    {
+     "label": "신규 청구",
+     "value": "18.1만",
+     "delta": "-1.4만",
+     "tone": "up"
+    }
+   ],
+   "chart": {
+    "kind": "bar",
+    "title": "신규 실업수당 청구",
+    "unit": "만 건",
+    "source": "미 노동부 발표 보도 2026-12-17",
+    "series": [
+     {
+      "label": "직전 주",
+      "value": 19.5
+     },
+     {
+      "label": "12/12 주",
+      "value": 18.1
+     }
+    ]
+   },
+   "photo": "graphic",
+   "background": {
+    "kind": "still",
+    "asset": null
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "",
+   "layout": "data"
+  },
+  {
+   "index": 4,
+   "id": "S5",
+   "start": 39,
+   "end": 47,
+   "duration": 8,
+   "frames": [
+    1170,
+    1410
+   ],
+   "headline": "30년물 5.42%",
+   "chiron": "오래 빌릴수록 금리↑",
+   "stats": [
+    {
+     "label": "30년물",
+     "value": "5.42%",
+     "delta": "",
+     "tone": "down"
+    }
+   ],
+   "chart": {
+    "kind": "bar",
+    "title": "만기별 국채금리",
+    "unit": "%",
+    "source": "미 재무부 일드커브 2026-12-23",
+    "series": [
+     {
+      "label": "10년물",
+      "value": 5.03
+     },
+     {
+      "label": "30년물",
+      "value": 5.42
+     }
+    ]
+   },
+   "photo": "graphic",
+   "background": {
+    "kind": "still",
+    "asset": null
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "",
+   "layout": "data",
+   "arrow": "up"
+  },
+  {
+   "index": 5,
+   "id": "S6",
+   "start": 47,
+   "end": 55,
+   "duration": 8,
+   "frames": [
+    1410,
+    1650
+   ],
+   "headline": "출처 · 미 재무부",
+   "chiron": "투자 권유 아님",
+   "stats": [],
+   "chart": null,
+   "photo": "graphic",
+   "background": {
+    "kind": "still",
+    "asset": null
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "",
+   "outroSource": "미 재무부 · 미 노동부",
+   "layout": "data"
+  }
+ ],
+ "assets": {
+  "S1": "news_econ_us10y_20261224_cnn_v3/nyse_a.jpg",
+  "S3": "news_econ_us10y_20261224_cnn_v3/nyse_b.jpg"
+ },
+ "audio": {
+  "file": null,
+  "muted": true
+ },
+ "warnings": [],
+ "outDir": null,
+ "renderer": {
+  "scrim": "light",
+  "skin": "cnn"
+ }
+}
