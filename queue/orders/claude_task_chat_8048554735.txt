@@ -1,0 +1,16 @@
+# 작업 (GitHub 채팅방 댓글 #8048554735에서 접수)
+
+**Blender `100%` 순수 3D 실사화 레벨업 `v4` — `apt_living_v4` & `weathering_alley_v3` (`GPU` 직렬 대기 · 로컬 전용 · 업로드 금지)**
+
+주열님 지시: *"그리고 실사화 블렌더 기술을 향샹시켜야해요"*
+
+### 핵심 교정 (어제 `v3`/`v2` 실측 약점만 정확히 타격!)
+1. **`apt_living_v4`** (`D:\shorts_preview\apt_living_v4\`):
+   - 어제 `#8031742611` 피드백 반영: **벽 톤 살짝 낮춰 `AgX` 콘트라스트 + 자연광(창가 햇빛) 명암 대비 강화**, **접촉 그림자(Contact AO)** 강화.
+   - `2K PBR` + `OIDN(Albedo+Normal)` + `Compositor` 미세 할레이션/그레인(필름 질감) + `2560×1440 PNG 16bit`.
+2. **`weathering_alley_v3`** (`D:\shorts_preview\weathering_alley_v3\`):
+   - 어제 `#8031193267` 피드백 반영: **바닥 전체 알베도 어둡게 조정해 젖은 웅덩이(거칠기 `.06~.08`) 반사 대비 극대화**, 젖은 콘크리트 경계(Wet Edge) 추가.
+3. **전·후 비교 시트 2장**(`apt_v3_vs_v4.jpg`, `alley_v2_vs_v3.jpg`) 생성 → **텔레그램 발송 + Issue #1 보고**.
+4. **재사용 스킬화**: 이번에 통과한 실사 조명·`AgX`·재질 세팅 수치를 **`docs/skills/blender_photoreal_preset.md`**에 기록! *(다음 씬부터 `1초` 재사용!)*
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
