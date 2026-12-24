@@ -1944,7 +1944,10 @@ def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None 
     t0 = time.time()
     ok = _process_task_impl(q, f, fh, light=light, result=result, lane=lane)
     try:
-        from tools import log_event
+        import importlib.util as _ilu
+        _sp = _ilu.spec_from_file_location("_log_event", ROOT / "tools" / "log_event.py")
+        log_event = _ilu.module_from_spec(_sp)
+        _sp.loader.exec_module(log_event)
         n = f.name.lower()
         track = next((t for t, k in (("econ", "econ"), ("livingpick", "living"), ("blog", "blog"),
                                       ("deskdive", "desk"), ("3d", "3d")) if k in n), "infra")
