@@ -22601,12 +22601,18 @@
     "qk_c619da82889c8275": {
       "name": "claude_task_chat_8037115165.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:26400:2026-12-24T19:58:04",
+        "pid": 26400,
+        "acquired_at": "2026-12-25 00:01:57",
+        "expires_at": "2026-12-25 00:11:57",
+        "renewed_at": "2026-12-25 00:01:57"
+      },
       "created_at": "2026-12-25 00:01:53",
-      "updated_at": "2026-12-25 00:01:53",
+      "updated_at": "2026-12-25 00:01:57",
       "pending_since": "2026-12-25 00:01:53",
       "next_retry_at": null,
       "last_error": null,
