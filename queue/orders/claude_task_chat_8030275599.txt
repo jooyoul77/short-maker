@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #8030275599에서 접수)
+
+**완전 분리 실행(`schtasks` 1회성)으로 `24_restart_worker.bat` 실제 실행 → `pid 25752` 교체 및 `2트랙 병렬` 켜기**
+
+주열님 지시: *"llm시켜"* (아까 `#8030023108`은 실행되지 않고 넘어간 상태 — `19:46:45` 기준 여전히 `pid 25752`, `2026-12-23` 구버전!)
+
+### 실행 절차 (반드시 `#8030232696` `clean_ref` 작업 완료 직후!)
+1. `pending=0 · processing=0` 확인.
+2. 워커 자신을 죽여도 끝까지 실행되도록 **완전 분리된 Windows 일회성 작업(`schtasks`)** 또는 `wmic`/`Start-Process cmd.exe /c`로 **현재 시각 +1분 후**에 `D:\shorts-maker\24_restart_worker.bat`을 **딱 1회 실행**하도록 등록 (실행 후 임시 작업은 자동 삭제되도록 처리).
+   - 만약 `schtasks` 권한이 막히면, **어제 성공했던 `DeskDive v0.4.2`로 `Win+R` → `D:\shorts-maker\24_restart_worker.bat` → `Enter`** 1회 실행.
+3. 실행 전: Issue #1에 **"재기동 예약 등록 완료 (예정 시각 · 방식)"** 1줄 먼저 보고.
+4. 재기동 후 새 워커가 떠서 `status.json`의 **`PID`가 `25752`가 아닌 새 번호로 바뀌고 `2트랙 병렬`이 활성화된 것**까지 확인되게 해 주세요! (`mp4`/공용 코드 수정 금지)
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
