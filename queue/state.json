@@ -22995,21 +22995,15 @@
     "qk_47dc67716e02ae9c": {
       "name": "claude_task_chat_8047997981.txt",
       "kind": "task",
-      "state": "processing",
-      "attempts": 0,
+      "state": "failed",
+      "attempts": 1,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:26400:2026-12-24T19:58:04",
-        "pid": 26400,
-        "acquired_at": "2026-12-25 07:28:41",
-        "expires_at": "2026-12-25 07:55:03",
-        "renewed_at": "2026-12-25 07:45:03"
-      },
+      "lease": null,
       "created_at": "2026-12-25 07:20:22",
-      "updated_at": "2026-12-25 07:28:41",
-      "pending_since": "2026-12-25 07:20:22",
-      "next_retry_at": null,
-      "last_error": null,
+      "updated_at": "2026-12-25 07:59:36",
+      "pending_since": "2026-12-25 07:59:36",
+      "next_retry_at": "2026-12-25 08:00:36",
+      "last_error": "claude 종료 코드 1",
       "result": null,
       "source": "github",
       "archived_at": null
