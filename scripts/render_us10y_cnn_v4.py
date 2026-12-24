@@ -84,7 +84,14 @@ def main():
         sys.exit(f"TTS 입력에 영문 표기가 남았다: {left}")
     (WD / "tts_text.txt").write_text("\n".join(spoken), encoding="utf-8")
     raw = [WD / f"sh_{i:02d}.wav" for i in range(len(lines))]
-    if not ("--no-tts" in sys.argv and all(w.exists() for w in raw)):
+    redo = [int(a.split("=")[1]) for a in sys.argv if a.startswith("--redo=")]
+    if redo:  # #8022556999: 지정 컷만 캐시 wav 재사용 없이 새 시드로 재합성(나머지 컷은 그대로)
+        global SEEDS
+        SEEDS = (505, 606, 707, 808, 909)
+        for i in redo:
+            raw[i].unlink(missing_ok=True)
+        qwen_speak([spoken[i] for i in redo], [raw[i] for i in redo])
+    elif not ("--no-tts" in sys.argv and all(w.exists() for w in raw)):
         qwen_speak(spoken, raw)
     wavs = [WD / f"vt_{i:02d}.wav" for i in range(len(lines))]
     for a, b in zip(raw, wavs):
