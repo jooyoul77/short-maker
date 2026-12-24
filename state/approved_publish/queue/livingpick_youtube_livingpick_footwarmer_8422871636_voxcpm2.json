@@ -1,0 +1,30 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "livingpick_youtube_livingpick_footwarmer_8422871636_voxcpm2",
+ "kind": "livingpick_youtube",
+ "channel": "오늘의 리빙픽",
+ "playlist": "오늘의 리빙픽 제품 쇼츠",
+ "ai_label": "yes",
+ "visibility_first": "unlisted",
+ "public_after_h": 1,
+ "video": "D:\\shorts_preview\\livingpick_footwarmer_8422871636_voxcpm2_preview.mp4",
+ "video_sha256": "2adba6a0fed48f1db3e7d69e9aa5938d6bfefe1a7f56ca564c808889661336fa",
+ "meta": "D:\\shorts-maker\\rendered\\livingpick_footwarmer_8422871636_meta.txt",
+ "meta_sha256": "6d3b26d89fda76b61009f042e73a1eb5ec081f3fa6054ac28443580f76d24dc8",
+ "qa": {
+  "video": "D:\\shorts_preview\\livingpick_footwarmer_8422871636_voxcpm2_preview.mp4",
+  "jitter_pass": true,
+  "audio_defects": 0,
+  "qa_pass": true,
+  "problems": [],
+  "jitter": {
+   "jitter_frames": 0,
+   "analyzed_frames": 1071,
+   "ratio": 0.0,
+   "worst_acc": 0.0774
+  },
+  "audio_issues": [],
+  "checked_at": "2026-12-25T08:36:09"
+ },
+ "enqueued_at": "2026-12-25T08:36:09"
+}
