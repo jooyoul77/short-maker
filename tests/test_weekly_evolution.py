@@ -1,0 +1,53 @@
+import json
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+import weekly_evolution as we  # noqa: E402
+
+NOW = datetime(2026, 12, 27, 12, 0, tzinfo=timezone.utc)
+
+
+def ev(days_ago, track="econ", result="pass", reason="", cost=0.1, s=60):
+    return {"ts": (NOW - timedelta(days=days_ago)).isoformat(), "track": track, "stage": "render",
+            "result": result, "reason_code": reason, "elapsed_s": s, "est_cost_usd": cost}
+
+
+def met(days_ago, fmt, views=0, clicks=0, revenue=0):
+    t = NOW - timedelta(days=days_ago)
+    return {"_t": t, "format": fmt, "views": views, "clicks": clicks, "revenue": revenue}
+
+
+def test_normalize_reason():
+    assert we.normalize_reason("403_block") == "403_block"
+    assert we.normalize_reason("HTTP 429 Too Many") == "rate_limit_429"
+    assert we.normalize_reason("CUDA out of memory") == "vram_oom"
+    assert we.normalize_reason("이상한 문구") == "unknown"
+    assert we.normalize_reason("") == "unknown"
+
+
+def test_report_rates_top3_and_delta():
+    events = [ev(1), ev(2), ev(3, result="fail", reason="timeout"), ev(2, result="fail", reason="timeout"),
+              ev(1, result="blocked", reason="429"), ev(4, track="blog", result="fail", reason="x"),
+              ev(9), ev(10, result="fail", reason="timeout")]
+    out = we.build_report(events, [], days=7, now=NOW)
+    assert "총 6건" in out and "성공률 33%" in out
+    assert "1. timeout · 2건" in out
+    assert "전주 대비: 건수 +4" in out
+    assert "econ: 2/5" in out and "지표 없음" in out
+
+
+def test_replicate_and_stop_flags():
+    m = [met(1, "A", views=900), met(1, "B", views=50), met(2, "C", views=10),
+         met(3, "D", views=5), met(4, "E", views=1)]
+    m += [met(d, "Z") for d in (1, 8, 15, 22)]           # 4주 연속 0
+    m += [met(d, "Y") for d in (1, 8)] + [met(15, "Y", views=3), met(22, "Y")]  # 중간에 조회
+    out = we.build_report([], m, days=7, now=NOW)
+    assert "★복제후보 A" in out and "★복제후보 E" not in out
+    assert "✖중단후보 Z" in out and "✖중단후보 Y" not in out
+
+
+def test_cli_empty(tmp_path, capsys):
+    assert we.main(["--events", str(tmp_path / "e.jsonl"), "--metrics", str(tmp_path / "m.jsonl")]) == 0
+    assert "기록 없음" in capsys.readouterr().out

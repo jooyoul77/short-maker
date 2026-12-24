@@ -3,6 +3,7 @@
 사용:
   python tools/log_event.py append --task-id 8047 --track econ --stage render \
       --result fail --reason-code gpu_busy --elapsed-s 120 --est-cost-usd 0 --model sonnet
+  # reason_code 는 docs/reason_codes.md 표준 12종 권장(자유 문구도 허용)
   python tools/log_event.py summary --days 7 [--file 경로]
 """
 from __future__ import annotations
