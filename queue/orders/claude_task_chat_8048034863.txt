@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #8048034863에서 접수)
+
+**최강 GUI 에이전트 비교 3/3 — `microsoft/UFO` (`UFO²`, MIT) 격리 설치 + `UIA + Win32 + Ollama` 호환 스모크 (`Test/gui_engines/ufo2/` · `Prod` 무수정)**
+
+주열님 지시: *"다이브를 최강으로만들어야해 오늘"* / *"오늘클로최대한써야해"*
+
+### 작업 절차 (실패 2회 시 중단·보고 · 유료 API 키 호출 금지)
+1. `Test/gui_engines/ufo2/` 격리 venv에 **`microsoft/UFO`** (`UFO²`, MIT) 최소 구성 확인 + `Ollama`(`gemma4:12b`/`qwen3:14b`) 연결 가능 여부 확인.
+2. **Windows `UIA` 요소 읽기 스모크 1회** (크롬 or 메모장 창): `OmniParser` 대비 속도·정확도·VRAM 비교.
+3. **가상 데스크톱(PiP) / 비간섭 제어** 현재 버전 실제 지원 여부 확인.
+4. **비교 4지표** 보고: 설치 용량 · 요소 탐지 속도(초) · 비간섭(PiP) O/X · `lite_agent`/`Cua`와의 조합 추천 1줄.
+5. Ollama 종료 후 언로드 확인 + `logs/process_events.jsonl` 1줄 기록.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
