@@ -1669,7 +1669,38 @@ CODE_TASK_RE = re.compile(r"_code_|code_only", re.I)          # 파일명
 LANE_HEADER_RE = re.compile(r"\A﻿?(?:[ \t]*\r?\n)*[ \t]*#[ \t]*lane:[ \t]*code[ \t]*(?:\r?\n|\Z)", re.I)
 
 CODE_LOCK = threading.Lock()                 # 코드 레인 전용. HEAVY_LOCK 과 별개다
-SIDE_LOCK = threading.Lock()                 # lane_side(가벼운 병렬 1개). HEAVY_LOCK(lane_gpu)과 별개다
+class _BoundedSide:
+    """lane_side 동시 N개 제한(기본 2, WORKER_SIDE_MAX 로 조정, 1이면 기존과 동일). locked()=가득 참 아님, 1개라도 실행 중이면 True."""
+    def __init__(self, n: int):
+        self.n = max(1, n)
+        self._sem = threading.BoundedSemaphore(self.n)
+        self._active = 0
+        self._mu = threading.Lock()
+
+    def __enter__(self):
+        self._sem.acquire()
+        with self._mu:
+            self._active += 1
+        return self
+
+    def __exit__(self, *exc):
+        with self._mu:
+            self._active -= 1
+        self._sem.release()
+        return False
+
+    def locked(self) -> bool:
+        return self._active > 0
+
+
+def _side_max() -> int:
+    try:
+        return min(3, max(1, int(os.environ.get("WORKER_SIDE_MAX", "2"))))
+    except ValueError:
+        return 2
+
+
+SIDE_LOCK = _BoundedSide(_side_max())        # lane_side(가벼운 병렬 기본 2개, 최대 3). HEAVY_LOCK(lane_gpu)과 별개다
 SIDE_LANE_ENABLED = os.environ.get("WORKER_LANE_ROUTER", "1").strip().lower() not in ("0", "off", "false")
 _LANE_ENV = str(os.environ.get("SHORTS_CODE_LANE", "")).strip()
 CODE_LANE_ENABLED = _LANE_ENV.lower() not in ("0", "off", "false")
