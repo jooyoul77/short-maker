@@ -1,0 +1,17 @@
+# 작업 (GitHub 채팅방 댓글 #8016993924에서 접수)
+
+**`169MB` `git push` 차단 원인 제거안 + `blog_auto` 시안 구글 드라이브 자동 복사 (`lane_side` · 강제 push/로컬 exe 삭제 금지)**
+
+- **배경/지시**: 주열님이 *"블로그도 시안 보고 가야지.. 용량이 백메가 이상 올리는 것도 문제지.."*라고 짚으셨습니다 (`12/24` 아침·오전 블로그 초안 둘 다 `git push` 차단으로 본문·이미지 원격 검수 실패).
+- **안전 경계**:
+  - 로컬 PC 실행 파일(`chrome-headless-shell.exe` 등) **실제 삭제 금지**.
+  - **`git push --force` / 히스토리 재작성 금지** — 먼저 정확한 커밋/파일 크기만 확인하고, 히스토리 재작성이 필요하면 명령어와 영향만 보고할 것.
+- **실행 항목**:
+  1. **`git` 대용량 재발 방지**:
+     - `git` 추적 중인 `50MB+` 파일 목록 확인 (`chrome-headless-shell.exe` 등 정확한 경로·커밋 SHA).
+     - `.gitignore`에 대용량 바이너리/브라우저 캐시 패턴(`*.exe`, `Test/**/browsers/`, `chrome-headless-shell*`, `*.zip`, `*.mp4` 등 누락분) 추가 및 pre-commit 50MB+ 차단 확인.
+  2. **`blog_auto` 시안 구글 드라이브 자동 업로드 연결 (Test)**:
+     - 앞으로 `blogger_0800` / `naver_1030` 초안 생성 시 **`manuscript.md` + 사용 이미지 썸네일**을 **구글 드라이브 `shorts-queue/rendered/blog_drafts/{날짜_슬롯}/`**에도 함께 복사하도록 준비 (`git push`와 무관하게 밖에서도 즉시 검수 가능!).
+  3. **완료 보고**: `git push` 복구 방법(안전한 1~2줄) + 드라이브 경로 확인.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
