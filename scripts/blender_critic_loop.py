@@ -306,6 +306,123 @@ def loop(scene, out_dir, offline=False):
     return result
 
 
+# ───────────────────── 블라인드 Spot the real one ─────────────────────
+SPOT_OUT = r"D:\shorts_preview\critic_spot_real_test"
+OLLAMA_CHAT = "http://127.0.0.1:11434/api/chat"
+SPOT_VLM = "qwen3-vl:8b"
+SPOT_PROMPT = (
+    "Two photos, A (left) and B (right). Exactly one is a real photograph; the other is a 3D render.\n"
+    "Answer in JSON only: {\"real\":\"A\"|\"B\",\"confidence\":0-1,\"fake_tells\":["
+    "{\"category\":\"light_shadow\"|\"material_roughness\"|\"geometry_proportion_props\",\"reason\":\"...\","
+    "\"blender_fix\":\"concrete numeric Blender change, e.g. 'Sun strength 3.0->2.2, Roughness 0.35->0.55'\"}"
+    " (exactly 3, one per category)],\"only_minor_flaws_left\":true|false}"
+)
+
+
+def blind_pair(ref, render, seed, out_png, h=540):
+    """무작위 좌/우 배치 합성(파일명·라벨 없음). 반환: render 가 놓인 쪽('A'|'B')."""
+    import random
+    from PIL import Image
+    side = random.Random(seed).choice(["A", "B"])
+    ims = [Image.open(p).convert("RGB") for p in ((render, ref) if side == "A" else (ref, render))]
+    ims = [im.resize((int(im.width * h / im.height), h)) for im in ims]
+    sheet = Image.new("RGB", (sum(i.width for i in ims) + 12, h), (0, 0, 0))
+    x = 0
+    for im in ims:
+        sheet.paste(im, (x, 0))
+        x += im.width + 12
+    Image.new("RGB", (1, 1))  # no metadata carried over
+    sheet.save(out_png, quality=92)
+    return side
+
+
+def _parse_json(txt):
+    txt = txt.strip()
+    a, b = txt.find("{"), txt.rfind("}")
+    return json.loads(txt[a:b + 1])
+
+
+def _ollama_unload():
+    try:
+        req = urllib.request.Request("http://127.0.0.1:11434/api/generate", data=json.dumps(
+            {"model": SPOT_VLM, "keep_alive": 0}).encode(), headers={"Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=30).read()
+    except Exception:
+        pass
+
+
+def _spot_vlm(png):
+    img = base64.b64encode(Path(png).read_bytes()).decode()
+    try:
+        body = {"model": SPOT_VLM, "stream": False, "think": False, "format": "json", "keep_alive": 0,
+                "options": {"temperature": 0.1, "num_ctx": 8192},
+                "messages": [{"role": "user", "content": SPOT_PROMPT, "images": [img]}]}
+        req = urllib.request.Request(OLLAMA_CHAT, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=300) as r:
+            return _parse_json(json.loads(r.read())["message"]["content"]), f"ollama:{SPOT_VLM}"
+    except Exception as e:
+        print(f"[spot] 로컬 비전 불가({type(e).__name__}) → 무료 Gemini 폴백")
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from studio import gemini_text as gm
+    k = gm.api_key()
+    if not k:
+        raise RuntimeError("로컬 비전·Gemini 키 모두 불가")
+    body = {"contents": [{"parts": [{"text": SPOT_PROMPT}, {"inline_data": {"mime_type": "image/png", "data": img}}]}],
+            "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1}}
+    req = urllib.request.Request(gm.GEMINI_API.format(model="gemini-2.5-flash-lite"), data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json", "x-goog-api-key": k})
+    with urllib.request.urlopen(req, timeout=90) as r:
+        j = json.loads(r.read())
+    return _parse_json(j["candidates"][0]["content"]["parts"][0]["text"]), "gemini:2.5-flash-lite"
+
+
+def spot_real(ref, renders, out_dir, seed=None, max_rounds=3, trials=2):
+    """라운드마다 render 후보 1장씩(renders 순서) 판정. trials=2 면 좌우를 뒤집어 위치 편향 상쇄.
+    종료: 라운드 정답률이 50% 이하(구분 불가) | 연속 오판 | '사소한 흠만 남음' | max_rounds."""
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    seed = int(time.time()) % 100000 if seed is None else seed
+    rounds, stop = [], f"최대 {max_rounds}라운드 종료"
+    _ollama_unload()
+    try:
+        for n, render in enumerate(list(renders)[:max_rounds], 1):
+            tr = []
+            for t in range(trials):
+                png = out_dir / f"R{n}_t{t + 1}_AB.jpg"
+                side = blind_pair(ref, render, seed + n * 10 + t, png)
+                if t == 1 and tr and tr[0]["render_side"] == side:  # 두 번째는 반드시 반대편
+                    side = blind_pair(ref, render, seed + n * 10 + t + 1, png)
+                v, critic = _spot_vlm(png)
+                guess = str(v.get("real", "")).strip().upper()[:1]
+                tr.append({"seed": seed + n * 10 + t, "render_side": side, "real_guess": guess,
+                           "caught": guess in ("A", "B") and guess != side,  # 렌더를 가짜로 정확히 지목
+                           "confidence": v.get("confidence"), "fake_tells": v.get("fake_tells", []),
+                           "only_minor_flaws_left": bool(v.get("only_minor_flaws_left")), "critic": critic,
+                           "sheet": png.name})
+            acc = sum(x["caught"] for x in tr) / len(tr)
+            rd = {"round": n, "render": str(render), "caught_rate": acc, "trials": tr}
+            rounds.append(rd)
+            print(f"[spot R{n}] 들킴 {acc:.0%} ({tr[0]['critic']})")
+            if all(x["only_minor_flaws_left"] for x in tr):
+                stop = "사소한 흠만 남음 판정"
+                break
+            if acc <= 0.5 and n >= 1 and len(tr) > 1:
+                stop = "블라인드 판별이 50:50 혼동 수준 → 조기 종료"
+                break
+            if n >= 2 and rounds[-2]["caught_rate"] <= 0.5 and acc <= 0.5:
+                stop = "연속 오판"
+                break
+    finally:
+        _ollama_unload()
+    res = {"mode": "spot-real", "ref": str(ref), "seed": seed, "max_rounds": max_rounds, "stop_reason": stop,
+           "rounds": rounds, "next_round_fixes": [f for x in (rounds[-1]["trials"] if rounds else []) for f in x["fake_tells"]]}
+    (out_dir / "spot_real.json").write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
+    if rounds:
+        from PIL import Image
+        Image.open(out_dir / rounds[-1]["trials"][0]["sheet"]).save(out_dir / "compare_sheet.jpg", quality=92)
+    return res
+
+
 def telegram(png, caption):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
     import telegram_notify as tn
@@ -324,12 +441,24 @@ def telegram(png, caption):
 def main(argv):
     import argparse
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["demo", "run"])
+    ap.add_argument("mode", nargs="?", default="demo", choices=["demo", "run"])
+    ap.add_argument("--mode", dest="kind", default="critic", choices=["critic", "spot-real"])
+    ap.add_argument("--ref")
+    ap.add_argument("--render", nargs="+")
+    ap.add_argument("--seed", type=int)
+    ap.add_argument("--max-rounds", type=int, default=3)
     ap.add_argument("--scene")
     ap.add_argument("--out", default=OUT_DEFAULT)
     ap.add_argument("--offline", action="store_true")
     ap.add_argument("--no-telegram", action="store_true")
     a = ap.parse_args(argv)
+    if a.kind == "spot-real":
+        if not a.ref or not a.render:
+            ap.error("--mode spot-real 은 --ref 와 --render 필요")
+        out = a.out if a.out != OUT_DEFAULT else SPOT_OUT
+        r = spot_real(a.ref, a.render, out, a.seed, a.max_rounds)
+        print(json.dumps(r, ensure_ascii=False, indent=2)[:3000])
+        return 0
     scene = Path(__file__).resolve() if a.mode == "demo" else Path(a.scene)
     res = loop(scene, a.out, a.offline)
     cap = f"블렌더 채점 루프: {' → '.join(str(t) for t in res['trend'])} /10 · {res['stop_reason']}"

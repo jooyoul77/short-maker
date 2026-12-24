@@ -1,22 +1,35 @@
 {
   "schema": "blog_index_health_v1",
-  "updated_at": "2026-12-23T09:30:02+09:00",
-  "checked_at": "2026-12-23T09:30:02+09:00",
+  "updated_at": "2026-12-24T09:30:02+09:00",
+  "checked_at": "2026-12-24T09:30:02+09:00",
   "blog_id": "ohjooyoul",
   "mode": "safe",
   "mode_changed_at": "2026-12-14T02:30:00+09:00",
   "mode_reason": "bootstrap: 초기 안전모드(하루 1편·링크 0)",
   "manual_until": "",
   "counts": {
-    "indexed": 1,
-    "missing": 4,
+    "indexed": 2,
+    "missing": 3,
     "unknown": 0
   },
   "streak": {
-    "indexed_from_newest": 1,
+    "indexed_from_newest": 2,
     "missing": 0
   },
   "posts": [
+    {
+      "date": "2026-12-23",
+      "slot": "blogger_s6088",
+      "title": "美 칩통제 3법(S.6088), 한국 투자자·직장인이 확인할 3가지",
+      "log_no": "",
+      "url": "https://infra-tech-kr.blogspot.com/2026/12/3s6088-3.html",
+      "query": "美 칩통제 3법(S.6088), 한국 투자자·직장인이 확인할 3가지",
+      "verdict": "INDEXED",
+      "reason": "title_found",
+      "evidence": "1페이지에서 제목 완전일치 발견",
+      "html_len": 269989,
+      "checked_at": "2026-12-24T09:30:02+09:00"
+    },
     {
       "date": "2026-12-22",
       "slot": "naver_1030",
@@ -27,8 +40,8 @@
       "verdict": "INDEXED",
       "reason": "log_no_found",
       "evidence": "1페이지에서 logNo 224526309794 발견",
-      "html_len": 489072,
-      "checked_at": "2026-12-23T09:30:02+09:00"
+      "html_len": 427948,
+      "checked_at": "2026-12-24T09:30:02+09:00"
     },
     {
       "date": "2026-12-20",
@@ -40,8 +53,8 @@
       "verdict": "MISSING",
       "reason": "not_in_page1",
       "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
-      "html_len": 665821,
-      "checked_at": "2026-12-23T09:30:02+09:00"
+      "html_len": 532105,
+      "checked_at": "2026-12-24T09:30:02+09:00"
     },
     {
       "date": "2026-12-17",
@@ -53,8 +66,8 @@
       "verdict": "MISSING",
       "reason": "not_in_page1",
       "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
-      "html_len": 523260,
-      "checked_at": "2026-12-23T09:30:02+09:00"
+      "html_len": 413728,
+      "checked_at": "2026-12-24T09:30:02+09:00"
     },
     {
       "date": "2026-12-17",
@@ -66,25 +79,12 @@
       "verdict": "MISSING",
       "reason": "not_in_page1",
       "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
-      "html_len": 635475,
-      "checked_at": "2026-12-23T09:30:02+09:00"
-    },
-    {
-      "date": "2026-12-16",
-      "slot": "naver_1030",
-      "title": "투명마스크 선택 기준·사용법은 어떻게 확인하나요?",
-      "log_no": "224518560383",
-      "url": "https://blog.naver.com/ohjooyoul/224518560383",
-      "query": "투명마스크 선택 기준·사용법은 어떻게 확인하나요?",
-      "verdict": "MISSING",
-      "reason": "not_in_page1",
-      "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
-      "html_len": 831368,
-      "checked_at": "2026-12-23T09:30:02+09:00"
+      "html_len": 542983,
+      "checked_at": "2026-12-24T09:30:02+09:00"
     }
   ],
   "summary": [
-    "최근 5편 중 노출 1 · 누락 4 · 미확인 0 → 안전모드 유지/적용 (missing=4)"
+    "최근 5편 중 노출 2 · 누락 3 · 미확인 0 → 안전모드 유지/적용 (missing=3)"
   ],
   "action_hint": "MISSING 2편 이상이면 안전모드 유지 / 최신 3편 연속 INDEXED 면 normal 복귀",
   "history": []
