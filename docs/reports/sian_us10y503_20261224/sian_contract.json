@@ -1,0 +1,80 @@
+{
+ "_status": "draft_v1",
+ "_note": "시안 전용 계약서. 실렌더·approve·발행 금지(6컷 스틸 컨펌 먼저).",
+ "id": "econ_us10y_503_cnn_20261224",
+ "renderer": "StoryGenNews",
+ "style": "cnn_news",
+ "skin": "cnn_dense",
+ "character_allowed": false,
+ "echarts": true,
+ "voice": "econ_kshape_b (ko-kr-podcaster-4)",
+ "format": {
+  "aspect": "9:16",
+  "width": 1080,
+  "height": 1920,
+  "target_sec": "58~62"
+ },
+ "titles": {
+  "A": "미국이 금리 또 올릴 확률 85%? 내 대출은 어떻게 되나",
+  "A_fixed": "미국이 1월에 금리 올릴 확률 85%? 내 대출은",
+  "B": "다우 5만 뚫었는데 국채가 비명 지르는 이유"
+ },
+ "constraints": {
+  "real_render": false,
+  "approve": false,
+  "publish": false,
+  "tts_generated": false,
+  "credit_required_per_cut": true
+ },
+ "facts_basis": "2026-12-23 미국 마감 / 12-24 KST 보도 (지시서 입력값, 2차 대조 필요 항목 sian.md 표시)",
+ "docs": {
+  "sian": "sian.md",
+  "script": "script.txt",
+  "refute": "refute_free.md",
+  "voice_plan": "cut_voice_plan.json"
+ },
+ "cuts": [
+  {
+   "id": "S1",
+   "role": "hook",
+   "time": "0-8",
+   "template": "T3 split",
+   "badges": "사상 첫 돌파/1월 인상 확률 85%"
+  },
+  {
+   "id": "S2",
+   "role": "fact",
+   "time": "8-19",
+   "template": "T2",
+   "badges": "경제 과열 신호"
+  },
+  {
+   "id": "S3",
+   "role": "because",
+   "time": "19-30",
+   "template": "T2",
+   "badges": "그래서/해석"
+  },
+  {
+   "id": "S4",
+   "role": "contrast",
+   "time": "30-41",
+   "template": "T3",
+   "badges": "금리↑=채권값↓/비유"
+  },
+  {
+   "id": "S5",
+   "role": "my_wallet",
+   "time": "41-54",
+   "template": "T5",
+   "badges": "공식/해석"
+  },
+  {
+   "id": "S6",
+   "role": "outro",
+   "time": "54-61",
+   "template": "T1",
+   "badges": "확정/확률/미확정"
+  }
+ ]
+}
