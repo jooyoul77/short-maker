@@ -1,0 +1,18 @@
+# 작업 (GitHub 채팅방 댓글 #8046757986에서 접수)
+
+**(`#8046492861` 후속) `Test/deskdive/proxy/` 로컬 변환 프록시 제작 → `DeskDive` 액션 통과 → `발난로(8422871636)` `Ctrl+S` 테스트 (`0원` · 외부 전송 금지)**
+
+주열님 선택: *"🛠️ 로컬 변환 프록시(Test) 만들고 발난로 수집까지 테스트"*
+
+### 작업 절차 (`Test/` 격리 · 공용 `Prod` 코드 수정 금지)
+1. **`Test/deskdive/proxy/`**에 경량 파이썬 변환 프록시(`127.0.0.1:11435` → `127.0.0.1:11434`) 구현:
+   - `role="tool"` 메시지의 `images` 필드를 제거하고 직후 `role="user"` 메시지(`content: "Here is the screenshot from the tool result."`, `images: [...]`)로 이동.
+   - `assistant.tool_calls[].function.arguments`(또는 `target`)가 JSON 문자열이면 dict로 정규화(파싱 실패 시 원본 유지).
+   - 기존 `Test/deskdive/proxy/log.jsonl` 실패 요청으로 먼저 단위 검증 (`HTTP 200` 확인).
+2. **`DeskDive v0.4.2` (`gemma4:12b`) 연동 실전 스모크**:
+   - `role=tool` 이후 2번째 요청까지 **`HTTP 200`** 통과 확인!
+   - 통과 시: **평소 크롬 새 탭 `https://www.coupang.com/vp/products/8422871636` 열어 `Ctrl+S` → `D:\shorts_preview\footwarmer_8422871636.html` 저장 1회 시도** *(로그인 풀림 · 캡차 · 2단계 인증 · Access Denied 뜨면 즉시 중단·보고)*.
+3. **종료 정리**: 프록시 프로세스 종료 · `deskdive.toml` `11434` 원복(재실행용 런처만 `Test/deskdive/proxy/`에 보관) · Ollama 모델 언로드 확인.
+4. 실패 2회 시 에러 원문 2줄만 Issue #1에 보고하고 즉시 중단.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
