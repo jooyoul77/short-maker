@@ -1,0 +1,5 @@
+{"ts": "2026-12-24T10:12:00+09:00", "task_id": "8024219003", "track": "infra", "stage": "qa", "result": "fail", "reason_code": "retest_failed_rollback", "elapsed_s": 240, "est_cost_usd": 0.05, "model": "sonnet"}
+{"ts": "2026-12-24T14:30:00+09:00", "task_id": "econ_cnn_01", "track": "econ", "stage": "render", "result": "pass", "reason_code": "", "elapsed_s": 780, "est_cost_usd": 0.0, "model": "local"}
+{"ts": "2026-12-24T18:05:00+09:00", "task_id": "lp_0312", "track": "livingpick", "stage": "fact_gate", "result": "blocked", "reason_code": "price_unverified", "elapsed_s": 35, "est_cost_usd": 0.01, "model": "gemini"}
+{"ts": "2026-12-25T01:20:00+09:00", "task_id": "8047091205", "track": "deskdive", "stage": "render", "result": "fail", "reason_code": "gpu_busy", "elapsed_s": 900, "est_cost_usd": 0.0, "model": "local"}
+{"ts": "2026-12-25T02:40:00+09:00", "task_id": "blog_77", "track": "blog", "stage": "publish", "result": "paused", "reason_code": "needs_login", "elapsed_s": 12, "est_cost_usd": 0.0, "model": ""}

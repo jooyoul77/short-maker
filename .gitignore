@@ -115,3 +115,6 @@ chrome-headless-shell*
 # 대용량 바이너리(50MB+ 차단) - 로컬 유지, 추적 제외
 Test/depth_pilot/models/
 Test/docu_tools/kaestral/node_modules/
+
+# 프로세스 이벤트 기록(tools/log_event.py)
+logs/process_events.jsonl
