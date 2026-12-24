@@ -266,6 +266,7 @@ def _run_pipeline(display: str, mode: str, dict_path: Path | None) -> tuple[str,
     d = _load_dict(dict_path)
     text = apply_registry(display)
     text = number_ko.apply_pronunciation(text)
+    text = number_ko.geon_to_kkeon(text)                                # 숫자+건 → 껀 (숫자 읽기 변환 전에)
     if mode != "off":
         text = _MD.sub(_date_rep, text)
         text = _UNIT_SPACE.sub(" ", text)

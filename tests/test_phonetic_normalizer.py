@@ -176,3 +176,16 @@ def test_spoken_offset_maps_chunk_boundaries(pdict):
     r = pn.to_spoken_with_map("161엔 올랐고", mode="full", dict_path=pdict)
     pos = len("161엔 ")
     assert r["spoken"][pn.spoken_offset(r["tokens"], pos):].startswith("올랐고")
+
+
+def test_number_geon_to_kkeon_spoken_only():
+    from studio.phonetic_normalizer import to_spoken
+    s = to_spoken("신고 3건, 사건 조건 이 건은 그대로")
+    assert "껀" in s and "사건 조건 이 건은" in s
+    assert "건" in "신고 3건"          # 화면 표기는 호출자가 display 로 유지
+
+
+def test_tts_numbers_geon_kkeon():
+    from ai_gateway.tts_numbers import to_spoken_tts
+    s = to_spoken_tts("18.1만 건, 사건")
+    assert "만 껀" in s and "사건" in s

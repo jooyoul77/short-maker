@@ -90,8 +90,8 @@ def to_spoken(text: str, *, natural: bool = False, frac_sep: bool = False) -> st
 def to_spoken_tts(text: str) -> str:
     """TTS 에 실제로 넣을 읽기 문장: 발음 사전(S&P→에스 앤 피 등 영문 약어) → 숫자 한글 읽기(소수 자릿수 띄움).
     원인(2026-12-20 nasdaq): to_spoken 만 거쳐 'S&P 오백은' 이 영문 그대로 TTS 에 들어가 'S' 가 흐리게 읽혔다."""
-    from studio.pipeline.number_ko import apply_pronunciation
-    return to_spoken(apply_pronunciation(text), frac_sep=True)
+    from studio.pipeline.number_ko import apply_pronunciation, geon_to_kkeon
+    return to_spoken(geon_to_kkeon(apply_pronunciation(text)), frac_sep=True)
 
 
 _LATIN_LEFT = re.compile(r"[A-Za-z&]")

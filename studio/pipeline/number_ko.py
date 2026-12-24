@@ -64,6 +64,15 @@ def respace_tts_text(text: str) -> str:
     return _KO_RUN.sub(rep, text)
 
 
+_NUM_GEON = re.compile(r"(?<![A-Za-z\d.,])(\d[\d,]*(?:\.\d+)?\s*[천만억조]{0,2})\s*건")
+
+
+def geon_to_kkeon(text: str) -> str:
+    """아라비아 숫자(+만·억 등) 뒤 '건'은 뉴스 발음 '껀'으로(3건→3 껀, 18.1만 건→18.1만 껀). TTS 입력 전용 —
+    화면 자막·메타 표기는 '건' 유지. '사건·조건·이 건' 처럼 숫자 뒤가 아닌 낱말은 건드리지 않는다."""
+    return _NUM_GEON.sub(lambda m: f"{m.group(1).rstrip()} 껀", text)
+
+
 def load_pronunciation() -> dict:
     """{"replace": {...}, "stt_equiv": {...}}. 파일이 없거나 깨지면 빈 사전."""
     try:
