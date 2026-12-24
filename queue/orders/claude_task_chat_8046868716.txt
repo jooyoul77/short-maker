@@ -1,0 +1,18 @@
+# 작업 (GitHub 채팅방 댓글 #8046868716에서 접수)
+
+**(`#8046824425` 후속) `DeskDive` `Target not found` · `Target outside captured display` 원인 분석 + `Test/deskdive/proxy/` 개선**
+
+주열님 지시: *"왜 실패나는지 원인붕석및 개선해줘"*
+
+### 작업 절차 (`Test/deskdive/proxy/` 격리 · 공용 `Prod` 코드 수정 금지 · 외부 전송 금지)
+1. **원인 3점 실측 진단**:
+   - `Test/deskdive/proxy/` 로그에서 직전 실패 시 모델(`gemma4:12b`)이 반환한 **`tool_calls` 원문(특히 `target`·좌표 범위 `0~1`/`0~1000`/픽셀)** 확인.
+   - `DeskDive`가 캡처하는 **모니터 해상도·멀티모니터 오프셋·Windows DPI 배율(100/125/150%)**과 비교.
+   - `role=tool` 이후 2번째 요청 진입 여부 확인 (`HTTP 400` 재발 여부).
+2. **근본 원인 수정 (`Test/deskdive/proxy/` 또는 `Test` 설정 한정)**:
+   - 좌표 스케일/오프셋 불일치, `target` 타입 불일치, 또는 캡처 대상 모니터 지정 문제 확인 시 **격리 수정 + 단위 테스트**.
+3. **개선 후 실전 스모크 1회**: 단순 안전한 동작(예: 이미 열린 창 포커스 또는 작업표시줄 클릭 없이 좌표 인식)으로 **`Target found` + `role=tool` 이후 2단계 `HTTP 200` 통과** 검증. *(실패 시 에러 원문 2줄만 보고하고 즉시 중단!)*
+4. **종료 정리**: 프록시 종료 · `deskdive.toml` `11434` 원복 · Ollama 모델 언로드 확인.
+5. **보고 형식**: 원인 1줄 · 수정 내용 · 스모크 통과 여부(Pass/Fail) · 남은 제약.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
