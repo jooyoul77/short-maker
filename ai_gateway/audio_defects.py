@@ -316,3 +316,43 @@ def trim_tail_burst(path, fade_ms: int = 30) -> float | None:
         w.setframerate(sr)
         w.writeframes(pcm)
     return tb
+
+
+def trim_tail_fragment(path, fade_ms: int = 30) -> float | None:
+    """컷 wav 맨 끝에 붙은 20~70ms 고립 잡음 조각(말 → 짧은 틈 → 작은 조각)을 잘라내고 fade_ms 페이드아웃.
+    잘랐으면 조각 시작 시각(초), 없으면 None(파일 불변). tail_fragments 게이트가 잡는 말끝 잡음의 원인 제거용."""
+    x, sr = read_mono(path)
+    h = int(sr * FRAG_HOP)
+    n = len(x) // h
+    if n < 8:
+        return None
+    r = np.sqrt((x[: n * h].reshape(n, h) ** 2).mean(1))
+    on = np.flatnonzero(r >= FRAG_THR)
+    if len(on) == 0:
+        return None
+    b = int(on[-1]) + 1
+    a = b
+    while True:                                   # 20ms 미만 틈은 같은 소리로 합쳐 조각 시작점을 찾는다
+        while a > 0 and r[a - 1] >= FRAG_THR:
+            a -= 1
+        gap = a - 1
+        while gap >= 0 and r[gap] < FRAG_THR:
+            gap -= 1
+        if gap >= 0 and (a - 1 - gap) * FRAG_HOP < FRAG_MERGE:
+            a = gap + 1
+            continue
+        break
+    if gap < 0:
+        return None
+    if (b - a) * FRAG_HOP >= FRAG_MAX or r[a:b].max() >= FRAG_PEAK:
+        return None
+    y = x[: (gap + 1) * h].copy()
+    f = min(len(y), int(sr * fade_ms / 1000))
+    y[-f:] *= np.linspace(1.0, 0.0, f)
+    pcm = (np.clip(y, -1, 1) * 32767).astype("<i2").tobytes()
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes(pcm)
+    return round(a * FRAG_HOP, 3)

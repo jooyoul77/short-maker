@@ -76,6 +76,9 @@ def main():
                         "areverse,silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.05,areverse,"
                         "afade=t=in:d=0.03,areverse,afade=t=in:d=0.03,areverse",
                         str(b)], check=True, capture_output=True)
+        cut = AD.trim_tail_fragment(b)   # 말끝 20~70ms 잡음 조각 제거(QA tail_fragments)
+        if cut is not None:
+            print(f"말끝 잡음 조각 제거 {b.name} @ {cut}s", flush=True)
         bad = AD.audit_wav(b, check_true_peak=True)["issues"]
         if bad:
             sys.exit(f"오디오 결함 {b.name}: {bad}")
