@@ -76,9 +76,9 @@ def main():
                         "areverse,silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.05,areverse,"
                         "afade=t=in:d=0.03,areverse,afade=t=in:d=0.03,areverse",
                         str(b)], check=True, capture_output=True)
-        cut = AD.trim_tail_fragment(b)   # 말끝 20~70ms 잡음 조각 제거(QA tail_fragments)
-        if cut is not None:
-            print(f"말끝 잡음 조각 제거 {b.name} @ {cut}s", flush=True)
+        lw = ks.transcribe_words(str(b), model_size="small")   # 마지막 단어 끝 = 진짜 발화 끝(STT)
+        res = AD.trim_tail_tick(b, last_word_end=float(lw[-1]["end"]) if lw else None)   # 무성 잡음 틱만 무음 처리(끝 음절 보존·말끝 여유 120ms)
+        print(f"말끝 {b.name}: {res}", flush=True)
         bad = AD.audit_wav(b, check_true_peak=True)["issues"]
         if bad:
             sys.exit(f"오디오 결함 {b.name}: {bad}")

@@ -356,3 +356,63 @@ def trim_tail_fragment(path, fade_ms: int = 30) -> float | None:
         w.setframerate(sr)
         w.writeframes(pcm)
     return round(a * FRAG_HOP, 3)
+
+
+def trim_tail_tick(path, fade_ms: int = 25, tail_ms: int = 120, last_word_end: float | None = None) -> dict:
+    """말끝 고립 틱만 안전하게 제거. trim_tail_fragment 는 끝 음절('낮습니다')까지 자를 위험이 있었다(#8022086842).
+    조각이 잡음(스펙트럼 평탄 + 피치 없음)이고 40ms 이하일 때만 무음 처리한다. 유성음(피치 있음)·40ms 초과면 손대지 않는다.
+    last_word_end(STT 마지막 단어 끝, 초)를 주면 조각이 그 단어 밖(≥30ms 뒤)일 때만 무음 처리한다(음성 판정은 STT 기준).
+    마지막 발화 뒤 tail_ms 여유 + fade_ms 페이드를 유지한다(음절 손실 금지).
+    반환 {"action": "none|muted|kept_voiced", "t": 조각시작초, "dur_ms": 조각길이, ...}."""
+    x, sr = read_mono(path)
+    h = int(sr * FRAG_HOP)
+    n = len(x) // h
+    if n < 8:
+        return {"action": "none"}
+    r = np.sqrt((x[: n * h].reshape(n, h) ** 2).mean(1))
+    on = np.flatnonzero(r >= FRAG_THR)
+    if len(on) == 0:
+        return {"action": "none"}
+    b = int(on[-1]) + 1
+    a = b
+    while True:
+        while a > 0 and r[a - 1] >= FRAG_THR:
+            a -= 1
+        gap = a - 1
+        while gap >= 0 and r[gap] < FRAG_THR:
+            gap -= 1
+        if gap >= 0 and (a - 1 - gap) * FRAG_HOP < FRAG_MERGE:
+            a = gap + 1
+            continue
+        break
+    if gap < 0 or (b - a) * FRAG_HOP >= FRAG_MAX or r[a:b].max() >= FRAG_PEAK:
+        return {"action": "none"}
+    info = {"t": round(a * FRAG_HOP, 3), "dur_ms": round((b - a) * FRAG_HOP * 1000)}
+    seg = x[a * h: b * h]
+    s = seg * np.hanning(max(len(seg), 2))
+    S = np.abs(np.fft.rfft(s, 2048)) + 1e-12
+    flat = float(np.exp(np.log(S).mean()) / S.mean())
+    ac = np.correlate(s, s, "full")[len(s) - 1:]
+    lo, hi = int(sr / 400), int(sr / 70)
+    pk = float(ac[lo:hi].max() / (ac[0] + 1e-12)) if hi < len(ac) else 1.0
+    info.update(flat=round(flat, 3), pitch=round(pk, 2))
+    if last_word_end is not None:
+        voiced = info["t"] - last_word_end < 0.03
+        info["word_end"] = round(last_word_end, 3)
+    else:
+        voiced = info["dur_ms"] > 40 or pk >= 0.5 or flat < 0.18
+    if voiced:
+        return {"action": "kept_voiced", **info}
+    e = (gap + 1) * h
+    y = x.copy()
+    y[e:] = 0.0
+    f = min(int(sr * fade_ms / 1000), e)
+    y[e - f:e] *= np.linspace(1.0, 0.0, f)
+    y = y[: min(len(y), e + int(sr * tail_ms / 1000))]
+    pcm = (np.clip(y, -1, 1) * 32767).astype("<i2").tobytes()
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes(pcm)
+    return {"action": "muted", **info}
