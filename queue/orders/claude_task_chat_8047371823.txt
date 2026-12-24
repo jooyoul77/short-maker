@@ -1,0 +1,17 @@
+# 작업 (GitHub 채팅방 댓글 #8047371823에서 접수)
+
+**예측 모델 기반 `process_events.jsonl` 실행 기록기 + 병목 요약기 제작 (`Test/` 격리 · `0토큰` · `Prod` 무수정)**
+
+주열님 지시: *"일단 기록을 누적시켜야하네?"* / *"쌓게해줘"*
+
+### 작업 절차 (공용 `Prod` 코드 무단 수정 금지 · `#8024492304` 준수)
+1. **append-only 표준 스키마** (`logs/process_events.jsonl`, 1줄 JSON, gitignore 확인):
+   `ts` · `task_id` · `track` (`econ`/`livingpick`/`blog`/`deskdive`/`3d`/`infra`) · `stage` (`fetch`/`script`/`fact_gate`/`tts`/`render`/`qa`/`publish`) · `result` (`pass`/`fail`/`blocked`/`paused`) · `reason_code` · `elapsed_s` · `est_cost_usd` · `model`
+2. **`tools/log_event.py`** (표준 라이브러리만 사용, **외부 의존성·LLM 토큰 0**):
+   - `append`: 1줄 이벤트 안전 기록 (UTF-8, 파일 없으면 자동 생성)
+   - `summary --days N`: 트랙별/단계별 **성공률 · 최다 병목 Top 3 · 총 소요시간 · 가상 비용 합계** 10줄 내외 표 출력
+3. **`Test/` 단위 테스트** + 오늘(`12/24~25`) 이미 확인된 대표 실패/성공 5건을 **샘플(`Test/sample_events.jsonl`)**로 넣어 `summary` 동작 검증.
+4. **`studio/worker.py` (`Prod`) 자동 훅 연결은 하지 말고**, 연결 위치/영향 3줄 제안만 보고 *(주열님 컨펌 후 승격!)*.
+5. 진행 중인 `DeskDive`(`#8047314381`)·`OmniParser`(`#8047091205`)·멀티모니터(`#8047107753`) 끝난 뒤 `lane_side`로 순차 실행.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
