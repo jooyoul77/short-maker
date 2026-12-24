@@ -1,0 +1,16 @@
+# 작업 (GitHub 채팅방 댓글 #8035621990에서 접수)
+
+**(`공용 코드 변경 승인` · `#8035536465` 후속) `approved_publish.py`에 `livingpick_youtube` kind 추가 + `short_28_real.mp4` 큐 등록**
+
+주열님 직접 컨펌 (`#8024492304` 변경 통제 충족): *"✅ 리빙픽 전용 kind(livingpick_youtube) 추가 후 큐 등록"*
+
+### 작업 절차
+1. `scripts/approved_publish.py`에 **`livingpick_youtube`** kind 추가:
+   - 대상 채널을 반드시 **`오늘의 리빙픽` (`@livingpick26`)** 으로 고정 (`econ_youtube` / `blogger` 기존 로직 변경 금지).
+   - `owner TTY` 승인 보안 잠금·`24h TTL` 규칙 그대로 유지 (우회·자동 승인 금지).
+   - 기존 단위 테스트/스모크 확인 (`--dry-run` 수준으로 채널 혼선 방지 검증).
+2. **`D:\shorts_preview\short_28_real.mp4`**를 **`livingpick_youtube`**로 정식 `enqueue` (제목·첫 훅에 `가격·브랜드·모델명` 제외 규칙 `#8020445251` 준수 가능 시 반영, 리틀리 고정댓글 안내 유지).
+3. 완료 시 **커밋 SHA · 정확한 큐 ID · 터미널 `approve --id <ID>` 1줄 명령어**를 Issue #1에 보고.
+4. 실패 2회 시 즉시 원복·중단·보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
