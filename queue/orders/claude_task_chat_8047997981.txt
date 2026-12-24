@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #8047997981에서 접수)
+
+**`short_28_real.mp4` `jitter_check FAIL` (`15.5%` → 기준 `3%` 이하) 원인 규명 및 재렌더 → `livingpick_youtube` 큐 등록**
+
+주열님 지시(*"오늘클로최대한써야해"*, 리빙픽 4일째 신작 0 해소 최우선).
+
+### 작업 절차 (QA 우회 금지 · 승인/발행 금지 · `owner TTY` 유지)
+1. `D:\shorts_preview\short_28_real.mp4`의 **`jitter_check` `15.5%`** 발생 구간/원인 확인(줌팬·프레임보간·고주파 텍스처 등).
+2. 기존 `QA` 기준(`3%`) **절대 완화하지 말고** 영상 안정화/재렌더로 **`jitter <= 3.0%`** 달성 (`short_28_real_v2.mp4`, 기존 메타 `short_28_real_meta.txt` 활용).
+3. 정식 **`jitter_check` + `livingpick_youtube` `enqueue`**까지 완료 *(직접 발행·임의 승인 금지!)*.
+4. 완료 시 전/후 흔들림 %, 큐 ID, 텔레그램 프리뷰 발송 여부 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
