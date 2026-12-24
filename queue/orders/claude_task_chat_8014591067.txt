@@ -1,0 +1,22 @@
+# 작업 (GitHub 채팅방 댓글 #8014591067에서 접수)
+
+**`Meta Muse Glimmer 1.5 30B` (`GSQ-RCO` 9.8GB) 별도 격리 테스트 환경 구축 및 1:1 비교**
+
+- **배경/승인**: 주열님이 개드립(`741072818`) 글을 보고 *"테스트계 별도로 만들어보자"*고 승인하셨습니다.
+- **절대 격리 원칙**:
+  - 기존 `Ollama` (`qwen3:14b`, `qwen3-vl:8b`, `my-coder`, `gemma4:12b`), `VS Code Cline`, `gh-chat-worker` 설정은 **절대 수정·삭제하지 말 것**.
+  - 모든 파일은 **`D:\tools\muse_glimmer_test\`** 안에만 격리 설치 (기본 자동 실행 OFF, 테스트 종료 후 프로세스 종료 + VRAM 반환 확인).
+- **실행 단계**:
+  1. **사전 점검**: `D:` 여유 공간 확인(`최소 15GB+`), GPU 유휴 상태 확인(`ollama ps` 비어 있음), 공식 `ggml-org/llama.cpp` Windows CUDA 최신 릴리스 확인(이미 설치된 `llama.cpp`가 있으면 재사용).
+  2. **모델 다운로드 (텍스트 전용, `RTX 4070 12GB` 안전 픽)**:
+     - 출처: **`AtomicChat/Muse-Glimmer-1.5-30B-GGUF`** (Apache 2.0) — **`RCO · IQ2_XXS_RL` (`~9.80 GB`)** (없는 경우 동급 `ISTA-DASLab` `IQ2_XS` `~11.0 GB` 대체 가능).
+     - `mmproj`(비전 프로젝터 `+2GB`)는 `12GB` 초과 방지를 위해 **이번 테스트에서는 제외**.
+  3. **동일 문제 3종 1:1 비교** (`Muse Glimmer 1.5 30B` vs 기존 `my-coder:latest` / `qwen3:14b`):
+     - ① **한국어 작성·요약** (한자 섞임 여부, 자연스러운 한국어 톤)
+     - ② **실전 Python / Blender 5 `bpy` 코딩** (구문·API 정확도, 테스트 통과 여부)
+     - ③ **실측 지표**: 생성 속도(`tok/s`), VRAM 피크(`nvidia-smi`), 컨텍스트(`-c 4096`), 첫 응답 지연.
+  4. **정리 및 보고**:
+     - 테스트 종료 후 `llama-server` 종료 + VRAM 반환 확인.
+     - 결과 요약표: `docs/reports/muse_glimmer_1_5_30b_test_20261224.md` 저장 및 **채택 추천 여부(유지/교체/보류)** 짧게 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
