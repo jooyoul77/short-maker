@@ -7,24 +7,24 @@
  "ai_label": "yes",
  "visibility_first": "unlisted",
  "public_after_h": 1,
- "video": "D:\\shorts_preview\\econ_us10y_20261224_cnn_v4_preview.mp4",
- "video_sha256": "558783f7e6537473fcafeb5fbd2a181de37972b63a3b07f4ebb9d6f7b6b0f2eb",
+ "video": "D:\\shorts-maker\\shorts-queue\\rendered\\econ_us10y_20261224_cnn_v4_preview.mp4",
+ "video_sha256": "a855be18873db31aa1f3db0df3ed1eed9adad717c1590c6fdcd818b46ac6cfac",
  "meta": "D:\\shorts_preview\\econ_us10y_20261224_cnn_v4_meta.txt",
  "meta_sha256": "a2b0f7d06acccc1b323b5b76d286c6874efc980128886ca77501884db05194b9",
  "qa": {
-  "video": "D:\\shorts_preview\\econ_us10y_20261224_cnn_v4_preview.mp4",
+  "video": "shorts-queue\\rendered\\econ_us10y_20261224_cnn_v4_preview.mp4",
   "jitter_pass": true,
   "audio_defects": 0,
   "qa_pass": true,
   "problems": [],
   "jitter": {
-   "jitter_frames": 12,
-   "analyzed_frames": 1665,
-   "ratio": 0.0072,
-   "worst_acc": 123.2045
+   "jitter_frames": 15,
+   "analyzed_frames": 1680,
+   "ratio": 0.0089,
+   "worst_acc": 123.2195
   },
   "audio_issues": [],
-  "checked_at": "2026-12-24T14:23:03"
+  "checked_at": "2026-12-24T14:48:24"
  },
- "enqueued_at": "2026-12-24T14:23:04"
+ "enqueued_at": "2026-12-24T14:48:24"
 }
