@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #8047840215에서 접수)
+
+**(`#8047695443` 주열님 승인) `studio/worker.py`에 `log_event.append_event` 1줄 자동 기록 훅 연결**
+
+주열님 직접 승인: *"✅ worker.py 자동 기록 훅 연결 (try/except · 실패해도 무영향)"*
+
+### 작업 절차 (최소 변경 원칙 · `#8024492304` 준수)
+1. **`studio/worker.py`**의 태스크 종료 직후(성공·실패 분기 끝)에 `tools.log_event.append_event(...)` 호출을 **`try/except Exception: pass`**로 감싸 **1곳만 최소 삽입** *(다른 로직 변경 금지)*.
+2. 기록 필드: `ts`, `task_id`, `track`/`stage`(지시서 파일명 규칙 추론, 미상 시 `infra`/`unknown`), `result`, `reason_code`, `elapsed_s`, `est_cost_usd`, `model`.
+3. 기존 `worker.py` 단위 테스트 + `tests/test_log_event.py` 통과 확인.
+4. 완료 후 **변경 diff 요약(몇 줄 추가) + `logs/process_events.jsonl` 실제 1건 기록 확인** + 커밋 SHA 보고 *(워커 재기동은 기존 유휴 대기 안전 규칙 준수)*.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
