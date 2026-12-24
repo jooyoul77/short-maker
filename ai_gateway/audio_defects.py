@@ -358,7 +358,7 @@ def trim_tail_fragment(path, fade_ms: int = 30) -> float | None:
     return round(a * FRAG_HOP, 3)
 
 
-def trim_tail_tick(path, fade_ms: int = 25, tail_ms: int = 120, last_word_end: float | None = None, guard_s: float = 0.03, attenuate: bool = False) -> dict:
+def trim_tail_tick(path, fade_ms: int = 25, tail_ms: int = 120, last_word_end: float | None = None) -> dict:
     """말끝 고립 틱만 안전하게 제거. trim_tail_fragment 는 끝 음절('낮습니다')까지 자를 위험이 있었다(#8022086842).
     조각이 잡음(스펙트럼 평탄 + 피치 없음)이고 40ms 이하일 때만 무음 처리한다. 유성음(피치 있음)·40ms 초과면 손대지 않는다.
     last_word_end(STT 마지막 단어 끝, 초)를 주면 조각이 그 단어 밖(≥30ms 뒤)일 때만 무음 처리한다(음성 판정은 STT 기준).
@@ -397,31 +397,12 @@ def trim_tail_tick(path, fade_ms: int = 25, tail_ms: int = 120, last_word_end: f
     pk = float(ac[lo:hi].max() / (ac[0] + 1e-12)) if hi < len(ac) else 1.0
     info.update(flat=round(flat, 3), pitch=round(pk, 2))
     if last_word_end is not None:
-        voiced = info["t"] - last_word_end < guard_s or pk >= 0.5   # 피치가 있으면 발화 끝일 수 있어 보존
+        voiced = info["t"] - last_word_end < 0.03
         info["word_end"] = round(last_word_end, 3)
     else:
         voiced = info["dur_ms"] > 40 or pk >= 0.5 or flat < 0.18
     if voiced:
-        if not attenuate or info["dur_ms"] > 45:   # 긴(>45ms) 꼬리는 실제 발화일 수 있어 그대로 둔다
-            return {"action": "kept_voiced", **info}
-        # 삭제하지 않고 조각만 게이트 임계(FRAG_THR) 아래로 감쇠 — 음절을 잘라내지 않는다(#8022135212).
-        pk_rms = float(r[a:b].max())
-        g = min(1.0, 0.15 * FRAG_THR / max(pk_rms, 1e-9))
-        y = x.copy()
-        lo_i, hi_i = a * h, min(len(y), b * h)
-        ramp = min(int(sr * 0.001), hi_i - lo_i)
-        env = np.full(hi_i - lo_i, g)
-        if ramp:
-            env[:ramp] = np.linspace(1.0, g, ramp)
-            env[-ramp:] = np.linspace(g, 1.0, ramp) if hi_i < len(y) else g
-        y[lo_i:hi_i] *= env
-        pcm = (np.clip(y, -1, 1) * 32767).astype("<i2").tobytes()
-        with wave.open(str(path), "wb") as w:
-            w.setnchannels(1)
-            w.setsampwidth(2)
-            w.setframerate(sr)
-            w.writeframes(pcm)
-        return {"action": "attenuated", "gain": round(g, 3), **info}
+        return {"action": "kept_voiced", **info}
     e = (gap + 1) * h
     y = x.copy()
     y[e:] = 0.0
