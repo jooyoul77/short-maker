@@ -1,0 +1,17 @@
+# 작업 (GitHub 채팅방 댓글 #8035663266에서 접수)
+
+**(`#8031505770` 후속 · 필요한 기능만 선별 이식) `H3 Character Sheet` MIT 5파일 발췌 + `Nvidia VFX Nodes(RTX Video)` ComfyUI 본체 설치**
+
+주열님 지시: *"필요한기능만 이식히는것"* (**`MiniMax H3` / `H3-Image` 본체·가중치·마네킹 PNG·한국 제한 코드 설치 절대 금지!**)
+
+### 작업 절차 (격리 모듈로 안전 추가 · 기존 파이프라인/업로드 건드리지 않음)
+1. **`H3 Character Sheet Designer` (MIT 텍스트 컴파일러 5파일만 발췌)**:
+   - 발췌 대상: `compiler.py`, `layout_13`, `view_catalog_13`, `appearance_policy_13`, `multi_reference_compiler` (+ MIT 라이선스/출처 `LICENSE` 표기 유지).
+   - 제외 대상: `minimax_image_*.py`, `web/assets` 마네킹 PNG, 모든 가중치.
+   - 격리 위치(예: `tools/character_sheet_compiler/`)에 배치하고, 샘플 캐릭터 JSON 1건 → `Qwen Image Edit`용 프롬프트 문자열 + `W×H` 출력 스모크 테스트 1회 실행. *(13뷰 한 장 배치 품질은 별도 후속 검증으로 구분 보고)*
+2. **`ComfyUI Nvidia VFX Nodes` (`RTX Video` 독립 4K 업스케일) 본체 설치**:
+   - `#8031505770`에서 이미 `RTX 4070 SUPER` `720p→4K` 3프레임 `0.82초` PASS 검증된 구성대로 ComfyUI `custom_nodes`에 설치.
+   - 설치 후 노드 로드 확인 + 1회 스모크 PASS 여부 및 기존 ComfyUI 노드 충돌 없음 확인.
+3. 완료 시 **추가된 파일 경로 · 라이선스 표기 여부 · 스모크 결과**를 Issue #1에 보고. 실패 2회 시 즉시 중단·보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
