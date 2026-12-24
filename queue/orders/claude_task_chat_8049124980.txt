@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #8049124980에서 접수)
+
+**`terminal_tool.py` (`#8049094370`) & `worker.py` 터미널 창 팝업 방지 확인 (`CREATE_NO_WINDOW`)**
+
+주열님 요청: *"터미널창같은게 계속뜨는지 살펴봐줘"*
+
+1. **`Test/gui_agent_v1/terminal_tool.py`**에 **`creationflags=subprocess.CREATE_NO_WINDOW`** 기본 적용 (주열님이 PC 쓰실 때 검은 CMD/PowerShell 창 팝업 `0`!).
+2. 현재 백그라운드 워커(`pid 26400`)나 `lite_agent`/`Cua` 실행 중 **반복적으로 콘솔 창을 띄우는 서브프로세스**가 있는지 읽기 전용 점검 후 목록만 보고 *(수정 전 먼저 보고)*.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
