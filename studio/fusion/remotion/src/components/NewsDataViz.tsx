@@ -74,12 +74,12 @@ const AreaViz: React.FC<{c: NewsChart; w: number; h: number; g: number}> = ({c, 
         if (p.i >= k) return null;
         const x = X(p.i), y = Y(s[p.i].value);
         const low = p.tone === "low", now = p.tone === "now";
-        const ty = low ? y + 96 : now ? y + 96 : y - 96;
+        const ty = low ? y + 96 : now ? y + 106 : y - 96;  // now 배지: 꺾은선 끝과 겹침 방지 하단 +10px
         return (
           <g key={j}>
             <line x1={x} y1={y} x2={x} y2={ty + (low || now ? -42 : 42)} stroke={now ? C.white : low ? C.white : C.red} strokeWidth={4} opacity={0.8} />
             <circle cx={x} cy={y} r={20} fill={low ? C.white : C.red} stroke={C.white} strokeWidth={7} />
-            <Tag x={x} y={ty} text={`${s[p.i].value}%`} sub={p.label} fill={low ? C.white : C.red} ink={low ? C.navy : C.white} size={40} W={w} anchor={now ? "end" : "middle"} />
+            <Tag x={now ? x + 8 : x} y={ty} text={`${s[p.i].value}%`} sub={p.label} fill={low ? C.white : C.red} ink={low ? C.navy : C.white} size={40} W={w} anchor={now ? "end" : "middle"} />
           </g>
         );
       })}
