@@ -21263,18 +21263,12 @@
     "qk_dc2c6008612668d5": {
       "name": "claude_task_chat_8017243242.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:25752:2026-12-23T10:59:59",
-        "pid": 25752,
-        "acquired_at": "2026-12-24 12:12:47",
-        "expires_at": "2026-12-24 12:27:32",
-        "renewed_at": "2026-12-24 12:17:32"
-      },
+      "lease": null,
       "created_at": "2026-12-24 11:17:31",
-      "updated_at": "2026-12-24 12:12:47",
+      "updated_at": "2026-12-24 12:25:42",
       "pending_since": "2026-12-24 11:17:31",
       "next_retry_at": null,
       "last_error": null,
