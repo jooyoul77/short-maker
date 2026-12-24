@@ -1,0 +1,15 @@
+# 작업 (GitHub 채팅방 댓글 #8021199470에서 접수)
+
+**`living_depth_v2` 재개 — `ref_kr_kitchen_foreon.jpg` 파일 전달 완료 (`#8021026024` 보류 해소 · 로컬 전용 · 업로드 절대 금지)**
+
+- **입력 파일 위치**: 구글 드라이브 **`shorts-queue/rendered/ref_kr_kitchen_foreon.jpg`** (file ID: `1qcYgCoH04SxQIITF-EK0AlXuFr0y_kjm`, `214,843B`)
+  - 내려받아 `D:\shorts_preview\living_depth_v2\ref_kr_kitchen_foreon.jpg`에 저장 후 실행!
+- **절대 안전 조건**:
+  - **로컬 내부 `2.5D` 테스트 전용!** 유튜브·블로그·외부 **업로드·발행 절대 금지** (`STUDIO EDWIN` 워터마크 유지).
+  - **`mp4` 금지** — 스틸 1장 + 비교 시트만.
+- **렌더 조건 (기존 `#8019622925` 그대로)**:
+  - 노출 **`-0.05 ~ 0.0`** + `AgX` 기본/약한 `Medium High Contrast` (회색 암부 들뜸 제거)
+  - `16비트` 부드러운 깊이 + 약한 `Displace 0.08~0.10` + 직선 모서리 평탄화
+  - 결과 `D:\shorts_preview\living_depth_v2\` (`foreon_original_vs_depth_v2.jpg`, `foreon_depth_v2_hero.png`) + 텔레그램 발송 + **드라이브 `living_depth_v2/` 복사** + **VRAM 반환 확인**.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
