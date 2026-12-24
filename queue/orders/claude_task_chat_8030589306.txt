@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #8030589306에서 접수)
+
+**(`메모 실행` · 2/3) `Dream Loop` · `Remocn` · `mickmumpitz-studio` 통합 발췌 조사 리포트 (`lane_side`)**
+
+기존 `[메모] #8021409133`, `#8019818766`, `#8023337275` / 주열님 지시: *"메모한거다실행"*
+
+### 작업 범위 (읽기 전용 조사 · 공용 코드 수정/설치/업로드 금지)
+1. **`Dream Loop` (`github.com/achimala/dream-loop`)**: Blender 무료 워크플로우·4무드 사전 선택 패턴 중 우리 `3D 스튜디오`에 바로 이식할 핵심 3가지.
+2. **`Remocn` (`900+` 무료 Remotion 컴포넌트)**: 우리 `StoryGenNews` / `경제 쇼츠` 차트·강조 그래픽에 바로 가져다 쓸만한 무료 컴포넌트 Top 5.
+3. **`mickmumpitz-studio` (`github.com/mickmumpitz/mickmumpitz-studio`)**: 후처리(`Kandinsky 6` 업스케일·필름 그레인·할레이션)와 **자동 검수 후 재시도 스킬 구조** 중 우리가 당장 채택할 알짜 3가지.
+4. 결과를 **한 장 표(도입 난이도 · 효과 · 추천 우선순위)**로 Issue #1에 요약 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
