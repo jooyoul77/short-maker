@@ -114,7 +114,7 @@ def _drive_copy(ms, files, day, slot, log) -> None:
     try:
         d = drive_drafts.copy_draft(ms, files, day, slot)
         if d:
-            log(f"드라이브 시안 {d}")
+            log(f"시안 복사 {d}")
     except Exception:
         pass
 

@@ -18,6 +18,7 @@ def test_copy_draft(tmp_path):
 
 def test_copy_draft_missing_drive_is_noop(monkeypatch, tmp_path):
     monkeypatch.setattr(drive_drafts, "DRIVE_DRAFTS", tmp_path / "no" / "rendered" / "blog_drafts")
+    monkeypatch.setenv("BLOG_DRIVE_COPY", "1")
     assert drive_drafts.copy_draft("x", [], "2026-12-24", "s") is None
 
 

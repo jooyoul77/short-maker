@@ -7,7 +7,8 @@ from pathlib import Path
 
 from . import config
 
-DRIVE_DRAFTS = config.ROOT / "shorts-queue" / "rendered" / "blog_drafts"
+LOCAL_DRAFTS = Path(r"D:\shorts_preview\blog_drafts")   # 기본: 로컬 검수 폴더
+DRIVE_DRAFTS = config.ROOT / "shorts-queue" / "rendered" / "blog_drafts"   # 구글 드라이브: 기본 OFF(BLOG_DRIVE_COPY=1 일 때만, 수동)
 THUMB_W = 480
 
 
@@ -23,8 +24,9 @@ def _thumb(src: Path, dst: Path) -> None:
 
 def copy_draft(manuscript, files, day: str, slot: str, root: Path | None = None) -> Path | None:
     """-> 대상 폴더 또는 None(드라이브 폴더 없음/실패)."""
-    base = Path(root) if root else DRIVE_DRAFTS
-    if root is None and not base.parent.parent.exists():
+    import os
+    base = Path(root) if root else (DRIVE_DRAFTS if os.environ.get("BLOG_DRIVE_COPY") == "1" else LOCAL_DRAFTS)
+    if root is None and base is DRIVE_DRAFTS and not base.parent.parent.exists():
         return None
     try:
         dest = base / f"{day.replace('-', '')}_{slot}"
