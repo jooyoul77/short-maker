@@ -15,7 +15,7 @@ from pathlib import Path
 
 from studio import alerts
 from studio.tools import blog_seo_gate, blogger_indexing
-from . import parity
+from . import drive_drafts, parity
 from . import typed_gen
 from . import (alert, checks, circuit, config, draft as draft_mod, facts as facts_mod, feedback, guard, images, inventory,
                index_check, keywords, ledger, local_review, publish_blogger, publish_naver, slots)
@@ -107,6 +107,15 @@ def _archive_previous(p: Path) -> None:
             dest = p.with_name(f"{p.stem}__{ts}_{n}{p.suffix}")
         p.replace(dest)
     except OSError:
+        pass
+
+
+def _drive_copy(ms, files, day, slot, log) -> None:
+    try:
+        d = drive_drafts.copy_draft(ms, files, day, slot)
+        if d:
+            log(f"드라이브 시안 {d}")
+    except Exception:
         pass
 
 
@@ -361,6 +370,7 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
         ms = publish_naver.write_manuscript(out_dir, d, asg, img["files"], entry["rules_hash"], captions=img.get("captions"))
         entry["manuscript"] = str(ms)
         log(f"원고 {ms}")
+        _drive_copy(ms, img["files"], day, slot, log)
         if dry:
             return end("dry_run")
         r = publish_naver.publish(ms, d["title"], keyword, runner=deps.get("poster"), rss=deps.get("rss_titles", publish_naver.rss_titles))
@@ -404,6 +414,7 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
     hp = out_dir / "blogger.html"
     hp.write_text(html_body, encoding="utf-8")
     entry["manuscript"] = str(hp)
+    _drive_copy(hp, img["files"], day, slot, log)
     if dry and not preflight:
         return end("dry_run")
     r = publish_blogger.publish(d["title"] if not preflight else f"[preflight] {d['title']}", html_body, do_publish=not preflight,

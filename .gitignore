@@ -98,3 +98,16 @@ Test/applio/
 
 # CC0 선택 다운로드(로컬 전용)
 assets/cc0_selected/
+
+# 대용량 재발 방지 (#8016993924): 브라우저 캐시·모델·바이너리·영상은 커밋 금지
+Test/**/node_modules/
+Test/**/browsers/
+Test/**/models/
+**/.remotion/
+chrome-headless-shell*
+*.exe
+*.zip
+*.mp4
+*.safetensors
+*.gguf
+*.onnx
