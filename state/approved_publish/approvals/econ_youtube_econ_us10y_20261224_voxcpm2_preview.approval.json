@@ -1,0 +1,9 @@
+{
+ "schema": "approval_v1",
+ "id": "econ_youtube_econ_us10y_20261224_voxcpm2_preview",
+ "owner": "ohjooyoul",
+ "approved_at": "2026-12-25T08:05:41",
+ "ttl_hours": 24,
+ "entry_digest": "0e90304aac8057bc556e429cb977f9ba2ad6822de8edfd62553bdf6edf847492",
+ "approval_sha256": "841dddf51b45dc34984597be024454776b7d945abba61da0865678960a1b9f2a"
+}
