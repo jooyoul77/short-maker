@@ -48,6 +48,25 @@ def qwen_speak(spoken, wavs):
     print(f"검증 미통과 문장(업로드 게이트에서 다시 판정): {todo}")
 
 
+def _trim_dead_air(path, keep_s=0.25, thr=1e-3):
+    """마지막 소리(-60dB 이상) 뒤 완전 무음만 keep_s(250ms) 남기고 자른다. 소리가 있는 구간은 절대 건드리지 않는다."""
+    import numpy as np
+    from ai_gateway import audio_defects as AD
+    x, sr = AD.read_mono(path)
+    h = int(sr * 0.01)
+    n = len(x) // h
+    r = np.sqrt((x[:n * h].reshape(n, h) ** 2).mean(1))
+    on = np.flatnonzero(r >= thr)
+    if not len(on):
+        return
+    end = min(len(x), int((on[-1] + 1) * h + sr * keep_s))
+    if end >= len(x):
+        return
+    pcm = (np.clip(x[:end], -1, 1) * 32767).astype("<i2").tobytes()
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(pcm)
+
+
 def main():
     from ai_gateway.tts_numbers import latin_left_in_tts, to_spoken_tts
     from ai_gateway import audio_defects as AD
@@ -70,15 +89,15 @@ def main():
     wavs = [WD / f"vt_{i:02d}.wav" for i in range(len(lines))]
     for a, b in zip(raw, wavs):
         AD.trim_tail_burst(a)
+        # #8022135212: 끝 음절 보호 — 뒤쪽 무음 제거(areverse silenceremove)·중간 무음 압축 모두 철회. 앞 무음만 다듬고 끝은 원본 그대로.
         subprocess.run(["ffmpeg", "-hide_banner", "-y", "-i", str(a), "-af",
-                        "silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.05:"
-                        "stop_periods=-1:stop_duration=0.45:stop_threshold=-45dB:stop_silence=0.3,"
-                        "areverse,silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.05,areverse,"
-                        "afade=t=in:d=0.03,areverse,afade=t=in:d=0.03,areverse",
+                        "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05,afade=t=in:d=0.03",
                         str(b)], check=True, capture_output=True)
         lw = ks.transcribe_words(str(b), model_size="small")   # 마지막 단어 끝 = 진짜 발화 끝(STT)
-        res = AD.trim_tail_tick(b, last_word_end=float(lw[-1]["end"]) if lw else None)   # 무성 잡음 틱만 무음 처리(끝 음절 보존·말끝 여유 120ms)
+        # 발화 끝 +150ms 이후(완전 무음 구간 바깥)의 고립 틱만 처리. 그 안쪽은 건드리지 않는다.
+        res = AD.trim_tail_tick(b, last_word_end=float(lw[-1]["end"]) if lw else None, guard_s=0.15, attenuate=True)
         print(f"말끝 {b.name}: {res}", flush=True)
+        _trim_dead_air(b)
         bad = AD.audit_wav(b, check_true_peak=True)["issues"]
         if bad:
             sys.exit(f"오디오 결함 {b.name}: {bad}")
