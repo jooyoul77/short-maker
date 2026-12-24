@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #8025899580에서 접수)
+
+**`CosyVoice3` 격리 `venv` 의존성(`pyarrow`·`wget`) 1회 보완 + `VoxCPM2`와 동일 4컷 비교 `.mp3` 생성 (`mp4`/업로드 금지)**
+
+주열님 컨펌 지시: *"CosyVoice3 venv에 pyarrow·wget 설치 1회만 해서 VoxCPM2와 동일 4컷 비교 mp3를 마저 뽑아 주세요."*
+
+### 작업 범위 (`D:\tools\tts_compare\` 격리 환경 한정 · 기존 `Qwen3-TTS` 무변경)
+1. `CosyVoice3` 전용 `venv`에만 **`pyarrow`, `wget`**(필요 시 즉시 동반되는 최소 누락 패키지) 설치 1회 수행.
+2. `#8025520693`의 **`VoxCPM2`와 완벽히 동일한 4컷**으로 `CosyVoice3` `.mp3` 생성 (`감정 지시문`은 영어로).
+3. 결과를 `VoxCPM2` vs `CosyVoice3` 표(**`RTF`, `VRAM 피크`, `잡음/숨소리/끊김`, `STT 받아쓰기`**)로 보고하고 **`.mp3` 텔레그램 발송**.
+4. 종료 후 **GPU VRAM 반환 확인**, **공용 코드·`mp4`·유튜브 업로드 절대 금지**.
+5. **실패 2회 시 즉시 중단·원인 보고** (`#8023815998` · `#8024492304`).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
