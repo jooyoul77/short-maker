@@ -31,12 +31,15 @@ if str(ROOT) not in sys.path:
 
 BASE = ROOT / "state" / "approved_publish"
 QUEUE, APPROVALS, RUNS = BASE / "queue", BASE / "approvals", BASE / "runs"
-KINDS = ("econ_youtube", "blogger")
+KINDS = ("econ_youtube", "livingpick_youtube", "blogger")
+YT_KINDS = ("econ_youtube", "livingpick_youtube")
 ALLOWED_OWNERS = ("ohjooyoul", "주열")
 TTL_HOURS = 24
 PUBLIC_DELAY_H = 1
 ECON_CHANNEL = "숫자로 읽는 세상"
 ECON_PLAYLIST_DEFAULT = "경제 쇼츠"
+LIVINGPICK_CHANNEL = "오늘의 리빙픽"          # @livingpick26 — livingpick_youtube 는 이 채널로 고정
+LIVINGPICK_PLAYLIST = "오늘의 리빙픽 제품 쇼츠"
 BLOGGER_HOST = "infra-tech-kr.blogspot.com"
 FMT = "%Y-%m-%dT%H:%M:%S"
 EXIT_OK, EXIT_FAIL, EXIT_DENIED = 0, 1, 3
@@ -142,6 +145,18 @@ def meta_problems(meta_path: Path, video: Path | None = None) -> list[str]:
     return errs
 
 
+def livingpick_title_problems(meta_path: Path) -> list[str]:
+    """#8020445251: 리빙픽 제목에 가격·모델명(영문+숫자 조합) 금지. 브랜드는 목록 없이 판별 불가 → 사람이 검수."""
+    import youtube_uploader as yu
+    title = yu.parse_meta(meta_path.read_text(encoding="utf-8-sig")).get("title", "")
+    errs = []
+    if re.search(r"\d[\d,.]*\s*(만\s*)?원", title):
+        errs.append("제목에 가격 포함(#8020445251)")
+    if re.search(r"(?=[A-Za-z0-9-]*\d)(?=[A-Za-z0-9-]*[A-Za-z])[A-Za-z0-9-]{4,}", title):
+        errs.append("제목에 모델명 포함(#8020445251)")
+    return errs
+
+
 def qa_blogger(manuscript_md: Path, manuscript_html: Path) -> dict:
     out = {"qa_pass": False, "problems": []}
     if not manuscript_md.is_file() or not manuscript_html.is_file():
@@ -190,7 +205,7 @@ def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=N
     if kind not in KINDS:
         return None, [f"지원하지 않는 종류: {kind}"]
     problems: list[str] = []
-    if kind == "econ_youtube":
+    if kind in YT_KINDS:
         v, m = Path(video or ""), Path(meta or "")
         if not v.is_file():
             return None, [f"영상 없음: {v}"]
@@ -202,8 +217,16 @@ def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=N
             problems += meta_problems(m, v)
         except Exception as e:
             problems.append(f"메타 검증 실패: {type(e).__name__}")
+        if kind == "livingpick_youtube":
+            channel, playlist = LIVINGPICK_CHANNEL, LIVINGPICK_PLAYLIST      # 채널·재생목록 고정(인자 무시)
+            try:
+                problems += livingpick_title_problems(m)
+            except Exception:
+                pass
+        else:
+            channel, playlist = ECON_CHANNEL, playlist or ECON_PLAYLIST_DEFAULT
         entry = {"schema": "approved_publish_v1", "id": make_id(kind, v.stem), "kind": kind,
-                 "channel": ECON_CHANNEL, "playlist": playlist or ECON_PLAYLIST_DEFAULT, "ai_label": "yes",
+                 "channel": channel, "playlist": playlist, "ai_label": "yes",
                  "visibility_first": "unlisted", "public_after_h": PUBLIC_DELAY_H,
                  "video": str(v.resolve()), "video_sha256": sha256_file(v),
                  "meta": str(m.resolve()), "meta_sha256": sha256_file(m), "qa": qa}
@@ -262,7 +285,7 @@ def verify(entry: dict, *, approvals_dir: Path | None = None, at: datetime | Non
             why.append(f"승인 TTL {TTL_HOURS}시간 초과(또는 미래 시각) — 재승인 필요")
     except (KeyError, ValueError):
         why.append("승인 시각 읽기 실패")
-    files = ([("video", "video_sha256"), ("meta", "meta_sha256")] if entry["kind"] == "econ_youtube"
+    files = ([("video", "video_sha256"), ("meta", "meta_sha256")] if entry["kind"] in YT_KINDS
              else [("manuscript_html", "html_sha256"), ("manuscript_md", "md_sha256")])
     for f, hk in files:
         p = Path(entry[f])
@@ -270,10 +293,13 @@ def verify(entry: dict, *, approvals_dir: Path | None = None, at: datetime | Non
             why.append(f"산출물 없음: {p.name}")
         elif sha256_file(p) != entry[hk]:
             why.append(f"산출물이 큐 등록 후 변경됨: {p.name}")
+    if entry["kind"] == "livingpick_youtube" and (entry.get("channel") != LIVINGPICK_CHANNEL
+                                                  or entry.get("playlist") != LIVINGPICK_PLAYLIST):
+        why.append("livingpick_youtube 는 '오늘의 리빙픽' 채널·전용 재생목록으로만 발행 가능")
     if not (entry.get("qa") or {}).get("qa_pass"):
         why.append("큐 등록 시 QA PASS 가 아님")
     if recheck_qa and not why:
-        if entry["kind"] == "econ_youtube":
+        if entry["kind"] in YT_KINDS:
             q = qa_video(Path(entry["video"]), jitter=jitter, audio=audio)
         else:
             q = qa_blogger(Path(entry["manuscript_md"]), Path(entry["manuscript_html"]))
@@ -364,7 +390,7 @@ def exec_blogger(entry: dict, *, publisher=None, runs_dir=None, ledger_path=None
 
 
 def plan_lines(entry: dict) -> list[str]:
-    if entry["kind"] == "econ_youtube":
+    if entry["kind"] in YT_KINDS:
         return [f"[계획] 유튜브 업로드 '{entry['channel']}' · 일부 공개 → {entry['public_after_h']}시간 뒤 공개 · AI 라벨=yes · "
                 f"재생목록 '{entry['playlist']}' · 챕터·고정댓글(메타) — {Path(entry['video']).name}"]
     return [f"[계획] 블로거 {entry['host']} 발행 '{entry['title'][:40]}' → ledger.jsonl({entry['slot']}) 동기화"]
@@ -389,7 +415,7 @@ def cmd_run(args) -> int:
     for e in entries:
         rec = read_json(run_path(e["id"]), {}) or {}
         if args.due:
-            if e["kind"] == "econ_youtube" and rec.get("stage") == "unlisted_done":
+            if e["kind"] in YT_KINDS and rec.get("stage") == "unlisted_done":
                 if args.execute:
                     out = exec_econ_public(e)
                     print(f"{e['id']}: {out.get('stage')} {out.get('note', '')}")
@@ -409,7 +435,7 @@ def cmd_run(args) -> int:
         if not args.execute:
             print(f"{e['id']}: dry-run — 승인·QA·TTL 검증 통과, 발행하지 않음(실제 실행은 --execute)")
             continue
-        out = exec_econ(e) if e["kind"] == "econ_youtube" else exec_blogger(e)
+        out = exec_econ(e) if e["kind"] in YT_KINDS else exec_blogger(e)
         print(f"{e['id']}: {out.get('stage')} {out.get('url', '')}")
         if out.get("stage") == "failed":
             rc = EXIT_FAIL

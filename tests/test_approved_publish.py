@@ -111,6 +111,24 @@ def test_meta_needs_chapters(env):
     assert e is None and any("챕터" in x for x in p)
 
 
+def test_livingpick_kind_pins_channel_and_blocks_price_model(env, monkeypatch):
+    _, v, m = env
+    monkeypatch.setattr(ap, "video_seconds", lambda v: 55.0)
+    e, p = ap.enqueue("livingpick_youtube", video=v, meta=m, playlist="다른 재생목록", jitter=OK_J, audio=OK_A)
+    assert e and not p
+    assert e["channel"] == "오늘의 리빙픽" and e["playlist"] == ap.LIVINGPICK_PLAYLIST
+    assert ap.verify(e, jitter=OK_J, audio=OK_A) == ["승인 파일 없음(owner 승인 필요)"]   # 승인 없이는 거부
+    ap.write_approval(e, "ohjooyoul")
+    assert ap.verify(e, jitter=OK_J, audio=OK_A) == []
+    bad = {**e, "channel": "숫자로 읽는 세상"}
+    assert any("리빙픽" in x for x in ap.verify(bad, jitter=OK_J, audio=OK_A, recheck_qa=False))
+    m.write_text(META.replace("미국 칩 통제법 3가지", "위닉스 HS4E400 28만 원"), encoding="utf-8")
+    e2, p2 = ap.enqueue("livingpick_youtube", video=v, meta=m, jitter=OK_J, audio=OK_A)
+    assert e2 is None and any("가격" in x for x in p2) and any("모델명" in x for x in p2)
+    e3, _ = ap.enqueue("econ_youtube", video=v, meta=m, jitter=OK_J, audio=OK_A)
+    assert e3["channel"] == "숫자로 읽는 세상"
+
+
 def test_econ_flow_unlisted_then_public(env):
     e, _ = mk(env)
     calls = []
