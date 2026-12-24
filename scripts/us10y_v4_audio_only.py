@@ -26,6 +26,8 @@ def tail_ok(i, txt, spoken):
 
 def main():
     spoken = [to_spoken_tts(t) for t in V.LINES]
+    # 연음 방지: "건"(ㄴ 받침)이 뒤 소리에 붙어 "껄"로 들림 → TTS 입력에만 쉼표 휴지 삽입(자막은 원문 유지)
+    spoken = [re.sub(r"(만\s?[껀건])\s?(?=[으보])", r"\1, ", s) for s in spoken]
     raw = [WD / f"sh_{i:02d}.wav" for i in range(6)]
     redo = []
     for a in sys.argv:
