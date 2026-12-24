@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #8048034492에서 접수)
+
+**최강 GUI 에이전트 비교 2/3 — `trycua/cua` (`Cua Driver`, MIT) 격리 설치 + 백그라운드 제어 스모크 (`Test/gui_engines/cua/` · `Prod` 무수정)**
+
+주열님 지시: *"다이브를 최강으로만들어야해 오늘"* / *"오늘클로최대한써야해"*
+
+### 작업 절차 (실패 2회 시 중단·보고 · 외부 유출 금지)
+1. `Test/gui_engines/cua/` 격리 폴더에 **`trycua/cua`** (`libs/cua-driver`, MIT) Windows 설치 가능 여부 및 공식 CLI/MCP 구조 확인.
+2. 가능하면 **메모장/계산기 1회 안전 스모크** (`6 × 7 = 42` 등): **마우스 커서·포커스 안 뺏는 백그라운드 제어**가 Windows 11에서 실제로 되는지 검증!
+3. **비교 4지표** 보고: 설치 용량 · 실행 속도(초) · 백그라운드(비간섭) 가능 O/X · `Ollama`/Claude MCP 연동 편의성.
+4. `logs/process_events.jsonl`에 1줄 기록 *(기존 `lite_agent` `#8047997629`·`short_28_real` `#8047997981` 끝난 뒤 순차 실행)*.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
