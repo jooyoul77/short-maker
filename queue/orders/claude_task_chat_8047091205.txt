@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #8047091205에서 접수)
+
+**(`#8047028050` Phase 1 · 2/2) `microsoft/OmniParser` (`MIT` `icon_detect_v3`) 격리 설치 + `DISPLAY1` 요소 인식 스모크** (`Test/deskdive/omniparser/` · `Prod` 수정 금지)
+
+주열님 지시: *"다해줘"* (직전 1/2 `DeskDive` 작업 종료 + Ollama 언로드 이후 GPU 단독 사용!)
+
+### 작업 절차 (`12GB` VRAM 안전 · 동시 상주 금지)
+1. **`Test/deskdive/omniparser/`** 격리 venv에 **`microsoft/OmniParser`** (`MIT` 라이선스 `icon_detect_v3` `YOLOv9-E` 가중치 + 캡션 모델, **AGPL 구형 가중치 금지!**) 설치.
+2. `DISPLAY1` 현재 화면 스틸 1장을 넣어 **UI 요소 번호 + 정확한 좌표 박스 JSON + 오버레이 시안(`omniparser_smoke.jpg`)** 출력 스모크 1회 실행.
+3. **`omniparser_smoke.jpg` 텔레그램 발송** (주열님이 눈으로 인식 정확도 확인용) + 처리 시간/VRAM 피크/감지 요소 수 보고.
+4. 종료 후 **VRAM 깔끔 반환 확인**, 실패 2회 시 즉시 중단·보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
