@@ -16,7 +16,7 @@ from pathlib import Path
 
 DEFAULT_FILE = Path(__file__).resolve().parent.parent / "logs" / "process_events.jsonl"
 TRACKS = ("econ", "livingpick", "blog", "deskdive", "3d", "infra")
-STAGES = ("fetch", "script", "fact_gate", "tts", "render", "qa", "publish")
+STAGES = ("fetch", "script", "fact_gate", "tts", "render", "qa", "publish", "unknown")
 RESULTS = ("pass", "fail", "blocked", "paused")
 FIELDS = ("ts", "task_id", "track", "stage", "result", "reason_code",
           "elapsed_s", "est_cost_usd", "model")

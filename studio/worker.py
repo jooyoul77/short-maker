@@ -1939,6 +1939,29 @@ def _fallback_enabled() -> bool:
 
 
 def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None = None, lane: str = "heavy") -> bool:
+    """태스크 종료 직후 process_events.jsonl 에 1줄 기록(실패해도 무영향). 본 로직은 _process_task_impl."""
+    result = {} if result is None else result
+    t0 = time.time()
+    ok = _process_task_impl(q, f, fh, light=light, result=result, lane=lane)
+    try:
+        from tools import log_event
+        n = f.name.lower()
+        track = next((t for t, k in (("econ", "econ"), ("livingpick", "living"), ("blog", "blog"),
+                                      ("deskdive", "desk"), ("3d", "3d")) if k in n), "infra")
+        stage = next((s for s in ("fetch", "script", "fact_gate", "tts", "render", "qa", "publish") if s in n), "unknown")
+        if ok:
+            res, why = "pass", ""
+        else:
+            res, why = ("fail" if result.get("executed") else "blocked"), str(result.get("reason") or "")[:80]
+        log_event.append_event(task_id=f.stem, track=track, stage=stage, result=res, reason_code=why,
+                               elapsed_s=time.time() - t0, model=os.environ.get(
+                                   "CLAUDE_BRIDGE_LIGHT_MODEL" if light or lane == "light" else "CLAUDE_BRIDGE_MODEL", "sonnet"))
+    except Exception:
+        pass
+    return ok
+
+
+def _process_task_impl(q: Path, f: Path, fh, light: bool = False, result: dict | None = None, lane: str = "heavy") -> bool:
     """result 를 주면 {"executed", "rc", "reason"} 를 채운다. executed = 파일을 done/ 으로 옮기고 실행 단계에 들어갔는가."""
     light = light or lane == "light"
     result = {} if result is None else result
