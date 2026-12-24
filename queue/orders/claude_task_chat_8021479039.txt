@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #8021479039에서 접수)
+
+**`12/24 v4` 경제 쇼츠 말끝 잡음 제거 · 재렌더 · 정식 큐 등록 (`enqueue`까지 · 업로드 절대 금지)**
+
+- **대상**: `#8021232797` QA 차단 건 (`econ_us10y_20261224_cnn_v4_preview.mp4`)
+- **조치**:
+  1. QA가 잡은 **말끝 잡음 4곳 (`14.7 · 28.0 · 41.4 · 47.8초`)** 원인 확인 및 제거 (컷 끝단 미세 페이드/무음 트림/리샘플링 등 최소 수정 — 영상 내용·`verified_facts` 수치·시안 변경 금지).
+  2. QA 게이트 정식 재검사 통과 (**`audio_defects: 0` 확인 · 게이트 우회 절대 금지**).
+  3. 기존 메타 파일(`D:\shorts_preview\econ_us10y_20261224_cnn_v4_meta.txt`) 그대로 연결해 `approved_publish.py` **`enqueue`까지만 실행**.
+- **경계**: **`--execute` / 유튜브 업로드 / 공개 발행 절대 금지** (주열님 터미널 `approve` 대기).
+- **보고**: 수정 방식, QA 통과 여부(`audio_defects`), 새 파일 경로 및 크기, `enqueue` ID와 주열님이 터미널에서 칠 `approve` 명령 1줄을 Issue #1에 남겨 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
