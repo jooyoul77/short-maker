@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #8049047594에서 접수)
+
+**주열님 `owner TTY` 정식 승인 완료건(`econ_youtube_econ_us10y_20261224_voxcpm2_preview`) — `approved_publish.py run --execute` 즉시 실행**
+
+- 주열님이 방금 `2026-12-25 08:06`경 터미널에서 직접 **`owner=ohjooyoul` 승인 완료** (`sha256=841dddf51b45dc34…`, `TTL 24시간`).
+- 터미널에서 `run --execute` 시 시스템 python(`numpy` 없음)·`tts_venv`(`cv2`/jitter_check 모듈 없음)로 막힘.
+- **`numpy` + `jitter_check` 의존성이 모두 있는 정식 Python 환경**을 찾아 **`python scripts/approved_publish.py run --execute`** 1회 실행해 `econ_youtube_econ_us10y_20261224_voxcpm2_preview` **업로드 완료**하세요! *(승인 파일은 건드리지 말 것! 미승인 다른 3건은 건드리지 말 것!)*
+- 완료 시 **유튜브 링크 + 고정댓글/재생목록 상태** 보고 *(실패 시 부족한 패키지명 1줄 보고 — `QA` 우회 절대 금지)*.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
