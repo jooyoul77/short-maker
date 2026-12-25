@@ -1,0 +1,15 @@
+# 작업 (GitHub 채팅방 댓글 #8053311195에서 접수)
+
+**`#8053117728` 후속 — `US10Y v4` 실패 원인 확인·수정 + `enqueue` 사전 차단 + `reason_codes` 진화 로직 반영**
+
+- **배경**: `econ_youtube_econ_us10y_20261224_voxcpm2_preview`가 `owner` 승인 후 대본 연결 시 **컷 3·6·9 숫자 불일치(`21 · 23.97 · 11`)**로 정지. 앞선 `발난로`·`US10Y` 모두 `enqueue` 시점에 `*_report.json` 누락을 못 걸러 승인 뒤 `qc_failed`로 뒤늦게 막혔음.
+- **수행 항목 (QA 우회 금지 · 실측 기준)**:
+  1. **`US10Y v4` 컷 3·6·9 원인 진단**: `Whisper STT` 실제 인식 원문 vs `verified_facts.json`·대본을 대조해 **`21 · 23.97 · 11`**이 ① 발음/TTS 오독인지 ② 대본 표기(한글 읽기 vs 숫자) 차이인지 ③ `STT` 오인식인지 판별.
+     - 발음·표기 문제면 **오류 컷(3·6·9)만 수정 재합성 → `jitter`/오디오/숫자 게이트 재검증 → 새 큐 `enqueue` + 시트/요약 보고** *(기존 승인 해시 무효화 시 임의 승인·발행 금지)*.
+  2. **`approved_publish.py enqueue` 재발 방지**: 큐 등록(`enqueue`) 시 **`*_report.json`(또는 STT 비교 대본 경로) 존재·유효성 사전 필수 검사** 추가 + 관련 단위 테스트 추가.
+  3. **오늘 계획한 `4단 진화 플라이휠` 반영**:
+     - `docs/reason_codes.md`에 신규 사유 코드 **`missing_report_json`**, **`stt_number_mismatch`** 등재(이미 있으면 재사용).
+     - 이번 `US10Y v4`·`발난로` 2건의 실제 실패 사유를 `tools/log_event.py`로 `logs/process_events.jsonl`에 기록해 일요일 `weekly_evolution.py` 결산에 자동 집계되도록 연결.
+- **보고**: 원인 3줄 요약 + 수정·테스트 PASS 여부 + `reason_codes` / `process_events.jsonl` 반영 확인 + `PD4WWj0PZyQ`(`발열 발난로`) 약 `12:13` `run --due` 가능 시점 메모.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
