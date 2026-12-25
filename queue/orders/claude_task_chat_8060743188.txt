@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #8060743188에서 접수)
+
+**`google-gemini/demolab` `research-visuals` 스킬 설치 + `0원` `HTML/SVG` 모드 스모크** (주열님 승인: *“적용해줘”*)
+
+- **설치**: `npx skills add google-gemini/demolab --skill research-visuals` (또는 `SKILL.md`를 `docs/skills/research-visuals/SKILL.md`로 `Apache-2.0` 출처 명시해 배치).
+- **`0원` 원칙**: **`GEMINI_API_KEY` / `Nano Banana 3` 호출 금지** — 정밀 차트·타임라인·아키텍처 도표 **`HTML/SVG + 헤드리스 크롬 2x PNG` 모드만 사용**.
+- **스모크 테스트 1건**: 샘플 데이터(예: *관세청 2021~2026 여행자 세관신고 웹 사고 타임라인* 또는 간단한 막대 차트)로 **`2x` PNG 1장** 렌더 → `D:\shorts_preview\research_visuals_smoke.png` 확인 + 텔레그램 발송 *(외부 업로드 금지)*.
+- 완료 후 `logs/process_events.jsonl` (`domain: gui_infra`) 기록.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
