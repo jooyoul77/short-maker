@@ -77,3 +77,5 @@
 {"ts": "2026-12-25T16:03:31", "domain": "gui_infra", "event": "recovery_start", "skill": "naver_clip_safe_draft", "step": 9, "op": "bg_click", "error": "StepFailed: element not found: {'op': 'bg_click', 'title': 'Chrome', 'name': '임시저장'}"}
 {"ts": "2026-12-25T16:03:35", "domain": "gui_infra", "event": "gui_abort", "status": "fail", "reason_code": "element_not_found", "artifact": "D:\\shorts-maker\\Test\\gui_agent_v1\\logs\\shots\\shot_1798182215.png", "skill": "naver_clip_safe_draft", "step": 9, "op": "bg_click", "error": "StepFailed: element not found: {'op': 'bg_click', 'title': 'Chrome', 'name': '임시저장'}"}
 {"ts": "2026-12-25T16:03:35", "domain": "gui_infra", "event": "skill_end", "skill": "naver_clip_safe_draft", "ok": false, "sec": 32.4, "tokens": 0}
+{"ts": "2026-12-25T20:22:26", "domain": "gui_infra", "event": "dry_run", "skill": "attendance_sites_click", "tokens": 0}
+{"ts": "2026-12-25T20:22:26", "domain": "gui_infra", "event": "dry_run", "skill": "naver_point_click", "tokens": 0}
