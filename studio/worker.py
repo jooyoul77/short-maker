@@ -1666,7 +1666,7 @@ LIGHT_TASK_RE = __import__("re").compile(r"extract_sub|light|parallel|병렬", _
 
 
 CODE_TASK_RE = re.compile(r"_code_|code_only", re.I)          # 파일명
-LANE_HEADER_RE = re.compile(r"\A﻿?(?:[ \t]*\r?\n)*[ \t]*#[ \t]*lane:[ \t]*code[ \t]*(?:\r?\n|\Z)", re.I)
+LANE_HEADER_RE = re.compile(r"\A﻿?(?:[ \t]*\r?\n)*[ \t]*#[ \t]*lane:[ \t]*(code|side|gpu)[ \t]*(?:\r?\n|\Z)", re.I)
 
 CODE_LOCK = threading.Lock()                 # 코드 레인 전용. HEAVY_LOCK 과 별개다
 class _BoundedSide:
@@ -1717,8 +1717,17 @@ def lane_of(name: str, data: bytes | None = None) -> str:
         return "light"
     if CODE_TASK_RE.search(name):
         return "code"
-    if data and LANE_HEADER_RE.search(data[:4096].decode("utf-8-sig", "replace")):
-        return "code"
+    if data:
+        m = LANE_HEADER_RE.search(data[:4096].decode("utf-8-sig", "replace"))
+        if m:
+            kind = m.group(1).lower()
+            if kind == "code":
+                return "code"
+            if kind == "gpu":
+                return "heavy"
+            if SIDE_LANE_ENABLED:      # 명시 side: 라우터보다 우선. WORKER_LANE_ROUTER=0 이면 기존 동작(heavy)
+                return "side"
+            return "heavy"
     if SIDE_LANE_ENABLED:
         try:
             from studio import lane_router

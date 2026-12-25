@@ -302,3 +302,18 @@ def test_finalize_push_fail_keeps_task_ok(tmp_path, monkeypatch):
     st: dict = {}
     assert worker.process_task(tmp_path, tf, io.StringIO(), result=st, lane="code") is True
     assert st["executed"] is True
+
+
+def test_lane_of_explicit_side_and_gpu_header():
+    n = "claude_task_chat_1.txt"
+    assert worker.lane_of(n, "# lane: side\n본문 d:/shorts-maker 수정".encode("utf-8")) == "side"
+    assert worker.lane_of(n, "# lane: gpu\n본문".encode("utf-8")) == "heavy"
+    assert worker.lane_of(n, "# lane: code\n본문".encode("utf-8")) == "code"
+    assert worker.lane_of(n, "본문만 있음".encode("utf-8")) == "heavy"      # 신호 없음 → main 기본
+    assert worker.lane_of(n, "# 제목\n# lane: side\n".encode("utf-8")) == "heavy"  # 첫 줄 아님
+    assert worker.lane_of(n, b"# lane: sidekick") == "heavy"
+
+
+def test_lane_of_explicit_side_disabled_by_router_off(monkeypatch):
+    monkeypatch.setattr(worker, "SIDE_LANE_ENABLED", False)
+    assert worker.lane_of("claude_task_chat_2.txt", b"# lane: side\nx") == "heavy"
