@@ -1,0 +1,58 @@
+{
+ "tank": {
+  "title": "File:Type 10 tank of the 1st Tank Battalion at the 2018 parade-of-self-defense-force.jpg",
+  "url": "https://commons.wikimedia.org/wiki/File:Type_10_tank_of_the_1st_Tank_Battalion_at_the_2018_parade-of-self-defense-force.jpg",
+  "license": "CC BY 4.0",
+  "artist": "https://www.mod.go.jp/gsdf/ 陸上自衛隊",
+  "size": "4176x2784",
+  "status": 200
+ },
+ "ship": {
+  "title": "File:DDG Maya.jpg",
+  "url": "https://commons.wikimedia.org/wiki/File:DDG_Maya.jpg",
+  "license": "CC BY 4.0",
+  "artist": "https://www.mod.go.jp/msdf/index.html 海上自衛隊",
+  "size": "2800x2100",
+  "status": 200
+ },
+ "missile": {
+  "title": "File:Type 12 (AShM) firing, Japan GSDF.jpg",
+  "url": "https://commons.wikimedia.org/wiki/File:Type_12_(AShM)_firing,_Japan_GSDF.jpg",
+  "license": "CC BY 4.0",
+  "artist": "防衛省",
+  "size": "1606x1091",
+  "status": 429
+ },
+ "tomahawk": {
+  "title": "File:Tomahawk launch from USS Arleigh Burke (DDG-51) in September 2013.JPG",
+  "url": "https://commons.wikimedia.org/wiki/File:Tomahawk_launch_from_USS_Arleigh_Burke_(DDG-51)_in_September_2013.JPG",
+  "license": "Public domain",
+  "artist": "U.S. Navy photo by Mass Communication Specialist 2nd Class Carlos M. Vazquez",
+  "size": "3000x1996",
+  "status": 429
+ },
+ "sub": {
+  "title": "File:JS Sōryū(SS-501) left side view at JMSDF Hanshin Base february 23, 2021.jpg",
+  "url": "https://commons.wikimedia.org/wiki/File:JS_S%C5%8Dry%C5%AB(SS-501)_left_side_view_at_JMSDF_Hanshin_Base_february_23,_2021.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "Hunini",
+  "size": "5486x3086",
+  "status": 200
+ },
+ "guo": {
+  "title": "File:Guo Jiakun (2025-01-06).png",
+  "url": "https://commons.wikimedia.org/wiki/File:Guo_Jiakun_(2025-01-06).png",
+  "license": "CC BY 3.0",
+  "artist": "China News Service",
+  "size": "315x343",
+  "status": 429
+ },
+ "map": {
+  "title": "File:East Asia at night by VIIRS.jpg",
+  "url": "https://commons.wikimedia.org/wiki/File:East_Asia_at_night_by_VIIRS.jpg",
+  "license": "Public domain",
+  "artist": "NASA Earth Observatory",
+  "size": "5568x3836",
+  "status": 200
+ }
+}
