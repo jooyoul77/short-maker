@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #8067285363에서 접수)
+
+[최우선]  **`adb` 팝업 승인 완료 — 재점검 + 와이파이 IP 확인** (주열님: *"adb 떠서 승인함"*, `#8067209319` 후속 — 이전 점검은 승인 **1분 전**에 실행됨)
+
+- **확인할 것 (읽기 전용, 변경/클릭 금지!)**:
+  1. `adb devices -l` (`device` 인식 확인!)
+  2. 모델명, Android 버전(`11+` 무선 디버깅 여부), 해상도, 배터리
+  3. 폰 **와이파이 IP 주소** (`adb shell ip addr show wlan0`) + 무선 `adb` 연결 명령어 1줄만 보고
+  4. `screencap` 읽기 전용 스크린샷 1장 (`Test/mobile_agent/smoke_screen.png`).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
