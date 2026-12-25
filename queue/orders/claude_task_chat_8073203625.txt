@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #8073203625에서 접수)
+
+# lane: side
+[최우선]  **`[S10+ Pi 확인·복구]` `logs/phone_clean_plan.json`에서 `Pi Network`/`Pi Browser` (`blockchainvault` · `pi.browser` 등) 삭제 여부 확인 및 즉시 복구** (`#8073114398` 후속 — `#8072230413` 보존 지시 누락 점검)
+
+- `#8073114398` 남은 비삼성 29개 목록에 `Pi Network` / `Pi Browser`가 보이지 않습니다!
+- **할 일**:
+  1. `logs/phone_clean_plan.json`에서 `pi` / `blockchain` 키워드 검색.
+  2. 만약 `pm uninstall --user 0`로 제거된 상태면 즉시 **`adb shell cmd package install-existing <패키지명>`**으로 복구 (실패 시 원인과 플레이스토어 재설치 필요 여부 정직 보고!).
+  3. **`TG_TOPIC_OPS`** + 이 이슈 댓글로 확인/복구 결과를 2줄 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
