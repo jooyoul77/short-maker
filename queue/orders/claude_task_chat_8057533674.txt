@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #8057533674에서 접수)
+
+**`Blender 실사 디테일 4종` 격리 설치 + 호환·스모크 테스트** (주열님 지시: *“다 적용시켜 시간 없다”*, `16:05` 무료 리셋 전)
+
+- **격리 경로**: `Test/blender_detail_pack/` (`Prod`·발행 큐 수정 금지).
+- **대상 4종 (`GPL-3.0` / `CC0`, Blender 호환 버전 먼저 확인)**:
+  1. **`nabrahma/RealWorn`** (웅덩이·`Wet film`·모서리 마모·먼지)
+  2. **`transposet/livepbr-blender-extension`** (`870+ CC0` PBR 재질)
+  3. **`sandner-art/grit`** (녹·그을음·파이프·게임 PBR 베이크)
+  4. **`caspianmoon/open_painter`** (비파괴 레이어 페인팅)
+- **테스트 범위**: 각 저장소 클론/확장 호환 확인 + 최소 **1개(`RealWorn` 또는 `Grit`)** 테스트 큐브/바닥 헤드리스 적용·렌더 스틸(`D:\shorts_preview\blender_detail_pack\detail_smoke.png`) → `docs/blender_detail_pack.md`에 **PASS/버전 비호환 요약** + `logs/process_events.jsonl` (`domain: blender`) 기록.
+- **주의**: 기존 진행 중 발행·시각 교체 큐 방해 금지, 대용량 외부 텍스쳐 일괄 다운로드 금지.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
