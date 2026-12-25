@@ -11,7 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "deskdive" / "lite_
 FORBIDDEN = ("결제", "구매하기", "주문하기", "payment", "checkout", "계정 삭제", "회원탈퇴", "탈퇴",
              "delete account", "발행", "publish", "공개로 게시", "captcha", "캡차")
 OPS = ("open_url", "focus", "wait_title", "require_focus", "hotkey", "press", "paste", "type",
-       "click", "sleep", "expect_title", "backup_existing", "wait_file")
+       "click", "sleep", "expect_title", "backup_existing", "wait_file",
+       "bg_launch", "bg_read", "bg_click", "bg_type", "bg_expect")  # bg_* = 백그라운드 UIA(bg_backend.py)
 
 
 class SafetyStop(RuntimeError): ...
@@ -51,6 +52,8 @@ class LiteSendInputBackend(ActionBackend):
         if op not in OPS:
             raise StepFailed(f"unknown op {op!r}")
         safety_check({k: v for k, v in act.items() if k not in ("note",)})
+        if op.startswith("bg_"):
+            raise StepFailed(f"{op} needs GUI_AGENT_BACKEND=bg (lite has no background ops)")
         self.a.failsafe()
         return getattr(self, "_" + op)(act) or {}
 
@@ -116,8 +119,22 @@ class LiteSendInputBackend(ActionBackend):
         raise StepFailed(f"file not saved: {p}")
 
 
-BACKENDS = {"lite": LiteSendInputBackend}  # 'cua': CuaBackend, 'ufo2': Ufo2Backend 를 여기에 등록
+BACKENDS = {"lite": LiteSendInputBackend}
+
+
+def _bg_factory():
+    """1순위 bg(UFO² UIA 눈 + Cua 손). 못 쓰면 lite(OmniParser+SendInput 폴백)."""
+    try:
+        import bg_backend
+        return bg_backend.BgBackend()
+    except Exception as e:  # BgUnavailable·import 오류 → 폴백
+        print(f"[gui_agent] bg backend unavailable ({e}); fallback lite", file=sys.stderr)
+        return LiteSendInputBackend()
+
+
+BACKENDS["bg"] = _bg_factory
+BACKENDS["auto"] = _bg_factory
 
 
 def make_backend(name: str | None = None) -> ActionBackend:
-    return BACKENDS[name or os.environ.get("GUI_AGENT_BACKEND", "lite")]()
+    return BACKENDS[name or os.environ.get("GUI_AGENT_BACKEND", "auto")]()
