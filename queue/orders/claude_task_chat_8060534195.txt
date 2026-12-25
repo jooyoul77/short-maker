@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #8060534195에서 접수)
+
+**`Sculta` (`wrong-nebula/sculta`) 격리 스모크 테스트 — 기계/소품 뼈대 보조 툴** (주열님 승인: *“네”*)
+
+- **격리 경로**: `Test/sculta_smoke/` *(기존 `studio/blender_kit/` · 씬 · 발행 큐 수정 금지)*.
+- **단계**:
+  1. `npx -y -p sculta-3d sculta-mcp` (또는 로컬 빌드 없이 되는 최소 실행 경로)로 **MCP 4툴(`eval/inspect/tx/export`)** 응답 확인.
+  2. 간단한 **하드서페이스 소품 1개**(예: 탁상 스탠드 또는 스피커 박스)를 `Sculta-Pipe`로 제작 → **무-GPU `.png` 프리뷰 + `.glb` 내보내기**.
+  3. `Blender 5.2.6`에서 해당 `.glb` 임포트 + `qa_gate` PASS 확인 → 스틸 텔레그램 발송 및 **실제 소요 시간·토큰 효율 체감 2줄 요약** *(외부 업로드·정식 승격 금지)*.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
