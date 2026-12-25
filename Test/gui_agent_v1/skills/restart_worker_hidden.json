@@ -1,0 +1,49 @@
+{
+ "name": "restart_worker_hidden",
+ "goal": "강제 종료 없이 restart.flag 생성 → 기존 워커 유휴 종료 대기 → start_hidden.bat(WORKER_SIDE_MAX=3, 창 없음) → status.json 새 pid 생존 확인(process_events.jsonl 기록)",
+ "params": {
+  "flag": "output/worker/restart.flag",
+  "bat": "start_hidden.bat",
+  "side_max": "3",
+  "wait_sec": "1800"
+ },
+ "guards": {
+  "required": [
+   "flag",
+   "bat",
+   "side_max"
+  ],
+  "dry_run_default": true,
+  "digits": [
+   "side_max"
+  ],
+  "never_kill": true
+ },
+ "steps": [
+  {
+   "op": "write_flag",
+   "path": "${flag}",
+   "text": "restart_worker_hidden"
+  },
+  {
+   "op": "wait_pid_exit",
+   "timeout": 1800,
+   "poll": 10
+  },
+  {
+   "op": "run_bat",
+   "bat": "${bat}",
+   "args": [
+    "worker"
+   ],
+   "env": {
+    "WORKER_SIDE_MAX": "${side_max}"
+   }
+  },
+  {
+   "op": "expect_new_pid",
+   "timeout": 120
+  }
+ ],
+ "learned": "2026-12-25"
+}

@@ -1,7 +1,7 @@
 """3층 손: ActionBackend 인터페이스 + 기본 구현(LiteSendInputBackend = deskdive/lite_agent).
 Cua / UFO² 는 ActionBackend 를 상속해 BACKENDS 에 등록하면 교체된다(planner·skill_runner 무수정)."""
 from __future__ import annotations
-import ctypes, os, subprocess, sys, time
+import ctypes, json, os, subprocess, sys, time
 from abc import ABC, abstractmethod
 from pathlib import Path
 
@@ -12,7 +12,8 @@ FORBIDDEN = ("결제", "구매하기", "주문하기", "payment", "checkout", "�
              "delete account", "발행", "publish", "공개로 게시", "captcha", "캡차")
 OPS = ("open_url", "focus", "wait_title", "require_focus", "hotkey", "press", "paste", "type",
        "click", "sleep", "expect_title", "backup_existing", "wait_file",
-       "bg_launch", "bg_read", "bg_click", "bg_type", "bg_expect")  # bg_* = 백그라운드 UIA(bg_backend.py)
+       "bg_launch", "bg_read", "bg_click", "bg_type", "bg_expect",
+       "write_flag", "wait_pid_exit", "run_bat", "expect_new_pid", "tally")  # 시스템 op(화이트리스트 전용) / bg_* = 백그라운드 UIA(bg_backend.py)
 
 
 class SafetyStop(RuntimeError): ...
@@ -36,7 +37,7 @@ class ActionBackend(ABC):
     def reset(self): ...
 
 
-class LiteSendInputBackend(ActionBackend):
+class LiteSendInputBackend(ActionBackend):  # SysOps 는 아래에서 믹스인
     name = "lite"
 
     def __init__(self):
@@ -118,6 +119,84 @@ class LiteSendInputBackend(ActionBackend):
                 raise StepFailed("overwrite prompt")
         raise StepFailed(f"file not saved: {p}")
 
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKER_DIR = ROOT / "output" / "worker"
+BAT_WHITELIST = {"start_hidden.bat"}  # 강제 종료 계열 bat 은 호출 불가
+
+
+def _pid_alive(pid) -> bool:
+    import subprocess
+    r = subprocess.run(["tasklist", "/FI", f"PID eq {int(pid)}", "/NH"], capture_output=True, text=True)
+    return str(int(pid)) in r.stdout
+
+
+def _status_pid(path: Path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))["worker"]["pid"]
+    except Exception:
+        return None
+
+
+class SysOps:
+    """워커 재기동·집계용 시스템 op. 경로·bat 는 화이트리스트(강제 종료 금지)."""
+    mem: dict
+
+    def _m(self):
+        if not hasattr(self, "mem"): self.mem = {}
+        return self.mem
+
+    def _write_flag(self, s):
+        p = (ROOT / s["path"]).resolve()
+        if p.parent != WORKER_DIR.resolve() or p.name != "restart.flag":
+            raise StepFailed(f"write_flag only output/worker/restart.flag: {p}")
+        old = _status_pid(WORKER_DIR / "status.json")
+        self._m()["old_pid"] = old
+        p.write_text(s.get("text", "restart"), encoding="utf-8")
+        return {"old_pid": old}
+
+    def _wait_pid_exit(self, s):
+        """현재 task 를 끊지 않고 기존 워커가 스스로 유휴 종료할 때까지 대기."""
+        old = self._m().get("old_pid")
+        end = time.time() + s.get("timeout", 1800)
+        while old and time.time() < end:
+            if not _pid_alive(old): return {"exited": old}
+            time.sleep(s.get("poll", 10))
+        if old: raise StepFailed(f"old worker {old} still alive (timeout)")
+        return {"exited": None}
+
+    def _run_bat(self, s):
+        import subprocess
+        name = Path(s["bat"]).name
+        if name not in BAT_WHITELIST or Path(s["bat"]).parent not in (Path("."), Path("")):
+            raise StepFailed(f"bat not allowed: {s['bat']!r}")
+        env = {**os.environ, **{k: str(v) for k, v in s.get("env", {}).items()}}
+        subprocess.Popen(["cmd", "/c", str(ROOT / name), *s.get("args", [])], cwd=str(ROOT), env=env,
+                         creationflags=0x00000008 | 0x00000200 | 0x08000000,  # DETACHED|NEW_GROUP|NO_WINDOW
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {"started": name, "env": s.get("env", {})}
+
+    def _expect_new_pid(self, s):
+        old = self._m().get("old_pid")
+        end = time.time() + s.get("timeout", 120)
+        while time.time() < end:
+            time.sleep(3)
+            new = _status_pid(WORKER_DIR / "status.json")
+            if new and new != old and _pid_alive(new): return {"old_pid": old, "new_pid": new}
+        raise StepFailed(f"no new live worker pid (old={old})")
+
+    def _tally(self, s):
+        """직전 bg_read 텍스트 대신 s['text'] 에서 건수·금액 추출 → 결과로 반환(step_ok 이벤트에 기록)."""
+        import re
+        t = str(s.get("text") or self._m().get("last_read", ""))
+        n = re.findall(s.get("count_re", r"(\d+)\s*건"), t)
+        a = re.findall(s.get("amount_re", r"([\d,]+)\s*(?:원|P|포인트)"), t)
+        return {"count": sum(int(x) for x in n), "amount": sum(int(x.replace(",", "") or 0) for x in a)}
+
+
+for _n in dir(SysOps):
+    if _n.startswith("_") and not _n.startswith("__"):
+        setattr(LiteSendInputBackend, _n, getattr(SysOps, _n))
 
 BACKENDS = {"lite": LiteSendInputBackend}
 

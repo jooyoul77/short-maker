@@ -53,6 +53,11 @@ def run_skill(name: str, overrides: dict | None = None, backend=None, relocate_f
     bad += [k for k in g.get("digits", []) if not str(params.get(k, "")).isdigit()]
     if g.get("action_label_in") and params.get("action_label") not in g["action_label_in"]:
         bad.append("action_label")
+    # never_click: bg_click 대상 이름에 금지 단어가 있으면 실행 전 정적 차단
+    for st in sk["steps"]:
+        nm = str(subst(st, params).get("name", "")) if st.get("op") == "bg_click" else ""
+        if any(w.lower() in nm.lower() for w in g.get("never_click", [])):
+            bad.append("never_click:" + nm)
     if bad:
         log_event(event="guard_fail", skill=name, bad=bad, tokens=0)
         return {"ok": False, "step": -1, "error": f"guard: invalid params {sorted(set(bad))}"}

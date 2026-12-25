@@ -58,7 +58,7 @@ def test_skill_ops_valid():
 
 
 # ── 2/3: 신규 스킬 3종 스키마·파라미터 검증(드라이런, 실제 실행 없음) ──
-NEW = ["coupang_reviews_save", "blogger_draft_delete", "naver_safe_draft"]
+NEW = ["coupang_reviews_save", "blogger_draft_delete", "naver_safe_draft", "naver_clip_safe_draft", "naver_point_click", "restart_worker_hidden"]
 
 
 @pytest.mark.parametrize("name", NEW + ["coupang_save_html"])
@@ -104,3 +104,55 @@ def test_guards_enforced(tmp_path, monkeypatch):
     r = skill_runner.run_skill("blogger_draft_delete", {"blog_id": "1", "post_id": "2", "expect_title": "t"}, backend=fb)
     assert r.get("dry_run") and fb.log == []
     assert not skill_runner.run_skill("naver_safe_draft", backend=fb)["ok"]
+
+
+# ── 추가 3종: 가드 단위 테스트(실제 클릭·게시·재기동 없음) ──
+def _clicks(name):
+    return [s.get("name", "") for s in skill_runner.load_skill(name)["steps"] if s["op"] == "bg_click"]
+
+
+def test_clip_draft_saves_only():
+    c = _clicks("naver_clip_safe_draft")
+    assert "임시저장" in c and not any(b in x for x in c for b in ("발행", "publish", "등록", "게시", "공개"))
+    assert skill_runner.load_skill("naver_clip_safe_draft")["guards"]["dry_run_default"] is True
+
+
+def test_point_click_never_pays():
+    c = _clicks("naver_point_click")
+    assert c and not any(b in x for x in c for b in ("결제", "구매", "주문", "충전"))
+    sk = skill_runner.load_skill("naver_point_click")
+    assert sum(s["op"] == "tally" for s in sk["steps"]) >= 1
+
+
+def test_never_click_guard_blocks(tmp_path, monkeypatch):
+    monkeypatch.setattr(skill_runner, "EVENTS", tmp_path / "e.jsonl")
+    fb = FakeBackend()
+    r = skill_runner.run_skill("naver_point_click", {"claim_label": "주문 완료"}, backend=fb)
+    assert not r["ok"] and fb.log == []
+    r = skill_runner.run_skill("naver_point_click", backend=fb)
+    assert r.get("dry_run") and fb.log == []  # 기본 드라이런
+    r = skill_runner.run_skill("naver_clip_safe_draft", backend=fb)
+    assert not r["ok"]  # REQUIRED 미입력
+
+
+def test_restart_skill_order_and_no_kill(tmp_path, monkeypatch):
+    sk = skill_runner.load_skill("restart_worker_hidden")
+    ops = [s["op"] for s in sk["steps"]]
+    assert ops == ["write_flag", "wait_pid_exit", "run_bat", "expect_new_pid"]
+    assert sk["steps"][2]["env"]["WORKER_SIDE_MAX"] == "${side_max}" and sk["params"]["side_max"] == "3"
+    assert sk["guards"]["dry_run_default"] is True
+    monkeypatch.setattr(skill_runner, "EVENTS", tmp_path / "e.jsonl")
+    fb = FakeBackend()
+    assert skill_runner.run_skill("restart_worker_hidden", backend=fb).get("dry_run") and fb.log == []
+    assert not skill_runner.run_skill("restart_worker_hidden", {"side_max": "x"}, backend=fb)["ok"]
+
+
+def test_sysops_whitelists(tmp_path):
+    be = ab.LiteSendInputBackend.__new__(ab.LiteSendInputBackend)
+    with pytest.raises(ab.StepFailed):
+        be._write_flag({"path": "tmp/evil.flag"})
+    with pytest.raises(ab.StepFailed):
+        be._run_bat({"bat": "27_stop_worker.bat"})
+    with pytest.raises(ab.StepFailed):
+        be._run_bat({"bat": "../start_hidden.bat"})
+    assert be._tally({"text": "3건 적립 150원, 2건 50원"}) == {"count": 5, "amount": 200}

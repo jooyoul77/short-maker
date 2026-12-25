@@ -97,7 +97,10 @@ class BgBackend(ab.ActionBackend):
         if op not in BG_OPS:
             return self._lite().execute(act)
         ab.safety_check({k: v for k, v in act.items() if k != "note"})
-        return getattr(self, "_" + op)(act) or {}
+        res = getattr(self, "_" + op)(act) or {}
+        if op in ("bg_read", "bg_expect"):  # tally op 용: 직전 읽기 결과 보관
+            self._lite()._m()["last_read"] = json.dumps(res, ensure_ascii=False)
+        return res
 
     def _win(self, s) -> dict:
         wins = self.cua.call("list_windows", {})
