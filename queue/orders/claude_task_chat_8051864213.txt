@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #8051864213에서 접수)
+
+**`Test/gui_agent_v1/terminal_tool.py` 정식 연결 (`CREATE_NO_WINDOW` + 오류 자동 분류 · `owner TTY` 잠금 유지)**
+
+주열님 지시: *"지금 다이브 만들었잖아? 거기로 터미널작업이 들어가게 말이지"* / *"이거를 사용하자"*
+
+1. `studio/` 공용 실행 헬퍼(또는 `worker.py` 내부 터미널 호출부)가 `Test/gui_agent_v1/terminal_tool.py`의 `run_cmd()` + `classify_result()`를 사용하도록 안전하게 연결 (`Prod` 기존 동작 깨지지 않게 최소 수정 + 단위 테스트 통과).
+   - `CREATE_NO_WINDOW` 적용으로 콘솔 팝업 차단.
+   - `missing_module` / `permission_denied` / `not_found` / `timeout` 자동 분류 + `logs/process_events.jsonl` 자동 1줄 기록 (`0토큰`).
+   - 기본 Python 대신 `studio\.venv\Scripts\python.exe` 존재 시 우선 선택 헬퍼 추가(오늘 `numpy`/`jitter_check` 누락 재발 방지!).
+2. **절대 금지**: `state/approved_publish` 우회 쓰기 및 `owner TTY` (`approve --id`) 잠금 해제 금지.
+3. 완료 시 변경 파일·테스트 결과를 이 이슈에 댓글로 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
