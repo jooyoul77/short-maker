@@ -1,0 +1,18 @@
+# 작업 (GitHub 채팅방 댓글 #8066287602에서 접수)
+
+**`Froggie` 마스터 재설계서 작성 (`goldfish_review` 1호 실전 적용 — 렌더·설치·기존 파일 삭제 금지!)** (주열님 지시: *"우리아까 맨땅에 헤딩하는 설계(금붕어)를 통해 지금 나와 있는 건 폐기할지 정하고, 우리가 가진 모든 툴과 추가로 필요한 툴까지 설계서를 받아 보자"*)
+
+- **입력 자료 (전부 참조)**:
+  - `docs/reports/froggie_rebuild_plan.md` (원작 분석 수치: `Layer Weight`·`Solidify`·컴포지터 `Soften/Sharpen/Glare`·`on twos`)
+  - `Test/blender_froggie_8step/froggie_object_layout.json` & `01b_blockout_overlay.png` (기존 `1b` 결과 — 통나무/팔 어긋남)
+  - `studio/blender_kit/visual_analyzer.py` 실측값 (`Froggie 1:52`: 깊이 전/중/원 **`16/27/56%`**, 채도 **`133`**, 명도 **`109`**, 색 `#36341F·#5C6831·#A8B64D`)
+  - `#8064167081` (`CC0` 후보 `OpenGameArt Frog low poly animated` `~600tri 리깅` / 로컬 `TripoSR`·`Hunyuan3D-2mini`)
+  - 현재 보유 `0원` 풀스택: `Blender 5.2.6`, `nodekit`, `schema/guard/judge`, `qa_gate --ref`, `visual_analyzer`, `extensions.py`(맵2·MPFB2·디테일4), `Sculta`, `earshot`, `RTX Video SR`, 자체 `painterly_kit.py` 계획.
+- **산출물 (`docs/reports/froggie_master_blueprint.md` 1장)**:
+  1. **기존 산출물 판정표**: 지금 있는 것 중 **재사용 / 폐기 / 보류**를 한 줄 근거와 함께 명확히 구분 *(실제 파일 삭제는 주열님 OK 전 금지)*.
+  2. **보유 툴 역할 배치표**: `1~8단계`(`blockout→model→color→texture→materials→sky→sun→air`) 각 단계에 우리 툴 중 **무엇을 쓰고 어떻게 검증할지** 1:1 매핑.
+  3. **추가로 필요한 툴 / 에셋 갭(Gap)**: 없는 것(`CC0` 개구리/붓터치/물/비 등)과 **무료 대안 vs 설치 비용**.
+  4. **`goldfish_review` (백지 리뷰 1회, 기본 로컬 `qwen3:14b`/`gemma4:12b`) 결과 5줄**: *"이 설계서가 실패할 가장 큰 이유 Top 3 & 빠진 가정"*.
+- **금지**: 렌더 실행, 외부 애드온/모델 설치, 기존 파일 삭제 금지 — **설계서 작성 완료 후 텔레그램 요약 3줄만 발송.**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
