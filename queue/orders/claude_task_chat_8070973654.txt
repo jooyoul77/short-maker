@@ -1,0 +1,17 @@
+# 작업 (GitHub 채팅방 댓글 #8070973654에서 접수)
+
+# lane: side
+[최우선]  **`S10+` (`192.168.219.119:5555`) 전용기 실제 정리 + 핵심 앱 재활성화 + `ReVanced`/`Morphe` 점검** (`#8070906366` 주열님 확정: `"확인필요도 쓸때가 없어 폴드로 갔고 정리 후보도 날려"`)
+
+- **`adb.exe` 전체 경로 (필수, `#8070855335` 해결)**: `C:\Users\ohjoo\AppData\Local\Microsoft\WinGet\Packages\Google.PlatformTools_Microsoft.Winget.Source_8wekyb3d8bbwe\platform-tools\adb.exe` (PATH 대신 이 경로 직접 사용!)
+- **절대 보존 (Keep — 건드리지 말 것)**:
+  - **사진·백업**: 갤러리 · 카메라 · 구글포토 · 네이버 MYBOX/N드라이브 · `DCIM`/사진 폴더
+  - **전용기 필수**: ReVanced 세트(`youtube`, `music`, `manager`, `gms`/`microG`), `Morphe` 관련, 텔레그램(`org.telegram.messenger`), 크롬, 네이버(`search`·`navershopping`·`naverfin.payapp`), 쿠팡(`coupang.mobile`), G마켓(`ebay.kr.gmarket`), 알라딘(`kr.co.aladin.third_shop`), 삼성노트, 클로드(`com.anthropic.claude`), `com.draco.ladb`, 안드로이드/삼성 필수 시스템 코어.
+- **할 일**:
+  1. **정리 후보 약 40개** 실행 (`pm uninstall --user 0` 우선, 시스템/번들은 `pm disable-user --user 0`).
+  2. **확인 필요(금융·인증·카카오·삼성페이·삼성헬스·업비트/빗썸 등)**도 주열님 승인 완료(Fold7로 이전 완료) → `pm uninstall --user 0` (또는 시스템 앱은 `disable-user`). **단, 구글포토·N드라이브·갤러리·카메라는 절대 제외!**
+  3. **비활성화된 핵심 앱 재활성화 (`pm enable`)**: `app.revanced.android.youtube`, `com.android.chrome`, `com.coupang.mobile`, 네이버쇼핑, G마켓, 알라딘 (순정 유튜브는 충돌 방지 위해 비활성 유지 권장).
+  4. **결과 보고**: 삭제/비활성화 성공 개수, 남은 저장공간(`df -h /data`), 활성화된 핵심 앱 목록, 그리고 이어서 **`#8070744466` `Morphe`/YouTube 캡처 1장 + 개선 제안 3줄**!
+- **안전 규칙**: 천천히 안전하게 실행, 오류 난 시스템 패키지는 강제 삭제 금지(건너뛰고 목록에 표기), 사진 폴더·계정 로그아웃 금지.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
