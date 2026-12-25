@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #8058847618에서 접수)
+
+**`Blender 5.2.6` 검증 완료 나머지 `7종` 공용 승격·문서 연결** (주열님 승인: *“모두 적용”*, `#8058299480`·`#8058364076`·`#8058483247`·`#8058621186` 후속)
+
+- **`Test/blender_game_stack/` (3종)** → 공용 정식 경로/확장 레지스트리 연결:
+  - `proggen_maps` (가상 도시·던전·충돌체/`navmesh` `GLB`) · `maptocity` (실제 지도 OSM `4×4km`, ODbL 출처 표기 포함) · `MPFB2` (`CC0` 52본 `Mixamo` 캐릭터 + `docs/mpfb2_gemx_retarget.md` 연동).
+- **`Test/blender_detail_pack/` (4종)** → 공용 정식 경로/확장 레지스트리 연결:
+  - `RealWorn` (웅덩이·`Wet film`·마모) · `LivePBR` (`870+ CC0`) · `Grit` (`43/43 PASS`) · `Open Painter`.
+- **통합 사용 가이드**: `docs/skills/blender_photoreal_preset.md`에 **맵 → 캐릭터 → 디테일 → `스키마/가드/2단 QA`** 전체 호출표 추가 *(기존 씬·발행 큐 수정 금지)*.
+- 완료 후 `logs/process_events.jsonl` (`domain: blender`) 기록 + 기존 로드 확인.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
