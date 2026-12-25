@@ -19,7 +19,11 @@
   "미국·필리핀 지지": "단일 출처 → 미사용",
   "재원 1/5 미정(법인세 등)": "단일 출처(赤旗) → 미사용",
   "한국 방산 수혜(K-방산)": "검증된 수치 없음 → 수치 주장 금지, 질문형으로만",
-  "연 약 20조 엔": "기사별 표현 상이 → 미사용"
+  "연 약 20조 엔": "기사별 표현 상이 → 미사용",
+  "증세·국채 발행 논쟁": "재원 구체안 미제시·1/5 미정은 단일 출처 → 수치·단정 없이 '이자 부담'(F18)로만 표현. 2출처 확보 시 추가",
+  "30년물 4.1~4.2%대(12월)": "12월 시점 2출처 미확인. 확인된 건 10월 최고 4.235%(F17) → '10월 기록'으로 표기",
+  "일본 이전 5개년 27.5조 엔(2019~23)": "43조와 집계 기준 상이(브루킹스·재팬 등 혼재) → 미사용",
+  "중·한 자국통화 공식 예산(위안·원)": "2026 예산안 2출처 미확인 → SIPRI 달러 기준 3국 동일 연도로 대체"
  },
  "facts": [
   {
@@ -293,6 +297,123 @@
    ],
    "cross_ok": true,
    "status": "verified"
+  },
+  {
+   "id": "F14",
+   "claim": "SIPRI 2025년 군사비 — 중국(추정)",
+   "value": 336,
+   "unit": "십억 달러",
+   "kind": "official",
+   "sources": [
+    {
+     "name": "SIPRI 2026-04 군사비 보고",
+     "url": "https://www.sipri.org/media/press-release/2026/global-military-expenditure-rises-2025"
+    },
+    {
+     "name": "Defense News 2026-04-27",
+     "url": "https://www.defensenews.com/global/2026/04/27/global-military-spending-surges-and-reaches-record-high/"
+    }
+   ],
+   "cross_ok": true,
+   "status": "verified",
+   "note": "2025 역년 실적, SIPRI 기준"
+  },
+  {
+   "id": "F15",
+   "claim": "SIPRI 2025년 군사비 — 일본(GDP 대비 1.4%, 1958년 이후 최고)",
+   "value": 62.2,
+   "unit": "십억 달러",
+   "kind": "official",
+   "sources": [
+    {
+     "name": "SIPRI 2026-04 군사비 보고",
+     "url": "https://www.sipri.org/media/press-release/2026/global-military-expenditure-rises-2025"
+    },
+    {
+     "name": "Defense News 2026-04-27",
+     "url": "https://www.defensenews.com/global/2026/04/27/global-military-spending-surges-and-reaches-record-high/"
+    }
+   ],
+   "cross_ok": true,
+   "status": "verified",
+   "note": "계획 전 실적. 66.3조 엔 계획과 직접 비교 금지"
+  },
+  {
+   "id": "F16",
+   "claim": "SIPRI 2025년 군사비 — 한국(GDP 대비 2.6%)",
+   "value": 47.8,
+   "unit": "십억 달러",
+   "kind": "official",
+   "sources": [
+    {
+     "name": "SIPRI 2026-04 군사비 보고",
+     "url": "https://www.sipri.org/media/press-release/2026/global-military-expenditure-rises-2025"
+    },
+    {
+     "name": "아시아경제(영문) SIPRI 한국",
+     "url": "https://www.asiae.co.kr/en/article/2026042710533180989"
+    }
+   ],
+   "cross_ok": true,
+   "status": "verified"
+  },
+  {
+   "id": "F17",
+   "claim": "일본 30년물 국채금리 사상 최고(2026-10 초)",
+   "value": 4.235,
+   "unit": "%",
+   "kind": "official",
+   "sources": [
+    {
+     "name": "The Standard HK(로이터) 30년물 최고",
+     "url": "https://www.thestandard.com.hk/finance/article/344586/"
+    },
+    {
+     "name": "Zawya(로이터) 30년물 최고",
+     "url": "https://www.zawya.com/en/capital-markets/bonds/japan-30-year-bond-yield-rises-to-record-high-on-fiscal-stimulus-bets-mgcgtd4h"
+    }
+   ],
+   "cross_ok": true,
+   "status": "verified",
+   "note": "12월 현재가 아님. '10월 기록'으로만 표기"
+  },
+  {
+   "id": "F18",
+   "claim": "2027회계연도 국채비(요구 기준, 사상 최대) — 2026 당초 31.3조 엔 대비 약 +17%",
+   "value": 36.6,
+   "unit": "조 엔",
+   "kind": "official",
+   "sources": [
+    {
+     "name": "nippon.com(지지) 국채비 36조 엔",
+     "url": "https://www.nippon.com/en/news/yjj2026082500936/japan-eyes-record-36-t-yen-for-debt-servicing-costs.html"
+    },
+    {
+     "name": "The Standard HK(교도) 국채비 사상 최대",
+     "url": "https://www.thestandard.com.hk/finance/article/340884/"
+    },
+    {
+     "name": "한국경제 국채비 36조엔",
+     "url": "https://www.hankyung.com/article/202608236929i"
+    }
+   ],
+   "cross_ok": true,
+   "status": "verified",
+   "note": "확정 아님, 예산 요구 단계"
+  },
+  {
+   "id": "F19",
+   "claim": "일본 5년 연평균(직전 계획)",
+   "value": 8.6,
+   "unit": "조 엔/년",
+   "kind": "computed",
+   "sources": [],
+   "cross_ok": true,
+   "status": "verified_derived",
+   "formula": "43/5",
+   "derived_from": [
+    "F02"
+   ]
   }
  ]
 }
