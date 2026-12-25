@@ -58,7 +58,7 @@ def test_skill_ops_valid():
 
 
 # ── 2/3: 신규 스킬 3종 스키마·파라미터 검증(드라이런, 실제 실행 없음) ──
-NEW = ["coupang_reviews_save", "blogger_draft_delete", "naver_safe_draft", "naver_clip_safe_draft", "naver_point_click", "restart_worker_hidden"]
+NEW = ["coupang_reviews_save", "blogger_draft_delete", "naver_safe_draft", "naver_clip_safe_draft", "naver_point_click", "restart_worker_hidden", "attendance_sites_click"]
 
 
 @pytest.mark.parametrize("name", NEW + ["coupang_save_html"])
@@ -156,3 +156,20 @@ def test_sysops_whitelists(tmp_path):
     with pytest.raises(ab.StepFailed):
         be._run_bat({"bat": "../start_hidden.bat"})
     assert be._tally({"text": "3건 적립 150원, 2건 50원"}) == {"count": 5, "amount": 200}
+
+
+def test_attendance_sites_guards(tmp_path, monkeypatch):
+    ev = tmp_path / "e.jsonl"
+    monkeypatch.setattr(skill_runner, "EVENTS", ev)
+    sk = skill_runner.load_skill("attendance_sites_click")
+    c = _clicks("attendance_sites_click")
+    assert len(c) == 4 and not any(b in x for x in c for b in ("결제", "구매", "주문", "충전"))
+    assert sum(s["op"] == "open_url" for s in sk["steps"]) == 4
+    assert sk["guards"]["dry_run_default"] is True
+    fb = FakeBackend()
+    r = skill_runner.run_skill("attendance_sites_click", backend=fb)
+    assert r.get("dry_run") and fb.log == []
+    r = skill_runner.run_skill("attendance_sites_click", {"claim_label": "구매하기"}, backend=fb)
+    assert not r["ok"] and fb.log == []
+    import json as _j
+    assert all(_j.loads(l)["domain"] == "gui_infra" for l in ev.read_text(encoding="utf-8").splitlines())

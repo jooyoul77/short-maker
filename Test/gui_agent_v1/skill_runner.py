@@ -16,7 +16,7 @@ EVENTS = LOGS / "process_events.jsonl"
 
 def log_event(**kw):
     EVENTS.parent.mkdir(exist_ok=True)
-    kw = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), **kw}
+    kw = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "domain": "gui_infra", **kw}
     with EVENTS.open("a", encoding="utf-8") as f:
         f.write(json.dumps(kw, ensure_ascii=False) + "\n")
 
