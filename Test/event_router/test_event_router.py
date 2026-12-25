@@ -1,0 +1,87 @@
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parent))
+import event_router as er  # noqa: E402
+
+
+def ev(**kw):
+    base = {"event_id": "e1", "ts": "2026-12-25T10:00:00", "source": "worker", "type": "info",
+            "task_id": "t1", "summary_3lines": ["a", "b"], "artifacts": [], "suggested_next": ""}
+    base.update(kw)
+    return base
+
+
+def test_valid():
+    assert er.validate_event(ev())["event_id"] == "e1"
+
+
+@pytest.mark.parametrize("bad", [
+    {"event_id": ""}, {"type": "weird"}, {"summary_3lines": ["1", "2", "3", "4"]},
+    {"artifacts": "x"}, {"ts": "yesterday"}, {"suggested_next": 3},
+])
+def test_invalid(bad):
+    with pytest.raises(er.SchemaError):
+        er.validate_event(ev(**bad))
+
+
+def test_missing_key():
+    e = ev()
+    del e["source"]
+    with pytest.raises(er.SchemaError):
+        er.validate_event(e)
+
+
+def test_dedup_per_adapter(tmp_path):
+    calls = []
+    ok = lambda e, t: (calls.append("a"), {"ok": True})[1]
+    bad = lambda e, t: {"ok": False, "error": "x"}
+    dp = tmp_path / "d.json"
+    r1 = er.dispatch(ev(), {"a": ok, "b": bad}, dp)
+    assert r1["results"]["a"]["ok"] and not r1["results"]["b"]["ok"]
+    r2 = er.dispatch(ev(), {"a": ok, "b": bad}, dp)
+    assert r2["results"]["a"]["error"] == "duplicate" and calls == ["a"]
+    assert json.loads(dp.read_text())["e1"] == ["a"]  # 실패한 b 는 재시도 가능
+
+
+def test_adapter_exception_isolated(tmp_path):
+    def boom(e, t):
+        raise RuntimeError("x")
+    r = er.dispatch(ev(), {"boom": boom, "ok": lambda e, t: {"ok": True}}, tmp_path / "d.json")
+    assert r["results"]["ok"]["ok"] and r["results"]["boom"]["error"] == "RuntimeError"
+
+
+def test_done_artifacts(tmp_path):
+    f = tmp_path / "x.mp4"
+    f.write_bytes(b"abc")
+    assert er.first_judgement(ev(type="done", artifacts=[str(f)]))["verdict"] == "PASS"
+    assert er.first_judgement(ev(type="done", artifacts=[str(tmp_path / "no.mp4")]))["verdict"] == "FAIL"
+    empty = tmp_path / "e.mp4"
+    empty.write_bytes(b"")
+    assert er.first_judgement(ev(type="done", artifacts=[str(empty)]))["verdict"] == "FAIL"
+
+
+@pytest.mark.parametrize("msg,tag", [
+    (["Connection timed out"], "retryable_local"),
+    (["유튜브 로그인 풀림"], "need_human"),
+    (["Traceback KeyError foo"], "need_claude"),
+])
+def test_triage(msg, tag):
+    assert er.first_judgement(ev(type="error", summary_3lines=msg))["tag"] == tag
+
+
+def test_stuck_unknown_needs_claude():
+    assert er.first_judgement(ev(type="stuck", summary_3lines=["멈춤"]))["tag"] == "need_claude"
+
+
+def test_pickle_disabled_without_env(monkeypatch):
+    monkeypatch.delenv("PICKLE_WEBHOOK_URL", raising=False)
+    r = er.pickle_webhook_adapter(ev(), "t")
+    assert r["skipped"] and not r["ok"]
+
+
+def test_smoke_event_valid():
+    assert er.validate_event(er.smoke_event())["event_id"] == "smoke_20261225_001"
