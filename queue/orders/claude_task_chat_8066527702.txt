@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #8066527702에서 접수)
+
+[최우선]  **보조 안드로이드 폰 `USB` 연결 완료 — `adb` 세팅 점검 및 읽기 전용 스모크** (주열님 요청: *"핸드폰 연결해놨어.. 다이브가 셋팅을 점검하게 해줘"*, `docs/mobile_agent_setup.md` 참조)
+
+- **점검 순서**:
+  1. **`adb` 설치 확인** (`adb version`, 없으면 `winget install Google.PlatformTools` 등 공식 도구로 설치).
+  2. **`adb devices -l` 인식 확인**:
+     - **`device` 연결됨**: Android 버전, 모델명, 해상도, 배터리, `screencap` 읽기 전용 스크린샷 1장(`Test/mobile_agent/smoke_screen.png`)만 확인.
+     - **`unauthorized`**: 폰 화면의 **`USB 디버깅 허용` 팝업 승인 필요** 안내 (우회 금지).
+     - **미인식**: Windows 장치관리자/케이블/개발자 옵션 USB 디버깅 체크 포인트 3줄 보고.
+  3. **`docs/mobile_agent_setup.md`** 체크리스트 대비 완료/남은 항목 1표 요약 (UI 자동화 도구 등 아직 미설치면 설치 전 보고만).
+- **금지 (안전선)**: **앱 실행/클릭/결제/로그인/설정 변경/초기화 절대 금지** (순수 연결·읽기 전용 점검만!).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
