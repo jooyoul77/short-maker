@@ -1,0 +1,23 @@
+# Blender 실사 프리셋 (apt_living_v4 · weathering_alley_v3 통과 수치)
+Blender 5.2.6 · Cycles · OptiX. 스크립트: `scripts/mbuild_apt_living_real_v4.py`(실내), `scripts/weathering_alley_v3.py`(야외 웨더링). 1초 재사용 = 이 파일의 상수만 복사.
+
+## 렌더·색
+- Cycles 256spp(실내)/125spp(야외), `max_bounces` 12/6, adaptive threshold 0.005, GPU OPTIX.
+- OIDN: `denoiser=OPENIMAGEDENOISE`, `denoising_input_passes=RGB_ALBEDO_NORMAL`, `denoising_prefilter=ACCURATE`, `denoising_use_gpu=True`.
+- 뷰: `AgX` + Look `AgX - Base Contrast`, 노출 = 라이트모드값 −0.15. (5.x 는 Look 이름이 없을 수 있음 → 곡선 폴백)
+- 출력: 2560×1440 PNG 16bit, compression 15.
+
+## 조명(실내 낮)
+- 벽·천장 알베도 ×0.72 (Mix MULTIPLY 노드), 햇빛(SUN) energy ×2.2 → 창가 명암 대비.
+- 접촉 AO: 모든 Principled 재질의 Base Color 에 `ShaderNodeAmbientOcclusion`(Distance 0.35, samples 8) 을 Mix 0.8 로 곱함. 발광·반투명 재질은 제외.
+
+## Compositor (5.2 API)
+- RGB Curves(합성) 점: (0.22,0.17)(0.5,0.49)(0.78,0.83).
+- Glare 는 속성이 아니라 **입력 소켓**: `inputs["Type"]='Fog Glow'`, Quality 'High', Threshold 1.0, Strength 0.18, Size 0.55.
+- 그레인: `CompositorNodeTexture` 는 5.2 에 없음 → `ShaderNodeTexNoise`(Scale 900, Detail 0) → `ShaderNodeMix` OVERLAY Factor 0.06.
+- 노드 그룹은 `sc.compositing_node_group` (구 `node_tree` 아님).
+
+## 웨더링 바닥(야외)
+- 바닥 알베도 틴트 0.11 (v2 0.38). 3단 마스크: Wet Edge(어둡게 ×0.42, 노이즈 0.30~0.46) → 젖은 콘크리트(Rough 0.45, 0.44~0.54) → 웅덩이(Rough 0.07, 0.60~0.63, 색 0.02/0.028/0.034).
+- **바닥에는 Sheen 주지 않는다**(이끼 시인이 스침각에서 흰 번짐을 만듦 — 바닥이 하얗게 날아간 원인).
+- 한계: 끝이 밝은 하늘이면 웅덩이/젖은 면 반사가 흰색이 됨 → 하늘 쪽 world Strength 를 낮추거나 골목 끝에 어두운 구조물 추가 필요(다음 개선).
