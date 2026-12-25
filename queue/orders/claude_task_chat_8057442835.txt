@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #8057442835에서 접수)
+
+**`MPFB2` (`CC0/CC-BY`) 격리 설치 + 기본 캐릭터·`GEM-X` 리타게팅 연동 점검 (`3/3`)** (주열님 지시: *“다 넣어줘 병렬로”*, `Test/blender_game_stack/mpfb2/`)
+
+- 저장소/확장: `makehumancommunity/mpfb2` (`GPL-3.0` + 에셋 `CC0/CC-BY`, Blender `4.2+`).
+- 격리 설치 + 기본 캐릭터 1체(`Rigify` 또는 Mixamo 호환 리그) 헤드리스 생성 + **스틸 1장(`D:\shorts_preview\blender_game_stack\mpfb2_char.png`)**.
+- 이미 설치된 `D:\RGBMoCap\GEM-X` 출력(`FBX`/`BVH`)을 `MPFB2` 캐릭터에 붙이는 **리타게팅 연결 절차 1장(`docs/mpfb2_gemx_retarget.md`)** 작성.
+- 비상업 가중치(`SMPL-X` 등) 다운로드 금지. `logs/process_events.jsonl` (`domain: blender`) 기록. `Prod`·발행 큐 수정 금지.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
