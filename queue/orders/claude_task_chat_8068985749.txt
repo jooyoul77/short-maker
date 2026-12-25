@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #8068985749에서 접수)
+
+[최우선]  **`adb` 재연결 확인 → USB + Wi-Fi 무선 풀테스트 즉시 실행** (주열님: *"다시"*, `#8068888676` 후속)
+
+- **`adb.exe` 확정 경로**: `C:\Users\ohjoo\AppData\Local\Microsoft\WinGet\Packages\Google.PlatformTools_Microsoft.Winget.Source_8wekyb3d8bbwe\platform-tools\adb.exe`
+- **할 일 (안전 읽기 전용 + 키/무선 검증만, 결제·은행·메신저·앱 삭제 금지)**:
+  1. `devices -l` 확인 (`device` 뜨면 즉시 아래 진행, 비어 있으면 정직하게 중단).
+  2. **USB 풀체크**: 모델·Android 버전·해상도·배터리 · `screencap`(`Test/mobile_agent/usb_home.png`) · `uiautomator dump` 파싱 확인.
+  3. **Wi-Fi 무선 전환**: `shell ip addr show wlan0` → `tcpip 5555` → `connect <IP>:5555` → 무선(`-s <IP>:5555`)으로 `wm size` + `screencap` 1장 검증.
+  4. `docs/reports/adb_full_test_20261225.md` + **텔레그램 3줄 요약** 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
