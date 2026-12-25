@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #8055627081에서 접수)
+
+**`infra-tech-kr.blogspot.com` IT·백업·GitHub 오픈소스 초안 3편 일괄 준비** (주열님 승인 · **미발행 초안만**)
+
+- **구성 (`#8053668324` · `#8053682549` 기준, 회사 실서버명·IP 절대 제외)**:
+  1. **백업/DR 실무**: `UrBackup` · `Bareos+ReaR` 체크리스트·장애 복구 팁 1편
+  2. **GitHub 오픈소스 1선 #1**: `headroomlabs-ai/headroom` 또는 `microsoft/markitdown` 실사용 예제 1편
+  3. **GitHub 오픈소스 1선 #2**: `NomaDamas/k-skill` (`korean-humanizer`) 등 실무 도구 1편
+- **규칙**: `facts_empty` 방지(공식 GitHub/문서 URL·실제 수치/버전 확인, 검증된 관련 유튜브 영상 링크 1개 포함, `korean-humanizer` 톤) → **미발행 초안 파일만 저장**, 절대 자동 발행·게시 금지.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
