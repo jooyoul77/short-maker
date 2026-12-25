@@ -1,0 +1,9 @@
+{
+ "schema": "approval_v1",
+ "id": "livingpick_youtube_living_winix_dryer_v4",
+ "owner": "ohjooyoul",
+ "approved_at": "2026-12-25T23:33:32",
+ "ttl_hours": 24,
+ "entry_digest": "3d11710a161c2c00697db602550e9279b6e412cca76edbc9da6f4b7c7b769bc8",
+ "approval_sha256": "f528ef06b88ce8ca95248667e1df9be7f1cb39b5aa4592e2d7f7471a5b81370f"
+}

@@ -1,0 +1,9 @@
+{
+ "schema": "approval_v1",
+ "id": "econ_youtube_econ_jp_defense_20261225_v4c",
+ "owner": "ohjooyoul",
+ "approved_at": "2026-12-25T23:32:32",
+ "ttl_hours": 24,
+ "entry_digest": "872e48ea3158e2dd3a4a3d967112904d0cdba18a33d879a2c07f246e1e29a596",
+ "approval_sha256": "b6594cada103ed3e3ba7276fbc04d1fbb106026e058b7fc60aad9315f47c2918"
+}
