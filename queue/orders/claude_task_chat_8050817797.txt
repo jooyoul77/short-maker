@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #8050817797에서 접수)
+
+**워커 콘솔 창 숨김 실행 옵션 준비 (`pythonw.exe` / `-WindowStyle Hidden` + 로그 파일 리다이렉트 · 현재 워커 재기동 금지!)**
+
+주열님 합의: *"내부로 들어가면 좋겠어"* → *"네"*
+
+1. `studio.worker --bridge` · `scripts/github_chat_worker.py` 실행 스크립트(`.bat` / `.ps1`)에 **콘솔 창 없이 백그라운드 실행(`-WindowStyle Hidden` / `pythonw.exe`) + 표준출력·에러 로그 파일(`logs/worker.log`, `logs/chat_worker.log`) 저장** 옵션 추가 *(다음 재기동부터 적용 — 지금 실행 중인 `pid 29552`는 절대 건드리지 말 것!)*. 
+2. 완료 시 새 실행 1줄 명령어 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
