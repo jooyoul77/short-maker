@@ -100,6 +100,12 @@ def measure(scene=None, tol_mm: float = 10.0, eps: float = 0.05) -> dict:
                     blocked.append({"subject": o.name, "blocker": hit.name, "at_m": round((loc - origin).length, 3)})
         m["camera"] = cam.name
     m["camera_blocked"] = blocked
+    # no_substitution 근거: 켜진 애드온/확장 이름, PIL 후처리 선언(씬 커스텀 속성 pil_post)
+    try:
+        m["addons"] = sorted(bpy.context.preferences.addons.keys())
+    except Exception:
+        m["addons"] = []
+    m["pil_post"] = bool(scene.get("pil_post", False))
     return m
 
 

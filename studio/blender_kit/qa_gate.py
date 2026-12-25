@@ -5,7 +5,10 @@
 QA 원칙: 자동 코드 수정·재렌더 금지. 불합격이면 원인 1줄+스틸만 logs/process_events.jsonl(domain=blender)에 남기고 중단·보고.
 
 CLI:
-  python -m studio.blender_kit.qa_gate run  씬.blend 스틸.png [--task ID]
+  python -m studio.blender_kit.qa_gate run  씬.blend 스틸.png [--task ID] [--ref 원작.png]
+        [--require-addon 이름 ...] [--no-pil-post]
+        --ref: 원작 vs 결과 나란히 `_compare.png` 생성 + 비전 1회 대조(대용 도형/다른 형태/질감 미구현 → FAIL)
+        --require-addon/--no-pil-post: 미충족 시 즉시 FAIL(blocked) — "완료+한계 기재" 금지(no_substitution)
   python -m studio.blender_kit.qa_gate smoke
 """
 from __future__ import annotations
@@ -93,17 +96,67 @@ def check_still(img, acc: dict | None = None, ask_fn=judge.ask, require_vision: 
     return fails
 
 
+REF_PROMPT = """Left half = REFERENCE (original final shot). Right half = MY RESULT. Compare 1:1.
+FAIL if the result is a clearly different shape/character, uses a stand-in primitive (sphere/cube) instead of the real subject,
+or lacks the reference's main texture/material. Minor lighting/angle differences are OK.
+Reply JSON only: {"verdict":"PASS|FAIL","defect":"ref_mismatch|none","note":"one short line"}"""
+
+
+def check_addons(m: dict, require_addons=(), no_pil_post: bool = False) -> list[tuple[str, str]]:
+    """no_substitution: 지시한 애드온 미사용·PIL 후처리 땜빵이면 FAIL(blocked). 확인 불가도 통과로 속이지 않는다."""
+    fails = []
+    have = [a.lower() for a in m.get("addons", [])]
+    for need in require_addons:
+        if not any(need.lower() in a for a in have):
+            fails.append(("shortcut_substitution", f"필수 도구 미사용: {need} 가 켜진 애드온 목록에 없음(대체 금지, blocked)"))
+    if no_pil_post and m.get("pil_post"):
+        fails.append(("shortcut_substitution", "PIL 후처리 땜빵 감지(pil_post) — Blender 내부 컴포지팅만 허용"))
+    return fails
+
+
+def make_compare(ref, still, out: Path | None = None) -> Path:
+    """원작(좌) | 결과(우) 나란히 붙인 비교시트."""
+    from PIL import Image
+    a, b = Image.open(ref).convert("RGB"), Image.open(still).convert("RGB")
+    h = min(a.height, b.height, 720)
+    a = a.resize((max(1, round(a.width * h / a.height)), h)); b = b.resize((max(1, round(b.width * h / b.height)), h))
+    sheet = Image.new("RGB", (a.width + b.width + 8, h), (255, 255, 255))
+    sheet.paste(a, (0, 0)); sheet.paste(b, (a.width + 8, 0))
+    out = Path(out) if out else Path(still).with_name(Path(still).stem + "_compare.png")
+    sheet.save(out)
+    return out
+
+
+def check_ref(ref, still, ask_fn=judge.ask, require_vision: bool = True) -> tuple[list[tuple[str, str]], Path]:
+    sheet = make_compare(ref, still)
+    rep = judge.judge_image(sheet, ask_fn=ask_fn, prompt=REF_PROMPT, models=judge.MODELS[:1] if ask_fn is judge.ask else judge.MODELS)
+    v = rep["verdict"]
+    if v == "FAIL":
+        return [("ref_mismatch", f"원작 대조 FAIL: {str(rep.get('report', {}).get('note', ''))[:80]}")], sheet
+    if v == "ERROR" and require_vision:
+        return [("vision_unavailable", "원작 대조 비전 판정 불가 — 통과로 처리하지 않음")], sheet
+    return [], sheet
+
+
 def run_gate(blend, still, task_id: str = "", measured: dict | None = None, ask_fn=judge.ask,
-             blender: str = BLENDER, log: Path = LOG, require_vision: bool = True) -> dict:
+             blender: str = BLENDER, log: Path = LOG, require_vision: bool = True,
+             ref=None, require_addons=(), no_pil_post: bool = False) -> dict:
     """1단 → 2단. 불합격이면 원인 1줄+스틸을 기록하고 즉시 중단(자동 수정·재렌더 없음)."""
     fails = []
     m = measured if measured is not None else measure_blend(blend, blender)
+    fails += check_addons(m, require_addons, no_pil_post)
     fails += check_numeric(m)
     stage = "numeric" if fails else "vision"
+    sheet = None
     if not fails:   # 1단 실패면 비전 호출 생략(비용·시간 절약)
         fails += check_still(still, ask_fn=ask_fn, require_vision=require_vision)
+        if ref and not fails:
+            rf, sheet = check_ref(ref, still, ask_fn=ask_fn, require_vision=require_vision)
+            fails += rf
     res = {"pass": not fails, "stage": stage if fails else "all", "fails": [f[1] for f in fails],
            "codes": [f[0] for f in fails], "measure": m}
+    if sheet:
+        res["compare"] = str(sheet)
     if fails:
         kept = still
         try:
@@ -142,6 +195,8 @@ if __name__ == "__main__":
     if a[:1] == ["smoke"]:
         res = smoke(use_vision="--no-vision" not in a); print(json.dumps(res, ensure_ascii=False, indent=2)); sys.exit(0 if res["ok"] else 1)
     if a[:1] == ["run"] and len(a) >= 3:
-        tid = a[a.index("--task") + 1] if "--task" in a else ""
-        res = run_gate(a[1], a[2], task_id=tid); res.pop("measure"); print(json.dumps(res, ensure_ascii=False, indent=2)); sys.exit(0 if res["pass"] else 2)
+        g = lambda k: a[a.index(k) + 1] if k in a else ""
+        reqs = [a[i + 1] for i, x in enumerate(a) if x == "--require-addon" and i + 1 < len(a)]
+        res = run_gate(a[1], a[2], task_id=g("--task"), ref=g("--ref") or None, require_addons=reqs,
+                       no_pil_post="--no-pil-post" in a); res.pop("measure"); print(json.dumps(res, ensure_ascii=False, indent=2)); sys.exit(0 if res["pass"] else 2)
     print(__doc__); sys.exit(64)

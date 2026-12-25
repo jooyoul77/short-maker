@@ -75,3 +75,25 @@ def test_extension_registry():
     assert [e["id"] for e in ext.list_ext("character")] == ["mpfb2"]
     assert ext.get("maptocity")["attribution"].startswith("© OpenStreetMap")
     assert ext.verify() == []
+
+
+def test_qa_gate_no_substitution_and_ref(tmp_path):
+    from PIL import Image
+    from studio.blender_kit import qa_gate
+    m = {"levitation": [], "no_support": [], "rigs": [], "characters_without_rig": [], "camera": "C", "camera_blocked": [],
+         "addons": ["bl_ext.user_default.open_painter"], "pil_post": False}
+    assert qa_gate.check_addons(m, ["open_painter"], True) == []
+    assert qa_gate.check_addons(dict(m, addons=[]), ["open_painter"])[0][0] == "shortcut_substitution"
+    assert qa_gate.check_addons(dict(m, pil_post=True), (), True)[0][0] == "shortcut_substitution"
+    assert qa_gate.check_addons({}, ["open_painter"])[0][0] == "shortcut_substitution"   # 확인 불가 = 통과 아님
+    ref = tmp_path / "r.png"; Image.new("RGB", (40, 30), (20, 160, 40)).save(ref)
+    img = tmp_path / "s.png"; Image.new("RGB", (32, 32), (120, 110, 100)).save(img)
+    ok = lambda mo, i, prompt=None: ('{"verdict":"PASS","defect":"none","note":""}', 0.0)
+    bad = lambda mo, i, prompt=None: (('{"verdict":"FAIL","defect":"ref_mismatch","note":"sphere stand-in"}' if "REFERENCE" in (prompt or "")
+                                       else '{"verdict":"PASS","defect":"none","note":""}'), 0.0)
+    r = qa_gate.run_gate("x.blend", img, measured=m, ask_fn=ok, log=tmp_path / "e.jsonl", ref=ref, require_addons=["open_painter"])
+    assert r["pass"] and Path(r["compare"]).exists()
+    r = qa_gate.run_gate("x.blend", img, measured=m, ask_fn=bad, log=tmp_path / "e2.jsonl", ref=ref)
+    assert not r["pass"] and "ref_mismatch" in r["codes"]
+    r = qa_gate.run_gate("x.blend", img, measured=dict(m, addons=[]), ask_fn=ok, log=tmp_path / "e3.jsonl", require_addons=["open_painter"])
+    assert not r["pass"] and r["codes"] == ["shortcut_substitution"]

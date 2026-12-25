@@ -65,3 +65,8 @@ Principled BSDF 하나로 물을 만든다(웅덩이 마스크 `pm` 안에서만
 | 4 검증 | 스키마 → 가드 → 2단 QA | 위 "방법론 4종" + `qa_gate`(수치→스틸 심판) | `schema.has_socket` → `guard.check_scene` → `qa_gate` |
 
 주의: GPL 코드(MPFB2·Grit·Open Painter)는 애드온 배포 시에만 영향. 외부 공개 발행은 별도 1탭 컨펌.
+
+## 영구 규칙: 지름길·대체 금지 & 원작 1:1 대조 (주열님 승인 2026-12-25, #8060722476 `Froggie` 재발 방지)
+1. **`no_substitution`**: 지시한 도구·에셋·노드(`Open Painter`, 실제 캐릭터/소품, Blender 내부 컴포지팅)를 임의로 대체(`구체 대용`, `PIL 후처리`, `Noise Texture` 땜빵)하지 않는다. 막히면 **"완료 + 한계 기재" 금지 → `FAIL(blocked)` 로 즉시 중단·보고**(reason_code `shortcut_substitution`).
+2. **`ref_compare_required`**: 참고 영상/사진이 있는 작업은 **원작 최종 컷 1장 vs 내 결과물**을 나란히 붙인 비교시트(`_compare.png`)를 반드시 만든다. 스틸 단독 발송 금지. 불일치는 `ref_mismatch`.
+3. 게이트: `python -m studio.blender_kit.qa_gate run 씬.blend 스틸.png --ref 원작.png --require-addon open_painter --no-pil-post`. 기록은 `logs/process_events.jsonl`(`domain: blender`). 씬에서 PIL 후처리를 썼다면 씬 커스텀 속성 `pil_post=True` 로 선언한다(숨기면 규칙 위반).
