@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #8061135349에서 접수)
+
+**`Blender 8단계` 체크포인트 도입 + `Froggie` `1단계(blockout)`만 실행** (주열님 승인: *"이렇게 하자 아니 해보자"*, 참조: `https://youtube.com/shorts/TvzE3Y4-q_Q`)
+
+1. **영구 규칙 추가 (`docs/skills/blender_photoreal_preset.md`)**:
+   - 모든 신규 3D 씬은 **`1.blockout → 2.model → 3.color → 4.texture → 5.materials → 6.sky → 7.sun → 8.air`** 8단계로 분리.
+   - **단계마다 스틸 1장 텔레그램 발송(3줄 설명 포함) → 주열님 OK 전엔 다음 단계 진입 금지.**
+2. **`Froggie` `1단계(blockout)`만 실행** (`Test/blender_froggie_8step/`):
+   - **`2~8단계`(색·질감·비·조명·개구리 디테일·`PIL`) 절대 금지!**
+   - `#8060937565`에서 확보한 **원작 최종 구도 프레임** 기준으로, 단순 박스로 **통나무 · 잎들 · 꽃 · 개구리 자리 · 카메라 구도**만 잡음.
+   - **원작 샷 vs `blockout` 나란히 1장** (`D:\shorts_preview\blender_froggie_8step\01_blockout_compare.png`) 생성 → 텔레그램 발송 후 **즉시 정지** *(3줄 설명 캡션 필수)*.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
