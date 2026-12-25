@@ -194,6 +194,38 @@ def test_approve_refuses_without_tty(env, capsys, monkeypatch):
     assert ap.main(["approve"]) == ap.EXIT_DENIED
 
 
+def test_littly_edit_bundle_and_dry_run(env, tmp_path, monkeypatch):
+    img = tmp_path / "t.jpg"
+    img.write_bytes(b"jpg")
+    assert "littly_edit" in ap.KINDS
+    for bad in (dict(number=None, price=1, image_file=img), dict(number=35, price=0, image_file=img),
+                dict(number=35, price=1, image_file=tmp_path / "no.jpg")):
+        e, why = ap.enqueue("littly_edit", **bad)
+        assert e is None and why
+    e, why = ap.enqueue("littly_edit", number=35, price=12900, image_file=img, source="coupang 8090724268")
+    assert not why and e["require_image"] and e["number"] == 35
+    cmd = ap.littly_cmd(e)
+    assert "--require-image" in cmd and cmd[cmd.index("--edit") + 1] == "35" and "--price" in cmd
+    assert ap.verify(e)  # 승인 없음 → 거부
+    ap.write_approval(e, "ohjooyoul")
+    assert ap.verify(e) == []
+    img.write_bytes(b"swapped")
+    assert any("변경" in w for w in ap.verify(e))
+    img.write_bytes(b"jpg")
+
+
+def test_littly_exec_sets_verify_pending(env, tmp_path):
+    img = tmp_path / "t.jpg"
+    img.write_bytes(b"jpg")
+    e, _ = ap.enqueue("littly_edit", number=35, price=12900, image_file=img)
+
+    class R:
+        returncode = 0
+
+    rec = ap.exec_littly(e, runner=lambda *a, **k: R(), runs_dir=tmp_path / "r")
+    assert rec["stage"] == "synced" and rec["verify_pending"]
+
+
 def test_run_dry_run_makes_no_calls(env, monkeypatch):
     e, _ = mk(env)
     ap.write_approval(e, "ohjooyoul")

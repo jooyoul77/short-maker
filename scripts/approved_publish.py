@@ -10,6 +10,8 @@
   4) run --due: econ_youtube 는 일부 공개(unlisted) 업로드 → 1시간 후 공개(public) 전환을 같은 승인으로 처리.
 
 econ_youtube : 일부 공개 → +1h 공개, AI 라벨=yes, 재생목록, 챕터(설명 0:00…), 고정댓글(메타의 [고정댓글]).
+littly_edit  : 리틀리(litt.ly/livingpick26) 블록 `[번호]` 의 가격·썸네일 수정(`scripts/littly_sync.py --edit`). 번호·가격·썸네일 파일 묶음,
+               썸네일은 `--require-image`(업로드 실패 시 중단). 실행 후 S10+ 실기기 재캡처 검증 대기(`verify_pending`)로 남긴다.
 blogger      : infra-tech-kr.blogspot.com 에 발행 후 blog_auto `ledger.jsonl` 에 동기화.
 
 종료 코드: 0 정상(계획 포함) · 1 실패 · 3 거부(승인·QA·TTL 위반)
@@ -31,7 +33,7 @@ if str(ROOT) not in sys.path:
 
 BASE = ROOT / "state" / "approved_publish"
 QUEUE, APPROVALS, RUNS = BASE / "queue", BASE / "approvals", BASE / "runs"
-KINDS = ("econ_youtube", "livingpick_youtube", "blogger")
+KINDS = ("econ_youtube", "livingpick_youtube", "blogger", "littly_edit")
 YT_KINDS = ("econ_youtube", "livingpick_youtube")
 ALLOWED_OWNERS = ("ohjooyoul", "주열")
 TTL_HOURS = 24
@@ -214,12 +216,17 @@ def make_id(kind: str, key: str) -> str:
 
 
 def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=None, slot=None, day=None,
+            number=None, price=None, image_file=None, source=None,
             jitter=None, audio=None, queue_dir: Path | None = None) -> tuple[dict | None, list[str]]:
     qd = queue_dir or QUEUE
     if kind not in KINDS:
         return None, [f"지원하지 않는 종류: {kind}"]
     problems: list[str] = []
-    if kind in YT_KINDS:
+    if kind == "littly_edit":
+        entry, problems = littly_entry(number, price, image_file, source)
+        if problems:
+            return None, problems
+    elif kind in YT_KINDS:
         v, m = Path(video or ""), Path(meta or "")
         if not v.is_file():
             return None, [f"영상 없음: {v}"]
@@ -265,6 +272,35 @@ def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=N
     return entry, []
 
 
+def littly_entry(number, price, image_file, source=None) -> tuple[dict | None, list[str]]:
+    """littly_edit 큐 항목. 번호(1~999)·가격(양의 정수)·썸네일 파일(실재) 필수. 이미지는 항상 require_image."""
+    problems: list[str] = []
+    try:
+        n = int(number)
+        if not 1 <= n <= 999:
+            problems.append("번호는 1~999")
+    except (TypeError, ValueError):
+        n = 0
+        problems.append("번호 필요(--number)")
+    try:
+        pr = int(price)
+        if pr <= 0:
+            problems.append("가격은 양수")
+    except (TypeError, ValueError):
+        pr = 0
+        problems.append("가격 필요(--price, 실측가)")
+    img = Path(image_file or "")
+    if not img.is_file():
+        problems.append(f"썸네일 파일 없음: {img}")
+    if problems:
+        return None, problems
+    entry = {"schema": "approved_publish_v1", "id": make_id("littly_edit", f"{n:02d}"), "kind": "littly_edit",
+             "number": n, "price": pr, "image_file": str(img.resolve()), "image_sha256": sha256_file(img),
+             "require_image": True, "price_source": str(source or ""), "verify": "S10+ 실기기 재캡처",
+             "qa": {"qa_pass": True, "problems": [], "checked_at": now().strftime(FMT)}}
+    return entry, []
+
+
 def approval_path(entry_id: str, approvals_dir: Path | None = None) -> Path:
     return (approvals_dir or APPROVALS) / f"{entry_id}.approval.json"
 
@@ -301,6 +337,7 @@ def verify(entry: dict, *, approvals_dir: Path | None = None, at: datetime | Non
     except (KeyError, ValueError):
         why.append("승인 시각 읽기 실패")
     files = ([("video", "video_sha256"), ("meta", "meta_sha256")] if entry["kind"] in YT_KINDS
+             else [("image_file", "image_sha256")] if entry["kind"] == "littly_edit"
              else [("manuscript_html", "html_sha256"), ("manuscript_md", "md_sha256")])
     for f, hk in files:
         p = Path(entry[f])
@@ -313,7 +350,9 @@ def verify(entry: dict, *, approvals_dir: Path | None = None, at: datetime | Non
         why.append("livingpick_youtube 는 '오늘의 리빙픽' 채널·전용 재생목록으로만 발행 가능")
     if not (entry.get("qa") or {}).get("qa_pass"):
         why.append("큐 등록 시 QA PASS 가 아님")
-    if recheck_qa and not why:
+    if entry["kind"] == "littly_edit" and not (entry.get("require_image") and int(entry.get("price") or 0) > 0):
+        why.append("littly_edit 는 가격>0 과 require_image 가 필요")
+    if recheck_qa and not why and entry["kind"] != "littly_edit":
         if entry["kind"] in YT_KINDS:
             q = qa_video(Path(entry["video"]), jitter=jitter, audio=audio)
         else:
@@ -404,7 +443,28 @@ def exec_blogger(entry: dict, *, publisher=None, runs_dir=None, ledger_path=None
     return rec
 
 
+def littly_cmd(entry: dict, *, dry_run: bool = False) -> list[str]:
+    cmd = [py(), str(ROOT / "scripts" / "littly_sync.py"), "--edit", str(entry["number"]),
+           "--price", str(entry["price"]), "--image-file", entry["image_file"], "--require-image"]
+    return cmd + (["--dry-run"] if dry_run else [])
+
+
+def exec_littly(entry: dict, *, runner=subprocess.run, runs_dir=None) -> dict:
+    rec = read_json(run_path(entry["id"], runs_dir), {}) or {}
+    if rec.get("stage") in ("synced", "verified"):
+        return {**rec, "note": "이미 반영됨"}
+    r = runner(littly_cmd(entry), cwd=str(ROOT), env=_env())
+    ok = r.returncode == 0
+    rec = {"id": entry["id"], "stage": "synced" if ok else "failed", "rc": r.returncode,
+           "verify_pending": "S10+ 실기기 재캡처" if ok else "", "at": now().strftime(FMT)}
+    write_json(run_path(entry["id"], runs_dir), rec)
+    return rec
+
+
 def plan_lines(entry: dict) -> list[str]:
+    if entry["kind"] == "littly_edit":
+        return [f"[계획] 리틀리 [{entry['number']:02d}] 가격 {entry['price']:,}원(실측: {entry.get('price_source') or '-'}) · "
+                f"썸네일 {Path(entry['image_file']).name} · require-image · 반영 후 S10+ 재캡처 검증"]
     if entry["kind"] in YT_KINDS:
         return [f"[계획] 유튜브 업로드 '{entry['channel']}' · 일부 공개 → {entry['public_after_h']}시간 뒤 공개 · AI 라벨=yes · "
                 f"재생목록 '{entry['playlist']}' · 챕터·고정댓글(메타) — {Path(entry['video']).name}"]
@@ -437,7 +497,7 @@ def cmd_run(args) -> int:
                 else:
                     print(f"[계획] {e['id']}: {rec.get('public_at')} 이후 공개 전환(--execute 시 실행)")
             continue
-        if rec.get("stage") in ("unlisted_done", "public_done", "published"):
+        if rec.get("stage") in ("unlisted_done", "public_done", "published", "synced", "verified"):
             print(f"{e['id']}: 이미 처리됨({rec['stage']})")
             continue
         why = verify(e)
@@ -450,7 +510,8 @@ def cmd_run(args) -> int:
         if not args.execute:
             print(f"{e['id']}: dry-run — 승인·QA·TTL 검증 통과, 발행하지 않음(실제 실행은 --execute)")
             continue
-        out = exec_econ(e) if e["kind"] in YT_KINDS else exec_blogger(e)
+        out = (exec_econ(e) if e["kind"] in YT_KINDS else exec_littly(e) if e["kind"] == "littly_edit"
+               else exec_blogger(e))
         print(f"{e['id']}: {out.get('stage')} {out.get('url', '')}")
         if out.get("stage") == "failed":
             rc = EXIT_FAIL
@@ -481,7 +542,8 @@ def cmd_approve(args) -> int:
 
 def cmd_enqueue(args) -> int:
     e, problems = enqueue(args.kind, video=args.video, meta=args.meta, manuscript_dir=args.manuscript_dir,
-                          playlist=args.playlist, slot=args.slot, day=args.day)
+                          playlist=args.playlist, slot=args.slot, day=args.day, number=args.number,
+                          price=args.price, image_file=args.image_file, source=args.source)
     if problems:
         print("큐 등록 거부:")
         for p in problems:
@@ -511,6 +573,10 @@ def main(argv=None) -> int:
     e.add_argument("--playlist")
     e.add_argument("--slot")
     e.add_argument("--day")
+    e.add_argument("--number", type=int, help="littly_edit: 상품 번호")
+    e.add_argument("--price", type=int, help="littly_edit: 실측 판매가")
+    e.add_argument("--image-file", help="littly_edit: 썸네일 파일(require-image)")
+    e.add_argument("--source", help="littly_edit: 가격 실측 출처(상품 ID·시각)")
     e.set_defaults(fn=cmd_enqueue)
     a = sub.add_parser("approve")
     a.add_argument("--id")
