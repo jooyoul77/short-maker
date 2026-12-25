@@ -25,6 +25,9 @@ RUG_T = 0.022                      # 카펫 두께 22mm
 RUG_BOX = ((-0.6, 0.85), (3.7, 2.0))   # (cx, cy), (w, d) — 안락의자·커피테이블 다리 전부 포함, 소파(y≥1.95)는 밖
 LAMP_K = (1.0, 0.66, 0.36)         # 2700K 부근
 AO2_DIST, AO2_MIX = 0.10, 0.85
+DL_CONE_DEG, DL_BLEND, DL_GAIN = 50, 0.45, 4.0
+SCONCES = ((-2.0, 2.77, 1), (-0.4, 2.77, 1), (0.9, 2.77, 1))   # (x, y, _) 북벽 스콘스 3개
+SCONCE_Z, SCONCE_W, SCONCE_CONE_DEG, SCONCE_BLEND = 1.75, 450, 55, 0.5
 PLACE_FIX = {"ArmChair_01": (-1.8, 0.42, RUG_T, 64, 1.0), "coffee_table_round_01": (-0.2, 0.95, RUG_T, 0, 0.68)}
 V.CAM.update(pos=(1.55, -1.75, 1.35), tgt=(-0.35, 1.5, 0.62))
 
@@ -60,7 +63,27 @@ def room_v5(k, light, tone, props):
     for sgn, name in ((1, "up"), (-1, "down")):
         sp = k.light('SPOT', (lamp_xy[0], lamp_xy[1], 1.5 + sgn * 0.14), 100, LAMP_K)
         sp.rotation_euler = (0 if sgn > 0 else math.pi, 0, 0); sp.data.spot_size = math.radians(110); sp.data.spot_blend = 1.0; sp.data.shadow_soft_size = 0.1
+    ceiling_wall_cones(k, bpy)
     return info
+
+
+def ceiling_wall_cones(k, bpy):
+    """천장 매입등·벽 스콘스 = 아래로 향한 실제 SPOT(2700K). 부채꼴 빛줄기·벽/바닥 스캘럽·감쇠가 보이게.
+    무방향 포인트 대신 원뿔(spot_size)+부드러운 가장자리(blend)+역제곱 감쇠. 발광 메시는 보조일 뿐, 빛은 SPOT 이 낸다."""
+    for o in bpy.data.objects:                                   # v2 다운라이트(z≈2.37) → 좁은 원뿔로 재조정
+        if o.type == 'LIGHT' and o.data.type == 'SPOT' and abs(o.location.z - 2.37) < 0.01:
+            o.data.color = LAMP_K; o.data.spot_size = math.radians(DL_CONE_DEG); o.data.spot_blend = DL_BLEND
+            o.data.energy *= DL_GAIN; o.data.shadow_soft_size = 0.03; o.rotation_euler = (0, 0, 0)   # 정확히 아래(-Z)
+    mat = k.mat("sconce_v5", (0.92, 0.9, 0.86), 0.45)
+    glow = k.mat("sconce_glow_v5", (1, 1, 1), 1, emit=LAMP_K, st=3.0)
+    for (x, y, wy) in SCONCES:                                   # 벽(y=±2.8)에 붙은 스콘스: 몸통+하향 개구부
+        sgn = 1 if y > 0 else -1
+        k.box((x, y, SCONCE_Z), (0.10, 0.05, 0.22), mat, 0.01)                  # 벽 마운트 몸통
+        k.cyl((x, y - sgn * 0.075, SCONCE_Z - 0.105), 0.045, 0.012, glow, v=24)     # 아래 개구부(발광 원판)
+        sp = k.light('SPOT', (x, y - sgn * 0.075, SCONCE_Z - 0.115), SCONCE_W, LAMP_K)
+        sp.rotation_euler = (0, 0, 0)                                           # 아래로
+        sp.data.spot_size = math.radians(SCONCE_CONE_DEG); sp.data.spot_blend = SCONCE_BLEND; sp.data.shadow_soft_size = 0.03
+        sp.data.use_custom_distance = False
 
 
 def apply_v5(sc):
