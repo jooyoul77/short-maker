@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #8053862662에서 접수)
+
+**`gui_agent_v2` (1/3) — 백그라운드 엔진 교체 (`UFO² UIA` 눈 + `Cua Driver` 손)**
+
+- **목적**: 기존 `SendInput`은 마우스·포커스를 빼앗음 → 이미 검증된 **`UFO² UIA`(`0.06초`·`VRAM 0`, `#8049416115`) + `Cua Driver 0.86`(`0.35초` 백그라운드 비간섭, `#8048939904`)**를 `Test/gui_agent_v1/`의 1순위 백엔드로 연결 *(안 되면 기존 `OmniParser` + `SendInput` 폴백)*.
+- **안전선**: 결제·계정 삭제·외부 전송·`owner TTY` 공개 발행 잠금 건드리지 말 것. 캡차·로그인 풀림·2단계 인증 시 즉시 중단.
+- **검증**: 계산기 또는 크롬 비활성 창 1건 백그라운드 클릭/읽기 스모크 + 기존 `gui_agent_v1` `7/7` 테스트 유지 + `process_events.jsonl` (`domain: gui_infra`, `status: change`/`ok`) 기록.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
