@@ -41,7 +41,7 @@ def subst(obj, params: dict):
     return obj
 
 
-def run_skill(name: str, overrides: dict | None = None, backend=None) -> dict:
+def run_skill(name: str, overrides: dict | None = None, backend=None, relocate_fn=None) -> dict:
     from action_backend import make_backend
     sk = load_skill(name)
     params = {**sk.get("params", {}), **(overrides or {})}
@@ -70,8 +70,18 @@ def run_skill(name: str, overrides: dict | None = None, backend=None) -> dict:
         except Exception as e:
             err = f"{type(e).__name__}: {e}"
             log_event(event="step_fail", skill=name, step=i, op=act.get("op"), error=err)
-            log_event(event="skill_end", skill=name, ok=False, sec=round(time.time() - t0, 1), tokens=0)
-            return {"ok": False, "step": i, "error": err}
+            from action_backend import SafetyStop
+            if isinstance(e, SafetyStop):  # 안전선 위반은 복구 대상 아님
+                log_event(event="skill_end", skill=name, ok=False, sec=round(time.time() - t0, 1), tokens=0)
+                return {"ok": False, "step": i, "error": err}
+            import recovery  # Agent S4 식 1회 자기 보정 → 재실패 시 중단·기록
+            rec = recovery.try_recover(name, i, act, err, be.execute, log_event, relocate_fn=relocate_fn,
+                                       skills_dir=SKILLS)
+            if not rec["ok"]:
+                log_event(event="skill_end", skill=name, ok=False, sec=round(time.time() - t0, 1), tokens=0)
+                return {"ok": False, "step": i, "error": err, "artifact": rec["artifact"],
+                        "reason_code": rec["reason_code"]}
+            res = rec["result"]
         log_event(event="step_ok", skill=name, step=i, op=act["op"], result=res)
     out = {"ok": True, "sec": round(time.time() - t0, 1), "params": params}
     log_event(event="skill_end", skill=name, ok=True, sec=out["sec"], tokens=0)
