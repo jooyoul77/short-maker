@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #8057725211에서 접수)
+
+**`발열 발난로 v2` 네이버 클립 `임시저장` 가동 테스트 (`naver_clip_safe_draft.json`)** (주열님 지시: *“네이버 클립도 가동하고”*)
+
+- **입력 영상**: 방금 유튜브 공개 완료된 `발열 발난로 v2` (`PD4WWj0PZyQ` 로컬 원본 `mp4`, 약 `28.6초`).
+- **실행 도구**: `Test/gui_agent_v1/skills/naver_clip_safe_draft.json` (평소 크롬 로그인 세션 사용, `never_click` 발행·공개 버튼 차단 유지).
+- **엄수**: **`임시저장`까지만** 진행 *(공개 발행 절대 금지)* · 캡차/2단계 인증/로그인 풀림 시 즉시 정지+스크린샷 보고.
+- **완료 보고**: 임시저장 완료 스크린샷(또는 막힌 단계/셀렉터 원인) + `logs/process_events.jsonl` (`domain: gui_infra` 또는 `youtube_livingpick`) 기록.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
