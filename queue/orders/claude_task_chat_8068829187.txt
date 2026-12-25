@@ -1,0 +1,17 @@
+# 작업 (GitHub 채팅방 댓글 #8068829187에서 접수)
+
+[최우선]  **`adb.exe` 전체 경로 직접 탐색 → 폰 연결 + 와이파이 IP + 스크린샷 재점검** (주열님: *"핸드폰 테스트해야지"*, `#8067560750` 후속)
+
+- **원인**: `#8067209319`에서 `winget`으로 `platform-tools 1.0.41`을 설치했으나 기존 워커 셸 `PATH`에 반영되지 않았음.
+- **실행 (읽기 전용, 변경/클릭 금지!)**:
+  1. PowerShell로 `adb.exe` 실제 경로 직접 검색:
+     `Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet" -Recurse -Filter adb.exe -EA SilentlyContinue | Select-Object -ExpandProperty FullName`
+     (없으면 `C:\Users\ohjoo\AppData\Local\Android`, `C:\platform-tools`, `D:\` 확인)
+  2. 찾은 **전체 경로로 직접 실행**:
+     - `<adb> devices -l` (`device` 인식 확인)
+     - 모델명, Android 버전, 해상도, 배터리
+     - **`<adb> shell ip addr show wlan0`** (와이파이 IP + 무선 연결 1줄 명령 보고)
+     - **`<adb> exec-out screencap -p > Test/mobile_agent/smoke_screen.png`** (읽기 전용 스크린샷 1장).
+  3. 정말 `adb.exe`가 없으면 **정직하게 중단 보고** (추측 금지).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
