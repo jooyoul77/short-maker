@@ -1,0 +1,15 @@
+# 작업 (GitHub 채팅방 댓글 #8071737790에서 접수)
+
+# lane: side
+ **`etoland` 일일적립 자동 수집기 + `bg_backend` 클릭 적립 실전 1회 (`2026-12-26`, `28원`)** (주열님 지시: `"여기를 정복하면됨"`, `"다이브로 하는거지.."`, `#8071727603` 후속)
+
+- **소스 URL**: `https://etoland.co.kr/hit/list?filter=latest&page=1&search_type=subject_content&search_keyword=%EC%A0%81%EB%A6%BD`
+  - 오늘 글 확인됨: **`https://etoland.co.kr/hit/hotdeal/view/2026-12-26-%EC%9D%BC%EC%9D%BC%EC%A0%81%EB%A6%BD-%ED%81%B4%EB%A6%AD-28%EC%9B%90-9689159`** (작성자 `수라도`).
+- **안전 규칙 (필수)**:
+  1. HTML 읽기 전용으로 **`*.naver.com` / `*.pay.naver.com` 공식 도메인 링크만** 추출 (외부 단축 URL·광고·리다이렉트·가입·결제 링크 `100%` 제외!).
+  2. 이미 클릭한 URL은 `dedup` 기록(중복 클릭 방지).
+  3. **`bg_backend`**(로그인 유지 크롬, 마우스·포커스 탈취 `0`)로 **`3~6초` 랜덤 대기** 후 클릭 → 열린 탭 자동 닫기.
+  4. **결제 · 구매 · 장바구니 · 본인인증 · 캡차/로그인 풀림** 감지 시 **재시도 `0회` 즉시 중단**!
+- **보고**: 추출된 공식 네이버 링크 수, 실제 클릭 완료 수, 포인트 변화(`+N원`), **`TG_TOPIC_OPS` 3줄 요약**! (성공 시 내일부터 정기 `cron`/스케줄로 묶기 쉽게 `tools/etoland_npay_collector.py`로 재사용 가능하게 저장)
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
