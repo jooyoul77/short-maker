@@ -1,0 +1,15 @@
+# 작업 (GitHub 채팅방 댓글 #8062990086에서 접수)
+
+**`nrslib/takt` (`MIT`) 듀얼 운영 파일럿 (`Test/takt_pilot/` 격리 · 내일 `12-26 09:00`까지 판정 보고)** (주열님 위임: *"듀얼로 운영해 보고 테스트 단계는 관여 안 할게. 잘 되면 넘긴다고 너네들이 결정해 줘. 내일 오전까지 해 봐. 버그 수정·자잘한 판단은 너가 해 보고"*)
+
+- **절대 안전선**:
+  - 기존 **`GitHub` 큐(`Prod`, `PID 35576`)는 절대 수정·중단 금지** (듀얼 병행 테스트).
+  - **`Test/takt_pilot/` 격리 경로에서만** 설치·실행. 유료 API 추가 호출·외부 발행·`owner TTY` 우회 절대 금지.
+- **실행 순서**:
+  1. **기존 대기 작업 완료 후** `nrslib/takt` Windows 설치·호환성 점검.
+  2. 우리 대표 흐름 1개만 YAML 이식 (`plan → implement → review → fix`, 단계 건너뛰기 금지·`worktree` 격리·최대 반복 상한 포함).
+  3. **동일한 작은 샘플 작업 `2건`**으로 **`기존 GitHub 워커` vs `takt YAML`** 비교 측정: ① 단계 누락/지름길 차단률 ② `50턴` 끊김 대응 ③ 로그/추적성 ④ 소요 시간·토큰 ⑤ 유지보수 난이도(Windows 호환 포함).
+  4. **자잘한 버그/경로 문제는 스스로 수정·재시도** (2회 실패 시 정직 기록 후 결론 반영).
+  5. **최종 판정 리포트 (`docs/reports/takt_dual_pilot_20261226.md`)**: **`승격(GO)` / `GitHub 유지(HOLD)` / `YAML 규칙만 흡수(HYBRID)`** 명확한 판정 + 근거 수치 5줄 + `logs/process_events.jsonl` (`domain: gui_infra`) 기록.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
