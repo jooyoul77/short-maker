@@ -1337,6 +1337,18 @@ def _emit(type_: str, name: str, lines: list[str], nxt: str = "") -> None:
         pass
 
 
+def _emit_start(name: str) -> None:
+    """작업 시작 알림(OPS 토픽) + 과거 실측 중앙값 기반 ETA 1줄. 실패해도 task 에 영향 없음."""
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        return
+    try:
+        sys.path.insert(0, str(ROOT / "tools"))
+        import task_eta
+        _emit("ops", name, [f"{name} 시작", task_eta.eta_line(name)])
+    except Exception:
+        pass
+
+
 def run_bounded(cmd, *, input_text: str = "", timeout: float = CLAUDE_TIMEOUT, warn_after: float | None = None,
                 on_warn=None, **popen_kw) -> subprocess.CompletedProcess:
     """클로드 자식 프로세스 실행 — 파이프 정체 방지(주열님 #93769).
@@ -2065,6 +2077,7 @@ def _process_task_impl(q: Path, f: Path, fh, light: bool = False, result: dict |
     result["executed"] = True
     log(f"=== 클로드 task 시작: {name} ===", fh)
     t0 = time.time()
+    _emit_start(name)
     res_log = done / f"{stamp}_{name}_result.log"
     pg = _NoProgress() if light else Progress(name, q)
     pg.update(0, "작업 지시서 접수")
