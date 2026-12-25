@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #8070349178에서 접수)
+
+[최우선]  **`approved_publish`에 `kind=littly_edit` 추가 + `[35] 위닉스` 읽기 전용 가격 확인·`enqueue`** (`#8070309923` 주열님 승인 완료!)
+
+- **가드 규칙 준수**: `tools/hard_rule_guard.py`는 **수정하지 않음**, `owner TTY` 우회 **금지**.
+- **할 일**:
+  1. `approved_publish.py`의 `KINDS`에 `littly_edit` 추가 (`번호`, `가격`, `썸네일 파일`, `require-image` 묶음 + 단위 테스트 추가).
+  2. 로그인 유지된 크롬 **CDP / 읽기 전용** 경로로 쿠팡 `8090724268` 현재가 실측 (클릭·구매·장바구니 금지, 캡차 발생 시 즉시 중단).
+  3. 실측가 + 썸네일(`assets/littly_thumbs/winix_HS3E400-NEK.jpg`) + `dry-run` 결과로 `[35]` **`littly_edit` `enqueue`** 등록 → 주열님 터미널용 `approve --id` **1줄 명령** 보고.
+  4. 승인 후에는 워커가 `littly_sync` 호출 + `S10+` 실기기 재캡처 검증까지 이어지도록 준비해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
