@@ -1,0 +1,102 @@
+{
+ "name": "blogger_draft_delete",
+ "goal": "Blogger 글 목록에서 지정 Post ID 1건만 초안 전환/삭제. blog_id·post_id·url 3중 일치 아니면 즉시 중단",
+ "params": {
+  "blog_id": "REQUIRED",
+  "post_id": "REQUIRED",
+  "expect_title": "REQUIRED",
+  "url": "https://www.blogger.com/blog/post/edit/${blog_id}/${post_id}",
+  "list_url": "https://www.blogger.com/blog/posts/${blog_id}",
+  "action_label": "초안으로 되돌리기"
+ },
+ "guards": {
+  "required": [
+   "blog_id",
+   "post_id",
+   "expect_title"
+  ],
+  "digits": [
+   "blog_id",
+   "post_id"
+  ],
+  "url_must_contain": [
+   "${blog_id}",
+   "${post_id}"
+  ],
+  "dry_run_default": true,
+  "action_label_in": [
+   "초안으로 되돌리기",
+   "삭제"
+  ]
+ },
+ "steps": [
+  {
+   "op": "open_url",
+   "url": "${url}"
+  },
+  {
+   "op": "wait_title",
+   "any": [
+    "Blogger",
+    "블로거"
+   ],
+   "none": [
+    "새 탭"
+   ],
+   "timeout": 40,
+   "settle": 3
+  },
+  {
+   "op": "require_focus",
+   "title": "Chrome"
+  },
+  {
+   "op": "bg_expect",
+   "title": "Chrome",
+   "any": [
+    "${expect_title}"
+   ]
+  },
+  {
+   "op": "open_url",
+   "url": "${list_url}"
+  },
+  {
+   "op": "wait_title",
+   "any": [
+    "Blogger",
+    "블로거"
+   ],
+   "timeout": 40,
+   "settle": 3
+  },
+  {
+   "op": "bg_expect",
+   "title": "Chrome",
+   "any": [
+    "${expect_title}"
+   ]
+  },
+  {
+   "op": "bg_click",
+   "title": "Chrome",
+   "name": "${expect_title}"
+  },
+  {
+   "op": "sleep",
+   "sec": 2
+  },
+  {
+   "op": "expect_title",
+   "any": [
+    "${expect_title}"
+   ]
+  },
+  {
+   "op": "bg_click",
+   "title": "Chrome",
+   "name": "${action_label}"
+  }
+ ],
+ "learned": "2026-12-25"
+}

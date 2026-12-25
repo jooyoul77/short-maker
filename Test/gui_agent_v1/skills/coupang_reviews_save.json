@@ -1,0 +1,28 @@
+{
+ "name": "coupang_reviews_save",
+ "goal": "쿠팡 상품 URL 열기 → 상품평 탭 클릭 → HTML 저장 (tools/extract_coupang_reviews.py 입력용)",
+ "params": {
+  "pid": "8422871636",
+  "url": "https://www.coupang.com/vp/products/${pid}",
+  "out": "D:\\shorts_preview\\reviews_${pid}.html"
+ },
+ "steps": [
+  {"op": "backup_existing", "path": "${out}"},
+  {"op": "open_url", "url": "${url}"},
+  {"op": "wait_title", "any": ["쿠팡", "coupang"], "none": ["새 탭"], "timeout": 40, "settle": 4},
+  {"op": "require_focus", "title": "Chrome"},
+  {"op": "bg_click", "title": "Chrome", "name": "상품평"},
+  {"op": "sleep", "sec": 3},
+  {"op": "bg_expect", "title": "Chrome", "any": ["상품평", "리뷰"]},
+  {"op": "hotkey", "keys": ["ctrl", "s"]},
+  {"op": "sleep", "sec": 2},
+  {"op": "expect_title", "any": ["저장", "Save"]},
+  {"op": "paste", "text": "${out}"},
+  {"op": "sleep", "sec": 0.5},
+  {"op": "press", "key": "enter"},
+  {"op": "wait_file", "path": "${out}", "min_size": 1000, "timeout": 90}
+ ],
+ "next": "python tools/extract_coupang_reviews.py ${out}",
+ "requires_backend": "bg",
+ "learned": "2026-12-25"
+}

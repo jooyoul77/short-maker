@@ -48,6 +48,17 @@ def run_skill(name: str, overrides: dict | None = None, backend=None) -> dict:
     # 파생 파라미터(${out} 등이 pid 를 참조) — 2회 치환으로 중첩 해결
     for _ in range(2):
         params = {k: subst(v, params) if isinstance(v, str) else v for k, v in params.items()}
+    g = sk.get("guards", {})
+    bad = [k for k in g.get("required", []) if params.get(k) in (None, "", "REQUIRED")]
+    bad += [k for k in g.get("digits", []) if not str(params.get(k, "")).isdigit()]
+    if g.get("action_label_in") and params.get("action_label") not in g["action_label_in"]:
+        bad.append("action_label")
+    if bad:
+        log_event(event="guard_fail", skill=name, bad=bad, tokens=0)
+        return {"ok": False, "step": -1, "error": f"guard: invalid params {sorted(set(bad))}"}
+    if g.get("dry_run_default") and params.get("confirm") != "yes":
+        log_event(event="dry_run", skill=name, tokens=0)
+        return {"ok": True, "dry_run": True, "params": params, "note": "실행하려면 --set confirm=yes"}
     be = backend or make_backend()
     be.reset()
     t0 = time.time()

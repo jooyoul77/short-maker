@@ -1,0 +1,25 @@
+{
+ "name": "naver_safe_draft",
+ "goal": "네이버 블로그 글쓰기 → 제목·본문 입력 → 임시저장까지만 (최종 게시 버튼 클릭 절대 금지)",
+ "params": {
+  "blog_id": "REQUIRED",
+  "title": "REQUIRED",
+  "body": "REQUIRED",
+  "url": "https://blog.naver.com/${blog_id}?Redirect=Write"
+ },
+ "guards": {"required": ["blog_id", "title", "body"], "never_click": ["발행", "publish", "등록"]},
+ "steps": [
+  {"op": "open_url", "url": "${url}"},
+  {"op": "wait_title", "any": ["네이버", "naver", "블로그"], "none": ["새 탭"], "timeout": 40, "settle": 4},
+  {"op": "require_focus", "title": "Chrome"},
+  {"op": "bg_click", "title": "Chrome", "name": "제목"},
+  {"op": "paste", "text": "${title}"},
+  {"op": "bg_click", "title": "Chrome", "name": "본문"},
+  {"op": "paste", "text": "${body}"},
+  {"op": "sleep", "sec": 1},
+  {"op": "bg_click", "title": "Chrome", "name": "저장"},
+  {"op": "sleep", "sec": 2},
+  {"op": "bg_expect", "title": "Chrome", "any": ["임시저장", "저장되었습니다"]}
+ ],
+ "learned": "2026-12-25"
+}
