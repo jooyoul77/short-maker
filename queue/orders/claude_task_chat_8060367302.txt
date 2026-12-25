@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #8060367302에서 접수)
+
+**`Roblox Studio` 세팅 + `Baseplate` 열기 + `Play(F5)` QA 스모크 일괄 실행 (`gui_agent_v2`)** (주열님 지시: *“다이브로 전부 켜줘”*, `#8059648279` 후속)
+
+- **순차 실행 (절대 `Publish`/외부 공개 클릭 금지)**:
+  1. **무료 CLI 설치**: `winget` 또는 `rokit`/`aftman`으로 **`Rojo` · `Selene`** 설치 후 버전 확인 (`--version`).
+  2. **`Roblox Studio` 전면 활성화 + `Baseplate` 열기**: 로그인 화면이 뜨거나 `2FA`/캡차가 필요하면 우회·입력 시도 없이 즉시 중단 + 스크린샷 보고.
+  3. **`Play(F5)` 스모크 QA**: 정상 진입 시 **`3~5초` 후 스크린샷** + `Output` 창 빨간 오류 여부 확인 → `Stop(Shift+F5)` 복귀.
+  4. **Deckwardens 파일 탐색**: `C:`·`D:`·`Documents`에서 `Deckwardens` 또는 `.rbxl`/`.rbxlx` 프로젝트 파일이 있는지 확인만 보고.
+- **안전선**: Chrome 등 기존 작업 창 강제 종료 금지, `Publish to Roblox` 버튼 절대 금지.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
