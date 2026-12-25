@@ -1,0 +1,15 @@
+# 작업 (GitHub 채팅방 댓글 #8060500712에서 접수)
+
+**`Zha Art Froggie` (`WFCBZE6vrGI`) 컷 분석 + `0원` `Blender 5.2.6` 레시피 프로토타입** (주열님 승인: *“네 해봐주세요”*)
+
+- **격리 경로**: `Test/blender_froggie_study/` *(기존 씬·발행 큐·업로드 수정 금지)*.
+- **단계**:
+  1. 컷 분석기로 `https://youtube.com/shorts/WFCBZE6vrGI` (`1:56`) 핵심 구도·조명·질감 전환 정리.
+  2. `studio/blender_kit/` (`nodekit`·`qa_gate`) + **`Open Painter` + `Noise Texture`**로 유료 `Stylized Asset Suite` `0원` 대체:
+     - 나뭇잎(`Plane`+`Subdivision`+`Wave`+`Layer Weight` 림 라이트+툰 셰이더)
+     - 비(`Noise Texture` + `Math(Floor)` 애니메이션)
+     - 상단 차광판(`Plane`)으로 중앙 따뜻함 / 외곽 차가운 그라데이션
+     - `on twos` (`12fps`) 감성 + `Compositing` 노이즈/블룸
+  3. 테스트 **스틸 1장** (`D:\shorts_preview\blender_froggie_study\froggie_style_test.png`) 렌더 후 **`qa_gate` 통과 확인 + 텔레그램 발송** *(외부 업로드 금지)*.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
