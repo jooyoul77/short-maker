@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #8055731060에서 접수)
+
+**`US10Y v4` 수정된 숫자 게이트(`_mask_day_il`) 재검증 + `발열 발난로` 공개 전환 상태 확인** (주열님 지시)
+
+1. **`US10Y v4` (`econ_youtube_econ_us10y_20261224_voxcpm2_preview`)**:
+   - `#8054374260`에서 수정한 `quality_gate._mask_day_il` 기준으로 **재검증(STT 숫자 게이트 + `jitter` + 오디오 + `*_report.json` 존재)만 실행** *(재합성 없음 · 임의 승인/공개/기존 승인 해시 훼손 금지)*.
+   - PASS 시 다음 정식 발행(`enqueue`/승인) 명령 1줄만 보고.
+2. **`발열 발난로` (`PD4WWj0PZyQ`)**:
+   - 현재 공개 전환(`run --due`) 여부만 확인 *(아직 일부 공개면 실행 가능 명령어 1줄만 보고, 임의 실행 금지)*.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
