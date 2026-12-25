@@ -1,0 +1,17 @@
+# 작업 (GitHub 채팅방 댓글 #8069283708에서 접수)
+
+**실시간 이벤트 관제탑 `event_router.py` v1 설계서 작성** (주열님: *"다이브가 이벤트들이 생기면 실시간 쏘고 → 피클이 판단 → 나랑 다시 대화.. 이거를 하고 싶어"*)
+
+- **원칙**: 현재 `Prod` 워커(`PID 35576`) 중단·변경 **금지** (설계서만 작성, 내일 `3트랙 병렬 설계서` `#8069134282`와 합쳐 `Test/`부터 착수).
+- **포함할 내용 (`docs/reports/event_router_v1_design.md`)**:
+  1. **표준 이벤트 JSON 스키마 1종** (`event_id`, `ts`, `source: worker|dive|adb|gate`, `type: done|error|stuck|need_human|published`, `task_id`, `summary_3lines`, `artifacts: [img/mp4/md path]`, `suggested_next`).
+  2. **감지 → 1차 자동 조치 (`0원` 집 PC 내부)**:
+     - 완료 시: `0토큰` 게이트(`pytest`, `locked_assets`, `broll_clean_gate`, `layout_safe_gate`) 자동 실행.
+     - 오류/정체(`45분+`): 원인 분류 → 안전 재시도 `1회` 또는 `need_human` 승격.
+  3. **전송 어댑터 3종**:
+     - **텔레그램 봇** (현재 `1초` 실시간 이미지+3줄 요약 수신함)
+     - **GitHub `#1`** (영구 기록 & 피클 `5분 정각` 감시 연동)
+     - **미래 웹훅 스텁 (`pickle_webhook_url`, 현재 비활성)**: 나중에 외부→피클 직통 입구가 열리면 `10줄` 추가로 즉시 연결!
+  4. **중복/스팸 방지 규칙**: 동일 `event_id` 중복 발송 차단, 단순 접수 로그는 텔레그램 제외.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
