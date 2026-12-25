@@ -1,0 +1,30 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "livingpick_youtube_living_winix_dryer_v4",
+ "kind": "livingpick_youtube",
+ "channel": "오늘의 리빙픽",
+ "playlist": "오늘의 리빙픽 제품 쇼츠",
+ "ai_label": "yes",
+ "visibility_first": "unlisted",
+ "public_after_h": 1,
+ "video": "D:\\shorts_preview\\living_winix_dryer_v4.mp4",
+ "video_sha256": "e6e39e8fd976f0262fae3c020144d77077585199f573ac23ce207fef33dd5c11",
+ "meta": "D:\\shorts-maker\\rendered\\living_winix_dryer_v4_meta.txt",
+ "meta_sha256": "58c1b1acdcd8e5cdd6bffef44528d80330a8b62b612a01b047665f0fbef2c396",
+ "qa": {
+  "video": "D:\\shorts_preview\\living_winix_dryer_v4.mp4",
+  "jitter_pass": true,
+  "audio_defects": 0,
+  "qa_pass": true,
+  "problems": [],
+  "jitter": {
+   "jitter_frames": 4,
+   "analyzed_frames": 931,
+   "ratio": 0.0043,
+   "worst_acc": 2.0839
+  },
+  "audio_issues": [],
+  "checked_at": "2026-12-25T20:48:10"
+ },
+ "enqueued_at": "2026-12-25T20:48:10"
+}
