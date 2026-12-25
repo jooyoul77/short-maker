@@ -1,0 +1,16 @@
+# 작업 (GitHub 채팅방 댓글 #8051831857에서 접수)
+
+[최우선] **승인 완료 2건 공통 차단 원인 해결 — `*_report.json` / `--script` STT 비교 대본 연결 후 정식 발행**
+
+주열님 `owner TTY` 승인 완료된 **2건 모두** `jitter=0.0%` / `audio_defects=0` 통과했으나, `approved_publish.py run --execute`에서 **똑같은 에러**로 `qc_failed` 정지됨:
+- `econ_youtube_econ_us10y_20261224_voxcpm2_preview` (`owner=ohjooyoul`, `2026-12-25T08:05:41` 승인)
+- `livingpick_youtube_livingpick_footwarmer_8422871636_voxcpm2` (`owner=ohjooyoul`, `2026-12-25T10:00`대 승인, `jitter 0/840`, `22,980원` 검증 완료)
+- 공통 에러: `품질 게이트 불합격: STT 비교 대본 없음 (--script/--order 또는 *_report.json 필요)`
+
+### 작업 절차 (QA 우회·가짜 리포트 생성 절대 금지!)
+1. 두 영상의 **실제 제작에 쓰인 원본 대본(`subtitle_text`/`tts_text`)** 파일을 찾아 `rendered/` 옆에 정식 `*_report.json` 사이드카(또는 큐 메타 `--script`)로 연결.
+   - *(추후 재발 방지로 `approved_publish.py` `enqueue` 단계에서 `*_report.json`/대본 없으면 등록 자체를 막도록 근본 점검도 1줄 보고.)*
+2. `.\studio\.venv\Scripts\python.exe scripts/approved_publish.py run --execute` 실행 → **정식 STT 품질 게이트 통과 시 2건 업로드** (미승인 건들은 절대 건드리지 말 것!).
+3. 완료 시 **유튜브 링크 2개**(일부 공개/예약 공개 시각·재생목록·고정댓글 상태)를 이 이슈에 댓글로 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
