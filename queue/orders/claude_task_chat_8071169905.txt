@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #8071169905에서 접수)
+
+# lane: side
+[최우선]  **`Roblox Studio` 전부 종료 후 `Test/deckwardens_mvp.rbxlx` 재오픈 → `Play(F5)` 실전 테스트 + 텔레그램 발송** (주열님 승인: `"로블록스 다 종료시켜줘"`, `"다시하면되지"`, `#8071092583` 후속)
+
+- **할 일** (`Publish` 절대 금지, `Chrome`·워커 종료 금지):
+  1. 떠 있는 `RobloxStudioBeta.exe` 프로세스 전부 종료 확인 (`Get-Process RobloxStudioBeta -ErrorAction SilentlyContinue | Stop-Process -Force`).
+  2. `D:\roblox-deck-survival\roblox-deck-survival\Test\deckwardens_mvp.rbxlx` (실제 빌드 위치 확인) 로 새 `Roblox Studio` 실행 (`gui_agent_v2` `TOPMOST`).
+  3. **`Play(F5)` 10~15초 실행** → **`Output` 에러·경고 로그 전부 수집** + **인게임 화면 스크린샷 1~2장** → `Stop(Shift+F5)`.
+  4. **텔레그램으로 3줄 요약 + 스크린샷 발송** (캐릭터 스폰 / `[BOT]` 7명 합류 / 몹·스킬 UI 동작 여부).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
