@@ -417,14 +417,29 @@ def run_order(order: dict, *, timeout: float | None = None, python: str | None =
     limit = timeout or order.get("timeout") or TIMEOUT_DEFAULT
     t0 = time.monotonic()
     try:
-        p = subprocess.run(argv, cwd=str(ROOT), capture_output=True, text=True,
-                           encoding="utf-8", errors="replace", timeout=limit,
-                           shell=False, env=fixed_env(), creationflags=NOWIN)
-    except subprocess.TimeoutExpired as e:
-        return _fail(order, f"시간 초과({int(limit)}초)", 124,
-                     round(time.monotonic() - t0, 1), e.stdout, e.stderr)
-    except OSError as e:
-        return _fail(order, f"실행 실패: {e}", None, round(time.monotonic() - t0, 1))
+        from studio import terminal_exec  # CREATE_NO_WINDOW·오류 분류·process_events 기록
+        j = terminal_exec.run_and_judge(argv, cwd=str(ROOT), timeout_s=limit, env=fixed_env())
+    except Exception:
+        j = None
+    if j is not None:
+        if j.get("blocked"):
+            return _fail(order, f"차단: {j['blocked']}", None, round(time.monotonic() - t0, 1))
+        if j.get("timed_out"):
+            return _fail(order, f"시간 초과({int(limit)}초)", 124,
+                         round(time.monotonic() - t0, 1), j["stdout"], j["stderr"])
+        if j["exit_code"] == 127 and not j["stdout"]:
+            return _fail(order, f"실행 실패: {j['stderr']}", None, round(time.monotonic() - t0, 1))
+        p = subprocess.CompletedProcess(argv, j["exit_code"], j["stdout"], j["stderr"])
+    else:
+        try:
+            p = subprocess.run(argv, cwd=str(ROOT), capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=limit,
+                               shell=False, env=fixed_env(), creationflags=NOWIN)
+        except subprocess.TimeoutExpired as e:
+            return _fail(order, f"시간 초과({int(limit)}초)", 124,
+                         round(time.monotonic() - t0, 1), e.stdout, e.stderr)
+        except OSError as e:
+            return _fail(order, f"실행 실패: {e}", None, round(time.monotonic() - t0, 1))
     sec = round(time.monotonic() - t0, 1)
     rc = p.returncode
     ok = rc == 0
