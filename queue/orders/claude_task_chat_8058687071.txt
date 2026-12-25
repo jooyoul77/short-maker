@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #8058687071에서 접수)
+
+**`Roblox Studio` 세팅 점검 + `gui_agent` `Play(F5)` QA 스모크 1회** (주열님 지시: *“한번 다이브로 QA까지 해봐 줘”*)
+
+1. **사전 점검 (`terminal_tool`)**: 집 PC `Roblox Studio` · `Rojo` · `Selene` 설치 여부 확인 *(미설치 시 무단 대규모 설치·결제·로그인 시도 금지, 설치 명령/상태만 보고)*.
+2. **스튜디오가 이미 설치·로그인돼 있을 때만 (`gui_agent_v2`)**:
+   - 기존 `Deckwardens` 파일(있으면 사본/읽기 전용) 또는 빈 Baseplate 열기
+   - **`Play(F5)` 클릭 → 5초 대기 → 화면 스크린샷 + `Output` 창 오류 로그 확인 → `Stop(Shift+F5)`**.
+   - 로그인 창·캡차·업데이트 팝업이 막으면 **즉시 중단 + 스크린샷 보고**.
+3. **보고**: 단계별 PASS/막힌 지점 + 스크린샷 1장(텔레그램 또는 `D:\shorts_preview\roblox_qa\`) + `logs/process_events.jsonl` (`domain: gui_infra`) 기록.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
