@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #8053863337에서 접수)
+
+**`gui_agent_v2` (3/3) — `Agent S4` 식 실패 자동 복구 루프 (1회 자기 보정 + 진화 기록)**
+
+- **선행**: `(2/3)` 완료 후 진행.
+- **동작**: `skill_runner.py` 실행 중 요소 탐색·클릭 실패 시:
+  1. **`UIA` 재열거 + `OmniParser` + `gemma4:12b`**로 **딱 1회** 좌표/선택자 재탐색 후 재시도 *(성공 시 새 좌표를 스킬 로그에 후보로 기록 — 원본 덮어쓰기 전 검증)*.
+  2. 2회 연속 실패 시 무한루프 금지 → **즉시 중단 + 스크린샷 저장 + `logs/process_events.jsonl`**(`domain: gui_infra`, `status: fail`, `reason_code`, `artifact`) 자동 기록.
+- **검증**: 일부러 틀린 셀렉터/좌표를 넣은 모의 실패 단위 테스트(1회 복구 PASS + 2회 실패 시 정상 중단·로그 기록 PASS).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
