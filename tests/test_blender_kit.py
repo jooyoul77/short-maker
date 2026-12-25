@@ -67,3 +67,11 @@ def test_qa_gate_logs_fail_and_stops(tmp_path):
     r = qa_gate.run_gate("x.blend", img, task_id="t1", measured=m, ask_fn=ask, log=log)
     ev = json.loads(log.read_text(encoding="utf-8"))
     assert not r["pass"] and calls == [] and ev["domain"] == "blender" and ev["reason_code"] == "levitation" and ev["still"] and ev["cause"]
+
+
+def test_extension_registry():
+    from studio.blender_kit import extensions as ext
+    assert {e["id"] for e in ext.list_ext()} == {"proggen_maps", "maptocity", "mpfb2", "realworn", "livepbr", "grit", "open_painter"}
+    assert [e["id"] for e in ext.list_ext("character")] == ["mpfb2"]
+    assert ext.get("maptocity")["attribution"].startswith("© OpenStreetMap")
+    assert ext.verify() == []

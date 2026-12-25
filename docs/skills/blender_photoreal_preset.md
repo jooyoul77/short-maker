@@ -49,3 +49,19 @@ Principled BSDF 하나로 물을 만든다(웅덩이 마스크 `pm` 안에서만
 4. **nodekit** — `nodekit.use()` 후 `library.shapes`/`materials`/`scatter` 블록 임포트(Blender 파이썬 안에서만 실행, bpy 필요).
 5. 끝에 `log_event("scene_build", "pass"|"fail", task_id=...)` → `logs/process_events.jsonl` (`domain: blender`).
 검증: `studio\.venv\Scripts\python.exe -m pytest tests\test_blender_kit.py -q`.
+
+## 통합 호출표: 맵 → 캐릭터 → 디테일 → 스키마/가드/2단 QA (#8058847618)
+검증 완료 확장 7종은 `studio/blender_kit/data/extensions.json` 에 등록(`from studio.blender_kit import extensions as ext`; `ext.list_ext(stage)`·`ext.get(id)`·`ext.verify()`). 원본은 `Test/` 에 그대로 두며 경로만 연결한다. Blender 5.2.6 LTS, 사용자 설정 무변경(격리 설치). 기존 씬·발행 큐는 건드리지 않는다.
+
+| 순서 | 확장 | 용도 | 호출·근거 |
+|---|---|---|---|
+| 1 맵 | `proggen_maps` | 가상 도시·던전·충돌체/navmesh GLB | `Test/blender_game_stack/smoke_proggen.py` → `out/procgen_maps.glb` |
+| 1 맵 | `maptocity` | 실제 지도 OSM 4×4km | `src/dist/maptocity-1.0.0.zip`. **© OpenStreetMap contributors (ODbL) 출처 표기 필수** |
+| 2 캐릭터 | `mpfb2` | CC0 52본 Mixamo 리그 | `sh Test/blender_game_stack/mpfb2/run.sh`, 리타게팅 `docs/mpfb2_gemx_retarget.md`(절차 설계만, 실출력 미검증) |
+| 3 디테일 | `realworn` | 웅덩이·Wet film·마모 | `Test/blender_detail_pack/load_test.py` |
+| 3 디테일 | `livepbr` | 870+ CC0 PBR | 같음 |
+| 3 디테일 | `grit` | 트림·데칼·베벨 (43/43 PASS) | `blender_manifest.toml` 확장 |
+| 3 디테일 | `open_painter` | 텍스처 페인팅 | `load_test.py` |
+| 4 검증 | 스키마 → 가드 → 2단 QA | 위 "방법론 4종" + `qa_gate`(수치→스틸 심판) | `schema.has_socket` → `guard.check_scene` → `qa_gate` |
+
+주의: GPL 코드(MPFB2·Grit·Open Painter)는 애드온 배포 시에만 영향. 외부 공개 발행은 별도 1탭 컨펌.
