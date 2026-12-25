@@ -415,5 +415,67 @@
     "F02"
    ]
   }
- ]
+ ],
+ "v2_pd": {
+  "added": {
+   "계약 규모 약 70조 엔": [
+    "JANES",
+    "CTOL"
+   ],
+   "재정투융자 2~3조 엔": [
+    "JANES",
+    "CTOL"
+   ],
+   "장거리 미사일·드론·AI 확대": [
+    "KT",
+    "CTOL",
+    "LT"
+   ],
+   "다카이치 직함: 일본 총리(2025.10~)": [
+    "KT",
+    "MFA_CN"
+   ],
+   "중국 외교부 12.18 논평 원문": [
+    "MFA_CN",
+    "SCMP_CN"
+   ],
+   "북한 KCNA 논평 12.18": [
+    "STAR_NK",
+    "SCMP_NK"
+   ],
+   "한국 국방부 12.18 입장": [
+    "YNA_MND"
+   ],
+   "한국 외교부 입장": [
+    "YNA_MOFA"
+   ]
+  },
+  "dropped": {
+   "미 의회·트럼프-일본 핵잠 협의": "검색에서 12월 시점 보도·공식 발표 미확인 → 가능성 표기 보류",
+   "시진핑 발언": "이번 사안 공식 발언 미확인 → 미사용",
+   "군함·조기경보기 수량": "세부 미공개(단일 출처) → 미사용",
+   "재원(법인세 등)": "단일 출처 → 미사용",
+   "30년물 4.1~4.2%대(12월)": "2출처 미확인 → 10월 4.235%로 대체",
+   "계약 지급 33.2조 엔 2031 이후": "단일 출처(ctol) → 미사용"
+  },
+  "sources": {
+   "NHK": "https://news.web.nhk/newsweb/na/nd-20261212de90493",
+   "KT": "https://koreatimes.co.kr/world/20261212/japan-announces-record-defense-spending-to-build-up-its-military",
+   "JANES": "https://www.janes.com/defence-intelligence-insights/defence-news/industry/japan-sets-jpy663-trillion-for-next-five-year-defence-plan",
+   "CTOL": "https://ctol.digital/news/japan-410-billion-defense-spending-plan-2031-missiles-contracts-jgb-yen/",
+   "LT": "https://latintimes.com/japan-defense-overhaul-nuclear-submarine-study-603029",
+   "DP": "https://thedefensepost.com/2026/12/18/japan-new-defense-strategy/",
+   "ME": "https://maritime-executive.com/article/japan-s-defense-budget-increased-54-as-it-ponders-nuclear-submarines",
+   "MFA_CN": "https://www.mfa.gov.cn/eng/xw/fyrbt/202612/t20261218_12082713.html",
+   "SCMP_CN": "https://www.scmp.com/news/china/diplomacy/article/3378651/wary-china-warns-japan-nuclear-weapons-after-tokyo-revises-defence-policy",
+   "STAR_NK": "https://www.thestar.com.my/aseanplus/aseanplus-news/2026/12/18/north-korea-says-japan-readying-to-become-039war-state039-with-nuclear-powered-subs",
+   "SCMP_NK": "https://www.scmp.com/news/asia/east-asia/article/3378626/north-korea-blasts-japans-conspiratorial-way-build-nuclear-submarines",
+   "YNA_MND": "https://www.koreancenter.or.kr/news/articleView.html?idxno=1456352",
+   "YNA_MOFA": "https://www.koreancenter.or.kr/news/articleView.html?idxno=1456370",
+   "RTR30": "https://www.zawya.com/en/capital-markets/bonds/japan-30-year-bond-yield-rises-to-record-high-on-fiscal-stimulus-bets-mgcgtd4h",
+   "STD30": "https://www.thestandard.com.hk/finance/article/344586/",
+   "JGB36": "https://www.nippon.com/en/news/yjj2026082500936/japan-eyes-record-36-t-yen-for-debt-servicing-costs.html",
+   "PORTRAIT": "https://commons.wikimedia.org/wiki/File:Official_portrait_of_Sanae_Takaichi,_Prime_Minister_of_Japan_(HD).jpg"
+  }
+ }
 }
