@@ -1,0 +1,15 @@
+# 작업 (GitHub 채팅방 댓글 #8073330238에서 접수)
+
+# lane: side
+ **`[출석 URL 반영]` 4곳 출석체크 공식 URL + 클릭적립 보조 소스 저장 (`#8073243519` 후속)** (주열님 지시: `"포인트주소 너알고있잖아 반영시켜 잔다"`)
+
+1. **확정 출석 URL 4곳** (`docs/skills/` 또는 출석 도구 config에 반영, 무로그인·캡차 시 임의 클릭 금지):
+   - **G마켓 스마일홈**: `https://www.gmarket.co.kr/n/smilehome` (네이버 간편로그인)
+   - **옥션 (매일 플러스 퀴즈)**: `https://www.auction.co.kr` (네이버 간편로그인)
+   - **알라딘 (매일매일 램프데이)**: `https://www.aladin.co.kr` (네이버 간편로그인)
+   - **롯데칠성몰 출석체크**: `https://mall.lottechilsung.co.kr/daily-check` (네이버 → L.POINT 본인인증 필요 시 보류)
+2. **네이버페이 클릭적립 보조 소스**: `https://www.dogdrip.net/hotdeal` (`etoland.co.kr` 메인 + 개드립 보조).
+3. **안전 원칙**: 메인 크롬 **`9222` OFF** 유지(`--force-renderer-accessibility`), 로그인/캡차/L.POINT 인증 만나면 재시도 `0회`로 `TG_TOPIC_PUBLISH` 알림 후 정지!
+4. 완료 시 **`TG_TOPIC_OPS`** + 이 이슈 댓글에 반영 파일 경로만 1줄 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
