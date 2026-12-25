@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #8050333854에서 접수)
+
+**`WORKER_SIDE_MAX=3` (`4트랙`: `GPU 1` 직렬 + `lane_side 3`) 즉시 안전 재기동 (어제 `19:58` `schtasks` 방식 재사용)**
+
+주열님 지시: *"마지막것만 돌고 바로 재기동"*
+
+1. 현재 `pid 26400`이 실행 중인 작업(`#8048541930` 등)을 **끊지 않고 완료**할 것.
+2. 완료 직후 **`restart_when_idle` / 1회성 `schtasks` (`HIGHEST`) 예약**으로 **`WORKER_SIDE_MAX=3`** 환경변수를 적용해 워커를 안전 재기동(`GPU 1` 직렬 유지 + `lane_side` 동시 상한 `3`).
+3. 재기동 완료 후 **새 `PID` · `started_at` · `WORKER_SIDE_MAX=3` 적용 여부** 1줄 보고 *(임시 예약 정리 포함)*.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
