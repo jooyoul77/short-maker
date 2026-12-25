@@ -1,0 +1,17 @@
+# 작업 (GitHub 채팅방 댓글 #8079170510에서 접수)
+
+[최우선]  [git push 복구] # lane: side — .git/rebase-merge 잔재 확인 및 push 정상화 (강제 push·로컬 커밋 삭제 절대 금지)
+
+## 배경
+- 2026-12-26 `01:40 KST` (`e792e0d`) 이후 작업 접수·완료 댓글마다 `(push 실패 — 로컬에만 저장됨)`이 이어지고 있습니다.
+- `blog_auto/state/status.json` 등 최신 상태도 GitHub에 올라가지 않아 `08:15` 점검에서 확인이 안 됐습니다.
+
+## 안전 절차
+1. `git status`, `git branch`, `git log -n 10 --oneline`, `.git/rebase-merge` / `.git/rebase-apply` 존재 여부 확인
+2. **복구 전 현재 HEAD로 안전 백업 브랜치 생성** (`backup/pre_push_fix_20261226`)
+3. `rebase-merge`가 오래된 중단 잔재인지 실제 충돌 진행 중인지 확인 후 안전하게 정리 (`git push --force`·`git reset --hard`·로컬 작업 삭제 **절대 금지**)
+4. `git pull --rebase` → `git push` 정상 성공 여부 확인
+   - 만약 충돌이 나면 임의 덮어쓰기 금지, 충돌 파일 목록과 원인만 짧게 보고하고 멈출 것
+5. **덤으로 확인**: `blog_auto` 오늘자(`20261226_blogger_0800`) 초안 파일이 로컬에 있는지도 함께 1줄 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
