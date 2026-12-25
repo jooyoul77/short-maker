@@ -1,0 +1,30 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "livingpick_youtube_short_28_real_v3",
+ "kind": "livingpick_youtube",
+ "channel": "오늘의 리빙픽",
+ "playlist": "오늘의 리빙픽 제품 쇼츠",
+ "ai_label": "yes",
+ "visibility_first": "unlisted",
+ "public_after_h": 1,
+ "video": "D:\\shorts-maker\\rendered\\short_28_v3\\short_28_real_v3.mp4",
+ "video_sha256": "82ec1afced2b8d47d2af37d47b3cff04a46ec30e2809b923fe5351ae1e382e41",
+ "meta": "D:\\shorts-maker\\rendered\\short_28_v3\\short_28_real_v3_meta.txt",
+ "meta_sha256": "45a40e202079f59b20dc2f1817912fae010e410b9c633987f1b892bad337a061",
+ "qa": {
+  "video": "rendered\\short_28_v3\\short_28_real_v3.mp4",
+  "jitter_pass": true,
+  "audio_defects": 0,
+  "qa_pass": true,
+  "problems": [],
+  "jitter": {
+   "jitter_frames": 18,
+   "analyzed_frames": 1190,
+   "ratio": 0.0151,
+   "worst_acc": 5.5734
+  },
+  "audio_issues": [],
+  "checked_at": "2026-12-25T09:40:42"
+ },
+ "enqueued_at": "2026-12-25T09:40:42"
+}
