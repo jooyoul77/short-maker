@@ -1,0 +1,16 @@
+{
+  "rc": 0,
+  "seconds": 1029,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261225-105635_claude_task_chat_8051831857_result.log",
+  "outputs": [
+    "econ_youtube_econ_us10y_20261224_voxcpm2_preview_upload_report.json",
+    "heartbeat.json",
+    "livingpick_youtube_livingpick_footwarmer_8422871636_voxcpm2_pinned.png",
+    "livingpick_youtube_livingpick_footwarmer_8422871636_voxcpm2_upload_report.json",
+    "point_bot_latest.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-25 11:14:27"
+}
