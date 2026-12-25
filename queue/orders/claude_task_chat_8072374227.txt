@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #8072374227에서 접수)
+
+# lane: side
+[최우선]  **크롬 `--force-renderer-accessibility` + `--remote-debugging-port=9222` 동시 적용 재기동 및 `9222` 개통 확인** (주열님 확인: `localhost:9222 TcpTestSucceeded = False`, 지시: `"다이브에게 지시"`)
+
+- **실행**:
+  1. 현재 크롬 안전 종료(`Stop-Process -Name chrome -Force -ErrorAction SilentlyContinue` 또는 정상 종료 후 `2초` 대기 — 잔존 프로세스 `0개` 확인!).
+  2. **`chrome.exe --force-renderer-accessibility --remote-debugging-port=9222 --restore-last-session`**로 재기동! (`localhost` 바인딩 유지, 외부 노출 금지, 로그인/탭 복구 확인)
+  3. **`http://127.0.0.1:9222/json/version`** HTTP `200` 응답 확인 (**실제 `True`일 때만 완료 보고!**)
+  4. **재부팅/재실행 후에도 유지되는 방법**(바탕화면/작업표시줄 바로가기 인자) 1줄 보고!
+- **보고**: **`TG_TOPIC_OPS`** + 이 이슈 댓글로 `9222` 응답 결과와 UIA 웹 버튼 노출 여부를 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
