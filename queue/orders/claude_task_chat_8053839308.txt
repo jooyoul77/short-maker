@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #8053839308에서 접수)
+
+**소규모 튜닝 2종 — `CREATE_NO_WINDOW` 3곳 + 자막 키워드 강조 1단어 규칙**
+
+- **1. 콘솔 깜빡임 제거 (`#8050694330` 후속)**:
+  - 미적용 3곳(`studio/worker.py:783, 851`, `perception.py:25` — 정확한 라인번호는 파일 기준 확인)에 Windows `CREATE_NO_WINDOW` 적용 *(기존 동작·실행 중 워커 영향 없게 최소 패치 + 관련 테스트 PASS)*.
+- **2. 자막 가독성 규칙 보강 (`docs/skills/video_qa_and_audio/SKILL.md` 또는 기존 자막 스킬)**:
+  - `y≈1425` 하단 안전 위치 유지(`short_28_real_v3` `15.5%→1.51%` 검증값).
+  - 한 줄당 **핵심 숫자/키워드 딱 1단어만 강조 색(노랑/빨강)** + 과도한 중앙 큰 자막 금지 *(본 렌더/재합성 없이 규칙 문서 반영만, 다음 제작분부터 적용)*.
+- **보고**: 수정 파일/테스트 PASS 여부 + `process_events.jsonl` (`domain: gui_infra` / `youtube_livingpick`, `status: fix` 또는 `change`) 기록.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
