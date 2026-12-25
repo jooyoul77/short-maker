@@ -22,21 +22,21 @@ def _b64(path, w=768) -> str:
     buf = io.BytesIO(); im.save(buf, "JPEG", quality=85)
     return base64.b64encode(buf.getvalue()).decode()
 
-def ask(model: str, img, host: str = "http://localhost:11434"):
+def ask(model: str, img, host: str = "http://localhost:11434", prompt: str | None = None):
     body = {"model": model, "stream": False, "format": "json", "options": {"temperature": 0},
-            "messages": [{"role": "user", "content": PROMPT, "images": [_b64(img)]}]}
+            "messages": [{"role": "user", "content": prompt or PROMPT, "images": [_b64(img)]}]}
     req = urllib.request.Request(host + "/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
     t = time.time()
     with urllib.request.urlopen(req, timeout=600) as r:
         out = json.load(r)["message"]["content"]
     return out, round(time.time() - t, 1)
 
-def judge_image(img, out: Path | None = None, models=MODELS, ask_fn=ask) -> dict:
+def judge_image(img, out: Path | None = None, models=MODELS, ask_fn=ask, prompt: str | None = None) -> dict:
     """이미지 1장 판정. 모델 폴백, 실패 시 verdict=ERROR(통과로 속이지 않음)."""
     rep = {"image": str(img), "overexposed_ratio": round(overexposed_ratio(img), 5), "attempts": [], "verdict": "ERROR"}
     for model in models:
         try:
-            raw, s = ask_fn(model, img)
+            raw, s = ask_fn(model, img) if prompt is None else ask_fn(model, img, prompt=prompt)
             parsed = json.loads(raw)
             rep["attempts"].append({"model": model, "ok": True, "sec": s})
             rep["judge_model"] = model; rep["report"] = parsed

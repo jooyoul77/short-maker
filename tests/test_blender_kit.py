@@ -36,3 +36,34 @@ def test_nodekit_path_and_event(tmp_path):
     assert "def grass_tuft" in (nodekit.SKILL_DIR / "library" / "shapes.py").read_text(encoding="utf-8")
     ev = log_event("selftest", "pass", log=tmp_path / "e.jsonl")
     assert json.loads((tmp_path / "e.jsonl").read_text(encoding="utf-8"))["domain"] == "blender" and ev["status"] == "ok"
+
+
+def test_qa_gate_numeric_and_still(tmp_path):
+    from PIL import Image
+    from studio.blender_kit import qa_gate
+    good = {"levitation": [{"name": "Chair", "gap_mm": 0.0}], "no_support": [], "rigs": [], "characters_without_rig": [],
+            "camera": "HeroCamera", "camera_blocked": []}
+    assert qa_gate.check_numeric(good) == []
+    bad = dict(good, levitation=[{"name": "Chair", "gap_mm": 80.0}], camera_blocked=[{"subject": "Chair", "blocker": "Wall", "at_m": 1.0}],
+               rigs=[{"armature": "Rig", "leg_bones": 0, "meshes": [], "leg_weights": False}])
+    assert {c for c, _ in qa_gate.check_numeric(bad)} == {"levitation", "camera_blocked", "missing_bones"}
+    ok = lambda m, i, prompt=None: ('{"verdict":"PASS","defect":"none","note":""}', 0.0)
+    gray = tmp_path / "g.png"; Image.new("RGB", (32, 32), (120, 110, 100)).save(gray)
+    white = tmp_path / "w.png"; Image.new("RGB", (32, 32), (255, 255, 255)).save(white)
+    assert qa_gate.check_still(gray, ask_fn=ok) == []
+    assert qa_gate.check_still(white, ask_fn=ok)[0][0] == "overexposed"
+    def down(m, i, prompt=None): raise OSError("down")
+    assert qa_gate.check_still(gray, ask_fn=down)[0][0] == "vision_unavailable"
+
+
+def test_qa_gate_logs_fail_and_stops(tmp_path):
+    from PIL import Image
+    from studio.blender_kit import qa_gate
+    img = tmp_path / "s.png"; Image.new("RGB", (32, 32), (120, 110, 100)).save(img)
+    calls = []
+    def ask(m, i, prompt=None): calls.append(m); return ('{"verdict":"PASS"}', 0)
+    m = {"levitation": [{"name": "Chair", "gap_mm": 50.0}], "no_support": [], "rigs": [], "characters_without_rig": [], "camera": "C", "camera_blocked": []}
+    log = tmp_path / "e.jsonl"
+    r = qa_gate.run_gate("x.blend", img, task_id="t1", measured=m, ask_fn=ask, log=log)
+    ev = json.loads(log.read_text(encoding="utf-8"))
+    assert not r["pass"] and calls == [] and ev["domain"] == "blender" and ev["reason_code"] == "levitation" and ev["still"] and ev["cause"]
