@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #8067026823에서 접수)
+
+[최우선]  **쿠팡파트너스 `8090724268` 단축링크 발급 → 리틀리 `[35]` 블록 실제 등록·저장** (주열님이 `https://partners.coupang.com/#affiliate/ws` 전달, `#8066821673` 후속)
+
+- **할 일**:
+  1. `gui_agent_v2` (`bg_backend` 우선, 로그인 유지 브라우저)로 **`https://partners.coupang.com/#affiliate/ws`** 확인 → **`8090724268`** (`위닉스 HS3E400-NEK`) **`link.coupang.com/a/...` 단축링크 발급** (`subId=lp35` 가능 시 적용).
+  2. 발급된 단축링크로 **리틀리(`litt.ly/livingpick26`) `[35]` 블록 실제 등록·저장** + **공개 페이지 표시 검증**.
+  3. 완료 시 `livingpick_youtube_living_winix_dryer_v4` 발행 승인 준비 완료 보고 (`owner TTY` 우회·직접 업로드 금지!).
+- **안전선**: 로그인 화면/캡차/2FA가 뜨면 **우회 금지 · 즉시 중단 후 보고**.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
