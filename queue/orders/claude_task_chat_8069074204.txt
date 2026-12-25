@@ -1,0 +1,19 @@
+# 작업 (GitHub 채팅방 댓글 #8069074204에서 접수)
+
+[최우선]  **무선 `S10+` 자동화 1호기 구축 (`tools/mobile_agent.py`) + 리틀리 `[35]` 실기기 검증 캡처** (주열님: *"1번부터"*)
+
+- **대상 기기**: **`192.168.219.119:5555`** (`SM_G975N`, `adb.exe`: `C:\Users\ohjoo\AppData\Local\Microsoft\WinGet\Packages\Google.PlatformTools_Microsoft.Winget.Source_8wekyb3d8bbwe\platform-tools\adb.exe`).
+- **안전 규칙**: 결제/은행/메신저/비밀번호/계정 설정/앱 삭제/로그인 시도 **절대 금지**.
+- **할 일**:
+  1. **`tools/mobile_agent.py`** 공용 모듈 작성 (단위 테스트 포함):
+     - `connect()` · `status()` (배터리/해상도/화면ON 여부)
+     - `screenshot(out_path)` (`exec-out screencap -p`)
+     - `ui_dump()` (`uiautomator dump` → 버튼/텍스트/좌표 JSON)
+     - `open_url(url)` (`am start -a android.intent.action.VIEW -d <url>`)
+     - `key(code)` (안전 키 whitelist: `HOME`, `BACK`, `WAKEUP`만)
+  2. **실전 1호 스모크 (`192.168.219.119:5555` 무선 실기기!)**:
+     - `open_url("https://litt.ly/livingpick26")` → 3초 대기 → **`D:\shorts_preview\s10_littly_35_verify.png`** 캡처!
+     - UI 트리 또는 캡처로 **`[35] 위닉스 건조기 HS3E400-NEK`** 실기기 노출 확인!
+     - 완료 후 `HOME` 복귀 + **텔레그램으로 실기기 스크린샷 1장 + 3줄 요약 캡션 발송!**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
