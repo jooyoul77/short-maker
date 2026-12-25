@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #8053440683에서 접수)
+
+**영상·블렌더 `[메모]` 미적용분 실전 일괄 반영 (`H3 RTX Video` + 물 셰이더 + 화가의 빛·질감 + `ComfyUI 불편 씬`)**
+
+- **수행 항목 (GPU 직렬 · 기존 파일 보존 · 본 업로드/발행 금지)**:
+  1. **`H3 Nvidia VFX Nodes (RTX Video SR)` 실전 적용 (`#8035910861` 후속)**: `apt_living_v5`(`scripts/mbuild_apt_living_real_v5.py`)에서 **`720p` 저샘플 고속 렌더 → `RTX Video SR 4K` 업스케일** vs **네이티브 `1080p 256샘플`** 비교 시트(`apt_living_v5_rtx_vs_native.jpg`) 텔레그램 발송 + **렌더 시간/VRAM 실측치** 보고.
+  2. **Blender 물·웅덩이 셰이더 3요소 (`#8048814843`)**: `Principled BSDF` (`IOR 1.33` + 깊이별 색 흡수 + 흐르는 `Noise Bump` 잔물결)를 **`weathering_alley_v3` 웅덩이**에 실전 테스트 + `blender_photoreal_preset.md` 반영 *(스틸 1장 텔레그램 발송)*.
+  3. **Blender '화가의 빛·질감' 원칙 (`#8049374598`)**: `docs/skills/blender_photoreal_preset.md`에 반영 체크.
+  4. **리빙픽 `[ComfyUI 불편 씬 → 쿠팡 실사 원본 해결]` (`#8051590409`)**: `docs/skills/livingpick_script/SKILL.md`에 하이브리드 훅/구조 규칙 영구 반영 *(직전 `#8053421824` 위닉스 `v4` 대본 시안부터 적용)*.
+- **제외**: `GEM-X 9.24GiB` 설치 및 `Qwen Image Edit` 본 모델 다운로드는 주열님 별도 승인 후 진행.
+- **보고**: 4항목 각각 PASS 여부 + 렌더 시간 단축 수치 + `process_events.jsonl`에 `change` / `ok` 기록.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
