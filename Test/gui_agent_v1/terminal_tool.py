@@ -45,7 +45,8 @@ def run_cmd(cmd, cwd=None, timeout_s: float = 60, env=None) -> dict:
     t0 = time.time()
     try:
         p = subprocess.run(cmd, shell=isinstance(cmd, str), cwd=cwd, env=e, capture_output=True,
-                           timeout=timeout_s, stdin=subprocess.DEVNULL)
+                           timeout=timeout_s, stdin=subprocess.DEVNULL,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         out, err, code, to = p.stdout, p.stderr, p.returncode, False
     except subprocess.TimeoutExpired as ex:
         out, err, code, to = ex.stdout or b"", ex.stderr or b"", -1, True
