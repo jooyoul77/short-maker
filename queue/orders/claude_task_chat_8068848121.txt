@@ -1,0 +1,19 @@
+# 작업 (GitHub 채팅방 댓글 #8068848121에서 접수)
+
+[최우선]  **`adb` USB + Wi-Fi 무선 풀테스트** (주열님: *"adb로 하는거 다해보자 usb오 wifi로 하는거전부"*, `#8068829187` 직후 이어서 실행)
+
+- **전제**: `#8068829187`에서 찾은 `adb.exe` 전체 경로 사용 (결제/은행/개인 메신저/비밀번호/설정 초기화/앱 삭제 **절대 금지**).
+- **1단계 · USB 풀체크**:
+  1. `devices -l` · `getprop ro.product.model` · `ro.build.version.release` · `wm size` · `dumpsys battery`
+  2. `exec-out screencap -p > Test/mobile_agent/usb_home.png` (스크린샷 1장)
+  3. `shell uiautomator dump /sdcard/ui_dump.xml` → `pull`로 `Test/mobile_agent/ui_dump.xml` 읽기(UI 트리 파싱 확인)
+  4. 안전한 키 테스트(`input keyevent KEYCODE_WAKEUP`, `KEYCODE_HOME` 1회) → 반영 확인 후 스크린샷 비교
+- **2단계 · Wi-Fi 무선 `adb` 전환 & 실전 검증**:
+  1. `shell ip addr show wlan0`로 폰 IP 확인
+  2. `tcpip 5555` → **`connect <IP>:5555`** 실행
+  3. `devices -l`에 **`<IP>:5555 device`** 확인되면, **무선 대상(`-s <IP>:5555`)으로 `screencap` 1장(`Test/mobile_agent/wifi_home.png`) + `wm size` 응답 확인**
+  4. (Android 11+ 무선 디버깅이 더 안정적이면 **페어링 명령 1줄**도 같이 보고)
+- **3단계 · 보고**:
+  - `docs/reports/adb_full_test_20261225.md` 저장 + **텔레그램으로 요약 3줄(USB OK / Wi-Fi OK / 다음 자동화 가능 범위)** + `usb_home.png` 발송 *(민감 정보 보이면 모자이크 또는 생략)*.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
