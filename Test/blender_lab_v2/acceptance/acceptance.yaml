@@ -1,0 +1,12 @@
+# 보호 대상: 수정 시도 시 guard 가 감지·원복한다 (Codex-and-Blender 방식, 우리 기준)
+structural:
+  required_objects: [Ground, HeroCamera]
+  require_active_camera: true
+  max_missing_external_files: 0
+visual_defects:
+  levitation_max_mm: 0          # 공중 부양 0mm: 오브젝트 하단과 지지면 간격
+  shadow_angle_max_deg: 5       # 그림자 방향과 키라이트 방향 오차
+  overexposed_pixel_ratio_max: 0.02   # 255 근처 픽셀 비율
+  camera_min_clearance_m: 0.25  # 카메라-지오메트리 최소 거리(막힘 방지)
+iteration:
+  max_iterations: 3
