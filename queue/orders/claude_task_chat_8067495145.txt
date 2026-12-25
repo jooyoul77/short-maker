@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #8067495145에서 접수)
+
+[최우선]  **리틀리 `[35]` 블록 실제 등록·저장 및 공개 페이지 검증** (주열님 `1탭 컨펌 완료`: *"리틀리 [35] 블록을 `https://link.coupang.com/a/jLT1t4VPyK?subId=lp35` 로 실제 등록·저장하고 공개 페이지를 검증해 주세요"*, `#8067477143` 후속)
+
+- **대상**: `litt.ly/livingpick26` **`[35]`** (`위닉스 건조기 HS3E400-NEK`, 상품번호 `8090724268`).
+- **링크**: `https://link.coupang.com/a/jLT1t4VPyK?subId=lp35` (`output/lp35/pending_35_url.txt` 참조).
+- **할 일**:
+  1. 리틀리 동기화 스크립트(워커 실행 경로)로 **`[35]` 블록 실제 등록·저장** (`1탭 컨펌 승인 완료` 근거 기록).
+  2. **공개 페이지(`litt.ly/livingpick26`)에서 `[35]` 표시 및 클릭 이동 URL 검증** 완료 보고.
+  3. 완료 시 **`livingpick_youtube_living_winix_dryer_v4` 발행 승인 가능 상태**임을 확인 (`owner TTY` 우회·직접 유튜브 업로드 금지!).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
