@@ -1,0 +1,63 @@
+{
+  "count": 4,
+  "reviews": [
+    {
+      "rating": 4,
+      "date": null,
+      "helpful": 12,
+      "text": "발이 따뜻해요 담요 덮고 쓰면 극락 3초 꾹 누르면 바로 켜져요",
+      "key_sentences": [
+        "발이 따뜻해요 담요 덮고 쓰면 극락 3초 꾹 누르면 바로 켜져요"
+      ],
+      "pro_keywords": [
+        "따뜻",
+        "극락"
+      ],
+      "con_keywords": [],
+      "source": "smoke.html"
+    },
+    {
+      "rating": 4,
+      "date": null,
+      "helpful": 8,
+      "text": "소음 약간 있는데 가성비 좋아요 전기세 걱정 덜해요",
+      "key_sentences": [
+        "소음 약간 있는데 가성비 좋아요 전기세 걱정 덜해요"
+      ],
+      "pro_keywords": [
+        "좋아"
+      ],
+      "con_keywords": [
+        "소음"
+      ],
+      "source": "smoke.html"
+    },
+    {
+      "rating": 4,
+      "date": null,
+      "helpful": 5,
+      "text": "코드가 짧아서 연장선 필요해요 책상 밑에 딱이에요",
+      "key_sentences": [
+        "코드가 짧아서 연장선 필요해요 책상 밑에 딱이에요"
+      ],
+      "pro_keywords": [],
+      "con_keywords": [],
+      "source": "smoke.html"
+    },
+    {
+      "rating": 4,
+      "date": null,
+      "helpful": 3,
+      "text": "온도 3단계라 중간이 제일 편해요 가볍고 튼튼해요",
+      "key_sentences": [
+        "온도 3단계라 중간이 제일 편해요 가볍고 튼튼해요"
+      ],
+      "pro_keywords": [
+        "가볍",
+        "튼튼"
+      ],
+      "con_keywords": [],
+      "source": "smoke.html"
+    }
+  ]
+}
