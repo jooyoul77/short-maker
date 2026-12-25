@@ -1,0 +1,16 @@
+# 작업 (GitHub 채팅방 댓글 #8079176596에서 접수)
+
+[크롬 창 준비] # lane: side — 주열님 로그인 1회용 탭 자동 오픈 (비밀번호·인증 우회 금지)
+
+## 요청
+1. **메인 크롬 (`주열` 프로필, 반드시 `9222` OFF 유지)**:
+   - 프로필 선택 창이 떠 있으면 `주열` 프로필로 열기 (임의로 `보경` 프로필 열지 말 것)
+   - **`https://pay.naver.com`** 탭을 열어 전면/식별 가능하게 준비 (로그인 풀려 있으면 로그인 화면까지만 띄우고 중단)
+2. **전용 디버그 크롬 (`D:\chrome_debug_profile`, `--remote-debugging-port=9222` ON)**:
+   - `https://partners.coupang.com/#affiliate/ws`
+   - `https://blog.naver.com/ohjooyoul`
+   - `https://www.blogger.com`
+   세 탭을 열어 두어 주열님이 `TailRemote` 또는 PC에서 1회 로그인만 누르시면 되게 준비
+3. **금지**: 비밀번호·2FA·캡차 입력 시도 금지. 완료 후 각 창의 로그인 유지/필요 상태만 3줄로 보고하고, 로그인이 필요한 탭이 있으면 `TG_TOPIC_PUBLISH`에 간단히 알려 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
