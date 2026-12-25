@@ -23,7 +23,8 @@
   "증세·국채 발행 논쟁": "재원 구체안 미제시·1/5 미정은 단일 출처 → 수치·단정 없이 '이자 부담'(F18)로만 표현. 2출처 확보 시 추가",
   "30년물 4.1~4.2%대(12월)": "12월 시점 2출처 미확인. 확인된 건 10월 최고 4.235%(F17) → '10월 기록'으로 표기",
   "일본 이전 5개년 27.5조 엔(2019~23)": "43조와 집계 기준 상이(브루킹스·재팬 등 혼재) → 미사용",
-  "중·한 자국통화 공식 예산(위안·원)": "2026 예산안 2출처 미확인 → SIPRI 달러 기준 3국 동일 연도로 대체"
+  "중·한 자국통화 공식 예산(위안·원)": "2026 예산안 2출처 미확인 → SIPRI 달러 기준 3국 동일 연도로 대체",
+  "개헌 '확정·국민투표 시점'": "확정 보도 없음 → '추진·일정 제시'까지만. 12월 신규 개헌 동향은 검색 미확인"
  },
  "facts": [
   {
@@ -414,6 +415,52 @@
    "derived_from": [
     "F02"
    ]
+  },
+  {
+   "id": "F20",
+   "claim": "2026-04-21 일본 내각, 방위장비 이전 3원칙·운용지침 개정: 완성품 수출을 비전투 목적으로 묶던 '5류형' 폐지, 살상능력 무기 수출 원칙 허용(수출 대상은 비밀보호협정 체결국 등, NSC 심사·국회 통보)",
+   "kind": "official",
+   "sources": [
+    {
+     "name": "Korea Times 2026-04-21",
+     "url": "https://www.koreatimes.co.kr/world/20260421/japan-opens-door-to-global-arms-market-with-biggest-export-rule-change-in-decades"
+    },
+    {
+     "name": "Jakarta Post(로이터) 2026-04-21",
+     "url": "https://www.thejakartapost.com/world/2026/04/21/japan-opens-door-to-global-arms-market-with-overhaul-of-defense-export-rules"
+    },
+    {
+     "name": "さきがけ(共同) 2026-04-21",
+     "url": "https://www.sakigake.jp/news/article/20260421CO0038/"
+    },
+    {
+     "name": "しんぶん赤旗 2026-04-22",
+     "url": "https://www.jcp.or.jp/akahata/aik26/2026-04-22/2026042202_01_0.php"
+    }
+   ],
+   "cross_ok": true,
+   "status": "verified"
+  },
+  {
+   "id": "F21",
+   "claim": "다카이치 총리 개헌 추진: 자위대 명기 중심, 2026-04 개헌안 발의 일정 제시(발의 1년 목표 보도). 구체 조문·국민투표 시점은 미확정",
+   "kind": "official",
+   "sources": [
+    {
+     "name": "nippon.com(时事) 2026-04-12",
+     "url": "https://www.nippon.com/en/news/yjj2026041200119"
+    },
+    {
+     "name": "Korea Times 2026-02-09",
+     "url": "https://www.koreatimes.co.kr/amp/foreignaffairs/20260209/takaichis-landslide-win-revives-japans-constitutional-revision-debate"
+    },
+    {
+     "name": "SCMP",
+     "url": "https://www.scmp.com/news/china/diplomacy/article/3350506/peace-out-takaichi-putting-japans-pacifist-constitution-chopping-block"
+    }
+   ],
+   "cross_ok": true,
+   "status": "verified"
   }
  ],
  "v2_pd": {
