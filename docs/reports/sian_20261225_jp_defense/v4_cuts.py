@@ -23,7 +23,7 @@ def c1():
 ns_c1 = c1; ns["c1"] = c1
 
 def c2():
-    im, d = frame(2, "MONEY", "돈 · 움직이는 차트", "Defense Post·Maritime Executive·Janes·ctol(Reuters)", [""])
+    im, d = frame(2, "MONEY", "돈 · 움직이는 차트", "Defense Post·Maritime Executive·Janes·CTOL Digital(Reuters)", [""])
     x0, y0, x1, y1 = 40, 300, W - 40, 1450
     bg = _img("y1"); bg = dark(cover(bg, x1 - x0, y1 - y0, .5, .45), .42, 0)
     bg = Image.blend(bg, Image.new("RGB", bg.size, (12, 29, 51)), .35); im.paste(vignette(bg, .8), (x0, y0)); d = ImageDraw.Draw(im)
@@ -51,3 +51,21 @@ def c2():
     credit(d, 60, 1262, "엔화 지폐 사진: Wikimedia Commons(Public domain)")
     return im
 ns["c2"] = c2
+
+def c3():
+    im, d = frame(3, "DETAIL", "경비 항목 & 파급 영향", "Korea Times·CTOL Digital(Reuters)·Janes·Latin Times·Reuters 30년물", [""])
+    d.rectangle([40, 300, W - 40, 1450], fill="#0c1d33", outline=LINE, width=3)
+    d.text((70, 320), "확인된 항목 (2출처 이상)", font=ft(FB, 34), fill=YEL)
+    items = [("장거리 미사일 확대", "Korea Times · CTOL Digital · Latin Times", "m1"), ("드론·AI 등 무인 전력", "Korea Times · CTOL Digital · Latin Times", "d1"),
+             ("방산 기반 재정투융자 2~3조 엔", "Janes · CTOL Digital(Reuters)", "y1"), ("계약 규모(신규) 약 70조 엔", "Janes · CTOL Digital(Reuters)", "y2")]
+    for i, (t, s_, k) in enumerate(items):
+        y = 390 + i * 120; d.rectangle([70, y, 700, y + 104], fill="#06101d", outline=LINE, width=2); d.text((90, y + 12), t, font=ft(FB, 32), fill=WH); d.text((90, y + 60), "출처 " + s_, font=ft(FR, 21), fill=SUB)
+        tw_, th_ = 280, 104
+        th = cover(_img(k), tw_, th_, .5, .5); m = Image.new("L", (tw_, th_), 0); ImageDraw.Draw(m).rounded_rectangle([0, 0, tw_ - 1, th_ - 1], radius=18, fill=255)
+        im.paste(th, (720, y), m); d.rounded_rectangle([720, y, 720 + tw_ - 1, y + th_ - 1], radius=18, outline=YEL, width=3)
+    d.text((70, 880), "사진: 미 해군·미 공군·Wikimedia Commons(Public domain)", font=ft(FR, 19), fill="#c9d3df")
+    d.text((70, 910), "재정·동북아 파급", font=ft(FB, 34), fill=YEL)
+    card(d, (70, 960, 520, 1200), "30년물 금리", "2026.10 사상 최고\n4.235%  (로이터)\n※ 12월 '4.1~4.2%대'는\n   2출처 미확인", "#ff9a9a", 28, 25)
+    card(d, (560, 960, 1010, 1200), "국채비(요구 기준)", "FY2027 36.6조 엔\n사상 최대, 약 +17%\n(지지·교도·한경)\n※ 확정 아님", YEL, 28, 25)
+    card(d, (70, 1230, 1010, 1430), "동북아 파급(공식 반응 기준)", "중국 외교부 '전후 질서에 대한 중대한 도전' · 북한 '전쟁국가'\n수치화된 파급 영향도는 검증 출처가 없어 미표기", "#7fb2e5", 28, 24); return im
+ns["c3"] = c3
