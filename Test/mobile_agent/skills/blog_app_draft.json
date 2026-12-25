@@ -1,0 +1,61 @@
+{
+ "name": "blog_app_draft",
+ "goal": "블로그 앱 글쓰기 → 제목·본문 입력 → 임시저장까지만",
+ "params": {
+  "package": "com.nhn.android.blog",
+  "title": "REQUIRED",
+  "body": "REQUIRED"
+ },
+ "guards": {
+  "required": [
+   "title",
+   "body"
+  ],
+  "never_click": [
+   "결제",
+   "구매",
+   "주문",
+   "발행",
+   "게시"
+  ]
+ },
+ "steps": [
+  {
+   "op": "launch",
+   "package": "${package}"
+  },
+  {
+   "op": "sleep",
+   "sec": 3
+  },
+  {
+   "op": "tap_text",
+   "text": "글쓰기"
+  },
+  {
+   "op": "sleep",
+   "sec": 2
+  },
+  {
+   "op": "tap_text",
+   "text": "제목"
+  },
+  {
+   "op": "type",
+   "text": "${title}"
+  },
+  {
+   "op": "tap_text",
+   "text": "본문"
+  },
+  {
+   "op": "type",
+   "text": "${body}"
+  },
+  {
+   "op": "tap_text",
+   "text": "임시저장"
+  }
+ ],
+ "dry_run_only": true
+}

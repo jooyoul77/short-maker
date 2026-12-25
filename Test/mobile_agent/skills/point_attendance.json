@@ -1,0 +1,44 @@
+{
+ "name": "point_attendance",
+ "goal": "네이버·G마켓 등 출석/포인트 적립(적립 버튼만, 결제 금지)",
+ "params": {
+  "package": "com.nhn.android.search"
+ },
+ "guards": {
+  "required": [],
+  "never_click": [
+   "결제",
+   "구매",
+   "주문",
+   "발행",
+   "게시"
+  ]
+ },
+ "steps": [
+  {
+   "op": "launch",
+   "package": "${package}"
+  },
+  {
+   "op": "sleep",
+   "sec": 3
+  },
+  {
+   "op": "tap_text",
+   "text": "출석"
+  },
+  {
+   "op": "sleep",
+   "sec": 2
+  },
+  {
+   "op": "tap_text",
+   "text": "적립"
+  },
+  {
+   "op": "expect_text",
+   "text": "적립"
+  }
+ ],
+ "dry_run_only": true
+}

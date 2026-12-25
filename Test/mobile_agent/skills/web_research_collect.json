@@ -1,0 +1,60 @@
+{
+ "name": "web_research_collect",
+ "goal": "웹/쿠팡 앱 조사: 검색어 입력 후 화면 텍스트 덤프 수집(읽기 전용)",
+ "params": {
+  "package": "com.coupang.mobile",
+  "query": "REQUIRED"
+ },
+ "guards": {
+  "required": [
+   "query"
+  ],
+  "never_click": [
+   "결제",
+   "구매",
+   "주문",
+   "발행",
+   "게시"
+  ]
+ },
+ "steps": [
+  {
+   "op": "launch",
+   "package": "${package}"
+  },
+  {
+   "op": "sleep",
+   "sec": 3
+  },
+  {
+   "op": "tap_text",
+   "text": "검색"
+  },
+  {
+   "op": "type",
+   "text": "${query}"
+  },
+  {
+   "op": "key",
+   "key": "enter"
+  },
+  {
+   "op": "sleep",
+   "sec": 3
+  },
+  {
+   "op": "dump"
+  },
+  {
+   "op": "swipe",
+   "x1": 540,
+   "y1": 1700,
+   "x2": 540,
+   "y2": 600
+  },
+  {
+   "op": "dump"
+  }
+ ],
+ "dry_run_only": true
+}

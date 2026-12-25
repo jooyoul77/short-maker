@@ -1,0 +1,59 @@
+{
+ "name": "public_asset_download",
+ "goal": "공개 텍스처/자료 사이트에서 무료 자료 다운로드(로그인·결제 없는 것만)",
+ "params": {
+  "package": "com.android.chrome",
+  "url": "REQUIRED"
+ },
+ "guards": {
+  "required": [
+   "url"
+  ],
+  "never_click": [
+   "결제",
+   "구매",
+   "주문",
+   "발행",
+   "게시"
+  ]
+ },
+ "steps": [
+  {
+   "op": "launch",
+   "package": "${package}"
+  },
+  {
+   "op": "sleep",
+   "sec": 2
+  },
+  {
+   "op": "tap_text",
+   "text": "주소"
+  },
+  {
+   "op": "type",
+   "text": "${url}"
+  },
+  {
+   "op": "key",
+   "key": "enter"
+  },
+  {
+   "op": "sleep",
+   "sec": 4
+  },
+  {
+   "op": "tap_text",
+   "text": "Download"
+  },
+  {
+   "op": "sleep",
+   "sec": 3
+  },
+  {
+   "op": "expect_text",
+   "text": "다운로드"
+  }
+ ],
+ "dry_run_only": true
+}
