@@ -1,0 +1,16 @@
+# 작업 (GitHub 채팅방 댓글 #8056065606에서 접수)
+
+**보조 안드로이드 폰용 `mobile_agent` 사전 준비 (USB 연결 전 · 모의 테스트까지)** (주열님 지시: *“집에 가면 핸펀 연결하겠음”*)
+
+- **구조 (`Test/mobile_agent/`, 기존 `Test/gui_agent_v1/` 두뇌·가드 재사용 · 루팅 불필요)**:
+  - **눈**: `adb shell uiautomator dump` (XML 정확한 버튼 좌표, `VRAM 0`) + 실패 시 `screencap`.
+  - **손**: `adb shell input tap / swipe / text / keyevent`.
+  - **안전선 동일 적용**: `never_click` (결제·구매·주문·공개 발행 정적 차단) · 캡차/2단계 인증/로그인 풀림 시 즉시 중단 · 결과 `logs/process_events.jsonl` (`domain: gui_infra`) 기록.
+- **용도 스킬 템플릿 (드라이런 스키마만)**: ① 블로그 앱 임시저장 ② 웹/쿠팡 조사·데이터 수집 ③ 공개 텍스쳐/자료 다운로드 ④ 포인트·출석 적립(네이버·G마켓 등).
+- **사전 점검·산출물**:
+  1. 집 PC `adb` 설치 여부 확인 *(미설치 시 설치 안내 1줄만)*.
+  2. `mobile_backend.py` + 모의 XML 파싱/가드 단위 테스트 PASS.
+  3. `docs/mobile_agent_setup.md` — 귀가 후 **USB 디버깅 켜고 3분 연결 체크리스트**(1장 요약).
+- **주의**: 현재 폰 미연결 상태라 실제 기기 조작·앱 설치 금지. 발행/채널 큐를 방해하지 않게 가볍게 준비.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
