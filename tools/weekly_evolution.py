@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from log_event import DEFAULT_FILE, load_events  # noqa: E402
+from log_event import DEFAULT_FILE, DOMAINS, domain_of, load_events, status_of  # noqa: E402
 
 DEFAULT_METRICS = DEFAULT_FILE.parent / "format_metrics.jsonl"
 CODES = ("403_block", "login_expired", "captcha_hit", "jitter_fail", "audio_defect", "fact_fail",
@@ -144,6 +144,7 @@ def build_report(events, metrics, days=7, now=None) -> str:
     L.append("\n## 최다 병목 Top 3 (reason_code)")
     top = top_bottlenecks(cur)
     L += [f"{i}. {c} · {k}건" for i, (c, k) in enumerate(top, 1)] or ["- (없음)"]
+    L += domain_section(cur)
     L.append("\n## 컷/복제 기준")
     if not metrics:
         L.append("- 지표 없음 (logs/format_metrics.jsonl)")
@@ -153,6 +154,33 @@ def build_report(events, metrics, days=7, now=None) -> str:
         stop = stop_candidates(metrics, now)
         L += [f"- ✖중단후보 {f} ({STOP_WEEKS}주 연속 조회·클릭·수익 0)" for f in stop] or ["- ✖중단후보 없음"]
     return "\n".join(L)
+
+
+def domain_section(cur) -> list[str]:
+    """도메인별 성공률 + 도메인별 Top 실패 사유 3개 + 이번 주 먹힌 성공 패턴."""
+    L = ["\n## 도메인별 성공률 · Top 실패 사유 3"]
+    g = defaultdict(list)
+    for e in cur:
+        g[domain_of(e)].append(e)
+    for d in [x for x in DOMAINS if x in g] + sorted(set(g) - set(DOMAINS)):
+        evs = g[d]
+        ok = sum(status_of(e) == "ok" for e in evs)
+        fails = defaultdict(int)
+        for e in evs:
+            if status_of(e) != "ok":
+                fails[normalize_reason(e.get("reason_code", ""))] += 1
+        top = sorted(fails.items(), key=lambda kv: (-kv[1], kv[0]))[:3]
+        tail = " · ".join(f"{c} {k}건" for c, k in top) or "실패 없음"
+        L.append(f"- {d}: {ok}/{len(evs)} ({_rate(ok, len(evs))}) | 실패: {tail}")
+    if not g:
+        L.append("- (기록 없음)")
+    L.append("\n## 이번 주 먹힌 성공 패턴")
+    wins = [e for e in cur if status_of(e) == "ok" and (e.get("note") or e.get("artifact"))]
+    for e in wins[-10:]:
+        L.append(f"- [{domain_of(e)}] {e.get('artifact') or '-'}: {e.get('note') or '(메모 없음)'}")
+    if not wins:
+        L.append("- (note 달린 성공 기록 없음)")
+    return L
 
 
 def _in(e, lo, hi) -> bool:

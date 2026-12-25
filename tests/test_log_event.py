@@ -43,3 +43,15 @@ def test_broken_line_skipped_and_empty(tmp_path):
 def test_days_filter():
     ev = le.load_events(ROOT / "Test" / "sample_events.jsonl", days=0.5, now=NOW)
     assert len(ev) == 0
+
+
+def test_domain_status_note_and_seed(tmp_path):
+    f = tmp_path / "e.jsonl"
+    ev = le.append_event(f, task_id="1", domain="blender", stage="render", status="ok", artifact="a", note="n")
+    assert ev["track"] == "3d" and ev["result"] == "pass" and ev["status"] == "ok" and ev["note"] == "n"
+    old = le.append_event(f, task_id="2", track="econ", stage="qa", result="fail")
+    assert old["domain"] == "youtube_econ" and old["status"] == "fail" and "note" not in old
+    n1 = le.seed_events(f)
+    assert n1 == 9 and le.seed_events(f) == 0
+    with __import__("pytest").raises(ValueError):
+        le.append_event(f, task_id="3", track="econ", stage="qa", result="pass", domain="zzz")

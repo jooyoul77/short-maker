@@ -58,3 +58,14 @@ def test_new_reason_codes_8053311195():
     assert w.normalize_reason("missing_report_json") == "missing_report_json"
     assert w.normalize_reason("enqueue: foo_report.json 누락") == "missing_report_json"
     assert w.normalize_reason("number_misread 21 · 23.97 · 11") == "stt_number_mismatch"
+
+
+def test_domain_section_and_success_patterns():
+    e1 = ev(1, track="blog", result="fail", reason="fact"); e1["domain"] = "blog"
+    e2 = ev(1, track="3d"); e2.update(domain="blender", status="ok", artifact="apt", note="Spot 광원")
+    e3 = ev(2, track="econ", result="fail", reason="number_mismatch")  # 구 레코드(domain 없음)
+    out = we.build_report([e1, e2, e3], [], days=7, now=NOW)
+    assert "- blog: 0/1 (0%) | 실패: fact_fail 1건" in out
+    assert "- blender: 1/1 (100%)" in out
+    assert "- youtube_econ: 0/1" in out and "stt_number_mismatch 1건" in out
+    assert "[blender] apt: Spot 광원" in out
