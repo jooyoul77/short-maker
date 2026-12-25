@@ -21,6 +21,9 @@ SRC = {
  "DP": "https://thedefensepost.com/2026/12/18/japan-new-defense-strategy/",
  "ME": "https://maritime-executive.com/article/japan-s-defense-budget-increased-54-as-it-ponders-nuclear-submarines",
  "MFA_CN": "https://www.mfa.gov.cn/eng/xw/fyrbt/202612/t20261218_12082713.html",
+ "MFA_CN1221": "https://www.mfa.gov.cn/web/wjdt_674879/fyrbt_674889/202612/t20261221_12083587.shtml",
+ "KT_NK1223": "https://www.koreatimes.co.kr/foreignaffairs/northkorea/20261223/n-korea-calls-japans-security-revisions-reinvasion-bid-threatens-to-target-all-of-japan",
+ "KH_NK": "https://koreaherald.com/article/10977994",
  "SCMP_CN": "https://www.scmp.com/news/china/diplomacy/article/3378651/wary-china-warns-japan-nuclear-weapons-after-tokyo-revises-defence-policy",
  "STAR_NK": "https://www.thestar.com.my/aseanplus/aseanplus-news/2026/12/18/north-korea-says-japan-readying-to-become-039war-state039-with-nuclear-powered-subs",
  "SCMP_NK": "https://www.scmp.com/news/asia/east-asia/article/3378626/north-korea-blasts-japans-conspiratorial-way-build-nuclear-submarines",
@@ -146,6 +149,12 @@ def c4():
     d.text((80, 1255), "· 지속 전투 능력·신형 잠수함(VLS)은 중국 외교부·Latin Times 기준", font=ft(FR, 22), fill=SUB)
     d.text((80, 1295), "군함·조기경보기 증강 수량: 공식 세부 미공개(Military Watch) → 미표기", font=ft(FR, 22), fill=SUB)
     d.text((80, 1340), "※ 지도는 개념도, 실제 작전 반경 수치 아님", font=ft(FR, 22), fill="#5d7088"); return im
+def pip(d, box, col, tag, l1, l2, l3, cj="C:/Windows/Fonts/msyhbd.ttc"):
+    x0, y0, x1, y1 = box
+    d.rectangle(box, fill="#050b14", outline=col, width=3)
+    d.rectangle([x0, y0 - 26, x0 + 190, y0], fill=col); d.text((x0 + 8, y0 - 25), tag, font=ft(FB, 17), fill="#000")
+    CJ = cj; d.text((x0 + 10, y0 + 8), l1, font=ft(CJ, 17), fill=col); d.text((x0 + 10, y0 + 36), l2, font=ft(CJ, 22), fill=WH)
+    d.text((x0 + 10, y1 - 28), l3, font=ft(FR, 16), fill=SUB)
 # ===== 컷5 =====
 def c5():
     im, d = frame(5, "REACTION", "중·북 반발 — 공식 발언", "중국 외교부(12.18)·Reuters/The Star(KCNA, 12.18)", ["중국 \"중대한 도전\"", "북한 \"전쟁국가\""])
@@ -155,13 +164,15 @@ def c5():
     d.text((95, 395), "\"A grave challenge to the postwar international order,\n and a serious threat to regional peace and stability.\"", font=ft(FB, 31), fill=WH, spacing=10)
     d.text((95, 520), "\"…a flagrant violation of Japan's commitment to the\n exclusively defense-oriented policy.\"", font=ft(FR, 28), fill=WH, spacing=8)
     d.text((95, 640), "→ 국문: '전후 국제질서에 대한 중대한 도전, 지역 평화·안정에\n   대한 심각한 위협' · 일본 측에 엄중 항의(serious protests) 제기", font=ft(FR, 26), fill=SUB, spacing=8)
-    d.text((95, 770), "출처: mfa.gov.cn 'Spokesperson's Remarks…Revised Three Security Documents'", font=ft(FR, 21), fill="#5d7088")
+    d.text((95, 770), "출처: mfa.gov.cn 12.18 논평\n(Revised Three Security Documents)", font=ft(FR, 21), fill="#5d7088")
+    pip(d, (700, 748, 1010, 835), "#ff7b7b", "PIP·정지 헤드라인 카드", "外交部例行记者会 2026.12.21", "\"日本防卫费已连续14年增长\"", "mfa.gov.cn · 대변인 郭嘉昆")
     d.rectangle([70, 870, W - 70, 1330], fill="#12102a", outline="#b9a8e8", width=4)
     d.text((95, 885), "北 KCNA 논평 · 보도 2026.12.18 (Reuters)", font=ft(FB, 30), fill="#b9a8e8")
     d.text((95, 935), "\"Today it has emerged as a war state and aggressor state\n in name and reality…\"", font=ft(FB, 31), fill=WH, spacing=10)
     d.text((95, 1050), "\"The more preemptive attacks Japan deploys, the more areas\n of Japan will be put on a target list.\"", font=ft(FR, 27), fill=WH, spacing=8)
     d.text((95, 1160), "핵잠 추진을 '교활하고 음모적인 방식'(crafty and conspiratorial way)이라 비난", font=ft(FR, 24), fill=SUB)
     d.text((95, 1280), "출처: The Star(Reuters) · SCMP", font=ft(FR, 21), fill="#5d7088")
+    pip(d, (700, 1222, 1010, 1320), "#b9a8e8", "PIP·정지 성명 카드", "北 외무성 KCNA 문답 2026.12.23", "\"일본 열도 전체가 표적\"", "Korea Times·Herald 보도 인용", FB)
     d.rectangle([70, 1355, W - 70, 1430], fill="#06101d", outline=LINE, width=2)
     d.text((90, 1370), "시진핑 직접 발언: 이번 사안 공식 확인 없음 → 사용하지 않음", font=ft(FR, 24), fill="#ff9a9a"); return im
 # ===== 컷6 =====
@@ -182,7 +193,7 @@ cw, ch = 540, 960
 urls = ["F01 66.3조·+54%: NHK, Defense Post, Maritime Executive", "F06/계약·재정투융자: Janes, ctol(Reuters), Korea Times", "핵잠·VLS 잠수함: Defense Post, Latin Times, Akahata(2026-12-19)",
         "중국 외교부 12.18 논평 / SCMP / Anadolu", "북한 KCNA(Reuters): The Star / SCMP", "한국 국방부·외교부: 연합뉴스(koreancenter)",
         "30년물 4.235%(10월): Reuters/Zawya, The Standard", "국채비 36.6조: nippon.com(지지), 교도, 한경", "다카이치 초상: Wikimedia Commons, CC BY 4.0 (Cabinet Public Affairs Office)"]
-keys = ["NHK|DP|ME", "JANES|CTOL|KT", "DP|LT", "MFA_CN|SCMP_CN", "STAR_NK|SCMP_NK", "YNA_MND|YNA_MOFA", "RTR30|STD30", "JGB36", "PORTRAIT"]
+keys = ["NHK|DP|ME", "JANES|CTOL|KT", "DP|LT", "MFA_CN|SCMP_CN|MFA_CN1221", "STAR_NK|SCMP_NK|KT_NK1223|KH_NK", "YNA_MND|YNA_MOFA", "RTR30|STD30", "JGB36", "PORTRAIT"]
 lines = []
 for t, k in zip(urls, keys):
     lines.append(("▶ " + t, False))
