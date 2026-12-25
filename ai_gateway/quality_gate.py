@@ -785,7 +785,7 @@ def _num_space(text: str) -> str:
     return _GLUE_WEAK.sub(r"\1 ", _GLUE_UNIT.sub(r"\1 ", _restore_months(text or "")))
 
 
-_DAY_IL = re.compile(r"(?<=[이삼사오육칠팔구])일")
+_DAY_IL = re.compile(r"(?<=[이삼사오육칠팔구\d])일")
 
 
 def _mask_day_il(text: str) -> str:

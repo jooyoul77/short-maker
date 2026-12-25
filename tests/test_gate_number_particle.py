@@ -69,3 +69,11 @@ def test_cut_audit_wrong_particle_is_number_misread():
     errs, _ = _audit(HEARD.replace("30보다", "삼십보고"))
     misread = [r for e in errs for r in e["reasons"] if r["type"] == "number_misread"]
     assert misread and misread[0]["numbers"] == ["30"], errs
+
+
+def test_arabic_day_il_not_misparsed():
+    """아라비아 숫자 뒤 '일'(23일·27일·12일)은 수사 '일'(1)로 오파싱되지 않는다."""
+    for text, want in {"23일": [23.0], "27일에": [27.0], "12일까지": [12.0]}.items():
+        assert qg.number_values(text, 0) == want, text
+    assert qg.number_values("이십일 점 육 퍼센트") == [21.6]
+    assert qg.number_values("-3.21%") == [3.21] or qg.number_values("-3.21%") == [-3.21]
