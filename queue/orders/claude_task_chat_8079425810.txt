@@ -1,0 +1,15 @@
+# 작업 (GitHub 채팅방 댓글 #8079425810에서 접수)
+
+[ponytail 시험 검토] # lane: side — 핵심 규칙 요약만 추출 (플러그인·훅 설치 금지, Prod 변경 금지)
+
+## 배경
+- `DietrichGebert/ponytail` (MIT, 21.9만★, 벤치마크 코드 -53% · 출력 토큰 -45% · 비용 -26% · 시간 -41%).
+- 우리 워커는 `claude -p` 헤드리스 구조라 `band` UI나 Node lifecycle 훅은 불필요/충돌 위험이 있으므로 **절대 설치하지 않습니다.**
+
+## 요청 (읽기 + 초안 문서 1장만)
+1. `https://github.com/DietrichGebert/ponytail` 의 `skills/ponytail/SKILL.md` 또는 `AGENTS.md` 핵심 원칙만 참고
+2. 현재 `short-maker`의 `CLAUDE.md` 및 기존 규칙(`goldfish_review.md` 등)과 **중복되는 부분 vs 새로 얻을 수 있는 부분**을 표 1장으로 비교
+3. 충돌 없는 경량 규칙 **`docs/skills/ponytail_lite.md`** 초안 작성 (`토큰 절약` + `검증/보안/테스트 절대 미삭제` + `기존 코드 우선 재사용` + `응답 끝에 스킵한 항목/리스크 1줄` 중심)
+4. **`CLAUDE.md` 본문 자동 반영 금지** — 초안만 남기고 주열님 확인 후 반영합니다. 짧게 5줄 내로 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
