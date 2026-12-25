@@ -1,8 +1,10 @@
-"""실시간 이벤트 관제탑 v1 (Test 격리). Prod 워커는 건드리지 않는다.
+"""실시간 이벤트 관제탑 v1 (Prod 승격 2026-12-26). 워커가 emit_event() 로 호출한다.
 
 사용:
-  python Test/event_router/event_router.py emit event.json [--adapters telegram,github] [--dry]
-  python Test/event_router/event_router.py smoke            # 가짜 스모크 1건 실발송
+  python tools/event_router.py emit event.json [--adapters telegram,github] [--dry]
+  python tools/event_router.py smoke            # 가짜 스모크 1건 실발송
+텔레그램: type=info(단순 접수 로그)는 제외, done/error/stuck/smoke 만. GitHub #1 은 전부 영구 기록.
+토픽 방 분리: 환경변수 TG_TOPIC_SYSTEM/VIDEO/REVENUE/S10(숫자 thread id). 미설정이면 기본 방.
 표준 이벤트: event_id, ts, source, type, task_id, summary_3lines, artifacts, suggested_next
 어댑터별 중복 차단(dedup_state.json). 모든 외부 실패는 예외 없이 결과 dict 로 반환.
 텔레그램 자격은 tools/telegram_notify.py 가 읽는다(이 파일은 값을 다루지 않는다).
@@ -19,8 +21,13 @@ from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
-DEDUP_PATH = HERE / "dedup_state.json"
+ROOT = HERE.parent
+DEDUP_PATH = ROOT / "logs" / "event_router_dedup.json"
+STUCK_MIN = 45            # 이 시간(분) 이상 도는 task 는 stuck 이벤트
+# 토픽 키 자리(값은 환경변수 또는 텔레그램 설정 파일, 비어 있으면 기본 방)
+TOPIC_ENV = {"system": "TG_TOPIC_SYSTEM", "video": "TG_TOPIC_VIDEO",
+             "revenue": "TG_TOPIC_REVENUE", "s10": "TG_TOPIC_S10"}
+TELEGRAM_SKIP_TYPES = {"info"}
 
 REQUIRED = ("event_id", "ts", "source", "type", "task_id", "summary_3lines", "artifacts", "suggested_next")
 TYPES = {"done", "error", "stuck", "info", "smoke"}
@@ -113,15 +120,32 @@ def _load(path: Path, name: str):
     return mod
 
 
+def topic_thread_id(ev: dict, tn=None) -> int | None:
+    """ev['topic'](system|video|revenue|s10, 없으면 system) → TG_TOPIC_* 숫자. 미설정/오류면 None=기본 방."""
+    key = TOPIC_ENV.get(str(ev.get("topic") or "system").lower())
+    if not key:
+        return None
+    val = os.environ.get(key, "")
+    if not val and tn is not None:
+        try:
+            val = tn._read_env().get(key, "")
+        except Exception:
+            val = ""
+    return int(val) if str(val).strip().isdigit() else None
+
+
 def telegram_adapter(ev: dict, text: str) -> dict:
     """기존 tools/telegram_notify.py 재사용. 이미지 산출물이 있으면 사진/문서로, 없으면 텍스트."""
+    if ev["type"] in TELEGRAM_SKIP_TYPES:
+        return {"ok": False, "skipped": True, "error": "type_excluded"}
     tn = _load(ROOT / "tools" / "telegram_notify.py", "telegram_notify")
+    tid = topic_thread_id(ev, tn)
     img = next((a for a in ev["artifacts"] if Path(a).suffix.lower() in (".png", ".jpg", ".jpeg")
                 and Path(a).is_file()), None)
     if img:
         info = tn.send_video_verbose(img, caption=text)
         return {"ok": info["ok"], "error": info["error"] or (None if info["ok"] else info["description"])}
-    ok = tn.send_text(text)
+    ok = tn.send_text(text, thread_id=tid)
     return {"ok": ok, "error": None if ok else "send_failed"}
 
 
@@ -189,6 +213,25 @@ def dispatch(ev: dict, adapters: dict | None = None, dedup_path: Path = DEDUP_PA
         state[ev["event_id"]] = sorted(done)
         save_dedup(state, dedup_path)
     return {"event_id": ev["event_id"], "judgement": judgement, "results": results}
+
+
+def emit_event(type_: str, task_id: str, summary: list[str], source: str = "worker", *,
+               artifacts: list[str] | None = None, suggested_next: str = "", topic: str = "system",
+               event_id: str | None = None, wait: bool = False) -> None:
+    """워커용 한 줄 진입점. 예외를 던지지 않고, 기본은 데몬 스레드로 비차단 발송."""
+    def _go():
+        try:
+            ev = {"event_id": event_id or f"{task_id}_{type_}", "ts": datetime.now().isoformat(timespec="seconds"),
+                  "source": source, "type": type_, "task_id": str(task_id), "summary_3lines": summary[:3] or ["-"],
+                  "artifacts": artifacts or [], "suggested_next": suggested_next, "topic": topic}
+            dispatch(ev, {k: ADAPTERS[k] for k in ("telegram", "github")})
+        except Exception:
+            pass
+    if wait:
+        _go()
+    else:
+        import threading
+        threading.Thread(target=_go, daemon=True, name="event_router").start()
 
 
 def smoke_event() -> dict:

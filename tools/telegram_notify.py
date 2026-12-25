@@ -165,12 +165,15 @@ def send_video_verbose(path, caption: str = "", env_path: Path = ENV_PATH, timeo
     return info
 
 
-def send_text(text: str, env_path: Path = ENV_PATH) -> bool:
+def send_text(text: str, env_path: Path = ENV_PATH, thread_id: int | None = None) -> bool:
     try:
         tok, cid = _creds(env_path)
         if not tok or not cid:
             return False
-        data = json.dumps({"chat_id": cid, "text": text[:4000]}).encode()
+        body = {"chat_id": cid, "text": text[:4000]}
+        if thread_id:
+            body["message_thread_id"] = thread_id   # 포럼형 그룹의 토픽(방) 지정
+        data = json.dumps(body).encode()
         req = urllib.request.Request(
             API.format(token=tok, method="sendMessage"),
             data=data, headers={"Content-Type": "application/json"},

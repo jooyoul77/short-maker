@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import event_router as er  # noqa: E402
 
 
@@ -85,3 +85,24 @@ def test_pickle_disabled_without_env(monkeypatch):
 
 def test_smoke_event_valid():
     assert er.validate_event(er.smoke_event())["event_id"] == "smoke_20261225_001"
+
+
+def test_info_excluded_from_telegram():
+    r = er.telegram_adapter(ev(type="info"), "x")
+    assert r["skipped"] and r["error"] == "type_excluded"
+
+
+def test_topic_unset_is_default(monkeypatch):
+    for k in er.TOPIC_ENV.values():
+        monkeypatch.delenv(k, raising=False)
+    assert er.topic_thread_id(ev(topic="video")) is None
+    monkeypatch.setenv("TG_TOPIC_VIDEO", "42")
+    assert er.topic_thread_id(ev(topic="video")) == 42
+    assert er.topic_thread_id(ev(topic="nope")) is None
+
+
+def test_emit_event_never_raises(monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("x")
+    monkeypatch.setattr(er, "dispatch", boom)
+    er.emit_event("done", "t1", ["a"], wait=True)

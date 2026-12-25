@@ -1321,7 +1321,21 @@ def ensure_dirs_at(q: Path) -> None:
 BRIDGE_STATE = LOG_DIR / "bridge_seen.json"
 TASK_MAX_BYTES = 64 * 1024
 CLAUDE_TIMEOUT = 4 * 3600
-CLAUDE_WARN_SEC = 3600   # 단일 task 가 이 시간을 넘으면 경보 로그(하드 타임아웃은 CLAUDE_TIMEOUT)
+CLAUDE_WARN_SEC = 2700   # 단일 task 가 이 시간(45분)을 넘으면 경보 로그+stuck 이벤트(하드 타임아웃은 CLAUDE_TIMEOUT)
+
+
+def _emit(type_: str, name: str, lines: list[str], nxt: str = "") -> None:
+    """event_router(텔레그램+GitHub #1) 비차단 발송. 어떤 실패도 task 에 영향 없음."""
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        return                                   # 테스트 중 실발송 금지
+    try:
+        sys.path.insert(0, str(ROOT / "tools"))
+        import event_router
+        m = re.search(r"(\d{6,})", name)
+        event_router.emit_event(type_, m.group(1) if m else name, lines, "worker", suggested_next=nxt,
+                                topic="system")
+    except Exception:
+        pass
 
 
 def run_bounded(cmd, *, input_text: str = "", timeout: float = CLAUDE_TIMEOUT, warn_after: float | None = None,
@@ -2077,7 +2091,8 @@ def _process_task_impl(q: Path, f: Path, fh, light: bool = False, result: dict |
                 if LANE_VENV_PY.exists():
                     env["PATH"] = str(LANE_VENV_PY.parent) + os.pathsep + env.get("PATH", "")
             r = run_bounded(cmd, input_text=text, timeout=CLAUDE_TIMEOUT, warn_after=CLAUDE_WARN_SEC,
-                            on_warn=lambda el: log(f"[경보] task {name} 가 {el/60:.0f}분째 실행 중 — 정체 의심(하드 타임아웃 {CLAUDE_TIMEOUT//3600}h)", fh),
+                            on_warn=lambda el: (log(f"[경보] task {name} 가 {el/60:.0f}분째 실행 중 — 정체 의심(하드 타임아웃 {CLAUDE_TIMEOUT//3600}h)", fh),
+                                _emit("stuck", name, [f"{name} {el/60:.0f}분째 실행 중", "정체 의심"], "로그 확인")),
                             cwd=str(work), env=env, creationflags=NOWIN)
             result["rc"] = r.returncode
             out_text, meta = parse_claude_output(r.stdout)
@@ -2123,11 +2138,13 @@ def _process_task_impl(q: Path, f: Path, fh, light: bool = False, result: dict |
                 lf.write(f"---- lane(code) ----\n{json.dumps(fin, ensure_ascii=False)}\n")
         log(f"=== 클로드 task 완료: {name} ({time.time() - t0:.0f}s) -> done\\{res_log.name} ===", fh)
         pg.done(f"완료 ({time.time() - t0:.0f}초)")
+        _emit("done", name, [f"{name} 완료 ({time.time() - t0:.0f}초)"])
         return True
     except Exception as e:
         result["reason"] = str(e).splitlines()[0] if str(e) else type(e).__name__
         log(f"=== 클로드 task 실패: {name}: {e} ===", fh)
         pg.fail(f"실패: {str(e).splitlines()[0] if str(e) else type(e).__name__}")
+        _emit("error", name, [f"{name} 실패", result["reason"][:200]], "failed 로그 확인")
         (q / "failed").mkdir(exist_ok=True)
         (q / "failed" / f"{name}_error.log").write_text(
             f"[{now()}] task {name} 실패\n\n{e}\n\n{traceback.format_exc()}", encoding="utf-8")
