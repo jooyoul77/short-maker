@@ -58,12 +58,18 @@ def c3():
     d.text((70, 320), "확인된 항목 (2출처 이상)", font=ft(FB, 34), fill=YEL)
     items = [("장거리 미사일 확대", "Korea Times · CTOL Digital · Latin Times", "m1"), ("드론·AI 등 무인 전력", "Korea Times · CTOL Digital · Latin Times", "d1"),
              ("방산 기반 재정투융자 2~3조 엔", "Janes · CTOL Digital(Reuters)", "y1"), ("계약 규모(신규) 약 70조 엔", "Janes · CTOL Digital(Reuters)", "y2")]
+    def thumb(k, box, w, h, xy, r=18, br=1.0):
+        th = ImageEnhance.Brightness(_img(k).crop(box).resize((w, h), Image.LANCZOS)).enhance(br); m = Image.new("L", (w, h), 0); ImageDraw.Draw(m).rounded_rectangle([0, 0, w - 1, h - 1], radius=r, fill=255)
+        im.paste(th, xy, m); d.rounded_rectangle([xy[0], xy[1], xy[0] + w - 1, xy[1] + h - 1], radius=r, outline=YEL, width=3)
     for i, (t, s_, k) in enumerate(items):
         y = 390 + i * 120; d.rectangle([70, y, 700, y + 104], fill="#06101d", outline=LINE, width=2); d.text((90, y + 12), t, font=ft(FB, 32), fill=WH); d.text((90, y + 60), "출처 " + s_, font=ft(FR, 21), fill=SUB)
-        tw_, th_ = 280, 104
-        th = cover(_img(k), tw_, th_, .5, .5); m = Image.new("L", (tw_, th_), 0); ImageDraw.Draw(m).rounded_rectangle([0, 0, tw_ - 1, th_ - 1], radius=18, fill=255)
-        im.paste(th, (720, y), m); d.rounded_rectangle([720, y, 720 + tw_ - 1, y + th_ - 1], radius=18, outline=YEL, width=3)
-    d.text((70, 880), "사진: 미 해군·미 공군·Wikimedia Commons(Public domain)", font=ft(FR, 19), fill="#c9d3df")
+    # 1행 미사일: 탄체(수직 비행체)+발사 불꽃이 보이게 타이트 크롭 / 2행 드론 원본 유지
+    thumb("m1", (420, 230, 1050, 460), 280, 104, (720, 390), br=1.9)
+    th = cover(_img("d1"), 280, 104, .5, .5); m = Image.new("L", (280, 104), 0); ImageDraw.Draw(m).rounded_rectangle([0, 0, 279, 103], radius=18, fill=255)
+    im.paste(th, (720, 510), m); d.rounded_rectangle([720, 510, 999, 613], radius=18, outline=YEL, width=3)
+    # 3·4행: 오른쪽 이미지 칸을 위아래 2행(row-span 2)으로 병합 — 엔화 지폐 다발 실사 1장(y 630~853, 280x224)
+    thumb("y3", (80, 0, 1430, 1080), 280, 224, (720, 630))
+    d.text((70, 880), "사진: 미 해군·미 공군(PD) · 엔화 다발 David Pursehouse(CC BY 2.0, Wikimedia Commons)", font=ft(FR, 19), fill="#c9d3df")
     d.text((70, 910), "재정·동북아 파급", font=ft(FB, 34), fill=YEL)
     card(d, (70, 960, 520, 1200), "30년물 금리", "2026.10 사상 최고\n4.235%  (로이터)\n※ 12월 '4.1~4.2%대'는\n   2출처 미확인", "#ff9a9a", 28, 25)
     card(d, (560, 960, 1010, 1200), "국채비(요구 기준)", "FY2027 36.6조 엔\n사상 최대, 약 +17%\n(지지·교도·한경)\n※ 확정 아님", YEL, 28, 25)
