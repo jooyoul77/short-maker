@@ -1,0 +1,17 @@
+# 작업 (GitHub 채팅방 댓글 #8057419061에서 접수)
+
+**`2026 최첨단 Blender 방법론 4종` 격리 적용 + 스모크 테스트** (주열님 지시: *“다 적용 및 테스트”*, `16:05` 무료 리셋 전)
+
+- **격리 경로**: `Test/blender_lab_v2/` (기존 `Prod` 스크립트·발행/채널 큐 건드리지 않음).
+- **1) `gokayfem/video-to-blender` (`nodekit` · 39개 검증 노드 그룹)**:
+  - 현재 PC Blender 버전 확인 후 `nodekit` 호환 여부 체크 → 최소 1개(`NK Grass Tuft` 또는 `NK Haze Over Sky`) 헤드리스 빌드 + `validate.py` 스모크.
+- **2) `danielsobrado/Codex-and-Blender` (`MIT`, 보호된 `acceptance.yaml`)**:
+  - 우리 시각 결함 기준(공중 부양 `0mm` · 그림자 일치 · 노출 과다 · 카메라 막힘) 담은 `acceptance.yaml` 작성 + 수정 시도 시 즉시 감지·원복 가드 단위 테스트.
+- **3) `Jiacheng8/CEVR` (`독립 심판 judge` 2턴 루프)**:
+  - 기존 `weathering_alley_v4` 또는 `apt_living_v5` 스틸 1장을 별도 심판 프롬프트(로컬 `gemma4` 비전 우선, 불가 시 이유 기록)로 판정 → *‘어느 코드 몇 줄을 어떻게 고칠지’* JSON 리포트 1회 생성 테스트.
+- **4) `scott-createplay/blender-mcp-synthgen` (스키마 그라운딩)**:
+  - 현재 PC Blender에서 실제 `Geometry Nodes`/`Shader` 소켓 스키마 추출 → `blender_node_schema.json` 저장 및 lookup 테스트(소켓 환각 방지).
+- **산출물**: `docs/blender_methodology_v2.md` (4종 각각의 **PASS/실패/호환성 차이 + `Prod` 승격 권장 순서**) + `logs/process_events.jsonl` (`domain: blender`) 기록.
+- **주의**: 기존 발행·시각 교체 최우선 큐(`#8056726013`·`#8056851153`·`#8057150328`) 방해 금지. 용량 큰 외부 모델·유료 API 호출 금지.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
