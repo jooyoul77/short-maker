@@ -1,0 +1,2 @@
+{"ts": "2026-12-25T16:03:23", "step": 4, "old": {"op": "bg_click", "title": "Chrome", "name": "제목"}, "new": {"op": "bg_click", "title": "Chrome", "id": "view_1012"}, "verified": true, "promoted": false}
+{"ts": "2026-12-25T16:03:29", "step": 6, "old": {"op": "bg_click", "title": "Chrome", "name": "설명"}, "new": {"op": "bg_click", "title": "Chrome", "id": "view_1012"}, "verified": true, "promoted": false}
