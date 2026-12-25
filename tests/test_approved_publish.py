@@ -35,6 +35,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(ap, "RUNS", tmp_path / "r")
     v = tmp_path / "x.mp4"
     v.write_bytes(b"video")
+    (tmp_path / "x_report.json").write_text('{"episode": "x"}', encoding="utf-8")
     m = tmp_path / "x_meta.txt"
     m.write_text(META, encoding="utf-8")
     monkeypatch.setattr(ap, "video_seconds", lambda v: 300.0)       # 기본 롱폼
@@ -52,6 +53,20 @@ def test_shorts_need_no_chapters(env, monkeypatch):
 def mk(env, j=OK_J, a=OK_A):
     _, v, m = env
     return ap.enqueue("econ_youtube", video=v, meta=m, jitter=j, audio=a)
+
+
+def test_enqueue_rejects_missing_or_bad_report(env):
+    tmp, v, m = env
+    rp = tmp / "x_report.json"
+    rp.unlink()
+    e, pr = ap.enqueue("econ_youtube", video=v, meta=m, jitter=OK_J, audio=OK_A)
+    assert e is None and any("missing_report_json" in p for p in pr)
+    rp.write_text("{깨짐", encoding="utf-8")
+    e, pr = ap.enqueue("econ_youtube", video=v, meta=m, jitter=OK_J, audio=OK_A)
+    assert e is None and any("missing_report_json" in p for p in pr)
+    rp.write_text("{}", encoding="utf-8")
+    e, pr = ap.enqueue("econ_youtube", video=v, meta=m, jitter=OK_J, audio=OK_A)
+    assert e is None and any("missing_report_json" in p for p in pr)
 
 
 def test_enqueue_rejects_jitter_and_audio(env):

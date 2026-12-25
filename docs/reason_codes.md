@@ -1,6 +1,6 @@
 # reason_code 표준 사전 (4단 진화 플라이휠)
 
-`logs/process_events.jsonl` 의 `reason_code` 는 아래 12개 중 하나로 쓴다. 자유 문구는 `tools/weekly_evolution.py` 가 키워드로 가장 가까운 코드에 묶고, 못 찾으면 `unknown`.
+`logs/process_events.jsonl` 의 `reason_code` 는 아래 14개 중 하나로 쓴다. 자유 문구는 `tools/weekly_evolution.py` 가 키워드로 가장 가까운 코드에 묶고, 못 찾으면 `unknown`.
 기록: `python tools/log_event.py append ... --reason-code 403_block`
 
 | 코드 | 1줄 정의 | 대응 스킬/게이트 |
@@ -16,6 +16,8 @@
 | `rate_limit_429` | API 호출 한도(429)·클로드 한도 대기 | `ai_gateway/router.py` 폴백 체인 |
 | `vram_oom` | GPU 메모리 부족·렌더 점유 | `ai_gateway/local_llm_guard.py` (GPU 유휴 확인) |
 | `selector_miss` | 웹 UI 셀렉터 못 찾음(사이트 개편) | 업로더 셀렉터 점검 |
+| `missing_report_json` | 영상 옆 `<이름>_report.json`(렌더·STT 비교 근거) 누락·깨짐 → 승인 뒤 `qc_failed` | `scripts/approved_publish.py enqueue` 사전 검사(`report_problems`) |
+| `stt_number_mismatch` | STT 숫자 비교 불일치(오독·표기 차·대본 한글수사 파싱 오류 포함) | `ai_gateway/quality_gate.py` 숫자 게이트(`number_items`·`_mask_day_il`) |
 | `unknown` | 위에 해당 없음 — 주간 리포트에서 재분류 대상 | `tools/weekly_evolution.py` |
 
 ## 컷/복제 기준표 (`tools/weekly_evolution.py` 가 자동 표시)

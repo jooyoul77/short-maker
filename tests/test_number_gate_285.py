@@ -68,3 +68,13 @@ def test_month_normalizers_agree(src, want):
 
 def test_other_months_unchanged():
     assert normalize_tts_text("3월 물가") == "3월 물가"
+
+
+def test_day_il_not_read_as_one_8053311195():
+    """'이십삼일'(23일)이 21, '십이일'이 11, '이십칠일 삼쩜구칠'이 23.97 로 읽히던 오류."""
+    from ai_gateway import quality_gate as q
+    assert q.number_values("십이월 이십삼일 미 재무부 발표 기준입니다.") == [12.0, 23.0]
+    assert q.number_values("이십칠일 삼쩜 구 칠 퍼센트로 바닥을 찍고") == [27.0, 3.97]
+    assert q.number_values("십이월 십이일 마감") == [12.0, 12.0]
+    assert q.number_values("이십일 개") == [21.0]            # 21(이십일)은 그대로
+    assert q.number_values("삼쩜 이일 퍼센트") == [3.21]       # 소수 자릿수 '일'은 숫자

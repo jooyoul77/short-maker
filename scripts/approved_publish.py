@@ -123,6 +123,20 @@ def qa_video(video: Path, *, jitter=None, audio=None) -> dict:
 LONGFORM_SEC = 180          # 이 초과면 챕터 필수(쇼츠는 챕터 대상 아님)
 
 
+def report_problems(video: Path) -> list[str]:
+    """#8053311195: 영상 옆 `<영상이름>_report.json`(STT·숫자 비교 근거) 존재·유효성 사전 검사. 없으면 승인 뒤 qc_failed 로 뒤늦게 막힌다."""
+    rp = video.with_name(f"{video.stem}_report.json")
+    if not rp.is_file():
+        return [f"missing_report_json: {rp.name} 없음(렌더 리포트·STT 비교 근거 필수)"]
+    try:
+        data = json.loads(rp.read_text(encoding="utf-8-sig"))
+    except Exception as e:
+        return [f"missing_report_json: {rp.name} 읽기 실패({type(e).__name__})"]
+    if not isinstance(data, dict) or not data:
+        return [f"missing_report_json: {rp.name} 내용 비어 있음/형식 오류"]
+    return []
+
+
 def video_seconds(video: Path) -> float | None:
     try:
         r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(video)],
@@ -213,6 +227,7 @@ def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=N
             return None, [f"메타(제목·설명·고정댓글) 없음: {m}"]
         qa = qa_video(v, jitter=jitter, audio=audio)
         problems += qa["problems"]
+        problems += report_problems(v)
         try:
             problems += meta_problems(m, v)
         except Exception as e:

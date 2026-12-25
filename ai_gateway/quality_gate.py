@@ -785,9 +785,22 @@ def _num_space(text: str) -> str:
     return _GLUE_WEAK.sub(r"\1 ", _GLUE_UNIT.sub(r"\1 ", _restore_months(text or "")))
 
 
+_DAY_IL = re.compile(r"(?<=[이삼사오육칠팔구])일")
+
+
+def _mask_day_il(text: str) -> str:
+    """#8053311195: '이십삼일'·'십이일' 의 날짜 '일(日)' 이 숫자 1 로 읽혀 21·11 이 되던 오류 방지.
+    수사에서 낱자리 수 바로 뒤의 '일' 은 1 이 될 수 없다(소수 자릿수 '삼쩜 이 일' 은 제외). 같은 길이 문자로 바꿔 구절을 끊는다."""
+    def sub(m: re.Match) -> str:
+        head = text[max(0, m.start() - 12):m.start()]
+        stretch = re.split(rf"[^{_KO_NUM_CH}\s점쩜]", head)[-1]
+        return m.group(0) if re.search(r"[점쩜]", stretch) else "日"
+    return _DAY_IL.sub(sub, text)
+
+
 def _iter_numbers(text: str):
     """텍스트 속 숫자 구절 → (match, 값). '이'·'사' 같은 한 글자는 단위가 붙을 때만 수로 본다."""
-    for m in _VAL_RUN.finditer(_num_space(text or "")):
+    for m in _VAL_RUN.finditer(_num_space(_mask_day_il(text or ""))):
         run = m.group(0)
         # #145: 조사로 끊긴 한글 토큰은 '사이에'·'구조가'·'조사를' 같은 낱말일 수 있어 자릿수가 분명할 때만 수로 본다.
         if m.group("particle") is not None and not re.search(r"\d|[십백천]|[일이삼사오육칠팔구][만억]|[점쩜]\s*[영일이삼사오육칠팔구]", run):

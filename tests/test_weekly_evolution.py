@@ -51,3 +51,10 @@ def test_replicate_and_stop_flags():
 def test_cli_empty(tmp_path, capsys):
     assert we.main(["--events", str(tmp_path / "e.jsonl"), "--metrics", str(tmp_path / "m.jsonl")]) == 0
     assert "기록 없음" in capsys.readouterr().out
+
+
+def test_new_reason_codes_8053311195():
+    from tools import weekly_evolution as w
+    assert w.normalize_reason("missing_report_json") == "missing_report_json"
+    assert w.normalize_reason("enqueue: foo_report.json 누락") == "missing_report_json"
+    assert w.normalize_reason("number_misread 21 · 23.97 · 11") == "stt_number_mismatch"

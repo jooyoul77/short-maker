@@ -18,8 +18,10 @@ from log_event import DEFAULT_FILE, load_events  # noqa: E402
 
 DEFAULT_METRICS = DEFAULT_FILE.parent / "format_metrics.jsonl"
 CODES = ("403_block", "login_expired", "captcha_hit", "jitter_fail", "audio_defect", "fact_fail",
-         "tty_locked", "timeout", "rate_limit_429", "vram_oom", "selector_miss", "unknown")
+         "tty_locked", "timeout", "rate_limit_429", "vram_oom", "selector_miss", "missing_report_json", "stt_number_mismatch", "unknown")
 _KEYWORDS = (
+    ("missing_report_json", ("missing_report", "report_json", "report.json")),
+    ("stt_number_mismatch", ("number_misread", "number_mismatch", "숫자 불일치", "숫자 오독")),
     ("403_block", ("403", "forbidden")),
     ("login_expired", ("login", "로그인", "needs_login", "2단계")),
     ("captcha_hit", ("captcha", "캡차")),
