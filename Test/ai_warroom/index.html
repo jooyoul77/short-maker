@@ -1,0 +1,45 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>AI 편집국 단톡방</title>
+<style>
+body{font-family:'Malgun Gothic',sans-serif;background:#1b1d24;color:#eee;margin:0;display:flex;flex-direction:column;height:100vh}
+header{padding:12px 16px;background:#252833;font-weight:700}header small{color:#8a90a0;font-weight:400;margin-left:8px}
+#chat{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.b{max-width:72%;padding:10px 14px;border-radius:14px;white-space:pre-wrap;line-height:1.5;font-size:14px}
+.b .n{font-size:11px;color:#9aa;margin-bottom:4px}
+.user{align-self:flex-end;background:#3b6ef5}.planner{background:#2f6b4f}.critic{background:#7a3b3b}
+.claude{background:#6b4f2f}.muse{background:#5a3f7a}
+#card{margin:0 16px;padding:12px 16px;background:#fff;color:#222;border-radius:12px;display:none}
+#card h3{margin:0 0 6px}#card h4{margin:8px 0 2px}#card ul{margin:0;padding-left:18px}
+footer{padding:12px 16px;background:#252833;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+footer input,footer textarea{background:#12141a;color:#eee;border:1px solid #444;border-radius:8px;padding:8px;font:inherit}
+#topic{grid-column:1/3}button{padding:9px;border:0;border-radius:8px;background:#3b6ef5;color:#fff;font-weight:700;cursor:pointer}
+button:disabled{opacity:.4}#tools{grid-column:1/3;display:flex;gap:8px;align-items:center}#st{color:#8a90a0;font-size:12px}
+</style>
+<header>🗣 AI 편집국 단톡방<small>로컬 ollama · 0원 · localhost 전용 · 최대 2라운드</small></header>
+<div id="chat"></div>
+<div id="card"></div>
+<footer>
+<input id="topic" placeholder="주제 1줄 입력 (예: 발열 발난로 쇼츠 훅 3안 토론)">
+<textarea id="claude" rows="2" placeholder="클로드 요약 슬롯 (선택, 붙여넣기)"></textarea>
+<textarea id="muse" rows="2" placeholder="뮤즈 복붙 슬롯 (선택, 붙여넣기)"></textarea>
+<div id="tools"><button id="go">회의 시작</button><button id="cp" disabled>GitHub #2 초안 복사</button><span id="st"></span></div>
+</footer>
+<script>
+const $=id=>document.getElementById(id);let draft='';
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+$('go').onclick=async()=>{
+ const topic=$('topic').value.trim();if(!topic)return;
+ $('chat').innerHTML='';$('card').style.display='none';$('go').disabled=true;$('cp').disabled=true;$('st').textContent='토론 중… (로컬 모델이라 수 분 걸릴 수 있음)';
+ const r=await(await fetch('/api/run',{method:'POST',body:JSON.stringify({topic,rounds:2,claude:$('claude').value,muse:$('muse').value})})).json();
+ let shown=0;
+ const t=setInterval(async()=>{
+  const j=await(await fetch('/api/job/'+r.id)).json();
+  for(;shown<j.messages.length;shown++){const m=j.messages[shown];
+   $('chat').insertAdjacentHTML('beforeend',`<div class="b ${m.role}"><div class="n">${esc(m.name)} · R${m.round} · ${m.ts}</div>${esc(m.text)}</div>`);$('chat').scrollTop=1e9}
+  if(j.done){clearInterval(t);$('go').disabled=false;
+   if(j.card){const L=a=>'<ul>'+(a.map(x=>'<li>'+esc(x)+'</li>').join('')||'<li>(없음)</li>')+'</ul>';
+    $('card').innerHTML=`<h3>📌 결론 카드</h3><h4>결정 사항</h4>${L(j.card.decisions)}<h4>다음 액션</h4>${L(j.card.actions)}<h4>미확인 팩트</h4>${L(j.card.unverified)}<small>저장: ${j.report}</small>`;
+    $('card').style.display='block';draft=j.draft;$('cp').disabled=false}
+   $('st').textContent=j.error?('오류: '+j.error):'완료'}
+ },1500)};
+$('cp').onclick=async()=>{await navigator.clipboard.writeText(draft);$('st').textContent='GitHub #2 초안 복사됨'};
+</script></html>
