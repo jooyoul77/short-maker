@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #8053447908에서 접수)
+
+**`NVIDIA GEM-X` 단독 설치 (`D:\RGBMoCap` · `~9.24GiB` · 주열님 승인 완료)**
+
+- **사전 점검 기준**: `#8052725931` (`D:` 여유 `110.6GiB`, `RTX 4070 SUPER 12GB`, 자체 런타임 포함이라 `CUDA`·`VS 2022` 불필요).
+- **설치 범위 (엄수)**:
+  - 경로: **`D:\RGBMoCap`** (짧은 경로 유지)
+  - **설치 대상**: **`GEM-X` 단독** (`런타임 2.13GiB + 모델 7.11GiB`, **Model Manager에서 `'Download All'` 절대 클릭 금지!**)
+  - **제외**: `FlowHMR`·`ExMR`·`GVHMR`·`MAMMA`·`PromptHMR` 비상업 가중치 및 전체 6종 설치 금지.
+  - **주의**: 설치 전 `NVIDIA Open Model License` / `YOLOX` 상업 이용 조건 요약 2줄 재확인 + `Win11 Smart App Control` 차단 여부 확인.
+- **스모크 테스트**: 설치 후 기존 짧은 테스트 클립 또는 샘플 1건으로 모션 추출 동작·VRAM 피크·`process_events.jsonl` 기록(`ok`/`fail`) 확인 *(유튜브 업로드·기존 `studio/.venv` 변경 금지)*.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
