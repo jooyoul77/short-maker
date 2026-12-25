@@ -2,11 +2,16 @@
  "name": "attendance_sites_click",
  "goal": "G마켓·옥션·알라딘·롯데칠성몰 매일 출석체크 순차 클릭(집 PC 로그인 크롬 세션). 결제·구매 버튼 클릭 금지, 보안문자/로그인 풀림/2단계 인증 시 즉시 중단(재시도 없음), 사이트별 성공/중단은 process_events.jsonl(domain gui_infra)에 기록",
  "params": {
-  "gmarket_url": "https://www.gmarket.co.kr/",
+  "gmarket_url": "https://www.gmarket.co.kr/n/smilehome",
   "auction_url": "https://www.auction.co.kr/",
   "aladin_url": "https://www.aladin.co.kr/",
-  "lotte_url": "https://www.lottechilsung.co.kr/",
+  "lotte_url": "https://mall.lottechilsung.co.kr/daily-check",
   "claim_label": "출석체크"
+ },
+ "login": "네이버 간편로그인(옥션=매일 플러스 퀴즈, 알라딘=매일매일 램프데이). 롯데칠성몰은 네이버→L.POINT 본인인증 필요 시 보류",
+ "safety": "메인 크롬 9222 OFF 유지(--force-renderer-accessibility). 로그인/캡차/L.POINT 인증 만나면 재시도 0회, TG_TOPIC_PUBLISH 알림 후 정지",
+ "click_earn_sources": {
+  "naverpay_click": ["https://www.dogdrip.net/hotdeal", "etoland.co.kr 메인"]
  },
  "guards": {
   "required": [
@@ -213,6 +218,6 @@
    "note": "[롯데칠성몰] 출석 결과(process_events step_ok 에 사이트별 기록)"
   }
  ],
- "learned": "2026-12-25",
- "todo": "사이트별 출석 URL·버튼명은 첫 실사용 전 주열님 화면으로 확인(기본은 메인 URL + '출석체크')"
+ "learned": "2026-12-26",
+ "todo": "버튼명은 첫 실사용 전 화면 확인(기본 '출석체크')"
 }
