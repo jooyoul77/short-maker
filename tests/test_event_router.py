@@ -106,3 +106,15 @@ def test_emit_event_never_raises(monkeypatch):
         raise RuntimeError("x")
     monkeypatch.setattr(er, "dispatch", boom)
     er.emit_event("done", "t1", ["a"], wait=True)
+
+
+def test_new_topics_default_and_fallback(monkeypatch):
+    for k in er.TOPIC_ENV.values():
+        monkeypatch.delenv(k, raising=False)
+    assert er.topic_thread_id(ev(type="error")) is None          # 미설정 → 기본 방
+    monkeypatch.setenv("TG_TOPIC_ALERTS", "7")
+    monkeypatch.setenv("TG_TOPIC_OPS", "9")
+    assert er.topic_thread_id(ev(type="error")) == 7
+    assert er.topic_thread_id(ev(type="stuck")) == 7
+    assert er.topic_thread_id(ev(type="done")) is None           # CHAT 미설정
+    assert er.topic_thread_id(ev(topic="s10")) == 9              # 구 키 → OPS 폴백

@@ -4,7 +4,8 @@
   python tools/event_router.py emit event.json [--adapters telegram,github] [--dry]
   python tools/event_router.py smoke            # 가짜 스모크 1건 실발송
 텔레그램: type=info(단순 접수 로그)는 제외, done/error/stuck/smoke 만. GitHub #1 은 전부 영구 기록.
-토픽 방 분리: 환경변수 TG_TOPIC_SYSTEM/VIDEO/REVENUE/S10(숫자 thread id). 미설정이면 기본 방.
+토픽 방 분리: TG_TOPIC_ALERTS/PREVIEW/PUBLISH/OPS/CHAT(숫자 thread id, 구 SYSTEM/VIDEO/REVENUE/S10 호환). 미설정이면 기본 방.
+생성·매핑: python scripts/tg_topic_setup.py [--create]
 표준 이벤트: event_id, ts, source, type, task_id, summary_3lines, artifacts, suggested_next
 어댑터별 중복 차단(dedup_state.json). 모든 외부 실패는 예외 없이 결과 dict 로 반환.
 텔레그램 자격은 tools/telegram_notify.py 가 읽는다(이 파일은 값을 다루지 않는다).
@@ -25,8 +26,13 @@ ROOT = HERE.parent
 DEDUP_PATH = ROOT / "logs" / "event_router_dedup.json"
 STUCK_MIN = 45            # 이 시간(분) 이상 도는 task 는 stuck 이벤트
 # 토픽 키 자리(값은 환경변수 또는 텔레그램 설정 파일, 비어 있으면 기본 방)
-TOPIC_ENV = {"system": "TG_TOPIC_SYSTEM", "video": "TG_TOPIC_VIDEO",
+TOPIC_ENV = {"alerts": "TG_TOPIC_ALERTS", "preview": "TG_TOPIC_PREVIEW",
+             "publish": "TG_TOPIC_PUBLISH", "ops": "TG_TOPIC_OPS", "chat": "TG_TOPIC_CHAT",
+             # 구 키(호환)
+             "system": "TG_TOPIC_SYSTEM", "video": "TG_TOPIC_VIDEO",
              "revenue": "TG_TOPIC_REVENUE", "s10": "TG_TOPIC_S10"}
+# 키가 설정 안 됐을 때 대신 시도할 키(없으면 기본 방)
+TOPIC_FALLBACK = {"video": "preview", "revenue": "publish", "s10": "ops", "system": "ops"}
 TELEGRAM_SKIP_TYPES = {"info"}
 
 REQUIRED = ("event_id", "ts", "source", "type", "task_id", "summary_3lines", "artifacts", "suggested_next")
@@ -121,17 +127,26 @@ def _load(path: Path, name: str):
 
 
 def topic_thread_id(ev: dict, tn=None) -> int | None:
-    """ev['topic'](system|video|revenue|s10, 없으면 system) → TG_TOPIC_* 숫자. 미설정/오류면 None=기본 방."""
-    key = TOPIC_ENV.get(str(ev.get("topic") or "system").lower())
-    if not key:
-        return None
-    val = os.environ.get(key, "")
-    if not val and tn is not None:
-        try:
-            val = tn._read_env().get(key, "")
-        except Exception:
-            val = ""
-    return int(val) if str(val).strip().isdigit() else None
+    """토픽 결정 → TG_TOPIC_* 숫자. 미설정/오류면 None=기본 방(폴백).
+    ev['topic'] 명시 우선(alerts|preview|publish|ops|chat, 구 system|video|revenue|s10).
+    없으면 error/stuck→alerts, smoke→ops, 그 외(done)→chat."""
+    name = str(ev.get("topic") or "").lower()
+    if not name:
+        name = {"error": "alerts", "stuck": "alerts", "smoke": "ops"}.get(ev.get("type"), "chat")
+    seen = set()
+    while name and name not in seen and name in TOPIC_ENV:
+        seen.add(name)
+        key = TOPIC_ENV[name]
+        val = os.environ.get(key, "")
+        if not val and tn is not None:
+            try:
+                val = tn._read_env().get(key, "")
+            except Exception:
+                val = ""
+        if str(val).strip().isdigit():
+            return int(val)
+        name = TOPIC_FALLBACK.get(name, "")
+    return None
 
 
 def telegram_adapter(ev: dict, text: str) -> dict:
@@ -143,7 +158,7 @@ def telegram_adapter(ev: dict, text: str) -> dict:
     img = next((a for a in ev["artifacts"] if Path(a).suffix.lower() in (".png", ".jpg", ".jpeg")
                 and Path(a).is_file()), None)
     if img:
-        info = tn.send_video_verbose(img, caption=text)
+        info = tn.send_video_verbose(img, caption=text, thread_id=tid)
         return {"ok": info["ok"], "error": info["error"] or (None if info["ok"] else info["description"])}
     ok = tn.send_text(text, thread_id=tid)
     return {"ok": ok, "error": None if ok else "send_failed"}

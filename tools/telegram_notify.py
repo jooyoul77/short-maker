@@ -122,7 +122,7 @@ def send_video(path, caption: str = "", env_path: Path = ENV_PATH, timeout: int 
 
 
 def send_video_verbose(path, caption: str = "", env_path: Path = ENV_PATH, timeout: int = 300,
-                       sent_path: Path = SENT_PATH) -> dict:
+                       sent_path: Path = SENT_PATH, thread_id: int | None = None) -> dict:
     """실제 API 응답을 돌려주는 발송(중복 SHA 검사 생략). 토큰은 반환·출력하지 않는다.
 
     반환: {file, size, http, ok, description, message_id, error}
@@ -141,7 +141,8 @@ def send_video_verbose(path, caption: str = "", env_path: Path = ENV_PATH, timeo
     is_video = p.suffix.lower() in (".mp4", ".mov", ".m4v")
     method, field = ("sendVideo", "video") if is_video else ("sendDocument", "document")
     body, ctype = _multipart(
-        {"chat_id": cid, "caption": (caption or p.name)[:1000], "supports_streaming": "true"}, field, p)
+        {"chat_id": cid, "caption": (caption or p.name)[:1000], "supports_streaming": "true",
+         **({"message_thread_id": str(thread_id)} if thread_id else {})}, field, p)
     req = urllib.request.Request(API.format(token=tok, method=method), data=body,
                                  headers={"Content-Type": ctype})
     try:
