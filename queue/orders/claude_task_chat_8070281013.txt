@@ -1,0 +1,15 @@
+# 작업 (GitHub 채팅방 댓글 #8070281013에서 접수)
+
+# lane: side
+[최우선]  **`TailRemote v2.4.0` 설치·실행 + Fold7 접속 URL 확인** (주열님 `MagicDNS` + `HTTPS Certificates` 모두 ON 완료 스크린샷 확인!, `#8069559294` 후속)
+
+- **배경**: 이전 `#1` 이슈가 GitHub 댓글 `2,500개` 한도에 도달해 **새 `#2` 시즌 2 이슈**로 이전했습니다.
+- **확인 사항**: Tailscale 관리 콘솔에서 `MagicDNS` ON · `HTTPS Certificates` ON 확인됨.
+- **안전 규칙**: 공유기 포트포워딩 **금지**, `Prod` 워커 방해 금지, 설치 전 `SHA-256` 검증 필수!
+- **할 일**:
+  1. `tailscale status`로 집 PC 로그인 상태 확인 (아직 로그아웃이면 정직하게 멈추고 1줄 안내).
+  2. `docs/reports/tailremote_setup_20261225.md`의 공식 `TailRemote v2.4.0` `SHA-256` 검증 후 **설치 및 실행 (`tailremote up` / `start`)**.
+  3. **`tailremote status` & 접속 URL (`https://<pc>.ts.net:7443`)** 확인 + **텔레그램으로 접속 URL 1줄 + 3줄 요약 보고!**
+  4. 함께 워커 설정에서 공용 채팅방 이슈 번호가 `#1` 고정이라면 `#2` 전환 방법(또는 1줄 명령)도 알려 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
