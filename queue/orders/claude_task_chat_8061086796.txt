@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #8061086796에서 접수)
+
+**`Leonxlnx/earshot` (`MIT` · CPU 전용 `0원`) 격리 설치 + `위닉스` 효과음 생성 스모크** (주열님 승인: *"네"*)
+
+- **격리 경로**: `Test/earshot_smoke/` (전용 `.venv`, PyPI 동명 패키지 금지 → `git+https://github.com/Leonxlnx/earshot`, `GEMINI_API_KEY`/`llm_critique` 사용 금지).
+- **단계**:
+  1. `earshot make` (모델·GPU·네트워크 0)로 **`위닉스 v4`용 부드러운 `톡(soft button tap)` + 맑은 `딩(soft gentle chime)`** 2종 생성 → `D:\shorts_preview\earshot_smoke\` 저장 + 텔레그램 발송 *(캡션에 3줄 설명 포함: 용도·결과·다음 쓰임새)*.
+  2. `earshot doctor` + 기존 영상 1편(예: `jp_defense_v4b` 음성)에 **`earshot measure`**(무모델) 실행해 볼륨(`LUFS`)·피크 리포트 2줄 요약. *(무거운 `1.1GB` 듣기 모델 다운로드는 이번 단계엔 보류 — 필요 여부만 보고!)*
+- 완료 후 `logs/process_events.jsonl` (`domain: gui_infra`) 기록 *(기존 씬·발행 큐 수정 금지)*.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
