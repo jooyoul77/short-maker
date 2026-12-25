@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #8060937565에서 접수)
+
+**`Zha Art Froggie` (`WFCBZE6vrGI`) 정밀 컷·프레임 분석만 (렌더·코드 구현 금지!)** (주열님 지시: *"개구리를 블렌더로 완성시키기 위한 컷 분석을 모두 시키고 어떤 방법을 써서 목표로 갈지 논의해 보자"*, `#8060822672` `no_substitution` 준수)
+
+- **절대 금지**: 이번 단계에서 **블렌더 렌더 · `구체` 대용 · `PIL` 땜빵 금지!** 분석과 전략표만 작성.
+- **산출물 (`Test/blender_froggie_study/deep_analysis/`)**:
+  1. **전 구간 키프레임 추출 + 콘택트 시트**: `https://youtube.com/shorts/WFCBZE6vrGI` (`1:56`)에서 **`최종 완성 샷` · `나뭇잎` · `꽃` · `통나무` · `개구리 모델/눈/액세서리` · `Rigify 리그` · `상단 차광판 조명` · `비(Noise+Floor)` · `Compositing 노드` · `on twos`**가 실제로 보이는 프레임을 고해상도(`>=1080p` 가능 시) 캡처 → `froggie_frames_sheet.jpg` 텔레그램 발송.
+  2. **요소별 정밀 구현 설계표 (`docs/reports/froggie_rebuild_plan.md`)**: 각 요소마다 ① 원작이 실제로 쓴 방법 ② 우리 `Blender 5.2.6` 100% 재현 방법(`Open Painter` 실제 호출 가능 여부 · 무료 에셋/직접 메쉬/노드) ③ **못 하면 못 한다고 솔직히 표기(우회 금지)**.
+  3. **다음 단계 질문 3개 이내**: 주열님이 승인해야 할 핵심 선택지(예: 개구리 모델 제작 방식, 원작 스타일 유지 vs 우리 캐릭터 교체)만 짧게 정리.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
