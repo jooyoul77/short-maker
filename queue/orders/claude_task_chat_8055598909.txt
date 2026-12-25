@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #8055598909에서 접수)
+
+**`Test/gui_agent_v1/skills/` 추가 스킬 3종 구현** (주열님 승인, `#8055370402` 후속)
+
+- **추가할 3종 (기존 드라이런·가드 규칙 동일 적용)**:
+  1. **`naver_clip_safe_draft.json`** (`#8053870828`) — 집 PC 로그인 크롬 네이버 클립/브랜드 커넥트 **임시저장까지만** *(공개 발행 버튼 절대 금지 · 캡차/로그인 풀림/2단계 인증 시 즉시 중단)*.
+  2. **`naver_point_click.json`** (`#8053884697`) — 네이버페이 클릭적립·쇼핑라이브 포인트 클릭 *(결제·구매 버튼 클릭 절대 금지 · 캡차/로그인 풀림 시 즉시 중단 · 건수/금액 `process_events.jsonl` 기록)*.
+  3. **`restart_worker_hidden.json`** (`#8053928267`) — 강제 종료 금지! `restart.flag` 생성 → 유휴 대기 → **`start_hidden.bat`**(`WORKER_SIDE_MAX=3` 유지, 창 없음) 호출 → `status.json` 새 `pid` 생존 확인 → `process_events.jsonl` 기록.
+- **검증**: JSON 스키마 + 가드 단위 테스트 PASS *(실제 클릭·게시·재기동 실행은 하지 말 것)*.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
