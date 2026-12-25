@@ -24635,6 +24635,38 @@
       "result": null,
       "source": "github",
       "archived_at": null
+    },
+    "qk_497dede5ceb0ceed": {
+      "name": "claude_task_chat_8057565676.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-25 14:50:45",
+      "updated_at": "2026-12-25 14:50:45",
+      "pending_since": "2026-12-25 14:50:45",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_6806064ae8cec193": {
+      "name": "claude_task_chat_8057591594.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-25 14:50:45",
+      "updated_at": "2026-12-25 14:50:45",
+      "pending_since": "2026-12-25 14:50:45",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
