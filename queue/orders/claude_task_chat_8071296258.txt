@@ -1,0 +1,20 @@
+# 작업 (GitHub 채팅방 댓글 #8071296258에서 접수)
+
+[최우선]  **`event_router.py` `QA/Prod` 공식 승격 + 실전 이벤트(`5개 토픽` + PC 피클 `0초` 직통) 배선** (주열님 승인: `"승격하자.."`, `"이정도면 가야지.."`)
+
+- **배경**:
+  - `Test/event_router/` 라이브 스모크 PASS (`pytest 17개`, `smoke_20261225_001` & PC 피클 `Cua` 백그라운드 `[EVENT_PING] smoke_test_001` **0초 직통 성공!**).
+  - 방금 **`Shorts Control` 포럼 그룹 + 5개 토픽(`TG_TOPIC_ALERTS`/`PREVIEW`/`PUBLISH`/`OPS`/`CHAT`)** 전부 `테스트 발송=True` 완료!
+  - 이전 `#1` 이슈의 `#8069857901` 승격 요청을 여기 **`#2`에서 공식 인계·완결**합니다.
+- **할 일**:
+  1. `event_router.py`를 `QA → Prod`로 승격하고, 단위 테스트 전체 PASS 확인.
+  2. **실전 이벤트 연결** (중복 `dedup` 필수, 폭주 방지):
+     - 실패·오류·중단·보안/캡차 → **`TG_TOPIC_ALERTS`** + PC 피클 `0초` 직통 (`[EVENT_ALERT]`)
+     - 영상/스틸 미리보기 생성 완료 → **`TG_TOPIC_PREVIEW`**
+     - 발행 완료·승인 큐 등록(`approve --id`) → **`TG_TOPIC_PUBLISH`** + PC 피클 `0초` 직통 (`[EVENT_DONE]`)
+     - 운영 로그/전환 추적/워커 상태 → **`TG_TOPIC_OPS`**
+     - 일반 작업 완료 → **`TG_TOPIC_CHAT`**
+  3. **주의**: `Prod` 워커 실행 중 충돌 금지, 비밀값/`.env` 로그·커밋 노출 금지, `owner TTY` 우회 금지.
+  4. **검증**: 더미 완료 1건 + 더미 경고 1건으로 **`5개 토픽` 라우팅 + PC 피클 직통 `1회`** 실전 확인 후 결과 보고!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
