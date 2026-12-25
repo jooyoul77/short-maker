@@ -23364,19 +23364,13 @@
     "qk_80a5dfbfe8ec93e3": {
       "name": "claude_task_chat_8049410397.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "pending",
       "attempts": 0,
-      "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:26400:2026-12-24T19:58:04",
-        "pid": 26400,
-        "acquired_at": "2026-12-25 09:24:17",
-        "expires_at": "2026-12-25 09:34:49",
-        "renewed_at": "2026-12-25 09:24:49"
-      },
+      "lease_recoveries": 1,
+      "lease": null,
       "created_at": "2026-12-25 08:24:13",
-      "updated_at": "2026-12-25 09:24:17",
-      "pending_since": "2026-12-25 08:24:13",
+      "updated_at": "2026-12-25 09:36:35",
+      "pending_since": "2026-12-25 09:36:35",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
@@ -23393,8 +23387,8 @@
         "owner": "joo:29552:2026-12-25T09:25:22",
         "pid": 29552,
         "acquired_at": "2026-12-25 09:26:42",
-        "expires_at": "2026-12-25 09:37:23",
-        "renewed_at": "2026-12-25 09:27:23"
+        "expires_at": "2026-12-25 09:46:05",
+        "renewed_at": "2026-12-25 09:36:05"
       },
       "created_at": "2026-12-25 08:30:42",
       "updated_at": "2026-12-25 09:26:42",
