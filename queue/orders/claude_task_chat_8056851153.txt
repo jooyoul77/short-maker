@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #8056851153에서 접수)
+
+**`terminal_tool`로 `발열 발난로` (`PD4WWj0PZyQ`) 공개 전환 실행** (주열님 명시 지시: *“다이브시켜줘 터미널로”*, `#8056583063` 후속)
+
+- **대상**: 이미 `owner=ohjooyoul` 정식 승인·일부 공개 업로드 완료된 `PD4WWj0PZyQ` (`12:13` 경과).
+- **실행 명령 1줄**: `.\studio\.venv\Scripts\python.exe scripts/approved_publish.py run --due --execute`
+- **엄수**: `run --due`로 기승인·기만료 항목만 처리 *(신규 승인 생성·`owner TTY` 우회·미승인 항목 발행 절대 금지)*.
+- **완료 보고**: `PD4WWj0PZyQ` 공개 상태(`public`) 전환 확인 결과 + `logs/process_events.jsonl` 기록.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
