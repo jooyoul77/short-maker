@@ -18,20 +18,30 @@ SLOTS = {
     "magazine_sat": {"platform": "naver", "kind": "magazine", "category": "★ 시즌 매거진·룩북", "category_no": "14",
                      "revenue": False, "chars": (700, 900), "label": "시즌 매거진"},
     "blogger_0800": {"platform": "blogger", "kind": "econ", "category": "글로벌 경제·시장", "category_no": "",
-                     "revenue": False, "chars": (1300, 2000), "label": "글로벌 경제·시장 이야기"},
+                     "revenue": False, "chars": (1300, 2000), "label": "IT·리눅스·백업/DR·클라우드", "domain": "it"},
 }
 ORDER = ["blogger_0800", "naver_1030", "magazine_sat", "naver_1500", "naver_1930"]
 REVENUE_SLOT = "naver_1930"
 THEMES_1930 = ["청소", "주방", "스마트홈", "생활장비"]
 # #399 주열님 확정 지시(2026-12-17): "신문·뉴스에 나온 것을 키워드로 블로그 정보 발행과 상품 글을 각각 분리해 가자"
 # → 정보 슬롯은 상품 씨앗을 아예 쓰지 않는다(위생마스크→투명마스크→식당마스크 3연속 사고의 원인).
-INFO_SLOTS = ("naver_1030", "blogger_0800")
+INFO_SLOTS = ("naver_1030",)
+# 2026-12-25(#8053618984): blogger_0800(infra-tech-kr)은 IT·리눅스·백업/DR·AWS 클라우드 전용. 생활 이슈(김장 등)와 완전 분리.
+IT_SLOTS = ("blogger_0800",)
+IT_SEEDS = ["UrBackup 백업", "Bareos 백업", "ReaR 복구", "리눅스 백업 자동화", "재해복구 DR 계획", "AWS S3 백업",
+            "AWS EC2 스냅샷", "리눅스 rsync 백업", "AWS 클라우드 비용", "리눅스 서버 모니터링", "백업 3-2-1 규칙", "리눅스 cron 백업"]
+# IT 슬롯에 섞이면 안 되는 생활·시즌 낱말(시드·후보·제목 어디서든 차단)
+IT_BANNED = ["김장", "김치", "양념", "난방", "가스요금", "전기요금", "지원금", "연말정산", "건강보험", "설 명절", "추석",
+             "한파", "물가", "환율", "금리", "로보락", "청소기", "에어프라이어", "여행", "캐리어", "마스크"]
+# IT 후보로 인정하는 최소 도메인 낱말(하나라도 있어야 한다)
+IT_ALLOW = ["백업", "복구", "리눅스", "linux", "aws", "클라우드", "서버", "재해", "dr", "urbackup", "bareos", "rear",
+            "rsync", "스냅샷", "s3", "ec2", "cron", "모니터링", "스토리지", "데이터", "ubuntu", "우분투", "nas", "raid", "도커", "docker"]
 SEEDS = {
     "naver_1030": [],          # 상품 씨앗 없음 — ISSUE_SEEDS(뉴스·생활 이슈)만 쓴다
     "naver_1500": ["일본 생활용품", "미국 주방템", "해외 인기템", "일본 주방 수납템", "미국 생활 꿀템", "해외 겨울 난방템"],
     "naver_1930": ["로봇청소기", "에어프라이어", "스마트홈", "로봇청소기 물걸레 비교", "에어프라이어 용량 비교", "스마트 플러그 추천"],
     "magazine_sat": ["겨울 여행", "여행 필수템", "여행 캐리어", "겨울 국내 여행", "여행 짐 싸기", "기내용 캐리어 추천"],
-    "blogger_0800": ["미국 증시", "환율", "금리"],
+    "blogger_0800": list(),     # IT_SEEDS 로 대체(아래 seeds_for)
 }
 # 정보 슬롯 전용 씨앗: 그 달 신문·뉴스에서 반복되는 생활·경제 이슈(상품명 아님).
 # 상품 슬롯(naver_1930·naver_1500)은 SEEDS 를 그대로 쓴다.
@@ -72,11 +82,30 @@ def issue_seeds(day) -> list[str]:
 
 def seeds_for(slot: str, day) -> list[str]:
     """날짜별 회전: 같은 씨앗 3개를 매일 쓰지 않는다(3일 연속 마스크 사고 방지)."""
-    base = issue_seeds(day) if slot in INFO_SLOTS else list(SEEDS.get(slot, []))
+    if slot in IT_SLOTS:
+        base = list(IT_SEEDS)
+    else:
+        base = issue_seeds(day) if slot in INFO_SLOTS else list(SEEDS.get(slot, []))
     if not base:
         return []
     n = to_date(day).toordinal() % len(base)
     return base[n:] + base[:n]
+
+
+# 중복 판정에서 무시하는 IT 일반어(모든 IT 글에 들어가므로 이것만 겹쳐선 중복이 아니다)
+IT_GENERIC = {"백업", "복구", "리눅스", "linux", "aws", "클라우드", "서버", "방법", "설정", "자동화", "계획", "비용", "규칙", "모니터링", "dr", "s3", "ec2"}
+
+
+def is_it_slot(slot: str) -> bool:
+    return slot in IT_SLOTS
+
+
+def it_topic_ok(text: str) -> bool:
+    """IT 슬롯 주제 적합성: 생활·시즌어가 없고 IT 도메인 낱말이 하나 이상."""
+    t = str(text or "").lower()
+    if any(b.lower() in t for b in IT_BANNED):
+        return False
+    return any(a in t for a in IT_ALLOW)
 
 
 def to_date(d) -> date:

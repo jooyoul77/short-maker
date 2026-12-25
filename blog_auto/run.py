@@ -17,7 +17,7 @@ from studio import alerts
 from studio.tools import blog_seo_gate, blogger_indexing
 from . import drive_drafts, parity
 from . import typed_gen
-from . import (alert, checks, circuit, config, draft as draft_mod, facts as facts_mod, feedback, guard, images, inventory,
+from . import (alert, checks, gates, circuit, config, draft as draft_mod, facts as facts_mod, feedback, guard, images, inventory,
                index_check, keywords, ledger, local_review, publish_blogger, publish_naver, slots)
 
 STATE_FOR = {"llm_unavailable": "failed", "review_failed": "review_failed", "fact_check_failed": "failed"}
@@ -191,6 +191,8 @@ def run_slot(slot: str, now: datetime, *, publish=False, force=False, again=Fals
                 ledger.append_run(day, slot, entry, deps.get("runs_path") or (Path(status_path).parent / "runs.jsonl" if status_path else None))   # 테스트는 실제 runs.jsonl 오염 금지
             except OSError:
                 pass
+        if not preflight and deps.get("record_run", True) and deps.get("process_log", True):
+            gates.log_process_event(slot, entry, day, file=deps.get("process_events_path"))   # 진화 로그(domain=blog)
         finish(slot, day, now, entry, rows, dry=dry or preflight, status_path=status_path, commit=deps.get("commit", commit_state))
         return entry
 
@@ -250,6 +252,8 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
     kw = keywords.select(slot, day, fetch=deps.get("kw_fetch"), rows=rows)
     entry["warnings"] += kw["warnings"]
     keyword = kw["keyword"]
+    if not keyword and slot != "magazine_sat":
+        return end("failed", "keyword_duplicate", "최근 14일 발행·초안과 겹치지 않는 키워드 없음")
     if slot == "magazine_sat":
         keyword = f"{asg['theme']} Vol.{asg['vol']}"
     entry["keyword"] = keyword
@@ -281,6 +285,13 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
             keyword, facts = alt, _facts(alt)
             entry["keyword"] = keyword
     entry["warnings"] += facts["warnings"]
+    fg = gates.facts_gate(facts)       # facts·출처 0건이면 pass 오판 없이 즉시 중단
+    if fg["block"]:
+        log(f"[gate] {fg['reason']}")
+        return end("review_failed", fg["code"], fg["reason"])
+    st_fresh = gates.stale_check(facts, day)
+    if st_fresh["stale"]:
+        entry["warnings"].append("facts_stale:" + ",".join(st_fresh["why"]))
     if _parity_on() and asg["kind"] in ("info", "econ"):   # 경제 동일 기준: 1차 자료 수집 선행 게이트(Test, BLOG_PARITY=1)
         parity.collect_axes(facts, "fx" if re.search(r"환율|환전", keyword) else "econ", keyword,
                             deps.get("grounder", facts_mod.gemini_grounded))
@@ -320,6 +331,12 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
             err = _mask(res["error"])[:300]
         return end(STATE_FOR[res["status"]], res["status"], err)
     d, ck = res["draft"], res["checks"]
+    for gname, g in (("verdict", gates.review_verdict_gate(rv)), ("tense", gates.tense_gate(d, st_fresh)),
+                     ("leak", gates.leak_gate(d)), ("it_topic", gates.it_topic_gate(slot, keyword, d))):
+        if g.get("block"):
+            entry["title"], entry["chars"] = d.get("title", ""), ck.get("chars", 0)
+            log(f"[gate:{gname}] {g.get('reason', '')}")
+            return end("review_failed", g.get("code") or "review_failed", g.get("reason", gname))
     entry["subid_added"] = int(res.get("subid_added") or 0) + inventory.stamp_subids_in_draft(d, slot)
     if asg.get("revenue"):
         entry["subid"] = inventory.subid_for(slot)

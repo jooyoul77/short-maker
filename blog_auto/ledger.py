@@ -103,7 +103,7 @@ def append_run(day: str, slot: str, entry: dict, path: Path | None = None) -> No
     """드라이런·실패까지 모든 실행을 남긴다(ledger 는 발행/실패만, 드라이런은 status 도 안 건드리므로 관측 구멍이 생겼었다)."""
     append({"date": day, "slot": slot, "state": entry.get("state", ""), "mode": entry.get("mode", ""),
             "error_code": entry.get("error_code", ""), "chars": entry.get("chars", 0), "title": entry.get("title", ""),
-            "gen": entry.get("gen_provider", ""), "at": entry.get("finished_at") or entry.get("started_at", ""),
+            "keyword": entry.get("keyword", ""), "gen": entry.get("gen_provider", ""), "at": entry.get("finished_at") or entry.get("started_at", ""),
             "report": entry.get("report", "")}, path or RUNS)
 
 

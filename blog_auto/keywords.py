@@ -13,7 +13,7 @@ import re
 from datetime import date, timedelta
 from pathlib import Path
 
-from . import config, ledger, slots
+from . import config, dedup, ledger, slots
 
 RULES_PATH = config.CONFIG_DIR / "keyword_rules.json"
 DEFAULT_RULES = {
@@ -98,7 +98,7 @@ def recent_topics(rows: list[dict], day, days: int | None = None, r: dict | None
 
 
 def rank(rows: list[dict], n: int = 8, exclude: set[str] | None = None, day=None, min_vol: int = 150,
-         *, rows_ledger: list[dict] | None = None) -> list[dict]:
+         *, rows_ledger: list[dict] | None = None, slot: str = "", recent_rows: list[dict] | None = None) -> list[dict]:
     """3~4어절 우선 + 월 검색수 + 경쟁 낮음 + 이슈 토큰 가산.
 
     #399 하드 필터: 금지어(마스크·업소용)·최근 7일 주제 중복은 **점수 감점이 아니라 제외**.
@@ -107,17 +107,23 @@ def rank(rows: list[dict], n: int = 8, exclude: set[str] | None = None, day=None
     day = day or config.now_kst()
     r = rules()
     fresh_terms = slots.fresh_terms(day)
-    issue = set(slots.issue_seeds(day)) | set(topic_tokens(" ".join(slots.issue_seeds(day)), r))
+    it = slots.is_it_slot(slot)
+    base_seeds = slots.IT_SEEDS if it else slots.issue_seeds(day)
+    issue = set(base_seeds) | set(topic_tokens(" ".join(base_seeds), r))
     recent = recent_topics(rows_ledger or [], day, r=r)
+    if recent_rows:                       # #8053618984: 14일 미발행 초안·runs 의 키워드·제목 토큰까지
+        recent |= dedup.used_tokens(recent_rows, lambda x: topic_tokens(x, r))
     comp = {"낮음": 3, "중간": 1, "높음": -3}
     out = []
     for row in rows:
         kw = str(row.get("relKeyword") or "").strip()
         if not kw or kw in exclude or banned(kw, r):
             continue
-        kws = topic_tokens(kw, r)
-        if kws & recent:                      # 최근 주제와 같은 낱말이면 새 주제가 아니다
+        if it and not slots.it_topic_ok(kw):  # IT 슬롯: 생활어 혼입 원천 차단 + IT 낱말 필수
             continue
+        kws = topic_tokens(kw, r)
+        if kws & recent or (recent_rows and dedup.is_duplicate(kw, recent_rows, lambda x: topic_tokens(x, r))["dup"]):
+            continue                          # 최근 주제와 같은 낱말(부분 포함 포함)이면 새 주제가 아니다
         vol = _count(row.get("monthlyPcQcCnt")) + _count(row.get("monthlyMobileQcCnt"))
         if vol < min_vol:
             continue
@@ -137,7 +143,7 @@ def rank(rows: list[dict], n: int = 8, exclude: set[str] | None = None, day=None
 
 def fallback(slot: str, rows: list[dict] | None = None) -> list[dict]:
     cands = []
-    if slot not in slots.INFO_SLOTS:       # 정보 슬롯은 상품·브리프 후보를 쓰지 않는다(#399)
+    if slot not in slots.INFO_SLOTS and slot not in slots.IT_SLOTS:       # 정보 슬롯은 상품·브리프 후보를 쓰지 않는다(#399)
         for p in sorted((config.ROOT / "data" / "brief").glob("*.md"))[-3:] if (config.ROOT / "data" / "brief").exists() else []:
             try:
                 for ln in p.read_text(encoding="utf-8-sig").splitlines():
@@ -151,21 +157,30 @@ def fallback(slot: str, rows: list[dict] | None = None) -> list[dict]:
                 cands.append(r["keyword"])
     cands += slots.seeds_for(slot, config.now_kst())
     if not cands:                          # 이슈 씨앗조차 없으면 그 달 기본값
-        cands = slots.issue_seeds(config.now_kst()) or list(slots.SEEDS.get(slot, []))
+        cands = list(slots.IT_SEEDS) if slot in slots.IT_SLOTS else (slots.issue_seeds(config.now_kst()) or list(slots.SEEDS.get(slot, [])))
     seen, out = set(), []
     r = rules()
     for c in cands:
         if c in seen or banned(c, r):
+            continue
+        if slot in slots.IT_SLOTS and not slots.it_topic_ok(c):
             continue
         seen.add(c)
         out.append({"keyword": c, "monthly": 0, "comp": "", "score": 0})
     return out[:8]
 
 
-def select(slot: str, day: str, *, fetch=None, env=None, rows=None) -> dict:
-    """-> {"candidates":[...], "keyword":str, "warnings":[...]} + 파일 저장."""
+def select(slot: str, day: str, *, fetch=None, env=None, rows=None, recent_rows=None) -> dict:
+    """-> {"candidates":[...], "keyword":str, "warnings":[...]} + 파일 저장.
+
+    #8053618984: 발행 장부뿐 아니라 최근 14일 runs·미발행 초안(drafts/·facts/)의 키워드·제목도 중복 차단한다.
+    IT 슬롯(blogger_0800)은 IT 시드·IT 낱말 후보만 쓴다.
+    """
     rows = ledger.read() if rows is None else rows
-    used = {r.get("keyword") for r in rows[-40:] if r.get("keyword")}
+    if recent_rows is None:
+        recent_rows = [x for x in dedup.recent_all(day, rows) if not (x.get("date") == str(day)[:10] and x.get("slot") == slot)]
+    used = {r.get("keyword") for r in rows[-40:] if r.get("keyword")} | {x.get("keyword") for x in recent_rows if x.get("keyword")}
+    tt = lambda x: topic_tokens(x)
     warnings, cands = [], []
     seeds = slots.seeds_for(slot, day)[:4]
     if not seeds:
@@ -183,15 +198,28 @@ def select(slot: str, day: str, *, fetch=None, env=None, rows=None) -> dict:
             except Exception as x:   # #295: 사유 종류만 남긴다(키 값 금지)
                 code = getattr(getattr(x, "response", None), "status_code", None) or getattr(x, "code", None)
                 err = err or (f"HTTP{code}" if isinstance(code, int) else type(x).__name__)
-        cands = rank(pool, 8, used, day, min_vol=50 if len(pool) < 20 else 150, rows_ledger=rows)
+        cands = rank(pool, 8, used, day, min_vol=50 if len(pool) < 20 else 150, rows_ledger=rows, slot=slot, recent_rows=recent_rows)
         if not cands:
             warnings.append(f"keyword_api_error:{err}" if err and not pool else f"keyword_pool_empty:{len(pool)}")
     if not cands:
         if not warnings:
             warnings.append("keyword_api_off")
         cands = fallback(slot, rows)
-    kw = next((c["keyword"] for c in cands if c["keyword"] not in used), cands[0]["keyword"] if cands else (seeds[0] if seeds else ""))
+    # 후보 단계에서 한 번 더: 최근 14일 어떤 글과도 토큰이 겹치면 제외(fallback 경로 포함)
+    fresh = []
+    dropped = 0
+    for c in cands:
+        if c["keyword"] in used or dedup.is_duplicate(c["keyword"], recent_rows, tt)["dup"]:
+            dropped += 1
+            continue
+        fresh.append(c)
+    if dropped:
+        warnings.append(f"keyword_dup_dropped:{dropped}")
+    cands = fresh
+    kw = cands[0]["keyword"] if cands else ""
+    if not kw:
+        warnings.append("keyword_all_duplicate")
     out = {"slot": slot, "day": day, "keyword": kw, "candidates": cands, "warnings": warnings,
-           "seeds": seeds, "source": "issue" if slot in slots.INFO_SLOTS else "product"}
+           "seeds": seeds, "source": "it" if slot in slots.IT_SLOTS else "issue" if slot in slots.INFO_SLOTS else "product"}
     config.write_json(config.FACTS / f"{day}_{slot}_keywords.json", out)
     return out

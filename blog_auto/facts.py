@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
-from . import config
+from . import config, slots
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 QUERY = {
@@ -18,6 +18,7 @@ QUERY = {
     "foreign": "{kw} 일본·미국에서 뜬 이유, 현지 가격, 한국 판매가, 오늘 원/엔·원/달러 환율",
     "revenue": "{kw} 가격대 비교 (정가, 전력, 크기 등 확인된 스펙)",
     "magazine": "{kw} 이번 시즌 추천 아이템 정보와 가격",
+    "it": "{kw} 관련 공식 문서·릴리스 노트·벤더 가이드에서 확인되는 최신 버전, 설정 방법, 주의점, 장애 사례 (한국어 요약, 출처 포함)",
     "econ": "어제 미국 증시 마감 지수(다우·S&P500·나스닥), 미 10년물 금리, 원/달러 환율, 국제유가, 금값, 이번 주 주요 경제 일정, 그리고 오늘 시장의 핵심 이슈 1개 ({kw} 관련)",
 }
 
@@ -64,7 +65,14 @@ def news_rss(keyword: str, *, opener=urllib.request.urlopen, limit: int = 8) -> 
             root = ET.fromstring(r.read())
         items = root.findall(".//item")[:limit]
         lines = [f"{i.findtext('title', '')}" for i in items]
-        return {"ok": bool(lines), "text": "\n".join(lines), "urls": [i.findtext("link", "") for i in items], "error": None}
+        dates = []
+        for i in items:   # #8053618984: 기사 날짜(RFC822 pubDate) → ISO. 시점 게이트가 쓴다
+            try:
+                from email.utils import parsedate_to_datetime
+                dates.append(parsedate_to_datetime(i.findtext("pubDate", "")).date().isoformat())
+            except Exception:
+                dates.append("")
+        return {"ok": bool(lines), "text": "\n".join(lines), "urls": [i.findtext("link", "") for i in items], "dates": dates, "error": None}
     except Exception as e:
         return {"ok": False, "text": "", "urls": [], "error": _mask(f"{type(e).__name__}: {e}")[:200]}
 
@@ -274,7 +282,7 @@ def collect(slot: str, kind: str, keyword: str, day: str, *, grounder=gemini_gro
             products: list[dict] | None = None, stock=stock_check, extra: dict | None = None,
             ref_getter=None) -> dict:
     warnings = []
-    q = QUERY.get(kind, QUERY["info"]).format(kw=keyword)
+    q = QUERY.get("it" if slots.is_it_slot(slot) else kind, QUERY["info"]).format(kw=keyword)
     g = grounder(q)
     source = "grounding"
     if not g.get("ok"):
@@ -284,7 +292,8 @@ def collect(slot: str, kind: str, keyword: str, day: str, *, grounder=gemini_gro
             source = "none"
             warnings.append("facts_empty")
     facts = {"slot": slot, "day": day, "keyword": keyword, "source": source, "summary": g.get("text", ""),
-             "sources": [u for u in g.get("urls", []) if u][:10], "products": [], "warnings": warnings}
+             "sources": [u for u in g.get("urls", []) if u][:10], "products": [], "warnings": warnings,
+             "source_dates": [x for x in (g.get("dates") or []) if x][:10]}
     if extra:
         facts.update(extra)
     if products:

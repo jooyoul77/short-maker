@@ -104,7 +104,8 @@ def facts_thin(facts: dict, kind: str) -> dict:
 def check_structure(body: str) -> list[str]:
     """6단 구조에서 빠진 단계 이름 목록."""
     heads = " ".join(re.findall(r"^#{1,4}\s*(.+)$", body, re.M)).replace(" ", "")
-    return [s for s in SECTIONS if s.replace(" ", "") not in heads]
+    alias = {"키워드·주제 선정": "왜 지금 이 주제일까요", "자료 수집": "확인된 사실부터 볼게요"}   # sectioned.DISPLAY
+    return [s for s in SECTIONS if s.replace(" ", "") not in heads and alias.get(s, "\0").replace(" ", "") not in heads]
 
 
 def check_basis(fact_used) -> list[str]:

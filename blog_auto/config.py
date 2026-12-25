@@ -32,7 +32,7 @@ ECON_DISCLAIMER = "본 글은 공개된 거시경제 지표와 시장 일정 정
 
 ERROR_CODES = ("needs_login captcha_detected blogger_needs_login blogger_needs_setup coupang_blocked "
                "fact_check_failed review_failed publish_failed llm_unavailable image_failed inventory_stale "
-               "keyword_api_off feedback_json_invalid python_env index_drop seo_gate_failed").split()
+               "keyword_api_off feedback_json_invalid python_env index_drop seo_gate_failed keyword_duplicate facts_failed parity_rejected").split()
 HARD_BLOCKS = ("needs_login", "captcha_detected", "blogger_needs_login")
 
 

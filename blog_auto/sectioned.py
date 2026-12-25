@@ -13,6 +13,8 @@ import re
 from . import config
 
 HEADINGS = ["키워드·주제 선정", "자료 수집", "데이터 차트", "비교 장표", "특장점", "장단점"]
+# 내부 작업 단계명은 본문에 노출하지 않는다(#8053618984: '## 자료 수집' 유출). 생성 칸 키는 그대로, 출력 소제목만 바꾼다.
+DISPLAY = {"키워드·주제 선정": "왜 지금 이 주제일까요", "자료 수집": "확인된 사실부터 볼게요"}
 SECTION_HINT = {
     "키워드·주제 선정": "왜 지금 이 키워드가 나왔는지(불편·손실 훅으로 시작)",
     "자료 수집": "facts 에서 확인한 사실·수치와 출처 성격",
@@ -138,7 +140,7 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
         if len(ps) <= 3:
             return None
         ps.pop()
-    body = "\n\n".join(f"## {h}\n\n" + "\n\n".join(ps) for h, ps in out)
+    body = "\n\n".join(f"## {DISPLAY.get(h, h)}\n\n" + "\n\n".join(ps) for h, ps in out)
     return {"title": str(meta["title"]).strip(), "keyword": keyword, "hook": str(meta["hook"]).strip(), "body_markdown": body,
             "table_rows": [[str(c).strip() for c in r] for r in tbl["table_rows"]],
             "tags": [str(t).lstrip("#").strip() for t in meta["tags"]], "faq": meta["faq"],
