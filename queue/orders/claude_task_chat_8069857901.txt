@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #8069857901에서 접수)
+
+**`event_router.py` v1 (`Test/event_router/`) → `QA/Prod` 정식 승격 및 배선** (주열님: *"네"*, `#8069764520` 후속)
+
+- **순서**: `#8069553716` (`# lane: side` 패치) 완료 직후 안전하게 이어서 적용 (`Prod` 실행 중 작업 강제 종료 금지!).
+- **할 일**:
+  1. `Test/event_router/event_router.py`를 정식 위치(`tools/event_router.py` 또는 `sm/events/`)로 승격 + 기존 `pytest 17개` 재통과 확인.
+  2. 완료/오류/정체(`45분+`) 발생 지점에서 **`event_router`가 텔레그램(실시간 `1초`) + GitHub `#1`(영구 기록)**로 자동 발송하도록 최소 배선 연결 (`dedup` ON, 단순 접수 로그는 텔레그램 제외).
+  3. **텔레그램 토픽 4방 분리(`⚙️시스템 / 🎬영상 / 💰수익 / 📱S10+`) 확장 가능하도록 env 키(`TG_TOPIC_*`) 자리만 깔끔히 비워 두기** (현재 미설정 시 기존 기본 방으로 발송).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
