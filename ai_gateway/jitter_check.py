@@ -19,6 +19,10 @@ ACC_THR = 0.30             # 가속도 임계(분석 px=540폭 기준, 원본 0.
                            # 실측: v3(떨림) 405/2326프레임(17%) vs 수정본 7/2326(0.3%, 와이프 경계)
 MAX_RATIO = 0.03           # 떨림 프레임이 분석 가능 프레임의 3% 초과 → FAIL
 MAX_COUNT = 60             # 또는 절대 60회 초과 → FAIL
+GROW_FRAC = 0.10           # [성장 모션 예외] 변한 픽셀(>GROW_LEVEL)이 본화면의 10% 미만 = 국소 변화
+GROW_LEVEL = 8.0
+GROW_IOU = 0.3             # 직전 프레임의 변화 영역과 겹침(IoU) ≥ 이 값 = 같은 자리가 연속 변화(막대가 자라는 중).
+                           # 진짜 떨림(화면 전체/카메라 흔들림)은 전면 변화라 예외가 안 된다. 3% 기준은 그대로.
 CUT_DIFF = 18.0            # 평균 절대 프레임 차이가 이보다 크면 컷 전환으로 보고 제외
 
 
@@ -48,6 +52,21 @@ def _probe(video) -> tuple[int, int, float]:
     return int(s["width"]), int(s["height"]), float(a) / float(b or 1)
 
 
+def _growth_like(prev, cur, prev_mask):
+    """(성장 모션 여부, 이번 변화 마스크). '국소(<10%) + 직전 프레임과 같은 자리 연속 변화'면 True. 정지도 True."""
+    import numpy as np
+    m = np.abs(cur - prev) > GROW_LEVEL
+    n = int(m.sum())
+    if n == 0:
+        return True, m
+    if n / m.size >= GROW_FRAC:
+        return False, m
+    if prev_mask is None or not prev_mask.any():
+        return False, m
+    iou = float((m & prev_mask).sum()) / float((m | prev_mask).sum())
+    return iou >= GROW_IOU, m
+
+
 def analyze(video, acc_thr: float = ACC_THR, max_ratio: float = MAX_RATIO, max_count: int = MAX_COUNT) -> dict:
     import cv2
     import numpy as np
@@ -59,9 +78,15 @@ def analyze(video, acc_thr: float = ACC_THR, max_ratio: float = MAX_RATIO, max_c
     hw = np.hanning(w // 2).astype(np.float32)
     win = np.outer(np.hanning(y1 - y0).astype(np.float32), hw)
     series: list[tuple[float, float] | None] = []   # (평행이동 tx, 줌 성분 zx) / 컷·정지는 None
-    prev = None
+    growth: list[bool] = []   # 프레임별 '성장 모션' 여부(series 와 같은 인덱스)
+    prev = pmask = None
     for fr in _frames(video, w, h, fps):
         cur = fr[y0:y1]
+        if prev is not None:
+            g, pmask = _growth_like(prev, cur, pmask)
+        else:
+            g = False
+        growth.append(g)
         if prev is not None:
             if float(np.abs(cur - prev).mean()) > CUT_DIFF:
                 series.append(None)
@@ -72,7 +97,7 @@ def analyze(video, acc_thr: float = ACC_THR, max_ratio: float = MAX_RATIO, max_c
         else:
             series.append(None)
         prev = cur
-    bad, moving, worst = [], 0, 0.0
+    bad, moving, worst, grow_skipped = [], 0, 0.0, 0
     for i in range(1, len(series) - 1):
         a, b, c = series[i - 1], series[i], series[i + 1]
         if a is None or b is None or c is None:
@@ -81,11 +106,14 @@ def analyze(video, acc_thr: float = ACC_THR, max_ratio: float = MAX_RATIO, max_c
         acc = max(abs(c[0] - 2 * b[0] + a[0]), abs(c[1] - 2 * b[1] + a[1]))
         worst = max(worst, acc)
         if acc > acc_thr:
+            if growth[i - 1] and growth[i] and growth[i + 1]:   # 단방향 성장 모션 → 오탐 분리
+                grow_skipped += 1
+                continue
             bad.append(i)
     ratio = len(bad) / moving if moving else 0.0
     ok = not (ratio > max_ratio or len(bad) > max_count)
     return {"ok": ok, "jitter_frames": len(bad), "analyzed_frames": moving, "ratio": round(ratio, 4),
-            "worst_acc": round(worst, 4), "fps": fps, "frames": len(series),
+            "worst_acc": round(worst, 4), "growth_exempt": grow_skipped, "fps": fps, "frames": len(series),
             "first_bad_sec": [round(i / fps, 2) for i in bad[:10]],
             "thresholds": {"acc": acc_thr, "ratio": max_ratio, "count": max_count}}
 
