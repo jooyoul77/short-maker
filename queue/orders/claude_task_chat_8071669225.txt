@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #8071669225에서 접수)
+
+**`approved_publish.py`에 `kind=naver_blog` 추가 + `발열 발난로 v2` 실상품 2종 확인·`enqueue`** (주열님 승인: `"우리가 못할께 없잖아?"`, `#8071564785` 후속)
+
+- **가드 규칙 준수**: `tools/hard_rule_guard.py` 수정 금지, `owner TTY` 우회 금지, **`safe` 모드(쿠팡 직링크 `0개`)** 유지!
+- **할 일**:
+  1. `approved_publish.py`의 `KINDS`에 **`naver_blog`** 추가 (초안 파일 경로 + 제목 + `safe` 모드 검증 플래그 + 단위 테스트 추가).
+  2. 로그인 유지 크롬 **CDP/읽기 전용**으로 `docs/blog_drafts/20261225_naver_footwarmer_v2_draft.md`의 **중간급·최상급 2종** 실상품·현재가 확인 (결제/장바구니 금지, 캡차 즉시 중단, 확인 불가 시 허위 기재 없이 보고!).
+  3. 확인 완료되면 초안 `[확인 대기]` 채우고 `1000~1500자` 검수 통과 후 **`approved_publish.py` `enqueue`** 등록 → 주열님 터미널용 `approve --id` **1줄 명령** 보고!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
