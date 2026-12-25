@@ -12,6 +12,8 @@
 econ_youtube : 일부 공개 → +1h 공개, AI 라벨=yes, 재생목록, 챕터(설명 0:00…), 고정댓글(메타의 [고정댓글]).
 littly_edit  : 리틀리(litt.ly/livingpick26) 블록 `[번호]` 의 가격·썸네일 수정(`scripts/littly_sync.py --edit`). 번호·가격·썸네일 파일 묶음,
                썸네일은 `--require-image`(업로드 실패 시 중단). 실행 후 S10+ 실기기 재캡처 검증 대기(`verify_pending`)로 남긴다.
+naver_blog   : 네이버 블로그 초안(.md). safe 모드만(쿠팡 직링크 0개·front matter mode: safe·플레이스홀더 없음·본문 1000~1500자).
+               승인된 큐만 naver_blog_poster.py 로 실행.
 blogger      : infra-tech-kr.blogspot.com 에 발행 후 blog_auto `ledger.jsonl` 에 동기화.
 
 종료 코드: 0 정상(계획 포함) · 1 실패 · 3 거부(승인·QA·TTL 위반)
@@ -33,7 +35,7 @@ if str(ROOT) not in sys.path:
 
 BASE = ROOT / "state" / "approved_publish"
 QUEUE, APPROVALS, RUNS = BASE / "queue", BASE / "approvals", BASE / "runs"
-KINDS = ("econ_youtube", "livingpick_youtube", "blogger", "littly_edit")
+KINDS = ("econ_youtube", "livingpick_youtube", "blogger", "littly_edit", "naver_blog")
 YT_KINDS = ("econ_youtube", "livingpick_youtube")
 ALLOWED_OWNERS = ("ohjooyoul", "주열")
 TTL_HOURS = 24
@@ -194,6 +196,52 @@ def qa_blogger(manuscript_md: Path, manuscript_html: Path) -> dict:
     return out
 
 
+NAVER_MIN, NAVER_MAX = 1000, 1500
+PLACEHOLDER_RE = re.compile(r"\[[^\]\n]*확인 대기[^\]\n]*\]|\bTODO\b|\{\{|\bXXX\b|lorem ipsum", re.I)
+
+
+def naver_body(text: str) -> str:
+    """front matter·HTML 주석·제목줄·해시태그줄·표 구분선을 뺀 본문."""
+    if text.startswith("---"):
+        end = text.find("\n---", 4)
+        text = text[end + 4:] if end > 0 else text
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    keep = [ln for ln in text.splitlines()
+            if not re.match(r"^\s*#\s", ln) and not re.match(r"^\s*(#\S+\s*)+$", ln)
+            and not re.match(r"^\s*\|?[-:| ]+\|?\s*$", ln)]
+    return "\n".join(keep)
+
+
+def qa_naver_blog(draft: Path, title: str | None = None) -> dict:
+    out = {"qa_pass": False, "problems": [], "title": ""}
+    if not draft.is_file():
+        out["problems"].append(f"초안 파일 없음: {draft}")
+        return out
+    text = draft.read_text(encoding="utf-8-sig")
+    fm = front_matter(draft)
+    out["title"] = (title or fm.get("title") or "").strip()
+    if not out["title"]:
+        out["problems"].append("제목 없음")
+    if (fm.get("channel") or "").split("#")[0].strip() != "naver_blog":
+        out["problems"].append("front matter channel: naver_blog 아님")
+    if (fm.get("mode") or "").split("#")[0].strip() != "safe":
+        out["problems"].append("safe 모드 아님(front matter mode: safe 필요)")
+    if re.search(r"coupang\.com|link\.coupang|coupa\.ng", text, re.I):
+        out["problems"].append("쿠팡 직링크 포함(safe 모드는 0개)")
+    if (fm.get("coupang_direct_links") or "0").split("#")[0].strip() != "0":
+        out["problems"].append("coupang_direct_links 가 0 이 아님")
+    body = naver_body(text)
+    if PLACEHOLDER_RE.search(body):
+        out["problems"].append("[확인 대기]/플레이스홀더 잔존")
+    n = len(re.sub(r"\s", "", body))
+    out["chars"] = n
+    if not NAVER_MIN <= n <= NAVER_MAX:
+        out["problems"].append(f"본문 {n}자(공백 제외) — {NAVER_MIN}~{NAVER_MAX}자 필요")
+    out["qa_pass"] = not out["problems"]
+    out["checked_at"] = now().strftime(FMT)
+    return out
+
+
 def front_matter(path: Path) -> dict:
     text = path.read_text(encoding="utf-8-sig")
     out = {}
@@ -216,7 +264,7 @@ def make_id(kind: str, key: str) -> str:
 
 
 def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=None, slot=None, day=None,
-            number=None, price=None, image_file=None, source=None,
+            number=None, price=None, image_file=None, source=None, draft=None, title=None,
             jitter=None, audio=None, queue_dir: Path | None = None) -> tuple[dict | None, list[str]]:
     qd = queue_dir or QUEUE
     if kind not in KINDS:
@@ -226,6 +274,13 @@ def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=N
         entry, problems = littly_entry(number, price, image_file, source)
         if problems:
             return None, problems
+    elif kind == "naver_blog":
+        d = Path(draft or "")
+        qa = qa_naver_blog(d, title)
+        if qa["problems"]:
+            return None, qa["problems"]
+        entry = {"schema": "approved_publish_v1", "id": make_id(kind, d.stem), "kind": kind, "mode": "safe",
+                 "draft": str(d.resolve()), "draft_sha256": sha256_file(d), "title": qa["title"], "qa": qa}
     elif kind in YT_KINDS:
         v, m = Path(video or ""), Path(meta or "")
         if not v.is_file():
@@ -338,6 +393,7 @@ def verify(entry: dict, *, approvals_dir: Path | None = None, at: datetime | Non
         why.append("승인 시각 읽기 실패")
     files = ([("video", "video_sha256"), ("meta", "meta_sha256")] if entry["kind"] in YT_KINDS
              else [("image_file", "image_sha256")] if entry["kind"] == "littly_edit"
+             else [("draft", "draft_sha256")] if entry["kind"] == "naver_blog"
              else [("manuscript_html", "html_sha256"), ("manuscript_md", "md_sha256")])
     for f, hk in files:
         p = Path(entry[f])
@@ -355,6 +411,8 @@ def verify(entry: dict, *, approvals_dir: Path | None = None, at: datetime | Non
     if recheck_qa and not why and entry["kind"] != "littly_edit":
         if entry["kind"] in YT_KINDS:
             q = qa_video(Path(entry["video"]), jitter=jitter, audio=audio)
+        elif entry["kind"] == "naver_blog":
+            q = qa_naver_blog(Path(entry["draft"]), entry.get("title"))
         else:
             q = qa_blogger(Path(entry["manuscript_md"]), Path(entry["manuscript_html"]))
         if not q["qa_pass"]:
@@ -461,7 +519,24 @@ def exec_littly(entry: dict, *, runner=subprocess.run, runs_dir=None) -> dict:
     return rec
 
 
+def naver_cmd(entry: dict) -> list[str]:
+    return [py(), str(ROOT / "naver_blog_poster.py"), "--post", entry["draft"], "--" + "publish"]
+
+
+def exec_naver(entry: dict, *, runner=subprocess.run, runs_dir=None) -> dict:
+    rec = read_json(run_path(entry["id"], runs_dir), {}) or {}
+    if rec.get("stage") == "published":
+        return {**rec, "note": "이미 발행됨"}
+    r = runner(naver_cmd(entry), cwd=str(ROOT), env=_env())
+    ok = r.returncode == 0
+    rec = {"id": entry["id"], "stage": "published" if ok else "failed", "rc": r.returncode, "at": now().strftime(FMT)}
+    write_json(run_path(entry["id"], runs_dir), rec)
+    return rec
+
+
 def plan_lines(entry: dict) -> list[str]:
+    if entry["kind"] == "naver_blog":
+        return [f"[계획] 네이버 블로그(safe·쿠팡 직링크 0) '{entry['title'][:40]}' — {Path(entry['draft']).name}"]
     if entry["kind"] == "littly_edit":
         return [f"[계획] 리틀리 [{entry['number']:02d}] 가격 {entry['price']:,}원(실측: {entry.get('price_source') or '-'}) · "
                 f"썸네일 {Path(entry['image_file']).name} · require-image · 반영 후 S10+ 재캡처 검증"]
@@ -511,6 +586,7 @@ def cmd_run(args) -> int:
             print(f"{e['id']}: dry-run — 승인·QA·TTL 검증 통과, 발행하지 않음(실제 실행은 --execute)")
             continue
         out = (exec_econ(e) if e["kind"] in YT_KINDS else exec_littly(e) if e["kind"] == "littly_edit"
+               else exec_naver(e) if e["kind"] == "naver_blog"
                else exec_blogger(e))
         print(f"{e['id']}: {out.get('stage')} {out.get('url', '')}")
         if out.get("stage") == "failed":
@@ -543,7 +619,8 @@ def cmd_approve(args) -> int:
 def cmd_enqueue(args) -> int:
     e, problems = enqueue(args.kind, video=args.video, meta=args.meta, manuscript_dir=args.manuscript_dir,
                           playlist=args.playlist, slot=args.slot, day=args.day, number=args.number,
-                          price=args.price, image_file=args.image_file, source=args.source)
+                          price=args.price, image_file=args.image_file, source=args.source,
+                          draft=args.draft, title=args.title)
     if problems:
         print("큐 등록 거부:")
         for p in problems:
@@ -573,6 +650,8 @@ def main(argv=None) -> int:
     e.add_argument("--playlist")
     e.add_argument("--slot")
     e.add_argument("--day")
+    e.add_argument("--draft", help="naver_blog: 초안 .md 경로")
+    e.add_argument("--title", help="naver_blog: 제목(생략 시 초안 '# 제목')")
     e.add_argument("--number", type=int, help="littly_edit: 상품 번호")
     e.add_argument("--price", type=int, help="littly_edit: 실측 판매가")
     e.add_argument("--image-file", help="littly_edit: 썸네일 파일(require-image)")

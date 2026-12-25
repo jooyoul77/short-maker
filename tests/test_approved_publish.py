@@ -233,3 +233,46 @@ def test_run_dry_run_makes_no_calls(env, monkeypatch):
     monkeypatch.setattr(ap.subprocess, "run", lambda *a, **k: pytest.fail("발행 호출 금지"))
     assert ap.main(["run", "--dry-run"]) == ap.EXIT_OK
     assert ap.main(["run"]) == ap.EXIT_OK
+
+
+def _naver_draft(tmp_path, body="가나다라마바사 " * 150, mode="safe", extra=""):
+    p = tmp_path / "naver_d.md"
+    p.write_text(f"---\nchannel: naver_blog\nmode: {mode}   # c\ncoupang_direct_links: 0\n---\n# 제목 테스트\n\n{body}\n{extra}\n"
+                 "#태그1 #태그2\n", encoding="utf-8")
+    return p
+
+
+def test_naver_blog_safe_gate(env, tmp_path):
+    assert "naver_blog" in ap.KINDS
+    d = _naver_draft(tmp_path)
+    e, why = ap.enqueue("naver_blog", draft=d)
+    assert not why and e["mode"] == "safe" and e["title"] == "제목 테스트" and 1000 <= e["qa"]["chars"] <= 1500
+    assert ap.verify(e)                                  # 승인 없음 → 거부
+    ap.write_approval(e, "ohjooyoul")
+    assert ap.verify(e) == []
+    d.write_text(d.read_text(encoding="utf-8") + "변조", encoding="utf-8")
+    assert any("변경" in w for w in ap.verify(e))
+
+
+@pytest.mark.parametrize("kw,key", [
+    (dict(mode="normal"), "safe"),
+    (dict(extra="https://www.coupang.com/vp/products/1"), "쿠팡"),
+    (dict(extra="[실상품 확인 대기]"), "플레이스홀더"),
+    (dict(body="짧다"), "자"),
+    (dict(body="가나다라마 " * 400), "자"),
+])
+def test_naver_blog_rejects(env, tmp_path, kw, key):
+    e, why = ap.enqueue("naver_blog", draft=_naver_draft(tmp_path, **kw))
+    assert e is None and any(key in w for w in why)
+
+
+def test_naver_exec_runs_poster_once(env, tmp_path):
+    e, _ = ap.enqueue("naver_blog", draft=_naver_draft(tmp_path))
+    calls = []
+
+    class R:
+        returncode = 0
+
+    rec = ap.exec_naver(e, runner=lambda c, **k: calls.append(c) or R(), runs_dir=tmp_path / "rr")
+    assert rec["stage"] == "published" and "naver_blog_poster.py" in calls[0][1]
+    ap.exec_naver(e, runner=lambda *a, **k: pytest.fail("중복 실행"), runs_dir=tmp_path / "rr")
