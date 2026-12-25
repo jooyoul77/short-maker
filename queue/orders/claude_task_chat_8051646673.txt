@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #8051646673에서 접수)
+
+[최후순위 / 대기열 맨 뒤] `RGBMocap` · `NVIDIA GEM-X` 설치 가능 여부 사전 점검만 (대용량 다운로드 금지)
+
+순서: 현재 대기 중인 모든 작업(`발난로`, `위닉스 816_RRYndDo`, `일본 국방비 v2`, `apt_living_v5`, `리빙픽 리뷰 스킬` 등)이 끝난 뒤 맨 마지막에 수행한다.
+
+1. 집 PC 드라이브별 여유 공간(`C:`, `D:`) 및 CUDA/OpenGL 4.3/Visual Studio Build Tools 유무 확인.
+2. `toyxyz/toyxyz_RGBMocap` 중 **상업 라이선스가 깔끔한 `NVIDIA GEM-X` 단독 구성(`~9.24 GiB`)**만 설치 가능 여부·충돌 위험 점검.
+3. **`ExMR`/`FlowHMR`/`GVHMR`/`전체 6종(41~72GB)` 및 실제 모델 가중치는 주열님 승인 전 다운로드·설치 절대 금지.**
+4. 결과를 `1페이지` 요약 댓글로 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
