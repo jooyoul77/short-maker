@@ -546,9 +546,21 @@ def assign_shots(cuts: list[float], sent_spans: list[tuple[float, float, str]], 
             fp = vis[vid]["focus"]
             fx, fy = fp[(k // 2) % len(fp)]
             kb.update({"fx": float(fx), "fy": float(fy)})
+            if order.get("focus_detail_static"):               # 모션 제거: 디테일 크롭 고정(줌 변화 없음)
+                kb["z1"] = kb["z0"]
         shots.append({"i": k, "start": round(t, 3), "dur": round(d, 3), "visual": vid,
                       "source": vis[vid]["source"], "move": move, "kb": kb, "sentence": si + 1})
         prev, t = vid, t + d
+    for a, b in order.get("cut_swaps") or []:          # 비슷한 사진 하드컷 경계 정리: 인접 두 컷의 사진만 맞바꾼다(움직임 순서 유지)
+        sa, sb = shots[int(a)], shots[int(b)]
+        if "clip" in (sa["move"], sb["move"]):
+            continue
+        sa["visual"], sb["visual"] = sb["visual"], sa["visual"]
+        sa["source"], sb["source"] = vis[sa["visual"]]["source"], vis[sb["visual"]]["source"]
+        for sh in (sa, sb):
+            if sh["move"] == "focus_detail":
+                fx, fy = vis[sh["visual"]]["focus"][(sh["i"] // 2) % len(vis[sh["visual"]]["focus"])]
+                sh["kb"].update({"fx": float(fx), "fy": float(fy)})
     return shots
 
 
@@ -570,9 +582,11 @@ def _photo_stats(shots: list[dict]) -> dict:
 
 
 # ===================================================================== 4) 자막 (kinetic_subs)
-def build_subs(words: list[dict], hook_text: str | None, hook_sec: float, out: Path) -> Path:
+def build_subs(words: list[dict], hook_text: str | None, hook_sec: float, out: Path, margin_v: int | None = None) -> Path:
     from ai_gateway import kinetic_subs as ks
     style = {**ks.STYLE, **SUB_STYLE}
+    if margin_v is not None:                      # 주문서 sub_margin_v: 자막을 하단 안전영역으로 이동
+        style["margin_v"] = int(margin_v)
     head = ks.ass_header(style)
     hook_style = (f"Style: Hook,Malgun Gothic,{HOOK_STYLE['size']},&H0000E5FF,&H0000E5FF,&H00111111,&H59000000,"
                   f"-1,0,0,0,100,100,0,0,1,14,4,8,60,60,{HOOK_STYLE['y'] - 60},1\n")
@@ -990,7 +1004,8 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
     rep["badges"] = [{k: (str(v) if k == "path" else v) for k, v in o.items() if k != "path"} for o in overlays]
     log(f"컷 {len(shots)}개 · 첫 컷 {cuts[0]:.2f}s · 평균 {total / len(cuts):.2f}s")
 
-    ass = build_subs(words, order.get("hook_text"), float(order.get("hook_seconds", 1.8)), work / "subs.ass")
+    ass = build_subs(words, order.get("hook_text"), float(order.get("hook_seconds", 1.8)), work / "subs.ass",
+                     order.get("sub_margin_v"))
     from studio.tools import video_precheck as vpc
     use_precheck = order.get("video_precheck", True) is not False
     lock = None
@@ -1033,7 +1048,8 @@ def build(order: dict, out_dir: Path | None = None, upload: bool = True, reuse: 
     if retimed:
         words = ks.clamp_word_starts(retimed, final)      # 앞 무음/앞 단어 꼬리를 붙인 단어 시작을 실제 말 시작 쪽으로(최대 0.9초)
         winfo["retime"] = {"words": len(words)}
-        ass = build_subs(words, order.get("hook_text"), float(order.get("hook_seconds", 1.8)), work / "subs.ass")
+        ass = build_subs(words, order.get("hook_text"), float(order.get("hook_seconds", 1.8)), work / "subs.ass",
+                     order.get("sub_margin_v"))
         if sfx_path:
             mux(video, narr, sfx_path, times, gain, ass, final, total, overlays, **hx)
         else:
