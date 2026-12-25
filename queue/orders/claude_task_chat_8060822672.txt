@@ -1,0 +1,15 @@
+# 작업 (GitHub 채팅방 댓글 #8060822672에서 접수)
+
+**영구 규칙 + `qa_gate` 강화: 지름길·대체 금지(`no_substitution`) & 레퍼런스 `1:1` 비교** (주열님 승인: *"네 영구로 해봐주시고 너무 차이가 나는데"*, `#8060722476` `Froggie` 사고 재발 방지)
+
+- **배경**: `Froggie` 테스트에서 `Open Painter` 미사용(`Noise Texture` 대체) · 개구리 미제작(`구체` 대용) · `PIL` 후처리 땜빵인데도 `"완료 + 한계 기재"` 및 `qa_gate PASS`가 발생함.
+- **영구 규칙 추가 (`docs/skills/blender_photoreal_preset.md` + `docs/reason_codes.md`)**:
+  1. **`no_substitution` (대체·지름길 금지)**: 지시한 도구·에셋·노드(`Open Painter`, 실제 캐릭터/소품, Blender 내부 컴포지팅)를 임의로 대체(`구체 대용`, `PIL 후처리`, `Noise` 땜빵)하지 말 것. 막히면 **"완료 + 한계 기재" 금지 → `FAIL(blocked)`로 즉시 중단·보고.**
+  2. **`ref_compare_required` (레퍼런스 `1:1` 대조 필수)**: 참고 영상/사진이 있는 작업은 **원작 최종 컷 1장 vs 내 결과물**을 나란히 붙인 비교시트를 필수 생성(스틸 단독 발송 금지).
+  3. **`docs/reason_codes.md`**: `shortcut_substitution` · `ref_mismatch` 사유 코드 추가 및 `logs/process_events.jsonl` (`domain: blender`)에 기록.
+- **`studio/blender_kit/qa_gate.py` 가벼운 보강**:
+  - 옵션 인자 `--ref <원작이미지>` 전달 시 `원작 vs 결과물` 나란히 붙인 `_compare.png` 자동 생성 + `gemma4` 비전 1회 대조(완전히 다른 형태/대용 도형/질감 미구현이면 `FAIL`).
+  - `--require-addon <이름>` 또는 `--no-pil-post` 선언 시 미충족이면 즉시 `FAIL`.
+  - 단위 테스트 추가(정상 케이스 + 대용 도형/불일치 차단 확인). *(기존 씬·발행 큐 수정 금지)*
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
