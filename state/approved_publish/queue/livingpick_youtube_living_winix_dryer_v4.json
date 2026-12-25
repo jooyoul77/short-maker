@@ -10,7 +10,7 @@
  "video": "D:\\shorts_preview\\living_winix_dryer_v4.mp4",
  "video_sha256": "e6e39e8fd976f0262fae3c020144d77077585199f573ac23ce207fef33dd5c11",
  "meta": "D:\\shorts-maker\\rendered\\living_winix_dryer_v4_meta.txt",
- "meta_sha256": "58c1b1acdcd8e5cdd6bffef44528d80330a8b62b612a01b047665f0fbef2c396",
+ "meta_sha256": "08f34a65a29c0d3e12c115ce1b537e5a1ab97b9723ffa7030cbb04157e162154",
  "qa": {
   "video": "D:\\shorts_preview\\living_winix_dryer_v4.mp4",
   "jitter_pass": true,
@@ -24,7 +24,7 @@
    "worst_acc": 2.0839
   },
   "audio_issues": [],
-  "checked_at": "2026-12-25T20:48:10"
+  "checked_at": "2026-12-25T21:55:13"
  },
- "enqueued_at": "2026-12-25T20:48:10"
+ "enqueued_at": "2026-12-25T21:55:14"
 }
