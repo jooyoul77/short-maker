@@ -1,0 +1,13 @@
+name: fast-flow
+description: 1단계 통합(plan+implement+self-test). 기계 검수는 워크플로 밖 python 0토큰.
+max_steps: 3
+initial_step: build
+steps:
+  - name: build
+    edit: true
+    instruction: |
+      Task: {task}
+      Do plan, implement and write the pytest file in ONE pass. No exploration, no README reads. Do not run commands. Keep it minimal.
+    rules:
+      - condition: Done
+        next: COMPLETE
