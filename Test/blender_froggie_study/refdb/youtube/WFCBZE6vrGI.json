@@ -1,0 +1,306 @@
+{
+  "schema": "reference_db_v1",
+  "id": "yt_WFCBZE6vrGI",
+  "source": {
+    "platform": "youtube",
+    "channel": "@crzyzhaa",
+    "channel_title": "Zha Art",
+    "video_id": "WFCBZE6vrGI",
+    "title": "Froggie scene in Blender process",
+    "url": "https://www.youtube.com/watch?v=WFCBZE6vrGI",
+    "views": 111889,
+    "likes": 7775,
+    "comments": 19,
+    "uploaded": "2026-10-07",
+    "duration_sec": 116.0,
+    "language": "en-US",
+    "collected_at": "2026-12-25T17:12:42+09:00",
+    "thumbnail": "https://i.ytimg.com/vi/WFCBZE6vrGI/maxresdefault.jpg"
+  },
+  "hook": {
+    "sec": 4.967,
+    "type": "scene",
+    "on_screen_text": "이 개구리 점프 장면",
+    "why": "제작 결과물을 먼저 보여주어 시청 지속 유도"
+  },
+  "video_and_effects": {
+    "cuts": [
+      {
+        "idx": 1,
+        "start": 0.0,
+        "dur": 4.967,
+        "role": "hook",
+        "chars": 48,
+        "chars_per_sec": 9.6,
+        "shot": "screen_capture",
+        "caption": {
+          "text": "이 개구리 점프 장면...",
+          "pos": "bottom_center",
+          "font_px": 32,
+          "safe_bottom_px": 50,
+          "words_sync": null,
+          "emphasis_color": "#FFFFFF"
+        }
+      },
+      {
+        "idx": 2,
+        "start": 4.967,
+        "dur": 1.566,
+        "role": "evidence",
+        "chars": 15,
+        "chars_per_sec": 9.5,
+        "shot": "screen_capture",
+        "caption": {
+          "text": "1 부, 에셋 제작",
+          "pos": "bottom_center",
+          "font_px": 32,
+          "safe_bottom_px": 50,
+          "words_sync": null,
+          "emphasis_color": "#FFFFFF"
+        }
+      },
+      {
+        "idx": 3,
+        "start": 60.067,
+        "dur": 1.366,
+        "role": "turn",
+        "chars": 12,
+        "chars_per_sec": 8.7,
+        "shot": "screen_capture",
+        "caption": {
+          "text": "정말 멋지지 않나요?",
+          "pos": "bottom_center",
+          "font_px": 32,
+          "safe_bottom_px": 50,
+          "words_sync": null,
+          "emphasis_color": "#FFFFFF"
+        },
+        "intent": "분할 화면: 캐릭터와 소프트웨어 인터페이스 겹침 · 편집 기법: 정적 프레임, 움직임 없음"
+      },
+      {
+        "idx": 4,
+        "start": 63.2,
+        "dur": 10.833,
+        "role": "evidence",
+        "chars": 45,
+        "chars_per_sec": 4.1,
+        "shot": "screen_capture",
+        "caption": {
+          "text": "리깅 작업도 빠르게 끝냈습니다.",
+          "pos": "bottom_center",
+          "font_px": 32,
+          "safe_bottom_px": 50,
+          "words_sync": null,
+          "emphasis_color": "#FFFFFF"
+        },
+        "intent": "자료화면 중앙 배치, 애니메이션 캐릭터 강조 · 정지 프레임 활용, 캐릭터 중심 구성"
+      },
+      {
+        "idx": 5,
+        "start": 75.4,
+        "dur": 8.6,
+        "role": "evidence",
+        "chars": 30,
+        "chars_per_sec": 3.4,
+        "shot": "screen_capture",
+        "caption": {
+          "text": "이제 2 부, 장면 설정 단계",
+          "pos": "bottom_center",
+          "font_px": 32,
+          "safe_bottom_px": 50,
+          "words_sync": null,
+          "emphasis_color": "#FFFFFF"
+        },
+        "intent": "자료화면 · 정적 프레임"
+      },
+      {
+        "idx": 6,
+        "start": 95.767,
+        "dur": 4.766,
+        "role": "evidence",
+        "chars": 35,
+        "chars_per_sec": 7.3,
+        "shot": "screen_capture",
+        "caption": {
+          "text": "비 내리는 효과를 만들기 위해",
+          "pos": "bottom_center",
+          "font_px": 32,
+          "safe_bottom_px": 50,
+          "words_sync": null,
+          "emphasis_color": "#FFFFFF"
+        },
+        "intent": "자료화면(동영상 플레이어 포함) · 정적 프레임"
+      },
+      {
+        "idx": 7,
+        "start": 106.533,
+        "dur": 2.334,
+        "role": "evidence",
+        "chars": 20,
+        "chars_per_sec": 8.5,
+        "shot": "screen_capture",
+        "caption": {
+          "text": "색감을 좀 더 보정하고",
+          "pos": "bottom_center",
+          "font_px": 32,
+          "safe_bottom_px": 50,
+          "words_sync": null,
+          "emphasis_color": "#FFFFFF"
+        },
+        "intent": "전체자막+캐릭터 중심 화면 구성 · 정적 프레임, 스크린샷 기법"
+      },
+      {
+        "idx": 8,
+        "start": 114.3,
+        "dur": 1.7,
+        "role": "outlook",
+        "chars": 15,
+        "chars_per_sec": 8.8,
+        "shot": "screen_capture",
+        "caption": {
+          "text": "여기서 전체 영상을",
+          "pos": "bottom_center",
+          "font_px": 32,
+          "safe_bottom_px": 50,
+          "words_sync": null,
+          "emphasis_color": "#FFFFFF"
+        },
+        "intent": "분할 화면: 동영상 미리보기 + 텍스트 오버레이 · 정적 프레임 활용"
+      }
+    ],
+    "transitions": [
+      {
+        "at": 4.967,
+        "type": "hard_cut",
+        "frames": null,
+        "intent": "장면 전환",
+        "psy": "시선 집중"
+      }
+    ],
+    "zooms": [],
+    "sfx": [],
+    "bgm": [],
+    "captions": {
+      "pos": "bottom_center",
+      "style": "하단 흰색 텍스트, 검은 배경 강조",
+      "karaoke": null,
+      "emphasis_color": "#FFFFFF",
+      "vision_emphasis": "자막: 하단 흰색 텍스트, 검은 배경 강조 · 하단 중앙 흰색 자막, 간결한 문장 강조 · 하단 중앙 흰색 자막 · 하단 중앙 흰색 박스 자막 · 하단 흰색 자막, 강조 없음"
+    }
+  },
+  "voice_delivery": {
+    "voice": {
+      "gender": "M",
+      "register": "podcast",
+      "wpm": 150,
+      "tone": "차분하고 설명적인 어조"
+    },
+    "utterances": [
+      {
+        "idx": 1,
+        "start": 0.0,
+        "end": 4.883,
+        "text": "이 개구리 점프 장면을 만들기 위해 사용한 블렌더 작업 과정 전체를 소개 합니다.",
+        "stress": [
+          {
+            "word": "블렌더",
+            "at": 2.5,
+            "level": "strong",
+            "rate": "normal",
+            "pitch": "up",
+            "pause_ms_before": 0,
+            "pause_ms_after": 0,
+            "reason": "핵심 주제 강조"
+          }
+        ],
+        "breath": "none",
+        "emotion": "중립"
+      }
+    ],
+    "rules_extracted": [
+      {
+        "rule": "핵심 툴 명칭에 강세 부여",
+        "when": "도구 소개 구간",
+        "apply": "주요 명사 pitch up"
+      }
+    ]
+  },
+  "borrowed_sources": [
+    {
+      "kind": "screen_recording",
+      "at": 60.067,
+      "dur": 1.366,
+      "provenance": "Blender 3D Viewport",
+      "credit_shown": false,
+      "credit_text": "",
+      "license_pattern": "기타",
+      "note": "차용 이미지: 유명 애니메이션 캐릭터(메이크) — 사용 이유: 모델 검토 과정 시각화"
+    },
+    {
+      "kind": "screen_recording",
+      "at": 63.2,
+      "dur": 10.833,
+      "provenance": "Rigify Addon",
+      "credit_shown": false,
+      "credit_text": "",
+      "license_pattern": "기타",
+      "note": "기하학적 3D 모델 — 장면 구도 설명을 간결하게 전달하기 위해"
+    },
+    {
+      "kind": "screen_capture",
+      "at": 95.767,
+      "dur": 0.0,
+      "provenance": "",
+      "credit_shown": null,
+      "credit_text": "",
+      "license_pattern": "기타",
+      "note": "포켓몬 캐릭터(피카츄 변형) — 동영상 플레이어 인터페이스로 시청자 참여 유도"
+    },
+    {
+      "kind": "screen_capture",
+      "at": 106.533,
+      "dur": 0.0,
+      "provenance": "",
+      "credit_shown": null,
+      "credit_text": "",
+      "license_pattern": "기타",
+      "note": "피카츄 변형 캐릭터, 애니메이션 — 비 효과 시뮬레이션 및 색감 보정 설명"
+    },
+    {
+      "kind": "screen_capture",
+      "at": 114.3,
+      "dur": 0.0,
+      "provenance": "",
+      "credit_shown": null,
+      "credit_text": "",
+      "license_pattern": "기타",
+      "note": "블렌더 2D 애니메이션 튜토리얼 캐릭터 — 튜토리얼 예시로 학습 내용 강조"
+    }
+  ],
+  "remotion_mapping": {
+    "slots": [],
+    "media_slots": [],
+    "motion": [],
+    "sfx_plan": [],
+    "not_carried": [],
+    "gates": {}
+  },
+  "quality": {
+    "confidence": "high",
+    "analyzed_by": "qwen3-vl:8b",
+    "model_runs": [
+      "yt-dlp",
+      "ffmpeg",
+      "prosody",
+      {
+        "model": "gemini-3.5-flash-lite",
+        "at": "2026-12-25T17:12:42+09:00"
+      }
+    ],
+    "manual_check": [],
+    "vision": {
+      "model": "qwen3-vl:8b",
+      "frames": 6
+    }
+  }
+}
