@@ -118,3 +118,4 @@ Test/docu_tools/kaestral/node_modules/
 
 # 프로세스 이벤트 기록(tools/log_event.py)
 logs/process_events.jsonl
+studio/blender_kit/data/.guard_store/

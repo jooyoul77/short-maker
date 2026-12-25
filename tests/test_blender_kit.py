@@ -1,0 +1,38 @@
+import json, sys
+from pathlib import Path
+from studio.blender_kit import schema, guard, judge, nodekit, log_event
+
+def test_schema_lookup():
+    t = next(iter(schema.load()["trees"]))
+    n = next(iter(schema.load()["trees"][t]))
+    assert schema.has_node(t, n) and schema.sockets(t, n) is not None
+    assert not schema.has_node(t, "NoSuchNode") and schema.sockets(t, "NoSuchNode") is None
+
+def test_guard_restores_acceptance(tmp_path):
+    f = tmp_path / "acceptance.yaml"; f.write_text(guard.ACCEPTANCE_PATH.read_text(encoding="utf-8"), encoding="utf-8")
+    g = guard.Guard([f], tmp_path / "store")
+    f.write_text("visual_defects: {}", encoding="utf-8")
+    assert g.tampered() == [f]
+    r = guard.check_scene({"levitation_mm": 0, "shadow_angle_deg": 1, "overexposed_ratio": 0.0, "camera_clearance_m": 1}, g, f)
+    assert not r["pass"] and r["restored"] and not g.tampered()
+
+def test_evaluate():
+    acc = guard.load()
+    assert guard.evaluate(acc, {"levitation_mm": 0, "shadow_angle_deg": 1, "overexposed_ratio": 0.0, "camera_clearance_m": 1}) == []
+    assert any("미측정" in x for x in guard.evaluate(acc, {}))
+    assert guard.evaluate(acc, {"levitation_mm": 5, "shadow_angle_deg": 1, "overexposed_ratio": 0.5, "camera_clearance_m": 1})
+
+def test_judge_hook(tmp_path):
+    from PIL import Image
+    img = tmp_path / "w.png"; Image.new("RGB", (32, 32), (255, 255, 255)).save(img)
+    assert judge.overexposed_ratio(img) == 1.0
+    ok = judge.judge_image(img, tmp_path / "r.json", ask_fn=lambda m, i: ('{"verdict":"FAIL","defects":[]}', 0.1))
+    assert ok["verdict"] == "FAIL" and ok["judge_model"] == judge.MODELS[0]
+    def boom(m, i): raise OSError("down")
+    assert judge.judge_image(img, ask_fn=boom)["verdict"] == "ERROR"
+
+def test_nodekit_path_and_event(tmp_path):
+    assert (nodekit.use() / "library" / "shapes.py").exists() and str(nodekit.SKILL_DIR) in sys.path
+    assert "def grass_tuft" in (nodekit.SKILL_DIR / "library" / "shapes.py").read_text(encoding="utf-8")
+    ev = log_event("selftest", "pass", log=tmp_path / "e.jsonl")
+    assert json.loads((tmp_path / "e.jsonl").read_text(encoding="utf-8"))["domain"] == "blender" and ev["status"] == "ok"

@@ -40,3 +40,12 @@ Principled BSDF 하나로 물을 만든다(웅덩이 마스크 `pm` 안에서만
 - [ ] **그림자색은 검정이 아니라 보색 쪽으로 약간 차가운 색**, 반사광(바운스)이 닿는 면은 주변 색을 머금게 한다.
 - [ ] **완벽 금지**: 평면에 미세한 높낮이·약간 틀어진 가구·먼지 같은 비대칭을 최소 1곳.
 - 참고: 원 지시(#8049374598) 원문이 저장소에 없어 위 5항은 일반 회화 원칙으로 정리한 점검표다. 원문과 다르면 주열님 확인 후 교체.
+
+## 신규 씬 제작 시 Blender 방법론 4종 (정식 경로 `studio/blender_kit/`, #8058002605)
+원본 실험본 `Test/blender_lab_v2/` 는 기존 씬 호환용으로 유지. **신규 씬부터** 아래 순서로 쓴다(`from studio.blender_kit import schema, guard, judge, nodekit, log_event`).
+1. **스키마** — 노드/소켓을 코드에 쓰기 전 `schema.has_socket(tree, node, socket)`·`schema.sockets(...)` 로 존재 확인(없는 소켓 추측 금지).
+2. **가드** — 빌드 전 `g = guard.Guard()`(기본 `data/acceptance.yaml` 보호), 빌드 후 `guard.check_scene(측정값, g)`. 기준표가 바뀌면 자동 원복 + 실패. 기준표는 씬 작업 중 수정 금지.
+3. **심판(0원)** — 렌더 후 `judge.judge_image(png, out.json)`(gemma4:12b → qwen3-vl:8b 폴백, `judge.overexposed_ratio` 로 과노출 측정값 제공). verdict `ERROR` 는 통과 아님. GPU 렌더 중엔 돌리지 않는다.
+4. **nodekit** — `nodekit.use()` 후 `library.shapes`/`materials`/`scatter` 블록 임포트(Blender 파이썬 안에서만 실행, bpy 필요).
+5. 끝에 `log_event("scene_build", "pass"|"fail", task_id=...)` → `logs/process_events.jsonl` (`domain: blender`).
+검증: `studio\.venv\Scripts\python.exe -m pytest tests\test_blender_kit.py -q`.
