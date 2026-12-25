@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #8058002605에서 접수)
+
+**`Blender 방법론 4종` 정식 승격·연결 (`스키마 → 가드 → 심판 → nodekit`)** (주열님 승인: *“적용”*, `#8057768231` 후속)
+
+- **`Test/blender_lab_v2/` → 공용 정식 경로 승격** (기존 씬 파일은 깨지지 않게 그대로 유지, 신규 씬부터 기본 적용):
+  1. **노드 스키마 (`blender_node_schema.json`)** — 공용 lookup 유틸 연결
+  2. **보호된 `acceptance.yaml` 가드** — 씬 빌드 후 체크·기준표 변경 차단 연결
+  3. **`gemma4` 비전 심판 (`0원`)** — 과노출·명백 결함 1차 판정 훅 연결
+  4. **`nodekit`** — 공용 블록 임포트 경로·프리셋 연결
+- `docs/skills/blender_photoreal_preset.md` (또는 `blender` 표준 스킬 문서)에 신규 씬 제작 시 4종 사용 절차 반영.
+- 관련 기존 테스트 + 승격 후 스모크 PASS + `logs/process_events.jsonl` (`domain: blender`) 기록. 발행/채널 큐 방해 금지.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
