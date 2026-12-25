@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #8061240951에서 접수)
+
+**`gui_agent_v2`로 `Roblox Studio` 직접 실행 → `Baseplate` 열기 → `Play(F5)` QA 스모크 재실행** (주열님 지시: *"다이브 시켜서 진행해 앞으로"*, `#8060488200` 후속)
+
+- **해결 방법**: 기존 숨겨진 `Studio`(PID `10412`)는 건드리지 말고(또는 작업 표시줄/시작 메뉴 `Roblox Studio` 실행), **눈에 보이는 새 창이 뜨면 `gui_agent_v2`가 포커스 확인 후 `Baseplate` 클릭 → `Play(F5)` `3~5초` 후 스크린샷 + `Output` 오류 확인 → `Stop(Shift+F5)`** 실행.
+- **안전선**: 로그인/`2FA` 뜨면 즉시 중단 + 스크린샷 보고, **`Publish to Roblox` 절대 금지**, Chrome 종료 금지.
+- **텔레그램 보고**: 스크린샷 + **3줄 설명(무엇 확인했는지 · 통과 여부 · 다음 할 일)** 필수.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
