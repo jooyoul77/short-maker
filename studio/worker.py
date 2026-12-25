@@ -1332,8 +1332,7 @@ def _emit(type_: str, name: str, lines: list[str], nxt: str = "") -> None:
         sys.path.insert(0, str(ROOT / "tools"))
         import event_router
         m = re.search(r"(\d{6,})", name)
-        event_router.emit_event(type_, m.group(1) if m else name, lines, "worker", suggested_next=nxt,
-                                topic="system")
+        event_router.emit_event(type_, m.group(1) if m else name, lines, "worker", suggested_next=nxt)
     except Exception:
         pass
 

@@ -77,10 +77,39 @@ def test_stuck_unknown_needs_claude():
     assert er.first_judgement(ev(type="stuck", summary_3lines=["멈춤"]))["tag"] == "need_claude"
 
 
-def test_pickle_disabled_without_env(monkeypatch):
+def test_pickle_only_direct_topics(monkeypatch):
     monkeypatch.delenv("PICKLE_WEBHOOK_URL", raising=False)
-    r = er.pickle_webhook_adapter(ev(), "t")
+    r = er.pickle_webhook_adapter(ev(type="done"), "t")      # chat 토픽 → 직통 아님
     assert r["skipped"] and not r["ok"]
+
+
+def test_pickle_tag_and_file(monkeypatch, tmp_path):
+    monkeypatch.delenv("PICKLE_WEBHOOK_URL", raising=False)
+    monkeypatch.setattr(er, "PICKLE_DIR", tmp_path)
+    assert er.pickle_webhook_adapter(ev(type="error"), "t")["ok"]
+    assert er.pickle_webhook_adapter(ev(type="publish", event_id="e2"), "t")["ok"]
+    log = (tmp_path / "latest.log").read_text(encoding="utf-8")
+    assert "[EVENT_ALERT]" in log and "[EVENT_DONE]" in log
+
+
+def test_five_topic_routing(monkeypatch):
+    for i, k in enumerate(("ALERTS", "PREVIEW", "PUBLISH", "OPS", "CHAT"), 1):
+        monkeypatch.setenv(f"TG_TOPIC_{k}", str(i))
+    f = lambda **k: er.topic_thread_id(ev(**k))
+    assert (f(type="error"), f(type="stuck"), f(type="warn")) == (1, 1, 1)
+    assert f(type="preview") == 2 and f(type="publish") == 3
+    assert f(type="ops") == 4 and f(type="done") == 5
+
+
+def test_flood_suppressed(tmp_path):
+    p = tmp_path / "d.json"
+    n = []
+    ok = lambda e, t: (n.append(1), {"ok": True})[1]
+    er.dispatch(ev(type="error", event_id="a1"), {"x": ok}, p)
+    r = er.dispatch(ev(type="error", event_id="a2"), {"x": ok}, p)   # 같은 내용·다른 id
+    assert len(n) == 1 and r["results"]["flood"]["error"] == "flood_suppressed"
+    er.dispatch(ev(type="done", event_id="a3"), {"x": ok}, p)        # done 은 폭주 대상 아님
+    assert len(n) == 2
 
 
 def test_smoke_event_valid():

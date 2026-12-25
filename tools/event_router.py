@@ -13,10 +13,12 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import os
 import sys
+import time
 import urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -34,9 +36,16 @@ TOPIC_ENV = {"alerts": "TG_TOPIC_ALERTS", "preview": "TG_TOPIC_PREVIEW",
 # 키가 설정 안 됐을 때 대신 시도할 키(없으면 기본 방)
 TOPIC_FALLBACK = {"video": "preview", "revenue": "publish", "s10": "ops", "system": "ops"}
 TELEGRAM_SKIP_TYPES = {"info"}
+# 타입 → 기본 토픽(ev["topic"] 명시가 우선)
+TYPE_TOPIC = {"error": "alerts", "stuck": "alerts", "warn": "alerts", "preview": "preview",
+              "publish": "publish", "ops": "ops", "smoke": "ops", "done": "chat"}
+# PC 피클 0초 직통: 토픽 alerts → [EVENT_ALERT], publish → [EVENT_DONE] (그 외는 직통 없음)
+PICKLE_TAG = {"alerts": "EVENT_ALERT", "publish": "EVENT_DONE"}
+PICKLE_DIR = ROOT / "logs" / "pickle_ping"
+FLOOD_SEC = 600           # 같은 task·type·내용이 이 시간 안에 또 오면 폭주로 보고 차단
 
 REQUIRED = ("event_id", "ts", "source", "type", "task_id", "summary_3lines", "artifacts", "suggested_next")
-TYPES = {"done", "error", "stuck", "info", "smoke"}
+TYPES = {"done", "error", "stuck", "info", "smoke", "preview", "publish", "ops", "warn"}
 MIN_FILE_BYTES = 1
 
 
@@ -126,13 +135,18 @@ def _load(path: Path, name: str):
     return mod
 
 
+def topic_name(ev: dict) -> str:
+    n = str(ev.get("topic") or "").lower()
+    return n or TYPE_TOPIC.get(ev.get("type"), "chat")
+
+
 def topic_thread_id(ev: dict, tn=None) -> int | None:
     """토픽 결정 → TG_TOPIC_* 숫자. 미설정/오류면 None=기본 방(폴백).
     ev['topic'] 명시 우선(alerts|preview|publish|ops|chat, 구 system|video|revenue|s10).
     없으면 error/stuck→alerts, smoke→ops, 그 외(done)→chat."""
     name = str(ev.get("topic") or "").lower()
     if not name:
-        name = {"error": "alerts", "stuck": "alerts", "smoke": "ops"}.get(ev.get("type"), "chat")
+        name = TYPE_TOPIC.get(ev.get("type"), "chat")
     seen = set()
     while name and name not in seen and name in TOPIC_ENV:
         seen.add(name)
@@ -175,15 +189,23 @@ def github_adapter(ev: dict, text: str) -> dict:
 
 
 def pickle_webhook_adapter(ev: dict, text: str) -> dict:
-    """미래 직통 입구 스텁. PICKLE_WEBHOOK_URL 미설정이면 자동 비활성."""
+    """PC 피클 0초 직통. alerts→[EVENT_ALERT], publish→[EVENT_DONE] 줄을 logs/pickle_ping/ 에 즉시 기록하고,
+    PICKLE_WEBHOOK_URL 이 있으면 같은 줄을 POST 한다. 직통 대상이 아닌 토픽은 skipped."""
+    tag = PICKLE_TAG.get(topic_name(ev))
+    if not tag:
+        return {"ok": False, "skipped": True, "error": "not_direct_topic"}
+    line = f"[{tag}] {ev['event_id']} {ev['task_id']} | " + " / ".join(ev["summary_3lines"])
     url = os.environ.get("PICKLE_WEBHOOK_URL", "").strip()
-    if not url:
-        return {"ok": False, "skipped": True, "error": "disabled"}
     try:
-        req = urllib.request.Request(url, data=json.dumps(ev, ensure_ascii=False).encode("utf-8"),
-                                     headers={"Content-Type": "application/json"})
+        PICKLE_DIR.mkdir(parents=True, exist_ok=True)
+        with open(PICKLE_DIR / "latest.log", "a", encoding="utf-8") as f:
+            f.write(f"{ev['ts']} {line}\n")
+        if not url:
+            return {"ok": True, "error": None, "via": "file"}
+        body = json.dumps({**ev, "tag": tag, "line": line}, ensure_ascii=False).encode("utf-8")
+        req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=10) as r:
-            return {"ok": 200 <= r.status < 300, "error": None}
+            return {"ok": 200 <= r.status < 300, "error": None, "via": "webhook"}
     except Exception as e:
         return {"ok": False, "error": type(e).__name__}
 
@@ -211,6 +233,12 @@ def dispatch(ev: dict, adapters: dict | None = None, dedup_path: Path = DEDUP_PA
     judgement = first_judgement(ev)
     text = render_text(ev, judgement)
     state = load_dedup(dedup_path)
+    fkey = "_flood:" + hashlib.sha1(f"{ev['task_id']}|{ev['type']}|{'/'.join(ev['summary_3lines'])}".encode("utf-8")).hexdigest()[:16]
+    now = time.time()
+    if ev["type"] in ("error", "stuck", "warn") and now - float(state.get(fkey, 0) or 0) < FLOOD_SEC \
+            and ev["event_id"] not in state:
+        return {"event_id": ev["event_id"], "judgement": judgement,
+                "results": {"flood": {"ok": False, "skipped": True, "error": "flood_suppressed"}}}
     done = set(state.get(ev["event_id"], []))
     results: dict = {}
     for name, fn in adapters.items():
@@ -226,12 +254,15 @@ def dispatch(ev: dict, adapters: dict | None = None, dedup_path: Path = DEDUP_PA
             done.add(name)
     if done:
         state[ev["event_id"]] = sorted(done)
+        state[fkey] = now
+        for k in [k for k, v in state.items() if k.startswith("_flood:") and now - float(v or 0) > 86400]:
+            del state[k]
         save_dedup(state, dedup_path)
     return {"event_id": ev["event_id"], "judgement": judgement, "results": results}
 
 
 def emit_event(type_: str, task_id: str, summary: list[str], source: str = "worker", *,
-               artifacts: list[str] | None = None, suggested_next: str = "", topic: str = "system",
+               artifacts: list[str] | None = None, suggested_next: str = "", topic: str = "",
                event_id: str | None = None, wait: bool = False) -> None:
     """워커용 한 줄 진입점. 예외를 던지지 않고, 기본은 데몬 스레드로 비차단 발송."""
     def _go():
@@ -239,7 +270,7 @@ def emit_event(type_: str, task_id: str, summary: list[str], source: str = "work
             ev = {"event_id": event_id or f"{task_id}_{type_}", "ts": datetime.now().isoformat(timespec="seconds"),
                   "source": source, "type": type_, "task_id": str(task_id), "summary_3lines": summary[:3] or ["-"],
                   "artifacts": artifacts or [], "suggested_next": suggested_next, "topic": topic}
-            dispatch(ev, {k: ADAPTERS[k] for k in ("telegram", "github")})
+            dispatch(ev, {k: ADAPTERS[k] for k in ("telegram", "github", "pickle_webhook")})
         except Exception:
             pass
     if wait:
@@ -247,6 +278,22 @@ def emit_event(type_: str, task_id: str, summary: list[str], source: str = "work
     else:
         import threading
         threading.Thread(target=_go, daemon=True, name="event_router").start()
+
+
+def emit_alert(task_id, summary, **kw):      # 실패·오류·중단·보안/캡차 → ALERTS + 피클 [EVENT_ALERT]
+    emit_event("error", task_id, summary, topic="alerts", **kw)
+
+
+def emit_preview(task_id, summary, artifacts=None, **kw):   # 영상/스틸 미리보기 완료 → PREVIEW
+    emit_event("preview", task_id, summary, artifacts=artifacts, topic="preview", **kw)
+
+
+def emit_publish(task_id, summary, **kw):    # 발행 완료·승인 큐 등록 → PUBLISH + 피클 [EVENT_DONE]
+    emit_event("publish", task_id, summary, topic="publish", **kw)
+
+
+def emit_ops(task_id, summary, **kw):        # 운영 로그·전환 추적·워커 상태 → OPS
+    emit_event("ops", task_id, summary, topic="ops", **kw)
 
 
 def smoke_event() -> dict:
