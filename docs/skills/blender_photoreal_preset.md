@@ -70,3 +70,9 @@ Principled BSDF 하나로 물을 만든다(웅덩이 마스크 `pm` 안에서만
 1. **`no_substitution`**: 지시한 도구·에셋·노드(`Open Painter`, 실제 캐릭터/소품, Blender 내부 컴포지팅)를 임의로 대체(`구체 대용`, `PIL 후처리`, `Noise Texture` 땜빵)하지 않는다. 막히면 **"완료 + 한계 기재" 금지 → `FAIL(blocked)` 로 즉시 중단·보고**(reason_code `shortcut_substitution`).
 2. **`ref_compare_required`**: 참고 영상/사진이 있는 작업은 **원작 최종 컷 1장 vs 내 결과물**을 나란히 붙인 비교시트(`_compare.png`)를 반드시 만든다. 스틸 단독 발송 금지. 불일치는 `ref_mismatch`.
 3. 게이트: `python -m studio.blender_kit.qa_gate run 씬.blend 스틸.png --ref 원작.png --require-addon open_painter --no-pil-post`. 기록은 `logs/process_events.jsonl`(`domain: blender`). 씬에서 PIL 후처리를 썼다면 씬 커스텀 속성 `pil_post=True` 로 선언한다(숨기면 규칙 위반).
+
+## 영구 규칙: Blender 8단계 체크포인트 (주열님 승인 2026-12-25, #8061135349)
+1. 모든 신규 3D 씬은 **`1.blockout → 2.model → 3.color → 4.texture → 5.materials → 6.sky → 7.sun → 8.air`** 8단계로 분리해서 만든다. 단계 건너뛰기·합치기 금지.
+2. **단계마다 스틸 1장을 텔레그램으로 발송(3줄 설명 캡션 포함)하고, 주열님 OK 가 오기 전엔 다음 단계에 들어가지 않는다.** 참고 영상이 있으면 그 스틸은 원작 비교시트(`NN_단계_compare.png`)로 보낸다(위 `ref_compare_required`).
+3. 각 단계는 앞 단계 `.blend` 를 이어받되, 그 단계 범위 밖 작업(예: blockout 에서 색·질감·조명)은 하지 않는다.
+4. 첫 적용: `Froggie` — `Test/blender_froggie_8step/`(스크립트 `s1_blockout.py`·`s1_compare.py`), 산출물 `D:\shorts_preview\blender_froggie_8step\`.
