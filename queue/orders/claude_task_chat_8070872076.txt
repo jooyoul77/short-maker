@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #8070872076에서 접수)
+
+**`Deckwardens` 첫 `Rojo` 동기화 + `Roblox Studio` `Play(F5)` 실전 테스트** (앞선 세팅 작업 완료 **후에** 진행!)
+
+- **순서 주의**: 현재 진행·대기 중인 세팅 작업들(`#8070349178` `littly_edit`, `#8070744466`·`#8070779963` `S10+` 점검/분류표, `#8070812847` 텔레그램 토픽 생성)이 **모두 끝난 뒤** 실행해 주세요.
+- **대상**: `D:\roblox-deck-survival\roblox-deck-survival` (`Luau 15파일` + `BotService.luau` `[BOT] 7명` + `default.project.json`)
+- **할 일** (`Publish` 절대 금지, 로컬 테스트 전용):
+  1. `Selene` 정적 검사 실행 → 오류 있으면 요약 보고 (치명적 문법 오류만 최소 수정).
+  2. **`Rojo 7.8.1` 빌드 (`rojo build -o Test/deckwardens_mvp.rbxlx`)** 또는 Studio 연결 동기화.
+  3. **`Roblox Studio`에서 `deckwardens_mvp.rbxlx` 오픈 → `Play(F5)` 10~15초 실행** → **`Output` 에러·경고 로그 전부 캡처** + **플레이 화면 스크린샷 1~2장** (`Stop(Shift+F5)` 마무리).
+  4. **텔레그램으로 3줄 요약 + 스크린샷 발송** (캐릭터 스폰 / `[BOT]` 7명 합류 / 몹·스킬 UI 동작 여부).
+- **안전 규칙**: 유료 Robux 뽑기 추가 금지, `Publish to Roblox` 금지, 기존 `Chrome`/워커 종료 금지.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
