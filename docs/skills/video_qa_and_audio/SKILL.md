@@ -20,6 +20,7 @@ description: 영상 QA·음성 표준 체크리스트. Audio-First, VoxCPM2+clea
 5. **싱크**: 자막·음성 `jitter <= 3.0%`. 초과하면 FAIL(`ai_gateway/jitter_check.py`, 실패 코드 `jitter_fail` — `docs/reason_codes.md`). 3.0% 는 주열님 지시값이며 코드 임계값과 일치하는지 미확인.
 6. 대본을 고쳤으면 voice 폴더(기존 wav)부터 비우고 재생성.
 7. 검수본은 `python tools/preview_copy.py 파일...` 로 `D:\shorts_preview\` 에 복사.
+8. **자막 가독성(2026-12-25, 다음 제작분부터 적용)**: 자막 y≈1425 하단 안전 위치 유지(`short_28_real_v3` 검증값 15.5%→1.51%). 한 줄당 핵심 숫자·키워드 **딱 1단어만** 강조색(노랑/빨강), 나머지는 기본색. 화면 중앙 큰 자막 금지. 기존 영상 재렌더·재합성은 하지 않는다.
 
 ## 중단 규칙
 - **QA 우회 금지**(게이트 스킵·임계값 완화·수동 PASS 처리 금지).

@@ -23,7 +23,8 @@ def capture(window_title: str | None = None, monitor_id=None) -> tuple[Path, dic
 def omni_parse(png: Path, timeout=180) -> dict:
     out = png.with_suffix(".omni.json")
     r = subprocess.run([str(OMNI_PY), str(HERE / "omni_cli.py"), str(png), str(out)],
-                       capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
+                       capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace",
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if r.returncode != 0 or not out.exists():
         raise RuntimeError(f"omniparser failed rc={r.returncode}: {r.stderr[-300:]}")
     return json.loads(out.read_text(encoding="utf-8"))

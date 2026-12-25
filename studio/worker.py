@@ -780,7 +780,7 @@ def auto_upload_after_render(q: Path, order: dict, res: dict, fh) -> dict:
                "--channel", "오늘의 리빙픽", "--order", str(q / "rendered" / f"{name}_order.json")]
         tail = ""
         try:
-            r = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1800)
+            r = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1800, creationflags=NOWIN)
             rc = r.returncode
             tail = ((r.stdout or "") + (r.stderr or ""))[-600:]
         except Exception as e:   # timeout 포함
@@ -848,7 +848,7 @@ def auto_clip_after_render(q: Path, order: dict, res: dict, fh) -> dict:
             spec = make_clip_spec(order, Path(final), Path(meta) if meta else None, q / "rendered")
             cmd = [sys.executable, "-m", "studio.uploaders.naver_clip_uploader", "--spec", str(spec)]   # --publish 없음 = review
             try:
-                r = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1800)
+                r = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1800, creationflags=NOWIN)
                 rc, tail = r.returncode, ((r.stdout or "") + (r.stderr or ""))[-600:]
             except Exception as e:   # timeout 포함
                 rc, tail = None, f"{type(e).__name__}: {e}"[:300]
