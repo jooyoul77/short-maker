@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #8057591594에서 접수)
+
+**`발열 발난로 (8422871636)` 네이버 블로그 초안 작성 + 쿠팡/리틀리 연결 확인** (주열님 지시: *“블로그 쿠팡도 추가해야지?”*, 발행·공개 금지)
+
+- **채널 분리 엄수**: **`infra-tech-kr.blogspot.com`(IT 전용) 금지** → **네이버 블로그 초안**(`docs/blog_drafts/`)으로만 작성.
+- **재료 (검증 완료 데이터만 사용)**: `D:\shorts_preview\footwarmer_8422871636.html` (`22,980원` 무료배송, 즉시할인 `-20,000원` 기준일 표기) + `extract_coupang_reviews.py` 실구매 리뷰 10건 + 공개 완료 쇼츠(`https://youtube.com/shorts/PD4WWj0PZyQ`).
+- **규칙 (`safe` 모드)**: **외부/제휴 링크 `0개`** (저품질 방어, 정보·선택 기준 중심 + `korean-humanizer` 자연스러운 톤, `'자료 수집'`/AI 말투 금지). **리틀리·고정댓글 쿠팡파트너스 링크 연결 상태**만 함께 확인 보고 *(대가성 문구 포함 확인)*.
+- **산출물**: `docs/blog_drafts/20261225_naver_footwarmer_draft.md` + `logs/process_events.jsonl` (`domain: blog`) 기록. **발행·임의 업로드 금지 (초안 컨펌 대기).**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
