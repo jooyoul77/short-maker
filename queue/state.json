@@ -27795,6 +27795,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_1a3166229d10ecfb": {
+      "name": "claude_task_local_bridge_fix.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-26 18:18:13",
+      "updated_at": "2026-12-26 18:18:13",
+      "pending_since": "2026-12-26 18:18:13",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {

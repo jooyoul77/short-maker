@@ -1,0 +1,1 @@
+﻿[최우선] [작업] 1) worker poll(git pull·등록·push) 84~105초 병목 원인 분리 측정 후 메인 루프 blocking 제거(유휴 폴링<5s, push_lock·시크릿보호 유지, --force 금지, pytest+실측 2줄). 2) naver_blog_20261225_naver_footwarmer_v2_draft 실패(rc=1, 17:43:30) 원인 확인: scripts\approved_publish.py의 naver_blog 경로 점검(공개발행 금지, 로그인/캡차면 0회 정지, 코드버그면 수정+pytest). 3) 결과를 텔레그램 OPS 토픽으로도 전송.
