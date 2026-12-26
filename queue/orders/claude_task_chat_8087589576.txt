@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #8087589576에서 접수)
+
+[`adb.exe` 실제 경로 확인 → `S10+` 무선 `192.168.219.119:5555` `muse_adb_bridge --live` 완료] # lane: side
+
+- **주열님 질문**: `"무선으로 하기로 한거 아님?"` (맞음 — `#8067209319`에서 설치 완료했으나 `#8087530814` 워커 셸 `PATH`에 미탐색!)
+- **할 일**:
+  1. `winget`/사용자 폴더(`%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe`, `%USERPROFILE%\Downloads`, `C:\platform-tools`, `Program Files` 등)와 **`tools/mobile_agent.py` · `logs/`에서 이전에 성공했던 `adb.exe` 경로**를 찾아 `muse_adb_bridge`가 자동 인식하게 수정!
+  2. `adb connect 192.168.219.119:5555` 확인 후 **`muse_adb_bridge.py --live` 1회 실행** (오류 시 원인 실측 → 최대 2회 수정·재시도, 네이버페이 앱은 건드리지 않음!).
+  3. 찾은 경로 + `--live` 결과(PASS/FAIL + 읽어 온 UI 노드 수) 2줄 보고!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
