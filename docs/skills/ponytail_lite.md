@@ -1,7 +1,7 @@
 # ponytail_lite — 경량 코딩 규칙 초안 (주열님 확인 전, CLAUDE.md 미반영)
 
 > 출처: `DietrichGebert/ponytail` (MIT) `skills/ponytail/SKILL.md`·`AGENTS.md` 핵심 원칙만 요약. **플러그인·훅·band UI 설치 금지.** 이 문서만 쓴다.
-> 상태: **초안**. `CLAUDE.md` 자동 반영 금지 — 주열님 확인 후 반영.
+> 상태: **확정** — 주열님 승인 2026-12-26, `CLAUDE.md` 반영 완료.
 
 ## 기존 규칙과 비교
 | ponytail 원칙 | 우리 기존 규칙 | 판정 |
