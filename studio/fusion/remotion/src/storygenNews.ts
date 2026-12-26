@@ -12,6 +12,7 @@ export type NewsStat = {
   label: string;
   value: string;
   delta?: string;
+  startLabel?: string;
   tone?: NewsTone;
 };
 
@@ -25,6 +26,7 @@ export type NewsChart = {
   prevHi?: number;
   scale?: [number, number];
   delta?: string;
+  startLabel?: string;
   title: string;
   unit?: string;
   source?: string;

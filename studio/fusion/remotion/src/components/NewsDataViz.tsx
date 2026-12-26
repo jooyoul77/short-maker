@@ -83,7 +83,7 @@ const AreaViz: React.FC<{c: NewsChart; w: number; h: number; g: number}> = ({c, 
           </g>
         );
       })}
-      <text x={L} y={h - 24} fontFamily={FONT} fontWeight={700} fontSize={28} fill={C.gray}>1년 전 {s[0].label}</text>
+      <text x={L} y={h - 24} fontFamily={FONT} fontWeight={700} fontSize={28} fill={C.gray}>{c.startLabel ?? `1년 전 ${s[0].label}`}</text>
       <text x={R} y={h - 22} textAnchor="end" fontFamily={FONT} fontWeight={700} fontSize={28} fill={C.gray}>{s[n - 1].label}</text>
     </svg>
   );

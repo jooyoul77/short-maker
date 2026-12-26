@@ -1,0 +1,469 @@
+{
+ "schema": "storygen_news_props_v1",
+ "generatedAt": "2026-12-18T00:00:00.000Z",
+ "template": "news",
+ "slug": "sian_20261226_us10y5_v2",
+ "title": "금리 5%인데 주가는 왜 올랐을까? 한국 증시까지 정리",
+ "brand": "숫자로 읽는 세상",
+ "kicker": "속보 · 경제",
+ "headline": "美 10년물 5.03% 돌파",
+ "ticker": [
+  "10년물 5.03%(12/23)",
+  "S&P500 +6.6%",
+  "코스피 +4.1%",
+  "한은 기준금리 3.25%"
+ ],
+ "source": "숫자로 읽는 세상 · 2026-12-26",
+ "format": {
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "frames": 1674,
+  "duration_s": 55.8,
+  "aspect": "9:16",
+  "transition_frames": 8
+ },
+ "palette": {
+  "bg": "#0A1A2F",
+  "panel": "#0f1723",
+  "panel_rgb": "15,23,35",
+  "ink": "#FFFFFF",
+  "paper": "#f3ead6",
+  "sub": "#9fb0c3",
+  "accent": "#CC0000",
+  "alert": "#CC0000",
+  "up": "#22c55e",
+  "down": "#ff5a5a",
+  "flat": "#9fb0c3"
+ },
+ "type_scale": {
+  "headline": 96,
+  "kicker": 40,
+  "stat_label": 28,
+  "stat_value": 56,
+  "chart_title": 34,
+  "chiron": 36,
+  "ticker": 30,
+  "source": 24,
+  "line": 34
+ },
+ "layout": {
+  "safe": [
+   0,
+   0,
+   1080,
+   1920
+  ],
+  "kicker": [
+   64,
+   176,
+   640,
+   56
+  ],
+  "headline": [
+   64,
+   246,
+   952,
+   250
+  ],
+  "chart": [
+   64,
+   1000,
+   952,
+   440
+  ],
+  "stats": [
+   64,
+   1490,
+   952,
+   150
+  ],
+  "statGap": 16,
+  "source": [
+   64,
+   1446,
+   952,
+   40
+  ],
+  "chiron": [
+   0,
+   1660,
+   1080,
+   90
+  ],
+  "ticker": [
+   0,
+   1790,
+   1080,
+   60
+  ]
+ },
+ "shots": [
+  {
+   "index": 0,
+   "id": "S1",
+   "start": 0,
+   "end": 6.7,
+   "duration": 6.7,
+   "frames": [
+    0,
+    201
+   ],
+   "headline": "美 10년물 5.03% 돌파",
+   "chiron": "금리 5% 위, 그런데 주가는?",
+   "stats": [
+    {
+     "label": "10년물",
+     "value": "5.03%",
+     "delta": "",
+     "tone": "down"
+    },
+    {
+     "label": "S&P500",
+     "value": "+6.6%",
+     "delta": "",
+     "tone": "up"
+    },
+    {
+     "label": "코스피",
+     "value": "+4.1%",
+     "delta": "",
+     "tone": "up"
+    }
+   ],
+   "chart": {
+    "kind": "bar",
+    "title": "10년물 국채금리",
+    "unit": "%",
+    "source": "미 재무부 일드커브 2026-12-23",
+    "series": [
+     {
+      "label": "12/18",
+      "value": 4.98
+     },
+     {
+      "label": "12/23",
+      "value": 5.03
+     }
+    ]
+   },
+   "photo": "real",
+   "background": {
+    "kind": "still",
+    "asset": "S1",
+    "kenburns": [
+     1,
+     1.06
+    ]
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "Arild Vågen · CC BY-SA 4.0 · Wikimedia Commons",
+   "layout": "hero",
+   "bigNumber": true
+  },
+  {
+   "index": 1,
+   "id": "S2",
+   "start": 6.7,
+   "end": 15.2,
+   "duration": 8.5,
+   "frames": [
+    201,
+    456
+   ],
+   "headline": "S&P500 +6.6% 반등",
+   "chiron": "12/16 저점 → 12/24 · 금리 5% 위에서",
+   "stats": [
+    {
+     "label": "나스닥",
+     "value": "+7.4%",
+     "delta": "",
+     "tone": "up"
+    },
+    {
+     "label": "다우",
+     "value": "+5.5%",
+     "delta": "",
+     "tone": "up"
+    },
+    {
+     "label": "10년물",
+     "value": "5.03%",
+     "delta": "",
+     "tone": "down"
+    }
+   ],
+   "chart": {
+    "kind": "area",
+    "title": "S&P500 12/16 저점 대비 누적 등락",
+    "unit": "%",
+    "source": "Yahoo Finance 종가",
+    "startLabel": "12/16 저점",
+    "series": [
+     {
+      "label": "12/16",
+      "value": 0.0
+     },
+     {
+      "label": "12/17",
+      "value": 3.19
+     },
+     {
+      "label": "12/18",
+      "value": 4.69
+     },
+     {
+      "label": "12/21",
+      "value": 5.38
+     },
+     {
+      "label": "12/22",
+      "value": 4.93
+     },
+     {
+      "label": "12/23",
+      "value": 5.8
+     },
+     {
+      "label": "12/24",
+      "value": 6.55
+     }
+    ],
+    "pins": [
+     {
+      "i": 0,
+      "label": "12/16 저점",
+      "tone": "low"
+     },
+     {
+      "i": 6,
+      "label": "12/24",
+      "tone": "now"
+     }
+    ]
+   },
+   "photo": "graphic",
+   "background": {
+    "kind": "still",
+    "asset": null
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "",
+   "layout": "data"
+  },
+  {
+   "index": 2,
+   "id": "S3",
+   "start": 15.2,
+   "end": 25.4,
+   "duration": 10.2,
+   "frames": [
+    456,
+    762
+   ],
+   "headline": "PCE 3.8% · 1월 인상 85%",
+   "chiron": "근원 3.4% · 연준 4.00~4.25%",
+   "stats": [
+    {
+     "label": "1월 인상 확률",
+     "value": "85%",
+     "delta": "",
+     "tone": "down"
+    },
+    {
+     "label": "근원 PCE",
+     "value": "3.4%",
+     "delta": "",
+     "tone": "down"
+    }
+   ],
+   "chart": {
+    "kind": "bar",
+    "title": "11월 PCE 물가 전년비",
+    "unit": "%",
+    "source": "BEA 11월 PCE 보도 · CME FedWatch 보도(12/23)",
+    "series": [
+     {
+      "label": "PCE",
+      "value": 3.8
+     },
+     {
+      "label": "근원 PCE",
+      "value": 3.4
+     }
+    ]
+   },
+   "photo": "graphic",
+   "background": {
+    "kind": "still",
+    "asset": null
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "",
+   "layout": "data"
+  },
+  {
+   "index": 3,
+   "id": "S4",
+   "start": 25.4,
+   "end": 35.5,
+   "duration": 10.1,
+   "frames": [
+    762,
+    1065
+   ],
+   "headline": "반도체 -4.57%",
+   "chiron": "12/22 엔비디아 강등·칩 수출 규제",
+   "stats": [
+    {
+     "label": "반도체지수",
+     "value": "-4.57%",
+     "delta": "",
+     "tone": "down"
+    },
+    {
+     "label": "S&P500",
+     "value": "만회",
+     "delta": "",
+     "tone": "up"
+    }
+   ],
+   "chart": {
+    "kind": "bar",
+    "title": "필라델피아 반도체지수 12/21→22",
+    "unit": "",
+    "source": "Yahoo Finance 종가",
+    "series": [
+     {
+      "label": "12/21",
+      "value": 10126
+     },
+     {
+      "label": "12/22",
+      "value": 9663
+     }
+    ]
+   },
+   "photo": "real",
+   "background": {
+    "kind": "still",
+    "asset": "S4",
+    "kenburns": [
+     1,
+     1.06
+    ]
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "Carlos Delgado · CC BY-SA 3.0 · Wikimedia Commons",
+   "layout": "data"
+  },
+  {
+   "index": 4,
+   "id": "S5",
+   "start": 35.5,
+   "end": 45.6,
+   "duration": 10.1,
+   "frames": [
+    1065,
+    1368
+   ],
+   "headline": "코스피 +4.1% · 5,246",
+   "chiron": "한국 영향 · 기준금리 3.25%",
+   "stats": [
+    {
+     "label": "코스피",
+     "value": "+4.1%",
+     "delta": "",
+     "tone": "up"
+    },
+    {
+     "label": "한은 기준금리",
+     "value": "3.25%",
+     "delta": "",
+     "tone": "down"
+    }
+   ],
+   "chart": {
+    "kind": "bar",
+    "title": "12/16→12/24 지수 등락률",
+    "unit": "%",
+    "source": "Yahoo Finance 종가 · 기준금리 언론 보도",
+    "series": [
+     {
+      "label": "나스닥",
+      "value": 7.41
+     },
+     {
+      "label": "S&P500",
+      "value": 6.55
+     },
+     {
+      "label": "다우",
+      "value": 5.47
+     },
+     {
+      "label": "코스피",
+      "value": 4.1
+     }
+    ]
+   },
+   "photo": "graphic",
+   "background": {
+    "kind": "still",
+    "asset": null
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "",
+   "layout": "data"
+  },
+  {
+   "index": 5,
+   "id": "S6",
+   "start": 45.6,
+   "end": 55.8,
+   "duration": 10.2,
+   "frames": [
+    1368,
+    1674
+   ],
+   "headline": "내 대출, 금리부터 확인",
+   "chiron": "변동금리 · 만기 체크",
+   "stats": [],
+   "chart": null,
+   "photo": "real",
+   "background": {
+    "kind": "still",
+    "asset": "S6",
+    "kenburns": [
+     1,
+     1.06
+    ]
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "Erich Robert Joli Weber · CC BY-SA 3.0 · Wikimedia Commons",
+   "outroSource": "미 재무부 · BEA · CME · Yahoo Finance",
+   "layout": "hero"
+  }
+ ],
+ "assets": {
+  "S1": "news_sian_20261226_us10y5_v2/nyse_a.jpg",
+  "S4": "news_sian_20261226_us10y5_v2/nyse_b.jpg",
+  "S6": "news_sian_20261226_us10y5_v2/treasury.jpg"
+ },
+ "audio": {
+  "file": null,
+  "muted": true
+ },
+ "warnings": [],
+ "outDir": null,
+ "renderer": {
+  "scrim": "light",
+  "skin": "cnn"
+ }
+}
