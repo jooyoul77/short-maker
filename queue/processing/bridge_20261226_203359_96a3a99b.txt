@@ -1,0 +1,10 @@
+# route: claude
+# title: [A안 원샷] studio/queue/store.py poll 90~104초 진짜 범인 특정·수정 # lane: side
+
+[A안 원샷 수리] 주열님이 .claude/settings.json 의 queue/** 를 /queue/** 로 수정해 studio/queue/store.py 접근이 열렸음. 이제 직접 읽고 고쳐라 # lane: side
+
+요구사항 (끝까지 원샷 완료):
+1) 내장 Read 로 studio/queue/store.py 를 직접 읽어 `poll()` 이 WORKER_GIT_SYNC=0 (git=False) 인데도 매번 83~104초 걸리는 정확한 줄·함수(로컬 git status/add, run_git 90s 타임아웃, 드라이브 스캔 등)를 확정하라.
+2) poll() 내부에 단계별 타이밍 로그를 추가하고, git=False 일 때 원격/불필요한 git 호출을 0회로 차단하는 최소 수정을 적용하라(기존 안전 가드·루트 /queue/ 불가침 유지).
+3) pytest (tests/test_queue_store.py 등) 전체 통과 확인.
+4) 실제 운영 큐 기준 poll() 1회 소요시간(초) 실측 + 수정한 정확한 줄 번호와 원인 요약(3줄) + 워커 재기동 필요 여부 보고.
