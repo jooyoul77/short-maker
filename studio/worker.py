@@ -1720,12 +1720,12 @@ class _BoundedSide:
 
 def _side_max() -> int:
     try:
-        return min(3, max(1, int(os.environ.get("WORKER_SIDE_MAX", "2"))))
+        return min(4, max(1, int(os.environ.get("WORKER_SIDE_MAX", "2"))))
     except ValueError:
         return 2
 
 
-SIDE_LOCK = _BoundedSide(_side_max())        # lane_side(가벼운 병렬 기본 2개, 최대 3). HEAVY_LOCK(lane_gpu)과 별개다
+SIDE_LOCK = _BoundedSide(_side_max())        # lane_side(가벼운 병렬 기본 2개, 최대 4). HEAVY_LOCK(lane_gpu)과 별개다
 SIDE_LANE_ENABLED = os.environ.get("WORKER_LANE_ROUTER", "1").strip().lower() not in ("0", "off", "false")
 _LANE_ENV = str(os.environ.get("SHORTS_CODE_LANE", "")).strip()
 CODE_LANE_ENABLED = _LANE_ENV.lower() not in ("0", "off", "false")

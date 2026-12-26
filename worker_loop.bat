@@ -5,7 +5,7 @@ cd /d "%~dp0"
 set PYTHONUTF8=1
 set PYTHONIOENCODING=utf-8
 set HF_HOME=D:\ai-cache\hf
-set WORKER_SIDE_MAX=3
+set WORKER_SIDE_MAX=4
 set PY=studio\.venv\Scripts\python.exe
 if not exist "%PY%" exit /b 1
 :loop
