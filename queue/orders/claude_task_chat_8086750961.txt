@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #8086750961에서 접수)
+
+[텔레그램 `AI 편집국` 6번째 토픽 자동 생성 + `TG_TOPIC_WARROOM` ID 확보] # lane: side
+
+- **주열님 지시**: `"다이브가 해줘"` (`#8086645555` `[2/3]` 완료 후속)
+- **요청 (`.env` 원문 출력 금지!)**:
+  1. `Shorts Control` 그룹(`-1005837595428`)에 **`createForumTopic`** Bot API(이미 `joobot` 관리자 `주제 관리 ON`!)로 **`AI 편집국`** 토픽 1개 자동 생성 → `message_thread_id` 획득.
+  2. 생성된 토픽에 테스트 메시지 1건(`"AI 편집국 토픽 개통 완료!"`) 발송해 실제 ID 확인.
+  3. **`.env` 수정이 권한 차단되면 우회하지 말고**, 주열님 복붙용 **`Add-Content` 1줄(`TG_TOPIC_WARROOM=<ID>`)**만 보고하고, `warroom.py serve`(`127.0.0.1:8765`) 기동 상태도 1줄 확인해 주세요!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
