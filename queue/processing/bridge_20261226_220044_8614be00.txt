@@ -1,0 +1,4 @@
+# route: claude
+# title: [텔레그램] @피클 직통 자동 Enter 전송(submit) 활성화 # lane: side
+
+주열님 동의 완료. tools/tg_pickle_direct.py 및 tools/telegram_bridge.py에서 @피클 직통([TG_CHAT]) 메시지 전송 시 입력칸 타이핑 후 Enter(submit)를 자동으로 눌러 이 창에 바로 도착하게 수정. 1) 기존 안전 장치(본인 owner ID 확인, GitHub 0건, 다른 방 영향 없음) 유지 2) 실제로 타이핑 후 Enter가 눌리는지 확인 가능한 로그 한 줄(시각, 길이, submit=True/False) 남기기 3) 관련 pytest 추가 및 통과 확인 4) 텔레그램 브리지 무창 재기동. 완료 후 보고.

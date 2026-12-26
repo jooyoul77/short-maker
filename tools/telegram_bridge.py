@@ -197,6 +197,17 @@ def acquire_lock() -> socket.socket | None:
         return None
 
 
+def note_duplicate(path: Path | None = None) -> None:
+    """중복 기동 알림은 /logs tail 을 덮지 않게 별도 파일에만 남긴다(텔레그램 브리지 로그 오염 방지)."""
+    f = path or (ROOT / "logs" / "telegram_bridge_dup.log")
+    try:
+        f.parent.mkdir(exist_ok=True)
+        with open(f, "a", encoding="utf-8") as fh:
+            fh.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] 이미 브리지가 실행 중입니다.\n")
+    except OSError:
+        pass
+
+
 def run_forever() -> int:
     tok, owner = read_creds()
     if not tok or not owner:
@@ -204,7 +215,7 @@ def run_forever() -> int:
         return 1
     lock = acquire_lock()
     if lock is None:
-        print("이미 브리지가 실행 중입니다.")
+        note_duplicate()
         return 0
     conflicts = 0
     while True:
