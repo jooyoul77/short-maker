@@ -10,7 +10,8 @@
   "3245086483302928982",
   "3245086483813893843",
   "3245086483209332244",
-  "3245086480667935295"
+  "3245086480667935295",
+  "3245086484492767895"
  ],
  "claimed": {
   "naver_blog_20261225_naver_footwarmer_v2_draft": {
@@ -21,11 +22,11 @@
   "naver_blog_20261226_naver_footwarmer_v3_draft": {
    "act": "ok",
    "uid": "5050522870",
-   "at": "2026-12-26T23:16:08"
+   "at": "2026-12-26T23:24:26"
   }
  },
  "sent": {
   "naver_blog_20261225_naver_footwarmer_v2_draft": "3051132023932191e6d66d2c473a659263572acced07700608842173e7e64399",
-  "naver_blog_20261226_naver_footwarmer_v3_draft": "eded4d56a288ce9bf8168c15935f618cda32406a7fc3270a32e72b80beee5775"
+  "naver_blog_20261226_naver_footwarmer_v3_draft": "077ae079823fc3d356791097b98931e4b74bc904e20b313301fec245364bceca"
  }
 }
