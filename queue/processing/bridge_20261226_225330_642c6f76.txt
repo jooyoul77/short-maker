@@ -1,0 +1,4 @@
+# route: claude
+# title: [최종버튼] v3 claim 해제 + 새 텔레그램 확인 버튼 발송 (normal 수정 반영) # lane: side
+
+8d24b163에서 naver_blog_poster.py의 _parse_front_matter(# 주석 제거) 및 validate_post(normal 허용) 수정 완료됨. 1) tg_callbacks.json에서 naver_blog_20261226_naver_footwarmer_v3_draft의 claimed/sent를 백업 후 해제 2) 이전 approval 파일은 approvals/stale/로 이동 3) 브리지가 새 코드를 쓰도록 필요 시 telegram_bridge 무창 재기동 4) --id 지정으로 새 텔레그램 확인 버튼 1건만 발송. 실제 공개 실행은 하지 말 것.

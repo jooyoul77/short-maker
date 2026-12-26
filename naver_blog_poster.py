@@ -140,6 +140,7 @@ def _parse_front_matter(text: str) -> tuple[dict, str]:
     meta: dict = {}
     key = None
     for ln in text[4:end].split("\n"):
+        ln = re.sub(r"\s+#(?:\s.*)?$", "", ln)   # 줄 끝 인라인 `  # 주석` 제거(경로·mode 에 섞여 rc=1 났던 원인)
         if not ln.strip():
             continue
         m = re.match(r"^([A-Za-z_가-힣]+)\s*:\s*(.*)$", ln)
@@ -268,8 +269,8 @@ def validate_post(post: dict) -> list[str]:
         errs.append(f"태그가 {TAG_MAX}개 초과")
     errs += asset_errors(post, blocks)
     # safe = approved_publish QA 의 콘텐츠 안전 표식(쿠팡 직링크 0). 발행 모드는 CLI(--publish/--draft)가 정한다.
-    if post["mode"] and post["mode"] not in ("draft", "publish", "safe"):
-        errs.append(f"mode 는 draft/publish/safe 만 가능: {post['mode']}")
+    if post["mode"] and post["mode"] not in ("draft", "publish", "safe", "normal"):   # normal = 파트너스 단축링크 포함 원고 표식
+        errs.append(f"mode 는 draft/publish/safe/normal 만 가능: {post['mode']}")
     return errs
 
 
