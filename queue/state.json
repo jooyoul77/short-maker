@@ -28927,6 +28927,22 @@
       "result": null,
       "source": "github",
       "archived_at": null
+    },
+    "qk_7881a5ae27ef0646": {
+      "name": "claude_task_chat_8088339487.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-26 17:11:49",
+      "updated_at": "2026-12-26 17:11:49",
+      "pending_since": "2026-12-26 17:11:49",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
