@@ -1,0 +1,13 @@
+# route: claude
+# title: [핵심] Read 도구로 studio/queue/store.py 50~85줄 git=False 누락 수정 # lane: side
+
+[핵심 작업] Bash 가 거부됐다면 반드시 내장 Read/Edit 도구를 사용해 studio/queue/store.py 의 50~85줄을 직접 확인하라 # lane: side
+
+확인된 사실:
+- WORKER_GIT_SYNC=0 인데도 20:15:10 poll 83s, 20:16:57 poll 84s 가 계속 발생함.
+- store.py 78·91번 줄엔 `if not self.git:` 이 있으나 61번(rev-parse)·69번(pull --rebase --autostash origin) 줄 쪽에서 `self.git` 이 False 일 때 우회되지 않을 가능성이 높음.
+
+요구:
+1) 내장 Read 로 35~110줄을 읽고 `if not self.git:` 누락 지점을 수정하라(Read/Edit 자체도 거부되면 정확한 도구명·오류를 첫 줄에 명시하고 즉시 종료).
+2) worker.py 가 WORKER_GIT_SYNC=0 일 때 GitQueueStore(..., git=False) 로 생성하는지 확인.
+3) pytest 통과 확인 + 결과 로그에 수정 줄 번호와 전/후 코드 3줄 보고.

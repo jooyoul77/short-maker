@@ -28,6 +28,7 @@ import tg_topic_router as tr  # noqa: E402
 import tg_pickle_direct as pd  # noqa: E402
 import tg_status as ts  # noqa: E402
 import tg_warroom as tw  # noqa: E402
+import tg_muse as tm  # noqa: E402
 import tg_publish_approval as tpa  # noqa: E402
 
 OFFSET_PATH = ROOT / "studio" / ".telegram_bridge_offset.json"
@@ -118,7 +119,7 @@ def handle_update(upd: dict, owner_chat: str, reply, save=save_order, status=ts.
 
 def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.status_text,
                  users: set | None = None, tmap: dict | None = None, pickle=tr.write_pickle,
-                 update_id: int | None = None, direct=pd.send, warroom=tw.start) -> str:
+                 update_id: int | None = None, direct=pd.send, warroom=tw.start, muse=tm.start) -> str:
     """그룹 토픽 답장 1건. 'ignored'|'status'|'saved'|'dryrun'|'error'. publish 방은 메모만(승인 없음)."""
     users = tr.owner_users(tn._read_env() | dict(os.environ)) if users is None else users
     if not tr.is_allowed(msg, owner_chat, users):
@@ -132,6 +133,9 @@ def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.s
         print(f"[dry-run] topic={r['topic']} tag={r['tag']} len={len(text)}")
         return "dryrun"
     if r["topic"] == "warroom":  # 편집국 토픽: 백그라운드 라운드 실행 → 같은 토픽에 결론 카드. 승인·발행 경로 없음
+        if tm.is_muse(text):  # @뮤즈 멘션 → S10+ 뮤즈 ADB 브릿지, [뮤즈] 회신
+            muse(text, reply, update_id)
+            return "muse"
         warroom(text, reply)
         return "warroom"
     try:
