@@ -77,3 +77,41 @@ def test_masking_and_line_cap(tmp_path, monkeypatch):
         assert len(json.loads(_req(base + "/logs?lines=3")[1])["logs"]["worker"]) == 3
     finally:
         srv.shutdown()
+
+
+def _post(url, payload, auth=TOKEN):
+    r = urllib.request.Request(url, method="POST", data=json.dumps(payload).encode("utf-8"),
+                               headers={"Content-Type": "application/json"})
+    if auth:
+        r.add_header("Authorization", f"Bearer {auth}")
+    try:
+        with urllib.request.urlopen(r, timeout=5) as resp:
+            return resp.status, json.loads(resp.read().decode())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read().decode())
+
+
+def test_enqueue(tmp_path, monkeypatch):
+    import re
+    srv, base = _start(tmp_path, monkeypatch=monkeypatch)
+    orders = tmp_path / "queue" / "orders"
+    try:
+        ok = {"target": "local", "title": "../../evil", "body": "한글 본문 테스트"}
+        assert _post(base + "/enqueue", ok, auth=None)[0] == 401
+        assert _post(base + "/enqueue", ok, auth="wrong")[0] == 401
+        assert _post(base + "/enqueue", {**ok, "target": "x"})[0] == 400
+        assert _post(base + "/enqueue", {**ok, "body": ""})[0] == 400
+        assert _post(base + "/enqueue", {**ok, "body": "a" * 8001})[0] == 400
+        assert _post(base + "/enqueue", {**ok, "body": "유튜브에 발행해"})[0] == 400
+        assert _post(base + "/enqueue", {**ok, "file": "../x.txt"})[0] == 200  # 파일명 입력 무시
+        code, out = _post(base + "/enqueue", {**ok, "target": "claude"})
+        assert code == 200 and out["ok"] and out["target"] == "claude"
+        assert re.fullmatch(r"bridge_\d{8}_\d{6}_[0-9a-f]{8}\.txt", out["file"])
+        assert (orders / out["file"]).read_text(encoding="utf-8").startswith("# route: claude")
+        code, out = _post(base + "/enqueue", ok)
+        txt = (orders / out["file"]).read_text(encoding="utf-8")
+        assert "qwen3:14b" in txt and "한글 본문 테스트" in txt
+        assert not (tmp_path / "x.txt").exists() and not (orders.parent / "x.txt").exists()
+        assert {p.parent for p in tmp_path.rglob("bridge_*.txt")} == {orders}
+    finally:
+        srv.shutdown()

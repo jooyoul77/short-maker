@@ -1,6 +1,7 @@
 """미니 브리지 API — 화이트리스트 4개만. 127.0.0.1 바인딩 전용(외부 노출은 tailscale funnel).
 
-GET /status · GET /orders · GET /logs?lines=30 · POST /restart
+GET /status · GET /orders · GET /logs?lines=30 · POST /restart · POST /enqueue
+- POST /enqueue {target:'claude'|'local', title, body(1~8000자)} → queue/orders/bridge_YYYYMMDD_HHMMSS_해시.txt (자동 파일명만)
 - 모든 요청 Bearer 토큰 필수(BRIDGE_API_TOKEN, 환경변수 또는 studio/.env). 미설정/불일치 = 401.
 - 임의 셸 실행·프로세스 kill 없음. /restart 는 플래그 파일 생성만(워커가 유휴 때 스스로 재시작).
 - 비밀값은 응답·로그에 내지 않는다(키=값 형태 마스킹).
@@ -9,6 +10,7 @@ GET /status · GET /orders · GET /logs?lines=30 · POST /restart
 from __future__ import annotations
 
 import argparse
+import hashlib
 import hmac
 import json
 import os
@@ -128,6 +130,41 @@ def post_restart(root: Path) -> dict:
     return {"ok": True, "flag": "created", "note": "워커가 처리 중 주문을 끊지 않고 유휴 때 재시작"}
 
 
+ENQUEUE_TARGETS = {"claude": "claude", "local": "local ollama qwen3:14b|gemma4:12b (free)"}
+MAX_BODY = 8000
+MAX_TITLE = 200
+MAX_REQ_BYTES = 64 * 1024
+# 공개발행·승인 우회 지시는 직통 큐로 받지 않는다(1탭 컨펌 대상).
+_FORBIDDEN = re.compile(r"(?i)\b(approve[ds]?|publish(?:ed)?|auto[-_ ]?publish)\b|발행|승인")
+
+
+def post_enqueue(root: Path, data) -> tuple[int, dict]:
+    if not isinstance(data, dict):
+        return 400, {"error": "invalid json"}
+    target = data.get("target")
+    title = data.get("title", "")
+    body = data.get("body")
+    if target not in ENQUEUE_TARGETS:
+        return 400, {"error": "invalid target"}
+    if not isinstance(title, str) or not isinstance(body, str):
+        return 400, {"error": "invalid fields"}
+    title = " ".join(title.split())[:MAX_TITLE]
+    if not body.strip() or len(body) > MAX_BODY:
+        return 400, {"error": "body must be 1..8000 chars"}
+    if _FORBIDDEN.search(title) or _FORBIDDEN.search(body):
+        return 400, {"error": "publish/approve instructions are not allowed"}
+    now = datetime.now()
+    digest = hashlib.sha1(f"{now.isoformat()}{os.urandom(8).hex()}{body}".encode("utf-8")).hexdigest()[:8]
+    name = f"bridge_{now:%Y%m%d_%H%M%S}_{digest}.txt"
+    d = root / "queue" / "orders"
+    d.mkdir(parents=True, exist_ok=True)
+    dest = d / name  # 이름은 서버가 만든 고정 패턴 — 사용자 입력은 내용에만 들어간다
+    text = f"# route: {ENQUEUE_TARGETS[target]}\n# title: {title}\n\n{body}\n"
+    with dest.open("x", encoding="utf-8", newline="\n") as fh:
+        fh.write(text)
+    return 200, {"ok": True, "file": name, "target": target}
+
+
 class Handler(BaseHTTPRequestHandler):
     root: Path = ROOT
     token: str = ""
@@ -168,6 +205,19 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError:
                     n = 30
                 return self._send(200, get_logs(self.root, n))
+            if method == "POST" and u.path == "/enqueue":
+                try:
+                    n = int(self.headers.get("Content-Length", "0"))
+                except ValueError:
+                    n = -1
+                if n <= 0 or n > MAX_REQ_BYTES:
+                    return self._send(400, {"error": "invalid body size"})
+                try:
+                    data = json.loads(self.rfile.read(n).decode("utf-8"))
+                except ValueError:
+                    return self._send(400, {"error": "invalid json"})
+                code, out = post_enqueue(self.root, data)
+                return self._send(code, out)
             if method == "POST" and u.path == "/restart":
                 return self._send(200, post_restart(self.root))
         except Exception:  # 내부 경로·값 노출 방지
