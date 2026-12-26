@@ -40,14 +40,48 @@ def group_info(gdir):
     line = next((s.strip(" #>*-") for s in rd.splitlines() if len(s.strip(" #>*-")) > 8 and not s.startswith(("![", "<", "["))), "")
     return l, line[:120]
 
-def llm_summary(name, hint):
+def _ollama_up():
+    try: urllib.request.urlopen("http://localhost:11434/api/tags", timeout=3); return True
+    except Exception: return False
+
+def llm_summary(name, hint, timeout=25):
+    """1건 요약. 실패 시 "" (호출측이 폴더/README fallback)."""
     if len(hint) < 12: return ""   # 힌트 없으면 환각 방지로 LLM 생략
     try:
-        body = json.dumps({"model": "qwen3:14b", "stream": False, "think": False,
+        body = json.dumps({"model": "qwen3:14b", "stream": False, "think": False, "keep_alive": "10m",
             "prompt": f"제품 '{name}' 설명 힌트: {hint}\n한국어 한 문장(40자 이내)으로 무엇을 하는 도구인지만 써라."}).encode()
-        r = urllib.request.urlopen(urllib.request.Request("http://localhost:11434/api/generate", body), timeout=60)
-        return json.loads(r.read())["response"].strip().splitlines()[-1][:80]
+        r = urllib.request.urlopen(urllib.request.Request("http://localhost:11434/api/generate", body), timeout=timeout)
+        lines = [x.strip() for x in json.loads(r.read())["response"].splitlines() if x.strip()]
+        return lines[-1][:80] if lines else ""
     except Exception: return ""
+
+def batch_summaries(gi, items, use_llm, budget=600):
+    """그룹별 summary_ko. 캐시(llm_cache.json) → LLM(연속 3회 실패 시 중단, 총 budget초) → README 1줄 → 폴더명+유형 집계."""
+    cache_p = os.path.join(OUT, "llm_cache.json")
+    try: cache = json.load(open(cache_p, encoding="utf-8"))
+    except Exception: cache = {}
+    import time; t0, fails, up = time.time(), 0, use_llm and _ollama_up()
+    stat = {"llm": 0, "cache": 0, "readme": 0, "folder": 0}
+    out = {}
+    for g in sorted({i["product_group"] for i in items}):
+        hint = gi[g][1]; kc = {}
+        for i in items:
+            if i["product_group"] == g: kc[i["kind"]] = kc.get(i["kind"], 0) + 1
+        kn = {"img": "이미지", "video": "영상", "html": "HTML 데모", "doc": "코드"}
+        folder = f"{g.split('/')[-1]} 예제 모음 (" + ", ".join(f"{kn[k]} {v}" for k, v in sorted(kc.items())) + ")"
+        key = g + "|" + hint
+        if key in cache and cache[key]: out[g] = cache[key]; stat["cache"] += 1; continue
+        text = ""
+        if up and len(hint) >= 12 and fails < 3 and time.time() - t0 < budget:
+            text = llm_summary(g, hint)
+            fails = 0 if text else fails + 1
+            if text: cache[key] = text; stat["llm"] += 1
+        if text: out[g] = text
+        elif hint: out[g] = hint; stat["readme"] += 1
+        else: out[g] = folder; stat["folder"] += 1
+    json.dump(cache, open(cache_p, "w", encoding="utf-8"), ensure_ascii=False)
+    print("summary sources:", stat, "(ollama %s)" % ("up" if up else "off/skip"))
+    return out, stat
 
 def main():
     use_llm = "--llm" in sys.argv
@@ -106,9 +140,10 @@ def main():
         skipped.append({"name": i["demo_path"], "section": i["product_group"], "reason": "HTML 썸네일 미촬영(라이브 열기만 가능)"})
     for g in sorted({i["product_group"] for i in items}):
         gi.setdefault(g, ("자체 코드" if g.startswith("인벤토리") else "미확인", ""))
+    sums, stat = batch_summaries(gi, items, use_llm)
     for g in sorted({i["product_group"] for i in items}):
-        groups[g] = {"license": gi[g][0], "summary_ko": (llm_summary(g, gi[g][1]) if use_llm else "") or gi[g][1] or g}
-    meta = {"groups": groups, "count": len(items), "items": items, "skipped": skipped, "skipped_rules": "아이콘·더미(4KB 미만 이미지), node_modules/.venv/models/dl/hdri/out/rendered 등 빌드·모델 폴더, png·jpg·gif·mp4·webm·html 이외 형식(.blend·.glb·.wav·.py 등 코드 자체)은 개별 카드로 넣지 않음"}
+        groups[g] = {"license": gi[g][0], "summary_ko": sums[g]}
+    meta = {"summary_stat": stat, "groups": groups, "count": len(items), "items": items, "skipped": skipped, "skipped_rules": "아이콘·더미(4KB 미만 이미지), node_modules/.venv/models/dl/hdri/out/rendered 등 빌드·모델 폴더, png·jpg·gif·mp4·webm·html 이외 형식(.blend·.glb·.wav·.py 등 코드 자체)은 개별 카드로 넣지 않음"}
     json.dump(meta, open(os.path.join(OUT, "catalog_meta.json"), "w", encoding="utf-8"), ensure_ascii=False)
     open(os.path.join(OUT, "index.html"), "w", encoding="utf-8").write(
         VIEWER.replace("__DATA__", json.dumps(meta, ensure_ascii=False)))
