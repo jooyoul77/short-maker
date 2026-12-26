@@ -20,12 +20,14 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="git add(queue 제외)·commit·push 를 git_push.lock 안에서 한다")
     ap.add_argument("-m", "--message", required=True, help="커밋 메시지")
     ap.add_argument("--repo", default=str(ROOT), help="저장소 경로(기본: 이 저장소)")
+    ap.add_argument("--push-only", action="store_true", help="add·commit 생략, 이미 있는 커밋만 push(백업용)")
     a = ap.parse_args(argv)
     repo = Path(a.repo)
-    if git(repo, "add", "-A", "--", ".", ":(exclude)queue") != 0:
-        return 1
-    if git(repo, "diff", "--cached", "--quiet") != 0 and git(repo, "commit", "-m", a.message) != 0:
-        return 1
+    if not a.push_only:
+        if git(repo, "add", "-A", "--", ".", ":(exclude)queue") != 0:
+            return 1
+        if git(repo, "diff", "--cached", "--quiet") != 0 and git(repo, "commit", "-m", a.message) != 0:
+            return 1
     with gitlock.push_lock(ROOT):
         if git(repo, "fetch", "origin", "main") != 0:
             return 1
