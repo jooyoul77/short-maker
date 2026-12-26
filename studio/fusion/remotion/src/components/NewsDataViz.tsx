@@ -23,7 +23,7 @@ const Tag: React.FC<{x: number; y: number; text: string; sub?: string; fill: str
 const GaugeViz: React.FC<{c: NewsChart; w: number; h: number; g: number}> = ({c, w, h, g}) => {
   const [lo, hi] = c.scale || [3.5, 5.5];
   const a = c.series[0].value, b = c.series[1].value;
-  const cx = w / 2, cy = h * 0.86, r = Math.min(w / 2 - M - 60, h * 0.56);
+  const cx = w / 2, cy = h * (h < 800 ? 0.9 : 0.86), r = Math.min(w / 2 - M - 60, h * (h < 800 ? 0.38 : 0.56));
   const ang = (v: number) => Math.PI * (1 - (v - lo) / (hi - lo));
   const pt = (v: number, rr = r) => [cx + rr * Math.cos(ang(v)), cy - rr * Math.sin(ang(v))];
   const cur = a + (b - a) * g;
@@ -37,7 +37,7 @@ const GaugeViz: React.FC<{c: NewsChart; w: number; h: number; g: number}> = ({c,
   const [nx, ny] = pt(cur, r - sw * 1.1);
   return (
     <svg width={w} height={h}>
-      <text x={w / 2} y={h * 0.2} textAnchor="middle" fontFamily={FONT} fontWeight={800} fill={C.white} fontSize={fitSize(bigT, w - M * 2 - 150, 250, 120)} letterSpacing={-6} style={{paintOrder: "stroke"}} stroke="rgba(0,0,0,0.5)" strokeWidth={2}>{bigT}</text>
+      <text x={w / 2} y={h * 0.2} textAnchor="middle" fontFamily={FONT} fontWeight={800} fill={C.white} fontSize={fitSize(bigT, w - M * 2 - 150, h < 800 ? 170 : 250, 120)} letterSpacing={-6} style={{paintOrder: "stroke"}} stroke="rgba(0,0,0,0.5)" strokeWidth={2}>{bigT}</text>
       <text x={w / 2} y={h * 0.2 + 56} textAnchor="middle" fontFamily={FONT} fontWeight={700} fill={C.gray} fontSize={40}>{c.gaugeTitle ?? "1년 새 10년물 변화"}</text>
       {/* 눈금 */}
       {Array.from({length: 9}, (_, i) => lo + (i * (hi - lo)) / 8).map((v, i) => {

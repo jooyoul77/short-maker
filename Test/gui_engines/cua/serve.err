@@ -1,1 +1,2 @@
 Cua Driver daemon listening on \\.\pipe\cua-driver
+[2m2026-12-26T02:27:26.622264Z[0m [33m WARN[0m [2mcua_driver_core::desktop_state::background::focus[0m[2m:[0m revoking focus loan: focus moved away from guarded window [3mw[0m[2m=[0mWindow { pid: 36492, id: 42341842 } [3mexpected[0m[2m=[0mWindow { pid: 36492, id: 18355274 } [3mprior[0m[2m=[0mWindow { pid: 36492, id: 18355274 } [3mmode[0m[2m=[0mActive [3mphase[0m[2m=[0mHolding

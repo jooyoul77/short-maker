@@ -139,7 +139,7 @@ const DataPanel: React.FC<{shot: NewsShot; chart: NewsChart | null; x: number; y
   const showBig = !!st && !!chart && chart.kind !== "donut" && chart.kind !== "stack" && !own;
   const dense = !!shot.cards?.length || !!shot.flow;
   const cardsH = shot.cards?.length ? 170 : 0;
-  const flowH = shot.flow ? (chart ? 340 : 820) : 0;
+  const flowH = shot.flow ? (chart ? 340 : Math.min(820, h - 76 - 160)) : 0;
   const denseH = cardsH + flowH + (cardsH ? 14 : 0) + (flowH ? 14 : 0);
   const bigH = showBig ? (dense ? 190 : 300) : 0;
   const titleH = 76;
@@ -270,14 +270,16 @@ export const StoryGenNewsCnn: React.FC<NewsProps> = (props) => {
   const wide = W > H;
   const chart = shot?.chart && (shot.chart.series?.length ?? 0) >= 2 ? shot.chart : null;
   const headText = (shot?.headline || props.headline || "").trim();
-  const head = fitHeadline(headText, [0, 0, W - m * 2 - 40, 200], wide ? 48 : 52, 2);
+  const head = fitHeadline(headText, [0, 0, lowW - 40, 200], wide ? 48 : 52, 2);
   const tagA = ramp(local, 0, 8);
   const barA = ramp(local, 2, 12);
   const stats = (shot?.stats || []).slice(0, 3);
   const statText = stats.map((s) => `${s.label}  ${countUp(s.value, ramp(local, 4, 30))}`).join("   |   ");
   const tickerItems = (props.ticker || []).filter(Boolean);
-  const tickY = H - (wide ? 70 : 190);
   const tickH = 68;
+  // safeBottom 옵션: 우측 UI 열(x>960)도 피하도록 로어서드 폭을 884px 로 제한
+  const lowW = props.safeBottom ? 960 - m * 2 + 36 : W - m * 2;
+  const tickY = props.safeBottom ? props.safeBottom - tickH : H - (wide ? 70 : 190);
   const lowY = tickY - 8 - (wide ? 190 : 290);
   const credit = shot?.layout === "data" ? "" : (shot?.source || "").trim();
   const speed = 3;
@@ -320,7 +322,7 @@ export const StoryGenNewsCnn: React.FC<NewsProps> = (props) => {
       ) : null}
 
       {/* 로어 서드: 레드 라벨 → 화이트 헤드라인 바 → 네이비 서브 바 */}
-      <div style={{position: "absolute", left: m, bottom: H - (tickY - 40), width: W - m * 2, opacity: barA, transform: `translateY(${30 * (1 - barA)}px)`}}>
+      <div style={{position: "absolute", left: m, bottom: H - (tickY - 40), width: lowW, opacity: barA, transform: `translateY(${30 * (1 - barA)}px)`}}>
         {shot?.chiron ? (
           <div style={{display: "inline-block", background: CNN.red, color: CNN.white, padding: "0 24px", height: 58, lineHeight: "58px", fontSize: 32, fontWeight: 800, whiteSpace: "nowrap"}}>{shot.chiron}</div>
         ) : null}
@@ -329,7 +331,7 @@ export const StoryGenNewsCnn: React.FC<NewsProps> = (props) => {
             <div key={i} style={{fontSize: head.size, lineHeight: `${head.lineH}px`, fontWeight: 800, color: CNN.char, letterSpacing: -1.5, whiteSpace: "nowrap", overflow: "hidden"}}>{l}</div>
           ))}
         </div>
-        <div style={{background: CNN.navy2, color: CNN.white, padding: "0 26px", height: 72, lineHeight: "72px", fontSize: Math.min(36, fitSize(statText || props.source || "", W - m * 2 - 52, 36, 22)), fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden"}}>
+        <div style={{background: CNN.navy2, color: CNN.white, padding: "0 26px", height: 72, lineHeight: "72px", fontSize: Math.min(36, fitSize(statText || props.source || "", lowW - 52, 36, 22)), fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden"}}>
           {statText || props.source || ""}
         </div>
       </div>

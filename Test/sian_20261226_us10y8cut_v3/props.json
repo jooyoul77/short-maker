@@ -567,5 +567,6 @@
  "renderer": {
   "scrim": "light",
   "skin": "cnn"
- }
+ },
+ "safeBottom": 1500
 }

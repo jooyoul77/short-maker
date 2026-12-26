@@ -156,6 +156,8 @@ export type NewsProps = {
   layout: NewsLayout;
   /** 하단 티커 좌측 라벨(기본 "속보"). */
   tickerLabel?: string;
+  /** 옵트인: 티커 하단을 이 y(px) 이하로 올린다(예: 1500). 미지정이면 기존 위치. */
+  safeBottom?: number;
   shots: NewsShot[];
   assets: Record<string, string>;
   audio?: {file: string | null; muted: boolean; url?: string; duration_s?: number};

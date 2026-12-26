@@ -73,7 +73,7 @@ def props():
         shots.append(s); t += dur
     P.update({"slug": "sian_20261226_us10y8cut_v3", "title": "삼전 ↑ vs 하이닉스 ↓ 엇갈림, 월요일 체크포인트", "headline": "삼전 ↑ vs 하이닉스 ↓", "source": "숫자로 읽는 세상 · 2026-12-26",
               "ticker": ["10년물 5.03%(12/23)", f"S&P500 +{SP}%", f"코스피 +{KS}%", f"하이닉스 {HY}%"],
-              "format": {**P["format"], "frames": round(t * fr), "duration_s": round(t, 2)}, "shots": shots, "assets": assets, "audio": {"file": None, "muted": True}})
+              "format": {**P["format"], "frames": round(t * fr), "duration_s": round(t, 2)}, "shots": shots, "assets": assets, "audio": {"file": None, "muted": True}, "safeBottom": 1500})
     (OUT / "props.json").write_text(json.dumps(P, ensure_ascii=False, indent=1), encoding="utf8")
     (OUT / "script.txt").write_text("\n".join(f"[{c}] {x}" for c, x, _, _ in SC), encoding="utf8")
     (OUT / "tts_text_src.txt").write_text("\n".join(x for _, _, x, _ in SC), encoding="utf8")
