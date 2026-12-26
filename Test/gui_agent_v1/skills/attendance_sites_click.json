@@ -6,12 +6,23 @@
   "auction_url": "https://www.auction.co.kr/",
   "aladin_url": "https://www.aladin.co.kr/",
   "lotte_url": "https://mall.lottechilsung.co.kr/daily-check",
-  "claim_label": "출석체크"
+  "claim_label": "출석체크",
+  "gmarket_label": "출첵하고 캐시받기",
+  "auction_label": "${claim_label}",
+  "aladin_label": "${claim_label}",
+  "lotte_label": "${claim_label}",
+  "gmarket_win": "G마켓",
+  "auction_win": "옥션",
+  "aladin_win": "알라딘",
+  "lotte_win": "칠성몰"
  },
  "login": "네이버 간편로그인(옥션=매일 플러스 퀴즈, 알라딘=매일매일 램프데이). 롯데칠성몰은 네이버→L.POINT 본인인증 필요 시 보류",
  "safety": "메인 크롬 9222 OFF 유지(--force-renderer-accessibility). 로그인/캡차/L.POINT 인증 만나면 재시도 0회, TG_TOPIC_PUBLISH 알림 후 정지",
  "click_earn_sources": {
-  "naverpay_click": ["https://www.dogdrip.net/hotdeal", "etoland.co.kr 메인"]
+  "naverpay_click": [
+   "https://www.dogdrip.net/hotdeal",
+   "etoland.co.kr 메인"
+  ]
  },
  "guards": {
   "required": [
@@ -19,7 +30,15 @@
    "auction_url",
    "aladin_url",
    "lotte_url",
-   "claim_label"
+   "claim_label",
+   "gmarket_label",
+   "auction_label",
+   "aladin_label",
+   "lotte_label",
+   "gmarket_win",
+   "auction_win",
+   "aladin_win",
+   "lotte_win"
   ],
   "dry_run_default": true,
   "action_label_in": [],
@@ -55,11 +74,11 @@
   },
   {
    "op": "require_focus",
-   "title": "Chrome"
+   "title": "${gmarket_win}"
   },
   {
    "op": "bg_read",
-   "title": "Chrome"
+   "title": "${gmarket_win}"
   },
   {
    "op": "tally",
@@ -67,8 +86,8 @@
   },
   {
    "op": "bg_click",
-   "title": "Chrome",
-   "name": "${claim_label}"
+   "title": "${gmarket_win}",
+   "name": "${gmarket_label}"
   },
   {
    "op": "sleep",
@@ -76,7 +95,7 @@
   },
   {
    "op": "bg_read",
-   "title": "Chrome"
+   "title": "${gmarket_win}"
   },
   {
    "op": "tally",
@@ -100,11 +119,11 @@
   },
   {
    "op": "require_focus",
-   "title": "Chrome"
+   "title": "${auction_win}"
   },
   {
    "op": "bg_read",
-   "title": "Chrome"
+   "title": "${auction_win}"
   },
   {
    "op": "tally",
@@ -112,8 +131,8 @@
   },
   {
    "op": "bg_click",
-   "title": "Chrome",
-   "name": "${claim_label}"
+   "title": "${auction_win}",
+   "name": "${auction_label}"
   },
   {
    "op": "sleep",
@@ -121,7 +140,7 @@
   },
   {
    "op": "bg_read",
-   "title": "Chrome"
+   "title": "${auction_win}"
   },
   {
    "op": "tally",
@@ -145,11 +164,11 @@
   },
   {
    "op": "require_focus",
-   "title": "Chrome"
+   "title": "${aladin_win}"
   },
   {
    "op": "bg_read",
-   "title": "Chrome"
+   "title": "${aladin_win}"
   },
   {
    "op": "tally",
@@ -157,8 +176,8 @@
   },
   {
    "op": "bg_click",
-   "title": "Chrome",
-   "name": "${claim_label}"
+   "title": "${aladin_win}",
+   "name": "${aladin_label}"
   },
   {
    "op": "sleep",
@@ -166,7 +185,7 @@
   },
   {
    "op": "bg_read",
-   "title": "Chrome"
+   "title": "${aladin_win}"
   },
   {
    "op": "tally",
@@ -190,11 +209,11 @@
   },
   {
    "op": "require_focus",
-   "title": "Chrome"
+   "title": "${lotte_win}"
   },
   {
    "op": "bg_read",
-   "title": "Chrome"
+   "title": "${lotte_win}"
   },
   {
    "op": "tally",
@@ -202,8 +221,8 @@
   },
   {
    "op": "bg_click",
-   "title": "Chrome",
-   "name": "${claim_label}"
+   "title": "${lotte_win}",
+   "name": "${lotte_label}"
   },
   {
    "op": "sleep",
@@ -211,7 +230,7 @@
   },
   {
    "op": "bg_read",
-   "title": "Chrome"
+   "title": "${lotte_win}"
   },
   {
    "op": "tally",
