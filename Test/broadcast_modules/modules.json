@@ -1,0 +1,178 @@
+[
+ {
+  "id": "I01",
+  "slot": "I",
+  "name": "속보 레드 로어써드",
+  "bc": "CNN",
+  "engine": "motionforge (kinetic-title 계열)",
+  "sample": "SK하이닉스 −3.8% · 삼성전자 183,700원 +3.1%"
+ },
+ {
+  "id": "I02",
+  "slot": "I",
+  "name": "월드뉴스 화이트 블록",
+  "bc": "BBC",
+  "engine": "html-ppt (news-broadcast 테마)",
+  "sample": "美 10년물 5.03% — 2007년 이후 최고"
+ },
+ {
+  "id": "I03",
+  "slot": "I",
+  "name": "터미널 앰버 티커",
+  "bc": "Bloomberg",
+  "engine": "html-ppt (terminal 테마 계열)",
+  "sample": "005930 183,700 ▲3.1 / 000660 1,178,000 ▼3.8"
+ },
+ {
+  "id": "I04",
+  "slot": "I",
+  "name": "살몬 페이퍼 세리프",
+  "bc": "Financial Times",
+  "engine": "html-ppt (editorial-serif 테마)",
+  "sample": "하이닉스 120만 원 문턱서 −3.8%"
+ },
+ {
+  "id": "I05",
+  "slot": "I",
+  "name": "단독 오렌지 닷",
+  "bc": "Reuters",
+  "engine": "motionforge (kinetic-title 계열)",
+  "sample": "[단독] 외국인 반도체 순매도 3일째"
+ },
+ {
+  "id": "I06",
+  "slot": "I",
+  "name": "뉴스 속보 블루 패널",
+  "bc": "NHK",
+  "engine": "html-ppt (japanese-minimal 테마)",
+  "sample": "뉴스 속보 · 美 10년물 5.03%"
+ },
+ {
+  "id": "I07",
+  "slot": "I",
+  "name": "찢어진 종이 + 빨간 도장",
+  "bc": "Vox",
+  "engine": "sphyrex vox_kit (paper·stamp·한글 malgun)",
+  "sample": "왜 하이닉스만 −3.8%?"
+ },
+ {
+  "id": "M01",
+  "slot": "M",
+  "name": "빅넘버 카운트업 + 링",
+  "bc": "CNBC",
+  "engine": "motionforge (stat-counter)",
+  "sample": "삼성전자 183,700원 ▲3.1%"
+ },
+ {
+  "id": "M02",
+  "slot": "M",
+  "name": "1:1 대결 비교 카드",
+  "bc": "Bloomberg",
+  "engine": "ECharts bar 계열 + html-ppt",
+  "sample": "삼성 +3.1% vs 하이닉스 −3.8%"
+ },
+ {
+  "id": "M03",
+  "slot": "M",
+  "name": "에어리어 라인 차트",
+  "bc": "Financial Times",
+  "engine": "ECharts area 계열 (SVG 재현)",
+  "sample": "美 10년물 4.38% → 5.03%"
+ },
+ {
+  "id": "M04",
+  "slot": "M",
+  "name": "게이지 (목표 대비)",
+  "bc": "Reuters",
+  "engine": "gauge 계열 (SVG 재현)",
+  "sample": "PCE 물가 3.8% (목표 2%)"
+ },
+ {
+  "id": "M05",
+  "slot": "M",
+  "name": "주간 일별 막대",
+  "bc": "BBC",
+  "engine": "weekly 계열 (SVG 재현)",
+  "sample": "SK하이닉스 월~금 +1.8/−0.9/+2.6/−1.4/−3.8%"
+ },
+ {
+  "id": "M06",
+  "slot": "M",
+  "name": "좌우 갈림 막대",
+  "bc": "NHK",
+  "engine": "diverge 계열 (SVG 재현)",
+  "sample": "삼성 +3.1% ↔ 하이닉스 −3.8% 등 6종목"
+ },
+ {
+  "id": "M07",
+  "slot": "M",
+  "name": "레이어 리빌 차트",
+  "bc": "Bloomberg",
+  "engine": "LayerRevealChart (층층 공개)",
+  "sample": "美 10년물이 5% 선을 넘는 순간"
+ },
+ {
+  "id": "M08",
+  "slot": "M",
+  "name": "레드 태그 단일 포인트 차트",
+  "bc": "The Economist",
+  "engine": "explainer-video (polymatter-vector-econ 발췌)",
+  "sample": "하이닉스 지수화 주가 (예시)"
+ },
+ {
+  "id": "M09",
+  "slot": "M",
+  "name": "종이 카드 3줄 팩트",
+  "bc": "Vox",
+  "engine": "sphyrex vox_kit (paper·highlight·stamp)",
+  "sample": "하이닉스 −3.8% 이유 3가지"
+ },
+ {
+  "id": "M10",
+  "slot": "M",
+  "name": "스위스 키네틱 포스터",
+  "bc": "Explainer / Swiss",
+  "engine": "explainer-video (swiss-kinetic·kinetic-data-poster 발췌)",
+  "sample": "−3.8% / 1,178,000"
+ },
+ {
+  "id": "O01",
+  "slot": "O",
+  "name": "행동 유도 레드 바",
+  "bc": "CNN",
+  "engine": "motionforge (kinetic-title 계열)",
+  "sample": "더 보려면 설명란·고정댓글"
+ },
+ {
+  "id": "O02",
+  "slot": "O",
+  "name": "3줄 요약 넘버 카드",
+  "bc": "BBC",
+  "engine": "html-ppt (news-broadcast 테마)",
+  "sample": "① 5.03% ② 3.8% ③ −3.8%"
+ },
+ {
+  "id": "O03",
+  "slot": "O",
+  "name": "장마감 종가 보드",
+  "bc": "Bloomberg",
+  "engine": "html-ppt (terminal 테마 계열)",
+  "sample": "삼성 183,700 / 하이닉스 1,178,000 / 10년물 5.03"
+ },
+ {
+  "id": "O04",
+  "slot": "O",
+  "name": "다음 편 질문 티저",
+  "bc": "FT / Economist",
+  "engine": "html-ppt (editorial-serif 테마)",
+  "sample": "다음 편: 10년물 5% 위, 어디까지?"
+ },
+ {
+  "id": "O05",
+  "slot": "O",
+  "name": "결론 빨간 도장",
+  "bc": "Vox",
+  "engine": "sphyrex vox_kit (stamp·paper)",
+  "sample": "결론: 금리가 쥐고 있다"
+ }
+]

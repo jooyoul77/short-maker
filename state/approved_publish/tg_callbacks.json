@@ -1,6 +1,14 @@
 {
- "seen_cb": [],
- "claimed": {},
+ "seen_cb": [
+  "3245086484435424600"
+ ],
+ "claimed": {
+  "naver_blog_20261225_naver_footwarmer_v2_draft": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-26T17:43:28"
+  }
+ },
  "sent": {
   "naver_blog_20261225_naver_footwarmer_v2_draft": "3051132023932191e6d66d2c473a659263572acced07700608842173e7e64399"
  }

@@ -1,0 +1,407 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>방송사 I/M/O 모듈 22종</title>
+<style>
+*{box-sizing:border-box}
+.stage{width:1080px;height:1920px;position:relative;overflow:hidden;font-family:'Malgun Gothic','Noto Sans KR',sans-serif}
+.stage .a{opacity:0}
+.play .a{animation:var(--an,up) .8s cubic-bezier(.2,.8,.2,1) var(--d,0s) both}
+.guide{position:absolute;left:0;top:1500px;width:1080px;height:420px;background:repeating-linear-gradient(135deg,#00e5ff18 0 14px,#0000 14px 28px);border-top:4px dashed #00e5ff;z-index:99;pointer-events:none;color:#00e5ff;font:700 28px Consolas,monospace;padding:8px 14px}
+@keyframes up{from{opacity:0;transform:translateY(70px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes pop{0%{opacity:0;transform:scale(.6)}70%{transform:scale(1.08)}to{opacity:1;transform:none}}
+@keyframes stamp{0%{opacity:0;transform:scale(2.4) rotate(-20deg)}60%{opacity:1;transform:scale(.94)}to{opacity:1}}
+@keyframes wipe{from{opacity:1;clip-path:inset(0 100% 0 0)}to{opacity:1;clip-path:inset(0 0 0 0)}}
+@keyframes grow{from{opacity:1;transform:scaleX(0)}to{opacity:1;transform:none}}
+@keyframes growX{from{opacity:1;transform:scaleX(0)}to{opacity:1;transform:none}}
+@keyframes slideL{from{opacity:0;transform:translateX(-500px)}to{opacity:1;transform:none}}
+@keyframes slideR{from{opacity:0;transform:translateX(500px)}to{opacity:1;transform:none}}
+@keyframes dropY{from{opacity:1;transform:scaleY(0)}to{opacity:1;transform:none}}
+@keyframes slam{0%{opacity:0;transform:scale(2.2)}60%{opacity:1;transform:scale(.96)}to{opacity:1;transform:none}}
+@keyframes ring{from{opacity:1;stroke-dashoffset:1700}to{opacity:1;stroke-dashoffset:1480}}
+@keyframes needle{from{transform:rotate(-90deg)}to{transform:rotate(24.0deg)}}
+@keyframes blink{50%{opacity:.2}}
+@keyframes tick{to{transform:translateX(-100%)}}
+@keyframes drawl{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.draw{stroke-dasharray:1;stroke-dashoffset:1;opacity:0}
+.play .draw{opacity:1;animation:drawl 1.6s ease-out .4s both}
+.reveal{opacity:0}.play .reveal{animation:fade 1.2s ease 1.2s both}
+.m-I01{background:radial-gradient(circle at 50% 30%,#2a0a0a,#080808 70%)}
+.m-I01 .tag{position:absolute;left:70px;top:230px;background:#cc0000;color:#fff;font:900 64px 'Malgun Gothic','Noto Sans KR',sans-serif;padding:14px 38px;letter-spacing:4px}
+.m-I01 .live{position:absolute;right:70px;top:250px;color:#fff;font:800 40px 'Malgun Gothic','Noto Sans KR',sans-serif;display:flex;gap:14px;align-items:center}
+.m-I01 .live i{width:26px;height:26px;border-radius:50%;background:#f33;animation:blink 1s infinite}
+.m-I01 h1{position:absolute;left:70px;right:70px;top:420px;margin:0;color:#fff;font:900 150px/1.08 'Malgun Gothic','Noto Sans KR',sans-serif;letter-spacing:-4px}
+.m-I01 h1 em{color:#ff3b3b;font-style:normal}
+.m-I01 .bar{position:absolute;left:0;top:1170px;width:1080px;height:150px;background:#cc0000;color:#fff;font:800 56px/150px 'Malgun Gothic','Noto Sans KR',sans-serif;padding-left:70px;box-sizing:border-box}
+.m-I01 .bar2{position:absolute;left:0;top:1320px;width:1080px;height:96px;background:#fff;color:#111;font:700 40px/96px 'Malgun Gothic','Noto Sans KR',sans-serif;overflow:hidden;white-space:nowrap}
+.m-I01 .bar2 span{display:inline-block;padding-left:1080px;animation:tick 9s linear infinite}
+.m-I02{background:linear-gradient(160deg,#1c1c1c,#2e2e2e)}
+.m-I02 .box{position:absolute;left:70px;top:200px;display:flex;gap:12px}
+.m-I02 .box b{width:96px;height:96px;background:#fff;color:#111;font:900 66px/96px 'Malgun Gothic','Noto Sans KR',sans-serif;text-align:center}
+.m-I02 .world{position:absolute;left:70px;top:330px;color:#bbb;font:700 40px 'Malgun Gothic','Noto Sans KR',sans-serif;letter-spacing:10px}
+.m-I02 .hl{position:absolute;left:70px;right:70px;top:520px;background:#bb1919;color:#fff;font:900 128px/1.12 'Malgun Gothic','Noto Sans KR',sans-serif;padding:44px 50px;letter-spacing:-3px}
+.m-I02 .sub{position:absolute;left:70px;right:70px;top:1010px;background:#fff;color:#111;font:700 54px/1.3 'Malgun Gothic','Noto Sans KR',sans-serif;padding:34px 50px}
+.m-I02 .rule{position:absolute;left:70px;top:1220px;height:8px;width:940px;background:#bb1919;transform-origin:left}
+.m-I03{background:#000;font-family:'Consolas','D2Coding',monospace}
+.m-I03 .hd{position:absolute;left:0;top:170px;width:1080px;height:84px;background:#ff9f1a;color:#000;font:900 46px/84px 'Consolas','D2Coding',monospace;padding-left:50px;box-sizing:border-box}
+.m-I03 .row{position:absolute;left:50px;right:50px;display:flex;justify-content:space-between;font:700 52px 'Consolas','D2Coding',monospace;color:#ff9f1a;border-bottom:2px solid #442;padding-bottom:18px}
+.m-I03 .up{color:#2ee66b}.m-I03 .dn{color:#ff4d4d}
+.m-I03 .big{position:absolute;left:50px;top:820px;color:#ff9f1a;font:900 330px/1 'Consolas','D2Coding',monospace;letter-spacing:-12px}
+.m-I03 .lab{position:absolute;left:56px;top:1170px;color:#ffd9a0;font:700 56px 'Malgun Gothic','Noto Sans KR',sans-serif}
+.m-I03 .cur{display:inline-block;width:36px;height:66px;background:#ff9f1a;vertical-align:-8px;animation:blink .8s infinite}
+.m-I04{background:#fff1e5;color:#33302e}
+.m-I04 .k{position:absolute;left:80px;top:220px;color:#990f3d;font:800 44px 'Malgun Gothic','Noto Sans KR',sans-serif;letter-spacing:6px}
+.m-I04 .ln{position:absolute;left:80px;top:300px;width:920px;height:6px;background:#33302e;transform-origin:left}
+.m-I04 h1{position:absolute;left:80px;right:80px;top:380px;margin:0;font:900 142px/1.15 'Batang','Noto Serif KR',serif;letter-spacing:-3px}
+.m-I04 .dek{position:absolute;left:80px;right:100px;top:1080px;font:500 58px/1.5 'Batang','Noto Serif KR',serif;color:#4d4845}
+.m-I04 .by{position:absolute;left:80px;top:1330px;font:700 36px 'Malgun Gothic','Noto Sans KR',sans-serif;color:#807973}
+.m-I05{background:#141414;background-image:radial-gradient(#ff8000 2px,transparent 2.5px);background-size:48px 48px;background-position:0 0}
+.m-I05 .veil{position:absolute;inset:0;background:linear-gradient(180deg,#141414f0 15%,#141414cc 60%,#14141400)}
+.m-I05 .ex{position:absolute;left:80px;top:260px;background:#ff8000;color:#111;font:900 56px 'Malgun Gothic','Noto Sans KR',sans-serif;padding:10px 30px}
+.m-I05 h1{position:absolute;left:80px;right:80px;top:420px;margin:0;color:#fff;font:900 128px/1.18 'Malgun Gothic','Noto Sans KR',sans-serif;letter-spacing:-3px}
+.m-I05 .ol{position:absolute;left:80px;top:1060px;height:10px;width:620px;background:#ff8000;transform-origin:left}
+.m-I05 .s{position:absolute;left:80px;top:1120px;color:#cfcfcf;font:600 48px/1.45 'Malgun Gothic','Noto Sans KR',sans-serif}
+.m-I06{background:#eef3f9;color:#0b2a52}
+.m-I06 .top{position:absolute;left:0;top:0;width:1080px;height:300px;background:#0a5db0}
+.m-I06 .al{position:absolute;left:70px;top:170px;background:#fff;color:#c2001b;font:900 76px 'Malgun Gothic','Noto Sans KR',sans-serif;padding:6px 30px;border-radius:8px}
+.m-I06 .tm{position:absolute;right:70px;top:200px;color:#fff;font:700 50px 'Malgun Gothic','Noto Sans KR',sans-serif}
+.m-I06 h1{position:absolute;left:70px;right:70px;top:420px;margin:0;font:900 156px/1.14 'Malgun Gothic','Noto Sans KR',sans-serif;letter-spacing:-4px}
+.m-I06 .pan{position:absolute;left:70px;right:70px;top:1050px;background:#0a5db0;color:#fff;font:700 56px/1.4 'Malgun Gothic','Noto Sans KR',sans-serif;padding:36px 44px;border-radius:12px}
+.m-I06 .pan b{color:#ffe14d}
+.m-I07{background:#d9c49a;background-image:repeating-linear-gradient(90deg,#0000 0 38px,#0001 38px 40px)}
+.m-I07 .card{position:absolute;left:70px;top:260px;width:940px;height:1000px;background:#fffdf6;box-shadow:12px 18px 0 #0003;clip-path:polygon(0 3%,6% 0,14% 2%,26% 0,40% 2%,55% 0,70% 2%,86% 0,100% 2%,100% 97%,92% 100%,78% 98%,60% 100%,44% 98%,28% 100%,12% 98%,0 100%);background-image:radial-gradient(#0002 2px,transparent 2.5px);background-size:22px 22px}
+.m-I07 h1{position:absolute;left:130px;right:130px;top:420px;margin:0;font:900 150px/1.2 'Batang','Noto Serif KR',serif;color:#111}
+.m-I07 h1 mark{background:linear-gradient(transparent 55%,#ffd400 55%);color:#111}
+.m-I07 .st{position:absolute;right:110px;top:150px;border:12px solid #d00;color:#d00;font:900 120px 'Malgun Gothic','Noto Sans KR',sans-serif;padding:6px 36px;transform:rotate(-10deg);background:#fffdf6cc}
+.m-I07 .tg{position:absolute;left:130px;top:1060px;background:#111;color:#fff;font:800 46px 'Malgun Gothic','Noto Sans KR',sans-serif;padding:12px 26px}
+.m-M01{background:linear-gradient(180deg,#003a5c,#001c30)}
+.m-M01 .ey{position:absolute;left:0;right:0;top:230px;text-align:center;color:#6fd3ff;font:800 50px 'Malgun Gothic','Noto Sans KR',sans-serif;letter-spacing:6px}
+.m-M01 svg{position:absolute;left:220px;top:330px}
+.m-M01 .num{position:absolute;left:0;right:0;top:610px;text-align:center;color:#fff;font:900 170px/1 'Malgun Gothic','Noto Sans KR',sans-serif;letter-spacing:-5px}
+.m-M01 .num small{font-size:70px;color:#6fd3ff;margin-left:8px}
+.m-M01 .lb{position:absolute;left:0;right:0;top:1000px;text-align:center;color:#fff;font:800 68px 'Malgun Gothic','Noto Sans KR',sans-serif}
+.m-M01 .chg{position:absolute;left:0;right:0;top:1120px;text-align:center;color:#2ee66b;font:900 96px 'Malgun Gothic','Noto Sans KR',sans-serif}
+.m-M01 .src{position:absolute;left:0;right:0;top:1330px;text-align:center;color:#9bb9cc;font:500 34px 'Malgun Gothic','Noto Sans KR',sans-serif}
+.m-M02{background:#05080f;color:#fff}
+.m-M02 .t{position:absolute;left:0;right:0;top:200px;text-align:center;font:900 76px 'Malgun Gothic','Noto Sans KR',sans-serif;color:#ff9f1a}
+.m-M02 .c{position:absolute;top:340px;width:440px;height:700px;border-radius:18px;text-align:center;padding-top:60px;box-sizing:border-box}
+.m-M02 .c h2{margin:0;font:800 56px 'Malgun Gothic','Noto Sans KR',sans-serif}.m-M02 .c p{margin:26px 0;font:900 56px 'Consolas','D2Coding',monospace;white-space:nowrap}.m-M02 .c b{font:900 110px 'Malgun Gothic','Noto Sans KR',sans-serif}
+.m-M02 .l{left:60px;background:#0e2a1c;border:4px solid #2ee66b}.m-M02 .r{right:60px;background:#2a0e12;border:4px solid #ff4d4d}
+.m-M02 .vs{position:absolute;left:0;right:0;top:600px;text-align:center;font:900 90px 'Malgun Gothic','Noto Sans KR',sans-serif;color:#fff}
+.m-M02 .bar{position:absolute;left:60px;top:1150px;width:960px;height:90px;display:flex;border-radius:12px;overflow:hidden}
+.m-M02 .bar i{display:block;height:100%;transform-origin:left}
+.m-M02 .bl{position:absolute;left:60px;right:60px;top:1260px;display:flex;justify-content:space-between;color:#aab;font:700 40px 'Malgun Gothic','Noto Sans KR',sans-serif}
+.m-M03{background:#fff1e5;color:#33302e}
+.m-M03 .t{position:absolute;left:80px;top:200px;font:900 80px 'Batang','Noto Serif KR',serif}.m-M03 .s{position:absolute;left:80px;top:310px;font:500 42px 'Malgun Gothic','Noto Sans KR',sans-serif;color:#807973}
+.m-M03 .end{position:absolute;left:610px;top:392px;color:#990f3d;font:900 110px 'Batang','Noto Serif KR',serif}
+.m-M03 .src{position:absolute;left:80px;top:1330px;font:500 34px 'Malgun Gothic','Noto Sans KR',sans-serif;color:#807973}
+.m-M04{background:#141414;color:#fff}
+.m-M04 .t{position:absolute;left:0;right:0;top:220px;text-align:center;font:900 78px 'Malgun Gothic','Noto Sans KR',sans-serif}
+.m-M04 .v{position:absolute;left:0;right:0;top:880px;text-align:center;font:900 230px 'Malgun Gothic','Noto Sans KR',sans-serif;color:#ff8000}
+.m-M04 .lb{position:absolute;left:0;right:0;top:1170px;text-align:center;font:700 56px 'Malgun Gothic','Noto Sans KR',sans-serif;color:#cfcfcf}
+.m-M04 .nd{transform-origin:540px 860px;animation:none}
+.play .m-M04  .nd{animation:needle 1.4s cubic-bezier(.3,1.4,.4,1) .6s both}
+.m-M05{background:#f4f4f4;color:#111}
+.m-M05 .t{position:absolute;left:70px;top:200px;font:900 80px 'Malgun Gothic','Noto Sans KR',sans-serif}.m-M05 .s{position:absolute;left:70px;top:310px;font:600 44px 'Malgun Gothic','Noto Sans KR',sans-serif;color:#666}
+.m-M05 .hl{position:absolute;left:70px;right:70px;top:1400px;background:#bb1919;color:#fff;font:800 48px/1.3 'Malgun Gothic','Noto Sans KR',sans-serif;padding:16px 30px}
+.m-M06{background:#eef3f9;color:#0b2a52}
+.m-M06 .t{position:absolute;left:70px;top:200px;font:900 78px 'Malgun Gothic','Noto Sans KR',sans-serif}.m-M06 .s{position:absolute;left:70px;top:310px;font:600 42px 'Malgun Gothic','Noto Sans KR',sans-serif;color:#5a6f8c}
+.m-M07{background:#05080f;color:#fff}
+.m-M07 .t{position:absolute;left:60px;top:200px;font:900 76px 'Malgun Gothic','Noto Sans KR',sans-serif;color:#ff9f1a}
+.m-M07 .co{position:absolute;left:470px;top:760px;width:530px;white-space:nowrap;background:#ff9f1a;color:#000;font:900 50px/1.3 'Malgun Gothic','Noto Sans KR',sans-serif;padding:20px 26px}
+.m-M07 .src{position:absolute;left:60px;top:1330px;font:500 34px 'Malgun Gothic','Noto Sans KR',sans-serif;color:#889}
+.m-M08{background:#d9e6ec;color:#121212}
+.m-M08 .tag{position:absolute;left:0;top:150px;width:150px;height:36px;background:#e3120b}
+.m-M08 .t{position:absolute;left:70px;top:230px;font:900 74px 'Malgun Gothic','Noto Sans KR',sans-serif}.m-M08 .s{position:absolute;left:70px;top:330px;font:500 44px 'Malgun Gothic','Noto Sans KR',sans-serif;color:#444}
+.m-M08 .lab{position:absolute;left:690px;top:821px;color:#e3120b;font:900 64px 'Malgun Gothic','Noto Sans KR',sans-serif}
+.m-M08 .src{position:absolute;left:70px;top:1330px;font:500 34px 'Malgun Gothic','Noto Sans KR',sans-serif;color:#555}
+.m-M09{background:#d9c49a;background-image:repeating-linear-gradient(90deg,#0000 0 38px,#0001 38px 40px)}
+.m-M09 .card{position:absolute;left:70px;top:230px;width:940px;height:1130px;background:#fffdf6;box-shadow:12px 18px 0 #0003;transform:rotate(-1.2deg);clip-path:polygon(0 2%,10% 0,30% 2%,55% 0,80% 2%,100% 0,100% 98%,85% 100%,60% 98%,35% 100%,12% 98%,0 100%)}
+.m-M09 .it{position:absolute;left:130px;right:130px;font:900 64px/1.3 'Batang','Noto Serif KR',serif;color:#111}
+.m-M09 .it b{display:inline-block;background:#d00;color:#fff;border-radius:50%;width:88px;height:88px;text-align:center;line-height:88px;margin-right:22px;font-size:54px}
+.m-M09 mark{background:linear-gradient(transparent 55%,#ffd400 55%)}
+.m-M09 .st{position:absolute;right:100px;top:130px;border:10px solid #d00;color:#d00;font:900 80px 'Malgun Gothic','Noto Sans KR',sans-serif;padding:6px 28px;transform:rotate(8deg);background:#fffdf6}
+.m-M10{background:#fff;color:#111}
+.m-M10 .red{position:absolute;left:0;top:0;width:1080px;height:560px;background:#e30613;transform-origin:top}
+.m-M10 .k{position:absolute;left:60px;top:150px;color:#fff;font:900 70px 'Malgun Gothic','Noto Sans KR',sans-serif;letter-spacing:2px}
+.m-M10 .big{position:absolute;left:30px;top:420px;font:900 420px/1 'Malgun Gothic','Noto Sans KR',sans-serif;letter-spacing:-20px}
+.m-M10 .big2{position:absolute;left:60px;top:900px;font:900 140px/1 'Malgun Gothic','Noto Sans KR',sans-serif;color:#e30613;letter-spacing:-4px}
+.m-M10 .ln{position:absolute;left:60px;top:1100px;height:14px;width:960px;background:#111;transform-origin:left}
+.m-M10 .d{position:absolute;left:60px;top:1160px;font:700 56px/1.4 'Malgun Gothic','Noto Sans KR',sans-serif}
+.m-O01{background:linear-gradient(180deg,#cc0000,#7a0000)}
+.m-O01 .a1{position:absolute;left:0;right:0;top:300px;text-align:center;color:#fff;font:900 110px/1.2 'Malgun Gothic','Noto Sans KR',sans-serif}
+.m-O01 .pill{position:absolute;left:140px;right:140px;top:760px;height:180px;background:#fff;color:#cc0000;border-radius:90px;text-align:center;font:900 80px/180px 'Malgun Gothic','Noto Sans KR',sans-serif}
+.m-O01 .a2{position:absolute;left:0;right:0;top:1060px;text-align:center;color:#ffd9d9;font:700 56px/1.5 'Malgun Gothic','Noto Sans KR',sans-serif}
+.m-O01 .bar{position:absolute;left:0;top:1300px;width:1080px;height:96px;background:#111;color:#fff;font:700 40px/96px 'Malgun Gothic','Noto Sans KR',sans-serif;text-align:center}
+.m-O02{background:linear-gradient(160deg,#1c1c1c,#2e2e2e)}
+.m-O02 .t{position:absolute;left:70px;top:210px;color:#fff;font:900 84px 'Malgun Gothic','Noto Sans KR',sans-serif}
+.m-O02 .r{position:absolute;left:70px;right:70px;height:210px;background:#fff;color:#111;display:flex;align-items:center;font:800 60px 'Malgun Gothic','Noto Sans KR',sans-serif}
+.m-O02 .r b{width:210px;height:210px;background:#bb1919;color:#fff;font:900 120px/210px 'Malgun Gothic','Noto Sans KR',sans-serif;text-align:center;margin-right:40px}
+.m-O03{background:#000;font-family:'Consolas','D2Coding',monospace}
+.m-O03 .hd{position:absolute;left:0;top:200px;width:1080px;height:84px;background:#ff9f1a;color:#000;font:900 46px/84px 'Consolas','D2Coding',monospace;padding-left:50px;box-sizing:border-box}
+.m-O03 .row{position:absolute;left:50px;right:50px;display:flex;justify-content:space-between;font:700 54px 'Consolas','D2Coding',monospace;color:#ff9f1a;border-bottom:2px solid #442;padding-bottom:20px}
+.m-O03 .up{color:#2ee66b}.m-O03 .dn{color:#ff4d4d}
+.m-O03 .dis{position:absolute;left:50px;right:50px;top:1010px;border:3px solid #ff9f1a;color:#ffd9a0;font:700 46px/1.5 'Malgun Gothic','Noto Sans KR',sans-serif;padding:26px 30px}
+.m-O04{background:#fff1e5;color:#33302e}
+.m-O04 .k{position:absolute;left:80px;top:240px;color:#990f3d;font:800 48px 'Malgun Gothic','Noto Sans KR',sans-serif;letter-spacing:6px}
+.m-O04 .ln{position:absolute;left:80px;top:320px;width:920px;height:6px;background:#33302e;transform-origin:left}
+.m-O04 h1{position:absolute;left:80px;right:80px;top:420px;margin:0;font:900 130px/1.22 'Batang','Noto Serif KR',serif;letter-spacing:-2px}
+.m-O04 h1 em{color:#990f3d;font-style:normal}
+.m-O04 .n{position:absolute;left:80px;top:1130px;font:500 52px/1.5 'Batang','Noto Serif KR',serif;color:#4d4845}
+.m-O05{background:#d9c49a;background-image:repeating-linear-gradient(90deg,#0000 0 38px,#0001 38px 40px)}
+.m-O05 .card{position:absolute;left:70px;top:300px;width:940px;height:900px;background:#fffdf6;box-shadow:12px 18px 0 #0003;transform:rotate(1deg);background-image:radial-gradient(#0002 2px,transparent 2.5px);background-size:22px 22px}
+.m-O05 .t{position:absolute;left:130px;right:130px;top:430px;font:900 112px/1.25 'Batang','Noto Serif KR',serif;color:#111}
+.m-O05 .st{position:absolute;left:150px;top:880px;border:14px solid #d00;color:#d00;font:900 120px 'Malgun Gothic','Noto Sans KR',sans-serif;padding:10px 40px;transform:rotate(-7deg);background:#fffdf6cc}
+.m-O05 .cta{position:absolute;left:130px;top:1090px;background:#111;color:#fff;font:800 46px 'Malgun Gothic','Noto Sans KR',sans-serif;padding:14px 28px}
+body{margin:0;background:#0b0e14;color:#e8ecf3;font-family:'Malgun Gothic','Noto Sans KR',sans-serif}
+h1{margin:0;padding:22px 28px 4px;font-size:28px}.sub{padding:0 28px 14px;color:#8a94a8;font-size:14px}
+.comb{position:sticky;top:0;z-index:50;background:#10151f;border-bottom:2px solid #222b3d;padding:14px 28px;display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
+.sel{min-width:300px;max-width:520px}.sel .row{margin:6px 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.sel .row>span{width:70px;color:#8a94a8;font-size:13px}
+.chip{background:#1b2333;border:2px solid #2b3550;color:#cfd8ea;border-radius:6px;padding:5px 9px;cursor:pointer;font:700 13px Consolas}
+.chip.on{color:#000}.chip.on.sI{background:#4da3ff}.chip.on.sM{background:#3ddc84}.chip.on.sO{background:#ffb454}
+.prev{display:flex;gap:14px;align-items:center}
+.slot{width:280px;height:499px;overflow:hidden;position:relative;background:#000;border:3px solid #2b3550;border-radius:6px}
+.slot.live{border-color:#fff}.slot .stage{transform:scale(.26);transform-origin:0 0;position:absolute;left:0;top:0}
+.arrow{font-size:26px;color:#667}.flow{font:700 20px Consolas;margin:10px 0}
+.play-btn{background:#e50914;color:#fff;border:0;border-radius:8px;padding:10px 18px;font:800 16px 'Malgun Gothic','Noto Sans KR',sans-serif;cursor:pointer}
+.opt{font-size:13px;color:#8a94a8;margin-top:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;padding:22px 28px}
+.card{background:#141a26;border:1px solid #232d42;border-radius:10px;overflow:hidden}
+.thumb{width:100%;aspect-ratio:9/16;max-height:540px;position:relative;overflow:hidden;cursor:pointer;background:#000}
+.host{position:absolute;left:0;top:0;transform-origin:0 0}
+.meta{padding:12px 14px 14px;font-size:14px}.meta b{font-size:16px}
+.id{display:inline-block;color:#000;font:900 14px Consolas;padding:2px 8px;border-radius:4px}.sI{background:#4da3ff}.sM{background:#3ddc84}.sO{background:#ffb454}
+.r{margin-top:5px;color:#c4cce0;font-size:13px}.r i{display:inline-block;width:76px;color:#7b86a0;font-style:normal}
+.btns{margin-top:10px;display:flex;gap:10px;align-items:center}.btns button{background:#27324a;color:#fff;border:0;padding:6px 12px;border-radius:6px;cursor:pointer}.btns a{color:#8ab4ff;font-size:12px}
+body.noguide .guide{display:none}
+</style>
+<h1>세계 방송사 I/M/O 모듈형 뉴스 쇼츠 템플릿 22종</h1>
+<div class="sub">I(인트로) 7 + M(중간 데이터) 10 + O(클로징) 5 · 9:16 · Remotion 0회 · 자막 safeBottom=1500 · 수치는 샘플(일부 예시) · 방송사명은 화면 문법 참고일 뿐 로고·워드마크 미사용</div>
+<div class="comb">
+ <div class="sel">
+  <div class="row"><span>I 인트로</span><button class="chip sI" data-chip="I01" onclick="pick('I01')">I01</button><button class="chip sI" data-chip="I02" onclick="pick('I02')">I02</button><button class="chip sI" data-chip="I03" onclick="pick('I03')">I03</button><button class="chip sI" data-chip="I04" onclick="pick('I04')">I04</button><button class="chip sI" data-chip="I05" onclick="pick('I05')">I05</button><button class="chip sI" data-chip="I06" onclick="pick('I06')">I06</button><button class="chip sI" data-chip="I07" onclick="pick('I07')">I07</button></div>
+  <div class="row"><span>M 중간</span><button class="chip sM" data-chip="M01" onclick="pick('M01')">M01</button><button class="chip sM" data-chip="M02" onclick="pick('M02')">M02</button><button class="chip sM" data-chip="M03" onclick="pick('M03')">M03</button><button class="chip sM" data-chip="M04" onclick="pick('M04')">M04</button><button class="chip sM" data-chip="M05" onclick="pick('M05')">M05</button><button class="chip sM" data-chip="M06" onclick="pick('M06')">M06</button><button class="chip sM" data-chip="M07" onclick="pick('M07')">M07</button><button class="chip sM" data-chip="M08" onclick="pick('M08')">M08</button><button class="chip sM" data-chip="M09" onclick="pick('M09')">M09</button><button class="chip sM" data-chip="M10" onclick="pick('M10')">M10</button></div>
+  <div class="row"><span>O 클로징</span><button class="chip sO" data-chip="O01" onclick="pick('O01')">O01</button><button class="chip sO" data-chip="O02" onclick="pick('O02')">O02</button><button class="chip sO" data-chip="O03" onclick="pick('O03')">O03</button><button class="chip sO" data-chip="O04" onclick="pick('O04')">O04</button><button class="chip sO" data-chip="O05" onclick="pick('O05')">O05</button></div>
+  <div class="flow" id="flow"></div>
+  <button class="play-btn" onclick="playFlow()">▶ 3컷 흐름 재생</button>
+  <div class="opt"><label><input type="checkbox" checked onchange="document.body.classList.toggle('noguide',!this.checked)"> 자막 안전영역 표시</label></div>
+ </div>
+ <div class="prev"><div class="slot" id="s0"></div><div class="arrow">▶</div><div class="slot" id="s1"></div><div class="arrow">▶</div><div class="slot" id="s2"></div></div>
+</div>
+<div class="grid"><div class="card" data-slot="I" data-id="I01">
+<div class="thumb" onclick="pick('I01')"><div class="host" data-mount="I01"></div></div>
+<div class="meta"><span class="id sI">I01</span> <b>속보 레드 로어써드</b>
+<div class="r"><i>참고 방송사</i> CNN</div><div class="r"><i>출처 엔진</i> motionforge (kinetic-title 계열)</div><div class="r"><i>샘플 수치</i> SK하이닉스 −3.8% · 삼성전자 183,700원 +3.1%</div>
+<div class="btns"><button onclick="pick('I01')">조합에 넣기</button><a href="m/I01.html" target="_blank">단독 1080×1920</a></div></div></div><div class="card" data-slot="I" data-id="I02">
+<div class="thumb" onclick="pick('I02')"><div class="host" data-mount="I02"></div></div>
+<div class="meta"><span class="id sI">I02</span> <b>월드뉴스 화이트 블록</b>
+<div class="r"><i>참고 방송사</i> BBC</div><div class="r"><i>출처 엔진</i> html-ppt (news-broadcast 테마)</div><div class="r"><i>샘플 수치</i> 美 10년물 5.03% — 2007년 이후 최고</div>
+<div class="btns"><button onclick="pick('I02')">조합에 넣기</button><a href="m/I02.html" target="_blank">단독 1080×1920</a></div></div></div><div class="card" data-slot="I" data-id="I03">
+<div class="thumb" onclick="pick('I03')"><div class="host" data-mount="I03"></div></div>
+<div class="meta"><span class="id sI">I03</span> <b>터미널 앰버 티커</b>
+<div class="r"><i>참고 방송사</i> Bloomberg</div><div class="r"><i>출처 엔진</i> html-ppt (terminal 테마 계열)</div><div class="r"><i>샘플 수치</i> 005930 183,700 ▲3.1 / 000660 1,178,000 ▼3.8</div>
+<div class="btns"><button onclick="pick('I03')">조합에 넣기</button><a href="m/I03.html" target="_blank">단독 1080×1920</a></div></div></div><div class="card" data-slot="I" data-id="I04">
+<div class="thumb" onclick="pick('I04')"><div class="host" data-mount="I04"></div></div>
+<div class="meta"><span class="id sI">I04</span> <b>살몬 페이퍼 세리프</b>
+<div class="r"><i>참고 방송사</i> Financial Times</div><div class="r"><i>출처 엔진</i> html-ppt (editorial-serif 테마)</div><div class="r"><i>샘플 수치</i> 하이닉스 120만 원 문턱서 −3.8%</div>
+<div class="btns"><button onclick="pick('I04')">조합에 넣기</button><a href="m/I04.html" target="_blank">단독 1080×1920</a></div></div></div><div class="card" data-slot="I" data-id="I05">
+<div class="thumb" onclick="pick('I05')"><div class="host" data-mount="I05"></div></div>
+<div class="meta"><span class="id sI">I05</span> <b>단독 오렌지 닷</b>
+<div class="r"><i>참고 방송사</i> Reuters</div><div class="r"><i>출처 엔진</i> motionforge (kinetic-title 계열)</div><div class="r"><i>샘플 수치</i> [단독] 외국인 반도체 순매도 3일째</div>
+<div class="btns"><button onclick="pick('I05')">조합에 넣기</button><a href="m/I05.html" target="_blank">단독 1080×1920</a></div></div></div><div class="card" data-slot="I" data-id="I06">
+<div class="thumb" onclick="pick('I06')"><div class="host" data-mount="I06"></div></div>
+<div class="meta"><span class="id sI">I06</span> <b>뉴스 속보 블루 패널</b>
+<div class="r"><i>참고 방송사</i> NHK</div><div class="r"><i>출처 엔진</i> html-ppt (japanese-minimal 테마)</div><div class="r"><i>샘플 수치</i> 뉴스 속보 · 美 10년물 5.03%</div>
+<div class="btns"><button onclick="pick('I06')">조합에 넣기</button><a href="m/I06.html" target="_blank">단독 1080×1920</a></div></div></div><div class="card" data-slot="I" data-id="I07">
+<div class="thumb" onclick="pick('I07')"><div class="host" data-mount="I07"></div></div>
+<div class="meta"><span class="id sI">I07</span> <b>찢어진 종이 + 빨간 도장</b>
+<div class="r"><i>참고 방송사</i> Vox</div><div class="r"><i>출처 엔진</i> sphyrex vox_kit (paper·stamp·한글 malgun)</div><div class="r"><i>샘플 수치</i> 왜 하이닉스만 −3.8%?</div>
+<div class="btns"><button onclick="pick('I07')">조합에 넣기</button><a href="m/I07.html" target="_blank">단독 1080×1920</a></div></div></div><div class="card" data-slot="M" data-id="M01">
+<div class="thumb" onclick="pick('M01')"><div class="host" data-mount="M01"></div></div>
+<div class="meta"><span class="id sM">M01</span> <b>빅넘버 카운트업 + 링</b>
+<div class="r"><i>참고 방송사</i> CNBC</div><div class="r"><i>출처 엔진</i> motionforge (stat-counter)</div><div class="r"><i>샘플 수치</i> 삼성전자 183,700원 ▲3.1%</div>
+<div class="btns"><button onclick="pick('M01')">조합에 넣기</button><a href="m/M01.html" target="_blank">단독 1080×1920</a></div></div></div><div class="card" data-slot="M" data-id="M02">
+<div class="thumb" onclick="pick('M02')"><div class="host" data-mount="M02"></div></div>
+<div class="meta"><span class="id sM">M02</span> <b>1:1 대결 비교 카드</b>
+<div class="r"><i>참고 방송사</i> Bloomberg</div><div class="r"><i>출처 엔진</i> ECharts bar 계열 + html-ppt</div><div class="r"><i>샘플 수치</i> 삼성 +3.1% vs 하이닉스 −3.8%</div>
+<div class="btns"><button onclick="pick('M02')">조합에 넣기</button><a href="m/M02.html" target="_blank">단독 1080×1920</a></div></div></div><div class="card" data-slot="M" data-id="M03">
+<div class="thumb" onclick="pick('M03')"><div class="host" data-mount="M03"></div></div>
+<div class="meta"><span class="id sM">M03</span> <b>에어리어 라인 차트</b>
+<div class="r"><i>참고 방송사</i> Financial Times</div><div class="r"><i>출처 엔진</i> ECharts area 계열 (SVG 재현)</div><div class="r"><i>샘플 수치</i> 美 10년물 4.38% → 5.03%</div>
+<div class="btns"><button onclick="pick('M03')">조합에 넣기</button><a href="m/M03.html" target="_blank">단독 1080×1920</a></div></div></div><div class="card" data-slot="M" data-id="M04">
+<div class="thumb" onclick="pick('M04')"><div class="host" data-mount="M04"></div></div>
+<div class="meta"><span class="id sM">M04</span> <b>게이지 (목표 대비)</b>
+<div class="r"><i>참고 방송사</i> Reuters</div><div class="r"><i>출처 엔진</i> gauge 계열 (SVG 재현)</div><div class="r"><i>샘플 수치</i> PCE 물가 3.8% (목표 2%)</div>
+<div class="btns"><button onclick="pick('M04')">조합에 넣기</button><a href="m/M04.html" target="_blank">단독 1080×1920</a></div></div></div><div class="card" data-slot="M" data-id="M05">
+<div class="thumb" onclick="pick('M05')"><div class="host" data-mount="M05"></div></div>
+<div class="meta"><span class="id sM">M05</span> <b>주간 일별 막대</b>
+<div class="r"><i>참고 방송사</i> BBC</div><div class="r"><i>출처 엔진</i> weekly 계열 (SVG 재현)</div><div class="r"><i>샘플 수치</i> SK하이닉스 월~금 +1.8/−0.9/+2.6/−1.4/−3.8%</div>
+<div class="btns"><button onclick="pick('M05')">조합에 넣기</button><a href="m/M05.html" target="_blank">단독 1080×1920</a></div></div></div><div class="card" data-slot="M" data-id="M06">
+<div class="thumb" onclick="pick('M06')"><div class="host" data-mount="M06"></div></div>
+<div class="meta"><span class="id sM">M06</span> <b>좌우 갈림 막대</b>
+<div class="r"><i>참고 방송사</i> NHK</div><div class="r"><i>출처 엔진</i> diverge 계열 (SVG 재현)</div><div class="r"><i>샘플 수치</i> 삼성 +3.1% ↔ 하이닉스 −3.8% 등 6종목</div>
+<div class="btns"><button onclick="pick('M06')">조합에 넣기</button><a href="m/M06.html" target="_blank">단독 1080×1920</a></div></div></div><div class="card" data-slot="M" data-id="M07">
+<div class="thumb" onclick="pick('M07')"><div class="host" data-mount="M07"></div></div>
+<div class="meta"><span class="id sM">M07</span> <b>레이어 리빌 차트</b>
+<div class="r"><i>참고 방송사</i> Bloomberg</div><div class="r"><i>출처 엔진</i> LayerRevealChart (층층 공개)</div><div class="r"><i>샘플 수치</i> 美 10년물이 5% 선을 넘는 순간</div>
+<div class="btns"><button onclick="pick('M07')">조합에 넣기</button><a href="m/M07.html" target="_blank">단독 1080×1920</a></div></div></div><div class="card" data-slot="M" data-id="M08">
+<div class="thumb" onclick="pick('M08')"><div class="host" data-mount="M08"></div></div>
+<div class="meta"><span class="id sM">M08</span> <b>레드 태그 단일 포인트 차트</b>
+<div class="r"><i>참고 방송사</i> The Economist</div><div class="r"><i>출처 엔진</i> explainer-video (polymatter-vector-econ 발췌)</div><div class="r"><i>샘플 수치</i> 하이닉스 지수화 주가 (예시)</div>
+<div class="btns"><button onclick="pick('M08')">조합에 넣기</button><a href="m/M08.html" target="_blank">단독 1080×1920</a></div></div></div><div class="card" data-slot="M" data-id="M09">
+<div class="thumb" onclick="pick('M09')"><div class="host" data-mount="M09"></div></div>
+<div class="meta"><span class="id sM">M09</span> <b>종이 카드 3줄 팩트</b>
+<div class="r"><i>참고 방송사</i> Vox</div><div class="r"><i>출처 엔진</i> sphyrex vox_kit (paper·highlight·stamp)</div><div class="r"><i>샘플 수치</i> 하이닉스 −3.8% 이유 3가지</div>
+<div class="btns"><button onclick="pick('M09')">조합에 넣기</button><a href="m/M09.html" target="_blank">단독 1080×1920</a></div></div></div><div class="card" data-slot="M" data-id="M10">
+<div class="thumb" onclick="pick('M10')"><div class="host" data-mount="M10"></div></div>
+<div class="meta"><span class="id sM">M10</span> <b>스위스 키네틱 포스터</b>
+<div class="r"><i>참고 방송사</i> Explainer / Swiss</div><div class="r"><i>출처 엔진</i> explainer-video (swiss-kinetic·kinetic-data-poster 발췌)</div><div class="r"><i>샘플 수치</i> −3.8% / 1,178,000</div>
+<div class="btns"><button onclick="pick('M10')">조합에 넣기</button><a href="m/M10.html" target="_blank">단독 1080×1920</a></div></div></div><div class="card" data-slot="O" data-id="O01">
+<div class="thumb" onclick="pick('O01')"><div class="host" data-mount="O01"></div></div>
+<div class="meta"><span class="id sO">O01</span> <b>행동 유도 레드 바</b>
+<div class="r"><i>참고 방송사</i> CNN</div><div class="r"><i>출처 엔진</i> motionforge (kinetic-title 계열)</div><div class="r"><i>샘플 수치</i> 더 보려면 설명란·고정댓글</div>
+<div class="btns"><button onclick="pick('O01')">조합에 넣기</button><a href="m/O01.html" target="_blank">단독 1080×1920</a></div></div></div><div class="card" data-slot="O" data-id="O02">
+<div class="thumb" onclick="pick('O02')"><div class="host" data-mount="O02"></div></div>
+<div class="meta"><span class="id sO">O02</span> <b>3줄 요약 넘버 카드</b>
+<div class="r"><i>참고 방송사</i> BBC</div><div class="r"><i>출처 엔진</i> html-ppt (news-broadcast 테마)</div><div class="r"><i>샘플 수치</i> ① 5.03% ② 3.8% ③ −3.8%</div>
+<div class="btns"><button onclick="pick('O02')">조합에 넣기</button><a href="m/O02.html" target="_blank">단독 1080×1920</a></div></div></div><div class="card" data-slot="O" data-id="O03">
+<div class="thumb" onclick="pick('O03')"><div class="host" data-mount="O03"></div></div>
+<div class="meta"><span class="id sO">O03</span> <b>장마감 종가 보드</b>
+<div class="r"><i>참고 방송사</i> Bloomberg</div><div class="r"><i>출처 엔진</i> html-ppt (terminal 테마 계열)</div><div class="r"><i>샘플 수치</i> 삼성 183,700 / 하이닉스 1,178,000 / 10년물 5.03</div>
+<div class="btns"><button onclick="pick('O03')">조합에 넣기</button><a href="m/O03.html" target="_blank">단독 1080×1920</a></div></div></div><div class="card" data-slot="O" data-id="O04">
+<div class="thumb" onclick="pick('O04')"><div class="host" data-mount="O04"></div></div>
+<div class="meta"><span class="id sO">O04</span> <b>다음 편 질문 티저</b>
+<div class="r"><i>참고 방송사</i> FT / Economist</div><div class="r"><i>출처 엔진</i> html-ppt (editorial-serif 테마)</div><div class="r"><i>샘플 수치</i> 다음 편: 10년물 5% 위, 어디까지?</div>
+<div class="btns"><button onclick="pick('O04')">조합에 넣기</button><a href="m/O04.html" target="_blank">단독 1080×1920</a></div></div></div><div class="card" data-slot="O" data-id="O05">
+<div class="thumb" onclick="pick('O05')"><div class="host" data-mount="O05"></div></div>
+<div class="meta"><span class="id sO">O05</span> <b>결론 빨간 도장</b>
+<div class="r"><i>참고 방송사</i> Vox</div><div class="r"><i>출처 엔진</i> sphyrex vox_kit (stamp·paper)</div><div class="r"><i>샘플 수치</i> 결론: 금리가 쥐고 있다</div>
+<div class="btns"><button onclick="pick('O05')">조합에 넣기</button><a href="m/O05.html" target="_blank">단독 1080×1920</a></div></div></div></div>
+<template id="t-I01"><div class="stage m-I01"><div class="tag a" style="--an:wipe">속보</div><div class="live a" style="--d:.3s"><i></i>LIVE</div>
+<h1 class="a" style="--d:.2s">SK하이닉스<br><em>−3.8%</em><br>급락</h1>
+<div class="bar a" style="--an:wipe;--d:.7s">삼성전자 183,700원 ▲3.1%</div>
+<div class="bar2 a" style="--d:1s"><span>미 10년물 5.03% · PCE 3.8% · 외국인 순매도 이어져 · 반도체 변동성 확대 ·</span></div><div class="guide">safeBottom 1500 — 자막 영역</div></div></template>
+<template id="t-I02"><div class="stage m-I02"><div class="box"><b class="a" style="--an:pop">N</b><b class="a" style="--an:pop;--d:.1s">E</b><b class="a" style="--an:pop;--d:.2s">W</b><b class="a" style="--an:pop;--d:.3s">S</b></div>
+<div class="world a" style="--d:.4s">WORLD · 글로벌 채권시장</div>
+<div class="hl a" style="--an:wipe;--d:.5s">美 10년물<br>5.03%</div>
+<div class="sub a" style="--an:wipe;--d:1s">2007년 이후 최고…<br>PCE 3.8%가 불을 붙였다</div>
+<div class="rule a" style="--an:grow;--d:1.4s"></div><div class="guide">safeBottom 1500 — 자막 영역</div></div></template>
+<template id="t-I03"><div class="stage m-I03"><div class="hd a" style="--an:wipe">MARKETS ▸ KR  |  09:00 KST  |  LIVE</div>
+<div class="row a" style="top:330px;--d:.3s"><span>005930 KS</span><span>183,700</span><span class="up">▲3.1%</span></div>
+<div class="row a" style="top:470px;--d:.5s"><span>000660 KS</span><span>1,178,000</span><span class="dn">▼3.8%</span></div>
+<div class="row a" style="top:610px;--d:.7s"><span>US10Y</span><span>5.03</span><span class="up">▲0.10</span></div>
+<div class="big a" style="--d:1s">5.03<span style="font-size:.5em">%</span></div>
+<div class="lab a" style="--d:1.3s">美 10년물 수익률<span class="cur"></span></div><div class="guide">safeBottom 1500 — 자막 영역</div></div></template>
+<template id="t-I04"><div class="stage m-I04"><div class="k a">MARKETS · 반도체</div><div class="ln a" style="--an:grow;--d:.2s"></div>
+<h1 class="a" style="--d:.4s">하이닉스,<br>120만 원<br>문턱에서<br>꺾였다</h1>
+<div class="dek a" style="--d:1s">종가 1,178,000원. 하루 −3.8%, 외국인이 먼저 팔았다.</div>
+<div class="by a" style="--d:1.3s">자료: 한국거래소 · 샘플 수치</div><div class="guide">safeBottom 1500 — 자막 영역</div></div></template>
+<template id="t-I05"><div class="stage m-I05"><div class="veil"></div><div class="ex a" style="--an:wipe">단독</div>
+<h1 class="a" style="--d:.3s">외국인,<br>반도체<br>3일째<br>순매도</h1>
+<div class="ol a" style="--an:grow;--d:1s"></div>
+<div class="s a" style="--d:1.2s">삼성전자는 사고, 하이닉스는 팔았다<br>삼성 +3.1% / 하이닉스 −3.8%</div><div class="guide">safeBottom 1500 — 자막 영역</div></div></template>
+<template id="t-I06"><div class="stage m-I06"><div class="top"></div><div class="al a" style="--an:pop">뉴스 속보</div><div class="tm a" style="--d:.3s">09:00</div>
+<h1 class="a" style="--d:.3s">美 10년물<br>5.03%<br>돌파</h1>
+<div class="pan a" style="--an:wipe;--d:1s">2007년 이후 <b>최고치</b><br>PCE 물가 <b>3.8%</b> 발표 직후</div><div class="guide">safeBottom 1500 — 자막 영역</div></div></template>
+<template id="t-I07"><div class="stage m-I07"><div class="card a" style="--an:pop"></div>
+<h1 class="a" style="--d:.4s">왜 <mark>하이닉스만</mark><br>−3.8%?</h1>
+<div class="st a" style="--an:stamp;--d:1s">왜?</div>
+<div class="tg a" style="--d:1.3s">삼성전자는 ▲3.1%인데</div><div class="guide">safeBottom 1500 — 자막 영역</div></div></template>
+<template id="t-M01"><div class="stage m-M01"><div class="ey a">삼성전자 · 종가</div>
+<svg width="640" height="640" viewBox="0 0 640 640"><circle cx="320" cy="320" r="290" fill="none" stroke="#ffffff22" stroke-width="26"/>
+<circle class="a" style="--an:ring;--d:.2s" cx="320" cy="320" r="290" fill="none" stroke="#2ee66b" stroke-width="26" stroke-linecap="round" stroke-dasharray="1822" stroke-dashoffset="1700" transform="rotate(-90 320 320)"/></svg>
+<div class="num a" style="--d:.2s"><span class="cnt" data-to="183700">183,700</span><small>원</small></div>
+<div class="lb a" style="--d:.8s">전일 대비</div><div class="chg a" style="--an:pop;--d:1.1s">▲ 3.1%</div>
+<div class="src a" style="--d:1.4s">출처: 한국거래소 · 샘플 수치</div><div class="guide">safeBottom 1500 — 자막 영역</div></div></template>
+<template id="t-M02"><div class="stage m-M02"><div class="t a">삼성 vs 하이닉스</div>
+<div class="c l a" style="--an:slideL;--d:.2s"><h2>삼성전자</h2><p>183,700원</p><b style="color:#2ee66b">▲3.1%</b></div>
+<div class="vs a" style="--an:pop;--d:.9s">VS</div>
+<div class="c r a" style="--an:slideR;--d:.2s"><h2>SK하이닉스</h2><p>1,178,000원</p><b style="color:#ff4d4d">▼3.8%</b></div>
+<div class="bar"><i class="a" style="--an:grow;--d:1.1s;width:45%;background:#2ee66b"></i><i class="a" style="--an:grow;--d:1.3s;width:55%;background:#ff4d4d"></i></div>
+<div class="bl a" style="--d:1.5s"><span>삼성 45</span><span>시총 비중(예시)</span><span>하이닉스 55</span></div><div class="guide">safeBottom 1500 — 자막 영역</div></div></template>
+<template id="t-M03"><div class="stage m-M03"><div class="t a">美 10년물 수익률</div><div class="s a" style="--d:.2s">최근 9주 · %</div>
+<svg class="a" style="--an:fade;position:absolute;left:0;top:0" width="1080" height="1500">
+<line x1="90" x2="990" y1="520" y2="520" stroke="#33302e22"/><text x="90" y="510" font-size="30" fill="#807973" font-family="Malgun Gothic">5.10</text><line x1="90" x2="990" y1="662" y2="662" stroke="#33302e22"/><text x="90" y="652" font-size="30" fill="#807973" font-family="Malgun Gothic">4.94</text><line x1="90" x2="990" y1="804" y2="804" stroke="#33302e22"/><text x="90" y="794" font-size="30" fill="#807973" font-family="Malgun Gothic">4.78</text><line x1="90" x2="990" y1="946" y2="946" stroke="#33302e22"/><text x="90" y="936" font-size="30" fill="#807973" font-family="Malgun Gothic">4.62</text><line x1="90" x2="990" y1="1088" y2="1088" stroke="#33302e22"/><text x="90" y="1078" font-size="30" fill="#807973" font-family="Malgun Gothic">4.46</text><line x1="90" x2="990" y1="1230" y2="1230" stroke="#33302e22"/><text x="90" y="1220" font-size="30" fill="#807973" font-family="Malgun Gothic">4.30</text>
+<defs><linearGradient id="g3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#990f3d" stop-opacity=".45"/><stop offset="1" stop-color="#990f3d" stop-opacity="0"/></linearGradient></defs>
+<polygon class="reveal" points="90,1159 202,1088 315,1008 428,946 540,875 652,804 765,742 878,671 990,582 990,1230 90,1230" fill="url(#g3)"/>
+<polyline class="draw" points="90,1159 202,1088 315,1008 428,946 540,875 652,804 765,742 878,671 990,582" fill="none" stroke="#990f3d" stroke-width="10" stroke-linejoin="round" pathLength="1"/>
+<circle class="a" style="--an:pop;--d:1.8s" cx="990" cy="582" r="20" fill="#990f3d"/></svg>
+<div class="end a" style="--an:pop;--d:1.8s">5.03%</div>
+<div class="src a" style="--d:2s">출처: 美 재무부 · 샘플 수치</div><div class="guide">safeBottom 1500 — 자막 영역</div></div></template>
+<template id="t-M04"><div class="stage m-M04"><div class="t a">PCE 물가 상승률</div>
+<svg style="position:absolute;left:0;top:0" width="1080" height="1500">
+<path d="M140 860 A400 400 0 0 1 940 860" fill="none" stroke="#2ee66b" stroke-width="64" stroke-dasharray="270 2000" />
+<path d="M140 860 A400 400 0 0 1 940 860" fill="none" stroke="#ffd400" stroke-width="64" stroke-dasharray="0 270 270 2000" />
+<path d="M140 860 A400 400 0 0 1 940 860" fill="none" stroke="#ff4d4d" stroke-width="64" stroke-dasharray="0 540 720 2000" />
+<g class="nd"><polygon points="530,870 550,870 540,490" fill="#fff"/><circle cx="540" cy="860" r="30" fill="#fff"/></g>
+<text x="120" y="920" font-size="40" fill="#aaa" font-family="Malgun Gothic">0%</text><text x="900" y="920" font-size="40" fill="#aaa" font-family="Malgun Gothic">6%</text>
+<text x="120" y="1000" font-size="40" fill="#2ee66b" font-family="Malgun Gothic">목표 2%</text></svg>
+<div class="v a" style="--an:pop;--d:1.2s">3.8%</div><div class="lb a" style="--d:1.5s">목표(2%)의 거의 두 배</div><div class="guide">safeBottom 1500 — 자막 영역</div></div></template>
+<template id="t-M05"><div class="stage m-M05"><div class="t a">이번 주 하이닉스</div><div class="s a" style="--d:.2s">일별 등락률 (%) · 샘플 수치</div>
+<svg style="position:absolute;left:0;top:0" width="1080" height="1500"><line x1="90" x2="1000" y1="900" y2="900" stroke="#111" stroke-width="4"/><rect class="a" style="--an:grow;--d:0.2s;transform-origin:175px 900px;--ax:y" x="120" y="747.0" width="110" height="153.0" fill="#1a7f4b"/><text x="175" y="729.0" text-anchor="middle" font-size="44" font-weight="900" fill="#1a7f4b" font-family="Malgun Gothic">+1.8</text><text x="175" y="1350" text-anchor="middle" font-size="46" fill="#333" font-family="Malgun Gothic">월</text><rect class="a" style="--an:grow;--d:0.45s;transform-origin:355px 900px;--ax:y" x="300" y="900" width="110" height="76.5" fill="#bb1919"/><text x="355" y="1028.5" text-anchor="middle" font-size="44" font-weight="900" fill="#bb1919" font-family="Malgun Gothic">-0.9</text><text x="355" y="1350" text-anchor="middle" font-size="46" fill="#333" font-family="Malgun Gothic">화</text><rect class="a" style="--an:grow;--d:0.7s;transform-origin:535px 900px;--ax:y" x="480" y="679.0" width="110" height="221.0" fill="#1a7f4b"/><text x="535" y="661.0" text-anchor="middle" font-size="44" font-weight="900" fill="#1a7f4b" font-family="Malgun Gothic">+2.6</text><text x="535" y="1350" text-anchor="middle" font-size="46" fill="#333" font-family="Malgun Gothic">수</text><rect class="a" style="--an:grow;--d:0.95s;transform-origin:715px 900px;--ax:y" x="660" y="900" width="110" height="118.99999999999999" fill="#bb1919"/><text x="715" y="1071.0" text-anchor="middle" font-size="44" font-weight="900" fill="#bb1919" font-family="Malgun Gothic">-1.4</text><text x="715" y="1350" text-anchor="middle" font-size="46" fill="#333" font-family="Malgun Gothic">목</text><rect class="a" style="--an:grow;--d:1.2s;transform-origin:895px 900px;--ax:y" x="840" y="900" width="110" height="323.0" fill="#bb1919"/><text x="895" y="1275.0" text-anchor="middle" font-size="44" font-weight="900" fill="#bb1919" font-family="Malgun Gothic">-3.8</text><text x="895" y="1350" text-anchor="middle" font-size="46" fill="#333" font-family="Malgun Gothic">금</text></svg>
+<div class="hl a" style="--d:1.6s">금요일 −3.8% — 한 주 상승분 반납</div><div class="guide">safeBottom 1500 — 자막 영역</div></div></template>
+<template id="t-M06"><div class="stage m-M06"><div class="t a">오늘 갈린 업종</div><div class="s a" style="--d:.2s">등락률 · 샘플 수치(일부 예시)</div>
+<svg style="position:absolute;left:0;top:0" width="1080" height="1500"><line x1="560" x2="560" y1="400" y2="1340" stroke="#0b2a52" stroke-width="4"/><rect class="a" style="--an:growX;--d:0.2s;transform-origin:560px 430px" x="560" y="430" width="326" height="90" rx="6" fill="#0a5db0"/><text x="902" y="494" text-anchor="start" font-size="48" font-weight="900" fill="#0a5db0" font-family="Malgun Gothic">+3.1%</text><text x="70" y="494" text-anchor="start" font-size="44" fill="#0b2a52" font-family="Malgun Gothic">삼성전자</text><rect class="a" style="--an:growX;--d:0.4s;transform-origin:560px 580px" x="560" y="580" width="126" height="90" rx="6" fill="#0a5db0"/><text x="702" y="644" text-anchor="start" font-size="48" font-weight="900" fill="#0a5db0" font-family="Malgun Gothic">+1.2%</text><text x="70" y="644" text-anchor="start" font-size="44" fill="#0b2a52" font-family="Malgun Gothic">은행</text><rect class="a" style="--an:growX;--d:0.6000000000000001s;transform-origin:560px 730px" x="560" y="730" width="63" height="90" rx="6" fill="#0a5db0"/><text x="639" y="794" text-anchor="start" font-size="48" font-weight="900" fill="#0a5db0" font-family="Malgun Gothic">+0.6%</text><text x="70" y="794" text-anchor="start" font-size="44" fill="#0b2a52" font-family="Malgun Gothic">방산</text><rect class="a" style="--an:growX;--d:0.8s;transform-origin:560px 880px" x="444" y="880" width="116" height="90" rx="6" fill="#c2001b"/><text x="428" y="944" text-anchor="end" font-size="48" font-weight="900" fill="#c2001b" font-family="Malgun Gothic">-1.1%</text><text x="1010" y="944" text-anchor="end" font-size="44" fill="#0b2a52" font-family="Malgun Gothic">바이오</text><rect class="a" style="--an:growX;--d:1.0s;transform-origin:560px 1030px" x="329" y="1030" width="231" height="90" rx="6" fill="#c2001b"/><text x="313" y="1094" text-anchor="end" font-size="48" font-weight="900" fill="#c2001b" font-family="Malgun Gothic">-2.2%</text><text x="1010" y="1094" text-anchor="end" font-size="44" fill="#0b2a52" font-family="Malgun Gothic">2차전지</text><rect class="a" style="--an:growX;--d:1.2s;transform-origin:560px 1180px" x="161" y="1180" width="399" height="90" rx="6" fill="#c2001b"/><text x="145" y="1244" text-anchor="end" font-size="48" font-weight="900" fill="#c2001b" font-family="Malgun Gothic">-3.8%</text><text x="1010" y="1244" text-anchor="end" font-size="44" fill="#0b2a52" font-family="Malgun Gothic">SK하이닉스</text></svg><div class="guide">safeBottom 1500 — 자막 영역</div></div></template>
+<template id="t-M07"><div class="stage m-M07"><div class="t a">5% 선, 뚫렸다</div>
+<svg style="position:absolute;left:0;top:0" width="1080" height="1500">
+<g class="a" style="--an:fade;--d:.2s"><line x1="90" x2="990" y1="520" y2="520" stroke="#ffffff1c"/><line x1="90" x2="990" y1="662" y2="662" stroke="#ffffff1c"/><line x1="90" x2="990" y1="804" y2="804" stroke="#ffffff1c"/><line x1="90" x2="990" y1="946" y2="946" stroke="#ffffff1c"/><line x1="90" x2="990" y1="1088" y2="1088" stroke="#ffffff1c"/><line x1="90" x2="990" y1="1230" y2="1230" stroke="#ffffff1c"/>
+<polyline points="90,1159 202,1088 315,1008 428,946 540,875 652,804 765,742 878,671 990,582" fill="none" stroke="#ffffff66" stroke-width="8" stroke-linejoin="round"/></g>
+<rect class="a" style="--an:fade;--d:1.0s" x="90" y="520" width="900" height="89" fill="#ff4d4d33"/>
+<line class="a" style="--an:wipe;--d:1s" x1="90" x2="990" y1="609" y2="609" stroke="#ff4d4d" stroke-width="6" stroke-dasharray="20 14"/>
+<polyline class="draw" style="animation-delay:1.5s" points="90,1159 202,1088 315,1008 428,946 540,875 652,804 765,742 878,671 990,582" fill="none" stroke="#ff9f1a" stroke-width="12" stroke-linejoin="round" pathLength="1"/>
+<circle class="a" style="--an:pop;--d:2.6s" cx="990" cy="582" r="22" fill="#ff9f1a"/></svg>
+<div class="co a" style="--an:pop;--d:2.8s">5.03%<br>2007년 이후 최고</div>
+<div class="src a" style="--d:3s">① 격자 ② 위험구간 ③ 라인 ④ 콜아웃 순서로 공개 · 샘플 수치</div><div class="guide">safeBottom 1500 — 자막 영역</div></div></template>
+<template id="t-M08"><div class="stage m-M08"><div class="tag a" style="--an:wipe"></div><div class="t a" style="--d:.2s">고점 뒤의 −3.8%</div><div class="s a" style="--d:.4s">SK하이닉스, 지수화(첫날=100)</div>
+<svg style="position:absolute;left:0;top:0" width="1080" height="1500">
+<line x1="70" x2="1010" y1="560" y2="560" stroke="#ffffffaa" stroke-width="2"/><text x="1010" y="550" text-anchor="end" font-size="32" fill="#555" font-family="Malgun Gothic">124</text><line x1="70" x2="1010" y1="715" y2="715" stroke="#ffffffaa" stroke-width="2"/><text x="1010" y="705" text-anchor="end" font-size="32" fill="#555" font-family="Malgun Gothic">115</text><line x1="70" x2="1010" y1="870" y2="870" stroke="#ffffffaa" stroke-width="2"/><text x="1010" y="860" text-anchor="end" font-size="32" fill="#555" font-family="Malgun Gothic">106</text><line x1="70" x2="1010" y1="1025" y2="1025" stroke="#ffffffaa" stroke-width="2"/><text x="1010" y="1015" text-anchor="end" font-size="32" fill="#555" font-family="Malgun Gothic">97</text><line x1="70" x2="1010" y1="1180" y2="1180" stroke="#ffffffaa" stroke-width="2"/><text x="1010" y="1170" text-anchor="end" font-size="32" fill="#555" font-family="Malgun Gothic">88</text>
+<polyline class="draw" style="animation-delay:.6s" points="80,1091 182,1003 285,1025 388,892 490,759 592,826 695,626 798,693 900,781" fill="none" stroke="#0b6a8e" stroke-width="12" stroke-linejoin="round" pathLength="1"/>
+<circle class="a" style="--an:pop;--d:2s" cx="900" cy="781" r="18" fill="#e3120b"/></svg>
+<div class="lab a" style="--an:pop;--d:2s">114</div>
+<div class="src a" style="--d:2.2s">출처: 한국거래소 · 샘플 수치(지수화 예시)</div><div class="guide">safeBottom 1500 — 자막 영역</div></div></template>
+<template id="t-M09"><div class="stage m-M09"><div class="card a" style="--an:pop"></div>
+<div class="it a" style="top:400px;--d:.5s"><b>1</b><mark>美 10년물</mark> 5.03%</div>
+<div class="it a" style="top:660px;--d:1s"><b>2</b>PCE <mark>3.8%</mark> 쇼크</div>
+<div class="it a" style="top:920px;--d:1.5s"><b>3</b>외국인 <mark>순매도</mark> 3일</div>
+<div class="st a" style="--an:stamp;--d:2s">이유</div><div class="guide">safeBottom 1500 — 자막 영역</div></div></template>
+<template id="t-M10"><div class="stage m-M10"><div class="red a" style="--an:dropY"></div><div class="k a" style="--d:.4s">SK하이닉스 · 하루</div>
+<div class="big a" style="--an:slam;--d:.5s">−3.8</div>
+<div class="big2 a" style="--d:1s">1,178,000원</div><div class="ln a" style="--an:grow;--d:1.2s"></div>
+<div class="d a" style="--d:1.4s">120만 원 문턱에서<br>외국인이 던졌다</div><div class="guide">safeBottom 1500 — 자막 영역</div></div></template>
+<template id="t-O01"><div class="stage m-O01"><div class="a1 a">이어지는 이야기는<br>여기서</div><div class="pill a" style="--an:pop;--d:.6s">설명란 · 고정댓글</div>
+<div class="a2 a" style="--d:1s">구독하면 내일 아침<br>시장 3줄이 도착해요</div><div class="bar a" style="--an:wipe;--d:1.4s">투자 권유 아님 · 판단은 본인 몫</div><div class="guide">safeBottom 1500 — 자막 영역</div></div></template>
+<template id="t-O02"><div class="stage m-O02"><div class="t a">오늘 3줄 요약</div>
+<div class="r a" style="top:380px;--an:slideL;--d:.3s"><b>1</b>美 10년물 5.03%</div>
+<div class="r a" style="top:640px;--an:slideL;--d:.7s"><b>2</b>PCE 물가 3.8%</div>
+<div class="r a" style="top:900px;--an:slideL;--d:1.1s"><b>3</b>하이닉스 −3.8%</div>
+<div class="t a" style="top:1210px;font-size:54px;color:#ccc;--d:1.6s">자세한 건 설명란·고정댓글</div><div class="guide">safeBottom 1500 — 자막 영역</div></div></template>
+<template id="t-O03"><div class="stage m-O03"><div class="hd a" style="--an:wipe">CLOSE ▸ KR  |  15:30 KST</div>
+<div class="row a" style="top:350px;--d:.3s"><span>삼성전자</span><span>183,700</span><span class="up">▲3.1%</span></div>
+<div class="row a" style="top:500px;--d:.5s"><span>SK하이닉스</span><span>1,178,000</span><span class="dn">▼3.8%</span></div>
+<div class="row a" style="top:650px;--d:.7s"><span>US10Y</span><span>5.03</span><span class="up">▲0.10</span></div>
+<div class="row a" style="top:800px;--d:.9s"><span>PCE</span><span>3.8%</span><span class="dn">목표 2%</span></div>
+<div class="dis a" style="--d:1.4s">⚠ 투자 권유 아님 · 면책은 고정댓글 참조</div><div class="guide">safeBottom 1500 — 자막 영역</div></div></template>
+<template id="t-O04"><div class="stage m-O04"><div class="k a">NEXT · 다음 편</div><div class="ln a" style="--an:grow;--d:.2s"></div>
+<h1 class="a" style="--d:.4s">10년물이<br><em>5%</em> 위로<br>가면<br>어디까지?</h1>
+<div class="n a" style="--d:1.2s">내일 아침, 같은 시간에<br>설명란·고정댓글에서 이어갑니다</div><div class="guide">safeBottom 1500 — 자막 영역</div></div></template>
+<template id="t-O05"><div class="stage m-O05"><div class="card a" style="--an:pop"></div>
+<div class="t a" style="--d:.5s">오늘 시장은<br>금리 한 줄에<br>흔들렸다</div>
+<div class="st a" style="--an:stamp;--d:1.3s">결론</div>
+<div class="cta a" style="--d:1.8s">이어서는 설명란·고정댓글</div><div class="guide">safeBottom 1500 — 자막 영역</div></div></template>
+<script>
+function runCounters(root){root.querySelectorAll('.cnt').forEach(e=>{const to=+e.dataset.to,t0=performance.now();(function f(t){const p=Math.min(1,(t-t0-300)/1400);const v=p<=0?0:Math.round(to*(1-Math.pow(1-p,3)));e.textContent=v.toLocaleString('en-US');if(p<1)requestAnimationFrame(f)})(t0)})}
+
+const sel={I:'I01',M:'M01',O:'O01'};
+function mount(host,id,play){host.innerHTML='';const n=document.getElementById('t-'+id).content.firstElementChild.cloneNode(true);host.appendChild(n);if(play){n.classList.add('play');runCounters(n)}return n}
+function fit(){document.querySelectorAll('.thumb').forEach(t=>{const h=t.querySelector('.host');h.style.transform='scale('+(t.clientWidth/1080)+')';t.style.height=(t.clientWidth*16/9)+'px'})}
+document.querySelectorAll('[data-mount]').forEach(h=>{mount(h,h.dataset.mount,true)});
+function pick(id){sel[id[0]]=id;refresh();playFlow()}
+function refresh(){document.querySelectorAll('[data-chip]').forEach(c=>c.classList.toggle('on',sel[c.dataset.chip[0]]===c.dataset.chip));
+ document.getElementById('flow').textContent=sel.I+' → '+sel.M+' → '+sel.O;}
+let timers=[];
+function playFlow(){timers.forEach(clearTimeout);timers=[];const ids=[sel.I,sel.M,sel.O];
+ ids.forEach((id,i)=>{const s=document.getElementById('s'+i);s.classList.remove('live');mount(s,id,false)});
+ ids.forEach((id,i)=>timers.push(setTimeout(()=>{const s=document.getElementById('s'+i);s.classList.add('live');const st=s.firstElementChild;st.classList.add('play');runCounters(st);if(i>0)document.getElementById('s'+(i-1)).classList.remove('live')},i*3500)));}
+window.addEventListener('resize',fit);fit();refresh();playFlow();
+// 카드 썸네일 주기 재생
+setInterval(()=>document.querySelectorAll('[data-mount]').forEach(h=>mount(h,h.dataset.mount,true)),14000);
+</script></html>

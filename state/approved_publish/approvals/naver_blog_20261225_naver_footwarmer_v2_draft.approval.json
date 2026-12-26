@@ -1,0 +1,11 @@
+{
+ "schema": "approval_v1",
+ "id": "naver_blog_20261225_naver_footwarmer_v2_draft",
+ "owner": "ohjooyoul",
+ "approved_at": "2026-12-26T17:43:28",
+ "ttl_hours": 24,
+ "entry_digest": "3051132023932191e6d66d2c473a659263572acced07700608842173e7e64399",
+ "approval_sha256": "7d4f79edb155c67574f3c1421b41fb63dcedf9392a2907468d7d684741fae3f3",
+ "via": "telegram",
+ "tg_user_id": "5050522870"
+}
