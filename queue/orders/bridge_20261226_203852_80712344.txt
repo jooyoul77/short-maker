@@ -1,0 +1,4 @@
+# route: claude
+# title: [병렬증명B] 15초 대기 OK # lane: side
+
+[병렬 증명 B] 파일 수정 없이 PowerShell sleep 15초 후 OK_B 1줄만 출력하고 종료하라. # lane: side

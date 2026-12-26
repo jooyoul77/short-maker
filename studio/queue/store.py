@@ -13,6 +13,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -157,7 +158,15 @@ class GitQueueStore:
         self.log(f"[queue] 컷오버 시드: 기존 {len(st['archive'])}개 archived")
         return st
 
-    def _find(self, key: str, kind: str, folder: str) -> Path | None:
+    def _find(self, key: str, kind: str, folder: str, idx: dict | None = None) -> Path | None:
+        if idx is not None:     # reconcile 1회 동안 폴더당 1번만 읽고 해시(항목×파일 O(N²) 방지)
+            if folder not in idx:
+                m: dict = {}
+                for f in self.payloads(folder):
+                    k = kind_of(f.name)
+                    m.setdefault((k, idempotency_key(k, f.read_bytes())), f)
+                idx[folder] = m
+            return idx[folder].get((kind, key))
         for f in self.payloads(folder):
             if kind_of(f.name) == kind and idempotency_key(kind, f.read_bytes()) == key:
                 return f
@@ -168,12 +177,13 @@ class GitQueueStore:
 
     def reconcile(self, st: dict) -> None:
         """폴더가 진실: state.json 과 파일 위치가 어긋나면 state 를 고친다."""
+        idx: dict = {}
         for key, it in st["items"].items():
-            if it["state"] == ARCHIVED or self.path_of(key, it):
+            if it["state"] == ARCHIVED or self._find(key, it["kind"], DIRS[it["state"]], idx):
                 continue
             old = it["state"]
             for new, folder in ((DONE, "done"), (DEAD, "dead_letter"), (PROCESSING, "processing"), (PENDING, "orders")):
-                f = self._find(key, it["kind"], folder)
+                f = self._find(key, it["kind"], folder, idx)
                 if f:
                     if new == PENDING:
                         if old in (DONE, DEAD):
@@ -214,15 +224,29 @@ class GitQueueStore:
     def poll(self, busy: bool = False) -> list[dict]:
         """pull -> 보정 -> 새 파일 등록 -> 실행 가능한 항목 목록."""
         with self.lock:
+            t0 = time.monotonic()
+            tm: dict = {}
+
+            def lap(name: str) -> None:
+                nonlocal t0
+                t1 = time.monotonic()
+                tm[name], t0 = round(t1 - t0, 2), t1
             self.pull(busy)
+            lap("pull")
             existed = self.state_path.exists()
             st = self.load()
             before = json.dumps(st, sort_keys=True)
+            lap("load")
             self.reconcile(st)
+            lap("reconcile")
             self.register(st)
+            lap("register")
             if json.dumps(st, sort_keys=True) != before or not existed:
                 self.save(st)
                 self.sync("[queue] poll 등록·보정")
+            lap("save_sync")
+            if sum(tm.values()) >= 5:       # 느릴 때만 단계별 로그
+                self.log(f"[queue] poll 느림 {tm}")
             return self.ready(st)
 
     def _move(self, src: Path, folder: str, key: str) -> Path:
