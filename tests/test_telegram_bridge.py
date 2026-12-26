@@ -99,3 +99,15 @@ def test_no_github_anywhere(tmp_path, monkeypatch):
     assert r == "saved" and not saved and not sent and direct
     r = b.handle_topic(msg, "-1", tmap={"9": "ops"}, **kw)
     assert saved and not sent
+
+
+def test_warroom_pickle_mention(monkeypatch):
+    sent, direct, wr = [], [], []
+    monkeypatch.setenv("TG_ROUTE_LIVE", "1")
+    msg = {"chat": {"id": -1}, "from": {"id": 5}, "message_thread_id": 166, "text": "@피클 상태 알려줘"}
+    kw = dict(users={"5"}, reply=sent.append, direct=lambda *a: direct.append(a),
+              warroom=lambda *a: wr.append(a), update_id=4)
+    assert b.handle_topic(msg, "-1", tmap={"166": "warroom"}, **kw) == "pickle"
+    assert direct == [("chat", "상태 알려줘", 4)] and not wr
+    msg["text"] = "오늘 주제 토론"
+    assert b.handle_topic(msg, "-1", tmap={"166": "warroom"}, **kw) == "warroom" and wr
