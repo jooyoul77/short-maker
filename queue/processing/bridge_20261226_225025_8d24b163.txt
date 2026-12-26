@@ -1,0 +1,4 @@
+# route: claude
+# title: [실패 원인] naver_blog_20261226_naver_footwarmer_v3_draft rc=1 로그 확인 및 수정 # lane: side
+
+주열님이 새 버튼을 눌러 QA와 중복방지는 모두 통과했으나 실행 단계에서 "단계=failed rc=1"로 끝남(22:50경). 1) naver_blog_20261226_naver_footwarmer_v3_draft의 run.json, stdout/stderr, rendered/naver_blog_poster_report.json에서 정확한 rc=1 실패 원인 1줄 확인 2) 코드 버그(인자 불일치, 경로, {{img}} 파싱 등)면 즉시 수정 + pytest 통과 확인 3) 로그인 풀림/캡차면 재시도 0회로 정확히 보고. 실제 공개 실행은 하지 말 것.
