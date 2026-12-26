@@ -1,0 +1,4 @@
+# route: claude
+# title: [야간 1덩어리] 다큐 오픈소스 5종 각각 대표 샘플링 + 비교 시트 PREVIEW 발송 # lane: side
+
+주열님 야간 지시("그리고 다큐만드는 오픈소스 설치했어?", "샘플링 해봐각각"). Prod 무변경, 격리 폴더(Test/docu_samples/)에서만 실행. 이미 설치된 다큐 도구 5종: 1) OpenMontage 2) kaestral 3) reelkit 4) revideo 5) Depth-Anything-V2-Small (Test/depth_pilot/) 각각에 대해 실제 실행 가능한 가장 가벼운 대표 샘플 1컷/1장씩 생성(유료 API·장시간 렌더 금지, 도구 자체 에러나 실행 불가 시 억지 우회 없이 "실행 불가 + 사유"로 칸 표기). 결과 5칸 비교 시트(D:\shorts_preview\docu_tools_5_samples.jpg)로 합성해 텔레그램 PREVIEW 방(TG_TOPIC_PREVIEW)에 발송 + docs/reports/docu_samples_summary.md 1장 요약.
