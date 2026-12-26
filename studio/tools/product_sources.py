@@ -31,6 +31,23 @@ def notify_publish(msg: str) -> None:
     except Exception:
         pass
 
+def parse_partners_cards(html: str, keyword: str = "") -> list[dict]:
+    """파트너스 실측 DOM(2026-12-26): div.product-item > .product-description(상품명) + .sale-price(가격).
+    카드에 개별 href 가 없어 link 는 쿠팡 검색 URL(같은 키워드)로 둔다 — 개별 단축링크는 '링크 생성' 클릭이 필요."""
+    items = []
+    link = "https://www.coupang.com/np/search?q=" + urllib.parse.quote(keyword) if keyword else None
+    for blk in html.split('class="product-item"')[1:]:
+        nm = re.search(r'class="product-description"[^>]*>(.*?)</div></div>', blk, re.S)
+        pr = re.search(r'class="sale-price"[^>]*>(.*?)</span></span>', blk, re.S)
+        if not nm or not pr: continue
+        name = _text(re.sub(r'<span class="LinesEllipsis-ellipsis">.*?</span>', "", nm.group(1), flags=re.S))
+        price = _won(_text(pr.group(1)))
+        if len(name) < 3 or not price: continue
+        img = re.search(r'<img src="([^"]+)"', blk)
+        items.append({"name": name[:120], "price": price, "link": link, "image": img.group(1) if img else None,
+                      "short_link": None, "source": "partners.coupang.com"})
+    return items
+
 def parse_partners_html(html: str) -> list[dict]:
     """파트너스 검색 결과 HTML → 상품 후보. 상품번호(/vp/products/<id> 또는 productId=)가 있는 카드만."""
     items, seen = [], set()
@@ -51,6 +68,7 @@ def parse_partners_html(html: str) -> list[dict]:
     return items
 
 def classify_page(html: str, url: str = "") -> str:
+    if 'class="product-item"' in html: return "ok"
     if any(k in url for k in ("login", "captcha")) or any(k in html[:20000] for k in LOGIN_MARKERS) and "/vp/products/" not in html:
         return "needs_login"
     if any(k in html[:20000] for k in BLOCK_MARKERS) and "/vp/products/" not in html:
@@ -70,7 +88,11 @@ def fetch_from_partners_panel(keyword: str, *, cdp_url: str = CDP_URL, limit: in
                 ctx = br.contexts[0]
                 pg = ctx.new_page()
                 try:
-                    pg.goto(url, timeout=30000); pg.wait_for_timeout(2500)
+                    pg.goto(url, timeout=30000)
+                    try:
+                        pg.wait_for_selector("div.product-item", timeout=15000)
+                    except Exception:
+                        pg.wait_for_timeout(1500)
                     page_html, final = pg.content(), pg.url
                 finally:
                     pg.close()
@@ -82,7 +104,7 @@ def fetch_from_partners_panel(keyword: str, *, cdp_url: str = CDP_URL, limit: in
     if st != "ok":
         notify_publish(f"partners {st} — 재시도 없이 중단, 로그인/차단 확인 필요")
         return _result(src, keyword, st, reason="재시도 0회")
-    items = parse_partners_html(page_html)[:limit]
+    items = (parse_partners_cards(page_html, keyword) or parse_partners_html(page_html))[:limit]
     return _result(src, keyword, "ok" if items else "not_found", items)
 
 def parse_danawa_html(html: str) -> list[dict]:

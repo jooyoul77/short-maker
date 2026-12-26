@@ -23,3 +23,14 @@ def test_danawa_parse_and_no_invention():
     assert it["price_min"] == 29800 and it["price_max"] == 35000 and "1200W" in it["spec"]
     assert ps.fetch_from_danawa("x", _html_override="<html></html>")["status"] == "not_found"
     assert ps.fetch_from_danawa("x", _html_override="Access Denied")["status"] == "blocked"
+
+
+def test_parse_partners_cards_real_dom():
+    from studio.tools.product_sources import parse_partners_cards, classify_page
+    html = ('<div class="product-item"><div class="product-picture"><img src="https://x/a.jpg"></div>'
+            '<div class="product-meta"><div class="product-description"><div class="LinesEllipsis">히팅패드 전기 히터 난로'
+            '<wbr><span class="LinesEllipsis-ellipsis">…</span></div></div><div class="product-price"><div class="sale-price-row">'
+            '<span class="sale-price"><span class="currency-label">45,600<span>원</span></span></span></div></div></div></div>')
+    it = parse_partners_cards(html, "발열 발난로")
+    assert it[0]["name"] == "히팅패드 전기 히터 난로" and it[0]["price"] == 45600 and "search?q=" in it[0]["link"]
+    assert classify_page("로그인 " + html) == "ok"
