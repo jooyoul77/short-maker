@@ -1,0 +1,4 @@
+# route: claude
+# title: [포인트 고정화] tools/daily_points_runner.py 작성 (0토큰·스크롤·캡처 검증) # lane: side
+
+주열님 지시("아침 07시에하면되지..", "수정해서 너가 하는것처럼 해봐.. 스크롤도 하고 로그인은 다뚫여 잇어"). 참고 규칙: docs/notes/points_rules.md. 현재 실행 중인 3776e3fc 크롬 작업과 겹치지 않게 크롬 라이브 실행은 하지 말고 코드 작성 + 단위 테스트만 완료할 것. tools/daily_points_runner.py 신규 작성: 1) etoland.co.kr 당일 일일적립 글 HTML 직접 파싱 -> click-point 전체(pointdraw_ 포함!) + 자정/08시/10시/14시 일일적립 링크(home.pay, historybenefit, quickreward, mycar, insurance, ofw.adison.co 등) 모두 추출 2) 집 PC 기존 로그인 크롬(프로필 "주열", 9222 OFF, --new-window)으로 순회하되, 각 페이지에서 반드시 스크롤 내려가며 전체 DOM/버튼 확인 + 실제 캡처 저장(첫 화면만 보고 "로그인 풀림/버튼 없음" 단정 금지) 3) 결제홈 15초 스크롤 유지, 시작 전/후 네이버페이 잔액 비교 로그 저장 4) 실패/미확인 항목만 텔레그램 OPS 방 1줄 보고 5) 매일 07:00 실행용 Task Scheduler 등록 명령 안내(자동 등록 전 dry-run/pytest 통과 확인). 완료 후 요약 보고.
