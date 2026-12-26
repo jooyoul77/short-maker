@@ -128,3 +128,13 @@ def test_warroom_topic_dryrun_and_live(monkeypatch):
     assert "[결정 사항]\n- A" in out
     def down(*a, **k): raise OSError
     assert "연결할 수 없습니다" in tw.run_round("주제", http=down)
+
+
+def test_direct_reads_dotenv_merge(monkeypatch):
+    import telegram_notify as tn
+    import tg_pickle_direct as pd
+    monkeypatch.delenv("TG_PICKLE_DIRECT", raising=False)
+    monkeypatch.setattr(tn, "_read_env", lambda *a, **k: {"TG_PICKLE_DIRECT": "1"})
+    assert pd.enabled() is True
+    monkeypatch.setenv("TG_PICKLE_DIRECT", "0")  # os.environ 우선
+    assert pd.enabled() is False

@@ -17,8 +17,17 @@ PREFIX = {"preview": "[TG_PREVIEW]", "chat": "[TG_CHAT]"}
 KEEP = 200
 
 
-def enabled() -> bool:
-    return os.environ.get("TG_PICKLE_DIRECT", "") == "1"
+def _env() -> dict:
+    """studio/.env 병합(os.environ 우선) — 브리지가 .env 를 환경변수로 안 올리므로 직접 읽는다."""
+    try:
+        import telegram_notify as tn
+        return tn._read_env() | dict(os.environ)
+    except Exception:  # noqa: BLE001
+        return dict(os.environ)
+
+
+def enabled(env: dict | None = None) -> bool:
+    return str((env if env is not None else _env()).get("TG_PICKLE_DIRECT", "")).strip() == "1"
 
 
 def seen(uid: int, path: Path = DEDUP_PATH, mark: bool = True) -> bool:
@@ -43,8 +52,8 @@ def _cua_type(line: str) -> None:
     sys.path.insert(0, str(ROOT / "Test" / "gui_agent_v1"))
     import bg_backend as bg  # noqa: E402
     be = bg.BgBackend()
-    step = {"op": "bg_type", "title": os.environ.get("PICKLE_WINDOW_TITLE", "피클"), "text": line}
-    step["name"] = os.environ.get("PICKLE_INPUT_NAME", "")
+    step = {"op": "bg_type", "title": _env().get("PICKLE_WINDOW_TITLE") or "피클", "text": line}
+    step["name"] = _env().get("PICKLE_INPUT_NAME", "")
     be.execute(step)
 
 
