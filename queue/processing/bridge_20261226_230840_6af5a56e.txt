@@ -1,0 +1,4 @@
+# route: claude
+# title: [rc=1 확인] v3 최신 naver_blog_poster_report.json 오류 1줄 확인 및 수정 # lane: side
+
+주열님이 새 버튼을 눌러 또 "단계=failed rc=1"로 끝남(23:08경). 1) rendered/naver_blog_poster_report.json 및 최신 에러 스크린샷에서 정확한 오류 1줄 확인 2) 또 카테고리 선택 실패면 frontmatter에 category_no를 직접 넣거나 스크린샷 기준으로 "리빙픽" 실제 카테고리 선택을 확실히 수정(태그 이어붙음도 같이 확인 가능하면 확인) 3) 수정 후 tg_callbacks.json claim 해제 + 새 확인 버튼 발송 여부까지 보고. 실제 공개 실행은 하지 말 것.
