@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #8088339487에서 접수)
+
+[PC → 피클 채팅창 직통 발송 1회 라이브 테스트] # lane: side
+
+- **주열님 지시**: `"다이브가 명령어 날려서 너채팅창에 붙여 넣는거 보여줘봐"`
+- **할 일**: `tools/tg_pickle_direct.py`를 직접 호출해 현재 PC `피클` 창에 아래 1줄을 **실제로 전송 (`dry-run` 금지, `TG_PICKLE_DIRECT=1` · `PICKLE_WINDOW_TITLE=피클` `.env` 병합 사용)**:
+  `[DIVE_LIVE] 2026-12-26 PC에서 피클 채팅창 직통 테스트 성공!`
+- **보고**: 전송 결과(`sent=True/False`, 소요시간, 실패 시 정확한 에러 메시지 1줄)를 댓글로 보고!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
