@@ -28773,7 +28773,7 @@
     "qk_72b1fe63fef33f6b": {
       "name": "claude_task_chat_8087267128.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "archived",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": null,
@@ -28781,15 +28781,15 @@
       "updated_at": "2026-12-26 16:08:41",
       "pending_since": "2026-12-26 16:08:41",
       "next_retry_at": null,
-      "last_error": null,
+      "last_error": "payload 파일 없음",
       "result": null,
       "source": "github",
-      "archived_at": null
+      "archived_at": "2026-12-26 16:56:32"
     },
     "qk_a1611fe9bca4a5ea": {
       "name": "claude_task_chat_8087582148.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "archived",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": null,
@@ -28797,15 +28797,15 @@
       "updated_at": "2026-12-26 16:28:34",
       "pending_since": "2026-12-26 16:28:34",
       "next_retry_at": null,
-      "last_error": null,
+      "last_error": "payload 파일 없음",
       "result": null,
       "source": "github",
-      "archived_at": null
+      "archived_at": "2026-12-26 16:56:32"
     },
     "qk_7a697ebd3162fb29": {
       "name": "claude_task_chat_8087589576.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "archived",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": null,
@@ -28813,15 +28813,15 @@
       "updated_at": "2026-12-26 16:28:34",
       "pending_since": "2026-12-26 16:28:34",
       "next_retry_at": null,
-      "last_error": null,
+      "last_error": "payload 파일 없음",
       "result": null,
       "source": "github",
-      "archived_at": null
+      "archived_at": "2026-12-26 16:56:33"
     },
     "qk_947cd89801f21470": {
       "name": "claude_task_chat_8087600809.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "archived",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": null,
@@ -28829,10 +28829,10 @@
       "updated_at": "2026-12-26 16:28:34",
       "pending_since": "2026-12-26 16:28:34",
       "next_retry_at": null,
-      "last_error": null,
+      "last_error": "payload 파일 없음",
       "result": null,
       "source": "github",
-      "archived_at": null
+      "archived_at": "2026-12-26 16:56:33"
     },
     "qk_e747b6bd2a7913cd": {
       "name": "claude_task_chat_8087776419.txt",
