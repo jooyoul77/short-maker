@@ -1,0 +1,4 @@
+# route: claude
+# title: [알림 디버그] _notify_pickle() 무음 실패 원인 확인 및 실전 로그 1줄 추가 # lane: side
+
+b263266b가 23:39:08 완료됐으나 피클 창에 [DONE]이 안 꽂힘. 1) studio/worker.py의 _notify_pickle()이 실제 호출되는지, subprocess 경로/env/타임아웃/Cua에서 왜 조용히 실패하는지 확인 2) 실패/성공 사유를 worker.log에 "[pickle-notify] ok/fail ..." 1줄 남기도록 수정 3) 실제 피클 창으로 테스트 1회 실행해 결과 보고.

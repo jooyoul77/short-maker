@@ -1,0 +1,4 @@
+# route: claude
+# title: [블로그 정리] 기존 2개(224531676289·224531936749) naver_blog_delete 큐 등록 # lane: side
+
+v4(224531945507, 23:35:24) RSS 공개 확인 완료. RSS 실측 제목은 두 글 모두 "발 시려워서 보일러 올렸다가 난방비 폭탄? 책상 밑은 다리만 데우세요"임. scripts/approved_publish.py enqueue --kind naver_blog_delete 로 1) --post-id 224531676289 --expected-title "발 시려워서 보일러 올렸다가 난방비 폭탄? 책상 밑은 다리만 데우세요" 2) --post-id 224531936749 --expected-title "발 시려워서 보일러 올렸다가 난방비 폭탄? 책상 밑은 다리만 데우세요" 두 건 모두 큐에 등록하고 tools/tg_publish_approval.py로 텔레그램 확인 버튼 발송. 실제 삭제 실행은 하지 말 것. 새 글 224531945507은 절대 건드리지 말 것.
