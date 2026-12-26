@@ -317,3 +317,32 @@ def test_lane_of_explicit_side_and_gpu_header():
 def test_lane_of_explicit_side_disabled_by_router_off(monkeypatch):
     monkeypatch.setattr(worker, "SIDE_LANE_ENABLED", False)
     assert worker.lane_of("claude_task_chat_2.txt", b"# lane: side\nx") == "heavy"
+
+
+def test_lane_header_at_end_of_title_line_routes_side():
+    """채팅 지시서: 제목줄 끝 `# lane: side` 도 side (Q1·Q2·Q3 직렬화 회귀) — scripts/ 경로가 있어도 side."""
+    from studio import worker
+    body = ("# 작업 (GitHub 채팅방 댓글 #1에서 접수)\n\n[병렬 테스트 Q1] # lane: side\n"
+            "`python scripts/github_chat_worker.py --say \"x\"`\n").encode("utf-8")
+    for n in ("claude_task_chat_1.txt", "claude_task_chat_2.txt", "claude_task_chat_3.txt"):
+        assert worker.lane_of(n, body) == "side"
+    assert worker.lane_of("claude_task_chat_9.txt", b"# lane: code\nx") == "code"
+    assert worker.lane_of("claude_task_chat_9.txt", "plain\nscripts/x.py\n".encode()) == "heavy"
+
+
+def test_three_side_tasks_hold_slots_concurrently():
+    import threading, time
+    from studio import worker
+    lock = worker._BoundedSide(4)
+    peak, cur, mu = [0], [0], threading.Lock()
+
+    def job():
+        with lock:
+            with mu:
+                cur[0] += 1; peak[0] = max(peak[0], cur[0])
+            time.sleep(0.3)
+            with mu:
+                cur[0] -= 1
+    ts = [threading.Thread(target=job) for _ in range(3)]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    assert peak[0] == 3

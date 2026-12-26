@@ -150,14 +150,18 @@ class StoreRunner:
     def step(self, once: bool = False) -> None:
         """한 바퀴: 복구 -> 가져오기 -> poll -> claim·실행."""
         self.beater.tick()
+        _t = time.time()
         self.store.recover(self.hb.worker_id)
         if self.drive_q:
             try:
                 self.store.import_drive(self.drive_q, None if once else self.stable)
             except OSError as e:
                 self.w.log(f"[queue] 드라이브 접근 오류(GitHub 큐는 계속): {e}", self.fh)
+        _t = self._slow("recover+import_drive", _t)
         logged_in = None
-        for it in self.store.poll(busy=bool(self.keys)):
+        _polled = self.store.poll(busy=bool(self.keys))
+        _t = self._slow("poll(git pull·등록·push)", _t)
+        for it in _polled:
             data = None
             if it["kind"] == "task":
                 p = self.store.path_of(it["key"], it)
@@ -195,7 +199,16 @@ class StoreRunner:
         self.hb.queue = {"pending": s["pending"] + s["failed"], "processing": s["processing"]}
         self.hb.consecutive_failures = s["consecutive_failures"]
         self.beater.tick()
+        _t = time.time()
         build_status(s, self.local, mirror=self.drive_q / "rendered" if self.drive_q else None)
+        self._slow("build_status(드라이브 미러)", _t)
+
+    def _slow(self, what: str, t0: float, limit: float = 10.0) -> float:
+        """한 바퀴 안에서 limit 초 넘게 걸린 구간을 로그에 남긴다(3분 공백 원인 추적용)."""
+        now = time.time()
+        if now - t0 > limit:
+            self.w.log(f"[queue][느림] {what} {now - t0:.0f}s", self.fh)
+        return now
 
     def dry_run(self) -> None:
         """읽기 전용: 아무것도 실행·기록·git 하지 않는다."""
