@@ -1,141 +1,296 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><title>Style Atlas 50 — S01~S50</title>
+<html lang="ko"><head><meta charset="utf-8"><title>CNN 9:16 풀기능 카탈로그 — 실제 부품별</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:#0e1117;color:#e8eaf0;font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif}
-header{position:sticky;top:0;z-index:20;background:#0e1117ee;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-bottom:1px solid #2a3040}
-header h1{font-size:16px;margin-right:12px}
+body{background:#0b0f17;color:#e8eaf0;font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif}
+header{position:sticky;top:0;z-index:20;background:#0b0f17ee;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-bottom:1px solid #2a3040}
+header h1{font-size:15px;margin-right:10px}
 button{background:#1d2433;color:#e8eaf0;border:1px solid #38425a;border-radius:6px;padding:6px 10px;cursor:pointer;font:inherit;font-size:13px}
-button.on{background:#e8423b;border-color:#e8423b;color:#fff}
-#grid{display:grid;grid-template-columns:repeat(5,320px);gap:14px;padding:16px;justify-content:center}
-.card{width:320px;background:#161b26;border:1px solid #262e40;border-radius:8px;overflow:hidden}
-.card .cap{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;font-size:12px}
-.card .cap b{color:#ffcf40;margin-right:6px}
-.like{background:none;border:none;font-size:18px;color:#667;padding:0 4px}.like.on{color:#ffcf40;background:none}
-.stage{position:relative;width:320px;height:400px;overflow:hidden;cursor:zoom-in;font-size:14px}
-#modal{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:50}
-#modal.show{display:flex}#mbox{zoom:1.9;width:320px;height:400px;position:relative;overflow:hidden;border-radius:6px}
-#mcap{position:fixed;top:12px;left:0;right:0;text-align:center;font-size:16px;color:#fff;z-index:51}
+button.on{background:#cc0000;border-color:#cc0000;color:#fff}
+#info{font-size:12px;color:#9aa4b8;margin-left:auto}
+#grid{display:grid;grid-template-columns:repeat(5,292px);gap:14px;padding:16px;justify-content:center}
+.card{width:292px;background:#141a26;border:1px solid #262e40;border-radius:8px;padding:10px}
+.card.hide{display:none}
+.cap{display:flex;justify-content:space-between;align-items:flex-start;font-size:12px;margin-bottom:6px;gap:6px}
+.cap b{color:#ffd23f;margin-right:4px}
+.like{background:none;border:none;font-size:20px;color:#667;padding:0 2px;line-height:1}.like.on{color:#ffd23f}
+.host{width:270px;height:480px;position:relative;cursor:zoom-in;overflow:hidden;border-radius:4px;margin:0 auto}
+.src{font-size:11px;color:#8fa0bd;margin-top:6px;line-height:1.35;word-break:break-all}
+.chip{display:inline-block;font-size:10px;border-radius:3px;padding:1px 5px;margin-right:3px;background:#2a3550;color:#cfe}
+.chip.re{background:#5a3a10;color:#ffd9a0}.chip.new{background:#5a1020;color:#ffb0c0}.chip.top{background:#cc0000;color:#fff}
+#modal{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:50;flex-direction:column}
+#modal.show{display:flex}#mbox{zoom:1.9;width:270px;height:480px;position:relative;overflow:hidden;border-radius:4px}
+#mcap{color:#fff;font-size:14px;margin-bottom:8px}
+/* ---- CNN 9:16 프레임 ---- */
+.f{position:absolute;inset:0;background:#0a1a33;font-size:13px;color:#fff;overflow:hidden}
+.bd{position:absolute;left:0;right:0;top:0;height:44px;background:#fff;display:flex;align-items:center;gap:8px;padding:0 8px;z-index:5;border-bottom:3px solid #cc0000}
+.bd i{background:#cc0000;color:#fff;font-style:normal;font-weight:800;font-size:12px;padding:4px 7px;letter-spacing:1px}
+.bd span{color:#0a1a33;font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.main{position:absolute;left:0;right:0;top:44px;bottom:34px;overflow:hidden}
+.tk{position:absolute;left:0;right:0;bottom:0;height:34px;background:#cc0000;display:flex;align-items:center;z-index:5;overflow:hidden}
+.tk b{background:#fff;color:#cc0000;height:100%;display:flex;align-items:center;padding:0 8px;font-weight:900;z-index:2}
+.tkt{overflow:hidden;white-space:nowrap;flex:1}
+.tkt span{display:inline-block;padding-left:100%;animation:mq 14s linear infinite;font-size:12px;font-weight:700}
+@keyframes mq{to{transform:translateX(-100%)}}
+.main svg{position:absolute;inset:0;width:270px;height:402px}
+.ttl{position:absolute;left:10px;right:10px;top:8px;font-weight:800;font-size:15px;line-height:1.25;z-index:3}
+.sub{position:absolute;left:10px;right:10px;font-size:11px;color:#aab8d4;z-index:3}
+.ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .abs{position:absolute}
-@keyframes fi{from{opacity:0}to{opacity:1}}
-@keyframes su{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:none}}
-@keyframes sl{from{opacity:0;transform:translateX(-60px)}to{opacity:1;transform:none}}
-@keyframes dr{to{stroke-dashoffset:0}}
-@keyframes gr{from{transform:scaleY(0)}to{transform:scaleY(1)}}
-@keyframes gx{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-@keyframes pu{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
-@keyframes bl{0%,100%{opacity:1}50%{opacity:.2}}
-@keyframes tk{from{transform:translateX(100%)}to{transform:translateX(-100%)}}
-@keyframes sp{to{transform:rotate(360deg)}}
-@keyframes pop{0%{transform:scale(.2);opacity:0}70%{transform:scale(1.2)}100%{transform:scale(1);opacity:1}}
-@keyframes st{0%{transform:scale(3) rotate(-20deg);opacity:0}60%{transform:scale(.95) rotate(-8deg);opacity:1}100%{transform:scale(1) rotate(-8deg);opacity:1}}
-@keyframes hl{from{background-size:0 100%}to{background-size:100% 100%}}
-@keyframes fl{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
-@keyframes wd{to{width:280px}}
-.up{color:#ff4d4f}.dn{color:#4a90ff}
-.hl{background:linear-gradient(#ffe45e,#ffe45e) no-repeat;background-size:0 100%;animation:hl .9s .3s forwards;padding:0 3px}
+.src2{position:absolute;right:8px;bottom:5px;font-size:9px;color:#8da2c8;z-index:3}
+.lt{position:absolute;left:0;right:0;z-index:4}
+.wd{display:inline-block;transition:all .12s}
+.wd.on{background:#ffd23f;color:#111;transform:scale(1.25);padding:0 3px;border-radius:3px}
+.yel{color:#ffd23f}.red{color:#ff4b4b}
+.p3{perspective:700px;position:absolute;inset:0}
+.sc{position:absolute;left:135px;top:260px;transform-style:preserve-3d}
+.bx{position:absolute;transform-style:preserve-3d}.bx>div{position:absolute;backface-visibility:hidden}
 </style></head><body>
-<header><h1>📚 Style Atlas 50 (S01~S50)</h1><span id="filters"></span>
-<button id="replay">▶ 전체 다시 재생</button><button id="export">★ 선택 내보내기 (<span id="cnt">0</span>)</button><span id="msg" style="font-size:12px;color:#8fd"></span></header>
+<header>
+<h1>🟥 CNN 9:16 풀기능 카탈로그 (실제 부품명)</h1>
+<span id="filters"></span>
+<button id="replay">▶ 전체 다시 재생</button>
+<button id="likedbtn">★ 좋아요 <span id="lc">0</span></button>
+<span id="info">모든 수치는 예시 · Remotion/Blender 재렌더 0회 · HTML/SVG/CSS 재현</span>
+</header>
 <div id="grid"></div>
 <div id="modal"><div id="mcap"></div><div id="mbox"></div></div>
 <script>
-const D={y:'5.03%',p:'3.8%',s:'+3.1%',h:'-3.8%'};
-const ab=(s,c='')=>`<div class="abs" style="${s}">${c}</div>`;
-const rows=(c1,c2,fs=15)=>`<div style="font-size:${fs}px;line-height:1.7;color:${c1}">10년물 <b style="color:${c2}">${D.y}</b><br>PCE <b style="color:${c2}">${D.p}</b><br>삼전 <b>${D.s}</b><br>하이닉스 <b>${D.h}</b></div>`;
-function count(to,suf='%',dec=2,dur=1400){return `<span data-cnt="${to}" data-suf="${suf}" data-dec="${dec}" data-dur="${dur}">0${suf}</span>`}
-// ---------- G1 news skins
-const NEWS=[
-['CNN','#fff','#cc0000','Arial Black,Arial','CNN',0],['BBC','#fff','#bb1919','Arial','BBC NEWS',1],['FT','#fff1e5','#990f3d','Georgia,serif','FINANCIAL TIMES',2],
-['Bloomberg','#000','#fb8b1e','Consolas,monospace','Bloomberg',0],['Reuters','#fff','#ff8000','Arial','REUTERS',1],['WSJ','#f7f5f0','#111','Georgia,serif','THE WALL STREET JOURNAL',2],
-['CNBC','#0a2a5e','#00a1e0','Arial','CNBC',0],['NHK','#fff','#0057a8','Meiryo,Arial','NHK NEWS WEB',1],['JTBC','#0b0b0b','#ff4b1f','Malgun Gothic','JTBC 뉴스룸',0],['Economist','#fff','#e3120b','Georgia,serif','The Economist',2]];
-function news(i){const[n,bg,ac,f,logo,lay]=NEWS[i],dark=['#000','#0a2a5e','#0b0b0b'].includes(bg),fg=dark?'#fff':'#111';
- let h=`<div style="position:absolute;inset:0;background:${bg};color:${fg};font-family:${f}">`;
- h+=ab(`left:0;top:0;right:0;height:34px;background:${ac};color:#fff;padding:8px 12px;font-weight:900;letter-spacing:1px;animation:sl .5s both`,logo);
- h+=ab(`left:14px;right:14px;top:56px;font-size:22px;font-weight:900;line-height:1.25;animation:su .6s .2s both`,`금리 5.03%, 물가 3.8% —<br>반도체는 갈렸다`);
- if(lay==0)h+=ab(`left:0;right:0;bottom:46px;background:${ac}dd;color:#fff;padding:10px 14px;animation:sl .6s .5s both`,rows('#fff','#fff',15));
- if(lay==1)h+=ab(`right:0;top:150px;width:150px;bottom:46px;background:${ac};color:#fff;padding:12px;animation:sl .6s .5s both`,rows('#fff','#fff',14));
- if(lay==2)h+=ab(`left:14px;right:14px;top:150px;border-top:3px solid ${ac};padding-top:10px;animation:fi 1s .5s both`,rows(fg,ac,17));
- h+=ab(`left:0;right:0;bottom:0;height:30px;background:#111;color:#ffd;overflow:hidden;white-space:nowrap;font-size:12px;padding:7px 0`,`<div style="animation:tk 9s linear infinite">속보 · 미 10년물 5.03% · PCE 3.8% · 삼성전자 +3.1% · SK하이닉스 -3.8% · </div>`);
- return h+'</div>'}
-// ---------- G2 charts
-const svg=(c,bg='#101624')=>`<svg viewBox="0 0 320 400" width="320" height="400" style="background:${bg};font-family:Malgun Gothic">${c}</svg>`;
-const T=(x,y,t,c='#cde',s=13,a='start')=>`<text x="${x}" y="${y}" fill="${c}" font-size="${s}" text-anchor="${a}">${t}</text>`;
-const path=(d,c,w=3,dl=0)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-dasharray="600" stroke-dashoffset="600" style="animation:dr 1.6s ${dl}s forwards"/>`;
-const CH=[
-()=>svg(T(16,30,'ECharts · 10년물 금리','#fff',16)+path('M20 330 L70 300 L120 310 L170 240 L220 200 L270 150 L300 110','#5470c6',4)+T(300,100,'5.03%','#ee6666',16,'end')+T(16,380,'PCE 3.8% · 삼전 +3.1% · 하닉 -3.8%','#8ab',12)),
-()=>svg(T(16,30,'D3 플로우 · 자금 이동','#fff',16)+path('M30 100 C150 100 150 200 280 200','#ff6b6b',22)+path('M30 200 C150 200 150 140 280 120','#4a90ff',12,.3)+path('M30 300 C150 300 150 300 280 300','#ffd166',8,.6)+T(30,90,'10년물 5.03%','#fff',12)+T(30,190,'PCE 3.8%','#fff',12)+T(30,290,'삼전 +3.1%','#ff8a8a',12)+T(280,330,'하이닉스 -3.8%','#8ab4ff',12,'end')),
-()=>{let c=T(16,30,'히트맵 · 오늘의 온도','#fff',16),v=[['10년물',.9],['PCE',.7],['삼전',.6],['하닉',.2]];v.forEach((r,i)=>{for(let j=0;j<5;j++){const o=Math.max(.1,r[1]-j*.15);c+=`<rect x="${70+j*46}" y="${70+i*70}" width="42" height="62" fill="${i==3?'#4a90ff':'#ff4d4f'}" opacity="${o}" style="animation:fi .4s ${(i+j)*.12}s both"/>`}c+=T(14,106+i*70,r[0],'#cde',13)});return svg(c)},
-()=>{let c=T(16,30,'워터폴 · 수익률 분해','#fff',16),b=[[0,150,'10Y 5.03','#ff6b6b'],[150,90,'PCE 3.8','#ff9f43'],[240,-60,'삼전 +3.1','#ff4d4f'],[180,-110,'하닉 -3.8','#4a90ff']];b.forEach((r,i)=>{const y1=Math.min(340-r[0],340-r[0]-r[1]),h=Math.abs(r[1]);c+=`<rect x="${24+i*72}" y="${y1}" width="56" height="${h}" fill="${r[3]}" style="transform-origin:center ${y1+h}px;animation:gr .6s ${i*.35}s both"/>`+T(52+i*72,370,r[2],'#cde',10,'middle')});return svg(c)},
-()=>svg(T(16,30,'불릿 · 목표 대비','#fff',16)+[['10년물 5.03',.95,'#ff6b6b'],['PCE 3.8',.7,'#ff9f43'],['삼전 +3.1',.6,'#ff4d4f'],['하닉 -3.8',.25,'#4a90ff']].map((r,i)=>T(16,80+i*75,r[0],'#cde',13)+`<rect x="16" y="${90+i*75}" width="288" height="26" fill="#233"/><rect x="16" y="${98+i*75}" width="${288*r[1]}" height="10" fill="${r[2]}" style="transform-origin:16px 0;animation:gx 1s ${i*.3}s both"/>`).join('')),
-()=>svg(T(16,30,'스파크라인 4종','#fff',16)+[['10년물',D.y,'M0 40 L40 32 L80 36 L120 20 L160 14 L200 6','#ff6b6b'],['PCE',D.p,'M0 30 L40 24 L80 28 L120 16 L160 14 L200 10','#ff9f43'],['삼전',D.s,'M0 30 L40 38 L80 20 L120 26 L160 12 L200 8','#ff4d4f'],['하닉',D.h,'M0 6 L40 12 L80 10 L120 28 L160 30 L200 42','#4a90ff']].map((r,i)=>T(16,90+i*80,r[0],'#cde',13)+T(300,90+i*80,r[1],r[3],18,'end')+`<g transform="translate(16,${96+i*80})">${path(r[2],r[3],3,i*.3)}</g>`).join('')),
-()=>{const p=(r,a)=>[160+r*Math.cos(a),210+r*Math.sin(a)];const vals=[.95,.76,.62,.35],ang=[-Math.PI/2,0,Math.PI/2,Math.PI];let pts=vals.map((v,i)=>p(110*v,ang[i]).join(',')).join(' ');return svg(T(16,30,'레이더 · 4축 비교','#fff',16)+[1,.66,.33].map(k=>`<polygon points="${ang.map(a=>p(110*k,a).join(',')).join(' ')}" fill="none" stroke="#345"/>`).join('')+`<polygon points="${pts}" fill="#ff6b6b55" stroke="#ff6b6b" stroke-width="3" style="transform-origin:160px 210px;animation:pop 1s both"/>`+T(160,90,'10Y','#cde',12,'middle')+T(285,214,'PCE','#cde',12)+T(160,345,'삼전','#cde',12,'middle')+T(10,214,'하닉','#cde',12))},
-()=>svg(T(16,30,'산점도 · 금리 vs 수익률','#fff',16)+`<line x1="30" y1="350" x2="300" y2="350" stroke="#456"/><line x1="30" y1="60" x2="30" y2="350" stroke="#456"/>`+[[80,300,'#4a90ff','하닉'],[150,250,'#ff9f43','PCE'],[210,170,'#ff4d4f','삼전'],[270,100,'#ff6b6b','10Y']].map((r,i)=>`<circle cx="${r[0]}" cy="${r[1]}" r="12" fill="${r[2]}" style="animation:pop .5s ${i*.3}s both;transform-origin:${r[0]}px ${r[1]}px"/>`+T(r[0],r[1]-18,r[3],'#cde',11,'middle')).join('')),
-()=>svg(T(16,30,'게이지 · 금리 온도','#fff',16)+`<path d="M40 280 A120 120 0 0 1 280 280" fill="none" stroke="#233" stroke-width="26"/><path d="M40 280 A120 120 0 0 1 280 280" fill="none" stroke="#ff6b6b" stroke-width="26" pathLength="377" style="stroke-dasharray:377;stroke-dashoffset:377;animation:dr 1.6s forwards"/>`+T(160,270,D.y,'#fff',34,'middle')+T(160,305,'10년물','#9ab',14,'middle')+T(160,350,'PCE 3.8 · 삼전 +3.1 · 하닉 -3.8','#8ab',12,'middle')),
-()=>svg(T(16,30,'수익률 곡선','#fff',16)+path('M20 300 C80 280 120 230 170 190 S260 120 300 100','#ffd166',4)+path('M20 330 C80 320 140 300 200 280 S270 250 300 240','#4a90ff',3,.5)+T(300,90,'오늘 5.03%','#ffd166',12,'end')+T(300,232,'작년','#8ab4ff',12,'end')+T(16,380,'2Y · 5Y · 10Y · 30Y','#789',12))
-];
-// ---------- G3 editorial/hand
-const P=(bg,fg,inner,extra='')=>`<div style="position:absolute;inset:0;background:${bg};color:${fg};${extra}">${inner}</div>`;
-const ED=[
-()=>P('#faf7ef','#111',ab('left:18px;top:50px;right:18px;font:900 23px/1.6 Georgia,serif',`10년물 <span class="hl">${D.y}</span><br>PCE <span class="hl" style="animation-delay:.9s">${D.p}</span><br>삼전 <span class="hl" style="animation-delay:1.5s">${D.s}</span>`)+ab('left:18px;bottom:40px;font:12px Georgia;color:#666','NYT 스타일 형광펜')),
-()=>P('#fff','#111',ab('left:20px;top:100px;font:900 30px/1.5 Malgun Gothic',`<div style="position:relative;display:inline-block"><span style="position:absolute;inset:0;background:#ff5;transform-origin:left;animation:gx .8s .2s both"></span><span style="position:relative">금리 ${D.y}</span></div><br><div style="position:relative;display:inline-block"><span style="position:absolute;inset:0;background:#9ef;transform-origin:left;animation:gx .8s 1s both"></span><span style="position:relative">물가 ${D.p}</span></div>`)),
-()=>`<div style="position:absolute;inset:0;background:#fffdf5"><svg viewBox="0 0 320 400" width="320" height="400"><defs><filter id="rg"><feTurbulence baseFrequency=".03" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="6"/></filter></defs><g filter="url(#rg)">${path('M30 330 L90 280 L150 300 L220 190 L290 120','#222',3)}<ellipse cx="280" cy="115" rx="30" ry="22" fill="none" stroke="#e33" stroke-width="3" style="stroke-dasharray:200;stroke-dashoffset:200;animation:dr 1s 1.5s forwards"/></g>${T(30,60,'손그림 · 10년물 5.03%','#222',18)}${T(30,370,'PCE 3.8% / 삼전 +3.1% / 하닉 -3.8%','#555',12)}</svg></div>`,
-()=>P('#e9e3d3','#111',ab('left:10px;right:10px;top:12px;text-align:center;font:900 26px Georgia;border-bottom:3px double #111;animation:fi .6s both','THE DAILY RATE')+ab('left:12px;top:60px;width:140px;font:12px/1.5 Georgia;animation:su .7s .3s both',`<b style="font-size:20px">금리 ${D.y}</b><br>미 10년물 금리가 오르며 PCE ${D.p}…`)+ab('right:12px;top:60px;width:140px;font:12px/1.5 Georgia;animation:su .7s .6s both',`<b style="font-size:18px">반도체 엇갈려</b><br>삼전 ${D.s}, 하이닉스 ${D.h}`)),
-()=>P('#f4efe6','#222',ab('left:0;right:0;text-align:center;top:100px;font:900 44px/1.2 Georgia;letter-spacing:3px;text-shadow:1px 1px 0 #fff,-1px -1px 0 #0003;animation:fi 1s both',`${D.y}<br><span style="font-size:20px">10-YEAR YIELD</span><br><span style="font-size:15px;letter-spacing:1px">PCE ${D.p} · 삼전 ${D.s} · 하닉 ${D.h}</span>`)),
-()=>P('#2b2b2b','#fff',ab('left:20px;top:50px;background:#fff;color:#111;padding:12px;transform:rotate(-4deg);font:900 24px Malgun Gothic;animation:pop .5s both',`금리 ${D.y}`)+ab('left:90px;top:150px;background:#ffd23f;color:#111;padding:12px;transform:rotate(3deg);font:900 24px Malgun Gothic;animation:pop .5s .3s both',`PCE ${D.p}`)+ab('left:30px;top:250px;background:#ee4266;color:#fff;padding:12px;transform:rotate(-2deg);font:900 22px Malgun Gothic;animation:pop .5s .6s both',`삼전 ${D.s}`)+ab('left:150px;top:310px;background:#3bceac;color:#111;padding:10px;transform:rotate(5deg);font:900 20px Malgun Gothic;animation:pop .5s .9s both',`하닉 ${D.h}`)),
-()=>P('#c9a77a','#2a1a0a',ab('left:24px;top:40px;width:130px;height:150px;background:#fff;padding:8px;box-shadow:3px 3px 8px #0006;transform:rotate(-3deg);font:12px Malgun Gothic;animation:su .6s both',`<div style="height:80px;background:#ccc;margin-bottom:6px"></div>10년물 ${D.y}`)+ab('left:160px;top:90px;width:130px;height:150px;background:#fff;padding:8px;box-shadow:3px 3px 8px #0006;transform:rotate(4deg);font:12px Malgun Gothic;animation:su .6s .4s both',`<div style="height:80px;background:#aab;margin-bottom:6px"></div>PCE ${D.p}`)+ab('left:50px;top:260px;background:#fffbe0;padding:8px 14px;transform:rotate(-1deg);font:700 15px Malgun Gothic;box-shadow:2px 2px 5px #0005;animation:su .6s .8s both',`삼전 ${D.s} / 하닉 ${D.h}`)+ab('left:130px;top:20px;width:60px;height:18px;background:#fff8;transform:rotate(-8deg)')),
-()=>P('#fff9a8','#222',ab('left:24px;top:40px;font:700 22px/1.7 Malgun Gothic;transform:rotate(-2deg);animation:fl 3s infinite',`📌 10년물 ${D.y}<br>📌 PCE ${D.p}<br>📌 삼전 ${D.s}<br>📌 하닉 ${D.h}`)+ab('left:0;right:0;bottom:0;height:40px;background:#f6ee70;box-shadow:0 -4px 8px #0002'),'box-shadow:inset 0 0 40px #0002'),
-()=>P('#1f3b2f','#f4f4f0',ab('left:20px;top:44px;font:700 26px/1.7 Malgun Gothic;opacity:.92;text-shadow:0 0 2px #fff',`<div style="overflow:hidden;white-space:nowrap;width:0;animation:wd 1s steps(10) forwards">금리 ${D.y}</div><div style="overflow:hidden;white-space:nowrap;width:0;animation:wd 1s 1s steps(10) forwards">물가 ${D.p}</div><div style="overflow:hidden;white-space:nowrap;width:0;animation:wd 1s 2s steps(10) forwards">삼전 ${D.s}</div><div style="overflow:hidden;white-space:nowrap;width:0;animation:wd 1s 3s steps(10) forwards">하닉 ${D.h}</div>`),'border:8px solid #8b5a2b'),
-()=>`<div style="position:absolute;inset:0;background:#0b3d91;background-image:linear-gradient(#fff2 1px,transparent 1px),linear-gradient(90deg,#fff2 1px,transparent 1px);background-size:20px 20px;color:#fff"><svg viewBox="0 0 320 400" width="320" height="400"><rect x="40" y="90" width="240" height="160" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="800" stroke-dashoffset="800" style="animation:dr 1.6s forwards"/>${T(160,60,'BLUEPRINT · 금리 '+D.y,'#fff',16,'middle')}${T(60,150,'10Y '+D.y,'#fff',16)}${T(60,185,'PCE '+D.p,'#fff',16)}${T(60,220,'삼전 '+D.s+' / 하닉 '+D.h,'#fff',13)}${T(160,300,'SCALE 1:1  REV.A','#9bf',12,'middle')}</svg></div>`
-];
-// ---------- G4 3D/HUD
-const iso=(x,y,h,c,dl)=>`<div class="abs" style="left:${x}px;top:${y}px;width:60px;height:60px;transform:rotateX(60deg) rotateZ(45deg);animation:fi .3s ${dl}s both"><div style="position:absolute;inset:0;background:${c};box-shadow:-${h}px ${h}px 0 #0007;animation:su .8s ${dl}s both"></div></div>`;
-const TECH=[
-()=>P('#0f1b2e','#fff',`${iso(40,230,40,'#ff4d4f',0)}${iso(110,210,28,'#ff9f43',.3)}${iso(180,230,20,'#ff6b6b',.6)}${iso(240,250,10,'#4a90ff',.9)}`+ab('left:14px;top:20px;font:700 15px/1.5 Malgun Gothic',`아이소메트릭 · 10Y ${D.y} · PCE ${D.p}<br>삼전 ${D.s} / 하닉 ${D.h}`)),
-()=>P('linear-gradient(135deg,#6a11cb,#2575fc)','#fff',ab('left:60px;top:300px;width:100px;height:100px;border-radius:50%;background:#ff5fa2aa;animation:fl 4s infinite')+ab('left:24px;top:60px;right:24px;padding:20px;background:#fff3;backdrop-filter:blur(10px);border:1px solid #fff6;border-radius:16px;animation:su .7s both',`<div style="font-size:15px;opacity:.8">GLASS</div><div style="font:900 40px Arial">${D.y}</div>${rows('#fff','#fff',15)}`)),
-()=>P('#02060d','#0ff',ab('left:14px;top:20px;right:14px;bottom:20px;border:1px solid #0ff;box-shadow:0 0 12px #0ff,inset 0 0 12px #0ff4;padding:16px;font:700 16px/1.7 Consolas,monospace;text-shadow:0 0 6px #0ff',`<span style="animation:bl 1s infinite">● LIVE</span><br><br>10Y&nbsp; ${D.y}<br>PCE&nbsp; ${D.p}<br>SEC&nbsp; ${D.s}<br>HYX&nbsp; ${D.h}<div style="margin-top:30px;height:6px;background:#0ff3"><div style="height:6px;background:#0ff;transform-origin:left;animation:gx 2s infinite"></div></div>`)),
-()=>P('#081018','#8df',[0,1,2,3].map(i=>ab(`left:${20+i%2*140}px;top:${50+((i/2)|0)*150+i%2*30}px;width:125px;height:120px;border:1px solid #8df8;background:#8df1;padding:10px;font:12px Malgun Gothic;animation:fi .5s ${i*.3}s both,fl ${3+i*.4}s infinite;transform:perspective(400px) rotateY(${i%2?-15:15}deg)`,`<b style="font-size:20px;color:#fff">${[D.y,D.p,D.s,D.h][i]}</b><br>${['10년물','PCE','삼전','하이닉스'][i]}`)).join('')),
-()=>P('#0c0c0c','#3f3',ab('left:14px;top:20px;right:14px;font:14px/1.7 Consolas,monospace',`<div style="color:#8f8">$ rates --today</div><div style="animation:fi .1s .8s both">10y_yield = ${D.y}</div><div style="animation:fi .1s 1.3s both">pce = ${D.p}</div><div style="animation:fi .1s 1.8s both">005930 ${D.s}</div><div style="animation:fi .1s 2.3s both">000660 ${D.h}</div><div style="animation:bl 1s infinite">█</div>`)),
-()=>`<div style="position:absolute;inset:0;background:#001a0d"><svg viewBox="0 0 320 400" width="320" height="400">${[40,80,120].map(r=>`<circle cx="160" cy="200" r="${r}" fill="none" stroke="#0f6"/>`).join('')}<g style="transform-origin:160px 200px;animation:sp 3s linear infinite"><path d="M160 200 L160 80 A120 120 0 0 1 250 120 Z" fill="#0f64"/></g>${[[200,140,D.y],[110,170,D.p],[220,250,D.s],[120,260,D.h]].map((r,i)=>`<circle cx="${r[0]}" cy="${r[1]}" r="5" fill="#0f6" style="animation:bl 1.5s ${i*.4}s infinite"/>`+T(r[0]+8,r[1]+4,r[2],'#8fc',12)).join('')}${T(160,370,'RADAR SCAN','#0f6',14,'middle')}</svg></div>`,
-()=>`<div style="position:absolute;inset:0;background:#dde8ee"><svg viewBox="0 0 320 400" width="320" height="400"><path d="M30 120 L120 60 L220 90 L290 180 L250 300 L130 340 L50 260Z" fill="#b9cfdc" stroke="#789"/>${[[110,120,D.y,'#e33'],[200,150,D.p,'#f90'],[150,240,D.s,'#e33'],[220,260,D.h,'#36f']].map((r,i)=>`<g style="animation:su .5s ${i*.4}s both"><path d="M${r[0]} ${r[1]} l-8 -22 a10 10 0 1 1 16 0z" fill="${r[3]}"/>${T(r[0],r[1]+16,r[2],'#223',12,'middle')}</g>`).join('')}${T(16,30,'지도 핀 · 오늘의 4곳','#223',16)}</svg></div>`,
-()=>`<div style="position:absolute;inset:0;background:#10151f"><svg viewBox="0 0 320 400" width="320" height="400"><line x1="40" y1="40" x2="40" y2="360" stroke="#456" stroke-width="3"/>${[['09:00','10년물 '+D.y],['11:00','PCE '+D.p],['13:30','삼전 '+D.s],['15:30','하닉 '+D.h]].map((r,i)=>`<g style="animation:sl .5s ${i*.4}s both"><circle cx="40" cy="${70+i*85}" r="8" fill="#ffd166"/>${T(62,75+i*85,r[0],'#ffd166',13)}${T(62,98+i*85,r[1],'#fff',17)}</g>`).join('')}</svg></div>`,
-()=>P('#111','#fff',ab('left:0;top:0;width:160px;bottom:0;background:#3a1010;padding:24px 12px;animation:sl .6s both',`<div style="font-size:12px;opacity:.7">어제</div><div style="font:900 30px Arial">${D.y}</div><div>10년물</div>`)+ab('right:0;top:0;width:160px;bottom:0;background:#10253a;padding:24px 12px;animation:su .6s .3s both',`<div style="font-size:12px;opacity:.7">오늘</div><div style="font:900 30px Arial;color:#8cf">${D.h}</div><div>하이닉스</div>`)+ab('left:140px;top:170px;width:40px;height:40px;border-radius:50%;background:#ffd166;color:#111;font:900 15px Arial;text-align:center;line-height:40px;animation:pu 1.2s infinite','VS')),
-()=>P('#1b1f2b','#fff',[3,2,1,0].map(i=>ab(`left:${30+i*14}px;top:${60+i*30}px;width:230px;height:200px;background:${['#ff4d4f','#ff9f43','#ffd166','#4a90ff'][i]};color:#111;border-radius:14px;padding:16px;box-shadow:0 8px 16px #0008;animation:su .6s ${(3-i)*.35}s both;font:900 22px Malgun Gothic`,[D.y+' 10년물',D.p+' PCE',D.s+' 삼전',D.h+' 하닉'][i])).join(''))
-];
-// ---------- G5 kinetic
-const KI=[
-()=>P('#111','#fff',ab('left:0;right:0;top:0;bottom:0;display:flex;flex-wrap:wrap;gap:6px;align-content:center;justify-content:center;padding:20px;font:900 30px Malgun Gothic',['금리','5.03%','찍고','물가도','3.8%','삼전만','웃었다'].map((w,i)=>`<span style="animation:pop .4s ${i*.35}s both;${/%|웃/.test(w)?'color:#ffd23f':''}">${w}</span>`).join(''))),
-()=>P('#e8423b','#fff',ab('left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center',`<div style="font:900 72px Arial">${count(5.03)}</div><div style="font:700 20px Malgun Gothic">10년물 금리</div>`)),
-()=>P('#000','#fff',ab('left:0;right:0;top:120px;background:#d00;padding:10px;font:900 20px Malgun Gothic;animation:sl .4s both','BREAKING')+ab('left:0;right:0;top:190px;background:#fff;color:#000;overflow:hidden;white-space:nowrap;padding:10px 0;font:900 22px Malgun Gothic',`<div style="animation:tk 6s linear infinite">10년물 ${D.y} ▲ PCE ${D.p} ▲ 삼전 ${D.s} ▲ 하닉 ${D.h} ▼</div>`)),
-()=>P('#f7f3e8','#222',ab('left:50px;top:110px;border:6px solid #d00;color:#d00;padding:12px 18px;font:900 40px Malgun Gothic;animation:st .6s both','확인 필요')+ab('left:40px;top:260px;right:40px;font:700 16px Malgun Gothic;line-height:1.6',`<span style="background:#222;color:#fff;padding:2px 8px;border-radius:12px">NEW</span> 10Y ${D.y} · PCE ${D.p}`)),
-()=>P('#fff','#111',ab('left:24px;top:50px;font:700 22px/2.2 Malgun Gothic',['금리 '+D.y+' 확인','PCE '+D.p+' 확인','삼전 '+D.s+' 체크','하닉 '+D.h+' 주의'].map((t,i)=>`<div style="animation:su .4s ${i*.5}s both"><span style="color:${i<3?'#1a9':'#d33'};font-size:26px">${i<3?'✔':'⚠'}</span> ${t}</div>`).join(''))),
-()=>P('#14141c','#fff',ab('left:0;top:0;bottom:0;width:50%;background:#7a1f1f;display:flex;flex-direction:column;align-items:center;justify-content:center;animation:sl .5s both',`<div style="font:900 34px Arial">삼전</div><div style="font:900 30px Arial">${D.s}</div>`)+ab('right:0;top:0;bottom:0;width:50%;background:#1f3a7a;display:flex;flex-direction:column;align-items:center;justify-content:center;animation:su .5s .2s both',`<div style="font:900 34px Arial">하닉</div><div style="font:900 30px Arial;color:#8cf">${D.h}</div>`)+ab('left:130px;top:170px;width:60px;height:60px;border-radius:50%;background:#ffd23f;color:#000;font:900 24px Arial;text-align:center;line-height:60px;animation:pop .6s .6s both','VS')),
-()=>P('#fdf6e3','#333',ab('left:20px;top:30px;font:900 100px Georgia;color:#e8423b;line-height:1','“')+ab('left:26px;top:130px;right:26px;font:900 26px/1.5 Georgia,Malgun Gothic;animation:fi 1.2s .3s both',`금리가 ${D.y}면<br>물가 ${D.p}는<br>그냥 숫자가 아니다`)+ab('right:26px;bottom:40px;font:14px Georgia;color:#777','— 오늘의 한 줄')),
-()=>P('#12263a','#fff',ab('left:16px;top:60px;max-width:230px;background:#2f4d6b;padding:12px;border-radius:12px;font:700 17px Malgun Gothic;animation:su .5s both','Q. 금리 5.03%면 주식은?')+ab('right:16px;top:170px;max-width:230px;background:#ffd23f;color:#111;padding:12px;border-radius:12px;font:700 17px/1.5 Malgun Gothic;animation:su .5s 1s both',`A. 삼전 ${D.s}, 하닉 ${D.h}<br>갈립니다`)),
-()=>P('#080808','#fff',ab('left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font:900 140px Arial;animation:pu 1s infinite','<span data-cd="1">3</span>')+ab('left:0;right:0;bottom:60px;text-align:center;font:700 18px Malgun Gothic',`금리 ${D.y} · PCE ${D.p}`)),
-()=>P('#1a1a1a','#eee',ab('left:16px;right:16px;top:50px;border:1px dashed #888;padding:12px;font:12px/1.6 Malgun Gothic;animation:fi .6s both','⚠ 본 영상은 투자 권유가 아닙니다. 판단과 책임은 본인에게 있습니다.')+ab('left:16px;right:16px;top:150px;background:#2b2b2b;border-radius:10px;padding:12px;font:13px/1.6 Malgun Gothic;animation:su .6s .6s both',`📌 <b>고정댓글</b><br>10년물 ${D.y} · PCE ${D.p}<br>삼전 ${D.s} · 하닉 ${D.h}<br>출처는 설명란 확인`))
-];
-const GROUPS=[['뉴스·방송국 스킨',NEWS.map((n,i)=>[n[0],()=>news(i)])],['차트·데이터 시각화',['ECharts 라인','D3 플로우','히트맵','워터폴','불릿','스파크라인','레이더','산점도','게이지','수익률 곡선'].map((n,i)=>[n,CH[i]])],
-['다큐·에디토리얼·손그림',['NYT 형광펜','MarkerSwipe','Rough 손그림','신문 지면','인쇄 활자','콜라주','스크랩북','포스트잇','칠판','청사진'].map((n,i)=>[n,ED[i]])],
-['3D·HUD·모던 테크',['아이소메트릭','글래스모피즘','네온 HUD','마이너리티 리포트','다크 터미널','레이더 스캔','지도 핀','타임라인','분할 비교','카드 스택'].map((n,i)=>[n,TECH[i]])],
-['키네틱 타이포·강조 자막',['어절 팝업','빅넘버 카운트업','속보 티커','배지·스탬프','체크리스트','VS 대결','인용구','Q&A','카운트다운','면책·고정댓글'].map((n,i)=>[n,KI[i]])]];
-const ALL=[];GROUPS.forEach((g,gi)=>g[1].forEach((s,si)=>ALL.push({id:'S'+String(gi*10+si+1).padStart(2,'0'),g:gi,name:s[0],r:s[1]})));
-const liked=new Set(JSON.parse(localStorage.getItem('atlas50')||'[]'));
-function fx(root){root.querySelectorAll('[data-cnt]').forEach(e=>{const to=+e.dataset.cnt,d=+e.dataset.dec,t0=performance.now(),du=+e.dataset.dur;(function f(t){const k=Math.min(1,(t-t0)/du);e.textContent=(to*k).toFixed(d)+e.dataset.suf;if(k<1)requestAnimationFrame(f)})(t0)});
- root.querySelectorAll('[data-cd]').forEach(e=>{let n=3;e.textContent=n;const iv=setInterval(()=>{if(!e.isConnected)return clearInterval(iv);n=n<=0?3:n-1;e.textContent=n},1000)})}
-let F='all';
-function draw(){const g=document.getElementById('grid');g.innerHTML='';ALL.forEach((s,i)=>{const c=document.createElement('div');c.className='card';c.dataset.g=s.g;c.dataset.i=i;
- c.innerHTML=`<div class="cap"><span><b>${s.id}</b>${s.name}</span><button class="like ${liked.has(s.id)?'on':''}" data-id="${s.id}">★</button></div><div class="stage"></div>`;
- g.appendChild(c)});play();filter(F)}
-function play(){document.querySelectorAll('.card').forEach(c=>{const s=ALL[c.dataset.i],st=c.querySelector('.stage');st.innerHTML=s.r();fx(st)})}
-function filter(f){F=f;document.querySelectorAll('.card').forEach(c=>c.style.display=(f=='all'||+c.dataset.g==f)?'':'none');document.querySelectorAll('#filters button').forEach(b=>b.classList.toggle('on',b.dataset.f==f))}
-const fb=document.getElementById('filters');[['all','전체 50'],[0,'S01~10'],[1,'S11~20'],[2,'S21~30'],[3,'S31~40'],[4,'S41~50']].forEach(([f,t])=>{const b=document.createElement('button');b.dataset.f=f;b.textContent=t;b.onclick=()=>filter(f);fb.appendChild(b)});
-document.getElementById('replay').onclick=play;
-function upd(){document.getElementById('cnt').textContent=liked.size;localStorage.setItem('atlas50',JSON.stringify([...liked]))}
-document.getElementById('export').onclick=()=>{const t=[...liked].sort().join(', ')||'(선택 없음)';navigator.clipboard&&navigator.clipboard.writeText(t).catch(()=>{});document.getElementById('msg').textContent='선택: '+t;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify([...liked].sort())],{type:'application/json'}));a.download='style_atlas_50_liked.json';a.click()};
-document.getElementById('grid').onclick=e=>{const l=e.target.closest('.like');if(l){const id=l.dataset.id;liked.has(id)?liked.delete(id):liked.add(id);l.classList.toggle('on');upd();return}
- const st=e.target.closest('.stage');if(st){const s=ALL[st.parentNode.dataset.i];document.getElementById('mcap').textContent=s.id+' · '+s.name;const mb=document.getElementById('mbox');mb.innerHTML=s.r();fx(mb);document.getElementById('modal').classList.add('show')}};
-document.getElementById('modal').onclick=()=>document.getElementById('modal').classList.remove('show');
-document.addEventListener('keydown',e=>{if(e.key=='Escape')document.getElementById('modal').classList.remove('show')});
-draw();upd();
+const ease=p=>1-Math.pow(1-p,3), lin=p=>p, $=(s,r=document)=>r.querySelector(s);
+class TK{constructor(){this.dead=false;this.ts=[]}
+ tw(ms,f,delay=0,lp=false){const st=performance.now()+delay;const step=t=>{if(this.dead)return;const q=Math.max(0,Math.min(1,(t-st)/ms));f(lp?q:ease(q),q);if(q<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
+ at(ms,f){this.ts.push(setTimeout(()=>{if(!this.dead)f()},ms))}
+ kill(){this.dead=true;this.ts.forEach(clearTimeout)}}
+const svg=i=>`<svg viewBox="0 0 270 402">${i}</svg>`;
+const set=(m,sel,o)=>{const e=$(sel,m);if(e)for(const k in o)e.setAttribute(k,o[k]);return e};
+const draw=(e,p)=>{const L=e.getTotalLength();e.style.strokeDasharray=L;e.style.strokeDashoffset=L*(1-p)};
+const ph=(n,x='')=>`<img class="ph" src="assets/${n}" style="${x}">`;
+function bars(m,T,data,hi,title,src,base=3.9,k=900){
+ m.innerHTML=`<div class=ttl>${title}</div>`+svg(data.map((d,i)=>`<rect id=b${i} x="${24+i*46}" y="340" width="34" height="0" fill="${i==hi?'#cc0000':'#5b7bb3'}"/><text id=t${i} x="${41+i*46}" y="330" fill="#fff" font-size="13" font-weight="800" text-anchor="middle" opacity="0">${d[1]}</text><text x="${41+i*46}" y="360" fill="#aab8d4" font-size="11" text-anchor="middle">${d[0]}</text>`).join(''))+`<div class=src2>${src}</div>`;
+ data.forEach((d,i)=>T.tw(700,p=>{const h=(d[1]-base)*k*p;set(m,'#b'+i,{y:340-h,height:h});set(m,'#t'+i,{y:334-h,opacity:p})},i*160));}
+function count(el,to,dec,pre,suf,T,ms=1200,delay=0){T.tw(ms,p=>{el.textContent=pre+(to*p).toFixed(dec)+suf},delay)}
+function box(w,d,h,c,x,z){ // 3D 박스
+ const sh=(f)=>`background:${c};filter:brightness(${f})`;
+ return `<div class="bx" style="width:${w}px;height:${h}px;left:${x}px;top:${-h}px;transform:translateZ(${z}px);transform-origin:50% 100%">
+ <div style="width:${w}px;height:${h}px;transform:translateZ(${d/2}px);${sh(1)}"></div>
+ <div style="width:${w}px;height:${h}px;transform:translateZ(${-d/2}px) rotateY(180deg);${sh(.6)}"></div>
+ <div style="width:${d}px;height:${h}px;left:${(w-d)/2}px;transform:rotateY(90deg) translateZ(${w/2}px);${sh(.8)}"></div>
+ <div style="width:${d}px;height:${h}px;left:${(w-d)/2}px;transform:rotateY(-90deg) translateZ(${w/2}px);${sh(.7)}"></div>
+ <div style="width:${w}px;height:${d}px;top:${(h-d)/2}px;transform:rotateX(90deg) translateZ(${h/2}px);${sh(1.25)}"></div></div>`}
+function scene(m,T,html,ry0=-30,spin=true){
+ m.innerHTML=`<div class=p3><div class=sc id=sc>${html}</div></div>`;const sc=$('#sc',m);
+ T.tw(5600,(p,q)=>{sc.style.transform=`rotateX(-22deg) rotateY(${ry0+(spin?q*60:0)}deg)`},0,true);return sc}
+const PH=['capitol.jpg','nyse_a.jpg','nyse_b.jpg','treasury.jpg'];
+
+/* ============ 카드 정의: 실제 부품명·파일명 (news_tech_inventory_20261226.md) ============ */
+const R='studio/fusion/remotion/src/components/';
+const C=[];const add=(o)=>C.push(o);
+/* ----- 차트 ----- */
+add({cat:'chart',nm:'ECharts SSR',f:'studio/fusion/remotion/src/components/echartsSsr.tsx',st:'재현',hd:'컷당 1포인트 · 축 눈금 없음',tk:'미 10년물 금리 한 주 4.12 → 4.03% · 컷당 1포인트 차트',
+ run(m,T){bars(m,T,[['월',4.12],['화',4.08],['수',4.05],['목',4.01],['금',4.03]],4,'미 10년물, 한 주 흐름','출처: FRED (예시)')}});
+add({cat:'chart',nm:'ECharts v2 정적 변형(Bloomberg 팔레트)',f:'studio/charts/echarts_v2.py · tools/vendor/echarts.min.js',st:'재현',hd:'Bloomberg 절제 팔레트 · 출처 필수',tk:'ECharts v2 정적 차트 — 시안·썸네일·정적 컷용',
+ run(m,T){const pts=[4.2,4.15,4.18,4.1,4.06,4.09,4.03];const P=pts.map((v,i)=>[20+i*38,300-(v-3.95)*700]);
+  m.style.background='#f4f1ea';m.innerHTML=`<div class=ttl style="color:#1b2a41">미 10년물 금리 추이</div>`+svg(`<path id=ar fill="#1b2a4122" d="M${P.map(p=>p.join(',')).join('L')}L248,330L20,330Z" opacity=0 /><path id=ln fill=none stroke="#1b2a41" stroke-width=3 d="M${P.map(p=>p.join(',')).join('L')}"/><circle id=dt r=6 fill="#b3202a" cx=${P[6][0]} cy=${P[6][1]} opacity=0 /><text id=lb x=${P[6][0]-40} y=${P[6][1]-14} fill="#b3202a" font-weight=800 font-size=15 opacity=0>4.03%</text><line x1=20 y1=330 x2=250 y2=330 stroke="#1b2a4155"/>`)+`<div class=src2 style="color:#556">출처: 연준·FRED (필수 표기)</div>`;
+  const ln=$('#ln',m);T.tw(1600,p=>{draw(ln,p);set(m,'#ar',{opacity:p*.8});set(m,'#dt',{opacity:p>.95?1:0});set(m,'#lb',{opacity:p>.95?1:0})})}});
+[['cliff_line','절벽형 선','variant_charts.py · cliff_line'],['impact_treemap','영향 트리맵','impact_treemap'],['pressure_ring','압력 링','pressure_ring'],['timeline_pin','타임라인 핀','timeline_pin'],['waterfall_drop','워터폴 낙폭','waterfall_drop']].forEach(([n,t,s])=>
+ add({cat:'chart',nm:'변형 차트 5종 — '+t+' (SVG 800×600)',f:'studio/charts/variant_charts.py · assets/variant_charts_samples/'+n+'.png',st:'재사용',hd:t+' · 변형 차트',tk:'변형 차트 5종 순수 SVG · '+s,
+  run(m,T){m.style.background='#fff';m.innerHTML=`<div class=ttl style="color:#0a1a33">${t}</div><img src="assets/${n}.png" class=abs style="left:5px;top:60px;width:260px;clip-path:inset(0 100% 0 0)">`;const im=$('img',m);T.tw(1600,p=>{im.style.clipPath=`inset(0 ${100-p*100}% 0 0)`});}}));
+add({cat:'chart',nm:'NewsDataViz · gauge (상승 델타)',f:R+'NewsDataViz.tsx',st:'재현',hd:'금리 상승 델타 게이지',tk:'NewsDataViz gauge — 전일 대비 상승폭',
+ run(m,T){m.innerHTML=`<div class=ttl>전일 대비 금리 변화</div>`+svg(`<path d="M35,260A100,100 0 0 1 235,260" fill=none stroke="#26385f" stroke-width=24 /><path id=ga d="M35,260A100,100 0 0 1 235,260" fill=none stroke="#cc0000" stroke-width=24 /><line id=nd x1=135 y1=260 x2=135 y2=180 stroke=#fff stroke-width=4 style="transform-origin:135px 260px"/><circle cx=135 cy=260 r=8 fill=#fff /><text id=gv x=135 y=310 text-anchor=middle fill=#fff font-size=34 font-weight=900>+0.00</text><text x=135 y=335 text-anchor=middle fill=#aab8d4 font-size=12>%p</text>`);
+  const g=$('#ga',m);T.tw(1800,p=>{draw(g,p*.72);$('#nd',m).style.transform=`rotate(${-90+p*.72*180}deg)`;$('#gv',m).textContent='+'+(0.18*p).toFixed(2)})}});
+add({cat:'chart',nm:'NewsDataViz · area (일별 선+핀)',f:R+'NewsDataViz.tsx',st:'재현',hd:'일별 추이 + 핀 라벨',tk:'NewsDataViz area — 고점에 핀 고정',
+ run(m,T){const v=[30,60,45,90,70,130,110,170,150,200];const P=v.map((y,i)=>[15+i*27,300-y]);const d='M'+P.map(p=>p.join(',')).join('L');
+  m.innerHTML=`<div class=ttl>일별 상승 추이</div>`+svg(`<path id=ar d="${d}L258,320L15,320Z" fill="#cc000033" opacity=0 /><path id=ln d="${d}" fill=none stroke=#ff5252 stroke-width=3 /><g id=pin opacity=0><line x1=258 y1=100 x2=258 y2=60 stroke=#ffd23f /><rect x=198 y=36 width=70 height=24 rx=4 fill=#ffd23f /><text x=233 y=53 text-anchor=middle font-weight=800 font-size=13 fill=#111>최고 4.12%</text><circle cx=258 cy=100 r=5 fill=#ffd23f /></g>`);
+  T.tw(1700,p=>{draw($('#ln',m),p);set(m,'#ar',{opacity:p})});T.tw(500,p=>set(m,'#pin',{opacity:p}),1800)}});
+add({cat:'chart',nm:'NewsDataViz · weekly (주간 막대)',f:R+'NewsDataViz.tsx',st:'재현',hd:'주간 막대 비교',tk:'NewsDataViz weekly — 마지막 주 강조',
+ run(m,T){bars(m,T,[['1주',3.95],['2주',4.02],['3주',4.08],['4주',4.05],['금주',4.12]],4,'주간 평균 금리','출처: FRED (예시)',3.9,1100)}});
+add({cat:'chart',nm:'NewsDataViz · curve (수익률 곡선)',f:R+'NewsDataViz.tsx',st:'재현',hd:'수익률 곡선',tk:'NewsDataViz curve — 만기별 금리',
+ run(m,T){const x=['2Y','5Y','10Y','30Y'];const P=[[35,250],[95,215],[165,190],[235,170]];
+  m.innerHTML=`<div class=ttl>만기별 수익률 곡선</div>`+svg(`<path id=ln d="M35,250C70,225 130,200 165,190S215,175 235,170" fill=none stroke=#ffd23f stroke-width=3 />`+P.map((p,i)=>`<circle id=c${i} cx=${p[0]} cy=${p[1]} r=6 fill=#cc0000 opacity=0 /><text x=${p[0]} y=330 fill=#aab8d4 font-size=12 text-anchor=middle>${x[i]}</text>`).join(''));
+  T.tw(1600,p=>{draw($('#ln',m),p);P.forEach((q,i)=>set(m,'#c'+i,{opacity:p>(i+.5)/4?1:0}))})}});
+add({cat:'chart',nm:'StoryGenNewsChart (컷당 1차트)',f:R+'StoryGenNewsChart.tsx',st:'재현',hd:'컷당 1차트 · 값 라벨 · 출처',tk:'StoryGenNewsChart — 축 숫자 없이 값 라벨만',
+ run(m,T){m.innerHTML=`<div class=ttl>두 금리, 격차가 좁아졌다</div>`+svg(`<rect id=a x=50 y=330 width=60 height=0 fill=#5b7bb3 /><rect id=b x=160 y=330 width=60 height=0 fill=#cc0000 /><text id=ta x=80 y=0 text-anchor=middle fill=#fff font-weight=800 font-size=18 opacity=0>4.5%</text><text id=tb x=190 y=0 text-anchor=middle fill=#fff font-weight=800 font-size=18 opacity=0>4.03%</text><text x=80 y=355 fill=#aab8d4 font-size=12 text-anchor=middle>기준금리</text><text x=190 y=355 fill=#aab8d4 font-size=12 text-anchor=middle>10년물</text>`)+`<div class=src2>출처: 연준 (필수)</div>`;
+  T.tw(900,p=>{set(m,'#a',{y:330-220*p,height:220*p});set(m,'#ta',{y:322-220*p,opacity:p})});T.tw(900,p=>{set(m,'#b',{y:330-170*p,height:170*p});set(m,'#tb',{y:322-170*p,opacity:p})},500)}});
+add({cat:'chart',nm:'RealChartPanel (실측 차트 패널)',f:R+'RealChartPanel.tsx',st:'재현·미검증',hd:'실데이터 패널 (머리말 설명 없음)',tk:'RealChartPanel — 실측 데이터 패널(추정 재현)',
+ run(m,T){const o=Array.from({length:14},(_,i)=>[18+i*17,180+Math.sin(i*1.1)*50+i*-4]);
+  m.innerHTML=`<div class=ttl>실측 패널 (추정 재현)</div>`+svg(`<rect x=10 y=50 width=250 height=300 rx=6 fill=#12264a stroke=#2d4678 />`+[100,150,200,250,300].map(y=>`<line x1=10 y1=${y} x2=260 y2=${y} stroke=#2d4678 />`).join('')+o.map((p,i)=>`<g id=k${i} opacity=0><line x1=${p[0]+6} x2=${p[0]+6} y1=${p[1]-28} y2=${p[1]+28} stroke=#aab8d4 /><rect x=${p[0]} y=${p[1]-14} width=12 height=28 fill="${i%3?'#ff5252':'#5ec26a'}" /></g>`).join(''));
+  o.forEach((p,i)=>T.at(i*130,()=>set(m,'#k'+i,{opacity:1})))}});
+add({cat:'chart',nm:'GraphLine (우하향 선 드로잉)',f:R+'GraphLine.tsx',st:'재현',hd:'하락 추이 · 머리점 추적',tk:'GraphLine — 선이 그려지며 머리점이 따라간다',
+ run(m,T){const d='M20,90C60,100 80,150 120,160S170,230 200,250S240,300 255,320';
+  m.innerHTML=`<div class=ttl>우하향 — 3개월 연속 하락</div>`+svg(`<path id=ln d="${d}" fill=none stroke=#ff5252 stroke-width=4 /><circle id=hd r=9 fill=#fff stroke=#cc0000 stroke-width=4 />`);
+  const ln=$('#ln',m);const L=ln.getTotalLength();T.tw(2800,p=>{draw(ln,p);const q=ln.getPointAtLength(L*p);set(m,'#hd',{cx:q.x,cy:q.y})},0,false)}});
+add({cat:'chart',nm:'TimelinePanel (사건 경과)',f:R+'TimelinePanel.tsx',st:'재현·미검증',hd:'타임라인 · 사건 경과',tk:'TimelinePanel — 사건을 핀으로 순서대로',
+ run(m,T){const ev=[['12/19','일본 금리 인상'],['12/22','미 국채 매도'],['12/24','10년물 4.03%'],['12/26','코스피 반응']];
+  m.innerHTML=`<div class=ttl>사건 경과</div><div class=abs id=ln style="left:42px;top:60px;width:3px;height:0;background:#ffd23f"></div>`+ev.map((e,i)=>`<div class=abs id=e${i} style="left:30px;top:${70+i*80}px;opacity:0;transition:.4s;transform:translateX(-14px)"><span style="display:inline-block;width:26px;height:26px;border-radius:50%;background:#cc0000;border:3px solid #fff;vertical-align:middle"></span><span style="margin-left:12px;vertical-align:middle"><b class=yel>${e[0]}</b><br><span style="margin-left:0">${e[1]}</span></span></div>`).join('');
+  T.tw(2400,p=>$('#ln',m).style.height=270*p+'px',0,true);ev.forEach((e,i)=>T.at(300+i*600,()=>{const el=$('#e'+i,m);el.style.opacity=1;el.style.transform='none'}))}});
+add({cat:'layout',nm:'CompareTable (비교표)',f:R+'CompareTable.tsx',st:'재현·미검증',hd:'전·후 비교표',tk:'CompareTable — 행이 순서대로 들어오고 승자 칸 강조',
+ run(m,T){const r=[['항목','전','후'],['10년물','4.20%','4.03%'],['달러','1,480','1,462'],['나스닥','-1.2%','+0.8%']];
+  m.innerHTML=`<div class=ttl>전 vs 후</div><div class=abs style="left:10px;right:10px;top:70px">`+r.map((x,i)=>`<div id=r${i} style="display:grid;grid-template-columns:1.2fr 1fr 1fr;padding:12px 8px;margin-bottom:6px;border-radius:4px;background:${i?'#12264a':'#cc0000'};opacity:0;transform:translateY(14px);transition:.4s;font-weight:${i?600:800}"><span>${x[0]}</span><span>${x[1]}</span><span class="${i?'yel':''}">${x[2]}</span></div>`).join('')+'</div>';
+  r.forEach((x,i)=>T.at(i*500,()=>{const e=$('#r'+i,m);e.style.opacity=1;e.style.transform='none'}))}});
+add({cat:'layout',nm:'SplitCompare (A vs B 분할)',f:R+'SplitCompare.tsx',st:'재현·미검증',hd:'A vs B 분할 비교',tk:'SplitCompare — 가운데 구분선이 밀리며 좌우 공개',
+ run(m,T){m.innerHTML=`<div class=abs style="inset:0;background:#12264a"><div class=abs style="left:0;right:0;top:60px;text-align:center"><div style="font-size:12px;color:#aab8d4">A · 금리 인하</div><div id=a style="font-size:52px;font-weight:900;color:#5ec26a">↑</div><div>주가 상승</div></div></div><div id=bb class=abs style="inset:0;background:#3a0f14;clip-path:inset(0 0 0 100%)"><div class=abs style="left:0;right:0;top:60px;text-align:center"><div style="font-size:12px;color:#ffb0b0">B · 금리 동결</div><div style="font-size:52px;font-weight:900;color:#ff5252">↓</div><div>주가 하락</div></div></div><div id=dv class=abs style="top:0;bottom:0;width:4px;background:#fff;left:100%"></div><div class=ttl style="top:auto;bottom:16px;text-align:center">A vs B</div>`;
+  T.tw(1800,p=>{const x=100-p*50;$('#bb',m).style.clipPath=`inset(0 0 0 ${x}%)`;$('#dv',m).style.left=x+'%'})}});
+add({cat:'layout',nm:'Diagram (구조·흐름 다이어그램)',f:R+'Diagram.tsx',st:'재현·미검증',hd:'구조·흐름 설명',tk:'Diagram — 노드와 화살표가 순서대로 연결',
+ run(m,T){const n=[['일본\n금리 인상',135,80],['엔캐리\n청산',135,190],['미 국채\n매도',135,300]];
+  m.innerHTML=`<div class=ttl>왜 미 국채가 팔리나</div>`+svg(`<defs><marker id=ah markerWidth=8 markerHeight=8 refX=4 refY=4 orient=auto><path d="M0,0L8,4L0,8Z" fill=#ffd23f /></marker></defs><line id=l0 x1=135 y1=108 x2=135 y2=160 stroke=#ffd23f stroke-width=3 marker-end="url(#ah)" /><line id=l1 x1=135 y1=218 x2=135 y2=270 stroke=#ffd23f stroke-width=3 marker-end="url(#ah)" />`+n.map((x,i)=>`<g id=n${i} opacity=0><rect x=70 y=${x[2]-28} width=130 height=56 rx=8 fill=#12264a stroke=#cc0000 stroke-width=2 /><text x=135 y=${x[2]-4} text-anchor=middle fill=#fff font-size=13 font-weight=700>${x[0].split('\n')[0]}</text><text x=135 y=${x[2]+14} text-anchor=middle fill=#fff font-size=13 font-weight=700>${x[0].split('\n')[1]}</text></g>`).join(''));
+  [0,1,2].forEach(i=>T.at(i*800,()=>set(m,'#n'+i,{opacity:1})));[0,1].forEach(i=>T.tw(500,p=>draw($('#l'+i,m),p),500+i*800))}});
+add({cat:'chart',nm:'NewsStatRow (숫자 스탯 행 · 카운트업)',f:R+'NewsStatRow.tsx',st:'재현·미검증',hd:'핵심 수치 3개 카운트업',tk:'NewsStatRow — 핵심 수치가 올라가며 멈춘다',
+ run(m,T){const s=[['10년물',4.03,2,'','%'],['달러/원',1462,0,'',''],['코스피',2.4,1,'+','%']];
+  m.innerHTML=`<div class=ttl>오늘의 숫자</div>`+s.map((x,i)=>`<div class=abs style="left:14px;right:14px;top:${70+i*105}px;background:#12264a;border-left:5px solid #cc0000;padding:12px 14px"><div style="font-size:12px;color:#aab8d4">${x[0]}</div><div id=s${i} style="font-size:40px;font-weight:900">0</div></div>`).join('');
+  s.forEach((x,i)=>count($('#s'+i,m),x[1],x[2],x[3],x[4],T,1300,i*350))}});
+add({cat:'chart',nm:'chart_animator.py · bars (matplotlib 1920×1080)',f:'stats_longform/chart_animator.py',st:'재현',hd:'롱폼 통계 · 막대 (16:9 → 9:16 수정 필요)',tk:'chart_animator bars — 롱폼용 1920×1080, 쇼츠는 수정 필요',
+ run(m,T){m.innerHTML=`<div class=ttl>16:9 프레임을 9:16에 레터박스</div><div class=abs id=ca style="left:0;right:0;top:110px;height:152px;background:#fff"></div>`;
+  const b=$('#ca',m);const d=[60,90,45,120,100];b.innerHTML=`<svg viewBox="0 0 270 152" style="position:absolute;inset:0;width:270px;height:152px">${d.map((v,i)=>`<rect id=q${i} x=${20+i*46} y=140 width=32 height=0 fill="#2b6cb0"/>`).join('')}</svg>`;
+  d.forEach((v,i)=>T.tw(700,p=>set(m,'#q'+i,{y:140-v*p,height:v*p}),i*150))}});
+add({cat:'chart',nm:'chart_animator.py · donut',f:'stats_longform/chart_animator.py',st:'재현',hd:'도넛 · 비중',tk:'chart_animator donut — 비중 한 포인트',
+ run(m,T){const c=2*Math.PI*80;m.innerHTML=`<div class=ttl>해외 자금 비중</div>`+svg(`<circle cx=135 cy=200 r=80 fill=none stroke=#26385f stroke-width=30 /><circle id=dn cx=135 cy=200 r=80 fill=none stroke=#cc0000 stroke-width=30 transform="rotate(-90 135 200)" stroke-dasharray="0 ${c}" /><text id=dv x=135 y=212 text-anchor=middle fill=#fff font-size=36 font-weight=900>0%</text>`);
+  T.tw(1800,p=>{set(m,'#dn',{'stroke-dasharray':`${c*.34*p} ${c}`});$('#dv',m).textContent=Math.round(34*p)+'%'})}});
+add({cat:'chart',nm:'chart_animator.py · gauge / line / kpis',f:'stats_longform/chart_animator.py',st:'재현',hd:'게이지 · 선 · KPI 3종',tk:'chart_animator gauge·line·kpis 순환',
+ run(m,T){m.innerHTML=`<div class=ttl>gauge → line → kpis</div><div id=z></div>`;const z=$('#z',m);
+  const A=()=>{z.innerHTML=svg(`<path d="M35,230A100,100 0 0 1 235,230" fill=none stroke=#26385f stroke-width=22 /><path id=g1 d="M35,230A100,100 0 0 1 235,230" fill=none stroke=#ffd23f stroke-width=22 /><text x=135 y=280 text-anchor=middle fill=#fff font-size=30 font-weight=900>68%</text>`);T.tw(1100,p=>draw($('#g1',z),p*.68))};
+  const B=()=>{z.innerHTML=svg(`<path id=l1 d="M20,300C60,280 90,230 130,240S190,150 250,110" fill=none stroke=#5ec26a stroke-width=4 />`);T.tw(1100,p=>draw($('#l1',z),p))};
+  const K=()=>{z.innerHTML=['매출 +12%','영업익 +8%','부채 -3%'].map((t,i)=>`<div class=abs style="left:14px;right:14px;top:${80+i*85}px;background:#12264a;padding:18px;font-weight:800;font-size:20px;border-left:5px solid #ffd23f;opacity:0;transition:.4s" id=kp${i}>${t}</div>`).join('');[0,1,2].forEach(i=>T.at(i*250,()=>$('#kp'+i,z).style.opacity=1))};
+  A();T.at(1500,B);T.at(3000,K)},dur:4400});
+add({cat:'layout',nm:'cards.py (빅넘버·KPI 타일·스파크 막대)',f:'studio/pipeline/cards.py',st:'재현',hd:'롱폼 카드 · 빅넘버',tk:'cards.py — 빅넘버·KPI 타일·스파크 막대',
+ run(m,T){m.innerHTML=`<div class=abs style="left:0;right:0;top:40px;text-align:center"><div style="font-size:14px;color:#aab8d4">10년물 금리</div><div id=bn style="font-size:70px;font-weight:900;color:#ffd23f">0</div></div>`+[['전일','-0.06'],['주간','-0.12'],['월간','-0.31']].map((x,i)=>`<div class=abs style="left:${12+i*86}px;top:190px;width:78px;background:#12264a;padding:10px 6px;text-align:center;border-top:3px solid #cc0000"><div style="font-size:10px;color:#aab8d4">${x[0]}</div><div style="font-weight:800">${x[1]}</div></div>`).join('')+svg([30,55,40,80,65,95,70].map((v,i)=>`<rect id=sp${i} x=${22+i*34} y=380 width=22 height=0 fill=#5b7bb3 />`).join(''));
+  count($('#bn',m),4.03,2,'','%',T,1200);[30,55,40,80,65,95,70].forEach((v,i)=>T.tw(500,p=>set(m,'#sp'+i,{y:380-v*1.2*p,height:v*1.2*p}),i*100))}});
+add({cat:'chart',nm:'graph_cut_insert.py (롱폼 그래프 컷 삽입)',f:'stats_longform/graph_cut_insert.py',st:'재현·미검증',hd:'본 영상에 그래프 컷 삽입',tk:'graph_cut_insert — 사진 위에 그래프 컷이 슬라이드 인',
+ run(m,T){m.innerHTML=ph('nyse_a.jpg','filter:brightness(.6)')+`<div id=gc class=abs style="left:12px;right:12px;top:130px;height:170px;background:#fff;border-radius:8px;transform:translateX(300px);box-shadow:0 8px 24px #000a"></div>`;
+  const g=$('#gc',m);g.innerHTML=`<svg viewBox="0 0 246 170" style="position:absolute;inset:0;width:246px;height:170px"><path id=gl d="M12,130L60,100L100,115L150,60L200,70L236,25" fill=none stroke=#cc0000 stroke-width=4 /></svg>`;
+  T.tw(600,p=>g.style.transform=`translateX(${300*(1-p)}px)`);T.tw(1400,p=>draw($('#gl',m),p),700)}});
+add({cat:'chart',nm:'LayerRevealChart (레이어 순차 공개 · 미구현)',f:'docs/reports/chart_apply_plan_20261225.md §2 (components/LayerRevealChart.tsx 없음)',st:'미구현→재현',top:1,hd:'레이어 순차 공개 차트',tk:'LayerRevealChart — 설계만 있고 구현 없음 · 무료 체인 구현 대기',
+ run(m,T){const L=[['기본 금리',90,'#5b7bb3'],['기간 프리미엄',70,'#ffd23f'],['위험 프리미엄',50,'#cc0000']];
+  m.innerHTML=`<div class=ttl>금리 = 3겹이 쌓인 값</div>`+svg(L.map((l,i)=>`<rect id=ly${i} x=85 y=340 width=100 height=0 fill=${l[2]} opacity=.95 /><text id=lt${i} x=200 y=0 fill=#fff font-size=12 font-weight=700 opacity=0>${l[0]}</text>`).join(''));
+  let y=340;L.forEach((l,i)=>{const y0=y;y-=l[1];T.tw(700,p=>{set(m,'#ly'+i,{y:y0-l[1]*p,height:l[1]*p});set(m,'#lt'+i,{y:y0-l[1]/2,opacity:p})},i*900)})}});
+/* ----- 모션·자막 ----- */
+add({cat:'motion',nm:'StoryGenNews (뉴스판 · 떨림 없는 줌)',f:R+'StoryGenNews.tsx · src/storygenNews.ts · econ_cartoon/news_engine.py',st:'재사용',hd:'StoryGenNews · 씬 1개=1회 렌더',tk:'StoryGenNews 경제 쇼츠 기본 엔진 — 사진 + 느린 줌',
+ run(m,T){m.innerHTML=ph('capitol.jpg')+`<div class="abs" style="left:0;right:0;bottom:0;padding:50px 12px 14px;background:linear-gradient(transparent,#000d);font-weight:800;font-size:19px;line-height:1.3">국회, 오늘 본회의 ‘금리 법안’ 상정</div><div class=abs style="right:8px;top:8px;background:#000a;padding:2px 8px;font-size:11px" id=sn>씬 1/4</div>`;
+  const im=$('img',m);T.tw(5000,p=>im.style.transform=`scale(${1+.12*p})`,0,true);[1,2,3].forEach(i=>T.at(i*1300,()=>$('#sn',m).textContent=`씬 ${i+1}/4`))}});
+add({cat:'motion',nm:'StoryGenNewsCnn (CNN 스킨 · 로어서드)',f:R+'StoryGenNewsCnn.tsx',st:'재사용',hd:'CNN 스킨 · 레드/화이트/딥네이비',tk:'StoryGenNewsCnn — 로어서드가 슬라이드 인 · 티커 하단',
+ run(m,T){m.innerHTML=ph('treasury.jpg','filter:brightness(.8)')+`<div id=l1 class="lt" style="bottom:70px;transform:translateX(-300px)"><div style="background:#cc0000;display:inline-block;padding:3px 10px;font-weight:900;font-size:12px">LIVE</div><div style="background:#fff;color:#0a1a33;padding:8px 12px;font-weight:800;font-size:16px">미 재무부, 국채 발행 확대 발표</div><div style="background:#0a1a33;padding:5px 12px;font-size:11px">WASHINGTON · 12월 26일</div></div>`;
+  T.tw(700,p=>$('#l1',m).style.transform=`translateX(${-300*(1-p)}px)`,500)}});
+add({cat:'motion',nm:'NewsTicker (하단 티커)',f:R+'NewsTicker.tsx',st:'재현',hd:'하단 티커 · 3줄 변형',tk:'NewsTicker — 속보 문구가 오른쪽→왼쪽으로 흐른다',
+ run(m,T){m.innerHTML=ph('nyse_b.jpg','filter:brightness(.5)')+['미 10년물 4.03% 마감 · 달러 약세 · 나스닥 +0.8%','일본은행 금리 인상 시사 · 엔화 급등','코스피 장 초반 상승 · 외국인 순매수'].map((t,i)=>`<div class=abs style="left:0;right:0;top:${100+i*70}px;height:34px;background:${i?'#0a1a33':'#cc0000'};overflow:hidden;white-space:nowrap;line-height:34px;font-weight:700;font-size:12px"><span id=tc${i} style="display:inline-block;padding-left:100%"></span></div>`).join('');
+  const tx=['미 10년물 4.03% 마감 · 달러 약세 · 나스닥 +0.8%','일본은행 금리 인상 시사 · 엔화 급등','코스피 장 초반 상승 · 외국인 순매수'];
+  tx.forEach((t,i)=>{const s=$('#tc'+i,m);s.textContent=t;T.tw(4800,p=>s.style.transform=`translateX(${-p*(300+t.length*10)}px)`,i*200,true)})}});
+add({cat:'motion',nm:'NewsChiron (속보 띠)',f:R+'NewsChiron.tsx',st:'재현',hd:'속보 띠 · BREAKING',tk:'NewsChiron — 속보 띠가 와이프 인 후 깜빡임',
+ run(m,T){m.innerHTML=ph('capitol.jpg','filter:brightness(.55)')+`<div id=ch class=abs style="left:0;top:150px;height:70px;background:#cc0000;width:0;overflow:hidden;white-space:nowrap;display:flex;align-items:center;padding-left:14px;font-size:26px;font-weight:900;letter-spacing:2px">속보 · BREAKING</div><div id=cs class=abs style="left:14px;top:230px;font-size:17px;font-weight:700;opacity:0">연준, 기준금리 동결 결정</div>`;
+  T.tw(500,p=>$('#ch',m).style.width=p*100+'%');T.at(600,()=>$('#cs',m).style.opacity=1);let k=0;[800,1100,1400,1700].forEach(t=>T.at(t,()=>{$('#ch',m).style.background=k++%2?'#cc0000':'#ff3b3b'}))}});
+add({cat:'layout',nm:'NewsPanel · Headline · Frame · Rail',f:R+'NewsPanel.tsx · Headline.tsx · Frame.tsx · Rail.tsx',st:'재현',hd:'패널 · 헤드라인 · 프레임 · 레일',tk:'NewsPanel/Headline/Frame/Rail — 부품 조립 순서 데모',
+ run(m,T){m.innerHTML=`<div id=fr class=abs style="inset:8px;border:3px solid #fff;opacity:0"></div><div id=rl class=abs style="left:8px;top:8px;width:8px;height:0;background:#cc0000"></div><div id=pn class=abs style="left:30px;right:22px;top:70px;background:#12264a;padding:14px;border-left:5px solid #ffd23f;opacity:0;transform:translateY(20px)"><div style="font-size:11px;color:#aab8d4">NewsPanel</div><div style="margin-top:6px;font-weight:700;line-height:1.5">미 국채 금리가 3개월 만에 최저치로 내려왔다.</div></div><div id=hl class=abs style="left:30px;right:22px;top:230px;font-size:24px;font-weight:900;line-height:1.3"></div>`;
+  T.tw(500,p=>$('#fr',m).style.opacity=p);T.tw(900,p=>$('#rl',m).style.height=386*p+'px',300);T.at(900,()=>{const p=$('#pn',m);p.style.transition='.5s';p.style.opacity=1;p.style.transform='none'});
+  const h='금리 3개월 최저, 시장은 환호했다';[...h].forEach((c,i)=>T.at(1500+i*70,()=>$('#hl',m).textContent=h.slice(0,i+1)))}});
+add({cat:'motion',nm:'ArticleHighlight (기사 형광펜)',f:R+'ArticleHighlight.tsx',st:'재현',hd:'기사 인용 · 형광펜 긋기',tk:'ArticleHighlight — 핵심 문장에 형광펜이 그어진다',
+ run(m,T){m.innerHTML=`<div class=abs style="left:12px;right:12px;top:30px;background:#f5f2e8;color:#222;padding:18px;border-radius:4px;font-family:serif;line-height:2;font-size:14px"><div style="font-size:10px;color:#888;border-bottom:1px solid #ccc;margin-bottom:8px">연합뉴스 · 2026.12.26</div>한국은행은 이날 <span class=hl style="background:linear-gradient(#ffe45c,#ffe45c) no-repeat;background-size:0% 100%;padding:0 2px">기준금리를 연 2.50%로 동결했다</span>. 금통위는 <span class=hl style="background:linear-gradient(#ffe45c,#ffe45c) no-repeat;background-size:0% 100%">물가 안정세가 확인될 때까지</span> 신중하게 접근하겠다고 밝혔다.</div>`;
+  [...m.querySelectorAll('.hl')].forEach((e,i)=>T.tw(900,p=>e.style.backgroundSize=p*100+'% 100%',500+i*1400))}});
+add({cat:'motion',nm:'MarkerSwipe (마커 붓칠)',f:R+'MarkerSwipe.tsx',st:'재현',hd:'마커 붓칠 강조',tk:'MarkerSwipe — 손으로 칠한 듯한 마커 획',
+ run(m,T){m.innerHTML=`<div class=abs style="left:14px;right:14px;top:120px;font-size:26px;font-weight:900;line-height:1.5;z-index:2">핵심은 <span style="position:relative;display:inline-block">‘금리’<svg viewBox="0 0 100 40" style="position:absolute;left:-6px;top:0;width:calc(100% + 12px);height:100%;z-index:-1"><path id=mk d="M2,24 C20,14 40,34 60,22 S90,18 98,22" fill=none stroke=#ffd23f stroke-width=26 stroke-linecap=round opacity=.9 /></svg></span>가 아니라 <span style="position:relative;display:inline-block">‘시점’<svg viewBox="0 0 100 40" style="position:absolute;left:-6px;top:0;width:calc(100% + 12px);height:100%;z-index:-1"><path id=mk2 d="M2,20 C25,30 45,12 65,24 S92,26 98,20" fill=none stroke=#ff5a7a stroke-width=26 stroke-linecap=round opacity=.9 /></svg></span>이다</div>`;
+  T.tw(700,p=>draw($('#mk',m),p),400);T.tw(700,p=>draw($('#mk2',m),p),1400)}});
+add({cat:'motion',nm:'Anchor (앵커 포즈 4종 + 깜빡임)',f:R+'Anchor.tsx · public/anchor/{explain,question,relief,warn}.png',st:'재사용',hd:'앵커 · 포즈 4종',tk:'Anchor — explain·question·relief·warn 포즈 전환',
+ run(m,T){const P=['explain','question','relief','warn'];m.innerHTML=`<img id=an class=abs src="assets/explain.png" style="left:10px;top:20px;width:250px;transition:transform .2s"><div id=pl class=abs style="left:0;right:0;bottom:14px;text-align:center;font-weight:800;color:#ffd23f">explain</div>`;
+  P.forEach((p,i)=>T.at(i*1300,()=>{$('#an',m).src='assets/'+p+'.png';$('#pl',m).textContent=p}));[500,1100,2300,3100].forEach(t=>T.at(t,()=>{const a=$('#an',m);a.style.transform='scaleY(.97)';setTimeout(()=>a.style.transform='',120)}))},dur:5200});
+add({cat:'layout',nm:'news_frame.py (2단 로어서드 · 이슈 뱃지 · L1/L5)',f:'studio/pipeline/news_frame.py',st:'재현',hd:'2단 로어서드 + 이슈 뱃지',tk:'news_frame.py — RGBA 프레임 합성: 이슈 뱃지 + 2단 바',
+ run(m,T){m.innerHTML=ph('nyse_a.jpg','filter:brightness(.7)')+`<div id=bg class=abs style="left:12px;top:14px;background:#ffd23f;color:#111;font-weight:900;padding:4px 10px;font-size:12px;transform:scale(0)">ISSUE · 금리</div><div id=l1 class=lt style="bottom:30px;transform:translateY(120px)"><div style="background:#cc0000;padding:10px 12px;font-weight:900;font-size:17px">뉴욕증시, 금리 인하 기대에 상승</div><div style="background:#fff;color:#0a1a33;padding:8px 12px;font-size:12px;font-weight:700">다우 +0.9% · 나스닥 +1.2% · S&P500 +0.8%</div></div>`;
+  T.tw(400,p=>$('#bg',m).style.transform=`scale(${p})`,300);T.tw(600,p=>$('#l1',m).style.transform=`translateY(${120*(1-p)}px)`,700)}});
+add({cat:'motion',nm:'before_after.py (PIP · 빠른 컷 전환)',f:'studio/pipeline/before_after.py',st:'재현',hd:'전·후 PIP 빠른 컷',tk:'before_after.py — 큰 화면과 PIP가 빠르게 교체',
+ run(m,T){m.innerHTML=`<div id=big class=abs style="inset:0"></div><div id=pip class=abs style="right:10px;top:10px;width:96px;height:130px;border:3px solid #fff;overflow:hidden;z-index:3"></div><div id=lab class=abs style="left:10px;bottom:10px;background:#cc0000;padding:3px 10px;font-weight:900;z-index:3">BEFORE</div>`;
+  const A=()=>{$('#big',m).innerHTML=ph('nyse_a.jpg');$('#pip',m).innerHTML=ph('nyse_b.jpg');$('#lab',m).textContent='BEFORE'};const B=()=>{$('#big',m).innerHTML=ph('nyse_b.jpg');$('#pip',m).innerHTML=ph('nyse_a.jpg');$('#lab',m).textContent='AFTER'};
+  A();[500,1000,1500,1900,2300,2600].forEach((t,i)=>T.at(t,i%2?A:B))},dur:3200});
+add({cat:'motion',nm:'kinetic_subs.py (동적 강조 자막 · 어절 팝업)',f:'ai_gateway/kinetic_subs.py',st:'재현',top:1,hd:'말하는 어절 노란 강조 + 팝업',tk:'kinetic_subs — 말하는 어절이 노랗게 + 팝업 (.ass)',
+ run(m,T){m.innerHTML=ph('capitol.jpg','filter:brightness(.45)')+`<div id=sb class=abs style="left:10px;right:10px;top:150px;text-align:center;font-size:24px;font-weight:900;line-height:1.8"></div>`;
+  const w='금리가 사 점 영삼 퍼센트까지 내려왔습니다'.split(' ');$('#sb',m).innerHTML=w.map(x=>`<span class=wd>${x}</span>`).join(' ');
+  const ws=[...m.querySelectorAll('.wd')];ws.forEach((e,i)=>T.at(400+i*520,()=>{ws.forEach(q=>q.classList.remove('on'));e.classList.add('on')}));},dur:3600});
+add({cat:'motion',nm:'highlight.py (숫자·핵심어 색 강조 ASS)',f:'studio/pipeline/highlight.py',st:'재현',top:1,hd:'숫자 강조 · {\\c&H..&} 태그',tk:'highlight.py — 숫자·핵심어에 색 태그',
+ run(m,T){m.innerHTML=ph('treasury.jpg','filter:brightness(.45)')+`<div id=sb class=abs style="left:10px;right:10px;top:110px;text-align:center;font-size:23px;font-weight:900;line-height:1.7">10년물 금리 <span class=n>4.03%</span><br>한 주 만에 <span class=n>0.12%p</span> 하락</div><div class=abs style="left:10px;right:10px;top:260px;background:#000b;padding:8px;font:10px monospace;color:#9fe0a0">{\\c&H00D7FF&}4.03%{\\r}<br>{\\c&H00D7FF&}0.12%p{\\r}</div>`;
+  const ns=[...m.querySelectorAll('.n')];ns.forEach((e,i)=>{e.style.transition='.2s';T.at(500+i*700,()=>{e.style.color='#ffd23f';e.style.transform='scale(1.2)';e.style.display='inline-block';setTimeout(()=>e.style.transform='scale(1)',250)})})}});
+add({cat:'motion',nm:'transition_frames (컷 전환 10프레임)',f:'docs/reports/chart_apply_plan_20261225.md · props 계약',st:'재현',hd:'컷 전환 10프레임 표준',tk:'transition_frames=10 — 경제 CNN 표준 전환',
+ run(m,T){m.innerHTML=`<div class=abs style="inset:0;background:#12264a"></div>`+ph('capitol.jpg','opacity:0')+`<div id=fc class=abs style="left:0;right:0;top:20px;text-align:center;font:800 28px monospace;color:#ffd23f;z-index:4">프레임 0/10</div><div class=abs style="left:20px;right:20px;top:340px;height:10px;background:#26385f;z-index:4"><div id=pb style="height:100%;width:0;background:#cc0000"></div></div>`;
+  for(let f=0;f<=10;f++)T.at(500+f*300,()=>{$('#fc',m).textContent=`프레임 ${f}/10`;$('.ph',m).style.opacity=f/10;$('#pb',m).style.width=f*10+'%'})},dur:4000});
+add({cat:'motion',nm:'ffmpeg xfade (전환 효과)',f:'studio/pipeline/{ffmpeg,render,overlay,scenes}.py',st:'재현',hd:'xfade 전환 4종',tk:'ffmpeg xfade — fade·wipe·slide·circle',
+ run(m,T){m.innerHTML=ph('nyse_a.jpg')+`<div id=top class=abs style="inset:0;overflow:hidden">${ph('treasury.jpg')}</div><div id=nm class=abs style="left:0;right:0;bottom:12px;text-align:center;font-weight:900;color:#ffd23f;z-index:5;text-shadow:0 0 6px #000">fade</div>`;
+  const tp=$('#top',m);const M=[['fade',p=>({opacity:p,clipPath:'none'})],['wipeleft',p=>({opacity:1,clipPath:`inset(0 0 0 ${100-p*100}%)`})],['slideup',p=>({opacity:1,clipPath:`inset(${100-p*100}% 0 0 0)`})],['circleopen',p=>({opacity:1,clipPath:`circle(${p*90}% at 50% 50%)`})]];
+  M.forEach(([n,f],i)=>{T.at(i*1500,()=>$('#nm',m).textContent=n);T.tw(1000,p=>Object.assign(tp.style,{opacity:f(p).opacity,clipPath:f(p).clipPath}),i*1500)})},dur:5800});
+add({cat:'3d',nm:'i2v.py + RIFE (I2V 미세 움직임 · 24→60fps)',f:'studio/pipeline/i2v.py · tools/comfy_i2v.py · interp.py · comfy_rife.py',st:'재현(패럴랙스)',top:1,hd:'정지 사진 → I2V 미세 움직임',tk:'I2V + RIFE 24→60fps — 정지 컷에 생동감 (GPU 유휴 확인 필요)',
+ run(m,T){m.innerHTML=ph('nyse_b.jpg')+`<div id=fp class=abs style="right:8px;top:8px;background:#000b;padding:3px 8px;font:800 12px monospace;z-index:4">24fps (끊김)</div>`;const im=$('img',m);
+  T.tw(2600,(p,q)=>{const s=Math.round(q*24*2.6)/ (24*2.6);im.style.transform=`scale(${1.1+.08*s}) translate(${-18*s}px,${-8*s}px)`},0,true);T.at(2650,()=>$('#fp',m).textContent='60fps (RIFE 보간)');
+  T.tw(2600,(p,q)=>{im.style.transform=`scale(${1.1+.08*q}) translate(${-18*q}px,${-8*q}px)`},2700,true)},dur:5400});
+add({cat:'3d',nm:'upscale.py (4x-UltraSharp / Real-ESRGAN)',f:'studio/pipeline/upscale.py',st:'재현(블러→선명)',hd:'저화질 사진 업스케일',tk:'upscale.py — 저화질 → 4x 업스케일',
+ run(m,T){m.innerHTML=`<div class=abs style="inset:0">${ph('capitol.jpg','filter:blur(6px) brightness(.9)')}</div><div id=sh class=abs style="inset:0;clip-path:inset(0 100% 0 0)">${ph('capitol.jpg')}</div><div id=dv class=abs style="top:0;bottom:0;width:3px;background:#fff;left:0"></div><div class=abs style="left:8px;bottom:8px;background:#000b;padding:2px 8px;font-size:11px">BEFORE ← → AFTER 4x</div>`;
+  T.tw(2800,p=>{$('#sh',m).style.clipPath=`inset(0 ${100-p*100}% 0 0)`;$('#dv',m).style.left=p*100+'%'})}});
+add({cat:'3d',nm:'real_photo.py (실제 사진 모드)',f:'studio/pipeline/real_photo.py',st:'재사용',hd:'실사 · AI 새로 그리지 않음',tk:'real_photo — 실제 장소·인물 사진 컷 (라이선스 확인)',
+ run(m,T){m.innerHTML=ph('treasury.jpg')+`<div class=abs style="right:8px;bottom:12px;background:#000b;padding:3px 8px;font-size:11px">📷 실사 · 출처 표기</div><div id=cr class=abs style="left:10px;top:10px;background:#0a1a33;border:2px solid #fff;padding:3px 8px;font-size:11px;font-weight:800">REAL PHOTO</div>`;
+  const im=$('img',m);T.tw(4000,(p,q)=>im.style.transform=`scale(1.15) translateX(${-30*q+15}px)`,0,true)}});
+add({cat:'3d',nm:'news_* 실사 사진 (국회·NYSE·재무부)',f:'studio/fusion/remotion/public/news_*',st:'재사용',hd:'뉴스 시안 실사 4종',tk:'국회 · NYSE · 재무부 — 기사별 라이선스 확인 필요',
+ run(m,T){m.innerHTML=PH.map((p,i)=>`<div id=pp${i} class=abs style="left:${i%2*135}px;top:${i>>1?200:0}px;width:135px;height:200px;overflow:hidden;opacity:0;transform:scale(.8);transition:.5s">${ph(p)}</div>`).join('');PH.forEach((p,i)=>T.at(i*400,()=>{const e=$('#pp'+i,m);e.style.opacity=1;e.style.transform='none'}))}});
+add({cat:'3d',nm:'asset_kit · plates (캐릭터·세트장 플레이트)',f:'assets/studio_kit/ · studio/asset_kit/ · public/plates/plate_c1,c2,c4',st:'재사용',hd:'고정 에셋 · 배경 플레이트',tk:'asset_kit — 캐릭터·세트장·소품 바이블 / 플레이트',
+ run(m,T){const P=['plate_c1_cartoon','plate_c2_market','plate_c4_boj'];m.innerHTML=P.map((p,i)=>`<div id=pl${i} class=abs style="inset:0;opacity:${i?0:1};transition:opacity .6s">${ph(p+'.png')}</div>`).join('')+`<div id=pn class=abs style="left:10px;bottom:8px;background:#000b;padding:3px 8px;font-size:11px;z-index:3">${P[0]}</div>`;
+  P.forEach((p,i)=>T.at(i*1500,()=>{P.forEach((q,j)=>$('#pl'+j,m).style.opacity=+(i==j));$('#pn',m).textContent=p}))},dur:4500});
+add({cat:'3d',nm:'anchor_real_desk (실사 데스크 앵커)',f:'assets/anchor/anchor_real_desk_9x16.png',st:'재사용',hd:'앵커 데스크 9:16',tk:'anchor_real_desk — 실사 앵커 데스크 배경',
+ run(m,T){m.innerHTML=ph('anchor_real_desk_9x16.png')+`<div id=lt class=lt style="bottom:20px;transform:translateX(-300px)"><div style="background:#cc0000;padding:3px 10px;display:inline-block;font-weight:900;font-size:12px">앵커 진행</div><div style="background:#fff;color:#0a1a33;padding:8px 12px;font-weight:800">오늘의 경제 브리핑</div></div>`;
+  const im=$('.ph',m);T.tw(4500,(p,q)=>im.style.transform=`scale(${1+.06*q})`,0,true);T.tw(600,p=>$('#lt',m).style.transform=`translateX(${-300*(1-p)}px)`,600)}});
+/* ----- 3D ----- */
+add({cat:'3d',nm:'EconStage3D (Three.js 3D 막대 스테이지)',f:'three3d/EconStage3D.tsx · Econ3DVideo.tsx · docs/specs/394_three3d_econ_chart.md',st:'재현(CSS 3D)',hd:'3D 경제 차트 스테이지',tk:'EconStage3D — 1920×1080 240프레임 고정(9:16 수정 필요)',
+ run(m,T){const d=[60,100,80,140,110];const cs=['#5b7bb3','#5b7bb3','#5b7bb3','#cc0000','#5b7bb3'];const sc=scene(m,T,`<div class=abs style="left:-130px;top:0;width:260px;height:260px;background:#12264a;transform:rotateX(90deg);opacity:.9"></div>`+d.map((h,i)=>box(30,30,h,cs[i],-100+i*45,0).replace('class="bx"','class="bx b3"')));
+  [...m.querySelectorAll('.b3')].forEach((e,i)=>{e.style.transform=e.style.transform+' scaleY(0)';T.tw(800,p=>e.style.transform=`translateZ(0px) scaleY(${p})`,i*200)})}});
+add({cat:'3d',nm:'OSM 여의도 시티블록 (실건물 추출·도로)',f:'scripts/three3d_osm_yeouido_fetch.py · _roads.py · _city_block_install.py',st:'재현(여의도 1곳만)',top:1,hd:'OSM 여의도 3D 시티블록',tk:'OSM 실건물 3D — 지역만 바꾸면 국회·거래소 디오라마',
+ run(m,T){const H=[40,90,55,120,70,100,50,80,60,110,45,75];let b='';H.forEach((h,i)=>{const x=-90+(i%4)*55,z=-75+(i/4|0)*60;b+=box(36,36,h,i==3?'#cc0000':'#7b8fb8',x,z).replace('class="bx"','class="bx b3"')});
+  scene(m,T,`<div class=abs style="left:-130px;top:0;width:260px;height:260px;background:#1b2b4a;transform:rotateX(90deg);background-image:linear-gradient(#ffffff22 2px,transparent 2px),linear-gradient(90deg,#ffffff22 2px,transparent 2px);background-size:55px 60px"></div>`+b);
+  [...m.querySelectorAll('.b3')].forEach((e,i)=>{const t=e.style.transform;T.tw(600,p=>e.style.transform=t+` scaleY(${p})`,i*130)})}});
+add({cat:'3d',nm:'nodekit parametric_house (층 Array)',f:'studio/blender_kit/vendor/nodekit_skill/templates/parametric_house',st:'재현(CSS 3D)',hd:'절차적 집 · 층 Array 증가',tk:'nodekit parametric_house — 창·층 Array로 건물이 올라간다',
+ run(m,T){m.innerHTML=`<div class=p3><div class=sc id=sc></div></div>`;const sc=$('#sc',m);let fl=1;const build=()=>{let s='';for(let i=0;i<fl;i++)s+=box(90,70,40,i%2?'#c9b79a':'#d8c7aa',-45,0).replace('top:','top:'+(-i*40)+'px;margin-top:0;x:');sc.innerHTML=`<div class=abs style="left:-110px;top:0;width:220px;height:220px;background:#1f3d2b;transform:rotateX(90deg)"></div>`+Array.from({length:fl},(_,i)=>box(90,70,40,i%2?'#c9b79a':'#d8c7aa',-45,0).replace(/top:-?\d+px/,`top:${-40-i*40}px`)).join('')+box(100,80,12,'#8a3b2e',-50,0).replace(/top:-?\d+px/,`top:${-40-fl*40-12}px`)};build();
+  T.tw(5600,(p,q)=>{sc.style.transform=`rotateX(-22deg) rotateY(${-30+q*70}deg)`},0,true);[1,2,3,4].forEach((n,i)=>T.at(900*i,()=>{fl=n;build();$('#fln')&&0}));m.insertAdjacentHTML('beforeend','<div class=abs id=fln style="left:10px;top:10px;font-weight:900;color:#ffd23f">Array 층 수 ↑</div>')},dur:4200});
+add({cat:'3d',nm:'금리 디오라마 (426/427 3D 규격)',f:'3D_BUILDING_SPEC.md · docs/reports/426_3d_diorama_rate_report.md · 427_3d_diorama_v3_report.md',st:'재현(CSS 3D)',hd:'금리 3D 디오라마',tk:'금리 디오라마 — 건물 높이가 금리 인하에 맞춰 낮아진다',
+ run(m,T){const H=[130,100,150,90];const sc=scene(m,T,`<div class=abs style="left:-120px;top:0;width:240px;height:240px;background:#26385f;transform:rotateX(90deg)"></div>`+H.map((h,i)=>box(44,44,h,['#7b8fb8','#8aa0c8','#cc0000','#6a7fa8'][i],-100+i*56,0).replace('class="bx"','class="bx b3"')).join(''));
+  [...m.querySelectorAll('.b3')].forEach((e,i)=>{const t=e.style.transform;T.tw(1800,p=>e.style.transform=t+` scaleY(${1-.45*p})`,1000)});m.insertAdjacentHTML('beforeend','<div class=abs style="left:0;right:0;top:12px;text-align:center;font-weight:900;font-size:18px;color:#ffd23f">금리 ▼ 부담 ▼</div>')}});
+/* ----- 레이아웃·게이트 ----- */
+add({cat:'layout',nm:'layouts.py (롱폼 L1~L5)',f:'stats_longform/layouts.py · thumb_template.py',st:'재현',hd:'롱폼 레이아웃 L1~L5',tk:'layouts.py — 5개 레이아웃이 차례로 하이라이트',
+ run(m,T){const L=[['L1','풀 사진 + 하단 바'],['L2','상단 차트 + 하단 자막'],['L3','좌우 2분할'],['L4','빅넘버 중앙'],['L5','로어서드 2단']];
+  m.innerHTML=L.map((l,i)=>`<div id=ly${i} class=abs style="left:${6+i%2*130}px;top:${14+(i>>1)*128}px;width:124px;height:120px;border:2px solid #2d4678;position:absolute;opacity:.5;transition:.3s"><div class=abs style="${['inset:0','left:0;right:0;top:0;height:60%','left:0;top:0;bottom:0;width:50%','left:30%;top:30%;width:40%;height:40%','left:0;right:0;bottom:0;height:35%'][i]};background:${i%2?'#cc0000':'#5b7bb3'}"></div><div class=abs style="left:4px;top:3px;font-weight:900;font-size:12px;z-index:2">${l[0]}</div><div class=abs style="left:4px;bottom:3px;font-size:9px;z-index:2">${l[1]}</div></div>`).join('');
+  L.forEach((l,i)=>T.at(i*900,()=>{L.forEach((_,j)=>{const e=$('#ly'+j,m);e.style.opacity=i==j?1:.4;e.style.borderColor=i==j?'#ffd23f':'#2d4678'})}))},dur:4500});
+add({cat:'layout',nm:'ProductShots (제품 컷 컴포지션)',f:R+'../ProductShots.tsx · Root.tsx',st:'재현',hd:'ProductShots · 제품 컷',tk:'ProductShots — 사진 + 가격 팝 + 혜택 배지',
+ run(m,T){m.innerHTML=ph('plate_c2_market.png','filter:brightness(.7)')+`<div id=pr class=abs style="left:0;right:0;top:140px;text-align:center;font-size:44px;font-weight:900;color:#ffd23f;transform:scale(0)">23,800원</div><div id=bd class=abs style="right:12px;top:10px;background:#cc0000;padding:5px 10px;font-weight:900;transform:rotate(8deg) scale(0)">30% 할인</div>`;
+  T.tw(500,p=>$('#pr',m).style.transform=`scale(${p})`,400);T.tw(400,p=>$('#bd',m).style.transform=`rotate(8deg) scale(${p})`,900)}});
+add({cat:'layout',nm:'FusionVideo / Fusion 파이프라인 (스토리보드→조립)',f:'studio/fusion/{storyboard,props,render,qa,preview_html}.py · FusionVideo.tsx',st:'재현',hd:'Fusion · 뉴스 컷 자동 조립',tk:'Fusion — 스토리보드 컷이 한 줄로 조립 → QA PASS',
+ run(m,T){m.innerHTML=Array.from({length:6},(_,i)=>`<div id=sb${i} class=abs style="left:${10+i%3*86}px;top:${30+(i/3|0)*150}px;width:78px;height:130px;background:#12264a;border:2px solid #2d4678;overflow:hidden;opacity:0;transform:translateY(20px);transition:.4s">${ph(PH[i%4])}<div class=abs style="left:2px;top:2px;background:#cc0000;font-size:9px;padding:0 4px">컷${i+1}</div></div>`).join('')+`<div id=qa class=abs style="left:0;right:0;top:340px;text-align:center;font-weight:900;color:#5ec26a;opacity:0;font-size:20px">QA PASS ✓</div>`;
+  for(let i=0;i<6;i++)T.at(i*300,()=>{const e=$('#sb'+i,m);e.style.opacity=1;e.style.transform='none'});T.at(2200,()=>$('#qa',m).style.opacity=1)}});
+add({cat:'layout',nm:'뉴스 템플릿 5종 시트',f:'scripts/make_news_templates_5_sheet.py · studio/templates/overlay · product_short.json',st:'재현·미검증',hd:'뉴스 템플릿 5종',tk:'뉴스 템플릿 5종 — 시안 비교용',
+ run(m,T){const t=['풀 사진+바','차트 중심','앵커 중심','3D 디오라마','카드뉴스'];m.innerHTML=t.map((x,i)=>`<div id=t${i} class=abs style="left:12px;right:12px;top:${12+i*76}px;height:68px;background:#12264a;border-left:6px solid #cc0000;padding:12px;font-weight:800;opacity:0;transform:translateX(-30px);transition:.4s">${i+1}. ${x}</div>`).join('');t.forEach((x,i)=>T.at(i*400,()=>{const e=$('#t'+i,m);e.style.opacity=1;e.style.transform='none'}))}});
+add({cat:'layout',nm:'layout_safe_gate (1080×1920 안전영역)',f:'tools/layout_safe_gate.py',st:'재현',top:1,hd:'안전영역 · 텍스트 클리핑 검사',tk:'layout_safe_gate — 자막·박스가 안전영역을 침범하면 FAIL',
+ run(m,T){m.innerHTML=ph('capitol.jpg','filter:brightness(.5)')+`<div class=abs style="left:20px;right:20px;top:20px;bottom:50px;border:2px dashed #5ec26a"></div><div id=bx class=abs style="left:70px;width:230px;top:200px;background:#fff;color:#111;padding:8px;font-weight:800">자막 박스</div><div id=rs class=abs style="left:10px;right:10px;top:340px;text-align:center;font-weight:900;font-size:22px"></div>`;
+  T.tw(1500,p=>$('#bx',m).style.left=(70-p*60)+'px');T.at(1600,()=>{$('#bx',m).style.outline='3px solid #ff3b3b';$('#rs',m).innerHTML='<span class=red>FAIL · 안전영역 침범</span>'});T.at(2800,()=>{$('#bx',m).style.left='30px';$('#bx',m).style.outline='3px solid #5ec26a';$('#rs',m).innerHTML='<span style="color:#5ec26a">PASS</span>'})},dur:3600});
+add({cat:'layout',nm:'locked_assets_gate · broll_clean_gate',f:'tools/locked_assets_gate.py · tools/broll_clean_gate.py',st:'재현',top:1,hd:'확정 컷 잠금 · B-roll 슬레이트 검출',tk:'locked_assets_gate sha256 잠금 + broll_clean_gate 검은 슬레이트 차단',
+ run(m,T){m.innerHTML=Array.from({length:5},(_,i)=>`<div id=c${i} class=abs style="left:${10+i*50}px;top:60px;width:44px;height:80px;overflow:hidden;opacity:.7">${ph(PH[i%4])}<div id=k${i} class=abs style="left:0;right:0;bottom:0;background:#000b;font-size:14px;text-align:center;opacity:0">🔒</div></div>`).join('')+`<div id=bs class=abs style="left:10px;top:170px;width:250px;height:60px;background:linear-gradient(90deg,#000 0 12%,#1d4a7a 12% 88%,#000 88%);opacity:0"></div><div id=ms class=abs style="left:10px;right:10px;top:250px;font-weight:800;line-height:1.7;font-size:13px"></div>`;
+  for(let i=0;i<5;i++)T.at(300+i*350,()=>{$('#k'+i,m).style.opacity=1;$('#c'+i,m).style.opacity=1;$('#ms',m).innerHTML=`sha256 잠금 ${i+1}/5`});
+  T.at(2400,()=>{$('#bs',m).style.opacity=1;$('#ms',m).innerHTML='B-roll 앞뒤 검은 슬레이트 검출 → <span class=yel>트림 요구</span>'});T.at(3600,()=>$('#ms',m).innerHTML='<span style="color:#5ec26a">모든 게이트 PASS</span>')},dur:4400});
+add({cat:'motion',nm:'audio_kit.py · sfx.py (효과음·BGM 믹스 + -14 LUFS)',f:'studio/pipeline/audio_kit.py · sfx.py · ai_gateway/audio_mastering.py',st:'재현',hd:'효과음·BGM · 마스터링',tk:'audio_kit — 0원 효과음 합성 + -14 LUFS 마스터링',
+ run(m,T){m.innerHTML=`<div class=ttl>파형 + LUFS 미터</div><div id=wv class=abs style="left:10px;right:10px;top:100px;height:120px;display:flex;align-items:center;gap:2px"></div><div class=abs style="left:14px;right:14px;top:260px;height:16px;background:#26385f"><div id=lm style="height:100%;width:0;background:linear-gradient(90deg,#5ec26a,#ffd23f 80%,#cc0000)"></div></div><div id=lv class=abs style="left:14px;top:290px;font:800 18px monospace">-30 LUFS</div>`;
+  const w=$('#wv',m);for(let i=0;i<46;i++)w.insertAdjacentHTML('beforeend',`<i style="flex:1;background:#5b7bb3;height:6px;display:block"></i>`);const bs=[...w.children];
+  T.tw(2400,(p,q)=>{bs.forEach((b,i)=>b.style.height=(8+Math.abs(Math.sin(i*.6+q*18))*90*Math.min(1,p*1.2))+'px')},0,true);T.tw(2400,p=>{$('#lm',m).style.width=(25+p*50)+'%';$('#lv',m).textContent=(-30+16*p).toFixed(0)+' LUFS'})}});
+add({cat:'layout',nm:'cover.py · thumb_*.py (썸네일·커버)',f:'studio/pipeline/cover.py · stats_longform/thumb_*.py',st:'재현',hd:'썸네일 · 커버',tk:'cover.py — 사진 + 큰 숫자 + 혜택 훅',
+ run(m,T){m.innerHTML=ph('nyse_a.jpg','filter:brightness(.55)')+`<div id=a class=abs style="left:14px;top:60px;font-size:34px;font-weight:900;line-height:1.2;opacity:0;transform:translateY(20px)">금리 <span class=yel>4.03%</span><br>왜 떨어졌나</div><div id=b class=abs style="left:14px;bottom:22px;background:#cc0000;padding:6px 14px;font-weight:900;font-size:18px;transform:scale(0)">1분 정리</div>`;
+  T.tw(500,p=>{const e=$('#a',m);e.style.opacity=p;e.style.transform=`translateY(${20*(1-p)}px)`},300);T.tw(400,p=>$('#b',m).style.transform=`scale(${p})`,900)}});
+
+/* ============ UI ============ */
+const FILT=[['all','전체'],['chart','차트'],['motion','모션·자막'],['layout','레이아웃'],['3d','3D·실사'],['top5','미사용 TOP5']];
+let cur='all';const liked=new Set(JSON.parse(localStorage.getItem('atlas_cnn_like')||'[]'));
+const grid=$('#grid');
+C.forEach((c,i)=>{c.id='P'+String(i+1).padStart(2,'0');
+ const chip=c.top?'<span class="chip top">미사용 TOP5</span>':'';const cl=/재사용/.test(c.st)?'re':/미구현/.test(c.st)?'new':'';
+ const el=document.createElement('div');el.className='card';el.dataset.cat=c.cat;el.dataset.top=c.top?1:0;
+ el.innerHTML=`<div class=cap><span><b>${c.id}</b>${c.nm}</span><button class="like${liked.has(c.id)?' on':''}">★</button></div><div class=host></div><div class=src>${chip}<span class="chip ${cl}">${c.st}</span><br>사용 파일: ${c.f}</div>`;
+ grid.appendChild(el);c.el=el;c.host=$('.host',el);
+ $('.like',el).onclick=e=>{e.stopPropagation();liked.has(c.id)?liked.delete(c.id):liked.add(c.id);e.target.classList.toggle('on');save()};
+ c.host.onclick=()=>openM(c);});
+function mount(c,host){host._T&&host._T.kill();const T=new TK();host._T=T;
+ host.innerHTML=`<div class=f><div class=bd><i>${c.bk||'속보'}</i><span>${c.hd}</span></div><div class=main></div><div class=tk><b>CNN</b><div class=tkt><span>${c.tk}</span></div></div></div>`;
+ const m=$('.main',host);try{c.run(m,T)}catch(e){console.error(c.id,e);m.textContent='ERR '+e.message}
+ T.at((c.dur||4200)+1800,()=>mount(c,host))}
+function save(){localStorage.setItem('atlas_cnn_like',JSON.stringify([...liked]));$('#lc').textContent=liked.size}
+function openM(c){$('#mcap').textContent=c.id+' · '+c.nm;$('#modal').classList.add('show');mount(c,$('#mbox'))}
+$('#modal').onclick=()=>{$('#modal').classList.remove('show');$('#mbox')._T&&$('#mbox')._T.kill()};
+FILT.forEach(([k,t])=>{const b=document.createElement('button');b.textContent=t;b.dataset.k=k;if(k=='all')b.className='on';b.onclick=()=>{cur=k;[...$('#filters').children].forEach(x=>x.classList.toggle('on',x==b));
+ C.forEach(c=>{const ok=k=='all'||(k=='top5'?c.top:c.cat==k);c.el.classList.toggle('hide',!ok);ok?mount(c,c.host):(c.host._T&&c.host._T.kill())})};$('#filters').appendChild(b)});
+$('#replay').onclick=()=>C.forEach(c=>!c.el.classList.contains('hide')&&mount(c,c.host));
+$('#likedbtn').onclick=()=>{const t=[...liked].sort().join(', ');navigator.clipboard&&navigator.clipboard.writeText(t);alert('선택한 카드: '+(t||'없음')+'\n(클립보드에 복사)')};
+save();C.forEach((c,i)=>setTimeout(()=>mount(c,c.host),i*25));
 </script></body></html>
