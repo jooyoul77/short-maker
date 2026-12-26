@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #8085889645에서 접수)
+
+[쿠팡·다나와 실제 수집기 연결 — `partners.coupang.com` + `다나와`] # lane: side
+
+- **배경**: `#8085821504` (`coupang_fetch.py` 우선순위 로직) 완성 후속 — **실제 호출기가 없어 네이버 블로그 "상품 확인 대기"가 반복되는 구멍 영구 해소!**
+- **요청 (최소 구현 · 기존 `pytest 54개` 유지)**:
+  1. `studio/tools/coupang_fetch.py`(또는 옆 모듈 `studio/tools/product_sources.py`)에 **실제 소스 수집 함수 2개** 추가:
+     - `fetch_from_partners_panel(keyword)`: 전용 `9222` 크롬(`D:\chrome_debug_profile`) `partners.coupang.com` 검색 결과에서 상품명·상품번호·가격·단축링크 후보 읽기 (로그인 풀림·차단 시 **재시도 0회 즉시 중단 + `TG_TOPIC_PUBLISH` 알림**).
+     - `fetch_from_danawa(keyword)`: 일반 HTTP로 다나와 검색 결과에서 공식 모델명·스펙·최저가 범위 읽기 (차단·미탐색 시 창작 금지).
+  2. `발열 발난로` 키워드로 **읽기 전용 1회 스모크**(mock 테스트 포함, `enqueue` X) → 실상품 2종 반환 여부 3줄 보고!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
