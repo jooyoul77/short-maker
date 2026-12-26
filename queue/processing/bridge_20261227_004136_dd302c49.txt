@@ -1,0 +1,4 @@
+# route: claude
+# title: [메모] 포인트 적립 고정 규칙 저장 (알라딘 S10+ 앱·etoland cr_) # lane: side
+
+주열님 지시. docs/notes/points_rules.md에 다음 고정 규칙만 간결히 저장(코드 수정·실행 금지): 1) 네이버페이 클릭적립: 이토랜드(etoland.co.kr)에서 당일 실제 cr_ 링크 수집 및 클릭(pointdraw_/응모형 제외). 2) 알라딘 출석: PC 웹 아님! 반드시 S10+ 알라딘 앱 오픈 -> "적립" 검색 -> 적립 페이지 진입 후 출석. 3) 롯데칠성몰·G마켓: 로그인 풀려 있으면 알림 후 스킵. 4) 옥션 매일플러스: 퀴즈/출석 확인(eventv2.auction.co.kr/event3/2022/08/0822_MaeilPlus/w_point.aspx).
