@@ -1,0 +1,10 @@
+# route: claude
+# title: 매일 05:00 git push 백업 스케줄 등록
+
+[작업] 주열님 확정: 실시간 작업 중 git pull/push 동기화 제거 후 매일 05:00 1회 git push 백업 스케줄(Windows 작업 스케줄러 shorts-git-backup-0500) 등록
+
+규칙:
+1) 작업 시작 전 로컬 git snapshot 커밋(0.5s, 네트워크 없음)은 유지.
+2) 외부 git push는 매일 05:00 1회만 실행(기존 push_lock·시크릿 보호 유지, --force 금지, 충돌/실패 시 텔레그램 OPS 알림 후 정지).
+3) studio/queue/ 권한이 막혀 있으면 우회하지 말고 정확한 해결 1줄 명령을 텔레그램 OPS로 보고.
+4) 등록 결과(스케줄명·실행 명령·테스트 결과)를 텔레그램 OPS로 보고하라.
