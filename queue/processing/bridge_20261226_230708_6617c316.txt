@@ -1,0 +1,4 @@
+# route: claude
+# title: [마지막버튼] v3 claim 해제 + 새 텔레그램 확인 버튼 발송 (카테고리 수정 반영) # lane: side
+
+5760e34d에서 images_inserted=2, links.cards=1 정상 확인 후 pick_category 드롭다운 수정 완료됨. 1) tg_callbacks.json에서 naver_blog_20261226_naver_footwarmer_v3_draft의 claimed/sent를 백업 후 해제 2) 이전 approval 파일은 approvals/stale/로 이동 3) --id 지정으로 새 텔레그램 확인 버튼 1건만 발송. 실제 공개 실행은 하지 말 것.

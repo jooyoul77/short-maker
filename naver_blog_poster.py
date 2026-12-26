@@ -615,23 +615,28 @@ def pick_category(fr, category: str, category_no: str = "") -> bool:
     """category_no(블로그 categoryNo)가 있으면 그 번호로, 없으면 이름으로 고른다."""
     if not category and not category_no:
         return False
-    dd = first_visible(fr, ["button[class*='selectbox_button']", "button[aria-label*='카테고리']",
-                            "div[class*='option_category'] button"], timeout=4.0)
-    if dd is None:
-        return False
-    dd.click()
-    time.sleep(0.6)
+    # 툴바 글꼴 드롭다운(selectbox_button)을 잘못 잡지 않도록 발행 레이어 안쪽을 먼저 찾는다 (22:56 rc=1 사고)
+    dd_sels = ["[class*='layer_popup'] button[class*='selectbox_button']",
+               "div[class*='option_category'] button", "button[aria-label*='카테고리']",
+               "button[class*='selectbox_button']"]
     sels = [f"[data-testid='categoryBtn_{category_no}'] + label",
             f"label:has([data-testid='categoryItemText_{category_no}'])"] if category_no else []
     if category:
         sels += [f"label:has-text('{category}')", f"span[class*='text']:text-is('{category}')",
-                 f"li:has-text('{category}')"]
-    opt = first_visible(fr, sels, timeout=4.0)
-    if opt is None:
-        return False
-    opt.click()
-    time.sleep(0.4)
-    return True
+                 f"li:has-text('{category}')", f"[role='option']:has-text('{category}')",
+                 f"text='{category}'"]
+    for _ in range(2):              # 첫 클릭이 토글로 닫히는 경우 1회 재시도
+        dd = first_visible(fr, dd_sels, timeout=4.0)
+        if dd is None:
+            return False
+        dd.click()
+        time.sleep(0.6)
+        opt = first_visible(fr, sels, timeout=3.0)
+        if opt is not None:
+            opt.click()
+            time.sleep(0.4)
+            return True
+    return False
 
 
 def add_tags(page, fr, tags: list[str]) -> int:
