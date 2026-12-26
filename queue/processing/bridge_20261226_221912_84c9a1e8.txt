@@ -1,0 +1,4 @@
+# route: claude
+# title: [브리지 재기동] 새 approved_publish.py qa_naver_blog 메모리 반영 및 버튼 재발송 # lane: side
+
+주열님이 텔레그램 버튼을 눌렀으나 실행 직전 QA 재검증에서 옛날 safe 모드 오류가 뜸(telegram_bridge가 99c64f49 수정 전 approved_publish.py를 메모리에 들고 있었거나, 별도 실행 경로에 옛 qa_naver_blog가 남아 있음). 1) scripts/approved_publish.py가 exec_entry에서 호출하는 QA 함수에 구 safe 코드가 남아 있지 않은지 확인 2) telegram_bridge 무창 재기동(또는 POST /ops/restart-bridge와 동일)하여 새 코드 반영 3) naver_blog_20261226_naver_footwarmer_v3_draft가 거부 상태면 다시 pending으로 재등록/재발송(실제 공개 실행은 하지 말 것).

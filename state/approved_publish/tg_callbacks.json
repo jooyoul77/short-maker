@@ -1,15 +1,22 @@
 {
  "seen_cb": [
-  "3245086484435424600"
+  "3245086484435424600",
+  "3245086481646792326"
  ],
  "claimed": {
   "naver_blog_20261225_naver_footwarmer_v2_draft": {
    "act": "ok",
    "uid": "5050522870",
    "at": "2026-12-26T17:43:28"
+  },
+  "naver_blog_20261226_naver_footwarmer_v3_draft": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-26T22:18:54"
   }
  },
  "sent": {
-  "naver_blog_20261225_naver_footwarmer_v2_draft": "3051132023932191e6d66d2c473a659263572acced07700608842173e7e64399"
+  "naver_blog_20261225_naver_footwarmer_v2_draft": "3051132023932191e6d66d2c473a659263572acced07700608842173e7e64399",
+  "naver_blog_20261226_naver_footwarmer_v3_draft": "32fa986c676d9adff0f3fd7d1f8eda94d2a260beb0cd14d587290cbf1b3cf4bf"
  }
 }

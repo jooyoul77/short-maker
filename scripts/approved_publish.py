@@ -225,21 +225,65 @@ def qa_naver_blog(draft: Path, title: str | None = None) -> dict:
         out["problems"].append("제목 없음")
     if (fm.get("channel") or "").split("#")[0].strip() != "naver_blog":
         out["problems"].append("front matter channel: naver_blog 아님")
-    if (fm.get("mode") or "").split("#")[0].strip() != "safe":
-        out["problems"].append("safe 모드 아님(front matter mode: safe 필요)")
-    if re.search(r"coupang\.com|link\.coupang|coupa\.ng", text, re.I):
-        out["problems"].append("쿠팡 직링크 포함(safe 모드는 0개)")
-    if (fm.get("coupang_direct_links") or "0").split("#")[0].strip() != "0":
-        out["problems"].append("coupang_direct_links 가 0 이 아님")
+    mode = (fm.get("mode") or "").split("#")[0].strip()
+    out["mode"] = mode
+    if mode not in ("safe", "normal"):
+        out["problems"].append("mode 는 safe 또는 normal 이어야 함")
     body = naver_body(text)
-    if PLACEHOLDER_RE.search(body):
+    if mode == "normal":
+        # normal: 파트너스 단축링크 1개 이상 + 대가성 문구 + 실제 파일이 있는 {{img:N}} 만 허용
+        if not re.search(r"https?://link\.coupang\.com/\S+", text):
+            out["problems"].append("normal 모드: 파트너스 단축링크(link.coupang.com) 1개 이상 필요")
+        if re.search(r"(?<!link\.)coupang\.com|coupa\.ng", text, re.I):
+            out["problems"].append("쿠팡 직링크 포함(link.coupang.com 단축링크만 허용)")
+        if not ("파트너스" in body and "수수료" in body):
+            out["problems"].append("normal 모드: 대가성 문구(쿠팡 파트너스·수수료) 필요")
+        imgs = _fm_images(text)
+        for m in re.finditer(r"\{\{img:(\d+)\}\}", body):
+            i = int(m.group(1))
+            if i >= len(imgs):
+                out["problems"].append(f"{{{{img:{i}}}}} 에 해당하는 images 항목 없음")
+            elif not (draft.parent / imgs[i]).is_file():
+                out["problems"].append(f"{{{{img:{i}}}}} 이미지 파일 없음: {imgs[i]}")
+        body = re.sub(r"\{\{img:\d+\}\}|\{\{link:[^}\s]+\}\}", "", body)
+    else:
+        if re.search(r"coupang\.com|link\.coupang|coupa\.ng", text, re.I):
+            out["problems"].append("쿠팡 직링크 포함(safe 모드는 0개)")
+        if (fm.get("coupang_direct_links") or "0").split("#")[0].strip() != "0":
+            out["problems"].append("coupang_direct_links 가 0 이 아님")
+    if PLACEHOLDER_RE.search(body) or re.search(r"\[\d+\]|REPLACE_ME", body):
         out["problems"].append("[확인 대기]/플레이스홀더 잔존")
     n = len(re.sub(r"\s", "", body))
+    if mode == "normal":  # 링크 URL 은 글자수에서 제외
+        n = len(re.sub(r"\s", "", re.sub(r"https?://\S+", "", body)))
     out["chars"] = n
     if not NAVER_MIN <= n <= NAVER_MAX:
         out["problems"].append(f"본문 {n}자(공백 제외) — {NAVER_MIN}~{NAVER_MAX}자 필요")
     out["qa_pass"] = not out["problems"]
     out["checked_at"] = now().strftime(FMT)
+    return out
+
+
+def _fm_images(text: str) -> list[str]:
+    """front matter images: 목록(여러 줄 `- 경로` 또는 인라인 [a, b])."""
+    if not text.startswith("---"):
+        return []
+    end = text.find("\n---", 4)
+    lines = text[4:end].split("\n") if end > 0 else []
+    out, on = [], False
+    for ln in lines:
+        m = re.match(r"^images\s*:\s*(.*)$", ln)
+        if m:
+            on, rest = True, m.group(1).split("#")[0].strip()
+            if rest.startswith("["):
+                return [x.strip().strip("\"'") for x in rest.strip("[]").split(",") if x.strip()]
+            continue
+        if on:
+            m = re.match(r"^\s*-\s*(\S+)", ln)
+            if m:
+                out.append(m.group(1))
+            elif ln.strip() and not ln.lstrip().startswith("#"):
+                break
     return out
 
 
@@ -291,7 +335,7 @@ def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=N
         qa = qa_naver_blog(d, title)
         if qa["problems"]:
             return None, qa["problems"]
-        entry = {"schema": "approved_publish_v1", "id": make_id(kind, d.stem), "kind": kind, "mode": "safe",
+        entry = {"schema": "approved_publish_v1", "id": make_id(kind, d.stem), "kind": kind, "mode": qa.get("mode", "safe"),
                  "draft": str(d.resolve()), "draft_sha256": sha256_file(d), "title": qa["title"], "qa": qa}
     elif kind in YT_KINDS:
         v, m = Path(video or ""), Path(meta or "")

@@ -1,0 +1,18 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_blog_20261226_naver_footwarmer_v3_draft",
+ "kind": "naver_blog",
+ "mode": "normal",
+ "draft": "D:\\shorts-maker\\docs\\blog_drafts\\20261226_naver_footwarmer_v3_draft.md",
+ "draft_sha256": "5f0452814acde8a4e217729f15a53cd3c4e322f66a2b74873b0745b8ff0140e7",
+ "title": "파트너스 단축링크 https://link.coupang.com/a/jNxGpUx5wa 본문 {{link:...}} 줄에 삽입 완료",
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "title": "파트너스 단축링크 https://link.coupang.com/a/jNxGpUx5wa 본문 {{link:...}} 줄에 삽입 완료",
+  "mode": "normal",
+  "chars": 1333,
+  "checked_at": "2026-12-26T22:18:00"
+ },
+ "enqueued_at": "2026-12-26T22:18:00"
+}

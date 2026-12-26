@@ -255,7 +255,8 @@ def test_naver_blog_safe_gate(env, tmp_path):
 
 
 @pytest.mark.parametrize("kw,key", [
-    (dict(mode="normal"), "safe"),
+    (dict(mode="normal"), "단축링크"),
+    (dict(mode="bogus"), "mode"),
     (dict(extra="https://www.coupang.com/vp/products/1"), "쿠팡"),
     (dict(extra="[실상품 확인 대기]"), "플레이스홀더"),
     (dict(body="짧다"), "자"),
@@ -297,3 +298,33 @@ def test_naver_blog_delete_gate_and_exec(env, tmp_path):
     rec = ap.exec_naver_delete(e, runner=lambda c, **k: calls.append(c) or R(), runs_dir=tmp_path / "rr")
     assert rec["stage"] == "deleted" and "--delete" in calls[0] and "--expect-title" in calls[0]
     ap.exec_naver_delete(e, runner=lambda *a, **k: pytest.fail("중복 실행"), runs_dir=tmp_path / "rr")
+
+
+def _normal_draft(tmp_path, body_extra="", make_img=True, link=True, disclosure=True):
+    if make_img:
+        (tmp_path / "a.png").write_bytes(b"x")
+    lk = "{{link:https://link.coupang.com/a/abc}}\n" if link else ""
+    dc = "쿠팡 파트너스 활동의 일환으로 수수료를 제공받습니다.\n" if disclosure else ""
+    p = tmp_path / "naver_n.md"
+    p.write_text("---\nchannel: naver_blog\nmode: normal\ncoupang_direct_links: 1\nimages:\n  - a.png  # c\n---\n"
+                 f"# 제목 N\n\n{'가나다라마바사 ' * 150}\n{dc}{lk}{body_extra}\n", encoding="utf-8")
+    return p
+
+
+def test_naver_normal_allows_link_disclosure_img(env, tmp_path):
+    e, why = ap.enqueue("naver_blog", draft=_normal_draft(tmp_path, "{{img:0}}"))
+    assert not why and e["mode"] == "normal"
+
+
+@pytest.mark.parametrize("kw,key", [
+    (dict(body_extra="{{img:0}}", make_img=False), "이미지 파일 없음"),
+    (dict(body_extra="{{img:3}}"), "해당하는 images"),
+    (dict(link=False), "단축링크"),
+    (dict(disclosure=False), "대가성"),
+    (dict(body_extra="REPLACE_ME"), "플레이스홀더"),
+    (dict(body_extra="[1]"), "플레이스홀더"),
+    (dict(body_extra="https://www.coupang.com/vp/products/1"), "직링크"),
+])
+def test_naver_normal_rejects(env, tmp_path, kw, key):
+    e, why = ap.enqueue("naver_blog", draft=_normal_draft(tmp_path, **kw))
+    assert e is None and any(key in w for w in why)
