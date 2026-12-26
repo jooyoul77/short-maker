@@ -1,0 +1,13 @@
+{
+  "rc": 0,
+  "seconds": 642,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261226-134003_claude_task_chat_8084477916_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "naver_blog_delete_report.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-26 13:51:54"
+}
