@@ -247,9 +247,20 @@ def _merge_price(data: dict, pb: dict) -> None:
 
 # ── #264 A: 재고·판매상태 판정 (순수 함수, 네트워크 없음) ──
 # 우선순위 blocked > ended > sold_out > on_sale > unknown. 근거 없이 on_sale 을 만들지 않는다.
+# 수집 경로 우선순위(주열님 지시 2026-12-26): 일반 coupang.com 상세 반복 접근 금지, 차단 시 재시도 0회로 다음 순위 폴백.
+# 파트너스 로그인 풀림·캡차·2FA 도 재시도 없이 정지(needs_login). 실제 파트너스/다나와/네이버 수집은 호출 측 책임.
+SOURCE_PRIORITY = ("partners.coupang.com", "danawa", "naver_shopping", "manufacturer_spec")
+BLOCKED_RETRIES = 0
+
+def next_source(blocked_source: str | None = None) -> str | None:
+    """차단된 소스 다음 순위. 일반 coupang.com 상세는 목록에 없으므로 폴백 대상이 아니다."""
+    if blocked_source not in SOURCE_PRIORITY: return SOURCE_PRIORITY[0]
+    i = SOURCE_PRIORITY.index(blocked_source) + 1
+    return SOURCE_PRIORITY[i] if i < len(SOURCE_PRIORITY) else None
+
 AVAILABILITY = ("on_sale", "sold_out", "ended", "blocked", "unknown")
 AVAIL_MARKERS = {  # #264 §2-1 (순서 = 우선순위, 실측 문구가 다르면 여기에 추가)
-    "blocked": ("사용권한이 없습니다", "접근 권한이 없습니다", "비정상적인 접근"),
+    "blocked": ("사용권한이 없습니다", "접근 권한이 없습니다", "비정상적인 접근", "Access Denied", "사용이 제한된 페이지"),
     "ended": ("판매가 종료", "판매종료", "삭제된 상품", "판매 중지"),
     "sold_out": ("일시품절", "품절된 상품", "품절"),
 }
@@ -522,7 +533,8 @@ def resolve_short_link(url: str, *, fetcher=None, timeout: int = 20) -> str:
 
 def check_stock(url: str, *, fetcher=None, browser: bool = False, headless: bool = True,
                 blocked_wait: int = 900, sleep=time.sleep, timeout: int = 20) -> dict:
-    """#264 §2-3: 한 건 재고 판정. 차단이면 blocked_wait 후 1회만 재시도, 그래도 막히면 그 항목만 끝낸다."""
+    """한 건 재고 판정. 차단(Access Denied 등)이면 재시도 0회로 즉시 끝내고 blocked=True (호출 측이 next_source 로 폴백).
+    blocked_wait·sleep 인자는 호환용으로만 남긴다."""
     out = {"ok": False, "url": url, "resolved": None, "name": None, "price": None, "availability": "unknown",
            "evidence": None, "blocked": False, "attempts": 0, "error": None}
     try:
@@ -530,7 +542,7 @@ def check_stock(url: str, *, fetcher=None, browser: bool = False, headless: bool
     except Exception:
         resolved = url
     out["resolved"] = resolved
-    for attempt in (1, 2):
+    for attempt in (1,):
         out["attempts"] = attempt
         try:
             html = (fetch_html_browser(resolved, headless=headless) if browser
@@ -544,7 +556,6 @@ def check_stock(url: str, *, fetcher=None, browser: bool = False, headless: bool
         out.update({"name": parsed.get("name"), "price": parsed.get("price"),
                     "availability": parsed["availability"], "evidence": parsed["availability_evidence"], "error": None})
         if parsed["availability"] != "blocked": break
-        if attempt == 1: sleep(blocked_wait)
     if out["availability"] == "blocked":
         out["blocked"] = True; out["availability"] = "unknown"
     out["ok"] = out["availability"] in ("on_sale", "sold_out", "ended")

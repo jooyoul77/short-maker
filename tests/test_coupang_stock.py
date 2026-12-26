@@ -45,20 +45,20 @@ def _fetcher(pages):
     return lambda url, timeout=20: {"html": next(it), "url": url}
 
 
-def test_check_stock_blocked_then_ok():
-    sleeps = []
-    r = cf.check_stock("https://www.coupang.com/vp/products/1", fetcher=_fetcher(["", html("blocked"), html("on_sale")]),
-                       blocked_wait=900, sleep=sleeps.append)
-    assert r["availability"] == "on_sale" and r["ok"] and r["attempts"] == 2 and not r["blocked"]
-    assert sleeps == [900]
-
-
-def test_check_stock_blocked_twice():
+def test_check_stock_blocked_no_retry():
     sleeps = []
     r = cf.check_stock("https://www.coupang.com/vp/products/1", fetcher=_fetcher([""] + [html("blocked")] * 3),
                        sleep=sleeps.append)
-    assert r["availability"] == "unknown" and r["blocked"] and r["attempts"] == 2 and not r["ok"]
-    assert len(sleeps) == 1
+    assert r["availability"] == "unknown" and r["blocked"] and r["attempts"] == 1 and not r["ok"]
+    assert sleeps == []
+
+
+def test_access_denied_is_blocked_and_fallback_order():
+    assert cf.parse_availability("<title>Access Denied</title>") == "blocked"
+    assert cf.parse_availability("사용이 제한된 페이지") == "blocked"
+    assert cf.next_source(None) == "partners.coupang.com"
+    assert cf.next_source("partners.coupang.com") == "danawa"
+    assert cf.next_source("manufacturer_spec") is None
 
 
 def test_check_stock_fetch_failure_does_not_raise():
