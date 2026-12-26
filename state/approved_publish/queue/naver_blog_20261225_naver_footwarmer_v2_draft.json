@@ -1,0 +1,17 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_blog_20261225_naver_footwarmer_v2_draft",
+ "kind": "naver_blog",
+ "mode": "safe",
+ "draft": "D:\\shorts-maker\\docs\\blog_drafts\\20261225_naver_footwarmer_v2_draft.md",
+ "draft_sha256": "70e04834db0bd2ab49609c564aba8f57b0cd6493dc5fc31efc0b098cdb3edb4e",
+ "title": "발 시려워서 보일러 올렸다가 난방비 폭탄? 책상 밑은 다리만 데우세요",
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "title": "발 시려워서 보일러 올렸다가 난방비 폭탄? 책상 밑은 다리만 데우세요",
+  "chars": 1302,
+  "checked_at": "2026-12-26T16:04:22"
+ },
+ "enqueued_at": "2026-12-26T16:04:22"
+}
