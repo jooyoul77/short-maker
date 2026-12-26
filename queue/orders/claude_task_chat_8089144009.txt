@@ -1,0 +1,20 @@
+# 작업 (GitHub 채팅방 댓글 #8089144009에서 접수)
+
+[`Tailscale Funnel` + 토큰 인증 미니 API 엔드포인트 세팅 (화이트리스트 전용)] # lane: side
+
+- **주열님 지시**: `"응"` (피클(클라우드) · `Fold7`/`S10+` 폰이 **GitHub `#2` 우체통 없이 `0.5초` 직통**으로 집 PC 상태 조회·제어!)
+- **절대 보안 원칙 (위반 금지)**:
+  - **임의 셸 명령 실행 엔드포인트 절대 금지!**
+  - **Bearer 토큰 필수 검증** (`.env`의 `BRIDGE_API_TOKEN` 사용, 미설정/불일치 시 `401`, 비밀값 절대 로그·응답 출력 금지!)
+  - **허용 화이트리스트 4개만 구현**:
+    1. `GET /status` — `queue/status.json` · 실행 중 워커 PID · 슬롯 현황 (비밀값 제거)
+    2. `GET /orders` — `queue/orders/` 대기 파일 목록 + `last_modified`
+    3. `GET /logs?lines=30` — `logs/worker.log` / `logs/telegram_bridge.log` 마지막 N줄 (최대 100줄, 비밀값 마스킹!)
+    4. `POST /restart` — `queue/restart.flag` 안전 생성만 수행 (임의 프로세스 kill 금지!)
+- **구성**:
+  - `tools/mini_bridge_api.py` (`127.0.0.1` 바인딩 전용, 예: 포트 `8788`, FastAPI 또는 표준 `http.server` 경량)
+  - `pytest` 테스트 (토큰 누락 `401` · 허용 4개 `200` · 임의 경로 `404` · 비밀값 마스킹)
+  - **`tailscale funnel` 상태 확인**: 가능하면 `funnel`로 노출 가능한지 1줄 확인(관리자 승인/로그인 필요하면 우회 없이 안내 1줄만!)
+- **보고**: 테스트 통과 + 현재 `Tailscale Funnel` 지원 여부 + 주열님이 토큰/스위치만 켜면 되는 마지막 1단계!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
