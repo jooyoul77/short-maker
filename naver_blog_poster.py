@@ -223,7 +223,25 @@ def build_blocks(post: dict) -> list[tuple[str, str]]:
             buf.clear()
 
     body = COMMENT_RE.sub("", str(post.get("body") or ""))     # 여러 줄 주석 먼저 통째로 지운다
+    from blog_table_image import is_table_line
+    tbl: list[str] = []
+
+    def flush_table():
+        if not tbl:
+            return
+        flush()
+        if len([x for x in tbl if x.strip()]) >= 2:     # 헤더+구분선/행 2줄 이상만 표로 본다
+            from blog_table_image import table_to_png
+            blocks.append(("image", str(table_to_png(tbl, Path(post["base_dir"]) / "_table_png"))))
+        else:
+            buf.extend(tbl)
+        tbl.clear()
+
     for ln in body.split("\n"):
+        if is_table_line(ln):
+            tbl.append(ln)
+            continue
+        flush_table()
         m = IMG_MD_RE.match(ln)
         ph = IMG_PH_RE.match(ln)
         lk = LINK_PH_RE.match(ln)
@@ -241,6 +259,7 @@ def build_blocks(post: dict) -> list[tuple[str, str]]:
                 blocks.append(("image", str(resolve_image(post["images"][idx], post["base_dir"]))))
         else:
             buf.append(ln)
+    flush_table()
     flush()
     placed = {Path(v).resolve() for k, v in blocks if k == "image"}   # ![]() 로 이미 넣은 파일
     for i, im in enumerate(post["images"]):

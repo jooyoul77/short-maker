@@ -1,0 +1,4 @@
+# route: claude
+# title: [블로그 v4] 오프닝 개선 + PNG 표 이미지 적용 + 공개 후기/스펙 반영 # lane: side
+
+주열님 지시. docs/blog_drafts/20261226_naver_footwarmer_v3_draft.md를 복사해 docs/blog_drafts/20261226_naver_footwarmer_v4_draft.md 작성(기존 v3 유지). 1) "저는 이 발난로를 직접 써 본 사람이 아닙니다. 쿠팡·네이버 실구매 후기 수십 개를 읽고..." 문구를 제거하고 자연스럽고 신뢰감 있는 오프닝으로 수정(안 읽은 후기를 읽은 것처럼 창작 금지!) 2) 마크다운 파이프 표(전기료 표·3단 비교 표)가 방금 만든 blog_table_image.py로 2x PNG 표 이미지로 변환되는지 미리 생성·확인 3) category: ◆ 살림·주방·해외꿀템, category_no: 11, 단축링크 https://link.coupang.com/a/jNxGpUx5wa, 사진 2장(footwarmer_main.png, footwarmer_mid.png), 대가성 문구, 태그 유지 4) approved_publish.py의 enqueue(kind=naver_blog)로 새 큐 ID 등록 + qa_naver_blog PASS 확인 + 새 텔레그램 확인 버튼 1건 발송. 실제 공개 실행 및 기존 글 삭제는 하지 말 것.
