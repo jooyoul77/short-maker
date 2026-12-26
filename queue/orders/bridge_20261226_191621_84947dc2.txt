@@ -1,0 +1,17 @@
+# route: claude
+# title: 설치된 오픈소스 도구·예제 전수 HTML 도감 # lane: side
+
+[작업] D:\shorts-maker 에 설치된 모든 오픈소스 도구·부품·예제를 축소 없이 전수 수집해 HTML 카탈로그 1장으로 생성 # lane: side
+
+주열님 확정 지시: "신규4종아님. 전부임.. 큐에 던져놔."
+
+규칙 (Prod 무수정, Remotion 0회):
+1) 범위를 임의로 줄이지 말고 저장소 내 전체 오픈소스/데모/부품을 전수 조사하라:
+   - docs/reports/news_tech_inventory_20261226.md 의 전체 68종(차트·게이지·자막·레이어·전환·이펙트·모션 등)
+   - Test/design_engines/ 전체(모든 스타일·기능·프리셋)
+   - Test/docu_tools/ 전체(OpenMontage·kaestral·reelkit·revideo 및 examples)
+   - Test/depth_pilot/ (Depth-Anything-V2-Small)
+   - 기타 Test/·tools/·studio/·blender_kit/ 내 실제 데모·샘플·시각화 자산 전부
+2) 각 도구가 실제로 무엇을 하는지 눈으로 볼 수 있도록 공식 예제/실제 렌더 샘플/움직이는 HTML 데모로 묶어 Test/all_oss_examples/index.html 에 정리하라(카테고리 탭·검색·원본 경로·라이선스·실제 작동/미확인 상태 배지 포함).
+3) 축소/생략된 항목이 있으면 숨기지 말고 별도 [미포함·사유] 목록으로 전부 명시하라.
+4) 대표 스크린샷을 D:\shorts_preview\all_oss_examples_sheet.jpg 로 저장해 텔레그램 PREVIEW 토픽으로 발송하고, 총 개수·경로를 OPS 토픽으로도 보고하라.
