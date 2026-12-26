@@ -1,0 +1,16 @@
+# 작업 (GitHub 채팅방 댓글 #8086235684에서 접수)
+
+[방송국·Vox급 무료 디자인 엔진 4종 격리 설치 + 비교 스모크] # lane: side
+
+- **주열님 지시**: `"다적용해봐"` (맨땅 DIY PPT 박스 탈피 — **시니어 디자이너급 무료 MIT 오픈소스 4종 도입!**)
+- **격리 원칙**: **`Test/design_engines/`** 아래에만 `git clone --depth 1` (`Prod`·`CLAUDE.md`·`studio/` 무수정! **`Remotion` 실행 0회!**):
+  1. `https://github.com/doorlessai/explainer-video` (`133개` 스타일 · `Three.js/Canvas/CSS3`)
+  2. `https://github.com/OnurrUgur/sphyrex-vox-skill` (`9:16` Vox 페이퍼 콜라주 `vox_kit`)
+  3. `https://github.com/aykutucesai/motionforge` (`HTML+GSAP` `100개` 스타일 · 한국어 지원)
+  4. `https://github.com/lewislulu/html-ppt-skill` (`36개` 시니어 CSS 테마 + `36개` 레이아웃)
+- **요청 (가볍게! 긴 설치/충돌 시 스킵 후 사유 1줄 표기)**:
+  1. 4개 레포 클론 + 기본 의존성 확인(유료 API 키 요구 기능은 비활성/스킵).
+  2. 각 엔진에서 **대표 `9:16` (또는 HTML 테마) 시안 1~2컷**을 **우리 실데이터(`美 10년물 5.03% · PCE 3.8% · 삼전 +3.1% · 하이닉스 -3.8%`)**로 빠르게 생성!
+  3. **`design_engines_compare.jpg` 비교 시트 1장**으로 묶어 **`TG_TOPIC_PREVIEW`** + `D:\shorts_preview\` 전송, **각 엔진의 설치 상태/한국어 폰트 지원/우리 `scene_spec.json` 연동 난이도**를 4줄로 보고!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
