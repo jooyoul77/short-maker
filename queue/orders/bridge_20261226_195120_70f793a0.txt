@@ -1,0 +1,12 @@
+# route: claude
+# title: [최우선] 워커 poll 내 git pull·push 즉시 중지 스위치 # lane: side
+
+[최우선] 주열님 직접 지시: "깃을 중지시켜" # lane: side
+
+원인 실측(19:50:29): poll(git pull·등록·push) 이 매 루프 85~115초를 잡아먹으며 전체 큐를 마비시키고 있음. (bf986987 은 18초 만에 끝나 미적용 의심.)
+
+즉시 조치(필수):
+1) 워커의 poll() 루프에서 원격 `git pull` / `git push` 호출을 즉시 중단하라(환경변수 `WORKER_GIT_SYNC=0` 기본값 OFF 로 전환, 로컬 queue/orders 파일 스캔·등록만 수행 → 목표 poll < 2초).
+2) GitHub 원격 백업은 기존 `tools/git_backup_push.py` (새벽 05:00 단독) 에만 맡기고 실시간 워커 루프에서 완전히 분리하라.
+3) `studio/queue/` 파일이 수정 권한 문제로 막히면 막힌 정확한 경로·권한 오류를 숨기지 말고 결과 로그 첫 줄에 명시하라.
+4) 수정 후 `pytest` 통과 + `poll` 로컬 단독 1회 소요시간(초) 실측 + worker 재기동 필요 여부를 명확히 보고하라.
