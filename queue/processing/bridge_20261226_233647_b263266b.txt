@@ -1,0 +1,4 @@
+# route: claude
+# title: [블로그 정리] 기존 빈 글 224531676289 naver_blog_delete 큐 등록 # lane: side
+
+주열님 지시. approved_publish.py의 enqueue(kind=naver_blog_delete)를 사용해 기존 오류/빈 글 224531676289(18:21:38, 이미지 0·링크 0) 삭제 항목만 큐에 등록하고 텔레그램 확인 버튼(tools/tg_publish_approval.py) 1건 발송. 실제 삭제 실행은 하지 말 것(주열님 1탭 후 실행). 완료 후 큐 ID 보고.
