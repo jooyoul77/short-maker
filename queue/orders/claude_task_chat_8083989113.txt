@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #8083989113에서 접수)
+
+[텔레그램 양방향 폴러 점검 및 재시작] # lane: side
+
+- **주열님 지시**: `"텔레그램 대화 가능?"` → `"재시작해줘"`
+- **요청 (`studio/.env` 값 직접 출력/수정 금지!)**:
+  1. `studio/.env`에 키 **이름만** 존재 여부 확인 (`TELEGRAM_OWNER_USER_ID`, `TG_ROUTE_LIVE`, `TG_PICKLE_DIRECT`, `PICKLE_WINDOW_TITLE` — **값은 절대 출력 금지!**).
+  2. 이미 다 설정돼 있으면 **텔레그램 브릿지 폴러만 안전 재시작**해서 `/status` (`0토큰`) + `PREVIEW/CHAT` 양방향 즉시 활성화!
+  3. 아직 빠진 키 이름이 있으면 **어느 키가 빠졌는지만** 1줄로 보고해 주세요 (주열님이 PowerShell로 넣을 수 있게).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
