@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #8084406497에서 접수)
+
+[텔레그램 브릿지 실전 가동 확인 — /status 응답 검증] # lane: side
+
+- **배경**: 주열님이 PowerShell에서 `TELEGRAM_OWNER_USER_ID`, `TG_ROUTE_LIVE=1`, `TG_PICKLE_DIRECT=1` 추가 후 `Start-Process python tools/telegram_bridge.py` 실행함.
+- **요청 (`.env` 열기/출력 금지 · 단순 생존 확인만 빠르게!)**:
+  1. `telegram_bridge.py` 프로세스 실행 여부 확인 (`Get-CimInstance`).
+  2. 죽어 있으면 원인 파악(`python tools/telegram_bridge.py once` 짧은 테스트) 후 재기동 (`409` 방지).
+  3. **정상 가동 확인 후 `TG_TOPIC_OPS`에 테스트 `/status` 결과 1장 발송** + `#2`에 `PID` & 상태 2줄로 빠르게 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
