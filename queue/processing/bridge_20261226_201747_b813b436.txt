@@ -1,0 +1,10 @@
+# route: claude
+# title: [병렬1/4] AI 편집국(166번) ↔ S10+ 뮤즈 양방향 채팅 연결 # lane: side
+
+[병렬 1/4] 텔레그램 6번째 토픽 AI 편집국(TG_TOPIC_WARROOM=166) 과 S10+ 뮤즈(Test/ai_warroom/muse_adb_bridge.py) 양방향 채팅 연동 # lane: side
+
+요구:
+1) tools/ops_hub.py 로 studio/.env 의 TG_TOPIC_WARROOM=166 확인/안전 추가.
+2) tools/tg_warroom.py / tools/telegram_bridge.py 에서 166번 토픽의 @뮤즈 / 뮤즈 멘션을 muse_adb_bridge.py 로 전달해 답변을 [뮤즈] 말머리로 166번 토픽에 회신(봇 메시지 무시·update_id dedup·adb 실패 시 [뮤즈 연결 대기] fallback).
+3) pytest 단위 테스트 통과 후 shorts-telegram-bridge 재기동 + 166번 방에 [연결 준비 완료] @뮤즈 테스트 가능 1줄 발송.
+4) 완료 보고: 수정 파일, pytest 결과, 재기동 PID.

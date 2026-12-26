@@ -1,0 +1,10 @@
+# route: claude
+# title: [병렬3/4] 발열 발난로 v2 초안 REPLACE_ME 제거·사진 2종 완비 # lane: side
+
+[병렬 3/4] docs/blog_drafts/20261225_naver_footwarmer_v2_draft.md 자산 완비 (외부 등록 금지, 초안 QA 통과 상태까지 준비) # lane: side
+
+현재 상태: 카테고리·태그5개·대가성 문구·footwarmer_mid.png 완료. 단축링크 REPLACE_ME 와 최상급 상품 사진 미완비.
+요구:
+1) partners.coupang.com (전용 9222 크롬) 에서 중간급(35,700원 파티션 발난로)·최상급(132,480원 바툼 BTN 170-1) 실제 link.coupang.com 단축링크와 대표 사진 2종을 확보해 초안에 반영(창작 금지, 실패 시 정확한 차단 사유 보고).
+2) naver_blog_poster.py validate_post() 및 tests/test_naver_blog_poster_assets.py 통과 확인(asset_errors 0건, REPLACE_ME 0건).
+3) 기존 글 224531676289 교체용 큐 등록 직전 상태까지 정리하고 결과 보고.

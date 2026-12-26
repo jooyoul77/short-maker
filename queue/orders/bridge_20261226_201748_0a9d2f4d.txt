@@ -1,0 +1,10 @@
+# route: claude
+# title: [병렬2/4] 전수 오픈소스 예제 갤러리 메타·PREVIEW 시트 마무리 # lane: side
+
+[병렬 2/4] Test/all_oss_examples/ 전수 오픈소스 예제 갤러리 마무리 # lane: side
+
+현재 상태: Test/all_oss_examples/thumbs/ (2,438장+ 생성 및 .gitignore 분리 완료), tools/build_oss_catalog_meta.py · tools/build_oss_html_thumbs.py 존재.
+요구:
+1) 무료 로컬 모델(ollama) 로 catalog_meta.json 을 채우되 타임아웃/병목 없이 배치 처리하고(실패 시 기존 폴더/README 기반 1줄 메타 fallback으로 전체 완주), index.html 제품별 탭 시각 갤러리와 연결.
+2) 대표 비교 스크린샷 D:\shorts_preview\all_oss_examples_sheet.jpg 를 생성해 텔레그램 PREVIEW 토픽으로 발송.
+3) 총 제품군 수·총 예제 수·미포함 항목·index.html 경로를 OPS 토픽 및 결과 로그에 보고.
