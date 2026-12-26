@@ -1,0 +1,4 @@
+# route: claude
+# title: [포인트 12-27] 이토랜드 자정 일일적립 5종 즉시 실행 # lane: side
+
+주열님 지시("왜 안하는거지?"). 2026-12-27 이토랜드 글(9691856)의 자정 초기화 일일적립 링크를 집 PC 기존 로그인 크롬(프로필 "주열", 9222 OFF, --new-window)으로 차례로 열어 방문/스크롤/적립 실행하고 실제 전/후 네이버페이 포인트 잔액 비교: 1) https://home.pay.naver.com (스크롤 15초 유지) 2) https://new-m.pay.naver.com/historybenefit/home (결제홈/혜택) 3) https://point.pay.naver.com/pc/main?category=quickreward (초록색 클릭 버튼 있으면 클릭) 4) https://mycar.naver.com/ 5) https://insurance.pay.naver.com/?inflow=point_category 6) https://ofw.adison.co/u/naverpay/ads/730013 (운세 1원). 완료 후 각 링크별 적립/방문 결과와 시작 전·후 포인트 잔액 차이 정직 보고, 작업 끝 창 닫기.
