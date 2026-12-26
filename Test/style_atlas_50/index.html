@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>Style Atlas 50 — S01~S50</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0e1117;color:#e8eaf0;font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif}
+header{position:sticky;top:0;z-index:20;background:#0e1117ee;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-bottom:1px solid #2a3040}
+header h1{font-size:16px;margin-right:12px}
+button{background:#1d2433;color:#e8eaf0;border:1px solid #38425a;border-radius:6px;padding:6px 10px;cursor:pointer;font:inherit;font-size:13px}
+button.on{background:#e8423b;border-color:#e8423b;color:#fff}
+#grid{display:grid;grid-template-columns:repeat(5,320px);gap:14px;padding:16px;justify-content:center}
+.card{width:320px;background:#161b26;border:1px solid #262e40;border-radius:8px;overflow:hidden}
+.card .cap{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;font-size:12px}
+.card .cap b{color:#ffcf40;margin-right:6px}
+.like{background:none;border:none;font-size:18px;color:#667;padding:0 4px}.like.on{color:#ffcf40;background:none}
+.stage{position:relative;width:320px;height:400px;overflow:hidden;cursor:zoom-in;font-size:14px}
+#modal{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:50}
+#modal.show{display:flex}#mbox{zoom:1.9;width:320px;height:400px;position:relative;overflow:hidden;border-radius:6px}
+#mcap{position:fixed;top:12px;left:0;right:0;text-align:center;font-size:16px;color:#fff;z-index:51}
+.abs{position:absolute}
+@keyframes fi{from{opacity:0}to{opacity:1}}
+@keyframes su{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:none}}
+@keyframes sl{from{opacity:0;transform:translateX(-60px)}to{opacity:1;transform:none}}
+@keyframes dr{to{stroke-dashoffset:0}}
+@keyframes gr{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes gx{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes pu{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+@keyframes bl{0%,100%{opacity:1}50%{opacity:.2}}
+@keyframes tk{from{transform:translateX(100%)}to{transform:translateX(-100%)}}
+@keyframes sp{to{transform:rotate(360deg)}}
+@keyframes pop{0%{transform:scale(.2);opacity:0}70%{transform:scale(1.2)}100%{transform:scale(1);opacity:1}}
+@keyframes st{0%{transform:scale(3) rotate(-20deg);opacity:0}60%{transform:scale(.95) rotate(-8deg);opacity:1}100%{transform:scale(1) rotate(-8deg);opacity:1}}
+@keyframes hl{from{background-size:0 100%}to{background-size:100% 100%}}
+@keyframes fl{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes wd{to{width:280px}}
+.up{color:#ff4d4f}.dn{color:#4a90ff}
+.hl{background:linear-gradient(#ffe45e,#ffe45e) no-repeat;background-size:0 100%;animation:hl .9s .3s forwards;padding:0 3px}
+</style></head><body>
+<header><h1>📚 Style Atlas 50 (S01~S50)</h1><span id="filters"></span>
+<button id="replay">▶ 전체 다시 재생</button><button id="export">★ 선택 내보내기 (<span id="cnt">0</span>)</button><span id="msg" style="font-size:12px;color:#8fd"></span></header>
+<div id="grid"></div>
+<div id="modal"><div id="mcap"></div><div id="mbox"></div></div>
+<script>
+const D={y:'5.03%',p:'3.8%',s:'+3.1%',h:'-3.8%'};
+const ab=(s,c='')=>`<div class="abs" style="${s}">${c}</div>`;
+const rows=(c1,c2,fs=15)=>`<div style="font-size:${fs}px;line-height:1.7;color:${c1}">10년물 <b style="color:${c2}">${D.y}</b><br>PCE <b style="color:${c2}">${D.p}</b><br>삼전 <b>${D.s}</b><br>하이닉스 <b>${D.h}</b></div>`;
+function count(to,suf='%',dec=2,dur=1400){return `<span data-cnt="${to}" data-suf="${suf}" data-dec="${dec}" data-dur="${dur}">0${suf}</span>`}
+// ---------- G1 news skins
+const NEWS=[
+['CNN','#fff','#cc0000','Arial Black,Arial','CNN',0],['BBC','#fff','#bb1919','Arial','BBC NEWS',1],['FT','#fff1e5','#990f3d','Georgia,serif','FINANCIAL TIMES',2],
+['Bloomberg','#000','#fb8b1e','Consolas,monospace','Bloomberg',0],['Reuters','#fff','#ff8000','Arial','REUTERS',1],['WSJ','#f7f5f0','#111','Georgia,serif','THE WALL STREET JOURNAL',2],
+['CNBC','#0a2a5e','#00a1e0','Arial','CNBC',0],['NHK','#fff','#0057a8','Meiryo,Arial','NHK NEWS WEB',1],['JTBC','#0b0b0b','#ff4b1f','Malgun Gothic','JTBC 뉴스룸',0],['Economist','#fff','#e3120b','Georgia,serif','The Economist',2]];
+function news(i){const[n,bg,ac,f,logo,lay]=NEWS[i],dark=['#000','#0a2a5e','#0b0b0b'].includes(bg),fg=dark?'#fff':'#111';
+ let h=`<div style="position:absolute;inset:0;background:${bg};color:${fg};font-family:${f}">`;
+ h+=ab(`left:0;top:0;right:0;height:34px;background:${ac};color:#fff;padding:8px 12px;font-weight:900;letter-spacing:1px;animation:sl .5s both`,logo);
+ h+=ab(`left:14px;right:14px;top:56px;font-size:22px;font-weight:900;line-height:1.25;animation:su .6s .2s both`,`금리 5.03%, 물가 3.8% —<br>반도체는 갈렸다`);
+ if(lay==0)h+=ab(`left:0;right:0;bottom:46px;background:${ac}dd;color:#fff;padding:10px 14px;animation:sl .6s .5s both`,rows('#fff','#fff',15));
+ if(lay==1)h+=ab(`right:0;top:150px;width:150px;bottom:46px;background:${ac};color:#fff;padding:12px;animation:sl .6s .5s both`,rows('#fff','#fff',14));
+ if(lay==2)h+=ab(`left:14px;right:14px;top:150px;border-top:3px solid ${ac};padding-top:10px;animation:fi 1s .5s both`,rows(fg,ac,17));
+ h+=ab(`left:0;right:0;bottom:0;height:30px;background:#111;color:#ffd;overflow:hidden;white-space:nowrap;font-size:12px;padding:7px 0`,`<div style="animation:tk 9s linear infinite">속보 · 미 10년물 5.03% · PCE 3.8% · 삼성전자 +3.1% · SK하이닉스 -3.8% · </div>`);
+ return h+'</div>'}
+// ---------- G2 charts
+const svg=(c,bg='#101624')=>`<svg viewBox="0 0 320 400" width="320" height="400" style="background:${bg};font-family:Malgun Gothic">${c}</svg>`;
+const T=(x,y,t,c='#cde',s=13,a='start')=>`<text x="${x}" y="${y}" fill="${c}" font-size="${s}" text-anchor="${a}">${t}</text>`;
+const path=(d,c,w=3,dl=0)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-dasharray="600" stroke-dashoffset="600" style="animation:dr 1.6s ${dl}s forwards"/>`;
+const CH=[
+()=>svg(T(16,30,'ECharts · 10년물 금리','#fff',16)+path('M20 330 L70 300 L120 310 L170 240 L220 200 L270 150 L300 110','#5470c6',4)+T(300,100,'5.03%','#ee6666',16,'end')+T(16,380,'PCE 3.8% · 삼전 +3.1% · 하닉 -3.8%','#8ab',12)),
+()=>svg(T(16,30,'D3 플로우 · 자금 이동','#fff',16)+path('M30 100 C150 100 150 200 280 200','#ff6b6b',22)+path('M30 200 C150 200 150 140 280 120','#4a90ff',12,.3)+path('M30 300 C150 300 150 300 280 300','#ffd166',8,.6)+T(30,90,'10년물 5.03%','#fff',12)+T(30,190,'PCE 3.8%','#fff',12)+T(30,290,'삼전 +3.1%','#ff8a8a',12)+T(280,330,'하이닉스 -3.8%','#8ab4ff',12,'end')),
+()=>{let c=T(16,30,'히트맵 · 오늘의 온도','#fff',16),v=[['10년물',.9],['PCE',.7],['삼전',.6],['하닉',.2]];v.forEach((r,i)=>{for(let j=0;j<5;j++){const o=Math.max(.1,r[1]-j*.15);c+=`<rect x="${70+j*46}" y="${70+i*70}" width="42" height="62" fill="${i==3?'#4a90ff':'#ff4d4f'}" opacity="${o}" style="animation:fi .4s ${(i+j)*.12}s both"/>`}c+=T(14,106+i*70,r[0],'#cde',13)});return svg(c)},
+()=>{let c=T(16,30,'워터폴 · 수익률 분해','#fff',16),b=[[0,150,'10Y 5.03','#ff6b6b'],[150,90,'PCE 3.8','#ff9f43'],[240,-60,'삼전 +3.1','#ff4d4f'],[180,-110,'하닉 -3.8','#4a90ff']];b.forEach((r,i)=>{const y1=Math.min(340-r[0],340-r[0]-r[1]),h=Math.abs(r[1]);c+=`<rect x="${24+i*72}" y="${y1}" width="56" height="${h}" fill="${r[3]}" style="transform-origin:center ${y1+h}px;animation:gr .6s ${i*.35}s both"/>`+T(52+i*72,370,r[2],'#cde',10,'middle')});return svg(c)},
+()=>svg(T(16,30,'불릿 · 목표 대비','#fff',16)+[['10년물 5.03',.95,'#ff6b6b'],['PCE 3.8',.7,'#ff9f43'],['삼전 +3.1',.6,'#ff4d4f'],['하닉 -3.8',.25,'#4a90ff']].map((r,i)=>T(16,80+i*75,r[0],'#cde',13)+`<rect x="16" y="${90+i*75}" width="288" height="26" fill="#233"/><rect x="16" y="${98+i*75}" width="${288*r[1]}" height="10" fill="${r[2]}" style="transform-origin:16px 0;animation:gx 1s ${i*.3}s both"/>`).join('')),
+()=>svg(T(16,30,'스파크라인 4종','#fff',16)+[['10년물',D.y,'M0 40 L40 32 L80 36 L120 20 L160 14 L200 6','#ff6b6b'],['PCE',D.p,'M0 30 L40 24 L80 28 L120 16 L160 14 L200 10','#ff9f43'],['삼전',D.s,'M0 30 L40 38 L80 20 L120 26 L160 12 L200 8','#ff4d4f'],['하닉',D.h,'M0 6 L40 12 L80 10 L120 28 L160 30 L200 42','#4a90ff']].map((r,i)=>T(16,90+i*80,r[0],'#cde',13)+T(300,90+i*80,r[1],r[3],18,'end')+`<g transform="translate(16,${96+i*80})">${path(r[2],r[3],3,i*.3)}</g>`).join('')),
+()=>{const p=(r,a)=>[160+r*Math.cos(a),210+r*Math.sin(a)];const vals=[.95,.76,.62,.35],ang=[-Math.PI/2,0,Math.PI/2,Math.PI];let pts=vals.map((v,i)=>p(110*v,ang[i]).join(',')).join(' ');return svg(T(16,30,'레이더 · 4축 비교','#fff',16)+[1,.66,.33].map(k=>`<polygon points="${ang.map(a=>p(110*k,a).join(',')).join(' ')}" fill="none" stroke="#345"/>`).join('')+`<polygon points="${pts}" fill="#ff6b6b55" stroke="#ff6b6b" stroke-width="3" style="transform-origin:160px 210px;animation:pop 1s both"/>`+T(160,90,'10Y','#cde',12,'middle')+T(285,214,'PCE','#cde',12)+T(160,345,'삼전','#cde',12,'middle')+T(10,214,'하닉','#cde',12))},
+()=>svg(T(16,30,'산점도 · 금리 vs 수익률','#fff',16)+`<line x1="30" y1="350" x2="300" y2="350" stroke="#456"/><line x1="30" y1="60" x2="30" y2="350" stroke="#456"/>`+[[80,300,'#4a90ff','하닉'],[150,250,'#ff9f43','PCE'],[210,170,'#ff4d4f','삼전'],[270,100,'#ff6b6b','10Y']].map((r,i)=>`<circle cx="${r[0]}" cy="${r[1]}" r="12" fill="${r[2]}" style="animation:pop .5s ${i*.3}s both;transform-origin:${r[0]}px ${r[1]}px"/>`+T(r[0],r[1]-18,r[3],'#cde',11,'middle')).join('')),
+()=>svg(T(16,30,'게이지 · 금리 온도','#fff',16)+`<path d="M40 280 A120 120 0 0 1 280 280" fill="none" stroke="#233" stroke-width="26"/><path d="M40 280 A120 120 0 0 1 280 280" fill="none" stroke="#ff6b6b" stroke-width="26" pathLength="377" style="stroke-dasharray:377;stroke-dashoffset:377;animation:dr 1.6s forwards"/>`+T(160,270,D.y,'#fff',34,'middle')+T(160,305,'10년물','#9ab',14,'middle')+T(160,350,'PCE 3.8 · 삼전 +3.1 · 하닉 -3.8','#8ab',12,'middle')),
+()=>svg(T(16,30,'수익률 곡선','#fff',16)+path('M20 300 C80 280 120 230 170 190 S260 120 300 100','#ffd166',4)+path('M20 330 C80 320 140 300 200 280 S270 250 300 240','#4a90ff',3,.5)+T(300,90,'오늘 5.03%','#ffd166',12,'end')+T(300,232,'작년','#8ab4ff',12,'end')+T(16,380,'2Y · 5Y · 10Y · 30Y','#789',12))
+];
+// ---------- G3 editorial/hand
+const P=(bg,fg,inner,extra='')=>`<div style="position:absolute;inset:0;background:${bg};color:${fg};${extra}">${inner}</div>`;
+const ED=[
+()=>P('#faf7ef','#111',ab('left:18px;top:50px;right:18px;font:900 23px/1.6 Georgia,serif',`10년물 <span class="hl">${D.y}</span><br>PCE <span class="hl" style="animation-delay:.9s">${D.p}</span><br>삼전 <span class="hl" style="animation-delay:1.5s">${D.s}</span>`)+ab('left:18px;bottom:40px;font:12px Georgia;color:#666','NYT 스타일 형광펜')),
+()=>P('#fff','#111',ab('left:20px;top:100px;font:900 30px/1.5 Malgun Gothic',`<div style="position:relative;display:inline-block"><span style="position:absolute;inset:0;background:#ff5;transform-origin:left;animation:gx .8s .2s both"></span><span style="position:relative">금리 ${D.y}</span></div><br><div style="position:relative;display:inline-block"><span style="position:absolute;inset:0;background:#9ef;transform-origin:left;animation:gx .8s 1s both"></span><span style="position:relative">물가 ${D.p}</span></div>`)),
+()=>`<div style="position:absolute;inset:0;background:#fffdf5"><svg viewBox="0 0 320 400" width="320" height="400"><defs><filter id="rg"><feTurbulence baseFrequency=".03" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="6"/></filter></defs><g filter="url(#rg)">${path('M30 330 L90 280 L150 300 L220 190 L290 120','#222',3)}<ellipse cx="280" cy="115" rx="30" ry="22" fill="none" stroke="#e33" stroke-width="3" style="stroke-dasharray:200;stroke-dashoffset:200;animation:dr 1s 1.5s forwards"/></g>${T(30,60,'손그림 · 10년물 5.03%','#222',18)}${T(30,370,'PCE 3.8% / 삼전 +3.1% / 하닉 -3.8%','#555',12)}</svg></div>`,
+()=>P('#e9e3d3','#111',ab('left:10px;right:10px;top:12px;text-align:center;font:900 26px Georgia;border-bottom:3px double #111;animation:fi .6s both','THE DAILY RATE')+ab('left:12px;top:60px;width:140px;font:12px/1.5 Georgia;animation:su .7s .3s both',`<b style="font-size:20px">금리 ${D.y}</b><br>미 10년물 금리가 오르며 PCE ${D.p}…`)+ab('right:12px;top:60px;width:140px;font:12px/1.5 Georgia;animation:su .7s .6s both',`<b style="font-size:18px">반도체 엇갈려</b><br>삼전 ${D.s}, 하이닉스 ${D.h}`)),
+()=>P('#f4efe6','#222',ab('left:0;right:0;text-align:center;top:100px;font:900 44px/1.2 Georgia;letter-spacing:3px;text-shadow:1px 1px 0 #fff,-1px -1px 0 #0003;animation:fi 1s both',`${D.y}<br><span style="font-size:20px">10-YEAR YIELD</span><br><span style="font-size:15px;letter-spacing:1px">PCE ${D.p} · 삼전 ${D.s} · 하닉 ${D.h}</span>`)),
+()=>P('#2b2b2b','#fff',ab('left:20px;top:50px;background:#fff;color:#111;padding:12px;transform:rotate(-4deg);font:900 24px Malgun Gothic;animation:pop .5s both',`금리 ${D.y}`)+ab('left:90px;top:150px;background:#ffd23f;color:#111;padding:12px;transform:rotate(3deg);font:900 24px Malgun Gothic;animation:pop .5s .3s both',`PCE ${D.p}`)+ab('left:30px;top:250px;background:#ee4266;color:#fff;padding:12px;transform:rotate(-2deg);font:900 22px Malgun Gothic;animation:pop .5s .6s both',`삼전 ${D.s}`)+ab('left:150px;top:310px;background:#3bceac;color:#111;padding:10px;transform:rotate(5deg);font:900 20px Malgun Gothic;animation:pop .5s .9s both',`하닉 ${D.h}`)),
+()=>P('#c9a77a','#2a1a0a',ab('left:24px;top:40px;width:130px;height:150px;background:#fff;padding:8px;box-shadow:3px 3px 8px #0006;transform:rotate(-3deg);font:12px Malgun Gothic;animation:su .6s both',`<div style="height:80px;background:#ccc;margin-bottom:6px"></div>10년물 ${D.y}`)+ab('left:160px;top:90px;width:130px;height:150px;background:#fff;padding:8px;box-shadow:3px 3px 8px #0006;transform:rotate(4deg);font:12px Malgun Gothic;animation:su .6s .4s both',`<div style="height:80px;background:#aab;margin-bottom:6px"></div>PCE ${D.p}`)+ab('left:50px;top:260px;background:#fffbe0;padding:8px 14px;transform:rotate(-1deg);font:700 15px Malgun Gothic;box-shadow:2px 2px 5px #0005;animation:su .6s .8s both',`삼전 ${D.s} / 하닉 ${D.h}`)+ab('left:130px;top:20px;width:60px;height:18px;background:#fff8;transform:rotate(-8deg)')),
+()=>P('#fff9a8','#222',ab('left:24px;top:40px;font:700 22px/1.7 Malgun Gothic;transform:rotate(-2deg);animation:fl 3s infinite',`📌 10년물 ${D.y}<br>📌 PCE ${D.p}<br>📌 삼전 ${D.s}<br>📌 하닉 ${D.h}`)+ab('left:0;right:0;bottom:0;height:40px;background:#f6ee70;box-shadow:0 -4px 8px #0002'),'box-shadow:inset 0 0 40px #0002'),
+()=>P('#1f3b2f','#f4f4f0',ab('left:20px;top:44px;font:700 26px/1.7 Malgun Gothic;opacity:.92;text-shadow:0 0 2px #fff',`<div style="overflow:hidden;white-space:nowrap;width:0;animation:wd 1s steps(10) forwards">금리 ${D.y}</div><div style="overflow:hidden;white-space:nowrap;width:0;animation:wd 1s 1s steps(10) forwards">물가 ${D.p}</div><div style="overflow:hidden;white-space:nowrap;width:0;animation:wd 1s 2s steps(10) forwards">삼전 ${D.s}</div><div style="overflow:hidden;white-space:nowrap;width:0;animation:wd 1s 3s steps(10) forwards">하닉 ${D.h}</div>`),'border:8px solid #8b5a2b'),
+()=>`<div style="position:absolute;inset:0;background:#0b3d91;background-image:linear-gradient(#fff2 1px,transparent 1px),linear-gradient(90deg,#fff2 1px,transparent 1px);background-size:20px 20px;color:#fff"><svg viewBox="0 0 320 400" width="320" height="400"><rect x="40" y="90" width="240" height="160" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="800" stroke-dashoffset="800" style="animation:dr 1.6s forwards"/>${T(160,60,'BLUEPRINT · 금리 '+D.y,'#fff',16,'middle')}${T(60,150,'10Y '+D.y,'#fff',16)}${T(60,185,'PCE '+D.p,'#fff',16)}${T(60,220,'삼전 '+D.s+' / 하닉 '+D.h,'#fff',13)}${T(160,300,'SCALE 1:1  REV.A','#9bf',12,'middle')}</svg></div>`
+];
+// ---------- G4 3D/HUD
+const iso=(x,y,h,c,dl)=>`<div class="abs" style="left:${x}px;top:${y}px;width:60px;height:60px;transform:rotateX(60deg) rotateZ(45deg);animation:fi .3s ${dl}s both"><div style="position:absolute;inset:0;background:${c};box-shadow:-${h}px ${h}px 0 #0007;animation:su .8s ${dl}s both"></div></div>`;
+const TECH=[
+()=>P('#0f1b2e','#fff',`${iso(40,230,40,'#ff4d4f',0)}${iso(110,210,28,'#ff9f43',.3)}${iso(180,230,20,'#ff6b6b',.6)}${iso(240,250,10,'#4a90ff',.9)}`+ab('left:14px;top:20px;font:700 15px/1.5 Malgun Gothic',`아이소메트릭 · 10Y ${D.y} · PCE ${D.p}<br>삼전 ${D.s} / 하닉 ${D.h}`)),
+()=>P('linear-gradient(135deg,#6a11cb,#2575fc)','#fff',ab('left:60px;top:300px;width:100px;height:100px;border-radius:50%;background:#ff5fa2aa;animation:fl 4s infinite')+ab('left:24px;top:60px;right:24px;padding:20px;background:#fff3;backdrop-filter:blur(10px);border:1px solid #fff6;border-radius:16px;animation:su .7s both',`<div style="font-size:15px;opacity:.8">GLASS</div><div style="font:900 40px Arial">${D.y}</div>${rows('#fff','#fff',15)}`)),
+()=>P('#02060d','#0ff',ab('left:14px;top:20px;right:14px;bottom:20px;border:1px solid #0ff;box-shadow:0 0 12px #0ff,inset 0 0 12px #0ff4;padding:16px;font:700 16px/1.7 Consolas,monospace;text-shadow:0 0 6px #0ff',`<span style="animation:bl 1s infinite">● LIVE</span><br><br>10Y&nbsp; ${D.y}<br>PCE&nbsp; ${D.p}<br>SEC&nbsp; ${D.s}<br>HYX&nbsp; ${D.h}<div style="margin-top:30px;height:6px;background:#0ff3"><div style="height:6px;background:#0ff;transform-origin:left;animation:gx 2s infinite"></div></div>`)),
+()=>P('#081018','#8df',[0,1,2,3].map(i=>ab(`left:${20+i%2*140}px;top:${50+((i/2)|0)*150+i%2*30}px;width:125px;height:120px;border:1px solid #8df8;background:#8df1;padding:10px;font:12px Malgun Gothic;animation:fi .5s ${i*.3}s both,fl ${3+i*.4}s infinite;transform:perspective(400px) rotateY(${i%2?-15:15}deg)`,`<b style="font-size:20px;color:#fff">${[D.y,D.p,D.s,D.h][i]}</b><br>${['10년물','PCE','삼전','하이닉스'][i]}`)).join('')),
+()=>P('#0c0c0c','#3f3',ab('left:14px;top:20px;right:14px;font:14px/1.7 Consolas,monospace',`<div style="color:#8f8">$ rates --today</div><div style="animation:fi .1s .8s both">10y_yield = ${D.y}</div><div style="animation:fi .1s 1.3s both">pce = ${D.p}</div><div style="animation:fi .1s 1.8s both">005930 ${D.s}</div><div style="animation:fi .1s 2.3s both">000660 ${D.h}</div><div style="animation:bl 1s infinite">█</div>`)),
+()=>`<div style="position:absolute;inset:0;background:#001a0d"><svg viewBox="0 0 320 400" width="320" height="400">${[40,80,120].map(r=>`<circle cx="160" cy="200" r="${r}" fill="none" stroke="#0f6"/>`).join('')}<g style="transform-origin:160px 200px;animation:sp 3s linear infinite"><path d="M160 200 L160 80 A120 120 0 0 1 250 120 Z" fill="#0f64"/></g>${[[200,140,D.y],[110,170,D.p],[220,250,D.s],[120,260,D.h]].map((r,i)=>`<circle cx="${r[0]}" cy="${r[1]}" r="5" fill="#0f6" style="animation:bl 1.5s ${i*.4}s infinite"/>`+T(r[0]+8,r[1]+4,r[2],'#8fc',12)).join('')}${T(160,370,'RADAR SCAN','#0f6',14,'middle')}</svg></div>`,
+()=>`<div style="position:absolute;inset:0;background:#dde8ee"><svg viewBox="0 0 320 400" width="320" height="400"><path d="M30 120 L120 60 L220 90 L290 180 L250 300 L130 340 L50 260Z" fill="#b9cfdc" stroke="#789"/>${[[110,120,D.y,'#e33'],[200,150,D.p,'#f90'],[150,240,D.s,'#e33'],[220,260,D.h,'#36f']].map((r,i)=>`<g style="animation:su .5s ${i*.4}s both"><path d="M${r[0]} ${r[1]} l-8 -22 a10 10 0 1 1 16 0z" fill="${r[3]}"/>${T(r[0],r[1]+16,r[2],'#223',12,'middle')}</g>`).join('')}${T(16,30,'지도 핀 · 오늘의 4곳','#223',16)}</svg></div>`,
+()=>`<div style="position:absolute;inset:0;background:#10151f"><svg viewBox="0 0 320 400" width="320" height="400"><line x1="40" y1="40" x2="40" y2="360" stroke="#456" stroke-width="3"/>${[['09:00','10년물 '+D.y],['11:00','PCE '+D.p],['13:30','삼전 '+D.s],['15:30','하닉 '+D.h]].map((r,i)=>`<g style="animation:sl .5s ${i*.4}s both"><circle cx="40" cy="${70+i*85}" r="8" fill="#ffd166"/>${T(62,75+i*85,r[0],'#ffd166',13)}${T(62,98+i*85,r[1],'#fff',17)}</g>`).join('')}</svg></div>`,
+()=>P('#111','#fff',ab('left:0;top:0;width:160px;bottom:0;background:#3a1010;padding:24px 12px;animation:sl .6s both',`<div style="font-size:12px;opacity:.7">어제</div><div style="font:900 30px Arial">${D.y}</div><div>10년물</div>`)+ab('right:0;top:0;width:160px;bottom:0;background:#10253a;padding:24px 12px;animation:su .6s .3s both',`<div style="font-size:12px;opacity:.7">오늘</div><div style="font:900 30px Arial;color:#8cf">${D.h}</div><div>하이닉스</div>`)+ab('left:140px;top:170px;width:40px;height:40px;border-radius:50%;background:#ffd166;color:#111;font:900 15px Arial;text-align:center;line-height:40px;animation:pu 1.2s infinite','VS')),
+()=>P('#1b1f2b','#fff',[3,2,1,0].map(i=>ab(`left:${30+i*14}px;top:${60+i*30}px;width:230px;height:200px;background:${['#ff4d4f','#ff9f43','#ffd166','#4a90ff'][i]};color:#111;border-radius:14px;padding:16px;box-shadow:0 8px 16px #0008;animation:su .6s ${(3-i)*.35}s both;font:900 22px Malgun Gothic`,[D.y+' 10년물',D.p+' PCE',D.s+' 삼전',D.h+' 하닉'][i])).join(''))
+];
+// ---------- G5 kinetic
+const KI=[
+()=>P('#111','#fff',ab('left:0;right:0;top:0;bottom:0;display:flex;flex-wrap:wrap;gap:6px;align-content:center;justify-content:center;padding:20px;font:900 30px Malgun Gothic',['금리','5.03%','찍고','물가도','3.8%','삼전만','웃었다'].map((w,i)=>`<span style="animation:pop .4s ${i*.35}s both;${/%|웃/.test(w)?'color:#ffd23f':''}">${w}</span>`).join(''))),
+()=>P('#e8423b','#fff',ab('left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center',`<div style="font:900 72px Arial">${count(5.03)}</div><div style="font:700 20px Malgun Gothic">10년물 금리</div>`)),
+()=>P('#000','#fff',ab('left:0;right:0;top:120px;background:#d00;padding:10px;font:900 20px Malgun Gothic;animation:sl .4s both','BREAKING')+ab('left:0;right:0;top:190px;background:#fff;color:#000;overflow:hidden;white-space:nowrap;padding:10px 0;font:900 22px Malgun Gothic',`<div style="animation:tk 6s linear infinite">10년물 ${D.y} ▲ PCE ${D.p} ▲ 삼전 ${D.s} ▲ 하닉 ${D.h} ▼</div>`)),
+()=>P('#f7f3e8','#222',ab('left:50px;top:110px;border:6px solid #d00;color:#d00;padding:12px 18px;font:900 40px Malgun Gothic;animation:st .6s both','확인 필요')+ab('left:40px;top:260px;right:40px;font:700 16px Malgun Gothic;line-height:1.6',`<span style="background:#222;color:#fff;padding:2px 8px;border-radius:12px">NEW</span> 10Y ${D.y} · PCE ${D.p}`)),
+()=>P('#fff','#111',ab('left:24px;top:50px;font:700 22px/2.2 Malgun Gothic',['금리 '+D.y+' 확인','PCE '+D.p+' 확인','삼전 '+D.s+' 체크','하닉 '+D.h+' 주의'].map((t,i)=>`<div style="animation:su .4s ${i*.5}s both"><span style="color:${i<3?'#1a9':'#d33'};font-size:26px">${i<3?'✔':'⚠'}</span> ${t}</div>`).join(''))),
+()=>P('#14141c','#fff',ab('left:0;top:0;bottom:0;width:50%;background:#7a1f1f;display:flex;flex-direction:column;align-items:center;justify-content:center;animation:sl .5s both',`<div style="font:900 34px Arial">삼전</div><div style="font:900 30px Arial">${D.s}</div>`)+ab('right:0;top:0;bottom:0;width:50%;background:#1f3a7a;display:flex;flex-direction:column;align-items:center;justify-content:center;animation:su .5s .2s both',`<div style="font:900 34px Arial">하닉</div><div style="font:900 30px Arial;color:#8cf">${D.h}</div>`)+ab('left:130px;top:170px;width:60px;height:60px;border-radius:50%;background:#ffd23f;color:#000;font:900 24px Arial;text-align:center;line-height:60px;animation:pop .6s .6s both','VS')),
+()=>P('#fdf6e3','#333',ab('left:20px;top:30px;font:900 100px Georgia;color:#e8423b;line-height:1','“')+ab('left:26px;top:130px;right:26px;font:900 26px/1.5 Georgia,Malgun Gothic;animation:fi 1.2s .3s both',`금리가 ${D.y}면<br>물가 ${D.p}는<br>그냥 숫자가 아니다`)+ab('right:26px;bottom:40px;font:14px Georgia;color:#777','— 오늘의 한 줄')),
+()=>P('#12263a','#fff',ab('left:16px;top:60px;max-width:230px;background:#2f4d6b;padding:12px;border-radius:12px;font:700 17px Malgun Gothic;animation:su .5s both','Q. 금리 5.03%면 주식은?')+ab('right:16px;top:170px;max-width:230px;background:#ffd23f;color:#111;padding:12px;border-radius:12px;font:700 17px/1.5 Malgun Gothic;animation:su .5s 1s both',`A. 삼전 ${D.s}, 하닉 ${D.h}<br>갈립니다`)),
+()=>P('#080808','#fff',ab('left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font:900 140px Arial;animation:pu 1s infinite','<span data-cd="1">3</span>')+ab('left:0;right:0;bottom:60px;text-align:center;font:700 18px Malgun Gothic',`금리 ${D.y} · PCE ${D.p}`)),
+()=>P('#1a1a1a','#eee',ab('left:16px;right:16px;top:50px;border:1px dashed #888;padding:12px;font:12px/1.6 Malgun Gothic;animation:fi .6s both','⚠ 본 영상은 투자 권유가 아닙니다. 판단과 책임은 본인에게 있습니다.')+ab('left:16px;right:16px;top:150px;background:#2b2b2b;border-radius:10px;padding:12px;font:13px/1.6 Malgun Gothic;animation:su .6s .6s both',`📌 <b>고정댓글</b><br>10년물 ${D.y} · PCE ${D.p}<br>삼전 ${D.s} · 하닉 ${D.h}<br>출처는 설명란 확인`))
+];
+const GROUPS=[['뉴스·방송국 스킨',NEWS.map((n,i)=>[n[0],()=>news(i)])],['차트·데이터 시각화',['ECharts 라인','D3 플로우','히트맵','워터폴','불릿','스파크라인','레이더','산점도','게이지','수익률 곡선'].map((n,i)=>[n,CH[i]])],
+['다큐·에디토리얼·손그림',['NYT 형광펜','MarkerSwipe','Rough 손그림','신문 지면','인쇄 활자','콜라주','스크랩북','포스트잇','칠판','청사진'].map((n,i)=>[n,ED[i]])],
+['3D·HUD·모던 테크',['아이소메트릭','글래스모피즘','네온 HUD','마이너리티 리포트','다크 터미널','레이더 스캔','지도 핀','타임라인','분할 비교','카드 스택'].map((n,i)=>[n,TECH[i]])],
+['키네틱 타이포·강조 자막',['어절 팝업','빅넘버 카운트업','속보 티커','배지·스탬프','체크리스트','VS 대결','인용구','Q&A','카운트다운','면책·고정댓글'].map((n,i)=>[n,KI[i]])]];
+const ALL=[];GROUPS.forEach((g,gi)=>g[1].forEach((s,si)=>ALL.push({id:'S'+String(gi*10+si+1).padStart(2,'0'),g:gi,name:s[0],r:s[1]})));
+const liked=new Set(JSON.parse(localStorage.getItem('atlas50')||'[]'));
+function fx(root){root.querySelectorAll('[data-cnt]').forEach(e=>{const to=+e.dataset.cnt,d=+e.dataset.dec,t0=performance.now(),du=+e.dataset.dur;(function f(t){const k=Math.min(1,(t-t0)/du);e.textContent=(to*k).toFixed(d)+e.dataset.suf;if(k<1)requestAnimationFrame(f)})(t0)});
+ root.querySelectorAll('[data-cd]').forEach(e=>{let n=3;e.textContent=n;const iv=setInterval(()=>{if(!e.isConnected)return clearInterval(iv);n=n<=0?3:n-1;e.textContent=n},1000)})}
+let F='all';
+function draw(){const g=document.getElementById('grid');g.innerHTML='';ALL.forEach((s,i)=>{const c=document.createElement('div');c.className='card';c.dataset.g=s.g;c.dataset.i=i;
+ c.innerHTML=`<div class="cap"><span><b>${s.id}</b>${s.name}</span><button class="like ${liked.has(s.id)?'on':''}" data-id="${s.id}">★</button></div><div class="stage"></div>`;
+ g.appendChild(c)});play();filter(F)}
+function play(){document.querySelectorAll('.card').forEach(c=>{const s=ALL[c.dataset.i],st=c.querySelector('.stage');st.innerHTML=s.r();fx(st)})}
+function filter(f){F=f;document.querySelectorAll('.card').forEach(c=>c.style.display=(f=='all'||+c.dataset.g==f)?'':'none');document.querySelectorAll('#filters button').forEach(b=>b.classList.toggle('on',b.dataset.f==f))}
+const fb=document.getElementById('filters');[['all','전체 50'],[0,'S01~10'],[1,'S11~20'],[2,'S21~30'],[3,'S31~40'],[4,'S41~50']].forEach(([f,t])=>{const b=document.createElement('button');b.dataset.f=f;b.textContent=t;b.onclick=()=>filter(f);fb.appendChild(b)});
+document.getElementById('replay').onclick=play;
+function upd(){document.getElementById('cnt').textContent=liked.size;localStorage.setItem('atlas50',JSON.stringify([...liked]))}
+document.getElementById('export').onclick=()=>{const t=[...liked].sort().join(', ')||'(선택 없음)';navigator.clipboard&&navigator.clipboard.writeText(t).catch(()=>{});document.getElementById('msg').textContent='선택: '+t;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify([...liked].sort())],{type:'application/json'}));a.download='style_atlas_50_liked.json';a.click()};
+document.getElementById('grid').onclick=e=>{const l=e.target.closest('.like');if(l){const id=l.dataset.id;liked.has(id)?liked.delete(id):liked.add(id);l.classList.toggle('on');upd();return}
+ const st=e.target.closest('.stage');if(st){const s=ALL[st.parentNode.dataset.i];document.getElementById('mcap').textContent=s.id+' · '+s.name;const mb=document.getElementById('mbox');mb.innerHTML=s.r();fx(mb);document.getElementById('modal').classList.add('show')}};
+document.getElementById('modal').onclick=()=>document.getElementById('modal').classList.remove('show');
+document.addEventListener('keydown',e=>{if(e.key=='Escape')document.getElementById('modal').classList.remove('show')});
+draw();upd();
+</script></body></html>
