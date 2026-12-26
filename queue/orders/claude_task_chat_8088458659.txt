@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #8088458659에서 접수)
+
+[PC 피클 창 실제 UIA 입력칸 이름(`PICKLE_INPUT_NAME`) 실측 → 이 창으로 직통 1줄 발송 성공 확인] # lane: side
+
+- **배경**: `#8088424895` (`TG_PICKLE_DIRECT=1` OK · `StepFailed element not found`, `title="피클"` 창/입력칸 미탐색!)
+- **할 일**:
+  1. `pywinauto` / `UIA`로 현재 열린 창 중 `피클` 또는 `Pickle` 포함 창 제목·**`Edit`/`Document` 입력칸 `Name`/`AutomationId`/`ControlType`**을 전부 실측!
+  2. 찾은 값으로 `tools/tg_pickle_direct.py`가 **1회 실제 발송(`sent=True`)** 성공하는지 확인 (보안 우회 없음, 오류 시 원인 실측 → 최대 2회 수정·재시도).
+  3. **정확한 창 제목 + 입력칸 이름 + `sent=True/False`** 2줄 보고!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
