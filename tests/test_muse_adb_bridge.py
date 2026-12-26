@@ -58,3 +58,12 @@ def test_stabilize_timeout():
 def test_cli_dry_run(capsys):
     assert m.main(["--dry-run", "hi"]) == 0
     assert '"dry-run"' in capsys.readouterr().out
+
+
+def test_parse_nodes_strips_junk_around_xml():
+    xml = ("WARNING: linker <x> noise\n<?xml version='1.0' encoding='UTF-8'?>"
+           "<hierarchy><node text=\"a\" class=\"android.widget.TextView\"/></hierarchy>\n"
+           "UI hierarchy dumped to: /dev/tty\n")
+    assert m.parse_nodes(xml)[0]["text"] == "a"
+    with pytest.raises(m.BridgeStop):
+        m.parse_nodes("ERROR: null root node")

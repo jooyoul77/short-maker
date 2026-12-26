@@ -80,9 +80,17 @@ def _fake_xml(reply: str) -> str:
 
 
 def parse_nodes(xml: str) -> list[dict]:
-    i = xml.find("<")
+    # 앞뒤 잡텍스트(경고/에러/"UI hierarchy dumped to" 라인) 제거
+    starts = [p for p in (xml.find("<?xml"), xml.find("<hierarchy")) if p >= 0]
+    i = min(starts) if starts else -1
+    if i < 0:
+        raise BridgeStop(f"UI 덤프 파싱 실패: XML 없음: {xml.strip()[:120]!r}")
+    xml = xml[i:]
+    j = xml.rfind("</hierarchy>")
+    if j >= 0:
+        xml = xml[:j + len("</hierarchy>")]
     try:
-        root = ET.fromstring(xml[i:] if i >= 0 else xml)
+        root = ET.fromstring(xml)
     except ET.ParseError as e:
         raise BridgeStop(f"UI 덤프 파싱 실패: {e}")
     return [dict(n.attrib) for n in root.iter("node")]
