@@ -28165,8 +28165,8 @@
         "owner": "joo:34156:2026-12-26T17:53:39",
         "pid": 34156,
         "acquired_at": "2026-12-26 19:57:49",
-        "expires_at": "2026-12-26 20:07:49",
-        "renewed_at": "2026-12-26 19:57:49"
+        "expires_at": "2026-12-26 20:09:30",
+        "renewed_at": "2026-12-26 19:59:30"
       },
       "created_at": "2026-12-26 19:18:57",
       "updated_at": "2026-12-26 19:57:49",
@@ -28206,7 +28206,7 @@
     "qk_cd58a9ca734444d1": {
       "name": "bridge_20261226_192612_b836c187.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "archived",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": null,
@@ -28214,15 +28214,15 @@
       "updated_at": "2026-12-26 19:26:37",
       "pending_since": "2026-12-26 19:26:37",
       "next_retry_at": null,
-      "last_error": null,
+      "last_error": "payload 파일 없음",
       "result": null,
       "source": "github",
-      "archived_at": null
+      "archived_at": "2026-12-26 20:01:14"
     },
     "qk_246dfa51d940388b": {
       "name": "bridge_20261226_192856_51dd1799.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "archived",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": null,
@@ -28230,15 +28230,15 @@
       "updated_at": "2026-12-26 19:30:33",
       "pending_since": "2026-12-26 19:30:33",
       "next_retry_at": null,
-      "last_error": null,
+      "last_error": "payload 파일 없음",
       "result": null,
       "source": "github",
-      "archived_at": null
+      "archived_at": "2026-12-26 20:01:14"
     },
     "qk_07e7aabce7f4c6be": {
       "name": "bridge_20261226_193641_24eb6bad.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "archived",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": null,
@@ -28246,15 +28246,15 @@
       "updated_at": "2026-12-26 19:38:00",
       "pending_since": "2026-12-26 19:38:00",
       "next_retry_at": null,
-      "last_error": null,
+      "last_error": "payload 파일 없음",
       "result": null,
       "source": "github",
-      "archived_at": null
+      "archived_at": "2026-12-26 20:01:14"
     },
     "qk_6994cf36ce3ffbc8": {
       "name": "bridge_20261226_195120_70f793a0.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "archived",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": null,
@@ -28262,15 +28262,15 @@
       "updated_at": "2026-12-26 19:52:19",
       "pending_since": "2026-12-26 19:52:19",
       "next_retry_at": null,
-      "last_error": null,
+      "last_error": "payload 파일 없음",
       "result": null,
       "source": "github",
-      "archived_at": null
+      "archived_at": "2026-12-26 20:01:14"
     },
     "qk_c37e9b1b25f80598": {
       "name": "bridge_20261226_195228_bfc130c0.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "archived",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": null,
@@ -28278,15 +28278,15 @@
       "updated_at": "2026-12-26 19:54:15",
       "pending_since": "2026-12-26 19:54:15",
       "next_retry_at": null,
-      "last_error": null,
+      "last_error": "payload 파일 없음",
       "result": null,
       "source": "github",
-      "archived_at": null
+      "archived_at": "2026-12-26 20:01:14"
     },
     "qk_f729dd17d86b1fa0": {
       "name": "bridge_20261226_195439_326056f6.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "archived",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": null,
@@ -28294,21 +28294,37 @@
       "updated_at": "2026-12-26 19:56:06",
       "pending_since": "2026-12-26 19:56:06",
       "next_retry_at": null,
-      "last_error": null,
+      "last_error": "payload 파일 없음",
       "result": null,
       "source": "github",
-      "archived_at": null
+      "archived_at": "2026-12-26 20:01:15"
     },
     "qk_7876aa6d0619776d": {
       "name": "bridge_20261226_195628_65b02ce4.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "archived",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": null,
       "created_at": "2026-12-26 19:57:46",
       "updated_at": "2026-12-26 19:57:46",
       "pending_since": "2026-12-26 19:57:46",
+      "next_retry_at": null,
+      "last_error": "payload 파일 없음",
+      "result": null,
+      "source": "github",
+      "archived_at": "2026-12-26 20:01:15"
+    },
+    "qk_69434b55b0f828a9": {
+      "name": "bridge_20261226_200037_bf7c26e4.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-26 20:01:15",
+      "updated_at": "2026-12-26 20:01:15",
+      "pending_since": "2026-12-26 20:01:15",
       "next_retry_at": null,
       "last_error": null,
       "result": null,

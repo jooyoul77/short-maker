@@ -1,0 +1,22 @@
+# route: claude
+# title: [최우선 단독] poll git 즉시중지 + git_lock + ops_hub 긴급제어·GET /done
+
+[최우선 단독 작업] 큐가 완전히 비어 있음. 다른 작업 없이 이 1건으로 핵심 인프라 병목과 긴급 제어 권한을 한 번에 완성하라.
+
+1) poll() 원격 git 즉시 중지:
+   - 워커 poll() 에서 원격 git pull/push 를 기본 OFF(WORKER_GIT_SYNC=0) 로 분리해 로컬 큐 스캔·등록만 수행(목표 poll < 2초).
+   - GitHub 원격 백업은 tools/git_backup_push.py (새벽 05:00 단독) 에만 유지.
+   - 스냅샷 커밋과 poll 이 부딪히지 않게 공용 git_lock 직렬화 + git.exe 없고 60초 지난 죽은 .git/index.lock 자동 삭제 및 1회 재시도.
+   - .gitignore 에 Test/all_oss_examples/thumbs/ 와 studio/.tg_orders_seen.json 추가(로컬 파일 삭제 금지).
+
+2) tools/ops_hub.py 단일 관제 허브 + tools/mini_bridge_api.py 안전 화이트리스트 확장(임의 셸 금지, Bearer 인증 필수, 감사 로그 logs/ops_hub.log, 시크릿 마스킹):
+   - GET /done 및 GET /done/<filename>?tail=80 (G:\내 드라이브\shorts-queue\done 및 로컬 done 경로, .. 차단)
+   - POST /ops/hold-pending (긴급 중단: pending 주문 파일을 _hold_manual 로 안전 이동, 삭제 금지)
+   - POST /ops/kill-git-sync (github_chat_worker 및 고아 git.exe 만 안전 종료)
+   - POST /ops/clear-index-lock (git.exe 없을 때만 .git/index.lock 삭제)
+   - POST /ops/restart-bridge (shorts-telegram-bridge 재기동)
+   - POST /ops/restart-mini-bridge (shorts-mini-bridge 자체 안전 재기동)
+   - POST /ops/set-env-flag (허용 키 WORKER_GIT_SYNC=0|1, TG_TOPIC_WARROOM=숫자 만 UTF-8 갱신)
+
+3) studio/queue/ 등 권한 거부 발생 시 숨기지 말고 결과 로그 첫 줄에 정확한 경로·오류 명시.
+4) pytest 단위 테스트 통과 + poll 로컬 단독 1회 소요시간(초) 실측 + 수정 완료된 파일 목록 보고.
