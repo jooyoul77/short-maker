@@ -1,0 +1,8 @@
+{
+  "dependencies": {
+    "@fontsource/instrument-serif": "^6.0.0",
+    "@fontsource/inter": "^6.0.0",
+    "@fontsource/jetbrains-mono": "^6.0.0",
+    "gsap": "^3.15.1"
+  }
+}

@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /d/shorts-maker/studio/.venv/Scripts/python.exe "$@"
