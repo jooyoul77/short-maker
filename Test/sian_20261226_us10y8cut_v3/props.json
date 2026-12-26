@@ -18,8 +18,8 @@
   "width": 1080,
   "height": 1920,
   "fps": 30,
-  "frames": 1830,
-  "duration_s": 61.0,
+  "frames": 1812,
+  "duration_s": 60.4,
   "aspect": "9:16",
   "transition_frames": 8
  },
@@ -103,23 +103,23 @@
    "index": 0,
    "id": "S1",
    "start": 0,
-   "end": 7.4,
-   "duration": 7.4,
+   "end": 6.9,
+   "duration": 6.9,
    "frames": [
     0,
-    222
+    207
    ],
    "headline": "삼전 ↑ vs 하이닉스 ↓",
    "chiron": "월요일 개장 전 · 정반대로 갈렸다",
    "stats": [
     {
-     "label": "삼성전자",
+     "label": "삼전",
      "value": "+3.1%",
      "delta": "",
      "tone": "up"
     },
     {
-     "label": "SK하이닉스",
+     "label": "하이닉스",
      "value": "-3.8%",
      "delta": "",
      "tone": "down"
@@ -154,17 +154,18 @@
    "subtitle": null,
    "source": "Arild Vågen · CC BY-SA 4.0 · Wikimedia Commons",
    "layout": "hero",
-   "bigNumber": true
+   "bigNumber": true,
+   "dual": true
   },
   {
    "index": 1,
    "id": "S2",
-   "start": 7.4,
-   "end": 16.0,
-   "duration": 8.6,
+   "start": 6.9,
+   "end": 15.4,
+   "duration": 8.5,
    "frames": [
-    222,
-    480
+    207,
+    462
    ],
    "headline": "10년물 4.98→5.03%",
    "chiron": "PCE 3.8% · 근원 3.4%",
@@ -218,12 +219,12 @@
   {
    "index": 2,
    "id": "S3",
-   "start": 16.0,
-   "end": 23.0,
+   "start": 15.4,
+   "end": 22.4,
    "duration": 7.0,
    "frames": [
-    480,
-    690
+    462,
+    672
    ],
    "headline": "S&P500 +1.8%",
    "chiron": "12/18 → 12/24",
@@ -283,12 +284,12 @@
   {
    "index": 3,
    "id": "S4",
-   "start": 23.0,
-   "end": 29.4,
+   "start": 22.4,
+   "end": 28.799999999999997,
    "duration": 6.4,
    "frames": [
-    690,
-    882
+    672,
+    864
    ],
    "headline": "나스닥 +1.2%",
    "chiron": "S&P500 +1.8% · 12/18→12/24",
@@ -339,12 +340,12 @@
   {
    "index": 4,
    "id": "S5",
-   "start": 29.4,
-   "end": 38.4,
+   "start": 28.799999999999997,
+   "end": 37.8,
    "duration": 9.0,
    "frames": [
-    882,
-    1152
+    864,
+    1134
    ],
    "headline": "코스피 +1.9% · 5,246",
    "chiron": "외국인 12/23 순매수 2,442억",
@@ -416,12 +417,12 @@
   {
    "index": 5,
    "id": "S6",
-   "start": 38.4,
-   "end": 45.6,
+   "start": 37.8,
+   "end": 45.0,
    "duration": 7.2,
    "frames": [
-    1152,
-    1368
+    1134,
+    1350
    ],
    "headline": "삼전 ↑ vs 하이닉스 ↓",
    "chiron": "12/18 → 12/24 종가",
@@ -471,12 +472,12 @@
   {
    "index": 6,
    "id": "S7",
-   "start": 45.6,
-   "end": 53.300000000000004,
+   "start": 45.0,
+   "end": 52.7,
    "duration": 7.7,
    "frames": [
-    1368,
-    1599
+    1350,
+    1581
    ],
    "headline": "월요일 상승 쪽 조건",
    "chiron": "체크포인트 3개",
@@ -492,34 +493,32 @@
    "source": "",
    "layout": "data",
    "flow": {
-    "title": "상승 쪽 체크포인트",
+    "title": "상승 조건 3",
     "active": -1,
+    "tone": "up",
     "steps": [
      {
-      "label": "외국인 순매수",
-      "value": "이어지나"
+      "label": "외국인 순매수 지속"
      },
      {
-      "label": "美 10년물",
-      "value": "5% 안팎 유지"
+      "label": "美 10년물 5% 안팎"
      },
      {
-      "label": "반도체 대형주",
-      "value": "동반 반등"
+      "label": "반도체 대형주 반등"
      }
     ]
    },
-   "outroSource": "미 재무부 · BEA · 거래소 보도 · Yahoo Finance"
+   "outroSource": "미 재무부·BEA·거래소 보도·Yahoo Finance"
   },
   {
    "index": 7,
    "id": "S8",
-   "start": 53.300000000000004,
-   "end": 61.00000000000001,
+   "start": 52.7,
+   "end": 60.400000000000006,
    "duration": 7.7,
    "frames": [
-    1599,
-    1830
+    1581,
+    1812
    ],
    "headline": "월요일 주의 조건",
    "chiron": "투자 권유 아님",
@@ -535,24 +534,22 @@
    "source": "",
    "layout": "data",
    "flow": {
-    "title": "주의 쪽 체크포인트",
+    "title": "주의 조건 3",
     "active": -1,
+    "tone": "down",
     "steps": [
      {
-      "label": "하이닉스",
-      "value": "약세 지속"
+      "label": "하이닉스 약세 지속"
      },
      {
-      "label": "美 10년물",
-      "value": "5% 위 재상승"
+      "label": "美 10년물 5% 재상승"
      },
      {
-      "label": "PCE 물가",
-      "value": "3.8% 부담"
+      "label": "PCE 물가 부담"
      }
     ]
    },
-   "outroSource": "미 재무부 · BEA · 거래소 보도 · Yahoo Finance"
+   "outroSource": "미 재무부·BEA·거래소 보도·Yahoo Finance"
   }
  ],
  "assets": {

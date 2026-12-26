@@ -80,7 +80,8 @@ export type NewsShot = {
   /** CNN 스킨 고밀도: 보조 비교 수치 카드 2~3개. */
   cards?: {label: string; value: string; note?: string; tone?: NewsTone}[];
   /** CNN 스킨 고밀도: 원인→결과 파급 흐름. active=현재 컷이 짚는 단계(-1=전체 점등). */
-  flow?: {title?: string; steps: {label: string; value?: string}[]; active: number};
+  flow?: {title?: string; steps: {label: string; value?: string}[]; active: number; tone?: "up" | "down"};
+  dual?: boolean;
   /** data 컷 방향 화살표(CNN 스킨). */
   arrow?: "up" | "down";
   /** 컷 종류 라벨 재정의(선택, 예: "3D 디오라마 · 미니어처 컷"). 없으면 photo 기준 기본 라벨. */

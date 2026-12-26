@@ -146,6 +146,7 @@ const DataPanel: React.FC<{shot: NewsShot; chart: NewsChart | null; x: number; y
   const theme = {red: CNN.red, white: CNN.white, gray: CNN.gray, navy: CNN.navy, font: FONT};
   const arrowP = ramp(local, 6, 22);
   const bigText = st ? countUp(st.value, ramp(local, 4, 34)) : "";
+  if (shot.flow?.tone && !chart) return <ToneBoard flow={shot.flow} src={shot.outroSource || ""} x={x} y={y} w={w} h={h} local={local} />;
   return (
     <div style={{position: "absolute", left: x, top: y, width: w, height: h, opacity: a}}>
       {chart ? (
@@ -189,6 +190,32 @@ const DataPanel: React.FC<{shot: NewsShot; chart: NewsChart | null; x: number; y
       )}
       {shot.cards?.length ? <CardsRow cards={shot.cards} x={20} y={h - denseH} w={w - 40} h={cardsH} local={local} /> : null}
       {shot.flow ? <FlowBox flow={shot.flow} x={20} y={h - flowH} w={w - 40} h={flowH} local={local} /> : null}
+    </div>
+  );
+};
+
+/** 조건 3개 밝은 대비 카드(모바일 가독성): 큰 제목 + 좌측 색 바·배지 + 큰 글씨. */
+const ToneBoard: React.FC<{flow: NonNullable<NewsShot["flow"]>; src: string; x: number; y: number; w: number; h: number; local: number}> = ({flow, src, x, y, w, h, local}) => {
+  const up = flow.tone === "up";
+  const col = up ? "#10B981" : "#EF4444";
+  const titleH = 150, srcH = 44, gap = 18;
+  const n = flow.steps.length;
+  const ch = (h - titleH - srcH - gap * (n + 1)) / n;
+  return (
+    <div style={{position: "absolute", left: x, top: y, width: w, height: h, fontFamily: FONT, opacity: ramp(local, 0, 8)}}>
+      <div style={{height: titleH, background: col, display: "flex", alignItems: "center", padding: "0 40px", gap: 24, color: CNN.white, fontSize: 92, fontWeight: 800, letterSpacing: -3}}>
+        <span style={{fontSize: 84}}>{up ? "▲" : "⚠"}</span>{flow.title}
+      </div>
+      {flow.steps.map((st, i) => {
+        const a = ramp(local, 8 + i * 5, 20 + i * 5);
+        return (
+          <div key={i} style={{position: "absolute", left: 20, top: titleH + gap + i * (ch + gap), width: w - 40, height: ch, background: "#F4F7FB", borderLeft: `26px solid ${col}`, boxSizing: "border-box", display: "flex", alignItems: "center", gap: 26, padding: "0 28px", opacity: a, transform: `translateY(${24 * (1 - a)}px)`, boxShadow: "0 8px 24px rgba(0,0,0,0.5)"}}>
+            <div style={{width: 96, height: 96, borderRadius: 48, flex: "none", background: col, color: CNN.white, fontSize: 64, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center"}}>{up ? "✓" : "!"}</div>
+            <div style={{fontSize: fitSize(st.label, w - 40 - 26 - 56 - 96 - 26, 78, 40), fontWeight: 800, color: "#0A1A2F", letterSpacing: -2, whiteSpace: "nowrap"}}>{st.label}</div>
+          </div>
+        );
+      })}
+      <div style={{position: "absolute", left: 0, bottom: 0, width: w, height: srcH, textAlign: "center", fontSize: 26, fontWeight: 600, color: CNN.gray}}>{src}</div>
     </div>
   );
 };
@@ -245,6 +272,23 @@ const HeroNumber: React.FC<{shot: NewsShot; y: number; w: number; local: number}
   const st = shot.stats?.[0];
   if (!st) return null;
   const a = ramp(local, 2, 14);
+  if (shot.dual && shot.stats && shot.stats.length >= 2) {
+    const two = shot.stats.slice(0, 2);
+    return (
+      <div style={{position: "absolute", left: 0, top: y - 40, width: w, opacity: a, fontFamily: FONT, color: CNN.white, display: "flex", flexDirection: "column", alignItems: "center", gap: 26, transform: `scale(${0.92 + 0.08 * a})`}}>
+        {two.map((t, i) => {
+          const up = t.tone !== "down";
+          const txt = countUp(t.value, ramp(local, 4 + i * 4, 36));
+          return (
+            <div key={i} style={{width: w - 80, background: up ? "rgba(16,185,129,0.92)" : "rgba(239,68,68,0.92)", padding: "18px 36px", display: "flex", alignItems: "center", justifyContent: "space-between", boxShadow: "0 10px 30px rgba(0,0,0,0.55)"}}>
+              <div style={{fontSize: 84, fontWeight: 800, letterSpacing: -3}}>{t.label.replace("SK", "")}</div>
+              <div style={{fontSize: 150, fontWeight: 800, letterSpacing: -6, textShadow: "0 4px 18px rgba(0,0,0,0.5)"}}>{txt}</div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
   const t = countUp(st.value, ramp(local, 4, 36));
   return (
     <div style={{position: "absolute", left: 0, top: y, width: w, textAlign: "center", opacity: a, fontFamily: FONT, color: CNN.white, transform: `scale(${0.92 + 0.08 * a})`}}>
@@ -269,6 +313,7 @@ export const StoryGenNewsCnn: React.FC<NewsProps> = (props) => {
   const m = 56;
   const wide = W > H;
   const chart = shot?.chart && (shot.chart.series?.length ?? 0) >= 2 ? shot.chart : null;
+  const lowW = props.safeBottom ? 960 - m * 2 + 36 : W - m * 2;
   const headText = (shot?.headline || props.headline || "").trim();
   const head = fitHeadline(headText, [0, 0, lowW - 40, 200], wide ? 48 : 52, 2);
   const tagA = ramp(local, 0, 8);
@@ -278,7 +323,6 @@ export const StoryGenNewsCnn: React.FC<NewsProps> = (props) => {
   const tickerItems = (props.ticker || []).filter(Boolean);
   const tickH = 68;
   // safeBottom 옵션: 우측 UI 열(x>960)도 피하도록 로어서드 폭을 884px 로 제한
-  const lowW = props.safeBottom ? 960 - m * 2 + 36 : W - m * 2;
   const tickY = props.safeBottom ? props.safeBottom - tickH : H - (wide ? 70 : 190);
   const lowY = tickY - 8 - (wide ? 190 : 290);
   const credit = shot?.layout === "data" ? "" : (shot?.source || "").trim();
