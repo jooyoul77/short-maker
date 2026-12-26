@@ -19,3 +19,22 @@ def test_title_and_status(tmp_path, monkeypatch):
     t = tg_status.status_text(st, o, pr)
     assert "[통계 롱폼 렌더]" in t and "경과 5분" in t and "남은 약 15분" in t
     assert "1. [10년물 8컷 v3 폴리시] · 접수 " in t and "(예상 20분)" in t and "전체 완료 예상 ~" in t
+
+
+def test_stale_processing_not_shown_as_running(tmp_path):
+    import os
+    import time
+    o, pr = tmp_path / "o", tmp_path / "p"
+    o.mkdir(); pr.mkdir()
+    old = pr / "claude_task_337_old.txt"
+    old.write_text("[방송국 시범편 v3]\n", encoding="utf-8")
+    t = time.time() - 30 * 3600
+    os.utime(old, (t, t))
+    new = pr / "bridge_20261226_1.txt"
+    new.write_text("[실제 작업]\n", encoding="utf-8")
+    txt = tg_status.status_text(tmp_path / "none.json", o, pr)
+    assert "▶ 실행 중: [실제 작업]" in txt
+    assert "stale" in txt and "30시간 경과" in txt
+    new.unlink()
+    txt = tg_status.status_text(tmp_path / "none.json", o, pr)
+    assert "▶ 실행 중: 없음" in txt and "stale" in txt

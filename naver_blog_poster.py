@@ -1095,6 +1095,20 @@ def _blog_anti_ai_warn(rep: dict, post: dict, mode: str) -> None:
         log(f"anti_ai 경고 생략: {e}")
 
 
+def content_gate(rep: dict, post: dict) -> list[str]:
+    """발행 전 QA — 이미지·링크·태그가 하나라도 0이면 사유를 돌려준다(224531676289 사고 재발 방지).
+    shortcut: safe 모드(쿠팡 직링크 0 정책)는 링크 검사 제외, 정책이 바뀌면 같이 고친다."""
+    errs = []
+    if (rep.get("images_inserted") or 0) < 1:
+        errs.append("QA FAIL: 삽입된 이미지 0개 (images_inserted=0)")
+    lk = rep.get("links") or {}
+    if post.get("mode") != "safe" and (lk.get("cards", 0) + lk.get("text_only", 0)) < 1:
+        errs.append("QA FAIL: 쿠팡 링크 0개 (links=0)")
+    if len(post.get("tags") or []) < 1:
+        errs.append("QA FAIL: 태그 0개 (tags=0)")
+    return errs
+
+
 def run_one(pw, profile: Path, post: dict | None, mode: str, headless: bool,
             schedule: datetime | None = None, attempts: int = 3) -> dict:
     """mode: dry-run | draft | publish. 리포트용 dict 반환 (예외는 status 로 변환)."""
@@ -1122,6 +1136,11 @@ def run_one(pw, profile: Path, post: dict | None, mode: str, headless: bool,
             rep["images_inserted"] = fill_post(page, fr, post)
             rep["links"] = post.get("_links")
             rep["layout"] = editor_layout(fr)
+            qa_errs = content_gate(rep, post) if mode != "draft" else []
+            if qa_errs:
+                rep.update(ok=False, status="qa_fail", error="; ".join(qa_errs))
+                log(rep["error"])
+                return rep
             if mode == "draft":
                 save_draft(page, fr)
                 rep["status"] = "draft_saved"

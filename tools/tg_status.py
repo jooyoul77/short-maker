@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -12,6 +13,7 @@ ORDERS = ROOT / "queue" / "orders"
 PROCESSING = ROOT / "queue" / "processing"
 SEEN = ROOT / "studio" / ".tg_orders_seen.json"
 MAX_LIST = 10
+STALE_SEC = 4 * 3600   # 워커 하드 타임아웃(4시간)을 넘긴 processing 파일은 고아로 본다
 
 
 def ko_name(fname: str) -> str:
@@ -104,8 +106,17 @@ def status_text(status_path: Path = STATUS, orders: Path = ORDERS, processing: P
             left = f"남은 약 {max(0, round((free_at - now).total_seconds() / 60))}분"
         out.append(f"▶ 실행 중: [{title}] · 경과 {el} · {left}")
     else:
+        # 현재 작업 정보가 없을 때: 최근에 갱신된 processing 만 '실행 중', 오래된 고아는 stale 로 따로 표시
         run = _files(processing)
-        out.append(f"▶ 실행 중: [{title_of(run[0])}]" if run else "▶ 실행 중: 없음")
+        live = [p for p in run if (time.time() - p.stat().st_mtime) < STALE_SEC]
+        stale = [p for p in run if p not in live]
+        if live:
+            out.append(f"▶ 실행 중: [{title_of(live[-1])}]")
+        else:
+            out.append("▶ 실행 중: 없음")
+        for p in stale:
+            h = (time.time() - p.stat().st_mtime) / 3600
+            out.append(f"⚠ stale(고아 추정): [{title_of(p)}] · {h:.0f}시간 경과")
     fs = _files(orders)
     out.append(f"⏳ 대기 큐 ({len(fs)}건)")
     t, unknown = free_at, 0
