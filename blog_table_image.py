@@ -53,15 +53,24 @@ def _font(cands: list[str], size: int):
 
 
 def _wrap(draw, text: str, font, max_w: int) -> list[str]:
+    """띄어쓰기 단위로 줄바꿈하고, 한 단어가 칸보다 길 때만 글자 단위로 자른다."""
     out: list[str] = []
     for para in (text or " ").split("\n"):
         cur = ""
-        for ch in para:
-            if cur and draw.textlength(cur + ch, font=font) > max_w:
+        for word in para.split(" "):
+            cand = f"{cur} {word}" if cur else word
+            if draw.textlength(cand, font=font) <= max_w:
+                cur = cand
+                continue
+            if cur:
                 out.append(cur)
-                cur = ch
-            else:
-                cur += ch
+                cur = ""
+            for ch in word:
+                if cur and draw.textlength(cur + ch, font=font) > max_w:
+                    out.append(cur)
+                    cur = ch
+                else:
+                    cur += ch
         out.append(cur)
     return out
 
@@ -70,24 +79,38 @@ def render_table_png(rows: list[list[str]], out_path: Path) -> Path:
     if not rows:
         raise ValueError("빈 표")
     s = SCALE
-    font = _font(FONT_CANDIDATES, FONT_PT * s)
-    bold = _font(BOLD_CANDIDATES or FONT_CANDIDATES, FONT_PT * s)
     tmp = ImageDraw.Draw(Image.new("RGB", (10, 10)))
     ncol = len(rows[0])
     total_w = (BASE_W - 2 * MARGIN) * s
-    # 열 너비: 내용 최대 길이 비례(최소 비율 보장)
-    want = [max(tmp.textlength(r[i], font=font) for r in rows) + 2 * PAD_X * s for i in range(ncol)]
-    floor = total_w * 0.14
-    want = [max(w, floor) for w in want]
-    scale = total_w / sum(want)
-    widths = [int(w * scale) for w in want]
+    # 열 너비: 열마다 "가장 긴 띄어쓰기 단위(단어)" 폭은 반드시 보장(한 글자 줄바꿈 방지) 후,
+    # 남는 폭을 내용 길이 비례로 배분한다. 단어 최소폭 합이 폭을 넘으면 글자·여백을 줄여(최소 17pt) 맞춘다.
+    pt = FONT_PT
+    while True:
+        font = _font(FONT_CANDIDATES, pt * s)
+        bold = _font(BOLD_CANDIDATES or FONT_CANDIDATES, pt * s)
+        pad = 2 * min(PAD_X, max(8, pt - 6)) * s
+        mins = [max(tmp.textlength(tok, font=bold if ri == 0 else font)
+                    for ri, r in enumerate(rows) for tok in (r[i].split() or [" "])) + pad
+                for i in range(ncol)]
+        if sum(mins) <= total_w or pt <= 17:
+            break
+        pt -= 1
+    if sum(mins) > total_w:  # shortcut: 17pt 에서도 초과하는 극단 표는 비례 축소(단어 줄바꿈 허용), 필요 시 열 수 제한으로 업그레이드
+        k = total_w / sum(mins)
+        mins = [m * k for m in mins]
+    want = [max(tmp.textlength(r[i], font=font) for r in rows) + pad for i in range(ncol)]
+    extra = total_w - sum(mins)
+    need = [max(w - m, 0) for w, m in zip(want, mins)]
+    tot_need = sum(need) or 1
+    widths = [int(m + extra * n / tot_need) for m, n in zip(mins, need)]
     widths[-1] += total_w - sum(widths)
+    pad_x = pad // (2 * s)
 
-    line_h = int(FONT_PT * s * 1.35)
+    line_h = int(pt * s * 1.35)
     wrapped, heights = [], []
     for ri, r in enumerate(rows):
         f = bold if ri == 0 else font
-        cells = [_wrap(tmp, c, f, widths[i] - 2 * PAD_X * s) for i, c in enumerate(r)]
+        cells = [_wrap(tmp, c, f, widths[i] - 2 * pad_x * s) for i, c in enumerate(r)]
         wrapped.append(cells)
         heights.append(max(len(c) for c in cells) * line_h + 2 * PAD_Y * s)
 
@@ -103,7 +126,7 @@ def render_table_png(rows: list[list[str]], out_path: Path) -> Path:
             f = bold if (ri == 0 or ci == 0) else font
             for li, t in enumerate(lines):
                 tw = d.textlength(t, font=f)
-                tx = x + (widths[ci] - tw) / 2 if ri == 0 else x + PAD_X * s
+                tx = x + (widths[ci] - tw) / 2 if ri == 0 else x + pad_x * s
                 d.text((tx, y + PAD_Y * s + li * line_h), t, font=f, fill=HEAD_TEXT if ri == 0 else TEXT)
             x += widths[ci]
         y += heights[ri]

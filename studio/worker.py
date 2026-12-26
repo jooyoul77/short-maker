@@ -2033,6 +2033,8 @@ def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None 
         pass
     if result.get("executed"):
         _notify_pickle(f.stem, result.get("rc"), time.time() - t0)
+    else:  # 실행 전 종료 task 도 흔적을 남긴다(로그 누락처럼 보이던 원인)
+        _pickle_log(f"skip {f.stem[-12:]} not-executed reason={str(result.get('reason') or '')[:60]}")
     return ok
 
 
@@ -2051,6 +2053,7 @@ def _notify_pickle(task_id: str, rc, elapsed: float, runner=subprocess.Popen) ->
     성공·실패 사유는 worker.log 에 `[pickle-notify] ok|fail ...` 1줄로 남긴다(자식도 결과를 직접 기록)."""
     try:
         if os.environ.get("WORKER_PICKLE_CHILD"):
+            _pickle_log(f"skip {task_id[-12:]} pickle-child-recursion-guard")
             return False
         flag = os.environ.get("WORKER_NOTIFY_PICKLE")
         if flag is None:
