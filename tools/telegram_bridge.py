@@ -27,6 +27,7 @@ import telegram_notify as tn  # noqa: E402
 import tg_topic_router as tr  # noqa: E402
 import tg_pickle_direct as pd  # noqa: E402
 import tg_status as ts  # noqa: E402
+import tg_warroom as tw  # noqa: E402
 
 OFFSET_PATH = ROOT / "studio" / ".telegram_bridge_offset.json"
 ROOM_PATH = ROOT / "chat" / "room.json"
@@ -116,7 +117,7 @@ def handle_update(upd: dict, owner_chat: str, reply, comment=post_issue_comment,
 
 def handle_topic(msg: dict, owner_chat: str, reply, comment=post_issue_comment, status=ts.status_text,
                  users: set | None = None, tmap: dict | None = None, pickle=tr.write_pickle,
-                 update_id: int | None = None, direct=pd.send) -> str:
+                 update_id: int | None = None, direct=pd.send, warroom=tw.start) -> str:
     """그룹 토픽 답장 1건. 'ignored'|'status'|'commented'|'dryrun'|'error'. publish 방은 메모만(승인 없음)."""
     users = tr.owner_users(tn._read_env() | dict(os.environ)) if users is None else users
     if not tr.is_allowed(msg, owner_chat, users):
@@ -129,6 +130,9 @@ def handle_topic(msg: dict, owner_chat: str, reply, comment=post_issue_comment, 
     if not tr.live():  # dry-run: 부작용 0, 로그에는 값 없이 라우팅 결과만
         print(f"[dry-run] topic={r['topic']} tag={r['tag']} len={len(text)}")
         return "dryrun"
+    if r["topic"] == "warroom":  # 편집국 토픽: 백그라운드 라운드 실행 → 같은 토픽에 결론 카드. 승인·발행 경로 없음
+        warroom(text, reply)
+        return "warroom"
     try:
         cid = comment(r["comment"])
         if r["pickle"]:

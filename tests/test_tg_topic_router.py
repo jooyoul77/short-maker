@@ -104,3 +104,25 @@ def test_direct_failure_does_not_break_handler(monkeypatch):
     r = b.handle_topic(m("OK", 11)["message"], GROUP, sent.append, comment=lambda t: cm.append(t) or 7,
                        users={ME}, tmap=TMAP, pickle=lambda t: None, update_id=1, direct=lambda *a: "error")
     assert r == "commented"
+
+
+def test_warroom_topic_dryrun_and_live(monkeypatch):
+    import tg_warroom as tw
+    tmap = dict(TMAP, **{"16": "warroom"})
+    msg = m("쇼츠 주제 회의", 16)["message"]
+    got = []
+    monkeypatch.delenv("TG_ROUTE_LIVE", raising=False)
+    assert b.handle_topic(msg, GROUP, got.append, users={ME}, tmap=tmap, warroom=lambda t, r: got.append("X")) == "dryrun"
+    assert got == []
+    monkeypatch.setenv("TG_ROUTE_LIVE", "1")
+    cm = []
+    assert b.handle_topic(msg, GROUP, got.append, comment=cm.append, users={ME}, tmap=tmap,
+                          warroom=lambda t, r: r("카드:" + t)) == "warroom"
+    assert got == ["카드:쇼츠 주제 회의"] and cm == []
+    # 서버 → 카드 회신(같은 reply 로 thread 유지), 서버 다운 → 안내
+    jobs = iter([{}, {"done": True, "card": {"decisions": ["A"], "actions": [], "unverified": []}}])
+    http = lambda p, body=None, timeout=15: {"id": "j"} if body else next(jobs)
+    out = tw.run_round("주제", http=http, sleep=lambda s: None)
+    assert "[결정 사항]\n- A" in out
+    def down(*a, **k): raise OSError
+    assert "연결할 수 없습니다" in tw.run_round("주제", http=down)

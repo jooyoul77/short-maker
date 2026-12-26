@@ -6,6 +6,7 @@
 - 라우팅: message_thread_id → TG_TOPIC_* 이름.
   preview → "[텔레그램 검수]" + logs/pickle_ping/latest.log / chat → "[텔레그램 메모]"
   publish → "[텔레그램 메모]"(메모·요청 기록만, 승인·가드 우회 절대 없음) + 1줄 안내 회신
+  warroom → AI 편집국(127.0.0.1:8765) 라운드 실행 후 결론 카드를 같은 토픽에 회신(tools/tg_warroom.py). 미설정 시 chat 폴백.
   ops/alerts → 피드 전용(답장은 메모로만 기록).
 - dry-run 기본: TG_ROUTE_LIVE=1 일 때만 실제 댓글·회신. 토큰·chat_id 값은 출력하지 않는다.
 """
@@ -18,9 +19,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PICKLE_LOG = ROOT / "logs" / "pickle_ping" / "latest.log"
 TOPIC_KEYS = {"alerts": "TG_TOPIC_ALERTS", "preview": "TG_TOPIC_PREVIEW", "publish": "TG_TOPIC_PUBLISH",
-              "ops": "TG_TOPIC_OPS", "chat": "TG_TOPIC_CHAT"}
+              "ops": "TG_TOPIC_OPS", "chat": "TG_TOPIC_CHAT", "warroom": "TG_TOPIC_WARROOM"}
 TAGS = {"preview": "[텔레그램 검수]", "chat": "[텔레그램 메모]", "publish": "[텔레그램 메모]",
-        "ops": "[텔레그램 메모]", "alerts": "[텔레그램 메모]"}
+        "ops": "[텔레그램 메모]", "alerts": "[텔레그램 메모]", "warroom": "[텔레그램 편집국]"}
 PUBLISH_NOTICE = "메모로만 기록했습니다. 발행 승인은 PC 터미널(owner TTY)에서만 됩니다."
 
 
