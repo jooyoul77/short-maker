@@ -67,3 +67,30 @@ def test_parse_nodes_strips_junk_around_xml():
     assert m.parse_nodes(xml)[0]["text"] == "a"
     with pytest.raises(m.BridgeStop):
         m.parse_nodes("ERROR: null root node")
+
+
+def test_ask_full_paste_roundtrip_and_clears():
+    full = "# 제목\n| a | b |\n|---|---|\n| 1 | 2 |"
+    st = {"pasted": False, "cleared": False}
+
+    def run(args):
+        j = " ".join(args)
+        if "mWakefulness" in j:
+            return "mWakefulness=Awake"
+        if "mDreamingLockscreen" in j:
+            return "mDreamingLockscreen=false"
+        if "mResumedActivity" in j:
+            return m.PKG
+        if "uiautomator" in j:
+            txt = "" if (st["cleared"] or not st["pasted"]) else full.replace("\n", "&#10;")
+            return ('<hierarchy><node class="android.view.View" resource-id="hatch-message-assistant-latest" bounds="[0,0][9,9]"/>'
+                    '<node class="android.widget.TextView" text="bubble" bounds="[0,0][100,100]"/>'
+                    '<node class="android.widget.TextView" text="복사" bounds="[10,10][20,20]"/>'
+                    f'<node class="android.widget.EditText" resource-id="hatch-message-input" text="{txt}" bounds="[0,0][50,50]"/></hierarchy>')
+        if "279" in args:
+            st["pasted"] = True
+        if "123" in args:
+            st["cleared"] = True
+        return ""
+    slot = m.MuseBridge(run, sleep=nosleep).ask_full()
+    assert slot["text"] == full and slot["method"] == "clipboard-paste" and st["cleared"]

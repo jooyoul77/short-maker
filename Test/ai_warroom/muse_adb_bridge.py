@@ -180,6 +180,69 @@ class MuseBridge:
         reply = self.wait_stable(before)
         return {"role": "muse", "name": "뮤즈", "text": reply, "ts": time.strftime("%Y-%m-%d %H:%M:%S")}
 
+    # ---- 원문 100% 회수 (말풍선 길게 누르기 → 복사 → 입력창 붙여넣기 → 덤프 → 비우기) ----
+    def _clear_input(self, box: dict) -> None:
+        """입력창 비우기(전송 금지). 커서 끝 이동 후 DEL 반복, 비면 종료."""
+        for _ in range(12):
+            self.run(["shell", "input", "keyevent", "123"] + ["67"] * 400)
+            b = find_input(self._dump())
+            if not b or not b.get("text"):
+                return
+        raise BridgeStop("입력창 비우기 실패")
+
+    def _copy_latest(self, nodes: list[dict]) -> None:
+        latest = next((i for i, n in enumerate(nodes) if "message-assistant-latest" in n.get("resource-id", "")), None)
+        tv = [n for n in (nodes[latest:] if latest is not None else nodes)
+              if n.get("class", "").endswith("TextView") and n.get("text") and n.get("bounds")]
+        if not tv:
+            raise BridgeStop("뮤즈 답장 말풍선 없음")
+        x, y = center(tv[0]["bounds"])
+        self.run(["shell", "input", "swipe", str(x), str(y), str(x), str(y), "900"])  # 0.9초 길게 누르기
+        self.sleep(1.5)
+        menu = self._dump()
+        item = next((n for n in menu if n.get("text") in ("복사", "Copy")), None)
+        if not item:
+            raise BridgeStop("복사 메뉴 없음")
+        self.run(["shell", "input", "tap", *map(str, center(item["bounds"]))])
+        self.sleep(1.0)
+
+    def ask_full(self) -> dict:
+        """화면의 마지막 뮤즈 답장 원문(마크다운 표 포함) 100% 회수. 새 질문 전송 안 함.
+        실패 시에만 화면 텍스트 덤프(스크롤 덤프)로 fallback."""
+        self.ensure_awake()
+        self.ensure_app()
+        nodes = self._dump()
+        box = find_input(nodes)
+        if not box:
+            raise BridgeStop(f"입력창({INPUT_ID}) 없음")
+        ts = time.strftime("%Y-%m-%d %H:%M:%S")
+        method = "clipboard-paste"
+        try:
+            if box.get("text"):
+                raise BridgeStop("입력창에 기존 텍스트 있음 — 덮어쓰기 방지")
+            self._copy_latest(nodes)
+            self.run(["shell", "input", "tap", *map(str, center(box["bounds"]))])
+            self.sleep(0.5)
+            self.run(["shell", "input", "keyevent", "279"])  # KEYCODE_PASTE
+            self.sleep(1.5)
+            pasted = find_input(self._dump())
+            text = (pasted or {}).get("text", "").strip()
+            if not text:
+                raise BridgeStop("붙여넣기 결과 비어 있음")
+        except BridgeStop:
+            method = "screen-dump-fallback"
+            text = "\n".join(reply_texts(self._dump())).strip()
+            if not text:
+                raise
+        finally:
+            try:
+                b = find_input(self._dump())
+                if b and b.get("text"):
+                    self._clear_input(b)
+            except BridgeStop:
+                pass
+        return {"role": "muse", "name": "뮤즈", "text": text, "method": method, "ts": ts}
+
     def wait_stable(self, before: list[str]) -> str:
         """새 텍스트가 생기고 STABLE_POLLS 회 연속 동일하면 완료."""
         waited, last, same = 0.0, None, 0
@@ -200,7 +263,8 @@ class MuseBridge:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("text")
+    ap.add_argument("text", nargs="?", default="")
+    ap.add_argument("--full", action="store_true", help="새 질문 없이 마지막 뮤즈 답장 원문 100%% 회수")
     ap.add_argument("--serial", default="")
     ap.add_argument("--live", action="store_true", help="실제 전송(주열님 확인 후 1회 스모크)")
     ap.add_argument("--dry-run", action="store_true", help="기본값. 명령만 기록")
@@ -208,7 +272,8 @@ def main(argv=None) -> int:
     live = a.live and not a.dry_run
     runner = live_runner(a.serial) if live else DryRunner()
     try:
-        slot = MuseBridge(runner, sleep=time.sleep if live else (lambda s: None)).ask(a.text)
+        br = MuseBridge(runner, sleep=time.sleep if live else (lambda s: None))
+        slot = br.ask_full() if a.full else br.ask(a.text)
     except BridgeStop as e:
         print(json.dumps({"status": "stopped", "reason": str(e)}, ensure_ascii=False))
         return 2
