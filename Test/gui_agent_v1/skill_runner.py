@@ -68,7 +68,11 @@ def run_skill(name: str, overrides: dict | None = None, backend=None, relocate_f
     be.reset()
     t0 = time.time()
     log_event(event="skill_start", skill=name, backend=be.name, params=params, tokens=0)
+    skipped = {}  # continue_on_site_fail: 사이트 → 사유 (로그인/캡차/요소없음 → 다음 사이트로)
     for i, step in enumerate(sk["steps"]):
+        site = step.get("site")
+        if site in skipped:
+            continue
         act = subst(step, params)
         try:
             res = be.execute(act)
@@ -76,6 +80,13 @@ def run_skill(name: str, overrides: dict | None = None, backend=None, relocate_f
             err = f"{type(e).__name__}: {e}"
             log_event(event="step_fail", skill=name, step=i, op=act.get("op"), error=err)
             from action_backend import SafetyStop
+            if site and sk.get("continue_on_site_fail") and (
+                    not isinstance(e, SafetyStop) or str(e).startswith("blocked UI")):
+                # 재시도 0회: 해당 사이트만 건너뛰고 1줄 기록(TG_TOPIC_PUBLISH 알림 대상) 후 다음 사이트
+                skipped[site] = err
+                log_event(event="site_skipped", skill=name, site=site, step=i, error=err,
+                          notify="TG_TOPIC_PUBLISH", tokens=0)
+                continue
             if isinstance(e, SafetyStop):  # 안전선 위반은 복구 대상 아님
                 log_event(event="skill_end", skill=name, ok=False, sec=round(time.time() - t0, 1), tokens=0)
                 return {"ok": False, "step": i, "error": err}
@@ -88,8 +99,10 @@ def run_skill(name: str, overrides: dict | None = None, backend=None, relocate_f
                         "reason_code": rec["reason_code"]}
             res = rec["result"]
         log_event(event="step_ok", skill=name, step=i, op=act["op"], result=res)
-    out = {"ok": True, "sec": round(time.time() - t0, 1), "params": params}
-    log_event(event="skill_end", skill=name, ok=True, sec=out["sec"], tokens=0)
+    out = {"ok": not skipped, "sec": round(time.time() - t0, 1), "params": params}
+    if skipped:
+        out["skipped_sites"] = skipped
+    log_event(event="skill_end", skill=name, ok=out["ok"], sec=out["sec"], skipped=sorted(skipped), tokens=0)
     return out
 
 

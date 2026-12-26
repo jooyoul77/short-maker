@@ -58,7 +58,8 @@
  "steps": [
   {
    "op": "open_url",
-   "url": "${gmarket_url}"
+   "url": "${gmarket_url}",
+   "site": "gmarket"
   },
   {
    "op": "wait_title",
@@ -70,40 +71,49 @@
     "새 탭"
    ],
    "timeout": 40,
-   "settle": 4
+   "settle": 4,
+   "site": "gmarket"
   },
   {
    "op": "require_focus",
-   "title": "${gmarket_win}"
+   "title": "${gmarket_win}",
+   "site": "gmarket"
   },
   {
    "op": "bg_read",
-   "title": "${gmarket_win}"
+   "title": "${gmarket_win}",
+   "site": "gmarket"
   },
   {
    "op": "tally",
-   "note": "[G마켓] 클릭 전 상태(로그인 풀림·보안문자 화면이면 위 단계에서 중단)"
+   "note": "[G마켓] 클릭 전 상태(로그인 풀림·보안문자 화면이면 위 단계에서 중단)",
+   "site": "gmarket"
   },
   {
    "op": "bg_click",
    "title": "${gmarket_win}",
-   "name": "${gmarket_label}"
+   "name": "${gmarket_label}",
+   "site": "gmarket"
   },
   {
    "op": "sleep",
-   "sec": 2
+   "sec": 2,
+   "site": "gmarket"
   },
   {
    "op": "bg_read",
-   "title": "${gmarket_win}"
+   "title": "${gmarket_win}",
+   "site": "gmarket"
   },
   {
    "op": "tally",
-   "note": "[G마켓] 출석 결과(process_events step_ok 에 사이트별 기록)"
+   "note": "[G마켓] 출석 결과(process_events step_ok 에 사이트별 기록)",
+   "site": "gmarket"
   },
   {
    "op": "open_url",
-   "url": "${auction_url}"
+   "url": "${auction_url}",
+   "site": "auction"
   },
   {
    "op": "wait_title",
@@ -115,40 +125,49 @@
     "새 탭"
    ],
    "timeout": 40,
-   "settle": 4
+   "settle": 4,
+   "site": "auction"
   },
   {
    "op": "require_focus",
-   "title": "${auction_win}"
+   "title": "${auction_win}",
+   "site": "auction"
   },
   {
    "op": "bg_read",
-   "title": "${auction_win}"
+   "title": "${auction_win}",
+   "site": "auction"
   },
   {
    "op": "tally",
-   "note": "[옥션] 클릭 전 상태(로그인 풀림·보안문자 화면이면 위 단계에서 중단)"
+   "note": "[옥션] 클릭 전 상태(로그인 풀림·보안문자 화면이면 위 단계에서 중단)",
+   "site": "auction"
   },
   {
    "op": "bg_click",
    "title": "${auction_win}",
-   "name": "${auction_label}"
+   "name": "${auction_label}",
+   "site": "auction"
   },
   {
    "op": "sleep",
-   "sec": 2
+   "sec": 2,
+   "site": "auction"
   },
   {
    "op": "bg_read",
-   "title": "${auction_win}"
+   "title": "${auction_win}",
+   "site": "auction"
   },
   {
    "op": "tally",
-   "note": "[옥션] 출석 결과(process_events step_ok 에 사이트별 기록)"
+   "note": "[옥션] 출석 결과(process_events step_ok 에 사이트별 기록)",
+   "site": "auction"
   },
   {
    "op": "open_url",
-   "url": "${aladin_url}"
+   "url": "${aladin_url}",
+   "site": "aladin"
   },
   {
    "op": "wait_title",
@@ -160,40 +179,49 @@
     "새 탭"
    ],
    "timeout": 40,
-   "settle": 4
+   "settle": 4,
+   "site": "aladin"
   },
   {
    "op": "require_focus",
-   "title": "${aladin_win}"
+   "title": "${aladin_win}",
+   "site": "aladin"
   },
   {
    "op": "bg_read",
-   "title": "${aladin_win}"
+   "title": "${aladin_win}",
+   "site": "aladin"
   },
   {
    "op": "tally",
-   "note": "[알라딘] 클릭 전 상태(로그인 풀림·보안문자 화면이면 위 단계에서 중단)"
+   "note": "[알라딘] 클릭 전 상태(로그인 풀림·보안문자 화면이면 위 단계에서 중단)",
+   "site": "aladin"
   },
   {
    "op": "bg_click",
    "title": "${aladin_win}",
-   "name": "${aladin_label}"
+   "name": "${aladin_label}",
+   "site": "aladin"
   },
   {
    "op": "sleep",
-   "sec": 2
+   "sec": 2,
+   "site": "aladin"
   },
   {
    "op": "bg_read",
-   "title": "${aladin_win}"
+   "title": "${aladin_win}",
+   "site": "aladin"
   },
   {
    "op": "tally",
-   "note": "[알라딘] 출석 결과(process_events step_ok 에 사이트별 기록)"
+   "note": "[알라딘] 출석 결과(process_events step_ok 에 사이트별 기록)",
+   "site": "aladin"
   },
   {
    "op": "open_url",
-   "url": "${lotte_url}"
+   "url": "${lotte_url}",
+   "site": "lotte"
   },
   {
    "op": "wait_title",
@@ -205,38 +233,47 @@
     "새 탭"
    ],
    "timeout": 40,
-   "settle": 4
+   "settle": 4,
+   "site": "lotte"
   },
   {
    "op": "require_focus",
-   "title": "${lotte_win}"
+   "title": "${lotte_win}",
+   "site": "lotte"
   },
   {
    "op": "bg_read",
-   "title": "${lotte_win}"
+   "title": "${lotte_win}",
+   "site": "lotte"
   },
   {
    "op": "tally",
-   "note": "[롯데칠성몰] 클릭 전 상태(로그인 풀림·보안문자 화면이면 위 단계에서 중단)"
+   "note": "[롯데칠성몰] 클릭 전 상태(로그인 풀림·보안문자 화면이면 위 단계에서 중단)",
+   "site": "lotte"
   },
   {
    "op": "bg_click",
    "title": "${lotte_win}",
-   "name": "${lotte_label}"
+   "name": "${lotte_label}",
+   "site": "lotte"
   },
   {
    "op": "sleep",
-   "sec": 2
+   "sec": 2,
+   "site": "lotte"
   },
   {
    "op": "bg_read",
-   "title": "${lotte_win}"
+   "title": "${lotte_win}",
+   "site": "lotte"
   },
   {
    "op": "tally",
-   "note": "[롯데칠성몰] 출석 결과(process_events step_ok 에 사이트별 기록)"
+   "note": "[롯데칠성몰] 출석 결과(process_events step_ok 에 사이트별 기록)",
+   "site": "lotte"
   }
  ],
  "learned": "2026-12-26",
- "todo": "버튼명은 첫 실사용 전 화면 확인(기본 '출석체크')"
+ "todo": "버튼명은 첫 실사용 전 화면 확인(기본 '출석체크')",
+ "continue_on_site_fail": true
 }

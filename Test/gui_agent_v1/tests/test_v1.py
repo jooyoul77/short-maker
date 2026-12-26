@@ -173,3 +173,18 @@ def test_attendance_sites_guards(tmp_path, monkeypatch):
     assert not r["ok"] and fb.log == []
     import json as _j
     assert all(_j.loads(l)["domain"] == "gui_infra" for l in ev.read_text(encoding="utf-8").splitlines())
+
+
+def test_attendance_continue_on_site_fail(tmp_path, monkeypatch):
+    import action_backend as ab
+    monkeypatch.setattr(skill_runner, "EVENTS", tmp_path / "e.jsonl")
+    class FB(FakeBackend):
+        def execute(self, a):
+            if a["op"] == "bg_click" and "옥션" in a.get("title", ""):
+                raise ab.SafetyStop("blocked UI detected: '로그인'")
+            self.log.append(a); return {}
+    fb = FB()
+    r = skill_runner.run_skill("attendance_sites_click", {"confirm": "yes"}, backend=fb)
+    assert not r["ok"] and list(r["skipped_sites"]) == ["auction"]
+    assert sum(a["op"] == "bg_click" for a in fb.log) == 3
+    assert sum(a["op"] == "open_url" for a in fb.log) == 4

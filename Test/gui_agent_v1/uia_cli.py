@@ -2,6 +2,8 @@
 사용: <ufo2 venv python> uia_cli.py <제목조각> <out.json> [--pid N]"""
 import json, sys, time
 
+MAX_DEPTH = 30  # 웹 본문(Chrome_RenderWidgetHostHWND 이하)이 12단 넘게 깊음
+
 
 def main():
     import uiautomation as auto
@@ -20,7 +22,7 @@ def main():
             r = ch.BoundingRectangle
             els.append({"type": ch.ControlTypeName, "name": ch.Name or "", "id": ch.AutomationId or "",
                         "rect": [r.left, r.top, r.right, r.bottom]})
-            if d < 12:
+            if d < MAX_DEPTH:
                 walk(ch, d + 1)
     walk(w)
     json.dump({"found": True, "title": w.Name, "elements": els, "walk_s": round(time.time() - t0, 3)},
