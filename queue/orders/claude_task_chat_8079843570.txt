@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #8079843570에서 접수)
+
+[S10+ 앱 설치] # lane: side — 무선 `adb`로 Play 스토어 설치 페이지 오픈 (`Pi Network`, `Pi Browser`, 뮤즈 앱 확인)
+
+- 주열님 요청: **"다이브시켜줘"**
+- 대상 기기: `S10+` (`192.168.219.119:5555`, `adb.exe` 전체 경로 사용: `C:\Users\ohjoo\AppData\Local\Microsoft\WinGet\Packages\Google.PlatformTools_Microsoft.Winget.Source_8wekyb3d8bbwe\platform-tools\adb.exe`)
+- 절차:
+  1. `adb devices` 연결 확인 (끊겼으면 그 사실만 보고)
+  2. Play 스토어에서 `com.blockchainvault` (`Pi Network`), `pi.browser` (`Pi Browser`) 설치 화면 오픈 또는 상태 확인 (설치 버튼 클릭까지 가능하면 진행하되, **계정 로그인/결제/약관 동의는 절대 임의 조작 금지**)
+  3. **뮤즈(Muse)** 앱은 주열님이 쓰시는 정확한 앱 패키지명 확인이 안 된 상태이므로, 임의 앱을 깔지 말고 Play 스토어 검색 화면만 띄우거나 설치 여부만 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
