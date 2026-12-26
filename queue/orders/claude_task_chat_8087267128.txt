@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #8087267128에서 접수)
+
+[텔레그램 `1탭 승인` / `긴급배포` 버튼 → `approved_publish.py` 자동 승인·발행 연동 (본인 ID 전용)] # lane: side
+
+- **주열님 지시**: `"내가 승인 버튼이나.. 긴급배포를 하면 넘어가게 하면되는거 아님?"` (매번 PowerShell 2줄 복붙 제거!)
+- **안전 설계 (절대 준수)**:
+  - **`TELEGRAM_OWNER_USER_ID` (`5050522870`) 본인 클릭만 인정** (`callback_query.from.id` 엄격 검증, 그 외 사용자·봇·무토큰 호출 `0회` 거부)
+  - **`approved_publish.py`**에 **`--owner-tg-verified`** 경로(또는 `approve_tg`) 추가: `TG_TOPIC_PUBLISH` 방의 대기 큐 항목별 **`[✅ 승인 발행]` / `[🚨 긴급배포]` / `[❌ 보류]`** 인라인 버튼 발송
+  - 클릭 시: **`24h TTL` 검증 + `dry-run` 차단 해제 + `approve → run --execute` 1회 실행 → 결과(성공 URL/실패 원인)를 `TG_TOPIC_PUBLISH`에 즉시 회신!**
+  - **중복 클릭 방지**: 이미 처리된 `callback_query`/큐 ID는 2회 실행 차단!
+- **검증**: `pytest` 통과 보고 (실제 발행은 테스트에서 실행하지 말고 `dry-run` mock으로 검증, 완료 후 대기 중인 `naver_blog_20261225_naver_footwarmer_v2_draft` 승인 버튼을 `TG_TOPIC_PUBLISH`로 발송!).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
