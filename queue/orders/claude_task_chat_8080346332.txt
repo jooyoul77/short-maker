@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #8080346332에서 접수)
+
+[최우선]  [워커 안전 재시작 예약] # lane: side — `task_eta.py` · `event_router Prod` · `# lane: side` 실전 반영
+
+- 주열님 지시: **"네 지금가능하면 다이브 바로 시켜"**
+- 현재 워커(`pid 35576`)가 어제(`12-25 16:35`) 기동본이라 **`tools/task_eta.py`(ETA 표시)** · **`event_router Prod`** · **`# lane: side`** 코드가 미반영 상태.
+- **안전 규칙**: 실행 중인 작업 강제 종료(`kill`) **금지**. 기존 `tools/restart_when_idle.py` 등을 사용해 **유휴(idle) 전환 시 안전 재시작** 되도록 걸고, 재시작 예정 방식(또는 완료 시 새 `pid` + `TG_TOPIC_OPS` 테스트 ETA 1줄)을 짧게 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
