@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #8088775734에서 접수)
+
+[`5ed06018` 반영용 `queue/restart.flag` 생성 + `[느림]` 로그로 `3분 20초` 공백 범인 확인] # lane: side
+
+- **주열님 지시**: `"다이브 시켜"` (`#8088755987` 후속!)
+- **할 일**:
+  1. `D:\shorts-maker\queue\restart.flag` 생성 → **`5ed06018` (`LANE_HEADER_RE` 수정)** + **`max_elements=2000` (`tg_pickle_direct.py`)** + **`runner.py [느림]` 로그**가 실제 실행 프로세스에 올라가게 한다!
+  2. 이미 쌓인 `logs/worker.log` 꼬리에서 **`[느림]` / `push_lock` / `drive` 대기** 흔적이 있는지 확인 → `3분 20초` 공백 범인 1줄 보고 + 180초 대기 줄일 수 있으면 단축안 1줄 제시!
+  3. **`Q1~Q3` 같은 실전 `side` 작업 3건이 동시에 돌 때의 `worker.log` 증거** 확보를 위해 현재 `queue/orders/` 대기 파일 목록도 1줄 보고!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
