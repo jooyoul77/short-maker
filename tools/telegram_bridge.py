@@ -152,7 +152,7 @@ def get_updates(tok: str, offset: int, timeout: int = POLL_TIMEOUT) -> list[dict
 def poll_once(tok: str, owner: str, offset_path: Path = OFFSET_PATH, fetch=get_updates,
               reply=None, **kw) -> int:
     """한 번 폴링. 처리한 update 수. 오프셋은 update 처리 직후마다 저장."""
-    reply = reply or (lambda t: tn.send_text(t))
+    custom = reply
     off = load_offset(offset_path)
     n = 0
     for upd in fetch(tok, off):
@@ -161,7 +161,8 @@ def poll_once(tok: str, owner: str, offset_path: Path = OFFSET_PATH, fetch=get_u
             continue
         save_offset(uid + 1, offset_path)  # 먼저 저장 → 크래시 시에도 중복 처리 없음
         off = uid + 1
-        handle_update(upd, owner, reply, **kw)
+        tid = (upd.get("message") or {}).get("message_thread_id")  # 같은 토픽으로 답장
+        handle_update(upd, owner, custom or (lambda t, _t=tid: tn.send_text(t, thread_id=_t)), **kw)
         n += 1
     return n
 

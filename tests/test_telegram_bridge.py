@@ -69,3 +69,12 @@ def test_status_text_and_order_notice(tmp_path):
     (o / "claude_task_chat_8082222222.txt").write_text("x", encoding="utf-8")
     assert ts.new_order_notices(o, seen) == ["📥 대기 추가: [채팅 지시 #2222] (대기 2건)"]
     assert ts.new_order_notices(o, seen) == []
+
+
+def test_poll_once_default_reply_keeps_topic_thread(tmp_path, monkeypatch):
+    sent = []
+    monkeypatch.setattr(b.tn, "send_text", lambda t, thread_id=None, **k: sent.append((t, thread_id)) or True)
+    upd = {"update_id": 5, "message": {"chat": {"id": 1}, "message_thread_id": 77, "text": "/status"}}
+    b.poll_once("t", "1", offset_path=tmp_path / "off.json", fetch=lambda tok, off: [upd],
+                status=lambda: "ok")
+    assert sent == [("ok", 77)]
