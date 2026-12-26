@@ -1,0 +1,18 @@
+{
+  "schema": "scene_spec_v1",
+  "slug": "scene_spec_sample_us10y",
+  "title": "10년물 5.03%, 삼전 +3.1% 하이닉스 -3.8%",
+  "facts": {
+    "us10y": "미국 10년물 국채금리 5.03%",
+    "samsung": "삼성전자 +3.1%",
+    "hynix": "SK하이닉스 -3.8%"
+  },
+  "scenes": [
+    {"id": "c1", "duration_sec": 4, "narration": "미국 10년물이 5퍼센트를 넘었습니다", "visual_component": "Headline", "facts_refs": ["us10y"], "style_skin": "cnn", "media_assets": [], "hook_role": "hook"},
+    {"id": "c2", "duration_sec": 6, "narration": "금리 오르면 증시는 빠진다? 이번엔 달랐습니다", "visual_component": "NewsChiron", "facts_refs": ["us10y"], "style_skin": "cnn", "media_assets": [], "hook_role": "twist"},
+    {"id": "c3", "duration_sec": 8, "narration": "10년물 5.03퍼센트, 연중 최고 수준입니다", "visual_component": "RealChartPanel", "facts_refs": ["us10y"], "style_skin": "cnn", "media_assets": [], "hook_role": "data"},
+    {"id": "c4", "duration_sec": 8, "narration": "삼성전자는 3.1퍼센트 올랐습니다", "visual_component": "NewsStatRow", "facts_refs": ["samsung"], "style_skin": "cnn", "media_assets": [], "hook_role": "kr_impact"},
+    {"id": "c5", "duration_sec": 8, "narration": "반면 하이닉스는 3.8퍼센트 내렸습니다", "visual_component": "SplitCompare", "facts_refs": ["samsung", "hynix"], "style_skin": "cnn", "media_assets": [], "hook_role": "divergence"},
+    {"id": "c6", "duration_sec": 6, "narration": "내일 반도체 수급부터 확인하세요", "visual_component": "NewsPanel", "facts_refs": [], "style_skin": "cnn", "media_assets": [], "hook_role": "check"}
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scene_spec.schema.json",
+  "title": "scene_spec v1 — HTML 시안 ↔ Remotion 공용 다리",
+  "type": "object",
+  "required": ["schema", "slug", "scenes"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "scene_spec_v1"},
+    "slug": {"type": "string", "minLength": 1},
+    "title": {"type": "string"},
+    "facts_file": {"type": "string", "description": "research_facts.json 경로(선택). facts_refs 는 이 파일 또는 아래 facts 맵의 키/인덱스(facts[N])를 가리킨다."},
+    "facts": {"type": "object", "additionalProperties": {"type": "string"}, "description": "facts_file 없이 쓰는 인라인 키→문장 맵(선택)."},
+    "scenes": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/scene"}}
+  },
+  "$defs": {
+    "scene": {
+      "type": "object",
+      "required": ["id", "duration_sec", "narration", "visual_component", "facts_refs", "style_skin", "media_assets", "hook_role"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "duration_sec": {"type": "number", "exclusiveMinimum": 0},
+        "narration": {"type": "string", "minLength": 1},
+        "visual_component": {
+          "type": "string",
+          "description": "studio/fusion/remotion/src/components 의 실제 부품명",
+          "enum": ["Anchor", "ArticleHighlight", "CompareTable", "Diagram", "Frame", "GraphLine", "Headline", "MarkerSwipe", "NewsChiron", "NewsDataViz", "NewsPanel", "NewsStatRow", "NewsTicker", "ProductShots", "Rail", "RealChartPanel", "SplitCompare", "StoryGenNews", "StoryGenNewsChart", "StoryGenNewsCnn", "TimelinePanel"]
+        },
+        "facts_refs": {"type": "array", "items": {"type": "string"}},
+        "style_skin": {"type": "string", "description": "예: cnn | news | cartoon"},
+        "media_assets": {"type": "array", "items": {"type": "string"}},
+        "hook_role": {"enum": ["hook", "twist", "data", "kr_impact", "divergence", "check"]}
+      }
+    }
+  }
+}
