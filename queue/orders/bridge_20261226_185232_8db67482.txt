@@ -1,0 +1,16 @@
+# route: claude
+# title: tg_status #337 유령 표시 수정 + 블로그 QA 게이트 보강
+
+[작업] 2건 일괄 정리
+
+1) tools/tg_status.py 유령 작업명(#337 방송국 시범편 v3) 표시 버그 수정
+- 실제 worker.log에는 bridge_20261226_* 가 도는데 텔레그램 상태 메시지에 옛날 #337 이름이 반복 표시됨.
+- queue/state.json 의 현재 실제 lease/processing 항목만 정확히 매칭하고, 오래된 고아(stale) processing 항목은 제외하거나 경과시간과 함께 stale 표시하도록 수정하라.
+- pytest 추가 후 통과 결과 보고.
+
+2) 네이버 블로그 QA 게이트 보강
+- 2026-12-26 작성된 224531676289 글이 images_inserted=0, links=0, tags=0 상태였는데 QA를 통과해 버림.
+- 블로그 QA 검사 함수에 이미지 >= 1, 쿠팡 링크 >= 1, 태그 >= 1 조건을 추가해 하나라도 0이면 QA FAIL(사유 명시)이 나도록 수정하라.
+- 실제 외부 업로드나 재실행 금지. pytest(빈 글 FAIL, 정상 글 PASS) 추가 후 결과 보고.
+
+3) 두 건 결과를 텔레그램 OPS 토픽으로 발송하라.
