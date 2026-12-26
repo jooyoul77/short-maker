@@ -1,7 +1,7 @@
 """텔레그램 → GitHub 채팅방(jooyoul77/short-maker#1) 0토큰 양방향 브리지.
 
 - TELEGRAM_CHAT_ID(주열님 본인)와 일치하는 메시지만 처리, 나머지 chat_id 는 무시.
-- /status  → tools/diag_snapshot.py 결과 3줄 회신(LLM 호출 없음).
+- /status  → tg_status.status_text(status.json+queue/orders, LLM 호출 없음). 신규 주문은 TG_TOPIC_OPS 에 '📥 대기 추가' 1줄.
 - 그 외    → 이슈 댓글 "[텔레그램] 원문" 등록 후 "등록됨 (#댓글ID)" 회신.
 - update_id 오프셋을 파일에 영속 저장(재시작·중복 방지). 단일 인스턴스(포트 락)로 409 Conflict 방지.
 
@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import telegram_notify as tn  # noqa: E402
 import tg_topic_router as tr  # noqa: E402
 import tg_pickle_direct as pd  # noqa: E402
+import tg_status as ts  # noqa: E402
 
 OFFSET_PATH = ROOT / "studio" / ".telegram_bridge_offset.json"
 ROOM_PATH = ROOT / "chat" / "room.json"
@@ -68,6 +69,17 @@ def status_lines(n: int = 3) -> str:
         return f"상태 확인 실패: {type(exc).__name__}"
 
 
+def notify_new_orders(send=None) -> int:
+    """신규 queue/orders 파일 → TG_TOPIC_OPS 토픽에 1줄씩(폴러 재사용, 새 getUpdates 없음)."""
+    tid = tr.topic_map(tn._read_env() | dict(os.environ))
+    ops = next((int(k) for k, v in tid.items() if v == "ops"), None)
+    send = send or (lambda t: tn.send_text(t, thread_id=ops))
+    msgs = ts.new_order_notices()
+    for m in msgs:
+        send(m)
+    return len(msgs)
+
+
 def post_issue_comment(text: str) -> int:
     """이슈 댓글 등록 → 댓글 ID. chat worker 의 자기 댓글 마커는 넣지 않는다(지시로 처리돼야 함)."""
     sys.path.insert(0, str(ROOT / "scripts"))
@@ -78,7 +90,7 @@ def post_issue_comment(text: str) -> int:
     return int(res["id"])
 
 
-def handle_update(upd: dict, owner_chat: str, reply, comment=post_issue_comment, status=status_lines) -> str:
+def handle_update(upd: dict, owner_chat: str, reply, comment=post_issue_comment, status=ts.status_text) -> str:
     """update 1건 처리. 반환: 'ignored'|'status'|'commented'|'error'|'skip'."""
     msg = upd.get("message")
     if not msg:
@@ -102,7 +114,7 @@ def handle_update(upd: dict, owner_chat: str, reply, comment=post_issue_comment,
     return "commented"
 
 
-def handle_topic(msg: dict, owner_chat: str, reply, comment=post_issue_comment, status=status_lines,
+def handle_topic(msg: dict, owner_chat: str, reply, comment=post_issue_comment, status=ts.status_text,
                  users: set | None = None, tmap: dict | None = None, pickle=tr.write_pickle,
                  update_id: int | None = None, direct=pd.send) -> str:
     """그룹 토픽 답장 1건. 'ignored'|'status'|'commented'|'dryrun'|'error'. publish 방은 메모만(승인 없음)."""
@@ -178,6 +190,7 @@ def run_forever() -> int:
         try:
             poll_once(tok, owner)
             conflicts = 0
+            notify_new_orders()
         except urllib.error.HTTPError as e:
             if e.code == 409:  # 다른 곳이 getUpdates 사용 중
                 conflicts += 1
