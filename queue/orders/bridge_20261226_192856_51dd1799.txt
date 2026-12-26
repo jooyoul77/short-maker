@@ -1,0 +1,14 @@
+# route: claude
+# title: [영구수리] git index.lock 자동 복구·락 + thumbs .gitignore 제외 # lane: side
+
+[영구 수리] 반복되는 .git/index.lock 충돌과 대용량 썸네일 스냅샷 지연 원천 차단 # lane: side
+
+발생 사실:
+- 19:26:41 bridge_20261226_190025_51cc1b8c.txt 및 a7848168.txt 가 (1) git 스냅샷 커밋에서 `.git/index.lock: File exists` 로 실패함.
+- Test/all_oss_examples/thumbs/ (1,695+ jpg) 가 스냅샷 커밋에 포함되며 git poll/commit 시간이 폭증함.
+
+영구 수정 요구:
+1) 워커(git 스냅샷·poll 공용)에 프로세스 내/파일 기반 git_lock 직렬화 추가: 스냅샷 커밋과 poll 이 동시에 .git 을 건드리지 않게 보장.
+2) index.lock 발생 시 실행 중인 git.exe 가 없고 파일 생성 후 60초 이상 경과했으면 자동으로 index.lock 을 삭제하고 1회 자동 재시도(로그에 [git][자동복구] 기록).
+3) .gitignore 에 `Test/all_oss_examples/thumbs/` 등 재생성 가능한 대용량 미리보기 이미지 산출물 제외(이미 생성된 로컬 파일은 절대 삭제 금지, git 추적만 분리할지 판단).
+4) 단위 테스트(pytest) 1개 이상 통과 확인 후 보고.
