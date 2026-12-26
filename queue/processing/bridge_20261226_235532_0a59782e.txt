@@ -1,0 +1,4 @@
+# route: claude
+# title: [뮤즈 회수 점검] muse_test_footwarmer_bundle.md 누락 확인 + 복사 버튼 유무 # lane: side
+
+주열님이 "뮤즈에서 내용을 덜 가져온 것 같다"고 지적함. 1) docs/blog_drafts/muse_test_footwarmer_bundle.md의 총 글자 수, 각 섹션(판매 블로그 / 정보글 / 55초 쇼츠 대본) 끝부분이 잘렸는지, 빠진 부분 있는지 확인 2) S10+ 뮤즈 앱(com.facebook.aura) 답장 말풍선에 "복사" 버튼(또는 공유/클립보드)이 있는지 확인하고, 있다면 다음 회수부터 스크롤 대신 복사 버튼으로 100% 마크다운 원문 가져오는 게 가능한지 보고 (현재 파일은 삭제하지 말 것).
