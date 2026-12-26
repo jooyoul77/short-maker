@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #8087114872에서 접수)
+
+[`PC ↔ S10+` 양방향 라이브 왕복 테스트 (네이버페이 앱 제외)] # lane: side
+
+- **주열님 지시**: `"네이버페이앱은 페스하고 다 들어가잖아? 2개다하고.. 테스트하라고 해줘"`
+- **테스트 1 (`PC → S10+`)**: `adb` 무선(`192.168.219.119:5555`) 연결 확인 → 일반 화면(`홈` 또는 `Chrome`/텔레그램) 상태 읽기 + 테스트 캡처 1장 저장 (`D:\shorts_preview\bidi_pc2phone.png`). **네이버페이 앱은 실행하지 않음!**
+- **테스트 2 (`S10+ → PC`)**: `S10+`에서 `TailRemote` (`https://joo.tail139389.ts.net:7443`) 접속/응답 확인 **또는** `telegram_bridge` 무창 프로세스(`pythonw`) 기동 상태(`logs/telegram_bridge.log` · 기존 `PID 18860` 종료됨) 확인.
+- **실행 원칙**: 1회 오류 시 원인 실측 → 최대 2회 재시도 후 결과 보고 (보안/캡차 우회 금지).
+- **보고**: ① `PC → S10+` PASS/FAIL + 소요시간 ② `S10+ → PC` (`TailRemote` + 무창 `telegram_bridge`) PASS/FAIL + 현재 `PID`!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
