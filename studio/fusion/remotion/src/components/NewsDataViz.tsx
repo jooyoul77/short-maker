@@ -32,12 +32,13 @@ const GaugeViz: React.FC<{c: NewsChart; w: number; h: number; g: number}> = ({c,
     return `M${x0},${y0} A${rr},${rr} 0 0 1 ${x1},${y1}`;
   };
   const sw = 54;
+  const near = Math.abs(b - a) / (hi - lo) < 0.3;
   const bigT = c.delta || "";
   const [nx, ny] = pt(cur, r - sw * 1.1);
   return (
     <svg width={w} height={h}>
       <text x={w / 2} y={h * 0.2} textAnchor="middle" fontFamily={FONT} fontWeight={800} fill={C.white} fontSize={fitSize(bigT, w - M * 2 - 150, 250, 120)} letterSpacing={-6} style={{paintOrder: "stroke"}} stroke="rgba(0,0,0,0.5)" strokeWidth={2}>{bigT}</text>
-      <text x={w / 2} y={h * 0.2 + 56} textAnchor="middle" fontFamily={FONT} fontWeight={700} fill={C.gray} fontSize={40}>1년 새 10년물 변화</text>
+      <text x={w / 2} y={h * 0.2 + 56} textAnchor="middle" fontFamily={FONT} fontWeight={700} fill={C.gray} fontSize={40}>{c.gaugeTitle ?? "1년 새 10년물 변화"}</text>
       {/* 눈금 */}
       {Array.from({length: 9}, (_, i) => lo + (i * (hi - lo)) / 8).map((v, i) => {
         const [x0, y0] = pt(v, r + sw / 2 + 6), [x1, y1] = pt(v, r + sw / 2 + (i % 2 ? 18 : 30));
@@ -48,8 +49,8 @@ const GaugeViz: React.FC<{c: NewsChart; w: number; h: number; g: number}> = ({c,
       {[a, b].map((v, i) => { const [x, y] = pt(v, r); return <circle key={i} cx={x} cy={y} r={sw * 0.72} fill={i ? C.red : C.white} stroke={C.white} strokeWidth={8} />; })}
       <line x1={cx} y1={cy} x2={nx} y2={ny} stroke={C.white} strokeWidth={12} strokeLinecap="round" />
       <circle cx={cx} cy={cy} r={22} fill={C.white} />
-      {(() => { const [x, y] = pt(a, r + sw * 1.45); return <Tag x={x} y={y + 8} text={`${a}%`} sub="1년 전" fill={C.white} ink={C.navy} size={46} W={w} anchor="start" />; })()}
-      {(() => { const [x, y] = pt(b, r + sw * 1.45); return <Tag x={x} y={y - 4} text={`${b}%`} sub="12/23" fill={C.red} ink={C.white} size={46} W={w} anchor="end" />; })()}
+      {(() => { const [x, y] = pt(a, r + sw * 1.45); return <Tag x={x} y={y + 8} text={`${a}${c.unit ?? "%"}`} sub={c.series[0].sub ?? "1년 전"} fill={C.white} ink={C.navy} size={46} W={w} anchor={near ? "end" : "start"} />; })()}
+      {(() => { const [x, y] = pt(b, r + sw * 1.45); return <Tag x={x} y={y - 4} text={`${b}${c.unit ?? "%"}`} sub={c.series[1].sub ?? "12/23"} fill={C.red} ink={C.white} size={46} W={w} anchor={near ? "start" : "end"} />; })()}
     </svg>
   );
 };
@@ -95,12 +96,13 @@ const WeeklyViz: React.FC<{c: NewsChart; w: number; h: number; g: number}> = ({c
   const L = M + 70, R = w - M, T = 70, B = h - 80;
   const bw = ((R - L) / n) * 0.66;
   const Y = (v: number) => B - ((B - T) * (v - lo)) / (hi - lo);
-  const ticks = [lo + 1, 18, 20, hi - 1].filter((v, i, a) => a.indexOf(v) === i);
+  const SF = c.suffix ?? "만";
+  const ticks = (c.ticks ?? [lo + 1, 18, 20, hi - 1]).filter((v, i, a) => a.indexOf(v) === i);
   return (
     <svg width={w} height={h}>
       {ticks.map((v, i) => (
         <g key={i}><line x1={L - 10} x2={R} y1={Y(v)} y2={Y(v)} stroke={C.white} opacity={0.16} strokeWidth={2} />
-          <text x={L - 18} y={Y(v) + 10} textAnchor="end" fontFamily={FONT} fontWeight={700} fontSize={28} fill={C.gray}>{v}만</text></g>
+          <text x={L - 18} y={Y(v) + 10} textAnchor="end" fontFamily={FONT} fontWeight={700} fontSize={28} fill={C.gray}>{v}{SF}</text></g>
       ))}
       {s.map((p, i) => {
         const x = L + ((R - L) * (i + 0.5)) / n - bw / 2;
@@ -110,9 +112,9 @@ const WeeklyViz: React.FC<{c: NewsChart; w: number; h: number; g: number}> = ({c
         return (
           <g key={i}>
             <rect x={x} y={B - hh} width={bw} height={hh} fill={on ? C.red : prev ? C.gray : C.white} opacity={on || prev ? 1 : 0.55} />
-            {(i === 0 || i === n - 1 || prev) ? <text x={x + bw / 2} y={B + 40} textAnchor="middle" fontFamily={FONT} fontWeight={700} fontSize={26} fill={on ? C.white : C.gray}>{p.label}</text> : null}
-            {on && gi > 0.9 ? <Tag x={x + bw / 2} y={top - 70} text={`${p.value}만`} sub="12/12 마감 주" fill={C.red} ink={C.white} size={44} W={w} anchor="end" /> : null}
-            {prev && gi > 0.9 ? <Tag x={x + bw / 2} y={top - 70} text={`${p.value}만`} sub="직전 주" fill={C.white} ink={C.navy} size={36} W={w} /> : null}
+            {(i === 0 || i === n - 1 || prev || c.allLabels) ? <text x={x + bw / 2} y={B + 40} textAnchor="middle" fontFamily={FONT} fontWeight={700} fontSize={26} fill={on ? C.white : C.gray}>{p.label}</text> : null}
+            {on && gi > 0.9 ? <Tag x={x + bw / 2} y={top - 70} text={`${p.value}${SF}`} sub={c.hiSub ?? "12/12 마감 주"} fill={C.red} ink={C.white} size={44} W={w} anchor="end" /> : null}
+            {prev && gi > 0.9 ? <Tag x={x + bw / 2} y={top - 70} text={`${p.value}${SF}`} sub={c.prevSub ?? "직전 주"} fill={C.white} ink={C.navy} size={36} W={w} /> : null}
           </g>
         );
       })}
@@ -153,13 +155,39 @@ const CurveViz: React.FC<{c: NewsChart; w: number; h: number; g: number}> = ({c,
   );
 };
 
-export const VIZ_KINDS = ["gauge", "area", "weekly", "curve"];
+
+const DivergeViz: React.FC<{c: NewsChart; w: number; h: number; g: number}> = ({c, w, h, g}) => {
+  const s = c.series, n = s.length;
+  const [lo, hi] = c.scale || [-5, 5];
+  const L = M, R = w - M, T = 150, B = h - 70;
+  const Y = (v: number) => T + ((B - T) * (hi - v)) / (hi - lo);
+  const y0 = Y(0), bw = ((R - L) / n) * 0.52;
+  return (
+    <svg width={w} height={h}>
+      <line x1={L} x2={R} y1={y0} y2={y0} stroke={C.white} strokeWidth={4} opacity={0.7} />
+      <text x={L} y={y0 - 10} fontFamily={FONT} fontWeight={700} fontSize={26} fill={C.gray}>0%</text>
+      {s.map((p, i) => {
+        const x = L + ((R - L) * (i + 0.5)) / n - bw / 2, up = p.value >= 0, gi = clamp01(g * 1.3 - i * 0.2);
+        const yv = y0 + (Y(p.value) - y0) * gi, top = Math.min(y0, yv), hh = Math.abs(yv - y0);
+        const tx = x + bw / 2, ty = up ? top - 78 : top + hh + 78;
+        return (
+          <g key={i}>
+            <rect x={x} y={top} width={bw} height={hh} fill={up ? C.white : C.red} />
+            {gi > 0.85 ? <Tag x={tx} y={ty} text={`${p.value > 0 ? "+" : ""}${p.value}%`} sub={p.label} fill={up ? C.white : C.red} ink={up ? C.navy : C.white} size={50} W={w} /> : null}
+          </g>
+        );
+      })}
+    </svg>
+  );
+};
+
+export const VIZ_KINDS = ["gauge", "area", "weekly", "curve", "diverge"];
 
 export const NewsDataViz: React.FC<{chart: NewsChart; w: number; h: number; g: number}> = ({chart, w, h, g}) => {
   const p = {c: chart, w, h, g: clamp01(g)};
   return (
     <div style={{position: "absolute", left: 0, top: 0, width: w, height: h}}>
-      {chart.kind === "gauge" ? <GaugeViz {...p} /> : chart.kind === "area" ? <AreaViz {...p} /> : chart.kind === "weekly" ? <WeeklyViz {...p} /> : <CurveViz {...p} />}
+      {chart.kind === "gauge" ? <GaugeViz {...p} /> : chart.kind === "area" ? <AreaViz {...p} /> : chart.kind === "weekly" ? <WeeklyViz {...p} /> : chart.kind === "diverge" ? <DivergeViz {...p} /> : <CurveViz {...p} />}
     </div>
   );
 };

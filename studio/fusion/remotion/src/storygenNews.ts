@@ -12,14 +12,20 @@ export type NewsStat = {
   label: string;
   value: string;
   delta?: string;
+  gaugeTitle?: string;
+  suffix?: string;
+  ticks?: number[];
+  hiSub?: string;
+  prevSub?: string;
+  allLabels?: boolean;
   startLabel?: string;
   tone?: NewsTone;
 };
 
-export type NewsSeriesPoint = {label: string; value: number};
+export type NewsSeriesPoint = {label: string; value: number; sub?: string};
 
 export type NewsChart = {
-  kind: "line" | "bar" | "donut" | "stack" | "gauge" | "area" | "weekly" | "curve";
+  kind: "line" | "bar" | "donut" | "stack" | "gauge" | "area" | "weekly" | "curve" | "diverge";
   /** v4 실측 시각화: 핀(area)·강조 막대(weekly)·게이지 범위(gauge) */
   pins?: {i: number; label: string; tone?: "low" | "high" | "now"}[];
   hi?: number;

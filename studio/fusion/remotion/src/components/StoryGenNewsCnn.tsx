@@ -135,11 +135,11 @@ const Arrow: React.FC<{dir: "up" | "down"; size: number; color: string; p: numbe
 const DataPanel: React.FC<{shot: NewsShot; chart: NewsChart | null; x: number; y: number; w: number; h: number; local: number; props: NewsProps}> = ({shot, chart, x, y, w, h, local, props}) => {
   const a = ramp(local, 0, 8);
   const st = shot.stats?.[0];
-  const own = !!chart && ["gauge", "curve", "area"].includes(chart.kind);
+  const own = !!chart && ["gauge", "curve", "area", "diverge"].includes(chart.kind);
   const showBig = !!st && !!chart && chart.kind !== "donut" && chart.kind !== "stack" && !own;
   const dense = !!shot.cards?.length || !!shot.flow;
   const cardsH = shot.cards?.length ? 170 : 0;
-  const flowH = shot.flow ? 340 : 0;
+  const flowH = shot.flow ? (chart ? 340 : 820) : 0;
   const denseH = cardsH + flowH + (cardsH ? 14 : 0) + (flowH ? 14 : 0);
   const bigH = showBig ? (dense ? 190 : 300) : 0;
   const titleH = 76;
@@ -170,7 +170,7 @@ const DataPanel: React.FC<{shot: NewsShot; chart: NewsChart | null; x: number; y
         </div>
       ) : (
         <>
-          <div style={{height: titleH, background: CNN.red, display: "flex", alignItems: "center", padding: "0 32px", fontSize: 44, fontWeight: 800, color: CNN.white, fontFamily: FONT}}>출처 · 면책</div>
+          <div style={{height: titleH, background: CNN.red, display: "flex", alignItems: "center", padding: "0 32px", fontSize: 44, fontWeight: 800, color: CNN.white, fontFamily: FONT}}>{shot.flow ? "월요일 체크포인트" : "출처 · 면책"}</div>
           <div style={{height: h - titleH - denseH, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 18, color: CNN.white, fontFamily: FONT, textAlign: "center"}}>
             {shot.checkpoint ? (() => {
               const [l1, l2] = shot.checkpoint.split("|");

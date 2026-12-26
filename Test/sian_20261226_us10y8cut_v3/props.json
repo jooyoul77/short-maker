@@ -1,0 +1,571 @@
+{
+ "schema": "storygen_news_props_v1",
+ "generatedAt": "2026-12-18T00:00:00.000Z",
+ "template": "news",
+ "slug": "sian_20261226_us10y8cut_v3",
+ "title": "삼전 ↑ vs 하이닉스 ↓ 엇갈림, 월요일 체크포인트",
+ "brand": "숫자로 읽는 세상",
+ "kicker": "속보 · 경제",
+ "headline": "삼전 ↑ vs 하이닉스 ↓",
+ "ticker": [
+  "10년물 5.03%(12/23)",
+  "S&P500 +1.8%",
+  "코스피 +1.9%",
+  "하이닉스 -3.8%"
+ ],
+ "source": "숫자로 읽는 세상 · 2026-12-26",
+ "format": {
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "frames": 1830,
+  "duration_s": 61.0,
+  "aspect": "9:16",
+  "transition_frames": 8
+ },
+ "palette": {
+  "bg": "#0A1A2F",
+  "panel": "#0f1723",
+  "panel_rgb": "15,23,35",
+  "ink": "#FFFFFF",
+  "paper": "#f3ead6",
+  "sub": "#9fb0c3",
+  "accent": "#CC0000",
+  "alert": "#CC0000",
+  "up": "#22c55e",
+  "down": "#ff5a5a",
+  "flat": "#9fb0c3"
+ },
+ "type_scale": {
+  "headline": 96,
+  "kicker": 40,
+  "stat_label": 28,
+  "stat_value": 56,
+  "chart_title": 34,
+  "chiron": 36,
+  "ticker": 30,
+  "source": 24,
+  "line": 34
+ },
+ "layout": {
+  "safe": [
+   0,
+   0,
+   1080,
+   1920
+  ],
+  "kicker": [
+   64,
+   176,
+   640,
+   56
+  ],
+  "headline": [
+   64,
+   246,
+   952,
+   250
+  ],
+  "chart": [
+   64,
+   1000,
+   952,
+   440
+  ],
+  "stats": [
+   64,
+   1490,
+   952,
+   150
+  ],
+  "statGap": 16,
+  "source": [
+   64,
+   1446,
+   952,
+   40
+  ],
+  "chiron": [
+   0,
+   1660,
+   1080,
+   90
+  ],
+  "ticker": [
+   0,
+   1790,
+   1080,
+   60
+  ]
+ },
+ "shots": [
+  {
+   "index": 0,
+   "id": "S1",
+   "start": 0,
+   "end": 7.4,
+   "duration": 7.4,
+   "frames": [
+    0,
+    222
+   ],
+   "headline": "삼전 ↑ vs 하이닉스 ↓",
+   "chiron": "월요일 개장 전 · 정반대로 갈렸다",
+   "stats": [
+    {
+     "label": "삼성전자",
+     "value": "+3.1%",
+     "delta": "",
+     "tone": "up"
+    },
+    {
+     "label": "SK하이닉스",
+     "value": "-3.8%",
+     "delta": "",
+     "tone": "down"
+    }
+   ],
+   "chart": {
+    "kind": "bar",
+    "title": "12/18→12/24 종가 등락률",
+    "unit": "%",
+    "source": "Yahoo Finance 종가",
+    "series": [
+     {
+      "label": "삼성전자",
+      "value": 3.1
+     },
+     {
+      "label": "SK하이닉스",
+      "value": 3.8
+     }
+    ]
+   },
+   "photo": "real",
+   "background": {
+    "kind": "still",
+    "asset": "S1",
+    "kenburns": [
+     1,
+     1.06
+    ]
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "Arild Vågen · CC BY-SA 4.0 · Wikimedia Commons",
+   "layout": "hero",
+   "bigNumber": true
+  },
+  {
+   "index": 1,
+   "id": "S2",
+   "start": 7.4,
+   "end": 16.0,
+   "duration": 8.6,
+   "frames": [
+    222,
+    480
+   ],
+   "headline": "10년물 4.98→5.03%",
+   "chiron": "PCE 3.8% · 근원 3.4%",
+   "stats": [],
+   "chart": {
+    "kind": "gauge",
+    "title": "美 10년물 · 12/18→12/23",
+    "unit": "%",
+    "source": "미 재무부 일드커브 12/23 · BEA 12/23",
+    "delta": "+0.05%p",
+    "gaugeTitle": "5일 새 10년물 변화",
+    "scale": [
+     4.8,
+     5.2
+    ],
+    "series": [
+     {
+      "label": "12/18",
+      "value": 4.98,
+      "sub": "12/18"
+     },
+     {
+      "label": "12/23",
+      "value": 5.03,
+      "sub": "12/23"
+     }
+    ]
+   },
+   "photo": "graphic",
+   "background": {
+    "kind": "still",
+    "asset": null
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "",
+   "layout": "data",
+   "cards": [
+    {
+     "label": "11월 PCE",
+     "value": "3.8%",
+     "note": "전년비"
+    },
+    {
+     "label": "근원 PCE",
+     "value": "3.4%",
+     "note": "2023년 이후 최고"
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "id": "S3",
+   "start": 16.0,
+   "end": 23.0,
+   "duration": 7.0,
+   "frames": [
+    480,
+    690
+   ],
+   "headline": "S&P500 +1.8%",
+   "chiron": "12/18 → 12/24",
+   "stats": [],
+   "chart": {
+    "kind": "area",
+    "title": "S&P500 12/18 대비 누적 등락",
+    "unit": "%",
+    "source": "Yahoo Finance 종가",
+    "startLabel": "12/18 기준 0%",
+    "series": [
+     {
+      "label": "12/18",
+      "value": 0.0
+     },
+     {
+      "label": "12/21",
+      "value": 0.66
+     },
+     {
+      "label": "12/22",
+      "value": 0.23
+     },
+     {
+      "label": "12/23",
+      "value": 1.06
+     },
+     {
+      "label": "12/24",
+      "value": 1.78
+     }
+    ],
+    "pins": [
+     {
+      "i": 2,
+      "label": "12/22 눌림",
+      "tone": "low"
+     },
+     {
+      "i": 4,
+      "label": "12/24",
+      "tone": "now"
+     }
+    ]
+   },
+   "photo": "graphic",
+   "background": {
+    "kind": "still",
+    "asset": null
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "",
+   "layout": "data",
+   "arrow": "up"
+  },
+  {
+   "index": 3,
+   "id": "S4",
+   "start": 23.0,
+   "end": 29.4,
+   "duration": 6.4,
+   "frames": [
+    690,
+    882
+   ],
+   "headline": "나스닥 +1.2%",
+   "chiron": "S&P500 +1.8% · 12/18→12/24",
+   "stats": [],
+   "chart": {
+    "kind": "weekly",
+    "title": "12/18→12/24 미국 지수 등락률",
+    "unit": "%",
+    "source": "Yahoo Finance 종가",
+    "suffix": "%",
+    "ticks": [
+     0.5,
+     1.0,
+     1.5,
+     2.0
+    ],
+    "scale": [
+     0,
+     2.2
+    ],
+    "hi": 0,
+    "prevHi": 1,
+    "hiSub": "S&P500",
+    "prevSub": "나스닥",
+    "allLabels": true,
+    "series": [
+     {
+      "label": "S&P500",
+      "value": 1.8
+     },
+     {
+      "label": "나스닥",
+      "value": 1.2
+     }
+    ]
+   },
+   "photo": "graphic",
+   "background": {
+    "kind": "still",
+    "asset": null
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "",
+   "layout": "data",
+   "arrow": "up"
+  },
+  {
+   "index": 4,
+   "id": "S5",
+   "start": 29.4,
+   "end": 38.4,
+   "duration": 9.0,
+   "frames": [
+    882,
+    1152
+   ],
+   "headline": "코스피 +1.9% · 5,246",
+   "chiron": "외국인 12/23 순매수 2,442억",
+   "stats": [],
+   "chart": {
+    "kind": "area",
+    "title": "코스피 12/18 대비 누적 등락",
+    "unit": "%",
+    "source": "Yahoo Finance 종가",
+    "startLabel": "12/18 5,150",
+    "series": [
+     {
+      "label": "12/18",
+      "value": 0.0
+     },
+     {
+      "label": "12/21",
+      "value": 2.72
+     },
+     {
+      "label": "12/22",
+      "value": 0.45
+     },
+     {
+      "label": "12/23",
+      "value": 1.42
+     },
+     {
+      "label": "12/24",
+      "value": 1.86
+     }
+    ],
+    "pins": [
+     {
+      "i": 1,
+      "label": "12/21",
+      "tone": "high"
+     },
+     {
+      "i": 4,
+      "label": "12/24",
+      "tone": "now"
+     }
+    ]
+   },
+   "photo": "graphic",
+   "background": {
+    "kind": "still",
+    "asset": null
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "",
+   "layout": "data",
+   "cards": [
+    {
+     "label": "외국인 12/23",
+     "value": "+2,442억",
+     "note": "14거래일 만의 순매수"
+    },
+    {
+     "label": "코스피",
+     "value": "5,246",
+     "note": "12/24 종가"
+    }
+   ],
+   "arrow": "up"
+  },
+  {
+   "index": 5,
+   "id": "S6",
+   "start": 38.4,
+   "end": 45.6,
+   "duration": 7.2,
+   "frames": [
+    1152,
+    1368
+   ],
+   "headline": "삼전 ↑ vs 하이닉스 ↓",
+   "chiron": "12/18 → 12/24 종가",
+   "stats": [],
+   "chart": {
+    "kind": "diverge",
+    "title": "반도체 대장주 엇갈림",
+    "unit": "%",
+    "source": "Yahoo Finance 종가",
+    "scale": [
+     -5,
+     5
+    ],
+    "series": [
+     {
+      "label": "삼성전자",
+      "value": 3.1
+     },
+     {
+      "label": "SK하이닉스",
+      "value": -3.8
+     }
+    ]
+   },
+   "photo": "graphic",
+   "background": {
+    "kind": "still",
+    "asset": null
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "",
+   "layout": "data",
+   "cards": [
+    {
+     "label": "삼성전자",
+     "value": "183,700원",
+     "note": "178,100원에서 ↑"
+    },
+    {
+     "label": "SK하이닉스",
+     "value": "1,178,000원",
+     "note": "1,225,000원에서 -3.8%"
+    }
+   ]
+  },
+  {
+   "index": 6,
+   "id": "S7",
+   "start": 45.6,
+   "end": 53.300000000000004,
+   "duration": 7.7,
+   "frames": [
+    1368,
+    1599
+   ],
+   "headline": "월요일 상승 쪽 조건",
+   "chiron": "체크포인트 3개",
+   "stats": [],
+   "chart": null,
+   "photo": "graphic",
+   "background": {
+    "kind": "still",
+    "asset": null
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "",
+   "layout": "data",
+   "flow": {
+    "title": "상승 쪽 체크포인트",
+    "active": -1,
+    "steps": [
+     {
+      "label": "외국인 순매수",
+      "value": "이어지나"
+     },
+     {
+      "label": "美 10년물",
+      "value": "5% 안팎 유지"
+     },
+     {
+      "label": "반도체 대형주",
+      "value": "동반 반등"
+     }
+    ]
+   },
+   "outroSource": "미 재무부 · BEA · 거래소 보도 · Yahoo Finance"
+  },
+  {
+   "index": 7,
+   "id": "S8",
+   "start": 53.300000000000004,
+   "end": 61.00000000000001,
+   "duration": 7.7,
+   "frames": [
+    1599,
+    1830
+   ],
+   "headline": "월요일 주의 조건",
+   "chiron": "투자 권유 아님",
+   "stats": [],
+   "chart": null,
+   "photo": "graphic",
+   "background": {
+    "kind": "still",
+    "asset": null
+   },
+   "line": "",
+   "subtitle": null,
+   "source": "",
+   "layout": "data",
+   "flow": {
+    "title": "주의 쪽 체크포인트",
+    "active": -1,
+    "steps": [
+     {
+      "label": "하이닉스",
+      "value": "약세 지속"
+     },
+     {
+      "label": "美 10년물",
+      "value": "5% 위 재상승"
+     },
+     {
+      "label": "PCE 물가",
+      "value": "3.8% 부담"
+     }
+    ]
+   },
+   "outroSource": "미 재무부 · BEA · 거래소 보도 · Yahoo Finance"
+  }
+ ],
+ "assets": {
+  "S1": "news_sian_20261226_us10y8cut_v3/nyse_a.jpg"
+ },
+ "audio": {
+  "file": null,
+  "muted": true
+ },
+ "warnings": [],
+ "outDir": null,
+ "renderer": {
+  "scrim": "light",
+  "skin": "cnn"
+ }
+}
