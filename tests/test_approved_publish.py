@@ -276,3 +276,24 @@ def test_naver_exec_runs_poster_once(env, tmp_path):
     rec = ap.exec_naver(e, runner=lambda c, **k: calls.append(c) or R(), runs_dir=tmp_path / "rr")
     assert rec["stage"] == "published" and "naver_blog_poster.py" in calls[0][1]
     ap.exec_naver(e, runner=lambda *a, **k: pytest.fail("중복 실행"), runs_dir=tmp_path / "rr")
+
+
+def test_naver_blog_delete_gate_and_exec(env, tmp_path):
+    assert "naver_blog_delete" in ap.KINDS
+    for kw in (dict(), dict(post_id="224526309794"), dict(expected_title="x"), dict(post_id="abc", expected_title="x")):
+        e, why = ap.enqueue("naver_blog_delete", **kw)
+        assert e is None and why
+    e, why = ap.enqueue("naver_blog_delete", post_id="224526309794", expected_title="베트남환율전망")
+    assert not why
+    assert ap.verify(e)                                   # 승인 없음 → 거부
+    ap.write_approval(e, "ohjooyoul")
+    assert ap.verify(e) == []
+    assert ap.verify(e, at=ap.now() + timedelta(hours=25))  # TTL 초과 거부
+    calls = []
+
+    class R:
+        returncode = 0
+
+    rec = ap.exec_naver_delete(e, runner=lambda c, **k: calls.append(c) or R(), runs_dir=tmp_path / "rr")
+    assert rec["stage"] == "deleted" and "--delete" in calls[0] and "--expect-title" in calls[0]
+    ap.exec_naver_delete(e, runner=lambda *a, **k: pytest.fail("중복 실행"), runs_dir=tmp_path / "rr")
