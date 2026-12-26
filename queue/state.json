@@ -27799,29 +27799,34 @@
     "qk_1a3166229d10ecfb": {
       "name": "claude_task_local_bridge_fix.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:34156:2026-12-26T17:53:39",
-        "pid": 34156,
-        "acquired_at": "2026-12-26 18:18:16",
-        "expires_at": "2026-12-26 18:28:16",
-        "renewed_at": "2026-12-26 18:18:16"
-      },
+      "lease": null,
       "created_at": "2026-12-26 18:18:13",
-      "updated_at": "2026-12-26 18:18:16",
+      "updated_at": "2026-12-26 18:20:07",
       "pending_since": "2026-12-26 18:18:13",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 97,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261226-181819_claude_task_local_bridge_fix_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-26 18:20:07"
+      },
       "source": "github",
       "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-26 18:06:14"
+    "last_success_at": "2026-12-26 18:20:07"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
