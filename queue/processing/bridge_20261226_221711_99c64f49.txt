@@ -1,0 +1,4 @@
+# route: claude
+# title: [QA 수정+등록] approved_publish naver_blog normal+링크+img 마커 허용 및 v3 큐 등록 # lane: side
+
+주열님 1번 선택 완료. 1) scripts/approved_publish.py의 qa_naver_blog를 수정해 mode: normal일 때 파트너스 단축링크(link.coupang.com 1개 이상), 대가성 문구, 실제 파일이 존재하는 {{img:N}} 이미지 마커를 허용하도록 변경(mode: safe의 기존 엄격 규칙은 유지, placeholder REPLACE_ME·[번호]·파일 없는 {{img}}는 계속 차단) 2) 관련 pytest 테스트 추가 및 통과 확인 3) docs/blog_drafts/20261226_naver_footwarmer_v3_draft.md를 enqueue(kind=naver_blog)로 새 큐 ID 등록하고 텔레그램 확인 버튼(tools/tg_publish_approval.py) 발송. 실제 공개 실행 및 기존 224531676289 삭제는 하지 말 것.
