@@ -1,0 +1,4 @@
+# route: claude
+# title: [실시간푸시 ON] studio/.env WORKER_NOTIFY_PICKLE=1 추가 및 화이트리스트 반영 # lane: side
+
+주열님 지시: 모든 워커 작업이 끝날 때마다 피클 창을 자동으로 깨워야 함. 1) studio/.env에 WORKER_NOTIFY_PICKLE=1 추가(중복 없이) 2) tools/ops_hub.py set-env-flag 허용 키에 WORKER_NOTIFY_PICKLE 추가 3) studio/worker.py의 _notify_pickle()이 성공/실패 모든 클로드 task 종료 시 호출되는지 확인하고 기본 동작 점검. 완료 후 보고.
