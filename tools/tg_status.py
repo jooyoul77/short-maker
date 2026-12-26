@@ -116,7 +116,12 @@ def status_text(status_path: Path = STATUS, orders: Path = ORDERS, processing: P
         else:
             t += timedelta(minutes=mins)
         if i <= MAX_LIST:
-            out.append(f"{i}. [{title_of(p)}] · " + (f"예상 {mins}분" if mins else "예상 미정"))
+            try:
+                rcv = f"{datetime.fromtimestamp(p.stat().st_mtime):%H:%M}"
+            except OSError:
+                rcv = "--:--"
+            tail = f"접수 {rcv} → 예상 ~{t:%H:%M} (예상 {mins}분)" if mins else f"접수 {rcv} → 예상 미정"
+            out.append(f"{i}. [{title_of(p)}] · {tail}")
     if len(fs) > MAX_LIST:
         out.append(f"… 외 {len(fs) - MAX_LIST}건")
     if fs:

@@ -18,4 +18,4 @@ def test_title_and_status(tmp_path, monkeypatch):
     monkeypatch.setattr(tg_status, "_eta_min", lambda n: 20)
     t = tg_status.status_text(st, o, pr)
     assert "[통계 롱폼 렌더]" in t and "경과 5분" in t and "남은 약 15분" in t
-    assert "1. [10년물 8컷 v3 폴리시] · 예상 20분" in t and "전체 완료 예상 ~" in t
+    assert "1. [10년물 8컷 v3 폴리시] · 접수 " in t and "(예상 20분)" in t and "전체 완료 예상 ~" in t
