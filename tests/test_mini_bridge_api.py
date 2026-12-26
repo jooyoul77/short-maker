@@ -1,0 +1,79 @@
+import json
+import sys
+import threading
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+import mini_bridge_api as api  # noqa: E402
+
+TOKEN = "t0ken-for-test-1234567890"
+
+
+def _start(tmp_path, token=TOKEN, monkeypatch=None):
+    (tmp_path / "queue" / "orders").mkdir(parents=True)
+    (tmp_path / "queue" / "orders" / "a.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "queue" / "status.json").write_text(
+        json.dumps({"worker_pid": 1, "slots": 2, "API_KEY": "sekret"}), encoding="utf-8")
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "logs" / "worker.log").write_text(
+        "\n".join(f"line{i}" for i in range(200)) + "\nGEMINI_API_KEY=abcd1234\nAuthorization: Bearer abcdefgh12345678\n",
+        encoding="utf-8")
+    (tmp_path / "logs" / "telegram_bridge.log").write_text("hi\n", encoding="utf-8")
+    monkeypatch.setenv("BRIDGE_RESTART_FLAG", str(tmp_path / "restart.flag"))
+    srv = api.make_server(0, root=tmp_path, token=token)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, f"http://127.0.0.1:{srv.server_address[1]}"
+
+
+def _req(url, method="GET", token=TOKEN):
+    r = urllib.request.Request(url, method=method, data=b"" if method == "POST" else None)
+    if token:
+        r.add_header("Authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(r, timeout=5) as resp:
+            return resp.status, resp.read().decode()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode()
+
+
+def test_auth_and_whitelist(tmp_path, monkeypatch):
+    srv, base = _start(tmp_path, monkeypatch=monkeypatch)
+    try:
+        for path in ("/status", "/orders", "/logs"):
+            assert _req(base + path, token=None)[0] == 401
+            assert _req(base + path, token="wrong")[0] == 401
+        assert _req(base + "/status")[0] == 200
+        code, body = _req(base + "/orders")
+        assert code == 200 and "a.json" in body and "last_modified" in body
+        assert _req(base + "/shell", "POST")[0] == 404
+        assert _req(base + "/status", "POST")[0] == 404
+        assert _req(base + "/restart")[0] == 404  # GET 불가
+        code, _ = _req(base + "/restart", "POST")
+        assert code == 200 and (tmp_path / "restart.flag").exists()
+    finally:
+        srv.shutdown()
+
+
+def test_unset_token_rejects_all(tmp_path, monkeypatch):
+    srv, base = _start(tmp_path, token="", monkeypatch=monkeypatch)
+    try:
+        assert _req(base + "/status", token="anything")[0] == 401
+    finally:
+        srv.shutdown()
+
+
+def test_masking_and_line_cap(tmp_path, monkeypatch):
+    srv, base = _start(tmp_path, monkeypatch=monkeypatch)
+    try:
+        code, body = _req(base + "/status")
+        assert "sekret" not in body
+        code, body = _req(base + "/logs?lines=5000")
+        d = json.loads(body)
+        assert d["lines"] == 100 and len(d["logs"]["worker"]) == 100
+        assert "abcd1234" not in body and "abcdefgh12345678" not in body
+        assert TOKEN not in body
+        assert len(json.loads(_req(base + "/logs?lines=3")[1])["logs"]["worker"]) == 3
+    finally:
+        srv.shutdown()

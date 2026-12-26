@@ -1,0 +1,206 @@
+"""미니 브리지 API — 화이트리스트 4개만. 127.0.0.1 바인딩 전용(외부 노출은 tailscale funnel).
+
+GET /status · GET /orders · GET /logs?lines=30 · POST /restart
+- 모든 요청 Bearer 토큰 필수(BRIDGE_API_TOKEN, 환경변수 또는 studio/.env). 미설정/불일치 = 401.
+- 임의 셸 실행·프로세스 kill 없음. /restart 는 플래그 파일 생성만(워커가 유휴 때 스스로 재시작).
+- 비밀값은 응답·로그에 내지 않는다(키=값 형태 마스킹).
+실행: python tools/mini_bridge_api.py [--port 8788]
+"""
+from __future__ import annotations
+
+import argparse
+import hmac
+import json
+import os
+import re
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+ROOT = Path(__file__).resolve().parent.parent
+HOST = "127.0.0.1"
+DEFAULT_PORT = 8788
+MAX_LINES = 100
+LOG_FILES = {"worker": ["logs/worker.log", "output/worker/worker.log"],
+             "telegram_bridge": ["logs/telegram_bridge.log"]}
+
+_SECRET_KEY = re.compile(r"(?i)\b([A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|AUTH|COOKIE)[A-Z0-9_]*)\b(\s*[=:]\s*)(\S+)")
+_BEARER = re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._~+/=-]{8,}")
+_LONG_TOKEN = re.compile(r"\b(?:sk|ghp|gho|github_pat|xox[a-z]|AIza|gsk|nvapi)[-_A-Za-z0-9]{12,}")
+
+
+def mask(text: str) -> str:
+    text = _BEARER.sub(lambda m: m.group(1) + "***", text)
+    text = _SECRET_KEY.sub(lambda m: f"{m.group(1)}{m.group(2)}***", text)
+    return _LONG_TOKEN.sub("***", text)
+
+
+def load_token() -> str:
+    tok = os.environ.get("BRIDGE_API_TOKEN", "").strip()
+    if tok:
+        return tok
+    env = ROOT / "studio" / ".env"
+    try:
+        for line in env.read_text(encoding="utf-8-sig").splitlines():
+            k, _, v = line.partition("=")
+            if k.strip() == "BRIDGE_API_TOKEN":
+                return v.strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return ""
+
+
+def _iso(ts: float) -> str:
+    return datetime.fromtimestamp(ts).isoformat(timespec="seconds")
+
+
+def _scrub(obj):
+    """JSON 값 안의 비밀 키 제거·문자열 마스킹."""
+    if isinstance(obj, dict):
+        return {k: ("***" if _SECRET_KEY.search(f"{k}=x") else _scrub(v)) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_scrub(v) for v in obj]
+    if isinstance(obj, str):
+        return mask(obj)
+    return obj
+
+
+def get_status(root: Path) -> dict:
+    out: dict = {"time": _iso(datetime.now().timestamp())}
+    for name in ("queue/status.json", "queue/state.json"):
+        p = root / name
+        if p.is_file():
+            try:
+                out[Path(name).stem] = _scrub(json.loads(p.read_text(encoding="utf-8-sig")))
+            except (OSError, ValueError):
+                out[Path(name).stem] = {"error": "unreadable"}
+    for d in ("processing", "orders"):
+        p = root / "queue" / d
+        out[f"{d}_count"] = sum(1 for f in p.iterdir() if f.is_file()) if p.is_dir() else 0
+    out["restart_pending"] = restart_flag(root).exists()
+    return out
+
+
+def get_orders(root: Path) -> dict:
+    d = root / "queue" / "orders"
+    items = []
+    if d.is_dir():
+        for f in sorted(d.iterdir()):
+            if f.is_file():
+                items.append({"name": f.name, "last_modified": _iso(f.stat().st_mtime)})
+    return {"count": len(items), "orders": items}
+
+
+def tail_lines(path: Path, n: int) -> list[str]:
+    with path.open("rb") as fh:
+        fh.seek(0, os.SEEK_END)
+        size = fh.tell()
+        fh.seek(max(0, size - 64 * 1024))
+        data = fh.read()
+    return data.decode("utf-8", errors="replace").splitlines()[-n:]
+
+
+def get_logs(root: Path, lines: int) -> dict:
+    n = max(1, min(lines, MAX_LINES))
+    out = {}
+    for key, cands in LOG_FILES.items():
+        for c in cands:
+            p = root / c
+            if p.is_file():
+                out[key] = [mask(x) for x in tail_lines(p, n)]
+                break
+        else:
+            out[key] = []
+    return {"lines": n, "logs": out}
+
+
+def restart_flag(root: Path) -> Path:
+    # 워커(studio/worker.py RESTART_FLAG)가 실제로 감시하는 위치. 바꾸려면 BRIDGE_RESTART_FLAG.
+    env = os.environ.get("BRIDGE_RESTART_FLAG")
+    return Path(env) if env else root / "output" / "worker" / "restart.flag"
+
+
+def post_restart(root: Path) -> dict:
+    p = restart_flag(root)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("bridge_api", encoding="utf-8")
+    return {"ok": True, "flag": "created", "note": "워커가 처리 중 주문을 끊지 않고 유휴 때 재시작"}
+
+
+class Handler(BaseHTTPRequestHandler):
+    root: Path = ROOT
+    token: str = ""
+    server_version = "MiniBridge"
+
+    def log_message(self, fmt, *args):  # 쿼리·헤더 로그 금지
+        pass
+
+    def _send(self, code: int, body: dict):
+        raw = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _authed(self) -> bool:
+        if not self.token:
+            return False
+        h = self.headers.get("Authorization", "")
+        if not h.lower().startswith("bearer "):
+            return False
+        return hmac.compare_digest(h[7:].strip().encode(), self.token.encode())
+
+    def _handle(self, method: str):
+        if not self._authed():
+            return self._send(401, {"error": "unauthorized"})
+        u = urlparse(self.path)
+        try:
+            if method == "GET" and u.path == "/status":
+                return self._send(200, get_status(self.root))
+            if method == "GET" and u.path == "/orders":
+                return self._send(200, get_orders(self.root))
+            if method == "GET" and u.path == "/logs":
+                try:
+                    n = int(parse_qs(u.query).get("lines", ["30"])[0])
+                except ValueError:
+                    n = 30
+                return self._send(200, get_logs(self.root, n))
+            if method == "POST" and u.path == "/restart":
+                return self._send(200, post_restart(self.root))
+        except Exception:  # 내부 경로·값 노출 방지
+            return self._send(500, {"error": "internal"})
+        self._send(404, {"error": "not found"})
+
+    def do_GET(self):
+        self._handle("GET")
+
+    def do_POST(self):
+        self._handle("POST")
+
+    def do_PUT(self):
+        self._send(404, {"error": "not found"}) if self._authed() else self._send(401, {"error": "unauthorized"})
+
+    do_DELETE = do_PATCH = do_PUT
+
+
+def make_server(port: int, root: Path = ROOT, token: str | None = None) -> ThreadingHTTPServer:
+    h = type("H", (Handler,), {"root": root, "token": load_token() if token is None else token})
+    return ThreadingHTTPServer((HOST, port), h)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=DEFAULT_PORT)
+    a = ap.parse_args()
+    if not load_token():
+        print("경고: BRIDGE_API_TOKEN 미설정 — 모든 요청이 401 로 거부됩니다.")
+    srv = make_server(a.port)
+    print(f"mini_bridge_api: http://{HOST}:{a.port} (화이트리스트 4개)")
+    srv.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
