@@ -27,6 +27,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -600,13 +601,24 @@ def naver_delete_cmd(entry: dict) -> list[str]:
             "--expect-title", entry["expected_title"]]
 
 
-def exec_naver_delete(entry: dict, *, runner=subprocess.run, runs_dir=None) -> dict:
+def exec_naver_delete(entry: dict, *, runner=subprocess.run, runs_dir=None, sleep=time.sleep,
+                      retry_wait: float = 25) -> dict:
     rec = read_json(run_path(entry["id"], runs_dir), {}) or {}
     if rec.get("stage") == "deleted":
         return {**rec, "note": "이미 삭제됨"}
-    r = runner(naver_delete_cmd(entry), cwd=str(ROOT), env=_env())
+    # 동시에 눌린 삭제 2건이 같은 크롬 프로필을 두고 부딪혀 rc=1 로 죽는 사례(224531936749) → 1회 재시도.
+    # 삭제는 제목 일치 가드 + 이미 지워진 글은 성공 처리라 재시도해도 오삭제 위험 없음.
+    for attempt in range(2):
+        r = runner(naver_delete_cmd(entry), cwd=str(ROOT), env=_env(), capture_output=True, text=True,
+                   encoding="utf-8", errors="replace")
+        if r.returncode == 0 or attempt:
+            break
+        sleep(retry_wait)
     ok = r.returncode == 0
     rec = {"id": entry["id"], "stage": "deleted" if ok else "failed", "rc": r.returncode, "at": now().strftime(FMT)}
+    if not ok:  # 원인 추적용: poster 가 마지막에 출력한 JSON·로그 꼬리
+        tail = "\n".join(str((getattr(r, "stdout", "") or "") + (getattr(r, "stderr", "") or "")).splitlines()[-8:])
+        rec["error_tail"] = tail[-800:]
     write_json(run_path(entry["id"], runs_dir), rec)
     return rec
 

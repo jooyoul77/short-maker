@@ -4275,3 +4275,4 @@ slot print_timing: id  0 | task 0 |    graphs reused =        227
 slot print_timing: id  0 | task 0 |   graph reallocs =          0    /     0        (same size) / (changed size)
 slot      release: id  0 | task 0 | stop processing: n_tokens = 1157, truncated = 0
 srv  update_slots: all slots are idle
+time=2026-12-26T23:39:11.925+09:00 level=INFO source=model_recommendations.go:177 msg="model recommendations cache sleep scheduled" wait=4h13m31.411326166s consecutive_failures=0

@@ -3,12 +3,12 @@
  "id": "naver_blog_delete_224531936749",
  "kind": "naver_blog_delete",
  "post_id": "224531936749",
- "expected_title": "발 시려워서 보일러 올렸다가 난방비 폭탄? 책상 밑은 다리만 데우세요",
- "title": "발 시려워서 보일러 올렸다가 난방비 폭탄? 책상 밑은 다리만 데우세요",
+ "expected_title": "제목",
+ "title": "제목",
  "qa": {
   "qa_pass": true,
   "problems": [],
-  "checked_at": "2026-12-26T23:41:07"
+  "checked_at": "2026-12-26T23:45:37"
  },
- "enqueued_at": "2026-12-26T23:41:07"
+ "enqueued_at": "2026-12-26T23:45:37"
 }

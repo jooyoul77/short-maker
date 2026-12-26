@@ -1,0 +1,4 @@
+# route: claude
+# title: [블로그 정리] 크롬 웹 직접 접속해 기존 2글(224531676289·224531936749) 삭제 # lane: side
+
+주열님 명시 지시("다이브로 지워봐 웹에 접근해서"). 기존 scripts/approved_publish.py의 naver_blog_delete 실행 또는 집 PC 로그인된 크롬(9222 OFF, --new-window / ui/bg_backend)으로 직접 다음 2개 글만 삭제: 1) https://blog.naver.com/ohjooyoul/224531676289 2) https://blog.naver.com/ohjooyoul/224531936749. 절대 금지: 224531945507(새 v4 글)은 절대 열거나 지우지 말 것. 삭제 후 RSS(rss.blog.naver.com/ohjooyoul.xml)에서 224531676289·224531936749 사라짐 + 224531945507 유지 실측 보고.

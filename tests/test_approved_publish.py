@@ -300,6 +300,24 @@ def test_naver_blog_delete_gate_and_exec(env, tmp_path):
     ap.exec_naver_delete(e, runner=lambda *a, **k: pytest.fail("중복 실행"), runs_dir=tmp_path / "rr")
 
 
+def test_naver_delete_retries_once_and_keeps_error_tail(tmp_path):
+    e, _ = ap.enqueue("naver_blog_delete", post_id="224531936749", expected_title="제목")
+    rcs = iter([1, 0])
+
+    class R:
+        def __init__(self):
+            self.returncode, self.stdout, self.stderr = next(rcs), "", "lock"
+
+    rec = ap.exec_naver_delete(e, runner=lambda c, **k: R(), runs_dir=tmp_path / "a", sleep=lambda s: None)
+    assert rec["stage"] == "deleted" and rec["rc"] == 0
+
+    class F:
+        returncode, stdout, stderr = 1, "", "ProcessSingleton"
+
+    rec = ap.exec_naver_delete(e, runner=lambda c, **k: F(), runs_dir=tmp_path / "b", sleep=lambda s: None)
+    assert rec["stage"] == "failed" and "ProcessSingleton" in rec["error_tail"]
+
+
 def _normal_draft(tmp_path, body_extra="", make_img=True, link=True, disclosure=True):
     if make_img:
         (tmp_path / "a.png").write_bytes(b"x")
