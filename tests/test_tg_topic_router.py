@@ -18,7 +18,7 @@ def m(text, thread=None, chat=GROUP, uid=ME, bot=False):
 
 def run(upd, **kw):
     sent, cm, pk = [], [], []
-    r = b.handle_topic(upd["message"], GROUP, sent.append, comment=lambda t: cm.append(t) or 7,
+    r = b.handle_topic(upd["message"], GROUP, sent.append, save=lambda t, u=None: cm.append(t),
                        users={ME}, tmap=TMAP, pickle=pk.append)
     return r, sent, cm, pk
 
@@ -37,7 +37,7 @@ def test_group_without_owner_id_fails_closed():
 def test_preview_routes_to_review_comment_and_pickle(monkeypatch):
     monkeypatch.setenv("TG_ROUTE_LIVE", "1")
     r, sent, cm, pk = run(m("OK", 11))
-    assert r == "commented" and cm == ["[텔레그램 검수] OK"] and pk == ["OK"] and sent == ["등록됨 (#7)"]
+    assert r == "saved" and cm == ["[텔레그램 검수] OK"] and pk == ["OK"] and sent == []
 
 
 def test_chat_and_unknown_thread_are_memo(monkeypatch):
@@ -64,7 +64,7 @@ def test_dedup_via_offset(tmp_path):
     data = [m("a", 15)]
     data[0]["update_id"] = 5
     fetch = lambda tok, off: [u for u in data if u["update_id"] >= off]
-    kw = dict(offset_path=p, fetch=fetch, reply=lambda t: None, comment=lambda t: cm.append(t) or 1)
+    kw = dict(offset_path=p, fetch=fetch, reply=lambda t: None, save=lambda t, u=None: cm.append(t))
     import os
     os.environ["TELEGRAM_OWNER_USER_ID"] = ME
     os.environ["TG_ROUTE_LIVE"] = "1"
@@ -102,9 +102,9 @@ def test_direct_failure_does_not_break_handler(monkeypatch):
     monkeypatch.setenv("TG_ROUTE_LIVE", "1")
     def boom(*a): raise RuntimeError("x")
     sent, cm = [], []
-    r = b.handle_topic(m("OK", 11)["message"], GROUP, sent.append, comment=lambda t: cm.append(t) or 7,
+    r = b.handle_topic(m("OK", 11)["message"], GROUP, sent.append, save=lambda t, u=None: cm.append(t),
                        users={ME}, tmap=TMAP, pickle=lambda t: None, update_id=1, direct=lambda *a: "error")
-    assert r == "commented"
+    assert r == "saved"
 
 
 def test_warroom_topic_dryrun_and_live(monkeypatch):
@@ -118,7 +118,7 @@ def test_warroom_topic_dryrun_and_live(monkeypatch):
     assert got == []
     monkeypatch.setenv("TG_ROUTE_LIVE", "1")
     cm = []
-    assert b.handle_topic(msg, GROUP, got.append, comment=cm.append, users={ME}, tmap=tmap,
+    assert b.handle_topic(msg, GROUP, got.append, save=lambda t, u=None: cm.append(t), users={ME}, tmap=tmap,
                           warroom=lambda t, r: r("카드:" + t)) == "warroom"
     assert got == ["카드:쇼츠 주제 회의"] and cm == []
     # 서버 → 카드 회신(같은 reply 로 thread 유지), 서버 다운 → 안내

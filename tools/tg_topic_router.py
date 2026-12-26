@@ -100,4 +100,4 @@ def feed_alert(cause: str, scope: str, next_action: str, retries: int = 0) -> st
 
 
 def feed_chat(text: str) -> str:
-    return f"💬 {text}\n답장하면 #2 에 [텔레그램 메모]로 전달됩니다"
+    return f"💬 {text}\n답장하면 피클 창으로 바로 전달됩니다"

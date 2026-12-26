@@ -1,8 +1,8 @@
-"""텔레그램 → GitHub 채팅방(jooyoul77/short-maker#1) 0토큰 양방향 브리지.
+"""텔레그램 → 로컬 큐 0토큰 브리지 (GitHub 호출 0회).
 
 - TELEGRAM_CHAT_ID(주열님 본인)와 일치하는 메시지만 처리, 나머지 chat_id 는 무시.
 - /status  → tg_status.status_text(status.json+queue/orders, LLM 호출 없음). 신규 주문은 TG_TOPIC_OPS 에 '📥 대기 추가' 1줄.
-- 그 외    → 이슈 댓글 "[텔레그램] 원문" 등록 후 "등록됨 (#댓글ID)" 회신.
+- CHAT 토픽 → 피클 직통만(회신 없음) / WARROOM 토픽 → 로컬 warroom / 그 외 → queue/orders/ 파일 저장(회신 없음).
 - update_id 오프셋을 파일에 영속 저장(재시작·중복 방지). 단일 인스턴스(포트 락)로 409 Conflict 방지.
 
   python tools/telegram_bridge.py once    # 1회 폴링(테스트용)
@@ -31,7 +31,6 @@ import tg_warroom as tw  # noqa: E402
 import tg_publish_approval as tpa  # noqa: E402
 
 OFFSET_PATH = ROOT / "studio" / ".telegram_bridge_offset.json"
-ROOM_PATH = ROOT / "chat" / "room.json"
 LOCK_PORT = 47461
 TAG = "[텔레그램]"
 POLL_TIMEOUT = 25
@@ -82,18 +81,17 @@ def notify_new_orders(send=None) -> int:
     return len(msgs)
 
 
-def post_issue_comment(text: str) -> int:
-    """이슈 댓글 등록 → 댓글 ID. chat worker 의 자기 댓글 마커는 넣지 않는다(지시로 처리돼야 함)."""
-    sys.path.insert(0, str(ROOT / "scripts"))
-    import github_chat_worker as gw
-    room = json.loads(ROOM_PATH.read_text(encoding="utf-8"))
-    _, res, _ = gw.api("POST", f"/repos/{room['repo']}/issues/{room['issue']}/comments",
-                       {"body": f"{TAG} {text}"})
-    return int(res["id"])
+def save_order(text: str, update_id: int | None = None, orders: Path | None = None) -> Path:
+    """일반 작업 지시 → 로컬 queue/orders/ 파일 1개. 네트워크 호출 없음."""
+    d = orders or (ROOT / "queue" / "orders")
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / f"claude_task_tg_{update_id if update_id is not None else int(time.time() * 1000)}.txt"
+    f.write_text(f"# 텔레그램 작업\n\n{text}\n", encoding="utf-8")
+    return f
 
 
-def handle_update(upd: dict, owner_chat: str, reply, comment=post_issue_comment, status=ts.status_text) -> str:
-    """update 1건 처리. 반환: 'ignored'|'status'|'commented'|'error'|'skip'."""
+def handle_update(upd: dict, owner_chat: str, reply, save=save_order, status=ts.status_text) -> str:
+    """update 1건 처리. 반환: 'ignored'|'status'|'saved'|'error'|'skip'."""
     if upd.get("callback_query"):  # 승인/긴급배포/보류 버튼 — 본인 확인은 tpa 가 엄격 검증
         users = tr.owner_users(tn._read_env() | dict(os.environ))
         return tpa.handle_callback(upd["callback_query"], owner_chat, users)
@@ -106,23 +104,22 @@ def handle_update(upd: dict, owner_chat: str, reply, comment=post_issue_comment,
     if not text:
         return "skip"
     if str(owner_chat).startswith("-"):  # 토픽 그룹: chat+from 이중 화이트리스트 + 방별 라우팅
-        return handle_topic(msg, owner_chat, reply, comment, status, update_id=upd.get("update_id"))
+        return handle_topic(msg, owner_chat, reply, save, status, update_id=upd.get("update_id"))
     if text.split()[0].split("@")[0].lower() == "/status":
         reply(status())
         return "status"
     try:
-        cid = comment(text)
+        save(text, upd.get("update_id"))
     except Exception as exc:  # noqa: BLE001
-        reply(f"등록 실패 ({type(exc).__name__})")
+        reply(f"저장 실패 ({type(exc).__name__})")
         return "error"
-    reply(f"등록됨 (#{cid})")
-    return "commented"
+    return "saved"
 
 
-def handle_topic(msg: dict, owner_chat: str, reply, comment=post_issue_comment, status=ts.status_text,
+def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.status_text,
                  users: set | None = None, tmap: dict | None = None, pickle=tr.write_pickle,
                  update_id: int | None = None, direct=pd.send, warroom=tw.start) -> str:
-    """그룹 토픽 답장 1건. 'ignored'|'status'|'commented'|'dryrun'|'error'. publish 방은 메모만(승인 없음)."""
+    """그룹 토픽 답장 1건. 'ignored'|'status'|'saved'|'dryrun'|'error'. publish 방은 메모만(승인 없음)."""
     users = tr.owner_users(tn._read_env() | dict(os.environ)) if users is None else users
     if not tr.is_allowed(msg, owner_chat, users):
         return "ignored"
@@ -138,7 +135,8 @@ def handle_topic(msg: dict, owner_chat: str, reply, comment=post_issue_comment, 
         warroom(text, reply)
         return "warroom"
     try:
-        cid = "피클 직통" if r["topic"] == "chat" else comment(r["comment"])  # 채팅방은 GitHub #2 에 쌓지 않는다
+        if r["topic"] != "chat":  # 채팅방은 피클 직통만(파일·회신 없음)
+            save(r["comment"], update_id)
         if r["pickle"]:
             pickle(text)
         if update_id is not None:  # publish 등은 direct 가 skip — 자동 승인/발행 경로 없음
@@ -146,8 +144,9 @@ def handle_topic(msg: dict, owner_chat: str, reply, comment=post_issue_comment, 
     except Exception as exc:  # noqa: BLE001
         reply(f"등록 실패 ({type(exc).__name__})")
         return "error"
-    reply(r["notice"] or f"등록됨 (#{cid})")
-    return "commented"
+    if r["notice"]:
+        reply(r["notice"])
+    return "saved"
 
 
 def get_updates(tok: str, offset: int, timeout: int = POLL_TIMEOUT) -> list[dict]:
