@@ -1,0 +1,4 @@
+# route: claude
+# title: [근본추적] 실행 직전 QA 재검증 safe 오류 실제 출처 및 구 pythonw PID 확인 # lane: side
+
+주열님이 방금 버튼을 다시 눌렀는데 또 "실행 직전 QA 재검증 실패: safe 모드 아님(front matter mode: safe 필요)..." 거부 메시지가 옴(22:27경). 1) 저장소 전체에서 "safe 모드 아님" 및 "실행 직전 QA 재검증 실패" 문자열 grep해서 정확한 파일:줄 특정 2) 현재 실행 중인 모든 telegram_bridge 관련 python/pythonw PID와 시작 시각 확인(구 PID가 안 죽고 살아 있는지) 3) 실제로 v3 초안으로 exec_entry의 QA 함수 직접 호출해 반환값 확인 4) 진짜 원인을 수정(구 PID 종료·재기동 또는 남은 구 코드 수정)하여 재발 방지. 실제 공개 실행은 하지 말 것.
