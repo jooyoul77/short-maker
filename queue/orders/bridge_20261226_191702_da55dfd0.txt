@@ -1,0 +1,14 @@
+# route: claude
+# title: [추가] 전수 오픈소스 카탈로그 클로 설계 + 로컬 무료 모델 분업 # lane: side
+
+[추가 지시] 직전 bridge_20261226_191621_84947dc2.txt 작업에 반드시 적용 # lane: side
+
+주열님 확정 분업: "메타로 해당 제품별로 카탈로그 볼 수 있도록 작업도 무료 모델이 하라고 하고.. 클로가 설계하고"
+
+1) 클로 역할 (설계·최소 토큰):
+   - 제품별 필터·검색 가능한 메타 스키마(Test/all_oss_examples/catalog_meta.schema.json) 설계 (id, product_group, tool_name, category, license, source_path, demo_path, preview_img, status, tags, summary_ko).
+   - Test/all_oss_examples/index.html 에 제품별 탭/드롭다운·메타 카드·원본/데모 링크가 자동으로 그려지는 경량 뷰어 틀 구현.
+   - 로컬 무료 모델(ollama: qwen3:14b 또는 gemma4:12b)이 폴더를 전수 스캔해 catalog_meta.json 을 채우는 실행 스크립트(tools/build_oss_catalog_meta.py) 작성.
+2) 로컬 무료 모델 역할 (0원 대량 처리):
+   - 전수 디렉터리·README·예제 목록에서 제품별 메타데이터와 한글 요약(summary_ko)을 추출해 catalog_meta.json 생성.
+   - 클로드는 토큰 절약을 위해 전체 설명을 직접 쓰지 말고 설계·스크립트·최종 1회 검증만 수행하라.
