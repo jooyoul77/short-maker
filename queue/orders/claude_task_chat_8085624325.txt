@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #8085624325에서 접수)
+
+[영구 규칙 3줄 반영] 시안=`HTML` 전용 · 본 영상만 `Remotion + VoxCPM2` # lane: side
+
+- **주열님 지시**: `"이거를 방지하는 방법은?"` → `"네"` (`10년물 v3` 시안 단계에서 `npx remotion still` 반복으로 시간 낭비 방지)
+- **요청 (`CLAUDE.md` + `docs/skills/econ_script/SKILL.md`에 3줄만 최소 추가 · 코드 수정 금지!)**:
+  1. **`[시안]` 단계 = `HTML/CSS/SVG` 정적/움직이는 프리뷰 전용** (`npx remotion` · `Blender` · `VoxCPM2` 호출 금지).
+  2. **주열님의 명시 승인(`OK / 본 영상 가자`)이 있는 딱 1개만** `Remotion + VoxCPM2` 본 제작 진입.
+  3. **시안 피드백·수정도 `HTML` 안에서만** (재렌더 `0회`).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
