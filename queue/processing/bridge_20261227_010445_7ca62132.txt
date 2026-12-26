@@ -1,0 +1,4 @@
+# route: claude
+# title: [야간 1덩어리] 취약점 안전 수정(표 열폭·알림 누락·gitignore) + 3대장 채널 성장 추적 점검 # lane: side
+
+주열님 야간 지시("우리가 만든것중 취약한것 약점있는거 밤새 돌려서 고쳐놔줘 내가 개입없이 하게 채널추적하는것도되지? 성장을위한것"). 안전 원칙: 외부 공개/삭제/결제/로그인 우회 절대 금지, 기존 Prod 파괴 금지, 모든 수정은 pytest 통과 필수, 막히면 2회 후 정직 기록. 1) 취약점 수정: (a) tools/blog_table_image.py(또는 실제 파일 경로) 열 폭 배분 수정해 "가성비"·"확인완료"·"1,500W" 한 글자 줄바꿈 제거 + 샘플 PNG 재생성 (b) studio/worker.py _notify_pickle()에서 간헐적으로 worker.log에 줄이 안 찍히는 원인(e2546d01 등) 확인 및 로깅 보강 + pytest 통과 (c) .gitignore에 scratch_muse/, output/review_scan/, output/review_smoke/, output/_*.txt 누락 여부 점검. 2) 채널 성장 추적 점검: 3대장(오늘의 리빙픽 · 숫자로 읽는 세상 · infra-tech-kr) 공개 지표·전환 추적이 매일 개입 없이 쌓이는 현재 구조와 빈 칸을 docs/reports/overnight_audit_20261227.md에 간결히 정리(실제 확인 가능한 공개 RSS/데이터만 기록, 추정 금지) + 아침에 텔레그램 OPS 방에 핵심 5줄 요약 발송.
