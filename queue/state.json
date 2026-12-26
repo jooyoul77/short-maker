@@ -28323,22 +28323,28 @@
     "qk_69434b55b0f828a9": {
       "name": "bridge_20261226_200037_bf7c26e4.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 1,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:34156:2026-12-26T17:53:39",
-        "pid": 34156,
-        "acquired_at": "2026-12-26 20:04:37",
-        "expires_at": "2026-12-26 20:14:37",
-        "renewed_at": "2026-12-26 20:04:37"
-      },
+      "lease": null,
       "created_at": "2026-12-26 20:01:15",
-      "updated_at": "2026-12-26 20:04:37",
+      "updated_at": "2026-12-26 20:10:15",
       "pending_since": "2026-12-26 20:03:02",
       "next_retry_at": null,
-      "last_error": "git 스냅샷 실패 - 안전을 위해 실행하지 않습니다.",
-      "result": null,
+      "last_error": null,
+      "result": {
+        "rc": 0,
+        "seconds": 302,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261226-200440_claude_task_bridge_20261226_200037_bf7c26e4_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "point_bot_latest.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-26 20:10:15"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -28361,7 +28367,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-26 20:01:18"
+    "last_success_at": "2026-12-26 20:10:15"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
