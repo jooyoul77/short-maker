@@ -30,7 +30,9 @@ class BridgeStop(RuntimeError):
 
 
 def _adb_cmd(serial: str, args: list[str]) -> list[str]:
-    return [os.environ.get("ADB_PATH") or shutil.which("adb") or "adb"] + (["-s", serial] if serial else []) + args
+    fallback = r"C:\tools\platform-tools\adb.exe"
+    adb = os.environ.get("ADB_PATH") or shutil.which("adb") or (fallback if os.path.exists(fallback) else "adb")
+    return [adb] + (["-s", serial] if serial else []) + args
 
 
 def live_runner(serial: str = "", timeout: int = 20):
@@ -125,7 +127,7 @@ class MuseBridge:
         self.run, self.sleep, self.poll, self.max_wait = run, sleep, poll_sec, max_wait_sec
 
     def _dump(self) -> list[dict]:
-        return parse_nodes(self.run(["shell", "uiautomator", "dump", "/dev/tty"]))
+        return parse_nodes(self.run(["shell", "uiautomator", "dump", "/sdcard/muse_ui.xml", "&&", "cat", "/sdcard/muse_ui.xml"]))
 
     def ensure_awake(self) -> None:
         """꺼짐/잠금이면 WAKEUP 1회 재시도, 그래도면 정지."""
@@ -217,5 +219,4 @@ def main(argv=None) -> int:
     return 0
 
 
-if __name__ == "__main__":
-    sys.exit(main())
+i

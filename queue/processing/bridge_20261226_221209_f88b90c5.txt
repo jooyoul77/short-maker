@@ -1,0 +1,4 @@
+# route: claude
+# title: [블로그 최종준비] 발열 발난로 v2 [번호] 교체 및 approved_publish 큐 등록 # lane: side
+
+docs/blog_drafts/20261225_naver_footwarmer_v2_draft.md 최종 준비: 1) 본문 끝 프로필 [번호]를 실제 리틀리 번호(또는 litt.ly/livingpick26 확인 후 일치하는 번호, 없으면 번호 문구 자체를 깔끔하게 제거)로 수정 2) 전기료 표와 3단 비교 표의 12/26 기준 숫자·오타·미완성 placeholder([번호], REPLACE_ME 등) 0건 확인 3) approved_publish.py의 enqueue(kind=naver_blog)만 호출해 큐 등록 후 텔레그램 확인 버튼 발송 시도(실제 공개 실행·삭제는 절대 하지 말 것). 결과 및 큐 ID 보고.

@@ -1,16 +1,17 @@
 ---
 channel: naver_blog
-mode: safe
-status: confirmed_ready   # 미발행. 큐 등록만, 발행은 승인 후
+mode: normal   # 파트너스 단축링크 1개 + 대가성 문구 포함
+status: confirmed_ready   # 교체용 초안 확정. 미발행·기존 글 224531676289 삭제/교체는 주열님 1탭 컨펌 후
 version: v2 (부의남자 5단 서사 + 3단 공략 통합)
 supersedes: 20261225_naver_footwarmer_draft.md
+replaces_post: 224531676289   # 교체 대상 기존 네이버 글(삭제·등록은 컨펌 후)
 product_no: 8422871636
 category: 리빙픽
 tags: [발난로, 파티션히터, 사무실월동템, 책상밑난방, 접이식발난로]
 images:
   - assets/footwarmer_main.png  # 쿠팡 파트너스 수집(가성비·본 상품 8422871636 썸네일 492px)
   - assets/footwarmer_mid.png   # 쿠팡 파트너스 수집(중간급 상품 썸네일 492px)
-# 쿠팡 파트너스 단축링크(link.coupang.com/a/...)는 파트너스 패널에서 생성 후 아래 {{link:...}} 줄에 넣는다(미삽입 시 QA 가 막음)
+# 파트너스 단축링크 https://link.coupang.com/a/jNxGpUx5wa 본문 {{link:...}} 줄에 삽입 완료
 coupang_direct_links: 1
 youtube_short: PD4WWj0PZyQ   # 오늘의 리빙픽 쇼츠 (본문엔 URL 없이 검색어로만 안내)
 created: 2026-12-25
@@ -83,9 +84,8 @@ created: 2026-12-25
 #발난로 #파티션히터 #사무실월동템 #책상밑난방 #접이식발난로
 
 <!-- 발행 전 메모 (본문 아님)
-- safe 모드: 본문 쿠팡 직링크 0개. 대가성 문구 생략.
-- normal 모드(쿠팡 링크 삽입)로 바꿀 경우: 글 상단 또는 링크 바로 앞에 "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다." 삽입 필수.
-- 프로필 [번호]는 실제 번호로 치환. 중간급·최상급 확정 시 표 갱신, 미확정이면 그대로 둠.
-- 전기료 표 수치는 ※ 가정 기준 계산값. 발행 전 주열님 확인.
+- 현재 상태: normal 모드. 본문에 파트너스 단축링크 1개(https://link.coupang.com/a/jNxGpUx5wa)와 대가성 문구가 이미 들어 있음. 상품 사진 2장(assets/footwarmer_main.png, footwarmer_mid.png)은 {{img:0}}·{{img:1}} 위치에 삽입.
+- 교체 대상: 기존 글 224531676289. 이 초안은 교체용이며, 실제 등록·기존 글 삭제는 하지 않았음(주열님 1탭 컨펌 필요).
+- 남은 확인: 프로필 [번호]를 실제 번호로 치환, 전기료 표 수치(※ 가정 기준 계산값)·3단 비교 가격(12/26 기준) 발행 직전 재확인.
 - 타인 후기 사진·문장 원본 복붙 없음(관찰 내용 요약만).
 -->
