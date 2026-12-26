@@ -1,0 +1,23 @@
+# 작업 (GitHub 채팅방 댓글 #8087582148에서 접수)
+
+[세계 방송사별 `I/M/O` 모듈형 뉴스 쇼츠 템플릿 `22종` HTML 라이브러리 제작 (`Remotion 0회`)] # lane: side
+
+- **주열님 지시**: `"모두 해야지.."` (`#8087018975` + `#8087026939` + `#8087368423` 후속 본 제작!)
+- **목표**: 단일 스타일 고정 ❌ · 클로드 즉흥 디자인(버퍼/기도메타) `0%`!
+  - 세계 방송사(`CNN · BBC · Bloomberg · FT · Reuters · CNBC · Economist · Vox · NHK`) 실제 문법에 맞춘 **`I(인트로) 7종` + `M(중간 데이터·전개) 10종` + `O(클로징) 5종` = 총 `22종`** `9:16` HTML 모듈 제작!
+- **사용 엔진 (전부 이미 설치된 0원 실전 도구 총동원)**:
+  1. **`motionforge`** (`gsap` + `params.json` 값 주입, 한글 OK)
+  2. **`html-ppt`** (`36테마` 중 베스트 선별 + `9:16` CSS 오버라이드, 한글 OK)
+  3. **`sphyrex vox_kit`** (찢어진 종이 카드·빨간 도장·한글 `malgun` 패치)
+  4. **`explainer-video`** (133개 중 **가장 임팩트 큰 2~3개 스타일만 발췌**)
+  5. **기존 설치 차트·그래프**: `ECharts`, `gauge`, `area`, `weekly`, `diverge`, `LayerRevealChart` → **`M(중간 데이터)` 슬롯**에 반드시 포함!
+- **구성 요구 (`Test/broadcast_modules/index.html`)**:
+  - 상단 **모듈 조합기**: `Ixx` + `Mxx` + `Oxx` 클릭 시 3컷 흐름 미리보기 전환!
+  - 각 모듈 카드에 **모듈 ID(`I01~O05`) · 참고 방송사 · 출처 오픈소스 · 실제 샘플 수치(삼성/하이닉스·美 10년물 등)** 표기.
+  - **`Remotion` 실행 `0회`**, `Prod/studio/` 코드 무수정!
+  - 하단 자막 안전영역(`safeBottom=1500`) 준수.
+- **산출물 및 보고**:
+  - `Test/broadcast_modules/index.html` + `9:16` 콘택트 시트 **`D:\shorts_preview\broadcast_modules_22.jpg`** 생성 → **텔레그램 발송**
+  - `#2`에 22종 표(ID / 슬롯 / 방송사 / 출처 엔진) 간결 보고!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
