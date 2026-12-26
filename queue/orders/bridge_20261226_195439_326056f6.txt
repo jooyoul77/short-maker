@@ -1,0 +1,15 @@
+# route: claude
+# title: [핵심] mini_bridge_api 안전 화이트리스트 /ops/* 4종 확장 # lane: side
+
+[핵심 작업] tools/mini_bridge_api.py 에 안전한 화이트리스트 운영 엔드포인트 /ops/* 4개 추가 # lane: side
+
+원칙: 임의 셸 명령 실행 금지(보안), 기존 Bearer 인증 필수, 감사 로그 기록.
+추가할 화이트리스트 4개:
+1) POST /ops/kill-git-sync : 실행 중인 `github_chat_worker.py` 및 고아 `git.exe` 만 안전 종료(mini_bridge_api, telegram_bridge, claude -p 는 절대 종료 금지). 종료된 PID 목록 반환.
+2) POST /ops/clear-index-lock : 실행 중인 `git.exe` 가 없을 때만 `D:\shorts-maker\.git\index.lock` 삭제 후 존재 여부 반환.
+3) POST /ops/restart-bridge : 작업 스케줄러 `shorts-telegram-bridge` 재기동(기존 브리지 종료 포함) 후 PID 반환.
+4) POST /ops/set-env-flag : 엄격한 허용 키 화이트리스트(`WORKER_GIT_SYNC` 값은 0/1만, `TG_TOPIC_WARROOM` 숫자만)만 UTF-8 로 studio/.env 안전 갱신(다른 키·시크릿 출력 금지).
+
+검증:
+- pytest 단위 테스트(인증 실패 401, 미허용 키 400, 정상 동작) 추가 및 통과.
+- 완료 후 shorts-mini-bridge 재기동 방법(또는 자동 재기동) 1줄 보고.
