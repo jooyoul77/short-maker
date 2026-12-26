@@ -1,0 +1,12 @@
+# route: claude
+# title: mini_bridge_api 읽기 전용 GET /done 추가 # lane: side
+
+[작업] tools/mini_bridge_api.py 에 완료 결과 로그 읽기 전용 엔드포인트 GET /done 추가 # lane: side
+
+배경: Google Drive OAuth 가 needs_reauth 로 풀려 있어도 피클이 완료 리포트 본문을 0.5초 만에 직접 읽을 수 있게 함.
+
+요구사항:
+1) GET /done : G:\내 드라이브\shorts-queue\done\ (및 로컬 done 폴더가 있으면 포함) 최신 20개 파일 목록(파일명, mtime, 크기) 반환.
+2) GET /done/<filename>?tail=80 : 화이트리스트 경로 검증(path traversal .. 차단) 후 해당 파일 마지막 N줄(기본 80줄, 최대 200줄)과 비밀 마스킹 처리한 텍스트 반환.
+3) 기존 Bearer 인증 필수·비밀 마스킹 동일 적용, pytest 단위 테스트 추가.
+4) 완료 후 작업 스케줄러 shorts-mini-bridge 재기동 방법(또는 안전 재기동) 1줄 보고.
