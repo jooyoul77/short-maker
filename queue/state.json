@@ -28158,22 +28158,27 @@
     "qk_f0ea79edc53b30ea": {
       "name": "bridge_20261226_191702_da55dfd0.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:34156:2026-12-26T17:53:39",
-        "pid": 34156,
-        "acquired_at": "2026-12-26 19:57:49",
-        "expires_at": "2026-12-26 20:09:30",
-        "renewed_at": "2026-12-26 19:59:30"
-      },
+      "lease": null,
       "created_at": "2026-12-26 19:18:57",
-      "updated_at": "2026-12-26 19:57:49",
+      "updated_at": "2026-12-26 20:01:18",
       "pending_since": "2026-12-26 19:18:57",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 182,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261226-195752_claude_task_bridge_20261226_191702_da55dfd0_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-26 20:01:18"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -28334,7 +28339,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-26 19:56:09"
+    "last_success_at": "2026-12-26 20:01:18"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
