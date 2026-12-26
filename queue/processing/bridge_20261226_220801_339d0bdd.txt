@@ -1,0 +1,4 @@
+# route: claude
+# title: [관제 정리] tg_status [route: claude] 제목 버그 수정 및 stale 고아 2건 정리 # lane: side
+
+tools/tg_status.py가 /enqueue 파일의 첫 줄 "# route: claude"를 제목으로 보여주는 버그를 둘째 줄 "# title:" 우선 읽기로 수정하고, 실제 완료/중단된 stale 고아 표시 2건(#337 방송국 시범편 272시간 경과, 17:12:27 studio.worker 5시간 경과)이 실 큐를 방해하지 않게 상태 파일 안전 정리(백업 후). 관련 pytest 통과 확인 및 보고.
