@@ -1,0 +1,4 @@
+# route: claude
+# title: [동시5증명-5] 20초 대기 # lane: side
+
+[동시5증명 5] 파일 수정 없이 PowerShell sleep 20초 후 OK_5 만 출력하고 종료하라. # lane: side
