@@ -1,0 +1,18 @@
+# 작업 (GitHub 채팅방 댓글 #8087177344에서 접수)
+
+[최우선]  [`telegram_bridge` `[dry-run pickle]` 근본 버그 1줄 수정 (`TG_PICKLE_DIRECT` · `PICKLE_WINDOW_TITLE` `.env` 병합)] # lane: side
+
+- **주열님 실측 로그 (`logs/telegram_bridge.log`)**:
+  ```
+  [dry-run pickle] topic=preview len=17
+  [dry-run pickle] topic=preview len=23
+  ```
+- **원인 (100% 확정!)**: `#8086875733`의 `tr.live()` 버그와 **완전히 동일한 버그**!
+  - `TG_PICKLE_DIRECT=1` 및 `PICKLE_WINDOW_TITLE=피클`이 `studio/.env`에 **이미 추가됨 (`ADDED` + `RESTARTED` 확인)**
+  - 그런데 `telegram_bridge` / `pickle_direct` 판정 함수가 **`.env`를 병합하지 않고 `os.environ`만 읽어 항상 `[dry-run pickle]`로 빠지고 있음!**
+- **할 일**:
+  1. `TG_PICKLE_DIRECT`, `PICKLE_WINDOW_TITLE` (및 `TG_*` 직통 관련 전체 키)를 `#8086875733`과 똑같이 **`.env` 병합 dict(`live(env)`)**에서 읽도록 수정!
+  2. `logs/telegram_bridge.log` 앞의 깨진 한글(`이미 브리지가 실행 중입니다`)은 UTF-8 콘솔 출력 여부만 참고 확인.
+  3. **테스트 통과 보고** (완료 후 주열님이 `shorts-telegram-bridge` 1줄 재기동만 하면 `1~3초` 직통 즉시 실전 작동!).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
