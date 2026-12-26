@@ -27822,6 +27822,22 @@
       },
       "source": "github",
       "archived_at": null
+    },
+    "qk_2f0b10b32fed4559": {
+      "name": "claude_task_bridge_enqueue.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-26 18:25:13",
+      "updated_at": "2026-12-26 18:25:13",
+      "pending_since": "2026-12-26 18:25:13",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
