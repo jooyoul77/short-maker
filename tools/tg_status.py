@@ -42,8 +42,13 @@ def title_of(path: Path, fname: str = "") -> str:
             lines = [ln.strip() for ln in (f.readline() for _ in range(6))]
     except OSError:
         return ko_name(fname or path.name)
+    for ln in lines[:4]:   # "# title:" 줄이 있으면 우선
+        m = re.match(r"#\s*title\s*:\s*(.+)", ln, re.I)
+        if m:
+            lines = ["# " + m.group(1)]
+            break
     for ln in lines[:4]:
-        if not ln or re.match(r"#\s*작업\s*\(", ln) or re.match(r"#\s*lane\s*:", ln):
+        if not ln or re.match(r"#\s*작업\s*\(", ln) or re.match(r"#\s*(lane|route)\s*:", ln, re.I):
             continue
         ln = re.sub(r"\s*#\s*lane\s*:.*$", "", ln)
         ln = re.sub(r"^[#\s]+", "", ln)

@@ -1,0 +1,4 @@
+# route: claude
+# title: [블로그 마감] 발열 발난로 v2 하단 옛 메모 정리 및 교체 초안 확정 # lane: side
+
+docs/blog_drafts/20261225_naver_footwarmer_v2_draft.md 하단에 남은 옛 메모("safe 모드: 본문 쿠팡 직링크 0개")를 현재 상태(파트너스 단축링크 https://link.coupang.com/a/jNxGpUx5wa 및 상품 사진 2장 footwarmer_main.png, footwarmer_mid.png 포함)와 맞게 정리. 기존 글 224531676289 교체용 초안 상태 최종 요약. 실제 공개 등록·삭제는 하지 말 것.

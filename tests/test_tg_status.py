@@ -38,3 +38,10 @@ def test_stale_processing_not_shown_as_running(tmp_path):
     new.unlink()
     txt = tg_status.status_text(tmp_path / "none.json", o, pr)
     assert "▶ 실행 중: 없음" in txt and "stale" in txt
+
+
+def test_title_of_prefers_title_line(tmp_path):
+    from tools.tg_status import title_of
+    p = tmp_path / "a.txt"
+    p.write_text("# route: claude\n# title: [관제 정리] 제목 # lane: side\n본문\n", encoding="utf-8")
+    assert "route" not in title_of(p) and "제목" in title_of(p)
