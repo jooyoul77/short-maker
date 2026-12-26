@@ -27852,12 +27852,18 @@
     "qk_8ef65463d2e61257": {
       "name": "bridge_20261226_183753_aea87b37.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:34156:2026-12-26T17:53:39",
+        "pid": 34156,
+        "acquired_at": "2026-12-26 18:39:05",
+        "expires_at": "2026-12-26 18:49:05",
+        "renewed_at": "2026-12-26 18:39:05"
+      },
       "created_at": "2026-12-26 18:39:01",
-      "updated_at": "2026-12-26 18:39:01",
+      "updated_at": "2026-12-26 18:39:05",
       "pending_since": "2026-12-26 18:39:01",
       "next_retry_at": null,
       "last_error": null,
