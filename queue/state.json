@@ -27705,8 +27705,8 @@
         "owner": "joo:8796:2026-12-26T17:12:28",
         "pid": 8796,
         "acquired_at": "2026-12-26 17:42:56",
-        "expires_at": "2026-12-26 17:52:56",
-        "renewed_at": "2026-12-26 17:42:56"
+        "expires_at": "2026-12-26 18:02:24",
+        "renewed_at": "2026-12-26 17:52:24"
       },
       "created_at": "2026-12-26 17:35:22",
       "updated_at": "2026-12-26 17:42:56",
@@ -27720,7 +27720,7 @@
     "qk_947cd89801f21470": {
       "name": "claude_task_chat_8087600809.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "archived",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": null,
@@ -27728,15 +27728,15 @@
       "updated_at": "2026-12-26 17:35:22",
       "pending_since": "2026-12-26 17:35:22",
       "next_retry_at": null,
-      "last_error": null,
+      "last_error": "payload 파일 없음",
       "result": null,
       "source": "github",
-      "archived_at": null
+      "archived_at": "2026-12-26 17:55:12"
     },
     "qk_953cecf1239fe061": {
       "name": "claude_task_chat_8088775734.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "archived",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": null,
@@ -27744,15 +27744,15 @@
       "updated_at": "2026-12-26 17:35:22",
       "pending_since": "2026-12-26 17:35:22",
       "next_retry_at": null,
-      "last_error": null,
+      "last_error": "payload 파일 없음",
       "result": null,
       "source": "github",
-      "archived_at": null
+      "archived_at": "2026-12-26 17:55:12"
     },
     "qk_e0aa11995f104178": {
       "name": "claude_task_chat_8088933821.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "archived",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": null,
@@ -27760,10 +27760,10 @@
       "updated_at": "2026-12-26 17:45:06",
       "pending_since": "2026-12-26 17:45:06",
       "next_retry_at": null,
-      "last_error": null,
+      "last_error": "payload 파일 없음",
       "result": null,
       "source": "github",
-      "archived_at": null
+      "archived_at": "2026-12-26 17:55:12"
     }
   },
   "counters": {
