@@ -1,0 +1,6 @@
+{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"oss example catalog item","type":"object",
+"required":["id","product_group","tool_name","category","license","source_path","demo_path","status","summary_ko"],
+"properties":{"id":{"type":"string"},"product_group":{"type":"string"},"tool_name":{"type":"string"},"category":{"type":"string"},
+"example_title":{"type":"string"},"license":{"type":"string"},"source_path":{"type":"string"},"demo_path":{"type":"string"},
+"kind":{"enum":["img","video","html"]},"preview_img":{"type":"string"},"status":{"type":"string"},"size_kb":{"type":"integer"},
+"tags":{"type":"array","items":{"type":"string"}},"summary_ko":{"type":"string"}}}
