@@ -127,7 +127,7 @@ def handle_topic(msg: dict, owner_chat: str, reply, comment=post_issue_comment, 
         reply(status())
         return "status"
     r = tr.route(msg, tr.topic_map(tn._read_env() | dict(os.environ)) if tmap is None else tmap)
-    if not tr.live():  # dry-run: 부작용 0, 로그에는 값 없이 라우팅 결과만
+    if not tr.live(tn._read_env() | dict(os.environ)):  # dry-run: 부작용 0, 로그에는 값 없이 라우팅 결과만
         print(f"[dry-run] topic={r['topic']} tag={r['tag']} len={len(text)}")
         return "dryrun"
     if r["topic"] == "warroom":  # 편집국 토픽: 백그라운드 라운드 실행 → 같은 토픽에 결론 카드. 승인·발행 경로 없음
@@ -210,9 +210,12 @@ def run_forever() -> int:
 
 
 def main() -> int:
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "run"
+    if cmd == "run" and sys.stdout is None:  # pythonw 무창: 콘솔 없음 → 로그 파일로 (값 출력 없음)
+        (ROOT / "logs").mkdir(exist_ok=True)
+        sys.stdout = sys.stderr = open(ROOT / "logs" / "telegram_bridge.log", "a", encoding="utf-8", buffering=1)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "run"
     if cmd == "once":
         tok, owner = read_creds()
         print("handled:", poll_once(tok, owner) if tok and owner else "no creds")

@@ -54,6 +54,7 @@ def test_publish_is_memo_only_with_notice(monkeypatch):
 
 def test_dry_run_default_has_no_side_effects(monkeypatch):
     monkeypatch.delenv("TG_ROUTE_LIVE", raising=False)
+    monkeypatch.setattr(b.tn, "_read_env", lambda *a, **k: {})  # .env 값 격리
     r, sent, cm, pk = run(m("OK", 11))
     assert r == "dryrun" and not sent and not cm and not pk
 
@@ -112,6 +113,7 @@ def test_warroom_topic_dryrun_and_live(monkeypatch):
     msg = m("쇼츠 주제 회의", 16)["message"]
     got = []
     monkeypatch.delenv("TG_ROUTE_LIVE", raising=False)
+    monkeypatch.setattr(b.tn, "_read_env", lambda *a, **k: {})  # .env 값 격리
     assert b.handle_topic(msg, GROUP, got.append, users={ME}, tmap=tmap, warroom=lambda t, r: got.append("X")) == "dryrun"
     assert got == []
     monkeypatch.setenv("TG_ROUTE_LIVE", "1")

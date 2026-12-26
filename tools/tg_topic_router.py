@@ -25,8 +25,8 @@ TAGS = {"preview": "[텔레그램 검수]", "chat": "[텔레그램 메모]", "pu
 PUBLISH_NOTICE = "메모로만 기록했습니다. 발행 승인은 PC 터미널(owner TTY)에서만 됩니다."
 
 
-def live() -> bool:
-    return os.environ.get("TG_ROUTE_LIVE", "") == "1"
+def live(env: dict | None = None) -> bool:
+    return str((env if env is not None else os.environ).get("TG_ROUTE_LIVE", "")).strip() == "1"
 
 
 def owner_users(env: dict | None = None) -> set[str]:
