@@ -1,0 +1,11 @@
+# 작업 (GitHub 채팅방 댓글 #8084250970에서 접수)
+
+[최우선]  [텔레그램 양방향 폴러 재시작 — live 활성화] # lane: side — 주열님 `.env` 3키 UTF-8 추가 완료
+
+- **완료 사실**: 주열님이 PowerShell에서 `TELEGRAM_OWNER_USER_ID`, `TG_ROUTE_LIVE=1`, `TG_PICKLE_DIRECT=1` UTF-8 추가 완료 (`OK: 3 keys added`).
+- **요청 (`.env` 파일 열기/출력 절대 금지! 단순 재시작만!)**:
+  1. 기존 텔레그램 브릿지/폴러 프로세스(`telegram_bridge` 등) 종료 후 재시작해서 새 환경변수 로드 (`409 Conflict` 방지: 단일 인스턴스 확인).
+  2. `/status` (`0토큰`) 및 `TG_TOPIC_PREVIEW` / `TG_TOPIC_CHAT` 양방향 수신 대기 상태 확인.
+  3. **새 `PID` + 가동 여부 1~2줄만** 빠르게 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
