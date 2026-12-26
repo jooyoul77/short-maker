@@ -1,0 +1,15 @@
+# route: claude
+# title: 챗봇방(텔레그램 6토픽) 실전 통합 점검 및 정리
+
+[최우선] [작업] 챗봇방(텔레그램 6토픽) 실전 직통 점검 및 정리
+
+현재 실측 (telegram_bridge.log):
+- [dry-run pickle] topic=preview len=17/23/20 아직 남아 있음.
+- 이미 브리지가 실행 중입니다. 중복 기동 흔적 있음.
+
+해야 할 일:
+1) tools/telegram_bridge.py 와 tools/tg_pickle_direct.py 가 최신 코드(TG_PICKLE_DIRECT .env 병합 + max_elements=2000)인지 확인하고, 현재 실행 중인 telegram_bridge 프로세스가 예전 버전이면 안전 재기동(또는 재기동 필요 시 정확한 이유와 1줄 명령 보고).
+2) TG_TOPIC_CHAT 메시지는 GitHub #2에 등록됨 쌓지 말고 피클 창(PICKLE_WINDOW_TITLE=피클)으로만 직통하게 되어 있는지 확인.
+3) studio/.env 에 TG_TOPIC_WARROOM 설정 여부(값 자체 출력 금지, 있음/없음만)와 tools/tg_warroom.py + warroom.py(127.0.0.1:8765) 현재 기동 여부 점검.
+4) 6토픽(경보/미리보기/결재/운영/채팅/AI 편집국 166) 현재 역할과 연결 상태 표 1장으로 정리해 텔레그램 운영방(OPS)으로 발송하고 결과 로그에 남겨라.
+주의: 비밀값 출력 금지.
