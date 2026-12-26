@@ -1,0 +1,4 @@
+# route: claude
+# title: [실패 로그] naver_blog_20261226_naver_footwarmer_v3_draft 22:57 rc=1 원인 확인 # lane: side
+
+주열님이 새 버튼을 눌렀으나 "단계=failed rc=1"로 끝남(22:57경). RSS에는 18:21 글(224531676289)만 있고 새 글은 없음. 1) rendered/naver_blog_poster_report.json 및 최신 run.json/stderr에서 이번 22:57 실행이 정확히 어느 단계에서 rc=1 났는지 1줄 확인(images_inserted, links, asset_errors, status 포함) 2) 코드 버그면 즉시 수정+pytest 실행. 실제 공개 실행은 하지 말 것.
