@@ -113,7 +113,7 @@ class BgBackend(ab.ActionBackend):
 
     def _tree(self, s) -> str:
         self._win(s)
-        st = self.cua.call("get_window_state", {"pid": self.pid, "window_id": self.wid, "include_screenshot": False})
+        st = self.cua.call("get_window_state", {"pid": self.pid, "window_id": self.wid, "include_screenshot": False, "max_elements": 2000})
         return st
 
     def _token(self, st: dict, s) -> str | None:

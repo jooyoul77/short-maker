@@ -53,7 +53,7 @@ def _cua_type(line: str) -> None:
     import bg_backend as bg  # noqa: E402
     be = bg.BgBackend()
     step = {"op": "bg_type", "title": _env().get("PICKLE_WINDOW_TITLE") or "피클", "text": line}
-    step["name"] = _env().get("PICKLE_INPUT_NAME", "")
+    step["name"] = _env().get("PICKLE_INPUT_NAME") or "메시지 보내기"
     be.execute(step)
 
 
