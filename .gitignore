@@ -127,3 +127,6 @@ models_depth/
 *.env.*
 !*.env.example
 !*.env.sample
+
+studio/.tg_orders_seen.json
+Test/all_oss_examples/thumbs/

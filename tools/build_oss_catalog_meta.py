@@ -41,6 +41,7 @@ def group_info(gdir):
     return l, line[:120]
 
 def llm_summary(name, hint):
+    if len(hint) < 12: return ""   # 힌트 없으면 환각 방지로 LLM 생략
     try:
         body = json.dumps({"model": "qwen3:14b", "stream": False, "think": False,
             "prompt": f"제품 '{name}' 설명 힌트: {hint}\n한국어 한 문장(40자 이내)으로 무엇을 하는 도구인지만 써라."}).encode()
