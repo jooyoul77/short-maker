@@ -1,0 +1,19 @@
+# 작업 (GitHub 채팅방 댓글 #8081742951에서 접수)
+
+[텔레그램 /status·큐 접수 피드] # lane: side — 기존 `telegram_bridge` + `tools/tg_topic_router.py`에 0토큰 상태 조회 추가
+
+## 주열님 지시
+- **"텔레그램에 현재 큐에 뭐가 오는지도 보내주고 내가 /status하면 현상태로 볼수 있게하고"**
+
+## 요구사항 (`0토큰` · 기존 화이트리스트/폴러 재사용 · `409` 충돌 금지)
+1. **`/status` 명령어 처리 (`telegram_bridge`)**:
+   - 본인 화이트리스트(`TELEGRAM_CHAT_ID` + `TELEGRAM_OWNER_USER_ID`) 통과 시에만 응답.
+   - `status.json` + `queue/orders/`(및 `processing/`)를 읽어 **LLM 호출 0회**로 즉시 회신:
+     - `▶ 실행 중`: 한글 작업명 · 경과 · ETA(`task_eta.py`)
+     - `⏳ 대기 큐 (N건)`: 오래된 순 **한글 작업명** 목록(최대 10건)
+     - `📊 오늘`: 완료 `X`건 · 실패 `Y`건 · `$Z`
+2. **큐 접수 알림 (`TG_TOPIC_OPS`)**:
+   - 새 작업이 `queue/orders/`에 들어올 때 **`📥 대기 추가: [한글 작업명] (대기 N건)`** 1줄 발송 (`tools/tg_topic_router.py` 양식 재사용).
+3. **테스트**: 단위 테스트(`pytest`) 통과 + 샘플 `/status` 출력 1장을 `#2`에 2~3줄로 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
