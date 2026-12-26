@@ -1,0 +1,4 @@
+# route: claude
+# title: [스모크] PING-B 병렬+자동알림 확인 # lane: side
+
+파일 수정 없이 즉시 "PING-B OK" 한 줄만 출력하고 종료.

@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT))
 DONE_DIRS_DEFAULT = (r"G:\내 드라이브\shorts-queue\done",)
 BRIDGE_TASK = "shorts-telegram-bridge"
 MINI_TASK = "shorts-mini-bridge"
-ENV_FLAGS = {"WORKER_GIT_SYNC": re.compile(r"[01]"), "TG_TOPIC_WARROOM": re.compile(r"\d{1,12}")}
+ENV_FLAGS = {"WORKER_GIT_SYNC": re.compile(r"[01]"), "WORKER_NOTIFY_PICKLE": re.compile(r"[01]"),"TG_TOPIC_WARROOM": re.compile(r"\d{1,12}")}
 MAX_TAIL = 500
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _SAFE_NAME = re.compile(r"^[^\\/:*?\"<>|\x00-\x1f]+$")
