@@ -1,0 +1,4 @@
+# route: claude
+# title: [버튼 재발송] naver_blog_20261226_naver_footwarmer_v3_draft claim 해제 및 새 버튼 # lane: side
+
+주열님이 eded4d56 버튼을 눌러 "이미 처리됨"이 뜸(22:27 클릭 기록). 1) tg_callbacks.json에서 naver_blog_20261226_naver_footwarmer_v3_draft의 claimed/sent만 백업 후 해제 2) 기존 옛 approval 파일 있으면 approvals/stale/로 이동 3) 브리지에서 방금 재기동된 코드 기준으로 qa_naver_blog(v3) 직접 1회 호출해 PASS인지 확인 4) --id 지정으로 새 텔레그램 확인 버튼 1건만 발송. 실제 공개 실행은 하지 말 것.
