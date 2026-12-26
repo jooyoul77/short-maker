@@ -81,3 +81,26 @@ def test_feed_formats():
     assert "검증 제외" in tr.feed_preview("시안", "30초", False, "자막")
     assert "재시도 0회" in tr.feed_alert("원인", "범위", "다음")
     assert "대기 2건" in tr.feed_ops("작업", "시작", "5분", 2)
+
+
+def test_direct_pickle_prefix_dedup_and_publish_blocked(monkeypatch, tmp_path):
+    import tg_pickle_direct as pd
+    monkeypatch.setenv("TG_PICKLE_DIRECT", "1")
+    got, dp = [], tmp_path / "seen.json"
+    t = lambda s: got.append(s)  # noqa: E731
+    assert pd.send("preview", "OK", 5, t, dp) == "sent"
+    assert pd.send("preview", "OK", 5, t, dp) == "dup"
+    assert pd.send("chat", "hi", 6, t, dp) == "sent"
+    assert pd.send("publish", "승인해", 7, t, dp) == "skip"
+    assert got == ["[TG_PREVIEW] OK", "[TG_CHAT] hi"]
+    monkeypatch.setenv("TG_PICKLE_DIRECT", "0")
+    assert pd.send("chat", "x", 8, t, dp) == "dryrun" and len(got) == 2
+
+
+def test_direct_failure_does_not_break_handler(monkeypatch):
+    monkeypatch.setenv("TG_ROUTE_LIVE", "1")
+    def boom(*a): raise RuntimeError("x")
+    sent, cm = [], []
+    r = b.handle_topic(m("OK", 11)["message"], GROUP, sent.append, comment=lambda t: cm.append(t) or 7,
+                       users={ME}, tmap=TMAP, pickle=lambda t: None, update_id=1, direct=lambda *a: "error")
+    assert r == "commented"

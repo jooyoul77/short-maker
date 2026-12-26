@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import telegram_notify as tn  # noqa: E402
 import tg_topic_router as tr  # noqa: E402
+import tg_pickle_direct as pd  # noqa: E402
 
 OFFSET_PATH = ROOT / "studio" / ".telegram_bridge_offset.json"
 ROOM_PATH = ROOT / "chat" / "room.json"
@@ -88,7 +89,7 @@ def handle_update(upd: dict, owner_chat: str, reply, comment=post_issue_comment,
     if not text:
         return "skip"
     if str(owner_chat).startswith("-"):  # 토픽 그룹: chat+from 이중 화이트리스트 + 방별 라우팅
-        return handle_topic(msg, owner_chat, reply, comment, status)
+        return handle_topic(msg, owner_chat, reply, comment, status, update_id=upd.get("update_id"))
     if text.split()[0].split("@")[0].lower() == "/status":
         reply(status())
         return "status"
@@ -102,7 +103,8 @@ def handle_update(upd: dict, owner_chat: str, reply, comment=post_issue_comment,
 
 
 def handle_topic(msg: dict, owner_chat: str, reply, comment=post_issue_comment, status=status_lines,
-                 users: set | None = None, tmap: dict | None = None, pickle=tr.write_pickle) -> str:
+                 users: set | None = None, tmap: dict | None = None, pickle=tr.write_pickle,
+                 update_id: int | None = None, direct=pd.send) -> str:
     """그룹 토픽 답장 1건. 'ignored'|'status'|'commented'|'dryrun'|'error'. publish 방은 메모만(승인 없음)."""
     users = tr.owner_users(tn._read_env() | dict(os.environ)) if users is None else users
     if not tr.is_allowed(msg, owner_chat, users):
@@ -119,6 +121,8 @@ def handle_topic(msg: dict, owner_chat: str, reply, comment=post_issue_comment, 
         cid = comment(r["comment"])
         if r["pickle"]:
             pickle(text)
+        if update_id is not None:  # publish 등은 direct 가 skip — 자동 승인/발행 경로 없음
+            direct(r["topic"], text, int(update_id))
     except Exception as exc:  # noqa: BLE001
         reply(f"등록 실패 ({type(exc).__name__})")
         return "error"
