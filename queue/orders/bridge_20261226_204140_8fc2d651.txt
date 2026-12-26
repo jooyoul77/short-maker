@@ -1,0 +1,9 @@
+# route: claude
+# title: [진단+수정] # lane: side 5개 동시 투입 시 1건씩만 도는 원인 수정 # lane: side
+
+[진단+수정] 방금 20:39:52 에 # lane: side 스모크 5건(cbd2e08d, c3e25656, 9e72b83c, 7ceefe3c, 510a3401)을 동시 투입했으나 processing=1, pending=4 로 직렬 실행됨.
+
+요구 (원샷 완료):
+1) studio/worker.py 의 lane 분류 로직(LANE_HEADER_RE 등)과 실제 생성된 bridge_*.txt 파일 첫 줄/본문 포맷(또는 mini_bridge_api.py /enqueue 가 제목을 본문 어디에 넣는지)을 비교해 왜 SIDE 3슬롯으로 동시 진입하지 않았는지 정확한 원인을 확정하라.
+2) 추가로 worker 가 실제로 몇 개 슬롯(main/code/side)으로 기동 중인지 확인하고, 원인이 포맷 불일치/정규식/슬롯 상한이면 최소 수정으로 # lane: side 가 실제로 동시 3건 이상 실행되게 고쳐라.
+3) pytest 통과 확인 + 수정 줄 번호·원인 요약(3줄) + 재기동 필요 여부 보고.
