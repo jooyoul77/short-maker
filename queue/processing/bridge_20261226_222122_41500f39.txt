@@ -1,0 +1,4 @@
+# route: claude
+# title: [긴급수정] naver_blog_20261226_naver_footwarmer_v3_draft 잘못된 제목 수정 # lane: side
+
+84c9a1e8 dry-run 결과 naver_blog_20261226_naver_footwarmer_v3_draft의 대기열 저장 제목이 "파트너스 단축링크 https://link.coupang.com/a/jNx"로 잘못 들어가 있음. 1) docs/blog_drafts/20261226_naver_footwarmer_v3_draft.md의 실제 본문 제목(# 제목 또는 frontmatter title)을 확인 2) 큐 항목 메타의 title을 실제 한글 제목으로 수정(및 dry-run 출력에서 safe 대신 normal이 맞는지 확인) 3) 원인(frontmatter/파싱 버그)이 있으면 간단히 보고. 실제 공개 실행은 하지 말 것.
