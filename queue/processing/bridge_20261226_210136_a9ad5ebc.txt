@@ -1,0 +1,4 @@
+# route: claude
+# title: [최종5증명-2] 25초 대기 # lane: side
+
+[최종5증명 2] 파일 수정 없이 PowerShell sleep 25초 후 OK_FINAL_2 출력. # lane: side

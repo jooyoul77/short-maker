@@ -58,9 +58,9 @@ def _os_unlock(fh) -> None:
 
 
 @contextmanager
-def push_lock(root=None, timeout: float = 180.0):
+def push_lock(root=None, timeout: float = 180.0, path=None):
     global _HELD
-    path = lock_path(root)
+    path = Path(path) if path else lock_path(root)
     path.parent.mkdir(parents=True, exist_ok=True)
     key = str(path.resolve())
     with _GUARD:
@@ -87,6 +87,13 @@ def push_lock(root=None, timeout: float = 180.0):
         if fh:
             fh.close()
         tlock.release()
+
+
+@contextmanager
+def snapshot_lock(root=None, timeout: float = 120.0):
+    """스냅샷 커밋(add/commit) 구간 전용 짧은 락. push 락과 파일이 달라 claude 본 실행·push 와 무관."""
+    with push_lock(root, timeout, path=lock_path(root).with_name("git_snapshot.lock")) as p:
+        yield p
 
 
 # ── .git/index.lock 안전 정리 + 1회 재시도 (poll·스냅샷 커밋 충돌 방지) ──

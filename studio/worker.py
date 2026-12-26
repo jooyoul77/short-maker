@@ -1413,6 +1413,11 @@ def _git(*args: str, fh=None, root: Path | None = None) -> int:
 def snapshot(task_name: str, fh, root: Path | None = None) -> bool:
     """작업 전 안전 백업: 변경분을 로컬 커밋으로 남긴다 (push 안 함, kits/ 제외)."""
     log("(1) git 스냅샷 커밋", fh)
+    with gitlock.snapshot_lock(ROOT):   # add~commit 구간만 직렬화(index.lock 충돌 방지). claude 본 실행은 락 밖
+        return _snapshot_locked(task_name, fh, root)
+
+
+def _snapshot_locked(task_name: str, fh, root: Path | None) -> bool:
     if _git("add", "-A", "--", ".", ":(exclude)kits", fh=fh, root=root) != 0:
         return False
     if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=str(root or ROOT), creationflags=NOWIN).returncode == 0:
