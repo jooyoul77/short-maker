@@ -1,0 +1,14 @@
+# 작업 (GitHub 채팅방 댓글 #8081652175에서 접수)
+
+[S10+ 뮤즈 자동 브릿지 MVP] # lane: side — `#8081622628` 확인 완료, `Test/ai_warroom/muse_adb_bridge.py` 구축
+
+- `#8081622628` 결과: **`com.facebook.aura` 디버깅 차단 `0` · `FLAG_SECURE` `0` · `hatch-message-input` 입력창 & 대화 `TextView` 노드 모두 읽기 성공!**
+- **요청 (`Test/` 안전 구현 · 기본 `dry-run`)**:
+  1. `Test/ai_warroom/muse_adb_bridge.py` 작성:
+     - `KEYCODE_WAKEUP` + 앱 실행 확인(`com.facebook.aura`)
+     - 텍스트 입력(`adb` 한글 안전 입력/클립보드 방식 검토) → 전송 버튼 탐색 → 응답 텍스트 안정화 대기(`2~3회` 폴링 변화 없으면 완료) → `AI 단톡방` 뮤즈 슬롯 반환
+     - **화면 꺼짐/잠금/오류 시 재시도 `0~1회` 정지 보고**, `Prod` 무영향
+  2. 단위 테스트(`pytest`) 통과 + **`--dry-run` 검증 완료** (실제 뮤즈 채팅 전송은 주열님 확인 후 1회 스모크)
+  3. 완료 시 핵심 결과 2줄 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
