@@ -1,0 +1,22 @@
+# 작업 (GitHub 채팅방 댓글 #8085044871에서 접수)
+
+[50개 기술 총동원 — Style Atlas v1 (5×2 히어로 시안 10장 시트)] # lane: side
+
+- **주열님 지시**: `"안쓰는 기술들을 색·차트 모든 기능을 총동원해서 CNN 스타일과 맞게 시안 스타일을 만들어보자"`
+- **현실 최적화**: 50장 개별 렌더 대신, **`docs/reports/news_tech_inventory_20261226.md`의 실제 "바로 사용 가능" 기술 약 50개를 `5×2 = 10장`에 골고루 나눠 배치** → **한눈에 비교하는 `Style Atlas` 시트 1장!**
+- **요청 (`Test/style_atlas_v1/` · 본 렌더·업로드 X · 정지 대표컷만!)**:
+  1. `10년물 8컷 v3`와 **같은 실제 데이터(`PCE 3.8% · 삼전 +3.1% · 하이닉스 -3.8% · 10년물 5.03%`)**로 10개 스타일 대표컷 생성:
+     - **A1**: CNN 클래식 + `NewsDataViz gauge` + `kinetic_subs`
+     - **A2**: **다큐 에디토리얼** (블랙/화이트) + **`ArticleHighlight` 형광펜** + **`MarkerSwipe`**
+     - **A3**: **여의도 `OSM 3D` 시티블록** + 상단 빅넘버 HUD
+     - **A4**: **Three.js `EconStage3D`** 3D 막대/디오라마 (`9:16` 임시 적응 또는 크롭)
+     - **A5**: **Bloomberg/WSJ 절제 미니멀** + `echarts_v2` 정적 차트 + 출처 배지
+     - **A6**: **SplitCompare** (`삼전 ↑ vs 하이닉스 ↓`) + `NewsStatRow` 카운트업
+     - **A7**: **`before_after` PIP** + `real_photo` (NYSE/국회 실사) + 숫자 ASS 강조
+     - **A8**: **TimelinePanel** (`12/18→12/26` 변곡 핀) + `GraphLine` 드로잉
+     - **A9**: **앵커 캐릭터(`Anchor` 4포즈)** + **`Diagram`** 밸류체인 + `Rail`
+     - **A10**: **비교표(`CompareTable`)** + 변형 SVG 차트 5종 중 1 + **고정댓글 면책 배지**
+  2. 각 컷에 **작은 번호(`A1~A10`) + 사용한 핵심 기술 2개 라벨**을 모서리에 표시.
+  3. **`style_atlas_5x2.jpg` 1장으로 합성**해 **`TG_TOPIC_PREVIEW` + 드라이브**로 전송 (미구현·오류 난 컷은 숨기지 말고 사유 1줄 표기).
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
