@@ -1,0 +1,13 @@
+# 작업 (GitHub 채팅방 댓글 #8085192571에서 접수)
+
+[[3/3] S10+ 뮤즈 브릿지 (`muse_adb_bridge.py`) `--live` 1회 스모크] # lane: side
+
+- **주열님 지시**: `"바로 진행해주세요"` (`#8082513063` MVP 완료 후속 `[3/3]` 즉시 진행!)
+- **대상**: `S10+` (`192.168.219.119:5555`, `com.facebook.aura`) + `Test/ai_warroom/muse_adb_bridge.py`
+- **요청**:
+  1. `adb devices` 연결 확인 (`PATH` 미포함 시 `winget` 설치 경로 탐색).
+  2. 뮤즈 앱에 **짧은 영어/간단 테스트 문장 1회**(`--live`, 한글 입력 시 `ADBKeyBoard` 없으면 영어로 1회 테스트: `"Ping test from S10+ bridge. Reply with OK only."`) 전송 → **답변 수신 확인**.
+  3. 스크린샷 1장을 **`TG_TOPIC_PREVIEW`**로 전송하고, **전송 성공/수신 텍스트/소요 시간/`ADBKeyBoard` 필요 여부**를 3줄로 보고.
+  4. 이상 화면·로그인·차단 화면 뜨면 **재시도 0회로 즉시 중단 후 보고**.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
