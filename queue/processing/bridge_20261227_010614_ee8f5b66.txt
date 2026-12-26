@@ -1,0 +1,4 @@
+# route: claude
+# title: [야간 전수점검] 상시 프로세스·서비스 + 핵심 pytest 전체 점검 # lane: side
+
+주열님 야간 지시("모든 프로세스가 다 도는지를 전수 점검해 테스트도 해줘 자는동안 클로한테 시켜놔"). 안전 원칙: 실행 중인 워커/브리지 강제 종료·재시작 금지, 외부 공개/삭제/결제 금지. 1) 상시 프로세스·엔드포인트 전수 점검: (a) studio.worker (--bridge, WORKER_GIT_SYNC=0, WORKER_NOTIFY_PICKLE=1) (b) shorts-mini-bridge (127.0.0.1:8788) (c) shorts-telegram-bridge (6토픽 ID 정상 확인, WARROOM=166 포함) (d) Tailscale Funnel 상태 (e) AI 편집국 warroom serve (127.0.0.1:8765) (f) S10+ 무선 adb (192.168.219.119:5555) 연결 상태 (g) 작업 스케줄러 등록 목록(shorts-* / git backup) 2) 핵심 단위 테스트 일괄 실행(pytest): test_queue_store, test_worker_notify_pickle, test_approved_publish, test_telegram_bridge, test_muse_adb_bridge, test_daily_points_runner, test_ops_hub, test_naver_blog_poster_safe_mode 등 존재하는 테스트 파일 전부 3) 결과를 docs/reports/overnight_full_system_audit_20261227.md에 PASS/WARN/FAIL 표로 저장 + 텔레그램 OPS 방(TG_TOPIC_OPS)에 핵심 요약 1통 발송.
