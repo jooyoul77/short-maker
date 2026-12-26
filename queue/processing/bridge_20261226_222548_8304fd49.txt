@@ -1,0 +1,4 @@
+# route: claude
+# title: [포인트 백그라운드] 출석 4곳 bg_backend/uia_snapshot 점검 및 G마켓·롯데칠성몰 실행 # lane: side
+
+주열님 지시. 1) 9222 OFF 메인 크롬(--new-window)에서 Test/gui_agent_v1의 bg_backend/uia_snapshot(백그라운드)으로 G마켓(/n/smilehome, 버튼 "출첵하고캐시받기")과 롯데칠성몰(/daily-check, 버튼 "출석체크하기") 로그인 확인 및 출석 1회 실행(저장된 자동로그인 버튼은 최대 2회까지 클릭 허용, 캡차/2FA 또는 2회 실패 시 즉시 중단·보고) 2) 옥션·알라딘은 홈 대신 이벤트/출석체크 링크 텍스트만 uia_snapshot으로 찾아 URL 확보(엉뚱한 버튼 클릭 금지) 3) 결과 표 1장 보고. 9222 전용 크롬(PID 30004)·네이버페이 앱·쇼핑라이브는 절대 건드리지 말 것.

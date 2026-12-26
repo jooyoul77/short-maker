@@ -7,7 +7,7 @@
   "aladin_url": "https://www.aladin.co.kr/",
   "lotte_url": "https://mall.lottechilsung.co.kr/daily-check",
   "claim_label": "출석체크",
-  "gmarket_label": "출첵하고 캐시받기",
+  "gmarket_label": "출첵하고캐시받기",
   "auction_label": "${claim_label}",
   "aladin_label": "${claim_label}",
   "lotte_label": "${claim_label}",
