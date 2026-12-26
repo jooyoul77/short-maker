@@ -1,0 +1,4 @@
+# route: claude
+# title: [버튼 재발송] naver_blog_20261226_naver_footwarmer_v3_draft 새 텔레그램 확인 버튼 # lane: side
+
+주열님이 기존 텔레그램 버튼을 누르자 "이미 처리되었다"가 뜸(22:18:54 첫 클릭 기록 때문). 1) naver_blog_20261226_naver_footwarmer_v3_draft의 .approval.json, tg_callbacks.json에 저장된 제목이 실제 한글 제목인지 확인(옛 잘못된 제목이면 수정) 2) 새 확인 버튼이 눌릴 수 있게 안전하게 새 버튼 발송(실제 공개 실행은 절대 하지 말 것, dry-run 결과 제목·모드 normal 확인). 완료 후 보고.
