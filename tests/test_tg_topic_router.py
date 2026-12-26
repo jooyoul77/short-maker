@@ -42,8 +42,8 @@ def test_preview_routes_to_review_comment_and_pickle(monkeypatch):
 
 def test_chat_and_unknown_thread_are_memo(monkeypatch):
     monkeypatch.setenv("TG_ROUTE_LIVE", "1")
-    assert run(m("질문", 15))[2] == ["[텔레그램 메모] 질문"]
-    assert run(m("질문", 999))[2] == ["[텔레그램 메모] 질문"]
+    assert run(m("질문", 15))[2] == []  # 채팅방은 GitHub 댓글 없이 피클 직통만
+    assert run(m("질문", 999))[2] == []
 
 
 def test_publish_is_memo_only_with_notice(monkeypatch):
@@ -68,12 +68,12 @@ def test_dedup_via_offset(tmp_path):
     import os
     os.environ["TELEGRAM_OWNER_USER_ID"] = ME
     os.environ["TG_ROUTE_LIVE"] = "1"
-    os.environ["TG_TOPIC_CHAT"] = "15"
+    os.environ["TG_TOPIC_PUBLISH"] = "15"
     try:
         assert b.poll_once("t", GROUP, **kw) == 1
         assert b.poll_once("t", GROUP, **kw) == 0
     finally:
-        for k in ("TELEGRAM_OWNER_USER_ID", "TG_ROUTE_LIVE", "TG_TOPIC_CHAT"):
+        for k in ("TELEGRAM_OWNER_USER_ID", "TG_ROUTE_LIVE", "TG_TOPIC_PUBLISH"):
             os.environ.pop(k, None)
     assert cm == ["[텔레그램 메모] a"]
 

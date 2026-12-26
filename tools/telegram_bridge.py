@@ -138,7 +138,7 @@ def handle_topic(msg: dict, owner_chat: str, reply, comment=post_issue_comment, 
         warroom(text, reply)
         return "warroom"
     try:
-        cid = comment(r["comment"])
+        cid = "피클 직통" if r["topic"] == "chat" else comment(r["comment"])  # 채팅방은 GitHub #2 에 쌓지 않는다
         if r["pickle"]:
             pickle(text)
         if update_id is not None:  # publish 등은 direct 가 skip — 자동 승인/발행 경로 없음
