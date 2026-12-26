@@ -1,0 +1,15 @@
+# route: claude
+# title: 워커 poll 86~92초 지연 제거 (git sync 분리)
+
+[최우선] [작업] 워커 메인 루프 poll(git pull·등록·push) 86~92초 지연 제거
+
+실측 근거 (18:20~18:37 worker.log):
+- 매 루프마다 [queue][느림] poll(git pull·등록·push) 85~93초 발생.
+- 유휴 상태에서도 매번 git pull/push를 동기 blocking 해 로컬 orders/ 파일 집어 가는 데 최대 1분 40초 지연됨.
+
+목표:
+1) studio/queue/ (StoreRunner / GitQueueStore) 또는 studio/worker.py 의 poll 내부에서 git pull / 로컬 큐 스캔·등록 / git push 각각의 소요 시간을 먼저 분리 계측하라.
+2) 실시간 로컬 orders/ 감시(1~5초)는 git 없이 즉시 실행하게 분리하고, git pull/push 동기화는 별도 주기(예: 1800초) 또는 작업 완료 시 1회로 분리해 유휴 폴링 < 5초 달성하라.
+3) 기존 push_lock·시크릿 보호·snapshot 커밋 안전 장치는 유지한다. --force 금지.
+4) 만약 권한 거부(studio/queue 읽기 차단 등)로 막히면 우회하지 말고 정확한 파일명·라인·해결 1줄 명령을 텔레그램 OPS로 바로 보고하라.
+5) 수정 가능하면 pytest 통과 + 수정 후 실측 소요 시간을 텔레그램 OPS로 보고하라.
