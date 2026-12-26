@@ -1,0 +1,4 @@
+# route: claude
+# title: [스모크] poll 속도 실측 1줄 # lane: side
+
+[스모크] 파일 수정 없이 딱 OK 1줄만 출력하고 종료하라. # lane: side
