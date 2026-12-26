@@ -1,0 +1,11 @@
+# route: claude
+# title: [설계보강] tools/ops_hub.py 단일 관제 허브 일원화 # lane: side
+
+[설계 보강] 직전 326056f6 (mini_bridge_api /ops/* 4종) + b836c187 (GET /done) 통합 원칙 # lane: side
+
+주열님 확정 방향: "굳이 너가 따로 하지 말고 한 놈이 다 관장해야지.."
+
+설계 원칙:
+1) 운영 기능(프로세스 종료·lock 정리·브리지/워커 재기동·env 플래그·done 로그 읽기·큐 투입/조회)을 `tools/ops_hub.py` 단일 공용 모듈로 통합하라.
+2) `tools/mini_bridge_api.py`(피클 원격 호출용) 와 클로드 워커/스크립트 양쪽이 모두 같은 `ops_hub.py` 를 호출하게 일원화해 중복 구현·권한 불일치를 없애라.
+3) 보안 경계 유지: Bearer 인증 필수, 감사 로그(logs/ops_hub.log) 기록, 시크릿 값 출력 금지, 기존 안전 가드 유지.
