@@ -1,0 +1,12 @@
+# route: claude
+# title: studio/queue poll 96초 → 5초 미만 분리 수정 # lane: side
+
+[최우선] [작업] studio/queue poll(git pull·등록·push) 90~105초 지연 제거 # lane: side
+
+D:\shorts-maker 워크스페이스 trust 확인 완료됨.
+
+할 일:
+1) studio/queue/ (StoreRunner / GitQueueStore) 및 studio/worker.py 의 poll 내부에서 git pull / 로컬 orders 스캔·등록 / git push 각각의 소요 시간을 먼저 실측하라.
+2) 메인 루프(15s)에서는 로컬 queue/orders/ 감시만 즉시 실행(git 없이 < 5초)하고, 외부 git push는 이미 준비된 매일 05:00 백업(tools/git_backup_push.py)으로 분리하라.
+3) 작업 시작 전 로컬 git snapshot 커밋(네트워크 없음)과 push_lock·시크릿 보호는 유지한다. --force 금지.
+4) pytest 통과 + 실제 수정 완료 여부(재기동 필요 시 명시)를 텔레그램 OPS 토픽으로 발송하라.
