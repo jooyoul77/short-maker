@@ -1,0 +1,4 @@
+# route: claude
+# title: [긴급점검] S10+ @뮤즈 연결 대기 원인 확인 및 무선 adb 복구 # lane: side
+
+22:01 주열님이 166번 방에서 "@뮤즈 [건강] 쇼츠용 건강 기사 55초 대본 써줘."를 보냈으나 joobot이 "[뮤즈 연결 대기] S10+ 연결/화면 상태를 확인해 주세요."라고 회신함. 1) adb devices 및 192.168.219.119:5555 연결 상태 확인(끊겼으면 adb connect 재시도) 2) tools/tg_muse.py, Test/ai_warroom/muse_adb_bridge.py가 어디서 "연결 대기"를 반환하는지 정확한 실패 사유 확인(adb 경로, 화면 꺼짐/잠금, com.facebook.aura 포그라운드 여부, ADBKeyBoard 미설치 등) 3) 로그에서 바로 해결 가능한 부분(adb 경로 고정, 연결 재시도, 화면 깨우기 등)은 수정하고 dry-run/live 1회 확인. 네이버페이 앱은 절대 건드리지 말 것. 완료 후 보고.
