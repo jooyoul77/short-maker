@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #8085889899에서 접수)
+
+[`scene_spec.json` 1장 계약 — `S10+` 뮤즈 · `HTML` 시안 · `Remotion` 공용 다리] # lane: side
+
+- **배경**: 주열님 지적 — **`HTML` 시안에서 고른 결과를 `Remotion`으로 옮길 때 두 번 일하지 않기 위해** 단일 JSON 계약 신설!
+- **요청 (새 엔진 X · 기존 파일 최소 연결!)**:
+  1. `docs/specs/scene_spec.schema.json` + 샘플 1개(`Test/scene_spec_sample_us10y.json`, 검증된 `10년물 5.03% · 삼전 +3.1% · 하이닉스 -3.8%` 기반 6컷):
+     - 각 컷 필드: `id`, `duration_sec`, `narration`, `visual_component` (`#8085157204` 카탈로그 실제 부품명!), `facts_refs` (`research_facts.json` 키), `style_skin`, `media_assets`, `hook_role` (`hook|twist|data|kr_impact|divergence|check`).
+  2. `HTML` 프리뷰 렌더러가 `scene_spec.json`을 읽고, **향후 OK 난 딱 1개만** `Remotion props`로 변환하는 경량 변환기(`tools/scene_spec_to_remotion.py` 초안 + `pytest` 1개, **이번 작업에서 `Remotion` 실행 0회!**).
+  3. 파일 경로·테스트 결과만 3줄 보고.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
