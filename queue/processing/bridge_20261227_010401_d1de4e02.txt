@@ -1,0 +1,4 @@
+# route: claude
+# title: [야간 1덩어리] cinematic-city-blender 분석·설계·무료모델 검토 및 Windows 1장 재현 # lane: side
+
+주열님 야간 지시("메모다적용할꺼는하고 블렌더 받은거 설치해서 클로가 설계학 무료모델이 어떻게 할지 보고 재현해줘"). 주의: 기존 Prod 및 blender_kit 덮어쓰기 금지, 격리 폴더(Test/cinematic_city_pilot/)에서만 작업. 1) docs/notes/blender_reference_backlog.md에 적힌 Prithvi-Web/cinematic-city-blender(MIT, 2026-12-16)를 Test/cinematic_city_pilot/repo/에 shallow clone(--depth 1) 2) macOS/Blender 5.3 기준임을 고려해 Windows 설치된 Blender 버전과 호환성 체크 후, 핵심 3기법(Ch5 부품별 미세 색 랜덤화, Ch9 안개·빛줄기 후처리, Ch10 타일별 실제 픽셀 검수 QA)의 코드 구조를 설계 문서(Test/cinematic_city_pilot/PLAN.md)로 정리 3) 무료 로컬 모델(ollama qwen3:14b 등)에게 맡길 반복/검토 역할과 클로드 역할을 구분 4) 현재 Windows Blender로 무리 없이 돌아가는 최소 1장 스틸 재현 테스트 시도(전체 1.2GB 씬 다운로드·장시간 렌더 금지, 1080p 이하 빠른 스틸 1장, 가능하면 D:\shorts_preview\cinematic_city_pilot.jpg 저장 + 텔레그램 PREVIEW 발송). 막히는 부분은 억지 우회 없이 정직 기록 후 마무리.
