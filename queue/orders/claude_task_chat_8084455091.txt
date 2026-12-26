@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #8084455091에서 접수)
+
+[approved_publish kind=naver_blog_delete 추가 — 최소 변경] # lane: side
+
+- **주열님 지시**: `"필요하면 삭제하는 로직만 추가하면되는거 아님?"`
+- **배경**: `#8084307233`에서 `naver_blog_poster.py --delete`가 `hard_rule_guard`에 막혀 `224526309794` 삭제가 보류됨.
+- **최소 요구사항 (기존 발행 가드는 절대 약화 금지)**:
+  1. `approved_publish.py`에 **`kind=naver_blog_delete`** 1개 추가 (필수 인자: `post_id`, `expected_title` — 제목 일치 시에만 삭제 실행, `24h TTL` 동일).
+  2. 단위 테스트(`pytest`) 통과 확인 후, **`224526309794` (`베트남환율전망 어떻게 될까? 여행 전 환전 타이밍 주의점`)** 삭제 승인 건을 `enqueue` 준비(또는 정식 승인 1줄 안내)까지 해 주세요.
+  3. 완료 시 2줄로 핵심 결과 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
