@@ -1691,7 +1691,7 @@ LIGHT_TASK_RE = __import__("re").compile(r"extract_sub|light|parallel|병렬", _
 
 
 CODE_TASK_RE = re.compile(r"_code_|code_only", re.I)          # 파일명
-LANE_HEADER_RE = re.compile(r"\A﻿?(?:[ \t]*\r?\n)*[ \t]*#[ \t]*lane:[ \t]*(code|side|gpu)[ \t]*(?:\r?\n|\Z)", re.I)
+LANE_HEADER_RE = re.compile(r"\A﻿?(?:[ \t]*\r?\n)*(?:# 작업 \(GitHub[^\r\n]*\r?\n(?:[ \t]*\r?\n)*)?[ \t]*#[ \t]*lane:[ \t]*(code|side|gpu)[ \t]*(?:\r?\n|\Z)", re.I)
 
 CODE_LOCK = threading.Lock()                 # 코드 레인 전용. HEAVY_LOCK 과 별개다
 class _BoundedSide:
@@ -2239,7 +2239,7 @@ def run_store(a, q: Path | None, fh) -> int:
                 return RESTART_EXIT
             if not run.keys:
                 _comfy_idle_check(fh)
-            time.sleep(max(a.interval, 60))
+            time.sleep(max(5, int(os.environ.get("WORKER_STORE_POLL", "15"))))   # 60s 고정이던 폴링 단축(#8087776419)
     except KeyboardInterrupt:
         log("종료", fh)
     return 0
