@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #8079812992에서 접수)
+
+[ponytail 반영] # lane: side — `docs/skills/ponytail_lite.md` 5줄 규칙을 `CLAUDE.md`에 반영
+
+- 주열님 승인: **"네"** (`#8079754061` 검토 완료 기준)
+- `ultra` 모드·플러그인·훅 설치 **금지**.
+- `docs/skills/ponytail_lite.md`에 정리된 **충돌 없는 5줄 규칙**(`수정 전 호출자 grep · shortcut 주석 · 이동/병합 시 검증 보존 · 응답 끝 스킵/리스크 1줄` 등)만 `CLAUDE.md`에 간결히 반영하고 결과 1줄 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
