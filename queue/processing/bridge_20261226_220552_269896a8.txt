@@ -1,0 +1,4 @@
+# route: claude
+# title: [블로그 보완] 발열 발난로 v2 단축링크·상품사진 2종 완비 및 교체 준비 # lane: side
+
+docs/blog_drafts/20261225_naver_footwarmer_v2_draft.md에서 REPLACE_ME로 남은 쿠팡 단축링크와 비어 있는 상품 사진 2종을 partners.coupang.com(9222 ON)에서 실측 수집해 채우기(차단/캡차 시 재시도 0회 정지). 채운 뒤 asset_errors 0건·QA 게이트 통과 확인까지 마치고, 기존 글 224531676289 교체 준비 상태만 보고. 실제 공개 등록·삭제는 하지 말 것.

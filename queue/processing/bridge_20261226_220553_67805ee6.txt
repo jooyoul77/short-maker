@@ -1,0 +1,4 @@
+# route: claude
+# title: [S10+ 복구] Google Platform-Tools(adb.exe) 설치 및 192.168.219.119:5555 연결 # lane: side
+
+주열님 동의 완료. 공식 Google Android Platform-Tools(https://dl.google.com/android/repository/platform-tools-latest-windows.zip)를 다운로드하여 C:\tools\platform-tools 등에 압축 해제하고 ADB_PATH 환경변수 설정(또는 tools/tg_muse.py, Test/ai_warroom/muse_adb_bridge.py가 해당 경로를 찾게 연결). 이후 adb connect 192.168.219.119:5555, 화면 상태·com.facebook.aura 포그라운드·ADBKeyBoard 설치 여부 확인 및 dry-run 1회 실행. 네이버페이 앱은 절대 건드리지 말 것.
