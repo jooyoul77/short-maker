@@ -1,0 +1,103 @@
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "scripts"))
+import approved_publish as ap  # noqa: E402
+import tg_publish_approval as t  # noqa: E402
+import telegram_bridge as b  # noqa: E402
+
+ME, CHAT = "5050", "-100"
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    monkeypatch.setattr(ap, "APPROVALS", tmp_path / "a")
+    monkeypatch.setattr(ap, "RUNS", tmp_path / "r")
+    entry = {"id": "naver_blog_x", "kind": "naver_blog", "title": "t", "draft": str(tmp_path / "d.md")}
+    sent, calls = [], []
+    monkeypatch.setattr(ap, "verify", lambda e: [])
+    kw = dict(send=sent.append, answer=lambda s: None, spawn=lambda f: f(), entries=[entry],
+              state_path=tmp_path / "st.json", executor=lambda e: calls.append(e["id"]) or {"stage": "published", "url": "http://u"})
+    return entry, sent, calls, kw
+
+
+def cb(data, uid=ME, cid="c1", chat=CHAT, bot=False):
+    return {"id": cid, "data": data, "from": {"id": int(uid), "is_bot": bot}, "message": {"chat": {"id": int(chat)}}}
+
+
+def test_keyboard_short_and_three_buttons(env):
+    kb = t.keyboard("x" * 200)["inline_keyboard"][0]
+    assert len(kb) == 3 and all(len(x["callback_data"].encode()) <= 64 for x in kb)
+
+
+@pytest.mark.parametrize("kw2", [dict(uid="1"), dict(bot=True), dict(chat="-5")])
+def test_non_owner_rejected_no_side_effects(env, kw2):
+    e, sent, calls, kw = env
+    r = t.handle_callback(cb(f"pub:ok:{t.key_of(e['id'])}", **kw2), CHAT, {ME}, **kw)
+    assert r == "ignored" and not calls and not sent and not (ap.APPROVALS).exists()
+
+
+def test_empty_owner_set_rejected(env):
+    e, sent, calls, kw = env
+    assert t.handle_callback(cb(f"pub:ok:{t.key_of(e['id'])}"), CHAT, set(), **kw) == "ignored" and not calls
+
+
+def test_owner_ok_approves_and_runs_once_and_replies(env):
+    e, sent, calls, kw = env
+    d = f"pub:ok:{t.key_of(e['id'])}"
+    assert t.handle_callback(cb(d), CHAT, {ME}, **kw) == "started"
+    assert calls == [e["id"]] and "http://u" in sent[0]
+    rec = ap.read_json(ap.approval_path(e["id"]))
+    assert rec["via"] == "telegram" and rec["owner"] in ap.ALLOWED_OWNERS
+    # 같은 callback id, 다른 callback id(같은 큐) 모두 차단
+    assert t.handle_callback(cb(d), CHAT, {ME}, **kw) == "dup"
+    assert t.handle_callback(cb(d, cid="c2"), CHAT, {ME}, **kw) == "dup"
+    assert calls == [e["id"]]
+
+
+def test_hold_does_not_run(env):
+    e, sent, calls, kw = env
+    assert t.handle_callback(cb(f"pub:hold:{t.key_of(e['id'])}"), CHAT, {ME}, **kw) == "hold"
+    assert not calls and not ap.approval_path(e["id"]).exists()
+
+
+def test_verify_denied_is_reported_not_executed(env, monkeypatch):
+    e, sent, calls, kw = env
+    monkeypatch.setattr(ap, "verify", lambda e: ["승인 TTL 24시간 초과"])
+    t.handle_callback(cb(f"pub:ok:{t.key_of(e['id'])}"), CHAT, {ME}, **kw)
+    assert not calls and "거부" in sent[0] and "TTL" in sent[0]
+
+
+def test_urgent_makes_youtube_public(env):
+    e, sent, calls, kw = env
+    e.update(kind="econ_youtube")
+    kw["executor"] = lambda x: {"stage": "unlisted_done", "url": "http://y"}
+    pub = []
+    kw["public"] = lambda x: pub.append(1) or {"stage": "public_done", "url": "http://y"}
+    t.handle_callback(cb(f"pub:urg:{t.key_of(e['id'])}"), CHAT, {ME}, **kw)
+    assert pub and "긴급" in sent[0]
+
+
+def test_approve_tg_requires_owner(tmp_path):
+    with pytest.raises(PermissionError):
+        ap.approve_tg({"id": "x"}, "9", {"1"}, approvals_dir=tmp_path)
+    with pytest.raises(PermissionError):
+        ap.approve_tg({"id": "x"}, "1", set(), approvals_dir=tmp_path)
+
+
+def test_send_pending_once(env, tmp_path):
+    e, sent, calls, kw = env
+    out = []
+    assert t.send_pending(send=lambda x: out.append(x["id"]) or True, state_path=tmp_path / "s2.json", entries=[e]) == [e["id"]]
+    assert t.send_pending(send=lambda x: out.append(x["id"]) or True, state_path=tmp_path / "s2.json", entries=[e]) == []
+
+
+def test_bridge_routes_callback(monkeypatch):
+    got = []
+    monkeypatch.setattr(b.tpa, "handle_callback", lambda c, oc, u: got.append((c["id"], oc)) or "ignored")
+    assert b.handle_update({"update_id": 1, "callback_query": {"id": "z"}}, CHAT, lambda t: None) == "ignored"
+    assert got == [("z", CHAT)]

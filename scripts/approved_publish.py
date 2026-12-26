@@ -589,6 +589,27 @@ def load_entries(only: str | None = None, queue_dir: Path | None = None) -> list
     return out
 
 
+def exec_entry(e: dict) -> dict:
+    """kind 별 실행기 디스패치(cmd_run·텔레그램 승인 경로 공용)."""
+    return (exec_econ(e) if e["kind"] in YT_KINDS else exec_littly(e) if e["kind"] == "littly_edit"
+            else exec_naver(e) if e["kind"] == "naver_blog"
+            else exec_naver_delete(e) if e["kind"] == "naver_blog_delete"
+            else exec_blogger(e))
+
+
+def approve_tg(entry: dict, tg_user_id, owner_ids, *, approvals_dir: Path | None = None,
+               at: datetime | None = None) -> dict:
+    """텔레그램 버튼 승인. TELEGRAM_OWNER_USER_ID 목록(비면 거부)에 든 본인 클릭일 때만 승인 파일을 쓴다.
+    승인 파일 구조·TTL·다이제스트·QA 재검증은 터미널 승인과 동일(verify 가 그대로 검사)."""
+    ids = {str(x).strip() for x in (owner_ids or ()) if str(x).strip()}
+    if not ids or str(tg_user_id).strip() not in ids:
+        raise PermissionError("텔레그램 owner 본인이 아님")
+    rec = write_approval(entry, ALLOWED_OWNERS[0], approvals_dir=approvals_dir, at=at)
+    rec = {**rec, "via": "telegram", "tg_user_id": str(tg_user_id)}  # 해시 대상 밖의 감사 필드
+    write_json(approval_path(entry["id"], approvals_dir), rec)
+    return rec
+
+
 def cmd_run(args) -> int:
     entries = load_entries(args.id)
     if not entries:
@@ -618,10 +639,7 @@ def cmd_run(args) -> int:
         if not args.execute:
             print(f"{e['id']}: dry-run — 승인·QA·TTL 검증 통과, 발행하지 않음(실제 실행은 --execute)")
             continue
-        out = (exec_econ(e) if e["kind"] in YT_KINDS else exec_littly(e) if e["kind"] == "littly_edit"
-               else exec_naver(e) if e["kind"] == "naver_blog"
-               else exec_naver_delete(e) if e["kind"] == "naver_blog_delete"
-               else exec_blogger(e))
+        out = exec_entry(e)
         print(f"{e['id']}: {out.get('stage')} {out.get('url', '')}")
         if out.get("stage") == "failed":
             rc = EXIT_FAIL

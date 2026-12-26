@@ -28,6 +28,7 @@ import tg_topic_router as tr  # noqa: E402
 import tg_pickle_direct as pd  # noqa: E402
 import tg_status as ts  # noqa: E402
 import tg_warroom as tw  # noqa: E402
+import tg_publish_approval as tpa  # noqa: E402
 
 OFFSET_PATH = ROOT / "studio" / ".telegram_bridge_offset.json"
 ROOM_PATH = ROOT / "chat" / "room.json"
@@ -93,6 +94,9 @@ def post_issue_comment(text: str) -> int:
 
 def handle_update(upd: dict, owner_chat: str, reply, comment=post_issue_comment, status=ts.status_text) -> str:
     """update 1건 처리. 반환: 'ignored'|'status'|'commented'|'error'|'skip'."""
+    if upd.get("callback_query"):  # 승인/긴급배포/보류 버튼 — 본인 확인은 tpa 가 엄격 검증
+        users = tr.owner_users(tn._read_env() | dict(os.environ))
+        return tpa.handle_callback(upd["callback_query"], owner_chat, users)
     msg = upd.get("message")
     if not msg:
         return "skip"
@@ -148,7 +152,7 @@ def handle_topic(msg: dict, owner_chat: str, reply, comment=post_issue_comment, 
 
 def get_updates(tok: str, offset: int, timeout: int = POLL_TIMEOUT) -> list[dict]:
     url = (tn.API.format(token=tok, method="getUpdates")
-           + f"?offset={offset}&timeout={timeout}&allowed_updates=%5B%22message%22%5D")
+           + f"?offset={offset}&timeout={timeout}&allowed_updates=%5B%22message%22%2C%22callback_query%22%5D")
     with urllib.request.urlopen(url, timeout=timeout + 15) as r:
         return json.loads(r.read()).get("result", [])
 

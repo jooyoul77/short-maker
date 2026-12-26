@@ -1,0 +1,220 @@
+"""텔레그램 1탭 승인·긴급배포·보류 버튼 (본인 전용).
+
+- send_pending(): TG_TOPIC_PUBLISH 방에 대기 큐 항목별 [✅ 승인 발행][🚨 긴급배포][❌ 보류] 인라인 버튼 발송.
+- handle_callback(): 기존 telegram_bridge 폴러가 callback_query 를 넘겨준다(새 폴러 없음).
+  본인 확인: callback_query.from.id ∈ TELEGRAM_OWNER_USER_ID(비면 전부 거부) · 봇 거부 · 지정 chat 의 메시지만.
+  통과하면 approved_publish.approve_tg → verify(TTL 24h·다이제스트·QA 재검증) → exec_entry 1회 → 결과 회신.
+  긴급배포 = 승인 발행과 같되 유튜브는 일부공개 1시간 대기 없이 곧바로 공개 전환까지.
+- 중복 방지: callback_query.id 와 큐 ID 를 state/approved_publish/tg_callbacks.json 에 먼저 기록(claim)한 뒤 실행.
+토큰·chat_id 값은 출력하지 않는다.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import sys
+import threading
+import urllib.request
+from datetime import datetime, timedelta
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "scripts"))
+import telegram_notify as tn  # noqa: E402
+import tg_topic_router as tr  # noqa: E402
+import approved_publish as ap  # noqa: E402
+
+STATE = ap.BASE / "tg_callbacks.json"
+DONE_STAGES = ("unlisted_done", "public_done", "published", "synced", "verified", "deleted")
+ACTS = {"ok": "승인 발행", "urg": "긴급배포", "hold": "보류"}
+
+
+def _env() -> dict:
+    return tn._read_env() | dict(os.environ)
+
+
+def key_of(entry_id: str) -> str:
+    return hashlib.sha1(entry_id.encode("utf-8")).hexdigest()[:12]   # callback_data 64바이트 제한
+
+
+def keyboard(entry_id: str) -> dict:
+    k = key_of(entry_id)
+    return {"inline_keyboard": [[{"text": "✅ 승인 발행", "callback_data": f"pub:ok:{k}"},
+                                 {"text": "🚨 긴급배포", "callback_data": f"pub:urg:{k}"},
+                                 {"text": "❌ 보류", "callback_data": f"pub:hold:{k}"}]]}
+
+
+def load_state(path: Path | None = None) -> dict:
+    d = ap.read_json(path or STATE, {}) or {}
+    d.setdefault("seen_cb", [])
+    d.setdefault("claimed", {})
+    d.setdefault("sent", {})
+    return d
+
+
+def save_state(d: dict, path: Path | None = None) -> None:
+    d["seen_cb"] = d["seen_cb"][-500:]
+    ap.write_json(path or STATE, d)
+
+
+def _api(method: str, body: dict) -> dict:
+    tok, _ = tn._creds()
+    tok = os.environ.get("TELEGRAM_BOT_TOKEN") or tok
+    req = urllib.request.Request(tn.API.format(token=tok, method=method), data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read())
+
+
+def publish_thread(env: dict | None = None) -> int | None:
+    v = str((env or _env()).get("TG_TOPIC_PUBLISH", "")).strip()
+    return int(v) if v.isdigit() else None
+
+
+def send_text(text: str) -> bool:
+    return tn.send_text(text, thread_id=publish_thread())
+
+
+def send_buttons(entry: dict) -> bool:
+    env = _env()
+    _, cid = tn._creds()
+    body = {"chat_id": os.environ.get("TELEGRAM_CHAT_ID") or cid, "reply_markup": keyboard(entry["id"]),
+            "text": ("📤 발행 승인 대기\n" + entry["id"] + "\n" + "\n".join(ap.plan_lines(entry)))[:4000]}
+    tid = publish_thread(env)
+    if tid:
+        body["message_thread_id"] = tid
+    try:
+        return bool(_api("sendMessage", body).get("ok"))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def pending_entries(queue_dir: Path | None = None, runs_dir: Path | None = None) -> list[dict]:
+    out = []
+    for e in ap.load_entries(queue_dir=queue_dir):
+        rec = ap.read_json(ap.run_path(e["id"], runs_dir), {}) or {}
+        if rec.get("stage") not in DONE_STAGES:
+            out.append(e)
+    return out
+
+
+def send_pending(only: str | None = None, *, send=send_buttons, state_path: Path | None = None,
+                 entries: list[dict] | None = None) -> list[str]:
+    """아직 버튼을 안 보낸(또는 내용이 바뀐) 대기 항목에만 버튼 발송. 반환: 보낸 큐 ID."""
+    st = load_state(state_path)
+    sent = []
+    for e in (entries if entries is not None else pending_entries()):
+        if only and e["id"] != only:
+            continue
+        dg = ap.entry_digest(e)
+        if e["id"] in st["claimed"] or st["sent"].get(e["id"]) == dg:
+            continue
+        if send(e):
+            st["sent"][e["id"]] = dg
+            sent.append(e["id"])
+    save_state(st, state_path)
+    return sent
+
+
+def result_text(entry_id: str, out: dict, urgent_note: str = "") -> str:
+    if out.get("stage") in ("failed", "public_failed"):
+        return f"❌ 발행 실패 {entry_id}\n단계={out.get('stage')} rc={out.get('rc', out.get('public_rc', '?'))}{urgent_note}"
+    url = out.get("url") or ""
+    return f"✅ 발행 처리 {entry_id}\n단계={out.get('stage')}" + (f"\n{url}" if url else "") + urgent_note
+
+
+def run_job(entry: dict, urgent: bool, execute=None, public=None) -> str:
+    """승인 이후 1회 실행 → 회신 문구. verify 거부도 문구로 돌려준다."""
+    execute = execute or ap.exec_entry
+    why = ap.verify(entry)
+    if why:
+        return f"⛔ 거부 {entry['id']}\n" + " / ".join(why)
+    out = execute(entry)
+    note = ""
+    if urgent and entry["kind"] in ap.YT_KINDS and out.get("stage") == "unlisted_done":
+        public = public or (lambda e: ap.exec_econ_public(e, at=ap.now() + timedelta(days=3650)))
+        out = public(entry)
+        note = "\n🚨 긴급: 1시간 대기 없이 공개 전환 시도"
+    return result_text(entry["id"], out, note)
+
+
+def _spawn(fn) -> None:
+    threading.Thread(target=fn, daemon=True).start()
+
+
+def handle_callback(cb: dict, owner_chat: str, users: set[str], *, send=send_text, answer=None,
+                    spawn=_spawn, entries: list[dict] | None = None, state_path: Path | None = None,
+                    executor=None, public=None, now_fn=ap.now) -> str:
+    """반환: 'ignored'|'bad'|'dup'|'hold'|'started'. 본인 아니면 'ignored'(응답·부작용 0)."""
+    frm = cb.get("from") or {}
+    msg = cb.get("message") or {}
+    uid = str(frm.get("id", ""))
+    if (not users or not uid or uid not in users or frm.get("is_bot")
+            or not owner_chat or str((msg.get("chat") or {}).get("id", "")) != str(owner_chat)):
+        return "ignored"
+    answer = answer or (lambda t: _api("answerCallbackQuery", {"callback_query_id": cb.get("id"), "text": t[:150]}))
+    parts = str(cb.get("data", "")).split(":")
+    if len(parts) != 3 or parts[0] != "pub" or parts[1] not in ACTS:
+        return "bad"
+    act, key = parts[1], parts[2]
+    ents = entries if entries is not None else ap.load_entries()
+    entry = next((e for e in ents if key_of(e["id"]) == key), None)
+    st = load_state(state_path)
+    cid = str(cb.get("id", ""))
+    if not cid or cid in st["seen_cb"]:
+        return "dup"
+    st["seen_cb"].append(cid)
+    if entry is None:
+        save_state(st, state_path)
+        _safe(answer, "큐 항목 없음")
+        return "bad"
+    if entry["id"] in st["claimed"]:
+        save_state(st, state_path)
+        _safe(answer, "이미 처리됨")
+        return "dup"
+    rec = ap.read_json(ap.run_path(entry["id"]), {}) or {}
+    if act != "hold" and rec.get("stage") in DONE_STAGES:
+        st["claimed"][entry["id"]] = "already_" + str(rec.get("stage"))
+        save_state(st, state_path)
+        _safe(answer, "이미 처리됨")
+        return "dup"
+    st["claimed"][entry["id"]] = {"act": act, "uid": uid, "at": now_fn().strftime(ap.FMT)}  # 실행 전에 먼저 기록
+    save_state(st, state_path)
+    if act == "hold":
+        _safe(answer, "보류")
+        _safe(send, f"❌ 보류 {entry['id']} — 발행하지 않음")
+        return "hold"
+    try:
+        ap.approve_tg(entry, uid, users, at=now_fn())
+    except PermissionError:
+        return "ignored"
+    _safe(answer, f"{ACTS[act]} 접수 — 실행 중")
+
+    def job():
+        try:
+            _safe(send, run_job(entry, act == "urg", executor, public))
+        except Exception as exc:  # noqa: BLE001
+            _safe(send, f"❌ 발행 오류 {entry['id']} ({type(exc).__name__})")
+    spawn(job)
+    return "started"
+
+
+def _safe(fn, *a) -> None:
+    try:
+        fn(*a)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def main(argv=None) -> int:
+    a = list(sys.argv[1:] if argv is None else argv)
+    only = a[a.index("--id") + 1] if "--id" in a else None
+    ids = send_pending(only)
+    print("버튼 발송:", ", ".join(ids) if ids else "없음(이미 발송했거나 대기 없음)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
