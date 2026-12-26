@@ -58,16 +58,16 @@ def test_status_text_and_order_notice(tmp_path):
     import json, tg_status as ts
     o, p = tmp_path / "orders", tmp_path / "proc"
     o.mkdir(); p.mkdir()
-    (o / "claude_task_chat_8081111111.txt").write_text("x", encoding="utf-8")
+    (o / "claude_task_chat_8081111111.txt").write_text("# 작업 (a)\n\n[테스트 작업 가] # lane: side\n", encoding="utf-8")
     st = tmp_path / "s.json"
     st.write_text(json.dumps({"queue": {"done_today": 5, "failed": 1},
                               "claude": {"today": {"cost_usd": 1.5}}}), encoding="utf-8")
     t = ts.status_text(st, o, p)
-    assert "대기 큐 (1건)" in t and "채팅 지시 #1111" in t and "완료 5건 · 실패 1건 · $1.50" in t
+    assert "대기 큐 (1건)" in t and "[테스트 작업 가]" in t and "완료 5건 · 실패 1건 · $1.50" in t
     seen = tmp_path / "seen.json"
     assert ts.new_order_notices(o, seen) == []          # 첫 실행 = 기준선
-    (o / "claude_task_chat_8082222222.txt").write_text("x", encoding="utf-8")
-    assert ts.new_order_notices(o, seen) == ["📥 대기 추가: [채팅 지시 #2222] (대기 2건)"]
+    (o / "claude_task_chat_8082222222.txt").write_text("# 작업 (b)\n\n[테스트 작업 나]\n", encoding="utf-8")
+    assert ts.new_order_notices(o, seen) == ["📥 대기 추가: [테스트 작업 나] (대기 2건)"]
     assert ts.new_order_notices(o, seen) == []
 
 

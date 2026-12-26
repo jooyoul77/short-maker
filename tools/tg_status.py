@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,6 +23,41 @@ def ko_name(fname: str) -> str:
     base = re.sub(r"^claude_task_", "", base)
     base = re.sub(r"_(code|only)\b", "", base)
     return "작업 " + (base.replace("_", " ")[:30] or fname)
+
+
+def _eta():
+    try:
+        import task_eta
+    except ImportError:
+        from tools import task_eta
+    return task_eta
+
+
+def title_of(path: Path, fname: str = "") -> str:
+    """파일 첫 1~2줄의 제목줄 → 한글 작업명. 못 읽으면 파일명 기반 ko_name."""
+    try:
+        with path.open(encoding="utf-8", errors="replace") as f:
+            lines = [ln.strip() for ln in (f.readline() for _ in range(6))]
+    except OSError:
+        return ko_name(fname or path.name)
+    for ln in lines[:4]:
+        if not ln or re.match(r"#\s*작업\s*\(", ln) or re.match(r"#\s*lane\s*:", ln):
+            continue
+        ln = re.sub(r"\s*#\s*lane\s*:.*$", "", ln)
+        ln = re.sub(r"^[#\s]+", "", ln)
+        ln = re.sub(r"^(\[[^\]]{1,12}\]\s*)+(?=\[)", "", ln)   # [최우선] 같은 앞 태그 제거
+        ln = ln.strip().strip("[]").strip()
+        if ln:
+            return ln[:50]
+    return ko_name(fname or path.name)
+
+
+def _eta_min(name: str) -> int | None:
+    try:
+        m = _eta().estimate(name)["median_s"]
+    except Exception:  # noqa: BLE001
+        return None
+    return None if m is None else max(1, round(m / 60))
 
 
 def _files(d: Path) -> list[Path]:
@@ -53,21 +88,39 @@ def status_text(status_path: Path = STATUS, orders: Path = ORDERS, processing: P
         st = {}
     cur = (st.get("worker") or {}).get("current") or {}
     out = []
+    now = datetime.now()
+    free_at = now                                   # 현재 작업이 끝나는 예상 시각
     if cur.get("name"):
-        try:
-            import task_eta
-            eta = task_eta.eta_line(cur["name"], datetime.strptime(cur["started_at"], "%Y-%m-%d %H:%M:%S"))
-        except Exception:  # noqa: BLE001
-            eta = "예상 미정"
-        out.append(f"▶ 실행 중: {ko_name(cur['name'])} · 경과 {_elapsed(cur.get('started_at', ''))} · {eta}")
+        title = title_of(processing / cur["name"], cur["name"])
+        el, mins = _elapsed(cur.get("started_at", "")), _eta_min(cur["name"])
+        if mins is None:
+            left = "남은 시간 미정"
+        else:
+            try:
+                started = datetime.strptime(cur["started_at"], "%Y-%m-%d %H:%M:%S")
+            except (ValueError, KeyError, TypeError):
+                started = now
+            free_at = max(now, started + timedelta(minutes=mins))
+            left = f"남은 약 {max(0, round((free_at - now).total_seconds() / 60))}분"
+        out.append(f"▶ 실행 중: [{title}] · 경과 {el} · {left}")
     else:
-        run = [p.name for p in _files(processing)]
-        out.append(f"▶ 실행 중: {ko_name(run[0])}" if run else "▶ 실행 중: 없음")
-    q = pending(orders)
-    out.append(f"⏳ 대기 큐 ({len(q)}건)")
-    out += [f"{i}. {ko_name(n)}" for i, n in enumerate(q[:MAX_LIST], 1)]
-    if len(q) > MAX_LIST:
-        out.append(f"… 외 {len(q) - MAX_LIST}건")
+        run = _files(processing)
+        out.append(f"▶ 실행 중: [{title_of(run[0])}]" if run else "▶ 실행 중: 없음")
+    fs = _files(orders)
+    out.append(f"⏳ 대기 큐 ({len(fs)}건)")
+    t, unknown = free_at, 0
+    for i, p in enumerate(fs, 1):
+        mins = _eta_min(p.name)
+        if mins is None:
+            unknown += 1
+        else:
+            t += timedelta(minutes=mins)
+        if i <= MAX_LIST:
+            out.append(f"{i}. [{title_of(p)}] · " + (f"예상 {mins}분" if mins else "예상 미정"))
+    if len(fs) > MAX_LIST:
+        out.append(f"… 외 {len(fs) - MAX_LIST}건")
+    if fs:
+        out.append(f"🏁 전체 완료 예상 ~{t:%H:%M}" + (f" (미정 {unknown}건 제외)" if unknown else ""))
     qs, today = st.get("queue") or {}, ((st.get("claude") or {}).get("today") or {})
     out.append(f"📊 오늘: 완료 {qs.get('done_today', 0)}건 · 실패 {qs.get('failed', 0)}건 · ${today.get('cost_usd', 0):.2f}")
     return "\n".join(out)
@@ -87,4 +140,4 @@ def new_order_notices(orders: Path = ORDERS, seen_path: Path = SEEN) -> list[str
     tmp.replace(seen_path)
     if first:
         return []
-    return [f"📥 대기 추가: [{ko_name(n)}] (대기 {len(cur)}건)" for n in new]
+    return [f"📥 대기 추가: [{title_of(orders / n, n)}] (대기 {len(cur)}건)" for n in new]
