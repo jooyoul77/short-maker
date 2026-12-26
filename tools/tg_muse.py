@@ -39,7 +39,8 @@ def answer(text: str, ask=_default_ask) -> str:
     try:
         with _lock:
             a = (ask(q) or "").strip()
-    except Exception:  # noqa: BLE001  (BridgeStop 포함, adb 미설치/오프라인)
+    except Exception as e:  # noqa: BLE001  (BridgeStop 포함, adb 미설치/오프라인)
+        print(f"[tg_muse] 연결 대기 사유: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
         return WAIT
     return f"{TAG} {a}"[:3900] if a else WAIT
 

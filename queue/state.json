@@ -29084,8 +29084,8 @@
         "owner": "joo:20512:2026-12-26T21:01:46",
         "pid": 20512,
         "acquired_at": "2026-12-26 22:00:58",
-        "expires_at": "2026-12-26 22:11:52",
-        "renewed_at": "2026-12-26 22:01:52"
+        "expires_at": "2026-12-26 22:13:52",
+        "renewed_at": "2026-12-26 22:03:52"
       },
       "created_at": "2026-12-26 22:00:58",
       "updated_at": "2026-12-26 22:00:58",
@@ -29099,19 +29099,45 @@
     "qk_5a697b27f0fc1631": {
       "name": "bridge_20261226_220207_a08f55ac.txt",
       "kind": "task",
+      "state": "done",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-26 22:02:15",
+      "updated_at": "2026-12-26 22:04:51",
+      "pending_since": "2026-12-26 22:02:15",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": {
+        "rc": 0,
+        "seconds": 154,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261226-220216_claude_task_bridge_20261226_220207_a08f55ac_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-26 22:04:51"
+      },
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_2525b8ea61515bc2": {
+      "name": "bridge_20261226_220446_9a8fe3e1.txt",
+      "kind": "task",
       "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": {
         "owner": "joo:20512:2026-12-26T21:01:46",
         "pid": 20512,
-        "acquired_at": "2026-12-26 22:02:16",
-        "expires_at": "2026-12-26 22:12:16",
-        "renewed_at": "2026-12-26 22:02:16"
+        "acquired_at": "2026-12-26 22:04:50",
+        "expires_at": "2026-12-26 22:14:50",
+        "renewed_at": "2026-12-26 22:04:50"
       },
-      "created_at": "2026-12-26 22:02:15",
-      "updated_at": "2026-12-26 22:02:16",
-      "pending_since": "2026-12-26 22:02:15",
+      "created_at": "2026-12-26 22:04:50",
+      "updated_at": "2026-12-26 22:04:50",
+      "pending_since": "2026-12-26 22:04:50",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
@@ -29121,11 +29147,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-26 21:57:52"
+    "last_success_at": "2026-12-26 22:04:51"
   },
   "archive": [
-    "claude_task_185_anchor_loop_preview.txt",
-    "claude_task_188_cpi_crash_kireumgab.txt",
-    "claude_task_190_single_queue_watchdog.txt"
-  ]
-}
+    "claude_task_185_anchor_loop

@@ -1,0 +1,4 @@
+# route: claude
+# title: [갤러리 보완] 오픈소스 전수 HTML(Test/all_oss_examples) 라벨·썸네일 수정 및 재발송 # lane: side
+
+기존 0a9d2f4d 결과물(Test/all_oss_examples/index.html, tools/build_oss_catalog_meta.py, tools/build_oss_html_thumbs.py, tools/build_oss_sheet.py, D:\shorts_preview\all_oss_examples_sheet.jpg)을 이어받아 완성. 1) 대표 시트 all_oss_examples_sheet.jpg의 sec[:4] 라벨 잘림("1. 차" 등) 수정하여 전체 제품군/섹션명이 온전히 보이게 변경 2) fr, kaestral 등 4곳 썸네일 누락/소형 문제 원인 확인 및 재생성(가능한 건 모두 정상 크기로 채우고, 실제 원본 없는 것만 정직 표기) 3) index.html에서 제품군별 기능·예제 수·미리보기 카드를 한눈에 보고 필터링 가능하도록 마감 4) 새 D:\shorts_preview\all_oss_examples_sheet.jpg 재생성 후 텔레그램 PREVIEW 토픽에 전송 5) 실제 반영 건수·미해결 건수 보고.

@@ -138,3 +138,13 @@ def test_direct_reads_dotenv_merge(monkeypatch):
     assert pd.enabled() is True
     monkeypatch.setenv("TG_PICKLE_DIRECT", "0")  # os.environ 우선
     assert pd.enabled() is False
+
+
+def test_direct_logs_submit_flag(monkeypatch, tmp_path, capsys):
+    import tg_pickle_direct as pd
+    monkeypatch.setenv("TG_PICKLE_DIRECT", "1")
+    assert pd.send("chat", "hi", 101, lambda s: True, tmp_path / "s.json") == "sent"
+    out = capsys.readouterr().out
+    assert "[pickle-direct]" in out and "submit=True" in out and "len=" in out
+    assert pd.send("chat", "yo", 102, lambda s: False, tmp_path / "s.json") == "sent"
+    assert "submit=False" in capsys.readouterr().out

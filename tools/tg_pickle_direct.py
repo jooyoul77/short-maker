@@ -2,13 +2,15 @@
 - preview → "[TG_PREVIEW] 본문", chat → "[TG_CHAT] 본문". publish/ops/alerts 는 직통 금지(메모만).
 - update_id dedup(파일 영속). TG_PICKLE_DIRECT=1 일 때만 실제 입력, 아니면 dry-run(로그만).
 - 창 제목 PICKLE_WINDOW_TITLE(기본 "피클"), 입력칸 이름 PICKLE_INPUT_NAME(선택). 값은 출력하지 않는다.
-shortcut: 입력만 하고 Enter 전송은 안 함(주열님이 확인 후 전송), 필요 시 submit 추가.
+입력 후 Enter(submit) 자동 전송(주열님 동의 2026-12-26). 로그: [pickle-direct] ts len submit=True/False.
+shortcut: Enter 는 Cua press_key(return) 가정(드라이버 미설치 환경에선 실검증 못함), 실패 시 submit=False 로 남김.
 """
 from __future__ import annotations
 
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,13 +50,20 @@ def line_for(topic: str, text: str) -> str | None:
     return f"{p} {' '.join(text.split())[:500]}" if p and text.strip() else None
 
 
-def _cua_type(line: str) -> None:
+def _cua_type(line: str) -> bool:
+    """입력 후 Enter. 반환: Enter 가 눌렸는지(입력은 됐는데 Enter 만 실패하면 False)."""
     sys.path.insert(0, str(ROOT / "Test" / "gui_agent_v1"))
     import bg_backend as bg  # noqa: E402
     be = bg.BgBackend()
     step = {"op": "bg_type", "title": _env().get("PICKLE_WINDOW_TITLE") or "피클", "text": line}
     step["name"] = _env().get("PICKLE_INPUT_NAME") or "메시지 보내기"
     be.execute(step)
+    try:
+        be.cua.call("press_key", {"pid": be.pid, "window_id": be.wid, "key": "return", "session": "gui_agent_bg"})
+        return True
+    except Exception as exc:  # noqa: BLE001
+        print(f"pickle submit 실패: {type(exc).__name__}")
+        return False
 
 
 def send(topic: str, text: str, update_id: int, typer=_cua_type, dedup_path: Path = DEDUP_PATH) -> str:
@@ -68,7 +77,8 @@ def send(topic: str, text: str, update_id: int, typer=_cua_type, dedup_path: Pat
     if seen(update_id, dedup_path):
         return "dup"
     try:
-        typer(line)
+        submitted = bool(typer(line))
+        print(f"[pickle-direct] {time.strftime('%Y-%m-%d %H:%M:%S')} len={len(line)} submit={submitted}")
         return "sent"
     except Exception as exc:  # noqa: BLE001
         print(f"pickle 직통 실패: {type(exc).__name__}")
