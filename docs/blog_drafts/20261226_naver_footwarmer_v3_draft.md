@@ -6,7 +6,8 @@ version: v3 (v2 복사, 프로필 안내 문구 교체)
 supersedes: 20261225_naver_footwarmer_v2_draft.md
 replaces_post: 224531676289   # 교체 대상 기존 네이버 글(삭제·등록은 컨펌 후)
 product_no: 8422871636
-category: 리빙픽
+category: ◆ 살림·주방·해외꿀템   # 블로그에 '리빙픽' 카테고리 없음(23:08 rc=1) → 실제 카테고리명+번호로 지정
+category_no: 11
 tags: [발난로, 파티션히터, 사무실월동템, 책상밑난방, 접이식발난로]
 images:
   - assets/footwarmer_main.png  # 쿠팡 파트너스 수집(가성비·본 상품 8422871636 썸네일 492px)

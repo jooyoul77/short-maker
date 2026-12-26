@@ -1,0 +1,4 @@
+# route: claude
+# title: [버튼 발송] naver_blog_20261226_naver_footwarmer_v3_draft 새 확인 버튼 1건 # lane: side
+
+6af5a56e에서 category를 실제 카테고리 "◆ 살림·주방·해외꿀템"(category_no: 11)으로 고치고 claimed/sent 해제 완료됨. --id naver_blog_20261226_naver_footwarmer_v3_draft 지정으로 새 텔레그램 확인 버튼 1건만 발송. 실제 공개 실행은 하지 말 것.

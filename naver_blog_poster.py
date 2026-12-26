@@ -647,9 +647,10 @@ def add_tags(page, fr, tags: list[str]) -> int:
     for t in tags[:TAG_MAX]:
         box.click()
         page.keyboard.insert_text(t)
+        time.sleep(0.3)             # 입력 반영 전에 Enter 가 먹히면 태그가 이어붙는다(23:08 사고)
         page.keyboard.press("Enter")
         n += 1
-        time.sleep(0.15)
+        time.sleep(0.5)
     return n
 
 
