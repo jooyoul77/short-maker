@@ -1,0 +1,12 @@
+# route: claude
+# title: [보강] .gitignore 에 studio/.tg_orders_seen.json 추가 # lane: side
+
+[보강] 직전 51dd1799 작업에 추가 반영 # lane: side
+
+발생 사실:
+- 19:34:19 bridge_20261226_190025_51cc1b8c.txt 가 (1) git 스냅샷 커밋에서 `error: short read while indexing studio/.tg_orders_seen.json` 로 실패함.
+- 원인: telegram_bridge 가 실시간으로 쓰는 런타임 상태 파일이 git add 대상에 포함됨.
+
+요청:
+- .gitignore 에 `studio/.tg_orders_seen.json` (및 동일 성격의 실시간 상태/락 파일) 추가 후 `git rm --cached` 여부 판단(로컬 파일 절대 삭제 금지).
+- 텔레그램 GitHub 코드가 제거되면 이 파일 자체의 경합도 함께 줄어듦.
