@@ -12,7 +12,9 @@
   "3245086483209332244",
   "3245086480667935295",
   "3245086484492767895",
-  "3245086481050837080"
+  "3245086481050837080",
+  "3245086484294761793",
+  "3245086480950057294"
  ],
  "claimed": {
   "naver_blog_20261225_naver_footwarmer_v2_draft": {
@@ -29,11 +31,30 @@
    "act": "ok",
    "uid": "5050522870",
    "at": "2026-12-26T23:34:59"
+  },
+  "naver_blog_delete_224531676289": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-26T23:43:34"
+  },
+  "naver_blog_delete_224531936749": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-26T23:43:36"
   }
  },
  "sent": {
   "naver_blog_20261225_naver_footwarmer_v2_draft": "3051132023932191e6d66d2c473a659263572acced07700608842173e7e64399",
   "naver_blog_20261226_naver_footwarmer_v3_draft": "077ae079823fc3d356791097b98931e4b74bc904e20b313301fec245364bceca",
-  "naver_blog_20261226_naver_footwarmer_v4_draft": "e482082956ee03d9fb8b9dfd7c2806928d080ae227ff523bc9dbcd6d4e7a81a7"
+  "naver_blog_20261226_naver_footwarmer_v4_draft": "e482082956ee03d9fb8b9dfd7c2806928d080ae227ff523bc9dbcd6d4e7a81a7",
+  "blogger_20261223_blogger_s6088": "3d12d26145044e600454bd27c8d35759db70b2f20e5a116c7bbe74d01f2d8944",
+  "econ_youtube_econ_jp_defense_20261225_v4c": "872e48ea3158e2dd3a4a3d967112904d0cdba18a33d879a2c07f246e1e29a596",
+  "econ_youtube_econ_us10y_20261224_cnn_v4_preview": "0615c1c7ad43e2d8a56bb70225054cd96032d2c79de9e5fc69b8b8ae1e116123",
+  "econ_youtube_econ_us10y_20261224_voxcpm2_preview": "0e90304aac8057bc556e429cb977f9ba2ad6822de8edfd62553bdf6edf847492",
+  "econ_youtube_econ_us3shock_20261223_v3_fixed": "c0f6fa61a9f0f1a40065237835556067b45348f965e86e8d3abb1a284316871d",
+  "livingpick_youtube_living_winix_dryer_v4": "3d11710a161c2c00697db602550e9279b6e412cca76edbc9da6f4b7c7b769bc8",
+  "livingpick_youtube_short_28_real_v3": "f643534a3b67aa16485a20157d9745307246b452616904423e0e695c9725b3b4",
+  "naver_blog_delete_224531676289": "7d96b092d243dae8003b4a71ae724cfed8f986b2d9363e85e927a567c974a2f7",
+  "naver_blog_delete_224531936749": "97ed9bf9925541ac008d531fc25f08c0b4ea80edf7d690041b84cf498bbc1017"
  }
 }

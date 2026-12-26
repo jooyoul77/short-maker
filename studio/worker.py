@@ -2036,9 +2036,19 @@ def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None 
     return ok
 
 
+def _pickle_log(msg: str) -> None:
+    """worker.log 에 [pickle-notify] 1줄. 실패해도 조용히 넘어간다."""
+    try:
+        with open(LOG_DIR / "worker.log", "a", encoding="utf-8") as fh:
+            fh.write(f"[{now()}] [pickle-notify] {msg}\n")
+    except Exception:
+        pass
+
+
 def _notify_pickle(task_id: str, rc, elapsed: float, runner=subprocess.Popen) -> bool:
     """WORKER_NOTIFY_PICKLE=1(os.environ 또는 studio/.env)일 때 피클 창에 1줄 알림. 절대 예외를 내지 않는다.
-    분리 자식 프로세스로 보내고(워커 비차단, 15초 후 자체 종료), WORKER_PICKLE_CHILD 로 재귀를 막는다."""
+    분리 자식 프로세스로 보내고(워커 비차단, 15초 후 자체 종료), WORKER_PICKLE_CHILD 로 재귀를 막는다.
+    성공·실패 사유는 worker.log 에 `[pickle-notify] ok|fail ...` 1줄로 남긴다(자식도 결과를 직접 기록)."""
     try:
         if os.environ.get("WORKER_PICKLE_CHILD"):
             return False
@@ -2052,17 +2062,29 @@ def _notify_pickle(task_id: str, rc, elapsed: float, runner=subprocess.Popen) ->
                 if str(ROOT / "tools") in sys.path:
                     sys.path.remove(str(ROOT / "tools"))
         if str(flag).strip() != "1":
+            _pickle_log(f"fail {task_id[-12:]} disabled (WORKER_NOTIFY_PICKLE!=1)")
             return False
         line = f"[DONE] {task_id[-12:]} rc={rc} {elapsed:.0f}s"
-        code = ("import sys,threading,os;sys.path.insert(0,sys.argv[1]);"
-                "threading.Timer(15,lambda:os._exit(0)).start();"
-                "import tg_pickle_direct as t;t._cua_type(sys.argv[2])")
-        runner([sys.executable, "-c", code, str(ROOT / "tools"), line],
+        code = ("import sys,threading,os,time,traceback;sys.path.insert(0,sys.argv[1]);"
+                "lp,tid=sys.argv[3],sys.argv[4]\n"
+                "def w(m):\n"
+                "    open(lp,'a',encoding='utf-8').write(time.strftime('[%Y-%m-%d %H:%M:%S] ')+'[pickle-notify] '+m+'\\n')\n"
+                "threading.Timer(15,lambda:(w('fail '+tid+' timeout15s'),os._exit(0))).start()\n"
+                "try:\n"
+                "    import tg_pickle_direct as t\n"
+                "    r=t._cua_type(sys.argv[2])\n"
+                "    w(('ok ' if r else 'fail enter-not-pressed ')+tid)\n"
+                "except BaseException as e:\n"
+                "    w('fail '+tid+' '+type(e).__name__+': '+str(e)[:150].replace(chr(10),' '))\n"
+                "os._exit(0)\n")
+        runner([sys.executable, "-c", code, str(ROOT / "tools"), line, str(LOG_DIR / "worker.log"), task_id[-12:]],
                env={**os.environ, "WORKER_PICKLE_CHILD": "1"}, cwd=str(ROOT),
                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                creationflags=NOWIN)
+        _pickle_log(f"spawned {task_id[-12:]}")
         return True
-    except Exception:
+    except Exception as e:
+        _pickle_log(f"fail {task_id[-12:]} spawn {type(e).__name__}: {str(e)[:150]}")
         return False
 
 

@@ -1,0 +1,4 @@
+# route: claude
+# title: [삭제 실패] naver_blog_delete_224531936749 rc=1 원인 확인 및 수정 # lane: side
+
+주열님이 텔레그램 삭제 버튼을 눌렀으나 "단계=failed rc=1"로 끝남(23:44경). 1) naver_blog_delete_224531936749 (및 224531676289 실행 기록 있으면 같이) run.json, stdout/stderr에서 정확한 rc=1 실패 원인 1줄 확인 2) 코드 버그면 즉시 수정 + pytest 통과 확인(실제 삭제 실행은 절대 하지 말 것). 완료 후 보고.
