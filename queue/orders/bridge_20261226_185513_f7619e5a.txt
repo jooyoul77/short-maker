@@ -1,0 +1,11 @@
+# route: claude
+# title: S10+ Wi-Fi adb 경로 탐색 + 뮤즈 --live 1회 테스트
+
+[최우선] [작업] S10+ Wi-Fi adb(192.168.219.119:5555) 연결 확인 및 Test/ai_warroom/muse_adb_bridge.py --live 1회 테스트
+
+규칙:
+1) 워커 셸 PATH에 adb.exe가 없을 수 있으니 디스크에서 직접 탐색하라(scrcpy 폴더, platform-tools, LocalAppData/Android, C:/tools, D:/tools 등). 찾은 절대경로로 실행하라.
+2) adb connect 192.168.219.119:5555 후 devices 연결 상태 확인(끊겨 있으면 재시도 1회 후 정확히 보고).
+3) 연결되면 com.facebook.aura 포그라운드 확인 후 Test/ai_warroom/muse_adb_bridge.py 로 테스트 1회 실행(--live, 질문: "테스트 수신 확인 1줄만 답해줘").
+4) 성공/실패 이유(한글 입력/ADBKeyBoard 필요 여부 등 포함)와 캡처/응답 요약을 텔레그램 OPS 토픽으로 발송하라.
+주의: S10+ 네이버페이 앱 실행 금지, 비밀값 출력 금지.
