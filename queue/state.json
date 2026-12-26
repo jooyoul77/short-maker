@@ -27801,8 +27801,8 @@
         "owner": "joo:23824:2026-12-26T12:22:49",
         "pid": 23824,
         "acquired_at": "2026-12-26 12:56:37",
-        "expires_at": "2026-12-26 13:06:52",
-        "renewed_at": "2026-12-26 12:56:52"
+        "expires_at": "2026-12-26 13:10:07",
+        "renewed_at": "2026-12-26 13:00:07"
       },
       "created_at": "2026-12-26 12:56:26",
       "updated_at": "2026-12-26 12:56:37",
@@ -27823,6 +27823,22 @@
       "created_at": "2026-12-26 12:59:33",
       "updated_at": "2026-12-26 12:59:33",
       "pending_since": "2026-12-26 12:59:33",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_5922d9f02a97ec37": {
+      "name": "claude_task_chat_8084029871.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-26 13:02:27",
+      "updated_at": "2026-12-26 13:02:27",
+      "pending_since": "2026-12-26 13:02:27",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
