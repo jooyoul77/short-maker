@@ -1,0 +1,4 @@
+# route: claude
+# title: [메모] cinematic-city-blender 참고 레퍼런스 저장 # lane: side
+
+주열님 메모 요청. docs/notes/blender_reference_backlog.md 파일(없으면 생성, 있으면 하단 추가)에 아래 내용만 깔끔히 저장(코드 수정·클론 금지): - Prithvi-Web/cinematic-city-blender (MIT, 2026-12-16, https://github.com/Prithvi-Web/cinematic-city-blender) - 외부 에셋 0개, 49개 재질·35개 옥상 소품·15챕터 가이드·cinematic-blender-shots 스킬 포함 (macOS/Blender 5.3 기준이므로 Windows에서는 기법 선별 이식 권장) - 핵심 이식 후보 3종: Ch5 부품별 미세 색 랜덤화, Ch9 안개·빛줄기 렌더 후처리(노이즈 0·고속), Ch10 타일별 실제 픽셀 검수 QA.
