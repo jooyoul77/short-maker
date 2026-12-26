@@ -1,0 +1,4 @@
+# route: claude
+# title: [뮤즈 업그레이드] ask_full() 원문 100% 복사 회수 구현 + 실전 검증 # lane: side
+
+주열님 지시("해줘"). Test/ai_warroom/muse_adb_bridge.py에 ask_full() 추가: 마지막 뮤즈 답장 말풍선 0.9초 길게 누르기 -> 복사(또는 공유) -> PC로 100% 마크다운 원문 회수(안드로이드10+ 클립보드 제약 감안해 AdbKeyboard/공유파일/입력창 붙여넣기(전송 금지) 중 실제로 전체 길이가 100% 보존되는 방법 채택). 실패 시에만 기존 스크롤 덤프로 fallback. 실전 검증: 지금 S10+ 화면에 남아 있는 방금 3종 풀세트 답장으로 1회 테스트(새 질문 전송 금지, 입력창에 붙였으면 비울 것) -> docs/blog_drafts/muse_test_footwarmer_bundle_full.md 저장 -> 기존 muse_test_footwarmer_bundle.md(3,301자)와 글자 수/마크다운 표 보존 비교 -> 텔레그램 166번(TG_TOPIC_WARROOM)에 요약 말고 원문 전문(4,000자 단위 분할) 발송. pytest 통과 확인.
