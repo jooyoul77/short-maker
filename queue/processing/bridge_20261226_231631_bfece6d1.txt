@@ -1,0 +1,4 @@
+# route: claude
+# title: [해시 갱신+버튼] v3 초안 해시 갱신 및 새 확인 버튼 1건 발송 # lane: side
+
+6af5a56e에서 category_no: 11로 초안을 고쳐서 "산출물이 큐 등록 후 변경됨"으로 정상 거부됨. 1) 기존 naver_blog_20261226_naver_footwarmer_v3_draft의 옛 큐 항목/approval/claim(tg_callbacks.json)을 백업·정리하고, 최신 파일 해시로 새 큐 항목을 등록(또는 새 ID naver_blog_20261226_naver_footwarmer_v4_draft) 2) qa_naver_blog PASS 확인 후 새 텔레그램 확인 버튼 1건만 발송. 실제 공개 실행은 하지 말 것.

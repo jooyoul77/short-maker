@@ -2,10 +2,10 @@
  "schema": "approval_v1",
  "id": "naver_blog_20261226_naver_footwarmer_v3_draft",
  "owner": "ohjooyoul",
- "approved_at": "2026-12-26T23:08:03",
+ "approved_at": "2026-12-26T23:16:08",
  "ttl_hours": 24,
  "entry_digest": "eded4d56a288ce9bf8168c15935f618cda32406a7fc3270a32e72b80beee5775",
- "approval_sha256": "b069be6940f205774e51985885e76ebd6e18a42e36b413b6f275edab1151645a",
+ "approval_sha256": "2082a226dcc5829dda7db6806d521f9214e9f6a20e7263ce6b3d9b55647c68ff",
  "via": "telegram",
  "tg_user_id": "5050522870"
 }

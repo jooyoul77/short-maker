@@ -2031,7 +2031,39 @@ def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None 
                                    "CLAUDE_BRIDGE_LIGHT_MODEL" if light or lane == "light" else "CLAUDE_BRIDGE_MODEL", "sonnet"))
     except Exception:
         pass
+    if result.get("executed"):
+        _notify_pickle(f.stem, result.get("rc"), time.time() - t0)
     return ok
+
+
+def _notify_pickle(task_id: str, rc, elapsed: float, runner=subprocess.Popen) -> bool:
+    """WORKER_NOTIFY_PICKLE=1(os.environ 또는 studio/.env)일 때 피클 창에 1줄 알림. 절대 예외를 내지 않는다.
+    분리 자식 프로세스로 보내고(워커 비차단, 15초 후 자체 종료), WORKER_PICKLE_CHILD 로 재귀를 막는다."""
+    try:
+        if os.environ.get("WORKER_PICKLE_CHILD"):
+            return False
+        flag = os.environ.get("WORKER_NOTIFY_PICKLE")
+        if flag is None:
+            sys.path.insert(0, str(ROOT / "tools"))
+            try:
+                import tg_pickle_direct as _tpd
+                flag = _tpd._env().get("WORKER_NOTIFY_PICKLE", "")
+            finally:
+                if str(ROOT / "tools") in sys.path:
+                    sys.path.remove(str(ROOT / "tools"))
+        if str(flag).strip() != "1":
+            return False
+        line = f"[DONE] {task_id[-12:]} rc={rc} {elapsed:.0f}s"
+        code = ("import sys,threading,os;sys.path.insert(0,sys.argv[1]);"
+                "threading.Timer(15,lambda:os._exit(0)).start();"
+                "import tg_pickle_direct as t;t._cua_type(sys.argv[2])")
+        runner([sys.executable, "-c", code, str(ROOT / "tools"), line],
+               env={**os.environ, "WORKER_PICKLE_CHILD": "1"}, cwd=str(ROOT),
+               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+               creationflags=NOWIN)
+        return True
+    except Exception:
+        return False
 
 
 def _process_task_impl(q: Path, f: Path, fh, light: bool = False, result: dict | None = None, lane: str = "heavy") -> bool:
