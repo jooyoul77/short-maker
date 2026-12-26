@@ -1,0 +1,4 @@
+# route: claude
+# title: [포인트 실행] G마켓 라벨 수정 + 옥션·알라딘 이벤트 URL 확보 및 4곳 출석 점검 # lane: side
+
+주열님이 G마켓·옥션·알라딘 다시 로그인 완료함. 1) Test/gui_agent_v1/skills/attendance_sites_click.json의 gmarket_label을 실제 버튼 텍스트 "출첵하고캐시받기"(띄어쓰기 없음)로 수정 2) 9222 OFF 메인 크롬(--new-window)에서 4곳(G마켓 /n/smilehome, 옥션 출석 이벤트 페이지 탐색, 알라딘 출석 이벤트 페이지 탐색, 롯데칠성몰 /daily-check)을 확인해 로그인 상태 유지 확인 및 출석 1회 테스트(캡차/2FA 시 재시도 0회 즉시 정지) 3) 옥션·알라딘의 정확한 출석 이벤트 URL을 스킬 JSON에 기록. 9222 전용 크롬(PID 30004)·네이버페이 앱·쇼핑라이브는 절대 건드리지 말 것.

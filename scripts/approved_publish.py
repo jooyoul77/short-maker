@@ -297,7 +297,9 @@ def front_matter(path: Path) -> dict:
             if m:
                 out[m.group(1)] = m.group(2).strip().strip('"')
     if "title" not in out:
-        m = re.search(r"(?m)^#\s+(.+)$", text)
+        # front matter 안의 `# 주석` 줄을 제목으로 잡지 않도록 본문(--- 뒤)에서만 찾는다
+        body_start = text.find("\n---", 4) + 4 if text.startswith("---") and text.find("\n---", 4) > 0 else 0
+        m = re.search(r"(?m)^#\s+(.+)$", text[body_start:])
         if m:
             out["title"] = m.group(1).strip()
     return out
