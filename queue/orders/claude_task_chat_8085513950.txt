@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #8085513950에서 접수)
+
+[`tg_status.py` 항목별 접수 시각+종료 예상 시각 표시 + `/status` 2회차 무응답 1줄 점검] # lane: side
+
+- **주열님 지시**: `"큐에 들어간시간 종료 예상시간도 가능한가? 각 작업별"`
+- **요청 (최소 수정 · `0토큰` · 기존 테스트 유지)**:
+  1. `tools/tg_status.py`의 대기 큐 각 줄에 **`접수 HH:MM → 예상 ~HH:MM (예상 N분)`** 형태로 표시 (접수 시각은 주문 파일 `st_mtime`, 종료 예상은 누적 `t` 그대로 사용!).
+  2. 참고: `telegram_bridge.py`에서 주열님이 **`/status`**를 두 번째 쳤을 때 응답이 안 오고 **`[dry-run] topic=preview tag=[텔레그램 검수] len=7`**만 찍혔음 → `/status` 명령어 매칭 조건(`strip()`, `@bot` 접미사, `thread_id` 조건 등) 1줄만 점검해 보고해 주세요!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
