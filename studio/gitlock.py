@@ -87,3 +87,50 @@ def push_lock(root=None, timeout: float = 180.0):
         if fh:
             fh.close()
         tlock.release()
+
+
+# ── .git/index.lock 안전 정리 + 1회 재시도 (poll·스냅샷 커밋 충돌 방지) ──
+STALE_LOCK_SEC = 60
+
+
+def git_running() -> bool:
+    """git.exe 프로세스가 하나라도 살아 있으면 True. 확인 불가면 True(삭제 쪽을 막는 안전 방향)."""
+    import subprocess
+    try:
+        if os.name == "nt":
+            out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq git.exe", "/NH", "/FO", "CSV"],
+                                 capture_output=True, text=True, timeout=10).stdout
+            return "git.exe" in out.lower()
+        return subprocess.run(["pgrep", "-x", "git"], capture_output=True, timeout=10).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return True
+
+
+def clear_stale_index_lock(repo, max_age: float = STALE_LOCK_SEC, running=None, now=None) -> str:
+    """git.exe 가 없고 max_age 초 넘은 .git/index.lock 만 삭제. 반환: 'none'|'young'|'git_running'|'removed'|'error:<사유>'."""
+    lock = Path(repo) / ".git" / "index.lock"
+    if not lock.exists():
+        return "none"
+    try:
+        age = (time.time() if now is None else now) - lock.stat().st_mtime
+        if age < max_age:
+            return "young"
+        if (running or git_running)():
+            return "git_running"
+        lock.unlink()
+        return "removed"
+    except OSError as e:
+        return f"error:{lock}: {type(e).__name__}: {e}"
+
+
+def run_git(args, repo, timeout: int = 90, runner=None):
+    """git 을 실행하되 index.lock 오류면 죽은 락을 정리한 뒤 1회만 재시도. 반환 (rc, 출력)."""
+    import subprocess
+    run = runner or (lambda a: subprocess.run(["git", *a], cwd=str(repo), capture_output=True, timeout=timeout))
+    for attempt in (0, 1):
+        r = run(list(args))
+        out = (r.stdout + r.stderr).decode("utf-8", "replace") if isinstance(r.stdout, bytes) else f"{r.stdout}{r.stderr}"
+        if r.returncode == 0 or attempt == 1 or "index.lock" not in out:
+            return r.returncode, out
+        if clear_stale_index_lock(repo) != "removed":
+            return r.returncode, out

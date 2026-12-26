@@ -2212,13 +2212,21 @@ def imported_by_store(f: Path) -> bool:
         return False
 
 
+def git_sync_enabled() -> bool:
+    """WORKER_GIT_SYNC=1 일 때만 poll 이 원격 git 을 건드린다(기본 0)."""
+    return os.environ.get("WORKER_GIT_SYNC", "0").strip() == "1"
+
+
 def run_store(a, q: Path | None, fh) -> int:
     """#190: GitHub 단일 큐 루프."""
     from studio.queue.heartbeat import Heartbeat
     from studio.queue.runner import StoreRunner
     from studio.queue.store import GitQueueStore
     hb = Heartbeat(LOG_DIR / "heartbeat.json", mirror=(q / "rendered") if q else None)
-    store = GitQueueStore(log=lambda m: log(m, fh), local_dir=LOG_DIR)
+    # poll 은 로컬 큐 스캔·등록만(목표 <2초). 원격 git pull/push 는 WORKER_GIT_SYNC=1 일 때만 켜진다(백업은 tools/git_backup_push.py 05:00).
+    store = GitQueueStore(git=None if git_sync_enabled() else False, log=lambda m: log(m, fh), local_dir=LOG_DIR)
+    if not git_sync_enabled():
+        log("[queue] WORKER_GIT_SYNC=0 -> poll 에서 원격 git 호출 안 함(로컬 전용)", fh)
     run = StoreRunner(sys.modules[__name__], store, hb, q, fh, a.bridge, local_dir=LOG_DIR)
     log("단일 큐(git-store) 켜짐: 저장소 queue/ (60s 마다 확인)", fh)
     if not a.once:

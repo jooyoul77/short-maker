@@ -1,9 +1,11 @@
-"""미니 브리지 API — 화이트리스트 4개만. 127.0.0.1 바인딩 전용(외부 노출은 tailscale funnel).
+"""미니 브리지 API — 화이트리스트 동작만(임의 셸 없음). 127.0.0.1 바인딩 전용(외부 노출은 tailscale funnel).
 
 GET /status · GET /orders · GET /logs?lines=30 · POST /restart · POST /enqueue
 - POST /enqueue {target:'claude'|'local', title, body(1~8000자)} → queue/orders/bridge_YYYYMMDD_HHMMSS_해시.txt (자동 파일명만)
 - 모든 요청 Bearer 토큰 필수(BRIDGE_API_TOKEN, 환경변수 또는 studio/.env). 미설정/불일치 = 401.
-- 임의 셸 실행·프로세스 kill 없음. /restart 는 플래그 파일 생성만(워커가 유휴 때 스스로 재시작).
+GET /done · GET /done/<파일>?tail=80 · POST /ops/{hold-pending,kill-git-sync,clear-index-lock,restart-bridge,restart-mini-bridge,set-env-flag}
+  → tools/ops_hub.py (감사 로그 logs/ops_hub.log). 종료 대상은 github_chat_worker·고아 git.exe 로 고정, 임의 PID/명령 입력 없음.
+- 임의 셸 실행 없음. /restart 는 플래그 파일 생성만(워커가 유휴 때 스스로 재시작).
 - 비밀값은 응답·로그에 내지 않는다(키=값 형태 마스킹).
 실행: python tools/mini_bridge_api.py [--port 8788]
 """
@@ -18,7 +20,11 @@ import re
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
+
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ops_hub  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 HOST = "127.0.0.1"
@@ -79,7 +85,11 @@ def get_status(root: Path) -> dict:
                 out[Path(name).stem] = {"error": "unreadable"}
     for d in ("processing", "orders"):
         p = root / "queue" / d
-        out[f"{d}_count"] = sum(1 for f in p.iterdir() if f.is_file()) if p.is_dir() else 0
+        try:
+            out[f"{d}_count"] = sum(1 for f in p.iterdir() if f.is_file()) if p.is_dir() else 0
+        except OSError as e:  # 권한 거부 등은 숨기지 않고 정확한 경로·오류를 첫 키로 노출
+            out = {"error": f"{type(e).__name__}: {p}: {e}", **out}
+            out[f"{d}_count"] = None
     out["restart_pending"] = restart_flag(root).exists()
     return out
 
@@ -87,10 +97,13 @@ def get_status(root: Path) -> dict:
 def get_orders(root: Path) -> dict:
     d = root / "queue" / "orders"
     items = []
-    if d.is_dir():
-        for f in sorted(d.iterdir()):
-            if f.is_file():
-                items.append({"name": f.name, "last_modified": _iso(f.stat().st_mtime)})
+    try:
+        if d.is_dir():
+            for f in sorted(d.iterdir()):
+                if f.is_file():
+                    items.append({"name": f.name, "last_modified": _iso(f.stat().st_mtime)})
+    except OSError as e:
+        return {"error": f"{type(e).__name__}: {d}: {e}", "count": len(items), "orders": items}
     return {"count": len(items), "orders": items}
 
 
@@ -190,6 +203,33 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return hmac.compare_digest(h[7:].strip().encode(), self.token.encode())
 
+    def _body_json(self):
+        try:
+            n = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return None
+        if n <= 0 or n > MAX_REQ_BYTES:
+            return None
+        try:
+            return json.loads(self.rfile.read(n).decode("utf-8"))
+        except ValueError:
+            return None
+
+    def _ops(self, name: str):
+        r = self.root
+        simple = {"hold-pending": ops_hub.hold_pending, "kill-git-sync": ops_hub.kill_git_sync,
+                  "clear-index-lock": ops_hub.clear_index_lock, "restart-bridge": ops_hub.restart_bridge,
+                  "restart-mini-bridge": ops_hub.restart_mini_bridge}
+        if name in simple:
+            return self._send(200, simple[name](r))
+        if name == "set-env-flag":
+            data = self._body_json()
+            if not isinstance(data, dict):
+                return self._send(400, {"error": "invalid json"})
+            code, out = ops_hub.set_env_flag(r, data.get("key"), data.get("value"))
+            return self._send(code, out)
+        return self._send(404, {"error": "not found"})
+
     def _handle(self, method: str):
         if not self._authed():
             return self._send(401, {"error": "unauthorized"})
@@ -205,6 +245,17 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError:
                     n = 30
                 return self._send(200, get_logs(self.root, n))
+            if method == "GET" and u.path == "/done":
+                return self._send(200, ops_hub.get_done(self.root))
+            if method == "GET" and u.path.startswith("/done/"):
+                try:
+                    tail = int(parse_qs(u.query).get("tail", ["80"])[0])
+                except ValueError:
+                    tail = 80
+                code, out = ops_hub.get_done_file(self.root, unquote(u.path[len("/done/"):]), tail)
+                return self._send(code, out)
+            if method == "POST" and u.path.startswith("/ops/"):
+                return self._ops(u.path[len("/ops/"):])
             if method == "POST" and u.path == "/enqueue":
                 try:
                     n = int(self.headers.get("Content-Length", "0"))
@@ -248,7 +299,7 @@ def main():
     if not load_token():
         print("경고: BRIDGE_API_TOKEN 미설정 — 모든 요청이 401 로 거부됩니다.")
     srv = make_server(a.port)
-    print(f"mini_bridge_api: http://{HOST}:{a.port} (화이트리스트 4개)")
+    print(f"mini_bridge_api: http://{HOST}:{a.port} (화이트리스트)")
     srv.serve_forever()
 
 
