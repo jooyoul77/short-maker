@@ -1,0 +1,10 @@
+# 작업 (GitHub 채팅방 댓글 #8086800313에서 접수)
+
+[`muse_adb_bridge.py` `uiautomator dump` XML 파싱 1줄 수정 + `--live` 1회 재실행] # lane: side
+
+- **배경**: `#8086748883` (`[3/3]`) — `S10+` 연결 OK · 뮤즈 포그라운드 정상인데 **`UI 덤프 파싱 실패(syntax error line1 col0)`**으로 정지!
+- **요청 (최소 수정)**:
+  1. `uiautomator dump` 결과 문자열에서 **`<?xml` 또는 `<hierarchy` 이전 잡텍스트(에러/경고 라인)를 잘라낸 뒤** 파싱하도록 방어 코드 추가 (또는 `adb shell uiautomator dump /sdcard/ui.xml && adb shell cat /sdcard/ui.xml` 사용) + 유닛 테스트 1개 추가.
+  2. 수정 통과 시 **영어 핑 1회 `--live` 스모크** 재실행 → 성공/수신 텍스트/스크린샷 `TG_TOPIC_PREVIEW` 3줄 보고!
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
