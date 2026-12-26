@@ -1,0 +1,12 @@
+# 작업 (GitHub 채팅방 댓글 #8085157204에서 접수)
+
+[명확화 · 최우선] `#8085115463` **추상 테마 X → 우리 저장소 실제 컴포넌트별 "CNN 9:16 풀기능 HTML 카탈로그" (`Test/style_atlas_50/index.html`)** # lane: side
+
+- **주열님 정확한 의도**: `"CNN 스타일로 각 오픈소스별 작업을 해서 html로 제품별 기능을 다써서 보여줬으면해.."`
+- **절대 원칙**:
+  1. **가짜/추상 이름 말고 `docs/reports/news_tech_inventory_20261226.md`의 실제 부품명·파일명 그대로!** (예: `C01 ECharts v2 (echarts_v2.py)` · `C02 변형 차트 5종 SVG` · `C03 ArticleHighlight.tsx` · `C04 MarkerSwipe.tsx` · `C05 TimelinePanel.tsx` · `C06 CompareTable.tsx` · `C07 SplitCompare.tsx` · `C08 Diagram.tsx` · `C09 NewsStatRow.tsx` · `C10 GraphLine.tsx` · `C11 before_after.py PIP` · `C12 kinetic_subs.py` · `C13 highlight.py 숫자 강조` · `C14 EconStage3D.tsx` · `C15 OSM 여의도 3D` 등 **실제 보유 시각 부품 전원 ~40~50장!**)
+  2. **모든 카드는 같은 CNN 9:16 방송 프레임**(`상단 속보 배지 + 메인 영역 + 하단 티커`) 안에 넣고, **그 부품이 가진 기능(예: 형광펜 긋기, 막대·도넛·게이지, 타임라인 핀, A vs B 분할, 어절 팝업, 카운트업, SVG 곡선 드로잉 등)을 실제로 다 움직이게 `HTML/CSS/SVG/JS`로 구현!**
+  3. **`Remotion`/Blender 재렌더 0회!** (이미 저장된 PNG/JPG 에셋이 있으면 `<img>`로 재사용, 없으면 HTML/SVG/CSS로 충실 재현 + 카드 모서리에 `사용 파일: ...` / `미구현/기존 에셋 재사용` 솔직 표기.)
+  4. **상단 필터(`전체 / 차트 / 모션·자막 / 레이아웃 / 3D·실사 / 미사용 TOP5`) + `▶ 전체 다시 재생` + 클릭 확대 + `★ 좋아요` 선택 + 로컬 경로 & `style_atlas_cnn_grid.jpg` 캡처를 `TG_TOPIC_PREVIEW` 발송!**
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
