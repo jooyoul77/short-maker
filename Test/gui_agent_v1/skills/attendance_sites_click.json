@@ -17,7 +17,8 @@
   "lotte_win": "칠성몰"
  },
  "login": "네이버 간편로그인(옥션=매일 플러스 퀴즈, 알라딘=매일매일 램프데이). 롯데칠성몰은 네이버→L.POINT 본인인증 필요 시 보류",
- "safety": "메인 크롬 9222 OFF 유지(--force-renderer-accessibility). 로그인/캡차/L.POINT 인증 만나면 재시도 0회, TG_TOPIC_PUBLISH 알림 후 정지",
+ "login_policy": "주열님 허용(2026-12-26): 로그인 화면에 네이버 간편로그인 버튼이 있고 네이버 세션이 이미 유지 중이면 그 버튼으로 진행. 비밀번호 직접 입력·2FA·캡차·본인인증이 뜨면 우회·재시도 0회 정지 후 TG_TOPIC_OPS 로 '어느 사이트가 인증 대기인지' 보고",
+ "safety": "메인 크롬 9222 OFF 유지(--force-renderer-accessibility). 로그인(비밀번호)/캡차/2FA/L.POINT 인증 만나면 재시도 0회, TG_TOPIC_OPS 알림 후 정지",
  "click_earn_sources": {
   "naverpay_click": [
    "https://www.dogdrip.net/hotdeal",
