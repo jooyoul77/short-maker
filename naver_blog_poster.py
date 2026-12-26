@@ -230,8 +230,9 @@ def validate_post(post: dict) -> list[str]:
                 errs.append(f"지원하지 않는 이미지 형식: {p.name}")
     if len(post["tags"]) > TAG_MAX:
         errs.append(f"태그가 {TAG_MAX}개 초과")
-    if post["mode"] and post["mode"] not in ("draft", "publish"):
-        errs.append(f"mode 는 draft/publish 만 가능: {post['mode']}")
+    # safe = approved_publish QA 의 콘텐츠 안전 표식(쿠팡 직링크 0). 발행 모드는 CLI(--publish/--draft)가 정한다.
+    if post["mode"] and post["mode"] not in ("draft", "publish", "safe"):
+        errs.append(f"mode 는 draft/publish/safe 만 가능: {post['mode']}")
     return errs
 
 
