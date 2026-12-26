@@ -29,6 +29,7 @@ import shutil
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -93,6 +94,34 @@ IMG_PH_RE = re.compile(r"^\s*\{\{\s*img\s*:\s*(\d+)\s*\}\}\s*$")
 LINK_PH_RE = re.compile(r"^\s*\{\{\s*link\s*:\s*(https?://\S+?)\s*\}\}\s*$")   # Phase 65: 링크 카드
 
 
+HASHTAG_LINE_RE = re.compile(r"^\s*(#[^\s#]+\s*)+$")
+AFF_HOSTS = ("link.coupang.com", "coupa.ng")
+DISCLOSURE = "쿠팡 파트너스"
+
+
+def is_affiliate_link(url: str) -> bool:
+    u = urllib.parse.urlparse(url)
+    return (u.netloc or "").lower() in AFF_HOSTS and len(u.path.strip("/")) > 3 and "REPLACE" not in url.upper()
+
+
+def asset_errors(post: dict, blocks: list | None = None) -> list[str]:
+    """사진 ≥1 · 쿠팡 파트너스 단축링크 ≥1 · 태그 ≥1 · 카테고리 (224531676289 사고 재발 방지, 발행 전 검사)."""
+    blocks = build_blocks(post) if blocks is None else blocks
+    errs = []
+    if not any(k == "image" for k, _ in blocks):
+        errs.append("QA FAIL: 사진 0개 (머리말 images + {{img:0}} 또는 ![](경로))")
+    aff = [v for k, v in blocks if k == "link" and is_affiliate_link(v)]
+    if not aff:
+        errs.append("QA FAIL: 쿠팡 파트너스 단축링크(link.coupang.com) 0개 ({{link:URL}} 줄)")
+    elif not any(k == "text" and DISCLOSURE in v for k, v in blocks):
+        errs.append("QA FAIL: 링크가 있는데 대가성 문구(쿠팡 파트너스 활동의 일환…) 없음")
+    if not post.get("tags"):
+        errs.append("QA FAIL: 태그 0개 (머리말 tags 또는 본문 끝 #해시태그 줄)")
+    if not (post.get("category") or post.get("category_no")):
+        errs.append("QA FAIL: 카테고리 미지정 (머리말 category / category_no)")
+    return errs
+
+
 def _split_list(v) -> list[str]:
     if v is None:
         return []
@@ -154,12 +183,19 @@ def load_post(path: Path) -> dict:
     data = {KEY_ALIAS.get(k, k): v for k, v in data.items()}
     if isinstance(data.get("body"), list):
         data["body"] = "\n".join(map(str, data["body"]))
+    tags = [t.lstrip("#") for t in _split_list(data.get("tags"))]
+    if not tags:                                   # 머리말 tags 가 없으면 본문 끝 `#해시태그` 줄에서 뽑는다
+        body_lines = [x for x in str(data.get("body") or "").split("\n") if x.strip() and not x.strip().startswith("<!--")]
+        for ln in reversed(body_lines):
+            if HASHTAG_LINE_RE.match(ln):
+                tags = re.findall(r"#([^\s#]+)", ln)
+            break
     return {
         "title": str(data.get("title") or "").strip(),
         "category": str(data.get("category") or "").strip(),
         "body": str(data.get("body") or "").strip("\n"),
         "images": _split_list(data.get("images")),
-        "tags": [t.lstrip("#") for t in _split_list(data.get("tags"))],
+        "tags": tags,
         "mode": str(data.get("mode") or "").strip().lower(),
         "category_no": str(data.get("category_no") or "").strip(),
         "base_dir": str(path.resolve().parent),
@@ -230,6 +266,7 @@ def validate_post(post: dict) -> list[str]:
                 errs.append(f"지원하지 않는 이미지 형식: {p.name}")
     if len(post["tags"]) > TAG_MAX:
         errs.append(f"태그가 {TAG_MAX}개 초과")
+    errs += asset_errors(post, blocks)
     # safe = approved_publish QA 의 콘텐츠 안전 표식(쿠팡 직링크 0). 발행 모드는 CLI(--publish/--draft)가 정한다.
     if post["mode"] and post["mode"] not in ("draft", "publish", "safe"):
         errs.append(f"mode 는 draft/publish/safe 만 가능: {post['mode']}")
@@ -710,9 +747,11 @@ def publish(page, fr, post: dict, attempts: int = 3, schedule: datetime | None =
                                      "div[class*='layer_popup'] button:has-text('발행')"], timeout=8.0)
         if confirm is None:
             raise PostError("발행 확인 버튼을 찾지 못함")
+        if post["category"] and not cat_ok:
+            raise PostError("카테고리를 고르지 못함 → 발행하지 않음")
+        if post["tags"] and n_tags == 0:
+            raise PostError("태그를 입력하지 못함 → 발행하지 않음")
         if schedule:
-            if post["category"] and not cat_ok:
-                raise PostError("카테고리를 고르지 못함 → 예약하지 않음")
             set_schedule(fr, schedule)
             shot(page, "schedule_layer")
         confirm.click()
@@ -1097,12 +1136,12 @@ def _blog_anti_ai_warn(rep: dict, post: dict, mode: str) -> None:
 
 def content_gate(rep: dict, post: dict) -> list[str]:
     """발행 전 QA — 이미지·링크·태그가 하나라도 0이면 사유를 돌려준다(224531676289 사고 재발 방지).
-    shortcut: safe 모드(쿠팡 직링크 0 정책)는 링크 검사 제외, 정책이 바뀌면 같이 고친다."""
+    safe 모드도 예외 없음(주열님 2026-12-26: 이미지·쿠팡 링크·태그 ≥1)."""
     errs = []
     if (rep.get("images_inserted") or 0) < 1:
         errs.append("QA FAIL: 삽입된 이미지 0개 (images_inserted=0)")
     lk = rep.get("links") or {}
-    if post.get("mode") != "safe" and (lk.get("cards", 0) + lk.get("text_only", 0)) < 1:
+    if (lk.get("cards", 0) + lk.get("text_only", 0)) < 1:
         errs.append("QA FAIL: 쿠팡 링크 0개 (links=0)")
     if len(post.get("tags") or []) < 1:
         errs.append("QA FAIL: 태그 0개 (tags=0)")
@@ -1136,7 +1175,7 @@ def run_one(pw, profile: Path, post: dict | None, mode: str, headless: bool,
             rep["images_inserted"] = fill_post(page, fr, post)
             rep["links"] = post.get("_links")
             rep["layout"] = editor_layout(fr)
-            qa_errs = content_gate(rep, post) if mode != "draft" else []
+            qa_errs = content_gate(rep, post)
             if qa_errs:
                 rep.update(ok=False, status="qa_fail", error="; ".join(qa_errs))
                 log(rep["error"])

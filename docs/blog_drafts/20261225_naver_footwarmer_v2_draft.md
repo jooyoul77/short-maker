@@ -5,7 +5,12 @@ status: confirmed_ready   # 미발행. 큐 등록만, 발행은 승인 후
 version: v2 (부의남자 5단 서사 + 3단 공략 통합)
 supersedes: 20261225_naver_footwarmer_draft.md
 product_no: 8422871636
-coupang_direct_links: 0
+category: 리빙픽
+tags: [발난로, 파티션히터, 사무실월동템, 책상밑난방, 접이식발난로]
+images:
+  - assets/footwarmer_mid.png   # 쿠팡 파트너스 수집(중간급 상품 썸네일 492px)
+# 쿠팡 파트너스 단축링크(link.coupang.com/a/...)는 파트너스 패널에서 생성 후 아래 {{link:...}} 줄에 넣는다(미삽입 시 QA 가 막음)
+coupang_direct_links: 1
 youtube_short: PD4WWj0PZyQ   # 오늘의 리빙픽 쇼츠 (본문엔 URL 없이 검색어로만 안내)
 created: 2026-12-25
 ---
@@ -23,6 +28,12 @@ created: 2026-12-25
 | 가정용 전기히터 | 1,500W | 12kWh | 약 4만 원대 |
 
 ※ 가정: kWh당 약 180원 고정, 누진·기본요금 제외, 계속 최대 출력으로 켠 최대치 계산. 실제로는 온도 조절로 더 낮게 나오고 요금제에 따라 달라요. 체감용 숫자입니다.
+
+이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
+
+{{img:0}}
+
+{{link:https://link.coupang.com/a/REPLACE_ME}}
 
 ## 이 제품, 이런 점이 좋아요
 
