@@ -1,0 +1,9 @@
+# 작업 (GitHub 채팅방 댓글 #8079824432에서 접수)
+
+[AI 단톡방 실행] # lane: side — `Test/ai_warroom/warroom.py serve` 백그라운드 기동 및 URL 확인
+
+- 주열님 요청: **"네"** (PC / `TailRemote`에서 직접 열어 보고 테스트하실 예정)
+- **`127.0.0.1` 로컬 전용**으로 기동 (외부 포트 개방 금지)
+- 기동 후 실제 **접속 URL(포트 포함)**과 **프로세스 생존 확인(`HTTP 200`)** 결과만 2줄로 짧게 보고해 주세요.
+
+완료하면 결과 요약을 `python scripts/github_chat_worker.py --say "요약"` 으로 채팅방에 남긴다.
