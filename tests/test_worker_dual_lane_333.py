@@ -346,3 +346,12 @@ def test_three_side_tasks_hold_slots_concurrently():
     ts = [threading.Thread(target=job) for _ in range(3)]
     [t.start() for t in ts]; [t.join() for t in ts]
     assert peak[0] == 3
+
+
+def test_lane_header_after_bridge_route_title_lines():
+    """mini_bridge_api /enqueue 형식: '# route:' 다음 '# title: ... # lane: side'."""
+    d = "# route: claude\n# title: [진단+수정] 렌더 점검 # lane: side\n\n본문 studio/worker.py 렌더\n".encode("utf-8")
+    assert worker.lane_of("bridge_20261226_203952_cbd2e08d.txt", d) == "side"
+    d2 = b"# route: claude\n# title: x # lane: code\n\nbody\n"
+    assert worker.lane_of("bridge_x.txt", d2) == "code"
+    assert worker.lane_of("bridge_x.txt", b"# route: claude\n# title: x\n\nbody\n") == "heavy"

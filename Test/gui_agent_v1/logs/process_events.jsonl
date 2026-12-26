@@ -154,3 +154,7 @@
 {"ts": "2026-12-26T13:22:24", "domain": "gui_infra", "event": "site_skipped", "skill": "attendance_sites_click", "site": "auction", "step": 10, "error": "StepFailed: title wait timeout, last='8개월 만에 풀려날 뻔했다…한국 영사 서명 1장에 3년 갇힌 여자 - YouTube - Chrome'", "notify": "TG_TOPIC_PUBLISH", "tokens": 0}
 {"ts": "2026-12-26T13:22:24", "domain": "gui_infra", "event": "step_ok", "skill": "attendance_sites_click", "step": 18, "op": "open_url", "result": {}}
 {"ts": "2026-12-26T19:31:38", "domain": "gui_infra", "event": "dry_run", "skill": "attendance_sites_click", "tokens": 0}
+{"ts": "2026-12-26T20:46:40", "event": "terminal_cmd", "cmd": "/py -m studio.ref_batch --dry-run", "exit_code": 0, "elapsed_s": 0.0, "status": "ok", "reason": "ok", "key_lines": [], "tokens": 0}
+{"ts": "2026-12-26T20:46:40", "event": "terminal_cmd", "cmd": "/py -m studio.ref_batch --dry-run", "exit_code": 2, "elapsed_s": 0.0, "status": "fail", "reason": "unknown", "key_lines": ["boom"], "tokens": 0}
+{"ts": "2026-12-26T20:46:40", "event": "terminal_cmd", "cmd": "/py -m studio.ref_batch --dry-run", "exit_code": -1, "elapsed_s": 0.0, "status": "fail", "reason": "timeout", "key_lines": [], "tokens": 0}
+{"ts": "2026-12-26T20:46:40", "event": "terminal_cmd", "cmd": "/py -m studio.ref_batch --dry-run", "exit_code": 127, "elapsed_s": 0.0, "status": "fail", "reason": "unknown", "key_lines": ["nope"], "tokens": 0}

@@ -1,0 +1,9 @@
+# route: claude
+# title: [최종 1줄] 동시 병렬 git 스냅샷 커밋 직렬화 락 적용 # lane: side
+
+[최종 1줄 수리] 방금 20:48:20 # lane: side 5건 동시 투입 -> 20:48:28 4건 이상이 진짜 동시에 진입 성공함! 다만 똑같은 밀리초에 `(1) git 스냅샷 커밋` 을 동시에 호출하면서 `.git/index.lock` 충돌로 5건 모두 실패함.
+
+요구 (최소 수정):
+1) studio/worker.py 의 `(1) git 스냅샷 커밋` (및 worker 내 다른 git add/commit 호출부) 를 공용 threading.Lock 또는 studio/gitlock.py 의 run_git/락으로 감싸 직렬화하라.
+2) 이 락은 **스냅샷 커밋 0.5초 구간만** 잡고 `claude -p` 본 실행은 락 밖에서 동시 병렬 실행되게 보장하라.
+3) pytest (동시 4스레드 스냅샷 시뮬레이션 포함) 통과 + 재기동 필요 여부 보고.

@@ -1,0 +1,4 @@
+# route: claude
+# title: [찐병렬5-5] 25초 대기 # lane: side
+
+[찐병렬5 5] 파일 수정 없이 PowerShell sleep 25초 후 PARALLEL_OK_5 출력. # lane: side
