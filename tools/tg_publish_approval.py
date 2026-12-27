@@ -27,7 +27,7 @@ import tg_topic_router as tr  # noqa: E402
 import approved_publish as ap  # noqa: E402
 
 STATE = ap.BASE / "tg_callbacks.json"
-DONE_STAGES = ("unlisted_done", "public_done", "published", "synced", "verified", "deleted")
+DONE_STAGES = ("unlisted_done", "public_done", "published", "synced", "verified", "deleted", "updated", "taken_down")
 ACTS = {"ok": "승인 발행", "urg": "긴급배포", "hold": "보류"}
 
 

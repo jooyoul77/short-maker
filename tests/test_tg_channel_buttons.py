@@ -1,0 +1,55 @@
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+import approved_publish as ap  # noqa: E402
+
+MAP = {"naver_blog_update": ("naver_blog", "update"), "blogger_update": ("blogger", "update"),
+       "blogger_delete": ("blogger", "delete"), "naver_clip_delete": ("naver_clip", "delete"),
+       "youtube_takedown": ("youtube", "delete")}
+
+
+def _enq(kind, tmp_path, title="제목"):
+    return ap.enqueue(kind, post_id="123456", expected_title=title, spec={"title": "n"}, queue_dir=tmp_path)
+
+
+@pytest.mark.parametrize("kind", list(MAP))
+def test_kind_maps_to_channel_ops_with_confirm_title(kind, tmp_path, monkeypatch):
+    monkeypatch.setattr(ap, "RUNS", tmp_path / "r")
+    e, problems = _enq(kind, tmp_path)
+    assert not problems and kind in ap.KINDS
+    seen = {}
+
+    def fake(ch, act, pl, ct, dry_run=True, mode="draft"):
+        seen.update(ch=ch, act=act, ct=ct, dry=dry_run, pl=pl)
+        return {"ok": True, "state": "done"}
+    rec = ap.exec_channel(e, dispatch=fake, runs_dir=tmp_path / "r")
+    assert (seen["ch"], seen["act"]) == MAP[kind] and seen["ct"] == "제목" and seen["dry"] is False
+    assert rec["stage"] in ("updated", "deleted", "taken_down")
+    assert ("spec" in seen["pl"]) == (MAP[kind][1] == "update")
+
+
+def test_confirm_title_required_and_blank_rejected(tmp_path):
+    for kind in MAP:
+        assert _enq(kind, tmp_path, title="  ")[0] is None
+    from tools import channel_ops
+    out = channel_ops.dispatch("blogger", "delete", {"post_id": "1"}, " 앞공백", dry_run=True)
+    assert out["state"] == "blocked"
+    assert channel_ops.dispatch("youtube", "delete", {"post_id": "x"}, "", dry_run=True)["state"] == "blocked"
+
+
+def test_unsupported_clip_delete_fails_not_done(tmp_path):
+    e, _ = _enq("naver_clip_delete", tmp_path)
+    from tools import channel_ops
+    rec = ap.exec_channel(e, dispatch=channel_ops.dispatch, runs_dir=tmp_path / "r")
+    assert rec["stage"] == "failed"
+
+
+def test_legacy_naver_delete_unchanged(tmp_path):
+    e, p = ap.enqueue("naver_blog_delete", post_id="123456", expected_title="t", queue_dir=tmp_path)
+    assert not p and e["kind"] == "naver_blog_delete"
+    assert ap.plan_lines(e)[0].startswith("[계획] 네이버 블로그 글 삭제")

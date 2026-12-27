@@ -37,7 +37,12 @@ if str(ROOT) not in sys.path:
 
 BASE = ROOT / "state" / "approved_publish"
 QUEUE, APPROVALS, RUNS = BASE / "queue", BASE / "approvals", BASE / "runs"
-KINDS = ("econ_youtube", "livingpick_youtube", "blogger", "littly_edit", "naver_blog", "naver_blog_delete")
+KINDS = ("econ_youtube", "livingpick_youtube", "blogger", "littly_edit", "naver_blog", "naver_blog_delete",
+         "naver_blog_update", "blogger_update", "blogger_delete", "naver_clip_delete", "youtube_takedown")
+# 4채널 수정·삭제 1탭 버튼 — tools/channel_ops.dispatch(confirm_title 가드) 직통. kind -> (channel, action, 완료 stage)
+CH_KINDS = {"naver_blog_update": ("naver_blog", "update", "updated"), "blogger_update": ("blogger", "update", "updated"),
+            "blogger_delete": ("blogger", "delete", "deleted"), "naver_clip_delete": ("naver_clip", "delete", "deleted"),
+            "youtube_takedown": ("youtube", "delete", "taken_down")}
 YT_KINDS = ("econ_youtube", "livingpick_youtube")
 ALLOWED_OWNERS = ("ohjooyoul", "주열")
 TTL_HOURS = 24
@@ -312,7 +317,7 @@ def make_id(kind: str, key: str) -> str:
 
 
 def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=None, slot=None, day=None,
-            number=None, price=None, image_file=None, source=None, draft=None, title=None, post_id=None, expected_title=None,
+            number=None, price=None, image_file=None, source=None, draft=None, title=None, post_id=None, expected_title=None, spec=None,
             jitter=None, audio=None, queue_dir: Path | None = None) -> tuple[dict | None, list[str]]:
     qd = queue_dir or QUEUE
     if kind not in KINDS:
@@ -332,6 +337,19 @@ def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=N
             return None, problems
         entry = {"schema": "approved_publish_v1", "id": make_id(kind, pid), "kind": kind, "post_id": pid,
                  "expected_title": et, "title": et,
+                 "qa": {"qa_pass": True, "problems": [], "checked_at": now().strftime(FMT)}}
+    elif kind in CH_KINDS:
+        pid, et = str(post_id or "").strip(), str(expected_title or "").strip()
+        if not pid:
+            problems.append("post_id 필요")
+        if not et:
+            problems.append("expected_title 필요(confirm_title 가드)")
+        if CH_KINDS[kind][1] == "update" and not isinstance(spec, (dict, str)):
+            problems.append("update 는 spec(dict 또는 파일 경로) 필요")
+        if problems:
+            return None, problems
+        entry = {"schema": "approved_publish_v1", "id": make_id(kind, pid), "kind": kind, "post_id": pid,
+                 "expected_title": et, "title": et, "spec": spec,
                  "qa": {"qa_pass": True, "problems": [], "checked_at": now().strftime(FMT)}}
     elif kind == "naver_blog":
         d = Path(draft or "")
@@ -453,7 +471,7 @@ def verify(entry: dict, *, approvals_dir: Path | None = None, at: datetime | Non
     files = ([("video", "video_sha256"), ("meta", "meta_sha256")] if entry["kind"] in YT_KINDS
              else [("image_file", "image_sha256")] if entry["kind"] == "littly_edit"
              else [("draft", "draft_sha256")] if entry["kind"] == "naver_blog"
-             else [] if entry["kind"] == "naver_blog_delete"
+             else [] if entry["kind"] == "naver_blog_delete" or entry["kind"] in CH_KINDS
              else [("manuscript_html", "html_sha256"), ("manuscript_md", "md_sha256")])
     for f, hk in files:
         p = Path(entry[f])
@@ -468,9 +486,11 @@ def verify(entry: dict, *, approvals_dir: Path | None = None, at: datetime | Non
         why.append("큐 등록 시 QA PASS 가 아님")
     if entry["kind"] == "naver_blog_delete" and not (entry.get("post_id") and entry.get("expected_title")):
         why.append("naver_blog_delete 는 post_id 와 expected_title 이 필요")
+    if entry["kind"] in CH_KINDS and not (entry.get("post_id") and entry.get("expected_title")):
+        why.append(f"{entry['kind']} 는 post_id 와 expected_title 이 필요")
     if entry["kind"] == "littly_edit" and not (entry.get("require_image") and int(entry.get("price") or 0) > 0):
         why.append("littly_edit 는 가격>0 과 require_image 가 필요")
-    if recheck_qa and not why and entry["kind"] not in ("littly_edit", "naver_blog_delete"):
+    if recheck_qa and not why and entry["kind"] not in ("littly_edit", "naver_blog_delete", *CH_KINDS):
         if entry["kind"] in YT_KINDS:
             q = qa_video(Path(entry["video"]), jitter=jitter, audio=audio)
         elif entry["kind"] == "naver_blog":
@@ -676,7 +696,31 @@ def exec_naver_delete(entry: dict, *, runner=run_hidden, runs_dir=None, sleep=ti
     return rec
 
 
+def exec_channel(entry: dict, *, dispatch=None, runs_dir=None) -> dict:
+    """수정·삭제 1탭 — channel_ops.dispatch(dry_run=False). confirm_title=expected_title(불일치·공백이면 거부)."""
+    ch, action, done = CH_KINDS[entry["kind"]]
+    rec = read_json(run_path(entry["id"], runs_dir), {}) or {}
+    if rec.get("stage") == done:
+        return {**rec, "note": "이미 처리됨"}
+    if dispatch is None:
+        from tools import channel_ops
+        dispatch = channel_ops.dispatch
+    payload = {"post_id": entry["post_id"]} | ({"spec": entry["spec"]} if action == "update" else {})
+    out = dispatch(ch, action, payload, entry["expected_title"], dry_run=False)
+    ok = bool(out.get("ok")) and out.get("state") not in ("unsupported", "blocked", "failed")
+    rec = {"id": entry["id"], "stage": done if ok else "failed", "rc": 0 if ok else 1, "at": now().strftime(FMT)}
+    if out.get("url"):
+        rec["url"] = out["url"]
+    if not ok:
+        rec["error_tail"] = str(out.get("error") or out.get("stderr_tail") or out.get("state") or "")[-800:]
+    write_json(run_path(entry["id"], runs_dir), rec)
+    return rec
+
+
 def plan_lines(entry: dict) -> list[str]:
+    if entry["kind"] in CH_KINDS:
+        ch, action, _ = CH_KINDS[entry["kind"]]
+        return [f"[계획] {ch} {action} {entry['post_id']} — 제목 '{entry['expected_title'][:50]}' 일치 시에만"]
     if entry["kind"] == "naver_blog_delete":
         return [f"[계획] 네이버 블로그 글 삭제 {entry['post_id']} — 제목 '{entry['expected_title'][:50]}' 일치 시에만"]
     if entry["kind"] == "naver_blog":
@@ -705,6 +749,7 @@ def exec_entry(e: dict) -> dict:
     return (exec_econ(e) if e["kind"] in YT_KINDS else exec_littly(e) if e["kind"] == "littly_edit"
             else exec_naver(e) if e["kind"] == "naver_blog"
             else exec_naver_delete(e) if e["kind"] == "naver_blog_delete"
+            else exec_channel(e) if e["kind"] in CH_KINDS
             else exec_blogger(e))
 
 
@@ -779,12 +824,20 @@ def cmd_approve(args) -> int:
     return EXIT_OK
 
 
+def _load_spec(v):
+    if not v:
+        return None
+    p = Path(v)
+    return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else v
+
+
 def cmd_enqueue(args) -> int:
     e, problems = enqueue(args.kind, video=args.video, meta=args.meta, manuscript_dir=args.manuscript_dir,
                           playlist=args.playlist, slot=args.slot, day=args.day, number=args.number,
                           price=args.price, image_file=args.image_file, source=args.source,
                           draft=args.draft, title=args.title,
-                          post_id=args.post_id, expected_title=args.expected_title)
+                          post_id=args.post_id, expected_title=args.expected_title,
+                          spec=_load_spec(args.spec))
     if problems:
         print("큐 등록 거부:")
         for p in problems:
@@ -818,6 +871,7 @@ def main(argv=None) -> int:
     e.add_argument("--title", help="naver_blog: 제목(생략 시 초안 '# 제목')")
     e.add_argument("--post-id", help="naver_blog_delete: 삭제할 글 번호(logNo)")
     e.add_argument("--expected-title", help="naver_blog_delete: 이 제목이 일치할 때만 삭제")
+    e.add_argument("--spec", help="*_update: 수정 spec JSON 파일 경로")
     e.add_argument("--number", type=int, help="littly_edit: 상품 번호")
     e.add_argument("--price", type=int, help="littly_edit: 실측 판매가")
     e.add_argument("--image-file", help="littly_edit: 썸네일 파일(require-image)")
