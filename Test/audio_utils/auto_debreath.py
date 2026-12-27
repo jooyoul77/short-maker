@@ -1,10 +1,9 @@
 """auto_debreath — VoxCPM2 TTS 의 '하' 숨소리를 자동으로 완전 무음 처리하는 공통 필터.
 
 방법: faster-whisper word_timestamps 로 실제 발화 단어 구간만 남기고
-  1) 단어 사이 간격 >=180ms 의 비단어 구간(앞뒤 25ms 보호)
-  2) 맨 앞(0 ~ 첫 단어-30ms), 맨 뒤(끝 단어+50ms ~ 끝)
-  3) 줄(구절) 시작 단어 앞 0~450ms 중 발화 피크 대비 -16dB 이하의 약한 숨
-을 -inf(0 샘플)로 만든다. 경계는 15ms 페이드. 리포트 JSON 에 removed_count/removed_sec/segments.
+  1) 단어 사이 간격 >=220ms 의 비단어 구간(앞뒤 50ms 보호)
+  2) 맨 앞(0 ~ 첫 단어-50ms), 맨 뒤(끝 단어+80ms ~ 끝)
+을 -inf(0 샘플)로 만든다. 경계는 20ms 페이드. (-16dB 줄앞 제거는 폐기) 리포트 JSON 에 removed_count/removed_sec/segments.
 
 CLI: python auto_debreath.py in.(wav|mp3) out.(wav|mp3) [--report r.json] [--model small]
 """
@@ -14,11 +13,11 @@ from pathlib import Path
 import numpy as np
 
 SR_WORK = 48000
-GAP_MIN = 0.180
-GUARD = 0.025
-FADE = 0.015
-HEAD_PAD = 0.030
-TAIL_PAD = 0.050
+GAP_MIN = 0.220
+GUARD = 0.050
+FADE = 0.020
+HEAD_PAD = 0.050
+TAIL_PAD = 0.080
 ONSET_WINDOW = 0.450
 ONSET_DB = -16.0
 BREATH_TOKENS = {"하", "흐", "후", "허", "헉", "핫", "하아", "흐음"}
@@ -150,7 +149,8 @@ def auto_debreath(src: str | Path, dst: str | Path, report: str | Path | None = 
         total = len(x) / sr
         if words is None:
             words = transcribe_words(wav, model_size)
-        segs = merge(plan_word_segments(words, total) + plan_onset_segments(x, sr, words))
+        # 안전모드: -16dB 줄앞 onset 제거 규칙 비활성(첫자음 깎임 방지). plan_onset_segments 는 미사용.
+        segs = merge(plan_word_segments(words, total))
         y = apply_silence(x, sr, segs)
         out_wav = Path(td) / "out.wav"
         write_wav(out_wav, y, sr)
