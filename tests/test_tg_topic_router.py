@@ -93,9 +93,10 @@ def test_direct_pickle_prefix_dedup_and_publish_blocked(monkeypatch, tmp_path):
     assert pd.send("preview", "OK", 5, t, dp) == "dup"
     assert pd.send("chat", "hi", 6, t, dp) == "sent"
     assert pd.send("publish", "승인해", 7, t, dp) == "skip"
-    assert got == ["[TG_PREVIEW] OK", "[TG_CHAT] hi"]
+    assert pd.send("warroom", "yo", 9, t, dp) == "sent"
+    assert got == ["[검수미리보기] OK", "[작업보고] hi", "[AI편집국] yo"]
     monkeypatch.setenv("TG_PICKLE_DIRECT", "0")
-    assert pd.send("chat", "x", 8, t, dp) == "dryrun" and len(got) == 2
+    assert pd.send("chat", "x", 8, t, dp) == "dryrun" and len(got) == 3
 
 
 def test_direct_failure_does_not_break_handler(monkeypatch):

@@ -34714,6 +34714,28 @@
       "result": null,
       "source": "github",
       "archived_at": null
+    },
+    "qk_4bab13d105f5ae43": {
+      "name": "claude_task_tg_410932437.txt",
+      "kind": "task",
+      "state": "processing",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": {
+        "owner": "joo:31000:2026-12-28T00:09:41",
+        "pid": 31000,
+        "acquired_at": "2026-12-28 00:09:48",
+        "expires_at": "2026-12-28 00:19:48",
+        "renewed_at": "2026-12-28 00:09:48"
+      },
+      "created_at": "2026-12-28 00:09:41",
+      "updated_at": "2026-12-28 00:09:48",
+      "pending_since": "2026-12-28 00:09:41",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {

@@ -142,7 +142,7 @@ def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.s
         if PICKLE_MENTION.search(text) or PICKLE_SHORT.match(text):  # @피클·"ㅍ " → 피클 창 직통(chat 접두어), 편집국 라운드 없음
             body = PICKLE_SHORT.sub("", PICKLE_MENTION.sub("", text)).strip(" ,:") or text
             if update_id is not None:
-                direct("chat", body, int(update_id))
+                direct("warroom", body, int(update_id))
             return "pickle"
         if tm.is_muse(text):  # @뮤즈 멘션 → S10+ 뮤즈 ADB 브릿지, [뮤즈] 회신
             muse(text, reply, update_id)
