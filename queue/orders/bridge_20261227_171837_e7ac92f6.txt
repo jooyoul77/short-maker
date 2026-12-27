@@ -1,0 +1,13 @@
+# route: claude
+# title: 유튜브 A안 프로필 업로드
+
+# lane: side
+# route: claude
+# title: 유튜브 infra-tech-kr 기술노트 프로필 사진(A안) 업로드
+# nonce: 20261227-1719-yt-avatar-a-live
+직통 `/upload`로 **`D:\shorts_preview\inbox\infra_tech_kr_avatar_a.png`** (618,617바이트)가 이미 집 PC에 저장돼 있습니다.
+
+작업 (다른 채널 `오늘의 리빙픽`·`숫자로 읽는 세상`·`Cozy Block Lofi` 절대 수정 금지):
+1) 크롬 프로필 `"주열"` YouTube Studio에서 **`infra-tech-kr 기술노트` (`@shortfunny-e5p`, `UCmWbRj6…`)** 채널의 **맞춤설정 → 프로필 → 사진 변경**으로 **`D:\shorts_preview\inbox\infra_tech_kr_avatar_a.png`**를 업로드하고 저장/게시하세요.
+2) 실제 채널 페이지에서 기본 `"S"` 대신 새 A안 아이콘이 반영됐는지 확인해 4줄 이내로 보고해 주세요. (로그인/2차 인증/캡차 시 즉시 중단 후 보고)
+

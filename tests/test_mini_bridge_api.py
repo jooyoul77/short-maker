@@ -133,3 +133,14 @@ def test_upload(tmp_path, monkeypatch):
         assert _post(base + "/upload", {"filename": "b.png", "content_b64": "!!"})[0] == 400
     finally:
         srv.shutdown()
+
+
+def test_enqueue_lane_side_header_recognized(tmp_path):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from studio import worker
+    code, out = api.post_enqueue(tmp_path, {"target": "claude", "title": "t", "body": "x", "lane": "side"})
+    assert code == 200
+    data = (tmp_path / "queue" / "orders" / out["file"]).read_bytes()
+    assert data.startswith(b"# route: claude\n# lane: side\n")
+    assert worker.lane_of(out["file"], data) == "side"
+    assert api.post_enqueue(tmp_path, {"target": "claude", "title": "t", "body": "x", "lane": "zzz"})[0] == 400

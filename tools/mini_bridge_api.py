@@ -174,7 +174,12 @@ def post_enqueue(root: Path, data) -> tuple[int, dict]:
     d = root / "queue" / "orders"
     d.mkdir(parents=True, exist_ok=True)
     dest = d / name  # 이름은 서버가 만든 고정 패턴 — 사용자 입력은 내용에만 들어간다
-    text = f"# route: {ENQUEUE_TARGETS[target]}\n# title: {title}\n\n{body}\n"
+    lane = data.get("lane")
+    if lane is not None and lane not in ("side", "code", "gpu"):
+        return 400, {"error": "invalid lane"}
+    # worker.LANE_HEADER_RE 는 route 줄 바로 다음 줄만 본다 → lane 줄을 route 직후 첫 줄에 넣는다
+    lane_line = f"# lane: {lane}\n" if lane else ""
+    text = f"# route: {ENQUEUE_TARGETS[target]}\n{lane_line}# title: {title}\n\n{body}\n"
     with dest.open("x", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
     return 200, {"ok": True, "file": name, "target": target}
