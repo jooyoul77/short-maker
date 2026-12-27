@@ -1,0 +1,15 @@
+# route: claude
+# lane: side
+# title: 블로거 기존글 유튜브유도 수정
+
+# route: claude
+# title: 구글 블로거 기존 글(5-ai.html) 네이버 스타일+유튜브 유도 문구로 v2 수정판 작성·업데이트
+# nonce: 20261227-1732-blogger-5ai-v2-update
+사용자가 방금 공개된 구글 블로거 글(`https://infra-tech-kr.blogspot.com/2026/12/5-ai.html`, 제목: `무료 깃허브 툴 5개, AI 작업에 바로 쓰는 것만 골랐습니다`)을 **네이버 블로그 스타일 + `infra-tech-kr 기술노트` 유튜브 유도 문구**가 들어가게 바로 수정해 달라고 지시했습니다.
+
+작업 (진행 중인 다른 작업 비간섭):
+1) `docs/blog_drafts/20261227_blogger_gh_hot5.html`을 기반으로 **`20261227_blogger_gh_hot5_v2.html`**을 작성하세요:
+   - 친근한 도입 + 각 툴 핵심 요약 강화 + 깔끔한 비교 표 유지
+   - 상단·하단에 **`infra-tech-kr 기술노트` 유튜브 채널(`https://www.youtube.com/@shortfunny-e5p`)** 바로가기 박스 추가: *"직접 설치하고 돌려 본 실행 테스트 영상은 곧 유튜브 채널에도 올라갑니다. 영상으로 먼저 보고 싶으시면 구독·저장해 두세요!"* (없는 영상 URL 창작 금지!)
+2) 기존 `blog_auto/publish_blogger.py`(또는 Playwright Blogger 에디터)로 **이미 올라간 `5-ai.html` 글을 새 글 중복 생성 없이 수정 업데이트**하세요. (에디터 수정이 불가하면 억지로 새 글 올리지 말고 즉시 `수정 불가 사유` 보고!)
+3) 완료 후 `실제 수정 반영 여부`, `URL`, `새 글 중복 생성 0건 확인`을 4줄 이내로 간결히 보고해 주세요.
