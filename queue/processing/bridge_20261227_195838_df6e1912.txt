@@ -1,0 +1,18 @@
+# route: claude
+# lane: side
+# title: validate_post() 검증 + dec31 v2 버튼 발송
+
+# route: claude
+# title: safe 모드 validate_post() 직접 검증 + 새 v2 1탭 버튼 발송
+# nonce: 20261227-1958-dec31-v2-button
+직전 `59323038`에서 `naver_blog_poster.py` `asset_errors()` safe 모드 수정과 관련 테스트 **18/18 PASS**가 끝났습니다. (`--dry-run` CLI만 안전 훅에 막혔음.)
+
+작업:
+1) CLI `--dry-run` 대신 **파이썬 함수 호출(`validate_post` / `asset_errors`)로 직접** `docs/blog_drafts/20261227_naver_info_dec31_final.md`를 검증해 `errors == []` PASS 여부를 확인하세요. (외부 접속·브라우저 실행 없음.)
+   - **추가 확인**: `mode == "safe"` 수정이 실제로 반영돼 있는지(`asset_errors` 해당 줄)도 1줄 확인.
+2) PASS이면 새 ID `naver_blog_20261227_naver_info_dec31_final_v2`로 `naver_blog` 1탭 큐 항목을 등록(실제 제목 그대로, `enqueued_at` 수정 금지, `sha256` 일치, 이미지 4개 존재 확인)하고 텔레그램 `TG_TOPIC_PUBLISH`에 **1회만** 버튼을 발송하세요.
+3) 완료 시 `asset_errors 수정 확인 / validate_post 결과 / 새 ID / 이미지 4개 / 버튼 발송 ok 여부`만 5줄로 간결히 보고하세요.
+
+절대 조건:
+- 외부 블로그 직접 실행·CLI `--dry-run` 재시도 금지.
+- `224531936749` 건드리지 말 것.

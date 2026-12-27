@@ -39,11 +39,14 @@ def test_disclosure_required(tmp_path):
     assert any("대가성" in e for e in p.validate_post(post))
 
 
-def test_gate_applies_in_safe_mode():
+def test_gate_safe_mode_allows_zero_link_but_normal_blocks():
     rep = {"images_inserted": 1, "links": {"cards": 0, "text_only": 0}}
-    assert any("링크" in e for e in p.content_gate(rep, {"mode": "safe", "tags": ["a"]}))
+    assert p.content_gate(rep, {"mode": "safe", "tags": ["a"]}) == []
+    assert any("링크" in e for e in p.content_gate(rep, {"mode": "normal", "tags": ["a"]}))
+    assert any("이미지" in e for e in p.content_gate({"links": {}}, {"mode": "safe", "tags": ["a"]}))
 
 
-def test_footwarmer_draft_blocked_until_real_short_link():
+def test_footwarmer_draft_has_real_short_link():
+    # 12-25 초안에 실제 단축링크가 들어간 뒤로는 링크·사진·태그·카테고리 오류가 없어야 한다
     errs = p.validate_post(p.load_post(DRAFT))
-    assert [e for e in errs if "단축링크" in e] and not [e for e in errs if "사진" in e or "태그" in e or "카테고리" in e]
+    assert not [e for e in errs if "QA FAIL" in e]

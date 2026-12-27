@@ -111,7 +111,10 @@ def asset_errors(post: dict, blocks: list | None = None) -> list[str]:
     if not any(k == "image" for k, _ in blocks):
         errs.append("QA FAIL: 사진 0개 (머리말 images + {{img:0}} 또는 ![](경로))")
     aff = [v for k, v in blocks if k == "link" and is_affiliate_link(v)]
-    if not aff:
+    # 2026-12-27 주열님 지시: 순수 정보글(safe)은 쿠팡 링크 0 허용 (링크·대가성 검사만 생략)
+    if post.get("mode") == "safe":
+        pass
+    elif not aff:
         errs.append("QA FAIL: 쿠팡 파트너스 단축링크(link.coupang.com) 0개 ({{link:URL}} 줄)")
     elif not any(k == "text" and DISCLOSURE in v for k, v in blocks):
         errs.append("QA FAIL: 링크가 있는데 대가성 문구(쿠팡 파트너스 활동의 일환…) 없음")
@@ -1162,12 +1165,12 @@ def _blog_anti_ai_warn(rep: dict, post: dict, mode: str) -> None:
 
 def content_gate(rep: dict, post: dict) -> list[str]:
     """발행 전 QA — 이미지·링크·태그가 하나라도 0이면 사유를 돌려준다(224531676289 사고 재발 방지).
-    safe 모드도 예외 없음(주열님 2026-12-26: 이미지·쿠팡 링크·태그 ≥1)."""
+    2026-12-27 주열님 지시: 순수 정보글(safe)은 쿠팡 링크 0 허용(이미지·태그 ≥1 은 유지)."""
     errs = []
     if (rep.get("images_inserted") or 0) < 1:
         errs.append("QA FAIL: 삽입된 이미지 0개 (images_inserted=0)")
     lk = rep.get("links") or {}
-    if (lk.get("cards", 0) + lk.get("text_only", 0)) < 1:
+    if post.get("mode") != "safe" and (lk.get("cards", 0) + lk.get("text_only", 0)) < 1:
         errs.append("QA FAIL: 쿠팡 링크 0개 (links=0)")
     if len(post.get("tags") or []) < 1:
         errs.append("QA FAIL: 태그 0개 (tags=0)")

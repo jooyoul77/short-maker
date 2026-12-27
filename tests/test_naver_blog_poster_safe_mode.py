@@ -20,5 +20,14 @@ def test_inline_comment_stripped_in_front_matter():
     assert meta["mode"] == "normal" and meta["images"] == ["a.png"] and meta["title"] == "제목 #1"
 
 
+def test_safe_mode_allows_zero_coupang_link():
+    blocks = [("image", "a.png"), ("text", "본문")]
+    base = {"tags": ["a"], "category": "c"}
+    assert p.asset_errors({**base, "mode": "safe"}, blocks) == []
+    assert any("쿠팡" in e for e in p.asset_errors({**base, "mode": "normal"}, blocks))
+    assert p.content_gate({"images_inserted": 1, "links": {}}, {**base, "mode": "safe"}) == []
+    assert p.content_gate({"images_inserted": 1, "links": {}}, {**base, "mode": "normal"})
+
+
 def test_unknown_mode_rejected():
     assert any("mode" in e for e in p.validate_post(_post("bogus")))
