@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: ⚙️ 운영 로그 순수 한글 작업명 전용 포맷으로 정리
+
+# route: claude
+# title: ⚙️ 운영 로그에서 영어 파일명/해시 완전 제거 → 순수 한글 작업명만 표시
+# nonce: 20261228-0040-clean-korean-ops-log
+주열님이 "`⚙️ 운영 로그`도 영어 파일명이 많아서 알아먹기 어렵다"고 짚으셨습니다!
+
+1) `studio/worker.py`의 `TG_TOPIC_OPS` 로그 포맷에서 `bridge_YYYYMMDD_HHMMSS_xxxxxxxx.txt` 같은 **파일명·해시·내부 경로 전부 제거**하고, 작업 헤더 `# title:`(없으면 본문 첫 한글 줄)의 **순수 한글 작업명만** 깔끔히 표시!
+   - 예) `▶ 시작: 구글 블로거 버튼 테스트 | 실행 2 · 대기 0`
+   - 예) `✅ 완료(33s): 네이버 클립 임시저장 | 실행 1 · 대기 0`
+   - 예) `❌ 실패(rc=1): 네이버 블로그 수정 | 실행 0 · 대기 0`
+2) `tests/test_smart_done_notify.py` 업데이트·통과 확인 + `POST /restart` 필요 여부 보고 (2줄 이내).

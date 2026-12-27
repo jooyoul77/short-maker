@@ -1,0 +1,19 @@
+# route: claude
+# lane: side
+# title: 텔레그램 버튼 메시지 한글 4줄 가독성 개선
+
+# route: claude
+# title: 텔레그램 버튼 메시지 가독성 개선 (채널명·작업종류·제목·공개여부 한글 표시)
+# nonce: 20261228-0038-readable-tg-buttons
+주열님이 "버튼이 뭐가 뭔지 모르겠다, **제목과 채널·작업 종류가 한눈에 구별되게** 보여 줘"라고 짚으셨습니다!
+
+1) `tools/tg_publish_approval.py`의 1탭 버튼 본문 포맷을 아래 **한글 4줄 고정**으로 개선 (영어 파일명/ID는 맨 아래 작게 1줄만!):
+   ```
+   <채널 이모지+한글명> · [<등록 / 수정 / 삭제 / 비공개전환>]
+   제목: <실제 제목 (title / expected_title)>
+   상태: <공개 / 임시저장 / 비공개>
+   ID: <짧은 post_id 또는 큐 ID>
+   ```
+   - 버튼 라벨도 채널+동작이 바로 보이게: 예) `✅ 수정 실행` / `🗑 삭제 실행` / `❌ 취소`
+2) 기존 테스트(`tests/test_tg_publish_approval.py`, `tests/test_tg_channel_buttons.py`) 통과 확인 + 브리지 재기동!
+3) 결과 **2줄 이내** 간결 보고.
