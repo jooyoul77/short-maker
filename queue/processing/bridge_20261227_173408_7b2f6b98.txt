@@ -1,0 +1,19 @@
+# route: claude
+# lane: side
+# title: 블로그 시스템 전반 리팩토링
+
+# route: claude
+# title: 블로그 시스템 전반 리팩토링(네이버+구글 블로거 수정·중복방지·테스트)
+# nonce: 20261227-1739-blog-refactor-v4
+주열님이 블로그 시스템 전반 대수술을 요청했습니다.
+오늘 실제 확인된 문제들:
+- 구글 블로거(`infra-tech-kr`): 자동 옵션이 `false`로 4일간 `dry` 정지, `tools/update_blogger_post.py` 파일 부재, 새 글 작성만 있고 기존 글 수정/중복 방지 부재.
+- 네이버 블로그: 중복 글(`224531936749` vs `224531945507`) RSS 동시 노출, 다이제스트 불일치, 표 PNG·카테고리 불일치(`리빙픽` 없음 → `11`).
+- 공통: 터미널 명령어 수동 실행 없이 6번 방 1탭 버튼으로 완결돼야 함.
+
+작업 (로컬 코드·단위 테스트·설계 문서만, 외부 접속 금지):
+1) `blog_auto/`, `tools/*blog*`, `docs/notes/infra_tech_kr_style.md` 현황을 표로 진단하세요.
+2) 기존 블로거 단발 스크립트(`tools/` 내 blogger 파일)를 참고해 기존 `postId`를 수정하는 `tools/update_blogger_post.py`(`--dry-run` 기본)와 단위 테스트를 실제로 작성하세요.
+3) 중복 제목/소스 키 감지 로직과 보고 전 파일 존재 확인(`os.path.exists`) 가드를 추가하고, 구글/네이버 수정·정리 버튼 연동 설계를 `docs/reports/blog_major_surgery_20261227.md`에 정리하세요.
+
+완료 후 실제 존재하는 변경 파일 + pytest 결과 + 남은 한계만 6줄 이내로 보고해 주세요.
