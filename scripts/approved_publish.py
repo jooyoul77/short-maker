@@ -604,13 +604,36 @@ def naver_cmd(entry: dict) -> list[str]:
     return [py(), str(ROOT / "naver_blog_poster.py"), "--post", entry["draft"], "--" + "publish"]
 
 
+def _last_json_line(text: str) -> dict:
+    for ln in reversed(text.strip().splitlines()):
+        ln = ln.strip()
+        if ln.startswith("{"):
+            try:
+                d = json.loads(ln)
+                return d if isinstance(d, dict) else {}
+            except ValueError:
+                continue
+    return {}
+
+
+def _verify_naver_result(result: dict) -> dict:
+    from Test.blog_ops.naver_post_verify import verify_post_result
+    return verify_post_result(result)
+
+
 def exec_naver(entry: dict, *, runner=run_hidden, runs_dir=None) -> dict:
     rec = read_json(run_path(entry["id"], runs_dir), {}) or {}
     if rec.get("stage") == "published":
         return {**rec, "note": "이미 발행됨"}
-    r = runner(naver_cmd(entry), cwd=str(ROOT), env=_env())
-    ok = r.returncode == 0
+    r = runner(naver_cmd(entry), cwd=str(ROOT), env=_env(), capture_output=True, text=True, encoding="utf-8", errors="replace")
+    res = _last_json_line(getattr(r, "stdout", "") or "")
+    v = _verify_naver_result({"url": res.get("url"), "rc": r.returncode})   # url:null 성공 오탐 차단
+    ok = v["ok"]
     rec = {"id": entry["id"], "stage": "published" if ok else "failed", "rc": r.returncode, "at": now().strftime(FMT)}
+    if ok:
+        rec["url"] = v["url"]
+    else:
+        rec["reason"] = v["reason"]
     write_json(run_path(entry["id"], runs_dir), rec)
     return rec
 

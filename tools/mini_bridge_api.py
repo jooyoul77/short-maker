@@ -1,6 +1,6 @@
 """미니 브리지 API — 화이트리스트 동작만(임의 셸 없음). 127.0.0.1 바인딩 전용(외부 노출은 tailscale funnel).
 
-GET /status · GET /orders · GET /logs?lines=30 · POST /restart · POST /enqueue
+GET /status · GET /orders · GET /logs?lines=30 · POST /restart · POST /enqueue · POST /fast-button(dry_run 기본 true)
 - POST /enqueue {target:'claude'|'local', title, body(1~8000자)} → queue/orders/bridge_YYYYMMDD_HHMMSS_해시.txt (자동 파일명만)
 - 모든 요청 Bearer 토큰 필수(BRIDGE_API_TOKEN, 환경변수 또는 studio/.env). 미설정/불일치 = 401.
 GET /done · GET /done/<파일>?tail=80 · POST /ops/{hold-pending,kill-git-sync,clear-index-lock,restart-bridge,restart-mini-bridge,set-env-flag}
@@ -254,6 +254,21 @@ def _express_runner(root: Path):
     return run
 
 
+def post_fast_button(raw: bytes, register=None) -> tuple[int, dict]:
+    """POST /fast-button {kind,item_id,meta?,dry_run?=true}. dry_run 기본 true(운영 큐·텔레그램 불변)."""
+    try:
+        d = json.loads(raw.decode("utf-8"))
+    except ValueError:
+        return 400, {"error": "invalid json"}
+    if not isinstance(d, dict) or not isinstance(d.get("kind"), str) or not isinstance(d.get("item_id"), str) \
+            or not isinstance(d.get("meta", {}), dict):
+        return 400, {"error": "kind/item_id(str)·meta(object) 필요"}
+    if register is None:
+        from Test.parallel_orch.fast_approval import register_and_send as register
+    out = register(d["kind"], d["item_id"], d.get("meta") or {}, dry_run=d.get("dry_run", True) is not False)
+    return 200, out
+
+
 class Handler(BaseHTTPRequestHandler):
     root: Path = ROOT
     token: str = ""
@@ -375,6 +390,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(code, _scrub(out))
             if method == "POST" and u.path == "/express":
                 code, out = express_api.post_express(self._raw_body(), _express_runner(self.root))
+                return self._send(code, _scrub(out))
+            if method == "POST" and u.path == "/fast-button":
+                code, out = post_fast_button(self._raw_body())
                 return self._send(code, _scrub(out))
             if method == "POST" and u.path == "/restart":
                 return self._send(200, post_restart(self.root))

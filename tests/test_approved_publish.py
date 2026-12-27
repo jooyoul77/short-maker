@@ -273,6 +273,7 @@ def test_naver_exec_runs_poster_once(env, tmp_path):
 
     class R:
         returncode = 0
+        stdout = '{"ok": true, "url": "https://blog.naver.com/x/224526309794"}'
 
     rec = ap.exec_naver(e, runner=lambda c, **k: calls.append(c) or R(), runs_dir=tmp_path / "rr")
     assert rec["stage"] == "published" and "naver_blog_poster.py" in calls[0][1]
@@ -363,3 +364,14 @@ def test_run_hidden_no_window_and_logs(tmp_path, monkeypatch):
     ap.run_hidden([sys.executable, "x_up.py"])
     assert seen["creationflags"] == (0x08000000 if sys.platform == "win32" else 0)
     assert any("hello" in f.read_text() for f in tmp_path.glob("*_x_up.log"))
+
+
+def test_naver_exec_url_null_is_failed(env, tmp_path):
+    e, _ = ap.enqueue("naver_blog", draft=_naver_draft(tmp_path))
+
+    class R:
+        returncode = 0
+        stdout = '{"ok": true, "url": null}'
+
+    rec = ap.exec_naver(e, runner=lambda c, **k: R(), runs_dir=tmp_path / "rr")
+    assert rec["stage"] == "failed" and rec["reason"] == "missing_url"

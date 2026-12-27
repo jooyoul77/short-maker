@@ -1,0 +1,15 @@
+# route: claude
+# lane: side
+# title: 큐 격리 수정 + mini_bridge 재기동 + /fast-button 실측
+
+# route: claude
+# title: 큐 오염 테스트 수정 + mini_bridge 재기동 + /fast-button 실측 + 빈칸 보고
+# nonce: 20261227-2205-fast-button-live-verify
+주열님이 "클로한테 전부 수정 및 실테스트도 수행할것"이라고 직접 지시하셨습니다. 아래 4가지를 한 번에 마무리하세요.
+
+1) **큐 오염 테스트 수정**: `test_naver_delete_retries...`가 실제 운영 큐 JSON(`naver_blog_delete_224531936749.json`)을 수정하지 않도록 `tmp_path` 격리 후 해당 테스트 파일 통과 확인 (`git status` 깨끗).
+2) **`exec_naver` 로그 보존 보완**: 직전 `6c628b54`에서 수정한 `exec_naver`가 출력을 직접 받을 때도 기존 로그 폴더에 파일 로그를 남기도록 보완 (테스트 통과).
+3) **`mini_bridge` 재기동 & 외부 실측**: 무창 `pythonw` 1쌍으로 재기동 후 외부 `https://joo.tail139389.ts.net/fast-button` (토큰 포함, `dry_run=true`) 실제 호출해서 HTTP 상태코드·`elapsed_ms` 측정 + `GET /runtime` `200 OK` 유지 확인.
+4) **빈칸 보고**: 크롬 UI 자동화 기준으로 `네이버 수정` · `구글 삭제` 구현 가능 여부와 예상 소요 시간 2줄 요약.
+
+조건: 실제 텔레그램 전송 금지(`dry_run=true`만), 실제 외부 블로그 변경·삭제 금지. 결과 **6줄 이내** 간결 보고.
