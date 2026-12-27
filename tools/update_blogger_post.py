@@ -45,7 +45,7 @@ def plan(post_id: str, title: str, html_body: str, *, rows: list[dict] | None = 
     return {"ok": True, "error": "", "post_id": pid, "edit_url": edit_url(pid), "title": title.strip(), "html_chars": len(html_body)}
 
 
-def _drive_update(page, post_id: str, title: str, html_body: str, label: str = "") -> dict:
+def _drive_update(page, post_id: str, title: str, html_body: str, label: str = "", allow_publish: bool = True) -> dict:
     """기존 글 편집 화면에서 제목·본문 교체 후 '업데이트'. publish_blogger 의 HTML 보기 전환 헬퍼를 재사용."""
     from blog_auto.publish_blogger import _cm_ready, is_login_screen
 
@@ -79,6 +79,9 @@ def _drive_update(page, post_id: str, title: str, html_body: str, label: str = "
                 lab.press("Enter")
             except Exception:
                 pass
+    if not allow_publish:                # 초안 안전모드: 게시·업데이트 버튼을 누르지 않고 자동저장만 기다린다
+        page.wait_for_timeout(6000)
+        return {"state": "updated", "url": page.url, "error": "", "draft": True}
     for name in ("업데이트", "게시"):     # 이미 올라간 글은 '업데이트', 초안 상태면 '게시'
         try:
             page.locator(f'[aria-label="{name}"]:visible').first.click(timeout=6000)
@@ -89,7 +92,7 @@ def _drive_update(page, post_id: str, title: str, html_body: str, label: str = "
     return {"state": "failed", "url": page.url, "error": "업데이트 버튼 없음"}
 
 
-def _real_driver(post_id: str, title: str, html_body: str, label: str) -> dict:
+def _real_driver(post_id: str, title: str, html_body: str, label: str, allow_publish: bool = True) -> dict:
     import naver_blog_poster as nb
 
     sp = nb._sync_playwright()
@@ -100,7 +103,7 @@ def _real_driver(post_id: str, title: str, html_body: str, label: str) -> dict:
         ctx, _ = nb.launch(pw, prof, False)
         try:
             page = ctx.pages[0] if ctx.pages else ctx.new_page()
-            return _drive_update(page, post_id, title, html_body, label)
+            return _drive_update(page, post_id, title, html_body, label, allow_publish)
         finally:
             ctx.close()
 

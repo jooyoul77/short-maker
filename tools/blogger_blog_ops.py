@@ -35,11 +35,14 @@ def create(spec: dict, dry_run: bool = True, *, driver=None, mode: str = "draft"
     return {**r, "dry_run": False, "mode": mode}
 
 
-def update(post_id: str, spec: dict, confirm_title: str, dry_run: bool = True, *, driver=None, rows=None) -> dict:
+def update(post_id: str, spec: dict, confirm_title: str, dry_run: bool = True, *, driver=None, rows=None,
+           mode: str = "live") -> dict:
     title, html_body, label = _spec(spec)
     if str(confirm_title or "").strip() != title:
         return {"state": "failed", "error": "confirm_title 이 새 제목과 다름", "dry_run": dry_run}
-    from tools.update_blogger_post import update_post
+    from tools.update_blogger_post import _real_driver, update_post
+    if mode == "draft" and driver is None:   # 초안은 게시 버튼을 절대 누르지 않는다
+        driver = lambda pid, t, h, lb: _real_driver(pid, t, h, lb, allow_publish=False)  # noqa: E731
     return update_post(post_id, title, html_body, apply=not dry_run, confirm=str(post_id).strip(),
                        label=label, driver=driver, rows=rows)
 

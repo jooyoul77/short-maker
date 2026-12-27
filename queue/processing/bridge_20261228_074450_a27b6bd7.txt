@@ -1,0 +1,19 @@
+# route: claude
+# lane: side
+# title: 유튜브·네이버 클립 [TEST] 1탭 버튼 등록
+
+# route: claude
+# title: 유튜브·네이버 클립 [TEST] 안전 1탭 버튼 큐 등록
+# nonce: 20261228-0745-1tap-yt-nc-test
+주열님 지시: 가드를 건드리지 말고 정식 텔레그램 1탭 버튼 경로(`scripts/approved_publish.py` + `TG_TOPIC_PUBLISH`)로 아래 `[TEST]` 안전 버튼들을 올려 주세요!
+
+1) **유튜브 (`youtube_visibility` + `youtube_delete`)**
+   - 대상: **오직 `[TEST] 유튜브 비공개 Lnq3p1DgXdc`** (`post_id: Lnq3p1DgXdc`, `expected_title: [TEST] 유튜브 비공개 Lnq3p1DgXdc`)
+   - `youtube_visibility`: `spec={"visibility":"unlisted"}` (테스트 전환용, `XCnKt1Sc3Ek` 절대 금지!)
+   - `youtube_delete`: `purge` 1탭 버튼 (`private` 상태+제목 일치 가드 포함)
+
+2) **네이버 클립 (`naver_clip_delete`)**
+   - 대상: **오직 기존 임시저장 `3091131`** (`post_id: 3091131`, draft 전용, 외부 오픈 0회!)
+
+3) **버튼 제목은 한글 4줄 포맷** (`채널 / 작업종류 / 대상제목 / 상태`)으로 `TG_TOPIC_PUBLISH`에 발송!
+4) `hard_rule_guard` 우회 금지. 결과는 `⚙️ 운영 로그`에만 요약 기록(`send_ok`, 각 버튼 ID) — **실패 시에만 알림!**
