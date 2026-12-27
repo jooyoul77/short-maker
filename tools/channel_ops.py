@@ -57,12 +57,38 @@ def _build_cmd(channel: str, action: str, payload: dict, mode: str = "draft") ->
         if spec.get("meta"):
             cmd += ["--meta", str(spec["meta"])]
         return cmd
+    if channel == "youtube" and action == "update":
+        cmd = ["-m", "youtube_uploader", "--update-meta", str(pid), "--confirm-title", str(payload.get("confirm_title", ""))]
+        if spec.get("channel"):
+            cmd += ["--channel", str(spec["channel"])]
+        if spec.get("title") is not None:
+            cmd += ["--new-title", str(spec["title"])]
+        if spec.get("description") is not None:
+            cmd += ["--new-desc", str(spec["description"])]
+        return cmd  # 공개 상태 플래그 없음(제목·설명만)
     if channel == "youtube" and action == "delete":
         return ["-m", "youtube_uploader", "--take-down", str(pid)]  # 삭제 아님, 비공개 전환
     return None
 
 
-SUPPORTED = {("create", "naver_clip"), ("create", "youtube"), ("delete", "youtube")}  # youtube delete = take-down(비공개 전환), 삭제 아님
+SUPPORTED = {("create", "naver_clip"), ("update", "naver_clip"), ("delete", "naver_clip"),
+             ("create", "youtube"), ("delete", "youtube"), ("update", "youtube")}  # youtube delete = take-down(비공개 전환), 삭제 아님
+
+
+def _clip_edit(action: str, payload: dict, confirm_title: str, page_fn=None) -> dict:
+    """네이버 클립 임시저장(draft) 수정·삭제. 제목 정확 일치 가드는 uploader 안에서 한 번 더 확인한다.
+    page_fn(fn)->dict 는 테스트용 주입점(기본=실브라우저)."""
+    from studio.uploaders import naver_clip_uploader as ncu
+    pid, spec = payload.get("post_id"), payload.get("spec") or {}
+    try:
+        ncu.draft_id_of(pid)
+    except ncu.ClipError as e:
+        return {"ok": False, "state": "failed", "error": str(e)}
+    fn = (lambda page: ncu.update_draft(page, pid, spec, confirm_title)) if action == "update" \
+        else (lambda page: ncu.delete_draft(page, pid, confirm_title))
+    res = (page_fn or ncu.run_with_page)(fn)
+    state = "needs_login" if res.get("status") == "needs_login" else ("done" if res.get("ok") else "failed")
+    return {**res, "state": state}
 
 
 def _thin_adapter(channel: str, required: tuple):
@@ -83,6 +109,12 @@ def _thin_adapter(channel: str, required: tuple):
                 "title": spec.get("title"), "mode": "draft" if channel == "naver_clip" else "private"}
         if dry_run:
             return {"ok": True, "state": "dry_run", **plan}
+        if channel == "youtube" and action == "update":
+            if not any(spec.get(k) is not None for k in ("title", "description")):
+                return {"ok": False, "state": "failed", "error": "수정할 title/description 필요"}
+            payload = {**payload, "confirm_title": confirm_title}
+        if channel == "naver_clip" and action in ("update", "delete"):
+            return {**_clip_edit(action, payload, confirm_title), **plan, "no_url_ok": True}
         cmd = _build_cmd(channel, action, payload)
         # 검토/비공개 결과는 공개 url 이 없을 수 있다 → url_null 검사 면제
         return {**_run_cli(cmd), **plan, "no_url_ok": True}

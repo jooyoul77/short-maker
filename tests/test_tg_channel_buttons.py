@@ -42,9 +42,11 @@ def test_confirm_title_required_and_blank_rejected(tmp_path):
     assert channel_ops.dispatch("youtube", "delete", {"post_id": "x"}, "", dry_run=True)["state"] == "blocked"
 
 
-def test_unsupported_clip_delete_fails_not_done(tmp_path):
+def test_clip_delete_title_mismatch_fails_not_done(tmp_path, monkeypatch):
     e, _ = _enq("naver_clip_delete", tmp_path)
+    from studio.uploaders import naver_clip_uploader as ncu
     from tools import channel_ops
+    monkeypatch.setattr(ncu, "run_with_page", lambda fn, **k: {"ok": False, "status": "title_mismatch"})
     rec = ap.exec_channel(e, dispatch=channel_ops.dispatch, runs_dir=tmp_path / "r")
     assert rec["stage"] == "failed"
 

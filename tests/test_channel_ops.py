@@ -17,10 +17,6 @@ def payload(action):
 @pytest.mark.parametrize("ch", CH)
 @pytest.mark.parametrize("action", co.ACTIONS)
 def test_dry_run_all(ch, action, monkeypatch):
-    if (action, ch) in (("update", "naver_clip"), ("update", "youtube"), ("delete", "naver_clip")):
-        r = co.dispatch(ch, action, payload(action), confirm_title="테스트 제목", dry_run=True)
-        assert r["ok"] is False and r["state"] == "unsupported"
-        return
     if ch == "naver_blog":  # 브라우저·원고 검증 우회(mock)
         import tools.naver_blog_ops as m
         monkeypatch.setattr(m, "_load", lambda s: {"title": s["title"]})
@@ -55,21 +51,42 @@ def test_thin_real_run_safe_cmd(ch, monkeypatch):
     assert ("--spec" in flat) if ch == "naver_clip" else ("--visibility private" in flat)
 
 
-def test_thin_unsupported_update(monkeypatch):
-    r = co.dispatch("naver_clip", "update", payload("update"), confirm_title="t", dry_run=False)
-    assert r["ok"] is False and r["state"] == "unsupported"
-
-
 def test_unknown_channel_and_action():
     assert co.dispatch("x", "create")["ok"] is False
     assert co.dispatch("youtube", "zap")["ok"] is False
 
 
-def test_dry_run_matches_real_unsupported():
-    for ch in ("naver_clip", "youtube"):
-        d = co.dispatch(ch, "update", payload("update"), confirm_title="t", dry_run=True)
-        r = co.dispatch(ch, "update", payload("update"), confirm_title="t", dry_run=False)
-        assert d["state"] == r["state"] == "unsupported"
+def test_youtube_update_cmd_safe(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(co, "_run_cli", lambda cmd, timeout=900: seen.setdefault("cmd", cmd) and {"ok": True, "state": "done"})
+    p = {"post_id": "abcdefghijk", "spec": {"title": "새 제목", "description": "새 설명", "channel": "숫자로 읽는 세상"}}
+    r = co.dispatch("youtube", "update", p, confirm_title="옛 제목", dry_run=False)
+    cmd = seen["cmd"]
+    flat = " ".join(cmd)
+    assert r["ok"] is True
+    assert cmd[cmd.index("--confirm-title") + 1] == "옛 제목"
+    assert "--update-meta" in cmd and "--new-title" in cmd
+    for bad in ("--make-public", "--take-down", "--visibility", "--force"):
+        assert bad not in flat
+
+
+def test_youtube_update_guards(monkeypatch):
+    monkeypatch.setattr(co, "_run_cli", lambda *a, **k: pytest.fail("실행되면 안 됨"))
+    p = {"post_id": "abcdefghijk", "spec": {"title": "새"}}
+    assert co.dispatch("youtube", "update", p, confirm_title="", dry_run=False)["state"] == "blocked"
+    assert co.dispatch("youtube", "update", p, confirm_title=" x", dry_run=False)["state"] == "blocked"
+    assert co.dispatch("youtube", "update", {"spec": {"title": "새"}}, confirm_title="t", dry_run=False)["ok"] is False
+    assert co.dispatch("youtube", "update", {"post_id": "abcdefghijk", "spec": {}}, confirm_title="t", dry_run=False)["ok"] is False
+    assert co.dispatch("youtube", "update", p, confirm_title="t", dry_run=False, mode="live")["state"] == "blocked"
+
+
+def test_youtube_update_guard_title_mismatch():
+    import youtube_uploader as yu
+    assert yu.update_guard("옛 제목", "옛 제목", "새", None) is None
+    assert yu.update_guard("다른 영상", "옛 제목", "새", None)
+    assert yu.update_guard("옛 제목", "", "새", None)
+    assert yu.update_guard("옛 제목", "옛 제목", None, None)
+    assert yu.update_guard("옛 제목", "옛 제목", "  ", None)
 
 
 def test_blogger_mode_draft_vs_live(monkeypatch):

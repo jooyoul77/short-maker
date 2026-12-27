@@ -872,6 +872,11 @@ def delete_new_draft(page, rep: dict, filename: str, before_lines: list[str] | N
         out["skipped"] = "행 메뉴에 '삭제' 없음"
         page.keyboard.press("Escape")
         return out
+    return _confirm_delete_dialog(page, rep, out)
+
+
+def _confirm_delete_dialog(page, rep: dict, out: dict) -> dict:
+    """행 메뉴에서 '삭제' 를 누른 뒤 확인창의 삭제/확인만 누른다."""
     page.wait_for_timeout(800)
     dlg = page.locator("[role=dialog], [role=alertdialog], [class*=Modal], [class*=Dialog], [class*=Popup]").first
     out["dialog_text"] = (dlg.inner_text(timeout=2000).strip()[:200] if dlg.count() else None)
@@ -885,6 +890,126 @@ def delete_new_draft(page, rep: dict, filename: str, before_lines: list[str] | N
                 page.wait_for_timeout(1500)
                 break
     return out
+
+
+# --------------------------------------------------------------------- 임시저장 수정·삭제 (channel_ops 연결)
+DRAFT_URL = STUDIO_URL + "/web/draft/{id}"
+_DRAFT_ID = re.compile(r"[\w-]{4,64}")
+
+
+def draft_id_of(post_id) -> str:
+    """post_id 는 draft id 또는 /web/draft/<id> 주소만 허용. 공개 클립 주소·빈 값은 거부."""
+    s = str(post_id or "").strip()
+    m = re.search(r"/web/draft/([\w-]+)", s)
+    did = m.group(1) if m else s
+    if not _DRAFT_ID.fullmatch(did) or "/" in s and not m:
+        raise ClipError("post_id 는 임시저장 draft id(또는 /web/draft/<id> 주소)여야 함 — 공개 클립은 대상 아님")
+    return did
+
+
+def _first_line(text: str) -> str:
+    return (text or "").strip().split("\n", 1)[0].strip()
+
+
+def _open_draft(page, did: str, rep: dict, confirm_title: str) -> tuple[bool, dict]:
+    """draft 페이지를 열고 로그인·제목(설명 첫 줄) 정확 일치를 확인한다. 불일치면 아무것도 건드리지 않는다."""
+    page.goto(DRAFT_URL.format(id=did), wait_until="domcontentloaded", timeout=30000)
+    page.wait_for_timeout(2500)
+    cls = classify_now(page)
+    if cls != "ok":
+        return False, {"status": cls}
+    close_popups(page)
+    if "/web/draft/" not in page.url:
+        return False, {"status": "not_a_draft", "url": page.url.split("?")[0]}
+    loc = find(page, "description", rep, 8.0)
+    if loc is None:
+        return False, {"status": "selector_unknown", "selector_unknown": sels("description")}
+    cur = _first_line(loc.input_value())
+    if cur != confirm_title:
+        return False, {"status": "title_mismatch", "found_title": cur}
+    return True, {"loc": loc}
+
+
+def update_draft(page, post_id, spec: dict, confirm_title: str) -> dict:
+    """임시저장 클립의 설명·카테고리·AI 활용을 고쳐 다시 `임시저장` 한다. `등록` 은 누르지 않는다."""
+    did, rep = draft_id_of(post_id), {"steps": [], "selector_map": {}, "screenshots": [], "dumps": []}
+    ok, det = _open_draft(page, did, rep, confirm_title)
+    if not ok:
+        return {"ok": False, **det}
+    payload = build_payload(Path(spec.get("video") or "x.mp4"), spec, title=spec.get("title"),
+                            description=spec.get("description"), tags=spec.get("tags"))
+    if not fill_description(page, payload["clip_text"], rep)[0]:
+        return {"ok": False, "status": "selector_unknown"}
+    if spec.get("category1") and sels("category1") and sels("category2"):
+        if not pick_dropdown(page, "category1", spec["category1"], rep)[0]:
+            return {"ok": False, "status": "category_failed"}
+        page.wait_for_timeout(600)
+        if spec.get("category2") and not pick_dropdown(page, "category2", spec["category2"], rep)[0]:
+            return {"ok": False, "status": "category_failed"}
+    if "ai_use" in spec and not set_ai_use(page, bool(spec["ai_use"]), rep)[0]:
+        return {"ok": False, "status": "ai_use_failed"}
+    ok, det = click_draft(page, rep)
+    return {"ok": ok, "status": "draft_saved" if ok else "draft_not_saved", "draft_id": did,
+            "url": rep.get("draft_url"), "no_url_ok": True}
+
+
+def delete_draft(page, post_id, confirm_title: str) -> dict:
+    """draft 한 건 삭제. draft 페이지의 제목 정확 일치 → 콘텐츠 목록에서 같은 제목의 '초안' 행이 정확히 1개일 때만 삭제.
+    공개 클립(초안 표시 없음)·중복 제목은 건드리지 않는다."""
+    did, rep = draft_id_of(post_id), {"steps": [], "selector_map": {}, "screenshots": [], "dumps": []}
+    ok, det = _open_draft(page, did, rep, confirm_title)
+    if not ok:
+        return {"ok": False, **det}
+    cl = read_contents(page, rep, "before_delete")
+    if cl.get("lines") is None:
+        return {"ok": False, "status": "list_unreadable", "reason": cl.get("reason")}
+    marked = page.evaluate("""(t) => {
+        const rows = [...document.querySelectorAll('*')].filter(e => e.children.length === 0 && (e.textContent || '').trim() === t);
+        if (rows.length !== 1) return rows.length ? 'duplicate' : 'not-found';
+        let e = rows[0];
+        while (e && e.parentElement) {
+          const bs = [...e.querySelectorAll('button,[role=button]')].filter(x => /더보기|관리/.test((x.innerText || '') + (x.getAttribute('aria-label') || '')));
+          if (bs.length > 1) return 'ambiguous';
+          if (bs.length === 1) { if (!/초안/.test(e.innerText || '')) return 'not-draft'; bs[0].setAttribute('data-clipdel', '1'); return 'ok'; }
+          e = e.parentElement;
+        }
+        return 'no-row-menu'; }""", confirm_title)
+    if marked != "ok":
+        return {"ok": False, "status": "row_" + str(marked).replace("-", "_")}
+    safe_click(page.locator("[data-clipdel='1']").first)
+    page.wait_for_timeout(800)
+    try:
+        click_text(page, ["삭제"], timeout=3.0, exact=True)
+    except ClipError:
+        page.keyboard.press("Escape")
+        return {"ok": False, "status": "no_delete_menu"}
+    out = _confirm_delete_dialog(page, rep, {"deleted": False})
+    return {"ok": bool(out["deleted"]), "status": "deleted" if out["deleted"] else "delete_not_confirmed",
+            "dialog_text": out.get("dialog_text")}
+
+
+def run_with_page(fn, *, profile=None, headless: bool = True) -> dict:
+    """로그인 프로필로 브라우저를 열어 fn(page) 실행. 로그인 풀림이면 재시도 없이 needs_login."""
+    prof = nbp.find_profile(profile)
+    if prof is None:
+        return {"ok": False, "status": "needs_login", "error": "프로필을 못 찾음"}
+    with nbp._sync_playwright()() as pw:
+        ctx = None
+        try:
+            ctx, _ = nbp.launch(pw, prof, headless)
+            page = ctx.pages[0] if ctx.pages else ctx.new_page()
+            page.on("dialog", lambda d: d.dismiss())   # 예기치 않은 브라우저 대화상자는 승인하지 않는다
+            return fn(page)
+        except (nbp.NeedsLogin, Blocked):
+            return {"ok": False, "status": "needs_login"}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "status": "fail", "error": f"{type(e).__name__}: {str(e)[:160]}"}
+        finally:
+            if ctx is not None:
+                try:
+                    ctx.close()
+                except Exception:  # noqa: BLE001
+                    pass
 
 
 def dump_form_flow(page, video: Path, spec_hint: dict, budget: Budget, rep: dict, step) -> bool:
