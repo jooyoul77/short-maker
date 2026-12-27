@@ -94,3 +94,11 @@ def test_legacy_naver_delete_unchanged(tmp_path):
     e, p = ap.enqueue("naver_blog_delete", post_id="123456", expected_title="t", queue_dir=tmp_path)
     assert not p and e["kind"] == "naver_blog_delete"
     assert ap.plan_lines(e)[0].startswith("[계획] 네이버 블로그 글 삭제")
+
+
+def test_describe_state_labels_test_vs_draft():
+    from tools import tg_publish_approval as tg
+    base = {"kind": "naver_blog_update", "post_id": "1", "expected_title": "[TEST] 글"}
+    assert tg.describe(base)["state"] == "테스트 글 수정"
+    assert tg.describe({**base, "expected_title": "글", "mode": "draft"})["state"] == "초안 수정(공개 아님)"
+    assert tg.describe({"kind": "youtube_delete", "post_id": "x", "expected_title": "[TEST] a"})["state"].startswith("영구삭제")

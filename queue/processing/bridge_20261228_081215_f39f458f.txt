@@ -1,0 +1,15 @@
+# route: claude
+# lane: side
+# title: 유튜브 Lnq3p1DgXdc 새 버튼 재등록(r2)
+
+# route: claude
+# title: 유튜브 Lnq3p1DgXdc 새 1탭 버튼 재등록(r2, KeyError 완치 확인용)
+# nonce: 20261228-0812-yt-fresh-buttons-r2
+주열님 지시: `07:57:44` 신버전 브리지 재기동 후 **`KeyError` 완치 확인용**으로 새 1탭 버튼을 `TG_TOPIC_PUBLISH` 방에 다시 올려 주세요!
+- 기존 `07:47` 항목은 `claimed` 처리됐으니 반드시 **새 항목 ID(`_r2`)**로 등록!
+- 대상: **오직 `[TEST] 유튜브 비공개 Lnq3p1DgXdc`** (`post_id: Lnq3p1DgXdc`, `expected_title: [TEST] 유튜브 비공개 Lnq3p1DgXdc`)
+  1) `youtube_visibility`: `spec={"visibility":"unlisted"}` (상태 라벨: 테스트 전환)
+  2) `youtube_delete`: `purge` (비공개 + 제목 일치 가드 포함)
+- `XCnKt1Sc3Ek` 절대 금지! `hard_rule_guard` 우회 금지!
+- 발송 완료 후 `send_ok`와 새 버튼 ID 2개만 **2줄 이내** 회신!
+# notify: pickle

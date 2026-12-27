@@ -50,7 +50,10 @@ def describe(entry: dict) -> dict:
     if kind in ap.CH_KINDS:
         ch, act, _ = ap.CH_KINDS[kind]
         label, verb = CH_LABEL.get(ch, ch), ACT_KO.get(act, act)
-        state = "공개" if act == "update" else "비공개전환" if ch == "youtube" and act == "visibility" else "삭제"
+        is_test = str(entry.get("expected_title") or entry.get("title") or "").lstrip().upper().startswith("[TEST]")
+        is_draft = entry.get("mode") == "draft" or (isinstance(entry.get("spec"), dict) and entry["spec"].get("mode") == "draft")
+        state = ("테스트 글 수정" if is_test else "초안 수정(공개 아님)" if is_draft else "공개 글 수정") if act == "update" \
+            else "비공개전환" if ch == "youtube" and act == "visibility" else "테스트 글 삭제" if is_test else "삭제"
         if ch == "youtube" and act == "visibility":
             verb = "비공개전환"
             vis = (entry.get("spec") or {}).get("visibility") if isinstance(entry.get("spec"), dict) else None
