@@ -1,0 +1,23 @@
+# route: claude
+# title: 라이브 v2 리얼사진+음성싱크
+
+# route: claude
+# title: reelkit CNN 라이브 시안 v2 — 캐릭터 제거 + 리얼 공식 발표 사진 + 확정 음성 57.92초 싱크 # lane: side
+# nonce: 20261227-1600-reelkit-live-v2-realphoto
+사용자가 `D:\shorts_preview\sian_20261227_reelkit_cnn_live\` 시안을 선택하고 아래와 같이 최종 스타일을 확정했습니다.
+- "캐릭터 사진(CSS 임시 실루엣 포함)은 빼고, **리얼 사진과 나라에서 발표하는 라이브 방송처럼**, **데이터로 움직이게** 가보자."
+
+절대 규칙 (mp4 본 렌더·업로드 금지 / HTML 최종 시안만):
+1) **베이스**: `D:\shorts_preview\sian_20261227_reelkit_cnn_live\index.html`의 CNN 9:16 라이브 방송 구조와 움직이는 데이터 컴포넌트(Number counter, Speedometer gauge, Progress ring/bars, Dumbbell, Line chart, Call out, 스크롤 티커, CRT/와이프)를 그대로 계승하세요.
+2) **캐릭터/실루엣 제거 → 리얼 사진 교체**:
+   - CSS 임시 실루엣·캐릭터를 완전히 제거하세요.
+   - 미국 연방준비제도(Fed)·재무부/워싱턴 D.C.·국채 시장·한국은행 등 **공식 발표·뉴스 라이브 현장감**을 주는 **무료/퍼블릭 도메인/CC 라이선스 실제 사진**(Wikimedia Commons 등 출처 명시, 저작권 안전)을 컷별로 다운로드해 로컬 `assets/`에 넣고 배경·PIP 창에 배치하세요. (사진 확보 실패 시 억지로 가짜 그림 넣지 말고 출처·실패 사유를 정직하게 보고)
+3) **확정 음성 싱크**:
+   - `D:\shorts_preview\sian_20261227_econ_gdp_rate\voice_sian_clean.mp3`(`57.92초`)를 `index.html` `<audio>`로 연결해 재생 시 **컷 전환·수치 카운트업·자막이 실제 음성 타임라인(0/8.5/18.9/28.3/37.1/46.9초 기준)**에 맞춰 움직이게 하세요.
+   - 팩트 기준은 `verified_facts.json` 엄수 (`1.25%p` 제외 → 상단 기준 `1.00%p`, `3.1→0.8%` GDPNow 추정치 명시; 음성에 들어간 미검증 수치는 화면 그래픽에 넣지 말고 보고에 명시).
+4) **산출물 & 발송**:
+   - `D:\shorts_preview\sian_20261227_econ_live_v2_real\` (`index.html`, `assets/`, `photo_credits.md`, `contact_sheet.jpg`)
+   - `contact_sheet.jpg`와 사용된 리얼 사진 출처·컷 구성 요약을 텔레그램 **4번 방(PREVIEW)**으로 발송하세요.
+   - 진행 중인 `f777f017`, `ba1d4048` 및 `Prod`는 건드리지 마세요.
+   - 완료 후 8줄 이내로 간결히 요약 보고해 주세요.
+
