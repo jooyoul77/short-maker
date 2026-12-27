@@ -67,7 +67,8 @@ def status_lines(n: int = 3) -> str:
     try:
         r = subprocess.run([sys.executable, str(ROOT / "tools" / "diag_snapshot.py"), "--no-write"],
                            capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           timeout=60, cwd=ROOT)
+                           timeout=60, cwd=ROOT,
+                           creationflags=0x08000000 if sys.platform == "win32" else 0)
         lines = [ln.strip().lstrip("- ").strip() for ln in r.stdout.splitlines() if not ln.lstrip().startswith("#")]
         lines = [ln for ln in lines if ln][:n]
         return "\n".join(lines) or "상태 출력 없음"

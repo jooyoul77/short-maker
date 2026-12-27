@@ -346,3 +346,20 @@ def test_naver_normal_allows_link_disclosure_img(env, tmp_path):
 def test_naver_normal_rejects(env, tmp_path, kw, key):
     e, why = ap.enqueue("naver_blog", draft=_normal_draft(tmp_path, **kw))
     assert e is None and any(key in w for w in why)
+
+
+def test_run_hidden_no_window_and_logs(tmp_path, monkeypatch):
+    import sys
+    import approved_publish as ap
+    monkeypatch.setattr(ap, "LOGS", tmp_path)
+    seen = {}
+
+    def fake(cmd, **kw):
+        seen.update(kw)
+        kw["stdout"].write(b"hello\n")
+        return type("R", (), {"returncode": 0})()
+
+    monkeypatch.setattr(ap.subprocess, "run", fake)
+    ap.run_hidden([sys.executable, "x_up.py"])
+    assert seen["creationflags"] == (0x08000000 if sys.platform == "win32" else 0)
+    assert any("hello" in f.read_text() for f in tmp_path.glob("*_x_up.log"))

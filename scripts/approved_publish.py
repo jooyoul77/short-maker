@@ -146,7 +146,7 @@ def report_problems(video: Path) -> list[str]:
 def video_seconds(video: Path) -> float | None:
     try:
         r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(video)],
-                           capture_output=True, text=True, timeout=30)
+                           creationflags=0x08000000 if sys.platform == "win32" else 0, capture_output=True, text=True, timeout=30)
         return float(r.stdout.strip())
     except Exception:
         return None
@@ -483,6 +483,25 @@ def verify(entry: dict, *, approvals_dir: Path | None = None, at: datetime | Non
 
 
 # ------------------------------------------------------------------ 실행기
+NO_WINDOW = 0x08000000  # CREATE_NO_WINDOW
+LOGS = ROOT / "logs" / "publish"
+
+
+def run_hidden(cmd, **kw):
+    """subprocess.run 대체: 콘솔 창 없이 실행하고, 출력은 logs/publish/<시각>_<스크립트>.log 로 남긴다.
+    capture_output/stdout 을 호출자가 지정했으면 그대로 두고 창만 숨긴다."""
+    kw.setdefault("creationflags", NO_WINDOW if sys.platform == "win32" else 0)
+    if kw.get("capture_output") or "stdout" in kw:
+        return subprocess.run(cmd, **kw)
+    LOGS.mkdir(parents=True, exist_ok=True)
+    name = Path(str(cmd[1])).stem if len(cmd) > 1 else "run"
+    log = LOGS / f"{datetime.now():%Y%m%d_%H%M%S}_{name}.log"
+    with open(log, "ab") as f:
+        f.write(("$ " + " ".join(map(str, cmd)) + "\n").encode("utf-8"))
+        f.flush()
+        return subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, **kw)
+
+
 def py() -> str:
     v = ROOT / "studio" / ".venv" / "Scripts" / "python.exe"
     return str(v) if v.is_file() else sys.executable
@@ -508,7 +527,7 @@ def upload_report_url(entry_id: str) -> str:
     return str(rep.get("url") or "") if not rep.get("dry_run") else ""
 
 
-def exec_econ(entry: dict, *, runner=subprocess.run, runs_dir=None, url_of=upload_report_url) -> dict:
+def exec_econ(entry: dict, *, runner=run_hidden, runs_dir=None, url_of=upload_report_url) -> dict:
     rec = read_json(run_path(entry["id"], runs_dir), {}) or {}
     if rec.get("stage") in ("unlisted_done", "public_done"):
         return {**rec, "note": "이미 업로드됨 — 중복 업로드 안 함"}
@@ -525,7 +544,7 @@ def exec_econ(entry: dict, *, runner=subprocess.run, runs_dir=None, url_of=uploa
     return rec
 
 
-def exec_econ_public(entry: dict, *, runner=subprocess.run, runs_dir=None, at: datetime | None = None) -> dict:
+def exec_econ_public(entry: dict, *, runner=run_hidden, runs_dir=None, at: datetime | None = None) -> dict:
     rec = read_json(run_path(entry["id"], runs_dir), {}) or {}
     if rec.get("stage") != "unlisted_done":
         return rec
@@ -569,7 +588,7 @@ def littly_cmd(entry: dict, *, dry_run: bool = False) -> list[str]:
     return cmd + (["--dry-run"] if dry_run else [])
 
 
-def exec_littly(entry: dict, *, runner=subprocess.run, runs_dir=None) -> dict:
+def exec_littly(entry: dict, *, runner=run_hidden, runs_dir=None) -> dict:
     rec = read_json(run_path(entry["id"], runs_dir), {}) or {}
     if rec.get("stage") in ("synced", "verified"):
         return {**rec, "note": "이미 반영됨"}
@@ -585,7 +604,7 @@ def naver_cmd(entry: dict) -> list[str]:
     return [py(), str(ROOT / "naver_blog_poster.py"), "--post", entry["draft"], "--" + "publish"]
 
 
-def exec_naver(entry: dict, *, runner=subprocess.run, runs_dir=None) -> dict:
+def exec_naver(entry: dict, *, runner=run_hidden, runs_dir=None) -> dict:
     rec = read_json(run_path(entry["id"], runs_dir), {}) or {}
     if rec.get("stage") == "published":
         return {**rec, "note": "이미 발행됨"}
@@ -601,7 +620,7 @@ def naver_delete_cmd(entry: dict) -> list[str]:
             "--expect-title", entry["expected_title"]]
 
 
-def exec_naver_delete(entry: dict, *, runner=subprocess.run, runs_dir=None, sleep=time.sleep,
+def exec_naver_delete(entry: dict, *, runner=run_hidden, runs_dir=None, sleep=time.sleep,
                       retry_wait: float = 25) -> dict:
     rec = read_json(run_path(entry["id"], runs_dir), {}) or {}
     if rec.get("stage") == "deleted":
