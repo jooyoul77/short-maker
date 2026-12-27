@@ -1,0 +1,29 @@
+# route: claude
+# lane: side
+# title: 블로그 v3 에디토리얼 크림 통일 시안
+
+# route: claude
+# title: 12/31 마감 블로그 v3 통일 시안 — 에디토리얼 크림 비교표 + 본문 타이포그래피 + PREVIEW 발송
+# nonce: 20261227-2038-blog-editorial-v3-sian
+주열님이 실화면(`224532847025`)을 보시고:
+*"블로그 마지막 표는 왜 따로 그렸대? 중간중간 폰트 디자인이나 가독성이 떨어지게 만들었네. 시안 만들어서 다시 보여주세요."*
+라고 요청하셨습니다.
+
+작업 (**시안 전용 — 기존 공개글 `224532847025` 절대 수정 금지!**):
+1) 새 출력 폴더: `D:\shorts_preview\blog_sian_20261227_editorial_v3_unified\`
+2) **마지막 비교표를 `에디토리얼 크림`으로 통일 제작 (`table_compare_editorial.png`, `2x` 고해상도)**:
+   - 기존 `card1/2/3/4`와 **동일한 `Test/design_engines/html-ppt-skill/themes/editorial-serif.css`** + 크림 배경(`#F7F3EA` 계열) + 딥 버건디 포인트 + `Noto Serif KR` / `Noto Sans KR` 사용!
+   - 표 내용: 기존 `20261227_naver_info_dec31_final.md`의 4가지 비교표(건강검진 · 스케일링 · 고향사랑기부 · 연금저축/IRP — 세로 글자 쪼개짐 `0`, 넉넉한 열 폭, 핵심 숫자 강조, `※` 각주 하단 깔끔 배치).
+3) **통째 모바일 본문 HTML 시안 (`index.html` + `mobile_full_sheet.jpg`)**:
+   - 실제 네이버 모바일 폭(`390~430px`) 기준:
+     - **소제목**: 딥 버건디 왼쪽 강조 바 + `Noto Serif KR` Bold + 여유 있는 상단 여백
+     - **핵심 숫자/마감일**(`12/31`, `D-4`, `14.4만원`, `600만원/900만원`, `148.5만원`, `118.8만원`): **Bold + 은은한 버건디/크림 하이라이트**
+     - **섹션 사이 얇은 구분선 + 2~3줄마다 여백**
+     - **이미지 배치**: 기존 `card1_dday_motion.gif`, `card2_agencies.png`, `card3_hometown_motion.gif`, `card4_pension_motion.gif` + **새 `table_compare_editorial.png`** 한 세트로 연결!
+     - **내부 관련 글 2개**: 마크다운 `[제목](URL)` 대신 깔끔한 관련 글 카드/링크 형태로 배치, 중복 해시태그 줄 제거!
+4) **텔레그램 `TG_TOPIC_PREVIEW` (`🎬 검수 미리보기`) 발송**:
+   - 새 **`table_compare_editorial.png`** + 전체 **`mobile_full_sheet.jpg`**(상·중·하 스크롤 컷 3~4장 합본) 발송 확인!
+5) 완료 시 파일 경로·크기·`PREVIEW` 발송 결과만 6줄 이내로 간결히 보고.
+
+절대 조건:
+- **외부 네이버 블로그 게시·수정 절대 금지.**
