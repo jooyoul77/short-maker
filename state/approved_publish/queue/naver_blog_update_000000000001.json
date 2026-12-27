@@ -1,0 +1,17 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_blog_update_000000000001",
+ "kind": "naver_blog_update",
+ "post_id": "000000000001",
+ "expected_title": "[TEST] 네이버 블로그",
+ "title": "[TEST] 네이버 블로그",
+ "spec": {
+  "title": "[TEST] 수정 테스트"
+ },
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-28T00:29:44"
+ },
+ "enqueued_at": "2026-12-28T00:29:44"
+}

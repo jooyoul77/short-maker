@@ -1,0 +1,15 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "blogger_delete_TEST_NONEXISTENT_0000",
+ "kind": "blogger_delete",
+ "post_id": "TEST-NONEXISTENT-0000",
+ "expected_title": "[TEST] 구글 블로거 draft",
+ "title": "[TEST] 구글 블로거 draft",
+ "spec": null,
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-28T00:29:33"
+ },
+ "enqueued_at": "2026-12-28T00:29:33"
+}
