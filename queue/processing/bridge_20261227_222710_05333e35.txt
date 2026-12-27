@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: explainer-video 1호기 reverse-api-engineer 시안
+
+# route: claude
+# title: explainer-video로 reverse-api-engineer 1호기 쇼츠 HTML 시안 제작 (뮤즈 v2 원고)
+# nonce: 20261227-2228-explainer-reverse-api-sian
+주열님이 "아까 말한 툴(explainer-video)로 뮤즈 대본 가지고 진행"이라고 확정하신 **1호기 깃허브 쇼츠 시안**입니다.
+
+1) 입력 원고: `docs/scripts/muse_reverse_api_v2_20261227.md` (실제 README 명령어: `uv tool install reverse-api-engineer`, 실행 `reverse-api-engineer`, 공식 예제 `fetch all apple jobs from their careers page`).
+2) 엔진: **실제 `Test/design_engines/` 안의 `explainer-video` (`polymatter-vector-econ`) 원본 `stage.js`·`motion.js` 사용** (가짜 모방 HTML 금지!).
+3) **55~60초 분량 보강** (뮤즈 원문 핵심 유지 + 실제 예제 `apple jobs` HAR → API 클라이언트 흐름 컷 큐 추가 + *"설치 명령어·예제는 프로필 블로그에"* 엔딩, 억지 단점 제외).
+4) 산출물: `D:\shorts_preview\sian_20261227_gh_reverse_api\` (`index.html`, `script_60s.md`, `contact_sheet.jpg`) → **`contact_sheet.jpg`를 텔레그램 `🎬 검수 미리보기`(4번 방)** 전송.
+5) 주의: **mp4 본 렌더 금지**, 시안 HTML + 콘택트 시트만! 결과 **5줄 이내** 간결 보고.
