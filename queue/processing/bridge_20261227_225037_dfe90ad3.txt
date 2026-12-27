@@ -1,0 +1,21 @@
+# route: claude
+# lane: side
+# title: blogger 삭제 버그 수정 + 6021755855628154896 삭제 완주
+
+# route: claude
+# title: blogger_blog_ops.py _drive_delete 제목 매칭 버그 수정 및 6021755855628154896 삭제 완주
+# nonce: 20261227-2257-fix-blogger-delete-finish
+방금 실기 `1744c5c1`에서:
+- `CREATE` 성공 (`6021755855628154896`, `draft`, `23.4s`)
+- `UPDATE` 성공 (`<p>test v2 updated</p>`, `20.0s`)
+- `DELETE`는 `tools/blogger_blog_ops.py:57` `_drive_delete`에서 `a[href*="/edit/.../{post_id}"]` 텍스트가 `confirm_title`과 정확 일치하지 않아(공백/`초안` 라벨 등 혼입 가능) 멈췄습니다.
+
+작업:
+1) `tools/blogger_blog_ops.py` `_drive_delete` 수정:
+   - `row.inner_text()` 및 링크 텍스트의 줄바꿈·공백 정규화 후 `confirm_title` **정확 포함(또는 `post_id` 행의 제목 라인 정확 일치)** 판정으로 보강 (`post_id`가 이미 정확 일치한 행이므로 안전!).
+   - `이 글을 휴지통으로 이동` 클릭 → 확인 대화상자(`휴지통으로 이동`/`삭제`/`확인` 등) 처리까지 연결.
+2) `tests/test_blogger_blog_ops.py`에 `초안` 라벨/공백 섞인 케이스 테스트 추가·통과 확인.
+3) **방금 만든 `[TEST]` draft `6021755855628154896` (`confirm_title="[TEST] 20261227 통합엔진 임시테스트"`)만 `dispatch('blogger', 'delete', ..., dry_run=False)`로 실제 삭제** → 목록 재조회해서 잔존 `0개` 확인!
+4) 결과 **4줄 이내** 간결 보고 (`수정 내용 / DELETE 성공·소요 ms / 확인 대화상자 실제 셀렉터 / 최종 잔존 수`).
+
+절대 조건: 기존 다른 글 절대 건드리지 말 것 (`6021755855628154896` 1건만!).
