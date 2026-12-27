@@ -1,0 +1,16 @@
+# route: claude
+# lane: side
+# title: v4d 실패(rc=1) 정확한 원인 확인
+
+# route: claude
+# title: naver_blog_20261227_naver_info_dec31_v4d 실패(rc=1) 정확한 로그/원인 1줄 확인
+# nonce: 20261227-2056-v4d-fail-rca
+방금 주열님이 `naver_blog_20261227_naver_info_dec31_v4d` 1탭 버튼을 눌렀으나 `단계=failed rc=1`이 떴습니다.
+
+작업 (읽기 전용 진단만 — 외부 변경·재시도·새 버튼 발송 절대 금지!):
+1) `naver_blog_20261227_naver_info_dec31_v4d`의 `run.json` 및 `logs/` 안 가장 최근 실행 로그(`naver_blog_poster` 실행 출력) 마지막 30줄을 읽어 **정확한 에러 1줄**을 보고하세요.
+2) 만약 로그 파일이 없으면, `20261227_naver_info_dec31_v4d.md`의 `이미지 5개` · `외부 URL 6개` · `safe 모드` · `본문 길이` · `{{img:N}}` 플레이스홀더 중 **`validate_post()`가 막을 만한 줄**을 코드에서 정확히 찾아 지적하세요.
+3) **5줄 이내**로 간결히 보고 (아직 수정하지 말 것!).
+
+절대 조건:
+- 외부 블로그 반영·재시도·버튼 발송 금지.

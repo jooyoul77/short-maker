@@ -25,7 +25,8 @@
   "3245086484831106348",
   "3245086483938557545",
   "3245086482490209362",
-  "3245086482145227513"
+  "3245086482145227513",
+  "3245086482888199414"
  ],
  "claimed": {
   "naver_blog_20261225_naver_footwarmer_v2_draft": {
@@ -77,6 +78,11 @@
    "act": "ok",
    "uid": "5050522870",
    "at": "2026-12-27T20:50:47"
+  },
+  "naver_blog_20261227_naver_info_dec31_v4d": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-27T20:56:18"
   }
  },
  "sent": {
@@ -96,6 +102,7 @@
   "naver_blog_20261227_naver_info_dec31_final": "7d5ec6c212d850691a2bc60850c5cfe53cf8a3f07016e535955e156e2762bd33",
   "naver_blog_20261227_naver_info_dec31_final_v2": "c137ff3830b3fc6ee316a42b5a74d21df0c0c106011ea3f530ec888e06a99252",
   "naver_blog_20261227_naver_info_dec31_v4c": "8e84839650c91a64908ebe031325881487591fdbd0a4167ea17e8a919558a3a2",
-  "naver_blog_delete_224532847025": "a12acc0b05509cdde000a3e6370cc7395aaa84132e1bf347ec33079b590f7715"
+  "naver_blog_delete_224532847025": "a12acc0b05509cdde000a3e6370cc7395aaa84132e1bf347ec33079b590f7715",
+  "naver_blog_20261227_naver_info_dec31_v4d": "a1b132706a06374bda3a12cda29fda191b84b9fdd321a9bccf65a85eadcecb1d"
  }
 }
