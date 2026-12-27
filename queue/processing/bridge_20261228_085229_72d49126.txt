@@ -1,0 +1,13 @@
+# route: claude
+# lane: side
+# title: G마켓 네이버 로그인 규칙 + 에러 로그 보존 수정
+
+# route: claude
+# title: G마켓 네이버 로그인 규칙 추가 + 버튼 실행기 에러 로그 앞부분 보존 수정
+# nonce: 20261228-0854-gmarket-naver-login-and-log-fix-r2
+(무음 처리: 실패 rc!=0만 알림. 정상 완료는 운영 로그만!)
+
+주열님 정보: **G마켓도 `네이버로 로그인` 버튼을 누르면 로그인됩니다!** (롯데칠성몰과 동일한 방식)
+1) `daily_points_runner.py` (또는 G마켓 출석 모듈)에 로그인이 풀려 있을 때 **`네이버로 로그인` 버튼 클릭 → 로그인 복구 → 출석 진행** 규칙 추가 (`pytest` 확인!).
+2) `scripts/approved_publish.py`에서 실행 실패(`rc != 0`) 시 리포트 `run.json`에 stdout/stderr **끝 꼬리만 저장돼 앞부분 실제 에러가 잘리는 버그**(`youtube_delete_Lnq3p1DgXdc_r2`가 `<gracefully close end>`만 남음) 수정 → **앞/뒤 모두 보존** 또는 별도 `.log` 파일 전체 경로 기록! (`pytest` 확인!)
+3) `hard_rule_guard` 우회 금지. 결과 **2줄 이내** (`G마켓 반영 여부 / 로그 보존 수정 여부`).
