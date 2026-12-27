@@ -60,6 +60,7 @@ def save_offset(offset: int, path: Path = OFFSET_PATH) -> None:
 
 
 PICKLE_MENTION = re.compile(r"@피클")
+PICKLE_SHORT = re.compile(r"^ㅍ\s+(?=\S)")  # 166번 합동방 한 글자 단축키("ㅍ 본문")
 
 
 def status_lines(n: int = 3) -> str:
@@ -138,8 +139,8 @@ def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.s
         print(f"[dry-run] topic={r['topic']} tag={r['tag']} len={len(text)}")
         return "dryrun"
     if r["topic"] == "warroom":  # 편집국 토픽: 백그라운드 라운드 실행 → 같은 토픽에 결론 카드. 승인·발행 경로 없음
-        if PICKLE_MENTION.search(text):  # @피클 멘션 → 피클 창 직통(chat 접두어), 편집국 라운드는 돌리지 않음
-            body = PICKLE_MENTION.sub("", text).strip(" ,:") or text
+        if PICKLE_MENTION.search(text) or PICKLE_SHORT.match(text):  # @피클·"ㅍ " → 피클 창 직통(chat 접두어), 편집국 라운드 없음
+            body = PICKLE_SHORT.sub("", PICKLE_MENTION.sub("", text)).strip(" ,:") or text
             if update_id is not None:
                 direct("chat", body, int(update_id))
             return "pickle"

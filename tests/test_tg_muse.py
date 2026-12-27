@@ -43,3 +43,22 @@ def test_bridge_routes_muse_vs_warroom(monkeypatch):
     assert b.handle_topic(msg("신제품 회의"), OWNER, lambda t: None, **kw) == "warroom"
     assert b.handle_topic(msg("@뮤즈 봇", bot=True), OWNER, lambda t: None, **kw) == "ignored"
     assert [g[0] for g in got] == ["muse", "war"]
+
+
+def test_room_direct_shortcuts(monkeypatch):
+    monkeypatch.setenv("TG_ROUTE_LIVE", "1")
+    sent = []
+    kw = dict(users={"7"}, update_id=1, direct=lambda t, x, u: sent.append((t, x)),
+              muse=lambda t, r, u: sent.append(("muse", t)), warroom=lambda t, r: sent.append(("war", t)),
+              save=lambda t, u: None, pickle=lambda t: None)
+    # 166 ㅍ 단축키 → 피클 직통, 일반 문장은 편집국(피클 아님), "ㅍ"만/붙여쓴 단어는 단축키 아님
+    assert b.handle_topic(msg("ㅍ 상태 알려줘"), OWNER, lambda t: None, tmap=TMAP, **kw) == "pickle"
+    assert b.handle_topic(msg("평소 회의"), OWNER, lambda t: None, tmap=TMAP, **kw) == "warroom"
+    assert b.handle_topic(msg("ㅍㅍ 잡담"), OWNER, lambda t: None, tmap=TMAP, **kw) == "warroom"
+    assert sent == [("chat", "상태 알려줘"), ("war", "평소 회의")] or sent[0] == ("chat", "상태 알려줘")
+    # 1인 방(preview·lab·chat) 무접두어 → 직통
+    for tid, name in (("4", "preview"), ("469", "lab"), ("10", "chat")):
+        sent.clear()
+        m = msg("그냥 말함"); m["message_thread_id"] = int(tid)
+        b.handle_topic(m, OWNER, lambda t: None, tmap={tid: name}, **kw)
+        assert sent == [(name, "그냥 말함")]

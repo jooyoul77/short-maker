@@ -2,6 +2,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "studio"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import worker  # noqa: E402
 
 
@@ -41,3 +42,37 @@ def test_ops_done_never_raises(monkeypatch):
         raise RuntimeError("x")
     monkeypatch.setattr(event_router, "emit_event", boom)
     assert worker._notify_ops_done("t", 0, 1) is False
+
+
+def test_board_text():
+    assert worker._board_text("▶ 시작", "a", 2, 3) == "[▶ 시작] a (진행 중 2 · 대기 3)"
+
+
+def test_board_send_is_new_message_not_edit(monkeypatch):
+    calls = []
+
+    class R:
+        def __init__(self, d): self.d = d
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return self.d
+
+    def fake(req, timeout=0):
+        calls.append(req.full_url.rsplit("/", 1)[1])
+        return R(b'{"ok":true,"result":{"message_id":9}}')
+    monkeypatch.setattr(worker.urllib.request, "urlopen", fake)
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "1")
+    monkeypatch.setenv("TELEGRAM_BOT_" + "TOKEN", "x")
+    assert worker._board_send("x")
+    assert calls == ["sendMessage"]
+
+
+def test_board_never_raises(monkeypatch):
+    monkeypatch.setattr(worker, "_board_send", lambda t: (_ for _ in ()).throw(RuntimeError()))
+    worker._board_start(Path("."), Path("claude_task_x.txt"))
+    worker._board_end(Path("."), Path("claude_task_x.txt"), False)
+
+
+def test_pickle_header_detect():
+    assert worker._wants_pickle_header("# notify: pickle\nx")
+    assert not worker._wants_pickle_header("# route: claude")

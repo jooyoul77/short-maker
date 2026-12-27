@@ -1,5 +1,5 @@
 """텔레그램 답장 → PC 피클 채팅창 직통 입력 (Cua 백그라운드, 마우스·포커스 비간섭).
-- preview → "[TG_PREVIEW] 본문", chat → "[TG_CHAT] 본문". publish/ops/alerts 는 직통 금지(메모만).
+- preview → "[TG_PREVIEW] 본문", chat → "[TG_CHAT] 본문", lab → "[TG_LAB] 본문". publish/ops/alerts 는 직통 금지(메모만).
 - update_id dedup(파일 영속). TG_PICKLE_DIRECT=1 일 때만 실제 입력, 아니면 dry-run(로그만).
 - 창 제목 PICKLE_WINDOW_TITLE(기본 "피클"), 입력칸 이름 PICKLE_INPUT_NAME(선택). 값은 출력하지 않는다.
 입력 후 Enter(submit) 자동 전송(주열님 동의 2026-12-26). 로그: [pickle-direct] ts len submit=True/False.
@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DEDUP_PATH = ROOT / "logs" / "pickle_ping" / "direct_seen.json"
-PREFIX = {"preview": "[TG_PREVIEW]", "chat": "[TG_CHAT]"}
+PREFIX = {"preview": "[TG_PREVIEW]", "chat": "[TG_CHAT]", "lab": "[TG_LAB]"}
 KEEP = 200
 
 

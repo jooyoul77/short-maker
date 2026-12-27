@@ -1,0 +1,21 @@
+# route: claude
+# lane: side
+# title: 텔레그램 4채널 수정·삭제 버튼 연결 + QA/Prod 반영
+
+# route: claude
+# notify: pickle
+# title: 6번 방 텔레그램 1탭 버튼(4채널 수정·삭제) 연결 + Test/QA/Prod 커밋 반영
+# nonce: 20261227-2348-tg-buttons-all-channels
+주열님이 "텔레그램에서 4채널 삭제·수정 버튼까지 전부 연결하고 TEST, QA, PROD 반영해 달라"고 지시하셨습니다!
+(주의: `9180da7a`가 같은 브리지 파일을 건드릴 수 있으니, 충돌 없이 최소 수정.)
+
+1) **6번 방 1탭 버튼 핸들러 연결 (`POST /fast-button` · `tools/channel_ops.py` 직통)**:
+   - 기존 `naver_blog_delete` 및 4채널 등록 콜백 회귀 0 유지.
+   - 추가 연결: `naver_blog_update`, `blogger_update`, `blogger_delete`, `naver_clip_delete`(지원 범위), `youtube_takedown` (실제 실행 전 `confirm_title` 가드 유지!).
+2) **Test / QA 회귀 테스트**:
+   - 각 버튼 콜백 매핑 + `confirm_title` 불일치 거부 + 기존 콜백 회귀 0 단위 테스트 추가 (`tests/test_tg_channel_buttons.py`).
+   - `pytest tests/test_tg_channel_buttons.py tests/test_channel_ops.py tests/test_smart_done_notify.py` 전부 통과 확인! (파일별 분리 실행해 `tools` 이름 충돌 회피.)
+3) **Prod 커밋 반영**:
+   - 관련 파일만 명시적 `git add` (`.env`, `.bak`, unrelated 파일 제외!) → 커밋 (`feat: wire telegram 1-tap update/delete/takedown buttons for all 4 channels`).
+   - `git push`는 `.git/rebase-merge` 잔존 시 억지로 건드리지 말고 로컬 커밋 해시만 보고.
+4) 결과 **4줄 이내** 간결 보고 (`연결된 버튼 목록 / QA 통과 수 / 커밋 해시 / 재기동 상태`).
