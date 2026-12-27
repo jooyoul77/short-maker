@@ -47,3 +47,27 @@ def test_worker_reply_topic(monkeypatch):
     assert worker._reply_to_topic("# route: claude\n# reply_topic: 99\n", True, {"out_text": "끝" * 2000})
     assert got[0][1] == 99 and len(got[0][0]) <= 1000
     assert not worker._reply_to_topic("# route: claude\n", True, {"out_text": "x"})
+
+
+def test_history_roundtrip_and_reset(tmp_path):
+    import claude_direct_history as h
+    p = tmp_path / "h.json"
+    for i in range(5):
+        h.append(f"q{i}", f"a{i}", p)
+    blk = h.prompt_block(p)
+    assert "q2" in blk and "q4" in blk and "q1" not in blk and blk.startswith("[이전 대화 최근 3턴]")
+    assert h.is_reset("초기화") and h.is_reset("/reset") and not h.is_reset("초기화해줘")
+    h.clear(p)
+    assert h.prompt_block(p) == ""
+
+
+def test_worker_records_history(monkeypatch, tmp_path):
+    import worker
+    import telegram_notify as tn
+    import claude_direct_history as h
+    p = tmp_path / "h.json"
+    monkeypatch.setattr(h, "HISTORY", p)
+    monkeypatch.setattr(h.append, "__defaults__", (p,))
+    monkeypatch.setattr(tn, "send_text", lambda *a, **k: True)
+    worker._reply_to_topic("# reply_topic: 99\n# direct_q: 안녕\n", True, {"out_text": "응"})
+    assert h.load(p) == [{"q": "안녕", "a": "응"}]

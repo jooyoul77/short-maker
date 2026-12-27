@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# direct_q: 지금 어떤테스트를 하고 있어?
+# title: 지금 어떤테스트를 하고 있어?
+
+지금 어떤테스트를 하고 있어?

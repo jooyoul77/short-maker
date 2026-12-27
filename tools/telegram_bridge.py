@@ -103,7 +103,11 @@ def save_direct_task(text: str, update_id: int | None, topic_id: str, orders: Pa
     d.mkdir(parents=True, exist_ok=True)
     f = d / f"claude_task_tg_direct_{update_id if update_id is not None else int(time.time() * 1000)}.txt"
     title = " ".join(text.split())[:40]
-    f.write_text(f"# route: claude\n# lane: side\n# reply_topic: {topic_id}\n# title: {title}\n\n{text}\n", encoding="utf-8")
+    import claude_direct_history as _hist
+    ctx = _hist.prompt_block(_hist.HISTORY if orders is None else d / "_hist.json")
+    q = " ".join(text.split())[:500]
+    f.write_text(f"# route: claude\n# lane: side\n# reply_topic: {topic_id}\n# direct_q: {q}\n# title: {title}\n\n{ctx}{text}\n",
+                 encoding="utf-8")
     return f
 
 
@@ -151,6 +155,11 @@ def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.s
         return "dryrun"
     if r["topic"] == "claude_direct":  # 🛠️ 클로 직통: 피클 창 0토큰, 클로드 큐로 직행 + 접수 1줄
         tid = msg.get("message_thread_id")
+        import claude_direct_history as _hist
+        if _hist.is_reset(text):
+            _hist.clear()
+            reply("🧹 대화 맥락을 초기화했습니다")
+            return "claude_direct"
         try:
             direct_save(text, update_id, str(tid))
         except Exception as exc:  # noqa: BLE001

@@ -2087,9 +2087,35 @@ def _reply_to_topic(head: str, ok: bool, result: dict) -> bool:
         finally:
             if str(ROOT / "tools") in sys.path:
                 sys.path.remove(str(ROOT / "tools"))
-        return bool(_tn.send_text(text, thread_id=int(m.group(1))))
-    except Exception:
+        sent = bool(_tn.send_text(text, thread_id=int(m.group(1))))
+        if not sent:
+            _pickle_log("reply_topic 전송 실패(send_text False)")
+        _record_direct_history(head, ok, body)
+        return sent
+    except Exception as exc:
+        try:
+            _pickle_log(f"reply_topic 예외 {type(exc).__name__}")
+        except Exception:
+            pass
         return False
+
+
+def _record_direct_history(head: str, ok: bool, body: str) -> None:
+    """`# direct_q:` 헤더가 있는 클로 직통 주문만 최근 3쌍 히스토리에 기록. 예외 없음."""
+    try:
+        q = next((re.sub(r"^\s*#\s*direct_q\s*:\s*", "", ln) for ln in (head or "").splitlines()[:30]
+                  if re.match(r"^\s*#\s*direct_q\s*:", ln, re.I)), None)
+        if not q or not ok:
+            return
+        sys.path.insert(0, str(ROOT / "tools"))
+        try:
+            import claude_direct_history as _h
+        finally:
+            if str(ROOT / "tools") in sys.path:
+                sys.path.remove(str(ROOT / "tools"))
+        _h.append(q, body)
+    except Exception:
+        pass
 
 
 def _smart_pickle_ok(rc, head: str) -> bool:

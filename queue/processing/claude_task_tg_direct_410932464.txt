@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# direct_q: 테스트중인것이 무엇인가요?
+# title: 테스트중인것이 무엇인가요?
+
+테스트중인것이 무엇인가요?
