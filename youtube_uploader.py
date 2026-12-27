@@ -2037,7 +2037,129 @@ def run_take_down(args, target: str = "비공개") -> int:
             ctx.close()
 
 
+TD_UNLISTED = ["ytcp-video-visibility-select-dialog tp-yt-paper-radio-button[name='UNLISTED']",
+               "#visibility-radios tp-yt-paper-radio-button[name='UNLISTED']",
+               "tp-yt-paper-radio-button[name='UNLISTED']",
+               "tp-yt-paper-radio-button:has-text('일부 공개')"]
+VISIBILITIES = ("private", "unlisted", "public")
+_VIS = {"private": ("비공개", TD_PRIVATE), "unlisted": ("일부 공개", TD_UNLISTED), "public": ("공개", TD_PUBLIC)}
+
 UM_TITLE = ["ytcp-video-metadata-editor #title-textarea #textbox", "#title-textarea #textbox"]
+
+
+def visibility_guard(current_title: str | None, confirm_title: str, visibility: str) -> str | None:
+    """공개 상태 전환 안전 가드. 통과면 None. 허용값 3종 + confirm_title 정확 일치(공백 정규화 후)."""
+    if visibility not in VISIBILITIES:
+        return f"visibility 는 {'/'.join(VISIBILITIES)} 중 하나"
+    if not (confirm_title or "").strip() or confirm_title != confirm_title.strip():
+        return "confirm_title 필수(앞뒤 공백 금지)"
+    if current_title is not None and norm(current_title) != norm(confirm_title):
+        return f"현재 제목 불일치 — 중단(현재: {norm(current_title)[:40]})"
+    return None
+
+
+def run_set_visibility(args) -> int:
+    """영상 1개의 공개 상태를 private/unlisted/public 으로 전환. 현재 제목 == --confirm-title 일 때만 저장.
+    결과는 rendered/setvis_<id>_report.json. 실행은 승인 큐 1탭 버튼(youtube_visibility)에서만 호출한다."""
+    raw = args.set_visibility.strip()
+    vid = raw if re.fullmatch(r"[A-Za-z0-9_-]{11}", raw) else video_id_of(raw)
+    to = args.to
+    want = args.channel or "숫자로 읽는 세상"
+    REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    shot_p = REPORT_DIR / f"setvis_{vid}.png"
+    rep = {"schema": "setvis_v1", "video_id": vid, "channel": want, "to": to, "before_title": None, "before": None,
+           "after": None, "ok": False, "at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "shot": str(shot_p), "note": None}
+
+    def save(code: int) -> int:
+        if vid:
+            (REPORT_DIR / f"setvis_{vid}_report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(json.dumps(rep, ensure_ascii=False))
+        return code
+
+    why = visibility_guard(None, args.confirm_title or "", to or "")
+    if not vid:
+        rep["note"] = f"영상 ID 를 읽지 못함: {raw}"
+        return save(EXIT_FAIL)
+    if why:
+        rep["note"] = why
+        return save(EXIT_FAIL)
+    label, tsel = _VIS[to]
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        try:
+            ctx = launch(pw, Path(args.profile), headless=args.headless)
+        except UploadError as e:
+            rep["note"] = str(e)[:200]
+            return save(EXIT_FAIL)
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        page.set_default_timeout(30_000)
+        try:
+            ensure_channel(page, want)
+            close_popups(page)
+            page.goto(f"https://studio.youtube.com/video/{vid}/edit", wait_until="domcontentloaded", timeout=60_000)
+            page.wait_for_timeout(3000)
+            check_login(page)
+            close_popups(page)
+            cur = must(page, UM_TITLE, "제목 칸", 20).inner_text()
+            rep["before_title"] = norm(cur)
+            why = visibility_guard(cur, args.confirm_title, to)
+            if why:
+                rep["note"] = why
+                return save(EXIT_FAIL)
+            rep["before"] = _td_state(page)
+            if args.dry_run:
+                rep["note"] = "dry_run — 저장 안 함"
+                rep["ok"] = True
+                return save(EXIT_OK)
+            if rep["before"] != label:
+                robust_click(page, must(page, TD_TRIGGER, "공개 상태 버튼", 20))
+                page.wait_for_timeout(1200)
+                robust_click(page, must(page, tsel, f"{label} 선택", 15))
+                page.wait_for_timeout(600)
+                d = first_visible(page, TD_DIALOG_SAVE, 6)
+                if d is not None:
+                    robust_click(page, d)
+                    page.wait_for_timeout(1200)
+                sv = first_visible(page, TD_PAGE_SAVE, 10)
+                if sv is not None and is_enabled(sv):
+                    robust_click(page, sv)
+                    page.wait_for_timeout(4000)
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_timeout(3500)
+            close_popups(page)
+            rep["after"] = _td_state(page)
+            page.screenshot(path=str(shot_p))
+            rep["ok"] = rep["after"] == label
+            if not rep["ok"]:
+                rep["note"] = f"저장 뒤에도 공개 상태가 {rep['after']}"
+            return save(EXIT_OK if rep["ok"] else EXIT_FAIL)
+        except NeedsLogin as e:
+            rep["note"] = "needs_login: " + str(e)[:150]
+            return save(EXIT_LOGIN)
+        except Exception as e:  # noqa: BLE001
+            rep["note"] = str(e).splitlines()[0][:200]
+            return save(EXIT_FAIL)
+        finally:
+            ctx.close()
+
+
+def set_visibility(video_id: str, visibility: str, confirm_title: str, channel: str | None = None,
+                   dry_run: bool = False) -> dict:
+    """공개 상태 전환 API. 허용값·confirm_title 은 브라우저 열기 전에 먼저 거부한다. 리포트 dict 반환."""
+    why = visibility_guard(None, confirm_title, visibility)
+    if why:
+        return {"ok": False, "note": why, "video_id": video_id}
+    argv = ["--set-visibility", video_id, "--to", visibility, "--confirm-title", confirm_title]
+    if channel:
+        argv += ["--channel", channel]
+    if dry_run:
+        argv.append("--dry-run")
+    ns = build_parser().parse_args(argv)
+    code = run_set_visibility(ns)
+    vid = video_id if re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id) else video_id_of(video_id)
+    rp = REPORT_DIR / f"setvis_{vid}_report.json"
+    rep = json.loads(rp.read_text(encoding="utf-8")) if rp.is_file() else {}
+    return {**rep, "ok": code == EXIT_OK and bool(rep.get("ok")), "exit_code": code}
 UM_DESC = ["ytcp-video-metadata-editor #description-textarea #textbox", "#description-textarea #textbox"]
 
 
@@ -2272,7 +2394,9 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--fix-extras", help="(#405) 이미 올라간 영상 ID/URL — 재생목록·AI 라벨만 다시 맞추고 종료")
     ap.add_argument("--read-only", action="store_true", help="(#405) --fix-extras 와 함께: 클릭·저장 없이 값만 확인")
     ap.add_argument("--update-meta", help="영상 ID/URL 1개의 제목·설명만 수정(--confirm-title 필수, 공개 상태 불변)")
-    ap.add_argument("--confirm-title", help="--update-meta: 현재 제목과 정확히 같아야 저장")
+    ap.add_argument("--set-visibility", help="영상 ID/URL 1개의 공개 상태 전환(--to·--confirm-title 필수, 승인 큐 1탭 버튼 전용)")
+    ap.add_argument("--to", choices=VISIBILITIES, help="--set-visibility: 목표 상태(기본값 없음 — 명시 필수)")
+    ap.add_argument("--confirm-title", help="--update-meta/--set-visibility: 현재 제목과 정확히 같아야 저장")
     ap.add_argument("--new-title", help="--update-meta: 새 제목")
     ap.add_argument("--new-desc", help="--update-meta: 새 설명")
     return ap
@@ -2284,6 +2408,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_login_check(Path(args.profile), args.login_wait)
     if args.update_meta:
         return run_update_meta(args)
+    if args.set_visibility:
+        return run_set_visibility(args)
     if args.make_public:
         return run_take_down(args, "공개")
     if args.take_down:

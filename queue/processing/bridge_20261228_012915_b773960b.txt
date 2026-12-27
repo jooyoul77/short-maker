@@ -1,0 +1,21 @@
+# route: claude
+# lane: side
+# title: 오늘 신규 기능 Test→QA→Prod 로컬 커밋 정리
+
+# route: claude
+# title: 오늘 신규 기능 Test→QA→Prod 검증 및 로컬 Prod 커밋 정리
+# nonce: 20261228-0135-qa-prod-night-commit
+(무음 처리: `# notify: pickle` 절대 붙이지 말 것! 실패 `rc != 0`일 때만 알림!)
+
+오늘 밤 추가·수정한 파일들을 `Test → QA → Prod` 정리하세요 (`5608b408` 완료 확인 후 진행!):
+1) **관련 `pytest` 일괄 실행 (파일별 또는 `-q`, 시크릿·`.env`·`.bak`·임시 파일 절대 스테이징 금지!)**:
+   - `tests/test_naver_3in1_points.py`
+   - `tests/test_naver_clip_ops.py`
+   - `tests/test_channel_ops.py`
+   - `tests/test_tg_channel_buttons.py`
+   - `tests/test_tg_claude_direct.py`
+   - `tests/test_tg_topic_router.py`
+   - `tests/test_smart_done_notify.py`
+   - `tests/test_tg_publish_approval.py`
+2) 전부 PASS일 때만 해당 소스·테스트 파일만 **선택 `git add` → 로컬 `git commit`** (`git push`는 기존 rebase 잔존 시 보류!).
+3) 결과는 **`⚙️ 운영 로그`**에만 남김 (요약 3줄 이내: 통과 수 / 커밋 해시 / 스킵 항목).
