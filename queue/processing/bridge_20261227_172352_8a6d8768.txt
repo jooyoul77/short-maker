@@ -1,0 +1,17 @@
+# route: claude
+# lane: side
+# title: 구글블로거 깃허브5선 처리
+
+# route: claude
+# title: 구글 블로거(infra-tech-kr) 깃허브 핫 5선(20261227_blogger_gh_hot5.html) 업로드·실제 공개 확인
+# nonce: 20261227-1725-blogger-gh-hot5-live
+사용자가 오늘의 핵심 목표 1번인 **구글 블로거(`infra-tech-kr.blogspot.com`) `깃허브 핫 5선` 초안**을 지금 바로 처리(업로드·공개)하라고 지시했습니다.
+
+대상 파일:
+- `D:\shorts-maker\docs\blog_drafts\20261227_blogger_gh_hot5.html` (이미 S.6088 스타일 + 라이선스 5/5 검증 완료!)
+
+작업 (진행 중인 `ad85ea44`, `cc82590a`, `e7ac92f6` 및 다른 채널은 건드리지 마세요):
+1) 기존 `blog_auto`의 정상 업로더(`publish_blogger.py` 등)로 `docs/blog_drafts/20261227_blogger_gh_hot5.html`을 `infra-tech-kr.blogspot.com`에 올려 주세요.
+   - *(단, `hard_rule_guard` 가드나 보안 인증/캡차가 막으면 절대 우회하지 말고 즉시 중단 후 정직하게 `막힌 이유 + 6번 방 1탭 또는 복구 경로`를 보고하세요.)*
+2) 성공 시 `https://infra-tech-kr.blogspot.com/feeds/posts/default?max-results=3` RSS에서 **새 글 제목·URL·공개 시각**을 실제로 확인하세요.
+3) 완료 후 `실제 결과(공개 URL 또는 막힌 이유)`, `RSS 확인 여부`, `총 글 수 변화`를 5줄 이내로 간결히 보고해 주세요.
