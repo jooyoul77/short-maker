@@ -1,0 +1,15 @@
+# route: claude
+# title: 깃허브5선 음성샘플→LAB(469)
+
+# route: claude
+# title: 깃허브 핫 5선 QJC 스타일 쇼츠 음성 샘플링(VoxCPM2+clean_ref) → LAB 방(469) 발송 # lane: side
+# nonce: 20261227-1654-gh-hot5-voice-sample
+사용자가 `깃허브 핫 5선` QJC 스타일 쇼츠 대본(`docs/scripts/muse_gh_hot5_bundle_20261227.md`)의 **음성 샘플링**을 요청했습니다.
+
+작업 (진행 중인 `c2e9bf10`, `1851e771` 및 Prod 코드는 건드리지 마세요):
+1) `docs/scripts/muse_gh_hot5_bundle_20261227.md`에서 **60초 쇼츠 대본 부분만** 추출해(`Obscura` 등 `[확인필요]` 표기·특수기호·영문 발음 혼선 정리, 예: `GitHub`→`깃허브`, `MIT`→`엠아이티` 등 자연스러운 한국어 TTS 발음), **과장·없는 수치 추가 없이** `D:\shorts_preview\gh_hot5_voice_sample_20261227\script_tts.txt`에 저장하세요.
+2) `VoxCPM2+clean_ref`로 음성을 만들고, `e74fcf65`에서 검증된 **시작/사이 숨소리 무음 정리**를 적용해 `voice_gh_hot5_sample.mp3`를 저장하세요.
+   - *(주의: GPU/VoxCPM2를 `c2e9bf10`이 쓰고 있으면 겹치지 않게 잠시 대기 후 순차 실행하세요.)*
+3) 완성된 음성(`voice_gh_hot5_sample.mp3`)과 `script_tts.txt` 요약을 **새 7번째 방 `LAB·테스트` (`TG_TOPIC_LAB=469`)**로 발송하세요.
+4) 완료 후 `재생 시간`, `용량`, `발음 보정 내역`, `469번 방 발송 결과`를 6줄 이내로 보고해 주세요.
+
