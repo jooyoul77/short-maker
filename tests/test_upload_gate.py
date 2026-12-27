@@ -54,7 +54,10 @@ def test_frame_audit_pass_and_resolution(tmp_path):
     assert not qg.frame_audit(q, tmp_path / "f2")["ok"]
 
 
-def test_gate_rerenders_once(tmp_path):
+def test_gate_rerenders_once(tmp_path, monkeypatch):
+    # 이 테스트는 STT 재합성 로직만 본다. 무음 testsrc2 는 오디오·떨림 게이트(후속 추가)에 걸리므로 격리.
+    monkeypatch.setattr(qg, "audio_defect_gate", lambda v: {"ok": True, "issues": []})
+    monkeypatch.setattr("ai_gateway.jitter_check.check_jitter", lambda v: ([], {}))
     p = _mk(tmp_path, "testsrc2")
     exp = normalize_tts_text(SCRIPT)
     calls = []
