@@ -2031,7 +2031,7 @@ def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None 
         ok = bool(_process_task_logged(q, f, fh, light, result, lane, t0))
         return ok
     finally:
-        _board_end(q, f, ok)
+        _board_end(q, f, ok, result.get("rc"), time.time() - t0)
 
 
 def _process_task_logged(q, f, fh, light, result, lane, t0) -> bool:
@@ -2092,12 +2092,26 @@ _BOARD_LOCK = threading.Lock()
 _BOARD_ACTIVE: dict = {}
 
 
+def _board_label(f: Path) -> str:
+    """한글 작업명: 지시서 `# title:` 첫 줄(없으면 파일명). 앞 24자. 예외 없음."""
+    try:
+        for ln in Path(f).read_text(encoding="utf-8", errors="replace")[:2000].splitlines():
+            if ln.lower().startswith("# title:"):
+                t = ln.split(":", 1)[1].strip().lstrip("⚙️ ").strip()
+                if t:
+                    return t[:24]
+    except Exception:
+        pass
+    return str(Path(f).stem).replace("claude_task_", "")[:24]
+
+
 def _board_text(state: str, name: str, active: int, pending: int, running=None) -> str:
-    text = f"[{state}] {name} (진행 중 {active} · 대기 {pending})"
+    text = f"{state}: {name[:24]} | 실행 중 {active}"
     if running is not None:  # 지금 돌고 있는 작업 목록(빠진 작업은 목록에서 사라진다)
-        names = [str(n).replace("claude_task_", "") for n in running]
-        text += "\n돌고 있는 작업: " + (", ".join(names) if names else "없음")
-    return text
+        names = [str(n).replace("claude_task_", "")[:24] for n in running]
+        shown = ", ".join(names[:4]) + (f" 외 {len(names) - 4}" if len(names) > 4 else "")
+        text += f" [{shown}]"
+    return text + f" · 대기 {pending}"
 
 
 def _board_send(text: str) -> bool:
@@ -2128,7 +2142,7 @@ def _board_send(text: str) -> bool:
         return False
 
 
-def _board_log(q: Path, f: Path, state: str) -> None:
+def _board_log(q: Path, f: Path, state: str, label: str = "") -> None:
     """상태 변동 1줄을 비차단 스레드로 전송(순서는 락으로 보장). 예외 없음."""
     try:
         active = len(_BOARD_ACTIVE)
@@ -2136,7 +2150,7 @@ def _board_log(q: Path, f: Path, state: str) -> None:
             pending = max(0, len(list(Path(q).glob("claude_task_*.txt"))) - active)
         except Exception:
             pending = 0
-        text = _board_text(state, f.stem, active, pending, list(_BOARD_ACTIVE.values()))
+        text = _board_text(state, label or f.stem, active, pending, list(_BOARD_ACTIVE.values()))
 
         def _go():
             try:
@@ -2151,18 +2165,21 @@ def _board_log(q: Path, f: Path, state: str) -> None:
 
 def _board_start(q: Path, f: Path) -> None:
     try:
-        _BOARD_ACTIVE[f.name] = f.stem
+        _BOARD_ACTIVE[f.name] = _board_label(f)
     except Exception:
         pass
-    _board_log(q, f, "▶ 시작")
+    _board_log(q, f, "▶ 시작", _BOARD_ACTIVE.get(f.name, ""))
 
 
-def _board_end(q: Path, f: Path, ok: bool = True) -> None:
+def _board_end(q: Path, f: Path, ok: bool = True, rc=None, elapsed: float = 0.0) -> None:
+    label = ""
     try:
-        _BOARD_ACTIVE.pop(f.name, None)
+        label = _BOARD_ACTIVE.pop(f.name, "")
     except Exception:
         pass
-    _board_log(q, f, "✅ 완료" if ok else "❌ 실패")
+    sec = f"{int(elapsed)}s"
+    state = f"✅ 완료({sec})" if ok else f"❌ 실패(rc={rc if rc is not None else '?'}, {sec})"
+    _board_log(q, f, state, label)
 
 
 def _notify_ops_done(task_id: str, rc, elapsed: float) -> bool:

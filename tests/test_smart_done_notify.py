@@ -45,10 +45,19 @@ def test_ops_done_never_raises(monkeypatch):
 
 
 def test_board_text():
-    assert worker._board_text("▶ 시작", "a", 2, 3) == "[▶ 시작] a (진행 중 2 · 대기 3)"
-    t = worker._board_text("✅ 완료", "a", 1, 0, ["claude_task_b"])
-    assert t.endswith("돌고 있는 작업: b")
-    assert worker._board_text("✅ 완료", "a", 0, 0, []).endswith("돌고 있는 작업: 없음")
+    assert worker._board_text("▶ 시작", "a", 2, 3) == "▶ 시작: a | 실행 중 2 · 대기 3"
+    t = worker._board_text("✅ 완료(5s)", "a", 1, 0, ["claude_task_b"])
+    assert t == "✅ 완료(5s): a | 실행 중 1 [b] · 대기 0"
+    assert worker._board_text("❌ 실패(rc=1, 2s)", "a", 0, 0, []).endswith("실행 중 0 [] · 대기 0")
+    t = worker._board_text("▶ 시작", "x" * 40, 6, 0, list("abcdef"))
+    assert "x" * 24 in t and "x" * 25 not in t and "[a, b, c, d 외 2]" in t
+
+
+def test_board_label(tmp_path):
+    f = tmp_path / "claude_task_1.txt"
+    f.write_text("# route: claude\n# title: ⚙️ 운영 로그 작업명 표시를 아주 길게 써서 잘리는지 본다\n", encoding="utf-8")
+    assert worker._board_label(f) == "운영 로그 작업명 표시를 아주 길게 써서 잘리는지"[:24]
+    assert worker._board_label(tmp_path / "claude_task_zz.txt") == "zz"
 
 
 def test_board_send_is_new_message_not_edit(monkeypatch):
