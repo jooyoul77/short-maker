@@ -1,0 +1,18 @@
+# route: claude
+# lane: side
+# title: 경제쇼츠 v4 새버튼 재발송
+
+# route: claude
+# title: 경제쇼츠 v4 이전 실패기록 정리 후 6번 방 1탭 버튼 재발송(외부 전송 실행 금지)
+# nonce: 20261227-1840-econ-v4-fresh-btn-after-fix
+`04cdf1c7`에서 `youtube_uploader.py` `qc_script()` 버그(`_final` 파일명 매칭)를 수정 완료했습니다.
+주열님이 기존 `6번 방` 버튼을 눌렀으나 `"이미처리됨"` 상태입니다.
+
+작업 (**외부 채널 직접 전송 금지**, 버튼 1회 재발송까지만!):
+1) `econ_youtube_econ_20261227_live_v4_final`의 이전 실패/claimed 기록을 백업 폴더로 옮기고 `tg_callbacks.json`의 해당 claimed·sent 항목을 비우세요 (`0137111e`와 동일 방식).
+2) **`6번 방` 인라인 1탭 버튼**을 **1회 새로 발송**하세요 (`send_ok=True` 확인).
+3) **덤 (5초 확인)**: `youtube_uploader.py`의 `qc_script()`가 실제로 `D:\shorts_preview\econ_20261227_live_v4_final_report.json`을 찾는지 읽기 전용 체크만 해서 함께 알려 주세요.
+
+완료 보고 (3줄 이내, 검증된 결과만):
+- `qc_script()` 리포트 매칭 확인 결과 (`True/False` + 경로)
+- `6번 방` 새 버튼 발송 결과 (`send_ok`)
