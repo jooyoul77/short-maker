@@ -1,0 +1,14 @@
+# route: claude
+# title: side 병렬 레인 원인 점검·수정
+
+# lane: side
+# route: claude
+# title: 병렬 side 레인 매칭 원인 점검 (왜 c4b537d6·0c4d2f31·59fcb13b가 직렬 대기됐는지)
+# nonce: 20261227-1703-verify-side-lane
+현재 `c4b537d6`만 `processing`이고 `0c4d2f31`, `59fcb13b`가 `pending`으로 직렬 대기 중인 상태가 확인됐습니다.
+
+작업 (실행 중인 작업·Prod 코드 비간섭):
+1) `studio/worker.py`의 `LANE_HEADER_RE` 및 `mini_bridge`(포트 8788 `POST /enqueue`)가 JSON `"lane": "side"`와 본문 내 `# lane: side`를 어떻게 처리하는지 정확히 확인하세요.
+2) 제목 줄 끝에 `# lane: side`가 붙었을 때 인식 못 하는 버그라면, `POST /enqueue`가 `"lane": "side"` 전달 시 **무조건 첫 줄에 `# lane: side\n`을 자동 삽입**하도록 최소 수정하고 단위 테스트 통과까지 확인하세요.
+3) 완료 후 `직렬 원인 / 수정 여부 / 테스트 결과 / 다음 작업 4병렬 보장 여부`를 5줄 이내로 간결히 보고해 주세요.
+

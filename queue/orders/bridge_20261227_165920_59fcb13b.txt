@@ -1,0 +1,16 @@
+# route: claude
+# title: mini-bridge POST /upload 추가
+
+# route: claude
+# title: mini-bridge에 토큰 보호 POST /upload 엔드포인트 추가(이미지 직통 전송용) # lane: side
+# nonce: 20261227-1701-mini-bridge-upload
+GitHub·Google Drive 없이 피클 메인에서 집 PC로 프로필 이미지·썸네일을 직통 전달하기 위해 `mini-bridge`(포트 8788, `tools/ops_hub.py` 또는 실제 `8788` 서버 파일)에 안전한 파일 업로드 엔드포인트를 추가해 주세요.
+
+작업 (진행 중인 `c4b537d6`, `0c4d2f31` 및 Prod 코드는 건드리지 마세요):
+1) 기존 `BRIDGE_API_TOKEN` 인증을 그대로 적용해 `POST /upload`를 추가하세요.
+   - 허용 입력: JSON `{"filename": "xxx.png", "content_b64": "..."}` (또는 `multipart/form-data`).
+   - 보안 제한: 확장자 화이트리스트(`.png`, `.jpg`, `.jpeg`, `.webp`), `pathlib.Path(filename).name`로 경로 탈출 차단, 최대 크기 `10MB`, 저장 경로는 **`D:\shorts_preview\inbox\<filename>`** 고정.
+   - 응답: `{"ok": true, "path": "D:\\shorts_preview\\inbox\\...", "bytes": N}`.
+2) 단위 테스트(정상 업로드·확장자 거부·경로탈출 차단·토큰 누락 401) 통과 확인 후 `mini-bridge`를 무창 재기동(또는 재기동 방법 확인)하고 로컬 스모크 테스트 1회(`1x1 png`)로 실제 동작을 검증하세요.
+3) 완료 후 `수정 파일`, `테스트 결과`, `로컬 스모크 결과`, `재기동 여부`를 6줄 이내로 보고해 주세요.
+

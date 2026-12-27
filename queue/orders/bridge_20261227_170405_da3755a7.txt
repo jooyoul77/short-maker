@@ -1,0 +1,17 @@
+# route: claude
+# title: POST /enqueue 자동 입구 게이트
+
+# lane: side
+# route: claude
+# title: POST /enqueue 자동 입구 검사 게이트 추가 (lane 자동보정 + 응답 검증 필드)
+# nonce: 20261227-1704-enqueue-auto-gate
+직전 `a3bd5cae`와 이어서, 큐에 들어가는 모든 작업이 **사람/모델 실수 없이 자동으로 검증·보정**되게 `POST /enqueue`(포트 8788 `mini_bridge`)에 입구 게이트를 추가하세요.
+
+작업 (실행 중인 `c4b537d6`·`0c4d2f31`·`59fcb13b`·`a3bd5cae` 비간섭):
+1) `POST /enqueue` 입구에서:
+   - JSON `"lane": "side"`이거나 본문 어디든 `# lane: side`가 있으면 **첫 줄에 `# lane: side`를 자동 정규화(중복 제거)** 하세요.
+   - `path` 누락 방지(예: `sian_...` 폴더만 쓰였을 때 경고 필드 `warnings: [...]` 반환) 같은 가벼운 정합성 검사 1줄만 추가하세요.
+2) 응답 JSON에 검증 필드를 반드시 포함하세요:
+   - `{"ok": true, "file": "...", "lane_detected": "side|main", "first_line_ok": true|false, "warnings": []}`
+3) 단위 테스트(제목 끝 `# lane: side`, JSON `lane: "side"`, 일반 `main`) 3종 이상 통과 확인 후 `수정 파일`, `테스트 결과`, `실제 스모크 응답 1건`을 6줄 이내로 보고해 주세요.
+
