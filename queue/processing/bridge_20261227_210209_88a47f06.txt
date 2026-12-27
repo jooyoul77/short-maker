@@ -1,0 +1,13 @@
+# route: claude
+# lane: side
+# title: 병렬 구조 W1~W2-2 점검·W3 체크리스트
+
+# route: claude
+# title: 병렬 구조 W1~W2-2 실제 반영 상태 점검 및 W3 착수 체크리스트 (읽기 전용)
+# nonce: 20261227-2102-parallel-w3-check
+주열님 요청: 병렬 프로그램 구조가 실제 어디까지 됐고 뭐가 남았는지 확인해 주세요.
+
+작업 (읽기 전용, 수정/재기동 금지):
+1) `Test/parallel_orch/`, `tools/mini_bridge_api.py`(`/runtime`, `/express` 마운트), `studio/worker.py`(새 락 연결 여부) 실제 상태를 확인.
+2) 현재 실행 중인 `mini_bridge`에 `/runtime`·`/express`가 라이브 반영됐는지, 아니면 재기동 대기인지 1줄 확인.
+3) `W3`(실운영 연결) 남은 작업 3~4개와 우선순위를 **5줄 이내**로 간결히 보고.
