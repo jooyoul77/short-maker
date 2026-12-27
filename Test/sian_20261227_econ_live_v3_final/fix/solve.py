@@ -30,9 +30,22 @@ def plan(x, guard_on, min_run=0.12, rel=26.0, guard_off=0.03):
             if (j-k)*.01 >= min_run:
                 a = k*.01+(guard_off if k > 0 else 0); b = j*.01-(guard_on if j < n else 0)
                 if b > a: segs.append({"start": round(a, 3), "end": round(b, 3), "kind": "breath"})
+                sb = max(b, a)
+                if j < n and j*.01-.05 > sb+.02: segs.append({"start": round(sb, 3), "end": round(j*.01-.05, 3), "kind": "soft"})
             k = j
         else: k += 1
     return segs, float(T)
+
+def apply_plan(x, segs, g=0.05, fade=0.015):
+    y = ad.apply_silence(x, SR, ad.merge([s for s in segs if s["kind"] != "soft"]))
+    G = np.ones(len(x), dtype=np.float32); f = int(fade*SR)
+    for s in segs:
+        if s["kind"] != "soft": continue
+        a, b = int(s["start"]*SR), int(s["end"]*SR)
+        G[a:b] = np.minimum(G[a:b], g)
+        G[max(0, a-f):a] = np.minimum(G[max(0, a-f):a], np.linspace(1, g, a-max(0, a-f), dtype=np.float32))
+        G[b:b+f] = np.minimum(G[b:b+f], np.linspace(g, 1, len(G[b:b+f]), dtype=np.float32))
+    return y*G
 
 def norm(s): return re.sub(r"[^0-9A-Za-z가-힣]", "", s)
 def whisper(x, tag):
@@ -56,13 +69,13 @@ for floor_g in LADDER:
         raw, f0 = raws[i], F0[i]
         for guard in [g for g in LADDER if g >= floor_g]:
             segs, T = plan(raw, guard)
-            y = ad.apply_silence(raw, SR, ad.merge(segs))
+            y = apply_plan(raw, segs)
             f1 = whisper(y, f"a{i}")
             ok = (f0 == f1) and len(y) == len(raw)
             print(floor_g, i, "guard", guard, "mute", len(segs), "OK" if ok else f"FAIL", flush=True)
             if ok: break
         base.append(raw); res.append(y)
-        rep_cuts.append({"cut": i, "guard_on": guard, "segments": segs, "T_db": round(T, 1), "whisper_before": f0, "whisper_after": f1,
+        rep_cuts.append({"cut": i, "guard_on": guard, "segments": segs, "note": "breath=0볼륨, soft=-26dB(보호마진 안쪽 잔여 숨꼬리)", "T_db": round(T, 1), "whisper_before": f0, "whisper_after": f1,
                          "gate_pass": ok, "residual_before_ms": residual(raw, T), "residual_after_ms": residual(y, T)})
     if whisper(np.concatenate(base), "Ball") == whisper(np.concatenate(res), "Rall") and all(c["gate_pass"] for c in rep_cuts): break
     print("전체 이어붙인 Whisper 불일치 → 보호 마진 확장", flush=True)
