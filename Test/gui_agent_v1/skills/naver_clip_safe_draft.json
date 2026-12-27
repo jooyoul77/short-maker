@@ -4,7 +4,7 @@
  "params": {
   "title": "REQUIRED",
   "body": "REQUIRED",
-  "url": "https://clip.naver.com/studio"
+  "url": "https://clipcreators.naver.com/web/upload"
  },
  "guards": {
   "required": [

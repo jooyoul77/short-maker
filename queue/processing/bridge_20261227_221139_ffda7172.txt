@@ -1,0 +1,19 @@
+# route: claude
+# lane: side
+# title: 실화면 셀렉터 읽기 전용 3종 점검
+
+# route: claude
+# title: 실화면 셀렉터 읽기 전용 점검 (네이버 PostUpdateForm · 구글 삭제 버튼 · 클립 /web/upload)
+# nonce: 20261227-2214-live-selector-audit-3in1
+주열님이 직접 선택하신 **실화면 셀렉터 읽기 전용 점검 (글 변경·삭제·전송 0건)** 입니다.
+크롬 프로필 락 충돌을 막기 위해 **단일 Playwright 세션에서 순차적으로 읽기 전용 확인만** 수행하세요.
+
+1) **네이버 블로그 (`tools/naver_blog_ops.py` 점검)**:
+   - 기존 글 `224532948963` (`딱 4일 남았습니다…`) 기준 수정 화면 URL(`PostUpdateForm.naver` 등)이 실제 열리는지 확인 + 제목/본문 편집 영역 셀렉터 기록 (저장/수정 클릭 절대 금지!).
+2) **구글 블로거 (`tools/blogger_blog_ops.py` 점검)**:
+   - 블로그 `6289148162936921205` 글 목록 화면에서 행 구조와 삭제 버튼 `aria-label`/셀렉터 확인 (삭제 클릭 절대 금지!). 로그인 풀려 있으면 `needs_login`만 보고.
+3) **네이버 클립 (`clipcreators.naver.com/web/upload` 점검)**:
+   - 실제 진입 시 HTTP 상태·최종 URL·로그인 여부·`<input type="file">` 셀렉터 확인 (파일 업로드/저장 클릭 절대 금지!).
+4) 결과 **6줄 이내** 간결 보고 (`네이버 OK/수정필요 · 구글 OK/수정필요 · 클립 OK/수정필요 · 발견된 실제 셀렉터`).
+
+절대 조건: 저장/수정/삭제/전송 버튼 클릭 절대 금지. `hard_rule_guard` 우회 금지.
