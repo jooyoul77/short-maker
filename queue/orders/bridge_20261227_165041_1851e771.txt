@@ -1,0 +1,17 @@
+# route: claude
+# title: 유튜브 채널명·링크 리브랜딩
+
+# route: claude
+# title: 유튜브 채널 short funny → infra-tech-kr 기술노트 채널명·설명·홈링크 변경 # lane: side
+# nonce: 20261227-1651-yt-rebrand-infra-tech-kr
+사용자가 구독자 0명인 `short funny` (`@shortfunny-e5p`) 채널을 `infra-tech-kr` 기술·AI·깃허브 쇼츠 채널로 리브랜딩하라고 지시했습니다.
+
+작업 (진행 중인 `faf89d47`, `f72b4fc4` 및 다른 채널 `오늘의 리빙픽`·`숫자로 읽는 세상`·`Cozy Block Lofi`는 절대 건드리지 마세요):
+1) 크롬 프로필 `"주열"`의 YouTube Studio에서 **정확히 `@shortfunny-e5p` (`short funny`)** 채널로 전환한 뒤 확인하세요(다른 채널 수정 절대 금지!).
+2) 맞춤설정 → 프로필에서 아래 항목을 변경해 저장하세요:
+   - 채널 이름: `infra-tech-kr 기술노트`
+   - 채널 설명: `AWS·리눅스·인프라 실무 노트와 직접 테스트해 검증한 AI·깃허브 툴을 60초 쇼츠로 정리합니다. 전체 설치 링크·비교표는 블로그에 모아 뒀습니다.`
+   - 홈 링크: `https://infra-tech-kr.blogspot.com` (제목: `infra-tech-kr 블로그`)
+   - *(주의: Google 비밀번호/2차 인증/캡차가 뜨면 우회하지 말고 즉시 중단 후 그대로 보고하세요. 프로필 이미지는 원격 파일이 없으므로 생략하고 준비 완료 여부만 보고하세요.)*
+3) 저장 후 실제 채널 페이지에서 새 이름과 링크가 반영됐는지 확인해 6줄 이내로 보고해 주세요.
+
