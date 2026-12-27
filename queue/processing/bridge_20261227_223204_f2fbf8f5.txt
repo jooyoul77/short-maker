@@ -1,0 +1,16 @@
+# route: claude
+# lane: side
+# title: 네이버 클립 업로더 임시저장 준비·연동 점검
+
+# route: claude
+# title: 네이버 클립 업로더(/web/upload) 임시저장 준비 및 6번 방 연동 점검
+# nonce: 20261227-2235-naver-clip-draft-prep
+주열님이 "큐가 널널하면 네이버 클립도 배포하는 것도 클로한테 시켜놔"라고 지시하셨습니다.
+앞서 `ffda7172`에서 `https://clipcreators.naver.com/web/upload` (HTTP 200, 로그인 유지, `input[type=file]` `page_hiddenInput__jx7a4`)를 확인했습니다.
+
+1) `studio/uploaders/naver_clip_uploader.py`의 `draft`/임시저장 모드 점검 + `page_hiddenInput__jx7a4` 셀렉터 일치 확인.
+2) 기존 공개 가능한 완성 쇼츠 mp4 1개(`D:\shorts_preview\econ_20261227_live_v4_final.mp4` 또는 최신 리빙픽 mp4) 기준으로 **업로더 `dry_run` 검증** + `6번 방` 1탭 버튼(`kind='naver_clip'`) 연동 가능 여부 확인.
+3) 단위 테스트/체크 통과 확인.
+4) 결과 **5줄 이내** 간결 보고 (`셀렉터 일치 / dry_run 결과 / 6번 방 연동 상태 / 다음 실기 1단계`).
+
+절대 조건: **최종 공개 버튼 클릭 금지**, 실제 외부 클립 등록 전 멈춤.
