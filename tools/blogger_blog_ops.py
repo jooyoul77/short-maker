@@ -1,0 +1,99 @@
+"""블로거 공통 create/update/delete 래퍼 (네이버 blog_ops 와 같은 시그니처).
+
+spec: {"title": str, "html": str, "label": str(선택)}
+기본 dry_run=True — 외부 변경 없음. 실제 실행은 dry_run=False 일 때만.
+재사용: blog_auto.publish_blogger, tools.update_blogger_post.update_post.
+"""
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from blog_auto import config  # noqa: E402
+
+_POST_ID = re.compile(r"^\d{6,}$")
+
+
+def _spec(spec: dict) -> tuple[str, str, str]:
+    s = spec or {}
+    return str(s.get("title", "")).strip(), str(s.get("html", "")), str(s.get("label", ""))
+
+
+def create(spec: dict, dry_run: bool = True, *, driver=None) -> dict:
+    title, html_body, _ = _spec(spec)
+    if not title or "<" not in html_body:
+        return {"state": "failed", "error": "제목이 비었거나 본문이 HTML 이 아님", "dry_run": dry_run}
+    if dry_run:
+        return {"state": "dry_run", "dry_run": True, "title": title, "html_chars": len(html_body)}
+    from blog_auto import publish_blogger as pb
+    r = pb.publish(title, html_body, do_publish=True, driver=driver)
+    return {**r, "dry_run": False}
+
+
+def update(post_id: str, spec: dict, confirm_title: str, dry_run: bool = True, *, driver=None, rows=None) -> dict:
+    title, html_body, label = _spec(spec)
+    if str(confirm_title or "").strip() != title:
+        return {"state": "failed", "error": "confirm_title 이 새 제목과 다름", "dry_run": dry_run}
+    from tools.update_blogger_post import update_post
+    return update_post(post_id, title, html_body, apply=not dry_run, confirm=str(post_id).strip(),
+                       label=label, driver=driver, rows=rows)
+
+
+def _drive_delete(page, post_id: str, confirm_title: str) -> dict:
+    """글 목록에서 postId 행을 찾아 제목 정확 일치일 때만 삭제."""
+    from blog_auto.publish_blogger import is_login_screen
+    page.goto(f"https://www.blogger.com/blog/posts/{config.BLOGGER_ID}", wait_until="domcontentloaded", timeout=60000)
+    page.wait_for_timeout(4000)
+    if is_login_screen(page.url, page.inner_text("body") if page.query_selector("body") else ""):
+        return {"state": "needs_login", "url": page.url, "error": ""}
+    link = page.query_selector(f'a[href*="/edit/{config.BLOGGER_ID}/{post_id}"]')
+    if not link:
+        return {"state": "failed", "url": page.url, "error": "postId 글을 목록에서 못 찾음"}
+    if (link.inner_text() or "").strip() != confirm_title:
+        return {"state": "failed", "url": page.url, "error": "제목 불일치 — 삭제 안 함"}
+    row = link.evaluate_handle("e=>e.closest('[role=row],[role=listitem],li,tr')").as_element()
+    btn = row.query_selector('[aria-label="삭제"]') if row else None
+    if not btn:
+        return {"state": "failed", "url": page.url, "error": "삭제 버튼 없음"}
+    row.hover()
+    btn.click(timeout=5000)
+    page.locator('[role=dialog] button:has-text("삭제"):visible').first.click(timeout=5000)
+    page.wait_for_timeout(4000)
+    return {"state": "deleted", "url": page.url, "error": ""}
+
+
+def _real_delete_driver(post_id: str, confirm_title: str) -> dict:
+    import naver_blog_poster as nb
+    sp = nb._sync_playwright()
+    prof = nb.find_profile(None)
+    if not prof:
+        return {"state": "failed", "url": "", "error": "크롬 프로필 없음"}
+    with sp() as pw:
+        ctx, _ = nb.launch(pw, prof, False)
+        try:
+            page = ctx.pages[0] if ctx.pages else ctx.new_page()
+            return _drive_delete(page, post_id, confirm_title)
+        finally:
+            ctx.close()
+
+
+def delete(post_id: str, confirm_title: str, dry_run: bool = True, *, driver=None) -> dict:
+    pid = str(post_id or "").strip()
+    if not _POST_ID.match(pid):
+        return {"state": "failed", "error": "postId 는 숫자 6자리 이상", "dry_run": dry_run}
+    if not str(confirm_title or "").strip():
+        return {"state": "failed", "error": "confirm_title 필요", "dry_run": dry_run}
+    if dry_run:
+        return {"state": "dry_run", "dry_run": True, "post_id": pid, "confirm_title": confirm_title}
+    try:
+        r = (driver or _real_delete_driver)(pid, confirm_title)
+    except Exception as e:  # 재시도 0회
+        r = {"state": "failed", "url": "", "error": type(e).__name__}
+    if r.get("state") == "needs_login":
+        return {"state": "needs_login", "error": "", "dry_run": False, "url": r.get("url", "")}
+    return {**r, "dry_run": False, "post_id": pid}

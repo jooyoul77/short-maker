@@ -1,0 +1,51 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tools import blogger_blog_ops as ops
+
+SPEC = {"title": "테스트 글", "html": "<p>본문</p>"}
+
+
+def _boom(*a, **k):
+    raise AssertionError("외부 호출 금지")
+
+
+def test_create_dry_run_no_driver():
+    r = ops.create(SPEC, driver=_boom)
+    assert r["state"] == "dry_run" and r["dry_run"]
+
+
+def test_create_invalid():
+    assert ops.create({"title": "", "html": "x"})["state"] == "failed"
+
+
+def test_update_dry_run_and_confirm():
+    assert ops.update("1234567", SPEC, "테스트 글", rows=[], driver=_boom)["state"] == "dry_run"
+    assert ops.update("1234567", SPEC, "다른 제목", rows=[])["state"] == "failed"
+
+
+def test_update_apply_calls_driver():
+    calls = []
+
+    def drv(pid, t, h, l):
+        calls.append(pid)
+        return {"state": "updated", "url": "u", "error": ""}
+
+    r = ops.update("1234567", SPEC, "테스트 글", dry_run=False, driver=drv, rows=[])
+    assert r["state"] == "updated" and calls == ["1234567"]
+
+
+def test_delete_default_dry_run():
+    assert ops.delete("1234567", "테스트 글", driver=_boom)["state"] == "dry_run"
+
+
+def test_delete_validation():
+    assert ops.delete("abc", "t")["state"] == "failed"
+    assert ops.delete("1234567", " ")["state"] == "failed"
+
+
+def test_delete_real_path_and_login():
+    assert ops.delete("1234567", "t", dry_run=False, driver=lambda p, t: {"state": "deleted"})["state"] == "deleted"
+    assert ops.delete("1234567", "t", dry_run=False, driver=lambda p, t: {"state": "needs_login"})["state"] == "needs_login"
+    assert ops.delete("1234567", "t", dry_run=False, driver=_boom)["state"] == "failed"
