@@ -1,0 +1,16 @@
+# route: claude
+# lane: side
+# title: naver_blog_dec31 rc=1 로그 원인 확인
+
+# route: claude
+# title: naver_blog_20261227_naver_info_dec31_final rc=1 로그 원인 확인
+# nonce: 20261227-1944-dec31-fail-rca-v2
+방금 주열님이 `naver_blog_20261227_naver_info_dec31_final` 1탭 버튼을 눌렀으나 `단계=failed rc=1`이 떴습니다.
+
+작업 (읽기 전용 진단만 — 임의 재실행/외부 변경 금지):
+1) `naver_blog_20261227_naver_info_dec31_final`의 `run.json` 및 가장 최근 `logs/` 안 실행 로그 마지막 25줄을 읽어 **정확한 실패 원인 1줄**을 보고하세요.
+2) 특히 확인할 것: `category_no: 14`, `.gif` 첨부/리사이즈, `qa_naver_blog`/`safe` 모드/`sha256` 다이제스트, 셀렉터/타임아웃/로그인 만료.
+3) 최소 수정안 1~2줄 제시 (아직 수정/재발송하지 말 것!).
+
+절대 조건:
+- 외부 블로그 변경·재시도·텔레그램 버튼 발송 금지.
