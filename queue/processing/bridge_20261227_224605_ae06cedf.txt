@@ -1,0 +1,18 @@
+# route: claude
+# lane: side
+# title: channel_ops mode=draft/private 추가 및 테스트 완료 (병렬 1/2)
+
+# route: claude
+# title: tools/channel_ops.py mode=draft/private 옵션 추가 및 4채널 안전 테스트
+# nonce: 20261227-2252-channel-ops-draft-mode
+`6898fb7f`에서 발견된 핵심 문제(`dry_run=false`일 때 무조건 실제 공개로 나가는 구조)를 지금 바로 수정합니다.
+
+1) `tools/channel_ops.py` `dispatch(..., mode='draft', dry_run=True)` 인자 추가:
+   - `blogger`: `mode='draft'` → `do_publish=False` (임시저장), `mode='live'`일 때만 공개.
+   - `naver_blog`: `mode='draft'` → `"draft"` (임시저장), `mode='live'`일 때만 공개.
+   - `naver_clip`: 기본 검토/draft 유지.
+   - `youtube`: 기본 `private` 유지 (`delete`는 `take-down` 비공개 전환임 명시).
+   - `naver_clip`/`youtube` `update`가 `dry_run`에서 가짜 OK 내지 않고 실제와 동일하게 `unsupported` 반환하게 정직화.
+2) `tests/test_channel_ops.py`에 `mode='draft'` vs `mode='live'`, `unsupported` 일치 테스트 추가·전체 통과 확인.
+3) 가능하면 외부 `blogger` `mode='draft'`(`do_publish=False`) 1건 실제 생성→수정→삭제 확인 후 찌꺼기 0개 보고 (기존 글 보호!).
+4) 결과 **5줄 이내** 간결 보고.

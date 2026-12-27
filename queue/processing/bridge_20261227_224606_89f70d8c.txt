@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: worker.py # route: free 무료 모델 병렬 디스패처 연결 (병렬 2/2)
+
+# route: claude
+# title: worker.py에 # route: free → free_chain.py 무료 모델 병렬 디스패처 연결
+# nonce: 20261227-2252-worker-free-route-wire
+주열님이 "무료 모델이 병렬로 일하게도 해주고"라고 직접 지시하셨습니다.
+이미 완성·검증된 `Test/parallel_orch/free_chain.py` (`Gemini 1·2` 0.8s · `NIM` 1.4s · `Ollama` 7.8s · 2회 실패 시 `Claude` 폴백)를 실제 `worker` `# route:` 디스패처에 연결하세요.
+
+1) `worker.py` (또는 실제 라우팅 함수)에서 **`# route: free`**(또는 `free_first`) 헤더가 붙은 `side` 작업은 `free_chain`으로 먼저 실행하고, 실패·한도 초과·`code` 도구 실행이 필요할 때만 `claude`로 폴백하게 연결 (롤백 토글 `WORKER_FREE_ROUTE=1` 기본, `0`이면 기존 동작).
+2) 단위 테스트(`tests/test_worker_free_route.py`): `free` 헤더 → `free_chain` 호출 확인, 실패 시 `claude` 폴백 확인, 기존 `claude` 헤더 무영향 확인.
+3) 라이브 `Gemini` 1회 `ping`/단순 요약 `side` 검증 (토큰 비용 $0).
+4) 결과 **5줄 이내** 간결 보고 (`연결 위치 / 테스트 통과 수 / 라이브 $0 검증 결과 / 재기동 필요 여부`).
