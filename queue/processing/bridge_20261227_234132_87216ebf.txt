@@ -1,0 +1,13 @@
+# route: claude
+# lane: side
+# title: 운영 로그 실시간 변동 1줄 누적 로그로 변경
+
+# route: claude
+# notify: pickle
+# title: 운영 로그 방을 editMessageText 대신 실시간 변동마다 1줄 새 메시지로 누적 변경
+# nonce: 20261227-2346-ops-append-log
+주열님이 방향을 바로잡으셨습니다: "수정(edit)하지 말고, **변동될 때마다 실시간으로 1줄 새 메시지로 로그를 쌓게** 해 달라!"
+
+1) `studio/worker.py`: `87b325bc`의 `editMessageText` 현황판 대신(또는 직후 덮어쓰기), **작업 시작(`▶ 시작`) · 완료(`✅ 완료`) · 실패(`❌ 실패`) 변동마다 `TG_TOPIC_OPS`에 1줄 새 메시지** (`[상태] <작업명> (진행 중 N · 대기 M)`)를 전송! (비차단 `try/except`, 실패해도 워커 무중단.)
+2) `# notify: pickle` 최종 완료 시 **텔레그램 `TG_TOPIC_OPS` + 피클 양쪽 동시** 전송 유지.
+3) `tests/test_smart_done_notify.py` 업데이트·통과 확인 + `POST /restart` 필요 여부 보고 (3줄 이내).

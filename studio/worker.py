@@ -2025,6 +2025,14 @@ def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None 
     """태스크 종료 직후 process_events.jsonl 에 1줄 기록(실패해도 무영향). 본 로직은 _process_task_impl."""
     result = {} if result is None else result
     t0 = time.time()
+    _board_start(q, f)
+    try:
+        return _process_task_logged(q, f, fh, light, result, lane, t0)
+    finally:
+        _board_end(q, f)
+
+
+def _process_task_logged(q, f, fh, light, result, lane, t0) -> bool:
     try:  # 처리 중 파일이 이동될 수 있어 헤더는 먼저 읽는다
         _head = f.read_text(encoding="utf-8", errors="replace")[:2000]
     except Exception:
@@ -2051,6 +2059,8 @@ def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None 
     if result.get("executed"):
         if _smart_pickle_ok(result.get("rc"), _head):
             _notify_pickle(f.stem, result.get("rc"), time.time() - t0)
+            if result.get("rc") in (0, "0") and _wants_pickle_header(_head):
+                _notify_ops_done(f.stem, result.get("rc"), time.time() - t0)  # 최종 완료는 피클+운영 로그 동시
         else:
             _pickle_log(f"skip {f.stem[-12:]} smart-notify routine-done (ops log only)")
             _notify_ops_done(f.stem, result.get("rc"), time.time() - t0)
@@ -2069,6 +2079,95 @@ def _smart_pickle_ok(rc, head: str) -> bool:
         if re.match(r"^\s*#\s*notify\s*:\s*pickle\s*$", ln, re.I):
             return True
     return False
+
+
+def _wants_pickle_header(head: str) -> bool:
+    return any(re.match(r"^\s*#\s*notify\s*:\s*pickle\s*$", ln, re.I) for ln in (head or "").splitlines()[:30])
+
+
+# ---- 운영 로그 방 단일 현황판(editMessageText 제자리 갱신) ----
+# shortcut: message_id 는 프로세스 메모리에만 보관(워커 재기동 시 새 메시지 1건), 영속화는 필요해지면.
+_BOARD_LOCK = threading.Lock()
+_BOARD_ACTIVE: dict = {}
+_BOARD_MSG: dict = {}
+
+
+def _board_text(active: list, pending: int) -> str:
+    lines = [f"진행 중 {len(active)}건 · 대기 {pending}건"]
+    lines += [f"▶ {n}" for n in active[:10]]
+    return "\n".join(lines)
+
+
+def _board_send(text: str) -> bool:
+    """현황판 1개를 editMessageText 로 갱신, 실패하면 1회 새로 전송. 예외 없음."""
+    try:
+        import importlib.util as _u
+        sys.path.insert(0, str(ROOT / "tools"))
+        try:
+            import event_router
+        finally:
+            if str(ROOT / "tools") in sys.path:
+                sys.path.remove(str(ROOT / "tools"))
+        sp = _u.spec_from_file_location("telegram_notify", ROOT / "tools" / "telegram_notify.py")
+        tn = _u.module_from_spec(sp)
+        sp.loader.exec_module(tn)
+        auth, cid = tn._creds()
+        if not auth or not cid:
+            return False
+        tid = event_router.topic_thread_id({"topic": "ops"}, tn)
+
+        def _call(method, body):
+            req = urllib.request.Request(tn.API.format(token=auth, method=method),
+                                         data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return json.loads(r.read())
+
+        mid = _BOARD_MSG.get("id")
+        if mid:
+            try:
+                if _call("editMessageText", {"chat_id": cid, "message_id": mid, "text": text}).get("ok"):
+                    return True
+            except Exception:
+                pass
+        body = {"chat_id": cid, "text": text}
+        if tid:
+            body["message_thread_id"] = tid
+        res = _call("sendMessage", body)
+        _BOARD_MSG["id"] = (res.get("result") or {}).get("message_id")
+        return bool(res.get("ok"))
+    except Exception:
+        return False
+
+
+def _board_refresh(q: Path) -> None:
+    def _go():
+        try:
+            with _BOARD_LOCK:
+                active = list(_BOARD_ACTIVE.values())
+                try:
+                    pending = max(0, len(list(Path(q).glob("claude_task_*.txt"))) - len(active))
+                except Exception:
+                    pending = 0
+                _board_send(_board_text(active, pending))
+        except Exception:
+            pass
+    threading.Thread(target=_go, daemon=True, name="ops_board").start()
+
+
+def _board_start(q: Path, f: Path) -> None:
+    try:
+        _BOARD_ACTIVE[f.name] = f.stem
+        _board_refresh(q)
+    except Exception:
+        pass
+
+
+def _board_end(q: Path, f: Path) -> None:
+    try:
+        _BOARD_ACTIVE.pop(f.name, None)
+        _board_refresh(q)
+    except Exception:
+        pass
 
 
 def _notify_ops_done(task_id: str, rc, elapsed: float) -> bool:
