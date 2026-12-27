@@ -2053,6 +2053,7 @@ def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None 
             _notify_pickle(f.stem, result.get("rc"), time.time() - t0)
         else:
             _pickle_log(f"skip {f.stem[-12:]} smart-notify routine-done (ops log only)")
+            _notify_ops_done(f.stem, result.get("rc"), time.time() - t0)
     else:  # 실행 전 종료 task 도 흔적을 남긴다(로그 누락처럼 보이던 원인)
         _pickle_log(f"skip {f.stem[-12:]} not-executed reason={str(result.get('reason') or '')[:60]}")
     return ok
@@ -2068,6 +2069,24 @@ def _smart_pickle_ok(rc, head: str) -> bool:
         if re.match(r"^\s*#\s*notify\s*:\s*pickle\s*$", ln, re.I):
             return True
     return False
+
+
+def _notify_ops_done(task_id: str, rc, elapsed: float) -> bool:
+    """smart-notify 가 건너뛴 일반 [DONE] 을 텔레그램 ⚙️ 운영 로그(TG_TOPIC_OPS)에 1줄만 보낸다.
+    텔레그램 어댑터만 사용(GitHub #1 스팸 방지). 비차단 스레드, 절대 예외를 내지 않는다."""
+    try:
+        sys.path.insert(0, str(ROOT / "tools"))
+        try:
+            import event_router
+        finally:
+            if str(ROOT / "tools") in sys.path:
+                sys.path.remove(str(ROOT / "tools"))
+        line = f"[DONE] {task_id} rc={rc} {int(elapsed)}s"
+        event_router.emit_event("ops", task_id, [line], "worker", topic="ops",
+                                event_id=f"{task_id}_routine_done", adapters=("telegram",))
+        return True
+    except Exception:
+        return False
 
 
 def _pickle_log(msg: str) -> None:
