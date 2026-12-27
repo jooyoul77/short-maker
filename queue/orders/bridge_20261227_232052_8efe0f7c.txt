@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: 유튜브 테스트 1건 수리 + private 준비 점검
+
+# route: claude
+# notify: pickle
+# title: 유튜브 테스트 1건 수리(test_gate_rerenders_once) + private 실행 준비 총점검
+# nonce: 20261227-2321-yt-finish-check
+주열님이 "유튭도 끝내 달라"고 지시하셨습니다. (`94e1bebc`에서 `channel_ops` 39/39 PASS, `test_upload_gate.py::test_gate_rerenders_once` 1건만 실패!)
+
+1) `tests/test_upload_gate.py::test_gate_rerenders_once` 실패 원인 확인 및 최소 수정 (회귀 0, 관련 테스트 전부 PASS!).
+2) `tools/channel_ops.py` `youtube` `create(mode='draft')`(내부 `private` 고정)와 `delete`(take-down) 호출 시 필요한 인자·스펙을 정리하고 `dry_run=True` 통과 확인.
+3) 기존 공개 영상은 절대 건드리지 말 것!
+4) 결과 **3줄 이내** 간결 보고 (`수정 내용 / 테스트 통과 수 / private 실기 가능 여부`).

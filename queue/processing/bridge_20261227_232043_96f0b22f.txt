@@ -1,0 +1,19 @@
+# route: claude
+# lane: side
+# title: settings.json deny 정리 + 네이버 클립 --draft 자율 완주
+
+# route: claude
+# notify: pickle
+# title: .claude/settings.json deny 정리 + 네이버 클립 --draft 자율 수정·완주
+# nonce: 20261227-2321-settings-deny-and-clip-finish
+주열님이 **직접 선택 카드로 확정**하셨고 "나머지는 클로가 다 알아서 고치고 최종 결과만 보고하라"고 지시하셨습니다!
+
+1) **`.claude/settings.json` 정리**:
+   - 32번 줄 `Bash(python -m studio.uploaders.naver_clip_uploader:*)` deny 규칙 제거 (`hard_rule_guard.py`가 이미 공개/등록/live 실행을 100% 차단 중, `52/52 PASS`!).
+   - 같은 방식으로 `naver_blog_poster` / `youtube_uploader`가 무조건 deny되어 있다면 **제거하지 말고 있는지 여부만** 보고.
+   - 22~24번 줄 중 `Write(/queue/**)`는 이미 `Edit(/queue/**)`가 있으므로 경고 뜨는 `Write(/queue/**)` 1줄만 정리.
+2) **네이버 클립 `--draft` 자율 수정·완주 (최대 3회 시도)**:
+   - `python -m studio.uploaders.naver_clip_uploader --spec output/naver_clip/econ_v4_draft_spec.json --draft --no-drive` 실행!
+   - 셀렉터(`coverItem` 등)나 카테고리 2차 값(`경제/경제` 등) 오류가 나면 `--dump-form`으로 실제 값 확인 → **코드/스펙 스스로 수정 → 재실행!**
+   - **`등록/게시` 버튼 클릭은 절대 금지 — `임시저장`까지만!**
+3) **최종 결과만 4줄 이내 보고** (`/web/draft/<id>` URL/ID · 커버/설명/카테고리/임시저장 결과 · 수정한 파일).
