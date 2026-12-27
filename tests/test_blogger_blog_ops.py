@@ -49,3 +49,12 @@ def test_delete_real_path_and_login():
     assert ops.delete("1234567", "t", dry_run=False, driver=lambda p, t: {"state": "deleted"})["state"] == "deleted"
     assert ops.delete("1234567", "t", dry_run=False, driver=lambda p, t: {"state": "needs_login"})["state"] == "needs_login"
     assert ops.delete("1234567", "t", dry_run=False, driver=_boom)["state"] == "failed"
+
+
+def test_title_matches_draft_label_and_whitespace():
+    t = "[TEST] 20261227 통합엔진 임시테스트"
+    assert ops._title_matches("[TEST] 20261227 통합엔진 임시테스트\n초안", t)
+    assert ops._title_matches("  [TEST]   20261227\n통합엔진  임시테스트  ", t)
+    assert ops._title_matches("초안\n" + t + "\n2026. 12. 27.", t)
+    assert not ops._title_matches("[TEST] 다른 글\n초안", t)
+    assert not ops._title_matches("anything", " ")

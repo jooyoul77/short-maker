@@ -1,0 +1,17 @@
+# route: claude
+# lane: side
+# title: blogger hover 삭제 보강 + 6021755855628154896 삭제 완주
+
+# route: claude
+# title: blogger_blog_ops.py _drive_delete row.hover() + 버튼 탐색 보강 및 6021755855628154896 삭제 완주
+# nonce: 20261227-2259-blogger-hover-delete
+`dfe90ad3`에서 **제목 매칭은 통과**했고, `삭제 버튼 없음`만 남았습니다.
+Blogger 목록 행(`div[role=listitem]`)의 액션 버튼은 **`row.hover()`** 시 노출되거나 `data-tooltip`/`title`/`aria-label="이 글을 휴지통으로 이동"` 속성으로 존재합니다.
+
+1) `tools/blogger_blog_ops.py` `_drive_delete`:
+   - `row.scroll_into_view_if_needed()` 후 **`row.hover()`** 실행 (대기 300ms).
+   - `aria-label`·`data-tooltip`·`title`·텍스트에 `"휴지통"`/`"삭제"` 포함 버튼 탐색 (안 보이면 `옵션 더보기` 버튼 클릭 후 탐색).
+   - 클릭 후 확인 대화상자(`휴지통으로 이동` / `확인` / `삭제`) 클릭.
+2) `tests/test_blogger_blog_ops.py` 통과 확인.
+3) **`6021755855628154896` (`confirm_title="[TEST] 20261227 통합엔진 임시테스트"`) 1건만 `dispatch('blogger', 'delete', dry_run=False)` 실행** → 목록 재조회해서 잔존 `0개` 확인!
+4) 결과 **4줄 이내** 간결 보고 (`DELETE 성공·소요 ms / 실제로 맞은 셀렉터 / 최종 잔존 수`).

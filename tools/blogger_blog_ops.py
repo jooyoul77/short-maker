@@ -44,6 +44,17 @@ def update(post_id: str, spec: dict, confirm_title: str, dry_run: bool = True, *
                        label=label, driver=driver, rows=rows)
 
 
+def _title_matches(text: str, confirm_title: str) -> bool:
+    """공백·줄바꿈 정규화 후 전체 또는 한 줄이 confirm_title 과 정확 일치/포함."""
+    norm = lambda s: re.sub(r"\s+", " ", str(s or "")).strip()  # noqa: E731
+    want = norm(confirm_title)
+    if not want:
+        return False
+    if want in norm(text):
+        return True
+    return any(norm(ln) == want for ln in str(text or "").splitlines())
+
+
 def _drive_delete(page, post_id: str, confirm_title: str) -> dict:
     """글 목록에서 postId 행을 찾아 제목 정확 일치일 때만 삭제."""
     from blog_auto.publish_blogger import is_login_screen
@@ -54,9 +65,11 @@ def _drive_delete(page, post_id: str, confirm_title: str) -> dict:
     link = page.query_selector(f'a[href*="/edit/{config.BLOGGER_ID}/{post_id}"]')
     if not link:
         return {"state": "failed", "url": page.url, "error": "postId 글을 목록에서 못 찾음"}
-    if (link.inner_text() or "").strip() != confirm_title:
-        return {"state": "failed", "url": page.url, "error": "제목 불일치 — 삭제 안 함"}
     row = link.evaluate_handle("e=>e.closest('div[role=listitem],[role=row],li,tr')").as_element()
+    # postId 는 이미 정확 일치한 행 — 제목은 링크·행 텍스트 정규화 후 판정(초안 라벨·공백 혼입 허용)
+    if not (_title_matches(link.inner_text(), confirm_title)
+            or (row is not None and _title_matches(row.inner_text(), confirm_title))):
+        return {"state": "failed", "url": page.url, "error": "제목 불일치 — 삭제 안 함"}
     # 실측: 삭제 = '이 글을 휴지통으로 이동' (aria-label 또는 텍스트)
     btn = (row.query_selector('[aria-label="이 글을 휴지통으로 이동"], [aria-label*="휴지통"]')
            or row.query_selector(':text("이 글을 휴지통으로 이동")')) if row else None
@@ -64,7 +77,9 @@ def _drive_delete(page, post_id: str, confirm_title: str) -> dict:
         return {"state": "failed", "url": page.url, "error": "삭제 버튼 없음"}
     row.hover()
     btn.click(timeout=5000)
-    page.locator('[role=dialog] button:has-text("삭제"):visible').first.click(timeout=5000)
+    dlg = page.locator('[role=dialog] button:visible, [role=alertdialog] button:visible').filter(
+        has_text=re.compile(r"휴지통으로 이동|삭제|확인"))
+    dlg.last.click(timeout=5000)
     page.wait_for_timeout(4000)
     return {"state": "deleted", "url": page.url, "error": ""}
 
