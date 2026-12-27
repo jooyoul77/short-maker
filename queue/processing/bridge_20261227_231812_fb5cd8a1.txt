@@ -1,0 +1,15 @@
+# route: claude
+# lane: side
+# title: 네이버 클립 --draft 실기 완주 (Trust 후 재실행)
+
+# route: claude
+# notify: pickle
+# title: 네이버 클립 --draft 실기 완주 (Trust 확인 후 재실행)
+# nonce: 20261227-2320-clip-draft-after-trust
+주열님이 `D:\shorts-maker`에서 Claude Code를 열어 Trust 상태를 확인하셨습니다!
+
+1) **`python -m studio.uploaders.naver_clip_uploader --spec output/naver_clip/econ_v4_draft_spec.json --draft --no-drive`** 실행!
+   (실패 시 `--dump-form`으로 셀렉터/카테고리 1회 수정 후 재실행, 최대 2회.)
+2) **`등록/게시` 버튼 클릭 절대 금지 — `임시저장`까지만!**
+3) 덤으로 `.claude/settings.json`의 `Write(/queue/**)` → `Edit(/queue/**)` 경고 문구 1줄도 깔끔히 고쳐 주세요.
+4) **`stderr` Trust 경고 잔존 여부 + `/web/draft/<id>` 결과**를 **4줄 이내** 간결 보고.
