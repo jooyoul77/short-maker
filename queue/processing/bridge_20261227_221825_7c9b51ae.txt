@@ -1,0 +1,16 @@
+# route: claude
+# lane: side
+# title: 뮤즈 ask_full() reverse-api-engineer v2 대본+블로그 원고
+
+# route: claude
+# title: S10+ 뮤즈 ask_full() reverse-api-engineer 실제 예제 기반 explainer-video 대본+구글 블로거 원고
+# nonce: 20261227-2220-muse-reverse-api-v2
+목표: `S10+` 뮤즈 `ask_full()`로 **`kalil0321/reverse-api-engineer` 실제 README 기준** 유튜브 쇼츠 대본(`explainer-video` 컷 큐 포함) + 구글 블로거 원고를 요약 없이 받아오세요.
+
+1) 가능하면 `kalil0321/reverse-api-engineer` 실제 README의 **실제 설치/실행 명령어**를 짧게 확인(추측 금지 — 확인 안 되면 그 사실 명시).
+2) `S10+` 뮤즈 `ask_full()`에 다음 조건 전달:
+   - 대상: `infra-tech-kr 기술노트` (유튜브 쇼츠 60초 + 구글 블로거 1편).
+   - ① **`explainer-video` 쇼츠 대본** (초보도 1초 이해 쉬운 말, 실제 예제 1개 돌아가는 장면 큐, *"설치 명령어·예제는 프로필 블로그에"* 엔딩, 억지 단점 제외).
+   - ② **구글 블로거 글 원고** (실제 예제 명령어·핵심 표·실사용 팁·유튜브 쇼츠 링크 유도).
+3) 받은 원문 그대로 **`docs/scripts/muse_reverse_api_v2_20261227.md`** 저장 + 텔레그램 `166번(AI 편집국)` 발송.
+4) 결과 **5줄 이내** 간결 보고 (`저장 경로 / 글자 수 / 166번 발송 여부 / README 명령어 확인 여부`).

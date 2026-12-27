@@ -56,8 +56,10 @@ def _drive_delete(page, post_id: str, confirm_title: str) -> dict:
         return {"state": "failed", "url": page.url, "error": "postId 글을 목록에서 못 찾음"}
     if (link.inner_text() or "").strip() != confirm_title:
         return {"state": "failed", "url": page.url, "error": "제목 불일치 — 삭제 안 함"}
-    row = link.evaluate_handle("e=>e.closest('[role=row],[role=listitem],li,tr')").as_element()
-    btn = row.query_selector('[aria-label="삭제"]') if row else None
+    row = link.evaluate_handle("e=>e.closest('div[role=listitem],[role=row],li,tr')").as_element()
+    # 실측: 삭제 = '이 글을 휴지통으로 이동' (aria-label 또는 텍스트)
+    btn = (row.query_selector('[aria-label="이 글을 휴지통으로 이동"], [aria-label*="휴지통"]')
+           or row.query_selector(':text("이 글을 휴지통으로 이동")')) if row else None
     if not btn:
         return {"state": "failed", "url": page.url, "error": "삭제 버튼 없음"}
     row.hover()
