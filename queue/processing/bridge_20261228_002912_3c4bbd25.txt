@@ -1,0 +1,8 @@
+# route: claude
+# lane: side
+# title: 네이버 블로그 [TEST] 1탭 버튼
+
+# route: claude
+# title: 네이버 블로그 [TEST] 수정·삭제·취소 1탭 버튼 전송
+# nonce: 20261228-0030-btn-test-naver-blog
+텔레그램 1탭 버튼 헬퍼로 **`[TEST] 네이버 블로그`** 테스트 버튼(`naver_blog_update` / `naver_blog_delete`, `confirm_title` 가드!) 1세트를 보내세요. 결과 2줄 이내 보고.

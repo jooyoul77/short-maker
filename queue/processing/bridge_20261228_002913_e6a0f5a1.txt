@@ -1,0 +1,8 @@
+# route: claude
+# lane: side
+# title: 유튜브 [TEST] 1탭 버튼
+
+# route: claude
+# title: 유튜브 [TEST] take-down·취소 1탭 버튼 전송
+# nonce: 20261228-0030-btn-test-youtube
+텔레그램 1탭 버튼 헬퍼로 **`[TEST] 유튜브 비공개 Lnq3p1DgXdc`** 테스트 버튼(`youtube_takedown`, 이미 비공개라 공개 영상 보호!) 1세트를 보내세요. 결과 2줄 이내 보고.

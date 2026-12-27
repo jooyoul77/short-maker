@@ -1,0 +1,8 @@
+# route: claude
+# lane: side
+# title: 구글 블로거 [TEST] 1탭 버튼
+
+# route: claude
+# title: 구글 블로거 [TEST] 수정·삭제·취소 1탭 버튼 전송
+# nonce: 20261228-0030-btn-test-blogger
+텔레그램 1탭 버튼 헬퍼로 **`[TEST] 구글 블로거 draft`** 테스트 버튼(`blogger_update` / `blogger_delete`, 실글 절대 보호!) 1세트를 보내세요. 결과 2줄 이내 보고.
