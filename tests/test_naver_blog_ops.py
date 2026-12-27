@@ -42,13 +42,13 @@ def test_bad_post_id():
 
 
 def test_create_blocks_url_null():
-    r = ops.create(SPEC, dry_run=False, runner=lambda p: {"ok": True, "url": None, "status": "publish_clicked"})
+    r = ops.create(SPEC, dry_run=False, mode="live", runner=lambda p: {"ok": True, "url": None, "status": "publish_clicked"})
     assert r["ok"] is False and r["reason"] == "missing_url"
 
 
 def test_create_ok_with_logno_url():
     url = "https://blog.naver.com/ohjooyoul/223456789012"
-    r = ops.create(SPEC, dry_run=False, runner=lambda p: {"ok": True, "url": url, "status": "published"})
+    r = ops.create(SPEC, dry_run=False, mode="live", runner=lambda p: {"ok": True, "url": url, "status": "published"})
     assert r["ok"] is True and r["url"] == url
 
 

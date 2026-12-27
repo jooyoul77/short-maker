@@ -1,6 +1,7 @@
 r"""통합 ChannelOps — 4채널(naver_blog/blogger/naver_clip/youtube) 공통 create/update/delete.
 
-dispatch(channel, action, payload, confirm_title='', dry_run=True)
+dispatch(channel, action, payload, confirm_title='', dry_run=True, mode='draft')
+- mode: draft(기본, 임시저장·비공개) / live(blogger·naver_blog 만 실제 공개). 기본값이 안전.
 - payload: create {"spec":{...}} / update {"post_id":..,"spec":{...}} / delete {"post_id":..}
 - 공통 안전장치: confirm_title 가드(update/delete), verify_result(url:null 차단), elapsed_ms.
 - naver_blog·blogger 는 기존 *_ops 모듈 재사용. naver_clip·youtube 는 얇은 어댑터 —
@@ -15,12 +16,12 @@ ACTIONS = ("create", "update", "delete")
 
 
 def _blog_adapter(modname: str):
-    def run(action, payload, confirm_title, dry_run):
+    def run(action, payload, confirm_title, dry_run, mode="draft"):
         import importlib
         m = importlib.import_module(f"tools.{modname}")
         spec, pid = payload.get("spec"), payload.get("post_id")
         if action == "create":
-            return m.create(spec, dry_run=dry_run)
+            return m.create(spec, dry_run=dry_run, mode=mode)
         if action == "update":
             return m.update(pid, spec, confirm_title, dry_run=dry_run)
         return m.delete(pid, confirm_title, dry_run=dry_run)
@@ -58,9 +59,16 @@ def _build_cmd(channel: str, action: str, payload: dict) -> list | None:
     return None
 
 
+SUPPORTED = {("create", "naver_clip"), ("create", "youtube"), ("delete", "youtube")}  # youtube delete = take-down(비공개 전환), 삭제 아님
+
+
 def _thin_adapter(channel: str, required: tuple):
     """naver_clip/youtube — dry_run 은 계획만, 실행은 안전 모드 CLI 위임."""
-    def run(action, payload, confirm_title, dry_run):
+    def run(action, payload, confirm_title, dry_run, mode="draft"):
+        if mode == "live":
+            return {"ok": False, "state": "blocked", "error": f"{channel} 은 live 불가(검토/비공개 고정)"}
+        if (action, channel) not in SUPPORTED:  # dry_run 도 실제와 동일하게 정직하게
+            return {"ok": False, "state": "unsupported", "error": f"{channel} {action} 미지원(안전 모드)"}
         spec = payload.get("spec") or {}
         if action == "create":
             miss = [k for k in required if not spec.get(k)]
@@ -73,8 +81,6 @@ def _thin_adapter(channel: str, required: tuple):
         if dry_run:
             return {"ok": True, "state": "dry_run", **plan}
         cmd = _build_cmd(channel, action, payload)
-        if cmd is None:
-            return {"ok": False, "state": "unsupported", "error": f"{channel} {action} 미지원(안전 모드)", **plan}
         # 검토/비공개 결과는 공개 url 이 없을 수 있다 → url_null 검사 면제
         return {**_run_cli(cmd), **plan, "no_url_ok": True}
     return run
@@ -108,9 +114,9 @@ def verify_result(res: dict, action: str, dry_run: bool) -> dict:
 
 
 def dispatch(channel: str, action: str, payload: dict | None = None, confirm_title: str = "",
-             dry_run: bool = True) -> dict:
+             dry_run: bool = True, mode: str = "draft") -> dict:
     t0 = time.perf_counter()
-    base = {"channel": channel, "action": action, "dry_run": dry_run}
+    base = {"channel": channel, "action": action, "dry_run": dry_run, "mode": mode}
 
     def done(res):
         return {**res, **base, "elapsed_ms": int((time.perf_counter() - t0) * 1000)}
@@ -119,11 +125,13 @@ def dispatch(channel: str, action: str, payload: dict | None = None, confirm_tit
         return done({"ok": False, "state": "failed", "error": f"알 수 없는 채널: {channel}"})
     if action not in ACTIONS:
         return done({"ok": False, "state": "failed", "error": f"알 수 없는 액션: {action}"})
+    if mode not in ("draft", "live"):
+        return done({"ok": False, "state": "failed", "error": f"알 수 없는 mode: {mode}"})
     err = guard_confirm(action, confirm_title)
     if err:
         return done({"ok": False, "state": "blocked", "error": err})
     try:
-        res = REGISTRY[channel](action, payload or {}, confirm_title, dry_run)
+        res = REGISTRY[channel](action, payload or {}, confirm_title, dry_run, mode)
     except Exception as e:  # 재시도 0회
         return done({"ok": False, "state": "failed", "error": f"{type(e).__name__}: {e}"})
     return done(verify_result(res, action, dry_run))

@@ -2162,6 +2162,16 @@ def _process_task_impl(q: Path, f: Path, fh, light: bool = False, result: dict |
         pg.update(5, "git 스냅샷")
         if not light and not snapshot(name, fh, root=work):   # 가벼운 병렬 task 는 코드를 안 고치므로 스냅샷 생략(git 락 충돌 방지)
             raise RuntimeError("git 스냅샷 실패 - 안전을 위해 실행하지 않습니다.")
+        if orch_bridge.wants_free(text, lane):   # route: free → 무료 체인 먼저, 실패 시 아래 claude 경로로 폴백
+            fr = orch_bridge.run_free(text)
+            if fr:
+                res_log.write_text(f"[{now()}] task {name} (free:{fr[0]}, {time.time() - t0:.0f}s)\n\n---- stdout ----\n{fr[1]}\n", encoding="utf-8")
+                result["rc"] = 0
+                log(f"=== free task 완료: {name} [{fr[0]}] ({time.time() - t0:.0f}s) ===", fh)
+                pg.done(f"무료 완료 ({fr[0]})")
+                _emit("done", name, [f"{name} 무료({fr[0]}) 완료"])
+                return True
+            log(f"[free] 무료 체인 실패 — claude 폴백: {name}", fh)
         log("(2) claude -p 실행", fh)
         pg.update(10, "클로드 작업 중 (끝나면 100%)")
         fb_on = _fallback_enabled()

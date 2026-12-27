@@ -24,15 +24,15 @@ def _spec(spec: dict) -> tuple[str, str, str]:
     return str(s.get("title", "")).strip(), str(s.get("html", "")), str(s.get("label", ""))
 
 
-def create(spec: dict, dry_run: bool = True, *, driver=None) -> dict:
+def create(spec: dict, dry_run: bool = True, *, driver=None, mode: str = "draft") -> dict:
     title, html_body, _ = _spec(spec)
     if not title or "<" not in html_body:
         return {"state": "failed", "error": "제목이 비었거나 본문이 HTML 이 아님", "dry_run": dry_run}
     if dry_run:
-        return {"state": "dry_run", "dry_run": True, "title": title, "html_chars": len(html_body)}
+        return {"state": "dry_run", "dry_run": True, "title": title, "html_chars": len(html_body), "mode": mode}
     from blog_auto import publish_blogger as pb
-    r = pb.publish(title, html_body, do_publish=True, driver=driver)
-    return {**r, "dry_run": False}
+    r = pb.publish(title, html_body, do_publish=(mode == "live"), driver=driver)
+    return {**r, "dry_run": False, "mode": mode}
 
 
 def update(post_id: str, spec: dict, confirm_title: str, dry_run: bool = True, *, driver=None, rows=None) -> dict:

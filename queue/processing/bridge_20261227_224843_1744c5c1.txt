@@ -1,0 +1,17 @@
+# route: claude
+# lane: side
+# title: 구글 블로거 실제 draft 생성·수정·삭제 실기
+
+# route: claude
+# title: 구글 블로거 tools/channel_ops.py mode=draft 실제 생성·수정·삭제 실기 테스트
+# nonce: 20261227-2255-real-blogger-draft-cycle
+주열님이 직접 "내 컴퓨터에 아무거나 올려서 실제로 해보자"라고 지시하신 **구글 블로거 `mode='draft'`(`do_publish=False`, 독자 노출 0%) 실제 크롬 실기 검증**입니다.
+
+1) `tools/channel_ops.py`의 `dispatch('blogger', ...)`로 **실제 크롬 프로필** 사용:
+   - **CREATE (`mode='draft', dry_run=False`)**: 제목 `"[TEST] 20261227 통합엔진 임시테스트"`, 본문 `"<p>test v1</p>"` 생성 → `post_id`와 소요 ms 기록.
+   - **UPDATE (`mode='draft', dry_run=False`)**: 같은 `post_id` 본문 `"<p>test v2 updated</p>"`로 수정 (`confirm_title` 정확 일치) → 소요 ms 기록.
+   - **DELETE (`dry_run=False`)**: 같은 `post_id`를 `이 글을 휴지통으로 이동`으로 삭제 (삭제 확인 대화상자 실제 셀렉터 기록!) → 재조회 시 목록에서 사라진 것 확인.
+2) 실패 시 어디서 깨졌는지 **정확한 화면/셀렉터** 즉시 기록하고 **셀렉터 수정 후 재시도 1회**까지 수행.
+3) 남는 `[TEST]` 글 0개 확인! 결과 **5줄 이내** (`CREATE / UPDATE / DELETE / 소요 ms / 최종 잔존 수`).
+
+절대 조건: `mode='live'`(실제 공개) 금지, 기존 글 변경/삭제 금지.

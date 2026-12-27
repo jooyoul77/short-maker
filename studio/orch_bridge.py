@@ -135,3 +135,25 @@ def free_chain_order() -> list[str]:
         return _state["orch"][2].build_chain()
     except Exception:
         return ["claude"]
+
+
+FREE_ROUTE = os.environ.get("WORKER_FREE_ROUTE", "1").strip().lower() not in ("0", "off", "false")
+_ROUTE_RE = __import__("re").compile(r"\A\ufeff?(?:[ \t]*\r?\n)*(?:[^\r\n]*\r?\n){0,3}?[ \t]*#[ \t]*route:[ \t]*(free|free_first)\b", __import__("re").I)
+
+
+def wants_free(text: str, lane: str) -> bool:
+    """`# route: free|free_first` 헤더가 있는 side 작업만 True. 롤백 WORKER_FREE_ROUTE=0."""
+    return bool(FREE_ROUTE and lane == "side" and _ROUTE_RE.match(text or ""))
+
+
+def run_free(text: str, callers=None) -> tuple[str, str] | None:
+    """무료 단계(claude 제외)만 시도 → (단계, 응답). 전부 실패·초기화 오류면 None (호출측이 claude 로 폴백)."""
+    try:
+        from Test.parallel_orch import free_chain
+        cs = dict(callers) if callers is not None else free_chain.make_callers(timeout=90)
+        cs.pop("claude", None)
+        fc = free_chain.FreeChain(cs, env=None if callers is None else {}, ollama_up="ollama" in cs)
+        fc.chain = [s for s in fc.chain if s != "claude"]
+        return fc.run(text)
+    except Exception:
+        return None

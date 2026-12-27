@@ -60,17 +60,19 @@ def _session(profile=None, headless=True):
     return prof
 
 
-def create(spec, dry_run: bool = True, *, profile=None, headless: bool = True, runner=None) -> dict:
+def create(spec, dry_run: bool = True, *, profile=None, headless: bool = True, runner=None, mode: str = "draft") -> dict:
     post = _load(spec)
-    plan = {"action": "create", "title": post["title"], "dry_run": dry_run}
+    plan = {"action": "create", "title": post["title"], "dry_run": dry_run, "mode": mode}
     if dry_run:
         return {**plan, "ok": True}
     if runner is None:
         prof = _session(profile)
         with nbp._sync_playwright()() as pw:
-            rep = nbp.run_one(pw, prof, post, "publish", headless)
+            rep = nbp.run_one(pw, prof, post, "publish" if mode == "live" else "draft", headless)
     else:
         rep = runner(post)
+    if mode != "live":  # 임시저장은 공개 url 이 없다
+        return {**plan, "ok": bool(rep.get("ok")), "status": rep.get("status"), "no_url_ok": True}
     verdict = verify_post_result({"url": rep.get("url"), "title": post["title"],
                                   "rc": 0 if rep.get("ok") else 1})
     return {**plan, "ok": verdict["ok"], "reason": verdict["reason"], "url": verdict.get("url"),
