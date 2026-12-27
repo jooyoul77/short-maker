@@ -1,0 +1,19 @@
+# route: claude
+# lane: side
+# title: 네이버 블로그·클립 마무리 + 브리지 재기동
+
+# route: claude
+# title: 네이버 블로그 임시저장 dump-form·버튼 연결 + 클립 update 테스트 + 브리지 재기동
+# nonce: 20261228-0829-naver-finish-silent
+(무음 처리: 실패 rc!=0만 알림. 정상 완료는 운영 로그만!)
+
+주열님 지시: 네이버 쪽 남은 2가지 구멍을 끝까지 마무리해 주세요!
+1) **네이버 블로그 (`tools/naver_blog_ops.py` + `scripts/approved_publish.py`):**
+   - 읽기 전용 `--dump-form` 모드로 임시저장(`저장된 글`) 패널 DOM/셀렉터를 안전하게 덤프할 수 있게 추가 (`DRAFT_SEL` 검증용).
+   - `exec_channel`에 `draft` 플래그를 전달하도록 연결해 임시저장 수정·삭제(`naver_blog_update`/`naver_blog_delete` + `spec={"draft": True}`) 버튼이 동작하게 마감 (`[TEST]` 전용·기존 글 `224532948963`·`224531945507` 보호 가드 절대 유지!).
+2) **네이버 클립:**
+   - 방금 추가한 `naver_clip_update` 단위 테스트를 `tests/test_tg_channel_buttons.py` 등에 추가!
+3) **검증 및 재기동:**
+   - 관련 `pytest` 전부 통과 확인(`test_naver_blog_ops`, `test_naver_clip_ops`, `test_channel_ops`, `test_tg_channel_buttons`, `test_tg_publish_approval`).
+   - 변경 반영을 위해 `shorts-telegram-bridge` 재기동 (새 `naver_clip_update`·`draft` 플래그 반영!).
+   - `hard_rule_guard` 우회 금지!

@@ -1924,18 +1924,20 @@ TD_TRIGGER = ["ytcp-video-metadata-visibility #select-button", "ytcp-video-metad
               "ytcp-video-metadata-visibility", "#visibility-text"]
 TD_PRIVATE = ["ytcp-video-visibility-select-dialog tp-yt-paper-radio-button[name='PRIVATE']",
               "#visibility-radios tp-yt-paper-radio-button[name='PRIVATE']",
-              "tp-yt-paper-radio-button[name='PRIVATE']",
-              "tp-yt-paper-radio-button:has-text('비공개')"]
+              "tp-yt-paper-radio-button[name='PRIVATE']", "[role=radio][name='PRIVATE']",
+              "tp-yt-paper-radio-button:has-text('비공개')", "tp-yt-paper-radio-button:has(:text-is('Private'))"]
 TD_PUBLIC = ["ytcp-video-visibility-select-dialog tp-yt-paper-radio-button[name='PUBLIC']",
              "#visibility-radios tp-yt-paper-radio-button[name='PUBLIC']",
-             "tp-yt-paper-radio-button[name='PUBLIC']",
-             "tp-yt-paper-radio-button:has-text('공개')"]
+             "tp-yt-paper-radio-button[name='PUBLIC']", "[role=radio][name='PUBLIC']",
+             # '공개' 부분일치는 '비공개'·'일부 공개' 를 먼저 잡는다 → 정확히 같은 글자만(:text-is)
+             "tp-yt-paper-radio-button:has(:text-is('공개'))", "tp-yt-paper-radio-button:has(:text-is('Public'))"]
 TD_DIALOG_SAVE = ["ytcp-video-visibility-select-dialog ytcp-button#save-button", "ytcp-video-visibility-select-dialog #save-button",
                   "ytcp-video-visibility-select-dialog ytcp-button:has-text('저장')",
                   "ytcp-video-visibility-select-dialog ytcp-button:has-text('완료')",
                   "tp-yt-paper-dialog ytcp-button:has-text('완료')", "ytcp-button:has-text('완료')",
                   "button:has-text('완료')", "ytcp-button#save-button"]
-TD_PAGE_SAVE = ["ytcp-button#save", "#save", "ytcp-button:has-text('저장')"]
+TD_PAGE_SAVE = ["ytcp-button#save", "#save", "ytcp-button#save-button", "ytcp-button:has-text('저장')",
+                "ytcp-button:has-text('Save')"]
 
 
 def _td_state(page) -> str:
@@ -2039,12 +2041,14 @@ def run_take_down(args, target: str = "비공개") -> int:
 
 TD_UNLISTED = ["ytcp-video-visibility-select-dialog tp-yt-paper-radio-button[name='UNLISTED']",
                "#visibility-radios tp-yt-paper-radio-button[name='UNLISTED']",
-               "tp-yt-paper-radio-button[name='UNLISTED']",
-               "tp-yt-paper-radio-button:has-text('일부 공개')"]
+               "tp-yt-paper-radio-button[name='UNLISTED']", "[role=radio][name='UNLISTED']",
+               "tp-yt-paper-radio-button:has-text('일부 공개')", "tp-yt-paper-radio-button:has(:text-is('Unlisted'))"]
 VISIBILITIES = ("private", "unlisted", "public")
 _VIS = {"private": ("비공개", TD_PRIVATE), "unlisted": ("일부 공개", TD_UNLISTED), "public": ("공개", TD_PUBLIC)}
 
-UM_TITLE = ["ytcp-video-metadata-editor #title-textarea #textbox", "#title-textarea #textbox"]
+UM_TITLE = ["ytcp-video-metadata-editor #title-textarea #textbox", "#title-textarea #textbox",
+            "ytcp-social-suggestion-input#title-textarea #textbox", "#textbox[contenteditable][aria-label*='제목']",
+            "#textbox[contenteditable][aria-label*='title' i]"]
 
 
 def visibility_guard(current_title: str | None, confirm_title: str, visibility: str) -> str | None:
@@ -2164,13 +2168,18 @@ def set_visibility(video_id: str, visibility: str, confirm_title: str, channel: 
 
 # --------------------------------------------------------------------- 영구 삭제(비공개 + 제목 일치만)
 DV_MENU = ["ytcp-icon-button[aria-label='옵션']", "ytcp-icon-button[aria-label='Options']",
-           "#overflow-menu-button", "ytcp-video-metadata-editor-header ytcp-icon-button[icon='icons:more-vert']"]
+           "ytcp-icon-button#overflow-menu-button", "#overflow-menu-button", "ytcp-icon-button[aria-label*='옵션']",
+           "ytcp-icon-button[aria-label*='More' i]", "ytcp-video-metadata-editor-header ytcp-icon-button[icon='icons:more-vert']"]
 DV_ITEM = ["tp-yt-paper-item:has-text('영구 삭제')", "ytcp-text-menu tp-yt-paper-item:has-text('영구 삭제')",
-           "tp-yt-paper-item:has-text('Delete forever')"]
+           "tp-yt-paper-item:has-text('Delete forever')", "[role=menuitem]:has-text('영구 삭제')",
+           "[role=menuitem]:has-text('Delete forever')"]
 DV_CHECK = ["ytcp-video-confirmation-dialog ytcp-checkbox-lit", "ytcp-confirmation-dialog ytcp-checkbox-lit",
-            "tp-yt-paper-dialog ytcp-checkbox-lit", "tp-yt-paper-dialog tp-yt-paper-checkbox"]
+            "tp-yt-paper-dialog ytcp-checkbox-lit", "tp-yt-paper-dialog tp-yt-paper-checkbox",
+            "ytcp-confirmation-dialog #confirm-checkbox", "ytcp-confirmation-dialog [role=checkbox]",
+            "tp-yt-paper-dialog [role=checkbox]"]
 DV_CONFIRM = ["ytcp-confirmation-dialog ytcp-button#confirm-button", "#confirm-button",
-              "tp-yt-paper-dialog ytcp-button:has-text('영구 삭제')", "ytcp-button:has-text('영구 삭제')"]
+              "tp-yt-paper-dialog ytcp-button:has-text('영구 삭제')", "ytcp-confirmation-dialog ytcp-button:has-text('Delete forever')",
+              "ytcp-button:has-text('영구 삭제')"]
 
 
 def delete_guard(current_title: str | None, confirm_title: str, state: str | None) -> str | None:
@@ -2281,7 +2290,9 @@ def delete_video(video_id: str, confirm_title: str, channel: str | None = None, 
     return {**rep, "ok": code == EXIT_OK and bool(rep.get("ok")), "exit_code": code}
 
 
-UM_DESC =["ytcp-video-metadata-editor #description-textarea #textbox", "#description-textarea #textbox"]
+UM_DESC = ["ytcp-video-metadata-editor #description-textarea #textbox", "#description-textarea #textbox",
+           "ytcp-social-suggestion-input#description-textarea #textbox", "#textbox[contenteditable][aria-label*='설명']",
+           "#textbox[contenteditable][aria-label*='description' i]"]
 
 
 def update_guard(current_title: str, confirm_title: str, new_title: str | None, new_desc: str | None) -> str | None:

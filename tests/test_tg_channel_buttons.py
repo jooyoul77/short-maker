@@ -13,6 +13,18 @@ MAP = {"naver_blog_update": ("naver_blog", "update"), "blogger_update": ("blogge
        "youtube_takedown": ("youtube", "delete")}
 
 
+def test_r2_done_stages_and_selector_order():
+    sys.path.insert(0, str(ROOT / "tools"))
+    import tg_publish_approval as tg
+    for kind, (_, _, done) in ap.CH_KINDS.items():
+        assert done in tg.DONE_STAGES, kind  # 완료 stage 누락 시 완료 항목이 대기로 재발송된다
+    import youtube_uploader as yu
+    # '공개' 부분일치 폴백이 '비공개'·'일부 공개' 라디오를 잡으면 안 된다
+    assert not any(s.endswith(":has-text('공개')") for s in yu.TD_PUBLIC)
+    for sels in (yu.UM_TITLE, yu.UM_DESC, yu.DV_MENU, yu.DV_ITEM, yu.DV_CHECK, yu.DV_CONFIRM):
+        assert len(sels) >= 3
+
+
 def _enq(kind, tmp_path, title="제목"):
     return ap.enqueue(kind, post_id="123456", expected_title=title, spec={"title": "n"}, queue_dir=tmp_path)
 

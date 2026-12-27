@@ -38,10 +38,11 @@ if str(ROOT) not in sys.path:
 BASE = ROOT / "state" / "approved_publish"
 QUEUE, APPROVALS, RUNS = BASE / "queue", BASE / "approvals", BASE / "runs"
 KINDS = ("econ_youtube", "livingpick_youtube", "blogger", "littly_edit", "naver_blog", "naver_blog_delete",
-         "naver_blog_update", "blogger_update", "blogger_delete", "naver_clip_delete", "youtube_takedown", "youtube_visibility", "youtube_delete")
+         "naver_blog_update", "blogger_update", "blogger_delete", "naver_clip_update", "naver_clip_delete", "youtube_takedown", "youtube_visibility", "youtube_delete")
 # 4채널 수정·삭제 1탭 버튼 — tools/channel_ops.dispatch(confirm_title 가드) 직통. kind -> (channel, action, 완료 stage)
 CH_KINDS = {"naver_blog_update": ("naver_blog", "update", "updated"), "blogger_update": ("blogger", "update", "updated"),
-            "blogger_delete": ("blogger", "delete", "deleted"), "naver_clip_delete": ("naver_clip", "delete", "deleted"),
+            "blogger_delete": ("blogger", "delete", "deleted"), "naver_clip_update": ("naver_clip", "update", "updated"),
+            "naver_clip_delete": ("naver_clip", "delete", "deleted"),
             "youtube_takedown": ("youtube", "delete", "taken_down"),
             "youtube_visibility": ("youtube", "visibility", "visibility_set"),
             "youtube_delete": ("youtube", "purge", "purged")}
