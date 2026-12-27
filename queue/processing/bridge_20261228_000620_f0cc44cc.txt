@@ -1,0 +1,13 @@
+# route: claude
+# lane: side
+# title: worker.log [pickle-*] 최근 30줄 + _cua_type 창 좌표 진단
+
+# route: claude
+# title: worker.log 최근 30줄([pickle-direct-child] + [pickle-notify]) 확인 및 공통 _cua_type 실제 동작 진단
+# nonce: 20261228-0005-diagnose-cua-type
+**핵심 발견**: `00:02` `7a54bc5f` 완료 알림(`[DONE]`)도 피클에 안 왔고, `@피클`도 피클에 안 왔습니다!
+즉 둘 다 공유하는 **`_cua_type` / 피클 창 타이핑 자체가 지금 헛치고 있거나 다른 창에 치고 있을 가능성**이 매우 큽니다.
+
+1) `output/worker/worker.log`의 **최근 30줄** (특히 `[pickle-direct-child]`, `[pickle-direct]`, `[pickle-notify]`)을 그대로 발췌!
+2) `cua` / `uia`가 지금 찾는 **피클 창 제목·HWND·`메시지 보내기` 입력칸 좌표**가 실제 화면과 맞는지 확인 (단, **실제 타이핑/Enter 테스트는 0회**, 읽기 전용 조회만!).
+3) 결과 **4줄 이내** 간결 보고 (`[pickle-direct-child] 줄 / 찾은 창 제목·좌표 / 의심 원인 1개`).
