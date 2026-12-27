@@ -1,0 +1,23 @@
+# route: claude
+# lane: side
+# title: W2-2 5단 무료체인 실연결·ping + /runtime·/express
+
+# route: claude
+# title: W2-2 구현 — 3개 .env 자동 로드 · 5단 무료 체인 실연결/ping · mini_bridge /runtime·/express 마운트
+# nonce: 20261227-2035-parallel-w2-2
+주열님이 `W2-2` 착수를 확정하셨습니다 (`5b3afb0d`에서 루트 `.env`에 `NVIDIA_API_KEY`·`GROQ_API_KEY`·`OPENROUTER_API_KEY` 모두 `SET` 확인 완료!).
+
+작업 (운영 워커 강제 재기동 금지 · **키 값 절대 출력 금지!**):
+1) **`Test/parallel_orch/free_chain.py` 업그레이드**:
+   - 루트 `.env`, `.env.local`(`GEMINI_API_KEY_2`), `studio/.env`(`GEMINI_API_KEY`) 3곳을 안전하게 읽어(`os.environ`에 이미 있으면 우선 유지) **`gemini → gemini_2 → nim → groq → openrouter → ollama → claude`** 순서로 실호출기를 연결하세요 (`ai_gateway` 기존 어댑터가 있으면 재사용).
+   - **1회 초소형 `ping` 실측** (`"OK만 답해"` 등 최소 토큰): 각 공급자별 **`OK/FAIL | 모델명 | HTTP코드/사유 | 응답시간(ms)`** 표로 보고 (실패 시 키 값은 절대 출력하지 말 것).
+2) **`mini_bridge` 마운트 (`GET/POST /runtime`, `POST /express`)**:
+   - 기존 Bearer 토큰 인증 및 `_scrub` 규칙을 그대로 재사용해 `runtime_api.py`(`output/worker/runtime_config.json`)와 `express_api.py`를 연결하세요.
+   - 코드 + 라우트 계약 테스트 작성 (`pytest`). **실행 중인 `mini_bridge` 프로세스는 강제 재기동하지 말고**, 안전 반영 방법 1줄만 보고.
+3) **단위 테스트 (`pytest`)**:
+   - `Test/parallel_orch/` 전체 테스트 + 새 마운트 계약 테스트 실행 결과 수치 보고.
+4) 12줄 이내로 **`5단 ping 표` + 수정 파일 + `pytest` 결과 + 재기동 필요 여부**를 간결히 보고.
+
+절대 조건:
+- **환경변수·키 값·앞글자·길이 절대 출력 금지.**
+- **외부 블로그 조작 및 진행 중 운영 워커 강제 재기동 금지.**
