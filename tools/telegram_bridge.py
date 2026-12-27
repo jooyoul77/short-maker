@@ -97,6 +97,16 @@ def save_order(text: str, update_id: int | None = None, orders: Path | None = No
     return f
 
 
+def save_direct_task(text: str, update_id: int | None, topic_id: str, orders: Path | None = None) -> Path:
+    """🛠️ 클로 직통 → 클로드 큐 직행 주문(lane side). 완료 요약은 worker 가 `# reply_topic` 방으로 회신."""
+    d = orders or (ROOT / "queue" / "orders")
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / f"claude_task_tg_direct_{update_id if update_id is not None else int(time.time() * 1000)}.txt"
+    title = " ".join(text.split())[:40]
+    f.write_text(f"# route: claude\n# lane: side\n# reply_topic: {topic_id}\n# title: {title}\n\n{text}\n", encoding="utf-8")
+    return f
+
+
 def handle_update(upd: dict, owner_chat: str, reply, save=save_order, status=ts.status_text) -> str:
     """update 1건 처리. 반환: 'ignored'|'status'|'saved'|'error'|'skip'."""
     if upd.get("callback_query"):  # 승인/긴급배포/보류 버튼 — 본인 확인은 tpa 가 엄격 검증
@@ -125,7 +135,8 @@ def handle_update(upd: dict, owner_chat: str, reply, save=save_order, status=ts.
 
 def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.status_text,
                  users: set | None = None, tmap: dict | None = None, pickle=tr.write_pickle,
-                 update_id: int | None = None, direct=pd.send, warroom=tw.start, muse=tm.start) -> str:
+                 update_id: int | None = None, direct=pd.send, warroom=tw.start, muse=tm.start,
+                 direct_save=save_direct_task) -> str:
     """그룹 토픽 답장 1건. 'ignored'|'status'|'saved'|'dryrun'|'error'. publish 방은 메모만(승인 없음)."""
     users = tr.owner_users(tn._read_env() | dict(os.environ)) if users is None else users
     if not tr.is_allowed(msg, owner_chat, users):
@@ -138,6 +149,15 @@ def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.s
     if not tr.live(tn._read_env() | dict(os.environ)):  # dry-run: 부작용 0, 로그에는 값 없이 라우팅 결과만
         print(f"[dry-run] topic={r['topic']} tag={r['tag']} len={len(text)}")
         return "dryrun"
+    if r["topic"] == "claude_direct":  # 🛠️ 클로 직통: 피클 창 0토큰, 클로드 큐로 직행 + 접수 1줄
+        tid = msg.get("message_thread_id")
+        try:
+            direct_save(text, update_id, str(tid))
+        except Exception as exc:  # noqa: BLE001
+            reply(f"등록 실패 ({type(exc).__name__})")
+            return "error"
+        reply(f"📥 접수: {' '.join(text.split())[:60]}")
+        return "claude_direct"
     if r["topic"] == "warroom":  # 편집국 토픽: 백그라운드 라운드 실행 → 같은 토픽에 결론 카드. 승인·발행 경로 없음
         if PICKLE_MENTION.search(text) or PICKLE_SHORT.match(text):  # @피클·"ㅍ " → 피클 창 직통(chat 접두어), 편집국 라운드 없음
             body = PICKLE_SHORT.sub("", PICKLE_MENTION.sub("", text)).strip(" ,:") or text

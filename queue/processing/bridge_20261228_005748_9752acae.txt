@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: 유튜브 제목·설명 수정 기능 구현
+
+# route: claude
+# notify: pickle
+# title: 유튜브 기 업로드 영상 제목·설명 수정 기능 구현 (channel_ops 연결)
+# nonce: 20261228-0059-yt-update
+주열님이 "4채널 다 수정·삭제 가능하게 완성해 달라"고 지시하셨습니다.
+
+1) `tools/channel_ops.py`의 `youtube` `update()`가 `unsupported` 대신 **`youtube_uploader.py` (또는 YouTube Studio Playwright 편집 경로)**로 **제목·설명 수정(`confirm_title` 가드 필수!)**을 지원하도록 구현.
+   - 기존 공개 영상은 절대 건드리지 말 것!
+   - `youtube_update` 안전 가드 포함 단위 테스트 작성 (`tests/test_channel_ops.py` 회귀 0 확인!).
+2) 결과 **3줄 이내** 간결 보고 (`구현 범위 / 테스트 통과 수 / 실기 시 남은 1가지`).

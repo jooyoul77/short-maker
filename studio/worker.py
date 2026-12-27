@@ -2059,6 +2059,7 @@ def _process_task_logged(q, f, fh, light, result, lane, t0) -> bool:
     except Exception:
         pass
     if result.get("executed"):
+        _reply_to_topic(_head, ok, result)  # `# reply_topic: <ID>` 주문은 결과 요약을 그 방으로 회신
         if _smart_pickle_ok(result.get("rc"), _head):
             _notify_pickle(f.stem, result.get("rc"), time.time() - t0)
             if result.get("rc") in (0, "0") and _wants_pickle_header(_head):
@@ -2069,6 +2070,26 @@ def _process_task_logged(q, f, fh, light, result, lane, t0) -> bool:
     else:  # 실행 전 종료 task 도 흔적을 남긴다(로그 누락처럼 보이던 원인)
         _pickle_log(f"skip {f.stem[-12:]} not-executed reason={str(result.get('reason') or '')[:60]}")
     return ok
+
+
+def _reply_to_topic(head: str, ok: bool, result: dict) -> bool:
+    """헤더 `# reply_topic: <숫자>` 가 있으면 결과 요약(한글, 최대 1000자)을 그 텔레그램 토픽에 회신. 예외 없음."""
+    try:
+        m = next((re.match(r"^\s*#\s*reply_topic\s*:\s*(\d+)\s*$", ln, re.I) for ln in (head or "").splitlines()[:30]
+                  if re.match(r"^\s*#\s*reply_topic\s*:\s*\d+\s*$", ln, re.I)), None)
+        if not m:
+            return False
+        body = (result.get("out_text") or "").strip() or str(result.get("reason") or "").strip() or "(결과 본문 없음)"
+        text = (f"✅ 완료\n{body}" if ok else f"❌ 실패(rc={result.get('rc')})\n{body}")[:1000]
+        sys.path.insert(0, str(ROOT / "tools"))
+        try:
+            import telegram_notify as _tn
+        finally:
+            if str(ROOT / "tools") in sys.path:
+                sys.path.remove(str(ROOT / "tools"))
+        return bool(_tn.send_text(text, thread_id=int(m.group(1))))
+    except Exception:
+        return False
 
 
 def _smart_pickle_ok(rc, head: str) -> bool:
@@ -2343,6 +2364,7 @@ def _process_task_impl(q: Path, f: Path, fh, light: bool = False, result: dict |
                             cwd=str(work), env=env, creationflags=NOWIN)
             result["rc"] = r.returncode
             out_text, meta = parse_claude_output(r.stdout)
+            result["out_text"] = (out_text or "")[-3000:]
             if fb_on and is_claude_limit(r.returncode, out_text, r.stderr, meta):
                 limited, lim = True, note_limit(out_text or r.stderr or "", meta)
                 log(f"[claude] 한도 감지({lim.get('reset_hint') or '리셋 미상'}) — 백업 전환: {name}", fh)

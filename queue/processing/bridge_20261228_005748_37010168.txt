@@ -1,0 +1,15 @@
+# route: claude
+# lane: side
+# title: 네이버 클립 수정·삭제 기능 구현
+
+# route: claude
+# title: 네이버 클립 임시저장·기 등록건 수정/삭제 기능 구현 (channel_ops 연결)
+# nonce: 20261228-0059-clip-edit-delete
+주열님이 "4채널 다 수정·삭제 가능하게 완성해 달라"고 지시하셨습니다.
+
+1) `studio/uploaders/naver_clip_uploader.py` + `tools/channel_ops.py`:
+   - `clipcreators.naver.com/web/draft/<id>` 및 관리 목록에서 **`update`(설명/카테고리/AI활용 수정 → 임시저장)** 및 **`delete`(삭제 버튼 확인, `confirm_title` 가드 필수!)** 구현.
+   - 기존 실글/공개 클립은 절대 건드리지 말 것!
+   - `naver_clip_delete` 1탭 버튼 핸들러가 `channel_ops` 실제 구현과 연결되게 정비.
+2) 단위 테스트(`tests/test_naver_clip_ops.py`) 작성·통과 + `tests/test_channel_ops.py` 회귀 0 확인!
+3) 결과 **3줄 이내** 간결 보고 (`구현 범위 / 테스트 통과 수 / 실기 시 남은 1가지`).
