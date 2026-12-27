@@ -1,0 +1,16 @@
+# route: claude
+# lane: side
+# title: 23:58 브리지 로그 확인 및 @피클 직통 진짜 수정
+
+# route: claude
+# notify: pickle
+# title: 23:58 '@피클 보냅니다.' 브리지 로그 확인 및 진짜 원인 수정
+# nonce: 20261227-2359-check-2358-bridge-log
+`c45b3f11` 이후에도 **23:58 `@피클 보냅니다.`**가 피클 창에 안 들어왔습니다!
+
+1) `telegram_bridge.log`(또는 `PID 7792` stdout/stderr 로그)에서 **23:57~23:59 구간 로그 전부** 확인:
+   - `_child_type`이 호출됐는가?
+   - `rc` / `stderr` / `stdout` / 예외는 뭐였는가?
+   - **`worker.py`의 `[DONE]` 전송(23:55:56 성공!)과 실제 인자/환경변수(`WORKER_NOTIFY_PICKLE` 등) 1글자라도 다른 점** 찾기!
+2) 찾은 **진짜 원인** 수정 + **`shorts-telegram-bridge` 재기동**!
+3) **`23:58` 로그 핵심 2줄 + 수정한 정확한 원인**을 **4줄 이내** 간결 보고.

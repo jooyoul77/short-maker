@@ -66,7 +66,29 @@ def _cua_type(line: str) -> bool:
         return False
 
 
-def send(topic: str, text: str, update_id: int, typer=_cua_type, dedup_path: Path = DEDUP_PATH) -> str:
+_CHILD_CODE = ("import sys,threading,os;sys.path.insert(0,sys.argv[1])\n"
+               "threading.Timer(15,lambda:os._exit(3)).start()\n"
+               "try:\n"
+               "    import tg_pickle_direct as t\n"
+               "    r=t._cua_type(sys.argv[2])\n"
+               "except BaseException:\n"
+               "    os._exit(2)\n"
+               "os._exit(0 if r else 1)\n")
+
+
+def _child_type(line: str) -> bool:
+    """worker [DONE] 와 동일: 매번 새 자식 프로세스에서 _cua_type 실행(상주 브리지 안 호출은 창에 안 들어감)."""
+    import subprocess
+    rc = subprocess.run([sys.executable, "-c", _CHILD_CODE, str(ROOT / "tools"), line],
+                        env={**os.environ, "WORKER_PICKLE_CHILD": "1"}, cwd=str(ROOT),
+                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=20).returncode
+    if rc in (2, 3):
+        raise RuntimeError(f"child rc={rc}")
+    return rc == 0
+
+
+def send(topic: str, text: str, update_id: int, typer=_child_type, dedup_path: Path = DEDUP_PATH) -> str:
     """'skip'(대상 아님)|'dup'|'dryrun'|'sent'|'error'. 실패해도 예외를 밖으로 내지 않는다."""
     line = line_for(topic, text)
     if line is None:
