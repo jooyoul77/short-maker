@@ -2025,6 +2025,10 @@ def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None 
     """태스크 종료 직후 process_events.jsonl 에 1줄 기록(실패해도 무영향). 본 로직은 _process_task_impl."""
     result = {} if result is None else result
     t0 = time.time()
+    try:  # 처리 중 파일이 이동될 수 있어 헤더는 먼저 읽는다
+        _head = f.read_text(encoding="utf-8", errors="replace")[:2000]
+    except Exception:
+        _head = ""
     ok = _process_task_impl(q, f, fh, light=light, result=result, lane=lane)
     try:
         import importlib.util as _ilu
@@ -2045,10 +2049,25 @@ def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None 
     except Exception:
         pass
     if result.get("executed"):
-        _notify_pickle(f.stem, result.get("rc"), time.time() - t0)
+        if _smart_pickle_ok(result.get("rc"), _head):
+            _notify_pickle(f.stem, result.get("rc"), time.time() - t0)
+        else:
+            _pickle_log(f"skip {f.stem[-12:]} smart-notify routine-done (ops log only)")
     else:  # 실행 전 종료 task 도 흔적을 남긴다(로그 누락처럼 보이던 원인)
         _pickle_log(f"skip {f.stem[-12:]} not-executed reason={str(result.get('reason') or '')[:60]}")
     return ok
+
+
+def _smart_pickle_ok(rc, head: str) -> bool:
+    """WORKER_SMART_NOTIFY(기본 1): 실패(rc!=0)는 항상, 성공은 헤더 `# notify: pickle` 일 때만 피클 알림. 0이면 기존 동작."""
+    if (os.environ.get("WORKER_SMART_NOTIFY") or "1").strip() == "0":
+        return True
+    if rc not in (0, "0"):
+        return True
+    for ln in (head or "").splitlines()[:30]:
+        if re.match(r"^\s*#\s*notify\s*:\s*pickle\s*$", ln, re.I):
+            return True
+    return False
 
 
 def _pickle_log(msg: str) -> None:

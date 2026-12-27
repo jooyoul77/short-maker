@@ -1,0 +1,15 @@
+# route: claude
+# lane: side
+# title: naver_blog_ops draft 버그 수정
+
+# route: claude
+# title: naver_blog_ops.py mode='draft' 시 save_draft() 전용 수정 (공개 전환 버그 제거)
+# nonce: 20261227-2312-fix-naver-ops-draft-bug
+방금 `fcc2dedb`가 잡은 **치명적 버그**를 즉시 수정하세요:
+- `tools/naver_blog_ops.py` `update()`가 `mode='draft'`여도 공개 함수를 호출해 임시저장 글을 공개로 바꿔 버리던 버그!
+
+1) `tools/naver_blog_ops.py` `update(post_id, spec, confirm_title, dry_run=True, mode='draft')`:
+   - `mode == 'draft'`이면 **절대 공개 함수 호출 금지** → **`save_draft()`만 호출**! (`mode == 'live'`일 때만 공개 함수).
+   - `create(mode='draft')`도 `safe` 모드(쿠팡 링크 0 허용) + `category_no: 14` + 태그 + 로컬 PNG 1장으로 `validate_post` 통과하게 기본 테스트 픽스처 정리.
+2) `tests/test_naver_blog_ops.py`: `update(mode='draft')`에서 공개 함수 0회 호출 · `save_draft()` 1회 호출 검증 테스트 추가 및 전체 통과 확인.
+3) 결과 **4줄 이내** 간결 보고 (`수정 내용 / 테스트 통과 수 / 남은 임시저장 삭제 구현 여부`).
