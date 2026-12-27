@@ -1,0 +1,22 @@
+# route: claude
+# lane: side
+# title: safe 모드 링크0 수정·pytest/dry-run·새 버튼
+
+# route: claude
+# title: naver_blog_poster safe 모드 링크 0 허용 수정 + pytest/dry-run 확인 + 새 버튼 발송
+# nonce: 20261227-1956-fix-safe-mode-link0-v2
+주열님이 확정하셨습니다: **순수 정보글(`mode == "safe"`)은 쿠팡 링크 0개 허용**으로 `asset_errors()` 모순을 수정하고, 확인 후 새 1탭 버튼을 올려 주세요.
+
+작업:
+1) `naver_blog_poster.py`의 `asset_errors()`(`:113-117` 부근)에서 `post.get("mode") == "safe"`일 때 **쿠팡 단축링크·대가성 문구 검사만** 건너뛰도록 최소 수정하세요.
+   - **사진·태그·카테고리 검사는 그대로 유지**, **일반(쿠팡 상품글) 모드의 링크 필수 검사도 그대로 유지!**
+   - 기존 12-26 주석도 "2026-12-27 주열님 지시: 순수 정보글(safe)은 쿠팡 링크 0 허용"으로 정확히 갱신.
+2) `tests/test_naver_blog_poster_safe_mode.py`(및 관련 safe 모드 테스트)를 실행해 PASS를 확인하세요.
+3) `docs/blog_drafts/20261227_naver_info_dec31_final.md`로 `naver_blog_poster.py --post ... --dry-run`을 1회 실제로 돌려 **PASS 증거**를 확인하세요.
+4) dry-run PASS 시, 새 `naver_blog` 1탭 큐 항목을 등록(실제 제목 그대로, `enqueued_at` 수정 금지, `sha256` 일치, 이미지 4개 존재 확인)하고 텔레그램 `TG_TOPIC_PUBLISH`에 **1회만** 버튼을 발송하세요.
+   - 이전 실패 항목과 충돌하지 않게 새 ID(예: `..._v2`) 사용.
+5) 보고: 수정 줄, `pytest` 결과, `--dry-run` 결과, 새 항목 ID + 버튼 발송 결과를 8줄 이내로 간결히 보고.
+
+절대 조건:
+- **실제 네이버 블로그 외부 반영 절대 금지** (주열님이 텔레그램 버튼 누르실 때 실행됨).
+- `224531936749` 건드리지 말 것.
