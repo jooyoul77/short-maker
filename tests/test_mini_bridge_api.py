@@ -117,6 +117,31 @@ def test_enqueue(tmp_path, monkeypatch):
         srv.shutdown()
 
 
+def test_enqueue_lane_gate(tmp_path, monkeypatch):
+    srv, base = _start(tmp_path, monkeypatch=monkeypatch)
+    orders = tmp_path / "queue" / "orders"
+    try:
+        b = {"target": "claude", "title": "t", "body": "본문"}
+        # 제목 끝 '# lane: side'
+        c, o = _post(base + "/enqueue", {**b, "title": "작업 # lane: side"})
+        lines = (orders / o["file"]).read_text(encoding="utf-8").split("\n")
+        assert lines[1] == "# lane: side" and lines[2] == "# title: 작업"
+        assert o["lane_detected"] == "side" and o["first_line_ok"] and o["warnings"] == []
+        # JSON lane + 본문 중복 줄 → 1회만
+        c, o = _post(base + "/enqueue", {**b, "lane": "side", "body": "# lane: side\n본문"})
+        txt = (orders / o["file"]).read_text(encoding="utf-8")
+        assert txt.count("# lane:") == 1 and o["lane_detected"] == "side"
+        # 본문 줄만
+        c, o = _post(base + "/enqueue", {**b, "body": "# lane: side\n본문"})
+        assert o["lane_detected"] == "side"
+        # 일반 main + sian_ 경고
+        c, o = _post(base + "/enqueue", {**b, "body": "sian_foo 만들어"})
+        assert o["lane_detected"] == "main" and o["first_line_ok"] and len(o["warnings"]) == 1
+        assert "# lane:" not in (orders / o["file"]).read_text(encoding="utf-8")
+    finally:
+        srv.shutdown()
+
+
 def test_upload(tmp_path, monkeypatch):
     import base64
     inbox = tmp_path / "inbox"

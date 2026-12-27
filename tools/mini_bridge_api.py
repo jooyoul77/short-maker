@@ -153,6 +153,10 @@ MAX_REQ_BYTES = 64 * 1024
 _FORBIDDEN = re.compile(r"(?i)\b(approve[ds]?|publish(?:ed)?|auto[-_ ]?publish)\b|발행|승인")
 
 
+_LANE_TITLE_RE = re.compile(r"\s*#\s*lane:\s*(\w+)\s*$", re.I)
+_LANE_BODY_RE = re.compile(r"^[ \t]*#\s*lane:[ \t]*(\w+)[ \t]*\n?", re.I | re.M)
+
+
 def post_enqueue(root: Path, data) -> tuple[int, dict]:
     if not isinstance(data, dict):
         return 400, {"error": "invalid json"}
@@ -177,12 +181,27 @@ def post_enqueue(root: Path, data) -> tuple[int, dict]:
     lane = data.get("lane")
     if lane is not None and lane not in ("side", "code", "gpu"):
         return 400, {"error": "invalid lane"}
+    # 입구 게이트: 제목 끝·본문 줄의 `# lane: X` 를 감지·제거하고 헤더 한 곳으로 정규화(중복 제거)
+    found = _LANE_TITLE_RE.search(title) or _LANE_BODY_RE.search(body)
+    if lane is None and found:
+        lane = found.group(1).lower()
+        if lane not in ("side", "code", "gpu"):
+            return 400, {"error": "invalid lane"}
+    title = _LANE_TITLE_RE.sub("", title).strip()
+    body = _LANE_BODY_RE.sub("", body).strip("\n")
+    warnings = []
+    if re.search(r"\bsian_\w*", body) and not re.search(r"(?i)[A-Za-z]:[\\/]|[\\/]|\bpath\b", body):
+        warnings.append("sian_ 폴더명만 있고 path(전체 경로) 가 없음")
     # worker.LANE_HEADER_RE 는 route 줄 바로 다음 줄만 본다 → lane 줄을 route 직후 첫 줄에 넣는다
     lane_line = f"# lane: {lane}\n" if lane else ""
     text = f"# route: {ENQUEUE_TARGETS[target]}\n{lane_line}# title: {title}\n\n{body}\n"
     with dest.open("x", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
-    return 200, {"ok": True, "file": name, "target": target}
+    lines = text.split("\n")
+    first_line_ok = (not lane) or lines[1] == f"# lane: {lane}"
+    return 200, {"ok": True, "file": name, "target": target,
+                 "lane_detected": lane or "main", "first_line_ok": first_line_ok,
+                 "warnings": warnings}
 
 
 UPLOAD_DIR = Path(os.environ.get("BRIDGE_UPLOAD_DIR") or r"D:\shorts_preview\inbox")
