@@ -1,0 +1,16 @@
+# route: claude
+# lane: side
+# title: v6_r2 새 1탭 버튼 등록·발송
+
+# route: claude
+# title: naver_blog_20261227_naver_info_dec31_v6_r2 새 1탭 버튼 등록·발송 (v6 실제 미공개 확인)
+# nonce: 20261227-2135-blog-v6-r2-button
+실제 네이버 블로그 `categoryNo=14` 직접 확인 결과, `v6`는 미공개(`publish_clicked`였으나 `url: null`, 최신 글 `12/12`)이고 기존 중복 글은 전부 삭제 완료 상태입니다.
+
+작업 (빠르게 1방에):
+1) 기존 `docs/blog_drafts/20261227_naver_info_dec31_v6.md`(+ `.meta.json`) 그대로 복사해 **`20261227_naver_info_dec31_v6_r2.md`** (+ `.meta.json`) 생성.
+2) `qa_naver_blog` PASS + `v6` PNG 6장 실재 확인.
+3) 새 ID **`naver_blog_20261227_naver_info_dec31_v6_r2`** 큐 등록 (`enqueued_at` 자동 생성 후 미수정, 실제 제목 그대로) → **텔레그램 6번 방**에 1탭 버튼 **1회만** 발송.
+4) `v6_r2 ID / QA PASS / PNG 6장 / 버튼 발송 ok` **4줄만** 간결히 보고.
+
+절대 조건: 외부 블로그 직접 반영/삭제 금지 (주열님 버튼 클릭으로 실행).
