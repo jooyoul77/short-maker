@@ -1,0 +1,25 @@
+# route: claude
+# lane: side
+# title: 4채널 엔진+가드+스마트DONE QA→Prod 반영
+
+# route: claude
+# notify: pickle
+# title: 오늘 완주분(4채널 엔진 + hard_rule_guard + 스마트 DONE) QA 회귀 → Prod 커밋 반영
+# nonce: 20261227-2337-qa-prod-promote
+주열님이 "이거 QA PROD 환경으로 모두 적용해줘"라고 직접 지시하셨습니다.
+
+1) **QA 회귀 테스트**: 아래 핵심 묶음을 한 번에 실행해 전부 PASS 확인:
+   - `pytest tests/test_hard_rule_guard.py tests/test_smart_done_notify.py tests/test_blogger_blog_ops.py tests/test_naver_blog_ops.py tests/test_channel_ops.py tests/test_upload_gate.py`
+   - (실패 1건이라도 있으면 멈추고 보고!)
+2) **안전한 스테이징 & 커밋 (Prod 반영)**:
+   - 오늘 수정/검증된 파일들만 명시적으로 `git add` (`.env`, `.bak`, `tmp_nb_test/run.py` 삭제, unrelated 파일 절대 포함 금지!):
+     - `tools/channel_ops.py` (오늘 `youtube --channel` 2줄 수정 포함)
+     - `tools/blogger_blog_ops.py`
+     - `tools/naver_blog_ops.py`
+     - `studio/uploaders/naver_clip_uploader.py`
+     - `studio/worker.py`
+     - `tools/hard_rule_guard.py`
+     - 관련 테스트 파일들 (`tests/test_hard_rule_guard.py`, `tests/test_smart_done_notify.py`, `tests/test_blogger_blog_ops.py`, `tests/test_naver_blog_ops.py`, `tests/test_channel_ops.py`, `tests/test_upload_gate.py`)
+   - 커밋 메시지: `feat: 4-channel ops draft/private verified + smart done notify + precise hard_rule_guard`
+   - **`git status --short`로 비밀파일/불필요 파일 미포함 확인 후 커밋!** (`git push`는 원격 설정 시에만 시도, 막히면 로컬 커밋 완료로 보고.)
+3) **결과 4줄 이내 간결 보고** (`QA 테스트 통과 수 / 커밋 해시 / push 결과 / 남은 미커밋 주의 1줄`).

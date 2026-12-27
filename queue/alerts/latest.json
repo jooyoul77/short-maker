@@ -1,12 +1,12 @@
 {
  "schema": "queue_alert_v1",
- "id": "20261227T182201-qc_failed-econ_youtube_econ_20261227_live_v4_final-b1d4d6",
- "at": "2026-12-27T18:22:01+09:00",
- "kind": "qc_failed",
+ "id": "20261227T233431-pin_fail-econ_20261227_live_v4-62d104",
+ "at": "2026-12-27T23:34:31+09:00",
+ "kind": "pin_fail",
  "source": "uploader",
- "subject": "econ_youtube_econ_20261227_live_v4_final",
+ "subject": "econ_20261227_live_v4",
  "day": "2026-12-27",
- "reason": "품질 게이트 불합격: STT 비교 대본 없음 (--script/--order 또는 *_report.json 필요)",
- "report_path": "rendered/econ_youtube_econ_20261227_live_v4_final_upload_report.json",
+ "reason": "영상은 공개됐지만 고정댓글 실패 — 화면에 댓글이 없는지 먼저 확인 · 원인: 댓글 목록을 읽지 못함 — 중복 방지를 위해 새로 달지 않음; 댓글 목록을 읽지 못함 — 중복 방지를 위해 새로 달지 않음; 댓글 목록을 읽지 못함 — 중복 방지를 위해 새로 달지 않음",
+ "report_path": "rendered/econ_20261227_live_v4_upload_report.json",
  "tagged": true
 }

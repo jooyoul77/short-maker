@@ -52,6 +52,8 @@ def _build_cmd(channel: str, action: str, payload: dict, mode: str = "draft") ->
         return ["-m", "studio.uploaders.naver_clip_uploader", "--spec", f.name, "--draft"]
     if channel == "youtube" and action == "create":
         cmd = ["-m", "youtube_uploader", "--video", str(spec["video"]), "--visibility", "private"]
+        if spec.get("channel"):  # youtube_uploader 는 --channel 필수
+            cmd += ["--channel", str(spec["channel"])]
         if spec.get("meta"):
             cmd += ["--meta", str(spec["meta"])]
         return cmd

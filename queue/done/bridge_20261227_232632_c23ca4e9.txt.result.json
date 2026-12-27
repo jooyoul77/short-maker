@@ -1,0 +1,14 @@
+{
+  "rc": 0,
+  "seconds": 510,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261227-232648_claude_task_bridge_20261227_232632_c23ca4e9_result.log",
+  "outputs": [
+    "econ_20261227_live_v4_pinned.png",
+    "econ_20261227_live_v4_upload_report.json",
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-27 23:35:18"
+}
