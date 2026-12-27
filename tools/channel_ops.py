@@ -73,6 +73,11 @@ def _build_cmd(channel: str, action: str, payload: dict, mode: str = "draft") ->
         if spec.get("channel"):
             cmd += ["--channel", str(spec["channel"])]
         return cmd
+    if channel == "youtube" and action == "purge":  # 영구 삭제 — 비공개+제목일치는 uploader 가 화면에서 재확인
+        cmd = ["-m", "youtube_uploader", "--delete-video", str(pid), "--confirm-title", str(payload.get("confirm_title", ""))]
+        if spec.get("channel"):
+            cmd += ["--channel", str(spec["channel"])]
+        return cmd
     if channel == "youtube" and action == "delete":
         return ["-m", "youtube_uploader", "--take-down", str(pid)]  # 삭제 아님, 비공개 전환
     return None
@@ -80,7 +85,7 @@ def _build_cmd(channel: str, action: str, payload: dict, mode: str = "draft") ->
 
 SUPPORTED = {("create", "naver_clip"), ("update", "naver_clip"), ("delete", "naver_clip"),
              ("create", "youtube"), ("delete", "youtube"), ("update", "youtube"),
-             ("visibility", "youtube")}  # youtube delete = take-down(비공개 전환), 삭제 아님
+             ("visibility", "youtube"), ("purge", "youtube")}  # youtube purge=영구 삭제(--delete-video) / delete = take-down(비공개 전환), 삭제 아님
 
 
 def _clip_edit(action: str, payload: dict, confirm_title: str, page_fn=None) -> dict:
@@ -119,7 +124,7 @@ def _thin_adapter(channel: str, required: tuple):
                 "title": spec.get("title"), "mode": "draft" if channel == "naver_clip" else "private"}
         if dry_run:
             return {"ok": True, "state": "dry_run", **plan}
-        if channel == "youtube" and action == "visibility":
+        if channel == "youtube" and action in ("visibility", "purge"):
             payload = {**payload, "confirm_title": confirm_title}
         if channel == "youtube" and action == "update":
             if not any(spec.get(k) is not None for k in ("title", "description")):
@@ -142,10 +147,10 @@ REGISTRY = {
 
 
 def guard_confirm(action: str, confirm_title: str) -> str | None:
-    if action in ("update", "delete", "visibility"):
+    if action in ("update", "delete", "visibility", "purge"):
         t = str(confirm_title or "")
         if not t.strip():
-            return "confirm_title 필수(update/delete/visibility)"
+            return "confirm_title 필수(update/delete/visibility/purge)"
         if t != t.strip():
             return "confirm_title 앞뒤 공백 — 차단"
     return None
@@ -170,10 +175,10 @@ def dispatch(channel: str, action: str, payload: dict | None = None, confirm_tit
 
     if channel not in REGISTRY:
         return done({"ok": False, "state": "failed", "error": f"알 수 없는 채널: {channel}"})
-    if action not in ACTIONS + ("visibility",):
+    if action not in ACTIONS + ("visibility", "purge"):
         return done({"ok": False, "state": "failed", "error": f"알 수 없는 액션: {action}"})
-    if action == "visibility" and channel != "youtube":
-        return done({"ok": False, "state": "unsupported", "error": f"{channel} visibility 미지원"})
+    if action in ("visibility", "purge") and channel != "youtube":
+        return done({"ok": False, "state": "unsupported", "error": f"{channel} {action} 미지원"})
     if mode not in ("draft", "live"):
         return done({"ok": False, "state": "failed", "error": f"알 수 없는 mode: {mode}"})
     err = guard_confirm(action, confirm_title)

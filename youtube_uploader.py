@@ -2160,7 +2160,128 @@ def set_visibility(video_id: str, visibility: str, confirm_title: str, channel: 
     rp = REPORT_DIR / f"setvis_{vid}_report.json"
     rep = json.loads(rp.read_text(encoding="utf-8")) if rp.is_file() else {}
     return {**rep, "ok": code == EXIT_OK and bool(rep.get("ok")), "exit_code": code}
-UM_DESC = ["ytcp-video-metadata-editor #description-textarea #textbox", "#description-textarea #textbox"]
+
+
+# --------------------------------------------------------------------- 영구 삭제(비공개 + 제목 일치만)
+DV_MENU = ["ytcp-icon-button[aria-label='옵션']", "ytcp-icon-button[aria-label='Options']",
+           "#overflow-menu-button", "ytcp-video-metadata-editor-header ytcp-icon-button[icon='icons:more-vert']"]
+DV_ITEM = ["tp-yt-paper-item:has-text('영구 삭제')", "ytcp-text-menu tp-yt-paper-item:has-text('영구 삭제')",
+           "tp-yt-paper-item:has-text('Delete forever')"]
+DV_CHECK = ["ytcp-video-confirmation-dialog ytcp-checkbox-lit", "ytcp-confirmation-dialog ytcp-checkbox-lit",
+            "tp-yt-paper-dialog ytcp-checkbox-lit", "tp-yt-paper-dialog tp-yt-paper-checkbox"]
+DV_CONFIRM = ["ytcp-confirmation-dialog ytcp-button#confirm-button", "#confirm-button",
+              "tp-yt-paper-dialog ytcp-button:has-text('영구 삭제')", "ytcp-button:has-text('영구 삭제')"]
+
+
+def delete_guard(current_title: str | None, confirm_title: str, state: str | None) -> str | None:
+    """영구 삭제 안전 가드. 통과면 None. 비공개 + 제목 정확 일치(공백 정규화)일 때만 허용.
+    state=None 은 브라우저 열기 전 사전 점검(제목·상태는 화면에서 다시 확인)."""
+    if not (confirm_title or "").strip() or confirm_title != confirm_title.strip():
+        return "confirm_title 필수(앞뒤 공백 금지)"
+    if current_title is not None and norm(current_title) != norm(confirm_title):
+        return f"현재 제목 불일치 — 중단(현재: {norm(current_title)[:40]})"
+    if state is not None and state != "비공개":
+        return f"공개 상태가 '{state}' — 비공개 영상만 삭제 가능(차단)"
+    return None
+
+
+def run_delete_video(args) -> int:
+    """영상 1개를 YouTube Studio 에서 영구 삭제(⋮ → 영구 삭제 → 확인 체크 → 영구 삭제).
+    현재 제목 == --confirm-title 이고 상태가 비공개일 때만. 되돌릴 수 없으므로 --dry-run 은 가드까지만 확인.
+    결과는 rendered/deletevideo_<id>_report.json. 실행은 승인 큐 1탭 버튼(youtube_delete)에서만 호출한다."""
+    raw = args.delete_video.strip()
+    vid = raw if re.fullmatch(r"[A-Za-z0-9_-]{11}", raw) else video_id_of(raw)
+    want = args.channel or "숫자로 읽는 세상"
+    REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    shot_p = REPORT_DIR / f"deletevideo_{vid}.png"
+    rep = {"schema": "deletevideo_v1", "video_id": vid, "channel": want, "before_title": None, "before": None,
+           "deleted": False, "ok": False, "at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+           "shot": str(shot_p), "note": None}
+
+    def save(code: int) -> int:
+        if vid:
+            (REPORT_DIR / f"deletevideo_{vid}_report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(json.dumps(rep, ensure_ascii=False))
+        return code
+
+    if not vid:
+        rep["note"] = f"영상 ID 를 읽지 못함: {raw}"
+        return save(EXIT_FAIL)
+    why = delete_guard(None, args.confirm_title or "", None)
+    if why:
+        rep["note"] = why
+        return save(EXIT_FAIL)
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        try:
+            ctx = launch(pw, Path(args.profile), headless=args.headless)
+        except UploadError as e:
+            rep["note"] = str(e)[:200]
+            return save(EXIT_FAIL)
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        page.set_default_timeout(30_000)
+        try:
+            ensure_channel(page, want)
+            close_popups(page)
+            page.goto(f"https://studio.youtube.com/video/{vid}/edit", wait_until="domcontentloaded", timeout=60_000)
+            page.wait_for_timeout(3000)
+            check_login(page)
+            close_popups(page)
+            cur = must(page, UM_TITLE, "제목 칸", 20).inner_text()
+            rep["before_title"] = norm(cur)
+            rep["before"] = _td_state(page)
+            why = delete_guard(cur, args.confirm_title, rep["before"])  # 공개·일부 공개·확인 불가 → 모두 차단
+            if why:
+                rep["note"] = why
+                return save(EXIT_FAIL)
+            if args.dry_run:
+                rep["note"] = "dry_run — 삭제 안 함(가드 통과)"
+                rep["ok"] = True
+                return save(EXIT_OK)
+            robust_click(page, must(page, DV_MENU, "옵션(⋮) 버튼", 15))
+            page.wait_for_timeout(800)
+            robust_click(page, must(page, DV_ITEM, "영구 삭제 메뉴", 10))
+            page.wait_for_timeout(1200)
+            robust_click(page, must(page, DV_CHECK, "삭제 확인 체크박스", 10))
+            page.wait_for_timeout(500)
+            page.screenshot(path=str(shot_p))
+            robust_click(page, must(page, DV_CONFIRM, "영구 삭제 확인 버튼", 10))
+            page.wait_for_timeout(4000)
+            page.goto(f"https://studio.youtube.com/video/{vid}/edit", wait_until="domcontentloaded", timeout=60_000)
+            page.wait_for_timeout(3000)
+            gone = first_visible(page, UM_TITLE, 5) is None  # 편집 화면이 더는 열리지 않아야 삭제 성공
+            rep["deleted"] = rep["ok"] = gone
+            if not gone:
+                rep["note"] = "삭제 뒤에도 편집 화면이 열림 — 실패로 처리"
+            return save(EXIT_OK if gone else EXIT_FAIL)
+        except NeedsLogin as e:
+            rep["note"] = "needs_login: " + str(e)[:150]
+            return save(EXIT_LOGIN)
+        except Exception as e:  # noqa: BLE001
+            rep["note"] = str(e).splitlines()[0][:200]
+            return save(EXIT_FAIL)
+        finally:
+            ctx.close()
+
+
+def delete_video(video_id: str, confirm_title: str, channel: str | None = None, dry_run: bool = False) -> dict:
+    """영구 삭제 API. confirm_title 불량은 브라우저 열기 전에 거부한다. 리포트 dict 반환."""
+    why = delete_guard(None, confirm_title, None)
+    if why:
+        return {"ok": False, "note": why, "video_id": video_id}
+    argv = ["--delete-video", video_id, "--confirm-title", confirm_title]
+    if channel:
+        argv += ["--channel", channel]
+    if dry_run:
+        argv.append("--dry-run")
+    code = run_delete_video(build_parser().parse_args(argv))
+    vid = video_id if re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id) else video_id_of(video_id)
+    rp = REPORT_DIR / f"deletevideo_{vid}_report.json"
+    rep = json.loads(rp.read_text(encoding="utf-8")) if rp.is_file() else {}
+    return {**rep, "ok": code == EXIT_OK and bool(rep.get("ok")), "exit_code": code}
+
+
+UM_DESC =["ytcp-video-metadata-editor #description-textarea #textbox", "#description-textarea #textbox"]
 
 
 def update_guard(current_title: str, confirm_title: str, new_title: str | None, new_desc: str | None) -> str | None:
@@ -2395,6 +2516,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--read-only", action="store_true", help="(#405) --fix-extras 와 함께: 클릭·저장 없이 값만 확인")
     ap.add_argument("--update-meta", help="영상 ID/URL 1개의 제목·설명만 수정(--confirm-title 필수, 공개 상태 불변)")
     ap.add_argument("--set-visibility", help="영상 ID/URL 1개의 공개 상태 전환(--to·--confirm-title 필수, 승인 큐 1탭 버튼 전용)")
+    ap.add_argument("--delete-video", help="영상 ID/URL 1개 영구 삭제(비공개 + --confirm-title 정확 일치일 때만, 승인 큐 1탭 버튼 전용)")
     ap.add_argument("--to", choices=VISIBILITIES, help="--set-visibility: 목표 상태(기본값 없음 — 명시 필수)")
     ap.add_argument("--confirm-title", help="--update-meta/--set-visibility: 현재 제목과 정확히 같아야 저장")
     ap.add_argument("--new-title", help="--update-meta: 새 제목")
@@ -2410,6 +2532,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_update_meta(args)
     if args.set_visibility:
         return run_set_visibility(args)
+    if args.delete_video:
+        return run_delete_video(args)
     if args.make_public:
         return run_take_down(args, "공개")
     if args.take_down:

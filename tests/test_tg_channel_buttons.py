@@ -70,6 +70,26 @@ def test_clip_delete_title_mismatch_fails_not_done(tmp_path, monkeypatch):
     assert rec["stage"] == "failed"
 
 
+def test_youtube_delete_button_kind(tmp_path, monkeypatch):
+    monkeypatch.setattr(ap, "RUNS", tmp_path / "r")
+    assert "youtube_delete" in ap.KINDS
+    assert _enq("youtube_delete", tmp_path, title="  ")[0] is None  # 제목 없으면 거부
+    e, p = ap.enqueue("youtube_delete", post_id="abcdefghijk", expected_title="제목", queue_dir=tmp_path)
+    assert not p and ap.plan_lines(e)[0].startswith("[계획] youtube purge abcdefghijk")
+    seen = {}
+
+    def fake(ch, act, pl, ct, dry_run=True, mode="draft"):
+        seen.update(ch=ch, act=act, ct=ct, dry=dry_run, pl=pl)
+        return {"ok": True, "state": "done"}
+    rec = ap.exec_channel(e, dispatch=fake, runs_dir=tmp_path / "r")
+    assert (seen["ch"], seen["act"], seen["ct"], seen["dry"]) == ("youtube", "purge", "제목", False)
+    assert "spec" not in seen["pl"] and rec["stage"] == "purged"
+    # 가드가 막으면(공개 영상·제목 불일치 등) done 이 아니라 failed
+    bad = ap.exec_channel(e, dispatch=lambda *a, **k: {"ok": False, "state": "failed", "error": "공개 상태"},
+                          runs_dir=tmp_path / "r2")
+    assert bad["stage"] == "failed"
+
+
 def test_legacy_naver_delete_unchanged(tmp_path):
     e, p = ap.enqueue("naver_blog_delete", post_id="123456", expected_title="t", queue_dir=tmp_path)
     assert not p and e["kind"] == "naver_blog_delete"

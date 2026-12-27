@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: youtube 4종 실기 테스트(비공개 안전모드)
+
+# route: claude
+# title: youtube 4종(업로드·수정·공개상태전환·삭제) 안전 실기 테스트
+# nonce: 20261228-0738-yt-e2e-safe
+주열님 지시: 유튜브(비공개 업로드·메타 수정·공개상태 전환·영구 삭제) 안전 실기 테스트!
+**안전 조건 (절대 위반 금지):**
+- **오직 `private`/`unlisted` + `[TEST] 20261228` 테스트 영상 1건만!** 기존 영상·`XCnKt1Sc3Ek` 절대 금지!
+- 1) `create(private)` → 2) `update-meta` (`--dry-run` 또는 테스트 영상 대상) → 3) `set_visibility(private↔unlisted)` (공개 전환 금지!) → 4) `purge`/`delete` (`--dry-run` 먼저, 가능하면 `[TEST]` 영상 삭제 후 잔존 0 확인).
+- `hard_rule_guard` 우회 금지. 중간 개입 필요(로그인/캡차/셀렉터 불일치)하면 정확한 사유 1줄만 기록.
+- 결과는 **`⚙️ 운영 로그`**에 4줄(`create/update/visibility/delete` 각각 `PASS/FAIL/SKIP`)로 정리!
+- **마지막 단계가 끝났을 때만 최종 요약이 필요합니다.** (단일 `# notify: pickle` 금지 — 이 작업은 병렬 4건 중 하나이므로 개별 실패 `rc!=0`만 알림, 정상 종료는 `⚙️ 운영 로그`만!)

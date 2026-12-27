@@ -129,6 +129,51 @@ def test_set_visibility_title_mismatch_guard(monkeypatch):
     assert yu.set_visibility("abcdefghijk", "public", "")["ok"] is False
 
 
+# ---- youtube 영구 삭제(purge = --delete-video) ----
+DP = {"post_id": "abcdefghijk", "spec": {"channel": "숫자로 읽는 세상"}}
+
+
+def test_delete_guard_blocks_public_and_title_mismatch():
+    import youtube_uploader as yu
+    assert yu.delete_guard("옛 제목", "옛 제목", "비공개") is None
+    assert yu.delete_guard(None, "옛 제목", None) is None  # 브라우저 열기 전 사전 점검
+    for state in ("공개", "일부 공개", "(확인 불가)"):
+        assert yu.delete_guard("옛 제목", "옛 제목", state), state  # 비공개 아니면 전부 차단
+    assert yu.delete_guard("다른 영상", "옛 제목", "비공개")  # 제목 불일치
+    assert yu.delete_guard("옛 제목", "", "비공개")
+    assert yu.delete_guard("옛 제목", " 옛 제목", "비공개")
+
+
+def test_delete_video_api_rejects_before_browser(monkeypatch):
+    import youtube_uploader as yu
+    monkeypatch.setattr(yu, "run_delete_video", lambda a: pytest.fail("브라우저 열면 안 됨"))
+    assert yu.delete_video("abcdefghijk", "")["ok"] is False
+    assert yu.delete_video("abcdefghijk", " x")["ok"] is False
+
+
+def test_purge_cmd_safe_and_no_shell(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(co, "_run_cli", lambda cmd, timeout=900: seen.setdefault("cmd", cmd) and {"ok": True, "state": "done"})
+    title = '제목"; rm -rf / & echo'  # 특수문자는 argv 한 칸으로만 전달(shell 해석 없음)
+    r = co.dispatch("youtube", "purge", DP, confirm_title=title, dry_run=False)
+    cmd = seen["cmd"]
+    assert r["ok"] is True and cmd[cmd.index("--delete-video") + 1] == "abcdefghijk"
+    assert cmd[cmd.index("--confirm-title") + 1] == title and cmd.count(title) == 1
+    assert "--take-down" not in cmd and "--visibility" not in cmd and "--publish" not in cmd
+
+
+def test_purge_blocked_cases(monkeypatch):
+    monkeypatch.setattr(co, "_run_cli", lambda *a, **k: pytest.fail("실행되면 안 됨"))
+    assert co.dispatch("youtube", "purge", DP, confirm_title="", dry_run=False)["state"] == "blocked"
+    assert co.dispatch("youtube", "purge", DP, confirm_title=" x", dry_run=False)["state"] == "blocked"
+    assert co.dispatch("youtube", "purge", DP, confirm_title="t", dry_run=False, mode="live")["state"] == "blocked"
+    assert co.dispatch("youtube", "purge", {"spec": {}}, confirm_title="t", dry_run=False)["ok"] is False
+    for ch in ("blogger", "naver_blog", "naver_clip"):
+        assert co.dispatch(ch, "purge", DP, confirm_title="t", dry_run=False)["state"] == "unsupported"
+    assert co.dispatch("youtube", "purge", DP, confirm_title="t", dry_run=True)["state"] == "dry_run"
+    assert "purge" not in co.ACTIONS  # 일반 액션 목록에 섞지 않는다(youtube 전용)
+
+
 def test_blogger_mode_draft_vs_live(monkeypatch):
     import blog_auto.publish_blogger as pb
     seen = []
