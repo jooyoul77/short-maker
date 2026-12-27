@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: 병목 3종(중복 프로세스·rebase·가드) 정리
+
+# route: claude
+# title: 병목 3종 진단·정리(중복 브리지 프로세스·rebase 상태·hard_rule_guard 읽기전용)
+# nonce: 20261228-0835-fix-bottlenecks
+(무음 처리: 실패 rc!=0만 알림. 정상 완료는 운영 로그만!)
+
+주열님 지시: 작업이 계속 멈추는 진짜 병목 3가지를 진단·해결해 주세요!
+1) **중복 브리지/파이썬 프로세스 정리:** 어젯밤부터 떠 있는 브리지 관련 파이썬 프로세스 4개의 command line/PID/시작시각을 확인해 **구버전 중복 telegram bridge만** 안전 종료하고, `shorts-telegram-bridge` 최신 1쌍만 남기세요!
+2) **`.git/rebase-merge` 상태 확인:** 무엇 때문에 중단됐는지(`head-name`, `onto`, `status`)만 안전하게 읽어 보고하세요 (**무조건 `--abort` 하거나 커밋 버리지 말 것!** — 안전하게 복구 가능하면 방법 1줄 제시!).
+3) **`tools/hard_rule_guard.py` 읽기 전용 점검:** `--login-check` · `--dump-form` · `test_*` 같은 **외부 상태 변경 0인 읽기 전용 점검**이 왜 막히는지 정확한 줄번호와 허용 조건을 정리하고, **공개/영구삭제 차단 규칙은 100% 유지**하면서 안전한 읽기 전용만 통과시키는 최소 개선안(적용 가능하면 적용 + `test_hard_rule_guard.py` 통과!).
+4) 결과는 **`4줄 이내`** (`중복 프로세스 정리 / rebase 상태 / hard_rule_guard 개선 / 주열님이 PC에서 1번 하실 것`).
