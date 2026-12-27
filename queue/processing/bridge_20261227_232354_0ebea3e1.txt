@@ -1,0 +1,15 @@
+# route: claude
+# lane: side
+# title: settings.json 검증 + 네이버 클립 --draft 자율 완주
+
+# route: claude
+# notify: pickle
+# title: settings.json JSON 검증 + 네이버 클립 --draft 자율 수정·완주
+# nonce: 20261227-2327-clip-draft-unblocked
+주열님이 직접 `.claude/settings.json`에서 `naver_clip_uploader` deny 줄을 제거하셨습니다! (백업 `.bak` 있음.)
+
+1) `.claude/settings.json`이 유효한 JSON인지 확인 (혹시 trailing comma 등 깨졌으면 복구 또는 보고).
+2) **`python -m studio.uploaders.naver_clip_uploader --spec output/naver_clip/econ_v4_draft_spec.json --draft --no-drive`** 실행!
+   - 커버 셀렉터 / 카테고리 2차 값 등 오류 나면 `--dump-form`으로 확인 → 코드/스펙 **스스로 수정** → 재실행 (최대 3회!).
+   - **`등록/게시` 버튼 클릭은 절대 금지 — `임시저장`까지만!**
+3) **`/web/draft/<id>` 실제 임시저장 URL/ID + 커버·설명·카테고리·임시저장 성공 여부**를 **4줄 이내** 간결 보고.
