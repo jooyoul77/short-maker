@@ -1,0 +1,17 @@
+# route: claude
+# lane: side
+# title: JSON·ai_gateway 무료 키 위치 확인
+
+# route: claude
+# title: ai_gateway·JSON·YAML·TOML 설정에서 NIM·Groq·OpenRouter 키 위치 확인 (값 출력 금지!)
+# nonce: 20261227-2032-find-json-keys
+주열님 요청: 다른 설정 파일(JSON, `ai_gateway`, YAML, TOML 등)에 `NVIDIA`/`NIM`, `Groq`, `OpenRouter` 키가 있는지 20초만 더 확인해 주세요.
+
+작업 (읽기 전용 — **키 값·앞글자·길이 절대 출력 금지! 오직 파일경로 + 필드명 + `SET/EMPTY`만!**):
+1) `D:\shorts-maker` 내 `*.json`, `*.yaml`, `*.yml`, `*.toml`, `*.ini`, `*.cfg` 및 `ai_gateway`·`llm`·`router`·`provider` 관련 파일/코드에서 `nvidia`, `nim`, `nvapi`, `groq`, `openrouter` 문자열이 등장하는 **설정 파일명과 필드명**을 찾으세요.
+2) 찾으면 `파일 | 필드명 | SET/EMPTY` 표로 간결히 보고 (없으면 "코드 참조만 있고 실설정/키 없음"이라고 정직하게 1줄).
+3) **20~30초 내 끝내도록** `D:\shorts-maker`의 `Test/docu_tools`, `node_modules`, `.git`, `venv`, `output/` 대용량 폴더는 제외하세요.
+
+절대 조건:
+- **키 값·토큰·일부 문자 절대 출력 금지!**
+- 파일 수정 금지.
