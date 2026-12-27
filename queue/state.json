@@ -35514,6 +35514,72 @@
       "result": null,
       "source": "github",
       "archived_at": null
+    },
+    "qk_cce2799fa79e84d9": {
+      "name": "bridge_20261228_073600_6b664cb8.txt",
+      "kind": "task",
+      "state": "processing",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": {
+        "owner": "joo:5132:2026-12-28T01:05:06",
+        "pid": 5132,
+        "acquired_at": "2026-12-28 07:36:02",
+        "expires_at": "2026-12-28 07:46:03",
+        "renewed_at": "2026-12-28 07:36:03"
+      },
+      "created_at": "2026-12-28 07:36:02",
+      "updated_at": "2026-12-28 07:36:02",
+      "pending_since": "2026-12-28 07:36:02",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_829cb021af6b6dc6": {
+      "name": "bridge_20261228_073601_4974518a.txt",
+      "kind": "task",
+      "state": "processing",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": {
+        "owner": "joo:5132:2026-12-28T01:05:06",
+        "pid": 5132,
+        "acquired_at": "2026-12-28 07:36:02",
+        "expires_at": "2026-12-28 07:46:02",
+        "renewed_at": "2026-12-28 07:36:02"
+      },
+      "created_at": "2026-12-28 07:36:02",
+      "updated_at": "2026-12-28 07:36:02",
+      "pending_since": "2026-12-28 07:36:02",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_8a376442c108ebfc": {
+      "name": "bridge_20261228_073601_e6faf68b.txt",
+      "kind": "task",
+      "state": "processing",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": {
+        "owner": "joo:5132:2026-12-28T01:05:06",
+        "pid": 5132,
+        "acquired_at": "2026-12-28 07:36:02",
+        "expires_at": "2026-12-28 07:46:03",
+        "renewed_at": "2026-12-28 07:36:03"
+      },
+      "created_at": "2026-12-28 07:36:02",
+      "updated_at": "2026-12-28 07:36:02",
+      "pending_since": "2026-12-28 07:36:02",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {

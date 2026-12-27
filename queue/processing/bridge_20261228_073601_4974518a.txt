@@ -1,0 +1,12 @@
+# route: claude
+# lane: side
+# title: 네이버 클립 3종 실기 테스트(draft 안전모드)
+
+# route: claude
+# title: 네이버 클립 3종(draft 생성·수정·삭제) 안전 실기 테스트
+# nonce: 20261228-0738-nc-e2e-safe-r2
+주열님 지시: 네이버 클립 3종(`draft 생성 → 수정 → 삭제`) 안전 실기 테스트!
+**안전 조건:** 외부 오픈 0회! `clipcreators.naver.com/web/upload` 임시저장(`draft`)만 사용!
+- 기존 임시저장 `3091131` 또는 새 `[TEST]` 임시저장으로 `update`/`delete` 실제 화면 셀렉터(행 메뉴·삭제 확인창) 검증!
+- **중요:** `4채널 통합 테스트`의 최종 요약 1건(`PASS/FAIL/SKIP + 주열님 개입 필요 항목`)만 보고!
+# notify: pickle

@@ -1,0 +1,12 @@
+# route: claude
+# lane: side
+# title: 구글 블로거 3종 실기 테스트(draft 안전모드)
+
+# route: claude
+# title: 구글 블로거 3종(create·update·delete) draft 안전 실기 테스트
+# nonce: 20261228-0738-bg-e2e-safe-r2
+주열님 지시: 구글 블로거 3종(`create → update → delete`) 안전 실기 테스트!
+**안전 조건:** 반드시 `mode='draft'`, 제목 `[TEST] 20261228 통합테스트`만 사용! 기존 48편 절대 건드리지 말 것!
+- `create(draft)` → `update(draft)` → `delete(draft)` → 잔존 `0건` 확인!
+- 실제 크롬 프로필 사용 시 다른 채널과 충돌하지 않게 락 또는 대기 후 실행.
+- 결과는 `⚙️ 운영 로그`에 `create/update/delete/잔존0` 각각 `PASS/FAIL` 1줄씩!
