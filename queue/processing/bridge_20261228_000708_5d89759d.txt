@@ -1,0 +1,17 @@
+# route: claude
+# lane: side
+# title: _cua_type 완전 수리 + [TG_OK] 복구 증명 전송
+
+# route: claude
+# notify: pickle
+# title: _cua_type 피클 창 입력 완전 수리 + 복구 확인 1줄 직접 전송
+# nonce: 20261228-0008-fix-cua-and-prove
+주열님이 직접 지시하셨습니다: **"모든 원인을 다 잡아오고 고친 뒤, 피클에게 성공했다고 직접 보내 줘!"**
+
+1) `output/worker/worker.log`의 `[pickle-direct-child]`, `[pickle-direct]`, `[pickle-notify]` 및 실제 피클 창(`+ 메시지 보내기`) HWND/좌표/입력 방식을 점검해 **공통 `_cua_type`이 왜 글자를 못 넣는지** 정확한 원인을 찾아 **근본 수정**하세요.
+   (힌트: Electron/웹앱 입력칸 포커스, 한글/클립보드 붙여넣기 `Ctrl+V`, `Enter` vs 클릭, 다중 모니터 좌표, `UIA` vs `SendKeys` 등 실제 성공하는 방식 확인!)
+2) 수정 후 관련 테스트 통과 + **`shorts-telegram-bridge` 재기동** + **`worker` 재기동**.
+3) **마지막에 수정된 실제 `_child_type`/`_cua_type`으로 피클 창에 딱 1줄**:
+   **`[TG_OK] 텔레그램 직통·완료 알림 완전 복구!`**
+   을 직접 전송해 **실제 도착을 증명**하세요!
+4) 결과 **4줄 이내** 간결 보고 (`원인 / 수정 내용 / 재기동 상태 / 전송 결과`).
