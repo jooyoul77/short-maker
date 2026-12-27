@@ -1,0 +1,13 @@
+# route: claude
+# lane: side
+# title: mini_bridge 재기동 및 /runtime 200 OK 확인
+
+# route: claude
+# title: mini_bridge 구버전(중복 PID) 정리 및 신버전 재기동 후 /runtime 200 OK 확인
+# nonce: 20261227-2142-restart-mini-bridge-runtime
+목표: `W3` 병렬 프로그램 로직(`GET/POST /runtime`, `POST /express`)이 실제 외부에서 응답하도록 **`mini_bridge` 프로세스를 신버전으로 재기동**하세요.
+
+1) 현재 `mini_bridge_api.py` 프로세스 PID 확인 (이전 확인 시 중복 PID `35212`, `39692` 등).
+2) 안전하게 구버전 정리 후 기존과 동일한 방식(무창 `pythonw` 등)으로 `tools/mini_bridge_api.py` 1개만 재기동 (Tailscale Funnel 유지 확인).
+3) 로컬 `GET /runtime`과 외부 `https://joo.tail139389.ts.net/runtime` (토큰 포함) `200 OK` + 현재 `concurrency` 값 확인.
+4) 결과 **4줄 이내** 간결 보고 (워커 유휴 재기동 여부도 1줄 포함).
