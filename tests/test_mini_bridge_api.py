@@ -115,3 +115,21 @@ def test_enqueue(tmp_path, monkeypatch):
         assert {p.parent for p in tmp_path.rglob("bridge_*.txt")} == {orders}
     finally:
         srv.shutdown()
+
+
+def test_upload(tmp_path, monkeypatch):
+    import base64
+    inbox = tmp_path / "inbox"
+    monkeypatch.setattr(api.Handler, "upload_dir", inbox)
+    srv, base = _start(tmp_path, monkeypatch=monkeypatch)
+    png = base64.b64encode(b"\x89PNG\r\n\x1a\nfake").decode()
+    try:
+        assert _post(base + "/upload", {"filename": "a.png", "content_b64": png}, auth=None)[0] == 401
+        code, out = _post(base + "/upload", {"filename": "a.png", "content_b64": png})
+        assert code == 200 and out["ok"] and out["bytes"] == 12 and (inbox / "a.png").is_file()
+        assert _post(base + "/upload", {"filename": "a.exe", "content_b64": png})[0] == 400
+        code, out = _post(base + "/upload", {"filename": "../../evil.png", "content_b64": png})
+        assert code == 200 and (inbox / "evil.png").is_file() and not (tmp_path / "evil.png").exists()
+        assert _post(base + "/upload", {"filename": "b.png", "content_b64": "!!"})[0] == 400
+    finally:
+        srv.shutdown()

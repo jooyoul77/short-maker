@@ -31466,34 +31466,44 @@
     "qk_1c59a316a6c22fca": {
       "name": "bridge_20261227_165920_59fcb13b.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:29436:2026-12-27T12:23:35",
-        "pid": 29436,
-        "acquired_at": "2026-12-27 17:16:34",
-        "expires_at": "2026-12-27 17:26:34",
-        "renewed_at": "2026-12-27 17:16:34"
-      },
+      "lease": null,
       "created_at": "2026-12-27 16:59:35",
-      "updated_at": "2026-12-27 17:16:34",
+      "updated_at": "2026-12-27 17:17:42",
       "pending_since": "2026-12-27 16:59:35",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 66,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261227-171635_claude_task_bridge_20261227_165920_59fcb13b_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-27 17:17:42"
+      },
       "source": "github",
       "archived_at": null
     },
     "qk_f51dc3c21d49362d": {
       "name": "bridge_20261227_170248_a3bd5cae.txt",
       "kind": "task",
-      "state": "pending",
+      "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": null,
+      "lease": {
+        "owner": "joo:29436:2026-12-27T12:23:35",
+        "pid": 29436,
+        "acquired_at": "2026-12-27 17:17:52",
+        "expires_at": "2026-12-27 17:27:52",
+        "renewed_at": "2026-12-27 17:17:52"
+      },
       "created_at": "2026-12-27 17:02:55",
-      "updated_at": "2026-12-27 17:02:55",
+      "updated_at": "2026-12-27 17:17:52",
       "pending_since": "2026-12-27 17:02:55",
       "next_retry_at": null,
       "last_error": null,
@@ -31552,7 +31562,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-27 17:16:23"
+    "last_success_at": "2026-12-27 17:17:42"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",

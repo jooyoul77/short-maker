@@ -12,6 +12,8 @@ GET /done · GET /done/<파일>?tail=80 · POST /ops/{hold-pending,kill-git-sync
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import hashlib
 import hmac
 import json
@@ -178,9 +180,37 @@ def post_enqueue(root: Path, data) -> tuple[int, dict]:
     return 200, {"ok": True, "file": name, "target": target}
 
 
+UPLOAD_DIR = Path(os.environ.get("BRIDGE_UPLOAD_DIR") or r"D:\shorts_preview\inbox")
+UPLOAD_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+MAX_UPLOAD = 10 * 1024 * 1024
+MAX_UPLOAD_REQ = MAX_UPLOAD * 4 // 3 + 4096  # base64 + JSON 래퍼
+
+
+def post_upload(dest_dir: Path, data) -> tuple[int, dict]:
+    if not isinstance(data, dict):
+        return 400, {"error": "invalid json"}
+    fn, b64 = data.get("filename"), data.get("content_b64")
+    if not isinstance(fn, str) or not isinstance(b64, str) or not fn.strip():
+        return 400, {"error": "invalid fields"}
+    name = Path(fn.replace("\\", "/")).name  # 경로 탈출 차단
+    if not name or name in (".", "..") or Path(name).suffix.lower() not in UPLOAD_EXTS:
+        return 400, {"error": "extension not allowed"}
+    try:
+        raw = base64.b64decode(b64, validate=True)
+    except (ValueError, binascii.Error):
+        return 400, {"error": "invalid base64"}
+    if not raw or len(raw) > MAX_UPLOAD:
+        return 400, {"error": "size must be 1..10MB"}
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dest = dest_dir / name
+    dest.write_bytes(raw)
+    return 200, {"ok": True, "path": str(dest), "bytes": len(raw)}
+
+
 class Handler(BaseHTTPRequestHandler):
     root: Path = ROOT
     token: str = ""
+    upload_dir: Path = UPLOAD_DIR
     server_version = "MiniBridge"
 
     def log_message(self, fmt, *args):  # 쿼리·헤더 로그 금지
@@ -268,6 +298,19 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError:
                     return self._send(400, {"error": "invalid json"})
                 code, out = post_enqueue(self.root, data)
+                return self._send(code, out)
+            if method == "POST" and u.path == "/upload":
+                try:
+                    n = int(self.headers.get("Content-Length", "0"))
+                except ValueError:
+                    n = -1
+                if n <= 0 or n > MAX_UPLOAD_REQ:
+                    return self._send(400, {"error": "invalid body size"})
+                try:
+                    data = json.loads(self.rfile.read(n).decode("utf-8"))
+                except ValueError:
+                    return self._send(400, {"error": "invalid json"})
+                code, out = post_upload(self.upload_dir, data)
                 return self._send(code, out)
             if method == "POST" and u.path == "/restart":
                 return self._send(200, post_restart(self.root))
