@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: naver_3in1_points 실기 + 07:00 연동
+
+# route: claude
+# title: naver_3in1_points.py 펫쿠키 URL 확인 + 첫 --live 실기 + 07:00 스케줄 연동 완결
+# nonce: 20261228-0835-naver-3in1-go-live
+(무음 처리: 실패 rc!=0만 알림. 정상 완료는 운영 로그만!)
+
+주열님 지시: 묻지 말고 `tools/naver_3in1_points.py` (네이버페이 줍줍 + 펫쿠키 + 쇼핑라이브 3종) 실전 연동까지 한 번에 끝내 주세요!
+1) **펫쿠키 실제 미션 페이지 URL**을 네이버페이/기존 `point-bot`·프로필 기록에서 찾아 `tools/naver_3in1_points.py`에 채움 (`tests/test_naver_3in1_points.py` 통과 유지).
+2) **안전 `--live` 1회 실기 실행** (`--mode all --live`, 클릭 간 3~6초 랜덤 딜레이, **결제·가입·본인인증 미션 무조건 스킵!**, 로그인 만료면 안전 중단 후 1줄 기록).
+3) **스케줄 연동:** `daily_points_runner.py` (또는 `shorts-daily-points-0700`)에서 기존 사이트 적립 뒤에 `naver_3in1_points.py`가 순차 실행되도록 연결 + 회귀 테스트 확인.
+4) 결과 **3줄 이내** (`펫쿠키 URL·실기 결과 / 적립 건수·잔액 / 스케줄 연동 여부`).
