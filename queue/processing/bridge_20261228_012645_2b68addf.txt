@@ -1,0 +1,17 @@
+# route: claude
+# lane: side
+# title: 테스트 영상 Lnq3p1DgXdc 1건만 삭제
+
+# route: claude
+# notify: pickle
+# title: 테스트 영상 Lnq3p1DgXdc 1건만 Studio에서 영구 삭제 (제목 일치 가드 필수)
+# nonce: 20261228-0130-delete-test-lnq3
+주열님이 직접 지시하셨습니다: "`Lnq3p1DgXdc` 테스트 영상 1건 지워 줘!"
+
+**안전 조건 (절대 위반 금지):**
+- 대상: **오직 `Lnq3p1DgXdc`** (`https://studio.youtube.com/video/Lnq3p1DgXdc/edit`) **1건만!**
+- 제목이 **`[TEST] 유튜브 비공개 Lnq3p1DgXdc`**와 **정확히 일치**하는지 먼저 확인! (조금이라도 다르면 즉시 중단!)
+- 기존 공개 영상 및 `XCnKt1Sc3Ek`는 절대 건드리지 말 것!
+- `hard_rule_guard`가 막으면 우회하지 말고 정직하게 1줄 보고.
+
+결과 **2줄 이내** 간결 보고 (`삭제 완료 여부 / 잔존 여부`).
