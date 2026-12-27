@@ -1,0 +1,8 @@
+# route: claude
+# lane: side
+# title: 병렬실증 PAR-2
+
+# route: claude
+# title: 병렬 라이브 실증 PAR-2
+# nonce: 20261227-1721-PAR-2
+`ok` 1줄만 출력하고 종료하세요. 파일 수정 금지.
