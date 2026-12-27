@@ -1,0 +1,12 @@
+# route: claude
+# lane: side
+# title: G마켓 출석 재시도 + git 상태 확인
+
+# route: claude
+# title: G마켓 오늘 출석 1회 재시도(로그인 완료) + git rebase 해제 확인
+# nonce: 20261228-0852-gmarket-retry-and-git-check
+(무음 처리: 실패 rc!=0만 알림. 정상 완료는 운영 로그만!)
+주열님이 PC 로그인을 마쳐 주셨고, `git rebase --quit`도 완료했습니다!
+1) **G마켓 오늘(12/28) 출석 1회만 재실행** (`daily_points_runner.py` G마켓 단건 또는 `gui_agent` 열린 Chrome 탭 이용, 사용 중인 Chrome 강제 종료 절대 금지!).
+2) **`git status` / `.git/rebase-merge` 부재 / `git push` 가능 여부 확인** (오염된 `Test/` 서브모듈·`stash`는 건드리지 말고 확인만, 안전하면 `origin main` push는 하지 말고 상태만 1줄 기록!).
+3) 결과 **2줄 이내** (`G마켓 출석 결과 / git 상태`).
