@@ -45,9 +45,14 @@ LINKS = {1: ("국민건강보험공단 일반건강검진 안내", "https://www.
          2: ("국민건강보험공단", "https://www.nhis.or.kr"),
          3: ("고향사랑e음 공식 포털", "https://ilovegohyang.go.kr"),
          4: ("국세청 연말정산 안내", "https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?mi=2304&cntntsId=238938")}
+YT = "https://www.youtube.com/embed/3Udx97uIKB0"
+CH = "https://www.youtube.com/channel/UCcOqtzY0wzztS-EkhWFoeUw"
 def agency(n):
     if n not in LINKS: return
     t, u = LINKS[n]
+    if n == 4:
+        out.append(f'<div class="yt"><iframe src="{YT}" title="숫자로 읽는 세상 연말정산" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>')
+        out.append(f'<a class="ag yc" href="{CH}" target="_blank" rel="noopener"><span>유튜브 채널 바로가기</span><b>숫자로 읽는 세상 유튜브 채널</b><u>{CH}</u><i>→</i></a>')
     out.append(f'<a class="ag" href="{H.escape(u)}" target="_blank" rel="noopener"><span>공식 기관 바로가기</span><b>{H.escape(t)}</b><u>{H.escape(u)}</u><i>→</i></a>')
 def flush():
     global para
@@ -79,6 +84,8 @@ flush(); agency(sec) if sec == 4 else None
 cards = "".join(f'<a class="rel" href="{u}" target="_blank" rel="noopener"><span>관련 글</span><b>{H.escape(t)}</b><i>→</i></a>' for t, u in related)
 out.append(f'<div class="relbox"><div class="rh">함께 보면 좋은 글</div>{cards}</div>')
 toc = "".join(f'<a href="#sec-{i}">{t}</a>' for i, t in [(1,"1. 건강검진"),(2,"2. 스케일링"),(3,"3. 고향사랑"),(4,"4. 연금·IRP"),(5,"비교표")])
+hero = '<div class="hero"><div class="hd"><b>D-4</b><span>12/31 전에 꼭 챙길 4가지 · 눌러서 바로 이동</span></div>' + "".join(
+    f'<a href="#sec-{i}"><em>{i}</em><span><b>{H.escape(a)}</b><small>{H.escape(c)} · {re.sub("<.*?>","",d)}</small></span><i>›</i></a>' for i, (a, b, c, d, e) in enumerate(rows, 1)) + '</div>'
 html = f"""<!doctype html><meta charset=utf-8><meta name=viewport content="width=400"><title>{H.escape(title)}</title><style>
 html{{scroll-behavior:smooth}}*{{font-family:{SANS}}}
 body{{width:400px;margin:0 auto;background:#fff;color:#2a2420;font-size:15.5px;line-height:1.9;padding:0 20px 56px;box-sizing:border-box}}
@@ -100,7 +107,13 @@ mark{{background:linear-gradient(transparent 52%,#f3e3b3 52%);color:#7a2418;font
 .relbox{{margin-top:48px;border-top:2px solid {ACC};padding-top:14px}}.rh{{font-weight:900;font-size:15px;color:{ACC};margin-bottom:10px}}
 .rel{{display:block;position:relative;background:{BG};border:1px solid #e6dccb;padding:12px 38px 12px 14px;margin-bottom:10px;text-decoration:none;color:{INK}}}
 .rel span{{display:block;font-size:11.5px;color:{ACC};font-weight:700}}.rel b{{display:block;font-size:14.5px;line-height:1.5;font-weight:700;word-break:keep-all}}.rel i{{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-style:normal;color:{ACC};font-size:18px}}
-</style><nav class="toc">{toc}</nav><h1>{H.escape(title)}</h1>
+.hero{{margin:0 0 26px;border:1.5px solid {ACC};border-radius:8px;overflow:hidden;background:#fff}}
+.hero .hd{{display:flex;align-items:center;gap:10px;padding:12px 14px;background:{ACC};color:#fff;line-height:1.3}}.hero .hd b{{font-size:22px;font-weight:900}}.hero .hd span{{font-size:12.5px;font-weight:700}}
+.hero a{{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid #e6dccb;text-decoration:none;color:{INK};transition:background .15s}}
+.hero a:hover,.hero a:active{{background:{BG}}}.hero em{{flex:none;width:28px;height:28px;border-radius:50%;background:{ACC};color:#fff;font-style:normal;font-weight:900;font-size:14px;display:flex;align-items:center;justify-content:center}}
+.hero a span{{flex:1;line-height:1.4}}.hero a b{{display:block;font-size:15px;font-weight:900}}.hero a small{{display:block;font-size:12px;color:#8a8178;font-weight:500}}.hero a i{{font-style:normal;color:{ACC};font-size:22px}}
+.yt{{position:relative;aspect-ratio:16/9;margin:8px 0 10px;background:#111;border-radius:6px;overflow:hidden}}.yt iframe{{position:absolute;inset:0;width:100%;height:100%;border:0}}
+</style><nav class="toc">{toc}</nav><h1>{H.escape(title)}</h1>{hero}
 {chr(10).join(out)}"""
 (OUT / "index.html").write_text(html, encoding="utf-8")
 assert "](" not in html and "**" not in html and not re.search(r"#\S+ #\S+", html), "markdown/hashtag residue"
@@ -125,13 +138,13 @@ with sync_playwright() as p:
 full = Image.open(OUT / "_full.png"); full.load(); W, Ht = full.size; n = 3; seg = -(-Ht // n)
 sheet = Image.new("RGB", (n * (W + 12) + 12, seg + 24), "#999")
 for i in range(n): sheet.paste(full.crop((0, i*seg, W, min(Ht, (i+1)*seg))), (12 + i*(W+12), 12))
-sheet.save(OUT / "mobile_full_sheet_gothic_v4b.jpg", quality=85); full.close()
+sheet.save(OUT / "mobile_full_sheet_gothic_v4c.jpg", quality=85); full.close()
 for f in [OUT/"_full.png", OUT/"_shot.html", *OUT.glob("_last_*.png")]: f.unlink()
-zp = OUT / "blog_sian_gothic_v4b.zip"
+zp = OUT / "blog_sian_gothic_v4c.zip"
 with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
     for f in OUT.iterdir():
         if f != zp and f.suffix != ".html" or f.name == "index.html": z.write(f, f.name)
-for f in [OUT/"table_compare_gothic.png", OUT/"mobile_full_sheet_gothic_v4b.jpg", OUT/"index.html", zp]: print(f, f.stat().st_size//1024, "KB")
+for f in [OUT/"table_compare_gothic.png", OUT/"mobile_full_sheet_gothic_v4c.jpg", OUT/"index.html", zp]: print(f, f.stat().st_size//1024, "KB")
 if "--send" in sys.argv:
     sys.path.insert(0, str(ROOT / "tools")); import telegram_notify as tn
     env = tn._read_env(); tok, chat = tn._creds(); thread = str(env.get("TG_TOPIC_PREVIEW", "")).strip()
@@ -143,5 +156,6 @@ if "--send" in sys.argv:
         body += (f'--{bd}\r\nContent-Disposition: form-data; name="{field}"; filename="{path.name}"\r\nContent-Type: {ct}\r\n\r\n').encode() + path.read_bytes() + f"\r\n--{bd}--\r\n".encode()
         req = urllib.request.Request(f"https://api.telegram.org/bot{tok}/{method}", data=body, headers={"Content-Type": f"multipart/form-data; boundary={bd}"})
         return json.load(urllib.request.urlopen(req, timeout=120)).get("ok")
-    print("sent sheet", send(OUT/"mobile_full_sheet_gothic_v4b.jpg", "🎬 검수 미리보기 · v4b 고딕 모바일 상·중·하 (기관 URL 버튼 추가)"))
-    print("sent html", send(OUT/"index.html", f"🎬 v4b index.html (클릭 이동 목차) · 경로 {OUT}\n이미지 포함 전체는 zip 참고", "sendDocument", "document", "text/html"))
+    print("sent sheet", send(OUT/"mobile_full_sheet_gothic_v4c.jpg", "🎬 검수 미리보기 · v4c 고딕 모바일 상·중·하 (첫장 클릭 이동 + 유튜브 재생창)"))
+    print("sent html", send(OUT/"index.html", f"🎬 v4c index.html (클릭 이동 목차) · 경로 {OUT}\n이미지 포함 전체는 zip 참고", "sendDocument", "document", "text/html"))
+    print("sent zip", send(zp, "🎬 v4c zip (이미지 포함 전체)", "sendDocument", "document", "application/zip"))

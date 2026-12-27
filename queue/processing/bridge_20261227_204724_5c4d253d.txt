@@ -1,0 +1,38 @@
+# route: claude
+# lane: side
+# title: 블로그 v4c 새 버튼 + 224532847025 삭제 버튼
+
+# route: claude
+# title: 블로그 v4c 네이버용 최종 패키지 등록 + 224532847025 삭제 1탭 버튼 2종 준비
+# nonce: 20261227-2048-blog-v4c-replace-buttons-v2
+주열님이 `v4c`(`70d4a80a`)를 확정하셨습니다: *"이거로 기존 글 교체 진행"*
+
+안전 순서: **새 글 먼저(`v4c`) + 기존 글(`224532847025`) 삭제 버튼 별도 준비** (임의 외부 실행 금지 — **두 개 다 텔레그램 `TG_TOPIC_PUBLISH` 1탭 버튼으로만 발송!**).
+
+작업 1 — 새 `v4c` 네이버 원고 (`docs/blog_drafts/20261227_naver_info_dec31_v4c.md` + `.meta.json`):
+- 기존 `20261227_naver_info_dec31_final.md` 내용·팩트·`category_no: 14`·`mode: safe`·`※` 각주·태그 10개 유지.
+- **이미지**: `card1_dday_motion.gif`, `card2_agencies.png`, `card3_hometown_motion.gif`, `card4_pension_motion.gif` + **새 비교표 `D:\shorts_preview\blog_sian_20261227_gothic_v4\table_compare_gothic.png`** (기존 구형 표 대신 새 고딕 통일 표 PNG 사용!).
+- **4개 섹션 공식 기관 URL (실제 클릭 가능 URL 단독 줄)**:
+  - 건강검진: `https://www.nhis.or.kr/nhis/healthin/wbhaca04500m01.do`
+  - 스케일링: `https://www.nhis.or.kr`
+  - 고향사랑기부제: `https://ilovegohyang.go.kr`
+  - 연금저축·IRP: `https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?mi=2304&cntntsId=238938`
+- **유튜브(`#sec-4`)**: 단독 줄 `https://www.youtube.com/watch?v=3Udx97uIKB0` + 채널 `https://www.youtube.com/channel/UCcOqtzY0wzztS-EkhWFoeUw`
+- **하단 관련 글 2개**: 평문 `[제목](URL)` 말고 `제목: URL` 형태 (`224523635636`, `224520148369`).
+- **본문 끝 `#` 없는 해시태그 중복 줄 제거** (`tags` 메타/프론트매터에만 유지).
+- `qa_naver_blog` PASS 확인 + 이미지 5개 존재 확인 → 새 ID `naver_blog_20261227_naver_info_dec31_v4c` 등록 → `TG_TOPIC_PUBLISH` 1탭 버튼 **1회** 발송.
+
+작업 2 — 기존 글 `224532847025` 삭제 1탭 버튼 (`naver_blog_delete`):
+- **반드시 `expected_title` = 실제 제목 `"딱 4일 남았습니다, 12월 31일이 지나면 사라지는 4가지"`** 정확히 기입!
+- `log_no` / `post_id` = `224532847025` 확인.
+- **`enqueued_at` 등 큐 필드 생성 후 수정 금지!**
+- `TG_TOPIC_PUBLISH` 1탭 버튼 **1회** 발송.
+
+보고:
+- `새 글 ID / QA 결과 / 이미지 5개 확인 / 버튼 발송 결과`
+- `삭제 버튼 ID / 대상 224532847025 / expected_title / 버튼 발송 결과`
+8줄 이내 간결 보고.
+
+절대 조건:
+- **실제 네이버 블로그 외부 반영/삭제 금지** (주열님이 버튼 누를 때 실행).
+- `224531936749` 건드리지 말 것.
