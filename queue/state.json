@@ -35183,19 +35183,45 @@
     "qk_91a6714ee2516803": {
       "name": "claude_task_tg_direct_410932462.txt",
       "kind": "task",
+      "state": "done",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-28 01:00:19",
+      "updated_at": "2026-12-28 01:00:35",
+      "pending_since": "2026-12-28 01:00:19",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": {
+        "rc": 0,
+        "seconds": 15,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261228-010020_claude_task_tg_direct_410932462_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-28 01:00:35"
+      },
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_d95e958a3f3c8a24": {
+      "name": "bridge_20261228_010208_ea0f6dc6.txt",
+      "kind": "task",
       "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": {
-        "owner": "joo:39384:2026-12-28T00:55:02",
-        "pid": 39384,
-        "acquired_at": "2026-12-28 01:00:19",
-        "expires_at": "2026-12-28 01:10:19",
-        "renewed_at": "2026-12-28 01:00:19"
+        "owner": "joo:23828:2026-12-28T01:01:52",
+        "pid": 23828,
+        "acquired_at": "2026-12-28 01:02:31",
+        "expires_at": "2026-12-28 01:12:31",
+        "renewed_at": "2026-12-28 01:02:31"
       },
-      "created_at": "2026-12-28 01:00:19",
-      "updated_at": "2026-12-28 01:00:19",
-      "pending_since": "2026-12-28 01:00:19",
+      "created_at": "2026-12-28 01:02:23",
+      "updated_at": "2026-12-28 01:02:31",
+      "pending_since": "2026-12-28 01:02:23",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
@@ -35205,7 +35231,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-28 00:59:56"
+    "last_success_at": "2026-12-28 01:00:35"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",

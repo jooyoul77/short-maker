@@ -1,0 +1,16 @@
+# route: claude
+# lane: side
+# title: 🛠️ 클로 직통 최근 3턴 맥락 기억 + 회신 검증
+
+# route: claude
+# title: 🛠️ 클로 직통(707) 최근 3턴 대화 맥락 기억 + 회신 동작 검증
+# nonce: 20261228-0104-claude-direct-memory
+주열님이 **`🛠️ 클로 직통` (토픽 707)**에서 방금 첫 메시지를 보내셨고(`410932462`), 접수→실행→완료는 성공했는데 ① 회신(재기동 전이었음) ② 앞 대화 맥락 이어짐이 필요하셨습니다!
+
+1) `tools/tg_topic_router.py` / `studio/worker.py`:
+   - `output/worker/claude_direct_history.json`에 **`🛠️ 클로 직통` 최근 3쌍(질문+요약답변)**을 저장.
+   - 다음 메시지가 오면 프롬프트 상단에 `[이전 대화 최근 3턴]`으로 자동 첨부 → **진짜 대화처럼 맥락 유지!**
+   - 완료 시 `# reply_topic: 707`로 **같은 방에 한글 답변(최대 1000자)** 반드시 전송 (`try/except` + 실패 시 로그 기록).
+   - 방에 `"초기화"` 또는 `"/reset"` 입력 시 히스토리 비우기.
+2) 단위 테스트 추가·통과 확인 + `shorts-telegram-bridge` 재기동 + `POST /restart` 깃발 확인!
+3) 결과 **3줄 이내** 간결 보고.
