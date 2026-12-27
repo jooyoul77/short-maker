@@ -1,0 +1,13 @@
+# route: claude
+# lane: side
+# title: v4e tags 추가+QA+새 버튼 원샷
+
+# route: claude
+# title: v4d→v4e 마무리 (tags 머리말 추가 + qa PASS + 새 1탭 버튼 발송 한 번에)
+# nonce: 20261227-2101-blog-v4e-oneshot
+직전 `e8988bf8` 진단(`QA FAIL: 태그 0개`, `.meta.json`에만 태그 10개 있음)에 따라 **한 번에 끝까지** 마무리해 주세요:
+1) `20261227_naver_info_dec31_v4d.md` → `20261227_naver_info_dec31_v4e.md` (+ `.meta.json`) 생성: 머리말에 `tags:` 10개 추가(본문·URL 6개·이미지 5장·`category_no: 14`·`mode: safe` 그대로).
+2) `qa_naver_blog` PASS + 이미지 5개 존재 확인.
+3) 새 ID `naver_blog_20261227_naver_info_dec31_v4e` 큐 등록(실제 제목, `enqueued_at` 자동 생성 후 미수정) → `TG_TOPIC_PUBLISH` 1탭 버튼 1회 발송.
+4) `결과 / QA / v4e ID / 버튼 ok` 4줄로만 보고.
+절대 조건: 외부 블로그 직접 반영/삭제 금지, `224532847025` 삭제 버튼 유지.
