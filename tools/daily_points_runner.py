@@ -44,7 +44,8 @@ LOGIN_MARKERS = ('"로그인/회원가입"', '"로그인 해주세요"', 'Hyperl
 TERMS_RE = re.compile(r'(Button|CheckBox)[^\n]*(약관[^\n]{0,10}동의|동의하고|동의합니다|전체\s*동의)')
 # 웹 출석 사이트(9222 OFF 메인 크롬 프로필, 전용 새 창): URL·누르는 버튼 정규식·(옵션) 퀴즈 답
 WEB_SITES = [
-    {"name": "롯데칠성몰", "url": "https://mall.lottechilsung.co.kr/daily-check", "button": r'Button "출석체크하기"'},
+    {"name": "롯데칠성몰", "url": "https://mall.lottechilsung.co.kr/daily-check", "button": r'Button "출석체크하기"',
+     "naver_login": True},  # 롯데칠성몰은 네이버 로그인(프로필 '주열' 네이버 세션)
     {"name": "G마켓", "url": "https://www.gmarket.co.kr/n/smilehome", "button": r'Button "출첵하고캐시받기"'},
     {"name": "옥션 매일플러스", "url": "https://eventv2.auction.co.kr/event3/2022/08/0822_MaeilPlus/w_point.aspx",
      "button": r'Button "정답 제출하고 캐시 20원 받기"', "answer_edit": r'Edit "정답을 입력', "answer": "베스트"},  # 퀴즈: 옥션 '베스트'(힌트=m.auction.co.kr/Best)
@@ -220,11 +221,63 @@ def click_popup_ok(exe: Path, w: dict) -> str:
     return msg
 
 
+NAVER_BTN_RE = r'(?:Button|Hyperlink|Link|Image)[^\n]*(?:네이버\s*(?:아이디\s*)?로그인|네이버로\s*(?:시작|로그인)|NAVER|naver)'
+BLOCK_WORDS = ("자동입력 방지", "캡차", "captcha", "2단계 인증", "인증번호", "새로운 환경에서 로그인", "비밀번호")
+
+
+def find_naver_btn(tree: str) -> str | None:
+    """간편 로그인 영역: ListItem "네이버" 아래 이름 없는 Button(롯데칠성몰) 또는 '네이버 로그인' 이름 버튼."""
+    m = re.search(r'ListItem "네이버"\s*\n\s*- \[(\d+)\] Button', tree)
+    return m.group(1) if m else find_idx(tree, NAVER_BTN_RE)
+
+
+def naver_login(exe: Path, w: dict) -> tuple[bool, str]:
+    """로그인 화면에서 '네이버 로그인' 버튼만 클릭. 캡차·2차인증·비밀번호 요구가 보이면 우회 없이 중단."""
+    sid, _, tree = col.state(exe, w)
+    idx = find_naver_btn(tree)
+    if not idx:  # 로그인 진입 버튼('로그인/회원가입')부터 눌러 로그인 화면으로
+        entry = find_idx(tree, r'(?:Button|Hyperlink) "로그인(?:/회원가입)?"')
+        if not entry:
+            return False, "로그인 진입 버튼 없음"
+        click_idx(exe, w, sid, entry); time.sleep(4)
+        sid, _, tree = col.state(exe, w)
+        idx = find_naver_btn(tree)
+        if not idx:
+            return False, "네이버 로그인 버튼 없음"
+    click_idx(exe, w, sid, idx); time.sleep(6)
+    for _ in range(8):  # 콜백 '로그인 진행 중입니다.' 이 끝날 때까지(도중에 이동하면 로그인이 끊긴다)
+        _, _, tree = col.state(exe, w)
+        if "로그인 진행 중" not in tree:
+            break
+        time.sleep(3)
+    else:
+        return False, "네이버 로그인 콜백이 '로그인 진행 중'에서 멈춤(사이트 측) — 우회 안 함, 중단"
+    low = tree.lower()
+    hit = next((k for k in BLOCK_WORDS if k != "비밀번호" and k.lower() in low), "")
+    if hit:
+        return False, f"추가 인증 요구({hit}) — 우회 안 함, 중단"
+    # 네이버 동의/계속하기 화면: '로그인' 단순 확인 버튼만(비밀번호 입력칸이 없을 때)
+    if "nid.naver.com" in tree.lower() or "네이버 로그인" in tree:
+        sid, _, tree = col.state(exe, w)
+        if re.search(r'Edit[^\n]*(비밀번호|password)', tree, re.I):
+            return False, "비밀번호 입력 요구 — 우회 안 함, 중단"
+        ok = find_idx(tree, r'Button "(?:로그인|동의하고 계속하기|계속하기|확인)"')
+        if ok:
+            click_idx(exe, w, sid, ok); time.sleep(6)
+    return True, "네이버 로그인 진행"
+
+
 def run_web_site(exe: Path, site: dict, day_dir: Path) -> dict:
     r = {"kind": "web", "name": site["name"], "url": site["url"], "slot": ""}
     w = open_site_window(exe, site["url"])
     try:
         sid, _, tree = col.state(exe, w)
+        if site.get("naver_login") and is_logged_out(tree):
+            ok, why = naver_login(exe, w)
+            if not ok:
+                return {**r, "status": "skip_login", "reason": why}
+            col.navigate(exe, w, site["url"]); time.sleep(5)
+            sid, _, tree = col.state(exe, w)
         if is_logged_out(tree):
             return {**r, "status": "skip_login", "reason": "로그인 풀림(트리에 로그인 버튼) — 입력 없이 스킵"}
         if TERMS_RE.search(tree):
@@ -376,12 +429,26 @@ SCHEDULE_CMD = (r'schtasks /Create /SC DAILY /ST 07:00 /TN "DailyPoints" /F /TR 
                 r'"D:\shorts-maker\studio\.venv\Scripts\python.exe D:\shorts-maker\tools\daily_points_runner.py --live"')
 
 
+def only_web(key: str, day_dir: Path) -> int:
+    exe = next(ROOT.glob(col.CUA_GLOB), None)
+    if exe is None:
+        print("cua-driver.exe missing"); return 2
+    for site in [x for x in WEB_SITES if key in x["name"]]:
+        try:
+            r = run_web_site(exe, site, day_dir)
+        except Exception as e:
+            r = {"name": site["name"], "status": "fail", "reason": str(e)[:150]}
+        print(f"{r.get('name')} {r.get('status')} {r.get('reason', '')}")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true"); ap.add_argument("--live", action="store_true")
     ap.add_argument("--print-schedule", action="store_true")
     ap.add_argument("--post-url"); ap.add_argument("--html-file")
     ap.add_argument("--limit", type=int, default=60)
+    ap.add_argument("--only-web", help="웹 출석 사이트 이름 일부만 실행(예: 롯데칠성몰) — 결제홈·알라딘 생략")
     a = ap.parse_args(argv)
     if a.print_schedule:
         print(SCHEDULE_CMD); return 0
@@ -406,6 +473,8 @@ def main(argv=None) -> int:
         (day_dir / "targets.json").write_text(json.dumps(targets, ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"dry-run: click-point {sum(t['kind']=='click-point' for t in targets)}개, daily {sum(t['kind']=='daily' for t in targets)}개")
         return 0
+    if a.only_web:
+        return only_web(a.only_web, day_dir)
     try:
         out = run_live(targets, day_dir)
     except col.Stop as e:
