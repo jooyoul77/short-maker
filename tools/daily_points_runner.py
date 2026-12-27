@@ -110,7 +110,7 @@ def scroll_capture(exe: Path, w: dict, name: str, out: Path, max_pages: int = 12
         last = h
         if same >= 2:
             break
-        cua("scroll", {"pid": w["pid"], "window_id": w["window_id"], "by": "page", "amount": 1}, exe)
+        cua("scroll", {"pid": w["pid"], "window_id": w["window_id"], "by": "page", "amount": 1, "direction": "down"}, exe)
         time.sleep(1.2)
     status, found = classify_tree(trees)
     return {"screens": len(trees), "captures": shots, "status": status, "buttons": found,

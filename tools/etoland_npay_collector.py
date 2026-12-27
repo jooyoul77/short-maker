@@ -68,12 +68,12 @@ def event_id(u: str) -> str:
 # ── Cua(bg_backend 와 같은 드라이버) ──
 def cua(tool: str, args: dict, exe: Path, timeout=30) -> dict:
     args = {**args, "session": "etoland_npay"} if tool in ("get_window_state", "set_value", "press_key", "list_windows") else args
-    if tool in ("set_value", "press_key"):  # 전용 새 창이라 포커스 사용 허용(배경 전달은 거부됨)
+    if tool in ("set_value", "press_key", "scroll"):  # 전용 새 창이라 포커스 사용 허용(배경 전달은 거부됨)
         args = {**args, "delivery_mode": "foreground"}
     r = subprocess.run([str(exe), "call", tool, json.dumps(args)], capture_output=True, text=True,
                        encoding="utf-8", errors="replace", timeout=timeout, creationflags=NOWIN)
     if r.returncode != 0:
-        raise Stop(f"cua {tool} rc={r.returncode}: {(r.stdout + r.stderr)[-200:]}")
+        raise Stop(f"cua {tool} rc={r.returncode}: {(r.stdout + r.stderr)[-200:].replace("\n"," ")}")
     try:
         return json.loads(r.stdout)
     except json.JSONDecodeError:
