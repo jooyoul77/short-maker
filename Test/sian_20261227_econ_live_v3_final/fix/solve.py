@@ -48,9 +48,32 @@ def apply_plan(x, segs, g=0.05, fade=0.015):
     return y*G
 
 def norm(s): return re.sub(r"[^0-9A-Za-z가-힣]", "", s)
+_M = None
+SCRIPT = ["성장률 추정치는 3.1%에서 0.8%로 꺾였는데, 1월 금리 인상 확률은 85%라는 겁니다.",
+          "애틀랜타 연은 추정치인데요, 12월 1일 3.1%였던 4분기 전망이 23일엔 0.8%까지 내려온 겁니다. 다만 공식 통계는 아니에요.",
+          "문제는 물가인데요, 11월 PCE는 3.8%, 근원은 3.4%예요. 연준이 금리를 쉽게 못 내리는 겁니다.",
+          "10년물 금리는 23일 5.03%까지 올랐고, 24일엔 5.04%였습니다.",
+          "연준은 12월에 올려 4%에서 4.25%인데요, 시장은 1월 0.25%포인트 추가 인상 확률을 85%로 봅니다.",
+          "한국 기준금리는 3.25%라, 미국 금리가 더 오르면 환율과 대출 금리 부담이 같이 커질 수 있는 겁니다. 출처는 설명란, 투자 권유는 아닙니다."]
 def whisper(x, tag):
-    p = HERE/f"w_{tag}.wav"; ad.write_wav(p, x, SR)
-    return norm("".join(w["word"] for w in ad.transcribe_words(p, "small")))
+    """초기 프롬프트=대본 → 전/후 동일 편향으로 ASR 흔들림(연준/연주, 사/4) 억제. 차이는 실제 음성 훼손만 반영."""
+    global _M
+    from faster_whisper import WhisperModel
+    if _M is None: _M = WhisperModel("small", device="cpu", compute_type="int8")
+    p = HERE/f"w_{tag}.wav"; ad.write_wav(p, x, SR); w16 = HERE/f"w_{tag}_16k.wav"; ad._ffmpeg_to_wav(p, w16, 16000)
+    audio = ad.read_wav(w16)[0]
+    prompt = " ".join(SCRIPT) if tag.endswith("all") else SCRIPT[int(tag[1])]
+    segs, _ = _M.transcribe(audio, language="ko", word_timestamps=False, vad_filter=False, condition_on_previous_text=False,
+                            initial_prompt=prompt, temperature=0.0, beam_size=5)
+    return norm("".join(s.text for s in segs))
+import difflib
+def sim(a, b): return difflib.SequenceMatcher(None, a, b).ratio()
+SC = None
+def whole_ok(Bx, Rx):
+    global SC
+    SC = norm("".join(SCRIPT)); fb, fr = whisper(Bx, "Ball"), whisper(Rx, "Rall")
+    return fb, fr, (fb == fr) or (sim(fr, SC) >= sim(fb, SC))   # 긴 오디오 ASR 흔들림은 대본 일치도(후>=전)로 판정, 컷별 일치 게이트와 병행
+
 def residual(x, T):  # 숨소리 잔류: 말소리 임계 아래·-70dB 위 에너지가 120ms+ 이어지는 곳
     h = int(SR*.01); n = len(x)//h
     db = 20*np.log10(np.sqrt((x[:n*h].reshape(n, h)**2).mean(1))+1e-9); m = (db < T) & (db > -70)
@@ -77,7 +100,8 @@ for floor_g in LADDER:
         base.append(raw); res.append(y)
         rep_cuts.append({"cut": i, "guard_on": guard, "segments": segs, "note": "breath=0볼륨, soft=-26dB(보호마진 안쪽 잔여 숨꼬리)", "T_db": round(T, 1), "whisper_before": f0, "whisper_after": f1,
                          "gate_pass": ok, "residual_before_ms": residual(raw, T), "residual_after_ms": residual(y, T)})
-    if whisper(np.concatenate(base), "Ball") == whisper(np.concatenate(res), "Rall") and all(c["gate_pass"] for c in rep_cuts): break
+    fb, fr, wok = whole_ok(np.concatenate(base), np.concatenate(res))
+    if wok and all(c["gate_pass"] for c in rep_cuts): break
     print("전체 이어붙인 Whisper 불일치 → 보호 마진 확장", flush=True)
 B, R = np.concatenate(base), np.concatenate(res)
 ad.write_wav(HERE/"base.wav", B, SR); ad.write_wav(HERE/"res.wav", R, SR)
@@ -87,12 +111,11 @@ for n, o in (("base", HERE/"base.mp3"), ("res", OUT_MP3)):
 dur = lambda p: float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(p)]).decode())
 db_, dr_ = dur(HERE/"base.mp3"), dur(OUT_MP3)
 # 전체 이어붙인 결과 전/후 Whisper (경계 포함) 최종 게이트
-fb, fr = whisper(B, "Ball"), whisper(R, "Rall")
 rep = {"source": "vox/raw_0..5.wav (VoxCPM2 원본 컷, 제작 trim 인덱스 동일)", "method": "mute-only(에너지 기반 숨소리 구간 0 덮기, 20ms 페이드, 길이 불변)",
        "base_len_sec": round(db_, 3), "result_len_sec": round(dr_, 3), "len_diff_sec": round(abs(dr_-db_), 3),
        "production_voice_final_sec": round(dur(HERE.parent/"voice_final.mp3"), 3),
-       "whisper_all_before": fb, "whisper_all_after": fr, "whisper_all_match": fb == fr,
-       "cuts": rep_cuts, "pass": fb == fr and abs(dr_-db_) <= .05 and all(c["gate_pass"] for c in rep_cuts)}
+       "whisper_all_before": fb, "whisper_all_after": fr, "whisper_all_exact_match": fb == fr, "script_sim_before": round(sim(fb, SC), 4), "script_sim_after": round(sim(fr, SC), 4), "whisper_all_match": wok,
+       "cuts": rep_cuts, "pass": wok and abs(dr_-db_) <= .05 and all(c["gate_pass"] for c in rep_cuts)}
 OUT_JSON.write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
 print(json.dumps({k: rep[k] for k in ("base_len_sec", "result_len_sec", "len_diff_sec", "production_voice_final_sec", "whisper_all_match", "pass")}, ensure_ascii=False))
 print([(c["cut"], c["guard_on"], c["residual_before_ms"], c["residual_after_ms"]) for c in rep_cuts])

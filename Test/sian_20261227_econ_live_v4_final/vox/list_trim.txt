@@ -1,0 +1,6 @@
+file 'trim_0.wav'
+file 'trim_1.wav'
+file 'trim_2.wav'
+file 'trim_3.wav'
+file 'trim_4.wav'
+file 'trim_5.wav'
