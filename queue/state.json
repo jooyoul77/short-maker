@@ -31121,35 +31121,78 @@
     "qk_008fbb78d35dc0b2": {
       "name": "bridge_20261227_160016_ce4e0458.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:29436:2026-12-27T12:23:35",
-        "pid": 29436,
-        "acquired_at": "2026-12-27 16:03:35",
-        "expires_at": "2026-12-27 16:13:35",
-        "renewed_at": "2026-12-27 16:03:35"
-      },
+      "lease": null,
       "created_at": "2026-12-27 16:00:30",
-      "updated_at": "2026-12-27 16:03:35",
+      "updated_at": "2026-12-27 16:15:13",
       "pending_since": "2026-12-27 16:00:30",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 697,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261227-160335_claude_task_bridge_20261227_160016_ce4e0458_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-27 16:15:13"
+      },
       "source": "github",
       "archived_at": null
     },
     "qk_d723ec601473980c": {
       "name": "bridge_20261227_160235_28f9933f.txt",
       "kind": "task",
+      "state": "processing",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": {
+        "owner": "joo:29436:2026-12-27T12:23:35",
+        "pid": 29436,
+        "acquired_at": "2026-12-27 16:15:23",
+        "expires_at": "2026-12-27 16:25:23",
+        "renewed_at": "2026-12-27 16:15:23"
+      },
+      "created_at": "2026-12-27 16:02:48",
+      "updated_at": "2026-12-27 16:15:23",
+      "pending_since": "2026-12-27 16:02:48",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_3440efd914e1da47": {
+      "name": "bridge_20261227_160617_c7c9bb67.txt",
+      "kind": "task",
       "state": "pending",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": null,
-      "created_at": "2026-12-27 16:02:48",
-      "updated_at": "2026-12-27 16:02:48",
-      "pending_since": "2026-12-27 16:02:48",
+      "created_at": "2026-12-27 16:06:24",
+      "updated_at": "2026-12-27 16:06:24",
+      "pending_since": "2026-12-27 16:06:24",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_23affc2a96ce24ee": {
+      "name": "bridge_20261227_160628_3dcfc528.txt",
+      "kind": "task",
+      "state": "pending",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-27 16:06:40",
+      "updated_at": "2026-12-27 16:06:40",
+      "pending_since": "2026-12-27 16:06:40",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
@@ -31159,7 +31202,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-27 16:03:32"
+    "last_success_at": "2026-12-27 16:15:13"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
