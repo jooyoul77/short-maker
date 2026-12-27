@@ -38,11 +38,12 @@ if str(ROOT) not in sys.path:
 BASE = ROOT / "state" / "approved_publish"
 QUEUE, APPROVALS, RUNS = BASE / "queue", BASE / "approvals", BASE / "runs"
 KINDS = ("econ_youtube", "livingpick_youtube", "blogger", "littly_edit", "naver_blog", "naver_blog_delete",
-         "naver_blog_update", "blogger_update", "blogger_delete", "naver_clip_delete", "youtube_takedown")
+         "naver_blog_update", "blogger_update", "blogger_delete", "naver_clip_delete", "youtube_takedown", "youtube_visibility")
 # 4채널 수정·삭제 1탭 버튼 — tools/channel_ops.dispatch(confirm_title 가드) 직통. kind -> (channel, action, 완료 stage)
 CH_KINDS = {"naver_blog_update": ("naver_blog", "update", "updated"), "blogger_update": ("blogger", "update", "updated"),
             "blogger_delete": ("blogger", "delete", "deleted"), "naver_clip_delete": ("naver_clip", "delete", "deleted"),
-            "youtube_takedown": ("youtube", "delete", "taken_down")}
+            "youtube_takedown": ("youtube", "delete", "taken_down"),
+            "youtube_visibility": ("youtube", "visibility", "visibility_set")}
 YT_KINDS = ("econ_youtube", "livingpick_youtube")
 ALLOWED_OWNERS = ("ohjooyoul", "주열")
 TTL_HOURS = 24
@@ -346,6 +347,8 @@ def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=N
             problems.append("expected_title 필요(confirm_title 가드)")
         if CH_KINDS[kind][1] == "update" and not isinstance(spec, (dict, str)):
             problems.append("update 는 spec(dict 또는 파일 경로) 필요")
+        if CH_KINDS[kind][1] == "visibility" and not (isinstance(spec, dict) and spec.get("visibility") in ("private", "unlisted", "public")):
+            problems.append("visibility 는 spec={'visibility': private|unlisted|public} 필요")
         if problems:
             return None, problems
         entry = {"schema": "approved_publish_v1", "id": make_id(kind, pid), "kind": kind, "post_id": pid,
@@ -705,7 +708,7 @@ def exec_channel(entry: dict, *, dispatch=None, runs_dir=None) -> dict:
     if dispatch is None:
         from tools import channel_ops
         dispatch = channel_ops.dispatch
-    payload = {"post_id": entry["post_id"]} | ({"spec": entry["spec"]} if action == "update" else {})
+    payload = {"post_id": entry["post_id"]} | ({"spec": entry["spec"]} if action in ("update", "visibility") else {})
     out = dispatch(ch, action, payload, entry["expected_title"], dry_run=False)
     ok = bool(out.get("ok")) and out.get("state") not in ("unsupported", "blocked", "failed")
     rec = {"id": entry["id"], "stage": done if ok else "failed", "rc": 0 if ok else 1, "at": now().strftime(FMT)}
@@ -720,7 +723,8 @@ def exec_channel(entry: dict, *, dispatch=None, runs_dir=None) -> dict:
 def plan_lines(entry: dict) -> list[str]:
     if entry["kind"] in CH_KINDS:
         ch, action, _ = CH_KINDS[entry["kind"]]
-        return [f"[계획] {ch} {action} {entry['post_id']} — 제목 '{entry['expected_title'][:50]}' 일치 시에만"]
+        extra = f" → {entry['spec']['visibility']}" if action == "visibility" and isinstance(entry.get("spec"), dict) else ""
+        return [f"[계획] {ch} {action}{extra} {entry['post_id']} — 제목 '{entry['expected_title'][:50]}' 일치 시에만"]
     if entry["kind"] == "naver_blog_delete":
         return [f"[계획] 네이버 블로그 글 삭제 {entry['post_id']} — 제목 '{entry['expected_title'][:50]}' 일치 시에만"]
     if entry["kind"] == "naver_blog":
