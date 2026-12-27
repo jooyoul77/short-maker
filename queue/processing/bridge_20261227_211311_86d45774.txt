@@ -1,0 +1,21 @@
+# route: claude
+# lane: side
+# title: W3 worker.py 새 락·라우팅·runtime_config 연결
+
+# route: claude
+# title: W3 실운영 연결 — worker.py 새 locks/routing/runtime_config/free_chain 연결 + pytest (강제 재기동 금지)
+# nonce: 20261227-2114-parallel-w3-wire-v2
+주열님 요청: *"W3 들어갑시다. (실행 중인 2건 있어도 상관없지 않은가요?)"*
+직전 `88a47f06` 체크리스트에 따라 **`W3` 실운영 코드 연결**을 진행하세요.
+
+작업 (**진행 중인 `b30e443e`·`6c13e066` 절대 중단 금지 — 강제 재기동 금지!**):
+1) **`studio/worker.py` 락 연결**: 기존 `HEAVY_LOCK`·`CODE_LOCK`·`SIDE_LOCK`을 `Test.parallel_orch.locks`로 교체하되, import/오류 시 **기존 락으로 자동 폴백**되도록 안전 래핑.
+2) **`worker.py` 런타임 동시성 + 라우팅 연결**:
+   - `runtime_config`(`output/worker/runtime_config.json`, `1..10`, 하향 즉시/상향 1슬롯씩) 매 디스패치 재읽기 연결.
+   - `routing` / `free_chain` 헬퍼 연결(무료 1순위 `gemini → gemini_2 → nim → ollama → claude`).
+3) **회귀·스모크 테스트 (`pytest`)**:
+   - 기존 워커 관련 테스트 + `Test/parallel_orch/` 전체 + 새 폴백 테스트 실행 수치 보고.
+4) **재기동 안내 (직접 재기동 금지!)**:
+   - 중복 기동 중인 `mini_bridge` PID(`35212`, `39692`) 정리 + `/runtime`·`/express` 실호출 검증을 위한 **1줄 안전 절차**와 **롤백 방법 1줄** 보고.
+
+8줄 이내 간결 보고.
