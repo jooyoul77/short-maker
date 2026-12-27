@@ -1,0 +1,15 @@
+# route: claude
+# lane: side
+# title: 네이버 공통 생성·수정·삭제 모듈 구현 (병렬 1/2)
+
+# route: claude
+# title: 네이버 블로그 공통 create/update/delete 모듈 구현 (제목 가드 + url:null 차단)
+# nonce: 20261227-2210-naver-common-ops
+주열님이 "네이버, 구글 공통 삭제·수정·등록 바로 할것, 병렬로 진행할것"이라고 직접 지시하셨습니다.
+
+목표: 기존 `naver_blog_poster.py`를 재작성하지 말고 공통 인터페이스 래퍼 **`tools/naver_blog_ops.py`**를 추가하세요 (`구글`과 동일한 함수 시그니처).
+- 공통 시그니처: `create(spec, dry_run=True)`, `update(post_id, spec, confirm_title, dry_run=True)`, `delete(post_id, confirm_title, dry_run=True)`
+- `update`는 기존 `--delete`와 동일한 크롬 프로필 + `confirm_title` 정확 일치 가드 + 본문 교체 셀렉터(`dry_run=True` 기본, `dry_run=False`는 호출자 명시 시).
+- `create` 결과는 `Test/blog_ops/naver_post_verify.py`의 `verify_post_result` 통과 필수 (`url:null` 차단).
+- `tests/test_naver_blog_ops.py` 단위 테스트 작성·통과 확인 (`pytest`).
+- 주의: 실제 외부 네이버 글 변경/삭제 금지, `hard_rule_guard` 우회 금지. 결과 **5줄 이내**.

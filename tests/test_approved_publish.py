@@ -301,8 +301,8 @@ def test_naver_blog_delete_gate_and_exec(env, tmp_path):
     ap.exec_naver_delete(e, runner=lambda *a, **k: pytest.fail("중복 실행"), runs_dir=tmp_path / "rr")
 
 
-def test_naver_delete_retries_once_and_keeps_error_tail(tmp_path):
-    e, _ = ap.enqueue("naver_blog_delete", post_id="224531936749", expected_title="제목")
+def test_naver_delete_retries_once_and_keeps_error_tail(env, tmp_path):
+    e, _ = ap.enqueue("naver_blog_delete", post_id="224531936749", expected_title="제목", queue_dir=tmp_path / "q")
     rcs = iter([1, 0])
 
     class R:

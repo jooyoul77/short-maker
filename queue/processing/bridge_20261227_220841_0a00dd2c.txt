@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: 구글 공통 생성·수정·삭제 모듈 구현 (병렬 2/2)
+
+# route: claude
+# title: 구글 블로거 공통 create/update/delete 모듈 구현 (크롬 프로필 통합)
+# nonce: 20261227-2210-blogger-common-ops
+주열님이 "네이버, 구글 공통 삭제·수정·등록 바로 할것, 병렬로 진행할것"이라고 직접 지시하셨습니다.
+
+목표: 기존 `blog_auto/publish_blogger.py`와 `tools/update_blogger_post.py`를 재사용해 공통 인터페이스 래퍼 **`tools/blogger_blog_ops.py`**를 추가하세요 (`네이버`와 동일한 함수 시그니처).
+- 공통 시그니처: `create(spec, dry_run=True)`, `update(post_id, spec, confirm_title, dry_run=True)`, `delete(post_id, confirm_title, dry_run=True)`
+- `delete`는 크롬 프로필로 블로거 관리 화면에서 `post_id` 및 `confirm_title` 정확 일치 확인 후 삭제(기본 `dry_run=True`).
+- `tests/test_blogger_blog_ops.py` 단위 테스트 작성·통과 확인 (`pytest`).
+- 주의: 실제 외부 구글 글 변경/삭제 금지. 결과 **5줄 이내**.

@@ -491,11 +491,22 @@ def run_hidden(cmd, **kw):
     """subprocess.run 대체: 콘솔 창 없이 실행하고, 출력은 logs/publish/<시각>_<스크립트>.log 로 남긴다.
     capture_output/stdout 을 호출자가 지정했으면 그대로 두고 창만 숨긴다."""
     kw.setdefault("creationflags", NO_WINDOW if sys.platform == "win32" else 0)
-    if kw.get("capture_output") or "stdout" in kw:
-        return subprocess.run(cmd, **kw)
     LOGS.mkdir(parents=True, exist_ok=True)
     name = Path(str(cmd[1])).stem if len(cmd) > 1 else "run"
     log = LOGS / f"{datetime.now():%Y%m%d_%H%M%S}_{name}.log"
+    if kw.get("capture_output") or "stdout" in kw:
+        r = subprocess.run(cmd, **kw)
+        try:  # 출력을 호출자가 받아도 파일 로그는 남긴다
+            with open(log, "ab") as f:
+                f.write(("$ " + " ".join(map(str, cmd)) + f"\n[rc={r.returncode}]\n").encode("utf-8"))
+                for s in (getattr(r, "stdout", None), getattr(r, "stderr", None)):
+                    if isinstance(s, bytes):
+                        s = s.decode("utf-8", "replace")
+                    if isinstance(s, str) and s:
+                        f.write(s.encode("utf-8", "replace") + b"\n")
+        except OSError:
+            pass
+        return r
     with open(log, "ab") as f:
         f.write(("$ " + " ".join(map(str, cmd)) + "\n").encode("utf-8"))
         f.flush()
