@@ -168,10 +168,29 @@ def auto_debreath(src: str | Path, dst: str | Path, report: str | Path | None = 
     return rep
 
 
+def mute_only(src, dst, report) -> dict:
+    """기존 리포트 segments 위치를 길이 변경 없이 0 볼륨(20ms 페이드)으로 덮는다. 자르기 없음."""
+    src, dst = Path(src), Path(dst)
+    segs = json.loads(Path(report).read_text(encoding="utf-8"))["segments"]
+    with tempfile.TemporaryDirectory() as td:
+        wav = Path(td) / "in.wav"
+        _ffmpeg_to_wav(src, wav)
+        x, sr = read_wav(wav)
+        y = apply_silence(x, sr, merge(segs))
+        out = Path(td) / "out.wav"
+        write_wav(out, y, sr)
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(out), "-codec:a", "libmp3lame",
+                        "-q:a", "2", str(dst)], check=True)
+    return {"duration_sec": round(len(x) / sr, 3), "muted_count": len(segs)}
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("src"); ap.add_argument("dst")
     ap.add_argument("--report"); ap.add_argument("--model", default="small")
+    ap.add_argument("--mute-only", action="store_true", help="--report 의 segments 를 자르지 않고 무음 덮기")
     a = ap.parse_args()
+    if a.mute_only:
+        print(json.dumps(mute_only(a.src, a.dst, a.report), ensure_ascii=False)); sys.exit(0)
     r = auto_debreath(a.src, a.dst, a.report, a.model)
     print(json.dumps({k: r[k] for k in ("removed_count", "removed_sec")}, ensure_ascii=False))
