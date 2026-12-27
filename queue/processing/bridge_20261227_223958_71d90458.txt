@@ -1,0 +1,21 @@
+# route: claude
+# lane: side
+# title: ChannelOps 어댑터·fast-button 최종 통합
+
+# route: claude
+# title: ChannelOps 4채널 어댑터 연결 + POST /fast-button 직통 매핑 마무리
+# nonce: 20261227-2245-channel-ops-final-wire
+주열님이 "통합 블로그/채널 엔진 마무리하자, 만든 것은 모두 실제 생성·수정·삭제를 자유롭게 쓸 수 있어야 해"라고 확정하셨습니다.
+직전 `809a42bf`에서 미연결로 남은 2가지를 마무리하세요:
+
+1) **`tools/channel_ops.py` 어댑터 완성**:
+   - `naver_clip`: 기존 `studio/uploaders/naver_clip_uploader.py` (`--spec`, 검토/draft 안전 모드, 공개 플래그 제외) 연결.
+   - `youtube`: 기존 업로더 (비공개 기본, `qc_script` 유지) 연결.
+   - `naver_blog`, `blogger`는 기존 `tools/naver_blog_ops.py`, `tools/blogger_blog_ops.py` 그대로 유지 (`dry_run=True` 기본, `confirm_title` 가드 + `url:null` 차단 유지).
+2) **`tools/mini_bridge_api.py` `POST /fast-button` 매핑**:
+   - 요청 `channel`/`action`을 `channel_ops.dispatch(..., dry_run=True 기본)` 경로로 매핑할 수 있게 통합 (토큰 필수, 기존 `kind` 하위 호환 유지).
+3) **`tests/test_channel_ops.py`** + 관련 `/fast-button` 테스트 전부 통과 확인.
+4) **`mini_bridge` 재기동** + 외부 `GET /runtime` & `POST /fast-button`(`dry_run=true`) `200 OK` 실측.
+5) 결과 **5줄 이내** 간결 보고 (`어댑터 연결 / /fast-button 매핑 / 테스트 통과 수 / 재기동·실측 ms`).
+
+조건: 실제 외부 공개/삭제 실행 금지(`dry_run=true`만), `hard_rule_guard` 우회 금지.
