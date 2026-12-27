@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: 네이버 블로그 draft 자율 완주 (무음)
+
+# route: claude
+# title: 네이버 블로그 tools/channel_ops.py mode=draft 자율 실기 완주
+# nonce: 20261227-2329-naver-blog-draft-auto
+주열님이 "남은 2개(네이버 블로그 draft, 유튜브 private) 클로가 다 알아서 하도록" 지시하셨습니다.
+(주의: `naver_blog_poster.py`가 `settings.json` deny에 걸리면 우회하지 말고 가능한 선까지 완료 + 정확한 deny 줄 1개만 보고!)
+
+1) 로컬 PNG 1장 + `category_no: 14` + 태그 3개 + `mode='safe'`(쿠팡 링크 0 허용) 테스트 스펙 `[TEST] 20261227 통합엔진 임시테스트` 작성.
+2) `tools/channel_ops.py` `dispatch('naver_blog', 'create', ..., mode='draft', dry_run=False)` 실행 (`공개 절대 금지 — save_draft만!`).
+3) 성공 시 `post_id`·`임시저장` 상태 확인, `update(mode='draft')`까지 테스트.
+4) 결과 **3줄 이내** 간결 보고.
