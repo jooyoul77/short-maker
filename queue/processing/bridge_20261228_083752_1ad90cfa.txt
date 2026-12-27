@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: naver_3in1_points 다이브(열린 Chrome) 첫 실기
+
+# route: claude
+# title: naver_3in1_points 열린 Chrome/gui_agent 경로로 첫 실기 + 펫쿠키 mission_texts 확정
+# nonce: 20261228-0840-naver-3in1-via-dive
+(무음 처리: 실패 rc!=0만 알림. 정상 완료는 운영 로그만!)
+
+주열님 지시: Chrome 프로필 잠금 때문에 못 한 것들은 **기존 열린 Chrome(`gui_agent` / CDP 새 탭) 또는 `S10+` `mobile_agent`**로 끝까지 처리해 주세요! (**사용 중인 Chrome 강제 종료 절대 금지!**)
+1) `https://point.pay.naver.com/paypet/growth-mission`을 열린 Chrome 새 탭 또는 CDP로 열어 실제 **펫쿠키 버튼 문구(`mission_texts`)** 확인 후 `tools/naver_3in1_points.py`에 확정 반영!
+2) **결제·가입·본인인증 미션 무조건 스킵**, 클릭 간 `3~6초` 랜덤 딜레이로 안전하게 1회 실기 실행 (`--mode all --live` 또는 동일 로직).
+3) `tests/test_naver_3in1_points.py` 통과 확인.
+4) 결과 **3줄 이내** (`실기 방식 / 펫쿠키 mission_texts·적립 건수 / 잔액 변화`).
