@@ -1,0 +1,16 @@
+# route: claude
+# lane: side
+# title: 구글 블로거 수정·삭제·등록 1탭 어댑터 (Test)
+
+# route: claude
+# title: Test/blog_ops 구글 블로거 수정·삭제·등록 어댑터 구현
+# nonce: 20261227-2147-blogger-ops-adapter
+목표: 기존 `tools/update_blogger_post.py`와 연계해 수정·삭제·등록 3개 액션을 API 기반으로 다룰 어댑터를 `Test/blog_ops/`에 구현합니다.
+
+1) `Test/blog_ops/blogger_ops_adapter.py`:
+   - `update(post_id, html, confirm)` / `delete(post_id, confirm)` / `create_post(draft_path, confirm)` 3개 액션 (`dry_run=True` 기본).
+   - `confirm`과 `post_id` 불일치 시 즉시 차단(`ValueError`).
+2) `Test/blog_ops/test_blogger_ops_adapter.py`: 단위 테스트(3개 액션 mock + 안전 확인 불일치 차단).
+3) `pytest Test/blog_ops/test_blogger_ops_adapter.py` 통과 확인.
+
+조건: 운영 반영·외부 사이트 변경 금지. 결과 5줄 이내.

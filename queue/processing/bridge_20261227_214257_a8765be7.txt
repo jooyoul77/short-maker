@@ -1,0 +1,17 @@
+# route: claude
+# lane: side
+# title: 1초 직통 버튼 등록·전송 모듈 (Test/parallel_orch)
+
+# route: claude
+# title: Test/parallel_orch 순수 Python 1초 직통 버튼 등록 모듈 구현
+# nonce: 20261227-2147-fast-btn-api
+목표: 클로 호출(30~300초) 없이 1초·토큰 0원으로 큐 등록과 텔레그램 6번 방 버튼 전송을 처리하는 모듈을 `Test/parallel_orch/`에 격리 구현합니다.
+
+1) `Test/parallel_orch/fast_approval.py`:
+   - `register_and_send(kind, item_id, meta, dry_run=True)` 순수 Python 함수.
+   - 기존 큐 스키마/QA 검증기 재사용(중복 코드 금지).
+   - `dry_run=False`일 때만 `TG_TOPIC_PUBLISH` 1회 전송, 응답에 `elapsed_ms`, `ok`, `id`, `qa_pass` 반환.
+2) `Test/parallel_orch/test_fast_approval.py`: mock 기반 단위 테스트(성공·QA 실패 차단·중복 방지·1초 이내 응답).
+3) `pytest Test/parallel_orch/test_fast_approval.py` 통과 확인.
+
+조건: 운영 파일·실제 텔레그램 전송 금지 (`dry_run`/mock만). 결과 5줄 이내.

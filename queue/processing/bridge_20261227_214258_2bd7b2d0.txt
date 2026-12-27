@@ -1,0 +1,16 @@
+# route: claude
+# lane: side
+# title: 네이버 url:null 오탐 차단 및 logNo 검증 모듈 (Test)
+
+# route: claude
+# title: Test/blog_ops 네이버 포스터 url:null 오탐 차단 및 logNo 검증 모듈
+# nonce: 20261227-2147-naver-url-guard
+목표: 포스터 결과에 `url: null`인데 `rc=0`으로 보고되는 문제를 차단합니다.
+
+1) `Test/blog_ops/naver_post_verify.py`:
+   - 결과(`url`, `title`, `rc`)를 받아 `url`이 `None`/빈 값이면 `ok=False, reason='missing_url'` 반환.
+   - RSS XML 문자열 파싱 함수에서 제목·시각(`max_age_sec`)으로 실제 `logNo` URL 확정.
+2) `Test/blog_ops/test_naver_post_verify.py`: 단위 테스트(`url:null` 차단, 정상 URL 통과, RSS 매칭, 중복 감지).
+3) `pytest Test/blog_ops/test_naver_post_verify.py` 통과 확인.
+
+조건: 운영 파일·외부 사이트 변경 금지. 결과 5줄 이내.
