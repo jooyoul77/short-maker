@@ -149,3 +149,12 @@ def test_direct_logs_submit_flag(monkeypatch, tmp_path, capsys):
     assert "[pickle-direct]" in out and "submit=True" in out and "len=" in out
     assert pd.send("chat", "yo", 102, lambda s: False, tmp_path / "s.json") == "sent"
     assert "submit=False" in capsys.readouterr().out
+
+
+def test_ops_topic_pickle_direct_prefix():
+    import sys
+    sys.path.insert(0, "tools")
+    import tg_pickle_direct as pd
+    assert pd.line_for("ops", "점검 부탁") == "[운영로그] 점검 부탁"
+    assert pd.line_for("publish", "x") is None
+    assert pd.line_for("lab", "x") == "[LAB테스트] x"
