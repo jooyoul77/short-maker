@@ -1,0 +1,28 @@
+# route: claude
+# lane: side
+# title: v4 시안 100% 그대로 캡처 → v6 버튼
+
+# route: claude
+# title: v4 index.html 디자인 100% 그대로 섹션별 2x PNG 캡처 → 네이버 v6 원샷 버튼
+# nonce: 20261227-2120-blog-v6-exact-v4
+주열님 확정 지시: *"`\shorts_preview\blog_sian_20261227_gothic_v4` 이거로 해줘."*
+
+핵심: **네이버 에디터 평문 대신 `blog_sian_20261227_gothic_v4\index.html`의 실제 렌더링 화면을 섹션별 `2x` 고해상도 PNG로 캡처**해, 네이버에서도 번호 배지·골드 형광펜·`POINT` 콜아웃·`Noto Sans KR` 고딕·비교표가 **시안과 100% 똑같이** 보이게 만드세요!
+
+작업 한 방에 (외부 네이버 블로그 직접 반영/삭제 금지):
+1) `D:\shorts_preview\blog_sian_20261227_gothic_v4\index.html`을 Playwright(모바일 폭 `430px`, `device_scale_factor=2`)로 열어 **섹션별 PNG 5~6장**(`D:\shorts_preview\blog_sian_20261227_gothic_v6\`) 캡처:
+   - `sec0_hero.png` (`D-4` 첫장 + 1~4번 체크리스트)
+   - `sec1_checkup.png` (번호 배지 + 형광펜 + `POINT` 콜아웃 + `card2` 포함)
+   - `sec2_scaling.png`
+   - `sec3_hometown.png`
+   - `sec4_pension.png` (가능하면 검은 `iframe` 대신 유튜브 썸네일+재생 버튼 모양으로 깔끔히!)
+   - `sec5_table.png` (`table_compare_gothic` 비교표)
+   - 합본 `contact_sheet_v6.jpg` → **`TG_TOPIC_PREVIEW`**에 1회 발송 (`ok=True`).
+2) **네이버 최종 원고 `docs/blog_drafts/20261227_naver_info_dec31_v6.md` (+ `.meta.json`)**:
+   - 위 `v6` PNG들을 순서대로 배치 + 각 섹션 직후에 **실제 클릭 URL 단독 줄**(4개 공식 기관 + 유튜브 `https://www.youtube.com/watch?v=3Udx97uIKB0` + 채널 `https://www.youtube.com/channel/UCcOqtzY0wzztS-EkhWFoeUw` + 관련 글 2개 `제목: URL`).
+   - 짧은 핵심 요약 텍스트(네이버 검색 SEO용, **URL 포함 1,050~1,400자** 안전 구간, **`qa_naver_blog` PASS** 필수!).
+   - 머리말 **`tags:` 10개**, **`category_no: 14`**, **`mode: safe`**, 실제 제목 그대로.
+3) 큐 ID **`naver_blog_20261227_naver_info_dec31_v6`** 등록 → **텔레그램 6번 방**에 1탭 버튼 1회 발송.
+4) **5줄 이내 보고**: `캡처 PNG 장수 / PREVIEW ok / 글자 수 / QA PASS / v6 버튼 ok`.
+
+절대 조건: 외부 블로그 직접 반영/삭제 금지.

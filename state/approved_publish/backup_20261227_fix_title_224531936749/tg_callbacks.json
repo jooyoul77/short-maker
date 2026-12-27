@@ -1,0 +1,115 @@
+{
+ "seen_cb": [
+  "3245086484435424600",
+  "3245086481646792326",
+  "3245086482773636821",
+  "3245086481149859537",
+  "3245086481574515437",
+  "3245086480731658912",
+  "3245086484110715762",
+  "3245086483302928982",
+  "3245086483813893843",
+  "3245086483209332244",
+  "3245086480667935295",
+  "3245086484492767895",
+  "3245086481050837080",
+  "3245086484294761793",
+  "3245086480950057294",
+  "3245086481643379665",
+  "3245086484814636869",
+  "3245086482229554978",
+  "3245086483311297318",
+  "3245086484046341887",
+  "3245086482636503624",
+  "3245086480866923831",
+  "3245086484831106348",
+  "3245086483938557545",
+  "3245086482490209362",
+  "3245086482145227513",
+  "3245086482888199414",
+  "3245086480828222247"
+ ],
+ "claimed": {
+  "naver_blog_20261225_naver_footwarmer_v2_draft": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-26T17:43:28"
+  },
+  "naver_blog_20261226_naver_footwarmer_v3_draft": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-26T23:24:26"
+  },
+  "naver_blog_20261226_naver_footwarmer_v4_draft": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-26T23:34:59"
+  },
+  "naver_blog_delete_224531676289": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-26T23:43:34"
+  },
+  "naver_blog_delete_224531936749": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-26T23:43:36"
+  },
+  "livingpick_youtube_living_winix_dryer_v4": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-27T12:20:09"
+  },
+  "econ_youtube_econ_20261227_live_v4_final": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-27T18:41:38"
+  },
+  "naver_blog_20261227_naver_info_dec31_final": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-27T19:42:42"
+  },
+  "naver_blog_20261227_naver_info_dec31_final_v2": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-27T20:02:35"
+  },
+  "naver_blog_20261227_naver_info_dec31_v4c": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-27T20:50:47"
+  },
+  "naver_blog_20261227_naver_info_dec31_v4d": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-27T20:56:18"
+  },
+  "naver_blog_20261227_naver_info_dec31_v4e": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-27T21:04:57"
+  }
+ },
+ "sent": {
+  "naver_blog_20261225_naver_footwarmer_v2_draft": "3051132023932191e6d66d2c473a659263572acced07700608842173e7e64399",
+  "naver_blog_20261226_naver_footwarmer_v3_draft": "077ae079823fc3d356791097b98931e4b74bc904e20b313301fec245364bceca",
+  "naver_blog_20261226_naver_footwarmer_v4_draft": "e482082956ee03d9fb8b9dfd7c2806928d080ae227ff523bc9dbcd6d4e7a81a7",
+  "blogger_20261223_blogger_s6088": "3d12d26145044e600454bd27c8d35759db70b2f20e5a116c7bbe74d01f2d8944",
+  "econ_youtube_econ_jp_defense_20261225_v4c": "872e48ea3158e2dd3a4a3d967112904d0cdba18a33d879a2c07f246e1e29a596",
+  "econ_youtube_econ_us10y_20261224_cnn_v4_preview": "0615c1c7ad43e2d8a56bb70225054cd96032d2c79de9e5fc69b8b8ae1e116123",
+  "econ_youtube_econ_us10y_20261224_voxcpm2_preview": "0e90304aac8057bc556e429cb977f9ba2ad6822de8edfd62553bdf6edf847492",
+  "econ_youtube_econ_us3shock_20261223_v3_fixed": "c0f6fa61a9f0f1a40065237835556067b45348f965e86e8d3abb1a284316871d",
+  "livingpick_youtube_living_winix_dryer_v4": "77dcc40124585ce8ba165cb4be07d145afe2afc5fcee4b39c4dd25c169950f04",
+  "livingpick_youtube_short_28_real_v3": "f643534a3b67aa16485a20157d9745307246b452616904423e0e695c9725b3b4",
+  "naver_blog_delete_224531676289": "7d96b092d243dae8003b4a71ae724cfed8f986b2d9363e85e927a567c974a2f7",
+  "naver_blog_delete_224531936749": "97ed9bf9925541ac008d531fc25f08c0b4ea80edf7d690041b84cf498bbc1017",
+  "econ_youtube_econ_20261227_live_v4_final": "f57a059dca80ecf2247a379d8166e6bea6c774f68e73e89640fb6247e4022507",
+  "naver_blog_20261227_naver_info_dec31_final": "7d5ec6c212d850691a2bc60850c5cfe53cf8a3f07016e535955e156e2762bd33",
+  "naver_blog_20261227_naver_info_dec31_final_v2": "c137ff3830b3fc6ee316a42b5a74d21df0c0c106011ea3f530ec888e06a99252",
+  "naver_blog_20261227_naver_info_dec31_v4c": "8e84839650c91a64908ebe031325881487591fdbd0a4167ea17e8a919558a3a2",
+  "naver_blog_delete_224532847025": "a12acc0b05509cdde000a3e6370cc7395aaa84132e1bf347ec33079b590f7715",
+  "naver_blog_20261227_naver_info_dec31_v4d": "a1b132706a06374bda3a12cda29fda191b84b9fdd321a9bccf65a85eadcecb1d",
+  "naver_blog_20261227_naver_info_dec31_v4e": "07fb5abc52ab307c2e6b4ceb02215c8b3835eedca51dfaf76f0762595103cd86"
+ }
+}

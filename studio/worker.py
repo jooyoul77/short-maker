@@ -83,7 +83,7 @@ from contextlib import nullcontext
 from datetime import datetime
 from pathlib import Path
 
-from studio import direct_lane, gitlock
+from studio import direct_lane, gitlock, orch_bridge
 from studio.core.paths import ROOT, KitPaths, check_kit_name
 from studio.progress import NULL as NULL_PROGRESS, Progress
 
@@ -1700,23 +1700,32 @@ LANE_HEADER_RE = re.compile(r"\A﻿?(?:[ \t]*\r?\n)*(?:# 작업 \(GitHub[^\r\n]*
 
 CODE_LOCK = threading.Lock()                 # 코드 레인 전용. HEAVY_LOCK 과 별개다
 class _BoundedSide:
-    """lane_side 동시 N개 제한(기본 2, WORKER_SIDE_MAX 로 조정, 1이면 기존과 동일). locked()=가득 참 아님, 1개라도 실행 중이면 True."""
-    def __init__(self, n: int):
+    """lane_side 동시 N개 제한(기본 2, WORKER_SIDE_MAX 또는 runtime_config 로 조정). locked()=가득 참 아님, 1개라도 실행 중이면 True."""
+    def __init__(self, n: int, limit=None):
         self.n = max(1, n)
-        self._sem = threading.BoundedSemaphore(self.n)
+        self._limit = limit            # 매 진입마다 재읽기(1..10). None 이면 고정 n
+        self._cv = threading.Condition()
         self._active = 0
-        self._mu = threading.Lock()
+
+    def _cap(self) -> int:
+        if self._limit is None:
+            return self.n
+        try:
+            return max(1, min(10, int(self._limit(self.n))))
+        except Exception:
+            return self.n
 
     def __enter__(self):
-        self._sem.acquire()
-        with self._mu:
+        with self._cv:
+            while self._active >= self._cap():
+                self._cv.wait(1.0)     # 하향/상향 변경을 1초 안에 반영
             self._active += 1
         return self
 
     def __exit__(self, *exc):
-        with self._mu:
+        with self._cv:
             self._active -= 1
-        self._sem.release()
+            self._cv.notify_all()
         return False
 
     def locked(self) -> bool:
@@ -1730,7 +1739,11 @@ def _side_max() -> int:
         return 2
 
 
-SIDE_LOCK = _BoundedSide(_side_max())        # lane_side(가벼운 병렬 기본 2개, 최대 4). HEAVY_LOCK(lane_gpu)과 별개다
+SIDE_LOCK = _BoundedSide(_side_max(), limit=lambda d: orch_bridge.side_limit(d))   # lane_side(기본 2, runtime_config 로 1..10). HEAVY_LOCK(lane_gpu)과 별개다
+if orch_bridge.init(LOG_DIR):   # W3: 프로세스 간 파일 락을 얹는다(실패 시 위 기존 락 그대로). 롤백 WORKER_ORCH=0
+    HEAVY_LOCK = orch_bridge.wrap(HEAVY_LOCK, "gpu")
+    CODE_LOCK = orch_bridge.wrap(CODE_LOCK, "cpu_io")
+    SIDE_LOCK = orch_bridge.wrap(SIDE_LOCK, "cpu_io")
 SIDE_LANE_ENABLED = os.environ.get("WORKER_LANE_ROUTER", "1").strip().lower() not in ("0", "off", "false")
 _LANE_ENV = str(os.environ.get("SHORTS_CODE_LANE", "")).strip()
 CODE_LANE_ENABLED = _LANE_ENV.lower() not in ("0", "off", "false")
@@ -2387,7 +2400,7 @@ def main(argv=None) -> int:
     skip: set = set()
     # 멀티 워커: 일반 task 는 서로 직렬(HEAVY_LOCK), 이름에 extract_sub/light/parallel/병렬 이 든 가벼운 task 는 동시에 실행
     from concurrent.futures import ThreadPoolExecutor
-    pool = ThreadPoolExecutor(max_workers=8)
+    pool = ThreadPoolExecutor(max_workers=12)
     inflight: set = set()
 
     def _lane_of_file(tf) -> str:

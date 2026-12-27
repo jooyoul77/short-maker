@@ -1,0 +1,18 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_blog_20261227_naver_info_dec31_v5",
+ "kind": "naver_blog",
+ "mode": "safe",
+ "draft": "D:\\shorts-maker\\docs\\blog_drafts\\20261227_naver_info_dec31_v5.md",
+ "draft_sha256": "29030f84392fced7d66d39154d077d7434712928ad2b48525b52cd89428d0fe8",
+ "title": "딱 4일 남았습니다, 12월 31일이 지나면 사라지는 4가지",
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "title": "딱 4일 남았습니다, 12월 31일이 지나면 사라지는 4가지",
+  "mode": "safe",
+  "chars": 1058,
+  "checked_at": "2026-12-27T21:15:15"
+ },
+ "enqueued_at": "2026-12-27T21:15:15"
+}

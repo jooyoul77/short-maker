@@ -184,3 +184,7 @@
 {"ts": "2026-12-27T00:37:14", "domain": "gui_infra", "event": "step_fail", "skill": "attendance_sites_click", "step": 30, "op": "bg_read", "error": "SafetyStop: blocked UI detected: '로그인/회원가입'"}
 {"ts": "2026-12-27T00:37:14", "domain": "gui_infra", "event": "site_skipped", "skill": "attendance_sites_click", "site": "lotte", "step": 30, "error": "SafetyStop: blocked UI detected: '로그인/회원가입'", "notify": "TG_TOPIC_PUBLISH", "tokens": 0}
 {"ts": "2026-12-27T00:37:14", "domain": "gui_infra", "event": "skill_end", "skill": "attendance_sites_click", "ok": false, "sec": 31.9, "skipped": ["aladin", "auction", "gmarket", "lotte"], "tokens": 0}
+{"ts": "2026-12-27T21:14:16", "event": "terminal_cmd", "cmd": "/py -m studio.ref_batch --dry-run", "exit_code": 0, "elapsed_s": 0.0, "status": "ok", "reason": "ok", "key_lines": [], "tokens": 0}
+{"ts": "2026-12-27T21:14:16", "event": "terminal_cmd", "cmd": "/py -m studio.ref_batch --dry-run", "exit_code": 2, "elapsed_s": 0.0, "status": "fail", "reason": "unknown", "key_lines": ["boom"], "tokens": 0}
+{"ts": "2026-12-27T21:14:16", "event": "terminal_cmd", "cmd": "/py -m studio.ref_batch --dry-run", "exit_code": -1, "elapsed_s": 0.0, "status": "fail", "reason": "timeout", "key_lines": [], "tokens": 0}
+{"ts": "2026-12-27T21:14:16", "event": "terminal_cmd", "cmd": "/py -m studio.ref_batch --dry-run", "exit_code": 127, "elapsed_s": 0.0, "status": "fail", "reason": "unknown", "key_lines": ["nope"], "tokens": 0}
