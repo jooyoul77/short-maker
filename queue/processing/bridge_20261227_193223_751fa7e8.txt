@@ -1,0 +1,25 @@
+# route: claude
+# lane: side
+# title: 12/31 마감 움직이는 GIF 3종 + 뉴스톤 최종 조립/QA
+
+# route: claude
+# title: 12/31 마감 4가지 — 움직이는 데이터 GIF 3종 + 뉴스톤 최종 패키지 조립 및 QA
+# nonce: 20261227-1934-naver-dec31-motion-pack
+주열님 지시: "글이 살아 있어야 해. 뉴스처럼.. 그래프가 움직여야 클릭이 멈춰."
+
+작업:
+1) 기존 `D:\shorts_preview\blog_sian_20261227_editorial_v2\` (3번 에디토리얼 크림 + `editorial-serif.css` + `scripts/blog_sian_editorial_v2.py`)를 확장해서 **움직이는 데이터 GIF 2개를 추가 제작**하세요 (기존 `card1_dday_motion.gif` 427KB 유지, **각 GIF 600×600 이하 · < 2.5MB**):
+   - **`card3_hometown_motion.gif`**: `10만원 → 10만 공제 + 3만 답례` 막대 상승 후 `20만원 → 14.4만 공제 + 최대 6만 답례` 카운트업 + 마지막 1초 강조 루프 (`※ 결정세액 충분 가정`, 출처 `고향사랑e음`)
+   - **`card4_pension_motion.gif`**: `5,500만원 이하 16.5%(0 → 148.5만)` vs `초과 13.2%(0 → 118.8만)` 두 막대가 나란히 차오르며 카운트업 + `600만/900만` 한도 게이지 (`※ 2차 자료 일치·국세청 원문 확인 전`)
+2) **`docs/scripts/muse_naver_dec31_deadline_20261227.md`**의 원고를 **뉴스 리포트처럼 살아 있는 리듬**으로 살짝 다듬어 최종 원고 `D:\shorts-maker\docs\blog_drafts\20261227_naver_info_dec31_final.md` 및 `.meta.json`으로 조립하세요:
+   - 첫 줄 긴박한 뉴스 훅("딱 4일 남았습니다…"), 짧은 문장, 모바일 1~2문장 줄바꿈, 결론형 인용구 소제목, 핵심 1줄 볼드
+   - **`category_no: 14`** (`★ 시즌 매거진·룩북` 임시)
+   - **`※` 가정/미확인 각주 유지**, **기존 공개 글 내부 링크 2개(`연말정산`, `근로장려금`) 포함**, **상업 링크 0개**, **깨끗한 태그 10개**
+   - 이미지 배치: `card1_dday_motion.gif` → `card2_agencies.png` → `card3_hometown_motion.gif` → `card4_pension_motion.gif` (+ 네이버 순정 표 1개)
+3) `qa_naver_blog` 실제 실행해서 PASS 여부와 **safe 모드 링크 0 FAIL 규칙 충돌 여부**를 정확히 확인하세요. (억지로 상업 링크 넣지 말 것!)
+4) 텔레그램 **`🎬 검수 미리보기`**(`TG_TOPIC_PREVIEW`)에 **새 움직이는 GIF 2개(`card3`, `card4`)**를 전송하고, `naver_blog_poster`가 `.gif` 첨부를 지원하는지 여부도 1줄로 확인해 보고하세요.
+   - 만약 **`qa_naver_blog` PASS + `.gif` 지원 확인**이면 1탭 버튼 준비 가능 여부만 보고(실제 외부 게시는 절대 금지!).
+
+절대 조건:
+- 외부 블로그 게시/변경/제거 절대 금지.
+- 진행 중인 `e2cb6cea` 비간섭.
