@@ -1,0 +1,16 @@
+# route: claude
+# lane: side
+# title: 네이버 블로그 mode=draft 실제 create→update→delete (병렬 1/3)
+
+# route: claude
+# title: 네이버 블로그 tools/channel_ops.py mode=draft 실기 3종 검증 (create/update/delete)
+# nonce: 20261227-2305-live-naver-blog-draft
+주열님이 "남은 채널 병렬로 다 해줘"라고 직접 지시하셨습니다.
+기존 실글은 절대 건드리지 말고 **`[TEST] 20261227 통합엔진 임시테스트`** `mode='draft'`(임시저장) 1건만 테스트하세요.
+(크롬 프로필 충돌 방지를 위해 임시 복사본 사용 또는 대기 후 실행.)
+
+1) `tools/channel_ops.py` `dispatch('naver_blog', 'create', ..., mode='draft', dry_run=False)` → `post_id`/소요 ms 기록.
+2) 같은 항목 `update` (`PostUpdateForm` 또는 임시저장 수정) → 소요 ms 기록.
+3) 같은 항목 `delete` → 임시저장 목록 재조회해 잔존 `0개` 확인.
+4) `hard_rule_guard`가 막으면 우회하지 말고 정확한 차단 지점 1줄 + 가능한 단계까지 모두 기록.
+5) 결과 **4줄 이내** 간결 보고 (`CREATE / UPDATE / DELETE / 잔존 수`).

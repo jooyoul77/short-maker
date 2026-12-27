@@ -97,10 +97,35 @@ def _drive_delete(page, post_id: str, confirm_title: str) -> dict:
     if not btn:
         return {"state": "failed", "url": page.url, "error": "삭제 버튼 없음"}
     btn.click(timeout=5000, force=True)
-    dlg = page.locator('[role=dialog] button:visible, [role=alertdialog] button:visible').filter(
-        has_text=re.compile(r"휴지통으로 이동|삭제|확인"))
-    dlg.last.click(timeout=5000)
-    page.wait_for_timeout(4000)
+    page.wait_for_timeout(500)
+    shot = Path(r"D:\shorts_preview\blogger_delete_dialog.png")
+    try:
+        shot.parent.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(shot))
+    except Exception as e:  # 스샷 실패는 삭제 흐름을 막지 않는다
+        print(f"[blogger_delete] 스샷 실패: {type(e).__name__}")
+    try:
+        texts = [t.strip() for t in page.locator('button, [role="button"]').all_inner_texts()
+                 if t.strip() and not re.fullmatch(r"[\ue000-\uf8ff\s]+", t)]
+    except Exception:
+        texts = []
+    print(f"[blogger_delete] 버튼 목록: {texts}")
+    name_re = re.compile(r"^\s*(휴지통으로 이동|글 삭제|삭제|확인|Move to trash|Delete|OK)\s*$")
+    # 실측: 확인 버튼 = '글 삭제'(대화상자 '글을 삭제하시겠습니까?'). 보이는 버튼만, force 없음
+    cand = page.locator('button, [role="button"]').filter(has_text=name_re)
+    target = None
+    for i in range(cand.count()):
+        if cand.nth(i).is_visible():
+            target = cand.nth(i)
+    if target is None:
+        return {"state": "failed", "url": page.url, "error": f"확인 버튼 없음: {texts}"}
+    print(f"[blogger_delete] 클릭: {target.inner_text().strip()!r}")
+    target.click(timeout=8000)
+    page.wait_for_timeout(3000)
+    page.goto(f"https://www.blogger.com/blog/posts/{config.BLOGGER_ID}", wait_until="domcontentloaded", timeout=60000)
+    page.wait_for_timeout(3000)
+    if page.query_selector(f'a[href*="/edit/{config.BLOGGER_ID}/{post_id}"]'):
+        return {"state": "failed", "url": page.url, "error": "클릭 후에도 글이 목록에 남음"}
     return {"state": "deleted", "url": page.url, "error": ""}
 
 

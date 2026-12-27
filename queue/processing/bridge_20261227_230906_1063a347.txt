@@ -1,0 +1,13 @@
+# route: claude
+# lane: side
+# title: 유튜브 private 실기 검증 (병렬 3/3)
+
+# route: claude
+# title: 유튜브 tools/channel_ops.py private(비공개) 실기 검증
+# nonce: 20261227-2305-live-youtube-private
+주열님이 "남은 채널 병렬로 다 해줘"라고 직접 지시하셨습니다.
+
+1) `tools/channel_ops.py` `dispatch('youtube', 'create', ..., mode='private', dry_run=True)` + 가능하면 비공개(`--visibility private`) 실기 호출 가능 여부 확인 (`hard_rule_guard` 우회 금지).
+2) `take-down` / 비공개 전환 경로 확인.
+3) 기존 공개 영상 절대 건드리지 말 것!
+4) 결과 **4줄 이내** 간결 보고 (`dry_run 결과 / 실제 private 진입 가능 여부 / 소요 ms / 남은 1가지`).

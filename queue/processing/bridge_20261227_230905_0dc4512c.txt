@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: 네이버 클립 draft 검토 모드 실기 (병렬 2/3)
+
+# route: claude
+# title: 네이버 클립 tools/channel_ops.py draft/검토 모드 실기 검증
+# nonce: 20261227-2305-live-naver-clip-draft
+주열님이 "남은 채널 병렬로 다 해줘"라고 직접 지시하셨습니다.
+(`https://clipcreators.naver.com/web/upload` HTTP 200 · 로그인 OK · `input[type=file]` `page_hiddenInput__jx7a4` 실측 완료.)
+(크롬 프로필 충돌 방지를 위해 임시 복사본 사용 또는 대기 후 실행.)
+
+1) 기존 짧은 테스트/완성 mp4 1개(`D:\shorts_preview\econ_20261227_live_v4_final.mp4`)로 `tools/channel_ops.py` `dispatch('naver_clip', 'create', ..., mode='draft', dry_run=False)` (공개 플래그 제외, **임시저장/검토 화면**까지만!) 실행.
+2) 파일 첨부 후 `/web/draft/<id>` 생성 여부 · 제목/설명 칸 실제 셀렉터 · 임시저장(`ClipDetailForm_saveDraftBtn`) 동작 확인.
+3) 최종 공개 버튼 클릭 절대 금지! 결과 **4줄 이내** 간결 보고 (`진입 / 파일첨부 / draft ID / 임시저장 결과`).
