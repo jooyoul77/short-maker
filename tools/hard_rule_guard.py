@@ -49,10 +49,23 @@ def _segments(cmd: str) -> list[str]:
     return [x.strip() for x in segs if x.strip()]
 
 
+# 공개 안전 모드(임시저장·폼 덤프·드라이런·비공개·pytest). 공개 플래그가 하나라도 있으면 무효.
+SAFE_MODE = re.compile(
+    r"(?i)(^|\s)(--draft|--dump-form|--dry-run|--visibility[ =]+private)\b"
+    r"|^((\S*[/\\])?python\S*\s+(-\S+\s+)*-m\s+pytest|(\S*[/\\])?pytest|(\S*[/\\])?py\.test)\b"
+)
+LIVE_FLAGS = re.compile(
+    r"(?i)(^|\s)(--live|--public|--publish|--submit|--post|--go-live|--approve)\b"
+    r"|--visibility[ =]+(public|unlisted)"
+)
+
+
 def _uploader_is_data_only(seg: str) -> bool:
     if "$(" in seg or "`" in seg or "<(" in seg:
         return False
     if SAY_CMD.match(seg):
+        return True
+    if SAFE_MODE.search(seg) and not LIVE_FLAGS.search(seg):
         return True
     first = seg.split(None, 1)[0].lower().rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
     return first in READONLY_CMDS and not EXEC_FLAGS.search(seg)

@@ -1,0 +1,11 @@
+# route: claude
+# lane: side
+# title: 유튜브 private dry-run + tests 실측 (병렬)
+
+# route: claude
+# notify: pickle
+# title: 유튜브 private dry-run + 관련 테스트 통과 확인
+# nonce: 20261227-2317-yt-dryrun-check
+`hard_rule_guard.py` 수정 완료(`52/52 PASS`)!
+1) `tools/channel_ops.py`로 `youtube` `create(mode='private', dry_run=True)` · `update(dry_run=True)` · `delete(dry_run=True)` 실행 및 `tests/` 내 유튜브 관련 테스트 통과 확인.
+2) 결과 **3줄 이내** 간결 보고 (`dry_run 3종 결과 / 테스트 통과 수 / 실기 시 남은 1가지`).

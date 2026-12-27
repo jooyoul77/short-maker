@@ -1,0 +1,15 @@
+# route: claude
+# lane: side
+# title: 네이버 클립 --draft 실제 임시저장 완주 (병렬)
+
+# route: claude
+# notify: pickle
+# title: 네이버 클립 --draft 실제 임시저장 완주 (/web/draft/<id> 확보)
+# nonce: 20261227-2317-clip-draft-run
+`hard_rule_guard.py` 수정 완료(`52/52 PASS`)! 이제 진짜 **`--draft` 실행이 통과**됩니다!
+주열님이 "오류 나면 계속 수정하고 임시저장까지 완주하라"고 직접 지시하셨습니다.
+
+1) `python -m studio.uploaders.naver_clip_uploader --spec output/naver_clip/econ_v4_draft_spec.json --draft --no-drive` 실행!
+2) `coverItem` 또는 카테고리 2차 값(`경제/경제` 등)에서 실패하면 `--dump-form`으로 실제 셀렉터/옵션을 1회 확인·수정하고 재실행 (최대 2회).
+3) **`등록/게시` 버튼 클릭 절대 금지 — `임시저장`까지만!**
+4) 실제 `/web/draft/<id>` URL/ID + 커버·설명·카테고리·임시저장 성공 여부를 **4줄 이내** 보고.
