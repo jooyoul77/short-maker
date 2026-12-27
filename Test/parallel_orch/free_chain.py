@@ -1,17 +1,26 @@
-"""W2-1: 무료 LLM 우선 체인 어댑터 (gemini → nim → groq → openrouter → ollama → claude).
+"""W2-1/W2-2: 무료 LLM 우선 체인 어댑터 (gemini → gemini_2 → nim → groq → openrouter → ollama → claude).
 
 키 값은 절대 출력·로깅하지 않는다(유무 SET/EMPTY 만). 호출기(callers)는 주입식이라 네트워크 없이 테스트 가능.
 """
 from __future__ import annotations
 
+import json
 import os
+import subprocess
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 from typing import Callable, Mapping
 
-ENV_PATH = Path(__file__).resolve().parents[2] / "studio" / ".env"
-CHAIN = ("gemini", "nim", "groq", "openrouter", "ollama", "claude")
+ROOT = Path(__file__).resolve().parents[2]
+ENV_PATH = ROOT / "studio" / ".env"
+ENV_PATHS = (ROOT / ".env", ROOT / ".env.local", ENV_PATH)  # 앞이 우선, os.environ 은 항상 최우선
+CHAIN = ("gemini", "gemini_2", "nim", "groq", "openrouter", "ollama", "claude")
+KEYED = CHAIN[:5]
 KEY_NAMES = {
     "gemini": ("GEMINI_API_KEY",),
+    "gemini_2": ("GEMINI_API_KEY_2",),
     "nim": ("NVIDIA_API_KEY", "NIM_API_KEY"),
     "groq": ("GROQ_API_KEY",),
     "openrouter": ("OPENROUTER_API_KEY",),
@@ -19,7 +28,7 @@ KEY_NAMES = {
 MAX_TRIES = 2  # 단계당 연속 실패 2회면 다음 단계
 
 
-def load_env(path: Path = ENV_PATH) -> dict[str, str]:
+def _read_env_file(path: Path) -> dict[str, str]:
     env: dict[str, str] = {}
     try:
         for ln in path.read_text(encoding="utf-8-sig").splitlines():
@@ -30,9 +39,19 @@ def load_env(path: Path = ENV_PATH) -> dict[str, str]:
             env[k.strip()] = v.strip().strip("'\"")
     except OSError:
         pass
+    return env
+
+
+def load_env(path: Path | None = None) -> dict[str, str]:
+    """path 지정 시 그 파일만, 아니면 루트 .env → .env.local → studio/.env. os.environ 에 이미 있으면 그 값 유지."""
+    env: dict[str, str] = {}
+    for p in ([path] if path else ENV_PATHS):
+        for k, v in _read_env_file(p).items():
+            if v.strip():
+                env.setdefault(k, v)
     for k in (n for names in KEY_NAMES.values() for n in names):
-        if os.environ.get(k):
-            env.setdefault(k, os.environ[k])
+        if os.environ.get(k, "").strip():
+            env[k] = os.environ[k]
     return env
 
 
@@ -45,7 +64,7 @@ def key_status(env: Mapping[str, str] | None = None) -> dict[str, str]:
 def build_chain(env: Mapping[str, str] | None = None, ollama_up: bool = True) -> list[str]:
     """채워진 키의 단계만 순서대로. ollama 는 로컬(키 불필요), claude 는 항상 마지막."""
     env = load_env() if env is None else env
-    chain = [s for s in CHAIN[:4] if any(str(env.get(n, "")).strip() for n in KEY_NAMES[s])]
+    chain = [s for s in KEYED if any(str(env.get(n, "")).strip() for n in KEY_NAMES[s])]
     if ollama_up:
         chain.append("ollama")
     chain.append("claude")
@@ -81,7 +100,112 @@ class FreeChain:
         raise RuntimeError("체인 전체 실패")
 
 
-if __name__ == "__main__":  # 점검: 값 없이 SET/EMPTY 만
+# ---------- 실호출기 (키·URL 쿼리는 에러·반환에 싣지 않는다)
+PING_PROMPT = "OK만 답해"
+MODELS = {
+    "gemini": "gemini-3.5-flash-lite", "gemini_2": "gemini-3.5-flash-lite",
+    "nim": "qwen/qwen4-35b-a3b", "groq": "openai/gpt-oss-120b",
+    "openrouter": "google/gemma-4-26b-a4b-it:free", "ollama": "qwen3:14b", "claude": "haiku",
+}
+_OPENAI = {
+    "nim": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "groq": "https://api.groq.com/openai/v1/chat/completions",
+    "openrouter": "https://openrouter.ai/api/v1/chat/completions",
+}
+_MIN_TOKENS = {"nim": 2048, "groq": 2048, "openrouter": 1024}
+
+
+class HttpFail(Exception):
+    def __init__(self, code):
+        super().__init__(str(code))
+        self.code = code
+
+
+def _post(url: str, body: dict, headers: dict, timeout: float) -> dict:
+    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), method="POST",
+                                 headers={"Content-Type": "application/json", **headers})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        raise HttpFail(e.code) from None
+
+
+def _key(env: Mapping[str, str], stage: str) -> str:
+    for n in KEY_NAMES.get(stage, ()):
+        if str(env.get(n, "")).strip():
+            return env[n].strip()
+    return ""
+
+
+def make_callers(env: Mapping[str, str] | None = None, timeout: float = 45) -> dict[str, Callable[[str], str]]:
+    env = load_env() if env is None else env
+    callers: dict[str, Callable[[str], str]] = {}
+
+    def gem(stage):
+        def f(prompt: str) -> str:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODELS[stage]}:generateContent"
+            d = _post(url, {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"maxOutputTokens": 256}},
+                      {"x-goog-api-key": _key(env, stage)}, timeout)
+            return "".join(p.get("text", "") for p in d["candidates"][0]["content"]["parts"])
+        return f
+
+    def oai(stage):
+        def f(prompt: str) -> str:
+            d = _post(_OPENAI[stage], {"model": MODELS[stage], "max_tokens": _MIN_TOKENS[stage],
+                                       "messages": [{"role": "user", "content": prompt}]},
+                      {"Authorization": f"Bearer {_key(env, stage)}"}, timeout)
+            return d["choices"][0]["message"].get("content") or ""
+        return f
+
+    def ollama(prompt: str) -> str:
+        d = _post("http://127.0.0.1:11434/api/chat", {"model": MODELS["ollama"], "stream": False, "think": False,
+                  "messages": [{"role": "user", "content": prompt}]}, {}, 120)
+        return d["message"]["content"]
+
+    def claude(prompt: str) -> str:
+        r = subprocess.run(["claude", "-p", "--model", MODELS["claude"], prompt], capture_output=True, text=True,
+                           encoding="utf-8", timeout=90, env={**os.environ, "PYTHONUTF8": "1"})
+        if r.returncode:
+            raise HttpFail(f"exit{r.returncode}")
+        return r.stdout
+
+    for st in ("gemini", "gemini_2"):
+        if _key(env, st):
+            callers[st] = gem(st)
+    for st in _OPENAI:
+        if _key(env, st):
+            callers[st] = oai(st)
+    callers["ollama"], callers["claude"] = ollama, claude
+    return callers
+
+
+def ping(env: Mapping[str, str] | None = None) -> list[tuple[str, str, str, str, int]]:
+    """공급자별 1회 초소형 실측 → (단계, OK|FAIL, 모델, HTTP코드/사유, ms). 키 없음은 SKIP-NOKEY."""
+    env = load_env() if env is None else env
+    callers = make_callers(env)
+    rows = []
+    for st in CHAIN:
+        if st in KEYED and st not in callers:
+            rows.append((st, "FAIL", MODELS[st], "NOKEY", 0))
+            continue
+        t = time.time()
+        try:
+            out = callers[st](PING_PROMPT)
+            ok, why = bool(str(out).strip()), "200" if str(out).strip() else "EMPTY"
+        except HttpFail as e:
+            ok, why = False, str(e.code)
+        except Exception as e:
+            ok, why = False, type(e).__name__
+        rows.append((st, "OK" if ok else "FAIL", MODELS[st], why, int((time.time() - t) * 1000)))
+    return rows
+
+
+if __name__ == "__main__":  # 점검: 값 없이 SET/EMPTY 만 + ping 표
+    import sys
     for k, v in key_status().items():
         print(f"{k}: {v}")
     print("chain:", " -> ".join(build_chain()))
+    if "--ping" in sys.argv:
+        for st, ok, m, why, ms in ping():
+            print(f"{st:10} {ok:4} | {m} | {why} | {ms}ms")

@@ -29,6 +29,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ops_hub  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from Test.parallel_orch import express_api, runtime_api  # noqa: E402
+from Test.parallel_orch.runtime_config import RuntimeController  # noqa: E402
+
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8788
 MAX_LINES = 100
@@ -231,6 +236,24 @@ def post_upload(dest_dir: Path, data) -> tuple[int, dict]:
     return 200, {"ok": True, "path": str(dest), "bytes": len(raw)}
 
 
+def _express_runner(root: Path):
+    """읽기 전용 러너. file_stat/status_check 만 구현(root 밖 경로 거부). 나머지는 미구현 → 500."""
+    def run(req: dict):
+        kind = req.get("kind")
+        if kind == "status_check":
+            return get_status(root)
+        if kind == "file_stat":
+            p = (root / str(req.get("target") or "")).resolve()
+            if root.resolve() not in p.parents and p != root.resolve():
+                raise PermissionError("outside root")
+            if not p.exists():
+                return {"exists": False}
+            st = p.stat()
+            return {"exists": True, "size": st.st_size, "mtime": _iso(st.st_mtime), "is_dir": p.is_dir()}
+        raise NotImplementedError(kind)
+    return run
+
+
 class Handler(BaseHTTPRequestHandler):
     root: Path = ROOT
     token: str = ""
@@ -256,6 +279,13 @@ class Handler(BaseHTTPRequestHandler):
         if not h.lower().startswith("bearer "):
             return False
         return hmac.compare_digest(h[7:].strip().encode(), self.token.encode())
+
+    def _raw_body(self) -> bytes:
+        try:
+            n = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return b""
+        return self.rfile.read(n) if 0 < n <= MAX_REQ_BYTES else b""
 
     def _body_json(self):
         try:
@@ -336,6 +366,16 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(400, {"error": "invalid json"})
                 code, out = post_upload(self.upload_dir, data)
                 return self._send(code, out)
+            if u.path == "/runtime" and method in ("GET", "POST"):
+                ctrl = RuntimeController(self.root / "output" / "worker" / "runtime_config.json")
+                if method == "GET":
+                    code, out = runtime_api.get_runtime(ctrl)
+                else:
+                    code, out = runtime_api.post_runtime(ctrl, self._raw_body())
+                return self._send(code, _scrub(out))
+            if method == "POST" and u.path == "/express":
+                code, out = express_api.post_express(self._raw_body(), _express_runner(self.root))
+                return self._send(code, _scrub(out))
             if method == "POST" and u.path == "/restart":
                 return self._send(200, post_restart(self.root))
         except Exception:  # 내부 경로·값 노출 방지

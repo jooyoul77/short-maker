@@ -32845,8 +32845,8 @@
         "owner": "joo:29436:2026-12-27T12:23:35",
         "pid": 29436,
         "acquired_at": "2026-12-27 20:34:51",
-        "expires_at": "2026-12-27 20:47:49",
-        "renewed_at": "2026-12-27 20:37:49"
+        "expires_at": "2026-12-27 20:49:49",
+        "renewed_at": "2026-12-27 20:39:49"
       },
       "created_at": "2026-12-27 20:34:51",
       "updated_at": "2026-12-27 20:34:51",
@@ -32867,12 +32867,34 @@
         "owner": "joo:29436:2026-12-27T12:23:35",
         "pid": 29436,
         "acquired_at": "2026-12-27 20:37:57",
-        "expires_at": "2026-12-27 20:47:57",
-        "renewed_at": "2026-12-27 20:37:57"
+        "expires_at": "2026-12-27 20:49:49",
+        "renewed_at": "2026-12-27 20:39:49"
       },
       "created_at": "2026-12-27 20:37:57",
       "updated_at": "2026-12-27 20:37:57",
       "pending_since": "2026-12-27 20:37:57",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_81fa516a9c7387bb": {
+      "name": "bridge_20261227_203948_9d7d873b.txt",
+      "kind": "task",
+      "state": "processing",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": {
+        "owner": "joo:29436:2026-12-27T12:23:35",
+        "pid": 29436,
+        "acquired_at": "2026-12-27 20:40:01",
+        "expires_at": "2026-12-27 20:50:01",
+        "renewed_at": "2026-12-27 20:40:01"
+      },
+      "created_at": "2026-12-27 20:40:01",
+      "updated_at": "2026-12-27 20:40:01",
+      "pending_since": "2026-12-27 20:40:01",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
