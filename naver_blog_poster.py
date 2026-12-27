@@ -73,11 +73,24 @@ MD_BOLD_RE = re.compile(r"(\*\*|__)(.+?)\1")
 MD_CODE_RE = re.compile(r"`([^`]+)`")
 
 
+MD_LINK_RE = re.compile(r"(?<!!)\[([^\]\n]+)\]\(\s*(https?://[^)\s]+)\s*\)")   # 이미지(![]())는 제외
+
+
+def is_hashtag_line(ln: str) -> bool:
+    """`#태그` 위주 줄(앞에 평문 1단어가 붙은 `연말정산 #12월31일마감 …` 형태 포함)."""
+    toks = ln.split()
+    tags = [t for t in toks if t.startswith("#") and len(t) > 1 and not t.startswith("##")]
+    return len(tags) >= 2 and len(toks) - len(tags) <= 1 and len(tags) / len(toks) >= 0.7
+
+
 def clean_text(text: str) -> str:
     """본문 블록에서 주석 흔적·마크다운 기호만 걷어낸다. 숫자·단위·문장은 건드리지 않는다."""
     out: list[str] = []
     for ln in str(text or "").split("\n"):
         ln = ZW_RE.sub("", ln)
+        if is_hashtag_line(ln):      # 태그는 태그란에만 등록 — 본문 중복 출력 금지
+            continue
+        ln = MD_LINK_RE.sub(r"\1: \2", ln)   # [제목](URL) → 제목: URL (네이버가 URL 자동 링크화)
         if MD_RULE_RE.match(ln):
             continue
         ln = MD_HEAD_RE.sub("", ln)
