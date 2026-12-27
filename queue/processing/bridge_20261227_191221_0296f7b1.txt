@@ -1,0 +1,26 @@
+# route: claude
+# lane: side
+# title: 무료·로컬 LLM 병렬 최대 활용 실측·분배표
+
+# route: claude
+# title: 무료·로컬 모델(Ollama·뮤즈·순수 Python) 병렬 최대 활용 실측 + 분배표
+# nonce: 20261227-1912-parallel-free-llm-plan
+주열님 요청: "병렬 효과를 무료 모델들도 놀고 LLM도 노는 것 같은데.. 이거를 최대 활용하는 방법을 클로에게 전달해 봐.."
+
+작업 (기존 코드/서비스 수정 금지, 실측 + 문서 1건만 신규 작성):
+1) 현재 PC에서 **실제로 놀고 있거나 바로 쓸 수 있는 0원 자원 실측**:
+   - `ollama list` / `nvidia-smi` (설치된 모델, 현재 VRAM 사용량/여유)
+   - `docs/notes/role_split_3tier.md` 핵심 내용 확인 (이미 설계된 게 있으면 중복 작성 금지, 보강만)
+   - 레포 내 무료 LLM/API 라우터(`gemini`, `groq`, `openrouter`, `local` 등) 존재 여부 (시크릿/키 값 출력 금지, 이름·연결 가능 여부만)
+   - `studio/worker.py`의 `WORKER_SIDE_MAX` 현재 설정값과 병렬 동시 실행 한도
+2) **최대 병렬 활용 분배표** 작성:
+   - 순수 Python(`0토큰`): 수집·파싱·정합성·`qa_naver_blog`·`pytest`·`2x PNG` 렌더
+   - 로컬 LLM(`Ollama`, `0원`): 요약·키워드 분류·태그 후보·AI 말투 1차 린트·단순 JSON 변환
+   - `S10+` 뮤즈(`ask_full()`, `0원`): 블로그 원고·쇼츠 대본·연출 아이디어 원샷 작성
+   - Claude(`side` 병렬): **설계·아키텍처·버그 RCA·어려운 코드 수정·최종 QA 감리**에만 집중
+3) **바로 오늘부터 블로그/쇼츠에 적용하는 병렬 워크플로 1장** (예: "클로드가 기다리지 않고 로컬 LLM·파이썬이 동시에 3~4개 처리해 토큰과 시간을 둘 다 아끼는 구체적 호출 순서").
+4) 위 내용을 `D:\shorts-maker\docs\notes\parallel_free_model_utilization.md`에 저장하고 핵심 10줄 이내로 보고.
+
+절대 조건:
+- `.env` 시크릿 값 출력 금지.
+- 기존 코드 수정 및 진행 중인 `ec83164b`·`870ac841`·`4c2d58b4` 비간섭.
