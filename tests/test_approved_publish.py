@@ -350,7 +350,7 @@ def test_naver_normal_rejects(env, tmp_path, kw, key):
 
 def test_run_hidden_no_window_and_logs(tmp_path, monkeypatch):
     import sys
-    import approved_publish as ap
+    from scripts import approved_publish as ap
     monkeypatch.setattr(ap, "LOGS", tmp_path)
     seen = {}
 

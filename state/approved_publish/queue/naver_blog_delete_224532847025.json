@@ -1,0 +1,14 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_blog_delete_224532847025",
+ "kind": "naver_blog_delete",
+ "post_id": "224532847025",
+ "expected_title": "딱 4일 남았습니다, 12월 31일이 지나면 사라지는 4가지",
+ "title": "딱 4일 남았습니다, 12월 31일이 지나면 사라지는 4가지",
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-27T20:49:55"
+ },
+ "enqueued_at": "2026-12-27T20:49:55"
+}

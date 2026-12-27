@@ -255,7 +255,7 @@ def qa_naver_blog(draft: Path, title: str | None = None) -> dict:
     if PLACEHOLDER_RE.search(body) or re.search(r"\[\d+\]|REPLACE_ME", body):
         out["problems"].append("[확인 대기]/플레이스홀더 잔존")
     n = len(re.sub(r"\s", "", body))
-    if mode == "normal":  # 링크 URL 은 글자수에서 제외
+    if True:  # 링크 URL 은 글자수에서 제외(safe·normal 공통)
         n = len(re.sub(r"\s", "", re.sub(r"https?://\S+", "", body)))
     out["chars"] = n
     if not NAVER_MIN <= n <= NAVER_MAX:

@@ -1,0 +1,27 @@
+# route: claude
+# lane: side
+# title: 블로그 v4d 1,420자 다이어트+새 버튼
+
+# route: claude
+# title: 블로그 v4d — 1,669자→~1,420자 다이어트 (URL·팩트·이미지5장 유지) + qa PASS + 새 버튼
+# nonce: 20261227-2052-blog-v4d-trim
+방금 `naver_blog_20261227_naver_info_dec31_v4c` 실행 직전 QA 재검증에서:
+`본문 1669자(공백 제외) — 1000~1500자 필요` 로 차단됐습니다.
+
+작업:
+1) `docs/blog_drafts/20261227_naver_info_dec31_v4c.md`를 기반으로 **`20261227_naver_info_dec31_v4d.md` (+ `.meta.json`)** 생성:
+   - **유지 필수 (절대 삭제 금지)**:
+     - 4개 섹션 모든 핵심 팩트/수치/`※` 각주
+     - 4개 공식 기관 URL (`nhis.or.kr` 2종, `ilovegohyang.go.kr`, `nts.go.kr`)
+     - 유튜브 영상 `https://www.youtube.com/watch?v=3Udx97uIKB0` + 채널 `https://www.youtube.com/channel/UCcOqtzY0wzztS-EkhWFoeUw`
+     - 관련 글 2개(`224523635636`, `224520148369`) — `제목: URL` 형태
+     - 이미지 5장 (`card1/3/4` GIF + `card2_agencies.png` + `table_compare_gothic.png`)
+     - `category_no: 14`, `mode: safe`, 태그 10개
+   - **줄일 곳**: 중복 설명 문장·수식어만 다듬어 **공백 제외 `1,350~1,450자`**로 안전하게 맞추세요 (`1,490자`처럼 아슬아슬하게 금지!).
+2) **`approved_publish.qa_naver_blog` 실제 통과(`PASS`, 정확한 글자 수 확인)** + 이미지 5개 존재 확인!
+3) 새 ID **`naver_blog_20261227_naver_info_dec31_v4d`** 큐 등록 (`enqueued_at` 자동 생성 후 미수정, 실제 제목 그대로) → **`TG_TOPIC_PUBLISH`**에 1탭 버튼 **1회만** 발송!
+4) 보고: `글자 수(공백 제외) / qa PASS / 이미지 5개 / v4d ID / 버튼 발송 ok`만 5줄로 간결히 보고.
+
+절대 조건:
+- **외부 네이버 블로그 직접 반영/삭제 금지.**
+- 기존 `224532847025` 삭제 버튼은 건드리지 말 것.
