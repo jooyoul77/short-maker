@@ -1,0 +1,29 @@
+# route: claude
+# title: 1·2·3번 맞춤 커스터마이징
+
+# route: claude
+# title: GitHub TOP 18 중 1·2·3번(Reverse API Engineer·Code2Video·DemoLab) 우리 스튜디오 맞춤 커스터마이징 설계·이식 # lane: side
+# nonce: 20261227-1309-gh-top18-123-custom
+사용자가 AI학과 민둥이 2026-12-27 영상(https://youtu.be/MHJD9Sz4ouc)에서 선별한 3가지 핵심 기술을 우리 `D:\shorts-maker` 환경에 맞게 커스터마이징해 격리 설계·이식하길 요청했습니다.
+
+절대 규칙:
+- 진행 중인 경제 쇼츠 작업(668739b3, 287f25de) 및 기존 `Prod` 코드는 절대 수정하지 마세요.
+- 모든 실험·어댑터·문서는 `Test/gh_top18_custom/` 아래에 격리하세요.
+- 공식 저장소/스킬이 확인되면 라이선스·실제 구조를 확인하고(없거나 이름이 다르면 추측하지 말고 `미확인` 표기), 약관 위반/봇차단 우회 코드는 절대 넣지 마세요.
+
+커스터마이징 대상 3종:
+1) **Reverse API Engineer 패턴** (MIT):
+   - 목적: 매일 LLM 토큰을 쓰지 않고 반복 웹 조회를 재사용 Python 수집기로 전환.
+   - 우리 맞춤 설계: 공개 RSS/공식 API/이용약관 허용 페이지(예: 경제지표·공개 피드·자사 블로그/리틀리 확인)를 대상으로 HAR/네트워크 로그 → Python 스켈레톤 생성기 및 `Test/gh_top18_custom/reverse_api_adapter/` 프로토타입(또는 규칙 문서 + 테스트) 구성.
+2) **NVIDIA Code2Video 스킬 패턴** (Blender 코드 기반 영상 제작·자체 검수):
+   - 목적: `blender_kit` 및 `Test/cinematic_city_pilot/`의 3D 씬 제작·카메라·구도·QA 토큰 절감.
+   - 우리 맞춤 설계: 씬 코드 작성 → 스틸 렌더 → 구도/가림/조명 QA 체크리스트 → 코드 수정 루프를 Windows Blender 5.2.6 + `RTX 4070(12GB)` 기준으로 경량화한 스킬 문서(`SKILL_CODE2VIDEO_LOCAL.md`) 및 `qa_check` 어댑터 초안 작성.
+3) **Google Gemini DemoLab 4스킬 패턴** (리서치 원문 검증 · 그래프 이미지 재열람 검수 · 탈-AI 디자인 · 시차/Parallax):
+   - 목적: `숫자로 읽는 세상` 9:16 HTML 시안과 네이버 블로그 표/차트 이미지 품질 향상.
+   - 우리 맞춤 설계: ① 원문 수치·출처 교차검증 규칙 ② 생성된 차트/표 PNG를 다시 열어 숫자·단위·오타·줄바꿈 확인하는 체크리스트 ③ 흔한 AI 레이아웃 금지 + 폰트 3단계 제한 등 CNN/딥네이비 맞춤 HTML 시안 디자인 가이드(`SKILL_DEMOLAB_SHORTS.md`) 작성.
+
+산출물:
+- `Test/gh_top18_custom/PLAN.md` (3종별 적용 위치·기대 절감·보안/약관 주의·다음 단계)
+- 위 맞춤 스킬/가이드 문서 및 단위 테스트 가능한 최소 어댑터 코드 (실행 가능한 테스트 통과 여부 포함)
+- 완료 후 10줄 이내 요약 보고 (실제 저장소 확인 여부·미확인 사항 정직 표기).
+

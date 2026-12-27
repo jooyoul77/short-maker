@@ -1,0 +1,6 @@
+file 'gate_0.wav'
+file 'gate_1.wav'
+file 'gate_2.wav'
+file 'gate_3.wav'
+file 'gate_4.wav'
+file 'gate_5.wav'
