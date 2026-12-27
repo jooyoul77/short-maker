@@ -46,7 +46,8 @@ TERMS_RE = re.compile(r'(Button|CheckBox)[^\n]*(약관[^\n]{0,10}동의|동의�
 WEB_SITES = [
     {"name": "롯데칠성몰", "url": "https://mall.lottechilsung.co.kr/daily-check", "button": r'Button "출석체크하기"',
      "naver_login": True},  # 롯데칠성몰은 네이버 로그인(프로필 '주열' 네이버 세션)
-    {"name": "G마켓", "url": "https://www.gmarket.co.kr/n/smilehome", "button": r'Button "출첵하고캐시받기"'},
+    {"name": "G마켓", "url": "https://www.gmarket.co.kr/n/smilehome", "button": r'Button "출첵하고캐시받기"',
+     "naver_login": True},  # G마켓도 '네이버로 로그인' 버튼으로 로그인 복구
     {"name": "옥션 매일플러스", "url": "https://eventv2.auction.co.kr/event3/2022/08/0822_MaeilPlus/w_point.aspx",
      "button": r'Button "정답 제출하고 캐시 20원 받기"', "answer_edit": r'Edit "정답을 입력', "answer": "베스트"},  # 퀴즈: 옥션 '베스트'(힌트=m.auction.co.kr/Best)
 ]

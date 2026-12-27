@@ -1,0 +1,11 @@
+# route: claude
+# lane: side
+# title: Trust·settings.json 적용 확인
+
+# route: claude
+# title: Trust·settings.json 적용 확인 + git 동기화 확인
+# nonce: 20261228-0859-verify-clean-harness
+(무음 처리: 실패 rc!=0만 알림. 정상 완료는 운영 로그만!)
+간단 확인만 하세요:
+1) `git status -sb` (ahead 0 / clean 여부) 1줄.
+2) 별도 작업 없이 **종료** — 이번 실행 `stderr`에서 Trust 경고·Write 규칙 경고가 사라졌는지 피클이 직접 확인합니다!

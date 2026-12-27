@@ -375,3 +375,11 @@ def test_naver_exec_url_null_is_failed(env, tmp_path):
 
     rec = ap.exec_naver(e, runner=lambda c, **k: R(), runs_dir=tmp_path / "rr")
     assert rec["stage"] == "failed" and rec["reason"] == "missing_url"
+
+
+def test_head_tail_keeps_both_ends():
+    from scripts.approved_publish import head_tail
+    s = "HEAD" + "x" * 5000 + "TAIL"
+    out = head_tail(s)
+    assert out.startswith("HEAD") and out.endswith("TAIL") and len(out) < 1100
+    assert head_tail("short") == "short"

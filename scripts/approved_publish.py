@@ -674,6 +674,14 @@ def exec_naver(entry: dict, *, runner=run_hidden, runs_dir=None) -> dict:
     return rec
 
 
+def head_tail(s: str, head: int = 500, tail: int = 500) -> str:
+    """긴 로그는 앞·뒤를 모두 남긴다(앞부분 실제 에러가 꼬리 자르기로 사라지는 문제 방지)."""
+    s = s or ""
+    if len(s) <= head + tail:
+        return s
+    return s[:head] + "\n...[중략]...\n" + s[-tail:]
+
+
 def naver_delete_cmd(entry: dict) -> list[str]:
     return [py(), str(ROOT / "naver_blog_poster.py"), "--delete", entry["post_id"],
             "--expect-title", entry["expected_title"]]
@@ -694,9 +702,15 @@ def exec_naver_delete(entry: dict, *, runner=run_hidden, runs_dir=None, sleep=ti
         sleep(retry_wait)
     ok = r.returncode == 0
     rec = {"id": entry["id"], "stage": "deleted" if ok else "failed", "rc": r.returncode, "at": now().strftime(FMT)}
-    if not ok:  # 원인 추적용: poster 가 마지막에 출력한 JSON·로그 꼬리
-        tail = "\n".join(str((getattr(r, "stdout", "") or "") + (getattr(r, "stderr", "") or "")).splitlines()[-8:])
-        rec["error_tail"] = tail[-800:]
+    if not ok:  # 원인 추적용: 앞·뒤 모두 보존 + 전체 로그 파일 경로
+        full = str((getattr(r, "stdout", "") or "") + (getattr(r, "stderr", "") or ""))
+        rec["error_tail"] = head_tail(full)
+        try:
+            lp = run_path(entry["id"], runs_dir).with_suffix(".log")
+            lp.write_text(full, encoding="utf-8")
+            rec["log_path"] = str(lp)
+        except OSError:
+            pass
     write_json(run_path(entry["id"], runs_dir), rec)
     return rec
 
@@ -731,7 +745,7 @@ def exec_channel(entry: dict, *, dispatch=None, runs_dir=None) -> dict:
     if out.get("url"):
         rec["url"] = out["url"]
     if not ok:
-        rec["error_tail"] = str(out.get("error") or out.get("stderr_tail") or out.get("state") or "")[-800:]
+        rec["error_tail"] = head_tail(str(out.get("error") or out.get("stderr_tail") or out.get("state") or ""))
     write_json(run_path(entry["id"], runs_dir), rec)
     return rec
 
