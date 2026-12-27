@@ -1,0 +1,11 @@
+# route: claude
+# lane: side
+# title: 유튜브 Lnq3p1DgXdc r3 새 버튼 등록(전체 에러 로그 보존 적용)
+
+# route: claude
+# title: 유튜브 Lnq3p1DgXdc 삭제 버튼 r3 재등록 (에러 앞500·뒤500 보존)
+# nonce: 20261228-0900-yt-r3-button
+(무음 처리: 실패 rc!=0만 알림. 정상 완료는 운영 로그만!)
+1) `72d49126`으로 에러 앞500·뒤500 보존이 적용됐습니다! `Lnq3p1DgXdc` (`[TEST] 유튜브 비공개 Lnq3p1DgXdc`) **`youtube_delete_Lnq3p1DgXdc_r3`** 1탭 버튼만 `TG_TOPIC_PUBLISH` 방에 새로 등록! (`XCnKt1Sc3Ek` 절대 금지!)
+2) 동시에 `youtube_uploader.py` `update-meta`를 `Lnq3p1DgXdc` 대상 `--dry-run`으로 1회 확인해 셀렉터 통과 여부 기록!
+3) 결과 **2줄 이내** (`r3 발송 ok / update-meta dry-run 결과`).

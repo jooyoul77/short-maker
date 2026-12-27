@@ -1,0 +1,11 @@
+# route: claude
+# lane: side
+# title: 네이버 블로그 DRAFT_SEL 실화면 dump-form 검증
+
+# route: claude
+# title: 네이버 블로그 임시저장 패널 --dump-form 실화면 검증 및 DRAFT_SEL 확정
+# nonce: 20261228-0900-nb-dump-live
+(무음 처리: 실패 rc!=0만 알림. 정상 완료는 운영 로그만!)
+1) 안전 읽기 전용 `--dump-form`으로 네이버 블로그 임시저장(`저장된 글`) 패널 DOM/셀렉터를 실제 확인하세요! (기존 글 `224532948963`·`224531945507` 절대 금지!)
+2) 실제 화면 셀렉터와 `tools/naver_blog_ops.py` `DRAFT_SEL` 6개(`count_btn`, `panel`, `item`, `item_title`, `item_delete`, `confirm`) 비교 → 불일치 시 즉시 수정 + `SELECTORS_VERIFIED=True` + `tests/test_naver_blog_ops.py` PASS!
+3) 결과 **2줄 이내** (`확인된 셀렉터 수 / 남은 이슈`).

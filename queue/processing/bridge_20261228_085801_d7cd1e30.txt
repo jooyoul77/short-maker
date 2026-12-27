@@ -1,0 +1,11 @@
+# route: claude
+# lane: side
+# title: 네이버 클립 3091131 행 메뉴·수정·삭제 실화면 검증
+
+# route: claude
+# title: 네이버 클립 3091131 행 메뉴·수정·삭제 실기 검증(draft 전용)
+# nonce: 20261228-0900-nc-live-3091131
+(무음 처리: 실패 rc!=0만 알림. 정상 완료는 운영 로그만!)
+1) `clipcreators.naver.com` 임시저장 목록에서 `3091131` (또는 `[TEST]` 임시저장) 행 메뉴·수정·삭제 확인창을 안전 `--dry-run`/`--dump-form`으로 검증하고 셀렉터 불일치 있으면 즉시 수정!
+2) `tests/test_naver_clip_ops.py` + `tests/test_tg_channel_buttons.py` PASS!
+3) 결과 **2줄 이내** (`클립 셀렉터 확인 여부 / 수정 내역`).
