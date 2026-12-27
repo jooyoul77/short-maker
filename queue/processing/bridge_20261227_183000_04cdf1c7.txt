@@ -1,0 +1,20 @@
+# route: claude
+# lane: side
+# title: 경제쇼츠 v4 2차 rc=1 원인확인
+
+# route: claude
+# title: 경제쇼츠 v4 두 번째 rc=1 실제 에러 로그 확인 + 원인 수정 가능 여부 및 python 창 원인 점검
+# nonce: 20261227-1832-econ-v4-rc1-second-check
+`0137111e`에서 `econ_20261227_live_v4_final_report.json`을 만들고 로컬 게이트(`97.4%`, 숫자 누락 `0%`)는 PASS였으나,
+주열님이 `6번 방` 버튼을 눌렀을 때 **다시 `단계=failed rc=1`**이 떴고 **`python` 콘솔 창**도 떴습니다.
+
+작업 (**외부 채널 직접 전송 금지**):
+1) `rendered/econ_youtube_econ_20261227_live_v4_final_upload_report.json` 및 `state/approved_publish/runs/`의 **가장 최근 실패 기록**과 `logs/` 최신 로그를 열어 **이번 `rc=1`의 정확한 에러 줄**을 추출하세요.
+2) 왜 로컬 `run_upload_gate`는 PASS였는데 버튼 실행 경로에서는 `rc=1`이었는지 1줄 원인을 찾고, **로컬 안전 수정으로 해결되는 버그면 바로 수정 + 버튼 경로 dry-run 검증**하세요 (단, 게이트 우회 절대 금지!).
+3) 버튼 클릭 시 잠깐 뜨는 **`python` 콘솔 창**이 어느 줄(`CREATE_NO_WINDOW` 누락 / `python.exe` vs `pythonw.exe`)에서 뜨는지도 1줄로 짚어 주세요.
+
+완료 보고 (5줄 이내, 검증된 내용만):
+- 이번 `rc=1` 실제 에러 원문
+- 로컬 PASS vs 버튼 실패 차이 원인 1줄
+- 수정 완료 여부 및 dry-run 결과
+- `python` 콘솔 창 뜨는 정확한 위치 1줄

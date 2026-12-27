@@ -2,10 +2,10 @@
  "schema": "approval_v1",
  "id": "econ_youtube_econ_20261227_live_v4_final",
  "owner": "ohjooyoul",
- "approved_at": "2026-12-27T18:21:45",
+ "approved_at": "2026-12-27T18:29:04",
  "ttl_hours": 24,
  "entry_digest": "f57a059dca80ecf2247a379d8166e6bea6c774f68e73e89640fb6247e4022507",
- "approval_sha256": "892aae28f664da4f7791dbabc2013b34617c9522cc04d9807495fa85ab2fff26",
+ "approval_sha256": "d897ebc2f19a33e09ab18f9dd24210882365012b15f44bf5397202973f9248eb",
  "via": "telegram",
  "tg_user_id": "5050522870"
 }
