@@ -1,0 +1,15 @@
+# route: claude
+# title: 1번 엔진 CNN 스타일 시안
+
+# route: claude
+# title: 비교 시트 1번 엔진 원본 → CNN 9:16 스타일 커스터마이징 시안 제작 # lane: side
+# nonce: 20261227-1531-engine1-cnn-style
+사용자가 텔레그램 4번 방(PREVIEW)의 `D:\shorts_preview\real_oss_engine_compare_20261227\compare_sheet.jpg`를 보고 **"시안은 1번을 CNN 스타일로 변경할 수 있어?"**라고 요청했고, 음성은 **`voice_sian_clean.mp3`**("음성은 굿")로 확정했습니다.
+
+절대 규칙 (업로드 금지 · 원본 1번 엔진 코드 직접 사용):
+1) `D:\shorts_preview\real_oss_engine_compare_20261227\` (및 `Test\design_engines\`)를 확인해 **비교 시트의 1번(첫 번째/좌측) 엔진이 정확히 무엇인지** 먼저 확인해 보고하세요.
+2) 수기 모방 HTML 금지. **그 1번 엔진의 실제 원본 템플릿/코드**를 그대로 사용해, 스타일만 **CNN 9:16 뉴스 스타일**(강렬한 CNN 레드바 `#CC0000`, 다크/화이트 고대비, 상단 LIVE/속보 배지, 굵은 핵심 숫자 강조, 하단 깔끔한 출처·자막)로 변경하세요.
+3) 내용은 검증된 `D:\shorts_preview\sian_20261227_econ_muse_cnn\script_checked.md` 및 `verified_facts.json` (GDPNow `3.1→0.8%` 추정치, 1월 인상 `85%`, 10년물 `5.03%`, 상단 기준 금리차 `1.00%p` — `1.25%p` 제외)과 확정 음성 `D:\shorts_preview\sian_20261227_econ_gdp_rate\voice_sian_clean.mp3`(`57.92초`) 타임라인에 맞추세요.
+4) 산출물을 `D:\shorts_preview\sian_20261227_econ_engine1_cnn\`에 저장하고, **전 컷 캡처 시트(`contact_sheet.jpg`)**를 텔레그램 **4번 방(PREVIEW)**으로 발송하세요. (본 mp4 최종 렌더는 시안 확인 뒤로 보류)
+5) 완료 후 `1번 엔진 정확한 이름 / 변경한 CNN 요소 / 컷 수·길이 / 4번 방 발송 결과 / 제약·미확인`을 8줄 이내로 간결하게 요약 보고해 주세요.
+

@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "historyId": "2d0cef78-dae7-4b3c-bbc1-5e635c94cf1f",
+  "currentRevision": null,
+  "pendingChanges": false,
+  "files": {
+    "assets/base.css": {
+      "hash": "18cfc34b595b90ac6b2a5bcd3b2c7874ee13a00b11a2e7962103ecd6bd16fb57",
+      "content": "C:\\Users\\ohjoo\\.cache\\hyperframes\\history\\2d0cef78-dae7-4b3c-bbc1-5e635c94cf1f\\blobs\\18\\18cfc34b595b90ac6b2a5bcd3b2c7874ee13a00b11a2e7962103ecd6bd16fb57"
+    },
+    "assets/fonts/instrument-serif-latin-400-italic.woff2": {
+      "hash": "1390fab08978bbb86539e23ee56c5ce352d11527bf5d3e0d6807a3127801ccd0",
+      "content": "C:\\Users\\ohjoo\\.cache\\hyperframes\\history\\2d0cef78-dae7-4b3c-bbc1-5e635c94cf1f\\blobs\\13\\1390fab08978bbb86539e23ee56c5ce352d11527bf5d3e0d6807a3127801ccd0"
+    },
+    "assets/fonts/instrument-serif-latin-ext-400-italic.woff2": {
+      "hash": "d4a075cdd6edaa48f4c69108a42ace8c02f8d1c9cdfa459a07ae5bd16f059712",
+      "content": "C:\\Users\\ohjoo\\.cache\\hyperframes\\history\\2d0cef78-dae7-4b3c-bbc1-5e635c94cf1f\\blobs\\d4\\d4a075cdd6edaa48f4c69108a42ace8c02f8d1c9cdfa459a07ae5bd16f059712"
+    },
+    "assets/fonts/inter-latin-400-normal.woff2": {
+      "hash": "be8b4b65a16a8dcd4934da92c082a163ce31537ca9ccc032592a93cc62710154",
+      "content": "C:\\Users\\ohjoo\\.cache\\hyperframes\\history\\2d0cef78-dae7-4b3c-bbc1-5e635c94cf1f\\blobs\\be\\be8b4b65a16a8dcd4934da92c082a163ce31537ca9ccc032592a93cc62710154"
+    },
+    "assets/fonts/inter-latin-500-normal.woff2": {
+      "hash": "05b53976d98978dc0eb7ee34de2dc58bbb4e78485edc7a5bc567e53d1286239a",
+      "content": "C:\\Users\\ohjoo\\.cache\\hyperframes\\history\\2d0cef78-dae7-4b3c-bbc1-5e635c94cf1f\\blobs\\05\\05b53976d98978dc0eb7ee34de2dc58bbb4e78485edc7a5bc567e53d1286239a"
+    },
+    "assets/fonts/inter-latin-700-normal.woff2": {
+      "hash": "2fb0f842f335f8291aba49857b667ec3f17b7deab312565666d96af7ef2e9132",
+      "content": "C:\\Users\\ohjoo\\.cache\\hyperframes\\history\\2d0cef78-dae7-4b3c-bbc1-5e635c94cf1f\\blobs\\2f\\2fb0f842f335f8291aba49857b667ec3f17b7deab312565666d96af7ef2e9132"
+    },
+    "assets/fonts/inter-latin-800-normal.woff2": {
+      "hash": "63d3432dd60210febb4ad4e43ebe538ace1208a84a067075607da6f7e0137198",
+      "content": "C:\\Users\\ohjoo\\.cache\\hyperframes\\history\\2d0cef78-dae7-4b3c-bbc1-5e635c94cf1f\\blobs\\63\\63d3432dd60210febb4ad4e43ebe538ace1208a84a067075607da6f7e0137198"
+    },
+    "assets/fonts/inter-latin-ext-400-normal.woff2": {
+      "hash": "584414dc31341ed8443277f6aedcde91ed2b55d19b97604418747b7a5f7d07f5",
+      "content": "C:\\Users\\ohjoo\\.cache\\hyperframes\\history\\2d0cef78-dae7-4b3c-bbc1-5e635c94cf1f\\blobs\\58\\584414dc31341ed8443277f6aedcde91ed2b55d19b97604418747b7a5f7d07f5"
+    },
+    "assets/fonts/inter-latin-ext-500-normal.woff2": {
+      "hash": "d61bfe22835d2a6434426027cd6e1df985208eb4c2bbebf426559520ae66262f",
+      "content": "C:\\Users\\ohjoo\\.cache\\hyperframes\\history\\2d0cef78-dae7-4b3c-bbc1-5e635c94cf1f\\blobs\\d6\\d61bfe22835d2a6434426027cd6e1df985208eb4c2bbebf426559520ae66262f"
+    },
+    "assets/fonts/inter-latin-ext-700-normal.woff2": {
+      "hash": "725e30dadbffb59ee2a6bea8930ea333ffc079fbba81c087b295ae70f4e8ab02",
+      "content": "C:\\Users\\ohjoo\\.cache\\hyperframes\\history\\2d0cef78-dae7-4b3c-bbc1-5e635c94cf1f\\blobs\\72\\725e30dadbffb59ee2a6bea8930ea333ffc079fbba81c087b295ae70f4e8ab02"
+    },
+    "assets/fonts/inter-latin-ext-800-normal.woff2": {
+      "hash": "940431be11b882aa261e1310f60069312061558ada63c4cbaf347ddc487fc2d7",
+      "content": "C:\\Users\\ohjoo\\.cache\\hyperframes\\history\\2d0cef78-dae7-4b3c-bbc1-5e635c94cf1f\\blobs\\94\\940431be11b882aa261e1310f60069312061558ada63c4cbaf347ddc487fc2d7"
+    },
+    "assets/fonts/jetbrains-mono-latin-500-normal.woff2": {
+      "hash": "b0d1e4e0ca5bb532503dee2244f8706073d154d3050d07d5a3f15b10839318c2",
+      "content": "C:\\Users\\ohjoo\\.cache\\hyperframes\\history\\2d0cef78-dae7-4b3c-bbc1-5e635c94cf1f\\blobs\\b0\\b0d1e4e0ca5bb532503dee2244f8706073d154d3050d07d5a3f15b10839318c2"
+    },
+    "assets/fonts/jetbrains-mono-latin-700-normal.woff2": {
+      "hash": "3e5735af534a7c8c43e2b7b1ea37316d62a1ae8118bb64ced3b1a830f64a8295",
+      "content": "C:\\Users\\ohjoo\\.cache\\hyperframes\\history\\2d0cef78-dae7-4b3c-bbc1-5e635c94cf1f\\blobs\\3e\\3e5735af534a7c8c43e2b7b1ea37316d62a1ae8118bb64ced3b1a830f64a8295"
+    },
+    "assets/fonts/jetbrains-mono-latin-ext-500-normal.woff2": {
+      "hash": "5bf6ae11e3d711590ed2bc808e914548dc09e3945bf704e40dcee65fb113f40e",
+      "content": "C:\\Users\\ohjoo\\.cache\\hyperframes\\history\\2d0cef78-dae7-4b3c-bbc1-5e635c94cf1f\\blobs\\5b\\5bf6ae11e3d711590ed2bc808e914548dc09e3945bf704e40dcee65fb113f40e"
+    },
+    "assets/fonts/jetbrains-mono-latin-ext-700-normal.woff2": {
+      "hash": "d5999ed49b500735070bf40c515d27b5761d9bedfd9715f2baf9ca2dc9f00c92",
+      "content": "C:\\Users\\ohjoo\\.cache\\hyperframes\\history\\2d0cef78-dae7-4b3c-bbc1-5e635c94cf1f\\blobs\\d5\\d5999ed49b500735070bf40c515d27b5761d9bedfd9715f2baf9ca2dc9f00c92"
+    },
+    "assets/mf-runtime.js": {
+      "hash": "fa21fd6feeecf11ee852e7325282cf2279e8d5cade0cc49f89596430a3ce3fe1",
+      "content": "C:\\Users\\ohjoo\\.cache\\hyperframes\\history\\2d0cef78-dae7-4b3c-bbc1-5e635c94cf1f\\blobs\\fa\\fa21fd6feeecf11ee852e7325282cf2279e8d5cade0cc49f89596430a3ce3fe1"
+    },
+    "assets/vendor/gsap.min.js": {
+      "hash": "3d1bea374ab1b703cc5c4105358eec63c4465efdc573931dc116e34a0a190c1b",
+      "content": "C:\\Users\\ohjoo\\.cache\\hyperframes\\history\\2d0cef78-dae7-4b3c-bbc1-5e635c94cf1f\\blobs\\3d\\3d1bea374ab1b703cc5c4105358eec63c4465efdc573931dc116e34a0a190c1b"
+    },
+    "hyperframes.json": {
+      "hash": "f1e5e98f78e6402172fd4915ade0c56b8f2101b83caea2d6a544b84999915ffd",
+      "content": "C:\\Users\\ohjoo\\.cache\\hyperframes\\history\\2d0cef78-dae7-4b3c-bbc1-5e635c94cf1f\\blobs\\f1\\f1e5e98f78e6402172fd4915ade0c56b8f2101b83caea2d6a544b84999915ffd"
+    },
+    "index.html": {
+      "hash": "1daef099a9e053a46a86d9c7a590684180d38a88ce411a670ea6eab887ae34b9",
+      "content": "C:\\Users\\ohjoo\\.cache\\hyperframes\\history\\2d0cef78-dae7-4b3c-bbc1-5e635c94cf1f\\blobs\\1d\\1daef099a9e053a46a86d9c7a590684180d38a88ce411a670ea6eab887ae34b9"
+    },
+    "meta.json": {
+      "hash": "58e9c33c97b459171b1e1b16aaf3195a7f107e5dcb3f03def8b5c4191f37ee6b",
+      "content": "C:\\Users\\ohjoo\\.cache\\hyperframes\\history\\2d0cef78-dae7-4b3c-bbc1-5e635c94cf1f\\blobs\\58\\58e9c33c97b459171b1e1b16aaf3195a7f107e5dcb3f03def8b5c4191f37ee6b"
+    },
+    "params.json": {
+      "hash": "d9eb29d75114d7fcb6ffede09fdceb30e4804e2cb99a8d45a523508802f9fa2d",
+      "content": "C:\\Users\\ohjoo\\.cache\\hyperframes\\history\\2d0cef78-dae7-4b3c-bbc1-5e635c94cf1f\\blobs\\d9\\d9eb29d75114d7fcb6ffede09fdceb30e4804e2cb99a8d45a523508802f9fa2d"
+    },
+    "preview.gif": {
+      "hash": "dd113f025c83b6659ff6145880407134593d26915c8f07b6da76e3a5864f9e71",
+      "content": "C:\\Users\\ohjoo\\.cache\\hyperframes\\history\\2d0cef78-dae7-4b3c-bbc1-5e635c94cf1f\\blobs\\dd\\dd113f025c83b6659ff6145880407134593d26915c8f07b6da76e3a5864f9e71"
+    }
+  },
+  "revisions": {},
+  "checks": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  },
+  "snapshots": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  },
+  "renders": {
+    "latest": {
+      "id": "05e13bb1-10d6-4f77-82a1-53abee7ed696",
+      "completedAt": 1798347081551,
+      "output": "D:\\shorts-maker\\Test\\design_engines\\_smoke\\mf_proj\\scenes\\gdp\\renders\\gdp.mp4",
+      "status": "completed",
+      "revision": null
+    },
+    "retainedRevisions": []
+  },
+  "pendingArtifactCleanup": []
+}
