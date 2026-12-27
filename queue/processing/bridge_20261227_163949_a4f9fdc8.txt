@@ -1,0 +1,17 @@
+# route: claude
+# title: gary 3D 조명·후처리 검토+합성
+
+# route: claude
+# title: gary-hometown-3d(light.py·post/params.json) 검토 후 cinematic_city_pilot 합성·비교 스틸 # lane: side
+# nonce: 20261227-1639-gary-3d-light-post
+사용자가 `https://github.com/garycaogan/gary-hometown-3d`(MIT/CC BY 4.0, Blender 5.2)의 핵심 2가지(`scene/lib/light.py`, `post/params.json`)를 검토한 뒤 우리 3D 스튜디오에 합성해 보라고 요청했습니다.
+
+절대 규칙:
+- 진행 중인 `22391e08`(라이브 v3) 및 `Prod` 코드는 절대 건드리지 마세요.
+- 대용량 `.blend` 파일·46초 원테이크 렌더는 절대 받지/돌리지 마세요. 필요한 코드/문서만 `Test/gary_3d_eval/` 아래에 격리하세요.
+
+작업:
+1) `github.com/garycaogan/gary-hometown-3d`에서 라이선스·`scene/lib/light.py`·`post/params.json`(실제 존재 파일명 확인, 다르면 실제 경로 그대로)을 읽어 검토하고, `Blender 5.2.6` + `RTX 4070` 환경에 바로 쓸 수 있는 핵심 공식과 주의점을 정리하세요.
+2) 검토 결과가 호환 가능하면 `Test/cinematic_city_pilot/`(또는 격리 복사본) 씬에 **① 조명 비율 보정(light.py 원리) ② 카메라 결함 후처리(post/params.json 원리: 노출/노이즈/모션블러/압축 등)**를 최소 어댑터로 합성해 **스틸 1장 적용 전 vs 적용 후** 나란히 비교 이미지(`compare_before_after.jpg`)를 렌더하세요.
+3) 비교 이미지(`compare_before_after.jpg`)를 텔레그램 **4번 방(PREVIEW)**으로 발송하고, `검토한 실제 파일 / 라이선스 / 합성 결과 / 렌더 시간 / 미확인·한계`를 8줄 이내로 간결히 보고해 주세요.
+
