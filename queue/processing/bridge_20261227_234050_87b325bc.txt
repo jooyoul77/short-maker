@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: 운영 로그 실시간 현황판 + 최종 양쪽 동시 알림
+
+# route: claude
+# title: 운영 로그 방 실시간 작업 현황판(editMessageText) + 최종 완료 양쪽 동시 전송
+# nonce: 20261227-2344-ops-live-board
+주열님이 "운영 로그에 현재 진행 중인 작업들을 보여주고, 정말 다 완료되는 것은 텔레그램과 피클이 동시에 받게 하자"고 지시하셨습니다.
+
+1) `studio/worker.py`:
+   - 작업 시작/종료 시 `TG_TOPIC_OPS`(`⚙️ 운영 로그` 방)의 **단일 현황판 메시지**(`editMessageText`로 제자리 갱신, 실패 시 1회 새로 전송·`try/except` 비차단)에 **`진행 중 N건 · 대기 M건`**과 작업명 목록을 표시.
+   - **`# notify: pickle` 최종 완료** 시에도 **`worker` → 피클 + `TG_TOPIC_OPS` 양쪽 동시** 전송!
+2) 단위 테스트 추가 및 통과 확인 (`tests/test_smart_done_notify.py`).
+3) 결과 **3줄 이내** 간결 보고 (`수정 위치 / 테스트 통과 수 / 재기동 필요 여부`).
