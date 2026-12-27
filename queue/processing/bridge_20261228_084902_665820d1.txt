@@ -1,0 +1,13 @@
+# route: claude
+# lane: side
+# title: S10+ 원격 펫쿠키 확인 + r2 삭제 결과 조회
+
+# route: claude
+# title: S10+ 원격(mobile_agent) 펫쿠키 growth-mission 확인 + youtube_delete r2 결과 로그 확인
+# nonce: 20261228-0847-s10-dive-and-r2-check
+(무음 처리: 실패 rc!=0만 알림. 정상 완료는 운영 로그만!)
+
+주열님 지시: `S10+` 원격 허용돼 있으니 `mobile_agent` / `gui_agent`로 직접 들어가서 끝내 주세요!
+1) **`S10+` 네이버 앱/브라우저**에서 `https://point.pay.naver.com/paypet/growth-mission` 실제 화면(UI dump/캡처)을 열어 로그인 상태 확인 → 로그인돼 있으면 **펫쿠키 버튼 문구(`mission_texts`)** 확인 후 `tools/naver_3in1_points.py`에 확정 반영 + **결제·가입·인증 제외**하고 안전 1회 클릭 테스트! (로그인 화면이면 정확히 어떤 화면인지 1줄 기록!)
+2) **아까 주열님이 누르신 `youtube_delete_Lnq3p1DgXdc_r2` 실행 결과**(리포트 파일/콜백 로그)도 읽기 전용으로 찾아 **성공/실패/오류 원문 1줄** 보고!
+3) 결과 **3줄 이내** (`S10+ 펫쿠키 결과 / r2 삭제 결과 / 남은 1개`).
