@@ -1,0 +1,20 @@
+# route: claude
+# lane: side
+# title: 텔레그램 🛠️ 클로 직통 전용 방 개통(0토큰 직통)
+
+# route: claude
+# notify: pickle
+# title: 텔레그램 '🛠️ 클로 직통' 전용 방 생성 및 양방향 직통 라우팅 연결 (피클 토큰 0)
+# nonce: 20261228-0055-tg-claude-direct-room
+주열님이 직접 지시하셨습니다: **"피클 토큰이 만료됐을 때 내가 텔레그램에서 클로에게 직접 작업 지시하고 결과를 받는 전용 방을 하나 만들어 줘!"**
+
+1) **새 텔레그램 포럼 토픽 생성 (`createForumTopic`)**:
+   - 이름: **`🛠️ 클로 직통`**
+   - 생성된 `message_thread_id`를 `studio/.env`에 `TG_TOPIC_CLAUDE_DIRECT=<ID>`로 저장.
+2) **양방향 직통 라우팅 (`tools/telegram_bridge.py` · `tools/tg_topic_router.py`)**:
+   - **`🛠️ 클로 직통`** 방에 주열님이 **아무 일반 메시지**나 치면 → **피클 창 거치지 않고(0 피클 토큰!) 바로 클로드 큐(`# lane: side`, `# route: claude`, `# reply_topic: <ID>`)로 직통 접수!**
+   - 접수 즉시 방에 **`📥 접수: <한글 요약>`** 1줄 답장.
+   - 작업 완료 시 **결과 요약(한글, 최대 1000자)**을 같은 **`🛠️ 클로 직통`** 방으로 자동 회신!
+   - 기존 `hard_rule_guard.py` · 1인 전용 방 · `AI 편집국` 동작 절대 건드리지 말 것.
+3) 단위 테스트 추가 및 통과 확인 + **`shorts-telegram-bridge` 재기동**!
+4) 방 개통 안내 메시지 1줄(`🛠️ 클로 직통 개통 완료!`)을 새 방에 보내고 결과 **3줄 이내** 간결 보고 (`토픽 ID / 테스트 통과 수 / 재기동 상태`).

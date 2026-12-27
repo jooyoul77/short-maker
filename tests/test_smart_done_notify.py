@@ -30,10 +30,10 @@ def test_ops_topic_done_sent(monkeypatch):
     import event_router
     calls = []
     monkeypatch.setattr(event_router, "emit_event", lambda *a, **k: calls.append((a, k)))
-    assert worker._notify_ops_done("task_x", 0, 12.4)
+    assert worker._notify_ops_done("task_x", 0, 12.4, "네이버 클립")
     a, k = calls[0]
     assert k["topic"] == "ops" and k["adapters"] == ("telegram",)
-    assert a[2] == ["[DONE] task_x rc=0 12s"]
+    assert a[2] == ["✅ 완료(12s): 네이버 클립"]
 
 
 def test_ops_done_never_raises(monkeypatch):
@@ -45,19 +45,20 @@ def test_ops_done_never_raises(monkeypatch):
 
 
 def test_board_text():
-    assert worker._board_text("▶ 시작", "a", 2, 3) == "▶ 시작: a | 실행 중 2 · 대기 3"
-    t = worker._board_text("✅ 완료(5s)", "a", 1, 0, ["claude_task_b"])
-    assert t == "✅ 완료(5s): a | 실행 중 1 [b] · 대기 0"
-    assert worker._board_text("❌ 실패(rc=1, 2s)", "a", 0, 0, []).endswith("실행 중 0 [] · 대기 0")
-    t = worker._board_text("▶ 시작", "x" * 40, 6, 0, list("abcdef"))
-    assert "x" * 24 in t and "x" * 25 not in t and "[a, b, c, d 외 2]" in t
+    assert worker._board_text("▶ 시작", "a", 2, 0) == "▶ 시작: a | 실행 2 · 대기 0"
+    assert worker._board_text("✅ 완료(33s)", "a", 1, 0, ["claude_task_b"]) == "✅ 완료(33s): a | 실행 1 · 대기 0"
+    t = worker._board_text("▶ 시작", "x" * 40, 6, 0)
+    assert "x" * 24 in t and "x" * 25 not in t and "claude_task" not in t
 
 
 def test_board_label(tmp_path):
     f = tmp_path / "claude_task_1.txt"
     f.write_text("# route: claude\n# title: ⚙️ 운영 로그 작업명 표시를 아주 길게 써서 잘리는지 본다\n", encoding="utf-8")
     assert worker._board_label(f) == "운영 로그 작업명 표시를 아주 길게 써서 잘리는지"[:24]
-    assert worker._board_label(tmp_path / "claude_task_zz.txt") == "zz"
+    g = tmp_path / "bridge_20261228_000000_ab12cd34.txt"
+    g.write_text("# route: claude\n# nonce: x\n구글 블로거 버튼 테스트\n", encoding="utf-8")
+    assert worker._board_label(g) == "구글 블로거 버튼 테스트"
+    assert worker._board_label(tmp_path / "claude_task_zz.txt") == "작업"
 
 
 def test_board_send_is_new_message_not_edit(monkeypatch):

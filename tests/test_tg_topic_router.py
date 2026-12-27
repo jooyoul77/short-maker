@@ -82,6 +82,8 @@ def test_feed_formats():
     assert "검증 제외" in tr.feed_preview("시안", "30초", False, "자막")
     assert "재시도 0회" in tr.feed_alert("원인", "범위", "다음")
     assert "대기 2건" in tr.feed_ops("작업", "시작", "5분", 2)
+    lab = tr.feed_lab("음성 샘플", "통과 · 69.8초", ref="a.mp3").splitlines()
+    assert lab[0] == "🧪 [테스트] 음성 샘플" and lab[1].startswith("결과:") and "a.mp3" in lab[-1]
 
 
 def test_direct_pickle_prefix_dedup_and_publish_blocked(monkeypatch, tmp_path):

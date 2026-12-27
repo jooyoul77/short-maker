@@ -39,11 +39,48 @@ def key_of(entry_id: str) -> str:
     return hashlib.sha1(entry_id.encode("utf-8")).hexdigest()[:12]   # callback_data 64바이트 제한
 
 
-def keyboard(entry_id: str) -> dict:
+CH_LABEL = {"naver_blog": "🟢 네이버 블로그", "blogger": "🟠 블로거", "naver_clip": "🎬 네이버 클립", "youtube": "▶️ 유튜브",
+            "naver_blog_delete": "🟢 네이버 블로그", "littly_edit": "🔗 리틀리"}
+ACT_KO = {"update": "수정", "delete": "삭제", "takedown": "삭제"}
+
+
+def describe(entry: dict) -> dict:
+    """버튼 메시지용 한글 요약: 채널·동작·제목·상태·짧은 ID."""
+    kind = entry.get("kind", "")
+    if kind in ap.CH_KINDS:
+        ch, act, _ = ap.CH_KINDS[kind]
+        label, verb = CH_LABEL.get(ch, ch), ACT_KO.get(act, act)
+        state = "공개" if act == "update" else "비공개전환" if ch == "youtube" else "삭제"
+        if ch == "youtube":
+            verb = "비공개전환"
+    elif kind == "naver_blog_delete":
+        label, verb, state = CH_LABEL[kind], "삭제", "삭제"
+    elif kind in ap.YT_KINDS:
+        label, verb, state = "▶️ 유튜브 " + str(entry.get("channel", "")).strip(), "등록", "일부공개→공개 예약"
+    elif kind == "littly_edit":
+        label, verb, state = CH_LABEL[kind], "수정", "공개"
+    elif kind == "blogger":
+        label, verb, state = CH_LABEL["blogger"], "등록", "공개"
+    else:
+        label, verb, state = CH_LABEL.get(kind, kind), "등록", "공개" if entry.get("mode") != "draft" else "임시저장"
+    title = entry.get("expected_title") or entry.get("title") or (f"리틀리 [{entry['number']:02d}]" if entry.get("number") else "-")
+    ident = str(entry.get("post_id") or entry.get("id", ""))
+    return {"label": label.strip(), "verb": verb, "title": str(title), "state": state,
+            "id": ident if len(ident) <= 24 else ident[:10] + "…" + ident[-10:]}
+
+
+def header_text(entry: dict) -> str:
+    d = describe(entry)
+    return (f"{d['label']} · [{d['verb']}]\n제목: {d['title'][:80]}\n상태: {d['state']}\nID: {d['id']}")
+
+
+def keyboard(entry_id: str, entry: dict | None = None) -> dict:
     k = key_of(entry_id)
-    return {"inline_keyboard": [[{"text": "✅ 승인 발행", "callback_data": f"pub:ok:{k}"},
+    verb = describe(entry)["verb"] if entry else "발행"
+    ok = {"수정": "✅ 수정 실행", "삭제": "🗑 삭제 실행", "비공개전환": "🔒 비공개전환 실행"}.get(verb, "✅ 승인 발행")
+    return {"inline_keyboard": [[{"text": ok, "callback_data": f"pub:ok:{k}"},
                                  {"text": "🚨 긴급배포", "callback_data": f"pub:urg:{k}"},
-                                 {"text": "❌ 보류", "callback_data": f"pub:hold:{k}"}]]}
+                                 {"text": "❌ 취소", "callback_data": f"pub:hold:{k}"}]]}
 
 
 def load_state(path: Path | None = None) -> dict:
@@ -80,8 +117,8 @@ def send_text(text: str) -> bool:
 def send_buttons(entry: dict) -> bool:
     env = _env()
     _, cid = tn._creds()
-    body = {"chat_id": os.environ.get("TELEGRAM_CHAT_ID") or cid, "reply_markup": keyboard(entry["id"]),
-            "text": ("📤 발행 승인 대기\n" + entry["id"] + "\n" + "\n".join(ap.plan_lines(entry)))[:4000]}
+    body = {"chat_id": os.environ.get("TELEGRAM_CHAT_ID") or cid, "reply_markup": keyboard(entry["id"], entry),
+            "text": (header_text(entry) + "\n\n" + "\n".join(ap.plan_lines(entry)) + "\n(" + entry["id"] + ")")[:4000]}
     tid = publish_thread(env)
     if tid:
         body["message_thread_id"] = tid

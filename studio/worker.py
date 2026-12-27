@@ -2062,10 +2062,10 @@ def _process_task_logged(q, f, fh, light, result, lane, t0) -> bool:
         if _smart_pickle_ok(result.get("rc"), _head):
             _notify_pickle(f.stem, result.get("rc"), time.time() - t0)
             if result.get("rc") in (0, "0") and _wants_pickle_header(_head):
-                _notify_ops_done(f.stem, result.get("rc"), time.time() - t0)  # 최종 완료는 피클+운영 로그 동시
+                _notify_ops_done(f.stem, result.get("rc"), time.time() - t0, _board_label(f))  # 최종 완료는 피클+운영 로그 동시
         else:
             _pickle_log(f"skip {f.stem[-12:]} smart-notify routine-done (ops log only)")
-            _notify_ops_done(f.stem, result.get("rc"), time.time() - t0)
+            _notify_ops_done(f.stem, result.get("rc"), time.time() - t0, _board_label(f))
     else:  # 실행 전 종료 task 도 흔적을 남긴다(로그 누락처럼 보이던 원인)
         _pickle_log(f"skip {f.stem[-12:]} not-executed reason={str(result.get('reason') or '')[:60]}")
     return ok
@@ -2093,25 +2093,25 @@ _BOARD_ACTIVE: dict = {}
 
 
 def _board_label(f: Path) -> str:
-    """한글 작업명: 지시서 `# title:` 첫 줄(없으면 파일명). 앞 24자. 예외 없음."""
+    """순수 한글 작업명: `# title:`(없으면 본문 첫 한글 줄, 그래도 없으면 '작업'). 파일명·해시는 쓰지 않는다. 예외 없음."""
     try:
-        for ln in Path(f).read_text(encoding="utf-8", errors="replace")[:2000].splitlines():
+        body = None
+        for ln in Path(f).read_text(encoding="utf-8", errors="replace")[:3000].splitlines():
             if ln.lower().startswith("# title:"):
-                t = ln.split(":", 1)[1].strip().lstrip("⚙️ ").strip()
+                t = re.sub(r"^[^0-9A-Za-z가-힣]+", "", ln.split(":", 1)[1].strip())
                 if t:
                     return t[:24]
+            elif body is None and not ln.lstrip().startswith("#") and re.search(r"[가-힣]", ln):
+                body = re.sub(r"^[^0-9A-Za-z가-힣]+", "", ln.strip())
+        if body:
+            return body[:24]
     except Exception:
         pass
-    return str(Path(f).stem).replace("claude_task_", "")[:24]
+    return "작업"
 
 
 def _board_text(state: str, name: str, active: int, pending: int, running=None) -> str:
-    text = f"{state}: {name[:24]} | 실행 중 {active}"
-    if running is not None:  # 지금 돌고 있는 작업 목록(빠진 작업은 목록에서 사라진다)
-        names = [str(n).replace("claude_task_", "")[:24] for n in running]
-        shown = ", ".join(names[:4]) + (f" 외 {len(names) - 4}" if len(names) > 4 else "")
-        text += f" [{shown}]"
-    return text + f" · 대기 {pending}"
+    return f"{state}: {name[:24]} | 실행 {active} · 대기 {pending}"
 
 
 def _board_send(text: str) -> bool:
@@ -2150,7 +2150,7 @@ def _board_log(q: Path, f: Path, state: str, label: str = "") -> None:
             pending = max(0, len(list(Path(q).glob("claude_task_*.txt"))) - active)
         except Exception:
             pending = 0
-        text = _board_text(state, label or f.stem, active, pending, list(_BOARD_ACTIVE.values()))
+        text = _board_text(state, label or _board_label(f), active, pending)
 
         def _go():
             try:
@@ -2177,12 +2177,11 @@ def _board_end(q: Path, f: Path, ok: bool = True, rc=None, elapsed: float = 0.0)
         label = _BOARD_ACTIVE.pop(f.name, "")
     except Exception:
         pass
-    sec = f"{int(elapsed)}s"
-    state = f"✅ 완료({sec})" if ok else f"❌ 실패(rc={rc if rc is not None else '?'}, {sec})"
+    state = f"✅ 완료({int(elapsed)}s)" if ok else f"❌ 실패(rc={rc if rc is not None else '?'})"
     _board_log(q, f, state, label)
 
 
-def _notify_ops_done(task_id: str, rc, elapsed: float) -> bool:
+def _notify_ops_done(task_id: str, rc, elapsed: float, label: str = "") -> bool:
     """smart-notify 가 건너뛴 일반 [DONE] 을 텔레그램 ⚙️ 운영 로그(TG_TOPIC_OPS)에 1줄만 보낸다.
     텔레그램 어댑터만 사용(GitHub #1 스팸 방지). 비차단 스레드, 절대 예외를 내지 않는다."""
     try:
@@ -2192,7 +2191,9 @@ def _notify_ops_done(task_id: str, rc, elapsed: float) -> bool:
         finally:
             if str(ROOT / "tools") in sys.path:
                 sys.path.remove(str(ROOT / "tools"))
-        line = f"[DONE] {task_id} rc={rc} {int(elapsed)}s"
+        name = label or "작업"
+        line = (f"✅ 완료({int(elapsed)}s): {name}" if rc in (0, "0")
+                else f"❌ 실패(rc={rc}): {name}")
         event_router.emit_event("ops", task_id, [line], "worker", topic="ops",
                                 event_id=f"{task_id}_routine_done", adapters=("telegram",))
         return True

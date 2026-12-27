@@ -99,5 +99,15 @@ def feed_alert(cause: str, scope: str, next_action: str, retries: int = 0) -> st
     return f"🚨 {cause}\n영향: {scope} · 재시도 {retries}회 정지\n다음: {next_action}"
 
 
+def feed_lab(title: str, result: str, detail: str = "", ref: str = "") -> str:
+    """LAB·테스트 방: 한글 제목 + 핵심 1줄이 맨 위, 영어 파일명·경로는 맨 아래(ref)로."""
+    lines = [f"🧪 [테스트] {title}", f"결과: {result}"]
+    if detail:
+        lines.append(detail)
+    if ref:
+        lines.append(f"참고: {ref}")
+    return "\n".join(lines)
+
+
 def feed_chat(text: str) -> str:
     return f"💬 {text}\n답장하면 피클 창으로 바로 전달됩니다"

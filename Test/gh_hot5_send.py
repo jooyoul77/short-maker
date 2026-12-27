@@ -15,4 +15,4 @@ def send(method, field, path, cap):
     r = urllib.request.urlopen(urllib.request.Request(tn.API.format(token=tok, method=method), body, {"Content-Type": ct}), timeout=120)
     return json.load(r).get("ok")
 print("thread", tid)
-print("audio", send("sendAudio","audio",D/"voice_gh_hot5_sample.mp3","[LAB] 깃허브 핫 5선 음성 샘플 · VoxCPM2+clean_ref · 숨소리 무음 정리\n툴 5개(리버스API엔지니어·옵스큐라·데모랩·코드투비디오·ECC) 소개, 마지막은 블로그 안내"))
+print("audio", send("sendAudio","audio",D/"voice_gh_hot5_sample.mp3",__import__("tg_topic_router").feed_lab("깃허브 핫 5선 음성 샘플", "통과 · 69.8초", "툴 5개 소개, 마지막은 블로그 안내 · 숨소리 무음 정리", "voice_gh_hot5_sample.mp3")))
