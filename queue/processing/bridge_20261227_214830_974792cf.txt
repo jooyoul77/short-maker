@@ -1,0 +1,17 @@
+# route: claude
+# lane: side
+# title: 네이버 1건 + 구글 1건 통합 테스트
+
+# route: claude
+# title: Test/blog_ops 네이버 1건 + 구글 1건 전체 흐름 통합 테스트
+# nonce: 20261227-2153-blog-ops-e2e-1each
+목표: `Test/blog_ops/` + `Test/parallel_orch/fast_approval.py`를 묶어 **네이버 1건 + 구글 1건** 전체 흐름(`작성 → 버튼 등록 → 결과 검증 → 수정 → 삭제`) 통합 테스트를 만들고 실행합니다.
+
+1) `Test/blog_ops/test_lifecycle_e2e.py` 작성 (기존 3개 모듈 재사용):
+   - **네이버 1건** (시뮬레이션): `fast_approval`(dry_run) → `url:null` 장애 차단(`ok=False, reason='missing_url'`) → 재시도 성공(`logNo` RSS 매칭 `ok=True`) → 수정 → 삭제.
+   - **구글 1건** (`blogger_ops_adapter` mock): `create_post` → `update` → `confirm` 불일치 차단(`ValueError`) → `delete`.
+   - 전 과정 `elapsed_ms` 측정(`1000ms` 이내 확인).
+2) `pytest Test/blog_ops/ Test/parallel_orch/test_fast_approval.py` 실행.
+3) 결과 **5줄 이내** 간결 보고 (`네이버 1건 / 구글 1건 / 소요 시간`).
+
+조건: 실제 외부 사이트 변경 금지, 실제 텔레그램 전송 금지, `hard_rule_guard` 우회 금지.
