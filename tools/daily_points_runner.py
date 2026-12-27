@@ -442,6 +442,20 @@ def only_web(key: str, day_dir: Path) -> int:
     return 0
 
 
+def run_naver_3in1() -> int:
+    """기존 사이트 적립 뒤 순차 실행. 실패해도 본 러너 결과는 바꾸지 않고 rc!=0 만 알림."""
+    script = Path(__file__).parent / "naver_3in1_points.py"
+    try:
+        rc = subprocess.run([sys.executable, str(script), "--mode", "all", "--live"],
+                            timeout=900, capture_output=True).returncode
+    except Exception as e:
+        rc = 1
+        print(f"naver_3in1 실행 오류 {type(e).__name__}")
+    if rc != 0:
+        notify_ops(f"[포인트 {date.today().isoformat()}] naver_3in1 rc={rc}")
+    return rc
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true"); ap.add_argument("--live", action="store_true")
@@ -493,6 +507,7 @@ def main(argv=None) -> int:
         print(line)
     if line:
         notify_ops(line)
+    run_naver_3in1()
     return 0
 
 

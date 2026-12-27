@@ -12,6 +12,7 @@ def test_safe_modes_allowed():
         f"python -m studio.uploaders.{UP} --spec a.json --draft --no-drive",
         f"python -m studio.uploaders.{UP} --dump-form",
         "python youtube_uploader.py x --dry-run",
+        f"python -m studio.uploaders.{UP} --login-check",
         "python youtube_uploader.py x --visibility private",
         "studio/.venv/Scripts/python.exe -m pytest tests/test_youtube_uploader.py -q",
     ]:
@@ -25,6 +26,7 @@ def test_live_still_blocked():
         "python naver_blog_poster.py --public --dry-run",
         "python naver_blog_poster.py --visibility public --dry-run",
         f"python {UP}.py --echo pytest",
+        f"python {UP}.py --login-check --live",
         f"python {UP}.py --draft $(x --live)",
         f"pytest x && python {UP}.py --live",
     ]:

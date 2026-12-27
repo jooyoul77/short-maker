@@ -43,3 +43,10 @@ def test_scroll_scrolls_until_bottom_and_captures(tmp_path, monkeypatch):
 def test_launch_has_no_debug_port_and_schedule():
     assert "remote-debugging" not in " ".join(d.col.launch_cmd("Default"))
     assert "07:00" in d.SCHEDULE_CMD
+
+
+def test_run_naver_3in1_notifies_on_nonzero(monkeypatch):
+    sent = []
+    monkeypatch.setattr(d.subprocess, "run", lambda *a, **k: type("R", (), {"returncode": 2})())
+    monkeypatch.setattr(d, "notify_ops", lambda t: sent.append(t))
+    assert d.run_naver_3in1() == 2 and "rc=2" in sent[0]

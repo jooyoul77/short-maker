@@ -39,7 +39,7 @@ def test_dry_run_no_browser(capsys):
     doc = json.loads(capsys.readouterr().out)
     assert doc["live"] is False
     assert [r["mode"] for r in doc["results"]] == ["point", "cookie", "live"]
-    assert doc["results"][1]["status"] == "skip_no_config"  # 펫쿠키 URL 미설정
+    assert doc["results"][1]["status"] == "dry_run"  # 펫쿠키 URL 설정됨
 
 
 def test_result_json_roundtrip_and_gain():
