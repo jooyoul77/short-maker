@@ -1,0 +1,21 @@
+# route: claude
+# lane: side
+# title: 블로그 수정·삭제·등록 고속화 최소 연결
+
+# route: claude
+# title: 블로그 수정·삭제·등록 고속화 통합 연결 (fast_approval + url:null 차단 + 빈칸 보강)
+# nonce: 20261227-2200-blog-ops-wire-fast
+주열님이 직접 "수정 삭제 등록 이거를 원활하게 빠르게 하는것뿐 — 클로에게 지시"라고 확정하신 작업입니다.
+기존 작동 중인 크롬 UI 자동화(`naver_blog_poster.py`, `publish_blogger.py`, `tools/update_blogger_post.py`)는 유지하고 **새로 짜지 말고 최소 연결(PATCH)**만 합니다.
+
+1) **1초 직통 버튼 전송 연결**:
+   - `Test/parallel_orch/fast_approval.py`를 `tools/mini_bridge_api.py`에 **`POST /fast-button`**(토큰 필수, 기본 `dry_run=true`)으로 마운트.
+   - `dry_run=true`로 실제 응답 시간(`elapsed_ms`)과 스키마 검증.
+2) **네이버 `url:null` 성공 오탐 차단 연결**:
+   - `Test/blog_ops/naver_post_verify.py`를 실제 완료 보고 경로(`approved_publish.py` 등, `hard_rule_guard`에 안 걸리는 호출부)에 연결해 `url`이 `None`/빈 값이면 `failed(missing_url)` 처리.
+3) **빈칸 정리 (네이버 수정 / 구글 삭제)**:
+   - 크롬 프로필 자동화 기준으로 빠진 2개(`네이버 수정`, `구글 삭제`) 구현 가능 여부·예상 소요 시간을 코드 10줄 이내로 요약 보고 (임의 외부 실행 금지).
+4) 관련 단위 테스트 전체 실행(`pytest Test/blog_ops/ Test/parallel_orch/`).
+5) 결과 **6줄 이내** 간결 보고 (`마운트 완료 여부 / url:null 차단 연결 여부 / 테스트 결과 / 남은 재기동 1회 여부`).
+
+조건: 실제 외부 블로그 변경·삭제 금지, 실제 텔레그램 전송 금지, `hard_rule_guard` 우회 금지.
