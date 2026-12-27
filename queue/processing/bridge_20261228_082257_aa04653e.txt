@@ -1,0 +1,17 @@
+# route: claude
+# lane: side
+# title: 유튜브 셀렉터·버튼 연결 원인 분석 및 해결
+
+# route: claude
+# title: 유튜브 update-meta·set_visibility·purge 셀렉터 및 버튼 연결 원인 분석·해결
+# nonce: 20261228-0826-yt-rootcause-fix
+주열님 지시: 유튜브 쪽 남은 미검증(`update-meta`, `set_visibility`, `purge`) 원인을 분석해서 끝까지 해결해 주세요!
+
+1) `studio/uploaders/youtube_uploader.py` + `tools/channel_ops.py` + `scripts/approved_publish.py`:
+   - `update-meta` 제목·설명 칸 셀렉터, `set_visibility` `UNLISTED` 라디오 셀렉터, `purge` `DV_MENU/DV_ITEM/DV_CHECK/DV_CONFIRM` 추정 셀렉터들이 실제 Studio DOM 패턴과 맞는지 전수 점검·보강 (fallback 다중 셀렉터 포함).
+   - `youtube_visibility_Lnq3p1DgXdc_r2` · `youtube_delete_Lnq3p1DgXdc_r2`가 현재 `07:57:44` 신버전 브리지에서 콜백→실행기→리포트까지 **빈틈없이 연결됐는지** 코드 검증 (`XCnKt1Sc3Ek` 절대 건드리지 말 것!).
+   - `hard_rule_guard` 우회 금지. 실영상 변경/삭제 실행 금지!
+
+2) 단위 테스트(`tests/test_channel_ops.py` + `tests/test_tg_channel_buttons.py` + `tests/test_tg_publish_approval.py`) 전부 PASS 확인.
+3) 결과는 **`4줄 이내`** (`미검증 셀렉터 보강 / r2 버튼 연결 상태 / 테스트 통과 수 / 주열님 1회 확인 필요한 것`).
+# notify: pickle
