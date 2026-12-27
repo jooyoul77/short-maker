@@ -177,7 +177,10 @@ class BgBackend(ab.ActionBackend):
         st = self._tree(s)
         tok = self._token(st, s)
         if not tok: raise ab.StepFailed(f"element not found: {s}")
-        self.cua.call("type_text", {"pid": self.pid, "window_id": self.wid, "element_token": tok, "text": s["text"]})
+        args = {"pid": self.pid, "window_id": self.wid, "element_token": tok, "text": s["text"]}
+        if s.get("delivery_mode"):
+            args["delivery_mode"] = s["delivery_mode"]
+        self.cua.call("type_text", args)
         return {"via": "cua"}
 
 

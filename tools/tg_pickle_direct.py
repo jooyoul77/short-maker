@@ -57,9 +57,13 @@ def _cua_type(line: str) -> bool:
     be = bg.BgBackend()
     step = {"op": "bg_type", "title": _env().get("PICKLE_WINDOW_TITLE") or "피클", "text": line}
     step["name"] = _env().get("PICKLE_INPUT_NAME") or "메시지 보내기"
+    # 근본 원인(2026-12-28): 기본 background(PostMessage) 전달은 피클(Electron) 입력칸이 글자를 버린다
+    # ("text was dropped"). foreground(SendInput) 로 입력·Enter 해야 실제로 들어간다.
+    step["delivery_mode"] = "foreground"
     be.execute(step)
     try:
-        be.cua.call("press_key", {"pid": be.pid, "window_id": be.wid, "key": "return", "session": "gui_agent_bg"})
+        be.cua.call("press_key", {"pid": be.pid, "window_id": be.wid, "key": "return", "session": "gui_agent_bg",
+                                  "delivery_mode": "foreground"})
         return True
     except Exception as exc:  # noqa: BLE001
         print(f"pickle submit 실패: {type(exc).__name__}")
