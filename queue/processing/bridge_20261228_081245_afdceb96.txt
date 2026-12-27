@@ -1,0 +1,20 @@
+# route: claude
+# lane: side
+# title: 네이버 블로그 임시저장 수정·삭제 구현
+
+# route: claude
+# title: 네이버 블로그 임시저장(draft) 수정·삭제 기능 구현 + 테스트
+# nonce: 20261228-0814-nb-draft-edit-delete
+주열님 지시: 네이버 블로그도 임시저장(`draft`)에 대해 생성뿐 아니라 **수정·삭제**가 되도록 해결해 주세요!
+
+**현재 막힌 점:** `naver_blog_ops.py`에서 `update`/`delete`가 `logNo` 있는 글만 지원해서, `logNo`가 없는 임시저장은 `SKIP`됨.
+
+**요청 작업:**
+1) `tools/naver_blog_ops.py` (+ `studio/uploaders/naver_blog_poster.py` 필요 시 최소 수정):
+   - 에디터 상단 `임시저장` 목록(`저장된 글`)에서 **`expected_title` 정확 일치**로 임시저장 항목을 찾는 헬퍼 구현 (`[TEST]` 전용 가드 포함, 기존 글 `224532948963`·`224531945507` 절대 금지!).
+   - **`draft_update`** (제목 일치 항목 열기 → 본문 교체 → 다시 `임시저장`) · **`draft_delete`** (제목 일치 항목 휴지통/삭제 아이콘 + 확인창).
+   - `channel_ops.py`에도 깔끔하게 연결!
+2) 단위 테스트(`tests/test_naver_blog_ops.py` 등) 추가·통과 (제목 불일치 차단 · 기존 글 차단 · `dry-run` 조립 검증).
+3) `hard_rule_guard` 우회 금지! 실제 셀렉터가 추정치면 정확히 표시해 다음 실기에서 1번에 맞추게 정리.
+4) 결과는 **`3줄 이내`** (`구현 위치 / 테스트 통과 수 / 실기 시 확인할 셀렉터`).
+# notify: pickle
