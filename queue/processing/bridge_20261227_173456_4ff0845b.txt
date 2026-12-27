@@ -1,0 +1,13 @@
+# route: claude
+# lane: side
+# title: 경제쇼츠 v3 숨소리제거 음성 발송
+
+# route: claude
+# title: 경제쇼츠 v3 최종본 음성에 auto_debreath 안전모드 적용 후 4번 방(PREVIEW) 발송
+# nonce: 20261227-1739-econ-v3-debreath-preview
+주열님이 **"경제쇼츠 음성을 들려줘야 뭐를 하지"**라고 요청했습니다.
+
+작업 (진행 중인 다른 작업 비간섭, 기존 `econ_20261227_live_v3_final.mp4` 덮어쓰기 금지):
+1) `D:\shorts_preview\econ_20261227_live_v3_final.mp4`에서 오디오 트랙을 추출(또는 원본 wav/mp3 사용)하고, `Test/audio_utils/auto_debreath.py` 안전 모드(`-16dB` 규칙 OFF, 단어 보호 마진 `50ms`)를 적용해 `D:\shorts_preview\econ_20261227_voice_debreath_v2.mp3`로 저장하세요.
+2) 제거한 구간 수·총 초수 리포트 캡션과 함께 **텔레그램 `4번 방(PREVIEW)`**에 `send_audio`(또는 `send_document`)로 발송하세요.
+3) 완료 후 `파일 경로`, `제거 구간 수/초수`, `4번 방 발송 결과(http/message_id)`만 4줄 이내로 보고해 주세요.
