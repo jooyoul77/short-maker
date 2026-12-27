@@ -1,0 +1,12 @@
+# route: claude
+# lane: side
+# title: explainer-video 시안 재발송
+
+# route: claude
+# title: explainer-video CNN 시안 contact_sheet.jpg 4번 방 재발송
+# nonce: 20261227-1820-resend-explainer-video
+주열님이 **"explainer-video 이거를 다시 보여 줘 봐"**라고 요청했습니다.
+
+작업 (진행 중인 다른 작업 비간섭, 파일 수정·렌더 금지):
+1) `D:\shorts_preview\sian_20261227_econ_engine1_cnn\contact_sheet.jpg` 파일이 있는지 확인하고 **텔레그램 `4번 방(PREVIEW)`**에 다시 발송하세요 (캡션: `explainer-video (polymatter-vector-econ) CNN 6컷 시안 재발송`).
+2) 같은 폴더의 `index.html` 존재 여부도 확인해 2줄 이내로 보고해 주세요 (`message_id` 포함).
