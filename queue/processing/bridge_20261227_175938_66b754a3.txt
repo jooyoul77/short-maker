@@ -1,0 +1,12 @@
+# route: claude
+# lane: side
+# title: 네이버 템플릿 부정글 제외 반영
+
+# route: claude
+# title: naver_blog_master_template.md 업데이트 — 쿠팡글 부정적 내용·단점 제외 규칙 반영
+# nonce: 20261227-1800-naver-tpl-no-negative
+주열님이 **"부정적 글은 뺀다"**라고 지시했습니다.
+
+작업:
+1) `docs/notes/naver_blog_master_template.md`의 쿠팡글 템플릿에서 **단점·아쉬운 점·부정적 불만 후기는 제외**하고, **장점·실사용 꿀팁·체크 포인트(선택 기준)·어울리는 분 중심**으로 수정하세요 (`오늘의 리빙픽` 쇼츠 단점 금지 규칙과 통일).
+2) 완료 후 수정 여부만 1줄로 보고해 주세요.
