@@ -38,7 +38,7 @@ def _run_cli(cmd: list, timeout: int = 900) -> dict:
             "returncode": r.returncode, "tail": (r.stdout or "")[-400:], "stderr_tail": (r.stderr or "")[-200:]}
 
 
-def _build_cmd(channel: str, action: str, payload: dict) -> list | None:
+def _build_cmd(channel: str, action: str, payload: dict, mode: str = "draft") -> list | None:
     """안전 모드 고정: naver_clip=--spec 검토(draft, 공개 플래그 없음) / youtube=--visibility private.
     공개 전환 플래그는 절대 넣지 않는다. 미지원 조합은 None."""
     spec, pid = payload.get("spec") or {}, payload.get("post_id")
@@ -48,7 +48,8 @@ def _build_cmd(channel: str, action: str, payload: dict) -> list | None:
         f = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8")
         json.dump(spec, f, ensure_ascii=False)
         f.close()
-        return ["-m", "studio.uploaders.naver_clip_uploader", "--spec", f.name]
+        # draft 모드 = 폼 채우고 `임시저장` 까지(등록 클릭 없음). 공개 플래그(--publish)는 절대 넣지 않는다.
+        return ["-m", "studio.uploaders.naver_clip_uploader", "--spec", f.name, "--draft"]
     if channel == "youtube" and action == "create":
         cmd = ["-m", "youtube_uploader", "--video", str(spec["video"]), "--visibility", "private"]
         if spec.get("meta"):

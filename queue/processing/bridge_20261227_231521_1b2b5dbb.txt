@@ -1,0 +1,29 @@
+# route: claude
+# lane: side
+# title: hard_rule_guard 정밀화 + 네이버 클립 draft 완주 + 4채널 총점검
+
+# route: claude
+# notify: pickle
+# title: hard_rule_guard 정밀화(--draft/--dump-form/pytest 허용) + 네이버 클립 draft 실기 완주 + 4채널 총점검
+# nonce: 20261227-2316-guard-and-clip-finish
+주열님이 "왜 자꾸 멈추냐, 알아서 다 완료 목표로 끝내 달라"고 직접 지시하셨습니다.
+계속 멈춘 진짜 원인은 `tools/hard_rule_guard.py`가 `--draft`, `--dump-form`, `--dry-run`, `pytest`까지 문자열 매칭으로 통째로 차단했기 때문입니다.
+
+**아래 3단계를 한 번에 끝까지 완주하세요 (외부 공개 클릭은 계속 절대 금지!):**
+
+1) **`tools/hard_rule_guard.py` 정밀 수정 (공개 안전성은 100% 유지)**:
+   - 기존: `naver_clip_uploader` / `naver_blog_poster` / `youtube_uploader` 문자열만 있으면 무조건 차단.
+   - 수정: 명령에 **`--draft` / `--dump-form` / `--dry-run` / `--visibility private` / `pytest`** 중 하나가 있고, 동시에 **`--live` / `--public` / 공개 실행 플래그가 없을 때만** 통과! (공개 실행은 기존처럼 100% 차단!)
+   - 수정 후 문법 검사 + `pytest tests/test_naver_blog_ops.py tests/test_blogger_blog_ops.py tests/test_channel_ops.py` 통과 확인.
+
+2) **네이버 클립 `draft` 실제 임시저장 완주**:
+   - `python -m studio.uploaders.naver_clip_uploader --spec output/naver_clip/econ_v4_draft_spec.json --draft --no-drive` 실행 (필요 시 `--dump-form`으로 커버 셀렉터 확인·수정 후 재실행!).
+   - **`등록/게시` 버튼 클릭 절대 금지 — `임시저장`까지만!**
+   - 실제 `/web/draft/<id>` URL/ID와 `커버·제목·설명·카테고리` 성공 여부를 기록.
+
+3) **최종 4채널 한눈 요약 (5줄 이내)**:
+   - `blogger`: 기존 완주 (`CREATE 23.4s / UPDATE 20.0s / DELETE 14.9s / 잔존 0`)
+   - `naver_clip`: 방금 실기 결과 (`/web/draft/<id>` / 커버·설명·카테고리)
+   - `naver_blog`: `pytest` 통과 수 + `draft` 남은 1가지
+   - `youtube`: `pytest` / `dry_run` 상태 + 남은 1가지
+   - `hard_rule_guard`: 수정 파일·허용/차단 확인 결과

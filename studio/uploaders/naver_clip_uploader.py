@@ -57,7 +57,7 @@ MAX_SECONDS: float | None = None
 
 STEPS = ["login_check", "open_upload", "attach_video", "wait_upload", "fill_fields",
          "pick_cover", "attach_product", "review_or_publish"]
-MODES = ("login_check", "dry_run", "dump_form", "review", "publish", "qa")
+MODES = ("login_check", "dry_run", "dump_form", "review", "draft", "publish", "qa")
 REPORT_KEYS = ("mode", "status", "ok", "published", "finished_at", "url", "page", "selector_map", "found_elements",
                "missing_elements", "skipped_fields", "payload", "steps", "qa", "public_url", "cleanup",
                "screenshots", "dumps", "elapsed_s")
@@ -154,6 +154,8 @@ def resolve_mode(args) -> str:
         return "qa"
     if g("publish"):
         return "publish"
+    if g("draft"):
+        return "draft"
     if g("dump") and not (getattr(args, "spec", None) or getattr(args, "video", None)):
         return "login_check"          # --dump 단독 = 로그인 확인 + 현재 화면 덤프
     return "review"                   # --spec 만 → 검토 화면에서 멈춤
@@ -492,9 +494,13 @@ def _label_of(loc) -> str:
         return ""
 
 
-def safe_click(loc, *, allow_publish: bool = False) -> None:
-    """등록·임시저장·'다시 보지 않기' 류는 누르지 않는다. allow_publish 는 publish 모드의 `등록` 전용."""
+def safe_click(loc, *, allow_publish: bool = False, allow_draft: bool = False) -> None:
+    """등록·임시저장·'다시 보지 않기' 류는 누르지 않는다. allow_publish 는 publish 모드의 `등록` 전용,
+    allow_draft 는 draft 모드의 `임시저장` 전용(등록 버튼은 여전히 거부)."""
     label = _label_of(loc)
+    if allow_draft and re.search(r"임시\s*저장", label) and not re.search(r"등록|발행|게시", label):
+        loc.click()
+        return
     if is_forbidden_click(label) and not (allow_publish and re.search(r"등록", label)):
         raise ClipError(f"금지된 버튼 클릭 거부: {label[:40]!r}")
     loc.click()
@@ -942,7 +948,28 @@ def dump_form_flow(page, video: Path, spec_hint: dict, budget: Budget, rep: dict
     return True
 
 
-def review_flow(page, spec: dict, payload: dict, budget: Budget, rep: dict, step, publish: bool) -> bool:
+def click_draft(page, rep: dict) -> tuple[bool, dict]:
+    """draft 모드 전용: `임시저장` 만 누르고 /web/draft/<id> 로 이동하는지 확인한다. 등록 버튼은 건드리지 않는다."""
+    btn = find(page, "draft", rep)
+    if btn is None:
+        return False, {"selector_unknown": sels("draft")}
+    safe_click(btn, allow_draft=True)
+    page.wait_for_timeout(2500)
+    end = time.time() + 30
+    while time.time() < end:
+        m = re.search(r"/web/draft/([\w-]+)", page.url)
+        if m:
+            rep["draft_saved"], rep["draft_id"], rep["draft_url"] = True, m.group(1), page.url.split("?")[0]
+            rep["url"] = rep["draft_url"]
+            snap(page, "draft_saved", rep)
+            return True, {"clicked": "draft", "draft_id": m.group(1), "url": rep["draft_url"]}
+        page.wait_for_timeout(1000)
+    snap(page, "draft_no_url", rep)
+    return False, {"reason": "draft_url_not_reached", "url_now": page.url.split("?")[0]}
+
+
+def review_flow(page, spec: dict, payload: dict, budget: Budget, rep: dict, step, publish: bool,
+                draft: bool = False) -> bool:
     for name, fn in (("attach_video", lambda: attach_video(page, Path(spec["video"]), rep)),
                      ("wait_upload", lambda: wait_upload(page, budget))):
         budget.check(name)
@@ -953,6 +980,8 @@ def review_flow(page, spec: dict, payload: dict, budget: Budget, rep: dict, step
         return False
     snap(page, "review", rep)
     rep["review_screenshot"] = (rep.get("screenshots") or [None])[-1]
+    if draft:
+        return step("draft", click_draft(page, rep))
     if not publish:
         rep["stopped_at"] = "review"
         return True
@@ -1034,12 +1063,12 @@ def run_browser(mode: str, args, spec: dict | None, payload: dict | None, rep: d
                     snap(page, "open_upload_fail", rep)
                     return "fail"
                 else:
-                    ok = review_flow(page, spec, payload, t_budget, rep, step, mode == "publish")
+                    ok = review_flow(page, spec, payload, t_budget, rep, step, mode == "publish", mode == "draft")
             except Exception as e:  # noqa: BLE001  — 실패해도 아래 정리(취소)는 반드시 수행
                 err, ok = e, False
                 rep["reason"] = f"{type(e).__name__}: {str(e)[:200]}"
                 snap(page, "flow_error", rep)
-            if not rep.get("published"):                      # 등록 안 한 모든 경우 → 취소로 정리
+            if not rep.get("published") and not rep.get("draft_saved"):  # 등록·임시저장 안 한 모든 경우 → 취소로 정리
                 cl.update(cancel_form(page, rep))
                 if dialogs:
                     cl["browser_dialogs"] = dialogs
@@ -1060,7 +1089,8 @@ def run_browser(mode: str, args, spec: dict | None, payload: dict | None, rep: d
                 raise err
             if not ok:
                 return "fail"
-            return "dump_form_ok" if mode == "dump_form" else "review_ready" if mode == "review" else "published"
+            return ("dump_form_ok" if mode == "dump_form" else "review_ready" if mode == "review"
+                    else "draft_saved" if mode == "draft" else "published")
         finally:
             try:
                 ctx.close()
@@ -1078,7 +1108,7 @@ def run_mode(mode: str, args, spec: dict | None, payload: dict | None) -> dict:
                           "warnings": payload["warnings"], "video": Path(payload["video"]).name,
                           "size": payload.get("size"), "category": payload.get("category"),
                           "product": payload.get("product"), "product_link": payload.get("product_link")}
-    ok_status = {"login_ok", "dry_run_ok", "dump_form_ok", "review_ready", "published"}
+    ok_status = {"login_ok", "dry_run_ok", "dump_form_ok", "review_ready", "draft_saved", "published"}
     try:
         status = run_browser(mode, args, spec, payload, rep)
     except TimeoutError as e:
@@ -1122,6 +1152,7 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--dry-run", action="store_true", help="로그인·업로드 화면 요소 확인만")
     g.add_argument("--dump-form", action="store_true", help="파일을 골라 폼 DOM 을 단계별 덤프(게시·임시저장 안 함)")
     g.add_argument("--qa-only", action="store_true", help="4프레임·Whisper 검수만")
+    g.add_argument("--draft", action="store_true", help="폼을 채우고 `임시저장` 까지만(등록 클릭 금지)")
     g.add_argument("--publish", action="store_true", help="실제 `등록`(기본 꺼짐, publish_allowed 게이트)")
     return ap
 
