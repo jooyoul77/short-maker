@@ -34652,22 +34652,20 @@
     "qk_a4d44338eac592b1": {
       "name": "bridge_20261228_000708_5d89759d.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 2,
-      "lease": {
-        "owner": "joo:3344:2026-12-28T00:24:04",
-        "pid": 3344,
-        "acquired_at": "2026-12-28 00:29:52",
-        "expires_at": "2026-12-28 00:41:05",
-        "renewed_at": "2026-12-28 00:31:05"
-      },
+      "lease": null,
       "created_at": "2026-12-28 00:07:22",
-      "updated_at": "2026-12-28 00:29:52",
+      "updated_at": "2026-12-28 00:33:15",
       "pending_since": "2026-12-28 00:29:51",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "note": "manual close: ran 3x, lease-expiry loop broken by 08c65067",
+        "finished_at": "2026-12-28 00:33:15"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -35070,7 +35068,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-28 00:30:25"
+    "last_success_at": "2026-12-28 00:33:15"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
