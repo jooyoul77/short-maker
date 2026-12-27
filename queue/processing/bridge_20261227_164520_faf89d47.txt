@@ -1,0 +1,14 @@
+# route: claude
+# title: 텔레그램 7번째 LAB·테스트 방
+
+# route: claude
+# title: 텔레그램 7번째 토픽 'LAB·테스트'(TG_TOPIC_LAB) 생성 + 실험·테스트 라우팅 분리 # lane: side
+# nonce: 20261227-1646-tg-topic-lab
+사용자가 4번 방(PREVIEW)에 기능 테스트·실험 완료본이 섞이는 것을 정리하기 위해 **텔레그램 7번째 토픽 `LAB·테스트`**를 새로 만들어 분리하라고 요청했습니다.
+
+작업 (진행 중인 `a4f9fdc8`, `88c2421b` 및 `Prod` 쇼츠 코드는 건드리지 마세요):
+1) 기존 `TG_TOPIC_WARROOM`(166번)을 만든 방식 그대로 텔레그램 Bot API `createForumTopic`으로 **`LAB·테스트`** 7번째 토픽을 생성하고(이미 있으면 재사용), 받은 `message_thread_id`를 `studio/.env`에 `TG_TOPIC_LAB=<ID>`로 등록하세요.
+2) `tools/telegram_bridge.py` / 텔레그램 전송 헬퍼(`send_photo`·`send_text`·라우팅 테이블)에 `lab` / `LAB` 채널 키를 추가해, 앞으로 기능 테스트·엔진 비교·3D 실험·카탈로그 등은 `LAB·테스트` 토픽으로 가고 **4번 방(PREVIEW)은 실제 본 제작 대상 시안·음성 전용**으로 남게 연결하세요.
+3) 관련 단위 테스트(`tests/test_telegram_bridge.py` 등) 통과 확인 + 무창 브리지 재기동 후 새 **`LAB·테스트`** 토픽으로 테스트 1줄(`"LAB·테스트 방 개통 완료"`) 발송을 검증하세요.
+4) 완료 후 `새 토픽 ID`, `수정 파일`, `테스트 결과`, `개통 발송 성공 여부`를 6줄 이내로 보고해 주세요.
+
