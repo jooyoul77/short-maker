@@ -30646,19 +30646,46 @@
     "qk_6e19ba007b17cb31": {
       "name": "bridge_20261227_092658_6e2d4d23.txt",
       "kind": "task",
+      "state": "done",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-27 09:27:11",
+      "updated_at": "2026-12-27 09:39:24",
+      "pending_since": "2026-12-27 09:27:11",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": {
+        "rc": 0,
+        "seconds": 732,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261227-092712_claude_task_bridge_20261227_092658_6e2d4d23_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-27 09:39:24"
+      },
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_e78d18901ec08ef1": {
+      "name": "bridge_20261227_105533_3feebb81.txt",
+      "kind": "task",
       "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": {
         "owner": "joo:23584:2026-12-26T23:35:20",
         "pid": 23584,
-        "acquired_at": "2026-12-27 09:27:11",
-        "expires_at": "2026-12-27 09:37:11",
-        "renewed_at": "2026-12-27 09:27:11"
+        "acquired_at": "2026-12-27 10:55:39",
+        "expires_at": "2026-12-27 11:05:39",
+        "renewed_at": "2026-12-27 10:55:39"
       },
-      "created_at": "2026-12-27 09:27:11",
-      "updated_at": "2026-12-27 09:27:11",
-      "pending_since": "2026-12-27 09:27:11",
+      "created_at": "2026-12-27 10:55:38",
+      "updated_at": "2026-12-27 10:55:39",
+      "pending_since": "2026-12-27 10:55:38",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
@@ -30667,8 +30694,8 @@
     }
   },
   "counters": {
-    "consecutive_failures": 1,
-    "last_success_at": "2026-12-27 01:19:16"
+    "consecutive_failures": 0,
+    "last_success_at": "2026-12-27 09:39:24"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",

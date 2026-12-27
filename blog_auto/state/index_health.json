@@ -1,22 +1,35 @@
 {
   "schema": "blog_index_health_v1",
-  "updated_at": "2026-12-26T09:30:01+09:00",
-  "checked_at": "2026-12-26T09:30:01+09:00",
+  "updated_at": "2026-12-27T09:30:01+09:00",
+  "checked_at": "2026-12-27T09:30:01+09:00",
   "blog_id": "ohjooyoul",
   "mode": "safe",
   "mode_changed_at": "2026-12-14T02:30:00+09:00",
   "mode_reason": "bootstrap: 초기 안전모드(하루 1편·링크 0)",
   "manual_until": "",
   "counts": {
-    "indexed": 2,
-    "missing": 3,
+    "indexed": 1,
+    "missing": 4,
     "unknown": 0
   },
   "streak": {
-    "indexed_from_newest": 2,
-    "missing": 0
+    "indexed_from_newest": 0,
+    "missing": 1
   },
   "posts": [
+    {
+      "date": "2026-12-26",
+      "slot": "",
+      "title": "발 시려워서 보일러 올렸다가 난방비 폭탄? 책상 밑은 다리만 데우세요",
+      "log_no": "224531945507",
+      "url": "https://blog.naver.com/ohjooyoul/224531945507?fromRss=true&trackingCode=rss",
+      "query": "발 시려워서 보일러 올렸다가 난방비 폭탄? 책상 밑은 다리만 데우세요",
+      "verdict": "MISSING",
+      "reason": "not_in_page1",
+      "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
+      "html_len": 330215,
+      "checked_at": "2026-12-27T09:30:01+09:00"
+    },
     {
       "date": "2026-12-23",
       "slot": "blogger_s6088",
@@ -27,8 +40,8 @@
       "verdict": "INDEXED",
       "reason": "title_found",
       "evidence": "1페이지에서 제목 완전일치 발견",
-      "html_len": 339331,
-      "checked_at": "2026-12-26T09:30:01+09:00"
+      "html_len": 354517,
+      "checked_at": "2026-12-27T09:30:01+09:00"
     },
     {
       "date": "2026-12-22",
@@ -37,11 +50,11 @@
       "log_no": "224526309794",
       "url": "https://blog.naver.com/ohjooyoul/224526309794",
       "query": "베트남환율전망 어떻게 될까? 여행 전 환전 타이밍 주의점",
-      "verdict": "INDEXED",
-      "reason": "log_no_found",
-      "evidence": "1페이지에서 logNo 224526309794 발견",
-      "html_len": 386642,
-      "checked_at": "2026-12-26T09:30:01+09:00"
+      "verdict": "MISSING",
+      "reason": "not_in_page1",
+      "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
+      "html_len": 427640,
+      "checked_at": "2026-12-27T09:30:01+09:00"
     },
     {
       "date": "2026-12-20",
@@ -53,8 +66,8 @@
       "verdict": "MISSING",
       "reason": "not_in_page1",
       "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
-      "html_len": 568492,
-      "checked_at": "2026-12-26T09:30:01+09:00"
+      "html_len": 563116,
+      "checked_at": "2026-12-27T09:30:01+09:00"
     },
     {
       "date": "2026-12-17",
@@ -66,25 +79,12 @@
       "verdict": "MISSING",
       "reason": "not_in_page1",
       "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
-      "html_len": 357551,
-      "checked_at": "2026-12-26T09:30:01+09:00"
-    },
-    {
-      "date": "2026-12-17",
-      "slot": "naver_1030",
-      "title": "식당마스크 의무화 주의점 · 언제 착용해야 할까요?",
-      "log_no": "224520057724",
-      "url": "https://blog.naver.com/ohjooyoul/224520057724",
-      "query": "식당마스크 의무화 주의점 · 언제 착용해야 할까요?",
-      "verdict": "MISSING",
-      "reason": "not_in_page1",
-      "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
-      "html_len": 559218,
-      "checked_at": "2026-12-26T09:30:01+09:00"
+      "html_len": 378237,
+      "checked_at": "2026-12-27T09:30:01+09:00"
     }
   ],
   "summary": [
-    "최근 5편 중 노출 2 · 누락 3 · 미확인 0 → 안전모드 유지/적용 (missing=3)"
+    "최근 5편 중 노출 1 · 누락 4 · 미확인 0 → 안전모드 유지/적용 (missing=4)"
   ],
   "action_hint": "MISSING 2편 이상이면 안전모드 유지 / 최신 3편 연속 INDEXED 면 normal 복귀",
   "history": []

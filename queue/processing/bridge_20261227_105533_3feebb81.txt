@@ -1,0 +1,14 @@
+# route: claude
+# title: 위닉스 건조기 v4 1탭 버튼 재등록
+
+# route: claude
+# title: 위닉스 건조기 v4 텔레그램 1탭 버튼 재등록 # lane: side
+# nonce: 20261227-1055-winix-v4-rebutton
+사용자가 완성된 위닉스 건조기 v4(D:\shorts_preview\living_winix_dryer_v4.mp4)를 텔레그램 6번 방에서 1탭 확인 버튼으로 새로 받겠다고 선택했습니다.
+
+할 일 (실제 유튜브 업로드는 절대 실행하지 말고, 버튼 발송까지만):
+1) 기존 만료된 living_winix_dryer_v4 항목의 메타(제목/설명/고정댓글/리틀리 [35])와 D:\shorts_preview\living_winix_dryer_v4.mp4 파일 존재 여부를 확인합니다.
+2) 기존 규격(kind=livingpick_youtube)으로 새 pending 항목(24시간 TTL)을 등록합니다.
+3) 주의 3가지('3초 꾹'·'10분 단위' 설명서 미검증, STT '널면→넓으면' 2곳, 리뷰 사진 320px 카드형)를 요약 문구에 담아 텔레그램 6번 방에 1탭 확인 버튼을 1회 발송합니다.
+4) 끝나면 새 항목 id, 만료 시각, 텔레그램 발송 성공 여부(ok=True/False)를 8줄 이내로 보고해 주세요.
+
