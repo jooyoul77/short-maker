@@ -1,0 +1,16 @@
+# route: claude
+# lane: side
+# title: tg_pickle_direct를 [DONE] 정상 코드로 교체 수리
+
+# route: claude
+# notify: pickle
+# title: tg_pickle_direct.py를 [DONE] 정상 타이핑 코드와 동일 함수로 교체(완전 수리)
+# nonce: 20261227-2352-fix-pickle-direct-real
+주열님 스샷 증거(23:51): **PC 피클 창(`+ 메시지 보내기`)은 왼쪽에 활짝 열려 있었는데**, 텔레그램 `AI 편집국`의 `@피클 잘보임?`(23:47) · `@피클 전송됨?`(23:51) 둘 다 **실제로 피클 창에 안 들어왔습니다!**
+반면 **`worker.py`의 `[DONE]` 알림은 100% 매번 정확히 피클 창에 들어옵니다!**
+
+1) **`studio/worker.py`의 `[DONE]` 피클 전송 코드**와 **`tools/tg_pickle_direct.py`**를 나란히 비교!
+   - 창 찾기 / 포커스 / 입력 / Enter 전송 / 모니터 좌표 / `send_to_pickle` 호출 방식 차이를 정확히 찾아내세요.
+   - `tg_pickle_direct.py`가 **검증된 `[DONE]`과 100% 동일한 헬퍼 함수**를 호출하도록 수정!
+2) 단위 테스트 통과 + **`shorts-telegram-bridge` 재기동** 완료!
+3) **실제 확인용으로 `[TG_TEST] 텔레그램 직통 수리 완료 테스트` 1줄을 직접 전송해 보진 말고** (주열님이 바로 `@피클` 쳐 보실 거임!), 대신 수정한 **정확한 차이 1줄 + 재기동 PID**만 **3줄 이내** 간결 보고!
