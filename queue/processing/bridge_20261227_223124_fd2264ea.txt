@@ -1,0 +1,16 @@
+# route: claude
+# lane: side
+# title: 1호기 시안 검정 화면 진단·수정·재발송
+
+# route: claude
+# title: sian_20261227_gh_reverse_api contact_sheet.jpg 검정 화면 진단·수정 및 4번 방 재발송
+# nonce: 20261227-2233-fix-black-sian
+주열님이 "`🎬 검수 미리보기`에 온 시안이 검정색이야"라고 알려 주셨습니다.
+
+1) `D:\shorts_preview\sian_20261227_gh_reverse_api\contact_sheet.jpg`의 실제 평균 RGB 밝기·프레임별 픽셀 분산을 측정하세요.
+2) 콘솔 에러/ES module 로드 실패/`http.server` 미기동/배경 과다 암전 여부를 정확히 확인하세요.
+3) **수정 및 재캡처**:
+   - JS/로딩 오류면 원인 고친 뒤 로컬 `http.server`로 열고 충분히 대기(`document.fonts.ready` + 프레임 seek)해 재캡처.
+   - 오류는 아닌데 어두운 `polymatter` 배경이 밋밋하고 검어 보이면, **설치 명령어 타이핑 · HAR→API 화살표 흐름 · `apple jobs` 결과 카드**가 **또렷한 대비(밝은 카드/선명한 색 포인트)**로 보이게 다듬어 재캡처.
+4) 수정된 `contact_sheet_v2.jpg`의 평균 밝기가 정상인지 확인 후 **텔레그램 `🎬 검수 미리보기`(4번 방)** 재발송.
+5) 결과 **5줄 이내** 간결 보고 (`검정 원인 / 수정 내용 / v2 밝기 / 4번 방 재발송 ok`).
