@@ -1,0 +1,19 @@
+# route: claude
+# title: 자동 숨소리 제거(auto_debreath)
+
+# lane: side
+# route: claude
+# title: 자동 숨소리('하') 완전 제거 공통 필터(auto_debreath) 구축 + 깃허브5선 재적용→469번 방
+# nonce: 20261227-1708-auto-debreath-whisper
+사용자가 `voice_gh_hot5_sample.mp3`를 직접 듣고 `"둘째 옵스큐라 전·흔한 앞·넷째 앞에 '하' 숨소리가 들린다. 매번 일일이 들을 수도 없으니 숨소리를 자동으로 다 지워 주는 필터를 만들어라"`고 요청했습니다.
+
+왜 기존 방식(-45dB 단순 임계치)이 놓쳤나:
+- `VoxCPM2`가 줄 맨 앞·문장 사이에 내는 `'하'` 숨소리는 `-45dB`보다 크거나 짧게 튀어서 단순 볼륨 게이트를 통과합니다.
+
+작업 (진행 중인 `0c4d2f31`, `59fcb13b`, `a3bd5cae`, `da3755a7` 및 Prod 코드는 건드리지 마세요):
+1) `Test/audio_utils/auto_debreath.py` (공통 재사용 모듈 + 단위 테스트) 작성:
+   - `faster-whisper` `word_timestamps=True`로 **실제 발화 단어 구간**만 추출하고, 단어 사이 간격이 `>= 180ms`인 비단어 구간 + 맨 앞(`0.00 ~ 첫 단어 - 30ms`) + 맨 뒤(`끝 단어 + 50ms ~ 끝`)를 **모두 -inf(완전 무음) 처리** (앞뒤 `25ms` 보호·`15ms` 부드러운 페이드).
+   - **추가**: 단어 인식 자체에 짧은 무성 마찰음(`하`/`흐`) 고에너지 저주파 숨이 붙는 경우, 무음화 전후 **스펙트럼/에너지 비교**로 줄 앞 `0~450ms` 구간의 약한 숨(발화 피크 대비 `-16dB` 이하)을 추가로 제거해 리포트 JSON(`removed_count`, `removed_sec`, `segments`)에 남기세요.
+2) `D:\shorts_preview\gh_hot5_voice_sample_20261227\voice_gh_hot5_sample.mp3`(또는 원본 wav)에 새 `auto_debreath.py`를 적용해 **`voice_gh_hot5_sample_clean.mp3`**를 만들고, 제거된 구간 수/초수(특히 줄 시작·`둘째 옵스큐라`·`흔한`·`넷째` 앞 포함 여부)를 검증하세요.
+3) `voice_gh_hot5_sample_clean.mp3` + 리포트 요약을 **`LAB·테스트`(토픽 `469`)**로 발송하고, `수정/생성 파일`, `제거 구간 수·총 초수`, `4곳('둘째'·'흔한'·'넷째'·시작) 정리 여부`, `469번 방 발송 결과`를 7줄 이내로 보고해 주세요.
+

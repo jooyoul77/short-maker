@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>[시안 v3] CNN 라이브 9:16 · 인물1+건물1+데이터 흐름 풀스크린 · 음성 57.92초 싱크</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#0b0d12;color:#fff;font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;height:100%;overflow:hidden}
+#wrap{position:fixed;inset:0 0 64px 0;display:flex;align-items:center;justify-content:center}
+body.cap #wrap{inset:0}
+#stage{width:1080px;height:1920px;position:relative;overflow:hidden;transform-origin:center center;flex:none;background:#050913}
+.abs{position:absolute}
+#bg{inset:-40px;background-size:cover;background-position:center;filter:blur(10px) brightness(.38) saturate(1.1);will-change:transform}
+#shade{inset:0;background:linear-gradient(#050913cc 0%,#0a163355 30%,#0a1633dd 60%,#050913 100%)}
+#dots{inset:0;background-image:radial-gradient(rgba(120,170,255,.18) 2px,transparent 2.5px);background-size:54px 54px;opacity:.5}
+#flow{left:0;right:0;top:0;height:2600px;opacity:0;font:700 34px/58px Consolas,monospace;color:#4f86ff;display:flex;justify-content:space-around;pointer-events:none;mix-blend-mode:screen}
+#flow div{opacity:.16;white-space:pre;text-align:center}
+#flow div:nth-child(even){color:#ff5a5a;opacity:.12}
+#sweep{top:0;bottom:0;width:340px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.06),transparent)}
+#top{left:0;right:0;top:0;height:150px;background:linear-gradient(#000d,#0000)}
+.live{left:40px;top:44px;background:#cc0000;font-weight:900;font-size:46px;letter-spacing:2px;padding:6px 22px;border-radius:6px;display:flex;align-items:center;gap:14px}
+.live i{width:20px;height:20px;border-radius:50%;background:#fff;display:block}
+.brand{right:40px;top:50px;font-size:34px;font-weight:800;opacity:.9}
+.tc{left:40px;top:122px;font-size:26px;opacity:.75;font-variant-numeric:tabular-nums}
+/* PIP 실사진 */
+#pip{left:40px;top:175px;width:1000px;height:520px;border:6px solid #cc0000;border-radius:14px;overflow:hidden;background:#000;box-shadow:0 10px 40px #000a}
+#pipimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;will-change:transform}
+#pip .shine{position:absolute;inset:0;background:linear-gradient(180deg,#0000 55%,#000b 100%)}
+#pip .loc{position:absolute;left:0;bottom:0;background:#cc0000;font-weight:900;font-size:30px;padding:6px 22px}
+#pip .cap{position:absolute;left:0;bottom:46px;font-size:30px;font-weight:800;padding:4px 22px;text-shadow:0 2px 8px #000}
+#pip .cr{position:absolute;right:12px;bottom:8px;font-size:17px;opacity:.85;text-shadow:0 1px 4px #000}
+#pip .arch{position:absolute;right:14px;top:12px;background:#000a;border:2px solid #fff6;font-size:22px;padding:3px 12px;border-radius:6px}
+#main{left:40px;right:40px;top:712px;height:640px}
+#l3{left:0;right:0;top:1362px;height:230px}
+#l3 .tag{position:absolute;left:40px;top:0;background:#cc0000;font-size:34px;font-weight:900;padding:4px 26px}
+#l3 .h{position:absolute;left:40px;right:40px;top:50px;height:100px;background:#fff;color:#0a0a0a;font-size:54px;font-weight:900;padding:0 28px;display:flex;align-items:center;white-space:nowrap;overflow:hidden}
+#l3 .s{position:absolute;left:40px;right:40px;top:150px;height:70px;background:#0b2a6e;font-size:32px;padding:0 28px;display:flex;align-items:center;white-space:nowrap;overflow:hidden}
+#score{left:40px;right:40px;top:1602px;height:88px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.chip{background:#0d1b3dcc;border:2px solid #2c4a8f;border-radius:10px;padding:6px 12px;position:relative;overflow:hidden}
+.chip b{display:block;font-size:34px;font-variant-numeric:tabular-nums}
+.chip span{font-size:19px;opacity:.8}
+.chip.on{border-color:#ff3b3b;background:#2a1020dd}
+.chip .bar{position:absolute;left:0;bottom:0;height:5px;background:#ff3b3b}
+#sub{left:40px;right:40px;top:1702px;height:84px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:52px;font-weight:900;text-shadow:0 3px 0 #000,0 0 14px #000;background:#000a;border-radius:10px;white-space:nowrap}
+#src{left:40px;right:40px;top:1794px;font-size:19px;opacity:.8;height:26px;overflow:hidden;white-space:nowrap}
+#tick{left:0;right:0;bottom:0;height:96px;background:#cc0000;display:flex;align-items:center;overflow:hidden}
+#tick .lab{flex:none;background:#fff;color:#c00;font-weight:900;font-size:36px;padding:0 26px;height:100%;display:flex;align-items:center;z-index:2}
+#tick .tr{white-space:nowrap;font-size:38px;font-weight:700;will-change:transform}
+#crt{inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 2px,transparent 2px 5px);mix-blend-mode:multiply;opacity:0}
+#wipe{top:0;bottom:0;width:90px;background:#cc0000;display:none}
+#start{inset:0;background:#000c;display:flex;align-items:center;justify-content:center;font-size:64px;font-weight:900;cursor:pointer;z-index:9;text-align:center;line-height:1.4}
+body.cap #start{display:none}
+#ctl{position:fixed;left:0;right:0;bottom:0;height:64px;background:#10131b;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:14px}
+body.cap #ctl{display:none}
+#ctl button{background:#222a3d;color:#fff;border:1px solid #3a4666;border-radius:6px;padding:6px 10px;cursor:pointer;font-size:14px}
+#ctl button.act{background:#cc0000;border-color:#f55}
+#ctl input[type=range]{flex:1}
+#tl{min-width:110px;font-variant-numeric:tabular-nums}
+</style></head>
+<body>
+<div id="wrap"><div id="stage">
+ <div id="bg" class="abs"></div><div id="shade" class="abs"></div>
+ <div id="dots" class="abs"></div><div id="flow" class="abs"></div><div id="sweep" class="abs"></div>
+ <div id="top" class="abs"></div>
+ <div class="abs live"><i id="ldot"></i>LIVE · 속보</div>
+ <div class="abs brand">숫자로 읽는 세상</div>
+ <div class="abs tc" id="tc"></div>
+ <div class="abs" id="pip"><img id="pipimg" alt=""><div class="shine"></div><div class="arch">자료화면</div><div class="cap" id="pcap"></div><div class="loc" id="ploc"></div><div class="cr" id="pcr"></div></div>
+ <div class="abs" id="main"></div>
+ <div class="abs" id="l3"><div class="tag" id="l3t"></div><div class="h" id="l3h"></div><div class="s" id="l3s"></div></div>
+ <div class="abs" id="score"></div>
+ <div class="abs" id="sub"></div>
+ <div class="abs" id="src"></div>
+ <div class="abs" id="tick"><div class="lab">LIVE 시황</div><div class="tr" id="tr"></div></div>
+ <div class="abs" id="crt"></div><div class="abs" id="wipe"></div>
+ <div class="abs" id="start">▶ 눌러서 재생<br><span style="font-size:36px;font-weight:600;opacity:.8">확정 음성 57.92초 · 음성 타임라인 싱크</span></div>
+</div></div>
+<audio id="au" src="voice_sian_clean.mp3" preload="auto"></audio>
+<div id="ctl"><button id="pp">▶</button><span id="tl">0.0 / 57.9</span><input id="rg" type="range" min="0" max="57.92" step="0.01" value="0"><span id="cuts"></span><button id="spd">1x</button></div>
+<script>
+const W=1080, DUR=57.92;
+const SC=[0,8.5,18.9,28.3,37.1,46.9,57.92];   // 확정 음성 컷 경계(초)
+const C=(v,a,b)=>Math.min(b,Math.max(a,v));
+const P=(t,a,b)=>C((t-a)/(b-a),0,1);
+const E=x=>1-Math.pow(1-x,3);
+const f1=v=>v.toFixed(1), f2=v=>v.toFixed(2), f0=v=>Math.round(v);
+const $=id=>document.getElementById(id);
+const SUBS=[[0, 2.2, "성장률은 3.1%에서"], [2.2, 4.2, "0.8%로 꺾였는데"], [4.2, 6.59, "1월 금리 인상 확률은"], [6.59, 8.39, "85%라는 겁니다"], [8.92, 10.95, "애틀랜타 연은 추정치인데요"], [10.95, 12.83, "12월 1일 3.1%였던"], [12.83, 14.57, "4분기 전망이 23일엔"], [14.57, 16.6, "0.8%까지 내려온 겁니다"], [16.6, 18.63, "다만 공식 통계는 아니에요"], [19.28, 20.73, "문제는 물가인데요"], [20.73, 22.83, "11월 PCE는 3.8%"], [22.83, 24.93, "근원은 3.4%로 보도돼"], [24.93, 27.51, "연준이 금리를 쉽게 못 내리는"], [27.51, 27.99, "겁니다"], [28.7, 30.64, "10년물 금리는 23일"], [30.64, 32.42, "5.03%까지 올랐고"], [32.42, 34.19, "오라클 CDS도 역대"], [34.19, 36.62, "최고권이라 신용 부담이 커진"], [36.62, 37.1, "겁니다"], [37.46, 39.33, "연준은 12월에 올려"], [39.33, 41.53, "4.00~4.25%인데요"], [41.53, 44.25, "시장은 1월 0.25%p 추가"], [44.25, 46.79, "인상 확률을 85%로 봅니다"], [47.34, 49.53, "한국 기준금리는 3.25%라"], [49.53, 51.87, "미국 금리가 더 오르면 환율과"], [51.87, 54.21, "대출 금리 부담이 같이 커지게"], [54.21, 56.26, "된 겁니다. 출처는 설명란"], [56.26, 57.9, "투자 권유는 아닙니다"]];
+
+/* ---- 검증 팩트 (verified_facts.json 기준) ----
+   포함: GDPNow 3.1(12/1)→0.8(12/23) · 85%(CME FedWatch 12/23 시점값) · 10년물 5.03(12/23, 12/18 4.98, 12/22 5.02 보도) · 4.00~4.25% · 韓 3.25% · 금리차 1.00%p(상단)
+   제외(그래픽 미표기): PCE 3.8%·근원 3.4%(원문 미확인) · 오라클 CDS 수치 · GDPNow 중간 경로값 · 1.25%p */
+const F={gdp0:3.1,gdp1:0.8,hike:85,y10:5.03,gap:1.00,kr:3.25,us:4.25};
+
+const PH=[
+ {f:'assets/s1.jpg',pos:'50% 55%',loc:'WASHINGTON, D.C.',cap:'美 연방준비제도 본부 (Eccles Building)',cr:'사진: Federal Reserve · Public domain'},null,null,null,
+ {f:'assets/s5.jpg',pos:'50% 22%',loc:'FOMC · 금리 결정',cap:'연준 의장 기자회견 (과거 자료화면)',cr:'사진: Federal Reserve · Public domain'},null];
+const CUTS=[
+ {tag:'속보',h:'美 성장률 추정치 급락',s:'GDPNow 4분기 · 12/1 → 12/23',src:'Atlanta Fed GDPNow(공식 GDP 아님·모델 추정치) · CME FedWatch 12/23 기준 시점값',chip:0},
+ {tag:'속보',h:'GDPNow 3.1% → 0.8%',s:'애틀랜타 연은 추정치 · 공식 통계 아님',src:'Atlanta Fed GDPNow · 12/1 · 12/23 기준(중간 경로는 미표기)',chip:0},
+ {tag:'분석',h:'물가가 금리 인하의 발목',s:'물가 부담 → 연준, 금리 쉽게 못 내린다',src:'BEA 11월 개인소득·지출(12/23): PCE 3.8% · 근원 3.4% 전년比',chip:-1},
+ {tag:'속보',h:'美 10년물 5%대',s:'12/23 기준 약 5.03% · 신용 부담 확대',src:'미 재무부 Daily Par Yield Curve 10년물 · 12/18 4.98 · 12/21 5.02 · 12/22 5.02 · 12/23 5.03 · 12/24 5.04',chip:2},
+ {tag:'분석',h:'1월 인상 확률 85%',s:'연준 12/9 인상 · 정책금리 4.00~4.25%',src:'CME FedWatch(보도, 12/23 기준) · 시점값 · FOMC 12/9',chip:1},
+ {tag:'정리',h:'한미 금리차 1.00%p',s:'상단 기준 · 美 4.25% − 韓 3.25%',src:'FOMC 12/9 · 한은 3.25%(간접 확인) · 출처는 설명란 · 투자 권유 아님',chip:3}];
+const TICK=['GDPNow 3.1% → 0.8% (애틀랜타 연은 추정치)','1월 금리 인상 확률 85% (CME FedWatch 12/23 기준)','美 10년물 약 5.03% (12/23 기준)','한미 금리차 1.00%p (상단 기준)','투자 권유 아님 · 출처는 설명란'];
+$('tr').textContent=TICK.join('     ●     ')+'     ●     '+TICK.join('     ●     ');
+
+const T=(x,y,s,txt,o={})=>`<text x="${x}" y="${y}" font-size="${s}" fill="${o.c||'#fff'}" text-anchor="${o.a||'start'}" font-weight="${o.w||700}" opacity="${o.o??1}" style="font-variant-numeric:tabular-nums">${txt}</text>`;
+const svg=(h,w=1000,hh=640)=>`<svg viewBox="0 0 ${w} ${hh}" width="${w}" height="${hh}" style="display:block;margin:0 auto">${h}</svg>`;
+const panel=(x,y,w,h,r=18,fill='#0b1530e6',st='#2c4a8f')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${st}" stroke-width="3"/>`;
+const call=(x,y,w,txt,a,col='#cc0000')=>a<=0?'':`<g opacity="${a}" transform="translate(0,${(1-a)*20})">${panel(x,y,w,64,10,col,'#fff')}${T(x+w/2,y+44,32,txt,{a:'middle',w:900})}</g>`;
+
+/* ---- 컷1 0~8.5 : 숫자 카운터 + 진행 링 (음성: 3.1 @1.4 · 0.8 @2.7 · 85 @6.7) ---- */
+function s1(t){
+ const p=E(P(t,1.3,3.7)), v=F.gdp0-(F.gdp0-F.gdp1)*p, r=E(P(t,6.0,7.6)), h=F.hike*r;
+ const dx0=70,dx1=400,xv=dx0+(dx1-dx0)*p, c=2*Math.PI*105;
+ return svg(`${panel(0,0,1000,640)}<line x1="500" x2="500" y1="40" y2="600" stroke="#2c4a8f" stroke-width="3"/>
+  ${T(245,66,32,'GDPNow 4분기 추정치',{a:'middle',w:800,c:'#9fb6ff'})}
+  ${T(245,226,150,f1(v)+'<tspan font-size="70">%</tspan>',{a:'middle',c:v<2?'#ff5a5a':'#ffd34d',w:900})}
+  <line x1="${dx0}" x2="${dx1}" y1="330" y2="330" stroke="#2c4a8f" stroke-width="10" stroke-linecap="round"/>
+  <line x1="${dx0}" x2="${xv}" y1="330" y2="330" stroke="#ff5a5a" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="${dx0}" cy="330" r="15" fill="#ffd34d"/><circle cx="${xv}" cy="330" r="22" fill="#ff5a5a" stroke="#fff" stroke-width="4"/><circle cx="${dx1}" cy="330" r="15" fill="none" stroke="#ff5a5a" stroke-width="4"/>
+  ${T(dx0,296,32,'3.1%',{a:'middle',c:'#ffd34d'})}${T(dx1,296,32,'0.8%',{a:'middle',c:'#ff5a5a'})}${T(dx0,392,24,'12/1',{a:'middle',o:.8})}${T(dx1,392,24,'12/23',{a:'middle',o:.8})}
+  ${call(40,450,410,'성장 추정치 ↓',E(P(t,3.6,4.4)))}
+  ${T(750,66,32,'1월 금리 인상 확률',{a:'middle',w:800,c:'#9fb6ff'})}
+  <g transform="translate(750,270)"><circle r="105" fill="none" stroke="#1a2748" stroke-width="30"/><circle r="105" fill="none" stroke="#ffd34d" stroke-width="30" stroke-linecap="round" stroke-dasharray="${c*h/100} ${c}" transform="rotate(-90)"/>
+  ${T(0,28,84,f0(h)+'<tspan font-size="40">%</tspan>',{a:'middle',w:900,c:'#ffd34d'})}</g>
+  ${T(750,430,26,'CME FedWatch · 12/23 기준 시점값',{a:'middle',o:.75,w:500})}
+  ${call(545,450,410,'인상 확률 ↑',E(P(t,7.2,7.9)),'#b8860b')}`);
+}
+/* ---- 컷2 8.5~18.9 : 풀스크린 라이브 라인 (3.1 @11.8 · 0.8 @14.7 · 공식 통계 아님 @17) ---- */
+const HH=1190, svgH=h=>svg(h,1000,HH), panH=()=>panel(0,0,1000,HH);
+function s2(t){
+ const X0=130,X1=900,Y0=900,Y1=330,mx=3.5; const ys=v=>Y0-(Y0-Y1)*v/mx;
+ const a=E(P(t,11.2,12.2)), l=E(P(t,13.6,15.2)), x=X0+(X1-X0)*l, v=F.gdp0+(F.gdp1-F.gdp0)*l;
+ let g='';for(let k=0;k<=3;k++)g+=`<line x1="${X0}" x2="${X1}" y1="${ys(k)}" y2="${ys(k)}" stroke="#223463" stroke-width="2"/>${T(X0-16,ys(k)+9,26,k+'%',{a:'end',o:.7,w:500})}`;
+ const cur=t<11.2?null:v, wob=l>0&&l<1?Math.sin(t*22)*5:0;
+ return svgH(`${panH()}${T(500,80,44,'GDPNow 4분기 전망 (애틀랜타 연은)',{a:'middle',w:900})}
+  ${T(500,300,230,cur===null?'3.1<tspan font-size="100">%</tspan>':f1(cur)+'<tspan font-size="100">%</tspan>',{a:'middle',c:(cur??3.1)<2?'#ff5a5a':'#ffd34d',w:900,o:cur===null?.25:1})}${g}
+  <path d="M${X0} ${ys(F.gdp0)}L${x} ${ys(v)}L${x} ${Y0}L${X0} ${Y0}Z" fill="rgba(255,90,90,.18)" opacity="${a}"/>
+  <path d="M${X0} ${ys(F.gdp0)}L${x} ${ys(v)+wob}" stroke="#ff5a5a" stroke-width="14" stroke-linecap="round" fill="none" opacity="${a}"/>
+  <g opacity="${a}"><circle cx="${X0}" cy="${ys(F.gdp0)}" r="${14+8*a}" fill="#ffd34d" stroke="#0b1530" stroke-width="4"/>${T(X0+34,ys(F.gdp0)-30,50,'3.1%',{c:'#ffd34d',w:900})}</g>
+  ${l>0?`<circle cx="${x}" cy="${ys(v)+wob}" r="${20+4*Math.sin(t*8)}" fill="#ff5a5a" stroke="#fff" stroke-width="5"/>`:''}
+  ${l>.98?T(x-10,ys(v)+84,64,'0.8%',{a:'middle',c:'#ff5a5a',w:900}):''}
+  ${T(X0,Y0+56,28,'12/1',{a:'middle',o:.85})}${T(X1,Y0+56,28,'12/23',{a:'middle',o:.85})}
+  ${l>.98?`<g opacity="${E(P(t,15.4,16.2))}">${T(500,1010,40,'▼ 2.3%p 하락 (추정치)',{a:'middle',c:'#ff5a5a',w:900})}</g>`:''}
+  ${call(150,1076,700,'공식 통계 아님 · 모델 추정치',E(P(t,16.8,17.6)))}`);
+}
+/* ---- 컷3 18.9~28.3 : 풀스크린 저울 + 흐름 화살표 (수치 미표기: PCE·근원 수치는 원문 미확인) ---- */
+function s3(t){
+ const tilt=-2+12*E(P(t,20.6,27.0)); const a=E(P(t,19.4,20.2));
+ const st=['물가 부담','연준 동결 압력','인하 지연'], at=[22.0,24.4,26.0];
+ const flow=st.map((q,i)=>{const o=E(P(t,at[i],at[i]+.6));const dy=(t*60)%30;return `<g opacity="${o}" transform="translate(${50+i*300},0)">${panel(0,860,260,100,14,i==2?'#cc0000':'#7a1a1a','#fff')}${T(130,925,32,q,{a:'middle',w:900})}${i<2?T(280,925,52,'→',{a:'middle',o:.9}):''}</g>`}).join('');
+ return svgH(`${panH()}${T(500,86,52,'물가 vs 금리 인하',{a:'middle',w:900})}
+  <g opacity="${a}" transform="translate(500,520)"><path d="M0 0L-80 280L80 280Z" fill="#33508f"/>
+   <g transform="rotate(${tilt})"><rect x="-440" y="-18" width="880" height="36" rx="18" fill="#fff"/>
+    <g transform="translate(-340,-18)"><rect x="-150" y="-180" width="300" height="180" rx="16" fill="#1a3a7a" stroke="#6aa0ff" stroke-width="5"/>${T(0,-96,44,'성장 둔화',{a:'middle',w:900})}${T(0,-40,30,'금리 인하 압력',{a:'middle',o:.85,w:500})}</g>
+    <g transform="translate(340,-18)"><rect x="-150" y="-180" width="300" height="180" rx="16" fill="#7a1a1a" stroke="#ff5a5a" stroke-width="5"/>${T(0,-96,44,'물가 부담',{a:'middle',w:900})}${T(0,-40,30,'PCE 발표',{a:'middle',o:.85,w:500})}</g></g></g>
+  ${flow}
+  ${call(100,1030,800,'연준, 금리를 쉽게 못 내린다',E(P(t,25.8,26.8)))}
+  ${T(500,1150,24,'PCE 11월 3.8% · 근원 3.4% (전년比, BEA 12/23 발표)',{a:'middle',o:.6,w:500})}`);
+}
+/* ---- 컷4 28.3~37.1 : 풀스크린 카운터 + 1포인트 라인 + CRT (5.03 @30.9) ---- */
+function s4(t){
+ const p=E(P(t,29.3,31.7)), v=4+(F.y10-4)*p, bx=70,bw=860,by=420,sc=6,mk=bx+bw*5/sc, pulse=.5+.5*Math.sin(t*5);
+ const X0=150,X1=850,Y0=1000,Y1=760, mn=4.96,mx=5.07, ys=q=>Y0-(Y0-Y1)*(q-mn)/(mx-mn);
+ const pts=[[0,4.98,'12/18'],[.25,5.02,'12/21'],[.5,5.02,'12/22'],[.75,5.03,'12/23'],[1,5.04,'12/24']]; const lp=E(P(t,32.0,34.2));
+ let d='',dots='';pts.forEach(([u,q,l],i)=>{const x=X0+(X1-X0)*u;if(lp>=u-.001){d+=(d?'L':'M')+x+' '+ys(q);dots+=`<circle cx="${x}" cy="${ys(q)}" r="13" fill="${i==4?'#ff5a5a':'#fff'}"/>${T(x,ys(q)-28,32,f2(q)+'%',{a:'middle',c:i==4?'#ff5a5a':'#fff'})}`}});
+ return svgH(`${panH()}${T(500,80,46,'美 10년물 국채금리',{a:'middle',o:.9,w:800})}
+  ${T(500,330,250,f2(v)+'<tspan font-size="96">%</tspan>',{a:'middle',c:v>=5?'#ff5a5a':'#fff',w:900})}
+  <rect x="${bx}" y="${by}" width="${bw}" height="46" rx="23" fill="#1a2748"/><rect x="${bx}" y="${by}" width="${bw*v/sc}" height="46" rx="23" fill="${v>=5?'#ff5a5a':'#6aa0ff'}"/>
+  <line x1="${mk}" x2="${mk}" y1="${by-18}" y2="${by+64}" stroke="#fff" stroke-width="5" stroke-dasharray="8 6"/>${T(mk,by+108,30,'5.00%',{a:'middle'})}
+  <circle cx="${bx+bw*v/sc}" cy="${by+23}" r="${14+7*pulse}" fill="#fff" opacity=".9"/>
+  ${T(500,600,34,'12/23 5.03% · 12/24 최신 5.04%',{a:'middle',c:'#ffd34d',w:600})}
+  <line x1="${X0}" x2="${X1}" y1="${Y0}" y2="${Y0}" stroke="#223463" stroke-width="2"/>
+  <path d="${d}" fill="none" stroke="#ff5a5a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>${dots}
+  ${pts.map(([u,q,l])=>T(X0+(X1-X0)*u,Y0+48,26,l,{a:'middle',o:.8})).join('')}
+  ${T(500,Y0+80,22,'미 재무부 Daily Par Yield Curve 10년물 · 12/24 5.04% 최신',{a:'middle',o:.6,w:500})}
+  ${call(150,1110,700,'오라클 CDS 역대 최고권 (보도)',E(P(t,32.6,33.6)))}`);
+}
+/* ---- 컷5 37.1~46.9 : 정책금리 밴드 + 스피도미터 85% (4.00~4.25 @39.3 · 85 @45.1) ---- */
+function s5(t){
+ const b=E(P(t,38.6,40.2)), g=E(P(t,41.7,45.6)), v=F.hike*g, cx=500,cy=470,R=250;
+ const ang=a=>Math.PI*(1-a/100), pt=(a,r)=>[cx+r*Math.cos(ang(a)),cy-r*Math.sin(ang(a))];
+ const arc=(a0,a1,r,col,w)=>{const[x0,y0]=pt(a0,r),[x1,y1]=pt(a1,r);return`<path d="M${x0} ${y0} A${r} ${r} 0 0 1 ${x1} ${y1}" stroke="${col}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`};
+ let tk='';for(let i=0;i<=100;i+=20){const[x0,y0]=pt(i,R+10),[x1,y1]=pt(i,R-16),[tx,ty]=pt(i,R+44);tk+=`<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="#7d93c8" stroke-width="4"/>${T(tx,ty+9,24,i,{a:'middle',o:.8})}`}
+ const [nx,ny]=pt(v,R-50), col=v>66?'#ff5a5a':v>33?'#ffd34d':'#5ad18f';
+ const bx0=140,bx1=860, sx=q=>bx0+(bx1-bx0)*(q-3.5)/1.0;
+ return svg(`${panel(0,0,1000,640)}${T(500,42,30,'美 정책금리 (12/9 인상)',{a:'middle',w:800,c:'#9fb6ff'})}
+  <rect x="${bx0}" y="112" width="${bx1-bx0}" height="26" rx="13" fill="#1a2748"/>
+  <rect x="${sx(4.0)}" y="112" width="${(sx(4.25)-sx(4.0))*b}" height="26" rx="13" fill="#4f86ff"/>
+  ${T(sx(3.5),170,22,'3.50%',{a:'middle',o:.7})}${T(sx(4.5),170,22,'4.50%',{a:'middle',o:.7})}
+  ${b>.3?T(sx(4.125),98,44,'4.00~4.25%',{a:'middle',w:900,c:'#9fc0ff',o:b}):''}
+  ${arc(0,100,R,'#1a2748',40)}${arc(0,Math.max(.01,v),R,col,40)}${tk}
+  <line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="#fff" stroke-width="11" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="26" fill="#cc0000" stroke="#fff" stroke-width="6"/>
+  ${T(cx,cy+100,100,f0(v)+'<tspan font-size="48">%</tspan>',{a:'middle',c:col,w:900})}
+  ${T(cx,cy+142,26,'1월 0.25%p 추가 인상 확률 · CME FedWatch 12/23 기준',{a:'middle',o:.8,w:500})}`);
+}
+/* ---- 컷6 46.9~57.92 : 풀스크린 금리차 덤벨 + 흐름 + 출처 (3.25 @48.8 · 환율 @52.2 · 대출 @52.6 · 출처 @54.5) ---- */
+function s6(t){
+ const bx=250,bw=640,sc=5, kr=F.kr*E(P(t,47.6,49.3)), us=F.us*E(P(t,47.4,48.8)), gp=E(P(t,49.4,50.6)), x=v=>bx+bw*v/sc;
+ const st=[['美 금리 ↑','#1a3a7a'],['환율 부담','#7a1a1a'],['대출 금리 부담','#cc0000']], at=[50.6,52.1,52.5];
+ const flow=st.map((q,i)=>{const o=E(P(t,at[i],at[i]+.6));return `<g opacity="${o}">${panel(200,640+i*150,600,100,16,q[1],'#fff')}${T(500,706+i*150,42,q[0],{a:'middle',w:900})}${i<2?T(500,766+i*150+((t*40)%14),50,'↓',{a:'middle',o:.9}):''}</g>`}).join('');
+ return svgH(`${panH()}${T(500,76,44,'정책금리 (상단 기준)',{a:'middle',w:900})}
+  ${T(30,225,40,'美 연준',{w:800})}<rect x="${bx}" y="150" width="${bw}" height="110" rx="14" fill="#1a2748"/><rect x="${bx}" y="150" width="${bw*us/sc}" height="110" rx="14" fill="#4f86ff"/>${T(x(us)-14,228,60,f2(us)+'%',{a:'end',w:900})}
+  ${T(30,405,40,'韓 한은',{w:800})}<rect x="${bx}" y="330" width="${bw}" height="110" rx="14" fill="#1a2748"/><rect x="${bx}" y="330" width="${bw*kr/sc}" height="110" rx="14" fill="#9aa8c9"/>${T(x(kr)-14,408,60,f2(kr)+'%',{a:'end',w:900})}
+  <g opacity="${gp}"><line x1="${x(3.25)}" x2="${x(3.25)}" y1="130" y2="460" stroke="#fff" stroke-width="4" stroke-dasharray="8 6"/><line x1="${x(4.25)}" x2="${x(4.25)}" y1="130" y2="460" stroke="#fff" stroke-width="4" stroke-dasharray="8 6"/>
+   <rect x="${x(3.25)}" y="262" width="${x(4.25)-x(3.25)}" height="66" fill="#ff5a5a" opacity=".95"/>${T((x(3.25)+x(4.25))/2,310,40,'GAP',{a:'middle',w:900})}</g>
+  <g opacity="${gp}">${T(500,560,120,f2(F.gap)+'<tspan font-size="48">%p</tspan>',{a:'middle',c:'#ff5a5a',w:900})}</g>
+  ${flow}
+  ${T(500,1100,26,'미국 금리가 더 오르면 환율·대출금리 부담이 커질 수 있다 (가능성)',{a:'middle',o:.8,w:500})}
+  ${call(150,1112,700,'출처는 설명란 · 투자 권유 아님',E(P(t,54.5,55.4)),'#0b2a6e')}`);
+}
+(()=>{const col=['3.1 0.8 85 5.03 1.00 4.25 3.25 ▲ ▼ ','▼ 0.8 4.00 5.03 ▲ 85 3.1 1.00 ','85 ▲ 3.25 0.8 ▼ 5.03 4.25 3.1 ','1.00 ▼ 4.00 85 3.1 ▲ 0.8 5.03 '];
+ $('flow').innerHTML=[0,1,2,3,4,5].map(i=>`<div>${Array.from({length:44},(_,k)=>col[(i+k)%4].split(' ')[(k*3+i)%8]||'').join('\n')}</div>`).join('')})();
+const FN=[s1,s2,s3,s4,s5,s6];
+
+/* ---- 칩 ---- */
+const CH=[['GDPNow','추정치'],['1월 인상','FedWatch'],['10년물','12/23'],['금리차','상단']];
+$('score').innerHTML=CH.map((c,i)=>`<div class="chip" id="ch${i}"><span>${c[0]} · ${c[1]}</span><b id="cv${i}"></b><div class="bar" id="cb${i}"></div></div>`).join('');
+const REACH=[3.5,7.3,31.6,50.0];  // 음성에서 해당 수치가 나온 시점
+let cur=-1;
+function chipVals(t){
+ const g=F.gdp0-(F.gdp0-F.gdp1)*E(P(t,1.3,3.7));
+ return [f1(g)+'%', f0(F.hike*E(P(t,6.0,7.6)))+'%', f2(4+(F.y10-4)*E(P(t,29.3,31.7)))+'%', f2(F.gap*E(P(t,49.4,50.6)))+'%p'];
+}
+function draw(t){
+ t=C(t,0,DUR-.001); let ci=0; while(ci<5&&t>=SC[ci+1])ci++; const lt=t-SC[ci], len=SC[ci+1]-SC[ci], cu=CUTS[ci];
+ if(ci!==cur){cur=ci;$('l3t').textContent=cu.tag;$('l3h').textContent=cu.h;$('l3s').textContent=cu.s;$('src').textContent='출처: '+cu.src;
+  const p=PH[ci], pe=$('pip'), mn=$('main');
+  if(p){pe.style.display='block';$('pipimg').src=p.f;$('pipimg').style.objectPosition=p.pos;$('bg').style.backgroundImage=`url(${p.f})`;$('ploc').textContent=p.loc;$('pcap').textContent=p.cap;$('pcr').textContent=p.cr;
+   pe.style.left='0';pe.style.width='1080px';pe.style.border='0';pe.style.borderRadius='0';
+   if(ci===0){pe.style.top='150px';pe.style.height='560px';mn.style.top='720px';mn.style.height='640px'}
+   else{pe.style.top='150px';pe.style.height='1200px';mn.style.top='712px';mn.style.height='640px'}
+   $('ploc').style.bottom=ci===4?'auto':'0';$('ploc').style.top=ci===4?'60px':'auto';$('pcap').style.bottom=ci===4?'auto':'46px';$('pcap').style.top=ci===4?'106px':'auto';$('pcr').style.bottom=ci===4?'auto':'8px';$('pcr').style.top=ci===4?'1322px':'auto'}
+  else{pe.style.display='none';$('bg').style.backgroundImage='none';mn.style.top='160px';mn.style.height='1190px'}
+  $('flow').style.opacity=p?0:.9;
+  document.querySelectorAll('#cuts button').forEach((b,i)=>b.classList.toggle('act',i===ci));
+  for(let i=0;i<4;i++)$('ch'+i).classList.toggle('on',cu.chip===i);}
+ $('main').innerHTML=FN[ci](t);
+ const k=1+.08*(lt/len); $('pipimg').style.transform=`scale(${k}) translate(${-lt*3}px,0)`; $('bg').style.transform=`scale(${1.05+.08*(lt/len)})`; $('flow').style.transform=`translateY(${-(t*90)%600}px)`;
+ const w=P(lt,0,.45), m=$('main'), l=$('l3'), pp=$('pip');
+ const cp=w<1?`inset(0 ${(1-E(w))*100}% 0 0)`:'none'; m.style.clipPath=cp; l.style.clipPath=cp; pp.style.clipPath=cp;
+ const wp=$('wipe'); if(w<1&&ci>0){wp.style.display='block';wp.style.left=(E(w)*(W+90)-90)+'px'}else wp.style.display='none';
+ const cv=chipVals(t);
+ for(let i=0;i<4;i++){const reached=t>=REACH[i]-1.4;$('cv'+i).textContent=reached?cv[i]:'—';$('ch'+i).style.opacity=reached?1:.45;$('cb'+i).style.width=(cu.chip===i?100*P(lt,0,len):0)+'%';}
+ const sb=SUBS.find(s=>t>=s[0]&&t<s[1]); $('sub').textContent=sb?sb[2]:''; $('sub').style.opacity=sb?1:0;
+ $('tr').style.transform=`translateX(${-(t*140)%($('tr').scrollWidth/2)}px)`;
+ $('sweep').style.left=((t*260)%(W+700)-340)+'px';
+ $('ldot').style.opacity=.4+.6*(Math.sin(t*6)>0?1:0);
+ $('dots').style.backgroundPosition=(t*10)+'px '+(t*6)+'px';
+ $('crt').style.opacity=(ci===3)?.9:0;
+ const s=Math.floor(t); $('tc').textContent=`LIVE TC 00:${String(s).padStart(2,'0')}:${String(Math.floor((t%1)*30)).padStart(2,'0')}  ·  12/23 기준 시안`;
+ $('tl').textContent=t.toFixed(1)+' / '+DUR.toFixed(1); $('rg').value=t;
+}
+/* ---- 재생기: 시계 = 음성(audio.currentTime) ---- */
+const au=$('au'); let capT=null;
+const now=()=>capT!==null?capT:au.currentTime;
+window.seek=t=>{capT=null;au.currentTime=t;draw(t)};
+const cuts=$('cuts');for(let i=0;i<6;i++){const b=document.createElement('button');b.textContent='C'+(i+1);b.onclick=()=>{window.seek(SC[i]+.01)};cuts.appendChild(b)}
+function setPP(){ $('pp').textContent=au.paused?'▶':'⏸' }
+function toggle(){ if(au.paused){ if(au.ended)au.currentTime=0; au.play().then(()=>{$('start').style.display='none';setPP()}).catch(()=>{}) } else {au.pause();setPP()} }
+$('pp').onclick=toggle; $('start').onclick=toggle;
+au.onended=setPP;
+$('rg').oninput=e=>window.seek(+e.target.value);
+$('spd').onclick=()=>{au.playbackRate=au.playbackRate==1?.5:au.playbackRate==.5?2:1;$('spd').textContent=au.playbackRate+'x'};
+function loop(){draw(now());requestAnimationFrame(loop)}
+function fit(){const cap=document.body.classList.contains('cap');const hh=innerHeight-(cap?0:64),s=cap?1:Math.min(innerWidth/1080,hh/1920);$('stage').style.transform=`scale(${s})`;$('stage').style.margin=`${-(1920*(1-s))/2}px ${-(1080*(1-s))/2}px`}
+if(location.search.includes('cap'))document.body.classList.add('cap');
+const hm=location.hash.match(/t=([\d.]+)/);if(hm)capT=+hm[1];
+addEventListener('resize',fit);fit();
+requestAnimationFrame(loop);
+</script></body></html>

@@ -1,0 +1,17 @@
+# route: claude
+# title: 3단 역할분리(Claude·로컬·Py)
+
+# lane: side
+# route: claude
+# title: 3단 역할 분리(Claude / 로컬LLM / 순수 Python 0토큰) 기준 문서 + 원샷 쇼츠 파이프라인 설계
+# nonce: 20261227-1716-3tier-role-split
+사용자가 작업 시간을 대폭 줄이기 위해 **클로드가 할 일 / 로컬 LLM이 할 일 / 순수 파이썬(0토큰)이 할 일**을 명확히 분리해 반영하라고 요청했습니다.
+
+절대 규칙 (실행 중인 `0c4d2f31` 등 기존 작업·Prod 비간섭):
+1) `docs/notes/role_split_3tier.md`에 아래 3단 운영 기준을 간결히 정리·저장하세요:
+   - **Claude (`sonnet`)**: 신규 아키텍처 설계, 장애 RCA, 코드 버그 수정, QA 실패 원인 분석, 1차 출처 팩트 최종 심판. (반복 렌더/합성/발송 직접 수행 금지)
+   - **로컬 LLM (`gemma4` 등, 0원)**: 뉴스/리뷰 원문 요약, 1차 대본 초안, 제목·해시태그 변주, 로그 1차 분류. (최종 숫자 확정 금지)
+   - **순수 Python (0토큰 · 초고속)**: `VoxCPM2+clean_ref` 음성 합성 → `auto_debreath` 숨소리 자동 제거(정보 전달용 기본 ON, `--keep-breath` 옵션) → `v3` 마스터 HTML 타임라인 조립 → `1080×1920 30fps mp4` 렌더 → `텔레그램 4번(PREVIEW)/469번(LAB)` 발송.
+2) 현재 `0c4d2f31`·`ad85ea44`가 만드는 산출물(`econ_live_v3`, `auto_debreath.py`)을 재사용할 수 있게 **CLI 1줄 실행 래퍼 스펙**(`scripts/run_shorts_pipeline.py --spec <json> [--keep-breath]`)을 설계해 `docs/notes/role_split_3tier.md`에 포함하세요. (이번 턴엔 문서·설계만 작성, 실행 중인 작업 덮어쓰기 금지)
+3) 완료 후 `문서 경로`, `예상 시간 단축 포인트 3줄`만 간결히 보고해 주세요.
+
