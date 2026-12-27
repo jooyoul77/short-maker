@@ -2092,8 +2092,12 @@ _BOARD_LOCK = threading.Lock()
 _BOARD_ACTIVE: dict = {}
 
 
-def _board_text(state: str, name: str, active: int, pending: int) -> str:
-    return f"[{state}] {name} (진행 중 {active} · 대기 {pending})"
+def _board_text(state: str, name: str, active: int, pending: int, running=None) -> str:
+    text = f"[{state}] {name} (진행 중 {active} · 대기 {pending})"
+    if running is not None:  # 지금 돌고 있는 작업 목록(빠진 작업은 목록에서 사라진다)
+        names = [str(n).replace("claude_task_", "") for n in running]
+        text += "\n돌고 있는 작업: " + (", ".join(names) if names else "없음")
+    return text
 
 
 def _board_send(text: str) -> bool:
@@ -2132,7 +2136,7 @@ def _board_log(q: Path, f: Path, state: str) -> None:
             pending = max(0, len(list(Path(q).glob("claude_task_*.txt"))) - active)
         except Exception:
             pending = 0
-        text = _board_text(state, f.stem, active, pending)
+        text = _board_text(state, f.stem, active, pending, list(_BOARD_ACTIVE.values()))
 
         def _go():
             try:

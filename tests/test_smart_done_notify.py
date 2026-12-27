@@ -46,6 +46,9 @@ def test_ops_done_never_raises(monkeypatch):
 
 def test_board_text():
     assert worker._board_text("▶ 시작", "a", 2, 3) == "[▶ 시작] a (진행 중 2 · 대기 3)"
+    t = worker._board_text("✅ 완료", "a", 1, 0, ["claude_task_b"])
+    assert t.endswith("돌고 있는 작업: b")
+    assert worker._board_text("✅ 완료", "a", 0, 0, []).endswith("돌고 있는 작업: 없음")
 
 
 def test_board_send_is_new_message_not_edit(monkeypatch):

@@ -1,0 +1,13 @@
+# route: claude
+# lane: side
+# title: ⚙️ 운영 로그 방 [운영로그] 직통 추가
+
+# route: claude
+# title: TG_TOPIC_OPS(⚙️ 운영 로그) 방 직통 목록 추가 ([운영로그] 태그)
+# nonce: 20261228-0016-add-ops-direct
+주열님이 `⚙️ 운영 로그` 방에서 `@피클 ...`을 보내셨는데 `TG_TOPIC_OPS`가 직통 목록에서 빠져 있어 안 들어왔습니다!
+
+1) `tools/tg_topic_router.py` · `tools/tg_pickle_direct.py` · `tools/telegram_bridge.py`에 **`TG_TOPIC_OPS` (`⚙️ 운영 로그`)**를 직통 목록에 추가 → 접두어 **`[운영로그]`**!
+   (기존 1인 전용 방 `PREVIEW`·`LAB`·`CHAT` 및 `AI 편집국`의 `@피클`/`ㅍ ` 동작 유지!)
+2) 단위 테스트 1건 추가 및 전체 관련 테스트 통과 확인.
+3) `shorts-telegram-bridge` 재기동! (결과 **2줄 이내** 간결 보고.)
