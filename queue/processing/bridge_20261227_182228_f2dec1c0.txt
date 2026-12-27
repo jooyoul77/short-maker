@@ -1,0 +1,12 @@
+# route: claude
+# lane: side
+# title: 경제쇼츠 v4 rc=1 로그 진단
+
+# route: claude
+# title: econ_youtube_econ_20261227_live_v4_final 실패(rc=1) 실제 로그 원인 1줄 진단(읽기 전용)
+# nonce: 20261227-1824-diag-econ-v4-rc1-v2
+주열님이 `6번 방` 버튼을 눌렀는데 **`❌ econ_youtube_econ_20261227_live_v4_final 단계=failed rc=1`**이 떴습니다.
+
+작업 (**읽기 전용** — 외부 실행·재시도·코드 수정 금지):
+1) `logs/` 하위 가장 최근에 생성된 실행 로그 파일과 상태 폴더 내 `econ_youtube_econ_20261227_live_v4_final` 기록 JSON을 열어 **`rc=1`의 정확한 에러 줄**을 추출하세요.
+2) 완료 후 **`실제 에러 원문 3줄 이내` + `고쳐야 할 파일/이유 1줄`**만 간결히 보고해 주세요.

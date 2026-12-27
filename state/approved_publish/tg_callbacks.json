@@ -17,7 +17,8 @@
   "3245086480950057294",
   "3245086481643379665",
   "3245086484814636869",
-  "3245086482229554978"
+  "3245086482229554978",
+  "3245086483311297318"
  ],
  "claimed": {
   "naver_blog_20261225_naver_footwarmer_v2_draft": {
@@ -49,6 +50,11 @@
    "act": "ok",
    "uid": "5050522870",
    "at": "2026-12-27T12:20:09"
+  },
+  "econ_youtube_econ_20261227_live_v4_final": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-27T18:21:45"
   }
  },
  "sent": {
@@ -63,6 +69,7 @@
   "livingpick_youtube_living_winix_dryer_v4": "77dcc40124585ce8ba165cb4be07d145afe2afc5fcee4b39c4dd25c169950f04",
   "livingpick_youtube_short_28_real_v3": "f643534a3b67aa16485a20157d9745307246b452616904423e0e695c9725b3b4",
   "naver_blog_delete_224531676289": "7d96b092d243dae8003b4a71ae724cfed8f986b2d9363e85e927a567c974a2f7",
-  "naver_blog_delete_224531936749": "97ed9bf9925541ac008d531fc25f08c0b4ea80edf7d690041b84cf498bbc1017"
+  "naver_blog_delete_224531936749": "97ed9bf9925541ac008d531fc25f08c0b4ea80edf7d690041b84cf498bbc1017",
+  "econ_youtube_econ_20261227_live_v4_final": "f57a059dca80ecf2247a379d8166e6bea6c774f68e73e89640fb6247e4022507"
  }
 }
