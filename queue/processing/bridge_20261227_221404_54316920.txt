@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: 구글 블로거 A/B안 HTML 시안 제작 및 PREVIEW 전송
+
+# route: claude
+# title: 구글 블로거 infra-tech-kr 메타 디자인 A/B안 HTML 시안 비교 (reverse-api-engineer)
+# nonce: 20261227-2216-blogger-ab-sian
+주열님이 선택하신 **A안(`Vercel/Mintlify` 클린 라이트 + Bento)** vs **B안(`Linear` 다크 터미널)** 비교 시안을 `D:\shorts_preview\blogger_sian_20261227_ab\`에 만드세요.
+
+소재: `kalil0321/reverse-api-engineer` (기존 `docs/scripts/muse_1tool_reverse_api_20261227.md` 원고 참조).
+1) **A안 (`a_vercel_mintlify.html` + `a_preview.png`)**: `#FAFAFA` 배경, `1px` 가는 실선 격자, `#0C8C5E` 포인트, 가운데 정렬 큰 제목, **바로 복사 가능한 코드 블록 1개**, 기능·라이선스(MIT)·유튜브 쇼츠 썸네일 자리 **Bento Grid 카드**, 한글 `Noto Sans KR` + 코드 `JetBrains Mono`/`monospace`.
+2) **B안 (`b_linear_dark.html` + `b_preview.png`)**: `#08090A` 딥블랙, 미세 테두리 카드, 바이올렛/시안 한 방울 포인트, 타임라인식 업데이트/설치 스텝, 같은 내용(코드 블록·Bento·유튜브 자리).
+3) **2개 나란히 비교 이미지 (`compare_ab.jpg`)** 생성 후 **텔레그램 `🎬 검수 미리보기`(4번 방)**에 전송.
+4) 주의: 실제 구글 블로거 변경 금지, `D:\shorts_preview\` 안에만 생성. 결과 **5줄 이내**.
