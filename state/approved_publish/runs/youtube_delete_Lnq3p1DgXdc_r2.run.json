@@ -1,0 +1,7 @@
+{
+ "id": "youtube_delete_Lnq3p1DgXdc_r2",
+ "stage": "failed",
+ "rc": 1,
+ "at": "2026-12-28T08:15:08",
+ "error_tail": "5764] <process did exit: exitCode=0, signal=null>\n  - [pid=35764] starting temporary directories cleanup\n  - [pid=35764] finished temporary directories cleanup\n  - [pid=35764] <gracefully close end>\n\n"
+}

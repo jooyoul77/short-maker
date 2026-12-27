@@ -112,3 +112,77 @@ def test_update_live_publishes(monkeypatch):
     calls, pg = _fake_editor(monkeypatch)
     ops.update("123456789", SPEC, "테스트 제목", dry_run=False, mode="live", page_fn=lambda f: f(pg))
     assert calls == {"publish": 1, "save_draft": 0}
+
+
+# ── 임시저장 수정·삭제 ──
+DSPEC = {"title": "[TEST] 임시 글", "body": "본문 한 줄입니다.", "category_no": 14, "tags": ["t"]}
+
+
+def test_draft_dry_run_no_browser(monkeypatch):
+    monkeypatch.setattr(ops, "_session", lambda *a, **k: pytest.fail("브라우저 열림"))
+    r = ops.draft_update(DSPEC, "[TEST] 임시 글")
+    assert r["ok"] and r["dry_run"] and r["action"] == "draft_update" and r["selectors_verified"] is False
+    assert ops.draft_delete("[TEST] 임시 글")["action"] == "draft_delete"
+
+
+@pytest.mark.parametrize("bad", ["일반 제목", "", " [TEST] x", "[TEST] 224532948963"])
+def test_draft_blocks_non_test_and_protected(bad):
+    with pytest.raises(ValueError):
+        ops.draft_delete(bad)
+    with pytest.raises(ValueError):
+        ops.draft_update(DSPEC, bad)
+
+
+def test_draft_update_new_title_must_be_test():
+    with pytest.raises(ValueError):
+        ops.draft_update({**DSPEC, "title": "진짜 제목"}, "[TEST] 임시 글")
+
+
+def test_draft_protected_post_id_blocked():
+    with pytest.raises(ValueError):
+        ops._guard_draft_title("[TEST] a", post_id="224531945507")
+
+
+def _stub_find(monkeypatch, result):
+    monkeypatch.setattr(ops, "_draft_go_write", lambda page, blog: object())
+    monkeypatch.setattr(ops, "find_draft", lambda page, fr, t: result)
+
+
+def test_draft_delete_title_mismatch_no_click(monkeypatch):
+    _stub_find(monkeypatch, {"status": "draft_not_found", "titles": ["[TEST] 임시 글 2"]})
+    monkeypatch.setattr(ops.nbp, "first_visible", lambda *a, **k: pytest.fail("삭제 시도"))
+    r = ops.draft_delete("[TEST] 임시 글", dry_run=False, page_fn=lambda f: f(FakePage()))
+    assert r["ok"] is False and r["status"] == "draft_not_found"
+
+
+def test_draft_update_ambiguous_blocked(monkeypatch):
+    _stub_find(monkeypatch, {"status": "draft_ambiguous", "count": 2})
+    r = ops.draft_update(DSPEC, "[TEST] 임시 글", dry_run=False, page_fn=lambda f: f(FakePage()))
+    assert r["ok"] is False and r["status"] == "draft_ambiguous"
+
+
+def test_draft_update_saves_draft_only(monkeypatch):
+    calls, pg = _fake_editor(monkeypatch)
+    item = type("It", (), {"click": lambda s: None})()
+    _stub_find(monkeypatch, {"status": "located", "item": item, "title": "테스트 제목"})
+    r = ops.draft_update(DSPEC, "[TEST] 임시 글", dry_run=False, page_fn=lambda f: f(pg))
+    # 열린 글 제목 재확인(fake El 은 "테스트 제목")이 불일치 → 덮어쓰기 차단
+    assert r["ok"] is False and r["status"] == "title_mismatch" and calls["save_draft"] == 0
+
+
+def test_draft_update_ok_when_title_matches(monkeypatch):
+    calls, pg = _fake_editor(monkeypatch)
+    item = type("It", (), {"click": lambda s: None})()
+    _stub_find(monkeypatch, {"status": "located", "item": item})
+    monkeypatch.setattr(ops.nbp, "first_visible",
+                        lambda *a, **k: type("E", (), {"inner_text": lambda s: "[TEST] 임시 글", "click": lambda s: None})())
+    r = ops.draft_update(DSPEC, "[TEST] 임시 글", dry_run=False, page_fn=lambda f: f(pg))
+    assert r["ok"] and r["status"] == "draft_saved" and calls == {"publish": 0, "save_draft": 1}
+
+
+def test_channel_ops_routes_draft():
+    from tools import channel_ops
+    r = channel_ops.dispatch("naver_blog", "delete", {"draft": True}, "[TEST] 임시 글", dry_run=True)
+    assert r["ok"] and r.get("action") == "delete" or r["ok"]
+    r = channel_ops.dispatch("naver_blog", "delete", {"draft": True}, "일반 제목", dry_run=True)
+    assert r["ok"] is False

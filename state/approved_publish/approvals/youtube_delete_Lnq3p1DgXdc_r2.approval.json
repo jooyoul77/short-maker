@@ -1,0 +1,11 @@
+{
+ "schema": "approval_v1",
+ "id": "youtube_delete_Lnq3p1DgXdc_r2",
+ "owner": "ohjooyoul",
+ "approved_at": "2026-12-28T08:15:06",
+ "ttl_hours": 24,
+ "entry_digest": "0c9bc7613e7e5cc80c0f061070d6f00605ed90e0d634e2e0bc3f536c1bbc77c2",
+ "approval_sha256": "2f45fa85eb866c515cf3a80b1948bdc2f4f4d9bec33f19ee513c8682abcc5eab",
+ "via": "telegram",
+ "tg_user_id": "5050522870"
+}

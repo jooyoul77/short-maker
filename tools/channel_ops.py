@@ -23,6 +23,10 @@ def _blog_adapter(modname: str):
         spec, pid = payload.get("spec"), payload.get("post_id")
         if action == "create":
             return m.create(spec, dry_run=dry_run, mode=mode)
+        if payload.get("draft") and hasattr(m, "draft_update"):  # logNo 없는 임시저장(제목 일치, [TEST] 전용)
+            if action == "update":
+                return m.draft_update(spec, confirm_title, dry_run=dry_run)
+            return m.draft_delete(confirm_title, dry_run=dry_run)
         if action == "update":
             return m.update(pid, spec, confirm_title, dry_run=dry_run)
         return m.delete(pid, confirm_title, dry_run=dry_run)

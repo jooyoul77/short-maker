@@ -161,3 +161,160 @@ def update(post_id, spec, confirm_title: str, dry_run: bool = True, *, blog_id: 
 
     res = (page_fn or (lambda f: _with_page(profile, headless, f)))(go)
     return {**plan, **res}
+
+
+# ───────────────────────── 임시저장(draft) 수정·삭제 ─────────────────────────
+# logNo 가 없는 임시저장은 에디터 상단 '저장된 글' 패널에서 제목 정확 일치로만 찾는다.
+TEST_PREFIX = "[TEST]"
+PROTECTED_LOGNOS = frozenset({"224532948963", "224531945507"})  # 기존 발행글 — 절대 금지
+# shortcut: 아래 셀렉터는 전부 추정치(실기 미확인). 첫 실기에서 SELECTORS_VERIFIED=False 인 항목을 맞춘다.
+SELECTORS_VERIFIED = False
+DRAFT_SEL = {
+    "count_btn": ["button[class*='save_count_btn']", "button:has-text('저장된 글')",
+                  "[class*='save_count']"],                                    # 추정
+    "panel": ["[class*='save_list']", "[class*='layer_popup']:has-text('저장된 글')",
+              "[class*='temp_save']"],                                         # 추정
+    "item": ["[class*='save_item']", "li[class*='item']", "[class*='save_list'] li"],  # 추정
+    "item_title": ["[class*='title']", "a", "span"],                           # 추정
+    "item_delete": ["button[class*='delete']", "button[aria-label*='삭제']",
+                    "button:has(svg[class*='trash'])"],                        # 추정
+    "confirm": ["button[class*='confirm']", ".se-popup-button-confirm",
+                "button:has-text('확인')"],                                    # 추정
+}
+
+
+def _guard_draft_title(expected_title: str, *, post_id=None) -> str:
+    t = _guard_title(expected_title)
+    if not t.startswith(TEST_PREFIX):
+        raise ValueError(f"임시저장 수정·삭제는 {TEST_PREFIX} 제목만 허용 — 차단")
+    if post_id and re.sub(r"\D", "", str(post_id)) in PROTECTED_LOGNOS:
+        raise ValueError("보호된 기존 글(logNo) — 차단")
+    if any(n in t for n in PROTECTED_LOGNOS):
+        raise ValueError("보호된 기존 글 번호가 제목에 포함 — 차단")
+    return t
+
+
+def _open_draft_panel(page, fr):
+    btn = nbp.first_visible(fr, DRAFT_SEL["count_btn"], timeout=8.0)
+    if btn is None:
+        raise nbp.PostError("'저장된 글' 버튼을 찾지 못함(추정 셀렉터)")
+    btn.click()
+    page.wait_for_timeout(1000)
+
+
+def find_draft(page, fr, expected_title: str) -> dict:
+    """저장된 글 패널에서 제목이 정확히 일치하는 항목을 찾는다. 0개·2개 이상이면 건드리지 않는다."""
+    title = _guard_draft_title(expected_title)
+    _open_draft_panel(page, fr)
+    sel = ", ".join(DRAFT_SEL["item"])
+    items = fr.locator(sel)
+    found = []
+    titles = []
+    for i in range(items.count()):
+        it = items.nth(i)
+        try:
+            txt = ""
+            for ts in DRAFT_SEL["item_title"]:
+                loc = it.locator(ts)
+                if loc.count():
+                    txt = (loc.first.inner_text() or "").strip()
+                    if txt:
+                        break
+        except Exception:  # noqa: BLE001
+            continue
+        titles.append(txt)
+        if txt == title:
+            found.append(it)
+    if not found:
+        return {"status": "draft_not_found", "titles": titles}
+    if len(found) > 1:
+        return {"status": "draft_ambiguous", "count": len(found)}
+    return {"status": "located", "item": found[0], "title": title}
+
+
+def _draft_go_write(page, blog_id):
+    page.goto(nbp.WRITE_URL, wait_until="domcontentloaded", timeout=45000)
+    page.wait_for_timeout(2500)
+    nbp.check_login(page)
+    fr = nbp.editor_frame(page)
+    if fr is None:
+        raise nbp.PostError("에디터를 찾지 못함")
+    nbp.close_popups(fr)
+    return fr
+
+
+def draft_update(spec, expected_title: str, dry_run: bool = True, *, blog_id: str = BLOG_ID,
+                 profile=None, headless: bool = True, page_fn=None) -> dict:
+    title = _guard_draft_title(expected_title)
+    post = _load(spec)
+    if not str(post["title"]).startswith(TEST_PREFIX):
+        raise ValueError(f"새 제목도 {TEST_PREFIX} 로 시작해야 함 — 차단")
+    plan = {"action": "draft_update", "expected_title": title, "title": post["title"],
+            "dry_run": dry_run, "selectors_verified": SELECTORS_VERIFIED}
+    if dry_run:
+        return {**plan, "ok": True}
+
+    def go(page):
+        fr = _draft_go_write(page, blog_id)
+        hit = find_draft(page, fr, title)
+        if hit["status"] != "located":
+            return {"ok": False, **{k: v for k, v in hit.items() if k != "item"}}
+        hit["item"].click()                                   # 항목 열기(불러오기)
+        page.wait_for_timeout(2000)
+        ok_btn = nbp.first_visible(fr, DRAFT_SEL["confirm"], timeout=3.0)  # '불러오시겠습니까' 확인창이 있으면
+        if ok_btn is not None:
+            ok_btn.click()
+            page.wait_for_timeout(1500)
+        nbp.close_popups(fr)
+        t_el = nbp.first_visible(fr, nbp.SEL["title"], timeout=10.0)
+        cur = (t_el.inner_text() if t_el is not None else "").strip()
+        if cur != title:                                      # 열린 글 재확인 — 다른 글 덮어쓰기 방지
+            return {"ok": False, "status": "title_mismatch", "found_title": cur}
+        body = nbp.first_visible(fr, nbp.SEL["body"], timeout=10.0)
+        if body is None:
+            raise nbp.PostError("본문 칸을 찾지 못함")
+        body.click()
+        page.keyboard.press("Control+A")
+        page.keyboard.press("Delete")
+        for kind, val in nbp.build_blocks(post):
+            if kind == "text":
+                nbp.type_text(page, val)
+                page.keyboard.press("Enter")
+            elif kind == "link":
+                nbp.insert_link(page, fr, val)
+            else:
+                nbp.insert_image(page, fr, Path(val))
+        nbp.save_draft(page, fr)                              # 공개 함수 호출 없음 — 임시저장만
+        return {"ok": True, "status": "draft_saved", "no_url_ok": True}
+
+    res = (page_fn or (lambda f: _with_page(profile, headless, f)))(go)
+    return {**plan, **res}
+
+
+def draft_delete(expected_title: str, dry_run: bool = True, *, blog_id: str = BLOG_ID,
+                 profile=None, headless: bool = True, page_fn=None) -> dict:
+    title = _guard_draft_title(expected_title)
+    plan = {"action": "draft_delete", "expected_title": title, "dry_run": dry_run,
+            "selectors_verified": SELECTORS_VERIFIED}
+    if dry_run:
+        return {**plan, "ok": True}
+
+    def go(page):
+        fr = _draft_go_write(page, blog_id)
+        hit = find_draft(page, fr, title)
+        if hit["status"] != "located":
+            return {"ok": False, **{k: v for k, v in hit.items() if k != "item"}}
+        btn = nbp.first_visible(hit["item"], DRAFT_SEL["item_delete"], timeout=4.0)
+        if btn is None:
+            raise nbp.PostError("임시저장 삭제 아이콘을 찾지 못함(추정 셀렉터)")
+        btn.click()
+        page.wait_for_timeout(800)
+        ok_btn = nbp.first_visible(fr, DRAFT_SEL["confirm"], timeout=4.0)
+        if ok_btn is None:
+            raise nbp.PostError("삭제 확인창을 찾지 못함")
+        ok_btn.click()
+        page.wait_for_timeout(1500)
+        return {"ok": True, "status": "draft_deleted", "no_url_ok": True}
+
+    res = (page_fn or (lambda f: _with_page(profile, headless, f)))(go)
+    return {**plan, **res}
