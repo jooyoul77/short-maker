@@ -41,6 +41,14 @@ def inline(s):
 lines = [l.rstrip() for l in MD.split("---", 2)[2].splitlines()]
 title = next(l[2:] for l in lines if l.startswith("# "))
 out = []; para = []; related = []; skip_table = False; sec = 0
+LINKS = {1: ("국민건강보험공단 일반건강검진 안내", "https://www.nhis.or.kr/nhis/healthin/wbhaca04500m01.do"),
+         2: ("국민건강보험공단", "https://www.nhis.or.kr"),
+         3: ("고향사랑e음 공식 포털", "https://ilovegohyang.go.kr"),
+         4: ("국세청 연말정산 안내", "https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?mi=2304&cntntsId=238938")}
+def agency(n):
+    if n not in LINKS: return
+    t, u = LINKS[n]
+    out.append(f'<a class="ag" href="{H.escape(u)}" target="_blank" rel="noopener"><span>공식 기관 바로가기</span><b>{H.escape(t)}</b><u>{H.escape(u)}</u><i>→</i></a>')
 def flush():
     global para
     if para: out.append("<p>" + "<br>".join(inline(x) for x in para) + "</p>"); para = []
@@ -56,7 +64,7 @@ for l in lines:
     ms = re.findall(r"\[(.+?)\]\((https?://[^)\s]+)\)", l)
     if ms: related.extend(ms); continue
     if l.startswith("## "):
-        flush(); sec += 1; t = l[3:]; t = re.sub(r"^\d+\.\s*", "", t)
+        flush(); agency(sec); sec += 1; t = l[3:]; t = re.sub(r"^\d+\.\s*", "", t)
         badge = str(sec) if sec <= 5 else ("!" if sec == 6 else "✓")
         if out: out.append('<hr class="dv">')
         out.append(f'<h2 id="sec-{sec}"><span class="bd">{badge}</span><span class="tt">{H.escape(t)}</span></h2>'); continue
@@ -67,6 +75,7 @@ for l in lines:
     if l.startswith("**딱 4일"): flush(); para.append(l); flush(); out[-1] = out[-1].replace("<p>", '<p class="lead">', 1); continue
     para.append(l)
 flush()
+flush(); agency(sec) if sec == 4 else None
 cards = "".join(f'<a class="rel" href="{u}" target="_blank" rel="noopener"><span>관련 글</span><b>{H.escape(t)}</b><i>→</i></a>' for t, u in related)
 out.append(f'<div class="relbox"><div class="rh">함께 보면 좋은 글</div>{cards}</div>')
 toc = "".join(f'<a href="#sec-{i}">{t}</a>' for i, t in [(1,"1. 건강검진"),(2,"2. 스케일링"),(3,"3. 고향사랑"),(4,"4. 연금·IRP"),(5,"비교표")])
@@ -86,6 +95,8 @@ mark{{background:linear-gradient(transparent 52%,#f3e3b3 52%);color:#7a2418;font
 .call i{{display:block;font-style:normal;font-size:11px;font-weight:900;letter-spacing:.12em;color:{ACC};margin-bottom:2px}}
 .dv{{border:0;border-top:1px solid #d9d2c7;margin:44px 30px 40px}}
 .fn{{font-size:12.5px;color:#8a8178;line-height:1.7;margin:-4px 0 20px}}
+.ag{{display:block;position:relative;margin:6px 0 4px;padding:12px 38px 12px 14px;border:1.5px solid {ACC};border-radius:6px;background:#fff;text-decoration:none;color:{INK}}}
+.ag span{{display:block;font-size:11.5px;font-weight:900;color:{ACC};letter-spacing:.04em}}.ag b{{display:block;font-size:14.5px;font-weight:700;line-height:1.5;word-break:keep-all}}.ag u{{display:block;font-size:11.5px;color:{ACC};text-decoration:none;word-break:break-all;line-height:1.4;margin-top:2px}}.ag i{{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-style:normal;color:{ACC};font-size:18px}}
 .relbox{{margin-top:48px;border-top:2px solid {ACC};padding-top:14px}}.rh{{font-weight:900;font-size:15px;color:{ACC};margin-bottom:10px}}
 .rel{{display:block;position:relative;background:{BG};border:1px solid #e6dccb;padding:12px 38px 12px 14px;margin-bottom:10px;text-decoration:none;color:{INK}}}
 .rel span{{display:block;font-size:11.5px;color:{ACC};font-weight:700}}.rel b{{display:block;font-size:14.5px;line-height:1.5;font-weight:700;word-break:keep-all}}.rel i{{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-style:normal;color:{ACC};font-size:18px}}
@@ -114,13 +125,13 @@ with sync_playwright() as p:
 full = Image.open(OUT / "_full.png"); full.load(); W, Ht = full.size; n = 3; seg = -(-Ht // n)
 sheet = Image.new("RGB", (n * (W + 12) + 12, seg + 24), "#999")
 for i in range(n): sheet.paste(full.crop((0, i*seg, W, min(Ht, (i+1)*seg))), (12 + i*(W+12), 12))
-sheet.save(OUT / "mobile_full_sheet_gothic.jpg", quality=85); full.close()
+sheet.save(OUT / "mobile_full_sheet_gothic_v4b.jpg", quality=85); full.close()
 for f in [OUT/"_full.png", OUT/"_shot.html", *OUT.glob("_last_*.png")]: f.unlink()
-zp = OUT / "blog_sian_gothic_v4.zip"
+zp = OUT / "blog_sian_gothic_v4b.zip"
 with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
     for f in OUT.iterdir():
         if f != zp and f.suffix != ".html" or f.name == "index.html": z.write(f, f.name)
-for f in [OUT/"table_compare_gothic.png", OUT/"mobile_full_sheet_gothic.jpg", OUT/"index.html", zp]: print(f, f.stat().st_size//1024, "KB")
+for f in [OUT/"table_compare_gothic.png", OUT/"mobile_full_sheet_gothic_v4b.jpg", OUT/"index.html", zp]: print(f, f.stat().st_size//1024, "KB")
 if "--send" in sys.argv:
     sys.path.insert(0, str(ROOT / "tools")); import telegram_notify as tn
     env = tn._read_env(); tok, chat = tn._creds(); thread = str(env.get("TG_TOPIC_PREVIEW", "")).strip()
@@ -132,7 +143,5 @@ if "--send" in sys.argv:
         body += (f'--{bd}\r\nContent-Disposition: form-data; name="{field}"; filename="{path.name}"\r\nContent-Type: {ct}\r\n\r\n').encode() + path.read_bytes() + f"\r\n--{bd}--\r\n".encode()
         req = urllib.request.Request(f"https://api.telegram.org/bot{tok}/{method}", data=body, headers={"Content-Type": f"multipart/form-data; boundary={bd}"})
         return json.load(urllib.request.urlopen(req, timeout=120)).get("ok")
-    print("sent table", send(OUT/"table_compare_gothic.png", "🎬 검수 미리보기 · v4 고딕 비교표"))
-    print("sent sheet", send(OUT/"mobile_full_sheet_gothic.jpg", "🎬 검수 미리보기 · v4 고딕 모바일 상·중·하"))
-    print("sent html", send(OUT/"index.html", f"🎬 index.html (클릭 이동 목차) · 경로 {OUT}\n이미지 포함 전체는 zip 참고", "sendDocument", "document", "text/html"))
-    if zp.stat().st_size < 45*1024*1024: print("sent zip", send(zp, "🎬 v4 시안 전체 zip (압축 풀고 index.html 열기)", "sendDocument", "document", "application/zip"))
+    print("sent sheet", send(OUT/"mobile_full_sheet_gothic_v4b.jpg", "🎬 검수 미리보기 · v4b 고딕 모바일 상·중·하 (기관 URL 버튼 추가)"))
+    print("sent html", send(OUT/"index.html", f"🎬 v4b index.html (클릭 이동 목차) · 경로 {OUT}\n이미지 포함 전체는 zip 참고", "sendDocument", "document", "text/html"))

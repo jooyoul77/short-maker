@@ -1,0 +1,26 @@
+# route: claude
+# lane: side
+# title: 블로그 v4c 첫장 클릭+유튜브 재생창
+
+# route: claude
+# title: 블로그 v4c 최종 시안 — 첫장 1~4번 클릭 이동 + #sec-4 유튜브 재생창 임베드 + PREVIEW 발송
+# nonce: 20261227-2045-blog-gothic-v4c-embed
+직전 `a758d0ea`(`v4b`, `D:\shorts_preview\blog_sian_20261227_gothic_v4\`)에 주열님 요청 2가지를 반영해 **`v4c` 최종 시안**을 만들어 주세요:
+1. *"첫장에서 클릭하면 해당 페이지(섹션)로 이동하는 것도 넣어주고"*
+2. *"연금저축 IRP는 우리 유튜브 페이지 넣어주고, 유튜브를 아예 재생창으로 넣어주는 거.. 오케이?"*
+
+작업 (**시안 전용 — 기존 공개글 `224532847025` 절대 수정 금지!**):
+1) `scripts/blog_sian_gothic_v4.py` + `D:\shorts_preview\blog_sian_20261227_gothic_v4\index.html` 업데이트:
+   - **첫장(히어로 `D-4` 영역)에 1~4번 클릭 가능한 요약 항목 카드/줄**: 각 항목을 누르면 `#sec-1` / `#sec-2` / `#sec-3` / `#sec-4`로 **스무스 스크롤 즉시 이동** (`Noto Sans KR` 고딕 + 딥 버건디 번호 배지 + hover/active 느낌).
+   - **`#sec-4` 연금저축·IRP 섹션**:
+     - **실제 유튜브 임베드 재생창** (16:9 반응형 `<iframe>`):
+       `https://www.youtube.com/embed/3Udx97uIKB0` (`숫자로 읽는 세상` 실제 공개 영상 — 4호기 연말정산 롱폼)
+     - 재생창 바로 아래 **채널 바로가기 버튼** (URL 표시 + `target="_blank"`):
+       `숫자로 읽는 세상 유튜브 채널` — `https://www.youtube.com/channel/UCcOqtzY0wzztS-EkhWFoeUw`
+     - 기존 4개 공식 기관 URL 버튼(`nhis.or.kr`, `ilovegohyang.go.kr`, `nts.go.kr`) 그대로 유지!
+2) `index.html` 재생성 + **`mobile_full_sheet_gothic_v4c.jpg`**(상단 첫장 클릭 목록 + 중단 + `#sec-4` 유튜브 재생창 + 하단 비교표/관련글 포함) 캡처 + `blog_sian_gothic_v4c.zip` 갱신.
+3) 텔레그램 `TG_TOPIC_PREVIEW`(`🎬 검수 미리보기`)에 **`mobile_full_sheet_gothic_v4c.jpg` + `index.html` + `blog_sian_gothic_v4c.zip`** 발송 (`ok=True` 확인).
+4) 완료 시 경로·크기·`v4c` 반영 3가지(첫장 링크/임베드 URL/4개 기관 버튼)·발송 결과만 6줄 이내로 간결히 보고.
+
+절대 조건:
+- **외부 네이버 블로그 게시·수정 절대 금지.**
