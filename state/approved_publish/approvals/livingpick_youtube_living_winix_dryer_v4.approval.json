@@ -2,8 +2,10 @@
  "schema": "approval_v1",
  "id": "livingpick_youtube_living_winix_dryer_v4",
  "owner": "ohjooyoul",
- "approved_at": "2026-12-25T23:33:32",
+ "approved_at": "2026-12-27T12:20:09",
  "ttl_hours": 24,
- "entry_digest": "3d11710a161c2c00697db602550e9279b6e412cca76edbc9da6f4b7c7b769bc8",
- "approval_sha256": "f528ef06b88ce8ca95248667e1df9be7f1cb39b5aa4592e2d7f7471a5b81370f"
+ "entry_digest": "77dcc40124585ce8ba165cb4be07d145afe2afc5fcee4b39c4dd25c169950f04",
+ "approval_sha256": "bc9c0faa0bead4c28dac3eb5e51366269329f3996a276e979ff9b6eb19e0accf",
+ "via": "telegram",
+ "tg_user_id": "5050522870"
 }

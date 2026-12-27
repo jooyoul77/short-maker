@@ -1,0 +1,14 @@
+# route: claude
+# title: git 재발 방지안 3종 적용
+
+# route: claude
+# title: git 재발 방지안 3가지 일괄 적용 # lane: side
+# nonce: 20261227-1220-git-fix-3items
+사용자가 앞서 분석된(f03982fa) git 재발 방지안 3가지를 한 번에 적용하도록 요청했습니다.
+
+적용 항목 (최소 수정 + 단위 테스트, 원격 전송은 하지 말고 로컬 검증까지만):
+1) studio/worker.py 의 _git() 및 tools/git_push_locked.py 의 git()에 timeout=120(초)을 추가하고, 시간 초과 시 프로세스 트리를 종료한 뒤 studio/gitlock.py 의 clear_stale_index_lock()을 호출하도록 보강합니다.
+2) logs/ollama_serve.*, logs/*.png, logs/*.json 을 .gitignore에 추가하고, 현재 인덱스에서 추적 중인 항목만 로컬 파일은 남긴 채 추적 해제합니다.
+3) tools/git_backup_push.py 에 단계별 실행 로그(logs/git_backup_push.log 등)와 실패 시 rc 및 stderr 마지막 줄 기록을 추가합니다.
+4) 변경된 부분에 대한 단위 테스트를 추가/실행해 통과 여부를 확인하고, 결과를 10줄 이내로 요약 보고해 주세요. (실패/미확인 항목은 정직하게 표기)
+
