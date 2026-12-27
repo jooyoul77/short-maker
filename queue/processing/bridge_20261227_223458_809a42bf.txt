@@ -1,0 +1,18 @@
+# route: claude
+# lane: side
+# title: 통합 ChannelOps 4채널 공통 엔진 구현
+
+# route: claude
+# title: 통합 ChannelOps (naver_blog/blogger/naver_clip/youtube 공통 create/update/delete) 설계·구현
+# nonce: 20261227-2238-unified-channel-ops
+주열님이 "구글, 네이버 쿠팡, 네이버 클립, 유튜브 — 어차피 삭제·등록·수정 같은 결이니 하나로 통합하자"고 확정하셨습니다.
+
+1) **`tools/channel_ops.py`** (공통 인터페이스 1개, 기존 모듈 재사용 — 중복 구현 금지):
+   - 채널 4종 레지스트리: `naver_blog`(정보·쿠팡, `tools/naver_blog_ops.py`), `blogger`(`tools/blogger_blog_ops.py`), `naver_clip`(얇은 어댑터 추가 — `dry_run=True` 기본, `draft` 안전 경로), `youtube`(얇은 어댑터 추가 — 기존 업로더 스펙 기반 `dry_run=True`).
+   - 공통 액션 3종: `dispatch(channel, action, payload, confirm_title='', dry_run=True)` (`action` in `create`/`update`/`delete`).
+   - 공통 3안전장치: `confirm_title` 가드(`update`/`delete` 필수), `verify_result()` (`url:null` 차단), `elapsed_ms` 측정.
+2) **`tests/test_channel_ops.py`**: 4채널 × 3액션(`dry_run`/mock) + `confirm_title` 누락 차단 + `url:null` 차단 테스트 통과 확인.
+3) `docs/notes/unified_channel_ops.md`: 1페이지 아키텍처·`POST /fast-button` 연계표.
+4) 결과 **5줄 이내** 간결 보고 (`구현 파일 / 테스트 결과 / 남은 실기 연결 항목`).
+
+주의: 외부 사이트 변경/삭제 금지, 실제 텔레그램 전송 금지, `hard_rule_guard` 우회 금지.
