@@ -1,0 +1,44 @@
+# route: claude
+# lane: side
+# title: 설계 논의 — 동적 병렬(≤10)·GPU/폰 직렬·Test계 블로그·영상 가속
+
+# route: claude
+# title: 설계 논의 — 동적 병렬(≤10)·GPU/폰 직렬·Test계 블로그 4종·영상 가속 (피클 의견 포함)
+# nonce: 20261227-1930-parallel-orch-discussion
+주열님이 **설계 논의 결과 보고**를 요청하셨습니다. (코드 수정/외부 반영 금지, 냉정한 설계 검토 + 합의안 문서 1건 작성만)
+
+## 주열님 요구사항
+1) **놀고 있는 무료 모델·로컬 LLM·순수 Python·클로를 병렬로 최대 활용하는 오케스트레이션 로직**
+   - 클로: 설계 · 최종 감리
+   - 무료 모델·로컬 LLM·순수 Python: Test / QA 1차 검증 · 반복 실행
+2) **동적 병렬 제어 (<= 10, 온라인 실시간 조절)**
+   - 재기동 없이 아무 때나 병렬 개수(`side_max`, 상한 10)를 바꿀 수 있어야 함
+3) **GPU 직렬 처리 절대 규칙**
+   - GPU를 함께 쓰는 작업(Ollama, VoxCPM2, Blender, 영상 렌더 등)은 무조건 1개씩 순차 처리
+4) **먼저 `Test`계에 구축**
+   - 블로그 기존 로직(`신규·수정·정리·중복`) 중 살아 있는 것들을 반영/재사용해서 `Test`계에 통합
+5) **영상 제작 속도·성능도 같이 끌어올리는 설계**
+
+## 피클(금떵이) 의견 — 클로의 찬성/반론/보완을 요청
+- P1) `side_max=10` 즉시 투입 대신 **`4 → 6 → 8 → 10` 단계 램프업** (RAM, API `429`, `gitlock` 경합 측정 기반).
+- P2) **`gpu_lock` 외에 `phone_lock`도 필수** (`S10+` 뮤즈도 폰 1대라 동시 `adb` 입력 시 꼬임).
+- P3) **영상 가속의 핵심은 'GPU 파이프라인 중첩'** (GPU 1개는 순차로 두되 대본·팩트·HTML/SVG 카드·린트 등 CPU/네트워크 작업을 병렬 프리페치해 GPU 대기시간을 0에 가깝게).
+- P4) **`blog_auto` `pytest 4 FAIL` 격리**를 `Test`계 첫 단위로 묶어야 이후 무료 모델 병렬 QA가 거짓 실패 없이 동작함.
+
+## 기존 자산 참고 (중복 설계 금지)
+- `docs/notes/parallel_free_model_utilization.md` (`0296f7b1` 결과: GPU 12GB 중 10.6GB 여유, `WORKER_SIDE_MAX=4`, Ollama 5모델)
+- `docs/reports/blog_fix_plan_20261227.md` (`4c2d58b4` 결과: `359/363 PASS`, `PATCH` 판정)
+- `studio/worker.py`, `studio/gitlock.py`, `ops_hub` API (`mini_bridge`)
+
+## 요청 산출물
+1) `D:\shorts-maker\docs\reports\parallel_orch_design_discussion_20261227.md` 작성:
+   - 피클 의견 P1~P4 각각에 대한 **클로 판정 (`동의 / 수정 / 반론` + 근거)**
+   - **동적 병렬 제어 API/설정 스펙** (예: `state/runtime_config.json` + 온라인 변경 엔드포인트 + 상한 10·RAM 보호·자동 백오프 규칙)
+   - **자원 락 3종(`cpu_io` 동적 N / `gpu_lock` 1 / `phone_lock` 1)** 설계와 라우팅 규칙
+   - **`Test`계 블로그 4종(신규·수정·정리·중복) 기존 로직 재사용 매핑표**
+   - **영상 제작 가속(파이프라인 중첩) 단계별 시간 단축 예상 + 병목 1순위**
+   - **구현 Wave 계획** (Wave 1 → Wave 2 → Wave 3, 예상 소요·파일 비충돌 분리)
+2) stdout 요약: 핵심 합의/수정점 10줄 이내.
+
+절대 조건:
+- 기존 코드/설정/외부 서비스 수정 금지 (설계 논의 문서 1건만 신규 작성).
