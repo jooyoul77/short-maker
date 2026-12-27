@@ -8,6 +8,12 @@ import action_backend as ab, bg_backend as bg
 TREE = {"snapshot_id": "s1", "tree_markdown": '  - [7] Button "7" [id=num7Button actions=[invoke]]\n  - [25] Button "일치" [id=equalButton actions=[invoke]]\n'}
 
 
+def test_exact_edit_skips_zero_rect_listitem():
+    st = {"snapshot_id": "s1", "tree_markdown": '  - [3] ListItem "메시지 보내기" [rect=[0,0,0,0]]\n  - [9] Edit "메시지 보내기" [rect=[10,10,200,50]]\n'}
+    b = bg.BgBackend.__new__(bg.BgBackend)
+    assert b._token(st, {"name": "메시지 보내기", "exact": True, "role": "Edit"}) == "s1:9"
+
+
 def mk():
     b = bg.BgBackend.__new__(bg.BgBackend); b.fallbacks = 0; b.lite = None; return b
 

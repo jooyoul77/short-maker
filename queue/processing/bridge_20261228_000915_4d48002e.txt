@@ -1,0 +1,13 @@
+# route: claude
+# lane: side
+# title: AI 편집국 태그 [TG_CHAT] → [AI편집국] 수정
+
+# route: claude
+# title: AI 편집국(166번) 방 태그를 [TG_CHAT] → [AI편집국]으로 정확히 구분
+# nonce: 20261228-0014-fix-ai-room-tag
+방금 **텔레그램 `AI 편집국` 방 → 피클 직통 자동 전송이 100% 성공했습니다!!** (`[TG_CHAT] 잘됨?` 실시간 도착 확인!)
+딱 하나: `AI 편집국` 방에서 보낸 메시지의 태그가 `[TG_CHAT]`으로 붙고 있습니다.
+
+1) `tools/telegram_bridge.py` / `tools/tg_topic_router.py`에서 **`AI 편집국` (`166` / `TG_TOPIC_WARROOM`)** 직통 접두어를 **`[AI편집국]`**으로 구분! (`💬 작업 보고`는 `[작업보고]`, `🎬 검수 미리보기`는 `[검수미리보기]`, `LAB·테스트`는 `[LAB테스트]`로 보기 좋게 맞춰도 OK.)
+2) 기존 테스트 업데이트 + 통과 + `shorts-telegram-bridge` 재기동!
+3) 결과 **2줄 이내** 간결 보고.

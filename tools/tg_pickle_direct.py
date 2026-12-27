@@ -50,6 +50,19 @@ def line_for(topic: str, text: str) -> str | None:
     return f"{p} {' '.join(text.split())[:500]}" if p and text.strip() else None
 
 
+def _click_send(be) -> None:
+    """Enter 로 안 보내진 경우 대비: 입력칸 옆 ↑ 전송 버튼 클릭(없으면 조용히 무시)."""
+    try:
+        st = be._tree({"title": _env().get("PICKLE_WINDOW_TITLE") or "피클"})
+        for nm in ("↑", "보내기", "전송", "Send"):
+            tk = be._token(st, {"name": nm, "exact": True, "role": "Button"})
+            if tk:
+                be.cua.call("click", {"pid": be.pid, "window_id": be.wid, "element_token": tk})
+                return
+    except Exception as exc:  # noqa: BLE001
+        print(f"pickle send-click 생략: {type(exc).__name__}")
+
+
 def _cua_type(line: str) -> bool:
     """입력 후 Enter. 반환: Enter 가 눌렸는지(입력은 됐는데 Enter 만 실패하면 False)."""
     sys.path.insert(0, str(ROOT / "Test" / "gui_agent_v1"))
@@ -60,10 +73,13 @@ def _cua_type(line: str) -> bool:
     # 근본 원인(2026-12-28): 기본 background(PostMessage) 전달은 피클(Electron) 입력칸이 글자를 버린다
     # ("text was dropped"). foreground(SendInput) 로 입력·Enter 해야 실제로 들어간다.
     step["delivery_mode"] = "foreground"
+    step["exact"] = True  # 부분 일치는 채팅 말풍선 ListItem(rect 0)을 먼저 잡는다(f0cc44cc)
+    step["role"] = "Edit"
     be.execute(step)
     try:
         be.cua.call("press_key", {"pid": be.pid, "window_id": be.wid, "key": "return", "session": "gui_agent_bg",
                                   "delivery_mode": "foreground"})
+        _click_send(be)
         return True
     except Exception as exc:  # noqa: BLE001
         print(f"pickle submit 실패: {type(exc).__name__}")

@@ -122,9 +122,16 @@ class BgBackend(ab.ActionBackend):
         for line in st.get("tree_markdown", "").splitlines():
             m = re.search(r"\[(\d+)\] (\w+)(?: \"([^\"]*)\")?(?: \[(.*)\])?", line)
             if not m: continue
-            idx, _, nm, meta = m.groups()
+            idx, role, nm, meta = m.groups()
             if s.get("id") and f"id={s['id']}" not in (meta or ""): continue
-            if s.get("name") and s["name"].lower() not in (nm or "").lower(): continue
+            if s.get("name") and s.get("exact"):  # 정확 일치+역할+rect 면적>0 (말풍선 ListItem 오매칭 방지)
+                if (nm or "").strip().lower() != s["name"].lower(): continue
+                if s.get("role") and s["role"].lower() not in role.lower(): continue
+                r = re.search(r"rect\W*(-?\d+)\D+(-?\d+)\D+(-?\d+)\D+(-?\d+)", meta or "")
+                if r:
+                    l, t, rr, b = map(int, r.groups())
+                    if rr <= l or b <= t: continue
+            elif s.get("name") and s["name"].lower() not in (nm or "").lower(): continue
             if not (s.get("id") or s.get("name")): continue
             return f"{st['snapshot_id']}:{idx}"
         return tok
