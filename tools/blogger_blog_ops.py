@@ -55,6 +55,17 @@ def _title_matches(text: str, confirm_title: str) -> bool:
     return any(norm(ln) == want for ln in str(text or "").splitlines())
 
 
+def _find_trash_btn(scope):
+    """aria-label·data-tooltip·title·텍스트에 휴지통/삭제 가 든 요소(숨김 포함)."""
+    for sel in ('[aria-label*="휴지통"]', '[data-tooltip*="휴지통"]', '[title*="휴지통"]',
+                '[aria-label*="삭제"]', '[data-tooltip*="삭제"]', '[title*="삭제"]',
+                ':text("휴지통으로 이동")', '[role=menuitem]:has-text("삭제")'):
+        el = scope.query_selector(sel)
+        if el:
+            return el
+    return None
+
+
 def _drive_delete(page, post_id: str, confirm_title: str) -> dict:
     """글 목록에서 postId 행을 찾아 제목 정확 일치일 때만 삭제."""
     from blog_auto.publish_blogger import is_login_screen
@@ -71,12 +82,21 @@ def _drive_delete(page, post_id: str, confirm_title: str) -> dict:
             or (row is not None and _title_matches(row.inner_text(), confirm_title))):
         return {"state": "failed", "url": page.url, "error": "제목 불일치 — 삭제 안 함"}
     # 실측: 삭제 = '이 글을 휴지통으로 이동' (aria-label 또는 텍스트)
-    btn = (row.query_selector('[aria-label="이 글을 휴지통으로 이동"], [aria-label*="휴지통"]')
-           or row.query_selector(':text("이 글을 휴지통으로 이동")')) if row else None
+    if row is None:
+        return {"state": "failed", "url": page.url, "error": "삭제 버튼 없음"}
+    row.scroll_into_view_if_needed()
+    row.hover()
+    page.wait_for_timeout(300)
+    btn = _find_trash_btn(row)
+    if not btn:  # 옵션 더보기 메뉴 안에 있을 수 있음
+        more = row.query_selector('[aria-label*="더보기"], [aria-label*="옵션"], [data-tooltip*="더보기"], [title*="더보기"]')
+        if more:
+            more.click(timeout=3000)
+            page.wait_for_timeout(300)
+            btn = _find_trash_btn(row) or _find_trash_btn(page)
     if not btn:
         return {"state": "failed", "url": page.url, "error": "삭제 버튼 없음"}
-    row.hover()
-    btn.click(timeout=5000)
+    btn.click(timeout=5000, force=True)
     dlg = page.locator('[role=dialog] button:visible, [role=alertdialog] button:visible').filter(
         has_text=re.compile(r"휴지통으로 이동|삭제|확인"))
     dlg.last.click(timeout=5000)

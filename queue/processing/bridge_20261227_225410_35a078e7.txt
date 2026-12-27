@@ -1,0 +1,16 @@
+# route: claude
+# lane: side
+# title: blogger 확인 대화상자 로그 추가 + 6021755855628154896 삭제 완주
+
+# route: claude
+# title: blogger_blog_ops.py 확인 대화상자 로그·스샷 추가 및 6021755855628154896 삭제 완주
+# nonce: 20261227-2302-blogger-dialog-finish
+`d070e07f`에서 `제목 매칭`과 `hover()` 휴지통 버튼 탐색은 통과했고, 마지막 확인 대화상자 클릭에서 `TimeoutError(12s)`가 났습니다.
+
+1) `tools/blogger_blog_ops.py` `_drive_delete` 안에 직접(별도 진단 스크립트 금지):
+   - 휴지통 버튼 클릭 직후 `500ms` 대기 → **`D:\shorts_preview\blogger_delete_dialog.png`** 저장 + `page.locator('[role="dialog"] button, [aria-modal="true"] button, button').all_inner_texts()`의 보이는 버튼 목록을 로그에 출력.
+   - `force=True` 없이 보이는(`visible`) 확인 버튼(`휴지통으로 이동`, `삭제`, `확인`, `Move to trash`, `OK`) 중 `dialog` 안의 버튼을 클릭.
+   - 클릭 후 목록 재조회로 `post_id`가 사라졌는지 검증.
+2) `tests/test_blogger_blog_ops.py` 통과 확인.
+3) **`6021755855628154896` (`confirm_title="[TEST] 20261227 통합엔진 임시테스트"`) 1건만 `dispatch('blogger', 'delete', dry_run=False)` 실행**!
+4) 결과 **4줄 이내** 간결 보고 (`DELETE 성공·소요 ms / 대화상자 실제 버튼명 / 최종 잔존 수`).
