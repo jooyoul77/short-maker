@@ -2,7 +2,7 @@ import pytest
 
 from tools import naver_blog_ops as ops
 
-SPEC = {"title": "테스트 제목", "body": "본문 한 줄입니다."}
+SPEC = {"title": "테스트 제목", "body": "본문 한 줄입니다.", "category_no": 14, "tags": ["테스트"]}
 
 
 @pytest.fixture(autouse=True)
@@ -76,3 +76,39 @@ def test_delete_exact_match_deletes(monkeypatch):
     monkeypatch.setattr(ops.nbp, "delete_posts", fake_delete)
     r = ops.delete("123456789", "테스트 제목", dry_run=False, page_fn=lambda f: f(FakePage()))
     assert r["ok"] is True and calls == [True, False]
+
+
+def _fake_editor(monkeypatch):
+    calls = {"publish": 0, "save_draft": 0}
+
+    class El:
+        def inner_text(self): return "테스트 제목"
+        def click(self): pass
+
+    class Pg:
+        keyboard = type("K", (), {"press": lambda s, k: None})()
+        def goto(self, *a, **k): pass
+        def wait_for_timeout(self, *a): pass
+
+    n = ops.nbp
+    monkeypatch.setattr(n, "check_login", lambda p: None)
+    monkeypatch.setattr(n, "editor_frame", lambda p: object())
+    monkeypatch.setattr(n, "close_popups", lambda f: None)
+    monkeypatch.setattr(n, "first_visible", lambda *a, **k: El())
+    monkeypatch.setattr(n, "build_blocks", lambda post: [])
+    monkeypatch.setattr(n, "publish", lambda *a, **k: calls.__setitem__("publish", calls["publish"] + 1) or {"url": "x"})
+    monkeypatch.setattr(n, "save_draft", lambda *a, **k: calls.__setitem__("save_draft", calls["save_draft"] + 1))
+    return calls, Pg()
+
+
+def test_update_draft_never_publishes(monkeypatch):
+    calls, pg = _fake_editor(monkeypatch)
+    r = ops.update("123456789", SPEC, "테스트 제목", dry_run=False, page_fn=lambda f: f(pg))
+    assert calls == {"publish": 0, "save_draft": 1}
+    assert r["ok"] is True and r["status"] == "draft_saved"
+
+
+def test_update_live_publishes(monkeypatch):
+    calls, pg = _fake_editor(monkeypatch)
+    ops.update("123456789", SPEC, "테스트 제목", dry_run=False, mode="live", page_fn=lambda f: f(pg))
+    assert calls == {"publish": 1, "save_draft": 0}

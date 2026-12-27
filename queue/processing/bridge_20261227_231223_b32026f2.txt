@@ -1,0 +1,15 @@
+# route: claude
+# lane: side
+# title: 네이버 클립 2줄 수정 + draft 임시저장 완주
+
+# route: claude
+# notify: pickle
+# title: 네이버 클립 2줄 수정(coverItem + safe_click draft 예외) 및 draft 임시저장 완주
+# nonce: 20261227-2312-naver-clip-draft-finish
+주열님이 직접 지시하셨습니다! (`0dc4512c`에서 로그인·mp4첨부·wait_upload·설명·카테고리 전부 성공!)
+
+1) `studio/uploaders/naver_clip_uploader.py` 2가지만 수정:
+   - `--dump-form`으로 실제 **커버 선택 셀렉터** + **제목 칸 셀렉터** 실측해 업데이트 (`button[class*=ClipDetailForm_coverItem]` 대체).
+   - `safe_click`에 **`mode == 'draft'`일 때만 `"임시저장"`(`ClipDetailForm_saveDraftBtn`) 클릭 허용** 예외 추가 (최종 등록 버튼 클릭은 절대 계속 차단!).
+2) **`D:\shorts_preview\econ_20261227_live_v4_final.mp4`**로 `dispatch('naver_clip', 'create', ..., mode='draft', dry_run=False)` **임시저장 완주** (최종 등록 버튼 클릭 절대 금지!).
+3) **`/web/draft/<id>` 실제 임시저장 URL / ID + 커버·제목·설명·카테고리 성공 여부**를 **4줄 이내** 간결 보고.

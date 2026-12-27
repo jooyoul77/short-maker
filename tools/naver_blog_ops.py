@@ -119,10 +119,10 @@ def delete(post_id, confirm_title: str, dry_run: bool = True, *, blog_id: str = 
 
 
 def update(post_id, spec, confirm_title: str, dry_run: bool = True, *, blog_id: str = BLOG_ID,
-           profile=None, headless: bool = True, page_fn=None) -> dict:
+           profile=None, headless: bool = True, page_fn=None, mode: str = "draft") -> dict:
     no, title = _log_no(post_id), _guard_title(confirm_title)
     post = _load(spec)
-    plan = {"action": "update", "post_id": no, "title": post["title"], "dry_run": dry_run}
+    plan = {"action": "update", "post_id": no, "title": post["title"], "dry_run": dry_run, "mode": mode}
     if dry_run:
         return {**plan, "ok": True}
 
@@ -152,6 +152,9 @@ def update(post_id, spec, confirm_title: str, dry_run: bool = True, *, blog_id: 
                 nbp.insert_link(page, fr, val)
             else:
                 nbp.insert_image(page, fr, Path(val))
+        if mode != "live":  # draft: 공개 함수 절대 호출 금지 — 임시저장만
+            nbp.save_draft(page, fr)
+            return {"ok": True, "status": "draft_saved", "no_url_ok": True}
         rep = nbp.publish(page, fr, post, attempts=1)
         return {"ok": bool(rep.get("url")), "status": "updated" if rep.get("url") else "publish_unconfirmed",
                 "url": rep.get("url")}
