@@ -1,0 +1,27 @@
+# route: claude
+# lane: side
+# title: 12/31 마감 naver_blog 1탭 버튼 등록·발송
+
+# route: claude
+# title: 12/31 마감 최종 패키지 — naver_blog 1탭 큐 등록 및 텔레그램 버튼 발송
+# nonce: 20261227-1939-naver-dec31-tg-button
+주열님이 최종 `12/31 지나면 사라지는 4가지` 패키지의 **텔레그램 1탭 버튼 등록**을 확정하셨습니다.
+
+대상 패키지 (직전 `751fa7e8`에서 `qa_naver_blog` PASS + `.gif` 지원 확인 완료):
+- 원고: `D:\shorts-maker\docs\blog_drafts\20261227_naver_info_dec31_final.md`
+- 메타: `D:\shorts-maker\docs\blog_drafts\20261227_naver_info_dec31_final.meta.json`
+- 이미지: `card1_dday_motion.gif`, `card2_agencies.png`, `card3_hometown_motion.gif`, `card4_pension_motion.gif` (`D:\shorts_preview\blog_sian_20261227_editorial_v2\`)
+- 카테고리: `category_no: 14`
+
+작업:
+1) 기존 `naver_blog` 1탭 큐 등록 절차로 이 패키지를 등록하세요.
+   - **`expected_title`은 `.meta.json` / `.md`의 실제 제목 그대로** 넣으세요 (`"제목"` 자리표시자 절대 금지!).
+   - 등록 후 `enqueued_at` 등 큐 항목 필드를 **절대 다시 덮어쓰지 마세요** (다이제스트 불일치 방지).
+   - `sha256`/해시 및 모든 이미지 파일 실제 존재 여부 재확인.
+2) 텔레그램 `TG_TOPIC_PUBLISH` 토픽으로 1탭 버튼을 **1회만** 발송하세요 (`send_ok=True` 확인).
+3) **실제 네이버 블로그 실행은 하지 마세요** (주열님이 텔레그램 버튼을 누르실 때 실행됨).
+4) 완료 시 `항목 ID / 실제 제목 / 카테고리 / 이미지 4개 존재 확인 / 버튼 발송 ok 여부`만 6줄 이내로 간결히 보고하세요.
+
+절대 조건:
+- 외부 네이버 블로그 직접 게시 금지.
+- 기존 실패 항목(`224531936749`) 건드리지 말 것.
