@@ -1,0 +1,17 @@
+# route: claude
+# lane: side
+# title: 구글 블로거 실제 API 임시저장 1건 실기 검증
+
+# route: claude
+# title: 구글 블로거(infra-tech-kr) 실제 API 임시저장 1건 생성·수정·삭제 실기 테스트
+# nonce: 20261227-2156-real-blogger-draft-e2e
+주열님이 직접 "실제로 해봐주세요"라고 지시하신 **구글 블로거(`infra-tech-kr`) 실기 API 검증**입니다.
+독자 노출을 막기 위해 반드시 **`isDraft=True`(임시저장)** 상태로만 테스트하세요.
+
+1) 기존 Google Blogger API 인증 토큰/헬퍼(`tools/update_blogger_post.py` 또는 기존 `blogger_*` 모듈) 재사용.
+2) 제목 `"[TEST] 20261227 API 점검 (자동 삭제 예정)"`, 본문 `"<p>test v1</p>"` 로 **임시저장(`isDraft=True`) 1건 생성** → `post_id`와 소요 ms 기록.
+3) 같은 `post_id` 본문을 `"<p>test v2 updated</p>"` 로 **수정** → 조회해서 `"test v2 updated"` 반영 확인 + 소요 ms 기록.
+4) 같은 `post_id`를 **삭제** → 재조회 시 `404` 확인 + 소요 ms 기록 (찌꺼기 글 0개!).
+5) 결과 **5줄 이내** 간결 보고 (`post_id`, 생성/수정/삭제 ms, 최종 404 확인 여부, 전체 글 수 변화 0).
+
+절대 조건: 공개(`isDraft=False`) 금지, 기존 글 수정·삭제 금지, 새 `[TEST]` 1건만 만들고 삭제.
