@@ -1,0 +1,18 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "blogger_update_TEST_NONEXISTENT_20261228",
+ "kind": "blogger_update",
+ "post_id": "TEST-NONEXISTENT-20261228",
+ "expected_title": "[TEST] 20261228 통합테스트",
+ "title": "[TEST] 20261228 통합테스트",
+ "spec": {
+  "title": "[TEST] 20261228 통합테스트",
+  "html": "<p>[TEST] 구글 블로거 draft 통합테스트입니다. 실제 글이 아닙니다.</p>"
+ },
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-28T07:46:48"
+ },
+ "enqueued_at": "2026-12-28T07:46:48"
+}

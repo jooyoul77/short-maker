@@ -1,0 +1,7 @@
+{
+ "id": "blogger_update_TEST_NONEXISTENT_20261228",
+ "stage": "failed",
+ "rc": 1,
+ "at": "2026-12-28T07:47:09",
+ "error_tail": "postId 는 숫자 6자리 이상"
+}

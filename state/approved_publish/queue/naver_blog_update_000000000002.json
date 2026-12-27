@@ -1,0 +1,24 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_blog_update_000000000002",
+ "kind": "naver_blog_update",
+ "post_id": "000000000002",
+ "expected_title": "[TEST] 20261228",
+ "title": "[TEST] 20261228",
+ "spec": {
+  "title": "[TEST] 20261228",
+  "body": "[TEST] 네이버 블로그 draft 통합테스트입니다. 실제 글이 아닙니다.\n{{img:0}}",
+  "images": [
+   "test_photo.jpg"
+  ],
+  "category_no": "14",
+  "mode": "safe",
+  "base_dir": "D:/shorts-maker/state/approved_publish/test_assets"
+ },
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-28T07:46:48"
+ },
+ "enqueued_at": "2026-12-28T07:46:48"
+}

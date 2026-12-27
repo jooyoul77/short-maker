@@ -1,0 +1,7 @@
+{
+ "id": "naver_blog_update_000000000002",
+ "stage": "failed",
+ "rc": 1,
+ "at": "2026-12-28T07:47:03",
+ "error_tail": "ValueError: 원고 오류: ['QA FAIL: 태그 0개 (머리말 tags 또는 본문 끝 #해시태그 줄)']"
+}

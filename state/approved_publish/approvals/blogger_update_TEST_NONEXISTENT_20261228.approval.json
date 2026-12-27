@@ -1,0 +1,11 @@
+{
+ "schema": "approval_v1",
+ "id": "blogger_update_TEST_NONEXISTENT_20261228",
+ "owner": "ohjooyoul",
+ "approved_at": "2026-12-28T07:47:08",
+ "ttl_hours": 24,
+ "entry_digest": "54ef3948fe6cacd47f3ae1229d1fe4a82a1209a1102a8cf542857981ac5ee160",
+ "approval_sha256": "f057c7cece824d2e1638b2f675824cacc50508b1e13074b20cb9d07c27858ee5",
+ "via": "telegram",
+ "tg_user_id": "5050522870"
+}
