@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: youtube set_visibility 기능 + 1탭 버튼 연결
+
+# route: claude
+# title: youtube set_visibility 기능 추가 (unlisted/private 상태 전환 + 1탭 버튼 연결)
+# nonce: 20261228-0132-yt-set-visibility
+주열님이 "기능 완성을 위해 `unlisted → public` 상태 전환 기능을 추가해 달라"고 지시하셨습니다.
+
+1) `studio/uploaders/youtube_uploader.py` + `tools/channel_ops.py`:
+   - `set_visibility(video_id, visibility, confirm_title)` 추가 (`private` / `unlisted` / `public`, **`confirm_title` 정확 일치 가드 필수!**).
+   - `hard_rule_guard.py`는 우회하지 말고, 실행은 기존 **텔레그램 1탭 버튼**(`youtube_visibility`) 경로로만 연결!
+2) 단위 테스트(`tests/test_channel_ops.py` 또는 `tests/test_tg_channel_buttons.py`)에 `set_visibility` 허용값 검증 + `confirm_title` 불일치 거부 + 회귀 0 추가·통과!
+3) 결과 **3줄 이내** 간결 보고 (`구현 위치 / 테스트 통과 수 / 사용법`).
