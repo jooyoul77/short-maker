@@ -1,0 +1,11 @@
+# route: claude
+# lane: side
+# title: 12/28 07:00 포인트 적립 결과 확인
+
+# route: claude
+# title: 12/28 07:00 포인트 적립(shorts-daily-points-0700) 결과 읽기 전용 확인
+# nonce: 20261228-0831-check-daily-points
+(무음 읽기 전용: 아무것도 수정/재실행하지 말고 결과만 확인!)
+1) `shorts-daily-points-0700` 스케줄 작업의 `LastRunTime` / `LastTaskResult` 확인.
+2) `daily_points_runner.py`가 남긴 최신 로그·리포트(오늘 `2026-12-28` 기준)에서 사이트별 성공/실패(네이버페이·옥션·알라딘·G마켓·롯데칠성몰) 및 잔액 변화 확인.
+3) 결과 **3줄 이내** 간결 요약!

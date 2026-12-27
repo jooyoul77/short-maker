@@ -710,7 +710,21 @@ def exec_channel(entry: dict, *, dispatch=None, runs_dir=None) -> dict:
     if dispatch is None:
         from tools import channel_ops
         dispatch = channel_ops.dispatch
-    payload = {"post_id": entry["post_id"]} | ({"spec": entry["spec"]} if action in ("update", "visibility") else {})
+    spec = entry.get("spec")
+    # 네이버 블로그 임시저장(logNo 없음): spec={"draft": True, ...} → channel_ops 가 draft_update/draft_delete 로 보낸다.
+    draft = ch == "naver_blog" and isinstance(spec, dict) and bool(spec.get("draft"))
+    if draft:
+        from tools import naver_blog_ops  # 보호 글·[TEST] 가드는 ops 에서 한 번 더 확인
+        try:
+            naver_blog_ops._guard_draft_title(entry["expected_title"], post_id=entry.get("post_id"))
+        except ValueError as e:
+            rec = {"id": entry["id"], "stage": "failed", "rc": 1, "at": now().strftime(FMT), "error_tail": str(e)[-800:]}
+            write_json(run_path(entry["id"], runs_dir), rec)
+            return rec
+        spec = {k: v for k, v in spec.items() if k != "draft"}
+    payload = {"post_id": entry["post_id"]} | ({"spec": spec} if action in ("update", "visibility") else {})
+    if draft:
+        payload["draft"] = True
     out = dispatch(ch, action, payload, entry["expected_title"], dry_run=False)
     ok = bool(out.get("ok")) and out.get("state") not in ("unsupported", "blocked", "failed")
     rec = {"id": entry["id"], "stage": done if ok else "failed", "rc": 0 if ok else 1, "at": now().strftime(FMT)}

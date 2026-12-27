@@ -114,3 +114,65 @@ def test_describe_state_labels_test_vs_draft():
     assert tg.describe(base)["state"] == "테스트 글 수정"
     assert tg.describe({**base, "expected_title": "글", "mode": "draft"})["state"] == "초안 수정(공개 아님)"
     assert tg.describe({"kind": "youtube_delete", "post_id": "x", "expected_title": "[TEST] a"})["state"].startswith("영구삭제")
+
+
+def test_naver_clip_update_button_kind(tmp_path, monkeypatch):
+    monkeypatch.setattr(ap, "RUNS", tmp_path / "r")
+    assert "naver_clip_update" in ap.KINDS
+    assert _enq("naver_clip_update", tmp_path, title="  ")[0] is None
+    e, p = ap.enqueue("naver_clip_update", post_id="123456", expected_title="제목", spec={"title": "새 제목"}, queue_dir=tmp_path)
+    assert not p
+    seen = {}
+
+    def fake(ch, act, pl, ct, dry_run=True, mode="draft"):
+        seen.update(ch=ch, act=act, ct=ct, dry=dry_run, pl=pl)
+        return {"ok": True, "state": "done"}
+    rec = ap.exec_channel(e, dispatch=fake, runs_dir=tmp_path / "r")
+    assert (seen["ch"], seen["act"], seen["ct"], seen["dry"]) == ("naver_clip", "update", "제목", False)
+    assert seen["pl"]["spec"] == {"title": "새 제목"} and "draft" not in seen["pl"] and rec["stage"] == "updated"
+    bad = ap.exec_channel(e, dispatch=lambda *a, **k: {"ok": False, "state": "failed"}, runs_dir=tmp_path / "r2")
+    assert bad["stage"] == "failed"
+
+
+def test_naver_blog_draft_flag_passed(tmp_path, monkeypatch):
+    monkeypatch.setattr(ap, "RUNS", tmp_path / "r")
+    e, p = ap.enqueue("naver_blog_update", post_id="111111", expected_title="[TEST] 초안", spec={"draft": True, "title": "[TEST] 새"}, queue_dir=tmp_path)
+    assert not p
+    seen = {}
+
+    def fake(ch, act, pl, ct, dry_run=True, mode="draft"):
+        seen.update(pl=pl)
+        return {"ok": True, "state": "done", "no_url_ok": True}
+    rec = ap.exec_channel(e, dispatch=fake, runs_dir=tmp_path / "r")
+    assert seen["pl"]["draft"] is True and "draft" not in seen["pl"]["spec"] and rec["stage"] == "updated"
+
+
+def test_naver_blog_draft_guards(tmp_path, monkeypatch):
+    monkeypatch.setattr(ap, "RUNS", tmp_path / "r")
+    called = []
+    fake = lambda *a, **k: called.append(1) or {"ok": True}  # noqa: E731
+    for pid, title in (("224532948963", "[TEST] x"), ("111111", "일반 제목")):
+        e, _ = ap.enqueue("naver_blog_update", post_id=pid, expected_title=title, spec={"draft": True, "title": "[TEST] n"}, queue_dir=tmp_path)
+        rec = ap.exec_channel(e, dispatch=fake, runs_dir=tmp_path / "r")
+        assert rec["stage"] == "failed"
+    assert not called
+
+
+def test_dump_form_is_read_only_and_writes_file(tmp_path, monkeypatch):
+    from tools import naver_blog_ops as nbo
+
+    class Loc:
+        def __init__(s, n): s.n = n
+        def count(s): return s.n
+        @property
+        def first(s): return s
+        def evaluate(s, js): return "<div/>"
+
+    class Fr:
+        def locator(s, sel): return Loc(1)
+
+    monkeypatch.setattr(nbo, "_draft_go_write", lambda page, blog_id: Fr())
+    monkeypatch.setattr(nbo, "_open_draft_panel", lambda page, fr: None)
+    out = tmp_path / "d.json"
+    res = nbo.dump_form(out, page_fn=lambda fn: fn(object()))
+    assert res["ok"] and out.is_file() and "count_btn" in out.read_text(encoding="utf-8")

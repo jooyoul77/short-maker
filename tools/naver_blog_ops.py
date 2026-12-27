@@ -318,3 +318,57 @@ def draft_delete(expected_title: str, dry_run: bool = True, *, blog_id: str = BL
 
     res = (page_fn or (lambda f: _with_page(profile, headless, f)))(go)
     return {**plan, **res}
+
+
+# ───────────────────────── 읽기 전용 DOM 덤프 (DRAFT_SEL 실기 검증용) ─────────────────────────
+def dump_form(out_path=None, *, blog_id: str = BLOG_ID, profile=None, headless: bool = True,
+              page_fn=None, max_chars: int = 6000) -> dict:
+    """에디터를 열고 '저장된 글' 패널만 펼쳐 DRAFT_SEL 후보별 매치 수·outerHTML 을 덤프한다.
+    쓰기·삭제·저장·클릭(패널 열기 제외) 0회. 글자 입력 없음."""
+    import json
+
+    def go(page):
+        fr = _draft_go_write(page, blog_id)
+        rep = {"selectors_verified": SELECTORS_VERIFIED, "keys": {}}
+        try:
+            _open_draft_panel(page, fr)
+        except nbp.PostError as e:
+            rep["panel_error"] = str(e)
+        for key, sels in DRAFT_SEL.items():
+            rows = []
+            for s in sels:
+                try:
+                    loc = fr.locator(s)
+                    n = loc.count()
+                    html = loc.first.evaluate("e => e.outerHTML")[:max_chars] if n else ""
+                except Exception as e:  # noqa: BLE001
+                    n, html = -1, f"ERR {type(e).__name__}"
+                rows.append({"selector": s, "count": n, "html": html})
+            rep["keys"][key] = rows
+        return {"ok": True, "status": "dumped", "report": rep}
+
+    res = (page_fn or (lambda f: _with_page(profile, headless, f)))(go)
+    if out_path and res.get("report") is not None:
+        Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+        Path(out_path).write_text(json.dumps(res["report"], ensure_ascii=False, indent=2), encoding="utf-8")
+        res = {k: v for k, v in res.items() if k != "report"} | {"out": str(out_path)}
+    return res
+
+
+def main(argv=None) -> int:
+    import argparse
+    import json
+    ap_ = argparse.ArgumentParser(description="네이버 블로그 임시저장 패널 읽기 전용 덤프")
+    ap_.add_argument("--dump-form", action="store_true", help="저장된 글 패널 DOM/셀렉터 덤프(읽기 전용)")
+    ap_.add_argument("--out", default=str(ROOT / "Test" / "naver_draft_dump.json"))
+    ap_.add_argument("--show", action="store_true", help="브라우저 창 표시")
+    a = ap_.parse_args(argv)
+    if not a.dump_form:
+        ap_.error("--dump-form 만 지원")
+    res = dump_form(a.out, headless=not a.show)
+    print(json.dumps(res, ensure_ascii=False))
+    return 0 if res.get("ok") else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
