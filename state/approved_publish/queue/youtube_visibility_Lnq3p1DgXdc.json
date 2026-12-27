@@ -1,0 +1,17 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "youtube_visibility_Lnq3p1DgXdc",
+ "kind": "youtube_visibility",
+ "post_id": "Lnq3p1DgXdc",
+ "expected_title": "[TEST] 유튜브 비공개 Lnq3p1DgXdc",
+ "title": "[TEST] 유튜브 비공개 Lnq3p1DgXdc",
+ "spec": {
+  "visibility": "unlisted"
+ },
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-28T07:45:33"
+ },
+ "enqueued_at": "2026-12-28T07:45:33"
+}

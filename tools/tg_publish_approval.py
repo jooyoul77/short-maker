@@ -50,9 +50,13 @@ def describe(entry: dict) -> dict:
     if kind in ap.CH_KINDS:
         ch, act, _ = ap.CH_KINDS[kind]
         label, verb = CH_LABEL.get(ch, ch), ACT_KO.get(act, act)
-        state = "공개" if act == "update" else "비공개전환" if ch == "youtube" else "삭제"
-        if ch == "youtube":
+        state = "공개" if act == "update" else "비공개전환" if ch == "youtube" and act == "visibility" else "삭제"
+        if ch == "youtube" and act == "visibility":
             verb = "비공개전환"
+            vis = (entry.get("spec") or {}).get("visibility") if isinstance(entry.get("spec"), dict) else None
+            state = {"unlisted": "일부공개로 전환", "private": "비공개로 전환", "public": "공개로 전환"}.get(vis, state)
+        elif act == "purge":
+            verb, state = "삭제", "영구삭제(비공개+제목일치 시에만)"
     elif kind == "naver_blog_delete":
         label, verb, state = CH_LABEL[kind], "삭제", "삭제"
     elif kind in ap.YT_KINDS:
