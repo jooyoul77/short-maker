@@ -1,0 +1,19 @@
+# route: claude
+# lane: side
+# title: dec31 v2 버튼 발송 (B안 qa_naver_blog)
+
+# route: claude
+# title: dec31 최종 원고 v2 큐 등록 및 텔레그램 버튼 발송 (B안: qa_naver_blog 기준)
+# nonce: 20261227-2000-dec31-v2-send-b
+직전 `59323038`(`18/18 PASS`)과 `df6e1912`(`:115` `if post.get("mode") == "safe": pass` 반영 확인)로 수정은 이미 완료됐습니다.
+**B안 확정**: `approved_publish.qa_naver_blog` + 이미지 4개 `os.path.exists` 확인을 판정 기준으로 써서 **`v2` 1탭 버튼**을 올려 주세요.
+
+작업:
+1) `docs/blog_drafts/20261227_naver_info_dec31_final.md` (및 `.meta.json`)의 `qa_naver_blog` PASS 및 이미지 4개(`card1_dday_motion.gif`, `card2_agencies.png`, `card3_hometown_motion.gif`, `card4_pension_motion.gif` in `D:\shorts_preview\blog_sian_20261227_editorial_v2\`) 존재를 확인하세요.
+2) 새 ID **`naver_blog_20261227_naver_info_dec31_final_v2`**로 `approved_publish` 큐 등록 함수를 통해 등록하세요 (`title` = 실제 제목, `enqueued_at` 자동 생성 후 미수정, `sha256` 일치, `category_no: 14`).
+3) `tg_publish_approval.send_pending(only="naver_blog_20261227_naver_info_dec31_final_v2")`로 **`TG_TOPIC_PUBLISH`**에 **1회만** 버튼을 발송하세요.
+4) 완료 시 `qa_naver_blog 결과 / 이미지 4개 확인 / v2 ID / 제목 / 버튼 발송 결과`만 5줄로 간결히 보고하세요.
+
+절대 조건:
+- 외부 블로그 직접 실행·CLI 훅 우회 시도 금지.
+- `224531936749` 및 v1 실패 기록 건드리지 말 것.
