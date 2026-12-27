@@ -1,0 +1,1 @@
+{"ok":true,"id":"kinetic-data-poster","aspect":"9:16","outMp4":"D:/shorts-maker/Test/real_oss_run/ev/out.mp4","outWebp":null,"outPoster":null}
