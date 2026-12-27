@@ -1,0 +1,17 @@
+# route: claude
+# lane: side
+# title: infra 스타일 explainer 매일1깃
+
+# route: claude
+# title: infra_tech_kr_style.md 업데이트 — 매일 1깃허브 explainer-video + 뮤즈(대본+블로그규칙) 고정
+# nonce: 20261227-1836-infra-explainer-daily
+주열님이 `infra-tech-kr`(구글 블로거 + `infra-tech-kr 기술노트` 유튜브) 매일 1세트 운영 방식을 확정했습니다.
+
+작업 (진행 중인 `04cdf1c7` 비간섭, 외부 실행 금지):
+1) `docs/notes/infra_tech_kr_style.md`에 아래 내용을 추가하세요:
+   - **매일 1깃허브 1세트**: 하루 1개 무료 오픈소스 깃허브 저장소만 깊게 다룸.
+   - **영상 엔진 고정**: **`explainer-video` (`polymatter-vector-econ`)** 사용 (`stage.js`·`motion.js` 원본 기반).
+   - **`S10+` 뮤즈(`ask_full()`) 원고 2종**:
+     1) **유튜브 쇼츠 대본** (`infra-tech-kr 기술노트`, 60초, 쉬운 말 번역 + 프로필 블로그 유도).
+     2) **구글 블로거 원고** (`docs/notes/naver_blog_master_template.md` 표준 규칙 적용 — 구분선+인용구 소제목 · 안 깨지는 표 · 핵심 1줄 볼드 · 섹션별 이미지 · 관련 글 카드/깨끗한 태그 10개 · 유튜브 링크 양방향 유도 · 부정적 글/억지 단점 제외).
+2) 완료 후 수정 여부만 1줄로 보고해 주세요.

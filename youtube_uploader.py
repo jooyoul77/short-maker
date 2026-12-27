@@ -1624,13 +1624,17 @@ def qc_script(video: Path, args) -> str:
         return Path(args.script).read_text(encoding="utf-8-sig")
     if getattr(args, "order", None):
         return str(json.loads(Path(args.order).read_text(encoding="utf-8-sig")).get("narration") or "")
-    rp = video.with_name(episode_of(video) + "_report.json")
-    if rp.is_file():
-        try:
-            d = json.loads(rp.read_text(encoding="utf-8"))
-            return str(d.get("tts_text") or "")
-        except (OSError, json.JSONDecodeError):
-            pass
+    # 에피소드명(_final 제거) 우선, 없으면 파일명 그대로(econ_..._final_report.json) 도 본다. 게이트 자체는 그대로.
+    for name in (episode_of(video), video.stem):
+        rp = video.with_name(name + "_report.json")
+        if rp.is_file():
+            try:
+                d = json.loads(rp.read_text(encoding="utf-8"))
+                t = str(d.get("tts_text") or "")
+                if t.strip():
+                    return t
+            except (OSError, json.JSONDecodeError):
+                pass
     return ""
 
 
