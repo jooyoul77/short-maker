@@ -132,3 +132,8 @@ studio/.tg_orders_seen.json
 Test/all_oss_examples/thumbs/
 
 Test/cinematic_city_pilot/repo/
+
+# 런타임 로그 산출물 (재발 방지)
+logs/ollama_serve.*
+logs/*.png
+logs/*.json

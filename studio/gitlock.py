@@ -141,3 +141,35 @@ def run_git(args, repo, timeout: int = 90, runner=None):
             return r.returncode, out
         if clear_stale_index_lock(repo) != "removed":
             return r.returncode, out
+
+
+# ── git 호출 타임아웃: 초과 시 프로세스 트리 종료 + stale index.lock 정리 ──
+GIT_TIMEOUT_SEC = 120
+
+
+def run_git(args, cwd, timeout: float = GIT_TIMEOUT_SEC, **kw):
+    """git 실행. 시간 초과면 프로세스 트리를 종료하고 clear_stale_index_lock 호출 후 rc=124 CompletedProcess 반환."""
+    import subprocess
+    cap = kw.pop("capture_output", False)
+    if cap:
+        kw["stdout"] = kw["stderr"] = subprocess.PIPE
+    p = subprocess.Popen(["git", *args], cwd=str(cwd), **kw)
+    try:
+        out, err = p.communicate(timeout=timeout)
+        return subprocess.CompletedProcess(p.args, p.returncode, out, err)
+    except subprocess.TimeoutExpired:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True)
+        else:
+            p.kill()
+        try:
+            out, err = p.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            out = err = None
+        clear_stale_index_lock(cwd, max_age=0)
+        msg = f"git {' '.join(args)} timeout {timeout}s"
+        if isinstance(err, bytes):
+            err = err + msg.encode()
+        else:
+            err = (err or "") + msg
+        return subprocess.CompletedProcess(p.args, 124, out, err)

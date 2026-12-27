@@ -1403,8 +1403,8 @@ _CLAUDE_PROBE: dict = {"max_turns": None, "light_model": None, "output_format": 
 
 
 def _git(*args: str, fh=None, root: Path | None = None) -> int:
-    r = subprocess.run(["git", *args], cwd=str(root or ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=NOWIN)
-    out = (r.stdout + r.stderr).strip()
+    r = gitlock.run_git(args, root or ROOT, timeout=120, capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=NOWIN)
+    out = ((r.stdout or "") + (r.stderr or "")).strip()
     if out and fh:
         fh.write("  " + out.replace("\n", "\n  ") + "\n"); fh.flush()
     return r.returncode

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import subprocess
 import sys
 from pathlib import Path
 
@@ -12,8 +11,8 @@ sys.path.insert(0, str(ROOT))
 from studio import gitlock  # noqa: E402
 
 
-def git(repo: Path, *args: str) -> int:
-    return subprocess.run(["git", *args], cwd=str(repo)).returncode
+def git(repo: Path, *args: str, timeout: float = 120) -> int:
+    return gitlock.run_git(args, repo, timeout=timeout).returncode
 
 
 def main(argv=None) -> int:
