@@ -1,0 +1,15 @@
+# route: claude
+# lane: side
+# title: 스마트 [DONE] 라우팅 worker.py 반영
+
+# route: claude
+# title: 스마트 [DONE] 라우팅 구현 (운영 로그는 피클 제외, 실패+최종만 피클 알림)
+# nonce: 20261227-2306-smart-done-wire
+주열님이 "운영 로그는 너한테 오지 말게 하고, 실패·최종만 오게 해줘"라고 직접 확정하셨습니다.
+
+1) `studio/worker.py` `WORKER_NOTIFY_PICKLE` 발송 조건 수정:
+   - `rc != 0` (실패): 무조건 피클 알림 전송.
+   - `rc == 0` (성공): 작업 본문 헤더에 **`# notify: pickle`**이 명시된 경우에만 피클 알림 전송. 그 외 모든 일반 `[DONE]`은 텔레그램 `⚙️ 운영 로그` 방으로만 전송 (피클 채팅방으로 절대 안 보냄!).
+   - 롤백 토글: `WORKER_SMART_NOTIFY=1` 기본 (`0`이면 기존 동작).
+2) 단위 테스트(`tests/test_smart_done_notify.py`): 실패 전송 / `# notify: pickle` 전송 / 일반 성공 피클 미전송 / 롤백 토글 통과 확인.
+3) 결과 **4줄 이내** 간결 보고 (`수정 위치 / 테스트 결과 / 재기동 필요 여부`).
