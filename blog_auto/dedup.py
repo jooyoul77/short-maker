@@ -143,3 +143,60 @@ def is_duplicate(keyword: str, rows: list[dict], topic_tokens) -> dict:
         if hit:
             return {"dup": True, "hit": hit, "src": r.get("src", ""), "date": r.get("date", ""), "slot": r.get("slot", "")}
     return {"dup": False}
+
+
+# ── 제목·소스키 중복 감지 + 보고 전 파일 존재 가드 (2026-12-27 블로그 대수술) ──
+def title_key(title: str) -> str:
+    """제목 비교 키: 공백·구두점·대소문자 무시(네이버 224531936749 vs 224531945507 같은 재발행 감지용)."""
+    return re.sub(r"[\W_]+", "", str(title or "").lower())
+
+
+def source_key(url_or_id: str) -> str:
+    """URL/ID 비교 키. 네이버 logNo·블로거 postId(9자리 이상 숫자)를 우선, 없으면 쿼리 제거한 URL."""
+    s = str(url_or_id or "").strip()
+    m = re.search(r"(?:logNo=|/)(\d{9,})(?:\D|$)", s) or re.fullmatch(r"(\d{9,})", s)
+    if m:
+        return m.group(1)
+    return re.sub(r"[?#].*$", "", s).rstrip("/").lower()
+
+
+def _src(r: dict) -> str:
+    return source_key(r.get("source") or r.get("source_key") or "")
+
+
+def find_duplicates(rows: list[dict]) -> list[dict]:
+    """rows=[{title,url,source?}] 중 제목키 또는 원문 소스키가 같고 url 이 서로 다른 묶음 -> [{by, key, items}]."""
+    groups: dict[tuple[str, str], list[dict]] = {}
+    for r in rows:
+        if title_key(r.get("title", "")):
+            groups.setdefault(("title", title_key(r["title"])), []).append(r)
+        if _src(r):
+            groups.setdefault(("source", _src(r)), []).append(r)
+    return [{"by": by, "key": key, "items": items} for (by, key), items in groups.items()
+            if len({source_key(i.get("url", "")) for i in items}) > 1]
+
+
+def would_duplicate(title: str, rows: list[dict], *, source: str = "", exclude_url: str = "") -> dict:
+    """새 글 발행·수정 전 확인. exclude_url(수정 대상 자기 자신)은 제외."""
+    ex = source_key(exclude_url) if exclude_url else ""
+    tk, sk = title_key(title), source_key(source)
+    for r in rows:
+        if ex and source_key(r.get("url", "")) == ex:
+            continue
+        if tk and title_key(r.get("title", "")) == tk:
+            return {"dup": True, "by": "title", "url": r.get("url", "")}
+        if sk and sk == _src(r):
+            return {"dup": True, "by": "source", "url": r.get("url", "")}
+    return {"dup": False}
+
+
+def missing_files(paths) -> list[str]:
+    """보고에 적을 파일 중 실제로 없는 것. 비면 보고해도 된다."""
+    import os
+    return [str(p) for p in paths if not os.path.exists(str(p))]
+
+
+def assert_files_exist(paths) -> None:
+    miss = missing_files(paths)
+    if miss:
+        raise FileNotFoundError("보고 전 파일 확인 실패: " + ", ".join(miss))

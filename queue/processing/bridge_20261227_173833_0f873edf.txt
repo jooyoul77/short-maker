@@ -1,0 +1,16 @@
+# route: claude
+# lane: side
+# title: 경제쇼츠 v3 무음덮기 발송
+
+# route: claude
+# title: 경제쇼츠 v3 음성 — 자르기 금지, 길이 100% 유지 무음 덮어쓰기(mute-in-place) 후 4번 방 발송
+# nonce: 20261227-1742-econ-v3-mute-only
+주열님이 **"하를 없애다가 음성이 짧아졌다 → 무음만 덮어 줘"**라고 요청했습니다.
+
+작업 (진행 중인 다른 작업 비간섭, 원본 mp4 덮어쓰기 금지):
+1) `D:\shorts_preview\econ_20261227_live_v3_final.mp4`에서 원본 오디오를 추출하고, 이전 리포트(`econ_20261227_voice_debreath_v2` JSON)에 찍힌 숨소리 구간들을 **잘라내기(cut) 절대 금지** — **그 위치 그대로 볼륨만 `0`(무음, 양끝 `20ms` 페이드)**으로 덮어씌우세요.
+   - 필요하면 `Test/audio_utils/auto_debreath.py`에 `--mute-only` 모드를 기본 옵션으로 추가하세요.
+2) 결과 파일: `D:\shorts_preview\econ_20261227_voice_mute_only.mp3`
+   - 반드시 **`원본 길이(초)` vs `결과 길이(초)`가 일치(`오차 0.1초 이하`)**하는지 검증하세요.
+3) **텔레그램 `4번 방(PREVIEW)`**에 발송하세요 (캡션에 원본/결과 길이·무음 덮은 구간 수 표기).
+4) 완료 후 `파일 존재 여부`, `원본 길이 → 결과 길이`, `덮은 구간 수`, `4번 방 message_id`만 4줄 이내로 보고해 주세요.
