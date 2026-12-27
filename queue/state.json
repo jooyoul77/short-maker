@@ -30603,19 +30603,62 @@
     "qk_33cf25f20049bb36": {
       "name": "bridge_20261227_011457_84860046.txt",
       "kind": "task",
+      "state": "done",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-27 01:15:11",
+      "updated_at": "2026-12-27 01:19:16",
+      "pending_since": "2026-12-27 01:15:11",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": {
+        "rc": 0,
+        "seconds": 244,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261227-011511_claude_task_bridge_20261227_011457_84860046_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-27 01:19:16"
+      },
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_3209bb2b848d1f84": {
+      "name": "bridge_20261227_091958_9bef334c.txt",
+      "kind": "task",
+      "state": "dead_letter",
+      "attempts": 3,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-27 09:20:00",
+      "updated_at": "2026-12-27 09:24:07",
+      "pending_since": "2026-12-27 09:21:02",
+      "next_retry_at": null,
+      "last_error": "git 스냅샷 실패 - 안전을 위해 실행하지 않습니다.",
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_6e19ba007b17cb31": {
+      "name": "bridge_20261227_092658_6e2d4d23.txt",
+      "kind": "task",
       "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": {
         "owner": "joo:23584:2026-12-26T23:35:20",
         "pid": 23584,
-        "acquired_at": "2026-12-27 01:15:11",
-        "expires_at": "2026-12-27 01:25:11",
-        "renewed_at": "2026-12-27 01:15:11"
+        "acquired_at": "2026-12-27 09:27:11",
+        "expires_at": "2026-12-27 09:37:11",
+        "renewed_at": "2026-12-27 09:27:11"
       },
-      "created_at": "2026-12-27 01:15:11",
-      "updated_at": "2026-12-27 01:15:11",
-      "pending_since": "2026-12-27 01:15:11",
+      "created_at": "2026-12-27 09:27:11",
+      "updated_at": "2026-12-27 09:27:11",
+      "pending_since": "2026-12-27 09:27:11",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
@@ -30624,8 +30667,8 @@
     }
   },
   "counters": {
-    "consecutive_failures": 0,
-    "last_success_at": "2026-12-27 01:13:35"
+    "consecutive_failures": 1,
+    "last_success_at": "2026-12-27 01:19:16"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",

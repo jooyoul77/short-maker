@@ -1,12 +1,12 @@
 {
  "schema": "queue_alert_v1",
- "id": "20261226T205250-dead_letter-bridge_20261226_204820_117d6b35txt-8529a4",
- "at": "2026-12-26T20:52:50+09:00",
+ "id": "20261227T092407-dead_letter-bridge_20261227_091958_9bef334ctxt-d8caf5",
+ "at": "2026-12-27T09:24:07+09:00",
  "kind": "dead_letter",
  "source": "worker",
- "subject": "bridge_20261226_204820_117d6b35.txt",
- "day": "2026-12-26",
+ "subject": "bridge_20261227_091958_9bef334c.txt",
+ "day": "2026-12-27",
  "reason": "git 스냅샷 실패 - 안전을 위해 실행하지 않습니다.",
- "report_path": "queue/dead_letter/bridge_20261226_204820_117d6b35.txt.error.json",
+ "report_path": "queue/dead_letter/bridge_20261227_091958_9bef334c.txt.error.json",
  "tagged": true
 }

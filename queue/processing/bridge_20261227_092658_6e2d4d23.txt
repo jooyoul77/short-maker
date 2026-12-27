@@ -1,0 +1,13 @@
+# route: claude
+# title: 위닉스 건조기 v4 상태 재점검
+
+# route: claude
+# title: 위닉스 건조기 v4 상태 재점검 (락 해제 후) # lane: side
+# nonce: 20261227-0927-after-lock-clear
+읽기 전용 점검만 해 주세요 (파일 수정·외부 업로드·상태 변경 금지).
+방금 고아 git.exe(PID 10284) 종료 및 .git/index.lock 삭제 완료 후 재투입한 작업입니다.
+1) D:\shorts_preview\living_winix_dryer_v4.mp4 존재 여부·파일 크기·수정시각 확인.
+2) approved_publish 큐 폴더에서 winix 또는 HS3E400 또는 livingpick 항목의 id·stage·expires_at·rc·run.json 요약 확인.
+3) 리틀리 [35] 연결 여부와 유튜브 공개 여부가 로컬 기록에 남아 있으면 함께 적어 주세요.
+결과를 10줄 이내로 간결히 보고해 주세요.
+
