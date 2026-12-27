@@ -33,6 +33,25 @@ def test_kind_maps_to_channel_ops_with_confirm_title(kind, tmp_path, monkeypatch
     assert ("spec" in seen["pl"]) == (MAP[kind][1] == "update")
 
 
+def test_youtube_visibility_button_kind(tmp_path, monkeypatch):
+    monkeypatch.setattr(ap, "RUNS", tmp_path / "r")
+    assert _enq("youtube_visibility", tmp_path)[0] is None  # spec.visibility 없으면 거부
+    e, p = ap.enqueue("youtube_visibility", post_id="abcdefghijk", expected_title="제목",
+                      spec={"visibility": "public"}, queue_dir=tmp_path)
+    assert not p and "youtube_visibility" in ap.KINDS
+    seen = {}
+
+    def fake(ch, act, pl, ct, dry_run=True, mode="draft"):
+        seen.update(ch=ch, act=act, ct=ct, pl=pl)
+        return {"ok": True, "state": "done"}
+    rec = ap.exec_channel(e, dispatch=fake, runs_dir=tmp_path / "r")
+    assert (seen["ch"], seen["act"], seen["ct"]) == ("youtube", "visibility", "제목")
+    assert seen["pl"]["spec"] == {"visibility": "public"} and rec["stage"] == "visibility_set"
+    bad = ap.enqueue("youtube_visibility", post_id="abcdefghijk", expected_title="제목",
+                     spec={"visibility": "everyone"}, queue_dir=tmp_path)
+    assert bad[0] is None
+
+
 def test_confirm_title_required_and_blank_rejected(tmp_path):
     for kind in MAP:
         assert _enq(kind, tmp_path, title="  ")[0] is None

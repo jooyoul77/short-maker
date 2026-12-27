@@ -1,0 +1,15 @@
+# route: claude
+# lane: side
+# title: youtube Studio 영구 삭제 기능 구현
+
+# route: claude
+# title: youtube Studio 영구 삭제 기능 구현 (--delete-video, 비공개+제목일치 가드 필수)
+# nonce: 20261228-0138-yt-delete-feature
+(무음 처리: `# notify: pickle` 절대 붙이지 말 것!)
+
+주열님이 "유튜브도 **영구 삭제 기능 자체를 `channel_ops`에 추가**해 달라"고 지시하셨습니다.
+1) `studio/uploaders/youtube_uploader.py` + `tools/channel_ops.py` + `tools/tg_channel_buttons.py`:
+   - **`--delete-video <video_id> --confirm-title <제목>`** 구현 (YouTube Studio `⋮ → 영구 삭제 → 확인 체크박스 → 영구 삭제` 경로, **`confirm_title` 정확 일치 + `private` 상태일 때만 허용!** 공개 영상 삭제 무조건 차단!).
+   - **`youtube_delete`** 1탭 버튼 핸들러 연결.
+2) 단위 테스트(`tests/test_channel_ops.py` + `tests/test_tg_channel_buttons.py`) 추가·통과 확인 (공개 영상 차단 · 제목 불일치 차단 · 명령 조립 안전성).
+3) 기존 `hard_rule_guard.py` 우회 금지 · 실영상 삭제 실행 금지! 결과는 **`⚙️ 운영 로그`**에만 남김.

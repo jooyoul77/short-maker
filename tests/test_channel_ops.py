@@ -89,6 +89,46 @@ def test_youtube_update_guard_title_mismatch():
     assert yu.update_guard("옛 제목", "옛 제목", "  ", None)
 
 
+VP = {"post_id": "abcdefghijk", "spec": {"visibility": "unlisted", "channel": "숫자로 읽는 세상"}}
+
+
+@pytest.mark.parametrize("vis", ["private", "unlisted", "public"])
+def test_set_visibility_allowed_values_cmd(vis, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(co, "_run_cli", lambda cmd, timeout=900: seen.setdefault("cmd", cmd) and {"ok": True, "state": "done"})
+    p = {**VP, "spec": {**VP["spec"], "visibility": vis}}
+    r = co.dispatch("youtube", "visibility", p, confirm_title="옛 제목", dry_run=False)
+    cmd = seen["cmd"]
+    assert r["ok"] is True and cmd[cmd.index("--to") + 1] == vis
+    assert cmd[cmd.index("--confirm-title") + 1] == "옛 제목" and "--set-visibility" in cmd
+
+
+def test_set_visibility_rejects_bad_value_and_blank_title(monkeypatch):
+    monkeypatch.setattr(co, "_run_cli", lambda *a, **k: pytest.fail("실행되면 안 됨"))
+    bad = {**VP, "spec": {"visibility": "everyone"}}
+    assert co.dispatch("youtube", "visibility", bad, confirm_title="t", dry_run=False)["ok"] is False
+    assert co.dispatch("youtube", "visibility", {"post_id": "x", "spec": {}}, confirm_title="t", dry_run=False)["ok"] is False
+    assert co.dispatch("youtube", "visibility", VP, confirm_title="", dry_run=False)["state"] == "blocked"
+    assert co.dispatch("youtube", "visibility", VP, confirm_title=" x", dry_run=False)["state"] == "blocked"
+    assert co.dispatch("youtube", "visibility", VP, confirm_title="t", dry_run=False, mode="live")["state"] == "blocked"
+    assert co.dispatch("blogger", "visibility", VP, confirm_title="t", dry_run=False)["state"] == "unsupported"
+    assert co.dispatch("youtube", "visibility", VP, confirm_title="t", dry_run=True)["state"] == "dry_run"
+
+
+def test_set_visibility_title_mismatch_guard(monkeypatch):
+    import youtube_uploader as yu
+    assert yu.visibility_guard("옛 제목", "옛 제목", "public") is None
+    assert yu.visibility_guard(None, "옛 제목", "private") is None
+    assert yu.visibility_guard("다른 영상", "옛 제목", "public")
+    assert yu.visibility_guard("옛 제목", "", "public")
+    assert yu.visibility_guard("옛 제목", " 옛 제목", "public")
+    assert yu.visibility_guard("옛 제목", "옛 제목", "everyone")
+    # API: 잘못된 입력은 브라우저를 열기 전에 거부
+    monkeypatch.setattr(yu, "run_set_visibility", lambda a: pytest.fail("브라우저 열면 안 됨"))
+    assert yu.set_visibility("abcdefghijk", "everyone", "t")["ok"] is False
+    assert yu.set_visibility("abcdefghijk", "public", "")["ok"] is False
+
+
 def test_blogger_mode_draft_vs_live(monkeypatch):
     import blog_auto.publish_blogger as pb
     seen = []
