@@ -1,0 +1,31 @@
+# route: claude
+# lane: side
+# title: 3번 에디토리얼 크림 풀세트 (카드4+GIF+통째시안)
+
+# route: claude
+# title: 3번 에디토리얼 크림 풀세트 (그래픽 4장 + 움직이는 GIF 1개 + 통째 모바일 HTML 시안)
+# nonce: 20261227-1922-editorial-cream-full-kit
+주열님이 `3️⃣ 이코노미스트/FT 에디토리얼 크림 (editorial-serif.css + 딥 버건디 포인트 + Noto Serif KR / Noto Sans KR)`을 최종 낙점하셨습니다!
+
+입력:
+- 승리한 엔진 CSS: `Test/design_engines/html-ppt-skill/assets/base.css` + `themes/editorial-serif.css` (재사용 스크립트 참고: `scripts/blog_themes_4compare.py`)
+- 뮤즈 원문: `D:\shorts-maker\docs\scripts\muse_naver_dec31_deadline_20261227.md`
+- 팩트/메타/QA 원본: `D:\shorts-maker\docs\blog_drafts\20261227_naver_info_dec31_deadline.meta.json`
+
+필수 산출물 (`D:\shorts_preview\blog_sian_20261227_editorial_v2\`):
+1) **에디토리얼 크림 1080×1080 고해상도 2x PNG 4장** (실제 `editorial-serif.css` + SVG 데이터 시각화, 빈 네모 박스·글자 넘침 0):
+   - `card1_dday.png`: 히어로 **`D-4 · 12/31 마감`** + **달력/카운트다운 게이지 바**(`12/27 → 12/31`) + 4가지 마감 핵심 체크리스트
+   - `card2_agencies.png`: **기관·절차 흐름도**(`nhis.or.kr` 국가건강검진 짝수년생·이월 불가 → 2027 추가신청 / 스케일링 만 19세+ 연 1회 소멸, `※ 스케일링 약 30%는 2022년 공단 소식지 기준` 명시)
+   - `card3_hometown.png`: **누적 스택 막대 그래프**(`10만원 → 10만원 공제 + 3만원 답례` vs `20만원 → 14.4만원 공제 + 최대 6만원 답례`, `※ 결정세액 충분 가정`, 출처 `고향사랑e음`)
+   - `card4_pension.png`: **비교 막대 + 한도 게이지**(`연금저축 600만 / IRP 합산 900만`, `총급여 5,500만 이하 16.5% 최대 148.5만` vs `초과 13.2% 최대 118.8만`, `※ 2차 자료 일치·국세청 원문 확인 전`)
+2) **움직이는 강조 GIF 1개** (`card1_dday_motion.gif`, 1080×1080 이하 적정 용량 <3MB, 네이버 블로그 자동재생용):
+   - `12/27 → 12/31` 날짜 카운트 진행, `D-4` 게이지 채워짐, 핵심 강조(`14.4만원 공제` 또는 `4일 남음`)가 부드럽게 강조되는 루프 애니메이션
+3) **통째 모바일 HTML 시안** (`index.html`, 폭 400px + `contact_sheet.jpg`):
+   - `be58e34a` 뮤즈 원문 기반 + **에디토리얼 크림 톤 인용구 소제목 + 구분선 + 네이버 순정 표 스타일(안 깨짐) + 위 카드 4장 섹션별 배치 + 핵심 1줄 볼드 + 모바일 1~2문장 줄바꿈 + `※` 가정 각주 + 반대 입장 균형 + 여운 결론 1줄 + 깨끗한 태그 10개**
+   - 상업 링크 0개
+4) 텔레그램 **`🎬 검수 미리보기`**(`TG_TOPIC_PREVIEW`)에 `contact_sheet.jpg` + **`card1_dday_motion.gif`(움직이는 강조 GIF)** 전송.
+5) 보고: 실제 파일 경로/용량, 전송 결과(ok/fail), 폰트·넘침·그래프 육안 검수 결과를 8줄 이내로 간결히 보고.
+
+절대 조건:
+- 외부 블로그 게시/변경 금지.
+- 기존 `blog_auto/` 코드 미수정.
