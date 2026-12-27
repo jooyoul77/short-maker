@@ -263,14 +263,15 @@ def dispatch(ev: dict, adapters: dict | None = None, dedup_path: Path = DEDUP_PA
 
 def emit_event(type_: str, task_id: str, summary: list[str], source: str = "worker", *,
                artifacts: list[str] | None = None, suggested_next: str = "", topic: str = "",
-               event_id: str | None = None, wait: bool = False) -> None:
+               event_id: str | None = None, wait: bool = False,
+               adapters: tuple = ("telegram", "github", "pickle_webhook")) -> None:
     """워커용 한 줄 진입점. 예외를 던지지 않고, 기본은 데몬 스레드로 비차단 발송."""
     def _go():
         try:
             ev = {"event_id": event_id or f"{task_id}_{type_}", "ts": datetime.now().isoformat(timespec="seconds"),
                   "source": source, "type": type_, "task_id": str(task_id), "summary_3lines": summary[:3] or ["-"],
                   "artifacts": artifacts or [], "suggested_next": suggested_next, "topic": topic}
-            dispatch(ev, {k: ADAPTERS[k] for k in ("telegram", "github", "pickle_webhook")})
+            dispatch(ev, {k: ADAPTERS[k] for k in adapters})
         except Exception:
             pass
     if wait:
