@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: update_blogger_post 메인복사
+
+# route: claude
+# title: update_blogger_post.py 및 20261227_blogger_gh_hot5_v2.html 메인 폴더 복사 확인
+# nonce: 20261227-1735-copy-blogger-updater
+주열님이 `D:\shorts-maker`에서 실행했을 때 `tools/update_blogger_post.py`가 없다고 떴습니다 (`Errno 2`).
+아마 `side` worktree(`D:\shorts-maker-code-lane` 등)에 생성돼 메인 폴더에 아직 없을 가능성이 큽니다.
+
+작업 (외부 실행 금지):
+1) `update_blogger_post.py`와 `20261227_blogger_gh_hot5_v2.html`의 실제 위치를 찾으세요.
+2) `D:\shorts-maker\tools\update_blogger_post.py`와 `D:\shorts-maker\docs\blog_drafts\20261227_blogger_gh_hot5_v2.html`로 복사(또는 이미 있으면 존재 확인)해 주세요.
+3) 완료 후 `실제 발견 위치 / 복사 완료 여부 / 실행할 정확한 1줄 명령어`만 3줄로 보고해 주세요.
