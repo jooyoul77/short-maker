@@ -75,7 +75,22 @@ def _cua_type(line: str) -> bool:
     step["delivery_mode"] = "foreground"
     step["exact"] = True  # 부분 일치는 채팅 말풍선 ListItem(rect 0)을 먼저 잡는다(f0cc44cc)
     step["role"] = "Edit"
-    be.execute(step)
+    # 입력칸에 남은 글자(이전 실패 잔여물)가 앞에 붙지 않게 전체 선택 후 덮어쓴다.
+    # foreground 입력은 포커스 복원 실패(rc=1)가 간헐적으로 나므로 1회 재시도.
+    for attempt in (1, 2):
+        try:
+            be._win(step)
+            be.cua.call("press_key", {"pid": be.pid, "window_id": be.wid, "key": "ctrl+a", "session": "gui_agent_bg",
+                                      "delivery_mode": "foreground"})
+        except Exception as exc:  # noqa: BLE001
+            print(f"pickle select-all 생략: {type(exc).__name__}")
+        try:
+            be.execute(step)
+            break
+        except Exception:  # noqa: BLE001
+            if attempt == 2:
+                raise
+            time.sleep(1.0)
     try:
         be.cua.call("press_key", {"pid": be.pid, "window_id": be.wid, "key": "return", "session": "gui_agent_bg",
                                   "delivery_mode": "foreground"})

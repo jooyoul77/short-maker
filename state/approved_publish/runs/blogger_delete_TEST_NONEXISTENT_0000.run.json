@@ -1,0 +1,7 @@
+{
+ "id": "blogger_delete_TEST_NONEXISTENT_0000",
+ "stage": "failed",
+ "rc": 1,
+ "at": "2026-12-28T00:31:04",
+ "error_tail": "postId 는 숫자 6자리 이상"
+}

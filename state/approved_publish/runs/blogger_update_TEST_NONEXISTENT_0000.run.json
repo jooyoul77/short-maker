@@ -1,0 +1,7 @@
+{
+ "id": "blogger_update_TEST_NONEXISTENT_0000",
+ "stage": "failed",
+ "rc": 1,
+ "at": "2026-12-28T00:30:57",
+ "error_tail": "confirm_title 이 새 제목과 다름"
+}

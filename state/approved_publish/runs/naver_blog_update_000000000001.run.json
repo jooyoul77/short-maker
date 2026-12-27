@@ -1,0 +1,7 @@
+{
+ "id": "naver_blog_update_000000000001",
+ "stage": "failed",
+ "rc": 1,
+ "at": "2026-12-28T00:31:17",
+ "error_tail": "ValueError: 원고 오류: ['본문(body)이 비어 있음', 'QA FAIL: 사진 0개 (머리말 images + {{img:0}} 또는 ![](경로))', 'QA FAIL: 쿠팡 파트너스 단축링크(link.coupang.com) 0개 ({{link:URL}} 줄)', 'QA FAIL: 태그 0개 (머리말 tags 또는 본문 끝 #해시태그 줄)', 'QA FAIL: 카테고리 미지정 (머리말 category / category_no)']"
+}
