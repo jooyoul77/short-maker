@@ -1,0 +1,58 @@
+{
+ "title": "딱 4일 남았습니다, 12월 31일이 지나면 사라지는 4가지",
+ "template": "A(정보글)",
+ "mode": "safe",
+ "status": "draft_preview_only",
+ "published": false,
+ "tags": [
+  "#연말정산",
+  "#12월31일마감",
+  "#국가건강검진",
+  "#스케일링",
+  "#고향사랑기부제",
+  "#연금저축",
+  "#IRP",
+  "#세액공제",
+  "#연말체크리스트",
+  "#절세"
+ ],
+ "chars_no_space": 1008,
+ "category": {
+  "name": "★ 시즌 매거진·룩북 (임시)",
+  "category_no": 14,
+  "note": "임시 지정. 정보글 전용 번호 확정 시 교체"
+ },
+ "internal_links": [
+  "https://blog.naver.com/ohjooyoul/224523635636",
+  "https://blog.naver.com/ohjooyoul/224520148369"
+ ],
+ "summary": "v6: v4 index.html 을 섹션별 2x PNG 6장으로 캡처(시안 100% 동일)",
+ "fact_check": {
+  "verified_official": [
+   "고향사랑e음 guide3: 10만원 이하100%/10~20만 44%/20만초과 16.5%(특재 33%)/답례 30%/10만원→13만 상당/결정세액 유의"
+  ],
+  "verified_secondary_only": [
+   "연금 한도 600/900만·16.5%/13.2%·148.5/118.8만(금융사 자료 다수 일치, 국세청 원문 미직접확인)"
+  ],
+  "unverified_user_given": [
+   "건강검진 짝수년생·12/31·2027 추가신청·EDI",
+   "스케일링 연1회·약30%(공단 2022 소식지만 확인, 2026 현행율 미확인)"
+  ]
+ },
+ "images": [
+  "D:/shorts_preview/blog_sian_20261227_gothic_v6/sec0_hero.png",
+  "D:/shorts_preview/blog_sian_20261227_gothic_v6/sec1_checkup.png",
+  "D:/shorts_preview/blog_sian_20261227_gothic_v6/sec2_scaling.png",
+  "D:/shorts_preview/blog_sian_20261227_gothic_v6/sec3_hometown.png",
+  "D:/shorts_preview/blog_sian_20261227_gothic_v6/sec4_pension.png",
+  "D:/shorts_preview/blog_sian_20261227_gothic_v6/sec5_table.png"
+ ],
+ "urls": [
+  "https://www.nhis.or.kr/nhis/healthin/wbhaca04500m01.do",
+  "https://www.nhis.or.kr",
+  "https://ilovegohyang.go.kr",
+  "https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?mi=2304&cntntsId=238938",
+  "https://www.youtube.com/watch?v=3Udx97uIKB0",
+  "https://www.youtube.com/channel/UCcOqtzY0wzztS-EkhWFoeUw"
+ ]
+}

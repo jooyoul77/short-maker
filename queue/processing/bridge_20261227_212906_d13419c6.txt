@@ -1,0 +1,17 @@
+# route: claude
+# lane: side
+# title: v6 버튼 먹통 확인 + 폴러 복구/재발송
+
+# route: claude
+# title: 텔레그램 버튼 폴러 생존 확인 + v6 버튼 재발송 (먹통 복구)
+# nonce: 20261227-2129-v6-button-recover
+주열님이 `naver_blog_20261227_naver_info_dec31_v6` 1탭 버튼을 눌렀으나 **멈추고 작동을 안 합니다** (`21:25` 직전 `POST /restart` 호출됨).
+
+작업 (빠르게 1방에):
+1) `telegram_bridge` / `approved_publish` 프로세스가 살아 있는지 확인 (죽었거나 멈췄으면 복구/재기동 안내 또는 재기동).
+2) `naver_blog_20261227_naver_info_dec31_v6` 상태(`pending`/`processing`/`failed`/`done`) 확인.
+   - 이미 실패·고착됐으면 이전 실패 기록 백업·정리 후 **새 `v6` 1탭 버튼**을 `TG_TOPIC_PUBLISH`(6번 방)에 **1회** 재발송 (`send_ok` 확인).
+   - 이미 `done`이면 RSS에서 `v6` 공개 여부만 확인.
+3) **5줄 이내로만** `폴러 상태 / v6 상태 / 재발송 결과` 보고.
+
+절대 조건: 외부 블로그 직접 반영/삭제 금지 (주열님 버튼 클릭으로 실행).
