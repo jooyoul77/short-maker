@@ -1,0 +1,18 @@
+# route: claude
+# lane: side
+# title: 실측 셀렉터 반영 (구글·네이버 ops)
+
+# route: claude
+# title: ffda7172 실측 셀렉터 반영 (blogger_blog_ops 삭제 + naver_blog_ops 수정)
+# nonce: 20261227-2218-apply-live-selectors
+방금 `ffda7172` 실화면 읽기 전용 점검에서 확인된 실제 셀렉터를 그대로 반영하세요.
+
+1) `tools/blogger_blog_ops.py`:
+   - 목록 행 `div[role=listitem]`, 링크 `a[href*="/edit/6289148162936921205/<id>"]`
+   - 삭제 버튼 셀렉터: `[aria-label="삭제"]` → **`이 글을 휴지통으로 이동`** (`aria-label`/텍스트 매칭)
+2) `tools/naver_blog_ops.py`:
+   - 제목 `.se-documentTitle .se-text-paragraph`
+   - 본문 `.se-component.se-text .se-text-paragraph` (`.se-main-container .se-text-paragraph` 0개 확인됨)
+   - 완료 버튼 `button[class*='publish_btn']` (기존 `save_btn` 0개 확인됨)
+3) `pytest tests/test_blogger_blog_ops.py tests/test_naver_blog_ops.py` 통과 확인.
+4) 결과 **4줄 이내** 간결 보고. (외부 블로그 변경 금지.)
