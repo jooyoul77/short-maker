@@ -260,6 +260,11 @@ def post_fast_button(raw: bytes, register=None) -> tuple[int, dict]:
         d = json.loads(raw.decode("utf-8"))
     except ValueError:
         return 400, {"error": "invalid json"}
+    if isinstance(d, dict) and isinstance(d.get("channel"), str) and isinstance(d.get("action"), str):
+        from tools import channel_ops  # channel/action 직통 — dry_run 기본 true
+        pl = d.get("payload") if isinstance(d.get("payload"), dict) else {}
+        return 200, channel_ops.dispatch(d["channel"], d["action"], pl, str(d.get("confirm_title") or ""),
+                                         dry_run=d.get("dry_run", True) is not False)
     if not isinstance(d, dict) or not isinstance(d.get("kind"), str) or not isinstance(d.get("item_id"), str) \
             or not isinstance(d.get("meta", {}), dict):
         return 400, {"error": "kind/item_id(str)·meta(object) 필요"}

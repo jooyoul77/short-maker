@@ -1,0 +1,19 @@
+# route: claude
+# lane: side
+# title: 통합 ChannelOps 4채널 실기 테스트
+
+# route: claude
+# title: 새 통합 엔진(channel_ops.py) 4채널 실기 테스트 (create/update/delete, 기존 글 보호)
+# nonce: 20261227-2248-channel-ops-live-e2e
+주열님이 "새 통합 엔진으로 모두 테스트 실시: 삭제, 수정, 등록"이라고 직접 지시하셨습니다.
+기존 실글은 절대 건드리지 말고 **`[TEST] 20261227 통합엔진`** 임시/비공개 항목만 사용하세요.
+
+1) **1단계 — `POST /fast-button` 실전 `dry_run=true` 4채널 × 3액션(`12건`) 전체 호출**:
+   - `https://joo.tail139389.ts.net/fast-button` (토큰 포함)으로 `naver_blog`, `blogger`, `naver_clip`, `youtube` × `create/update/delete` 응답·`elapsed_ms` 기록.
+2) **2단계 — 실제 외부 실기(`dry_run=false`, 비공개/임시저장/draft 우선, `hard_rule_guard` 우회 금지)**:
+   - `blogger`: `isDraft` 또는 `[TEST]` 1건 생성 → 수정 → 삭제(`이 글을 휴지통으로 이동` 실제 동작·확인 대화상자 셀렉터 실측!).
+   - `naver_blog`: 가능하면 비공개/임시저장 1건 `create` → `update` (`PostUpdateForm`) → `delete` (`confirm_title` 가드 확인).
+   - `naver_clip`: `--spec` 검토/draft 진입 확인(최종 공개 클릭 금지).
+   - `youtube`: `--visibility private` 진입 가능 여부 확인 (`hard_rule_guard` 차단 시 우회 금지, 사유 그대로 기록).
+3) 남는 `[TEST]` 찌꺼기 글 0개 확인(지운 뒤 목록 재조회).
+4) 결과 **채널별 1줄 표**로 정확히 보고 (`채널 / create / update / delete / 소요 ms / 차단·실패 사유`).

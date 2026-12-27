@@ -17,3 +17,11 @@ def test_fast_button_defaults_dry_run_and_validates():
     assert code == 200 and seen["dry"] is True and "elapsed_ms" in out
     assert m.post_fast_button(b"{}")[0] == 400
     assert m.post_fast_button(b"x")[0] == 400
+
+
+def test_fast_button_channel_action_maps_to_channel_ops():
+    body = {"channel": "naver_clip", "action": "create", "payload": {"spec": {"title": "t", "video": "a.mp4"}}}
+    code, out = m.post_fast_button(json.dumps(body).encode())
+    assert code == 200 and out["ok"] is True and out["dry_run"] is True and out["state"] == "dry_run"
+    code, out = m.post_fast_button(json.dumps({"channel": "x", "action": "create"}).encode())
+    assert code == 200 and out["ok"] is False

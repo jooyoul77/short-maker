@@ -42,9 +42,18 @@ def test_url_null_blocked(monkeypatch):
 
 
 @pytest.mark.parametrize("ch", ["naver_clip", "youtube"])
-def test_thin_real_run_blocked(ch):
+def test_thin_real_run_safe_cmd(ch, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(co, "_run_cli", lambda cmd, timeout=900: seen.setdefault("cmd", cmd) and {"ok": True, "state": "done"})
     r = co.dispatch(ch, "create", {"spec": SPEC}, dry_run=False)
-    assert r["ok"] is False and r["state"] == "not_wired"
+    flat = " ".join(seen["cmd"])
+    assert r["ok"] is True and "--publish" not in flat and "--make-public" not in flat
+    assert ("--spec" in flat) if ch == "naver_clip" else ("--visibility private" in flat)
+
+
+def test_thin_unsupported_update(monkeypatch):
+    r = co.dispatch("naver_clip", "update", payload("update"), confirm_title="t", dry_run=False)
+    assert r["ok"] is False and r["state"] == "unsupported"
 
 
 def test_unknown_channel_and_action():

@@ -27,8 +27,39 @@ def _blog_adapter(modname: str):
     return run
 
 
+def _run_cli(cmd: list, timeout: int = 900) -> dict:
+    import os
+    import subprocess
+    import sys
+    r = subprocess.run([sys.executable, *cmd], capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", timeout=timeout, cwd=str(__import__("pathlib").Path(__file__).resolve().parent.parent), env={**os.environ, "PYTHONUTF8": "1"})
+    return {"ok": r.returncode == 0, "state": "done" if r.returncode == 0 else "failed",
+            "returncode": r.returncode, "tail": (r.stdout or "")[-400:], "stderr_tail": (r.stderr or "")[-200:]}
+
+
+def _build_cmd(channel: str, action: str, payload: dict) -> list | None:
+    """안전 모드 고정: naver_clip=--spec 검토(draft, 공개 플래그 없음) / youtube=--visibility private.
+    공개 전환 플래그는 절대 넣지 않는다. 미지원 조합은 None."""
+    spec, pid = payload.get("spec") or {}, payload.get("post_id")
+    if channel == "naver_clip" and action == "create":
+        import json
+        import tempfile
+        f = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8")
+        json.dump(spec, f, ensure_ascii=False)
+        f.close()
+        return ["-m", "studio.uploaders.naver_clip_uploader", "--spec", f.name]
+    if channel == "youtube" and action == "create":
+        cmd = ["-m", "youtube_uploader", "--video", str(spec["video"]), "--visibility", "private"]
+        if spec.get("meta"):
+            cmd += ["--meta", str(spec["meta"])]
+        return cmd
+    if channel == "youtube" and action == "delete":
+        return ["-m", "youtube_uploader", "--take-down", str(pid)]  # 삭제 아님, 비공개 전환
+    return None
+
+
 def _thin_adapter(channel: str, required: tuple):
-    """naver_clip/youtube — dry_run 계획만. 실행은 실기 연결 전까지 not_wired."""
+    """naver_clip/youtube — dry_run 은 계획만, 실행은 안전 모드 CLI 위임."""
     def run(action, payload, confirm_title, dry_run):
         spec = payload.get("spec") or {}
         if action == "create":
@@ -41,7 +72,11 @@ def _thin_adapter(channel: str, required: tuple):
                 "title": spec.get("title"), "mode": "draft" if channel == "naver_clip" else "private"}
         if dry_run:
             return {"ok": True, "state": "dry_run", **plan}
-        return {"ok": False, "state": "not_wired", "error": "실기 연결 전 — 실행 차단", **plan}
+        cmd = _build_cmd(channel, action, payload)
+        if cmd is None:
+            return {"ok": False, "state": "unsupported", "error": f"{channel} {action} 미지원(안전 모드)", **plan}
+        # 검토/비공개 결과는 공개 url 이 없을 수 있다 → url_null 검사 면제
+        return {**_run_cli(cmd), **plan, "no_url_ok": True}
     return run
 
 
@@ -66,7 +101,8 @@ def guard_confirm(action: str, confirm_title: str) -> str | None:
 def verify_result(res: dict, action: str, dry_run: bool) -> dict:
     """실제 create/update 성공인데 url 이 비면 실패로 돌린다(url:null 차단)."""
     ok = res.get("ok", res.get("state") not in ("failed", "needs_login", "not_wired"))
-    if not dry_run and action in ("create", "update") and ok and not res.get("url"):
+    if not dry_run and action in ("create", "update") and ok and not res.get("url") \
+            and not res.get("no_url_ok"):
         return {**res, "ok": False, "state": "url_null", "error": "발행 결과에 url 없음 — 실패 처리"}
     return {**res, "ok": bool(ok)}
 
