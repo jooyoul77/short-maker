@@ -1,0 +1,18 @@
+# route: claude
+# lane: side
+# title: Chrome 프로필 락 + 결과 확인 + 블로거·클립 _r2
+
+# route: claude
+# title: [충돌 영구 제거] Chrome 프로필 락 + 방금 2채널 결과 확인 + 블로거/클립 _r2 버튼 발송
+# nonce: 20261229-0550-chrome-lock-and-r2-buttons
+# notify: pickle
+(기존 공개 글·영상 절대 건드리지 말 것! 모두 [TEST] draft/private 고정, hard_rule_guard 무단 해제 금지.)
+
+방금 `blogger_blogger_3word_20261229_r1`이 `05:49:11~` 실행 중인 유튜브와 같은 로그인 Chrome 프로필을 동시에 잡아 `TargetClosedError`가 났다. 이를 **영구 해결**하고 4채널 실전 `[TEST]`를 마저 완주한다:
+
+1. **Chrome 프로필 자동 줄세우기(락) 추가:** `scripts/approved_publish.py` 실행기(네이버 블로그 · 블로거 · 클립 · 유튜브 공통)가 브라우저를 잡기 전에 공용 파일 락(타임아웃·해제 보장, 좀비 락 방지)으로 **자동 순차 실행**되게 구현 → 사용자가 버튼 4개를 연속으로 눌러도 절대 충돌(`TargetClosedError`) 안 남!
+2. **방금 누른 2채널 실제 결과 확인:** `state/approved_publish/runs/`에서 `naver_blog_naver_3word_20261229_r2`와 `econ_youtube_dummy_e2e_20261228_r4`의 실제 `status`·`stage`·생성된 ID/URL을 확인해 표로 보고.
+3. **블로거 `_r2` 새 버튼 발송:** `blogger_blogger_3word_20261229_r2` (`mode="draft"` 고정, `[TEST] 20261229 3마디 E2E`).
+4. **네이버 클립 `_r2` 새 버튼 발송:** 직전 `auto_diag`에서 잡힌 누락 3필드(**`description`(# 해시태그 포함) · `category1` · `category2`**)를 모두 채워 `naver_clip_upload_dummy_e2e_20261229_r2` (`mode="draft"` 고정, `dummy_e2e` mp4)로 `precheck` 통과 후 `TG_TOPIC_PUBLISH` 방에 발송.
+5. **검증 및 재기동:** 관련 단위 테스트 + 락 동시성 테스트 통과, 브리지 재기동 및 메모리/디스크 코드 해시 일치 확인, 커밋·푸시.
+6. **보고:** 네이버 블로그·유튜브 실결과 표 + 새 버튼 ID 2개 + `free_chain 사용:` 1줄 포함.
