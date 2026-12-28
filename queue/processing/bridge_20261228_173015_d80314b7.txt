@@ -1,0 +1,16 @@
+# route: claude
+# lane: side
+# title: 본체 고정·배경 교체 재사용 도구 구축 + 시범 2장
+
+# route: claude
+# title: 본체 원본 고정 + 사람 제거 + 한국 실내 배경 교체 재사용 도구(0원) 구축 & 01.jpg 시범 2장
+# nonce: 20261228-1732-product-bg-swap-tool-r2
+(무음 처리: 실패 rc!=0만 알림. 외부 업로드 절대 금지! ComfyUI 실행 시 gpu_lock 확인!)
+주열님 요청: **"해 봅시다."** (`notes/coupang-product-scene-pipeline.md`: 본체 100% 원본 고정 + 사람 제거 + 따뜻한 한국 실내 배경 교체!)
+
+1. **재사용 도구 작성:** `tools/product_bg_swap.py`
+   - 입력: 공식 상품 이미지(`01.jpg` 같은 1000×1000 단독컷/정면컷) + 배경 프리셋(`night_bedroom`, `morning_living`, `kids_room`, `minimal_desk`).
+   - 방식: **① 제품 본체 누끼 분리(기존 설치된 `rembg`/배경 제거 라이브러리 또는 흰 배경 임계 마스크, 사람/손 있으면 제외)** → **② 배경만 로컬 `ComfyUI`(0원 `flux-schnell`)로 생성(제품·사람 없음, 빈 우드 협탁/거실 테이블·따뜻한 간접조명/자연광!)** → **③ 원본 가습기 본체 100% 픽셀 그대로 합성 + 자연스러운 바닥 그림자·미세 색온도/리얼 필터 보정**! *(확률적으로 제품 모양이 바뀌는 일 **0%**!)*
+2. **시범 실행 (2장):** `docs/blog_drafts/assets/coupang_9738488080/01.jpg`로 `night_bedroom` + `morning_living` **2장** 생성 → **`D:\shorts_preview\bg_swap_demo_20261228\`** 저장!
+3. **필수 눈 검수:** 결과 2장을 **직접 열어 확인** (가습기 모양 원본 일치 · 사람 0 · 주전자/이상한 물건 0 · 그림자 자연스러움!) → **`TG_TOPIC_PREVIEW`**로 비교 이미지(원본 `01.jpg` vs 합성 2장 나란히) 발송 (`ok=True` 확인)!
+4. 보고 시 `free_chain 사용:` 1줄 + 눈 검수 결과 1줄 포함!
