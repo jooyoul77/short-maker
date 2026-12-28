@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 280,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261229-082436_claude_task_tg_direct_410932526_result.log",
+  "outputs": [
+    "naver_blog_poster_report.json",
+    "naver_clip_upload_report.json",
+    "progress.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-29 08:29:17"
+}
