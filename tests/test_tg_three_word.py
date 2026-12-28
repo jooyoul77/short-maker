@@ -96,10 +96,32 @@ def test_youtube_publish_enqueues_econ_buttons_only(tmp_path):
     assert cc.load("youtube", b)["state"] == "draft"
 
 
-def test_naver_clip_publish_explicit_block(tmp_path):
+def test_naver_clip_publish_blocks_on_enqueue_error(tmp_path):
     b, out = _slot(tmp_path, ch="naver_clip"), []
-    assert tw.handle("클립 올려", out.append, base=b, enqueue=lambda *a, **k: (None, ["x"] if 0 else ["큐 없음"])) == "blocked"
+    assert tw.handle("클립 올려", out.append, base=b, enqueue=lambda *a, **k: (None, ["큐 없음"])) == "blocked"
     assert out[0].startswith("🚫 전송 차단")
+
+
+def test_naver_clip_publish_sends_upload_button(tmp_path):
+    b, out, seen = _slot(tmp_path, ch="naver_clip"), [], {}
+    enq = lambda k, **kw: seen.update(kind=k, **kw) or ({"id": "u1", "kind": k}, [])
+    assert tw.handle("올려", out.append, base=b, enqueue=enq, send_pending=lambda o, e: [o]) == "buttons"
+    assert seen["kind"] == "naver_clip_upload" and seen["title"] == "제목A" and seen["video"].endswith("post.html")
+    assert cc.load("naver_clip", b)["state"] == "draft"  # 자동 공개 없음
+
+
+def test_clip_upload_entry_and_exec_draft_only(tmp_path):
+    v = tmp_path / "c.mp4"
+    v.write_bytes(b"x")
+    e, errs = ap.enqueue("naver_clip_upload", video=str(v), title="클립A", queue_dir=tmp_path / "q")
+    assert not errs and e["mode"] == "draft" and ap.plan_lines(e)[0].startswith("[계획] 네이버 클립 임시저장")
+    assert ap.enqueue("naver_clip_upload", video=str(v), title="", queue_dir=tmp_path / "q")[0] is None
+    seen = {}
+    d = lambda ch, act, pl, ct, dry_run, mode: seen.update(a=(ch, act, mode, dry_run)) or {"ok": True, "state": "done"}
+    r = ap.exec_clip_upload(e, dispatch=d, runs_dir=tmp_path / "r")
+    assert r["stage"] == "draft_saved" and seen["a"] == ("naver_clip", "create", "draft", False)
+    r = ap.exec_clip_upload({**e, "mode": "live"}, dispatch=d, runs_dir=tmp_path / "r2", screenshot=lambda *a, **k: None)
+    assert r["stage"] == "failed"
 
 
 def test_clip_youtube_delete_kinds(tmp_path):

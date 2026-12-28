@@ -39,7 +39,7 @@ if str(ROOT) not in sys.path:
 BASE = ROOT / "state" / "approved_publish"
 QUEUE, APPROVALS, RUNS = BASE / "queue", BASE / "approvals", BASE / "runs"
 KINDS = ("econ_youtube", "livingpick_youtube", "blogger", "littly_edit", "naver_blog", "naver_blog_delete",
-         "naver_blog_update", "blogger_update", "blogger_delete", "naver_clip_update", "naver_clip_delete", "youtube_takedown", "youtube_visibility", "youtube_delete")
+         "naver_blog_update", "blogger_update", "blogger_delete", "naver_clip_update", "naver_clip_delete", "naver_clip_upload", "youtube_takedown", "youtube_visibility", "youtube_delete")
 # 4채널 수정·삭제 1탭 버튼 — tools/channel_ops.dispatch(confirm_title 가드) 직통. kind -> (channel, action, 완료 stage)
 CH_KINDS = {"naver_blog_update": ("naver_blog", "update", "updated"), "blogger_update": ("blogger", "update", "updated"),
             "blogger_delete": ("blogger", "delete", "deleted"), "naver_clip_update": ("naver_clip", "update", "updated"),
@@ -378,6 +378,18 @@ def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=N
             entry["id"] += f"_{re.sub(r'[^0-9A-Za-z]+', '', str(id_suffix))}"
         if mode == "live":  # 명시했을 때만 실공개 수정. 미지정이면 exec_channel 이 draft 기본값 유지
             entry["mode"] = "live"
+    elif kind == "naver_clip_upload":  # 클립 올려: draft(임시저장)까지만 — 등록 클릭·공개 플래그 없음(channel_ops 고정)
+        v, t = Path(video or ""), str(title or "").strip()
+        if not v.is_file():
+            problems.append(f"영상 없음: {v}")
+        if not t:
+            problems.append("title 필요")
+        if problems:
+            return None, problems
+        entry = {"schema": "approved_publish_v1", "id": make_id(kind, v.stem), "kind": kind, "mode": "draft",
+                 "video": str(v.resolve()), "video_sha256": sha256_file(v), "title": t,
+                 "spec": {"title": t, "video": str(v.resolve())},
+                 "qa": {"qa_pass": True, "problems": [], "checked_at": now().strftime(FMT)}}
     elif kind == "naver_blog":
         d = Path(draft or "")
         qa = qa_naver_blog(d, title)
@@ -511,6 +523,7 @@ def verify(entry: dict, *, approvals_dir: Path | None = None, at: datetime | Non
     files = ([("video", "video_sha256"), ("meta", "meta_sha256")] if entry["kind"] in YT_KINDS
              else [("image_file", "image_sha256")] if entry["kind"] == "littly_edit"
              else [("draft", "draft_sha256")] if entry["kind"] == "naver_blog"
+             else [("video", "video_sha256")] if entry["kind"] == "naver_clip_upload"
              else [] if entry["kind"] == "naver_blog_delete" or entry["kind"] in CH_KINDS
              else [("manuscript_html", "html_sha256"), ("manuscript_md", "md_sha256")])
     for f, hk in files:
@@ -532,7 +545,7 @@ def verify(entry: dict, *, approvals_dir: Path | None = None, at: datetime | Non
         why.append("littly_edit 는 가격>0 과 require_image 가 필요")
     if entry.get("test_dummy") and not entry_is_test_dummy(entry):
         why.append("test_dummy 조건(더미 파일·[TEST] 제목·private) 불일치")
-    if recheck_qa and not why and entry["kind"] not in ("littly_edit", "naver_blog_delete", *CH_KINDS) \
+    if recheck_qa and not why and entry["kind"] not in ("littly_edit", "naver_blog_delete", "naver_clip_upload", *CH_KINDS) \
             and not entry_is_test_dummy(entry):
         if entry["kind"] in YT_KINDS:
             q = qa_video(Path(entry["video"]), jitter=jitter, audio=audio)
@@ -845,7 +858,39 @@ def exec_channel(entry: dict, *, dispatch=None, runs_dir=None, screenshot=None) 
     return rec
 
 
+def exec_clip_upload(entry: dict, *, dispatch=None, runs_dir=None, screenshot=None) -> dict:
+    """클립 올려 1탭 — channel_ops create(draft 고정: 폼 채우고 임시저장까지, 공개 안 함)."""
+    rec = read_json(run_path(entry["id"], runs_dir), {}) or {}
+    if rec.get("stage") == "draft_saved":
+        return {**rec, "note": "이미 처리됨"}
+    from tools import mode_contract
+    if dispatch is None:
+        from tools import channel_ops
+        dispatch = channel_ops.dispatch
+    try:
+        pmode = mode_contract.publish_mode(entry)
+        if pmode != "draft":
+            raise ValueError("naver_clip_upload 는 draft(임시저장) 만 허용")
+    except ValueError as e:
+        rec = ensure_error_tail({"id": entry["id"], "stage": "failed", "rc": 1, "at": now().strftime(FMT),
+                                 "error_tail": str(e)}, "naver_clip", "create")
+        write_json(run_path(entry["id"], runs_dir), rec)
+        log_failure(rec, screenshot)
+        return rec
+    out = dispatch("naver_clip", "create", {"spec": entry["spec"]}, entry["title"], dry_run=False, mode="draft")
+    ok = bool(out.get("ok")) and out.get("state") not in ("unsupported", "blocked", "failed")
+    rec = {"id": entry["id"], "stage": "draft_saved" if ok else "failed", "rc": 0 if ok else 1, "at": now().strftime(FMT)}
+    if not ok:
+        rec["error_tail"] = head_tail(str(out.get("error") or out.get("stderr_tail") or out.get("state") or ""))
+        ensure_error_tail(rec, "naver_clip", "create", out)
+        log_failure(rec, screenshot)
+    write_json(run_path(entry["id"], runs_dir), rec)
+    return rec
+
+
 def plan_lines(entry: dict) -> list[str]:
+    if entry["kind"] == "naver_clip_upload":
+        return [f"[계획] 네이버 클립 임시저장(draft·공개 안 함) '{entry['title'][:40]}' — {Path(entry['video']).name}"]
     if entry["kind"] in CH_KINDS:
         ch, action, _ = CH_KINDS[entry["kind"]]
         extra = f" → {entry['spec']['visibility']}" if action == "visibility" and isinstance(entry.get("spec"), dict) else ""
@@ -940,6 +985,7 @@ def _exec_entry(e: dict) -> dict:
             else exec_naver(e) if e["kind"] == "naver_blog"
             else exec_naver_delete(e) if e["kind"] == "naver_blog_delete"
             else exec_channel(e) if e["kind"] in CH_KINDS
+            else exec_clip_upload(e) if e["kind"] == "naver_clip_upload"
             else exec_blogger(e))
 
 

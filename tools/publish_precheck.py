@@ -40,6 +40,8 @@ def _channel(entry: dict):
     ch = entry.get("channel")
     if ch in cc.CHANNELS:
         return ch
+    if entry.get("kind") == "naver_clip_upload":
+        return "naver_clip"
     return entry.get("kind") if entry.get("kind") in cc.CHANNELS else None  # 수정·삭제 kind 는 해당 없음
 
 

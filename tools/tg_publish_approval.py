@@ -61,6 +61,8 @@ def describe(entry: dict) -> dict:
             state = {"unlisted": "일부공개로 전환", "private": "비공개로 전환", "public": "공개로 전환"}.get(vis, state)
         elif act == "purge":
             verb, state = "삭제", "영구삭제(비공개+제목일치 시에만)"
+    elif kind == "naver_clip_upload":
+        label, verb, state = CH_LABEL["naver_clip"], "등록", "임시저장(공개 아님)"
     elif kind == "naver_blog_delete":
         label, verb, state = CH_LABEL[kind], "삭제", "삭제"
     elif kind in ap.YT_KINDS:
