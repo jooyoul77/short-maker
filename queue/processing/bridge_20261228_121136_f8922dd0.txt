@@ -1,0 +1,10 @@
+# route: claude
+# lane: side
+# title: vxvMpKM1fHw 최신 삭제 리포트 확인
+
+# route: claude
+# notify: pickle
+# title: deletevideo_vxvMpKM1fHw_report.json 최신 결과 확인
+# nonce: 20261228-1212-check-del-report-v2
+(읽기 전용! 수정 금지! 3줄 이내!)
+`rendered/deletevideo_vxvMpKM1fHw_report.json`의 최신 `at` / `ok` / `deleted` / `note` / `menu_dump`를 그대로 확인해 주세요.

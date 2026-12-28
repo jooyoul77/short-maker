@@ -2198,6 +2198,10 @@ DV_MENU = ["ytcp-icon-button[aria-label='옵션']", "ytcp-icon-button[aria-label
 DV_ITEM = ["tp-yt-paper-item:has-text('영구 삭제')", "ytcp-text-menu tp-yt-paper-item:has-text('영구 삭제')",
            "tp-yt-paper-item:has-text('Delete forever')", "[role=menuitem]:has-text('영구 삭제')",
            "[role=menuitem]:has-text('Delete forever')",
+           # 실측 menu_dump(오프라인 저장/삭제/광고/…): 항목명이 정확히 '삭제'. 원인: text-matches 는 가장 안쪽 텍스트 노드 요소
+           # (paper-item 의 자식)에 걸려 'tp-yt-paper-item:text-matches' 가 빗나감 → has-text 정규식(요소 전체 텍스트, 완전 일치)로 매칭.
+           "tp-yt-paper-item:has-text(/^\\s*삭제\\s*$/)", "ytcp-text-menu tp-yt-paper-item:has-text(/^\\s*삭제\\s*$/)",
+           "[role=menuitem]:has-text(/^\\s*삭제\\s*$/)", "tp-yt-paper-item:has(:text-is('삭제'))",
            # 문구 변형(완전 삭제·Delete permanently) 폴백 — 다운로드 등 다른 항목은 잡지 않는 정규식
            "tp-yt-paper-item:text-matches('영구|완전.*삭제|^\\s*삭제\\s*$|Delete (forever|permanently)', 'i')",
            "ytcp-text-menu [role=menuitem]:text-matches('영구|완전.*삭제|^\\s*삭제\\s*$|Delete (forever|permanently)', 'i')"]

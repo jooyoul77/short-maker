@@ -243,3 +243,15 @@ def test_dv_item_text_variant_fallback_and_menu_dump():
     import youtube_uploader as yu
     assert any("text-matches" in s for s in yu.DV_ITEM)  # 메뉴 문구 변형 폴백
     assert "innerText" in yu.DV_MENU_DUMP_JS  # 실패 시 읽기 전용 메뉴 덤프
+
+
+def test_dv_item_exact_delete_menu_item():
+    import youtube_uploader as yu
+    exact = [s for s in yu.DV_ITEM if "/^\\s*삭제\\s*$/" in s]
+    assert any(s.startswith("tp-yt-paper-item") for s in exact)
+    assert any(s.startswith("[role=menuitem]") for s in exact)
+    # 정확 일치 정규식은 '삭제'만 통과, 실측 menu_dump 의 다른 항목은 통과 못 한다
+    import re
+    rx = re.compile(r"^\s*삭제\s*$")
+    assert rx.match(" 삭제\n")
+    assert not any(rx.match(t) for t in ["오프라인 저장", "광고", "동영상 아이디어 브레인스토밍"])
