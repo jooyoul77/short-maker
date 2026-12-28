@@ -39778,8 +39778,8 @@
         "owner": "joo:22828:2026-12-29T07:21:31",
         "pid": 22828,
         "acquired_at": "2026-12-29 07:57:30",
-        "expires_at": "2026-12-29 08:12:40",
-        "renewed_at": "2026-12-29 08:02:40"
+        "expires_at": "2026-12-29 08:13:40",
+        "renewed_at": "2026-12-29 08:03:40"
       },
       "created_at": "2026-12-29 07:57:30",
       "updated_at": "2026-12-29 07:57:30",
@@ -39819,27 +39819,57 @@
     "qk_720eea8fb32ffa9c": {
       "name": "claude_task_tg_direct_410932514.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:22828:2026-12-29T07:21:31",
-        "pid": 22828,
-        "acquired_at": "2026-12-29 08:01:25",
-        "expires_at": "2026-12-29 08:12:40",
-        "renewed_at": "2026-12-29 08:02:40"
-      },
+      "lease": null,
       "created_at": "2026-12-29 08:01:25",
-      "updated_at": "2026-12-29 08:01:25",
+      "updated_at": "2026-12-29 08:03:27",
       "pending_since": "2026-12-29 08:01:25",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 121,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261229-080125_claude_task_tg_direct_410932514_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-29 08:03:27"
+      },
       "source": "github",
       "archived_at": null
     },
     "qk_d5e2724cc4eb4682": {
       "name": "claude_task_tg_direct_410932515.txt",
+      "kind": "task",
+      "state": "done",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-29 08:02:58",
+      "updated_at": "2026-12-29 08:03:13",
+      "pending_since": "2026-12-29 08:02:58",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": {
+        "rc": 0,
+        "seconds": 14,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261229-080259_claude_task_tg_direct_410932515_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-29 08:03:13"
+      },
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_6d8c988a05bdc7dc": {
+      "name": "claude_task_tg_direct_410932516.txt",
       "kind": "task",
       "state": "processing",
       "attempts": 0,
@@ -39847,13 +39877,13 @@
       "lease": {
         "owner": "joo:22828:2026-12-29T07:21:31",
         "pid": 22828,
-        "acquired_at": "2026-12-29 08:02:59",
-        "expires_at": "2026-12-29 08:12:59",
-        "renewed_at": "2026-12-29 08:02:59"
+        "acquired_at": "2026-12-29 08:04:32",
+        "expires_at": "2026-12-29 08:14:32",
+        "renewed_at": "2026-12-29 08:04:32"
       },
-      "created_at": "2026-12-29 08:02:58",
-      "updated_at": "2026-12-29 08:02:59",
-      "pending_since": "2026-12-29 08:02:58",
+      "created_at": "2026-12-29 08:04:32",
+      "updated_at": "2026-12-29 08:04:32",
+      "pending_since": "2026-12-29 08:04:32",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
@@ -39863,7 +39893,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-29 07:59:49"
+    "last_success_at": "2026-12-29 08:03:27"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
