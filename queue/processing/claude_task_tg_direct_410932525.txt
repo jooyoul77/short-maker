@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: 현제 텔레그램에 내용이 잘려서 들어온다 잘라서 답변해줘
+
+현제 텔레그램에 내용이 잘려서 들어온다 잘라서 답변해줘
