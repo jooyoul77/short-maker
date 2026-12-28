@@ -905,6 +905,38 @@ def post_alive(log_no: str, opener=urllib.request.urlopen, blog_id: str = "ohjoo
         return None
 
 
+def verify_published_url(url: str, opener=urllib.request.urlopen, tries: int = 3, wait: float = 3.0,
+                         sleep=time.sleep) -> bool | None:
+    """발행 후 URL 을 실제 GET 해 본다. True 살아 있음 · False 404 · None 판정 불가."""
+    log_no, res = parse_log_no(url), None
+    if not log_no:
+        return None
+    m = re.search(r"blog\.naver\.com/([^/?#]+)/\d+", url or "")
+    for i in range(tries):
+        res = post_alive(log_no, opener=opener, blog_id=m.group(1) if m else "ohjooyoul")
+        if res:
+            return True
+        if i < tries - 1:
+            sleep(wait)
+    return res
+
+
+FAILURES_LOG = ROOT / "state" / "approved_publish" / "failures.jsonl"
+
+
+def record_failure(rep: dict, path: Path | None = None) -> None:
+    """실패·미확인 결과를 failures.jsonl 한 줄로 남긴다(스샷 경로 포함). 쓰기 실패는 무시."""
+    try:
+        p = Path(path or FAILURES_LOG)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        line = {"id": f"naver_blog_{rep.get('mode')}", "cause": f"{rep.get('status')}: {str(rep.get('error') or '')[:250]}",
+                "screenshot": rep.get("screenshot"), "at": datetime.now().isoformat(timespec="seconds")}
+        with open(p, "a", encoding="utf-8") as f:
+            f.write(json.dumps(line, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
 def open_post_list(page, blog_id: str, page_no: int = 1):
     """내 글 목록으로 이동해 목록이 들어 있는 frame 을 돌려준다."""
     page.goto(LIST_URL.format(blog=blog_id, page=page_no), wait_until="domcontentloaded")
@@ -1229,7 +1261,13 @@ def run_one(pw, profile: Path, post: dict | None, mode: str, headless: bool,
                 _blog_anti_ai_warn(rep, post, mode)
                 rep.update(publish(page, fr, post, attempts=attempts, schedule=schedule))
                 rep["status"] = "scheduled" if schedule else "published" if rep.get("url") else "publish_clicked"
-            rep["ok"] = True
+                if rep.get("url") and not schedule:
+                    rep["url_alive"] = verify_published_url(rep["url"])
+                    if rep["url_alive"] is False:
+                        rep.update(status="published_url_dead", error="발행 URL GET 404 — 실제 공개 확인 실패")
+                    elif rep["url_alive"] is None:
+                        log("발행 URL GET 판정 불가(네트워크/비정상 응답) — 미확인으로 보고")
+            rep["ok"] = rep["status"] != "published_url_dead"
             if schedule and not rep.get("reserved"):
                 rep.update(ok=False, status="schedule_unconfirmed", error="예약 목록에서 글을 찾지 못함")
     except NeedsLogin as e:
@@ -1241,6 +1279,8 @@ def run_one(pw, profile: Path, post: dict | None, mode: str, headless: bool,
     finally:
         if page is not None:
             rep["screenshot"] = shot(page, rep["status"])
+        if not rep["ok"]:
+            record_failure(rep)
         if ctx is not None:
             try:
                 ctx.close()

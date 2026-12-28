@@ -1,0 +1,18 @@
+# route: claude
+# lane: side
+# title: 브리지 해시 불일치 자동 재기동 + 즉시 재기동
+
+# route: claude
+# title: [무인 자가치유] 브리지 해시 불일치 시 자동 재기동 + 지금 즉시 재기동 및 OK 확인
+# nonce: 20261229-0635-bridge-auto-restart-on-mismatch
+# notify: pickle
+(기존 공개 글·영상 절대 건드리지 말 것!)
+
+주열님 요청: "해시 불일치 감지하면 나한테 '재기동 필요'라고 떠넘기지 말고 너네가 알아서 재기동해서 손 안 타게 해줘!"
+
+## 작업 순서
+1. **`tools/telegram_bridge.py` (또는 `bridge_version` 체크 지점):** 메모리 해시와 디스크 해시가 다를 때 "재기동 필요" 에러만 내고 멈추지 말고, **유휴 상태면 자동 재기동 플래그를 세워 스스로 재시작**하도록 구현 (무한 재기동 방지: 쿨다운 60초·최대 2회 가드 포함).
+2. 단위 테스트 추가·통과.
+3. **지금 당장 `shorts-telegram-bridge` 재기동 실행** + `python tools/bridge_version.py` **`OK` 실제 확인**!
+4. 커밋·푸시 (훅에 막히면 우회하지 말고 정직히 상태 보고).
+5. 완료 보고 3~5줄 + `free_chain 사용:` 1줄 포함.
