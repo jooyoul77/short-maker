@@ -1,0 +1,11 @@
+{
+ "schema": "approval_v1",
+ "id": "naver_clip_delete_TEST_vtuber_draft_20261228",
+ "owner": "ohjooyoul",
+ "approved_at": "2026-12-28T10:26:01",
+ "ttl_hours": 24,
+ "entry_digest": "dbc7e5de6163919db7dac86831f7641fc2bd1ba6278fa47d58fd1a7b599f9159",
+ "approval_sha256": "f4cdbd64d493ef9131de99c22f685ec01addc3d0fe07e5cf514b0fe58d11d173",
+ "via": "telegram",
+ "tg_user_id": "5050522870"
+}
