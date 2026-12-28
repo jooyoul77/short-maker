@@ -29,3 +29,4 @@
 {"id": "naver_clip_delete_123456", "cause": "failed", "screenshot": null, "at": "2026-12-29T07:18:06"}
 {"id": "youtube_delete_abcdefghijk", "cause": "공개 상태", "screenshot": null, "at": "2026-12-29T07:18:06"}
 {"id": "naver_clip_update_123456", "cause": "failed", "screenshot": null, "at": "2026-12-29T07:18:06"}
+{"id": "naver_clip_upload_dummy_color_e2e_20261229_live2", "cause": "fect_gate", "screenshot": "D:\\shorts-maker\\state\\approved_publish\\failure_shots\\fail_20261229_073506_371719.png", "at": "2026-12-29T07:35:06"}

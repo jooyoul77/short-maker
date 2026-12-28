@@ -1,0 +1,23 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_clip_upload_dummy_color_e2e_20261229_live2",
+ "kind": "naver_clip_upload",
+ "mode": "draft",
+ "video": "D:\\shorts-maker\\state\\approved_publish\\test_assets\\dummy_color_e2e_20261229.mp4",
+ "video_sha256": "20433a67b261e617bebecb3968ab117f4cec9bf3629b215d56d6a309aa9ebed9",
+ "title": "[TEST] 20261229 클립 E2E",
+ "spec": {
+  "description": "[TEST] 네이버 클립 draft E2E 테스트 영상입니다. 실제 게시물이 아닙니다. #테스트",
+  "category1": "리빙, 홈",
+  "category2": "리빙, 홈",
+  "product_name": "테스트",
+  "title": "[TEST] 20261229 클립 E2E",
+  "video": "D:\\shorts-maker\\state\\approved_publish\\test_assets\\dummy_color_e2e_20261229.mp4"
+ },
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-29T07:35:03"
+ },
+ "enqueued_at": "2026-12-29T07:35:03"
+}

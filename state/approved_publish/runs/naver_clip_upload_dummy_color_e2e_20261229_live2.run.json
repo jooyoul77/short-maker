@@ -1,0 +1,8 @@
+{
+ "id": "naver_clip_upload_dummy_color_e2e_20261229_live2",
+ "stage": "failed",
+ "rc": 1,
+ "at": "2026-12-29T07:35:06",
+ "error_tail": "fect_gate\n    from ai_gateway import audio_defects as AD\n  File \"D:\\shorts-maker\\ai_gateway\\audio_defects.py\", line 11, in <module>\n    import numpy as np\nModuleNotFoundError: No module named 'numpy'\n",
+ "auto_diag_sent": true
+}
