@@ -401,3 +401,19 @@ def test_auto_diag_skips_human_cases(env, tmp_path):
     od = tmp_path / "orders"
     assert ap.auto_diag({"id": "i2", "kind": "naver_blog"}, {"stage": "failed", "rc": 2, "error_tail": "needs_login"},
                         orders_dir=od) is None
+
+
+@pytest.mark.skipif(not ap.TEST_DUMMY_VIDEO.is_file(), reason="더미 영상 없음")
+def test_dummy_private_reaches_uploader_cmd_and_gate_exemption(tmp_path):
+    """r2 실패(qc_failed) 회귀: 더미 큐 항목 → 업로더 인자가 private → 업로더 면제 조건 통과."""
+    import youtube_uploader as yu
+    meta = ap.TEST_DUMMY_VIDEO.with_name("dummy_e2e_20261228_meta.txt")
+    entry, probs = ap.enqueue("econ_youtube", video=str(ap.TEST_DUMMY_VIDEO), meta=str(meta),
+                              visibility="private", queue_dir=tmp_path)
+    assert not probs and entry["test_dummy"] and entry["visibility_first"] == "private"
+    cmd = ap.econ_upload_cmd(entry)
+    assert cmd[cmd.index("--visibility") + 1] == "private"
+    assert yu.is_test_dummy_private(Path(cmd[cmd.index("--video") + 1]), entry["title"], "private")
+    e2, _ = ap.enqueue("econ_youtube", video=str(ap.TEST_DUMMY_VIDEO), meta=str(meta),
+                       visibility="unlisted", queue_dir=tmp_path)
+    assert not (e2 or {}).get("test_dummy")
