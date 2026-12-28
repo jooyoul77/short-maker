@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: 224534180585_r5 1탭 버튼 발송
+
+# route: claude
+# title: [단순 등록] naver_blog_update_224534180585_r5 (mode=live) 1탭 버튼 발송
+# nonce: 20261228-1931-register-r5-final
+(무음 처리: 실패 rc!=0만 알림. 자동 실행 금지 — 버튼 발송만! 5턴 이내!)
+
+- 3군데 수리 완료:
+  1) `scripts/approved_publish.py` (`explicit mode="live"`)
+  2) `tools/channel_ops.py` (`update(..., mode="live")`)
+  3) `tools/naver_blog_ops.py _load` (`spec.mode == "live"` → 빈 값 변환)
+- 기존 `r4`와 동일한 spec(`v6` 에디토리얼 크림 `2x PNG` 6장 + 청소본 + `jQAfIvQcXB` + 대가성 1줄 + `mode="live"` 명시)으로 **`naver_blog_update_224534180585_r5`** 큐 등록 → 텔레그램 컨펌 방에 1탭 버튼 발송 (`ok=True` 확인)!

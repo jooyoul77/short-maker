@@ -41,6 +41,8 @@ def _guard_title(confirm_title: str) -> str:
 def _load(spec) -> dict:
     post = nbp.load_post(Path(spec)) if isinstance(spec, (str, Path)) else dict(spec)
     post.setdefault("mode", "")
+    if str(post.get("mode") or "").strip().lower() == "live":  # live 는 update/create 의 mode 인자로만 판단. 원고 mode 검증 값 아님
+        post["mode"] = ""
     post.setdefault("category", "")
     post.setdefault("tags", [])
     post.setdefault("images", [])
