@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: 사전 로그인 점검 — PC 다이브 창 모드 + 복구 스킬 연결
+
+# route: claude
+# title: login_preflight.py 고도화 — 쿠팡파트너스·구글 블로거 창 모드(PC 다이브) 점검 + 자동 복구 스킬 연결
+# nonce: 20261228-1801-login-preflight-dive-skills
+(무음 처리: 실패 rc!=0만 알림. 클로는 설계·감리, 단순 코드/테스트는 free_chain 무료 모델 적극 배치!)
+주열님 지시: **"다이브로 처리해야지."** (`3b4a29fe` 후속!)
+
+1. **`tools/login_preflight.py`:** `coupang_partners`와 `blogger`는 **headless 대신 창 모드(PC 실제 Chrome 프로필 / 다이브)**로 세션 확인하도록 보완! *(방금 `32d59c53`에서 `partners.coupang.com`은 저장된 로그인 버튼 1회 클릭만으로 실제 로그인 성공 확인됨!)*
+2. **`Test/gui_agent_v1/skills/login_coupang_partners.json` (+ 가능하면 `login_blogger.json`)** 복구 스킬 작성 → `--recover` 실기 테스트 1회! *(캡차·OTP 시에만 `needs_login` 1줄 알림!)*
+3. `tests/test_login_preflight.py` 전체 통과 확인 + 결과 `output/login_preflight_latest.json` 갱신!
+4. 보고 시 **`free_chain 사용:` 1줄** + 5곳 최종 판정 1줄 포함!

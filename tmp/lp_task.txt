@@ -1,0 +1,24 @@
+파이썬 모듈 tools/login_preflight.py 전체를 코드 블록 하나(```python)로만 출력하라. 설명 금지. 표준 라이브러리만(playwright 는 함수 안 지연 import).
+설계: 5곳(naver_blog https://blog.naver.com/MyBlog.naver , naver_clip https://clipcreators.naver.com/ , blogger https://www.blogger.com/blog/posts , youtube https://studio.youtube.com/ , coupang_partners https://partners.coupang.com/)을 읽기 전용 점검.
+필수 공개 이름: SERVICES(list of dict: key,label,url,login_url_markers(list),login_body_markers(list),ok_body_markers(list)), classify(key,url,body)->"ok"|"needs_login",
+check_all(fetch)->{key:"ok"|"needs_login"|"error"} (fetch(svc)->(final_url, body), 예외면 "error"), recover(key,runner,dry_run)->dict(dry_run 이면 runner 호출 없이 {"ok":False,"skipped":"dry_run"}),
+build_alert(results)->str|None (모두 ok 면 None, 아니면 개행 없는 한 줄 "needs_login: 라벨 URL / 라벨 URL"), run(dry_run,do_recover,fetch=None,runner=None,notify=None,out_path=None)->(report,rc), main(argv=None).
+classify 규칙: URL 에 nid.naver.com / nidlogin / accounts.google.com / ServiceLogin / signin / login 마커가 있으면 needs_login; 본문에 로그인 마커('로그인','회원가입')가 있고 ok 마커('로그아웃','채널','내 블로그','대시보드' 등)가 없으면 needs_login; 그 외 ok. 쿠팡은 본문에 '로그인' 있고 '로그아웃' 없으면 needs_login.
+run: 1차 check_all → dry_run 아니고 do_recover 이면 실패 서비스마다 runner(key) 호출 후 해당 서비스만 재점검, 복구되면 report["services"][key]={"status":"ok","recovered":True}. dry_run 이면 복구·notify 호출 0, report["dry_run"]=True. 최종 실패가 있고 dry_run 아니면 notify(build_alert) 정확히 1회. 모두 ok 면 notify 없음. rc=0(모두 ok) 아니면 2. report 에 services{key:{status,recovered}}, ts, dry_run. out_path 있으면 UTF-8 JSON 저장(부모 폴더 생성). 기본 out_path output/login_preflight_latest.json.
+기본 fetch(playwright): sys.path 에 repo 루트 추가, 루트의 네이버 블로그 포스터 모듈(import naver_blog_poster as nbp)의 nbp.find_profile() / nbp.launch(pw, profile, True) 사용(네이버 2곳+쿠팡 시도), youtube/blogger 는 repo 루트의 chrome_youtube_profile 디렉터리. 프로필 없으면 RuntimeError. page.goto(timeout 20000) 후 (page.url, page.inner_text('body')[:3000]) 반환. 읽기만, 클릭·입력 금지.
+기본 runner: subprocess 로 [sys.executable, "Test/gui_agent_v1/skill_runner.py","run",f"login_{key}"] timeout 180, 스킬 json(Test/gui_agent_v1/skills/login_{key}.json) 없으면 {"ok":False,"error":"no_skill"}. 비밀번호·캡차 입력 금지.
+기본 notify: tools.telegram_notify.send_text. CLI 옵션: --dry-run, --recover, --no-notify, --out.
+tests/test_login_preflight.py 가 계약이다(아래):
+
+import json
+from tools import login_preflight as lp
+KEYS = {"naver_blog","naver_clip","blogger","youtube","coupang_partners"}
+- SERVICES key 집합 == KEYS, 모든 url 은 https://
+- classify("naver_blog","https://nid.naver.com/nidlogin.login?x=1","")=="needs_login"; classify("naver_blog","https://blog.naver.com/x","내 블로그 로그아웃")=="ok"
+- classify("youtube","https://accounts.google.com/signin/v2","")=="needs_login"; classify("youtube","https://studio.youtube.com/channel/UC1","채널 콘텐츠")=="ok"
+- classify("coupang_partners","https://partners.coupang.com/","로그인 회원가입")=="needs_login"
+- check_all: fetch 가 blogger 에서 RuntimeError 면 res["blogger"]=="error", youtube 는 ("url","로그아웃 채널")이면 "ok"
+- build_alert(모두 ok) is None; youtube 만 needs_login 이면 개행 없고 "needs_login" 및 "studio.youtube.com" 포함
+- run(dry_run=True,do_recover=True,fetch=항상 nid.naver.com/nidlogin,runner/notify 호출기록,out_path=tmp) → rc==2, runner·notify 호출 0, JSON 의 dry_run is True
+- run(dry_run=False,do_recover=True): youtube 가 처음엔 accounts.google.com/signin 이다가 runner 호출 후 정상 → rc==0, notify 0회, rep["services"]["youtube"]["recovered"] is True (fetch 정상 본문은 "로그아웃 채널 내 블로그")
+- 복구 실패(runner -> {"ok":False}) 전부 로그인 화면이면 rc==2, notify 정확히 1회
