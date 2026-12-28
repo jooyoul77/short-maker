@@ -1,0 +1,18 @@
+# route: claude
+# lane: side
+# title: 가습기 v3 — ComfyUI 2장 + 단일 HTML TG 발송
+
+# route: claude
+# title: 한경희 4L 가습기 v3 — ComfyUI 0원 실사용 장면 2장 + 마무리 1줄 수정 + 단일 HTML TG 발송
+# nonce: 20261228-1601-humidifier-v3-comfy
+(무음 처리: 실패 rc!=0만 알림. 공개 절대 금지! ComfyUI 실행 시 gpu_lock 확인!)
+주열님 선택: **"ComfyUI(0원) 실사용 장면 2장 추가 + 마무리 1줄 다듬어서 v3 단일 HTML 다시 보내기"**
+
+1. `docs/blog_drafts/20261228_naver_humidifier_natural_v2.md` (한경희생활과학 4L 복합식 HA-HD2500, 실후기 5건) 복사 → `20261228_naver_humidifier_natural_v3.md`.
+2. **로컬 `ComfyUI` (0원, RTX 4070)**로 리얼한 한국 가정집 실사 분위기 이미지 **2장** 생성 (과장/텍스트/로고 깨짐 없이 자연스럽게!):
+   - `scene1_night_mist.png`: 겨울 밤 따뜻한 조명 거실·침실 협탁 위 깔끔한 화이트 4L 복합식 가습기, 은은한 미세 수증기.
+   - `scene2_top_fill.png`: 밝은 아침 실내에서 가습기 상부 물통에 물을 붓는 자연스러운 손 클로즈업.
+   *(ComfyUI 서버 미기동/오류 시 기존 기동 스크립트로 실행 시도, 불가하면 사유 1줄 기록!)*
+3. `anti_ai_check`에서 길다고 경고된 **마무리 문장 1줄** 짧고 자연스럽게 다듬고, 부정 문구 0건 + AI티 문구 0건 재확인! (이미지 2장 본문 자연스러운 위치에 배치!)
+4. 이미지 3장(`humidifier_hero.png` + `scene1_night_mist.png` + `scene2_top_fill.png`) **모두 base64 내장한 단일 `.html`(`D:\shorts_preview\20261228_humidifier_v3_final.html`)** 생성 → `scripts/send_preview_tg.py`로 **`TG_TOPIC_PREVIEW`** 발송 (`ok=True` 확인)!
+5. 보고 시 `free_chain 사용:` 1줄 포함!
