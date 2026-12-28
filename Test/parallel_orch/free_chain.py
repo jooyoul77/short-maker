@@ -112,7 +112,15 @@ _OPENAI = {
     "groq": "https://api.groq.com/openai/v1/chat/completions",
     "openrouter": "https://openrouter.ai/api/v1/chat/completions",
 }
-_MIN_TOKENS = {"nim": 2048, "groq": 2048, "openrouter": 1024}
+DEFAULT_MAX_TOKENS = 4096  # 환경변수 FREE_CHAIN_MAX_TOKENS 또는 CLI --max-tokens 로 조절
+
+
+def default_max_tokens() -> int:
+    try:
+        v = int(os.environ.get("FREE_CHAIN_MAX_TOKENS", ""))
+        return v if v > 0 else DEFAULT_MAX_TOKENS
+    except ValueError:
+        return DEFAULT_MAX_TOKENS
 
 
 class HttpFail(Exception):
@@ -138,21 +146,23 @@ def _key(env: Mapping[str, str], stage: str) -> str:
     return ""
 
 
-def make_callers(env: Mapping[str, str] | None = None, timeout: float = 45) -> dict[str, Callable[[str], str]]:
+def make_callers(env: Mapping[str, str] | None = None, timeout: float = 45,
+                  max_tokens: int | None = None) -> dict[str, Callable[[str], str]]:
     env = load_env() if env is None else env
+    max_tokens = max_tokens or default_max_tokens()
     callers: dict[str, Callable[[str], str]] = {}
 
     def gem(stage):
         def f(prompt: str) -> str:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODELS[stage]}:generateContent"
-            d = _post(url, {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"maxOutputTokens": 256}},
+            d = _post(url, {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"maxOutputTokens": max_tokens}},
                       {"x-goog-api-key": _key(env, stage)}, timeout)
             return "".join(p.get("text", "") for p in d["candidates"][0]["content"]["parts"])
         return f
 
     def oai(stage):
         def f(prompt: str) -> str:
-            d = _post(_OPENAI[stage], {"model": MODELS[stage], "max_tokens": _MIN_TOKENS[stage],
+            d = _post(_OPENAI[stage], {"model": MODELS[stage], "max_tokens": max_tokens,
                                        "messages": [{"role": "user", "content": prompt}]},
                       {"Authorization": f"Bearer {_key(env, stage)}"}, timeout)
             return d["choices"][0]["message"].get("content") or ""
@@ -210,12 +220,13 @@ def cli(argv: list[str], callers: Mapping[str, Callable[[str], str]] | None = No
     ap = argparse.ArgumentParser(prog="free_chain")
     ap.add_argument("--task", help="지시 문장")
     ap.add_argument("--file", help="지시 파일(UTF-8)")
+    ap.add_argument("--max-tokens", type=int, default=None, help="출력 토큰 상한(기본 4096, 환경변수 FREE_CHAIN_MAX_TOKENS)")
     a = ap.parse_args(argv)
     prompt = a.task or (Path(a.file).read_text(encoding="utf-8") if a.file else "")
     if not prompt.strip():
         print("지시가 비었음(--task 또는 --file)", file=sys.stderr)
         return 1
-    callers = dict(make_callers() if callers is None else callers)
+    callers = dict(make_callers(max_tokens=a.max_tokens) if callers is None else callers)
     callers.pop("claude", None)
     chain = FreeChain(callers)
     try:
