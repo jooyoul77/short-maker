@@ -417,3 +417,38 @@ def test_dummy_private_reaches_uploader_cmd_and_gate_exemption(tmp_path):
     e2, _ = ap.enqueue("econ_youtube", video=str(ap.TEST_DUMMY_VIDEO), meta=str(meta),
                        visibility="unlisted", queue_dir=tmp_path)
     assert not (e2 or {}).get("test_dummy")
+
+
+def test_naver_draft_mode_uses_draft_flag_only(env, tmp_path):
+    e, why = ap.enqueue("naver_blog", draft=_naver_draft(tmp_path), mode="draft", id_suffix="r4")
+    assert not why and e["mode"] == "draft" and e["id"].endswith("_r4")
+    cmd = ap.naver_cmd(e)
+    assert cmd[-1] == "--draft" and "--publish" not in cmd
+    live, _ = ap.enqueue("naver_blog", draft=_naver_draft(tmp_path))
+    assert ap.naver_cmd(live)[-1] == "--publish"          # 미지정은 기존 동작 유지
+
+    class R:
+        returncode = 0
+        stdout = '{"status": "draft_saved"}'
+
+    rec = ap.exec_naver(e, runner=lambda c, **k: R(), runs_dir=tmp_path / "rr")
+    assert rec["stage"] == "draft_saved" and "url" not in rec
+
+
+def test_blogger_draft_mode_never_publishes(env, tmp_path):
+    d = tmp_path / "20261229_blogger_t"
+    d.mkdir()
+    (d / "manuscript.md").write_text("# 제목입니다\n\n본문", encoding="utf-8")
+    (d / "manuscript.html").write_text("<h2>소제목</h2><p>" + "가" * 900 + "</p>", encoding="utf-8")
+    e, why = ap.enqueue("blogger", manuscript_dir=d, mode="draft")
+    assert not why and e["mode"] == "draft"
+    led = tmp_path / "ledger.jsonl"
+    rec = ap.exec_blogger(e, publisher=lambda t, h: {"state": "preflight_ok", "url": "https://x/edit"},
+                          runs_dir=tmp_path / "rr", ledger_path=led)
+    assert rec["stage"] == "draft_saved" and not led.exists()
+
+
+def test_id_suffix_applies_to_youtube(env):
+    tmp, v, m = env
+    e, why = ap.enqueue("econ_youtube", video=v, meta=m, jitter=OK_J, audio=OK_A, id_suffix="r4")
+    assert e and e["id"].endswith("_r4")

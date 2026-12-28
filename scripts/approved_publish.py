@@ -395,7 +395,7 @@ def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=N
         qa = qa_naver_blog(d, title)
         if qa["problems"]:
             return None, qa["problems"]
-        entry = {"schema": "approved_publish_v1", "id": make_id(kind, d.stem), "kind": kind, "mode": qa.get("mode", "safe"),
+        entry = {"schema": "approved_publish_v1", "id": make_id(kind, d.stem), "kind": kind, "mode": "draft" if mode == "draft" else qa.get("mode", "safe"),
                  "draft": str(d.resolve()), "draft_sha256": sha256_file(d), "title": qa["title"], "qa": qa}
     elif kind in YT_KINDS:
         v, m = Path(video or ""), Path(meta or "")
@@ -449,8 +449,12 @@ def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=N
                  "manuscript_html": str(html.resolve()), "html_sha256": sha256_file(html),
                  "manuscript_md": str(md.resolve()), "md_sha256": sha256_file(md),
                  "title": qa["title"], "slot": slot, "day": day, "qa": qa}
+        if mode == "draft":   # 명시했을 때만 임시저장 고정(공개 안 함). 미지정이면 기존 경로 유지
+            entry["mode"] = "draft"
     if problems:
         return None, problems
+    if id_suffix and kind not in CH_KINDS:   # CH_KINDS 는 위에서 이미 붙임. 재시도용 새 ID(_r4 등)
+        entry["id"] += f"_{re.sub(r'[^0-9A-Za-z]+', '', str(id_suffix))}"
     entry["enqueued_at"] = now().strftime(FMT)
     write_json(qd / f"{entry['id']}.json", entry)
     return entry, []
@@ -656,13 +660,20 @@ def _env() -> dict:
 
 def exec_blogger(entry: dict, *, publisher=None, runs_dir=None, ledger_path=None) -> dict:
     rec = read_json(run_path(entry["id"], runs_dir), {}) or {}
-    if rec.get("stage") == "published":
-        return {**rec, "note": "이미 발행됨"}
+    draft = entry.get("mode") == "draft"   # draft: do_publish=False 고정(블로거 자동저장 초안만, 게시·ledger 없음)
+    if rec.get("stage") in ("published", "draft_saved"):
+        return {**rec, "note": "이미 처리됨"}
     if publisher is None:
         from blog_auto import publish_blogger
-        publisher = lambda t, h: publish_blogger.publish(t, h, do_publish=True)  # noqa: E731
+        publisher = lambda t, h: publish_blogger.publish(t, h, do_publish=not draft)  # noqa: E731
     html = Path(entry["manuscript_html"]).read_text(encoding="utf-8-sig")
     r = publisher(entry["title"], html)
+    if draft:
+        ok = r.get("state") in ("preflight_ok", "draft_saved")
+        rec = {"id": entry["id"], "stage": "draft_saved" if ok else "failed", "url": r.get("url", ""),
+               "error": (r.get("error") or "")[:160], "at": now().strftime(FMT)}
+        write_json(run_path(entry["id"], runs_dir), rec)
+        return rec
     ok = r.get("state") == "published"
     rec = {"id": entry["id"], "stage": "published" if ok else "failed", "url": r.get("url", ""),
            "error": (r.get("error") or "")[:160], "at": now().strftime(FMT)}
@@ -693,7 +704,8 @@ def exec_littly(entry: dict, *, runner=run_hidden, runs_dir=None) -> dict:
 
 
 def naver_cmd(entry: dict) -> list[str]:
-    return [py(), str(ROOT / "naver_blog_poster.py"), "--post", entry["draft"], "--" + "publish"]
+    flag = "--draft" if entry.get("mode") == "draft" else "--" + "publish"   # draft 는 공개 플래그 없이 임시저장만
+    return [py(), str(ROOT / "naver_blog_poster.py"), "--post", entry["draft"], flag]
 
 
 def _last_json_line(text: str) -> dict:
@@ -719,6 +731,13 @@ def exec_naver(entry: dict, *, runner=run_hidden, runs_dir=None) -> dict:
         return {**rec, "note": "이미 발행됨"}
     r = runner(naver_cmd(entry), cwd=str(ROOT), env=_env(), capture_output=True, text=True, encoding="utf-8", errors="replace")
     res = _last_json_line(getattr(r, "stdout", "") or "")
+    if entry.get("mode") == "draft":   # 임시저장: URL 없음이 정상 — status=draft_saved 확인만
+        ok = r.returncode == 0 and res.get("status") == "draft_saved"
+        rec = {"id": entry["id"], "stage": "draft_saved" if ok else "failed", "rc": r.returncode, "at": now().strftime(FMT)}
+        if not ok:
+            rec["reason"] = f"draft_saved 미확인(status={res.get('status')})"
+        write_json(run_path(entry["id"], runs_dir), rec)
+        return rec
     v = _verify_naver_result({"url": res.get("url"), "rc": r.returncode})   # url:null 성공 오탐 차단
     ok = v["ok"]
     rec = {"id": entry["id"], "stage": "published" if ok else "failed", "rc": r.returncode, "at": now().strftime(FMT)}
@@ -881,7 +900,7 @@ def exec_clip_upload(entry: dict, *, dispatch=None, runs_dir=None, screenshot=No
     ok = bool(out.get("ok")) and out.get("state") not in ("unsupported", "blocked", "failed")
     rec = {"id": entry["id"], "stage": "draft_saved" if ok else "failed", "rc": 0 if ok else 1, "at": now().strftime(FMT)}
     if not ok:
-        rec["error_tail"] = head_tail(str(out.get("error") or out.get("stderr_tail") or out.get("state") or ""))
+        rec["error_tail"] = head_tail(str(out.get("error") or out.get("stderr_tail") or out.get("tail") or out.get("state") or ""))
         ensure_error_tail(rec, "naver_clip", "create", out)
         log_failure(rec, screenshot)
     write_json(run_path(entry["id"], runs_dir), rec)
@@ -897,6 +916,9 @@ def plan_lines(entry: dict) -> list[str]:
         return [f"[계획] {ch} {action}{extra} {entry['post_id']} — 제목 '{entry['expected_title'][:50]}' 일치 시에만"]
     if entry["kind"] == "naver_blog_delete":
         return [f"[계획] 네이버 블로그 글 삭제 {entry['post_id']} — 제목 '{entry['expected_title'][:50]}' 일치 시에만"]
+    if entry["kind"] in ("naver_blog", "blogger") and entry.get("mode") == "draft":
+        ch = "네이버 블로그" if entry["kind"] == "naver_blog" else "구글 블로거"
+        return [f"[계획] {ch} 임시저장(draft·공개 안 함) '{entry['title'][:40]}'"]
     if entry["kind"] == "naver_blog":
         return [f"[계획] 네이버 블로그(safe·쿠팡 직링크 0) '{entry['title'][:40]}' — {Path(entry['draft']).name}"]
     if entry["kind"] == "littly_edit":
