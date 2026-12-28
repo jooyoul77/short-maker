@@ -757,7 +757,31 @@ def exec_naver_delete(entry: dict, *, runner=run_hidden, runs_dir=None, sleep=ti
     return rec
 
 
-def exec_channel(entry: dict, *, dispatch=None, runs_dir=None) -> dict:
+def ensure_error_tail(rec: dict, ch: str, action: str, out: dict | None = None) -> dict:
+    """error_tail 빈칸 금지."""
+    if not str(rec.get("error_tail") or "").strip():
+        rec["error_tail"] = f"원인 불명: {ch}/{action}/state={(out or {}).get('state')}"
+    return rec
+
+
+def log_failure(rec: dict, screenshot=None) -> None:
+    shot = None
+    if screenshot is not None:
+        try:
+            shot = screenshot()
+        except Exception:  # noqa: BLE001
+            shot = None
+    try:
+        BASE.mkdir(parents=True, exist_ok=True)
+        line = {"id": rec.get("id"), "cause": str(rec.get("error_tail", "")).splitlines()[0][:300],
+                "screenshot": shot, "at": rec.get("at")}
+        with open(BASE / "failures.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps(line, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+def exec_channel(entry: dict, *, dispatch=None, runs_dir=None, screenshot=None) -> dict:
     """수정·삭제 1탭 — channel_ops.dispatch(dry_run=False). confirm_title=expected_title(불일치·공백이면 거부)."""
     ch, action, done = CH_KINDS[entry["kind"]]
     rec = read_json(run_path(entry["id"], runs_dir), {}) or {}
@@ -781,9 +805,16 @@ def exec_channel(entry: dict, *, dispatch=None, runs_dir=None) -> dict:
     payload = {"post_id": entry["post_id"]} | ({"spec": spec} if action in ("update", "visibility") else {})
     if draft:
         payload["draft"] = True
-    # 항목에 mode="live" 가 명시된 경우에만 live. 그 외는 안전 기본값(draft) 유지.
-    out = dispatch(ch, action, payload, entry["expected_title"], dry_run=False,
-                   **({"mode": "live"} if entry.get("mode") == "live" else {}))
+    from tools import mode_contract
+    try:
+        pmode = mode_contract.publish_mode(entry)  # draft|live 계약 — 그 외 값은 dispatch 전에 차단
+    except ValueError as e:
+        rec = ensure_error_tail({"id": entry["id"], "stage": "failed", "rc": 1, "at": now().strftime(FMT),
+                                 "error_tail": str(e)}, ch, action)
+        write_json(run_path(entry["id"], runs_dir), rec)
+        log_failure(rec, screenshot)
+        return rec
+    out = dispatch(ch, action, payload, entry["expected_title"], dry_run=False, mode=pmode)
     ok = bool(out.get("ok")) and out.get("state") not in ("unsupported", "blocked", "failed")
     rec = {"id": entry["id"], "stage": done if ok else "failed", "rc": 0 if ok else 1, "at": now().strftime(FMT)}
     if out.get("url"):
@@ -791,6 +822,9 @@ def exec_channel(entry: dict, *, dispatch=None, runs_dir=None) -> dict:
     if not ok:
         rec["error_tail"] = head_tail(str(out.get("error") or out.get("stderr_tail") or out.get("state") or ""
                                           or " ".join(str(out[k]) for k in ("status", "found_title", "note") if out.get(k))))
+    if not ok:
+        ensure_error_tail(rec, ch, action, out)
+        log_failure(rec, screenshot)
     write_json(run_path(entry["id"], runs_dir), rec)
     return rec
 

@@ -146,8 +146,13 @@ def pending_entries(queue_dir: Path | None = None, runs_dir: Path | None = None)
     return out
 
 
+def _default_precheck(entry: dict) -> dict:
+    from tools import publish_precheck
+    return publish_precheck.precheck(entry)
+
+
 def send_pending(only: str | None = None, *, send=send_buttons, state_path: Path | None = None,
-                 entries: list[dict] | None = None) -> list[str]:
+                 entries: list[dict] | None = None, precheck=None) -> list[str]:
     """아직 버튼을 안 보낸(또는 내용이 바뀐) 대기 항목에만 버튼 발송. 반환: 보낸 큐 ID."""
     st = load_state(state_path)
     sent = []
@@ -157,6 +162,13 @@ def send_pending(only: str | None = None, *, send=send_buttons, state_path: Path
         dg = ap.entry_digest(e)
         if e["id"] in st["claimed"] or st["sent"].get(e["id"]) == dg:
             continue
+        pre = (precheck or _default_precheck)(e)
+        if not pre.get("ok"):  # 터질 버튼은 발송 차단(같은 내용이면 재알림 없음)
+            if st.setdefault("blocked", {}).get(e["id"]) != dg:
+                st["blocked"][e["id"]] = dg
+                _safe(send_text, f"🚫 발송 차단 {e['id']}: {(pre.get('problems') or ['원인 불명'])[0]}")
+            continue
+        st.setdefault("blocked", {}).pop(e["id"], None)
         if send(e):
             st["sent"][e["id"]] = dg
             sent.append(e["id"])

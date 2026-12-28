@@ -1,0 +1,6 @@
+docs/specs/3word_zero_error.md 설계를 구현하라.
+새 파일: tools/channel_current.py, tools/mode_contract.py, tools/publish_precheck.py, tools/bridge_version.py.
+최소 변경 수정: scripts/approved_publish.py(exec_channel: publish_mode 사용, ensure_error_tail, failures.jsonl, screenshot 인자), tools/tg_publish_approval.py(send_pending precheck 인자, 차단 알림, blocked 상태), tools/telegram_bridge.py(시작 시 write_running, /version, pub 콜백 전 STALE 차단).
+tests/test_channel_current.py, test_publish_precheck.py, test_publish_contract.py, test_bridge_version.py 가 모두 통과해야 한다(테스트 수정 금지).
+실행: studio/.venv/Scripts/python.exe -m pytest tests/test_channel_current.py tests/test_publish_precheck.py tests/test_publish_contract.py tests/test_bridge_version.py tests/test_tg_publish_approval.py tests/test_channel_ops.py tests/test_approved_publish.py -q
+기존 테스트를 깨지 말 것. 외부 공개·보안가드 해제 금지.

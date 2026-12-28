@@ -31,6 +31,9 @@ import tg_status as ts  # noqa: E402
 import tg_warroom as tw  # noqa: E402
 import tg_muse as tm  # noqa: E402
 import tg_publish_approval as tpa  # noqa: E402
+from tools import bridge_version as bv  # noqa: E402
+
+LOADED_HASH = bv.code_hash()  # 이 프로세스가 메모리에 올린 코드의 해시(import 시점)
 
 OFFSET_PATH = ROOT / "studio" / ".telegram_bridge_offset.json"
 LOCK_PORT = 47461
@@ -119,6 +122,9 @@ def save_direct_task(text: str, update_id: int | None, topic_id: str, orders: Pa
 def handle_update(upd: dict, owner_chat: str, reply, save=save_order, status=ts.status_text) -> str:
     """update 1건 처리. 반환: 'ignored'|'status'|'saved'|'error'|'skip'."""
     if upd.get("callback_query"):  # 승인/긴급배포/보류 버튼 — 본인 확인은 tpa 가 엄격 검증
+        if bv.code_hash() != LOADED_HASH:  # 옛 코드로 버튼 실행하면 터진다 → 실행 안 함
+            reply("⚠️ 코드 갱신됨 — 브리지 재기동 필요(버튼 실행 안 함)")
+            return "stale"
         users = tr.owner_users(tn._read_env() | dict(os.environ))
         return tpa.handle_callback(upd["callback_query"], owner_chat, users)
     msg = upd.get("message")
@@ -129,6 +135,10 @@ def handle_update(upd: dict, owner_chat: str, reply, save=save_order, status=ts.
     text = (msg.get("text") or "").strip()
     if not text:
         return "skip"
+    if text.split()[0].split("@")[0].lower() == "/version":
+        d = bv.code_hash()
+        reply(f"running {LOADED_HASH[:10]} / disk {d[:10]} / {'OK' if d == LOADED_HASH else 'STALE'}")
+        return "status"
     if str(owner_chat).startswith("-"):  # 토픽 그룹: chat+from 이중 화이트리스트 + 방별 라우팅
         return handle_topic(msg, owner_chat, reply, save, status, update_id=upd.get("update_id"))
     if text.split()[0].split("@")[0].lower() == "/status":
@@ -274,6 +284,7 @@ def run_forever() -> int:
     if lock is None:
         note_duplicate()
         return 0
+    bv.write_running()
     conflicts = 0
     while True:
         try:
