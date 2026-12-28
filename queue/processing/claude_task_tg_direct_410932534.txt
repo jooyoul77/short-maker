@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: 커밋하고 모든것에 필요한것을 판단하고 진행해줘
+
+커밋하고 모든것에 필요한것을 판단하고 진행해줘
