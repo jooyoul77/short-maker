@@ -1,0 +1,11 @@
+{
+ "schema": "approval_v1",
+ "id": "econ_youtube_dummy_e2e_20261228_r2",
+ "owner": "ohjooyoul",
+ "approved_at": "2026-12-28T10:10:59",
+ "ttl_hours": 24,
+ "entry_digest": "8a266d59be6a92eecb4b661dba00f480212718e0091be08400f5d16fb0544f7c",
+ "approval_sha256": "96af24fbd8fdf67433bdb326b83c1b91deda79aba60bbbd457d8a37993c30db6",
+ "via": "telegram",
+ "tg_user_id": "5050522870"
+}

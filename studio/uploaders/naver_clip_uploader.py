@@ -863,12 +863,9 @@ def delete_new_draft(page, rep: dict, filename: str, before_lines: list[str] | N
     out["row_match"] = marked
     if marked != "ok":
         return out
-    safe_click(page.locator("[data-clipdel='1']").first)
-    page.wait_for_timeout(800)
+    opened = _open_row_menu(page)
     dump_page(page, rep, "row_menu")
-    try:
-        click_text(page, ["삭제"], timeout=3.0, exact=True)
-    except ClipError:
+    if not opened or not _click_menu_item(page, "삭제"):
         out["skipped"] = "행 메뉴에 '삭제' 없음"
         page.keyboard.press("Escape")
         return out
@@ -976,11 +973,7 @@ def delete_draft(page, post_id, confirm_title: str) -> dict:
         return 'no-row-menu'; }""", confirm_title)
     if marked != "ok":
         return {"ok": False, "status": "row_" + str(marked).replace("-", "_")}
-    safe_click(page.locator("[data-clipdel='1']").first)
-    page.wait_for_timeout(800)
-    try:
-        click_text(page, ["삭제"], timeout=3.0, exact=True)
-    except ClipError:
+    if not _open_row_menu(page) or not _click_menu_item(page, "삭제"):
         page.keyboard.press("Escape")
         return {"ok": False, "status": "no_delete_menu"}
     out = _confirm_delete_dialog(page, rep, {"deleted": False})
@@ -1002,7 +995,60 @@ _ROW_JS = """(t) => {
     return 'no-row-menu'; }"""
 
 
-def dump_drafts(page, row_title: str | None = None, open_menu: bool = False) -> dict:
+_MENU_ITEM = "button[class*=page_moreMenuItem]"   # 실측 2026-12-28: 행 ⋮(aria-label=더보기) → page_moreMenu 안 '수정'·'삭제'
+
+
+def _open_row_menu(page) -> bool:
+    """표시된 행(data-clipdel)의 ⋮ 메뉴를 연다. 요소 click 으로 안 열리면 좌표 클릭 1회 재시도."""
+    btn = page.locator("[data-clipdel='1']").first
+    safe_click(btn)
+    page.wait_for_timeout(1500)
+    if not page.locator(_MENU_ITEM).count():
+        bb = btn.bounding_box()
+        if bb:
+            page.mouse.click(bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2)
+            page.wait_for_timeout(1500)
+    return page.locator(_MENU_ITEM).count() > 0
+
+
+def _click_menu_item(page, name: str) -> bool:
+    """열린 행 메뉴에서 이름이 정확히 일치하는 항목 1개만 누른다."""
+    it = page.locator(_MENU_ITEM).filter(has_text=re.compile(rf"^\s*{re.escape(name)}\s*$"))
+    if it.count() != 1:
+        return False
+    it.first.click()
+    return True
+
+
+def _probe_menu_item(page, rep: dict, name: str) -> dict:
+    """메뉴 항목을 눌러 뜨는 화면만 덤프하고 즉시 취소한다(삭제 확정 금지). name: 삭제|수정."""
+    res: dict = {"item": name}
+    if name not in ("삭제", "수정") or not _click_menu_item(page, name):
+        res["clicked"] = False
+        return res
+    res["clicked"] = True
+    page.wait_for_timeout(1200)
+    if name == "수정":
+        res["url"] = page.url.split("?")[0]
+        dump_page(page, rep, "edit_entry")
+        return res
+    dlg = page.locator("[role=dialog], [role=alertdialog], [class*=Modal], [class*=Dialog], [class*=Popup]").first
+    res["dialog_text"] = dlg.inner_text(timeout=2000).strip()[:200] if dlg.count() else None
+    res["dialog_buttons"] = page.evaluate("""() => [...document.querySelectorAll('[role=dialog] button,[role=alertdialog] button,[class*=Modal] button,[class*=Dialog] button,[class*=Popup] button')]
+        .filter(e => e.offsetParent !== null).map(e => ({t: (e.innerText || '').trim(), cls: String(e.className || '').slice(0, 60)}))""")
+    dump_page(page, rep, "delete_dialog")
+    cancel = page.get_by_role("button", name=re.compile(r"^\s*(취소|닫기)\s*$"))
+    if cancel.count():
+        cancel.first.click()
+        res["cancelled"] = True
+    else:
+        page.keyboard.press("Escape")
+        res["cancelled"] = "escape"
+    page.wait_for_timeout(600)
+    return res
+
+
+def dump_drafts(page, row_title: str | None = None, open_menu: bool = False, probe_item: str | None = None) -> dict:
     """읽기 전용 점검: 콘텐츠 목록 줄·'초안' 행·행 메뉴 항목을 덤프한다. 어떤 메뉴 항목도 누르지 않는다(Escape 로 닫음)."""
     rep: dict = {"steps": [], "selector_map": {}, "screenshots": [], "dumps": []}
     cls = classify_now(page)
@@ -1022,11 +1068,20 @@ def dump_drafts(page, row_title: str | None = None, open_menu: bool = False) -> 
     out["row_match"] = marked
     if marked != "ok" or not open_menu:
         return out
-    safe_click(page.locator("[data-clipdel='1']").first)
-    page.wait_for_timeout(800)
+    out["menu_opened"] = _open_row_menu(page)
     dump_page(page, rep, "row_menu")
-    out["menu_items"] = page.evaluate("""() => [...document.querySelectorAll('[role=menu] *, [role=menuitem], [class*=Menu] button, [class*=Layer] button, [class*=Popup] button, [class*=Dropdown] li')]
-        .filter(e => e.offsetParent !== null && e.children.length === 0).map(e => (e.innerText || '').trim()).filter(Boolean).slice(0, 20)""")
+    if out["menu_opened"] and probe_item:
+        out["probe"] = _probe_menu_item(page, rep, probe_item)
+        return out
+    # 메뉴 항목: 짧은 텍스트 리프 중 수정/삭제 류 + 행 버튼 바로 뒤에 새로 뜬 팝업의 모든 짧은 리프(항목 클릭은 하지 않는다)
+    out["menu_items"] = page.evaluate("""() => {
+        const vis = e => e.offsetParent !== null || getComputedStyle(e).position === 'fixed';
+        const leaf = [...document.querySelectorAll('body *')].filter(e => vis(e) && e.children.length === 0);
+        const kw = leaf.filter(e => /수정|삭제|편집|공유|복사|이동|숨김|비공개|공개/.test((e.innerText || '').trim()) && (e.innerText || '').trim().length < 14)
+            .map(e => ({t: e.innerText.trim(), tag: e.tagName, cls: String(e.className || '').slice(0, 50), parent: String(e.parentElement.className || '').slice(0, 50)}));
+        const pop = [...document.querySelectorAll('[role=menu],[role=listbox],[role=dialog],[class*=Layer],[class*=Popup],[class*=Menu],[class*=Dropdown],[class*=Popover],[class*=Tooltip]')]
+            .filter(vis).map(e => (e.innerText || '').trim().slice(0, 80)).filter(Boolean);
+        return {keyword_leaves: kw.slice(0, 20), popups: pop.slice(0, 10)}; }""")
     page.keyboard.press("Escape")
     out["dumps"], out["screenshots"] = rep["dumps"], rep["screenshots"]
     return out
@@ -1318,6 +1373,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--dump", action="store_true", help="현재 페이지 구조를 output/naver_clip/ 에 저장")
     ap.add_argument("--row-title", help="--dump-drafts 에서 점검할 행 제목(정확 일치)")
     ap.add_argument("--open-menu", action="store_true", help="--dump-drafts: 행 메뉴를 열어 항목만 덤프(항목 클릭 안 함)")
+    ap.add_argument("--probe-item", choices=["삭제", "수정"], help="--dump-drafts --row-title: 메뉴 항목을 눌러 뜨는 화면만 덤프하고 취소(삭제 확정 안 함)")
     ap.add_argument("--headed", action="store_true", help="--dump-drafts: 브라우저 창 표시")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--dump-drafts", action="store_true", help="임시저장 목록·행 메뉴 읽기 전용 덤프(수정·삭제·등록 없음)")
@@ -1347,7 +1403,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = build_parser()
     args = ap.parse_args(argv)
     if getattr(args, "dump_drafts", False):
-        res = run_with_page(lambda p: dump_drafts(p, args.row_title, args.open_menu), profile=args.profile,
+        res = run_with_page(lambda p: dump_drafts(p, args.row_title, args.open_menu or bool(args.probe_item), args.probe_item),
+                            profile=args.profile,
                             headless=not args.headed)
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0 if res.get("ok") else (2 if res.get("status") == "needs_login" else 1)

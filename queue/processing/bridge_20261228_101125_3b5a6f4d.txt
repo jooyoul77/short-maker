@@ -1,0 +1,11 @@
+# route: claude
+# lane: side
+# title: _r2 실패 원문 및 auto_diag 확인
+
+# route: claude
+# title: econ_youtube_dummy_e2e_20261228_r2 rc=1 실제 에러 원문 및 auto_diag 작동 확인
+# nonce: 20261228-1013-check-r2-fail
+(무음 읽기 전용 — 수정 금지!)
+1. `rendered/econ_youtube_dummy_e2e_20261228_r2_upload_report.json` 및 `.run.json`에서 정확한 `rc=1` 실패 사유(error 원문 앞/뒤) 1줄 확인.
+2. `queue/orders/claude_task_auto_diag_econ_youtube_dummy_e2e_20261228_r2.txt`(또는 done/) 생성 여부 확인.
+전체 3줄 이내로 답해 주세요.
