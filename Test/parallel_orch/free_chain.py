@@ -201,8 +201,40 @@ def ping(env: Mapping[str, str] | None = None) -> list[tuple[str, str, str, str,
     return rows
 
 
+def cli(argv: list[str], callers: Mapping[str, Callable[[str], str]] | None = None, out=None) -> int:
+    """`--task 지시` / `--file 지시파일` → 무료 체인으로 1회 실행. 응답은 stdout, 사용 단계는 stderr 한 줄.
+    claude 단계는 호출하지 않는다(클로가 직접 구현해야 하면 rc=2 로 승격 신호)."""
+    import argparse
+    import sys
+    out = out or sys.stdout
+    ap = argparse.ArgumentParser(prog="free_chain")
+    ap.add_argument("--task", help="지시 문장")
+    ap.add_argument("--file", help="지시 파일(UTF-8)")
+    a = ap.parse_args(argv)
+    prompt = a.task or (Path(a.file).read_text(encoding="utf-8") if a.file else "")
+    if not prompt.strip():
+        print("지시가 비었음(--task 또는 --file)", file=sys.stderr)
+        return 1
+    callers = dict(make_callers() if callers is None else callers)
+    callers.pop("claude", None)
+    chain = FreeChain(callers)
+    try:
+        stage, text = chain.run(prompt)
+    except RuntimeError:
+        print("free_chain: 전 단계 실패 -> 클로 승격 필요", file=sys.stderr)
+        return 2
+    if stage == "claude":
+        print("free_chain: 무료 단계 전부 실패 -> 클로 승격 필요", file=sys.stderr)
+        return 2
+    print(text, file=out)
+    print(f"free_chain: stage={stage} model={MODELS.get(stage, '?')} tries={len(chain.trace)}", file=sys.stderr)
+    return 0
+
+
 if __name__ == "__main__":  # 점검: 값 없이 SET/EMPTY 만 + ping 표
     import sys
+    if "--task" in sys.argv or "--file" in sys.argv:
+        raise SystemExit(cli(sys.argv[1:]))
     for k, v in key_status().items():
         print(f"{k}: {v}")
     print("chain:", " -> ".join(build_chain()))

@@ -1,0 +1,12 @@
+# route: claude
+# lane: side
+# title: vxvMpKM1fHw 삭제 리포트 확인
+
+# route: claude
+# notify: pickle
+# title: deletevideo_vxvMpKM1fHw_report.json 결과 확인
+# nonce: 20261228-1206-check-del-report
+(읽기 전용, 파일 수정 금지! 3줄 이내!)
+`rendered/deletevideo_vxvMpKM1fHw_report.json`을 읽고 정확히 확인해 주세요:
+1. `ok` / `status` / `at` 값
+2. 실패라면 `error`와 `menu_dump` 핵심 내용
