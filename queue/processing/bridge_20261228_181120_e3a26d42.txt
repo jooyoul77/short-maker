@@ -1,0 +1,15 @@
+# route: claude
+# lane: side
+# title: '🤝 피클↔클로' 방 3자 양방향 대화 연결
+
+# route: claude
+# title: [a7ab31f9 보완] '🤝 피클↔클로' 방 3자 양방향 대화 연결 (일반=피클 전달, @클로=클로 회신)
+# nonce: 20261228-1812-tg-pickle-claude-3way
+(무음 처리: 실패 rc!=0만 알림. 클로는 설계·감리, 단순 코드/테스트는 free_chain 무료 모델 적극 배치!)
+주열님 요청: **"나도 거기서 말 걸고 싶어."** (`a7ab31f9`의 `TG_TOPIC_PICKLE_CLAUDE` 방 확장!)
+
+1. **`tools/tg_topic_router.py` (기존 직통 라우터 확장):**
+   - `TG_TOPIC_PICKLE_CLAUDE` 방에 주열님이 일반 텍스트를 보내면 → 기존 `LAB·테스트` / `AI 편집국`과 같은 검증된 직통 경로로 **PC 피클 창에 `[피클↔클로] <메시지>` 자동 전송**!
+   - `@클로`로 시작하면 → 기존 `TG_TOPIC_CLAUDE_DIRECT`(707)와 같은 `# reply_topic: <TG_TOPIC_PICKLE_CLAUDE>` 방식으로 **클로 큐 접수 + 답변을 같은 방에 회신**!
+2. 단위 테스트 추가·통과 확인 + 유휴 시 재기동!
+3. 보고 시 **`free_chain 사용:` 1줄** 포함!
