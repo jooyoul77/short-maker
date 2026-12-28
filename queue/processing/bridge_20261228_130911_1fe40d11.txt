@@ -1,0 +1,13 @@
+# route: claude
+# lane: side
+# title: 미리보기 발송 기본값 HTML로 변경
+
+# route: claude
+# title: send_preview_tg.py 및 CLAUDE.md 규칙 변경 — PNG 대신 원본 .html 파일 발송 기본값
+# nonce: 20261228-1311-preview-html-default
+(무음 처리: 실패 rc!=0만 알림. 10턴 이내!)
+주열님 지시: **"이미지로 오는데 html로 주시면 안 되나요? 읽기가 불편합니다."**
+
+1. `scripts/send_preview_tg.py` 기본 동작을 **블로그/시안 `.html`이 있으면 세로 긴 PNG 캡처 대신 원본 `.html` 파일 그대로(문서 첨부) + 짧은 제목 캡션**으로 `TG_TOPIC_PREVIEW` 방에 보내도록 수정! (단일 이미지/영상 스모크 렌더처럼 `.html`이 없는 건만 기존처럼 이미지 발송!)
+2. `CLAUDE.md`에도 `"블로그·시안 초안 미리보기는 PNG 대신 원본 .html로 TG_TOPIC_PREVIEW 발송"` 1줄 업데이트!
+3. 방금 만든 **`D:\shorts_preview\20261228_stirling_pdf_preview.html`** + **`D:\shorts_preview\blog_sian_20261228_humidifier\preview.html`** (있으면 v2) 원본 `.html`을 지금 바로 `TG_TOPIC_PREVIEW`에 1회 재발송!
