@@ -304,8 +304,8 @@ def validate_post(post: dict) -> list[str]:
         errs.append(f"태그가 {TAG_MAX}개 초과")
     errs += asset_errors(post, blocks)
     # safe = approved_publish QA 의 콘텐츠 안전 표식(쿠팡 직링크 0). 발행 모드는 CLI(--publish/--draft)가 정한다.
-    if post["mode"] and post["mode"] not in ("draft", "publish", "safe", "normal"):   # normal = 파트너스 단축링크 포함 원고 표식
-        errs.append(f"mode 는 draft/publish/safe/normal 만 가능: {post['mode']}")
+    if post["mode"] and post["mode"] not in ("draft", "publish", "safe", "normal", "live"):   # normal = 파트너스 단축링크 포함 원고 표식, live = approved_publish 큐가 spec 에 찍는 표식
+        errs.append(f"mode 는 draft/publish/safe/normal/live 만 가능: {post['mode']}")
     return errs
 
 
