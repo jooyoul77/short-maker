@@ -903,7 +903,7 @@ def exec_naver_delete(entry: dict, *, runner=run_hidden, runs_dir=None, sleep=ti
 def ensure_error_tail(rec: dict, ch: str, action: str, out: dict | None = None) -> dict:
     """error_tail 빈칸 금지."""
     if not str(rec.get("error_tail") or "").strip():
-        rec["error_tail"] = f"원인 불명: {ch}/{action}/state={(out or {}).get('state')}"
+        rec["error_tail"] = f"원인 불명: {ch}/{action}/state={(out or {}).get('state')}/status={(out or {}).get('status')} found={str((out or {}).get('found_title') or '')[:60]}"
     return rec
 
 

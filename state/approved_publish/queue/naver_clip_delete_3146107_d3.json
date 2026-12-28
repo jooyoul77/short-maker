@@ -1,0 +1,16 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_clip_delete_3146107_d3",
+ "kind": "naver_clip_delete",
+ "post_id": "3146107",
+ "expected_title": "[TEST] 20261229 클립 E2E",
+ "title": "[TEST] 20261229 클립 E2E",
+ "spec": null,
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-29T07:38:48"
+ },
+ "target_mode": "draft",
+ "enqueued_at": "2026-12-29T07:38:48"
+}

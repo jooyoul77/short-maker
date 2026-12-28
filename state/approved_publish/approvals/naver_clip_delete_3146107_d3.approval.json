@@ -1,0 +1,10 @@
+{
+ "schema": "approval_v1",
+ "id": "naver_clip_delete_3146107_d3",
+ "owner": "ohjooyoul",
+ "approved_at": "2026-12-29T07:38:48",
+ "ttl_hours": 24,
+ "entry_digest": "af44d5243409ac6e2a9a0afd9ea01b8c0f662d11c6f80284429f1cc739117115",
+ "approval_sha256": "ed3ecb18bf85166dcede30fd9e72bbe9f435d92775bd5b2f0d2370d97a939f8d",
+ "via": "auto_test"
+}
