@@ -1,0 +1,39 @@
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from scripts import approved_publish as ap  # noqa: E402
+from tools import channel_current as cc  # noqa: E402
+
+
+def _slot(tmp_path, ch):
+    src = tmp_path / "p.html"
+    src.write_text("x", encoding="utf-8")
+    cc.set_draft(ch, source_file=src, base=tmp_path)
+
+
+def test_blogger_draft_records_target_mode(tmp_path):
+    _slot(tmp_path, "blogger")
+    e = {"kind": "blogger", "mode": "draft", "id": "a"}
+    out = {"stage": "draft_saved", "url": "https://x.blogspot.com/2026/12/test-post.html"}
+    assert ap.record_after_upload(e, out, tmp_path)
+    d = cc.load("blogger", tmp_path)
+    assert d["state"] == "live" and d["target_mode"] == "draft" and d["post_id"] == "test-post"
+
+
+def test_youtube_private_records_visibility(tmp_path):
+    _slot(tmp_path, "youtube")
+    e = {"kind": "livingpick_youtube", "id": "b"}
+    out = {"stage": "private_done", "url": "https://www.youtube.com/watch?v=abc_123"}
+    assert ap.record_after_upload(e, out, tmp_path)
+    d = cc.load("youtube", tmp_path)
+    assert d["post_id"] == "abc_123" and d["target_visibility"] == "private"
+
+
+def test_failed_or_no_url_or_no_slot_skipped(tmp_path):
+    _slot(tmp_path, "naver_blog")
+    assert not ap.record_after_upload({"kind": "naver_blog"}, {"stage": "failed", "url": "u"}, tmp_path)
+    assert not ap.record_after_upload({"kind": "naver_blog"}, {"stage": "draft_saved"}, tmp_path)
+    assert not ap.record_after_upload({"kind": "blogger", "mode": "draft"},
+                                      {"stage": "draft_saved", "url": "https://a.com/x.html"}, tmp_path)

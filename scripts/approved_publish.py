@@ -1098,6 +1098,41 @@ def clear_current_after_delete(e: dict, out: dict, base=None) -> bool:
     return channel_current.clear_after_delete(ch_done[0], e["post_id"], base)
 
 
+UPLOAD_DONE = {"econ_youtube": "youtube", "livingpick_youtube": "youtube", "blogger": "blogger",
+               "naver_blog": "naver_blog", "naver_clip_upload": "naver_clip"}
+UPLOAD_OK_STAGES = ("published", "draft_saved", "unlisted_done", "private_done")
+
+
+def _post_id_of(url: str) -> str:
+    for pat in (r"[?&]v=([\w-]+)", r"logNo=(\d+)", r"/(\d{6,})(?:[/?#]|$)", r"/([^/?#]+?)(?:\.html)?/?(?:[?#].*)?$"):
+        m = re.search(pat, url or "")
+        if m:
+            return m.group(1)
+    return ""
+
+
+def record_after_upload(e: dict, out: dict, base=None) -> bool:
+    """올리기 성공(stage 완료 + url)이면 해당 채널 current.json 을 live 로 기록(+target_mode/visibility).
+    삭제 자동판정(is_safe_auto_test)이 current.json 의 target_mode 를 읽으므로 이 기록이 없으면 삭제가 막힌다.
+    shortcut: url 없는 임시저장(네이버 draft)은 post_id 불명 → 기록 생략, 실제 post_id 확보 시 보강."""
+    ch = UPLOAD_DONE.get(e.get("kind"))
+    url = out.get("url") or ""
+    if not ch or out.get("stage") not in UPLOAD_OK_STAGES or not url:
+        return False
+    pid = e.get("post_id") or _post_id_of(url)
+    if not pid:
+        return False
+    from tools import channel_current
+    draft = e.get("mode") == "draft" or e.get("kind") == "naver_clip_upload" or out.get("stage") == "draft_saved"
+    private = out.get("stage") == "private_done" or entry_is_test_dummy(e)
+    try:
+        channel_current.record_live(ch, pid, url, base, target_mode="draft" if draft else e.get("target_mode"),
+                                    target_visibility="private" if private else e.get("target_visibility"))
+    except LookupError:   # 현재 작업 슬롯 없음(주문서 직접 실행) → 기록 대상 없음
+        return False
+    return True
+
+
 def exec_entry(e: dict) -> dict:
     from tools.profile_lock import profile_lock
     with profile_lock():   # 같은 로그인 Chrome 프로필 동시 사용 금지 → 버튼 연타해도 순차 실행
@@ -1107,6 +1142,7 @@ def exec_entry(e: dict) -> dict:
             auto_diag(e, out)
         else:
             clear_current_after_delete(e, out)
+            record_after_upload(e, out)
     except Exception as exc:  # noqa: BLE001 — 진단 연결 실패가 발행 결과를 가리지 않게
         print(f"auto_diag 실패: {type(exc).__name__}")
     return out
