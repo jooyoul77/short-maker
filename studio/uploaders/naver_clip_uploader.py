@@ -349,6 +349,22 @@ def record_upload(url: str, state_path: Path = STATE, today: date | None = None)
     state_path.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def release_upload(state_path: Path = STATE, today: date | None = None) -> int:
+    """삭제된 `[TEST]` 클립이 하루 1편 한도를 계속 차지하지 않도록 오늘 카운트를 1 되돌린다(0 미만 금지). 남은 카운트 반환."""
+    try:
+        d = json.loads(state_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0
+    e = d.get(str((today or date.today()).isoformat()))
+    if not e or int(e.get("count", 0)) <= 0:
+        return 0
+    e["count"] = int(e["count"]) - 1
+    if e.get("urls"):
+        e["urls"].pop()
+    state_path.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+    return e["count"]
+
+
 # --------------------------------------------------------------------- 검수(4프레임 + Whisper)
 def _probe_duration(video: Path) -> float:
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(video)],
@@ -1092,6 +1108,8 @@ def delete_public_test_clip(page, confirm_title: str) -> dict:
         page.keyboard.press("Escape")
         return {"ok": False, "status": "no_delete_menu"}
     out = _confirm_delete_dialog(page, rep, {"deleted": False})
+    if out["deleted"]:
+        release_upload()   # [TEST] 더미는 하루 1편 한도에서 뺀다
     return {"ok": bool(out["deleted"]), "status": "deleted" if out["deleted"] else "delete_not_confirmed",
             "dialog_text": out.get("dialog_text"), "screenshots": rep.get("screenshots")}
 

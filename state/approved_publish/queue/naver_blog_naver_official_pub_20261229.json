@@ -1,0 +1,18 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_blog_naver_official_pub_20261229",
+ "kind": "naver_blog",
+ "mode": "safe",
+ "draft": "D:\\shorts-maker\\state\\approved_publish\\test_assets\\naver_official\\naver_official_pub_20261229.md",
+ "draft_sha256": "b3a46feb0f1d5624a6dd5676b3a0d52e4c9280b77851fc6e33111c0b7d70b4a3",
+ "title": "[TEST] 20261229 OFFICIAL PUBLIC E2E",
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "title": "[TEST] 20261229 OFFICIAL PUBLIC E2E",
+  "mode": "safe",
+  "chars": 1091,
+  "checked_at": "2026-12-29T08:27:28"
+ },
+ "enqueued_at": "2026-12-29T08:27:28"
+}

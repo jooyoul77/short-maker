@@ -1,0 +1,20 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "blogger_blogger_official_20261229_pub",
+ "kind": "blogger",
+ "host": "infra-tech-kr.blogspot.com",
+ "manuscript_html": "D:\\shorts-maker\\state\\approved_publish\\test_assets\\blogger_official_20261229_pub\\manuscript.html",
+ "html_sha256": "2eec8c41616d9af2abf5842fbc4f419569e039aecaa14ee203761545f2f045d4",
+ "manuscript_md": "D:\\shorts-maker\\state\\approved_publish\\test_assets\\blogger_official_20261229_pub\\manuscript.md",
+ "md_sha256": "e558b8e40a7b2adf70dd558dec72b66a28bcecef46e2b497c48b1bb1f9f6f2d4",
+ "title": "[TEST] 20261229 OFFICIAL PUBLIC E2E",
+ "slot": "official_20261229_pub",
+ "day": "2026-12-29",
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "title": "[TEST] 20261229 OFFICIAL PUBLIC E2E",
+  "checked_at": "2026-12-29T08:27:28"
+ },
+ "enqueued_at": "2026-12-29T08:27:28"
+}
