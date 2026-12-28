@@ -1,0 +1,12 @@
+# route: claude
+# lane: side
+# title: 707·1174 공유 연속 세션 즉시 활성화(브리지 재기동)
+
+# route: claude
+# title: [즉시] shorts-telegram-bridge + worker 유휴 재기동으로 707·1174 공유 연속 세션(pickle_claude) 즉시 활성화
+# nonce: 20261228-1850-activate-shared-session-now
+(무음 처리: 실패 rc!=0만 알림. 5턴 이내!)
+
+1. **`shorts-telegram-bridge` 폴러 프로세스 즉시 재기동** (633d8ad8 반영: `707`·`1174` 둘 다 `# resume_session: pickle_claude` 동일 `session_id` 공유!).
+2. **`output/worker/tg_claude_session_1174.json` 또는 공유 세션 파일 경로**와 **새 브리지 PID / 시작 시각** 확인!
+3. **`707` 방(`🛠️ 클로 직통`)에서 주열님이 바로 말씀하시면 연속 세션으로 즉답 가는지** 코드 최종 1줄 확인 (재기동 후 `queue/restart.flag` 확인)!

@@ -180,12 +180,14 @@ def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.s
     if r["topic"] == "claude_direct":  # 🛠️ 클로 직통: 피클 창 0토큰, 클로드 큐로 직행 + 접수 1줄
         tid = msg.get("message_thread_id")
         import claude_direct_history as _hist
-        if _hist.is_reset(text):
+        import tg_claude_session as _sess  # 1174 와 동일한 연속 세션(pickle_claude) 공유
+        if _hist.is_reset(text) or _sess.is_reset(text):
             _hist.clear()
+            _sess.clear()
             reply("🧹 대화 맥락을 초기화했습니다")
             return "claude_direct"
         try:
-            direct_save(text, update_id, str(tid))
+            direct_save(text, update_id, str(tid), session=True)
         except Exception as exc:  # noqa: BLE001
             reply(f"등록 실패 ({type(exc).__name__})")
             return "error"
