@@ -1224,6 +1224,18 @@ def dump_drafts(page, row_title: str | None = None, open_menu: bool = False, pro
     return out
 
 
+def launch_retry(pw, prof, headless, *, tries: int = 4, wait_s: float = 8.0, launcher=None, sleep=time.sleep):
+    """직전 실행의 Chrome 이 프로필을 놓기 전에 열면 TargetClosedError 로 즉시 죽는다(실측 2026-12-29). 그 오류만 대기 후 재시도."""
+    launcher = launcher or nbp.launch
+    for i in range(tries):
+        try:
+            return launcher(pw, prof, headless)
+        except Exception as e:  # noqa: BLE001
+            if "has been closed" not in str(e) and "TargetClosed" not in type(e).__name__ or i == tries - 1:
+                raise
+            sleep(wait_s)
+
+
 def run_with_page(fn, *, profile=None, headless: bool = True) -> dict:
     """로그인 프로필로 브라우저를 열어 fn(page) 실행. 로그인 풀림이면 재시도 없이 needs_login."""
     prof = nbp.find_profile(profile)
@@ -1232,7 +1244,7 @@ def run_with_page(fn, *, profile=None, headless: bool = True) -> dict:
     with nbp._sync_playwright()() as pw:
         ctx = None
         try:
-            ctx, _ = nbp.launch(pw, prof, headless)
+            ctx, _ = launch_retry(pw, prof, headless)
             page = ctx.pages[0] if ctx.pages else ctx.new_page()
             # 예기치 않은 브라우저 대화상자는 승인하지 않는다. 단 beforeunload(초안 화면 이탈 확인)는 승인 —
             # 거절하면 draft 화면에서 목록 이동이 막혀 삭제가 list_unreadable 로 실패한다(실측 2026-12-28).
@@ -1386,7 +1398,7 @@ def run_browser(mode: str, args, spec: dict | None, payload: dict | None, rep: d
 
     sp = nbp._sync_playwright()
     with sp() as pw:
-        ctx, desc = nbp.launch(pw, profile, args.headless)
+        ctx, desc = launch_retry(pw, profile, args.headless)
         rep["profile_desc"] = desc
         try:
             page = ctx.pages[0] if ctx.pages else ctx.new_page()

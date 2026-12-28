@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: 오류를 발생한원인을팍학하고수정해줘
+
+오류를 발생한원인을팍학하고수정해줘
