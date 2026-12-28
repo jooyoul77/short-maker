@@ -41,7 +41,8 @@ def fake(monkeypatch):
     monkeypatch.setattr(ncu, "find", lambda p, k, rep, t=4.0: p.loc if k == "description" else None)
     monkeypatch.setattr(ncu, "read_contents", lambda p, rep, tag: {"lines": ["x"]})
     monkeypatch.setattr(ncu, "safe_click", lambda loc, **k: s["calls"].append("click"))
-    monkeypatch.setattr(ncu, "click_text", lambda *a, **k: s["calls"].append("menu_delete"))
+    monkeypatch.setattr(ncu, "_open_row_menu", lambda p: s["calls"].append("click") or True)
+    monkeypatch.setattr(ncu, "_click_menu_item", lambda p, name: s["calls"].append("menu_" + name) or True)
     monkeypatch.setattr(ncu, "_confirm_delete_dialog", lambda p, rep, out: {**out, "deleted": True})
     monkeypatch.setattr(ncu, "set_ai_use", lambda p, w, rep: (True, {}))
     monkeypatch.setattr(ncu, "fill_description", lambda p, t, rep: (p.loc.fill(t), (True, {}))[1])
@@ -85,7 +86,7 @@ def test_not_draft_url_blocked(fake):
 
 def test_delete_ok(fake):
     r = ncu.delete_draft(fake["P"](), "abc123", TITLE)
-    assert r["ok"] and r["status"] == "deleted" and fake["calls"] == ["click", "menu_delete"]
+    assert r["ok"] and r["status"] == "deleted" and fake["calls"] == ["click", "menu_삭제"]
 
 
 @pytest.mark.parametrize("mark", ["not-draft", "duplicate", "ambiguous", "not-found"])
@@ -129,3 +130,83 @@ def test_dump_drafts_readonly(fake, monkeypatch):
 def test_dump_drafts_needs_login(fake):
     fake["cls"] = "needs_login"
     assert ncu.dump_drafts(fake["P"]())["status"] == "needs_login"
+
+
+def test_click_menu_item_exact_single_match(monkeypatch):
+    """행 메뉴 항목은 이름이 정확히 일치하는 1개만 누른다(0개·2개면 안 누름)."""
+    clicked = []
+
+    class Items:
+        def __init__(self, n):
+            self.n = n
+            self.first = type("B", (), {"click": lambda s: clicked.append(1)})()
+
+        def filter(self, has_text=None):
+            self.pat = has_text
+            return self
+
+        def count(self):
+            return self.n
+
+    class P:
+        def __init__(self, n):
+            self.items = Items(n)
+
+        def locator(self, sel):
+            assert "page_moreMenuItem" in sel
+            return self.items
+
+    assert ncu._click_menu_item(P(1), "삭제") is True and clicked == [1]
+    assert ncu._click_menu_item(P(0), "삭제") is False and ncu._click_menu_item(P(2), "삭제") is False
+    assert clicked == [1]
+
+
+def test_confirm_delete_dialog_requires_delete_text(monkeypatch):
+    """확인창 문구에 '삭제' 가 있고 확정 버튼이 정확히 1개일 때만 누른다."""
+    clicked = []
+
+    class Btn:
+        def __init__(self, n):
+            self.n, self.first = n, type("B", (), {"click": lambda s: clicked.append(1)})()
+
+        def locator(self, sel):
+            return self
+
+        def count(self):
+            return self.n
+
+    class Dlg:
+        def __init__(self, text):
+            self.text = text
+            self.first = self
+
+        def count(self):
+            return 1
+
+        def inner_text(self, timeout=0):
+            return self.text
+
+    class P:
+        def __init__(self, text, n):
+            self.d, self.b = Dlg(text), Btn(n)
+
+        def wait_for_timeout(self, ms):
+            pass
+
+        def locator(self, sel):
+            return self.b if "ConfirmBtn" in sel else self.d
+
+    monkeypatch.setattr(ncu, "dump_page", lambda *a, **k: {})
+    assert ncu._confirm_delete_dialog(P("클립을 삭제할까요?", 1), {}, {"deleted": False})["deleted"] is True
+    assert ncu._confirm_delete_dialog(P("다른 확인창", 1), {}, {"deleted": False})["deleted"] is False
+    assert ncu._confirm_delete_dialog(P("클립을 삭제할까요?", 2), {}, {"deleted": False})["deleted"] is False
+    assert clicked == [1]
+
+
+def test_delete_allows_empty_desc_but_update_does_not(fake):
+    """설명이 빈 초안: 삭제는 목록 행 검증으로 진행, 수정은 제목 불일치로 거부."""
+    r = ncu.delete_draft(fake["P"](desc=""), "abc123", "vtuber_overlay_test_v2_9x16.mp4")
+    assert r["ok"] and r["status"] == "deleted"
+    fake["calls"].clear()
+    r = ncu.update_draft(fake["P"](desc=""), "abc123", {"title": "x"}, "vtuber_overlay_test_v2_9x16.mp4")
+    assert r["status"] == "title_mismatch" and fake["calls"] == []

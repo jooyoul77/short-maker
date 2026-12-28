@@ -909,7 +909,7 @@ def _first_line(text: str) -> str:
     return (text or "").strip().split("\n", 1)[0].strip()
 
 
-def _open_draft(page, did: str, rep: dict, confirm_title: str) -> tuple[bool, dict]:
+def _open_draft(page, did: str, rep: dict, confirm_title: str, allow_empty_desc: bool = False) -> tuple[bool, dict]:
     """draft 페이지를 열고 로그인·제목(설명 첫 줄) 정확 일치를 확인한다. 불일치면 아무것도 건드리지 않는다."""
     page.goto(DRAFT_URL.format(id=did), wait_until="domcontentloaded", timeout=30000)
     page.wait_for_timeout(2500)
@@ -923,6 +923,8 @@ def _open_draft(page, did: str, rep: dict, confirm_title: str) -> tuple[bool, di
     if loc is None:
         return False, {"status": "selector_unknown", "selector_unknown": sels("description")}
     cur = _first_line(loc.input_value())
+    if allow_empty_desc and not cur:
+        return True, {"loc": loc, "empty_desc": True}   # 설명 없는 초안은 목록 행 제목=파일명. 호출자가 목록 행 일치를 따로 검증
     if cur != confirm_title:
         return False, {"status": "title_mismatch", "found_title": cur}
     return True, {"loc": loc}
@@ -955,7 +957,7 @@ def delete_draft(page, post_id, confirm_title: str) -> dict:
     """draft 한 건 삭제. draft 페이지의 제목 정확 일치 → 콘텐츠 목록에서 같은 제목의 '초안' 행이 정확히 1개일 때만 삭제.
     공개 클립(초안 표시 없음)·중복 제목은 건드리지 않는다."""
     did, rep = draft_id_of(post_id), {"steps": [], "selector_map": {}, "screenshots": [], "dumps": []}
-    ok, det = _open_draft(page, did, rep, confirm_title)
+    ok, det = _open_draft(page, did, rep, confirm_title, allow_empty_desc=True)
     if not ok:
         return {"ok": False, **det}
     cl = read_contents(page, rep, "before_delete")

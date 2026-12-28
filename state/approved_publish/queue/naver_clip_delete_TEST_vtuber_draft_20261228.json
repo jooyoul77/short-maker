@@ -1,0 +1,11 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_clip_delete_TEST_vtuber_draft_20261228",
+ "kind": "naver_clip_delete",
+ "post_id": "2588715",
+ "expected_title": "vtuber_overlay_test_v2_9x16.mp4",
+ "title": "[TEST] 클립 임시저장 삭제 (vtuber_overlay_test_v2_9x16.mp4, 초안만)",
+ "spec": null,
+ "qa": {"qa_pass": true, "problems": [], "checked_at": "2026-12-28T10:20:00"},
+ "enqueued_at": "2026-12-28T10:20:00"
+}

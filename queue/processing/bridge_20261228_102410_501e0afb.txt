@@ -1,0 +1,11 @@
+# route: claude
+# lane: side
+# title: 네이버 클립 TEST 삭제 버튼 발송
+
+# route: claude
+# title: 네이버 클립 TEST 초안 2588715 삭제 버튼 TG 발송
+# nonce: 20261228-1017-send-clip-del-btn
+(무음 처리: 실패 rc!=0만 알림)
+`state/approved_publish/queue/`에 이미 준비된 **`naver_clip_delete_TEST_vtuber_draft_20261228`** (`vtuber_overlay_test_v2_9x16.mp4`, 초안 ID `2588715`, `🗑 삭제 실행`) 항목을 `TG_TOPIC_PUBLISH` 방에 한글 4줄 포맷 1탭 버튼으로 발송해 주세요!
+- **절대 직접 삭제 실행하지 말고** 버튼 발송(`send_ok` 확인)만 할 것!
+- 기존 공개 콘텐츠 건드리지 말 것!
