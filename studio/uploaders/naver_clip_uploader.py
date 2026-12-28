@@ -1020,6 +1020,47 @@ def delete_draft(page, post_id, confirm_title: str) -> dict:
             "dialog_text": out.get("dialog_text")}
 
 
+def confirm_public_row(page, title: str, rep: dict) -> bool:
+    """콘텐츠 목록에서 제목이 정확히 일치하고 상태가 '공개' 인 행이 있는지 읽기만 한다(클릭 없음)."""
+    if not title or read_contents(page, rep, "after_publish").get("lines") is None:
+        return False
+    return bool(page.evaluate("""(t) => [...document.querySelectorAll('*')].some(e => {
+        if (e.children.length || (e.textContent || '').trim().split('\\n')[0].trim() !== t) return false;
+        let r = e; for (let i = 0; i < 8 && r.parentElement; i++) { r = r.parentElement; if (r.tagName === 'TR') break; }
+        return /공개/.test(r.innerText || '') && !/초안/.test(r.innerText || ''); })""", title))
+
+
+def update_public_test_clip(page, confirm_title: str, new_description: str) -> dict:
+    """공개된 `[TEST]` 더미 클립의 설명(=목록 제목)만 고쳐 다시 `등록` 한다. 같은 제목 '공개' 행이 1개이고
+    수정 화면의 설명 첫 줄이 confirm_title 과 정확히 같을 때만. 새 설명도 `[TEST]` 로 시작해야 한다."""
+    rep: dict = {"steps": [], "selector_map": {}, "screenshots": [], "dumps": []}
+    if not confirm_title.startswith("[TEST]") or not new_description.startswith("[TEST]"):
+        return {"ok": False, "status": "not_test_title"}
+    if read_contents(page, rep, "before_update_public").get("lines") is None:
+        return {"ok": False, "status": "list_unreadable"}
+    js = _ROW_JS.replace("!/초안/.test(e.innerText || '')", "!/공개/.test(e.innerText || '') || /초안/.test(e.innerText || '')")
+    marked = page.evaluate(js, confirm_title)
+    if marked != "ok":
+        return {"ok": False, "status": "row_" + str(marked).replace("-", "_")}
+    if not _open_row_menu(page) or not _click_menu_item(page, "수정"):
+        page.keyboard.press("Escape")
+        return {"ok": False, "status": "no_edit_menu"}
+    page.wait_for_timeout(2500)
+    loc = find(page, "description", rep, 8.0)
+    if loc is None or "/web/clip/" not in page.url:
+        return {"ok": False, "status": "edit_page_unreachable", "url": page.url.split("?")[0]}
+    cur = _first_line(loc.input_value())
+    if cur != confirm_title:
+        return {"ok": False, "status": "title_mismatch", "found_title": cur}
+    loc.fill(new_description)
+    ok, det = click_publish(page, rep)
+    if not ok:
+        return {"ok": False, "status": "publish_blocked", **det}
+    page.wait_for_timeout(3000)
+    snap(page, "public_updated", rep)
+    return {"ok": True, "status": "updated", "screenshots": rep.get("screenshots")}
+
+
 def delete_public_test_clip(page, confirm_title: str) -> dict:
     """공개된 `[TEST]` 더미 클립 1건 삭제(주열님 2026-12-29 공개 테스트 허용). 제목이 `[TEST]` 로 시작하고 목록에서
     같은 제목 '공개' 행이 정확히 1개일 때만. 그 외 공개 클립은 거부한다(shortcut: 제목 접두 가드만, 운영 클립 삭제는 별도 승인 설계 시점에)."""
@@ -1278,11 +1319,16 @@ def review_flow(page, spec: dict, payload: dict, budget: Budget, rep: dict, step
     ok = step("publish", click_publish(page, rep, need_product=bool(str(spec.get("product_name") or "").strip())))
     if not ok:
         return False
-    url = extract_public_url(page)
+    url = extract_public_url(page, timeout=10.0)
     rep["public_url"] = url
     rep["published"] = True
     step("public_url", (bool(url), {"url": url}))
-    return bool(url)
+    if url:
+        return True
+    # 실측 2026-12-29: 등록 후 대시보드로 이동하고 naver.me 링크가 없다 → 콘텐츠 목록의 '공개' 행으로 등록 성공을 확인
+    row = confirm_public_row(page, _first_line(payload.get("clip_text") or spec.get("description") or ""), rep)
+    step("public_row", (row, {"title": _first_line(payload.get("clip_text") or "")}))
+    return row
 
 
 # --------------------------------------------------------------------- 실행
