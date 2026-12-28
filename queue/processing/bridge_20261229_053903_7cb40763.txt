@@ -1,0 +1,18 @@
+# route: claude
+# lane: side
+# title: 블로그·블로거 draft 추가 + 유튜브 _r4 버튼 발송
+
+# route: claude
+# title: [3채널 마무리] 블로그·블로거 draft 모드 추가 + 유튜브 _r4 private 버튼 발송
+# nonce: 20261229-0539-blog-blogger-draft-and-yt-r4-v2
+# notify: pickle
+(기존 공개 글·영상 절대 건드리지 말 것! 모든 [TEST] 항목은 draft/private 고정, hard_rule_guard 무단 해제 금지.)
+
+직전 `7394385b`에서 안전 차단으로 미발송된 나머지 3채널을 모두 안전하게 실전 테스트할 수 있도록 마무리한다:
+
+1. **네이버 블로그 (`naver_cmd`):** `mode="draft"`일 때 공개 플래그를 붙이지 않고 실제 임시저장(`draft`)만 수행하는 안전한 경로 추가 (`mode="live"`일 때만 기존 동작 유지).
+2. **구글 블로거 (`exec_blogger`):** `mode="draft"`일 때 공개 옵션을 `False`로 두고 실제 임시저장(`draft`)만 수행하는 안전한 경로 추가 (`mode="live"`일 때만 기존 동작 유지).
+3. **유튜브 (`econ_youtube`):** 기존 `private` 더미 면제 조건(제목 `[TEST] 20261228 FULL E2E`, `dummy_e2e` mp4, `private` 고정)에 맞춰 새 ID `_r4`로 큐 등록 및 1탭 컨펌 버튼 발송.
+4. **버튼 발송:** 네이버 블로그·구글 블로거도 `[TEST] 20261229 3마디 E2E` (`mode="draft"`)로 `current.json` + `precheck` 통과 후 `TG_TOPIC_PUBLISH` 방에 1탭 컨펌 버튼 발송.
+5. **검증 및 재기동:** 관련 단위 테스트 + `tests/test_publish_contract.py` 통과, 브리지 재기동 및 메모리/디스크 코드 해시 일치 확인, 커밋·푸시.
+6. **보고:** 3채널 각각의 버튼 ID, `draft`/`private` 안전 고정 여부, `free_chain 사용:` 1줄 포함.
