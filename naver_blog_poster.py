@@ -365,6 +365,40 @@ LOCK_HINTS = ("ProcessSingleton", "already in use", "user data directory", "exis
 
 
 def launch(pw, profile: Path, headless: bool, allow_copy: bool = True):
+    """프로필 폴더는 프로세스 간 잠금(tools/profile_lock)으로 한 번에 하나만 연다. ctx.close() 때 풀린다."""
+    if profile.is_file():
+        return _launch_raw(pw, profile, headless, allow_copy)
+    import atexit
+    from tools import profile_lock
+    profile_lock.acquire()
+    try:
+        ctx, desc = _launch_raw(pw, profile, headless, allow_copy)
+    except BaseException:
+        profile_lock.release()
+        raise
+    state = {"done": False}
+
+    def _release():
+        if not state["done"]:
+            state["done"] = True
+            profile_lock.release()
+
+    orig_close = ctx.close
+
+    def _close(*a, **k):
+        try:
+            return orig_close(*a, **k)
+        finally:
+            _release()
+    try:
+        ctx.close = _close
+    except Exception:  # noqa: BLE001  — 속성 대입이 막히면 프로세스 종료 시 해제
+        pass
+    atexit.register(_release)
+    return ctx, desc
+
+
+def _launch_raw(pw, profile: Path, headless: bool, allow_copy: bool = True):
     """(context, 실제_프로필_설명) 반환. JSON 이면 storage_state 로, 폴더면 persistent 로 연다."""
     common = dict(locale="ko-KR", viewport={"width": 1400, "height": 950})
     args = ["--disable-blink-features=AutomationControlled"]
