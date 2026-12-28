@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: 리빙픽 가습기 쇼츠 시안 r2 (음성+공식컷 HTML)
+
+# route: claude
+# title: 오늘의 리빙픽 — 한경희 4L 가습기 쇼츠 시안 (재투입 r2: VoxCPM2 음성 먼저 + 공식 10컷 매칭 HTML)
+# nonce: 20261228-1749-livingpick-humidifier-r2
+(무음 처리: 실패 rc!=0만 알림. 본 영상 렌더·업로드 절대 금지! 음성 + 컷 매칭 HTML 시안만!)
+
+1. 이전 `9d289497`이 `rc=None 2s`로 종료됐으므로 짧게 원인 1줄만 확인(오류면 보고).
+2. **쇼츠 대본 (30~40초, 친근한 연결체):** `docs/research/coupang_humidifier_reviews_20261228.json` 근거(`4L`, `밤새 물 보충 불필요`, `저소음`, `통세척+미니솔`, `상부 급수`, `복합식 뜨겁지 않음`, `무드등`). **AI 간접 화법·`"내돈내산"`·내부 메모·가격·브랜드·단점 0건!** → `docs/scripts/livingpick_humidifier_20261228.txt`.
+3. **Audio-First:** **`VoxCPM2 + clean_ref`**로 음성 생성 → `D:\shorts_preview\livingpick_humidifier_20261228_voice.wav` → **`TG_TOPIC_PREVIEW`** 먼저 발송 (`ok=True`).
+4. **공식 10컷 매칭 시안:** `docs/blog_drafts/assets/coupang_9738488080/01.jpg~10.jpg` 베스트 6~8컷을 대본 구간과 1:1 매칭한 단일 `.html`(`D:\shorts_preview\livingpick_humidifier_20261228_sian.html`, 이미지 base64 내장, AI 0장!) → **`TG_TOPIC_PREVIEW`** 발송 (`ok=True`).
+5. 보고 시 `free_chain 사용:` 1줄 + 음성 길이(초) 포함!
