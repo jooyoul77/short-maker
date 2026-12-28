@@ -1,0 +1,19 @@
+# route: claude
+# lane: side
+# title: Google 공식 API token.json 읽기 전용 검증
+
+# route: claude
+# title: [Google 공식 API] token.json 확인 + YouTube·Blogger 읽기 전용 1회 검증 + oauth_run.log 정리
+# nonce: 20261229-0633-google-api-verify-readonly
+# notify: pickle
+(업로드·수정·삭제 절대 금지! 읽기 전용 조회만! `token.json`/`client_secret.json` 내용은 절대 출력하지 말 것!)
+
+주열님이 OAuth 동의를 완료해 "OK. You can close this tab." 화면을 봤다.
+
+## 작업 순서
+1. `D:\shorts-maker\secrets\google\token.json` 파일 존재·크기·`.gitignore` 여부 확인 (값 출력 금지!).
+2. 시스템 python(`google-api-python-client` 설치됨)으로:
+   - **YouTube Data API v3:** `channels.list(part="snippet,statistics", mine=True)` → 채널명·구독자·영상 수 1줄 출력.
+   - **Blogger API v3:** `blogs.listByUser(userId="self")` → 블로그명·URL·글 수 1줄 출력.
+3. 루트의 임시 `oauth_run.log` 파일 삭제(있으면).
+4. **결론:** YouTube & Blogger 공식 API 정상 연결 여부를 깔끔한 표 1개로 보고 + `free_chain 사용:` 1줄 포함.
