@@ -215,3 +215,8 @@ def test_delete_allows_empty_desc_but_update_does_not(fake):
 def test_row_js_matches_first_line_of_draft_title_cell():
     """실측 2026-12-28: 초안 행 제목칸 textContent 는 설명 전체(줄바꿈 포함) → 첫 줄 비교여야 한다."""
     assert ".split('\\n')[0].trim() === t" in ncu._ROW_JS
+
+
+def test_delete_public_test_clip_rejects_non_test_title():
+    assert ncu.delete_public_test_clip(None, "운영 클립 제목") == {"ok": False, "status": "not_test_title"}
+    assert ncu.delete_public_test_clip(None, " [TEST] 앞공백")["status"] == "not_test_title"
