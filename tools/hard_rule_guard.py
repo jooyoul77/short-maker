@@ -51,7 +51,7 @@ def _segments(cmd: str) -> list[str]:
 
 # 공개 안전 모드(임시저장·폼 덤프·드라이런·비공개·pytest). 공개 플래그가 하나라도 있으면 무효.
 SAFE_MODE = re.compile(
-    r"(?i)(^|\s)(--draft|--dump-form|--dry-run|--login-check|--visibility[ =]+private)\b"
+    r"(?i)(^|\s)(--draft|--dump-form|--dump-drafts|--dry-run|--login-check|--visibility[ =]+private)\b"
     r"|^((\S*[/\\])?python\S*\s+(-\S+\s+)*-m\s+pytest|(\S*[/\\])?pytest|(\S*[/\\])?py\.test)\b"
 )
 LIVE_FLAGS = re.compile(

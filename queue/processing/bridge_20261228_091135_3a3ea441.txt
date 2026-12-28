@@ -1,0 +1,13 @@
+# route: claude
+# lane: side
+# title: [TEST] 더미 private 업로드 1탭 버튼 등록
+
+# route: claude
+# title: [TEST] 더미 mp4 전용 QA 면제 + private 고정 업로드 1탭 버튼 등록
+# nonce: 20261228-0915-yt-dummy-private-button
+(무음 처리: 실패 rc!=0만 알림. 정상 완료는 운영 로그만!)
+
+주열님 컨펌: **`[TEST]` 더미(`state/approved_publish/test_assets/dummy_e2e_20261228.mp4`)에 한해** `quality_gate` 면제 + **`visibility='private'` 강제 고정**으로 업로드 1탭 버튼을 `TG_TOPIC_PUBLISH`에 올려 주세요!
+- **절대 안전 조건:** 제목이 `[TEST] 20261228 FULL E2E`로 시작하고 `visibility == 'private'`일 때만 면제 허용! 일반 영상·공개 업로드 게이트는 100% 그대로 유지!
+- `tests/test_tg_channel_buttons.py` 회귀 테스트 추가·PASS!
+- `TG_TOPIC_PUBLISH` 방에 한글 4줄 포맷으로 **1탭 버튼 1개** 발송 완료 후 ID만 **2줄 이내** 기록!

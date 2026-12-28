@@ -11,6 +11,7 @@ def test_safe_modes_allowed():
     for c in [
         f"python -m studio.uploaders.{UP} --spec a.json --draft --no-drive",
         f"python -m studio.uploaders.{UP} --dump-form",
+        f"python -m studio.uploaders.{UP} --dump-drafts --open-menu",
         "python youtube_uploader.py x --dry-run",
         f"python -m studio.uploaders.{UP} --login-check",
         "python youtube_uploader.py x --visibility private",
@@ -27,6 +28,7 @@ def test_live_still_blocked():
         "python naver_blog_poster.py --visibility public --dry-run",
         f"python {UP}.py --echo pytest",
         f"python {UP}.py --login-check --live",
+        f"python {UP}.py --dump-drafts --live",
         f"python {UP}.py --draft $(x --live)",
         f"pytest x && python {UP}.py --live",
     ]:
