@@ -20,36 +20,36 @@ def tag(kind, n):
     return '<span class="tag trial">체험단 제공 후기</span>' if kind==TRIAL else ""
 
 def card(img_ids, title, cap, quotes):
-    imgs = "".join(f'<img src="{IMG[i]}" alt="쿠팡 공식 컷 {i:02d}">' for i in img_ids)
+    imgs = "".join(f'<img src="{IMG[i]}" alt="한경희 복합식 가습기 {i:02d}">' for i in img_ids)
     qs = "".join(f'<blockquote>{tag(k,n)}<p>{t}</p></blockquote>' for k, n, t in quotes)
     return f'''<section class="card"><div class="imgs n{len(img_ids)}">{imgs}</div>
 <div class="body"><h2>{title}</h2><p class="cap">{cap}</p>{qs}</div></section>'''
 
 cards = [
  card([1, 10], "본체 · 4L 물통",
-      "공식 컷 01·10 — 화이트 단색, 앞면 다이얼 하나.",
+      "화이트 단색에 앞면 다이얼 하나뿐인 깔끔한 모양",
       [(OWN, 1, "4L라 물을 자주 보충하지 않아도 되는 점이 편해요."),
        (OWN, 2, "한 번 가득 채우면 밤새 물을 더 넣을 일이 없어요."),
        (TRIAL, 4, "4L 용량이 침실·원룸에 넉넉해 보여요.")]),
  card([2, 8], "침실·거실에 두면",
-      "공식 컷 02·08 — 바닥·테이블 위 연출 컷.",
+      "바닥이나 테이블 위 어디에 두어도 잘 어울려요",
       [(OWN, 1, "소리가 거슬리지 않아 밤에도 부담이 적어요. 다만 완전 무음은 아니에요."),
        (OWN, 2, "예민한 편인데도 안방에서 모터 소리가 거의 안 느껴져요.")]),
  card([4, 5, 7], "거실·라이프스타일 컷",
-      "공식 컷 04·05·07 — 소파·테이블 옆 연출. 사진 속 인물은 상품 연출 이미지예요.",
+      "거실 소파 옆에 두어도 깔끔한 화이트 톤",
       [(OWN, 1, "물통이 커서 거실처럼 여럿이 쓰는 공간에서 몇 시간 켜 두기 좋아요.")]),
  card([6], "아이 방 · 복합식",
-      "공식 컷 06. 후기 내용은 사진 속 장면이 아니라 후기 작성자의 사용 경험이에요.",
+      "아이 방에 두고 쓰기 좋은 복합식",
       [(OWN, 3, "코가 건조해 코피가 잦은 아이 때문에 초음파식·가열식을 써 본 뒤 복합식으로 정착했어요. 습기가 뜨겁지 않아 화상 걱정이 덜해요.")]),
  card([3, 9], "윗면 급수 · 통세척 · 미니 세척솔",
-      "공식 컷 03(윗면)·09(분리한 모습).",
+      "윗면으로 물을 넣고, 물통은 분리해서 닦아요",
       [(OWN, 1, "물통 안쪽을 직접 닦을 수 있어 매일 쓰기 부담이 적고, 작은 솔로 틈을 닦아요."),
        (OWN, 2, "통세척이 되고 미니 세척솔이 세트로 들어 있어 좁은 틈 관리가 쉬워요."),
        (TRIAL, 5, "뚜껑을 열지 않고 컵으로 바로 물을 보충하거나, 물통째 들고 가 비우고 채울 수 있어요.")]),
 ]
 
 lamp = f'''<section class="card lamp"><div class="body"><h2>표시등 · 무드등 읽는 법</h2>
-<p class="cap">공식 컷 10의 다이얼 아래 표시등 기준. 아래 내용은 체험단 제공 후기 한 건의 설명이에요.</p>
+<p class="cap">다이얼 아래 표시등 색으로 상태를 알 수 있어요</p>
 <div class="grid">
 <div class="chip"><i style="background:#3b82f6"></i><b>파랑</b><span>초음파 기능</span></div>
 <div class="chip"><i style="background:#ef4444"></i><b>빨강</b><span>복합식 기능</span></div>
@@ -59,7 +59,7 @@ lamp = f'''<section class="card lamp"><div class="body"><h2>표시등 · 무드�
 </div></section>'''
 
 html = f'''<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>한경희 복합식 가습기 4L — 공식 컷 + 후기 v6</title>
+<title>한경희 복합식 가습기 4L</title>
 <style>
 *{{box-sizing:border-box}}body{{margin:0;background:#f6efe3;color:#3a3128;font:16px/1.7 "Pretendard","Malgun Gothic",sans-serif}}
 .wrap{{max-width:760px;margin:0 auto;padding:40px 20px 60px}}
@@ -77,9 +77,9 @@ blockquote{{margin:10px 0 0;padding:12px 14px;background:#f6efe3;border-radius:1
 @keyframes bl{{50%{{opacity:.15}}}}
 footer{{font-size:13px;color:#8a7a66;margin-top:10px}}
 </style><div class="wrap">
-<header><h1>한경희 복합식 가습기 4L<br>공식 컷과 실제 후기를 나란히</h1><p>쿠팡 상품 9738488080 공식 갤러리 10컷 · 후기 5건 요약 · AI 생성 이미지 0장</p></header>
+<header><h1>한경희 복합식 가습기 4L<br>침실·거실·아이 방에 두고 쓰는 이야기</h1></header>
 {"".join(cards)}{lamp}
-<footer>일부 후기는 쿠팡체험단(무료 제공) 후기이며 카드에 따로 표시했어요. 후기는 원문 복사 없이 요약했고, 수치·순위·최상급 표현은 쓰지 않았어요. 이미지는 쿠팡 상품 페이지의 공식 갤러리 컷입니다.</footer>
+<footer>이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.<br><small style="font-size:11px;opacity:.7">※ 참고한 후기 중 일부는 체험단 제공 후기입니다.</small></footer>
 </div></html>'''
 
 for o in OUTS:
