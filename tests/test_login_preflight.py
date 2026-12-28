@@ -71,3 +71,45 @@ def test_window_mode_and_skills_exist():
     root = Path(lp.__file__).resolve().parent.parent / "Test" / "gui_agent_v1" / "skills"
     for k in lp.WINDOW_MODE_KEYS:
         assert (root / f"login_{k}.json").exists()
+
+
+def test_naver_login_skills_exist_and_guarded():
+    import json
+    from pathlib import Path
+    root = Path(lp.__file__).resolve().parent.parent / "Test" / "gui_agent_v1" / "skills"
+    for k in ("naver_blog", "naver_clip"):
+        sk = json.loads((root / f"login_{k}.json").read_text(encoding="utf-8"))
+        assert sk["name"] == f"login_{k}"
+        assert "결제" in sk["guards"]["never_click"]
+        assert sum(1 for s in sk["steps"] if s["op"] == "bg_click") == 1  # 로그인 버튼 1회 클릭만
+
+
+def test_reason_from_body():
+    assert lp.reason_from_body("자동입력 방지 문자") == "captcha"
+    assert lp.reason_from_body("2단계 인증 필요") == "2fa"
+    assert lp.reason_from_body("아이디 비밀번호 로그인") == "no_saved_password"
+
+
+def test_ensure_login_ok_is_silent():
+    sent = []
+    r = lp.ensure_login("naver_blog", fetch=lambda s: ("https://blog.naver.com/x", "로그아웃 내 블로그"),
+                        runner=lambda k: {"ok": True}, notify=sent.append)
+    assert r["ok"] and not sent
+
+
+def test_ensure_login_recovers_once():
+    state = {"n": 0}
+
+    def fetch(svc):
+        state["n"] += 1
+        return ("https://nid.naver.com/nidlogin", "") if state["n"] == 1 else ("https://blog.naver.com/x", "로그아웃")
+    sent = []
+    r = lp.ensure_login("naver_blog", fetch=fetch, runner=lambda k: {"ok": True}, notify=sent.append)
+    assert r["ok"] and r["recovered"] and not sent
+
+
+def test_ensure_login_fail_notifies_one_line_with_reason():
+    sent = []
+    r = lp.ensure_login("naver_blog", fetch=lambda s: ("https://nid.naver.com/nidlogin", "자동입력 방지 문자"),
+                        runner=lambda k: {"ok": False}, notify=sent.append)
+    assert not r["ok"] and r["reason"] == "captcha" and len(sent) == 1 and "\n" not in sent[0]

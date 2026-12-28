@@ -1,0 +1,70 @@
+{
+ "name": "login_naver_clip",
+ "goal": "네이버 클립 저장된 로그인 1회 클릭(다이브)",
+ "params": {
+  "url": "https://nid.naver.com/nidlogin.login?url=https%3A%2F%2Fclipcreators.naver.com%2F",
+  "login_label": "로그인"
+ },
+ "guards": {
+  "required": [
+   "url",
+   "login_label"
+  ],
+  "dry_run_default": false,
+  "action_label_in": [],
+  "never_click": [
+   "결제",
+   "구매",
+   "주문",
+   "충전",
+   "송금",
+   "탈퇴",
+   "삭제",
+   "회원가입",
+   "아이디 찾기",
+   "비밀번호 찾기"
+  ]
+ },
+ "steps": [
+  {
+   "op": "open_url",
+   "url": "${url}"
+  },
+  {
+   "op": "wait_title",
+   "any": [
+    "네이버 : 로그인",
+    "네이버 로그인",
+    "NAVER",
+    "클립",
+    "네이버"
+   ],
+   "none": [
+    "새 탭"
+   ],
+   "timeout": 40,
+   "settle": 4
+  },
+  {
+   "op": "require_focus",
+   "title": "Chrome"
+  },
+  {
+   "op": "bg_click",
+   "title": "Chrome",
+   "name": "${login_label}",
+   "site": "login_click"
+  },
+  {
+   "op": "sleep",
+   "sec": 4
+  },
+  {
+   "op": "sleep",
+   "sec": 2
+  }
+ ],
+ "learned": "2026-12-28",
+ "note": "Chrome 저장 로그인 정보(자동완성)로 '로그인' 버튼 1회 클릭만. 버튼 없음=이미 로그인→건너뜀. 성공 판정은 login_preflight 재점검(classify). 캡차·2단계 인증·비번 미저장이면 즉시 중단→needs_login 1줄 알림(우회 금지). login_naver_blog/login_naver_clip 은 같은 구조(URL만 다름)",
+ "continue_on_site_fail": true
+}

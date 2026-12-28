@@ -1430,6 +1430,13 @@ def main(argv: list[str] | None = None) -> int:
         p = find_profile(args.profile)
         print(json.dumps({"profile": str(p) if p else None}, ensure_ascii=False))
         return EXIT_OK if p else EXIT_FAIL
+    if not args.dry_run and os.environ.get("NAVER_LOGIN_PREFLIGHT", "1") != "0":
+        try:  # 실행 전 사전 로그인 확인(다이브 복구 1회, 실패 시 needs_login 1줄·재시도 0)
+            from tools.login_preflight import ensure_login
+            if not ensure_login("naver_blog")["ok"]:
+                return EXIT_LOGIN
+        except Exception as e:  # noqa: BLE001 — 훅 자체 오류는 본 작업을 막지 않는다
+            log(f"login preflight 건너뜀: {e}")
     if args.delete:
         return cmd_delete(args)
     if args.watch:

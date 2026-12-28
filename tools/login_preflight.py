@@ -89,6 +89,18 @@ def classify(key: str, url: str, body: str) -> str:
     return "ok"
 
 
+def reason_from_body(body: str) -> str:
+    """needs_login 정확 사유 1개: captcha / 2fa / no_saved_password / unknown."""
+    b = body or ""
+    if any(m in b for m in ("자동입력 방지", "캡차", "captcha", "보안문자")):
+        return "captcha"
+    if any(m in b for m in ("2단계 인증", "인증번호", "OTP", "새로운 환경에서 로그인", "기기 인증")):
+        return "2fa"
+    if any(m in b for m in ("아이디", "비밀번호", "Password")):
+        return "no_saved_password"  # 로그인 폼이 빈 채로 남음 = Chrome 저장 비번 없음
+    return "unknown"
+
+
 def check_all(fetch: Callable[[Dict[str, Any]], Tuple[str, str]]) -> Dict[str, str]:
     results: Dict[str, str] = {}
     for svc in SERVICES:
@@ -334,12 +346,57 @@ def run(
     return report, rc
 
 
+def ensure_login(
+    key: str,
+    fetch: Optional[Callable[[Dict[str, Any]], Tuple[str, str]]] = None,
+    runner: Optional[Callable[[str], Dict[str, Any]]] = None,
+    notify: Optional[Callable[[str], None]] = None,
+) -> Dict[str, Any]:
+    """실행 전 사전 확인 훅: 1서비스만 점검 → 아니면 다이브 복구 1회 → 재점검.
+    반환 {ok, status, reason}. 실패 시 needs_login 1줄만 알림(재시도 없음). 무음: 성공이면 알림 0."""
+    fetch = fetch or default_fetch
+    runner = runner or default_runner
+    notify = notify or default_notify
+    svc = next(s for s in SERVICES if s["key"] == key)
+
+    def probe() -> Tuple[str, str]:
+        try:
+            u, b = fetch(svc)
+            return classify(key, u, b), b
+        except Exception as e:  # noqa: BLE001
+            return "error", str(e)
+
+    st, body = probe()
+    if st == "ok":
+        return {"ok": True, "status": "ok", "recovered": False}
+    rec = recover(key, runner, dry_run=False)
+    st, body = probe()
+    if st == "ok":
+        return {"ok": True, "status": "ok", "recovered": True}
+    reason = "error" if st == "error" else reason_from_body(body)
+    if not rec.get("ok") and rec.get("error") and reason == "unknown":
+        reason = "recover_failed"
+    notify(f"needs_login: {svc['label']} 사유={reason} {svc['url']}")
+    return {"ok": False, "status": "needs_login", "reason": reason, "recovered": False}
+
+
 def main(argv: Optional[List[str]] = None) -> None:
     if argv is None:
         argv = sys.argv[1:]
 
     dry_run = "--dry-run" in argv
     do_recover = "--recover" in argv
+    if do_recover:  # `--recover naver_blog` = 해당 서비스만 점검·복구 1회
+        i = argv.index("--recover")
+        if i + 1 < len(argv) and not argv[i + 1].startswith("--"):
+            key = argv[i + 1]
+            if key not in {s["key"] for s in SERVICES}:
+                print(f"unknown service: {key}", file=sys.stderr)
+                sys.exit(1)
+            notify_one = (lambda _: None) if "--no-notify" in argv else default_notify
+            res = ensure_login(key, notify=notify_one)
+            print(json.dumps(res, ensure_ascii=False))
+            sys.exit(0 if res["ok"] else 2)
     no_notify = "--no-notify" in argv
 
     out_path = "output/login_preflight_latest.json"

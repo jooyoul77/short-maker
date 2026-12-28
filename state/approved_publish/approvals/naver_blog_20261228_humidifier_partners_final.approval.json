@@ -1,0 +1,11 @@
+{
+ "schema": "approval_v1",
+ "id": "naver_blog_20261228_humidifier_partners_final",
+ "owner": "ohjooyoul",
+ "approved_at": "2026-12-28T18:14:04",
+ "ttl_hours": 24,
+ "entry_digest": "509b3506b55ef8c6370c400c5bb867ad07ef544928ef526ef7c0dc034a287f6b",
+ "approval_sha256": "a14903d7b986bb6029434a4f9c03b967fc2ab43c1cda931aaeb515f45a5b32da",
+ "via": "telegram",
+ "tg_user_id": "5050522870"
+}
