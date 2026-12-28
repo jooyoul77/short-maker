@@ -1,0 +1,22 @@
+# route: claude
+# lane: side
+# title: _notify_pickle 예외 전용 자동 필터링
+
+# route: claude
+# title: _notify_pickle·event_router 예외 전용 자동 필터링 구현 + 테스트 + 워커 재기동
+# nonce: 20261228-0930-smart-exception-only-notify
+(무음 처리: 실패 rc!=0만 알림. 정상 완료는 운영 로그만!)
+
+주열님 지시: 앞으로 피클 창으로 **진짜 사람 개입이 필요한 예외만 자동 푸시**하고 나머지는 **100% 무음(`⚙️ 운영 로그`만)** 처리하도록 반영해 주세요!
+
+1) **자동 푸시(허용) 조건:**
+   - `needs_login` / `2FA` / 인증 필요
+   - `Trust` / 권한 거부 / 시스템 커맨드 필요 (`need_human`)
+   - `auto_diag` 재시도까지 실패한 최종 에러 (`rc != 0`)
+   - 지시문에 명시된 `# notify: pickle`
+2) **자동 무음(차단) 조건:**
+   - 모든 정상 완료(`rc == 0`, `# notify: pickle` 없는 건)
+   - 코드 수정/테스트/재기동/커밋
+   - 1차 `auto_diag` 자동 진단으로 넘어간 `rc != 0`
+3) `studio/worker.py` (`_smart_pickle_ok`) + `tools/event_router.py`에 일관 적용 + `tests/test_smart_done_notify.py`에 예외 허용·일반 무음 회귀 테스트 추가·PASS!
+4) 통과 후 워커 유휴 재기동 깃발(`restart`) 생성! `hard_rule_guard` 우회 금지!
