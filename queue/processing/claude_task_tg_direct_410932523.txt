@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: 모두 오류를 수정하고 영역별 플요한것은 클로가판단후 실행해
+
+모두 오류를 수정하고 영역별 플요한것은 클로가판단후 실행해
