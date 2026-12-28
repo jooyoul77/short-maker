@@ -36418,19 +36418,67 @@
     "qk_50b5f4df87171100": {
       "name": "bridge_20261228_100306_196cdc49.txt",
       "kind": "task",
+      "state": "done",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-28 10:03:21",
+      "updated_at": "2026-12-28 10:04:06",
+      "pending_since": "2026-12-28 10:03:21",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": {
+        "rc": 0,
+        "seconds": 37,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261228-100328_claude_task_bridge_20261228_100306_196cdc49_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-28 10:04:06"
+      },
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_333e3b491af64b54": {
+      "name": "bridge_20261228_100606_4bc73728.txt",
+      "kind": "task",
       "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": {
         "owner": "joo:3700:2026-12-28T09:26:58",
         "pid": 3700,
-        "acquired_at": "2026-12-28 10:03:28",
-        "expires_at": "2026-12-28 10:13:28",
-        "renewed_at": "2026-12-28 10:03:28"
+        "acquired_at": "2026-12-28 10:06:19",
+        "expires_at": "2026-12-28 10:16:19",
+        "renewed_at": "2026-12-28 10:06:19"
       },
-      "created_at": "2026-12-28 10:03:21",
-      "updated_at": "2026-12-28 10:03:28",
-      "pending_since": "2026-12-28 10:03:21",
+      "created_at": "2026-12-28 10:06:19",
+      "updated_at": "2026-12-28 10:06:19",
+      "pending_since": "2026-12-28 10:06:19",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_e150f512821b97ac": {
+      "name": "bridge_20261228_100607_a1eb7793.txt",
+      "kind": "task",
+      "state": "processing",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": {
+        "owner": "joo:3700:2026-12-28T09:26:58",
+        "pid": 3700,
+        "acquired_at": "2026-12-28 10:06:19",
+        "expires_at": "2026-12-28 10:16:19",
+        "renewed_at": "2026-12-28 10:06:19"
+      },
+      "created_at": "2026-12-28 10:06:19",
+      "updated_at": "2026-12-28 10:06:19",
+      "pending_since": "2026-12-28 10:06:19",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
@@ -36440,7 +36488,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-28 09:26:33"
+    "last_success_at": "2026-12-28 10:04:06"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",

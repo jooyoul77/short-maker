@@ -1,0 +1,12 @@
+# route: claude
+# lane: side
+# title: 유튜브 더미 _r2 버튼 재등록
+
+# route: claude
+# title: 유튜브 더미 private 업로드 버튼 _r2 재등록
+# nonce: 20261228-1006-yt-dummy-r2
+(무음 처리: 실패 시에만 알림)
+`econ_youtube_dummy_e2e_20261228`의 `rc=1` 원인은 이미 `is_test_dummy_private` 면제로 해결 완료(`youtube_uploader.py`, 24/24 PASS)되었습니다.
+1. 새 ID **`econ_youtube_dummy_e2e_20261228_r2`**로 같은 더미 파일(`state/approved_publish/test_assets/dummy_e2e_20261228.mp4`), `[TEST]` 제목, **`private` 고정** 조건으로 `TG_TOPIC_PUBLISH` 방에 한글 4줄 포맷 1탭 버튼 재등록!
+2. `XCnKt1Sc3Ek` 등 기존 실제 영상 절대 건드리지 말 것!
+3. 등록 후 `send_ok` 확인.
