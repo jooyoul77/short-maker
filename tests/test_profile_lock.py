@@ -32,3 +32,15 @@ def test_context_manager_releases(monkeypatch, tmp_path):
     with pl.profile_lock(1):
         assert p.exists()
     assert not p.exists()
+
+
+def test_child_inherits_parent_lock(monkeypatch, tmp_path):
+    p = tmp_path / "i.lock"
+    p.write_text("4242 1")                       # 부모가 잡은 잠금
+    monkeypatch.setattr(pl, "_held", 0)
+    monkeypatch.setattr(pl, "_inherited", False)
+    monkeypatch.setattr(pl, "_alive", lambda pid: True)
+    monkeypatch.setenv("PROFILE_LOCK_HOLDER", "4242")
+    pl.acquire(0.1, path=p)                      # 교착 없이 통과
+    pl.release(path=p)
+    assert p.exists()                            # 자식은 부모 잠금을 지우지 않는다

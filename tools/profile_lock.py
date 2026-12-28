@@ -14,6 +14,7 @@ from pathlib import Path
 LOCK = Path(__file__).resolve().parents[1] / "state" / "chrome_profile.lock"
 STALE_S = 40 * 60
 _held = 0
+_inherited = False
 
 
 def _alive(pid: int) -> bool:
@@ -46,9 +47,13 @@ def _owner(path: Path) -> tuple[int, float]:
 
 
 def acquire(timeout_s: float = 600.0, *, path: Path = LOCK, poll_s: float = 2.0) -> None:
-    global _held
+    global _held, _inherited
     if _held:
         _held += 1
+        return
+    holder = os.environ.get("PROFILE_LOCK_HOLDER", "")
+    if holder.isdigit() and path.exists() and _owner(path)[0] == int(holder) and _alive(int(holder)):
+        _held, _inherited = 1, True    # 부모(승인 큐 실행기)가 이미 잡은 잠금 — 자식 프로세스는 같은 소유로 통과, 해제하지 않는다
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     end = time.time() + timeout_s
@@ -58,6 +63,7 @@ def acquire(timeout_s: float = 600.0, *, path: Path = LOCK, poll_s: float = 2.0)
             os.write(fd, f"{os.getpid()} {int(time.time())}".encode())
             os.close(fd)
             _held = 1
+            os.environ["PROFILE_LOCK_HOLDER"] = str(os.getpid())   # 자식 프로세스(CLI 서브프로세스)가 상속해 교착을 피한다
             return
         except FileExistsError:
             pid, mtime = _owner(path)
@@ -73,11 +79,15 @@ def acquire(timeout_s: float = 600.0, *, path: Path = LOCK, poll_s: float = 2.0)
 
 
 def release(*, path: Path = LOCK) -> None:
-    global _held
+    global _held, _inherited
     if not _held:
         return
     _held -= 1
     if _held == 0:
+        if _inherited:
+            _inherited = False
+            return
+        os.environ.pop("PROFILE_LOCK_HOLDER", None)
         try:
             path.unlink()
         except OSError:

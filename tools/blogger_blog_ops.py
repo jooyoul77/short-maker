@@ -132,7 +132,32 @@ def _drive_delete(page, post_id: str, confirm_title: str) -> dict:
     return {"state": "deleted", "url": page.url, "error": ""}
 
 
+def _api_delete_driver(post_id: str, confirm_title: str) -> dict | None:
+    """공식 Blogger API 우선(Chrome 프로필 충돌 TargetClosedError 회피). 사용 불가·예외면 None → Playwright 폴백.
+    제목은 API 로 실제 글을 조회해 confirm_title 과 정확 일치할 때만 삭제한다."""
+    import os
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        return None   # 테스트가 실계정 API 를 건드리지 않게
+    try:
+        from tools import google_official_api as g
+        svc, st = g._svc("blogger", None)
+        if st:
+            return None
+        bid = str(config.BLOGGER_ID)
+        cur = svc.posts().get(blogId=bid, postId=post_id).execute().get("title", "")
+        res = g.blogger_delete(bid, post_id, cur, confirm_title)
+    except Exception as e:  # noqa: BLE001
+        print(f"[blogger_delete] API 폴백: {type(e).__name__}")
+        return None
+    if res.get("ok"):
+        return {"state": "deleted", "url": "", "error": "", "via": "api"}
+    return {"state": "failed", "url": "", "error": str(res.get("reason") or res.get("status") or "api 차단"), "via": "api"}
+
+
 def _real_delete_driver(post_id: str, confirm_title: str) -> dict:
+    r = _api_delete_driver(post_id, confirm_title)
+    if r is not None:
+        return r
     import naver_blog_poster as nb
     sp = nb._sync_playwright()
     prof = nb.find_profile(None)
