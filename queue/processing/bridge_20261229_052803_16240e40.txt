@@ -1,0 +1,18 @@
+# route: claude
+# lane: side
+# title: 4채널 통일: naver_clip 올려 큐 종류 추가
+
+# route: claude
+# title: [4채널 통일] naver_clip "올려" 1탭 큐 종류 추가 및 3마디 배선 완성
+# nonce: 20261229-0528-naver-clip-upload-queue-kind
+(무음 처리: 정상 완료 알림 금지. 진짜 막힌 것 — 로그인/2FA, 보안 가드 정책, 최종 rc!=0 — 만 알림! 모든 설계·구현·테스트·재기동은 클로 자율!)
+
+주열님 결정으로 `naver_clip`의 `"올려"` 3마디 배선을 마무리해 **4채널(네이버 블로그·구글 블로거·유튜브·네이버 클립) × 3마디(`올려`/`시안 다시`/`지워 줘`) 100% 통일**을 완성한다.
+
+## 작업 내용
+1. `scripts/approved_publish.py` 및 `tools/tg_three_word.py` 등에 `naver_clip` 업로드용 1탭 컨펌 큐 종류(`naver_clip_upload` 등 기존 네이밍 규칙 준수)를 추가.
+2. `"클립 올려"` / `"올려"`(최근 슬롯=`naver_clip`) 호출 시 **기존 1탭 컨펌 버튼 생성·전송까지만** 연결 (자동 공개·자동 삭제 절대 금지, `hard_rule_guard` 무단 해제 금지).
+3. `precheck` 검증 및 `mode_contract`(`draft`·`live`) 일치 확인.
+4. `tests/test_tg_three_word.py`, `tests/test_publish_contract.py`, `tests/test_approved_publish.py` 관련 테스트 통과.
+5. 브리지 재기동 + 메모리/디스크 코드 해시 일치 확인 + 커밋·푸시.
+6. 보고에 `free_chain 사용:` 1줄 포함.
