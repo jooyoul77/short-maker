@@ -383,3 +383,21 @@ def test_head_tail_keeps_both_ends():
     out = head_tail(s)
     assert out.startswith("HEAD") and out.endswith("TAIL") and len(out) < 1100
     assert head_tail("short") == "short"
+
+
+def test_auto_diag_once_and_not_on_success(env, tmp_path):
+    od = tmp_path / "orders"
+    e = {"id": "item1", "kind": "blogger"}
+    assert ap.auto_diag(e, {"stage": "published", "rc": 0}, orders_dir=od) is None
+    assert not od.exists()
+    out = {"stage": "failed", "rc": 1, "error_tail": "x" * 1500}
+    f = ap.auto_diag(e, out, orders_dir=od)
+    assert f and "# lane: side" in f.read_text(encoding="utf-8") and "# route: claude" in f.read_text(encoding="utf-8")
+    assert ap.auto_diag(e, out, orders_dir=od) is None          # 항목당 1회
+    assert len(list(od.glob("*.txt"))) == 1
+
+
+def test_auto_diag_skips_human_cases(env, tmp_path):
+    od = tmp_path / "orders"
+    assert ap.auto_diag({"id": "i2", "kind": "naver_blog"}, {"stage": "failed", "rc": 2, "error_tail": "needs_login"},
+                        orders_dir=od) is None

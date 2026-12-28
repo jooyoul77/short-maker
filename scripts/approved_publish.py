@@ -817,7 +817,51 @@ def load_entries(only: str | None = None, queue_dir: Path | None = None) -> list
     return out
 
 
+DIAG_ORDERS = ROOT / "queue" / "orders"
+# 사람이 직접 풀어야 하는 실패(로그인 만료·삭제된 글 등)는 자동 진단 대신 최종 1줄 알림만
+_HUMAN_RE = re.compile(r"needs_login|login|로그인|2단계|삭제된|not found|404|captcha", re.I)
+
+
+def auto_diag(e: dict, out: dict, *, orders_dir: Path | None = None, runs_dir: Path | None = None) -> Path | None:
+    """rc!=0 실패 직후 클로 진단 작업 파일 1개(항목당 1회, run.json 의 auto_diag_sent 가드). 발행 재실행 지시는 넣지 않는다."""
+    if out.get("stage") != "failed" and not out.get("rc"):
+        return None
+    rp = run_path(e["id"], runs_dir)
+    rec = read_json(rp, {}) or {}
+    if rec.get("auto_diag_sent"):
+        return None
+    tail = str(out.get("error_tail") or rec.get("error_tail") or "")
+    human = bool(_HUMAN_RE.search(tail))
+    rec = {**rec, **{k: v for k, v in out.items() if k in ("stage", "rc", "at", "error_tail")}, "auto_diag_sent": True}
+    write_json(rp, rec)
+    if human:
+        print(f"[사람 필요] {e['id']}: 로그인 만료·삭제된 글 등 — 자동 진단 생략")
+        return None
+    d = orders_dir or DIAG_ORDERS
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / f"claude_task_auto_diag_{re.sub(r'[^0-9A-Za-z_-]', '_', str(e['id']))}.txt"
+    f.write_text(
+        "# route: claude\n# lane: side\n"
+        f"# title: 발행 실패 자동 진단 {e['id']}\n\n"
+        f"approved_publish 실패 자동 진단(항목당 1회). item_id={e['id']} kind={e.get('kind')} rc={out.get('rc')}\n"
+        f"report_path={e.get('report') or (e.get('meta') or '')}\nlog_path={LOGS}\nrun_json={rp}\n"
+        f"error_tail(앞500)={tail[:500]}\nerror_tail(뒤500)={tail[-500:]}\n\n"
+        "원인만 진단·수리. 금지: 기존 보호 글·영상 수정/삭제, 발행 재실행, hard_rule_guard 우회, 승인 파일 생성.\n"
+        "사람 개입 필요(로그인 만료·삭제된 글 등)하면 최종 1줄 알림만.\n", encoding="utf-8")
+    return f
+
+
 def exec_entry(e: dict) -> dict:
+    out = _exec_entry(e)
+    try:
+        if out.get("stage") == "failed":
+            auto_diag(e, out)
+    except Exception as exc:  # noqa: BLE001 — 진단 연결 실패가 발행 결과를 가리지 않게
+        print(f"auto_diag 실패: {type(exc).__name__}")
+    return out
+
+
+def _exec_entry(e: dict) -> dict:
     """kind 별 실행기 디스패치(cmd_run·텔레그램 승인 경로 공용)."""
     return (exec_econ(e) if e["kind"] in YT_KINDS else exec_littly(e) if e["kind"] == "littly_edit"
             else exec_naver(e) if e["kind"] == "naver_blog"
