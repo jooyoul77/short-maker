@@ -39778,8 +39778,8 @@
         "owner": "joo:22828:2026-12-29T07:21:31",
         "pid": 22828,
         "acquired_at": "2026-12-29 07:57:30",
-        "expires_at": "2026-12-29 08:18:42",
-        "renewed_at": "2026-12-29 08:08:42"
+        "expires_at": "2026-12-29 08:19:42",
+        "renewed_at": "2026-12-29 08:09:42"
       },
       "created_at": "2026-12-29 07:57:30",
       "updated_at": "2026-12-29 07:57:30",
@@ -39878,8 +39878,8 @@
         "owner": "joo:22828:2026-12-29T07:21:31",
         "pid": 22828,
         "acquired_at": "2026-12-29 08:04:32",
-        "expires_at": "2026-12-29 08:18:42",
-        "renewed_at": "2026-12-29 08:08:42"
+        "expires_at": "2026-12-29 08:19:42",
+        "renewed_at": "2026-12-29 08:09:42"
       },
       "created_at": "2026-12-29 08:04:32",
       "updated_at": "2026-12-29 08:04:32",
@@ -39927,12 +39927,34 @@
         "owner": "joo:22828:2026-12-29T07:21:31",
         "pid": 22828,
         "acquired_at": "2026-12-29 08:08:43",
-        "expires_at": "2026-12-29 08:18:43",
-        "renewed_at": "2026-12-29 08:08:43"
+        "expires_at": "2026-12-29 08:19:42",
+        "renewed_at": "2026-12-29 08:09:42"
       },
       "created_at": "2026-12-29 08:08:43",
       "updated_at": "2026-12-29 08:08:43",
       "pending_since": "2026-12-29 08:08:43",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_576a6f415a2ed5ea": {
+      "name": "claude_task_tg_direct_410932518.txt",
+      "kind": "task",
+      "state": "processing",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": {
+        "owner": "joo:22828:2026-12-29T07:21:31",
+        "pid": 22828,
+        "acquired_at": "2026-12-29 08:09:46",
+        "expires_at": "2026-12-29 08:19:46",
+        "renewed_at": "2026-12-29 08:09:46"
+      },
+      "created_at": "2026-12-29 08:09:45",
+      "updated_at": "2026-12-29 08:09:46",
+      "pending_since": "2026-12-29 08:09:45",
       "next_retry_at": null,
       "last_error": null,
       "result": null,

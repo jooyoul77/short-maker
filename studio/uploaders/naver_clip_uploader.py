@@ -1020,6 +1020,27 @@ def delete_draft(page, post_id, confirm_title: str) -> dict:
             "dialog_text": out.get("dialog_text")}
 
 
+def delete_public_test_clip(page, confirm_title: str) -> dict:
+    """공개된 `[TEST]` 더미 클립 1건 삭제(주열님 2026-12-29 공개 테스트 허용). 제목이 `[TEST]` 로 시작하고 목록에서
+    같은 제목 '공개' 행이 정확히 1개일 때만. 그 외 공개 클립은 거부한다(shortcut: 제목 접두 가드만, 운영 클립 삭제는 별도 승인 설계 시점에)."""
+    rep: dict = {"steps": [], "selector_map": {}, "screenshots": [], "dumps": []}
+    if not confirm_title.startswith("[TEST]") or confirm_title != confirm_title.strip():
+        return {"ok": False, "status": "not_test_title"}
+    cl = read_contents(page, rep, "before_delete_public")
+    if cl.get("lines") is None:
+        return {"ok": False, "status": "list_unreadable", "reason": cl.get("reason")}
+    marked = page.evaluate(_ROW_JS.replace("!/초안/.test(e.innerText || '')", "!/공개/.test(e.innerText || '') || /초안/.test(e.innerText || '')"),
+                           confirm_title)
+    if marked != "ok":
+        return {"ok": False, "status": "row_" + str(marked).replace("-", "_")}
+    if not _open_row_menu(page) or not _click_menu_item(page, "삭제"):
+        page.keyboard.press("Escape")
+        return {"ok": False, "status": "no_delete_menu"}
+    out = _confirm_delete_dialog(page, rep, {"deleted": False})
+    return {"ok": bool(out["deleted"]), "status": "deleted" if out["deleted"] else "delete_not_confirmed",
+            "dialog_text": out.get("dialog_text"), "screenshots": rep.get("screenshots")}
+
+
 _ROW_JS = """(t) => {
     const rows = [...document.querySelectorAll('*')].filter(e => e.children.length === 0 && (e.textContent || '').trim().split('\\n')[0].trim() === t);
     if (rows.length !== 1) return rows.length ? 'duplicate' : 'not-found';
