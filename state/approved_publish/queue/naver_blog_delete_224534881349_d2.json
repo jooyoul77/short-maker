@@ -1,0 +1,14 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_blog_delete_224534881349_d2",
+ "kind": "naver_blog_delete",
+ "post_id": "224534881349",
+ "expected_title": "[TEST] 20261229 3마디 E2E",
+ "title": "[TEST] 20261229 3마디 E2E",
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-29T08:54:48"
+ },
+ "enqueued_at": "2026-12-29T08:54:48"
+}
