@@ -18,6 +18,7 @@
 - 검수용 완성본(`quality_gate PASS`) 영상·커버는 항상 `D:\shorts_preview\` 에도 복사한다(`python tools/preview_copy.py 파일...`). `D:\` 루트에는 두지 않는다. 발행·approve 와는 별개.
 
 - 블로그·영상 초안(시안) 완성 시 검수 미리보기 파일을 `D:\shorts_preview\` 복사와 함께 **항상 `TG_TOPIC_PREVIEW`(🎬 검수 미리보기)로도 발송**한다(주열님 지시 2026-12-28 "늘"): `python scripts/send_preview_tg.py "캡션" 파일.png|html...`. 발송은 공개·발행이 아니다.
+- 블로그·시안 초안 미리보기는 PNG 대신 원본 `.html` 을 `TG_TOPIC_PREVIEW` 로 발송한다(주열님 지시 2026-12-28 "읽기 불편"). `.html` 이 없는 단일 이미지·영상 스모크만 이미지 발송(PNG 캡처는 `--png`).
 
 ## 작업 전 (토큰 절약)
 - 코드 위치·호출 관계는 grep 전수 탐색보다 Graphify 지도를 먼저 본다: `studio\graphify-out\graph.json`·`stats_longform\graphify-out\graph.json` 안에서 `graphify query "질문" --budget 600`·`explain`·`path`. 사용법 `docs/GRAPHIFY.md`.

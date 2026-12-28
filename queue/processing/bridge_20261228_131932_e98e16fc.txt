@@ -1,0 +1,10 @@
+# route: claude
+# lane: side
+# title: muse_blog_copy_20261228.md 내용 확인
+
+# route: claude
+# notify: pickle
+# title: muse_blog_copy_20261228.md 실제 뮤즈 답변 핵심 내용 읽기
+# nonce: 20261228-1315-read-muse-copy
+(읽기 전용! 수정 금지!)
+`docs/scripts/muse_blog_copy_20261228.md` 파일의 핵심 내용(제목/후킹/본문 요약)을 최대 10줄로 있는 그대로 알려 주세요. (파일 없으면 없다고 답할 것!)
