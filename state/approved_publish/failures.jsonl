@@ -19,3 +19,6 @@
 {"id": "naver_blog_update_x", "cause": "mode 는 draft/live 만 허용: 'bogus'", "screenshot": null, "at": "2026-12-29T05:44:53"}
 {"id": "naver_blog_update_x", "cause": "원인 불명: naver_blog/update/state=None", "screenshot": null, "at": "2026-12-29T05:44:53"}
 {"id": "naver_clip_upload_c", "cause": "naver_clip_upload 는 draft(임시저장) 만 허용", "screenshot": null, "at": "2026-12-29T05:44:53"}
+{"id": "naver_clip_delete_123456", "cause": "failed", "screenshot": null, "at": "2026-12-29T05:52:52"}
+{"id": "youtube_delete_abcdefghijk", "cause": "공개 상태", "screenshot": null, "at": "2026-12-29T05:52:52"}
+{"id": "naver_clip_update_123456", "cause": "failed", "screenshot": null, "at": "2026-12-29T05:52:52"}

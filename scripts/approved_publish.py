@@ -388,7 +388,7 @@ def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=N
             return None, problems
         entry = {"schema": "approved_publish_v1", "id": make_id(kind, v.stem), "kind": kind, "mode": "draft",
                  "video": str(v.resolve()), "video_sha256": sha256_file(v), "title": t,
-                 "spec": {"title": t, "video": str(v.resolve())},
+                 "spec": {**(spec if isinstance(spec, dict) else {}), "title": t, "video": str(v.resolve())},
                  "qa": {"qa_pass": True, "problems": [], "checked_at": now().strftime(FMT)}}
     elif kind == "naver_blog":
         d = Path(draft or "")
@@ -990,7 +990,9 @@ def clear_current_after_delete(e: dict, out: dict, base=None) -> bool:
 
 
 def exec_entry(e: dict) -> dict:
-    out = _exec_entry(e)
+    from tools.profile_lock import profile_lock
+    with profile_lock():   # 같은 로그인 Chrome 프로필 동시 사용 금지 → 버튼 연타해도 순차 실행
+        out = _exec_entry(e)
     try:
         if out.get("stage") == "failed":
             auto_diag(e, out)
