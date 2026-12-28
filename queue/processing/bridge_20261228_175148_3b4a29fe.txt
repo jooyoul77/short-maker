@@ -1,0 +1,19 @@
+# route: claude
+# lane: side
+# title: 새벽 5대 채널 사전 로그인 점검·자동 복구 구축+테스트
+
+# route: claude
+# title: 새벽 5대 채널 사전 로그인 점검·자동 복구(PC 다이브/S10+) 도구 설계·무료 모델 배치·테스트
+# nonce: 20261228-1752-dawn-login-preflight
+(무음 처리: 실패 rc!=0만 알림. 클로는 설계·감리, 단순 구현·테스트는 free_chain 무료 모델 적극 배치!)
+주열님 지시: **"새벽에 로그인도 알아서 클로가 하는데, 안 되면 다이브를 통해서 핸드폰·PC 다 로그인해 놓으라고 말해 줘. 만들어서 알아서 테스트하고, 클로는 설계."**
+
+1. **설계 (클로):**
+   - 대상 5곳: ① 네이버 블로그 · ② 네이버 클립(`clipcreators.naver.com`) · ③ 구글 블로거 · ④ 유튜브 스튜디오 · ⑤ 쿠팡파트너스(`partners.coupang.com`).
+   - 순서: 경량 세션 확인 → **풀려 있으면 PC 실제 Chrome 다이브(`gui_agent_v2` 저장된 로그인 버튼 클릭) / `S10+`(`mobile_agent`)로 자동 복구 시도** → 캡차·OTP·2FA·비밀번호 미입력으로 진짜 사람 개입 필요 시에만 **`needs_login` 딱 1줄 알림(서비스명 + 열 URL)**! *(5곳 전부 OK면 완전 무음!)*
+2. **구현·단위 테스트 (`free_chain` 우선 배치):**
+   - `tools/login_preflight.py` (읽기 전용 점검 + 안전한 저장 로그인 버튼 클릭 복구 옵션, `--dry-run` 지원) + `tests/test_login_preflight.py` 전체 통과!
+   - Windows 작업 스케줄러(`06:50` 또는 기존 `07:00` 포인트 직전) 등록 가능 여부 확인 및 반영!
+3. **실기 테스트:**
+   - `--dry-run` + 가능한 5곳 현재 세션 읽기 점검 1회 수행 (결과 JSON 저장 `output/login_preflight_latest.json`, 외부 변경 0건!).
+4. 보고 시 **`free_chain 사용:` 1줄** + 5곳 현재 로그인 상태 요약 1줄 포함!
