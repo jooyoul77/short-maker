@@ -1,0 +1,20 @@
+# route: claude
+# lane: side
+# title: '🤝 피클↔클로' 전용 연속 세션(--resume) + 브리지 재기동
+
+# route: claude
+# title: '🤝 피클↔클로'(1174) 전용 연속 세션 채팅 구현 (--resume session_id) + telegram_bridge 폴러 재기동
+# nonce: 20261228-1832-tg-1174-persistent-session
+(무음 처리: 실패 rc!=0만 알림. 클로는 설계·감리, 단순 코드/테스트는 free_chain 무료 모델 적극 배치!)
+주열님 지시: **"피클↔클로 방 만든 거, 클로랑 내가 전용으로 지금 채팅방처럼 할 수 있게 해 줘. 클로랑 대화하는 세션을!"**
+
+1. **설계 (클로):**
+   - `TG_TOPIC_PICKLE_CLAUDE`(1174) 전용 **연속 `session_id`**를 `output/worker/tg_claude_session_1174.json`에 저장!
+   - 이 방에서 온 `@클로` (또는 일반 클로 채팅) 요청마다 **`claude -p --resume <session_id>`**로 이어서 실행 (첫 메시지면 새 `session_id` 생성·저장, 응답 JSON의 `session_id` 갱신)!
+   - `/reset` · `/new` · `초기화` 입력 시 `session_id` 파일을 지우고 새 세션으로 시작!
+   - *(기존 `707` 비상용 방·일반 작업 큐에는 절대 영향 주지 않도록 1174 전용 플래그로 분리!)*
+2. **구현·테스트 (`free_chain` 우선 배치):**
+   - `tools/tg_pickle_direct.py` / `tools/telegram_bridge.py` / `studio/worker.py` 최소 연동 + 단위 테스트 통과 확인!
+3. **반영:**
+   - **별도 `telegram_bridge` 폴러 프로세스까지 실제로 재기동**해서 **`[피클↔클로]` 태그 + `@클로` 연속 세션 회신**이 진짜 동작하게 반영!
+4. 보고 시 **`free_chain 사용:` 1줄** + `telegram_bridge` 재기동 확인(PID/시각) 포함!
