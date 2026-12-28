@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 1174
+# resume_session: pickle_claude
+# title: 유튜브, 네이버 블로그, 구글 블로그, 네이버 클립 발행, 삭제(취소),
+
+유튜브, 네이버 블로그, 구글 블로그, 네이버 클립 발행, 삭제(취소), 수정은 테스트는끝났나?
