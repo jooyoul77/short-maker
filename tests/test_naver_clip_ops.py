@@ -210,3 +210,8 @@ def test_delete_allows_empty_desc_but_update_does_not(fake):
     fake["calls"].clear()
     r = ncu.update_draft(fake["P"](desc=""), "abc123", {"title": "x"}, "vtuber_overlay_test_v2_9x16.mp4")
     assert r["status"] == "title_mismatch" and fake["calls"] == []
+
+
+def test_row_js_matches_first_line_of_draft_title_cell():
+    """실측 2026-12-28: 초안 행 제목칸 textContent 는 설명 전체(줄바꿈 포함) → 첫 줄 비교여야 한다."""
+    assert ".split('\\n')[0].trim() === t" in ncu._ROW_JS

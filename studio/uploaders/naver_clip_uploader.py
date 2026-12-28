@@ -605,7 +605,17 @@ def read_contents(page, rep: dict, tag: str) -> dict:
                 raise
             page.wait_for_timeout(2500)
             if "/web/contents" not in page.url:
-                page.goto(href, wait_until="domcontentloaded", timeout=30000)
+                try:
+                    page.goto(href, wait_until="commit", timeout=30000)
+                except Exception as e2:  # noqa: BLE001   실측: 재시도도 ERR_ABORTED 면 리다이렉트가 끝난 뒤 URL 로 판단
+                    if "ERR_ABORTED" not in str(e2):
+                        raise
+                page.wait_for_timeout(3000)
+                if "/web/contents" not in page.url:   # 실측: draft 화면에선 주소 이동이 막힘 → 사이드바 링크 클릭(SPA 이동)
+                    page.evaluate("() => { const a = [...document.querySelectorAll('a[href]')].find(x => x.pathname === '/web/contents'); if (a) a.click(); }")
+                    page.wait_for_timeout(3500)
+                if "/web/contents" not in page.url:
+                    raise RuntimeError("목록 이동 실패: " + page.url.split("?")[0])
         page.wait_for_timeout(3000)
         res["path"] = href.replace(STUDIO_URL, "")
         res["lines"] = page.evaluate("""() => ((document.querySelector('main') || document.body).innerText || '')
@@ -979,7 +989,7 @@ def delete_draft(page, post_id, confirm_title: str) -> dict:
     if cl.get("lines") is None:
         return {"ok": False, "status": "list_unreadable", "reason": cl.get("reason")}
     marked = page.evaluate("""(t) => {
-        const rows = [...document.querySelectorAll('*')].filter(e => e.children.length === 0 && (e.textContent || '').trim() === t);
+        const rows = [...document.querySelectorAll('*')].filter(e => e.children.length === 0 && (e.textContent || '').trim().split('\\n')[0].trim() === t);
         if (rows.length !== 1) return rows.length ? 'duplicate' : 'not-found';
         let e = rows[0];
         while (e && e.parentElement) {
@@ -1000,7 +1010,7 @@ def delete_draft(page, post_id, confirm_title: str) -> dict:
 
 
 _ROW_JS = """(t) => {
-    const rows = [...document.querySelectorAll('*')].filter(e => e.children.length === 0 && (e.textContent || '').trim() === t);
+    const rows = [...document.querySelectorAll('*')].filter(e => e.children.length === 0 && (e.textContent || '').trim().split('\\n')[0].trim() === t);
     if (rows.length !== 1) return rows.length ? 'duplicate' : 'not-found';
     let e = rows[0];
     while (e && e.parentElement) {
@@ -1084,6 +1094,10 @@ def dump_drafts(page, row_title: str | None = None, open_menu: bool = False, pro
         return out
     marked = page.evaluate(_ROW_JS, row_title)
     out["row_match"] = marked
+    if marked == "not-found":   # 진단: 제목 앞 8자를 포함하는 리프의 실제 textContent(공백·줄바꿈 포함)를 남긴다
+        out["row_candidates"] = page.evaluate(
+            """(t) => [...document.querySelectorAll('body *')].filter(e => e.children.length === 0 && (e.textContent || '').includes(t))
+                .slice(0, 6).map(e => ({tag: e.tagName, cls: String(e.className || '').slice(0, 40), text: e.textContent}))""", row_title[:8])
     if marked != "ok" or not open_menu:
         return out
     out["menu_opened"] = _open_row_menu(page)
