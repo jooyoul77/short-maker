@@ -2060,7 +2060,7 @@ def _process_task_logged(q, f, fh, light, result, lane, t0) -> bool:
         pass
     if result.get("executed"):
         _reply_to_topic(_head, ok, result)  # `# reply_topic: <ID>` 주문은 결과 요약을 그 방으로 회신
-        if _smart_pickle_ok(result.get("rc"), _head):
+        if _smart_pickle_ok(result.get("rc"), _head, result):
             _notify_pickle(f.stem, result.get("rc"), time.time() - t0)
             if result.get("rc") in (0, "0") and _wants_pickle_header(_head):
                 _notify_ops_done(f.stem, result.get("rc"), time.time() - t0, _board_label(f))  # 최종 완료는 피클+운영 로그 동시
@@ -2118,12 +2118,26 @@ def _record_direct_history(head: str, ok: bool, body: str) -> None:
         pass
 
 
-def _smart_pickle_ok(rc, head: str) -> bool:
-    """WORKER_SMART_NOTIFY(기본 1): 실패(rc!=0)는 항상, 성공은 헤더 `# notify: pickle` 일 때만 피클 알림. 0이면 기존 동작."""
+_HUMAN_KEYS = ("needs_login", "need_human", "2fa", "2단계", "인증 필요", "trust", "권한 거부", "permission denied")
+
+
+def _needs_human(result) -> bool:
+    """result 의 reason/out_text 에 사람 개입 필요 신호(로그인·2FA·Trust·권한)가 있는가."""
+    if not isinstance(result, dict):
+        return False
+    text = f"{result.get('reason') or ''} {(result.get('out_text') or '')[-600:]}".lower()
+    return any(k in text for k in _HUMAN_KEYS)
+
+
+def _smart_pickle_ok(rc, head: str, result: dict | None = None) -> bool:
+    """WORKER_SMART_NOTIFY(기본 1): 사람 개입 예외·최종 실패(rc!=0)·`# notify: pickle` 만 피클 알림, 나머지는 운영 로그만.
+    1차 auto_diag 로 넘어간 실패(result['auto_diag_pending'])는 무음. 0이면 기존 동작(전부 알림)."""
     if (os.environ.get("WORKER_SMART_NOTIFY") or "1").strip() == "0":
         return True
-    if rc not in (0, "0"):
+    if _needs_human(result):
         return True
+    if rc not in (0, "0"):
+        return not (isinstance(result, dict) and result.get("auto_diag_pending"))
     for ln in (head or "").splitlines()[:30]:
         if re.match(r"^\s*#\s*notify\s*:\s*pickle\s*$", ln, re.I):
             return True

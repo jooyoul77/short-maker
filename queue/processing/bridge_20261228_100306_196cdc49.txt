@@ -1,0 +1,12 @@
+# route: claude
+# lane: side
+# title: Trust 경고 소멸 확인
+
+# route: claude
+# title: Trust 경고 소멸 및 워커 재기동 반영 확인
+# nonce: 20261228-1003-verify-trust-worker
+(읽기 전용 점검, 파일 수정 금지!)
+1. `C:\Users\ohjoo\.claude\.claude.json`에서 `projects["D:/shorts-maker"].hasTrustDialogAccepted` 값 확인 (True 여부만 출력).
+2. `stderr`에 `workspace has not been trusted` 경고가 이제 0건인지 확인.
+3. 워커 현재 기동 시각 확인(`552b17f6` 재기동 반영 여부).
+전체 3줄 이내로 답해 주세요.

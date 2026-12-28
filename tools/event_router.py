@@ -194,7 +194,9 @@ def pickle_webhook_adapter(ev: dict, text: str) -> dict:
     tag = PICKLE_TAG.get(topic_name(ev))
     if not tag:
         return {"ok": False, "skipped": True, "error": "not_direct_topic"}
-    line = f"[{tag}] {ev['event_id']} {ev['task_id']} | " + " / ".join(ev["summary_3lines"])
+    if ev.get("type") in ("error", "stuck") and ev.get("auto_diag_pending"):
+        return {"ok": False, "skipped": True, "error": "auto_diag_first_pass_silent"}
+    line =f"[{tag}] {ev['event_id']} {ev['task_id']} | " + " / ".join(ev["summary_3lines"])
     url = os.environ.get("PICKLE_WEBHOOK_URL", "").strip()
     try:
         PICKLE_DIR.mkdir(parents=True, exist_ok=True)

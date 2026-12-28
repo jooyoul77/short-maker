@@ -89,3 +89,28 @@ def test_board_never_raises(monkeypatch):
 def test_pickle_header_detect():
     assert worker._wants_pickle_header("# notify: pickle\nx")
     assert not worker._wants_pickle_header("# route: claude")
+
+
+def test_human_exception_allowed_even_on_rc0(monkeypatch):
+    monkeypatch.delenv("WORKER_SMART_NOTIFY", raising=False)
+    assert worker._smart_pickle_ok(0, "# route: claude", {"reason": "needs_login"})
+    assert worker._smart_pickle_ok(0, "# route: claude", {"out_text": "2FA 필요"})
+    assert worker._smart_pickle_ok(0, "# route: claude", {"reason": "Trust 권한 거부"})
+
+
+def test_first_pass_auto_diag_silent(monkeypatch):
+    monkeypatch.delenv("WORKER_SMART_NOTIFY", raising=False)
+    assert not worker._smart_pickle_ok(1, "# route: claude", {"auto_diag_pending": True})
+    assert worker._smart_pickle_ok(1, "# route: claude", {"auto_diag_pending": False})
+
+
+def test_routine_success_silent_with_result(monkeypatch):
+    monkeypatch.delenv("WORKER_SMART_NOTIFY", raising=False)
+    assert not worker._smart_pickle_ok(0, "# route: claude", {"reason": "ok", "out_text": "코드 수정·테스트·커밋 완료"})
+
+
+def test_router_pickle_skips_first_pass_diag():
+    import event_router
+    ev = {"type": "error", "topic": "alerts", "auto_diag_pending": True, "event_id": "e", "task_id": "t",
+          "summary_3lines": ["x"], "ts": "0"}
+    assert event_router.pickle_webhook_adapter(ev, "x").get("skipped")
