@@ -39485,8 +39485,8 @@
         "owner": "joo:22828:2026-12-29T07:21:31",
         "pid": 22828,
         "acquired_at": "2026-12-29 07:33:49",
-        "expires_at": "2026-12-29 07:47:34",
-        "renewed_at": "2026-12-29 07:37:34"
+        "expires_at": "2026-12-29 07:48:35",
+        "renewed_at": "2026-12-29 07:38:35"
       },
       "created_at": "2026-12-29 07:33:49",
       "updated_at": "2026-12-29 07:33:49",
@@ -39507,8 +39507,8 @@
         "owner": "joo:22828:2026-12-29T07:21:31",
         "pid": 22828,
         "acquired_at": "2026-12-29 07:35:07",
-        "expires_at": "2026-12-29 07:47:34",
-        "renewed_at": "2026-12-29 07:37:34"
+        "expires_at": "2026-12-29 07:48:35",
+        "renewed_at": "2026-12-29 07:38:35"
       },
       "created_at": "2026-12-29 07:35:07",
       "updated_at": "2026-12-29 07:35:07",
@@ -39529,12 +39529,34 @@
         "owner": "joo:22828:2026-12-29T07:21:31",
         "pid": 22828,
         "acquired_at": "2026-12-29 07:38:31",
-        "expires_at": "2026-12-29 07:48:31",
-        "renewed_at": "2026-12-29 07:38:31"
+        "expires_at": "2026-12-29 07:48:34",
+        "renewed_at": "2026-12-29 07:38:34"
       },
       "created_at": "2026-12-29 07:38:31",
       "updated_at": "2026-12-29 07:38:31",
       "pending_since": "2026-12-29 07:38:31",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_92189db85d787eec": {
+      "name": "claude_task_auto_diag_naver_clip_delete_3146107_d2.txt",
+      "kind": "task",
+      "state": "processing",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": {
+        "owner": "joo:22828:2026-12-29T07:21:31",
+        "pid": 22828,
+        "acquired_at": "2026-12-29 07:38:47",
+        "expires_at": "2026-12-29 07:48:47",
+        "renewed_at": "2026-12-29 07:38:47"
+      },
+      "created_at": "2026-12-29 07:38:47",
+      "updated_at": "2026-12-29 07:38:47",
+      "pending_since": "2026-12-29 07:38:47",
       "next_retry_at": null,
       "last_error": null,
       "result": null,

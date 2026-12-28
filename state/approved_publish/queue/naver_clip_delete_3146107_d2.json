@@ -1,0 +1,16 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_clip_delete_3146107_d2",
+ "kind": "naver_clip_delete",
+ "post_id": "3146107",
+ "expected_title": "[TEST] 네이버 클립 draft E2E 테스트 영상입니다. 실제 게시물이 아닙니다. (수정됨) #테스트",
+ "title": "[TEST] 네이버 클립 draft E2E 테스트 영상입니다. 실제 게시물이 아닙니다. (수정됨) #테스트",
+ "spec": null,
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-29T07:38:32"
+ },
+ "target_mode": "draft",
+ "enqueued_at": "2026-12-29T07:38:32"
+}
