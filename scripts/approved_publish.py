@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -764,13 +765,28 @@ def ensure_error_tail(rec: dict, ch: str, action: str, out: dict | None = None) 
     return rec
 
 
+def default_screenshot() -> str | None:
+    """실패 시점 화면 캡처 → 경로. 화면 없음(헤드리스·세션 0·pytest)·PIL 없음·저장 실패는 모두 None."""
+    if os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("APPROVED_PUBLISH_NO_SHOT"):
+        return None
+    try:
+        from PIL import ImageGrab
+        img = ImageGrab.grab()
+        d = BASE / "failure_shots"
+        d.mkdir(parents=True, exist_ok=True)
+        p = d / f"fail_{now().strftime('%Y%m%d_%H%M%S_%f')}.png"
+        img.save(p)
+        return str(p)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def log_failure(rec: dict, screenshot=None) -> None:
     shot = None
-    if screenshot is not None:
-        try:
-            shot = screenshot()
-        except Exception:  # noqa: BLE001
-            shot = None
+    try:
+        shot = (screenshot or default_screenshot)()
+    except Exception:  # noqa: BLE001
+        shot = None
     try:
         BASE.mkdir(parents=True, exist_ok=True)
         line = {"id": rec.get("id"), "cause": str(rec.get("error_tail", "")).splitlines()[0][:300],

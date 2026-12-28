@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 STATE = ROOT / "state" / "bridge_version.json"
 FILES = ("tools/telegram_bridge.py", "tools/tg_publish_approval.py", "tools/channel_ops.py",
-         "tools/mode_contract.py", "tools/publish_precheck.py", "tools/channel_current.py",
+         "tools/mode_contract.py", "tools/publish_precheck.py", "tools/channel_current.py", "tools/tg_three_word.py",
          "scripts/approved_publish.py")
 
 

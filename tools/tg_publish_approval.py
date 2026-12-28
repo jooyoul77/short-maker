@@ -166,7 +166,7 @@ def send_pending(only: str | None = None, *, send=send_buttons, state_path: Path
         if not pre.get("ok"):  # 터질 버튼은 발송 차단(같은 내용이면 재알림 없음)
             if st.setdefault("blocked", {}).get(e["id"]) != dg:
                 st["blocked"][e["id"]] = dg
-                _safe(send_text, f"🚫 발송 차단 {e['id']}: {(pre.get('problems') or ['원인 불명'])[0]}")
+                _safe(send_text, f"🚫 전송 차단: {str((pre.get('problems') or ['원인 불명'])[0])[:200]} ({e['id']})")
             continue
         st.setdefault("blocked", {}).pop(e["id"], None)
         if send(e):

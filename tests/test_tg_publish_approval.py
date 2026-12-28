@@ -92,8 +92,8 @@ def test_approve_tg_requires_owner(tmp_path):
 def test_send_pending_once(env, tmp_path):
     e, sent, calls, kw = env
     out = []
-    assert t.send_pending(send=lambda x: out.append(x["id"]) or True, state_path=tmp_path / "s2.json", entries=[e]) == [e["id"]]
-    assert t.send_pending(send=lambda x: out.append(x["id"]) or True, state_path=tmp_path / "s2.json", entries=[e]) == []
+    assert t.send_pending(send=lambda x: out.append(x["id"]) or True, state_path=tmp_path / "s2.json", entries=[e], precheck=lambda x: {"ok": True}) == [e["id"]]
+    assert t.send_pending(send=lambda x: out.append(x["id"]) or True, state_path=tmp_path / "s2.json", entries=[e], precheck=lambda x: {"ok": True}) == []
 
 
 def test_bridge_routes_callback(monkeypatch):

@@ -32,6 +32,7 @@ import tg_warroom as tw  # noqa: E402
 import tg_muse as tm  # noqa: E402
 import tg_publish_approval as tpa  # noqa: E402
 from tools import bridge_version as bv  # noqa: E402
+from tools import tg_three_word as tw3  # noqa: E402
 
 LOADED_HASH = bv.code_hash()  # 이 프로세스가 메모리에 올린 코드의 해시(import 시점)
 
@@ -144,12 +145,22 @@ def handle_update(upd: dict, owner_chat: str, reply, save=save_order, status=ts.
     if text.split()[0].split("@")[0].lower() == "/status":
         reply(status())
         return "status"
+    if tw3.parse(text):  # 올려/시안 다시/지워 줘 — 1탭 버튼 생성까지만
+        return _three(text, reply, save)
     try:
         save(text, upd.get("update_id"))
     except Exception as exc:  # noqa: BLE001
         reply(f"저장 실패 ({type(exc).__name__})")
         return "error"
     return "saved"
+
+
+def _three(text: str, reply, save) -> str:
+    try:
+        tw3.handle(text, reply, save)
+    except Exception as exc:  # noqa: BLE001
+        reply(f"🚫 전송 차단: 3마디 처리 실패 ({type(exc).__name__})")
+    return "three_word"
 
 
 def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.status_text,
@@ -168,6 +179,8 @@ def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.s
     if not tr.live(tn._read_env() | dict(os.environ)):  # dry-run: 부작용 0, 로그에는 값 없이 라우팅 결과만
         print(f"[dry-run] topic={r['topic']} tag={r['tag']} len={len(text)}")
         return "dryrun"
+    if tw3.parse(text):  # 3마디: 모든 방 공통, 정확히 일치할 때만
+        return _three(text, reply, save)
     if r["topic"] == "pickle_claude":  # 🤝 3자 방: 일반=피클 창 전달, @클로=클로 큐 + 같은 방 회신
         m = CLAUDE_MENTION.match(text)
         import tg_claude_session as _sess

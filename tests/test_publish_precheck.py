@@ -51,7 +51,7 @@ def test_send_pending_blocks_failed_precheck(tmp_path):
     out = t.send_pending(send=lambda e: sent.append(e["id"]) or True, state_path=tmp_path / "st.json",
                          entries=[e1, e2], precheck=pre)
     assert out == ["good"] and sent == ["good"]
-    assert any("발송 차단" in x and "bad" in x and "이미지 없음" in x for x in texts)
+    assert any("전송 차단" in x and "bad" in x and "이미지 없음" in x for x in texts)
     texts.clear()  # 같은 내용 재알림 금지
     t.send_pending(send=lambda e: True, state_path=tmp_path / "st.json", entries=[e1, e2], precheck=pre)
     assert texts == []

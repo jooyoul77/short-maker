@@ -1,0 +1,88 @@
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+for p in (ROOT, ROOT / "tools", ROOT / "scripts"):
+    sys.path.insert(0, str(p))
+from tools import channel_current as cc  # noqa: E402
+from tools import publish_precheck as pp  # noqa: E402
+from tools import tg_three_word as tw  # noqa: E402
+import approved_publish as ap  # noqa: E402
+import telegram_bridge as tb  # noqa: E402
+
+
+def _slot(tmp_path, ch="naver_blog", preview=True, live=False):
+    src = tmp_path / "post.html"
+    src.write_text("<title>제목A</title><p>x</p>", encoding="utf-8")
+    b = tmp_path / "c"
+    cc.set_draft(ch, source_file=src, base=b)
+    if preview:
+        cc.mark_previewed(ch, base=b)
+    if live:
+        cc.record_live(ch, "123456789", "https://x/1", base=b)
+    return b
+
+
+def test_parse():
+    assert tw.parse("올려") == ("publish", None)
+    assert tw.parse("올려줘!") == ("publish", None)
+    assert tw.parse("시안 다시") == ("redo", None)
+    assert tw.parse("수정해 줘") == ("redo", None)
+    assert tw.parse("올린 거 삭제해 줘") == ("delete", None)
+    assert tw.parse("블로거 지워 줘") == ("delete", "blogger")
+    assert tw.parse("이거 올려서 확인해봐") is None
+
+
+def test_publish_blocked_without_preview(tmp_path):
+    b, out = _slot(tmp_path, preview=False), []
+    r = tw.handle("올려", out.append, base=b, enqueue=lambda *a, **k: 1 / 0)
+    assert r == "blocked" and out[0].startswith("🚫 전송 차단")
+
+
+def test_publish_sends_buttons_only(tmp_path):
+    b, out, calls = _slot(tmp_path), [], []
+    enq = lambda kind, **k: ({"id": "e1", "kind": kind}, [])
+    sp = lambda only, entries: calls.append((only, entries)) or ["e1"]
+    assert tw.handle("올려줘", out.append, base=b, enqueue=enq, send_pending=sp) == "buttons"
+    assert calls[0][0] == "e1" and "1탭" in out[0]
+    assert cc.load("naver_blog", b)["state"] == "draft"  # 자동 공개 없음
+
+
+def test_delete_builds_confirm_entry(tmp_path):
+    b, out, seen = _slot(tmp_path, live=True), [], {}
+    enq = lambda kind, **k: seen.update(kind=kind, **k) or ({"id": "d1"}, [])
+    assert tw.handle("지워 줘", out.append, base=b, enqueue=enq, send_pending=lambda o, e: [o]) == "buttons"
+    assert seen["kind"] == "naver_blog_delete" and seen["post_id"] == "123456789" and seen["expected_title"] == "제목A"
+    assert cc.load("naver_blog", b)["state"] == "live"  # 자동 삭제 없음
+
+
+def test_delete_without_live_blocked(tmp_path):
+    b, out = _slot(tmp_path), []
+    assert tw.handle("지워 줘", out.append, base=b) == "blocked" and "올린 글 없음" in out[0]
+
+
+def test_redo_registers_task(tmp_path):
+    b, out, saved = _slot(tmp_path), [], []
+    assert tw.handle("시안 다시", out.append, saved.append, base=b) == "redo"
+    assert "refresh_draft" in saved[0] and "금지" in saved[0]
+
+
+def test_bridge_routes_three_word(monkeypatch):
+    got = []
+    monkeypatch.setattr(tb.tw3, "handle", lambda t, r, s=None, **k: got.append(t))
+    out = []
+    r = tb.handle_update({"message": {"chat": {"id": 1}, "text": "올려"}}, "1", out.append,
+                         save=lambda *a: 1 / 0)
+    assert r == "three_word" and got == ["올려"]
+
+
+def test_default_validator_wired_blocks(tmp_path, monkeypatch):
+    seen = []
+    from tools import naver_blog_ops
+    monkeypatch.setattr(naver_blog_ops, "_load", lambda s: (seen.append(s), (_ for _ in ()).throw(ValueError("원고 오류: 본문 짧음")))[1])
+    r = pp.precheck({"id": "e", "kind": "naver_blog", "draft": "d.json", "mode": "live"}, base=tmp_path / "c")
+    assert seen == ["d.json"] and not r["ok"] and "본문 짧음" in " ".join(r["problems"])
+
+
+def test_default_screenshot_none_without_display():
+    assert ap.default_screenshot() is None  # pytest 중엔 캡처 안 함 → null fallback
