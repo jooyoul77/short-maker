@@ -1,0 +1,19 @@
+# route: claude
+# lane: side
+# title: 12/12 피날레: 유튜브 공식 API 7~9번 실전 완주
+
+# route: claude
+# title: [12/12 대망의 피날레!] 유튜브 공식 API 7~9번(업로드·수정·삭제) 실전 완주 + 12/12 문서 갱신
+# nonce: 20261229-0749-youtube-api-789-final-12of12
+# notify: pickle
+(기존 공개 글·영상 절대 건드리지 말 것! `token.json`/`client_secret.json` 내용 출력 금지! `private` + `dummy_color_e2e_20261229.mp4` 전용!)
+
+주열님이 OAuth 재동의를 완료했다! 이제 **마지막 7~9번(유튜브 공식 API)**을 완주해 **4채널 12/12 ALL PASS**를 찍는다!
+
+## 작업 순서
+1. `secrets/google/token.json` 갱신 및 `youtube`·`youtube.upload`·`youtube.force-ssl`·`blogger` 스코프 확인 (비밀값 출력 금지!). `logs_oauth8777.log` 삭제.
+2. **7번 (업로드):** `tools/google_official_api.py`로 `dummy_color_e2e_20261229.mp4`를 **`private` 고정**, 제목 `[TEST] 20261229 API E2E` 업로드 (`video_id` + 소요 시간 기록).
+3. **8번 (수정):** 방금 만든 `video_id` 제목을 `[TEST] 20261229 API E2E (updated)`로 수정 확인 (소요 시간 기록).
+4. **9번 (삭제):** 방금 만든 `video_id` 삭제 → 조회 시 잔존 **`0건`** 확인 (소요 시간 기록).
+5. `docs/qa/4ch_e2e_scenarios_20261229.md`의 7~9번 칸을 실제 결과로 업데이트해 **12/12 ALL PASS** 커밋·푸시!
+6. **완료 보고:** 7~9번 표(소요 시간 + 잔존 0건) + **12/12 완주 확인 1줄** + `free_chain 사용:` 1줄 간결 보고.
