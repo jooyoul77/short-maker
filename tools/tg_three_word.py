@@ -98,8 +98,11 @@ def handle(text: str, reply, save=None, *, base=None, enqueue=None, send_pending
             entry, errs = enqueue("naver_blog", draft=str(src))
         elif ch == "blogger":
             entry, errs = enqueue("blogger", manuscript_dir=str(src.parent))
-        else:
-            entry, errs = None, [f"{ch} 는 큐 등록 수동 필요"]
+        elif ch == "youtube":
+            meta = d.get("meta_file") or str(src.with_name(re.sub(r"_final$", "", src.stem) + "_meta.txt"))
+            entry, errs = enqueue("econ_youtube", video=str(src), meta=meta)  # 큐 등록+QA만. 공개는 1탭 버튼 뒤
+        else:  # naver_clip: 발행 큐 종류 없음 → 무단 신설 금지, 명시 차단
+            entry, errs = None, ["naver_clip 은 발행 큐 종류가 없어 1탭 버튼 불가(삭제·수정만 지원)"]
     else:
         try:
             tgt = cc.delete_target(ch, base)

@@ -86,3 +86,35 @@ def test_default_validator_wired_blocks(tmp_path, monkeypatch):
 
 def test_default_screenshot_none_without_display():
     assert ap.default_screenshot() is None  # pytest 중엔 캡처 안 함 → null fallback
+
+
+def test_youtube_publish_enqueues_econ_buttons_only(tmp_path):
+    b, out, seen = _slot(tmp_path, ch="youtube"), [], {}
+    enq = lambda kind, **k: seen.update(kind=kind, **k) or ({"id": "y1"}, [])
+    assert tw.handle("유튜브 올려", out.append, base=b, enqueue=enq, send_pending=lambda o, e: [o]) == "buttons"
+    assert seen["kind"] == "econ_youtube" and seen["meta"].endswith("_meta.txt")
+    assert cc.load("youtube", b)["state"] == "draft"
+
+
+def test_naver_clip_publish_explicit_block(tmp_path):
+    b, out = _slot(tmp_path, ch="naver_clip"), []
+    assert tw.handle("클립 올려", out.append, base=b, enqueue=lambda *a, **k: (None, ["x"] if 0 else ["큐 없음"])) == "blocked"
+    assert out[0].startswith("🚫 전송 차단")
+
+
+def test_clip_youtube_delete_kinds(tmp_path):
+    for ch, kind in (("naver_clip", "naver_clip_delete"), ("youtube", "youtube_takedown")):
+        b, out, seen = _slot(tmp_path, ch=ch, live=True), [], {}
+        enq = lambda k, **kw: seen.update(kind=k) or ({"id": "d"}, [])
+        assert tw.handle(f"{ch == 'youtube' and '유튜브' or '클립'} 지워 줘", out.append, base=b, enqueue=enq,
+                         send_pending=lambda o, e: [o]) == "buttons" and seen["kind"] == kind
+
+
+def test_clear_current_after_delete_only_on_success(tmp_path):
+    b = _slot(tmp_path, live=True)
+    e = {"kind": "naver_blog_delete", "post_id": "123456789"}
+    assert ap.clear_current_after_delete(e, {"stage": "failed", "rc": 1}, base=b) is False
+    assert cc.load("naver_blog", b)["state"] == "live"
+    assert ap.clear_current_after_delete(e, {"stage": "deleted", "rc": 0}, base=b) is True
+    assert cc.load("naver_blog", b)["post_id"] is None
+    assert tw.handle("지워 줘", lambda m: None, base=b) == "blocked"

@@ -909,11 +909,26 @@ def auto_diag(e: dict, out: dict, *, orders_dir: Path | None = None, runs_dir: P
     return f
 
 
+DELETE_DONE = {"naver_blog_delete": ("naver_blog", "deleted"), "blogger_delete": ("blogger", "deleted"),
+               "naver_clip_delete": ("naver_clip", "deleted"), "youtube_takedown": ("youtube", "taken_down")}
+
+
+def clear_current_after_delete(e: dict, out: dict, base=None) -> bool:
+    """삭제 rc=0 성공(stage 완료 + rc 0)일 때만 해당 채널 current.json 슬롯을 비운다(같은 post_id 일 때만)."""
+    ch_done = DELETE_DONE.get(e.get("kind"))
+    if not ch_done or out.get("stage") != ch_done[1] or out.get("rc") not in (0, None) or not e.get("post_id"):
+        return False
+    from tools import channel_current
+    return channel_current.clear_after_delete(ch_done[0], e["post_id"], base)
+
+
 def exec_entry(e: dict) -> dict:
     out = _exec_entry(e)
     try:
         if out.get("stage") == "failed":
             auto_diag(e, out)
+        else:
+            clear_current_after_delete(e, out)
     except Exception as exc:  # noqa: BLE001 — 진단 연결 실패가 발행 결과를 가리지 않게
         print(f"auto_diag 실패: {type(exc).__name__}")
     return out
