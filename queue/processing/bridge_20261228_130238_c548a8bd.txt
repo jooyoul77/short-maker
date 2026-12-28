@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: cinematic-city-blender 기법 이식
+
+# route: claude
+# title: cinematic-city-blender 기법 이식 (Blender 5.2.6 헤드리스 · studio/blender_kit)
+# nonce: 20261228-1303-port-cinematic-city
+(무음 처리: 실패 rc!=0만 알림. 기존 공개 콘텐츠·가드 절대 건드리지 말 것! 30턴 이내!)
+주열님 지시: **"클로에게 작업 지시하고."** (`notes/blender_mcp_eval_20261228.md` 즉시 도입 1건!)
+
+1. **`Prithvi-Web/cinematic-city-blender` (MIT)** 레포를 참고해(통째 설치 X), `notes/blender_mcp_eval_20261228.md`에 적어 둔 **이식 후보 기법 3종**을 우리 `Blender 5.2.6` 헤드리스 + `studio/blender_kit`에 맞게 이식!
+   - 레포 README·라이선스(MIT) 먼저 확인.
+2. CLAUDE.md 지휘관 규칙(`free_chain` CLI 적극 활용 → 클로 감리) 적용, 완료 보고에 `free_chain 사용: 모델/건수` 1줄 기록.
+3. 단위 테스트(또는 1프레임 헤드리스 스모크 렌더 + 미리보기 PNG `TG_TOPIC_PREVIEW` 자동 발송)까지 깔끔하게 완결!
