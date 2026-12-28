@@ -1,0 +1,21 @@
+# route: claude
+# lane: side
+# title: 설계 검토: 4채널 공식 API·오픈소스 알짜 이식
+
+# route: claude
+# title: [설계 검토] 4채널 업로드·수정·삭제 안정화: 공식 API / 오픈소스 알짜 이식 검토 (읽기 전용)
+# nonce: 20261229-0546-oss-cherrypick-review
+# notify: pickle
+(읽기 전용 검토만! 코드 수정·커밋·브라우저 실행 금지. `free_chain` 리서치/요약 활용 가능.)
+
+주열님 제안: 오픈소스/공식 API를 통째로 갈아타는 대신 **필요한 알짜 기능만 이식**하는 방안을 클로와 함께 검토한다.
+
+## 검토 대상 3가지 (현재 `D:\shorts-maker` 코드 기준)
+1. **유튜브 · 구글 블로거:** 브라우저 클릭 대신 **구글 공식 무료 API (`google-api-python-client`)** 최소 래퍼(`upload / update / delete`) 이식 가능성·소요 시간·주의점(OAuth 1회 연결, 쿼터, Shorts 판정 등).
+2. **네이버 클립:** UI 클릭 대신 **CDP 쿠키 기반 내부 HTTP 파이프라인 (`vodTokens → upload session → chunk → draft/save → clip/save`)** + `navigator.onLine` 체크 이식 가치 vs 리스크 (참고: `https://dbhyeong.github.io/blog/naver-clip-creator-studio-direct-upload-pipeline`).
+3. **네이버 블로그:** `space-cap/naver-blog-mcp` 스타일 중 우리 현재 코드(`failures.jsonl` + 스샷 + 재시도)에 아직 빠져 있어 이식하면 진짜 이득인 항목만 최대 3개.
+
+## 보고 형식 (간결히!)
+- 항목별 **판정(즉시 이식 / 보류 / 패스)** · **예상 공수** · **가장 큰 리스크 1줄** 표 1개
+- 지금 당장 1순위로 이식할 것 딱 1개 추천 + 이유 1줄
+- `free_chain 사용:` 1줄 포함
