@@ -28,6 +28,8 @@ def _blog_adapter(modname: str):
                 return m.draft_update(spec, confirm_title, dry_run=dry_run)
             return m.draft_delete(confirm_title, dry_run=dry_run)
         if action == "update":
+            if mode == "live":  # live 는 update 가 mode 를 받는 모듈에만 전달(미전달 시 draft 로 떨어져 발행글 수정이 항상 실패)
+                return m.update(pid, spec, confirm_title, dry_run=dry_run, mode=mode)
             return m.update(pid, spec, confirm_title, dry_run=dry_run)
         return m.delete(pid, confirm_title, dry_run=dry_run)
     return run

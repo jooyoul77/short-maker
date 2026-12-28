@@ -1,0 +1,11 @@
+# route: claude
+# lane: side
+# title: 224534180585_r4 1탭 버튼 발송
+
+# route: claude
+# title: [단순 등록] naver_blog_update_224534180585_r4 (mode=live) 1탭 버튼 발송
+# nonce: 20261228-1853-register-r4-after-channelops-fix
+(무음 처리: 실패 rc!=0만 알림. 자동 실행 금지 — 버튼 발송만! 5턴 이내!)
+
+- `a43b7a1b`가 `tools/channel_ops.py` `mode="live"` 전달 버그까지 수정 완료(`81/81 PASS`)!
+- 기존 `224534180585_r3`와 동일한 spec(`v6` 에디토리얼 크림 `2x PNG` 6장 + 청소본 + `jQAfIvQcXB` + 대가성 1줄 + **`mode="live"` 명시**)으로 **`naver_blog_update_224534180585_r4`** 큐 등록 → 텔레그램 컨펌 방에 1탭 버튼 발송 (`ok=True` 확인)!

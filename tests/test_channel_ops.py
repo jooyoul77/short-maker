@@ -203,3 +203,17 @@ def test_naver_blog_mode_draft_vs_live(monkeypatch):
 def test_thin_live_blocked(ch):
     r = co.dispatch(ch, "create", {"spec": SPEC}, dry_run=False, mode="live")
     assert r["ok"] is False and r["state"] == "blocked"
+
+
+def test_naver_blog_update_forwards_live_mode(monkeypatch):
+    """live 수정은 naver_blog_ops.update 에 mode=live 가 전달돼야 한다(draft 로 떨어지면 발행글 수정 항상 실패)."""
+    from tools import naver_blog_ops as nbo
+    seen = {}
+    monkeypatch.setattr(nbo, "update", lambda pid, spec, ct, dry_run=True, **kw: seen.update(kw) or
+                        {"ok": True, "url": "https://x", "status": "updated"})
+    out = co.dispatch("naver_blog", "update", {"post_id": "224534180585", "spec": {"title": "t", "body": "b"}},
+                      "t", dry_run=False, mode="live")
+    assert out["ok"] and seen.get("mode") == "live"
+    seen.clear()
+    co.dispatch("naver_blog", "update", {"post_id": "224534180585", "spec": {}}, "t", dry_run=False)
+    assert "mode" not in seen
