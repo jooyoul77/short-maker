@@ -1,0 +1,18 @@
+# route: claude
+# lane: side
+# title: 진짜 client_id 포함 OAuth URL로 Chrome 9222 다시 열기
+
+# route: claude
+# title: [즉시 수정] Chrome 9222에 client_id 가려지지 않은 진짜 OAuth URL 다시 열기
+# nonce: 20261229-0746-reopen-real-oauth-url
+# notify: pickle
+(보고문에만 client_id/비밀값 가리기! Chrome 9222 브라우저 탭에 열 때는 절대 가리지 말고 진짜 auth_url 그대로 열 것!)
+
+방금 주열님이 보낸 화면 캡처: **`Missing required parameter: client_id` (400 invalid_request)**.
+원인: `11340302`가 Chrome `9222`에 열린 URL에서 `client_id`를 빠뜨렸거나 마스킹된 URL을 열었다.
+
+## 즉시 조치
+1. `logs_oauth8777.log` 확인 (포트 `8777` 서버가 살아 있는지 확인; 필요 시 `oauth_first_auth.py` 재기동).
+2. **`secrets/google/client_secret.json`에서 읽은 진짜 `auth_url` (`client_id=...` 정상 포함, URL 길이와 `client_id` 존재 여부만 `bool`로 검증)**을 **Chrome `9222` 새 탭**으로 그대로 연다!
+3. 열린 탭의 현재 타이틀이 **"로그인 - Google 계정"** 또는 **"계정 선택"**이고 `invalid_request` / `오류` 텍스트가 **0건**임을 직접 확인한 뒤 1줄 보고!
+4. `free_chain 사용:` 1줄 포함.

@@ -16,7 +16,8 @@ ROOT = Path(__file__).resolve().parent.parent
 CLIENT_SECRET = ROOT / "secrets" / "google" / "client_secret.json"
 TOKEN = ROOT / "secrets" / "google" / "token.json"
 SCOPES = {
-    "youtube": ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube"],
+    "youtube": ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube",
+                "https://www.googleapis.com/auth/youtube.force-ssl"],
     "blogger": ["https://www.googleapis.com/auth/blogger"],
 }
 GUIDE = "docs/guides/google_api_oauth_5steps.md"
