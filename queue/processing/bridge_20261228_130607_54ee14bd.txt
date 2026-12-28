@@ -1,0 +1,12 @@
+# route: claude
+# lane: side
+# title: free_chain 256->4096 토큰 제한 수정
+
+# route: claude
+# title: free_chain.py max_output_tokens 256 -> 4096 상향 및 테스트 PASS
+# nonce: 20261228-1306-fix-free-chain-max-tokens
+(무음 처리: 실패 rc!=0만 알림. 10턴 이내!)
+`33683efe`·`ca70b426`에서 `free_chain.py`의 Gemini 출력이 `256`토큰으로 고정돼 글이 뚝 잘리는 현상이 확인됐습니다.
+1. `Test/parallel_orch/free_chain.py`에서 Gemini(및 다른 무료 프로바이더) `max_output_tokens` / `max_tokens` 기본값을 **`4096`**으로 상향 (환경변수나 `--max-tokens` CLI 옵션으로도 조절 가능하게 유지).
+2. 기존/신규 단위 테스트 PASS + `gemini-3.5-flash-lite` 1회 짧은 실호출로 1KB 이상 안 잘리는지 확인!
+3. 완료 보고에 `free_chain 사용:` 1줄 포함!
