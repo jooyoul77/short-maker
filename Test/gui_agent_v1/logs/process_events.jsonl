@@ -188,3 +188,25 @@
 {"ts": "2026-12-27T21:14:16", "event": "terminal_cmd", "cmd": "/py -m studio.ref_batch --dry-run", "exit_code": 2, "elapsed_s": 0.0, "status": "fail", "reason": "unknown", "key_lines": ["boom"], "tokens": 0}
 {"ts": "2026-12-27T21:14:16", "event": "terminal_cmd", "cmd": "/py -m studio.ref_batch --dry-run", "exit_code": -1, "elapsed_s": 0.0, "status": "fail", "reason": "timeout", "key_lines": [], "tokens": 0}
 {"ts": "2026-12-27T21:14:16", "event": "terminal_cmd", "cmd": "/py -m studio.ref_batch --dry-run", "exit_code": 127, "elapsed_s": 0.0, "status": "fail", "reason": "unknown", "key_lines": ["nope"], "tokens": 0}
+{"ts": "2026-12-28T13:29:26", "domain": "gui_infra", "event": "skill_start", "skill": "coupang_reviews_save", "backend": "bg", "params": {"pid": "9738488080", "url": "https://www.coupang.com/vp/products/9738488080", "out": "D:\\shorts_preview\\reviews_9738488080.html", "confirm": "yes"}, "tokens": 0}
+{"ts": "2026-12-28T13:29:26", "domain": "gui_infra", "event": "step_ok", "skill": "coupang_reviews_save", "step": 0, "op": "backup_existing", "result": {}}
+{"ts": "2026-12-28T13:29:26", "domain": "gui_infra", "event": "step_ok", "skill": "coupang_reviews_save", "step": 1, "op": "open_url", "result": {}}
+{"ts": "2026-12-28T13:29:32", "domain": "gui_infra", "event": "step_ok", "skill": "coupang_reviews_save", "step": 2, "op": "wait_title", "result": {"title": "한경희생활과학 저소음 무드등 통세척 복합식 가습기 4L + 미니 세척솔 세트 - 가습기/에어워셔 | 쿠팡 - Chrome"}}
+{"ts": "2026-12-28T13:29:32", "domain": "gui_infra", "event": "step_ok", "skill": "coupang_reviews_save", "step": 3, "op": "require_focus", "result": {"title": "한경희생활과학 저소음 무드등 통세척 복합식 가습기 4L + 미니 세척솔 세트 - 가습기/에어워셔 | 쿠팡 - Chrome"}}
+{"ts": "2026-12-28T13:29:37", "domain": "gui_infra", "event": "step_ok", "skill": "coupang_reviews_save", "step": 4, "op": "bg_click", "result": {"via": "cua", "target": "146 개 상품평"}}
+{"ts": "2026-12-28T13:29:40", "domain": "gui_infra", "event": "step_ok", "skill": "coupang_reviews_save", "step": 5, "op": "sleep", "result": {}}
+{"ts": "2026-12-28T13:29:45", "domain": "gui_infra", "event": "step_fail", "skill": "coupang_reviews_save", "step": 6, "op": "bg_expect", "error": "StepFailed: expected ['상품평', '리뷰'] not in UI"}
+{"ts": "2026-12-28T13:29:45", "domain": "gui_infra", "event": "recovery_start", "skill": "coupang_reviews_save", "step": 6, "op": "bg_expect", "error": "StepFailed: expected ['상품평', '리뷰'] not in UI"}
+{"ts": "2026-12-28T13:30:03", "domain": "gui_infra", "event": "gui_abort", "status": "fail", "reason_code": "step_error", "artifact": "D:\\shorts-maker\\Test\\gui_agent_v1\\logs\\shots\\shot_1798432202.png", "skill": "coupang_reviews_save", "step": 6, "op": "bg_expect", "error": "StepFailed: expected ['상품평', '리뷰'] not in UI"}
+{"ts": "2026-12-28T13:30:03", "domain": "gui_infra", "event": "skill_end", "skill": "coupang_reviews_save", "ok": false, "sec": 36.9, "tokens": 0}
+{"ts": "2026-12-28T13:30:22", "domain": "gui_infra", "event": "skill_start", "skill": "coupang_reviews_save_open", "backend": "bg", "params": {"pid": "9738488080", "url": "https://www.coupang.com/vp/products/9738488080", "out": "D:\\shorts_preview\\reviews_9738488080.html", "confirm": "yes"}, "tokens": 0}
+{"ts": "2026-12-28T13:30:22", "domain": "gui_infra", "event": "step_ok", "skill": "coupang_reviews_save_open", "step": 0, "op": "backup_existing", "result": {}}
+{"ts": "2026-12-28T13:30:22", "domain": "gui_infra", "event": "step_ok", "skill": "coupang_reviews_save_open", "step": 1, "op": "require_focus", "result": {"title": "한경희생활과학 저소음 무드등 통세척 복합식 가습기 4L + 미니 세척솔 세트 - 가습기/에어워셔 | 쿠팡 - Chrome"}}
+{"ts": "2026-12-28T13:30:22", "domain": "gui_infra", "event": "step_ok", "skill": "coupang_reviews_save_open", "step": 2, "op": "hotkey", "result": {}}
+{"ts": "2026-12-28T13:30:24", "domain": "gui_infra", "event": "step_ok", "skill": "coupang_reviews_save_open", "step": 3, "op": "sleep", "result": {}}
+{"ts": "2026-12-28T13:30:24", "domain": "gui_infra", "event": "step_ok", "skill": "coupang_reviews_save_open", "step": 4, "op": "expect_title", "result": {"title": "다른 이름으로 저장"}}
+{"ts": "2026-12-28T13:30:24", "domain": "gui_infra", "event": "step_ok", "skill": "coupang_reviews_save_open", "step": 5, "op": "paste", "result": {}}
+{"ts": "2026-12-28T13:30:25", "domain": "gui_infra", "event": "step_ok", "skill": "coupang_reviews_save_open", "step": 6, "op": "sleep", "result": {}}
+{"ts": "2026-12-28T13:30:25", "domain": "gui_infra", "event": "step_ok", "skill": "coupang_reviews_save_open", "step": 7, "op": "press", "result": {}}
+{"ts": "2026-12-28T13:31:08", "domain": "gui_infra", "event": "step_ok", "skill": "coupang_reviews_save_open", "step": 8, "op": "wait_file", "result": {"path": "D:\\shorts_preview\\reviews_9738488080.html", "size": 3177274}}
+{"ts": "2026-12-28T13:31:08", "domain": "gui_infra", "event": "skill_end", "skill": "coupang_reviews_save_open", "ok": true, "sec": 46.3, "skipped": [], "tokens": 0}
