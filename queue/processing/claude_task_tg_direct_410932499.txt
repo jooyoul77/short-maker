@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 1174
+# resume_session: pickle_claude
+# title: 유튜브. 네이버 쿠팡블로그. 클립. 구글 블로그 전량폐기후 사용자 컨펌후
+
+유튜브. 네이버 쿠팡블로그. 클립. 구글 블로그 전량폐기후 사용자 컨펌후 간단 업로드 로가는것은 어떤지 검토
