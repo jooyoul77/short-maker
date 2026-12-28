@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: 구글 블로거 가드 오탐 수정 + 스샷 3장 완주
+
+# route: claude
+# title: hard_rule_guard draft 오탐 1줄 수정 + 구글 블로거 실기 스샷 3장 완주
+# nonce: 20261228-1239-blogger-guard-fix-and-shots
+(무음 처리: 실패 rc!=0만 알림. 기존 공개 글 절대 수정·삭제 금지! 25턴 이내!)
+
+주열님 선택: **구글 블로거 `hard_rule_guard` draft 오탐 수정 후 `[TEST]` draft 실기 + 스샷 3장 완주!**
+
+1. `tools/hard_rule_guard.py`에서 `blogger_e2e_live.py` / `blogger_blog_ops` **`mode='draft'` 전용 테스트 실행이 `naver_blog_poster` 문자열 오탐으로 차단되지 않도록** 최소 범위 정밀 예외 추가 + `tests/test_hard_rule_guard.py` 회귀 PASS! *(공개 실행은 여전히 차단 유지!)*
+2. **`[TEST] 20261228 FINAL E2E`** **`draft` 생성 → 수정(`update`) → 삭제(`delete`)** 실기 통과 + **단계별 스샷(`rendered/blogger_step1_created.png`, `step2_updated.png`, `step3_deleted.png`)** 저장!
+3. 끝날 때 `[TEST]` draft 잔존 `0건` 확인! (가능하면 `free_chain` 활용 후 `free_chain 사용:` 1줄 기록!)

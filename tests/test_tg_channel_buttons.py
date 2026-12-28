@@ -255,3 +255,21 @@ def test_dv_item_exact_delete_menu_item():
     rx = re.compile(r"^\s*삭제\s*$")
     assert rx.match(" 삭제\n")
     assert not any(rx.match(t) for t in ["오프라인 저장", "광고", "동영상 아이디어 브레인스토밍"])
+
+
+@pytest.mark.parametrize("kind", ["blogger_update", "blogger_delete"])
+def test_blogger_buttons_accept_real_looking_post_id(kind, tmp_path, monkeypatch):
+    """실제 postId(숫자 18자리형)로 enqueue→exec_channel 이 정상 실행(가짜 ID 아님)."""
+    monkeypatch.setattr(ap, "RUNS", tmp_path / "r")
+    pid = "4821937465019283746"
+    e, problems = ap.enqueue(kind, post_id=pid, expected_title="[TEST] 20261228 FINAL E2E",
+                             spec={"title": "[TEST] 20261228 FINAL E2E", "html": "<p>x</p>"}, queue_dir=tmp_path)
+    assert not problems
+    seen = {}
+
+    def fake(ch, act, pl, ct, dry_run=True, mode="draft"):
+        seen.update(pl=pl, ct=ct, dry=dry_run)
+        return {"ok": True, "state": "done"}
+    rec = ap.exec_channel(e, dispatch=fake, runs_dir=tmp_path / "r")
+    assert seen["ct"] == "[TEST] 20261228 FINAL E2E" and seen["dry"] is False
+    assert pid in str(seen["pl"]) and rec["stage"] in ("updated", "deleted")
