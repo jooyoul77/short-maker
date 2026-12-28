@@ -1,0 +1,22 @@
+# route: claude
+# lane: side
+# title: [TEST]+draft/private 전용 무클릭 자동 실행
+
+# route: claude
+# title: [무클릭 테스트] [TEST] + draft/private 전용 자동 실행 허용 (live·실글 철벽 유지!)
+# nonce: 20261229-0638-test-draft-private-auto-run-v2
+# notify: pickle
+(기존 공개 글·영상 절대 건드리지 말 것! `mode="live"` 및 `[TEST]` 미포함 제목은 100% 기존 1탭 컨펌 필수 유지!)
+
+주열님 명시 결정: **`제목이 [TEST]로 시작` AND (`mode == "draft"` OR `visibility == "private"`)** 인 안전한 테스트 항목에 한해 1탭 버튼 클릭 없이 바로 자동 실행(자체 E2E 완주)할 수 있도록 좁은 전용 경로를 연다.
+
+## 구현 요건
+1. **엄격한 화이트리스트 함수** (예: `is_safe_auto_test(spec)`):
+   - 제목이 정확히 `"[TEST]"`로 시작
+   - 블로그·블로거·클립: `mode == "draft"` (그 외 전부 `False`!)
+   - 유튜브: `visibility == "private"` (그 외 전부 `False`!)
+   - 삭제: `[TEST]`로 시작하는 draft/private 항목만 허용 (`live`/공개 글·영상 삭제는 무조건 `False`!)
+2. **기존 `live` 및 실글 보호 테스트** 추가 (`test_live_never_auto_runs`, `test_real_title_never_auto_runs`, `test_safe_test_auto_runs`).
+3. **`hard_rule_guard` 유지:** 공개(`live`) 차단 규칙은 1줄도 완화하지 말 것.
+4. 구현·테스트 통과 후, 가능하다면 **`naver_clip_upload_dummy_e2e_20261229_r2`**와 **`blogger_blogger_3word_20261229_r2`**를 이 안전 자동 경로로 **실제 1회 완주 확인**하고 결과를 표로 보고!
+5. `free_chain 사용:` 1줄 포함.
