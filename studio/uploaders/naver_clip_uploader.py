@@ -872,20 +872,21 @@ def delete_new_draft(page, rep: dict, filename: str, before_lines: list[str] | N
     return _confirm_delete_dialog(page, rep, out)
 
 
+_DLG_CANCEL = "button[class*=page_dialogCancelBtn]"
+_DLG_CONFIRM = "button[class*=page_dialogConfirmBtn]"
+
+
 def _confirm_delete_dialog(page, rep: dict, out: dict) -> dict:
     """행 메뉴에서 '삭제' 를 누른 뒤 확인창의 삭제/확인만 누른다."""
     page.wait_for_timeout(800)
-    dlg = page.locator("[role=dialog], [role=alertdialog], [class*=Modal], [class*=Dialog], [class*=Popup]").first
-    out["dialog_text"] = (dlg.inner_text(timeout=2000).strip()[:200] if dlg.count() else None)
+    # 실측 2026-12-28: "클립을 삭제할까요? / 삭제하면 되돌릴 수 없습니다." 버튼 page_dialogCancelBtn·page_dialogConfirmBtn(Danger)
+    ok_btn = page.locator(_DLG_CONFIRM).locator("visible=true")
+    out["dialog_text"] = page.locator("[class*=page_dialog]").first.inner_text(timeout=2000).strip()[:200] if page.locator("[class*=page_dialog]").count() else None
     dump_page(page, rep, "delete_dialog")
-    if dlg.count():
-        for t in ("삭제", "확인"):
-            b = dlg.get_by_role("button", name=t, exact=True)
-            if b.count() and b.first.is_visible():
-                safe_click(b.first)
-                out["deleted"] = True
-                page.wait_for_timeout(1500)
-                break
+    if ok_btn.count() == 1 and "삭제" in (out["dialog_text"] or ""):
+        ok_btn.first.click()
+        out["deleted"] = True
+        page.wait_for_timeout(1500)
     return out
 
 
@@ -1032,19 +1033,19 @@ def _probe_menu_item(page, rep: dict, name: str) -> dict:
         res["url"] = page.url.split("?")[0]
         dump_page(page, rep, "edit_entry")
         return res
-    dlg = page.locator("[role=dialog], [role=alertdialog], [class*=Modal], [class*=Dialog], [class*=Popup]").first
+    dlg = page.locator("[class*=page_dialog]").first
     res["dialog_text"] = dlg.inner_text(timeout=2000).strip()[:200] if dlg.count() else None
-    res["dialog_buttons"] = page.evaluate("""() => [...document.querySelectorAll('[role=dialog] button,[role=alertdialog] button,[class*=Modal] button,[class*=Dialog] button,[class*=Popup] button')]
-        .filter(e => e.offsetParent !== null).map(e => ({t: (e.innerText || '').trim(), cls: String(e.className || '').slice(0, 60)}))""")
+    res["has_confirm_btn"] = page.locator(_DLG_CONFIRM).count()
     dump_page(page, rep, "delete_dialog")
-    cancel = page.get_by_role("button", name=re.compile(r"^\s*(취소|닫기)\s*$"))
+    cancel = page.locator(_DLG_CANCEL).locator("visible=true")
     if cancel.count():
-        cancel.first.click()
-        res["cancelled"] = True
+        cancel.first.click(timeout=3000)
+        res["cancelled"] = "cancel_button"
     else:
         page.keyboard.press("Escape")
         res["cancelled"] = "escape"
-    page.wait_for_timeout(600)
+    page.wait_for_timeout(800)
+    res["confirm_btn_after_cancel"] = page.locator(_DLG_CONFIRM).locator("visible=true").count()
     return res
 
 

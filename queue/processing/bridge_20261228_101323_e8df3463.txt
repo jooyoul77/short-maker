@@ -1,0 +1,16 @@
+# route: claude
+# lane: side
+# title: _r2 실제 로그 확인 및 원인 수정·_r3 재등록
+
+# route: claude
+# title: _r2 실패 실제 로그 탐색·원인 수정·_r3 버튼 재등록 (자율 해결)
+# nonce: 20261228-1013-fix-r2-autonomous
+(무음 처리: 실패 rc!=0만 알림)
+방금 `econ_youtube_dummy_e2e_20261228_r2` 1탭 버튼 실행이 `단계=failed rc=1`로 실패했습니다.
+(`3b5a6f4d`가 `shorts-queue/`만 찾았으나 실제 파일은 `D:\shorts-maker\` 아래에 있습니다!)
+
+1. `D:\shorts-maker\rendered\`, `state\approved_publish\` (especially `claimed`/`failed`/`.run.json`), `logs\`, `output\` 등에서 `econ_youtube_dummy_e2e_20261228_r2` 관련 파일과 정확한 `rc=1` 원문을 찾으세요.
+   - `queue/orders/` 접근은 하지 마세요.
+2. 원인이 코드/조건/가드 버그라면 직접 수정 + 관련 `pytest` PASS!
+3. 수정 완료 후 `is_test_dummy_private` 조건이 실제 `approved_publish.py` 실행 경로에서도 통과되는지 단위 테스트로 검증하고, 새 ID `econ_youtube_dummy_e2e_20261228_r3` (`private` 고정, `[TEST]` 제목, `XCnKt1Sc3Ek` 등 기존 영상 절대 금지!)로 `TG_TOPIC_PUBLISH` 방에 한글 4줄 1탭 버튼을 재등록하세요.
+4. `hard_rule_guard` 우회 금지!
