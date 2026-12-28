@@ -1,0 +1,17 @@
+# route: claude
+# lane: side
+# title: 쿠팡 후기 수집 정상 경로(Chrome/S10+) 확보
+
+# route: claude
+# title: 쿠팡 실상품·긴 구매후기 수집 차단 원인 진단 및 정상 경로(로그인 Chrome/S10+) 확보
+# nonce: 20261228-1324-coupang-review-route
+(무음 처리: 실패 rc!=0만 알림. 공개 절대 금지! 캡차·보안 우회 금지 — 정상 로그인 브라우저/모바일 경로만!)
+주열님 지시: **"차단 막히는 것 클로에게 지시."**
+
+`f105530e`에 이어서:
+1. 기존 쿠팡 수집기가 **왜 차단됐는지**(headless 탐지 / 비로그인 / URL 오류 / 프로필 미연결 등) 정확히 진단.
+2. **정상 경로**로 해결 가능한지 확인:
+   - 기존 로그인된 Chrome 프로필(`headed` / persistent context) 또는
+   - `S10+` (`mobile_agent` / 쿠팡 앱·모바일 웹) 정상 열람.
+3. 확보된 경로로 겨울 복합식 가습기 인기 상품 1개 + 긴 실구매 후기 3~5건을 읽어 `docs/research/coupang_humidifier_reviews_20261228.json`에 저장(실제 차단/2FA로 사람 확인이 필요하면 정확히 1줄로 보고!).
+4. 보고 시 `free_chain 사용:` 1줄 포함!
