@@ -1,0 +1,17 @@
+# route: claude
+# lane: side
+# title: 가습기 v4 — 투명 컵 재생성 + 리얼 사진 필터 + TG 발송
+
+# route: claude
+# title: 가습기 v4 — scene2 투명 유리컵/물병 재생성 + 리얼 스마트폰 사진 필터 적용 + 단일 HTML TG 발송
+# nonce: 20261228-1633-humidifier-v4-real-photo
+(무음 처리: 실패 rc!=0만 알림. 공개 절대 금지! ComfyUI 실행 시 gpu_lock 확인!)
+주열님 피드백: **"comfy 물컵이 주전자처럼 되어있네. 필터를 써서 리얼 사진처럼 해 주세요."**
+
+1. **`scene2_top_fill.png` 재생성 (로컬 ComfyUI 0원):**
+   - **주전자/티팟/주둥이 절대 금지** (negative prompt: `teapot, kettle, spout, ceramic pot, porcelain, glossy 3d render, plastic AI look, distorted hands, extra fingers, text, watermark`).
+   - 깔끔한 **투명 유리컵/투명 직선 물병(`simple clear glass cup` 또는 `clear plastic measuring cup`)**으로 화이트 4L 복합식 가습기 상부 물통에 물을 붓는 자연스러운 한국 가정집 아침 장면!
+2. **리얼 스마트폰 사진 필터 후처리 (`scene1_night_mist.png` + 새 `scene2_top_fill.png` 둘 다 적용!):**
+   - 과한 AI 매끈함을 빼도록 **약한 필름/센서 그레인 + 자연스러운 화이트밸런스/색온도 + 미세한 비네팅·약한 대비/채도 완화**로 갤럭시/아이폰 일반 실내 스냅샷처럼 자연스럽게 보정!
+3. **`20261228_humidifier_v4_final.html` (이미지 3장 base64 내장 단일 HTML)** 생성 → `scripts/send_preview_tg.py`로 **`TG_TOPIC_PREVIEW`** 발송 (`ok=True` 확인)!
+4. 보고 시 `free_chain 사용:` 1줄 포함!
