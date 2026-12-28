@@ -1,0 +1,12 @@
+# route: claude
+# lane: side
+# title: 4채널 현황 요약 보고
+
+# route: claude
+# notify: pickle
+# title: 4채널 현황 읽기 전용 요약 보고
+# nonce: 20261228-1118-4ch-matrix-report
+(읽기 전용 요약 — 파일 수정·실행·정리 금지)
+구글 블로거, 네이버 블로그, 유튜브, 네이버 클립 4개 채널의 생성·수정·정리 실기 완료 여부를 state 아래 관련 폴더와 logs 아래 최근 실행 로그 기준으로 정확히 표로 정리해 주세요.
+특히 econ_youtube_dummy_e2e_20261228_r3 와 naver_clip_delete_TEST_vtuber_draft_20261228 의 실제 처리 상태(완료/실패/대기/미실행)를 꼭 확인해 주세요.
+마지막 1줄에 사용자가 직접 할 일(커맨드/버튼)이 남아 있으면 적어 주세요.
