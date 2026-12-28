@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: [2/3] 네이버 블로그 수정 실기
+
+# route: claude
+# title: [2/3] 네이버 블로그 make_test_spec() 수정 실기 검증 + 단계별 스샷
+# nonce: 20261228-1231-cell2-naver-blog-edit
+(무음 처리: 실패 rc!=0만 알림. 기존 공개 글 224532948963·224531945507 절대 수정·삭제 금지! 25턴 이내!)
+
+1. **`tools/naver_blog_ops.py` `make_test_spec()`**으로 **`[TEST]` 임시저장 생성 → 임시저장 수정(`draft_update`) → 정리(`draft_delete`)** 실기 통과를 **단계별 스샷(`rendered/nb_edit_step*.png`)**과 함께 확인!
+   - *공개 절대 금지 (`mode='draft'` / `safe`만!)*
+   - *이전 `5d1b180f`의 Chrome 잠금 참고: 실패 시 `TargetClosedError`라면 30초 대기 후 1회 재시도.*
+2. 오류 발견 시 수정 + 단위 테스트 PASS (가능하면 `free_chain` 활용 후 `free_chain 사용:` 1줄 기록!).
+3. 끝날 때 테스트 임시저장 잔존 `0건` 확인!
