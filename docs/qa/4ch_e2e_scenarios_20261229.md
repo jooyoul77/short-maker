@@ -42,3 +42,11 @@
 | 유튜브 | ✅ public | ✅ | ✅ (재조회 0건) | delete_guard 상태값은 한글 `비공개` |
 | 네이버 블로그 | ✅ logNo 224534838501 | ✅ | ✅ | `naver_blog_ops` mode=live |
 | 네이버 클립 | ✅ 공개 등록(목록 `공개` 행 확인) | ⚠️ 수정 화면 진입만 확인(저장 미검증) | ✅ `delete_public_test_clip` | category2 를 SEL 로 승격해 등록 게이트 통과. 등록 후 `public_url` 추출은 실패(대시보드로 이동) |
+
+## 공개 `[TEST]` 더미 테스트 (주열님 허용 2026-12-29)
+올리기(공개)→수정→삭제를 4채널 모두 실계정에서 통과, 올린 더미는 전부 삭제(재조회 0건, 클립 목록 확인).
+- 구글 블로그·유튜브: 공식 API. 유튜브 삭제 가드는 상태값을 한글 `비공개` 로 받는다(영문 `private` 는 차단).
+- 네이버 블로그: `tools/naver_blog_ops` `mode=live` 올리기·수정, `delete`.
+- 네이버 클립: `category2` 셀렉터 실기 검증 후 SEL 승격. 등록 후 `naver.me` 링크가 없어 `public_row`(목록 '공개' 행)로 성공 판정.
+  `update_public_test_clip`·`delete_public_test_clip` 추가(`[TEST]` 제목+같은 제목 공개 행 1개일 때만).
+- 한계: 공개 클립 수정·삭제는 `[TEST]` 접두 가드만(운영 클립용 승인 설계 별도), 공개 URL 은 수정 화면에서만 확인 가능.
