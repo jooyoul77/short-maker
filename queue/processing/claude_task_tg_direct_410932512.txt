@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: test 공개테스트허용 각채널에 테스트용 더미데이터만 올려서 해봐줘
+
+test 공개테스트허용 각채널에 테스트용 더미데이터만 올려서 해봐줘
