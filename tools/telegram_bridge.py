@@ -98,16 +98,20 @@ def save_order(text: str, update_id: int | None = None, orders: Path | None = No
     return f
 
 
-def save_direct_task(text: str, update_id: int | None, topic_id: str, orders: Path | None = None) -> Path:
+def save_direct_task(text: str, update_id: int | None, topic_id: str, orders: Path | None = None,
+                     session: bool = False) -> Path:
     """🛠️ 클로 직통 → 클로드 큐 직행 주문(lane side). 완료 요약은 worker 가 `# reply_topic` 방으로 회신."""
     d = orders or (ROOT / "queue" / "orders")
     d.mkdir(parents=True, exist_ok=True)
     f = d / f"claude_task_tg_direct_{update_id if update_id is not None else int(time.time() * 1000)}.txt"
     title = " ".join(text.split())[:40]
     import claude_direct_history as _hist
-    ctx = _hist.prompt_block(_hist.HISTORY if orders is None else d / "_hist.json")
+    # 연속 세션(1174)은 --resume 이 맥락을 들고 있으므로 3턴 히스토리 첨부·기록(direct_q)을 쓰지 않는다.
+    ctx = "" if session else _hist.prompt_block(_hist.HISTORY if orders is None else d / "_hist.json")
     q = " ".join(text.split())[:500]
-    f.write_text(f"# route: claude\n# lane: side\n# reply_topic: {topic_id}\n# direct_q: {q}\n# title: {title}\n\n{ctx}{text}\n",
+    sess = "# resume_session: pickle_claude\n" if session else ""
+    dq = "" if session else f"# direct_q: {q}\n"
+    f.write_text(f"# route: claude\n# lane: side\n# reply_topic: {topic_id}\n{sess}{dq}# title: {title}\n\n{ctx}{text}\n",
                  encoding="utf-8")
     return f
 
@@ -156,17 +160,22 @@ def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.s
         return "dryrun"
     if r["topic"] == "pickle_claude":  # 🤝 3자 방: 일반=피클 창 전달, @클로=클로 큐 + 같은 방 회신
         m = CLAUDE_MENTION.match(text)
+        import tg_claude_session as _sess
+        if _sess.is_reset(text[m.end():].strip(" ,:") if m else text):  # /reset·/new·초기화 → 새 세션
+            _sess.clear()
+            reply(f"{_sess.TAG} 🧹 새 세션으로 시작합니다")
+            return "claude_direct"
         if not m:
             if update_id is not None:
                 direct("pickle_claude", text, int(update_id))
             return "pickle"
         body = text[m.end():].strip(" ,:") or text
         try:
-            direct_save(body, update_id, str(msg.get("message_thread_id")))
+            direct_save(body, update_id, str(msg.get("message_thread_id")), session=True)
         except Exception as exc:  # noqa: BLE001
             reply(f"등록 실패 ({type(exc).__name__})")
             return "error"
-        reply(f"📥 접수: {' '.join(body.split())[:60]}")
+        reply(f"{_sess.TAG} 📥 접수: {' '.join(body.split())[:60]}")
         return "claude_direct"
     if r["topic"] == "claude_direct":  # 🛠️ 클로 직통: 피클 창 0토큰, 클로드 큐로 직행 + 접수 1줄
         tid = msg.get("message_thread_id")

@@ -2095,6 +2095,20 @@ def _relay_pickle_room(f: Path, result: dict, elapsed: float) -> None:
         pass
 
 
+def _tg_session_mod(head: str):
+    """헤더에 `# resume_session: pickle_claude` 가 있으면 tools/tg_claude_session 모듈, 아니면 None. 예외 없음."""
+    try:
+        sys.path.insert(0, str(ROOT / "tools"))
+        try:
+            import tg_claude_session as _m
+        finally:
+            if str(ROOT / "tools") in sys.path:
+                sys.path.remove(str(ROOT / "tools"))
+        return _m if _m.wants_session(head) else None
+    except Exception:
+        return None
+
+
 def _reply_to_topic(head: str, ok: bool, result: dict) -> bool:
     """헤더 `# reply_topic: <숫자>` 가 있으면 결과 요약(한글, 최대 1000자)을 그 텔레그램 토픽에 회신. 예외 없음."""
     try:
@@ -2103,7 +2117,11 @@ def _reply_to_topic(head: str, ok: bool, result: dict) -> bool:
         if not m:
             return False
         body = (result.get("out_text") or "").strip() or str(result.get("reason") or "").strip() or "(결과 본문 없음)"
-        text = (f"✅ 완료\n{body}" if ok else f"❌ 실패(rc={result.get('rc')})\n{body}")[:1000]
+        text = (f"✅ 완료\n{body}" if ok else f"❌ 실패(rc={result.get('rc')})\n{body}")
+        _sm = _tg_session_mod(head)
+        if _sm:   # 1174 연속 세션 회신은 [피클↔클로] 태그를 붙인다
+            text = f"{_sm.TAG} {text}"
+        text = text[:1000]
         sys.path.insert(0, str(ROOT / "tools"))
         try:
             import telegram_notify as _tn
@@ -2421,12 +2439,23 @@ def _process_task_impl(q: Path, f: Path, fh, light: bool = False, result: dict |
                            GIT_PUSH_LOCK_FILE=str(gitlock.lock_path(ROOT)))
                 if LANE_VENV_PY.exists():
                     env["PATH"] = str(LANE_VENV_PY.parent) + os.pathsep + env.get("PATH", "")
-            r = run_bounded(cmd, input_text=text, timeout=CLAUDE_TIMEOUT, warn_after=CLAUDE_WARN_SEC,
-                            on_warn=lambda el: (log(f"[경보] task {name} 가 {el/60:.0f}분째 실행 중 — 정체 의심(하드 타임아웃 {CLAUDE_TIMEOUT//3600}h)", fh),
-                                _emit("stuck", name, [f"{name} {el/60:.0f}분째 실행 중", "정체 의심"], "로그 확인")),
-                            cwd=str(work), env=env, creationflags=NOWIN)
+            _sess = _tg_session_mod(text)   # 🤝 1174 전용 연속 세션(`# resume_session: pickle_claude`), 그 외 task 는 None
+            _sid = _sess.load() if _sess else None
+
+            def _run(c):
+                return run_bounded(c, input_text=text, timeout=CLAUDE_TIMEOUT, warn_after=CLAUDE_WARN_SEC,
+                                   on_warn=lambda el: (log(f"[경보] task {name} 가 {el/60:.0f}분째 실행 중 — 정체 의심(하드 타임아웃 {CLAUDE_TIMEOUT//3600}h)", fh),
+                                       _emit("stuck", name, [f"{name} {el/60:.0f}분째 실행 중", "정체 의심"], "로그 확인")),
+                                   cwd=str(work), env=env, creationflags=NOWIN)
+            r = _run(cmd + ["--resume", _sid] if _sid else cmd)
+            if _sid and r.returncode != 0:   # 세션이 사라졌거나 깨졌으면 비우고 새 세션으로 1회 재시도
+                log(f"[claude] 1174 세션 resume 실패(rc={r.returncode}) — 새 세션으로 재시도", fh)
+                _sess.clear()
+                r = _run(cmd)
             result["rc"] = r.returncode
             out_text, meta = parse_claude_output(r.stdout)
+            if _sess and r.returncode == 0:
+                _sess.save(meta.get("session_id"))
             result["out_text"] = (out_text or "")[-3000:]
             if fb_on and is_claude_limit(r.returncode, out_text, r.stderr, meta):
                 limited, lim = True, note_limit(out_text or r.stderr or "", meta)

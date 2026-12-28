@@ -25,7 +25,7 @@ def test_plain_goes_to_pickle(monkeypatch):
     monkeypatch.setenv("TG_ROUTE_LIVE", "1")
     dr, saved, sent = [], [], []
     r = b.handle_topic(_msg("상태 알려줘"), GROUP, sent.append, users={ME}, tmap=TMAP, update_id=9,
-                       direct=lambda *a: dr.append(a), direct_save=lambda *a: saved.append(a))
+                       direct=lambda *a: dr.append(a), direct_save=lambda *a, **k: saved.append(a))
     assert r == "pickle" and dr == [("pickle_claude", "상태 알려줘", 9)] and not saved
 
 
@@ -33,7 +33,7 @@ def test_mention_goes_to_claude_queue(monkeypatch):
     monkeypatch.setenv("TG_ROUTE_LIVE", "1")
     dr, saved, sent = [], [], []
     r = b.handle_topic(_msg("@클로 로그 정리해줘"), GROUP, sent.append, users={ME}, tmap=TMAP, update_id=9,
-                       direct=lambda *a: dr.append(a), direct_save=lambda *a: saved.append(a))
+                       direct=lambda *a: dr.append(a), direct_save=lambda *a, **k: saved.append(a))
     assert r == "claude_direct" and not dr
     assert saved == [("로그 정리해줘", 9, "77")]
     assert sent == ["📥 접수: 로그 정리해줘"]

@@ -1,0 +1,17 @@
+# route: claude
+# lane: side
+# title: naver_blog_update explicit live 수리 + 테스트 + _r2 버튼
+
+# route: claude
+# title: naver_blog_update explicit mode="live" 1줄 수리 + 테스트 + 224534180585_r2 1탭 버튼 등록
+# nonce: 20261228-1834-fix-nb-update-live-mode
+(무음 처리: 실패 rc!=0만 알림. 자동 실행 금지 — 주열님이 누를 `_r2` 1탭 버튼만 올릴 것!)
+주열님 선택: **"네! explicit mode='live' 1줄 수리 + 테스트 + `_r2` 수정 버튼 바로 올리기"**
+
+1. **1줄 수리 (`scripts/approved_publish.py:779`):**
+   - `naver_blog_update` 처리 시 **항목에 `mode="live"`가 명시돼 있을 때만** `dispatch(..., mode="live")`로 전달! *(명시 없으면 기존 안전 기본값 `mode="draft"` 유지!)*
+2. **단위 테스트 추가·통과:**
+   - `tests/test_approved_publish.py` 또는 `tests/test_tg_channel_buttons.py`에 `explicit live` / 기본 `draft` 회귀 테스트 추가 → 통과 확인!
+3. **`naver_blog_update_224534180585_r2` 1탭 버튼 등록:**
+   - `7a065a92`의 동일한 에디토리얼 크림 `2x PNG` 6장 + 청소본 + `jQAfIvQcXB` + 대가성 1줄 + **`mode="live"` 명시**로 큐 등록 → **텔레그램 컨펌 방**에 한글 4줄 버튼 발송 (`ok=True` 확인)!
+4. 보고 시 **`free_chain 사용:` 1줄** + 테스트 통과 수 포함!
