@@ -1,0 +1,18 @@
+# route: claude
+# lane: side
+# title: 잔여 마무리: clear_after_delete + 클립·유튜브 3마디
+
+# route: claude
+# title: [잔여 마무리] clear_after_delete 연결 + naver_clip·youtube 3마디 배선 완성
+# nonce: 20261228-2302-finish-remaining-2
+(무음 처리: 정상 완료 알림 금지. 진짜 막힌 것 — 로그인/2FA, 보안 가드 정책, 최종 rc!=0 — 만 알림! 모든 설계·구현·테스트·재기동은 클로 자율!)
+
+직전 `1305635b`에서 남겨 둔 딱 2가지를 마무리한다:
+
+1. **`clear_after_delete` 연결**: 삭제 버튼 실행이 `rc=0`으로 성공하면 해당 채널 `current.json` 슬롯을 안전하게 비우기(또는 `deleted` 상태로 전환)해서 다음 `"지워 줘"`가 이미 지운 ID를 다시 잡지 않게 함.
+2. **`naver_clip` · `youtube` 3마디(`올려` / `시안 다시` / `지워 줘`) 배선 완성**: `tools/tg_three_word.py`에서 `naver_blog`·`blogger`와 동일하게 `naver_clip`·`youtube`도 **기존 1탭 컨펌 버튼 생성·전송까지만** 연결 (자동 공개·자동 삭제 절대 금지, `hard_rule_guard` 무단 해제 금지).
+
+## 완료 기준
+- 단위 테스트 + `tests/test_publish_contract.py` 통과
+- 브리지 재기동 + 메모리/디스크 코드 해시 일치 확인
+- 커밋·푸시 및 보고에 `free_chain 사용:` 1줄 포함
