@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: '🛠️ 클로 직통'(707) 연속 세션 공유 연결
+
+# route: claude
+# title: [소규모] '🛠️ 클로 직통'(707) 방에도 연속 세션(# resume_session: pickle_claude) 공유 연결
+# nonce: 20261228-1845-link-session-to-707
+(무음 처리: 실패 rc!=0만 알림. 진행 중인 auto_diag_r3 건드리지 말 것!)
+주열님 지시: **"클로직통방에 너가 클로랑 대화하는 세션 붙여 줘."**
+
+1. `tools/telegram_bridge.py`에서 **토픽 707(`TG_TOPIC_CLAUDE_DIRECT`)** 일반 메시지로 만드는 직통 주문에도 **`# resume_session: pickle_claude`** 헤더를 붙여서, **1174(`🤝 피클↔클로`)와 동일한 연속 `session_id`**를 공유하도록 연결! *(단 `/reset`·`/new`·`초기화` 시 동일하게 리셋!)*
+2. 기존 `tests/test_tg_claude_direct.py`·`test_tg_claude_session.py`·`test_tg_pickle_claude_room.py` 통과 확인!
+3. 완료 후 워커/브리지 반영(`restart.flag` 또는 유휴 시 재기동)!
+4. 보고 시 **`free_chain 사용:` 1줄** 포함!

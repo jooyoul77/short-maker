@@ -789,7 +789,8 @@ def exec_channel(entry: dict, *, dispatch=None, runs_dir=None) -> dict:
     if out.get("url"):
         rec["url"] = out["url"]
     if not ok:
-        rec["error_tail"] = head_tail(str(out.get("error") or out.get("stderr_tail") or out.get("state") or ""))
+        rec["error_tail"] = head_tail(str(out.get("error") or out.get("stderr_tail") or out.get("state") or ""
+                                          or " ".join(str(out[k]) for k in ("status", "found_title", "note") if out.get(k))))
     write_json(run_path(entry["id"], runs_dir), rec)
     return rec
 
