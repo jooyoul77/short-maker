@@ -1,0 +1,24 @@
+# route: claude
+# lane: side
+# title: Google OAuth 동의 화면 + client_secret.json 저장
+
+# route: claude
+# title: [Google OAuth 마무리] 동의 화면 구성 + 데스크톱 클라이언트 생성 + client_secret.json 저장
+# nonce: 20261229-0613-google-oauth-finish-client-secret-v2
+# notify: pickle
+(기존 Chrome 9222 포트 로그인 세션 그대로 재사용! 비밀번호·2FA·최종 사용자 "허용" 동의 창이 뜨면 멈추고 보고!)
+
+직전 `6a5aed18`에서 `YouTube Data API v3`(이미 켜짐) + `Blogger API v3`(방금 켬) 완료됐다. 주열님이 "중간에 안 묻고 다 해결하고 와"라고 맡겼으므로 바로 마무리한다:
+
+## 확정 값
+- 앱 이름: `short-maker-official-api`
+- 대상: `외부(External)`
+- 연락처 이메일: `ohjooyoul@gmail.com` (로그인된 계정과 동일 확인)
+
+## 작업 순서
+1. `Google 인증 플랫폼` 시작하기 마법사 완료 (위 확정 값 입력, 개발자 연락처 `ohjooyoul@gmail.com`).
+2. `OAuth 2.0 클라이언트` 만들기 (`유형: 데스크톱 앱`, 이름: `short-maker-official-api`).
+3. 생성된 JSON 다운로드 → **`D:\shorts-maker\secrets\google\client_secret.json`** 저장 (`.gitignore` 유지, git 커밋 금지).
+4. `OAuth 동의 화면`(대상/Audience)에서 **"프로덕션으로 전환"** 가능 여부 확인하고 가능하면 진행 여부/화면 상태 보고 (단, 추가 본인 인증·심사 경고 뜨면 누르기 전에 상태 1줄 보고).
+5. **보너스 확인:** `chrome_youtube_profile`을 잡고 있던 프로세스(유튜브 `_r4`)가 끝났는지 `state/approved_publish/runs/` 1줄만 같이 확인!
+6. 최종 결과 3~5줄 + `free_chain 사용:` 1줄 간결 보고.
