@@ -3,3 +3,10 @@
 {"id": "naver_clip_delete_123456", "cause": "failed", "screenshot": null, "at": "2026-12-28T22:12:43"}
 {"id": "youtube_delete_abcdefghijk", "cause": "공개 상태", "screenshot": null, "at": "2026-12-28T22:12:43"}
 {"id": "naver_clip_update_123456", "cause": "failed", "screenshot": null, "at": "2026-12-28T22:12:43"}
+{"id": "naver_blog_update_x", "cause": "mode 는 draft/live 만 허용: 'bogus'", "screenshot": null, "at": "2026-12-28T22:30:30"}
+{"id": "naver_blog_update_x", "cause": "원인 불명: naver_blog/update/state=None", "screenshot": null, "at": "2026-12-28T22:30:30"}
+{"id": "naver_blog_update_x", "cause": "mode 는 draft/live 만 허용: 'bogus'", "screenshot": null, "at": "2026-12-28T22:32:40"}
+{"id": "naver_blog_update_x", "cause": "원인 불명: naver_blog/update/state=None", "screenshot": null, "at": "2026-12-28T22:32:40"}
+{"id": "naver_clip_delete_123456", "cause": "failed", "screenshot": null, "at": "2026-12-28T22:32:40"}
+{"id": "youtube_delete_abcdefghijk", "cause": "공개 상태", "screenshot": null, "at": "2026-12-28T22:32:40"}
+{"id": "naver_clip_update_123456", "cause": "failed", "screenshot": null, "at": "2026-12-28T22:32:40"}
