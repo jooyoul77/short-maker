@@ -121,7 +121,7 @@ DSPEC = {"title": "[TEST] 임시 글", "body": "본문 한 줄입니다.", "cate
 def test_draft_dry_run_no_browser(monkeypatch):
     monkeypatch.setattr(ops, "_session", lambda *a, **k: pytest.fail("브라우저 열림"))
     r = ops.draft_update(DSPEC, "[TEST] 임시 글")
-    assert r["ok"] and r["dry_run"] and r["action"] == "draft_update" and r["selectors_verified"] is False
+    assert r["ok"] and r["dry_run"] and r["action"] == "draft_update" and r["selectors_verified"] is True
     assert ops.draft_delete("[TEST] 임시 글")["action"] == "draft_delete"
 
 

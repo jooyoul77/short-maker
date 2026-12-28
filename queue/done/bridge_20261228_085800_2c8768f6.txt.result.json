@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 61,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261228-085809_claude_task_bridge_20261228_085800_2c8768f6_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-28 08:59:10"
+}

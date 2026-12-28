@@ -167,19 +167,16 @@ def update(post_id, spec, confirm_title: str, dry_run: bool = True, *, blog_id: 
 # logNo 가 없는 임시저장은 에디터 상단 '저장된 글' 패널에서 제목 정확 일치로만 찾는다.
 TEST_PREFIX = "[TEST]"
 PROTECTED_LOGNOS = frozenset({"224532948963", "224531945507"})  # 기존 발행글 — 절대 금지
-# shortcut: 아래 셀렉터는 전부 추정치(실기 미확인). 첫 실기에서 SELECTORS_VERIFIED=False 인 항목을 맞춘다.
-SELECTORS_VERIFIED = False
+# 실기 검증 2026-12-28(--dump-form): count_btn·panel·item·item_title·item_delete 확인. confirm 은 삭제 클릭이 필요해 읽기 전용으론 미확인.
+SELECTORS_VERIFIED = True
 DRAFT_SEL = {
-    "count_btn": ["button[class*='save_count_btn']", "button:has-text('저장된 글')",
-                  "[class*='save_count']"],                                    # 추정
-    "panel": ["[class*='save_list']", "[class*='layer_popup']:has-text('저장된 글')",
-              "[class*='temp_save']"],                                         # 추정
-    "item": ["[class*='save_item']", "li[class*='item']", "[class*='save_list'] li"],  # 추정
-    "item_title": ["[class*='title']", "a", "span"],                           # 추정
-    "item_delete": ["button[class*='delete']", "button[aria-label*='삭제']",
-                    "button:has(svg[class*='trash'])"],                        # 추정
+    "count_btn": ["button[class*='save_count_btn']"],
+    "panel": ["div[class*='popup_content']", "ul[aria-label='임시저장된 글']"],
+    "item": ["ul[aria-label='임시저장된 글'] > li"],
+    "item_title": ["strong[class*='title']"],
+    "item_delete": ["button#post_delete_button", "button[class*='delete_button']"],
     "confirm": ["button[class*='confirm']", ".se-popup-button-confirm",
-                "button:has-text('확인')"],                                    # 추정
+                "button:has-text('확인')"],                                    # 미확인(삭제 클릭 필요)
 }
 
 

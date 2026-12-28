@@ -1,0 +1,15 @@
+# route: claude
+# lane: side
+# title: 유튜브 새 더미 mp4 E2E 준비·실행
+
+# route: claude
+# title: 유튜브 새 더미 mp4 전 구간 E2E (r3 에러원문 확인 + private 업로드→수정→삭제)
+# nonce: 20261228-0907-yt-full-e2e-dummy
+(무음 처리: 실패 rc!=0만 알림. 정상 완료는 운영 로그만!)
+
+주열님 지시: `Lnq3p1DgXdc`는 새벽에 직접 삭제하셨을 가능성이 높습니다!
+1) 먼저 `youtube_delete_Lnq3p1DgXdc_r3.run.json`의 **새 `error_tail` 앞500·뒤500 원문**을 1줄로 확인해 실제 실패 원인을 확정하세요.
+2) **임의의 짧은 더미 mp4 파일(3초 무음 검은 화면 등, `state/approved_publish/test_assets/dummy_e2e_20261228.mp4`)**을 새로 만들어 **오직 `private` (비공개)**, 제목 **`[TEST] 20261228 FULL E2E`**로 테스트 준비!
+3) 정식 경로(`TG_TOPIC_PUBLISH` 1탭 버튼 또는 허용된 안전한 `--visibility private` 경로)로 **`업로드(private)` → `제목·설명 수정(--update-meta)` → `고정댓글/댓글 테스트` → `영구 삭제(purge)`**가 막힘없이 이어지도록 준비·실행하세요! (`XCnKt1Sc3Ek` 등 기존 영상 절대 금지! `hard_rule_guard` 우회 금지!)
+   - **만약 1탭 버튼이 필요하면** 먼저 **업로드(`private`) 버튼 1개**만 `TG_TOPIC_PUBLISH`에 올려 두고 정확한 ID를 보고하세요!
+4) 결과 **4줄 이내** (`r3 error_tail 원인 / 더미 mp4 생성 / 업로드·수정·삭제 실행 or 버튼 ID / 다음 1단계`).
