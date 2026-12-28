@@ -1,0 +1,16 @@
+# route: claude
+# lane: side
+# title: 네이버 클립 컬러 더미 mp4 + 무클릭 draft 완주
+
+# route: claude
+# title: [4채널 마지막 1조각] 컬러 3초 더미 mp4 생성 + 네이버 클립 무클릭 draft 완주 확인
+# nonce: 20261229-0641-naver-clip-color-dummy-e2e
+# notify: pickle
+(기존 공개 글·영상 절대 건드리지 말 것! 품질 게이트/QC 면제 금지! 진짜 컬러 화면 3초 더미로 정정당당히 QC 통과!)
+
+방금 `e15991a7`에서 `naver_clip_upload_dummy_e2e_20261229_r2`가 무클릭 자동 실행까지 정상 통과했고, 유일하게 막힌 원인이 **더미 mp4가 순수 검은 화면(`qc_failed`)**인 것이었다.
+
+## 작업 순서
+1. `ffmpeg` 등으로 **1080×1920, 3초, 컬러 그라데이션/테스트 패턴 + 무음 오디오** 새 더미 mp4 생성 (`state/approved_publish/test_assets/dummy_color_e2e_20261229.mp4`).
+2. `naver_clip_upload_dummy_color_20261229` (`mode="draft"`, 제목 `[TEST] 20261229 컬러 E2E`, `description` `#` 포함, `category1`/`category2` 포함)를 **`--auto-safe --execute`**로 **실제 1회 임시저장 완주 확인**!
+3. 완료 시 **임시저장 성공 여부 + 생성된 `draft_id`(있으면)** 1줄 보고 + `free_chain 사용:` 1줄 포함.
