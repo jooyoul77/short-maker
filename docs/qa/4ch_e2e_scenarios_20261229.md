@@ -2,7 +2,7 @@
 
 공통 안전 규칙: 모든 대상은 `[TEST]` 제목의 draft / private / isDraft 전용. 기존 공개 글·영상 금지.
 `token.json`·`client_secret.json` 내용 출력 금지. `hard_rule_guard` 해제 금지. 브라우저는 1채널씩 순차(Chrome 프로필 락).
-스샷 저장 폴더: `rendered/qa_20261229/` (이번 턴에는 라이브 브라우저를 돌리지 않아 **저장된 스샷 0장**).
+스샷 저장 폴더: `rendered/qa_20261229/` (1~6번 라이브 실행 완료, 스샷 3장 저장 — 7~12번은 2차 배치).
 
 범례: ✅ PASS(코드·단위테스트로 확인) / 🔧 수정 완료 / ⚠️ 차단·미실행 / `[미실행]` 라이브 브라우저·계정 단계
 
@@ -17,12 +17,12 @@
 
 | # | 채널 | 동작 | 사전조건 | 실행 단계 | 기대 결과 | 실제 결과 | 스샷 |
 |---|------|------|----------|-----------|-----------|-----------|------|
-| 1 | 네이버 블로그 | 올리기 | `[TEST]` 초안, 로그인 Chrome, 승인 파일 | `enqueue naver_blog mode=draft` → 승인 → `exec_naver` | `draft_saved`, current.json 갱신 | 코드 경로 확인. URL 없는 draft 는 current 기록 생략 / 라이브 `[미실행]` | 없음 |
-| 2 | 네이버 블로그 | 수정 | 1번 draft 존재 | `naver_blog_update` (`spec.draft=true`) | `updated`, `_guard_draft_title` 통과 | 가드 코드 확인 / 라이브 `[미실행]` | 없음 |
-| 3 | 네이버 블로그 | 삭제 | `[TEST]` draft | `naver_blog_delete` | `deleted`, current 슬롯 비워짐 | `clear_current_after_delete` 단위테스트 기존 통과 / 라이브 `[미실행]` | 없음 |
-| 4 | 구글 블로거 | 올리기 | OAuth `token.json` 정상, draft | `enqueue blogger mode=draft` → `_blogger_api_publish(draft=True)` | `draft_saved` + URL, current `target_mode=draft` | 🔧 기록 누락 수리·테스트 통과 / 실계정 API `[미실행]` | 없음 |
-| 5 | 구글 블로거 | 수정 | 4번 draft | `blogger_update` | `updated` | 라이브 `[미실행]` | 없음 |
-| 6 | 구글 블로거 | 삭제 | 4번 draft, current `target_mode=draft` | `blogger_delete` | `deleted`, 자동판정 통과 | 🔧 판정 입력(`target_mode`) 기록 수리 / 라이브 `[미실행]` | 없음 |
+| 1 | 네이버 블로그 | 올리기 | `[TEST]` 초안, 로그인 Chrome, 승인 파일 | `enqueue naver_blog mode=draft` → 승인 → `exec_naver` | `draft_saved`, current.json 갱신 | ✅ PASS — `draft_saved`(13.1s), 저장된 글 패널에서 `[TEST] e2e 20261229 naverblog` 확인 | `rendered/qa_20261229/nb_step1_create.png` |
+| 2 | 네이버 블로그 | 수정 | 1번 draft 존재 | `naver_blog_update` (`spec.draft=true`) | `updated`, `_guard_draft_title` 통과 | ✅ PASS — `draft_update` → `draft_saved`(14.0s). 본문만 교체, **제목은 유지**(draft_update 는 제목 변경 미지원) | `rendered/qa_20261229/nb_step2_edit.png` |
+| 3 | 네이버 블로그 | 삭제 | `[TEST]` draft | `naver_blog_delete` | `deleted`, current 슬롯 비워짐 | ✅ PASS — `draft_deleted`(11.5s), 재조회 `draft_not_found` 잔존 0건 | `rendered/qa_20261229/nb_step3_delete.png` |
+| 4 | 구글 블로거 | 올리기 | OAuth `token.json` 정상, draft | `enqueue blogger mode=draft` → `_blogger_api_publish(draft=True)` | `draft_saved` + URL, current `target_mode=draft` | ✅ PASS — 실계정 API `isDraft=True` 생성 `draft`(2.1s) (+기록 수리 유지) | 해당 없음(API) |
+| 5 | 구글 블로거 | 수정 | 4번 draft | `blogger_update` | `updated` | ✅ PASS — `blogger_update` 제목 `(updated)` → `updated`(3.0s) | 해당 없음(API) |
+| 6 | 구글 블로거 | 삭제 | 4번 draft, current `target_mode=draft` | `blogger_delete` | `deleted`, 자동판정 통과 | ✅ PASS — `blogger_delete` → `deleted`(2.0s), 조회·DRAFT/LIVE 목록 잔존 0건 | 해당 없음(API) |
 | 7 | 유튜브 | 올리기 | `[TEST]` 영상, private | `livingpick_youtube`(API 우선→Playwright 폴백) | `private_done` + URL | 🔧 visibility 기록 수리 / 라이브 `[미실행]` | 없음 |
 | 8 | 유튜브 | 수정 | 7번 영상 | `youtube_visibility` | `visibility_set` | 라이브 `[미실행]` | 없음 |
 | 9 | 유튜브 | 삭제 | 7번 영상 | `youtube_takedown`(비공개 전환) / `youtube_delete`(purge) | `taken_down` / `purged` | 라이브 `[미실행]` | 없음 |
