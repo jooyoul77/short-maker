@@ -988,6 +988,50 @@ def delete_draft(page, post_id, confirm_title: str) -> dict:
             "dialog_text": out.get("dialog_text")}
 
 
+_ROW_JS = """(t) => {
+    const rows = [...document.querySelectorAll('*')].filter(e => e.children.length === 0 && (e.textContent || '').trim() === t);
+    if (rows.length !== 1) return rows.length ? 'duplicate' : 'not-found';
+    let e = rows[0];
+    while (e && e.parentElement) {
+      const bs = [...e.querySelectorAll('button,[role=button]')];
+      const ms = bs.filter(x => /더보기|관리|메뉴|more/i.test((x.innerText || '') + (x.getAttribute('aria-label') || '') + (x.className || '')));
+      if (ms.length > 1) return 'ambiguous';
+      if (ms.length === 1) { if (!/초안/.test(e.innerText || '')) return 'not-draft'; ms[0].setAttribute('data-clipdel', '1'); return 'ok'; }
+      e = e.parentElement;
+    }
+    return 'no-row-menu'; }"""
+
+
+def dump_drafts(page, row_title: str | None = None, open_menu: bool = False) -> dict:
+    """읽기 전용 점검: 콘텐츠 목록 줄·'초안' 행·행 메뉴 항목을 덤프한다. 어떤 메뉴 항목도 누르지 않는다(Escape 로 닫음)."""
+    rep: dict = {"steps": [], "selector_map": {}, "screenshots": [], "dumps": []}
+    cls = classify_now(page)
+    if cls != "ok":
+        page.goto(STUDIO_URL, wait_until="domcontentloaded", timeout=30000)
+        page.wait_for_timeout(2500)
+        cls = classify_now(page)
+    if cls != "ok":
+        return {"ok": False, "status": cls}
+    close_popups(page)
+    cl = read_contents(page, rep, "drafts")
+    out: dict = {"ok": cl.get("lines") is not None, "status": "dump_drafts_ok" if cl.get("lines") is not None else "list_unreadable",
+                 "lines": cl.get("lines"), "dumps": rep["dumps"], "screenshots": rep["screenshots"]}
+    if not out["ok"] or not row_title:
+        return out
+    marked = page.evaluate(_ROW_JS, row_title)
+    out["row_match"] = marked
+    if marked != "ok" or not open_menu:
+        return out
+    safe_click(page.locator("[data-clipdel='1']").first)
+    page.wait_for_timeout(800)
+    dump_page(page, rep, "row_menu")
+    out["menu_items"] = page.evaluate("""() => [...document.querySelectorAll('[role=menu] *, [role=menuitem], [class*=Menu] button, [class*=Layer] button, [class*=Popup] button, [class*=Dropdown] li')]
+        .filter(e => e.offsetParent !== null && e.children.length === 0).map(e => (e.innerText || '').trim()).filter(Boolean).slice(0, 20)""")
+    page.keyboard.press("Escape")
+    out["dumps"], out["screenshots"] = rep["dumps"], rep["screenshots"]
+    return out
+
+
 def run_with_page(fn, *, profile=None, headless: bool = True) -> dict:
     """로그인 프로필로 브라우저를 열어 fn(page) 실행. 로그인 풀림이면 재시도 없이 needs_login."""
     prof = nbp.find_profile(profile)
@@ -1272,7 +1316,11 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--timeout", type=float, default=None, help="전체 상한(초). 기본 300, dump-form 600")
     ap.add_argument("--no-drive", action="store_true")
     ap.add_argument("--dump", action="store_true", help="현재 페이지 구조를 output/naver_clip/ 에 저장")
+    ap.add_argument("--row-title", help="--dump-drafts 에서 점검할 행 제목(정확 일치)")
+    ap.add_argument("--open-menu", action="store_true", help="--dump-drafts: 행 메뉴를 열어 항목만 덤프(항목 클릭 안 함)")
+    ap.add_argument("--headed", action="store_true", help="--dump-drafts: 브라우저 창 표시")
     g = ap.add_mutually_exclusive_group()
+    g.add_argument("--dump-drafts", action="store_true", help="임시저장 목록·행 메뉴 읽기 전용 덤프(수정·삭제·등록 없음)")
     g.add_argument("--login-check", action="store_true", help="로그인만 확인")
     g.add_argument("--dry-run", action="store_true", help="로그인·업로드 화면 요소 확인만")
     g.add_argument("--dump-form", action="store_true", help="파일을 골라 폼 DOM 을 단계별 덤프(게시·임시저장 안 함)")
@@ -1298,6 +1346,11 @@ def spec_from_args(args) -> dict:
 def main(argv: list[str] | None = None) -> int:
     ap = build_parser()
     args = ap.parse_args(argv)
+    if getattr(args, "dump_drafts", False):
+        res = run_with_page(lambda p: dump_drafts(p, args.row_title, args.open_menu), profile=args.profile,
+                            headless=not args.headed)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0 if res.get("ok") else (2 if res.get("status") == "needs_login" else 1)
     mode = resolve_mode(args)
     if args.timeout is None:
         args.timeout = 600.0 if mode == "dump_form" else 300.0

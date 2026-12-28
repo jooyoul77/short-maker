@@ -117,3 +117,15 @@ def test_dispatch_login_state(monkeypatch):
     monkeypatch.setattr(ncu, "run_with_page", lambda fn, **k: {"ok": False, "status": "needs_login"})
     r = co.dispatch("naver_clip", "update", {"post_id": "abc123", "spec": {}}, confirm_title=TITLE, dry_run=False)
     assert r["ok"] is False and r["state"] == "needs_login"
+
+
+def test_dump_drafts_readonly(fake, monkeypatch):
+    monkeypatch.setattr(ncu, "dump_page", lambda p, rep, stage="page": {})
+    r = ncu.dump_drafts(fake["P"](), TITLE, open_menu=True)
+    assert r["ok"] and r["row_match"] == "ok"
+    assert fake["calls"] == ["click"]  # 행 메뉴 버튼만 열고 '삭제' 등 항목은 누르지 않는다
+
+
+def test_dump_drafts_needs_login(fake):
+    fake["cls"] = "needs_login"
+    assert ncu.dump_drafts(fake["P"]())["status"] == "needs_login"
