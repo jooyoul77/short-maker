@@ -1,0 +1,22 @@
+# route: claude
+# lane: side
+# title: 실패 시 피클 무개입 자동 진단 큐 연결
+
+# route: claude
+# title: approved_publish rc!=0 실패 시 피클 무개입 자동 클로 진단·수리 큐 연결 (항목당 1회 가드)
+# nonce: 20261228-0924-auto-diag-on-fail
+(무음 처리: 실패 rc!=0만 알림. 정상 완료는 운영 로그만!)
+
+주열님 지시: 버튼 실행기(`scripts/approved_publish.py`)가 `rc != 0`으로 실패했을 때 피클이 중간에 옮겨 주지 않고 **바로 클로가 자동으로 깨어나 원문 읽고 진단·수리**하게 연결해 주세요!
+
+**구현 조건:**
+1) `scripts/approved_publish.py`에서 `stage == 'failed'` (`rc != 0`) 기록 직후, 로컬 `worker` 인박스(`queue/incoming/` 또는 `POST /enqueue` 동일 포맷)로 **자동 진단 작업 파일 1개 생성**:
+   - 포함 정보: `item_id`, `kind`, `rc`, `error_tail` 앞500·뒤500, 관련 `report_path`/`log_path`
+   - 안전 규칙: `# lane: side`, `# route: claude`, **무한루프 방지(`auto_diag_sent` 플래그로 항목당 최대 1회만!)**
+   - 금지: 자동 재실행 시 기존 보호 글·영상 건드리기 / `hard_rule_guard` 우회 금지!
+   - 정말 로그인 만료·삭제된 글 등 **사람이 개입해야 하는 건만** 최종 1줄 알림!
+2) 단위 테스트(`tests/test_approved_publish.py` 또는 `tests/test_tg_channel_buttons.py`)에:
+   - 실패 시 진단 작업 1건 생성 확인
+   - 같은 `item_id` 2회 실패 시 중복 생성 차단 확인
+   - 성공(`rc == 0`) 시 미생성 확인
+3) `hard_rule_guard` 우회 금지! 결과 **3줄 이내** (`구현 위치 / 테스트 통과 수 / 재기동 여부`).
