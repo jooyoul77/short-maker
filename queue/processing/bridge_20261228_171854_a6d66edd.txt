@@ -1,0 +1,23 @@
+# route: claude
+# lane: side
+# title: 가습기 최종 v5 — 뮤즈 구성안+검수 사진+표시등 카드+TG 발송
+
+# route: claude
+# title: 가습기 최종 v5 — 뮤즈 구성안 + 손/물컵 없는 정적 리얼 사진(직접 열람 검수) + 표시등 HTML 카드 + 단일 HTML TG 발송
+# nonce: 20261228-1719-humidifier-v5-muse-final
+(무음 처리: 실패 rc!=0만 알림. 외부 업로드는 절대 금지! ComfyUI 실행 시 gpu_lock 확인!)
+주열님 선택: **"물컵·손 빼고 뮤즈 구성안대로 최종 v5(정적 리얼 사진 + 표시등 비교 카드 + 내돈내산/체험단 구분) 만들기"**
+
+1. **`docs/scripts/muse_humidifier_layout_20261228.md` + `docs/research/coupang_humidifier_reviews_20261228.json`** 기반으로 `docs/blog_drafts/20261228_naver_humidifier_natural_v5.md` 작성:
+   - 섹션 순서: 제목 → 도입 → 제품 기본 정보(`한경희생활과학 HA-HD2500`, 쿠팡 ID `9738488080`, 리뷰 146건) → **내돈내산 반복 장점 3건** → **체험단 후기 구분 2건** → 확인 항목 → 구매 전 체크 → 쿠팡파트너스 안내!
+   - **과장·근거 없는 비교표·순위("제일 먼저 꼽은" 등) 0건!** 부정·AI티 면책 문구 0건!
+   - `free_chain` 우선 활용해 초안 작성 후 클로 팩트 감리!
+2. **이미지 5장 구성 (손·유리컵·붓는 물줄기 절대 금지!):**
+   - ① 협탁 위 무드등 가습기 (`scene1_night_mist.png` 재활용)
+   - ② 아이 방 책상/협탁 위 깔끔한 화이트 4L 가습기 정적 컷 (`ComfyUI flux-schnell` + 스마트폰 리얼 필터)
+   - ③ 싱크대 위 가습기 통 + 작은 세척솔 정적 놓임 컷 (`ComfyUI flux-schnell` + 스마트폰 리얼 필터)
+   - ④ 깔끔한 무지 화이트 가습기 다이얼/조작부 클로즈업 (`ComfyUI` — 깨진 영어 텍스트 없게!)
+   - ⑤ **파랑(초음파) · 빨강(복합식) 표시등 & 무드등(변색→정지→꺼짐) 비교 카드**: **`HTML/CSS → 2x PNG` 캡처** (에디토리얼 크림 톤, 깨진 글씨 0%!)
+   - **필수 눈 검수:** 생성한 PNG 전부를 반드시 **직접 열어 확인**하고, 손/물컵/글씨 깨짐/이질감이 보이면 최대 1회 재생성(그래도 어색하면 해당 사진 제외)!
+3. 모든 최종 이미지를 **base64 내장한 단일 `.html`(`D:\shorts_preview\20261228_humidifier_v5_final.html`)** 생성 → `scripts/send_preview_tg.py`로 **`TG_TOPIC_PREVIEW`** 발송 (`ok=True` 확인)!
+4. 보고 시 `free_chain 사용:` 1줄 + **직접 열어 검수한 사진별 결과 1줄** 포함!
