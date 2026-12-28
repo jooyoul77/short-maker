@@ -39348,19 +39348,46 @@
     "qk_16599f9ff5481db4": {
       "name": "bridge_20261229_071206_2aac343c.txt",
       "kind": "task",
+      "state": "done",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-29 07:12:10",
+      "updated_at": "2026-12-29 07:20:50",
+      "pending_since": "2026-12-29 07:12:10",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": {
+        "rc": 0,
+        "seconds": 519,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261229-071210_claude_task_bridge_20261229_071206_2aac343c_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-29 07:20:50"
+      },
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_a67f9267ad11f0d8": {
+      "name": "bridge_20261229_072124_6d3182eb.txt",
+      "kind": "task",
       "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": {
-        "owner": "joo:1776:2026-12-29T06:34:57",
-        "pid": 1776,
-        "acquired_at": "2026-12-29 07:12:10",
-        "expires_at": "2026-12-29 07:22:10",
-        "renewed_at": "2026-12-29 07:12:10"
+        "owner": "joo:22828:2026-12-29T07:21:31",
+        "pid": 22828,
+        "acquired_at": "2026-12-29 07:21:38",
+        "expires_at": "2026-12-29 07:31:38",
+        "renewed_at": "2026-12-29 07:21:38"
       },
-      "created_at": "2026-12-29 07:12:10",
-      "updated_at": "2026-12-29 07:12:10",
-      "pending_since": "2026-12-29 07:12:10",
+      "created_at": "2026-12-29 07:21:31",
+      "updated_at": "2026-12-29 07:21:38",
+      "pending_since": "2026-12-29 07:21:31",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
@@ -39370,7 +39397,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-29 06:45:08"
+    "last_success_at": "2026-12-29 07:20:50"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
