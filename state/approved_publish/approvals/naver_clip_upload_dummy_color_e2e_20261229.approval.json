@@ -2,9 +2,9 @@
  "schema": "approval_v1",
  "id": "naver_clip_upload_dummy_color_e2e_20261229",
  "owner": "ohjooyoul",
- "approved_at": "2026-12-29T06:42:18",
+ "approved_at": "2026-12-29T06:44:42",
  "ttl_hours": 24,
- "entry_digest": "e6be00e804e5593c7dd6ab599dc75d8c8e27ae04de2a3f183b434d8c1b77448f",
- "approval_sha256": "379eea896196112f0ca13953ff9f90f66448e93c6ca74da8b9296e97bf082857",
+ "entry_digest": "43f42c50186b548419c6563ef8b4e42a540fbcd61172541b4d16f8280af88bc2",
+ "approval_sha256": "470a21e7d23689453d869eb60b5b2d97b9d4fd0ce415a0ab267b192fd696cbd0",
  "via": "auto_test"
 }

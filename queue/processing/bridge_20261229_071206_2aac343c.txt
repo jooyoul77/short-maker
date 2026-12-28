@@ -1,0 +1,30 @@
+# route: claude
+# lane: side
+# title: 잔여 5개 올클리어: API 연결·커밋·삭제필드·3145242·스케줄
+
+# route: claude
+# title: [잔여 올클리어] 실행기 공식 API 연결 + 미커밋 정리 + target_mode + 클립 3145242 정리 + 06:50/07:00 점검
+# nonce: 20261229-0712-clear-all-remaining-5
+# notify: pickle
+(기존 공개 글·영상 절대 건드리지 말 것! `token.json`/`client_secret.json` 내용 출력 금지! `hard_rule_guard` 무단 해제 금지!)
+
+주열님 지시: 방금 정직 보고에서 남은 항목 중 클로가 바로 끝낼 수 있는 **5가지를 전부 마무리**한다.
+
+## 작업 목록
+1. **[#2] `approved_publish` 실행기 공식 API 연결 (Blogger 우선 + YouTube `오늘의 리빙픽` 옵션):**
+   - `tools/google_official_api.py`를 `exec_blogger`에서 기본 경로로 우선 사용 (`token.json` 있고 정상일 때 `9.27초` API 직통, 없거나 `needs_oauth`면 기존 Playwright 폴백).
+   - YouTube(`오늘의 리빙픽`)도 `token.json` 있으면 API 경로 래퍼 연결 (단, `숫자로 읽는 세상` 등 다른 채널은 기존 Playwright 유지).
+2. **[#3] 미커밋 코드 정리 (`6397b035`·`48c09d86`·`e15991a7`):**
+   - 작업 트리 `git status` 확인 → 안전한 코드·테스트만 커밋·푸시 (훅에 막히는 항목은 우회하지 말고 정직히 목록만 보고).
+3. **[#5] 삭제 큐 `target_mode`/`target_visibility` 자동 채우기:**
+   - `[TEST]` draft/private 삭제 요청 시 `current.json` 등에서 `target_mode`/`target_visibility`를 자동 채워 `is_safe_auto_test`가 정상 판정하게 연결 (단, `live`/공개 글·영상 삭제는 무조건 1탭 컨펌 철벽 유지!).
+4. **[#6] 테스트 찌꺼기 정리:**
+   - 네이버 클립 임시저장 **`3145242`** (`[TEST] 20261229 컬러 E2E`)를 안전하게 삭제해 잔존 `0건` 확인!
+5. **[#7] 오늘 아침 자동 스케줄 실측 확인:**
+   - `06:50` 로그인 사전 점검(`shorts-login-preflight-0650`) 로그/결과 1줄
+   - `07:00` 포인트(`shorts-daily-points-0700`) 로그/결과 1줄
+
+## 완료 기준
+- 관련 단위 테스트 전체 통과
+- 브리지 재기동 필요 시 `shorts-telegram-bridge` 재기동 + `bridge_version.py OK` 확인
+- **항목별 `✅ 완료 / ⚠️ 차단` 표 1개** + `free_chain 사용:` 1줄 간결 보고.

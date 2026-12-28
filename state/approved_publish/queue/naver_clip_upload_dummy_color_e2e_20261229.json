@@ -8,15 +8,15 @@
  "title": "[TEST] 20261229 컬러 E2E",
  "spec": {
   "description": "[TEST] 컬러 더미 E2E 임시저장 확인용입니다 #테스트 #컬러E2E",
-  "category1": "생활/건강",
-  "category2": "생활용품",
+  "category1": "리빙, 홈",
+  "category2": "리빙, 홈",
   "title": "[TEST] 20261229 컬러 E2E",
   "video": "D:\\shorts-maker\\state\\approved_publish\\test_assets\\dummy_color_e2e_20261229.mp4"
  },
  "qa": {
   "qa_pass": true,
   "problems": [],
-  "checked_at": "2026-12-29T06:42:18"
+  "checked_at": "2026-12-29T06:44:42"
  },
- "enqueued_at": "2026-12-29T06:42:18"
+ "enqueued_at": "2026-12-29T06:44:42"
 }

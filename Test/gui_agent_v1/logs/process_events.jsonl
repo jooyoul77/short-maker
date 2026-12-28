@@ -295,3 +295,12 @@
 {"ts": "2026-12-28T18:05:25", "domain": "gui_infra", "event": "step_ok", "skill": "login_coupang_partners", "step": 4, "op": "sleep", "result": {}}
 {"ts": "2026-12-28T18:05:27", "domain": "gui_infra", "event": "step_ok", "skill": "login_coupang_partners", "step": 5, "op": "sleep", "result": {}}
 {"ts": "2026-12-28T18:05:27", "domain": "gui_infra", "event": "skill_end", "skill": "login_coupang_partners", "ok": false, "sec": 11.9, "skipped": ["login_click"], "tokens": 0}
+{"ts": "2026-12-29T06:50:22", "domain": "gui_infra", "event": "skill_start", "skill": "login_blogger", "backend": "bg", "params": {"url": "https://www.blogger.com/", "login_label": "로그인"}, "tokens": 0}
+{"ts": "2026-12-29T06:50:22", "domain": "gui_infra", "event": "step_ok", "skill": "login_blogger", "step": 0, "op": "open_url", "result": {}}
+{"ts": "2026-12-29T06:50:28", "domain": "gui_infra", "event": "step_ok", "skill": "login_blogger", "step": 1, "op": "wait_title", "result": {"title": "Blogger: 글 - Chrome"}}
+{"ts": "2026-12-29T06:50:28", "domain": "gui_infra", "event": "step_ok", "skill": "login_blogger", "step": 2, "op": "require_focus", "result": {"title": "Blogger: 글 - Chrome"}}
+{"ts": "2026-12-29T06:50:29", "domain": "gui_infra", "event": "step_fail", "skill": "login_blogger", "step": 3, "op": "bg_click", "error": "StepFailed: element not found: {'op': 'bg_click', 'title': 'Chrome', 'name': '로그인', 'site': 'login_click'}"}
+{"ts": "2026-12-29T06:50:29", "domain": "gui_infra", "event": "site_skipped", "skill": "login_blogger", "site": "login_click", "step": 3, "error": "StepFailed: element not found: {'op': 'bg_click', 'title': 'Chrome', 'name': '로그인', 'site': 'login_click'}", "notify": "TG_TOPIC_PUBLISH", "tokens": 0}
+{"ts": "2026-12-29T06:50:33", "domain": "gui_infra", "event": "step_ok", "skill": "login_blogger", "step": 4, "op": "sleep", "result": {}}
+{"ts": "2026-12-29T06:50:35", "domain": "gui_infra", "event": "step_ok", "skill": "login_blogger", "step": 5, "op": "sleep", "result": {}}
+{"ts": "2026-12-29T06:50:35", "domain": "gui_infra", "event": "skill_end", "skill": "login_blogger", "ok": false, "sec": 13.3, "skipped": ["login_click"], "tokens": 0}
