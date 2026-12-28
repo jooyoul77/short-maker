@@ -7,9 +7,9 @@ C = "http://127.0.0.1:8188"
 REAL = ("candid smartphone photo, shot on iPhone, natural window light, slightly uneven white balance, mild noise, "
         "everyday lived-in home, no people, no hands, no glass, no cup, no pouring water, no text, no letters, no logo")
 P = {
- "s2": "a clean white tabletop humidifier with a large translucent 4 liter water tank on a small wooden desk next to a child's bedroom bookshelf, soft daylight, " + REAL,
- "s3": "a white humidifier water tank and a small cleaning brush resting on the stainless steel kitchen sink counter beside the faucet, tidy, still, " + REAL,
- "s4": "close-up of the front control panel of a plain matte white humidifier with a single round dial knob and one small indicator light, blank unmarked surface, shallow depth of field, " + REAL,
+ "s2": "a clean white humidifier with a large clear water tank standing alone on an otherwise empty plain wooden desk in a child's room, only the humidifier on the desk, plain wall behind, soft daylight, " + REAL,
+ "s3": "a white humidifier water tank and a small plain wooden cleaning brush with a smooth blank handle lying on the stainless steel sink edge, nothing else, " + REAL,
+ "s4": "extreme close-up filling the whole frame with the matte white plastic front of a humidifier, one round dial knob and one tiny indicator light, blank unmarked surface, blurred plain background, " + REAL,
 }
 def run(key, seed, w=1152, h=864):
     wf = json.load(open(ROOT/"tools/flux_schnell_t2i_api.json", encoding="utf8"))
