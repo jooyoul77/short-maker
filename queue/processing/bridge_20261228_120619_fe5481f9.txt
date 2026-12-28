@@ -1,0 +1,15 @@
+# route: claude
+# lane: side
+# title: DV_ITEM 실제 메뉴 '삭제' 정확 매칭 수정
+
+# route: claude
+# title: youtube_uploader.py DV_ITEM 실제 menu_dump 기준 '삭제' 정확 매칭 수정 + 테스트
+# nonce: 20261228-1207-fix-dv-item-exact
+(무음 처리: 실패 rc!=0만 알림. 기존 공개 영상 절대 건드리지 말 것!)
+
+`rendered/deletevideo_vxvMpKM1fHw_report.json` (`12:01:43`) 실측 `menu_dump`:
+`오프라인 저장` / **`삭제`** / `광고` / `동영상 아이디어 브레인스토밍`
+
+1. `youtube_uploader.py` `DV_ITEM` 셀렉터가 위 드롭다운 메뉴 안의 **`삭제`** 항목을 정확히 찾도록 수정해 주세요 (`role="menuitem"` / `tp-yt-paper-item` 등 메뉴 컨테이너 범위 내 정확 텍스트 매칭 확인 — 이전 변형이 왜 `"삭제"`를 놓쳤는지도 원인 1줄 기록!).
+2. 단위 테스트 추가·PASS (CLAUDE.md 지휘관 규칙에 따라 가능하면 `free_chain` 활용 후 `free_chain 사용:` 1줄 기록!).
+3. 직접 삭제 실행은 하지 말고 코드 수정·테스트 PASS까지만 완료!
