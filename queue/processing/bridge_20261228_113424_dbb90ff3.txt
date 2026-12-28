@@ -1,0 +1,22 @@
+# route: claude
+# lane: side
+# title: 유튜브 DV_ITEM 셀렉터 자율 수정
+
+# route: claude
+# title: 유튜브 DV_ITEM 메뉴 셀렉터 수정 및 4채널 수정·정리 최종 자율 마무리
+# nonce: 20261228-1135-yt-dv-item-fix
+(무음 처리: 실패 rc!=0만 알림. 기존 공개 콘텐츠 절대 수정·삭제 금지!)
+
+주열님 지시: **"클로가 알아서 판단하고 가도록 해주세요."**
+
+방금 주열님이 직접 실행한 `--dry-run` 결과 두 건 모두 **통과**했습니다:
+- `--update-meta vxvMpKM1fHw` -> `ok: true`, `before_title: "[TEST] 20261228 FULL E2E"`
+- `--set-visibility vxvMpKM1fHw --to private` -> `ok: true`, `before: "비공개"`
+
+그리고 `auto_diag_youtube_delete_vxvMpKM1fHw`가 찾아낸 유일한 실패 지점:
+- `youtube_uploader.py:2190-2202` `DV_ITEM` ("영구 삭제" 메뉴 항목) 셀렉터 불일치.
+
+목표 (클로 자율 판단 완결):
+1. `vxvMpKM1fHw` Studio 메뉴(`⋮`) 구조를 실제 삭제 클릭 없이 읽기 전용으로 덤프하거나, `youtube_uploader.py` 권한에 막히면 **주열님이 PC PowerShell에서 실행할 딱 1줄짜리 메뉴 덤프 명령어**만 출력해 주세요.
+2. DOM을 직접 확인 가능하다면 `DV_ITEM` 수정 + 단위 테스트 PASS까지 완료하세요.
+3. 기존 공개 영상(`XCnKt1Sc3Ek` 등) 및 블로그 글(`224532948963`, `224531945507`)은 절대 건드리지 마세요!
