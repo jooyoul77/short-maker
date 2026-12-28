@@ -583,14 +583,29 @@ def read_contents(page, rep: dict, tag: str) -> dict:
     """클립 스튜디오 콘텐츠 목록의 텍스트 줄을 읽는다(제목만). 목록 링크를 못 찾으면 reason 기록. 실패해도 진행."""
     res: dict = {"lines": None, "reason": None}
     try:
-        page.goto(STUDIO_URL, wait_until="domcontentloaded", timeout=30000)
+        try:
+            page.goto(STUDIO_URL, wait_until="domcontentloaded", timeout=30000)
+        except Exception as e:  # noqa: BLE001
+            # 실측 2026-12-28: draft 페이지에서 루트로 가면 사이트 리다이렉트가 먼저 끊어 ERR_ABORTED — 도착 URL 이 스튜디오면 계속
+            if "ERR_ABORTED" not in str(e):
+                raise
+            page.wait_for_timeout(2500)
+            if STUDIO_URL not in page.url:
+                raise
         page.wait_for_timeout(2000)
         href = page.evaluate("""() => { const a = [...document.querySelectorAll('a[href]')]
             .find(x => x.pathname === '/web/contents'); return a ? a.href.split('?')[0] : null; }""")
         if not href:
             res["reason"] = "목록 링크를 못 찾음"
             return res
-        page.goto(href, wait_until="domcontentloaded", timeout=30000)
+        try:
+            page.goto(href, wait_until="domcontentloaded", timeout=30000)
+        except Exception as e:  # noqa: BLE001
+            if "ERR_ABORTED" not in str(e):
+                raise
+            page.wait_for_timeout(2500)
+            if "/web/contents" not in page.url:
+                page.goto(href, wait_until="domcontentloaded", timeout=30000)
         page.wait_for_timeout(3000)
         res["path"] = href.replace(STUDIO_URL, "")
         res["lines"] = page.evaluate("""() => ((document.querySelector('main') || document.body).innerText || '')

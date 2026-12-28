@@ -1,0 +1,13 @@
+# route: claude
+# lane: side
+# title: 279160ea 남은 변경분·스샷 현황 확인
+
+# route: claude
+# notify: pickle
+# title: 279160ea(50턴 초과) 직후 남은 변경분·단계별 스샷 현황 확인
+# nonce: 20261228-1221-check-279160ea-progress
+(읽기 전용! 파일 수정·실행 금지! 최대 5줄!)
+방금 `279160ea`가 `turns=51/50`으로 종료됐습니다.
+1. `git status --short` (최근 수정된 파일만 5줄 이내)
+2. `rendered/steps/`에 생성된 스샷 파일 목록(있다면)
+3. 3채널(구글블로거 · 네이버블로그 · 네이버클립) 중 이미 끝난 것 / 남은 것 각각 1줄!
