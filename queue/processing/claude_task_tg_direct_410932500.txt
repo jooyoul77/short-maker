@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 1174
+# resume_session: pickle_claude
+# title: 좋습니다 . 각 요소별 발행.취소. 수정 기능을살리면서 사용자 요청컨펌만
+
+좋습니다 . 각 요소별 발행.취소. 수정 기능을살리면서 사용자 요청컨펌만 확인된다면   모든기능을 포기하겠습니다.
