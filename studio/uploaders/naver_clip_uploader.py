@@ -1129,7 +1129,9 @@ def run_with_page(fn, *, profile=None, headless: bool = True) -> dict:
         try:
             ctx, _ = nbp.launch(pw, prof, headless)
             page = ctx.pages[0] if ctx.pages else ctx.new_page()
-            page.on("dialog", lambda d: d.dismiss())   # 예기치 않은 브라우저 대화상자는 승인하지 않는다
+            # 예기치 않은 브라우저 대화상자는 승인하지 않는다. 단 beforeunload(초안 화면 이탈 확인)는 승인 —
+            # 거절하면 draft 화면에서 목록 이동이 막혀 삭제가 list_unreadable 로 실패한다(실측 2026-12-28).
+            page.on("dialog", lambda d: d.accept() if d.type == "beforeunload" else d.dismiss())
             return fn(page)
         except (nbp.NeedsLogin, Blocked):
             return {"ok": False, "status": "needs_login"}

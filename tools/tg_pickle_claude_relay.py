@@ -23,7 +23,7 @@ def _thread_id(tn_mod=tn) -> Optional[int]:
     return None
 
 
-def _clean(text: str, limit: int = 1000) -> str:
+def _clean(text: str, limit: Optional[int] = 1000) -> str:
     if not isinstance(text, str):
         try:
             text = str(text)
@@ -39,7 +39,7 @@ def _clean(text: str, limit: int = 1000) -> str:
         text = re.sub(r'(?i)\b(token|secret|password|api[_-]?key)\s*[=:]\s*\S+', r'\1=[MASKED]', text)
 
         text = re.sub(r'\s+', ' ', text).strip()
-        if len(text) > limit:
+        if limit is not None and len(text) > limit:
             text = text[:limit] + '…'
     except Exception:
         pass
@@ -47,7 +47,7 @@ def _clean(text: str, limit: int = 1000) -> str:
     return text
 
 
-def key_lines(text: str, max_lines: int, width: int = 120) -> str:
+def key_lines(text: str, max_lines: Optional[int] = None, width: Optional[int] = None) -> str:
     if not isinstance(text, str):
         try:
             text = str(text)
@@ -66,7 +66,7 @@ def key_lines(text: str, max_lines: int, width: int = 120) -> str:
             if cleaned_line:
                 collected.append(cleaned_line)
                 count += 1
-                if count >= max_lines:
+                if max_lines is not None and count >= max_lines:
                     break
     except Exception:
         pass
@@ -81,7 +81,7 @@ def format_enqueue(title: str, body: str) -> str:
         safe_title = "No Title"
 
     try:
-        kl = key_lines(body, 2)
+        kl = key_lines(body)
         body_part = f"\n{kl}" if kl else ""
     except Exception:
         body_part = ""
@@ -109,12 +109,35 @@ def format_done(label: str, rc: any, elapsed: float, out_text: str) -> str:
         sec = 0
 
     try:
-        kl = key_lines(out_text, 4)
+        kl = key_lines(out_text)
         out_part = f"\n{kl}" if kl else ""
     except Exception:
         out_part = ""
 
     return f"🛠️ [클로 → 피클] {safe_label} ({status}, {sec}s){out_part}"
+
+
+TG_LIMIT = 3900
+
+
+def split_message(text: str, limit: int = TG_LIMIT) -> list:
+    """텔레그램 1메시지 한도를 넘으면 줄 경계 우선으로 분할."""
+    chunks, cur = [], ""
+    for line in text.split("\n"):
+        while len(line) > limit:
+            if cur:
+                chunks.append(cur)
+                cur = ""
+            chunks.append(line[:limit])
+            line = line[limit:]
+        if cur and len(cur) + 1 + len(line) > limit:
+            chunks.append(cur)
+            cur = line
+        else:
+            cur = f"{cur}\n{line}" if cur else line
+    if cur:
+        chunks.append(cur)
+    return chunks
 
 
 def relay(text: str, sender: Optional[Callable[[str, int], bool]] = None) -> bool:
@@ -127,8 +150,10 @@ def relay(text: str, sender: Optional[Callable[[str, int], bool]] = None) -> boo
             return False
 
         send_func = sender if sender is not None else tn.send_text
-        result = send_func(text, thread_id=tid)
-        return bool(result)
+        ok = True
+        for chunk in split_message(text):
+            ok = bool(send_func(chunk, thread_id=tid)) and ok
+        return ok
     except Exception:
         return False
 
