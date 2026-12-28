@@ -115,6 +115,7 @@ def youtube_delete(video_id: str, current_title: str, confirm_title: str, state:
         from youtube_uploader import delete_guard as guard  # noqa: PLC0415
     if state is None:
         return _blocked("state 미확인 — 삭제 차단")
+    state = {"private": "비공개", "unlisted": "일부 공개", "public": "공개"}.get(state, state)  # API 영문 privacyStatus → guard 한글
     why = guard(current_title, confirm_title, state)
     if why:
         return _blocked(why)

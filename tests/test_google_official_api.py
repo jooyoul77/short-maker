@@ -54,6 +54,9 @@ def test_youtube_delete_guard_blocks_public_and_mismatch():
     assert s.log == []
     assert g.youtube_delete("v", "A", "A", "비공개", service=s)["status"] == "deleted"
     assert s.log == ["videos.delete"]
+    s2 = _Svc()  # API 영문 privacyStatus 도 같은 가드로 환산된다(private 만 통과)
+    assert g.youtube_delete("v", "A", "A", "public", service=s2)["status"] == "blocked"
+    assert g.youtube_delete("v", "A", "A", "private", service=s2)["status"] == "deleted"
 
 
 def test_youtube_update_and_upload_private_default():

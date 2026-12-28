@@ -1030,6 +1030,20 @@ def confirm_public_row(page, title: str, rep: dict) -> bool:
         return /공개/.test(r.innerText || '') && !/초안/.test(r.innerText || ''); })""", title))
 
 
+def read_public_url(page, title: str, rep: dict) -> str | None:
+    """목록의 '공개' 행 → 수정 화면을 열어 naver.me 링크만 읽고 저장 없이 나온다(실측 2026-12-29: 수정 화면에 링크 표시)."""
+    js = _ROW_JS.replace("!/초안/.test(e.innerText || '')", "!/공개/.test(e.innerText || '') || /초안/.test(e.innerText || '')")
+    if page.evaluate(js, title) != "ok" or not _open_row_menu(page) or not _click_menu_item(page, "수정"):
+        return None
+    page.wait_for_timeout(2500)
+    url = extract_public_url(page, timeout=10.0) if "/web/clip/" in page.url else None
+    try:
+        page.goto(STUDIO_URL, wait_until="domcontentloaded", timeout=30000)   # 수정 화면은 저장 없이 이탈
+    except Exception:  # noqa: BLE001
+        pass
+    return url
+
+
 def update_public_test_clip(page, confirm_title: str, new_description: str) -> dict:
     """공개된 `[TEST]` 더미 클립의 설명(=목록 제목)만 고쳐 다시 `등록` 한다. 같은 제목 '공개' 행이 1개이고
     수정 화면의 설명 첫 줄이 confirm_title 과 정확히 같을 때만. 새 설명도 `[TEST]` 로 시작해야 한다."""
@@ -1326,8 +1340,11 @@ def review_flow(page, spec: dict, payload: dict, budget: Budget, rep: dict, step
     if url:
         return True
     # 실측 2026-12-29: 등록 후 대시보드로 이동하고 naver.me 링크가 없다 → 콘텐츠 목록의 '공개' 행으로 등록 성공을 확인
-    row = confirm_public_row(page, _first_line(payload.get("clip_text") or spec.get("description") or ""), rep)
-    step("public_row", (row, {"title": _first_line(payload.get("clip_text") or "")}))
+    title = _first_line(payload.get("clip_text") or spec.get("description") or "")
+    row = confirm_public_row(page, title, rep)
+    step("public_row", (row, {"title": title}))
+    if row:
+        rep["public_url"] = read_public_url(page, title, rep)   # 못 읽어도 등록 성공은 유지(url=None)
     return row
 
 

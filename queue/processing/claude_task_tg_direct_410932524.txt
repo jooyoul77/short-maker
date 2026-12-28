@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: 발행. 삭제. 수정 부분이 모두같은 프로세스를 타는가?
+
+발행. 삭제. 수정 부분이 모두같은 프로세스를 타는가?
