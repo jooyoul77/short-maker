@@ -22,3 +22,4 @@
 {"id": "naver_clip_delete_123456", "cause": "failed", "screenshot": null, "at": "2026-12-29T05:52:52"}
 {"id": "youtube_delete_abcdefghijk", "cause": "공개 상태", "screenshot": null, "at": "2026-12-29T05:52:52"}
 {"id": "naver_clip_update_123456", "cause": "failed", "screenshot": null, "at": "2026-12-29T05:52:52"}
+{"id": "naver_clip_upload_dummy_e2e_20261229_r2", "cause": "[06:38:57] 리포트 저장: D:\\shorts-maker\\rendered\\naver_clip_upload_report.json", "screenshot": "D:\\shorts-maker\\state\\approved_publish\\failure_shots\\fail_20261229_063857_674947.png", "at": "2026-12-29T06:38:57"}

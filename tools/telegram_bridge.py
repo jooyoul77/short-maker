@@ -124,7 +124,7 @@ def handle_update(upd: dict, owner_chat: str, reply, save=save_order, status=ts.
     """update 1건 처리. 반환: 'ignored'|'status'|'saved'|'error'|'skip'."""
     if upd.get("callback_query"):  # 승인/긴급배포/보류 버튼 — 본인 확인은 tpa 가 엄격 검증
         if bv.code_hash() != LOADED_HASH:  # 옛 코드로 버튼 실행하면 터진다 → 실행 안 함
-            reply("⚠️ 코드 갱신됨 — 브리지 재기동 필요(버튼 실행 안 함)")
+            reply("⚠️ 코드 갱신됨 — 브리지 자동 재기동 중(버튼은 재기동 후 다시 눌러 주세요)")
             return "stale"
         users = tr.owner_users(tn._read_env() | dict(os.environ))
         return tpa.handle_callback(upd["callback_query"], owner_chat, users)
@@ -288,6 +288,41 @@ def note_duplicate(path: Path | None = None) -> None:
         pass
 
 
+RESTART_COOLDOWN = 60.0
+RESTART_MAX = 2
+RESTART_STATE = ROOT / "state" / "bridge_restart.json"
+
+
+def should_self_restart(loaded: str, disk: str, state_path: Path = RESTART_STATE, now: float | None = None) -> bool:
+    """해시 불일치 + 쿨다운 60초 + 같은 디스크 해시 기준 최대 2회 가드. 허용 시 기록 후 True."""
+    if loaded == disk:
+        return False
+    now = time.time() if now is None else now
+    try:
+        st = json.loads(state_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        st = {}
+    if st.get("disk") != disk:
+        st = {"disk": disk, "count": 0, "last": 0.0}
+    if st["count"] >= RESTART_MAX or now - float(st.get("last", 0)) < RESTART_COOLDOWN:
+        return False
+    st["count"] += 1
+    st["last"] = now
+    try:
+        state_path.parent.mkdir(parents=True, exist_ok=True)
+        state_path.write_text(json.dumps(st), encoding="utf-8")
+    except OSError:
+        pass
+    return True
+
+
+def spawn_self() -> None:
+    flags = 0x00000008 | 0x00000200 if os.name == "nt" else 0  # DETACHED_PROCESS|NEW_PROCESS_GROUP
+    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "run"], cwd=str(ROOT),
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     creationflags=flags)
+
+
 def run_forever() -> int:
     tok, owner = read_creds()
     if not tok or not owner:
@@ -304,6 +339,11 @@ def run_forever() -> int:
             poll_once(tok, owner)
             conflicts = 0
             notify_new_orders()
+            if should_self_restart(LOADED_HASH, bv.code_hash()):  # 유휴(poll 직후) 자가 재기동
+                print("코드 해시 불일치 — 자동 재기동")
+                lock.close()
+                spawn_self()
+                return 0
         except urllib.error.HTTPError as e:
             if e.code == 409:  # 다른 곳이 getUpdates 사용 중
                 conflicts += 1

@@ -64,6 +64,32 @@ def is_test_dummy(video, title, visibility) -> bool:
 def entry_is_test_dummy(entry: dict) -> bool:
     return bool(entry.get("test_dummy")) and entry.get("kind") == "econ_youtube" and is_test_dummy(
         entry.get("video"), entry.get("title"), entry.get("visibility_first"))
+AUTO_TEST_PREFIX = "[TEST]"
+AUTO_TEST_DELETE_KINDS = ("naver_blog_delete", "blogger_delete", "naver_clip_delete")
+
+
+def is_safe_auto_test(entry: dict) -> bool:
+    """[TEST] 제목 + (draft | private) 인 항목만 무클릭 자동 실행 허용(주열님 2026-12-29). 그 외는 전부 False(1탭 유지).
+    블로그·블로거·클립 업로드: mode=="draft" / 유튜브: 더미 private(entry_is_test_dummy) /
+    삭제: 대상이 [TEST] 제목이며 target_mode=="draft" 또는 target_visibility=="private" 로 명시된 경우만."""
+    try:
+        kind = entry.get("kind")
+        if kind in AUTO_TEST_DELETE_KINDS:
+            return bool(str(entry.get("expected_title") or "").startswith(AUTO_TEST_PREFIX)
+                        and (entry.get("target_mode") == "draft" or entry.get("target_visibility") == "private"))
+        titles = [entry.get("title"), (entry.get("spec") or {}).get("title")]
+        if not str(titles[0] or "").startswith(AUTO_TEST_PREFIX) or any(
+                t is not None and not str(t).startswith(AUTO_TEST_PREFIX) for t in titles):
+            return False
+        if kind in ("blogger", "naver_blog", "naver_clip_upload"):
+            return entry.get("mode") == "draft"
+        if kind == "econ_youtube":
+            return entry.get("visibility_first") == "private" and entry_is_test_dummy(entry)
+    except (AttributeError, TypeError):
+        pass
+    return False
+
+
 ALLOWED_OWNERS = ("ohjooyoul", "주열")
 TTL_HOURS = 24
 PUBLIC_DELAY_H = 1
@@ -1026,6 +1052,16 @@ def approve_tg(entry: dict, tg_user_id, owner_ids, *, approvals_dir: Path | None
     return rec
 
 
+def approve_auto_test(entry: dict, *, approvals_dir: Path | None = None, at: datetime | None = None) -> dict:
+    """is_safe_auto_test 통과 항목에만 승인 파일을 쓴다(verify 는 TTL·다이제스트·QA 를 그대로 검사)."""
+    if not is_safe_auto_test(entry):
+        raise PermissionError("자동 승인 불가: [TEST]+draft/private 항목이 아님")
+    rec = write_approval(entry, ALLOWED_OWNERS[0], approvals_dir=approvals_dir, at=at)
+    rec = {**rec, "via": "auto_test"}
+    write_json(approval_path(entry["id"], approvals_dir), rec)
+    return rec
+
+
 def cmd_run(args) -> int:
     entries = load_entries(args.id)
     if not entries:
@@ -1045,6 +1081,8 @@ def cmd_run(args) -> int:
         if rec.get("stage") in ("unlisted_done", "private_done", "public_done", "published", "synced", "verified", "deleted"):
             print(f"{e['id']}: 이미 처리됨({rec['stage']})")
             continue
+        if getattr(args, "auto_safe", False) and is_safe_auto_test(e) and verify(e):
+            approve_auto_test(e)
         why = verify(e)
         if why:
             print(f"{e['id']}: 거부 — " + " / ".join(why))
@@ -1145,6 +1183,7 @@ def main(argv=None) -> int:
     r.add_argument("--id")
     r.add_argument("--dry-run", action="store_true", help="(기본) 계획만")
     r.add_argument("--execute", action="store_true", help="실제 발행")
+    r.add_argument("--auto-safe", action="store_true", help="[TEST]+draft/private 항목만 무클릭 자동 승인 후 실행")
     r.add_argument("--due", action="store_true", help="1시간 경과한 econ 영상 공개 전환")
     r.set_defaults(fn=cmd_run)
     sub.add_parser("list").set_defaults(fn=cmd_list)

@@ -111,3 +111,14 @@ def test_warroom_pickle_mention(monkeypatch):
     assert direct == [("warroom", "상태 알려줘", 4)] and not wr
     msg["text"] = "오늘 주제 토론"
     assert b.handle_topic(msg, "-1", tmap={"166": "warroom"}, **kw) == "warroom" and wr
+
+
+def test_self_restart_guard(tmp_path):
+    from tools import telegram_bridge as b
+    st = tmp_path / "r.json"
+    assert b.should_self_restart("a", "a", st, 1000) is False
+    assert b.should_self_restart("a", "b", st, 1000) is True
+    assert b.should_self_restart("a", "b", st, 1030) is False  # 쿨다운
+    assert b.should_self_restart("a", "b", st, 1100) is True
+    assert b.should_self_restart("a", "b", st, 1300) is False  # 최대 2회
+    assert b.should_self_restart("a", "c", st, 1301) is True   # 새 디스크 해시는 리셋
