@@ -40384,19 +40384,46 @@
     "qk_888d35aacd748c90": {
       "name": "claude_task_tg_direct_410932538.txt",
       "kind": "task",
+      "state": "done",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-29 08:48:59",
+      "updated_at": "2026-12-29 08:50:39",
+      "pending_since": "2026-12-29 08:48:59",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": {
+        "rc": 0,
+        "seconds": 99,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261229-084900_claude_task_tg_direct_410932538_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-29 08:50:39"
+      },
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_1f5ad8c9260173ca": {
+      "name": "claude_task_auto_diag_blogger_delete_2180946524880148733_d1.txt",
+      "kind": "task",
       "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": {
         "owner": "joo:22828:2026-12-29T07:21:31",
         "pid": 22828,
-        "acquired_at": "2026-12-29 08:48:59",
-        "expires_at": "2026-12-29 08:58:59",
-        "renewed_at": "2026-12-29 08:48:59"
+        "acquired_at": "2026-12-29 08:51:35",
+        "expires_at": "2026-12-29 09:01:35",
+        "renewed_at": "2026-12-29 08:51:35"
       },
-      "created_at": "2026-12-29 08:48:59",
-      "updated_at": "2026-12-29 08:48:59",
-      "pending_since": "2026-12-29 08:48:59",
+      "created_at": "2026-12-29 08:51:35",
+      "updated_at": "2026-12-29 08:51:35",
+      "pending_since": "2026-12-29 08:51:35",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
@@ -40406,7 +40433,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-29 08:46:41"
+    "last_success_at": "2026-12-29 08:50:39"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",

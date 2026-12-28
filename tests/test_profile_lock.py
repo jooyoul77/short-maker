@@ -21,3 +21,14 @@ def test_lock_blocks_other_owner_and_reclaims_stale(tmp_path, monkeypatch):
     assert p.exists()              # 아직 한 번 더 잡고 있음
     pl.release(path=p)
     assert not p.exists()
+
+
+def test_context_manager_releases(monkeypatch, tmp_path):
+    p = tmp_path / "c.lock"
+    monkeypatch.setattr(pl, "_held", 0)
+    monkeypatch.setattr(pl, "LOCK", p)
+    monkeypatch.setattr(pl.acquire, "__kwdefaults__", {"path": p, "poll_s": 2.0})
+    monkeypatch.setattr(pl.release, "__kwdefaults__", {"path": p})
+    with pl.profile_lock(1):
+        assert p.exists()
+    assert not p.exists()

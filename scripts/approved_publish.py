@@ -1113,6 +1113,28 @@ def _post_id_of(url: str) -> str:
     return ""
 
 
+def _blogger_blog_id() -> str:
+    from blog_auto import config
+    return str(config.BLOGGER_ID)
+
+
+def _blogger_post_id_by_title(title, search=None) -> str:
+    """제목이 정확히 같은 글이 1개일 때만 그 ID. 0개·중복이면 빈 문자열(잘못된 글을 삭제 대상으로 기록하지 않는다)."""
+    if not title:
+        return ""
+    try:
+        if search is None:
+            from tools import google_official_api as g
+            svc, st = g._svc("blogger", None)
+            if st:
+                return ""
+            search = lambda q: svc.posts().search(blogId=_blogger_blog_id(), q=q).execute().get("items", [])  # noqa: E731
+        hits = [p for p in search(title) if str(p.get("title", "")).strip() == str(title).strip()]
+        return str(hits[0]["id"]) if len(hits) == 1 else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def record_after_upload(e: dict, out: dict, base=None) -> bool:
     """올리기 성공(stage 완료 + url)이면 해당 채널 current.json 을 live 로 기록(+target_mode/visibility).
     삭제 자동판정(is_safe_auto_test)이 current.json 의 target_mode 를 읽으므로 이 기록이 없으면 삭제가 막힌다.
@@ -1122,6 +1144,8 @@ def record_after_upload(e: dict, out: dict, base=None) -> bool:
     if not ch or out.get("stage") not in UPLOAD_OK_STAGES or not url:
         return False
     pid = e.get("post_id") or _post_id_of(url)
+    if e.get("kind") == "blogger" and (not pid or pid == _blogger_blog_id()):
+        pid = _blogger_post_id_by_title(e.get("title"))   # 화면 조작 경로는 글 목록 URL(블로그 ID)만 돌려준다 → 제목으로 실제 글 ID 확보
     if not pid:
         return False
     from tools import channel_current

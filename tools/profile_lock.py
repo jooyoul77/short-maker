@@ -82,3 +82,16 @@ def release(*, path: Path = LOCK) -> None:
             path.unlink()
         except OSError:
             pass
+
+
+from contextlib import contextmanager  # noqa: E402
+
+
+@contextmanager
+def profile_lock(timeout_s: float = 600.0):
+    """with profile_lock(): ... — 승인 큐 실행(exec_entry)이 같은 Chrome 프로필을 동시에 쓰지 않게 감싼다(재진입 가능)."""
+    acquire(timeout_s)
+    try:
+        yield
+    finally:
+        release()

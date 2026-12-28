@@ -45,3 +45,11 @@ def test_auto_safe_update_requires_test_draft():
     assert ap.is_safe_auto_test(base)
     assert not ap.is_safe_auto_test({**base, "expected_title": "실제 글"})
     assert not ap.is_safe_auto_test({**base, "target_mode": None})
+
+
+def test_blogger_post_id_by_title_exact_single_only():
+    from scripts import approved_publish as ap
+    items = [{"id": "1", "title": "[TEST] A"}, {"id": "2", "title": "[TEST] A 다른"}]
+    assert ap._blogger_post_id_by_title("[TEST] A", search=lambda q: items) == "1"
+    assert ap._blogger_post_id_by_title("[TEST] A", search=lambda q: items + [{"id": "3", "title": "[TEST] A"}]) == ""
+    assert ap._blogger_post_id_by_title("없는 제목", search=lambda q: items) == ""
