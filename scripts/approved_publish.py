@@ -65,7 +65,8 @@ def entry_is_test_dummy(entry: dict) -> bool:
     return bool(entry.get("test_dummy")) and entry.get("kind") == "econ_youtube" and is_test_dummy(
         entry.get("video"), entry.get("title"), entry.get("visibility_first"))
 AUTO_TEST_PREFIX = "[TEST]"
-AUTO_TEST_DELETE_KINDS = ("naver_blog_delete", "blogger_delete", "naver_clip_delete")
+AUTO_TEST_DELETE_KINDS = ("naver_blog_delete", "blogger_delete", "naver_clip_delete",
+                          "naver_clip_update", "blogger_update", "naver_blog_update")  # 수정도 [TEST]+draft 명시일 때만 자동
 
 
 def is_safe_auto_test(entry: dict) -> bool:

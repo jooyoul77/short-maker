@@ -37,3 +37,11 @@ def test_failed_or_no_url_or_no_slot_skipped(tmp_path):
     assert not ap.record_after_upload({"kind": "naver_blog"}, {"stage": "draft_saved"}, tmp_path)
     assert not ap.record_after_upload({"kind": "blogger", "mode": "draft"},
                                       {"stage": "draft_saved", "url": "https://a.com/x.html"}, tmp_path)
+
+
+def test_auto_safe_update_requires_test_draft():
+    from scripts import approved_publish as ap
+    base = {"kind": "naver_clip_update", "expected_title": "[TEST] x", "target_mode": "draft"}
+    assert ap.is_safe_auto_test(base)
+    assert not ap.is_safe_auto_test({**base, "expected_title": "실제 글"})
+    assert not ap.is_safe_auto_test({**base, "target_mode": None})

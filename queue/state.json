@@ -39485,8 +39485,8 @@
         "owner": "joo:22828:2026-12-29T07:21:31",
         "pid": 22828,
         "acquired_at": "2026-12-29 07:33:49",
-        "expires_at": "2026-12-29 07:44:33",
-        "renewed_at": "2026-12-29 07:34:33"
+        "expires_at": "2026-12-29 07:47:34",
+        "renewed_at": "2026-12-29 07:37:34"
       },
       "created_at": "2026-12-29 07:33:49",
       "updated_at": "2026-12-29 07:33:49",
@@ -39507,12 +39507,34 @@
         "owner": "joo:22828:2026-12-29T07:21:31",
         "pid": 22828,
         "acquired_at": "2026-12-29 07:35:07",
-        "expires_at": "2026-12-29 07:45:07",
-        "renewed_at": "2026-12-29 07:35:07"
+        "expires_at": "2026-12-29 07:47:34",
+        "renewed_at": "2026-12-29 07:37:34"
       },
       "created_at": "2026-12-29 07:35:07",
       "updated_at": "2026-12-29 07:35:07",
       "pending_since": "2026-12-29 07:35:07",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_1a36e94bdb7444e4": {
+      "name": "claude_task_auto_diag_naver_clip_delete_3146107_d1.txt",
+      "kind": "task",
+      "state": "processing",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": {
+        "owner": "joo:22828:2026-12-29T07:21:31",
+        "pid": 22828,
+        "acquired_at": "2026-12-29 07:38:31",
+        "expires_at": "2026-12-29 07:48:31",
+        "renewed_at": "2026-12-29 07:38:31"
+      },
+      "created_at": "2026-12-29 07:38:31",
+      "updated_at": "2026-12-29 07:38:31",
+      "pending_since": "2026-12-29 07:38:31",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
