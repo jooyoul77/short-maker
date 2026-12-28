@@ -39778,8 +39778,8 @@
         "owner": "joo:22828:2026-12-29T07:21:31",
         "pid": 22828,
         "acquired_at": "2026-12-29 07:57:30",
-        "expires_at": "2026-12-29 08:08:39",
-        "renewed_at": "2026-12-29 07:58:39"
+        "expires_at": "2026-12-29 08:10:40",
+        "renewed_at": "2026-12-29 08:00:40"
       },
       "created_at": "2026-12-29 07:57:30",
       "updated_at": "2026-12-29 07:57:30",
@@ -39793,19 +39793,45 @@
     "qk_489cd09dfa5eb932": {
       "name": "claude_task_tg_direct_410932513.txt",
       "kind": "task",
+      "state": "done",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-29 07:59:35",
+      "updated_at": "2026-12-29 07:59:49",
+      "pending_since": "2026-12-29 07:59:35",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": {
+        "rc": 0,
+        "seconds": 13,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261229-075936_claude_task_tg_direct_410932513_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-29 07:59:49"
+      },
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_720eea8fb32ffa9c": {
+      "name": "claude_task_tg_direct_410932514.txt",
+      "kind": "task",
       "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": {
         "owner": "joo:22828:2026-12-29T07:21:31",
         "pid": 22828,
-        "acquired_at": "2026-12-29 07:59:35",
-        "expires_at": "2026-12-29 08:09:35",
-        "renewed_at": "2026-12-29 07:59:35"
+        "acquired_at": "2026-12-29 08:01:25",
+        "expires_at": "2026-12-29 08:11:25",
+        "renewed_at": "2026-12-29 08:01:25"
       },
-      "created_at": "2026-12-29 07:59:35",
-      "updated_at": "2026-12-29 07:59:35",
-      "pending_since": "2026-12-29 07:59:35",
+      "created_at": "2026-12-29 08:01:25",
+      "updated_at": "2026-12-29 08:01:25",
+      "pending_since": "2026-12-29 08:01:25",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
@@ -39815,7 +39841,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-29 07:54:27"
+    "last_success_at": "2026-12-29 07:59:49"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",

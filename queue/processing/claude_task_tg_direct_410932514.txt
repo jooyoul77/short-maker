@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: 오류는 클로가판단하고 해결해 다이브 기능을통한 스샷을찍어서해결해
+
+오류는 클로가판단하고 해결해 다이브 기능을통한 스샷을찍어서해결해
