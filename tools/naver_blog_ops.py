@@ -178,7 +178,12 @@ def update(post_id, spec, confirm_title: str, dry_run: bool = True, *, blog_id: 
             else:
                 nbp.insert_image(page, fr, Path(val))
         if mode != "live":  # draft: 공개 함수 절대 호출 금지 — 임시저장만
-            nbp.save_draft(page, fr)
+            try:
+                nbp.save_draft(page, fr)
+            except nbp.PostError:
+                # 발행된 글의 수정 화면에는 '저장'(임시저장) 버튼이 없고 '발행'만 있다 — 재시도해도 같음
+                return {"ok": False, "status": "no_draft_save_on_published",
+                        "note": "발행글 수정은 mode=live 승인 필요(임시저장 불가)"}
             return {"ok": True, "status": "draft_saved", "no_url_ok": True}
         rep = nbp.publish(page, fr, post, attempts=1)
         return {"ok": bool(rep.get("url")), "status": "updated" if rep.get("url") else "publish_unconfirmed",

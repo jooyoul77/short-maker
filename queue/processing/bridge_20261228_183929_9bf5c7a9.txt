@@ -1,0 +1,15 @@
+# route: claude
+# lane: side
+# title: telegram_bridge 재기동 + 224534180585_r3 버튼 등록
+
+# route: claude
+# title: telegram_bridge 재기동(신버전 approved_publish.py 반영) + naver_blog_update_224534180585_r3 등록
+# nonce: 20261228-1840-restart-bridge-and-r3
+(무음 처리: 실패 rc!=0만 알림. 자동 실행 금지 — 주열님이 누를 `_r3` 1탭 버튼만 올릴 것!)
+
+1. **원인 확정:** `227b56ee`가 `scripts/approved_publish.py`에 `explicit mode="live"`를 넣기 **전**(`18:33:35`)에 떠 있던 `shorts-telegram-bridge`(PID 4264/24792)가 `_r2` 클릭 때 구버전 `approved_publish.py`를 실행해서 여전히 `mode=draft`로 들어감!
+2. **해결:**
+   - `shorts-telegram-bridge` 폴러 프로세스 **실제 재기동** (새 PID / 시작 시각 확인 — 반드시 `18:36` 이후 코드 로드 확인!).
+   - **`naver_blog_update_224534180585_r3`** (`mode="live"` 명시, 동일한 `v6` 에디토리얼 크림 `2x PNG` 6장 + 청소본 + `jQAfIvQcXB` + 대가성 1줄) 큐 등록 + **텔레그램 컨펌 방에 한글 4줄 버튼 발송** (`ok=True`)!
+3. *(참고: `auto_diag`가 `naver_blog_ops.py`에 넣은 `no_draft_save_on_published` 처리에 대해 기존 단위 테스트 통과 여부 1회 확인!)*
+4. 보고 시 **`free_chain 사용:` 1줄** + 새 `shorts-telegram-bridge` PID·시작 시각 포함!

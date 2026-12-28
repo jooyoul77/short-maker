@@ -38262,19 +38262,46 @@
     "qk_e53aa9c2b494a8fd": {
       "name": "claude_task_auto_diag_naver_blog_update_224534180585_r2.txt",
       "kind": "task",
+      "state": "done",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-28 18:37:23",
+      "updated_at": "2026-12-28 18:39:06",
+      "pending_since": "2026-12-28 18:37:23",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": {
+        "rc": 0,
+        "seconds": 102,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261228-183723_claude_task_auto_diag_naver_blog_update_224534180585_r2_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-28 18:39:06"
+      },
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_87889930f08da317": {
+      "name": "bridge_20261228_183929_9bf5c7a9.txt",
+      "kind": "task",
       "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": {
         "owner": "joo:27548:2026-12-28T18:17:04",
         "pid": 27548,
-        "acquired_at": "2026-12-28 18:37:23",
-        "expires_at": "2026-12-28 18:47:23",
-        "renewed_at": "2026-12-28 18:37:23"
+        "acquired_at": "2026-12-28 18:39:43",
+        "expires_at": "2026-12-28 18:49:43",
+        "renewed_at": "2026-12-28 18:39:43"
       },
-      "created_at": "2026-12-28 18:37:23",
-      "updated_at": "2026-12-28 18:37:23",
-      "pending_since": "2026-12-28 18:37:23",
+      "created_at": "2026-12-28 18:39:43",
+      "updated_at": "2026-12-28 18:39:43",
+      "pending_since": "2026-12-28 18:39:43",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
@@ -38284,7 +38311,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-28 18:36:04"
+    "last_success_at": "2026-12-28 18:39:06"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
