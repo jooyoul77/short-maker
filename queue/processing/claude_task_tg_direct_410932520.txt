@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: 클립은 내가따로삭제할것임
+
+클립은 내가따로삭제할것임
