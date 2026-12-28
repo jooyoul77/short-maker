@@ -1,0 +1,71 @@
+{
+ "pid": "9743124448",
+ "source": "쿠팡 상품 갤러리(공식 이미지만, 리뷰 사진 제외)",
+ "dir": "docs/blog_drafts/assets/coupang_9743124448/",
+ "count": 9,
+ "images": [
+  {
+   "no": 1,
+   "file": "01.jpg",
+   "width": 1000,
+   "height": 1000,
+   "scene": ""
+  },
+  {
+   "no": 2,
+   "file": "02.jpg",
+   "width": 1000,
+   "height": 1000,
+   "scene": ""
+  },
+  {
+   "no": 3,
+   "file": "03.jpg",
+   "width": 1000,
+   "height": 1000,
+   "scene": ""
+  },
+  {
+   "no": 4,
+   "file": "04.jpg",
+   "width": 1000,
+   "height": 1000,
+   "scene": ""
+  },
+  {
+   "no": 5,
+   "file": "05.jpg",
+   "width": 1000,
+   "height": 1000,
+   "scene": ""
+  },
+  {
+   "no": 6,
+   "file": "06.jpg",
+   "width": 1000,
+   "height": 1000,
+   "scene": ""
+  },
+  {
+   "no": 7,
+   "file": "07.jpg",
+   "width": 1000,
+   "height": 1000,
+   "scene": ""
+  },
+  {
+   "no": 8,
+   "file": "08.jpg",
+   "width": 1000,
+   "height": 1000,
+   "scene": ""
+  },
+  {
+   "no": 9,
+   "file": "09.jpg",
+   "width": 1000,
+   "height": 1000,
+   "scene": ""
+  }
+ ]
+}

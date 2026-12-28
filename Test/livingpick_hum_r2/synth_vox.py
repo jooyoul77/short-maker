@@ -38,6 +38,7 @@ torch.cuda.reset_peak_memory_stats()
 m = VoxCPM.from_pretrained("models/VoxCPM2", load_denoiser=False, optimize=False)
 sr = m.tts_model.sample_rate; rep = {}
 for i, t in enumerate(lines):
+    if os.path.exists(f'{OUT}/gate_{i}.wav'): continue
     torch.manual_seed(1000 + i); t0 = time.time()
     w = np.asarray(m.generate(text=t, reference_wav_path=REF, prompt_wav_path=REF, prompt_text=RT, cfg_value=2.0, inference_timesteps=10), dtype="float32")
     sf.write(f"{OUT}/raw_{i}.wav", w, sr)

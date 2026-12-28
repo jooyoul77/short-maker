@@ -2,7 +2,7 @@
  "name": "login_blogger",
  "goal": "Blogger 저장된 구글 계정 선택/로그인 1회 클릭(다이브)",
  "params": {
-  "url": "https://www.blogger.com/blog/posts",
+  "url": "https://www.blogger.com/",
   "login_label": "로그인"
  },
  "guards": {
@@ -48,17 +48,19 @@
   {
    "op": "bg_click",
    "title": "Chrome",
-   "name": "${login_label}"
+   "name": "${login_label}",
+   "site": "login_click"
   },
   {
    "op": "sleep",
    "sec": 4
   },
   {
-   "op": "bg_read",
-   "title": "Chrome"
+   "op": "sleep",
+   "sec": 2
   }
  ],
  "learned": "2026-12-28",
- "note": "저장된 로그인 버튼 1회 클릭만. 캡차·OTP·비번 입력 필요하면 실패→needs_login 알림"
+ "note": "저장된 로그인 버튼 1회 클릭만(버튼 없음=이미 로그인→건너뜀). 로그인 성공 판정은 login_preflight 재점검(classify)이 한다. 캡차·OTP 면 needs_login",
+ "continue_on_site_fail": true
 }

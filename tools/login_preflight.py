@@ -28,7 +28,7 @@ SERVICES: List[Dict[str, Any]] = [
     {
         "key": "blogger",
         "label": "블로거",
-        "url": "https://www.blogger.com/blog/posts",
+        "url": "https://www.blogger.com/",
         "login_url_markers": ["accounts.google.com", "signin", "login"],
         "login_body_markers": ["로그인", "Sign in"],
         "ok_body_markers": ["로그아웃", "새 글", "새 블로그", "게시물", "통계"],
@@ -130,7 +130,31 @@ def build_alert(results: Dict[str, str]) -> Optional[str]:
     return " ".join(parts)
 
 
+# 다이브 점검: 플레이라이트 프로필엔 로그인이 없는 서비스 → 실제 로그인된 PC Chrome 탭을 UIA 로 읽는다
+DIVE_TITLES = {"coupang_partners": ["Coupang Partners", "쿠팡 파트너스"]}
+
+
+def dive_fetch(svc: Dict[str, Any], settle: float = 7.0) -> Tuple[str, str]:
+    import time
+    repo_root = Path(__file__).resolve().parent.parent
+    gui = str(repo_root / "Test" / "gui_agent_v1")
+    if gui not in sys.path:
+        sys.path.insert(0, gui)
+    import bg_backend as bb
+
+    subprocess.run(["cmd", "/c", "start", "", "chrome", svc["url"]], check=False, timeout=20)
+    time.sleep(settle)
+    for title in DIVE_TITLES.get(svc["key"], ["Chrome"]):
+        snap = bb.uia_snapshot(title)
+        if snap.get("found"):
+            names = [e["name"] for e in snap.get("elements", []) if e.get("name") and "TabItem" not in str(e.get("type")) and "음소거" not in e["name"]]  # 탭 줄 제외(다른 탭 제목 오탐 방지)
+            return svc["url"], " ".join(names)[:6000]
+    raise RuntimeError(f"dive window not found: {svc['key']}")
+
+
 def default_fetch(svc: Dict[str, Any]) -> Tuple[str, str]:
+    if svc["key"] in DIVE_TITLES:
+        return dive_fetch(svc)
     from playwright.sync_api import sync_playwright
 
     repo_root = Path(__file__).resolve().parent.parent

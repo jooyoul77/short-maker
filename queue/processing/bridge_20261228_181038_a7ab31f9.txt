@@ -1,0 +1,17 @@
+# route: claude
+# lane: side
+# title: 텔레그램 '🤝 피클↔클로' 실시간 중계 방 개통
+
+# route: claude
+# title: 새 텔레그램 방 '🤝 피클↔클로' 개통 — POST /enqueue 지시 요약 & worker 완료 요약 실시간 중계
+# nonce: 20261228-1811-tg-pickle-claude-room
+(무음 처리: 실패 rc!=0만 알림. 클로는 설계·감리, 단순 코드/테스트는 free_chain 무료 모델 적극 배치!)
+주열님 선택: **"새 텔레그램 방 `🤝 피클↔클로` 하나 파서 지시·결과 요약 실시간 중계 (깔끔 분리!)"**
+
+1. **토픽 개통:** 기존 `TG_TOPIC_CLAUDE_DIRECT`(707) 개통 방식과 동일하게 텔레그램 포럼에 **`🤝 피클↔클로`** 토픽을 생성하고 `.env`에 `TG_TOPIC_PICKLE_CLAUDE=<id>` 저장!
+2. **실시간 중계 연결 (`free_chain` 우선 구현):**
+   - `mini_bridge` (`POST /enqueue`): 접수 성공 시 `TG_TOPIC_PICKLE_CLAUDE`에 **`🥒 [피클 → 클로] <작업명>` + 본문 핵심 1~2줄** 중계! *(토큰/비밀키/긴 원문 제외, 중계 실패가 enqueue를 막지 않게 try/except!)*
+   - `studio/worker.py`: 작업 완료 시 `TG_TOPIC_PICKLE_CLAUDE`에 **`🛠️ [클로 → 피클] <작업명> (✅ rc=0 / ❌ rc=N, Xs)` + stdout 핵심 2~4줄** 중계! *(피클 앱으로 가는 기존 스마트 `[DONE]` 무음 규칙은 그대로 유지 — 텔레그램 새 방에만 표시!)*
+3. **테스트 + 재기동:**
+   - 단위 테스트(`tests/test_tg_pickle_claude_relay.py`) 통과 확인 후 유휴 시 워커/브리지 재기동 깃발 설정 + 샘플 1건(`🤝 피클↔클로 방 개통 완료!`) 발송 확인!
+4. 보고 시 **`free_chain 사용:` 1줄** + 새 토픽 ID 포함!
