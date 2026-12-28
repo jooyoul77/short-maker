@@ -6,13 +6,15 @@ approved_publish 실패 자동 진단(항목당 1회). item_id=naver_clip_upload
 report_path=
 log_path=D:\shorts-maker\logs\publish
 run_json=D:\shorts-maker\state\approved_publish\runs\naver_clip_upload_dummy_color_e2e_20261229.run.json
-error_tail(앞500)=[06:41:40] 리포트 저장: D:\shorts-maker\rendered\naver_clip_upload_report.json
-[06:41:40] 드라이브 업로드: G:\내 드라이브\shorts-queue\rendered\naver_clip_upload_report.json
-[06:41:40] 결과: status=qc_failed exit=1 published=False
+error_tail(앞500)=[06:42:39] 덤프 저장: dump_20261229_064239_cancel_dialog.json
+[06:42:40] 리포트 저장: D:\shorts-maker\rendered\naver_clip_upload_report.json
+[06:42:40] 드라이브 업로드: G:\내 드라이브\shorts-queue\rendered\naver_clip_upload_report.json
+[06:42:40] 결과: status=fail exit=1 published=False
 
-error_tail(뒤500)=[06:41:40] 리포트 저장: D:\shorts-maker\rendered\naver_clip_upload_report.json
-[06:41:40] 드라이브 업로드: G:\내 드라이브\shorts-queue\rendered\naver_clip_upload_report.json
-[06:41:40] 결과: status=qc_failed exit=1 published=False
+error_tail(뒤500)=[06:42:39] 덤프 저장: dump_20261229_064239_cancel_dialog.json
+[06:42:40] 리포트 저장: D:\shorts-maker\rendered\naver_clip_upload_report.json
+[06:42:40] 드라이브 업로드: G:\내 드라이브\shorts-queue\rendered\naver_clip_upload_report.json
+[06:42:40] 결과: status=fail exit=1 published=False
 
 
 원인만 진단·수리. 금지: 기존 보호 글·영상 수정/삭제, 발행 재실행, hard_rule_guard 우회, 승인 파일 생성.
