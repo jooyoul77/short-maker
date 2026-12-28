@@ -38887,6 +38887,28 @@
       "result": null,
       "source": "github",
       "archived_at": null
+    },
+    "qk_6efe46b95170b8ac": {
+      "name": "claude_task_auto_diag_naver_clip_upload_dummy_e2e_20261228.txt",
+      "kind": "task",
+      "state": "processing",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": {
+        "owner": "joo:27548:2026-12-28T18:17:04",
+        "pid": 27548,
+        "acquired_at": "2026-12-29 05:39:43",
+        "expires_at": "2026-12-29 05:49:43",
+        "renewed_at": "2026-12-29 05:39:43"
+      },
+      "created_at": "2026-12-29 05:39:43",
+      "updated_at": "2026-12-29 05:39:43",
+      "pending_since": "2026-12-29 05:39:43",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {

@@ -15,3 +15,4 @@
 {"id": "naver_clip_upload_c", "cause": "naver_clip_upload 는 draft(임시저장) 만 허용", "screenshot": null, "at": "2026-12-29T05:29:03"}
 {"id": "naver_blog_update_x", "cause": "mode 는 draft/live 만 허용: 'bogus'", "screenshot": null, "at": "2026-12-29T05:29:03"}
 {"id": "naver_blog_update_x", "cause": "원인 불명: naver_blog/update/state=None", "screenshot": null, "at": "2026-12-29T05:29:03"}
+{"id": "naver_clip_upload_dummy_e2e_20261228", "cause": "failed", "screenshot": "D:\\shorts-maker\\state\\approved_publish\\failure_shots\\fail_20261229_053931_835252.png", "at": "2026-12-29T05:39:31"}
