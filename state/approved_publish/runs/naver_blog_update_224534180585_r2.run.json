@@ -1,0 +1,8 @@
+{
+ "id": "naver_blog_update_224534180585_r2",
+ "stage": "failed",
+ "rc": 1,
+ "at": "2026-12-28T18:37:22",
+ "error_tail": "PostError: 저장 버튼을 찾지 못함",
+ "auto_diag_sent": true
+}

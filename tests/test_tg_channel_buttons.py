@@ -273,3 +273,27 @@ def test_blogger_buttons_accept_real_looking_post_id(kind, tmp_path, monkeypatch
     rec = ap.exec_channel(e, dispatch=fake, runs_dir=tmp_path / "r")
     assert seen["ct"] == "[TEST] 20261228 FINAL E2E" and seen["dry"] is False
     assert pid in str(seen["pl"]) and rec["stage"] in ("updated", "deleted")
+
+
+def _mode_seen(tmp_path, monkeypatch, **kw):
+    monkeypatch.setattr(ap, "RUNS", tmp_path / "r")
+    e, p = ap.enqueue("naver_blog_update", post_id="123456", expected_title="제목", spec={"title": "n"},
+                      queue_dir=tmp_path, **kw)
+    assert not p
+    seen = {}
+
+    def fake(ch, act, pl, ct, dry_run=True, mode="draft"):
+        seen["mode"] = mode
+        return {"ok": True, "state": "done"}
+    ap.exec_channel(e, dispatch=fake, runs_dir=tmp_path / "r")
+    return e, seen["mode"]
+
+
+def test_naver_blog_update_default_stays_draft(tmp_path, monkeypatch):
+    e, mode = _mode_seen(tmp_path, monkeypatch)
+    assert mode == "draft" and "mode" not in e
+
+
+def test_naver_blog_update_explicit_live(tmp_path, monkeypatch):
+    e, mode = _mode_seen(tmp_path, monkeypatch, mode="live", id_suffix="r2")
+    assert mode == "live" and e["id"].endswith("_r2")

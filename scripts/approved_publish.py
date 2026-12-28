@@ -337,7 +337,8 @@ def make_id(kind: str, key: str) -> str:
 
 def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=None, slot=None, day=None,
             number=None, price=None, image_file=None, source=None, draft=None, title=None, post_id=None, expected_title=None, spec=None,
-            jitter=None, audio=None, visibility=None, queue_dir: Path | None = None) -> tuple[dict | None, list[str]]:
+            jitter=None, audio=None, visibility=None, queue_dir: Path | None = None,
+            mode=None, id_suffix=None) -> tuple[dict | None, list[str]]:
     qd = queue_dir or QUEUE
     if kind not in KINDS:
         return None, [f"지원하지 않는 종류: {kind}"]
@@ -372,6 +373,10 @@ def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=N
         entry = {"schema": "approved_publish_v1", "id": make_id(kind, pid), "kind": kind, "post_id": pid,
                  "expected_title": et, "title": et, "spec": spec,
                  "qa": {"qa_pass": True, "problems": [], "checked_at": now().strftime(FMT)}}
+        if id_suffix:
+            entry["id"] += f"_{re.sub(r'[^0-9A-Za-z]+', '', str(id_suffix))}"
+        if mode == "live":  # 명시했을 때만 실공개 수정. 미지정이면 exec_channel 이 draft 기본값 유지
+            entry["mode"] = "live"
     elif kind == "naver_blog":
         d = Path(draft or "")
         qa = qa_naver_blog(d, title)
@@ -776,7 +781,9 @@ def exec_channel(entry: dict, *, dispatch=None, runs_dir=None) -> dict:
     payload = {"post_id": entry["post_id"]} | ({"spec": spec} if action in ("update", "visibility") else {})
     if draft:
         payload["draft"] = True
-    out = dispatch(ch, action, payload, entry["expected_title"], dry_run=False)
+    # 항목에 mode="live" 가 명시된 경우에만 live. 그 외는 안전 기본값(draft) 유지.
+    out = dispatch(ch, action, payload, entry["expected_title"], dry_run=False,
+                   **({"mode": "live"} if entry.get("mode") == "live" else {}))
     ok = bool(out.get("ok")) and out.get("state") not in ("unsupported", "blocked", "failed")
     rec = {"id": entry["id"], "stage": done if ok else "failed", "rc": 0 if ok else 1, "at": now().strftime(FMT)}
     if out.get("url"):

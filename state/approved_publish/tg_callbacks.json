@@ -66,7 +66,8 @@
   "3245086482516787827",
   "3245086484234992958",
   "3245086483943407958",
-  "3245086481956377380"
+  "3245086481956377380",
+  "3245086483496119886"
  ],
  "claimed": {
   "naver_blog_20261225_naver_footwarmer_v2_draft": {
@@ -238,6 +239,11 @@
    "act": "ok",
    "uid": "5050522870",
    "at": "2026-12-28T18:27:27"
+  },
+  "naver_blog_update_224534180585_r2": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-28T18:36:55"
   }
  },
  "sent": {
@@ -281,6 +287,7 @@
   "naver_clip_delete_TEST_vtuber_draft_20261228": "dbc7e5de6163919db7dac86831f7641fc2bd1ba6278fa47d58fd1a7b599f9159",
   "youtube_delete_vxvMpKM1fHw": "c563243239e9f348cf586798a51406366c6eddc62cc48a386031d627f5ffc2a0",
   "naver_blog_20261228_humidifier_partners_final": "509b3506b55ef8c6370c400c5bb867ad07ef544928ef526ef7c0dc034a287f6b",
-  "naver_blog_update_224534180585": "637a62c8c39d30bbcd90499c6fb30004645401c1d25958f0ecf1b2573f249aee"
+  "naver_blog_update_224534180585": "637a62c8c39d30bbcd90499c6fb30004645401c1d25958f0ecf1b2573f249aee",
+  "naver_blog_update_224534180585_r2": "03592c5dd5802534c1a4a0b00344a2f6da65262a50b2a7430c04979b31e9c90d"
  }
 }
