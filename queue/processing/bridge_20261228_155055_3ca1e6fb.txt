@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: 가습기 v2 단일 HTML 생성·TG 발송
+
+# route: claude
+# title: 가습기 natural_v2 최종 단일 HTML(이미지 내장) 생성 및 TG 검수 미리보기 발송
+# nonce: 20261228-1551-send-humidifier-v2-html
+(무음 처리: 실패 rc!=0만 알림. 공개 절대 금지! 15턴 이내!)
+주열님 요청: **"하나씩 해 보자. 쿠팡 블로그는 텔레그램 시안을 본 게 없어."**
+
+1. `docs/blog_drafts/20261228_naver_humidifier_natural_v2.md` (`케리프 이지핸들 MAX 10L` + `docs/research/coupang_humidifier_reviews_20261228.json` 실후기 5건 반영 확인, 부정 문구 0건, AI티 문구 0건)를 **텔레그램 폰에서도 이미지까지 한 번에 잘 보이는 단일 자체완결 `.html`(`D:\shorts_preview\20261228_humidifier_v2_final.html`, 이미지는 base64 내장)**로 생성!
+   - *(만약 JSON 실후기 내용이 `natural_v2.md` 본문에 아직 덜 녹아 있으면 `free_chain` 우선 활용해 반영 후 `qa_naver_blog` PASS!)*
+2. `scripts/send_preview_tg.py`로 **`🎬 검수 미리보기` 방(`TG_TOPIC_PREVIEW`)**에 `.html` 원본 문서로 발송 + `ok=True` 확인!
+3. 보고 시 `free_chain 사용:` 1줄 포함!
