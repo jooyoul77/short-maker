@@ -15,7 +15,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DEDUP_PATH = ROOT / "logs" / "pickle_ping" / "direct_seen.json"
-PREFIX = {"preview": "[검수미리보기]", "chat": "[작업보고]", "lab": "[LAB테스트]", "warroom": "[AI편집국]", "ops": "[운영로그]"}
+PREFIX = {"preview": "[검수미리보기]", "chat": "[작업보고]", "lab": "[LAB테스트]", "warroom": "[AI편집국]", "ops": "[운영로그]",
+          "pickle_claude": "[피클↔클로]"}
 KEEP = 200
 
 

@@ -204,6 +204,13 @@ def post_enqueue(root: Path, data) -> tuple[int, dict]:
         fh.write(text)
     lines = text.split("\n")
     first_line_ok = (not lane) or lines[1] == f"# lane: {lane}"
+    try:  # 🤝 피클↔클로 방 중계 — 실패해도 enqueue 는 막지 않는다(비차단)
+        import threading
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import tg_pickle_claude_relay as _relay
+        threading.Thread(target=_relay.relay_enqueue, args=(title or name, body), daemon=True).start()
+    except Exception:
+        pass
     return 200, {"ok": True, "file": name, "target": target,
                  "lane_detected": lane or "main", "first_line_ok": first_line_ok,
                  "warnings": warnings}

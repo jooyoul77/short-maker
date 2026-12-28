@@ -60,6 +60,7 @@ def save_offset(offset: int, path: Path = OFFSET_PATH) -> None:
 
 
 PICKLE_MENTION = re.compile(r"@피클")
+CLAUDE_MENTION = re.compile(r"^@클로\s*")
 PICKLE_SHORT = re.compile(r"^ㅍ\s+(?=\S)")  # 166번 합동방 한 글자 단축키("ㅍ 본문")
 
 
@@ -153,6 +154,20 @@ def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.s
     if not tr.live(tn._read_env() | dict(os.environ)):  # dry-run: 부작용 0, 로그에는 값 없이 라우팅 결과만
         print(f"[dry-run] topic={r['topic']} tag={r['tag']} len={len(text)}")
         return "dryrun"
+    if r["topic"] == "pickle_claude":  # 🤝 3자 방: 일반=피클 창 전달, @클로=클로 큐 + 같은 방 회신
+        m = CLAUDE_MENTION.match(text)
+        if not m:
+            if update_id is not None:
+                direct("pickle_claude", text, int(update_id))
+            return "pickle"
+        body = text[m.end():].strip(" ,:") or text
+        try:
+            direct_save(body, update_id, str(msg.get("message_thread_id")))
+        except Exception as exc:  # noqa: BLE001
+            reply(f"등록 실패 ({type(exc).__name__})")
+            return "error"
+        reply(f"📥 접수: {' '.join(body.split())[:60]}")
+        return "claude_direct"
     if r["topic"] == "claude_direct":  # 🛠️ 클로 직통: 피클 창 0토큰, 클로드 큐로 직행 + 접수 1줄
         tid = msg.get("message_thread_id")
         import claude_direct_history as _hist

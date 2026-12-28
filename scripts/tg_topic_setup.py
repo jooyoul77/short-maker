@@ -21,7 +21,7 @@ import telegram_notify as tn  # noqa: E402
 
 TOPICS = [("TG_TOPIC_ALERTS", "🚨 알림(실패·보안)"), ("TG_TOPIC_PREVIEW", "🎬 검수 미리보기"),
           ("TG_TOPIC_PUBLISH", "📤 발행·승인"), ("TG_TOPIC_OPS", "⚙️ 운영 로그"),
-          ("TG_TOPIC_CHAT", "💬 작업 보고")]
+          ("TG_TOPIC_CHAT", "💬 작업 보고"), ("TG_TOPIC_PICKLE_CLAUDE", "🤝 피클↔클로")]
 
 
 def api(tok: str, method: str, body: dict | None = None) -> dict:

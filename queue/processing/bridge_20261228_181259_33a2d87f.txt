@@ -1,0 +1,15 @@
+# route: claude
+# lane: side
+# title: 네이버 다이브 로그인 복구 스킬 + 사전 체크 연동
+
+# route: claude
+# title: 네이버 블로그·클립 다이브 자동 로그인 복구 스킬(login_naver_blog.json) 추가 + 실행 전 사전 체크 연동
+# nonce: 20261228-1815-naver-login-preflight-r2
+(무음 처리: 실패 rc!=0만 알림. 외부 공개 절대 금지!)
+
+1. **`Test/gui_agent_v1/skills/login_naver_blog.json` (및 `login_naver_clip.json` 공유/연결):**
+   - PC 실제 Chrome 다이브(`gui_agent_v1`)로 네이버 로그인 화면일 때 **저장된 로그인 정보/버튼 1회 클릭** 시도!
+   - *(캡차·2단계 인증·비번 미저장 시 즉시 중단 후 `needs_login` 1줄 알림!)*
+2. **`tools/login_preflight.py` 연동 + `naver_blog` 실행 전 사전 로그인 확인 훅** 연결 → 단위 테스트 추가·통과 확인!
+3. 현재 세션에서 **`--recover naver_blog` 1회 실기 테스트**해서 결과(`OK` 또는 `needs_login` 정확 사유 — 저장 비번 없음/캡차/2FA 등!) 1줄 보고!
+4. 보고 시 **`free_chain 사용:` 1줄** 포함!

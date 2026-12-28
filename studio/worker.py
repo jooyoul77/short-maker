@@ -2059,7 +2059,8 @@ def _process_task_logged(q, f, fh, light, result, lane, t0) -> bool:
     except Exception:
         pass
     if result.get("executed"):
-        _reply_to_topic(_head, ok, result)  # `# reply_topic: <ID>` 주문은 결과 요약을 그 방으로 회신
+        _relay_pickle_room(f, result, time.time() - t0)  # 🤝 피클↔클로 방(텔레그램 전용, [DONE] 무음 규칙과 무관)
+        _reply_to_topic(_head, ok, result)  #`# reply_topic: <ID>` 주문은 결과 요약을 그 방으로 회신
         if _smart_pickle_ok(result.get("rc"), _head, result):
             _notify_pickle(f.stem, result.get("rc"), time.time() - t0)
             if result.get("rc") in (0, "0") and _wants_pickle_header(_head):
@@ -2070,6 +2071,28 @@ def _process_task_logged(q, f, fh, light, result, lane, t0) -> bool:
     else:  # 실행 전 종료 task 도 흔적을 남긴다(로그 누락처럼 보이던 원인)
         _pickle_log(f"skip {f.stem[-12:]} not-executed reason={str(result.get('reason') or '')[:60]}")
     return ok
+
+
+def _relay_pickle_room(f: Path, result: dict, elapsed: float) -> None:
+    """TG_TOPIC_PICKLE_CLAUDE 방에 완료 요약 중계(비차단 스레드). 예외 없음."""
+    try:
+        label = _board_label(f)
+        out_text = str(result.get("out_text") or result.get("reason") or "")
+
+        def _go():
+            try:
+                sys.path.insert(0, str(ROOT / "tools"))
+                try:
+                    import tg_pickle_claude_relay as _relay
+                finally:
+                    if str(ROOT / "tools") in sys.path:
+                        sys.path.remove(str(ROOT / "tools"))
+                _relay.relay_done(label, result.get("rc"), elapsed, out_text)
+            except Exception:
+                pass
+        threading.Thread(target=_go, daemon=True, name="pickle_room").start()
+    except Exception:
+        pass
 
 
 def _reply_to_topic(head: str, ok: bool, result: dict) -> bool:

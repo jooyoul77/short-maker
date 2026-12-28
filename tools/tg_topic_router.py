@@ -21,8 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PICKLE_LOG = ROOT / "logs" / "pickle_ping" / "latest.log"
 TOPIC_KEYS = {"alerts": "TG_TOPIC_ALERTS", "preview": "TG_TOPIC_PREVIEW", "publish": "TG_TOPIC_PUBLISH",
               "ops": "TG_TOPIC_OPS", "chat": "TG_TOPIC_CHAT", "warroom": "TG_TOPIC_WARROOM", "lab": "TG_TOPIC_LAB",
-              "claude_direct": "TG_TOPIC_CLAUDE_DIRECT"}
-TAGS = {"preview": "[텔레그램 검수]", "chat": "[텔레그램 메모]", "publish": "[텔레그램 메모]",
+              "claude_direct": "TG_TOPIC_CLAUDE_DIRECT", "pickle_claude": "TG_TOPIC_PICKLE_CLAUDE"}
+TAGS = {"pickle_claude": "[텔레그램 피클↔클로]","preview": "[텔레그램 검수]", "chat": "[텔레그램 메모]", "publish": "[텔레그램 메모]",
         "ops": "[텔레그램 메모]", "alerts": "[텔레그램 메모]", "warroom": "[텔레그램 편집국]", "lab": "[텔레그램 메모]",
         "claude_direct": "[텔레그램 클로직통]"}
 PUBLISH_NOTICE = "메모로만 기록했습니다. 발행 승인은 PC 터미널(owner TTY)에서만 됩니다."
