@@ -167,7 +167,8 @@ def update(post_id, spec, confirm_title: str, dry_run: bool = True, *, blog_id: 
 # logNo 가 없는 임시저장은 에디터 상단 '저장된 글' 패널에서 제목 정확 일치로만 찾는다.
 TEST_PREFIX = "[TEST]"
 PROTECTED_LOGNOS = frozenset({"224532948963", "224531945507"})  # 기존 발행글 — 절대 금지
-# 실기 검증 2026-12-28(--dump-form): count_btn·panel·item·item_title·item_delete 확인. confirm 은 삭제 클릭이 필요해 읽기 전용으론 미확인.
+# 실기 검증 2026-12-28: count_btn·panel·item·item_title·item_delete 확인. 삭제 confirm 은 DOM 셀렉터가 아니라
+# 네이티브 JS confirm 대화상자("선택된 1개의 임시저장 글을 삭제하시겠습니까?") — page.once("dialog") 로 accept.
 SELECTORS_VERIFIED = True
 DRAFT_SEL = {
     "count_btn": ["button[class*='save_count_btn']"],
@@ -176,7 +177,7 @@ DRAFT_SEL = {
     "item_title": ["strong[class*='title']"],
     "item_delete": ["button#post_delete_button", "button[class*='delete_button']"],
     "confirm": ["button[class*='confirm']", ".se-popup-button-confirm",
-                "button:has-text('확인')"],                                    # 미확인(삭제 클릭 필요)
+                "button:has-text('확인')"],                                    # 불러오기 확인창용 후보(삭제는 네이티브 dialog)
 }
 
 
@@ -301,16 +302,29 @@ def draft_delete(expected_title: str, dry_run: bool = True, *, blog_id: str = BL
         hit = find_draft(page, fr, title)
         if hit["status"] != "located":
             return {"ok": False, **{k: v for k, v in hit.items() if k != "item"}}
-        btn = nbp.first_visible(hit["item"], DRAFT_SEL["item_delete"], timeout=4.0)
+        hit["item"].hover()                                   # 삭제 버튼은 hover 후에만 보인다
+        page.wait_for_timeout(300)
+        btn = None
+        for s_ in DRAFT_SEL["item_delete"]:
+            loc = hit["item"].locator(s_)
+            if loc.count():
+                btn = loc.first
+                break
         if btn is None:
-            raise nbp.PostError("임시저장 삭제 아이콘을 찾지 못함(추정 셀렉터)")
-        btn.click()
-        page.wait_for_timeout(800)
-        ok_btn = nbp.first_visible(fr, DRAFT_SEL["confirm"], timeout=4.0)
-        if ok_btn is None:
-            raise nbp.PostError("삭제 확인창을 찾지 못함")
-        ok_btn.click()
+            raise nbp.PostError("임시저장 삭제 아이콘을 찾지 못함")
+        seen = {}
+
+        def _on_dialog(d):                                    # 실기 확정 2026-12-28: DOM 이 아니라 네이티브 confirm
+            seen["msg"] = d.message
+            if d.type == "confirm" and "임시저장 글을 삭제" in d.message:
+                d.accept()
+            else:
+                d.dismiss()
+        page.once("dialog", _on_dialog)
+        btn.click(force=True)
         page.wait_for_timeout(1500)
+        if "msg" not in seen:
+            raise nbp.PostError("삭제 확인창(네이티브 confirm)이 뜨지 않음")
         return {"ok": True, "status": "draft_deleted", "no_url_ok": True}
 
     res = (page_fn or (lambda f: _with_page(profile, headless, f)))(go)

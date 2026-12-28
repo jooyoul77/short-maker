@@ -28,7 +28,7 @@ import approved_publish as ap  # noqa: E402
 
 STATE = ap.BASE / "tg_callbacks.json"
 DONE_STAGES = ("unlisted_done", "public_done", "published", "synced", "verified", "deleted", "updated", "taken_down",
-               "visibility_set", "purged")  # r2 버튼: 완료 뒤 재발송·재실행 방지
+               "visibility_set", "purged", "private_done")  # r2 버튼: 완료 뒤 재발송·재실행 방지
 ACTS = {"ok": "승인 발행", "urg": "긴급배포", "hold": "보류"}
 
 
@@ -64,7 +64,8 @@ def describe(entry: dict) -> dict:
     elif kind == "naver_blog_delete":
         label, verb, state = CH_LABEL[kind], "삭제", "삭제"
     elif kind in ap.YT_KINDS:
-        label, verb, state = "▶️ 유튜브 " + str(entry.get("channel", "")).strip(), "등록", "일부공개→공개 예약"
+        label, verb, state = "▶️ 유튜브 " + str(entry.get("channel", "")).strip(), "등록", \
+            "비공개 업로드(공개 안 됨)" if ap.entry_is_test_dummy(entry) else "일부공개→공개 예약"
     elif kind == "littly_edit":
         label, verb, state = CH_LABEL[kind], "수정", "공개"
     elif kind == "blogger":
@@ -178,7 +179,7 @@ def run_job(entry: dict, urgent: bool, execute=None, public=None) -> str:
         return f"⛔ 거부 {entry['id']}\n" + " / ".join(why)
     out = execute(entry)
     note = ""
-    if urgent and entry["kind"] in ap.YT_KINDS and out.get("stage") == "unlisted_done":
+    if urgent and entry["kind"] in ap.YT_KINDS and out.get("stage") == "unlisted_done" and not ap.entry_is_test_dummy(entry):
         public = public or (lambda e: ap.exec_econ_public(e, at=ap.now() + timedelta(days=3650)))
         out = public(entry)
         note = "\n🚨 긴급: 1시간 대기 없이 공개 전환 시도"

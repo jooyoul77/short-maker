@@ -176,3 +176,64 @@ def test_dump_form_is_read_only_and_writes_file(tmp_path, monkeypatch):
     out = tmp_path / "d.json"
     res = nbo.dump_form(out, page_fn=lambda fn: fn(object()))
     assert res["ok"] and out.is_file() and "count_btn" in out.read_text(encoding="utf-8")
+
+
+# ---- [TEST] 더미 private 업로드 면제 (주열님 컨펌 2026-12-28) ----
+def _dummy_meta(tmp_path, title):
+    m = tmp_path / "meta.txt"
+    m.write_text(f"[제목]\n{title}\n\n[설명]\n테스트 더미\n\n[고정댓글]\n테스트\n", encoding="utf-8")
+    return m
+
+
+def _boom(*a, **k):
+    raise AssertionError("QA must not run for dummy")
+
+
+def test_dummy_private_exempt_and_forced_private(tmp_path):
+    vid = ap.TEST_DUMMY_VIDEO
+    if not vid.is_file():
+        pytest.skip("dummy mp4 없음")
+    m = _dummy_meta(tmp_path, ap.TEST_DUMMY_TITLE + " 비공개")
+    e, probs = ap.enqueue("econ_youtube", video=vid, meta=m, visibility="private", queue_dir=tmp_path,
+                          jitter=_boom, audio=_boom)
+    assert not probs and e["test_dummy"] and e["visibility_first"] == "private"
+    assert ap.entry_is_test_dummy(e)
+    cmd = ap.econ_upload_cmd(e)
+    assert cmd[cmd.index("--visibility") + 1] == "private"
+    from tools import tg_publish_approval as tg
+    assert "공개 안 됨" in tg.describe(e)["state"]
+    ap.write_json(ap.run_path(e["id"], tmp_path), {"id": e["id"], "stage": "unlisted_done", "public_at": "2000-01-01T00:00:00"})
+    assert ap.exec_econ_public(e, runs_dir=tmp_path, runner=_boom)["stage"] == "unlisted_done"
+
+
+@pytest.mark.parametrize("title,vis", [("[TEST] 20261228 FULL E2E x", "unlisted"), ("[TEST] 20261228 FULL E2E x", "public"),
+                                       ("[TEST] 다른 제목", "private"), ("일반 제목", "private"), ("[TEST] 20261228 FULL E2E x", None)])
+def test_dummy_exemption_denied_otherwise(tmp_path, title, vis):
+    vid = ap.TEST_DUMMY_VIDEO
+    if not vid.is_file():
+        pytest.skip("dummy mp4 없음")
+    assert not ap.is_test_dummy(vid, title, vis)
+    m = _dummy_meta(tmp_path, title)
+    called = []
+    ap.enqueue("econ_youtube", video=vid, meta=m, visibility=vis, queue_dir=tmp_path,
+               jitter=lambda v: called.append(1) or {"ok": True}, audio=lambda v: called.append(1) or {"issues": []})
+    assert called  # 일반 경로는 QA 가 그대로 돈다
+
+
+def test_other_video_never_exempt(tmp_path):
+    v = tmp_path / "other.mp4"
+    v.write_bytes(b"x")
+    assert not ap.is_test_dummy(v, ap.TEST_DUMMY_TITLE, "private")
+    assert not ap.entry_is_test_dummy({"kind": "econ_youtube", "test_dummy": True, "video": str(v),
+                                       "title": ap.TEST_DUMMY_TITLE, "visibility_first": "private"})
+
+
+def test_uploader_gate_exemption_conditions():
+    import youtube_uploader as yu
+    t = yu.TEST_DUMMY_VIDEO
+    title = yu.TEST_DUMMY_TITLE
+    assert yu.is_test_dummy_private(t, title + "a", "private")
+    assert not yu.is_test_dummy_private(t, title, "public")
+    assert not yu.is_test_dummy_private(t, title, "unlisted")
+    assert not yu.is_test_dummy_private(t, "일반", "private")
+    assert not yu.is_test_dummy_private(Path("other.mp4"), title, "private")

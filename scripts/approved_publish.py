@@ -47,6 +47,22 @@ CH_KINDS = {"naver_blog_update": ("naver_blog", "update", "updated"), "blogger_u
             "youtube_visibility": ("youtube", "visibility", "visibility_set"),
             "youtube_delete": ("youtube", "purge", "purged")}
 YT_KINDS = ("econ_youtube", "livingpick_youtube")
+# [TEST] 더미 전용 면제(주열님 컨펌 2026-12-28): 이 파일 + 제목 접두 + private 가 모두 맞을 때만 QA 면제·private 고정
+TEST_DUMMY_VIDEO = BASE / "test_assets" / "dummy_e2e_20261228.mp4"
+TEST_DUMMY_TITLE = "[TEST] 20261228 FULL E2E"
+
+
+def is_test_dummy(video, title, visibility) -> bool:
+    try:
+        same = Path(str(video)).resolve() == TEST_DUMMY_VIDEO.resolve()
+    except OSError:
+        return False
+    return bool(same and str(title or "").startswith(TEST_DUMMY_TITLE) and visibility == "private")
+
+
+def entry_is_test_dummy(entry: dict) -> bool:
+    return bool(entry.get("test_dummy")) and entry.get("kind") == "econ_youtube" and is_test_dummy(
+        entry.get("video"), entry.get("title"), entry.get("visibility_first"))
 ALLOWED_OWNERS = ("ohjooyoul", "주열")
 TTL_HOURS = 24
 PUBLIC_DELAY_H = 1
@@ -321,7 +337,7 @@ def make_id(kind: str, key: str) -> str:
 
 def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=None, slot=None, day=None,
             number=None, price=None, image_file=None, source=None, draft=None, title=None, post_id=None, expected_title=None, spec=None,
-            jitter=None, audio=None, queue_dir: Path | None = None) -> tuple[dict | None, list[str]]:
+            jitter=None, audio=None, visibility=None, queue_dir: Path | None = None) -> tuple[dict | None, list[str]]:
     qd = queue_dir or QUEUE
     if kind not in KINDS:
         return None, [f"지원하지 않는 종류: {kind}"]
@@ -369,13 +385,23 @@ def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=N
             return None, [f"영상 없음: {v}"]
         if not m.is_file():
             return None, [f"메타(제목·설명·고정댓글) 없음: {m}"]
-        qa = qa_video(v, jitter=jitter, audio=audio)
-        problems += qa["problems"]
-        problems += report_problems(v)
+        title = ""
         try:
-            problems += meta_problems(m, v)
-        except Exception as e:
-            problems.append(f"메타 검증 실패: {type(e).__name__}")
+            import youtube_uploader as yu
+            title = yu.parse_meta(m.read_text(encoding="utf-8-sig")).get("title", "")
+        except Exception:
+            pass
+        dummy = kind == "econ_youtube" and is_test_dummy(v, title, visibility)
+        if dummy:   # 더미 면제: QA·리포트·챕터 검사 생략(그 외 영상은 아래 그대로)
+            qa = {"qa_pass": True, "test_dummy": True, "problems": [], "checked_at": now().strftime(FMT)}
+        else:
+            qa = qa_video(v, jitter=jitter, audio=audio)
+            problems += qa["problems"]
+            problems += report_problems(v)
+            try:
+                problems += meta_problems(m, v)
+            except Exception as e:
+                problems.append(f"메타 검증 실패: {type(e).__name__}")
         if kind == "livingpick_youtube":
             channel, playlist = LIVINGPICK_CHANNEL, LIVINGPICK_PLAYLIST      # 채널·재생목록 고정(인자 무시)
             try:
@@ -386,9 +412,12 @@ def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=N
             channel, playlist = ECON_CHANNEL, playlist or ECON_PLAYLIST_DEFAULT
         entry = {"schema": "approved_publish_v1", "id": make_id(kind, v.stem), "kind": kind,
                  "channel": channel, "playlist": playlist, "ai_label": "yes",
-                 "visibility_first": "unlisted", "public_after_h": PUBLIC_DELAY_H,
+                 "visibility_first": "private" if dummy else "unlisted", "public_after_h": PUBLIC_DELAY_H,
                  "video": str(v.resolve()), "video_sha256": sha256_file(v),
                  "meta": str(m.resolve()), "meta_sha256": sha256_file(m), "qa": qa}
+        if dummy:
+            entry["test_dummy"] = True
+            entry["title"] = title
     else:
         d = Path(manuscript_dir or "")
         md, html = d / "manuscript.md", d / "manuscript.html"
@@ -495,7 +524,10 @@ def verify(entry: dict, *, approvals_dir: Path | None = None, at: datetime | Non
         why.append(f"{entry['kind']} 는 post_id 와 expected_title 이 필요")
     if entry["kind"] == "littly_edit" and not (entry.get("require_image") and int(entry.get("price") or 0) > 0):
         why.append("littly_edit 는 가격>0 과 require_image 가 필요")
-    if recheck_qa and not why and entry["kind"] not in ("littly_edit", "naver_blog_delete", *CH_KINDS):
+    if entry.get("test_dummy") and not entry_is_test_dummy(entry):
+        why.append("test_dummy 조건(더미 파일·[TEST] 제목·private) 불일치")
+    if recheck_qa and not why and entry["kind"] not in ("littly_edit", "naver_blog_delete", *CH_KINDS) \
+            and not entry_is_test_dummy(entry):
         if entry["kind"] in YT_KINDS:
             q = qa_video(Path(entry["video"]), jitter=jitter, audio=audio)
         elif entry["kind"] == "naver_blog":
@@ -545,7 +577,8 @@ def py() -> str:
 
 def econ_upload_cmd(entry: dict) -> list[str]:
     return [py(), str(ROOT / "youtube_uploader.py"), "--video", entry["video"], "--meta", entry["meta"],
-            "--channel", entry["channel"], "--visibility", "unlisted", "--playlist", entry["playlist"],
+            "--channel", entry["channel"], "--visibility", "private" if entry_is_test_dummy(entry) else "unlisted",
+            "--playlist", entry["playlist"],
             "--ai-label", "yes", "--episode", entry["id"]]
 
 
@@ -565,7 +598,7 @@ def upload_report_url(entry_id: str) -> str:
 
 def exec_econ(entry: dict, *, runner=run_hidden, runs_dir=None, url_of=upload_report_url) -> dict:
     rec = read_json(run_path(entry["id"], runs_dir), {}) or {}
-    if rec.get("stage") in ("unlisted_done", "public_done"):
+    if rec.get("stage") in ("unlisted_done", "public_done", "private_done"):
         return {**rec, "note": "이미 업로드됨 — 중복 업로드 안 함"}
     r = runner(econ_upload_cmd(entry), cwd=str(ROOT), env=_env())
     url = url_of(entry["id"]) if r.returncode == 0 else ""
@@ -574,6 +607,10 @@ def exec_econ(entry: dict, *, runner=run_hidden, runs_dir=None, url_of=upload_re
         write_json(run_path(entry["id"], runs_dir), rec)
         return rec
     t = now()
+    if entry_is_test_dummy(entry):   # private 고정 — 공개 전환 단계 없음
+        rec = {"id": entry["id"], "stage": "private_done", "url": url, "uploaded_at": t.strftime(FMT)}
+        write_json(run_path(entry["id"], runs_dir), rec)
+        return rec
     rec = {"id": entry["id"], "stage": "unlisted_done", "url": url, "uploaded_at": t.strftime(FMT),
            "public_at": (t + timedelta(hours=entry["public_after_h"])).strftime(FMT)}
     write_json(run_path(entry["id"], runs_dir), rec)
@@ -582,7 +619,7 @@ def exec_econ(entry: dict, *, runner=run_hidden, runs_dir=None, url_of=upload_re
 
 def exec_econ_public(entry: dict, *, runner=run_hidden, runs_dir=None, at: datetime | None = None) -> dict:
     rec = read_json(run_path(entry["id"], runs_dir), {}) or {}
-    if rec.get("stage") != "unlisted_done":
+    if rec.get("stage") != "unlisted_done" or entry_is_test_dummy(entry):
         return rec
     if (at or now()) < datetime.strptime(rec["public_at"], FMT):
         return {**rec, "note": "아직 1시간 전"}
@@ -762,6 +799,8 @@ def plan_lines(entry: dict) -> list[str]:
     if entry["kind"] == "littly_edit":
         return [f"[계획] 리틀리 [{entry['number']:02d}] 가격 {entry['price']:,}원(실측: {entry.get('price_source') or '-'}) · "
                 f"썸네일 {Path(entry['image_file']).name} · require-image · 반영 후 S10+ 재캡처 검증"]
+    if entry_is_test_dummy(entry):
+        return [f"[계획] 유튜브 [TEST] 더미 업로드 '{entry['channel']}' · 비공개(private) 고정 · 공개 전환 없음 — {Path(entry['video']).name}"]
     if entry["kind"] in YT_KINDS:
         return [f"[계획] 유튜브 업로드 '{entry['channel']}' · 일부 공개 → {entry['public_after_h']}시간 뒤 공개 · AI 라벨=yes · "
                 f"재생목록 '{entry['playlist']}' · 챕터·고정댓글(메타) — {Path(entry['video']).name}"]
@@ -816,7 +855,7 @@ def cmd_run(args) -> int:
                 else:
                     print(f"[계획] {e['id']}: {rec.get('public_at')} 이후 공개 전환(--execute 시 실행)")
             continue
-        if rec.get("stage") in ("unlisted_done", "public_done", "published", "synced", "verified", "deleted"):
+        if rec.get("stage") in ("unlisted_done", "private_done", "public_done", "published", "synced", "verified", "deleted"):
             print(f"{e['id']}: 이미 처리됨({rec['stage']})")
             continue
         why = verify(e)

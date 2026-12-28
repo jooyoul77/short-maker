@@ -1,0 +1,12 @@
+# route: claude
+# lane: side
+# title: 유튜브 더미 E2E rc=1 원인 확인·수정
+
+# route: claude
+# title: econ_youtube_dummy_e2e_20261228 rc=1 error_tail 확인 및 원인 수정
+# nonce: 20261228-0920-fix-yt-dummy-rc1
+(무음 처리: 실패 rc!=0만 알림. 정상 완료는 운영 로그만!)
+1) `econ_youtube_dummy_e2e_20261228`의 `.run.json` (`error_tail` 앞500·뒤500) 및 관련 리포트 파일(`rendered/*report*.json` 등)에서 **실제 `rc=1` 원인 원문**을 확인하세요!
+2) 코드/인자/메타/셀렉터 문제면 **즉시 수정 + 테스트 PASS**! (가드 우회 금지, `XCnKt1Sc3Ek` 금지!)
+3) 수정 후 재시도가 필요하면 `TG_TOPIC_PUBLISH`에 **`_r2` 새 버튼** 1개 올려 두세요!
+4) 결과 **3줄 이내** (`실제 error_tail 원인 / 수정 내역 / _r2 버튼 여부`).

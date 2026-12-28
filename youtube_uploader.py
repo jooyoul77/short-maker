@@ -1638,6 +1638,19 @@ def qc_script(video: Path, args) -> str:
     return ""
 
 
+TEST_DUMMY_VIDEO = ROOT / "state" / "approved_publish" / "test_assets" / "dummy_e2e_20261228.mp4"
+TEST_DUMMY_TITLE = "[TEST] 20261228 FULL E2E"
+
+
+def is_test_dummy_private(video: Path, title: str, visibility: str) -> bool:
+    """품질 게이트 면제 조건: 더미 파일 + 제목 접두 + private 가 모두 맞을 때만(공개·일반 영상은 항상 게이트)."""
+    try:
+        return (Path(video).resolve() == TEST_DUMMY_VIDEO.resolve() and str(title).startswith(TEST_DUMMY_TITLE)
+                and visibility == "private")
+    except OSError:
+        return False
+
+
 def qc_gate(video: Path, args) -> dict:
     try:
         from ai_gateway import quality_gate as qg
@@ -1816,7 +1829,10 @@ def run(args) -> int:
         log(f"dry-run 자동 생성 고정댓글:\n{meta['pinned_comment']}")
 
     if not args.dry_run and not args.pin_only:      # Phase 95(#103): 4프레임 + Whisper STT 게이트 — 둘 다 PASS 여야 업로드
-        qc = qc_gate(video, args)
+        if is_test_dummy_private(video, meta["title"], getattr(args, "visibility", "public")):
+            qc = {"ok": True, "status": "PASS", "skipped": "test_dummy_private"}   # [TEST] 더미+private 한정 면제
+        else:
+            qc = qc_gate(video, args)
         rep["qc"] = qc
         if not qc.get("ok"):
             log("품질 게이트 불합격 — 업로드 중단 (qc_failed)")
