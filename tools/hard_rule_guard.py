@@ -59,11 +59,19 @@ LIVE_FLAGS = re.compile(
     r"|--visibility[ =]+(public|unlisted)"
 )
 
+# 블로거 [TEST] 초안 전용 e2e(blogger_e2e_live / blogger_blog_ops, mode=draft). mode=live·공개 플래그가 있으면 무효.
+BLOGGER_DRAFT = re.compile(r"blogger_(e2e_live|blog_ops)")
+BLOGGER_DRAFT_OK = re.compile(r"""(?i)(^|[\s,(])(--mode[ =]+|mode\s*=\s*)['"]?draft\b""")
+BLOGGER_LIVE_MODE = re.compile(r"""(?i)mode[ =]+['"]?live\b|do_publish\s*=\s*True""")
+
 
 def _uploader_is_data_only(seg: str) -> bool:
     if "$(" in seg or "`" in seg or "<(" in seg:
         return False
     if SAY_CMD.match(seg):
+        return True
+    if (BLOGGER_DRAFT.search(seg) and BLOGGER_DRAFT_OK.search(seg)
+            and not BLOGGER_LIVE_MODE.search(seg) and not LIVE_FLAGS.search(seg)):
         return True
     if SAFE_MODE.search(seg) and not LIVE_FLAGS.search(seg):
         return True

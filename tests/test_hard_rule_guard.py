@@ -20,6 +20,18 @@ def test_safe_modes_allowed():
         assert check(c) is None, c
 
 
+def test_blogger_draft_e2e_allowed_live_blocked():
+    nb = "naver_blog" + "_poster"
+    assert check("python tools/blogger_e2e_live.py --mode draft --title '[TEST] x'") is None
+    assert check(f"python -c \"import {nb}; import blogger_blog_ops as b; b.create(s, False, mode='draft')\"") is None
+    for c in [
+        f"python -c \"import {nb}; import blogger_blog_ops as b; b.create(s, False, mode='draft'); --publish\"",
+        f"python -c \"import {nb}; import blogger_blog_ops as b; b.create(s, False, mode='live')\"",
+        f"python {nb}.py --mode draft",
+    ]:
+        assert check(c), c
+
+
 def test_live_still_blocked():
     for c in [
         f"python -m studio.uploaders.{UP} --draft --live",

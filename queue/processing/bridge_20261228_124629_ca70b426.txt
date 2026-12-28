@@ -1,0 +1,12 @@
+# route: claude
+# lane: side
+# title: 오늘(12/28) 구글 블로거 깃허브 툴 1편 초안
+
+# route: claude
+# title: 오늘(12/28) 구글 블로거 infra-tech-kr 깃허브 툴 1편 초안
+# nonce: 20261228-1247-blogger-gh-draft
+(무음 처리: 실패 rc!=0만 알림. 실제 공개 절대 금지 — 초안/미리보기까지만!)
+CLAUDE.md 지휘관 규칙(`free_chain` CLI 적극 활용 → 클로 감리)으로 작성해 주세요!
+1. 기존 48편과 겹치지 않는 오늘의 실용 오픈소스 깃허브 툴 1개(예: `kalil0321/reverse-api-engineer` 등 실제 README 명령어 확인분!).
+2. 복사해서 바로 쓰는 설치·실행 코드 블록 + 생활 활용 예제 + 출처 링크 포함 HTML 초안 작성!
+3. 완성된 초안 경로 + 미리보기를 `rendered/`(또는 `🎬 검수 미리보기` 방)에 저장하고 보고에 `free_chain 사용:` 1줄 기록!

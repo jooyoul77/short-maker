@@ -37023,19 +37023,68 @@
     "qk_b45589858d6dde09": {
       "name": "bridge_20261228_123804_eef89e2a.txt",
       "kind": "task",
+      "state": "done",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-28 12:38:05",
+      "updated_at": "2026-12-28 12:40:21",
+      "pending_since": "2026-12-28 12:38:05",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": {
+        "rc": 0,
+        "seconds": 135,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261228-123806_claude_task_bridge_20261228_123804_eef89e2a_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-28 12:40:21"
+      },
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_752572b388c3ef20": {
+      "name": "bridge_20261228_124628_33683efe.txt",
+      "kind": "task",
       "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": {
         "owner": "joo:3700:2026-12-28T09:26:58",
         "pid": 3700,
-        "acquired_at": "2026-12-28 12:38:05",
-        "expires_at": "2026-12-28 12:48:05",
-        "renewed_at": "2026-12-28 12:38:05"
+        "acquired_at": "2026-12-28 12:46:36",
+        "expires_at": "2026-12-28 12:56:36",
+        "renewed_at": "2026-12-28 12:46:36"
       },
-      "created_at": "2026-12-28 12:38:05",
-      "updated_at": "2026-12-28 12:38:05",
-      "pending_since": "2026-12-28 12:38:05",
+      "created_at": "2026-12-28 12:46:36",
+      "updated_at": "2026-12-28 12:46:36",
+      "pending_since": "2026-12-28 12:46:36",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_630f1f033d1c1864": {
+      "name": "bridge_20261228_124629_ca70b426.txt",
+      "kind": "task",
+      "state": "processing",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": {
+        "owner": "joo:3700:2026-12-28T09:26:58",
+        "pid": 3700,
+        "acquired_at": "2026-12-28 12:46:36",
+        "expires_at": "2026-12-28 12:56:36",
+        "renewed_at": "2026-12-28 12:46:36"
+      },
+      "created_at": "2026-12-28 12:46:36",
+      "updated_at": "2026-12-28 12:46:36",
+      "pending_since": "2026-12-28 12:46:36",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
@@ -37045,7 +37094,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-28 12:37:07"
+    "last_success_at": "2026-12-28 12:40:21"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
