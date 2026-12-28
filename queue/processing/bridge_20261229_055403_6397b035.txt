@@ -1,0 +1,18 @@
+# route: claude
+# lane: side
+# title: 알짜 이식: 구글 API 래퍼 뼈대 + 5줄 가이드 + onLine 체크
+
+# route: claude
+# title: [알짜 이식] 구글 공식 API 래퍼 뼈대 + 5줄 OAuth 가이드 + 클립 navigator.onLine
+# nonce: 20261229-0554-google-api-skeleton-and-online-check
+(브라우저 실행·기존 공개 글/영상 접촉 금지! 단위 테스트·코드·문서만 작성. 현재 돌고 있는 유튜브 `_r4`와 브리지 재기동 방해 금지!)
+
+직전 `60523dc3` 설계 검토에서 확정된 알짜 이식 1차분을 진행한다 (OAuth 연결 전이므로 기존 Playwright 경로는 그대로 유지하고 병행 준비):
+
+1. **`tools/google_official_api.py` 최소 래퍼 뼈대** (`YouTube Data API v3`: `upload/update/delete`, `Blogger API v3`: `insert/update/delete`, `isDraft` 지원):
+   - 기존 `delete_guard`/`update_guard`/`feed_has` 안전 원칙 유지.
+   - `client_secret.json`과 `token.json` 경로만 지정하고, 파일 없으면 친절한 `needs_oauth` 상태 반환.
+   - `docs/guides/google_api_oauth_5steps.md`에 **주열님이 클릭할 정확한 5단계 쉬운 한국어 가이드** 작성 ("프로덕션으로 게시" 주의 포함).
+2. **네이버 클립 `navigator.onLine` 체크 1줄 이식:** `naver_clip_uploader.py`에서 페이지 열 직후 `navigator.onLine`이 `false`면 로그 남기고 안전 가드/안내 처리.
+3. **단위 테스트 추가 + 통과 + 커밋·푸시** (브리지 재기동 건드리지 말 것!).
+4. 보고에 `free_chain 사용:` 1줄 포함.
