@@ -638,7 +638,18 @@ def close_popups(page) -> int:
     return n
 
 
+def offline_guard(page) -> bool:
+    """페이지가 열린 직후 navigator.onLine 이 False 면 True(오프라인). 평가 실패는 온라인으로 간주."""
+    try:
+        return page.evaluate("() => navigator.onLine") is False
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def open_upload(page, rep: dict, dump: bool = False) -> tuple[bool, dict]:
+    if offline_guard(page):
+        print("[naver_clip] navigator.onLine=false — 네트워크 오프라인, 업로드 중단")
+        return False, {"reason": "offline", "navigator_onLine": False, "url": page.url}
     closed = close_popups(page)
     if dump:
         dump_page(page, rep, "dashboard")
