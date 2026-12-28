@@ -1,0 +1,20 @@
+# route: claude
+# lane: side
+# title: 12시나리오 1/2: 블로거+네이버블로그 실전+스샷+수리
+
+# route: claude
+# title: [12시나리오 실전 1/2] 구글 블로거(API) + 네이버 블로그(브라우저) 올리기·수정·삭제 실행 + 스샷 + 수리
+# nonce: 20261229-0729-12scenario-batch1-blogger-naverblog
+# notify: pickle
+(기존 공개 글·영상 절대 건드리지 말 것! 모두 [TEST] 제목, draft/isDraft 전용! `token.json`/`client_secret.json` 내용 출력 금지! `hard_rule_guard` 무단 해제 금지!)
+
+주열님 지시: `docs/qa/4ch_e2e_scenarios_20261229.md`의 **12개 시나리오**를 실제 환경에서 **순차 실행**하고, 단계별 결과·스샷(`rendered/qa_20261229/`)을 저장하고, 안 되는 것은 즉시 수정한다.
+
+## 이번 1차 배치 (1·2번 채널, 총 6시나리오)
+1. **구글 블로거 (`tools/google_official_api.py`, `isDraft=True`):**
+   - 생성 → 제목 수정(`(updated)`) → 삭제 (`잔존 0건` 확인, 소요 시간 기록).
+2. **네이버 블로그 (`naver_blog_ops.py` / Playwright, 락 준수, `mode="draft"`):**
+   - 생성 → 수정 → 삭제 (`잔존 0건` 확인).
+   - 각 단계 스샷을 **`rendered/qa_20261229/nb_step1_create.png` · `nb_step2_edit.png` · `nb_step3_delete.png`**로 저장 (실패 시에도 실패 스샷 필수 저장 + 원인 수정 + 단위 테스트 통과!).
+3. **`docs/qa/4ch_e2e_scenarios_20261229.md` 업데이트:** 실행한 6칸을 실제 결과(`✅ PASS` / `🔧 수정후 PASS` / `❌ 차단`)로 갱신하고 커밋·푸시.
+4. **완료 보고:** 6칸 표 1개 + 스샷 경로 + `free_chain 사용:` 1줄 간결 보고.
