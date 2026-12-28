@@ -1,0 +1,12 @@
+# route: claude
+# lane: side
+# title: 224534180585_r5 지금 새로 등록+발송
+
+# route: claude
+# title: [지금 새로 등록] naver_blog_update_224534180585_r5 미발송 상태 — enqueue() + send_pending() 직접 실행
+# nonce: 20261228-1933-actually-register-r5-v2
+(무음 처리: 실패 rc!=0만 알림. 자동 실행 금지 — 버튼 등록·발송만! 5턴 이내!)
+
+**아직 `naver_blog_update_224534180585_r5`가 등록되지 않았음!** (`9f0e23cd`가 오해해서 건너뜀!)
+1. `scripts/approved_publish.py`의 `enqueue()`와 `send_pending()`을 **지금 실제로 호출**해서,
+2. 기존 `r4`와 동일한 spec(`v6` 에디토리얼 크림 `2x PNG` 6장 + 청소본 + `jQAfIvQcXB` + 대가성 1줄 + `mode="live"` 명시)으로 **`naver_blog_update_224534180585_r5`** 버튼을 **텔레그램 컨펌 방에 새로 발송**하라!
