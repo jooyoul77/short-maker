@@ -1,0 +1,27 @@
+# route: claude
+# lane: side
+# title: 12시나리오 2/2: 유튜브+네이버클립 실전+스샷+수리
+
+# route: claude
+# title: [12시나리오 실전 2/2] 유튜브(API/private) + 네이버 클립(draft) 올리기·수정·삭제 실행 + 스샷 + 수리
+# nonce: 20261229-0734-12scenario-batch2-yt-clip
+# notify: pickle
+(기존 공개 글·영상 절대 건드리지 말 것! 모두 [TEST] 제목, 유튜브 private + dummy_color_e2e_20261229.mp4, 네이버 클립 draft + dummy_color_e2e_20261229.mp4 전용! `token.json`/`client_secret.json` 내용 출력 금지! `hard_rule_guard` 무단 해제 금지!)
+
+1차 배치(`92b5ca1b`, `0854dc8d`)에서 **1~6번(네이버 블로그 + 블로거) 6/6 ALL PASS** 달성했다! 이제 나머지 **7~12번(유튜브 + 네이버 클립)**을 **1채널씩 순차 실행**해 **12/12 완주**한다.
+
+## 이번 2차 배치 (3·4번 채널, 총 6시나리오)
+7. **유튜브 (`tools/google_official_api.py`, `오늘의 리빙픽`, `private` 고정):**
+   - `dummy_color_e2e_20261229.mp4` 업로드 → 제목 `[TEST] 20261229 API E2E`
+8. **유튜브 수정:** 제목 `(updated)` 수정 확인
+9. **유튜브 삭제:** 삭제 후 잔존 `0건` 확인 (소요 시간 기록).
+10. **네이버 클립 (`naver_clip_uploader.py`, `mode="draft"`, 락 준수):**
+    - `dummy_color_e2e_20261229.mp4` (Heami 음성+사이드카) 임시저장 (`category1="리빙, 홈"`).
+    - 스샷: `rendered/qa_20261229/clip_step1_create.png`
+11. **네이버 클립 수정:** 방금 만든 임시저장 설명 수정 → `rendered/qa_20261229/clip_step2_edit.png`
+12. **네이버 클립 삭제:** 방금 만든 임시저장 삭제 (`잔존 0건` 확인) → `rendered/qa_20261229/clip_step3_delete.png`
+
+## 수리 및 문서화
+- 안 되는 단계 있으면 실패 스샷 저장 + 즉시 원인 수정 + 회귀 단위 테스트 통과!
+- `docs/qa/4ch_e2e_scenarios_20261229.md` 7~12칸 실제 결과 갱신 + 커밋·푸시.
+- **완료 보고:** 7~12번 표 1개 + 스샷 경로 + `free_chain 사용:` 1줄 간결 보고.
