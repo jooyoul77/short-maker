@@ -98,11 +98,12 @@ def check_publishable(channel, base=None) -> list[str]:
     return out
 
 
-def record_live(channel, post_id, url, base=None) -> dict:
+def record_live(channel, post_id, url, base=None, *, target_mode=None, target_visibility=None) -> dict:
+    """target_mode("draft")·target_visibility("private")는 임시저장·비공개 테스트 건일 때만 호출자가 명시한다(삭제 자동판정용)."""
     if not post_id or not url:
         raise ValueError("post_id·url 필요")
     d = _need(channel, base)
-    d.update(state="live", post_id=str(post_id), url=url)
+    d.update(state="live", post_id=str(post_id), url=url, target_mode=target_mode, target_visibility=target_visibility)
     return _save(channel, d, base)
 
 
@@ -110,13 +111,14 @@ def delete_target(channel, base=None) -> dict:
     d = _need(channel, base)
     if d.get("state") != "live" or not d.get("post_id"):
         raise LookupError("올린 글 없음")
-    return {"post_id": d["post_id"], "url": d.get("url"), "source_file": d.get("source_file")}
+    return {"post_id": d["post_id"], "url": d.get("url"), "source_file": d.get("source_file"),
+            "target_mode": d.get("target_mode"), "target_visibility": d.get("target_visibility")}
 
 
 def clear_after_delete(channel, post_id, base=None) -> bool:
     d = load(channel, base)
     if not d or str(d.get("post_id")) != str(post_id):
         return False
-    d.update(state="draft", post_id=None, url=None)
+    d.update(state="draft", post_id=None, url=None, target_mode=None, target_visibility=None)
     _save(channel, d, base)
     return True

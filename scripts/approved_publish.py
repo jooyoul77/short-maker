@@ -362,10 +362,18 @@ def make_id(kind: str, key: str) -> str:
     return f"{kind}_{re.sub(r'[^0-9A-Za-z가-힣]+', '_', key).strip('_')[:40]}"
 
 
+def _put_target(entry: dict, target_mode, target_visibility) -> None:
+    """삭제 대상의 draft/private 표지(current.json 기록값)만 그대로 옮긴다. 값이 없으면 안 넣는다 → is_safe_auto_test False(1탭)."""
+    if target_mode in ("draft", "live"):
+        entry["target_mode"] = target_mode
+    if target_visibility in ("private", "unlisted", "public"):
+        entry["target_visibility"] = target_visibility
+
+
 def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=None, slot=None, day=None,
             number=None, price=None, image_file=None, source=None, draft=None, title=None, post_id=None, expected_title=None, spec=None,
             jitter=None, audio=None, visibility=None, queue_dir: Path | None = None,
-            mode=None, id_suffix=None) -> tuple[dict | None, list[str]]:
+            mode=None, id_suffix=None, target_mode=None, target_visibility=None) -> tuple[dict | None, list[str]]:
     qd = queue_dir or QUEUE
     if kind not in KINDS:
         return None, [f"지원하지 않는 종류: {kind}"]
@@ -385,6 +393,7 @@ def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=N
         entry = {"schema": "approved_publish_v1", "id": make_id(kind, pid), "kind": kind, "post_id": pid,
                  "expected_title": et, "title": et,
                  "qa": {"qa_pass": True, "problems": [], "checked_at": now().strftime(FMT)}}
+        _put_target(entry, target_mode, target_visibility)
     elif kind in CH_KINDS:
         pid, et = str(post_id or "").strip(), str(expected_title or "").strip()
         if not pid:
@@ -402,6 +411,7 @@ def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=N
                  "qa": {"qa_pass": True, "problems": [], "checked_at": now().strftime(FMT)}}
         if id_suffix:
             entry["id"] += f"_{re.sub(r'[^0-9A-Za-z]+', '', str(id_suffix))}"
+        _put_target(entry, target_mode, target_visibility)
         if mode == "live":  # 명시했을 때만 실공개 수정. 미지정이면 exec_channel 이 draft 기본값 유지
             entry["mode"] = "live"
     elif kind == "naver_clip_upload":  # 클립 올려: draft(임시저장)까지만 — 등록 클릭·공개 플래그 없음(channel_ops 고정)
@@ -645,12 +655,54 @@ def upload_report_url(entry_id: str) -> str:
     return str(rep.get("url") or "") if not rep.get("dry_run") else ""
 
 
-def exec_econ(entry: dict, *, runner=run_hidden, runs_dir=None, url_of=upload_report_url) -> dict:
+def _youtube_api_upload(entry: dict, *, api=None, service=None) -> str | None:
+    """오늘의 리빙픽 전용 공식 YouTube API 경로 → 영상 URL. 토큰 없음·채널 불일치·실패면 None(→ Playwright 폴백).
+    shortcut: 재생목록은 best-effort(실패해도 영상 유지), 썸네일·AI 라벨 미지원 — 필요 시 보강."""
+    if entry.get("kind") != "livingpick_youtube":   # 숫자로 읽는 세상 등 다른 채널은 기존 경로 유지
+        return None
+    if api is None and service is None and os.environ.get("PYTEST_CURRENT_TEST"):
+        return None   # 테스트가 실계정 API 를 건드리지 않게
+    try:
+        if api is None:
+            from tools import google_official_api as api
+        if service is None:
+            if not api.oauth_status().get("ok"):
+                return None
+            service = api.build_service("youtube")
+        items = service.channels().list(part="snippet", mine=True).execute().get("items") or []
+        if not any("리빙픽" in (i.get("snippet") or {}).get("title", "") for i in items):
+            return None   # 토큰 채널이 리빙픽이 아니면 다른 채널에 올리지 않는다
+        from youtube_uploader import parse_meta
+        meta = parse_meta(Path(entry["meta"]).read_text(encoding="utf-8-sig"))
+        privacy = "private" if entry_is_test_dummy(entry) else "unlisted"
+        res = api.youtube_upload(Path(entry["video"]), meta["title"], meta["description"], meta.get("tags") or [], privacy)
+        if not res.get("ok"):
+            return None
+        vid = res["id"]
+        try:
+            pls = service.playlists().list(part="snippet", mine=True, maxResults=50).execute().get("items") or []
+            pid = next((p["id"] for p in pls if p["snippet"]["title"] == entry.get("playlist")), None)
+            if pid:
+                service.playlistItems().insert(part="snippet", body={"snippet": {"playlistId": pid, "resourceId": {
+                    "kind": "youtube#video", "videoId": vid}}}).execute()
+        except Exception:  # noqa: BLE001
+            pass
+        return f"https://www.youtube.com/watch?v={vid}"
+    except Exception as exc:  # noqa: BLE001
+        print(f"youtube API 폴백: {type(exc).__name__}")
+        return None
+
+
+def exec_econ(entry: dict, *, runner=run_hidden, runs_dir=None, url_of=upload_report_url, api_upload=None) -> dict:
     rec = read_json(run_path(entry["id"], runs_dir), {}) or {}
     if rec.get("stage") in ("unlisted_done", "public_done", "private_done"):
         return {**rec, "note": "이미 업로드됨 — 중복 업로드 안 함"}
-    r = runner(econ_upload_cmd(entry), cwd=str(ROOT), env=_env())
-    url = url_of(entry["id"]) if r.returncode == 0 else ""
+    api_url = (api_upload or _youtube_api_upload)(entry)
+    if api_url:
+        r, url = type("R", (), {"returncode": 0})(), api_url
+    else:
+        r = runner(econ_upload_cmd(entry), cwd=str(ROOT), env=_env())
+        url = url_of(entry["id"]) if r.returncode == 0 else ""
     if r.returncode != 0 or not url:
         rec = {"id": entry["id"], "stage": "failed", "rc": r.returncode, "at": now().strftime(FMT)}
         write_json(run_path(entry["id"], runs_dir), rec)
@@ -684,16 +736,47 @@ def _env() -> dict:
     return {**os.environ, "PYTHONUTF8": "1"}
 
 
+def _blogger_api_publish(title: str, html: str, draft: bool, *, api=None, blog_id: str | None = None) -> dict | None:
+    """공식 Blogger API 우선 경로. 사용 불가(needs_oauth·차단·예외)면 None → 호출자가 기존 Playwright 로 폴백.
+    성공 시 publisher 와 같은 형태({state,url,error})를 돌려준다. 공개 발행 중복은 blogger_insert 의 feed 검사가 막는다."""
+    if api is None and os.environ.get("PYTEST_CURRENT_TEST"):
+        return None   # 테스트가 실계정 API 를 건드리지 않게
+    try:
+        if api is None:
+            from tools import google_official_api as api
+        if blog_id is None:
+            from blog_auto import config
+            blog_id = config.BLOGGER_ID
+        res = api.blogger_insert(blog_id, title, html, is_draft=draft)
+    except Exception as exc:  # noqa: BLE001 — API 실패는 폴백으로 흡수(발행 자체를 막지 않음)
+        print(f"blogger API 폴백: {type(exc).__name__}")
+        return None
+    if res.get("status") == "blocked":   # 중복·빈 본문 등 정책 차단은 폴백 금지(Playwright 로 우회 발행 방지)
+        return {"state": "failed", "url": "", "error": str(res.get("reason") or "blocked"), "via": "api"}
+    if not res.get("ok"):
+        return None
+    if not draft:
+        try:
+            from blog_auto import publish_blogger
+            publish_blogger.lock_set(title, res.get("url") or "")
+        except Exception:  # noqa: BLE001
+            pass
+    return {"state": "draft_saved" if draft else "published", "url": res.get("url") or "", "via": "api"}
+
+
 def exec_blogger(entry: dict, *, publisher=None, runs_dir=None, ledger_path=None) -> dict:
     rec = read_json(run_path(entry["id"], runs_dir), {}) or {}
     draft = entry.get("mode") == "draft"   # draft: do_publish=False 고정(블로거 자동저장 초안만, 게시·ledger 없음)
     if rec.get("stage") in ("published", "draft_saved"):
         return {**rec, "note": "이미 처리됨"}
+    html = Path(entry["manuscript_html"]).read_text(encoding="utf-8-sig")
+    r = None
     if publisher is None:
+        r = _blogger_api_publish(entry["title"], html, draft)   # token.json 정상이면 API 직통, 아니면 None → Playwright 폴백
         from blog_auto import publish_blogger
         publisher = lambda t, h: publish_blogger.publish(t, h, do_publish=not draft)  # noqa: E731
-    html = Path(entry["manuscript_html"]).read_text(encoding="utf-8-sig")
-    r = publisher(entry["title"], html)
+    if r is None:
+        r = publisher(entry["title"], html)
     if draft:
         ok = r.get("state") in ("preflight_ok", "draft_saved")
         rec = {"id": entry["id"], "stage": "draft_saved" if ok else "failed", "url": r.get("url", ""),

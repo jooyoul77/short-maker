@@ -113,7 +113,8 @@ def handle(text: str, reply, save=None, *, base=None, enqueue=None, send_pending
         if not et:
             reply("🚫 전송 차단: 삭제 확인용 제목 없음")
             return "blocked"
-        entry, errs = enqueue(DELETE_KIND[ch], post_id=tgt["post_id"], expected_title=et)
+        entry, errs = enqueue(DELETE_KIND[ch], post_id=tgt["post_id"], expected_title=et,
+                              target_mode=tgt.get("target_mode"), target_visibility=tgt.get("target_visibility"))
     if errs or not entry:
         reply(f"🚫 전송 차단: {(errs or ['큐 등록 실패'])[0]}")
         return "blocked"
