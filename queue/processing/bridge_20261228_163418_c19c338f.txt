@@ -1,0 +1,13 @@
+# route: claude
+# lane: side
+# title: 가습기 후기 JSON 원문 검증
+
+# route: claude
+# notify: pickle
+# title: coupang_humidifier_reviews_20261228.json 실제 후기 원문 요약 검증
+# nonce: 20261228-1634-verify-reviews-json
+(읽기 전용! 수정 금지! 3턴 이내!)
+`docs/research/coupang_humidifier_reviews_20261228.json`을 읽고 아래 3가지를 있는 그대로 보고해 주세요:
+1. 상품명 · 가격 · 평점 · 리뷰 수 · URL(또는 상품ID)
+2. 들어 있는 후기 건수 · 각 후기 작성자/날짜/별점/핵심 내용 1줄 (협찬·체험단 표기 여부 포함!)
+3. `natural_v3.md` 본문에 인용된 내용이 JSON 실제 원문과 100% 일치하는지 (지어낸 문장 있으면 지적!)
