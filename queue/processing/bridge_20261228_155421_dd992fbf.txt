@@ -1,0 +1,15 @@
+# route: claude
+# lane: side
+# title: 뮤즈 Stirling-PDF 쇼츠+롱폼 대본 요청
+
+# route: claude
+# title: S10+ 뮤즈에게 Stirling-PDF 쇼츠 훅 + 롱폼 스텝바이 스텝 대본 1안 요청
+# nonce: 20261228-1556-muse-stirling-pdf-scripts
+(무음 처리: 실패 rc!=0만 알림. 공개·렌더 절대 금지 — 대본 저장 + TG 미리보기 발송까지만!)
+주열님 기획: **`Stirling-PDF` 3단 퍼널** — 블로그(복사 명령어) + **쇼츠 1편(꼬시기용 훅)** + **롱폼 1편(`infra-tech-kr` 상세 스텝바이 스텝 더빙 시연)**.
+
+1. `S10+` 뮤즈(`ask_full()`)에 아래 요지로 대본 1안 요청:
+   - **쇼츠 1편 (30~45초):** "원래 연말정산 PDF 합치고 주민번호 가릴 때 불편하셨죠? 무료로 내 컴퓨터에서 끝!" 체감 훅 + 전/후 대비 + 블로거/롱폼 유도 엔딩.
+   - **롱폼 1편 (3~5분, 스텝바이 스텝):** `docker run -p 8080:8080 docker.stirlingpdf.com/stirlingtools/stirling-pdf` 설치 → 접속 → PDF 합치기 → 주민번호 가림 → OCR 순서의 아나운서/설명체 더빙 대본! (사실 확인된 명령어만!)
+2. 결과를 `docs/scripts/muse_stirling_pdf_funnel_20261228.md`에 저장하고 요약본을 **`TG_TOPIC_PREVIEW`** 방에 발송!
+3. 보고 시 `free_chain 사용:` 1줄 포함!
