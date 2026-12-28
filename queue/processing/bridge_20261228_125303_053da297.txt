@@ -1,0 +1,10 @@
+# route: claude
+# lane: side
+# title: 최신 텔레그램 미리보기 파일 확인
+
+# route: claude
+# notify: pickle
+# title: 방금 텔레그램 검수 미리보기 방에 나간 최신 파일/내용 확인
+# nonce: 20261228-1255-check-latest-tg-preview
+(읽기 전용! 수정 금지! 최대 5줄!)
+`D:\shorts_preview\`와 `rendered/`에서 오늘(`2026-12-28`) 가장 최근에 생성·수정된 미리보기 파일(HTML/PNG/JPG) 상위 5개(파일명·시각·크기)와 그 제목/내용 핵심 2줄을 알려 주세요.
