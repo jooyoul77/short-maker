@@ -24,6 +24,7 @@ READONLY_CMDS = {
     "ls", "dir", "find", "grep", "egrep", "rg", "cat", "type", "head", "tail", "wc", "stat",
     "test", "echo", "get-childitem", "gci", "get-content", "gc", "test-path", "select-string",
     "sls", "get-item", "resolve-path",
+    "git",  # add/commit/diff/log 에 파일명이 인자로 등장. git push 는 위 RULES 가 따로 막는다
 }
 SAY_CMD = re.compile(r"^python\S*\s+(\S*[/\\])?github_chat_worker\.py\s+--say\s")
 EXEC_FLAGS = re.compile(r"(?i)(^|\s)(-exec|-execdir|-delete|-ok)\b")

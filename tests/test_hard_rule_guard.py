@@ -45,3 +45,10 @@ def test_live_still_blocked():
         f"pytest x && python {UP}.py --live",
     ]:
         assert check(c), c
+
+
+def test_git_commit_mentioning_uploader_allowed_but_push_blocked():
+    assert check(f"git add studio/uploaders/{UP}.py") is None
+    assert check(f'git commit -m "fix {UP}"') is None
+    assert check("git " + "push origin main")  # push 는 여전히 차단
+    assert check(f"git add x && python {UP}.py --live")  # 뒤 세그먼트의 실제 업로더 실행은 차단
