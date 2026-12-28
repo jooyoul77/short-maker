@@ -1,0 +1,17 @@
+# route: claude
+# lane: side
+# title: 다이브 실제 경로(Test/gui_agent_v1/) 전달
+
+# route: claude
+# title: [경로 힌트] 다이브 실제 진입점은 Test/gui_agent_v1/ (네이버 클립 category2 셀렉터 검증)
+# nonce: 20261229-0809-dive-path-hint-clip-cat2
+# notify: pickle
+(기존 공개 글·영상 절대 건드리지 말 것! `hard_rule_guard` 무단 해제 금지!)
+
+방금 `410932515`에서 다이브 진입점을 `gui_agent_v2`로 찾다가 못 찾았다.
+**실제 경로는 `Test/gui_agent_v1/` (또는 이미 로그인된 Chrome `9222` / 기존 Playwright)!**
+
+주열님이 방금 `"알려줘"`로 확인해 주셨다.
+1. `Test/gui_agent_v1/` 진입점을 확인해서 **네이버 클립 `category2` (2차 카테고리) 셀렉터**를 실제 화면 스샷으로 검증하고 `SEL`로 승격 가능한지 확인!
+2. 이미 `410932516`/`410932517`이 같은 작업을 진행 중이면 중복 실행하지 말고 현황만 1줄 보고!
+3. `free_chain 사용:` 1줄 포함.

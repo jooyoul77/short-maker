@@ -80,6 +80,10 @@ SEL: dict[str, list[str]] = {
     "category1": ["button[class*=ClipDetailForm_dropdownPrimary]"],
     # dump_20261214_012908_category_panel.json — 옵션 41개: button class "ClipDetailForm_dropdownOption__KunGJ" (예: 리빙, 홈 / 쇼핑 / 라이프스타일)
     "category_option": ["button[class*=ClipDetailForm_dropdownOption]"],
+    # 실기 검증 2026-12-29: --draft 실행 step category2 ok, 검토 화면에 '리빙, 홈 > 리빙, 홈' 표시(output/naver_clip/080509_review.png)
+    "category2": ["button[class*=ClipDetailForm_dropdownSecondary]"],
+    # 실기 검증 2026-12-29: --draft 실행 step product ok, 검토 화면에 쇼핑커넥트 상품 카드 표시(080509_review.png)
+    "product_pick": ["button:has-text('선택')"],
     # dump_20261214_012911_category_after_1.json — 커버 6개: button class "ClipDetailForm_coverItem__jEB5r", 선택됨 = "ClipDetailForm_coverSelected__oTHTm"(기본 3번째)
     "cover": ["button[class*=ClipDetailForm_coverSelected]"],
     "cover_item": ["button[class*=ClipDetailForm_coverItem]"],
@@ -96,10 +100,6 @@ SEL: dict[str, list[str]] = {
 SKIP: list[str] = []
 # 요소는 form_top 덤프에 있으나 옵션·패널을 못 열어 본 것(셀렉터만 후보). 검증되면 SEL 로 옮긴다(둘을 섞지 않는다).
 CANDIDATES: dict[str, list[str]] = {
-    # form_top: 2차 카테고리 button class "ClipDetailForm_dropdownSecondary__2ebKr", 1차 선택 전에는 disabled. 옵션 목록은 못 열어 봄
-    "category2": ["button[class*=ClipDetailForm_dropdownSecondary]"],
-    # 쇼핑커넥트 패널의 '선택' 버튼 — 패널을 열지 못함(run 중단)
-    "product_pick": ["button:has-text('선택')"],
 }
 PUBLISH_KEYS = ("category1", "category2", "cover", "publish")
 
