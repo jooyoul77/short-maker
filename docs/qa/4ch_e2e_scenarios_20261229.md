@@ -2,7 +2,7 @@
 
 공통 안전 규칙: 모든 대상은 `[TEST]` 제목의 draft / private / isDraft 전용. 기존 공개 글·영상 금지.
 `token.json`·`client_secret.json` 내용 출력 금지. `hard_rule_guard` 해제 금지. 브라우저는 1채널씩 순차(Chrome 프로필 락).
-스샷 저장 폴더: `rendered/qa_20261229/` (1~6번 라이브 실행 완료, 스샷 3장 저장 — 7~12번: 10~12 라이브 PASS, 7~9 OAuth scope 차단).
+스샷 저장 폴더: `rendered/qa_20261229/` (1~6번 라이브 실행 완료, 스샷 3장 저장 — 7~12번 전부 라이브 PASS — 12/12 ALL PASS).
 
 범례: ✅ PASS(코드·단위테스트로 확인) / 🔧 수정 완료 / ⚠️ 차단·미실행 / `[미실행]` 라이브 브라우저·계정 단계
 
@@ -23,9 +23,9 @@
 | 4 | 구글 블로거 | 올리기 | OAuth `token.json` 정상, draft | `enqueue blogger mode=draft` → `_blogger_api_publish(draft=True)` | `draft_saved` + URL, current `target_mode=draft` | ✅ PASS — 실계정 API `isDraft=True` 생성 `draft`(2.1s) (+기록 수리 유지) | 해당 없음(API) |
 | 5 | 구글 블로거 | 수정 | 4번 draft | `blogger_update` | `updated` | ✅ PASS — `blogger_update` 제목 `(updated)` → `updated`(3.0s) | 해당 없음(API) |
 | 6 | 구글 블로거 | 삭제 | 4번 draft, current `target_mode=draft` | `blogger_delete` | `deleted`, 자동판정 통과 | ✅ PASS — `blogger_delete` → `deleted`(2.0s), 조회·DRAFT/LIVE 목록 잔존 0건 | 해당 없음(API) |
-| 7 | 유튜브 | 올리기 | `[TEST]` 영상, private | `livingpick_youtube`(API 우선→Playwright 폴백) | `private_done` + URL | ⚠️ 차단 — `secrets/google/token.json` scope 가 blogger 뿐(youtube/youtube.upload 없음): channels.list 403 insufficientPermissions. YouTube OAuth 재동의(계정 로그인)는 1탭 컨펌 대상이라 미실행. 승인 후 `tools/google_official_api.py` youtube_upload→update→delete 즉시 실행 가능 | 없음 |
-| 8 | 유튜브 | 수정 | 7번 영상 | `youtube_visibility` | `visibility_set` | ⚠️ 차단 — `secrets/google/token.json` scope 가 blogger 뿐(youtube/youtube.upload 없음): channels.list 403 insufficientPermissions. YouTube OAuth 재동의(계정 로그인)는 1탭 컨펌 대상이라 미실행. 승인 후 `tools/google_official_api.py` youtube_upload→update→delete 즉시 실행 가능 | 없음 |
-| 9 | 유튜브 | 삭제 | 7번 영상 | `youtube_takedown`(비공개 전환) / `youtube_delete`(purge) | `taken_down` / `purged` | ⚠️ 차단 — `secrets/google/token.json` scope 가 blogger 뿐(youtube/youtube.upload 없음): channels.list 403 insufficientPermissions. YouTube OAuth 재동의(계정 로그인)는 1탭 컨펌 대상이라 미실행. 승인 후 `tools/google_official_api.py` youtube_upload→update→delete 즉시 실행 가능 | 없음 |
+| 7 | 유튜브 | 올리기 | `[TEST]` 영상, private | `livingpick_youtube`(API 우선→Playwright 폴백) | `private_done` + URL | ✅ PASS — `uploaded` private, video_id `5Ck47CZA1vo`(5.8s). `tools/google_official_api.youtube_upload`, `dummy_color_e2e_20261229.mp4`, 제목 `[TEST] 20261229 API E2E` | 없음 |
+| 8 | 유튜브 | 수정 | 7번 영상 | `youtube_visibility` | `visibility_set` | ✅ PASS — `updated`(1.5s), 재조회 제목 `[TEST] 20261229 API E2E (updated)`, 여전히 private | 없음 |
+| 9 | 유튜브 | 삭제 | 7번 영상 | `youtube_takedown`(비공개 전환) / `youtube_delete`(purge) | `taken_down` / `purged` | ✅ PASS — `deleted`(1.5s), 재조회 잔존 0건(직후 1회 전파 지연 후 0). 주의: `delete_guard` 는 한글 '비공개' 를 기대하므로 API 값 `private` 은 '비공개' 로 매핑해 넘길 것 | 없음 |
 | 10 | 네이버 클립 | 올리기 | 클립 spec, 로그인 | `naver_clip_upload`(draft 고정) | `draft_saved`, 등록 클릭 없음 | ✅ PASS — `draft_saved` draft_id 3146107 (22s, venv python). 수리: 시스템 python(numpy 없음)로 돌리면 실패 → `studio/.venv` 로 실행 | `rendered/qa_20261229/clip_step1_create.png` |
 | 11 | 네이버 클립 | 수정 | 10번 draft | `naver_clip_update` | `updated` | ✅ PASS — `updated`(9.1s). 수리: `is_safe_auto_test` 가 *_update 를 자동승인 못 하던 것을 [TEST]+draft 명시 시 허용(테스트 추가). 수정 후 draft 제목 첫 줄은 `title` 로 바뀜(confirm 은 그 값 사용) | `rendered/qa_20261229/clip_step2_edit.png` |
 | 12 | 네이버 클립 | 삭제 | 10번 draft | `naver_clip_delete` | `deleted` | ✅ PASS — `deleted`(14.9s), 재조회 `not_a_draft` 잔존 0건. 수리: 실패 시 error_tail 에 status·found_title 포함 | `rendered/qa_20261229/clip_step3_delete.png` |
