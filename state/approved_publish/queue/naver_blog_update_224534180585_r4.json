@@ -1,0 +1,50 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_blog_update_224534180585_r4",
+ "kind": "naver_blog_update",
+ "post_id": "224534180585",
+ "expected_title": "4L 복합식 가습기 실구매 후기 정리, 소음·세척·가습량",
+ "title": "4L 복합식 가습기 실구매 후기 정리, 소음·세척·가습량",
+ "spec": {
+  "title": "4L 복합식 가습기 실구매 후기 정리, 소음·세척·가습량",
+  "category": "",
+  "body": "# 4L 복합식 가습기 실구매 후기 정리, 소음·세척·가습량\n\n겨울에 방이 건조하면 아침마다 목부터 칼칼해지죠.\n가습기는 용량보다 소음과 세척이 편한지를 먼저 보는 편이에요.\n쿠팡 후기가 많은 복합식 4L 모델의 실구매 후기를 카드로 모았어요.\n\n{{img:0}}\n\n{{img:1}}\n\n{{img:2}}\n\n{{img:3}}\n\n{{img:4}}\n\n{{img:5}}\n\n상품 정보와 가격은 아래 링크에서 확인해 보세요.\n\n{{link:https://link.coupang.com/a/jQAfIvQcXB}}\n\n이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.\n\n#가습기 #복합식가습기 #4L가습기 #무드등가습기 #겨울가습기 #침실가습기 #가습기추천 #쿠팡가습기",
+  "images": [
+   "D:/shorts-maker/docs/blog_drafts/assets/humidifier_v6/card_01.png",
+   "D:/shorts-maker/docs/blog_drafts/assets/humidifier_v6/card_02.png",
+   "D:/shorts-maker/docs/blog_drafts/assets/humidifier_v6/card_03.png",
+   "D:/shorts-maker/docs/blog_drafts/assets/humidifier_v6/card_04.png",
+   "D:/shorts-maker/docs/blog_drafts/assets/humidifier_v6/card_05.png",
+   "D:/shorts-maker/docs/blog_drafts/assets/humidifier_v6/card_06.png"
+  ],
+  "tags": [
+   "가습기",
+   "복합식가습기",
+   "4L가습기",
+   "무드등가습기",
+   "겨울가습기",
+   "침실가습기",
+   "가습기추천",
+   "쿠팡가습기"
+  ],
+  "mode": "live",
+  "category_no": "14",
+  "base_dir": "D:\\shorts-maker\\docs\\blog_drafts",
+  "image_sha256": [
+   "e7a0084a85fd0edc",
+   "bfdae949385d7ab6",
+   "09f1dc7b9257d2cc",
+   "1f483427d2b5ac28",
+   "1a70cc9392e16414",
+   "3bbc4494fbd3cd65"
+  ],
+  "preview_html": "D:\\shorts_preview\\20261228_224534180585_upgraded.html"
+ },
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-28T18:54:14"
+ },
+ "mode": "live",
+ "enqueued_at": "2026-12-28T18:54:14"
+}

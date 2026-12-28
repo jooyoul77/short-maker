@@ -208,3 +208,224 @@ Import times for custom nodes:
 [32m[INFO][0m Fast scan complete: 0.011s total (created=0, skipped=952, total_paths=953)
 [32m[INFO][0m Scan(('output',), full) done 0.014s: created=0 enriched=0 skipped=952
 [32m[INFO][0m [assets-event] seeder.scan_completed cpu_ms=16 created=0 dirs_listed_count=7 elapsed_ms=14 enrich_failed=0 enriched=0 files_statted_count=1 hash_failed=0 missing_marked_count=0 paused_ms=0 permission_denied=0 phase=full recovered_count=0 root=output skipped=952
+[32m[INFO][0m got prompt
+[32m[INFO][0m model weight dtype torch.float16, manual cast: None
+[32m[INFO][0m model_type EPS
+[32m[INFO][0m Model storage policy: fast_disk=True paths=['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\models\\checkpoints\\Realistic_Vision_V5.1_fp16-no-ema.safetensors']
+[32m[INFO][0m Model storage policy: fast_disk=True paths=['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\models\\checkpoints\\Realistic_Vision_V5.1_fp16-no-ema.safetensors']
+[32m[INFO][0m Using pytorch attention in VAE
+[32m[INFO][0m Using pytorch attention in VAE
+[32m[INFO][0m VAE load device: cuda:0, offload device: cpu, dtype: torch.bfloat16
+[32m[INFO][0m Model storage policy: fast_disk=True paths=['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\models\\checkpoints\\Realistic_Vision_V5.1_fp16-no-ema.safetensors']
+[32m[INFO][0m CLIP/text encoder model load device: cuda:0, offload device: cpu, current: cpu, dtype: torch.float16
+[32m[INFO][0m Requested to load SD1ClipModel
+[32m[INFO][0m Model SD1ClipModel prepared for dynamic VRAM loading. 235MB Staged. 0 patches attached. Force pre-loaded 50 weights: 75 KB.
+[32m[INFO][0m Model SD1ClipModel prepared for dynamic VRAM loading. 235MB Staged. 0 patches attached. Force pre-loaded 50 weights: 75 KB.
+[32m[INFO][0m Requested to load BaseModel
+[32m[INFO][0m Model BaseModel prepared for dynamic VRAM loading. 1639MB Staged. 0 patches attached. Force pre-loaded 218 weights: 399 KB.
+  0%|          | 0/28 [00:00<?, ?it/s]  0%|          | 0/28 [00:00<?, ?it/s,   Model Initializing ...  ]  0%|          | 0/28 [00:01<?, ?it/s,  Model Initialization complete!  ]  4%|▎         | 1/28 [00:01<00:27,  1.03s/it,  Model Initialization complete!  ]  4%|▎         | 1/28 [00:00<00:27,  1.03s/it]                                     7%|▋         | 2/28 [00:00<00:06,  3.86it/s] 11%|█         | 3/28 [00:00<00:06,  3.90it/s] 14%|█▍        | 4/28 [00:01<00:06,  3.88it/s] 18%|█▊        | 5/28 [00:01<00:05,  3.89it/s] 21%|██▏       | 6/28 [00:01<00:05,  3.86it/s] 25%|██▌       | 7/28 [00:01<00:05,  3.87it/s] 29%|██▊       | 8/28 [00:02<00:05,  3.86it/s] 32%|███▏      | 9/28 [00:02<00:04,  3.86it/s] 36%|███▌      | 10/28 [00:02<00:04,  3.87it/s] 39%|███▉      | 11/28 [00:02<00:04,  3.87it/s] 43%|████▎     | 12/28 [00:03<00:04,  3.87it/s] 46%|████▋     | 13/28 [00:03<00:03,  3.85it/s] 50%|█████     | 14/28 [00:03<00:03,  3.84it/s] 54%|█████▎    | 15/28 [00:03<00:03,  3.86it/s] 57%|█████▋    | 16/28 [00:04<00:03,  3.85it/s] 61%|██████    | 17/28 [00:04<00:02,  3.86it/s] 64%|██████▍   | 18/28 [00:04<00:02,  3.87it/s] 68%|██████▊   | 19/28 [00:04<00:02,  3.86it/s] 71%|███████▏  | 20/28 [00:05<00:02,  3.84it/s] 75%|███████▌  | 21/28 [00:05<00:01,  3.87it/s] 79%|███████▊  | 22/28 [00:05<00:01,  3.83it/s] 82%|████████▏ | 23/28 [00:05<00:01,  3.88it/s] 86%|████████▌ | 24/28 [00:06<00:01,  3.88it/s] 89%|████████▉ | 25/28 [00:06<00:00,  3.88it/s] 93%|█████████▎| 26/28 [00:06<00:00,  3.89it/s] 96%|█████████▋| 27/28 [00:06<00:00,  3.86it/s]100%|██████████| 28/28 [00:07<00:00,  3.89it/s]100%|██████████| 28/28 [00:07<00:00,  3.87it/s]
+[32m[INFO][0m Requested to load AutoencoderKL
+[32m[INFO][0m Model AutoencoderKL prepared for dynamic VRAM loading. 159MB Staged. 0 patches attached. Force pre-loaded 112 weights: 91 KB.
+[32m[INFO][0m [32mPrompt executed in 9.72 seconds[0m
+[32m[INFO][0m Seeder start (roots=('output',), phase=full)
+[32m[INFO][0m [assets-event] seeder.scan_started phase=full root=output
+[32m[INFO][0m Asset scan [output] directories: ['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\output']
+[32m[INFO][0m Fast scan complete: 0.035s total (created=0, skipped=956, total_paths=957)
+[32m[INFO][0m Scan(('output',), full) done 0.041s: created=0 enriched=0 skipped=956
+[32m[INFO][0m [assets-event] seeder.scan_completed cpu_ms=16 created=0 dirs_listed_count=7 elapsed_ms=41 enrich_failed=0 enriched=0 files_statted_count=1 hash_failed=0 missing_marked_count=0 paused_ms=0 permission_denied=0 phase=full recovered_count=0 root=output skipped=956
+[32m[INFO][0m got prompt
+[32m[INFO][0m Model SD1ClipModel prepared for dynamic VRAM loading. 235MB Staged. 0 patches attached. Force pre-loaded 50 weights: 75 KB.
+[32m[INFO][0m Model BaseModel prepared for dynamic VRAM loading. 1639MB Staged. 0 patches attached. Force pre-loaded 218 weights: 399 KB.
+  0%|          | 0/28 [00:00<?, ?it/s]  0%|          | 0/28 [00:00<?, ?it/s,   Model Initializing ...  ]  0%|          | 0/28 [00:00<?, ?it/s,  Model Initialization complete!  ]  4%|▎         | 1/28 [00:00<00:04,  5.61it/s,  Model Initialization complete!  ]  4%|▎         | 1/28 [00:00<00:04,  5.61it/s]                                     7%|▋         | 2/28 [00:00<00:11,  2.18it/s] 11%|█         | 3/28 [00:01<00:06,  3.89it/s] 14%|█▍        | 4/28 [00:01<00:06,  3.86it/s] 18%|█▊        | 5/28 [00:01<00:05,  3.88it/s] 21%|██▏       | 6/28 [00:01<00:05,  3.88it/s] 25%|██▌       | 7/28 [00:02<00:05,  3.89it/s] 29%|██▊       | 8/28 [00:02<00:05,  3.88it/s] 32%|███▏      | 9/28 [00:02<00:04,  3.91it/s] 36%|███▌      | 10/28 [00:02<00:04,  3.88it/s] 39%|███▉      | 11/28 [00:03<00:04,  3.89it/s] 43%|████▎     | 12/28 [00:03<00:04,  3.88it/s] 46%|████▋     | 13/28 [00:03<00:03,  3.88it/s] 50%|█████     | 14/28 [00:04<00:03,  3.84it/s] 54%|█████▎    | 15/28 [00:04<00:03,  3.89it/s] 57%|█████▋    | 16/28 [00:04<00:03,  3.89it/s] 61%|██████    | 17/28 [00:04<00:02,  3.90it/s] 64%|██████▍   | 18/28 [00:05<00:02,  3.89it/s] 68%|██████▊   | 19/28 [00:05<00:02,  3.90it/s] 71%|███████▏  | 20/28 [00:05<00:02,  3.88it/s] 75%|███████▌  | 21/28 [00:05<00:01,  3.84it/s] 79%|███████▊  | 22/28 [00:06<00:01,  3.89it/s] 82%|████████▏ | 23/28 [00:06<00:01,  3.88it/s] 86%|████████▌ | 24/28 [00:06<00:01,  3.86it/s] 89%|████████▉ | 25/28 [00:06<00:00,  3.86it/s] 93%|█████████▎| 26/28 [00:07<00:00,  3.86it/s] 96%|█████████▋| 27/28 [00:07<00:00,  3.85it/s]100%|██████████| 28/28 [00:07<00:00,  3.88it/s]100%|██████████| 28/28 [00:07<00:00,  3.67it/s]
+[32m[INFO][0m Model AutoencoderKL prepared for dynamic VRAM loading. 159MB Staged. 0 patches attached. Force pre-loaded 112 weights: 91 KB.
+[32m[INFO][0m [32mPrompt executed in 8.19 seconds[0m
+[32m[INFO][0m Seeder start (roots=('output',), phase=full)
+[32m[INFO][0m [assets-event] seeder.scan_started phase=full root=output
+[32m[INFO][0m Asset scan [output] directories: ['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\output']
+[32m[INFO][0m Fast scan complete: 0.022s total (created=0, skipped=960, total_paths=961)
+[32m[INFO][0m Scan(('output',), full) done 0.027s: created=0 enriched=0 skipped=960
+[32m[INFO][0m [assets-event] seeder.scan_completed cpu_ms=31 created=0 dirs_listed_count=7 elapsed_ms=27 enrich_failed=0 enriched=0 files_statted_count=1 hash_failed=0 missing_marked_count=0 paused_ms=0 permission_denied=0 phase=full recovered_count=0 root=output skipped=960
+[32m[INFO][0m got prompt
+[32m[INFO][0m model weight dtype torch.float8_e4m3fn, manual cast: torch.bfloat16
+[32m[INFO][0m model_type FLOW
+[32m[INFO][0m Model storage policy: fast_disk=True paths=['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\models\\checkpoints\\flux1-schnell-fp8.safetensors']
+[32m[INFO][0m Model storage policy: fast_disk=True paths=['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\models\\checkpoints\\flux1-schnell-fp8.safetensors']
+[32m[INFO][0m Using pytorch attention in VAE
+[32m[INFO][0m Using pytorch attention in VAE
+[32m[INFO][0m VAE load device: cuda:0, offload device: cpu, dtype: torch.bfloat16
+[32m[INFO][0m Model storage policy: fast_disk=True paths=['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\models\\checkpoints\\flux1-schnell-fp8.safetensors']
+[32m[INFO][0m CLIP/text encoder model load device: cuda:0, offload device: cpu, current: cpu, dtype: torch.float16
+[32m[INFO][0m Requested to load FluxClipModel_
+[32m[INFO][0m Model FluxClipModel_ prepared for dynamic VRAM loading. 4777MB Staged. 0 patches attached. Force pre-loaded 100 weights: 273 KB.
+[32m[INFO][0m Model FluxClipModel_ prepared for dynamic VRAM loading. 4777MB Staged. 0 patches attached. Force pre-loaded 100 weights: 273 KB.
+[32m[INFO][0m Requested to load Flux
+[32m[INFO][0m Model Flux prepared for dynamic VRAM loading. 11340MB Staged. 0 patches attached. Force pre-loaded 152 weights: 22 KB.
+  0%|          | 0/4 [00:00<?, ?it/s]  0%|          | 0/4 [00:00<?, ?it/s,   Model Initializing ...  ]  0%|          | 0/4 [00:04<?, ?it/s,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:04<00:12,  4.06s/it,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:01<00:12,  4.06s/it]                                    50%|█████     | 2/4 [00:01<00:01,  1.96it/s] 75%|███████▌  | 3/4 [00:01<00:00,  1.11it/s]100%|██████████| 4/4 [00:02<00:00,  1.02s/it]100%|██████████| 4/4 [00:02<00:00,  1.36it/s]
+[32m[INFO][0m Requested to load AutoencodingEngine
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model AutoencodingEngine prepared for dynamic VRAM loading. 159MB Staged. 0 patches attached. Force pre-loaded 108 weights: 182 KB.
+[32m[INFO][0m [32mPrompt executed in 10.23 seconds[0m
+[32m[INFO][0m Seeder start (roots=('output',), phase=full)
+[32m[INFO][0m [assets-event] seeder.scan_started phase=full root=output
+[32m[INFO][0m Asset scan [output] directories: ['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\output']
+[32m[INFO][0m Fast scan complete: 0.038s total (created=0, skipped=962, total_paths=963)
+[32m[INFO][0m Scan(('output',), full) done 0.048s: created=0 enriched=0 skipped=962
+[32m[INFO][0m [assets-event] seeder.scan_completed cpu_ms=16 created=0 dirs_listed_count=7 elapsed_ms=48 enrich_failed=0 enriched=0 files_statted_count=1 hash_failed=0 missing_marked_count=0 paused_ms=0 permission_denied=0 phase=full recovered_count=0 root=output skipped=962
+[32m[INFO][0m got prompt
+[32m[INFO][0m Model FluxClipModel_ prepared for dynamic VRAM loading. 4777MB Staged. 0 patches attached. Force pre-loaded 100 weights: 273 KB.
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model Flux prepared for dynamic VRAM loading. 11340MB Staged. 0 patches attached. Force pre-loaded 152 weights: 22 KB.
+  0%|          | 0/4 [00:00<?, ?it/s]  0%|          | 0/4 [00:00<?, ?it/s,   Model Initializing ...  ]  0%|          | 0/4 [00:02<?, ?it/s,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:02<00:06,  2.10s/it,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:01<00:06,  2.10s/it]                                    50%|█████     | 2/4 [00:01<00:01,  1.72it/s] 75%|███████▌  | 3/4 [00:02<00:01,  1.68s/it]100%|██████████| 4/4 [00:03<00:00,  1.07it/s]100%|██████████| 4/4 [00:03<00:00,  1.06it/s]
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model AutoencodingEngine prepared for dynamic VRAM loading. 159MB Staged. 0 patches attached. Force pre-loaded 108 weights: 182 KB.
+[32m[INFO][0m [32mPrompt executed in 8.88 seconds[0m
+[32m[INFO][0m Seeder start (roots=('output',), phase=full)
+[32m[INFO][0m [assets-event] seeder.scan_started phase=full root=output
+[32m[INFO][0m Asset scan [output] directories: ['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\output']
+[32m[INFO][0m Fast scan complete: 0.028s total (created=0, skipped=963, total_paths=964)
+[32m[INFO][0m Scan(('output',), full) done 0.060s: created=0 enriched=0 skipped=963
+[32m[INFO][0m [assets-event] seeder.scan_completed cpu_ms=31 created=0 dirs_listed_count=7 elapsed_ms=60 enrich_failed=0 enriched=0 files_statted_count=1 hash_failed=0 missing_marked_count=0 paused_ms=0 permission_denied=0 phase=full recovered_count=0 root=output skipped=963
+[32m[INFO][0m got prompt
+[32m[INFO][0m Model FluxClipModel_ prepared for dynamic VRAM loading. 4777MB Staged. 0 patches attached. Force pre-loaded 100 weights: 273 KB.
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model Flux prepared for dynamic VRAM loading. 11340MB Staged. 0 patches attached. Force pre-loaded 152 weights: 22 KB.
+  0%|          | 0/4 [00:00<?, ?it/s]  0%|          | 0/4 [00:00<?, ?it/s,   Model Initializing ...  ]  0%|          | 0/4 [00:01<?, ?it/s,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:01<00:04,  1.43s/it,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:01<00:04,  1.43s/it]                                    50%|█████     | 2/4 [00:01<00:01,  1.83it/s] 75%|███████▌  | 3/4 [00:02<00:01,  1.25s/it]100%|██████████| 4/4 [00:03<00:00,  1.15s/it]100%|██████████| 4/4 [00:03<00:00,  1.14it/s]
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model AutoencodingEngine prepared for dynamic VRAM loading. 159MB Staged. 0 patches attached. Force pre-loaded 108 weights: 182 KB.
+[32m[INFO][0m [32mPrompt executed in 6.61 seconds[0m
+[32m[INFO][0m got prompt
+[32m[INFO][0m Model FluxClipModel_ prepared for dynamic VRAM loading. 4777MB Staged. 0 patches attached. Force pre-loaded 100 weights: 273 KB.
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model Flux prepared for dynamic VRAM loading. 11340MB Staged. 0 patches attached. Force pre-loaded 152 weights: 22 KB.
+  0%|          | 0/4 [00:00<?, ?it/s]  0%|          | 0/4 [00:00<?, ?it/s,   Model Initializing ...  ]  0%|          | 0/4 [00:01<?, ?it/s,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:01<00:04,  1.61s/it,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:01<00:04,  1.61s/it]                                    50%|█████     | 2/4 [00:01<00:01,  1.71it/s] 75%|███████▌  | 3/4 [00:02<00:01,  1.57s/it]100%|██████████| 4/4 [00:03<00:00,  1.19s/it]100%|██████████| 4/4 [00:03<00:00,  1.02it/s]
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model AutoencodingEngine prepared for dynamic VRAM loading. 159MB Staged. 0 patches attached. Force pre-loaded 108 weights: 182 KB.
+[32m[INFO][0m [32mPrompt executed in 7.45 seconds[0m
+[32m[INFO][0m Seeder start (roots=('output',), phase=full)
+[32m[INFO][0m [assets-event] seeder.scan_started phase=full root=output
+[32m[INFO][0m Asset scan [output] directories: ['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\output']
+[32m[INFO][0m Fast scan complete: 0.014s total (created=0, skipped=965, total_paths=966)
+[32m[INFO][0m Scan(('output',), full) done 0.019s: created=0 enriched=0 skipped=965
+[32m[INFO][0m [assets-event] seeder.scan_completed cpu_ms=16 created=0 dirs_listed_count=7 elapsed_ms=19 enrich_failed=0 enriched=0 files_statted_count=1 hash_failed=0 missing_marked_count=0 paused_ms=0 permission_denied=0 phase=full recovered_count=0 root=output skipped=965
+[32m[INFO][0m got prompt
+[32m[INFO][0m Model FluxClipModel_ prepared for dynamic VRAM loading. 4777MB Staged. 0 patches attached. Force pre-loaded 100 weights: 273 KB.
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model Flux prepared for dynamic VRAM loading. 11340MB Staged. 0 patches attached. Force pre-loaded 152 weights: 22 KB.
+  0%|          | 0/4 [00:00<?, ?it/s]  0%|          | 0/4 [00:00<?, ?it/s,   Model Initializing ...  ]  0%|          | 0/4 [00:01<?, ?it/s,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:01<00:05,  1.74s/it,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:01<00:05,  1.74s/it]                                    50%|█████     | 2/4 [00:01<00:01,  1.61it/s] 75%|███████▌  | 3/4 [00:02<00:01,  1.54s/it]100%|██████████| 4/4 [00:04<00:00,  1.37s/it]100%|██████████| 4/4 [00:04<00:00,  1.04s/it]
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model AutoencodingEngine prepared for dynamic VRAM loading. 159MB Staged. 0 patches attached. Force pre-loaded 108 weights: 182 KB.
+[32m[INFO][0m [32mPrompt executed in 8.01 seconds[0m
+[32m[INFO][0m Seeder start (roots=('output',), phase=full)
+[32m[INFO][0m [assets-event] seeder.scan_started phase=full root=output
+[32m[INFO][0m Asset scan [output] directories: ['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\output']
+[32m[INFO][0m Fast scan complete: 0.015s total (created=0, skipped=966, total_paths=967)
+[32m[INFO][0m Scan(('output',), full) done 0.021s: created=0 enriched=0 skipped=966
+[32m[INFO][0m [assets-event] seeder.scan_completed cpu_ms=16 created=0 dirs_listed_count=7 elapsed_ms=21 enrich_failed=0 enriched=0 files_statted_count=1 hash_failed=0 missing_marked_count=0 paused_ms=0 permission_denied=0 phase=full recovered_count=0 root=output skipped=966
+[32m[INFO][0m got prompt
+[32m[INFO][0m Model FluxClipModel_ prepared for dynamic VRAM loading. 4777MB Staged. 0 patches attached. Force pre-loaded 100 weights: 273 KB.
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model Flux prepared for dynamic VRAM loading. 11340MB Staged. 0 patches attached. Force pre-loaded 152 weights: 22 KB.
+  0%|          | 0/4 [00:00<?, ?it/s]  0%|          | 0/4 [00:00<?, ?it/s,   Model Initializing ...  ]  0%|          | 0/4 [00:01<?, ?it/s,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:01<00:05,  1.75s/it,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:01<00:05,  1.75s/it]                                    50%|█████     | 2/4 [00:01<00:01,  1.72it/s] 75%|███████▌  | 3/4 [00:02<00:01,  1.69s/it]100%|██████████| 4/4 [00:04<00:00,  1.32s/it]100%|██████████| 4/4 [00:04<00:00,  1.04s/it]
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model AutoencodingEngine prepared for dynamic VRAM loading. 159MB Staged. 0 patches attached. Force pre-loaded 108 weights: 182 KB.
+[32m[INFO][0m [32mPrompt executed in 8.02 seconds[0m
+[32m[INFO][0m Seeder start (roots=('output',), phase=full)
+[32m[INFO][0m [assets-event] seeder.scan_started phase=full root=output
+[32m[INFO][0m Asset scan [output] directories: ['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\output']
+[32m[INFO][0m Fast scan complete: 0.014s total (created=0, skipped=967, total_paths=968)
+[32m[INFO][0m Scan(('output',), full) done 0.018s: created=0 enriched=0 skipped=967
+[32m[INFO][0m [assets-event] seeder.scan_completed cpu_ms=16 created=0 dirs_listed_count=7 elapsed_ms=18 enrich_failed=0 enriched=0 files_statted_count=1 hash_failed=0 missing_marked_count=0 paused_ms=0 permission_denied=0 phase=full recovered_count=0 root=output skipped=967
+[32m[INFO][0m got prompt
+[32m[INFO][0m Model FluxClipModel_ prepared for dynamic VRAM loading. 4777MB Staged. 0 patches attached. Force pre-loaded 100 weights: 273 KB.
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model Flux prepared for dynamic VRAM loading. 11340MB Staged. 0 patches attached. Force pre-loaded 152 weights: 22 KB.
+  0%|          | 0/4 [00:00<?, ?it/s]  0%|          | 0/4 [00:00<?, ?it/s,   Model Initializing ...  ]  0%|          | 0/4 [00:02<?, ?it/s,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:02<00:07,  2.46s/it,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:10<00:07,  2.46s/it]                                    50%|█████     | 2/4 [00:10<00:10,  5.05s/it] 75%|███████▌  | 3/4 [00:12<00:02,  2.35s/it]100%|██████████| 4/4 [00:13<00:00,  1.15s/it]100%|██████████| 4/4 [00:13<00:00,  3.40s/it]
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model AutoencodingEngine prepared for dynamic VRAM loading. 159MB Staged. 0 patches attached. Force pre-loaded 108 weights: 182 KB.
+[32m[INFO][0m [32mPrompt executed in 13.43 seconds[0m
+[32m[INFO][0m Seeder start (roots=('output',), phase=full)
+[32m[INFO][0m [assets-event] seeder.scan_started phase=full root=output
+[32m[INFO][0m Asset scan [output] directories: ['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\output']
+[32m[INFO][0m Fast scan complete: 0.016s total (created=0, skipped=968, total_paths=969)
+[32m[INFO][0m Scan(('output',), full) done 0.020s: created=0 enriched=0 skipped=968
+[32m[INFO][0m [assets-event] seeder.scan_completed cpu_ms=16 created=0 dirs_listed_count=7 elapsed_ms=20 enrich_failed=0 enriched=0 files_statted_count=1 hash_failed=0 missing_marked_count=0 paused_ms=0 permission_denied=0 phase=full recovered_count=0 root=output skipped=968
+[32m[INFO][0m got prompt
+[32m[INFO][0m Model FluxClipModel_ prepared for dynamic VRAM loading. 4777MB Staged. 0 patches attached. Force pre-loaded 100 weights: 273 KB.
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model FluxClipModel_ prepared for dynamic VRAM loading. 4777MB Staged. 0 patches attached. Force pre-loaded 100 weights: 273 KB.
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model Flux prepared for dynamic VRAM loading. 11340MB Staged. 0 patches attached. Force pre-loaded 152 weights: 22 KB.
+  0%|          | 0/4 [00:00<?, ?it/s]  0%|          | 0/4 [00:00<?, ?it/s,   Model Initializing ...  ]  0%|          | 0/4 [00:01<?, ?it/s,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:01<00:05,  1.92s/it,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:01<00:05,  1.92s/it]                                    50%|█████     | 2/4 [00:01<00:01,  1.88it/s] 75%|███████▌  | 3/4 [00:02<00:01,  1.20s/it]100%|██████████| 4/4 [00:03<00:00,  1.36s/it]100%|██████████| 4/4 [00:03<00:00,  1.10it/s]
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model AutoencodingEngine prepared for dynamic VRAM loading. 159MB Staged. 0 patches attached. Force pre-loaded 108 weights: 182 KB.
+[32m[INFO][0m [32mPrompt executed in 8.61 seconds[0m
+[32m[INFO][0m Seeder start (roots=('output',), phase=full)
+[32m[INFO][0m [assets-event] seeder.scan_started phase=full root=output
+[32m[INFO][0m Asset scan [output] directories: ['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\output']
+[32m[INFO][0m Fast scan complete: 0.029s total (created=0, skipped=969, total_paths=970)
+[32m[INFO][0m Scan(('output',), full) done 0.061s: created=0 enriched=0 skipped=969
+[32m[INFO][0m [assets-event] seeder.scan_completed cpu_ms=47 created=0 dirs_listed_count=7 elapsed_ms=61 enrich_failed=0 enriched=0 files_statted_count=1 hash_failed=0 missing_marked_count=0 paused_ms=0 permission_denied=0 phase=full recovered_count=0 root=output skipped=969
+[32m[INFO][0m got prompt
+[32m[INFO][0m Model FluxClipModel_ prepared for dynamic VRAM loading. 4777MB Staged. 0 patches attached. Force pre-loaded 100 weights: 273 KB.
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model Flux prepared for dynamic VRAM loading. 11340MB Staged. 0 patches attached. Force pre-loaded 152 weights: 22 KB.
+  0%|          | 0/4 [00:00<?, ?it/s]  0%|          | 0/4 [00:00<?, ?it/s,   Model Initializing ...  ]  0%|          | 0/4 [00:02<?, ?it/s,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:02<00:06,  2.18s/it,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:01<00:06,  2.18s/it]                                    50%|█████     | 2/4 [00:01<00:01,  1.52it/s] 75%|███████▌  | 3/4 [00:03<00:01,  1.89s/it]100%|██████████| 4/4 [00:04<00:00,  1.12it/s]100%|██████████| 4/4 [00:04<00:00,  1.02s/it]
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model AutoencodingEngine prepared for dynamic VRAM loading. 159MB Staged. 0 patches attached. Force pre-loaded 108 weights: 182 KB.
+[32m[INFO][0m [32mPrompt executed in 8.85 seconds[0m
+[32m[INFO][0m got prompt
+[32m[INFO][0m Model FluxClipModel_ prepared for dynamic VRAM loading. 4777MB Staged. 0 patches attached. Force pre-loaded 100 weights: 273 KB.
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model Flux prepared for dynamic VRAM loading. 11340MB Staged. 0 patches attached. Force pre-loaded 152 weights: 22 KB.
+  0%|          | 0/4 [00:00<?, ?it/s]  0%|          | 0/4 [00:00<?, ?it/s,   Model Initializing ...  ]  0%|          | 0/4 [00:01<?, ?it/s,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:01<00:04,  1.42s/it,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:00<00:04,  1.42s/it]                                    50%|█████     | 2/4 [00:00<00:00,  2.16it/s] 75%|███████▌  | 3/4 [00:02<00:01,  1.36s/it]100%|██████████| 4/4 [00:03<00:00,  1.20s/it]100%|██████████| 4/4 [00:03<00:00,  1.15it/s]
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model AutoencodingEngine prepared for dynamic VRAM loading. 159MB Staged. 0 patches attached. Force pre-loaded 108 weights: 182 KB.
+[32m[INFO][0m [32mPrompt executed in 6.77 seconds[0m
+[32m[INFO][0m Seeder start (roots=('output',), phase=full)
+[32m[INFO][0m [assets-event] seeder.scan_started phase=full root=output
+[32m[INFO][0m Asset scan [output] directories: ['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\output']
+[32m[INFO][0m Fast scan complete: 0.011s total (created=0, skipped=971, total_paths=972)
+[32m[INFO][0m Scan(('output',), full) done 0.014s: created=0 enriched=0 skipped=971
+[32m[INFO][0m [assets-event] seeder.scan_completed cpu_ms=16 created=0 dirs_listed_count=7 elapsed_ms=14 enrich_failed=0 enriched=0 files_statted_count=1 hash_failed=0 missing_marked_count=0 paused_ms=0 permission_denied=0 phase=full recovered_count=0 root=output skipped=971
+[32m[INFO][0m got prompt
+[32m[INFO][0m Model FluxClipModel_ prepared for dynamic VRAM loading. 4777MB Staged. 0 patches attached. Force pre-loaded 100 weights: 273 KB.
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model Flux prepared for dynamic VRAM loading. 11340MB Staged. 0 patches attached. Force pre-loaded 152 weights: 22 KB.
+  0%|          | 0/4 [00:00<?, ?it/s]  0%|          | 0/4 [00:00<?, ?it/s,   Model Initializing ...  ]  0%|          | 0/4 [00:02<?, ?it/s,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:02<00:07,  2.48s/it,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:01<00:07,  2.48s/it]                                    50%|█████     | 2/4 [00:01<00:01,  1.80it/s] 75%|███████▌  | 3/4 [00:02<00:01,  1.28s/it]100%|██████████| 4/4 [00:03<00:00,  1.28s/it]100%|██████████| 4/4 [00:03<00:00,  1.09it/s]
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model AutoencodingEngine prepared for dynamic VRAM loading. 159MB Staged. 0 patches attached. Force pre-loaded 108 weights: 182 KB.
+[32m[INFO][0m [32mPrompt executed in 7.89 seconds[0m
+[32m[INFO][0m Seeder start (roots=('output',), phase=full)
+[32m[INFO][0m [assets-event] seeder.scan_started phase=full root=output
+[32m[INFO][0m Asset scan [output] directories: ['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\output']
+[32m[INFO][0m Fast scan complete: 0.014s total (created=0, skipped=972, total_paths=973)
+[32m[INFO][0m Scan(('output',), full) done 0.017s: created=0 enriched=0 skipped=972
+[32m[INFO][0m [assets-event] seeder.scan_completed cpu_ms=16 created=0 dirs_listed_count=7 elapsed_ms=17 enrich_failed=0 enriched=0 files_statted_count=1 hash_failed=0 missing_marked_count=0 paused_ms=0 permission_denied=0 phase=full recovered_count=0 root=output skipped=972
+[32m[INFO][0m got prompt
+[32m[INFO][0m Model FluxClipModel_ prepared for dynamic VRAM loading. 4777MB Staged. 0 patches attached. Force pre-loaded 100 weights: 273 KB.
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model Flux prepared for dynamic VRAM loading. 11340MB Staged. 0 patches attached. Force pre-loaded 152 weights: 22 KB.
+  0%|          | 0/4 [00:00<?, ?it/s]  0%|          | 0/4 [00:00<?, ?it/s,   Model Initializing ...  ]  0%|          | 0/4 [00:01<?, ?it/s,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:01<00:05,  1.93s/it,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:01<00:05,  1.93s/it]                                    50%|█████     | 2/4 [00:01<00:01,  1.74it/s] 75%|███████▌  | 3/4 [00:03<00:01,  1.99s/it]100%|██████████| 4/4 [00:03<00:00,  1.95it/s]100%|██████████| 4/4 [00:03<00:00,  1.09it/s]
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model AutoencodingEngine prepared for dynamic VRAM loading. 159MB Staged. 0 patches attached. Force pre-loaded 108 weights: 182 KB.
+[32m[INFO][0m [32mPrompt executed in 8.76 seconds[0m
+[32m[INFO][0m Seeder start (roots=('output',), phase=full)
+[32m[INFO][0m [assets-event] seeder.scan_started phase=full root=output
+[32m[INFO][0m Asset scan [output] directories: ['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\output']
+[32m[INFO][0m Fast scan complete: 0.034s total (created=0, skipped=973, total_paths=974)
+[32m[INFO][0m Scan(('output',), full) done 0.067s: created=0 enriched=0 skipped=973
+[32m[INFO][0m [assets-event] seeder.scan_completed cpu_ms=16 created=0 dirs_listed_count=7 elapsed_ms=67 enrich_failed=0 enriched=0 files_statted_count=1 hash_failed=0 missing_marked_count=0 paused_ms=0 permission_denied=0 phase=full recovered_count=0 root=output skipped=973
+[32m[INFO][0m got prompt
+[32m[INFO][0m Model FluxClipModel_ prepared for dynamic VRAM loading. 4777MB Staged. 0 patches attached. Force pre-loaded 100 weights: 273 KB.
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model Flux prepared for dynamic VRAM loading. 11340MB Staged. 0 patches attached. Force pre-loaded 152 weights: 22 KB.
+  0%|          | 0/4 [00:00<?, ?it/s]  0%|          | 0/4 [00:00<?, ?it/s,   Model Initializing ...  ]  0%|          | 0/4 [00:02<?, ?it/s,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:02<00:06,  2.07s/it,  Model Initialization complete!  ] 25%|██▌       | 1/4 [00:01<00:06,  2.07s/it]                                    50%|█████     | 2/4 [00:01<00:01,  1.64it/s] 75%|███████▌  | 3/4 [00:02<00:01,  1.15s/it]100%|██████████| 4/4 [00:03<00:00,  1.38s/it]100%|██████████| 4/4 [00:03<00:00,  1.07it/s]
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model AutoencodingEngine prepared for dynamic VRAM loading. 159MB Staged. 0 patches attached. Force pre-loaded 108 weights: 182 KB.
+[32m[INFO][0m [32mPrompt executed in 8.56 seconds[0m
+[32m[INFO][0m Seeder start (roots=('output',), phase=full)
+[32m[INFO][0m [assets-event] seeder.scan_started phase=full root=output
+[32m[INFO][0m Asset scan [output] directories: ['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\output']
+[32m[INFO][0m Fast scan complete: 0.034s total (created=0, skipped=974, total_paths=975)
+[32m[INFO][0m Scan(('output',), full) done 0.071s: created=0 enriched=0 skipped=974
+[32m[INFO][0m [assets-event] seeder.scan_completed cpu_ms=47 created=0 dirs_listed_count=7 elapsed_ms=71 enrich_failed=0 enriched=0 files_statted_count=1 hash_failed=0 missing_marked_count=0 paused_ms=0 permission_denied=0 phase=full recovered_count=0 root=output skipped=974
