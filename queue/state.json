@@ -37897,8 +37897,8 @@
         "owner": "joo:3700:2026-12-28T09:26:58",
         "pid": 3700,
         "acquired_at": "2026-12-28 17:49:16",
-        "expires_at": "2026-12-28 18:09:35",
-        "renewed_at": "2026-12-28 17:59:35"
+        "expires_at": "2026-12-28 18:10:35",
+        "renewed_at": "2026-12-28 18:00:35"
       },
       "created_at": "2026-12-28 17:48:13",
       "updated_at": "2026-12-28 17:49:16",
@@ -37919,8 +37919,8 @@
         "owner": "joo:3700:2026-12-28T09:26:58",
         "pid": 3700,
         "acquired_at": "2026-12-28 17:48:45",
-        "expires_at": "2026-12-28 18:09:35",
-        "renewed_at": "2026-12-28 17:59:35"
+        "expires_at": "2026-12-28 18:10:35",
+        "renewed_at": "2026-12-28 18:00:35"
       },
       "created_at": "2026-12-28 17:48:44",
       "updated_at": "2026-12-28 17:48:45",
@@ -37994,12 +37994,34 @@
         "owner": "joo:3700:2026-12-28T09:26:58",
         "pid": 3700,
         "acquired_at": "2026-12-28 18:00:33",
-        "expires_at": "2026-12-28 18:10:33",
-        "renewed_at": "2026-12-28 18:00:33"
+        "expires_at": "2026-12-28 18:10:35",
+        "renewed_at": "2026-12-28 18:00:35"
       },
       "created_at": "2026-12-28 18:00:32",
       "updated_at": "2026-12-28 18:00:33",
       "pending_since": "2026-12-28 18:00:32",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_1ee05bd220bd6e2e": {
+      "name": "bridge_20261228_180120_d08f2c03.txt",
+      "kind": "task",
+      "state": "processing",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": {
+        "owner": "joo:3700:2026-12-28T09:26:58",
+        "pid": 3700,
+        "acquired_at": "2026-12-28 18:01:22",
+        "expires_at": "2026-12-28 18:11:22",
+        "renewed_at": "2026-12-28 18:01:22"
+      },
+      "created_at": "2026-12-28 18:01:21",
+      "updated_at": "2026-12-28 18:01:22",
+      "pending_since": "2026-12-28 18:01:21",
       "next_retry_at": null,
       "last_error": null,
       "result": null,

@@ -1,0 +1,62 @@
+{
+ "name": "login_coupang_partners",
+ "goal": "쿠팡 파트너스 저장된 로그인 버튼 1회 클릭(다이브)",
+ "params": {
+  "url": "https://partners.coupang.com/",
+  "login_label": "로그인"
+ },
+ "guards": {
+  "required": [
+   "url",
+   "login_label"
+  ],
+  "dry_run_default": false,
+  "action_label_in": [],
+  "never_click": [
+   "결제",
+   "구매",
+   "주문",
+   "충전",
+   "송금",
+   "탈퇴",
+   "삭제"
+  ]
+ },
+ "steps": [
+  {
+   "op": "open_url",
+   "url": "${url}"
+  },
+  {
+   "op": "wait_title",
+   "any": [
+    "쿠팡",
+    "Coupang"
+   ],
+   "none": [
+    "새 탭"
+   ],
+   "timeout": 40,
+   "settle": 4
+  },
+  {
+   "op": "require_focus",
+   "title": "Chrome"
+  },
+  {
+   "op": "bg_click",
+   "title": "Chrome",
+   "name": "${login_label}"
+  },
+  {
+   "op": "sleep",
+   "sec": 4
+  },
+  {
+   "op": "bg_read",
+   "title": "Chrome"
+  }
+ ],
+ "learned": "2026-12-28",
+ "note": "저장된 로그인 버튼 1회 클릭만. 캡차·OTP·비번 입력 필요하면 실패→needs_login 알림"
+}

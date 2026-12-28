@@ -63,3 +63,11 @@ def test_unrecovered_notifies_once(tmp_path):
     rep, rc = lp.run(dry_run=False, do_recover=True, fetch=fetch,
                      runner=lambda *a, **k: {"ok": False}, notify=sent.append, out_path=tmp_path / "o.json")
     assert rc == 2 and len(sent) == 1
+
+
+def test_window_mode_and_skills_exist():
+    from pathlib import Path
+    assert set(lp.WINDOW_MODE_KEYS) == {"coupang_partners", "blogger"}
+    root = Path(lp.__file__).resolve().parent.parent / "Test" / "gui_agent_v1" / "skills"
+    for k in lp.WINDOW_MODE_KEYS:
+        assert (root / f"login_{k}.json").exists()

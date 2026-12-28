@@ -54,6 +54,10 @@ SERVICES: List[Dict[str, Any]] = [
 ]
 
 
+# 다이브(창 모드, 실제 Chrome 프로필) 로 점검할 서비스 — headless 는 차단·탐지됨 (주열님 2026-12-28)
+WINDOW_MODE_KEYS = ("coupang_partners", "blogger")
+
+
 def classify(key: str, url: str, body: str) -> str:
     svc = next((s for s in SERVICES if s["key"] == key), None)
     if not svc:
@@ -160,7 +164,7 @@ def default_fetch(svc: Dict[str, Any]) -> Tuple[str, str]:
         browser_context = None
         if hasattr(nbp, "launch"):
             try:
-                browser_context = nbp.launch(pw, profile, key != "coupang_partners")[0]  # 쿠팡은 headless 차단 → 창 모드
+                browser_context = nbp.launch(pw, profile, key not in WINDOW_MODE_KEYS)[0]  # 쿠팡·블로거는 headless 차단 → 창 모드(다이브)
             except Exception:
                 pass
 
@@ -184,16 +188,12 @@ def default_fetch(svc: Dict[str, Any]) -> Tuple[str, str]:
                 except Exception:
                     pass
         else:
-            if key in ("youtube", "blogger"):
-                browser = pw.chromium.launch_persistent_context(
-                    user_data_dir=str(profile) if profile else "",
-                    headless=True,
-                )
-            else:
-                browser = pw.chromium.launch_persistent_context(
-                    user_data_dir=str(profile) if profile else "",
-                    headless=True,
-                )
+            if key in WINDOW_MODE_KEYS:
+                raise RuntimeError(f"window mode launch failed: {key}")  # headless 폴백 금지 → error(복구 대상)
+            browser = pw.chromium.launch_persistent_context(
+                user_data_dir=str(profile) if profile else "",
+                headless=True,
+            )
             page = browser.new_page()
             try:
                 page.goto(url, timeout=20000)
