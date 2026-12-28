@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: [3/3] 구글 블로거 수정·삭제 실기
+
+# route: claude
+# title: [3/3] 구글 블로거 실제 [TEST] draft 생성·수정·삭제 실기 + 단계별 스샷
+# nonce: 20261228-1235-cell3-blogger-edit-delete
+(무음 처리: 실패 rc!=0만 알림. 기존 공개 글 절대 건드리지 말 것! 25턴 이내!)
+
+1. **`tools/blogger_blog_ops.py`**로 **`[TEST] 20261228 FINAL E2E`** **`draft` 생성 → 수정(`update`) → 삭제(`delete`)** 실기 통과를 **단계별 스샷(`rendered/blogger_step*.png`)**과 함께 검증!
+   - *공개 절대 금지 (`mode='draft'`만!)*
+   - *기존 실제 글 절대 건드리지 말 것!*
+2. 추가로 `TG_TOPIC_PUBLISH` 버튼 핸들러(`blogger_update` / `blogger_delete`)가 실제 `postId`(가짜 ID 아님)를 넣었을 때 정상 실행되는지 단위 테스트 PASS 확인!
+3. 끝날 때 `[TEST]` draft 잔존 `0건` 확인! (가능하면 `free_chain` 활용 후 `free_chain 사용:` 1줄 기록!)
