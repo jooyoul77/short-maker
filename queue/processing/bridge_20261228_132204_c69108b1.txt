@@ -1,0 +1,15 @@
+# route: claude
+# lane: side
+# title: 다이브로 쿠팡 가습기 후기 바로 수집
+
+# route: claude
+# title: 다이브(gui_agent_v2 실제 Chrome/S10+)로 쿠팡 가습기 긴 후기 3~5건 바로 수집
+# nonce: 20261228-1326-dive-coupang-reviews
+(무음 처리: 실패 rc!=0만 알림. 공개 절대 금지!)
+주열님 지시: **"다이브로 하라고 해 주세요. 왜 멀리 돌아가는가?"**
+
+멀리 돌아가지 말고 **`gui_agent_v2`(다이브 — 실제 PC Chrome 또는 S10+ `mobile_agent`)**로 바로 쿠팡을 열어:
+1. 겨울 복합식 가습기 인기 상품 1개 선택
+2. **길고 구체적인 실구매 후기 3~5건**(장점/사용 장면 위주, 부정적 내용 제외) 추출 → `docs/research/coupang_humidifier_reviews_20261228.json` 저장!
+3. 확보 후 바로 **`20261228_naver_humidifier_natural_v2.md`** 업데이트 + `qa_naver_blog` PASS + 원본 `.html` `TG_TOPIC_PREVIEW` 발송!
+4. 보고 시 `free_chain 사용:` 1줄 포함! (캡차/로그인 필요 시에만 `needs_human` 알림!)
