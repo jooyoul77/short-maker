@@ -39,7 +39,9 @@ def _run_cli(cmd: list, timeout: int = 900) -> dict:
     import os
     import subprocess
     import sys
-    r = subprocess.run([sys.executable, *cmd], capture_output=True, text=True, encoding="utf-8",
+    root = __import__("pathlib").Path(__file__).resolve().parent.parent
+    venv_py = root / "studio" / ".venv" / "Scripts" / "python.exe"  # 시스템 python 엔 numpy 없음(audio_defects)
+    r = subprocess.run([str(venv_py) if venv_py.is_file() else sys.executable, *cmd], capture_output=True, text=True, encoding="utf-8",
                        errors="replace", timeout=timeout, cwd=str(__import__("pathlib").Path(__file__).resolve().parent.parent), env={**os.environ, "PYTHONUTF8": "1"})
     return {"ok": r.returncode == 0, "state": "done" if r.returncode == 0 else "failed",
             "returncode": r.returncode, "tail": (r.stdout or "")[-400:], "stderr_tail": (r.stderr or "")[-200:]}

@@ -978,8 +978,9 @@ def exec_channel(entry: dict, *, dispatch=None, runs_dir=None, screenshot=None) 
     if out.get("url"):
         rec["url"] = out["url"]
     if not ok:
-        rec["error_tail"] = head_tail(str(out.get("error") or out.get("stderr_tail") or out.get("state") or ""
-                                          or " ".join(str(out[k]) for k in ("status", "found_title", "note") if out.get(k))))
+        rec["error_tail"] = head_tail(str(out.get("error") or out.get("stderr_tail") or out.get("reason") or ""
+                                          or " ".join(str(out[k]) for k in ("status", "found_title", "note") if out.get(k))
+                                          or out.get("state") or ""))  # status(예: row_not_found)가 state="failed"에 가려지지 않게
     if not ok:
         ensure_error_tail(rec, ch, action, out)
         log_failure(rec, screenshot)

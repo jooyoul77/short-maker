@@ -1,0 +1,17 @@
+# route: claude
+# lane: side
+# title: 유튜브 쓰기 권한 OAuth 재동의 + 12/12 마지막 3칸
+
+# route: claude
+# title: [12/12 마지막 3칸] 유튜브 쓰기 권한 OAuth 재동의 창 띄우기 + 저장 확인 + 7~9번 완주
+# nonce: 20261229-0744-yt-oauth-reconsent-12of12-v2
+# notify: pickle
+(기존 공개 글·영상 절대 건드리지 말 것! `token.json`/`client_secret.json` 내용 출력 금지! 비밀값 마스킹!)
+
+주열님 결정: `token.json`에 유튜브 쓰기 권한(`youtube.upload`, `youtube.force-ssl`)이 빠져 있어 7~9번이 막혔다. **기존 Blogger 권한(`blogger`)까지 모두 포함한 통합 OAuth 재동의 창**을 PC Chrome `9222`에 띄우고, 주열님이 `"모두 선택 → 계속"` 1클릭만 하면 끝나는 상태까지 준비한다.
+
+## 작업 순서
+1. `scripts/oauth_first_auth.py`의 `SCOPES`에 `https://www.googleapis.com/auth/youtube`, `https://www.googleapis.com/auth/youtube.upload`, `https://www.googleapis.com/auth/youtube.force-ssl`, `https://www.googleapis.com/auth/blogger`가 모두 들어 있는지 확인하고 빠진 것만 보강.
+2. 기존 `secrets/google/token.json`을 `token.json.bak`으로 백업 후, 포트 `8777` OAuth 재동의 서버를 백그라운드로 띄우고 로그인된 **Chrome `9222`**에 동의 URL을 열어 둔다 (다이브로 `"모두 선택 → 계속"` 화면까지 이동 가능하면 바로 이동; 최종 계정/권한 동의 클릭이 사용자 몫이면 정확히 어느 화면까지 열어 뒀는지 1줄 안내!).
+3. 만약 이미 `token.json`이 갱신됐으면 즉시 **7~9번(`dummy_color_e2e_20261229.mp4`, `private` 고정)** 업로드 → 제목 `(updated)` 수정 → 삭제(`잔존 0건`)까지 실행하고 `docs/qa/4ch_e2e_scenarios_20261229.md`를 `12/12 PASS`로 갱신!
+4. `free_chain 사용:` 1줄 포함.

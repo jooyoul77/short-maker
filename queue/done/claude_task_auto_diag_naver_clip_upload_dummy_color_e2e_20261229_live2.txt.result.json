@@ -1,0 +1,13 @@
+{
+  "rc": 0,
+  "seconds": 383,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261229-073508_claude_task_auto_diag_naver_clip_upload_dummy_color_e2e_20261229_live2_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "naver_clip_upload_report.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-29 07:41:31"
+}
