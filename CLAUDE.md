@@ -17,6 +17,8 @@
 ## 검수용 기본 폴더 (주열님 지시 2026-12-20, 영구)
 - 검수용 완성본(`quality_gate PASS`) 영상·커버는 항상 `D:\shorts_preview\` 에도 복사한다(`python tools/preview_copy.py 파일...`). `D:\` 루트에는 두지 않는다. 발행·approve 와는 별개.
 
+- 블로그·영상 초안(시안) 완성 시 검수 미리보기 파일을 `D:\shorts_preview\` 복사와 함께 **항상 `TG_TOPIC_PREVIEW`(🎬 검수 미리보기)로도 발송**한다(주열님 지시 2026-12-28 "늘"): `python scripts/send_preview_tg.py "캡션" 파일.png|html...`. 발송은 공개·발행이 아니다.
+
 ## 작업 전 (토큰 절약)
 - 코드 위치·호출 관계는 grep 전수 탐색보다 Graphify 지도를 먼저 본다: `studio\graphify-out\graph.json`·`stats_longform\graphify-out\graph.json` 안에서 `graphify query "질문" --budget 600`·`explain`·`path`. 사용법 `docs/GRAPHIFY.md`.
 - 파일은 offset/limit 로 필요한 부분만 읽고, 같은 파일은 2번 읽지 않는다. 호출은 판정형 12회·수정형 18회 이내 — 넘을 것 같으면 멈추고 어디까지 했는지 보고한다.

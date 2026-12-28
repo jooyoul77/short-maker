@@ -1,0 +1,28 @@
+# route: claude
+# lane: side
+# title: 블렌더 무료 MCP 10개 도입 판정
+
+# route: claude
+# title: 블렌더 AI 무료 MCP·스킬 10개 기존 blender_kit 대조 및 도입/보류/패스 판정
+# nonce: 20261228-1300-eval-blender-mcp-10
+(읽기·비교 메모 전용 — 무거운 설치·기존 코드 수정 금지! 무음 처리!)
+주열님 지시: **"필요한 거 읽어 봐. 클로한테 시켜."**
+출처: 블루오울 「블렌더 AI 무료 MCP · 스킬 10개」 (`https://youtu.be/Ih4laibSwOo`, `https://blueowl.co.kr/editorial/blender-ai-mcp-skills-10`)
+
+후보 10개+덤:
+1. `ahujasid/mcp-for-blender` (GPL-3.0)
+2. `EL4CTEO/rust-blender-mcp` (Apache-2.0, 배치 200개·롤백·뷰포트 이미지 피드백)
+3. `mifsopo1/MifBlender` (애드온 MIT/서버 비오픈, 도구 741개)
+4. `ifBars/blender-agent-studio` (MIT, Blender 5.2 LTS)
+5. `Prithvi-Web/cinematic-city-blender` (MIT, 에셋 0개 8K 스킬)
+6. `HKUDS/CLI-Anything` (Apache-2.0, CP949·Blender 5.2 MP4 주의)
+7. `TiElixir/blender-anything` (MIT, 폰 영상 실측 3D)
+8. `Bochyn/LiDAR-to-CAD` (MIT)
+9. `CharlieDreemur/Anyone3D` (MIT, 고품질 시 유료 권장)
+10. `voyager-so/physika` (MIT/Apache-2.0·GPL-3.0, Jolt 물리)
++ `manfye/blender-film-making` (MIT, 헤드리스 3D 단편)
+
+할 일 (CLAUDE.md 지휘관 규칙: 비교 표 초안은 `free_chain` 우선 활용!):
+1. 현재 `D:\shorts-maker`의 Blender 버전 및 기존 `blender_kit` 구성을 가볍게 확인.
+2. 위 11개에 대해 **`즉시 도입 / 보류 / 패스`** 판정표(1줄 이유 + 라이선스/Windows 주의점)를 `notes/blender_mcp_eval_20261228.md`에 저장!
+3. 보고 시 `free_chain 사용:` 1줄 포함!
