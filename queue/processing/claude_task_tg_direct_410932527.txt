@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: 텔레그램 승인이 필요한것을 발행. 삭제. 수정 모두 할수있도록 해줘 정말
+
+텔레그램 승인이 필요한것을 발행. 삭제. 수정 모두 할수있도록 해줘 정말라이브테스트야

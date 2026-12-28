@@ -40177,12 +40177,34 @@
         "owner": "joo:22828:2026-12-29T07:21:31",
         "pid": 22828,
         "acquired_at": "2026-12-29 08:24:35",
-        "expires_at": "2026-12-29 08:34:35",
-        "renewed_at": "2026-12-29 08:24:35"
+        "expires_at": "2026-12-29 08:36:46",
+        "renewed_at": "2026-12-29 08:26:46"
       },
       "created_at": "2026-12-29 08:24:35",
       "updated_at": "2026-12-29 08:24:35",
       "pending_since": "2026-12-29 08:24:35",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_1049b65d1a219e80": {
+      "name": "claude_task_tg_direct_410932527.txt",
+      "kind": "task",
+      "state": "processing",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": {
+        "owner": "joo:22828:2026-12-29T07:21:31",
+        "pid": 22828,
+        "acquired_at": "2026-12-29 08:26:56",
+        "expires_at": "2026-12-29 08:36:56",
+        "renewed_at": "2026-12-29 08:26:56"
+      },
+      "created_at": "2026-12-29 08:26:55",
+      "updated_at": "2026-12-29 08:26:56",
+      "pending_since": "2026-12-29 08:26:55",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
