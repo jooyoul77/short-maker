@@ -1,0 +1,13 @@
+# route: claude
+# lane: side
+# title: 블로그 초안 2종 TG 미리보기 방 발송
+
+# route: claude
+# title: 오늘(12/28) 블로그 초안 2종 텔레그램 검수 미리보기 방 발송 + 늘 보내기 메모
+# nonce: 20261228-1257-send-both-previews-tg
+(무음 처리: 실패 rc!=0만 알림. 공개 절대 금지!)
+주열님 지시: **"텔레그램도 보내 줘. 늘."**
+
+1. `D:\shorts_preview\blog_sian_20261228_humidifier\preview_full.png` (네이버 가습기 초안)를 `🎬 검수 미리보기` 방(`TG_TOPIC_PREVIEW`)에 **이미지 + 제목 1줄 캡션**으로 발송!
+2. `D:\shorts_preview\20261228_stirling_pdf_preview.html` (구글 블로거 `Stirling-PDF` 초안)를 `🎬 검수 미리보기` 방(`TG_TOPIC_PREVIEW`)에 **파일/요약(또는 캡처 PNG)**으로 발송!
+3. 앞으로 모든 블로그·영상 초안 완성 시 **자동으로 `TG_TOPIC_PREVIEW`에 함께 보내도록** `CLAUDE.md`에 1줄 메모 추가!
