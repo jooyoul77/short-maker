@@ -1,0 +1,16 @@
+# route: claude
+# lane: side
+# title: Google OAuth 테스트 사용자 추가 + token.json 인증
+
+# route: claude
+# title: [Google OAuth] ohjooyoul@gmail.com 테스트 사용자 추가 + 첫 token.json 인증 시도
+# nonce: 20261229-0621-google-oauth-add-test-user-and-auth
+# notify: pickle
+(기존 Chrome 9222 로그인 세션 사용! `client_secret.json` 내용·비밀값은 절대 출력하지 말 것! 비밀번호·2FA·최종 사용자 "허용" 동의 창이 뜨면 추측하지 말고 바로 멈춰 화면 상태 보고!)
+
+## 작업 순서
+1. Google Cloud Console `short-maker-radar` → `OAuth 동의 화면(대상/Audience)` → **테스트 사용자에 `ohjooyoul@gmail.com` 추가 및 저장**.
+2. `tools/google_official_api.py`를 기준으로 첫 OAuth 인증 URL을 생성하거나 로컬 인증 흐름을 띄워 `D:\shorts-maker\secrets\google\token.json` 발급을 준비/진행한다.
+   - 주의: 브라우저에 Google "계속/허용" 동의 화면이 떠서 주열님 확인이 필요하면 URL 또는 PC 화면 상태를 간결히 보고하고, 이미 자동 허용 없이 저장할 수 없는 단계면 억지로 우회하지 말고 정직히 멈출 것.
+3. `token.json`이 실제로 생기면 `YouTube` 채널 조회 / `Blogger` 블로그 목록 **읽기 전용 1회 테스트**로 정상 연결 확인! (업로드·수정·삭제 절대 금지!)
+4. 완료 또는 차단 지점을 3~5줄 + `free_chain 사용:` 1줄로 간결히 보고.
