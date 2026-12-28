@@ -1,0 +1,17 @@
+# route: claude
+# lane: side
+# title: CLAUDE.md 클로 지휘관 + 무료모델 자동 배치 규칙
+
+# route: claude
+# title: CLAUDE.md에 클로 지휘관(설계·감리) + free_chain.py(무료 모델 코딩·테스트·QA) 자동 배치 규칙 영구 반영
+# nonce: 20261228-1202-claude-conductor-rule
+(무음 처리: 실패 rc!=0만 알림)
+주열님 지시: **"작업을 시킬 때 클로가 관장을 하는데 설계를 클로가 하고 클로가 무료 모델들을 알아서 배치하자는 거지."**
+
+1. `CLAUDE.md`에 영구 원칙 추가:
+   - **클로 = 지휘관(설계 · 작업 분할 · 최종 감리)**
+   - **무료 모델(`Test/parallel_orch/free_chain.py`: Gemini → NVIDIA NIM → Ollama 등) = 단순 코딩 · 초안 · 반복 수정 · 테스트/QA 작성·검토 기본 위임!**
+   - **클로 직접 구현 승격 조건:** 무료 모델 2회 실패 시, 보안/브라우저/아키텍처 고난도 수정 시에만.
+   - 보고 시 한 줄로 `free_chain 사용 여부(모델/건수)`를 간단히 남겨 투명하게 검증 가능하게 할 것!
+2. `Test/parallel_orch/free_chain.py`를 클로가 Bash에서 1줄로 바로 호출할 수 있는 간단한 CLI 엔트리(`--task ...` / `--file ...` 또는 기존 함수 확인)가 없다면 최소 수정으로 추가하고 단위 테스트 PASS!
+3. 기존 공개 콘텐츠·가드 절대 건드리지 말 것!

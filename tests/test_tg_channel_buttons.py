@@ -237,3 +237,9 @@ def test_uploader_gate_exemption_conditions():
     assert not yu.is_test_dummy_private(t, title, "unlisted")
     assert not yu.is_test_dummy_private(t, "일반", "private")
     assert not yu.is_test_dummy_private(Path("other.mp4"), title, "private")
+
+
+def test_dv_item_text_variant_fallback_and_menu_dump():
+    import youtube_uploader as yu
+    assert any("text-matches" in s for s in yu.DV_ITEM)  # 메뉴 문구 변형 폴백
+    assert "innerText" in yu.DV_MENU_DUMP_JS  # 실패 시 읽기 전용 메뉴 덤프

@@ -2197,7 +2197,12 @@ DV_MENU = ["ytcp-icon-button[aria-label='옵션']", "ytcp-icon-button[aria-label
            "ytcp-icon-button[aria-label*='More' i]", "ytcp-video-metadata-editor-header ytcp-icon-button[icon='icons:more-vert']"]
 DV_ITEM = ["tp-yt-paper-item:has-text('영구 삭제')", "ytcp-text-menu tp-yt-paper-item:has-text('영구 삭제')",
            "tp-yt-paper-item:has-text('Delete forever')", "[role=menuitem]:has-text('영구 삭제')",
-           "[role=menuitem]:has-text('Delete forever')"]
+           "[role=menuitem]:has-text('Delete forever')",
+           # 문구 변형(완전 삭제·Delete permanently) 폴백 — 다운로드 등 다른 항목은 잡지 않는 정규식
+           "tp-yt-paper-item:text-matches('영구|완전.*삭제|^\\s*삭제\\s*$|Delete (forever|permanently)', 'i')",
+           "ytcp-text-menu [role=menuitem]:text-matches('영구|완전.*삭제|^\\s*삭제\\s*$|Delete (forever|permanently)', 'i')"]
+DV_MENU_DUMP_JS = ("() => [...document.querySelectorAll('tp-yt-paper-item,[role=menuitem],ytcp-text-menu *')]"
+                   ".filter(e => e.offsetParent && e.children.length === 0).map(e => (e.innerText||'').trim()).filter(Boolean).slice(0, 30)")
 DV_CHECK = ["ytcp-video-confirmation-dialog ytcp-checkbox-lit", "ytcp-confirmation-dialog ytcp-checkbox-lit",
             "tp-yt-paper-dialog ytcp-checkbox-lit", "tp-yt-paper-dialog tp-yt-paper-checkbox",
             "ytcp-confirmation-dialog #confirm-checkbox", "ytcp-confirmation-dialog [role=checkbox]",
@@ -2274,7 +2279,13 @@ def run_delete_video(args) -> int:
                 return save(EXIT_OK)
             robust_click(page, must(page, DV_MENU, "옵션(⋮) 버튼", 15))
             page.wait_for_timeout(800)
-            robust_click(page, must(page, DV_ITEM, "영구 삭제 메뉴", 10))
+            if first_visible(page, DV_ITEM, 10) is None:  # 실패 시 읽기 전용으로 메뉴 문구만 리포트에 남긴다(클릭 없음)
+                try:
+                    rep["menu_dump"] = page.evaluate(DV_MENU_DUMP_JS)
+                except Exception:  # noqa: BLE001
+                    rep["menu_dump"] = None
+                page.screenshot(path=str(shot_p))
+            robust_click(page, must(page, DV_ITEM, "영구 삭제 메뉴", 2))
             page.wait_for_timeout(1200)
             robust_click(page, must(page, DV_CHECK, "삭제 확인 체크박스", 10))
             page.wait_for_timeout(500)
