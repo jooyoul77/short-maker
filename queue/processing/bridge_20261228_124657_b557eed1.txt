@@ -1,0 +1,13 @@
+# route: claude
+# lane: side
+# title: 블로그 2편 S10+ 뮤즈 원고 반영
+
+# route: claude
+# title: 오늘(12/28) 블로그 2편 초안에 S10+ 뮤즈 원고(ask_full) 반영 보강
+# nonce: 20261228-1248-muse-blog-copy
+(무음 처리: 실패 rc!=0만 알림. 실제 공개 금지!)
+주열님 추가 지시: **"뮤즈 대사·글 알지?"**
+
+방금 출발한 `33683efe`(네이버 쿠팡 상품글)·`ca70b426`(구글 블로거 깃허브 툴) 초안 작성 시:
+- 가능하면 `S10+` 뮤즈(`ask_full()`)로 **도입 후킹·핵심 설명 글맛 1안**을 받아 비교/반영해 주세요! (`SimTrayProtectionDialog` 등 폰 팝업 차단 시 무리해서 재시도하지 말고 `needs_human` 알림 또는 기존 `docs/scripts/muse_reverse_api_v2_20261227.md` 재활용!)
+- `free_chain 사용:` 1줄 기록 유지!
