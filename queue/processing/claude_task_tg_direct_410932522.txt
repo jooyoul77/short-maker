@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: 영역별 오류가발생되는.지점들이 존재하는가?
+
+영역별 오류가발생되는.지점들이 존재하는가?
