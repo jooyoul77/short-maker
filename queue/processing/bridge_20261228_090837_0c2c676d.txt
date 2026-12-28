@@ -1,0 +1,15 @@
+# route: claude
+# lane: side
+# title: 네이버 클립 임시저장 행 메뉴 CLI 추가 + 3091131 수정·삭제 라이브 실기
+
+# route: claude
+# title: 네이버 클립 임시저장 목록 행 메뉴 CLI 추가 + 3091131 수정·삭제 라이브 실기
+# nonce: 20261228-0909-nc-full-live-e2e
+(무음 처리: 실패 rc!=0만 알림. 정상 완료는 운영 로그만!)
+
+주열님 지시: 네이버 클립도 빠져 있는 **임시저장 행 메뉴 여는 CLI/헬퍼를 추가**해서 **수정·삭제까지 실제 라이브 검증**을 완료해 주세요!
+**안전 조건:** 외부 오픈 0회! `draft` 전용! `hard_rule_guard` 우회 금지!
+1) `studio/uploaders/naver_clip_uploader.py` / `tools/channel_ops.py`에 임시저장 목록 화면 행 메뉴·수정·삭제 확인창을 안전하게 점검/조작하는 CLI 모드 추가 (`--dump-drafts` 등).
+2) 실제 `clipcreators.naver.com`에서 `3091131` (또는 새 `[TEST]` 임시저장) 행 메뉴·수정·삭제 확인창 셀렉터를 확인·수정하고 가능하면 `update`→`delete` 실기 완료!
+3) `tests/test_naver_clip_ops.py` + `tests/test_tg_channel_buttons.py` PASS!
+4) 결과 **3줄 이내** (`행 메뉴 CLI / update·delete 실기 PASS·FAIL / 남은 이슈`).

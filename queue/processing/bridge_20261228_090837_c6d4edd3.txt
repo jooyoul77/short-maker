@@ -1,0 +1,17 @@
+# route: claude
+# lane: side
+# title: 네이버 블로그 [TEST] 임시저장 생성→수정→삭제 전 구간 라이브 실기
+
+# route: claude
+# title: 네이버 블로그 [TEST] 임시저장 create→draft_update→draft_delete 전 구간 라이브 실기
+# nonce: 20261228-0909-nb-full-live-e2e
+(무음 처리: 실패 rc!=0만 알림. 정상 완료는 운영 로그만!)
+
+주열님 지시: 네이버 블로그도 **임시저장 전용**으로 생성→수정→삭제까지 전 구간 **라이브 실기** 완료해 주세요!
+**안전 조건 (절대 위반 금지):**
+- 외부 오픈 0회! 오직 **`mode='draft'` + 제목 `[TEST] 20261228 E2E`**만 사용!
+- 기존 글 `224532948963` · `224531945507` 절대 건드리지 말 것!
+- `hard_rule_guard` 우회 금지! (허용된 `--draft`·`--dump-form` 또는 `TG_TOPIC_PUBLISH` 1탭 버튼 경로 사용!)
+1) `[TEST] 20261228 E2E` 임시저장 **생성(`create`)** → **수정(`draft_update`)** → **삭제(`draft_delete`)**하면서 마지막 `confirm` 확인창 실제 셀렉터 확정·수정 → 잔존 `0건` 확인!
+2) `tests/test_naver_blog_ops.py` PASS!
+3) 결과 **3줄 이내** (`create/update/delete` 각각 `PASS/FAIL` + `confirm` 셀렉터 확정 여부 + 잔존 0).
