@@ -1,0 +1,20 @@
+# route: claude
+# lane: side
+# title: Blogger 공식 API E2E + r2 확인 + 네이버 알짜 3개
+
+# route: claude
+# title: [4채널 졸업 스퍼트] Blogger 공식 API E2E(isDraft) + r2 결과 확인 + 네이버 블로그 알짜 3개 이식
+# nonce: 20261229-0633-blogger-api-e2e-and-nb-3
+# notify: pickle
+(기존 공개 글·영상 절대 건드리지 말 것! Blogger API E2E는 isDraft=True 고정 생성→수정→삭제만! `token.json`/`client_secret.json` 내용 출력 금지!)
+
+Google 공식 API 연결(`3dcee03d`, `token.json` 정상)을 마쳤다. 주열님이 "중간에 안 묻고 다 진행해 줘"라고 맡겼으므로 마무리 스퍼트를 진행한다:
+
+## 작업 순서
+1. **방금 누른 `_r2` 실행 결과 확인:** `state/approved_publish/runs/`에서 `blogger_blogger_3word_20261229_r2` · `naver_clip_upload_dummy_e2e_20261229_r2` 실제 `status`·`stage`·에러 여부를 1줄씩 확인.
+2. **Blogger 공식 API 실전 E2E (브라우저 0회!):** `tools/google_official_api.py`로 `https://infra-tech-kr.blogspot.com/`에 **`isDraft=True`** `[TEST] 20261229 Official API E2E` 글 생성 → 제목 수정(`(updated)`) → 삭제(`잔존 0건` 확인!). 소요 시간도 측정!
+3. **네이버 블로그 알짜 3개 이식** (`60523dc3` 설계 검토 확정분):
+   - 공개 후 URL 실제 GET 검증 (실패 시 정직히 상태 보고)
+   - 세션 만료/로그인 화면 감지 시 재시도 없이 즉시 `needs_login` 반환
+   - `failures.jsonl` + 스샷 기록을 `naver_blog_poster.py` 내부에서도 남기게 보강
+4. 관련 단위 테스트 통과 + 결과표 1개 + `free_chain 사용:` 1줄 간결 보고.
