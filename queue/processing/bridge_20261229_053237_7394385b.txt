@@ -1,0 +1,22 @@
+# route: claude
+# lane: side
+# title: 4채널 실전 [TEST] 1탭 버튼 4개 준비
+
+# route: claude
+# title: [4채널 실전 검증] 3마디(올려) 연동 [TEST] draft/private 1탭 버튼 4개 준비 및 발송
+# nonce: 20261229-0532-4ch-live-test-buttons
+# notify: pickle
+(기존 공개 글·영상 절대 건드리지 말 것! 모두 [TEST] 제목, 네이버 블로그·블로거·클립은 draft 고정, 유튜브는 private 고정 + dummy_e2e mp4 재사용.)
+
+주열님이 새 4채널 3마디 통일 코드(`681daf03`)를 **실제 채널 서버에 올려서** 직접 눌러 확인하고 싶어한다.
+
+## 작업 내용
+아래 4채널 각각에 대해 `current.json`과 `precheck`를 실제 통과시켜 **`TG_TOPIC_PUBLISH` 방에 1탭 컨펌 버튼**을 1개씩 준비·발송한다 (자동 공개·자동 삭제 절대 금지, `hard_rule_guard` 무단 해제 금지):
+1. **네이버 블로그:** `[TEST] 20261229 3마디 E2E` (`mode=draft`)
+2. **구글 블로거:** `[TEST] 20261229 3마디 E2E` (`mode=draft`)
+3. **네이버 클립:** `naver_clip_upload` (`mode=draft`, 기존 테스트 더미 mp4 사용)
+4. **유튜브:** `econ_youtube` (`private` 고정, `dummy_e2e` mp4 재사용, 제목 `[TEST] 20261229 3마디 E2E`)
+
+## 주의
+- **먼저 로그인 상태 간단 확인:** 풀린 채널이 있으면 억지로 버튼 보내지 말고 어떤 채널이 풀렸는지 1줄 보고.
+- **완료 보고:** 4채널 중 `precheck` 통과·버튼 발송 성공 건수, 실패·차단 건수, 각 버튼 ID 및 눌러야 할 순서(`올려` → 확인 → `지워 줘`)를 표 1개로 간결히 보고.
