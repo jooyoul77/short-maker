@@ -186,3 +186,13 @@ def test_channel_ops_routes_draft():
     assert r["ok"] and r.get("action") == "delete" or r["ok"]
     r = channel_ops.dispatch("naver_blog", "delete", {"draft": True}, "일반 제목", dry_run=True)
     assert r["ok"] is False
+
+
+def test_make_test_spec_passes_qa(tmp_path):
+    from tools import naver_blog_ops as nb
+    spec = nb.make_test_spec("[TEST] 수정 확인", work_dir=tmp_path)
+    r = nb.update("224500000001", spec, "[TEST] 수정 확인", dry_run=True)   # _load 의 QA(사진·태그·본문) 통과
+    assert r["ok"] and r["dry_run"]
+    import pytest
+    with pytest.raises(ValueError):
+        nb.make_test_spec("일반 제목")

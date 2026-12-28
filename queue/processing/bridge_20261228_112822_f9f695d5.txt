@@ -1,0 +1,14 @@
+# route: claude
+# lane: side
+# title: vxvMpKM1fHw 수정 셀렉터 dry-run 확인
+
+# route: claude
+# title: 유튜브 vxvMpKM1fHw 수정 셀렉터 확인(--dry-run) — 제목 전달
+# nonce: 20261228-1129-yt-vxv-meta-check
+(무음 처리: 실패 rc!=0만 알림)
+`912d9ac1`에서 요청한 `vxvMpKM1fHw`의 현재 정확한 제목입니다:
+`--confirm-title "[TEST] 20261228 FULL E2E"`
+
+1. `vxvMpKM1fHw` 대상으로 `--update-meta` · `--set-visibility` 실제 Studio 셀렉터 **`--dry-run` 확인** (공개 전환 절대 금지! `private` 유지).
+2. 셀렉터 불일치가 보이면 바로 코드 수정 + 단위 테스트 PASS.
+3. 기존 공개 영상(`XCnKt1Sc3Ek` 등) 절대 건드리지 말 것!

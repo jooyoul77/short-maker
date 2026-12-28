@@ -1456,6 +1456,11 @@ def post_and_pin(page, vid: str, text: str, tries: int = 3) -> dict:
     return res
 
 
+def skip_pin_for_private(visibility: str, pin_only: bool = False) -> bool:
+    """비공개 업로드는 유튜브가 댓글창을 열어 주지 않아 고정댓글이 항상 실패 → 자동 스킵(rc=0)."""
+    return visibility == "private" and not pin_only
+
+
 def pin_cause(res: dict) -> str:
     """post_and_pin 이 모은 errors 앞 3개를 한 줄(200자 이내)로. 없으면 '기록된 오류 없음'."""
     errs = [str(e).strip() for e in (res.get("errors") or []) if str(e).strip()]
@@ -1898,6 +1903,10 @@ def run(args) -> int:
             rep["url"] = url
             if not meta["pinned_comment"]:
                 return finish(EXIT_OK, ok=True, status="published", pinned_comment=False)
+            if skip_pin_for_private(getattr(args, "visibility", "public"), args.pin_only):
+                # 비공개 영상은 유튜브가 댓글창을 열어 주지 않는다 — 고정댓글 자동 스킵(rc=0)
+                log("비공개 업로드 — 고정댓글 스킵")
+                return finish(EXIT_OK, ok=True, status="published", pinned_comment=False, pin_skipped="private")
             res = post_and_pin(page, video_id_of(url), meta["pinned_comment"])
             rep["comment_text"] = meta["pinned_comment"]
             rep["pin_check"] = {k: res[k] for k in ("check", "attempts", "errors")}

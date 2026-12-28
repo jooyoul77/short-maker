@@ -52,6 +52,31 @@ def _load(spec) -> dict:
     return post
 
 
+def make_test_spec(title: str, body: str = "", *, category_no=14, tags=None, image=None,
+                   work_dir=None) -> dict:
+    """[TEST] 수정 버튼용 QA 통과 spec — 본문·사진 1장·태그·카테고리를 항상 채운다(빈 spec QA 거부 재발 방지).
+    image 가 없으면 work_dir(기본 rendered/_test_spec)에 1x1 PNG 를 만든다. mode=safe(쿠팡 링크 0 허용)."""
+    import struct
+    import zlib
+    if not str(title).startswith(TEST_PREFIX):
+        raise ValueError(f"제목은 {TEST_PREFIX} 로 시작해야 함")
+    img = Path(image) if image else None
+    if img is None:
+        d = Path(work_dir) if work_dir else ROOT / "shorts-queue" / "rendered" / "_test_spec"
+        d.mkdir(parents=True, exist_ok=True)
+        img = d / "test_pixel.png"
+        if not img.is_file():
+            def chunk(t, data):
+                c = struct.pack(">I", len(data)) + t + data
+                return c + struct.pack(">I", zlib.crc32(t + data) & 0xFFFFFFFF)
+            raw = zlib.compress(b"\x00\xff\xff\xff")
+            img.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+                            + chunk(b"IDAT", raw) + chunk(b"IEND", b""))
+    return {"title": title, "body": body or "테스트 수정 본문입니다. 확인 후 지울 글이에요.\n\n{{img:0}}",
+            "images": [str(img)], "tags": list(tags or ["테스트"]), "category_no": category_no,
+            "mode": "safe", "base_dir": str(img.parent)}
+
+
 def _session(profile=None, headless=True):
     """(playwright ctx manager, ctx, page) 대신 테스트에서 갈아끼울 수 있는 진입점."""
     prof = nbp.find_profile(profile)
