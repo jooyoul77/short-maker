@@ -1,0 +1,12 @@
+# route: claude
+# lane: side
+# title: 유튜브 vxvMpKM1fHw 삭제 버튼 등록
+
+# route: claude
+# title: 유튜브 비공개 테스트 영상 vxvMpKM1fHw 삭제 버튼 TG 등록
+# nonce: 20261228-1122-yt-delete-vxv
+(무음 처리: 실패 rc!=0만 알림)
+주열님이 비공개 테스트 영상 **`vxvMpKM1fHw`** (`[TEST] 20261228 FULL E2E`, `private`) 삭제 1탭 버튼 등록을 요청했습니다.
+1. `youtube_delete_vxvMpKM1fHw` (`video_id: vxvMpKM1fHw`, 정확한 제목 확인 가드 적용) 항목을 state 아래 큐에 등록하고 `TG_TOPIC_PUBLISH` 방에 한글 4줄 포맷 1탭 버튼으로 발송해 주세요!
+2. **직접 삭제 실행은 하지 말고** 버튼 발송만 할 것!
+3. `XCnKt1Sc3Ek` 등 기존 실제 영상은 절대 건드리지 말 것!
