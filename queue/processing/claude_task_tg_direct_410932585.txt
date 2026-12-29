@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: 확인이필요한경우는 모든 단계에서 다이브로 화면을 분석한뒤 진행해주세요
+
+확인이필요한경우는 모든 단계에서 다이브로 화면을 분석한뒤 진행해주세요
