@@ -43,8 +43,34 @@ def update(post_id: str, spec: dict, confirm_title: str, dry_run: bool = True, *
     from tools.update_blogger_post import _real_driver, update_post
     if mode == "draft" and driver is None:   # 초안은 게시 버튼을 절대 누르지 않는다
         driver = lambda pid, t, h, lb: _real_driver(pid, t, h, lb, allow_publish=False)  # noqa: E731
+    elif mode == "live" and driver is None:  # 공개글 수정은 공식 API 우선(Chrome 잠금 대기 없음), 불가하면 화면 조작 폴백
+        def driver(pid, t, h, lb):  # noqa: E306
+            r = _api_update_driver(pid, t, h)
+            return r if r is not None else _real_driver(pid, t, h, lb)
     return update_post(post_id, title, html_body, apply=not dry_run, confirm=str(post_id).strip(),
                        label=label, driver=driver, rows=rows)
+
+
+def _api_update_driver(post_id: str, title: str, html_body: str) -> dict | None:
+    """공개글 본문 수정 — 공식 Blogger API. 현재 제목이 spec 제목과 정확히 같을 때만(제목 변경 금지, 가드 유지).
+    사용 불가·예외면 None → 화면 조작 폴백. 삭제 쪽 `_api_delete_driver` 와 같은 방식."""
+    import os
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        return None
+    try:
+        from tools import google_official_api as g
+        svc, st = g._svc("blogger", None)
+        if st:
+            return None
+        bid = str(config.BLOGGER_ID)
+        cur = svc.posts().get(blogId=bid, postId=post_id).execute().get("title", "")
+        res = g.blogger_update(bid, post_id, cur, title, html=html_body)
+    except Exception as e:  # noqa: BLE001
+        print(f"[blogger_update] API 폴백: {type(e).__name__}")
+        return None
+    if res.get("ok"):
+        return {"state": "updated", "url": "", "error": "", "via": "api"}
+    return {"state": "failed", "url": "", "error": str(res.get("reason") or res.get("status") or "api 차단"), "via": "api"}
 
 
 def _title_matches(text: str, confirm_title: str) -> bool:

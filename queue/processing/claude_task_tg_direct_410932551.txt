@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: 너가필요하다고판된되면 다 알아서해줘 재기동이든뭐든
+
+너가필요하다고판된되면 다 알아서해줘 재기동이든뭐든

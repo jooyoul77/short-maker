@@ -58,3 +58,11 @@ def test_title_matches_draft_label_and_whitespace():
     assert ops._title_matches("초안\n" + t + "\n2026. 12. 27.", t)
     assert not ops._title_matches("[TEST] 다른 글\n초안", t)
     assert not ops._title_matches("anything", " ")
+
+
+def test_live_update_uses_api_driver_first(monkeypatch):
+    from tools import blogger_blog_ops as ops
+    calls = []
+    monkeypatch.setattr(ops, "_api_update_driver", lambda pid, t, h: calls.append(("api", pid)) or {"state": "updated", "url": "", "error": ""})
+    r = ops.update("123456789", {"title": "[TEST] T", "html": "<p>x</p>"}, "[TEST] T", dry_run=False, mode="live")
+    assert r["state"] == "updated" and calls == [("api", "123456789")]
