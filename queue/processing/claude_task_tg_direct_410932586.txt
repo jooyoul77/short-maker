@@ -1,0 +1,10 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: 실제 다이브 폴더 경로: D:\shorts-maker\Test\gui_a
+
+실제 다이브 폴더 경로:
+D:\shorts-maker\Test\gui_agent_v1\
+
+*(아까 클로가 직접 확인한 action_backend, perception, skill_runner 파일이 여기 들어 있어요!)*
