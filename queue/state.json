@@ -40800,22 +40800,26 @@
     "qk_b7b065f15ce979a0": {
       "name": "claude_task_tg_direct_410932561.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:17896:2026-12-29T09:33:01",
-        "pid": 17896,
-        "acquired_at": "2026-12-29 09:33:09",
-        "expires_at": "2026-12-29 09:46:02",
-        "renewed_at": "2026-12-29 09:36:02"
-      },
+      "lease": null,
       "created_at": "2026-12-29 09:33:01",
-      "updated_at": "2026-12-29 09:33:09",
+      "updated_at": "2026-12-29 09:36:59",
       "pending_since": "2026-12-29 09:33:01",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 230,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261229-093309_claude_task_tg_direct_410932561_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-29 09:36:59"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -40844,22 +40848,26 @@
     "qk_676a81198a6b5608": {
       "name": "claude_task_auto_diag_naver_clip_delete_3149495_q1.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:17896:2026-12-29T09:33:01",
-        "pid": 17896,
-        "acquired_at": "2026-12-29 09:35:29",
-        "expires_at": "2026-12-29 09:46:02",
-        "renewed_at": "2026-12-29 09:36:02"
-      },
+      "lease": null,
       "created_at": "2026-12-29 09:35:29",
-      "updated_at": "2026-12-29 09:35:29",
+      "updated_at": "2026-12-29 09:36:59",
       "pending_since": "2026-12-29 09:35:29",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 89,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261229-093529_claude_task_auto_diag_naver_clip_delete_3149495_q1_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-29 09:36:59"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -40957,8 +40965,4 @@
     }
   },
   "counters": {
-    "consecutive_failures": 0,
-    "last_success_at": "2026-12-29 09:36:40"
-  },
-  "archive": [
-    "claude_task_185
+    "consecutive_fa

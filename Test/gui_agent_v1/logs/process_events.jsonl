@@ -306,3 +306,6 @@
 {"ts": "2026-12-29T06:50:35", "domain": "gui_infra", "event": "skill_end", "skill": "login_blogger", "ok": false, "sec": 13.3, "skipped": ["login_click"], "tokens": 0}
 {"ts": "2026-12-29T09:36:00", "domain": "gui_infra", "event": "skill_start", "skill": "login_naver_blog", "backend": "bg", "params": {"url": "https://nid.naver.com/nidlogin.login?url=https%3A%2F%2Fblog.naver.com%2FMyBlog.naver", "login_label": "로그인"}, "tokens": 0}
 {"ts": "2026-12-29T09:36:00", "domain": "gui_infra", "event": "step_ok", "skill": "login_naver_blog", "step": 0, "op": "open_url", "result": {}}
+{"ts": "2026-12-29T09:36:40", "domain": "gui_infra", "event": "step_fail", "skill": "login_naver_blog", "step": 1, "op": "wait_title", "error": "StepFailed: title wait timeout, last='관리자: 명령 프롬프트 - powershell'"}
+{"ts": "2026-12-29T09:36:40", "domain": "gui_infra", "event": "gui_abort", "status": "fail", "reason_code": "timeout", "artifact": "D:\\shorts-maker\\Test\\gui_agent_v1\\logs\\shots\\shot_1798504600.png", "skill": "login_naver_blog", "step": 1, "op": "wait_title", "error": "StepFailed: title wait timeout, last='관리자: 명령 프롬프트 - powershell'"}
+{"ts": "2026-12-29T09:36:40", "domain": "gui_infra", "event": "skill_end", "skill": "login_naver_blog", "ok": false, "sec": 40.2, "tokens": 0}
