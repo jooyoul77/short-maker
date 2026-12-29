@@ -1,0 +1,369 @@
+{
+  "collected_at": "2026-12-30T08:19:45",
+  "source": "youtube_data_api_v3(api_key,read_only)",
+  "auth": {
+    "token_scopes": [
+      "blogger"
+    ],
+    "youtube_scope": false,
+    "note": "YouTube 권한 없음 → 비공개 지표(Analytics)는 미확인, 공개 지표만 API 키로 수집"
+  },
+  "channels": [
+    {
+      "name": "오늘의 리빙픽",
+      "status": "ok",
+      "channel_id": "UC3FirbtQjab49o2IB7sF5DQ",
+      "title": "오늘의 리빙픽",
+      "subscribers": 7,
+      "subscribers_hidden": false,
+      "total_views": 7405,
+      "video_count": 28,
+      "videos": [
+        {
+          "video_id": "PD4WWj0PZyQ",
+          "title": "책상 밑 발 시림, 난방비 걱정 줄이는 접이식 발난로 #발난로 #겨울난방",
+          "published_at": "2026-12-25T05:42:33Z",
+          "views": 0,
+          "likes": 0,
+          "comments": 1
+        },
+        {
+          "video_id": "YmSfFmW2xa4",
+          "title": "아직도 물 보충하는 온수매트 쓰세요? 5만 원대 한일의료기 국산 탄소매트 1시간 19원대 실사용 정리 #탄소매트 #카본매트 #겨울난방",
+          "published_at": "2026-12-20T11:15:44Z",
+          "views": 10,
+          "likes": 0,
+          "comments": 1
+        },
+        {
+          "video_id": "_FrbVTa81PQ",
+          "title": "온풍기 틀면 전기세 폭탄? 1시간 429원 홈플래닛 타워 리모컨 온풍기 39,990원 실사용 기준 정리 DQ2133R #온풍기 #겨울난방 #살림템",
+          "published_at": "2026-12-19T14:08:57Z",
+          "views": 22,
+          "likes": 0,
+          "comments": 1
+        },
+        {
+          "video_id": "pX03J6H2M1M",
+          "title": "보풀 낀 겨울 니트, 9,520원 필립스 보풀제거기로 새 옷처럼 살렸어요 필립스 보풀제거기 GC-026 블루 #보풀제거기 #겨울니트관리 #살림템",
+          "published_at": "2026-12-19T10:06:47Z",
+          "views": 1,
+          "likes": 0,
+          "comments": 1
+        },
+        {
+          "video_id": "MSJ4gDEUzyQ",
+          "title": "터질 듯한 겨울 이불장, 9,700원 압축팩 세트로 부피 80% 줄였어요 팔라리빙 대용량 진공 이불 압축팩 4개+전용펌프 #이불압축팩 #옷장정리",
+          "published_at": "2026-12-19T01:57:31Z",
+          "views": 292,
+          "likes": 0,
+          "comments": 1
+        },
+        {
+          "video_id": "Tw88OV8Ej04",
+          "title": "12월 어두운 현관, 16,010원 센서등 하나로 자동 점등 끝냈어요 노바리빙 LED 무선 센서등 2개 #무선센서등 #현관센서등 #겨울살림템",
+          "published_at": "2026-12-18T11:51:32Z",
+          "views": 140,
+          "likes": 1,
+          "comments": 1
+        },
+        {
+          "video_id": "Q8O6FCCqbpQ",
+          "title": "12월 아침 손끝 시림, 8,990원 손난로 하나로 끝냈어요 스피디 5,200mAh 보조배터리 겸용 #손난로 #충전식손난로 #겨울출근템",
+          "published_at": "2026-12-18T01:06:41Z",
+          "views": 15,
+          "likes": 0,
+          "comments": 1
+        },
+        {
+          "video_id": "BFzVS8h1VlI",
+          "title": "겨울 아침 코막힘, 책상 위 0.7L 미니 가습기로 끝냈어요 르젠 듀웰 미니 17,860원 #미니가습기 #겨울가습기 #사무실꿀템",
+          "published_at": "2026-12-17T10:14:20Z",
+          "views": 23,
+          "likes": 0,
+          "comments": 1
+        },
+        {
+          "video_id": "jECRXDOuzyo",
+          "title": "현관문 열면 방이 다 보인다? 까르데코 가림막 커튼 11,520원 #현관가림막 #방한커튼 #자취방꿀템",
+          "published_at": "2026-12-17T04:31:34Z",
+          "views": 281,
+          "likes": 2,
+          "comments": 1
+        },
+        {
+          "video_id": "Is9tk7STA9U",
+          "title": "욕실 실리콘 검은 곰팡이? 바르고 1시간 헹구면 끝 #곰팡이제거 #욕실청소 #살림템",
+          "published_at": "2026-12-16T20:41:07Z",
+          "views": 233,
+          "likes": 1,
+          "comments": 1
+        },
+        {
+          "video_id": "fVxkpeKdCfM",
+          "title": "겨울 아침 창틀 물바다? 코멧 10cm 물흡수 테이프 10,740원 #결로방지 #창문결로 #겨울살림템",
+          "published_at": "2026-12-16T01:51:52Z",
+          "views": 16,
+          "likes": 0,
+          "comments": 1
+        },
+        {
+          "video_id": "iD_Ml8K0WN8",
+          "title": "겨울 집 냄새, 범인은 하수구였어요 🚿 탐사 크롬 하수구 트랩 8,390원 #하수구트랩 #화장실냄새 #욕실꿀템",
+          "published_at": "2026-12-15T14:51:15Z",
+          "views": 160,
+          "likes": 1,
+          "comments": 1
+        },
+        {
+          "video_id": "bx6uPKU7V5s",
+          "title": "도마 칼집에 뭐가 살까요? 도블레 칼집 안 나는 항균도마 18,900원 #도마 #항균도마 #주방꿀템",
+          "published_at": "2026-12-15T01:53:17Z",
+          "views": 97,
+          "likes": 1,
+          "comments": 1
+        },
+        {
+          "video_id": "_D3hY1Va-Gg",
+          "title": "설거지할 때마다 옷 젖죠? 흡착 실리콘 싱크대 물막이 💧 달팽이리빙 퀴진드마망 #싱크대물막이 #주방꿀템 #설거지물튐방지",
+          "published_at": "2026-12-13T03:49:01Z",
+          "views": 614,
+          "likes": 1,
+          "comments": 1
+        },
+        {
+          "video_id": "GfFfa8mmqds",
+          "title": "겨울 창가 한기, 뽁뽁이 한 장이면 끝 ❄️ 탐사 3중 단열뽁뽁이 1x10m #단열뽁뽁이 #겨울창문단열 #난방비절약",
+          "published_at": "2026-12-12T00:55:25Z",
+          "views": 350,
+          "likes": 2,
+          "comments": 1
+        }
+      ]
+    },
+    {
+      "name": "숫자로 읽는 세상",
+      "status": "ok",
+      "channel_id": "UCcOqtzY0wzztS-EkhWFoeUw",
+      "title": "숫자로 읽는 세상",
+      "subscribers": 49,
+      "subscribers_hidden": false,
+      "total_views": 23087,
+      "video_count": 36,
+      "videos": [
+        {
+          "video_id": "XCnKt1Sc3Ek",
+          "title": "美 4분기 성장률 3.1%→0.8%, 1월 금리 인상 확률 85% #Shorts",
+          "published_at": "2026-12-27T16:35:56Z",
+          "views": 345,
+          "likes": 2,
+          "comments": 1
+        },
+        {
+          "video_id": "7tM6jAdmZAA",
+          "title": "금리 올랐는데 서울 전셋값 4.8% 뛴 이유 #Shorts",
+          "published_at": "2026-12-22T05:41:35Z",
+          "views": 183,
+          "likes": 1,
+          "comments": 1
+        },
+        {
+          "video_id": "QQlJbG5vxnU",
+          "title": "앤트로픽 나스닥100 편입 후 16조 원 매수, 왜 빠졌을까? 2편 #Shorts",
+          "published_at": "2026-12-21T23:39:25Z",
+          "views": 155,
+          "likes": 0,
+          "comments": 1
+        },
+        {
+          "video_id": "IOjdnx5vNvQ",
+          "title": "앤트로픽 나스닥100 편입, 16조 원 사는데 왜 빠질까? #Shorts",
+          "published_at": "2026-12-21T08:35:24Z",
+          "views": 532,
+          "likes": 7,
+          "comments": 1
+        },
+        {
+          "video_id": "iu2I9gi3XYk",
+          "title": "나스닥 사흘 7.7% 급등, 4월 이후 최대 상승",
+          "published_at": "2026-12-20T15:21:35Z",
+          "views": 1226,
+          "likes": 1,
+          "comments": 2
+        },
+        {
+          "video_id": "j5GxpMrOTHk",
+          "title": "반도체만 웃는다? 내수 91.1%는 원가 폭탄",
+          "published_at": "2026-12-20T12:29:13Z",
+          "views": 1241,
+          "likes": 3,
+          "comments": 1
+        },
+        {
+          "video_id": "DnS2PaIxWuc",
+          "title": "BOJ 금리 1.50% 인상, 지금 엔화 살까? 미·일 금리차·엔캐리 정리",
+          "published_at": "2026-12-18T08:39:05Z",
+          "views": 424,
+          "likes": 1,
+          "comments": 1
+        },
+        {
+          "video_id": "wDkRL6ihfM4",
+          "title": "오늘 정오 BOJ 1.5% 금리 인상 D-Day… 올려도 엔화 831원 약세인 이유 #BOJ #엔화",
+          "published_at": "2026-12-17T23:00:38Z",
+          "views": 324,
+          "likes": 2,
+          "comments": 1
+        },
+        {
+          "video_id": "4B9Wt2DeXbs",
+          "title": "변동금리 주담대 최고 6.75% vs 고정금리 6.18% 역전… 내 이자는? #주담대 #변동금리 #고정금리",
+          "published_at": "2026-12-17T22:59:48Z",
+          "views": 397,
+          "likes": 2,
+          "comments": 1
+        },
+        {
+          "video_id": "-10EVDYtIjw",
+          "title": "간밤 나스닥 +3.99% 대반등… 엔비디아 10% 급등에 비트코인·금까지 올랐다 #나스닥 #미국증시",
+          "published_at": "2026-12-17T21:27:24Z",
+          "views": 315,
+          "likes": 3,
+          "comments": 1
+        },
+        {
+          "video_id": "k7zwCNZlG5c",
+          "title": "달러 21개월 최고 · 환율 1,356.5원 + 유가 급등, 내 대출·기름값은? #환율 #유가 #금리",
+          "published_at": "2026-12-16T23:16:15Z",
+          "views": 678,
+          "likes": 6,
+          "comments": 1
+        },
+        {
+          "video_id": "gkmZ0iHM4c4",
+          "title": "일본 금리 31년 최고 1.5% 전망… 그런데 왜 엔화는 838원일까? #일본금리 #엔화 #BOJ",
+          "published_at": "2026-12-16T21:05:53Z",
+          "views": 964,
+          "likes": 8,
+          "comments": 2
+        },
+        {
+          "video_id": "4lxKlOUpdmw",
+          "title": "사흘 만에 +38원 폭등… 환율 1,350원 · 코스피 5천선 위기 #환율 #코스피 #경제뉴스",
+          "published_at": "2026-12-16T10:14:19Z",
+          "views": 1600,
+          "likes": 7,
+          "comments": 1
+        },
+        {
+          "video_id": "2532AKxMbp4",
+          "title": "일본 금리 31년 만에 최고, 그런데 엔화는 19년 만에 816원 최저 (차트 4장 · 2026.12.14 기준)",
+          "published_at": "2026-12-14T15:05:31Z",
+          "views": 132,
+          "likes": 0,
+          "comments": 1
+        },
+        {
+          "video_id": "h34HCRjnm3E",
+          "title": "청년미래적금, 3차는 2027년 1분기… 조건과 만기 2,255만원 (2026.12.13 기준)",
+          "published_at": "2026-12-13T12:32:15Z",
+          "views": 490,
+          "likes": 2,
+          "comments": 1
+        }
+      ]
+    },
+    {
+      "name": "코지",
+      "status": "ok",
+      "channel_id": "UCRaYT7OFnk_NmguqaiYMqTQ",
+      "title": "Cozy Block Lofi",
+      "subscribers": 2,
+      "subscribers_hidden": false,
+      "total_views": 326,
+      "video_count": 10,
+      "videos": [
+        {
+          "video_id": "KuzOUQh0kvE",
+          "title": "A Cat, Some Fireflies and 90 Minutes of Quiet 🌙 #lofi #sleepmusic",
+          "published_at": "2026-12-15T15:17:45Z",
+          "views": 14,
+          "likes": 0,
+          "comments": 1
+        },
+        {
+          "video_id": "VIcFLnTuJTo",
+          "title": "Can't Focus? Follow the Fog 🌫️ (90-Minute Forest Lofi) #lofi #focusmusic",
+          "published_at": "2026-12-15T15:16:25Z",
+          "views": 32,
+          "likes": 0,
+          "comments": 1
+        },
+        {
+          "video_id": "oP__51AnB_U",
+          "title": "The Quiet Forest Path 🌲 (90-Minute Cozy Loop on Our Channel) #lofi #sleepmusic",
+          "published_at": "2026-12-15T15:15:01Z",
+          "views": 39,
+          "likes": 0,
+          "comments": 1
+        },
+        {
+          "video_id": "XTvCeAiMIm0",
+          "title": "The Quiet Forest Path at Daybreak | Cozy Voxel Ambience for Focus and Sleep",
+          "published_at": "2026-12-15T15:14:59Z",
+          "views": 17,
+          "likes": 0,
+          "comments": 1
+        },
+        {
+          "video_id": "LUjA0AjppEY",
+          "title": "Cozy Christmas Cabin Fireplace Piano Carols 10 Hours | Warm Winter BGM",
+          "published_at": "2026-12-10T13:37:11Z",
+          "views": 2,
+          "likes": 0,
+          "comments": 1
+        },
+        {
+          "video_id": "JghXoSVkkw4",
+          "title": "Cozy Christmas Cabin Piano Carols 🎄 (10 Hours on Our Channel) #christmas #lofi",
+          "published_at": "2026-12-10T13:18:51Z",
+          "views": 78,
+          "likes": 6,
+          "comments": 1
+        },
+        {
+          "video_id": "5td2yZXiSQI",
+          "title": "10 Hours Cozy Snow Tent & Aurora | Sleep Lofi, Warm Campfire",
+          "published_at": "2026-12-08T22:39:32Z",
+          "views": 4,
+          "likes": 0,
+          "comments": 1
+        },
+        {
+          "video_id": "pCthN9NSIv0",
+          "title": "Cozy Snow Tent Under the Aurora 🌙 (10H Sleep Loop on Channel) #lofi #sleepmusic",
+          "published_at": "2026-12-08T22:15:07Z",
+          "views": 10,
+          "likes": 0,
+          "comments": 1
+        },
+        {
+          "video_id": "0jG2pBAnqZI",
+          "title": "10 Hours Cozy Attic Stargazing & Sunrise | Sleep Lofi Beats, Fireplace & Snowfall",
+          "published_at": "2026-12-07T05:31:43Z",
+          "views": 15,
+          "likes": 0,
+          "comments": 1
+        },
+        {
+          "video_id": "6XGqCXJj8CI",
+          "title": "Cozy Voxel Attic Snowfall & Stargazing 🌙 (10H Sleep Loop on Channel) #lofi #sleepmusic",
+          "published_at": "2026-12-07T05:19:56Z",
+          "views": 115,
+          "likes": 0,
+          "comments": 1
+        }
+      ]
+    }
+  ]
+}

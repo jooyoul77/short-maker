@@ -1,0 +1,18 @@
+# route: claude
+# lane: side
+# title: 유튜브 쇼츠 분석 1건 (bG-vuAqV970)
+
+작업 성격: 분석 실행만. 주열님이 채팅에서 요청한 링크다.
+대상: https://youtube.com/shorts/bG-vuAqV970
+
+## 할 일 (D:\shorts-maker)
+1. studio\.venv\Scripts\python.exe video-analyzer\video_analyzer.py --url https://youtube.com/shorts/bG-vuAqV970
+2. 생성된 리포트(video-analyzer\reports\*_bG-vuAqV970.md) 전문을 결과 로그(stdout)에 그대로 붙인다.
+3. 그 아래에 자막 원문(work\video_analyzer\bG-vuAqV970\transcript.txt)도 붙인다. 4,000자를 넘으면 앞 4,000자만.
+4. 제목·채널·길이·자막 경로(a~e)·사용 엔진을 한 줄씩 적는다.
+
+## 하지 말 것
+- 도구 코드·프롬프트·기존 파일 수정 금지. 새 패키지 설치 금지.
+- 커밋·push, 영상 렌더, 업로드·발행, 알림 발송 금지.
+- 유료 API 금지(Gemini 무료 키 또는 로컬 Ollama만). 키 원문 출력 금지.
+- 자막을 얻지 못하면 지어내지 말고 원인 원문(300자)만 적는다.
