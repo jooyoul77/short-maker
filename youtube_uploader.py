@@ -1226,7 +1226,11 @@ def upload_video(page, video: Path, meta: dict, checks_timeout: int, landscape: 
     early_url = grab_video_url(page) or early_url
     select_visibility(page, visibility)
     log(f"파일 전송 100% 대기 ({video.stat().st_size / 1024 / 1024:.0f}MB)")
-    wait_upload_complete(page, upload_timeout)
+    done_label = wait_upload_complete(page, upload_timeout)
+    note_yt_message(extras, "transfer_done", done_label)
+    if classify_check_label(done_label) == "claim" and visibility != "private":
+        # 2026-12-29 실측: 전송 뒤 '소유권 주장이 제기된 콘텐츠가 발견되었습니다' 가 떠도 그대로 게시했다 → 비공개 외에는 게시 전 차단
+        raise UploadError(f"저작권·소유권 주장 감지 — 게시하지 않고 초안으로 둠 ({done_label[:100]})")
     publish(page)
     # 창을 닫기 전 최종 확인: 아직 전송 중이면 최대 30분 더 기다린다 (실패해도 게시는 유효)
     label = progress_text(page)
@@ -1260,6 +1264,35 @@ def upload_video(page, video: Path, meta: dict, checks_timeout: int, landscape: 
 
 
 EARLY_URL_POPUP_WAIT_S = 20
+
+# 유튜브 스튜디오 업로드 안내문 분류. 관찰된 문구(2026-12-29 로그): "검사 중 N% ... N분 남음"(진행) /
+# "검사가 완료되었습니다. 발견된 문제가 없습니다."(clean) / "검사가 완료되었습니다. 소유권 주장이 제기된 콘텐츠가 발견되었습니다."(claim).
+# 그 밖의 문구는 'unknown' 으로 리포트(extras.yt_messages)에 쌓아 두고 보강한다.
+CHECK_CLAIM_RE = re.compile(r"소유권 주장|저작권 보호를 받는|저작권 침해|Copyright[- ]protected|Copyright claim|Content ID", re.I)
+CHECK_CLEAN_RE = re.compile(r"발견된 문제가 없습니다|문제가 발견되지 않았습니다|No issues found", re.I)
+CHECK_PENDING_RE = re.compile(r"검사 중|Checking|Checks? in progress", re.I)
+
+
+def classify_check_label(label: str) -> str:
+    """'claim'(소유권·저작권 주장) > 'clean' > 'pending'(검사 진행 중) > 'unknown'. 문구가 비면 'none'."""
+    t = label or ""
+    if not t.strip():
+        return "none"
+    if CHECK_CLAIM_RE.search(t):
+        return "claim"
+    if CHECK_CLEAN_RE.search(t):
+        return "clean"
+    if CHECK_PENDING_RE.search(t):
+        return "pending"
+    return "unknown"
+
+
+def note_yt_message(extras, phase: str, text: str) -> None:
+    """업로드 중 본 안내문을 리포트에 누적(새 문구 조사용). extras 가 없으면 무시."""
+    if extras is None or not (text or "").strip():
+        return
+    extras.setdefault("yt_messages", []).append({"phase": phase, "text": text[:200], "class": classify_check_label(text),
+                                                 "at": datetime.now().isoformat(timespec="seconds")})
 
 DRAFT_ERROR_RE = re.compile(r"오류가 발생했습니다|문제가 발생했습니다|Something went wrong|An error occurred", re.I)
 
@@ -1932,7 +1965,10 @@ def run(args) -> int:
                                    ai_label=getattr(args, "ai_label", None),
                                    paid_promo=getattr(args, "paid_promo", None),
                                    extras=rep.setdefault("extras", {}))
+                yt_msgs = rep.get("extras", {}).get("yt_messages")
                 rep["extras"] = {k: bool(rep.get("extras", {}).get(k)) for k in req_extras} or rep.get("extras", {})
+                if yt_msgs:   # 유튜브가 띄운 안내문(분류 포함) — 새 문구 조사용으로 리포트 최상위에 보존
+                    rep["yt_messages"] = yt_msgs
                 missing = [k for k in req_extras if not rep["extras"].get(k)]
                 if missing:
                     rep["extras_missing"] = missing
