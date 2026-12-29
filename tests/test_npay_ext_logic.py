@@ -41,3 +41,12 @@ def test_npay_ext_etoland_flow():
                        capture_output=True, text=True, encoding="utf-8", timeout=60, cwd=str(ROOT))
     assert r.returncode == 0, (r.stdout + r.stderr)[-2000:]
     assert "PASS" in r.stdout
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node 없음")
+def test_npay_ext_visit_contract():
+    """어댑터 visit 모드·팝업 선택자·runAdapter(설계서 §11)."""
+    r = subprocess.run(["node", str(ROOT / "tests" / "js" / "npay_ext_visit_contract.mjs")],
+                       capture_output=True, text=True, encoding="utf-8", timeout=60, cwd=str(ROOT))
+    assert r.returncode == 0, (r.stdout + r.stderr)[-2000:]
+    assert "PASS" in r.stdout

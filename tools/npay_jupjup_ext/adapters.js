@@ -4,14 +4,26 @@ export const DEFAULT_ADAPTERS = [
   {
     id: "npay-campaign",
     name: "네이버페이 캠페인",
-    match: ["campaign2.naver.com", "ofw.adison.co"],
-    clickTexts: ["포인트 받기", "적립받기"],
+    mode: "visit",
+    match: ["campaign2.naver.com"],
+    clickTexts: [],
+    doneTexts: ["이미 적립", "이미 참여"],
+    waitSec: 6,
+    popupClicks: [{ container: ".layer_popup.type_no_points", target: ".popup_link" }]
+  },
+  {
+    id: "adison-ads",
+    name: "애디슨 광고",
+    mode: "visit",
+    match: ["ofw.adison.co"],
+    clickTexts: [],
     doneTexts: ["이미 적립", "이미 참여"],
     waitSec: 6
   },
   {
     id: "npay-point-page",
     name: "네이버페이 포인트",
+    mode: "click",
     match: ["point.pay.naver.com"],
     clickTexts: ["포인트 받기", "적립받기"],
     doneTexts: ["이미 적립", "이미 참여"],
@@ -35,14 +47,26 @@ export function validateAdapter(a) {
     errors.push("invalid name");
   }
 
+  // mode 검사: click 또는 visit (생략 시 기본 click)
+  const mode = a.mode !== undefined ? a.mode : "click";
+  if (mode !== "click" && mode !== "visit") {
+    errors.push("invalid mode");
+  }
+
   // match 검사: 1개 이상 문자열 배열
   if (!Array.isArray(a.match) || a.match.length === 0 || !a.match.every((m) => typeof m === "string")) {
     errors.push("invalid match");
   }
 
-  // clickTexts 검사: 1개 이상 문자열 배열
-  if (!Array.isArray(a.clickTexts) || a.clickTexts.length === 0 || !a.clickTexts.every((c) => typeof c === "string")) {
-    errors.push("invalid clickTexts");
+  // clickTexts 검사: click 모드는 1개 이상 필수, visit 모드는 비어도 됨
+  if (mode === "click") {
+    if (!Array.isArray(a.clickTexts) || a.clickTexts.length === 0 || !a.clickTexts.every((c) => typeof c === "string")) {
+      errors.push("invalid clickTexts");
+    }
+  } else {
+    if (!Array.isArray(a.clickTexts) || !a.clickTexts.every((c) => typeof c === "string")) {
+      errors.push("invalid clickTexts");
+    }
   }
 
   // doneTexts 검사: 배열 (빈 배열 허용)
@@ -53,6 +77,20 @@ export function validateAdapter(a) {
   // waitSec 검사: 1~60 정수
   if (typeof a.waitSec !== "number" || !Number.isInteger(a.waitSec) || a.waitSec < 1 || a.waitSec > 60) {
     errors.push("invalid waitSec");
+  }
+
+  // popupClicks 검사: 선택적 배열, 각 항목은 container, target 비어 있지 않은 문자열
+  if (a.popupClicks !== undefined) {
+    if (!Array.isArray(a.popupClicks)) {
+      errors.push("invalid popupClicks");
+    } else {
+      for (const pc of a.popupClicks) {
+        if (!pc || typeof pc !== "object" || typeof pc.container !== "string" || pc.container.trim() === "" || typeof pc.target !== "string" || pc.target.trim() === "") {
+          errors.push("invalid popupClicks item");
+          break;
+        }
+      }
+    }
   }
 
   return errors;

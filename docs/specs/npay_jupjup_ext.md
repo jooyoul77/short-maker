@@ -118,3 +118,32 @@ Adapter = {
 - `filterMissions(items, {minPoint, onlyOnePoint})` 순수 함수(`items=[{url, points}]`): onlyOnePoint 이면 points===1 만, 아니면 points>=minPoint.
 - 팝업: 진행률(처리/전체)·현재 링크·**중지 버튼**. background 는 중지 요청을 다음 링크 시작 전에 확인.
 - 목록 페이지의 항목·포인트 선택자는 로그인된 실제 화면에서 확인해 어댑터 소스(`missionList`)로 둔다(원격 설정 없이 `config.js` 에서만 수정).
+
+## 11. 동작 어댑터 재해석(스토어 확장 동작 분석 반영) — v0.5
+
+분석 결과(개념만 참고, 코드 복사 아님):
+- `campaign2.naver.com/npay/v2/click-point/*` : **페이지를 여는 것이 적립**. 약 1초 뒤 "포인트 없음" 팝업(`.layer_popup.type_no_points`)이 있으면 그 안의 `.popup_link` 만 클릭.
+- `ofw.adison.co/u/naverpay/ads/*` : 방문만으로 적립(추가 동작 없음).
+- 목록 페이지: 끝까지 스크롤 → 항목 수집 → 처리 기록 확인 → 클릭 → 2초 간격 (§10 에서 다룸).
+- 쇼핑 라이브(별도 구현 예정): 목록의 '원'이 붙은 배지 항목 클릭 → 상세에서 `div.button-box.pc button.cta-btn` 클릭 → 5초 대기 → 뒤로가기 → 2초 → 반복.
+
+### 11.1 어댑터 스키마 확장 (하위 호환)
+```js
+Adapter += {
+  mode: "click" | "visit",          // 생략하면 "click"(기존 동작)
+  popupClicks: [ { container: "css", target: "css" } ]   // 선택. visit 모드에서 로드 직후 container 가 있으면 그 안의 target 클릭
+}
+```
+- `validateAdapter`: `mode` 가 있으면 click|visit 중 하나. **click 모드는 clickTexts 1개 이상 필수(기존 규칙)**, **visit 모드는 clickTexts 비어도 됨**. `popupClicks` 가 있으면 배열이고 각 항목의 container·target 은 비어 있지 않은 문자열.
+- `DEFAULT_ADAPTERS`: `npay-campaign` 은 `mode:"visit"`, `match:["campaign2.naver.com"]`, `popupClicks:[{container:".layer_popup.type_no_points", target:".popup_link"}]`, `clickTexts:[]`. 새 `adison-ads`(`mode:"visit"`, match `["ofw.adison.co"]`) 추가. `npay-point-page` 는 그대로(click). 모두 validateAdapter 통과.
+- `registry.markDone` 허용 status 에 `"visited"` 추가(clicked|already|visited).
+
+### 11.2 `runner.js` — 페이지 안에서 실행되는 순수 로직
+`export async function runAdapter(adapter, doc = document, sleep = (ms) => new Promise((r) => setTimeout(r, ms)))` → `{ status, note }`
+- **자급자족 함수여야 한다**: `chrome.scripting.executeScript({func: runAdapter, args:[adapter]})` 로 직렬화되어 주입되므로 모듈 최상위 변수·import 를 참조하면 안 된다(함수 안에 모두 정의).
+- 순서: `sleep(1500)` → `doneTexts` 중 하나가 `doc.body.innerText`(공백 정규화)에 있으면 `{status:"already", note:<문구>}` → visit 모드: popupClicks 를 차례로 처리(`c=doc.querySelector(container)`, 있으면 `t=c.querySelector(target)`, 있으면 `t.click()` 후 `sleep(500)`), `{status:"visited", note: 클릭했으면 "popup" 아니면 ""}` → click 모드: 기존 로직(clickTexts 앞쪽 우선, 보이는(offsetParent) 비활성 아닌 button/a/[role=button]; 정확히 일치 우선, 없으면 포함+길이<30; 클릭 후 `sleep(2500)` 뒤 doneTexts 다시 확인 → already|clicked, 못 찾으면 `no_button`).
+- 반환 status: `already|visited|clicked|no_button`.
+
+### 11.3 통합
+- `background.js`: 방문 결과 `visited` 도 성공(기록)으로 취급, 요약에 `visited` 개수 추가("방문 N"). 인라인 주입 함수 대신 `func: runAdapter` 사용.
+- 팝업/알림 문구: `적립 N · 방문 N · 이미 N · 실패 N`.

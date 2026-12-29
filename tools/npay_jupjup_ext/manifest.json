@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "내 네이버페이 줍줍",
-  "version": "0.3.0",
+  "version": "0.5.0",
   "description": "로그인된 내 브라우저에서 네이버페이 포인트 적립 링크를 어댑터 규칙에 따라 자동으로 적립해 줍니다(개인용).",
   "permissions": [
     "tabs",

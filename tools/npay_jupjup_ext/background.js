@@ -3,6 +3,7 @@ import { emptyState, mergeAuto, replaceAuto, pendingForToday, markDone } from ".
 import { postUrlsFromSearch, rewardLinksFromPost, todayKey } from "./links.js";
 import { findTodayPostUrl, parseEtolandPost } from "./etoland.js";
 import { DEFAULT_ADAPTERS, matchAdapter } from "./adapters.js";
+import { runAdapter } from "./runner.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let running = false;
@@ -100,36 +101,7 @@ async function visit(url, adapter) {
 
           chrome.scripting.executeScript({
             target: { tabId: tab.id },
-            func: (adapterData) => {
-              return new Promise((resolve) => {
-                const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
-                (async () => {
-                  await sleepMs(1500);
-                  const text = () => (document.body?.innerText || "").replace(/\s+/g, " ");
-                  const doneTextMatch = () => (adapterData.doneTexts || []).find((t) => text().includes(t));
-
-                  let hit = doneTextMatch();
-                  if (hit) {
-                    return resolve({ status: "already", note: hit });
-                  }
-
-                  const cands = [...document.querySelectorAll("button, a, [role=button], div[class*=btn], div[class*=button]")]
-                    .filter((e) => e.offsetParent !== null && !e.disabled);
-
-                  for (const want of adapterData.clickTexts) {
-                    const el = cands.find((e) => (e.innerText || "").trim() === want) ||
-                               cands.find((e) => (e.innerText || "").trim().includes(want) && (e.innerText || "").length < 30);
-                    if (el) {
-                      el.click();
-                      await sleepMs(2500);
-                      hit = doneTextMatch();
-                      return resolve({ status: hit ? "already" : "clicked", note: want });
-                    }
-                  }
-                  resolve({ status: "no_button", note: location.href.slice(0, 80) });
-                })();
-              });
-            },
+            func: runAdapter,
             args: [adapter]
           }).then((res) => {
             if (!settled) {
@@ -173,7 +145,7 @@ export async function runAll(force = false) {
   }
 
   const urls = pendingForToday(st, today);
-  const summary = { clicked: 0, already: 0, no_adapter: 0, fail: 0, total: urls.length, needs_login: false };
+  const summary = { clicked: 0, visited: 0, already: 0, no_adapter: 0, fail: 0, total: urls.length, needs_login: false };
 
   try {
     for (const url of urls) {
@@ -190,10 +162,11 @@ export async function runAll(force = false) {
       }
 
       if (r.status === "clicked") summary.clicked++;
+      else if (r.status === "visited") summary.visited++;
       else if (r.status === "already") summary.already++;
       else summary.fail++;
 
-      if (r.status === "clicked" || r.status === "already") {
+      if (r.status === "clicked" || r.status === "visited" || r.status === "already") {
         st = markDone(st, url, today, r.status);
         await saveState(st);
       }
@@ -207,7 +180,7 @@ export async function runAll(force = false) {
   const out = { ...summary, at: new Date().toLocaleString("ko-KR") };
   await chrome.storage.local.set({ last: out });
   
-  let msg = `적립 ${out.clicked} · 이미 ${out.already} · 실패 ${out.fail}`;
+  let msg = `적립 ${out.clicked} · 방문 ${out.visited} · 이미 ${out.already} · 실패 ${out.fail}`;
   if (out.no_adapter > 0) msg += ` · 어댑터없음 ${out.no_adapter}`;
   if (summary.needs_login) msg = "로그인 필요 감지됨 - 중단됨";
 

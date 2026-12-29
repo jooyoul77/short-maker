@@ -118,7 +118,7 @@ export function pendingForToday(state, today) {
 }
 
 export function markDone(state, url, today, status) {
-  if (status !== "clicked" && status !== "already") {
+  if (status !== "clicked" && status !== "already" && status !== "visited") {
     return state;
   }
   const norm = normalizeUrl(url);
@@ -157,10 +157,8 @@ export function mergeAuto(state, items, today) {
 }
 
 export function replaceAuto(state, items, today) {
-  // 1. 기존 source:"auto" 링크는 모두 제거 (수동 링크는 유지)
   const manualLinks = state.links.filter((l) => l.source !== "auto");
   
-  // 수동 링크들만 가진 임시 state 생성 (done 기록 등은 유지)
   let currentState = {
     ...state,
     links: manualLinks,
@@ -172,20 +170,10 @@ export function replaceAuto(state, items, today) {
   const inputItems = Array.isArray(items) ? items : [items];
 
   for (const item of inputItems) {
-    // 수동 링크와 같은 URL은 건너뜀 (addLink 내부에서 중복 체크 시 기존 links에 manual이 있으므로 자연스럽게 중복 처리됨)
     let processedItem = item;
-    if (typeof item === "object" && item !== null) {
-      processedItem = { ...item };
-      // group:"live" 항목은 enabled:false 로 등록
-      if (processedItem.group === "live") {
-        // addLink는 기본적으로 enabled:true로 넣으므로, 추가 후 수정하거나 객체 생성 시 반영
-      }
-    }
-
     const res = addLink(currentState, processedItem, "auto", today);
     if (res.added) {
       let newLinks = [...res.state.links];
-      // 방금 추가된 항목이 live 그룹이면 enabled를 false로 설정
       if (typeof processedItem === "object" && processedItem !== null && processedItem.group === "live") {
         const lastLink = newLinks[newLinks.length - 1];
         if (lastLink) {
