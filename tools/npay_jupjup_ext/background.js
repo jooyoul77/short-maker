@@ -1,5 +1,5 @@
 import { CONFIG } from "./config.js";
-import { emptyState, mergeAuto, replaceAuto, pendingForToday, markDone, addLink } from "./registry.js";
+import { emptyState, mergeAuto, replaceAuto, pendingForToday, markDone, addLink, normalizeUrl } from "./registry.js";
 import { postUrlsFromSearch, rewardLinksFromPost, todayKey } from "./links.js";
 import { findTodayPostUrl, parseEtolandPost } from "./etoland.js";
 import { DEFAULT_ADAPTERS, matchAdapter } from "./adapters.js";
@@ -138,6 +138,7 @@ export async function runAll(force = false) {
   const adapters = await getAdapters();
 
   let collectedCount = 0;
+  let autoAddedCount = 0;
 
   // 자동 수집 링크 병합
   try {
@@ -146,6 +147,7 @@ export async function runAll(force = false) {
       const replaced = replaceAuto(st, collected, today);
       st = replaced.state;
       collectedCount = replaced.added;
+      autoAddedCount = replaced.added;
       await saveState(st);
     }
   } catch (e) {
@@ -153,7 +155,7 @@ export async function runAll(force = false) {
   }
 
   let urls = pendingForToday(st, today);
-  const summary = { clicked: 0, visited: 0, already: 0, no_adapter: 0, fail: 0, total: urls.length, collected: collectedCount, needs_login: false };
+  const summary = { clicked: 0, visited: 0, already: 0, no_adapter: 0, fail: 0, total: urls.length, collected: collectedCount, auto_added: autoAddedCount, needs_login: false };
   const details = [];
 
   try {
@@ -186,22 +188,30 @@ export async function runAll(force = false) {
       if (status === "clicked") summary.clicked++;
       else if (status === "visited") summary.visited++;
       else if (status === "already") summary.already++;
-      else summary.fail++;
+      else if (status === "collected") {
+        // 허브 URL은 collected 상태일 때 fail로 집계하지 않음
+      } else {
+        summary.fail++;
+      }
 
-      if (status === "clicked" || status === "visited" || status === "already") {
-        st = markDone(st, url, today, status);
+      if (status === "clicked" || status === "visited" || status === "already" || status === "collected") {
+        const markStatus = status === "collected" ? "visited" : status;
+        st = markDone(st, url, today, markStatus);
         await saveState(st);
       }
 
       // 허브 페이지 등에서 추가로 수집된 링크가 반환된 경우 처리 (§13.2 / §13.3)
-      if (r && Array.isArray(r.collectedLinks) && r.collectedLinks.length > 0) {
-        for (const cItem of r.collectedLinks) {
-          const addRes = addLink(st, cItem, "auto", today);
+      if (r && Array.isArray(r.links) && r.links.length > 0) {
+        for (const cItem of r.links) {
+          const addRes = addLink(st, { url: cItem.url, label: cItem.label, group: "collected" }, "auto", today); // shortcut: 무료 체인 2회 실패 후 직접 최소 패치
           if (addRes.added) {
             st = addRes.state;
             await saveState(st);
             summary.collected++;
-            const normUrl = addRes.state.links[addRes.state.links.length - 1].url;
+            
+            const addedItemInput = typeof cItem === "string" ? cItem : (cItem && cItem.url);
+            const normUrl = normalizeUrl(addedItemInput);
+            
             // 오늘 아직 처리되지 않았고 아직 큐에 없는 경우 큐에 추가
             const currentPending = pendingForToday(st, today);
             if (currentPending.includes(normUrl) && !urls.includes(normUrl)) {
