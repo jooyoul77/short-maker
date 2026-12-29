@@ -23,11 +23,15 @@ export const DEFAULT_ADAPTERS = [
   {
     id: "npay-point-page",
     name: "네이버페이 포인트",
-    mode: "click",
+    mode: "collect",
     match: ["point.pay.naver.com"],
-    clickTexts: ["포인트 받기", "적립받기"],
-    doneTexts: ["이미 적립", "이미 참여"],
-    waitSec: 5
+    clickTexts: [],
+    doneTexts: ["이미 적립", "이미 참여", "모두 받았"],
+    waitSec: 5,
+    collect: {
+      textPattern: "(\\d+)\\s*원\\s*(받기|적립)",
+      minPoint: 1
+    }
   }
 ];
 
@@ -47,9 +51,9 @@ export function validateAdapter(a) {
     errors.push("invalid name");
   }
 
-  // mode 검사: click 또는 visit (생략 시 기본 click)
+  // mode 검사: click, visit 또는 collect (생략 시 기본 click)
   const mode = a.mode !== undefined ? a.mode : "click";
-  if (mode !== "click" && mode !== "visit") {
+  if (mode !== "click" && mode !== "visit" && mode !== "collect") {
     errors.push("invalid mode");
   }
 
@@ -58,7 +62,7 @@ export function validateAdapter(a) {
     errors.push("invalid match");
   }
 
-  // clickTexts 검사: click 모드는 1개 이상 필수, visit 모드는 비어도 됨
+  // clickTexts 검사: click 모드는 1개 이상 필수, visit/collect 모드는 비어도 됨
   if (mode === "click") {
     if (!Array.isArray(a.clickTexts) || a.clickTexts.length === 0 || !a.clickTexts.every((c) => typeof c === "string")) {
       errors.push("invalid clickTexts");
@@ -66,6 +70,38 @@ export function validateAdapter(a) {
   } else {
     if (!Array.isArray(a.clickTexts) || !a.clickTexts.every((c) => typeof c === "string")) {
       errors.push("invalid clickTexts");
+    }
+  }
+
+  // collect 검사: mode가 collect인 경우 필수 객체 검증
+  if (mode === "collect") {
+    if (!a.collect || typeof a.collect !== "object") {
+      errors.push("invalid collect");
+    } else {
+      if (typeof a.collect.textPattern !== "string" || a.collect.textPattern.trim() === "") {
+        errors.push("invalid collect textPattern");
+      } else {
+        try {
+          new RegExp(a.collect.textPattern);
+        } catch {
+          errors.push("invalid collect textPattern regex");
+        }
+      }
+      if (typeof a.collect.minPoint !== "number" || !Number.isInteger(a.collect.minPoint) || a.collect.minPoint < 0) {
+        errors.push("invalid collect minPoint");
+      }
+    }
+  } else {
+    if (a.collect !== undefined) {
+      if (typeof a.collect !== "object" || typeof a.collect.textPattern !== "string" || a.collect.textPattern.trim() === "") {
+        errors.push("invalid collect");
+      } else {
+        try {
+          new RegExp(a.collect.textPattern);
+        } catch {
+          errors.push("invalid collect textPattern regex");
+        }
+      }
     }
   }
 

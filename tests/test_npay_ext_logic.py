@@ -58,3 +58,12 @@ def test_npay_ext_imports_resolve():
     r = subprocess.run(["node", str(ROOT / "tests" / "js" / "npay_ext_imports_check.mjs")],
                        capture_output=True, text=True, encoding="utf-8", timeout=60, cwd=str(ROOT))
     assert r.returncode == 0, (r.stdout + r.stderr)[-2000:]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node 없음")
+def test_npay_ext_collect_contract():
+    """어댑터 collect 모드(설계서 §13)."""
+    r = subprocess.run(["node", str(ROOT / "tests" / "js" / "npay_ext_collect_contract.mjs")],
+                       capture_output=True, text=True, encoding="utf-8", timeout=60, cwd=str(ROOT))
+    assert r.returncode == 0, (r.stdout + r.stderr)[-2000:]
+    assert "PASS" in r.stdout

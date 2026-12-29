@@ -159,3 +159,23 @@ Adapter += {
 - `options.js`: "마지막 실행 결과" 아래에 details 표(URL, 설명, 결과, 비고)를 그린다. 실패성 status(성공 3종 제외)는 빨간 글씨. 텍스트는 textContent 로만 넣는다(innerHTML 금지).
 - `popup.js` 는 변경 없음. 기존 요약 필드(clicked, visited, …)는 그대로.
 - 테스트: `tests/js/npay_ext_bg_smoke.mjs` 에 "실행 후 storage.last.details 가 배열이고 항목에 url/status 가 있으며 길이가 처리 대상 수와 같다" 단언을 추가한다.
+
+## 13. collect 모드 — 목록 허브에서 항목 링크 수집 (v0.7)
+실측(2026-12-29): `point.pay.naver.com/pc/main?category=quickreward` 는 적립 버튼이 있는 페이지가 아니라 "클릭하고 15원 받기" 같은 **항목 목록 허브**다. 허브를 여는 것만으로는 적립되지 않는다 → 항목 링크를 모아 각각 방문해야 한다(스토어 확장의 목록 수집과 같은 개념).
+
+### 13.1 어댑터 스키마
+```js
+Adapter += { mode: "collect", collect: { textPattern: "(\\d+)\\s*원\\s*(받기|적립)", minPoint: 1 } }
+```
+- `validateAdapter`: mode 가 collect 이면 `collect` 객체 필수, `collect.textPattern` 은 비어 있지 않은 문자열이며 `new RegExp` 로 컴파일 가능, `minPoint` 는 있으면 0 이상 숫자. collect 모드는 clickTexts 비어도 통과.
+- `DEFAULT_ADAPTERS` 의 `npay-point-page`(match `point.pay.naver.com`) 를 `mode:"collect"`, `collect:{textPattern:"(\\d+)\\s*원\\s*(받기|적립)", minPoint:1}` 로 바꾼다(clickTexts 는 비워도 된다). 모두 validateAdapter 통과.
+
+### 13.2 `runAdapter` collect 동작 (자급자족 유지)
+- `sleep(1500)` → (doc.defaultView?.scrollBy 가 있으면 6회 화면 높이만큼 스크롤, 회마다 sleep(500)) → `doc.querySelectorAll("a[href]")` 의 각 앵커에서 `text = 공백 정규화한 innerText`, `m = new RegExp(textPattern).exec(text)` 가 있고 `Number(m[1]) >= minPoint`(minPoint 기본 1) 이면 후보. url 은 `a.href`(http/https 만), 허브 자신의 URL(`doc.location?.href` 와 같은 것)은 제외, 중복 url 제거.
+- 반환 `{ status: "collected", note: "<개수>", links: [{ url, label: text }] }`. 후보가 0개여도 `status:"collected"`, `note:"0"`, `links:[]`.
+- doneTexts 가 있고 본문에 포함되면 기존대로 `already` 를 먼저 반환.
+
+### 13.3 background 통합
+- 결과 status 가 `collected` 이면: ① 허브 URL 은 `markDone(..., "visited")`, ② `links` 각각을 `source:"auto"`, `group:"collected"`, `label` 로 registry 에 추가(이미 있으면 무시, `addLink` 사용), ③ 이번 실행의 처리 큐 뒤에 이어 붙여(오늘 이미 done 인 것은 제외) 같은 실행에서 방문한다. 집계: `collected` 개수는 `summary.collected += links.length`, details 에는 허브 항목을 status `collected`, note 개수로 기록. 성공으로 취급(fail 아님).
+- 다음 실행에서 replaceAuto 가 auto 링크를 갈아끼우므로 collected 링크는 허브가 매번 다시 모은다.
+- 테스트: `tests/js/npay_ext_collect_contract.mjs`(runAdapter·validateAdapter·DEFAULT_ADAPTERS).

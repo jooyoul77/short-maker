@@ -1,5 +1,5 @@
 import { CONFIG } from "./config.js";
-import { emptyState, mergeAuto, replaceAuto, pendingForToday, markDone } from "./registry.js";
+import { emptyState, mergeAuto, replaceAuto, pendingForToday, markDone, addLink } from "./registry.js";
 import { postUrlsFromSearch, rewardLinksFromPost, todayKey } from "./links.js";
 import { findTodayPostUrl, parseEtolandPost } from "./etoland.js";
 import { DEFAULT_ADAPTERS, matchAdapter } from "./adapters.js";
@@ -137,24 +137,31 @@ export async function runAll(force = false) {
   let st = await getState();
   const adapters = await getAdapters();
 
+  let collectedCount = 0;
+
   // 자동 수집 링크 병합
   try {
     const collected = await collectLinks();
     if (collected && collected.length > 0) {
       const replaced = replaceAuto(st, collected, today);
       st = replaced.state;
+      collectedCount = replaced.added;
       await saveState(st);
     }
   } catch (e) {
     console.error("Auto collect error:", e);
   }
 
-  const urls = pendingForToday(st, today);
-  const summary = { clicked: 0, visited: 0, already: 0, no_adapter: 0, fail: 0, total: urls.length, needs_login: false };
+  let urls = pendingForToday(st, today);
+  const summary = { clicked: 0, visited: 0, already: 0, no_adapter: 0, fail: 0, total: urls.length, collected: collectedCount, needs_login: false };
   const details = [];
 
   try {
-    for (const url of urls) {
+    let i = 0;
+    while (i < urls.length) {
+      const url = urls[i];
+      i++;
+
       const linkObj = st.links.find((l) => l.url === url);
       const label = linkObj && typeof linkObj.label === "string" ? linkObj.label : "";
 
@@ -186,6 +193,25 @@ export async function runAll(force = false) {
         await saveState(st);
       }
 
+      // 허브 페이지 등에서 추가로 수집된 링크가 반환된 경우 처리 (§13.2 / §13.3)
+      if (r && Array.isArray(r.collectedLinks) && r.collectedLinks.length > 0) {
+        for (const cItem of r.collectedLinks) {
+          const addRes = addLink(st, cItem, "auto", today);
+          if (addRes.added) {
+            st = addRes.state;
+            await saveState(st);
+            summary.collected++;
+            const normUrl = addRes.state.links[addRes.state.links.length - 1].url;
+            // 오늘 아직 처리되지 않았고 아직 큐에 없는 경우 큐에 추가
+            const currentPending = pendingForToday(st, today);
+            if (currentPending.includes(normUrl) && !urls.includes(normUrl)) {
+              urls.push(normUrl);
+              summary.total = urls.length;
+            }
+          }
+        }
+      }
+
       await sleep(adapter.waitSec * 1000);
     }
   } finally {
@@ -196,6 +222,7 @@ export async function runAll(force = false) {
   await chrome.storage.local.set({ last: out });
   
   let msg = `적립 ${out.clicked} · 방문 ${out.visited} · 이미 ${out.already} · 실패 ${out.fail}`;
+  if (out.collected > 0) msg += ` · 수집 ${out.collected}`;
   if (out.no_adapter > 0) msg += ` · 어댑터없음 ${out.no_adapter}`;
   if (summary.needs_login) msg = "로그인 필요 감지됨 - 중단됨";
 

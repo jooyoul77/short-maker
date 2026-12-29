@@ -12,6 +12,61 @@ export async function runAdapter(adapter, doc = document, sleep = (ms) => new Pr
 
   const mode = adapter.mode || "click";
 
+  if (mode === "collect") {
+    const collectConfig = adapter.collect || {};
+    const patternStr = collectConfig.textPattern;
+    const minPoint = typeof collectConfig.minPoint === "number" ? collectConfig.minPoint : 1;
+
+    let regex = null;
+    if (patternStr) {
+      try {
+        regex = new RegExp(patternStr);
+      } catch {
+        regex = null;
+      }
+    }
+
+    let anchors = [];
+    try {
+      if (doc && typeof doc.querySelectorAll === "function") {
+        anchors = Array.from(doc.querySelectorAll("a[href]"));
+      }
+    } catch {
+      anchors = [];
+    }
+
+    const currentHubUrl = (doc && doc.location && typeof doc.location.href === "string") ? doc.location.href : "";
+    const seenUrls = new Set();
+    const links = [];
+
+    for (const a of anchors) {
+      if (!a) continue;
+      const href = a.href;
+      if (!href || typeof href !== "string") continue;
+      if (!href.startsWith("http://") && !href.startsWith("https://")) continue;
+      if (currentHubUrl && href === currentHubUrl) continue;
+      if (seenUrls.has(href)) continue;
+
+      const innerText = (a.innerText || "").replace(/\s+/g, " ").trim();
+      if (!regex) continue;
+
+      const match = innerText.match(regex);
+      if (!match) continue;
+
+      const pointVal = parseInt(match[1], 10);
+      if (isNaN(pointVal) || pointVal < minPoint) continue;
+
+      seenUrls.add(href);
+      links.push({ url: href, label: innerText });
+    }
+
+    return {
+      status: "collected",
+      note: String(links.length),
+      links: links
+    };
+  }
+
   if (mode === "visit") {
     let clickedPopup = false;
     const popupClicks = adapter.popupClicks || [];
