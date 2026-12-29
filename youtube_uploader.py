@@ -1254,7 +1254,36 @@ def upload_video(page, video: Path, meta: dict, checks_timeout: int, landscape: 
                 break
         except Exception:
             pass
+    verify_not_draft(page, vid)
     return watch_url(vid) if landscape else shorts_url(vid)
+
+
+DRAFT_ERROR_RE = re.compile(r"오류가 발생했습니다|문제가 발생했습니다|Something went wrong|An error occurred", re.I)
+
+
+def edit_page_is_draft_error(text: str) -> bool:
+    """스튜디오 /video/<id>/edit 가 오류 화면이면 영상이 정상 게시되지 않고 초안으로 남은 것(실측: 깨진 더미 영상)."""
+    return bool(DRAFT_ERROR_RE.search(text or ""))
+
+
+def verify_not_draft(page, vid: str) -> None:
+    """게시 직후 편집 화면을 열어 초안·오류로 남았는지 확인. 확인 자체가 불가능하면(예외) 통과 — 정상 업로드를 막지 않는다.
+    두 번 연속 오류 화면일 때만 UploadError(거짓 성공 보고 방지)."""
+    bad = 0
+    for _ in range(2):
+        try:
+            page.goto(f"https://studio.youtube.com/video/{vid}/edit", wait_until="domcontentloaded", timeout=60000)
+            page.wait_for_timeout(5000)
+            body = page.locator("body").inner_text(timeout=8000)
+        except Exception as e:  # noqa: BLE001
+            log(f"게시 검증 건너뜀: {type(e).__name__}")
+            return
+        if not edit_page_is_draft_error(body):
+            return
+        bad += 1
+        page.wait_for_timeout(5000)
+    if bad >= 2:
+        raise UploadError(f"게시 후 편집 화면이 오류 — 영상 {vid} 이 초안으로 남았을 가능성(게시 실패로 처리)")
 
 
 # 고정 배지·메뉴 (#133): 유튜브가 ytd- → ytw- 로 바꿔도 깨지지 않게 후보를 함께 본다. 배지 문구(로케일)로는 판정하지 않는다.

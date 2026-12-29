@@ -39,14 +39,15 @@ if str(ROOT) not in sys.path:
 BASE = ROOT / "state" / "approved_publish"
 QUEUE, APPROVALS, RUNS = BASE / "queue", BASE / "approvals", BASE / "runs"
 KINDS = ("econ_youtube", "livingpick_youtube", "blogger", "littly_edit", "naver_blog", "naver_blog_delete",
-         "naver_blog_update", "blogger_update", "blogger_delete", "naver_clip_update", "naver_clip_delete", "naver_clip_upload", "youtube_takedown", "youtube_visibility", "youtube_delete")
+         "naver_blog_update", "blogger_update", "blogger_delete", "naver_clip_update", "naver_clip_delete", "naver_clip_upload", "youtube_takedown", "youtube_visibility", "youtube_delete", "youtube_update")
 # 4채널 수정·삭제 1탭 버튼 — tools/channel_ops.dispatch(confirm_title 가드) 직통. kind -> (channel, action, 완료 stage)
 CH_KINDS = {"naver_blog_update": ("naver_blog", "update", "updated"), "blogger_update": ("blogger", "update", "updated"),
             "blogger_delete": ("blogger", "delete", "deleted"), "naver_clip_update": ("naver_clip", "update", "updated"),
             "naver_clip_delete": ("naver_clip", "delete", "deleted"),
             "youtube_takedown": ("youtube", "delete", "taken_down"),
             "youtube_visibility": ("youtube", "visibility", "visibility_set"),
-            "youtube_delete": ("youtube", "purge", "purged")}
+            "youtube_delete": ("youtube", "purge", "purged"),
+            "youtube_update": ("youtube", "update", "updated")}
 YT_KINDS = ("econ_youtube", "livingpick_youtube")
 # [TEST] 더미 전용 면제(주열님 컨펌 2026-12-28): 이 파일 + 제목 접두 + private 가 모두 맞을 때만 QA 면제·private 고정
 TEST_DUMMY_VIDEO = BASE / "test_assets" / "dummy_e2e_20261228.mp4"
@@ -105,7 +106,7 @@ def is_safe_auto_test(entry: dict) -> bool:
     공개 게시 자체는 목록과 무관하게 항상 1탭."""
     try:
         kind = entry.get("kind")
-        if kind in AUTO_TEST_DELETE_KINDS or kind == "youtube_delete":
+        if kind in AUTO_TEST_DELETE_KINDS or kind in ("youtube_delete", "youtube_update"):
             t = str(entry.get("expected_title") or "")
             if not t.startswith(AUTO_TEST_PREFIX):
                 return False

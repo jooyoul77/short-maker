@@ -53,9 +53,9 @@ def test_status_and_wait_notice(monkeypatch, tmp_path):
     sent = []
     monkeypatch.setattr(pl, "notify", lambda t: sent.append(t))
     monkeypatch.setattr(pl, "WAIT_NOTICE_S", 0.0)
-    p.write_text(f"{os.getpid() + 0} 1 앞작업")           # 같은 pid → 회수되므로 다른 살아있는 소유자로 가정
+    p.write_text(f"{os.getpid() + 0} 1 앞작업", encoding="utf-8")           # 같은 pid → 회수되므로 다른 살아있는 소유자로 가정
     monkeypatch.setattr(pl, "_alive", lambda pid: True)
-    p.write_text("999999 1 앞작업")
+    p.write_text("999999 1 앞작업", encoding="utf-8")
     with pytest.raises(TimeoutError):
         pl.acquire(0.3, path=p, poll_s=0.05, label="내작업")
     assert any("대기 중" in m for m in sent) and any("초과" in m for m in sent)

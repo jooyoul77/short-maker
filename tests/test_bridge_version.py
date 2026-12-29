@@ -23,3 +23,11 @@ def test_no_record_is_not_ok(tmp_path):
 
 def test_default_files_exist():
     assert bv.code_hash()
+
+
+def test_watched_files_cover_in_process_exec_modules():
+    """브리지 안에서 import 되는 실행 모듈이 감시 목록에 있어야 수정 후 옛 코드로 도는 일이 없다."""
+    from pathlib import Path
+    for f in ("tools/blogger_blog_ops.py", "tools/naver_blog_ops.py", "tools/profile_lock.py",
+              "tools/google_official_api.py", "tools/update_blogger_post.py"):
+        assert f in bv.FILES and (bv.ROOT / f).is_file(), f

@@ -104,3 +104,14 @@ def test_blogger_slug_url_resolves_numeric_post_id_by_title(reg, monkeypatch):
     # 제목 조회 실패(0개·중복)면 잘못된 ID 를 기록하지 않는다
     monkeypatch.setattr(ap, "_blogger_post_id_by_title", lambda t, search=None: "")
     assert not ap.record_after_upload(e, {"stage": "published", "url": "https://x.blogspot.com/2026/12/test-3-e2e_01972610385.html"})
+
+
+def test_youtube_update_enqueue_and_auto_for_registered(reg, tmp_path):
+    ap.register_test_target("youtube", "yt1", "[TEST] 영상")
+    e, p = ap.enqueue("youtube_update", post_id="yt1", expected_title="[TEST] 영상",
+                      spec={"channel": "숫자로 읽는 세상", "description": "수정"}, queue_dir=tmp_path)
+    assert e and not p and e["kind"] == "youtube_update"
+    assert ap.is_safe_auto_test(e)
+    e2, _ = ap.enqueue("youtube_update", post_id="other", expected_title="[TEST] 영상",
+                       spec={"description": "x"}, queue_dir=tmp_path)
+    assert not ap.is_safe_auto_test(e2)   # 미등록 ID 는 1탭

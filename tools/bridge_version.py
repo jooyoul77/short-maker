@@ -12,7 +12,11 @@ ROOT = Path(__file__).resolve().parents[1]
 STATE = ROOT / "state" / "bridge_version.json"
 FILES = ("tools/telegram_bridge.py", "tools/tg_publish_approval.py", "tools/channel_ops.py",
          "tools/mode_contract.py", "tools/publish_precheck.py", "tools/channel_current.py", "tools/tg_three_word.py",
-         "scripts/approved_publish.py")
+         "scripts/approved_publish.py",
+         # 브릿지 프로세스 안에서 실제로 import 되는 실행 모듈(2026-12-29: 빠져 있어 수정 후에도 옛 코드로 돌았다)
+         "tools/blogger_blog_ops.py", "tools/naver_blog_ops.py", "tools/update_blogger_post.py",
+         "tools/google_official_api.py", "tools/profile_lock.py", "blog_auto/publish_blogger.py",
+         "studio/uploaders/naver_clip_uploader.py")
 
 
 def code_hash(files=None, root=None) -> str:
