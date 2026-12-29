@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: 실제 발행테스트를 완료하고싶습니다. 오류는 모두 고쳤나요? 안고쳤으면 모
+
+실제 발행테스트를 완료하고싶습니다. 오류는 모두 고쳤나요? 안고쳤으면 모두 고치고 수정해서 완료합시다
