@@ -69,7 +69,8 @@ def _api_update_driver(post_id: str, title: str, html_body: str) -> dict | None:
         print(f"[blogger_update] API 폴백: {type(e).__name__}")
         return None
     if res.get("ok"):
-        return {"state": "updated", "url": "", "error": "", "via": "api"}
+        return {"state": "updated", "url": res.get("url") or f"https://www.blogger.com/blog/post/edit/{bid}/{post_id}",
+                "error": "", "via": "api"}
     return {"state": "failed", "url": "", "error": str(res.get("reason") or res.get("status") or "api 차단"), "via": "api"}
 
 

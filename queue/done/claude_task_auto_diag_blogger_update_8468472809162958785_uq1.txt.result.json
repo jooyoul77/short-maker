@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 104,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261229-093751_claude_task_auto_diag_blogger_update_8468472809162958785_uq1_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-29 09:39:36"
+}

@@ -40930,49 +40930,84 @@
     "qk_67504b8fc837d746": {
       "name": "claude_task_auto_diag_naver_clip_update_3149495_uq1.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:17896:2026-12-29T09:33:01",
-        "pid": 17896,
-        "acquired_at": "2026-12-29 09:36:17",
-        "expires_at": "2026-12-29 09:47:02",
-        "renewed_at": "2026-12-29 09:37:02"
-      },
+      "lease": null,
       "created_at": "2026-12-29 09:36:17",
-      "updated_at": "2026-12-29 09:36:17",
+      "updated_at": "2026-12-29 09:38:03",
       "pending_since": "2026-12-29 09:36:17",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 105,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261229-093639_claude_task_auto_diag_naver_clip_update_3149495_uq1_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-29 09:38:03"
+      },
       "source": "github",
       "archived_at": null
     },
     "qk_9bba0beb57709001": {
       "name": "claude_task_auto_diag_naver_clip_delete_3149495_dq1.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:17896:2026-12-29T09:33:01",
-        "pid": 17896,
-        "acquired_at": "2026-12-29 09:36:33",
-        "expires_at": "2026-12-29 09:47:02",
-        "renewed_at": "2026-12-29 09:37:02"
-      },
+      "lease": null,
       "created_at": "2026-12-29 09:36:33",
-      "updated_at": "2026-12-29 09:36:33",
+      "updated_at": "2026-12-29 09:38:18",
       "pending_since": "2026-12-29 09:36:33",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 104,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261229-093658_claude_task_auto_diag_naver_clip_delete_3149495_dq1_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-29 09:38:18"
+      },
       "source": "github",
       "archived_at": null
     },
     "qk_fcce6a60042a6d8c": {
       "name": "claude_task_auto_diag_blogger_update_8468472809162958785_uq1.txt",
+      "kind": "task",
+      "state": "done",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-29 09:37:51",
+      "updated_at": "2026-12-29 09:39:36",
+      "pending_since": "2026-12-29 09:37:51",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": {
+        "rc": 0,
+        "seconds": 104,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261229-093751_claude_task_auto_diag_blogger_update_8468472809162958785_uq1_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-29 09:39:36"
+      },
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_ed3065323f7db7ad": {
+      "name": "claude_task_tg_direct_410932576.txt",
       "kind": "task",
       "state": "processing",
       "attempts": 0,
@@ -40980,13 +41015,13 @@
       "lease": {
         "owner": "joo:17896:2026-12-29T09:33:01",
         "pid": 17896,
-        "acquired_at": "2026-12-29 09:37:51",
-        "expires_at": "2026-12-29 09:47:51",
-        "renewed_at": "2026-12-29 09:37:51"
+        "acquired_at": "2026-12-29 09:40:11",
+        "expires_at": "2026-12-29 09:50:11",
+        "renewed_at": "2026-12-29 09:40:11"
       },
-      "created_at": "2026-12-29 09:37:51",
-      "updated_at": "2026-12-29 09:37:51",
-      "pending_since": "2026-12-29 09:37:51",
+      "created_at": "2026-12-29 09:40:11",
+      "updated_at": "2026-12-29 09:40:11",
+      "pending_since": "2026-12-29 09:40:11",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
@@ -40996,7 +41031,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-29 09:37:26"
+    "last_success_at": "2026-12-29 09:39:36"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",

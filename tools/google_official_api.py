@@ -161,8 +161,8 @@ def blogger_update(blog_id: str, post_id: str, current_title: str, confirm_title
         body["title"] = title
     if html is not None:
         body["content"] = html
-    svc.posts().patch(blogId=blog_id, postId=post_id, body=body).execute()
-    return {"ok": True, "status": "updated", "id": post_id}
+    r = svc.posts().patch(blogId=blog_id, postId=post_id, body=body).execute() or {}
+    return {"ok": True, "status": "updated", "id": post_id, "url": r.get("url", "") if isinstance(r, dict) else ""}
 
 
 def blogger_delete(blog_id: str, post_id: str, current_title: str, confirm_title: str, *,
