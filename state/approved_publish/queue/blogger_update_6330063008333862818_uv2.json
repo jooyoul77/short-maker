@@ -1,0 +1,19 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "blogger_update_6330063008333862818_uv2",
+ "kind": "blogger_update",
+ "post_id": "6330063008333862818",
+ "expected_title": "[TEST] 20261229 OFFICIAL PUBLIC E2E",
+ "title": "[TEST] 20261229 OFFICIAL PUBLIC E2E",
+ "spec": {
+  "title": "[TEST] 20261229 OFFICIAL PUBLIC E2E",
+  "html": "<p>[TEST] 큐 경로 수정 v2 (Blogger 공식 API)</p>"
+ },
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-29T10:17:54"
+ },
+ "mode": "live",
+ "enqueued_at": "2026-12-29T10:17:54"
+}
