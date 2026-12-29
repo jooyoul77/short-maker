@@ -34,6 +34,13 @@ import tg_publish_approval as tpa  # noqa: E402
 from tools import bridge_version as bv  # noqa: E402
 from tools import tg_three_word as tw3  # noqa: E402
 
+
+def ack_preview(text: str, limit: int = 400) -> str:
+    """접수 회신용 미리보기. `# route:`·`# lane:` 같은 헤더 줄은 빼고 본문을 limit 자까지(넘으면 …)."""
+    body = [ln for ln in str(text or "").splitlines() if not re.match(r"^\s*#\s*[\w-]+\s*:", ln)]
+    flat = " ".join(" ".join(body).split()) or " ".join(str(text or "").split())
+    return flat if len(flat) <= limit else flat[:limit].rstrip() + f"… (+{len(flat) - limit}자)"
+
 LOADED_HASH = bv.code_hash()  # 이 프로세스가 메모리에 올린 코드의 해시(import 시점)
 
 OFFSET_PATH = ROOT / "studio" / ".telegram_bridge_offset.json"
@@ -198,7 +205,7 @@ def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.s
         except Exception as exc:  # noqa: BLE001
             reply(f"등록 실패 ({type(exc).__name__})")
             return "error"
-        reply(f"{_sess.TAG} 📥 접수: {' '.join(body.split())[:60]}")
+        reply(f"{_sess.TAG} 📥 접수: {ack_preview(body)}")
         return "claude_direct"
     if r["topic"] == "claude_direct":  # 🛠️ 클로 직통: 피클 창 0토큰, 클로드 큐로 직행 + 접수 1줄
         tid = msg.get("message_thread_id")
@@ -214,7 +221,7 @@ def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.s
         except Exception as exc:  # noqa: BLE001
             reply(f"등록 실패 ({type(exc).__name__})")
             return "error"
-        reply(f"📥 접수: {' '.join(text.split())[:60]}")
+        reply(f"📥 접수: {ack_preview(text)}")
         return "claude_direct"
     if r["topic"] == "warroom":  # 편집국 토픽: 백그라운드 라운드 실행 → 같은 토픽에 결론 카드. 승인·발행 경로 없음
         if PICKLE_MENTION.search(text) or PICKLE_SHORT.match(text):  # @피클·"ㅍ " → 피클 창 직통(chat 접두어), 편집국 라운드 없음

@@ -254,7 +254,7 @@ def handle_callback(cb: dict, owner_chat: str, users: set[str], *, send=send_tex
         ap.approve_tg(entry, uid, users, at=now_fn())
     except PermissionError:
         return "ignored"
-    _safe(answer, f"{ACTS[act]} 접수 — 실행 중")
+    _safe(answer, f"{ACTS[act]} 접수 — {_queue_hint()}")
 
     def job():
         try:
@@ -263,6 +263,20 @@ def handle_callback(cb: dict, owner_chat: str, users: set[str], *, send=send_tex
             _safe(send, f"❌ 발행 오류 {entry['id']} ({type(exc).__name__})")
     spawn(job)
     return "started"
+
+
+def _queue_hint() -> str:
+    """접수 토스트(200자 제한 안): 바로 실행인지, 앞 작업을 기다리는지."""
+    try:
+        from tools import profile_lock as pl
+        st = pl.status()
+        h = st["holder"]
+        if h and h["alive"]:
+            n = len(st["waiters"]) + 1
+            return f"앞 작업 끝나면 실행(대기 {n}번째, {h['text'][:80]})"
+    except Exception:  # noqa: BLE001
+        pass
+    return "바로 실행 중"
 
 
 def _safe(fn, *a) -> None:

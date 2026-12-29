@@ -109,3 +109,14 @@ def test_result_text_shows_error_location_and_timing():
     assert "오류 위치" in t and "TargetClosedError" in t and "대기 12초" in t and "실행 3초" in t
     ok = tg.result_text("x2", {"stage": "published", "url": "u", "wait_s": 0, "run_s": 40})
     assert "실행 40초" in ok
+
+
+def test_ack_preview_drops_headers_and_keeps_long_body():
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    import telegram_bridge as tb
+    t = "# route: claude\n# lane: side\n# title: x\n\n" + "가" * 500
+    out = tb.ack_preview(t)
+    assert "route" not in out and out.startswith("가") and "+100자" in out
+    assert tb.ack_preview("짧은 요청입니다") == "짧은 요청입니다"

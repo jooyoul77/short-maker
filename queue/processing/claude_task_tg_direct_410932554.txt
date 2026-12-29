@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: 너랑실시간으로대화를 하는데 접수는 필요 없잖아? 이거를 제거하고 실시간대
+
+너랑실시간으로대화를 하는데 접수는 필요 없잖아? 이거를 제거하고 실시간대화를 할수 있도록가능한가?
