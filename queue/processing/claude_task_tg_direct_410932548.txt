@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: 이렇게되면 시간이 많이걸리고 오류가ㅜ어디서 나는지도몰라
+
+이렇게되면 시간이 많이걸리고 오류가ㅜ어디서 나는지도몰라

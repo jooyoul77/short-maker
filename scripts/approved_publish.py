@@ -1161,7 +1161,7 @@ def record_after_upload(e: dict, out: dict, base=None) -> bool:
 
 def exec_entry(e: dict) -> dict:
     from tools.profile_lock import profile_lock
-    with profile_lock():   # 같은 로그인 Chrome 프로필 동시 사용 금지 → 버튼 연타해도 순차 실행
+    with profile_lock(label=str(e.get("id", ""))):   # 같은 로그인 Chrome 프로필 동시 사용 금지 → 버튼 연타해도 순차 실행
         out = _exec_entry(e)
     try:
         if out.get("stage") == "failed":

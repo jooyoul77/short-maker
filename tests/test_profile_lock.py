@@ -44,3 +44,20 @@ def test_child_inherits_parent_lock(monkeypatch, tmp_path):
     pl.acquire(0.1, path=p)                      # 교착 없이 통과
     pl.release(path=p)
     assert p.exists()                            # 자식은 부모 잠금을 지우지 않는다
+
+
+def test_status_and_wait_notice(monkeypatch, tmp_path):
+    p = tmp_path / "s.lock"
+    monkeypatch.setattr(pl, "_held", 0)
+    monkeypatch.setattr(pl, "_inherited", False)
+    sent = []
+    monkeypatch.setattr(pl, "notify", lambda t: sent.append(t))
+    monkeypatch.setattr(pl, "WAIT_NOTICE_S", 0.0)
+    p.write_text(f"{os.getpid() + 0} 1 앞작업")           # 같은 pid → 회수되므로 다른 살아있는 소유자로 가정
+    monkeypatch.setattr(pl, "_alive", lambda pid: True)
+    p.write_text("999999 1 앞작업")
+    with pytest.raises(TimeoutError):
+        pl.acquire(0.3, path=p, poll_s=0.05, label="내작업")
+    assert any("대기 중" in m for m in sent) and any("초과" in m for m in sent)
+    st = pl.status(path=p)
+    assert "앞작업" in st["holder"]["text"] and st["waiters"] == []   # 타임아웃 후 대기자 파일 정리
