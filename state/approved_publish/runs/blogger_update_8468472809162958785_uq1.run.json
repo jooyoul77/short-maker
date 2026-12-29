@@ -1,0 +1,8 @@
+{
+ "id": "blogger_update_8468472809162958785_uq1",
+ "stage": "failed",
+ "rc": 1,
+ "at": "2026-12-29T09:37:41",
+ "error_tail": "발행 결과에 url 없음 — 실패 처리",
+ "auto_diag_sent": true
+}
