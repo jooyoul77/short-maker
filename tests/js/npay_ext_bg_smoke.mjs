@@ -113,8 +113,8 @@ globalThis.__triggerTabUpdated = (tabId, info) => {
 try {
   store.storage.local.state = {
     links: [
-      { url: "https://campaign2.naver.com/test1", source: "manual", enabled: true, addedAt: "2025-01-01" },
-      { url: "https://other.example/test2", source: "manual", enabled: true, addedAt: "2025-01-01" }
+      { url: "https://campaign2.naver.com/test1", label: "테스트1", source: "manual", enabled: true, addedAt: "2025-01-01" },
+      { url: "https://other.example/test2", label: "테스트2", source: "manual", enabled: true, addedAt: "2025-01-01" }
     ],
     done: {}
   };
@@ -124,6 +124,16 @@ try {
   const resA = await bg.runAll(true);
   if (resA.clicked !== 1 || resA.no_adapter !== 1) {
     throw new Error(`Scenario (a) failed: expected clicked=1, no_adapter=1, got clicked=${resA.clicked}, no_adapter=${resA.no_adapter}`);
+  }
+
+  const lastStorage = store.storage.local.last;
+  if (!lastStorage || !Array.isArray(lastStorage.details) || lastStorage.details.length !== 2) {
+    throw new Error("Scenario (a) failed: storage.last.details must be an array with length equal to the target count");
+  }
+  for (const item of lastStorage.details) {
+    if (typeof item.url !== "string" || typeof item.status !== "string") {
+      throw new Error("Scenario (a) failed: each detail item must have url and status");
+    }
   }
 
   const originalCreate = globalThis.chrome.tabs.create;
@@ -139,7 +149,7 @@ try {
 
   store.storage.local.state = {
     links: [
-      { url: "https://campaign2.naver.com/login-test", source: "manual", enabled: true, addedAt: "2025-01-01" }
+      { url: "https://campaign2.naver.com/login-test", label: "로그인테스트", source: "manual", enabled: true, addedAt: "2025-01-01" }
     ],
     done: {}
   };

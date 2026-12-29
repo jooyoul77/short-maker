@@ -151,3 +151,11 @@ Adapter += {
 ### 9.4 글 경로 변경 대응 (2026-12-29 실측, 라이브 실패 원인)
 - 목록의 글 링크는 `/b/hotdeal/view/<slug>-<id>`(옛 `/hit/hotdeal/view/...` 도 계속 허용). `findTodayPostUrl` 은 **두 접두 모두** 인식하고 **입력에 나온 경로 그대로** `https://etoland.co.kr<경로>` 를 돌려준다.
 - 실패를 조용히 삼키면 원인을 알 수 없으므로 `background.js` 의 `fetchText` 는 실패/빈 응답을 `console.warn("fetchText", url, 사유)` 로 남긴다(반환값은 그대로 "").
+
+## 12. 링크별 실행 결과 (v0.6)
+- `runAll` 의 `last`(storage) 에 `details: [{url, label, status, note}]` 를 추가한다. 처리 대상 URL 마다 1개, 처리 순서대로.
+- status 는 `clicked|visited|already|no_button|inject_fail|timeout|needs_login|no_adapter` 등 **실제 값 그대로**(어댑터 없으면 `no_adapter`, 어댑터 결과 외 값도 그대로), `note` 는 runAdapter 의 note(없으면 ""), `label` 은 registry 링크의 label(없으면 "").
+- needs_login 으로 중단되면 그 URL 까지 details 에 포함한다.
+- `options.js`: "마지막 실행 결과" 아래에 details 표(URL, 설명, 결과, 비고)를 그린다. 실패성 status(성공 3종 제외)는 빨간 글씨. 텍스트는 textContent 로만 넣는다(innerHTML 금지).
+- `popup.js` 는 변경 없음. 기존 요약 필드(clicked, visited, …)는 그대로.
+- 테스트: `tests/js/npay_ext_bg_smoke.mjs` 에 "실행 후 storage.last.details 가 배열이고 항목에 url/status 가 있으며 길이가 처리 대상 수와 같다" 단언을 추가한다.

@@ -109,6 +109,65 @@ async function render() {
   // Render last result
   const lastResultPre = document.getElementById("last-result");
   lastResultPre.textContent = last ? JSON.stringify(last, null, 2) : "실행 기록 없음";
+
+  // Render details table if container exists or create/update it under last-result
+  let detailsContainer = document.getElementById("last-details-container");
+  if (!detailsContainer) {
+    detailsContainer = document.createElement("div");
+    detailsContainer.id = "last-details-container";
+    const h3 = document.createElement("h3");
+    h3.textContent = "실행 상세 결과";
+    detailsContainer.appendChild(h3);
+    const table = document.createElement("table");
+    table.id = "last-details-table";
+    const thead = document.createElement("thead");
+    const headTr = document.createElement("tr");
+    ["URL", "설명", "결과", "비고"].forEach(text => {
+      const th = document.createElement("th");
+      th.textContent = text;
+      headTr.appendChild(th);
+    });
+    thead.appendChild(headTr);
+    table.appendChild(thead);
+    const detailsTbody = document.createElement("tbody");
+    table.appendChild(detailsTbody);
+    detailsContainer.appendChild(table);
+    
+    if (lastResultPre.nextSibling) {
+      lastResultPre.parentNode.insertBefore(detailsContainer, lastResultPre.nextSibling);
+    } else {
+      lastResultPre.parentNode.appendChild(detailsContainer);
+    }
+  }
+
+  const detailsTbody = detailsContainer.querySelector("tbody");
+  detailsTbody.innerHTML = "";
+  if (last && Array.isArray(last.details)) {
+    last.details.forEach(d => {
+      const tr = document.createElement("tr");
+      
+      const tdUrl = document.createElement("td");
+      tdUrl.textContent = d.url || "";
+      tr.appendChild(tdUrl);
+
+      const tdLabel = document.createElement("td");
+      tdLabel.textContent = d.label || "";
+      tr.appendChild(tdLabel);
+
+      const tdStatus = document.createElement("td");
+      tdStatus.textContent = d.status || "";
+      if (d.status !== "clicked" && d.status !== "visited" && d.status !== "already") {
+        tdStatus.style.color = "red";
+      }
+      tr.appendChild(tdStatus);
+
+      const tdNote = document.createElement("td");
+      tdNote.textContent = d.note || "";
+      tr.appendChild(tdNote);
+
+      detailsTbody.appendChild(tr);
+    });
+  }
 }
 
 document.getElementById("add-links-btn").addEventListener("click", async () => {
@@ -142,51 +201,4 @@ document.getElementById("add-links-btn").addEventListener("click", async () => {
   render();
 });
 
-document.getElementById("save-adapters-btn").addEventListener("click", async () => {
-  const msgEl = document.getElementById("adapter-msg");
-  const errEl = document.getElementById("adapter-err");
-  msgEl.textContent = "";
-  errEl.textContent = "";
-
-  const text = document.getElementById("adapters-json").value;
-  let parsed;
-  try {
-    parsed = JSON.parse(text);
-  } catch (e) {
-    errEl.textContent = "JSON 구문 오류: " + e.message;
-    return;
-  }
-
-  if (!Array.isArray(parsed)) {
-    errEl.textContent = "어댑터 목록은 JSON 배열이어야 합니다.";
-    return;
-  }
-
-  const allErrors = [];
-  parsed.forEach((ad, idx) => {
-    const errs = validateAdapter(ad);
-    if (errs.length > 0) {
-      allErrors.push(`어댑터 #${idx + 1} (${ad?.id || 'unknown'}): ${errs.join(", ")}`);
-    }
-  });
-
-  if (allErrors.length > 0) {
-    errEl.textContent = allErrors.join("\n");
-    return;
-  }
-
-  await saveAdapters(parsed);
-  msgEl.textContent = "어댑터가 성공적으로 저장되었습니다.";
-  render();
-});
-
-document.getElementById("reset-adapters-btn").addEventListener("click", async () => {
-  if (confirm("어댑터 설정을 기본값으로 복원하시겠습니까?")) {
-    await saveAdapters(DEFAULT_ADAPTERS);
-    document.getElementById("adapter-msg").textContent = "기본값으로 복원되었습니다.";
-    document.getElementById("adapter-err").textContent = "";
-    render();
-  }
-});
-
-document.addEventListener("DOMContentLoaded", render);
+document.getElementById("save-adapters-btn").addEventListener("click", async

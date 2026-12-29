@@ -151,28 +151,38 @@ export async function runAll(force = false) {
 
   const urls = pendingForToday(st, today);
   const summary = { clicked: 0, visited: 0, already: 0, no_adapter: 0, fail: 0, total: urls.length, needs_login: false };
+  const details = [];
 
   try {
     for (const url of urls) {
+      const linkObj = st.links.find((l) => l.url === url);
+      const label = linkObj && typeof linkObj.label === "string" ? linkObj.label : "";
+
       const adapter = matchAdapter(url, adapters);
       if (!adapter) {
         summary.no_adapter++;
+        details.push({ url, label, status: "no_adapter", note: "" });
         continue;
       }
 
       const r = await visit(url, adapter);
-      if (r.status === "needs_login") {
+      const status = r && r.status ? r.status : "inject_fail";
+      const note = r && typeof r.note === "string" ? r.note : "";
+
+      details.push({ url, label, status, note });
+
+      if (status === "needs_login") {
         summary.needs_login = true;
         break;
       }
 
-      if (r.status === "clicked") summary.clicked++;
-      else if (r.status === "visited") summary.visited++;
-      else if (r.status === "already") summary.already++;
+      if (status === "clicked") summary.clicked++;
+      else if (status === "visited") summary.visited++;
+      else if (status === "already") summary.already++;
       else summary.fail++;
 
-      if (r.status === "clicked" || r.status === "visited" || r.status === "already") {
-        st = markDone(st, url, today, r.status);
+      if (status === "clicked" || status === "visited" || status === "already") {
+        st = markDone(st, url, today, status);
         await saveState(st);
       }
 
@@ -182,7 +192,7 @@ export async function runAll(force = false) {
     running = false;
   }
 
-  const out = { ...summary, at: new Date().toLocaleString("ko-KR") };
+  const out = { ...summary, details, at: new Date().toLocaleString("ko-KR") };
   await chrome.storage.local.set({ last: out });
   
   let msg = `적립 ${out.clicked} · 방문 ${out.visited} · 이미 ${out.already} · 실패 ${out.fail}`;
