@@ -1,22 +1,61 @@
 {
   "schema": "blog_index_health_v1",
-  "updated_at": "2026-12-28T09:30:01+09:00",
-  "checked_at": "2026-12-28T09:30:01+09:00",
+  "updated_at": "2026-12-29T09:30:01+09:00",
+  "checked_at": "2026-12-29T09:30:01+09:00",
   "blog_id": "ohjooyoul",
   "mode": "safe",
   "mode_changed_at": "2026-12-14T02:30:00+09:00",
   "mode_reason": "bootstrap: 초기 안전모드(하루 1편·링크 0)",
   "manual_until": "",
   "counts": {
-    "indexed": 3,
-    "missing": 2,
+    "indexed": 4,
+    "missing": 1,
     "unknown": 0
   },
   "streak": {
-    "indexed_from_newest": 3,
-    "missing": 0
+    "indexed_from_newest": 0,
+    "missing": 1
   },
   "posts": [
+    {
+      "date": "2026-12-29",
+      "slot": "3word_20261229",
+      "title": "[TEST] 20261229 3마디 E2E",
+      "log_no": "",
+      "url": "https://www.blogger.com/blog/posts/6289148162936921205",
+      "query": "[TEST] 20261229 3마디 E2E",
+      "verdict": "MISSING",
+      "reason": "not_in_page1",
+      "evidence": "1페이지에 제목 완전일치 없음(결과 페이지 정상)",
+      "html_len": 209130,
+      "checked_at": "2026-12-29T09:30:01+09:00"
+    },
+    {
+      "date": "2026-12-29",
+      "slot": "official_20261229_pub",
+      "title": "[TEST] 20261229 OFFICIAL PUBLIC E2E",
+      "log_no": "",
+      "url": "https://www.blogger.com/blog/posts/6289148162936921205",
+      "query": "[TEST] 20261229 OFFICIAL PUBLIC E2E",
+      "verdict": "INDEXED",
+      "reason": "title_found",
+      "evidence": "1페이지에서 제목 완전일치 발견",
+      "html_len": 220569,
+      "checked_at": "2026-12-29T09:30:01+09:00"
+    },
+    {
+      "date": "2026-12-28",
+      "slot": "",
+      "title": "4L 복합식 가습기 실구매 후기 정리, 소음·세척·가습량",
+      "log_no": "224534180585",
+      "url": "https://blog.naver.com/ohjooyoul/224534180585?fromRss=true&trackingCode=rss",
+      "query": "4L 복합식 가습기 실구매 후기 정리, 소음·세척·가습량",
+      "verdict": "INDEXED",
+      "reason": "log_no_found",
+      "evidence": "1페이지에서 logNo 224534180585 발견",
+      "html_len": 875517,
+      "checked_at": "2026-12-29T09:30:01+09:00"
+    },
     {
       "date": "2026-12-27",
       "slot": "",
@@ -27,8 +66,8 @@
       "verdict": "INDEXED",
       "reason": "log_no_found",
       "evidence": "1페이지에서 logNo 224532948963 발견",
-      "html_len": 481317,
-      "checked_at": "2026-12-28T09:30:01+09:00"
+      "html_len": 473835,
+      "checked_at": "2026-12-29T09:30:01+09:00"
     },
     {
       "date": "2026-12-26",
@@ -40,51 +79,12 @@
       "verdict": "INDEXED",
       "reason": "log_no_found",
       "evidence": "1페이지에서 logNo 224531945507 발견",
-      "html_len": 330228,
-      "checked_at": "2026-12-28T09:30:01+09:00"
-    },
-    {
-      "date": "2026-12-23",
-      "slot": "blogger_s6088",
-      "title": "美 칩통제 3법(S.6088), 한국 투자자·직장인이 확인할 3가지",
-      "log_no": "",
-      "url": "https://infra-tech-kr.blogspot.com/2026/12/3s6088-3.html",
-      "query": "美 칩통제 3법(S.6088), 한국 투자자·직장인이 확인할 3가지",
-      "verdict": "INDEXED",
-      "reason": "title_found",
-      "evidence": "1페이지에서 제목 완전일치 발견",
-      "html_len": 250885,
-      "checked_at": "2026-12-28T09:30:01+09:00"
-    },
-    {
-      "date": "2026-12-22",
-      "slot": "naver_1030",
-      "title": "베트남환율전망 어떻게 될까? 여행 전 환전 타이밍 주의점",
-      "log_no": "224526309794",
-      "url": "https://blog.naver.com/ohjooyoul/224526309794",
-      "query": "베트남환율전망 어떻게 될까? 여행 전 환전 타이밍 주의점",
-      "verdict": "MISSING",
-      "reason": "not_in_page1",
-      "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
-      "html_len": 427666,
-      "checked_at": "2026-12-28T09:30:01+09:00"
-    },
-    {
-      "date": "2026-12-20",
-      "slot": "naver_1030",
-      "title": "연말정산 환급금 계산, 언제부터 어떻게 확인해야 할까요?",
-      "log_no": "224523635636",
-      "url": "https://blog.naver.com/ohjooyoul/224523635636",
-      "query": "연말정산 환급금 계산, 언제부터 어떻게 확인해야 할까요?",
-      "verdict": "MISSING",
-      "reason": "not_in_page1",
-      "evidence": "1페이지에 logNo 미발견(결과 페이지 정상)",
-      "html_len": 533907,
-      "checked_at": "2026-12-28T09:30:01+09:00"
+      "html_len": 330267,
+      "checked_at": "2026-12-29T09:30:01+09:00"
     }
   ],
   "summary": [
-    "최근 5편 중 노출 3 · 누락 2 · 미확인 0 → 안전모드 유지/적용 (missing=2)"
+    "최근 5편 중 노출 4 · 누락 1 · 미확인 0 → 안전모드 유지/적용 (hold)"
   ],
   "action_hint": "MISSING 2편 이상이면 안전모드 유지 / 최신 3편 연속 INDEXED 면 normal 복귀",
   "history": []

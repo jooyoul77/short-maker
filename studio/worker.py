@@ -2109,6 +2109,32 @@ def _tg_session_mod(head: str):
         return None
 
 
+def _split_reply(text: str, limit: int = 3500, max_parts: int = 6) -> list[str]:
+    """긴 회신을 줄바꿈 경계에서 limit 자 이하로 나눈다. 2개 이상이면 `(1/3)` 표시. max_parts 초과분은 마지막 조각에 안내만 붙인다."""
+    text = (text or "").strip() or "(빈 회신)"
+    if len(text) <= limit:
+        return [text]
+    parts, cur = [], ""
+    for ln in text.splitlines(keepends=True):
+        while len(ln) > limit:                       # 한 줄이 한도보다 길면 강제 분할
+            if cur:
+                parts.append(cur)
+                cur = ""
+            parts.append(ln[:limit])
+            ln = ln[limit:]
+        if len(cur) + len(ln) > limit:
+            parts.append(cur)
+            cur = ""
+        cur += ln
+    if cur:
+        parts.append(cur)
+    if len(parts) > max_parts:
+        parts = parts[:max_parts]
+        parts[-1] = parts[-1][: limit - 40].rstrip() + "\n…(이하 생략, 전문은 로그 참고)"
+    n = len(parts)
+    return [f"({i + 1}/{n})\n{p.strip()}" for i, p in enumerate(parts)]
+
+
 def _reply_to_topic(head: str, ok: bool, result: dict) -> bool:
     """헤더 `# reply_topic: <숫자>` 가 있으면 결과 요약(한글, 최대 1000자)을 그 텔레그램 토픽에 회신. 예외 없음."""
     try:
@@ -2121,14 +2147,14 @@ def _reply_to_topic(head: str, ok: bool, result: dict) -> bool:
         _sm = _tg_session_mod(head)
         if _sm:   # 1174 연속 세션 회신은 [피클↔클로] 태그를 붙인다
             text = f"{_sm.TAG} {text}"
-        text = text[:1000]
         sys.path.insert(0, str(ROOT / "tools"))
         try:
             import telegram_notify as _tn
         finally:
             if str(ROOT / "tools") in sys.path:
                 sys.path.remove(str(ROOT / "tools"))
-        sent = bool(_tn.send_text(text, thread_id=int(m.group(1))))
+        parts = _split_reply(text)   # 예전엔 1000자에서 잘렸다 → 텔레그램 한도(4096) 안에서 여러 개로 나눠 보낸다
+        sent = all([bool(_tn.send_text(p, thread_id=int(m.group(1)))) for p in parts])
         if not sent:
             _pickle_log("reply_topic 전송 실패(send_text False)")
         _record_direct_history(head, ok, body)

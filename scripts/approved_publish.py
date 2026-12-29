@@ -1010,12 +1010,33 @@ def exec_clip_upload(entry: dict, *, dispatch=None, runs_dir=None, screenshot=No
     out = dispatch("naver_clip", "create", {"spec": entry["spec"]}, entry["title"], dry_run=False, mode="draft")
     ok = bool(out.get("ok")) and out.get("state") not in ("unsupported", "blocked", "failed")
     rec = {"id": entry["id"], "stage": "draft_saved" if ok else "failed", "rc": 0 if ok else 1, "at": now().strftime(FMT)}
+    if ok:
+        url = _clip_draft_url_from_report(entry)
+        if url:
+            rec["url"] = url   # 수정·삭제 버튼이 대상 draft id 를 알도록 current.json 에 기록되게 한다
     if not ok:
         rec["error_tail"] = head_tail(str(out.get("error") or out.get("stderr_tail") or out.get("tail") or out.get("state") or ""))
         ensure_error_tail(rec, "naver_clip", "create", out)
         log_failure(rec, screenshot)
     write_json(run_path(entry["id"], runs_dir), rec)
     return rec
+
+
+def _clip_draft_url_from_report(entry: dict, report: Path | None = None) -> str:
+    """클립 업로더 리포트에서 방금 저장한 draft 주소를 읽는다(10분 이내·draft_saved 일 때만)."""
+    p = report or Path(__file__).resolve().parents[1] / "rendered" / "naver_clip_upload_report.json"
+    try:
+        if time.time() - p.stat().st_mtime > 600:
+            return ""
+        d = read_json(p, {}) or {}
+        if d.get("status") != "draft_saved":
+            return ""
+        for s in reversed(d.get("steps") or []):
+            if s.get("name") == "draft" and s.get("url"):
+                return str(s["url"])
+    except OSError:
+        pass
+    return ""
 
 
 def plan_lines(entry: dict) -> list[str]:
@@ -1162,7 +1183,11 @@ def record_after_upload(e: dict, out: dict, base=None) -> bool:
 def exec_entry(e: dict) -> dict:
     from tools.profile_lock import profile_lock
     t0 = time.time()
-    with profile_lock(label=str(e.get("id", ""))):   # 같은 로그인 Chrome 프로필 동시 사용 금지 → 버튼 연타해도 순차 실행
+    import contextlib
+    # 블로거는 공식 API 우선 — 브라우저 잠금을 미리 잡지 않는다(화면 조작 폴백이 필요하면 launch 시점에 잠금을 잡는다)
+    lock = contextlib.nullcontext() if e.get("kind") in ("blogger", "blogger_update", "blogger_delete") else \
+        profile_lock(label=str(e.get("id", "")))
+    with lock:   # 같은 로그인 Chrome 프로필 동시 사용 금지 → 버튼 연타해도 순차 실행
         t1 = time.time()
         out = _exec_entry(e)
     out = {**out, "wait_s": int(t1 - t0), "run_s": int(time.time() - t1)}   # 대기·실행 시간 분리(어디서 오래 걸렸는지 보고용)

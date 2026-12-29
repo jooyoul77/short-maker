@@ -53,3 +53,14 @@ def test_blogger_post_id_by_title_exact_single_only():
     assert ap._blogger_post_id_by_title("[TEST] A", search=lambda q: items) == "1"
     assert ap._blogger_post_id_by_title("[TEST] A", search=lambda q: items + [{"id": "3", "title": "[TEST] A"}]) == ""
     assert ap._blogger_post_id_by_title("없는 제목", search=lambda q: items) == ""
+
+
+def test_clip_draft_url_from_report(tmp_path):
+    import json
+    from scripts import approved_publish as ap
+    r = tmp_path / "r.json"
+    r.write_text(json.dumps({"status": "draft_saved", "steps": [{"name": "draft", "ok": True, "url": "https://clipcreators.naver.com/web/draft/3149495"}]}), encoding="utf-8")
+    assert ap._clip_draft_url_from_report({}, r).endswith("/web/draft/3149495")
+    r.write_text(json.dumps({"status": "fail", "steps": []}), encoding="utf-8")
+    assert ap._clip_draft_url_from_report({}, r) == ""
+    assert ap._post_id_of("https://clipcreators.naver.com/web/draft/3149495") == "3149495"
