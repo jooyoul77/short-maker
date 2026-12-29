@@ -205,8 +205,7 @@ def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.s
         except Exception as exc:  # noqa: BLE001
             reply(f"등록 실패 ({type(exc).__name__})")
             return "error"
-        reply(f"{_sess.TAG} 📥 접수: {ack_preview(body)}")
-        return "claude_direct"
+        return "claude_direct"   # 접수 회신 없음(주열님 2026-12-29: 실시간 대화에 불필요) — 답변만 돌려준다
     if r["topic"] == "claude_direct":  # 🛠️ 클로 직통: 피클 창 0토큰, 클로드 큐로 직행 + 접수 1줄
         tid = msg.get("message_thread_id")
         import claude_direct_history as _hist
@@ -221,8 +220,7 @@ def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.s
         except Exception as exc:  # noqa: BLE001
             reply(f"등록 실패 ({type(exc).__name__})")
             return "error"
-        reply(f"📥 접수: {ack_preview(text)}")
-        return "claude_direct"
+        return "claude_direct"   # 접수 회신 없음(주열님 2026-12-29) — 답변만 돌려준다
     if r["topic"] == "warroom":  # 편집국 토픽: 백그라운드 라운드 실행 → 같은 토픽에 결론 카드. 승인·발행 경로 없음
         if PICKLE_MENTION.search(text) or PICKLE_SHORT.match(text):  # @피클·"ㅍ " → 피클 창 직통(chat 접두어), 편집국 라운드 없음
             body = PICKLE_SHORT.sub("", PICKLE_MENTION.sub("", text)).strip(" ,:") or text

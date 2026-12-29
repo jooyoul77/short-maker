@@ -22,7 +22,7 @@ def test_direct_room_goes_to_queue_not_pickle(monkeypatch):
                        direct=lambda *a: dr.append(a), direct_save=lambda *a, **k: saved.append(a + (k,)))
     assert r == "claude_direct" and not pk and not dr
     assert saved == [("로그 정리해줘", 5, "99", {"session": True})]  # 1174 와 연속 세션 공유
-    assert sent == ["📥 접수: 로그 정리해줘"]
+    assert sent == []  # 접수 회신 제거(실시간 대화)
 
 
 def test_direct_room_rejects_stranger(monkeypatch):

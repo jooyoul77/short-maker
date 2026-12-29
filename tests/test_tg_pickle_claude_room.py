@@ -36,4 +36,4 @@ def test_mention_goes_to_claude_queue(monkeypatch):
                        direct=lambda *a: dr.append(a), direct_save=lambda *a, **k: saved.append(a))
     assert r == "claude_direct" and not dr
     assert saved == [("로그 정리해줘", 9, "77")]
-    assert sent == ["[피클↔클로] 📥 접수: 로그 정리해줘"]
+    assert sent == []  # 접수 회신 제거(실시간 대화)

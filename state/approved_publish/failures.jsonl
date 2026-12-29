@@ -33,3 +33,4 @@
 {"id": "naver_clip_delete_3146107_d1", "cause": "failed", "screenshot": "D:\\shorts-maker\\state\\approved_publish\\failure_shots\\fail_20261229_073828_584834.png", "at": "2026-12-29T07:38:28"}
 {"id": "naver_clip_delete_3146107_d2", "cause": "failed", "screenshot": "D:\\shorts-maker\\state\\approved_publish\\failure_shots\\fail_20261229_073836_662271.png", "at": "2026-12-29T07:38:36"}
 {"id": "blogger_delete_2180946524880148733_d1", "cause": "TargetClosedError", "screenshot": "D:\\shorts-maker\\state\\approved_publish\\failure_shots\\fail_20261229_085133_698083.png", "at": "2026-12-29T08:51:33"}
+{"id": "naver_blog_publish", "cause": "error: TargetClosedError: BrowserType.launch_persistent_context: Target page, context or browser has been closed\nBrowser logs:\n\n<launching> C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe --disable-field-trial-config --disable-background-networking --", "screenshot": null, "at": "2026-12-29T09:28:08"}
