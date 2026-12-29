@@ -77,3 +77,16 @@ def test_note_yt_message_accumulates_classified_messages():
     yu.note_yt_message(ex, "x", "   ")   # 빈 문구는 기록 안 함
     yu.note_yt_message(None, "x", "무시")   # extras 없음 → 무시
     assert [m["class"] for m in ex["yt_messages"]] == ["claim"] and ex["yt_messages"][0]["phase"] == "transfer_done"
+
+
+def test_wait_check_result_waits_until_decisive(monkeypatch):
+    seq = iter(["업로드 완료 ... 곧 처리 시작됨", "검사 중 40% ... 1분 남음", "검사가 완료되었습니다. 소유권 주장이 제기된 콘텐츠가 발견되었습니다."])
+    monkeypatch.setattr(yu, "progress_text", lambda page: next(seq))
+    got = yu.wait_check_result(_Page([""]), 60, poll_ms=1)
+    assert yu.classify_check_label(got) == "claim"
+
+
+def test_wait_check_result_timeout_returns_last_and_does_not_raise(monkeypatch):
+    monkeypatch.setattr(yu, "progress_text", lambda page: "업로드 완료 ... 곧 처리 시작됨")
+    monkeypatch.setattr(yu.time, "time", iter([0, 0, 1, 2, 3, 999]).__next__)
+    assert "처리 시작" in yu.wait_check_result(_Page([""]), 5, poll_ms=1)

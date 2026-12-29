@@ -1228,6 +1228,11 @@ def upload_video(page, video: Path, meta: dict, checks_timeout: int, landscape: 
     log(f"파일 전송 100% 대기 ({video.stat().st_size / 1024 / 1024:.0f}MB)")
     done_label = wait_upload_complete(page, upload_timeout)
     note_yt_message(extras, "transfer_done", done_label)
+    if visibility != "private" or os.environ.get("YT_CHECK_RESULT_RECORD"):   # 후자: 비공개에서도 결과 문구·시간을 기록하는 조사용 스위치(기본 꺼짐)
+        # 검사 결과(문제 없음/소유권 주장)는 전송 완료 '뒤'에 나온다(2026-12-29 실측) → 공개·일부 공개는 결과를 보고 게시한다
+        result_label = wait_check_result(page, CHECK_RESULT_WAIT_S)
+        note_yt_message(extras, "check_result", result_label)
+        done_label = result_label or done_label
     if classify_check_label(done_label) == "claim" and visibility != "private":
         # 2026-12-29 실측: 전송 뒤 '소유권 주장이 제기된 콘텐츠가 발견되었습니다' 가 떠도 그대로 게시했다 → 비공개 외에는 게시 전 차단
         raise UploadError(f"저작권·소유권 주장 감지 — 게시하지 않고 초안으로 둠 ({done_label[:100]})")
@@ -1285,6 +1290,24 @@ def classify_check_label(label: str) -> str:
     if CHECK_PENDING_RE.search(t):
         return "pending"
     return "unknown"
+
+
+CHECK_RESULT_WAIT_S = 600   # shortcut: 시간 초과면 막지 않고 진행(예전 동작 유지) — 실제 긴 영상 검사 시간을 쌓은 뒤 조정
+
+
+def wait_check_result(page, timeout_s: int = CHECK_RESULT_WAIT_S, poll_ms: int = 5000) -> str:
+    """진행 라벨이 '문제 없음'(clean) 또는 '소유권 주장'(claim) 으로 확정될 때까지 기다린다. 라벨만 본다
+    (대화상자 전체에는 '저작권 침해' 같은 고정 안내가 있어 오탐). 시간 초과면 마지막 라벨을 돌려주고 진행."""
+    end = time.time() + timeout_s
+    last = ""
+    while time.time() < end:
+        label = progress_text(page)
+        last = label or last
+        if classify_check_label(label) in ("clean", "claim"):
+            return label
+        page.wait_for_timeout(poll_ms)
+    log(f"검사 결과 {timeout_s}초 안에 확정 안 됨 — 마지막 라벨: {last[:100] or '(없음)'} (게시는 계속)")
+    return last
 
 
 def note_yt_message(extras, phase: str, text: str) -> None:
