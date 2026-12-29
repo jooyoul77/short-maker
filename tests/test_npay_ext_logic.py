@@ -50,3 +50,11 @@ def test_npay_ext_visit_contract():
                        capture_output=True, text=True, encoding="utf-8", timeout=60, cwd=str(ROOT))
     assert r.returncode == 0, (r.stdout + r.stderr)[-2000:]
     assert "PASS" in r.stdout
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node 없음")
+def test_npay_ext_imports_resolve():
+    """모든 확장 JS 의 import 가 실제 export 와 맞는지(실크롬 로드 실패 회귀 방지)."""
+    r = subprocess.run(["node", str(ROOT / "tests" / "js" / "npay_ext_imports_check.mjs")],
+                       capture_output=True, text=True, encoding="utf-8", timeout=60, cwd=str(ROOT))
+    assert r.returncode == 0, (r.stdout + r.stderr)[-2000:]

@@ -1,4 +1,5 @@
-import { todayKey, emptyState, addLink, removeLink, setEnabled } from "./registry.js";
+import { emptyState, addLink, removeLink, setEnabled } from "./registry.js";
+import { todayKey } from "./links.js";
 import { DEFAULT_ADAPTERS, validateAdapter } from "./adapters.js";
 
 async function loadData() {
