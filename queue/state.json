@@ -41612,19 +41612,45 @@
     "qk_2b3061580084c081": {
       "name": "claude_task_auto_diag_blogger_update_test_20261229_3_e2e_01972610385_auto1.txt",
       "kind": "task",
+      "state": "done",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-29 11:22:59",
+      "updated_at": "2026-12-29 11:23:12",
+      "pending_since": "2026-12-29 11:22:59",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": {
+        "rc": 0,
+        "seconds": 12,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261229-112300_claude_task_auto_diag_blogger_update_test_20261229_3_e2e_01972610385_auto1_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-29 11:23:12"
+      },
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_2dd7dc538f560068": {
+      "name": "claude_task_auto_diag_blogger_delete_test_20261229_3_e2e_01972610385_auto1.txt",
+      "kind": "task",
       "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": {
         "owner": "joo:17896:2026-12-29T09:33:01",
         "pid": 17896,
-        "acquired_at": "2026-12-29 11:22:59",
-        "expires_at": "2026-12-29 11:32:59",
-        "renewed_at": "2026-12-29 11:22:59"
+        "acquired_at": "2026-12-29 11:23:15",
+        "expires_at": "2026-12-29 11:33:15",
+        "renewed_at": "2026-12-29 11:23:15"
       },
-      "created_at": "2026-12-29 11:22:59",
-      "updated_at": "2026-12-29 11:22:59",
-      "pending_since": "2026-12-29 11:22:59",
+      "created_at": "2026-12-29 11:23:15",
+      "updated_at": "2026-12-29 11:23:15",
+      "pending_since": "2026-12-29 11:23:15",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
@@ -41634,7 +41660,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-29 10:32:11"
+    "last_success_at": "2026-12-29 11:23:12"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
