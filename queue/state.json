@@ -40866,22 +40866,26 @@
     "qk_a47f44c016017e05": {
       "name": "claude_task_auto_diag_naver_blog_update_224534930921_uq1.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:17896:2026-12-29T09:33:01",
-        "pid": 17896,
-        "acquired_at": "2026-12-29 09:36:01",
-        "expires_at": "2026-12-29 09:46:02",
-        "renewed_at": "2026-12-29 09:36:02"
-      },
+      "lease": null,
       "created_at": "2026-12-29 09:36:00",
-      "updated_at": "2026-12-29 09:36:01",
+      "updated_at": "2026-12-29 09:36:40",
       "pending_since": "2026-12-29 09:36:00",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 38,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261229-093601_claude_task_auto_diag_naver_blog_update_224534930921_uq1_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-29 09:36:40"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -40906,15 +40910,55 @@
       "result": null,
       "source": "github",
       "archived_at": null
+    },
+    "qk_67504b8fc837d746": {
+      "name": "claude_task_auto_diag_naver_clip_update_3149495_uq1.txt",
+      "kind": "task",
+      "state": "processing",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": {
+        "owner": "joo:17896:2026-12-29T09:33:01",
+        "pid": 17896,
+        "acquired_at": "2026-12-29 09:36:17",
+        "expires_at": "2026-12-29 09:46:17",
+        "renewed_at": "2026-12-29 09:36:17"
+      },
+      "created_at": "2026-12-29 09:36:17",
+      "updated_at": "2026-12-29 09:36:17",
+      "pending_since": "2026-12-29 09:36:17",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_9bba0beb57709001": {
+      "name": "claude_task_auto_diag_naver_clip_delete_3149495_dq1.txt",
+      "kind": "task",
+      "state": "processing",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": {
+        "owner": "joo:17896:2026-12-29T09:33:01",
+        "pid": 17896,
+        "acquired_at": "2026-12-29 09:36:33",
+        "expires_at": "2026-12-29 09:46:33",
+        "renewed_at": "2026-12-29 09:36:33"
+      },
+      "created_at": "2026-12-29 09:36:33",
+      "updated_at": "2026-12-29 09:36:33",
+      "pending_since": "2026-12-29 09:36:33",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-29 09:32:07"
+    "last_success_at": "2026-12-29 09:36:40"
   },
   "archive": [
-    "claude_task_185_anchor_loop_preview.txt",
-    "claude_task_188_cpi_crash_kireumgab.txt",
-    "claude_task_190_single_queue_watchdog.txt"
-  ]
-}
+    "claude_task_185

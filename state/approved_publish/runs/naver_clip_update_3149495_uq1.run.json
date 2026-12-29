@@ -1,0 +1,9 @@
+{
+ "id": "naver_clip_update_3149495_uq1",
+ "stage": "failed",
+ "rc": 1,
+ "at": "2026-12-29T09:36:15",
+ "url": "https://clipcreators.naver.com/web/dashboard",
+ "error_tail": "not_a_draft",
+ "auto_diag_sent": true
+}

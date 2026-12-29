@@ -372,7 +372,14 @@ def launch(pw, profile: Path, headless: bool, allow_copy: bool = True):
     from tools import profile_lock
     profile_lock.acquire()
     try:
-        ctx, desc = _launch_raw(pw, profile, headless, allow_copy)
+        for i in range(4):   # 앞 작업의 Chrome 이 프로필을 놓는 데 몇 초 걸린다 → 그 오류만 대기 후 재시도
+            try:
+                ctx, desc = _launch_raw(pw, profile, headless, allow_copy)
+                break
+            except Exception as e:  # noqa: BLE001
+                if "has been closed" not in str(e) or i == 3:
+                    raise
+                time.sleep(4)
     except BaseException:
         profile_lock.release()
         raise
