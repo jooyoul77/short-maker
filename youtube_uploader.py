@@ -1238,7 +1238,8 @@ def upload_video(page, video: Path, meta: dict, checks_timeout: int, landscape: 
             log(f"게시 후 전송 확인 실패: {str(e)[:200]}")
 
     url = None
-    end = time.time() + 180
+    # 세부정보 단계에서 이미 주소를 얻었으면(비공개는 완료 팝업에 링크가 안 뜬다) 팝업은 20초만 기다린다 — 실측: 4초 영상이 180초 헛대기
+    end = time.time() + (EARLY_URL_POPUP_WAIT_S if early_url else 180)
     while time.time() < end and not url:
         page.wait_for_timeout(2000)
         url = grab_video_url(page)
@@ -1257,6 +1258,8 @@ def upload_video(page, video: Path, meta: dict, checks_timeout: int, landscape: 
     verify_not_draft(page, vid)
     return watch_url(vid) if landscape else shorts_url(vid)
 
+
+EARLY_URL_POPUP_WAIT_S = 20
 
 DRAFT_ERROR_RE = re.compile(r"오류가 발생했습니다|문제가 발생했습니다|Something went wrong|An error occurred", re.I)
 
