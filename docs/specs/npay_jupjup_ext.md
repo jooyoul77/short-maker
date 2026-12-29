@@ -179,3 +179,8 @@ Adapter += { mode: "collect", collect: { textPattern: "(\\d+)\\s*원\\s*(받기|
 - 결과 status 가 `collected` 이면: ① 허브 URL 은 `markDone(..., "visited")`, ② `links` 각각을 `source:"auto"`, `group:"collected"`, `label` 로 registry 에 추가(이미 있으면 무시, `addLink` 사용), ③ 이번 실행의 처리 큐 뒤에 이어 붙여(오늘 이미 done 인 것은 제외) 같은 실행에서 방문한다. 집계: `collected` 개수는 `summary.collected += links.length`, details 에는 허브 항목을 status `collected`, note 개수로 기록. 성공으로 취급(fail 아님).
 - 다음 실행에서 replaceAuto 가 auto 링크를 갈아끼우므로 collected 링크는 허브가 매번 다시 모은다.
 - 테스트: `tests/js/npay_ext_collect_contract.mjs`(runAdapter·validateAdapter·DEFAULT_ADAPTERS).
+
+## 14. 팝업 자동 실행 `?run=` (v0.8, 자동화 테스트용)
+- 신규 `runmode.js`: `export function runModeFromSearch(search)` → `"run" | "force" | null`. `search` 는 `location.search` 문자열(예 `?run=force`). `run=force` → "force", `run=1` 또는 `run=now` → "run", 그 외·빈 값·undefined·`run` 이 없으면 null. 대소문자 구분 없음. 다른 파라미터가 섞여도 동작.
+- `popup.js`: 맨 위에서 import 하고, 로드 시 `runModeFromSearch(location.search)` 가 null 이 아니면 해당 모드로 `go(force)` 를 1회 자동 호출한다(버튼 클릭 없이). null 이면 기존 동작.
+- 테스트: `tests/js/npay_ext_runmode_contract.mjs`.

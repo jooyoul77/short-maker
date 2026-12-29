@@ -1,3 +1,5 @@
+import { runModeFromSearch } from "./runmode.js";
+
 const st = document.getElementById("st");
 async function show() {
   const { last } = await chrome.storage.local.get("last");
@@ -21,4 +23,12 @@ async function go(force) {
 document.getElementById("run").onclick = () => go(false);
 document.getElementById("force").onclick = () => go(true);
 document.getElementById("options").onclick = () => chrome.runtime.openOptionsPage();
-show();
+
+const mode = runModeFromSearch(location.search);
+if (mode === "force") {
+  go(true);
+} else if (mode === "run") {
+  go(false);
+} else {
+  show();
+}

@@ -76,3 +76,12 @@ def test_npay_ext_collect_flow():
                        capture_output=True, text=True, encoding="utf-8", timeout=60, cwd=str(ROOT))
     assert r.returncode == 0, (r.stdout + r.stderr)[-2000:]
     assert "PASS" in r.stdout
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node 없음")
+def test_npay_ext_runmode_contract():
+    """팝업 ?run= 자동 실행 모드 파서(설계서 §14)."""
+    r = subprocess.run(["node", str(ROOT / "tests" / "js" / "npay_ext_runmode_contract.mjs")],
+                       capture_output=True, text=True, encoding="utf-8", timeout=60, cwd=str(ROOT))
+    assert r.returncode == 0, (r.stdout + r.stderr)[-2000:]
+    assert "PASS" in r.stdout
