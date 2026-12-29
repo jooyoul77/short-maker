@@ -45,3 +45,5 @@
 {"id": "naver_clip_upload_c", "cause": "naver_clip_upload 는 draft(임시저장) 만 허용", "screenshot": null, "at": "2026-12-29T11:14:31"}
 {"id": "blogger_update_test_20261229_3_e2e_01972610385_auto1", "cause": "postId 는 숫자 6자리 이상", "screenshot": "D:\\shorts-maker\\state\\approved_publish\\failure_shots\\fail_20261229_112259_023556.png", "at": "2026-12-29T11:22:58"}
 {"id": "blogger_delete_test_20261229_3_e2e_01972610385_auto1", "cause": "postId 는 숫자 6자리 이상", "screenshot": "D:\\shorts-maker\\state\\approved_publish\\failure_shots\\fail_20261229_112300_978383.png", "at": "2026-12-29T11:23:00"}
+{"id": "naver_clip_upload_c", "cause": "naver_clip_upload 는 draft(임시저장) 만 허용", "screenshot": null, "at": "2026-12-29T11:25:19"}
+{"id": "naver_clip_upload_c", "cause": "naver_clip_upload 는 draft(임시저장) 만 허용", "screenshot": null, "at": "2026-12-29T11:26:23"}

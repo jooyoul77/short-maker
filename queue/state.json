@@ -41638,19 +41638,45 @@
     "qk_2dd7dc538f560068": {
       "name": "claude_task_auto_diag_blogger_delete_test_20261229_3_e2e_01972610385_auto1.txt",
       "kind": "task",
+      "state": "done",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-29 11:23:15",
+      "updated_at": "2026-12-29 11:25:33",
+      "pending_since": "2026-12-29 11:23:15",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": {
+        "rc": 0,
+        "seconds": 137,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261229-112316_claude_task_auto_diag_blogger_delete_test_20261229_3_e2e_01972610385_auto1_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-29 11:25:33"
+      },
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_45c2183f9909f880": {
+      "name": "bridge_20261229_115856_53af6a98.txt",
+      "kind": "task",
       "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": {
         "owner": "joo:17896:2026-12-29T09:33:01",
         "pid": 17896,
-        "acquired_at": "2026-12-29 11:23:15",
-        "expires_at": "2026-12-29 11:33:15",
-        "renewed_at": "2026-12-29 11:23:15"
+        "acquired_at": "2026-12-29 11:59:01",
+        "expires_at": "2026-12-29 12:09:01",
+        "renewed_at": "2026-12-29 11:59:01"
       },
-      "created_at": "2026-12-29 11:23:15",
-      "updated_at": "2026-12-29 11:23:15",
-      "pending_since": "2026-12-29 11:23:15",
+      "created_at": "2026-12-29 11:59:01",
+      "updated_at": "2026-12-29 11:59:01",
+      "pending_since": "2026-12-29 11:59:01",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
@@ -41660,7 +41686,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-29 11:23:12"
+    "last_success_at": "2026-12-29 11:25:33"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",

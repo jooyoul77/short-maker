@@ -111,7 +111,8 @@
   "3245086480935108361",
   "3245086484366176753",
   "3245086483305196921",
-  "3245086482190093200"
+  "3245086482190093200",
+  "3245086484894594973"
  ],
  "claimed": {
   "naver_blog_20261225_naver_footwarmer_v2_draft": {
@@ -488,6 +489,76 @@
    "act": "auto",
    "uid": "auto_test",
    "at": "2026-12-29T11:23:00"
+  },
+  "blogger_update_4564502747516447240_auto2": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T11:26:50"
+  },
+  "blogger_delete_4564502747516447240_auto2": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T11:26:57"
+  },
+  "blogger_blogger_3word_20261229_auto3": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T11:27:12"
+  },
+  "blogger_update_7071783177851466341_auto3": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T11:27:20"
+  },
+  "blogger_delete_7071783177851466341_auto3": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T11:27:25"
+  },
+  "naver_blog_naver_3word_20261229_auto3": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T11:27:31"
+  },
+  "naver_blog_update_224535097226_auto3": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T11:27:48"
+  },
+  "naver_blog_delete_224535097226_auto3": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T11:28:01"
+  },
+  "econ_youtube_dummy_e2e_20261228_auto4": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T11:36:41"
+  },
+  "youtube_update_JnPsFmZ9lvU_auto4": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T11:40:54"
+  },
+  "youtube_delete_JnPsFmZ9lvU_auto4d": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T11:41:50"
+  },
+  "econ_youtube_dummy_e2e_20261228_auto5": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T11:52:55"
+  },
+  "youtube_update_s7nwIT_iwXs_auto5": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T11:54:22"
+  },
+  "youtube_delete_s7nwIT_iwXs_auto5d": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T11:54:50"
   }
  },
  "sent": {

@@ -1,0 +1,15 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "blogger_delete_7071783177851466341_auto3",
+ "kind": "blogger_delete",
+ "post_id": "7071783177851466341",
+ "expected_title": "[TEST] 20261229 3마디 E2E",
+ "title": "[TEST] 20261229 3마디 E2E",
+ "spec": null,
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-29T11:27:25"
+ },
+ "enqueued_at": "2026-12-29T11:27:25"
+}

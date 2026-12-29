@@ -1,0 +1,28 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_blog_update_224535097226_auto3",
+ "kind": "naver_blog_update",
+ "post_id": "224535097226",
+ "expected_title": "[TEST] 20261229 3마디 E2E",
+ "title": "[TEST] 20261229 3마디 E2E",
+ "spec": {
+  "title": "[TEST] 20261229 3마디 E2E",
+  "body": "[TEST] 자동 승인 수정 본문입니다.\n{{img:0}}",
+  "images": [
+   "D:\\shorts-maker\\state\\approved_publish\\test_assets\\test_photo.jpg"
+  ],
+  "category_no": "14",
+  "mode": "safe",
+  "base_dir": "D:/shorts-maker/state/approved_publish/test_assets",
+  "tags": [
+   "테스트"
+  ]
+ },
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-29T11:27:48"
+ },
+ "mode": "live",
+ "enqueued_at": "2026-12-29T11:27:48"
+}

@@ -1,0 +1,10 @@
+{
+ "schema": "approval_v1",
+ "id": "blogger_delete_7071783177851466341_auto3",
+ "owner": "ohjooyoul",
+ "approved_at": "2026-12-29T11:27:25",
+ "ttl_hours": 24,
+ "entry_digest": "f8b01a91af6aaeec9829a06cd31be2d611eaa8a612c7486d7b461296ba36f5a4",
+ "approval_sha256": "0d25bfb608049b173d1c72594f4cc12243efbfdc2783b01e91f4889b9ff2b9d4",
+ "via": "auto_test"
+}

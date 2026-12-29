@@ -1,0 +1,20 @@
+# route: claude
+# lane: side
+# title: 뮤즈 대본 + 실측 CNN 차트 내장 v3 시각 시안
+
+# route: claude
+# title: [경제쇼츠 시각 시안 v3] 뮤즈 대본 + 실제 CNN 차트·시각 이미지 base64 내장 HTML (TG 재발송)
+# nonce: 20261229-1148-muse-visual-sian-v3-cuba-chip
+# notify: pickle
+(본 렌더·외부 업로드 금지! 시각 시안 HTML + `TG_TOPIC_PREVIEW` 발송까지만!)
+
+방금 `731142e5`에서 `docs/scripts/muse_econ_20261229_cuba_chip.md` 뮤즈 대본으로 v2 HTML을 보냈지만, **컷 이미지가 플레이스홀더 빈 박스**였다. 주열님이 **"뮤즈가 대본 쓴 것으로 시안 만들어 와 줘"**라고 다시 요청했다!
+
+## 작업 순서
+1. **`docs/scripts/muse_econ_20261229_cuba_chip.md` 원문 그대로** 사용 (임의 창작 금지!).
+   - 메모만 유지: 컷1 `"이 퍼센트 넘게"` → 실제 `-2.05%` 확인용 메모, 컷4 완화 후보 메모.
+2. **빈 플레이스홀더 박스 금지!** matplotlib/Pillow/SVG(PNG 변환) 등으로 **실제 CNN 뉴스 스타일 컷별 시각 장표 최소 4장**(① 코스피 5,139 `-2.05%` & 개인 `-2.1조` vs 외인·기관 `+2.3조` 수급 막대, ② 삼성전자 `-2.72%`·하이닉스 `-3.74%` vs 필라델피아반도체 `+0.84%` 비교 차트, ③ 환율 `1,339.4원`·美 10년물 `약 5.03%`·WTI `$79.89` 지표 보드, ④ `1/1 수출통제법 자동 발효`·`中 희토류 반격 미확인` 타임라인 카드)을 그려 **`base64` 인라인 내장**한다!
+   - 단, `sian` 안에 AI 생성 가짜 지폐·가짜 인물 사진 절대 금지 (실측 데이터 차트 + 깔끔한 CNN 다크/레드 그래픽!).
+3. 최종 파일: **`D:\shorts_preview\econ_sian_20261229_cuba_chip_v3_muse_visual.html`** (폰/텔레그램에서 오프라인으로 열어도 모든 그림이 선명하게 보이게!).
+4. **`scripts/send_preview_tg.py`로 `TG_TOPIC_PREVIEW` 방에 원본 `.html` 파일 발송** (`ok=True` 확인).
+5. 완료 보고: ① 생성 파일 경로 + 내장 이미지 수 ② TG 발송 결과 ③ `free_chain 사용:` 1줄.

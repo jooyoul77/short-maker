@@ -1,0 +1,10 @@
+{
+ "schema": "approval_v1",
+ "id": "blogger_update_4564502747516447240_auto2",
+ "owner": "ohjooyoul",
+ "approved_at": "2026-12-29T11:26:50",
+ "ttl_hours": 24,
+ "entry_digest": "3527154f4e0d5b763d9cb0fdaeafe094a112d61705c8f4260853be5457aaa1ae",
+ "approval_sha256": "2d930500ba650a98cf22c22613e7aaa473aa539939c3f0c150a7c2c85db74cc5",
+ "via": "auto_test"
+}
