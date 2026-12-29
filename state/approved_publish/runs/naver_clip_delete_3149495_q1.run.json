@@ -1,0 +1,8 @@
+{
+ "id": "naver_clip_delete_3149495_q1",
+ "stage": "failed",
+ "rc": 1,
+ "at": "2026-12-29T09:35:21",
+ "error_tail": "title_mismatch [TEST] 20261229 클립 큐E2E r1 (updated) 더미입니다. #테스트",
+ "auto_diag_sent": true
+}
