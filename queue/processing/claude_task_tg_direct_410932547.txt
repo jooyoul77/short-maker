@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: 대기가걸려있고 기다렸다가 쓰는지 안쓰는지도 모르고 오류가있는지도 모르는데
+
+대기가걸려있고 기다렸다가 쓰는지 안쓰는지도 모르고 오류가있는지도 모르는데
