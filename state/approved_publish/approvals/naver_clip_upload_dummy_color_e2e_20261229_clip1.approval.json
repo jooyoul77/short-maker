@@ -1,0 +1,10 @@
+{
+ "schema": "approval_v1",
+ "id": "naver_clip_upload_dummy_color_e2e_20261229_clip1",
+ "owner": "ohjooyoul",
+ "approved_at": "2026-12-29T12:50:42",
+ "ttl_hours": 24,
+ "entry_digest": "6b6071be91946358b2b8ac8a4796c0f49b174a52e146d8a7744b6c65185d81e3",
+ "approval_sha256": "60ef1128911e03cd4900701ab459b71a91420cc006a283481dac039f96178631",
+ "via": "auto_test"
+}

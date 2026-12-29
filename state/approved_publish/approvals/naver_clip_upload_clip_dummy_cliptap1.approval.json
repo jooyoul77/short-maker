@@ -1,0 +1,11 @@
+{
+ "schema": "approval_v1",
+ "id": "naver_clip_upload_clip_dummy_cliptap1",
+ "owner": "ohjooyoul",
+ "approved_at": "2026-12-29T12:53:11",
+ "ttl_hours": 24,
+ "entry_digest": "81a880df17a5aa207f44ca9ad246a6bd83c6e479d747e7e88cd5b8de4ac610d7",
+ "approval_sha256": "b53716bdc81b1b42dc8ebfdc2f4ca7077a10c81ac7c869a0d72c8edfe7894bb1",
+ "via": "telegram",
+ "tg_user_id": "5050522870"
+}

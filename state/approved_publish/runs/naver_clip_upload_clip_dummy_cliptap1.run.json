@@ -1,0 +1,8 @@
+{
+ "id": "naver_clip_upload_clip_dummy_cliptap1",
+ "stage": "failed",
+ "rc": 1,
+ "at": "2026-12-29T12:53:15",
+ "error_tail": "[12:53:15] 리포트 저장: D:\\shorts-maker\\rendered\\naver_clip_upload_report.json\n[12:53:15] 드라이브 업로드: G:\\내 드라이브\\shorts-queue\\rendered\\naver_clip_upload_report.json\n[12:53:15] 결과: status=qc_failed exit=1 published=False\n",
+ "auto_diag_sent": true
+}

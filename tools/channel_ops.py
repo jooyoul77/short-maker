@@ -57,7 +57,9 @@ def _build_cmd(channel: str, action: str, payload: dict, mode: str = "draft") ->
         f = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8")
         json.dump(spec, f, ensure_ascii=False)
         f.close()
-        # draft 모드 = 폼 채우고 `임시저장` 까지(등록 클릭 없음). 공개 플래그(--publish)는 절대 넣지 않는다.
+        # draft 모드 = 폼 채우고 `임시저장` 까지(등록 클릭 없음). 공개 플래그(--publish)는 draft 에서 절대 넣지 않는다.
+        if mode == "live":   # [TEST] 더미 공개 게시(주열님 2026-12-29) — 호출 전 _clip_live_ok 가 [TEST] 제목·설명만 통과시킨다
+            return ["-m", "studio.uploaders.naver_clip_uploader", "--spec", f.name, "--publish"]
         return ["-m", "studio.uploaders.naver_clip_uploader", "--spec", f.name, "--draft"]
     if channel == "youtube" and action == "create":
         cmd = ["-m", "youtube_uploader", "--video", str(spec["video"]), "--visibility", "private"]
@@ -112,11 +114,44 @@ def _clip_edit(action: str, payload: dict, confirm_title: str, page_fn=None) -> 
     return {**res, "state": state}
 
 
+def _first_line(t) -> str:
+    return str(t or "").strip().split("\n")[0].strip()
+
+
+def _clip_live_ok(action: str, spec: dict, confirm_title: str) -> str | None:
+    """네이버 클립 공개(live) 작업은 `[TEST]` 더미만. 허용이면 None, 아니면 거부 사유.
+    공개 클립은 목록 제목(=설명 첫 줄)으로 식별한다 — create 는 설명 첫 줄, update/delete 는 confirm_title 이 [TEST] 여야 한다."""
+    if action == "create":
+        if not _first_line(spec.get("description")).startswith("[TEST]") or not str(spec.get("title") or "").startswith("[TEST]"):
+            return "공개 게시는 [TEST] 제목·설명(첫 줄) 더미만 허용"
+    elif action in ("update", "delete"):
+        if not str(confirm_title or "").startswith("[TEST]"):
+            return "공개 클립 수정·삭제는 [TEST] 제목만 허용"
+        if action == "update" and not _first_line(spec.get("description")).startswith("[TEST]"):
+            return "공개 클립 수정 설명(첫 줄)도 [TEST] 로 시작해야 함"
+    else:
+        return f"naver_clip {action} 은 공개 모드 미지원"
+    return None
+
+
+def _clip_public_edit(action: str, spec: dict, confirm_title: str, page_fn=None) -> dict:
+    """공개 [TEST] 클립 수정·삭제. 제목 정확 일치·같은 제목 '공개' 행 1개 가드는 uploader 안에서 한 번 더 확인한다."""
+    from studio.uploaders import naver_clip_uploader as ncu
+    fn = (lambda page: ncu.update_public_test_clip(page, confirm_title, str(spec.get("description") or ""))) if action == "update" \
+        else (lambda page: ncu.delete_public_test_clip(page, confirm_title))
+    res = (page_fn or ncu.run_with_page)(fn)
+    state = "needs_login" if res.get("status") == "needs_login" else ("done" if res.get("ok") else "failed")
+    return {**res, "state": state}
+
+
 def _thin_adapter(channel: str, required: tuple):
     """naver_clip/youtube — dry_run 은 계획만, 실행은 안전 모드 CLI 위임."""
     def run(action, payload, confirm_title, dry_run, mode="draft"):
         if mode == "live":
-            return {"ok": False, "state": "blocked", "error": f"{channel} 은 live 불가(검토/비공개 고정)"}
+            why = _clip_live_ok(action, payload.get("spec") or {}, confirm_title) if channel == "naver_clip" \
+                else f"{channel} 은 live 불가(검토/비공개 고정)"
+            if why:
+                return {"ok": False, "state": "blocked", "error": why}
         if (action, channel) not in SUPPORTED:  # dry_run 도 실제와 동일하게 정직하게
             return {"ok": False, "state": "unsupported", "error": f"{channel} {action} 미지원(안전 모드)"}
         spec = payload.get("spec") or {}
@@ -129,7 +164,8 @@ def _thin_adapter(channel: str, required: tuple):
         if action == "visibility" and spec.get("visibility") not in VISIBILITIES:
             return {"ok": False, "state": "failed", "error": f"visibility 는 {'/'.join(VISIBILITIES)} 중 하나"}
         plan = {"channel": channel, "action": action, "post_id": payload.get("post_id"),
-                "title": spec.get("title"), "mode": "draft" if channel == "naver_clip" else "private"}
+                "title": spec.get("title"),
+                "mode": ("live" if mode == "live" else "draft") if channel == "naver_clip" else "private"}
         if dry_run:
             return {"ok": True, "state": "dry_run", **plan}
         if channel == "youtube" and action in ("visibility", "purge"):
@@ -139,8 +175,10 @@ def _thin_adapter(channel: str, required: tuple):
                 return {"ok": False, "state": "failed", "error": "수정할 title/description 필요"}
             payload = {**payload, "confirm_title": confirm_title}
         if channel == "naver_clip" and action in ("update", "delete"):
+            if mode == "live":   # 공개 [TEST] 클립 — 제목 일치 '공개' 행 1개일 때만(uploader 가드)
+                return {**_clip_public_edit(action, spec, confirm_title), **plan, "no_url_ok": True}
             return {**_clip_edit(action, payload, confirm_title), **plan, "no_url_ok": True}
-        cmd = _build_cmd(channel, action, payload)
+        cmd = _build_cmd(channel, action, payload, mode)
         # 검토/비공개 결과는 공개 url 이 없을 수 있다 → url_null 검사 면제
         return {**_run_cli(cmd), **plan, "no_url_ok": True}
     return run

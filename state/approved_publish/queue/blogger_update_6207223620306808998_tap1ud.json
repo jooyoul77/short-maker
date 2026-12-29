@@ -1,0 +1,19 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "blogger_update_6207223620306808998_tap1ud",
+ "kind": "blogger_update",
+ "post_id": "6207223620306808998",
+ "expected_title": "[TEST] 20261229 3마디 E2E",
+ "title": "[TEST] 20261229 3마디 E2E",
+ "spec": {
+  "title": "[TEST] 20261229 3마디 E2E",
+  "html": "<p>[TEST] 자동 승인 수정</p>"
+ },
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-29T12:34:42"
+ },
+ "mode": "live",
+ "enqueued_at": "2026-12-29T12:34:42"
+}

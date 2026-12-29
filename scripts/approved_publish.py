@@ -86,8 +86,8 @@ def is_registered_test_target(channel: str, post_id, title: str, path: Path | No
 
 
 def _from_test_assets(entry: dict) -> bool:
-    """원고 경로(manuscript_html·draft)가 모두 state/approved_publish/test_assets 아래일 때만 True — 실제 원고는 [TEST] 제목이어도 1탭."""
-    paths = [entry.get(k) for k in ("manuscript_html", "draft") if entry.get(k)]
+    """원고·영상 경로(manuscript_html·draft·video)가 모두 state/approved_publish/test_assets 아래일 때만 True — 실제 원고는 [TEST] 제목이어도 1탭."""
+    paths = [entry.get(k) for k in ("manuscript_html", "draft", "video") if entry.get(k)]
     root = (BASE / "test_assets").resolve()
     try:
         return bool(paths) and all(root in Path(str(x)).resolve().parents for x in paths)
@@ -118,7 +118,7 @@ def is_safe_auto_test(entry: dict) -> bool:
             return False
         if kind in ("blogger", "naver_blog", "naver_clip_upload"):
             # 초안은 그대로 자동. 공개 게시도 [TEST] 제목 + 원고가 test_assets 폴더 안일 때만 자동(주열님 2026-12-29 "승인 버튼도 알아서")
-            return entry.get("mode") == "draft" or (kind in ("blogger", "naver_blog") and _from_test_assets(entry))
+            return entry.get("mode") == "draft" or _from_test_assets(entry)
         if kind == "econ_youtube":
             return entry.get("visibility_first") == "private" and entry_is_test_dummy(entry)
     except (AttributeError, TypeError):
@@ -456,9 +456,16 @@ def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=N
             problems.append(f"영상 없음: {v}")
         if not t:
             problems.append("title 필요")
+        live = mode == "live"
+        if live:   # 공개 게시: 목록 제목 = 설명 첫 줄 → 둘 다 [TEST] 일 때만 큐에 넣는다(실제 콘텐츠 공개는 이 경로로 안 열림)
+            first = str((spec or {}).get("description") or "").strip().split("\n")[0].strip() if isinstance(spec, dict) else ""
+            if not t.startswith(AUTO_TEST_PREFIX) or not first.startswith(AUTO_TEST_PREFIX):
+                problems.append("클립 공개(live) 게시는 [TEST] 제목·설명 첫 줄 더미만 허용")
+            else:
+                t = first   # 공개 클립은 설명 첫 줄로 식별 → 큐 제목·테스트 대상 목록 제목을 그것으로 통일
         if problems:
             return None, problems
-        entry = {"schema": "approved_publish_v1", "id": make_id(kind, v.stem), "kind": kind, "mode": "draft",
+        entry = {"schema": "approved_publish_v1", "id": make_id(kind, v.stem), "kind": kind, "mode": "live" if live else "draft",
                  "video": str(v.resolve()), "video_sha256": sha256_file(v), "title": t,
                  "spec": {**(spec if isinstance(spec, dict) else {}), "title": t, "video": str(v.resolve())},
                  "qa": {"qa_pass": True, "problems": [], "checked_at": now().strftime(FMT)}}
@@ -1026,7 +1033,7 @@ def exec_channel(entry: dict, *, dispatch=None, runs_dir=None, screenshot=None) 
 def exec_clip_upload(entry: dict, *, dispatch=None, runs_dir=None, screenshot=None) -> dict:
     """클립 올려 1탭 — channel_ops create(draft 고정: 폼 채우고 임시저장까지, 공개 안 함)."""
     rec = read_json(run_path(entry["id"], runs_dir), {}) or {}
-    if rec.get("stage") == "draft_saved":
+    if rec.get("stage") in ("draft_saved", "published"):
         return {**rec, "note": "이미 처리됨"}
     from tools import mode_contract
     if dispatch is None:
@@ -1034,21 +1041,23 @@ def exec_clip_upload(entry: dict, *, dispatch=None, runs_dir=None, screenshot=No
         dispatch = channel_ops.dispatch
     try:
         pmode = mode_contract.publish_mode(entry)
-        if pmode != "draft":
-            raise ValueError("naver_clip_upload 는 draft(임시저장) 만 허용")
+        if pmode == "live" and not (str(entry.get("title") or "").startswith(AUTO_TEST_PREFIX)
+                                    and str((entry.get("spec") or {}).get("title") or "").startswith(AUTO_TEST_PREFIX)):
+            raise ValueError("naver_clip_upload 공개(live) 는 [TEST] 더미만 허용")   # 큐 입구·channel_ops 에 이어 실행기에서도 한 번 더
     except ValueError as e:
         rec = ensure_error_tail({"id": entry["id"], "stage": "failed", "rc": 1, "at": now().strftime(FMT),
                                  "error_tail": str(e)}, "naver_clip", "create")
         write_json(run_path(entry["id"], runs_dir), rec)
         log_failure(rec, screenshot)
         return rec
-    out = dispatch("naver_clip", "create", {"spec": entry["spec"]}, entry["title"], dry_run=False, mode="draft")
+    out = dispatch("naver_clip", "create", {"spec": entry["spec"]}, entry["title"], dry_run=False, mode=pmode)
     ok = bool(out.get("ok")) and out.get("state") not in ("unsupported", "blocked", "failed")
-    rec = {"id": entry["id"], "stage": "draft_saved" if ok else "failed", "rc": 0 if ok else 1, "at": now().strftime(FMT)}
+    done_stage = "published" if pmode == "live" else "draft_saved"
+    rec = {"id": entry["id"], "stage": done_stage if ok else "failed", "rc": 0 if ok else 1, "at": now().strftime(FMT)}
     if ok:
-        url = _clip_draft_url_from_report(entry)
+        url = _clip_public_url_from_report(entry) if pmode == "live" else _clip_draft_url_from_report(entry)
         if url:
-            rec["url"] = url   # 수정·삭제 버튼이 대상 draft id 를 알도록 current.json 에 기록되게 한다
+            rec["url"] = url   # 수정·삭제 버튼이 대상 id 를 알도록 current.json·테스트 대상 목록에 기록되게 한다
     if not ok:
         rec["error_tail"] = head_tail(str(out.get("error") or out.get("stderr_tail") or out.get("tail") or out.get("state") or ""))
         ensure_error_tail(rec, "naver_clip", "create", out)
@@ -1074,7 +1083,22 @@ def _clip_draft_url_from_report(entry: dict, report: Path | None = None) -> str:
     return ""
 
 
+def _clip_public_url_from_report(entry: dict, report: Path | None = None) -> str:
+    """클립 업로더 리포트에서 방금 공개한 naver.me 주소(public_url)를 읽는다(10분 이내·게시 성공일 때만)."""
+    p = report or Path(__file__).resolve().parents[1] / "rendered" / "naver_clip_upload_report.json"
+    try:
+        if time.time() - p.stat().st_mtime > 600:
+            return ""
+        d = read_json(p, {}) or {}
+        u = str(d.get("public_url") or "")
+        return u if d.get("ok") and u.startswith("http") else ""
+    except OSError:
+        return ""
+
+
 def plan_lines(entry: dict) -> list[str]:
+    if entry["kind"] == "naver_clip_upload" and entry.get("mode") == "live":
+        return [f"[계획] 네이버 클립 [TEST] 더미 공개 게시 '{entry['title'][:40]}' — {Path(entry['video']).name}"]
     if entry["kind"] == "naver_clip_upload":
         return [f"[계획] 네이버 클립 임시저장(draft·공개 안 함) '{entry['title'][:40]}' — {Path(entry['video']).name}"]
     if entry["kind"] in CH_KINDS:
@@ -1209,7 +1233,8 @@ def record_after_upload(e: dict, out: dict, base=None) -> bool:
     if str(ttl or "").startswith(AUTO_TEST_PREFIX):   # 이후 수정·삭제 자동 승인 근거(우리가 직접 게시한 [TEST] 글만)
         register_test_target(ch, pid, ttl)
     from tools import channel_current
-    draft = e.get("mode") == "draft" or e.get("kind") == "naver_clip_upload" or out.get("stage") == "draft_saved"
+    draft = e.get("mode") == "draft" or (e.get("kind") == "naver_clip_upload" and e.get("mode") != "live") \
+        or out.get("stage") == "draft_saved"
     private = out.get("stage") == "private_done" or entry_is_test_dummy(e)
     try:
         channel_current.record_live(ch, pid, url, base, target_mode="draft" if draft else e.get("target_mode"),

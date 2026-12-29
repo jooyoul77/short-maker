@@ -115,3 +115,37 @@ def test_youtube_update_enqueue_and_auto_for_registered(reg, tmp_path):
     e2, _ = ap.enqueue("youtube_update", post_id="other", expected_title="[TEST] 영상",
                        spec={"description": "x"}, queue_dir=tmp_path)
     assert not ap.is_safe_auto_test(e2)   # 미등록 ID 는 1탭
+
+
+def test_clip_public_auto_only_for_test_assets_video():
+    ta = ap.BASE / "test_assets" / "d.mp4"
+    live = _clip(mode="live", title="[TEST] x", video=str(ta))
+    assert ap.is_safe_auto_test(live)
+    assert not ap.is_safe_auto_test({**live, "video": str(ap.BASE / "elsewhere" / "d.mp4")})
+    assert not ap.is_safe_auto_test({**live, "video": str(ap.BASE / "test_assets" / ".." / "x.mp4")})
+    assert not ap.is_safe_auto_test({**live, "title": "실제 제목"})
+
+
+def test_clip_live_enqueue_requires_test_title_and_first_line(tmp_path):
+    v = tmp_path / "v.mp4"
+    v.write_bytes(b"x")
+    e, pr = ap.enqueue("naver_clip_upload", video=str(v), title="[TEST] a", mode="live",
+                           spec={"description": "실제 설명"}, queue_dir=tmp_path / "q")
+    assert e is None and pr
+    e, pr = ap.enqueue("naver_clip_upload", video=str(v), title="실제", mode="live",
+                           spec={"description": "[TEST] 설명"}, queue_dir=tmp_path / "q")
+    assert e is None and pr
+    e, pr = ap.enqueue("naver_clip_upload", video=str(v), title="[TEST] a", mode="live",
+                           spec={"description": "[TEST] 설명\n둘째 줄"}, queue_dir=tmp_path / "q")
+    assert e["mode"] == "live" and e["title"] == "[TEST] 설명" and not pr
+
+
+def test_channel_ops_clip_live_guard():
+    from tools import channel_ops as co
+    assert co._clip_live_ok("create", {"title": "[TEST] a", "description": "[TEST] b"}, "[TEST] b") is None
+    assert co._clip_live_ok("create", {"title": "a", "description": "[TEST] b"}, "") is not None
+    assert co._clip_live_ok("delete", {}, "실제 클립") is not None
+    assert co._clip_live_ok("update", {"description": "실제"}, "[TEST] b") is not None
+    assert co._clip_live_ok("delete", {}, "[TEST] b") is None
+    r = co.dispatch("naver_clip", "delete", {"post_id": "x"}, "실제 클립", dry_run=False, mode="live")
+    assert r["state"] == "blocked"
