@@ -1,0 +1,30 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "econ_youtube_dummy_color_e2e_20261229_v2",
+ "kind": "econ_youtube",
+ "channel": "숫자로 읽는 세상",
+ "playlist": "경제 쇼츠",
+ "ai_label": "yes",
+ "visibility_first": "unlisted",
+ "public_after_h": 1,
+ "video": "D:\\shorts-maker\\state\\approved_publish\\test_assets\\dummy_color_e2e_20261229.mp4",
+ "video_sha256": "20433a67b261e617bebecb3968ab117f4cec9bf3629b215d56d6a309aa9ebed9",
+ "meta": "D:\\shorts-maker\\state\\approved_publish\\test_assets\\dummy_econ_20261229_meta.txt",
+ "meta_sha256": "f2d4489684ca167f446516c9eaa1041e9051722a84d2e8de89f0f1f887db7d29",
+ "qa": {
+  "video": "D:\\shorts-maker\\state\\approved_publish\\test_assets\\dummy_color_e2e_20261229.mp4",
+  "jitter_pass": true,
+  "audio_defects": 0,
+  "qa_pass": true,
+  "problems": [],
+  "jitter": {
+   "jitter_frames": 1,
+   "analyzed_frames": 87,
+   "ratio": 0.0115,
+   "worst_acc": 14.2009
+  },
+  "audio_issues": [],
+  "checked_at": "2026-12-29T10:11:31"
+ },
+ "enqueued_at": "2026-12-29T10:11:31"
+}
