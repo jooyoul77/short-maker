@@ -1,0 +1,20 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: Resume session ⌕ type to search shorts-m
+
+Resume session
+
+  ⌕ type to search
+    shorts-maker
+
+  > yes
+    2 days ago · main · 354.4KB
+
+    (session)
+    1 week ago · main · 6.4MB
+
+  space to preview · enter to resume · ctrl+a to show all projects · ctrl+b to only show current branch · ctrl+w to show all worktrees · ctrl+r to rename · ctrl+e to archive · esc to close
+
+여기서 어떻게해?
