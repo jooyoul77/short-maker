@@ -184,3 +184,9 @@ Adapter += { mode: "collect", collect: { textPattern: "(\\d+)\\s*원\\s*(받기|
 - 신규 `runmode.js`: `export function runModeFromSearch(search)` → `"run" | "force" | null`. `search` 는 `location.search` 문자열(예 `?run=force`). `run=force` → "force", `run=1` 또는 `run=now` → "run", 그 외·빈 값·undefined·`run` 이 없으면 null. 대소문자 구분 없음. 다른 파라미터가 섞여도 동작.
 - `popup.js`: 맨 위에서 import 하고, 로드 시 `runModeFromSearch(location.search)` 가 null 이 아니면 해당 모드로 `go(force)` 를 1회 자동 호출한다(버튼 클릭 없이). null 이면 기존 동작.
 - 테스트: `tests/js/npay_ext_runmode_contract.mjs`.
+
+## 15. force 실제 동작 + `?run=reload` (v0.9)
+- 결함: `runAll(force)` 가 force 를 쓰지 않는다. **force=true 이면 오늘의 done 기록을 무시**하고 사용 설정(enabled)된 모든 링크를 큐에 올린다(비활성은 제외). 기록 자체는 삭제하지 않고, 방문 성공 시 다시 markDone 한다.
+- `runModeFromSearch` 에 `run=reload` → `"reload"` 추가(기존 규칙 불변).
+- `popup.js`: 모드가 `"reload"` 이면 `chrome.runtime.reload()` 만 호출(실행 안 함). 확장이 재시작되면 열려 있던 확장 페이지는 닫힌다.
+- 테스트: `tests/js/npay_ext_collect_flow.mjs` 에 (f) 추가 — 이미 모두 done 인 상태에서 `runAll(true)` 하면 허브와 링크들이 다시 방문된다(`store.created` 증가), `runAll(false)` 는 방문하지 않는다. `tests/js/npay_ext_runmode_contract.mjs` 에 reload 케이스 추가(내가 작성).

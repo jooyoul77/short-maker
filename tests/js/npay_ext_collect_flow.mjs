@@ -130,5 +130,17 @@ if (store.created.length > 0) {
   throw new Error(`Test (e) failed: visited links on second run without force. Visited: ${JSON.stringify(store.created)}`);
 }
 
-console.log
+// (f) 이미 모든 링크가 오늘 done 인 상태에서 runAll(false) 하면 길이 불변 -> runAll(true) 하면 길이 증가
+store.created = [];
+await bg.runAll(false);
+const lenFalse = store.created.length;
+if (lenFalse !== 0) {
+  throw new Error(`Test (f) failed: runAll(false) should visit nothing when all done, got length ${lenFalse}`);
+}
+await bg.runAll(true);
+const lenTrue = store.created.length;
+if (lenTrue <= 0) {
+  throw new Error(`Test (f) failed: runAll(true) should visit links even if done, got length ${lenTrue}`);
+}
+
 console.log("PASS collect flow");

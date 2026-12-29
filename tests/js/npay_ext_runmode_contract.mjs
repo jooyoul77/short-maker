@@ -5,6 +5,8 @@ assert.equal(f("?run=force"), "force");
 assert.equal(f("?run=FORCE"), "force");
 assert.equal(f("?x=1&run=force&y=2"), "force");
 assert.equal(f("?run=1"), "run");
+assert.equal(f("?run=reload"), "reload");
+assert.equal(f("?a=1&run=RELOAD"), "reload");
 assert.equal(f("?run=now"), "run");
 for (const v of ["", "?", "?run=", "?run=zzz", "?other=force", undefined, null]) assert.equal(f(v), null, String(v));
 console.log("PASS 4 groups");

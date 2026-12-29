@@ -154,7 +154,10 @@ export async function runAll(force = false) {
     console.error("Auto collect error:", e);
   }
 
-  let urls = pendingForToday(st, today);
+  let urls = force 
+    ? st.links.filter(l => l.enabled).map(l => l.url)
+    : pendingForToday(st, today);
+    
   const summary = { clicked: 0, visited: 0, already: 0, no_adapter: 0, fail: 0, total: urls.length, collected: collectedCount, auto_added: autoAddedCount, needs_login: false };
   const details = [];
 
@@ -214,7 +217,7 @@ export async function runAll(force = false) {
             
             // 오늘 아직 처리되지 않았고 아직 큐에 없는 경우 큐에 추가
             const currentPending = pendingForToday(st, today);
-            if (currentPending.includes(normUrl) && !urls.includes(normUrl)) {
+            if ((force || currentPending.includes(normUrl)) && !urls.includes(normUrl)) {
               urls.push(normUrl);
               summary.total = urls.length;
             }

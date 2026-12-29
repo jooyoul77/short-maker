@@ -5,6 +5,7 @@ export function runModeFromSearch(search) {
   if (!run) return null;
   const val = run.toLowerCase();
   if (val === "force") return "force";
+  if (val === "reload") return "reload";
   if (val === "1" || val === "now") return "run";
   return null;
 }
