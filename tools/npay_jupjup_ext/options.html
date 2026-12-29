@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>네이버페이 줍줍 설정</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; color: #333; max-width: 900px; }
+    h2 { border-bottom: 2px solid #ddd; padding-bottom: 6px; margin-top: 30px; }
+    textarea { width: 100%; height: 100px; font-family: monospace; padding: 8px; box-sizing: border-box; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; font-size: 13px; }
+    th { background: #f5f5f5; }
+    button { padding: 6px 12px; cursor: pointer; background: #03c75a; color: white; border: none; border-radius: 4px; }
+    button.danger { background: #d9534f; }
+    button:hover { opacity: 0.9; }
+    .msg { margin-top: 6px; font-size: 13px; font-weight: bold; color: #03c75a; }
+    .err { color: #d9534f; white-space: pre-line; }
+    .warn-box { background: #fff8e1; border: 1px solid #ffe082; padding: 12px; margin-bottom: 15px; border-radius: 4px; font-size: 13px; }
+    .no-adapter { color: #d9534f; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>네이버페이 줍줍 설정</h1>
+
+  <div class="warn-box">
+    <b>💡 새 사이트 호스트 권한 안내:</b> 어댑터에 새로운 도메인(match)을 추가하는 경우, 해당 사이트의 적립 동작을 수행하기 위해 반드시 <code>manifest.json</code>의 <code>host_permissions</code>에도 해당 호스트 권한(예: <code>https://example.com/*</code>)을 추가해야 합니다.
+  </div>
+
+  <h2>링크 관리</h2>
+  <div>
+    <p>적립 링크 추가 (여러 줄 입력 가능):</p>
+    <textarea id="new-links" placeholder="https://..."></textarea>
+    <br><br>
+    <button id="add-links-btn">링크 추가</button>
+    <span id="add-result" class="msg"></span>
+  </div>
+
+  <h3>등록된 링크 목록</h3>
+  <table id="links-table">
+    <thead>
+      <tr>
+        <th>URL</th>
+        <th>출처</th>
+        <th>매칭 어댑터</th>
+        <th>사용 여부</th>
+        <th>관리</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <h2>사이트별 어댑터 설정 (JSON)</h2>
+  <p>어댑터 규칙을 JSON 배열 형태로 편집할 수 있습니다.</p>
+  <textarea id="adapters-json"></textarea>
+  <br><br>
+  <button id="save-adapters-btn">어댑터 저장</button>
+  <button id="reset-adapters-btn" class="danger">기본값 복원</button>
+  <div id="adapter-msg" class="msg"></div>
+  <div id="adapter-err" class="err"></div>
+
+  <h2>마지막 실행 결과</h2>
+  <pre id="last-result" style="background:#f8f9fa; padding:10px; border:1px solid #ddd;"></pre>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>
