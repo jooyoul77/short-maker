@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: 클로가 제안한대로 진행해주세요
+
+클로가 제안한대로 진행해주세요
