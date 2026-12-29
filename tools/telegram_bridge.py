@@ -109,6 +109,30 @@ def save_order(text: str, update_id: int | None = None, orders: Path | None = No
     return f
 
 
+def start_typing(owner_chat, topic_id, task_file, *, api=None, max_s: int = 1800) -> bool:
+    """답이 올 때까지 텔레그램에 '입력 중…' 표시를 4초마다 갱신해 실시간 대화처럼 보이게 한다.
+    끝 판정: 큐 done 폴더에 결과 파일이 생기면(또는 max_s 초과). 실패해도 대화는 그대로 진행."""
+    import threading
+    if not isinstance(task_file, Path) or os.environ.get("PYTEST_CURRENT_TEST"):
+        return False
+    api = api or tpa._api
+    done = ROOT / "queue" / "done" / (task_file.name + ".result.json")
+
+    def loop():
+        end = time.time() + max_s
+        while time.time() < end and not done.exists():
+            body = {"chat_id": owner_chat, "action": "typing"}
+            if str(topic_id).isdigit():
+                body["message_thread_id"] = int(topic_id)
+            try:
+                api("sendChatAction", body)
+            except Exception:  # noqa: BLE001
+                return
+            time.sleep(4)
+    threading.Thread(target=loop, daemon=True).start()
+    return True
+
+
 def save_direct_task(text: str, update_id: int | None, topic_id: str, orders: Path | None = None,
                      session: bool = False) -> Path:
     """🛠️ 클로 직통 → 클로드 큐 직행 주문(lane side). 완료 요약은 worker 가 `# reply_topic` 방으로 회신."""
@@ -201,7 +225,8 @@ def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.s
             return "pickle"
         body = text[m.end():].strip(" ,:") or text
         try:
-            direct_save(body, update_id, str(msg.get("message_thread_id")), session=True)
+            f = direct_save(body, update_id, str(msg.get("message_thread_id")), session=True)
+            start_typing(owner_chat, msg.get("message_thread_id"), f)
         except Exception as exc:  # noqa: BLE001
             reply(f"등록 실패 ({type(exc).__name__})")
             return "error"
@@ -216,7 +241,8 @@ def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.s
             reply("🧹 대화 맥락을 초기화했습니다")
             return "claude_direct"
         try:
-            direct_save(text, update_id, str(tid), session=True)
+            f = direct_save(text, update_id, str(tid), session=True)
+            start_typing(owner_chat, tid, f)
         except Exception as exc:  # noqa: BLE001
             reply(f"등록 실패 ({type(exc).__name__})")
             return "error"

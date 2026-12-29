@@ -120,3 +120,20 @@ def test_ack_preview_drops_headers_and_keeps_long_body():
     out = tb.ack_preview(t)
     assert "route" not in out and out.startswith("가") and "+100자" in out
     assert tb.ack_preview("짧은 요청입니다") == "짧은 요청입니다"
+
+
+def test_start_typing_sends_until_result_file(monkeypatch, tmp_path):
+    import sys, time
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    import telegram_bridge as tb
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    monkeypatch.setattr(tb, "ROOT", tmp_path)
+    (tmp_path / "queue" / "done").mkdir(parents=True)
+    calls = []
+    f = tmp_path / "claude_task_x.txt"
+    assert tb.start_typing("-100", "707", f, api=lambda m, b: calls.append((m, b))) is True
+    time.sleep(0.3)
+    (tmp_path / "queue" / "done" / "claude_task_x.txt.result.json").write_text("{}")
+    assert calls and calls[0][0] == "sendChatAction" and calls[0][1]["message_thread_id"] == 707
+    assert tb.start_typing("-100", "707", "문자열") is False
