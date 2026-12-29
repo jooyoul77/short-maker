@@ -143,4 +143,27 @@ if (lenTrue <= 0) {
   throw new Error(`Test (f) failed: runAll(true) should visit links even if done, got length ${lenTrue}`);
 }
 
+// (g) 두 번째·세 번째 runAll 뒤 storage.history 길이가 실행 횟수와 같고 최신이 맨 앞(history[0].at 가 마지막 실행), 31번 실행해도 30건을 넘지 않는다.
+// 이미 위에서 res1, res2 등으로 실행되었으므로 추가 실행 및 검증 수행
+const historyBefore = (await chrome.storage.local.get("history")).history || [];
+const lenBefore = historyBefore.length;
+
+await bg.runAll(true);
+const historyAfter2 = (await chrome.storage.local.get("history")).history || [];
+if (historyAfter2.length !== lenBefore + 1) {
+  throw new Error(`Test (g) failed: history length should increase by 1, got ${historyAfter2.length} (was ${lenBefore})`);
+}
+if (historyAfter2[0].at !== store.storage.local.last.at) {
+  throw new Error(`Test (g) failed: latest history item (history[0].at) should match last run at.`);
+}
+
+// 31번 실행 테스트 (총 31번 이상 채우기)
+for (let i = 0; i < 35; i++) {
+  await bg.runAll(true);
+}
+const historyMax = (await chrome.storage.local.get("history")).history || [];
+if (historyMax.length !== 30) {
+  throw new Error(`Test (g) failed: history length should be capped at 30, got ${historyMax.length}`);
+}
+
 console.log("PASS collect flow");

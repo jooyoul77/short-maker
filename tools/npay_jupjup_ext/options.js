@@ -3,11 +3,12 @@ import { todayKey } from "./links.js";
 import { DEFAULT_ADAPTERS, validateAdapter } from "./adapters.js";
 
 async function loadData() {
-  const storage = await chrome.storage.local.get(["state", "adapters", "last"]);
+  const storage = await chrome.storage.local.get(["state", "adapters", "last", "history"]);
   const state = storage.state || emptyState();
   const adapters = Array.isArray(storage.adapters) && storage.adapters.length > 0 ? storage.adapters : DEFAULT_ADAPTERS;
   const last = storage.last || null;
-  return { state, adapters, last };
+  const history = Array.isArray(storage.history) ? storage.history : [];
+  return { state, adapters, last, history };
 }
 
 async function saveState(state) {
@@ -19,7 +20,7 @@ async function saveAdapters(adapters) {
 }
 
 async function render() {
-  const { state, adapters, last } = await loadData();
+  const { state, adapters, last, history } = await loadData();
   const today = todayKey();
 
   // Render links table
@@ -57,7 +58,6 @@ async function render() {
     tr.appendChild(tdSource);
 
     const tdAdapter = document.createElement("td");
-    // Find matching adapter
     let matchedName = "";
     for (const ad of adapters) {
       if (validateAdapter(ad).length === 0 && ad.match.some((m) => l.url.includes(m))) {
@@ -166,6 +166,138 @@ async function render() {
       tr.appendChild(tdNote);
 
       detailsTbody.appendChild(tr);
+    });
+  }
+
+  // Render History Section
+  let historySection = document.getElementById("execution-history-section");
+  if (!historySection) {
+    historySection = document.createElement("div");
+    historySection.id = "execution-history-section";
+    const h2 = document.createElement("h2");
+    h2.textContent = "실행 이력";
+    historySection.appendChild(h2);
+
+    const histTable = document.createElement("table");
+    histTable.id = "history-table";
+    const thead = document.createElement("thead");
+    const headTr = document.createElement("tr");
+    ["일시", "적립", "방문", "이미", "실패", "어댑터없음", "수집", "로그인필요"].forEach(text => {
+      const th = document.createElement("th");
+      th.textContent = text;
+      headTr.appendChild(th);
+    });
+    thead.appendChild(headTr);
+    histTable.appendChild(thead);
+
+    const histTbody = document.createElement("tbody");
+    histTable.appendChild(histTbody);
+    historySection.appendChild(histTable);
+
+    const histDetailDiv = document.createElement("div");
+    histDetailDiv.id = "history-detail-view";
+    historySection.appendChild(histDetailDiv);
+
+    document.body.appendChild(historySection);
+  }
+
+  const histTbody = historySection.querySelector("#history-table tbody");
+  histTbody.innerHTML = "";
+  const histDetailDiv = historySection.querySelector("#history-detail-view");
+  histDetailDiv.textContent = "";
+
+  if (history.length === 0) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 8;
+    td.textContent = "이력 없음";
+    tr.appendChild(td);
+    histTbody.appendChild(tr);
+  } else {
+    history.forEach((item) => {
+      const tr = document.createElement("tr");
+      
+      const tdAt = document.createElement("td");
+      tdAt.textContent = item.at || "";
+      tr.appendChild(tdAt);
+
+      const tdClicked = document.createElement("td");
+      tdClicked.textContent = item.clicked ?? "";
+      tr.appendChild(tdClicked);
+
+      const tdVisited = document.createElement("td");
+      tdVisited.textContent = item.visited ?? "";
+      tr.appendChild(tdVisited);
+
+      const tdAlready = document.createElement("td");
+      tdAlready.textContent = item.already ?? "";
+      tr.appendChild(tdAlready);
+
+      const tdFail = document.createElement("td");
+      tdFail.textContent = item.fail ?? "";
+      tr.appendChild(tdFail);
+
+      const tdNoAdapter = document.createElement("td");
+      tdNoAdapter.textContent = item.no_adapter ?? "";
+      tr.appendChild(tdNoAdapter);
+
+      const tdCollected = document.createElement("td");
+      tdCollected.textContent = item.collected ?? "";
+      tr.appendChild(tdCollected);
+
+      const tdNeedsLogin = document.createElement("td");
+      tdNeedsLogin.textContent = item.needs_login ? "예" : "아니오";
+      tr.appendChild(tdNeedsLogin);
+
+      tr.addEventListener("click", () => {
+        histDetailDiv.textContent = "";
+        const h4 = document.createElement("h4");
+        h4.textContent = `실행 상세 (${item.at})`;
+        histDetailDiv.appendChild(h4);
+
+        const table = document.createElement("table");
+        const thead = document.createElement("thead");
+        const headTr = document.createElement("tr");
+        ["URL", "설명", "결과", "비고"].forEach(text => {
+          const th = document.createElement("th");
+          th.textContent = text;
+          headTr.appendChild(th);
+        });
+        thead.appendChild(headTr);
+        table.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+        if (Array.isArray(item.details)) {
+          item.details.forEach(d => {
+            const dTr = document.createElement("tr");
+            
+            const tdUrl = document.createElement("td");
+            tdUrl.textContent = d.url || "";
+            dTr.appendChild(tdUrl);
+
+            const tdLabel = document.createElement("td");
+            tdLabel.textContent = d.label || "";
+            dTr.appendChild(tdLabel);
+
+            const tdStatus = document.createElement("td");
+            tdStatus.textContent = d.status || "";
+            if (d.status !== "clicked" && d.status !== "visited" && d.status !== "already") {
+              tdStatus.style.color = "red";
+            }
+            dTr.appendChild(tdStatus);
+
+            const tdNote = document.createElement("td");
+            tdNote.textContent = d.note || "";
+            dTr.appendChild(tdNote);
+
+            tbody.appendChild(dTr);
+          });
+        }
+        table.appendChild(tbody);
+        histDetailDiv.appendChild(table);
+      });
+
+      histTbody.appendChild(tr);
     });
   }
 }

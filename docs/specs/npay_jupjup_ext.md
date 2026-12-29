@@ -190,3 +190,8 @@ Adapter += { mode: "collect", collect: { textPattern: "(\\d+)\\s*원\\s*(받기|
 - `runModeFromSearch` 에 `run=reload` → `"reload"` 추가(기존 규칙 불변).
 - `popup.js`: 모드가 `"reload"` 이면 `chrome.runtime.reload()` 만 호출(실행 안 함). 확장이 재시작되면 열려 있던 확장 페이지는 닫힌다.
 - 테스트: `tests/js/npay_ext_collect_flow.mjs` 에 (f) 추가 — 이미 모두 done 인 상태에서 `runAll(true)` 하면 허브와 링크들이 다시 방문된다(`store.created` 증가), `runAll(false)` 는 방문하지 않는다. `tests/js/npay_ext_runmode_contract.mjs` 에 reload 케이스 추가(내가 작성).
+
+## 16. 실행 이력 (v1.0, 며칠 돌려보며 로그 확인용)
+- `runAll` 이 끝날 때 `chrome.storage.local` 의 `history`(배열)에 이번 실행 요약을 **맨 앞에** 추가한다: `{ at, date(todayKey), force, clicked, visited, already, no_adapter, fail, collected, needs_login, total, details }`. 최대 30건만 유지(넘으면 오래된 것부터 버림). 기존 `last` 저장은 그대로.
+- `options.html/js`: "실행 이력" 섹션에 표(일시, 적립/방문/이미/실패/어댑터없음/수집, 로그인필요 여부)를 최신순으로 그린다. 행을 클릭하면 그 실행의 details 를 아래에 펼친다(텍스트는 textContent 로만). 이력이 없으면 "이력 없음".
+- 테스트: `tests/js/npay_ext_collect_flow.mjs` 에 (g) 추가 — 두 번째·세 번째 runAll 뒤 `storage.history` 길이가 실행 횟수와 같고 최신이 맨 앞(`history[0].at` 가 마지막 실행), 31번 실행해도 30건을 넘지 않는다.

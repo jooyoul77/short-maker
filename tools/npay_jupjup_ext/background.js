@@ -231,8 +231,14 @@ export async function runAll(force = false) {
     running = false;
   }
 
-  const out = { ...summary, details, at: new Date().toLocaleString("ko-KR") };
-  await chrome.storage.local.set({ last: out });
+  const out = { at: new Date().toLocaleString("ko-KR"), date: today, force, clicked: summary.clicked, visited: summary.visited, already: summary.already, no_adapter: summary.no_adapter, fail: summary.fail, collected: summary.collected, needs_login: summary.needs_login, total: summary.total, details };
+  
+  const storageData = await chrome.storage.local.get("history");
+  const history = Array.isArray(storageData.history) ? storageData.history : [];
+  history.unshift(out);
+  if (history.length > 30) history.pop();
+
+  await chrome.storage.local.set({ last: out, history });
   
   let msg = `적립 ${out.clicked} · 방문 ${out.visited} · 이미 ${out.already} · 실패 ${out.fail}`;
   if (out.collected > 0) msg += ` · 수집 ${out.collected}`;
