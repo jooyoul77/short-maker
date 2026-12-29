@@ -40965,4 +40965,12 @@
     }
   },
   "counters": {
-    "consecutive_fa
+    "consecutive_failures": 0,
+    "last_success_at": "2026-12-29 09:36:59"
+  },
+  "archive": [
+    "claude_task_185_anchor_loop_preview.txt",
+    "claude_task_188_cpi_crash_kireumgab.txt",
+    "claude_task_190_single_queue_watchdog.txt"
+  ]
+}
