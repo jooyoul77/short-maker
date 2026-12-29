@@ -49,3 +49,13 @@ def test_verify_skips_when_page_unusable():
             raise RuntimeError("closed")
 
     yu.verify_not_draft(Boom([""]), "abc")   # 확인 불가 → 통과(업로드를 막지 않음)
+
+
+def test_verify_skips_navigation_while_still_uploading(monkeypatch):
+    monkeypatch.setattr(yu, "progress_text", lambda page: "업로드 중 ... 남은 시간 12분")
+
+    class NoGoto(_Page):
+        def goto(self, *a, **k):
+            raise AssertionError("전송 중에는 화면을 옮기면 안 됨")
+
+    yu.verify_not_draft(NoGoto(["오류가 발생했습니다"]), "abc")

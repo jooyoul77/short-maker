@@ -1272,6 +1272,12 @@ def edit_page_is_draft_error(text: str) -> bool:
 def verify_not_draft(page, vid: str) -> None:
     """게시 직후 편집 화면을 열어 초안·오류로 남았는지 확인. 확인 자체가 불가능하면(예외) 통과 — 정상 업로드를 막지 않는다.
     두 번 연속 오류 화면일 때만 UploadError(거짓 성공 보고 방지)."""
+    try:   # 아직 파일 전송 중이면 화면을 옮기지 않는다(전송이 끊긴다) — 서버 쪽 검사·HD 처리는 창을 옮겨도 계속된다
+        if UPLOADING_RE.search(progress_text(page)):
+            log("전송 중이라 게시 검증 건너뜀")
+            return
+    except Exception:  # noqa: BLE001
+        pass
     bad = 0
     for _ in range(2):
         try:
