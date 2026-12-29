@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "내 네이버페이 줍줍",
+  "version": "0.1.0",
+  "description": "로그인된 내 브라우저에서 네이버페이 포인트 적립 링크를 하루 한 번 돌며 적립 버튼을 눌러 줍니다(개인용).",
+  "permissions": ["tabs", "storage", "alarms", "scripting", "notifications"],
+  "host_permissions": [
+    "https://campaign2.naver.com/*",
+    "https://ofw.adison.co/*",
+    "https://point.pay.naver.com/*",
+    "https://www.dogdrip.net/*"
+  ],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_popup": "popup.html", "default_title": "네이버페이 줍줍" }
+}
