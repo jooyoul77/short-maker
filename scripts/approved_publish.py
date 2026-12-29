@@ -1161,8 +1161,11 @@ def record_after_upload(e: dict, out: dict, base=None) -> bool:
 
 def exec_entry(e: dict) -> dict:
     from tools.profile_lock import profile_lock
+    t0 = time.time()
     with profile_lock(label=str(e.get("id", ""))):   # 같은 로그인 Chrome 프로필 동시 사용 금지 → 버튼 연타해도 순차 실행
+        t1 = time.time()
         out = _exec_entry(e)
+    out = {**out, "wait_s": int(t1 - t0), "run_s": int(time.time() - t1)}   # 대기·실행 시간 분리(어디서 오래 걸렸는지 보고용)
     try:
         if out.get("stage") == "failed":
             auto_diag(e, out)

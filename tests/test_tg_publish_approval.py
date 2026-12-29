@@ -101,3 +101,11 @@ def test_bridge_routes_callback(monkeypatch):
     monkeypatch.setattr(b.tpa, "handle_callback", lambda c, oc, u: got.append((c["id"], oc)) or "ignored")
     assert b.handle_update({"update_id": 1, "callback_query": {"id": "z"}}, CHAT, lambda t: None) == "ignored"
     assert got == [("z", CHAT)]
+
+
+def test_result_text_shows_error_location_and_timing():
+    from tools import tg_publish_approval as tg
+    t = tg.result_text("x1", {"stage": "failed", "rc": 1, "error_tail": "...TargetClosedError at launch", "wait_s": 12, "run_s": 3})
+    assert "오류 위치" in t and "TargetClosedError" in t and "대기 12초" in t and "실행 3초" in t
+    ok = tg.result_text("x2", {"stage": "published", "url": "u", "wait_s": 0, "run_s": 40})
+    assert "실행 40초" in ok

@@ -179,10 +179,14 @@ def send_pending(only: str | None = None, *, send=send_buttons, state_path: Path
 
 
 def result_text(entry_id: str, out: dict, urgent_note: str = "") -> str:
+    timing = f"\n⏱ 대기 {out['wait_s']}초 · 실행 {out['run_s']}초" if "wait_s" in out else ""
     if out.get("stage") in ("failed", "public_failed"):
-        return f"❌ 발행 실패 {entry_id}\n단계={out.get('stage')} rc={out.get('rc', out.get('public_rc', '?'))}{urgent_note}"
+        tail = str(out.get("error_tail") or "").strip()
+        where = f"\n오류 위치: {tail[-240:]}" if tail else "\n오류 위치: 기록 없음(logs·run.json 확인)"
+        return (f"❌ 발행 실패 {entry_id}\n단계={out.get('stage')} rc={out.get('rc', out.get('public_rc', '?'))}"
+                f"{where}{timing}{urgent_note}")
     url = out.get("url") or ""
-    return f"✅ 발행 처리 {entry_id}\n단계={out.get('stage')}" + (f"\n{url}" if url else "") + urgent_note
+    return f"✅ 발행 처리 {entry_id}\n단계={out.get('stage')}" + (f"\n{url}" if url else "") + timing + urgent_note
 
 
 def run_job(entry: dict, urgent: bool, execute=None, public=None) -> str:
