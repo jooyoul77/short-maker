@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: 테스느트는 정상인가? 승인을태워서 전영역에 승인. 수정. 삭제를 가는 테
+
+테스느트는 정상인가? 승인을태워서 전영역에 승인. 수정. 삭제를 가는 테스트를 합시다. 승인을 연속을로 눌러도되는가요?만약 연속승인이오면?
