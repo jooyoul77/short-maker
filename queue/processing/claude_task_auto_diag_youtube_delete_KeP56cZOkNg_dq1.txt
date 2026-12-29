@@ -1,0 +1,23 @@
+# route: claude
+# lane: side
+# title: 발행 실패 자동 진단 youtube_delete_KeP56cZOkNg_dq1
+
+approved_publish 실패 자동 진단(항목당 1회). item_id=youtube_delete_KeP56cZOkNg_dq1 kind=youtube_delete rc=1
+report_path=
+log_path=D:\shorts-maker\logs\publish
+run_json=D:\shorts-maker\state\approved_publish\runs\youtube_delete_KeP56cZOkNg_dq1.run.json
+error_tail(앞500)=7960] <process did exit: exitCode=0, signal=null>
+  - [pid=27960] starting temporary directories cleanup
+  - [pid=27960] finished temporary directories cleanup
+  - [pid=27960] <gracefully close end>
+
+
+error_tail(뒤500)=7960] <process did exit: exitCode=0, signal=null>
+  - [pid=27960] starting temporary directories cleanup
+  - [pid=27960] finished temporary directories cleanup
+  - [pid=27960] <gracefully close end>
+
+
+
+원인만 진단·수리. 금지: 기존 보호 글·영상 수정/삭제, 발행 재실행, hard_rule_guard 우회, 승인 파일 생성.
+사람 개입 필요(로그인 만료·삭제된 글 등)하면 최종 1줄 알림만.

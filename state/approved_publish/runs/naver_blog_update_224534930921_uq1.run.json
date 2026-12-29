@@ -1,0 +1,8 @@
+{
+ "id": "naver_blog_update_224534930921_uq1",
+ "stage": "failed",
+ "rc": 1,
+ "at": "2026-12-29T09:35:50",
+ "error_tail": "TargetClosedError: BrowserType.launch_persistent_context: Target page, context or browser has been closed\nBrowser logs:\n\n<launching> C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-\n...[중략]...\ne=4,availablePointerTypes=4 --no-sandbox --disable-blink-features=AutomationControlled --user-data-dir=C:\\point-bot\\chrome_profile --remote-debugging-pipe about:blank\n  - <launched> pid=19232\n  - [pid=19232] <gracefully close start>\n  - [pid=19232] <kill>\n  - [pid=19232] <will force kill>\n  - [pid=19232] <process did exit: exitCode=21, signal=null>\n  - [pid=19232] starting temporary directories cleanup\n  - [pid=19232] finished temporary directories cleanup\n  - [pid=19232] <gracefully close end>\n",
+ "auto_diag_sent": true
+}

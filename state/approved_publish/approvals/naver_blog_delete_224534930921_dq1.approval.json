@@ -1,0 +1,11 @@
+{
+ "schema": "approval_v1",
+ "id": "naver_blog_delete_224534930921_dq1",
+ "owner": "ohjooyoul",
+ "approved_at": "2026-12-29T09:35:51",
+ "ttl_hours": 24,
+ "entry_digest": "9db3a8aa8d923cda1e52f3f339da8d53f2172e237228f88220fa3561736cc466",
+ "approval_sha256": "c1c3ba05396a4bbfa8428bb389b7f4eee3c24b10f1ca67acb8819a0c5ecdfb67",
+ "via": "telegram",
+ "tg_user_id": "5050522870"
+}

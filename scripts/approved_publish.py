@@ -1149,7 +1149,8 @@ def _blogger_post_id_by_title(title, search=None) -> str:
             svc, st = g._svc("blogger", None)
             if st:
                 return ""
-            search = lambda q: svc.posts().search(blogId=_blogger_blog_id(), q=q).execute().get("items", [])  # noqa: E731
+            search = lambda q: (svc.posts().search(blogId=_blogger_blog_id(), q=q).execute().get("items", [])
+                                or svc.posts().list(blogId=_blogger_blog_id(), maxResults=50, fetchBodies=False).execute().get("items", []))  # 검색 색인 지연 시 최근 목록으로 폴백
         hits = [p for p in search(title) if str(p.get("title", "")).strip() == str(title).strip()]
         return str(hits[0]["id"]) if len(hits) == 1 else ""
     except Exception:  # noqa: BLE001

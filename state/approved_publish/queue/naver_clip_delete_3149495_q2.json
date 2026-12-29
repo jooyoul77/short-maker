@@ -1,0 +1,16 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_clip_delete_3149495_q2",
+ "kind": "naver_clip_delete",
+ "post_id": "3149495",
+ "expected_title": "[TEST] 20261229 클립 큐E2E r1 (updated) 더미입니다. #테스트",
+ "title": "[TEST] 20261229 클립 큐E2E r1 (updated) 더미입니다. #테스트",
+ "spec": null,
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-29T09:35:34"
+ },
+ "target_mode": "draft",
+ "enqueued_at": "2026-12-29T09:35:34"
+}

@@ -304,3 +304,5 @@
 {"ts": "2026-12-29T06:50:33", "domain": "gui_infra", "event": "step_ok", "skill": "login_blogger", "step": 4, "op": "sleep", "result": {}}
 {"ts": "2026-12-29T06:50:35", "domain": "gui_infra", "event": "step_ok", "skill": "login_blogger", "step": 5, "op": "sleep", "result": {}}
 {"ts": "2026-12-29T06:50:35", "domain": "gui_infra", "event": "skill_end", "skill": "login_blogger", "ok": false, "sec": 13.3, "skipped": ["login_click"], "tokens": 0}
+{"ts": "2026-12-29T09:36:00", "domain": "gui_infra", "event": "skill_start", "skill": "login_naver_blog", "backend": "bg", "params": {"url": "https://nid.naver.com/nidlogin.login?url=https%3A%2F%2Fblog.naver.com%2FMyBlog.naver", "login_label": "로그인"}, "tokens": 0}
+{"ts": "2026-12-29T09:36:00", "domain": "gui_infra", "event": "step_ok", "skill": "login_naver_blog", "step": 0, "op": "open_url", "result": {}}

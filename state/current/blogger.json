@@ -7,10 +7,10 @@
  "source_file": "D:\\shorts-maker\\state\\approved_publish\\test_assets\\blogger_3word_20261229\\manuscript.html",
  "source_sha256": "8f0dc6dee68d9cf9c749892b9d78735bc031168e149762421e7926774a0ac979",
  "preview_sha256": "8f0dc6dee68d9cf9c749892b9d78735bc031168e149762421e7926774a0ac979",
- "state": "draft",
- "post_id": null,
- "url": null,
- "updated_at": "2026-12-29T08:56:26",
+ "state": "live",
+ "post_id": "test-20261229-3-e2e_0565019240",
+ "url": "https://infra-tech-kr.blogspot.com/2026/12/test-20261229-3-e2e_0565019240.html",
+ "updated_at": "2026-12-29T09:35:50",
  "target_mode": null,
  "target_visibility": null
 }
