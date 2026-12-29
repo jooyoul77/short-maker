@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: 클로가 권한을 더 높여서 작업을 요청하려면 어떤 명령어를 필요한지 적어주
+
+클로가 권한을 더 높여서 작업을 요청하려면 어떤 명령어를 필요한지 적어주세요
