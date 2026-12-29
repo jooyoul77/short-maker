@@ -1,0 +1,18 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "youtube_update_36XMWRJgvhc_big2",
+ "kind": "youtube_update",
+ "post_id": "36XMWRJgvhc",
+ "expected_title": "[TEST] 20261228 FULL E2E",
+ "title": "[TEST] 20261228 FULL E2E",
+ "spec": {
+  "channel": "숫자로 읽는 세상",
+  "description": "E2E 수정 확인 문구 AUTO4"
+ },
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-29T12:17:08"
+ },
+ "enqueued_at": "2026-12-29T12:17:08"
+}

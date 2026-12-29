@@ -1,0 +1,20 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "blogger_blogger_3word_tap1",
+ "kind": "blogger",
+ "host": "infra-tech-kr.blogspot.com",
+ "manuscript_html": "D:\\shorts-maker\\state\\approved_publish\\tap_test\\blogger_3word\\manuscript.html",
+ "html_sha256": "8f0dc6dee68d9cf9c749892b9d78735bc031168e149762421e7926774a0ac979",
+ "manuscript_md": "D:\\shorts-maker\\state\\approved_publish\\tap_test\\blogger_3word\\manuscript.md",
+ "md_sha256": "6d579db536945e7b06122f331e432399cfbd244a958841a75eacfd59481f4ba6",
+ "title": "[TEST] 20261229 3마디 E2E",
+ "slot": "3word",
+ "day": "2026-12-29",
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "title": "[TEST] 20261229 3마디 E2E",
+  "checked_at": "2026-12-29T12:34:00"
+ },
+ "enqueued_at": "2026-12-29T12:34:00"
+}

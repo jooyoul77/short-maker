@@ -1,0 +1,9 @@
+{
+ "id": "blogger_delete_7071783177851466341_tap1",
+ "stage": "failed",
+ "rc": 1,
+ "at": "2026-12-29T12:34:29",
+ "url": "https://www.blogger.com/blog/posts/6289148162936921205",
+ "error_tail": "postId 글을 목록에서 못 찾음",
+ "auto_diag_sent": true
+}

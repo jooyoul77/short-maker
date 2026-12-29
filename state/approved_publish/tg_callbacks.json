@@ -112,7 +112,8 @@
   "3245086484366176753",
   "3245086483305196921",
   "3245086482190093200",
-  "3245086484894594973"
+  "3245086484894594973",
+  "3245086483553811223"
  ],
  "claimed": {
   "naver_blog_20261225_naver_footwarmer_v2_draft": {
@@ -559,6 +560,81 @@
    "act": "auto",
    "uid": "auto_test",
    "at": "2026-12-29T11:54:50"
+  },
+  "econ_youtube_dummy_e2e_20261228_big1": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T12:03:07"
+  },
+  "youtube_update_PhRYt9i0ATc_big1": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T12:05:41"
+  },
+  "youtube_delete_PhRYt9i0ATc_big1d": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T12:06:01"
+  },
+  "econ_youtube_dummy_e2e_20261228_big2": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T12:15:43"
+  },
+  "youtube_update_36XMWRJgvhc_big2": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T12:17:08"
+  },
+  "youtube_delete_36XMWRJgvhc_big2d": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T12:17:28"
+  },
+  "econ_youtube_dummy_e2e_20261228_big3": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T12:19:44"
+  },
+  "youtube_update_7HymjEKu2GE_big3": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T12:21:08"
+  },
+  "youtube_delete_7HymjEKu2GE_big3d": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T12:21:27"
+  },
+  "econ_youtube_dummy_e2e_20261228_big4": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T12:24:36"
+  },
+  "youtube_update_tbNzMKUwfTY_big4": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T12:27:21"
+  },
+  "youtube_delete_tbNzMKUwfTY_big4d": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T12:27:41"
+  },
+  "blogger_blogger_3word_tap1": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-29T12:34:04"
+  },
+  "blogger_update_7071783177851466341_tap1": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T12:34:11"
+  },
+  "blogger_delete_7071783177851466341_tap1": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T12:34:20"
   }
  },
  "sent": {

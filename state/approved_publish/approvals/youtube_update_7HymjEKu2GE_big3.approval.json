@@ -1,0 +1,10 @@
+{
+ "schema": "approval_v1",
+ "id": "youtube_update_7HymjEKu2GE_big3",
+ "owner": "ohjooyoul",
+ "approved_at": "2026-12-29T12:21:08",
+ "ttl_hours": 24,
+ "entry_digest": "fc13db77785945e72782ecc0757237e276eba614568f990c1187292ae2cd56ac",
+ "approval_sha256": "5e655f016184cc38acaab00db24431ea073e6e814aa43e5f1e0cdc7ce52d227c",
+ "via": "auto_test"
+}

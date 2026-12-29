@@ -1,0 +1,9 @@
+{
+ "id": "blogger_update_7071783177851466341_tap1",
+ "stage": "failed",
+ "rc": 1,
+ "at": "2026-12-29T12:34:19",
+ "url": "https://www.blogger.com/blog/post/edit/6289148162936921205/7071783177851466341",
+ "error_tail": "제목 입력칸 없음(postId 확인)",
+ "auto_diag_sent": true
+}
