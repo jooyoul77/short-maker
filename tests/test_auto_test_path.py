@@ -68,9 +68,19 @@ def test_unregistered_or_mismatched_stays_one_tap(reg):
     assert not ap.is_safe_auto_test({"kind": "blogger_delete", "post_id": "555", "expected_title": "실제 글"})
 
 
-def test_public_publish_always_one_tap(reg):
-    assert not ap.is_safe_auto_test({"kind": "blogger", "mode": "live", "title": "[TEST] 공개글"})
-    assert not ap.is_safe_auto_test({"kind": "naver_blog", "mode": "live", "title": "[TEST] 공개글"})
+def test_public_publish_auto_only_for_test_assets(reg):
+    ta = str(ap.BASE / "test_assets" / "x" / "m.html")
+    assert ap.is_safe_auto_test({"kind": "blogger", "mode": "live", "title": "[TEST] 공개글", "manuscript_html": ta})
+    assert ap.is_safe_auto_test({"kind": "naver_blog", "mode": "safe", "title": "[TEST] 공개글", "draft": ta})
+    # 실제 원고(경로가 test_assets 밖)는 [TEST] 제목이어도 1탭
+    assert not ap.is_safe_auto_test({"kind": "blogger", "mode": "live", "title": "[TEST] 공개글", "manuscript_html": "D:/real/m.html"})
+    assert not ap.is_safe_auto_test({"kind": "naver_blog", "title": "[TEST] 공개글", "draft": "D:/real/d.md"})
+    # [TEST] 접두가 아니면 test_assets 안이어도 1탭, 경로가 없어도 1탭
+    assert not ap.is_safe_auto_test({"kind": "blogger", "title": "실제 제목", "manuscript_html": ta})
+    assert not ap.is_safe_auto_test({"kind": "blogger", "title": "[TEST] 공개글"})
+    # 경로 우회(.. 로 test_assets 탈출) 차단
+    assert not ap.is_safe_auto_test({"kind": "blogger", "title": "[TEST] 공개글",
+                                     "manuscript_html": str(ap.BASE / "test_assets" / ".." / ".." / "x.html")})
 
 
 def test_record_after_upload_registers_only_test_titles(reg, monkeypatch):
@@ -81,3 +91,16 @@ def test_record_after_upload_registers_only_test_titles(reg, monkeypatch):
     ap.record_after_upload({"kind": "naver_blog", "title": "실제 글", "mode": "live"},
                            {"stage": "published", "url": "https://blog.naver.com/x/224534000002"})
     assert not ap.is_registered_test_target("naver_blog", "224534000002", "실제 글")
+
+
+def test_blogger_slug_url_resolves_numeric_post_id_by_title(reg, monkeypatch):
+    monkeypatch.setattr("tools.channel_current.record_live", lambda *a, **k: None)
+    monkeypatch.setattr(ap, "_blogger_post_id_by_title", lambda t, search=None: "4564502747516447240")
+    monkeypatch.setattr(ap, "_blogger_blog_id", lambda: "2180946524880148733")
+    e = {"kind": "blogger", "title": "[TEST] 글", "mode": "live"}
+    assert ap.record_after_upload(e, {"stage": "published", "url": "https://x.blogspot.com/2026/12/test-3-e2e_01972610385.html"})
+    assert ap.is_registered_test_target("blogger", "4564502747516447240", "[TEST] 글")
+    assert not ap.is_registered_test_target("blogger", "test-3-e2e_01972610385", "[TEST] 글")   # 슬러그는 ID 로 등록 안 함
+    # 제목 조회 실패(0개·중복)면 잘못된 ID 를 기록하지 않는다
+    monkeypatch.setattr(ap, "_blogger_post_id_by_title", lambda t, search=None: "")
+    assert not ap.record_after_upload(e, {"stage": "published", "url": "https://x.blogspot.com/2026/12/test-3-e2e_01972610385.html"})

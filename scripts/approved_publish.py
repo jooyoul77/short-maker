@@ -84,6 +84,16 @@ def is_registered_test_target(channel: str, post_id, title: str, path: Path | No
     return bool(post_id) and (d.get(channel) or {}).get(str(post_id)) == str(title) and str(title).startswith(AUTO_TEST_PREFIX)
 
 
+def _from_test_assets(entry: dict) -> bool:
+    """원고 경로(manuscript_html·draft)가 모두 state/approved_publish/test_assets 아래일 때만 True — 실제 원고는 [TEST] 제목이어도 1탭."""
+    paths = [entry.get(k) for k in ("manuscript_html", "draft") if entry.get(k)]
+    root = (BASE / "test_assets").resolve()
+    try:
+        return bool(paths) and all(root in Path(str(x)).resolve().parents for x in paths)
+    except OSError:
+        return False
+
+
 def _auto_channel(kind: str) -> str | None:
     return "naver_blog" if kind == "naver_blog_delete" else (CH_KINDS.get(kind) or (None,))[0]
 
@@ -106,7 +116,8 @@ def is_safe_auto_test(entry: dict) -> bool:
                 t is not None and not str(t).startswith(AUTO_TEST_PREFIX) for t in titles):
             return False
         if kind in ("blogger", "naver_blog", "naver_clip_upload"):
-            return entry.get("mode") == "draft"
+            # 초안은 그대로 자동. 공개 게시도 [TEST] 제목 + 원고가 test_assets 폴더 안일 때만 자동(주열님 2026-12-29 "승인 버튼도 알아서")
+            return entry.get("mode") == "draft" or (kind in ("blogger", "naver_blog") and _from_test_assets(entry))
         if kind == "econ_youtube":
             return entry.get("visibility_first") == "private" and entry_is_test_dummy(entry)
     except (AttributeError, TypeError):
@@ -1189,7 +1200,7 @@ def record_after_upload(e: dict, out: dict, base=None) -> bool:
     if not ch or out.get("stage") not in UPLOAD_OK_STAGES or not url:
         return False
     pid = e.get("post_id") or _post_id_of(url)
-    if e.get("kind") == "blogger" and (not pid or pid == _blogger_blog_id()):
+    if e.get("kind") == "blogger" and (not str(pid or "").isdigit() or len(str(pid)) < 6 or pid == _blogger_blog_id()):
         pid = _blogger_post_id_by_title(e.get("title"))   # 화면 조작 경로는 글 목록 URL(블로그 ID)만 돌려준다 → 제목으로 실제 글 ID 확보
     if not pid:
         return False

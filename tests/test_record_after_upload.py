@@ -13,13 +13,14 @@ def _slot(tmp_path, ch):
     cc.set_draft(ch, source_file=src, base=tmp_path)
 
 
-def test_blogger_draft_records_target_mode(tmp_path):
+def test_blogger_draft_records_target_mode(tmp_path, monkeypatch):
     _slot(tmp_path, "blogger")
-    e = {"kind": "blogger", "mode": "draft", "id": "a"}
+    monkeypatch.setattr(ap, "_blogger_post_id_by_title", lambda t, search=None: "1234567890")   # 슬러그가 아닌 숫자 글 ID
+    e = {"kind": "blogger", "mode": "draft", "id": "a", "title": "[TEST] post"}
     out = {"stage": "draft_saved", "url": "https://x.blogspot.com/2026/12/test-post.html"}
     assert ap.record_after_upload(e, out, tmp_path)
     d = cc.load("blogger", tmp_path)
-    assert d["state"] == "live" and d["target_mode"] == "draft" and d["post_id"] == "test-post"
+    assert d["state"] == "live" and d["target_mode"] == "draft" and d["post_id"] == "1234567890"
 
 
 def test_youtube_private_records_visibility(tmp_path):
