@@ -11,7 +11,12 @@ const exportsOf = (s) => {
   for (const m of s.matchAll(/export\s*\{([^}]*)\}/g)) for (const p of m[1].split(",")) { const n = p.trim().split(/\s+as\s+/).pop(); if (n) out.add(n); }
   return out;
 };
+import { spawnSync } from "node:child_process";
 const bad = [];
+for (const f of files) {  // 문법 검사(응답 잘림·괄호 누락 방지)
+  const r = spawnSync(process.execPath, ["--input-type=module", "--check"], { input: src[f], encoding: "utf8" });
+  if (r.status !== 0) bad.push(`${f}: 문법 오류 ${(r.stderr || "").split("\n").slice(0, 3).join(" ")}`);
+}
 for (const f of files) {
   for (const m of src[f].matchAll(/import\s*\{([^}]*)\}\s*from\s*["'](\.\/[^"']+)["']/g)) {
     const target = m[2].slice(2);

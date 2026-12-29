@@ -201,4 +201,51 @@ document.getElementById("add-links-btn").addEventListener("click", async () => {
   render();
 });
 
-document.getElementById("save-adapters-btn").addEventListener("click", async
+document.getElementById("save-adapters-btn").addEventListener("click", async () => {
+  const msgEl = document.getElementById("adapter-msg");
+  const errEl = document.getElementById("adapter-err");
+  msgEl.textContent = "";
+  errEl.textContent = "";
+
+  const text = document.getElementById("adapters-json").value;
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch (e) {
+    errEl.textContent = "JSON 구문 오류: " + e.message;
+    return;
+  }
+
+  if (!Array.isArray(parsed)) {
+    errEl.textContent = "어댑터 목록은 JSON 배열이어야 합니다.";
+    return;
+  }
+
+  const allErrors = [];
+  parsed.forEach((ad, idx) => {
+    const errs = validateAdapter(ad);
+    if (errs.length > 0) {
+      allErrors.push(`어댑터 #${idx + 1} (${ad?.id || 'unknown'}): ${errs.join(", ")}`);
+    }
+  });
+
+  if (allErrors.length > 0) {
+    errEl.textContent = allErrors.join("\n");
+    return;
+  }
+
+  await saveAdapters(parsed);
+  msgEl.textContent = "어댑터가 성공적으로 저장되었습니다.";
+  render();
+});
+
+document.getElementById("reset-adapters-btn").addEventListener("click", async () => {
+  if (confirm("어댑터 설정을 기본값으로 복원하시겠습니까?")) {
+    await saveAdapters(DEFAULT_ADAPTERS);
+    document.getElementById("adapter-msg").textContent = "기본값으로 복원되었습니다.";
+    document.getElementById("adapter-err").textContent = "";
+    render();
+  }
+});
+
+document.addEventListener("DOMContentLoaded", render);
