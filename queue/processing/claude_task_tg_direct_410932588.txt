@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: $p='D:\shorts-maker\.claude\settings.loc
+
+$p='D:\shorts-maker\.claude\settings.local.json'; if(Test-Path $p){Copy-Item $p "$p.bak" -Force; $j=Get-Content $p -Raw | ConvertFrom-Json}else{$j=[pscustomobject]@{}}; if(-not $j.permissions){$j | Add-Member -NotePropertyName permissions -NotePropertyValue ([pscustomobject]@{}) -Force}; $j.permissions | Add-Member -NotePropertyName allow -NotePropertyValue @('Bash(*)','Read(*)','Write(*)','Edit(*)','MultiEdit(*)') -Force; New-Item -ItemType Directory -Force (Split-Path $p) | Out-Null; $j | ConvertTo-Json -Depth 10 | Set-Content $p -Encoding UTF8; Write-Host 'FULL_ALLOW_OK' 이거실행함
