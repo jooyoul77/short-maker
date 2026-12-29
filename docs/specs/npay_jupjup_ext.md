@@ -85,7 +85,7 @@ Adapter = {
 ## 9. 이토랜드 일일적립 수집기 (v0.3)
 
 출처: 이토랜드 핫딜 게시판에 매일 `YYYY-MM-DD 일일적립, 클릭 N원` 제목으로 글이 쌓인다(작성자들이 그날 적립 링크를 모아 올림).
-목록: `https://etoland.co.kr/b/hotdeal?search_type=subject_content&search_keyword=일일적립`(인코딩) → 오늘 날짜 글을 찾아 본문만 파싱.
+목록: `https://etoland.co.kr/b/hotdeal/list`(2026-12-29 실측: 옛 `/b/hotdeal?search...` 는 308 로 `/list` 로 넘어가며 검색어가 무시된다 → 1쪽에서 오늘 날짜 글을 찾는다) → 오늘 날짜 글을 찾아 본문만 파싱.
 **댓글에 쌓인 지난 날짜 링크는 제외**(본문 끝 표식 `직링 적립 실패 시` 앞까지만).
 
 ### 9.1 `etoland.js` (순수 함수, 테스트 대상)
@@ -147,3 +147,7 @@ Adapter += {
 ### 11.3 통합
 - `background.js`: 방문 결과 `visited` 도 성공(기록)으로 취급, 요약에 `visited` 개수 추가("방문 N"). 인라인 주입 함수 대신 `func: runAdapter` 사용.
 - 팝업/알림 문구: `적립 N · 방문 N · 이미 N · 실패 N`.
+
+### 9.4 글 경로 변경 대응 (2026-12-29 실측, 라이브 실패 원인)
+- 목록의 글 링크는 `/b/hotdeal/view/<slug>-<id>`(옛 `/hit/hotdeal/view/...` 도 계속 허용). `findTodayPostUrl` 은 **두 접두 모두** 인식하고 **입력에 나온 경로 그대로** `https://etoland.co.kr<경로>` 를 돌려준다.
+- 실패를 조용히 삼키면 원인을 알 수 없으므로 `background.js` 의 `fetchText` 는 실패/빈 응답을 `console.warn("fetchText", url, 사유)` 로 남긴다(반환값은 그대로 "").

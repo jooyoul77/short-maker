@@ -11,8 +11,13 @@ let running = false;
 async function fetchText(url) {
   try {
     const r = await fetch(url, { credentials: "include" });
-    return r.ok ? r.text() : "";
-  } catch {
+    if (!r.ok) {
+      console.warn(`fetchText failed: ${url} (status: ${r.status})`);
+      return "";
+    }
+    return await r.text();
+  } catch (err) {
+    console.warn(`fetchText error: ${url}`, err);
     return "";
   }
 }

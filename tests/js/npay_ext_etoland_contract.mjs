@@ -93,4 +93,12 @@ t("replaceAuto: 오늘 처리 기록 유지", () => {
   assert.deepEqual(R.pendingForToday(r.state, TODAY), []);
 });
 
+t("findTodayPostUrl: 신 경로 /b/hotdeal/view/ 도 인식, 경로 그대로 반환", () => {
+  const slug = (d) => encodeURIComponent(`${d}-일일적립-클릭-3원`) + "-9696767";
+  const list = `<a class="x" title="t" href="/b/hotdeal/view/${encodeURIComponent("선착순특가-허브티")}-9696800">a</a>`
+    + `<a href="/b/hotdeal/view/${slug("2026-12-28")}">b</a><a href="/b/hotdeal/view/${slug("2026-12-29")}">c</a>`;
+  assert.equal(E.findTodayPostUrl(list, TODAY), `https://etoland.co.kr/b/hotdeal/view/${slug("2026-12-29")}`);
+  assert.equal(E.findTodayPostUrl(list, "2026-12-30"), "");
+});
+
 console.log(`PASS ${n} tests`);
