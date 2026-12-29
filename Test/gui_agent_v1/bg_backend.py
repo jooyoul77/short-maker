@@ -4,6 +4,7 @@ from __future__ import annotations
 import ctypes, json, subprocess, tempfile, time, os
 from pathlib import Path
 import action_backend as ab
+from dive_ext import fallback_allowed, title_matches
 
 GUI = Path(__file__).resolve().parents[1] / "gui_engines"
 CUA_EXE = next((GUI / "cua" / "bin").glob("*/cua-driver.exe"), None)
@@ -106,7 +107,7 @@ class BgBackend(ab.ActionBackend):
         wins = self.cua.call("list_windows", {})
         wins = wins.get("windows", wins) if isinstance(wins, dict) else wins
         for w in wins:
-            if s["title"].lower() in (w.get("title") or "").lower():
+            if title_matches(w.get("title") or "", s["title"]):
                 self.pid, self.wid = w["pid"], w["window_id"]
                 return w
         raise ab.StepFailed(f"window not found: {s['title']!r}")
@@ -174,6 +175,8 @@ class BgBackend(ab.ActionBackend):
             self.cua.call("click", {"pid": self.pid, "window_id": self.wid, "element_token": tok})
             return {"via": "cua", "target": e["name"]}
         except BgUnavailable:
+            if not fallback_allowed(s, os.environ):
+                raise ab.StepFailed("cua click failed; physical fallback disabled (allow_physical=true 로 허용)")
             self.fallbacks += 1
             l, t, r_, b = e["rect"]
             self._lite().execute({"op": "click", "x": (l + r_) // 2, "y": (t + b) // 2})
@@ -189,6 +192,3 @@ class BgBackend(ab.ActionBackend):
             args["delivery_mode"] = s["delivery_mode"]
         self.cua.call("type_text", args)
         return {"via": "cua"}
-
-
-

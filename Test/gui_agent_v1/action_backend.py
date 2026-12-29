@@ -7,11 +7,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "deskdive" / "lite_agent"))
 
+import dive_ext as dx
+
 # 최소 안전선: 이 단어가 입력 텍스트·URL·창 제목에 있으면 거부(결제·계정삭제·공개 발행·캡차 우회)
 FORBIDDEN = ("결제", "구매하기", "주문하기", "payment", "checkout", "계정 삭제", "회원탈퇴", "탈퇴",
              "delete account", "발행", "publish", "공개로 게시", "captcha", "캡차")
 OPS = ("open_url", "focus", "wait_title", "require_focus", "hotkey", "press", "paste", "type",
-       "click", "sleep", "expect_title", "backup_existing", "wait_file",
+       "click", "scroll", "sleep", "expect_title", "backup_existing", "wait_file",
        "bg_launch", "bg_read", "bg_click", "bg_type", "bg_expect",
        "write_flag", "wait_pid_exit", "run_bat", "expect_new_pid", "tally")  # 시스템 op(화이트리스트 전용) / bg_* = 백그라운드 UIA(bg_backend.py)
 
@@ -44,9 +46,12 @@ class LiteSendInputBackend(ActionBackend):  # SysOps 는 아래에서 믹스인
         import agent  # lite_agent.agent
         self.a = agent
         self.t0 = time.time()
+        self.a.VK.update(dx.VK_EXTRA)
+        self.baseline = None
 
     def reset(self):
         self.t0 = time.time()
+        self.baseline = None
 
     def execute(self, act: dict) -> dict:
         op = act.get("op")
@@ -56,7 +61,20 @@ class LiteSendInputBackend(ActionBackend):  # SysOps 는 아래에서 믹스인
         if op.startswith("bg_"):
             raise StepFailed(f"{op} needs GUI_AGENT_BACKEND=bg (lite has no background ops)")
         self.a.failsafe()
-        return getattr(self, "_" + op)(act) or {}
+        
+        is_physical = op in ("hotkey", "press", "paste", "type", "click", "scroll", "open_url")
+        if is_physical and os.environ.get("GUI_AGENT_IDLE_GUARD", "1") != "0":
+            try:
+                dx.ensure_user_idle(dx.win_last_input_ms, dx.win_now_ms, time.sleep, getattr(self, "baseline", None), min_idle_s=3.0, timeout_s=60.0)
+            except dx.UserBusy as e:
+                raise StepFailed(f"user busy: {e}")
+                
+        res = getattr(self, "_" + op)(act) or {}
+        
+        if is_physical:
+            self.baseline = dx.win_last_input_ms()
+            
+        return res
 
     # ── ops ──
     def _open_url(self, s):
@@ -100,6 +118,12 @@ class LiteSendInputBackend(ActionBackend):  # SysOps 는 아래에서 믹스인
         u = ctypes.windll.user32
         u.SetCursorPos(int(s["x"]), int(s["y"])); time.sleep(0.1)
         u.mouse_event(2, 0, 0, 0, 0); u.mouse_event(4, 0, 0, 0, 0)
+
+    def _scroll(self, s):
+        u = ctypes.windll.user32
+        u.SetCursorPos(int(s["x"]), int(s["y"])); time.sleep(0.1)
+        delta = dx.wheel_delta(int(s["clicks"]))
+        u.mouse_event(0x0800, 0, 0, delta, 0)
 
     def _backup_existing(self, s):
         p = Path(s["path"])
