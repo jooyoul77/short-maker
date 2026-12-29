@@ -38,3 +38,46 @@ def test_real_title_never_auto_runs():
     assert not ap.is_safe_auto_test(_clip(title="실제 제목", spec={"title": "실제 제목"}))
     assert not ap.is_safe_auto_test(_clip(spec={"title": "실제 제목"}))
     assert not ap.is_safe_auto_test(_clip(title="x [TEST]"))
+
+
+# ── 공개 [TEST] 글 수정·삭제 자동 승인(게시는 1탭 유지) ──
+@pytest.fixture
+def reg(tmp_path, monkeypatch):
+    monkeypatch.setattr(ap, "TEST_TARGETS", tmp_path / "test_targets.json")
+    return tmp_path
+
+
+def test_registered_public_test_post_update_delete_are_auto(reg):
+    ap.register_test_target("blogger", "111", "[TEST] 공개글")
+    ap.register_test_target("naver_blog", "222", "[TEST] 공개글")
+    ap.register_test_target("youtube", "yt1", "[TEST] 공개글")
+    assert ap.is_safe_auto_test({"kind": "blogger_delete", "post_id": "111", "expected_title": "[TEST] 공개글"})
+    assert ap.is_safe_auto_test({"kind": "blogger_update", "post_id": "111", "expected_title": "[TEST] 공개글"})
+    assert ap.is_safe_auto_test({"kind": "naver_blog_delete", "post_id": "222", "expected_title": "[TEST] 공개글"})
+    assert ap.is_safe_auto_test({"kind": "naver_blog_update", "post_id": "222", "expected_title": "[TEST] 공개글"})
+    assert ap.is_safe_auto_test({"kind": "youtube_delete", "post_id": "yt1", "expected_title": "[TEST] 공개글"})
+
+
+def test_unregistered_or_mismatched_stays_one_tap(reg):
+    ap.register_test_target("blogger", "111", "[TEST] 공개글")
+    assert not ap.is_safe_auto_test({"kind": "blogger_delete", "post_id": "999", "expected_title": "[TEST] 공개글"})   # 미등록 ID
+    assert not ap.is_safe_auto_test({"kind": "blogger_delete", "post_id": "111", "expected_title": "[TEST] 다른 제목"})  # 제목 불일치
+    assert not ap.is_safe_auto_test({"kind": "naver_blog_delete", "post_id": "111", "expected_title": "[TEST] 공개글"})  # 다른 채널
+    assert not ap.is_safe_auto_test({"kind": "blogger_delete", "post_id": "", "expected_title": "[TEST] 공개글"})
+    ap.register_test_target("blogger", "555", "실제 글")   # 등록돼도 [TEST] 접두가 아니면 거부
+    assert not ap.is_safe_auto_test({"kind": "blogger_delete", "post_id": "555", "expected_title": "실제 글"})
+
+
+def test_public_publish_always_one_tap(reg):
+    assert not ap.is_safe_auto_test({"kind": "blogger", "mode": "live", "title": "[TEST] 공개글"})
+    assert not ap.is_safe_auto_test({"kind": "naver_blog", "mode": "live", "title": "[TEST] 공개글"})
+
+
+def test_record_after_upload_registers_only_test_titles(reg, monkeypatch):
+    monkeypatch.setattr("tools.channel_current.record_live", lambda *a, **k: None)
+    ok = ap.record_after_upload({"kind": "naver_blog", "title": "[TEST] 글", "mode": "live"},
+                                {"stage": "published", "url": "https://blog.naver.com/x/224534000001"})
+    assert ok and ap.is_registered_test_target("naver_blog", "224534000001", "[TEST] 글")
+    ap.record_after_upload({"kind": "naver_blog", "title": "실제 글", "mode": "live"},
+                           {"stage": "published", "url": "https://blog.naver.com/x/224534000002"})
+    assert not ap.is_registered_test_target("naver_blog", "224534000002", "실제 글")

@@ -137,3 +137,23 @@ def test_start_typing_sends_until_result_file(monkeypatch, tmp_path):
     (tmp_path / "queue" / "done" / "claude_task_x.txt.result.json").write_text("{}")
     assert calls and calls[0][0] == "sendChatAction" and calls[0][1]["message_thread_id"] == 707
     assert tb.start_typing("-100", "707", "문자열") is False
+
+
+def test_auto_run_executes_registered_test_without_button(tmp_path, monkeypatch):
+    monkeypatch.setattr(ap, "TEST_TARGETS", tmp_path / "tt.json")
+    monkeypatch.setattr(ap, "APPROVALS", tmp_path / "appr")
+    monkeypatch.setattr(ap, "verify", lambda e, **k: [])
+    monkeypatch.setattr(ap, "approve_auto_test", lambda e, **k: {})
+    ap.register_test_target("blogger", "111", "[TEST] 글")
+    e = {"id": "blogger_delete_111_x", "kind": "blogger_delete", "post_id": "111", "expected_title": "[TEST] 글"}
+    sent, ran = [], []
+    ok = t.auto_run(e, send=sent.append, spawn=lambda f: f(), state_path=tmp_path / "s.json",
+                    executor=lambda x: ran.append(x["id"]) or {"stage": "deleted"})
+    assert ok and ran == [e["id"]] and any("자동 승인" in s for s in sent)
+    # 같은 항목 재호출은 다시 실행하지 않음
+    assert not t.auto_run(e, send=sent.append, spawn=lambda f: f(), state_path=tmp_path / "s.json", executor=lambda x: ran.append("dup"))
+    assert ran == [e["id"]]
+    # 미등록 항목은 자동 실행 안 함(버튼 경로)
+    e2 = {**e, "id": "blogger_delete_999_x", "post_id": "999"}
+    assert not t.auto_run(e2, send=sent.append, spawn=lambda f: f(), state_path=tmp_path / "s.json", executor=lambda x: ran.append("no"))
+    assert ran == [e["id"]]

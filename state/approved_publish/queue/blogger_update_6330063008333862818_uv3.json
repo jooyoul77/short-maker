@@ -1,0 +1,19 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "blogger_update_6330063008333862818_uv3",
+ "kind": "blogger_update",
+ "post_id": "6330063008333862818",
+ "expected_title": "[TEST] 20261229 OFFICIAL PUBLIC E2E",
+ "title": "[TEST] 20261229 OFFICIAL PUBLIC E2E",
+ "spec": {
+  "title": "[TEST] 20261229 OFFICIAL PUBLIC E2E",
+  "html": "<p>[TEST] 큐 경로 수정 v3 (브릿지 재기동 후)</p>"
+ },
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-29T10:39:07"
+ },
+ "mode": "live",
+ "enqueued_at": "2026-12-29T10:39:07"
+}

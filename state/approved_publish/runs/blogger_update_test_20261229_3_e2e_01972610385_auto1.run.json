@@ -1,0 +1,8 @@
+{
+ "id": "blogger_update_test_20261229_3_e2e_01972610385_auto1",
+ "stage": "failed",
+ "rc": 1,
+ "at": "2026-12-29T11:22:58",
+ "error_tail": "postId 는 숫자 6자리 이상",
+ "auto_diag_sent": true
+}

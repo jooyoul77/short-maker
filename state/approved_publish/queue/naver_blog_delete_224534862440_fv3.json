@@ -1,0 +1,14 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_blog_delete_224534862440_fv3",
+ "kind": "naver_blog_delete",
+ "post_id": "224534862440",
+ "expected_title": "[TEST] 20261229 OFFICIAL PUBLIC E2E",
+ "title": "[TEST] 20261229 OFFICIAL PUBLIC E2E",
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-29T11:08:16"
+ },
+ "enqueued_at": "2026-12-29T11:08:16"
+}

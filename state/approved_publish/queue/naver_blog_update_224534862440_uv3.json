@@ -1,0 +1,28 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_blog_update_224534862440_uv3",
+ "kind": "naver_blog_update",
+ "post_id": "224534862440",
+ "expected_title": "[TEST] 20261229 OFFICIAL PUBLIC E2E",
+ "title": "[TEST] 20261229 OFFICIAL PUBLIC E2E",
+ "spec": {
+  "title": "[TEST] 20261229 OFFICIAL PUBLIC E2E",
+  "body": "[TEST] 큐 경로 수정 v3 본문입니다.\n{{img:0}}",
+  "images": [
+   "D:\\shorts-maker\\state\\approved_publish\\test_assets\\test_photo.jpg"
+  ],
+  "category_no": "14",
+  "mode": "safe",
+  "base_dir": "D:/shorts-maker/state/approved_publish/test_assets",
+  "tags": [
+   "테스트"
+  ]
+ },
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-29T11:07:32"
+ },
+ "mode": "live",
+ "enqueued_at": "2026-12-29T11:07:32"
+}

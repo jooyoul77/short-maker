@@ -153,9 +153,39 @@ def _default_precheck(entry: dict) -> dict:
     return publish_precheck.precheck(entry)
 
 
+def auto_run(entry: dict, *, send=None, spawn=None, state_path: Path | None = None, executor=None,
+             now_fn=ap.now) -> bool:
+    """is_safe_auto_test 통과 항목만 버튼 없이 자동 승인→실행→결과 회신. 아니면 False(→ 버튼 발송).
+    이미 처리·점유된 항목은 다시 실행하지 않는다."""
+    send = send or send_text
+    spawn = spawn or _spawn
+    if not ap.is_safe_auto_test(entry):
+        return False
+    st = load_state(state_path)
+    if entry["id"] in st["claimed"]:
+        return False
+    st["claimed"][entry["id"]] = {"act": "auto", "uid": "auto_test", "at": now_fn().strftime(ap.FMT)}  # 실행 전에 먼저 기록
+    save_state(st, state_path)
+    try:
+        ap.approve_auto_test(entry, at=now_fn())
+    except PermissionError:
+        return False
+    _safe(send, f"🤖 [TEST] 자동 승인 {entry['id']} — 버튼 없이 실행합니다")
+
+    def job():
+        try:
+            _safe(send, run_job(entry, False, executor))
+        except Exception as exc:  # noqa: BLE001
+            _safe(send, f"❌ 자동 실행 오류 {entry['id']} ({type(exc).__name__})")
+    spawn(job)
+    return True
+
+
 def send_pending(only: str | None = None, *, send=send_buttons, state_path: Path | None = None,
-                 entries: list[dict] | None = None, precheck=None) -> list[str]:
-    """아직 버튼을 안 보낸(또는 내용이 바뀐) 대기 항목에만 버튼 발송. 반환: 보낸 큐 ID."""
+                 entries: list[dict] | None = None, precheck=None, auto=None) -> list[str]:
+    """아직 버튼을 안 보낸(또는 내용이 바뀐) 대기 항목에만 버튼 발송. 반환: 보낸 큐 ID.
+    [TEST] 자동 승인 대상은 버튼 대신 auto_run 으로 처리(실제 발송 경로일 때만 — send 를 바꿔 끼운 테스트는 건드리지 않는다)."""
+    use_auto = auto if auto is not None else (send is send_buttons)
     st = load_state(state_path)
     sent = []
     for e in (entries if entries is not None else pending_entries()):
@@ -163,6 +193,10 @@ def send_pending(only: str | None = None, *, send=send_buttons, state_path: Path
             continue
         dg = ap.entry_digest(e)
         if e["id"] in st["claimed"] or st["sent"].get(e["id"]) == dg:
+            continue
+        if use_auto and auto_run(e, state_path=state_path):
+            sent.append(e["id"])
+            st = load_state(state_path)   # auto_run 이 claimed 를 갱신했다
             continue
         pre = (precheck or _default_precheck)(e)
         if not pre.get("ok"):  # 터질 버튼은 발송 차단(같은 내용이면 재알림 없음)

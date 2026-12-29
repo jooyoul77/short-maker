@@ -69,15 +69,38 @@ AUTO_TEST_DELETE_KINDS = ("naver_blog_delete", "blogger_delete", "naver_clip_del
                           "naver_clip_update", "blogger_update", "naver_blog_update")  # 수정도 [TEST]+draft 명시일 때만 자동
 
 
+TEST_TARGETS = BASE / "test_targets.json"   # {채널: {post_id: 제목}} — 우리 테스트가 [TEST] 제목으로 직접 게시한 글만 등록
+
+
+def register_test_target(channel: str, post_id: str, title: str, path: Path | None = None) -> None:
+    p = path or TEST_TARGETS
+    d = read_json(p, {}) or {}
+    d.setdefault(channel, {})[str(post_id)] = str(title)
+    write_json(p, d)
+
+
+def is_registered_test_target(channel: str, post_id, title: str, path: Path | None = None) -> bool:
+    d = read_json(path or TEST_TARGETS, {}) or {}
+    return bool(post_id) and (d.get(channel) or {}).get(str(post_id)) == str(title) and str(title).startswith(AUTO_TEST_PREFIX)
+
+
+def _auto_channel(kind: str) -> str | None:
+    return "naver_blog" if kind == "naver_blog_delete" else (CH_KINDS.get(kind) or (None,))[0]
+
+
 def is_safe_auto_test(entry: dict) -> bool:
     """[TEST] 제목 + (draft | private) 인 항목만 무클릭 자동 실행 허용(주열님 2026-12-29). 그 외는 전부 False(1탭 유지).
     블로그·블로거·클립 업로드: mode=="draft" / 유튜브: 더미 private(entry_is_test_dummy) /
-    삭제: 대상이 [TEST] 제목이며 target_mode=="draft" 또는 target_visibility=="private" 로 명시된 경우만."""
+    수정·삭제: 대상이 [TEST] 제목이며 (target_mode=="draft" | target_visibility=="private" | 테스트 대상 목록에 post_id+제목 정확 일치).
+    공개 게시 자체는 목록과 무관하게 항상 1탭."""
     try:
         kind = entry.get("kind")
-        if kind in AUTO_TEST_DELETE_KINDS:
-            return bool(str(entry.get("expected_title") or "").startswith(AUTO_TEST_PREFIX)
-                        and (entry.get("target_mode") == "draft" or entry.get("target_visibility") == "private"))
+        if kind in AUTO_TEST_DELETE_KINDS or kind == "youtube_delete":
+            t = str(entry.get("expected_title") or "")
+            if not t.startswith(AUTO_TEST_PREFIX):
+                return False
+            return bool(entry.get("target_mode") == "draft" or entry.get("target_visibility") == "private"
+                        or is_registered_test_target(_auto_channel(kind), entry.get("post_id"), t))
         titles = [entry.get("title"), (entry.get("spec") or {}).get("title")]
         if not str(titles[0] or "").startswith(AUTO_TEST_PREFIX) or any(
                 t is not None and not str(t).startswith(AUTO_TEST_PREFIX) for t in titles):
@@ -1170,6 +1193,9 @@ def record_after_upload(e: dict, out: dict, base=None) -> bool:
         pid = _blogger_post_id_by_title(e.get("title"))   # 화면 조작 경로는 글 목록 URL(블로그 ID)만 돌려준다 → 제목으로 실제 글 ID 확보
     if not pid:
         return False
+    ttl = e.get("title") or (e.get("spec") or {}).get("title")
+    if str(ttl or "").startswith(AUTO_TEST_PREFIX):   # 이후 수정·삭제 자동 승인 근거(우리가 직접 게시한 [TEST] 글만)
+        register_test_target(ch, pid, ttl)
     from tools import channel_current
     draft = e.get("mode") == "draft" or e.get("kind") == "naver_clip_upload" or out.get("stage") == "draft_saved"
     private = out.get("stage") == "private_done" or entry_is_test_dummy(e)

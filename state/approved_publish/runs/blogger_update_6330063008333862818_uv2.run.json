@@ -1,8 +1,7 @@
 {
  "id": "blogger_update_6330063008333862818_uv2",
- "stage": "failed",
- "rc": 1,
- "at": "2026-12-29T10:19:50",
- "error_tail": "발행 결과에 url 없음 — 실패 처리",
- "auto_diag_sent": true
+ "stage": "updated",
+ "rc": 0,
+ "at": "2026-12-29T10:37:29",
+ "url": "https://infra-tech-kr.blogspot.com/2026/12/test-20261229-official-public-e2e.html"
 }
