@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: 모든 작업은 이채팅창에서만 통제하겠습니다.
+
+모든 작업은 이채팅창에서만 통제하겠습니다.

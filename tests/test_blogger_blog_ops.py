@@ -66,3 +66,24 @@ def test_live_update_uses_api_driver_first(monkeypatch):
     monkeypatch.setattr(ops, "_api_update_driver", lambda pid, t, h: calls.append(("api", pid)) or {"state": "updated", "url": "", "error": ""})
     r = ops.update("123456789", {"title": "[TEST] T", "html": "<p>x</p>"}, "[TEST] T", dry_run=False, mode="live")
     assert r["state"] == "updated" and calls == [("api", "123456789")]
+
+
+def test_api_update_driver_returns_url(monkeypatch):
+    import os
+    from tools import blogger_blog_ops as ops, google_official_api as g
+
+    class _P:
+        def get(self, **k):
+            class R:
+                def execute(self_):
+                    return {"title": "[TEST] T", "url": "https://x.blogspot.com/p.html"}
+            return R()
+
+    class _S:
+        def posts(self):
+            return _P()
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    monkeypatch.setattr(g, "_svc", lambda kind, service, **p: (_S(), None))
+    monkeypatch.setattr(g, "blogger_update", lambda *a, **k: {"ok": True})
+    r = ops._api_update_driver("123456789", "[TEST] T", "<p>x</p>")
+    assert r["state"] == "updated" and r["url"].startswith("https://")
