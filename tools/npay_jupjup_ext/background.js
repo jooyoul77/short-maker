@@ -1,6 +1,7 @@
 import { CONFIG } from "./config.js";
-import { emptyState, mergeAuto, pendingForToday, markDone } from "./registry.js";
+import { emptyState, mergeAuto, replaceAuto, pendingForToday, markDone } from "./registry.js";
 import { postUrlsFromSearch, rewardLinksFromPost, todayKey } from "./links.js";
+import { findTodayPostUrl, parseEtolandPost } from "./etoland.js";
 import { DEFAULT_ADAPTERS, matchAdapter } from "./adapters.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -16,16 +17,45 @@ async function fetchText(url) {
 }
 
 async function collectLinks() {
-  const links = [...CONFIG.fixedMissionUrls];
-  for (const s of CONFIG.dogdripSearchUrls) {
-    const posts = postUrlsFromSearch(await fetchText(s), CONFIG.titleKeywords, CONFIG.postsToScan);
-    for (const p of posts) {
-      for (const u of rewardLinksFromPost(await fetchText(p), CONFIG.rewardLinkPatterns)) {
-        if (!links.includes(u)) links.push(u);
+  const items = [];
+  const today = todayKey();
+
+  // 1. 이토랜드 수집
+  try {
+    const listHtml = await fetchText(CONFIG.etoland.listUrl);
+    const postUrl = findTodayPostUrl(listHtml, today);
+    if (postUrl) {
+      const postHtml = await fetchText(postUrl);
+      const parsed = parseEtolandPost(postHtml);
+      if (parsed && Array.isArray(parsed.items)) {
+        for (const item of parsed.items) {
+          items.push(item);
+        }
       }
     }
+  } catch (e) {
+    console.error("Etoland collect error:", e);
   }
-  return links.slice(0, CONFIG.maxLinks);
+
+  // 2. 기존 개드립 수집 링크(문자열)도 합침
+  try {
+    const dogdripLinks = [...CONFIG.fixedMissionUrls];
+    for (const s of CONFIG.dogdripSearchUrls) {
+      const posts = postUrlsFromSearch(await fetchText(s), CONFIG.titleKeywords, CONFIG.postsToScan);
+      for (const p of posts) {
+        for (const u of rewardLinksFromPost(await fetchText(p), CONFIG.rewardLinkPatterns)) {
+          if (!dogdripLinks.includes(u)) dogdripLinks.push(u);
+        }
+      }
+    }
+    for (const u of dogdripLinks) {
+      items.push(u);
+    }
+  } catch (e) {
+    console.error("Dogdrip collect error:", e);
+  }
+
+  return items.slice(0, CONFIG.maxLinks);
 }
 
 async function getAdapters() {
@@ -133,9 +163,11 @@ export async function runAll(force = false) {
   // 자동 수집 링크 병합
   try {
     const collected = await collectLinks();
-    const merged = mergeAuto(st, collected, today);
-    st = merged.state;
-    await saveState(st);
+    if (collected && collected.length > 0) {
+      const replaced = replaceAuto(st, collected, today);
+      st = replaced.state;
+      await saveState(st);
+    }
   } catch (e) {
     console.error("Auto collect error:", e);
   }

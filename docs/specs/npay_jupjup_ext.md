@@ -81,3 +81,40 @@ Adapter = {
 
 `tests/js/npay_ext_contract.mjs` (node 로 실행, 실패 시 종료코드 1) + `tests/test_npay_ext_logic.py`(pytest 가 node 호출).
 구현은 이 계약을 통과해야 하며, 계약 파일은 구현자가 수정하지 않는다.
+
+## 9. 이토랜드 일일적립 수집기 (v0.3)
+
+출처: 이토랜드 핫딜 게시판에 매일 `YYYY-MM-DD 일일적립, 클릭 N원` 제목으로 글이 쌓인다(작성자들이 그날 적립 링크를 모아 올림).
+목록: `https://etoland.co.kr/b/hotdeal?search_type=subject_content&search_keyword=일일적립`(인코딩) → 오늘 날짜 글을 찾아 본문만 파싱.
+**댓글에 쌓인 지난 날짜 링크는 제외**(본문 끝 표식 `직링 적립 실패 시` 앞까지만).
+
+### 9.1 `etoland.js` (순수 함수, 테스트 대상)
+- `findTodayPostUrl(listHtml, today)` → string
+  - 목록 HTML 의 `href="/hit/hotdeal/view/<slug>-<id>..."` 중, `decodeURIComponent(slug)` 가 `"<today>-일일적립"` 으로 시작하는 첫 글의 절대 주소(`https://etoland.co.kr` + 경로, **쿼리 제거**). 없으면 `""`. (today 는 `YYYY-MM-DD`)
+- `parseEtolandPost(html)` → `{ items: [{ url, label, group }] }`
+  - 본문 텍스트에서 구역 제목과 링크를 순서대로 읽는다. HTML 엔티티(`&amp;` 등)는 풀고, `<script>/<style>` 는 무시.
+  - 시작: 첫 `클릭적립` 로 시작하는 줄. 끝: `직링 적립 실패 시` 줄(없으면 문서 끝). 끝 이후(댓글 등)는 읽지 않는다.
+  - 구역(group): 줄이 `클릭적립`으로 시작 → `"click"`, `라이브 예고`로 시작 → `"live"`, `일일적립`으로 시작 → `"daily"`. 그 구역 제목 이후 나오는 링크는 다음 구역 제목 전까지 그 group.
+  - label: 링크 바로 앞의 링크가 아닌 줄(예: `네이버페이 운세 (1원, 자정 초기화)`). `click`·`live` 구역에서 앞에 개별 라벨이 없으면 구역 제목을 label 로.
+  - URL 은 `http(s)` 이고 호스트가 `naver.com` 로 끝나거나 `adison.co` 로 끝나는 것만. `registry.normalizeUrl` 로 정규화하고 같은 URL 은 첫 항목만(순서 유지).
+  - 쇼핑 상품/브랜드 광고 주소(`brand.naver.com`, `shopping.naver.com`, `search.shopping.naver.com`)는 제외.
+
+### 9.2 `registry.js` 추가 (기존 계약 유지)
+- `addLink`/`mergeAuto` 가 링크 항목에 선택 필드 `label`, `group` 을 저장할 수 있다(없으면 필드 생략). 기존 문자열 입력도 그대로 동작.
+- `replaceAuto(state, items, today)` → `{ state, added, removed }`
+  - `items` 는 URL 문자열 또는 `{url,label,group}` 의 배열. 기존 `source:"auto"` 링크는 **모두 제거**(수동 링크는 유지)하고 `items` 로 다시 채운다(중복·invalid 건너뜀, 수동과 같은 URL 은 건너뜀).
+  - `group:"live"` 항목은 `enabled:false` 로 등록(라이브는 별도 구현 전까지 실행하지 않음). 그 외 `enabled:true`.
+  - 이미 오늘 처리한 링크의 `done` 기록은 유지.
+  - `added` = 새로 채운 개수, `removed` = 제거한 옛 auto 링크 개수.
+
+### 9.3 통합
+- `config.js` 에 `etoland: { listUrl, keyword: "일일적립" }`, `manifest.json` host_permissions 에 `https://etoland.co.kr/*` 추가.
+- `background.js` `collectLinks`: 이토랜드(목록→오늘 글→파싱) 항목 + 기존 개드립 수집 링크를 합쳐 `replaceAuto` 로 반영. 이토랜드 수집이 실패(빈 결과)하면 **기존 auto 링크를 지우지 않는다**(네트워크 오류로 전부 사라지는 것 방지).
+- options 표에 `label` 과 `group` 을 표시.
+
+## 10. 스토어 확장(네이버페이 줍줍 시즌 3)과 기능 동등화 — v0.4 (이토랜드 수집기 다음 단계)
+동작 개념(코드 복사 아님): 포인트 혜택 페이지(`point.pay.naver.com/pc/mission-detail?...`)의 미션 목록에서
+항목별 적립 포인트 숫자를 읽어 필터(`minPoint` 이상, 또는 `onlyOnePoint`)한 뒤 해당 링크를 하나씩 열어 적립 → 처리 기록 → 6초 대기.
+- `filterMissions(items, {minPoint, onlyOnePoint})` 순수 함수(`items=[{url, points}]`): onlyOnePoint 이면 points===1 만, 아니면 points>=minPoint.
+- 팝업: 진행률(처리/전체)·현재 링크·**중지 버튼**. background 는 중지 요청을 다음 링크 시작 전에 확인.
+- 목록 페이지의 항목·포인트 선택자는 로그인된 실제 화면에서 확인해 어댑터 소스(`missionList`)로 둔다(원격 설정 없이 `config.js` 에서만 수정).

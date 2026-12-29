@@ -22,6 +22,9 @@ function createEventObject() {
   };
 }
 
+// shortcut: 실제 네트워크 접속 차단(무료 체인 보강이 출력 끊김으로 실패해 1줄만 직접 추가) — 수집 흐름은 etoland_flow 테스트가 검증
+globalThis.fetch = async () => ({ ok: true, text: async () => "" });
+
 globalThis.chrome = {
   storage: {
     local: {

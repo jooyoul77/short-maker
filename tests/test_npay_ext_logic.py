@@ -23,3 +23,21 @@ def test_npay_ext_background_smoke():
                        capture_output=True, text=True, encoding="utf-8", timeout=60, cwd=str(ROOT))
     assert r.returncode == 0, (r.stdout + r.stderr)[-2000:]
     assert "PASS" in r.stdout
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node 없음")
+def test_npay_ext_etoland_contract():
+    """이토랜드 일일적립 수집기 계약(설계서 §9)."""
+    r = subprocess.run(["node", str(ROOT / "tests" / "js" / "npay_ext_etoland_contract.mjs")],
+                       capture_output=True, text=True, encoding="utf-8", timeout=60, cwd=str(ROOT))
+    assert r.returncode == 0, (r.stdout + r.stderr)[-2000:]
+    assert "PASS" in r.stdout
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node 없음")
+def test_npay_ext_etoland_flow():
+    """이토랜드 수집 → auto 링크 교체, 실패 시 보존, live 비활성(가짜 chrome·fetch 스텁)."""
+    r = subprocess.run(["node", str(ROOT / "tests" / "js" / "npay_ext_etoland_flow.mjs")],
+                       capture_output=True, text=True, encoding="utf-8", timeout=60, cwd=str(ROOT))
+    assert r.returncode == 0, (r.stdout + r.stderr)[-2000:]
+    assert "PASS" in r.stdout

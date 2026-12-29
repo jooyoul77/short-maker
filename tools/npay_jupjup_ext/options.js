@@ -27,9 +27,29 @@ async function render() {
   state.links.forEach((l) => {
     const tr = document.createElement("tr");
 
+    if (l.group === "live") {
+      tr.className = "row-live";
+    }
+
     const tdUrl = document.createElement("td");
     tdUrl.textContent = l.url;
     tr.appendChild(tdUrl);
+
+    const tdGroup = document.createElement("td");
+    if (l.group === "click") {
+      tdGroup.textContent = "클릭적립";
+    } else if (l.group === "live") {
+      tdGroup.textContent = "라이브(꺼짐·별도 구현 예정)";
+    } else if (l.group === "daily") {
+      tdGroup.textContent = "일일적립";
+    } else {
+      tdGroup.textContent = "";
+    }
+    tr.appendChild(tdGroup);
+
+    const tdLabel = document.createElement("td");
+    tdLabel.textContent = l.label || "";
+    tr.appendChild(tdLabel);
 
     const tdSource = document.createElement("td");
     tdSource.textContent = l.source;
