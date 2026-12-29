@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: 실시간처럼보이게해줘 대화를
+
+실시간처럼보이게해줘 대화를

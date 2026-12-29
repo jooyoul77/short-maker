@@ -1,1 +1,1 @@
-naver_blog_poster.py --post D:\shorts-maker\state\approved_publish\test_assets\n (14초 대기)
+naver_blog_poster.py --post D:\shorts-maker\state\approved_publish\test_assets\n (61초 대기)
