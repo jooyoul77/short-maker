@@ -1,0 +1,16 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "youtube_delete_nw4XG1533pY_v2",
+ "kind": "youtube_delete",
+ "post_id": "nw4XG1533pY",
+ "expected_title": "[TEST] 20261228 FULL E2E",
+ "title": "[TEST] 20261228 FULL E2E",
+ "spec": null,
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-29T10:16:05"
+ },
+ "target_visibility": "private",
+ "enqueued_at": "2026-12-29T10:16:05"
+}
