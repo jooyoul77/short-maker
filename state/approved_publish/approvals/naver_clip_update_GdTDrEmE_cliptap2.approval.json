@@ -1,0 +1,10 @@
+{
+ "schema": "approval_v1",
+ "id": "naver_clip_update_GdTDrEmE_cliptap2",
+ "owner": "ohjooyoul",
+ "approved_at": "2026-12-29T13:03:11",
+ "ttl_hours": 24,
+ "entry_digest": "e0b079d9b7ef09dd1f21419ccc563c3047c2e41aabe30f0f23d02d60b5a6bbdc",
+ "approval_sha256": "a8362b403d20e9492214a2ee315530e2e4f2928681e0bf6d6f81f86bfd4182b6",
+ "via": "auto_test"
+}

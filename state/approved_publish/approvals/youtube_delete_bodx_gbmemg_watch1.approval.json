@@ -1,0 +1,11 @@
+{
+ "schema": "approval_v1",
+ "id": "youtube_delete_bodx_gbmemg_watch1",
+ "owner": "ohjooyoul",
+ "approved_at": "2026-12-29T13:41:52",
+ "ttl_hours": 24,
+ "entry_digest": "cd8ffb64493e7abc188f987385ad7c6034a8649ada83cfa5191e7b6e6d8a4a26",
+ "approval_sha256": "9ada5708fe0547062002c6d918c8ee5d5483b6b8f2704cecee5081c940499a7c",
+ "via": "telegram",
+ "tg_user_id": "5050522870"
+}

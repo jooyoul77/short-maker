@@ -1,0 +1,18 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_clip_update_GdTDrEmE_cliptap2",
+ "kind": "naver_clip_update",
+ "post_id": "GdTDrEmE",
+ "expected_title": "[TEST] 20261229 CLIP cliptap2 더미 영상입니다. #테스트",
+ "title": "[TEST] 20261229 CLIP cliptap2 더미 영상입니다. #테스트",
+ "spec": {
+  "description": "[TEST] 20261229 CLIP cliptap2 더미 영상입니다. #테스트\n수정 확인 줄입니다."
+ },
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-29T13:03:11"
+ },
+ "mode": "live",
+ "enqueued_at": "2026-12-29T13:03:11"
+}

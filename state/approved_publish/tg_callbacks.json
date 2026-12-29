@@ -117,7 +117,16 @@
   "3245086481307026163",
   "3245086482126948183",
   "3245086483184152086",
-  "3245086484361953181"
+  "3245086484361953181",
+  "3245086482426555665",
+  "3245086481835569149",
+  "3245086482579517909",
+  "3245086482525690517",
+  "3245086484822064658",
+  "3245086483473563155",
+  "3245086483424718398",
+  "3245086483681551172",
+  "3245086484158670935"
  ],
  "claimed": {
   "naver_blog_20261225_naver_footwarmer_v2_draft": {
@@ -684,6 +693,71 @@
    "act": "ok",
    "uid": "5050522870",
    "at": "2026-12-29T12:53:11"
+  },
+  "naver_clip_upload_clip_dummy_cliptap2": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-29T13:02:31"
+  },
+  "naver_clip_update_GdTDrEmE_cliptap2": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T13:03:11"
+  },
+  "naver_clip_delete_GdTDrEmE_cliptap2": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T13:03:28"
+  },
+  "naver_clip_delete_3146722_old1": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T13:16:39"
+  },
+  "naver_clip_delete_3110259_old1": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T13:16:56"
+  },
+  "naver_clip_upload_clip_dummy_alltap1": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-29T13:33:18"
+  },
+  "naver_clip_update_5ulHUwHk_alltap1": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-29T13:34:03"
+  },
+  "naver_clip_delete_5ulHUwHk_alltap1": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-29T13:34:30"
+  },
+  "econ_youtube_dummy_e2e_20261228_alltap1": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-29T13:34:57"
+  },
+  "youtube_update_7Sp1AXBiIyc_alltap1": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-29T13:36:33"
+  },
+  "youtube_delete_7Sp1AXBiIyc_alltap1": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-29T13:36:56"
+  },
+  "econ_youtube_dummy_e2e_20261228_watch1": {
+   "act": "auto",
+   "uid": "auto_test",
+   "at": "2026-12-29T13:39:47"
+  },
+  "youtube_delete_bodx_gbmemg_watch1": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-29T13:41:52"
   }
  },
  "sent": {

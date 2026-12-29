@@ -1,0 +1,18 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "youtube_update_7Sp1AXBiIyc_alltap1",
+ "kind": "youtube_update",
+ "post_id": "7Sp1AXBiIyc",
+ "expected_title": "[TEST] 20261228 FULL E2E",
+ "title": "[TEST] 20261228 FULL E2E",
+ "spec": {
+  "channel": "숫자로 읽는 세상",
+  "description": "E2E 수정 확인 문구 TAP"
+ },
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-29T13:36:29"
+ },
+ "enqueued_at": "2026-12-29T13:36:29"
+}
