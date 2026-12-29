@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: 1번으로 합시다 이거는 내가 어떻게 해? 명령어 알려줘
+
+1번으로 합시다 이거는 내가 어떻게 해? 명령어 알려줘
