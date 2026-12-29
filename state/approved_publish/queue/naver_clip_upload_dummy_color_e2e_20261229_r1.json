@@ -1,0 +1,23 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_clip_upload_dummy_color_e2e_20261229_r1",
+ "kind": "naver_clip_upload",
+ "mode": "draft",
+ "video": "D:\\shorts-maker\\state\\approved_publish\\test_assets\\dummy_color_e2e_20261229.mp4",
+ "video_sha256": "20433a67b261e617bebecb3968ab117f4cec9bf3629b215d56d6a309aa9ebed9",
+ "title": "[TEST] 20261229 클립 큐E2E r1",
+ "spec": {
+  "description": "[TEST] 20261229 클립 큐E2E r1 더미입니다. #테스트",
+  "category1": "리빙, 홈",
+  "category2": "리빙, 홈",
+  "product_name": "테스트",
+  "title": "[TEST] 20261229 클립 큐E2E r1",
+  "video": "D:\\shorts-maker\\state\\approved_publish\\test_assets\\dummy_color_e2e_20261229.mp4"
+ },
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-29T09:24:49"
+ },
+ "enqueued_at": "2026-12-29T09:24:49"
+}

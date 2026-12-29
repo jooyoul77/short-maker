@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 707
+# resume_session: pickle_claude
+# title: 접수도 잘려서들어가는데 이것도 수정해줘
+
+접수도 잘려서들어가는데 이것도 수정해줘
