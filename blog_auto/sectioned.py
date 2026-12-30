@@ -126,15 +126,16 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
     if not meta:
         _fail(f"meta: {err}")
         return None
-    out, prior = [], ""
+    out, prior, tries = [], "", {}
     for h in HEADINGS:
         def ck(d, h=h):
+            tries[h] = tries.get(h, 0) + 1
             ps = _clean(d.get("paragraphs") or d.get("paragraph") or d.get("body_markdown") or d.get("body") or d.get("text") or d.get("content"))
             d["paragraphs"] = ps
             if len(ps) < 3:
                 return f"paragraphs 는 3문단 이상(지금 {len(ps)})"
             n = _chars(ps)
-            if n < smin:
+            if n < smin and not (tries[h] > RETRY and n >= smin // 2):   # 마지막 시도에서 절반 이상이면 받아들이고 합계로 판정
                 return f"이 칸 본문 {n}자 — {smin}자 이상으로 보강"
             if n > smax * 2:        # 터무니없이 긴 칸만 재요청. 나머지 초과는 조립 단계에서 코드가 문장 단위로 덜어낸다
                 return f"이 칸 본문 {n}자 — {smax}자 이하로 줄여 핵심만"
@@ -171,6 +172,9 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
         if not _trim_last_sentence(ps):
             _fail(f"상한 {hi}자 초과 — 더 덜어낼 문장이 없음(현재 {size()})")
             return None
+    if size() < lo:
+        _fail(f"칸 합계 {size()}자 — 하한 {lo}자 미달")
+        return None
     body = "\n\n".join(f"## {DISPLAY.get(h, h)}\n\n" + "\n\n".join(ps) for h, ps in out)
     return {"title": str(meta["title"]).strip(), "keyword": keyword, "hook": str(meta["hook"]).strip(), "body_markdown": body,
             "table_rows": [[str(c).strip() for c in r] for r in tbl["table_rows"]],

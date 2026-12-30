@@ -39,3 +39,25 @@ def test_in_range_section_is_not_retried():
     seen = []
     d = sectioned.build(_gen_factory(90, 90, seen), "sys", "facts", "키워드")
     assert d is not None and not any(seen)
+
+
+def _short_first_factory(first_each, other_each):
+    def gen(prompt, config=None):
+        if "글 전체 메타만" in prompt:
+            return {"text": json.dumps(META)}
+        if "비교표만" in prompt:
+            return {"text": json.dumps(TABLE)}
+        each = first_each if "키워드·주제 선정" in prompt else other_each
+        return {"text": json.dumps({"paragraphs": ["가" * each] * 3})}
+    return gen
+
+
+def test_one_stubbornly_short_section_is_accepted_if_total_reaches_lower_bound():
+    # 첫 칸은 3번 모두 150자(하한 260 의 절반 이상) — 조립 전체를 버리지 않는다
+    d = sectioned.build(_short_first_factory(50, 100), "sys", "facts", "키워드")
+    assert d is not None and len(d["body_markdown"]) >= 1300
+
+
+def test_all_short_sections_fail_with_total_reason():
+    assert sectioned.build(_short_first_factory(50, 50), "sys", "facts", "키워드") is None
+    assert "합계" in sectioned.LAST_FAIL
