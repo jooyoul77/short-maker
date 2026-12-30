@@ -9,7 +9,7 @@ TABLE = {"table_rows": [["항목", "A", "B"], ["가", "1", "2"], ["나", "3", "4
 
 
 def _paras(each):
-    return {"paragraphs": ["가" * each] * 3}
+    return {"paragraphs": [("가" * (each // 3) + ". ") * 3] * 3}
 
 
 def _gen_factory(first_each, retry_each, seen):
@@ -23,10 +23,16 @@ def _gen_factory(first_each, retry_each, seen):
     return gen
 
 
-def test_too_long_section_is_asked_to_shorten_then_assembles():
+def test_absurdly_long_section_is_asked_to_shorten_then_assembles():
     seen = []
-    d = sectioned.build(_gen_factory(200, 90, seen), "sys", "facts", "키워드")
+    d = sectioned.build(_gen_factory(300, 90, seen), "sys", "facts", "키워드")
     assert d is not None and any(seen) and len(d["body_markdown"]) <= 2000
+
+
+def test_moderately_long_sections_are_trimmed_by_code_not_rejected():
+    seen = []
+    d = sectioned.build(_gen_factory(135, 135, seen), "sys", "facts", "키워드")   # 칸당 약 400자 × 6 = 2,400자 > 2,000
+    assert d is not None and not any(seen) and len(d["body_markdown"]) <= 2000
 
 
 def test_in_range_section_is_not_retried():

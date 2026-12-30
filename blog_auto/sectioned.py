@@ -65,6 +65,16 @@ def _clean(paras) -> list[str]:
     return [re.sub(r"\s+", " ", str(p)).strip() for p in (paras if isinstance(paras, list) else []) if str(p).strip()]
 
 
+def _trim_last_sentence(ps: list[str]) -> bool:
+    """가장 긴 문단의 마지막 문장을 덜어낸다(문장이 2개 이상일 때만). 덜어냈으면 True."""
+    i = max(range(len(ps)), key=lambda k: len(ps[k]))
+    parts = re.split(r"(?<=[.!?])\s+", ps[i].strip())
+    if len(parts) < 2:
+        return False
+    ps[i] = " ".join(parts[:-1])
+    return True
+
+
 def _chars(paras) -> int:
     return sum(len(p) for p in paras)      # checks.CHK-LEN 과 같이 공백 포함
 
@@ -126,7 +136,7 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
             n = _chars(ps)
             if n < smin:
                 return f"이 칸 본문 {n}자 — {smin}자 이상으로 보강"
-            if n > smax + 60:       # 합계가 상한을 넘어 조립이 통째로 실패하던 문제(2026-12-30: 6칸 합 2,818자)
+            if n > smax * 2:        # 터무니없이 긴 칸만 재요청. 나머지 초과는 조립 단계에서 코드가 문장 단위로 덜어낸다
                 return f"이 칸 본문 {n}자 — {smax}자 이하로 줄여 핵심만"
             bad = [w for w in BANNED if any(w in p for p in ps)]
             return f"금지어 {bad[0]!r} 를 `~로`·`~덕분에`·`~줍니다` 같은 구어체로" if bad else None
@@ -155,10 +165,12 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
     hi, size = int(chars[1]), lambda: sum(len(h) + 5 + sum(len(p) + 2 for p in ps) for h, ps in out)
     while size() > hi:
         h, ps = max(out, key=lambda x: (len(x[1]), sum(map(len, x[1]))))
-        if len(ps) <= 3:
-            _fail(f"상한 {hi}자 초과 — 3문단 칸만 남아 덜어낼 수 없음(현재 {size()})")
+        if len(ps) > 3:
+            ps.pop()
+            continue
+        if not _trim_last_sentence(ps):
+            _fail(f"상한 {hi}자 초과 — 더 덜어낼 문장이 없음(현재 {size()})")
             return None
-        ps.pop()
     body = "\n\n".join(f"## {DISPLAY.get(h, h)}\n\n" + "\n\n".join(ps) for h, ps in out)
     return {"title": str(meta["title"]).strip(), "keyword": keyword, "hook": str(meta["hook"]).strip(), "body_markdown": body,
             "table_rows": [[str(c).strip() for c in r] for r in tbl["table_rows"]],
