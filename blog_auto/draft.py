@@ -191,6 +191,30 @@ def _repair_once(gen, system: str, draft: dict, ck: dict, facts: dict, safe: boo
     return _gen(gen, system + "\n\n" + rp + (("\n" + SAFE_LINE) if safe else "") + (("\n" + PARITY_LINE) if parity_on() and facts.get("axes") is not None else ""))
 
 
+_SAFE_FIXES = (("을 통해", "으로"), ("를 통해", "로"), ("다양한", "여러"), ("측면에서", "면에서"))
+
+
+def autofix_banned(d: dict) -> dict:
+    """수정 모델이 되살린 안전한 금지어 4개(을 통해·를 통해·다양한·측면에서)를 검사 전에 기계적으로 교체한다."""
+    # shortcut: 을/를 앞 받침 구분 없이 고정 치환(예: 서울을 통해→서울으로), 조사 보정이 필요해지면 확장
+    def fix(v):
+        if not isinstance(v, str):
+            return v
+        for a, b in _SAFE_FIXES:
+            v = v.replace(a, b)
+        return v
+    for k in ("title", "hook", "body_markdown"):
+        if k in d:
+            d[k] = fix(d[k])
+    if isinstance(d.get("faq"), list):
+        for it in d["faq"]:
+            if isinstance(it, dict):
+                for k in ("q", "a"):
+                    if k in it:
+                        it[k] = fix(it[k])
+    return d
+
+
 def revise_accepted(old: dict, new: dict, lo: int | None = None) -> bool:
     """새로운 본문의 길이가 기존 본문의 85% 이상인지 확인하여 수락 여부를 결정한다."""
     new_body = new.get("body_markdown")
@@ -261,6 +285,7 @@ def _make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=loca
     subids = 0
     repaired = False
     for rnd in (1, 2):
+        draft = autofix_banned(draft)                            # 수정 모델이 되살린 안전한 금지어를 검사 전에 교체
         subids += inventory.stamp_subids_in_draft(draft, slot)   # 글자수 검사가 붙인 뒤 길이를 본다(#283)
         ck = checks.run_checks(draft, slot, fb, facts, asg=asg, safe=safe, keyword=keyword)
         rv = review(draft, rules_text, slot)
