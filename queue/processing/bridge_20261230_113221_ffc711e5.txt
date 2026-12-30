@@ -1,0 +1,25 @@
+# route: claude
+# lane: side
+# title: 누락 0건 전체 프로젝트·오픈소스 경로 리스트업
+
+# route: claude
+# title: [누락 0건 전체 리스트] D:\shorts-maker + D:\ 루트 + 외부 설치 경로 전수 나열
+# nonce: 20261230-1131-exhaustive-oss-list
+# notify: silent
+
+작업 성격: 읽기 전용 전수 디렉토리/패키지 리스트업 + 구글 드라이브 저장. 코드 수정, 삭제, 설치, 커밋·push 금지.
+주의: `du` 같은 무거운 전체 용량 계산은 하지 말고, **이름과 정확한 경로**를 빠짐없이 빠르게 뽑는다.
+
+할 일:
+1. 아래 경로들의 **실제 하위 폴더/도구 이름**을 하나도 빼놓지 않고 나열한다:
+   - `D:\` 루트 1단계 폴더 전체
+   - `D:\tools\` 1~2단계 폴더 전체
+   - `D:\shorts-maker\` 1단계 폴더 전체
+   - `D:\shorts-maker\Test\` 1단계 폴더 전체
+   - `D:\shorts-maker\external_studios\` 1단계 폴더 전체
+   - `D:\shorts-maker\studio\` 하위 주요 도구/엔진 폴더
+   - `D:\shorts-maker\tools\` 파일·폴더 목록(요약 금지, 이름 전체)
+   - `ollama list` 출력 전체
+   - 특별 확인 검색(이름 포함 폴더가 있으면 정확한 경로 보고, 없으면 "없음"): `Arrietty`, `Froggie`, `GEM-X`, `ComfyUI`, `TailRemote`, `scrcpy`, `ADBKeyBoard`, `Cua`, `UFO`, `Gorani`, `StoryGen`, `ECharts`, `Remotion`, `DeskDive`, `OmniParser`, `VoxCPM`, `Whisper`, `Stirling`
+2. 결과를 `docs/complete_project_oss_list_20261230.md`에 저장하고, **`G:\내 드라이브\complete_project_oss_list_20261230.md`**로도 복사한다.
+3. stdout에 **생략 없이 핵심 전체 목록**(폴더명+경로+특별 확인 18개 결과)을 그대로 출력한다.
