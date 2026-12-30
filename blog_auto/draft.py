@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 
 from . import checks, config, feedback, inventory, local_review, sectioned
@@ -247,6 +248,10 @@ def make_draft(*args, **kwargs) -> dict:
     LAST_GEN_PROVIDER = ""
     res = _make_draft(*args, **kwargs)
     res["gen_provider"] = LAST_GEN_PROVIDER
+    if os.environ.get("BLOG_POLISH") == "1" and res.get("status") == "ok" and res.get("draft") and len(args) >= 3 and kwargs.get("gen"):
+        from . import polish        # 개선안 C(기본 꺼짐): 통과한 초안을 한 번 더 다듬는다. 거절되면 원본 유지
+        res["draft"], why = polish.polish(kwargs["gen"], res["draft"], facts_text(args[2]))
+        res["warnings"] = list(res.get("warnings") or []) + [f"polish:{why}"]
     return res
 
 
