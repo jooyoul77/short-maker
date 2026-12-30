@@ -61,3 +61,21 @@ def test_one_stubbornly_short_section_is_accepted_if_total_reaches_lower_bound()
 def test_all_short_sections_fail_with_total_reason():
     assert sectioned.build(_short_first_factory(50, 50), "sys", "facts", "키워드") is None
     assert "합계" in sectioned.LAST_FAIL
+
+
+def test_short_total_triggers_top_up_of_shortest_section():
+    calls = {"topup": 0}
+
+    def gen(prompt, config=None):
+        if "글 전체 메타만" in prompt:
+            return {"text": json.dumps(META)}
+        if "비교표만" in prompt:
+            return {"text": json.dumps(TABLE)}
+        if "[보강]" in prompt:
+            calls["topup"] += 1
+            return {"text": json.dumps({"paragraphs": ["가" * 110] * 3})}      # 330자
+        # 일반 요청: 첫 칸은 150자(하한 260 의 절반 이상), 나머지는 210자(둘 다 하한 절반 이상) — 합계가 하한의 110% 미만이 되도록
+        each = 50 if "키워드·주제 선정" in prompt else 70
+        return {"text": json.dumps({"paragraphs": ["가" * each] * 3})}
+    d = sectioned.build(gen, "sys", "facts", "키워드")
+    assert d is not None and calls["topup"] >= 1

@@ -126,7 +126,7 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
     if not meta:
         _fail(f"meta: {err}")
         return None
-    out, prior, tries = [], "", {}
+    out, prior, tries, cks, prompts = [], "", {}, {}, {}
     for h in HEADINGS:
         def ck(d, h=h):
             tries[h] = tries.get(h, 0) + 1
@@ -144,6 +144,7 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
         prompt = (base + f"글 제목: {meta['title']}\n지금 쓸 칸: `## {h}` — {SECTION_HINT[h]}.\n"
                   f"{smin}~{smax}자(공백 포함), 문단 3개 이상, `~해요` 구어체. 앞 칸 요지: {prior or '(첫 칸)'}\n핵심 키워드 `{keyword}` 는 이 칸에 2회 이하(대명사·동의어로 바꿔 쓴다). facts 에 없는 숫자는 쓰지 않는다.\n"
                   '출력: {"paragraphs":["문단1","문단2","문단3"]} JSON 하나만. 소제목·표·불릿 기호는 넣지 않는다.')
+        cks[h], prompts[h] = ck, prompt
         d, err = _ask(gen, prompt, ck, log)
         if not d:
             _fail(f"칸 {h}: {err}")
@@ -172,6 +173,14 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
         if not _trim_last_sentence(ps):
             _fail(f"상한 {hi}자 초과 — 더 덜어낼 문장이 없음(현재 {size()})")
             return None
+    for _ in range(2):      # SEO 관문은 HTML 기준으로 세어 더 적게 나온다 → 합계가 하한의 110% 미만이면 가장 짧은 칸을 늘려 쓰게 한다
+        if size() >= lo * 1.1:
+            break
+        h, ps = min(out, key=lambda x: _chars(x[1]))
+        tries[h] = 0
+        d2, _e = _ask(gen, prompts[h] + f"\n\n[보강] 지금 칸이 짧다. {smin + 40}자 이상, 문단 3개 이상으로 사실을 더 풀어 쓴다.", cks[h], log)
+        if d2 and _chars(_clean(d2["paragraphs"])) > _chars(ps):
+            ps[:] = _clean(d2["paragraphs"])
     if size() < lo:
         _fail(f"칸 합계 {size()}자 — 하한 {lo}자 미달")
         return None
