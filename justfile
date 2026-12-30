@@ -30,6 +30,10 @@ promote:
 rollback:
     {{py}} tools/promote.py rollback
 
+# Test→Prod 승격 한 줄(QA 통과·겹침·유휴 검사 → 태그 → main 빨리감기 → QA 폴더 동기화 → 필요 시 워커 재기동). `just ship -- --dry-run` 은 판단만.
+ship *ARGS:
+    {{py}} tools/ship.py {{ARGS}}
+
 # 로컬 Remotion 샘플 1편 렌더 + 품질 게이트(외부 발행 없음)
 sample:
     {{py}} -m sm.cli.main sample
