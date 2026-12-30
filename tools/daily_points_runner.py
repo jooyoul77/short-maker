@@ -443,15 +443,49 @@ def only_web(key: str, day_dir: Path) -> int:
     return 0
 
 
-def run_naver_3in1() -> int:
-    """기존 사이트 적립 뒤 순차 실행. 실패해도 본 러너 결과는 바꾸지 않고 rc!=0 만 알림."""
-    script = Path(__file__).parent / "naver_3in1_points.py"
+def summarize_3in1(rc, stdout, error: str | None = None) -> dict:
+    """3in1 실행 결과를 로그·result.json 용 요약으로. 파싱 실패해도 rc 는 남긴다."""
+    info = {"ran": error is None, "rc": rc, "modes": [], "clicked_total": 0, "balance_change": "미확인"}
+    if error:
+        info["error"] = error
     try:
-        rc = subprocess.run([sys.executable, str(script), "--mode", "all", "--live"],
-                            timeout=900, capture_output=True).returncode
+        text = stdout.decode("utf-8", "replace") if isinstance(stdout, bytes) else (stdout or "")
+        rows = json.loads(text).get("results", []) if text.strip() else []
+    except Exception:
+        rows = []
+        info["parse"] = "fail"
+    for r in rows:
+        info["modes"].append({"mode": r.get("mode"), "status": r.get("status"),
+                              "reason": r.get("reason") or r.get("popup") or "", "clicked": r.get("clicked", 0)})
+        info["clicked_total"] += r.get("clicked") or 0
+        if r.get("gain") is not None:
+            info["balance_change"] = f"{r['gain']:+d}"
+    return info
+
+
+def run_naver_3in1(day_dir: Path | None = None) -> int:
+    """기존 사이트 적립 뒤 순차 실행. 실패해도 본 러너 결과는 바꾸지 않고 rc!=0 만 알림.
+    성공이든 실패든 결과를 로그와 day_dir/result.json["naver_3in1"] 에 남긴다."""
+    script = Path(__file__).parent / "naver_3in1_points.py"
+    stdout, err = b"", None
+    try:
+        p = subprocess.run([sys.executable, str(script), "--mode", "all", "--live"],
+                           timeout=900, capture_output=True)
+        rc, stdout = p.returncode, getattr(p, "stdout", b"")
     except Exception as e:
-        rc = 1
-        print(f"naver_3in1 실행 오류 {type(e).__name__}")
+        rc, err = 1, f"{type(e).__name__}"
+        print(f"naver_3in1 실행 오류 {err}")
+    info = summarize_3in1(rc, stdout, err)
+    modes = " ".join(f"{m['mode']}={m['status']}" + (f"({m['reason']})" if m["reason"] else "") for m in info["modes"])
+    print(f"naver_3in1 rc={rc} {modes or '모드 결과 없음'} 적립 {info['clicked_total']}건 잔액변화 {info['balance_change']}")
+    if day_dir is not None:
+        try:
+            f = Path(day_dir) / "result.json"
+            doc = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+            doc["naver_3in1"] = info
+            f.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+        except Exception as e:
+            print(f"naver_3in1 결과 저장 실패 {type(e).__name__}")
     if rc != 0:
         notify_ops(f"[포인트 {date.today().isoformat()}] naver_3in1 rc={rc}")
     return rc
@@ -508,7 +542,7 @@ def main(argv=None) -> int:
         print(line)
     if line:
         notify_ops(line)
-    run_naver_3in1()
+    run_naver_3in1(day_dir)
     return 0
 
 
