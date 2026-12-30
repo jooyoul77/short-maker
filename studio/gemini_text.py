@@ -240,6 +240,7 @@ GEMINI_MAX_WAIT = 30
 GEMINI_DEFAULT_MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash")
 KEY_NAMES = ALIASES["GEMINI_API_KEY"]
 DEFAULT_CONFIG = {"temperature": 0.2, "maxOutputTokens": 4096}
+_NO_THINKING: set = set()      # thinkingConfig 를 거부(400)한 모델 — 다음 호출부터 처음부터 빼고 보낸다
 
 # 작업 #330: Gemini 실패(타임아웃·429·빈 응답) 시 다른 제공자 무료 키로 우회
 GROQ_API = "https://api.groq.com/openai/v1/chat/completions"
@@ -434,7 +435,7 @@ def _generate_gemini(prompt: str, api_key: str | None = None, models: tuple | li
     chain = chain[:3]
     calls, last_err, model = 0, "사용할 모델이 없음", None
     for model in chain:
-        use_thinking, waited = True, False
+        use_thinking, waited = (model not in _NO_THINKING), False
         while True:
             if max_calls is not None and calls >= max_calls:
                 return {"text": None, "error": f"호출 한도({max_calls}회) 도달 — {last_err}", "model": model, "calls": calls}
@@ -458,6 +459,7 @@ def _generate_gemini(prompt: str, api_key: str | None = None, models: tuple | li
                 log_attempt("gemini", model, None, last_err, time.time() - _t0, injected=_inj)
                 if e.code == 400 and use_thinking and ("thinking" in body.lower() or "invalid_argument" in body.lower()):
                     use_thinking = False
+                    _NO_THINKING.add(model)
                     continue
                 if e.code == 404 or (e.code == 400 and "model" in body.lower()):
                     break
