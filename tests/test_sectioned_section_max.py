@@ -133,3 +133,14 @@ def test_dedupe_rewrite_that_grows_is_trimmed_to_upper_bound(monkeypatch):
         return {"text": json.dumps({"paragraphs": [same + ". " + "가" * 100, "나" * 100, "다" * 100]})}
     d = sectioned.build(gen, "sys", "facts", "키워드")
     assert d is not None and len(d["body_markdown"]) <= 2000
+
+
+def test_single_sentence_paragraphs_over_upper_bound_are_trimmed_by_dropping_paragraph():
+    def gen(prompt, config=None):
+        if "글 전체 메타만" in prompt:
+            return {"text": json.dumps(META)}
+        if "비교표만" in prompt:
+            return {"text": json.dumps(TABLE)}
+        return {"text": json.dumps({"paragraphs": ["가" * 125] * 3})}      # 칸당 375자·문장 1개짜리 문단 × 6 = 2,250+ > 2,000
+    d = sectioned.build(gen, "sys", "facts", "키워드")
+    assert d is not None and len(d["body_markdown"]) <= 2000

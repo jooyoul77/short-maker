@@ -213,9 +213,13 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
             if len(ps) > 3:
                 ps.pop()
                 continue
-            if not _trim_last_sentence(ps):
-                _fail(f"상한 {hi}자 초과 — 더 덜어낼 문장이 없음(현재 {size()})")
-                return False
+            if _trim_last_sentence(ps):
+                continue
+            if len(ps) > 2:         # 문장이 하나뿐인 문단만 남았으면 맨 끝 문단을 덜어낸다(최소 2문단)
+                ps.pop()
+                continue
+            _fail(f"상한 {hi}자 초과 — 더 덜어낼 문장·문단이 없음(현재 {size()})")
+            return False
         return True
     if not trim_to_hi():
         return None

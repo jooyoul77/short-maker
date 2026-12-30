@@ -314,7 +314,7 @@ def collect(slot: str, kind: str, keyword: str, day: str, *, grounder=gemini_gro
         source = "rss"
         if not g.get("ok"):
             source = "none"
-    if config.get_env("BLOG_FACTS_DDGS", "0") == "1" and (source != "grounding" or len(g.get("text", "")) < 400):
+    if config.get_env("BLOG_FACTS_DDGS", "1" if slots.is_it_slot(slot) else "0") == "1" and (source != "grounding" or len(g.get("text", "")) < 400):
         w = web(keyword)        # 개선안 B(기본 꺼짐): 근거가 없거나 얇을 때 웹 검색 결과로 보강
         if w.get("ok"):
             g = {**g, "ok": True, "text": (str(g.get("text") or "") + "\n" + w["text"]).strip(), "urls": list(g.get("urls") or []) + w["urls"]}

@@ -29,7 +29,7 @@ def test_web_search_failure_is_not_ok():
 
 def test_collect_off_by_default_keeps_facts_empty(monkeypatch):
     monkeypatch.setattr(config, "get_env", lambda k, d="": d)
-    f = facts.collect("blogger_0800", "info", "Bareos", "2026-12-31", grounder=_g_empty, rss=_rss_empty,
+    f = facts.collect("naver_1930", "info", "Bareos", "2026-12-31", grounder=_g_empty, rss=_rss_empty,
                       web=lambda k: {"ok": True, "text": "t", "urls": ["u"]})
     assert f["source"] == "none" and "facts_empty" in f["warnings"]
 
@@ -50,3 +50,10 @@ def test_collect_on_thin_rss_is_augmented_and_web_failure_is_warned(monkeypatch)
     assert f["source"] == "rss" and f["sources"] == ["https://n/1", "https://w/1"] and "기사 제목" in f["summary"] and "웹 요약" in f["summary"]
     f2 = facts.collect("blogger_0800", "info", "k", "2026-12-31", grounder=_g_empty, rss=rss, web=lambda k: {"ok": False, "text": "", "urls": []})
     assert "web_facts_failed" in f2["warnings"] and f2["source"] == "rss"
+
+
+def test_collect_it_slot_default_on(monkeypatch):
+    monkeypatch.setattr(config, "get_env", lambda k, d="": d)       # 환경변수 없음 → IT 슬롯은 기본 켜짐
+    f = facts.collect("blogger_0800", "info", "Bareos", "2026-12-31", grounder=_g_empty, rss=_rss_empty,
+                      web=lambda k: {"ok": True, "text": "제목 — 요약", "urls": ["https://d/1"]})
+    assert f["source"] == "web" and "web_facts_added" in f["warnings"]
