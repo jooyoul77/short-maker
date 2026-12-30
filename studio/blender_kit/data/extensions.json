@@ -1,0 +1,22 @@
+{
+  "blender": "5.2.6 LTS",
+  "blender_exe": "D:\\tools\\3d-studio\\blender-5.2.6-windows-x64\\blender.exe",
+  "note": "격리 설치본 레지스트리. 원본은 Test/ 에 그대로 두고(이동·수정 금지) 경로만 연결한다. 사용자 Blender 설정 무변경.",
+  "stages": ["map", "character", "detail"],
+  "extensions": [
+    {"id": "proggen_maps", "stage": "map", "pack": "blender_game_stack", "path": "Test/blender_game_stack/proggen_maps", "entry": "Test/blender_game_stack/smoke_proggen.py",
+     "use": "가상 도시·던전·충돌체/navmesh GLB", "license": "see LICENSE", "evidence": "Test/blender_game_stack/out/result.json"},
+    {"id": "maptocity", "stage": "map", "pack": "blender_game_stack", "path": "Test/blender_game_stack/maptocity/src/maptocity", "entry": "Test/blender_game_stack/maptocity/src/dist/maptocity-1.0.0.zip",
+     "use": "실제 지도 OSM 4x4km 도시 생성", "license": "see LICENSE", "attribution": "© OpenStreetMap contributors (ODbL) — 결과물 공개 시 출처 표기 필수", "evidence": ""},
+    {"id": "mpfb2", "stage": "character", "pack": "blender_game_stack", "path": "Test/blender_game_stack/mpfb2/src", "entry": "Test/blender_game_stack/mpfb2/run.sh",
+     "use": "CC0 52본 Mixamo 리그 캐릭터", "license": "code GPL-3.0 / assets CC0", "doc": "docs/mpfb2_gemx_retarget.md", "evidence": "Test/blender_game_stack/mpfb2/out/result.json"},
+    {"id": "realworn", "stage": "detail", "pack": "blender_detail_pack", "path": "Test/blender_detail_pack/src/RealWorn/realworn",
+     "use": "웅덩이·Wet film·마모", "license": "see LICENSE", "evidence": "Test/blender_detail_pack/load_test.py"},
+    {"id": "livepbr", "stage": "detail", "pack": "blender_detail_pack", "path": "Test/blender_detail_pack/src/livepbr-blender-extension/livepbr_materials",
+     "use": "870+ CC0 PBR 재질", "license": "CC0 materials", "evidence": "Test/blender_detail_pack/load_test.py"},
+    {"id": "grit", "stage": "detail", "pack": "blender_detail_pack", "path": "Test/blender_detail_pack/src/grit",
+     "use": "트림·데칼·베벨 디테일 (43/43 PASS)", "license": "GPL-3.0-or-later / CC0-1.0", "manifest": true, "evidence": ""},
+    {"id": "open_painter", "stage": "detail", "pack": "blender_detail_pack", "path": "Test/blender_detail_pack/src/open_painter/src/open_painter",
+     "use": "텍스처 페인팅·스마트 머티리얼", "license": "GPL-3.0-or-later", "evidence": "Test/blender_detail_pack/load_test.py"}
+  ]
+}

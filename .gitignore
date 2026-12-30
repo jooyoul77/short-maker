@@ -143,3 +143,5 @@ secrets/google/
 
 # Test/QA 에서도 테스트가 읽는 선택자 설정(비밀 없음)
 !tools/naver_3in1_selectors.json
+# blender_kit 이 코드로 읽는 데이터(스키마·검수 기준). 상위 data/ 규칙의 예외
+!studio/blender_kit/data/
