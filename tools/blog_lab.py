@@ -1,0 +1,94 @@
+"""블로그 품질 실험실: 같은 키워드·같은 스위치 조합을 돌려 객관 점수표로 비교한다(발행·게이트 없음, 시험 전용).
+사용: python -m tools.blog_lab [--variants a,b] [--keywords "k1,k2"] [--workers 2]
+각 실행은 별도 프로세스(스위치가 환경변수라서). 결과: output/lab/<시각>.md + .jsonl
+shortcut: 게이트·로컬 검수는 건너뛴다(생성 품질만 비교) — 통과율은 본선 dry-run 으로 따로 본다."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "output" / "lab"
+KEYWORDS = ["Bareos 백업", "리눅스 백업 자동화", "rsync 오류 해결"]
+OFF = {"BLOG_FACTS_PERSPECTIVES": "0", "BLOG_SECTION_DEDUP": "0", "BLOG_POLISH": "0", "BLOG_SECTION_PAR": "3"}
+VARIANTS: dict[str, dict] = {
+    "base": dict(OFF),                                                    # 어제 아침 수준(관점조사·반복재작성·윤문 없음)
+    "current": {**OFF, "BLOG_FACTS_PERSPECTIVES": "1", "BLOG_SECTION_DEDUP": "1"},   # 지금 운영 기본
+    "polish": {**OFF, "BLOG_FACTS_PERSPECTIVES": "1", "BLOG_SECTION_DEDUP": "1", "BLOG_POLISH": "1"},
+}
+
+
+def run_one(variant: str, keyword: str) -> dict:
+    """현재 프로세스에서 1건: 근거 수집 → 칸 작성(+윤문) → 점수. 스위치는 이미 환경변수에 들어 있다."""
+    from blog_auto import draft, facts as facts_mod, feedback, lab_score, polish, run as brun, sectioned, slots, typed_gen
+    t0 = time.monotonic()
+    slot = "blogger_0800"
+    day = time.strftime("%Y-%m-%d")
+    asg = slots.assignment(slot, day)
+    fb = feedback.load()
+    gen = typed_gen.make_gen(brun.default_gen)
+    f = facts_mod.collect(slot, asg["kind"], keyword, day)
+    ft = draft.facts_text(f)
+    if f.get("source") == "none":
+        return {"variant": variant, "keyword": keyword, "ok": False, "why": "facts_empty", "sec": round(time.monotonic() - t0)}
+    d = sectioned.build(gen, draft.system_prompt(slot, asg, fb), ft, keyword, chars=tuple(asg.get("chars") or (1300, 2000)))
+    if not d:
+        return {"variant": variant, "keyword": keyword, "ok": False, "why": "sectioned_none:" + sectioned.LAST_FAIL[:80], "sec": round(time.monotonic() - t0)}
+    why = ""
+    if os.environ.get("BLOG_POLISH") == "1":
+        d, why = polish.polish(gen, d, ft)
+    s = lab_score.score(d["body_markdown"], ft)
+    return {"variant": variant, "keyword": keyword, "ok": True, "polish": why, **s, "facts_chars": len(ft),
+            "sec": round(time.monotonic() - t0), "body": d["body_markdown"]}
+
+
+def _spawn(variant: str, keyword: str) -> dict:
+    env = {**os.environ, **VARIANTS[variant], "PYTHONUTF8": "1"}
+    p = subprocess.run([sys.executable, "-m", "tools.blog_lab", "--one", variant, "--keyword", keyword], cwd=ROOT, env=env,
+                       capture_output=True, text=True, encoding="utf-8", timeout=900)
+    for line in reversed((p.stdout or "").splitlines()):
+        if line.startswith("{"):
+            return json.loads(line)
+    return {"variant": variant, "keyword": keyword, "ok": False, "why": "crash:" + (p.stderr or "")[-120:], "sec": 0}
+
+
+def table(rows: list[dict]) -> str:
+    out = ["| 조합 | 키워드 | 통과 | 글자 | 반복문장 | 구체행동 | 근거숫자% | 초 | 비고 |", "|---|---|---|---|---|---|---|---|---|"]
+    for r in rows:
+        if r.get("ok"):
+            out.append(f"| {r['variant']} | {r['keyword']} | O | {r['chars']} | {r['dup']} | {r['actions']} | {round(r['grounded'] * 100)} | {r['sec']} | {r.get('polish', '')} |")
+        else:
+            out.append(f"| {r['variant']} | {r['keyword']} | X | - | - | - | - | {r['sec']} | {r.get('why', '')} |")
+    return "\n".join(out)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--variants", default=",".join(VARIANTS))
+    ap.add_argument("--keywords", default=",".join(KEYWORDS))
+    ap.add_argument("--workers", type=int, default=2)
+    ap.add_argument("--one")
+    ap.add_argument("--keyword")
+    a = ap.parse_args(argv)
+    if a.one:
+        print(json.dumps(run_one(a.one, a.keyword), ensure_ascii=False))
+        return 0
+    jobs = [(v, k) for k in a.keywords.split(",") for v in a.variants.split(",")]
+    with ThreadPoolExecutor(a.workers) as ex:
+        rows = list(ex.map(lambda j: _spawn(*j), jobs))
+    OUT.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d_%H%M")
+    (OUT / f"{stamp}.jsonl").write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows), encoding="utf-8")
+    (OUT / f"{stamp}.md").write_text(table(rows), encoding="utf-8")
+    print(table(rows))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
