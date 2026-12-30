@@ -30,3 +30,13 @@ def _isolated_llm_health(monkeypatch, tmp_path):
 def _blog_sectioned_off(monkeypatch):
     """섹션 조립(BLOG_SECTIONED)은 호출 횟수를 세는 기존 draft 테스트와 분리 — 전용 테스트가 build() 를 직접 검증한다."""
     monkeypatch.setenv("BLOG_SECTIONED", "0")
+
+
+@pytest.fixture(autouse=True)
+def _no_real_telegram_from_profile_lock(monkeypatch):
+    """테스트가 가짜 pid 로 대기 시간 초과를 만들 때 실제 텔레그램 경고가 나가지 않게 한다."""
+    try:
+        from tools import profile_lock
+        monkeypatch.setattr(profile_lock, "notify", lambda t: None)
+    except ImportError:
+        pass
