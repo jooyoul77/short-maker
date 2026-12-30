@@ -117,6 +117,10 @@ def test_run_upload_gate_surfaces_rescue(monkeypatch, tmp_path):
     p = tmp_path / "t.mp4"
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1080x1920:d=3:r=10",
                     "-pix_fmt", "yuv420p", str(p)], check=True)
+    # run_upload_gate 에 나중에 붙은 검사(오디오 결함·떨림·음성)는 실제 mp4 를 연다 — 이 테스트의 대상이 아니므로 막는다
+    monkeypatch.setattr(qg, "audio_defect_gate", lambda *a, **k: {"ok": True})
+    monkeypatch.setattr("ai_gateway.jitter_check.check_jitter", lambda *a, **k: ([], {}))
+    monkeypatch.setattr("ai_gateway.voice_guard.voice_gate", lambda *a, **k: {"ok": True})
     _stub_extract(monkeypatch, tmp_path)
     _stub(monkeypatch, text=RIGHT)
     g = qg.run_upload_gate(p, SCRIPT, None, lambda v: WRONG, out_dir=tmp_path / "f", subtitles=None,

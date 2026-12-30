@@ -115,6 +115,10 @@ def test_spell_numbers():
 
 def gate(monkeypatch, tmp_path, heard_by_round):
     monkeypatch.setattr(qg, "frame_audit", lambda *a, **k: {"ok": True, "problems": []})
+    # run_upload_gate 에 나중에 붙은 검사(오디오 결함·떨림·음성)는 실제 mp4 를 연다 — 이 테스트의 대상이 아니므로 막는다
+    monkeypatch.setattr(qg, "audio_defect_gate", lambda *a, **k: {"ok": True})
+    monkeypatch.setattr("ai_gateway.jitter_check.check_jitter", lambda *a, **k: ([], {}))
+    monkeypatch.setattr("ai_gateway.voice_guard.voice_gate", lambda *a, **k: {"ok": True})
     monkeypatch.setattr(qg, "CANDIDATES_PATH", tmp_path / "cand.json")
     calls = []
     g = qg.run_upload_gate(tmp_path / "v.mp4", SCRIPT, lambda t, f: calls.append(f),
