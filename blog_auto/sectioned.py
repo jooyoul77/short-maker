@@ -126,6 +126,8 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
             n = _chars(ps)
             if n < smin:
                 return f"이 칸 본문 {n}자 — {smin}자 이상으로 보강"
+            if n > smax + 60:       # 합계가 상한을 넘어 조립이 통째로 실패하던 문제(2026-12-30: 6칸 합 2,818자)
+                return f"이 칸 본문 {n}자 — {smax}자 이하로 줄여 핵심만"
             bad = [w for w in BANNED if any(w in p for p in ps)]
             return f"금지어 {bad[0]!r} 를 `~로`·`~덕분에`·`~줍니다` 같은 구어체로" if bad else None
         prompt = (base + f"글 제목: {meta['title']}\n지금 쓸 칸: `## {h}` — {SECTION_HINT[h]}.\n"
