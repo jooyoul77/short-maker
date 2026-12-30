@@ -8,7 +8,7 @@ test *files:
 
 # 전체 pytest + 5MB 가드 → 전부 통과하면 QA 통과 기록(승격 허용 조건)
 qa:
-    D:/tools/gitleaks/gitleaks.exe detect --source . --no-git --redact --no-banner
+    D:/tools/gitleaks/gitleaks.exe detect --source . --no-git --redact --no-banner -c .gitleaks.toml
     {{py}} -m ruff check .
     {{py}} tools/promote.py size-guard
     {{py}} -m pytest tests -q

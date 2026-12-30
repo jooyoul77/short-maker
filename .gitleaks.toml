@@ -1,0 +1,15 @@
+# 기본 규칙 + 오탐 경로 허용(모델 ID·해시·가짜 테스트 토큰·큐 오류 기록). 실제 코드 경로는 계속 검사한다.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "테스트·문서·큐 기록·상태 파일의 가짜 토큰/해시/모델 ID"
+paths = [
+  '''(^|/)tests?/''',
+  '''(^|/)Test/''',
+  '''^docs/''',
+  '''^queue/''',
+  '''^output/''',
+  '''^ai_gateway/registry\.py$''',
+  '''^tools/selftest_.*\.py$''',
+]

@@ -9,7 +9,7 @@ repos:
         types: [python]
       - id: gitleaks
         name: gitleaks (비밀값 유출)
-        entry: D:/tools/gitleaks/gitleaks.exe protect --staged --redact --no-banner
+        entry: D:/tools/gitleaks/gitleaks.exe protect --staged --redact --no-banner -c .gitleaks.toml
         language: system
         pass_filenames: false
       - id: large-files
