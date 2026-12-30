@@ -67,7 +67,7 @@ def append_event(file=DEFAULT_FILE, **kw) -> dict:
         ev["domain"] = dom
     if ev["result"] in _RESULT_STATUS:
         ev["status"] = kw.get("status") or _RESULT_STATUS[ev["result"]]
-    for k in ("artifact", "note"):
+    for k in ("artifact", "note", "template"):
         if kw.get(k):
             ev[k] = str(kw[k])
     if kw.get("seed"):
@@ -139,6 +139,14 @@ def summarize(events: list[dict]) -> str:
             g[e.get(key, "?")][1] += e.get("result") == "pass"
         parts = [f"{k} {v[1]}/{v[0]}({_rate(v[1], v[0])})" for k, v in sorted(g.items())]
         lines.append(f"{label}별 성공률: " + " · ".join(parts))
+
+    tpl = defaultdict(lambda: [0, 0])                   # 템플릿별 성공률(template 필드가 있는 기록만)
+    for e in events:
+        if e.get("template"):
+            tpl[e["template"]][0] += 1
+            tpl[e["template"]][1] += e.get("result") == "pass"
+    if tpl:
+        lines.append("템플릿별 성공률: " + " · ".join(f"{k} {ok}/{n}({_rate(ok, n)})" for k, (n, ok) in sorted(tpl.items())))
 
     # 병목: (단계, 사유) 별 비성공 건수 + 낭비 시간
     b = defaultdict(lambda: [0, 0.0])
