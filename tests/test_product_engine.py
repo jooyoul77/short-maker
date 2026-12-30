@@ -24,7 +24,8 @@ def test_cli_has_engine_flag():
     assert '"--engine"' in src and 'choices=["remotion", "ffmpeg"]' in src
 
 
-def test_build_props_contract(tmp_path):
+def test_build_props_contract(tmp_path, monkeypatch):
+    monkeypatch.setenv("SHORTS_KB_ENGINE", "css")   # 떨림 수정(#8047997981) 이후 기본은 cv2 → 옛 still+kb 경로는 css 로 검증
     from PIL import Image
     for n in ("a", "b"):
         Image.new("RGB", (64, 64)).save(tmp_path / f"{n}.png")
@@ -50,3 +51,17 @@ def test_remotion_failure_falls_back_to_ffmpeg(monkeypatch, tmp_path):
     monkeypatch.setattr(fs, "_run", lambda args, cwd=None: called.setdefault("ff", 0) or called.update(ff=1))
     fs.render_segments([], {}, tmp_path, engine="remotion")
     assert called["ff"] == 1
+
+
+def test_build_props_kb_cv2_renders_video_clip(tmp_path, monkeypatch):
+    """기본(cv2) 엔진: 확대·이동(kb) 사진 컷은 미리 렌더한 영상 컷(kind=video)으로 넘어간다."""
+    from PIL import Image
+    monkeypatch.delenv("SHORTS_KB_ENGINE", raising=False)
+    rendered = []
+    monkeypatch.setattr(pe, "render_kb_clip", lambda src, dst, kb, frames, w, h, fps: rendered.append((dst.name, frames)))
+    Image.new("RGB", (64, 64)).save(tmp_path / "a.png")
+    kb = {"z0": 1.0, "z1": 1.2, "move": "pan_left", "pan": 0.05, "fx": 0.4, "fy": 0.6}
+    shots = [{"i": 0, "visual": "a", "source": "photo", "dur": 1.0, "kb": kb}]
+    p = pe.build_props(shots, {"a": {"path": str(tmp_path / "a.png")}}, tmp_path / "stage", "_t", 1080, 1920, 30)
+    assert p["shots"][0]["kind"] == "video" and p["shots"][0]["frames"] == 30
+    assert rendered == [("kb000.mp4", 30)]

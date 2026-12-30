@@ -130,8 +130,9 @@ def clear_stale_index_lock(repo, max_age: float = STALE_LOCK_SEC, running=None, 
         return f"error:{lock}: {type(e).__name__}: {e}"
 
 
-def run_git(args, repo, timeout: int = 90, runner=None):
-    """git 을 실행하되 index.lock 오류면 죽은 락을 정리한 뒤 1회만 재시도. 반환 (rc, 출력)."""
+def run_git_retry(args, repo, timeout: int = 90, runner=None):
+    """(rc, 출력) 쌍을 돌려준다. 이름 충돌 수정: 예전엔 아래 run_git(CompletedProcess)에 가려져 호출 불가였다.
+    git 을 실행하되 index.lock 오류면 죽은 락을 정리한 뒤 1회만 재시도. 반환 (rc, 출력)."""
     import subprocess
     run = runner or (lambda a: subprocess.run(["git", *a], cwd=str(repo), capture_output=True, timeout=timeout))
     for attempt in (0, 1):

@@ -132,7 +132,7 @@ def test_stale_index_lock_and_retry(tmp_path, monkeypatch):
 
     seq = [R(128, b"fatal: Unable to create '.git/index.lock': File exists"), R(0, b"")]
     n = []
-    rc, _ = gitlock.run_git(["status"], tmp_path, runner=lambda a: (n.append(a) or seq.pop(0)))
+    rc, _ = gitlock.run_git_retry(["status"], tmp_path, runner=lambda a: (n.append(a) or seq.pop(0)))
     assert rc == 0 and len(n) == 2 and not lock.exists()
 
 

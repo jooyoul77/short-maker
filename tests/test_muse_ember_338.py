@@ -33,7 +33,7 @@ def test_order_and_included():
     assert gt.OPENROUTER_MODELS[0] == "google/gemma-4-26b-a4b-it:free"   # #407: muse-ember 는 404(무료 종료)
     assert "google/gemma-4-26b-a4b-it:free" in gt.fallback_models(gt.OPENROUTER_MODELS)
     assert "meta/muse-ember-1.1:free" not in gt.OPENROUTER_MODELS
-    assert gt.MIN_TOKENS == {"openrouter": 1024, "nvidia": 2048, "exaone": 8000}
+    assert gt.MIN_TOKENS == {"openrouter": 1024, "nvidia": 2048, "exaone": 8000, "groq": 2048}   # groq: gpt-oss 추론형 대응으로 추가
 
 
 def test_openrouter_floor_1024():

@@ -1,6 +1,10 @@
 import sys
 from pathlib import Path
 
+ROOT_ = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT_))
+import tools.bridge_version  # noqa: E402,F401  (네임스페이스 패키지 tools 를 studio/tools 보다 먼저 확정)
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import tg_muse as m
 import telegram_bridge as b
@@ -55,7 +59,8 @@ def test_room_direct_shortcuts(monkeypatch):
     assert b.handle_topic(msg("ㅍ 상태 알려줘"), OWNER, lambda t: None, tmap=TMAP, **kw) == "pickle"
     assert b.handle_topic(msg("평소 회의"), OWNER, lambda t: None, tmap=TMAP, **kw) == "warroom"
     assert b.handle_topic(msg("ㅍㅍ 잡담"), OWNER, lambda t: None, tmap=TMAP, **kw) == "warroom"
-    assert sent == [("chat", "상태 알려줘"), ("war", "평소 회의")] or sent[0] == ("chat", "상태 알려줘")
+    # 편집국(166)에서 온 직통은 [AI편집국] 출처 표시를 위해 라벨이 "warroom" 이다(tg_pickle_direct.PREFIX). ㅍㅍ 는 단축키가 아니라 편집국 라운드.
+    assert sent == [("warroom", "상태 알려줘"), ("war", "평소 회의"), ("war", "ㅍㅍ 잡담")]
     # 1인 방(preview·lab·chat) 무접두어 → 직통
     for tid, name in (("4", "preview"), ("469", "lab"), ("10", "chat")):
         sent.clear()

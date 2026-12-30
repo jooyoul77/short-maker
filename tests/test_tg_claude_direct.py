@@ -1,6 +1,10 @@
 import sys
 from pathlib import Path
 
+ROOT_ = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT_))
+import tools.bridge_version  # noqa: E402,F401  (네임스페이스 패키지 tools 를 studio/tools 보다 먼저 확정)
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "studio"))
 import telegram_bridge as b
@@ -45,8 +49,11 @@ def test_worker_reply_topic(monkeypatch):
     got = []
     monkeypatch.setattr(tn, "send_text", lambda t, thread_id=None, **k: got.append((t, thread_id)) or True)
     assert worker._reply_to_topic("# route: claude\n# reply_topic: 99\n", True, {"out_text": "끝" * 2000})
-    assert got[0][1] == 99 and len(got[0][0]) <= 1000
+    assert got[0][1] == 99 and len(got[0][0]) <= 3500        # 예전 1000자 한도 → 3500자(_split_reply)
     assert not worker._reply_to_topic("# route: claude\n", True, {"out_text": "x"})
+    got.clear()                                                # 긴 회신은 잘리지 않고 여러 개로 나뉜다
+    assert worker._reply_to_topic("# route: claude\n# reply_topic: 99\n", True, {"out_text": ("끝" * 100 + "\n") * 80})
+    assert len(got) >= 2 and all(len(t) <= 3600 for t, _ in got) and all(th == 99 for _, th in got)
 
 
 def test_history_roundtrip_and_reset(tmp_path):
