@@ -1,0 +1,19 @@
+# 수동/CI 실행용: python -m pre_commit run --all-files   (훅 설치는 하지 않는다 — Prod 의 기존 큰 파일 훅 보존)
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff (버그 종류 규칙)
+        entry: D:/shorts-maker/studio/.venv/Scripts/python.exe -m ruff check
+        language: system
+        types: [python]
+      - id: gitleaks
+        name: gitleaks (비밀값 유출)
+        entry: D:/tools/gitleaks/gitleaks.exe protect --staged --redact --no-banner
+        language: system
+        pass_filenames: false
+      - id: large-files
+        name: 큰 파일 검사(기존)
+        entry: D:/shorts-maker/studio/.venv/Scripts/python.exe tools/check_large_files.py
+        language: system
+        pass_filenames: false
