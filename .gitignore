@@ -145,3 +145,7 @@ secrets/google/
 !tools/naver_3in1_selectors.json
 # blender_kit 이 코드로 읽는 데이터(스키마·검수 기준). 상위 data/ 규칙의 예외
 !studio/blender_kit/data/
+
+# 실행 중에만 잠깐 생기는 잠금 파일 — 워커 스냅샷(git add -A)이 잡으면 'unable to index file' 로 git 이 실패·지연된다
+state/*.lock
+blog_auto/state/*.lock

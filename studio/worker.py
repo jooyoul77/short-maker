@@ -1402,8 +1402,14 @@ CLAUDE_PROBE_TIMEOUT = 60
 _CLAUDE_PROBE: dict = {"max_turns": None, "light_model": None, "output_format": None}   # 워커 프로세스당 1회만 확인
 
 
+GIT_SLOW_S = 10   # 이 초수를 넘긴 git 호출은 로그에 남긴다(폴·스냅샷 지연 원인 추적)
+
+
 def _git(*args: str, fh=None, root: Path | None = None) -> int:
+    t0 = time.monotonic()
     r = gitlock.run_git(args, root or ROOT, timeout=120, capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=NOWIN)
+    if (dt := time.monotonic() - t0) >= GIT_SLOW_S:
+        log(f"[git] 느림 {args[0] if args else ''} {dt:.1f}s rc={r.returncode}", fh)
     out = ((r.stdout or "") + (r.stderr or "")).strip()
     if out and fh:
         fh.write("  " + out.replace("\n", "\n  ") + "\n"); fh.flush()
