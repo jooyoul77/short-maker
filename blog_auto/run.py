@@ -284,6 +284,13 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
             entry["warnings"].append(f"keyword_crowded:{keyword}")
             keyword, facts = alt, _facts(alt)
             entry["keyword"] = keyword
+    # 근거 0건이면 글을 쓰기 전에 다음 후보로 넘어간다(최대 2번). 끝까지 비면 아래 게이트가 그대로 중단한다.
+    keyword, facts, skipped = gates.pick_keyword_with_facts(
+        keyword, facts, [c["keyword"] for c in kw["candidates"]], _facts)
+    for s_kw in skipped:
+        log(f"keyword={s_kw} 는 근거 자료 0건 → 다음 후보로")
+        entry["warnings"].append(f"keyword_no_facts:{s_kw}")
+    entry["keyword"] = keyword
     entry["warnings"] += facts["warnings"]
     fg = gates.facts_gate(facts)       # facts·출처 0건이면 pass 오판 없이 즉시 중단
     if fg["block"]:

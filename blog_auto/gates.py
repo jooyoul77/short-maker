@@ -29,6 +29,18 @@ def review_verdict_gate(rv: dict | None) -> dict:
     return {"block": False, "code": "", "reason": ""}
 
 
+def pick_keyword_with_facts(keyword: str, facts: dict, candidates: list[str], get_facts, limit: int = 2):
+    """근거 0건이면 다음 후보 키워드로 최대 `limit`번 넘어간다. (키워드, facts, 건너뛴 키워드들) 반환.
+    shortcut: 후보를 앞에서부터 순서대로만 본다(점수 재계산 없음), 후보 점수 반영이 필요해지면 keywords 모듈로 이동."""
+    skipped: list[str] = []
+    for alt in [c for c in candidates if c != keyword][:limit]:
+        if not facts_gate(facts)["block"]:
+            break
+        skipped.append(keyword)
+        keyword, facts = alt, get_facts(alt)
+    return keyword, facts, skipped
+
+
 def facts_gate(facts: dict | None) -> dict:
     """facts·출처가 0건이면 차단."""
     f = facts or {}
