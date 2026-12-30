@@ -191,10 +191,7 @@ def _repair_once(gen, system: str, draft: dict, ck: dict, facts: dict, safe: boo
     return _gen(gen, system + "\n\n" + rp + (("\n" + SAFE_LINE) if safe else "") + (("\n" + PARITY_LINE) if parity_on() and facts.get("axes") is not None else ""))
 
 
-_SAFE_FIXES = (("을 통해", "으로"), ("를 통해", "로"), ("다양한", "여러"), ("측면에서", "면에서"),
-               # 내부 작업 단계 이름이 본문에 새는 것(gates.LEAK_PHRASES)도 같은 방식으로 교체. 긴 문구를 먼저
-               ("키워드·주제 선정", "주제 고르기"), ("키워드 선정", "주제 고르기"), ("주제 선정", "주제 고르기"),
-               ("자료 수집", "자료 확인"), ("수집한 자료", "확인한 자료"), ("수집된 자료", "확인된 자료"))
+_SAFE_FIXES = sectioned.SAFE_FIXES      # 단일 출처(sectioned 칸 검사와 공유)
 
 
 def autofix_banned(d: dict) -> dict:

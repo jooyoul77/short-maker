@@ -79,3 +79,17 @@ def test_short_total_triggers_top_up_of_shortest_section():
         return {"text": json.dumps({"paragraphs": ["가" * each] * 3})}
     d = sectioned.build(gen, "sys", "facts", "키워드")
     assert d is not None and calls["topup"] >= 1
+
+
+def test_safe_banned_word_in_section_is_fixed_not_retried():
+    seen = []
+
+    def gen(prompt, config=None):
+        if "글 전체 메타만" in prompt:
+            return {"text": json.dumps(META)}
+        if "비교표만" in prompt:
+            return {"text": json.dumps(TABLE)}
+        seen.append(prompt)
+        return {"text": json.dumps({"paragraphs": ["다양한 방법을 " + "가" * 90] * 3})}
+    d = sectioned.build(gen, "sys", "facts", "키워드")
+    assert d is not None and "다양한" not in d["body_markdown"] and not any("직전 응답 반려" in p for p in seen)

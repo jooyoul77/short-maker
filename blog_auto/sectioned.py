@@ -23,6 +23,19 @@ SECTION_HINT = {
     "특장점": "독자가 얻는 것 2~3가지",
     "장단점": "단점·주의점도 솔직하게. 마지막 문단에 `다만`·`주의` 중 하나로 아쉬운 점",
 }
+SAFE_FIXES = (("을 통해", "으로"), ("를 통해", "로"), ("다양한", "여러"), ("측면에서", "면에서"),
+              # 내부 작업 단계 이름이 본문에 새는 것(gates.LEAK_PHRASES)도 같은 방식으로 교체. 긴 문구를 먼저
+              ("키워드·주제 선정", "주제 고르기"), ("키워드 선정", "주제 고르기"), ("주제 선정", "주제 고르기"),
+              ("자료 수집", "자료 확인"), ("수집한 자료", "확인한 자료"), ("수집된 자료", "확인된 자료"))
+# shortcut: 을/를 앞 받침 구분 없이 고정 치환(예: 서울을 통해→서울으로), 조사 보정이 필요해지면 확장
+
+
+def apply_safe_fixes(text: str) -> str:
+    for a, b in SAFE_FIXES:
+        text = text.replace(a, b)
+    return text
+
+
 BANNED = ["을 통해", "를 통해", "측면에서", "제공합니다", "할 수 있습니다", "다양한", "결론적으로", "완벽한", "무조건", "뿐만 아니라", "반드시 오른"]
 FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.M)
 RETRY = 2
@@ -139,6 +152,8 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
                 return f"이 칸 본문 {n}자 — {smin}자 이상으로 보강"
             if n > smax * 2:        # 터무니없이 긴 칸만 재요청. 나머지 초과는 조립 단계에서 코드가 문장 단위로 덜어낸다
                 return f"이 칸 본문 {n}자 — {smax}자 이하로 줄여 핵심만"
+            ps = [apply_safe_fixes(p) for p in ps]       # 안전하게 바꿀 수 있는 금지어는 재요청 대신 코드가 교체
+            d["paragraphs"] = ps
             bad = [w for w in BANNED if any(w in p for p in ps)]
             return f"금지어 {bad[0]!r} 를 `~로`·`~덕분에`·`~줍니다` 같은 구어체로" if bad else None
         prompt = (base + f"글 제목: {meta['title']}\n지금 쓸 칸: `## {h}` — {SECTION_HINT[h]}.\n"
