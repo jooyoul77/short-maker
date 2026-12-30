@@ -11,6 +11,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+from collections import deque
 from datetime import datetime
 from pathlib import Path
 
@@ -241,6 +242,24 @@ GEMINI_DEFAULT_MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash")
 KEY_NAMES = ALIASES["GEMINI_API_KEY"]
 DEFAULT_CONFIG = {"temperature": 0.2, "maxOutputTokens": 4096}
 _NO_THINKING: set = set()      # thinkingConfig 를 거부(400)한 모델 — 다음 호출부터 처음부터 빼고 보낸다
+_CALL_TIMES: deque = deque()   # 최근 Gemini 호출 시각(속도 제한용)
+GEMINI_RPM_CAP = int(os.environ.get("GEMINI_RPM_CAP", "12"))   # 무료 분당 한도 여유(shortcut: 프로세스별 기록, 여러 프로세스 합산은 못 본다)
+
+
+def _throttle(now=time.time, sleep=time.sleep, cap=None) -> None:
+    """최근 60초 안 호출이 cap 에 닿으면 가장 오래된 호출 시각+60초까지 기다린 뒤 이번 호출 시각을 기록한다."""
+    cap = cap or GEMINI_RPM_CAP
+    t = now()
+    while _CALL_TIMES and t - _CALL_TIMES[0] >= 60:
+        _CALL_TIMES.popleft()
+    if len(_CALL_TIMES) >= cap:
+        wait = 60 - (t - _CALL_TIMES[0]) + 0.5
+        if wait > 0:
+            sleep(wait)
+        t = now()
+        while _CALL_TIMES and t - _CALL_TIMES[0] >= 60:
+            _CALL_TIMES.popleft()
+    _CALL_TIMES.append(t)
 
 # 작업 #330: Gemini 실패(타임아웃·429·빈 응답) 시 다른 제공자 무료 키로 우회
 GROQ_API = "https://api.groq.com/openai/v1/chat/completions"
@@ -448,6 +467,8 @@ def _generate_gemini(prompt: str, api_key: str | None = None, models: tuple | li
                 data=json.dumps({"contents": [{"role": "user", "parts": [{"text": prompt}]}],
                                  "generationConfig": cfg}).encode("utf-8"),
                 headers={"Content-Type": "application/json", "x-goog-api-key": key})
+            if not transport_given:
+                _throttle()
             calls += 1
             _t0, _inj = time.time(), transport_given
             try:
