@@ -40,3 +40,14 @@ def _no_real_telegram_from_profile_lock(monkeypatch):
         monkeypatch.setattr(profile_lock, "notify", lambda t: None)
     except ImportError:
         pass
+
+
+@pytest.fixture(autouse=True)
+def _isolate_approved_state_base(monkeypatch, tmp_path):
+    """scripts/approved_publish.py 의 BASE(state/approved_publish)는 failures.jsonl 등을 직접 쓴다.
+    테스트가 실제 운영 기록을 오염시키지 않게 임시 폴더로 돌린다(2026-12-30 14:19 사례)."""
+    try:
+        from scripts import approved_publish as ap
+        monkeypatch.setattr(ap, "BASE", tmp_path / "approved_state_base")
+    except ImportError:
+        pass
