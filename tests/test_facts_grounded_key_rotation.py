@@ -7,6 +7,15 @@ import urllib.error
 from blog_auto import facts
 
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _no_env_file(monkeypatch):
+    """실제 설정 파일(.env)에 둘째 키가 있는 PC 에서도 결과가 같도록 파일 읽기를 막는다."""
+    monkeypatch.setattr(facts.config, "get_env", lambda name, default="": default)
+
+
 class _Resp(io.BytesIO):
     def __enter__(self):
         return self

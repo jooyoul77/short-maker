@@ -40,7 +40,7 @@ def gemini_grounded(query: str, *, api_key: str | None = None, model: str = "gem
         return {"ok": False, "text": "", "urls": [], "error": "GEMINI_API_KEY 미설정"}
     body = {"contents": [{"parts": [{"text": query + "\n수치는 출처에 있는 것만, 한국어 12줄 이내 사실 요약으로 답하라. 출처에 없는 수치는 쓰지 마라."}]}],
             "tools": [{"google_search": {}}], "generationConfig": {"temperature": 0.1, "maxOutputTokens": 2048}}
-    k2 = (os.environ.get("GEMINI_API_KEY_2") or "").strip()      # 429(한도) 시 둘째 키로 1회 회전 — gemini_text 와 같은 방식
+    k2 = (os.environ.get("GEMINI_API_KEY_2") or config.get_env("GEMINI_API_KEY_2") or "").strip()  # 429(한도) 시 둘째 키로 1회 회전(환경변수 또는 설정 파일)
     keys = [key] + ([k2] if k2 and k2 != key else [])
     err = ""
     for kk in keys:
