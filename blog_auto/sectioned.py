@@ -96,6 +96,10 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
             return "faq 는 {q,a} 정확히 2개(답에 새 숫자 금지)"
         if not str(d.get("hook") or "").strip():
             return "hook 1문장 필요"
+        txt = " ".join([t, str(d.get("hook") or "")] + [str(x.get("q", "")) + " " + str(x.get("a", "")) for x in faq if isinstance(x, dict)])
+        bad = [w for w in BANNED if w in txt]
+        if bad:
+            return f"제목·훅·FAQ 에 금지어 {bad[0]!r} — `~로`·`~덕분에`·`~줍니다` 같은 구어체로 고친다"
         return None
 
     meta, err = _ask(gen, base + '글 전체 메타만 JSON 으로: {"title":"질문형 롱테일 제목","hook":"불편·손실 훅 1문장","tags":[5개],'
@@ -202,7 +206,13 @@ def build_product(gen, system: str, facts_text: str, keyword: str, *, chars: tup
             return "tags 는 정확히 5개"
         if not (isinstance(faq, list) and len(faq) == 2 and all(isinstance(x, dict) and x.get("q") and x.get("a") for x in faq)):
             return "faq 는 {q,a} 정확히 2개(답에 새 숫자 금지)"
-        return None if str(d.get("hook") or "").strip() else "hook 1문장 필요"
+        if not str(d.get("hook") or "").strip():
+            return "hook 1문장 필요"
+        txt = " ".join([t, str(d.get("hook") or "")] + [str(x.get("q", "")) + " " + str(x.get("a", "")) for x in faq if isinstance(x, dict)])
+        bad = [w for w in BANNED if w in txt]
+        if bad:
+            return f"제목·훅·FAQ 에 금지어 {bad[0]!r} — `~로`·`~덕분에`·`~줍니다` 같은 구어체로 고친다"
+        return None
 
     meta, err = _ask(gen, base + '글 전체 메타만 JSON 으로: {"title":"질문형 롱테일 제목","hook":"불편·손실 훅 1문장","tags":[5개],'
                      '"faq":[{"q","a"},{"q","a"}],"fact_used":[{"value","basis":"official|calc|assumed","src"}]}', meta_ck, log)
