@@ -72,7 +72,7 @@ def _parse_env_file(path: Path) -> dict:
     return out
 
 
-ENV_FILES = (".env", "studio/.env")          # 루트 → studio 순서로 병합(뒤가 덮어쓴다)
+ENV_FILES = (".env.local", ".env", "studio/.env")   # 병합 순서(뒤가 덮어쓴다): 로컬 보충 파일은 빈 키만 채우도록 맨 앞
 
 
 def env_file() -> dict:
