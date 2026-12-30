@@ -128,6 +128,7 @@ def log_process_event(slot: str, entry: dict, day: str, *, file=None) -> bool:
         kw = dict(task_id=f"blog_auto:{day}:{slot}", track="blog", domain="blog", stage="publish" if st == "published" else "qa",
                   result="pass" if ok else "fail", reason_code=code, elapsed_s=entry.get("duration_sec") or 0,
                   model=entry.get("gen_provider") or "", artifact=entry.get("report") or "",
+                  template=entry.get("template") or "",
                   note=("fix: " + FIX_HINTS[code]) if (not ok and code in FIX_HINTS) else (str(entry.get("error") or "")[:160] if not ok else ""),
                   seed=f"blog:{day}:{slot}:{st}:{entry.get('started_at', '')}:{entry.get('finished_at', '')}")
         if file:

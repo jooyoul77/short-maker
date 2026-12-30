@@ -2040,6 +2040,26 @@ def process_task(q: Path, f: Path, fh, light: bool = False, result: dict | None 
         _board_end(q, f, ok, result.get("rc"), time.time() - t0)
 
 
+def _template_of(head: str) -> str:
+    """작업 지시서 머리말(맨 앞 '#' 줄들)의 `# template: 이름` 을 읽는다(없으면 ""). 실행 기록의 템플릿별 성공률용."""
+    if not head:
+        return ""
+    try:
+        pattern = re.compile(r"^\s*#\s*template\s*:\s*(\S*)", re.IGNORECASE)
+        for line in head.splitlines():
+            stripped = line.strip()
+            if not stripped:
+                continue
+            if not stripped.startswith("#"):
+                return ""
+            match = pattern.match(line)
+            if match:
+                return match.group(1)[:40]
+        return ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def _process_task_logged(q, f, fh, light, result, lane, t0) -> bool:
     try:  # 처리 중 파일이 이동될 수 있어 헤더는 먼저 읽는다
         _head = f.read_text(encoding="utf-8", errors="replace")[:2000]
@@ -2060,7 +2080,7 @@ def _process_task_logged(q, f, fh, light, result, lane, t0) -> bool:
         else:
             res, why = ("fail" if result.get("executed") else "blocked"), str(result.get("reason") or "")[:80]
         log_event.append_event(task_id=f.stem, track=track, stage=stage, result=res, reason_code=why,
-                               elapsed_s=time.time() - t0, model=os.environ.get(
+                               template=_template_of(_head), elapsed_s=time.time() - t0, model=os.environ.get(
                                    "CLAUDE_BRIDGE_LIGHT_MODEL" if light or lane == "light" else "CLAUDE_BRIDGE_MODEL", "sonnet"))
     except Exception:
         pass
