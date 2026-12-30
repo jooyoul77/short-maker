@@ -191,6 +191,19 @@ def _repair_once(gen, system: str, draft: dict, ck: dict, facts: dict, safe: boo
     return _gen(gen, system + "\n\n" + rp + (("\n" + SAFE_LINE) if safe else "") + (("\n" + PARITY_LINE) if parity_on() and facts.get("axes") is not None else ""))
 
 
+def revise_accepted(old: dict, new: dict) -> bool:
+    """새로운 본문의 길이가 기존 본문의 85% 이상인지 확인하여 수락 여부를 결정한다."""
+    new_body = new.get("body_markdown")
+    if not isinstance(new_body, str):
+        return False
+
+    old_body = old.get("body_markdown")
+    if not isinstance(old_body, str) or len(old_body) == 0:
+        return True
+
+    return len(new_body) >= 0.85 * len(old_body)
+
+
 def _repairable(ck: dict, lblock: list, rv: dict | None) -> bool:
     """CHK-LEN 하나뿐이거나, 차단 0 + 뮤즈 제목 불일치일 때만."""
     blk = ck.get("block", [])
@@ -290,6 +303,8 @@ def _make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=loca
               + f"\n\n[facts]\n{facts_text(facts)}\n\n[원고]\n{json.dumps(draft, ensure_ascii=False)}")
         revised = _gen(gen, system + "\n\n" + rp + (("\n" + SAFE_LINE) if safe else ""))
         revisions += 1
-        if revised:
+        if revised and revise_accepted(draft, revised):     # 수정본이 크게 줄었으면 갈아끼우지 않는다
             draft = revised
+        elif revised:
+            warnings.append("revise_shrunk_kept_original")
     return {"draft": draft, "status": "review_failed", "checks": None, "review": None, "warnings": warnings, "revisions": revisions, "local_block": [], "block_summary": ""}
