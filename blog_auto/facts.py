@@ -284,7 +284,25 @@ def ref_brief(keyword: str, limit: int = 3, *, searcher=None, line_fetcher=None,
             "crowded": crowded(posts)}
 
 
-def collect(slot: str, kind: str, keyword: str, day: str, *, grounder=gemini_grounded, rss=news_rss,
+def web_search(keyword: str, *, limit: int = 6, searcher=None) -> dict:
+    """ddgs 웹 검색(무료·키 불필요) → news_rss 와 같은 모양 {"ok","text","urls","dates","error"}. 줄 = `제목 — 요약`."""
+    try:
+        if searcher is None:
+            from ddgs import DDGS
+            searcher = lambda q, n: DDGS().text(q, region="kr-kr", max_results=n)   # noqa: E731
+        lines, urls = [], []
+        for r in (searcher(keyword, limit) or []):
+            t, u = str(r.get("title") or "").strip(), str(r.get("href") or "").strip()
+            body = " ".join(str(r.get("body") or "").split())[:160]
+            if t and u:
+                lines.append(f"{t} — {body}" if body else t)
+                urls.append(u)
+        return {"ok": bool(lines), "text": "\n".join(lines), "urls": urls, "dates": [], "error": None}
+    except Exception as e:
+        return {"ok": False, "text": "", "urls": [], "dates": [], "error": _mask(f"{type(e).__name__}: {e}")[:200]}
+
+
+def collect(slot: str, kind: str, keyword: str, day: str, *, grounder=gemini_grounded, rss=news_rss, web=web_search,
             products: list[dict] | None = None, stock=stock_check, extra: dict | None = None,
             ref_getter=None) -> dict:
     warnings = []
@@ -296,7 +314,17 @@ def collect(slot: str, kind: str, keyword: str, day: str, *, grounder=gemini_gro
         source = "rss"
         if not g.get("ok"):
             source = "none"
-            warnings.append("facts_empty")
+    if config.get_env("BLOG_FACTS_DDGS", "0") == "1" and (source != "grounding" or len(g.get("text", "")) < 400):
+        w = web(keyword)        # 개선안 B(기본 꺼짐): 근거가 없거나 얇을 때 웹 검색 결과로 보강
+        if w.get("ok"):
+            g = {**g, "ok": True, "text": (str(g.get("text") or "") + "\n" + w["text"]).strip(), "urls": list(g.get("urls") or []) + w["urls"]}
+            warnings.append("web_facts_added")
+            if source == "none":
+                source = "web"
+        else:
+            warnings.append("web_facts_failed")
+    if source == "none":
+        warnings.append("facts_empty")
     facts = {"slot": slot, "day": day, "keyword": keyword, "source": source, "summary": g.get("text", ""),
              "sources": [u for u in g.get("urls", []) if u][:10], "products": [], "warnings": warnings,
              "source_dates": [x for x in (g.get("dates") or []) if x][:10]}

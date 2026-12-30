@@ -220,7 +220,7 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
     if not trim_to_hi():
         return None
     stats = {"dup_before": sum(len(v) for v in dup_sentences(out).values())}
-    if os.environ.get("BLOG_SECTION_DEDUP") == "1":      # 개선안 A(기본 꺼짐): 앞 칸과 같은 문장이 있는 칸만 한 번 다시 쓰게 한다
+    if os.environ.get("BLOG_SECTION_DEDUP", "1") != "0":      # 개선안 A(기본 켜짐, 끄려면 0. 실측 반복 문장 4→0 두 번): 앞 칸과 같은 문장이 있는 칸만 한 번 다시 쓰게 한다
         for h, sents in dup_sentences(out).items():
             ps = next(x[1] for x in out if x[0] == h)
             tries[h] = 0
