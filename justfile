@@ -11,7 +11,7 @@ qa:
     D:/tools/gitleaks/gitleaks.exe detect --source . --no-git --redact --no-banner -c .gitleaks.toml
     {{py}} -m ruff check .
     {{py}} tools/promote.py size-guard
-    {{py}} -m pytest tests -q
+    {{py}} -m pytest tests -q -n 6
     {{py}} -m sm.cli.main mark test pass
     {{py}} -m sm.cli.main qa
     {{py}} tools/promote.py qa-pass
