@@ -1,0 +1,24 @@
+# route: claude
+# lane: side
+# title: 전체 오픈소스 설치 목록 인벤토리 정리 (블렌더 포함)
+
+# route: claude
+# title: [전체 오픈소스 인벤토리] 블렌더 포함 D:\shorts-maker 및 집 PC 설치 목록 정리
+# nonce: 20261230-1115-full-oss-inventory
+# notify: silent
+
+작업 성격: 읽기 전용 전체 스캔 + 정리 문서 1개 작성 (`docs/installed_oss_inventory.md`). 코드 수정, 삭제, 설치, 커밋·push, 예약 변경은 하지 말 것.
+
+주열님이 블렌더 등을 포함해 실제로 설치된 **모든** 오픈소스 목록을 한눈에 보고 싶어한다.
+
+할 일:
+1. `D:\shorts-maker` 및 집 PC 실제 설치 환경 기준으로 설치/포함된 오픈소스·외부 도구·로컬 모델·블렌더 자산을 아래 6개 그룹으로 빠짐없이 조사한다.
+   - **블렌더 생태계 전체:** Blender 버전/경로, 설치된 애드온/MCP(`blender_kit`, MCP 서버 등), CC0 3D 에셋·HDRI·셰이더·라이브러리, `3d-studio`·`Arrietty`·`Froggie` 등 관련 폴더
+   - **영상·음성·이미지·분석 도구:** ffmpeg, VoxCPM2, ComfyUI(+커스텀 노드·모델), Remotion, yt-dlp, faster-whisper, PySceneDetect, MediaPipe, OpenCV, OmniParser 등 실제 설치된 전체
+   - **파이썬 패키지 목록:** 시스템 python / `studio\.venv` 등 각 가상환경별 실제 핵심 라이브러리와 버전
+   - **Node/JS 패키지 목록:** 각 `package.json` 기준
+   - **로컬 LLM·AI 모델:** `ollama list`, HuggingFace/로컬 가중치 폴더 등 실제 확인된 모델 전체와 용량
+   - **기타 클론/포터블 오픈소스 폴더:** `vendor/`, `tools/`, `third_party/`, `Test/`, `video-analyzer/` 등 루트·하위 실제 있는 오픈소스 폴더 전체
+2. 각 항목마다 `이름 | 용도 | 설치 위치 | 버전/용량(확인된 경우) | 현재 상태(사용중/보류/미확인)` 형식으로 표를 만든다.
+3. 확인하지 못한 항목은 추측하지 말고 `미확인`으로 표기한다.
+4. `docs/installed_oss_inventory.md`에 전체 저장하고, stdout에도 그룹별 핵심 요약 표를 그대로 출력한다.
