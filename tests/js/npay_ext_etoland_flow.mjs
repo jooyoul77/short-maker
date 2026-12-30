@@ -95,7 +95,8 @@ if (!stC.state.links.some(l => l.url.includes("auto-old"))) {
 globalThis.fetch = async (url) => {
   const str = String(url);
   if (str.includes("etoland.co.kr/b/hotdeal")) {
-    const today = new Date().toISOString().slice(0, 10);
+    const d = new Date(), pad = (n) => String(n).padStart(2, "0");   // 로컬 날짜(위 20행과 동일). UTC 로 만들면 KST 00~09시에 어긋난다
+    const today = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     return { ok: true, text: async () => `<a href="/hit/hotdeal/view/${today}-%EC%9D%BC%EC%9D%BC%EC%A0%81%EB%A6%BD-x-1234567?a=1">일일적립</a>` };
   }
   if (str.includes("/hit/hotdeal/view/")) {
