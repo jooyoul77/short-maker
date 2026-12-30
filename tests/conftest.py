@@ -1,6 +1,13 @@
 """테스트는 실제 Ollama·ComfyUI 를 부르지 않는다 (#196): VRAM 언로드는 기본으로 끈다.
 가드를 검증하는 테스트만 이 환경변수를 지우고 가짜 opener 를 쓴다."""
+import os
+import tempfile
+
 import pytest
+
+# 운영 상태 폴더(state/approved_publish)의 failures.jsonl 등을 테스트가 오염시키지 않게, 어떤 모듈 import 보다 먼저
+# 임시 폴더로 돌린다. 모듈 이름(approved_publish / scripts.approved_publish)과 무관하게 적용된다(2026-12-30 14:19 사례).
+os.environ.setdefault("SM_APPROVED_BASE", tempfile.mkdtemp(prefix="sm_approved_base_"))
 
 
 @pytest.fixture(autouse=True)
@@ -42,12 +49,3 @@ def _no_real_telegram_from_profile_lock(monkeypatch):
         pass
 
 
-@pytest.fixture(autouse=True)
-def _isolate_approved_state_base(monkeypatch, tmp_path):
-    """scripts/approved_publish.py 의 BASE(state/approved_publish)는 failures.jsonl 등을 직접 쓴다.
-    테스트가 실제 운영 기록을 오염시키지 않게 임시 폴더로 돌린다(2026-12-30 14:19 사례)."""
-    try:
-        from scripts import approved_publish as ap
-        monkeypatch.setattr(ap, "BASE", tmp_path / "approved_state_base")
-    except ImportError:
-        pass

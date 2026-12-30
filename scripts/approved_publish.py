@@ -36,7 +36,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-BASE = ROOT / "state" / "approved_publish"
+BASE = Path(os.environ["SM_APPROVED_BASE"]) if os.environ.get("SM_APPROVED_BASE") else ROOT / "state" / "approved_publish"  # 테스트가 임시 폴더로 돌린다(운영 기록 오염 방지)
 QUEUE, APPROVALS, RUNS = BASE / "queue", BASE / "approvals", BASE / "runs"
 KINDS = ("econ_youtube", "livingpick_youtube", "blogger", "littly_edit", "naver_blog", "naver_blog_delete",
          "naver_blog_update", "blogger_update", "blogger_delete", "naver_clip_update", "naver_clip_delete", "naver_clip_upload", "youtube_takedown", "youtube_visibility", "youtube_delete", "youtube_update")
