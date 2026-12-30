@@ -146,11 +146,20 @@ def test_run_blogger_dry_run_uses_it_keyword_and_logs_event(tmp_path, monkeypatc
     assert runs[-1]["keyword"] == e["keyword"]
 
 
-def test_run_revise_verdict_stops_review_failed(tmp_path, monkeypatch):
+def test_run_revise_verdict_with_only_deterministic_warnings_does_not_stop(tmp_path, monkeypatch):
+    """verdict=revise 라도 지적이 전부 결정론 항목(경고로 낮춰짐)이면 막지 않는다(2026-12-30 모순 해소)."""
     _patch(tmp_path, monkeypatch)
     rv = {"verdict": "revise", "violations": [{"rule_id": "F-002", "quote": "zz", "fix": ""}], "model": "m", "source": "s"}
     e = run.run_slot("blogger_0800", datetime(2026, 12, 25, 8, 0), deps=_deps(tmp_path, IT_DRAFT, review=lambda *a, **k: rv))
-    assert e["state"] == "review_failed" and e["error_code"] == "review_failed" and "verdict=revise" in e["error"], e
+    assert e["state"] != "review_failed", e
+
+
+def test_run_revise_verdict_with_real_local_block_stops_review_failed(tmp_path, monkeypatch):
+    _patch(tmp_path, monkeypatch)
+    rv = {"verdict": "revise", "violations": [{"rule_id": "F-002", "quote": "zz", "fix": ""}], "model": "m", "source": "s"}
+    monkeypatch.setattr(run.draft_mod, "local_violations", lambda *a, **k: ([{"rule_id": "X-1"}], []))
+    e = run.run_slot("blogger_0800", datetime(2026, 12, 25, 8, 0), deps=_deps(tmp_path, IT_DRAFT, review=lambda *a, **k: rv))
+    assert e["state"] == "review_failed" and e["error_code"] == "review_failed", e   # 차단 사유가 있으면 초안 단계에서 이미 막힌다
     ev = log_event.load_events(tmp_path / "events.jsonl")[-1]
     assert ev["result"] == "fail" and ev["reason_code"] == "review_failed" and ev["domain"] == "blog"
 

@@ -19,9 +19,15 @@ LEAK_PHRASES = ["자료 수집", "키워드·주제 선정", "키워드 선정",
                 "dry-run", "드라이런", "프롬프트", "슬롯"]
 
 
-def review_verdict_gate(rv: dict | None) -> dict:
-    """로컬 검수 verdict 가 revise 면 차단. (검수 불가 None 은 별도 경고 경로)"""
+def review_verdict_gate(rv: dict | None, local_block: list | None = None) -> dict:
+    """로컬 검수 verdict 가 revise 면 차단. (검수 불가 None 은 별도 경고 경로)
+
+    local_block 을 넘기면(draft.local_violations 의 차단 목록) 그것이 비어 있을 때는 막지 않는다 —
+    표·태그·제목 같은 결정론 항목 지적은 이미 경고로 낮춰졌는데 verdict 만으로 막던 모순(2026-12-30).
+    """
     v = (rv or {}).get("verdict")
+    if v == "revise" and local_block is not None and not local_block:
+        return {"block": False, "code": "", "reason": ""}
     if v == "revise":
         viol = (rv or {}).get("violations") or []
         ids = ",".join(str(x.get("rule_id")) for x in viol[:5] if isinstance(x, dict))
