@@ -81,6 +81,8 @@ def test_process_task_fills_result(tmp_path, monkeypatch, logged_in, executed, r
     monkeypatch.setattr(worker, "claude_env", lambda: {})
     monkeypatch.setattr(worker.subprocess, "run",
                         lambda *a, **k: SimpleNamespace(returncode=7, stdout="", stderr="boom"))
+    # 워커는 클로드를 run_bounded(임시 파일 출력·경보·하드 타임아웃)로 실행한다 — 이것도 막아야 실제 실행으로 새지 않는다
+    monkeypatch.setattr(worker, "run_bounded", lambda *a, **k: SimpleNamespace(returncode=7, stdout="", stderr="boom"))
     tf = tmp_path / "claude_task_1_light.txt"
     tf.write_text("do it", encoding="utf-8")
     st: dict = {}

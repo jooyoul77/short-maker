@@ -55,7 +55,7 @@ class Env:
         monkeypatch.setattr(w, "LOG_DIR", tmp_path / "logs")
         monkeypatch.setattr(w, "claude_logged_in", lambda fh: True)
         monkeypatch.setattr(w, "snapshot", lambda *a, **k: True)
-        monkeypatch.setattr(w, "claude_cmd", lambda light=False: ["claude", "--model", "x"])
+        monkeypatch.setattr(w, "claude_cmd", lambda *a, **k: ["claude", "--model", "x"])   # claude_cmd 가 task_name·text 인자를 받게 됨
         monkeypatch.setattr(w, "claude_env", lambda: {})
         self.claude_calls, self.fb_calls = [], []
         out = run_out
