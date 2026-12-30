@@ -63,7 +63,6 @@ def main() -> int:
                     tts.mp3_to_wav(mp3, wav48)
                 else:
                     raw = out / f"{name}_{i:02d}.raw.wav"
-                    import os
                     os.environ["GEMINI_TTS_MODEL"] = model
                     used = gemini_tts.synth(t, raw, voice=a.voice)
                     tts.mp3_to_wav(raw, wav48)   # 이름과 달리 아무 오디오나 48k 스테레오 wav 로 변환

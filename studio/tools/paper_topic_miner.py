@@ -3,6 +3,7 @@
 """
 from __future__ import annotations
 import argparse, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request, xml.etree.ElementTree as ET, datetime, pathlib
+from pathlib import Path
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 EUTILS = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils'
