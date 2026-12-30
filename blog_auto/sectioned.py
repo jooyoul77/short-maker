@@ -68,8 +68,7 @@ def _ask(gen, prompt: str, check, log=None):
     for n in range(RETRY + 1):
         t0 = time.monotonic()
         r = gen(p, config={"temperature": 0.4, "maxOutputTokens": 2048})
-        if log:
-            log(f"sectioned gen {time.monotonic() - t0:.0f}s try{n + 1}")      # 느린 구간 찾기용(호출 1번당 초)
+        CALL_SECS.append(round(time.monotonic() - t0, 1))      # 느린 구간 찾기용(호출 1번당 초). run.py 가 요약을 로그에 남긴다
         d = _obj(r.get("text") if isinstance(r, dict) else r)
         err = "JSON 하나만 출력(코드펜스·설명 금지)" if d is None else (check(d) or "")
         if not err:
@@ -96,6 +95,7 @@ def _trim_last_sentence(ps: list[str]) -> bool:
     return True
 
 
+CALL_SECS: list = []        # build() 안 gen 호출 1번당 걸린 초(프로세스 동안 누적)
 LAST_STATS: dict = {}       # 마지막 build() 의 측정값(드라이런 경고용): dup_before / dup_after
 
 
@@ -234,7 +234,7 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
         _fail(f"표: {err}")
         return None
     # 상한 초과는 칸을 다시 쓰게 하지 않고 코드가 덜어낸다: 3문단 초과 칸의 맨 끝 문단부터(칸당 최소 3문단 유지)
-    hi, size = int(chars[1]), lambda: sum(len(h) + 5 + sum(len(p) + 2 for p in ps) for h, ps in out)
+    hi, size = int(chars[1]) - 60, lambda: sum(len(h) + 5 + sum(len(p) + 2 for p in ps) for h, ps in out)      # 제목·훅·부가 문구가 붙어 2,000자를 넘지 않게 여유 60자
     def trim_to_hi() -> bool:
         while size() > hi:
             h, ps = max(out, key=lambda x: (len(x[1]), sum(map(len, x[1]))))

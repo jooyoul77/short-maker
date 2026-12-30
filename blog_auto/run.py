@@ -15,7 +15,7 @@ from pathlib import Path
 
 from studio import alerts
 from studio.tools import blog_seo_gate, blogger_indexing
-from . import drive_drafts, parity
+from . import sectioned, drive_drafts, parity
 from . import muse_fallback, typed_gen
 from . import (alert, checks, gates, circuit, config, draft as draft_mod, facts as facts_mod, feedback, guard, images, inventory,
                index_check, keywords, ledger, local_review, publish_blogger, publish_naver, slots)
@@ -315,7 +315,8 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
     res = draft_mod.make_draft(slot, asg, facts, fb, gen=gen, review=deps.get("review", draft_mod.local_review.review),
                                safe=asg["safe_mode"], keyword=keyword)
     entry["gen_provider"] = res.get("gen_provider") or ""
-    log(f"[gen] provider={entry['gen_provider'] or '-'} review_sec={draft_mod.LAST_REVIEW_SEC:.0f}")
+    cs = sectioned.CALL_SECS
+    log(f"[gen] provider={entry['gen_provider'] or '-'} review_sec={draft_mod.LAST_REVIEW_SEC:.0f} calls={len(cs)} call_sum={sum(cs):.0f}s call_max={max(cs, default=0):.0f}s")
     entry["warnings"] += [w for w in res["warnings"] if w not in entry["warnings"]]
     rv = res.get("review")
     model, source = ((rv or {}).get("model"), (rv or {}).get("source")) if (rv or {}).get("model") else local_review.last_pick()
