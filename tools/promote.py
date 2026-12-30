@@ -40,8 +40,19 @@ def write_qa_pass(sha: str, main: Path = MAIN) -> None:
     p.write_text(json.dumps({"sha": sha, "at": dt.datetime.now().isoformat(timespec="seconds")}), encoding="utf-8")
 
 
+STATUS_MAX_AGE_S = 300
+
+
 def is_idle(main: Path = MAIN) -> bool:
-    """큐 idle = queue/processing 에 지시서가 없다."""
+    """워커 status.json 이 신선(300초 이내)하면 그 처리 건수를 믿고, 아니면 processing 폴더로 판정한다.
+    (폴더의 고아 파일은 워커가 세지 않는다 — studio/queue/store.py: 등록된 항목만 집계)"""
+    try:
+        data = json.loads((main / "output" / "worker" / "status.json").read_text(encoding="utf-8"))
+        age = (dt.datetime.now() - dt.datetime.strptime(data["updated_at"], "%Y-%m-%d %H:%M:%S")).total_seconds()
+        if age <= STATUS_MAX_AGE_S:
+            return int(data["queue"]["processing"]) == 0
+    except Exception:  # noqa: BLE001 - 상태 파일이 없거나 깨지면 폴더 검사로
+        pass
     d = main / "queue" / "processing"
     return not (d.is_dir() and any(d.iterdir()))
 

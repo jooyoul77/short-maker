@@ -84,3 +84,31 @@ def test_size_guard(repo):
     r, _ = repo
     (r / "a.mp4").write_text("x"); _git(r, "add", "."); _git(r, "commit", "-qm", "v")
     assert any("a.mp4" in b for b in P.size_guard(r))
+
+def _status(main, processing, age_s=0):
+    """워커가 쓰는 output/worker/status.json 흉내(updated_at 은 age_s 초 전)."""
+    import json
+    f = main / "output" / "worker" / "status.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    t = (dt.datetime.now() - dt.timedelta(seconds=age_s)).strftime("%Y-%m-%d %H:%M:%S")
+    f.write_text(json.dumps({"updated_at": t, "queue": {"processing": processing}}), encoding="utf-8")
+
+
+def _orphan(main):
+    (main / "queue" / "processing").mkdir(parents=True, exist_ok=True)
+    (main / "queue" / "processing" / "x.txt").write_text("1", encoding="utf-8")
+
+
+def test_idle_trusts_fresh_worker_status_over_orphan_files(tmp_path):
+    _orphan(tmp_path); _status(tmp_path, 0)
+    assert P.is_idle(tmp_path)           # 고아 파일이 있어도 워커가 처리 0건이라고 하면 idle
+
+
+def test_not_idle_when_fresh_worker_status_has_processing(tmp_path):
+    _status(tmp_path, 2)
+    assert not P.is_idle(tmp_path)
+
+
+def test_stale_worker_status_falls_back_to_folder_check(tmp_path):
+    _orphan(tmp_path); _status(tmp_path, 0, age_s=3600)
+    assert not P.is_idle(tmp_path)       # 오래된 상태는 믿지 않고 폴더 검사로
