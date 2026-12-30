@@ -276,6 +276,8 @@ def _make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=loca
         except Exception as e:
             warnings.append(f"sectioned_product_error:{type(e).__name__}")
     if not draft:
+        if sectioned.enabled() and sectioned.LAST_FAIL:
+            warnings.append(f"sectioned_none:{sectioned.LAST_FAIL[:140]}")   # 조용한 통짜 폴백 원인 기록
         draft = _gen(gen, prompt)
     if not draft:
         return {"draft": None, "status": "llm_unavailable", "checks": None, "review": None, "warnings": warnings, "revisions": 0,

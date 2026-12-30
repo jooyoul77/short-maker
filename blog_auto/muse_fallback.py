@@ -6,15 +6,20 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Test" / "ai_warroom"))
 from muse_adb_bridge import BridgeStop, MuseBridge, live_runner  # noqa: E402
 
+from Test.parallel_orch.locks import LockTimeout, ResourceLocks  # noqa: E402
+
 
 def ask_muse(prompt: str, bridge=None) -> dict:
     """뮤즈 브릿지를 통해 프롬프트를 전송하고 응답 텍스트를 반환합니다."""
-    if bridge is None:
-        bridge = MuseBridge(live_runner())
     try:
+        if bridge is None:      # 실제 폰: 기기 주소는 MUSE_ADB_SERIAL, 폰은 한 번에 1건만(phone 락)
+            with ResourceLocks().hold(["phone"], "blog_muse", timeout=300):
+                return ask_muse(prompt, MuseBridge(live_runner(os.environ.get("MUSE_ADB_SERIAL", ""))))
         slot = bridge.ask(prompt)
         full = bridge.ask_full()
         text = (full.get("text") or "").strip() or (slot.get("text") or "").strip()
+    except LockTimeout:
+        return {"text": None, "error": "needs_human: 폰을 다른 작업이 쓰는 중(phone 락 대기 초과)", "provider": "muse", "model": "s10-muse"}
     except BridgeStop as e:
         return {"text": None, "error": f"needs_human: {e}", "provider": "muse", "model": "s10-muse"}
 

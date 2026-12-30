@@ -84,3 +84,28 @@ def test_wrapper_records_needs_human(monkeypatch):
     g = mf.make_muse_fallback(_fail, bridge=FakeBridge(stop="팝업"))
     r = g("p")
     assert r["text"] is None and "팝업" in g.needs_human
+
+
+def test_real_phone_path_uses_serial_env_and_phone_lock(monkeypatch):
+    seen = {}
+    monkeypatch.setenv("MUSE_ADB_SERIAL", "1.2.3.4:5555")
+    monkeypatch.setattr(mf, "live_runner", lambda serial="": seen.setdefault("serial", serial) or "runner")
+    monkeypatch.setattr(mf, "MuseBridge", lambda runner: FakeBridge())
+
+    class L:
+        def hold(self, needs, task_id="t", timeout=30.0):
+            seen["needs"] = needs
+            from contextlib import nullcontext
+            return nullcontext()
+    monkeypatch.setattr(mf, "ResourceLocks", L)
+    r = mf.ask_muse("질문")
+    assert r["text"] == "전체 원문" and seen["serial"] == "1.2.3.4:5555" and seen["needs"] == ["phone"]
+
+
+def test_phone_lock_timeout_becomes_needs_human(monkeypatch):
+    class L:
+        def hold(self, *a, **k):
+            raise mf.LockTimeout("busy")
+    monkeypatch.setattr(mf, "ResourceLocks", L)
+    r = mf.ask_muse("질문")
+    assert r["text"] is None and r["error"].startswith("needs_human:") and "phone" in r["error"]

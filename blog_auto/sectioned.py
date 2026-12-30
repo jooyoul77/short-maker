@@ -69,6 +69,14 @@ def _chars(paras) -> int:
     return sum(len(p) for p in paras)      # checks.CHK-LEN 과 같이 공백 포함
 
 
+LAST_FAIL = ""      # 마지막 build() 가 None 을 돌려준 사유(드라이런 경고용)
+
+
+def _fail(msg: str) -> None:
+    global LAST_FAIL
+    LAST_FAIL = msg
+
+
 def section_min(total_min: int) -> int:
     """칸별 하한(공백 포함 글자). 소제목·줄바꿈 몫을 빼고도 total_min 을 넘도록 12% 여유."""
     return math.ceil(total_min * 1.2 / len(HEADINGS))
@@ -80,6 +88,7 @@ def section_max(total_max: int, smin: int) -> int:
 
 def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, int] = (1300, 2000), log=None) -> dict | None:
     """-> draft dict(title/hook/body_markdown/table_rows/tags/faq/fact_used/image_plan) | None(폴백)."""
+    _fail("")
     lo = int(chars[0])
     smin = section_min(lo)
     smax = section_max(int(chars[1]), smin)
@@ -105,6 +114,7 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
     meta, err = _ask(gen, base + '글 전체 메타만 JSON 으로: {"title":"질문형 롱테일 제목","hook":"불편·손실 훅 1문장","tags":[5개],'
                      '"faq":[{"q","a"},{"q","a"}],"fact_used":[{"value","basis":"official|calc|assumed","src"}]}', meta_ck, log)
     if not meta:
+        _fail(f"meta: {err}")
         return None
     out, prior = [], ""
     for h in HEADINGS:
@@ -123,6 +133,7 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
                   '출력: {"paragraphs":["문단1","문단2","문단3"]} JSON 하나만. 소제목·표·불릿 기호는 넣지 않는다.')
         d, err = _ask(gen, prompt, ck, log)
         if not d:
+            _fail(f"칸 {h}: {err}")
             if log:
                 log(f"sectioned 실패 칸={h}: {err}")
             return None
@@ -136,12 +147,14 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
         return None if ok else "table_rows 는 머리글 포함 3행 이상, 각 행 2칸 이상, 빈 칸 금지(facts 수치만)"
     tbl, err = _ask(gen, base + '`## 비교 장표` 아래 들어갈 비교표만: {"table_rows":[["항목","A","B"],["..","..",".."],["..","..",".."]]} JSON 하나만.', tbl_ck, log)
     if not tbl:
+        _fail(f"표: {err}")
         return None
     # 상한 초과는 칸을 다시 쓰게 하지 않고 코드가 덜어낸다: 3문단 초과 칸의 맨 끝 문단부터(칸당 최소 3문단 유지)
     hi, size = int(chars[1]), lambda: sum(len(h) + 5 + sum(len(p) + 2 for p in ps) for h, ps in out)
     while size() > hi:
         h, ps = max(out, key=lambda x: (len(x[1]), sum(map(len, x[1]))))
         if len(ps) <= 3:
+            _fail(f"상한 {hi}자 초과 — 3문단 칸만 남아 덜어낼 수 없음(현재 {size()})")
             return None
         ps.pop()
     body = "\n\n".join(f"## {DISPLAY.get(h, h)}\n\n" + "\n\n".join(ps) for h, ps in out)
