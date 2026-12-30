@@ -16,7 +16,7 @@ from pathlib import Path
 from studio import alerts
 from studio.tools import blog_seo_gate, blogger_indexing
 from . import drive_drafts, parity
-from . import typed_gen
+from . import muse_fallback, typed_gen
 from . import (alert, checks, gates, circuit, config, draft as draft_mod, facts as facts_mod, feedback, guard, images, inventory,
                index_check, keywords, ledger, local_review, publish_blogger, publish_naver, slots)
 
@@ -245,7 +245,7 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
         if slot == "naver_1930":
             asg["degraded"] = True
             entry["warnings"].append("safe_mode_degraded_to_info")
-    gen = deps.get("gen") or typed_gen.make_gen(default_gen, log=log)   # USE_TYPED_ROUTER=1 일 때만 검증 재시도 루프
+    gen = deps.get("gen") or muse_fallback.make_muse_fallback(typed_gen.make_gen(default_gen, log=log))   # 전 단계 실패 시에만 S10+ 뮤즈(BLOG_MUSE_FALLBACK=1)
     out_dir = config.DRAFTS / f"{day.replace('-', '')}_{slot}"
     out_dir.mkdir(parents=True, exist_ok=True)
     # ② keywords
