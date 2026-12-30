@@ -34,3 +34,10 @@ def test_returns_same_dict_object_and_tolerates_missing_fields():
 def test_no_change_when_clean():
     d = _d()
     assert dr.autofix_banned(d) == _d()
+
+
+def test_internal_step_names_that_leak_are_replaced():
+    from blog_auto import gates
+    d = {"title": "t", "hook": "h", "body_markdown": "이번 자료 수집 단계에서 수집한 자료와 수집된 자료, 키워드 선정, 주제 선정, 키워드·주제 선정을 봐요"}
+    out = dr.autofix_banned(d)
+    assert not gates.leak_gate(out)["block"], out["body_markdown"]

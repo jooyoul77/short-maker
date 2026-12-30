@@ -181,6 +181,13 @@ def test_run_stale_event_present_tense_blocked(tmp_path, monkeypatch):
 
 def test_run_internal_phrase_leak_blocked(tmp_path, monkeypatch):
     _patch(tmp_path, monkeypatch)
-    bad = dict(IT_DRAFT, body_markdown="## 자료 수집\n" + BODY)
+    bad = dict(IT_DRAFT, body_markdown="## facts.json\n" + BODY)   # 자동 교체 대상이 아닌 누출은 그대로 차단
     e = run.run_slot("blogger_0800", datetime(2026, 12, 25, 8, 0), deps=_deps(tmp_path, bad))
     assert e["state"] == "review_failed" and "internal_phrase_leak" in e["error"], e
+
+
+def test_run_internal_step_name_is_autofixed_not_blocked(tmp_path, monkeypatch):
+    _patch(tmp_path, monkeypatch)
+    bad = dict(IT_DRAFT, body_markdown="## 자료 수집\n" + BODY)
+    e = run.run_slot("blogger_0800", datetime(2026, 12, 25, 8, 0), deps=_deps(tmp_path, bad))
+    assert "internal_phrase_leak" not in str(e.get("error")), e
