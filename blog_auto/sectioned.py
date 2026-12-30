@@ -10,6 +10,8 @@ import json
 import math
 import os
 import re
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 from . import config
 
@@ -64,7 +66,10 @@ def _ask(gen, prompt: str, check, log=None):
     """gen → JSON → check(obj)=오류문자열|None. 실패 사유만 붙여 RETRY 회 재요청. -> (obj|None, last_err)"""
     err, p = "", prompt
     for n in range(RETRY + 1):
+        t0 = time.monotonic()
         r = gen(p, config={"temperature": 0.4, "maxOutputTokens": 2048})
+        if log:
+            log(f"sectioned gen {time.monotonic() - t0:.0f}s try{n + 1}")      # 느린 구간 찾기용(호출 1번당 초)
         d = _obj(r.get("text") if isinstance(r, dict) else r)
         err = "JSON 하나만 출력(코드펜스·설명 금지)" if d is None else (check(d) or "")
         if not err:
@@ -172,8 +177,9 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
     if not meta:
         _fail(f"meta: {err}")
         return None
-    out, prior, tries, cks, prompts = [], "", {}, {}, {}
-    for h in HEADINGS:
+    tries, cks, prompts = {}, {}, {}
+
+    def one(h, prior):
         def ck(d, h=h):
             tries[h] = tries.get(h, 0) + 1
             ps = _clean(d.get("paragraphs") or d.get("paragraph") or d.get("body_markdown") or d.get("body") or d.get("text") or d.get("content"))
@@ -201,9 +207,23 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
             if log:
                 log(f"sectioned 실패 칸={h}: {err}")
             return None
-        ps = _clean(d["paragraphs"])
-        out.append((h, ps))
-        prior = ps[0][:60]
+        return _clean(d["paragraphs"])
+
+    par = int(os.environ.get("BLOG_SECTION_PAR", "3") or 1)      # 칸을 동시에 쓴다(기본 3). 1 이면 예전처럼 차례대로(앞 칸 요지를 넘김)
+    if par > 1:
+        with ThreadPoolExecutor(par) as ex:
+            res = list(ex.map(lambda h: one(h, "다른 칸과 동시에 쓰는 중 — 위 facts 의 이 칸 담당 근거만 다룬다"), HEADINGS))
+    else:
+        res, prior = [], ""
+        for h in HEADINGS:
+            r = one(h, prior)
+            res.append(r)
+            if r is None:
+                break
+            prior = r[0][:60]
+    if len(res) < len(HEADINGS) or any(r is None for r in res):
+        return None
+    out = list(zip(HEADINGS, res))
 
     def tbl_ck(d):
         rows = d.get("table_rows")

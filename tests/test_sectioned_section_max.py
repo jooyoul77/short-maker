@@ -178,3 +178,42 @@ def test_meta_safe_banned_words_are_replaced_not_rejected():
         return {"text": json.dumps({"paragraphs": ["가" * 110, "나" * 110, "다" * 110]})}
     d = sectioned.build(gen, "sys", "facts", "키워드")
     assert d is not None and calls["meta"] == 1 and "통해" not in d["title"] and "통해" not in d["hook"]
+
+
+def test_sections_are_written_in_parallel_and_keep_heading_order(monkeypatch):
+    import threading
+    import time
+    monkeypatch.setenv("BLOG_SECTION_PAR", "3")
+    live, peak, lock = [0], [0], threading.Lock()
+
+    def gen(prompt, config=None):
+        if "글 전체 메타만" in prompt:
+            return {"text": json.dumps(META)}
+        if "비교표만" in prompt:
+            return {"text": json.dumps(TABLE)}
+        with lock:
+            live[0] += 1
+            peak[0] = max(peak[0], live[0])
+        time.sleep(0.1)
+        with lock:
+            live[0] -= 1
+        return {"text": json.dumps({"paragraphs": ["가" * 110, "나" * 110, "다" * 110]})}
+    d = sectioned.build(gen, "sys", "facts", "키워드")
+    assert d is not None and peak[0] >= 2
+    heads = [x for x in d["body_markdown"].splitlines() if x.startswith("## ")]
+    assert len(heads) == 6 and heads[0].startswith("## 왜 지금")
+
+
+def test_par_one_is_sequential(monkeypatch):
+    monkeypatch.setenv("BLOG_SECTION_PAR", "1")
+    seen = []
+
+    def gen(prompt, config=None):
+        if "글 전체 메타만" in prompt:
+            return {"text": json.dumps(META)}
+        if "비교표만" in prompt:
+            return {"text": json.dumps(TABLE)}
+        seen.append("앞 칸 요지: (첫 칸)" in prompt)
+        return {"text": json.dumps({"paragraphs": ["가" * 110, "나" * 110, "다" * 110]})}
+    assert sectioned.build(gen, "sys", "facts", "키워드") is not None
+    assert seen[0] is True and seen[1] is False

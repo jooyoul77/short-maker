@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import re
 
 from . import checks, config, feedback, inventory, local_review, sectioned
@@ -258,8 +259,18 @@ def make_draft(*args, **kwargs) -> dict:
 def _make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=local_review.review, safe: bool = False,
                keyword: str = "") -> dict:
     """-> {"draft","status": ok|review_failed|fact_check_failed|llm_unavailable,"checks","review","warnings","revisions"}"""
-    global LAST_GEN_ERROR
+    global LAST_GEN_ERROR, LAST_REVIEW_SEC
     LAST_GEN_ERROR = ""
+    LAST_REVIEW_SEC = 0.0
+    _review = review
+
+    def review(*a, **k):        # 느린 구간 찾기용: 로컬 검수에 쓴 시간 합계
+        global LAST_REVIEW_SEC
+        t0 = time.monotonic()
+        try:
+            return _review(*a, **k)
+        finally:
+            LAST_REVIEW_SEC += time.monotonic() - t0
     system = system_prompt(slot, asg, fb)
     prompt = f"{system}\n\n[facts]\n{facts_text(facts)}\n\n오늘 키워드: {facts.get('keyword')}\n위 규칙대로 JSON 하나만 출력하라."
     if safe:

@@ -315,7 +315,7 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
     res = draft_mod.make_draft(slot, asg, facts, fb, gen=gen, review=deps.get("review", draft_mod.local_review.review),
                                safe=asg["safe_mode"], keyword=keyword)
     entry["gen_provider"] = res.get("gen_provider") or ""
-    log(f"[gen] provider={entry['gen_provider'] or '-'}")
+    log(f"[gen] provider={entry['gen_provider'] or '-'} review_sec={draft_mod.LAST_REVIEW_SEC:.0f}")
     entry["warnings"] += [w for w in res["warnings"] if w not in entry["warnings"]]
     rv = res.get("review")
     model, source = ((rv or {}).get("model"), (rv or {}).get("source")) if (rv or {}).get("model") else local_review.last_pick()
