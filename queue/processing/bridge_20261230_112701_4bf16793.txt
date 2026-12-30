@@ -1,0 +1,13 @@
+# route: claude
+# lane: side
+# title: installed_oss_inventory.md 구글 드라이브 복사
+
+# route: claude
+# title: [드라이브 복사] installed_oss_inventory.md → G:\내 드라이브\
+# nonce: 20261230-1127-copy-oss-inv-to-gdrive
+# notify: silent
+
+작업 성격: 파일 복사 1개만. 코드 수정, 삭제, 커밋·push 금지.
+할 일:
+1. `D:\shorts-maker\docs\installed_oss_inventory.md`를 **`G:\내 드라이브\installed_oss_inventory_20261230.md`**로 복사한다.
+2. 복사된 파일 경로와 크기(bytes)만 stdout 1줄로 출력한다.
