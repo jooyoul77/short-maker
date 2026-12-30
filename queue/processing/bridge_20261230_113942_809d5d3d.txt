@@ -1,0 +1,31 @@
+# route: claude
+# lane: side
+# title: 영상+블로그+환경 통합 마스터 플레이북 작성 및 드라이브 저장
+
+# route: claude
+# title: [마스터 플레이북] 영상 제작 + 블로그 + 4채널 업로드 + 전체 환경 통합 정리본 구글 드라이브 저장
+# nonce: 20261230-1140-master-playbook-to-gdrive-v2
+# notify: silent
+
+작업 성격: 문서 통합 작성 + 구글 드라이브 복사. 코드 수정, 삭제, 설치, 커밋·push, 예약 변경 금지.
+
+주열님이 **"영상은 어떻게 만들고 블로그는 어떻게 하는지"**까지 기존 환경/오픈소스 문서와 합쳐 **단 1장으로 전체 시스템을 이해할 수 있는 마스터 플레이북**을 원한다.
+
+## 할 일
+1. 실제 레포 내 `CLAUDE.md`, `STANDARDS.md`, `docs/owner_profile_20261230.md`, `docs/system_software_env_inventory_20261230.md`, `docs/installed_oss_inventory.md`, `docs/complete_project_oss_list_20261230.md` 및 실제 존재하는 파이프라인/업로드 스크립트 이름만 근거로 아래 6장 구성의 **`docs/master_playbook_20261230.md`**를 작성한다:
+   - **1장. 주열님 목표·역할 분담·원칙** (`owner_profile_20261230.md` 핵심)
+   - **2장. 영상 제작 파이프라인 (채널별 실제 흐름)**
+     - `숫자로 읽는 세상` (경제 뉴스 쇼츠): 주제 → `S10+` 뮤즈 대본 → `HTML` 시안(OK 사인) → `Audio-First` (`VoxCPM2+clean_ref`) → `Remotion` CNN / `ECharts` / 필요 시 `Blender 5.2.6` 3D → QC → 1탭 확인 업로드
+     - `오늘의 리빙픽` (제품 쇼츠): 상품/리뷰 → 실사/공식 이미지 레일 → `S10+` 뮤즈 대본 → `Audio-First` → 렌더 → QC → 1탭 확인 업로드 + 리틀리 번호
+     - `infra-tech-kr 기술노트` / `Cozy Block Lofi`: 실제 확인된 제작 방식만 간단히 표기 (미확인 부분은 `미확인`)
+   - **3장. 블로그·텍스트 업로드 파이프라인**
+     - 네이버 블로그 (`ohjooyoul`): 초안 생성(쿠팡 공식 이미지/실사용 후기·AI 간접 화법/내부 메모 금지·파트너스 대가성 문구) → `HTML` 시안 검수 → `precheck` → 1탭 확인 → 업로드/수정/삭제 + `naver_blog_poster.py` 검증
+     - 구글 블로거 (`infra-tech-kr`): `Blogger API v3` (`token.json`, 브라우저 0회, `isDraft` / `live`)
+     - 네이버 클립 (`@livingpick26`): 현재 실제 지원 범위(`draft` 3/3 검증 완료 vs `live` 실제 공개 업로드·`naver.me` 링크 추출 미구현 정직 표기!)
+   - **4장. 4채널 통합 `ChannelOps` · 성과 추적 · 자동화**
+     - 채널별 `current.json` 단일 슬롯 + 3마디(`올려` / `시안 다시` / `지워 줘`) + `precheck` + `mode` 2개(`draft`/`live`) + `yt-metrics-2040` + 피클 21:00 추적
+     - 텔레그램 토픽 구조, `Tailscale Funnel` 브리지, 스케줄러 목록
+   - **5장. 하드웨어 · LLM 라우팅 · 전체 오픈소스 핵심 지도** (세부 파일 3종 경로 링크 포함)
+   - **6장. 지금 아직 미완/주의할 점** (구글 드라이브 여유 `2.3GB`, `token.json` YouTube 스코프 재로그인 필요 여부, `naver_clip` `live` 미구현, `google-keys` env 파일 확인 등 실제 확인된 것만)
+2. **`G:\내 드라이브\master_playbook_20261230.md`**로 복사한다.
+3. stdout에 최종 파일 경로·크기·각 장 1줄 요약만 출력한다.
