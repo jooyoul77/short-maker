@@ -157,6 +157,10 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
             return "faq 는 {q,a} 정확히 2개(답에 새 숫자 금지)"
         if not str(d.get("hook") or "").strip():
             return "hook 1문장 필요"
+        d["title"], d["hook"] = apply_safe_fixes(t), apply_safe_fixes(str(d.get("hook") or ""))      # 안전하게 바꿀 수 있는 금지어는 재요청 대신 코드가 교체
+        for x in faq:
+            x["q"], x["a"] = apply_safe_fixes(str(x["q"])), apply_safe_fixes(str(x["a"]))
+        t = d["title"]
         txt = " ".join([t, str(d.get("hook") or "")] + [str(x.get("q", "")) + " " + str(x.get("a", "")) for x in faq if isinstance(x, dict)])
         bad = [w for w in BANNED if w in txt]
         if bad:
@@ -319,6 +323,10 @@ def build_product(gen, system: str, facts_text: str, keyword: str, *, chars: tup
             return "faq 는 {q,a} 정확히 2개(답에 새 숫자 금지)"
         if not str(d.get("hook") or "").strip():
             return "hook 1문장 필요"
+        d["title"], d["hook"] = apply_safe_fixes(t), apply_safe_fixes(str(d.get("hook") or ""))      # 안전하게 바꿀 수 있는 금지어는 재요청 대신 코드가 교체
+        for x in faq:
+            x["q"], x["a"] = apply_safe_fixes(str(x["q"])), apply_safe_fixes(str(x["a"]))
+        t = d["title"]
         txt = " ".join([t, str(d.get("hook") or "")] + [str(x.get("q", "")) + " " + str(x.get("a", "")) for x in faq if isinstance(x, dict)])
         bad = [w for w in BANNED if w in txt]
         if bad:

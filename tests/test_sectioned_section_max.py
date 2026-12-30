@@ -163,3 +163,18 @@ def test_section_prompt_assigns_perspective_only_when_present_in_facts():
     seen.clear()
     sectioned.build(gen, "sys", "그냥 facts", "키워드")
     assert seen == {"자료 수집": False, "장단점": False}
+
+
+def test_meta_safe_banned_words_are_replaced_not_rejected():
+    calls = {"meta": 0}
+    bad_meta = dict(META, title="백업을 통해 지키는 서버", hook="자료를 통해 확인해요")
+
+    def gen(prompt, config=None):
+        if "글 전체 메타만" in prompt:
+            calls["meta"] += 1
+            return {"text": json.dumps(bad_meta)}
+        if "비교표만" in prompt:
+            return {"text": json.dumps(TABLE)}
+        return {"text": json.dumps({"paragraphs": ["가" * 110, "나" * 110, "다" * 110]})}
+    d = sectioned.build(gen, "sys", "facts", "키워드")
+    assert d is not None and calls["meta"] == 1 and "통해" not in d["title"] and "통해" not in d["hook"]

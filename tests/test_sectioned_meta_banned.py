@@ -27,16 +27,16 @@ def _meta(faq_a="a", hook="불편했어요", title="금리 왜 올랐나"):
 
 def test_banned_word_in_faq_triggers_retry_with_reason():
     seen = []
-    g = _make_gen([_meta(faq_a="다양한 방법이 있어요"), _meta()], seen)
+    g = _make_gen([_meta(faq_a="결론적으로 방법이 있어요"), _meta()], seen)
     d = sectioned.build(g, "sys", "{}", "금리", chars=(1300, 2000))
     assert d is not None and len(seen) == 2
-    assert "금지어" in seen[1] and "다양한" in seen[1]
-    assert all("다양한" not in str(f) for f in d["faq"])
+    assert "금지어" in seen[1] and "결론적으로" in seen[1]
+    assert all("결론적으로" not in str(f) for f in d["faq"])
 
 
 def test_banned_word_in_hook_or_title_also_retried():
     seen = []
-    g = _make_gen([_meta(hook="다양한 불편"), _meta(title="금리를 통해 본 흐름"), _meta()], seen)
+    g = _make_gen([_meta(hook="완벽한 불편"), _meta(title="무조건 오르는 금리 흐름"), _meta()], seen)
     d = sectioned.build(g, "sys", "{}", "금리", chars=(1300, 2000))
     assert d is not None and len(seen) == 3
 
