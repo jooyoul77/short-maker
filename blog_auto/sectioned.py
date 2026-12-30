@@ -71,7 +71,7 @@ def _chars(paras) -> int:
 
 def section_min(total_min: int) -> int:
     """칸별 하한(공백 포함 글자). 소제목·줄바꿈 몫을 빼고도 total_min 을 넘도록 12% 여유."""
-    return math.ceil(total_min * 1.12 / len(HEADINGS))
+    return math.ceil(total_min * 1.2 / len(HEADINGS))
 
 
 def section_max(total_max: int, smin: int) -> int:
@@ -192,7 +192,7 @@ def product_preview_md(draft: dict) -> str:
 def build_product(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, int] = (1300, 2000), log=None) -> dict | None:
     """상품/쿠팡 글 6단(문제→기준→경쟁사 비교표→장면→단점→결론). -> build 와 같은 모양 dict | None(폴백)."""
     n = len(PRODUCT_STORY)
-    smin = math.ceil(int(chars[0]) * 1.12 / n)
+    smin = math.ceil(int(chars[0]) * 1.2 / n)
     smax = max(smin + 40, math.floor(int(chars[1]) * 0.9 / n))
     base = (f"{system}\n\n[칸 단위 출력 — 위 시스템의 `출력은 JSON 하나` 형식·전체 글 구성 지시는 이번 요청에서 무시한다. "
             f"문체·금지어·사실 규칙만 따르고, 맨 아래 `출력:` 에 적힌 JSON 모양 하나만 낸다. 링크·URL 은 쓰지 않는다]\n\n"
