@@ -1,5 +1,14 @@
 from blog_auto import config, publish_blogger as pb
 
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _isolated_publish_lock(monkeypatch, tmp_path):
+    """발행 중복 잠금(blogger_publish_lock.json)을 실제 파일 대신 임시 파일로 — 성공 테스트가 남긴 제목 "t" 잠금이 다른 테스트를 막던 문제."""
+    monkeypatch.setattr(pb, "LOCK_FILE", tmp_path / "blogger_publish_lock.json")
+
 D = {"title": "t", "body_markdown": "첫 문단 <b>\n\n둘째 문단", "table_rows": [["지표", "값"], ["환율", "1,300원"]]}
 
 
