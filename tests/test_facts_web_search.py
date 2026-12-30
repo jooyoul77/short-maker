@@ -35,7 +35,7 @@ def test_collect_off_by_default_keeps_facts_empty(monkeypatch):
 
 
 def test_collect_on_fills_empty_facts_from_web(monkeypatch):
-    monkeypatch.setattr(config, "get_env", lambda k, d="": "1" if k == "BLOG_FACTS_DDGS" else d)
+    monkeypatch.setattr(config, "get_env", lambda k, d="": "1" if k == "BLOG_FACTS_DDGS" else ("0" if k == "BLOG_FACTS_PERSPECTIVES" else d))
     f = facts.collect("blogger_0800", "info", "Bareos", "2026-12-31", grounder=_g_empty, rss=_rss_empty,
                       web=lambda k: {"ok": True, "text": "제목 — 요약", "urls": ["https://docs.bareos.org/a"]})
     assert f["source"] == "web" and "facts_empty" not in f["warnings"] and "web_facts_added" in f["warnings"]
@@ -43,7 +43,7 @@ def test_collect_on_fills_empty_facts_from_web(monkeypatch):
 
 
 def test_collect_on_thin_rss_is_augmented_and_web_failure_is_warned(monkeypatch):
-    monkeypatch.setattr(config, "get_env", lambda k, d="": "1" if k == "BLOG_FACTS_DDGS" else d)
+    monkeypatch.setattr(config, "get_env", lambda k, d="": "1" if k == "BLOG_FACTS_DDGS" else ("0" if k == "BLOG_FACTS_PERSPECTIVES" else d))
     rss = lambda k: {"ok": True, "text": "기사 제목", "urls": ["https://n/1"], "dates": []}  # noqa: E731
     f = facts.collect("blogger_0800", "info", "k", "2026-12-31", grounder=_g_empty, rss=rss,
                       web=lambda k: {"ok": True, "text": "웹 요약", "urls": ["https://w/1"]})
@@ -57,3 +57,23 @@ def test_collect_it_slot_default_on(monkeypatch):
     f = facts.collect("blogger_0800", "info", "Bareos", "2026-12-31", grounder=_g_empty, rss=_rss_empty,
                       web=lambda k: {"ok": True, "text": "제목 — 요약", "urls": ["https://d/1"]})
     assert f["source"] == "web" and "web_facts_added" in f["warnings"]
+
+
+def test_perspective_search_groups_dedups_and_skips_empty():
+    calls = []
+
+    def web(q, limit=5):
+        calls.append(q)
+        if "비용" in q:
+            return {"ok": False, "text": "", "urls": []}
+        return {"ok": True, "text": "A — a\nB — b\nC — c", "urls": ["u1", "u2", "u3"] if "설치" in q else ["u1", f"v{len(calls)}a", f"v{len(calls)}b"]}
+    r = facts.perspective_search("Bareos", web=web, per=2)
+    assert r["names"] == ["설치·설정", "비교·대안", "장애·주의"] and len(calls) == 4
+    assert r["text"].count("[관점:") == 3 and r["urls"].count("u1") == 1       # 중복 URL 제거
+
+
+def test_collect_adds_perspectives_when_web_on(monkeypatch):
+    monkeypatch.setattr(config, "get_env", lambda k, d="": "1" if k == "BLOG_FACTS_DDGS" else d)
+    monkeypatch.setattr(facts, "web_search", lambda k, limit=5, searcher=None: {"ok": True, "text": f"{k} — x", "urls": [f"https://x/{k}"]})
+    f = facts.collect("blogger_0800", "info", "Bareos", "2026-12-31", grounder=_g_empty, rss=_rss_empty, web=facts.web_search)
+    assert "[관점: 설치·설정]" in f["summary"] and any(w.startswith("perspectives:") for w in f["warnings"])

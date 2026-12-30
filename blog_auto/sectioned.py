@@ -16,6 +16,8 @@ from . import config
 HEADINGS = ["키워드·주제 선정", "자료 수집", "데이터 차트", "비교 장표", "특장점", "장단점"]
 # 내부 작업 단계명은 본문에 노출하지 않는다(#8053618984: '## 자료 수집' 유출). 생성 칸 키는 그대로, 출력 소제목만 바꾼다.
 DISPLAY = {"키워드·주제 선정": "왜 지금 이 주제일까요", "자료 수집": "확인된 사실부터 볼게요"}
+# 칸마다 담당 관점(facts 의 `[관점: 이름]` 덩어리). 칸끼리 같은 근거를 되풀이하지 않게 한다. 관점이 facts 에 없으면 무시된다.
+SECTION_PERSPECTIVE = {"자료 수집": "설치·설정", "데이터 차트": "비용·도입", "비교 장표": "비교·대안", "특장점": "설치·설정", "장단점": "장애·주의"}
 SECTION_HINT = {
     "키워드·주제 선정": "왜 지금 이 키워드가 나왔는지(불편·손실 훅으로 시작)",
     "자료 수집": "facts 에서 확인한 사실·수치와 출처 성격",
@@ -183,7 +185,9 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
             d["paragraphs"] = ps
             bad = [w for w in BANNED if any(w in p for p in ps)]
             return f"금지어 {bad[0]!r} 를 `~로`·`~덕분에`·`~줍니다` 같은 구어체로" if bad else None
-        prompt = (base + f"글 제목: {meta['title']}\n지금 쓸 칸: `## {h}` — {SECTION_HINT[h]}.\n"
+        persp = SECTION_PERSPECTIVE.get(h)
+        focus = f"이 칸은 facts 의 `[관점: {persp}]` 덩어리 내용을 중심으로 쓰고 다른 칸과 같은 근거를 되풀이하지 않는다.\n" if persp and f"[관점: {persp}]" in facts_text else ""
+        prompt = (base + f"글 제목: {meta['title']}\n지금 쓸 칸: `## {h}` — {SECTION_HINT[h]}.\n" + focus +
                   f"{smin}~{smax}자(공백 포함), 문단 3개 이상, `~해요` 구어체. 앞 칸 요지: {prior or '(첫 칸)'}\n핵심 키워드 `{keyword}` 는 이 칸에 2회 이하(대명사·동의어로 바꿔 쓴다). facts 에 없는 숫자는 쓰지 않는다.\n"
                   '출력: {"paragraphs":["문단1","문단2","문단3"]} JSON 하나만. 소제목·표·불릿 기호는 넣지 않는다.')
         cks[h], prompts[h] = ck, prompt

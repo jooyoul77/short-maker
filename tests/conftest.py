@@ -57,3 +57,4 @@ def _no_real_telegram_from_profile_lock(monkeypatch):
 def _no_web_facts_in_tests(monkeypatch):
     """IT 슬롯은 근거 보강(ddgs 웹 검색)이 기본 켜짐이라, 테스트가 실제 네트워크를 치지 않게 끈다(필요한 테스트는 web 를 주입한다)."""
     monkeypatch.setenv("BLOG_FACTS_DDGS", "0")
+    monkeypatch.setenv("BLOG_FACTS_PERSPECTIVES", "0")

@@ -302,6 +302,30 @@ def web_search(keyword: str, *, limit: int = 6, searcher=None) -> dict:
         return {"ok": False, "text": "", "urls": [], "dates": [], "error": _mask(f"{type(e).__name__}: {e}")[:200]}
 
 
+PERSPECTIVES = (("설치·설정", "설치 설정 방법 명령어"), ("비교·대안", "비교 대안 차이 장단점"),
+                ("장애·주의", "문제 해결 오류 주의사항 한계"), ("비용·도입", "라이선스 비용 도입 사례 요구사항"))
+
+
+def perspective_search(keyword: str, *, web=web_search, per: int = 3) -> dict:
+    """STORM식 관점별 조사(개선안 B2): 관점마다 따로 검색해 `[관점: 이름]` 덩어리로 묶는다. 앞 관점에 이미 나온 URL 은 뺀다.
+    -> {"text","urls","names"}; 결과가 없는 관점은 건너뛴다."""
+    seen, blocks, urls, names = set(), [], [], []
+    for name, suffix in PERSPECTIVES:
+        w = web(f"{keyword} {suffix}", limit=per + 2)
+        if not w.get("ok"):
+            continue
+        lines = []
+        for ln, u in zip(w["text"].splitlines(), w["urls"]):
+            if u not in seen and len(lines) < per:
+                seen.add(u)
+                lines.append(ln)
+                urls.append(u)
+        if lines:
+            blocks.append(f"[관점: {name}]\n" + "\n".join(lines))
+            names.append(name)
+    return {"text": "\n\n".join(blocks), "urls": urls, "names": names}
+
+
 def collect(slot: str, kind: str, keyword: str, day: str, *, grounder=gemini_grounded, rss=news_rss, web=web_search,
             products: list[dict] | None = None, stock=stock_check, extra: dict | None = None,
             ref_getter=None) -> dict:
@@ -316,6 +340,11 @@ def collect(slot: str, kind: str, keyword: str, day: str, *, grounder=gemini_gro
             source = "none"
     if config.get_env("BLOG_FACTS_DDGS", "1" if slots.is_it_slot(slot) else "0") == "1" and (source != "grounding" or len(g.get("text", "")) < 400):
         w = web(keyword)        # 개선안 B(기본 꺼짐): 근거가 없거나 얇을 때 웹 검색 결과로 보강
+        if config.get_env("BLOG_FACTS_PERSPECTIVES", "1") != "0" and w.get("ok"):      # 개선안 B2: 관점별 추가 조사(기본 켜짐, 0 이면 끔)
+            pv = perspective_search(keyword, web=lambda q, limit=5: web_search(q, limit=limit))   # 테스트는 facts.web_search 를 바꿔 끼운다
+            if pv["names"]:
+                w = {**w, "text": w["text"] + "\n\n" + pv["text"], "urls": w["urls"] + pv["urls"]}
+                warnings.append("perspectives:" + "/".join(pv["names"]))
         if w.get("ok"):
             g = {**g, "ok": True, "text": (str(g.get("text") or "") + "\n" + w["text"]).strip(), "urls": list(g.get("urls") or []) + w["urls"]}
             warnings.append("web_facts_added")

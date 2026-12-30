@@ -144,3 +144,22 @@ def test_single_sentence_paragraphs_over_upper_bound_are_trimmed_by_dropping_par
         return {"text": json.dumps({"paragraphs": ["가" * 125] * 3})}      # 칸당 375자·문장 1개짜리 문단 × 6 = 2,250+ > 2,000
     d = sectioned.build(gen, "sys", "facts", "키워드")
     assert d is not None and len(d["body_markdown"]) <= 2000
+
+
+def test_section_prompt_assigns_perspective_only_when_present_in_facts():
+    seen = {}
+
+    def gen(prompt, config=None):
+        if "글 전체 메타만" in prompt:
+            return {"text": json.dumps(META)}
+        if "비교표만" in prompt:
+            return {"text": json.dumps(TABLE)}
+        for h in ("자료 수집", "장단점"):
+            if f"지금 쓸 칸: `## {h}`" in prompt:
+                seen[h] = "[관점:" in prompt.split("지금 쓸 칸")[1]
+        return {"text": json.dumps({"paragraphs": ["가" * 110, "나" * 110, "다" * 110]})}
+    sectioned.build(gen, "sys", "[관점: 설치·설정]\n줄\n\n[관점: 장애·주의]\n줄", "키워드")
+    assert seen == {"자료 수집": True, "장단점": True}
+    seen.clear()
+    sectioned.build(gen, "sys", "그냥 facts", "키워드")
+    assert seen == {"자료 수집": False, "장단점": False}
