@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import html as htmllib
 import json
+import os
 import random
 import re
 import time
@@ -39,22 +40,27 @@ def gemini_grounded(query: str, *, api_key: str | None = None, model: str = "gem
         return {"ok": False, "text": "", "urls": [], "error": "GEMINI_API_KEY 미설정"}
     body = {"contents": [{"parts": [{"text": query + "\n수치는 출처에 있는 것만, 한국어 12줄 이내 사실 요약으로 답하라. 출처에 없는 수치는 쓰지 마라."}]}],
             "tools": [{"google_search": {}}], "generationConfig": {"temperature": 0.1, "maxOutputTokens": 2048}}
+    k2 = (os.environ.get("GEMINI_API_KEY_2") or "").strip()      # 429(한도) 시 둘째 키로 1회 회전 — gemini_text 와 같은 방식
+    keys = [key] + ([k2] if k2 and k2 != key else [])
     err = ""
-    for m in chain:
-        req = urllib.request.Request(GEMINI_URL.format(model=m), data=json.dumps(body).encode("utf-8"), method="POST",
-                                     headers={"Content-Type": "application/json", "x-goog-api-key": key})
-        try:
-            with opener(req, timeout=timeout) as r:
-                d = json.loads(r.read().decode("utf-8"))
-            cand = (d.get("candidates") or [{}])[0]
-            text = "".join(p.get("text", "") for p in cand.get("content", {}).get("parts", []))
-            chunks = cand.get("groundingMetadata", {}).get("groundingChunks", [])
-            urls = [c.get("web", {}).get("uri") for c in chunks if c.get("web", {}).get("uri")]
-            if text.strip():
-                return {"ok": True, "text": text.strip(), "urls": urls, "error": None, "model": m}
-            err = "빈 응답"
-        except Exception as e:
-            err = _mask(f"{type(e).__name__}: {e}")[:200]
+    for kk in keys:
+        for m in chain:
+            req = urllib.request.Request(GEMINI_URL.format(model=m), data=json.dumps(body).encode("utf-8"), method="POST",
+                                         headers={"Content-Type": "application/json", "x-goog-api-key": kk})
+            try:
+                with opener(req, timeout=timeout) as r:
+                    d = json.loads(r.read().decode("utf-8"))
+                cand = (d.get("candidates") or [{}])[0]
+                text = "".join(p.get("text", "") for p in cand.get("content", {}).get("parts", []))
+                chunks = cand.get("groundingMetadata", {}).get("groundingChunks", [])
+                urls = [c.get("web", {}).get("uri") for c in chunks if c.get("web", {}).get("uri")]
+                if text.strip():
+                    return {"ok": True, "text": text.strip(), "urls": urls, "error": None, "model": m}
+                err = "빈 응답"
+            except Exception as e:
+                err = _mask(f"{type(e).__name__}: {e}")[:200]
+        if "429" not in err:
+            break
     return {"ok": False, "text": "", "urls": [], "error": err}
 
 
