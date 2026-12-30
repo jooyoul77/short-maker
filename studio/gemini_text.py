@@ -442,19 +442,24 @@ class _Budget(Exception):
     pass
 
 
+_sleep = time.sleep
+BACKOFF_5XX = (1, 2, 4, 8)      # 서버 오류(500·502·503·504) 지수 백오프(초). 실제 호출에서만 쓰고, 주입 transport(테스트)는 기본 0회
+
+
 def _generate_gemini(prompt: str, api_key: str | None = None, models: tuple | list | None = None,
-             config: dict | None = None, transport=None, max_calls: int | None = None) -> dict:
-    """{"text","error","model","calls"}. 429 는 짧은 retryDelay(PerDay 아님)일 때만 1회 대기 후 재시도."""
+             config: dict | None = None, transport=None, max_calls: int | None = None, backoff: tuple | None = None) -> dict:
+    """{"text","error","model","calls"}. 429 는 짧은 retryDelay(PerDay 아님)일 때만 1회 대기 후 재시도. 5xx 는 backoff 초만큼 늘려 가며 같은 모델에 재시도."""
     key = api_key if api_key is not None else globals()["api_key"]()
     if not key:
         return {"text": None, "error": "GEMINI_API_KEY 미설정", "model": None, "calls": 0}
     transport_given = transport is not None
     transport = transport or default_transport
+    delays = tuple(backoff) if backoff is not None else (() if transport_given else BACKOFF_5XX)
     chain = tuple(models) if models else globals()["models"]()
     chain = chain[:3]
     calls, last_err, model = 0, "사용할 모델이 없음", None
     for model in chain:
-        use_thinking, waited = (model not in _NO_THINKING), False
+        use_thinking, waited, n5xx = (model not in _NO_THINKING), False, 0
         while True:
             if max_calls is not None and calls >= max_calls:
                 return {"text": None, "error": f"호출 한도({max_calls}회) 도달 — {last_err}", "model": model, "calls": calls}
@@ -491,6 +496,10 @@ def _generate_gemini(prompt: str, api_key: str | None = None, models: tuple | li
                         time.sleep(delay)
                         continue
                     break                        # 다음 모델
+                if e.code in (500, 502, 503, 504) and n5xx < len(delays):
+                    _sleep(delays[n5xx])         # 일시적 서버 혼잡: 1→2→4→8초로 늘려 같은 모델에 재시도
+                    n5xx += 1
+                    continue
                 return {"text": None, "error": last_err, "model": model, "calls": calls}
             except (urllib.error.URLError, TimeoutError, OSError) as e:
                 log_attempt("gemini", model, None, f"연결 실패: {e}", time.time() - _t0, injected=_inj)
