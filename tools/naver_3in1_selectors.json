@@ -1,0 +1,22 @@
+{
+  "_note": "URL/문구는 사이트 개편 시 여기만 고친다. url 이 비어 있으면 해당 모드는 skip_no_config.",
+  "point": {
+    "url": "https://new-m.pay.naver.com/benefit",
+    "click_texts": ["1원", "받기", "적립", "참여"],
+    "done_texts": ["참여완료", "적립완료", "받기완료", "내일 또"],
+    "max_items": 30
+  },
+  "cookie": {
+    "url": "https://point.pay.naver.com/paypet/growth-mission",
+    "mission_texts": ["미션", "방문", "클릭", "출석"],
+    "claim_texts": ["받기"],
+    "max_items": 20
+  },
+  "live": {
+    "url": "https://shoppinglive.naver.com/home",
+    "live_texts": ["LIVE", "라이브 중", "방송중"],
+    "watch_sec": 60,
+    "max_items": 1
+  },
+  "skip_words": ["결제", "구매", "주문", "가입", "신청", "카드발급", "대출", "보험", "구독", "본인인증", "충전"]
+}

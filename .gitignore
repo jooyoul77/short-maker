@@ -140,3 +140,6 @@ logs/*.json
 
 # google oauth (2026-12-29)
 secrets/google/
+
+# Test/QA 에서도 테스트가 읽는 선택자 설정(비밀 없음)
+!tools/naver_3in1_selectors.json
