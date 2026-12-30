@@ -191,7 +191,7 @@ def _repair_once(gen, system: str, draft: dict, ck: dict, facts: dict, safe: boo
     return _gen(gen, system + "\n\n" + rp + (("\n" + SAFE_LINE) if safe else "") + (("\n" + PARITY_LINE) if parity_on() and facts.get("axes") is not None else ""))
 
 
-def revise_accepted(old: dict, new: dict) -> bool:
+def revise_accepted(old: dict, new: dict, lo: int | None = None) -> bool:
     """새로운 본문의 길이가 기존 본문의 85% 이상인지 확인하여 수락 여부를 결정한다."""
     new_body = new.get("body_markdown")
     if not isinstance(new_body, str):
@@ -200,6 +200,9 @@ def revise_accepted(old: dict, new: dict) -> bool:
     old_body = old.get("body_markdown")
     if not isinstance(old_body, str) or len(old_body) == 0:
         return True
+
+    if lo is not None and len(old_body) >= lo and len(new_body) < lo:
+        return False
 
     return len(new_body) >= 0.85 * len(old_body)
 
@@ -299,11 +302,12 @@ def _make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=loca
                     "local_block": lblock, "block_summary": block_summary(ck.get("block"), lblock)}
         lines = [f"- {v['rule_id']} {v['msg']}" + (f" → {v['fix']}" if v.get("fix") else "") for v in ck["block"]] + \
                 [f"- {v.get('rule_id')} '{v.get('quote','')}' → {v.get('fix','')}" for v in lblock]
+        warnings.append(f"revise_r{rnd}:{str(block_summary(ck.get('block'), lblock))[:140]}")   # 진단: 수정 단계로 넘긴 위반
         rp = ((config.PROMPT_DIR / "revise.md").read_text(encoding="utf-8") + "\n[위반]\n" + "\n".join(lines)
               + f"\n\n[facts]\n{facts_text(facts)}\n\n[원고]\n{json.dumps(draft, ensure_ascii=False)}")
         revised = _gen(gen, system + "\n\n" + rp + (("\n" + SAFE_LINE) if safe else ""))
         revisions += 1
-        if revised and revise_accepted(draft, revised):     # 수정본이 크게 줄었으면 갈아끼우지 않는다
+        if revised and revise_accepted(draft, revised, lo=_len_range(ck, slot, fb)[0]):     # 수정본이 크게 줄었으면 갈아끼우지 않는다
             draft = revised
         elif revised:
             warnings.append("revise_shrunk_kept_original")
