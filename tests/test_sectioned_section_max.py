@@ -117,3 +117,19 @@ def test_dedupe_switch_rewrites_only_duplicate_section(monkeypatch):
         return {"text": json.dumps({"paragraphs": [same + ". " + "가" * 80, "나" * 90, "다" * 90]})}
     d = sectioned.build(gen, "sys", "facts", "키워드")
     assert d is not None and sectioned.LAST_STATS["dup_before"] >= 1 and sectioned.LAST_STATS["dup_after"] < sectioned.LAST_STATS["dup_before"]
+
+
+def test_dedupe_rewrite_that_grows_is_trimmed_to_upper_bound(monkeypatch):
+    monkeypatch.setenv("BLOG_SECTION_DEDUP", "1")
+    same = "리눅스 백업 자동화를 안 하면 서버 데이터를 한순간에 모두 잃을 수 있어요"
+
+    def gen(prompt, config=None):
+        if "글 전체 메타만" in prompt:
+            return {"text": json.dumps(META)}
+        if "비교표만" in prompt:
+            return {"text": json.dumps(TABLE)}
+        if "[중복]" in prompt:     # 재작성 결과가 아주 길다
+            return {"text": json.dumps({"paragraphs": [("새로운 설명 문장이에요. " * 12) + f"{i}번째" for i in range(4)]})}
+        return {"text": json.dumps({"paragraphs": [same + ". " + "가" * 100, "나" * 100, "다" * 100]})}
+    d = sectioned.build(gen, "sys", "facts", "키워드")
+    assert d is not None and len(d["body_markdown"]) <= 2000

@@ -207,14 +207,18 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
         return None
     # 상한 초과는 칸을 다시 쓰게 하지 않고 코드가 덜어낸다: 3문단 초과 칸의 맨 끝 문단부터(칸당 최소 3문단 유지)
     hi, size = int(chars[1]), lambda: sum(len(h) + 5 + sum(len(p) + 2 for p in ps) for h, ps in out)
-    while size() > hi:
-        h, ps = max(out, key=lambda x: (len(x[1]), sum(map(len, x[1]))))
-        if len(ps) > 3:
-            ps.pop()
-            continue
-        if not _trim_last_sentence(ps):
-            _fail(f"상한 {hi}자 초과 — 더 덜어낼 문장이 없음(현재 {size()})")
-            return None
+    def trim_to_hi() -> bool:
+        while size() > hi:
+            h, ps = max(out, key=lambda x: (len(x[1]), sum(map(len, x[1]))))
+            if len(ps) > 3:
+                ps.pop()
+                continue
+            if not _trim_last_sentence(ps):
+                _fail(f"상한 {hi}자 초과 — 더 덜어낼 문장이 없음(현재 {size()})")
+                return False
+        return True
+    if not trim_to_hi():
+        return None
     stats = {"dup_before": sum(len(v) for v in dup_sentences(out).values())}
     if os.environ.get("BLOG_SECTION_DEDUP") == "1":      # 개선안 A(기본 꺼짐): 앞 칸과 같은 문장이 있는 칸만 한 번 다시 쓰게 한다
         for h, sents in dup_sentences(out).items():
@@ -238,6 +242,8 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
         d2, _e = _ask(gen, prompts[h] + f"\n\n[보강] 지금 칸이 짧다. {smin + 40}자 이상, 문단 3개 이상으로 사실을 더 풀어 쓴다.", cks[h], log)
         if d2 and _chars(_clean(d2["paragraphs"])) > _chars(ps):
             ps[:] = _clean(d2["paragraphs"])
+    if not trim_to_hi():      # 재작성·보강으로 길어졌을 수 있다
+        return None
     if size() < lo:
         _fail(f"칸 합계 {size()}자 — 하한 {lo}자 미달")
         return None
