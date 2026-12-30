@@ -8,6 +8,8 @@ import pytest
 # 운영 상태 폴더(state/approved_publish)의 failures.jsonl 등을 테스트가 오염시키지 않게, 어떤 모듈 import 보다 먼저
 # 임시 폴더로 돌린다. 모듈 이름(approved_publish / scripts.approved_publish)과 무관하게 적용된다(2026-12-30 14:19 사례).
 os.environ.setdefault("SM_APPROVED_BASE", tempfile.mkdtemp(prefix="sm_approved_base_"))
+os.environ.setdefault("SM_EVENTS_LOG", os.path.join(tempfile.mkdtemp(prefix="sm_events_"), "process_events.jsonl"))
+os.environ.setdefault("SM_BLOG_STATE", tempfile.mkdtemp(prefix="sm_blog_state_"))
 
 
 @pytest.fixture(autouse=True)

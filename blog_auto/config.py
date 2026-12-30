@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "blog_auto"
 CONFIG_DIR = PKG / "config"
-STATE_DIR = PKG / "state"
+STATE_DIR = Path(os.environ["SM_BLOG_STATE"]) if os.environ.get("SM_BLOG_STATE") else PKG / "state"   # 테스트는 임시 폴더로(운영 runs.jsonl 오염 방지)
 PROMPT_DIR = PKG / "prompts"
 OUT = ROOT / "output" / "blog_auto"
 DRAFTS = OUT / "drafts"

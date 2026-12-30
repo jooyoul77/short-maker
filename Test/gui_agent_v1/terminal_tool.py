@@ -9,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-LOG = HERE / "logs" / "process_events.jsonl"
+LOG = Path(os.environ["SM_EVENTS_LOG"]) if os.environ.get("SM_EVENTS_LOG") else HERE / "logs" / "process_events.jsonl"  # 테스트는 임시 파일로
 DEFAULT_ACTION_BACKEND = "cua_driver_0.86"  # 메모: #8048939904
 
 BLOCK_PATTERNS = [
