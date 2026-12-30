@@ -51,6 +51,12 @@ def load_env(path=None, override: bool = False) -> dict:
         for k, v in data.items():
             if override or k not in os.environ:
                 os.environ[k] = v
+    if path is None:                       # 기본 읽기일 때만: 로컬 보충 파일의 Gemini 키(예: 둘째 키 GEMINI_API_KEY_2)를 빈 칸에 채운다
+        lp = ROOT / ".env.local"           # shortcut: Gemini 키만 보충(다른 비밀·설정은 환경에 올리지 않음), 다른 키가 필요해지면 목록 확장
+        if lp.exists():
+            for k, v in parse(lp.read_text(encoding="utf-8-sig", errors="replace")).items():
+                if k.startswith("GEMINI_API_KEY") and v and k not in os.environ:
+                    os.environ[k] = v
     # 별칭 보강 (YOUTUBE_API_KEY / GEMINI_API_KEY)
     for canon, names in ALIASES.items():
         if not os.environ.get(canon):
