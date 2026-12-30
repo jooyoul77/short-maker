@@ -1,0 +1,28 @@
+# route: claude
+# lane: side
+# title: LLM + 전체 소프트웨어 환경 인벤토리 구글 드라이브 저장
+
+# route: claude
+# title: [전체 환경 + LLM 인벤토리] 소프트웨어·LLM·블렌더 통합 목록 구글 드라이브 저장
+# nonce: 20261230-1116-full-env-llm-gdrive
+# notify: silent
+
+작업 성격: 읽기 전용 스캔 + 통합 문서 1개 작성 + 구글 드라이브 복사. 코드 수정, 삭제, 설치, 커밋·push, 예약 변경은 하지 말 것.
+**보안 필수:** API 키·토큰·비밀번호·`client_secret`·`.env` 실제 값은 절대 기록하지 말 것 (환경변수 **이름**과 존재 여부만 표기).
+
+앞서 접수된 `aff0372d`(오픈소스·블렌더 인벤토리) 결과(`docs/installed_oss_inventory.md`)와 합쳐, **구글 드라이브(`G:\내 드라이브\`)**에서 주열님이 바로 열어 볼 수 있는 통합 환경 문서를 만든다.
+
+추가로 반드시 포함할 항목:
+1. **LLM 구성 전체:**
+   - 사용 중인 LLM/에이전트 구성 (`Claude Code`, `free_chain`, `ollama` 로컬 모델, `gemma4`, `qwen3`, Gemini/OpenRouter 등 실제 설정된 라우팅·폴백 순서 및 모델명)
+   - 역할 분담 (설계/감리 vs 무료 코더/QA vs 대본/뮤즈 등 실제 문서·설정 기준)
+   - 연결된 외부 API 이름만 표기 (키 값·토큰 금지)
+2. **전체 소프트웨어·하드웨어 환경:**
+   - OS 버전, CPU/RAM/GPU(VRAM)/CUDA/드라이버, 디스크 여유 공간
+   - `Python`(시스템/각 `.venv` 경로·버전), `Node.js`/`npm`, `git`, `ffmpeg`, `Blender`, `ComfyUI`, `Ollama`, `Chrome`/`Playwright`, `adb`/`S10+`, `Tailscale` 등 실제 확인된 버전·경로
+   - Windows 작업 스케줄러 등록 목록(이름 · 주기 · 실행 파일 · 상태)
+   - 백그라운드 상시 실행 프로세스/브리지 구성 (`telegram_bridge`, `ops_hub`, `event_router` 등)
+3. **구글 드라이브 저장:**
+   - `docs/system_software_env_inventory_20261230.md`에 저장한 뒤, **`G:\내 드라이브\system_software_env_inventory_20261230.md`**로 복사(구글 드라이브 경로가 다르면 실제 마운트 경로 확인 후 저장하고 경로 보고).
+   - `docs/installed_oss_inventory.md`가 이미 만들어졌으면 내용을 합치거나 함께 `G:\내 드라이브\`에 복사한다.
+4. stdout에 저장된 구글 드라이브 최종 경로, 섹션별 핵심 요약(특히 LLM 구성과 블렌더/주요 SW 버전), 미확인 항목을 출력한다.
