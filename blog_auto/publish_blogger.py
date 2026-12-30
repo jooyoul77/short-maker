@@ -21,7 +21,7 @@ def esc(s) -> str:
 
 
 def build_html(draft: dict, images: list[tuple[str, str]], *, youtube: str = config.YOUTUBE_URL,
-               disclaimer: str = config.ECON_DISCLAIMER, prev_links: list[dict] | None = None, video: dict | None = None) -> str:
+               disclaimer: str = config.ECON_DISCLAIMER, prev_links: list[dict] | None = None, video: dict | None = None, econ_footer: bool = True) -> str:
     """images = [(https url, alt)] — 그래프·표 이미지는 지표표 앞에 둔다. 표는 HTML 로도 항상 넣는다(이미지 실패 대비)."""
     parts = []
     for url, alt in images[:3]:
@@ -63,8 +63,9 @@ def build_html(draft: dict, images: list[tuple[str, str]], *, youtube: str = con
     links = [l for l in (prev_links if prev_links is not None else draft.get("_prev_links") or []) if l.get("url")][:2]
     if links:
         parts.append("<p>지난 브리핑: " + " · ".join(f'<a href="{esc(l["url"])}">{esc(l.get("title") or l["url"])}</a>' for l in links) + "</p>")
-    parts.append(f'<p>유튜브 <a href="{esc(youtube)}" target="_blank" rel="noopener">숫자로 읽는 세상</a> 채널에서 숫자로 풀어 드려요.</p>')
-    parts.append(f"<p><small>{esc(disclaimer)}</small></p>")
+    if econ_footer:     # 경제 글 전용 꼬리표. IT 글에는 붙이지 않는다(2026-12-30: IT 시안에 투자 면책·경제 채널 안내가 붙음)
+        parts.append(f'<p>유튜브 <a href="{esc(youtube)}" target="_blank" rel="noopener">숫자로 읽는 세상</a> 채널에서 숫자로 풀어 드려요.</p>')
+        parts.append(f"<p><small>{esc(disclaimer)}</small></p>")
     ld = blog_seo_gate.build_jsonld(draft, home=blog_seo_gate.HOME, date=config.now_kst().strftime("%Y-%m-%d"), faq=faq)
     ld_json = json.dumps(ld, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     parts.append(f'<script type="application/ld+json">{ld_json}</script>')
