@@ -28,7 +28,7 @@ def _mask(s: str) -> str:
     return re.sub(r"(key=)[^&\s\"']+", r"\1***", str(s))
 
 
-def gemini_grounded(query: str, *, api_key: str | None = None, model: str = "gemini-2.5-flash", opener=urllib.request.urlopen,
+def gemini_grounded(query: str, *, api_key: str | None = None, model: str = "gemini-3.5-flash-lite", opener=urllib.request.urlopen,
                     timeout: int = 60) -> dict:
     try:
         from studio import gemini_text

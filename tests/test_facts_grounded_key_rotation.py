@@ -70,3 +70,15 @@ def test_non_429_error_does_not_rotate(monkeypatch):
         raise urllib.error.HTTPError(req.full_url, 500, "boom", {}, None)
     r = facts.gemini_grounded("q", api_key="k1", opener=op)
     assert not r["ok"] and "k2" not in used
+
+
+def test_default_model_is_not_retired_and_chain_has_two(monkeypatch):
+    """폐기된 gemini-2.5-* 를 기본으로 쓰면 매번 404 로 헛걸음한다(2026-12-22 폐기 확인)."""
+    tried = []
+
+    def op(req, timeout=0):
+        tried.append(req.full_url.split("/models/")[1].split(":")[0])
+        raise urllib.error.HTTPError(req.full_url, 429, "x", {}, None)
+    facts.gemini_grounded("q", api_key="k1", opener=op)
+    assert tried and not any(m.startswith("gemini-2.5") for m in tried)
+    assert len(set(tried)) == 2
