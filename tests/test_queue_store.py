@@ -255,3 +255,16 @@ def test_dead_letter_commit_has_alert_tag_once_295(tmp_path):
     assert len(dead) == 1 and dead[0].startswith("[ALERT:dead_letter] [queue] dead_letter")
     assert sum(m.count("[ALERT:") for m in msgs) == 1
     assert json.loads((env.root / "queue/alerts/latest.json").read_text(encoding="utf-8"))["kind"] == "dead_letter"
+
+
+def test_orphan_in_processing_is_logged_once_not_touched(env):
+    """processing 폴더에 상태 파일(state.json)에 없는 파일 = 워커가 세지 않는 고아. 건드리지 않고 로그로만 알린다."""
+    env.store.load()
+    orphan = env.path("processing", "claude_task_9_orphan.txt")
+    orphan.parent.mkdir(parents=True, exist_ok=True)
+    orphan.write_text("고아", encoding="utf-8")
+    env.store.poll()
+    env.store.poll()
+    msgs = [m for m in env.logs if "고아" in m and "claude_task_9_orphan.txt" in m]
+    assert len(msgs) == 1                      # 폴마다 반복해서 시끄럽게 하지 않는다
+    assert orphan.exists()                     # 파일은 그대로

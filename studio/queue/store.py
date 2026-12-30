@@ -196,6 +196,16 @@ class GitQueueStore:
                     continue
                 it.update(state=ARCHIVED, lease=None, last_error="payload 파일 없음", archived_at=fmt(self.clock()))
             self.log(f"[queue] 보정(폴더 우선): {it['name']} {old} -> {it['state']}")
+        self._note_orphans(st)
+
+    def _note_orphans(self, st: dict) -> None:
+        """processing 폴더에 있으나 상태 파일에 없는 파일(워커가 세지 않는 고아)을 로그로만 알린다. 파일은 건드리지 않는다."""
+        for f in self.payloads("processing"):
+            kind = kind_of(f.name)
+            key = idempotency_key(kind, f.read_bytes())
+            if key not in st["items"] and ("orphan", f.name) not in self._noted:
+                self._noted.add(("orphan", f.name))
+                self.log(f"[queue] 고아 파일(상태에 없음) processing/{f.name}")
 
     def register(self, st: dict) -> None:
         # 예전 GitHub 이중화가 이미 실행한 파일(sig = name:sha1[:16])은 다시 돌리지 않는다
