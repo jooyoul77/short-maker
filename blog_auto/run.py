@@ -429,8 +429,8 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
         entry["warnings"].append("video_rss_failed")
     if vid:
         entry["cross_video"] = {"video_id": vid["video_id"], "match": vid["match"]}
-    it_slot = slots.is_it_slot(slot)    # IT 글에는 경제 채널 안내·투자 면책·경제 블로그의 지난 글 링크를 붙이지 않는다
-    html_body = publish_blogger.build_html(d, imgs, prev_links=[] if it_slot else d["_prev_links"], video=vid, econ_footer=not it_slot)
+    it_slot = slots.is_it_slot(slot)    # IT 글에는 경제 채널 안내·투자 면책을 붙이지 않는다(지난 글 링크는 이 블로그 자신의 내부 링크라 유지: SEO-B05)
+    html_body = publish_blogger.build_html(d, imgs, prev_links=d["_prev_links"], video=vid, econ_footer=not it_slot)
     sg = (deps.get("seo_gate") or blog_seo_gate.gate)(d, slot, html_text=html_body, prev_posts=prev, fb=fb)
     seo_record(sg)
     log(f"[seo] score={sg['score']} pass={sg['pass']}")
