@@ -94,12 +94,17 @@ def stale_check(facts: dict | None, day, max_age: int = STALE_DAYS) -> dict:
     return {"stale": bool(why), "newest": newest.isoformat() if newest else "", "age_days": age, "ended": ended, "why": why}
 
 
-def tense_gate(draft: dict | None, st: dict) -> dict:
-    """근거가 오래됐거나 종료된 이벤트인데 본문이 현재형이면 차단."""
+IT_SAFE_PRESENT = ("운영 중", "운영하고 있")     # IT 설명 글의 "서버를 운영 중이라면" 은 이벤트 표현이 아니다
+
+
+def tense_gate(draft: dict | None, st: dict, slot: str = "") -> dict:
+    """근거가 오래됐거나 종료된 이벤트인데 본문이 현재형이면 차단. IT 슬롯은 서버·시스템 '운영' 표현을 제외한다."""
     if not st.get("stale"):
         return {"block": False, "hits": []}
     text = " ".join([str((draft or {}).get("title") or ""), str((draft or {}).get("body_markdown") or "")])
-    hits = [p for p in PRESENT_TENSE if p in text]
+    from . import slots
+    phrases = [p for p in PRESENT_TENSE if not (slot and slots.is_it_slot(slot) and p in IT_SAFE_PRESENT)]
+    hits = [p for p in phrases if p in text]
     return {"block": bool(hits), "hits": hits[:4], "code": "review_failed",
             "reason": f"stale_present_tense:{','.join(st.get('why', []))}:{'/'.join(hits[:3])}"[:200]}
 

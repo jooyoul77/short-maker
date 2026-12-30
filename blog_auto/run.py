@@ -338,7 +338,7 @@ def _pipeline(slot, now, day, dry, preflight, fb, rows, entry, end, log, deps, m
             err = _mask(res["error"])[:300]
         return end(STATE_FOR[res["status"]], res["status"], err)
     d, ck = res["draft"], res["checks"]
-    for gname, g in (("verdict", gates.review_verdict_gate(rv, draft_mod.local_violations(rv, fb, slot, d)[0])), ("tense", gates.tense_gate(d, st_fresh)),
+    for gname, g in (("verdict", gates.review_verdict_gate(rv, draft_mod.local_violations(rv, fb, slot, d)[0])), ("tense", gates.tense_gate(d, st_fresh, slot)),
                      ("leak", gates.leak_gate(d)), ("it_topic", gates.it_topic_gate(slot, keyword, d))):
         if g.get("block"):
             entry["title"], entry["chars"] = d.get("title", ""), ck.get("chars", 0)
