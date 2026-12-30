@@ -93,3 +93,27 @@ def test_safe_banned_word_in_section_is_fixed_not_retried():
         return {"text": json.dumps({"paragraphs": ["다양한 방법을 " + "가" * 90] * 3})}
     d = sectioned.build(gen, "sys", "facts", "키워드")
     assert d is not None and "다양한" not in d["body_markdown"] and not any("직전 응답 반려" in p for p in seen)
+
+
+def test_dup_sentences_finds_repeated_sentence_across_sections():
+    a = "리눅스 백업 자동화 시스템을 제대로 갖추지 않으면 중요한 서버 데이터를 잃어요."
+    b = "리눅스 백업 자동화 시스템을 제대로 갖추지 않으면 중요한 서버 데이터를 한순간에 잃어요."
+    out = [("가", [a, "전혀 다른 문장으로 시작하는 둘째 문단이에요 정말로요."]), ("나", [b, "또 다른 새로운 내용을 설명하는 문장이에요 확실히요."])]
+    d = sectioned.dup_sentences(out)
+    assert list(d) == ["나"] and len(d["나"]) == 1
+
+
+def test_dedupe_switch_rewrites_only_duplicate_section(monkeypatch):
+    monkeypatch.setenv("BLOG_SECTION_DEDUP", "1")
+    same = "리눅스 백업 자동화를 안 하면 서버 데이터를 한순간에 모두 잃을 수 있어요"
+
+    def gen(prompt, config=None):
+        if "글 전체 메타만" in prompt:
+            return {"text": json.dumps(META)}
+        if "비교표만" in prompt:
+            return {"text": json.dumps(TABLE)}
+        if "[중복]" in prompt:
+            return {"text": json.dumps({"paragraphs": [f"{'새로운 사실 설명 ' * 5}문단{i}이에요" for i in range(3)]})}
+        return {"text": json.dumps({"paragraphs": [same + ". " + "가" * 80, "나" * 90, "다" * 90]})}
+    d = sectioned.build(gen, "sys", "facts", "키워드")
+    assert d is not None and sectioned.LAST_STATS["dup_before"] >= 1 and sectioned.LAST_STATS["dup_after"] < sectioned.LAST_STATS["dup_before"]

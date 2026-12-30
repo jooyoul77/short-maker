@@ -275,6 +275,8 @@ def _make_draft(slot: str, asg: dict, facts: dict, fb: dict, *, gen, review=loca
                                             chars=tuple(asg.get("chars") or (1300, 2000)))
         except Exception as e:
             warnings.append(f"sectioned_product_error:{type(e).__name__}")
+    if draft and draft.get("_assembled") == "sectioned" and sectioned.LAST_STATS:
+        warnings.append(f"section_dup:{sectioned.LAST_STATS.get('dup_before')}->{sectioned.LAST_STATS.get('dup_after')}")   # 칸 간 반복 문장 수(개선안 A 측정)
     if not draft:
         if sectioned.enabled() and sectioned.LAST_FAIL:
             warnings.append(f"sectioned_none:{sectioned.LAST_FAIL[:140]}")   # 조용한 통짜 폴백 원인 기록

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 
 from . import config
@@ -86,6 +87,32 @@ def _trim_last_sentence(ps: list[str]) -> bool:
         return False
     ps[i] = " ".join(parts[:-1])
     return True
+
+
+LAST_STATS: dict = {}       # 마지막 build() 의 측정값(드라이런 경고용): dup_before / dup_after
+
+
+def _grams(t: str) -> set:
+    t = re.sub(r"[^가-힣A-Za-z0-9]", "", t)
+    return {t[i:i + 3] for i in range(len(t) - 2)}
+
+
+def dup_sentences(out: list, thr: float = 0.6, min_len: int = 15) -> dict:
+    """앞 칸과 거의 같은 문장(글자 3-gram 자카드 ≥ thr)을 칸별로 모은다. out = [(heading, paragraphs)]. -> {heading: [문장…]}"""
+    seen: list[set] = []
+    dups: dict = {}
+    for h, ps in out:
+        mine = []
+        for p in ps:
+            for sent in re.split(r"(?<=[.!?])\s+", p):
+                g = _grams(sent)
+                if len(sent) < min_len or not g:
+                    continue
+                if any(len(g & o) / len(g | o) >= thr for o in seen):
+                    dups.setdefault(h, []).append(sent)
+                mine.append(g)
+        seen.extend(mine)
+    return dups
 
 
 def _chars(paras) -> int:
@@ -188,6 +215,21 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
         if not _trim_last_sentence(ps):
             _fail(f"상한 {hi}자 초과 — 더 덜어낼 문장이 없음(현재 {size()})")
             return None
+    stats = {"dup_before": sum(len(v) for v in dup_sentences(out).values())}
+    if os.environ.get("BLOG_SECTION_DEDUP") == "1":      # 개선안 A(기본 꺼짐): 앞 칸과 같은 문장이 있는 칸만 한 번 다시 쓰게 한다
+        for h, sents in dup_sentences(out).items():
+            ps = next(x[1] for x in out if x[0] == h)
+            tries[h] = 0
+            d2, _e = _ask(gen, prompts[h] + "\n\n[중복] 앞 칸과 같은 문장이 있다. 아래 문장은 쓰지 말고 이 칸에서만 다룰 다른 사실·설명으로 쓴다:\n- "
+                          + "\n- ".join(x[:60] for x in sents[:4]), cks[h], log)
+            if d2:
+                new = _clean(d2["paragraphs"])
+                trial = [(hh, new if hh == h else pp) for hh, pp in out]
+                if len(dup_sentences(trial).get(h, [])) < len(sents):
+                    ps[:] = new
+    stats["dup_after"] = sum(len(v) for v in dup_sentences(out).values())
+    LAST_STATS.clear()
+    LAST_STATS.update(stats)
     for _ in range(2):      # SEO 관문은 HTML 기준으로 세어 더 적게 나온다 → 합계가 하한의 110% 미만이면 가장 짧은 칸을 늘려 쓰게 한다
         if size() >= lo * 1.1:
             break
