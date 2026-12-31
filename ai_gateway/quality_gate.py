@@ -984,6 +984,11 @@ def _native_to_digits(text: str) -> str:
     return _NAT_NUM_RE.sub(rep, text or "")
 
 
+def _digit_native_values(text: str) -> list[float]:
+    """아라비아 숫자 + 고유어 단위('32발', '10명')는 기존 추출이 못 센다 → 값으로 보충(자막·STT 쪽)."""
+    return [v for v in (float(m.group(1)) for m in re.finditer(rf"(?<![\d.,])(\d{{2,3}})\s*(?={_NAT_UNIT}|발)", text or "")) if v >= 10]
+
+
 def native_items(text: str) -> list[tuple[float, str]]:
     """고유어 수사(+단위)만 (값, '') 로. 한 글자 수사(한·두·세)는 단위가 붙을 때만 인정한다."""
     out: list[tuple[float, str]] = []
@@ -1137,6 +1142,10 @@ def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = No
     heard = [apply_pronunciation(" ".join(w["word"] for w in ws), "stt_equiv") for ws in heard_words]
     nums = [_heard_numbers(h) for h in heard]
     left = [Counter(c) for c, _ in nums]
+    for k, h in enumerate(heard):
+        for v in _digit_native_values(h):
+            if not any(vm.numbers_match(v, x) for x in left[k]):
+                left[k][v] += 1                                       # STT 가 '32발' 로 적은 값도 들은 것으로 센다
     want = [number_items(x) + native_items(x) for x in spoken]
     missing: list[list[tuple[float, str]]] = [[] for _ in shown]
     wrong_unit: list[list[str]] = [[] for _ in shown]
@@ -1181,8 +1190,9 @@ def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = No
     if subtitles:
         for i in range(len(shown)):
             sub_i = " ".join(c["text"] for c in subs[i])
-            a_i = number_values(spoken[i]) + [v for v, _ in native_items(spoken[i])] + _designator_values(spoken[i])
-            b_i = number_values(normalize_tts_text(apply_pronunciation(sub_i)))
+            a_i = number_values(spoken[i]) + [v for v, _ in native_items(spoken[i])] + _designator_values(spoken[i]) + _digit_native_values(spoken[i])
+            norm_i = normalize_tts_text(apply_pronunciation(sub_i))
+            b_i = number_values(norm_i) + [v for v, _ in native_items(norm_i)] + _digit_native_values(norm_i)     # 대본 쪽(a)과 같은 방식: '32발'→'서른두 발'도 센다
             lost_i, left_i, pairs_i = vm.match_values(a_i, Counter(b_i))
             sub_res[i] = {"a": a_i, "b": b_i, "lost": list(lost_i), "left": Counter(left_i), "pairs": pairs_i}
         for i in sub_res:      # 자막은 컷 경계에서 시간차로 이웃 컷에 걸린다: 한 컷의 부족분이 이웃 컷의 남는 값이면 서로 상쇄
