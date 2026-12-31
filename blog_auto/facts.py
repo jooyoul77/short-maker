@@ -306,11 +306,19 @@ PERSPECTIVES = (("설치·설정", "설치 설정 방법 명령어"), ("비교·
                 ("장애·주의", "문제 해결 오류 주의사항 한계"), ("비용·도입", "라이선스 비용 도입 사례 요구사항"))
 
 
+CMD_PERSPECTIVE = ("명령어·예제", "명령어 예제 설정 예시 command example config")
+
+
+def perspectives() -> tuple:
+    """기본 4관점. BLOG_FACTS_CMDS=1 이면 독자가 따라 할 명령어·설정 예제 관점을 더한다(실험: 구체행동 늘리기)."""
+    return PERSPECTIVES + (CMD_PERSPECTIVE,) if config.get_env("BLOG_FACTS_CMDS", "0") == "1" else PERSPECTIVES
+
+
 def perspective_search(keyword: str, *, web=web_search, per: int = 3) -> dict:
     """STORM식 관점별 조사(개선안 B2): 관점마다 따로 검색해 `[관점: 이름]` 덩어리로 묶는다. 앞 관점에 이미 나온 URL 은 뺀다.
     -> {"text","urls","names"}; 결과가 없는 관점은 건너뛴다."""
     seen, blocks, urls, names = set(), [], [], []
-    for name, suffix in PERSPECTIVES:
+    for name, suffix in perspectives():
         w = web(f"{keyword} {suffix}", limit=per + 2)
         if not w.get("ok"):
             continue

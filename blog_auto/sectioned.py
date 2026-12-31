@@ -196,8 +196,12 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
             bad = [w for w in BANNED if any(w in p for p in ps)]
             return f"금지어 {bad[0]!r} 를 `~로`·`~덕분에`·`~줍니다` 같은 구어체로" if bad else None
         persp = SECTION_PERSPECTIVE.get(h)
+        cmd_focus = ""
+        if h in ("자료 수집", "특장점") and "[관점: 명령어·예제]" in facts_text:
+            persp = "명령어·예제"
+            cmd_focus = "독자가 그대로 따라 할 명령어·설정 이름은 facts 에 나온 것만 `백틱`으로 한두 개 넣는다(없는 명령어는 지어내지 않는다).\n"
         focus = f"이 칸은 facts 의 `[관점: {persp}]` 덩어리 내용을 중심으로 쓰고 다른 칸과 같은 근거를 되풀이하지 않는다.\n" if persp and f"[관점: {persp}]" in facts_text else ""
-        prompt = (base + f"글 제목: {meta['title']}\n지금 쓸 칸: `## {h}` — {SECTION_HINT[h]}.\n" + focus +
+        prompt = (base + f"글 제목: {meta['title']}\n지금 쓸 칸: `## {h}` — {SECTION_HINT[h]}.\n" + focus + cmd_focus +
                   f"{smin}~{smax}자(공백 포함), 문단 3개 이상, `~해요` 구어체. 앞 칸 요지: {prior or '(첫 칸)'}\n핵심 키워드 `{keyword}` 는 이 칸에 2회 이하(대명사·동의어로 바꿔 쓴다). facts 에 없는 숫자는 쓰지 않는다.\n"
                   '출력: {"paragraphs":["문단1","문단2","문단3"]} JSON 하나만. 소제목·표·불릿 기호는 넣지 않는다.')
         cks[h], prompts[h] = ck, prompt

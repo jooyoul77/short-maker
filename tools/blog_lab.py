@@ -16,12 +16,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "output" / "lab"
 KEYWORDS = ["Bareos 백업", "리눅스 백업 자동화", "rsync 오류 해결"]
-OFF = {"BLOG_FACTS_PERSPECTIVES": "0", "BLOG_SECTION_DEDUP": "0", "BLOG_POLISH": "0", "BLOG_SECTION_PAR": "3"}
+OFF = {"BLOG_FACTS_PERSPECTIVES": "0", "BLOG_SECTION_DEDUP": "0", "BLOG_POLISH": "0", "BLOG_SECTION_PAR": "3", "BLOG_FACTS_CMDS": "0", "BLOG_POLISH_GEN": ""}
 VARIANTS: dict[str, dict] = {
     "base": dict(OFF),                                                    # 어제 아침 수준(관점조사·반복재작성·윤문 없음)
     "current": {**OFF, "BLOG_FACTS_PERSPECTIVES": "1", "BLOG_SECTION_DEDUP": "1"},   # 지금 운영 기본
     "polish": {**OFF, "BLOG_FACTS_PERSPECTIVES": "1", "BLOG_SECTION_DEDUP": "1", "BLOG_POLISH": "1"},
 }
+_CUR = VARIANTS["current"]
+VARIANTS["cmds"] = {**_CUR, "BLOG_FACTS_CMDS": "1"}                                    # 명령어·예제 근거 관점 추가
+VARIANTS["claude"] = {**_CUR, "BLOG_POLISH": "1", "BLOG_POLISH_GEN": "claude"}          # 클로드로 마무리 윤문
+VARIANTS["cmds_claude"] = {**_CUR, "BLOG_FACTS_CMDS": "1", "BLOG_POLISH": "1", "BLOG_POLISH_GEN": "claude"}
 
 
 def run_one(variant: str, keyword: str) -> dict:
@@ -42,7 +46,7 @@ def run_one(variant: str, keyword: str) -> dict:
         return {"variant": variant, "keyword": keyword, "ok": False, "why": "sectioned_none:" + sectioned.LAST_FAIL[:80], "sec": round(time.monotonic() - t0)}
     why = ""
     if os.environ.get("BLOG_POLISH") == "1":
-        d, why = polish.polish(gen, d, ft)
+        d, why = polish.polish(polish.pick_gen(gen), d, ft)
     s = lab_score.score(d["body_markdown"], ft)
     return {"variant": variant, "keyword": keyword, "ok": True, "polish": why, **s, "facts_chars": len(ft),
             "sec": round(time.monotonic() - t0), "body": d["body_markdown"]}
@@ -81,7 +85,11 @@ def main(argv=None) -> int:
         return 0
     jobs = [(v, k) for k in a.keywords.split(",") for v in a.variants.split(",")]
     with ThreadPoolExecutor(a.workers) as ex:
-        rows = list(ex.map(lambda j: _spawn(*j), jobs))
+        def job(j):
+            r = _spawn(*j)
+            print(f"[{time.strftime('%H:%M:%S')}] {r['variant']} | {r['keyword']} | " + ("O" if r.get("ok") else "X " + str(r.get("why", ""))[:60]), flush=True)
+            return r
+        rows = list(ex.map(job, jobs))
     OUT.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y%m%d_%H%M")
     (OUT / f"{stamp}.jsonl").write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows), encoding="utf-8")

@@ -77,3 +77,10 @@ def test_collect_adds_perspectives_when_web_on(monkeypatch):
     monkeypatch.setattr(facts, "web_search", lambda k, limit=5, searcher=None: {"ok": True, "text": f"{k} — x", "urls": [f"https://x/{k}"]})
     f = facts.collect("blogger_0800", "info", "Bareos", "2026-12-31", grounder=_g_empty, rss=_rss_empty, web=facts.web_search)
     assert "[관점: 설치·설정]" in f["summary"] and any(w.startswith("perspectives:") for w in f["warnings"])
+
+
+def test_perspectives_adds_command_perspective_only_when_switched(monkeypatch):
+    monkeypatch.setattr(config, "get_env", lambda k, d="": d)
+    assert [n for n, _ in facts.perspectives()] == ["설치·설정", "비교·대안", "장애·주의", "비용·도입"]
+    monkeypatch.setattr(config, "get_env", lambda k, d="": "1" if k == "BLOG_FACTS_CMDS" else d)
+    assert [n for n, _ in facts.perspectives()][-1] == "명령어·예제"
