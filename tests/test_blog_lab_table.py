@@ -10,3 +10,13 @@ def test_table_marks_ok_and_failed_rows():
 
 def test_variants_only_differ_by_known_switches():
     assert set().union(*[set(v) for v in blog_lab.VARIANTS.values()]) == set(blog_lab.OFF)
+
+
+def test_claude_gen_uses_runner_and_handles_failure():
+    class P:
+        returncode, stdout, stderr = 0, '{"body_markdown":"x"}', ""
+    assert blog_lab.claude_gen("p", runner=lambda *a, **k: P())["text"] == '{"body_markdown":"x"}'
+
+    def boom(*a, **k):
+        raise FileNotFoundError("c")
+    assert blog_lab.claude_gen("p", runner=boom)["text"] == ""

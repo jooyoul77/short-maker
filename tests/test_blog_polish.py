@@ -33,24 +33,6 @@ def test_polish_keeps_original_when_rejected_or_error():
     assert d is orig and why.startswith("polish_error:")
 
 
-def test_claude_gen_uses_runner_and_handles_failure():
-    class P:
-        returncode, stdout, stderr = 0, '{"body_markdown":"x"}', ""
-    r = polish.claude_gen("p", runner=lambda *a, **k: P())
-    assert r["text"] == '{"body_markdown":"x"}'
-
-    def boom(*a, **k):
-        raise FileNotFoundError("claude")
-    assert polish.claude_gen("p", runner=boom)["text"] == ""
-
-
-def test_pick_gen_switch(monkeypatch):
-    monkeypatch.delenv("BLOG_POLISH_GEN", raising=False)
-    assert polish.pick_gen("base") == "base"
-    monkeypatch.setenv("BLOG_POLISH_GEN", "claude")
-    assert polish.pick_gen("base") is polish.claude_gen
-
-
 def test_polish_retries_once_with_reason():
     calls = []
 

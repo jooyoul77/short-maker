@@ -28,6 +28,16 @@ VARIANTS["claude"] = {**_CUR, "BLOG_POLISH": "1", "BLOG_POLISH_GEN": "claude"}  
 VARIANTS["cmds_claude"] = {**_CUR, "BLOG_FACTS_CMDS": "1", "BLOG_POLISH": "1", "BLOG_POLISH_GEN": "claude"}
 
 
+def claude_gen(prompt: str, config=None, *, runner=subprocess.run, timeout: int = 240) -> dict:
+    """실험 전용: `claude -p` 한 번 호출(글 1편당 1회, 텍스트만). 운영 코드(blog_auto)에는 두지 않는다(selftest 규칙)."""
+    try:
+        p = runner(["claude", "-p", "--model", os.environ.get("BLOG_POLISH_MODEL", "sonnet")], input=prompt, capture_output=True, text=True,
+                   encoding="utf-8", timeout=timeout, env={**os.environ, "PYTHONUTF8": "1"})
+        return {"text": p.stdout if p.returncode == 0 else "", "error": None if p.returncode == 0 else (p.stderr or "")[-120:]}
+    except Exception as e:      # 타임아웃·실행 파일 없음 등 — 원본 유지로 이어진다
+        return {"text": "", "error": f"{type(e).__name__}"}
+
+
 def run_one(variant: str, keyword: str) -> dict:
     """현재 프로세스에서 1건: 근거 수집 → 칸 작성(+윤문) → 점수. 스위치는 이미 환경변수에 들어 있다."""
     from blog_auto import draft, facts as facts_mod, feedback, lab_score, polish, run as brun, sectioned, slots, typed_gen
@@ -46,7 +56,7 @@ def run_one(variant: str, keyword: str) -> dict:
         return {"variant": variant, "keyword": keyword, "ok": False, "why": "sectioned_none:" + sectioned.LAST_FAIL[:80], "sec": round(time.monotonic() - t0)}
     why = ""
     if os.environ.get("BLOG_POLISH") == "1":
-        d, why = polish.polish(polish.pick_gen(gen), d, ft)
+        d, why = polish.polish(claude_gen if os.environ.get("BLOG_POLISH_GEN") == "claude" else gen, d, ft)
     s = lab_score.score(d["body_markdown"], ft)
     return {"variant": variant, "keyword": keyword, "ok": True, "polish": why, **s, "facts_chars": len(ft),
             "sec": round(time.monotonic() - t0), "body": d["body_markdown"]}

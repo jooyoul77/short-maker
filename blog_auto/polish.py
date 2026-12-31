@@ -1,12 +1,10 @@
 """마무리 윤문(개선안 C, BLOG_POLISH=1, 기본 꺼짐): 통과한 초안 본문을 한 번 더 다듬는다.
 지시: 번역투·반복 제거, 독자가 바로 해볼 행동(명령어·설정·순서)은 facts 에 있는 것만 보강. 숫자·소제목·분량·금지어가 달라지면 원본을 그대로 쓴다.
-shortcut: gen 은 파이프라인 기본 gen(무료 체인) — 더 센 모델(클로드·뮤즈) 연결은 효과 확인 뒤 `BLOG_POLISH_GEN` 으로."""
+운영 코드(blog_auto)는 클로드를 직접 부르지 않는다(selftest 규칙) — 더 센 모델은 gen 으로 주입한다(실험은 tools/blog_lab.py)."""
 from __future__ import annotations
 
 import json
-import os
 import re
-import subprocess
 
 from . import sectioned
 
@@ -30,21 +28,6 @@ def accept(old: str, new: str, facts_text: str, lo: int = 1300, hi: int = 2000) 
     if bad:
         return f"금지어 {bad[0]}"
     return None
-
-
-def claude_gen(prompt: str, config=None, *, runner=subprocess.run, timeout: int = 240) -> dict:
-    """`claude -p` 로 한 번 호출(구독 한도 사용, 글 1편당 1회). 실패하면 text 비움. 비밀·파일 접근 없음(도구 없이 텍스트만)."""
-    try:
-        p = runner(["claude", "-p", "--model", os.environ.get("BLOG_POLISH_MODEL", "sonnet")], input=prompt, capture_output=True, text=True,
-                   encoding="utf-8", timeout=timeout, env={**os.environ, "PYTHONUTF8": "1"})
-        return {"text": p.stdout if p.returncode == 0 else "", "error": None if p.returncode == 0 else (p.stderr or "")[-120:]}
-    except Exception as e:      # 타임아웃·실행 파일 없음 등 — 원본 유지로 이어진다
-        return {"text": "", "error": f"{type(e).__name__}"}
-
-
-def pick_gen(default_gen):
-    """BLOG_POLISH_GEN=claude 면 클로드, 아니면 파이프라인 기본 gen."""
-    return claude_gen if os.environ.get("BLOG_POLISH_GEN") == "claude" else default_gen
 
 
 def polish(gen, draft: dict, facts_text: str, log=None) -> tuple[dict, str]:
