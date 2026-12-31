@@ -119,7 +119,7 @@ def main():
         from playwright.sync_api import sync_playwright
         with sync_playwright() as p:
             browser = p.chromium.connect_over_cdp(f"http://127.0.0.1:{args.port}")
-            context = browser.new_context()
+            context = browser.contexts[0]  # 로그인된 기존 컨텍스트(새 컨텍스트는 로그인 없음)
             page = context.new_page()
             page.goto("https://studio.youtube.com")
             page.wait_for_timeout(7000)
