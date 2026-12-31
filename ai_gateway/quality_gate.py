@@ -984,6 +984,12 @@ def _native_to_digits(text: str) -> str:
     return _NAT_NUM_RE.sub(rep, text or "")
 
 
+def _union(base: list[float], extra: list[float]) -> list[float]:
+    """같은 값을 두 번 세지 않게 합친다(예: '82개'는 기존 추출과 단위 추출이 둘 다 82 를 낸다)."""
+    from collections import Counter
+    return list((Counter(base) | Counter(extra)).elements())
+
+
 def _digit_native_values(text: str) -> list[float]:
     """아라비아 숫자 + 고유어 단위('32발', '10명')는 기존 추출이 못 센다 → 값으로 보충(자막·STT 쪽)."""
     return [v for v in (float(m.group(1)) for m in re.finditer(rf"(?<![\d.,])(\d{{2,3}})\s*(?={_NAT_UNIT}|발)", text or "")) if v >= 10]
@@ -1190,9 +1196,9 @@ def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = No
     if subtitles:
         for i in range(len(shown)):
             sub_i = " ".join(c["text"] for c in subs[i])
-            a_i = number_values(spoken[i]) + [v for v, _ in native_items(spoken[i])] + _designator_values(spoken[i]) + _digit_native_values(spoken[i])
+            a_i = _union(number_values(spoken[i]) + [v for v, _ in native_items(spoken[i])] + _designator_values(spoken[i]), _digit_native_values(spoken[i]))
             norm_i = normalize_tts_text(apply_pronunciation(sub_i))
-            b_i = number_values(norm_i) + [v for v, _ in native_items(norm_i)] + _digit_native_values(norm_i)     # 대본 쪽(a)과 같은 방식: '32발'→'서른두 발'도 센다
+            b_i = _union(number_values(norm_i) + [v for v, _ in native_items(norm_i)], _digit_native_values(norm_i))     # 대본 쪽(a)과 같은 방식: '32발'→'서른두 발'도 센다
             lost_i, left_i, pairs_i = vm.match_values(a_i, Counter(b_i))
             sub_res[i] = {"a": a_i, "b": b_i, "lost": list(lost_i), "left": Counter(left_i), "pairs": pairs_i}
         for i in sub_res:      # 자막은 컷 경계에서 시간차로 이웃 컷에 걸린다: 한 컷의 부족분이 이웃 컷의 남는 값이면 서로 상쇄
