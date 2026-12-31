@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# title: tg1174_and_v5_check_20261231
+
+[읽기 전용 점검 + 1174 테스트 발송 1건 — 본 렌더·음성(VoxCPM2)·업로드·코드 수정 금지]
+1) 텔레그램 1174번 방(TG_TOPIC_PICKLE_CLAUDE) 중계 설정이 켜져 있는지 확인해 주고, 1174번 방에 테스트 인사 한 줄("[피클→클로] 직통 브리지 복구·1174 중계 테스트 OK")을 보내 주세요. (실패하면 오류 1줄만 보고)
+2) D:\shorts_preview\econ_sian_20261231_cuba_chip_v5\ 안에 실제로 어떤 파일들이 생성됐는지(파일명·용량·수정시각)와 실제로 실행된 오픈소스 엔진이 무엇인지(예: sphyrex-vox-skill, explainer-video, motionforge, html-ppt-skill, ECharts 등) 및 DemoLab 린트 결과를 5~7줄로 사실 그대로 보고해 주세요.
