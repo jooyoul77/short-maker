@@ -189,5 +189,55 @@ def publish_blog(page, user_ok=False):
     return {"ok": True, "reason": "ok"}
 
 
+def delete_test_blog_drafts(page, user_ok=False, prefix="[TEST]", limit=20):
+    if not user_ok:
+        return {"deleted": [], "stopped": "need_user_ok"}
+    if needs_login(page.url):
+        return {"deleted": [], "stopped": "needs_login"}
+
+    page.on("dialog", lambda d: d.accept())
+    fr = page.frame(name="mainFrame") or page
+
+    if fr.locator("li:has(button[class*=delete_button])").count() == 0:  # 이미 열려 있으면 다시 누르지 않는다
+        fr.locator("[class*=save_count_btn]").first.click()
+    page.wait_for_timeout(1000)
+
+    deleted = []
+    while len(deleted) < limit:
+        items = fr.locator("li:has(button[class*=delete_button])")
+        texts = items.all_inner_texts()
+        
+        i = -1
+        for idx, t in enumerate(texts):
+            first_line = t.split("\n")[0] if t else ""
+            if first_line.startswith(prefix):
+                i = idx
+                break
+
+        if i == -1:
+            return {"deleted": deleted, "stopped": "no_more_test"}
+
+        it = items.nth(i)
+        it.hover()
+        
+        prev_count = items.count()
+        it.locator("button[class*=delete_button]").click()
+        
+        removed = False
+        for _ in range(8):
+            page.wait_for_timeout(1000)
+            if items.count() < prev_count:
+                removed = True
+                break
+
+        if not removed:
+            return {"deleted": deleted, "stopped": "not_removed"}
+
+        title = texts[i].split("\n")[0] if texts[i] else ""
+        deleted.append(title)
+
+    return {"deleted": deleted, "stopped": "limit"}
+
+
 if __name__ == "__main__":
     raise SystemExit(main())
