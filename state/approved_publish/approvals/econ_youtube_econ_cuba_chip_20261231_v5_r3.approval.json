@@ -1,0 +1,11 @@
+{
+ "schema": "approval_v1",
+ "id": "econ_youtube_econ_cuba_chip_20261231_v5_r3",
+ "owner": "ohjooyoul",
+ "approved_at": "2026-12-31T19:46:11",
+ "ttl_hours": 24,
+ "entry_digest": "4df040357874661e993c51459ae3edea821ff513139041168354f12203d7eba7",
+ "approval_sha256": "ae90ef29cc9c7a941e1d5e3c3feaf74bb72d03a9af172a8be356f03b10754bc8",
+ "via": "telegram",
+ "tg_user_id": "5050522870"
+}
