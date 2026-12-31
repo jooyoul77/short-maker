@@ -1,0 +1,9 @@
+# route: claude
+# lane: side
+# title: find_cmd_popup_missing_no_window_20261231
+
+[읽기 전용 원인 점검 — 코드 수정 없음]
+주열님이 텔레그램 대화 보낼 때마다 cmd 창이 뜬다고 하셨습니다(id 153·157·160).
+1) telegram_bridge.py, tools/pickle_delivery.py, 대화 워커/미러 발송 코드, 그리고 최근 커밋 b6e6fb13 이후 실행되는 모든 subprocess.run / subprocess.Popen / os.system 호출 중 CREATE_NO_WINDOW(0x08000000) 또는 startupinfo 숨김 처리가 빠진 정확한 파일명:줄번호를 찾으세요.
+2) 추가로 python.exe 대신 pythonw.exe 실행 여부나, 실행 중인 감시 데몬/브리지 프로세스가 구버전(재기동 전)인지도 함께 확인하세요.
+3) 끝나면 우체통(POST /msg, from="worker_claude", to="all", type="status")에 150자 이내로 핵심 원인 파일:줄번호와 재기동 필요 여부만 남겨 주세요.
