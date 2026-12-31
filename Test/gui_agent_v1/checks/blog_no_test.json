@@ -1,0 +1,1 @@
+{"name": "blog_no_test", "title": "블로그", "must_have": [], "must_not_have": ["[TEST]"], "note": "블로그 글 목록·임시저장함에 [TEST] 잔여 없음"}

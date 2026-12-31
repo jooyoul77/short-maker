@@ -1,0 +1,1 @@
+{"name": "studio_no_test", "title": "Studio", "must_have": [], "must_not_have": ["[TEST]"], "note": "유튜브 Studio 영상 목록에 [TEST] 잔여 없음"}
