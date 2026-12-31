@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import time
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -66,7 +67,7 @@ def pending_for_pickle(msgs, last_sent_id) -> list:
     return sorted(filtered, key=lambda x: x.get("id", 0))
 
 
-def flush(msgs, cursor_path, typer, *, retries=3, backoff=5, sleep=time.sleep) -> dict:
+def flush(msgs, cursor_path, typer, *, retries=3, backoff=5, sleep=time.sleep, select=None) -> dict:
     last_sent_id = load_cursor(cursor_path)
     pending = pending_for_pickle(msgs, last_sent_id)
 
@@ -77,6 +78,9 @@ def flush(msgs, cursor_path, typer, *, retries=3, backoff=5, sleep=time.sleep) -
     failed_id = None
 
     for m in pending:
+        if select is not None and not select(m):
+            save_cursor(cursor_path, m["id"])      # 대상이 아닌 글은 커서만 앞으로(보낸 것으로 치지 않는다)
+            continue
         res = deliver(m["text"], typer, retries=retries, backoff=backoff, sleep=sleep)
         if res.ok:
             sent.append(m["id"])
