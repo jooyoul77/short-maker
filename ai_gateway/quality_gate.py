@@ -834,6 +834,14 @@ def number_values(text: str, min_value: float = 10.0) -> list[float]:
     return [v for v, _ in number_items(text, min_value)]
 
 
+_DESIGNATOR_RE = re.compile(r"에프\s*([가-힣]+?)\s*에이")
+
+
+def _designator_values(text: str) -> list[float]:
+    """기종명 읽기('에프삼십오에이' = F-35A)의 숫자. 자막은 'F-35A' 로 쓰므로 대본 쪽에도 같은 값을 둔다."""
+    return [v for m in _DESIGNATOR_RE.finditer(text) for v in number_values(m.group(1), 0)]
+
+
 def _fmt_num(v: float, unit: str = "") -> str:
     return (f"{int(v)}" if v == int(v) else f"{v}") + unit
 
@@ -1169,6 +1177,24 @@ def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = No
         else:
             missing[i].append((v, u))
 
+    sub_res: dict[int, dict] = {}
+    if subtitles:
+        for i in range(len(shown)):
+            sub_i = " ".join(c["text"] for c in subs[i])
+            a_i = number_values(spoken[i]) + [v for v, _ in native_items(spoken[i])] + _designator_values(spoken[i])
+            b_i = number_values(normalize_tts_text(apply_pronunciation(sub_i)))
+            lost_i, left_i, pairs_i = vm.match_values(a_i, Counter(b_i))
+            sub_res[i] = {"a": a_i, "b": b_i, "lost": list(lost_i), "left": Counter(left_i), "pairs": pairs_i}
+        for i in sub_res:      # 자막은 컷 경계에서 시간차로 이웃 컷에 걸린다: 한 컷의 부족분이 이웃 컷의 남는 값이면 서로 상쇄
+            for v in list(sub_res[i]["lost"]):
+                for j in (i - 1, i + 1):
+                    if j in sub_res and sub_res[j]["left"][v] > 0:
+                        sub_res[j]["left"][v] -= 1
+                        sub_res[i]["lost"].remove(v)
+                        break
+        for i in sub_res:
+            sub_res[i]["left"] = +sub_res[i]["left"]
+
     errors = []
     for i, text in enumerate(shown):
         reasons: list[dict] = []
@@ -1182,9 +1208,8 @@ def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = No
             reasons.append({"type": "unit_misread", "detail": "단위가 다름: " + ", ".join(wrong_unit[i])})
         sub_rounding: list[dict] = []
         if subtitles:
-            a = number_values(spoken[i]) + [v for v, _ in native_items(spoken[i])]
-            b = number_values(normalize_tts_text(apply_pronunciation(sub_text)))
-            lost, left_over, pairs = vm.match_values(a, Counter(b))
+            a, b, pairs = sub_res[i]["a"], sub_res[i]["b"], sub_res[i]["pairs"]
+            lost, left_over = sub_res[i]["lost"], sub_res[i]["left"]
             sub_rounding = [{"want": w, "subtitle": h} for w, h in pairs]
             if lost or left_over:
                 reasons.append({"type": "number_subtitle", "detail":
