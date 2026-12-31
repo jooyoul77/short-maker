@@ -1,12 +1,12 @@
 {
  "schema": "queue_alert_v1",
- "id": "20261231T194746-qc_failed-econ_youtube_econ_cuba_chip_20261231_v5_-81068a",
- "at": "2026-12-31T19:47:46+09:00",
+ "id": "20261231T202649-qc_failed-econ_youtube_econ_cuba_chip_20261231_v5_-728317",
+ "at": "2026-12-31T20:26:49+09:00",
  "kind": "qc_failed",
  "source": "uploader",
- "subject": "econ_youtube_econ_cuba_chip_20261231_v5_r3",
+ "subject": "econ_youtube_econ_cuba_chip_20261231_v5_r4",
  "day": "2026-12-31",
- "reason": "품질 게이트 불합격: STT 유사도 0.966 · 숫자 누락률 0.0 ; 컷 2: 음성에서 못 들은 숫자: 32 / 자막 숫자 ['12', '28', '35'] ≠ 대본 숫자 ['12', '28', '32', '35'] / 음절 유사도 0.88 · CER 0.18 · 에프삼십오에이→에서",
- "report_path": "rendered/econ_youtube_econ_cuba_chip_20261231_v5_r3_upload_report.json",
+ "reason": "품질 게이트 불합격: STT 유사도 0.966 · 숫자 누락률 0.0 ; 컷 2: 음절 유사도 0.88 · CER 0.18 · 에프삼십오에이→에서정밀유도; 컷 8: 음절 유사도 0.95 · CER 0.07 · 에스케이의→에이아이",
+ "report_path": "rendered/econ_youtube_econ_cuba_chip_20261231_v5_r4_upload_report.json",
  "tagged": true
 }

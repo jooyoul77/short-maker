@@ -129,7 +129,8 @@
   "3245086484158670935",
   "3245086482720768136",
   "3245086483058934689",
-  "3245086482861058912"
+  "3245086482861058912",
+  "3245086481672183731"
  ],
  "claimed": {
   "naver_blog_20261225_naver_footwarmer_v2_draft": {
@@ -776,6 +777,11 @@
    "act": "ok",
    "uid": "5050522870",
    "at": "2026-12-31T19:46:11"
+  },
+  "econ_youtube_econ_cuba_chip_20261231_v5_r4": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2026-12-31T20:25:14"
   }
  },
  "sent": {
@@ -834,7 +840,8 @@
   "naver_blog_naver_official_pub_20261229": "2036eca8e1e6cbf023d2b36ada3b593fe2d2bca2217ee60005b83a6f103dce32",
   "econ_youtube_econ_cuba_chip_20261231_v5": "fe5d58ad075ab86535ea53d3b6b2630450a65b482d89bb8a06bae08dc00dfa75",
   "econ_youtube_econ_cuba_chip_20261231_v5_r2": "c3f7a55423a1f7258e5231d6a210e332b7ed3c3ee9dde09e40dde2b53f0fac2e",
-  "econ_youtube_econ_cuba_chip_20261231_v5_r3": "4df040357874661e993c51459ae3edea821ff513139041168354f12203d7eba7"
+  "econ_youtube_econ_cuba_chip_20261231_v5_r3": "4df040357874661e993c51459ae3edea821ff513139041168354f12203d7eba7",
+  "econ_youtube_econ_cuba_chip_20261231_v5_r4": "e4d9d7fba2d431aba84765052d4f9fa623427d50b2681be960d943dea78c8237"
  },
  "blocked": {
   "naver_blog_naver_3word_20261229_r1": "6d3eab362d9b06a12198d0b89525e77bcb8466577c9d22710df542c806370ac9"

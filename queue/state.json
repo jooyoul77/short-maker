@@ -42846,19 +42846,45 @@
     "qk_2c4edd5d2868e9b5": {
       "name": "bridge_20261231_200758_f7c9ec79.txt",
       "kind": "task",
+      "state": "done",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-31 20:08:08",
+      "updated_at": "2026-12-31 20:08:54",
+      "pending_since": "2026-12-31 20:08:08",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": {
+        "rc": 0,
+        "seconds": 45,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261231-200809_claude_task_bridge_20261231_200758_f7c9ec79_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-31 20:08:54"
+      },
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_a610c714cee222ed": {
+      "name": "claude_task_auto_diag_econ_youtube_econ_cuba_chip_20261231_v5_r4.txt",
+      "kind": "task",
       "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": {
         "owner": "joo:33840:2026-12-31T19:01:43",
         "pid": 33840,
-        "acquired_at": "2026-12-31 20:08:08",
-        "expires_at": "2026-12-31 20:18:08",
-        "renewed_at": "2026-12-31 20:08:08"
+        "acquired_at": "2026-12-31 20:27:05",
+        "expires_at": "2026-12-31 20:37:05",
+        "renewed_at": "2026-12-31 20:27:05"
       },
-      "created_at": "2026-12-31 20:08:08",
-      "updated_at": "2026-12-31 20:08:08",
-      "pending_since": "2026-12-31 20:08:08",
+      "created_at": "2026-12-31 20:27:05",
+      "updated_at": "2026-12-31 20:27:05",
+      "pending_since": "2026-12-31 20:27:05",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
@@ -42868,7 +42894,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-31 19:48:09"
+    "last_success_at": "2026-12-31 20:08:54"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
