@@ -1,0 +1,13 @@
+# route: claude
+# lane: side
+# title: 발행 실패 자동 진단 blogger_delete_4564502747516447240_cln1
+
+approved_publish 실패 자동 진단(항목당 1회). item_id=blogger_delete_4564502747516447240_cln1 kind=blogger_delete rc=1
+report_path=
+log_path=D:\shorts-maker\logs\publish
+run_json=D:\shorts-maker\state\approved_publish\runs\blogger_delete_4564502747516447240_cln1.run.json
+error_tail(앞500)=postId 글을 목록에서 못 찾음
+error_tail(뒤500)=postId 글을 목록에서 못 찾음
+
+원인만 진단·수리. 금지: 기존 보호 글·영상 수정/삭제, 발행 재실행, hard_rule_guard 우회, 승인 파일 생성.
+사람 개입 필요(로그인 만료·삭제된 글 등)하면 최종 1줄 알림만.

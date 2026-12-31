@@ -42983,8 +42983,8 @@
         "owner": "joo:33840:2026-12-31T19:01:43",
         "pid": 33840,
         "acquired_at": "2026-12-31 21:36:42",
-        "expires_at": "2026-12-31 21:47:35",
-        "renewed_at": "2026-12-31 21:37:35"
+        "expires_at": "2026-12-31 21:48:35",
+        "renewed_at": "2026-12-31 21:38:35"
       },
       "created_at": "2026-12-31 21:36:42",
       "updated_at": "2026-12-31 21:36:42",
@@ -43005,12 +43005,56 @@
         "owner": "joo:33840:2026-12-31T19:01:43",
         "pid": 33840,
         "acquired_at": "2026-12-31 21:38:33",
-        "expires_at": "2026-12-31 21:48:33",
-        "renewed_at": "2026-12-31 21:38:33"
+        "expires_at": "2026-12-31 21:48:35",
+        "renewed_at": "2026-12-31 21:38:35"
       },
       "created_at": "2026-12-31 21:38:33",
       "updated_at": "2026-12-31 21:38:33",
       "pending_since": "2026-12-31 21:38:33",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_159d992c8a7cf731": {
+      "name": "claude_task_auto_diag_blogger_delete_1234567890_cln1.txt",
+      "kind": "task",
+      "state": "processing",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": {
+        "owner": "joo:33840:2026-12-31T19:01:43",
+        "pid": 33840,
+        "acquired_at": "2026-12-31 21:38:49",
+        "expires_at": "2026-12-31 21:48:49",
+        "renewed_at": "2026-12-31 21:38:49"
+      },
+      "created_at": "2026-12-31 21:38:49",
+      "updated_at": "2026-12-31 21:38:49",
+      "pending_since": "2026-12-31 21:38:49",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_af9139c5c6bb5df3": {
+      "name": "claude_task_auto_diag_blogger_delete_4564502747516447240_cln1.txt",
+      "kind": "task",
+      "state": "processing",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": {
+        "owner": "joo:33840:2026-12-31T19:01:43",
+        "pid": 33840,
+        "acquired_at": "2026-12-31 21:38:49",
+        "expires_at": "2026-12-31 21:48:49",
+        "renewed_at": "2026-12-31 21:38:49"
+      },
+      "created_at": "2026-12-31 21:38:49",
+      "updated_at": "2026-12-31 21:38:49",
+      "pending_since": "2026-12-31 21:38:49",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
