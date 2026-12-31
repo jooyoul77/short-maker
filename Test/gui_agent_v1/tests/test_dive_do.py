@@ -1,0 +1,96 @@
+"""계약 테스트: docs/specs/dive_do.md. 구현자는 이 파일을 수정하지 않는다."""
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(HERE))
+import action_backend as ab  # noqa: E402
+import dive_do as dd  # noqa: E402
+
+
+class Fake:
+    """execute 호출을 기록하고, script 에 따라 실패/정지를 흉내 낸다."""
+    def __init__(self, script=None):
+        self.calls = []
+        self.script = list(script or [])
+
+    def execute(self, act):
+        self.calls.append(act)
+        if self.script:
+            r = self.script.pop(0)
+            if isinstance(r, Exception):
+                raise r
+        return {}
+
+
+def _run(steps, fake, **kw):
+    return dd.run_steps(steps, fake, sleep=lambda s: None, clock=kw.pop("clock", iter(range(0, 1000)).__next__), **kw)
+
+
+def test_validate_ok_and_problems():
+    assert dd.validate_steps([{"op": "bg_click", "title": "Studio", "name": "저장"}]) == []
+    assert dd.validate_steps([{"op": "zzz", "title": "a"}])                                  # 모르는 op
+    assert dd.validate_steps([{"op": "bg_click", "name": "저장"}])                            # title 없음
+    assert dd.validate_steps([{"op": "bg_click", "title": "a"}])                              # name/id 없음
+    assert dd.validate_steps([{"op": "bg_type", "title": "a", "name": "제목"}])               # text 없음
+    assert dd.validate_steps([{"op": "wait_for", "title": "a"}])                              # any 없음
+    assert dd.validate_steps([{"op": "bg_read", "title": "a"}] * 31)                          # 31단계
+
+
+def test_confirm_words_need_user_ok():
+    bad = dd.validate_steps([{"op": "bg_click", "title": "Studio", "name": "삭제"}])
+    assert bad and "사용자 확인" in " ".join(bad)
+    assert dd.validate_steps([{"op": "bg_click", "title": "Studio", "name": "Publish now"}])   # 대소문자 무시
+    assert dd.validate_steps([{"op": "bg_click", "title": "Studio", "name": "삭제", "user_ok": True}]) == []
+
+
+def test_invalid_steps_execute_nothing():
+    f = Fake()
+    r = _run([{"op": "bg_click", "title": "Studio", "name": "삭제"}], f)
+    assert r["ok"] is False and r["problems"] and f.calls == []
+
+
+def test_runs_steps_and_strips_control_keys():
+    f = Fake()
+    r = _run([{"op": "bg_click", "title": "Studio", "name": "저장", "note": "x", "retries": 2, "verify": {"any": ["저장됨"]}}], f)
+    assert r["ok"] is True and r["trace"] == [{"i": 1, "op": "bg_click", "ok": True, "tries": 1}]
+    assert f.calls[0] == {"op": "bg_click", "title": "Studio", "name": "저장"}
+    assert f.calls[1] == {"op": "bg_expect", "title": "Studio", "any": ["저장됨"]}
+
+
+def test_retry_then_success():
+    f = Fake([ab.StepFailed("x"), {}])
+    r = _run([{"op": "bg_click", "title": "a", "name": "b", "retries": 1}], f)
+    assert r["ok"] is True and r["trace"][0]["tries"] == 2
+
+
+def test_fails_after_retries_and_stops():
+    f = Fake([ab.StepFailed("a"), ab.StepFailed("b")])
+    r = _run([{"op": "bg_click", "title": "a", "name": "b", "retries": 1}, {"op": "bg_read", "title": "a"}], f)
+    assert r["ok"] is False and r["failed_at"] == 1 and len(r["trace"]) == 1
+    assert r["trace"][0]["ok"] is False and "b" in r["trace"][0]["error"]
+    assert len(f.calls) == 2                                  # 두 번째 단계는 실행 안 함
+
+
+def test_verify_failure_fails_step():
+    f = Fake([{}, ab.StepFailed("없음")])
+    r = _run([{"op": "bg_click", "title": "a", "name": "b", "retries": 0, "verify": {"any": ["완료"]}}], f)
+    assert r["ok"] is False and r["failed_at"] == 1
+
+
+def test_safety_stop_halts_immediately():
+    f = Fake([ab.SafetyStop("캡차")])
+    r = _run([{"op": "bg_read", "title": "a"}, {"op": "bg_read", "title": "a"}], f)
+    assert r["ok"] is False and r["stopped"] == "safety" and "캡차" in r["reason"] and len(f.calls) == 1
+
+
+def test_wait_for_polls_until_success():
+    f = Fake([ab.StepFailed("1"), ab.StepFailed("2"), {}])
+    r = _run([{"op": "wait_for", "title": "a", "any": ["완료"], "timeout": 10, "interval": 1.0}], f)
+    assert r["ok"] is True and len(f.calls) == 3 and all(c["op"] == "bg_expect" for c in f.calls)
+
+
+def test_wait_for_times_out():
+    f = Fake([ab.StepFailed("n")] * 50)
+    r = _run([{"op": "wait_for", "title": "a", "any": ["완료"], "timeout": 3, "interval": 1.0}], f)
+    assert r["ok"] is False and r["failed_at"] == 1 and 2 <= len(f.calls) <= 6
