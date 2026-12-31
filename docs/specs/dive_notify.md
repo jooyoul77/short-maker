@@ -16,3 +16,7 @@
 
 ## dive_do 연결
 - `dive_do` CLI 에 `--notify` 옵션: 실행 결과를 `format_report(스텝파일 이름, result)` 로 만들어 `notify` 한다. 이 연결은 이번 요구에 포함하지 않는다(별도 단계). 이 설계서의 구현 범위는 `dive_notify.py` 하나와 그 CLI(`python dive_notify.py --result 결과.json --name 이름 [--send]`)이다. `--send` 가 없으면 요약만 print.
+
+## 개선 1 — 글자 전용 전송 (2026-12-31: send_preview_tg 는 파일이 없으면 텔레그램 전송을 안 함)
+- `default_sender(text, send_text=None, read_env=None) -> bool`: 기본 전송기. `send_text`(기본 `telegram_notify.send_text`)와 `read_env`(기본 `telegram_notify._read_env`)는 지연 import(저장소 `tools/` 를 sys.path 에 추가: 이 파일 기준 `parents[2]/"tools"`). 방 번호 = `read_env()` 의 `TG_TOPIC_PICKLE_CLAUDE` 가 숫자 문자열이면 그 정수, 아니면 `TG_TOPIC_PREVIEW` 가 숫자면 그것, 둘 다 아니면 None. `send_text(text, thread_id=방번호)` 의 결과를 bool 로 반환. 예외는 False.
+- `notify(text, sender=None)`: sender 가 None 이면 `default_sender` 를 쓴다(기존 `send_preview_tg.py` subprocess 방식 폐기).

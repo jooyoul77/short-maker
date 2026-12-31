@@ -146,3 +146,14 @@ def test_term_blocked_cmd_never_runs():
     rn = FakeRunner([])
     r = dd.run_steps([{"op": "term_run", "cmd": "python approved_publish.py run"}], Fake(), sleep=lambda s: None, runner=rn)
     assert r["ok"] is False and r["problems"] and rn.calls == []
+
+
+def test_report_and_notify():
+    sent = []
+    r = {"ok": True, "trace": [{"i": 1, "op": "term_run", "ok": True, "tries": 1}]}
+    text = dd.report_and_notify(r, "점검", notifier=lambda t: sent.append(t) or True)
+    assert text.startswith("✅ 다이브 점검") and sent == [text]
+
+    def boom(_t):
+        raise RuntimeError("tg down")
+    assert dd.report_and_notify(r, "점검", notifier=boom) == text            # 알림 실패는 삼킨다

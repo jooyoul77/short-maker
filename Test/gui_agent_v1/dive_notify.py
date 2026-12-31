@@ -1,19 +1,14 @@
 import argparse
 import json
 import re
-import subprocess
 import sys
 from pathlib import Path
-
-CREATE_NO_WINDOW = 0x08000000
 
 
 def mask(text: str) -> str:
     if not isinstance(text, str):
         return str(text)
-    # 이메일은 \S+@\S+ 토큰
     text = re.sub(r"\S+@\S+", "***", text)
-    # 숫자열은 \d{11,}
     text = re.sub(r"\d{11,}", "***", text)
     return text
 
@@ -41,7 +36,6 @@ def format_report(name: str, result: dict, max_lines: int = 8) -> str:
         failed_at = result.get("failed_at", "")
         lines = [f"❌ 다이브 {name}: {failed_at}단계 실패"]
 
-    # trace 항목 추가
     for t in result.get("trace", []):
         i = t.get("i")
         op = t.get("op")
@@ -54,11 +48,6 @@ def format_report(name: str, result: dict, max_lines: int = 8) -> str:
             line += f" - {error}"
         lines.append(line)
 
-    # max_lines 처리
-    # 계약 테스트 test_report_truncates_and_masks 에서는
-    # trace 20개일 때 max_lines=8 이면 전체 줄 수가 9개가 되기를 기대함 (1 + max_lines-1 + 1 = 9 => max_lines-1 = 7개의 trace 줄)
-    # 즉, 첫 줄을 제외하고 남길 수 있는 줄 수는 (max_lines - 1) 개임.
-    # 첫 줄을 제외한 나머지 줄들(trace나 problems 등)에 대해 개수 제한 적용
     if len(lines) > max_lines:
         allowed_count = max_lines - 1
         head = lines[:1]
@@ -72,24 +61,39 @@ def format_report(name: str, result: dict, max_lines: int = 8) -> str:
     return "\n".join(final_lines)
 
 
+def default_sender(text: str, send_text=None, read_env=None) -> bool:
+    try:
+        if send_text is None or read_env is None:
+            tools_path = Path(__file__).resolve().parents[2] / "tools"
+            if str(tools_path) not in sys.path:
+                sys.path.insert(0, str(tools_path))
+            import telegram_notify as tn
+            if send_text is None:
+                send_text = tn.send_text
+            if read_env is None:
+                read_env = tn._read_env
+
+        env_vars = read_env() or {}
+        thread_id = None
+        
+        val_claude = env_vars.get("TG_TOPIC_PICKLE_CLAUDE")
+        if isinstance(val_claude, str) and val_claude.strip().isdigit():
+            thread_id = int(val_claude.strip())
+        else:
+            val_preview = env_vars.get("TG_TOPIC_PREVIEW")
+            if isinstance(val_preview, str) and val_preview.strip().isdigit():
+                thread_id = int(val_preview.strip())
+
+        return bool(send_text(text, thread_id=thread_id))
+    except Exception:
+        return False
+
+
 def notify(text: str, sender=None) -> bool:
     try:
         if sender is not None:
             return bool(sender(text))
-
-        repo_root = Path(__file__).resolve().parents[2]
-        script_path = repo_root / "scripts" / "send_preview_tg.py"
-        
-        creationflags = CREATE_NO_WINDOW if sys.platform == "win32" else 0
-        cmd = [sys.executable, str(script_path), text]
-        
-        res = subprocess.run(
-            cmd,
-            creationflags=creationflags,
-            timeout=60,
-            capture_output=True,
-        )
-        return res.returncode == 0
+        return default_sender(text)
     except Exception:
         return False
 

@@ -50,3 +50,23 @@ def test_notify_paths():
         raise RuntimeError("tg down")
     assert dn.notify("hi", sender=boom) is False
     assert dn.notify("hi", sender=lambda t: False) is False
+
+
+def test_default_sender_picks_room_and_sends():
+    calls = []
+
+    def st(text, thread_id=None):
+        calls.append((text, thread_id))
+        return True
+    assert dn.default_sender("hi", send_text=st, read_env=lambda: {"TG_TOPIC_PICKLE_CLAUDE": "1174", "TG_TOPIC_PREVIEW": "9"}) is True
+    assert dn.default_sender("hi", send_text=st, read_env=lambda: {"TG_TOPIC_PICKLE_CLAUDE": "", "TG_TOPIC_PREVIEW": "9"}) is True
+    assert dn.default_sender("hi", send_text=st, read_env=lambda: {}) is True
+    assert calls == [("hi", 1174), ("hi", 9), ("hi", None)]
+
+
+def test_default_sender_failure_paths():
+    assert dn.default_sender("x", send_text=lambda t, thread_id=None: False, read_env=lambda: {}) is False
+
+    def boom(t, thread_id=None):
+        raise RuntimeError("x")
+    assert dn.default_sender("x", send_text=boom, read_env=lambda: {}) is False

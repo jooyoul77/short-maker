@@ -60,7 +60,6 @@ def validate_steps(steps):
             if "any" not in step:
                 problems.append(f"Step {idx+1}: {op}는 any가 필요합니다.")
                 
-        # Confirm words check
         text_to_check = []
         for key in ("name", "id", "text", "note"):
             val = step.get(key)
@@ -146,7 +145,6 @@ def run_steps(steps, backend, *, sleep=time.sleep, clock=time.monotonic, runner=
                 trace.append({"i": idx, "op": op, "ok": True, "tries": tries, "exit_code": code, "out": out_snippet})
             continue
 
-        # Clean act dict for backend execution
         act = {k: v for k, v in step.items() if k not in ("verify", "retries", "timeout", "interval", "user_ok", "note")}
         
         if op == "wait_for":
@@ -166,7 +164,6 @@ def run_steps(steps, backend, *, sleep=time.sleep, clock=time.monotonic, runner=
                         break
                     sleep(interval)
         else:
-            # Regular ops with retries
             total_attempts = retries + 1
             for attempt in range(total_attempts):
                 tries += 1
@@ -186,7 +183,6 @@ def run_steps(steps, backend, *, sleep=time.sleep, clock=time.monotonic, runner=
             trace.append({"i": idx, "op": op, "ok": False, "tries": tries, "error": err_msg})
             return {"ok": False, "failed_at": idx, "trace": trace}
             
-        # Verify check if present
         verify = step.get("verify")
         if verify and "any" in verify:
             verify_act = {"op": "bg_expect", "title": step.get("title"), "any": verify["any"]}
@@ -203,10 +199,23 @@ def run_steps(steps, backend, *, sleep=time.sleep, clock=time.monotonic, runner=
     return {"ok": True, "trace": trace}
 
 
+def report_and_notify(result, name, notifier=None) -> str:
+    import dive_notify as dn
+    text = dn.format_report(name, result)
+    if notifier is None:
+        notifier = dn.notify
+    try:
+        notifier(text)
+    except Exception:
+        pass
+    return text
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--steps", required=True)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--notify", action="store_true")
     args = parser.parse_args()
     
     with open(args.steps, "r", encoding="utf-8") as f:
@@ -222,6 +231,11 @@ def main():
     backend = BgBackend()
     result = run_steps(steps, backend)
     print(json.dumps(result, ensure_ascii=False))
+    
+    if args.notify:
+        from pathlib import Path
+        step_name = Path(args.steps).stem
+        report_and_notify(result, step_name)
     
     if result.get("ok"):
         return 0

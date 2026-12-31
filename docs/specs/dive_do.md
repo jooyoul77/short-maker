@@ -34,3 +34,7 @@
 - 성공 조건: `exit_code == 0` 이고 `timed_out` 이 거짓이고, `expect_any` 가 있으면 `stdout+stderr` 에 (대소문자 무시) 하나라도 들어 있음. 아니면 단계 실패(retries 적용, 실패 메시지에 exit_code 포함). trace 항목에 `exit_code` 와 `out`(stdout 앞 200자) 추가.
 - `validate_steps`: `term_run` 은 `cmd`(비어 있지 않은 문자열) 필수, title 불필요. `terminal_tool.is_blocked(cmd)` 가 사유를 주면 `차단: 사유` 문제(user_ok 로도 풀 수 없음). `bg_type` 의 `text` 도 같은 차단 검사. `term_run` 의 cmd 에 `CMD_CONFIRM_WORDS = ("git push", "taskkill", "rm ", "del ", "rmdir", "shutdown")` 또는 기존 CONFIRM_WORDS 가 있으면 `user_ok` 필요.
 - 터미널 창에 눈으로 보이게 타이핑하는 경우는 기존 `bg_type`(창 title + name) + `bg_expect` 로 하며, 위 차단 검사가 똑같이 적용된다.
+
+## 개선 2 — 알림 연결
+- `report_and_notify(result, name, notifier=None) -> str`: `dive_notify.format_report(name, result)` 로 요약을 만들고 `notifier`(기본 `dive_notify.notify`)에 넘긴 뒤 요약 문자열을 반환한다. 알림 예외는 삼킨다. `dive_notify` 는 함수 안에서 지연 import.
+- CLI 에 `--notify` 옵션: 실행(dry-run 제외) 결과를 `report_and_notify(result, 스텝 파일 이름(확장자 제외))` 로 알린다.
