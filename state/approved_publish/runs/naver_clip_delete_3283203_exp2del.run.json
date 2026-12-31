@@ -1,0 +1,8 @@
+{
+ "id": "naver_clip_delete_3283203_exp2del",
+ "stage": "failed",
+ "rc": 1,
+ "at": "2026-12-31T21:36:40",
+ "error_tail": "title_mismatch [TEST] 20261231 네이버 클립 임시저장 확인용 더미입니다. 실제 게시물이 아닙니다. #테스트",
+ "auto_diag_sent": true
+}
