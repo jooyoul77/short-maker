@@ -55,3 +55,19 @@ def test_polish_reads_json_wrapped_in_prose():
     d, why = polish.polish(lambda p: {"text": out}, {"body_markdown": OLD}, FACTS)
     assert why in ("polished",) or why.startswith("rejected:")      # 파싱은 성공(no_json·JSON 오류가 아님)
     assert "no_json" not in why and "JSONDecodeError" not in why
+
+
+def test_safe_mode_uses_sectioned_builder_with_safe_line(monkeypatch):
+    from blog_auto import draft as dmod
+    from blog_auto import feedback
+    monkeypatch.setenv("BLOG_SECTIONED", "1")
+    seen = {}
+
+    def fake_build(gen, system, facts_text, keyword, chars=(1300, 2000), log=None):
+        seen["system"] = system
+        return None          # None 이면 통짜 경로로 넘어간다 — 여기선 호출 여부만 본다
+    monkeypatch.setattr(dmod.sectioned, "build", fake_build)
+    monkeypatch.setattr(dmod, "_gen", lambda gen, prompt: None)
+    asg = {"kind": "info", "revenue": False, "chars": (1000, 1500), "platform": "naver"}
+    dmod._make_draft("naver_1030", asg, {"keyword": "k", "warnings": []}, feedback.load(), gen=lambda p, c=None: {"text": ""}, safe=True, keyword="k")
+    assert dmod.SAFE_LINE in seen.get("system", "")
