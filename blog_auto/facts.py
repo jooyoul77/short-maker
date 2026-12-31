@@ -350,7 +350,13 @@ def collect(slot: str, kind: str, keyword: str, day: str, *, grounder=gemini_gro
         if not g.get("ok"):
             source = "none"
     if config.get_env("BLOG_FACTS_DDGS", "1" if slots.is_it_slot(slot) else "0") == "1" and (source != "grounding" or len(g.get("text", "")) < 400):
-        w = web(keyword)        # 개선안 B(기본 꺼짐): 근거가 없거나 얇을 때 웹 검색 결과로 보강
+        w = web(keyword)
+        if not w.get("ok"):          # ddgs 연속 호출이 빈 응답을 줄 때(facts_empty 사례): 쉬었다가 다른 검색어로 1번 더
+            time.sleep(float(config.get_env("BLOG_FACTS_RETRY_SLEEP", "2") or 0))
+            w = web(f"{keyword} 방법")
+            if w.get("ok"):
+                warnings.append("web_retry_ok")
+        # 개선안 B(기본 꺼짐): 근거가 없거나 얇을 때 웹 검색 결과로 보강
         if config.get_env("BLOG_FACTS_PERSPECTIVES", "1") != "0" and w.get("ok"):      # 개선안 B2: 관점별 추가 조사(기본 켜짐, 0 이면 끔)
             pv = perspective_search(keyword, web=lambda q, limit=5: web_search(q, limit=limit))   # 테스트는 facts.web_search 를 바꿔 끼운다
             if pv["names"]:

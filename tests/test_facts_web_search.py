@@ -98,3 +98,19 @@ def test_perspective_search_retries_empty_result_once(monkeypatch):
         return {"ok": True, "text": f"{q} — x", "urls": [f"https://x/{q}"]}
     r = facts.perspective_search("k", web=web, sleep=naps.append)
     assert "설치·설정" in r["names"] and naps == [1.5]
+
+
+def test_collect_retries_web_once_with_other_query(monkeypatch):
+    from blog_auto import facts
+    monkeypatch.setenv("BLOG_FACTS_DDGS", "1")
+    monkeypatch.setenv("BLOG_FACTS_PERSPECTIVES", "0")
+    monkeypatch.setenv("BLOG_FACTS_RETRY_SLEEP", "0")
+    calls = []
+
+    def web(q, limit=5):
+        calls.append(q)
+        return {"ok": True, "text": "본문", "urls": ["https://a.example/x"]} if q.endswith("방법") else {"ok": False}
+    f = facts.collect("blogger_0800", "it", "rsync 오류 해결", "2026-12-31",
+                      grounder=lambda q: {"ok": False}, rss=lambda k: {"ok": False}, web=web)
+    assert calls == ["rsync 오류 해결", "rsync 오류 해결 방법"]
+    assert f["source"] == "web" and "web_retry_ok" in f["warnings"]
