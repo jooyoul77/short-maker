@@ -50,3 +50,24 @@ def test_report_found_and_not_found():
     r2 = ds.report(_snap(found=False), needle="공개")
     assert r2 == {"found": False, "title": "YouTube Studio - Chrome", "lines": [], "needle": "공개", "has_needle": False}
     assert ds.report(_snap(found=False))["has_needle"] is None
+
+
+def test_visible_lines_collapses_newlines():
+    snap = _snap(("ButtonControl", "Language Reactor\n이 사이트의  액세스 권한이 있습니다."))
+    assert ds.visible_lines(snap) == ["Button: Language Reactor 이 사이트의 액세스 권한이 있습니다."]
+
+
+def test_page_elements_after_document_only():
+    snap = _snap(("ButtonControl", "뒤로"), ("DocumentControl", "YouTube Studio"), ("TextControl", "공개 상태"))
+    names = [e["name"] for e in ds.page_elements(snap)]
+    assert names == ["공개 상태"]
+    assert len(ds.page_elements(_snap(("ButtonControl", "a"), ("TextControl", "b")))) == 2
+
+
+def test_report_page_mode_filters_types_and_toolbar():
+    snap = _snap(("ButtonControl", "확장 프로그램"), ("DocumentControl", "Studio"),
+                 ("PaneControl", "영역"), ("TextControl", "공개 상태: 공개"), ("ImageControl", "그림"))
+    r = ds.report(snap, needle="공개 상태", page=True)
+    assert r["lines"] == ["Text: 공개 상태: 공개"] and r["has_needle"] is True
+    assert ds.report(snap, needle="확장", page=True)["has_needle"] is False
+    assert ds.report(snap, needle="확장")["has_needle"] is True        # page 모드가 아니면 기존 동작

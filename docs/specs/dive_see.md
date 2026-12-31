@@ -21,3 +21,10 @@
 - `--shot` 이면 `perception.capture` 로 PNG 저장 후 경로를 결과 JSON 의 `shot` 에 넣는다.
 - `--send` 이면 `--shot` 을 암묵 포함하고, 요약 3줄을 캡션으로 텔레그램에 보낸다.
 - SafetyStop 이면 JSON `{"safety_stop": 이유}` 를 print 하고 종료 코드 3.
+
+## 개선 1 (2026-12-31 실제 크롬 창 시험 결과)
+- `visible_lines`: 이름 안의 줄바꿈·연속 공백은 공백 하나로 합친다(자르기 80자는 합친 뒤 적용).
+- `page_elements(snap) -> list[dict]`: 요소 목록(깊이 우선 순서)에서 종류가 `DocumentControl` 인 첫 요소 **뒤의** 요소만 돌려준다. `DocumentControl` 이 없으면 전체를 그대로 돌려준다.
+- `PAGE_TYPES = {"TextControl", "HyperlinkControl", "ButtonControl", "EditControl", "CheckBoxControl", "RadioButtonControl", "ListItemControl", "HeaderControl", "ComboBoxControl", "TabItemControl"}`
+- `report(snap, needle=None, limit=60, page=False)`: `page=True` 이면 `page_elements` 로 줄인 뒤 `PAGE_TYPES` 요소만 `visible_lines` 와 `has_text` 에 쓴다.
+- CLI 에 `--page` 옵션을 추가해 `report(..., page=True)` 로 연결한다.

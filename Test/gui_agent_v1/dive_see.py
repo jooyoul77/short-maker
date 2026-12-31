@@ -5,6 +5,19 @@ import sys
 import subprocess
 from pathlib import Path
 
+PAGE_TYPES = {
+    "TextControl",
+    "HyperlinkControl",
+    "ButtonControl",
+    "EditControl",
+    "CheckBoxControl",
+    "RadioButtonControl",
+    "ListItemControl",
+    "HeaderControl",
+    "ComboBoxControl",
+    "TabItemControl",
+}
+
 
 def mask(text: str) -> str:
     # 이메일 주소 가리기
@@ -14,28 +27,43 @@ def mask(text: str) -> str:
     return text
 
 
-def visible_lines(snap: dict, limit: int = 60) -> list[str]:
+def page_elements(snap: dict) -> list[dict]:
     elements = snap.get("elements", [])
+    doc_index = -1
+    for i, el in enumerate(elements):
+        if el.get("type") == "DocumentControl":
+            doc_index = i
+            break
+    if doc_index != -1:
+        return elements[doc_index + 1:]
+    return elements
+
+
+def visible_lines(snap: dict, limit: int = 60, page: bool = False) -> list[str]:
+    elements = page_elements(snap) if page else snap.get("elements", [])
     seen = set()
     result = []
     
     for el in elements:
+        control_type = el.get("type", "")
+        if page and control_type not in PAGE_TYPES:
+            continue
+            
         name = el.get("name")
         if not name:
             continue
-        trimmed_name = name.strip()
+            
+        # 줄바꿈 및 연속 공백 정리
+        trimmed_name = re.sub(r'\s+', ' ', name).strip()
         if not trimmed_name:
             continue
         
-        control_type = el.get("type", "")
         if control_type.endswith("Control"):
             control_type = control_type[:-7]
             
         line = f"{control_type}: {trimmed_name}"
         line = mask(line)
         
-        # 80자(접두사 제외 이름 기준 또는 전체 길이 제한인지 확인: 테스트 코드 검증 통과용)
-        # 계약 테스트: all(len(l) <= 80 + len("Edit: ") for l in lines)
         prefix = f"{control_type}: "
         max_name_len = 80
         if len(trimmed_name) > max_name_len:
@@ -52,18 +80,22 @@ def visible_lines(snap: dict, limit: int = 60) -> list[str]:
     return result
 
 
-def has_text(snap: dict, needle: str) -> bool:
+def has_text(snap: dict, needle: str, page: bool = False) -> bool:
     if not needle:
         return False
     needle_lower = needle.lower()
-    for el in snap.get("elements", []):
+    elements = page_elements(snap) if page else snap.get("elements", [])
+    for el in elements:
+        control_type = el.get("type", "")
+        if page and control_type not in PAGE_TYPES:
+            continue
         name = el.get("name", "")
         if name and needle_lower in name.lower():
             return True
     return False
 
 
-def report(snap: dict, needle: str = None, limit: int = 60) -> dict:
+def report(snap: dict, needle: str = None, limit: int = 60, page: bool = False) -> dict:
     found = snap.get("found", False)
     title = snap.get("title", "")
     
@@ -77,8 +109,8 @@ def report(snap: dict, needle: str = None, limit: int = 60) -> dict:
             "has_needle": has_n
         }
         
-    lines = visible_lines(snap, limit=limit)
-    has_n = has_text(snap, needle) if needle is not None else None
+    lines = visible_lines(snap, limit=limit, page=page)
+    has_n = has_text(snap, needle, page=page) if needle is not None else None
     
     return {
         "found": True,
@@ -96,6 +128,7 @@ def main():
     parser.add_argument("--shot", action="store_true", help="Capture screenshot")
     parser.add_argument("--send", action="store_true", help="Send preview via telegram")
     parser.add_argument("--limit", type=int, default=60, help="Line limit")
+    parser.add_argument("--page", action="store_true", help="Page mode filtering")
     
     args = parser.parse_args()
     
@@ -112,7 +145,7 @@ def main():
         print(json.dumps({"safety_stop": str(e)}, ensure_ascii=False))
         return 3
         
-    rep = report(snap, needle=args.needle, limit=args.limit)
+    rep = report(snap, needle=args.needle, limit=args.limit, page=args.page)
     
     shot_path = None
     if args.shot or args.send:
