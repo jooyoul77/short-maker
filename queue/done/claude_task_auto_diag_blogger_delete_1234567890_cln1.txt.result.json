@@ -1,0 +1,11 @@
+{
+  "rc": 0,
+  "seconds": 10,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261231-213850_claude_task_auto_diag_blogger_delete_1234567890_cln1_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "progress.json",
+    "status.json"
+  ],
+  "finished_at": "2026-12-31 21:39:00"
+}
