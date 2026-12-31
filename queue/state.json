@@ -42662,49 +42662,85 @@
     "qk_c520cda1ad4aec31": {
       "name": "claude_task_tg_direct_410932645.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:3872:2026-12-30T17:32:47",
-        "pid": 3872,
-        "acquired_at": "2026-12-31 18:01:49",
-        "expires_at": "2026-12-31 18:12:57",
-        "renewed_at": "2026-12-31 18:02:57"
-      },
+      "lease": null,
       "created_at": "2026-12-31 18:01:49",
-      "updated_at": "2026-12-31 18:01:49",
+      "updated_at": "2026-12-31 18:04:24",
       "pending_since": "2026-12-31 18:01:49",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 155,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261231-180149_claude_task_tg_direct_410932645_result.log",
+        "outputs": [
+          "econ_youtube_econ_cuba_chip_20261231_v5_r2_upload_report.json",
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-31 18:04:24"
+      },
       "source": "github",
       "archived_at": null
     },
     "qk_6c2152ff4327db90": {
       "name": "bridge_20261231_180302_3a272ba5.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:3872:2026-12-30T17:32:47",
-        "pid": 3872,
-        "acquired_at": "2026-12-31 18:03:08",
-        "expires_at": "2026-12-31 18:13:08",
-        "renewed_at": "2026-12-31 18:03:08"
-      },
+      "lease": null,
       "created_at": "2026-12-31 18:03:08",
-      "updated_at": "2026-12-31 18:03:08",
+      "updated_at": "2026-12-31 18:06:20",
       "pending_since": "2026-12-31 18:03:08",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 191,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261231-180309_claude_task_bridge_20261231_180302_3a272ba5_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "point_bot_latest.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-31 18:06:20"
+      },
       "source": "github",
       "archived_at": null
     },
     "qk_bc1c727fbd01ac46": {
       "name": "claude_task_auto_diag_econ_youtube_econ_cuba_chip_20261231_v5_r2.txt",
+      "kind": "task",
+      "state": "done",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-31 18:03:08",
+      "updated_at": "2026-12-31 18:03:28",
+      "pending_since": "2026-12-31 18:03:08",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": {
+        "rc": 0,
+        "seconds": 19,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261231-180309_claude_task_auto_diag_econ_youtube_econ_cuba_chip_20261231_v5_r2_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-31 18:03:28"
+      },
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_2b30a4f8755255a2": {
+      "name": "claude_task_tg_direct_410932647.txt",
       "kind": "task",
       "state": "processing",
       "attempts": 0,
@@ -42712,13 +42748,13 @@
       "lease": {
         "owner": "joo:3872:2026-12-30T17:32:47",
         "pid": 3872,
-        "acquired_at": "2026-12-31 18:03:08",
-        "expires_at": "2026-12-31 18:13:08",
-        "renewed_at": "2026-12-31 18:03:08"
+        "acquired_at": "2026-12-31 18:11:00",
+        "expires_at": "2026-12-31 18:21:00",
+        "renewed_at": "2026-12-31 18:11:00"
       },
-      "created_at": "2026-12-31 18:03:08",
-      "updated_at": "2026-12-31 18:03:08",
-      "pending_since": "2026-12-31 18:03:08",
+      "created_at": "2026-12-31 18:11:00",
+      "updated_at": "2026-12-31 18:11:00",
+      "pending_since": "2026-12-31 18:11:00",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
@@ -42728,7 +42764,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-31 18:01:09"
+    "last_success_at": "2026-12-31 18:06:20"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
