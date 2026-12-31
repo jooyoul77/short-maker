@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 import re
 
-from . import sectioned
+from . import lab_score, sectioned
 
 _NUM = re.compile(r"\d[\d,.]*")
 _HEAD = re.compile(r"^## .+$", re.M)
@@ -27,6 +27,8 @@ def accept(old: str, new: str, facts_text: str, lo: int = 1300, hi: int = 2000) 
     bad = [w for w in sectioned.BANNED if w in new]
     if bad:
         return f"금지어 {bad[0]}"
+    if lab_score.action_count(new) < lab_score.action_count(old):      # 윤문이 명령어·설정 같은 구체 행동을 지우면 거절(실험: 18→3)
+        return f"구체 행동 감소 {lab_score.action_count(old)}→{lab_score.action_count(new)}"
     return None
 
 
@@ -36,7 +38,7 @@ def polish(gen, draft: dict, facts_text: str, log=None) -> tuple[dict, str]:
     prompt = ("아래 블로그 본문을 사람이 쓴 IT 글처럼 한 번 다듬는다.\n"
               "- 소제목(`## `)은 그대로, 문단 순서·사실·숫자는 바꾸지 않는다. facts 밖 숫자 금지.\n"
               "- 같은 말 반복과 번역투(~을 통해, ~측면에서)를 줄이고 `~해요` 구어체로 쓴다.\n"
-              "- 독자가 바로 해볼 행동(명령어·설정 이름·순서)은 facts 에 있는 것만 문단에 한두 개 넣는다. 지어내지 않는다.\n"
+              "- 본문에 있는 `백틱` 명령어·설정 이름·경로는 하나도 빼지 않고 그대로 둔다. 새로 지어내지 않는다.\n"
               "- 분량은 비슷하게(±10%).\n\n[facts]\n" + facts_text + "\n\n[본문]\n" + old +
               '\n\n출력: {"body_markdown":"..."} JSON 하나만.')
     why, p = "", prompt
@@ -44,7 +46,9 @@ def polish(gen, draft: dict, facts_text: str, log=None) -> tuple[dict, str]:
         try:
             r = gen(p)
             txt = r.get("text") if isinstance(r, dict) else str(r or "")
-            new = str(json.loads(sectioned.FENCE.sub("", txt or "").strip()).get("body_markdown") or "")
+            new = str((sectioned._obj(txt) or {}).get("body_markdown") or "")      # 앞뒤 설명·코드펜스가 붙어도 JSON 만 읽는다
+            if not new:
+                return draft, "polish_error:no_json"
         except Exception as e:
             return draft, f"polish_error:{type(e).__name__}"
         why = accept(old, new, facts_text)

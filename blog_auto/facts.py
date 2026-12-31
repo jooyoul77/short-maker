@@ -311,7 +311,7 @@ CMD_PERSPECTIVE = ("명령어·예제", "명령어 예제 설정 예시 command 
 
 def perspectives() -> tuple:
     """기본 4관점. BLOG_FACTS_CMDS=1 이면 독자가 따라 할 명령어·설정 예제 관점을 더한다(실험: 구체행동 늘리기)."""
-    return PERSPECTIVES + (CMD_PERSPECTIVE,) if config.get_env("BLOG_FACTS_CMDS", "0") == "1" else PERSPECTIVES
+    return PERSPECTIVES + (CMD_PERSPECTIVE,) if config.get_env("BLOG_FACTS_CMDS", "1") != "0" else PERSPECTIVES
 
 
 def perspective_search(keyword: str, *, web=web_search, per: int = 3) -> dict:

@@ -59,7 +59,8 @@ def test_collect_it_slot_default_on(monkeypatch):
     assert f["source"] == "web" and "web_facts_added" in f["warnings"]
 
 
-def test_perspective_search_groups_dedups_and_skips_empty():
+def test_perspective_search_groups_dedups_and_skips_empty(monkeypatch):
+    monkeypatch.setattr(config, "get_env", lambda k, d="": "0" if k == "BLOG_FACTS_CMDS" else d)
     calls = []
 
     def web(q, limit=5):
@@ -79,8 +80,8 @@ def test_collect_adds_perspectives_when_web_on(monkeypatch):
     assert "[관점: 설치·설정]" in f["summary"] and any(w.startswith("perspectives:") for w in f["warnings"])
 
 
-def test_perspectives_adds_command_perspective_only_when_switched(monkeypatch):
+def test_perspectives_command_perspective_default_on_and_switchable(monkeypatch):
     monkeypatch.setattr(config, "get_env", lambda k, d="": d)
-    assert [n for n, _ in facts.perspectives()] == ["설치·설정", "비교·대안", "장애·주의", "비용·도입"]
-    monkeypatch.setattr(config, "get_env", lambda k, d="": "1" if k == "BLOG_FACTS_CMDS" else d)
     assert [n for n, _ in facts.perspectives()][-1] == "명령어·예제"
+    monkeypatch.setattr(config, "get_env", lambda k, d="": "0" if k == "BLOG_FACTS_CMDS" else d)
+    assert [n for n, _ in facts.perspectives()] == ["설치·설정", "비교·대안", "장애·주의", "비용·도입"]

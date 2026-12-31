@@ -41,3 +41,17 @@ def test_polish_retries_once_with_reason():
         return {"text": json.dumps({"body_markdown": "## 가\n\n짧다\n\n## 나\n\n짧다" if len(calls) == 1 else OLD.replace("해요", "합니다")})}
     d, why = polish.polish(gen, {"body_markdown": OLD}, FACTS)
     assert len(calls) == 2 and "반려" in calls[1] and "분량" in calls[1]
+
+
+def test_accept_rejects_polish_that_drops_commands():
+    old = "## 가\n\n" + "`rsync -av a b` 와 `crontab -e` 를 써요. " * 30
+    new = "## 가\n\n" + "동기화 도구와 예약 도구를 써요. " * 30
+    assert "구체 행동" in polish.accept(old, new, "", 1, 99999)
+    assert polish.accept(old, old, "", 1, 99999) is None
+
+
+def test_polish_reads_json_wrapped_in_prose():
+    out = "네, 다듬었어요.\n```json\n" + json.dumps({"body_markdown": OLD.replace("해요", "합니다")}, ensure_ascii=False) + "\n```\n끝"
+    d, why = polish.polish(lambda p: {"text": out}, {"body_markdown": OLD}, FACTS)
+    assert why in ("polished",) or why.startswith("rejected:")      # 파싱은 성공(no_json·JSON 오류가 아님)
+    assert "no_json" not in why and "JSONDecodeError" not in why
