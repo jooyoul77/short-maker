@@ -1,0 +1,15 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "blogger_delete_1234567890_cln1",
+ "kind": "blogger_delete",
+ "post_id": "1234567890",
+ "expected_title": "[TEST] post",
+ "title": "[TEST] post",
+ "spec": null,
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-31T21:38:26"
+ },
+ "enqueued_at": "2026-12-31T21:38:26"
+}

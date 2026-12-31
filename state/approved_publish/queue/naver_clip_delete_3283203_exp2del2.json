@@ -1,0 +1,16 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_clip_delete_3283203_exp2del2",
+ "kind": "naver_clip_delete",
+ "post_id": "3283203",
+ "expected_title": "[TEST] 20261231 네이버 클립 임시저장 확인용 더미입니다. 실제 게시물이 아닙니다. #테스트",
+ "title": "[TEST] 20261231 네이버 클립 임시저장 확인용 더미입니다. 실제 게시물이 아닙니다. #테스트",
+ "spec": null,
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-31T21:36:49"
+ },
+ "target_mode": "draft",
+ "enqueued_at": "2026-12-31T21:36:49"
+}
