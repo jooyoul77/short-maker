@@ -109,7 +109,8 @@ def main():
     parser.add_argument("--limit", type=int, default=40)
     args = parser.parse_args()
 
-    from bg_backend import uia_snapshot, check_stop_ui, SafetyStop
+    from bg_backend import uia_snapshot, check_stop_ui
+    from action_backend import SafetyStop
 
     try:
         snap = uia_snapshot(args.title)
@@ -125,6 +126,10 @@ def main():
         res = actionable(snap, limit=args.limit)
         print(json.dumps(res, ensure_ascii=False))
     return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
 
 
 if __name__ == "__main__":

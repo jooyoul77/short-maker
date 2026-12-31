@@ -46,3 +46,11 @@ def test_draft_steps_missing_and_problems():
     assert any("사용자 확인" in p for p in r["problems"])                          # 삭제 포함 → user_ok 필요
     assert de.draft_steps(_snap(), "Studio", ["콘텐츠"])["problems"] == []
     assert de.draft_steps(_snap(), "Studio", [])["steps"] == []
+
+
+def test_lazy_imports_used_by_cli_exist():
+    """main() 이 지연 import 하는 이름이 실제로 있는지(단위 테스트가 놓치기 쉬운 ImportError 방지)."""
+    import action_backend
+    import bg_backend
+    assert hasattr(action_backend, "SafetyStop")
+    assert hasattr(bg_backend, "uia_snapshot") and hasattr(bg_backend, "check_stop_ui")
