@@ -1,0 +1,10 @@
+# route: claude
+# lane: side
+# title: fix_v5_queue_attach_script_20261231
+
+[econ_youtube_econ_cuba_chip_20261231_v5 큐 항목 누락 파일 보완 — 외부 올리기·자동 실행 금지]
+id 83 진단 결과: 품질게이트 qc_failed 원인은 STT 비교 대본 등(script / order / report.json) 미전달입니다.
+1) work/cuba_chip_v5/ 내 실제 존재하는 script, order, report.json 경로를 찾아 approved_publish 큐 항목을 정상 포맷으로 다시 등록(--skip-qc 절대 금지, 기존 제목/설명/comment_sources.txt 고정댓글 유지).
+2) 등록 전 로컬 품질게이트 dry-run(또는 precheck) 통과 여부를 먼저 확인하세요.
+3) 끝나면 우체통(POST /msg, from="worker_claude", to="all", type="status")에 150자 이내로 새 큐 ID와 precheck PASS 여부를 남겨 주세요.
+주의: 외부 올리기나 자체 확정 처리는 절대 하지 말고 대기할 것.

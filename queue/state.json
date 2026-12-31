@@ -42669,12 +42669,56 @@
         "owner": "joo:3872:2026-12-30T17:32:47",
         "pid": 3872,
         "acquired_at": "2026-12-31 18:01:49",
-        "expires_at": "2026-12-31 18:11:49",
-        "renewed_at": "2026-12-31 18:01:49"
+        "expires_at": "2026-12-31 18:12:57",
+        "renewed_at": "2026-12-31 18:02:57"
       },
       "created_at": "2026-12-31 18:01:49",
       "updated_at": "2026-12-31 18:01:49",
       "pending_since": "2026-12-31 18:01:49",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_6c2152ff4327db90": {
+      "name": "bridge_20261231_180302_3a272ba5.txt",
+      "kind": "task",
+      "state": "processing",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": {
+        "owner": "joo:3872:2026-12-30T17:32:47",
+        "pid": 3872,
+        "acquired_at": "2026-12-31 18:03:08",
+        "expires_at": "2026-12-31 18:13:08",
+        "renewed_at": "2026-12-31 18:03:08"
+      },
+      "created_at": "2026-12-31 18:03:08",
+      "updated_at": "2026-12-31 18:03:08",
+      "pending_since": "2026-12-31 18:03:08",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_bc1c727fbd01ac46": {
+      "name": "claude_task_auto_diag_econ_youtube_econ_cuba_chip_20261231_v5_r2.txt",
+      "kind": "task",
+      "state": "processing",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": {
+        "owner": "joo:3872:2026-12-30T17:32:47",
+        "pid": 3872,
+        "acquired_at": "2026-12-31 18:03:08",
+        "expires_at": "2026-12-31 18:13:08",
+        "renewed_at": "2026-12-31 18:03:08"
+      },
+      "created_at": "2026-12-31 18:03:08",
+      "updated_at": "2026-12-31 18:03:08",
+      "pending_since": "2026-12-31 18:03:08",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
