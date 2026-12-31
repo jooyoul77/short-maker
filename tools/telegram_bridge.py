@@ -17,6 +17,7 @@ import re
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -201,11 +202,51 @@ def log_owner_to_mailbox(text: str) -> bool:
         return False
     try:
         from tools import mailbox as _mb
-        _mb.append({"from": "owner", "to": "all", "type": "note", "text": text[:2000]},
-                   path=ROOT / "state" / "mailbox" / "mailbox.jsonl")
-        return True
+        rec = _mb.append({"from": "owner", "to": "all", "type": "note", "text": text[:2000]},
+                         path=ROOT / "state" / "mailbox" / "mailbox.jsonl")
+        return int(rec["id"])          # 저장된 우체통 id(0 보다 큼). 실패·건너뜀은 False
     except Exception:  # noqa: BLE001
         return False
+
+
+_LAST_PERIODIC = [0.0]
+PICKLE_CURSOR = ROOT / "state" / "mailbox" / "delivery_pickle.json"
+_FLUSH_LOCK = threading.Lock()
+_FLUSH_WARNED = [0]
+
+
+def flush_pickle() -> dict | None:
+    """우체통의 주열님 글 중 피클 창에 아직 못 넣은 것을 순서대로 넣는다(재시도 3회·5초, 커서 저장, 재기동 후에도 이어서).
+    한 번에 하나만 돈다. 3회 모두 실패하면 1174방에 경고를 같은 글당 1번만 올린다. pytest 중·PICKLE_FLUSH=0 이면 안 한다."""
+    if os.environ.get("PICKLE_FLUSH", "1") == "0" or "PYTEST_CURRENT_TEST" in os.environ or not pd.enabled():
+        return None
+    if not _FLUSH_LOCK.acquire(blocking=False):
+        return None
+    try:
+        from tools import mailbox as _mb
+        from tools import pickle_delivery as _pdl
+        msgs = _mb.read_since(0, path=ROOT / "state" / "mailbox" / "mailbox.jsonl", limit=10 ** 6)
+        _pdl.seed_cursor_if_missing(msgs, PICKLE_CURSOR)      # 처음 켤 때 과거 글을 다시 밀어 넣지 않는다
+        res = _pdl.flush(msgs, PICKLE_CURSOR, lambda t: pd._child_type(pd.line_for("pickle_claude", t)))
+        fid = res.get("failed_id")
+        if fid and _FLUSH_WARNED[0] != fid:
+            _FLUSH_WARNED[0] = fid
+            tn.send_text(f"⚠️ 피클 창 전달 실패(우체통 id {fid}, 3회 재시도). 창을 확인해 주세요. 글은 저장돼 있어 창이 살아나면 자동으로 다시 넣습니다.",
+                         thread_id=tr_thread_for_1174())
+        return res
+    except Exception:  # noqa: BLE001
+        return None
+    finally:
+        _FLUSH_LOCK.release()
+
+
+def tr_thread_for_1174():
+    v = str((tn._read_env() | dict(os.environ)).get("TG_TOPIC_PICKLE_CLAUDE", "")).strip()
+    return int(v) if v.isdigit() else None
+
+
+def flush_pickle_async() -> None:
+    threading.Thread(target=flush_pickle, daemon=True).start()
 
 
 _LAST_WAKE = [None]
@@ -228,7 +269,8 @@ def decide_wake(text: str):
 def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.status_text,
                  users: set | None = None, tmap: dict | None = None, pickle=tr.write_pickle,
                  update_id: int | None = None, direct=pd.send, warroom=tw.start, muse=tm.start,
-                 direct_save=save_direct_task, mailbox_log=log_owner_to_mailbox, wake=decide_wake) -> str:
+                 direct_save=save_direct_task, mailbox_log=log_owner_to_mailbox, wake=decide_wake,
+                 pickle_flush=flush_pickle_async) -> str:
     """그룹 토픽 답장 1건. 'ignored'|'status'|'saved'|'dryrun'|'error'. publish 방은 메모만(승인 없음)."""
     users = tr.owner_users(tn._read_env() | dict(os.environ)) if users is None else users
     if not tr.is_allowed(msg, owner_chat, users):
@@ -250,9 +292,11 @@ def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.s
             _sess.clear()
             reply(f"{_sess.TAG} 🧹 새 세션으로 시작합니다")
             return "claude_direct"
-        mailbox_log(text)   # 주열님 글만 여기까지 온다(is_allowed 통과) — 우체통에 owner 로 기록
+        mid = mailbox_log(text)   # 주열님 글만 여기까지 온다(is_allowed 통과) — 우체통에 owner 로 기록
         if not m:
-            if update_id is not None:
+            if mid:
+                pickle_flush()    # 우체통 기준 전달(재시도·커서·순서). 창 입력이 실패해도 글이 증발하지 않는다
+            elif update_id is not None:
                 direct("pickle_claude", text, int(update_id))
             w = wake(text)
             if w.ok:   # 피클을 거치지 않고 워커 클로도 바로 깨운다(주열님 승인 2026-12-31, 우체통 id 36)
@@ -411,6 +455,9 @@ def run_forever() -> int:
             poll_once(tok, owner)
             conflicts = 0
             notify_new_orders()
+            if time.time() - _LAST_PERIODIC[0] >= 30:     # 재기동·실패 뒤 못 넣은 주열님 글을 주기적으로 다시 시도
+                _LAST_PERIODIC[0] = time.time()
+                flush_pickle_async()
             if should_self_restart(LOADED_HASH, bv.code_hash()):  # 유휴(poll 직후) 자가 재기동
                 print("코드 해시 불일치 — 자동 재기동")
                 lock.close()

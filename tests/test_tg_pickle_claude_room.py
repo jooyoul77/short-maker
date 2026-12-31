@@ -55,6 +55,17 @@ def test_wake_enqueues_worker_with_owner_header_and_gpu_lock(monkeypatch):
     assert r == "pickle" and not saved
 
 
+def test_plain_goes_through_mailbox_flush_when_logged(monkeypatch):
+    monkeypatch.setenv("TG_ROUTE_LIVE", "1")
+    dr, flushed = [], []
+    kw = dict(users={ME}, tmap=TMAP, update_id=9, direct=lambda *a: dr.append(a), direct_save=lambda *a, **k: None,
+              wake=lambda t: __import__("worker_wake").Wake(False, "no_trigger"))
+    r = b.handle_topic(_msg("상태 알려줘"), GROUP, lambda t: None, mailbox_log=lambda t: 7, pickle_flush=lambda: flushed.append(1), **kw)
+    assert r == "pickle" and flushed == [1] and dr == []            # 우체통 id 가 있으면 재시도·커서 경로만 쓴다(이중 전송 없음)
+    r = b.handle_topic(_msg("상태 알려줘"), GROUP, lambda t: None, mailbox_log=lambda t: False, pickle_flush=lambda: flushed.append(2), **kw)
+    assert r == "pickle" and flushed == [1] and dr == [("pickle_claude", "상태 알려줘", 9)]   # 우체통 실패 시 예전 직접 전송
+
+
 def test_mention_goes_to_claude_queue(monkeypatch):
     monkeypatch.setenv("TG_ROUTE_LIVE", "1")
     dr, saved, sent = [], [], []
