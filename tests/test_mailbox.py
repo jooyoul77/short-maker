@@ -101,3 +101,38 @@ def test_check_auth_requires_matching_bearer():
     assert mb.check_auth("Bearer abd", "abc") is False
     assert mb.check_auth("", "abc") is False
     assert mb.check_auth("Bearer abc", "") is False                        # 토큰 미설정이면 전부 거부
+
+
+def test_reader_name_cannot_escape_folder(tmp_path):
+    p = tmp_path / "box" / "m.jsonl"
+    mb.append(_m(), path=p)
+    for bad in ("../x", "a/b", "", "x" * 33, "a b"):
+        with pytest.raises(ValueError):
+            mb.tail(bad, path=p)
+
+
+def test_re_must_be_int_and_control_chars_are_stripped(tmp_path):
+    p = tmp_path / "m.jsonl"
+    for bad in ("1", 1.5, True, [1]):
+        with pytest.raises(ValueError):
+            mb.append(_m(re=bad), path=p)
+    m = mb.append(_m(text="a\x00b\x1bc\n줄"), path=p, now=lambda: 1.0)
+    assert m["text"] == "abc\n줄"
+
+
+def test_concurrent_appends_keep_unique_ids(tmp_path):
+    import threading
+    p = tmp_path / "m.jsonl"
+    errs = []
+
+    def work(k):
+        try:
+            for i in range(3):
+                mb.append(_m(**{"from": ["pickle", "worker_claude", "desktop_claude", "system"][k]}), path=p, now=lambda i=i: 1000.0 * (i + 1) + k)
+        except Exception as e:   # noqa: BLE001
+            errs.append(e)
+    ts = [threading.Thread(target=work, args=(k,)) for k in range(4)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    ids = [json.loads(x)["id"] for x in p.read_text(encoding="utf-8").splitlines()]
+    assert not errs and sorted(ids) == list(range(1, 13))                   # 중복·누락 없음

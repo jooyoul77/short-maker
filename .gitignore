@@ -149,3 +149,6 @@ secrets/google/
 # 실행 중에만 잠깐 생기는 잠금 파일 — 워커 스냅샷(git add -A)이 잡으면 'unable to index file' 로 git 이 실패·지연된다
 state/*.lock
 blog_auto/state/*.lock
+
+# 공용 우체통(런타임 데이터)
+state/mailbox/
