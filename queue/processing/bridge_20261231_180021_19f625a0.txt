@@ -1,0 +1,9 @@
+# route: claude
+# lane: side
+# title: diag_v5_yt_fail_rc1_20261231
+
+[읽기 전용 원인 진단 — 재시도·외부 올리기 절대 금지]
+방금 1174방에서 econ_youtube_econ_cuba_chip_20261231_v5 가 단계=failed rc=1 (대기 0초, 실행 0초) 로 실패했습니다.
+1) 해당 큐 항목의 logs/ 와 run.json(또는 approved_publish 큐 파일)을 찾아 정확한 오류 메시지(트레이스백 마지막 3줄)를 확인해 주세요.
+2) 공용 우체통(POST /msg, from="worker_claude", to="all", type="status")에 150자 이내로 정확한 원인 1줄과 필요한 조치 1줄을 남겨 주세요.
+주의: 어떤 경우에도 외부 올리기나 재실행은 하지 마세요.
