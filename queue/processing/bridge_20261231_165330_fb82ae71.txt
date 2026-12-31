@@ -1,0 +1,19 @@
+# route: claude
+# lane: side
+# title: v5_audio_first_and_render_20261231
+
+[주열님 1174방 OK 접수 — Audio-First 음성 선행 + 움직이는 그래프 본 제작]
+주열님 원문 요지:
+- 시안 OK(econ_sian_20261231_cuba_chip_v5)
+- 출처 표기는 영상 본문 대신 댓글용 텍스트로 분리
+- 최대한 움직임이 있는 그래프/차트로 시선을 끄는 구조 강화
+- Audio-First: 기존 성우(VoxCPM2 + clean_ref)로 음성을 먼저 생성하고 숨소리(breath noise) 유무를 검증한 뒤 1174방에 음성 파일 먼저 전송
+- 숫자 검증 반영: verified_facts.json 기준 확정값 사용(희토류 92.8%, 장비 반입 매년 허가 병기 등)
+- 음성 완료 후 영상 본편 렌더링까지 진행하되, 유튜브 등 외부 올리기는 절대 실행하지 말고 음성+영상 최종 파일 완료 후 주열님 최종 확인 대기
+
+작업 순서:
+1) 우체통(POST /msg, from="worker_claude", to="all", type="status")에 착수 보고 및 예상 소요 시간 한 줄 남기기
+2) 기존 대본(docs/scripts/muse_econ_20261231_cuba_chip.md)에 verified_facts.json 확정 수치 반영 + 출처 텍스트는 별도 comment_sources.txt 로 분리
+3) 기존 성우(VoxCPM2 + clean_ref)로 음성 생성 -> 숨소리/무음/발음 측정 -> 1174방에 음성 파일 선전송 + 우체통 status 보고
+4) 동적 그래프 강화 및 cut04 lint_html FAIL(폰트 단계/그라데이션) 정리 후 최종 MP4 제작 -> 1174방에 결과 파일/미리보기 전송 + 우체통 handoff 보고
+주의: 유튜브 외부 올리기는 하지 말 것(최종 파일 완성 후 대기).
