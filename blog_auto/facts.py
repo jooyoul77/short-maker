@@ -314,12 +314,15 @@ def perspectives() -> tuple:
     return PERSPECTIVES + (CMD_PERSPECTIVE,) if config.get_env("BLOG_FACTS_CMDS", "1") != "0" else PERSPECTIVES
 
 
-def perspective_search(keyword: str, *, web=web_search, per: int = 3) -> dict:
+def perspective_search(keyword: str, *, web=web_search, per: int = 3, sleep=time.sleep) -> dict:
     """STORM식 관점별 조사(개선안 B2): 관점마다 따로 검색해 `[관점: 이름]` 덩어리로 묶는다. 앞 관점에 이미 나온 URL 은 뺀다.
     -> {"text","urls","names"}; 결과가 없는 관점은 건너뛴다."""
     seen, blocks, urls, names = set(), [], [], []
     for name, suffix in perspectives():
         w = web(f"{keyword} {suffix}", limit=per + 2)
+        if not w.get("ok"):          # ddgs 가 연속 호출에서 가끔 빈 결과를 준다 → 잠깐 쉬고 1번만 다시
+            sleep(1.5)
+            w = web(f"{keyword} {suffix}", limit=per + 2)
         if not w.get("ok"):
             continue
         lines = []

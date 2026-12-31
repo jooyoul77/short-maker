@@ -68,8 +68,8 @@ def test_perspective_search_groups_dedups_and_skips_empty(monkeypatch):
         if "비용" in q:
             return {"ok": False, "text": "", "urls": []}
         return {"ok": True, "text": "A — a\nB — b\nC — c", "urls": ["u1", "u2", "u3"] if "설치" in q else ["u1", f"v{len(calls)}a", f"v{len(calls)}b"]}
-    r = facts.perspective_search("Bareos", web=web, per=2)
-    assert r["names"] == ["설치·설정", "비교·대안", "장애·주의"] and len(calls) == 4
+    r = facts.perspective_search("Bareos", web=web, per=2, sleep=lambda s: None)
+    assert r["names"] == ["설치·설정", "비교·대안", "장애·주의"] and len(calls) == 5      # 빈 결과였던 비용·도입은 1번 더 시도
     assert r["text"].count("[관점:") == 3 and r["urls"].count("u1") == 1       # 중복 URL 제거
 
 
@@ -85,3 +85,16 @@ def test_perspectives_command_perspective_default_on_and_switchable(monkeypatch)
     assert [n for n, _ in facts.perspectives()][-1] == "명령어·예제"
     monkeypatch.setattr(config, "get_env", lambda k, d="": "0" if k == "BLOG_FACTS_CMDS" else d)
     assert [n for n, _ in facts.perspectives()] == ["설치·설정", "비교·대안", "장애·주의", "비용·도입"]
+
+
+def test_perspective_search_retries_empty_result_once(monkeypatch):
+    monkeypatch.setattr(config, "get_env", lambda k, d="": "0" if k == "BLOG_FACTS_CMDS" else d)
+    seen, naps = {}, []
+
+    def web(q, limit=5):
+        seen[q] = seen.get(q, 0) + 1
+        if "설치" in q and seen[q] == 1:
+            return {"ok": False, "text": "", "urls": []}        # 첫 호출만 빈 결과
+        return {"ok": True, "text": f"{q} — x", "urls": [f"https://x/{q}"]}
+    r = facts.perspective_search("k", web=web, sleep=naps.append)
+    assert "설치·설정" in r["names"] and naps == [1.5]
