@@ -108,3 +108,7 @@ def test_status_line_reads_worker_status_or_empty(tmp_path):
     f.write_text(json.dumps({"worker": {"current": None}, "queue": {"pending": 0, "processing": 1}}), encoding="utf-8")
     assert "작업 없음" in cw.status_line(str(f)) and "처리 1" in cw.status_line(str(f))
     assert cw.status_line(str(tmp_path / "none.json")) == ""
+
+
+def test_instruction_requires_korean_and_short_unknown():
+    assert "한국어" in cw.INSTRUCTION and "모르면" in cw.INSTRUCTION
