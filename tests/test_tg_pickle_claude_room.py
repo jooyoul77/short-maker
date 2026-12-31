@@ -41,6 +41,20 @@ def test_owner_text_is_logged_to_mailbox_but_strangers_and_reset_are_not(monkeyp
     assert logged == ["일반 대화", "@클로 이어서"]                                         # 낯선 발신자 글은 기록 안 함
 
 
+def test_wake_enqueues_worker_with_owner_header_and_gpu_lock(monkeypatch):
+    import worker_wake as ww
+    monkeypatch.setenv("TG_ROUTE_LIVE", "1")
+    dr, saved = [], []
+    kw = dict(users={ME}, tmap=TMAP, update_id=9, direct=lambda *a: dr.append(a),
+              direct_save=lambda *a, **k: saved.append(a), mailbox_log=lambda t: None)
+    r = b.handle_topic(_msg("클로 음성 다시 만들어"), GROUP, lambda t: None, wake=lambda t: ww.Wake(True, "ok", True), **kw)
+    assert r == "pickle_wake" and dr == [("pickle_claude", "클로 음성 다시 만들어", 9)]      # 피클에도 그대로 간다
+    assert saved[0][0].startswith("[GPU 사용 중") and "[우체통 owner] 클로 음성 다시 만들어" in saved[0][0]
+    saved.clear()
+    r = b.handle_topic(_msg("오늘 날씨"), GROUP, lambda t: None, wake=lambda t: ww.Wake(False, "no_trigger"), **kw)
+    assert r == "pickle" and not saved
+
+
 def test_mention_goes_to_claude_queue(monkeypatch):
     monkeypatch.setenv("TG_ROUTE_LIVE", "1")
     dr, saved, sent = [], [], []

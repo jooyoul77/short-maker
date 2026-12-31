@@ -66,3 +66,17 @@ def test_off_switch(monkeypatch):
     monkeypatch.setenv("WORKER_WAKE", "0")
     r = _w("클로 해줘")
     assert not r.ok and r.reason == "off"
+
+
+def test_last_worker_msg_ts_reads_only_worker_reports(tmp_path):
+    import json
+    p = tmp_path / "m.jsonl"
+    rows = [
+        {"id": 1, "from": "worker_claude", "type": "status", "t": 100.0},
+        {"id": 2, "from": "pickle", "type": "answer", "t": 200.0},
+        {"id": 3, "from": "worker_claude", "type": "note", "t": 300.0},
+        {"id": 4, "from": "worker_claude", "type": "answer", "t": 150.0},
+    ]
+    p.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    assert ww.last_worker_msg_ts(p) == 150.0                       # note·다른 보낸이는 제외, 마지막 해당 글
+    assert ww.last_worker_msg_ts(tmp_path / "none.jsonl") is None
