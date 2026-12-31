@@ -1,0 +1,9 @@
+{
+ "id": "naver_clip_delete_3283203_cln1",
+ "stage": "failed",
+ "rc": 1,
+ "at": "2026-12-31T21:40:12",
+ "url": "https://clipcreators.naver.com/web/dashboard",
+ "error_tail": "not_a_draft",
+ "auto_diag_sent": true
+}
