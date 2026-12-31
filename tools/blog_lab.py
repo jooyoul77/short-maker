@@ -42,7 +42,7 @@ def claude_gen(prompt: str, config=None, *, runner=subprocess.run, timeout: int 
 
 def run_one(variant: str, keyword: str) -> dict:
     """현재 프로세스에서 1건: 근거 수집 → 칸 작성(+윤문) → 점수. 스위치는 이미 환경변수에 들어 있다."""
-    from blog_auto import draft, facts as facts_mod, feedback, lab_score, polish, run as brun, sectioned, slots, typed_gen
+    from blog_auto import draft, facts as facts_mod, feedback, lab_score, polish, run as brun, sectioned, slots, typed_gen, verify
     t0 = time.monotonic()
     slot = "blogger_0800"
     day = time.strftime("%Y-%m-%d")
@@ -59,6 +59,9 @@ def run_one(variant: str, keyword: str) -> dict:
     why = ""
     if os.environ.get("BLOG_POLISH") == "1":
         d, why = polish.polish(claude_gen if os.environ.get("BLOG_POLISH_GEN") == "claude" else gen, d, ft)
+    if os.environ.get("BLOG_VERIFY") == "1":
+        d, vwhy = verify.verify(gen, d, ft)
+        why = (why + " " + "verify:" + vwhy).strip()
     s = lab_score.score(d["body_markdown"], ft)
     return {"variant": variant, "keyword": keyword, "ok": True, "polish": why, **s, "facts_chars": len(ft),
             "sec": round(time.monotonic() - t0), "body": d["body_markdown"]}
