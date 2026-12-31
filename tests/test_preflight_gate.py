@@ -33,3 +33,14 @@ def test_exit_code():
     assert pg.exit_code(True, {"data": [], "listen": []}) == 0
     assert pg.exit_code(False, {"data": [_cut(3, "number_subtitle")], "listen": []}) == 2
     assert pg.exit_code(False, {"data": [], "listen": [_cut(2, "mispronounced")]}) == 3
+
+
+def test_script_runs_directly_with_help():
+    """`python tools/preflight_gate.py` 처럼 파일로 직접 실행해도 ai_gateway 를 찾아야 한다(실제 영상 점검에서 발견된 오류)."""
+    import subprocess
+    import sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    r = subprocess.run([sys.executable, str(root / "tools" / "preflight_gate.py"), "--help"],
+                       capture_output=True, text=True, cwd=str(root.parent), timeout=60)
+    assert r.returncode == 0, r.stderr[-300:]
