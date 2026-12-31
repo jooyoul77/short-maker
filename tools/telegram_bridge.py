@@ -249,6 +249,16 @@ def flush_pickle_async() -> None:
     threading.Thread(target=flush_pickle, daemon=True).start()
 
 
+def chat_worker_alive() -> bool:
+    if "PYTEST_CURRENT_TEST" in os.environ:
+        return False
+    try:
+        from tools import chat_worker as _cw
+        return _cw.is_alive(str(ROOT / _cw.ALIVE_PATH))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 _LAST_WAKE = [None]
 
 
@@ -270,7 +280,7 @@ def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.s
                  users: set | None = None, tmap: dict | None = None, pickle=tr.write_pickle,
                  update_id: int | None = None, direct=pd.send, warroom=tw.start, muse=tm.start,
                  direct_save=save_direct_task, mailbox_log=log_owner_to_mailbox, wake=decide_wake,
-                 pickle_flush=flush_pickle_async) -> str:
+                 pickle_flush=flush_pickle_async, chat_alive=None) -> str:
     """그룹 토픽 답장 1건. 'ignored'|'status'|'saved'|'dryrun'|'error'. publish 방은 메모만(승인 없음)."""
     users = tr.owner_users(tn._read_env() | dict(os.environ)) if users is None else users
     if not tr.is_allowed(msg, owner_chat, users):
@@ -292,6 +302,8 @@ def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.s
             _sess.clear()
             reply(f"{_sess.TAG} 🧹 새 세션으로 시작합니다")
             return "claude_direct"
+        if chat_alive is None:
+            chat_alive = chat_worker_alive
         mid = mailbox_log(text)   # 주열님 글만 여기까지 온다(is_allowed 통과) — 우체통에 owner 로 기록
         if not m:
             if mid:
@@ -299,6 +311,8 @@ def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.s
             elif update_id is not None:
                 direct("pickle_claude", text, int(update_id))
             w = wake(text)
+            if w.ok and mid and chat_alive():
+                return "chat_worker"       # 대화 워커가 우체통에서 먼저 받아 답한다(작업 필요분만 워커 큐로 넘김)
             if w.ok:   # 피클을 거치지 않고 워커 클로도 바로 깨운다(주열님 승인 2026-12-31, 우체통 id 36)
                 from tools import worker_wake as _ww
                 try:
@@ -309,6 +323,8 @@ def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.s
                 return "pickle_wake"
             return "pickle"
         body = text[m.end():].strip(" ,:") or text
+        if mid and chat_alive():
+            return "chat_worker"
         try:
             f = direct_save(body, update_id, str(msg.get("message_thread_id")), session=True)
             start_typing(owner_chat, msg.get("message_thread_id"), f)

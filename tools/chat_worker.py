@@ -7,6 +7,12 @@ import time
 LOCK_PATH = "state/mailbox/chat_worker.lock"
 DEFAULT_CURSOR_PATH = "state/mailbox/chat_worker_cursor.json"
 
+WORK_MARK = "[작업필요]"
+ALIVE_PATH = "state/mailbox/chat_worker_alive.json"
+ALIVE_MAX_AGE = 30.0
+INSTRUCTION = ("너는 대화 전용 도우미다. 질문·상태 확인은 2문장 이내 한국어로 답한다. 파일·큐·발행을 직접 바꾸지 않는다. "
+               "렌더·수정·작성처럼 실제 작업이 필요한 요청이면 답 맨 앞에 [작업필요] 를 붙이고 무엇을 넘기는지 한 문장으로 쓴다.\n\n")
+
 DANGEROUS_WORDS = ["발행", "결제", "로그인", "삭제", "푸시", "push", "업로드", "승인"]
 
 
@@ -31,6 +37,23 @@ def _save_cursor(cursor_path, cursor):
     with open(temp_path, "w", encoding="utf-8") as f:
         json.dump({"cursor": cursor}, f)
     os.replace(temp_path, cursor_path)
+
+
+def touch_alive(path=ALIVE_PATH, now=None):
+    d = os.path.dirname(path)
+    if d:
+        os.makedirs(d, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"t": time.time() if now is None else now}, f)
+
+
+def is_alive(path=ALIVE_PATH, now=None, max_age=ALIVE_MAX_AGE):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            t = float(json.load(f).get("t", 0))
+    except Exception:
+        return False
+    return ((time.time() if now is None else now) - t) <= max_age
 
 
 def select(msgs, cursor):
@@ -68,7 +91,7 @@ def build_prompt(batch):
     return "\n".join(lines)
 
 
-def run_once(read, ask, post, cursor_path, limit=6):
+def run_once(read, ask, post, cursor_path, limit=6, handoff=None):
     msgs = read()
     cursor = _get_cursor(cursor_path, msgs)
     batch = select(msgs, cursor)
@@ -89,6 +112,13 @@ def run_once(read, ask, post, cursor_path, limit=6):
             reply = ask(prompt)
         except Exception:
             return False
+        if reply.lstrip().startswith(WORK_MARK):          # 실제 작업이 필요한 글만 워커 큐로 넘긴다(위험 단어 글은 위에서 이미 제외)
+            reply = reply.lstrip()[len(WORK_MARK):].strip() + " (워커 큐에 작업으로 넘겼습니다)"
+            if handoff:
+                try:
+                    handoff(prompt)
+                except Exception:
+                    return False
 
     try:
         post(reply)
@@ -102,7 +132,7 @@ def run_once(read, ask, post, cursor_path, limit=6):
 def _default_ask(prompt):
     p = subprocess.run(
         ["claude", "-p", "--model", "haiku", "--tools", "", "--no-session-persistence"],
-        input=prompt,
+        input=INSTRUCTION + prompt,
         text=True,
         capture_output=True,
         timeout=120,
@@ -115,10 +145,17 @@ def _default_ask(prompt):
 
 def _default_post(text):
     from tools import mailbox as mb
+    from tools import mini_bridge_api as api
     code, _ = mb.post_msg({"from": "worker_claude", "to": "all", "type": "answer", "text": "[대화워커] " + text},
-                          mirror=None)
+                          mirror=api._mailbox_mirror)      # 1174방에도 나눠서 올라간다(잘림 없음)
     if code != 200:
         raise RuntimeError(f"post {code}")
+
+
+def _default_handoff(prompt):
+    sys.path.insert(0, "tools")
+    import telegram_bridge as tb
+    tb.save_direct_task("[대화워커 → 워커 작업 요청] " + prompt, int(time.time()), "1174", session=True)
 
 
 def _default_read():
@@ -139,7 +176,8 @@ def main():
     try:
         while True:
             try:
-                run_once(_default_read, _default_ask, _default_post, DEFAULT_CURSOR_PATH)
+                touch_alive()
+                run_once(_default_read, _default_ask, _default_post, DEFAULT_CURSOR_PATH, handoff=_default_handoff)
             except Exception:
                 pass
             time.sleep(5)
