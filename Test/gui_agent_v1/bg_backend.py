@@ -174,6 +174,18 @@ class BgBackend(ab.ActionBackend):
         return r
 
     def _bg_click(self, s):
+        if s.get("physical"):
+            if not fallback_allowed(s, os.environ):
+                raise ab.StepFailed("physical click disabled (allow_physical=true 필요)")
+            self._lite().execute({"op": "require_focus", "title": s["title"]})
+            snap = uia_snapshot(s["title"]); check_stop_ui(snap)
+            e = find_el(snap, s.get("name"), s.get("id"))
+            if e is None: raise ab.StepFailed(f"element not found: {s}")
+            ab.safety_check({"name": e["name"]})
+            l, t, r_, b = e["rect"]
+            self._lite().execute({"op": "click", "x": (l + r_) // 2, "y": (t + b) // 2})
+            return {"via": "physical", "target": e["name"]}
+
         snap = uia_snapshot(s["title"]); check_stop_ui(snap)
         e = find_el(snap, s.get("name"), s.get("id"))
         if e is None: raise ab.StepFailed(f"element not found: {s}")

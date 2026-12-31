@@ -75,3 +75,34 @@ def test_assets_root_env_override(monkeypatch, tmp_path):
     finally:
         monkeypatch.delenv("DIVE_ASSETS_ROOT", raising=False)
         importlib.reload(bg)
+
+
+def test_bg_click_physical_focuses_then_clicks_center(monkeypatch):
+    snap = {"found": True, "title": "t", "elements": [
+        {"type": "ButtonControl", "name": "더보기", "id": "", "rect": [100, 200, 140, 240]}], "walk_s": 0.0}
+    monkeypatch.setattr(bg, "uia_snapshot", lambda title, timeout=20: snap)
+    monkeypatch.setattr(bg, "check_stop_ui", lambda s: None)
+
+    class Lite:
+        def __init__(self):
+            self.calls = []
+
+        def execute(self, act):
+            self.calls.append(act)
+            return {}
+
+    class Cua:
+        def call(self, *a, **k):
+            raise AssertionError("physical 모드에서는 Cua 를 쓰면 안 된다")
+
+    b = bg.BgBackend.__new__(bg.BgBackend)
+    b.cua, b.pid, b.wid, b.fallbacks = Cua(), None, None, 0
+    lite = Lite()
+    b.lite = lite
+    r = b._bg_click({"title": "t", "name": "더보기", "physical": True, "allow_physical": True})
+    assert r["via"] == "physical" and r["target"] == "더보기"
+    assert lite.calls[0] == {"op": "require_focus", "title": "t"}
+    assert lite.calls[1] == {"op": "click", "x": 120, "y": 220}
+    with pytest.raises(ab.StepFailed):                                           # allow_physical 없으면 거부
+        b._bg_click({"title": "t", "name": "더보기", "physical": True})
+    assert len(lite.calls) == 2
