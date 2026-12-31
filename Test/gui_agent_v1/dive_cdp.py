@@ -160,7 +160,7 @@ def attach_blog_image(page, path):
     btn = fr.locator("button.se-image-toolbar-button")
     if btn.count() == 0:
         return {"ok": False, "reason": "no_photo_button"}
-    with fr.expect_file_chooser() as fc:
+    with page.expect_file_chooser() as fc:
         btn.first.click()
     fc.value.set_files(path)
     page.wait_for_timeout(3000)

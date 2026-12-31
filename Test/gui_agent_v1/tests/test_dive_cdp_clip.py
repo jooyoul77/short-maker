@@ -113,8 +113,6 @@ class Chooser:
 class Frame:
     def __init__(self, log, has_btn=True): self.log, self.has = log, has_btn
 
-    def expect_file_chooser(self): return Chooser(self.log)
-
     def locator(self, sel):
         return Item(on_click=lambda: self.log.append(("click", sel)), n=1 if self.has else 0)
 
@@ -127,6 +125,7 @@ class BlogPage:
         if login: self.url = "https://nid.naver.com/nidlogin.login"
 
     def frame(self, name=None): return Frame(self.log, self.has)
+    def expect_file_chooser(self): return Chooser(self.log)
     def wait_for_timeout(self, ms): pass
 
 
