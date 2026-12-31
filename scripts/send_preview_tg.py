@@ -14,9 +14,32 @@ def to_png(p: Path) -> Path:
         pg.goto(p.resolve().as_uri()); pg.wait_for_timeout(1200); pg.screenshot(path=str(out), full_page=True); br.close()
     return out
 
+def preview_thread(env: dict) -> str:
+    """시안 파일 방: 주열님 승인(2026-12-31, 피클 우체통 합의 id 5)으로 1174(피클↔클로)방 우선, 없으면 검수 미리보기 방."""
+    for key in ("TG_TOPIC_PICKLE_CLAUDE", "TG_TOPIC_PREVIEW"):
+        v = str(env.get(key, "")).strip()
+        if v.isdigit():
+            return v
+    return ""
+
+def mail_summary(cap: str, files: list) -> str:
+    return f"[시안 발송] {cap} | 파일: " + ", ".join(Path(f).name for f in files) + " (1174방 첨부, OK/반려는 주열님 말씀 기준)"
+
+def post_mailbox(cap: str, files: list) -> bool:
+    """우체통에 시안 요약·파일명만 남긴다(상태는 쓰지 않음 — OK/반려는 주열님 글로만). 실패해도 발송은 유지."""
+    import os
+    if os.environ.get("MAILBOX", "1") == "0": return False
+    try:
+        sys.path.insert(0, str(ROOT))
+        from tools import mailbox as mb
+        mb.append({"from": "desktop_claude", "to": "all", "type": "note", "text": mail_summary(cap, files)[:1900]},
+                  path=ROOT / "state" / "mailbox" / "mailbox.jsonl")
+        return True
+    except Exception: return False
+
 def send(cap: str, png: Path):
     mime = "text/html" if png.suffix.lower() == ".html" else "image/png"
-    env = tn._read_env(); tok, chat = tn._creds(); th = str(env.get("TG_TOPIC_PREVIEW", "")).strip()
+    env = tn._read_env(); tok, chat = tn._creds(); th = preview_thread(env)
     f = {"chat_id": chat, "caption": cap}
     if th.isdigit(): f["message_thread_id"] = th
     bd = uuid.uuid4().hex
@@ -30,3 +53,4 @@ if __name__ == "__main__":
     cap = args[0]
     for a in args[1:]:
         p = Path(a); print(a, send(cap, to_png(p) if as_png else p))
+    print("mailbox", post_mailbox(cap, args[1:]))
