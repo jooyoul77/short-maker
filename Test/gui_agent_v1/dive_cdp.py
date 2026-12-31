@@ -96,5 +96,76 @@ def main():
         browser.close()
         pw.stop()
 
+
+def clip_rows(page):
+    rows_loc = page.locator("tbody tr")
+    count = rows_loc.count()
+    result = []
+    statuses = {"초안", "공개", "비공개", "게시중"}
+    for i in range(count):
+        row_loc = rows_loc.nth(i)
+        text = row_loc.inner_text()
+        lines = text.split("\n")
+        title = ""
+        status = "?"
+        for idx, line in enumerate(lines):
+            line_s = line.strip()
+            if line_s.startswith("0:") and len(line_s) <= 8:
+                if idx + 1 < len(lines):
+                    title = lines[idx + 1].strip()
+            if line_s in statuses:
+                status = line_s
+        result.append({"i": i, "title": title, "status": status})
+    return result
+
+
+def delete_draft_clips(page, user_ok=False, limit=50):
+    if not user_ok:
+        return {"deleted": [], "stopped": "need_user_ok"}
+    deleted = []
+    count_loop = 0
+    while count_loop < limit:
+        rows = clip_rows(page)
+        if not rows:
+            return {"deleted": deleted, "stopped": "no_rows"}
+        if rows[0]["status"] != "초안":
+            return {"deleted": deleted, "stopped": "first_not_draft"}
+        
+        page.locator("tbody tr").nth(0).locator("input[type=checkbox]").first.click(force=True)
+        page.wait_for_timeout(600)
+        
+        page.get_by_text("삭제", exact=True).first.click()
+        page.wait_for_timeout(800)
+        
+        if page.locator("text=클립을 삭제할까요").count() == 0:
+            return {"deleted": deleted, "stopped": "select_failed"}
+            
+        page.get_by_text("삭제", exact=True).last.click()
+        page.wait_for_timeout(2500)
+        
+        new_rows = clip_rows(page)
+        if len(new_rows) >= len(rows):
+            return {"deleted": deleted, "stopped": "row_not_removed"}
+            
+        deleted.append(rows[0]["title"])
+        count_loop += 1
+        
+    return {"deleted": deleted, "stopped": "limit"}
+
+
+def attach_blog_image(page, path):
+    if needs_login(page.url):
+        return {"ok": False, "reason": "needs_login"}
+    fr = page.frame(name="mainFrame") or page
+    btn = fr.locator("button.se-image-toolbar-button")
+    if btn.count() == 0:
+        return {"ok": False, "reason": "no_photo_button"}
+    with fr.expect_file_chooser() as fc:
+        btn.first.click()
+    fc.value.set_files(path)
+    page.wait_for_timeout(3000)
+    return {"ok": True, "reason": "ok"}
+
+
 if __name__ == "__main__":
     raise SystemExit(main())
