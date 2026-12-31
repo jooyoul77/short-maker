@@ -114,12 +114,30 @@ def save_state(notified, path=STATE):
         pass
 
 
+def _single_instance(lock_path):
+    """잠금 파일을 연 채로 프로세스가 사는 동안 유지한다(윈도: 같은 파일을 두 번째로 열면 거부). 성공하면 True."""
+    import os
+    try:
+        lock_path = Path(lock_path)
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        if lock_path.exists():
+            lock_path.unlink()                         # 죽은 프로세스가 남긴 잠금이면 지워진다, 살아 있으면 PermissionError
+        fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_RDWR)
+        globals()["_LOCK_FD"] = fd                     # 종료 때까지 열어 둔다
+        return True
+    except OSError:
+        return False
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--interval", type=float, default=5.0)
     parser.add_argument("--wait", type=float, default=30.0)
     parser.add_argument("--once", action="store_true")
     args = parser.parse_args()
+
+    if not args.once and not _single_instance(STATE.with_suffix(".lock")):
+        return                                         # 이미 감시 데몬이 돌고 있다
 
     cred = None
     try:
@@ -143,6 +161,8 @@ def main():
             pending = pending_unanswered(msgs, now=now, wait=args.wait, notified=notified)
             
             for owner_id in pending:
+                if owner_id in load_state(STATE):      # 다른 반복·인스턴스가 방금 알렸으면 건너뜀(같은 알림 2번 방지)
+                    continue
                 text = notice_text(owner_id, args.wait)
                 success = post_notice(text, port=8788, cred=cred)
                 if success:

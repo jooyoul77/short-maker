@@ -231,7 +231,7 @@ def flush_pickle() -> dict | None:
         fid = res.get("failed_id")
         if fid and _FLUSH_WARNED[0] != fid:
             _FLUSH_WARNED[0] = fid
-            tn.send_text(f"⚠️ 피클 창 전달 실패(우체통 id {fid}, 3회 재시도). 창을 확인해 주세요. 글은 저장돼 있어 창이 살아나면 자동으로 다시 넣습니다.",
+            tn.send_text(f"⚠️ 피클 창에 입력이 안 됩니다(우체통 id {fid}, 3회 재시도). 피클이 답변 생성 중이면 끝나는 대로 자동으로 다시 넣고, 창이 없으면 창을 확인해 주세요.",
                          thread_id=tr_thread_for_1174())
         return res
     except Exception:  # noqa: BLE001
@@ -455,7 +455,7 @@ def run_forever() -> int:
             poll_once(tok, owner)
             conflicts = 0
             notify_new_orders()
-            if time.time() - _LAST_PERIODIC[0] >= 30:     # 재기동·실패 뒤 못 넣은 주열님 글을 주기적으로 다시 시도
+            if time.time() - _LAST_PERIODIC[0] >= 10:     # 재기동·실패 뒤 못 넣은 주열님 글을 10초마다 다시 시도(대기 글이 없으면 창을 건드리지 않는다)
                 _LAST_PERIODIC[0] = time.time()
                 flush_pickle_async()
             if should_self_restart(LOADED_HASH, bv.code_hash()):  # 유휴(poll 직후) 자가 재기동

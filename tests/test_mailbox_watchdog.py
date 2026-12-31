@@ -43,3 +43,13 @@ def test_already_notified_is_skipped_and_custom_wait():
 def test_notice_text_is_plain_and_has_id():
     s = wd.notice_text(7, 30)
     assert "7" in s and "30" in s and len(s) <= 200
+
+
+def test_single_instance_lock_blocks_second_and_releases_after_close(tmp_path):
+    import os
+    lock = tmp_path / "wd.lock"
+    assert wd._single_instance(lock) is True
+    assert wd._single_instance(lock) is False                       # 같은 잠금을 두 번째로 잡을 수 없다(두 데몬 → 알림 2번 방지)
+    os.close(wd._LOCK_FD)
+    assert wd._single_instance(lock) is True                        # 닫히면(프로세스 종료) 다시 잡을 수 있다
+    os.close(wd._LOCK_FD)
