@@ -177,14 +177,22 @@ class BgBackend(ab.ActionBackend):
         if s.get("physical"):
             if not fallback_allowed(s, os.environ):
                 raise ab.StepFailed("physical click disabled (allow_physical=true 필요)")
+            self._lite().execute({"op": "focus", "title": s["title"]})
+            time.sleep(0.8)
             self._lite().execute({"op": "require_focus", "title": s["title"]})
-            snap = uia_snapshot(s["title"]); check_stop_ui(snap)
-            e = find_el(snap, s.get("name"), s.get("id"))
-            if e is None: raise ab.StepFailed(f"element not found: {s}")
-            ab.safety_check({"name": e["name"]})
-            l, t, r_, b = e["rect"]
+            snap1 = uia_snapshot(s["title"]); check_stop_ui(snap1)
+            e1 = find_el(snap1, s.get("name"), s.get("id"))
+            if e1 is None: raise ab.StepFailed(f"element not found: {s}")
+            rect1 = e1["rect"]
+            time.sleep(0.3)
+            snap2 = uia_snapshot(s["title"]); check_stop_ui(snap2)
+            e2 = find_el(snap2, s.get("name"), s.get("id"))
+            if e2 is None or e2["rect"] != rect1: raise ab.StepFailed("target moving or missing")
+            ab.safety_check({"name": e2["name"]})
+            l, t, r_, b = e2["rect"]
             self._lite().execute({"op": "click", "x": (l + r_) // 2, "y": (t + b) // 2})
-            return {"via": "physical", "target": e["name"]}
+            time.sleep(0.5)
+            return {"via": "physical", "target": e2["name"]}
 
         snap = uia_snapshot(s["title"]); check_stop_ui(snap)
         e = find_el(snap, s.get("name"), s.get("id"))

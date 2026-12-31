@@ -101,8 +101,35 @@ def test_bg_click_physical_focuses_then_clicks_center(monkeypatch):
     b.lite = lite
     r = b._bg_click({"title": "t", "name": "더보기", "physical": True, "allow_physical": True})
     assert r["via"] == "physical" and r["target"] == "더보기"
-    assert lite.calls[0] == {"op": "require_focus", "title": "t"}
-    assert lite.calls[1] == {"op": "click", "x": 120, "y": 220}
+    assert lite.calls[0] == {"op": "focus", "title": "t"}
+    assert lite.calls[1] == {"op": "require_focus", "title": "t"}
+    assert lite.calls[2] == {"op": "click", "x": 120, "y": 220}
     with pytest.raises(ab.StepFailed):                                           # allow_physical 없으면 거부
         b._bg_click({"title": "t", "name": "더보기", "physical": True})
-    assert len(lite.calls) == 2
+    assert len(lite.calls) == 3
+
+
+def test_bg_click_physical_aborts_when_element_moves(monkeypatch):
+    """클릭 직전 두 번 읽은 좌표가 다르면(창이 움직이는 중) 클릭하지 않는다."""
+    monkeypatch.setattr(bg.time, "sleep", lambda s: None)
+    monkeypatch.setattr(bg, "check_stop_ui", lambda s: None)
+    rects = iter([[100, 200, 140, 240], [100, 260, 140, 300]] + [[100, 300, 140, 340]] * 10)
+
+    def snap(title, timeout=20):
+        return {"found": True, "title": "t", "walk_s": 0.0, "elements": [
+            {"type": "ButtonControl", "name": "더보기", "id": "", "rect": next(rects)}]}
+    monkeypatch.setattr(bg, "uia_snapshot", snap)
+
+    class Lite:
+        def __init__(self):
+            self.calls = []
+
+        def execute(self, act):
+            self.calls.append(act)
+            return {}
+    b = bg.BgBackend.__new__(bg.BgBackend)
+    b.cua, b.pid, b.wid, b.fallbacks = None, None, None, 0
+    b.lite = Lite()
+    with pytest.raises(ab.StepFailed):
+        b._bg_click({"title": "t", "name": "더보기", "physical": True, "allow_physical": True})
+    assert not any(c.get("op") == "click" for c in b.lite.calls)
