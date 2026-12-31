@@ -31,7 +31,9 @@ SECTION_HINT = {
 SAFE_FIXES = (("을 통해", "으로"), ("를 통해", "로"), ("다양한", "여러"), ("측면에서", "면에서"),
               # 내부 작업 단계 이름이 본문에 새는 것(gates.LEAK_PHRASES)도 같은 방식으로 교체. 긴 문구를 먼저
               ("키워드·주제 선정", "주제 고르기"), ("키워드 선정", "주제 고르기"), ("주제 선정", "주제 고르기"),
-              ("자료 수집", "자료 확인"), ("수집한 자료", "확인한 자료"), ("수집된 자료", "확인된 자료"))
+              ("자료 수집", "자료 확인"), ("수집한 자료", "확인한 자료"), ("수집된 자료", "확인된 자료"),
+              # 늘 틀린 맞춤법(실측: "도움이 되요")
+              ("되요", "돼요"), ("됬", "됐"), ("몇일", "며칠"))
 # shortcut: 을/를 앞 받침 구분 없이 고정 치환(예: 서울을 통해→서울으로), 조사 보정이 필요해지면 확장
 
 
@@ -67,6 +69,10 @@ def _ask(gen, prompt: str, check, log=None):
     err, p = "", prompt
     for n in range(RETRY + 1):
         t0 = time.monotonic()
+        try:
+            check.attempt = n      # 몇 번째 시도인지(0부터). JSON 이 깨진 시도는 check 가 안 불려서 check 호출 횟수로는 셀 수 없다
+        except AttributeError:
+            pass
         r = gen(p, config={"temperature": 0.4, "maxOutputTokens": 2048})
         CALL_SECS.append(round(time.monotonic() - t0, 1))      # 느린 구간 찾기용(호출 1번당 초). run.py 가 요약을 로그에 남긴다
         d = _obj(r.get("text") if isinstance(r, dict) else r)
@@ -187,7 +193,7 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
             if len(ps) < 3:
                 return f"paragraphs 는 3문단 이상(지금 {len(ps)})"
             n = _chars(ps)
-            if n < smin and not (tries[h] > RETRY and n >= smin // 2):   # 마지막 시도에서 절반 이상이면 받아들이고 합계로 판정
+            if n < smin and not (getattr(ck, "attempt", 0) >= RETRY and n >= smin // 2):   # 마지막 시도에서 절반 이상이면 받아들이고 합계로 판정
                 return f"이 칸 본문 {n}자 — {smin}자 이상으로 보강"
             if n > smax * 2:        # 터무니없이 긴 칸만 재요청. 나머지 초과는 조립 단계에서 코드가 문장 단위로 덜어낸다
                 return f"이 칸 본문 {n}자 — {smax}자 이하로 줄여 핵심만"
@@ -195,13 +201,17 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
             d["paragraphs"] = ps
             bad = [w for w in BANNED if any(w in p for p in ps)]
             return f"금지어 {bad[0]!r} 를 `~로`·`~덕분에`·`~줍니다` 같은 구어체로" if bad else None
+        hint = SECTION_HINT[h]
+        if h == "키워드·주제 선정" and os.environ.get("BLOG_HOOK_FIRST") == "1":      # 실험: 서론은 궁금해서 읽게 만든다
+            hint = ("첫 문장은 facts 속 구체 숫자·사건 하나, 또는 독자가 바로 궁금해할 질문으로 시작한다(정의·일반론으로 시작 금지). "
+                    "다음 문단에서 이 글이 답해 줄 것을 한 줄로 약속한다")
         persp = SECTION_PERSPECTIVE.get(h)
         cmd_focus = ""
         if h in ("자료 수집", "특장점") and "[관점: 명령어·예제]" in facts_text:
             persp = "명령어·예제"
             cmd_focus = "독자가 그대로 따라 할 명령어·설정 이름은 facts 에 나온 것만 `백틱`으로 한두 개 넣는다(없는 명령어는 지어내지 않는다).\n"
         focus = f"이 칸은 facts 의 `[관점: {persp}]` 덩어리 내용을 중심으로 쓰고 다른 칸과 같은 근거를 되풀이하지 않는다.\n" if persp and f"[관점: {persp}]" in facts_text else ""
-        prompt = (base + f"글 제목: {meta['title']}\n지금 쓸 칸: `## {h}` — {SECTION_HINT[h]}.\n" + focus + cmd_focus +
+        prompt = (base + f"글 제목: {meta['title']}\n지금 쓸 칸: `## {h}` — {hint}.\n" + focus + cmd_focus +
                   f"{smin}~{smax}자(공백 포함), 문단 3개 이상, `~해요` 구어체. 앞 칸 요지: {prior or '(첫 칸)'}\n핵심 키워드 `{keyword}` 는 이 칸에 2회 이하(대명사·동의어로 바꿔 쓴다). facts 에 없는 숫자는 쓰지 않는다.\n"
                   '출력: {"paragraphs":["문단1","문단2","문단3"]} JSON 하나만. 소제목·표·불릿 기호는 넣지 않는다.')
         cks[h], prompts[h] = ck, prompt

@@ -21,5 +21,10 @@ def test_num_grounded_ratio():
 
 def test_score_has_all_keys():
     s = lab_score.score(TEXT, FACTS)
-    assert set(s) == {"chars", "dup", "actions", "grounded"}
+    assert set(s) == {"chars", "dup", "actions", "grounded", "hook"}
     assert s["chars"] > 0 and isinstance(s["dup"], int)
+
+
+def test_hook_ok():
+    assert lab_score.hook_ok("## 서론\n\n서버 99대가 멈추면 어떻게 될까요? 설명이 이어져요.") == 1
+    assert lab_score.hook_ok("## 서론\n\n백업은 중요한 작업이에요. 그래서 합니다.") == 0

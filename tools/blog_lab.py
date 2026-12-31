@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "output" / "lab"
 KEYWORDS = ["Bareos 백업", "리눅스 백업 자동화", "rsync 오류 해결"]
-OFF = {"BLOG_FACTS_PERSPECTIVES": "0", "BLOG_SECTION_DEDUP": "0", "BLOG_POLISH": "0", "BLOG_SECTION_PAR": "3", "BLOG_FACTS_CMDS": "0", "BLOG_POLISH_GEN": ""}
+OFF = {"BLOG_FACTS_PERSPECTIVES": "0", "BLOG_SECTION_DEDUP": "0", "BLOG_POLISH": "0", "BLOG_SECTION_PAR": "3", "BLOG_FACTS_CMDS": "0", "BLOG_POLISH_GEN": "", "BLOG_HOOK_FIRST": "0"}
 VARIANTS: dict[str, dict] = {
     "base": dict(OFF),                                                    # 어제 아침 수준(관점조사·반복재작성·윤문 없음)
     "current": {**OFF, "BLOG_FACTS_PERSPECTIVES": "1", "BLOG_SECTION_DEDUP": "1"},   # 지금 운영 기본
@@ -24,6 +24,7 @@ VARIANTS: dict[str, dict] = {
 }
 _CUR = VARIANTS["current"]
 VARIANTS["cmds"] = {**_CUR, "BLOG_FACTS_CMDS": "1"}                                    # 명령어·예제 근거 관점 추가
+VARIANTS["hook"] = {**_CUR, "BLOG_FACTS_CMDS": "1", "BLOG_HOOK_FIRST": "1"}                # 서론을 숫자·질문으로 시작
 VARIANTS["claude"] = {**_CUR, "BLOG_POLISH": "1", "BLOG_POLISH_GEN": "claude"}          # 클로드로 마무리 윤문
 VARIANTS["cmds_claude"] = {**_CUR, "BLOG_FACTS_CMDS": "1", "BLOG_POLISH": "1", "BLOG_POLISH_GEN": "claude"}
 
@@ -73,12 +74,12 @@ def _spawn(variant: str, keyword: str) -> dict:
 
 
 def table(rows: list[dict]) -> str:
-    out = ["| 조합 | 키워드 | 통과 | 글자 | 반복문장 | 구체행동 | 근거숫자% | 초 | 비고 |", "|---|---|---|---|---|---|---|---|---|"]
+    out = ["| 조합 | 키워드 | 통과 | 글자 | 반복문장 | 구체행동 | 근거숫자% | 훅 | 초 | 비고 |", "|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         if r.get("ok"):
-            out.append(f"| {r['variant']} | {r['keyword']} | O | {r['chars']} | {r['dup']} | {r['actions']} | {round(r['grounded'] * 100)} | {r['sec']} | {r.get('polish', '')} |")
+            out.append(f"| {r['variant']} | {r['keyword']} | O | {r['chars']} | {r['dup']} | {r['actions']} | {round(r['grounded'] * 100)} | {r.get('hook', '-')} | {r['sec']} | {r.get('polish', '')} |")
         else:
-            out.append(f"| {r['variant']} | {r['keyword']} | X | - | - | - | - | {r['sec']} | {r.get('why', '')} |")
+            out.append(f"| {r['variant']} | {r['keyword']} | X | - | - | - | - | - | {r['sec']} | {r.get('why', '')} |")
     return "\n".join(out)
 
 

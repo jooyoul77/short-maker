@@ -73,8 +73,17 @@ def dup_count(text: str) -> int:
         
     return total_dup_sentences
 
+def hook_ok(text: str) -> int:
+    """첫 `## ` 칸의 첫 문장이 숫자나 질문을 담으면 1(궁금해서 읽게 만드는 서론의 대용 지표)."""
+    parts = text.split("## ")
+    body = "\n".join(parts[1].splitlines()[1:]).strip() if len(parts) > 1 else text.strip()
+    first = re.split(r"(?<=[.!?])\s+", body, maxsplit=1)[0] if body else ""
+    return int(bool(re.search(r"\d|\?", first)))
+
+
 def score(text: str, facts_text: str) -> dict:
     return {
+        "hook": hook_ok(text),
         "chars": len(text),
         "dup": dup_count(text),
         "actions": action_count(text),

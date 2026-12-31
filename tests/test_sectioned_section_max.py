@@ -217,3 +217,24 @@ def test_par_one_is_sequential(monkeypatch):
         return {"text": json.dumps({"paragraphs": ["가" * 110, "나" * 110, "다" * 110]})}
     assert sectioned.build(gen, "sys", "facts", "키워드") is not None
     assert seen[0] is True and seen[1] is False
+
+
+def test_safe_fixes_correct_common_misspellings():
+    assert sectioned.apply_safe_fixes("도움이 되요. 완료됬어요. 몇일 걸려요.") == "도움이 돼요. 완료됐어요. 며칠 걸려요."
+
+
+def test_last_attempt_accepts_half_size_section_even_when_earlier_attempts_were_broken_json():
+    state = {"n": 0}
+
+    def gen(prompt, config=None):
+        if "글 전체 메타만" in prompt:
+            return {"text": json.dumps(META)}
+        if "비교표만" in prompt:
+            return {"text": json.dumps(TABLE)}
+        if "지금 쓸 칸: `## 특장점`" in prompt:
+            state["n"] += 1
+            if state["n"] <= 2:
+                return {"text": "죄송합니다 JSON 이 아니에요"}          # 앞선 2번은 JSON 깨짐 → check 가 안 불린다
+            return {"text": json.dumps({"paragraphs": ["가" * 70, "나" * 70, "다" * 70]})}      # 마지막 시도: 210자(절반 이상)
+        return {"text": json.dumps({"paragraphs": ["가" * 110, "나" * 110, "다" * 110]})}
+    assert sectioned.build(gen, "sys", "facts", "키워드") is not None
