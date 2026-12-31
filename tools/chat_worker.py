@@ -160,7 +160,7 @@ def _default_handoff(prompt):
 
 def _default_read():
     from tools import mailbox as mb
-    return mb.read_since(0)
+    return mb.read_since(0, limit=10 ** 6)     # 기본 한도(50건)면 새 글을 못 본다
 
 
 def main():

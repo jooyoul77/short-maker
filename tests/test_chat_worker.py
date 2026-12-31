@@ -87,3 +87,11 @@ def test_cursor_starts_at_last_id_when_missing(tmp_path):
     ok = cw.run_once(lambda: [_m(9, "pickle", "worker_claude", "옛 글")], lambda p: "r", posted.append, cur)
     assert ok is False and posted == []                       # 옛 글에 답 폭탄 금지
     assert json.loads(cur.read_text(encoding="utf-8"))["cursor"] == 9
+
+
+def test_default_read_reads_all_messages_not_just_first_50(monkeypatch):
+    from tools import mailbox as mb
+    seen = {}
+    monkeypatch.setattr(mb, "read_since", lambda last, **kw: seen.update(kw) or [])
+    cw._default_read()
+    assert seen.get("limit", 50) > 50                      # 한도 50 이면 id 51 이후 새 글을 영영 못 본다
