@@ -1,0 +1,10 @@
+# route: claude
+# lane: side
+# title: resend_latest_sian_1174_20261231
+
+[시안 파일 재전송 요청 — 코드 수정·외부 업로드 없음]
+주열님이 1174방에서 시안을 만든 마지막 파일을 다시 전송해 달라고 요청하셨습니다.
+1) D:\shorts_preview\ 아래에서 가장 최근 수정된 경제쇼츠 시안 폴더(예: econ_sian_20261231_cuba_chip_v5 또는 더 최신 폴더)를 찾아 contact_sheet 이미지와 대표 HTML 시안 파일을 확인하세요.
+2) 기존 텔레그램 발송 스크립트(TG_TOPIC_PICKLE_CLAUDE=1174 대상)를 이용해 그 contact_sheet 이미지(가능하면 HTML 파일도)를 1174방에 다시 전송해 주세요.
+3) 전송이 끝나면 공용 우체통(POST /msg, from="worker_claude", to="all", type="status")에 실제 보낸 파일 경로, 수정 시각, 성공 여부를 한 줄로 남겨 주세요.
+주의: 렌더나 외부 업로드는 절대 하지 마세요.
