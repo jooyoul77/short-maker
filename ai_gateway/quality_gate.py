@@ -1125,6 +1125,38 @@ def _speech_onset(media, a: float, b: float, sub_start: float, hop_sec: float = 
         return None
 
 
+_WAIVABLE = {"mispronounced"}     # 음성 인식기(STT)가 잘못 들은 발음 불일치만. 숫자 불일치·자막 숫자 오류는 절대 면제하지 않는다.
+
+
+def _apply_owner_listen_waiver(error_cuts: list[dict], video) -> tuple[list[dict], list[dict]]:
+    """주열님이 귀로 확인했다고 기록한 컷의 '발음 불일치(mispronounced)' 사유만 뺀다(승인 2026-12-31).
+    영상 옆 `<영상이름>.owner_listen.json` = {"owner": "...", "confirmed_at": "...", "cuts": [2, 8], "note": "..."}.
+    파일이 없거나 깨졌으면 아무것도 면제하지 않는다. 면제 내역은 리포트(owner_waived)에 남는다."""
+    try:
+        wp = Path(str(video)).with_suffix(".owner_listen.json")
+        if not wp.is_file():
+            return error_cuts, []
+        w = json.loads(wp.read_text(encoding="utf-8-sig"))
+        cuts = {int(c) for c in w.get("cuts", [])}
+        if not (w.get("owner") and w.get("confirmed_at") and cuts):
+            return error_cuts, []
+    except Exception:  # noqa: BLE001 — 읽기 실패는 면제 없음
+        return error_cuts, []
+    kept: list[dict] = []
+    waived: list[dict] = []
+    for c in error_cuts:
+        if c.get("cut") not in cuts:
+            kept.append(c)
+            continue
+        rs = [r for r in c.get("reasons", []) if (r.get("type") if isinstance(r, dict) else r) not in _WAIVABLE]
+        if len(rs) != len(c.get("reasons", [])):
+            waived.append({"cut": c.get("cut"), "owner": w["owner"], "confirmed_at": w["confirmed_at"]})
+        if rs:
+            kept.append({**c, "reasons": rs})
+    return kept, waived
+
+
+
 def audit_cuts(script: str, words: list[dict], subtitles: list[dict] | None = None,
                stats: list[dict] | None = None, media=None) -> list[dict]:
     """컷마다 ① 숫자(대본·자막·STT) ② 뭉개짐·오발음 ③ 자막-음성 타이밍 검사 → 문제 컷 목록.
@@ -1530,6 +1562,7 @@ def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_
                     miss_rate = 0.0
         except Exception:  # noqa: BLE001 — 2차 판정 실패는 1차 결과를 유지
             pass
+    error_cuts, owner_waived = _apply_owner_listen_waiver(error_cuts, video)
     suspects = None
     if os.environ.get("SHORTS_STT_SUSPECTS", "1").strip() != "0":     # #296: 환각 의심 분류(임계값 불변, ① 만 재분류)
         from ai_gateway import stt_suspects
@@ -1544,7 +1577,7 @@ def audio_stt_audit(video, script: str, transcribe=None, min_ratio: float = STT_
             "subtitles_checked": bool(subtitles), "error_cuts": error_cuts,
             "silence_adjusted": [{"cut": x["cut"], "voice_start_raw": x["voice_start_raw"],
                                   "voice_start": x["voice_start"]} for x in stats if "voice_start_raw" in x],
-            "failed_cuts": failed_cut_list(error_cuts, stats),
+            "failed_cuts": failed_cut_list(error_cuts, stats), "owner_waived": owner_waived,
             "min_cut_similarity": worst["similarity"] if worst else None, "min_cut": worst["cut"] if worst else None,
             "min_cut_threshold": vm.CUT_CER_MAX,
             "min_cut_cer": max((x["cer"] for x in stats), default=None),
