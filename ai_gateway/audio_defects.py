@@ -129,6 +129,33 @@ def tail_fragments(x: np.ndarray, sr: int) -> list[dict]:
     return out
 
 
+CUTOFF_REL_DB = 20.0      # (rel 하한 = -(이 값+12)dB) 마지막 소리 프레임이 발화 상위 대비 이보다 크면서
+CUTOFF_DROP_DB = 20.0     # 바로 다음 5ms 프레임에서 이만큼 급락하면 말끝 잘림
+CUTOFF_MIN_SIL = 0.02     # 소리 판정 하한 RMS(≈-34dBFS 가 아니라 -94dB 근처 잔향은 무시)
+
+
+def tail_cutoff(x: np.ndarray, sr: int) -> dict | None:
+    """문장 끝 음절이 잘렸는지(tail energy) 검사. 마지막 소리 프레임(>-90dB)의 레벨이
+    발화 상위(95퍼센타일) 대비 CUTOFF_REL_DB 이내면 어미가 줄어들지 못하고 끊긴 것(예: '내렸' 에서 끊김)."""
+    h = int(sr * 0.005)
+    n = len(x) // h
+    if n < 40:
+        return None
+    r = np.sqrt((x[: n * h].reshape(n, h) ** 2).mean(1)) + 1e-9
+    d = 20 * np.log10(r)
+    act = np.where(d > -60.0)[0]
+    if not len(act):
+        return None
+    last = int(act[-1])
+    if last >= n - 2:          # 파일 끝까지 소리가 이어짐(뒤 무음 없음)은 다른 검사(abrupt_cuts)가 본다
+        return None
+    drop = float(d[last] - d[last + 1])
+    rel = float(d[last] - np.percentile(d, 95))
+    if drop >= CUTOFF_DROP_DB and rel > -CUTOFF_REL_DB - 12:
+        return {"t": round((last + 1) * 0.005, 3), "level_db": round(float(d[last]), 1), "rel_db": round(rel, 1), "drop_db": round(drop, 1)}
+    return None
+
+
 def abrupt_cuts(x: np.ndarray, sr: int) -> list[dict]:
     """디지털 무음(0.15초+) 직전 소리가 아직 큰 채로 끊기는 곳(페이드 없는 절단) 검출."""
     need, h = int(ZERO_MIN_SEC * sr), int(sr * FRAG_HOP)
@@ -275,6 +302,10 @@ def audit_wav(path, bounds: list[float] | None = None, check_true_peak: bool = F
     if ab:
         info["abrupt_cuts"] = ab
         issues.append("페이드 없이 딱 끊김 " + ", ".join(f"{a['t']:.1f}s" for a in ab[:6]))
+    tc = tail_cutoff(x, sr)
+    if tc:
+        info["tail_cutoff"] = tc
+        issues.append(f"말끝 음절 잘림 의심 {tc['t']:.2f}s (끝 레벨 상위 대비 {tc['rel_db']}dB, 급락 {tc['drop_db']}dB)")
     sp = tail_spike_issues(x, sr, cut_ends)
     if sp:
         info["tail_spikes"] = sp

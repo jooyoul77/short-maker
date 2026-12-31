@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 1174
+# resume_session: pickle_claude
+# title: [우체통 owner] 양 도구가 거의 실시간으로 대화를 정상적으로 하기 
+
+[우체통 owner] 양 도구가 거의 실시간으로 대화를 정상적으로 하기 위함 입니다. 재기동을하거나.. 이럴때 데이터는 읽지 않고 처리를 안합니다. 클로, 피클모두 해당하는 구조 이니.. 이것을 원활하게 는것을 도입해서 처리해주세요
