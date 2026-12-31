@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 1174
+# resume_session: pickle_claude
+# title: [우체통 owner] 어디를 승인하면 됩니까?
+
+[우체통 owner] 어디를 승인하면 됩니까?
