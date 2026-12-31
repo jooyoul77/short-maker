@@ -116,6 +116,8 @@ _CHILD_CODE = ("import sys,threading,os;sys.path.insert(0,sys.argv[1])\n"
 def _child_type(line: str) -> bool:
     """worker [DONE] 와 동일: 매번 새 자식 프로세스에서 _cua_type 실행(상주 브리지 안 호출은 창에 안 들어감)."""
     import subprocess
+    if os.environ.get("PICKLE_WINDOW_TYPE", "0") != "1":
+        return True   # 주열님 지시 2026-12-31: 피클 창 자동 입력 끔(포커스 빼앗김·콘솔 깜빡임). 피클은 우체통으로 받는다. 되살리려면 PICKLE_WINDOW_TYPE=1
     rc = subprocess.run([sys.executable, "-c", _CHILD_CODE, str(ROOT / "tools"), line, str(ROOT / "output" / "worker" / "worker.log")],
                         env={**os.environ, "WORKER_PICKLE_CHILD": "1"}, cwd=str(ROOT),
                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
