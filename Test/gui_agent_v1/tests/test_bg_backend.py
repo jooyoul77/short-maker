@@ -133,3 +133,30 @@ def test_bg_click_physical_aborts_when_element_moves(monkeypatch):
     with pytest.raises(ab.StepFailed):
         b._bg_click({"title": "t", "name": "더보기", "physical": True, "allow_physical": True})
     assert not any(c.get("op") == "click" for c in b.lite.calls)
+
+
+def test_click_point_offsets_tiny_rects():
+    import dive_ext as dx
+    assert dx.click_point([100, 200, 140, 240]) == (120, 220)
+    assert dx.click_point([399, 686, 400, 687]) == (403, 690)             # 1x1 점 좌표는 안쪽으로 4px
+
+
+def test_bg_click_physical_uses_click_point_for_tiny_checkbox(monkeypatch):
+    monkeypatch.setattr(bg.time, "sleep", lambda s: None)
+    monkeypatch.setattr(bg, "check_stop_ui", lambda s: None)
+    snap = {"found": True, "title": "t", "walk_s": 0.0, "elements": [
+        {"type": "CheckBoxControl", "name": "항목 선택", "id": "", "rect": [399, 686, 400, 687]}]}
+    monkeypatch.setattr(bg, "uia_snapshot", lambda title, timeout=20: snap)
+
+    class Lite:
+        def __init__(self):
+            self.calls = []
+
+        def execute(self, act):
+            self.calls.append(act)
+            return {}
+    b = bg.BgBackend.__new__(bg.BgBackend)
+    b.cua, b.pid, b.wid, b.fallbacks = None, None, None, 0
+    b.lite = Lite()
+    b._bg_click({"title": "t", "name": "항목 선택", "physical": True, "allow_physical": True})
+    assert b.lite.calls[-1] == {"op": "click", "x": 403, "y": 690}

@@ -4,7 +4,7 @@ from __future__ import annotations
 import ctypes, json, subprocess, tempfile, time, os
 from pathlib import Path
 import action_backend as ab
-from dive_ext import fallback_allowed, title_matches
+from dive_ext import click_point, fallback_allowed, title_matches
 
 GUI = ab.assets_root() / "gui_engines"
 CUA_EXE = next((GUI / "cua" / "bin").glob("*/cua-driver.exe"), None)
@@ -189,8 +189,8 @@ class BgBackend(ab.ActionBackend):
             e2 = find_el(snap2, s.get("name"), s.get("id"))
             if e2 is None or e2["rect"] != rect1: raise ab.StepFailed("target moving or missing")
             ab.safety_check({"name": e2["name"]})
-            l, t, r_, b = e2["rect"]
-            self._lite().execute({"op": "click", "x": (l + r_) // 2, "y": (t + b) // 2})
+            x, y = click_point(e2["rect"])
+            self._lite().execute({"op": "click", "x": x, "y": y})
             time.sleep(0.5)
             return {"via": "physical", "target": e2["name"]}
 

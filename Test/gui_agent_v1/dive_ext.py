@@ -139,3 +139,10 @@ def title_matches(title: str, query: str) -> bool:
     if not has_valid_alt:
         return False
     return False
+
+
+def click_point(rect):
+    l, t, r, b = rect
+    if (r - l) <= 2:
+        return ((l + r) // 2 + 4, (t + b) // 2 + 4)
+    return ((l + r) // 2, (t + b) // 2)
