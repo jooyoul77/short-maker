@@ -25,6 +25,7 @@ VARIANTS: dict[str, dict] = {
 _CUR = VARIANTS["current"]
 VARIANTS["cmds"] = {**_CUR, "BLOG_FACTS_CMDS": "1"}                                    # 명령어·예제 근거 관점 추가
 VARIANTS["hook"] = {**_CUR, "BLOG_FACTS_CMDS": "1", "BLOG_HOOK_FIRST": "1"}                # 서론을 숫자·질문으로 시작
+VARIANTS["verify"] = {**_CUR, "BLOG_FACTS_CMDS": "1", "BLOG_VERIFY": "1"}                    # 근거 밖 숫자 문장만 고치는 검증
 VARIANTS["claude"] = {**_CUR, "BLOG_POLISH": "1", "BLOG_POLISH_GEN": "claude"}          # 클로드로 마무리 윤문
 VARIANTS["cmds_claude"] = {**_CUR, "BLOG_FACTS_CMDS": "1", "BLOG_POLISH": "1", "BLOG_POLISH_GEN": "claude"}
 

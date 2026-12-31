@@ -253,6 +253,10 @@ def make_draft(*args, **kwargs) -> dict:
         from . import polish        # 개선안 C(기본 꺼짐): 통과한 초안을 한 번 더 다듬는다. 거절되면 원본 유지
         res["draft"], why = polish.polish(kwargs["gen"], res["draft"], facts_text(args[2]))
         res["warnings"] = list(res.get("warnings") or []) + [f"polish:{why}"]
+    if os.environ.get("BLOG_VERIFY") == "1" and res.get("status") == "ok" and res.get("draft") and len(args) >= 3 and kwargs.get("gen"):
+        from . import verify        # 개선안 D(기본 꺼짐): 근거 밖 숫자 문장만 고친다. 고칠 게 없으면 LLM 호출 0
+        res["draft"], why = verify.verify(kwargs["gen"], res["draft"], facts_text(args[2]))
+        res["warnings"] = list(res.get("warnings") or []) + [f"verify:{why}"]
     return res
 
 
