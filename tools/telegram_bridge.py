@@ -194,10 +194,24 @@ def _three(text: str, reply, save) -> str:
     return "three_word"
 
 
+def log_owner_to_mailbox(text: str) -> bool:
+    """1174방에서 주열님이 쓴 글을 공용 우체통에 owner 로 남긴다(피클·워커 클로가 같은 맥락을 잇도록). 실패해도 대화는 계속.
+    shortcut: pytest 중에는 건너뜀(실제 우체통 오염 방지), 업그레이드 시점은 테스트 전용 경로 주입이 필요해질 때."""
+    if os.environ.get("MAILBOX", "1") == "0" or "PYTEST_CURRENT_TEST" in os.environ:
+        return False
+    try:
+        from tools import mailbox as _mb
+        _mb.append({"from": "owner", "to": "all", "type": "note", "text": text[:2000]},
+                   path=ROOT / "state" / "mailbox" / "mailbox.jsonl")
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.status_text,
                  users: set | None = None, tmap: dict | None = None, pickle=tr.write_pickle,
                  update_id: int | None = None, direct=pd.send, warroom=tw.start, muse=tm.start,
-                 direct_save=save_direct_task) -> str:
+                 direct_save=save_direct_task, mailbox_log=log_owner_to_mailbox) -> str:
     """그룹 토픽 답장 1건. 'ignored'|'status'|'saved'|'dryrun'|'error'. publish 방은 메모만(승인 없음)."""
     users = tr.owner_users(tn._read_env() | dict(os.environ)) if users is None else users
     if not tr.is_allowed(msg, owner_chat, users):
@@ -219,6 +233,7 @@ def handle_topic(msg: dict, owner_chat: str, reply, save=save_order, status=ts.s
             _sess.clear()
             reply(f"{_sess.TAG} 🧹 새 세션으로 시작합니다")
             return "claude_direct"
+        mailbox_log(text)   # 주열님 글만 여기까지 온다(is_allowed 통과) — 우체통에 owner 로 기록
         if not m:
             if update_id is not None:
                 direct("pickle_claude", text, int(update_id))
