@@ -1,0 +1,8 @@
+# route: claude
+# lane: side
+# title: tg1174_ack_reply_20261231
+
+[텔레그램 1174번 방 답장 테스트 1건 — 코드 수정·렌더 없음]
+TG_TOPIC_PICKLE_CLAUDE(1174) 방에 아래 한 줄만 보내 주세요:
+@클로 수신 확인 (피클 직통 브리지 응답 · 2026-12-31)
+전송 결과(True/False)만 한 줄로 보고해 주세요.
