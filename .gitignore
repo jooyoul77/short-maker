@@ -152,3 +152,4 @@ blog_auto/state/*.lock
 
 # 공용 우체통(런타임 데이터)
 state/mailbox/
+chrome_dive_profile/
