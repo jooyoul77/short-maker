@@ -42976,44 +42976,55 @@
     "qk_dbc17c0767684b80": {
       "name": "claude_task_auto_diag_naver_clip_delete_3283203_exp2del.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:33840:2026-12-31T19:01:43",
-        "pid": 33840,
-        "acquired_at": "2026-12-31 21:36:42",
-        "expires_at": "2026-12-31 21:48:35",
-        "renewed_at": "2026-12-31 21:38:35"
-      },
+      "lease": null,
       "created_at": "2026-12-31 21:36:42",
-      "updated_at": "2026-12-31 21:36:42",
+      "updated_at": "2026-12-31 21:39:51",
       "pending_since": "2026-12-31 21:36:42",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 187,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261231-213643_claude_task_auto_diag_naver_clip_delete_3283203_exp2del_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "naver_blog_delete_report.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-31 21:39:51"
+      },
       "source": "github",
       "archived_at": null
     },
     "qk_1bb7eef6a6ef44ca": {
       "name": "claude_task_auto_diag_blogger_delete_test_20261229_3_e2e_01972610385_cln1.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:33840:2026-12-31T19:01:43",
-        "pid": 33840,
-        "acquired_at": "2026-12-31 21:38:33",
-        "expires_at": "2026-12-31 21:48:35",
-        "renewed_at": "2026-12-31 21:38:35"
-      },
+      "lease": null,
       "created_at": "2026-12-31 21:38:33",
-      "updated_at": "2026-12-31 21:38:33",
+      "updated_at": "2026-12-31 21:39:32",
       "pending_since": "2026-12-31 21:38:33",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 58,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261231-213834_claude_task_auto_diag_blogger_delete_test_20261229_3_e2e_01972610385_cln1_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "naver_blog_delete_report.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-31 21:39:32"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -43053,8 +43064,8 @@
         "owner": "joo:33840:2026-12-31T19:01:43",
         "pid": 33840,
         "acquired_at": "2026-12-31 21:38:49",
-        "expires_at": "2026-12-31 21:48:49",
-        "renewed_at": "2026-12-31 21:38:49"
+        "expires_at": "2026-12-31 21:49:35",
+        "renewed_at": "2026-12-31 21:39:35"
       },
       "created_at": "2026-12-31 21:38:49",
       "updated_at": "2026-12-31 21:38:49",
@@ -43075,8 +43086,8 @@
         "owner": "joo:33840:2026-12-31T19:01:43",
         "pid": 33840,
         "acquired_at": "2026-12-31 21:39:06",
-        "expires_at": "2026-12-31 21:49:06",
-        "renewed_at": "2026-12-31 21:39:06"
+        "expires_at": "2026-12-31 21:49:35",
+        "renewed_at": "2026-12-31 21:39:35"
       },
       "created_at": "2026-12-31 21:39:05",
       "updated_at": "2026-12-31 21:39:06",
@@ -43090,19 +43101,46 @@
     "qk_c5d6d24052938290": {
       "name": "claude_task_auto_diag_blogger_delete_7071783177851466341_cln1.txt",
       "kind": "task",
+      "state": "done",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-31 21:39:05",
+      "updated_at": "2026-12-31 21:39:41",
+      "pending_since": "2026-12-31 21:39:05",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": {
+        "rc": 0,
+        "seconds": 35,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261231-213931_claude_task_auto_diag_blogger_delete_7071783177851466341_cln1_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "naver_blog_delete_report.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-31 21:39:41"
+      },
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_44481ec85ed401b2": {
+      "name": "claude_task_auto_diag_naver_clip_delete_5Z1QNeK4_cln1.txt",
+      "kind": "task",
       "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": {
         "owner": "joo:33840:2026-12-31T19:01:43",
         "pid": 33840,
-        "acquired_at": "2026-12-31 21:39:06",
-        "expires_at": "2026-12-31 21:49:06",
-        "renewed_at": "2026-12-31 21:39:06"
+        "acquired_at": "2026-12-31 21:39:54",
+        "expires_at": "2026-12-31 21:49:54",
+        "renewed_at": "2026-12-31 21:39:54"
       },
-      "created_at": "2026-12-31 21:39:05",
-      "updated_at": "2026-12-31 21:39:06",
-      "pending_since": "2026-12-31 21:39:05",
+      "created_at": "2026-12-31 21:39:53",
+      "updated_at": "2026-12-31 21:39:54",
+      "pending_since": "2026-12-31 21:39:53",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
@@ -43112,7 +43150,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-31 21:39:00"
+    "last_success_at": "2026-12-31 21:39:51"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",

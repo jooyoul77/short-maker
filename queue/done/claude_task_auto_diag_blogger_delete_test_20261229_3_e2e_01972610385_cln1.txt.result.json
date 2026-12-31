@@ -1,0 +1,12 @@
+{
+  "rc": 0,
+  "seconds": 58,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261231-213834_claude_task_auto_diag_blogger_delete_test_20261229_3_e2e_01972610385_cln1_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "naver_blog_delete_report.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-31 21:39:32"
+}

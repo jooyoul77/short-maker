@@ -1,0 +1,13 @@
+{
+  "rc": 0,
+  "seconds": 187,
+  "log": "G:\\내 드라이브\\shorts-queue\\done\\20261231-213643_claude_task_auto_diag_naver_clip_delete_3283203_exp2del_result.log",
+  "outputs": [
+    "heartbeat.json",
+    "naver_blog_delete_report.json",
+    "progress.json",
+    "status.json",
+    "worker_watchdog_latest.json"
+  ],
+  "finished_at": "2026-12-31 21:39:51"
+}
