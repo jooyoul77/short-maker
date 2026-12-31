@@ -429,3 +429,52 @@ Import times for custom nodes:
 [32m[INFO][0m Fast scan complete: 0.034s total (created=0, skipped=974, total_paths=975)
 [32m[INFO][0m Scan(('output',), full) done 0.071s: created=0 enriched=0 skipped=974
 [32m[INFO][0m [assets-event] seeder.scan_completed cpu_ms=47 created=0 dirs_listed_count=7 elapsed_ms=71 enrich_failed=0 enriched=0 files_statted_count=1 hash_failed=0 missing_marked_count=0 paused_ms=0 permission_denied=0 phase=full recovered_count=0 root=output skipped=974
+[32m[INFO][0m got prompt
+[32m[INFO][0m Model storage policy: fast_disk=True paths=['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\models\\vae\\ae.safetensors']
+[32m[INFO][0m Using pytorch attention in VAE
+[32m[INFO][0m Using pytorch attention in VAE
+[32m[INFO][0m VAE load device: cuda:0, offload device: cpu, dtype: torch.bfloat16
+[32m[INFO][0m Model storage policy: fast_disk=True paths=['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\models\\text_encoders\\qwen_3_4b.safetensors']
+[32m[INFO][0m CLIP/text encoder model load device: cuda:0, offload device: cpu, current: cpu, dtype: torch.float16
+[32m[INFO][0m Requested to load ZImageTEModel_
+[32m[INFO][0m Model ZImageTEModel_ prepared for dynamic VRAM loading. 7671MB Staged. 0 patches attached. Force pre-loaded 145 weights: 383 KB.
+[32m[INFO][0m model weight dtype torch.bfloat16, manual cast: None
+[32m[INFO][0m model_type FLOW
+[32m[INFO][0m Model storage policy: fast_disk=True paths=['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\models\\diffusion_models\\z_image_turbo_bf16.safetensors']
+[32m[INFO][0m Requested to load Lumina2
+[32m[INFO][0m Model Lumina2 prepared for dynamic VRAM loading. 11738MB Staged. 0 patches attached. Force pre-loaded 205 weights: 1045 KB.
+  0%|          | 0/8 [00:00<?, ?it/s]  0%|          | 0/8 [00:00<?, ?it/s,   Model Initializing ...  ]  0%|          | 0/8 [00:05<?, ?it/s,  Model Initialization complete!  ] 12%|█▎        | 1/8 [00:05<00:35,  5.06s/it,  Model Initialization complete!  ] 12%|█▎        | 1/8 [00:03<00:35,  5.06s/it]                                    25%|██▌       | 2/8 [00:03<00:09,  1.58s/it] 38%|███▊      | 3/8 [00:03<00:03,  1.45it/s] 50%|█████     | 4/8 [00:04<00:02,  1.46it/s] 62%|██████▎   | 5/8 [00:05<00:02,  1.45it/s] 75%|███████▌  | 6/8 [00:05<00:01,  1.45it/s] 88%|████████▊ | 7/8 [00:06<00:00,  1.46it/s]100%|██████████| 8/8 [00:07<00:00,  1.44it/s]100%|██████████| 8/8 [00:07<00:00,  1.10it/s]
+[32m[INFO][0m Requested to load AutoencodingEngine
+[32m[INFO][0m 0 models unloaded.
+[32m[INFO][0m Model AutoencodingEngine prepared for dynamic VRAM loading. 159MB Staged. 0 patches attached. Force pre-loaded 108 weights: 182 KB.
+[32m[INFO][0m [32mPrompt executed in 30.87 seconds[0m
+[32m[INFO][0m Seeder start (roots=('output',), phase=full)
+[32m[INFO][0m [assets-event] seeder.scan_started phase=full root=output
+[32m[INFO][0m Asset scan [output] directories: ['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\output']
+[32m[INFO][0m Fast scan complete: 0.043s total (created=0, skipped=975, total_paths=976)
+[32m[INFO][0m Scan(('output',), full) done 0.102s: created=0 enriched=0 skipped=975
+[32m[INFO][0m [assets-event] seeder.scan_completed cpu_ms=31 created=0 dirs_listed_count=7 elapsed_ms=102 enrich_failed=0 enriched=0 files_statted_count=1 hash_failed=0 missing_marked_count=0 paused_ms=0 permission_denied=0 phase=full recovered_count=0 root=output skipped=975
+[32m[INFO][0m got prompt
+[32m[INFO][0m [32mPrompt executed in 0.03 seconds[0m
+[32m[INFO][0m Seeder start (roots=('output',), phase=full)
+[32m[INFO][0m [assets-event] seeder.scan_started phase=full root=output
+[32m[INFO][0m Asset scan [output] directories: ['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\output']
+[32m[INFO][0m Fast scan complete: 0.017s total (created=0, skipped=975, total_paths=976)
+[32m[INFO][0m Scan(('output',), full) done 0.066s: created=0 enriched=0 skipped=975
+[32m[INFO][0m [assets-event] seeder.scan_completed cpu_ms=16 created=0 dirs_listed_count=7 elapsed_ms=66 enrich_failed=0 enriched=0 files_statted_count=1 hash_failed=0 missing_marked_count=0 paused_ms=0 permission_denied=0 phase=full recovered_count=0 root=output skipped=975
+[32m[INFO][0m got prompt
+[32m[INFO][0m [32mPrompt executed in 0.01 seconds[0m
+[32m[INFO][0m Seeder start (roots=('output',), phase=full)
+[32m[INFO][0m [assets-event] seeder.scan_started phase=full root=output
+[32m[INFO][0m Asset scan [output] directories: ['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\output']
+[32m[INFO][0m Fast scan complete: 0.025s total (created=0, skipped=975, total_paths=976)
+[32m[INFO][0m Scan(('output',), full) done 0.074s: created=0 enriched=0 skipped=975
+[32m[INFO][0m [assets-event] seeder.scan_completed cpu_ms=31 created=0 dirs_listed_count=7 elapsed_ms=74 enrich_failed=0 enriched=0 files_statted_count=1 hash_failed=0 missing_marked_count=0 paused_ms=0 permission_denied=0 phase=full recovered_count=0 root=output skipped=975
+[32m[INFO][0m got prompt
+[32m[INFO][0m [32mPrompt executed in 0.03 seconds[0m
+[32m[INFO][0m Seeder start (roots=('output',), phase=full)
+[32m[INFO][0m [assets-event] seeder.scan_started phase=full root=output
+[32m[INFO][0m Asset scan [output] directories: ['D:\\ComfyUI\\ComfyUI_windows_portable\\ComfyUI\\output']
+[32m[INFO][0m Fast scan complete: 0.018s total (created=0, skipped=975, total_paths=976)
+[32m[INFO][0m Scan(('output',), full) done 0.058s: created=0 enriched=0 skipped=975
+[32m[INFO][0m [assets-event] seeder.scan_completed cpu_ms=16 created=0 dirs_listed_count=7 elapsed_ms=58 enrich_failed=0 enriched=0 files_statted_count=1 hash_failed=0 missing_marked_count=0 paused_ms=0 permission_denied=0 phase=full recovered_count=0 root=output skipped=975

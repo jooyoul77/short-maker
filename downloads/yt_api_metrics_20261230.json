@@ -1,5 +1,5 @@
 {
-  "collected_at": "2026-12-30T08:19:45",
+  "collected_at": "2026-12-30T20:40:00",
   "source": "youtube_data_api_v3(api_key,read_only)",
   "auth": {
     "token_scopes": [
@@ -16,7 +16,7 @@
       "title": "오늘의 리빙픽",
       "subscribers": 7,
       "subscribers_hidden": false,
-      "total_views": 7405,
+      "total_views": 7406,
       "video_count": 28,
       "videos": [
         {
@@ -148,7 +148,7 @@
       "title": "숫자로 읽는 세상",
       "subscribers": 49,
       "subscribers_hidden": false,
-      "total_views": 23087,
+      "total_views": 23091,
       "video_count": 36,
       "videos": [
         {
@@ -203,7 +203,7 @@
           "video_id": "DnS2PaIxWuc",
           "title": "BOJ 금리 1.50% 인상, 지금 엔화 살까? 미·일 금리차·엔캐리 정리",
           "published_at": "2026-12-18T08:39:05Z",
-          "views": 424,
+          "views": 425,
           "likes": 1,
           "comments": 1
         },
@@ -267,7 +267,7 @@
           "video_id": "h34HCRjnm3E",
           "title": "청년미래적금, 3차는 2027년 1분기… 조건과 만기 2,255만원 (2026.12.13 기준)",
           "published_at": "2026-12-13T12:32:15Z",
-          "views": 490,
+          "views": 491,
           "likes": 2,
           "comments": 1
         }

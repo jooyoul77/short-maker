@@ -1,7 +1,7 @@
 {
   "schema": "blog_index_health_v1",
-  "updated_at": "2026-12-30T09:30:01+09:00",
-  "checked_at": "2026-12-30T09:30:01+09:00",
+  "updated_at": "2026-12-31T09:30:01+09:00",
+  "checked_at": "2026-12-31T09:30:01+09:00",
   "blog_id": "ohjooyoul",
   "mode": "safe",
   "mode_changed_at": "2026-12-14T02:30:00+09:00",
@@ -27,8 +27,8 @@
       "verdict": "MISSING",
       "reason": "not_in_page1",
       "evidence": "1페이지에 제목 완전일치 없음(결과 페이지 정상)",
-      "html_len": 199626,
-      "checked_at": "2026-12-30T09:30:01+09:00"
+      "html_len": 214223,
+      "checked_at": "2026-12-31T09:30:01+09:00"
     },
     {
       "date": "2026-12-29",
@@ -40,8 +40,8 @@
       "verdict": "INDEXED",
       "reason": "title_found",
       "evidence": "1페이지에서 제목 완전일치 발견",
-      "html_len": 220989,
-      "checked_at": "2026-12-30T09:30:01+09:00"
+      "html_len": 202457,
+      "checked_at": "2026-12-31T09:30:01+09:00"
     },
     {
       "date": "2026-12-28",
@@ -53,8 +53,8 @@
       "verdict": "INDEXED",
       "reason": "log_no_found",
       "evidence": "1페이지에서 logNo 224534180585 발견",
-      "html_len": 617474,
-      "checked_at": "2026-12-30T09:30:01+09:00"
+      "html_len": 886502,
+      "checked_at": "2026-12-31T09:30:01+09:00"
     },
     {
       "date": "2026-12-27",
@@ -66,8 +66,8 @@
       "verdict": "INDEXED",
       "reason": "log_no_found",
       "evidence": "1페이지에서 logNo 224532948963 발견",
-      "html_len": 480426,
-      "checked_at": "2026-12-30T09:30:01+09:00"
+      "html_len": 445233,
+      "checked_at": "2026-12-31T09:30:01+09:00"
     },
     {
       "date": "2026-12-26",
@@ -79,8 +79,8 @@
       "verdict": "INDEXED",
       "reason": "log_no_found",
       "evidence": "1페이지에서 logNo 224531945507 발견",
-      "html_len": 331339,
-      "checked_at": "2026-12-30T09:30:01+09:00"
+      "html_len": 331363,
+      "checked_at": "2026-12-31T09:30:01+09:00"
     }
   ],
   "summary": [
