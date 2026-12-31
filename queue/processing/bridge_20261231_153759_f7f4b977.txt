@@ -1,0 +1,6 @@
+# route: claude
+# lane: side
+# title: read_v5_verified_facts_20261231
+
+[읽기 전용 — 파일 수정·렌더·외부 호출 없음]
+D:\shorts_preview\econ_sian_20261231_cuba_chip_v5\verified_facts.json 을 읽고, 틀린 숫자·확인 불가(unverified/conditional)로 판정된 항목만 각각 한 줄씩(항목명 / 대본값 / 검증값 / 사유) 보고해 주세요.
