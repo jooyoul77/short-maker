@@ -19,10 +19,23 @@ from tools import promote as P  # noqa: E402
 PROD_MAIN = Path(r"D:\shorts-maker")
 TEST_BRANCH = "test/main-20261230"
 
+WORKER_OWNED = ("queue/", "state/", "output/", "logs/", "rendered/", "work/")
+
+
+def is_worker_owned(path: str) -> bool:
+    normalized = path.replace("\\", "/")
+    return normalized.startswith(WORKER_OWNED)
+
 
 def overlap(changed: list[str], dirty: list[str]) -> list[str]:
     """두 목록의 교집합을 정렬해서 반환."""
-    return sorted(list(set(changed) & set(dirty)))
+    filtered_changed = [p for p in changed if not is_worker_owned(p)]
+    filtered_dirty = [p for p in dirty if not is_worker_owned(p)]
+    return sorted(list(set(filtered_changed) & set(filtered_dirty)))
+
+
+def worker_only(paths: list[str]) -> bool:
+    return all(is_worker_owned(p) for p in paths)
 
 
 def worker_restart_needed(changed: list[str]) -> bool:
@@ -34,12 +47,15 @@ def worker_restart_needed(changed: list[str]) -> bool:
     return False
 
 
-def plan(qa_sha: str, head_sha: str, idle: bool, changed: list[str], dirty: list[str]) -> dict:
+def plan(qa_sha: str, head_sha: str, idle: bool, changed: list[str], dirty: list[str], qa_to_head_files: list[str] | None = None) -> dict:
     """배포 가능 여부와 사유를 판정하여 딕셔너리로 반환."""
     if not changed:
         return {"ok": False, "reason": "nothing_to_ship"}
     if qa_sha != head_sha:
-        return {"ok": False, "reason": "qa_not_passed"}
+        if qa_to_head_files is not None and worker_only(qa_to_head_files):
+            pass
+        else:
+            return {"ok": False, "reason": "qa_not_passed"}
     if not idle:
         return {"ok": False, "reason": "not_idle"}
 
@@ -84,7 +100,13 @@ def main(argv=None) -> int:
     head = P.git(test, "rev-parse", TEST_BRANCH)
     changed = _lines(prod, "diff", "--name-only", "main", TEST_BRANCH)
     dirty = sorted(set(_lines(prod, "diff", "--name-only")) | set(_lines(prod, "ls-files", "--others", "--exclude-standard")))
-    p = plan(_qa_sha(), head, P.is_idle(prod), changed, dirty)
+    
+    qa_sha = _qa_sha()
+    qa_to_head_files = None
+    if qa_sha:
+        qa_to_head_files = _lines(test, "diff", "--name-only", qa_sha, head)
+    
+    p = plan(qa_sha, head, P.is_idle(prod), changed, dirty, qa_to_head_files=qa_to_head_files)
     print(f"계획: {'OK' if p['ok'] else '중단'} {p['reason']} | 변경 {len(changed)}개 | 워커 재기동 {'필요' if worker_restart_needed(changed) else '불필요'}")
     if not p["ok"] or a.dry_run:
         return 0 if a.dry_run and p["ok"] else (0 if p["reason"] == "nothing_to_ship" else 2)

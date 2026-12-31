@@ -33,3 +33,39 @@ def test_plan_reasons_and_priority():
     assert ship.plan("old", "abc", False, [], ["a.py"])["reason"] == "nothing_to_ship"
     assert ship.plan("old", "abc", False, ["a.py"], ["a.py"])["reason"] == "qa_not_passed"
     assert ship.plan("abc", "abc", False, ["a.py"], ["a.py"])["reason"] == "not_idle"
+
+
+# ---- 모듈 1: 워커가 만드는 파일은 반영 판단에서 무시한다 ----
+def test_is_worker_owned():
+    for p in ("queue/state.json", "queue/processing/a.txt", "state/bridge_version.json",
+              "state/approved_publish/queue/x.json", "output/worker/status.json", "logs/a.log",
+              "rendered/a_upload_report.json", "work/cuba/a.json"):
+        assert ship.is_worker_owned(p), p
+    for p in ("tools/ship.py", "tests/test_a.py", "docs/CHAT_MAP.md", "studio/worker.py", "queued/x.py"):
+        assert not ship.is_worker_owned(p), p
+
+
+def test_overlap_ignores_worker_owned_files():
+    assert ship.overlap(["queue/state.json", "tools/a.py"], ["queue/state.json", "tools/a.py"]) == ["tools/a.py"]
+    assert ship.overlap(["queue/processing/x.txt"], ["queue/processing/x.txt"]) == []
+
+
+def test_plan_ok_when_only_worker_files_overlap():
+    p = ship.plan("abc", "abc", True, ["tools/a.py", "queue/state.json"], ["queue/state.json"])
+    assert p == {"ok": True, "reason": ""}
+    q = ship.plan("abc", "abc", True, ["tools/a.py"], ["tools/a.py", "queue/state.json"])
+    assert q["reason"] == "overlap:tools/a.py"
+
+
+def test_worker_only_diff():
+    assert ship.worker_only(["queue/state.json", "state/bridge_version.json"]) is True
+    assert ship.worker_only(["queue/state.json", "tools/a.py"]) is False
+    assert ship.worker_only([]) is True
+
+
+def test_plan_accepts_head_that_differs_from_qa_only_by_worker_files():
+    ok = ship.plan("abc", "def", True, ["tools/a.py"], [], qa_to_head_files=["queue/state.json"])
+    assert ok == {"ok": True, "reason": ""}
+    bad = ship.plan("abc", "def", True, ["tools/a.py"], [], qa_to_head_files=["queue/state.json", "tools/a.py"])
+    assert bad["reason"] == "qa_not_passed"
+    assert ship.plan("abc", "def", True, ["tools/a.py"], [])["reason"] == "qa_not_passed"   # 기본값은 기존 동작
