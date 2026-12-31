@@ -166,21 +166,39 @@ def send_video_verbose(path, caption: str = "", env_path: Path = ENV_PATH, timeo
     return info
 
 
+def split_text(text: str, limit: int = 3900) -> list:
+    """텔레그램 한 메시지 한도를 넘으면 줄 경계(없으면 공백) 우선으로 나눈다. 빈 글은 [""] 하나."""
+    text = text or ""
+    if len(text) <= limit:
+        return [text]
+    chunks, rest = [], text
+    while len(rest) > limit:
+        cut = max(rest.rfind("\n", 0, limit), rest.rfind(" ", 0, limit))
+        cut = cut + 1 if cut >= limit // 2 else limit
+        chunks.append(rest[:cut].rstrip())
+        rest = rest[cut:].lstrip("\n")
+    chunks.append(rest)
+    return [c for c in chunks if c]
+
+
 def send_text(text: str, env_path: Path = ENV_PATH, thread_id: int | None = None) -> bool:
     try:
         tok, cid = _creds(env_path)
         if not tok or not cid:
             return False
-        body = {"chat_id": cid, "text": text[:4000]}
-        if thread_id:
-            body["message_thread_id"] = thread_id   # 포럼형 그룹의 토픽(방) 지정
-        data = json.dumps(body).encode()
-        req = urllib.request.Request(
-            API.format(token=tok, method="sendMessage"),
-            data=data, headers={"Content-Type": "application/json"},
-        )
-        with urllib.request.urlopen(req, timeout=30) as r:
-            return bool(json.loads(r.read()).get("ok"))
+        ok_all = True
+        for chunk in split_text(text):             # 예전엔 4000자에서 조용히 잘렸다 → 줄 경계로 나눠 모두 보낸다
+            body = {"chat_id": cid, "text": chunk}
+            if thread_id:
+                body["message_thread_id"] = thread_id   # 포럼형 그룹의 토픽(방) 지정
+            data = json.dumps(body).encode()
+            req = urllib.request.Request(
+                API.format(token=tok, method="sendMessage"),
+                data=data, headers={"Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=30) as r:
+                ok_all = bool(json.loads(r.read()).get("ok")) and ok_all
+        return ok_all
     except Exception:
         return False
 

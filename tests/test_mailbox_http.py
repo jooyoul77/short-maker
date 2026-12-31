@@ -122,3 +122,19 @@ def test_bridge_msg_off_switch(tmp_path, monkeypatch):
         assert _req(base + "/msg")[0] == 404
     finally:
         srv.shutdown()
+
+
+def test_long_message_is_split_not_truncated_for_mirror(tmp_path):
+    long_text = "첫째 문장입니다. " * 200                                 # 약 1800자(우체통 글 한도 2000자 안)
+    seen = []
+    mb.post_msg(_m(text=long_text), path=tmp_path / "m.jsonl", now=lambda: 1.0, mirror=seen.append)
+    assert len(seen) >= 2 and all(len(s) <= 1500 for s in seen)
+    assert seen[0].startswith("[pickle→all] (1/") and seen[1].startswith("(2/")
+    joined = "".join(s.split(") ", 1)[1] for s in seen).replace(" ", "")
+    assert joined == long_text.replace(" ", "").strip()                    # 한 글자도 안 빠진다
+
+
+def test_short_message_is_single_part_without_counter():
+    parts = mb.mirror_parts({"from": "pickle", "to": "all", "type": "note", "text": "짧은 글"})
+    assert parts == ["[pickle→all] 짧은 글"]
+    assert mb.mirror_parts({"from": "pickle", "to": "all", "type": "question", "text": "x"}) == []

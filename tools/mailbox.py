@@ -304,6 +304,26 @@ def format_mirror(msg: dict) -> str | None:
     return line
 
 
+def mirror_parts(msg: dict, limit: int = 1500) -> list:
+    """미러할 글을 자르지 않고 limit 자 이하 조각으로 나눈다(앞머리 [from→to], 둘째 조각부터 (2/3)). 미러 대상이 아니면 []."""
+    if msg.get("type") not in {"note", "answer", "status", "handoff"}:
+        return []
+    prefix = f"[{msg.get('from')}→{msg.get('to')}] "
+    text = str(msg.get("text", "")).replace("\r", "").replace("\n", " ").strip()
+    if not text:
+        return []
+    room = max(200, limit - len(prefix) - 8)            # 앞머리와 (n/m) 표시 자리
+    chunks, rest = [], text
+    while len(rest) > room:
+        cut = max(rest.rfind(sep, 0, room) for sep in (". ", "다. ", "요. ", " "))
+        cut = cut + 1 if cut >= room // 2 else room      # 문장·공백 경계 우선, 없으면 그냥 자른다
+        chunks.append(rest[:cut].strip())
+        rest = rest[cut:].strip()
+    chunks.append(rest)
+    n = len(chunks)
+    return [(prefix if i == 0 else "") + (f"({i + 1}/{n}) " if n > 1 else "") + c for i, c in enumerate(chunks)]
+
+
 def check_auth(header: str, token: str) -> bool:
     if not token or not header:
         return False
@@ -327,9 +347,8 @@ def post_msg(data, *, path=None, now=None, mirror=None) -> tuple[int, dict]:
         return 429, {"error": "rate or loop limit"}
     if mirror is not None:                       # 텔레그램 1174방 단방향 미러(저장·마스킹된 글만, 실패해도 저장은 유지)
         try:
-            line = format_mirror(saved)
-            if line:
-                mirror(line)
+            for part in mirror_parts(saved):     # 예전엔 260자에서 잘렸다 → 자르지 않고 조각으로 모두 보낸다
+                mirror(part)
         except Exception:  # noqa: BLE001
             pass
     return 200, saved
