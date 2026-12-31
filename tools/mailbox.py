@@ -313,6 +313,37 @@ def check_auth(header: str, token: str) -> bool:
     return hmac.compare_digest(parts[1], token)
 
 
+def post_msg(data, *, path=None, now=None) -> tuple[int, dict]:
+    """HTTP POST /msg 처리. 주열님(owner) 행세는 HTTP 로 불가, 예외 메시지·경로는 응답에 싣지 않는다."""
+    if not isinstance(data, dict):
+        return 400, {"error": "invalid json"}
+    if data.get("from") == "owner":
+        return 403, {"error": "forbidden sender"}
+    try:
+        saved = append(data, path=path, now=now)
+    except ValueError:
+        return 400, {"error": "invalid message"}
+    except (RateLimit, LoopLimit):
+        return 429, {"error": "rate or loop limit"}
+    return 200, saved
+
+
+def get_msg(query: dict, *, path=None) -> tuple[int, dict]:
+    """HTTP GET /msg?since=&limit= 처리(query 는 parse_qs 결과). 빈 폴링은 코드만 돈다."""
+    try:
+        since_val = int(query.get("since", ["0"])[0])
+        if since_val < 0:
+            raise ValueError
+    except (ValueError, TypeError, IndexError):
+        return 400, {"error": "invalid since"}
+    try:
+        limit_val = int(query.get("limit", ["50"])[0])
+    except (ValueError, TypeError, IndexError):
+        return 400, {"error": "invalid limit"}
+    limit_val = max(1, min(100, limit_val))
+    return 200, {"messages": read_since(since_val, path=path, limit=limit_val)}
+
+
 def main():
     parser = argparse.ArgumentParser(description="Mailbox CLI")
     subparsers = parser.add_subparsers(dest="command")

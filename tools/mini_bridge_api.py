@@ -380,6 +380,19 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(400, {"error": "invalid json"})
                 code, out = post_enqueue(self.root, data)
                 return self._send(code, out)
+            if u.path == "/msg" and method in ("GET", "POST") and os.environ.get("MAILBOX", "1") != "0":
+                from tools import mailbox as _mailbox   # 표준 라이브러리 mailbox 와 이름이 겹치므로 패키지 경로로 가져온다
+                box = self.root / "state" / "mailbox" / "mailbox.jsonl"
+                if method == "GET":
+                    code, out = _mailbox.get_msg(parse_qs(u.query), path=box)
+                else:
+                    raw = self._raw_body()
+                    try:
+                        data = json.loads(raw.decode("utf-8")) if raw else None
+                    except ValueError:
+                        data = None
+                    code, out = _mailbox.post_msg(data, path=box)
+                return self._send(code, out)
             if method == "POST" and u.path == "/upload":
                 try:
                     n = int(self.headers.get("Content-Length", "0"))
