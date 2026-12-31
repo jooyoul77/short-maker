@@ -1,0 +1,18 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_blog_naver_3word_20261229_exp1",
+ "kind": "naver_blog",
+ "mode": "draft",
+ "draft": "D:\\shorts-maker\\state\\approved_publish\\test_assets\\naver_3word_20261229.md",
+ "draft_sha256": "9c05e09eee54efab667f7cfc3195188b0eeb5b86bb58f4b3adc3432a7eb7fc3c",
+ "title": "[TEST] 20261229 3마디 E2E",
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "title": "[TEST] 20261229 3마디 E2E",
+  "mode": "safe",
+  "chars": 1091,
+  "checked_at": "2026-12-31T21:30:54"
+ },
+ "enqueued_at": "2026-12-31T21:30:54"
+}

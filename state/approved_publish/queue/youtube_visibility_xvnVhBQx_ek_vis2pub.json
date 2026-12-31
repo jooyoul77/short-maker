@@ -1,0 +1,18 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "youtube_visibility_xvnVhBQx_ek_vis2pub",
+ "kind": "youtube_visibility",
+ "post_id": "xvnVhBQx-ek",
+ "expected_title": "[TEST] 20261228 FULL E2E",
+ "title": "[TEST] 20261228 FULL E2E",
+ "spec": {
+  "visibility": "public"
+ },
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-31T21:25:42"
+ },
+ "target_visibility": "private",
+ "enqueued_at": "2026-12-31T21:25:42"
+}

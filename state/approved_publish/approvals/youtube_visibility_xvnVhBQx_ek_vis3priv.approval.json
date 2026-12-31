@@ -1,0 +1,11 @@
+{
+ "schema": "approval_v1",
+ "id": "youtube_visibility_xvnVhBQx_ek_vis3priv",
+ "owner": "ohjooyoul",
+ "approved_at": "2026-12-31T21:27:21",
+ "ttl_hours": 24,
+ "entry_digest": "f36b878ccb3d96456e15b7d57829e802639aff323fcca636289a1962769912f3",
+ "approval_sha256": "923456969e28aa026e2e9d71948b8dd9e9db0fa39bf1828aaeed336daeabbe4b",
+ "via": "telegram",
+ "tg_user_id": "5050522870"
+}
