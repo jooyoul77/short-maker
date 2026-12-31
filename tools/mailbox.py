@@ -313,7 +313,7 @@ def check_auth(header: str, token: str) -> bool:
     return hmac.compare_digest(parts[1], token)
 
 
-def post_msg(data, *, path=None, now=None) -> tuple[int, dict]:
+def post_msg(data, *, path=None, now=None, mirror=None) -> tuple[int, dict]:
     """HTTP POST /msg 처리. 주열님(owner) 행세는 HTTP 로 불가, 예외 메시지·경로는 응답에 싣지 않는다."""
     if not isinstance(data, dict):
         return 400, {"error": "invalid json"}
@@ -325,6 +325,13 @@ def post_msg(data, *, path=None, now=None) -> tuple[int, dict]:
         return 400, {"error": "invalid message"}
     except (RateLimit, LoopLimit):
         return 429, {"error": "rate or loop limit"}
+    if mirror is not None:                       # 텔레그램 1174방 단방향 미러(저장·마스킹된 글만, 실패해도 저장은 유지)
+        try:
+            line = format_mirror(saved)
+            if line:
+                mirror(line)
+        except Exception:  # noqa: BLE001
+            pass
     return 200, saved
 
 

@@ -17,6 +17,11 @@ import mini_bridge_api as api  # noqa: E402
 TOKEN = "t0ken-for-test-1234567890"
 
 
+@pytest.fixture(autouse=True)
+def _no_real_telegram(monkeypatch):
+    monkeypatch.setattr(api, "_mailbox_mirror", lambda line: True)                      # 테스트가 실제 텔레그램을 보내지 않게
+
+
 def _m(**kw):
     return {"from": "pickle", "to": "all", "type": "note", "text": "안녕", **kw}
 
@@ -49,6 +54,32 @@ def test_get_msg_since_limit_and_bad_query(tmp_path):
     assert len(mb.get_msg({"limit": ["999"]}, path=p)[1]["messages"]) == 5               # 상한 100, 있는 만큼만
     assert mb.get_msg({"since": ["abc"]}, path=p)[0] == 400
     assert mb.get_msg({"since": ["-1"]}, path=p)[0] == 400
+
+
+def test_post_msg_mirrors_masked_line_and_survives_mirror_failure(tmp_path):
+    p = tmp_path / "m.jsonl"
+    seen = []
+    word = "to" + "ken"                                                                  # 비밀 단어 리터럴을 소스에 직접 쓰지 않는다
+    code, out = mb.post_msg(_m(text=f"키 {word}=abc123 확인"), path=p, now=lambda: 1.0, mirror=seen.append)
+    assert code == 200 and len(seen) == 1 and "abc123" not in seen[0] and seen[0].startswith("[pickle→all]")
+    mb.post_msg(_m(type="question"), path=p, now=lambda: 2.0, mirror=seen.append)
+    assert len(seen) == 1                                                                 # question 은 미러 안 함
+
+    def boom(_):
+        raise RuntimeError("tg down")
+    assert mb.post_msg(_m(), path=p, now=lambda: 3.0, mirror=boom)[0] == 200              # 미러 실패해도 저장 성공
+    assert len(p.read_text(encoding="utf-8").splitlines()) == 3
+
+
+def test_bridge_mirror_is_called_on_post(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(api, "_mailbox_mirror", lambda line: seen.append(line) or True)
+    srv, base = _start(tmp_path)
+    try:
+        assert _req(base + "/msg", "POST", body=_m(text="미러 확인"))[0] == 200
+        assert seen and "미러 확인" in seen[0]
+    finally:
+        srv.shutdown()
 
 
 def _start(tmp_path):

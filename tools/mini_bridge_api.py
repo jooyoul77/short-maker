@@ -391,7 +391,7 @@ class Handler(BaseHTTPRequestHandler):
                         data = json.loads(raw.decode("utf-8")) if raw else None
                     except ValueError:
                         data = None
-                    code, out = _mailbox.post_msg(data, path=box)
+                    code, out = _mailbox.post_msg(data, path=box, mirror=_mailbox_mirror)
                 return self._send(code, out)
             if method == "POST" and u.path == "/upload":
                 try:
@@ -435,6 +435,12 @@ class Handler(BaseHTTPRequestHandler):
         self._send(404, {"error": "not found"}) if self._authed() else self._send(401, {"error": "unauthorized"})
 
     do_DELETE = do_PATCH = do_PUT
+
+
+def _mailbox_mirror(line: str) -> bool:
+    """우체통 글을 텔레그램 1174방에 한 줄 미러(단방향, 참고용). 테스트에서는 덮어쓴다."""
+    from tools import tg_pickle_claude_relay as _relay
+    return _relay.relay(line)
 
 
 def make_server(port: int, root: Path = ROOT, token: str | None = None) -> ThreadingHTTPServer:
