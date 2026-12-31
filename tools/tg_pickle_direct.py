@@ -113,11 +113,38 @@ _CHILD_CODE = ("import sys,threading,os;sys.path.insert(0,sys.argv[1])\n"
                "os._exit(0 if r else 1)\n")
 
 
+def user_idle_seconds() -> float:
+    """주열님이 마지막으로 키보드·마우스를 쓴 뒤 몇 초인지(윈도우 GetLastInputInfo). 알 수 없으면 0(=바쁨으로 본다)."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class _LII(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
+        li = _LII()
+        li.cbSize = ctypes.sizeof(_LII)
+        if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(li)):
+            return 0.0
+        return max(0.0, (ctypes.windll.kernel32.GetTickCount() - li.dwTime) / 1000.0)
+    except Exception:  # noqa: BLE001
+        return 0.0
+
+
+def wake_type(text: str, *, min_idle: float = 5.0) -> bool:
+    """필요할 때만, 주열님이 쉴 때만 피클 창을 깨운다(주열님 지시 2026-12-31).
+    '피클' 이 안 든 글은 우체통에만 남기고 True(전달 끝). 든 글은 최근 min_idle 초 안에 입력이 있었으면 False(나중에 재시도)."""
+    if os.environ.get("PICKLE_WINDOW_TYPE", "auto") == "0" or "피클" not in (text or ""):
+        return True
+    if user_idle_seconds() < min_idle:
+        return False
+    return _child_type(line_for("pickle_claude", text))
+
+
 def _child_type(line: str) -> bool:
     """worker [DONE] 와 동일: 매번 새 자식 프로세스에서 _cua_type 실행(상주 브리지 안 호출은 창에 안 들어감)."""
     import subprocess
-    if os.environ.get("PICKLE_WINDOW_TYPE", "0") != "1":
-        return True   # 주열님 지시 2026-12-31: 피클 창 자동 입력 끔(포커스 빼앗김·콘솔 깜빡임). 피클은 우체통으로 받는다. 되살리려면 PICKLE_WINDOW_TYPE=1
+    if os.environ.get("PICKLE_WINDOW_TYPE", "auto") == "0":
+        return True   # 완전히 끔(우체통으로만 전달)
     rc = subprocess.run([sys.executable, "-c", _CHILD_CODE, str(ROOT / "tools"), line, str(ROOT / "output" / "worker" / "worker.log")],
                         env={**os.environ, "WORKER_PICKLE_CHILD": "1"}, cwd=str(ROOT),
                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

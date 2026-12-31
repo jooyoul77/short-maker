@@ -227,7 +227,7 @@ def flush_pickle() -> dict | None:
         from tools import pickle_delivery as _pdl
         msgs = _mb.read_since(0, path=ROOT / "state" / "mailbox" / "mailbox.jsonl", limit=10 ** 6)
         _pdl.seed_cursor_if_missing(msgs, PICKLE_CURSOR)      # 처음 켤 때 과거 글을 다시 밀어 넣지 않는다
-        res = _pdl.flush(msgs, PICKLE_CURSOR, lambda t: pd._child_type(pd.line_for("pickle_claude", t)))
+        res = _pdl.flush(msgs, PICKLE_CURSOR, pd.wake_type)
         fid = res.get("failed_id")
         if fid and _FLUSH_WARNED[0] != fid:
             _FLUSH_WARNED[0] = fid

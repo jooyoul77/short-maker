@@ -58,7 +58,8 @@ def cmdlines() -> list[str]:
         r = subprocess.run(
             ["powershell", "-NoProfile", "-Command",
              "Get-CimInstance Win32_Process | Where-Object {$_.CommandLine} | ForEach-Object {$_.CommandLine}"],
-            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20)
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))     # 콘솔 깜빡임·포커스 뺏김 방지
         return r.stdout.splitlines()
     except (OSError, subprocess.SubprocessError):
         return []
