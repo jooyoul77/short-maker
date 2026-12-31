@@ -10,7 +10,7 @@ DEFAULT_CURSOR_PATH = "state/mailbox/chat_worker_cursor.json"
 WORK_MARK = "[작업필요]"
 ALIVE_PATH = "state/mailbox/chat_worker_alive.json"
 ALIVE_MAX_AGE = 30.0
-INSTRUCTION = ("너는 대화 전용 도우미다. 질문·상태 확인은 2문장 이내 한국어로 답한다. 파일·큐·발행을 직접 바꾸지 않는다. "
+INSTRUCTION = ("너는 대화 전용 도우미다. 도구가 없으므로 파일을 읽겠다거나 명령을 실행하겠다는 말을 쓰지 않는다. 아래 [현재 상태]와 글만 근거로 답한다.  질문·상태 확인은 2문장 이내 한국어로 답한다. 파일·큐·발행을 직접 바꾸지 않는다. "
                "렌더·수정·작성처럼 실제 작업이 필요한 요청이면 답 맨 앞에 [작업필요] 를 붙이고 무엇을 넘기는지 한 문장으로 쓴다.\n\n")
 
 DANGEROUS_WORDS = ["발행", "결제", "로그인", "삭제", "푸시", "push", "업로드", "승인"]
@@ -37,6 +37,27 @@ def _save_cursor(cursor_path, cursor):
     with open(temp_path, "w", encoding="utf-8") as f:
         json.dump({"cursor": cursor}, f)
     os.replace(temp_path, cursor_path)
+
+
+def clean_reply(text, fallback="지금은 자세한 내용을 확인하지 못했습니다. 상태는 아래 숫자를 봐 주세요."):
+    """도구 호출 흉내(<invoke …>)·빈 답이 나오면 안전한 고정 문구로 바꾼다."""
+    t = (text or "").strip()
+    if not t or "<invoke" in t or "<parameter" in t or "</" in t:
+        return fallback
+    return t
+
+
+def status_line(path="output/worker/status.json"):
+    """일반 워커 상태 한 줄(읽기 전용). 읽지 못하면 빈 문자열."""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        cur = (d.get("worker") or {}).get("current")
+        q = d.get("queue") or {}
+        work = "작업 없음" if not cur else "작업 중: " + str(cur.get("name", "?"))
+        return f"[현재 상태] 일반 워커 {work} · 대기 {q.get('pending', 0)} · 처리 {q.get('processing', 0)}\n\n"
+    except Exception:
+        return ""
 
 
 def touch_alive(path=ALIVE_PATH, now=None):
@@ -132,7 +153,7 @@ def run_once(read, ask, post, cursor_path, limit=6, handoff=None):
 def _default_ask(prompt):
     p = subprocess.run(
         ["claude", "-p", "--model", "haiku", "--tools", "", "--no-session-persistence"],
-        input=INSTRUCTION + prompt,
+        input=INSTRUCTION + status_line() + prompt,
         text=True,
         capture_output=True,
         timeout=120,
@@ -140,7 +161,7 @@ def _default_ask(prompt):
     )
     if p.returncode != 0:
         raise RuntimeError(f"claude error: {p.stderr}")
-    return p.stdout.strip()
+    return clean_reply(p.stdout)
 
 
 def _default_post(text):

@@ -95,3 +95,16 @@ def test_default_read_reads_all_messages_not_just_first_50(monkeypatch):
     monkeypatch.setattr(mb, "read_since", lambda last, **kw: seen.update(kw) or [])
     cw._default_read()
     assert seen.get("limit", 50) > 50                      # 한도 50 이면 id 51 이후 새 글을 영영 못 본다
+
+
+def test_clean_reply_blocks_fake_tool_calls_and_empty():
+    assert "확인하지 못했습니다" in cw.clean_reply('<invoke_tool name="Read"><parameter name="x">y</parameter></invoke>')
+    assert "확인하지 못했습니다" in cw.clean_reply("   ")
+    assert cw.clean_reply("쉬는 중입니다") == "쉬는 중입니다"
+
+
+def test_status_line_reads_worker_status_or_empty(tmp_path):
+    f = tmp_path / "s.json"
+    f.write_text(json.dumps({"worker": {"current": None}, "queue": {"pending": 0, "processing": 1}}), encoding="utf-8")
+    assert "작업 없음" in cw.status_line(str(f)) and "처리 1" in cw.status_line(str(f))
+    assert cw.status_line(str(tmp_path / "none.json")) == ""
