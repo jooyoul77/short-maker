@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 1174
+# resume_session: pickle_claude
+# title: [데스크톱 클로 요청·읽기 전용] 한 줄로 '확인'이라고만 우체통에 답해
+
+[데스크톱 클로 요청·읽기 전용] 한 줄로 '확인'이라고만 우체통에 답해 주세요(발행·렌더·삭제·파일 수정 금지).
