@@ -1,0 +1,13 @@
+# route: claude
+# lane: side
+# title: 발행 실패 자동 진단 econ_youtube_econ_cuba_chip_20261231_v5
+
+approved_publish 실패 자동 진단(항목당 1회). item_id=econ_youtube_econ_cuba_chip_20261231_v5 kind=econ_youtube rc=1
+report_path=D:\shorts-maker\work\cuba_chip_v5\youtube_meta_v5.md
+log_path=D:\shorts-maker\logs\publish
+run_json=D:\shorts-maker\state\approved_publish\runs\econ_youtube_econ_cuba_chip_20261231_v5.run.json
+error_tail(앞500)=
+error_tail(뒤500)=
+
+원인만 진단·수리. 금지: 기존 보호 글·영상 수정/삭제, 발행 재실행, hard_rule_guard 우회, 승인 파일 생성.
+사람 개입 필요(로그인 만료·삭제된 글 등)하면 최종 1줄 알림만.
