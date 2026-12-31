@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# reply_topic: 1174
+# resume_session: pickle_claude
+# title: [우체통 owner] 피클 은 대화가 수신이 잘되는것이 보이나요?
+
+[우체통 owner] 피클 은 대화가 수신이 잘되는것이 보이나요?
