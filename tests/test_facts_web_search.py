@@ -112,5 +112,12 @@ def test_collect_retries_web_once_with_other_query(monkeypatch):
         return {"ok": True, "text": "본문", "urls": ["https://a.example/x"]} if q.endswith("방법") else {"ok": False}
     f = facts.collect("blogger_0800", "it", "rsync 오류 해결", "2026-12-31",
                       grounder=lambda q: {"ok": False}, rss=lambda k: {"ok": False}, web=web)
-    assert calls == ["rsync 오류 해결", "rsync 오류 해결 방법"]
+    assert calls == ["rsync 오류 해결", "rsync 오류", "rsync", "rsync 오류 해결 방법"]      # 끝 단어를 줄여 가며 재시도
     assert f["source"] == "web" and "web_retry_ok" in f["warnings"]
+
+
+def test_alt_queries_shorten_without_duplicates():
+    from blog_auto import facts
+    assert facts.alt_queries("rsync 오류 해결") == ["rsync 오류", "rsync", "rsync 오류 해결 방법"]
+    assert facts.alt_queries("환율") == ["환율 방법"]
+    assert facts.alt_queries("a b c d e", limit=2) == ["a b c d", "a b c"]

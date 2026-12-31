@@ -337,6 +337,18 @@ def perspective_search(keyword: str, *, web=web_search, per: int = 3, sleep=time
     return {"text": "\n\n".join(blocks), "urls": urls, "names": names}
 
 
+def alt_queries(keyword: str, limit: int = 3) -> list[str]:
+    """웹 검색이 빈 결과일 때 쓸 대체 검색어: 끝 단어를 하나씩 뺀 것 → '<키워드> 방법'. 중복 없이 최대 limit 개."""
+    words = keyword.split()
+    out = [" ".join(words[:n]) for n in range(len(words) - 1, 0, -1)] + [f"{keyword} 방법"]
+    seen, res = {keyword}, []
+    for q in out:
+        if q not in seen:
+            seen.add(q)
+            res.append(q)
+    return res[:limit]
+
+
 def collect(slot: str, kind: str, keyword: str, day: str, *, grounder=gemini_grounded, rss=news_rss, web=web_search,
             products: list[dict] | None = None, stock=stock_check, extra: dict | None = None,
             ref_getter=None) -> dict:
@@ -351,11 +363,13 @@ def collect(slot: str, kind: str, keyword: str, day: str, *, grounder=gemini_gro
             source = "none"
     if config.get_env("BLOG_FACTS_DDGS", "1" if slots.is_it_slot(slot) else "0") == "1" and (source != "grounding" or len(g.get("text", "")) < 400):
         w = web(keyword)
-        if not w.get("ok"):          # ddgs 연속 호출이 빈 응답을 줄 때(facts_empty 사례): 쉬었다가 다른 검색어로 1번 더
-            time.sleep(float(config.get_env("BLOG_FACTS_RETRY_SLEEP", "2") or 0))
-            w = web(f"{keyword} 방법")
-            if w.get("ok"):
-                warnings.append("web_retry_ok")
+        if not w.get("ok"):          # ddgs 가 특정 문구에 결과 0건을 주기도 한다(예: "rsync 오류 해결"은 비고 "rsync 오류"는 됨) → 쉬고 검색어를 줄여 가며 재시도
+            for alt in alt_queries(keyword):
+                time.sleep(float(config.get_env("BLOG_FACTS_RETRY_SLEEP", "2") or 0))
+                w = web(alt)
+                if w.get("ok"):
+                    warnings.append("web_retry_ok")
+                    break
         # 개선안 B(기본 꺼짐): 근거가 없거나 얇을 때 웹 검색 결과로 보강
         if config.get_env("BLOG_FACTS_PERSPECTIVES", "1") != "0" and w.get("ok"):      # 개선안 B2: 관점별 추가 조사(기본 켜짐, 0 이면 끔)
             pv = perspective_search(keyword, web=lambda q, limit=5: web_search(q, limit=limit))   # 테스트는 facts.web_search 를 바꿔 끼운다
