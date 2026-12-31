@@ -1,0 +1,155 @@
+import json
+import os
+import subprocess
+import sys
+import time
+
+LOCK_PATH = "state/mailbox/chat_worker.lock"
+DEFAULT_CURSOR_PATH = "state/mailbox/chat_worker_cursor.json"
+
+DANGEROUS_WORDS = ["발행", "결제", "로그인", "삭제", "푸시", "push", "업로드", "승인"]
+
+
+def _get_cursor(cursor_path, msgs):
+    if os.path.exists(cursor_path):
+        try:
+            with open(cursor_path, "r", encoding="utf-8") as f:
+                return json.load(f).get("cursor", 0)
+        except Exception:
+            pass
+
+    max_id = max((m.get("id", 0) for m in msgs), default=0)
+    _save_cursor(cursor_path, max_id)
+    return max_id
+
+
+def _save_cursor(cursor_path, cursor):
+    d = os.path.dirname(cursor_path)
+    if d:
+        os.makedirs(d, exist_ok=True)
+    temp_path = f"{cursor_path}.tmp"
+    with open(temp_path, "w", encoding="utf-8") as f:
+        json.dump({"cursor": cursor}, f)
+    os.replace(temp_path, cursor_path)
+
+
+def select(msgs, cursor):
+    res = []
+    for m in msgs:
+        mid = m.get("id", 0)
+        if mid <= cursor:
+            continue
+        frm = m.get("from", "")
+        if frm in ("worker_claude", "system"):
+            continue
+        to = m.get("to", "")
+        text = m.get("text", "")
+        is_to_worker = (to == "worker_claude")
+        is_owner_call = (frm == "owner" and ("클로" in text or "워커" in text))
+        if is_to_worker or is_owner_call:
+            res.append(m)
+    return res
+
+
+def needs_tap(text):
+    lower = text.lower()
+    return any(w.lower() in lower for w in DANGEROUS_WORDS)
+
+
+def build_prompt(batch):
+    lines = []
+    for m in batch[:6]:
+        mid = m.get("id", 0)
+        frm = m.get("from", "")
+        body = m.get("text", "")
+        if len(body) > 400:
+            body = body[:400] + "…"
+        lines.append(f"(id {mid} {frm}) {body}")
+    return "\n".join(lines)
+
+
+def run_once(read, ask, post, cursor_path, limit=6):
+    msgs = read()
+    cursor = _get_cursor(cursor_path, msgs)
+    batch = select(msgs, cursor)
+    if not batch:
+        return False
+
+    batch = batch[:limit]
+    last_id = batch[-1].get("id", cursor)
+
+    # needs_tap 체크: 묶음 내 어떤 글이라도 위험 단어가 있으면 고정 답 1회
+    has_tap = any(needs_tap(m.get("text", "")) for m in batch)
+
+    if has_tap:
+        reply = "주열님 1탭이 필요한 일이라 실행하지 않습니다."
+    else:
+        prompt = build_prompt(batch)
+        try:
+            reply = ask(prompt)
+        except Exception:
+            return False
+
+    try:
+        post(reply)
+    except Exception:
+        return False
+
+    _save_cursor(cursor_path, last_id)
+    return True
+
+
+def _default_ask(prompt):
+    p = subprocess.run(
+        ["claude", "-p", "--model", "haiku"],
+        input=prompt,
+        text=True,
+        capture_output=True,
+        timeout=120,
+        encoding="utf-8"
+    )
+    if p.returncode != 0:
+        raise RuntimeError(f"claude error: {p.stderr}")
+    return p.stdout.strip()
+
+
+def _default_post(text):
+    from tools import mailbox as mb
+    code, _ = mb.post_msg({"from": "worker_claude", "to": "all", "type": "answer", "text": "[대화워커] " + text},
+                          mirror=None)
+    if code != 200:
+        raise RuntimeError(f"post {code}")
+
+
+def _default_read():
+    from tools import mailbox as mb
+    return mb.read_since(0)
+
+
+def main():
+    d = os.path.dirname(LOCK_PATH)
+    if d:
+        os.makedirs(d, exist_ok=True)
+    try:
+        fd = os.open(LOCK_PATH, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        os.close(fd)
+    except OSError:
+        sys.exit(0)
+
+    try:
+        while True:
+            try:
+                run_once(_default_read, _default_ask, _default_post, DEFAULT_CURSOR_PATH)
+            except Exception:
+                pass
+            time.sleep(5)
+    finally:
+        if os.path.exists(LOCK_PATH):
+            try:
+                os.remove(LOCK_PATH)
+            except Exception:
+                pass
+
+
+if __name__ == "__main__":
+    main()
