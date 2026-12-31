@@ -42872,19 +42872,45 @@
     "qk_a610c714cee222ed": {
       "name": "claude_task_auto_diag_econ_youtube_econ_cuba_chip_20261231_v5_r4.txt",
       "kind": "task",
+      "state": "done",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": null,
+      "created_at": "2026-12-31 20:27:05",
+      "updated_at": "2026-12-31 20:27:19",
+      "pending_since": "2026-12-31 20:27:05",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": {
+        "rc": 0,
+        "seconds": 13,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261231-202706_claude_task_auto_diag_econ_youtube_econ_cuba_chip_20261231_v5_r4_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-31 20:27:19"
+      },
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_28ce9f082703aa60": {
+      "name": "bridge_20261231_203327_6ea419fd.txt",
+      "kind": "task",
       "state": "processing",
       "attempts": 0,
       "lease_recoveries": 0,
       "lease": {
         "owner": "joo:33840:2026-12-31T19:01:43",
         "pid": 33840,
-        "acquired_at": "2026-12-31 20:27:05",
-        "expires_at": "2026-12-31 20:37:05",
-        "renewed_at": "2026-12-31 20:27:05"
+        "acquired_at": "2026-12-31 20:33:40",
+        "expires_at": "2026-12-31 20:43:40",
+        "renewed_at": "2026-12-31 20:33:40"
       },
-      "created_at": "2026-12-31 20:27:05",
-      "updated_at": "2026-12-31 20:27:05",
-      "pending_since": "2026-12-31 20:27:05",
+      "created_at": "2026-12-31 20:33:40",
+      "updated_at": "2026-12-31 20:33:40",
+      "pending_since": "2026-12-31 20:33:40",
       "next_retry_at": null,
       "last_error": null,
       "result": null,
@@ -42894,7 +42920,7 @@
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-31 20:08:54"
+    "last_success_at": "2026-12-31 20:27:19"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",

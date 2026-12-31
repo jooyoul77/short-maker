@@ -1,0 +1,10 @@
+# route: claude
+# lane: side
+# title: fix_cmd_popup_and_disable_bg_type_20261231
+
+[주열님 OK 완료 — 포커스 뺏김·cmd 창 깜빡임 해소]
+1) tools/diag_snapshot.py:58 powershell 호출에 CREATE_NO_WINDOW(0x08000000) 적용 + 단위 테스트 확인.
+2) tg_pickle_direct(bg_type 창 자동입력) 비활성화: 설정/환경변수 플래그로 안전하게 끄고 코드는 유지(복원 가능하게).
+3) 구버전 mailbox_watchdog(python.exe 17:38)을 pythonw.exe로 재기동해 콘솔 창 숨김 처리(chat_worker도 pythonw 가능 여부 확인).
+4) 완료 후 공용 우체통(POST /msg, from="worker_claude", to="all", type="status")에 150자 이내로 결과와 PID 보고.
+주의: 이 작업은 로컬 창 깜빡임과 포커스 뺏김 수정 전용입니다.
