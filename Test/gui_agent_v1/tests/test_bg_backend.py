@@ -47,3 +47,16 @@ def test_auto_falls_back_to_lite(monkeypatch):
     monkeypatch.setattr(bg, "CUA_EXE", None)
     monkeypatch.setattr(ab, "LiteSendInputBackend", lambda: "LITE")
     assert ab._bg_factory() == "LITE"
+
+
+def test_bg_expect_searches_all_elements_not_first_60(monkeypatch):
+    """긴 화면에서 61번째 이후 요소도 찾아야 한다(wait_for/bg_expect). bg_read 목록 모드는 60개 제한 유지."""
+    els = [{"type": "TextControl", "name": f"항목{i}", "id": "", "rect": [0, 0, 1, 1]} for i in range(200)]
+    snap = {"found": True, "title": "t", "elements": els, "walk_s": 0.0}
+    monkeypatch.setattr(bg, "uia_snapshot", lambda title, timeout=20: snap)
+    b = bg.BgBackend.__new__(bg.BgBackend)
+    assert b._bg_expect({"title": "t", "any": ["항목150"]})                       # 60개 뒤의 요소
+    assert len(b._bg_read({"title": "t"})["names"]) == 60                        # 목록 읽기는 60개 유지
+    import pytest
+    with pytest.raises(ab.StepFailed):
+        b._bg_expect({"title": "t", "any": ["없는글자"]})

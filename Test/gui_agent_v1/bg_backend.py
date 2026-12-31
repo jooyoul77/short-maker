@@ -159,8 +159,16 @@ class BgBackend(ab.ActionBackend):
         return {"names": [e["name"] for e in snap["elements"] if e["name"]][:60], "walk_s": snap["walk_s"]}
 
     def _bg_expect(self, s):
-        r = self._bg_read(s)
-        blob = " ".join(r.get("names", [r.get("name", "")]))
+        if s.get("name") or s.get("id"):
+            r = self._bg_read(s)
+            blob = r.get("name", "")
+        else:
+            snap = uia_snapshot(s["title"])
+            if not snap["found"]:
+                raise ab.StepFailed(f"window not found: {s['title']!r}")
+            check_stop_ui(snap)
+            blob = " ".join([e["name"] for e in snap["elements"] if e["name"]])
+            r = {"names": [e["name"] for e in snap["elements"] if e["name"]][:60], "walk_s": snap["walk_s"]}
         if not any(k.lower() in blob.lower() for k in s["any"]):
             raise ab.StepFailed(f"expected {s['any']} not in UI")
         return r
