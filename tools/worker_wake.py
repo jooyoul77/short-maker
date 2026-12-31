@@ -70,7 +70,8 @@ def gpu_busy(threshold_mb=6000):
     import subprocess
     try:
         out = subprocess.run(["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
-                             capture_output=True, text=True, timeout=3).stdout
+                             capture_output=True, text=True, timeout=3,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
         return max(int(x) for x in out.split()) > threshold_mb
     except Exception:  # noqa: BLE001
         return False

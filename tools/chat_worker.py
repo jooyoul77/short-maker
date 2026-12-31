@@ -10,7 +10,7 @@ DEFAULT_CURSOR_PATH = "state/mailbox/chat_worker_cursor.json"
 WORK_MARK = "[작업필요]"
 ALIVE_PATH = "state/mailbox/chat_worker_alive.json"
 ALIVE_MAX_AGE = 30.0
-INSTRUCTION = ("반드시 한국어로만 답한다. 모르면 모른다고 한 문장으로 말한다. 너는 대화 전용 도우미다. 도구가 없으므로 파일을 읽겠다거나 명령을 실행하겠다는 말을 쓰지 않는다. 아래 [현재 상태]와 글만 근거로 답한다.  질문·상태 확인은 2문장 이내 한국어로 답한다. 파일·큐·발행을 직접 바꾸지 않는다. "
+INSTRUCTION = ("너는 '대화 워커'다. 피클이나 클로(데스크톱·워커)를 대신해 말하지 않고, 누가 보이는지·무슨 생각인지 대신 답하지 않는다. 너 자신의 상태만 말하고 답은 '대화 워커:'로 시작한다. 반드시 한국어로만 답한다. 모르면 모른다고 한 문장으로 말한다. 너는 대화 전용 도우미다. 도구가 없으므로 파일을 읽겠다거나 명령을 실행하겠다는 말을 쓰지 않는다. 아래 [현재 상태]와 글만 근거로 답한다.  질문·상태 확인은 2문장 이내 한국어로 답한다. 파일·큐·발행을 직접 바꾸지 않는다. "
                "렌더·수정·작성처럼 실제 작업이 필요한 요청이면 답 맨 앞에 [작업필요] 를 붙이고 무엇을 넘기는지 한 문장으로 쓴다.\n\n")
 
 DANGEROUS_WORDS = ["발행", "결제", "로그인", "삭제", "푸시", "push", "업로드", "승인"]
@@ -157,7 +157,8 @@ def _default_ask(prompt):
         text=True,
         capture_output=True,
         timeout=120,
-        encoding="utf-8"
+        encoding="utf-8",
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),     # 검은 창이 깜빡이지 않게
     )
     if p.returncode != 0:
         raise RuntimeError(f"claude error: {p.stderr}")

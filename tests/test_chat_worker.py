@@ -112,3 +112,14 @@ def test_status_line_reads_worker_status_or_empty(tmp_path):
 
 def test_instruction_requires_korean_and_short_unknown():
     assert "한국어" in cw.INSTRUCTION and "모르면" in cw.INSTRUCTION
+
+
+def test_subprocess_calls_hide_console_window():
+    import inspect
+    from tools import worker_wake as ww
+    assert "CREATE_NO_WINDOW" in inspect.getsource(cw._default_ask)
+    assert "CREATE_NO_WINDOW" in inspect.getsource(ww.gpu_busy)
+
+
+def test_instruction_forbids_speaking_for_pickle_or_claude():
+    assert "대신" in cw.INSTRUCTION and "대화 워커:" in cw.INSTRUCTION
