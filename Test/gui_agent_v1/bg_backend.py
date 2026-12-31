@@ -106,10 +106,12 @@ class BgBackend(ab.ActionBackend):
     def _win(self, s) -> dict:
         wins = self.cua.call("list_windows", {})
         wins = wins.get("windows", wins) if isinstance(wins, dict) else wins
-        for w in wins:
-            if title_matches(w.get("title") or "", s["title"]):
-                self.pid, self.wid = w["pid"], w["window_id"]
-                return w
+        cands = [w for w in wins if title_matches(w.get("title") or "", s["title"])]
+        # 제목이 정확히 같은 창을 먼저 고른다('피클' 앱 창 vs '피클↔클로 (1849)' 텔레그램 창 오인 방지)
+        exact = [w for w in cands if (w.get("title") or "").strip().lower() == str(s["title"]).strip().lower()]
+        for w in (exact or cands)[:1]:
+            self.pid, self.wid = w["pid"], w["window_id"]
+            return w
         raise ab.StepFailed(f"window not found: {s['title']!r}")
 
     def _tree(self, s) -> str:
