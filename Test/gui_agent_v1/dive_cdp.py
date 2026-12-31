@@ -37,7 +37,7 @@ def save_blog_draft(page, title, body):
     
     t_first = t_loc.first
     t_first.click()
-    t_first.fill(title)
+    page.keyboard.insert_text(title)
 
     body_sel = ".se-component.se-text .se-text-paragraph"
     b_loc = target.locator(body_sel)
@@ -46,7 +46,7 @@ def save_blog_draft(page, title, body):
     
     b_first = b_loc.first
     b_first.click()
-    b_first.fill(body)
+    page.keyboard.insert_text(body)
 
     save_res = click_text(target, "저장")
     if not save_res["ok"]:
@@ -77,7 +77,7 @@ def main():
         for ctx in contexts:
             pages.extend(ctx.pages)
         
-        page = pick_page(pages, "blog.naver.com")
+        page = pick_page(pages, "Redirect=Write") or pick_page(pages, "PostWriteForm")
         if not page:
             if contexts:
                 page = contexts[0].new_page()
@@ -85,6 +85,7 @@ def main():
                 ctx = browser.new_context()
                 page = ctx.new_page()
             page.goto("https://blog.naver.com/ohjooyoul?Redirect=Write")
+            page.wait_for_timeout(6000)
 
         result = save_blog_draft(page, args.title, args.body)
         print(json.dumps(result, ensure_ascii=False))

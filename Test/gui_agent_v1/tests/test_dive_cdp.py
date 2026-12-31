@@ -26,6 +26,14 @@ class Page:
     def frame(self, name=None): return None
     def wait_for_timeout(self, ms): self.log.append(("wait", ms))
 
+    @property
+    def keyboard(self):
+        outer = self
+
+        class K:
+            def insert_text(self, text): outer.log.append(("fill", "kbd", text))
+        return K()
+
 
 def test_needs_login_and_pick_page():
     assert dc.needs_login("https://nid.naver.com/nidlogin.login?x=1") is True
