@@ -101,7 +101,7 @@ def run_once(read, ask, post, cursor_path, limit=6):
 
 def _default_ask(prompt):
     p = subprocess.run(
-        ["claude", "-p", "--model", "haiku"],
+        ["claude", "-p", "--model", "haiku", "--tools", "", "--no-session-persistence"],
         input=prompt,
         text=True,
         capture_output=True,
