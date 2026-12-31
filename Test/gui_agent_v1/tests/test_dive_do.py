@@ -94,3 +94,55 @@ def test_wait_for_times_out():
     f = Fake([ab.StepFailed("n")] * 50)
     r = _run([{"op": "wait_for", "title": "a", "any": ["완료"], "timeout": 3, "interval": 1.0}], f)
     assert r["ok"] is False and r["failed_at"] == 1 and 2 <= len(f.calls) <= 6
+
+
+class FakeRunner:
+    def __init__(self, results):
+        self.results = list(results)
+        self.calls = []
+
+    def __call__(self, cmd, cwd=None, timeout_s=60):
+        self.calls.append((cmd, cwd, timeout_s))
+        return self.results.pop(0)
+
+
+def _res(out="", err="", code=0, to=False):
+    return {"stdout": out, "stderr": err, "exit_code": code, "timed_out": to, "blocked": None}
+
+
+def test_term_run_ok_with_expect():
+    rn = FakeRunner([_res(out="3 passed in 0.1s")])
+    r = dd.run_steps([{"op": "term_run", "cmd": "pytest -q", "expect_any": ["PASSED", "3 passed"], "timeout": 30}],
+                     Fake(), sleep=lambda s: None, runner=rn)
+    assert r["ok"] is True and r["trace"][0]["exit_code"] == 0 and "3 passed" in r["trace"][0]["out"]
+    assert rn.calls == [("pytest -q", None, 30)]
+
+
+def test_term_run_fail_exit_expect_timeout():
+    for res in (_res(code=1), _res(out="nothing"), _res(to=True)):
+        rn = FakeRunner([res])
+        r = dd.run_steps([{"op": "term_run", "cmd": "x", "expect_any": ["ok"], "retries": 0}], Fake(), sleep=lambda s: None, runner=rn)
+        assert r["ok"] is False and r["failed_at"] == 1
+
+
+def test_term_run_retry():
+    rn = FakeRunner([_res(code=1), _res(out="fine")])
+    r = dd.run_steps([{"op": "term_run", "cmd": "x", "retries": 1}], Fake(), sleep=lambda s: None, runner=rn)
+    assert r["ok"] is True and r["trace"][0]["tries"] == 2
+
+
+def test_term_validate_block_and_confirm():
+    p = dd.validate_steps([{"op": "term_run", "cmd": "rd /s /q C:\\x", "user_ok": True}])
+    assert p and "차단" in " ".join(p)                                       # user_ok 로도 못 푼다
+    assert dd.validate_steps([{"op": "term_run", "cmd": "git push origin main"}])
+    assert dd.validate_steps([{"op": "term_run", "cmd": "git push origin main", "user_ok": True}]) == []
+    assert dd.validate_steps([{"op": "term_run", "cmd": ""}])
+    assert dd.validate_steps([{"op": "term_run", "cmd": "echo hi"}]) == []   # title 불필요
+    p2 = dd.validate_steps([{"op": "bg_type", "title": "터미널", "name": "입력", "text": "format c:"}])
+    assert p2 and "차단" in " ".join(p2)
+
+
+def test_term_blocked_cmd_never_runs():
+    rn = FakeRunner([])
+    r = dd.run_steps([{"op": "term_run", "cmd": "python approved_publish.py run"}], Fake(), sleep=lambda s: None, runner=rn)
+    assert r["ok"] is False and r["problems"] and rn.calls == []

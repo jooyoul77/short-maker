@@ -27,3 +27,10 @@
 
 ## CLI
 `python Test/gui_agent_v1/dive_do.py --steps 파일.json [--dry-run]` — `--dry-run` 이면 검증 결과만 JSON 으로 print(실행 없음). 아니면 `BgBackend()` 를 만들어 `run_steps` 실행 후 JSON 한 줄 print, 실패 시 종료 코드 2, 안전 정지 3.
+
+## 개선 1 — 터미널 (주열님 2026-12-31 "터미널을 켜서 타이핑도", "내가 제어하기 힘들 때가 있어서")
+- 직통 실행 op `term_run`: `{"op":"term_run","cmd":문자열,"cwd":선택,"timeout":선택(기본 60),"expect_any":[글자...] 선택,"retries","user_ok","note"}`. 창(title)은 필요 없다. 실행기는 `terminal_tool.run_cmd(cmd, cwd=None, timeout_s=60)` (결과 dict: stdout, stderr, exit_code, timed_out, blocked). `ALLOWED_OPS` 에 추가.
+- `run_steps(steps, backend, *, sleep, clock, runner=None)`: `runner` 가 None 이면 `terminal_tool.run_cmd` 를 **지연 import**. `term_run` 은 backend 가 아니라 runner 로 실행한다.
+- 성공 조건: `exit_code == 0` 이고 `timed_out` 이 거짓이고, `expect_any` 가 있으면 `stdout+stderr` 에 (대소문자 무시) 하나라도 들어 있음. 아니면 단계 실패(retries 적용, 실패 메시지에 exit_code 포함). trace 항목에 `exit_code` 와 `out`(stdout 앞 200자) 추가.
+- `validate_steps`: `term_run` 은 `cmd`(비어 있지 않은 문자열) 필수, title 불필요. `terminal_tool.is_blocked(cmd)` 가 사유를 주면 `차단: 사유` 문제(user_ok 로도 풀 수 없음). `bg_type` 의 `text` 도 같은 차단 검사. `term_run` 의 cmd 에 `CMD_CONFIRM_WORDS = ("git push", "taskkill", "rm ", "del ", "rmdir", "shutdown")` 또는 기존 CONFIRM_WORDS 가 있으면 `user_ok` 필요.
+- 터미널 창에 눈으로 보이게 타이핑하는 경우는 기존 `bg_type`(창 title + name) + `bg_expect` 로 하며, 위 차단 검사가 똑같이 적용된다.
