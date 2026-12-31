@@ -175,6 +175,7 @@ def serve(inp, out, tools, logger=None):
 
 
 def build_tools() -> dict:
+    from dive_tools_extra import build_extra_tools
     import bg_backend
     import dive_see
     import dive_shot
@@ -304,7 +305,8 @@ def build_tools() -> dict:
                 "required": ["cmd"]
             },
             "fn": _wrap_tool(term_fn)
-        }
+        },
+        **build_extra_tools(_wrap_tool),
     }
 
 

@@ -114,3 +114,10 @@ def test_file_logger(tmp_path):
     lg({"tool": "see", "ok": True})
     rec = json.loads(p.read_text(encoding="utf-8").splitlines()[0])
     assert rec["tool"] == "see" and rec["ok"] is True and "ts" in rec
+
+
+def test_new_tools_registered_and_yt_status():
+    t = dm.build_tools()
+    assert {"yt_status", "explore"} <= set(t)
+    assert t["yt_status"]["fn"]({}) == {"ok": False, "error": "missing: urls"}
+    assert t["explore"]["fn"]({})["ok"] is False
