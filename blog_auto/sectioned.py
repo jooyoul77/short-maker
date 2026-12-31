@@ -203,7 +203,7 @@ def build(gen, system: str, facts_text: str, keyword: str, *, chars: tuple[int, 
             return f"금지어 {bad[0]!r} 를 `~로`·`~덕분에`·`~줍니다` 같은 구어체로" if bad else None
         hint = SECTION_HINT[h]
         if h == "키워드·주제 선정" and os.environ.get("BLOG_HOOK_FIRST") == "1":      # 실험: 서론은 궁금해서 읽게 만든다
-            hint = ("첫 문장은 facts 속 구체 숫자·사건 하나, 또는 독자가 바로 궁금해할 질문으로 시작한다(정의·일반론으로 시작 금지). "
+            hint = ("첫 문장은 facts 에 실제로 나온 구체 숫자·사건 하나, 또는 독자가 바로 궁금해할 질문으로 시작한다(정의·일반론으로 시작 금지, facts 에 없는 숫자는 절대 쓰지 않는다). "
                     "다음 문단에서 이 글이 답해 줄 것을 한 줄로 약속한다")
         persp = SECTION_PERSPECTIVE.get(h)
         cmd_focus = ""
