@@ -141,10 +141,16 @@ def delete_draft_clips(page, user_ok=False, limit=50):
             return {"deleted": deleted, "stopped": "select_failed"}
             
         page.get_by_text("삭제", exact=True).last.click()
-        page.wait_for_timeout(2500)
         
-        new_rows = clip_rows(page)
-        if len(new_rows) >= len(rows):
+        removed = False
+        for _ in range(10):
+            page.wait_for_timeout(1000)
+            new_rows = clip_rows(page)
+            if len(new_rows) < len(rows):
+                removed = True
+                break
+                
+        if not removed:
             return {"deleted": deleted, "stopped": "row_not_removed"}
             
         deleted.append(rows[0]["title"])
@@ -164,6 +170,22 @@ def attach_blog_image(page, path):
         btn.first.click()
     fc.value.set_files(path)
     page.wait_for_timeout(3000)
+    return {"ok": True, "reason": "ok"}
+
+
+def publish_blog(page, user_ok=False):
+    if not user_ok:
+        return {"ok": False, "reason": "need_user_ok"}
+    if needs_login(page.url):
+        return {"ok": False, "reason": "needs_login"}
+    fr = page.frame(name="mainFrame") or page
+    fr.locator("button[class*=publish_btn]").first.click()
+    page.wait_for_timeout(1500)
+    c = fr.locator("button[class*=confirm_btn]")
+    if c.count() == 0:
+        return {"ok": False, "reason": "no_confirm_button"}
+    c.first.click()
+    page.wait_for_timeout(4000)
     return {"ok": True, "reason": "ok"}
 
 
