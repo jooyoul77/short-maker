@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "dive": {
+      "command": "D:\\shorts-maker\\studio\\.venv\\Scripts\\python.exe",
+      "args": ["D:\\shorts-maker-test\\Test\\gui_agent_v1\\dive_mcp.py"],
+      "env": {
+        "DIVE_ASSETS_ROOT": "D:\\shorts-maker\\Test",
+        "PYTHONUTF8": "1"
+      }
+    }
+  }
+}

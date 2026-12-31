@@ -5,7 +5,11 @@ import ctypes, json, os, subprocess, sys, time
 from abc import ABC, abstractmethod
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "deskdive" / "lite_agent"))
+def assets_root() -> Path:
+    return Path(os.environ["DIVE_ASSETS_ROOT"]) if "DIVE_ASSETS_ROOT" in os.environ else Path(__file__).resolve().parents[1]
+
+
+sys.path.insert(0, str(assets_root() / "deskdive" / "lite_agent"))
 
 import dive_ext as dx
 

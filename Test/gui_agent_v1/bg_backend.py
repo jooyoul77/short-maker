@@ -6,7 +6,7 @@ from pathlib import Path
 import action_backend as ab
 from dive_ext import fallback_allowed, title_matches
 
-GUI = Path(__file__).resolve().parents[1] / "gui_engines"
+GUI = ab.assets_root() / "gui_engines"
 CUA_EXE = next((GUI / "cua" / "bin").glob("*/cua-driver.exe"), None)
 UFO_PY = GUI / "ufo2" / "venv" / "Scripts" / "python.exe"
 UIA_CLI = Path(__file__).resolve().parent / "uia_cli.py"

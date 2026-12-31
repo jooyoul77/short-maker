@@ -60,3 +60,18 @@ def test_bg_expect_searches_all_elements_not_first_60(monkeypatch):
     import pytest
     with pytest.raises(ab.StepFailed):
         b._bg_expect({"title": "t", "any": ["없는글자"]})
+
+
+def test_assets_root_env_override(monkeypatch, tmp_path):
+    import importlib
+    monkeypatch.delenv("DIVE_ASSETS_ROOT", raising=False)
+    default = ab.assets_root()
+    assert default == Path(ab.__file__).resolve().parents[1]
+    monkeypatch.setenv("DIVE_ASSETS_ROOT", str(tmp_path))
+    assert ab.assets_root() == tmp_path
+    b2 = importlib.reload(bg)
+    try:
+        assert b2.GUI == tmp_path / "gui_engines"
+    finally:
+        monkeypatch.delenv("DIVE_ASSETS_ROOT", raising=False)
+        importlib.reload(bg)
