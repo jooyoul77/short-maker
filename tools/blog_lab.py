@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "output" / "lab"
 KEYWORDS = ["Bareos 백업", "리눅스 백업 자동화", "rsync 오류 해결"]
-OFF = {"BLOG_FACTS_PERSPECTIVES": "0", "BLOG_SECTION_DEDUP": "0", "BLOG_POLISH": "0", "BLOG_SECTION_PAR": "3", "BLOG_FACTS_CMDS": "0", "BLOG_POLISH_GEN": "", "BLOG_HOOK_FIRST": "0"}
+OFF = {"BLOG_FACTS_PERSPECTIVES": "0", "BLOG_SECTION_DEDUP": "0", "BLOG_POLISH": "0", "BLOG_SECTION_PAR": "3", "BLOG_FACTS_CMDS": "0", "BLOG_POLISH_GEN": "", "BLOG_HOOK_FIRST": "0", "BLOG_VERIFY": "0"}
 VARIANTS: dict[str, dict] = {
     "base": dict(OFF),                                                    # 어제 아침 수준(관점조사·반복재작성·윤문 없음)
     "current": {**OFF, "BLOG_FACTS_PERSPECTIVES": "1", "BLOG_SECTION_DEDUP": "1"},   # 지금 운영 기본
