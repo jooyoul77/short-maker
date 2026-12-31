@@ -74,3 +74,14 @@ def test_flush_with_nothing_pending_does_nothing(tmp_path):
     assert pd.flush([_m(1), _m(3)], cur, t) == {"sent": [], "failed_id": None}
     assert t.calls == []                                                          # 빈 대기는 창을 건드리지 않는다
     assert json.loads(cur.read_text(encoding="utf-8")) == {"last_sent_id": 3}
+
+
+def test_seed_cursor_skips_history_once_and_select_does_not_count_as_sent(tmp_path):
+    cur = tmp_path / "cur.json"
+    msgs = [_m(1), _m(2), _m(3)]
+    assert pd.seed_cursor_if_missing(msgs, cur) is True and pd.load_cursor(cur) == 3      # 과거 글은 다시 보내지 않는다
+    assert pd.seed_cursor_if_missing(msgs, cur) is False                                   # 이미 있으면 그대로
+    cur2 = tmp_path / "cur2.json"
+    t = _typer([True])
+    out = pd.flush([_m(1), _m(2)], cur2, t, select=lambda m: m["id"] == 2)
+    assert out == {"sent": [2], "failed_id": None} and len(t.calls) == 1 and pd.load_cursor(cur2) == 2
