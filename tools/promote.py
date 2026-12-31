@@ -50,7 +50,11 @@ def is_idle(main: Path = MAIN) -> bool:
         data = json.loads((main / "output" / "worker" / "status.json").read_text(encoding="utf-8"))
         age = (dt.datetime.now() - dt.datetime.strptime(data["updated_at"], "%Y-%m-%d %H:%M:%S")).total_seconds()
         if age <= STATUS_MAX_AGE_S:
-            return int(data["queue"]["processing"]) == 0
+            if int(data["queue"]["processing"]) == 0:
+                return True
+            # 끊긴 작업이 '처리 중'으로 남아도(워커 강제 재기동 뒤) 지금 실행 중인 작업이 없으면 쉬는 것이다.
+            # shortcut: 워커가 작업을 집은 직후 current 가 비는 짧은 틈은 무시, lease 복구가 막아 준다
+            return "current" in (data.get("worker") or {}) and data["worker"]["current"] is None
     except Exception:  # noqa: BLE001 - 상태 파일이 없거나 깨지면 폴더 검사로
         pass
     d = main / "queue" / "processing"

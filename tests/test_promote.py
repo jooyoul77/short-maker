@@ -112,3 +112,21 @@ def test_not_idle_when_fresh_worker_status_has_processing(tmp_path):
 def test_stale_worker_status_falls_back_to_folder_check(tmp_path):
     _orphan(tmp_path); _status(tmp_path, 0, age_s=3600)
     assert not P.is_idle(tmp_path)       # 오래된 상태는 믿지 않고 폴더 검사로
+
+
+def test_idle_when_no_current_task_even_if_processing_leftover(tmp_path):
+    import json
+    _status(tmp_path, 1)
+    f = tmp_path / "output" / "worker" / "status.json"
+    d = json.loads(f.read_text(encoding="utf-8")); d["worker"] = {"current": None}
+    f.write_text(json.dumps(d), encoding="utf-8")
+    assert P.is_idle(tmp_path)           # 끊긴 작업 찌꺼기 1건만 남은 상태
+
+
+def test_not_idle_when_current_task_running(tmp_path):
+    import json
+    _status(tmp_path, 1)
+    f = tmp_path / "output" / "worker" / "status.json"
+    d = json.loads(f.read_text(encoding="utf-8")); d["worker"] = {"current": {"name": "x"}}
+    f.write_text(json.dumps(d), encoding="utf-8")
+    assert not P.is_idle(tmp_path)
